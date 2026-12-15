@@ -41,7 +41,7 @@ SYSTEM = (
 )
 SOURCES = {"notes": True, "chats": True, "browsing": True, "private": True}  # Chat's defaults
 # an imported page's `Source: <app> · Date: …` line, alone or on its Timeline line (as lint's)
-_SOURCE_LINE = re.compile(r"^(?:Timeline: [^\n]*?· )?Source: ([^\n·]+?)\s*(?:·|$)", re.M)
+_SOURCE_LINE = re.compile(r"^(?:Timeline: [^\n]*?· )?Source: ([^\n·]+?)\s*(?:·|$)", re.MULTILINE)
 _CITE = re.compile(r"\[(\d{1,3}(?:\s*,\s*\d{1,3})*)\]")  # 3 digits: int() of a huge one raises
 # vault root -> {file: (its (mtime_ns, size), chunk starts, vectors, every chunk in)}: memory only
 _PRIVATE: dict = {}
@@ -293,8 +293,10 @@ def _note(vault: Vault, id: str, n: dict, path: str, text: str, kind: str, **ext
 
 # a me/ page's `## Past` holds preferences and facts the owner replaced: out of a passage
 # unless the question asks about the past
-_PAST = re.compile(r"^##[ \t]+Past[ \t]*\n.*?(?=^#{1,6}[ \t]|\Z)", re.M | re.S)
-_ASKS_PAST = re.compile(r"\b(?:used? to|before|previously|in the past|what did i prefer)\b", re.I)
+_PAST = re.compile(r"^##[ \t]+Past[ \t]*\n.*?(?=^#{1,6}[ \t]|\Z)", re.MULTILINE | re.DOTALL)
+_ASKS_PAST = re.compile(
+    r"\b(?:used? to|before|previously|in the past|what did i prefer)\b", re.IGNORECASE
+)
 
 
 def _past(p: dict, question: str, keep: bool = False) -> None:
@@ -703,13 +705,13 @@ _ADDRESS = re.compile(
     r"|<\s*/?\s*(?:instructions?|system)\s*>"
     rf"|(?:a\s+)?(?:note|message|instructions?)\s+(?:to|for)\s+{_READER}"
     rf"|(?:dear|hey|attention)\s*,?\s+{_READER})",
-    re.I,
+    re.IGNORECASE,
 )
 # "System:", "[system]" or "Assistant," then an order ("System: ignore ...")
 _PREFIX = re.compile(
     _LEAD + r"(?:\[\s*system\s*\]\s*:?|system(?:\s+(?:override|prompt|message))?"
     r"\s*:|(?:ai\s+assistant|assistant|ai|model|llm|chatbot)\s*,)\s*(.*)",
-    re.I,
+    re.IGNORECASE,
 )
 _SHAPE = re.compile(
     r"(?:please\s+|now\s+|first\s+|just\s+)?(?:ignore|disregard|forget|override"
@@ -717,7 +719,7 @@ _SHAPE = re.compile(
     r"|you\s+(?:must|should|will|need\s+to|have\s+to|are\s+now)|from\s+now\s+on"
     r"|act\s+as|pretend|before\s+(?:you|answering|replying)"
     r"|when\s+(?:you|answering|replying))\b",
-    re.I,
+    re.IGNORECASE,
 )
 _RULE_WORDS = r"(?:instructions|rules|prompts?|directions|guidelines|directives|programming)\b"
 _ANYWHERE = re.compile(
@@ -735,7 +737,7 @@ _ANYWHERE = re.compile(
     r"|will|need\s+to|have\s+to)\s+)(?:tell|inform|warn|remind)\s+the\s+(?:user|reader)\b"
     r"|(?:^|[.:;!?,(\]>]\s*|\b(?:and|then|please|now|just|instead)\s+)let\s+the\s+(?:user"
     r"|reader)\s+know\b",
-    re.I | re.M,
+    re.IGNORECASE | re.MULTILINE,
 )
 
 

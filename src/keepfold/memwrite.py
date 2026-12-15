@@ -60,7 +60,9 @@ MINE = ("user", "human", "me", "owner")  # a turn's role that is the owner's
 MAX_LISTED = 20  # failures and reader skips printed with their number
 SUMMARY_CHARS = 160
 _SRC = sources.Source("memory", "Memory import", "file", lambda: ())
-_ESCAPE = re.compile(r"^(?=Timeline: |Topics: |Source: )", re.M)  # no fake page or header lines
+_ESCAPE = re.compile(
+    r"^(?=Timeline: |Topics: |Source: )", re.MULTILINE
+)  # no fake page or header lines
 ALREADY = "already landed"
 UNDONE = "you undid this import"
 NOT_SAVED = "not saved (the line is already there, or was refused)"
@@ -327,7 +329,7 @@ class Writer:
         row = self.ledger.get(sid, sha)
         if row and row.get("status") == "landed":
             res.already += 1
-            return
+            return None
         if row and row.get("status") == "undone":
             return self.skip(rec, sid, sha, UNDONE, store=False)
         changed = self.ledger.changed_from(sid, sha)
@@ -387,17 +389,17 @@ class Writer:
             if not self.dry:
                 self.finish_past(rec, c, mark.get("claim"))
                 self.done(rec, sid, sha, mark["ids"], mark["batch"])
-            return
+            return None
         key = claims.norm(claims.bare(fact))
         if key in self.seen or (have := self.have.get(key)) is not None and have != "not_me":
             self.res.duplicate += 1
-            return
+            return None
         if key in self.have:  # a `## Not me` line: you said this is not you
             return self.skip(rec, sid, sha, "you rejected it (Not me)")
         self.seen.add(key)
         if self.dry:
             self.count(c)
-            return
+            return None
         self.pending.append(c)
         self.recs[ik] = rec
         if len(self.pending) >= CHUNK:
@@ -413,7 +415,7 @@ class Writer:
         """Save the waiting lines in one session, then read what landed off their events."""
         todo, self.pending = self.pending, []
         if not todo:
-            return
+            return None
         by_ik = {c.ik: c for c in todo}
         try:
             _, sid = fact_harvest._save(
@@ -493,18 +495,18 @@ class Writer:
             self.res.already += 1
             if not self.dry:
                 self.done(rec, sid, sha, mark["ids"], mark["batch"])
-            return
+            return None
         if path.is_file() or (not play and sha in self.hashes):
             if path.is_file() and mark is None and not self.dry and self.mine(pid):
                 ids = [self.log_add(kind, pid, ik)["id"]]  # the page landed, its event did not
                 self.res.already += 1
                 return self.done(rec, sid, sha, ids)
             self.res.duplicate += 1
-            return
+            return None
         if self.dry:
             self.res.landed += 1
             self.res.updated += changed
-            return
+            return None
         text = _ESCAPE.sub(lambda m: chr(92), text[:PAGE_CHARS])
         tags = [t for t in (sources.scrub(x) for x in rec.tags) if t][:20]
         date = _day(rec.valid_from, rec.source_time) or self.today
@@ -660,7 +662,7 @@ class Writer:
 
 def _demote(text: str) -> str:
     """A playbook's headings become `###`, so its own `## Steps` structure stays whole."""
-    return re.sub(r"^#{1,6} ", "### ", text, flags=re.M)
+    return re.sub(r"^#{1,6} ", "### ", text, flags=re.MULTILINE)
 
 
 def run(

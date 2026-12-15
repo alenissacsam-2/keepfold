@@ -44,7 +44,7 @@ def demo(tmp_path_factory) -> dict:
     try:
         mp.setattr(taint, "config", lambda: {"git": {"enabled": False}})
         _init(root)
-        mp.setattr(taint, "config", lambda: {})
+        mp.setattr(taint, "config", dict)
         mod.main([str(root), "--force"])
         data = dashboard.build(Vault(root), now=datetime.now(UTC))
     finally:
@@ -511,7 +511,7 @@ TODAY_PROBE = (
 """.replace("SLEEPS", TIME)
     .replace("BRAINCTL", CTL)
     .replace("BOXEL", BOX)
-)  # noqa: E501  (JavaScript)
+)
 
 
 def _today_checks(out: dict) -> None:
@@ -1120,7 +1120,7 @@ PICTURE_PROBE = r"""(async () => {
   await sleep(300);
   out.in2d = !btn();
   return out;
-})()""".replace("SLEEPS", TIME)  # noqa: E501  (JavaScript)
+})()""".replace("SLEEPS", TIME)
 NO_WEBGL = "const g0 = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return t === 'webgl2' ? null : g0.call(this, t, ...a); };"
 PIC_STUB = "window.__stub['/api/brain/picture'] = (u, o) => { window.__pic = JSON.parse(o.body); return { download: true }; };"
 
@@ -1351,7 +1351,7 @@ MAP_PROBE = r"""(async () => {
     out.picked = [title, document.querySelector('#inspector h2').textContent, !!wrap.querySelector('.map-ring:not(.map-ring-hover)'), document.getElementById('brain-live').textContent];
   }
   return out;
-})()""".replace("SLEEPS", TIME)  # noqa: E501  (JavaScript)
+})()""".replace("SLEEPS", TIME)
 
 
 @pytest.mark.slow
@@ -1792,7 +1792,7 @@ ENGINE_PROBE = r"""(async () => {
   out.cleared = null;
   for (const x of [plain, named, node, both]) { x.c.destroy(); x.d.remove(); }
   return out;
-})()""".replace("SLEEPS", TIME)  # noqa: E501  (JavaScript)
+})()""".replace("SLEEPS", TIME)
 
 
 @pytest.mark.slow

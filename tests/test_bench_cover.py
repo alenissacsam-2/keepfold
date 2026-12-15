@@ -63,7 +63,7 @@ def test_variant_patches_and_restores(b):
     with b.variant("B40"):
         assert semantic._cover is b.idf_cover and semantic.MIN_KW_COVER == 0.4
     with b.variant("A"):
-        assert semantic._cover is b.count_cover and semantic.MIN_KW_COVER == old[1]
+        assert semantic._cover is b.count_cover and old[1] == semantic.MIN_KW_COVER
     with b.variant("D60"):
         assert semantic._cover is b.idf_cover and semantic._rank is not old[2]
     assert (semantic._cover, semantic.MIN_KW_COVER, semantic._rank) == old

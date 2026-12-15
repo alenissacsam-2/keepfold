@@ -25,7 +25,7 @@ GRADES = {
     "easy": {"verdict": "correct", "hints": 0, "confidence": 4},
 }
 GRADES.update({str(i): GRADES[w] for i, w in enumerate(GRADES, 1)})
-_HEAD = re.compile(r"^Pocket export: (\S+)", re.M)
+_HEAD = re.compile(r"^Pocket export: (\S+)", re.MULTILINE)
 _CARD = re.compile(r"<!-- card: (\S+) export: (\S+) -->")
 _FIELD = r"^{}:[ \t]*(.*)$"
 
@@ -104,11 +104,11 @@ def import_(v: Vault, path: Path | None = None, now: datetime | None = None) -> 
         card, exp = m.groups()
         block = text[m.end() : nxt.start() if nxt else len(text)]
         grade = (
-            re.search(_FIELD.format("Grade"), block, re.M).group(1).strip().lower()
-            if re.search(_FIELD.format("Grade"), block, re.M)
+            re.search(_FIELD.format("Grade"), block, re.MULTILINE).group(1).strip().lower()
+            if re.search(_FIELD.format("Grade"), block, re.MULTILINE)
             else ""
         )
-        when = re.search(_FIELD.format("When"), block, re.M)
+        when = re.search(_FIELD.format("When"), block, re.MULTILINE)
         if exp != eid:
             n["wrong_export"] += 1
         elif card not in entries:

@@ -29,18 +29,18 @@ _START = re.compile(
     r"^(?:(?:no|nope|again)\b[\s,.!:;-]*)?(?:please\s+)?(?:don't|dont|do not|"
     r"stop|always|never(?!\s+mind)|i (?:already )?said|i told you)\b"
     r"|^please use\b",
-    re.I,
+    re.IGNORECASE,
 )
 _SOFT = re.compile(
     r"^(?:i(?:'d| would)? prefer|from now on|(?:(?:that's|that is|it's|this is|"
     r"way|much) )?too long|(?:(?:that's|that is|this is) )?not what i meant|"
     r"actually)\b",
-    re.I,
+    re.IGNORECASE,
 )
 _CORE = re.compile(
     r"^(?:(?:no|nope|again)\b[\s,.!:;-]*)?(?:please\s+)?(?:always|"
     r"never(?!\s+mind)|from now on)\b",
-    re.I,
+    re.IGNORECASE,
 )
 
 

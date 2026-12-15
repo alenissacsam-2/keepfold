@@ -15,7 +15,7 @@ from keepfold import _proc, cli, semantic, update
 from keepfold.app import actions, status, wizard
 
 pytestmark = pytest.mark.usefixtures("home")
-NO_PROXY_ENV = {k: "" for k in _proc._PROXY_VARS}
+NO_PROXY_ENV = dict.fromkeys(_proc._PROXY_VARS, "")
 
 
 @pytest.fixture
@@ -25,7 +25,7 @@ def trust(monkeypatch):
     mod = types.ModuleType("truststore")
     mod.inject_into_ssl = lambda: calls.append(1)
     monkeypatch.setitem(sys.modules, "truststore", mod)
-    monkeypatch.setattr(_proc.urllib.request, "getproxies", lambda: {})
+    monkeypatch.setattr(_proc.urllib.request, "getproxies", dict)
     return calls
 
 
@@ -140,7 +140,7 @@ def test_download_children_get_the_system_proxy(monkeypatch):
     monkeypatch.setattr(actions, "_popen", lambda args, **k: (envs.append(k["env"]), _Proc())[1])
     monkeypatch.setattr(wizard, "_keepfold", lambda: "keepfold")
     monkeypatch.setattr(wizard, "ollama_exe", lambda: "ollama")
-    monkeypatch.setattr(status, "ollama_models", lambda: [])
+    monkeypatch.setattr(status, "ollama_models", list)
     assert wizard.embed(_Job(), None)["ok"]
     assert wizard.pull_ollama(_Job(), "qwen3.5:2b")["ok"]
     started = []

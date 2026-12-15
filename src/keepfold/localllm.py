@@ -22,7 +22,6 @@ import re
 import shutil
 import subprocess
 import time
-import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
@@ -98,10 +97,10 @@ class Budget:
         self.left -= s
 
 
-_THINK = re.compile(r"<think>.*?</think>", re.S | re.I)
+_THINK = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
 # end-of-turn tokens a chat template leaks into the text, and a lone </think> (a template that
 # opened the block in the prompt): the tokens alone go, never the words around them
-_LEAKED = re.compile(r"</think>|<\|(?:im_end|endoftext|eot_id|end)\|>|<end_of_turn>", re.I)
+_LEAKED = re.compile(r"</think>|<\|(?:im_end|endoftext|eot_id|end)\|>|<end_of_turn>", re.IGNORECASE)
 
 
 def _clean(text: str) -> str:
@@ -637,7 +636,7 @@ def _local_name(names: list[str], wanted: str) -> str | None:
     return next((n for n in names if n.lower() in (base, base + ":latest")), None)
 
 
-_NOT_CHAT = re.compile(r"embed|rerank|bge|minilm", re.I)
+_NOT_CHAT = re.compile(r"embed|rerank|bge|minilm", re.IGNORECASE)
 
 
 def _pick(names: list[str], wanted: str | None, chats=lambda n: True) -> str | None:

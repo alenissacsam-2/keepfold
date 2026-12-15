@@ -19,7 +19,7 @@ from keepfold import ask, chat, semantic
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
-OFF = {k: False for k in ALL_ON}
+OFF = dict.fromkeys(ALL_ON, False)
 
 
 # ---- certainty -------------------------------------------------------------------------------

@@ -11,10 +11,10 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from conftest import events, note
-from test_app import app as app  # noqa: F401 (fixture: a served App)
+from test_app import app as app
 from test_app import call
-from test_app import fakes as fakes  # noqa: F401 (fixture: nothing real runs or opens)
-from test_app import vault as vault  # noqa: F401 (fixture)
+from test_app import fakes as fakes
+from test_app import vault as vault
 from test_safety_net import AT, DAY, NOW, chat
 
 from keepfold import chat_import, claims, fact_harvest, review, undo
@@ -478,7 +478,7 @@ def _guesses(root):
     ]
 
 
-def test_five_undone_guesses_pause_the_night_on_status_and_resume_clears_it(app, vault):  # noqa: F811
+def test_five_undone_guesses_pause_the_night_on_status_and_resume_clears_it(app, vault):
     for k in range(5):
         chat(vault, f"c{k}", f"I play {PLAYS[k]}.")
     assert go(vault)["saved"] == 5
@@ -548,7 +548,7 @@ def test_the_fact_harvests_undone_passes_carry_over_once_as_legacy_rr10(root):
 # ---- the hand-over (run 3) ----------------------------------------------------------------
 
 
-def test_with_app_night_on_the_fact_harvest_leaves_the_chats_to_the_night(vault, monkeypatch):  # noqa: F811
+def test_with_app_night_on_the_fact_harvest_leaves_the_chats_to_the_night(vault, monkeypatch):
     from keepfold import flags
     from keepfold.app import server
 

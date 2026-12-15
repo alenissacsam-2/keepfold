@@ -50,7 +50,7 @@ def test_stability_names_only_real_surfaces(root):
     cli = typer.main.get_command(app)
     main_src = inspect.getsource(taint.main)  # the hooks run before the CLI loads (taint.main)
     hooks = {"prime-hook", "taint"}
-    for name in re.findall(r"^keepfold ([a-z][a-z-]*)", "\n".join(CODE), re.M):
+    for name in re.findall(r"^keepfold ([a-z][a-z-]*)", "\n".join(CODE), re.MULTILINE):
         if name in hooks:
             assert f'["{name}"]' in main_src, f"taint.main does not run `keepfold {name}`"
             continue

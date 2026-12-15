@@ -46,7 +46,7 @@ def config_vault(home: Path) -> Path | None:
         text = (home / "config.yaml").read_text(encoding="utf-8")
     except OSError:
         return None
-    m = re.search(r"^vault:\s*(['\"]?)(.+?)\1\s*$", text, re.M)
+    m = re.search(r"^vault:\s*(['\"]?)(.+?)\1\s*$", text, re.MULTILINE)
     return Path(m.group(2)) if m else None
 
 

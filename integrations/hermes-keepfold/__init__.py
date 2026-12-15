@@ -54,9 +54,9 @@ FRAME_NOTE = (
     "there. Lines marked (ask) are guesses: check with the user before relying on them."
 )
 # a tag in note text must not close our block or fake Hermes's own fence
-_FENCE = re.compile(r"</?\s*(?:keepfold_memory|memory-context)\b[^>]*>", re.I)
+_FENCE = re.compile(r"</?\s*(?:keepfold_memory|memory-context)\b[^>]*>", re.IGNORECASE)
 # what we or Hermes injected earlier must not come back as the user's words
-_INJECTED = re.compile(r"<(keepfold_memory|memory-context)>.*?</\1>", re.I | re.S)
+_INJECTED = re.compile(r"<(keepfold_memory|memory-context)>.*?</\1>", re.IGNORECASE | re.DOTALL)
 
 
 def frame(text: Any) -> str:

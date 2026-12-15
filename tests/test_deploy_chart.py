@@ -65,7 +65,9 @@ def test_kms_credential_only_from_existing_secret():
     assert "existingSecret" in text("configmap.yaml")  # refuses a provider with no secret
     for p in (CHART / "values.yaml", *TEMPLATES):
         for line in p.read_text(encoding="utf-8").splitlines():
-            m = re.match(r"\s*(\w*(?:password|token|secret|credential)\w*):\s*(\S.*)", line, re.I)
+            m = re.match(
+                r"\s*(\w*(?:password|token|secret|credential)\w*):\s*(\S.*)", line, re.IGNORECASE
+            )
             if m and m[1] not in {
                 "existingSecret",
                 "secretKey",
@@ -102,7 +104,7 @@ def test_dockerfile():
     lines = [ln for ln in d.splitlines() if ln.strip() and not ln.lstrip().startswith("#")]
     users = [ln for ln in lines if ln.startswith("USER ")]
     assert users and not re.search(r"USER\s+(root|0)\b", users[-1])
-    assert not re.search(r"^\s*ADD\s+https?://", d, re.M | re.I)
+    assert not re.search(r"^\s*ADD\s+https?://", d, re.MULTILINE | re.IGNORECASE)
     assert "HEALTHCHECK" in d
     froms = [ln for ln in lines if re.match(r"(FROM|COPY --from=\S+?)\s", ln)]
     images = [
@@ -114,7 +116,9 @@ def test_dockerfile():
     for image in images:
         assert "@sha256:" in image or "TODO: fill the digest of" in d, image
     assert froms
-    assert not re.search(r"^\s*(ENV|ARG)\s+\w*(SECRET|TOKEN|PASSWORD|KEY)\w*=", d, re.M | re.I)
+    assert not re.search(
+        r"^\s*(ENV|ARG)\s+\w*(SECRET|TOKEN|PASSWORD|KEY)\w*=", d, re.MULTILINE | re.IGNORECASE
+    )
 
 
 @pytest.mark.skipif(shutil.which("helm") is None, reason="helm is not installed")

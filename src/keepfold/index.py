@@ -41,7 +41,7 @@ from keepfold.index_cols import (  # noqa: F401  (the names other modules import
     link_targets,
 )
 from keepfold.index_cols import edge_targets as _edge_targets  # noqa: F401
-from keepfold.index_cols import plain as _plain  # noqa: F401
+from keepfold.index_cols import plain as _plain
 from keepfold.index_cols import target as _target  # noqa: F401
 from keepfold.index_store import _FTS_COLS, _VIEW_COLS, IndexStore
 from keepfold.levels import GLYPH

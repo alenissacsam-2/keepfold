@@ -358,7 +358,7 @@ def test_the_inlined_bundle_has_no_script_close_or_comment_open_and_still_parses
     (web / "dash.js").write_text(evil, encoding="utf-8")
     monkeypatch.setattr(dashboard, "WEB", web)
     html = dashboard.render_dash_snapshot({"pages": []})
-    m = re.search(r'<script type="module">(.*?)</script>', html, re.S)
+    m = re.search(r'<script type="module">(.*?)</script>', html, re.DOTALL)
     js = m.group(1)
     assert "</script" not in js.lower() and "<!--" not in js
     assert js.count("\\x3C/") == 3 and js.count("\\x3C!--") == 2

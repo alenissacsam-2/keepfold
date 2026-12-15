@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 import pytest
 from conftest import events, git, note
 from test_app import call
-from test_app import fakes as fakes  # noqa: F401 (fixture: nothing real runs or opens)
+from test_app import fakes as fakes
 from test_topics import BASE, Dims, build_tree
 from typer.testing import CliRunner
 

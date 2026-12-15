@@ -1196,7 +1196,9 @@ def check_id_clashes(root: Path) -> tuple[str, str, str, str]:
 
 
 # RR-38: the import header (`Source: <label> · Date:`) or a chat page's Timeline line
-_IMPORT_HEAD = re.compile(r"^(?:Timeline: [^\n]*?)?Source: ([^·\n]+?) · Date: [^\n]*$", re.M)
+_IMPORT_HEAD = re.compile(
+    r"^(?:Timeline: [^\n]*?)?Source: ([^·\n]+?) · Date: [^\n]*$", re.MULTILINE
+)
 OTHER_SOURCE = "other"  # a label no Keepfold importer writes: never printed, it may be page text
 
 

@@ -152,7 +152,7 @@ def where(expr: str):
         else:
             out.append(f"R[{word!r}]")
     code = compile(" ".join(out), "<where>", "eval")
-    return lambda row: bool(eval(code, {"__builtins__": {}}, {"R": Row(row)}))  # noqa: S307
+    return lambda row: bool(eval(code, {"__builtins__": {}}, {"R": Row(row)}))
 
 
 class FakeSF:

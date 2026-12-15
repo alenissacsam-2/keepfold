@@ -90,7 +90,7 @@ SIDE_WORDS = 3  # words in one side of "X vs Y"
 _ASKS = re.compile(
     r"(?:how|why|what|when|where|which|who|does|do|did|is|are|should|can|"
     r"could|would|will)\b",
-    re.I,
+    re.IGNORECASE,
 )  # a side that starts a question is a clause
 _GAPS = re.compile(
     _LEAD + r"what (?:am i|have i been|else am i) missing (?:about|on|in|for) "
@@ -124,13 +124,13 @@ _TAIL_FILL = re.compile(
     r"| in keepfold| at all| before| then| now)+$"
 )
 _OPEN = re.compile(r"^ ?(?:(?:did|do|have|had) i|i (?:have|had|made|wrote|saved))\b")
-_YEAR = re.compile(r"\b(?:(this|last) year|in (\d{4}))\b", re.I)
+_YEAR = re.compile(r"\b(?:(this|last) year|in (\d{4}))\b", re.IGNORECASE)
 _MONTH = (
     r"jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?"
     r"|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?"
 )  # as chat._M
 _OF_MONTH = re.compile(
-    rf"\b(?:of|for|during|over)\s+({_MONTH})\b\.?(?:\s+(\d{{4}}))?(?![\w-])", re.I
+    rf"\b(?:of|for|during|over)\s+({_MONTH})\b\.?(?:\s+(\d{{4}}))?(?![\w-])", re.IGNORECASE
 )
 _FOCUS = {
     "chat": "chats",
@@ -275,7 +275,10 @@ def _matcher(ws: list[str]):
     # whole words, their plurals ("clas" from "class": classes) and a version (python3), so
     # "java" is not JavaScript; edges are word characters or marks, not \b: a vowel sign is not
     # \w, so \b would end हिंदी early and start a match mid-word (जेक्ट inside प्रोजेक्ट)
-    rxs = [re.compile(_EDGE_L + re.escape(w) + r"(?:s|es|ses)?\d*" + _EDGE_R, re.I) for w in ws]
+    rxs = [
+        re.compile(_EDGE_L + re.escape(w) + r"(?:s|es|ses)?\d*" + _EDGE_R, re.IGNORECASE)
+        for w in ws
+    ]
     return (lambda hay: all(rx.search(hay) for rx in rxs)), rxs
 
 

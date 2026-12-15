@@ -126,7 +126,20 @@ line-length = 100
 target-version = "py314"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP"]
+select = ["E", "F", "I", "B", "UP", "SIM", "RET", "C4", "PIE", "FURB167", "RUF100"]
+# Only the named preview rules (FURB167) run; no other preview rule switches on.
+preview = true
+explicit-preview-rules = true
+# Codes from other linters stay in noqa comments; RUF100 would drop them with their reason text.
+external = ["BLE", "SLF", "N", "A002", "SIM115"]
+# Rules with hits left after the safe fixes; a later batch fixes them by hand, then drops each.
+# SIM905 stays out too: its fix spreads .split() word lists into one word per line.
+ignore = [
+    "SIM105", "SIM118", "SIM115", "SIM102", "SIM117", "SIM112", "SIM905", "SIM113", "SIM401", "SIM201",
+    "RET503", "RET504",
+    "C408", "C416", "C402", "C419", "C414",
+    "PIE810",
+]
 
 [tool.ruff.lint.per-file-ignores]
 "ee/**/cli.py" = ["B008"]  # typer's option defaults are calls by design

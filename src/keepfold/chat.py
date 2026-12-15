@@ -205,16 +205,16 @@ _POINTS_BACK = frozenset(
     "it its it's that this these those they them their he she him his her same also else "
     "more former latter".split()
 )
-_OPENS_FOLLOW_UP = re.compile(r"\s*(?:and|but|so|also|what\s+about|how\s+about)\b", re.I)
+_OPENS_FOLLOW_UP = re.compile(r"\s*(?:and|but|so|also|what\s+about|how\s+about)\b", re.IGNORECASE)
 # "the second one", "which one", "can a list be one?": a pick from the last answer ("one"
 # elsewhere is too common: "one-hot encoding")
 _PICKS_ONE = re.compile(
-    r"\b(?:first|second|third|last|other|previous|which)\s+ones?\b|\bones?\W*$", re.I
+    r"\b(?:first|second|third|last|other|previous|which)\s+ones?\b|\bones?\W*$", re.IGNORECASE
 )
 # "the algorithms that I know": a relative clause, not "that" pointing back
-_RELATIVE_THAT = re.compile(r"\bthat\s+(?:i|you|we|they|he|she|my|your|our|their)\b", re.I)
+_RELATIVE_THAT = re.compile(r"\bthat\s+(?:i|you|we|they|he|she|my|your|our|their)\b", re.IGNORECASE)
 # "this year" is a date (chat_facts reads years; _when does not), never "this" pointing back
-_THIS_YEAR = re.compile(r"\bthis\s+year\b", re.I)
+_THIS_YEAR = re.compile(r"\bthis\s+year\b", re.IGNORECASE)
 
 
 def follow_up(text: str, got=None) -> bool:
@@ -266,7 +266,7 @@ _PICK = re.compile(
     rf"\bthe\s+({_ORD})\b(?!\s+(?:times?|days?|weeks?|months?|years?|steps?|part|half|place"
     rf"|things?)\b)(?=\s*(?:[\w'-]+\s*)?(?:[?.!,;:]|$))|\b({_ORD})\s+one\b"
     rf"|\bnumber\s+(\d{{1,2}})\b|#(\d{{1,2}})\b|\bthe\s+other\s+one\b",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -427,25 +427,25 @@ def delete_all(vault: Vault) -> int:
 
 # "which sites did I visit in the past 4 months?": answered from the stored day counts, every
 # site in the range, never from a few passages (a small model lists some and repeats them)
-_SITES_Q = re.compile(r"\b(?:sites?|websites?|domains?)\b", re.I)
+_SITES_Q = re.compile(r"\b(?:sites?|websites?|domains?)\b", re.IGNORECASE)
 # "which sites did I visit", "sites I've been on", "my most visited sites": the person's own
 # browsing, never "the domain of every function" or "the binding sites used by hemoglobin"
 _LIST_Q = re.compile(
     r"\b(?:i|i've|ive|me|my)\b[\w\s',-]{0,40}?\b(?:visit\w*|went|go|gone|been"
     r"|open\w*|brows\w*|use[ds]?|surf\w*)\b",
-    re.I,
+    re.IGNORECASE,
 )
 # a browser filter only as "in Comet", "on Edge": "sites to learn edge detection" is no browser
 _BROWSER = re.compile(
     r"\b(?:in|on|using|from|with)\s+(?:the\s+)?(?:google\s+|microsoft\s+)?"
     r"(chrome|edge|brave|comet|firefox|opera|vivaldi|arc)\b",
-    re.I,
+    re.IGNORECASE,
 )
 # "what's a good site to practise SQL?", "can you suggest websites I could use?": advice
 _SUGGEST = re.compile(
     r"\b(?:good|best|better|suggest\w*|recommend\w*|should\s+i\s+use"
     r"|could\s+use)\b",
-    re.I,
+    re.IGNORECASE,
 )
 # words a plain "list my sites" question holds besides its date and browser; any other word is
 # a topic ("which sites do I use for DSA?"), for the passages
@@ -595,13 +595,19 @@ def site_list(
 # a named service -> (its name, its sites): keepfold.query's, chat.SERVICES as before
 SERVICES = qparse.SERVICES
 _SERVICE_OF = {s: name for _, name, ss in SERVICES for s in ss}
-_WATCH_VERB = re.compile(r"\bwatch(?:ed|ing|es)?\b", re.I)
-_SAW = re.compile(r"\b(?:seen|saw|viewed)\b", re.I)  # with a video word or a service only
-_VIDEO_NOUN = re.compile(r"\b(?:videos?|movies?|films?|series|shows?|episodes?|shorts?)\b", re.I)
-_WATCH_ME = re.compile(r"\b(?:i|i've|ive|i'd|me|my)\b", re.I)
-_WATCH_ADVICE = re.compile(r"\b(?:should|could|good|best|better|suggest\w*|recommend\w*)\b", re.I)
+_WATCH_VERB = re.compile(r"\bwatch(?:ed|ing|es)?\b", re.IGNORECASE)
+_SAW = re.compile(r"\b(?:seen|saw|viewed)\b", re.IGNORECASE)  # with a video word or a service only
+_VIDEO_NOUN = re.compile(
+    r"\b(?:videos?|movies?|films?|series|shows?|episodes?|shorts?)\b", re.IGNORECASE
+)
+_WATCH_ME = re.compile(r"\b(?:i|i've|ive|i'd|me|my)\b", re.IGNORECASE)
+_WATCH_ADVICE = re.compile(
+    r"\b(?:should|could|good|best|better|suggest\w*|recommend\w*)\b", re.IGNORECASE
+)
 _EARLY, _LATE, _HOW_MANY = qparse.EARLY, qparse.LATE, qparse.HOW_MANY  # one reading, every path
-_PLURAL = re.compile(r"\b(?:videos|movies|films|shows|episodes|shorts|all|everything|list)\b", re.I)
+_PLURAL = re.compile(
+    r"\b(?:videos|movies|films|shows|episodes|shorts|all|everything|list)\b", re.IGNORECASE
+)
 # words a plain "what did I watch" question holds besides its date: any other is a topic
 # ("which video about attention did I watch?"), for the passages
 _WATCH_WORDS = frozenset(
@@ -628,8 +634,8 @@ _WATCH_WORDS = frozenset(
 # naming it ("Malayalam series I watched last week"). shortcut: a Devanagari title counts as
 # Hindi, and a Hindi song titled in English letters does not; tell more apart if users ask
 _LANGS = (
-    ("Malayalam", re.compile(r"\bmalayala\w*|മലയാള\S*|मलयालम", re.I), re.compile("[ഀ-ൿ]")),
-    ("Hindi", re.compile(r"\bhindi\w*|हिंदी|हिन्दी|ഹിന്ദി", re.I), re.compile("[ऀ-ॿ]")),
+    ("Malayalam", re.compile(r"\bmalayala\w*|മലയാള\S*|मलयालम", re.IGNORECASE), re.compile("[ഀ-ൿ]")),
+    ("Hindi", re.compile(r"\bhindi\w*|हिंदी|हिन्दी|ഹിന്ദി", re.IGNORECASE), re.compile("[ऀ-ॿ]")),
 )
 WATCH_SHOWN = 40  # items listed; the rest are counted
 # what counts as watched and a title's service tail: the visit items' rules (one place)
@@ -644,7 +650,7 @@ def asks_watch(text: str, today: date | None = None) -> dict | None:
     single earliest or latest), count}; None for any other question (advice, a topic)."""
     dated = _when(text, today or _today())
     rest = text[: dated[2][0]] + " " + text[dated[2][1] :] if dated else text
-    named = [(name, ss) for rx, name, ss in SERVICES if re.search(rx, rest, re.I)]
+    named = [(name, ss) for rx, name, ss in SERVICES if re.search(rx, rest, re.IGNORECASE)]
     said = qparse.WATCHED_IN.search(rest)  # "dekha", "kandu": the person's own, "I" or not
     if (
         not (said or _WATCH_ME.search(rest) or qparse.ME_IN.search(rest))
@@ -662,7 +668,7 @@ def asks_watch(text: str, today: date | None = None) -> dict | None:
     for _, rx, _ in _LANGS:  # a language named filters by the title, no topic either
         bare = rx.sub(" ", bare)
     for rx, _, _ in SERVICES:  # a service's name, with Malayalam's "on" (യൂട്യൂബിൽ), is no topic
-        bare = re.sub(rf"(?:{rx})(?:ി(?:ൽ|ലെ))?", " ", bare, flags=re.I)
+        bare = re.sub(rf"(?:{rx})(?:ി(?:ൽ|ലെ))?", " ", bare, flags=re.IGNORECASE)
     words = {w for w in topic(bare, (0, 0)).split() if not w.isdigit()}
     if words - _WATCH_WORDS:
         return None
@@ -876,12 +882,12 @@ def watch_list(
 _SONG = re.compile(
     r"\b(?:songs?|tracks?|music|gaane|gaana|paattu\w*|pattukal\w*)\b|गाने|गाना"
     r"|गीत|പാട്ട്\S*",
-    re.I,
+    re.IGNORECASE,
 )
 _LIKED = re.compile(
     r"\b(?:liked?|loved?|saved|favou?rites?|hearted|pasand)\b|पसंद|ഇഷ്ട\S*"
     r"|\bishta\w*",
-    re.I,
+    re.IGNORECASE,
 )
 # words a plain "which songs did I like" holds; any other is a topic ("songs like Tum Hi Ho")
 _LIKE_WORDS = _WATCH_WORDS | frozenset(
@@ -896,12 +902,12 @@ NO_LIKES = (
     "(its YourLibrary.json holds the songs you liked); YouTube Music likes are not "
     "imported yet."
 )
-_LIKED_LINE = re.compile(r"^- (.+?) — (.+)$", re.M)  # life_sources' liked songs page
+_LIKED_LINE = re.compile(r"^- (.+?) — (.+)$", re.MULTILINE)  # life_sources' liked songs page
 # a music service whose likes are never imported: its question is not answered from Spotify's
 _OTHER_MUSIC = re.compile(
     r"(you\s*tube(?:\s+music)?|\byt(?:\s+music)?\b|apple\s+music"
     r"|jio\s*saavn|\bsaavn\b|wynk|amazon\s+music|soundcloud|deezer|tidal)",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -911,7 +917,7 @@ def asks_likes(text: str) -> bool:
     if (
         not (_SONG.search(text) and _LIKED.search(text))
         or _WATCH_ADVICE.search(text)
-        or re.search(r"\bwould\b", text, re.I)
+        or re.search(r"\bwould\b", text, re.IGNORECASE)
         or not (_WATCH_ME.search(text) or qparse.ME_IN.search(text))
     ):
         return False
@@ -925,7 +931,7 @@ def liked_songs(vault: Vault, text: str, sources: dict, cite: list | None = None
     Under Chat's `notes` switch (a private page: `private`)."""
     from keepfold import life_sources
 
-    if (other := _OTHER_MUSIC.search(text)) and not re.search(r"spotify", text, re.I):
+    if (other := _OTHER_MUSIC.search(text)) and not re.search(r"spotify", text, re.IGNORECASE):
         return (
             f"No liked songs from {' '.join(other[1].split())} are imported in Keepfold: "
             "only Spotify's liked songs can be imported."
@@ -1439,11 +1445,11 @@ def remembers(msgs: list, sources: dict | None = None) -> int:
     return sent[0][0] if sent else len(msgs)
 
 
-_HEADING = re.compile(r"^#{1,6}\s+(.+)$", re.M)
+_HEADING = re.compile(r"^#{1,6}\s+(.+)$", re.MULTILINE)
 
 
 RELATIVES = 3  # names one "my <relation>" may add to the search
-_MY = re.compile(r"\bmy\s+\w", re.I)
+_MY = re.compile(r"\bmy\s+\w", re.IGNORECASE)
 
 
 def relatives(vault: Vault, text: str) -> list[str]:
@@ -1463,7 +1469,7 @@ def relatives(vault: Vault, text: str) -> list[str]:
         tag = re.escape(rel).replace(r"\-", r"[\s-]")
         if (
             rel
-            and re.search(rf"\bmy\s+{tag}s?\b", text, re.I)
+            and re.search(rf"\bmy\s+{tag}s?\b", text, re.IGNORECASE)
             and (name := chat_study._title(title))
             and name not in out
         ):
@@ -1840,7 +1846,7 @@ def _by_meaning(vault: Vault, text: str, own, today: date, s: dict) -> Route | N
             ),
         )
     if want == "watch":
-        named = [(n, ss) for rx, n, ss in SERVICES if re.search(rx, text, re.I)]
+        named = [(n, ss) for rx, n, ss in SERVICES if re.search(rx, text, re.IGNORECASE)]
         q = {
             "sites": {x for _, ss in named for x in ss} or None,
             "names": [n for n, _ in named],
@@ -1935,18 +1941,18 @@ def _by_code(vault: Vault, r: Route, sources: dict, today: date) -> str:
     )
 
 
-_SPLIT = re.compile(r",?\s+and\s+|\s*;\s+", re.I)
-_WH = re.compile(r"\b(?:what|which|who|whom|whose|when|where|why|how)\b", re.I)
+_SPLIT = re.compile(r",?\s+and\s+|\s*;\s+", re.IGNORECASE)
+_WH = re.compile(r"\b(?:what|which|who|whom|whose|when|where|why|how)\b", re.IGNORECASE)
 _AUX = re.compile(
     r"\s*(?:is|are|was|were|do|does|did|can|could|should|would|will|have|has"
     r"|had)\b",
-    re.I,
+    re.IGNORECASE,
 )
 # "..., and did I reverse it later?" asks about the first half's own answer (D20 D2)
 _NO_SPLIT = re.compile(
     r"^\s*compare\b|\bvs\.?(?!\w)|\bversus\b"
     r"|\band did i (?:reverse|change|undo|switch) (?:it|that)\b",
-    re.I,
+    re.IGNORECASE,
 )
 HALF_WORDS = 3  # "where and when ...?" is one question
 
@@ -2156,7 +2162,8 @@ def _route_stage(t: SimpleNamespace) -> bool:
     # D20 T1: "before July 2026" starts on the first day the search can read (read only then)
     first, hd = (
         None,
-        re.search(r"\bbefore\b", f"{text}\n{prev}", re.I) and _horizon_days(vault, s["sources"]),
+        re.search(r"\bbefore\b", f"{text}\n{prev}", re.IGNORECASE)
+        and _horizon_days(vault, s["sources"]),
     )
     try:
         first = date.fromisoformat(hd[0]) if hd else None

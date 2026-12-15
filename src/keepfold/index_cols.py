@@ -39,7 +39,7 @@ EDGE_KEYS = (
 )
 WIKILINK_RE = re.compile(r"^\[\[([^\]|#^]+)(?:[|#^][^\]]*)?\]\]$")
 LINK_RE = re.compile(r"\[\[([^\]]+)\]\]")  # a [[link]] anywhere in text
-FENCE_RE = re.compile(r"^(```|~~~).*?^\1[^\n]*$", re.M | re.S)
+FENCE_RE = re.compile(r"^(```|~~~).*?^\1[^\n]*$", re.MULTILINE | re.DOTALL)
 
 # SEARCH3a: every script's combining marks (vowel signs, viramas, harakat: textnorm.MARKS) are
 # word characters, not separators; remove_diacritics 2 still folds Latin accents (café -> cafe).

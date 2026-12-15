@@ -66,7 +66,7 @@ def test_user_hit_below_the_claim_moves_directly_above_it():
     notes = {"you": chat(USER)}
     kw = setup({"ai": origin.AI, "you": origin.CHAT}, notes)
     h = [hit("ai"), hit("x"), hit("y"), hit("you")]
-    out = anchor.place(h, pool=lambda: {}, **kw)
+    out = anchor.place(h, pool=dict, **kw)
     assert ids(out) == ["you", "ai", "x", "y"]
     assert out[0]["anchor_for"] == "ai"
     assert "anchor_for" not in h[3]  # the input rows are not changed
@@ -74,7 +74,7 @@ def test_user_hit_below_the_claim_moves_directly_above_it():
 
 def test_user_hit_already_above_is_left_alone():
     kw = setup({"ai": origin.AI, "you": origin.CHAT}, {"you": chat(USER)})
-    out = anchor.place([hit("you"), hit("ai")], pool=lambda: {}, **kw)
+    out = anchor.place([hit("you"), hit("ai")], pool=dict, **kw)
     assert ids(out) == ["you", "ai"] and all("anchor_for" not in r for r in out)
 
 
@@ -103,7 +103,7 @@ def test_at_most_anchor_max_rows_are_added(monkeypatch):
 def test_newest_same_question_statement_wins():
     notes = {"mar": chat(USER, "2026-03-01"), "jun": chat(USER, "2026-06-01")}
     kw = setup({"ai": origin.AI, "mar": origin.CHAT, "jun": origin.CHAT}, notes)
-    out = anchor.place([hit("ai"), hit("mar"), hit("jun")], pool=lambda: {}, **kw)
+    out = anchor.place([hit("ai"), hit("mar"), hit("jun")], pool=dict, **kw)
     assert ids(out) == ["jun", "ai", "mar"] and out[0]["anchor_for"] == "ai"
 
 
@@ -114,7 +114,7 @@ def test_near_miss_does_not_anchor():
     kw["chunk"] = lambda h: "The chemistry exam is on 14 March. Bring a calculator."
     kw["words"] = anchor.tokens("chemistry exam date")
     h = [hit("ai"), hit("p")]
-    assert anchor.place(h, pool=lambda: {}, **kw) == h
+    assert anchor.place(h, pool=dict, **kw) == h
 
 
 def test_paste_line_in_a_mine_chat_is_not_an_anchor():
@@ -274,7 +274,7 @@ def test_the_anchor_sees_a_claim_that_contradicts_the_users_value():
     assert not anchor.same_question("My bike lock code is cobalt-3571.", CLAIM, VISA)
     kw = setup({"ai": origin.AI, "own": origin.CHAT}, {"own": chat(STATED)})
     kw.update(words=VISA, chunk=lambda h: CLAIM)
-    out = anchor.place([hit("ai"), hit("own")], pool=lambda: {}, **kw)
+    out = anchor.place([hit("ai"), hit("own")], pool=dict, **kw)
     assert ids(out) == ["own", "ai"] and out[0]["anchor_for"] == "ai"
 
 
@@ -377,5 +377,5 @@ def test_lazy_rows_anchor_like_resident_rows():
     outs = []
     for notes in (eager, lazy):
         kw = setup({"ai": origin.AI, "you": origin.CHAT}, notes)
-        outs.append(anchor.place([hit("ai"), hit("x"), hit("you")], pool=lambda: {}, **kw))
+        outs.append(anchor.place([hit("ai"), hit("x"), hit("you")], pool=dict, **kw))
     assert ids(outs[0]) == ["you", "ai", "x"] and outs[0] == outs[1]

@@ -46,7 +46,9 @@ _HINT = {
     "goal": "goal",
     "goals": "goal",
 }
-_AI = re.compile(r"\b(claude|gpt|chatgpt|gemini|copilot|llm|assistant|openai|anthropic|ai)\b", re.I)
+_AI = re.compile(
+    r"\b(claude|gpt|chatgpt|gemini|copilot|llm|assistant|openai|anthropic|ai)\b", re.IGNORECASE
+)
 _ORIGIN_KEYS = ("source", "author", "created_by", "generator", "agent")
 _KEY = re.compile(r"^([A-Za-z0-9_.-]{1,64})\s*:\s*(.*)$")
 _OBS = re.compile(r"^\s{0,8}[-*+]\s+\[([^\[\]\n]{1,64})\]\s+(\S.*)$")

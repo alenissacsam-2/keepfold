@@ -56,7 +56,7 @@ HALF_LIFE = 45.0  # days: recency of an undated activity question
 RECENCY = 0.15  # its share of a visit's score (0.85 relevance)
 GROUP, BATCH = 256, 64  # items embedded between saves; per model call
 _CHUNK = 500  # keys per SQL IN list
-_TRACK = re.compile(r"utm_\w*|si|feature|pp", re.I)
+_TRACK = re.compile(r"utm_\w*|si|feature|pp", re.IGNORECASE)
 # a page or a list of a video site, not something watched (after a 2-letter region: /in/...)
 NOT_WATCHED = frozenset(
     "search results browse explore home login signin signup account "
@@ -75,9 +75,9 @@ TAIL = re.compile(
     r"\s*(?:[-|–—•]\s*)+(?:"
     + "|".join(re.escape(n) for _, n, _ in query.SERVICES)
     + r"|Hotstar|Disney\+ Hotstar|Prime Video)\s*$",
-    re.I,
+    re.IGNORECASE,
 )
-_HEAD = re.compile(r"^(?:Watched|Visited|Viewed)\s+", re.I)
+_HEAD = re.compile(r"^(?:Watched|Visited|Viewed)\s+", re.IGNORECASE)
 # words of a question that name no topic of a visit (wrappers, watch verbs, services)
 _SKIP = (
     STOPWORDS
@@ -89,7 +89,7 @@ _SKIP = (
         "that this those about page pages site sites visit visited website".split()
     )
 )
-_ACTIVITY = re.compile(r"\bvisit(?:ed|ing|s)?\b|\bbrows(?:e|ed|ing)\b", re.I)
+_ACTIVITY = re.compile(r"\bvisit(?:ed|ing|s)?\b|\bbrows(?:e|ed|ing)\b", re.IGNORECASE)
 
 
 # ---- what an item is ------------------------------------------------------------------------
@@ -136,7 +136,7 @@ def clean_title(title: str, site: str) -> str:
     t = TAIL.sub("", render.plain(title or "", 300))
     label = site.split(".")[0]
     if label:
-        t = re.sub(rf"\s*(?:[-|–—•]\s*)+{re.escape(label)}\s*$", "", t, flags=re.I)
+        t = re.sub(rf"\s*(?:[-|–—•]\s*)+{re.escape(label)}\s*$", "", t, flags=re.IGNORECASE)
     return _HEAD.sub("", t).strip()
 
 

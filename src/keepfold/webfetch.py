@@ -95,7 +95,7 @@ def _agent() -> str:
 # ---- the URL rules ---------------------------------------------------------------------------
 
 _HOST = re.compile(r"[a-z0-9_]([a-z0-9_.-]*[a-z0-9_])?")
-_META = re.compile(rb"<meta[^>]+?charset\s*=\s*[\"']?\s*([-\w.:]+)", re.I)
+_META = re.compile(rb"<meta[^>]+?charset\s*=\s*[\"']?\s*([-\w.:]+)", re.IGNORECASE)
 _REFUSE = {"link_local", "loopback", "not_public", "multicast"}
 
 

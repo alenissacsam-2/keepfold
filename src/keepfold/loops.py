@@ -18,16 +18,16 @@ _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 EXAM_TITLE = re.compile(
     r"\b(?:exams?|tests?|interviews?|OAs?|online assessments?|aptitude|"
     r"quiz(?:zes)?)\b",
-    re.I,
+    re.IGNORECASE,
 )
-PLAN_TITLE = re.compile(r"\b(?:sprints?|study plans?)\b", re.I)
+PLAN_TITLE = re.compile(r"\b(?:sprints?|study plans?)\b", re.IGNORECASE)
 # a software test is work, not an exam: "write unit tests", "fix the flaky test", "test harness"
 CODE_TEST = re.compile(
     r"\b(?:unit|integration|e2e|end-to-end|regression|smoke|load|stress|snapshot|flaky|failing|"
     r"broken|perf(?:ormance)?|ui|api|pytest|jest|playwright)\s+tests?\b"
     r"|\btests?\s+(?:harness|suites?|cases?|coverage|runners?|framework|files?|fixtures?|data)\b"
     r"|\b(?:write|fix|run|rerun|add|update|debug)\s+(?:the\s+|a\s+|some\s+|more\s+)?tests?\b",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -41,7 +41,7 @@ PREP_VERB = re.compile(
     r"(?:prepare|prep|study|revise|revision|practice|practise|review|read|"
     r"finish|complete|solve|book|register|apply|submit|send|email|call|"
     r"work\s+on)\b",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -66,7 +66,7 @@ def section_text(body: str, heading: str) -> str:
             on = m.group(2) == heading
         elif on:
             out.append(ln)
-    return re.sub(r"<!--.*?-->", "", "\n".join(out), flags=re.S).strip()
+    return re.sub(r"<!--.*?-->", "", "\n".join(out), flags=re.DOTALL).strip()
 
 
 def loop_row(n) -> dict:
@@ -189,7 +189,7 @@ TITLE_CHARS = 120
 _TODO = re.compile(
     r"[ \t]*(?:(?:[-*+]|\d{1,9}\.)[ \t]+)?(?:\[([ xX])\][ \t]*)?"
     r"(?:todo|to[ \t-]do|action[ \t]item|action)[ \t]*:(.*)",
-    re.I,
+    re.IGNORECASE,
 )
 _ITEM = re.compile(r"[ \t]*(?:[-*+]|\d{1,9}[.)])(?:[ \t]|$)")
 _FENCE = re.compile(r"[ \t]{0,3}(`{3,}|~{3,})")
@@ -198,13 +198,13 @@ _DUE_WORD = r"\b(?:by|before|due|until|deadline)\b"
 _DUE_DAY = re.compile(
     rf"{_DUE_WORD}\s+(?:on\s+)?(monday|tuesday|wednesday|thursday|friday|"
     r"saturday|sunday)\b",
-    re.I,
+    re.IGNORECASE,
 )
 # a due word, then an ISO day, or a phrase of up to 4 words that pinning dated
 _DUE = re.compile(
     rf"{_DUE_WORD}:?\s+(?:(\d{{4}}-\d\d-\d\d)\b|(?:[\w'’]+\s+){{1,4}}"
     r"\((\d{4}-\d\d-\d\d)(?: to (\d{4}-\d\d-\d\d))?\))",
-    re.I,
+    re.IGNORECASE,
 )
 
 

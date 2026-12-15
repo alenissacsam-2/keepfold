@@ -46,4 +46,4 @@ def test_importing_the_bench_leaves_the_fill_switches_as_they_were():
     with pytest.MonkeyPatch.context() as mp:
         _bench(mp)
         assert not semantic.FILL_LATER  # the script's pin is there while the test runs
-    assert (graph.FILL_LATER, semantic.FILL_LATER) == before
+    assert before == (graph.FILL_LATER, semantic.FILL_LATER)

@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(os.environ["MEMLIFE_ROOT"]).resolve()
 _DATE = re.compile(r"^\[(\d{4}-\d{2}-\d{2})\]")
-_WORD = re.compile(r"\w+", re.U)
+_WORD = re.compile(r"\w+", re.UNICODE)
 INFER = os.environ.get("MEMLIFE_MEM0_INFER") == "1"
 MODEL = os.environ.get("MEMLIFE_MEM0_EMBED_MODEL") or "BAAI/bge-small-en-v1.5"
 USER = "memlife"

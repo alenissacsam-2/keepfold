@@ -14,7 +14,7 @@ from keepfold_business import audit, rootbackup, server
 from keepfold_business import config as cfgmod
 from keepfold_business.cli import app
 from keepfold_business.kms import KmsError
-from test_cli_ops import ENC, PID, C, World, event, plant  # noqa: F401
+from test_cli_ops import ENC, PID, C, World, event, plant
 from typer.testing import CliRunner
 
 from keepfold import backupkeys as bk

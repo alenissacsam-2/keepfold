@@ -83,7 +83,7 @@ def test_a_missing_file_is_created_for_a_detected_app(home, tid):
 
 def test_an_app_that_is_not_installed_is_skipped(home):
     assert (
-        targets.plan_all({t: True for t in ("zed", "cline", "copilot-cli", "junie")}, ENTRY) == []
+        targets.plan_all(dict.fromkeys(("zed", "cline", "copilot-cli", "junie"), True), ENTRY) == []
     )
 
 

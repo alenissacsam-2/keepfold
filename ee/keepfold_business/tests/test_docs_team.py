@@ -34,7 +34,7 @@ SUBCOMMANDS = {"users", "token", "kill", "audit", "groups", "connector"}
 
 def _commands() -> list[list[str]]:
     """Each `keepfold business ...` in a code block or a code span, as its words."""
-    lines = re.findall(r"^keepfold business .+$", TEXT, re.M) + [
+    lines = re.findall(r"^keepfold business .+$", TEXT, re.MULTILINE) + [
         c for c in re.findall(r"`([^`\n]+)`", TEXT) if c.startswith("keepfold business ")
     ]
     return [shlex.split(re.sub(r"\.\.\.|<[^>]*>", "x", ln))[2:] for ln in lines]
@@ -76,8 +76,10 @@ def test_team_yaml_keys_and_defaults():
     assert fields["port"] == cfgmod.DEFAULT_PORT == 8443 and fields["token_ttl_days"] == 90
     assert fields["zero_egress"] is True and fields["git"] is False
     assert (fields["session_idle_minutes"], fields["session_hours"]) == (30, 8)
-    assert re.findall(r"^  - (\w+):", TEXT, re.M)[:1] == ["issuer"]  # the oidc example's keys:
-    for key in re.findall(r"^    (\w+):", TEXT, re.M):
+    assert re.findall(r"^  - (\w+):", TEXT, re.MULTILINE)[:1] == [
+        "issuer"
+    ]  # the oidc example's keys:
+    for key in re.findall(r"^    (\w+):", TEXT, re.MULTILINE):
         assert key in {
             "issuer",
             "client_id",

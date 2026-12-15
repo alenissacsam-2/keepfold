@@ -85,7 +85,7 @@ setTimeout(() => { try { proc.kill(); } catch (e) {}
   out.inkFill = await ev("getComputedStyle(document.querySelector('.mk-fill-ink')).fill");
   process.stdout.write(JSON.stringify(out) + '\n', () => { try { proc.kill(); } catch (e) {} process.exit(0); });
 })().catch((e) => { process.stdout.write(JSON.stringify({ fatal: String(e && e.stack || e) }) + '\n', () => process.exit(2)); });
-"""  # noqa: E501  (JavaScript)
+"""
 
 
 def _story(tmp_path, url: str, reduced: bool = False, wait: int = 300) -> dict:

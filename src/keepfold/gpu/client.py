@@ -194,7 +194,7 @@ def _hello(p: subprocess.Popen) -> dict:
     return hello
 
 
-def open(preset: str, cmd: list[str] | None = None) -> Client | None:  # noqa: A001
+def open(preset: str, cmd: list[str] | None = None) -> Client | None:
     """Start the GPU child for `preset`, or None: no sealed pack, the preset is not allowed
     (`gpu`, `gpu_mb`), KEEPFOLD_GPU=0, no usable GPU or free VRAM below `gpu_mb`, a local LLM
     loaded or loading, another process holds the machine lock (D7), or the child failed to start

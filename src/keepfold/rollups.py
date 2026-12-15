@@ -71,8 +71,8 @@ _INPUT_KINDS = (
 # subjects; a person page's name links the week's people
 WEEK_MAX = 1600  # R3-6: a week page's characters; lists are cut, never padded
 WEEK_ROWS = 4  # rows per list on a week page before the cut
-_CALENDAR = re.compile(r"^Source: Calendar · Date: ", re.M)  # sources' month page header
-_EVENT = re.compile(r"^- (\d{4}-\d\d-\d\d)\b.*$", re.M)
+_CALENDAR = re.compile(r"^Source: Calendar · Date: ", re.MULTILINE)  # sources' month page header
+_EVENT = re.compile(r"^- (\d{4}-\d\d-\d\d)\b.*$", re.MULTILINE)
 _LINK = re.compile(r"\[\[([^\]|#]+)")
 
 

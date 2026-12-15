@@ -156,14 +156,14 @@ def _goal_words(ps: list[dict], rows: list[dict]) -> dict[str, dict]:
         for r in rows:
             t = claims.bare(r["text"])
             if r["page"] == GOALS and r["status"] == "live" and t != p["new"] and _why(p, t):
-                out |= {w: p for w in _words(t) - _words(p["new"] or "")}
+                out |= dict.fromkeys(_words(t) - _words(p["new"] or ""), p)
     return out
 
 
 def _has(text: str, name: str) -> bool:
     if _HAN.fullmatch(name):
         return name in text
-    flags = re.I if name == name.casefold() else 0  # a casefolded pair or digits: any case
+    flags = re.IGNORECASE if name == name.casefold() else 0  # a casefolded pair or digits: any case
     return re.search(rf"(?<!{_WORD}){re.escape(name)}(?!{_WORD})", text, flags) is not None
 
 

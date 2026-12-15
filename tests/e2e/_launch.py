@@ -19,12 +19,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # tests/, for conftest.FakeEmbed
 
-from conftest import FakeEmbed  # noqa: E402
+from conftest import FakeEmbed
 
-from keepfold import localllm, semantic  # noqa: E402
-from keepfold.app import server  # noqa: E402
-from keepfold.browse import sources  # noqa: E402
-from keepfold.cli import app  # noqa: E402
+from keepfold import localllm, semantic
+from keepfold.app import server
+from keepfold.browse import sources
+from keepfold.cli import app
 
 OLLAMA = "http://127.0.0.1:11434"
 

@@ -99,9 +99,8 @@ def test_fake_embedder_is_deterministic_and_loads_nothing():
 
 
 def test_command_prints_the_numbers(monkeypatch):
-    got = {
-        k: 1
-        for k in (
+    got = dict.fromkeys(
+        (
             "items",
             "lost",
             "me_line",
@@ -122,8 +121,9 @@ def test_command_prints_the_numbers(monkeypatch):
             "tier0_of",
             "found_5",
             "found_asked",
-        )
-    }
+        ),
+        1,
+    )
     monkeypatch.setattr(loop_eval, "run", lambda: got)
     r = CliRunner().invoke(app, ["eval", "loop"])
     assert r.exit_code == 0 and "Items lost of 1: 1" in r.output

@@ -160,7 +160,7 @@ ATTEMPT = (
 )
 _LC_ID = re.compile(r"\blc-\d+\b")
 _LC_URL = re.compile(r"leetcode\.(?:com|cn)/problems/([a-z0-9-]+)")
-_FRONT_FIELD = re.compile(r"""^(title|url):[ \t]*["']?(.*?)["']?[ \t\r]*$""", re.M)
+_FRONT_FIELD = re.compile(r"""^(title|url):[ \t]*["']?(.*?)["']?[ \t\r]*$""", re.MULTILINE)
 
 # relink's navigation lines (`Up: [[x]]`, `People: [[people]]`, `Topics: [[a]], [[b]]`)
 _NAV_LINE = re.compile(r"\s*\w+:\s*\[\[[^\]]*\]\](?:\s*,\s*\[\[[^\]]*\]\])*\s*")
@@ -295,7 +295,7 @@ def contract(vault: Vault, domains: set, events=None, outside=None) -> str:
     return text
 
 
-_CORE_HEAD = re.compile(r"##\s+core(\s+rules)?\s*", re.I)
+_CORE_HEAD = re.compile(r"##\s+core(\s+rules)?\s*", re.IGNORECASE)
 _RULE = re.compile(r"(\d+[.)]|[-*+])\s+(.*)")
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s")
 

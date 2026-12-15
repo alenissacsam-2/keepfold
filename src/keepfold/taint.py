@@ -428,7 +428,7 @@ NETWORK = re.compile(
     r"(pip3?|npm|pnpm|yarn|bun|gem|cargo|go|conda|mamba)\s+(install|add|i|get|update|upgrade)|"
     r"uv\s+(add|sync|lock|tool\s+install)|urllib|httpx|requests\.(get|post|head)|Net\.WebClient|"
     r"HttpClient)(?![\w-])|(https?|ftp)://",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -482,7 +482,9 @@ def _exposing(raw: str) -> tuple[str, dict] | None:
 REFRESH_S = 300  # an exposed session rewrites its marker at most this often (SEC8 round 2)
 # config.yaml's top-level `vault:` value, block (`vault: X:/V`) or flow (`{exclude: [], vault:
 # X:/V}`, which write_config's dump gives a config of scalars and lists), plain or quoted
-VAULT_LINE = re.compile(r"(?:^|[{,]\s*)vault:[ \t]*(['\"]?)([^'\"\n,{}]+?)\1[ \t]*(?:[,}]|$)", re.M)
+VAULT_LINE = re.compile(
+    r"(?:^|[{,]\s*)vault:[ \t]*(['\"]?)([^'\"\n,{}]+?)\1[ \t]*(?:[,}]|$)", re.MULTILINE
+)
 
 
 def _marked(sid) -> bool:

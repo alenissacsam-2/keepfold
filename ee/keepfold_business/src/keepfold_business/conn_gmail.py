@@ -85,7 +85,7 @@ KEY_RE = re.compile(r"thread:([A-Za-z0-9._@+=\-]{1,128}):([A-Za-z0-9_\-]{1,64})"
 THREAD_RE = re.compile(r"[A-Za-z0-9_\-]{1,64}")
 HID_RE = re.compile(r"\d{1,20}")
 TOKEN_RE = re.compile(r"[\x21-\x7e]{1,512}")
-CHARSET_RE = re.compile(r"charset=\"?([A-Za-z0-9_.:\-]{1,40})", re.I)
+CHARSET_RE = re.compile(r"charset=\"?([A-Za-z0-9_.:\-]{1,40})", re.IGNORECASE)
 
 
 # ---- config ------------------------------------------------------------------------------------

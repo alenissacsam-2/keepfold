@@ -61,13 +61,13 @@ _FLEETING_RE = re.compile(r"^- \[ \] (.+?) \(fleeting, (\d{4}-\d\d-\d\d)\)\s*$")
 _BARE_LINK_RE = re.compile(r"^[-*+]\s*\[\[[^\]]*\]\]\s*$")  # a ## Links bullet with no reason
 # an imported page (a chat, YouTube, NotebookLM) says `Source: <app>` near its top; it is filed by
 # topic, not by concept, and its text is not the user's to link: no covers or mention findings
-_IMPORTED_RE = re.compile(r"^(?:Timeline: .*?· )?Source: [^\n·]+", re.M)
+_IMPORTED_RE = re.compile(r"^(?:Timeline: .*?· )?Source: [^\n·]+", re.MULTILINE)
 
 # R82 L6: a lesson that names one file, person, answer or prompt will not fire again (or leaks);
 # Evidence and Confidence are meant to be specific, so they are never read
 RULE_HEADINGS = ("Cue", "Steps", "Pitfalls", "Done when")
 EXEMPT_HEADINGS = ("Evidence", "Confidence")
-_CODE_RE = re.compile(r"```.*?```|`[^`\n]*`", re.S)
+_CODE_RE = re.compile(r"```.*?```|`[^`\n]*`", re.DOTALL)
 _URL_RE = re.compile(r"(?:https?://|www\.)\S+")
 _SPECIFIC = (
     ("a file path", re.compile(r"(?:[\w.-]+[\\/])+[\w.-]+\.[A-Za-z][A-Za-z0-9]{0,4}\b")),
@@ -108,7 +108,7 @@ def too_specific(body: str, person_titles=()) -> list[str]:
         if m := rx.search(text):
             out.append(f"{rule} in the rule text: '{plain(m[0], 60)}' (see ## Evidence)")
     for t in person_titles:
-        if m := re.search(rf"(?<!\w){re.escape(t)}(?!\w)", text, re.I):
+        if m := re.search(rf"(?<!\w){re.escape(t)}(?!\w)", text, re.IGNORECASE):
             out.append(f"a person's name in the rule text: '{plain(m[0], 60)}'")
             break
     return out

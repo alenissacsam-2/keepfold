@@ -427,7 +427,7 @@ def blocks(r: dict) -> dict[str, str]:
     m = r["machine"]
     busy = r.get("load", {}).get("cpu_percent_median")
     timed = [k for k in TIMED if k in r]
-    out = {name: PENDING for name in BLOCKS}
+    out = dict.fromkeys(BLOCKS, PENDING)
     out["machine"] = (
         f"Measured on {r['generated'][:10]} at commit `{r['git_sha']}`, on {m['cpu']} "
         f"({m['logical_cores']} logical cores), {m['os']}, Python {m['python']}"
@@ -609,7 +609,7 @@ def fill(text: str, parts: dict[str, str]) -> str:
             rf"(<!-- numbers:{k} -->\n)(?:.*?\n)?(<!-- /numbers:{k} -->)",
             lambda mo, b=body: mo[1] + b + "\n" + mo[2],
             text,
-            flags=re.S,
+            flags=re.DOTALL,
         )
     return text
 

@@ -80,7 +80,7 @@ def fake_home(tmp_path, monkeypatch):
     monkeypatch.setattr(targets, "_which", lambda c: None)
     monkeypatch.setattr(actions, "_popen", lambda *a, **k: pytest.fail("started a process"))
     monkeypatch.setattr(status, "ollama_models", lambda: None)
-    monkeypatch.setattr(status, "lms_models", lambda: [])
+    monkeypatch.setattr(status, "lms_models", list)
     status.forget()
     return home, vault
 

@@ -189,7 +189,7 @@ def test_batch_sites_stream(root, tmp_path, monkeypatch):
     _lazy(monkeypatch)
     idx, t, stack = prep(other)
     assert idx.lazy_bodies and not idx0.lazy_bodies
-    assert index_store.BATCH * 2 < len(idx._notes)  # a batch is a fraction of the vault
+    assert len(idx._notes) > index_store.BATCH * 2  # a batch is a fraction of the vault
     spy = _Spy(idx._store, monkeypatch)
 
     assert semantic._older_versions(idx) == semantic._older_versions(idx0)

@@ -69,11 +69,11 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import bench_search as bs  # noqa: E402  (scripts/: the model loading)
+import bench_search as bs
 
-from keepfold import chat_import, claims, logwriter, mcp_server, semantic  # noqa: E402
-from keepfold import forget as forget_mod  # noqa: E402
-from keepfold.vault import Vault  # noqa: E402
+from keepfold import chat_import, claims, logwriter, mcp_server, semantic
+from keepfold import forget as forget_mod
+from keepfold.vault import Vault
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURE = ROOT / "tests" / "fixtures" / "bench" / "lifecycle"

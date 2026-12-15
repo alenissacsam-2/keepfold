@@ -118,11 +118,11 @@ _NUM = re.compile(r"(?<![\w.])(\d+(?:[.,]\d+)*)(?:\s*(?:-|–|—|to)\s*(\d+(?:[
 _APPROX = re.compile(
     r"\b(?:about|around|approximately|approx|roughly|nearly|almost)\b|[~≈]"
     r"|大约|大概|左右|लगभग|करीब|ഏകദേശം",
-    re.I,
+    re.IGNORECASE,
 )
 _HAN = re.compile("[\u4e00-\u9fff]")
 _YEAR = re.compile(r"(?:19|20)\d\d")
-_YEAR_AFTER = re.compile(r"\b(?:in|during|since|until|till|year|fy)\s*$", re.I)
+_YEAR_AFTER = re.compile(r"\b(?:in|during|since|until|till|year|fy)\s*$", re.IGNORECASE)
 _ISO = re.compile(r"\d{4}-\d{1,2}-\d{1,2}")
 
 
@@ -190,7 +190,7 @@ def _numbers(text: str) -> tuple[list[tuple[float, float]], str, tuple] | None:
     number does not parse. A range is its two ends; "about" widens a value by a tenth. Explicit
     dates are no numbers here (`rule:date` reads them). A year (1900-2100) is no count: one after
     in/during/since/until/year, or any other beside a count ("sold 14 kites in 2025")."""
-    text = _SPREAD.sub(" ", re.sub(dates._DATE, " ", text, flags=re.I))
+    text = _SPREAD.sub(" ", re.sub(dates._DATE, " ", text, flags=re.IGNORECASE))
     wide, out, years = bool(_APPROX.search(text)), [], []
     found = list(_NUM.finditer(text))
     like = [bool(_YEAR.fullmatch(m[1]) and (not m[2] or _YEAR.fullmatch(m[2]))) for m in found]

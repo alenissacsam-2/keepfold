@@ -329,7 +329,7 @@ CURRENT_BOOST, CURRENT_DAYS = 0.3, 90
 _CURRENT = re.compile(
     r"\b(?:current|currently|now|still|latest|nowadays|anymore|these days"
     r"|at the moment)\b",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -1341,8 +1341,8 @@ def _cut(seg: str) -> int:
 
 
 _SENTENCE = re.compile(r"[.!?][\"')\]]*(?=\s)")
-_HEAD_LINE = re.compile(r"^(#{1,6})[ \t][^\n]*", re.M)
-_FENCE = re.compile(r"^[ \t]*(?:```|~~~)", re.M)
+_HEAD_LINE = re.compile(r"^(#{1,6})[ \t][^\n]*", re.MULTILINE)
+_FENCE = re.compile(r"^[ \t]*(?:```|~~~)", re.MULTILINE)
 # a turn starts at its `### <time>` line when it has one, else at `**Me:**`
 _TURN = re.compile(r"\n(?:### [^\n]*\n)?\*\*Me:\*\*|\n### ")
 

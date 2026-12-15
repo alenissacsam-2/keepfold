@@ -35,7 +35,7 @@ IMPORTS = (
 CAPTURE_MAX = 1000  # quick capture: a line's characters
 RECALL_MAX = 5  # quick capture's `?` line: hits shown
 
-URL_ONLY = re.compile(r"https?://\S+", re.I)  # a quick-capture line that is one link
+URL_ONLY = re.compile(r"https?://\S+", re.IGNORECASE)  # a quick-capture line that is one link
 
 PAGE_ROWS = 20  # the private chats list, a page at a time
 

@@ -98,7 +98,7 @@ def test_uv_env_fills_the_proxy_from_windows_settings_but_never_overrides(tmp_pa
     for mine in ({"https_proxy": "http://mine:1"}, {"HTTP_PROXY": "http://mine:1"}):
         env = setup_app.uv_env(tmp_path, dict(mine))
         assert {k: v for k, v in env.items() if k.upper().endswith("_PROXY")} == mine
-    monkeypatch.setattr(setup_app.urllib.request, "getproxies", lambda: {})
+    monkeypatch.setattr(setup_app.urllib.request, "getproxies", dict)
     assert not any(k.endswith("_PROXY") for k in setup_app.uv_env(tmp_path, {"PATH": "p"}))
 
 
@@ -202,7 +202,7 @@ def calls(monkeypatch):
     monkeypatch.setattr(setup_app, "register", lambda d, v: seen.append(("reg", v)))
     monkeypatch.setattr(setup_app, "unregister", lambda: seen.append(("unreg",)))
     monkeypatch.setattr(setup_app, "drop_login", lambda: seen.append(("login",)))
-    monkeypatch.setattr(setup_app, "shortcut_paths", lambda: [])
+    monkeypatch.setattr(setup_app, "shortcut_paths", list)
     monkeypatch.setattr(setup_app, "in_use", lambda d, procs=None: [])
     return seen
 

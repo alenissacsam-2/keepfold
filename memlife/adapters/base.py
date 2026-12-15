@@ -63,7 +63,7 @@ class Adapter(ABC):
 
     def close(self) -> None:
         """Release resources and clean up any temporary state."""
-        return None
+        return
 
     def __enter__(self) -> Adapter:
         return self

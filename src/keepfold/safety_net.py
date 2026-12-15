@@ -90,8 +90,8 @@ GENERIC = frozenset(
     "chat explanation overview basics basic introduction intro general misc other none unknown "
     "test tests problem problems solution solutions method methods approach way ways".split()
 )
-_AT = re.compile(r"^### (\d{4}-\d{2}-\d{2} \d{2}:\d{2})\s*$", re.M)
-_BAD = re.compile(r"[\[\]{}<>|\\/`#*\n]|https?:|www\.", re.I)
+_AT = re.compile(r"^### (\d{4}-\d{2}-\d{2} \d{2}:\d{2})\s*$", re.MULTILINE)
+_BAD = re.compile(r"[\[\]{}<>|\\/`#*\n]|https?:|www\.", re.IGNORECASE)
 SYSTEM = (
     "You read the user's side of a study chat with an AI tutor. Name the specific "
     f"concepts the tutor explained: at most {PER_CHAT}, each 1 to 5 words, as a textbook "
@@ -205,7 +205,7 @@ def _pattern(names) -> re.Pattern | None:
     alts = sorted(
         {r"\s+".join(map(re.escape, n.split())) for n in names if _usable(n)}, key=len, reverse=True
     )
-    return re.compile(r"(?<!\w)(?:" + "|".join(alts) + r")(?!\w)", re.I) if alts else None
+    return re.compile(r"(?<!\w)(?:" + "|".join(alts) + r")(?!\w)", re.IGNORECASE) if alts else None
 
 
 def clean_name(raw, text: str | None = None) -> str | None:

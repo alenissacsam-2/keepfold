@@ -81,7 +81,7 @@ def _error(code: str, message: str) -> dict:
 
 ECHO_KEYS = ("message", "next", "notice", "searched")  # the lines where the core quotes input
 ASKED = "(as asked)"
-TOPIC_LINE = re.compile(r"^## Topic: .*$", re.M)
+TOPIC_LINE = re.compile(r"^## Topic: .*$", re.MULTILINE)
 
 
 def unecho(name: str, kwargs: dict, out):
@@ -106,7 +106,7 @@ def unecho(name: str, kwargs: dict, out):
                 reverse=True,
             )
         ),
-        re.I,
+        re.IGNORECASE,
     )
 
     def scrub(x):

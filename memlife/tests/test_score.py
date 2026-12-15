@@ -348,9 +348,9 @@ def test_pass_k_matches_bench_lifecycle():
         n for n in ast.parse(src).body if isinstance(n, ast.FunctionDef) and n.name == "pass_k"
     )
     ns = {"math": math}
-    exec(compile(ast.Module([fn], []), "bench_lifecycle.pass_k", "exec"), ns)  # noqa: S102
-    for n in range(0, 8):
-        for c in range(0, n + 1):
+    exec(compile(ast.Module([fn], []), "bench_lifecycle.pass_k", "exec"), ns)
+    for n in range(8):
+        for c in range(n + 1):
             for k in (1, 3, 5):
                 assert pass_k(c, n, k) == pytest.approx(ns["pass_k"](c, n, k)), (c, n, k)
     assert pass_k(5, 5) == 1.0 and pass_k(4, 5) == 0.0 and pass_k(3, 3) == 1.0
@@ -388,7 +388,7 @@ def test_bootstrap_is_deterministic_and_seeded():
 def test_bootstrap_interval_brackets_the_mean(pairs):
     a, b = [p[0] for p in pairs], [p[1] for p in pairs]
     mean, lo, hi = paired_bootstrap(a, b, seed=3, resamples=200)
-    assert lo - 1e-12 <= hi and -1 <= lo and hi <= 1 and lo - 1e-9 <= mean <= hi + 1e-9
+    assert lo - 1e-12 <= hi and lo >= -1 and hi <= 1 and lo - 1e-9 <= mean <= hi + 1e-9
 
 
 def test_jaccard_repeatability():

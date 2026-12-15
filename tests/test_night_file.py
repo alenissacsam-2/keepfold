@@ -11,7 +11,7 @@ import pytest
 from conftest import events
 from test_brainmap import _arr, _nn, _spacings
 from test_topics import BASE, Dims, hub, index, page
-from test_topics import vault as vault  # noqa: F401 (fixture: 12 hubs, loose-0, loose-mix)
+from test_topics import vault as vault
 
 from keepfold import chat_import, dashboard, semantic, topics, undo
 from keepfold.night import file as night_file
@@ -63,7 +63,7 @@ def coding(r, id, title="proj: fix the build"):
 
 
 @pytest.fixture
-def chats(vault):  # noqa: F811
+def chats(vault):
     """Beside loose-0 (sure under a-x-1) and loose-mix (two leaves tie: unsure): an unsure
     chat (0.79), one below the floor and a private chat that would be sure."""
     page(vault, "loose-unsure", "d0 d0 d0 d9 d9")
@@ -284,7 +284,7 @@ def test_a_hub_deleted_mid_filing_is_settled_once(chats, monkeypatch):
 # ---- coding sessions ----------------------------------------------------------------------
 
 
-def test_coding_sessions_go_under_the_projects_hub_only(vault):  # noqa: F811
+def test_coding_sessions_go_under_the_projects_hub_only(vault):
     coding(vault, "code-1")
     assert run(vault)["coding"] == 1 and hubs(vault, "code-1") == []
     hub(vault, "projects", "Projects", "my-topic-map")
@@ -354,7 +354,7 @@ def test_each_tick_is_capped(chats, monkeypatch):
 # ---- calibration --------------------------------------------------------------------------
 
 
-def test_precision_at_the_floor_stays_at_least_093(vault):  # noqa: F811
+def test_precision_at_the_floor_stays_at_least_093(vault):
     """topics.evaluate's leave-one-out at the floor and margin, and the pass's own sure rule
     over the same pages."""
     idx = index(vault)
@@ -378,7 +378,7 @@ def test_precision_at_the_floor_stays_at_least_093(vault):  # noqa: F811
 # ---- A27: filed chats never stack in the brain map ----------------------------------------
 
 
-def test_mass_filed_chats_never_stack_in_the_brain(vault):  # noqa: F811
+def test_mass_filed_chats_never_stack_in_the_brain(vault):
     for k in range(12):  # twelve chats with one and the same vector
         page(vault, f"twin-{k:02d}", f"{BASE} d1")
     v = Vault(vault)
@@ -412,7 +412,7 @@ def _from(r, id, source, words=f"{BASE} d0"):
     )
 
 
-def test_a_coding_agent_session_is_known_by_its_source_not_its_text(vault):  # noqa: F811
+def test_a_coding_agent_session_is_known_by_its_source_not_its_text(vault):
     """§8.4: a Gemini CLI or Codex session whose body has no coding summary is never filed
     under a topic; it waits for the Projects hub like a Claude Code one."""
     _from(vault, "cli-1", "Gemini CLI")
@@ -423,7 +423,7 @@ def test_a_coding_agent_session_is_known_by_its_source_not_its_text(vault):  # n
     assert hubs(vault, "cli-1") == hubs(vault, "cli-2") == ["projects"]
 
 
-def test_the_ring_and_the_pass_share_one_chat_rule(vault):  # noqa: F811
+def test_the_ring_and_the_pass_share_one_chat_rule(vault):
     """§8.5: a page is an unsorted chat on the brain's ring exactly when the file pass reads it
     as a chat app's chat; a coding session sits with projects (CHAT-SORTING §7), never on the
     ring; the rule names every chat_import app and no other source."""
@@ -452,7 +452,7 @@ def test_the_ring_and_the_pass_share_one_chat_rule(vault):  # noqa: F811
     assert run(vault)["done"] == 3  # loose-0, and Gemini and Perplexity's: never YouTube's
 
 
-def test_close_sibling_hubs_file_the_chat_under_their_parent(vault):  # noqa: F811
+def test_close_sibling_hubs_file_the_chat_under_their_parent(vault):
     """§8.6: the LCA back-off (D8 §5.2): tied leaves under one subtopic file it there."""
     page(vault, "loose-sib", f"{BASE} d0 d1")
     run(vault)
@@ -460,7 +460,7 @@ def test_close_sibling_hubs_file_the_chat_under_their_parent(vault):  # noqa: F8
     assert hubs(vault, "loose-mix") == []  # its two leaves meet only at the root
 
 
-def test_the_floor_and_margin_follow_the_embedding_model(vault, monkeypatch):  # noqa: F811
+def test_the_floor_and_margin_follow_the_embedding_model(vault, monkeypatch):
     """§8.7: (floor, margin) per model id; a model not listed keeps FLOOR and MARGIN."""
     assert topics.filing(Dims()) == (topics.FLOOR, topics.MARGIN) == (0.80, 0.02)
     gemma = types.SimpleNamespace(model="onnx-community/embeddinggemma-2-ONNX")
@@ -472,7 +472,7 @@ def test_the_floor_and_margin_follow_the_embedding_model(vault, monkeypatch):  #
     assert run(vault)["done"] == 1
 
 
-def test_the_night_cli_turns_on_runs_and_reports(vault, monkeypatch):  # noqa: F811
+def test_the_night_cli_turns_on_runs_and_reports(vault, monkeypatch):
     """§8.1: `keepfold night status|on|off|run` (the app.night switch never had a setter)."""
     from typer.testing import CliRunner
 

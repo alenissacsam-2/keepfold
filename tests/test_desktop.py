@@ -16,8 +16,8 @@ from pathlib import Path
 import pytest
 from conftest import note
 from test_app import call, daytime
-from test_app import fakes as fakes  # noqa: F401 (fixture: nothing real runs or opens)
-from test_app import vault as vault  # noqa: F401 (fixture)
+from test_app import fakes as fakes
+from test_app import vault as vault
 
 from keepfold.app import desktop, launch, server, status
 from keepfold.levels import ConceptState
@@ -1147,7 +1147,7 @@ def due(vault, monkeypatch):
 
 def _notifier(root):
     sent = []
-    app = types.SimpleNamespace(root=root, entry=lambda: {}, stop=threading.Event())
+    app = types.SimpleNamespace(root=root, entry=dict, stop=threading.Event())
     return desktop.Notifier(app, sent.append), sent
 
 
@@ -1596,5 +1596,5 @@ def test_window_ground_matches_the_page_ground():
     light = kraft(css)  # the first one in the file is the light theme
     dark = kraft(css[css.index(':root[data-theme="dark"] {') :])
     system_dark = kraft(css[css.index(':root:not([data-theme="light"]) {') :])
-    assert (desktop.LIGHT_GROUND, desktop.DARK_GROUND) == (light, dark)
+    assert (light, dark) == (desktop.LIGHT_GROUND, desktop.DARK_GROUND)
     assert system_dark == dark

@@ -8,8 +8,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from conftest import events, note
-from test_app import fakes as fakes  # noqa: F401 (fixture: nothing real runs or opens)
-from test_app import vault as vault  # noqa: F401 (fixture)
+from test_app import fakes as fakes
+from test_app import vault as vault
 from test_topics import BASE, LEAVES, Dims, build_tree
 
 from keepfold import flags, localllm, semantic, undo
@@ -82,7 +82,7 @@ def state(r) -> dict:
 
 
 @pytest.fixture
-def night(vault, monkeypatch):  # noqa: F811
+def night(vault, monkeypatch):
     seed(vault)
     monkeypatch.setattr(flags, "night", lambda: True)
     monkeypatch.setattr(server.App, "read_only", lambda self: "")

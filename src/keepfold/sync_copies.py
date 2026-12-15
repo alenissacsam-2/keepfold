@@ -16,13 +16,13 @@ from keepfold.vault import PRIVATE_BROWSE_DIR
 
 # Syncthing: <name>.sync-conflict-<YYYYMMDD>-<HHMMSS>-<device id: 7 of A-Z, 0-9>.<ext>
 _SYNCTHING = re.compile(
-    r"(?P<stem>.+?)\.sync-conflict-\d{8}-\d{6}-[A-Z0-9]{7}(?P<ext>\.[^.]*)?", re.I
+    r"(?P<stem>.+?)\.sync-conflict-\d{8}-\d{6}-[A-Z0-9]{7}(?P<ext>\.[^.]*)?", re.IGNORECASE
 )
 # Dropbox: <name> (conflicted copy <YYYY-MM-DD>).<ext>, <name> (<Device>'s conflicted copy ...)
 _DROPBOX = re.compile(
     r"(?P<stem>.+?) \((?:[^()]*['’]s )?conflicted copy(?: \d{4}-\d\d-\d\d)?"
     r"(?: \(\d+\))?\)(?P<ext>\.[^.]*)?",
-    re.I,
+    re.IGNORECASE,
 )
 # OneDrive: <name>-<COMPUTERNAME>.<ext>, maybe -<n> after it. The computer name (15 at most)
 # holds an upper-case letter, as Windows shows it; page ids are all lower case, so a page's

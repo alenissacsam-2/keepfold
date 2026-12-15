@@ -256,7 +256,7 @@ async function admin() {
   out.sinks = sinks;
   process.stdout.write(JSON.stringify(out) + '\n', () => process.exit(0));
 })();
-"""  # noqa: E501  (JavaScript)
+"""
 
 LICENSE = {
     "mode": "evaluation",

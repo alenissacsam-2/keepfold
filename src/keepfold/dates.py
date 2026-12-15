@@ -161,14 +161,14 @@ def _month_span(m, t: date) -> tuple[date, date]:
 _SCOPED = re.compile(
     r"(?:\b(?:in|during|from|since|of|before|after|on|by|till|until|between"
     r"|and|to)|[-–])\s*$",
-    re.I,
+    re.IGNORECASE,
 )
 
 
 def _in_month(m, t: date) -> tuple[date, date]:
     """ "in May", "of May", "May 2026": not a day's month ("the 3rd of May", "5 Nov. 2026": the
     day rule after it)."""
-    if re.search(r"\d(?:st|nd|rd|th)?\s+(?:of\s+)?$", m.string[: m.start(1)], re.I):
+    if re.search(r"\d(?:st|nd|rd|th)?\s+(?:of\s+)?$", m.string[: m.start(1)], re.IGNORECASE):
         raise ValueError(m[0])
     return _month(m[1], m[2], t)
 
@@ -198,7 +198,7 @@ _FUTURE = re.compile(
     r"|padhenge|tomorrow|due|deadline)\b"
     r"|(?<![ऀ-ॿ])(?:होगा|होगी|होंगे|करेगा|करेगी|करेंगे|करूंगा|करूँगा|जाएगा|मिलेगा|मिलेगी"
     r"|आएगा|देखूंगा|देखेंगे|पढ़ूंगा)(?![ऀ-ॿ])",
-    re.I,
+    re.IGNORECASE,
 )
 _IWORDS = {
     "ek": 1,
@@ -592,7 +592,7 @@ _RULES = [  # first match wins. "last week" is the Monday-to-Sunday week before 
     *_INDIC,
     *_ZH,
 ]
-_RULES = [(re.compile(p, re.I), f) for p, f in _RULES]
+_RULES = [(re.compile(p, re.IGNORECASE), f) for p, f in _RULES]
 
 
 def _when(
@@ -609,7 +609,7 @@ def _when(
                 if first is None:
                     # no start to give: no range, not the month itself (a month with a year
                     # matches a later rule); "before in July" still reads as "in July"
-                    if re.match(r"before\s+in\b", m[0], re.I):
+                    if re.match(r"before\s+in\b", m[0], re.IGNORECASE):
                         continue
                     return None
                 lo = min(first, hi)  # nothing that early: one day, which holds no page
@@ -643,15 +643,15 @@ def _next(m, t: date) -> tuple[date, date]:
 
 _DAYS = "|".join(_WEEKDAYS)
 # a count that names no one day: "a few days ago", "3 or 4 days ago", "in a day or two"
-_VAGUE = re.compile(r"couple|few", re.I)
-_RANGE_BEFORE = re.compile(r"(?:\bor|\bto|[-–])\s*$", re.I)
-_RANGE_AFTER = re.compile(r"\s+or\b", re.I)
+_VAGUE = re.compile(r"couple|few", re.IGNORECASE)
+_RANGE_BEFORE = re.compile(r"(?:\bor|\bto|[-–])\s*$", re.IGNORECASE)
+_RANGE_AFTER = re.compile(r"\s+or\b", re.IGNORECASE)
 # Only phrases that name one day or one clear range, in statements (`when`'s rules are for
 # questions: "since", "past 3 days", "in October" or a bare month are not pinned). Order: the
 # longer phrase first, so "the day before yesterday" is not read as "yesterday". The flag: a
 # counted phrase, checked for vagueness.
 _PIN_RULES = [
-    (re.compile(p, re.I), f, counted)
+    (re.compile(p, re.IGNORECASE), f, counted)
     for p, f, counted in [
         (r"\b(?:the\s+)?day\s+before\s+yesterday\b", lambda m, t: (t - 2 * _D,) * 2, False),
         (r"\byesterday\b", lambda m, t: (t - _D,) * 2, False),
@@ -672,10 +672,10 @@ _PIN_RULES = [
         (rf"\bnext\s+({_DAYS})\b", _next, False),
     ]
 ]
-_CODE = re.compile(r"```.*?(?:```|\Z)|`[^`\n]*`", re.S)  # fences (even unclosed), inline code
+_CODE = re.compile(r"```.*?(?:```|\Z)|`[^`\n]*`", re.DOTALL)  # fences (even unclosed), inline code
 # already dated: "(2026-11-23)" after it (a second save), or an absolute date ("on Monday, 30
 # Nov"); a possessive ("yesterday's") is stepped over first
-_DATED = re.compile(rf"(?:['’]s)?(?:\s*\(\d{{4}}-\d\d-\d\d|,?\s+(?:the\s+)?{_DATE})", re.I)
+_DATED = re.compile(rf"(?:['’]s)?(?:\s*\(\d{{4}}-\d\d-\d\d|,?\s+(?:the\s+)?{_DATE})", re.IGNORECASE)
 _POSSESSIVE = re.compile(r"['’]s\b")
 _PINNED = re.compile(r" \(\d{4}-\d\d-\d\d(?: to \d{4}-\d\d-\d\d)?\)")
 

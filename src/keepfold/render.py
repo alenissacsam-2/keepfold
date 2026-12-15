@@ -51,7 +51,7 @@ _LINK_RE = re.compile(r"\[([^\]]*)\]" + _URL_PART)
 _CTRL_RE = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f‪-‮⁦-⁩]")
 _WIKI_RE = re.compile(r"\[\[([^\]|]*)(?:\|([^\]]*))?\]\]")
 _TAG_RE = re.compile(r"<[^>]*>")
-_URL_RE = re.compile(r"(?:https?://|www\.)\S*", re.I)
+_URL_RE = re.compile(r"(?:https?://|www\.)\S*", re.IGNORECASE)
 _MD_CHARS = re.compile(r"([\\`*_\[\]#|~])")
 
 

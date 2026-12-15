@@ -7,7 +7,7 @@ import shutil
 
 from keepfold_business import access, onboarding, policy, queue, spaces
 from test_onboarding import Clock, seed_who, view  # noqa: F401
-from test_onboarding import w as w  # noqa: F401
+from test_onboarding import w as w
 from webkit import call
 
 from keepfold import seams

@@ -49,16 +49,16 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import bench_locomo as loc  # noqa: E402
-import bench_longmemeval as lme  # noqa: E402
-import bench_search as bs  # noqa: E402
+import bench_locomo as loc
+import bench_longmemeval as lme
+import bench_search as bs
 
-from keepfold import semantic  # noqa: E402
-from keepfold.catalog import Catalog  # noqa: E402
-from keepfold.events import local_day  # noqa: E402
-from keepfold.index import Index  # noqa: E402
-from keepfold.textnorm import normalize_for_search  # noqa: E402
-from keepfold.vault import Vault  # noqa: E402
+from keepfold import semantic
+from keepfold.catalog import Catalog
+from keepfold.events import local_day
+from keepfold.index import Index
+from keepfold.textnorm import normalize_for_search
+from keepfold.vault import Vault
 
 ROOT = lme.ROOT
 OUT = ROOT / ".bench" / "abstain"
@@ -202,7 +202,7 @@ def masked(query: str, gaps: list[str]) -> str:
     """The query without its gap words (whole words, any case)."""
     if not gaps:
         return query
-    rx = re.compile(r"\b(?:" + "|".join(re.escape(g) for g in gaps) + r")\b", re.I)
+    rx = re.compile(r"\b(?:" + "|".join(re.escape(g) for g in gaps) + r")\b", re.IGNORECASE)
     return " ".join(rx.sub(" ", query).split())
 
 

@@ -42,7 +42,7 @@ def portrait(vault: Vault, catalog, now: dt.datetime) -> dict:
 
     p = vault.root / "me" / "portrait.md"
     text = p.read_bytes().decode("utf-8") if p.is_file() else ""
-    months = re.findall(r"^## (\d{4}-\d{2})\s*$", text, re.M)
+    months = re.findall(r"^## (\d{4}-\d{2})\s*$", text, re.MULTILINE)
     due = not any(m >= start.isoformat()[:7] for m in months)
     pers = vault.root / "me" / "personality.md"
     lines = [

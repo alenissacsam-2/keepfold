@@ -1593,9 +1593,11 @@ def test_the_browse_sources_have_no_html_sinks_no_second_fetch_and_no_middle_dot
         "toast(" not in t.replace("toast.ok(", "").replace("toast.error(", "") or "toast(m)" in t
     )  # the shell's toast only
     assert re.search(
-        r"^import .*Pick.* from './llm';$", t, re.M
+        r"^import .*Pick.* from './llm';$", t, re.MULTILINE
     )  # the one Select the Local model screen already has, not a second
-    css = re.sub(r"/\*.*?\*/", "", (SRC / "browse.css").read_text(encoding="utf-8"), flags=re.S)
+    css = re.sub(
+        r"/\*.*?\*/", "", (SRC / "browse.css").read_text(encoding="utf-8"), flags=re.DOTALL
+    )
     assert (
         "#" not in css and "!important" not in css and "ellipsis" not in css
     )  # tokens only; titles wrap

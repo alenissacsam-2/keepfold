@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from keepfold_business import queue
 from test_onboarding import Clock, seed_who, who  # noqa: F401
-from test_onboarding import w as w  # noqa: F401
+from test_onboarding import w as w
 
 from keepfold import events
 

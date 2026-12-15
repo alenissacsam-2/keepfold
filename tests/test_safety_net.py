@@ -10,9 +10,9 @@ from datetime import UTC, datetime, timedelta
 import numpy as np
 import pytest
 from conftest import events, git, note
-from test_app import app as app  # noqa: F401 (fixture)
-from test_app import fakes as fakes  # noqa: F401 (fixture: nothing real runs or opens)
-from test_app import vault as vault  # noqa: F401 (fixture)
+from test_app import app as app
+from test_app import fakes as fakes
+from test_app import vault as vault
 from typer.testing import CliRunner
 
 from keepfold import cli
@@ -344,7 +344,7 @@ def test_cli(root, monkeypatch):
     assert r.exit_code == 0 and "voided 1 safety-net event" in r.output
 
 
-def test_the_app_pass_waits_for_jobs_and_commits(app, monkeypatch):  # noqa: F811
+def test_the_app_pass_waits_for_jobs_and_commits(app, monkeypatch):
     chat(app.root, "c1", "Explain two pointers")
     monkeypatch.setattr(app.jobs, "running", lambda: True)
     assert app.safety_net_auto() is None and mine(app.root) == []

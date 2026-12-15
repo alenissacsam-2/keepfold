@@ -90,7 +90,7 @@ def test_help_lists_every_mode_and_command():
     skill = ROOT / "skills" / "keepfold"
     core = (skill / "SKILL.md").read_text(encoding="utf-8")
     help_text = (skill / "modes" / "help.md").read_text(encoding="utf-8")
-    for mode in re.findall(r"^\| `(\w+)` \|", core, re.M):
+    for mode in re.findall(r"^\| `(\w+)` \|", core, re.MULTILINE):
         if mode != "home":  # home is plain /keepfold
             assert f"/keepfold {mode}" in help_text, mode
     from keepfold import seams

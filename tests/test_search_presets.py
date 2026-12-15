@@ -222,7 +222,7 @@ def test_queries_embed_with_the_active_model_and_its_prefixes(root, fake_models)
     embed = semantic.load_embedder()
     assert embed.preset == "fast"
     semantic.recall(idx, "car", embed)
-    asked = [(p, t) for p, t in Model.seen if "car" == t[-3:] and "\n" not in t]
+    asked = [(p, t) for p, t in Model.seen if t[-3:] == "car" and "\n" not in t]
     assert asked == [("fast", semantic.QUERY_PREFIX + "car")]
     assert not (root / GEMMA_DB).exists()  # a query never builds the chosen store
     semantic.build(v, "meaning")
@@ -357,7 +357,7 @@ def test_model_download_of_meaning_names_its_licence_first(root, fake_models, mo
 
     from keepfold import _proc
 
-    monkeypatch.setattr(_proc.urllib.request, "getproxies", lambda: {})
+    monkeypatch.setattr(_proc.urllib.request, "getproxies", dict)
     monkeypatch.setitem(sys.modules, "truststore", None)
     monkeypatch.setenv("HF_HUB_DISABLE_TELEMETRY", "1")  # the download sets it: restored after
     r = CliRunner().invoke(app, ["model", "download", "--preset", "meaning"])
@@ -472,7 +472,7 @@ def app_job(root, fake_models, monkeypatch):
     monkeypatch.setattr(localllm, "_request", no_runner)
     monkeypatch.setattr(localllm, "_lms_exe", lambda cfg: None)
     monkeypatch.setattr(targets, "_which", lambda c: None)
-    monkeypatch.setattr(_proc.urllib.request, "getproxies", lambda: {})
+    monkeypatch.setattr(_proc.urllib.request, "getproxies", dict)
     monkeypatch.setitem(sys.modules, "truststore", None)
     monkeypatch.setenv("HF_HUB_DISABLE_TELEMETRY", "1")
     procs = []

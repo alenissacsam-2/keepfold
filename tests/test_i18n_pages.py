@@ -34,7 +34,7 @@ HI = {
     "App and dash": "दोनों",
     EVIL: "ख़तरा </script><!-- ://",
 }
-BLOCK = re.compile(r'<script type="application/json" id="strings">(.*?)</script>', re.S)
+BLOCK = re.compile(r'<script type="application/json" id="strings">(.*?)</script>', re.DOTALL)
 
 
 @pytest.fixture
@@ -178,7 +178,7 @@ def test_a_hindi_snapshot_inlines_devanagari_for_an_english_blob(langs, monkeypa
     assert set(table) == {"@meta", "Dash only", "App and dash", EVIL}  # dash keys only
     assert (
         hindi.count('id="strings"') == 1
-        and json.loads(re.search(r'id="data">(.*?)</script>', hindi, re.S)[1]) == blob
+        and json.loads(re.search(r'id="data">(.*?)</script>', hindi, re.DOTALL)[1]) == blob
     )
     monkeypatch.setenv("KEEPFOLD_LANG", "en")
     assert dashboard.render_dash_snapshot(blob) == english  # nothing sticks between renders

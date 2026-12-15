@@ -132,14 +132,14 @@ HEAD = 64 << 10  # the first line's first bytes, hashed: a change means a new fi
 SLICE_S, REST_S = 0.2, 0.02  # work at most this long, then rest this long
 FEW = 5  # more chats than this: the progress line shows a percent and the time left
 TRANSIENT = ("vault_locked", "busy")  # retried next pass; other failures wait for a change
-_ESCAPE = re.compile(r"^(?=#|Timeline: |Topics: |\*\*Me:\*\*)", re.M)  # no fake page lines
+_ESCAPE = re.compile(r"^(?=#|Timeline: |Topics: |\*\*Me:\*\*)", re.MULTILINE)  # no fake page lines
 _COMMIT = re.compile(r"\bgit\b[^\n;&|]*?\bcommit\b")
 _MSG = re.compile(
     r"""\s(?:-[a-zA-Z]*m|--message)(?:=|\s+)"""
     r"""(?:"((?:[^"\\]|\\.)*)"|'([^']*)'|([^\s;&|]+))"""
 )
 _ABS = re.compile(r"^(?:/|~|[A-Za-z]:/)")
-_ME = re.compile(r"^\*\*Me:\*\*(.*)$", re.M)
+_ME = re.compile(r"^\*\*Me:\*\*(.*)$", re.MULTILINE)
 _SOURCE = re.compile(r"Source: ([^·\r\n]+?)\s*(?:·|$)")
 _DATE = re.compile(r"Date: (\d{4}-\d{2}-\d{2})")
 EXPORT = chats.EXPORT_DIRS["claude"]  # (folder, source) of claude.ai export conversations
@@ -161,7 +161,8 @@ UNDONE = {"undone": True}  # _ledger's entry for a chat whose latest chat_saved 
 # R6: a model's thinking trace in a turn (a pasted DeepSeek or Qwen answer): a closed <think> or
 # <thinking> block anywhere, or an unclosed one that opens the turn; never indexed or harvested
 _THINK = re.compile(
-    r"<(think|thinking)>.*?</\1\s*>|\A\s*<(?:think|thinking)>(?!.*</think).*", re.S | re.I
+    r"<(think|thinking)>.*?</\1\s*>|\A\s*<(?:think|thinking)>(?!.*</think).*",
+    re.DOTALL | re.IGNORECASE,
 )
 # D2 L4: what a page keeps beyond the caps. A long turn keeps its last TAIL characters (where
 # "Also, I'm vegetarian" sits); past PART_CHARS a turn's first-person sentences still go on the
@@ -172,7 +173,7 @@ TAIL, LATE, OWN, OWN_CHARS = 300, 3_000, 30, 500
 # "I" as a capital only (a lowercase `i` is a loop variable), "i'm" and kin, my, mine, myself
 _I = re.compile(r"\bI\b|\bi(?=['’](?:m|ve|d|ll)\b)|\b(?i:my|mine|myself)\b")
 _SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
-_INDENTED = re.compile(r"^(?: {4}|\t).*$", re.M)
+_INDENTED = re.compile(r"^(?: {4}|\t).*$", re.MULTILINE)
 _SYMBOLS = set("{}();=<>$\\|&")  # not [ ]: prose and "[redacted]" use them
 
 
@@ -576,9 +577,11 @@ def _ran(c: Chat, cmd) -> None:
 # (<environment_context>, <user_instructions>, <turn_aborted>...) or AGENTS.md's text (openai/codex
 # codex-rs/core/src/context/contextual_user_message.rs)
 _CODEX_CONTEXT = re.compile(
-    r"\A\s*(?:<([\w-]+)\b[^>]*>.*</\1>\s*\Z|# AGENTS\.md instructions\b)", re.S
+    r"\A\s*(?:<([\w-]+)\b[^>]*>.*</\1>\s*\Z|# AGENTS\.md instructions\b)", re.DOTALL
 )
-_PATCH_FILE = re.compile(r"^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$", re.M)
+_PATCH_FILE = re.compile(
+    r"^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$", re.MULTILINE
+)
 
 
 def _add_codex(c: Chat, d) -> None:

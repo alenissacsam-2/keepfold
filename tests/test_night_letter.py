@@ -6,10 +6,10 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from conftest import events, note
-from test_app import app as app  # noqa: F401 (fixture: a served App)
+from test_app import app as app
 from test_app import call
-from test_app import fakes as fakes  # noqa: F401 (fixture: nothing real runs or opens)
-from test_app import vault as vault  # noqa: F401 (fixture)
+from test_app import fakes as fakes
+from test_app import vault as vault
 from test_night_record import NIGHT, build
 
 from keepfold import review, taint, undo
@@ -301,7 +301,7 @@ def test_no_fact_text_no_chat_titles_and_short_plain_hub_titles(tmp_path):
     assert letter._n(1200, "chat") == "1,200 chats"
 
 
-def test_the_route(app, vault):  # noqa: F811
+def test_the_route(app, vault):
     v = build(vault)
     record.file(v, "file", [("chat-0", ["hub-a"])], now=datetime.now(UTC) - timedelta(days=1))
     st, js, _, _ = call(app, "GET", "/api/night/letter")

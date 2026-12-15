@@ -28,7 +28,9 @@ ASK = {
     "also": ["arrays-basics"],
     "targets_mistakes": ["dsa.off-by-one"],
 }
-LINE = re.compile(r"^\S+ (.+?): .*\((\S+)\) \[", re.M)  # "<glyph> <label>: <title> (<id>) [why]"
+LINE = re.compile(
+    r"^\S+ (.+?): .*\((\S+)\) \[", re.MULTILINE
+)  # "<glyph> <label>: <title> (<id>) [why]"
 
 
 def cli(*args, vault: Path) -> str:

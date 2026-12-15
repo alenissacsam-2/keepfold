@@ -244,7 +244,7 @@ _NOTION_ID = re.compile(r" [0-9a-f]{32}(?=\.\w+$|$)")
 # a lone activity file is Gemini's when a row's product (JSON header, HTML title) in its head names
 # Gemini in any language, so a search for "gemini" does not count
 _GEMINI_HEAD = re.compile(rb'(?:"header"\s*:\s*"|--title">)[^"<]*Gemini')
-_FRONT = re.compile(r"\A---\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.S)
+_FRONT = re.compile(r"\A---\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.DOTALL)
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _ESC = re.compile(r"\\([\\;,nN])")
 
@@ -842,7 +842,7 @@ def import_calendar(
 
 _GSTIN = re.compile(r"(?:0[1-9]|[12]\d|3[0-8]|97|99)[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]")
 _B36 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-_XML_BAD = re.compile(r"<!(?:DOCTYPE|ENTITY)", re.I)
+_XML_BAD = re.compile(r"<!(?:DOCTYPE|ENTITY)", re.IGNORECASE)
 _XML_DECL = re.compile(r"^\s*<\?xml[^>]*\?>")
 # Tally writes some control characters as character references, which XML 1.0 forbids
 _XML_CTRL = re.compile(r"&#(?:[0-8]|1[12]|1[4-9]|2\d|3[01]|x[0-8]|x[bBcC]|x1[0-9a-fA-F]);")
@@ -900,7 +900,7 @@ def _inr(d) -> str:
 def _dec(v) -> Decimal | None:
     """A Decimal from an export value (never a float); None if it is not a number. Tally writes
     `-1,200.50 Dr` in some reports: grouping commas and a Dr/Cr word are read, not trusted."""
-    s = re.sub(r"[ ,]|(?:Dr|Cr)$", "", str(v).strip(), flags=re.I)
+    s = re.sub(r"[ ,]|(?:Dr|Cr)$", "", str(v).strip(), flags=re.IGNORECASE)
     return Decimal(s) if re.fullmatch(r"[+-]?\d{1,18}(?:\.\d{1,6})?", s) else None  # no 1e999999
 
 

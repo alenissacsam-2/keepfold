@@ -13,10 +13,10 @@ import types
 
 import pytest
 from conftest import events, git, note
-from test_app import app as app  # noqa: F401 (fixture)
+from test_app import app as app
 from test_app import call
-from test_app import fakes as fakes  # noqa: F401 (fixture: nothing real runs or opens)
-from test_app import vault as vault  # noqa: F401 (fixture)
+from test_app import fakes as fakes
+from test_app import vault as vault
 from typer.testing import CliRunner
 
 from keepfold import chat_import, chats, harvest, taint
@@ -516,7 +516,7 @@ def _app(root):
     return app, sent
 
 
-def test_the_app_job_shows_progress_and_notifies_once(vault, dirs):  # noqa: F811
+def test_the_app_job_shows_progress_and_notifies_once(vault, dirs):
     code, _ = dirs
     for i in range(8):
         write(code / "p" / f"c{i}.jsonl", [u(f"question number {i}")])
@@ -537,7 +537,7 @@ def test_the_app_job_shows_progress_and_notifies_once(vault, dirs):  # noqa: F81
     assert _wait(app).result["quiet"] is True and sent == ["Chat import finished"]
 
 
-def test_a_failed_import_notifies_failed_and_the_next_pass_runs(vault, dirs, monkeypatch):  # noqa: F811
+def test_a_failed_import_notifies_failed_and_the_next_pass_runs(vault, dirs, monkeypatch):
     code, _ = dirs
     write(code / "p" / "c.jsonl", [u("a question")])
     app, sent = _app(vault)
@@ -553,7 +553,7 @@ def test_a_failed_import_notifies_failed_and_the_next_pass_runs(vault, dirs, mon
 
 def test_the_server_runs_it_a_minute_after_start_then_every_5_minutes(
     vault,
-    dirs,  # noqa: F811
+    dirs,
     monkeypatch,
 ):
     assert (chat_import.FIRST_S, chat_import.EVERY_S) == (60, 300)
@@ -585,7 +585,7 @@ def test_the_setting_turns_it_off(app, dirs):
     assert app.chat_import_auto() is not None
 
 
-def test_an_unreadable_config_turns_it_off_and_says_why(app, dirs, home):  # noqa: F811
+def test_an_unreadable_config_turns_it_off_and_says_why(app, dirs, home):
     """D1-audit 1.2: a typo in config.yaml must not read as "chat import on, nothing excluded".
     The automatic pass skips with one log line, a manual import refuses, Status names the file
     and line (never the line's text); a missing config is the default (on) again."""

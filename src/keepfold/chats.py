@@ -35,7 +35,7 @@ LIVE_SECONDS = 120  # the newest transcript touched this recently is the chat be
 _WRAPPER = re.compile(
     r"<(system-reminder|task-notification|command-[\w-]+|local-command-[\w-]+)"
     r"\b[^>]*>.*?</\1>",
-    re.S,
+    re.DOTALL,
 )
 
 
@@ -371,7 +371,7 @@ def _chatgpt(data):
 # shortcut: unconfirmed wording for non-English prompt labels, verify with a real export: the
 # label is "Prompted " in English, else any "<label>: " (or full-width "：") up to 40
 # characters; a non-prompt row with a colon slips in as a user line. Add labels if seen.
-_PROMPT = re.compile(r"(?:Prompted |[^:：\n]{1,40}(?:: |：))(.+)", re.S)
+_PROMPT = re.compile(r"(?:Prompted |[^:：\n]{1,40}(?:: |：))(.+)", re.DOTALL)
 _GEMINI_CHAT = re.compile(r"/app/(?:c/)?([A-Za-z0-9-]{8,64})")
 _TAG = re.compile(r"<[^>]+>")
 # a heuristic, the usual web-analytics session timeout, not a measured boundary
@@ -424,7 +424,9 @@ _PPLX_SKIP = re.compile(r"\s*(<.*>|\[\^[^\]]+\]:.*|---)\s*$")  # logo, ⁂ divid
 _CITE = re.compile(r"\[\^[^\]]+\]")
 # a JSON answer's [1]: a 1-3 digit number in brackets right after a word, punctuation or marker
 _NUM_CITE = re.compile(r"(?<=[\w.,;:!?)\]'\"])\[\d{1,3}\](?![\d(])")
-_CODE = re.compile(r"(```.*?(?:```|\Z)|`[^`\n]*`)", re.S)  # fences (even unclosed), inline code
+_CODE = re.compile(
+    r"(```.*?(?:```|\Z)|`[^`\n]*`)", re.DOTALL
+)  # fences (even unclosed), inline code
 
 
 def _perplexity(files):
@@ -540,7 +542,7 @@ def _save(source: str, convs, dry_run: bool = False, got: Got | None = None, vau
 
 
 PRIVATE = "[private]"
-_PRIVATE_TAG = re.compile(r"<\s*(/?)\s*private\s*>", re.I)
+_PRIVATE_TAG = re.compile(r"<\s*(/?)\s*private\s*>", re.IGNORECASE)
 
 
 def drop_private(text: str) -> str:

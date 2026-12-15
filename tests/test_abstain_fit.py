@@ -177,7 +177,7 @@ def test_a_fixed_seed_gives_fixed_intervals(fit):
         for v in fit.VARIANTS:
             assert a["tiers"][tier][v]["metrics"] == b["tiers"][tier][v]["metrics"]
     m = a["tiers"]["0"]["threshold"]["metrics"]["abs_absent"]
-    assert m[1] <= m[0] <= m[2] and 0.0 <= m[1] and m[2] <= 1.0
+    assert m[1] <= m[0] <= m[2] and m[1] >= 0.0 and m[2] <= 1.0
     other = fit.draws(20, 120, 300, seed=1)
     assert not np.array_equal(other[0], a["d"][0]) and np.array_equal(
         fit.draws(20, 120, 300)[0], a["d"][0]

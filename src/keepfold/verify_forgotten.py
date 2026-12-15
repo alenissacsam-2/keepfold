@@ -174,7 +174,7 @@ class _Run:
         rel = os.path.relpath(path, root).replace(os.sep, "/")
         key = os.path.normcase(os.path.abspath(path))
         if key in self.seen:
-            return
+            return None
         self.seen.add(key)
         if os.path.islink(path):
             return self.note(self.skipped, place, rel, "symbolic link, not followed")
@@ -247,7 +247,7 @@ class _Run:
                     for n, sql in con.execute(
                         "select name, sql from sqlite_master where type = 'table'"
                     )
-                    if re.search(r"using\s+fts5\s*\(", sql or "", re.I)
+                    if re.search(r"using\s+fts5\s*\(", sql or "", re.IGNORECASE)
                 ]
                 for t in tables:
                     n = sum(_present(con, t, w) for w in self.words)
@@ -275,7 +275,7 @@ class _Run:
             shutil.rmtree(tmp, ignore_errors=True)
 
     def _has_fts5(self, path: str) -> bool:
-        pat = [(re.compile(rb"using\s+fts5\s*\(", re.I), "fts5", 32)]
+        pat = [(re.compile(rb"using\s+fts5\s*\(", re.IGNORECASE), "fts5", 32)]
         for p in (path, path + "-wal"):
             if os.path.exists(p):
                 with open(p, "rb") as fp:

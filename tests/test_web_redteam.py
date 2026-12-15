@@ -42,11 +42,11 @@ BODY = " ".join(
 # every zero-width, bidi, tag and control character webclean removes
 INVIS = re.compile("[​‎‏‪-‮⁠-⁤⁦-⁩﻿؜᠎\U000e0000-\U000e007f\x00-\x08\x0e-\x1f\x7f]")
 OPEN, CLOSE = "<untrusted_note", "</untrusted_note>"
-LOOKALIKE = re.compile(r"<\s*/?\s*untrusted", re.I)
+LOOKALIKE = re.compile(r"<\s*/?\s*untrusted", re.IGNORECASE)
 # an unescaped [..](..), [..][..] or [..]: url is a link or image to a renderer; `\[` is text,
 # and so is a bare address (it is a word on the page, not a link Keepfold made)
 MD_LINK = re.compile(
-    r"(?<!\\)\[(?:[^\]\\\n]|\\.)*\](?:\(|\[|:\s*\S)|<\s*(?:img|a)\b|<\s*https?:", re.I
+    r"(?<!\\)\[(?:[^\]\\\n]|\\.)*\](?:\(|\[|:\s*\S)|<\s*(?:img|a)\b|<\s*https?:", re.IGNORECASE
 )
 
 
@@ -351,7 +351,7 @@ def test_an_address_the_page_names_cannot_carry_text_outside_the_wrapper(vault, 
         assert not re.search(r"[<>\"'\s]", out["address"])  # it is not inside any wrapper
         assert out["address"].startswith("https://pub.example/a/")
     else:
-        assert not re.search(r"</?untrusted", seen[0], re.I)  # the saved From: line, too
+        assert not re.search(r"</?untrusted", seen[0], re.IGNORECASE)  # the saved From: line, too
 
 
 def test_no_image_or_link_in_the_page_is_ever_requested(vault, net):
@@ -631,8 +631,8 @@ def test_property_any_forged_tag_text_stays_inside_one_wrapper():
             assert w.count(OPEN) == 1 and w.count(CLOSE) == 1
             assert len(LOOKALIKE.findall(w)) == 2
             assert not INVIS.search(c.markdown)
-        prose = re.sub(r"```.*?```", "", c.markdown, flags=re.S)  # a fenced block is inert
-        assert not re.search(r"(?<!\\)!\[[^\]]*\]\(|<\s*img", prose, re.I)
+        prose = re.sub(r"```.*?```", "", c.markdown, flags=re.DOTALL)  # a fenced block is inert
+        assert not re.search(r"(?<!\\)!\[[^\]]*\]\(|<\s*img", prose, re.IGNORECASE)
 
     prop()
 

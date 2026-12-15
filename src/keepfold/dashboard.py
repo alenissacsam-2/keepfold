@@ -61,7 +61,7 @@ REPO = Path(__file__).resolve().parents[2]  # a source checkout; installed, asse
 GLOSSARY = "The names, in plain words"  # the GUIDE heading after its number
 _NAME_RE = re.compile(r"\*\*Name:\*\*\s*(\S+)")
 # an import's header (doctor._IMPORT_HEAD): `Source: <label> · Date:`, maybe on a Timeline line
-_IMPORTED = re.compile(r"^(?:Timeline: [^\n]*?)?Source: ([^·\n]+?) · Date: ", re.M)
+_IMPORTED = re.compile(r"^(?:Timeline: [^\n]*?)?Source: ([^·\n]+?) · Date: ", re.MULTILINE)
 UNFILED = "unfiled"
 GROUP_TITLES = {
     "journal": "Journal",
@@ -88,7 +88,7 @@ CHATS = topics.CHATS  # page_source, lowercased: the night file pass's own (CHAT
 
 
 _SESSION_ID = re.compile(r"(\d{4}-\d{2}-\d{2})-([\w-]+)-\w{8}")
-_STARTED = re.compile(r"^- Started: \d{4}-\d{2}-\d{2} (\d{1,2}:\d{2})\s*$", re.M)
+_STARTED = re.compile(r"^- Started: \d{4}-\d{2}-\d{2} (\d{1,2}:\d{2})\s*$", re.MULTILINE)
 
 
 def _is_ambient(kind: str, nid: str) -> bool:
@@ -137,8 +137,8 @@ def _plans(vault, catalog, hidden, pc) -> list[dict]:
 
 STUDY_KINDS = ("concept", "track", "assessment")
 SUGGEST_DAYS, SUGGESTED = 60, 3
-_EXAM_WORD = re.compile(rf"\b{chat_pages._EVENT}\b", re.I)
-_DEADLINE_WORD = re.compile(r"\bdeadlines?\b", re.I)
+_EXAM_WORD = re.compile(rf"\b{chat_pages._EVENT}\b", re.IGNORECASE)
+_DEADLINE_WORD = re.compile(r"\bdeadlines?\b", re.IGNORECASE)
 
 
 def exam_suggestions(notes: dict, today: date, shut: set) -> list[dict]:

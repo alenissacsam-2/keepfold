@@ -9,10 +9,10 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from conftest import events, git, note
-from test_app import app as app  # noqa: F401 (fixture: a served App)
+from test_app import app as app
 from test_app import call
-from test_app import fakes as fakes  # noqa: F401 (fixture: nothing real runs or opens)
-from test_app import vault as vault  # noqa: F401 (fixture)
+from test_app import fakes as fakes
+from test_app import vault as vault
 from test_night_record import HUBS, NIGHT, build, snap
 
 from keepfold import tonight, topics, undo
@@ -278,7 +278,7 @@ def test_tonight_has_the_night_shift_row(tmp_path):
     assert tonight.view(v, list(EventLog(v).iter_events()), MORNING)["night"] == row
 
 
-def test_the_routes_undo_last_night_and_fold_by_page(app, vault):  # noqa: F811
+def test_the_routes_undo_last_night_and_fold_by_page(app, vault):
     v = build(vault)
     yesterday = datetime.now(UTC) - timedelta(days=1)
     record.file(v, "file", [("chat-0", ["hub-a"])], now=yesterday)

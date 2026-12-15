@@ -1060,7 +1060,9 @@ def test_t16_a_connector_host_that_reaches_inside_the_network_is_refused_at_conf
     assert {p.name for p in mods} >= {"conn.py", "conn_store.py", "conn_sync.py", "conn_ids.py"}
     for p in mods:
         # urllib.parse only splits and quotes URLs (the GitHub connector builds its paths with it)
-        src = re.sub(r"^from urllib\.parse import .*$", "", p.read_text("utf-8"), flags=re.M)
+        src = re.sub(
+            r"^from urllib\.parse import .*$", "", p.read_text("utf-8"), flags=re.MULTILINE
+        )
         for lib in (
             "import urllib",
             "from urllib",

@@ -30,10 +30,10 @@ import anyio
 import pytest
 from conftest import FIXTURES
 from mcp import Client
-from test_night_file import chats as chats  # noqa: F401 (fixture: test_topics' tree, 3 chats)
+from test_night_file import chats as chats
 from test_night_file import run as file_run
 from test_safety_net import chat
-from test_topics import vault as vault  # noqa: F401 (fixture the `chats` one needs)
+from test_topics import vault as vault
 
 from keepfold import chat_import, claims, edge_history, importers, prime_hook, receipts, tags, undo
 from keepfold import chats as chat_exports
@@ -59,7 +59,7 @@ HOOK_TAGS = sorted(re.search(r"\(([a-z|]+)\)", tags.TAG.pattern).group(1).split(
 HOUSE_DIRS = (".keepfold/", "events/", ".git/", "sessions/", "journal/")
 HOUSE_FILES = ("Today.md", "log.md", ".gitignore")
 CLAIM_PAGES = {f"me/{p}.md" for p in claims.PAGES}
-PROPS = re.compile(r"^keepfold_(status|next):.*\r?\n", re.M)
+PROPS = re.compile(r"^keepfold_(status|next):.*\r?\n", re.MULTILINE)
 
 
 def housekeeping(rel: str) -> bool:

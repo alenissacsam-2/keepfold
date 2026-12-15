@@ -27,7 +27,7 @@ TEXT_MAX = 1_000_000  # characters out; longer text is cut (the framework caps t
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _S = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 _A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
-_BAD = re.compile(rb"<!\s*(DOCTYPE|ENTITY)", re.I)
+_BAD = re.compile(rb"<!\s*(DOCTYPE|ENTITY)", re.IGNORECASE)
 
 
 class _Refuse(Exception):

@@ -164,7 +164,7 @@ def test_no_html_sinks_in_any_page_script():
         if p.name in (
             "next.js",
             "dash.js",
-        ):  # React DOM's own `innerHTML`; the source is scanned instead  # noqa: E501
+        ):  # React DOM's own `innerHTML`; the source is scanned instead
             found = [f for f in found if f != "innerHTML"]
         if found and p.name not in ALLOWED_SINKS:
             hits[p.relative_to(ASSETS).as_posix()] = found

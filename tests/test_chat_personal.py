@@ -147,7 +147,7 @@ def test_a_question_no_rule_routes_is_routed_by_meaning_only_clear_of_the_bars(b
 
 
 def test_the_bars_are_per_model_and_strict_for_an_unknown_one():
-    assert chat.INTENT_BAR >= max(chat.INTENT_BARS.values())
+    assert max(chat.INTENT_BARS.values()) <= chat.INTENT_BAR
     assert all(m >= 0.05 for _, m in chat.INTENT_BARS.values())
     labels = json.loads(chat.INTENTS.read_text(encoding="utf-8"))
     assert set(labels) == {"digest", "range", "watch", "sites", "likes", "none"}

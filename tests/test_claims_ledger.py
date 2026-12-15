@@ -86,7 +86,7 @@ def doc_files(root: Path = ROOT) -> list[Path]:
 
 def parse_ignores(ledger_text: str) -> dict[tuple[str, str], str]:
     """Parse the fenced ```ledger-ignore block into {(file, value): reason}."""
-    m = re.search(r"```ledger-ignore\r?\n(.*?)\r?\n```", ledger_text, flags=re.S)
+    m = re.search(r"```ledger-ignore\r?\n(.*?)\r?\n```", ledger_text, flags=re.DOTALL)
     if not m:
         return {}
     ignores: dict[tuple[str, str], str] = {}

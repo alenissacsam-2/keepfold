@@ -34,7 +34,7 @@ from ruamel.yaml.scalarstring import DoubleQuotedScalarString
 from keepfold import atomic, index_ro, prefetch, seams, vault_format
 from keepfold.atomic import REPLACE_TRIES
 from keepfold.pids import alive as _pid_alive  # session.py and tests use the old name
-from keepfold.secret_rules import SECRET_RES  # noqa: F401  (re-exported)
+from keepfold.secret_rules import SECRET_RES
 
 log = logging.getLogger(__name__)
 
@@ -344,7 +344,7 @@ def _split(text: str) -> tuple[str, str, str, str] | None:
     m = re.match(r"\ufeff?---[ \t]*(\r?\n)", text)  # an optional BOM stays in the open fence
     if not m:
         return None
-    close = re.compile(r"^---[ \t]*(\r?\n|\Z)", re.M).search(text, m.end())
+    close = re.compile(r"^---[ \t]*(\r?\n|\Z)", re.MULTILINE).search(text, m.end())
     if not close:
         raise ValueError("frontmatter fence is not closed")
     return text[: m.end()], text[m.end() : close.start()], close.group(0), text[close.end() :]
@@ -773,9 +773,8 @@ class Vault:
         kinds = [kind] if kind else list(self.KIND_DIRS)
         sites = self.root / self.KIND_DIRS["browse"] / "sites"
         con = None
-        if readonly and snap is None:
-            if con := index_ro.connect(self.root):
-                snap = _store_lookup(self.root, con)
+        if readonly and snap is None and (con := index_ro.connect(self.root)):
+            snap = _store_lookup(self.root, con)
         try:
             for k in kinds:
                 if k not in self.KIND_DIRS:

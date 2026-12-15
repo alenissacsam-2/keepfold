@@ -147,7 +147,7 @@ def sealed_3chunks():
 def test_every_truncation_is_refused_with_no_plaintext(tmp_path):
     ident, data, blob = sealed_3chunks()
     hdr = seal._parse_header(io.BytesIO(blob))[3]
-    cuts = set(range(0, hdr + 40)) | {len(blob) - 1, len(blob) - 17, len(blob) - 100}
+    cuts = set(range(hdr + 40)) | {len(blob) - 1, len(blob) - 17, len(blob) - 100}
     for k in range(1, 3):  # at and around each chunk boundary
         edge = hdr + 16 + k * CT
         cuts |= {edge - 2, edge - 1, edge, edge + 1, edge + 15, edge + 16, edge + 17}
@@ -167,7 +167,7 @@ def test_flips_in_every_part_are_refused():
     ident, data, blob = sealed_3chunks()
     hdr, nl = seal._parse_header(io.BytesIO(blob))[3], blob.index(b"\n---")
     pos = {
-        "header": list(range(0, nl + 4)),
+        "header": list(range(nl + 4)),
         "mac": list(range(nl + 5, hdr)),
         "nonce": list(range(hdr, hdr + 16)),
     }
@@ -421,15 +421,13 @@ def test_writer_is_not_seekable(tmp_path):
 def test_failure_in_with_leaves_nothing(tmp_path):
     _, rec = xpair()
     p = tmp_path / "gone.age"
-    with pytest.raises(RuntimeError):
-        with SealedWriter(p, [rec]) as w:
-            w.write(os.urandom(3 * CHUNK))  # chunks already flushed to the .tmp
-            raise RuntimeError("boom")
+    with pytest.raises(RuntimeError), SealedWriter(p, [rec]) as w:
+        w.write(os.urandom(3 * CHUNK))  # chunks already flushed to the .tmp
+        raise RuntimeError("boom")
     assert not p.exists() and not p.with_name("gone.age.tmp").exists()
     p.write_bytes(b"old")  # a failed rewrite keeps the old file
-    with pytest.raises(RuntimeError):
-        with SealedWriter(p, [rec]):
-            raise RuntimeError("boom")
+    with pytest.raises(RuntimeError), SealedWriter(p, [rec]):
+        raise RuntimeError("boom")
     assert p.read_bytes() == b"old"
     with pytest.raises(VaultError):  # a refused recipient list leaves no .tmp either
         SealedWriter(tmp_path / "n.age", [])
@@ -444,16 +442,13 @@ def test_zip_through_writer_and_reader(tmp_path):
     p = tmp_path / "b.age"
     big = data_of(3 * CHUNK + 12345)
     members = {"a.txt": b"hello" * 100, "dir/big.bin": big, "empty": b"", "z.md": data_of(70000)}
-    with SealedWriter(p, [rec]) as w:
-        with zipfile.ZipFile(w, "w") as z:
-            for name, blob in members.items():
-                z.writestr(
-                    name,
-                    blob,
-                    compress_type=zipfile.ZIP_STORED
-                    if name == "dir/big.bin"
-                    else zipfile.ZIP_DEFLATED,
-                )
+    with SealedWriter(p, [rec]) as w, zipfile.ZipFile(w, "w") as z:
+        for name, blob in members.items():
+            z.writestr(
+                name,
+                blob,
+                compress_type=zipfile.ZIP_STORED if name == "dir/big.bin" else zipfile.ZIP_DEFLATED,
+            )
     verify(p, [ident])
     with SealedReader(p, [ident]) as r:
         assert r.seekable() and r.tell() == 0

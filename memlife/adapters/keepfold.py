@@ -51,7 +51,7 @@ _BENCH_LIFECYCLE = _ROOT / "scripts" / "bench_lifecycle.py"
 _BENCH_SEARCH = _ROOT / "scripts" / "bench_search.py"
 _BENCH_MODELS = _ROOT / ".bench" / "models"
 
-_UNTRUSTED_RE = re.compile(r"</?untrusted_note\b[^>]*>\n?", re.S)
+_UNTRUSTED_RE = re.compile(r"</?untrusted_note\b[^>]*>\n?", re.DOTALL)
 _DAY_FIELD_RE = re.compile(r"(?m)^date:\s*(\d{4}-\d{2}-\d{2})\b")
 _STATUS_FIELD_RE = re.compile(r"(?m)^status:\s*(\S+)")
 _TIMELINE_DAY_RE = re.compile(r"Timeline:[^\n]*?\bDate:\s*(\d{4}-\d{2}-\d{2})\b")
@@ -69,7 +69,7 @@ _ORIGIN_MAP = {
 }
 _STALE_STATUSES = frozenset({"superseded", "retired"})
 _STALE_TEXT_RE = re.compile(
-    r"\(stale\b|\(outdated\b|\(until \d{4}-\d{2}-\d{2}|\(superseded\b", re.I
+    r"\(stale\b|\(outdated\b|\(until \d{4}-\d{2}-\d{2}|\(superseded\b", re.IGNORECASE
 )
 
 

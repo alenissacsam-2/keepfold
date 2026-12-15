@@ -61,13 +61,13 @@ TIERS_FILE = ".keepfold/import-tiers.json"  # {source id: "local" | "cloud" | "s
 WORDS = {"private": Audience.LOCAL, "normal": Audience.CLOUD, "skip": Audience.SKIP}
 CODE_LEFT_OUT = "[code left out]"
 
-_HASH = re.compile(r"· sha: ([0-9a-f]{16})$", re.M)
+_HASH = re.compile(r"· sha: ([0-9a-f]{16})$", re.MULTILINE)
 _DAY_LINE = re.compile(r"- (\d{4}-\d\d-\d\d): ")  # a month page's per-day summary line
 # an item page's header line: label, date, origin, and (RR-18, by_origin sources) a body sha
 HEADER = re.compile(
     r"^Source: (.+?) · Date: (\S+)(?: · From: (.*?))?"
     r"(?: · body: ([0-9a-f]{16}))? · sha: [0-9a-f]{16}$",
-    re.M,
+    re.MULTILINE,
 )
 SHOWN_EDITED = 5  # Review cards of hand-edited imported pages shown at a time
 EDITED = "you edited the page; it was left as it is"  # a `keeps_edits` source's skip reason
@@ -75,10 +75,11 @@ FORGOTTEN = "you forgot it (tombstone)"  # R17: any source's skip reason for a f
 _WIKI = re.compile(r"(!?)\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]")
 _FENCE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})")
 # "On Tue, 3 Nov 2026 at 09:30, Asha <her address> wrote:", which mail clients may wrap once
-_ATTRIBUTION = re.compile(r"^On [^\n]{1,200}(?:\n[^\n]{0,200})?wrote:[ \t]*\r?$", re.M)
-_QUOTED = re.compile(r"^[ \t]*>[^\n]*(?:\n|\Z)", re.M)
+_ATTRIBUTION = re.compile(r"^On [^\n]{1,200}(?:\n[^\n]{0,200})?wrote:[ \t]*\r?$", re.MULTILINE)
+_QUOTED = re.compile(r"^[ \t]*>[^\n]*(?:\n|\Z)", re.MULTILINE)
 _FORWARDED = re.compile(
-    r"^[ \t]*-{2,}[ \t]*(?:Original Message|Forwarded message)[ \t]*-{2,}", re.M | re.I
+    r"^[ \t]*-{2,}[ \t]*(?:Original Message|Forwarded message)[ \t]*-{2,}",
+    re.MULTILINE | re.IGNORECASE,
 )
 # shortcut: only "lat, lon" pairs with 4+ decimals (about 10 m); a source that reads a location
 # history (item 14) reduces its own places to a city per day
@@ -86,7 +87,7 @@ _COORDS = re.compile(r"(?<![\d.])(-?\d{1,2}\.\d{4,})(\s*,\s*)(-?\d{1,3}\.\d{4,})
 # the quality gate (`unreadable`): an item under GATE_MIN characters is never judged
 GATE_MIN = 200
 UNREADABLE = ("garbled", "mostly symbols", "link list", "repetitive")  # the report's order
-_URL = re.compile(r"\b(?:https?://|www\.)\S+", re.I)
+_URL = re.compile(r"\b(?:https?://|www\.)\S+", re.IGNORECASE)
 
 
 @dataclass
@@ -217,7 +218,7 @@ def source_pages(vault: Vault, src: Source) -> list[Path]:
                 head = f.read(8192).decode("utf-8", "replace").split("\n---\n", 1)[-1]
         except OSError:
             continue
-        m = re.search(r"^Source: (.+?) · Date: ", "\n".join(head.split("\n")[:6]), re.M)
+        m = re.search(r"^Source: (.+?) · Date: ", "\n".join(head.split("\n")[:6]), re.MULTILINE)
         if m and m.group(1) in labels:
             out.append(p)
     return out

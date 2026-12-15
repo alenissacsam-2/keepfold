@@ -102,7 +102,7 @@ def caller() -> object | None:
 
 
 @functools.cache
-def filter() -> Filter | None:  # noqa: A001  (the design's name)
+def filter() -> Filter | None:
     """The business package's filter, loaded once, on the first marked vault: None (deny) with
     no package, more than one, a load error or another API version."""
     eps = entry_points(group=GROUP, name="filter")

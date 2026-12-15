@@ -74,8 +74,10 @@ def test_no_certification_is_claimed():
     # a certificate claim needs a "no" or "not" in the same sentence
     for page in PAGES:
         for sentence in re.split(r"(?<=[.!?])\s+", page.read_text(encoding="utf-8")):
-            if re.search(r"\b(certified|attested|SOC 2 (compliant|certified))\b", sentence, re.I):
-                assert re.search(r"\b(no|not|nothing|never)\b", sentence, re.I), sentence
+            if re.search(
+                r"\b(certified|attested|SOC 2 (compliant|certified))\b", sentence, re.IGNORECASE
+            ):
+                assert re.search(r"\b(no|not|nothing|never)\b", sentence, re.IGNORECASE), sentence
 
 
 def test_plain_words():

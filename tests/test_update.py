@@ -745,7 +745,7 @@ def test_linux_update_keeps_one_previous(tmp_path, monkeypatch):
 def test_linux_update_refuses_a_tarball_that_is_not_the_version(tmp_path, monkeypatch):
     _on(monkeypatch, "linux", True, "x86_64")
     monkeypatch.setattr(update, "current", lambda: "0.9.0")
-    monkeypatch.setattr(update, "_proc_exes", lambda: [])
+    monkeypatch.setattr(update, "_proc_exes", list)
     monkeypatch.setattr(update, "_relaunch", lambda *a: pytest.fail("restarted"))
     root = Path.home() / ".local" / "share" / "keepfold" / "app"
     tgz = _tarball(tmp_path, "0.10.0", members=("README",))  # no keepfold-app inside

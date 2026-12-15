@@ -5,7 +5,7 @@ to break the board when a source is missing or broken."""
 import time
 
 import pytest
-from test_app import fakes as fakes  # noqa: F401 (fixture: nothing real runs or opens)
+from test_app import fakes as fakes
 from test_safety_net import chat
 
 from keepfold import prime_hook, xray

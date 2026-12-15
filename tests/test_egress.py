@@ -174,7 +174,7 @@ def test_the_model_download_turns_off_hugging_face_telemetry(monkeypatch):
     agent it detects and the torch version in its User-Agent; an explicit setting is kept."""
     from keepfold import _proc, cli
 
-    monkeypatch.setattr(_proc.urllib.request, "getproxies", lambda: {})
+    monkeypatch.setattr(_proc.urllib.request, "getproxies", dict)
     monkeypatch.setitem(sys.modules, "truststore", None)  # never injected into this process
     monkeypatch.setenv("HF_HUB_DISABLE_TELEMETRY", "x")  # restored after the test
     monkeypatch.delenv("HF_HUB_DISABLE_TELEMETRY")

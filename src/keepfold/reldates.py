@@ -28,7 +28,7 @@ from keepfold.textnorm import WORD_RE, han_text, normalize_for_search
 
 _D = timedelta(days=1)
 SHOWN = 3  # lines a hit shows
-_TURN = re.compile(r"^### (\d{4}-\d\d-\d\d) (\d\d:\d\d)[ \t]*\n(?=\*\*Me:\*\*)", re.M)
+_TURN = re.compile(r"^### (\d{4}-\d\d-\d\d) (\d\d:\d\d)[ \t]*\n(?=\*\*Me:\*\*)", re.MULTILINE)
 _SENTENCE = re.compile(r"(?<=[.!?。！？।])\s*|\n+")
 _B, _E = dates._B, dates._E
 
@@ -59,9 +59,10 @@ def _rel(n: int):
 
 
 # present or ahead / back cues for a bare "kal", in its own sentence
-_AHEAD = re.compile(rf"{_B}(?:hai|hain|है|हैं){_E}", re.I)
+_AHEAD = re.compile(rf"{_B}(?:hai|hain|है|हैं){_E}", re.IGNORECASE)
 _BACK = re.compile(
-    rf"{_B}(?:tha|thi|thin|hua|hui|kiya|gaya|gayi|gaye|था|थी|थीं|हुआ|हुई|किया|गया|गई|गए){_E}", re.I
+    rf"{_B}(?:tha|thi|thin|hua|hui|kiya|gaya|gayi|gaye|था|थी|थीं|हुआ|हुई|किया|गया|गई|गए){_E}",
+    re.IGNORECASE,
 )
 
 
@@ -78,7 +79,7 @@ _ZIDX = {"下": _next, "上": _last}
 # (pattern, days from the match, the sentence and today); longer phrases first. The Malayalam
 # words take suffixes (നാളെയാണ്, ചൊവ്വാഴ്ചയാണ്), so they and every weekday have no end bound
 _RULES = [
-    (re.compile(p, re.I), f)
+    (re.compile(p, re.IGNORECASE), f)
     for p, f in [
         (r"\bday\s+after\s+tomorrow\b", _rel(2)),
         (r"\bday\s+before\s+yesterday\b", _rel(-2)),

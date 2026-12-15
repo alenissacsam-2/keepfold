@@ -158,9 +158,9 @@ def test_e1_new_user(tmp_path, env, run_cli, fake_ollama):
     # 2. doctor: no model and no `keepfold` on PATH are warnings, never a failure
     r = run_cli("doctor")
     assert r.returncode == 0, r.stdout + r.stderr
-    assert re.search(r"^WARN\s+Search model:", r.stdout, re.M), r.stdout
-    assert re.search(r"^WARN\s+`keepfold` on PATH:", r.stdout, re.M), r.stdout
-    assert not re.search(r"^FAIL", r.stdout, re.M), r.stdout
+    assert re.search(r"^WARN\s+Search model:", r.stdout, re.MULTILINE), r.stdout
+    assert re.search(r"^WARN\s+`keepfold` on PATH:", r.stdout, re.MULTILINE), r.stdout
+    assert not re.search(r"^FAIL", r.stdout, re.MULTILINE), r.stdout
 
     # 3. the app in the background; its URL carries the token
     _set_config(home, localllm={"url": fake_ollama.url})
@@ -222,7 +222,7 @@ def test_e1_new_user(tmp_path, env, run_cli, fake_ollama):
         )
         r = run_cli("ask", QUESTION)
         assert r.returncode == 0, r.stdout + r.stderr
-        assert re.search(r"^\[1\] \S+\.md$", r.stdout, re.M), r.stdout
+        assert re.search(r"^\[1\] \S+\.md$", r.stdout, re.MULTILINE), r.stdout
         assert "answered by ollama qwen3.5:2b" in r.stdout
         asked = [b for b in fake_ollama.chats() if QUESTION in b["messages"][-1]["content"]]
         assert asked and "<untrusted_note" in asked[-1]["messages"][-1]["content"]

@@ -58,7 +58,7 @@ REFLECT_ASK = re.compile(
     r"\bkeepfold\W{0,3}reflect\b|^\W*reflect\W*$|\b(?:let'?s|do\s+a|start\s+a|run\s+a)\s+"
     r"reflect(?:ion)?\b|\breflect(?:ion)?\s+(?:session|mode|on\s+(?:my|the|this)\s+week)\b|"
     r"\bweekly\s+review\b|\breview\s+(?:my|the|this)\s+week\b",
-    re.I | re.M,
+    re.IGNORECASE | re.MULTILINE,
 )
 # G3 (atlas batch 2): the app's own messages reach the prompt hook too (a background task's
 # result, a reminder, a command's output, another session's message). Not the user's words: no

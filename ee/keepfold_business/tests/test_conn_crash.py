@@ -115,7 +115,7 @@ def check(w: World, before: dict, t1) -> None:
         assert not now["visible"][p] & hidden, p  # an item of an unverified scope is never seen
     for scope, readers in now["acls"].items():
         assert readers in (OLD.get(scope), NEW.get(scope)), scope  # whole ACLs only
-    assert STAY <= set(now["stored"])
+    assert set(now["stored"]) >= STAY
     for key, scope in (("D2", "D"), ("C1", "C")):
         if key not in now["stored"]:  # gone: a lost scope, or a reconcile that finished
             done = (now["rec"][scope] or "") >= conn_store.stamp(t1)

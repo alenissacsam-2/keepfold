@@ -64,7 +64,7 @@ OLD_NAME = re.compile(r"\bkeepfold_(add|patch|chats|find|context|as_me)\b|action
 STUDY_NAME = re.compile(r"\bkeepfold_(ask|grade)\b")
 # the result fields Keepfold writes its own lines in, at any depth (a lint finding's `detail`)
 FIELDS = frozenset(("next", "message", "context", "detail"))
-UNTRUSTED = re.compile(r"(<untrusted_note\b.*?</untrusted_note>)", re.S)
+UNTRUSTED = re.compile(r"(<untrusted_note\b.*?</untrusted_note>)", re.DOTALL)
 
 
 def five_text(text: str, rules=FIVE_TEXT) -> str:

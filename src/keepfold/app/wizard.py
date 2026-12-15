@@ -964,7 +964,9 @@ def fetch_ollama(job, plan: dict) -> dict:
     stage = None
     try:
         text = _download(plan["sums"], sums, job).read_text(encoding="utf-8", errors="replace")
-        m = re.search(rf"^([0-9a-fA-F]{{64}})\s+\*?(?:\./)?{re.escape(name)}\s*$", text, re.M)
+        m = re.search(
+            rf"^([0-9a-fA-F]{{64}})\s+\*?(?:\./)?{re.escape(name)}\s*$", text, re.MULTILINE
+        )
         if m is None:
             raise ValueError(f"The release's checksum file has no line for {name}; stopped.")
         _download(plan["fetch"], archive, job)

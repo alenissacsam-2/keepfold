@@ -114,8 +114,8 @@ def test_ids_written_and_tiers(root):
 
     run(root, body)
     prefs = read(root, "me/preferences.md")
-    assert re.search(r"^- Vim \(confirmed \d{4}-\d\d-\d\d\) \^c-[a-z2-7]{5}$", prefs, re.M)
-    assert re.search(r"^- Ship v5 \^c-[a-z2-7]{5}$", read(root, "me/goals.md"), re.M)
+    assert re.search(r"^- Vim \(confirmed \d{4}-\d\d-\d\d\) \^c-[a-z2-7]{5}$", prefs, re.MULTILINE)
+    assert re.search(r"^- Ship v5 \^c-[a-z2-7]{5}$", read(root, "me/goals.md"), re.MULTILINE)
     v = Vault(root)
     for _ in range(2):  # the first fold records the baseline; the second finds it
         claims.tiers(v, EventLog(v).iter_events(), EventLog(v))

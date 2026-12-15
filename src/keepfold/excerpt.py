@@ -22,7 +22,7 @@ def _anchor() -> re.Pattern:
     return re.compile(
         rf"\"[^\"\n]{{3,120}}\"|“[^”\n]{{3,120}}”|{_DATE}"
         r"|[$€£₹]\s?\d[\d,.]*|\d[\d,.:%/]*",
-        re.I,
+        re.IGNORECASE,
     )
 
 

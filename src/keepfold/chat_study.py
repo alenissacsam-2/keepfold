@@ -175,7 +175,7 @@ def digest_days(text: str, got, today: date) -> tuple[date, date, str] | None:
     if not (m := _digest(text, got)):
         return None
     if got:  # "last week", "past week": a week; "two weeks ago", "last 3 days": days
-        week = re.search(r"\bweek\b(?!\s+ago)", text[got[2][0] : got[2][1]], re.I)
+        week = re.search(r"\bweek\b(?!\s+ago)", text[got[2][0] : got[2][1]], re.IGNORECASE)
         return got[0], got[1], "week" if week else "day" if got[0] == got[1] else "days"
     if m["unit"] == "day":
         return today, today, "day"
@@ -185,11 +185,11 @@ def digest_days(text: str, got, today: date) -> tuple[date, date, str] | None:
 def _due_by(text: str, got) -> date:
     """The last day of a due question's range: "this week" runs to Sunday."""
     phrase = text[got[2][0] : got[2][1]]
-    return got[0] + timedelta(6) if re.fullmatch(r"this\s+week", phrase, re.I) else got[1]
+    return got[0] + timedelta(6) if re.fullmatch(r"this\s+week", phrase, re.IGNORECASE) else got[1]
 
 
-_BACK = re.compile(r"\b(?:last|past|previous|ago|yesterday|night|since)\b|\d{4}", re.I)
-_DAYNAME = re.compile(r"\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b", re.I)
+_BACK = re.compile(r"\b(?:last|past|previous|ago|yesterday|night|since)\b|\d{4}", re.IGNORECASE)
+_DAYNAME = re.compile(r"\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b", re.IGNORECASE)
 
 
 def _ahead(text: str, got, today: date):
@@ -200,7 +200,7 @@ def _ahead(text: str, got, today: date):
     if _BACK.search(phrase):
         return got
     lo, hi = got[:2]
-    if re.search(r"weekend", phrase, re.I):
+    if re.search(r"weekend", phrase, re.IGNORECASE):
         lo = today + timedelta((5 - today.weekday()) % 7 if today.weekday() != 6 else -1)
         return lo, lo + timedelta(1), got[2]  # this Saturday to Sunday, the due-by day
     if hi >= today:

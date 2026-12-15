@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 import pytest
 from conftest import events
 from test_chat_import import CWD, KEY, a, page, saved, u, write
-from test_chat_import import dirs as dirs  # noqa: F401 (fixture)
+from test_chat_import import dirs as dirs
 
 from keepfold import chat_import, chats, prime_hook, review, safety_net
 from keepfold.events import EventLog, local_day, void_event

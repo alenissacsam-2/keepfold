@@ -20,7 +20,7 @@ MAX = 50
 # source say what was true or said then; a correction does not rewrite them.
 SKIP = ("session", "rollup", "browse", "journal", "resource")
 ORDER = ("me", "goal", "lesson-rule", "lesson-evidence", "track", "page", "depends")
-_SPLIT = re.compile(r"[.;!?,:]\s|\s(?:but|and|while|although)\s", re.I)
+_SPLIT = re.compile(r"[.;!?,:]\s|\s(?:but|and|while|although)\s", re.IGNORECASE)
 
 
 class Found(list):
@@ -78,7 +78,9 @@ def find(vault, wrong: str, right: str | None, limit: int = MAX) -> Found:
     right = " ".join(right.split()) if right else None
     if right and right.casefold() == wrong.casefold():
         raise invalid("--to is the same as the wrong text.")
-    rx = re.compile(r"(?<!\w)" + r"\s+".join(map(re.escape, wrong.split())) + r"(?!\w)", re.I)
+    rx = re.compile(
+        r"(?<!\w)" + r"\s+".join(map(re.escape, wrong.split())) + r"(?!\w)", re.IGNORECASE
+    )
     n = len(wwords)
     hits: list[dict] = []
     cites: list[dict] = []  # `## Evidence` lines with a link

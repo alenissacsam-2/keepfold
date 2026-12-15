@@ -44,7 +44,7 @@ from anyio.streams.buffered import BufferedByteReceiveStream
 
 from keepfold import atomic, prefetch
 from keepfold import brain_proto as proto
-from keepfold.brain_proto import BrainPaths, paths, vault_key  # noqa: F401  (the public names)
+from keepfold.brain_proto import BrainPaths, paths, vault_key
 
 IDLE_S = 20 * 60  # no connection and no call this long: exit (R71 Q5)
 DRAIN_S = 5.0  # after the listener stops, how long calls in flight may finish

@@ -1721,7 +1721,7 @@ def test_the_settings_row_is_documented_at_the_top_of_its_file_and_is_the_only_r
     t = (SRC / "SettingsRow.tsx").read_text(encoding="utf-8")
     assert t.startswith("/* SettingsRow:") and "Props" in t.split("*/")[0]
     for prop in ("label", "detail", "value", "time", "state", "actions", "check", "id"):
-        assert re.search(rf"^\s+{prop}\s", t.split("*/")[0], re.M), prop
+        assert re.search(rf"^\s+{prop}\s", t.split("*/")[0], re.MULTILINE), prop
     for f in (
         SRC / "screens" / n
         for n in ("status.tsx", "updates.tsx", "news.tsx", "vault.tsx", "llm.tsx")

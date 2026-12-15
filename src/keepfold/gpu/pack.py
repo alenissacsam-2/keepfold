@@ -47,7 +47,9 @@ print(ort.__version__)
 
 def ort_version() -> str:
     """The onnxruntime-gpu pin of requirements-cuda.txt."""
-    m = re.search(r"^onnxruntime-gpu==(\S+)", REQUIREMENTS.read_text(encoding="utf-8"), re.M)
+    m = re.search(
+        r"^onnxruntime-gpu==(\S+)", REQUIREMENTS.read_text(encoding="utf-8"), re.MULTILINE
+    )
     assert m, "requirements-cuda.txt has no onnxruntime-gpu pin"
     return m[1]
 

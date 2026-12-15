@@ -6,7 +6,7 @@ import threading
 import zipfile
 
 import pytest
-from test_app import call, vault  # noqa: F401, F811  (the fixture, and the HTTP helper)
+from test_app import call, vault  # noqa: F401  (the fixture, and the HTTP helper)
 
 from keepfold import backup, vault_format
 from keepfold.app import server, status

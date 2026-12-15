@@ -1091,7 +1091,7 @@ def calibration(
     for it in _items(events, problem_concepts):
         if it.verdict is not None and it.concept and it.ev.get("kind") != "ask":
             first.setdefault(it.ev["day"], {}).setdefault(it.concept, it)
-    out = {s: (0, 0) for s in STATES}
+    out = dict.fromkeys(STATES, (0, 0))
     evs = placed(events)  # voids and remaps apply whenever they were logged
     for day in sorted(first):
         before, _ = fold(

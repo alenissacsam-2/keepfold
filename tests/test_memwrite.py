@@ -547,7 +547,7 @@ def test_an_untimed_turn_takes_the_chats_own_time_not_today(root_plain):
     assert r.landed == 1
     (pid,) = pages(root_plain, "resource")
     body = Vault(root_plain).read("resource", pid).body
-    assert re.search(r"^When: 2025-03-01$", body, re.M), body
+    assert re.search(r"^When: 2025-03-01$", body, re.MULTILINE), body
 
 
 def test_a_chat_with_no_turns_of_yours_is_skipped(root_plain):

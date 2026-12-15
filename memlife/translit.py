@@ -139,9 +139,7 @@ def _schwa(out: list) -> None:
             u = run[idx]
             if u[1] is not None or u[2] or not u[0] or len(run) == 1:
                 continue
-            if idx == len(run) - 1:
-                u[1] = ""
-            elif idx >= 1 and run[idx - 1][1] != "" and run[idx + 1][1] != "":
+            if idx == len(run) - 1 or idx >= 1 and run[idx - 1][1] != "" and run[idx + 1][1] != "":
                 u[1] = ""
         k = j
 

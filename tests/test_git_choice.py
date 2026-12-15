@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 from conftest import git
-from test_app import app as app  # noqa: F401 (fixture)
+from test_app import app as app
 from test_app import call
-from test_app import vault as vault  # noqa: F401 (fixture)
+from test_app import vault as vault
 from test_browse import Embed, chromium, hubbed, m
 from test_browse_sites import OWNER
 from test_forget_more import ROWS, priv
@@ -180,7 +180,7 @@ def test_private_back_off_readds_the_line_and_untracks(root):
 # ---- the app ------------------------------------------------------------------------------
 
 
-def test_app_saves_the_choice_and_applies_it(app, vault):  # noqa: F811
+def test_app_saves_the_choice_and_applies_it(app, vault):
     (vault / ".gitignore").write_text(f".keepfold/*\n{forget.PRIVATE_IGNORE}\n", encoding="utf-8")
     assert call(app, "GET", "/api/vault")[1]["git"] == {"enabled": True, "private_browsing": False}
     body = {"enabled": True, "private_browsing": True}

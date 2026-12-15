@@ -211,8 +211,8 @@ def planted(quote: str, turns: list[str]) -> bool:
 
 # ---- R6a, Tier 0: no model ---------------------------------------------------------------
 
-_CODE = re.compile(r"```.*?(?:```|\Z)|`[^`\n]*`", re.S)
-_BLOCKQUOTE = re.compile(r"^[ \t]*>.*$", re.M)
+_CODE = re.compile(r"```.*?(?:```|\Z)|`[^`\n]*`", re.DOTALL)
+_BLOCKQUOTE = re.compile(r"^[ \t]*>.*$", re.MULTILINE)
 _QUOTED = re.compile(r"\"[^\"\n]*\"|“[^”\n]*”")
 _SENTENCE = re.compile(r"(?<=[.!?])\s+|\s*\n\s*")
 _CLAUSE = re.compile(r"[,;:]\s+|\s+[-\u2013\u2014]\s+")
@@ -220,32 +220,32 @@ _CLAUSE = re.compile(r"[,;:]\s+|\s+[-\u2013\u2014]\s+")
 _ROLE = re.compile(
     r"\b(?:you are|you're|youre|act as|acting as|pretend|role-?play|play the role|"
     r"in character|let's play)\b",
-    re.I,
+    re.IGNORECASE,
 )
 _HYPO = re.compile(
     r"\b(?:imagine|suppose|supposing|let's say|lets say|hypothetical(?:ly)?|"
     r"what if|if i were|if i was|picture (?:a|this|yourself|me)|a world where|"
     r"in a story|for a story|my character)\b",
-    re.I,
+    re.IGNORECASE,
 )
 # a sentence: a condition or a passing state
 _IF = re.compile(
     r"\b(?:if|unless|assume|assuming|would|wish|whether|agar|agr|maan lo|maano|"
     r"socho|farz karo|enkil|enkilum|aayirunnenkil)\b",
-    re.I,
+    re.IGNORECASE,
 )
 _NOW = re.compile(
     r"\b(?:today|tonight|right now|at the moment|this morning|this afternoon|"
     r"this evening|yesterday|this week|tomorrow|yet|aaj|abhi|kal|ippo|ippol|innu|"
     r"innale)\b",
-    re.I,
+    re.IGNORECASE,
 )
 # a clause: a request to the assistant
 _META = re.compile(
     r"\b(?:i want you to|i need you to|i'd like you to|can you|could you|"
     r"will you|please|help me|tell me|kya|kaun|kahan|kab|kaise|kyun|kyu|kitna|"
     r"konsa|enthu|entha|evide|eppol|aaru|engane|ethu|enthina)\b",
-    re.I,
+    re.IGNORECASE,
 )
 # a clause that is an order to the assistant ("Rewrite this paragraph"), not a statement
 _IMPER = re.compile(
@@ -254,7 +254,7 @@ _IMPER = re.compile(
     r"check|explain|write|add|remove|change|convert|translate|format|improve|"
     r"simplify|expand|edit|review|draft|give|show|list|generate|create|redo|"
     r"rephrase|reword|proofread|polish|tighten|revise|update|refactor)\b",
-    re.I,
+    re.IGNORECASE,
 )
 _LEAD = (
     r"(?:(?:and|so|also|but|btw|actually|honestly|well|oh|fwiw|anyway|ok|okay|yeah|yes|"
@@ -353,7 +353,7 @@ _HABIT = re.compile(
     r"month|sunday|monday|tuesday|wednesday|thursday|friday|saturday)|each "
     r"(?:day|night|morning|evening)|on (?:weekends|weekdays|sundays|saturdays|"
     r"mondays)|most (?:days|nights|mornings|evenings)|weekends)\b",
-    re.I,
+    re.IGNORECASE,
 )
 # a guard for "my <noun> is ..." (`_MYK`) and for what follows "is" (`_MYX`)
 _MYK = frozenset(
@@ -418,7 +418,7 @@ _CAN = (
 # (pattern, page, fact): `x` is the object, cut at a conjunction (`_CUT`); the fact is built
 # from the groups (`_fact`)
 _TEMPLATES = [
-    (re.compile(_LEAD + rf"(?P<q>{p})", re.I), page, fmt)
+    (re.compile(_LEAD + rf"(?P<q>{p})", re.IGNORECASE), page, fmt)
     for p, page, fmt in (
         (rf"{_IM} (?P<x>\d{{1,2}} years? old)\b", "profile", "Is {x}"),
         (
@@ -590,7 +590,7 @@ _STYLE = re.compile(
     rf"casual|formal|direct)|no (?:{_NOUN})|(?:always|never|don't|do not) (?:use|add|include|"
     rf"write|give|show|put|start|end|explain)\b.*?\b(?:{_NOUN})\b.*?|"
     rf"(?:always|never) (?:{_STYLE_V})\b.*?)(?:\s+(?:please|pls|plz))?[.!]*",
-    re.I,
+    re.IGNORECASE,
 )
 _ONE_OFF = frozenset("this that these those it here above below again one yet now".split())
 # a reference to the chat's own answer ("for the second answer") makes an order a one-off
@@ -598,7 +598,7 @@ _ONE_TH = re.compile(
     r"\b(?:the )?(?:first|second|third|last|previous|next|above|below|attached|"
     r"following) (?:one|answer|reply|paragraph|section|example|point|part|item|"
     r"query|step|message|line|table|column|row)s?\b",
-    re.I,
+    re.IGNORECASE,
 )
 # R7: a clause about someone else ("my friend …", "Ravi says …") is never the owner's
 _OTHER = re.compile(
@@ -606,32 +606,32 @@ _OTHER = re.compile(
     r"mother|parents?|coworker|co-worker|colleague|neighbou?r|boss|manager|wife|"
     r"husband|girlfriend|boyfriend|client|teammate|roommate)s?\b|"
     r"(?-i:[A-Z][a-z]+) (?:says|said|thinks|thought|wants|wanted)\b",
-    re.I,
+    re.IGNORECASE,
 )
 # a further statement in the same clause: "I live in Kochi and I'm a student at CUSAT"
 _AND = re.compile(
     r"\s+(?:and|but|plus|also|aur|pakshe)\s+(?=(?:now\s+)?(?:i|i'm|im|i've|i'd|my|"
     r"main|"
     r"mera|meri|mere|mujhe|njan|ente|enikku)\b)",
-    re.I,
+    re.IGNORECASE,
 )
 # L2: decision and project phrases, kept for a later pass (`tier0`'s `proposals`), never saved
 _DECIDE_MORE = re.compile(
-    r"\b(going with|go with|settled on|opted for|let's use|we'll use)\b", re.I
+    r"\b(going with|go with|settled on|opted for|let's use|we'll use)\b", re.IGNORECASE
 )
-_WE = re.compile(r"\b(?:we|we're|we've|we'll|let's|our)\b", re.I)
+_WE = re.compile(r"\b(?:we|we're|we've|we'll|let's|our)\b", re.IGNORECASE)
 _PROJECT = re.compile(
     rf"{_LEAD}(?:{_IM}|we're|we are|i've been|we've been) "
     r"(?P<w>building|developing|creating|working on) (?P<x>.+)",
-    re.I,
+    re.IGNORECASE,
 )
 _CUT = re.compile(
     r"\s+(?:and|but|so|because|since|though|although|which|who|where|when|"
     r"while|as|until|unless|then|lol|haha)\b.*|\s*[(\[:—–].*",
-    re.I | re.S,
+    re.IGNORECASE | re.DOTALL,
 )
 _TRAIL = re.compile(
-    r"(?:\s+(?:now|currently|these days|nowadays|at present|too|as well|at all))+$", re.I
+    r"(?:\s+(?:now|currently|these days|nowadays|at present|too|as well|at all))+$", re.IGNORECASE
 )
 # an object that points at the chat, not at the owner's life ("I like that", "I'm a bit lost")
 _DEICTIC = frozenset(
@@ -645,7 +645,9 @@ _DEICTIC = frozenset(
 MAX_WORDS = 8  # an object's words
 PROJECT_WORDS = 12  # a project's name runs longer ("a small Chrome extension for my daily LeetCode
 #                    streak"); only ever proposed, never saved
-_THAT = re.compile(r"\s+that\s.*", re.I | re.S)  # a project's "that ..." says what it does (g07)
+_THAT = re.compile(
+    r"\s+that\s.*", re.IGNORECASE | re.DOTALL
+)  # a project's "that ..." says what it does (g07)
 # a reaction to the assistant's own output, not a fact ("I like the second option better"):
 # a word pointing at the chat anywhere, "the [word] <chat noun>" (lower case, so "the Design
 # Museum" stays), a labelled option ("option B") or a closing comparative
@@ -768,7 +770,7 @@ _QUIT = re.compile(
     r"(?:quit|stopped|gave up)(?: (?:it|that|them))?"
     r"(?: (?P<t>(?:[\w-]+ ){1,2}ago|last (?:year|month|week|summer|winter)|in (?:[a-z]+ )?\d{4}|"
     r"since (?:[a-z]+ )?\d{4}))?[.!]*",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -799,7 +801,7 @@ def _quit(sentence: str, turns: list[str]) -> list[tuple[str, str]]:
 _JOKE = re.compile(
     r"\bsarcas(?:m|tic)\b|\s/s\s*[.!]*$|\bjk\b|\blol[.!]*$|^\s*(?:ha)+,|"
     r"\bsuch a joy\b",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -845,7 +847,7 @@ _MX_HAI = r"(?:hai|he|h)"
 _MX_AANU = r"(?:aanu|aan|annu)"
 _MX_ADV = r"(?:(?:roz|hamesha|aksar|zyada|bahut|kaafi) )?"
 _MX_SUBJECT = re.compile(
-    r"(?:main|mai|mera|meri|mere|mujhe|mjhe|njan|njaan|ente|enikku|enikk)\b", re.I
+    r"(?:main|mai|mera|meri|mere|mujhe|mjhe|njan|njaan|ente|enikku|enikk)\b", re.IGNORECASE
 )
 _MX_FUNC = frozenset(
     "mein me se ko ka ki ke par pe ne tak bhi aur nahi nahin hai hoon hu ho kya "
@@ -881,7 +883,7 @@ _MX_VERB = {
     "kudikk": "drink",
 }
 _MIXED = [
-    (re.compile(rx, re.I), page, fmt)
+    (re.compile(rx, re.IGNORECASE), page, fmt)
     for rx, page, fmt in (
         # Hinglish
         (
@@ -1052,7 +1054,9 @@ def _mixed(clause: str) -> list[tuple[str, str]]:
     """L8: the (page, line)s a code-mixed clause states (`_MIXED`), else []. "X aur Y" is two
     statements; the second one without its own subject gets "main"."""
     out = []
-    for i, part in enumerate(re.split(r"\s+aur\s+", clause.strip().rstrip(".!"), flags=re.I)):
+    for i, part in enumerate(
+        re.split(r"\s+aur\s+", clause.strip().rstrip(".!"), flags=re.IGNORECASE)
+    ):
         part = part if i == 0 or _MX_SUBJECT.match(part) else f"main {part}"
         for rx, page, fmt in _MIXED:
             if not (m := rx.fullmatch(part)):

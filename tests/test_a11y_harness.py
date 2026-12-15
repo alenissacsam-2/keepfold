@@ -19,7 +19,7 @@ GOOD = """<!doctype html><html lang="en"><head><meta charset="utf-8"><title>ok</
 
 def test_the_vendored_axe_is_the_pinned_file():
     version = (AXE.parent / "VERSION").read_text(encoding="utf-8")
-    assert re.search(r"^axe-core 4\.14\.1$", version, re.M)
+    assert re.search(r"^axe-core 4\.14\.1$", version, re.MULTILINE)
     assert (
         "sha512-FHfa+lmNjQZfJz1q8wKqIDwC6DExcHt/pkjNQb09a3NPjCKg2rhu5qb2S4r76ASyFNNtuFooJpZe37OgudVGtQ=="
         in version

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from keepfold_business import web_home
 from test_web_home import H, approve, propose
-from test_web_home import w as w  # noqa: F401
+from test_web_home import w as w
 from webkit import call
 
 MARKUP = (

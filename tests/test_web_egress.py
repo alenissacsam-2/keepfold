@@ -1035,7 +1035,7 @@ def test_the_shared_parts_document_their_props_at_the_top_of_their_files():
         head = t.split("*/")[0]
         assert t.startswith("/*") and "Props" in head, f
         for prop in props:
-            assert re.search(rf"^\s+{prop}\s", head, re.M), (f, prop)
+            assert re.search(rf"^\s+{prop}\s", head, re.MULTILINE), (f, prop)
 
 
 def test_the_new_words_are_not_old_words():
@@ -1047,8 +1047,8 @@ def test_the_new_words_are_not_old_words():
     texts = []
     for f in NEW_SOURCES:
         t = f.read_text(encoding="utf-8")
-        t = re.sub(r"/\*.*?\*/", "", t, flags=re.S)
-        t = re.sub(r"^\s*//.*$", "", t, flags=re.M)
+        t = re.sub(r"/\*.*?\*/", "", t, flags=re.DOTALL)
+        t = re.sub(r"^\s*//.*$", "", t, flags=re.MULTILINE)
         texts += re.findall(
             r"'((?:[^'\\\n]|\\.)*)'|\"((?:[^\"\\\n]|\\.)*)\"|`((?:[^`\\]|\\.)*)`|>([^<>{}\n]+)<", t
         )

@@ -120,7 +120,7 @@ def test_s17_counts(worlds):
         per_form[w["form"]] += len(qs)
         per_kind.update((w["form"], q["sub"]) for q in qs)
         assert len(w["questions"]) == 42 + 5 + 4  # S18 adds four
-    assert per_form == {f: 20 for f in gen.FORMS} and sum(per_form.values()) >= 96
+    assert per_form == dict.fromkeys(gen.FORMS, 20) and sum(per_form.values()) >= 96
     assert all(per_kind[f, k] == 4 for f in gen.FORMS for k in KINDS)
 
 

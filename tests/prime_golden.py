@@ -24,7 +24,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
 GOLDEN = FIXTURES / "prime_golden"
 EVENT_FIXTURES = sorted(p.stem for p in (FIXTURES / "events").glob("*.jsonl"))
 NAMES = ["world", "student", "loop", *(f"events-{n}" for n in EVENT_FIXTURES)]
-ULID = re.compile(r"(?<![0-9A-Za-z])01[0-9A-HJKMNP-TV-Z]{24}(?![0-9A-Za-z])", re.I)
+ULID = re.compile(r"(?<![0-9A-Za-z])01[0-9A-HJKMNP-TV-Z]{24}(?![0-9A-Za-z])", re.IGNORECASE)
 SLUG = re.compile(r"-ambient-[0-9a-z]{8}\b")  # a session page's id ends in the session's last 8
 CONTRACT = "# Teaching contract\n\n- Ask before you teach.\n- Keep **answers** short.\n"
 

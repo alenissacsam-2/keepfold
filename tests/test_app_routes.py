@@ -248,7 +248,7 @@ def _classes():
 
 
 def test_the_old_app_surface_is_still_there():
-    assert OLD_NAMES <= set(dir(server.App)), sorted(OLD_NAMES - set(dir(server.App)))
+    assert set(dir(server.App)) >= OLD_NAMES, sorted(OLD_NAMES - set(dir(server.App)))
 
 
 def test_every_route_table_entry_is_a_bound_method():

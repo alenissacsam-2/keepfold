@@ -63,10 +63,11 @@ DECISIONS = "Decisions in my commits"  # the repo page's section of decision-lik
 _DECIDES = re.compile(
     r"\b(decided|decide|decision|chose|choose|switch(?:ed)? to|migrated? to|adopt(?:ed)?|"
     r"deprecated?|replaced? .{1,60}? with|instead of|in favou?r of|default to|moved? to|ADR)\b",
-    re.I,
+    re.IGNORECASE,
 )
 _NOT_DECISION = re.compile(
-    r"^\W*(?:merge|bump|release|wip|fixup|typo|lint|format|revert)(?:s|ed|ing|ting)?\b", re.I
+    r"^\W*(?:merge|bump|release|wip|fixup|typo|lint|format|revert)(?:s|ed|ing|ting)?\b",
+    re.IGNORECASE,
 )
 _HIT = re.compile(r"^- (\d{4}-\d\d-\d\d) ([0-9a-f]{12}) \(([^)]+)\): (.+)$")
 DOC_SKIPS = (
@@ -723,7 +724,7 @@ def decision_proposals(vault, events) -> list[dict]:
             note = vault.read_path(p)
         except VaultError:
             continue
-        if not re.search(r"^Source: Git · ", note.body, re.M):
+        if not re.search(r"^Source: Git · ", note.body, re.MULTILINE):
             continue
         private, project = is_private(note), str(note.fields.get("title") or p.stem)
         section = note.body.partition(f"\n## {DECISIONS}\n")[2].split("\n## ", 1)[0]

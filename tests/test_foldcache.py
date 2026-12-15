@@ -441,9 +441,9 @@ def test_self_check_catches_a_planted_wrong_kinds(lab):
     with (
         patch.dict("os.environ", {"KEEPFOLD_DEBUG": "1"}),
         patch.object(foldcache, "CHECK_EVERY", 1),
+        pytest.raises(FoldMismatch, match="Spec.kinds"),
     ):
-        with pytest.raises(FoldMismatch, match="Spec.kinds"):
-            run(v, ctx())
+        run(v, ctx())
 
 
 def test_self_check_catches_a_drifted_resume(lab):

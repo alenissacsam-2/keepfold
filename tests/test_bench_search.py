@@ -45,7 +45,7 @@ def test_the_harness_runs_ten_questions_end_to_end(tmp_path):
     with b.patched("test/other-model", 0.3):  # a model's fusion, its floor under test
         assert semantic.fusion() == semantic.DEFAULT_FUSION._replace(floor=0.3)
     rows = b.run(idx, qs, b.prefixed(FakeEmbed()), name=semantic.MODEL)
-    assert semantic.FUSION == before and semantic.fusion() == before[semantic.MODEL]  # restored
+    assert before == semantic.FUSION and semantic.fusion() == before[semantic.MODEL]  # restored
     assert [r["id"] for r in rows] == [q["id"] for q in qs]
     assert all(len(r["got"]) <= b.LIMIT and r["ms"] >= 0 for r in rows)
     got = {r["id"]: r["got"] for r in rows}
@@ -152,7 +152,7 @@ def test_the_end_to_end_paths_run(tmp_path, monkeypatch):
     search = b.summarise(b.run(idx, qs, b.prefixed(FakeEmbed()), name=semantic.MODEL), qs)
     before, lookup = dict(semantic.FUSION), semantic.load_embedder
     got = b.run_paths(tmp_path / "vault", qs, b.prefixed(FakeEmbed()), semantic.MODEL)
-    assert semantic.FUSION == before and semantic.load_embedder is lookup  # restored
+    assert before == semantic.FUSION and semantic.load_embedder is lookup  # restored
     assert set(got) == set(b.PATHS)
     for rows in got.values():
         assert [r["id"] for r in rows] == [q["id"] for q in qs] and all(r["ms"] >= 0 for r in rows)

@@ -157,7 +157,7 @@ def test_each_kept_field_comes_back_and_each_dropped_one_is_gone(flow):
     by_text = {r.text: r for r in got if r.kind != "chat"}
     by_title = {r.title: r for r in got if r.kind in ("page", "playbook")}
     src = {r.source_id: r for r in f_records}
-    assert ABSENT <= set(src)
+    assert set(src) >= ABSENT
 
     for sid in ("rt-c1", "rt-c2", "rt-c3", "rt-c4"):
         f, e = src[sid], by_text[src[sid].text]

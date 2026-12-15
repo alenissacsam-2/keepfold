@@ -235,7 +235,7 @@ def test_every_write_control_sends_once_shows_busy_and_is_never_disabled(tmp_pat
         out = about_page(
             tmp_path,
             url,
-            about_setup(ABOUT, **{}) + [fnstub(p, held(a)) for p, a in slow.items()],
+            about_setup(ABOUT) + [fnstub(p, held(a)) for p, a in slow.items()],
             steps,
         )
     elif section == "business":
@@ -370,5 +370,8 @@ def test_no_section_shows_an_old_product_word_in_its_rendered_text(tmp_path, url
     )
     assert left == []
     assert [
-        (sec, t) for sec, ts in texts.items() for t in ts if re.search(r"windows[- ]only", t, re.I)
+        (sec, t)
+        for sec, ts in texts.items()
+        for t in ts
+        if re.search(r"windows[- ]only", t, re.IGNORECASE)
     ] == []

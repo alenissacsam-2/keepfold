@@ -373,7 +373,7 @@ def test_a_clash_between_two_pages_is_one_flag_with_ids_and_hashes_only(root_pla
 
 def test_number_and_date_clashes_are_flags_too(root_plain):
     r = root_plain
-    assert nli.SHIP == {"rule:polarity", "rule:date", "rule:number"}  # R61 F1: go on every form
+    assert {"rule:polarity", "rule:date", "rule:number"} == nli.SHIP  # R61 F1: go on every form
     page(r, "aa-pay", "I paid 450 rupees for the Kindle.")
     page(r, "bb-pay", "I paid 500 rupees for the Kindle.")
     page(r, "cc-exam", "The Acme Corp exam is on 12 March 2027.")

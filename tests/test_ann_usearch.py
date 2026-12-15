@@ -10,12 +10,12 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 pytest.importorskip("usearch")
-from usearch.index import Index as USearchIndex  # noqa: E402
+from usearch.index import Index as USearchIndex
 
-from keepfold import ann, ann_usearch, forget, semantic, vecmap, vecstore  # noqa: E402
-from keepfold.catalog import Catalog  # noqa: E402
-from keepfold.index import Index  # noqa: E402
-from keepfold.vault import Vault  # noqa: E402
+from keepfold import ann, ann_usearch, forget, semantic, vecmap, vecstore
+from keepfold.catalog import Catalog
+from keepfold.index import Index
+from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
 

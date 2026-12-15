@@ -500,7 +500,7 @@ REFLECT_HARVEST_NEXT = (
     "Harvest step 2: only if `unconfirmed` holds 12 or more lines, ask about "
     "them now (cards of up to 4); otherwise go on to step 3."
 )
-EXTERNAL_SOURCE = re.compile(r"^(https?://|raw/)", re.I)  # v5 F3: a body from outside
+EXTERNAL_SOURCE = re.compile(r"^(https?://|raw/)", re.IGNORECASE)  # v5 F3: a body from outside
 SCOPE_HEADINGS = {
     "coding": "Coding",
     "communication": "Communication",
@@ -679,7 +679,7 @@ def _find_out(hits: list[dict], asks: dict | None = None, origins=None) -> dict:
 
 
 # RR-31: an imported page's `Source: <label>` line near its top (sources.py, chat_import)
-SOURCE_LINE = re.compile(r"^(?:Timeline: .*?· )?Source: ([^\n·]+?)[ \t]*(?:·|$)", re.M)
+SOURCE_LINE = re.compile(r"^(?:Timeline: .*?· )?Source: ([^\n·]+?)[ \t]*(?:·|$)", re.MULTILINE)
 MINE = "mine"  # the `source` filter value for pages no import wrote
 
 

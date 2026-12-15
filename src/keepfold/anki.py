@@ -44,7 +44,7 @@ LEECHES = 10  # leeches listed on a page
 DAY_MS = 86_400_000
 EXPORT_AGAIN = 'in Anki, choose File > Export, tick "Support older Anki versions" and export again'
 _SOUND = re.compile(r"\[sound:[^\]]*\]")
-_CLOZE = re.compile(r"\{\{c\d+::(.*?)(?:::[^{}]*?)?\}\}", re.S)
+_CLOZE = re.compile(r"\{\{c\d+::(.*?)(?:::[^{}]*?)?\}\}", re.DOTALL)
 _STUB = sources.Source("anki", LABEL, "file", tuple)  # `source_pages`' labels only
 
 

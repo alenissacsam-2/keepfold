@@ -121,7 +121,9 @@ def test_a_forgotten_page_and_phrase_stay_gone_when_the_export_is_imported_again
     embed = FakeEmbed()
     semantic.vectors(idx, embed, 4)
     assert (got := _files_with(root, home, ALONE, PHRASE, "enfield")) == [], got
-    assert not [t for t in embed.texts if re.search(r"enfield|siddiqui", t, re.I)]  # vectors
+    assert not [
+        t for t in embed.texts if re.search(r"enfield|siddiqui", t, re.IGNORECASE)
+    ]  # vectors
     assert idx.find("Enfield") == [] and idx.find("Siddiqui") == []  # FTS
     assert "enfield" not in json.dumps(list(EventLog(v).iter_events())).lower()
     (bike,) = chats.export_root().rglob("bbbbbbbb-2222.jsonl")
@@ -131,7 +133,7 @@ def test_a_forgotten_page_and_phrase_stay_gone_when_the_export_is_imported_again
     raw = _ledger_text(root)
     fps = [x for ln in raw.splitlines() for x in json.loads(ln)["payload"]["fp"]]
     assert fps and all(re.fullmatch(r"[aolschpkwi]\d*:[0-9a-f]{24}", e) for e in fps)
-    assert not re.search(r"enfield|siddiqui|hunter|farah", raw, re.I)
+    assert not re.search(r"enfield|siddiqui|hunter|farah", raw, re.IGNORECASE)
 
     # without the ledger the same import brings the text back: the test is not vacuous
     for p in root.glob("events/*/*/redact.jsonl"):
@@ -239,7 +241,7 @@ def test_a_forgotten_site_is_not_imported_again(root, home, tmp_path):
     run()
     assert _files_with(root, home, "lichess", "new study") == []
     assert _files_with(root, home, "chess.com")  # the other site is kept
-    assert not re.search(r"lichess", _ledger_text(root), re.I)
+    assert not re.search(r"lichess", _ledger_text(root), re.IGNORECASE)
 
 
 def test_a_forgotten_category_site_is_not_imported_again(root, home, tmp_path):

@@ -334,7 +334,7 @@ def test_sign_in_sets_memberships_from_the_groups_claim(team_root, idp, mapped):
         assert members(st, ann) == {g["eng"], g["mine"], g["theirs"]}
         sign_in(groups=None)  # no claim: nothing changes, and the sign-in still works
         assert members(st, ann) == {g["eng"], g["mine"], g["theirs"]}
-        sign_in(groups=["ops"], **{"_claim_names": {"groups": "src1"}})  # overage: skipped
+        sign_in(groups=["ops"], _claim_names={"groups": "src1"})  # overage: skipped
         assert members(st, ann) == {g["eng"], g["mine"], g["theirs"]}
         sign_in(groups=["ops"])
         assert members(st, ann) == {g["ops"], g["mine"], g["theirs"]}

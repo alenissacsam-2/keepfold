@@ -49,14 +49,14 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import bench_search as bs  # noqa: E402  (scripts/: the model loading)
+import bench_search as bs
 
-from keepfold import chat_import, chats, semantic, taint  # noqa: E402
-from keepfold.browse import lists  # noqa: E402
-from keepfold.catalog import Catalog  # noqa: E402
-from keepfold.events import EventLog, local_day  # noqa: E402
-from keepfold.index import Index  # noqa: E402
-from keepfold.vault import Vault  # noqa: E402
+from keepfold import chat_import, chats, semantic, taint
+from keepfold.browse import lists
+from keepfold.catalog import Catalog
+from keepfold.events import EventLog, local_day
+from keepfold.index import Index
+from keepfold.vault import Vault
 
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS = ROOT / ".bench" / "results"

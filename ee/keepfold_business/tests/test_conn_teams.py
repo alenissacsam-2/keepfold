@@ -396,8 +396,8 @@ def test_the_kind_names_the_two_hosts_and_has_an_egress_row():
 
 
 def test_keys_are_immutable_ids_and_fit_the_framework_pattern():
-    assert K_GEN1 == f"thread:{T1}:{GEN}:1700000000001" and conn.KEY_RE.fullmatch(K_GEN1)
-    assert conn.KEY_RE.fullmatch(S_PRIV) and S_PRIV == f"chan:{T1}:{PRIV}"
+    assert f"thread:{T1}:{GEN}:1700000000001" == K_GEN1 and conn.KEY_RE.fullmatch(K_GEN1)
+    assert conn.KEY_RE.fullmatch(S_PRIV) and f"chan:{T1}:{PRIV}" == S_PRIV
     for bad in (
         ("x", GEN, "1"),
         (T1, "19:bad chan@thread.tacv2", "1"),

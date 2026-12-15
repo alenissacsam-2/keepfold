@@ -413,12 +413,16 @@ class SharePoint:
                         snap = snap or self.g.directory(http)
                         if oid := snap.oid_of(claim[2]):
                             users.add(oid)
-                    elif len(claim) == 3 and (claim[0], claim[1]) in (
-                        ("c:0t.c", "tenant"),
-                        ("c:0o.c", "federateddirectoryclaimprovider"),
-                    ):
-                        if gid2 := _guid(claim[2]):  # a `_o` (owners) suffix is no GUID: nobody
-                            groups.add(gid2)
+                    elif (
+                        len(claim) == 3
+                        and (claim[0], claim[1])
+                        in (
+                            ("c:0t.c", "tenant"),
+                            ("c:0o.c", "federateddirectoryclaimprovider"),
+                        )
+                        and (gid2 := _guid(claim[2]))
+                    ):  # a `_o` (owners) suffix is no GUID: nobody
+                        groups.add(gid2)
                 nxt = d.get("odata.nextLink") or d.get("@odata.nextLink")
                 url = nxt if isinstance(nxt, str) else None
         except NotFound:

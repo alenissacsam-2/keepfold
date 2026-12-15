@@ -674,7 +674,7 @@ def old_db(root: Path) -> Path:
         r"CREATE TABLE IF NOT EXISTS (connectors|conn_ids|conn_suppress) \(.*?\);\n",
         "",
         storemod.SCHEMA,
-        flags=re.S,
+        flags=re.DOTALL,
     )
     schema = schema.replace("CREATE INDEX IF NOT EXISTS conn_ids_user ON conn_ids(user_id);\n", "")
     path = storemod.db_path(root)

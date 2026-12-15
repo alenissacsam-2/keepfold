@@ -8,7 +8,7 @@ import zipfile
 
 import pytest
 from keepfold_business import access, audit, exports, policy, spaces
-from test_exports import CANARY, World, text  # noqa: F401  (World is the fixture's class)
+from test_exports import CANARY, World, text
 
 from keepfold import backup, seams
 

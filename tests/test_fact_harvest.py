@@ -7,9 +7,9 @@ from datetime import datetime, timedelta
 
 import pytest
 from conftest import events, git
-from test_app import app as app  # noqa: F401 (fixture)
-from test_app import fakes as fakes  # noqa: F401 (fixture: nothing real runs or opens)
-from test_app import vault as vault  # noqa: F401 (fixture)
+from test_app import app as app
+from test_app import fakes as fakes
+from test_app import vault as vault
 from test_safety_net import AT, NOW, Runner, chat
 from typer.testing import CliRunner
 from ulid import ULID
@@ -198,7 +198,7 @@ def test_cli(root, monkeypatch):
     assert "1 saved" in r.output and "keepfold undo s_" in r.output
 
 
-def test_the_app_pass_waits_for_jobs_and_runs_the_model_when_loaded(app, monkeypatch):  # noqa: F811
+def test_the_app_pass_waits_for_jobs_and_runs_the_model_when_loaded(app, monkeypatch):
     chat(app.root, "c1", "I moved to pune last month")
     r = facts(PUNE)
     monkeypatch.setattr(sn, "background_tools", lambda: (r, None))
@@ -380,7 +380,7 @@ def test_an_ai_app_cannot_start_a_harvest_session(root):
 
 
 @pytest.fixture
-def piggy(app, monkeypatch):  # noqa: F811
+def piggy(app, monkeypatch):
     """The piggyback on, short waits, the local model enabled and `find_loaded` giving the
     test's runner (`piggy.runner`); log lines in `piggy.lines`. `find` is never asked."""
     from keepfold import localllm

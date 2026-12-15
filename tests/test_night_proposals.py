@@ -5,10 +5,10 @@ logged once, the extract pass making them within caps under their own ext, POST
 
 import pytest
 from conftest import events, note
-from test_app import app as app  # noqa: F401 (fixture: a served App)
+from test_app import app as app
 from test_app import call
-from test_app import fakes as fakes  # noqa: F401 (fixture: nothing real runs or opens)
-from test_app import vault as vault  # noqa: F401 (fixture)
+from test_app import fakes as fakes
+from test_app import vault as vault
 from test_safety_net import DAY, chat
 
 from keepfold import fact_harvest, review, undo
@@ -181,11 +181,11 @@ def test_a_second_run_at_the_same_time_exits_at_once(root):
 # ---- the owner's click --------------------------------------------------------------------
 
 
-def _click(app, body):  # noqa: F811
+def _click(app, body):
     return call(app, "POST", "/api/review/night", body)
 
 
-def test_create_writes_the_page_and_a_decide_click_stamped_with_the_pid(app, vault):  # noqa: F811
+def test_create_writes_the_page_and_a_decide_click_stamped_with_the_pid(app, vault):
     chat(vault, "c1", SAID)
     extract.run(Vault(vault))
     pid = waiting(vault)[0]["pid"]
@@ -213,7 +213,7 @@ def test_create_writes_the_page_and_a_decide_click_stamped_with_the_pid(app, vau
     assert _click(app, {"pid": pid, "answer": "dismiss"})[0] == 404  # answered
 
 
-def test_not_now_dismisses_for_good(app, vault):  # noqa: F811
+def test_not_now_dismisses_for_good(app, vault):
     chat(vault, "c1", SAID)
     extract.run(Vault(vault))
     pid = waiting(vault)[0]["pid"]
@@ -232,7 +232,7 @@ def test_not_now_dismisses_for_good(app, vault):  # noqa: F811
     assert extract.run(Vault(vault))["proposed"] == 0 and waiting(vault) == []
 
 
-def test_a_proposal_whose_quote_left_its_chat_waits_no_more(app, vault):  # noqa: F811
+def test_a_proposal_whose_quote_left_its_chat_waits_no_more(app, vault):
     chat(vault, "c1", SAID)
     extract.run(Vault(vault))
     pid = waiting(vault)[0]["pid"]
@@ -242,7 +242,7 @@ def test_a_proposal_whose_quote_left_its_chat_waits_no_more(app, vault):  # noqa
     assert _click(app, {"pid": pid, "answer": "create"})[0] == 404
 
 
-def test_review_lists_waiting_proposals_as_shown_text(app, vault):  # noqa: F811
+def test_review_lists_waiting_proposals_as_shown_text(app, vault):
     """NUI: GET /api/review's `night` (Review's "From your chats"): each waiting proposal's
     pid, type, diff, why and its chats' plain titles, counted in `more`; gone once answered."""
     chat(vault, "c1", SAID)
@@ -269,7 +269,7 @@ def test_review_lists_waiting_proposals_as_shown_text(app, vault):  # noqa: F811
         (None, {"decision", "syllabus_topic", "syllabus_assessment"}),
     ],
 )
-def test_a_paused_producer_hides_only_its_own_cards(app, vault, monkeypatch, off, shown):  # noqa: F811
+def test_a_paused_producer_hides_only_its_own_cards(app, vault, monkeypatch, off, shown):
     from pathlib import Path
 
     from keepfold import syllabus

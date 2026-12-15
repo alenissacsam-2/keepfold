@@ -47,8 +47,10 @@ MAIL_SKIPS = (
     "the same message twice",
     "not an mbox file",
 )
-_SIG = re.compile(r"^-- ?$", re.M)  # the "-- " signature line (some clients drop the space)
-_OUTLOOK = re.compile(r"^[ \t]*From: [^\n]*\n[ \t]*(?:Sent|Date): ", re.M)  # Outlook's quote
+_SIG = re.compile(r"^-- ?$", re.MULTILINE)  # the "-- " signature line (some clients drop the space)
+_OUTLOOK = re.compile(
+    r"^[ \t]*From: [^\n]*\n[ \t]*(?:Sent|Date): ", re.MULTILINE
+)  # Outlook's quote
 _VOID = {"br", "img", "hr", "meta", "input", "wbr", "link", "area", "col", "source"}
 _BLOCK = {"p", "div", "li", "tr", "h1", "h2", "h3", "h4", "table", "ul", "ol"}
 _HIDE = ("gmail_quote", "gmail_signature", "moz-cite-prefix", "moz-signature")
@@ -209,7 +211,11 @@ def _sent_from(path: Path, heads: dict) -> set[str]:
     heads = [h for h in heads.values() if h]
     if any(h.get("X-Gmail-Labels") for h in heads):
         return {_addr(h["From"]) for h in heads if "sent" in _labels(h)}
-    return {_addr(h["From"]) for h in heads} if re.search(r"\bsent\b", path.stem, re.I) else set()
+    return (
+        {_addr(h["From"]) for h in heads}
+        if re.search(r"\bsent\b", path.stem, re.IGNORECASE)
+        else set()
+    )
 
 
 def _mail_box(box, heads: dict, owners: set[str], months: dict, seen: set):
@@ -563,7 +569,7 @@ _STREET = re.compile(
     r"\b(?:road|rd|street|st|avenue|ave|lane|ln|marg|drive|dr|blvd|boulevard|"
     r"way|highway|hwy|cross|floor|block|sector|plot|house|flat|apt|suite|"
     r"building|tower|nagar|layout|colony)\b",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -577,9 +583,9 @@ def city(address: str) -> str | None:
     cand = parts[-2]
     if re.match(r"\d", cand):  # "10117 Berlin": the postcode first
         cand = re.sub(r"^[\d\s-]+", "", cand)
-    elif re.search(r"\d", cand) and len(parts) >= 3:  # "Karnataka 560001": the region
-        cand = parts[-3]
-    elif len(parts) >= 4:  # "street, city, region, country"
+    elif (
+        re.search(r"\d", cand) and len(parts) >= 3 or len(parts) >= 4
+    ):  # "Karnataka 560001": the region
         cand = parts[-3]
     cand = re.sub(r"\s+\d[\d\s-]*$", "", cand).strip()  # a postcode after the city
     if not cand or re.search(r"\d", cand) or _STREET.search(cand) or len(cand) > 40:

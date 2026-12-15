@@ -306,9 +306,8 @@ def test_lock_exclusive(v):
     other = Vault(v.root)
     with v.lock():
         t0 = time.monotonic()
-        with pytest.raises(VaultError) as e:
-            with other.lock(timeout=0.3):
-                pass
+        with pytest.raises(VaultError) as e, other.lock(timeout=0.3):
+            pass
         assert code(e) == "vault_locked"
         assert time.monotonic() - t0 >= 0.3
         with v.lock():  # reentrant for the same Vault
@@ -342,9 +341,8 @@ def test_live_holders_lock_is_never_stolen(v, monkeypatch):
     lock.parent.mkdir(exist_ok=True)
     lock.write_text(f"{os.getppid()} {time.time() - vault_mod.LOCK_STALE_S - 1:.3f}")
     monkeypatch.setattr(vault_mod, "_pid_started", lambda pid: 0.0)  # started long before
-    with pytest.raises(VaultError) as e:
-        with v.lock(timeout=0.3):
-            pass
+    with pytest.raises(VaultError) as e, v.lock(timeout=0.3):
+        pass
     assert code(e) == "vault_locked"
     assert lock.exists()
 
@@ -363,9 +361,8 @@ def test_lock_of_a_reused_pid_is_stolen(v, monkeypatch):
     assert not lock.exists()
     monkeypatch.setattr(vault_mod, "_pid_started", lambda pid: ts - 60)  # the real holder
     lock.write_text(f"4242 {ts:.3f}")
-    with pytest.raises(VaultError):
-        with v.lock(timeout=0.3):
-            pass
+    with pytest.raises(VaultError), v.lock(timeout=0.3):
+        pass
     monkeypatch.setattr(vault_mod, "_pid_started", lambda pid: None)  # unknown: age decides
     lock.write_text(f"4242 {time.time() - 600:.3f}")
     with pytest.raises(VaultError):  # ten minutes is within the bound
@@ -414,10 +411,8 @@ def test_a_coarse_clock_never_lets_a_second_taker_steal_a_live_lock(v, monkeypat
     Vault of this process tried in the holder's tick, built the same token, and its failed try
     unmarked the holder's: the live lock was then stolen as a leftover."""
     monkeypatch.setattr(vault_mod.time, "time", lambda: 1795770412.091)
-    with Vault(v.root).lock(timeout=0.3):
-        with pytest.raises(VaultError):
-            with v.lock(timeout=0.3):
-                pass
+    with Vault(v.root).lock(timeout=0.3), pytest.raises(VaultError), v.lock(timeout=0.3):
+        pass
     assert not (v.root / ".keepfold" / "lock").exists()
 
 
@@ -470,9 +465,8 @@ def test_a_live_holder_with_its_born_survives_a_clock_that_went_back(v, monkeypa
     monkeypatch.setattr(vault_mod, "_pid_alive", lambda pid: True)
     monkeypatch.setattr(vault_mod, "_pid_started", lambda pid: born + 1.4)  # etime's rounding
     lock.write_text(f"4242 {ts:.3f}000 {socket.gethostname()} {born:.0f}")
-    with pytest.raises(VaultError):
-        with v.lock(timeout=0.3):
-            pass
+    with pytest.raises(VaultError), v.lock(timeout=0.3):
+        pass
     assert lock.exists()
     monkeypatch.setattr(vault_mod, "_pid_started", lambda pid: born + 600)  # a reused pid
     with v.lock(timeout=0.3):
@@ -496,9 +490,8 @@ def test_a_born_mismatch_on_a_moving_clock_falls_back_to_the_ts_rule(v, monkeypa
     monkeypatch.setattr(vault_mod, "_pid_alive", lambda pid: True)
     monkeypatch.setattr(vault_mod, "_pid_started", lambda pid: ts - 60)
     lock.write_text(f"4242 {ts:.3f}000 {socket.gethostname()} {ts - 900:.0f}")
-    with pytest.raises(VaultError):
-        with v.lock(timeout=0.3):
-            pass
+    with pytest.raises(VaultError), v.lock(timeout=0.3):
+        pass
     monkeypatch.setattr(vault_mod, "_pid_started", lambda pid: ts + 600)
     with v.lock(timeout=0.3):
         pass
@@ -518,9 +511,8 @@ def test_an_unknown_born_keeps_the_ts_rule(v, monkeypatch):
         f"4242 {ts:.3f} {socket.gethostname()} 0",
     ):
         lock.write_text(token)
-        with pytest.raises(VaultError):
-            with v.lock(timeout=0.3):
-                pass
+        with pytest.raises(VaultError), v.lock(timeout=0.3):
+            pass
     monkeypatch.setattr(vault_mod, "_pid_started", lambda pid: ts + 600)
     with v.lock(timeout=0.3):
         pass
@@ -736,9 +728,8 @@ def test_own_live_lock_is_kept_after_the_hostname_changes(v, monkeypatch):
         later = time.time() + vault_mod.LOCK_STALE_S + 60
         monkeypatch.setattr(vault_mod.socket, "gethostname", lambda: "dhcp-10-4-2-7.campus.edu")
         monkeypatch.setattr(vault_mod.time, "time", lambda: later)
-        with pytest.raises(VaultError) as e:
-            with Vault(v.root).lock(timeout=0.3):
-                pass
+        with pytest.raises(VaultError) as e, Vault(v.root).lock(timeout=0.3):
+            pass
         assert code(e) == "vault_locked"
     assert not (v.root / ".keepfold" / "lock").exists()
 
@@ -859,13 +850,11 @@ def test_note_parses_share_one_yaml_per_thread_and_read_the_same(monkeypatch):
 def test_busy_vault_message_names_the_holder_or_the_lock_file(v):
     other = Vault(v.root)
     with v.lock():
-        with pytest.raises(VaultError) as e:
-            with other.lock(timeout=0.2):
-                pass
+        with pytest.raises(VaultError) as e, other.lock(timeout=0.2):
+            pass
         text = str(e.value)
         assert f"process {os.getpid()}" in text and "started" in text and "try again" in text
         (v.root / ".keepfold" / "lock").write_text("junk", encoding="utf-8")
-        with pytest.raises(VaultError) as e:
-            with other.lock(timeout=0.2):
-                pass
+        with pytest.raises(VaultError) as e, other.lock(timeout=0.2):
+            pass
         assert ".keepfold" in str(e.value) and "lock" in str(e.value)

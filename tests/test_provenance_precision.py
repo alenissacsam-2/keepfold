@@ -81,7 +81,9 @@ def _landed(root, before: set[Path], taken: str):
         text = p.read_text("utf-8")
         if rel.startswith(BOOKKEEPING) or rel.startswith("me/") or "private: true" in text:
             continue
-        m = re.search(r'^id: "?([^"\r\n]+)', text, re.M)  # a page's id is not always its stem
+        m = re.search(
+            r'^id: "?([^"\r\n]+)', text, re.MULTILINE
+        )  # a page's id is not always its stem
         pages[m.group(1) if m else p.stem] = text
     v = Vault(root)
     rows = [r for r in claims.tiers(v, EventLog(v).iter_events()) if origin.claim(r) == origin.AI]

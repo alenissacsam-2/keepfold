@@ -48,15 +48,15 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import bench_longmemeval as lme  # noqa: E402  (scripts/: the import and model plumbing)
-import bench_search as bs  # noqa: E402
+import bench_longmemeval as lme
+import bench_search as bs
 
-from keepfold import semantic, taint  # noqa: E402
-from keepfold.browse import lists  # noqa: E402
-from keepfold.catalog import Catalog  # noqa: E402
-from keepfold.events import local_day  # noqa: E402
-from keepfold.index import Index  # noqa: E402
-from keepfold.vault import Vault  # noqa: E402
+from keepfold import semantic, taint
+from keepfold.browse import lists
+from keepfold.catalog import Catalog
+from keepfold.events import local_day
+from keepfold.index import Index
+from keepfold.vault import Vault
 
 URL = "https://raw.githubusercontent.com/snap-research/locomo/main/data/locomo10.json"
 DIR = lme.ROOT / ".bench" / "locomo"  # git-ignored, as the other bench data
@@ -294,7 +294,7 @@ def main() -> None:
     data = a.dir / "locomo10.json"
     if a.download:
         a.dir.mkdir(parents=True, exist_ok=True)
-        with urllib.request.urlopen(URL, timeout=60) as r:  # noqa: S310 (a fixed https URL)
+        with urllib.request.urlopen(URL, timeout=60) as r:
             data.write_bytes(r.read())
         print(f"downloaded {data} ({data.stat().st_size:,} bytes)", file=sys.stderr)
     if not data.is_file():

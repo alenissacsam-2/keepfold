@@ -190,7 +190,7 @@ def test_data_examples_need_no_model():
     from keepfold import chat, chat_study
 
     js = (SRC / "screens" / "chat.tsx").read_text(encoding="utf-8")
-    m = re.search(r"const DATA_EXAMPLES = \[(.*?)\];", js, re.S)
+    m = re.search(r"const DATA_EXAMPLES = \[(.*?)\];", js, re.DOTALL)
     assert re.findall(r"'([^']*)'", m[1]) == DATA_EXAMPLES
     for q in DATA_EXAMPLES:
         sites = chat._SITES_Q.search(q) and chat._LIST_Q.search(q)

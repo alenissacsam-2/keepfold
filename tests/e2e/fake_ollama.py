@@ -71,7 +71,7 @@ class FakeOllama:
         m = _LABELS.search(system)
         label = json.loads(m.group(1))[0] if m else "other"
         if "numbered" in system:
-            n = len(re.findall(r"^\d+\. ", body["messages"][-1]["content"], re.M))
+            n = len(re.findall(r"^\d+\. ", body["messages"][-1]["content"], re.MULTILINE))
             return json.dumps({str(k + 1): label for k in range(n)})
         return json.dumps({"label": label, "confidence": 0.9})
 

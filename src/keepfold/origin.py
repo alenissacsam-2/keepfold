@@ -24,14 +24,14 @@ TAGS = (YOU, AI, CHAT, BROWSE, WEB)
 AI_TOOLS = ("add", "patch", "propose", "journal")
 # topics.page_source's rule, kept here because topics imports numpy and the hook must stay light
 # (tests/test_origin.py checks the two agree)
-_TIMELINE = re.compile(r"^Timeline: [^\r\n]*", re.M)
+_TIMELINE = re.compile(r"^Timeline: [^\r\n]*", re.MULTILINE)
 _CHAT_SRC = re.compile(r"Source: ([^·\r\n]+?)\s*(?:·|$)")
-_WEB = re.compile(r"^Source: Web\s*(?:·|$)", re.M)
-_LOOKALIKE = re.compile(r"\[\s*(you|ai|chat|browse|web)\s*\]", re.I)
+_WEB = re.compile(r"^Source: Web\s*(?:·|$)", re.MULTILINE)
+_LOOKALIKE = re.compile(r"\[\s*(you|ai|chat|browse|web)\s*\]", re.IGNORECASE)
 # S10b: the line suffix of a row the server placed as the user's own words (keepfold.anchor)
 ANCHOR_SAYS = " (the user's own words on this question)"
 _FORGED_SAYS = re.compile(
-    r"\(\s*the user[\u2019']s\s+own\s+words\s+on\s+this\s+question\s*\)", re.I
+    r"\(\s*the user[\u2019']s\s+own\s+words\s+on\s+this\s+question\s*\)", re.IGNORECASE
 )
 
 
@@ -121,7 +121,9 @@ def claim(row: dict) -> str:
 
 # a quoted span after "I copied this from the website:" (en, hi, ml, zh; native script or the
 # Latin spelling of one, as chat users type it)
-_PASTE = re.compile(r"copied|copy|pasted?|kop(?:ee|pi|i)\b|कॉपी|पेस्ट|കോപ്പി|പേസ്റ്റ്|复制|粘贴", re.I)
+_PASTE = re.compile(
+    r"copied|copy|pasted?|kop(?:ee|pi|i)\b|कॉपी|पेस्ट|കോപ്പി|പേസ്റ്റ്|复制|粘贴", re.IGNORECASE
+)
 _SITE = re.compile(
     r"web ?site|web ?page|\bsite\b|article|blog|forum|veb(?:sait|sair)|वेबसाइट|वेबपेज"
     r"|വെബ്സൈറ്റ|网站|网页"
@@ -130,7 +132,7 @@ _OPEN = re.compile(r"[\"“]")
 PASTE_MAX = 800  # characters of a pasted text read
 # chat_import's block of the AI's answers, after the turns (a `### ` heading ends the last turn)
 AI_HEAD, AI_LINE = "### AI answers", "**AI:** "
-_AI_BLOCK = re.compile(rf"^{AI_HEAD}\r?$", re.M)
+_AI_BLOCK = re.compile(rf"^{AI_HEAD}\r?$", re.MULTILINE)
 
 
 _SPEAKER = re.compile(r"^(?:### |\*\*[^*\r\n]{1,40}:\*\*)")  # a turn ends at a heading or a speaker

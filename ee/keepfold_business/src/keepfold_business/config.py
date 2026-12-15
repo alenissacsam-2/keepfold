@@ -97,7 +97,7 @@ def _check_kms(k: dict) -> None:
         raise ConfigError("team.yaml: backup_kms needs provider (vault, aws, azure or gcp) and key")
     for name, v in k.items():
         if not isinstance(v, str) or re.search(
-            r"secret|token|password|credential", str(name), re.I
+            r"secret|token|password|credential", str(name), re.IGNORECASE
         ):
             raise ConfigError(
                 "team.yaml: backup_kms holds names and addresses as text, never a "

@@ -211,7 +211,9 @@ def check_table(code: str, table: dict, known: set[str], gloss: list[dict]) -> l
             hit = (
                 en.lower() == g["en"].lower()
                 if g.get("whole")
-                else re.search(rf"\b{re.escape(g['en'])}\b", en, 0 if g.get("case") else re.I)
+                else re.search(
+                    rf"\b{re.escape(g['en'])}\b", en, 0 if g.get("case") else re.IGNORECASE
+                )
             )
             if hit and g[code] not in text and stem(g[code]) not in text:
                 bad.append(f"8: glossary {g['en']!r} in {k!r}")

@@ -68,10 +68,10 @@ _HID = re.compile(
     r"|(?:font-size|opacity|width|height)\s*:\s*0(?:\.0+)?[a-z%]*\s*(?:!\s*important\s*)?(?:;|$)"
     r"|(?:left|right|top|bottom|text-indent|margin-left|margin-top)\s*:\s*-\s*\d{3,}"
     r"|color\s*:\s*(?:transparent|(?:(?:rgb|hsl)a\([^)]*,|(?:rgb|hsl)a?\([^)]*/)\s*0(?:\.0+)?%?\s*\)))",
-    re.I,
+    re.IGNORECASE,
 )
-_CSSC = re.compile(r"/\*.*?\*/", re.S)
-_COLOUR = re.compile(r"#[0-9a-f]{3,8}\b|(?:rgb|hsl)a?\([^)]*\)|\b(?:white|black)\b", re.I)
+_CSSC = re.compile(r"/\*.*?\*/", re.DOTALL)
+_COLOUR = re.compile(r"#[0-9a-f]{3,8}\b|(?:rgb|hsl)a?\([^)]*\)|\b(?:white|black)\b", re.IGNORECASE)
 _WHITE = re.compile(
     r"white|#f{3}|#f{6}|#f{4}|#f{8}|rgba?\(255,255,255(?:,1(?:\.0+)?)?\)|"
     r"hsla?\(\d+,\d+%,100%(?:,1(?:\.0+)?)?\)"
@@ -122,7 +122,7 @@ _LEAD1 = re.compile(r"^([#+\-*])(?=\s|$)")
 _LEAD2 = re.compile(r"^(\d+)([.)])(?=\s|$)")
 _LEAD3 = re.compile(r"^(?=([-=*_])\1{2,}\s*$)")
 # last line of defence on the whole output: no script tag, no script-scheme text
-_NEUT = re.compile(r"<(?=/?\s*script)|\b(javascript|vbscript|data):(?=\S)", re.I)
+_NEUT = re.compile(r"<(?=/?\s*script)|\b(javascript|vbscript|data):(?=\S)", re.IGNORECASE)
 _LANG = re.compile(r"^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,8})*$")
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}(?:[T ][0-9:.,+\-Zz ]{0,40})?")
 _CODELANG = re.compile(r"(?:^|\s)(?:language|lang)-([\w+#.\-]{1,30})")

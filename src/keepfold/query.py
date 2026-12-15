@@ -60,13 +60,13 @@ EARLY = re.compile(
     rf"\b(?:earliest|first|oldest)\b|{_B}(?:sabse\s+pe?h?le|sabse\s+pahle"
     rf"|pehli\s+baar|pahli\s+baar|सबसे\s+पहले|पहली\s+बार|aadyam|aadyamayi|ആദ്യം"
     rf"|ആദ്യമായി){_E}|{_ZE}",
-    re.I,
+    re.IGNORECASE,
 )
 LATE = re.compile(
     rf"\b(?:latest|last|newest|most\s+recent(?:ly)?)\b"
     rf"|{_B}(?:aakhri|akhri|आखिरी|आख़िरी|avasanam|avasanamayi|അവസാനം|അവസാനമായി){_E}"
     rf"|{_ZL}",
-    re.I,
+    re.IGNORECASE,
 )
 # the sort words that never name a topic ("first" and "last" can: "first-order logic")
 _SORT_ONLY = re.compile(
@@ -74,18 +74,18 @@ _SORT_ONLY = re.compile(
     rf"sabse\s+pe?h?le|sabse\s+pahle|pehli\s+baar|pahli\s+baar|सबसे\s+पहले"
     rf"|पहली\s+बार|aadyam|aadyamayi|ആദ്യം|ആദ്യമായി|aakhri|akhri|आखिरी|आख़िरी"
     rf"|avasanam|avasanamayi|അവസാനം|അവസാനമായി){_E}|{_ZS}",
-    re.I,
+    re.IGNORECASE,
 )
 HOW_MANY = re.compile(
     rf"\bhow\s+many\b|\bnumber\s+of\b|\bcount\b"
     rf"|{_B}(?:kitne|kitni|kitna|कितने|कितनी|कितना|ethra|എത്ര){_E}",
-    re.I,
+    re.IGNORECASE,
 )
 _LIST = re.compile(
     rf"\blist\b|\bwhat\s+(?:did|have)\s+i\s+(?:watch|see|seen|visit|read)\w*"
     rf"|{_B}(?:kya\s+dekha|क्या\s+देखा|entha\s+kandath|enthanu\s+kandath"
     rf"|എന്താണ്\s+കണ്ടത്){_E}",
-    re.I,
+    re.IGNORECASE,
 )
 # a named service filters only when the question watches or is scoped to it: "on YouTube",
 # "youtube par", യൂട്യൂബിൽ, "YouTube videos I watched"; "notes about the YouTube API" is a topic
@@ -94,30 +94,30 @@ _LIST = re.compile(
 WATCHED_IN = re.compile(
     rf"{_B}(?:dekha|dekhi|dekhe|देखा|देखी|देखे|kandath|kandathu|kandu"
     rf"|കണ്ടത്|കണ്ടു|കണ്ട){_E}",
-    re.I,
+    re.IGNORECASE,
 )
 ME_IN = re.compile(
     rf"{_B}(?:maine|mainne|humne|hamne|mera|meri|mere|मैंने|हमने|मेरा|मेरी|मेरे"
     rf"|njan|njaan|ente|enikku|ഞാൻ|എന്റെ|എനിക്ക്){_E}",
-    re.I,
+    re.IGNORECASE,
 )
 _WATCHES = re.compile(
     rf"\b(?:watch(?:ed|ing|es)?|seen|saw|viewed|videos?|movies?|films?"
     rf"|shows?|episodes?|shorts?)\b|{WATCHED_IN.pattern}",
-    re.I,
+    re.IGNORECASE,
 )
-_ON = re.compile(r"\b(?:on|from|in|at|via)\s+(?:the\s+)?$", re.I)
-_PAR = re.compile(r"\s*(?:par|pe)\b|\s*(?:पर|पे)(?![ऀ-ॿ])|ി(?:ൽ|ലെ)|il\b", re.I)
+_ON = re.compile(r"\b(?:on|from|in|at|via)\s+(?:the\s+)?$", re.IGNORECASE)
+_PAR = re.compile(r"\s*(?:par|pe)\b|\s*(?:पर|पे)(?![ऀ-ॿ])|ി(?:ൽ|ലെ)|il\b", re.IGNORECASE)
 # conversational wrappers, out of the words searched by keyword and meaning
 _WRAPPERS = re.compile(
     r"\b(?:what\s+(?:did|have)\s+i|show\s+me|can\s+you\s+(?:find|show(?:\s+me)?|tell\s+me"
     r"(?:\s+about)?)|could\s+you\s+find|tell\s+me\s+about|do\s+you\s+remember|find\s+me)\b",
-    re.I,
+    re.IGNORECASE,
 )
 _EDGE = re.compile(
     r"^(?:\s*\b(?:from|in|on|during|since|of|at|for|ke|ka|ki|mein|me)\b)+|"
     r"(?:\b(?:from|in|on|during|since|of|at|for|ke|ka|ki|mein|me)\b\s*)+$",
-    re.I,
+    re.IGNORECASE,
 )
 # words of a question that name nothing to search for: with only these the range is listed
 _GENERIC = frozenset(
@@ -155,7 +155,7 @@ _KINDS = frozenset(
         "വീഡിയോ വീഡിയോകൾ സിനിമ സിനിമകൾ ഷോ എപ്പിസോഡ് എപ്പിസോഡുകൾ സീരീസ്"
     ).split()
 )
-_SAW = re.compile(rf"\b(?:watch(?:ed|ing)?|seen|saw|viewed)\b|{WATCHED_IN.pattern}", re.I)
+_SAW = re.compile(rf"\b(?:watch(?:ed|ing)?|seen|saw|viewed)\b|{WATCHED_IN.pattern}", re.IGNORECASE)
 EPOCH = date(1900, 1, 1)  # "before 3 Nov" starts here: everything before it
 # R07: a decision page's text holds the word "decision" (its `## Decision` heading) and no form
 # of the verb, so "what did I decide", "फैसला", "theerumanam" and "തീരുമാനിച്ചു" read as that word.
@@ -165,17 +165,19 @@ EPOCH = date(1900, 1, 1)  # "before 3 Nov" starts here: everything before it
 _DECIDE_IN = re.compile(
     rf"{_B}(?:faisl[ae]|nirnay|theeruma+n\w*|(?:फ़|फ़?)ैसल"
     rf"[ाे]|निर्णय|तय|തീരുമാന[ഀ-ൿ]*){_E}",
-    re.I,
+    re.IGNORECASE,
 )
 # roman "tay" and "tai" are words outside Hindi too ("tai chi"): like "decide", only in a Hindi
 # or Malayalam question
-_DECIDE_ALL = re.compile(_DECIDE_IN.pattern + r"|\b(?:tay|tai|decid(?:e|es|ed|ing))\b", re.I)
+_DECIDE_ALL = re.compile(
+    _DECIDE_IN.pattern + r"|\b(?:tay|tai|decid(?:e|es|ed|ing))\b", re.IGNORECASE
+)
 # R07: a word that names a kind of page, not what it is about: "which test do I have in
 # December" lists the assessments dated in December (a Wipro page holds no word "test")
 _ASSESSMENT = re.compile(
     rf"\b(?:tests?|exams?|interviews?|oa|assessments?|quiz(?:zes)?)\b"
     rf"|{_B}(?:परीक्षा|इंटरव्यू|പരീക്ഷ|ഇന്റർവ്യൂ){_E}",
-    re.I,
+    re.IGNORECASE,
 )
 # a roman word only Hindi or Malayalam has: "the", "main" and "se" are English words too
 _ROMAN_INDIC = frozenset(
@@ -189,7 +191,7 @@ _INDIC_STOP = frozenset(
     ).split()
 )
 # the date's own locative suffix in Malayalam: "3 August 2026-il", "12 Aug 2026il", "2026ൽ"
-_LOCATIVE = re.compile(rf"[-‐‑–]?(?:il|ൽ){_E}", re.I)
+_LOCATIVE = re.compile(rf"[-‐‑–]?(?:il|ൽ){_E}", re.IGNORECASE)
 
 
 class Query(NamedTuple):
@@ -272,7 +274,9 @@ class Query(NamedTuple):
             return True
         low = (text or "").lower()
         return any(d in low for d in self.domains()) or any(
-            re.search(rx, text or "", re.I) for rx, name, _ in SERVICES if name in self.sites
+            re.search(rx, text or "", re.IGNORECASE)
+            for rx, name, _ in SERVICES
+            if name in self.sites
         )
 
 
@@ -307,7 +311,7 @@ def _scoped(text: str) -> tuple[tuple[str, ...], list[tuple[int, int]]]:
     watch, out, spans = bool(_WATCHES.search(text)), [], []
     for rx, name, _ in SERVICES:
         hit = False
-        for m in re.finditer(rx, text, re.I):
+        for m in re.finditer(rx, text, re.IGNORECASE):
             on, par = _ON.search(text[: m.start()]), _PAR.match(text, m.end())
             if on or par:
                 spans.append((on.start() if on else m.start(), par.end() if par else m.end()))

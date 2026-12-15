@@ -707,9 +707,8 @@ def _commit(
     # commit: either way a logged warning and None.
     ours = _withhold_secrets(top, ours, withheld)
     other = _withhold_secrets(top, other, withheld)
-    if other := _unchanged(top, other, stats):
-        if not _commit_paths(top, other, before):
-            return None
+    if (other := _unchanged(top, other, stats)) and not _commit_paths(top, other, before):
+        return None
     ours = _unchanged(top, ours, stats)
     if not ours or not _commit_paths(top, ours, message):
         return None

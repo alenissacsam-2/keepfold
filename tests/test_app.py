@@ -1367,7 +1367,7 @@ def test_llm_pull_runs_ollama_pull_with_the_name(app, monkeypatch):
     monkeypatch.setattr(targets, "_which", lambda c: "C:\\o\\ollama.exe" if c == "ollama" else None)
     call(app, "POST", "/api/llm/pull", {"name": "gemma3:2b"})  # installed, not answering
     assert wizard.STOPPED.format("Ollama") in wait_job(app)["error"] and started == []
-    monkeypatch.setattr(status, "ollama_models", lambda: [])
+    monkeypatch.setattr(status, "ollama_models", list)
     call(app, "POST", "/api/llm/pull", {"name": "gemma3:2b"})
     job = wait_job(app)
     assert started == [["C:\\o\\ollama.exe", "pull", "gemma3:2b"]]
@@ -1438,7 +1438,7 @@ def test_setup_pull_streams_progress_and_cancels(app, monkeypatch):
     )
     call(app, "POST", "/api/setup/pull", {"model": "2b", "runner": "ollama"})  # not serving
     assert wizard.STOPPED.format("Ollama") in wait_job(app)["error"] and started == []
-    monkeypatch.setattr(status, "ollama_models", lambda: [])
+    monkeypatch.setattr(status, "ollama_models", list)
     call(app, "POST", "/api/setup/pull", {"model": "2b", "runner": "ollama"})
     job = wait_job(app)
     assert started == [["C:\\o\\ollama.exe", "pull", "qwen3.5:2b"]]
@@ -1508,7 +1508,7 @@ def test_runner_states_and_a_stopped_test_says_start(app, monkeypatch):
     monkeypatch.setattr(localllm, "find", lambda config=None, **_: None)
     call(app, "POST", "/api/setup/test", {"model": "2b", "runner": "ollama"})
     assert wizard.STOPPED.format("Ollama") in wait_job(app)["error"]
-    monkeypatch.setattr(status, "ollama_models", lambda: [])
+    monkeypatch.setattr(status, "ollama_models", list)
     assert wizard.runner_state("ollama") == "running"
     assert call(app, "GET", "/api/setup")[1]["runner"]["done"]
     call(app, "POST", "/api/setup/test", {"model": "2b", "runner": "ollama"})
@@ -1769,7 +1769,7 @@ def test_no_target_writes_private_but_lm_studio_opt_in(home):
         (home / d).mkdir(parents=True, exist_ok=True)
     ids = [t.id for t in targets.targets()]
     assert all(targets.by_id()[i].detect() for i in ids)
-    done = targets.apply_all({i: True for i in ids}, ENTRY)
+    done = targets.apply_all(dict.fromkeys(ids, True), ENTRY)
     assert {r["id"] for r in done if r["change"] != "error"} == set(ids), done
     assert b"--private" not in _home_bytes(home)
 
@@ -2078,7 +2078,7 @@ def test_setup_start_and_one_click_model(app, monkeypatch):
             return "programming", 0.9
 
     monkeypatch.setattr(targets, "_which", lambda c: "C:\\o\\ollama.exe" if c == "ollama" else None)
-    monkeypatch.setattr(status, "ollama_models", lambda: [])
+    monkeypatch.setattr(status, "ollama_models", list)
     pulled = []
     monkeypatch.setattr(
         actions, "_popen", lambda args, **k: (pulled.append(args), FakeProc(b"success\n"))[1]
@@ -2280,7 +2280,7 @@ def test_chat_streams_ndjson_and_keeps_the_chat(app, unlocked, embed, llm, vault
     assert code == 200 and got["text"] and got["kind"] == src[0]["kind"]
     assert call(app, "GET", "/api/chat/passage?" + q, token=False)[0] == 401
     assert call(app, "GET", "/api/chat/passage?path=..%2F..%2Fx.md")[0] == 400
-    off = {k: False for k in ("notes", "chats", "browsing", "private")}
+    off = dict.fromkeys(("notes", "chats", "browsing", "private"), False)
     assert call(app, "POST", "/api/chat/settings", {"sources": off})[0] == 200
     assert call(app, "GET", "/api/chat/passage?" + q)[0] == 400
     assert call(app, "POST", "/api/chat/delete", {"id": cid})[1] == {"deleted": 1}
@@ -2417,7 +2417,7 @@ def test_audience_control_round_trip(app, home):
     (home / ".keepfold" / "config.yaml").write_text(
         "vault: V\nbrowse:\n  browsers: [chrome]\n  cloud_processing: true\n", encoding="utf-8"
     )
-    want = {c: "local" for c in lists.CATEGORIES} | {
+    want = dict.fromkeys(lists.CATEGORIES, "local") | {
         "adult": "skip",
         "betting": "skip",
         "money": "cloud",
@@ -3809,7 +3809,7 @@ def test_downloads_check_free_space_first(app, vault, monkeypatch):
     monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.setattr(targets, "_which", lambda c: f"C:/bin/{c}.exe")
     monkeypatch.setattr(session, "git_exe", lambda: None)
-    monkeypatch.setattr(status, "ollama_models", lambda: [])
+    monkeypatch.setattr(status, "ollama_models", list)
     asked = []
     monkeypatch.setattr(
         wizard,
@@ -3930,7 +3930,7 @@ def test_status_git_row_installs_and_llm_row_judges_the_chosen_runner(vault, mon
         r = status.llm_row()
         return r["state"], r["value"]
 
-    monkeypatch.setattr(status, "lms_models", lambda: [])
+    monkeypatch.setattr(status, "lms_models", list)
     # LM Studio chosen: Ollama answering with other models does not make it ok
     assert llm("lmstudio", ["llama3:8b"], lms="C:/lms.exe") == ("warn", "LM Studio, qwen3.5:2b")
     assert llm("lmstudio", None, loaded=["qwen3.5:2b"], lms="C:/lms.exe") == (
@@ -4015,7 +4015,7 @@ def test_status_llm_row_says_what_is_true(
 ):
     """The Local model row names the runner that is set or running and says in plain words
     what is missing: a model, a running runner, LM Studio itself, or the model in it."""
-    monkeypatch.setattr(status, "lms_models", lambda: [])
+    monkeypatch.setattr(status, "lms_models", list)
     monkeypatch.setattr(
         status,
         "llm",

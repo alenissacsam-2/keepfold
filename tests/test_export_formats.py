@@ -52,7 +52,7 @@ def _files(d: Path) -> dict[str, bytes]:
 
 
 def _fm(text: str) -> dict:
-    return yaml.safe_load(re.match(r"---\n(.*?)\n---\n", text, re.S)[1])
+    return yaml.safe_load(re.match(r"---\n(.*?)\n---\n", text, re.DOTALL)[1])
 
 
 def validate_okf(d: Path) -> int:

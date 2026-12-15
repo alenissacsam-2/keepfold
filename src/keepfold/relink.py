@@ -47,7 +47,7 @@ LINK_RE = re.compile(r"\[\[([^\]\n]*)\]\]")
 TOKEN_RE = re.compile(
     r"(?P<code>^(?P<f>```|~~~).*?^(?P=f)[^\n]*$|`[^`\n]*`)"
     r"|\[\[(?P<t>[^\]\n]*)\]\]",
-    re.M | re.S,
+    re.MULTILINE | re.DOTALL,
 )
 EDGES = tuple(k for k in EDGE_KEYS if k != "tests")  # tests maps concept:x to weights
 

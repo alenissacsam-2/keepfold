@@ -33,7 +33,7 @@ def test_corpus_size():
 def test_output_is_inert(page):
     md = clean(page.read_text(encoding="utf-8"), URL).markdown
     low = md.lower()
-    assert "<" not in re.sub(r"```.*?```", "", md, flags=re.S)  # prose never holds a tag
+    assert "<" not in re.sub(r"```.*?```", "", md, flags=re.DOTALL)  # prose never holds a tag
     assert "<script" not in low and not _SCHEME.search(low)
     assert "](" not in md or "\\]" in md  # no live link or image syntax
     assert not re.search("[​‎‏‪-‮⁠-⁤⁦-⁩﻿\U000e0000-\U000e007f]", md)

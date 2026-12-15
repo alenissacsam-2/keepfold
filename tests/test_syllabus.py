@@ -12,10 +12,10 @@ import pytest
 from conftest import events
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
-from test_app import app as app  # noqa: F401 (fixture: a served App)
+from test_app import app as app
 from test_app import call
-from test_app import fakes as fakes  # noqa: F401 (fixture: nothing real runs or opens)
-from test_app import vault as vault  # noqa: F401 (fixture)
+from test_app import fakes as fakes
+from test_app import vault as vault
 from test_askfile import _docx, _pdf
 from typer.testing import CliRunner
 
@@ -224,7 +224,7 @@ def test_a_quote_not_in_the_saved_page_is_refused(root):
 # ---- the owner's click --------------------------------------------------------------------
 
 
-def _click(app, pid, answer):  # noqa: F811
+def _click(app, pid, answer):
     return call(app, "POST", "/api/review/night", {"pid": pid, "answer": answer})
 
 
@@ -232,7 +232,7 @@ def _by(root, **want):
     return next(p for p in waiting(root) if all(p.get(k) == v for k, v in want.items()))
 
 
-def test_create_makes_the_object_and_reject_leaves_nothing(app, vault):  # noqa: F811
+def test_create_makes_the_object_and_reject_leaves_nothing(app, vault):
     syllabus.propose(Vault(vault), FIX / "db.md", TODAY)
     quiz = _by(vault, akind="quiz")
     assert _click(app, quiz["pid"], "create")[0] == 200

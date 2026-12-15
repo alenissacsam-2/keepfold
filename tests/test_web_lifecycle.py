@@ -49,9 +49,9 @@ def _sections_with_a_screen() -> set[str]:
         (Path(__file__).resolve().parents[1] / "web" / "src" / "screens.ts").read_text(
             encoding="utf-8"
         ),
-        re.S,
+        re.DOTALL,
     )
-    return set(re.findall(r"^\s*(\w+):", m[1], re.M))
+    return set(re.findall(r"^\s*(\w+):", m[1], re.MULTILINE))
 
 
 def stub_route(path: str, js: str) -> dict:

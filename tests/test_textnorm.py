@@ -17,7 +17,7 @@ def test_marks_are_every_bmp_mark_but_the_latin_diacritics():
         if unicodedata.category(chr(c)) in ("Mn", "Mc")
         and not (0x0300 <= c <= 0x036F or 0x1DC0 <= c <= 0x1DFF)
     )
-    assert MARKS == full  # the CJK, Hangul and private ranges the scan skips hold none
+    assert full == MARKS  # the CJK, Hangul and private ranges the scan skips hold none
     assert len(MARKS) > 1000 and not {"'", '"'} & set(MARKS)  # safe inside the tokenize quotes
     assert set("\u093e\u094d\u093c\u0d3e\u0d4d\u0d57") <= set(MARKS)  # Hindi, Malayalam
     # Tamil, Bengali, Arabic, Hebrew, Telugu, Thai, Tibetan, Myanmar, Khmer

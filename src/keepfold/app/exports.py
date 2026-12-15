@@ -75,7 +75,7 @@ def _xdg_downloads() -> Path | None:
         text = cfg.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return None
-    m = re.search(r'^\s*XDG_DOWNLOAD_DIR\s*=\s*"([^"]*)"', text, re.M)
+    m = re.search(r'^\s*XDG_DOWNLOAD_DIR\s*=\s*"([^"]*)"', text, re.MULTILINE)
     if not m:
         return None
     v = m[1]
@@ -144,7 +144,7 @@ def where_from(p: Path) -> list[str]:
         return []
     out: list[str] = []
     for k in ("HostUrl", "ReferrerUrl"):
-        m = re.search(rf"^[ \t]*{k}[ \t]*=[ \t]*(\S+)", text, re.M | re.I)
+        m = re.search(rf"^[ \t]*{k}[ \t]*=[ \t]*(\S+)", text, re.MULTILINE | re.IGNORECASE)
         try:
             host = m and urlsplit(m[1]).hostname  # about:internet has none
         except ValueError:

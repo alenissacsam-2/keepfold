@@ -420,9 +420,13 @@ def _clean_meta(meta: dict | None) -> dict:
     for k, v in (meta or {}).items():
         if not _KEY.match(k):
             raise AuditError(f"bad meta key {k!r}")
-        if v is None or isinstance(v, bool | int | float):
-            out[k] = v
-        elif isinstance(v, str) and len(v) <= 64 and not any(c.isspace() for c in v):
+        if (
+            v is None
+            or isinstance(v, bool | int | float)
+            or isinstance(v, str)
+            and len(v) <= 64
+            and not any(c.isspace() for c in v)
+        ):
             out[k] = v
         else:  # note text must not get in by accident: a sentence has whitespace, a page is long
             out[k] = f"<redacted:{len(str(v))}>"

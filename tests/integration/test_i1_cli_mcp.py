@@ -29,7 +29,7 @@ def added(out: str) -> str:
 def dry_state(vault, cid: str) -> str:
     """The level `keepfold replay --dry-run` gives `cid`: its diff line, else its stamp."""
     out = cli("replay", "--dry-run", vault=vault)
-    if m := re.search(rf"^{re.escape(cid)}  \S+ → (\S+)", out, re.M):
+    if m := re.search(rf"^{re.escape(cid)}  \S+ → (\S+)", out, re.MULTILINE):
         return m.group(1)
     return Vault(vault).read("concept", cid).fields["keepfold_status"]
 

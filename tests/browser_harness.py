@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 from keepfold import dashboard, taint
-from keepfold.cli import _init  # noqa: F401  (re-exported: the vault a test makes)
+from keepfold.cli import _init
 from keepfold.vault import Vault
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -70,7 +70,7 @@ window.__L = (() => {
   return { ready, brain: () => mounts[mounts.length - 1], opts: () => opts };
 })();
 window.__T = { go: async (name) => { const t = document.getElementById('tab-' + name); if (t) t.click(); await new Promise((r) => setTimeout(r, 400)); } };
-"""  # noqa: E501  (JavaScript)
+"""
 
 
 def engine_run(tmp_path, page: Path, probe: str, *, reduced: bool = False) -> dict:
@@ -133,7 +133,7 @@ def demo_vault(tmp_path, monkeypatch) -> Path:
     # git on a loaded Windows runner) in CI
     monkeypatch.setattr(taint, "config", lambda: {"git": {"enabled": False}})
     _init(root)
-    monkeypatch.setattr(taint, "config", lambda: {})
+    monkeypatch.setattr(taint, "config", dict)
     demo.main([str(root)])
     return root
 

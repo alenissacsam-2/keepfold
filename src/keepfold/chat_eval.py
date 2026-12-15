@@ -72,7 +72,7 @@ POOL = 40  # the wider search per question: a gold page in it but not served was
 _ABSTAIN = re.compile(
     r"\b(?:don'?t know|do not (?:know|have)|nothing|no (?:record|information|"
     r"notes?|data)|not (?:find|found|recorded)|couldn'?t find|can'?t find)\b",
-    re.I,
+    re.IGNORECASE,
 )
 STUB_ANSWER = "Retrieval-only run: no model answered."  # D20 H4's fixed sentence
 STUB_RUNNER = localllm.Runner("openai", "http://127.0.0.1:9", "retrieval only (no model)")
@@ -341,7 +341,7 @@ def has(term: str, text: str) -> bool:
     if _NUMBER.fullmatch(term):
         return bool(re.search(rf"(?<![\d.]){re.escape(term)}(?!\d|\.\d)", _DATES.sub(" ", text)))
     end = r"(?!\w)" if len(term) <= 3 else ""
-    return bool(re.search(rf"(?<!\w){re.escape(term)}{end}", text, re.I))
+    return bool(re.search(rf"(?<!\w){re.escape(term)}{end}", text, re.IGNORECASE))
 
 
 def _gold_rank(gold: list, served: list) -> int | None:

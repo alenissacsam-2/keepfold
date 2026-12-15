@@ -115,7 +115,7 @@ DENY = (
     "address",
     "host",
 )
-_SECRETISH = re.compile(r"AGE-SECRET-KEY-|\bsk-[A-Za-z0-9_-]{16,}|\bBearer\s", re.I)
+_SECRETISH = re.compile(r"AGE-SECRET-KEY-|\bsk-[A-Za-z0-9_-]{16,}|\bBearer\s", re.IGNORECASE)
 VECTOR_DBS = (".keepfold/browse/vectors-private.db", ".keepfold/vectors.db")
 log = logging.getLogger(__name__)
 

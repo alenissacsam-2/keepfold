@@ -57,16 +57,16 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import bench_abstain as ab  # noqa: E402
-import bench_locomo as loc  # noqa: E402
-import bench_longmemeval as lme  # noqa: E402
-import bench_search as bs  # noqa: E402
+import bench_abstain as ab
+import bench_locomo as loc
+import bench_longmemeval as lme
+import bench_search as bs
 
-from keepfold import semantic  # noqa: E402
-from keepfold.catalog import Catalog  # noqa: E402
-from keepfold.events import local_day  # noqa: E402
-from keepfold.index import Index  # noqa: E402
-from keepfold.vault import Vault  # noqa: E402
+from keepfold import semantic
+from keepfold.catalog import Catalog
+from keepfold.events import local_day
+from keepfold.index import Index
+from keepfold.vault import Vault
 
 OUT = lme.ROOT / ".bench" / "cover"
 LIMIT = 10

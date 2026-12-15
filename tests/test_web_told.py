@@ -1231,13 +1231,13 @@ def test_the_xray_sources_have_no_html_sinks_no_second_fetch_and_no_middle_dots(
         "import { Row, State } from '../Board'" in t and "<SettingsRow" not in t
     )  # Board's own Row, not a second row component
     assert (
-        re.search(r"^import .* from '../Board';$", t, re.M)
+        re.search(r"^import .* from '../Board';$", t, re.MULTILINE)
         and "Collapsible" in t
         and "Select" in t
         and "Tooltip" in t
     )  # Base UI parts
     css = (SRC / "xray.css").read_text(encoding="utf-8")
-    assert "#" not in re.sub(r"/\*.*?\*/", "", css, flags=re.S).replace(
+    assert "#" not in re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL).replace(
         '[id^="xray-"]', ""
     )  # tokens only, no hex
     assert "!important" not in css and "prefers-reduced-motion" in css

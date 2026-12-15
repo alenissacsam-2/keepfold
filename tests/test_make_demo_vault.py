@@ -23,7 +23,7 @@ def test_demo_vault(tmp_path, monkeypatch):
 
     root = tmp_path / "vault"
     _init(root)  # the first init on a fresh home also makes it the configured vault
-    monkeypatch.setattr(taint, "config", lambda: {})  # as with a real vault configured elsewhere
+    monkeypatch.setattr(taint, "config", dict)  # as with a real vault configured elsewhere
     demo.main([str(root)])
     v = Vault(root)
     n = sum(1 for _ in EventLog(v).iter_events())
@@ -51,7 +51,7 @@ def test_demo_refuses_a_real_vault(tmp_path, monkeypatch):
     with pytest.raises(SystemExit):
         demo.main([str(root)])
     assert not list(EventLog(Vault(root)).iter_events())
-    monkeypatch.setattr(taint, "config", lambda: {})
+    monkeypatch.setattr(taint, "config", dict)
     EventLog(Vault(root)).append(
         session="cli",
         kind="taught",

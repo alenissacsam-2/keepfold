@@ -33,10 +33,10 @@ MAX_TOPICS, MAX_ITEMS = 60, 60
 PAST_DAYS = 60  # a month-and-day with no year this far back is next year's
 
 _WORD = r"week|unit|module|chapter|lecture|topic|part|session"
-_PREFIXED = re.compile(rf"^(?:[-*•]\s*)?(?:{_WORD})\s*\d+[a-z]?\s*[:.\-–—)]\s*(.+)$", re.I)
+_PREFIXED = re.compile(rf"^(?:[-*•]\s*)?(?:{_WORD})\s*\d+[a-z]?\s*[:.\-–—)]\s*(.+)$", re.IGNORECASE)
 _NUMBERED = re.compile(r"^\d{1,2}(?:\.\d{1,2}){0,2}[.)]?\s+([A-Z].+)$")
 _MD_HEAD = re.compile(r"^(#{1,6})\s+(.+?)\s*#*$")
-_COURSE = re.compile(r"^(?:course(?:\s+(?:title|name))?|subject)\s*[:\-–—]\s*(.+)$", re.I)
+_COURSE = re.compile(r"^(?:course(?:\s+(?:title|name))?|subject)\s*[:\-–—]\s*(.+)$", re.IGNORECASE)
 _SKIP = re.compile(
     r"^(?:grading|grades?|assessments?|evaluation|schedule|polic(?:y|ies)|textbooks?|"
     r"references?|reading list|prerequisites?|office hours|attendance|academic (?:integrity|"
@@ -44,12 +44,12 @@ _SKIP = re.compile(
     r"details?|schedule|policies)|learning (?:outcomes?|objectives?)|contact|instructors?|"
     r"communication|late|accommodations?|resources?|important dates|contents?|"
     r"introduction to the course|overview|weekly schedule|tentative schedule)\b",
-    re.I,
+    re.IGNORECASE,
 )
 _KIND = re.compile(
     r"\b(mid-?terms?|mid-?sem(?:ester)?|end-?sem(?:ester)?|exams?|examinations?|quizz?(?:es)?|"
     r"tests?|viva(?:\s+voce)?|practicals?|assignments?|homeworks?|projects?)\b",
-    re.I,
+    re.IGNORECASE,
 )
 _LABEL = {
     "midterm": "midterm",
@@ -65,12 +65,12 @@ _LABEL = {
     "project": "project",
 }
 _NEEDS_DUE = {"assignment", "project"}  # "Project ideas" is a topic: these need a due word
-_DUE = re.compile(r"\b(?:due|deadline|submit|submitted|submission|hand[- ]?in)\b", re.I)
+_DUE = re.compile(r"\b(?:due|deadline|submit|submitted|submission|hand[- ]?in)\b", re.IGNORECASE)
 _NUMERIC = r"\b\d{1,2}[/.]\d{1,2}[/.]\d{2,4}\b|\b\d{1,2}/\d{1,2}\b"
-_DATE = re.compile(f"{dates._DATE}|{_NUMERIC}", re.I)
+_DATE = re.compile(f"{dates._DATE}|{_NUMERIC}", re.IGNORECASE)
 _YEAR = re.compile(r"\b(20\d\d)\b")
 _WEIGHT = re.compile(r"\(?\b\d{1,3}\s*%\)?|\(\s*\)")
-_END = re.compile(r"(?:[\s:;,|\-–—(]|\b(?:on|by|at|is)\b)+$", re.I)
+_END = re.compile(r"(?:[\s:;,|\-–—(]|\b(?:on|by|at|is)\b)+$", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -113,7 +113,7 @@ def _ics(raw: str) -> str:
     """One `SUMMARY — YYYY-MM-DD` line per VEVENT or VTODO (DTSTART, else DUE)."""
     raw = re.sub(r"\r?\n[ \t]", "", raw)  # unfold
     out = []
-    for _, block in re.findall(r"BEGIN:(VEVENT|VTODO)(.*?)END:\1", raw, re.S):
+    for _, block in re.findall(r"BEGIN:(VEVENT|VTODO)(.*?)END:\1", raw, re.DOTALL):
         props: dict[str, str] = {}
         for ln in block.splitlines():
             name, _, val = ln.partition(":")
@@ -229,9 +229,8 @@ def _topic(line: str) -> str | None:
 
 def _course(lines: list[str], stem: str) -> str:
     for ln in lines:
-        if (m := _MD_HEAD.match(ln)) and len(m[1]) == 1:
-            if c := _safe(m[2], 60):
-                return c
+        if (m := _MD_HEAD.match(ln)) and len(m[1]) == 1 and (c := _safe(m[2], 60)):
+            return c
         if (m := _COURSE.match(ln)) and (c := _safe(m[1], 60)):
             return c
     first = next((ln for ln in lines if ln.strip()), "")

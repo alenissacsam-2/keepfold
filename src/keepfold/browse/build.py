@@ -80,7 +80,7 @@ _PDAY_FILE = re.compile(r"^browse-private-(\d{4}-\d{2}-\d{2})\.md$")
 _JOURNAL_LINE = re.compile(
     r"^- \d{2}:\d{2} Browsing: spent .+ this week \(\d+ days?\)"
     r"(?:\r?\n|\Z)",
-    re.M,
+    re.MULTILINE,
 )
 _HUB_LINE = re.compile(r"^- \[\[([^\]|]+)\]\] · ([^·]+?)(?: · |$)")
 

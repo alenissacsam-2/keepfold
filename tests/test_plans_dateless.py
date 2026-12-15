@@ -13,7 +13,7 @@ from keepfold.cli import app
 from keepfold.events import EventLog
 from keepfold.vault import Vault
 
-DAY_WORDS = re.compile(r"\bDay \d|Sprint day|\bbehind\b|overdue|\b\d+ of \d+ days\b", re.I)
+DAY_WORDS = re.compile(r"\bDay \d|Sprint day|\bbehind\b|overdue|\b\d+ of \d+ days\b", re.IGNORECASE)
 ISO = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 

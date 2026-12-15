@@ -186,7 +186,7 @@ def _opener() -> list[str] | None:
 
 def _open_path(p: Path) -> None:
     if sys.platform == "win32" and _open is webbrowser.open:
-        os.startfile(p)  # noqa: S606  (a folder or file Keepfold chose, never the page's)
+        os.startfile(p)
     elif _open is webbrowser.open and (cmd := _opener()):
         targets._run([*cmd, str(p)], timeout=10)
     else:
@@ -751,7 +751,7 @@ class App(
                 if not p.is_dir():
                     raise ValueError("There are no private browse pages yet.")
             return _open_note(p)
-        elif what == "folder":  # the plain folder, in Explorer or Finder
+        if what == "folder":  # the plain folder, in Explorer or Finder
             _open_path(root)
         else:
             raise ValueError("unknown thing to open")

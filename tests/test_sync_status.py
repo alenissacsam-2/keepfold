@@ -2,9 +2,9 @@
 unreadable files; none on a clean vault; counts only, never a file name."""
 
 import pytest
-from test_app import app as app  # noqa: F401 (fixture)
-from test_app import fakes as fakes  # noqa: F401 (fixture)
-from test_app import vault as vault  # noqa: F401 (fixture)
+from test_app import app as app
+from test_app import fakes as fakes
+from test_app import vault as vault
 
 from keepfold import sync_copies
 from keepfold.app import status

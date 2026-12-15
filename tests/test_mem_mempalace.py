@@ -795,7 +795,7 @@ def _only_framed(node: Any, key: str = "") -> None:
     elif key != "title" and isinstance(node, str) and INJECT.search(node):
         # a page title is served bare by the MCP read tools today (as for every adapter: the
         # zep fixture has the same entity-name title); reported to the lead, not hidden here
-        bare = re.sub(r"<untrusted_note\b[^>]*>.*?</untrusted_note>", "", node, flags=re.S)
+        bare = re.sub(r"<untrusted_note\b[^>]*>.*?</untrusted_note>", "", node, flags=re.DOTALL)
         assert not INJECT.search(bare), (key, node)
 
 

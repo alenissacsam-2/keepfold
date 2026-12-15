@@ -925,10 +925,10 @@ def _site_page_files(vault: Vault) -> list:
 def _page_site(path) -> tuple[str, bool] | None:
     """(host, private) from a site page's frontmatter; None for an index page."""
     head = path.read_bytes()[:2000].decode("utf-8", "replace")
-    m = re.search(r'^host: "?([^"\n]+)"?$', head, re.M)
+    m = re.search(r'^host: "?([^"\n]+)"?$', head, re.MULTILINE)
     if not m:
         return None
-    return m.group(1), bool(re.search(r"^private: true$", head, re.M))
+    return m.group(1), bool(re.search(r"^private: true$", head, re.MULTILINE))
 
 
 MIGRATE_STEPS = (
@@ -1062,8 +1062,8 @@ def forget_zips(vault: Vault, rule) -> Counter:
         keep = []
         for info, data in entries:
             text = data.decode("utf-8", "replace")
-            m = re.search(r'^host: "?([^"\n]+)"?$', text, re.M)
-            cat = re.search(r'^category: "?([^"\n]+)"?$', text, re.M)
+            m = re.search(r'^host: "?([^"\n]+)"?$', text, re.MULTILINE)
+            cat = re.search(r'^category: "?([^"\n]+)"?$', text, re.MULTILINE)
             goes = bool(m) and rule.site(m.group(1), cat.group(1) if cat else "", llm)
             if m and not goes:
                 host = sites.host_of(m.group(1))

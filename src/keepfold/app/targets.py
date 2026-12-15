@@ -168,7 +168,7 @@ def _row(path: Path, change: str, detail: str = "") -> dict:
 
 START = "<!-- keepfold:start (added by the Keepfold app; it removes this block) -->"
 END = "<!-- keepfold:end -->"
-_BLOCK = re.compile(r"\n*" + re.escape(START) + r".*?" + re.escape(END) + r"\n?", re.S)
+_BLOCK = re.compile(r"\n*" + re.escape(START) + r".*?" + re.escape(END) + r"\n?", re.DOTALL)
 
 
 def block_text(path: Path, block: str | None, head: str = "") -> str | None:
@@ -275,7 +275,7 @@ def _hook_re(name: str) -> re.Pattern:
     return re.compile(
         r"""(?:^|[\\/\s"'&])""" + name + r"""[\w.-]*['"]?\s(?:prime-hook|taint|"""
         r"business hook) --client (?:codex|gemini|claude-code)$",
-        re.I,
+        re.IGNORECASE,
     )
 
 
@@ -1615,10 +1615,10 @@ OLD_RULES = {
     "vscode": (lambda: _vscode_user().joinpath("prompts", "cortex.instructions.md"), VSCODE_HEAD),
 }
 _OLD_BLOCK = re.compile(
-    re.escape(OLD_START) + r"[^\n]*-->.*?" + re.escape(OLD_END) + r"(\r?\n)?", re.S
+    re.escape(OLD_START) + r"[^\n]*-->.*?" + re.escape(OLD_END) + r"(\r?\n)?", re.DOTALL
 )
-_OLD_CMD = re.compile(r"""\bcortex(?:\.exe)?['"]?\s+(?:prime-hook|taint)\b""", re.I)
-_OLD_WORD = re.compile(r"\bcortex\b", re.I)
+_OLD_CMD = re.compile(r"""\bcortex(?:\.exe)?['"]?\s+(?:prime-hook|taint)\b""", re.IGNORECASE)
+_OLD_WORD = re.compile(r"\bcortex\b", re.IGNORECASE)
 
 
 def _old_ours(e) -> bool:

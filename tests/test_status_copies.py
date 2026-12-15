@@ -10,9 +10,9 @@ import sys
 
 import pytest
 from test_app import _install, call
-from test_app import app as app  # noqa: F401 (fixture)
-from test_app import fakes as fakes  # noqa: F401 (fixture: nothing real runs or opens)
-from test_app import vault as vault  # noqa: F401 (fixture)
+from test_app import app as app
+from test_app import fakes as fakes
+from test_app import vault as vault
 
 from keepfold import update
 from keepfold.app import status, winpath
@@ -114,7 +114,7 @@ def test_a_copy_on_the_system_path_gets_no_fix(setup, vault):
     assert "system PATH" in r["detail"] and str(other.parent) in r["detail"]
 
 
-def test_fix_puts_keepfold_first_keeping_the_rest_and_the_type(setup, app, vault):  # noqa: F811
+def test_fix_puts_keepfold_first_keeping_the_rest_and_the_type(setup, app, vault):
     exe, other, reg, _, _, sent = setup
     assert call(app, "POST", "/api/connect/path", {}, token=False)[0] == 401
     assert reg.values["HKCU"][0].startswith("C:\\Tools") and not sent

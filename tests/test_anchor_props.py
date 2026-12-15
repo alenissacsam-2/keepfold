@@ -136,6 +136,6 @@ def test_idempotent(w):
 @given(worlds())
 def test_no_outside_hit_means_identity(w):
     hits, pool, tags, rel, exposed = w
-    clean = {i: origin.YOU for i in tags}
+    clean = dict.fromkeys(tags, origin.YOU)
     out, *_ = run((hits, pool, clean, rel, set()))
     assert out is hits

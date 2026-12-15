@@ -48,7 +48,7 @@ def root(tmp_path):
 
 
 def blob(page: str) -> dict:
-    m = re.search(r'<script type="application/json" id="data">(.*?)</script>', page, re.S)
+    m = re.search(r'<script type="application/json" id="data">(.*?)</script>', page, re.DOTALL)
     return json.loads(m.group(1))
 
 

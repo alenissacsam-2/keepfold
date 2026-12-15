@@ -92,7 +92,7 @@ class FakeModel:
         user = body["messages"][1]["content"]
         if "numbered" in system:
             self.calls["classify_batch"] += 1
-            n = len(re.findall(r"^\d+\. ", user, re.M))
+            n = len(re.findall(r"^\d+\. ", user, re.MULTILINE))
             text = json.dumps({str(k + 1): "ordinary" for k in range(n)})
         elif "Allowed labels" in system:
             self.calls["classify"] += 1

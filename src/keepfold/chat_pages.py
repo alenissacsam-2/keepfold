@@ -142,7 +142,7 @@ _BETWEEN = re.compile(
     _LEAD + r"(?:how many days|how long)(?: are there| is there| is it| will it be| were there)?"
     r" between (?:the |my )?(?P<a>.+?) and (?:the |my )?(?P<b>.+?)" + _TAIL
 )
-_REASON = re.compile(r"\b(?:because|so that|to get|to avoid|since|due to)\b", re.I)
+_REASON = re.compile(r"\b(?:because|so that|to get|to avoid|since|due to)\b", re.IGNORECASE)
 LEAD_MAX = 160  # characters of a person's lead line
 _CAL_LINE = re.compile(
     r"- (\d{4}-\d{2}-\d{2})(?: (?:\d{1,2}:\d{2}(?: \([^)]*\))?|all day))?"
@@ -152,7 +152,7 @@ _WORD = re.compile(r"[a-z0-9]{4,}")
 _SAID = re.compile(
     r"\bI(?:'ve| have|) decided\b|\bI(?:'ll| will) go with\b"
     r"|\bswitched from\b.+?\bto\b|\binstead of\b",
-    re.I,
+    re.IGNORECASE,
 )
 _SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
 
@@ -296,7 +296,7 @@ def _facts(vault, q: dict, sources: dict, every: list) -> dict:
         ]
         rows.sort(key=lambda r: (r["day"], r["title"]), reverse=True)
         if q.get("named"):  # D3: whole words of the title, by name, each with its lead line
-            name = re.compile(rf"(?<!\w){re.escape(q['named'])}(?!\w)", re.I)
+            name = re.compile(rf"(?<!\w){re.escape(q['named'])}(?!\w)", re.IGNORECASE)
             page = {i: n for i, n, _ in every}  # a body is read per named row, not all kept
             rows = sorted(
                 (

@@ -286,7 +286,7 @@ def _run(vault: Vault, zip_name: str | None, failed: BaseException | None, say: 
         vault_format.write_stamp(vault)  # the backup failed before it stamped
     st = vault_format.state(vault.root)
     if st.status != "current" or not st.pending and "migrating" not in st.stamp:
-        return  # unreadable since, or another process finished it meanwhile
+        return None  # unreadable since, or another process finished it meanwhile
     stamp = copy.deepcopy(st.stamp)  # never the cached State's own dict
     if not isinstance(stamp.get("applied"), list):
         stamp["applied"] = []

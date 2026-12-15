@@ -22,7 +22,7 @@ import time
 import pytest
 from browser_harness import BROWSER, BROWSER_ENV
 from test_app import (
-    _serve,  # noqa: F401
+    _serve,
     fakes,  # noqa: F401  (a fixture: nothing real runs)
 )
 from test_web_skeleton import welcome_seen
@@ -90,7 +90,7 @@ setTimeout(() => { out.fatal = 'watchdog: ' + cfg.watchdog + ' s'; bye(3); }, cf
   out.global = await ev("typeof window.__mdStory");
   bye(0);
 })().catch((e) => { out.fatal = String((e && e.stack) || e); bye(2); });
-"""  # noqa: E501  (JavaScript)
+"""
 
 # the pages the story page resolves: a, b-c, "x y" (web/src/dash/MdStory.tsx)
 PAGES = {"a": "Alpha", "b-c": "B C", "x y": "Spaced"}

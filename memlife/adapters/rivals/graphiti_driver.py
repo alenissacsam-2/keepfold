@@ -22,7 +22,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(os.environ["MEMLIFE_ROOT"]).resolve()
-_WORD = re.compile(r"\w+", re.U)
+_WORD = re.compile(r"\w+", re.UNICODE)
 GID = "memlife"
 MODEL = os.environ.get("MEMLIFE_GRAPHITI_EMBED_MODEL") or "BAAI/bge-small-en-v1.5"
 STUB = os.environ.get("MEMLIFE_GRAPHITI_STUB") == "1"

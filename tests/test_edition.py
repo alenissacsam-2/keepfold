@@ -135,7 +135,7 @@ def test_the_edition_route_takes_one_known_edition(study, monkeypatch, body):
 
 
 def test_the_study_tools_are_listed_for_student_only(study):
-    assert STUDY_TOOLS <= _names(study)  # student: today's list (test_mcp_split)
+    assert _names(study) >= STUDY_TOOLS  # student: today's list (test_mcp_split)
     full = _names(study)
     for edition in ("personal", "business"):
         flags.set_edition(edition)

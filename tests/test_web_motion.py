@@ -17,7 +17,7 @@ EXEMPT: dict[tuple[str, str], str] = {
 }
 
 _FILES = {
-    p: re.sub(r"/\*.*?\*/", "", p.read_text(encoding="utf-8"), flags=re.S)
+    p: re.sub(r"/\*.*?\*/", "", p.read_text(encoding="utf-8"), flags=re.DOTALL)
     for p in SRC.rglob("*.css")
 }
 _VARS = {

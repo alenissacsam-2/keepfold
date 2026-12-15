@@ -1007,7 +1007,7 @@ def test_the_folder_sources_have_no_html_sinks_no_middle_dots_no_arrows_and_no_s
     assert re.search(
         r"^export const vaultScreen",
         (SRC / "screens" / "vault.tsx").read_text(encoding="utf-8"),
-        re.M,
+        re.MULTILINE,
     )
     assert "vault: vaultScreen" in (SRC / "screens.ts").read_text(encoding="utf-8")
 

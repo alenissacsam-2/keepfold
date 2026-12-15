@@ -16,7 +16,7 @@ from keepfold.events import EventLog
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
-OFF = {k: False for k in ("notes", "chats", "browsing", "private")}
+OFF = dict.fromkeys(("notes", "chats", "browsing", "private"), False)
 
 
 @pytest.fixture

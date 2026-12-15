@@ -265,13 +265,13 @@ ERROR_TYPES = {
     "edge_case": "missed an edge case",
     "careless": "careless slip",
 }
-_CGPA_RE = re.compile(r"\b(?:c?gpa|cpi)\b(.{0,40})", re.I)
+_CGPA_RE = re.compile(r"\b(?:c?gpa|cpi)\b(.{0,40})", re.IGNORECASE)
 _BACKLOGS_RE = re.compile(
     r"\b(no|zero|\d{1,2})\s+(?:\w+\s+)?backlogs?\b|\bbacklogs?\b\W{0,3}"
     r"(?:(?:is|are)\s+)?(none|nil|no|zero|\d{1,2})\b",
-    re.I,
+    re.IGNORECASE,
 )
-_BRANCH_RE = re.compile(r"\bbranch\b\s*(?::|=|\bis\b)\s*([^.;,()\n]{1,60})", re.I)
+_BRANCH_RE = re.compile(r"\bbranch\b\s*(?::|=|\bis\b)\s*([^.;,()\n]{1,60})", re.IGNORECASE)
 
 
 def _number(v) -> float | None:

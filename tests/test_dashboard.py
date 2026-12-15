@@ -70,7 +70,9 @@ KEYS = {
 }
 ASSETS = Path(dashboard.__file__).parent / "assets"
 # its header comment names the sinks it avoids; comments are not code
-BRAIN_JS = re.sub(r"/\*.*?\*/", "", (ASSETS / "brain3d.js").read_text(encoding="utf-8"), flags=re.S)
+BRAIN_JS = re.sub(
+    r"/\*.*?\*/", "", (ASSETS / "brain3d.js").read_text(encoding="utf-8"), flags=re.DOTALL
+)
 
 
 @pytest.fixture
@@ -102,7 +104,7 @@ def root(tmp_path):
 
 
 def blob(html: str) -> dict:
-    m = re.search(r'<script type="application/json" id="data">(.*?)</script>', html, re.S)
+    m = re.search(r'<script type="application/json" id="data">(.*?)</script>', html, re.DOTALL)
     return json.loads(m.group(1))
 
 
@@ -1328,8 +1330,8 @@ def test_no_changes_on_a_vault_without_history(root):
 
 def _dash_parts(html: str) -> tuple[str, str, str]:
     csp = re.search(r'<meta http-equiv="Content-Security-Policy" content="([^"]*)">', html)[1]
-    js = re.search(r'<script type="module">(.*?)</script>', html, re.S)[1]
-    css = re.search(r"<style>(.*?)</style>", html, re.S)[1]
+    js = re.search(r'<script type="module">(.*?)</script>', html, re.DOTALL)[1]
+    css = re.search(r"<style>(.*?)</style>", html, re.DOTALL)[1]
     return csp, js, css
 
 
@@ -1340,7 +1342,7 @@ def _fonts_in(css: str) -> list[str]:
         out.append(
             re.search(r"font-family:([^;]+)", face)[1]
             + ("|data" if "url(data:font/woff2;base64," in face else "|url")
-        )  # noqa: E501
+        )
     return out
 
 
@@ -1353,18 +1355,20 @@ def test_the_dash_snapshot_names_its_script_and_style_by_hash_and_allows_nothing
     assert csp == (
         f"default-src 'none'; script-src {sha(js)}; style-src {sha(css)}; img-src data:; font-src "
         f"data:"
-    )  # noqa: E501
+    )
     assert "unsafe" not in csp and "{{" not in html
     shell = html.replace(js, "")
     assert (
         shell.count("<script") == 3
         and shell.count("<style") == 1
         and '<link rel="stylesheet"' not in shell
-    )  # noqa: E501
+    )
     assert re.search(r"<script\b[^>]*\bsrc=", shell) is None
     built = (ASSETS / "web" / "dash.js").read_text(encoding="utf-8")
     assert js == built.replace("</script", "<\\/script").replace("<!--", "<\\!--")
-    data = re.search(r'<script type="application/json" id="data">(.*?)</script>', html, re.S)[1]
+    data = re.search(r'<script type="application/json" id="data">(.*?)</script>', html, re.DOTALL)[
+        1
+    ]
     assert "<" not in data and "http://" not in data  # no way out of the data block
     assert json.loads(data) == {"pages": [], "note": "</script><b>x</b> http://x"}
 
@@ -1374,29 +1378,29 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
     latin = ["Mona Sans|data", "Mona Sans|data"]
     assert (
         face({"pages": [{"title": "Plain English"}]}) == latin
-    )  # both Latin files always, nothing else  # noqa: E501
+    )  # both Latin files always, nothing else
     assert face({"pages": [{"title": "संख्या सिद्धांत"}]}) == [*latin, "Anek Devanagari|data"]
     assert face({"pages": [{"title": "ഗണിതം"}]}) == [*latin, "Anek Malayalam|data"]
     assert face({"pages": [{"title": "संख्या"}, {"title": "ഗണിതം"}]}) == [
         *latin,
         "Anek Devanagari|data",
         "Anek Malayalam|data",
-    ]  # noqa: E501
+    ]
     # the character is checked on the JSON text before escaping: U+0900 and U+097F edges count, U+0980 does not  # noqa: E501
     assert face({"t": "\u0900"}) == [*latin, "Anek Devanagari|data"] and face({"t": "\u097f"}) == [
         *latin,
         "Anek Devanagari|data",
-    ]  # noqa: E501
+    ]
     assert (
         face({"t": "\u0980"}) == latin
         and face({"t": "\u0d00"}) == [*latin, "Anek Malayalam|data"]
         and face({"t": "\u0d80"}) == latin
-    )  # noqa: E501
+    )
     for data in ({"pages": []}, {"pages": [{"title": "संख्या ഗണിതം"}]}):
         css = _dash_parts(dashboard.render_dash_snapshot(data))[2]
         assert (
             not re.search(r"url\((?!data:)", css) and "./fonts/" not in css
-        )  # no url left that is not data:  # noqa: E501
+        )  # no url left that is not data:
 
 
 # Two budgets, each raised only with a reason in the commit that raises it: the dashboard's code

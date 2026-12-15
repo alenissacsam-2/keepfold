@@ -160,7 +160,7 @@ def test_failed_call_writes_error_and_counts_as_miss(tmp_path):
             self.fail_mode = fail_mode
 
         def support(self) -> dict[str, bool]:
-            return {k: True for k in score.SUPPORT_KEYS}
+            return dict.fromkeys(score.SUPPORT_KEYS, True)
 
         def reset(self) -> None:
             pass

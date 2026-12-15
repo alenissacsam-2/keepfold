@@ -25,7 +25,7 @@ AUDIENCE_RE = re.compile(r"[a-z0-9-]{1,40}|people/[a-z0-9][a-z0-9.-]{0,80}")
 LANG_RE = re.compile(r"[a-z]{2,3}(-[a-z0-9]{2,8})?")
 TEXT_MAX = 4000
 SAMPLES = "voice/samples.jsonl"
-SPLIT_RE = re.compile(r"^---[ \t]*$", re.M)
+SPLIT_RE = re.compile(r"^---[ \t]*$", re.MULTILINE)
 
 
 def check_audience(audience) -> str:

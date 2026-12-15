@@ -74,7 +74,7 @@ def test_test_split_pins():
 
 def test_counts(worlds):
     assert len(worlds) == 24
-    assert Counter(w["form"] for w in worlds) == {f: 4 for f in gen.FORMS}
+    assert Counter(w["form"] for w in worlds) == dict.fromkeys(gen.FORMS, 4)
     total = 0
     for w in worlds:
         assert 48 <= len(w["sessions"]) <= 52

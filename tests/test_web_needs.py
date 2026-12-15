@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
-from a11y_harness import check_a11y  # noqa: F401  (the accessibility tests are still to write)
+from a11y_harness import check_a11y
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
 from test_web_shell import (  # noqa: F401  (url and live are fixtures)
     READY,
@@ -1698,13 +1698,11 @@ def test_tonight_shows_the_night_shift_with_undo_its_steps_and_the_sunday_card(t
             stub(
                 "/api/tonight",
                 tonight(
-                    **{
-                        "night": {
-                            "title": "Night shift",
-                            "undo": "Undo last night",
-                            "day": "2026-12-05",
-                            "events": events,
-                        }
+                    night={
+                        "title": "Night shift",
+                        "undo": "Undo last night",
+                        "day": "2026-12-05",
+                        "events": events,
                     }
                 ),
             ),
@@ -1733,13 +1731,11 @@ def test_tonight_shows_the_night_shift_with_undo_its_steps_and_the_sunday_card(t
             stub(
                 "/api/tonight",
                 tonight(
-                    **{
-                        "night": {
-                            "title": "Night shift",
-                            "undo": "Undo last night",
-                            "day": "2026-12-05",
-                            "events": gone,
-                        }
+                    night={
+                        "title": "Night shift",
+                        "undo": "Undo last night",
+                        "day": "2026-12-05",
+                        "events": gone,
                     }
                 ),
             ),

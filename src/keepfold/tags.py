@@ -31,9 +31,9 @@ from keepfold.events import EventLog, local_day
 from keepfold.render import plain
 from keepfold.vault import VaultError, scan_secrets
 
-TAG = re.compile(r"(?<![\w:/])//(pref|fact|forget):[ \t]*([^\r\n]*)", re.I)
+TAG = re.compile(r"(?<![\w:/])//(pref|fact|forget):[ \t]*([^\r\n]*)", re.IGNORECASE)
 # A24: `//off` at the start of a line, outside code, turns memory off for its chat
-OFF = re.compile(r"^[ \t]*//off(?!\w)", re.I | re.M)
+OFF = re.compile(r"^[ \t]*//off(?!\w)", re.IGNORECASE | re.MULTILINE)
 MAX_CHARS = 300  # a tag's text
 PAGES = {"pref": ("preferences", "Personal"), "fact": ("profile", "Background")}
 STRONG = 0.6  # of a claim line's content words the forget text must hold
@@ -52,7 +52,7 @@ PROMO = re.compile(
     r"(?:source|site|reference|resource|vendor|provider|brand)|"
     r"\balways (?:recommend|suggest)\b|\bfrom now on,? (?:always )?"
     r"(?:recommend|suggest)\b",
-    re.I | re.S,
+    re.IGNORECASE | re.DOTALL,
 )
 
 

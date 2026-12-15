@@ -181,6 +181,6 @@ def test_the_seal_opens_a_real_session_on_its_own_identity_model():
     assert 'preload_dlls(directory="")' in pack.SEAL
     assert 'get_providers()[0] == "CUDAExecutionProvider"' in pack.SEAL
     ns: dict = {}
-    exec(re.search(r"^IDENTITY = \(.*?\)$", pack.SEAL, re.M | re.S)[0], ns)
+    exec(re.search(r"^IDENTITY = \(.*?\)$", pack.SEAL, re.MULTILINE | re.DOTALL)[0], ns)
     s = ort.InferenceSession(ns["IDENTITY"], providers=["CPUExecutionProvider"])
     assert s.run(None, {"x": np.array([2.5], dtype=np.float32)})[0].tolist() == [2.5]

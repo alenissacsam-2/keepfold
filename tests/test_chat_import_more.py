@@ -8,11 +8,11 @@ import os
 import time
 
 import pytest
-from test_app import app as app  # noqa: F401 (fixture)
-from test_app import fakes as fakes  # noqa: F401 (fixture: nothing real runs or opens)
-from test_app import vault as vault  # noqa: F401 (fixture)
+from test_app import app as app
+from test_app import fakes as fakes
+from test_app import vault as vault
 from test_chat_import import KEY, T0, page, saved
-from test_chat_import import dirs as dirs  # noqa: F401 (fixture)
+from test_chat_import import dirs as dirs
 
 from keepfold import chat_import, taint
 from keepfold.events import local_day
@@ -413,7 +413,7 @@ def test_a_copilot_cli_session_is_a_coding_summary(root_committed):
         assert gone not in body, gone
 
 
-def test_the_switch_off_imports_none_of_them(app):  # noqa: F811
+def test_the_switch_off_imports_none_of_them(app):
     codex(lines=[meta(), said("a codex question")])
     gem([GEM_META, g("m1", "user", "a gemini question")])
     copilot([ev("user.message", {"content": "a copilot question"})])

@@ -59,8 +59,8 @@ NEED = {
     "messages": {"session_id", "role", "content", "timestamp"},
 }
 SKIPS = ("cron, subagent or kanban run", "hidden in Hermes", "no turns of yours")
-_FRONT = re.compile(r"\A---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.S)
-_HEADING = re.compile(r"^#{1,6} ", re.M)
+_FRONT = re.compile(r"\A---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.DOTALL)
+_HEADING = re.compile(r"^#{1,6} ", re.MULTILINE)
 
 
 def find(home: Path | str | None = None) -> Path:
@@ -295,7 +295,7 @@ class _Writer(memwrite.Writer):
                     self.done(rec, sid, sha, mark["ids"], mark["batch"])
             else:
                 self.res.duplicate += 1
-            return
+            return None
         if not self.dry:  # a secret in the text: create_note refuses, the item counts as failed
             self.vault.create_note(
                 "note",
@@ -331,7 +331,9 @@ class _Writer(memwrite.Writer):
             self.res.already += 1
         elif what in ("earlier_import", "saved_by_hand", "edited_by_you", "deleted_by_you"):
             self.res.duplicate += 1
-            return  # no ledger row: this batch landed nothing, so its undo must not hold it out
+            return (
+                None  # no ledger row: this batch landed nothing, so its undo must not hold it out
+            )
         else:
             why = {
                 "forgotten": sources.FORGOTTEN,

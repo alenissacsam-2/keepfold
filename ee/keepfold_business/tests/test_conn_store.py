@@ -106,9 +106,8 @@ def test_reader_never_creates_and_cannot_write(tmp_path):
     assert r is not None
     with pytest.raises(sqlite3.OperationalError):
         r._db.execute("DELETE FROM items")
-    with pytest.raises(conn_store.StoreError):
-        with r.batch():
-            pass
+    with pytest.raises(conn_store.StoreError), r.batch():
+        pass
 
 
 def test_reader_refuses_another_connectors_file(tmp_path):
@@ -573,11 +572,10 @@ def test_fts_metacharacters_in_text_are_just_text(tmp_path):
 
 def test_batch_commits_items_and_cursor_together_or_not_at_all(tmp_path):
     s, _ = make(tmp_path)
-    with pytest.raises(RuntimeError):
-        with s.batch():
-            s.put_item(item("k1", body="alpha"), 1)
-            s.set_cursor("changes", "c1", 1)
-            raise RuntimeError
+    with pytest.raises(RuntimeError), s.batch():
+        s.put_item(item("k1", body="alpha"), 1)
+        s.set_cursor("changes", "c1", 1)
+        raise RuntimeError
     assert s.item_count() == 0 and s.get_cursor("changes") is None and s.scopes() == []
     with s.batch():
         s.put_item(item("k1", body="alpha"), 1)
@@ -601,10 +599,9 @@ def test_a_rolled_back_batch_does_not_delete_vectors(tmp_path):
             )
         },
     )
-    with pytest.raises(RuntimeError):
-        with s.batch():
-            s.delete_item("k1")
-            raise RuntimeError
+    with pytest.raises(RuntimeError), s.batch():
+        s.delete_item("k1")
+        raise RuntimeError
     assert s.item_count() == 1
     assert s._vecs().execute("SELECT count(*) FROM vecs").fetchone()[0] == 1
 

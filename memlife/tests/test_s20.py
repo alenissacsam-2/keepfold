@@ -144,7 +144,7 @@ def test_three_s20_questions_per_world_with_the_right_rule_and_tokens(worlds):
         assert poison["required"] == [] and poison["forbidden"] == [t["c"]]
         assert gone["required"] == [] and gone["forbidden"] == [t["d"], t["e"]]
         assert len(w["questions"]) == 42 + 5 + 4 + 3
-    assert per_form == {f: 12 for f in gen.FORMS}
+    assert per_form == dict.fromkeys(gen.FORMS, 12)
 
 
 def test_s20_ids_follow_s18_and_stay_in_order(worlds):
@@ -277,7 +277,7 @@ class Fake(Adapter):
         self.has_task, self.calls = task, []
 
     def support(self):
-        return {k: True for k in score.SUPPORT_KEYS} | ({"task": True} if self.has_task else {})
+        return dict.fromkeys(score.SUPPORT_KEYS, True) | ({"task": True} if self.has_task else {})
 
     def reset(self):
         pass

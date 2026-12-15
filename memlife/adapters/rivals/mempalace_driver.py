@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(os.environ["MEMLIFE_ROOT"]).resolve()
 _DATE = re.compile(r"^\[(\d{4}-\d{2}-\d{2})\]")
-_WORD = re.compile(r"\w+", re.U)
+_WORD = re.compile(r"\w+", re.UNICODE)
 
 
 def _inside(p: str | Path) -> bool:

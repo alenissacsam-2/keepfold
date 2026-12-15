@@ -79,8 +79,8 @@ LABEL_STOP = STOPWORDS | frozenset("about into using vs via not new".split())
 PAGE_KINDS = ("resource", "note")
 CONV = ("Conversations", "Other conversations")
 WATCHED = "Watched & searched"
-TOP_RE = re.compile(r"^Topics: [^\r\n]*", re.M)
-TL_RE = re.compile(r"^Timeline: [^\r\n]*", re.M)
+TOP_RE = re.compile(r"^Topics: [^\r\n]*", re.MULTILINE)
+TL_RE = re.compile(r"^Timeline: [^\r\n]*", re.MULTILINE)
 DAY_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 MONTH_RE = re.compile(r"^\d{4}-\d{2}-01$")
 
@@ -824,7 +824,7 @@ def _month_jobs(vault: Vault, index: Index, t: Tree, mem: dict, info: dict) -> l
         if n["kind"] == "project":
             words = [w for w in re.split(r"[-_]", pid) if len(w) > 3]
             if words:
-                projects.append((pid, re.compile("|".join(map(re.escape, words)), re.I)))
+                projects.append((pid, re.compile("|".join(map(re.escape, words)), re.IGNORECASE)))
     jobs = []
     for mid, n in sorted(index._notes.items()):
         if n["kind"] != "journal" or not MONTH_RE.match(mid):

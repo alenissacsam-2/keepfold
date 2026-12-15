@@ -537,7 +537,7 @@ def _with_type(text: str, kind: str) -> str:
     opened, fm, closed, body = got
     if str(_load_fm(fm).get("type") or "").strip():
         return text
-    fm = re.sub(r"^type:.*(\r?\n|\Z)", "", fm, flags=re.M)  # an empty one is replaced
+    fm = re.sub(r"^type:.*(\r?\n|\Z)", "", fm, flags=re.MULTILINE)  # an empty one is replaced
     if fm and not fm.endswith("\n"):
         fm += nl
     return f"{opened}type: {kind}{nl}{fm}{closed}{body}"
@@ -680,8 +680,8 @@ def _bundle(
 # ---- memrec: the staging folder as interchange records ---------------------------------------
 
 _SOURCE_HEAD = re.compile(r"Source: .* · sha: [0-9a-f]+")  # memwrite's header on a landed page
-_UNESCAPE_PAGE = re.compile(r"^\\(?=Timeline: |Topics: |Source: )", re.M)
-_UNESCAPE_CHAT = re.compile(r"^\\(?=#|Timeline: |Topics: |\*\*Me:\*\*)", re.M)
+_UNESCAPE_PAGE = re.compile(r"^\\(?=Timeline: |Topics: |Source: )", re.MULTILINE)
+_UNESCAPE_CHAT = re.compile(r"^\\(?=#|Timeline: |Topics: |\*\*Me:\*\*)", re.MULTILINE)
 _TURN_AT = re.compile(r"### (\d{4}-\d\d-\d\d \d\d:\d\d)")
 _ME = "**Me:** "
 MEMREC_KINDS = ("note", "concept", "resource")  # the page kinds a memrec export carries
@@ -795,7 +795,7 @@ def _memrec(stage: Path, rows: list[tuple[str, str, str, dict, str]]) -> list[me
         links = tuple(
             dict.fromkeys(memrec.Link(_clip(m[1])) for m in _LINK.finditer(body) if m[1].strip())
         )[: memrec.MAX_LINKS]
-        steps = re.search(r"^## Steps\n(.*?)\n*^## ", body, re.M | re.S)
+        steps = re.search(r"^## Steps\n(.*?)\n*^## ", body, re.MULTILINE | re.DOTALL)
         if kind == "note" and PLAYBOOK_TAG in tags and steps:
             common["tags"] = tuple(t for t in common["tags"] if t != PLAYBOOK_TAG)
             plays.append(memrec.Record(kind="playbook", text=steps[1], links=links, **common))

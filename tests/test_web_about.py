@@ -646,7 +646,7 @@ def test_the_sources_have_no_html_sinks_no_second_fetch_and_no_middle_dots():
     assert "about:" in (SRC / "screens.ts").read_text(encoding="utf-8") and "business:" in (
         SRC / "screens.ts"
     ).read_text(encoding="utf-8")
-    css = re.sub(r"/\*.*?\*/", "", (SRC / "about.css").read_text(encoding="utf-8"), flags=re.S)
+    css = re.sub(r"/\*.*?\*/", "", (SRC / "about.css").read_text(encoding="utf-8"), flags=re.DOTALL)
     assert "#" not in css and "!important" not in css
 
 

@@ -197,7 +197,7 @@ def test_the_dash_build_is_one_self_contained_script_with_no_inline_code_and_no_
     )
     js = (WEB / "dash.js").read_text(encoding="utf-8")
     assert (
-        not re.search(r"^\s*import[\s{*]", js, re.M) and "import(" not in js
+        not re.search(r"^\s*import[\s{*]", js, re.MULTILINE) and "import(" not in js
     )  # one file: the snapshot inlines it in one <script>
     assert not re.search(r"\beval\s*\(|new\s+Function\b|\bFunction\s*\(", js)
     assert not re.search(r"\b(XMLHttpRequest|WebSocket|sendBeacon|importScripts|EventSource)\b", js)

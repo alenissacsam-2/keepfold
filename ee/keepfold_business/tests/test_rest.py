@@ -645,7 +645,7 @@ def test_the_team_md_rest_section_matches_the_code(w):
     assert rest.CLIENT_HEADER == "x-keepfold-client" and "`X-Keepfold-Client`" in sec
     assert rest.DEFAULT_CLIENT in sec
     served = {r.path: r.methods for r in w.client.app.routes if r.path.startswith(PREFIX_API)}
-    rows = re.findall(r"^\| `(GET|POST) (/api/v1/[^`]+)` \|", sec, re.M)
+    rows = re.findall(r"^\| `(GET|POST) (/api/v1/[^`]+)` \|", sec, re.MULTILINE)
     assert len(rows) == 5
     for verb, path in rows:
         assert verb in served[path.replace("{ref}", "{ref:path}")], (verb, path)

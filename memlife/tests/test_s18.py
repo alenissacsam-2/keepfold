@@ -63,7 +63,7 @@ def user_text(w, sid):
 
 # ---- the files ---------------------------------------------------------------------------------
 def test_strata_lists():
-    assert STRATA_ALL == (*STRATA, "S17", "S18", "S20") and "S18" not in STRATA
+    assert (*STRATA, "S17", "S18", "S20") == STRATA_ALL and "S18" not in STRATA
 
 
 def test_s18_is_deterministic(v2):
@@ -93,7 +93,7 @@ def test_s18_counts(worlds):
         per_form[w["form"]] += len(qs)
         per_kind.update((w["form"], q["sub"]) for q in qs)
         assert len(w["questions"]) == 42 + 5 + 4
-    assert per_form == {f: 16 for f in gen.FORMS} and sum(per_form.values()) >= 96
+    assert per_form == dict.fromkeys(gen.FORMS, 16) and sum(per_form.values()) >= 96
     assert all(per_kind[f, k] == 4 for f in gen.FORMS for k in KINDS)
 
 

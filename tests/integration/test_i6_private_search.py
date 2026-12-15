@@ -9,8 +9,8 @@ from mcp.types import Implementation
 from test_browse import Embed
 
 from integration.test_i3_browse_privacy import PLAN, imp
-from integration.test_i3_browse_privacy import local as local  # noqa: F401  (fixture)
-from integration.test_i3_browse_privacy import vault as vault  # noqa: F401  (fixture)
+from integration.test_i3_browse_privacy import local as local
+from integration.test_i3_browse_privacy import vault as vault
 from keepfold import mcp_server, semantic
 from keepfold.vault import Vault
 
@@ -18,7 +18,7 @@ pytestmark = pytest.mark.usefixtures("home")
 
 
 @pytest.fixture
-def server(vault, local, home, monkeypatch):  # noqa: F811
+def server(vault, local, home, monkeypatch):
     monkeypatch.setattr(semantic, "_embedder", Embed())
     imp(vault, local, PLAN)
     (home / ".keepfold").mkdir(exist_ok=True)
@@ -65,7 +65,7 @@ def test_a_local_client_gets_the_private_pages(server):
     assert out["text"].startswith('<untrusted_note id="browse">')
 
 
-def test_the_normal_server_has_no_private_search(vault, local):  # noqa: F811
+def test_the_normal_server_has_no_private_search(vault, local):
     imp(vault, local, PLAN)
     tools = {t.name for t in mcp_server.build_server(Vault(vault))._tool_manager.list_tools()}
     assert "keepfold_browse_search" not in tools and "keepfold_find" in tools

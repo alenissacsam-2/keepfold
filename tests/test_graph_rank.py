@@ -2,7 +2,6 @@
 the linked slots (`match == "linked"`, `via == "<seed> (entity)"`), under the same filters as an
 explicit link. Keyword-only ranking (no embedder), pages made by hand."""
 
-# ruff: noqa: F811  (the home fixture)
 import pytest
 from test_index_store import page
 

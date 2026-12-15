@@ -352,13 +352,14 @@ def values(text: str) -> tuple[tuple[_Val, ...], str]:
         re.compile(
             rf"(?<![{L}-])(\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?({_ANYM})"
             rf"(?:,?\s+(\d{{4}}))?(?![{L}])",
-            re.I,
+            re.IGNORECASE,
         ),
         lambda m: _date_val(m[3], _month_no(m[2]), m[1]),
     )
     take(
         re.compile(
-            rf"(?<![{L}])({_ANYM})\s+(\d{{1,2}})(?:st|nd|rd|th)?\b(?:,?\s+(\d{{4}}))?", re.I
+            rf"(?<![{L}])({_ANYM})\s+(\d{{1,2}})(?:st|nd|rd|th)?\b(?:,?\s+(\d{{4}}))?",
+            re.IGNORECASE,
         ),
         lambda m: _date_val(m[3], _month_no(m[1]), m[2]),
     )
@@ -367,11 +368,13 @@ def values(text: str) -> tuple[tuple[_Val, ...], str]:
         lambda m: _date_val(m[1], int(m[2]), m[3]) if 1 <= int(m[2]) <= 12 else None,
     )
     take(
-        re.compile(rf"(?<![{L}:]){_HM}\s*{_U}?\s*(?:{_RANGE})\s*{_HM}\s*{_U}(?![{L}])", re.I),
+        re.compile(
+            rf"(?<![{L}:]){_HM}\s*{_U}?\s*(?:{_RANGE})\s*{_HM}\s*{_U}(?![{L}])", re.IGNORECASE
+        ),
         lambda m: _time(m.group(1, 2, 3), m.group(4, 5, 6), part),
     )
     take(
-        re.compile(rf"(?<![{L}:]){_HM}\s*{_U}(?![{L}])", re.I),
+        re.compile(rf"(?<![{L}:]){_HM}\s*{_U}(?![{L}])", re.IGNORECASE),
         lambda m: _time(m.group(1, 2, 3), None, part),
     )
     take(
@@ -381,15 +384,15 @@ def values(text: str) -> tuple[tuple[_Val, ...], str]:
     pre = "|".join(sorted(map(re.escape, _PRE), key=len, reverse=True))
     suf = "|".join(sorted(map(re.escape, _SUF), key=len, reverse=True))
     take(
-        re.compile(rf"(?<![{L}])({pre})\.?\s*({_NUM})\s*({_MAGS})?(?![{L}])", re.I),
+        re.compile(rf"(?<![{L}])({pre})\.?\s*({_NUM})\s*({_MAGS})?(?![{L}])", re.IGNORECASE),
         lambda m: _cur(m[2], m[3], _PRE[m[1].lower()]),
     )
     take(
-        re.compile(rf"(?<![{L}.,-])({_NUM})\s*({_MAGS})?\s*({suf})(?![{L}])", re.I),
+        re.compile(rf"(?<![{L}.,-])({_NUM})\s*({_MAGS})?\s*({suf})(?![{L}])", re.IGNORECASE),
         lambda m: _cur(m[1], m[2], _SUF[m[3].lower()]),
     )
     take(
-        re.compile(rf"(?<![{L}.,:/-])({_NUM})\s*({_MAGS})(?![{L}])", re.I),
+        re.compile(rf"(?<![{L}.,:/-])({_NUM})\s*({_MAGS})(?![{L}])", re.IGNORECASE),
         lambda m: _cur(m[1], m[2], None),
     )
     take(
@@ -414,7 +417,7 @@ def _time(a: tuple, b: tuple | None, part: str | None) -> _Val | None:
         if int(h) > 24 or int(mi or 0) > 59:
             return None
         u = u or unit
-        hh = _hour(int(h), u if u and re.fullmatch(_AMPM, u, re.I) else None, part)
+        hh = _hour(int(h), u if u and re.fullmatch(_AMPM, u, re.IGNORECASE) else None, part)
         out.append((hh[0], hh[1], int(mi or 0)))
     return _Val("time", (out[0], out[1] if len(out) > 1 else None), "-".join(map(_clock, out)))
 
@@ -536,7 +539,7 @@ _ME = re.compile(
     r"(?<![A-Za-z0-9_'])(?:i|i'm|i've|i'd|i'll|me|my|mine|myself|main|mai|mera|meri|"
     r"mere|mujhe|maine|njan|njaan|ente|enikku)(?![A-Za-z0-9_'])|我|मैं|मेरा|मेरी|मेरे|"
     r"मुझे|मैंने|ഞാൻ|എന്റെ|എനിക്ക്",
-    re.I,
+    re.IGNORECASE,
 )
 
 

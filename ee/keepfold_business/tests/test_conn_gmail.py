@@ -714,7 +714,7 @@ def test_a_history_page_naming_more_threads_than_a_page_holds_lists_the_mailbox_
     un.fake.bulk(BOX_A, [f"bulk{i:03d}" for i in range(60)])
     got, _ = un.sweep(cur, limit=50)
     assert {f"thread:{ID_A}:bulk{i:03d}" for i in range(60)} <= keys(got)
-    assert A_THREADS <= keys(got)  # the whole mailbox was listed again
+    assert keys(got) >= A_THREADS  # the whole mailbox was listed again
 
 
 def test_max_threads_keeps_the_newest_threads_of_each_mailbox(monkeypatch):
@@ -1003,7 +1003,7 @@ def test_the_first_sync_shows_the_owner_the_delegate_and_nobody_else_their_mail(
 
 def test_a_delegate_removed_upstream_loses_the_mail_at_the_next_acl_pass(world):
     world.sync()
-    assert A_THREADS <= world.visible("b")
+    assert world.visible("b") >= A_THREADS
     world.fake.delegates[BOX_A] = {
         "delegates": [
             x
@@ -1013,7 +1013,7 @@ def test_a_delegate_removed_upstream_loses_the_mail_at_the_next_acl_pass(world):
     }
     world.advance(minutes=5)  # a changes pass, not yet an ACL pass: the last verified ACL stands
     world.sync()
-    assert A_THREADS <= world.visible("b")
+    assert world.visible("b") >= A_THREADS
     world.advance(minutes=6)  # 11 minutes: one ACL pass
     world.sync()
     assert world.visible("b") == B_THREADS  # the delegation is gone, her own mailbox is not
@@ -1036,7 +1036,7 @@ def test_an_acl_that_cannot_be_read_keeps_the_last_one_and_then_hides_the_mailbo
     world.fake.fail_delegates = {BOX_A}
     world.advance(minutes=11)
     r = world.sync()
-    assert r["scopes_failed"] == 1 and A_THREADS <= world.visible("b")  # the last good ACL stands
+    assert r["scopes_failed"] == 1 and world.visible("b") >= A_THREADS  # the last good ACL stands
     for _ in range(5):
         world.advance(minutes=11)
         world.sync()
@@ -1163,7 +1163,7 @@ def test_a_real_403_fails_that_mailbox_only_and_its_last_acl_stands(world):
     world.advance(minutes=11)
     r = world.sync()
     assert r["scopes_failed"] == 2 and r["error"] == "none"  # both mailboxes: same refusal
-    assert A_THREADS <= world.visible("b")  # the last good ACL stands
+    assert world.visible("b") >= A_THREADS  # the last good ACL stands
     for _ in range(5):
         world.advance(minutes=11)
         world.sync()

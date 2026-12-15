@@ -8,10 +8,10 @@ import types
 from pathlib import Path
 
 import pytest
-from test_app import app as app  # noqa: F401 (fixture: a served App)
+from test_app import app as app
 from test_app import call
-from test_app import fakes as fakes  # noqa: F401 (fixture: nothing real runs or opens)
-from test_app import vault as vault  # noqa: F401 (fixture)
+from test_app import fakes as fakes
+from test_app import vault as vault
 
 from keepfold import (
     ann_usearch,
@@ -114,7 +114,7 @@ def _tick(app, name):
 @pytest.mark.parametrize("name", STEPS)
 def test_a_failing_step_shows_its_type_on_status_after_one_tick_and_clears(
     name, vault, home, failing, capfd
-):  # noqa: F811
+):
     log = home / ".keepfold" / "logs" / "app.log"
     log.parent.mkdir(parents=True, exist_ok=True)
 
@@ -165,7 +165,7 @@ def _fail(app, n, name="chat_import"):
 
 
 @pytest.mark.gate("G21")
-def test_the_row_turns_warn_at_3_in_a_row_and_bad_after_a_day(vault):  # noqa: F811
+def test_the_row_turns_warn_at_3_in_a_row_and_bad_after_a_day(vault):
     app = _app(vault)
     assert status.pass_rows(vault) == []
     _fail(app, 1)
@@ -195,7 +195,7 @@ def test_the_row_turns_warn_at_3_in_a_row_and_bad_after_a_day(vault):  # noqa: F
 
 
 @pytest.mark.gate("G21")
-def test_one_failure_reads_retrying_on_status_and_in_copy_details(app):  # noqa: F811
+def test_one_failure_reads_retrying_on_status_and_in_copy_details(app):
     _fail(app, 1, "live_import")
     _, st, raw, _ = call(app, "GET", "/api/status")
     (row,) = [r for r in st["rows"] if r["id"].startswith("pass-")]
@@ -205,7 +205,7 @@ def test_one_failure_reads_retrying_on_status_and_in_copy_details(app):  # noqa:
     assert SECRET.encode() not in raw and SECRET not in report
 
 
-def test_being_offline_is_not_a_failing_update_check(vault):  # noqa: F811
+def test_being_offline_is_not_a_failing_update_check(vault):
     from keepfold import update
 
     app = _app(vault)
@@ -230,7 +230,7 @@ def test_being_offline_is_not_a_failing_update_check(vault):  # noqa: F811
 
 
 @pytest.mark.gate("G21")
-def test_a_failing_step_still_shows_after_a_restart(vault):  # noqa: F811
+def test_a_failing_step_still_shows_after_a_restart(vault):
     app = _app(vault)
     health.step("updates", lambda: None, app)
     _fail(app, 2, "tidy")
@@ -250,7 +250,7 @@ def test_a_failing_step_still_shows_after_a_restart(vault):  # noqa: F811
     assert _pass(vault, "tidy")["fails"] == 0
 
 
-def test_a_healthy_step_writes_a_ledger_row_at_most_hourly(vault):  # noqa: F811
+def test_a_healthy_step_writes_a_ledger_row_at_most_hourly(vault):
     app = _app(vault)
     for _ in range(3):
         health.step("rollups", lambda: None, app)
@@ -261,13 +261,13 @@ def test_a_healthy_step_writes_a_ledger_row_at_most_hourly(vault):  # noqa: F811
         led.close()
 
 
-def test_a_read_only_vault_keeps_health_in_memory_only(vault):  # noqa: F811
+def test_a_read_only_vault_keeps_health_in_memory_only(vault):
     _fail(_app(vault, "too new"), 1)
     assert _pass(vault, "chat_import")["fails"] == 1
     assert not (vault / ledger.PATH).exists()
 
 
-def test_view_reads_no_ledger_into_being(vault):  # noqa: F811
+def test_view_reads_no_ledger_into_being(vault):
     """GET /api/night and Status write nothing: no ledger file is created by a read."""
     assert _pass(vault, "updates") == {
         "name": "updates",
@@ -284,7 +284,7 @@ def test_view_reads_no_ledger_into_being(vault):  # noqa: F811
     assert not (vault / ledger.PATH).exists()
 
 
-def test_a_waiting_tick_is_not_ok_and_keeps_the_last_result(vault):  # noqa: F811
+def test_a_waiting_tick_is_not_ok_and_keeps_the_last_result(vault):
     """CHAT-SORTING-3DEC §8.3: the file pass's waiting tick used to read as a healthy run."""
     from collections import Counter
 
@@ -319,7 +319,7 @@ def _hook_app(root):
     return app, lines
 
 
-def test_run_new_runs_registered_passes_only_with_night_on_writable_and_no_job(vault, monkeypatch):  # noqa: F811
+def test_run_new_runs_registered_passes_only_with_night_on_writable_and_no_job(vault, monkeypatch):
     from keepfold import flags
 
     app, lines = _hook_app(vault)
@@ -351,7 +351,7 @@ def test_run_new_runs_registered_passes_only_with_night_on_writable_and_no_job(v
     assert [r["label"] for r in status.pass_rows(vault)] == ["Night B"]
 
 
-def test_with_no_registered_pass_run_new_reads_no_config(vault, monkeypatch):  # noqa: F811
+def test_with_no_registered_pass_run_new_reads_no_config(vault, monkeypatch):
     from keepfold import flags
 
     app, lines = _hook_app(vault)

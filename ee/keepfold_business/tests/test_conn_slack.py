@@ -1159,7 +1159,7 @@ def test_a_success_resets_the_count_and_an_auth_word_is_never_skipped(world):
     world.fake.poison[PRIV, root["ts"]] = "weird_thing"
     world.sync()
     world.clock.advance(hours=3)
-    assert conn_slack._FAILS == {(CID, PRIV, root["ts"]): 1}
+    assert {(CID, PRIV, root["ts"]): 1} == conn_slack._FAILS
     del world.fake.poison[PRIV, root["ts"]]
     world.fake.replies[(PRIV, root["ts"])] = [
         root,

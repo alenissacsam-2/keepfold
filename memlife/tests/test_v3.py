@@ -21,7 +21,7 @@ from memlife.tests.test_gen import (  # noqa: F401
     test_forms_and_scripts,
     test_native_numerals_appear,
 )
-from memlife.tests.test_s17 import (  # noqa: F401
+from memlife.tests.test_s17 import (
     KINDS as KINDS17,
 )
 from memlife.tests.test_s17 import (
@@ -114,8 +114,8 @@ def test_roman_text_has_the_shape_of_the_original(form):
 def test_lang_uses_the_hand_written_text_only_from_v3(form):
     new = ROMAN[form][1].DATA
     v3 = load(form, 3)
-    assert v3.T == new["T"] and v3.labels == new["LABELS"] and v3.fill_u == new["FILL_U"]
-    assert load(form).T != new["T"] and load(form, 2).T == load(form).T  # v1 and v2: translit
+    assert new["T"] == v3.T and v3.labels == new["LABELS"] and v3.fill_u == new["FILL_U"]
+    assert new["T"] != load(form).T and load(form, 2).T == load(form).T  # v1 and v2: translit
     for other in (load(form), v3):  # pools, months, weekdays, ranges and fill count unchanged
         assert other.pools == load(form).pools and other.months == load(form).months
         assert other.weekdays == load(form).weekdays and other.fill_n == load(form).fill_n

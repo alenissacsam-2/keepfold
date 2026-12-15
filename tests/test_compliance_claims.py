@@ -109,8 +109,10 @@ def test_no_certification_is_claimed():
     text = PAGE.read_text(encoding="utf-8")
     assert "does not say that Keepfold, or anyone who runs it, complies" in text
     for sentence in re.split(r"(?<=[.!?])\s+", text):
-        if re.search(r"\b(certified|attested|compliant|certification)\b", sentence, re.I):
-            assert re.search(r"\b(no|not|nothing|never|does not)\b", sentence, re.I), sentence
+        if re.search(r"\b(certified|attested|compliant|certification)\b", sentence, re.IGNORECASE):
+            assert re.search(r"\b(no|not|nothing|never|does not)\b", sentence, re.IGNORECASE), (
+                sentence
+            )
 
 
 def test_plain_words():

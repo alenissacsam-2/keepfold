@@ -17,7 +17,7 @@ def _flat(text: str) -> str:
 
 
 def _supply_lines() -> list[str]:
-    lines = re.findall(r"^    (uv (?:venv|pip install) .+)$", SUPPLY, re.M)
+    lines = re.findall(r"^    (uv (?:venv|pip install) .+)$", SUPPLY, re.MULTILINE)
     # Linux paths: the Dockerfile runs in /rivals with bin/python
     lines = [ln.replace("$MEMLIFE_RIVALS", "/rivals") for ln in lines]
     return [" ".join(ln.replace("Scripts/python.exe", "bin/python").split()) for ln in lines]
@@ -39,7 +39,7 @@ def test_dockerfile_has_no_extra_install():
 
 
 def test_base_images_are_digest_pinned():
-    refs = re.findall(r"^FROM (\S+)", DOCKERFILE, re.M)
+    refs = re.findall(r"^FROM (\S+)", DOCKERFILE, re.MULTILINE)
     refs += re.findall(r"--from=(\S+)", DOCKERFILE)
     assert len(refs) == 2
     for r in refs:
@@ -52,7 +52,7 @@ def test_telemetry_off_non_root_no_rivals_by_default():
     assert "GRAPHITI_TELEMETRY_ENABLED=false" in DOCKERFILE
     assert 'ARG RIVALS=""' in DOCKERFILE
     assert "MEMLIFE_RIVALS=/rivals" in DOCKERFILE
-    assert re.search(r"^USER (?!root)\S+", DOCKERFILE, re.M)
+    assert re.search(r"^USER (?!root)\S+", DOCKERFILE, re.MULTILINE)
     assert 'ENTRYPOINT ["memlife"]' in DOCKERFILE
 
 

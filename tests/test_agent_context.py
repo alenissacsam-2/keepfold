@@ -571,7 +571,7 @@ def test_an_agents_setup_line_waits_for_approve(home, vroot, monkeypatch):
     assert p["section"] == "Software" and "Neovim" in p["text"]
     a.review_approve({"key": p["key"]})
     text = (vroot / "me/setup.md").read_text(encoding="utf-8")
-    assert re.search(r"^- Uses Neovim\. \(confirmed [\d-]+\) \^c-[a-z2-7]{5}$", text, re.M)
+    assert re.search(r"^- Uses Neovim\. \(confirmed [\d-]+\) \^c-[a-z2-7]{5}$", text, re.MULTILINE)
     assert "- CANARY-HARD-4Q laptop with an RTX 4060.\n" in text  # the old lines stay
 
 
@@ -602,7 +602,7 @@ def test_no_mcp_tool_can_set_profiles(vroot):
 
     for tool in anyio.run(main):
         assert not any(
-            "profile" in k or "scope" == k and tool.name != "keepfold_context"
+            "profile" in k or k == "scope" and tool.name != "keepfold_context"
             for k in (tool.input_schema.get("properties") or {})
         ), tool.name
     assert not (vroot / profiles.PATH).exists()

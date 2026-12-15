@@ -511,7 +511,7 @@ def _seen(texts, known) -> set[str]:
         n
         for n in known
         if any(n.casefold() in t for t in flat)
-        and any(re.search(_pattern([n]).pattern, t, re.I) for t in flat)
+        and any(re.search(_pattern([n]).pattern, t, re.IGNORECASE) for t in flat)
     }
 
 
@@ -595,7 +595,7 @@ def _pattern(texts, refs=None, exact: bool = True) -> re.Pattern | None:
             rf"|(?<![\w-]){k} {i}(?![\w-])"
         )
         alts.append(f"(?-i:{link}" + (rf"|\A{i}\Z" if exact else "") + ")")
-    return re.compile("|".join(alts), re.I) if alts else None
+    return re.compile("|".join(alts), re.IGNORECASE) if alts else None
 
 
 def _needles(texts, refs=(), hashes=()) -> list[str] | None:

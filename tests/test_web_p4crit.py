@@ -21,7 +21,7 @@ def test_c4_no_middle_dot_meta_string_on_any_app_screen():
     bad = [
         p.name
         for p in _app_sources()
-        if re.search(r"·|\\u00b7|&middot;", p.read_text(encoding="utf-8"), re.I)
+        if re.search(r"·|\\u00b7|&middot;", p.read_text(encoding="utf-8"), re.IGNORECASE)
     ]
     assert bad == []
 
@@ -62,5 +62,5 @@ def test_g1_wordmark_has_top_space():
     assert re.search(
         r"^\.top \{[^}]*padding-block: 20px 8px;",
         (SRC / "shell.css").read_text(encoding="utf-8"),
-        re.M,
+        re.MULTILINE,
     )

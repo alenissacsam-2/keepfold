@@ -18,7 +18,7 @@ THEME = SRC / "theme.css"
 
 def _blocks(css: str) -> list[tuple[tuple[str, ...], str, dict[str, str]]]:
     """(the enclosing at-rules, the selector, its declarations) for each rule with declarations."""
-    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
     out, stack, buf = [], [], ""
     decls: list[dict[str, str]] = []
     for ch in css:
@@ -281,12 +281,12 @@ def test_the_font_faces_are_the_four_files_by_unicode_range_and_font_display_swa
             m = re.search(
                 r"/\* " + re.escape(name) + r" \*/.*?unicode-range: ([^;]*);",
                 pkg.read_text(encoding="utf-8"),
-                re.S,
+                re.DOTALL,
             )
             assert m and m[1] == d["unicode-range"], name
     sans = _find("@theme static")["--font-sans"]
     assert sans == '"Mona Sans", "Anek Devanagari", "Anek Malayalam", system-ui, sans-serif'
-    css = re.sub(r"/\*.*?\*/", "", THEME.read_text(encoding="utf-8"), flags=re.S)
+    css = re.sub(r"/\*.*?\*/", "", THEME.read_text(encoding="utf-8"), flags=re.DOTALL)
     assert "index.css" not in css and "http" not in css  # no package index, no CDN
 
 
@@ -296,7 +296,7 @@ def test_indic_typography_is_keyed_on_the_page_script_and_english_rules_are_unto
     theme = THEME.read_text(encoding="utf-8")
     root = _find(":root")
     assert root["--leading-indic"] == "1.7" and root["--leading-heading-indic"] == "1.4"
-    css = re.sub(r"/\*.*?\*/", "", theme, flags=re.S)
+    css = re.sub(r"/\*.*?\*/", "", theme, flags=re.DOTALL)
     assert ":lang(" not in css
     blocks = [(re.sub(r"\s+", " ", s), d) for _, s, d in _blocks(theme)]
     assert ('[data-script="indic"] body', {"line-height": "var(--leading-indic)"}) in blocks

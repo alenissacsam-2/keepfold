@@ -13,7 +13,9 @@ from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
 
-LINE = re.compile(r"^([▸-]) (\d{4}-\d{2}-\d{2}) · (\w+) · \[\[([^\]]+)\]\] \[\w+\] · (.*)$", re.M)
+LINE = re.compile(
+    r"^([▸-]) (\d{4}-\d{2}-\d{2}) · (\w+) · \[\[([^\]]+)\]\] \[\w+\] · (.*)$", re.MULTILINE
+)
 
 
 def page(root, folder, id, day, title, extra=""):

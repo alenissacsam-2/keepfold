@@ -382,7 +382,7 @@ def test_structural_dangling_and_community_units_and_the_user_node_are_skipped()
         (9, "community edge"),
         (10, "not an object"),
     ]
-    assert not any("Study group" in r.text or "group" == r.title for r in recs)
+    assert not any("Study group" in r.text or r.title == "group" for r in recs)
     balanced(rep)
 
 
