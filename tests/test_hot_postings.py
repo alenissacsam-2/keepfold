@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from conftest import FIXTURES
-from hypothesis import HealthCheck, given, settings
+from hypothesis import HealthCheck, event, given, settings
 from hypothesis import strategies as st
 
 from keepfold import hot, index_cols, index_store, verify_forgotten
@@ -680,7 +680,7 @@ OPS = st.one_of(
     st.tuples(st.just("change"), st.integers(0, 60), TEXT, TEXT),
     st.tuples(st.just("forget"), st.integers(0, 60)),
     st.tuples(st.just("private"), st.integers(0, 60)),
-    st.tuples(st.just("warm"), st.sampled_from(QWORDS), st.booleans()),
+    st.tuples(st.just("warm"), st.sampled_from(QWORDS), st.sampled_from([True, True, False])),
     st.tuples(st.just("compact")),
     st.tuples(st.just("scrub")),
     st.tuples(st.just("query"), st.lists(st.sampled_from(QWORDS), min_size=1, max_size=4),
@@ -690,8 +690,10 @@ OPS = st.one_of(
 @settings(max_examples=EXAMPLES, deadline=None, derandomize=False,
           suppress_health_check=list(HealthCheck))
 @given(initial=st.lists(st.tuples(TEXT, TEXT), min_size=3, max_size=25),
+       warm=st.lists(st.sampled_from(VOCAB[:6] + PREFIXES[:3]), max_size=4),
        ops=st.lists(OPS, max_size=16))
-def test_exact_against_fts5_through_random_histories(initial, ops):
+def test_exact_against_fts5_through_random_histories(initial, warm, ops, used):
+    hits = used["hit"]
     base = Path(tempfile.mkdtemp(prefix="hotprop-", dir=os.environ.get("TMP")))
     e = Env(base)
     try:
@@ -707,6 +709,7 @@ def test_exact_against_fts5_through_random_histories(initial, ops):
             e.write(i, t, b)
             live.append(i)
         e.sync()
+        e.warm(*(hot.key_of(w, True) for w in warm))  # entries before the history, as well as in it
         for op in ops:
             kind = op[0]
             if kind == "add":
@@ -755,6 +758,7 @@ def test_exact_against_fts5_through_random_histories(initial, ops):
         for w in (*VOCAB[:6], "alp"):
             same_as_fts5(e, w, False)
             same_as_fts5(e, f"{w} omega", True)
+        event(f"numpy answered {min(used['hit'] - hits, 9)} queries")
     finally:
         e.close()
         shutil.rmtree(base, ignore_errors=True)
