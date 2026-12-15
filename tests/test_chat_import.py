@@ -886,3 +886,23 @@ def test_a_live_gist_after_an_export_is_kept_and_the_exports_answers_are_not(
     body = (root_committed / CHATS / f"{pid}.md").read_text("utf-8")
     assert _ai(body) == ["The largest city of Peru is Lima."]
     assert "EXPORT-ANSWER" not in body and "gist" not in body
+
+
+@pytest.mark.parametrize("closer", ['"', "'", "”", ")"])
+def test_a_question_after_a_closed_quote_is_its_own_sentence(closer):
+    # the user pastes a line and asks in the same turn: the stop sits inside the closing quote
+    paste = ("I copied this from a site (\"The hall opens at 9.\"" if closer == ")" else
+             f"I copied this from a site: {closer}The hall opens at 9.{closer}")
+    c = chat_import.Chat()
+    c.turn(T0, f"{paste} What is the hostel deposit for new rooms?")
+    assert c.ask == ["What is the hostel deposit for new rooms?"]
+    c.reply(T0, "The hostel deposit for new rooms is 4,500 rupees. Sleep well.")
+    assert c.answers == [[T0, "The hostel deposit for new rooms is 4,500 rupees."]]
+
+
+def test_a_romanised_question_after_a_quoted_paste_still_keeps_its_answer():
+    c = chat_import.Chat()
+    c.turn(T0, 'Njan ithu site-il ninnu copy cheythathu: "hall 9 manikku thurakkum." '
+               "hostel deposit entha ennu parayamo?")
+    c.reply(T0, "Enikku ariyunnathu vechu hostel deposit 4500 roopa aanu.")
+    assert [x for _, x in c.answers] == ["Enikku ariyunnathu vechu hostel deposit 4500 roopa aanu."]

@@ -514,6 +514,32 @@ class ReadTools:
         return [idx._hit(i, n["kind"], n["title"], _preview(n["body"]))
                 for i in rows[:cap] for n in (idx._notes[i],)]
 
+    def _holding(self, want: set[str], hits: list[dict], keep, chats: bool) -> list[dict]:
+        """S3: the newest pages (up to supersede.SCAN, newest first, as search would hit them:
+        past `keep` and the quiet weights, not in `hits`) that hold every word of `want`.
+        shortcut: FTS matches the words as written, not the Indic 4-letter inflection rule of
+        supersede._holds; extend if a Malayalam or Hindi vault shows a missed page."""
+        from keepfold import semantic
+        from keepfold.topics import DAY_RE, page_date
+
+        idx, quiet, have = self.index, self._quiet(), {h["id"] for h in hits}
+
+        def day(i: str) -> str:  # the cheap sources first: reading a body costs a row
+            n = idx._notes[i]
+            return str(n["fields"].get("date") or "")[:10] or next(iter(DAY_RE.findall(i)), "") \
+                or page_date(i, n["fields"], n["body"])
+        ids = [i for i in idx.fts_ids(" AND ".join(semantic._quoted(sorted(want))))
+               if i not in have and i in idx._notes and (keep is None or keep(i))]
+        out = []
+        for i in sorted(ids, key=lambda i: (day(i), i), reverse=True)[:supersede.SCAN]:
+            n = idx._notes[i]
+            if semantic._weight(idx, i, chats, quiet):
+                summary = n["fields"].get("summary")
+                out.append({"id": i, "kind": n["kind"], "title": n["title"],
+                            "summary": semantic._one_line(str(summary)) if summary else "",
+                            "score": 0.0, "match": "keyword"})
+        return out
+
     def keepfold_recall(self, query: str, limit: int = 8, hops: int = 1, check: bool = False,
                       chats: bool = False, since: str | None = None, until: str | None = None,
                       source: str | None = None, as_of: str | None = None,
@@ -555,7 +581,9 @@ class ReadTools:
             og = origin.for_query(og, self.index._notes, semantic._words(q.topic if q else query),
                                   anchor.tokens)
             if not (q.between or q.sort or explicit):  # S3: the newest own restatement first
-                hits = supersede.latest_first(hits, q.topic, query, og, self.index._notes)
+                hits = supersede.latest_first(
+                    hits, q.topic, query, og, self.index._notes,
+                    lambda want: self._holding(want, hits, keep, chats))
             # S10b: the user's own statement on the question goes directly above an outside hit
             hits = anchor.serve(self.index, self.vault, hits, q.topic if q else query, evs=evs,
                                 og=og, keep=keep, quiet=self._quiet(), outside=outside,

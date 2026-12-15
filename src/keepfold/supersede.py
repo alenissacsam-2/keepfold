@@ -26,6 +26,9 @@ from keepfold import anchor, implicit, origin
 from keepfold.textnorm import HAN_RE, han_bigrams, han_fold
 
 ONE_TERM_CAP = 3
+# a "now" question also looks past the ranked hits: up to PULL pages (of the SCAN newest that
+# hold the attribute's words) whose own sentence says the attribute AND that it changed
+PULL, SCAN = 2, 40
 # the "can you tell me / please say" frame of a question, in script (ROMAN_FRAME holds the Latin
 # spellings): not the attribute
 FRAME = frozenset(
@@ -120,8 +123,9 @@ def _holds(units: set[str], term: str) -> bool:
         len(u) >= 4 and len(os.path.commonprefix([u, term])) >= 4 for u in units)
 
 
-def states(lines: list[str], want: set[str]) -> str | None:
-    """The first sentence of `lines` that holds every term and is no question, or None."""
+def states(lines: list[str], want: set[str], update: bool = False) -> str | None:
+    """The first sentence of `lines` that holds every term and is no question, or None; with
+    `update`, one that also says something changed (implicit.is_update: "ippo", "now")."""
     if not want:
         return None
     for line in lines:
@@ -129,7 +133,7 @@ def states(lines: list[str], want: set[str]) -> str | None:
             s = s.strip()
             if s and not s.rstrip(_CLOSERS).endswith(tuple(_ASKS)):
                 units = _units(s)
-                if all(_holds(units, t) for t in want):
+                if all(_holds(units, t) for t in want) and (not update or implicit.is_update(s)):
                     return s
     return None
 
@@ -161,10 +165,15 @@ def own_lines(note: dict, tag: str) -> list[str]:
 
 
 def latest_first(hits: list[dict], topic: str, text: str, og: Callable[[str], str],
-                 notes: dict) -> list[dict]:
+                 notes: dict, more: Callable[[set[str]], list[dict]] | None = None) -> list[dict]:
     """`hits` with the pages that state the attribute `topic` asks (`text`: the question as
     typed, for its "now") refilled newest first in the slots they hold. `og(id)`: origin tag;
-    `notes`: the index notes. The same list when fewer than two days state it."""
+    `notes`: the index notes. The same list when fewer than two days state it.
+    `more(want)`: for a question that asks "now", the newest pages (newest first) that hold the
+    asked words whatever their rank. When every word of the question is common (every chat holds
+    "work"), the ranking is noise and the page that says "I changed job, I now work at X" may sit
+    past the cut. Such a page (`PULL` at most, its sentence says the change) enters only by
+    taking the slot of a stating hit older than it."""
     from keepfold.semantic import is_current
     from keepfold.topics import page_date
 
@@ -181,11 +190,35 @@ def latest_first(hits: list[dict], topic: str, text: str, og: Callable[[str], st
         day = page_date(i, n["fields"], body)
         if day and states(own_lines({"id": i, "kind": n["kind"], "body": body}, og(i)), want):
             group.append((k, day, h))
-    now = is_current(text) or len(want) >= 2 or asks_now(text)
-    if len({d for _, d, _ in group}) < 2 or (not now and len(group) > ONE_TERM_CAP):
+    ask_now = is_current(text) or asks_now(text)
+    now = ask_now or len(want) >= 2
+    cand = group + (_pulled(more(want), want, og, notes, len(hits))
+                    if ask_now and more and group else [])
+    if len({d for _, d, _ in cand}) < 2 or (not now and len(group) > ONE_TERM_CAP):
         return hits
     out = list(hits)
-    for (k, _, _), (_, _, h) in zip(group, sorted(group, key=lambda g: (g[1], -g[0]),
-                                                  reverse=True), strict=True):
-        out[k] = h
+    for (k, _, _), (_, _, h) in zip(group, sorted(cand, key=lambda g: (g[1], -g[0]),
+                                                  reverse=True), strict=False):
+        out[k] = h if h in hits else {**h, "score": hits[k]["score"]}
+    return out
+
+
+def _pulled(found: list[dict], want: set[str], og: Callable[[str], str], notes: dict,
+            first: int) -> list[tuple[int, str, dict]]:
+    """The first PULL of `found` (newest first) whose own sentence states `want` and says it
+    changed, as (slot beyond the hits, day, hit)."""
+    from keepfold.topics import page_date
+
+    out: list[tuple[int, str, dict]] = []
+    for h in found[:SCAN]:
+        i, n = h["id"], notes.get(h["id"])
+        if n is None or og(i) not in (origin.CHAT, origin.YOU):
+            continue
+        body = n["body"]
+        day = page_date(i, n["fields"], body)
+        if day and states(own_lines({"id": i, "kind": n["kind"], "body": body}, og(i)), want,
+                          update=True):
+            out.append((first + len(out), day, h))
+            if len(out) == PULL:
+                break
     return out
