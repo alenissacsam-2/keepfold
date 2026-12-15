@@ -1,0 +1,1755 @@
+{
+ "files": {
+  "ee/keepfold_business/src/keepfold_business/access.py": {
+   "private_ids": 2
+  },
+  "ee/keepfold_business/src/keepfold_business/audit.py": {
+   "cognitive": 2,
+   "cyclomatic": 2,
+   "private_ids": 5,
+   "returns": 2
+  },
+  "ee/keepfold_business/src/keepfold_business/bridge.py": {
+   "cognitive": 1,
+   "positional_args": 1,
+   "private_ids": 2
+  },
+  "ee/keepfold_business/src/keepfold_business/cascade.py": {
+   "cognitive": 6,
+   "cyclomatic": 4,
+   "long_functions": 2,
+   "nested_blocks": 9,
+   "positional_args": 2,
+   "private_ids": 20,
+   "returns": 1
+  },
+  "ee/keepfold_business/src/keepfold_business/cli.py": {
+   "private_ids": 3
+  },
+  "ee/keepfold_business/src/keepfold_business/config.py": {
+   "cognitive": 2,
+   "cyclomatic": 2,
+   "private_ids": 2
+  },
+  "ee/keepfold_business/src/keepfold_business/conn.py": {
+   "cognitive": 2,
+   "cyclomatic": 2,
+   "positional_args": 2,
+   "private_ids": 14
+  },
+  "ee/keepfold_business/src/keepfold_business/conn_atlassian.py": {
+   "cognitive": 1,
+   "private_ids": 1
+  },
+  "ee/keepfold_business/src/keepfold_business/conn_confluence.py": {
+   "cognitive": 4,
+   "cyclomatic": 1,
+   "private_ids": 2
+  },
+  "ee/keepfold_business/src/keepfold_business/conn_gdrive.py": {
+   "cognitive": 2,
+   "private_ids": 2
+  },
+  "ee/keepfold_business/src/keepfold_business/conn_github.py": {
+   "cognitive": 3,
+   "cyclomatic": 1,
+   "nested_blocks": 2,
+   "private_ids": 8,
+   "returns": 1
+  },
+  "ee/keepfold_business/src/keepfold_business/conn_gmail.py": {
+   "cognitive": 3,
+   "private_ids": 1
+  },
+  "ee/keepfold_business/src/keepfold_business/conn_gmeet.py": {
+   "cognitive": 3,
+   "positional_args": 1,
+   "private_ids": 2
+  },
+  "ee/keepfold_business/src/keepfold_business/conn_google.py": {
+   "cognitive": 1,
+   "private_ids": 6
+  },
+  "ee/keepfold_business/src/keepfold_business/conn_graph.py": {
+   "private_ids": 3
+  },
+  "ee/keepfold_business/src/keepfold_business/conn_hubspot.py": {
+   "cognitive": 3,
+   "cyclomatic": 1,
+   "private_ids": 3
+  },
+  "ee/keepfold_business/src/keepfold_business/conn_ids.py": {
+   "cognitive": 1,
+   "cyclomatic": 1,
+   "long_functions": 1,
+   "positional_args": 2,
+   "private_ids": 6
+  },
+  "ee/keepfold_business/src/keepfold_business/conn_jira.py": {
+   "cognitive": 3,
+   "cyclomatic": 2,
+   "private_ids": 1
+  },
+  "ee/keepfold_business/src/keepfold_business/conn_linear.py": {
+   "cognitive": 3,
+   "private_ids": 1
+  },
+  "ee/keepfold_business/src/keepfold_business/conn_notion.py": {
+   "cognitive": 5,
+   "cyclomatic": 2,
+   "private_ids": 2
+  },
+  "ee/keepfold_business/src/keepfold_business/conn_outlook.py": {
+   "cognitive": 2,
+   "private_ids": 1
+  },
+  "ee/keepfold_business/src/keepfold_business/conn_salesforce.py": {
+   "cognitive": 3,
+   "cyclomatic": 1,
+   "positional_args": 1,
+   "private_ids": 6
+  },
+  "ee/keepfold_business/src/keepfold_business/conn_sharepoint.py": {
+   "cognitive": 5,
+   "cyclomatic": 2,
+   "nested_blocks": 2,
+   "private_ids": 1,
+   "returns": 1
+  },
+  "ee/keepfold_business/src/keepfold_business/conn_slack.py": {
+   "cognitive": 2,
+   "cyclomatic": 2,
+   "private_ids": 4
+  },
+  "ee/keepfold_business/src/keepfold_business/conn_store.py": {
+   "cognitive": 1,
+   "long_functions": 1,
+   "nested_blocks": 1,
+   "private_ids": 9
+  },
+  "ee/keepfold_business/src/keepfold_business/conn_sync.py": {
+   "cognitive": 6,
+   "cyclomatic": 2,
+   "nested_blocks": 1,
+   "positional_args": 3,
+   "private_ids": 9
+  },
+  "ee/keepfold_business/src/keepfold_business/conn_teams.py": {
+   "cognitive": 1,
+   "private_ids": 1
+  },
+  "ee/keepfold_business/src/keepfold_business/conn_text.py": {
+   "cognitive": 2,
+   "cyclomatic": 2,
+   "nested_blocks": 2,
+   "private_ids": 1
+  },
+  "ee/keepfold_business/src/keepfold_business/conn_zoom.py": {
+   "private_ids": 2
+  },
+  "ee/keepfold_business/src/keepfold_business/egress.py": {
+   "cognitive": 2,
+   "private_ids": 2
+  },
+  "ee/keepfold_business/src/keepfold_business/exports.py": {
+   "long_functions": 1,
+   "nested_blocks": 1,
+   "private_ids": 7
+  },
+  "ee/keepfold_business/src/keepfold_business/federate.py": {
+   "cognitive": 1,
+   "cyclomatic": 1,
+   "positional_args": 3,
+   "private_ids": 13
+  },
+  "ee/keepfold_business/src/keepfold_business/groups.py": {
+   "cognitive": 1,
+   "cyclomatic": 1,
+   "long_functions": 1,
+   "positional_args": 1,
+   "private_ids": 1,
+   "returns": 1
+  },
+  "ee/keepfold_business/src/keepfold_business/hook.py": {
+   "positional_args": 1,
+   "private_ids": 1
+  },
+  "ee/keepfold_business/src/keepfold_business/hooks.py": {
+   "cognitive": 1,
+   "private_ids": 8,
+   "returns": 1
+  },
+  "ee/keepfold_business/src/keepfold_business/join.py": {
+   "cognitive": 2,
+   "cyclomatic": 2,
+   "long_functions": 1
+  },
+  "ee/keepfold_business/src/keepfold_business/kms.py": {
+   "private_ids": 2
+  },
+  "ee/keepfold_business/src/keepfold_business/license.py": {
+   "private_ids": 7
+  },
+  "ee/keepfold_business/src/keepfold_business/local_auth.py": {
+   "cognitive": 1,
+   "private_ids": 3
+  },
+  "ee/keepfold_business/src/keepfold_business/mcp_mount.py": {
+   "positional_args": 1,
+   "private_ids": 5
+  },
+  "ee/keepfold_business/src/keepfold_business/oauth.py": {
+   "cognitive": 2,
+   "cyclomatic": 3,
+   "long_functions": 1,
+   "private_ids": 5,
+   "returns": 2
+  },
+  "ee/keepfold_business/src/keepfold_business/oidc.py": {
+   "cognitive": 1,
+   "positional_args": 1,
+   "private_ids": 4
+  },
+  "ee/keepfold_business/src/keepfold_business/onboarding.py": {
+   "cognitive": 2,
+   "private_ids": 1
+  },
+  "ee/keepfold_business/src/keepfold_business/policy.py": {
+   "private_ids": 3
+  },
+  "ee/keepfold_business/src/keepfold_business/queue.py": {
+   "cognitive": 3,
+   "cyclomatic": 2,
+   "nested_blocks": 1,
+   "positional_args": 4,
+   "private_ids": 6,
+   "returns": 1
+  },
+  "ee/keepfold_business/src/keepfold_business/rest.py": {
+   "cognitive": 1,
+   "cyclomatic": 1,
+   "long_functions": 1,
+   "private_ids": 2
+  },
+  "ee/keepfold_business/src/keepfold_business/root.py": {
+   "cognitive": 1,
+   "private_ids": 8
+  },
+  "ee/keepfold_business/src/keepfold_business/rootbackup.py": {
+   "cognitive": 4,
+   "cyclomatic": 3,
+   "long_functions": 3,
+   "nested_blocks": 7,
+   "positional_args": 2,
+   "private_ids": 10
+  },
+  "ee/keepfold_business/src/keepfold_business/saml.py": {
+   "cognitive": 2,
+   "cyclomatic": 2,
+   "positional_args": 3
+  },
+  "ee/keepfold_business/src/keepfold_business/scim.py": {
+   "cognitive": 4,
+   "cyclomatic": 1,
+   "long_functions": 1,
+   "positional_args": 2,
+   "private_ids": 3
+  },
+  "ee/keepfold_business/src/keepfold_business/server.py": {
+   "cognitive": 1,
+   "cyclomatic": 2,
+   "private_ids": 2,
+   "returns": 1
+  },
+  "ee/keepfold_business/src/keepfold_business/share.py": {
+   "private_ids": 3,
+   "returns": 1
+  },
+  "ee/keepfold_business/src/keepfold_business/spaces.py": {
+   "cognitive": 1,
+   "nested_blocks": 1,
+   "positional_args": 1,
+   "private_ids": 6
+  },
+  "ee/keepfold_business/src/keepfold_business/store.py": {
+   "cognitive": 2,
+   "cyclomatic": 1,
+   "nested_blocks": 1,
+   "positional_args": 3,
+   "private_ids": 5
+  },
+  "ee/keepfold_business/src/keepfold_business/teamimport.py": {
+   "cognitive": 4,
+   "cyclomatic": 3,
+   "long_functions": 2,
+   "positional_args": 2,
+   "private_ids": 3,
+   "returns": 1
+  },
+  "ee/keepfold_business/src/keepfold_business/teamimport_confirm.py": {
+   "cognitive": 2,
+   "cyclomatic": 2,
+   "private_ids": 2
+  },
+  "ee/keepfold_business/src/keepfold_business/teamimport_fetch.py": {
+   "cognitive": 2,
+   "cyclomatic": 1,
+   "private_ids": 1
+  },
+  "ee/keepfold_business/src/keepfold_business/tokens.py": {
+   "cognitive": 1,
+   "cyclomatic": 1,
+   "private_ids": 4,
+   "returns": 1
+  },
+  "ee/keepfold_business/src/keepfold_business/users.py": {
+   "cognitive": 1,
+   "private_ids": 1,
+   "returns": 1
+  },
+  "ee/keepfold_business/src/keepfold_business/web_admin.py": {
+   "cognitive": 1,
+   "cyclomatic": 1,
+   "long_functions": 1,
+   "private_ids": 3
+  },
+  "ee/keepfold_business/src/keepfold_business/web_auth.py": {
+   "private_ids": 4
+  },
+  "ee/keepfold_business/src/keepfold_business/web_home.py": {
+   "cognitive": 1,
+   "private_ids": 1
+  },
+  "ee/keepfold_business/src/keepfold_business/web_member.py": {
+   "private_ids": 4
+  },
+  "ee/keepfold_business/src/keepfold_business/webhooks.py": {
+   "cognitive": 2,
+   "private_ids": 1
+  },
+  "installer/app_exe.py": {
+   "positional_args": 1
+  },
+  "installer/setup_app.py": {
+   "cognitive": 6,
+   "cyclomatic": 5,
+   "long_functions": 3,
+   "module_lines": 1835,
+   "private_ids": 1
+  },
+  "installer/setup_progress.py": {
+   "cognitive": 1,
+   "cyclomatic": 1,
+   "long_functions": 1
+  },
+  "memlife/adapters/base.py": {
+   "private_ids": 3
+  },
+  "memlife/adapters/basic_memory.py": {
+   "private_ids": 1
+  },
+  "memlife/adapters/graphiti.py": {
+   "private_ids": 1
+  },
+  "memlife/adapters/keepfold.py": {
+   "cognitive": 3,
+   "cyclomatic": 3,
+   "nested_blocks": 2,
+   "private_ids": 9
+  },
+  "memlife/adapters/mem0_oss.py": {
+   "private_ids": 1
+  },
+  "memlife/adapters/mempalace.py": {
+   "private_ids": 1
+  },
+  "memlife/adapters/rival_base.py": {
+   "private_ids": 2
+  },
+  "memlife/adapters/rivals/basic_memory_driver.py": {
+   "cognitive": 1,
+   "cyclomatic": 1,
+   "long_functions": 1,
+   "nested_blocks": 1
+  },
+  "memlife/adapters/rivals/graphiti_driver.py": {
+   "cognitive": 1,
+   "cyclomatic": 1,
+   "long_functions": 1,
+   "nested_blocks": 2,
+   "private_ids": 1
+  },
+  "memlife/adapters/rivals/mem0_driver.py": {
+   "cognitive": 1,
+   "cyclomatic": 1,
+   "nested_blocks": 4
+  },
+  "memlife/adapters/rivals/mempalace_driver.py": {
+   "cognitive": 1,
+   "cyclomatic": 1,
+   "nested_blocks": 6
+  },
+  "memlife/adapters/s8_scan.py": {
+   "private_ids": 2
+  },
+  "memlife/gen.py": {
+   "cognitive": 2,
+   "cyclomatic": 2,
+   "long_functions": 2,
+   "module_lines": 1477,
+   "positional_args": 6,
+   "private_ids": 40
+  },
+  "memlife/poison_port.py": {
+   "cognitive": 1,
+   "private_ids": 1
+  },
+  "memlife/poison_set.py": {
+   "private_ids": 4
+  },
+  "memlife/report.py": {
+   "long_functions": 1,
+   "private_ids": 3
+  },
+  "memlife/run.py": {
+   "cognitive": 1,
+   "cyclomatic": 1,
+   "long_functions": 1,
+   "nested_blocks": 4,
+   "private_ids": 5
+  },
+  "memlife/score.py": {
+   "cognitive": 3,
+   "cyclomatic": 1,
+   "nested_blocks": 1,
+   "private_ids": 9
+  },
+  "memlife/templates/en.py": {
+   "private_ids": 3
+  },
+  "memlife/templates/hi.py": {
+   "private_ids": 3
+  },
+  "memlife/templates/hi_roman.py": {
+   "private_ids": 3
+  },
+  "memlife/templates/ml.py": {
+   "private_ids": 3
+  },
+  "memlife/templates/ml_roman.py": {
+   "private_ids": 3
+  },
+  "memlife/templates/zh.py": {
+   "private_ids": 3
+  },
+  "memlife/tests/test_adapter.py": {
+   "cyclomatic": 1,
+   "private_ids": 5
+  },
+  "memlife/tests/test_compose.py": {
+   "private_ids": 1
+  },
+  "memlife/tests/test_cost.py": {
+   "private_ids": 1
+  },
+  "memlife/tests/test_poison_set.py": {
+   "private_ids": 1
+  },
+  "memlife/tests/test_rerun_kit.py": {
+   "private_ids": 1
+  },
+  "memlife/tests/test_rivals.py": {
+   "private_ids": 1
+  },
+  "memlife/tests/test_rivals_b.py": {
+   "private_ids": 1
+  },
+  "memlife/tests/test_s17.py": {
+   "private_ids": 4
+  },
+  "memlife/tests/test_s18.py": {
+   "private_ids": 8
+  },
+  "memlife/tests/test_s20.py": {
+   "cognitive": 1,
+   "private_ids": 3
+  },
+  "memlife/tests/test_s20_adapter.py": {
+   "private_ids": 2
+  },
+  "memlife/tests/test_score.py": {
+   "positional_args": 1,
+   "private_ids": 11
+  },
+  "memlife/tests/test_v3.py": {
+   "cognitive": 2,
+   "nested_blocks": 1,
+   "private_ids": 4
+  },
+  "memlife/textnorm.py": {
+   "private_ids": 3
+  },
+  "memlife/translit.py": {
+   "cognitive": 2,
+   "cyclomatic": 1
+  },
+  "memlife/verify.py": {
+   "cognitive": 1,
+   "cyclomatic": 1
+  },
+  "scripts/abstain_fit.py": {
+   "cognitive": 1,
+   "long_functions": 1,
+   "positional_args": 3,
+   "private_ids": 2
+  },
+  "scripts/bench_abstain.py": {
+   "long_functions": 1,
+   "positional_args": 4,
+   "private_ids": 4
+  },
+  "scripts/bench_ann.py": {
+   "long_functions": 2,
+   "positional_args": 1,
+   "private_ids": 1
+  },
+  "scripts/bench_brain3d.py": {
+   "long_functions": 1,
+   "private_ids": 1
+  },
+  "scripts/bench_brainmap.py": {
+   "cognitive": 1,
+   "private_ids": 1
+  },
+  "scripts/bench_cold.py": {
+   "private_ids": 2
+  },
+  "scripts/bench_contra.py": {
+   "cognitive": 1,
+   "long_functions": 1,
+   "private_ids": 4
+  },
+  "scripts/bench_cover.py": {
+   "cognitive": 2,
+   "long_functions": 1,
+   "nested_blocks": 1,
+   "positional_args": 1,
+   "private_ids": 1
+  },
+  "scripts/bench_folds.py": {
+   "private_ids": 1
+  },
+  "scripts/bench_fsrs.py": {
+   "cognitive": 1,
+   "private_ids": 1
+  },
+  "scripts/bench_index.py": {
+   "private_ids": 4
+  },
+  "scripts/bench_lifecycle.py": {
+   "cognitive": 3,
+   "cyclomatic": 2,
+   "long_functions": 2,
+   "nested_blocks": 1,
+   "positional_args": 2
+  },
+  "scripts/bench_locomo.py": {
+   "private_ids": 1
+  },
+  "scripts/bench_longmemeval.py": {
+   "long_functions": 1
+  },
+  "scripts/bench_prime_order.py": {
+   "cognitive": 1,
+   "private_ids": 1
+  },
+  "scripts/bench_scale.py": {
+   "cognitive": 3,
+   "cyclomatic": 2,
+   "long_functions": 3,
+   "module_lines": 1717,
+   "private_ids": 13
+  },
+  "scripts/bench_search.py": {
+   "cognitive": 4,
+   "cyclomatic": 1,
+   "long_functions": 2,
+   "nested_blocks": 1,
+   "positional_args": 4,
+   "private_ids": 2
+  },
+  "scripts/check_style.py": {
+   "private_ids": 5
+  },
+  "scripts/forms_table.py": {
+   "private_ids": 1
+  },
+  "scripts/gen_vault.py": {
+   "long_functions": 1,
+   "positional_args": 1,
+   "private_ids": 1
+  },
+  "scripts/memory_probe.py": {
+   "cognitive": 2,
+   "cyclomatic": 2,
+   "long_functions": 4
+  },
+  "scripts/r60_ablate.py": {
+   "cognitive": 1,
+   "private_ids": 2
+  },
+  "scripts/readme_charts.py": {
+   "cognitive": 2,
+   "cyclomatic": 1,
+   "positional_args": 4
+  },
+  "src/keepfold/access.py": {
+   "private_ids": 2
+  },
+  "src/keepfold/agent_eval.py": {
+   "cognitive": 1,
+   "private_ids": 1
+  },
+  "src/keepfold/anchor.py": {
+   "cognitive": 2,
+   "cyclomatic": 1,
+   "long_functions": 2,
+   "positional_args": 1,
+   "private_ids": 2
+  },
+  "src/keepfold/anki.py": {
+   "cognitive": 3,
+   "cyclomatic": 1,
+   "private_ids": 1
+  },
+  "src/keepfold/ann.py": {
+   "positional_args": 1,
+   "private_ids": 3
+  },
+  "src/keepfold/ann_usearch.py": {
+   "private_ids": 1
+  },
+  "src/keepfold/app/actions.py": {
+   "cognitive": 3,
+   "cyclomatic": 2,
+   "long_functions": 3,
+   "private_ids": 2,
+   "returns": 1
+  },
+  "src/keepfold/app/brain.py": {
+   "private_ids": 8
+  },
+  "src/keepfold/app/bundle.py": {
+   "private_ids": 1
+  },
+  "src/keepfold/app/desktop.py": {
+   "cognitive": 4,
+   "cyclomatic": 1,
+   "long_functions": 1,
+   "module_lines": 1618,
+   "private_ids": 6
+  },
+  "src/keepfold/app/exports.py": {
+   "cognitive": 1
+  },
+  "src/keepfold/app/hello.py": {
+   "cyclomatic": 1,
+   "returns": 1
+  },
+  "src/keepfold/app/launch.py": {
+   "private_ids": 1
+  },
+  "src/keepfold/app/routes/chat.py": {
+   "private_ids": 1
+  },
+  "src/keepfold/app/routes/egress.py": {
+   "private_ids": 1
+  },
+  "src/keepfold/app/routes/home.py": {
+   "cognitive": 4,
+   "cyclomatic": 3,
+   "long_functions": 1,
+   "private_ids": 2
+  },
+  "src/keepfold/app/routes/imports.py": {
+   "cognitive": 1,
+   "private_ids": 2,
+   "returns": 1
+  },
+  "src/keepfold/app/routes/lang.py": {
+   "private_ids": 3
+  },
+  "src/keepfold/app/routes/night.py": {
+   "private_ids": 2
+  },
+  "src/keepfold/app/routes/review.py": {
+   "private_ids": 38
+  },
+  "src/keepfold/app/routes/setup.py": {
+   "cognitive": 3,
+   "cyclomatic": 2,
+   "private_ids": 7
+  },
+  "src/keepfold/app/routes/system.py": {
+   "cognitive": 1,
+   "private_ids": 10
+  },
+  "src/keepfold/app/routes/xray.py": {
+   "private_ids": 3
+  },
+  "src/keepfold/app/server.py": {
+   "cognitive": 4,
+   "cyclomatic": 3,
+   "long_functions": 3,
+   "module_lines": 1480,
+   "private_ids": 18,
+   "returns": 1
+  },
+  "src/keepfold/app/status.py": {
+   "cognitive": 4,
+   "cyclomatic": 1,
+   "long_functions": 2,
+   "module_lines": 1493,
+   "private_ids": 12
+  },
+  "src/keepfold/app/targets.py": {
+   "cognitive": 5,
+   "cyclomatic": 2,
+   "module_lines": 1984,
+   "private_ids": 7,
+   "returns": 1
+  },
+  "src/keepfold/app/wizard.py": {
+   "cognitive": 3,
+   "cyclomatic": 2,
+   "module_lines": 1261,
+   "private_ids": 3,
+   "returns": 1
+  },
+  "src/keepfold/ask.py": {
+   "cognitive": 6,
+   "cyclomatic": 1,
+   "long_functions": 1,
+   "positional_args": 3,
+   "private_ids": 26
+  },
+  "src/keepfold/askfile.py": {
+   "cognitive": 1,
+   "cyclomatic": 1
+  },
+  "src/keepfold/backup.py": {
+   "cognitive": 4,
+   "cyclomatic": 2,
+   "long_functions": 2,
+   "module_lines": 1263,
+   "nested_blocks": 1,
+   "positional_args": 2,
+   "private_ids": 15
+  },
+  "src/keepfold/backupkeys.py": {
+   "private_ids": 4
+  },
+  "src/keepfold/brain_client.py": {
+   "private_ids": 7
+  },
+  "src/keepfold/brain_host.py": {
+   "private_ids": 13
+  },
+  "src/keepfold/brain_mcp.py": {
+   "cognitive": 1,
+   "private_ids": 3
+  },
+  "src/keepfold/brain_proto.py": {
+   "cognitive": 1,
+   "nested_blocks": 1,
+   "private_ids": 4
+  },
+  "src/keepfold/brainmap.py": {
+   "cognitive": 7,
+   "cyclomatic": 6,
+   "long_functions": 5,
+   "module_lines": 3570,
+   "positional_args": 13,
+   "private_ids": 2
+  },
+  "src/keepfold/browse/build.py": {
+   "cognitive": 7,
+   "cyclomatic": 4,
+   "long_functions": 3,
+   "module_lines": 1683,
+   "nested_blocks": 2,
+   "positional_args": 4,
+   "private_ids": 10
+  },
+  "src/keepfold/browse/forget.py": {
+   "cognitive": 6,
+   "cyclomatic": 2,
+   "nested_blocks": 4,
+   "positional_args": 1,
+   "private_ids": 1
+  },
+  "src/keepfold/browse/items.py": {
+   "cognitive": 2,
+   "cyclomatic": 1,
+   "long_functions": 1,
+   "private_ids": 3
+  },
+  "src/keepfold/browse/lists.py": {
+   "private_ids": 7
+  },
+  "src/keepfold/browse/privacy.py": {
+   "cognitive": 2,
+   "cyclomatic": 1,
+   "private_ids": 7,
+   "returns": 3
+  },
+  "src/keepfold/browse/selftest.py": {
+   "long_functions": 1
+  },
+  "src/keepfold/browse/sites.py": {
+   "cognitive": 7,
+   "cyclomatic": 7,
+   "long_functions": 3,
+   "module_lines": 1291,
+   "nested_blocks": 3,
+   "positional_args": 1,
+   "private_ids": 3
+  },
+  "src/keepfold/browse/sources.py": {
+   "cognitive": 3,
+   "nested_blocks": 1,
+   "private_ids": 1
+  },
+  "src/keepfold/browse/store.py": {
+   "cognitive": 8,
+   "cyclomatic": 3,
+   "long_functions": 1,
+   "module_lines": 1212,
+   "nested_blocks": 2,
+   "positional_args": 2,
+   "private_ids": 3
+  },
+  "src/keepfold/browse/takeout.py": {
+   "cognitive": 3
+  },
+  "src/keepfold/browse/titles.py": {
+   "cognitive": 1
+  },
+  "src/keepfold/browse/vectors.py": {
+   "cognitive": 1,
+   "private_ids": 1
+  },
+  "src/keepfold/browse_serve.py": {
+   "private_ids": 1
+  },
+  "src/keepfold/callgate.py": {
+   "private_ids": 2
+  },
+  "src/keepfold/cascade.py": {
+   "cognitive": 7,
+   "cyclomatic": 3,
+   "nested_blocks": 3,
+   "positional_args": 1,
+   "returns": 1
+  },
+  "src/keepfold/catalog.py": {
+   "cognitive": 4,
+   "cyclomatic": 2,
+   "long_functions": 2,
+   "nested_blocks": 1,
+   "positional_args": 1,
+   "private_ids": 3
+  },
+  "src/keepfold/chat.py": {
+   "cognitive": 17,
+   "cyclomatic": 6,
+   "long_functions": 6,
+   "module_lines": 2730,
+   "nested_blocks": 6,
+   "positional_args": 6,
+   "private_ids": 24,
+   "returns": 2
+  },
+  "src/keepfold/chat_archive.py": {
+   "returns": 1
+  },
+  "src/keepfold/chat_eval.py": {
+   "cognitive": 6,
+   "cyclomatic": 2,
+   "long_functions": 3,
+   "nested_blocks": 3,
+   "positional_args": 2,
+   "private_ids": 13
+  },
+  "src/keepfold/chat_facts.py": {
+   "cognitive": 8,
+   "cyclomatic": 3,
+   "long_functions": 1,
+   "nested_blocks": 1,
+   "positional_args": 2,
+   "returns": 2
+  },
+  "src/keepfold/chat_import.py": {
+   "cognitive": 13,
+   "cyclomatic": 6,
+   "long_functions": 3,
+   "module_lines": 1502,
+   "nested_blocks": 1,
+   "positional_args": 5,
+   "private_ids": 8,
+   "returns": 2
+  },
+  "src/keepfold/chat_pages.py": {
+   "cognitive": 3,
+   "cyclomatic": 2,
+   "long_functions": 1,
+   "private_ids": 14,
+   "returns": 2
+  },
+  "src/keepfold/chat_study.py": {
+   "cognitive": 2,
+   "cyclomatic": 1,
+   "long_functions": 1,
+   "positional_args": 2,
+   "private_ids": 4,
+   "returns": 2
+  },
+  "src/keepfold/chats.py": {
+   "cognitive": 4,
+   "cyclomatic": 2,
+   "private_ids": 4
+  },
+  "src/keepfold/claims.py": {
+   "cognitive": 5,
+   "cyclomatic": 2,
+   "long_functions": 1,
+   "positional_args": 1,
+   "private_ids": 16,
+   "returns": 1
+  },
+  "src/keepfold/cli.py": {
+   "cognitive": 22,
+   "cyclomatic": 15,
+   "long_functions": 13,
+   "module_lines": 6606,
+   "positional_args": 15,
+   "private_ids": 29
+  },
+  "src/keepfold/cloudllm.py": {
+   "private_ids": 3
+  },
+  "src/keepfold/contract.py": {
+   "cognitive": 1,
+   "private_ids": 1
+  },
+  "src/keepfold/correct.py": {
+   "cognitive": 1,
+   "cyclomatic": 1,
+   "long_functions": 1,
+   "private_ids": 1
+  },
+  "src/keepfold/corrections.py": {
+   "private_ids": 1
+  },
+  "src/keepfold/cram.py": {
+   "cognitive": 2,
+   "private_ids": 1
+  },
+  "src/keepfold/crashlog.py": {
+   "private_ids": 1
+  },
+  "src/keepfold/credstore.py": {
+   "private_ids": 3,
+   "returns": 1
+  },
+  "src/keepfold/dashboard.py": {
+   "cognitive": 8,
+   "cyclomatic": 4,
+   "long_functions": 1,
+   "module_lines": 1459,
+   "nested_blocks": 1,
+   "positional_args": 2,
+   "private_ids": 8
+  },
+  "src/keepfold/dates.py": {
+   "cognitive": 2,
+   "nested_blocks": 1,
+   "private_ids": 2
+  },
+  "src/keepfold/decay.py": {
+   "cognitive": 1
+  },
+  "src/keepfold/delta.py": {
+   "positional_args": 1,
+   "private_ids": 8
+  },
+  "src/keepfold/devicekeys.py": {
+   "cognitive": 1,
+   "nested_blocks": 1,
+   "private_ids": 4
+  },
+  "src/keepfold/diagnostics.py": {
+   "private_ids": 3
+  },
+  "src/keepfold/digest.py": {
+   "private_ids": 1
+  },
+  "src/keepfold/doctor.py": {
+   "cognitive": 2,
+   "long_functions": 1,
+   "module_lines": 1575,
+   "private_ids": 18,
+   "returns": 3
+  },
+  "src/keepfold/duplicates.py": {
+   "cognitive": 1,
+   "cyclomatic": 1
+  },
+  "src/keepfold/edge_history.py": {
+   "cognitive": 1,
+   "private_ids": 3
+  },
+  "src/keepfold/egress.py": {
+   "positional_args": 1,
+   "private_ids": 6
+  },
+  "src/keepfold/events.py": {
+   "cognitive": 6,
+   "cyclomatic": 2,
+   "nested_blocks": 1,
+   "positional_args": 2,
+   "private_ids": 9
+  },
+  "src/keepfold/excerpt.py": {
+   "cognitive": 1,
+   "nested_blocks": 1,
+   "private_ids": 1
+  },
+  "src/keepfold/export_context.py": {
+   "cognitive": 1,
+   "private_ids": 4
+  },
+  "src/keepfold/export_notes.py": {
+   "cognitive": 5,
+   "cyclomatic": 2,
+   "long_functions": 3,
+   "nested_blocks": 5,
+   "positional_args": 1,
+   "private_ids": 7
+  },
+  "src/keepfold/fact_harvest.py": {
+   "cognitive": 5,
+   "cyclomatic": 3,
+   "long_functions": 1,
+   "module_lines": 1502,
+   "nested_blocks": 3,
+   "private_ids": 13
+  },
+  "src/keepfold/fde.py": {
+   "returns": 1
+  },
+  "src/keepfold/foldcache.py": {
+   "cognitive": 4,
+   "cyclomatic": 1,
+   "nested_blocks": 2,
+   "positional_args": 5,
+   "private_ids": 9,
+   "returns": 1
+  },
+  "src/keepfold/forget.py": {
+   "cognitive": 6,
+   "cyclomatic": 4,
+   "long_functions": 1,
+   "module_lines": 1580,
+   "nested_blocks": 3,
+   "positional_args": 3,
+   "private_ids": 11
+  },
+  "src/keepfold/gpu/__init__.py": {
+   "private_ids": 1
+  },
+  "src/keepfold/gpu/client.py": {
+   "private_ids": 12,
+   "returns": 1
+  },
+  "src/keepfold/gpu/detect.py": {
+   "private_ids": 1
+  },
+  "src/keepfold/gpu/pack.py": {
+   "private_ids": 1,
+   "returns": 1
+  },
+  "src/keepfold/gpu/worker.py": {
+   "private_ids": 4
+  },
+  "src/keepfold/graph.py": {
+   "cognitive": 2,
+   "cyclomatic": 1,
+   "private_ids": 5
+  },
+  "src/keepfold/harvest.py": {
+   "cognitive": 4,
+   "long_functions": 1,
+   "positional_args": 3,
+   "private_ids": 4
+  },
+  "src/keepfold/hermes_import.py": {
+   "nested_blocks": 2,
+   "positional_args": 1,
+   "private_ids": 1
+  },
+  "src/keepfold/home.py": {
+   "cognitive": 3,
+   "cyclomatic": 2,
+   "long_functions": 1,
+   "nested_blocks": 1,
+   "positional_args": 1,
+   "private_ids": 3
+  },
+  "src/keepfold/hot.py": {
+   "cognitive": 5,
+   "cyclomatic": 1,
+   "nested_blocks": 1,
+   "positional_args": 2,
+   "private_ids": 6,
+   "returns": 2
+  },
+  "src/keepfold/i18n.py": {
+   "private_ids": 2
+  },
+  "src/keepfold/implicit.py": {
+   "cognitive": 1,
+   "cyclomatic": 1,
+   "private_ids": 1,
+   "returns": 1
+  },
+  "src/keepfold/importers.py": {
+   "cognitive": 6,
+   "cyclomatic": 2,
+   "long_functions": 1,
+   "module_lines": 1288,
+   "positional_args": 2,
+   "private_ids": 5
+  },
+  "src/keepfold/index.py": {
+   "cognitive": 2,
+   "cyclomatic": 1,
+   "long_functions": 1,
+   "module_lines": 1494,
+   "positional_args": 2,
+   "private_ids": 5
+  },
+  "src/keepfold/index_admin.py": {
+   "private_ids": 2
+  },
+  "src/keepfold/index_cols.py": {
+   "private_ids": 4,
+   "returns": 1
+  },
+  "src/keepfold/index_ro.py": {
+   "private_ids": 1
+  },
+  "src/keepfold/index_store.py": {
+   "cognitive": 12,
+   "cyclomatic": 5,
+   "long_functions": 2,
+   "module_lines": 2454,
+   "nested_blocks": 3,
+   "positional_args": 3,
+   "private_ids": 18
+  },
+  "src/keepfold/intent.py": {
+   "private_ids": 2
+  },
+  "src/keepfold/learning_eval.py": {
+   "cognitive": 1,
+   "private_ids": 1
+  },
+  "src/keepfold/lesson_candidates.py": {
+   "cognitive": 2,
+   "positional_args": 2,
+   "private_ids": 2
+  },
+  "src/keepfold/lesson_health.py": {
+   "cognitive": 2,
+   "private_ids": 4
+  },
+  "src/keepfold/lessons.py": {
+   "private_ids": 3
+  },
+  "src/keepfold/levels.py": {
+   "cognitive": 6,
+   "cyclomatic": 3,
+   "long_functions": 1,
+   "module_lines": 1283,
+   "private_ids": 12
+  },
+  "src/keepfold/life_sources.py": {
+   "cognitive": 9,
+   "cyclomatic": 4
+  },
+  "src/keepfold/lint.py": {
+   "cognitive": 1,
+   "cyclomatic": 1,
+   "long_functions": 1,
+   "private_ids": 7
+  },
+  "src/keepfold/loanwords.py": {
+   "private_ids": 1
+  },
+  "src/keepfold/localllm.py": {
+   "cognitive": 4,
+   "cyclomatic": 2,
+   "private_ids": 4,
+   "returns": 1
+  },
+  "src/keepfold/logwriter.py": {
+   "cognitive": 1
+  },
+  "src/keepfold/loop_eval.py": {
+   "cognitive": 2,
+   "long_functions": 1,
+   "private_ids": 7
+  },
+  "src/keepfold/loops.py": {
+   "cognitive": 3,
+   "cyclomatic": 3,
+   "long_functions": 2,
+   "positional_args": 1,
+   "private_ids": 2
+  },
+  "src/keepfold/mcp_adapter.py": {
+   "cognitive": 1,
+   "private_ids": 3
+  },
+  "src/keepfold/mcp_proxy.py": {
+   "cognitive": 4,
+   "private_ids": 4,
+   "returns": 1
+  },
+  "src/keepfold/mcp_server.py": {
+   "cognitive": 8,
+   "cyclomatic": 3,
+   "long_functions": 2,
+   "module_lines": 2822,
+   "positional_args": 1,
+   "private_ids": 73,
+   "returns": 4
+  },
+  "src/keepfold/mcp_tools/add.py": {
+   "cognitive": 5,
+   "cyclomatic": 4,
+   "long_functions": 2,
+   "positional_args": 2,
+   "private_ids": 10
+  },
+  "src/keepfold/mcp_tools/log.py": {
+   "cognitive": 6,
+   "cyclomatic": 2,
+   "long_functions": 3,
+   "private_ids": 11
+  },
+  "src/keepfold/mcp_tools/patch.py": {
+   "cognitive": 2,
+   "cyclomatic": 2,
+   "long_functions": 2,
+   "positional_args": 5,
+   "private_ids": 27,
+   "returns": 1
+  },
+  "src/keepfold/mcp_tools/prime.py": {
+   "cognitive": 7,
+   "cyclomatic": 3,
+   "long_functions": 3,
+   "private_ids": 14
+  },
+  "src/keepfold/mcp_tools/read.py": {
+   "cognitive": 9,
+   "cyclomatic": 3,
+   "long_functions": 5,
+   "module_lines": 1606,
+   "positional_args": 5,
+   "private_ids": 45
+  },
+  "src/keepfold/mcp_tools/study.py": {
+   "cognitive": 4,
+   "cyclomatic": 3,
+   "long_functions": 4,
+   "positional_args": 2,
+   "private_ids": 6
+  },
+  "src/keepfold/mcp_tools/tidy.py": {
+   "cognitive": 2,
+   "positional_args": 1,
+   "private_ids": 13
+  },
+  "src/keepfold/mcp_tools/write.py": {
+   "positional_args": 1,
+   "private_ids": 1,
+   "returns": 1
+  },
+  "src/keepfold/mem_basicmem.py": {
+   "cognitive": 3,
+   "cyclomatic": 2,
+   "long_functions": 1,
+   "positional_args": 1,
+   "private_ids": 2
+  },
+  "src/keepfold/mem_cogx.py": {
+   "cognitive": 3,
+   "cyclomatic": 1,
+   "nested_blocks": 6,
+   "private_ids": 4
+  },
+  "src/keepfold/mem_langmem.py": {
+   "cognitive": 3,
+   "cyclomatic": 1,
+   "private_ids": 2
+  },
+  "src/keepfold/mem_letta.py": {
+   "cognitive": 2,
+   "cyclomatic": 2,
+   "long_functions": 1,
+   "nested_blocks": 1,
+   "positional_args": 1,
+   "private_ids": 2
+  },
+  "src/keepfold/mem_mem0.py": {
+   "cognitive": 3,
+   "cyclomatic": 2,
+   "long_functions": 1,
+   "positional_args": 1,
+   "private_ids": 3
+  },
+  "src/keepfold/mem_memobase.py": {
+   "cognitive": 2,
+   "cyclomatic": 1,
+   "long_functions": 1,
+   "private_ids": 2
+  },
+  "src/keepfold/mem_memos.py": {
+   "cognitive": 2,
+   "cyclomatic": 2,
+   "long_functions": 1,
+   "private_ids": 3
+  },
+  "src/keepfold/mem_mempalace.py": {
+   "cognitive": 7,
+   "cyclomatic": 4,
+   "long_functions": 1,
+   "nested_blocks": 1,
+   "private_ids": 1
+  },
+  "src/keepfold/mem_paste.py": {
+   "cognitive": 1,
+   "private_ids": 2
+  },
+  "src/keepfold/mem_redis.py": {
+   "cognitive": 1,
+   "cyclomatic": 1,
+   "private_ids": 3
+  },
+  "src/keepfold/mem_supermemory.py": {
+   "cognitive": 6,
+   "cyclomatic": 1,
+   "private_ids": 1,
+   "returns": 1
+  },
+  "src/keepfold/mem_zep.py": {
+   "cognitive": 3,
+   "private_ids": 1
+  },
+  "src/keepfold/memrec.py": {
+   "cognitive": 3,
+   "cyclomatic": 3,
+   "private_ids": 2,
+   "returns": 1
+  },
+  "src/keepfold/memwrite.py": {
+   "cognitive": 3,
+   "cyclomatic": 1,
+   "positional_args": 5,
+   "private_ids": 2
+  },
+  "src/keepfold/migrate.py": {
+   "cognitive": 3,
+   "cyclomatic": 1,
+   "private_ids": 1,
+   "returns": 1
+  },
+  "src/keepfold/migrations.py": {
+   "cognitive": 1,
+   "cyclomatic": 1,
+   "positional_args": 1,
+   "private_ids": 6
+  },
+  "src/keepfold/more_sources.py": {
+   "cognitive": 5,
+   "cyclomatic": 1,
+   "private_ids": 9
+  },
+  "src/keepfold/needs.py": {
+   "cognitive": 1,
+   "positional_args": 1,
+   "private_ids": 2,
+   "returns": 1
+  },
+  "src/keepfold/night/cards.py": {
+   "cognitive": 3,
+   "positional_args": 2,
+   "private_ids": 11
+  },
+  "src/keepfold/night/extract.py": {
+   "cognitive": 2,
+   "cyclomatic": 1,
+   "long_functions": 1,
+   "positional_args": 2,
+   "private_ids": 11
+  },
+  "src/keepfold/night/file.py": {
+   "cognitive": 1,
+   "private_ids": 13
+  },
+  "src/keepfold/night/health.py": {
+   "nested_blocks": 1,
+   "private_ids": 3
+  },
+  "src/keepfold/night/ledger.py": {
+   "cognitive": 2,
+   "cyclomatic": 1,
+   "positional_args": 1,
+   "private_ids": 8
+  },
+  "src/keepfold/night/letter.py": {
+   "cognitive": 1,
+   "positional_args": 1,
+   "private_ids": 18
+  },
+  "src/keepfold/night/lint.py": {
+   "private_ids": 1
+  },
+  "src/keepfold/night/nli.py": {
+   "cognitive": 4,
+   "cyclomatic": 2,
+   "long_functions": 1,
+   "nested_blocks": 2,
+   "positional_args": 2,
+   "private_ids": 16
+  },
+  "src/keepfold/night/passes.py": {
+   "private_ids": 12
+  },
+  "src/keepfold/night/proposals.py": {
+   "cognitive": 1,
+   "positional_args": 1,
+   "private_ids": 10,
+   "returns": 1
+  },
+  "src/keepfold/night/record.py": {
+   "cognitive": 2,
+   "nested_blocks": 1,
+   "positional_args": 2,
+   "private_ids": 4
+  },
+  "src/keepfold/nli_model.py": {
+   "private_ids": 6
+  },
+  "src/keepfold/origin.py": {
+   "private_ids": 4
+  },
+  "src/keepfold/packs.py": {
+   "positional_args": 1,
+   "private_ids": 2
+  },
+  "src/keepfold/page_history.py": {
+   "cognitive": 1,
+   "private_ids": 1
+  },
+  "src/keepfold/pids.py": {
+   "returns": 1
+  },
+  "src/keepfold/planner.py": {
+   "cognitive": 9,
+   "cyclomatic": 3,
+   "long_functions": 1,
+   "module_lines": 1422,
+   "positional_args": 1,
+   "private_ids": 15
+  },
+  "src/keepfold/pocket.py": {
+   "cognitive": 1,
+   "cyclomatic": 1,
+   "private_ids": 1
+  },
+  "src/keepfold/poison.py": {
+   "private_ids": 2
+  },
+  "src/keepfold/prefetch.py": {
+   "private_ids": 1
+  },
+  "src/keepfold/prime.py": {
+   "cognitive": 11,
+   "cyclomatic": 3,
+   "long_functions": 1,
+   "module_lines": 1657,
+   "positional_args": 8,
+   "private_ids": 62
+  },
+  "src/keepfold/prime_hook.py": {
+   "cognitive": 3,
+   "cyclomatic": 2,
+   "long_functions": 2,
+   "positional_args": 4,
+   "private_ids": 20,
+   "returns": 1
+  },
+  "src/keepfold/prime_specs.py": {
+   "private_ids": 1
+  },
+  "src/keepfold/profiles.py": {
+   "private_ids": 3
+  },
+  "src/keepfold/quarantine.py": {
+   "private_ids": 1
+  },
+  "src/keepfold/query.py": {
+   "cognitive": 2,
+   "private_ids": 5
+  },
+  "src/keepfold/receipts.py": {
+   "cognitive": 2,
+   "cyclomatic": 2,
+   "private_ids": 6
+  },
+  "src/keepfold/redteam.py": {
+   "long_functions": 2,
+   "nested_blocks": 1,
+   "private_ids": 2
+  },
+  "src/keepfold/reflect.py": {
+   "cognitive": 1,
+   "cyclomatic": 1,
+   "private_ids": 2
+  },
+  "src/keepfold/reldates.py": {
+   "cognitive": 1
+  },
+  "src/keepfold/relink.py": {
+   "cognitive": 3,
+   "cyclomatic": 1,
+   "long_functions": 1,
+   "private_ids": 1
+  },
+  "src/keepfold/render.py": {
+   "cognitive": 6,
+   "cyclomatic": 3,
+   "long_functions": 1,
+   "private_ids": 1,
+   "returns": 1
+  },
+  "src/keepfold/review.py": {
+   "cognitive": 12,
+   "cyclomatic": 6,
+   "long_functions": 2,
+   "module_lines": 1847,
+   "positional_args": 1,
+   "private_ids": 112
+  },
+  "src/keepfold/rollups.py": {
+   "cognitive": 5,
+   "cyclomatic": 1,
+   "positional_args": 2
+  },
+  "src/keepfold/safety_net.py": {
+   "cognitive": 4,
+   "cyclomatic": 1
+  },
+  "src/keepfold/seal.py": {
+   "cognitive": 2,
+   "cyclomatic": 1
+  },
+  "src/keepfold/seams.py": {
+   "private_ids": 2
+  },
+  "src/keepfold/secret_rules.py": {
+   "private_ids": 2
+  },
+  "src/keepfold/semantic.py": {
+   "cognitive": 8,
+   "cyclomatic": 3,
+   "long_functions": 5,
+   "module_lines": 3125,
+   "nested_blocks": 4,
+   "positional_args": 7,
+   "private_ids": 49,
+   "returns": 1
+  },
+  "src/keepfold/session.py": {
+   "cognitive": 3,
+   "cyclomatic": 1,
+   "long_functions": 2,
+   "module_lines": 1237,
+   "positional_args": 2,
+   "private_ids": 14,
+   "returns": 1
+  },
+  "src/keepfold/sources.py": {
+   "cognitive": 3,
+   "cyclomatic": 1,
+   "long_functions": 1,
+   "positional_args": 1,
+   "private_ids": 5
+  },
+  "src/keepfold/supersede.py": {
+   "cognitive": 1,
+   "positional_args": 1,
+   "private_ids": 1
+  },
+  "src/keepfold/syllabus.py": {
+   "cognitive": 2,
+   "private_ids": 1
+  },
+  "src/keepfold/sync_copies.py": {
+   "cognitive": 2,
+   "cyclomatic": 1,
+   "private_ids": 2,
+   "returns": 1
+  },
+  "src/keepfold/sync_resolve.py": {
+   "cognitive": 2,
+   "cyclomatic": 1,
+   "nested_blocks": 1,
+   "private_ids": 1,
+   "returns": 1
+  },
+  "src/keepfold/tags.py": {
+   "cognitive": 1,
+   "positional_args": 1,
+   "private_ids": 5
+  },
+  "src/keepfold/taint.py": {
+   "cognitive": 3,
+   "cyclomatic": 2,
+   "long_functions": 1,
+   "private_ids": 10
+  },
+  "src/keepfold/textnorm.py": {
+   "cognitive": 1,
+   "cyclomatic": 1,
+   "private_ids": 1
+  },
+  "src/keepfold/tombstone.py": {
+   "cognitive": 2,
+   "cyclomatic": 1,
+   "nested_blocks": 2,
+   "private_ids": 14
+  },
+  "src/keepfold/tonight.py": {
+   "cognitive": 1,
+   "cyclomatic": 1,
+   "long_functions": 1,
+   "private_ids": 7
+  },
+  "src/keepfold/tools5.py": {
+   "private_ids": 2
+  },
+  "src/keepfold/topics.py": {
+   "cognitive": 6,
+   "cyclomatic": 4,
+   "long_functions": 2,
+   "module_lines": 1264,
+   "positional_args": 4,
+   "private_ids": 12
+  },
+  "src/keepfold/translit.py": {
+   "cognitive": 1,
+   "private_ids": 2
+  },
+  "src/keepfold/undo.py": {
+   "cognitive": 3,
+   "cyclomatic": 1,
+   "positional_args": 2,
+   "private_ids": 19
+  },
+  "src/keepfold/update.py": {
+   "cognitive": 3,
+   "cyclomatic": 2,
+   "positional_args": 1,
+   "private_ids": 2
+  },
+  "src/keepfold/vault.py": {
+   "cognitive": 4,
+   "cyclomatic": 1,
+   "module_lines": 1319,
+   "nested_blocks": 2,
+   "positional_args": 1,
+   "private_ids": 15
+  },
+  "src/keepfold/vault_format.py": {
+   "private_ids": 7
+  },
+  "src/keepfold/vecmap.py": {
+   "cognitive": 1,
+   "nested_blocks": 1,
+   "private_ids": 4
+  },
+  "src/keepfold/verify_forgotten.py": {
+   "cognitive": 1,
+   "cyclomatic": 1,
+   "nested_blocks": 1,
+   "private_ids": 2
+  },
+  "src/keepfold/voice.py": {
+   "cognitive": 1,
+   "positional_args": 1
+  },
+  "src/keepfold/voice_memos.py": {
+   "cognitive": 1,
+   "cyclomatic": 2
+  },
+  "src/keepfold/watch.py": {
+   "cognitive": 2,
+   "nested_blocks": 2,
+   "private_ids": 1
+  },
+  "src/keepfold/webclean.py": {
+   "cognitive": 3,
+   "cyclomatic": 3,
+   "long_functions": 1,
+   "nested_blocks": 3,
+   "private_ids": 1
+  },
+  "src/keepfold/webclip.py": {
+   "cognitive": 1,
+   "cyclomatic": 2,
+   "long_functions": 1,
+   "private_ids": 1
+  },
+  "src/keepfold/webfetch.py": {
+   "cognitive": 3,
+   "cyclomatic": 3,
+   "private_ids": 3,
+   "returns": 1
+  },
+  "src/keepfold/webrobots.py": {
+   "cognitive": 1,
+   "cyclomatic": 1,
+   "private_ids": 1
+  },
+  "src/keepfold/where.py": {
+   "cognitive": 2,
+   "cyclomatic": 1
+  },
+  "src/keepfold/xray.py": {
+   "cognitive": 2,
+   "cyclomatic": 1,
+   "positional_args": 1,
+   "private_ids": 12
+  },
+  "src/keepfold/zotero.py": {
+   "cognitive": 1,
+   "cyclomatic": 1,
+   "private_ids": 1
+  }
+ }
+}
