@@ -103,7 +103,22 @@ class LazyRow(dict):
 _FTS_COLS = ("id", "kind", *index_cols.FTS_COLUMNS)
 _VIEW_COLS = ("rowid", *_FTS_COLS)
 
-TABLES = """
+def _derived_sql(s: str = "") -> str:
+    """`derived` and the view `fts` reads, under the suffix `s` ("_new": the tables of a folds
+    rebuild in batches, built beside the served ones)."""
+    return f"""CREATE TABLE derived{s}(
+  rowid INTEGER PRIMARY KEY,
+  title TEXT, aliases TEXT, headings TEXT, body TEXT, summary TEXT, hnames TEXT, hbody TEXT);
+CREATE VIEW fts_v{s}(rowid, id, kind, title, aliases, headings, body, hnames, hbody, summary) AS
+  SELECT p.rowid, p.id, p.kind,
+         coalesce(d.title, p.title), coalesce(d.aliases, p.aliases),
+         coalesce(d.headings, p.headings), coalesce(d.body, p.body),
+         d.hnames, d.hbody, coalesce(d.summary, p.summary)
+  FROM pages p LEFT JOIN derived{s} d ON d.rowid = p.rowid WHERE p.state = 0;
+"""
+
+
+TABLES = f"""
 CREATE TABLE meta(k TEXT PRIMARY KEY, v TEXT NOT NULL);
 CREATE TABLE pages(
   rowid INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, rel TEXT NOT NULL UNIQUE,
@@ -118,16 +133,7 @@ CREATE INDEX pages_flags ON pages(flags) WHERE flags <> 0;
 CREATE INDEX pages_mistake ON pages(kind) WHERE kind = 'mistake';
 CREATE INDEX pages_pscope ON pages(pscope) WHERE pscope IS NOT NULL;
 CREATE INDEX pages_stat ON pages(rel, id, mtime_ns, size, confirmed);
-CREATE TABLE derived(
-  rowid INTEGER PRIMARY KEY,
-  title TEXT, aliases TEXT, headings TEXT, body TEXT, summary TEXT, hnames TEXT, hbody TEXT);
-CREATE VIEW fts_v(rowid, id, kind, title, aliases, headings, body, hnames, hbody, summary) AS
-  SELECT p.rowid, p.id, p.kind,
-         coalesce(d.title, p.title), coalesce(d.aliases, p.aliases),
-         coalesce(d.headings, p.headings), coalesce(d.body, p.body),
-         d.hnames, d.hbody, coalesce(d.summary, p.summary)
-  FROM pages p LEFT JOIN derived d ON d.rowid = p.rowid WHERE p.state = 0;
-CREATE TABLE nodes(id TEXT PRIMARY KEY, kind TEXT, title TEXT);
+{_derived_sql()}CREATE TABLE nodes(id TEXT PRIMARY KEY, kind TEXT, title TEXT);
 CREATE TABLE edges(src TEXT, dst TEXT, type TEXT);
 CREATE INDEX edges_src ON edges(src);
 CREATE INDEX edges_dst ON edges(dst);
@@ -141,19 +147,26 @@ CREATE TABLE IF NOT EXISTS ment(key TEXT NOT NULL, src TEXT NOT NULL, PRIMARY KE
   WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS ment_src ON ment(src);
 """
-FTS_TABLES = f"""
-CREATE VIRTUAL TABLE fts USING fts5(id UNINDEXED, kind UNINDEXED, title, aliases, headings,
+def _fts_tables(s: str = "") -> str:
+    """The three search tables under the suffix `s` (`content=` always names the served view
+    `fts_v`, which a rebuild's new tables take over at the swap)."""
+    return f"""
+CREATE VIRTUAL TABLE fts{s} USING fts5(id UNINDEXED, kind UNINDEXED, title, aliases, headings,
   body, hnames, hbody, summary, content='fts_v', content_rowid='rowid',
   tokenize="{index_cols.FTS_TOKENIZE}");
-INSERT INTO fts(fts, rank) VALUES('secure-delete', 1);
-CREATE VIRTUAL TABLE phon USING fts5(id UNINDEXED, names, body, latin,
+INSERT INTO fts{s}(fts{s}, rank) VALUES('secure-delete', 1);
+CREATE VIRTUAL TABLE phon{s} USING fts5(id UNINDEXED, names, body, latin,
   content='', contentless_delete=1, tokenize="{index_cols.PHON_TOKENIZE}");
-INSERT INTO phon(phon, rank) VALUES('secure-delete', 1);
-CREATE VIRTUAL TABLE phw USING fts5(id UNINDEXED, words,
+INSERT INTO phon{s}(phon{s}, rank) VALUES('secure-delete', 1);
+CREATE VIRTUAL TABLE phw{s} USING fts5(id UNINDEXED, words,
   content='', contentless_delete=1, tokenize="{index_cols.PHW_TOKENIZE}");
-INSERT INTO phw(phw, rank) VALUES('secure-delete', 1);
+INSERT INTO phw{s}(phw{s}, rank) VALUES('secure-delete', 1);
 """
+
+
+FTS_TABLES = _fts_tables()
 DROP_FTS = "DROP TABLE IF EXISTS fts; DROP TABLE IF EXISTS phon; DROP TABLE IF EXISTS phw;"
+NEW = "_new"  # the suffix of the tables a folds rebuild in batches builds beside the served ones
 
 
 class _Clash(Exception):
@@ -371,6 +384,10 @@ class IndexStore:
         self._check_stop = threading.Event()  # ends a check that still waits its delay
         self._lost_text = False  # a page turned private since the last scrub
         self._rewrote = False  # a page was changed or dropped since the last WAL truncate
+        # R71 B9: a folds rebuild in batches is under way in the file (`_fold_begin`); `_fold_last`
+        # is the last rowid its new tables hold, read when a transaction begins (None: no rebuild)
+        self._fold_on = False
+        self._fold_last: int | None = None
         self._dirs = [(d, k) for k in Vault.KIND_DIRS for d in Vault.dirs(k)]
 
     # ---- the connection -------------------------------------------------------------
@@ -509,6 +526,7 @@ class IndexStore:
         self.scanned = None
         self._marks, self._memos = {}, {}
         self._p_id, self._p_stat, self._id_p = None, {}, {}
+        self._fold_on, self._fold_last = False, None
 
     def _create(self, db: sqlite3.Connection) -> bool:
         """The empty schema; False when another process made it first."""
@@ -524,7 +542,7 @@ class IndexStore:
                 ("format", str(FORMAT)), ("folds", self._folds_key()),
                 ("sqlite", sqlite3.sqlite_version), ("complete", "0"),
                 ("epoch", secrets.token_hex(8)), ("gen", "0"), ("gone_floor", "0"),
-                ("graph", "1")])
+                ("graph", "1"), ("folds_blocking", index_cols.FOLDS_BLOCKING)])
             db.execute("COMMIT")
         except BaseException:
             db.execute("ROLLBACK")
@@ -567,13 +585,22 @@ class IndexStore:
         if self._meta("sqlite") != sqlite3.sqlite_version:
             self.rebuild("fts")
         have, want = self._meta("folds"), self._folds_key()
-        if have == want:
+        if have and have.partition(":")[0] == want:  # current (an old stamp's ledger part: extra)
+            if have != want or self._meta("folds_next") is not None \
+                    or self._meta("folds_blocking") != index_cols.FOLDS_BLOCKING:
+                with self._tx():  # also: a half-built new set of a code that is gone is dropped
+                    self._set_meta("folds", want)
+                    self._set_meta("folds_blocking", index_cols.FOLDS_BLOCKING)
+                    self._fold_abort()
             return
-        if have and have.partition(":")[0] == want:  # an older stamp: only its ledger part is
-            with self._tx():  # extra
-                self._set_meta("folds", want)
-        else:
+        if self._fold_on:  # the batched rebuild runs (`sync` calls this at every start)
+            return
+        # a store without the stamp was made when "1" was the only value
+        if (self._meta("folds_blocking") or "1") != index_cols.FOLDS_BLOCKING or not have \
+                or self.count() <= lazy_above():
             self.rebuild("folds")
+        else:
+            self._fold_begin(want)
 
     def is_open(self) -> bool:
         return self._db is not None
@@ -638,23 +665,140 @@ class IndexStore:
                     self.db.execute("INSERT INTO fts(fts) VALUES('rebuild')")
                     self._set_meta("sqlite", sqlite3.sqlite_version)
                 return
-            with self._tx():  # the tables are recreated, so a tokenizer change lands too
-                for s in DROP_FTS.split("; "):
-                    self.db.execute(s.rstrip(";"))
-                for s in (x for x in FTS_TABLES.split(";\n") if x.strip()):
-                    self.db.execute(s)
-                last = 0
-                while rows := self.db.execute(
-                        "SELECT rowid, rel, kind, mtime_ns, size, confirmed, hash, id, fields, body"
-                        " FROM pages WHERE state = 0 AND rowid > ? ORDER BY rowid LIMIT ?",
-                        (last, BATCH)).fetchall():
-                    for r in rows:
-                        note = Note(Path(r[1]), r[2], r[7], json.loads(r[8]), r[9])
-                        self._put_page(r[1], r[2], r[3], r[4], note, OPEN, r[5], r[6],
-                                       reindex=True)
-                    last = rows[-1][0]
-                self._set_meta("folds", self._folds_key())
+            with self._tx():
+                self._fold_abort()  # a rebuild in batches is given up: this one makes all
+                self._rebuild_folds()
             self._reset_maps()
+
+    def _rebuild_folds(self) -> None:
+        """Every search table again from the stored raw text, in the caller's transaction (the
+        tables are recreated, so a tokenizer change lands too)."""
+        for s in DROP_FTS.split("; "):
+            self.db.execute(s.rstrip(";"))
+        for s in (x for x in FTS_TABLES.split(";\n") if x.strip()):
+            self.db.execute(s)
+        last = 0
+        while rows := self.db.execute(
+                "SELECT rowid, rel, kind, mtime_ns, size, confirmed, hash, id, fields, body"
+                " FROM pages WHERE state = 0 AND rowid > ? ORDER BY rowid LIMIT ?",
+                (last, BATCH)).fetchall():
+            for r in rows:
+                note = Note(Path(r[1]), r[2], r[7], json.loads(r[8]), r[9])
+                self._put_page(r[1], r[2], r[3], r[4], note, OPEN, r[5], r[6], reindex=True)
+            last = rows[-1][0]
+        self._set_meta("folds", self._folds_key())
+        self._set_meta("folds_blocking", index_cols.FOLDS_BLOCKING)
+
+    # ---- the folds rebuild in batches (R71 B9) ----------------------------------------
+    # Above `lazy_above()` pages a changed FOLDS stamp does not re-derive in one transaction (it
+    # blocked the first read for minutes at 1M and made a WAL the size of the search tables).
+    # `_fold_begin` makes the new tables (`*_new`) and `meta.folds_next` / `folds_last_rowid`;
+    # the scan thread's `_fold_step` fills them from `pages` BATCH rows per transaction, from the
+    # stamped rowid on (a kill resumes there); tool calls read the old tables meanwhile. A row at
+    # or before `folds_last_rowid` is written to both sets (`_folding`), a later one is taken
+    # when the walk reaches it. The walk's last batch finds no row and swaps the sets in, in the
+    # same transaction. shortcut: a store with no scan thread (a CLI call) keeps the old tables
+    # until a long-lived process finishes the walk.
+
+    def _fold_pos(self) -> int | None:
+        """The last rowid the new tables hold, None when no rebuild is under way."""
+        r = self.db.execute("SELECT v FROM meta WHERE k = 'folds_last_rowid'").fetchone()
+        if r is None:
+            self._fold_on = False
+            return None
+        return int(r[0])
+
+    def _fold_begin(self, want: str) -> None:
+        with self._tx():
+            if self._meta("folds_next") != want or "fts_new" not in {
+                    r[0] for r in self.db.execute("SELECT name FROM sqlite_master")}:
+                self._fold_abort()  # none, or another code's: start from rowid 0
+                stmts = _derived_sql(NEW) + _fts_tables(NEW)
+                for st in (x for x in stmts.split(";\n") if x.strip()):
+                    self.db.execute(st)
+                self._set_meta("folds_next", want)
+                self._set_meta("folds_last_rowid", "0")
+        self._fold_on = True
+
+    def _fold_abort(self) -> None:
+        """Drop the new tables and the rebuild's stamps (inside a transaction)."""
+        for t in ("fts", "phon", "phw", "derived"):
+            self.db.execute(f"DROP TABLE IF EXISTS {t}{NEW}")
+        self.db.execute(f"DROP VIEW IF EXISTS fts_v{NEW}")
+        self.db.execute("DELETE FROM meta WHERE k IN ('folds_next', 'folds_last_rowid')")
+        self._fold_on, self._fold_last = False, None
+
+    def _fold_batch(self) -> bool:
+        """BATCH rows of the walk in one transaction; True while rows may remain. The batch that
+        finds none swaps the new tables in. Another process may have done either: the position
+        is read under the write lock."""
+        with self.lock, self._tx():
+            last, c = self._fold_last, self.db
+            if last is None:
+                return False
+            rows = c.execute(
+                "SELECT rowid, rel, kind, id, fields, body FROM pages WHERE state = 0 AND rowid > ?"
+                " ORDER BY rowid LIMIT ?", (last, BATCH)).fetchall()
+            if not rows:
+                self._fold_swap()
+                return False
+            for rowid, rel, kind, id, fields, body in rows:
+                note = Note(Path(rel), kind, id, json.loads(fields), body)
+                d = index_cols.derive(note)
+                self._index_row(NEW, rowid, id, kind, body, d)
+                c.execute("DELETE FROM edges WHERE src = ?", (id,))  # as `rebuild` does: the
+                c.execute("DELETE FROM ment WHERE src = ?", (id,))  # graph fills them again
+                c.execute("INSERT OR REPLACE INTO nodes VALUES (?, ?, ?)", (id, kind, d.raw[0]))
+                if d.edges:
+                    c.executemany("INSERT INTO edges VALUES (?, ?, ?)",
+                                  [(id, t, key) for t, key in d.edges])
+            self._set_meta("folds_last_rowid", str(rows[-1][0]))
+            self._fold_last = rows[-1][0]
+            return True
+
+    def _fold_swap(self) -> None:
+        """Replace the served tables with the new ones (inside the last batch's transaction). A
+        new set that does not hold every open page (a process of another version wrote beside
+        it) is not trusted: the one-transaction rebuild makes the tables instead."""
+        c, want = self.db, self._meta("folds_next")
+        n = c.execute("SELECT count(*) FROM pages WHERE state = 0").fetchone()[0]
+        if any(c.execute(f"SELECT count(*) FROM {t}{NEW}_docsize").fetchone()[0] != n
+               for t in ("fts", "phon")):
+            log.warning("index store: the new search tables are short of pages, rebuilding")
+            self._fold_abort()
+            self._rebuild_folds()
+            return
+        # secure_delete off for the drops only: with it SQLite zeroes every page of the old tables
+        # through the WAL (the size of the search tables at 1M). They hold no text of a page that
+        # left the index meanwhile (each such row was deleted with secure_delete on), and the open
+        # pages' text is in `pages` anyway.
+        c.execute("PRAGMA secure_delete=OFF")
+        try:
+            c.execute("DROP VIEW fts_v")
+            c.execute(f"DROP VIEW fts_v{NEW}")
+            for t in ("fts", "phon", "phw", "derived"):
+                c.execute(f"DROP TABLE {t}")
+                c.execute(f"ALTER TABLE {t}{NEW} RENAME TO {t}")
+            c.execute(_derived_sql().split(";\n")[1])  # the view again, over the renamed table
+        finally:
+            c.execute("PRAGMA secure_delete=ON")
+        self._set_meta("folds", want)
+        self._set_meta("folds_blocking", index_cols.FOLDS_BLOCKING)
+        c.execute("DELETE FROM meta WHERE k IN ('folds_next', 'folds_last_rowid')")
+        self._fold_on, self._fold_last = False, None
+
+    def _fold_step(self, stop: threading.Event, budget: float) -> bool:
+        """The scan thread's share: batches until `budget` seconds pass or `stop` is set. The
+        lock is free between batches, so a tool call waits for one batch at most. True while
+        rows may remain."""
+        end = time.monotonic() + budget
+        while self._fold_on:
+            with self.lock:
+                if stop.is_set() or self._db is None or not self._fold_batch():
+                    return False
+            if time.monotonic() >= end:
+                return True
+        return False
 
     # ---- transactions and the two writers ---------------------------------------------
 
@@ -673,6 +817,7 @@ class IndexStore:
             self.db.execute("BEGIN IMMEDIATE")
             self._depth = 1
             gen0 = self.gen = int(self._meta("gen") or 0)  # read under the write lock
+            self._fold_last = self._fold_pos() if self._fold_on else None
             try:
                 yield
                 if self.gen != gen0:  # one write of it per transaction, not per page
@@ -735,20 +880,52 @@ class IndexStore:
         self.gen += 1
         return self.gen
 
+    def _folding(self, rowid: int) -> bool:
+        """Does the rebuild in batches already hold this row in its new tables? Then every write
+        of the row goes to both sets (rows after `_fold_last` are read from `pages` later)."""
+        return self._fold_last is not None and rowid <= self._fold_last
+
     def _unindex(self, rowid: int, id: str, state: int) -> None:
         """Take a page out of the search tables and the graph; `pages` still holds its old row."""
-        if state == OPEN:
-            old = self.db.execute(f"SELECT {', '.join(_VIEW_COLS)} FROM fts_v WHERE rowid = ?",
-                                  (rowid,)).fetchone()
-            if old is not None:
-                self.db.execute(
-                    f"INSERT INTO fts(fts, {', '.join(_VIEW_COLS)}) VALUES ('delete', "
-                    f"{', '.join('?' * len(_VIEW_COLS))})", old)
-        self.db.execute("DELETE FROM phon WHERE rowid = ?", (rowid,))
-        self.db.execute("DELETE FROM phw WHERE rowid = ?", (rowid,))
+        for sfx in ("", NEW) if self._folding(rowid) else ("",):
+            if state == OPEN:
+                old = self.db.execute(
+                    f"SELECT {', '.join(_VIEW_COLS)} FROM fts_v{sfx} WHERE rowid = ?",
+                    (rowid,)).fetchone()
+                if old is not None:
+                    self.db.execute(
+                        f"INSERT INTO fts{sfx}(fts{sfx}, {', '.join(_VIEW_COLS)}) VALUES "
+                        f"('delete', {', '.join('?' * len(_VIEW_COLS))})", old)
+            self.db.execute(f"DELETE FROM phon{sfx} WHERE rowid = ?", (rowid,))
+            self.db.execute(f"DELETE FROM phw{sfx} WHERE rowid = ?", (rowid,))
         self.db.execute("DELETE FROM nodes WHERE id = ?", (id,))
         self.db.execute("DELETE FROM edges WHERE src = ?", (id,))
         self.db.execute("DELETE FROM ment WHERE src = ?", (id,))
+
+    def _del_derived(self, rowid: int) -> None:
+        self.db.execute("DELETE FROM derived WHERE rowid = ?", (rowid,))
+        if self._folding(rowid):
+            self.db.execute("DELETE FROM derived_new WHERE rowid = ?", (rowid,))
+
+    def _index_row(self, sfx: str, rowid: int, id: str, kind: str, body: str, d: Derived) -> None:
+        """An open page's `derived`, `fts`, `phon` and `phw` rows in the tables under `sfx`."""
+        c = self.db
+        same = (d.raw[0], d.raw[1], d.raw[2], body, d.raw[3])
+        dc = d.cols
+        row = [None if a == b else a for a, b in zip((dc[0], dc[1], dc[2], dc[3], dc[6]),
+                                                     same, strict=True)]
+        row += [dc[4] or None, dc[5] or None]
+        if any(x is not None for x in row):
+            c.execute(f"INSERT INTO derived{sfx} VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (rowid, *row))
+        # what the view will serve for this row: `_unindex` deletes it back by those values
+        c.execute(f"INSERT INTO fts{sfx}({', '.join(_VIEW_COLS)}) VALUES "
+                  f"({', '.join('?' * len(_VIEW_COLS))})",
+                  (rowid, id, kind, *dc[:4], dc[4] or None, dc[5] or None, dc[6]))
+        c.execute(f"INSERT INTO phon{sfx}(rowid, id, names, body, latin) VALUES (?, ?, ?, ?, ?)",
+                  (rowid, id, *d.phon))
+        if d.words:
+            c.execute(f"INSERT INTO phw{sfx}(rowid, id, words) VALUES (?, ?, ?)",
+                      (rowid, id, d.words))
 
     def _put_page(self, rel: str, kind: str, mtime_ns: int, size: int, note: Note, state: int,
                   confirmed: int = 1, hash: bytes | None = None, derived: Derived | None = None,
@@ -804,28 +981,15 @@ class IndexStore:
                 sets = ", ".join(f"{x.strip()} = ?" for x in cols.split(","))
                 c.execute(f"UPDATE pages SET {sets} WHERE rowid = ?", (*vals, rowid))
             if old is not None:
-                c.execute("DELETE FROM derived WHERE rowid = ?", (rowid,))
+                self._del_derived(rowid)
             self._pend_files[rel] = (note.id, mtime_ns, size)
             self._pend_rid[rowid] = note.id
             if d is None:
                 self._pending[note.id] = (state, None)
                 return rowid
-            same = (d.raw[0], d.raw[1], d.raw[2], note.body, d.raw[3])
-            dc = d.cols
-            row = [None if a == b else a for a, b in zip((dc[0], dc[1], dc[2], dc[3], dc[6]),
-                                                         same, strict=True)]
-            row += [dc[4] or None, dc[5] or None]
-            if any(x is not None for x in row):
-                c.execute("INSERT INTO derived VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (rowid, *row))
-            # what the view will serve for this row: `_unindex` deletes it back by those values
-            c.execute(f"INSERT INTO fts({', '.join(_VIEW_COLS)}) VALUES "
-                      f"({', '.join('?' * len(_VIEW_COLS))})",
-                      (rowid, note.id, kind, *dc[:4], dc[4] or None, dc[5] or None, dc[6]))
-            c.execute("INSERT INTO phon(rowid, id, names, body, latin) VALUES (?, ?, ?, ?, ?)",
-                      (rowid, note.id, *d.phon))
-            if d.words:
-                c.execute("INSERT INTO phw(rowid, id, words) VALUES (?, ?, ?)",
-                          (rowid, note.id, d.words))
+            self._index_row("", rowid, note.id, kind, note.body, d)
+            if self._folding(rowid):
+                self._index_row(NEW, rowid, note.id, kind, note.body, d)
             c.execute("INSERT OR REPLACE INTO nodes VALUES (?, ?, ?)", (note.id, kind, d.raw[0]))
             if d.edges:
                 c.executemany("INSERT INTO edges VALUES (?, ?, ?)",
@@ -843,7 +1007,7 @@ class IndexStore:
                 return None
             self._rewrote = True
             self._unindex(*old)
-            self.db.execute("DELETE FROM derived WHERE rowid = ?", (old[0],))
+            self._del_derived(old[0])
             self.db.execute("DELETE FROM pages WHERE rowid = ?", (old[0],))
             gen = self._bump()
             self.db.execute("INSERT INTO gone VALUES (?, ?)", (old[1], gen))
@@ -1127,8 +1291,9 @@ class IndexStore:
         with self.lock:
             self._lost_text = self._rewrote = False
             with self._tx():
-                self.db.execute("INSERT INTO phon(phon) VALUES('optimize')")
-                self.db.execute("INSERT INTO phw(phw) VALUES('optimize')")
+                for sfx in ("", NEW) if self._fold_last is not None else ("",):
+                    self.db.execute(f"INSERT INTO phon{sfx}(phon{sfx}) VALUES('optimize')")
+                    self.db.execute(f"INSERT INTO phw{sfx}(phw{sfx}) VALUES('optimize')")
                 # the dropped ids too (a forgotten site's name is text): a view that was behind
                 # reads everything again, which is what a floor at the current gen asks for
                 self.db.execute("DELETE FROM gone")
@@ -1228,7 +1393,13 @@ class IndexStore:
                 self._idle_checkpoint()
             except Exception as e:  # noqa: BLE001  (a failed scan is tried again, never fatal)
                 log.warning("index store: background scan failed (%s)", type(e).__name__)
-            wait = max(min_s, SCAN_FLOOR_S, SCAN_IDLE_X * (time.monotonic() - t))
+            spent = time.monotonic() - t
+            try:  # a folds rebuild gets SCAN_IDLE_X times the scan's time, then the next scan
+                more = self._fold_step(stop, max(1.0, SCAN_IDLE_X * spent))
+            except Exception as e:  # noqa: BLE001  (tried again at the next step, never fatal)
+                more = False
+                log.warning("index store: folds rebuild step failed (%s)", type(e).__name__)
+            wait = max(min_s, SCAN_FLOOR_S, 0 if more else SCAN_IDLE_X * spent)
 
     def _unconfirmed(self, stop: threading.Event | None = None) -> set[str]:
         """The rels whose stat was taken in the racy window (their hash is yet to be checked),
