@@ -145,6 +145,14 @@ def clock() -> list:
     return off
 
 
+def _events_between_primes(log, ids: list[str], step: int) -> None:
+    """The events that land between two primes: a touch, a journal line."""
+    if step % 4 == 1 and ids:
+        log({"kind": "touch", "payload": {"ids": [ids[step % len(ids)]]}})
+    if step % 7 == 3:
+        log({"kind": "journal", "payload": {"text": f"idea {step}"}})
+
+
 def run(tmp: Path, pages: int, seed: int) -> dict:
     root = build(tmp, pages, seed)
     import numpy as np
@@ -172,10 +180,7 @@ def run(tmp: Path, pages: int, seed: int) -> dict:
     for step in range(30):
         if step == 20:
             off[0] = 1  # the day change
-        if step % 4 == 1 and ids:  # events between primes: a touch, a log, an add
-            log({"kind": "touch", "payload": {"ids": [ids[step % len(ids)]]}})
-        if step % 7 == 3:
-            log({"kind": "journal", "payload": {"text": f"idea {step}"}})
+        _events_between_primes(log, ids, step)
         prompt = PROMPTS[step % 10]
         t = time.perf_counter()
         ctx = c.keepfold_prime(prompt)["context"]

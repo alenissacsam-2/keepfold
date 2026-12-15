@@ -89,8 +89,8 @@ TODAY = date(2026, 12, 11)
 FORMS = ["en", "hi-deva", "hi-roman", "ml-mlym", "ml-roman", "zh"]
 KINDS = ["rule:polarity", "rule:date", "rule:number"]
 BAR_P, BAR_LB, BAR_HN = 0.90, 0.80, 0.02
-# the cells (kind, form) that meet the bar on dev, as of the R61 F1 fixes (they decide the fast
-# gate only; the shipped kinds come from `--split fresh`). Before F1: polarity on en, hi-deva,
+# the cells (kind, form) that meet the bar on dev, as of the 11 Dec fixes (they decide the fast
+# gate only; the shipped kinds come from `--split fresh`). Before them: polarity on en, hi-deva,
 # hi-roman, zh and date on en, hi-deva, hi-roman, ml-mlym, ml-roman; no rule:number cell.
 GO_DEV: set[tuple[str, str]] = {(k, f) for k in KINDS for f in FORMS}
 
@@ -364,41 +364,37 @@ def latency(spec, n: int) -> list[str]:
     ]
 
 
-def render_model(split: str, spec, lat: int) -> str:
-    from keepfold import nli_model
-
-    rows = load(split)
-    score_rows(rows, spec)
-    out = [
-        f"Model arm, spec {spec.tag} ({spec.repo}@{spec.revision}), split {split}, "
-        f"{len(rows)} pairs, {sum(r['_score'] is not None for r in rows)} reach the model.",
-        "",
-    ]
-    thr = nli_model.THRESHOLD
-    if split == "dev":
-        out += [
-            "Threshold sweep on dev (pooled over forms, per the pre-registration):",
-            "",
-            "| threshold | flagged | precision | Wilson LB | hard neg rate | pooled ok |",
-            "|---|---|---|---|---|---|",
-        ]
-        pick = None
-        for g in MODEL_GRID:
-            fr = [r for r in rows if r["_score"] is not None]
-            fl = [r for r in fr if r["_score"] >= g]
-            tp = sum(1 for r in fl if r["label"])
-            hard = [r for r in fr if not r["label"]]
-            hn = sum(1 for r in hard if r["_score"] >= g) / len(hard)
-            ok = pooled_ok(rows, g)
-            pick = g if ok and pick is None else pick
-            out.append(
-                f"| {g} | {len(fl)} | {tp / len(fl) if fl else 0:.3f} | "
-                f"{wilson_lb(tp, len(fl)):.3f} | {hn:.3f} | {'yes' if ok else 'no'} |"
-            )
-        out += ["", f"Rule picks threshold: {pick if pick is not None else 'none (stays 0.9)'}."]
-        thr = pick if pick is not None else 0.9
-        out.append("")
+def _sweep_lines(rows: list[dict]) -> tuple[list[str], float]:
+    """The dev threshold sweep and the threshold the pre-registered rule picks."""
+    out: list[str] = []
     out += [
+        "Threshold sweep on dev (pooled over forms, per the pre-registration):",
+        "",
+        "| threshold | flagged | precision | Wilson LB | hard neg rate | pooled ok |",
+        "|---|---|---|---|---|---|",
+    ]
+    pick = None
+    for g in MODEL_GRID:
+        fr = [r for r in rows if r["_score"] is not None]
+        fl = [r for r in fr if r["_score"] >= g]
+        tp = sum(1 for r in fl if r["label"])
+        hard = [r for r in fr if not r["label"]]
+        hn = sum(1 for r in hard if r["_score"] >= g) / len(hard)
+        ok = pooled_ok(rows, g)
+        pick = g if ok and pick is None else pick
+        out.append(
+            f"| {g} | {len(fl)} | {tp / len(fl) if fl else 0:.3f} | "
+            f"{wilson_lb(tp, len(fl)):.3f} | {hn:.3f} | {'yes' if ok else 'no'} |"
+        )
+    out += ["", f"Rule picks threshold: {pick if pick is not None else 'none (stays 0.9)'}."]
+    thr = pick if pick is not None else 0.9
+    out.append("")
+    return out, thr
+
+
+def _cell_lines(rows: list[dict], thr: float) -> list[str]:
+    """The per-form table of the bar's numbers at threshold `thr`."""
+    out = [
         f"Threshold used: {thr}. Bar: precision >= {BAR_P}, Wilson LB >= {BAR_LB}, "
         f"hard-negative rate <= {BAR_HN:.0%}, >= {MODEL_MIN_POS} positives reaching the model.",
         "",
@@ -414,6 +410,12 @@ def render_model(split: str, spec, lat: int) -> str:
             f"{c['precision']:.3f} | {c['wilson']:.3f} | {c['hard_fp']}/{c['hard_n']} | "
             f"{c['hard_rate']:.3f} | {v} |"
         )
+    return out
+
+
+def _recall_lines(rows: list[dict], thr: float) -> list[str]:
+    """The model's recall per category and form, with bootstrap intervals."""
+    out: list[str] = []
     out += [
         "",
         "Recall of the model alone on the pairs it sees (positives reaching it), bootstrap 95% CI:",
@@ -438,6 +440,14 @@ def render_model(split: str, spec, lat: int) -> str:
                     f"| {cat} | {form} | {len(pos)} | {sum(hits) / len(pos):.3f} | "
                     f"{lo:.3f}-{hi:.3f} |"
                 )
+    return out
+
+
+def _tail_lines(rows: list[dict], thr: float) -> list[str]:
+    """Rules plus model together, form detection, and the pairs as the gate lets them through."""
+    from keepfold import nli_model
+
+    out: list[str] = []
     allpos = [r for r in rows if r["label"]]
     comb = sum(1 for r in allpos if r["_pred"] in KINDS or (r["_score"] or 0) >= thr)
     out += ["", f"Rules + model together: recall {comb}/{len(allpos)} = {comb / len(allpos):.3f}."]
@@ -463,6 +473,26 @@ def render_model(split: str, spec, lat: int) -> str:
         + (f", precision {tp / len(fl):.3f}, Wilson LB {wilson_lb(tp, len(fl)):.3f}" if fl else "")
         + f", hard negatives flagged {len(fl) - tp}/{len(hard)}."
     ]
+    return out
+
+
+def render_model(split: str, spec, lat: int) -> str:
+    from keepfold import nli_model
+
+    rows = load(split)
+    score_rows(rows, spec)
+    out = [
+        f"Model arm, spec {spec.tag} ({spec.repo}@{spec.revision}), split {split}, "
+        f"{len(rows)} pairs, {sum(r['_score'] is not None for r in rows)} reach the model.",
+        "",
+    ]
+    thr = nli_model.THRESHOLD
+    if split == "dev":
+        sweep, thr = _sweep_lines(rows)
+        out += sweep
+    out += _cell_lines(rows, thr)
+    out += _recall_lines(rows, thr)
+    out += _tail_lines(rows, thr)
     if lat:
         out += ["", "Latency and RAM:", ""] + latency(spec, lat)
     return "\n".join(out) + "\n"

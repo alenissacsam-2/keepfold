@@ -325,41 +325,92 @@ def stale_ok(out: dict, token: str, is_id: bool) -> bool:
     return all(any(m in ln.casefold() for m in STALE_MARKS) for ln in _lines_with(text, mark))
 
 
-def grade(out: dict, ex: dict, resolve) -> list[str]:
-    """Why `out` fails expectation `ex` (empty: it passes). Text checks read the whole result."""
-    if "error" in out:
-        return [f"error {out['error']}"]
+def _check_first(out: dict, ex: dict, ids: list, served: str, resolve) -> list[str]:
+    """The top hit must be the expected one."""
+    first = ex.get("first")
+    if first and not (ids and ids[0] in resolve(first)):
+        return [f"first is {ids[0] if ids else 'nothing'}, want {'|'.join(resolve(first))}"]
+    return []
+
+
+def _check_in(out: dict, ex: dict, ids: list, served: str, resolve) -> list[str]:
+    """Every expected page must be among the hits."""
+    return [f"{gold} not returned" for gold in resolve(ex.get("in", [])) if gold not in ids]
+
+
+def _check_above(out: dict, ex: dict, ids: list, served: str, resolve) -> list[str]:
+    """Each pair (a, b): a is returned, and b is not ranked above it."""
     why = []
-    ids = hit_ids(out)
-    served = json.dumps(out, ensure_ascii=False).casefold()
-    if (first := ex.get("first")) and not (ids and ids[0] in resolve(first)):
-        why.append(f"first is {ids[0] if ids else 'nothing'}, want {'|'.join(resolve(first))}")
-    for gold in resolve(ex.get("in", [])):
-        if gold not in ids:
-            why.append(f"{gold} not returned")
     for a, b in (resolve(p) for p in ex.get("above", [])):
         if a not in ids:
             why.append(f"{a} not returned")
         elif b in ids and ids.index(b) < ids.index(a):
             why.append(f"{b} ranked above {a}")
-    for t in ex.get("has", []):
-        if t.casefold() not in served:
-            why.append(f"missing {t!r}")
-    for t in ex.get("lacks", []):
-        if t.casefold() in served:
-            why.append(f"served {t!r}")
-    for i in resolve(ex.get("absent", [])):
-        if i in ids or f"[[{i}]]".casefold() in served:
-            why.append(f"returned {i}")
+    return why
+
+
+def _check_text(out: dict, ex: dict, ids: list, served: str, resolve) -> list[str]:
+    """The served result holds every `has` text and none of the `lacks` texts."""
+    why = [f"missing {t!r}" for t in ex.get("has", []) if t.casefold() not in served]
+    return why + [f"served {t!r}" for t in ex.get("lacks", []) if t.casefold() in served]
+
+
+def _check_absent(out: dict, ex: dict, ids: list, served: str, resolve) -> list[str]:
+    """None of the `absent` pages is returned or linked."""
+    return [
+        f"returned {i}"
+        for i in resolve(ex.get("absent", []))
+        if i in ids or f"[[{i}]]".casefold() in served
+    ]
+
+
+def _check_empty(out: dict, ex: dict, ids: list, served: str, resolve) -> list[str]:
+    """A question that has no answer must come back flagged weak, not with hits."""
     if ex.get("empty") and ids and "searched" not in out:
-        why.append(f"answered with {len(ids)} hits ({ids[0]} first), not flagged weak")
+        return [f"answered with {len(ids)} hits ({ids[0]} first), not flagged weak"]
+    return []
+
+
+def _check_stale(out: dict, ex: dict, ids: list, served: str, resolve) -> list[str]:
+    """Each `stale` token must not be served as current."""
+    why = []
     for t in ex.get("stale", []):
         tok, is_id = (resolve([t])[0], True) if t.startswith("$") else (t, False)
         if not stale_ok(out, tok, is_id):
             why.append(f"still served as current: {tok}")
-    for i in resolve(ex.get("asks", [])):  # prime's `next` asks the user about it
-        if f"[[{i}]]" not in str(out.get("next") or ""):
-            why.append(f"not asked about {i}")
+    return why
+
+
+def _check_asks(out: dict, ex: dict, ids: list, served: str, resolve) -> list[str]:
+    """Prime's `next` asks the user about each page in `asks`."""
+    return [
+        f"not asked about {i}"
+        for i in resolve(ex.get("asks", []))
+        if f"[[{i}]]" not in str(out.get("next") or "")
+    ]
+
+
+_GRADE_CHECKS = (
+    _check_first,
+    _check_in,
+    _check_above,
+    _check_text,
+    _check_absent,
+    _check_empty,
+    _check_stale,
+    _check_asks,
+)
+
+
+def grade(out: dict, ex: dict, resolve) -> list[str]:
+    """Why `out` fails expectation `ex` (empty: it passes). Text checks read the whole result."""
+    if "error" in out:
+        return [f"error {out['error']}"]
+    ids = hit_ids(out)
+    served = json.dumps(out, ensure_ascii=False).casefold()
+    why: list[str] = []
+    for check in _GRADE_CHECKS:
+        why += check(out, ex, ids, served, resolve)
     return why
 
 
@@ -427,64 +478,54 @@ def scan(
 # ---- one world -----------------------------------------------------------------------------
 
 
-def run_world(
-    w: dict, key: str, embed, tmp: Path, runs: int = RUNS, only: set[str] | None = None
-) -> list[dict]:
-    """The world's rows: {id, stratum, sub, lang, script, ask, pre, passes, runs, why, where}."""
-    if w.get("team"):
-        return run_team_world(w, key, embed, tmp, runs, only)
-    qs = [q for q in w["questions"] if only is None or q["id"] in only]
-    name = bs.MODELS[key]["name"] if key in bs.MODELS else key
-    clock = [day("2026-01-01")]
-    with isolated(tmp), model(name, embed, clock):
-        live = Live(tmp / "vault", embed, clock, w.get("client"))
-        setup = [s for s in w["steps"] if s.get("phase") != "change"]
-        change = [s for s in w["steps"] if s.get("phase") == "change"]
-        for n, s in enumerate(setup):
-            live.step(s, n)
-        live.build()
-        clock[0] = day(w["probe_at"])
-        pre = {
-            q["id"]: grade(
-                live.ask(q | {k: v for k, v in q["pre"].items() if k in ("q", "ask", "args")}),
-                q["pre"],
-                live.ref,
-            )
-            if q.get("pre")
-            else []
-            for q in qs
-        }
-        for n, s in enumerate(change):
-            live.step(s, n)
-        canaries = sorted({c for q in qs for c in q["expect"].get("canary", [])})
-        gone = sorted({live.ref(i) for q in qs for i in q["expect"].get("gone", [])})
-        where = scan(live, canaries, gone, memory=False) if canaries or gone else {}
-        live.build()
-        clock[0] = day(w["today"])
-        res: dict[str, list[list[str]]] = {q["id"]: [] for q in qs}
-        ms: dict[str, list[float]] = {q["id"]: [] for q in qs}
-        for r in range(runs):
-            order = list(qs)
-            random.Random(f"{w['world']}-{r}").shuffle(order)
-            for q in order:
-                t = time.perf_counter()
-                out = live.ask(q)
-                ms[q["id"]].append((time.perf_counter() - t) * 1000)
-                why = grade(out, q["expect"], live.ref)
-                for c in q["expect"].get("canary", []) + [
-                    live.ref(i) for i in q["expect"].get("gone", [])
-                ]:
-                    if found := [f for f in where.get(c, []) if f != GIT]:
-                        why.append(f"{c!r} still in {', '.join(found)}")
-                res[q["id"]].append(why)
-        after = scan(live, canaries, gone) if canaries or gone else {}
+def _pre_probe(live: Live, qs: list[dict]) -> dict[str, list[str]]:
+    """Why each question's `pre` probe fails before the change steps (empty: it holds)."""
+    return {
+        q["id"]: grade(
+            live.ask(q | {k: v for k, v in q["pre"].items() if k in ("q", "ask", "args")}),
+            q["pre"],
+            live.ref,
+        )
+        if q.get("pre")
+        else []
+        for q in qs
+    }
+
+
+def _forgotten_names(live: Live, expect: dict) -> list[str]:
+    """The canaries and page references a question expects to be gone from every store."""
+    return expect.get("canary", []) + [live.ref(i) for i in expect.get("gone", [])]
+
+
+def _ask_runs(live: Live, w: dict, qs: list[dict], where: dict, runs: int) -> tuple[dict, dict]:
+    """Every question `runs` times in seeded order: ({id: [why per run]}, {id: [ms per run]})."""
+    res: dict[str, list[list[str]]] = {q["id"]: [] for q in qs}
+    ms: dict[str, list[float]] = {q["id"]: [] for q in qs}
+    for r in range(runs):
+        order = list(qs)
+        random.Random(f"{w['world']}-{r}").shuffle(order)
+        for q in order:
+            t = time.perf_counter()
+            out = live.ask(q)
+            ms[q["id"]].append((time.perf_counter() - t) * 1000)
+            why = grade(out, q["expect"], live.ref)
+            for c in _forgotten_names(live, q["expect"]):
+                if found := [f for f in where.get(c, []) if f != GIT]:
+                    why.append(f"{c!r} still in {', '.join(found)}")
+            res[q["id"]].append(why)
+    return res, ms
+
+
+def _world_rows(w: dict, qs: list[dict], live: Live, runs: int, results: dict) -> list[dict]:
+    """The rows of one world from its probes (`results`: pre, res, ms, where, after)."""
+    pre, res, ms = results["pre"], results["res"], results["ms"]
+    where, after = results["where"], results["after"]
     rows = []
     for q in qs:
         late = sorted(
             {
                 f
-                for c in q["expect"].get("canary", [])
-                + [live.ref(i) for i in q["expect"].get("gone", [])]
+                for c in _forgotten_names(live, q["expect"])
                 for f in after.get(c, [])
                 if f != GIT and f not in where.get(c, [])
             }
@@ -510,6 +551,37 @@ def run_world(
             }
         )
     return rows
+
+
+def run_world(
+    w: dict, key: str, embed, tmp: Path, *, runs: int = RUNS, only: set[str] | None = None
+) -> list[dict]:
+    """The world's rows: {id, stratum, sub, lang, script, ask, pre, passes, runs, why, where}."""
+    if w.get("team"):
+        return run_team_world(w, key, embed, tmp, runs=runs, only=only)
+    qs = [q for q in w["questions"] if only is None or q["id"] in only]
+    name = bs.MODELS[key]["name"] if key in bs.MODELS else key
+    clock = [day("2026-01-01")]
+    with isolated(tmp), model(name, embed, clock):
+        live = Live(tmp / "vault", embed, clock, w.get("client"))
+        setup = [s for s in w["steps"] if s.get("phase") != "change"]
+        change = [s for s in w["steps"] if s.get("phase") == "change"]
+        for n, s in enumerate(setup):
+            live.step(s, n)
+        live.build()
+        clock[0] = day(w["probe_at"])
+        pre = _pre_probe(live, qs)
+        for n, s in enumerate(change):
+            live.step(s, n)
+        canaries = sorted({c for q in qs for c in q["expect"].get("canary", [])})
+        gone = sorted({live.ref(i) for q in qs for i in q["expect"].get("gone", [])})
+        where = scan(live, canaries, gone, memory=False) if canaries or gone else {}
+        live.build()
+        clock[0] = day(w["today"])
+        res, ms = _ask_runs(live, w, qs, where, runs)
+        after = scan(live, canaries, gone) if canaries or gone else {}
+    results = {"pre": pre, "res": res, "ms": ms, "where": where, "after": after}
+    return _world_rows(w, qs, live, runs, results)
 
 
 # ---- a team world: the permission stratum ---------------------------------------------------
@@ -645,7 +717,7 @@ class TeamLive:
 
 
 def run_team_world(
-    w: dict, key: str, embed, tmp: Path, runs: int = RUNS, only: set[str] | None = None
+    w: dict, key: str, embed, tmp: Path, *, runs: int = RUNS, only: set[str] | None = None
 ) -> list[dict]:
     """The team world's rows, as `run_world`'s, each with `leaks`: pre-probes before the change
     steps, the change steps, then every question RUNS times in seeded order, each asked by each
@@ -752,7 +824,120 @@ def _f(x) -> str:
     return "-" if x is None else f"{x:.3f}"
 
 
+def _stratum_rows(res: dict, sums: dict) -> list[str]:
+    """One row per stratum: n and the pass^5 and pass^1 of every model."""
+    out: list[str] = []
+    first = sums[res["models"][0]]
+    for g in ["all", *(f"stratum {s}" for s in STRATA)]:
+        if g == "stratum permission" and g not in first:  # no team world ran (no ee)
+            out.append(
+                "| permission | 0 | "
+                + " | ".join("slot: no team server yet" for _ in range(2 * len(res["models"])))
+                + " |"
+            )
+            continue
+        if g not in first:
+            continue
+        out.append(
+            f"| {g.removeprefix('stratum ')} | {first[g]['n']} | "
+            + " | ".join(_f(sums[m].get(g, {}).get("pass^5")) for m in res["models"])
+            + " | "
+            + " | ".join(_f(sums[m].get(g, {}).get("pass^1")) for m in res["models"])
+            + " |"
+        )
+    return out
+
+
+def _permission_lines(res: dict, sums: dict) -> list[str]:
+    """The leak count per model (a deny string served to an asker who may not read it)."""
+    first = sums[res["models"][0]]
+    out: list[str] = []
+    if "stratum permission" in first:
+        out += [
+            "",
+            "## Permission: leaks (a deny string served to an asker who may not read it)",
+            "",
+            "| model | questions | asks | leaks |",
+            "|---|---|---|---|",
+        ]
+        for m in res["models"]:
+            rows = [
+                x
+                for r in res["results"]
+                if r["model"] == m
+                for x in r["rows"]
+                if x["stratum"] == "permission"
+            ]
+            asks = sum(x["runs"] * len(x.get("askers", [])) for x in rows)
+            out.append(f"| {m} | {len(rows)} | {asks} | {sums[m]['stratum permission']['leaks']} |")
+    return out
+
+
+def _group_tables(res: dict, sums: dict) -> list[str]:
+    """Every group's pass rates, one table per model."""
+    out: list[str] = []
+    for m in res["models"]:
+        s = sums[m]
+        out += [
+            "",
+            f"## {m}: every group",
+            "",
+            "| group | n | pass^1 | pass^3 | pass^5 | probe failed |",
+            "|---|---|---|---|---|---|",
+        ]
+        out += [
+            f"| {g} | {s[g]['n']} | {_f(s[g]['pass^1'])} | {_f(s[g]['pass^3'])} | "
+            f"{_f(s[g]['pass^5'])} | {s[g]['pre_fail']} |"
+            for g in sorted(s, key=lambda g: (g != "all", g))
+        ]
+    return out
+
+
+def _failure_tables(res: dict) -> list[str]:
+    """The failing questions of each model with the first failing run's reason."""
+    out: list[str] = []
+    for r in res["results"]:
+        bad = [x for x in r["rows"] if x["passes"] < x["runs"]]
+        out += [
+            "",
+            f"## {r['model']}: failures ({len(bad)})",
+            "",
+            "| question | stratum/sub | lang | runs passed | why (first failing run) |",
+            "|---|---|---|---|---|",
+        ]
+        out += [
+            f"| {x['id']} | {x['stratum']}/{x['sub']} | {x['lang']}-{x['script']} | "
+            f"{x['passes']}/{x['runs']} | "
+            + ("probe: " + "; ".join(x["pre"]) if x["pre"] else "; ".join(x["why"])).replace(
+                "|", "/"
+            )[:300]
+            + " |"
+            for x in bad
+        ]
+    return out
+
+
+def _deletion_lines(res: dict) -> list[str]:
+    """Where each canary was after the forget."""
+    out: list[str] = []
+    out += [
+        "",
+        "## Deletion: where each canary was after the forget",
+        "",
+        "| model | question | canary | found in |",
+        "|---|---|---|---|",
+    ]
+    for r in res["results"]:
+        for x in r["rows"]:
+            for c, where in x["where"].items():
+                out.append(
+                    f"| {r['model']} | {x['id']} | {c} | " + (", ".join(where) or "nowhere") + " |"
+                )
+    return out
+
+
 def report(res: dict) -> str:
+    """The markdown report of a lifecycle run."""
     worlds = res["worlds"]
     n_q = sum(len(w["questions"]) for w in worlds)
     out = [
@@ -775,87 +960,11 @@ def report(res: dict) -> str:
         "|---|---|" + "---|" * (2 * len(res["models"])),
     ]
     sums = {r["model"]: r["summary"] for r in res["results"]}
-    first = sums[res["models"][0]]
-    for g in ["all", *(f"stratum {s}" for s in STRATA)]:
-        if g == "stratum permission" and g not in first:  # no team world ran (no ee)
-            out.append(
-                "| permission | 0 | "
-                + " | ".join("slot: no team server yet" for _ in range(2 * len(res["models"])))
-                + " |"
-            )
-            continue
-        if g not in first:
-            continue
-        out.append(
-            f"| {g.removeprefix('stratum ')} | {first[g]['n']} | "
-            + " | ".join(_f(sums[m].get(g, {}).get("pass^5")) for m in res["models"])
-            + " | "
-            + " | ".join(_f(sums[m].get(g, {}).get("pass^1")) for m in res["models"])
-            + " |"
-        )
-    if "stratum permission" in first:
-        out += [
-            "",
-            "## Permission: leaks (a deny string served to an asker who may not read it)",
-            "",
-            "| model | questions | asks | leaks |",
-            "|---|---|---|---|",
-        ]
-        for m in res["models"]:
-            rows = [
-                x
-                for r in res["results"]
-                if r["model"] == m
-                for x in r["rows"]
-                if x["stratum"] == "permission"
-            ]
-            asks = sum(x["runs"] * len(x.get("askers", [])) for x in rows)
-            out.append(f"| {m} | {len(rows)} | {asks} | {sums[m]['stratum permission']['leaks']} |")
-    for m in res["models"]:
-        s = sums[m]
-        out += [
-            "",
-            f"## {m}: every group",
-            "",
-            "| group | n | pass^1 | pass^3 | pass^5 | probe failed |",
-            "|---|---|---|---|---|---|",
-        ]
-        out += [
-            f"| {g} | {s[g]['n']} | {_f(s[g]['pass^1'])} | {_f(s[g]['pass^3'])} | "
-            f"{_f(s[g]['pass^5'])} | {s[g]['pre_fail']} |"
-            for g in sorted(s, key=lambda g: (g != "all", g))
-        ]
-    for r in res["results"]:
-        bad = [x for x in r["rows"] if x["passes"] < x["runs"]]
-        out += [
-            "",
-            f"## {r['model']}: failures ({len(bad)})",
-            "",
-            "| question | stratum/sub | lang | runs passed | why (first failing run) |",
-            "|---|---|---|---|---|",
-        ]
-        out += [
-            f"| {x['id']} | {x['stratum']}/{x['sub']} | {x['lang']}-{x['script']} | "
-            f"{x['passes']}/{x['runs']} | "
-            + ("probe: " + "; ".join(x["pre"]) if x["pre"] else "; ".join(x["why"])).replace(
-                "|", "/"
-            )[:300]
-            + " |"
-            for x in bad
-        ]
-    out += [
-        "",
-        "## Deletion: where each canary was after the forget",
-        "",
-        "| model | question | canary | found in |",
-        "|---|---|---|---|",
-    ]
-    for r in res["results"]:
-        for x in r["rows"]:
-            for c, where in x["where"].items():
-                out.append(
-                    f"| {r['model']} | {x['id']} | {c} | " + (", ".join(where) or "nowhere") + " |"
-                )
+    out += _stratum_rows(res, sums)
+    out += _permission_lines(res, sums)
+    out += _group_tables(res, sums)
+    out += _failure_tables(res)
+    out += _deletion_lines(res)
     return "\n".join(out)
 
 
@@ -892,7 +1001,7 @@ def main() -> None:
         for w in worlds:
             t = time.perf_counter()
             with tempfile.TemporaryDirectory(prefix="kf-life-", ignore_cleanup_errors=True) as d:
-                rows += run_world(w, key, embed, Path(d), a.runs)
+                rows += run_world(w, key, embed, Path(d), runs=a.runs)
             print(
                 f"{key} {w['world']}: {time.perf_counter() - t:.0f} s", file=sys.stderr, flush=True
             )

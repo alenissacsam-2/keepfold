@@ -385,7 +385,8 @@ def commit() -> str:
         return "unknown"
 
 
-def main() -> None:
+def _parse_args() -> argparse.Namespace:
+    """The command line."""
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--data", type=Path, required=True)
     ap.add_argument("--models", default="bm25,bge-small,gemma2")
@@ -398,12 +399,11 @@ def main() -> None:
         default="all",
         help="the 30 no-answer `_abs` questions: with the rest, only them, or none",
     )
-    a = ap.parse_args()
-    types = [t for t in a.types.split(",") if t]
-    with a.data.open(encoding="utf-8") as f:
-        every = json.load(f)
-    qs = sample(every, a.limit, a.seed, types, a.abs)
-    del every
+    return ap.parse_args()
+
+
+def _run_questions(a: argparse.Namespace, qs: list[dict]):
+    """Every question through every model on fresh vaults: (rows, models, seconds in total)."""
     rows: list[dict] = []
     with tempfile.TemporaryDirectory(prefix="keepfold-lme-", ignore_cleanup_errors=True) as tmp:
         # never the real home: no ~/.keepfold read or written, no Hugging Face token
@@ -431,13 +431,18 @@ def main() -> None:
                 file=sys.stderr,
                 flush=True,
             )
-    total = time.perf_counter() - t0
+    return rows, models, time.perf_counter() - t0
+
+
+def _result(a: argparse.Namespace, qs: list[dict], run: tuple, types: list[str]) -> dict:
+    """The raw result of a run: settings, counts, cache and timing figures, every row."""
+    rows, models, total = run
     by_id = {q["question_id"]: q for q in qs}
     counts: dict[str, int] = {}
     for r in rows:
         for k, v in r["counts"].items():
             counts[k] = counts.get(k, 0) + v
-    res = {
+    return {
         "when": f"{datetime.now():%Y-%m-%d %H:%M}",
         "note": NOTE,
         "commit": commit(),
@@ -475,6 +480,16 @@ def main() -> None:
         ],
         "rows": rows,
     }
+
+
+def main() -> None:
+    a = _parse_args()
+    types = [t for t in a.types.split(",") if t]
+    with a.data.open(encoding="utf-8") as f:
+        every = json.load(f)
+    qs = sample(every, a.limit, a.seed, types, a.abs)
+    del every
+    res = _result(a, qs, _run_questions(a, qs), types)
     RESULTS.mkdir(parents=True, exist_ok=True)
     raw = RESULTS / f"longmemeval-{datetime.now():%Y%m%d-%H%M%S}.json"
     raw.write_text(json.dumps(res), encoding="utf-8")
