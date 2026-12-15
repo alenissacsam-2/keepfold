@@ -142,6 +142,12 @@ def _now(http) -> datetime:
     return http_now(http, _utcnow)
 
 
+def _untouched(root: dict, last_sweep: int, cut: int) -> bool:
+    """Is this root, in the window, untouched since the last sweep (no reply or edit after `cut`)?
+    `last_sweep` 0 means no sweep yet: every root counts."""
+    return bool(last_sweep) and max(root["us"], root["latest"], root["edited"]) <= cut
+
+
 def _micro(t: datetime) -> int:
     return int(t.timestamp() * 1_000_000)
 
@@ -581,12 +587,12 @@ class Slack:
         try:
             while i < len(roots) and len(out) < PER:
                 r = roots[i]
-                if d and max(r["us"], r["latest"], r["edited"]) <= cut:
+                if _untouched(r, d, cut):
                     i += 1  # in the window but not touched since the last sweep
                     continue
                 if self._used >= limit - 1:
                     raise Stop("budget")
-                msgs = self._fetch(http, chan, r["ts"]) if r["n"] else [r["m"]]
+                msgs = self._root_messages(http, chan, r)
                 i += 1
                 if (ch := self._root_change(chan, msgs)) is not None:
                     out.append(ch)
@@ -596,6 +602,10 @@ class Slack:
             if not out and i == k0:
                 raise
         return i
+
+    def _root_messages(self, http, chan: str, r: dict) -> list:
+        """A thread's messages: fetched when it has replies, else just its root."""
+        return self._fetch(http, chan, r["ts"]) if r["n"] else [r["m"]]
 
     def _root_change(self, chan: str, msgs: list) -> conn.Change | None:
         """The change for one thread's messages (kept for `text`), or None when it is not one."""
