@@ -147,7 +147,7 @@ def test_screenshots(tmp_path, url):
         "home-morning-pickup": (rich(), letter + pickup, [until("!!document.querySelector('#b-pickup')"), until("!!document.querySelector('#b-morning')"), wait(400)], None),
         "home-get-started": (rich(**start), "", [until("!!document.querySelector('#b-start')"), wait(300)], None),
         "home-date-form": (rich(), "", [until(HOME), click("#date-open"), until("!!document.querySelector('#date-what')"), wait(300)], "#b-exams"),
-        "home-settle-form": (rich(), "", [until(HOME), click("button[aria-label='Add date for Mock round']"), until("!!document.querySelector('form.date-form input')"), wait(300)], "#b-exams"),
+        "home-settle-form": (rich(), "", [until(HOME), click("button[aria-label='Add date: Mock round']"), until("!!document.querySelector('form.date-form input')"), wait(300)], "#b-exams"),
         "home-first-run": (rich(next_up=[], exams=[], loops=[], follow_ups=[], first_run=True), "", [until("!!document.querySelector('#first-run')"), wait(300)], None),
         "home-empty": (home_data(first_run=False, edition="student", studies=True, pages=[], clusters=[], graph={"nodes": [], "links": []}, brain={"nodes": {"ids": []}}, signals={}, help={}), "", [until(HOME), wait(300)], None),
         "home-empty-boards": (home_data(first_run=False, edition="student", studies=True, pages=[], clusters=[], graph={"nodes": [], "links": []}, brain={"nodes": {"ids": []}}, signals={}, help={}), "", [until(HOME), wait(300)], "#home-row-a"),
@@ -543,24 +543,24 @@ def test_settle_rows_post_the_outcome_open_a_date_form_that_esc_closes_and_say_s
         until(HOME), E("setv", SETV + " window.__setv = setv; 1"),
         E("rows", f"[...document.querySelectorAll('{EXAMS} .settle')].map((r) => [r.querySelector('.brow-ttl').textContent, r.querySelector('.brow-sub').textContent, [...r.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))])"),
         E("sub", f"document.querySelector('{EXAMS} h3').textContent"),
-        click("button[aria-label='Mark Old test passed']"), U("saved", f"({TOAST}) === 'Saved: Old test passed.'"),
+        click("button[aria-label='Passed: Old test']"), U("saved", f"({TOAST}) === 'Saved: Old test passed.'"),
         # no date: an inline date form, labelled, Esc closes it and the focus goes back to its button
-        click("button[aria-label='Add date for Mock round']"), U("form", "!!document.querySelector('form.date-form input[type=date]')"),
+        click("button[aria-label='Add date: Mock round']"), U("form", "!!document.querySelector('form.date-form input[type=date]')"),
         E("form", f"(() => {{ const i = document.querySelector('form.date-form input'); return [{FORM_FOCUS}.startsWith('settle-'), document.querySelector('label[for=' + i.id + ']').textContent, i.min, document.querySelector('form.date-form button').getAttribute('aria-label')]; }})()"),
         key("Escape", "Escape", 27), E("esc", "[!document.querySelector('form.date-form'), document.activeElement.getAttribute('aria-label')]"),
-        click("button[aria-label='Add date for Mock round']"), U("form2", "!!document.querySelector('form.date-form input')"),
+        click("button[aria-label='Add date: Mock round']"), U("form2", "!!document.querySelector('form.date-form input')"),
         click("form.date-form button[type=submit]"), U("pick", f"({TOAST}) === 'Pick a date.'"),
         E("fill", "window.__setv('form.date-form input', '2026-12-20'); document.querySelector('form.date-form').requestSubmit(); 1"), U("said", f"({TOAST}) === 'Saved: Mock round on 20 Dec.'"),
         # a plan past its deadline asks for a new one, not before today
-        click("button[aria-label='Set a new deadline for Sprint']"), U("form3", "!!document.querySelector('form.date-form input')"),
+        click("button[aria-label='New deadline: Sprint']"), U("form3", "!!document.querySelector('form.date-form input')"),
         E("plan", "(() => { const i = document.querySelector('form.date-form input'); return [document.querySelector('label[for=' + i.id + ']').textContent, i.min, document.querySelector('form.date-form button').getAttribute('aria-label')]; })()"),
         E("bodies", BODIES),
     ], init=app())
     v = out["by"]
-    assert v["rows"] == [["Old test", "date passed, 10 Dec", ["Mark Old test taken", "Mark Old test passed", "Mark Old test failed", "Mark Old test as not sure"]],
-                         ["Mock round", "no date", ["Add date for Mock round"]], ["Sprint", "plan past its deadline, 1 Dec", ["Mark Sprint done", "Set a new deadline for Sprint"]]]
+    assert v["rows"] == [["Old test", "date passed, 10 Dec", ["Taken: Old test", "Passed: Old test", "Failed: Old test", "Not sure: Old test"]],
+                         ["Mock round", "no date", ["Add date: Mock round"]], ["Sprint", "plan past its deadline, 1 Dec", ["Done: Sprint", "New deadline: Sprint"]]]
     assert v["sub"] == "Needs a date or a result"
-    assert v["form"] == [True, "Date", "", "Save the date for Mock round"] and v["esc"] == [True, "Add date for Mock round"]
+    assert v["form"] == [True, "Date", "", "Save the date for Mock round"] and v["esc"] == [True, "Add date: Mock round"]
     assert v["plan"] == ["New deadline", TODAY, "Save the deadline for Sprint"]
     assert v["bodies"] == [["settle", {"id": "assess/old", "outcome": "pass"}], ["settle", {"id": "assess/nodate", "date": "2026-12-20"}]]
     clean(out)
@@ -989,7 +989,7 @@ def test_a_board_that_moves_to_the_other_row_keeps_the_text_in_its_open_forms(tm
         until(HOME), E("setv", SETV + " window.__setv = setv; 1"), E("row", "document.querySelector('#b-exams').parentElement.id"),
         click("#date-open"), U("form", "!!document.querySelector('#date-what')"),
         E("type", "window.__setv('#date-what', 'Physics viva'); window.__setv('#date-when', '2026-12-22'); window.__setv('#date-kind', 'deadline', 'change'); window.__old = document.querySelector('#b-exams'); 1"),
-        click("button[aria-label='Add date for Mock round']"), U("sform", "!!document.querySelector('form.date-form input[id^=settle-]')"),
+        click("button[aria-label='Add date: Mock round']"), U("sform", "!!document.querySelector('form.date-form input[id^=settle-]')"),
         E("type2", "window.__setv('form.date-form input[id^=settle-]', '2026-12-29'); 1"),
         E("flip", f"window.__stub['/api/home/version'] = {{ v: 'v2', private: false, update: null }}; window.__stub['/api/home/delta'] = {delta}; 1"),
         U("moved", "document.querySelector('#b-exams') && document.querySelector('#b-exams').parentElement.id === 'home-row-b'", 9000),

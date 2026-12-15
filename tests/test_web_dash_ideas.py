@@ -310,7 +310,7 @@ def test_each_assessment_outcome_is_a_glyph_and_a_word_and_the_mistake_stats_and
 def test_settle_posts_the_same_body_as_home_live_and_the_snapshot_has_no_settle_buttons(tmp_path, url):
     out = run(tmp_path, url, [
         *STUDY, E("setv", SETV + " window.__setv = setv; 1"), E("row", "[document.querySelector('#st-coming .settle .brow-ttl').textContent, document.querySelector('#st-coming .settle .brow-sub').textContent]"),
-        click("#st-coming button[aria-label='Mark Old test passed']"), until(f"({TOAST}) === 'Saved: Old test passed.'"), E("bodies", BODIES),
+        click("#st-coming button[aria-label='Passed: Old test']"), until(f"({TOAST}) === 'Saved: Old test passed.'"), E("bodies", BODIES),
     ], init=app())
     assert out["by"]["row"] == ["Old test", "date passed, 10 Dec"] and out["by"]["bodies"] == [["settle", {"id": "assess/old", "outcome": "pass"}]]
     clean(out)
