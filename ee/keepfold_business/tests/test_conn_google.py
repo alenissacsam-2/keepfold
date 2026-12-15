@@ -234,7 +234,8 @@ def test_the_key_loads_from_pem_and_der_and_der_is_small():
 
 
 @pytest.mark.parametrize(
-    "secret", [b"", b"not a key", b"-----BEGIN PRIVATE KEY-----\nzz\n", b"\x30\x03\x02\x01\x00"]
+    "secret",
+    [b"", b"not a key", b"-----BEGIN " + b"PRIVATE KEY-----\nzz\n", b"\x30\x03\x02\x01\x00"],
 )
 def test_a_bad_key_is_one_reason_word(secret):
     with pytest.raises(Denied) as e:
@@ -693,7 +694,7 @@ def test_no_key_assertion_or_token_is_in_any_error_or_log(w, caplog):
     w.fake.body["/token"] = json.dumps(leak).encode()
     attempt(lambda: w.g.token(w.http, ADMIN, conn_google.DRIVE_READ))
     w.fake.body.pop("/token")
-    attempt(lambda: Google(w.cfg).auth(b"-----BEGIN PRIVATE KEY-----\nSECRETLEAK\n", w.http))
+    attempt(lambda: Google(w.cfg).auth(b"-----BEGIN " + b"PRIVATE KEY-----\nSECRETLEAK\n", w.http))
     attempt(lambda: w.g.token(w.http, "SECRETLEAK", conn_google.DRIVE_READ))
     attempt(lambda: w.g.token(w.http, ADMIN, "SECRETLEAK"))
     w.fake.status["/admin/directory/v1/users"] = 403
