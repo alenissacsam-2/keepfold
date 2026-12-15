@@ -40,7 +40,7 @@ from typing import Any, Literal, NamedTuple
 
 from ruamel.yaml.comments import CommentedMap
 
-from keepfold import hot, index_cols, index_parse, seams, vault_format
+from keepfold import callgate, hot, index_cols, index_parse, seams, vault_format
 from keepfold import vault as vault_mod
 from keepfold.index_cols import Derived, plain
 from keepfold.vault import ID_RE, PRIVATE_BROWSE_DIR, Note, Vault, is_private
@@ -425,6 +425,8 @@ class IndexStore:
         self._rid: dict[int, str] | None = None
         self._pend_rid: dict[int, str | None] = {}
         self._memos: dict[str, tuple[int, Any]] = {}
+        # name -> (gen read as of, epoch, id -> value): `folded`'s per-page results
+        self._folds: dict[str, tuple[int, str, dict[str, Any]]] = {}
         self._depth = 0
         self._dirty: set[Path] = set()
         # (monotonic time, the server's scan mark) of the last full stat scan a server's view of
@@ -893,6 +895,7 @@ class IndexStore:
                     return False
             if time.monotonic() >= end:
                 return True
+            callgate.yield_now()  # the lock is free: a call that runs gets the GIL
         return False
 
     # ---- transactions and the two writers ---------------------------------------------
@@ -1184,21 +1187,22 @@ class IndexStore:
                                 (id,)).fetchone()
         return r[0] if r else ""
 
-    def iter_bodies(self, kinds: Iterable[str] | None = None):
+    def iter_bodies(self, kinds: Iterable[str] | None = None, titles: bool = False):
         """(id, body) of the open pages (of `kinds`; None: all) in rowid order, BATCH at a time,
         so a pass over every page holds one batch of text, never all of it. The lock is taken per
-        batch, not across the pass: a page changed meanwhile is read as of its batch."""
+        batch, not across the pass: a page changed meanwhile is read as of its batch. `titles`:
+        (id, title, body)."""
         kinds = tuple(kinds) if kinds is not None else None
         where = f" AND kind IN ({','.join('?' * len(kinds))})" if kinds else ""
         last = 0
         while kinds != () and (rows := self._body_batch(last, where, kinds or ())):
-            yield from ((r[1], r[2]) for r in rows)
+            yield from ((r[1], r[3], r[2]) if titles else (r[1], r[2]) for r in rows)
             last = rows[-1][0]
 
     def _body_batch(self, last: int, where: str, kinds: tuple) -> list:
         with self.lock:
             return self.db.execute(
-                f"SELECT rowid, id, body FROM pages WHERE state = 0 AND rowid > ?{where} "
+                f"SELECT rowid, id, body, title FROM pages WHERE state = 0 AND rowid > ?{where} "
                 "ORDER BY rowid LIMIT ?", (last, *kinds, BATCH)).fetchall()
 
     def markers(self) -> dict[str, int]:
@@ -1334,6 +1338,52 @@ class IndexStore:
             if hit is None or hit[0] != self.gen:
                 hit = self._memos[name] = (self.gen, make())
             return hit[1]
+
+    def folded(self, name: str, kind: str, parse) -> dict[str, Any]:
+        """id -> `parse(title, body)` for the open pages of `kind` where it is not None: the
+        read-time fold of one kind of page, kept per page. The first call reads every body of
+        the kind (BATCH at a time, the lock free between batches); later ones read only the pages
+        and drops since the generation the last call saw (`pages.gen`, `gone`), so a write costs
+        one page's parse, not a walk over every body. A store rebuilt, or a view too far behind
+        (`gone_floor`), reads everything again. `parse` must depend on the title and body only.
+        The dict is shared: read it, never change it. Withheld pages are the caller's to drop."""
+        with self.lock:
+            self.rows()
+            gen, epoch = self.gen, self._meta("epoch") or ""
+            floor = int(self._meta("gone_floor") or 0)
+            hit = self._folds.get(name)
+            if hit is not None and hit[0] == gen and hit[1] == epoch:
+                return hit[2]
+            fresh = hit is None or hit[1] != epoch or hit[0] < floor
+            seen, got = (0, {}) if fresh else (hit[0], dict(hit[2]))
+            if not fresh:  # drops first: a page dropped and made again comes back below
+                for (id,) in self.db.execute("SELECT id FROM gone WHERE gen > ?", (seen,)):
+                    got.pop(id, None)
+        if fresh:  # every open page of the kind, in rowid order, as of `gen` or later
+            for id, title, body in self.iter_bodies((kind,), titles=True):
+                if (v := parse(title, body)) is not None:
+                    got[id] = v
+        else:  # the pages written since: a page that is gone, private or of another kind drops
+            last = seen
+            while True:  # one batch a lock hold; gens are unique, so `gen > last` loses none
+                with self.lock:
+                    if self._db is None:
+                        return got
+                    rows = self.db.execute(
+                        "SELECT gen, id, state, kind, title, CASE WHEN state = 0 AND kind = ?1 "
+                        "THEN body END FROM pages WHERE gen > ?2 ORDER BY gen LIMIT ?3",
+                        (kind, last, BATCH)).fetchall()
+                for _, id, state, k, title, body in rows:
+                    if state == OPEN and k == kind and (v := parse(title, body)) is not None:
+                        got[id] = v
+                    else:
+                        got.pop(id, None)
+                if len(rows) < BATCH:
+                    break
+                last = rows[-1][0]
+        with self.lock:  # as of `gen`: a write after it has a higher gen, read at the next call
+            self._folds[name] = (gen, epoch, got)
+        return got
 
     def flagged(self) -> frozenset[str]:
         """Ids of the domains, areas and concepts with their own `private: true`."""
@@ -1495,10 +1545,15 @@ class IndexStore:
                 s[0].join(10)
 
     def _scan_loop(self, stop: threading.Event, min_s: float) -> None:
+        with callgate.background():  # R71 B8: every step below rests while a tool call runs
+            self._scan_steps(stop, min_s)
+
+    def _scan_steps(self, stop: threading.Event, min_s: float) -> None:
         wait = 0.0
         while not stop.wait(wait):
             t = time.monotonic()
             try:
+                callgate.yield_now()
                 self.scan_outside(stop)
                 self._idle_checkpoint()
             except Exception as e:  # noqa: BLE001  (a failed scan is tried again, never fatal)
@@ -1511,7 +1566,9 @@ class IndexStore:
                 log.warning("index store: folds rebuild step failed (%s)", type(e).__name__)
             try:  # the hot postings' step (R71 B3): one build or fold at a time, between scans
                 end, hot_more = time.monotonic() + max(1.0, SCAN_IDLE_X * spent), False
+                callgate.yield_now()
                 while self.hot.step(stop):
+                    callgate.yield_now()  # no lock is held here
                     if hot_more := time.monotonic() >= end:
                         break
             except Exception as e:  # noqa: BLE001  (tried again at the next step, never fatal)
@@ -1563,10 +1620,12 @@ class IndexStore:
         seen = self._scan()
         if (stop is not None and stop.is_set()) or (known and not seen):
             return 0  # released while listing, or a vanished folder
-        have = {str(p): st for p, st in known.items()}
-        cand = {rel: v for rel, v in seen.items() if have.get(v[3]) != (v[1], v[2])}
-        paths = {v[3] for v in seen.values()}
-        gone = [p[n:].replace("\\", "/") for p in have if p not in paths]
+        # paced: a scan thread rests for a running tool call every few hundred paths
+        have = {str(p): st for p, st in callgate.paced(known.items())}
+        cand = {rel: v for rel, v in callgate.paced(seen.items())
+                if have.get(v[3]) != (v[1], v[2])}
+        paths = {v[3] for v in callgate.paced(seen.values())}
+        gone = [p[n:].replace("\\", "/") for p in callgate.paced(have) if p not in paths]
         unconf = self._unconfirmed(stop)
         cand |= {rel: seen[rel] for rel in unconf if rel in seen}
         with self.lock:
@@ -1601,7 +1660,7 @@ class IndexStore:
         root = str(self.vault.root)
         n, out = len(root) + 1, {}
         for kind in Vault.KIND_DIRS:
-            for e in self.vault.note_entries(kind):
+            for e in callgate.paced(self.vault.note_entries(kind)):
                 if not ID_RE.fullmatch(e.name[:-3]):
                     continue
                 try:

@@ -34,6 +34,7 @@ if TYPE_CHECKING:  # the SDK takes ~1.6 s to import, so build_server imports it:
 from keepfold import (
     access,
     anchor,
+    callgate,
     cascade,
     chats,
     claims,
@@ -64,6 +65,7 @@ from keepfold import (
 from keepfold import session as session_mod
 from keepfold.catalog import Catalog, slugify
 from keepfold.catalog import sync as catalog_sync
+from keepfold.events import appended as events_appended
 from keepfold.events import live, local_day, norm_answer
 from keepfold.index import Index, _wrap
 from keepfold.index_store import IndexStore
@@ -820,6 +822,10 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
     # ---- plumbing -------------------------------------------------------------
 
     def _call(self, name: str, fn, kwargs: dict) -> dict:
+        with callgate.running():  # R71 B8: the background loops rest while a call runs
+            return self._call_in(name, fn, kwargs)
+
+    def _call_in(self, name: str, fn, kwargs: dict) -> dict:
         ctx = kwargs.pop("ctx", None)
         self.over_mcp = self.over_mcp or ctx is not None
         if client := client_name(ctx):
@@ -1138,7 +1144,10 @@ class Keepfold(StudyTools, ReadTools, PrimeTools, LogTools, PatchTools, TidyTool
         outside editor changed."""
         self.index.catalog = self.catalog
         self.index.day = local_day(self._now())
-        self.index.states = planner.current_states(self.vault, self.index.day, self.catalog)[0]
+        # R71 B8: kept while nothing this process wrote moved and RESCAN_S has not passed
+        self.index.states = planner.current_states(
+            self.vault, self.index.day, self.catalog,
+            keep=((self.vault.changes(), events_appended()), RESCAN_S))[0]
         mark = self._rescan_mark()
         store = self.index._store
         if self._bg_scan(store):  # a thread scans for outside edits: a call never does

@@ -24,7 +24,7 @@ import sqlite3
 import threading
 import time
 
-from keepfold import cascade, textnorm
+from keepfold import callgate, cascade, textnorm
 
 log = logging.getLogger(__name__)
 
@@ -41,6 +41,7 @@ MAX_KEYS = 0  # keys kept per page, multi-word and longest first; 0: no cap
 FILL_LATER = True  # False: `ensure` always fills inline (tests)
 TOP = 20  # neighbours kept per seed
 SEED_ROWS = 100  # pages one seed's keys may bring, rarest keys first (a name-heavy page, bounded)
+PACE_PAGES = 2  # pages whose keys the fill thread makes between two rests for a running call
 PAUSE_S = 0.005  # a background fill's rest between batches, so a tool call gets the lock
 
 _INDIC_WORD = re.compile(r"[ऀ-ॿഀ-ൿ‌‍]{5,}")
@@ -137,7 +138,10 @@ def _batch(store, only_open: bool = False) -> tuple[int, int]:
             "LIMIT ?", (_adopt(store), BATCH)).fetchall()
     if not got:
         return 0, 0
-    new = [(id, gen, keys(f"{title or ''}\n{body or ''}")) for id, gen, title, body in got]
+    # paced: the fill thread rests for a running tool call before each page's keys (R71 B8; a
+    # fill called by a tool, `ensure`, is on no background thread: no rest)
+    new = [(id, gen, keys(f"{title or ''}\n{body or ''}"))
+           for id, gen, title, body in callgate.paced(got, PACE_PAGES)]
     with store.lock:
         if only_open and not store.is_open():
             return -1, 0
@@ -173,9 +177,10 @@ def _run(store) -> None:
     from keepfold import semantic  # lazy: semantic imports this module
 
     try:
-        with semantic.background():
+        with semantic.background(), callgate.background():
             while _batch(store, only_open=True)[0] > 0:
                 time.sleep(PAUSE_S)
+                callgate.yield_now()
     except Exception as e:  # noqa: BLE001  (the next query starts it again; the type only)
         log.warning("graph fill stopped: %s", type(e).__name__)
 
