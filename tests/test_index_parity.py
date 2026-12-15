@@ -492,6 +492,9 @@ def test_no_raw_table_sql_outside_index():
            # verify-forgotten (B1 T1) reads fts5vocab in a temp COPY of any database to report
            # counts of a forgotten string; it serves no client, so no withhold set applies
            root / "src" / "keepfold" / "verify_forgotten.py",
+           # the hot postings (R71 B3) are the store's own: rowids and counts of fts, handed to
+           # Index, which maps them to ids and drops the withheld ones after scoring
+           root / "src" / "keepfold" / "hot.py",
            # a connector's own database (its own fts table, principals joined in SQL), not the index
            root / "ee" / "keepfold_business" / "src" / "keepfold_business" / "conn_store.py"}
     hits = [f"{p.relative_to(root)}:{n}"

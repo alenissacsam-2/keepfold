@@ -355,6 +355,26 @@ def test_a_query_queues_and_the_step_builds_one_word(env):
         assert {r[0] for r in e.store.db.execute("SELECT word FROM hot")} == {"common*", "alpha*"}
 
 
+def test_the_scan_thread_builds_what_a_query_queued_and_then_the_path_answers(env, used):
+    e = env(synthetic())
+    e.store.start_scanner(0.05)
+    try:
+        e.idx.find("common alpha", None, 8)
+        end = time.monotonic() + 30
+        while time.monotonic() < end:
+            with e.store.lock:
+                have = {r[0] for r in e.store.db.execute("SELECT word FROM hot")}
+            if {"common*", "alpha*"} <= have:
+                break
+            e.idx.find("common alpha", None, 8)
+            time.sleep(0.05)
+        assert {"common*", "alpha*"} <= have
+        same_as_fts5(e, "common alpha", False)
+        assert used["hit"]
+    finally:
+        e.store.stop_scanner(join=True)
+
+
 def test_below_the_threshold_a_build_learns_and_skips(env, monkeypatch):
     monkeypatch.setattr(hot, "settings", lambda: (True, 20))
     e = env(synthetic())
