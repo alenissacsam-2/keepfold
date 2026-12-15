@@ -157,7 +157,14 @@ class World:
         self.fake, self.clock = fake or FakeGoogle(), conn_kit.Clock(T0)
         monkeypatch.setattr(conn_google, "_utcnow", self.clock)
         run = conn_sync._Run(
-            None, CID, None, conn.settings({}), self.clock, lambda: 0.0, 20.0, set()
+            None,
+            CID,
+            None,
+            conn.settings({}),
+            clock=self.clock,
+            mono=lambda: 0.0,
+            turn_s=20.0,
+            suppressed=set(),
         )
         self.http = conn_sync._Http(run, conn_google.HOSTS, self.fake, True, lambda url: True)
         self.http.auth, self.http.limited = dict(KIND_HEADER), conn_google.limited
@@ -230,7 +237,7 @@ def test_the_key_loads_from_pem_and_der_and_der_is_small():
         serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
     )
     assert conn_google.credential_der(pem) == SECRET and len(SECRET) < 2560
-    assert conn_google._load_key(SECRET).public_key().public_numbers() == PUB.public_numbers()
+    assert conn_sync.load_rsa_key(SECRET).public_key().public_numbers() == PUB.public_numbers()
 
 
 @pytest.mark.parametrize(
@@ -239,7 +246,7 @@ def test_the_key_loads_from_pem_and_der_and_der_is_small():
 )
 def test_a_bad_key_is_one_reason_word(secret):
     with pytest.raises(Denied) as e:
-        conn_google._load_key(secret)
+        conn_sync.load_rsa_key(secret)
     assert e.value.reason == "bad_credential"
     assert not secret or secret not in str(e.value).encode()
 

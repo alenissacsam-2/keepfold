@@ -308,7 +308,16 @@ def http_for(monkeypatch, *script, limited=None):
     op = conn_kit.Opener(*script)
     monkeypatch.setattr(net, "_OPENER", op)
     clock = conn_kit.Clock()
-    run = conn_sync._Run(None, CID, None, conn.settings({}), clock, time.monotonic, 20.0, set())
+    run = conn_sync._Run(
+        None,
+        CID,
+        None,
+        conn.settings({}),
+        clock=clock,
+        mono=time.monotonic,
+        turn_s=20.0,
+        suppressed=set(),
+    )
     http = conn_sync._Http(
         run, ("api.fake.test", "dl.fake.test"), net.fetch_raw, True, lambda url: True
     )

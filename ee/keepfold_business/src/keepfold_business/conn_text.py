@@ -1,4 +1,5 @@
 """R47 X4: text out of docx, xlsx and pptx files, stdlib only, for the gdrive and sharepoint kinds.
+The module also turns an HTML body into plain text (`html_to_text`), for the Microsoft kinds.
 
 An Office file is hostile input. This module never writes to disk, never evaluates a formula,
 never follows a relationship (the `.rels` parts are not read, so `TargetMode="External"` is
@@ -16,6 +17,7 @@ from __future__ import annotations
 import io
 import re
 import zipfile
+from html.parser import HTMLParser
 from xml.etree import ElementTree as ET
 
 MAX_MEMBERS = 2000
@@ -28,6 +30,42 @@ _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _S = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 _A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
 _BAD = re.compile(rb"<!\s*(DOCTYPE|ENTITY)", re.IGNORECASE)
+
+
+class _BlockText(HTMLParser):
+    """The text of an HTML body: scripts and styles dropped, a line break at each block tag."""
+
+    def __init__(self, blocks: frozenset[str]):
+        super().__init__()
+        self.bits: list[str] = []
+        self._blocks = blocks
+        self._skip = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("script", "style"):
+            self._skip += 1
+        elif tag in self._blocks:
+            self.bits.append("\n")
+
+    def handle_endtag(self, tag):
+        if tag in ("script", "style") and self._skip:
+            self._skip -= 1
+
+    def handle_data(self, data):
+        if not self._skip:
+            self.bits.append(data)
+
+
+def html_to_text(html: str, blocks: frozenset[str]) -> str:
+    """The text of an HTML body, with a line break at each of the `blocks` tags. Hostile markup
+    gives "" and never a crash."""
+    parser = _BlockText(blocks)
+    try:
+        parser.feed(html)
+        parser.close()
+    except Exception:  # noqa: BLE001  hostile markup: no text, never a crash
+        return ""
+    return re.sub(r"\n\s*\n+", "\n", re.sub(r"[ \t]+", " ", "".join(parser.bits))).strip()
 
 
 class _Refuse(Exception):
@@ -44,6 +82,13 @@ def _read_parts(data: bytes, want) -> dict[str, bytes]:
         infos = zf.infolist()
     except zipfile.BadZipFile, ValueError, OSError, EOFError:
         raise _Refuse("corrupt") from None
+    _check_member_caps(infos)
+    return _inflate_wanted(zf, infos, want)
+
+
+def _check_member_caps(infos: list[zipfile.ZipInfo]) -> None:
+    """Refuse a zip with too many members, an encrypted or odd-method member, or a size or
+    compression ratio past the caps (read from the headers; `_inflate_wanted` re-checks reality)."""
     if len(infos) > MAX_MEMBERS:
         raise _Refuse("members")
     total = packed = 0
@@ -60,6 +105,10 @@ def _read_parts(data: bytes, want) -> dict[str, bytes]:
         raise _Refuse("size")
     if total > MAX_RATIO * max(packed, 1):
         raise _Refuse("ratio")
+
+
+def _inflate_wanted(zf: zipfile.ZipFile, infos, want) -> dict[str, bytes]:
+    """Read the members `want` picks, stopping at the first byte over the total budget."""
     out: dict[str, bytes] = {}
     budget = MAX_TOTAL
     for i in infos:
@@ -138,6 +187,23 @@ def _stext(si: ET.Element) -> str:
     return "".join(t.text or "" for t in si.iter(_S + "t") if t not in skip)
 
 
+def _xlsx_cell(c: ET.Element, shared: list[str]) -> str | None:
+    """The text of one sheet cell, or None when it carries none."""
+    kind = c.get("t", "n")
+    v = c.findtext(_S + "v")
+    if kind == "s":
+        try:
+            return shared[int(v or "")]
+        except ValueError, IndexError:
+            return None  # a bad index is one lost cell, not a refusal
+    if kind == "inlineStr":
+        inline = c.find(_S + "is")
+        return _stext(inline) if inline is not None else None
+    if kind in ("n", "str") and v:  # b (boolean) and e (error) carry no text
+        return v
+    return None
+
+
 def _xlsx(data: bytes) -> list[str]:
     parts = _read_parts(
         data,
@@ -155,21 +221,7 @@ def _xlsx(data: bytes) -> list[str]:
     out: list[str] = []
     for name in sheets:
         for row in _xml(parts[name]).iter(_S + "row"):
-            cells = []
-            for c in row.findall(_S + "c"):
-                kind = c.get("t", "n")
-                v = c.findtext(_S + "v")
-                if kind == "s":
-                    try:
-                        cells.append(shared[int(v or "")])
-                    except ValueError, IndexError:
-                        pass  # a bad index is one lost cell, not a refusal
-                elif kind == "inlineStr":
-                    is_ = c.find(_S + "is")
-                    if is_ is not None:
-                        cells.append(_stext(is_))
-                elif kind in ("n", "str") and v:  # b (boolean) and e (error) carry no text
-                    cells.append(v)
+            cells = [t for c in row.findall(_S + "c") if (t := _xlsx_cell(c, shared)) is not None]
             if cells:
                 out.append("\t".join(cells))
     return out
