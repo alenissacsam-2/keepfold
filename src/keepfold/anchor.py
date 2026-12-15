@@ -44,16 +44,17 @@ def _asks(sentence: str) -> bool:
     return s.endswith(("?", "？")) or bool(HAN_RE.search(s) and ZH_QUESTION.search(s))
 
 
-def _statements(line: str) -> str:
-    """`line` without its question sentences: what the user asked is no statement of theirs."""
-    return " ".join(s for s in _SENT.split(line) if s.strip() and not _asks(s))
+def _statements(line: str) -> list[str]:
+    """The sentences of `line` that are no question: what the user asked is no statement of
+    theirs, and a statement is judged alone, not with the paragraph around it."""
+    return [x for s in _SENT.split(line) if (x := s.strip()) and not _asks(x)]
 
 
 def _chat_lines(note: dict) -> list[str]:
     """The lines of the `**Me:**` turns of a "My turns only" chat page, but not a turn that
     holds a pasted web quote (`origin.pasted`: whatever the query, a paste about another
-    question that shares a few words with this one is never the user's own), and without the
-    question sentences (the user's question is not their statement of the value)."""
+    question that shares a few words with this one is never the user's own), one sentence each and
+    no question sentence (the user's question is not their statement of the value)."""
     from keepfold.chat_import import MINE
 
     tl = origin._TIMELINE.search(note["body"])
@@ -63,7 +64,7 @@ def _chat_lines(note: dict) -> list[str]:
     for turn in origin.me_turns(note["body"]):
         if not origin.pasted(turn):
             first, *rest = turn.split("\n")
-            out += [x for ln in (first[len(_ME):], *rest) if (x := _statements(ln))]
+            out += [x for ln in (first[len(_ME):], *rest) for x in _statements(ln)]
     return out
 
 
@@ -243,7 +244,15 @@ def serve(index, vault, hits: list[dict], topic: str, *, evs: list[dict], og=Non
                 or (keep is not None and not keep(i)) or (not me and n["kind"] == "me")):
             return None
         return n
+    def claim_text(h: dict) -> str:
+        """What the claim says: the AI sentences a chat page kept (the rest of the page is the
+        user's own turn, and would match any line), else the hit's chunk."""
+        n = notes.get(h["id"])
+        if n is None:
+            return ""
+        if og(h["id"]) == origin.AI and (lines := origin.ai_lines(n["body"])):
+            return " ".join(lines)
+        return semantic._chunk_text(n, h.get("at", 0))
     return place(hits, tokens(" ".join(base)), og, outside,
                  lambda: semantic._keyword(index, topic), note, ai_lines,
-                 lambda h: semantic._chunk_text(n, h.get("at", 0)) if (n := notes.get(h["id"]))
-                 else "")
+                 claim_text)

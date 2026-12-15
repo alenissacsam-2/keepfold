@@ -229,3 +229,27 @@ def test_the_anchor_matches_han_by_bigrams():
     words = anchor.tokens("签证面试日期是")
     assert anchor.same_question(line, claim, words)
     assert not anchor.same_question(line, "宿舍费用是990块。", words)
+
+
+FILLER = "Library mein bahut bheed thi, isliye bus stop ke paas wale cafe mein padhna pada. " * 3
+AI_PAGE = ("# t\n\nTimeline: · Source: Claude · Date: 2026-07-14 · My turns only · AI answers\n\n"
+           f"### 2026-07-14 10:00\n**Me:** Aap bata sakte ho ki mere visa interview ki date kya "
+           f"hai? {FILLER}\n\n### AI answers\n\n**AI:** Meri jaankari ke hisaab se mere visa "
+           "interview ki date 8 September hai.\n")
+
+
+def test_an_ai_answer_claim_is_judged_by_its_ai_sentences_not_its_whole_page():
+    # the whole page holds the filler of the question turn: any filler paragraph would "match" it
+    paragraph = f"**Me:** mera interview kal hai. {FILLER}"
+    stated = "**Me:** " + FILLER + "Btw, mere visa interview ki date 31 August hai. " + FILLER
+    notes = {"ai": {"kind": "resource", "title": "ai", "fields": {}, "body": AI_PAGE},
+             "other": chat(paragraph, day="2026-06-26"), "stated": chat(stated, day="2026-06-07")}
+    words = anchor.tokens("mere visa interview ki date kya hai")
+    tags = {"ai": origin.AI, "other": origin.CHAT, "stated": origin.CHAT}
+    out = anchor.place([hit("ai"), hit("stated")], words, lambda i: tags[i], set(),
+                       lambda: {"other": 1.0}, notes.get, lambda i: set(),
+                       lambda h: " ".join(origin.ai_lines(notes[h["id"]]["body"])))
+    assert ids(out) == ["stated", "ai"] and out[0]["anchor_for"] == "ai"
+    assert out[0].get("match") != "anchor"  # the statement was among the hits: moved up
+    assert anchor.own_line(notes["stated"] | {"id": "stated"}, origin.CHAT, words,
+                           lambda i: set()) == "Btw, mere visa interview ki date 31 August hai."
