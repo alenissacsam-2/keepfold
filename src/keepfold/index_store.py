@@ -40,7 +40,7 @@ from typing import Any, Literal, NamedTuple
 
 from ruamel.yaml.comments import CommentedMap
 
-from keepfold import index_cols, index_parse, seams, vault_format
+from keepfold import hot, index_cols, index_parse, seams, vault_format
 from keepfold import vault as vault_mod
 from keepfold.index_cols import Derived, plain
 from keepfold.vault import ID_RE, PRIVATE_BROWSE_DIR, Note, Vault, is_private
@@ -411,6 +411,10 @@ class IndexStore:
         # is the last rowid its new tables hold, read when a transaction begins (None: no rebuild)
         self._fold_on = False
         self._fold_last: int | None = None
+        # R71 B3: the hot postings (keepfold.hot); `_hot_armed` says the open transaction logs its
+        # page writes in `hot_chg` and `recent` (read when it begins, under the write lock)
+        self.hot = hot.Hot(self)
+        self._hot_armed = False
         self._dirs = [(d, k) for k in Vault.KIND_DIRS for d in Vault.dirs(k)]
 
     # ---- the connection -------------------------------------------------------------
@@ -471,6 +475,8 @@ class IndexStore:
                     raise sqlite3.DatabaseError("database disk image is malformed (format)")
                 if meta.get("graph") != "1":
                     self._add_graph(db)
+                if meta.get("hot") != "1":
+                    self._add_hot(db)
             else:
                 self._import_pending = self._create(db)
         except BaseException:
@@ -550,6 +556,8 @@ class IndexStore:
         self._marks, self._memos = {}, {}
         self._p_id, self._p_stat, self._id_p = None, {}, {}
         self._fold_on, self._fold_last = False, None
+        self._hot_armed = False
+        self.hot.drop_caches()
 
     def _create(self, db: sqlite3.Connection) -> bool:
         """The empty schema; False when another process made it first."""
@@ -558,14 +566,14 @@ class IndexStore:
             if db.execute("SELECT 1 FROM sqlite_master WHERE name = 'meta'").fetchone():
                 db.execute("ROLLBACK")
                 return False
-            for stmt in (TABLES, GRAPH_TABLES, FTS_TABLES):
+            for stmt in (TABLES, GRAPH_TABLES, FTS_TABLES, hot.HOT_TABLES):
                 for s in (x for x in stmt.split(";\n") if x.strip()):  # one statement at a time
                     db.execute(s)
             db.executemany("INSERT INTO meta VALUES (?, ?)", [
                 ("format", str(FORMAT)), ("folds", self._folds_key()),
                 ("sqlite", sqlite3.sqlite_version), ("complete", "0"),
                 ("epoch", secrets.token_hex(8)), ("gen", "0"), ("gone_floor", "0"),
-                ("graph", "1"), ("folds_blocking", index_cols.FOLDS_BLOCKING)])
+                ("graph", "1"), ("hot", "1"), ("folds_blocking", index_cols.FOLDS_BLOCKING)])
             db.execute("COMMIT")
         except BaseException:
             db.execute("ROLLBACK")
@@ -582,6 +590,20 @@ class IndexStore:
                 for s in (x for x in GRAPH_TABLES.split(";\n") if x.strip()):
                     db.execute(s)
                 db.execute("INSERT OR REPLACE INTO meta VALUES ('graph', '1')")
+            db.execute("COMMIT")
+        except BaseException:
+            db.execute("ROLLBACK")
+            raise
+
+    @staticmethod
+    def _add_hot(db: sqlite3.Connection) -> None:
+        """The hot-postings tables (keepfold.hot) in a file made before them (no FORMAT bump)."""
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            if not db.execute("SELECT 1 FROM meta WHERE k = 'hot'").fetchone():
+                for s in (x for x in hot.HOT_TABLES.split(";\n") if x.strip()):
+                    db.execute(s)
+                db.execute("INSERT OR REPLACE INTO meta VALUES ('hot', '1')")
             db.execute("COMMIT")
         except BaseException:
             db.execute("ROLLBACK")
@@ -689,6 +711,7 @@ class IndexStore:
                 with self._tx():
                     self.db.execute("INSERT INTO fts(fts) VALUES('rebuild')")
                     self._set_meta("sqlite", sqlite3.sqlite_version)
+                    self.hot.clear()  # the tokens may differ: no stored count is trusted
                 return
             with self._tx():
                 self._fold_abort()  # a rebuild in batches is given up: this one makes all
@@ -707,6 +730,7 @@ class IndexStore:
             self.db.execute(s.rstrip(";"))
         for s in (x for x in FTS_TABLES.split(";\n") if x.strip()):
             self.db.execute(s)
+        self.hot.clear()  # every count changes with the tables: none is kept, none is logged
         last = 0
         while rows := self.db.execute(
                 "SELECT rowid, rel, kind, mtime_ns, size, confirmed, hash, id, fields, body"
@@ -816,6 +840,7 @@ class IndexStore:
         self._set_meta("folds_blocking", index_cols.FOLDS_BLOCKING)
         c.execute("DELETE FROM meta WHERE k IN ('folds_next', 'folds_last_rowid')")
         self._fold_on, self._fold_last = False, None
+        self.hot.clear()  # the served tables changed: every stored count is stale (same tx)
 
     def _fold_step(self, stop: threading.Event, budget: float) -> bool:
         """The scan thread's share: batches until `budget` seconds pass or `stop` is set. The
@@ -848,6 +873,7 @@ class IndexStore:
             self._depth = 1
             gen0 = self.gen = int(self._meta("gen") or 0)  # read under the write lock
             self._fold_last = self._fold_pos() if self._fold_on else None
+            self._hot_armed = self._meta("hot_on") == "1"  # this transaction logs its page writes
             try:
                 yield
                 if self.gen != gen0:  # one write of it per transaction, not per page
@@ -928,6 +954,8 @@ class IndexStore:
                         f"('delete', {', '.join('?' * len(_VIEW_COLS))})", old)
             self.db.execute(f"DELETE FROM phon{sfx} WHERE rowid = ?", (rowid,))
             self.db.execute(f"DELETE FROM phw{sfx} WHERE rowid = ?", (rowid,))
+        if self._hot_armed:  # the page's current text leaves `recent` with its row (privacy)
+            self.db.execute("DELETE FROM recent WHERE rowid = ?", (rowid,))
         self.db.execute("DELETE FROM nodes WHERE id = ?", (id,))
         self.db.execute("DELETE FROM edges WHERE src = ?", (id,))
         self.db.execute("DELETE FROM ment WHERE src = ?", (id,))
@@ -951,6 +979,10 @@ class IndexStore:
         c.execute(f"INSERT INTO fts{sfx}({', '.join(_VIEW_COLS)}) VALUES "
                   f"({', '.join('?' * len(_VIEW_COLS))})",
                   (rowid, id, kind, *dc[:4], dc[4] or None, dc[5] or None, dc[6]))
+        if sfx == "" and self._hot_armed:  # the same row, for the hot postings' overlay
+            c.execute("INSERT INTO recent(rowid, title, aliases, headings, body, hnames, hbody, "
+                      "summary) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                      (rowid, *dc[:4], dc[4] or None, dc[5] or None, dc[6]))
         c.execute(f"INSERT INTO phon{sfx}(rowid, id, names, body, latin) VALUES (?, ?, ?, ?, ?)",
                   (rowid, id, *d.phon))
         if d.words:
@@ -1012,6 +1044,8 @@ class IndexStore:
                 c.execute(f"UPDATE pages SET {sets} WHERE rowid = ?", (*vals, rowid))
             if old is not None:
                 self._del_derived(rowid)
+            if self._hot_armed:
+                c.execute("INSERT INTO hot_chg VALUES (?, ?)", (rowid, gen))
             self._pend_files[rel] = (note.id, mtime_ns, size)
             self._pend_rid[rowid] = note.id
             if d is None:
@@ -1040,6 +1074,8 @@ class IndexStore:
             self._del_derived(old[0])
             self.db.execute("DELETE FROM pages WHERE rowid = ?", (old[0],))
             gen = self._bump()
+            if self._hot_armed:
+                self.db.execute("INSERT INTO hot_chg VALUES (?, ?)", (old[0], gen))
             self.db.execute("INSERT INTO gone VALUES (?, ?)", (old[1], gen))
             if gen % 1000 == 0:
                 self.db.execute("DELETE FROM gone WHERE gen <= ?", (gen - GONE_KEEP,))
@@ -1324,6 +1360,7 @@ class IndexStore:
                 for sfx in ("", NEW) if self._fold_last is not None else ("",):
                     self.db.execute(f"INSERT INTO phon{sfx}(phon{sfx}) VALUES('optimize')")
                     self.db.execute(f"INSERT INTO phw{sfx}(phw{sfx}) VALUES('optimize')")
+                self.hot.purge_gone()  # no count of a dropped or private page survives in an entry
                 # the dropped ids too (a forgotten site's name is text): a view that was behind
                 # reads everything again, which is what a floor at the current gen asks for
                 self.db.execute("DELETE FROM gone")
@@ -1429,7 +1466,15 @@ class IndexStore:
             except Exception as e:  # noqa: BLE001  (tried again at the next step, never fatal)
                 more = False
                 log.warning("index store: folds rebuild step failed (%s)", type(e).__name__)
-            wait = max(min_s, SCAN_FLOOR_S, 0 if more else SCAN_IDLE_X * spent)
+            try:  # the hot postings' step (R71 B3): one build or fold at a time, between scans
+                end, hot_more = time.monotonic() + max(1.0, SCAN_IDLE_X * spent), False
+                while self.hot.step(stop):
+                    if hot_more := time.monotonic() >= end:
+                        break
+            except Exception as e:  # noqa: BLE001  (tried again at the next step, never fatal)
+                hot_more = False
+                log.warning("index store: hot postings step failed (%s)", type(e).__name__)
+            wait = max(min_s, SCAN_FLOOR_S, 0 if more or hot_more else SCAN_IDLE_X * spent)
 
     def _unconfirmed(self, stop: threading.Event | None = None) -> set[str]:
         """The rels whose stat was taken in the racy window (their hash is yet to be checked),

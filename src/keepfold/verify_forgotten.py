@@ -217,6 +217,13 @@ class _Run:
                     if n == len(self.words):
                         self.index_terms.append({"place": place, "path": self.show(rel),
                                                  "table": t, "words": n})
+                # the store's hot postings (R71 B3) name a frequent word in a plain table
+                if "hot" in {n for n, _ in con.execute(
+                        "select name, sql from sqlite_master where type = 'table'")}:
+                    n = sum(_hot_key(con, w) for w in self.words)
+                    if n == len(self.words):
+                        self.index_terms.append({"place": place, "path": self.show(rel),
+                                                 "table": "hot", "words": n})
             finally:
                 con.close()
         except sqlite3.Error:  # never its text: a message can quote a query
@@ -256,6 +263,16 @@ def _present(con: sqlite3.Connection, table: str, word: str) -> bool:
         con.execute(f"create virtual table temp.kfv using fts5vocab(main, {_q(table)}, 'row')")
         return bool(con.execute("select 1 from temp.kfv where term in (?, ?) limit 1",
                                 (word, word.casefold())).fetchone())
+    except sqlite3.Error:
+        return False
+
+
+def _hot_key(con: sqlite3.Connection, word: str) -> bool:
+    """Is `word` the key of an entry of the store's `hot` table (a word, or a prefix: `word*`)?"""
+    try:
+        keys = {k for w in (word, word.casefold()) for k in (w, w + "*")}
+        return bool(con.execute("select 1 from hot where word in (select value from json_each(?)) "
+                                "limit 1", (json.dumps(sorted(keys)),)).fetchone())
     except sqlite3.Error:
         return False
 
