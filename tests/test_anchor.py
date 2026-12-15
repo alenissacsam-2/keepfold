@@ -287,3 +287,21 @@ def test_a_question_frame_is_no_slot_the_claim_must_share():
     zh = anchor.tokens("你能告诉我我的签证面谈日期是")
     assert anchor.same_question("告诉你一声，我的签证面谈日期是5月31号。",
                                 "据我所知，我的签证面谈日期是6月4号。", zh)
+
+
+def test_lazy_rows_anchor_like_resident_rows():
+    """A LazyRow serves its body from __missing__, which `{**row}` never calls: the copy
+    anchor.place makes of it must still carry the body (S3 on a vault above the lazy threshold)."""
+    from keepfold.index_store import LazyRow
+
+    class Store:
+        def body(self, id):
+            return eager[id]["body"]
+
+    eager = {"you": chat(USER)}
+    lazy = {"you": LazyRow(Store(), "you", "resource", "chat", {})}
+    outs = []
+    for notes in (eager, lazy):
+        kw = setup({"ai": origin.AI, "you": origin.CHAT}, notes)
+        outs.append(anchor.place([hit("ai"), hit("x"), hit("you")], pool=lambda: {}, **kw))
+    assert ids(outs[0]) == ["you", "ai", "x"] and outs[0] == outs[1]
