@@ -232,8 +232,9 @@ def neighbours(index, seeds: list[str]) -> dict[str, list[tuple[str, float]]]:
     2 <= df <= DF_CAP over the pages `index` shows (its withheld pages are no page here).
     v(seed -> n) = sum over the shared keys of ln(N / df) / (df - 1): seed to key by idf, key to
     its other pages evenly; p = min(1, v / ln(N / 2)): one key held by two pages is a full bridge,
-    and a seed that shares only hub keys (df 30 of 47) has none. Three statements: the seeds' keys, the df of those not counted yet
-    (kept per store generation), and the pages of the keys that count."""
+    and a seed that shares only hub keys (df 30 of 47) has none. Three statements: the seeds'
+    keys, the df of those not counted yet (kept per store generation), and the pages of the keys
+    that count."""
     out: dict[str, list[tuple[str, float]]] = {s: [] for s in seeds}
     if not seeds:
         return out
