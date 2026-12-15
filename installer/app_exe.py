@@ -255,6 +255,7 @@ def shortcut(
     target: Path,
     args: str,
     icon: Path,
+    *,
     app_id: str = APP_ID,
     description: str = "Open Keepfold",
 ) -> None:
