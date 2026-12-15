@@ -271,3 +271,13 @@ def test_neighbours_exclude_seeds_and_withheld(tmp_path):
               c="Fenwick Bay three", d="gadgets here", e="weather there")
     assert graph.neighbours(ix, ["a", "b"]) == {"a": [], "b": []}  # b is a seed, c withheld
     assert [i for i, _ in graph.neighbours(ix, ["a"])["a"]] == ["b"]
+
+
+def test_neighbours_weigh_a_bridge_by_its_own_strength_not_the_seeds_best(tmp_path):
+    # S18 q050: a seed whose only shared key is a hub (Claude, df 10 of 14) got p = 1.0, the same
+    # as a seed that shares one name between two pages, so hub pages took the bridge slots
+    ix = view(tmp_path, x="See Fenwick Bay", y="Then Fenwick Bay again",
+              **{f"h{i}": f"Ask Claude {i}" for i in range(10)}, z="gadgets here")
+    got = graph.neighbours(ix, ["h0", "x"])
+    assert got["x"] == [("y", 1.0)]  # one df-2 name is a full bridge
+    assert got["h0"] and max(p for _, p in got["h0"]) < 0.1  # a hub is a faint one
