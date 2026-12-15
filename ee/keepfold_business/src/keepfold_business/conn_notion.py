@@ -51,13 +51,13 @@ network library: `http` is the framework's, bound to this connector's host."""
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 from collections.abc import Callable, Iterator
 from urllib.parse import quote
 
 from keepfold_business import conn
+from keepfold_business.conn_answer import digest_of, json_object, load_cursor
 from keepfold_business.conn_sync import Denied, NotFound, Stop, SyncError
 
 API_VERSION = "2026-03-11"  # the newest the fixtures were written against
@@ -231,14 +231,25 @@ def _entry_ok(e) -> bool:
     )
 
 
+def _parent_ref(p: dict) -> tuple[str | None, str] | None:
+    """`(id, API path)` of the node a `parent` object points to, or None for the workspace or a
+    kind of parent not known."""
+    t = p.get("type")
+    if t == "page_id":
+        return _hex(p.get("page_id")), "pages"
+    if t == "block_id":
+        return _hex(p.get("block_id")), "blocks"
+    if t == "data_source_id" and _hex(p.get("database_id")):
+        return _hex(p.get("database_id")), "databases"
+    if t in ("data_source_id", "database_id"):
+        return _hex(p.get(t)), "data_sources" if t == "data_source_id" else "databases"
+    return None
+
+
 def _cursor(raw, roots) -> dict:
     """`i` the root being walked, `r` its id, `q` its unfinished stack, `m` the newest edit time
     seen in this walk, `n` the pages seen, `s` each root's `since` from its last finished walk."""
-    try:
-        d = json.loads(raw) if raw else {}
-    except ValueError:
-        d = {}
-    d = d if isinstance(d, dict) else {}
+    d = load_cursor(raw)
     s = d.get("s") if isinstance(d.get("s"), dict) else {}
     q = d.get("q") if isinstance(d.get("q"), list) else []
     n = d.get("n")
@@ -255,6 +266,40 @@ def _cursor(raw, roots) -> dict:
 
 
 # ---- the connector ---------------------------------------------------------------------------
+
+
+class _BlockWalk:
+    """The child pages and databases (and the text lines) found under one block, to a depth and a
+    block count."""
+
+    def __init__(self, notion: Notion, http, lines: list[str] | None):
+        self.notion, self.http, self.lines = notion, http, lines
+        self.pages: list[str] = []
+        self.dbs: list[str] = []
+        self.left = MAX_BLOCKS
+
+    def walk(self, parent: str, depth: int) -> None:
+        for b in self.notion._list(self.http, f"/blocks/{parent}/children"):
+            if self.left <= 0:
+                return
+            self.left -= 1
+            self._take(b, depth)
+            if self.left <= 0:  # stop before the listing fetches a page it would not use
+                return
+
+    def _take(self, b: dict, depth: int) -> None:
+        i = _hex(b.get("id"))
+        if i is None or _trashed(b):
+            return
+        if b.get("type") == "child_page":
+            self.pages.append(i)
+        elif b.get("type") == "child_database":
+            self.dbs.append(i)
+        else:
+            if self.lines is not None and (ln := _line(b)):
+                self.lines.append(ln)
+            if b.get("has_children") is True and depth < MAX_DEPTH:
+                self.walk(i, depth + 1)
 
 
 class Notion:
@@ -290,18 +335,8 @@ class Notion:
 
     # -- calls
 
-    @staticmethod
-    def _json(raw: bytes) -> dict:
-        try:
-            d = json.loads(raw)
-        except ValueError:
-            raise SyncError("bad_answer") from None
-        if not isinstance(d, dict):
-            raise SyncError("bad_answer")
-        return d
-
     def _get(self, http, path: str) -> dict:
-        return self._json(http(f"{BASE}{path}")[2])
+        return json_object(http(f"{BASE}{path}")[2])
 
     def _list(self, http, path: str) -> Iterator[dict]:
         """Every row of a `results` list, page after page (at most LIST_PAGES pages)."""
@@ -326,31 +361,18 @@ class Notion:
     def _scan(self, http, bid: str, lines: list[str] | None) -> tuple[list[str], list[str]]:
         """`(child page ids, child database ids)` under block `bid`, nested blocks included to
         MAX_DEPTH and MAX_BLOCKS; plain text lines are appended to `lines` when it is given."""
-        pages: list[str] = []
-        dbs: list[str] = []
-        left = [MAX_BLOCKS]
+        walker = _BlockWalk(self, http, lines)
+        walker.walk(bid, 1)
+        return walker.pages, walker.dbs
 
-        def walk(parent: str, depth: int) -> None:
-            for b in self._list(http, f"/blocks/{parent}/children"):
-                if left[0] <= 0:
-                    return
-                left[0] -= 1
-                i = _hex(b.get("id"))
-                if i is not None and not _trashed(b):
-                    if b.get("type") == "child_page":
-                        pages.append(i)
-                    elif b.get("type") == "child_database":
-                        dbs.append(i)
-                    else:
-                        if lines is not None and (ln := _line(b)):
-                            lines.append(ln)
-                        if b.get("has_children") is True and depth < MAX_DEPTH:
-                            walk(i, depth + 1)
-                if left[0] <= 0:  # stop before the listing fetches a page it would not use
-                    return
-
-        walk(bid, 1)
-        return pages, dbs
+    def _below(self, pids: list[str], dbs: list[str], depth: int) -> list[list]:
+        """The stack entries for the child pages and databases of a node at `depth` (none past
+        PAGE_DEPTH; a declared root is walked as its own root)."""
+        if depth + 1 > PAGE_DEPTH:
+            return []
+        return [["p", p, depth + 1] for p in pids if p not in self.roots] + [
+            ["d", d, depth + 1] for d in dbs
+        ]
 
     def _visit(self, http, entry: list, want: Callable[[dict], bool]):
         """One step of a root's walk: `([(id, page object)], [new stack entries])`. A page is
@@ -358,50 +380,54 @@ class Notion:
         of ROW_PAGE) and queues a scan of each; `s` scans a row. `want(page)` says whether its
         text is read in the same scan (the page is going to be emitted)."""
         kind, ident, depth = entry[0], entry[1], entry[2]
+        if kind == "p":
+            return self._visit_page(http, ident, depth, want)
+        if kind == "s":
+            return [], self._below(*self._scan(http, ident, None), depth)
+        if kind == "d":
+            sources = self._get(http, f"/databases/{ident}").get("data_sources") or []
+            return [], [
+                ["q", i, depth, ""]
+                for ds in sources
+                if isinstance(ds, dict) and (i := _hex(ds.get("id")))
+            ]
+        return self._visit_rows(http, ident, depth, entry[3])
+
+    def _visit_page(self, http, ident: str, depth: int, want: Callable[[dict], bool]):
+        """A page: fetched, then scanned for its text (when `want`) and its child pages."""
+        obj = self._get(http, f"/pages/{ident}")
+        todo: list[list] = []
+        if not _trashed(obj):
+            lines: list[str] | None = [] if want(obj) else None
+            todo = self._below(*self._scan(http, ident, lines), depth)
+            if lines is not None:
+                self._lines[f"page:{ident}"] = "\n".join(lines)
+        return [(ident, obj)], todo
+
+    def _visit_rows(self, http, ident: str, depth: int, cursor: str):
+        """One page of rows of a data source, each queued for a scan; and the next page."""
+        body = {"page_size": ROW_PAGE} | ({"start_cursor": cursor} if cursor else {})
+        d = json_object(
+            http(
+                f"{BASE}/data_sources/{ident}/query",
+                method="POST",
+                headers={"Content-Type": "application/json"},
+                body=json.dumps(body).encode(),
+            )[2]
+        )
+        res = d.get("results")
+        if not isinstance(res, list):
+            raise SyncError("bad_answer")
         pages: list[tuple[str, dict]] = []
         todo: list[list] = []
-        under = depth + 1 <= PAGE_DEPTH
-
-        def below(pids: list[str], dbs: list[str]) -> None:
-            if under:
-                todo.extend(["p", p, depth + 1] for p in pids if p not in self.roots)
-                todo.extend(["d", d, depth + 1] for d in dbs)
-
-        if kind == "p":
-            obj = self._get(http, f"/pages/{ident}")
-            pages.append((ident, obj))
-            if not _trashed(obj):
-                lines: list[str] | None = [] if want(obj) else None
-                below(*self._scan(http, ident, lines))
-                if lines is not None:
-                    self._lines[f"page:{ident}"] = "\n".join(lines)
-        elif kind == "s":
-            below(*self._scan(http, ident, None))
-        elif kind == "d":
-            for ds in self._get(http, f"/databases/{ident}").get("data_sources") or []:
-                if isinstance(ds, dict) and (i := _hex(ds.get("id"))):
-                    todo.append(["q", i, depth, ""])
-        else:  # "q": one page of rows of a data source
-            body = {"page_size": ROW_PAGE} | ({"start_cursor": entry[3]} if entry[3] else {})
-            d = self._json(
-                http(
-                    f"{BASE}/data_sources/{ident}/query",
-                    method="POST",
-                    headers={"Content-Type": "application/json"},
-                    body=json.dumps(body).encode(),
-                )[2]
-            )
-            res = d.get("results")
-            if not isinstance(res, list):
-                raise SyncError("bad_answer")
-            for r in res:
-                if isinstance(r, dict) and (i := _hex(r.get("id"))):
-                    pages.append((i, r))
-                    if not _trashed(r) and under and i not in self.roots:
-                        todo.append(["s", i, depth + 1])
-            nxt = d.get("next_cursor")
-            if d.get("has_more") is True and isinstance(nxt, str) and nxt:
-                todo.append(["q", ident, depth, nxt])
+        for r in res:
+            if isinstance(r, dict) and (i := _hex(r.get("id"))):
+                pages.append((i, r))
+                if not _trashed(r) and depth + 1 <= PAGE_DEPTH and i not in self.roots:
+                    todo.append(["s", i, depth + 1])
+        nxt = d.get("next_cursor")
+        if d.get("has_more") is True and isinstance(nxt, str) and nxt:
+            todo.append(["q", ident, depth, nxt])
         return pages, todo
 
     # -- scopes and who may read
@@ -415,20 +441,10 @@ class Notion:
         cur = obj
         for _ in range(MAX_CLIMB):
             p = cur.get("parent")
-            p = p if isinstance(p, dict) else {}
-            t = p.get("type")
-            if t == "page_id":
-                nid, path = _hex(p.get("page_id")), "pages"
-            elif t == "block_id":
-                nid, path = _hex(p.get("block_id")), "blocks"
-            elif t == "data_source_id" and _hex(p.get("database_id")):
-                nid, path = _hex(p.get("database_id")), "databases"
-            elif t in ("data_source_id", "database_id"):
-                nid, path = _hex(p.get(t)), "data_sources" if t == "data_source_id" else "databases"
-            else:
+            ref = _parent_ref(p if isinstance(p, dict) else {})
+            if ref is None or ref[0] is None:
                 return  # the workspace, or a kind of parent not known: nothing declared above
-            if nid is None:
-                return
+            nid, path = ref
             if path == "pages":
                 yield nid
             try:
@@ -460,9 +476,7 @@ class Notion:
             readers = self.roots[m[1]]
         else:
             readers = frozenset.intersection(*(self._expand(self.roots[r]) for r in chain))
-        digest = hashlib.blake2b(
-            "\0".join([*chain, *sorted(readers)]).encode(), digest_size=16
-        ).hexdigest()
+        digest = digest_of(*chain, *sorted(readers))
         if digest == etag:
             raise conn.Unchanged
         return conn.Acl(scope, readers, False, digest)
@@ -497,15 +511,7 @@ class Notion:
             pages, todo = [], []
             if entry[0] == "p":
                 out.append(conn.Change(f"page:{entry[1]}", scope, deleted=True))
-        for pid, obj in pages:
-            key, edited = f"page:{pid}", _t(obj.get("last_edited_time"))
-            st["n"] += 1
-            st["m"] = max(st["m"], edited)
-            if _trashed(obj):
-                out.append(conn.Change(key, scope, deleted=True))
-            elif not since or not edited or edited >= since:
-                self._pages[key] = (scope, obj)
-                out.append(conn.Change(key, scope, updated=obj.get("last_edited_time") or ""))
+        out += self._page_changes(pages, st, scope, since)
         if st["n"] < MAX_PAGES:
             st["q"].extend(reversed(todo))
         more = True
@@ -515,6 +521,20 @@ class Notion:
             more = i + 1 < len(order)
             st["i"] = (i + 1) % len(order)
         return out, json.dumps(st, separators=(",", ":"), sort_keys=True), more
+
+    def _page_changes(self, pages: list, st: dict, scope: str, since: str) -> list[conn.Change]:
+        """The changes of the pages one walk step fetched; counts them, tracks the newest edit."""
+        out: list[conn.Change] = []
+        for pid, obj in pages:
+            key, edited = f"page:{pid}", _t(obj.get("last_edited_time"))
+            st["n"] += 1
+            st["m"] = max(st["m"], edited)
+            if _trashed(obj):
+                out.append(conn.Change(key, scope, deleted=True))
+            elif not since or not edited or edited >= since:
+                self._pages[key] = (scope, obj)
+                out.append(conn.Change(key, scope, updated=obj.get("last_edited_time") or ""))
+        return out
 
     # -- one item
 
@@ -565,7 +585,15 @@ class Notion:
         m = SCOPE_RE.fullmatch(scope)
         if not m or m[1] not in self.roots:
             raise NotFound
-        stack: list[list] = [["p", m[1], 0]]
+        found = self._collect_pages(http, m[1])
+        for pid, obj in found.items():
+            self._pages[f"page:{pid}"] = (scope, obj)
+        return sorted(f"page:{p}" for p in found)
+
+    def _collect_pages(self, http, root: str) -> dict[str, dict]:
+        """Every live page below the root, by id; a page that vanishes mid-walk is skipped, but
+        the root itself vanishing raises."""
+        stack: list[list] = [["p", root, 0]]
         found: dict[str, dict] = {}
         first = True
         while stack:
@@ -581,9 +609,7 @@ class Notion:
                     found[pid] = obj
             if len(found) < MAX_PAGES:
                 stack.extend(reversed(todo))
-        for pid, obj in found.items():
-            self._pages[f"page:{pid}"] = (scope, obj)
-        return sorted(f"page:{p}" for p in found)
+        return found
 
     # -- identities
 

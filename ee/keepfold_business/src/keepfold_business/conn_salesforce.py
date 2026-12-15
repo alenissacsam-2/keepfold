@@ -37,7 +37,6 @@ hosts."""
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 from datetime import UTC, datetime, timedelta
@@ -45,12 +44,17 @@ from typing import NamedTuple
 from urllib.parse import quote, urlencode
 
 import jwt
-from cryptography.exceptions import UnsupportedAlgorithm
-from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric import rsa
 
 from keepfold_business import conn
-from keepfold_business.conn_sync import Denied, NotFound, RateLimited, SyncError
+from keepfold_business.conn_answer import digest_of, json_value, load_cursor
+from keepfold_business.conn_sync import (
+    Denied,
+    NotFound,
+    RateLimited,
+    SyncError,
+    http_now,
+    load_rsa_key,
+)
 
 API = "v62.0"  # the one pinned REST version
 JWT_LIFE = 120  # seconds the assertion lives (Salesforce allows 3 minutes)
@@ -111,7 +115,7 @@ def _utcnow() -> datetime:
 
 def _now(http) -> datetime:
     """The turn's clock (injected in tests), else the wall clock."""
-    return getattr(getattr(http, "run", None), "clock", _utcnow)()
+    return http_now(http, _utcnow)
 
 
 # ---- config --------------------------------------------------------------------------------------
@@ -166,30 +170,7 @@ def make(cfg: dict) -> Salesforce:
 # ---- the integration user's key ------------------------------------------------------------------
 
 
-def _load_key(secret: bytes) -> rsa.RSAPrivateKey:
-    """The connected app's RSA key from PEM or DER. A reason word on any failure, never key text."""
-    try:
-        load = (
-            serialization.load_pem_private_key
-            if secret.lstrip().startswith(b"-----")
-            else serialization.load_der_private_key
-        )
-        key = load(secret, password=None)
-    except ValueError, TypeError, UnsupportedAlgorithm:
-        raise Denied("bad_credential") from None
-    if not isinstance(key, rsa.RSAPrivateKey) or key.key_size < 2048:
-        raise Denied("bad_credential")
-    return key
-
-
 # ---- small parsers -------------------------------------------------------------------------------
-
-
-def _json(raw: bytes):
-    try:
-        return json.loads(raw)
-    except ValueError:
-        raise SyncError("bad_answer") from None
 
 
 def _ts(s) -> datetime | None:
@@ -212,10 +193,6 @@ def _id(v) -> str | None:
 
 def _text(v) -> str:
     return v if isinstance(v, str) else ""
-
-
-def _digest(*parts) -> str:
-    return hashlib.blake2b("\0".join(map(str, parts)).encode(), digest_size=16).hexdigest()
 
 
 def _quoted(ids) -> str:
@@ -243,11 +220,7 @@ class Rec(NamedTuple):
 
 
 def _cursor(raw) -> dict:
-    try:
-        d = json.loads(raw) if raw else {}
-    except ValueError:
-        d = {}
-    d = d if isinstance(d, dict) else {}
+    d = load_cursor(raw)
     s = d.get("s") if isinstance(d.get("s"), dict) else {}
     return {
         "p": d["p"] if isinstance(d.get("p"), int) else 0,
@@ -301,7 +274,7 @@ class Salesforce:
                 "aud": f"https://{self.login_host}",
                 "exp": iat + JWT_LIFE,
             },
-            _load_key(secret),
+            load_rsa_key(secret),
             algorithm="RS256",
         )
         _, _, raw = http(
@@ -310,7 +283,7 @@ class Salesforce:
             headers={"Content-Type": "application/x-www-form-urlencoded"},
             body=urlencode({"grant_type": GRANT, "assertion": signed}).encode(),
         )
-        d = _json(raw)
+        d = json_value(raw)
         d = d if isinstance(d, dict) else {}
         token, inst = d.get("access_token"), d.get("instance_url")
         if not isinstance(token, str) or not token.isascii() or not token.strip():
@@ -347,7 +320,7 @@ class Salesforce:
         out: list[dict] = []
         for _ in range(MAX_PAGES):
             _, _, raw = self._call(http, url)
-            d = _json(raw)
+            d = json_value(raw)
             rows = d.get("records") if isinstance(d, dict) else None
             if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
                 raise SyncError("bad_answer")
@@ -366,7 +339,7 @@ class Salesforce:
         if self._checked:
             return
         _, _, raw = self._call(http, f"{self.base}/limits")
-        d = _json(raw)
+        d = json_value(raw)
         daily = d.get("DailyApiRequests") if isinstance(d, dict) else None
         mx, left = (
             (daily.get("Max"), daily.get("Remaining")) if isinstance(daily, dict) else (None, None)
@@ -442,7 +415,7 @@ class Salesforce:
         return idx
 
     @staticmethod
-    def _activity(idx, by_id, kind, rows, parents, only: str | None = None) -> None:
+    def _activity(idx, by_id, kind, rows, parents, *, only: str | None = None) -> None:
         for r in rows:
             i, t = _id(r.get("Id")), _ts(r.get("SystemModstamp"))
             ps = sorted(
@@ -540,31 +513,32 @@ class Salesforce:
             return
         if self._bad & set(need):  # this chunk failed earlier this turn: no second try
             raise SyncError("partial_composite")
+        chunks = self._fill_chunks(need, users)
+        got, failed = self._run_composite(http, _ura_subrequests(chunks, users))
+        for n, chunk in enumerate(chunks):
+            if n in failed:
+                self._bad |= set(chunk)
+                continue
+            for u in users:
+                for rid in chunk:
+                    self._ura[u, rid] = got.get((u, rid), False)  # not answered: no access
+        if self._bad & set(need):
+            raise SyncError("partial_composite")
+
+    def _fill_chunks(self, need: list[str], users: list[str]) -> list[list[str]]:
+        """The ids to ask about, in chunks: those needed, topped up from the scopes this pass is
+        about to walk (`self.due`) so the first miss pays for the next ones too."""
         due = [k.partition(":")[2] for k in self.due if k.startswith(("opp:", "case:"))]
         extra = [
             i
             for i in due
             if i not in need and i not in self._bad and any((u, i) not in self._ura for u in users)
         ]
-        chunks = _chunks(need + extra[: max(0, URA_CHUNK - len(need))], URA_CHUNK)
-        subs = []
-        for n, chunk in enumerate(chunks):
-            for u in users:
-                q = (
-                    "SELECT RecordId, HasReadAccess FROM UserRecordAccess WHERE UserId = "
-                    f"'{u}' AND RecordId IN ({_quoted(chunk)})"
-                )
-                subs.append(
-                    (
-                        n,
-                        u,
-                        {
-                            "method": "GET",
-                            "referenceId": f"q{len(subs)}",
-                            "url": f"/services/data/{API}/query?q=" + quote(q, safe=""),
-                        },
-                    )
-                )
+        return _chunks(need + extra[: max(0, URA_CHUNK - len(need))], URA_CHUNK)
+
+    def _run_composite(self, http, subs: list) -> tuple[dict, set[int]]:
+        """Send the subrequests five queries to a Composite request. Returns the `(user, record)`
+        pairs that can read, and the chunk numbers with a failed subrequest."""
         got: dict[tuple[str, str], bool] = {}
         failed: set[int] = set()
         for batch in _chunks(subs, COMPOSITE_QUERIES):
@@ -576,34 +550,13 @@ class Salesforce:
                 headers={"Content-Type": "application/json"},
                 body=body.encode(),
             )
-            d = _json(raw)
+            d = json_value(raw)
             rs = d.get("compositeResponse") if isinstance(d, dict) else None
             if not isinstance(rs, list) or len(rs) != len(batch):
                 failed |= {n for n, _, _ in batch}
                 continue
-            by_ref = {r.get("referenceId"): r for r in rs if isinstance(r, dict)}
-            for n, u, s in batch:
-                r = by_ref.get(s["referenceId"]) or {}
-                answer = r.get("body") if isinstance(r.get("body"), dict) else {}
-                if r.get("httpStatusCode") != 200 or not isinstance(answer.get("records"), list):
-                    failed.add(n)
-                    continue
-                for x in answer["records"]:
-                    if (
-                        isinstance(x, dict)
-                        and (rid := _id(x.get("RecordId")))
-                        and x.get("HasReadAccess") is True
-                    ):
-                        got[u, rid] = True
-        for n, chunk in enumerate(chunks):
-            if n in failed:
-                self._bad |= set(chunk)
-                continue
-            for u in users:
-                for rid in chunk:
-                    self._ura[u, rid] = got.get((u, rid), False)  # not answered: no access
-        if self._bad & set(need):
-            raise SyncError("partial_composite")
+            _read_composite(batch, rs, got, failed)
+        return got, failed
 
     def acl(self, http, scope: str, etag: str | None) -> conn.Acl:
         m = KEY_RE.fullmatch(scope)
@@ -620,7 +573,7 @@ class Salesforce:
                 pr = idx[p]
                 ok = self._fls(http, pr.kind)
                 readers |= {u for u in users if u in ok and self._ura.get((u, pr.id))}
-        digest = _digest(*sorted(readers))
+        digest = digest_of(*sorted(readers))
         if digest == etag:
             raise conn.Unchanged
         return conn.Acl(
@@ -650,14 +603,8 @@ class Salesforce:
 
     def _stream(self, http, name: str, ss: dict, n: int, idx: dict[str, Rec]):
         mine = [r for r in idx.values() if r.kind == ("case" if name == "cc" else name)]
-        if not (LIT_RE.fullmatch(str(ss.get("t", ""))) and (ss.get("i") == "" or _id(ss.get("i")))):
-            ss.clear()
-            if name == "cc":  # comments before this sync are in the Case items it reads
-                ss["t"], ss["i"] = _lit(_now(http)), ""
-            elif mine:
-                ss["t"], ss["i"] = _lit(min(r.ts for r in mine)), ""
-            else:
-                return [], 1
+        if not self._stream_start(http, name, ss, mine):
+            return [], 1
         t, i = ss["t"], ss["i"]
         rows = self._soql(
             http,
@@ -665,8 +612,29 @@ class Salesforce:
             f"{t} OR (SystemModstamp = {t} AND Id > '{i}')) "
             f"ORDER BY SystemModstamp, Id LIMIT {n}",
         )
-        out: dict[str, conn.Change] = {}
         comments = self._comments(http, rows) if name == "case" else {}
+        out = self._stream_changes(name, rows, ss, idx, comments)
+        return list(out.values()), 0 if len(rows) >= n else 1
+
+    def _stream_start(self, http, name: str, ss: dict, mine: list[Rec]) -> bool:
+        """Make sure the stream has a valid `(time, id)` start. False: nothing to read yet (no
+        mirrored parent to start from)."""
+        if LIT_RE.fullmatch(str(ss.get("t", ""))) and (ss.get("i") == "" or _id(ss.get("i"))):
+            return True
+        ss.clear()
+        if name == "cc":  # comments before this sync are in the Case items it reads
+            ss["t"], ss["i"] = _lit(_now(http)), ""
+        elif mine:
+            ss["t"], ss["i"] = _lit(min(r.ts for r in mine)), ""
+        else:
+            return False
+        return True
+
+    def _stream_changes(
+        self, name: str, rows: list[dict], ss: dict, idx: dict[str, Rec], comments: dict
+    ) -> dict[str, conn.Change]:
+        """The changes of a page of rows, by key; moves the stream's `(time, id)` past each row."""
+        out: dict[str, conn.Change] = {}
         for r in rows:
             rid, mod = _id(r.get("Id")), _ts(r.get("SystemModstamp"))
             if rid is None or mod is None:
@@ -680,7 +648,7 @@ class Salesforce:
             if name in ("opp", "case", "note", "email"):
                 self._texts[key] = self._item(name, r, comments.get(rid, []))
             out[key] = conn.Change(key, key, updated=mod.isoformat())
-        return list(out.values()), 0 if len(rows) >= n else 1
+        return out
 
     def _comments(self, http, cases: list[dict]) -> dict[str, list[dict]]:
         ids = [i for r in cases if (i := _id(r.get("Id")))]
@@ -731,33 +699,10 @@ class Salesforce:
     def _deleted(self, http, name: str, ss: dict, n: int, idx: dict[str, Rec]):
         """Deletions since the last window, from `getDeleted`. The window is fixed while its list is
         paged, so a long list is read in slices and nothing is lost between two calls."""
-        now = _now(http)
-        win = ss.get("w")
-        if not (isinstance(win, list) and len(win) == 2 and all(_ts(x) for x in win)):
-            end = _ts(ss.get("e"))
-            if end is None:  # first call: nothing is stored yet, so nothing can have been deleted
-                ss["e"] = _lit(now)
-                return [], 1
-            start = max(end, now - timedelta(days=29))
-            if now - start < timedelta(minutes=1):
-                return [], 1
-            ss["w"], ss["o"] = [_lit(start), _lit(now)], 0
-            win = ss["w"]
-        keys: list[str] = []
-        for kind in DELETABLE:
-            if not self._on(kind):
-                continue
-            _, _, raw = self._call(
-                http,
-                f"{self.base}/sobjects/{SOBJ[kind]}/deleted/?start="
-                f"{quote(win[0])}&end={quote(win[1])}",
-            )
-            d = _json(raw)
-            rows = d.get("deletedRecords") if isinstance(d, dict) else None
-            if not isinstance(rows, list):
-                raise SyncError("bad_answer")
-            keys += [f"{kind}:{i}" for r in rows if isinstance(r, dict) and (i := _id(r.get("id")))]
-        keys = sorted(set(keys))
+        win = _deleted_window(ss, _now(http))
+        if win is None:
+            return [], 1
+        keys = self._deleted_keys(http, win)
         off = ss.get("o") if isinstance(ss.get("o"), int) else 0
         out = [conn.Change(k, "", deleted=True) for k in keys[off : off + n]]
         if off + n < len(keys):
@@ -767,6 +712,24 @@ class Salesforce:
         ss.pop("w", None)
         ss.pop("o", None)
         return out, 1
+
+    def _deleted_keys(self, http, win: list[str]) -> list[str]:
+        """The keys of the records deleted inside the window, sorted."""
+        keys: list[str] = []
+        for kind in DELETABLE:
+            if not self._on(kind):
+                continue
+            _, _, raw = self._call(
+                http,
+                f"{self.base}/sobjects/{SOBJ[kind]}/deleted/?start="
+                f"{quote(win[0])}&end={quote(win[1])}",
+            )
+            d = json_value(raw)
+            rows = d.get("deletedRecords") if isinstance(d, dict) else None
+            if not isinstance(rows, list):
+                raise SyncError("bad_answer")
+            keys += [f"{kind}:{i}" for r in rows if isinstance(r, dict) and (i := _id(r.get("id")))]
+        return sorted(set(keys))
 
     # -- one item
 
@@ -817,6 +780,65 @@ class Salesforce:
                 if isinstance(v := r.get(field), str) and v.strip():
                     out.append((i, how, v))
         return out
+
+
+def _deleted_window(ss: dict, now: datetime) -> list[str] | None:
+    """The `[start, end]` window the deletions are read for, fixed while its list is paged. None:
+    nothing to read this call (the first call, or less than a minute since the last window)."""
+    win = ss.get("w")
+    if isinstance(win, list) and len(win) == 2 and all(_ts(x) for x in win):
+        return win
+    end = _ts(ss.get("e"))
+    if end is None:  # first call: nothing is stored yet, so nothing can have been deleted
+        ss["e"] = _lit(now)
+        return None
+    start = max(end, now - timedelta(days=29))
+    if now - start < timedelta(minutes=1):
+        return None
+    ss["w"], ss["o"] = [_lit(start), _lit(now)], 0
+    return ss["w"]
+
+
+def _ura_subrequests(chunks: list[list[str]], users: list[str]) -> list[tuple[int, str, dict]]:
+    """One `UserRecordAccess` query per (chunk, user), as `(chunk number, user, subrequest)`."""
+    subs: list[tuple[int, str, dict]] = []
+    for n, chunk in enumerate(chunks):
+        for u in users:
+            q = (
+                "SELECT RecordId, HasReadAccess FROM UserRecordAccess WHERE UserId = "
+                f"'{u}' AND RecordId IN ({_quoted(chunk)})"
+            )
+            subs.append(
+                (
+                    n,
+                    u,
+                    {
+                        "method": "GET",
+                        "referenceId": f"q{len(subs)}",
+                        "url": f"/services/data/{API}/query?q=" + quote(q, safe=""),
+                    },
+                )
+            )
+    return subs
+
+
+def _read_composite(batch: list, rs: list, got: dict, failed: set[int]) -> None:
+    """Add the readable `(user, record)` pairs of one Composite answer to `got`, and the chunk of
+    each failed subrequest to `failed`."""
+    by_ref = {r.get("referenceId"): r for r in rs if isinstance(r, dict)}
+    for n, u, s in batch:
+        r = by_ref.get(s["referenceId"]) or {}
+        answer = r.get("body") if isinstance(r.get("body"), dict) else {}
+        if r.get("httpStatusCode") != 200 or not isinstance(answer.get("records"), list):
+            failed.add(n)
+            continue
+        for x in answer["records"]:
+            if (
+                isinstance(x, dict)
+                and (rid := _id(x.get("RecordId")))
+                and x.get("HasReadAccess") is True
+            ):
+                got[u, rid] = True
 
 
 def _lines(*pairs) -> str:

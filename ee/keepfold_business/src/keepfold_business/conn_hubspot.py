@@ -53,7 +53,6 @@ module never logs and never formats a URL, a token or an answer into a message."
 
 from __future__ import annotations
 
-import hashlib
 import html
 import json
 import re
@@ -62,6 +61,7 @@ from datetime import UTC, datetime
 from urllib.parse import urlencode
 
 from keepfold_business import conn
+from keepfold_business.conn_answer import digest_of, json_object, load_cursor
 from keepfold_business.conn_sync import Denied, NotFound, Stop, SyncError
 
 HOST = "api.hubapi.com"
@@ -122,17 +122,8 @@ def _ids(raw, name: str) -> list[str]:
     return sorted({_uid(x) for x in raw})  # type: ignore[misc]
 
 
-def check(rest: dict) -> dict:
-    """The kind's own keys. `view_rules_confirmed` must be true and `pipelines` must name every one
-    of `deals` and `tickets` that `objects` lists: no pipeline listed, nothing mirrored."""
-    if set(rest) - OWN:
-        raise ValueError("unknown setting")
-    if rest.get("view_rules_confirmed") is not True:
-        raise ValueError(
-            "view_rules_confirmed must be true: it states that the listed pipelines "
-            "have no access restriction and the mirrored fields no field permission"
-        )
-    objs = rest.get("objects", list(DEFAULT_OBJECTS))
+def _check_objects(objs) -> list[str]:
+    """The listed object kinds, in the module's order; any other shape is refused."""
     if (
         not isinstance(objs, list)
         or not objs
@@ -140,14 +131,11 @@ def check(rest: dict) -> dict:
         or any(not isinstance(o, str) or o not in OBJECTS for o in objs)
     ):
         raise ValueError("objects is a list of deals, tickets, notes, calls and meetings")
-    objs = [o for o in OBJECTS if o in objs]
-    parents = [o for o in PARENTS if o in objs]
-    if not parents:
-        raise ValueError(
-            "objects needs deals or tickets: notes, calls and meetings are mirrored "
-            "only on their records"
-        )
-    raw = rest.get("pipelines")
+    return [o for o in OBJECTS if o in objs]
+
+
+def _check_pipelines(raw, parents: list[str]) -> dict[str, list[str]]:
+    """The pipeline ids of each of `parents` (deals, tickets): 1 to 50 each, sorted."""
     if not isinstance(raw, dict) or set(raw) != set(parents):
         raise ValueError(
             "pipelines is an object of pipeline ids for each of deals and tickets "
@@ -163,6 +151,27 @@ def check(rest: dict) -> dict:
         ):
             raise ValueError("a pipelines entry is a list of 1 to 50 pipeline ids")
         pipes[o] = sorted(set(ids))
+    return pipes
+
+
+def check(rest: dict) -> dict:
+    """The kind's own keys. `view_rules_confirmed` must be true and `pipelines` must name every one
+    of `deals` and `tickets` that `objects` lists: no pipeline listed, nothing mirrored."""
+    if set(rest) - OWN:
+        raise ValueError("unknown setting")
+    if rest.get("view_rules_confirmed") is not True:
+        raise ValueError(
+            "view_rules_confirmed must be true: it states that the listed pipelines "
+            "have no access restriction and the mirrored fields no field permission"
+        )
+    objs = _check_objects(rest.get("objects", list(DEFAULT_OBJECTS)))
+    parents = [o for o in PARENTS if o in objs]
+    if not parents:
+        raise ValueError(
+            "objects needs deals or tickets: notes, calls and meetings are mirrored "
+            "only on their records"
+        )
+    pipes = _check_pipelines(rest.get("pipelines"), parents)
     if not isinstance(rest.get("team_view", False), bool):
         raise ValueError("team_view must be true or false")
     return {
@@ -180,16 +189,6 @@ def make(cfg: dict) -> HubSpot:
 
 
 # ---- small parsers -------------------------------------------------------------------------------
-
-
-def _json(raw: bytes) -> dict:
-    try:
-        d = json.loads(raw)
-    except ValueError:
-        raise SyncError("bad_answer") from None
-    if not isinstance(d, dict):
-        raise SyncError("bad_answer")
-    return d
 
 
 def _ms(v) -> int:
@@ -229,14 +228,6 @@ def _rec(obj: str, row) -> dict | None:
         if isinstance(props, dict)
         else {}
     )
-    parents: list[tuple[str, str]] = []
-    assoc = row.get("associations")
-    for pobj in PARENTS:
-        block = assoc.get(pobj) if isinstance(assoc, dict) else None
-        res = block.get("results") if isinstance(block, dict) else None
-        for x in res if isinstance(res, list) else ():
-            if isinstance(x, dict) and (pid := _uid(x.get("id"))) is not None:
-                parents.append((pobj, pid))  # only the first page of associations: narrower
     return {
         "obj": obj,
         "id": i,
@@ -244,19 +235,29 @@ def _rec(obj: str, row) -> dict | None:
         "pipe": props.get(PIPE.get(obj, ""), ""),
         "mod": props.get("hs_lastmodifieddate", ""),
         "props": props,
-        "parents": tuple(dict.fromkeys(parents)),
+        "parents": tuple(dict.fromkeys(_parent_links(row))),
     }
+
+
+def _parent_links(row: dict) -> list[tuple[str, str]]:
+    """`(parent object, id)` of the deals and tickets a row is associated with. Only the first
+    page of associations is read: narrower, never wider."""
+    parents: list[tuple[str, str]] = []
+    assoc = row.get("associations")
+    for pobj in PARENTS:
+        block = assoc.get(pobj) if isinstance(assoc, dict) else None
+        res = block.get("results") if isinstance(block, dict) else None
+        for x in res if isinstance(res, list) else ():
+            if isinstance(x, dict) and (pid := _uid(x.get("id"))) is not None:
+                parents.append((pobj, pid))
+    return parents
 
 
 def _cursor(raw, objects: tuple[str, ...]) -> dict:
     """`w` the watermark (ms) of each object's last finished walk, `i` the object being walked, `s`
     its query's lower bound (None: not started), `a` the search offset, `m` the newest time emitted
     and `b` the ids emitted at that time. Anything odd restarts the walk of that object."""
-    try:
-        d = json.loads(raw) if raw else {}
-    except ValueError:
-        d = {}
-    d = d if isinstance(d, dict) else {}
+    d = load_cursor(raw)
 
     def num(v, hi=None):
         ok = isinstance(v, int) and not isinstance(v, bool) and v >= 0 and (hi is None or v <= hi)
@@ -322,7 +323,7 @@ class HubSpot:
 
     @staticmethod
     def _get(http, path: str, q: dict | None = None) -> dict:
-        return _json(http(f"{BASE}{path}" + (f"?{urlencode(q)}" if q else ""))[2])
+        return json_object(http(f"{BASE}{path}" + (f"?{urlencode(q)}" if q else ""))[2])
 
     def _page(self, http, path: str, q: dict) -> list[dict]:
         """Every row of a paged list, or the call raises: a part is never returned (D6 rule 2)."""
@@ -541,7 +542,7 @@ class HubSpot:
             else [p for x in r["parents"] if self._mirrored(http, p := self._light(http, x))]
         )
         readers = frozenset().union(*(self._readers(http, h) for h in homes))  # type: ignore[arg-type]
-        digest = hashlib.blake2b("\0".join(sorted(readers)).encode(), digest_size=16).hexdigest()
+        digest = digest_of(*sorted(readers))
         if digest == etag:
             raise conn.Unchanged
         return conn.Acl(scope, readers, False, digest)
@@ -563,13 +564,23 @@ class HubSpot:
         keep = self._schema(http, obj)
         s = st["s"] if st["s"] is not None else max(0, st["w"].get(obj, 0) - OVERLAP_MS)
         n = min(200, limit if obj in PARENTS else max(1, limit // 4))  # an activity costs reads
-        flt = [{"propertyName": "hs_lastmodifieddate", "operator": "GTE", "value": str(s)}]
+        d = self._search(http, obj, since=s, after=st["a"], size=n, keep=keep)
+        res = d.get("results")
+        if not isinstance(res, list):
+            raise SyncError("bad_answer")
+        out, m, b = self._emit_rows(obj, res, st["m"], list(st["b"]))
+        more = self._advance(st, d, s=s, n=n, m=m, b=b)
+        return out, json.dumps(st, separators=(",", ":"), sort_keys=True), more
+
+    def _search(self, http, obj: str, *, since: int, after: int, size: int, keep) -> dict:
+        """One search page of one object, oldest change first, from `since` (ms)."""
+        flt = [{"propertyName": "hs_lastmodifieddate", "operator": "GTE", "value": str(since)}]
         if obj in PIPE:
             flt.append(
                 {"propertyName": PIPE[obj], "operator": "IN", "values": sorted(self.pipelines[obj])}
             )
         self._throttle()
-        d = _json(
+        return json_object(
             http(
                 f"{BASE}/crm/v3/objects/{obj}/search",
                 method="POST",
@@ -581,17 +592,19 @@ class HubSpot:
                             {"propertyName": "hs_lastmodifieddate", "direction": "ASCENDING"}
                         ],
                         "properties": [*_struct(obj), *keep],
-                        "limit": n,
-                        "after": str(st["a"]),
+                        "limit": size,
+                        "after": str(after),
                     }
                 ).encode(),
             )[2]
         )
-        res = d.get("results")
-        if not isinstance(res, list):
-            raise SyncError("bad_answer")
+
+    def _emit_rows(
+        self, obj: str, res: list, m: int, b: list
+    ) -> tuple[list[conn.Change], int, list]:
+        """The changes of a search page, and the newest time `m` with the ids already emitted at
+        it (`b`), so a restart at that time does not emit them again."""
         out: list[conn.Change] = []
-        m, b = st["m"], list(st["b"])
         for row in res:
             if (r := _rec(obj, row)) is None:
                 continue
@@ -602,16 +615,27 @@ class HubSpot:
                 m, b = t, []
             if t == m and len(b) < MAX_BOUNDARY:
                 b.append(r["id"])
-            if obj in PARENTS and r["pipe"] not in self.pipelines[obj]:
-                continue
-            key = f"{SINGULAR[obj]}:{r['id']}"
-            if obj in PARENTS:
-                self._hits[key] = r
-            out.append(conn.Change(key, key, updated=r["mod"]))
+            if (ch := self._row_change(obj, r)) is not None:
+                out.append(ch)
+        return out, m, b
+
+    def _row_change(self, obj: str, r: dict) -> conn.Change | None:
+        """The change of one record; None for a deal or ticket outside the listed pipelines. A
+        parent's record is kept so `text` need not fetch it again."""
+        if obj in PARENTS and r["pipe"] not in self.pipelines[obj]:
+            return None
+        key = f"{SINGULAR[obj]}:{r['id']}"
+        if obj in PARENTS:
+            self._hits[key] = r
+        return conn.Change(key, key, updated=r["mod"])
+
+    def _advance(self, st: dict, d: dict, *, s: int, n: int, m: int, b: list) -> bool:
+        """Move the cursor past the page just read; True while more objects or pages are left."""
+        i = st["i"]
+        obj = self.objects[i]
         nxt = d.get("paging")
         nxt = nxt.get("next") if isinstance(nxt, dict) else None
         after = nxt.get("after") if isinstance(nxt, dict) else None
-        more = True
         if after is not None:
             if not isinstance(after, str) or not after.isdigit():
                 raise SyncError("bad_answer")
@@ -620,13 +644,14 @@ class HubSpot:
                 if m <= s:
                     raise SyncError("search_cap")  # more than the cap in one millisecond
                 st.update(s=m, a=0)
-        else:  # this object is walked: its next walk starts from the newest time seen
-            st["w"][obj] = max(st["w"].get(obj, 0), m)
-            st.update(i=i + 1, s=None, a=0, m=0, b=[])
-            more = i + 1 < len(self.objects)
-            if not more:
-                st["i"] = 0
-        return out, json.dumps(st, separators=(",", ":"), sort_keys=True), more
+            return True
+        # this object is walked: its next walk starts from the newest time seen
+        st["w"][obj] = max(st["w"].get(obj, 0), m)
+        st.update(i=i + 1, s=None, a=0, m=0, b=[])
+        more = i + 1 < len(self.objects)
+        if not more:
+            st["i"] = 0
+        return more
 
     # -- one item
 
