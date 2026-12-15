@@ -1997,7 +1997,8 @@ def _outside_pair(index: Index, id: str, w: str) -> bool:
             drop |= {i, j}
     rest = [_ZH_PAIR.sub(" ", t) if HAN_RE.search(t) else t for i, t in enumerate(toks)
             if i not in drop]
-    return any(w in t for t in rest) if HAN_RE.search(w) else w in rest
+    seen = (lambda ts: any(w in t for t in ts)) if HAN_RE.search(w) else (lambda ts: w in ts)
+    return not seen(toks) or seen(rest)  # held by a looser form (sound-alike): as `held` has it
 
 
 def _frame(w: str) -> bool:

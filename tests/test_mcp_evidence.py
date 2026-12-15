@@ -366,3 +366,10 @@ def test_a_chinese_kin_term_after_wo_is_a_possessed_head(vault):
         assert out["hits"] and out["next"].startswith("Only weak matches"), q
     assert "searched" not in c.keepfold_recall("我哥哥的名字是什么？")
     assert "searched" not in c.keepfold_recall("我弟弟喜欢什么？")
+
+
+def test_a_mother_held_in_a_form_the_tokens_miss_still_answers(vault):
+    """The pair rule drops a page only when it sees the kin word, as written, inside pairs alone;
+    a page `held` finds by a looser form (a stem, a sound-alike) stays as `held` has it."""
+    c = _padded(vault, {"a": "Meri mumy ka naam Kavita hai."})
+    assert "searched" not in c.keepfold_recall("meri mummy ka naam kya hai?")  # "mumy": sound-alike
