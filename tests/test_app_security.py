@@ -9,7 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from keepfold.app import actions, server, targets
+from keepfold import ai_apps
+from keepfold.app import actions, server
 
 pytestmark = [pytest.mark.usefixtures("home"), pytest.mark.gate("G8")]
 ASSETS = Path(server.__file__).resolve().parents[1] / "assets"
@@ -18,8 +19,8 @@ ASSETS = Path(server.__file__).resolve().parents[1] / "assets"
 @pytest.fixture(autouse=True)
 def fakes(monkeypatch):
     """Nothing real starts, opens or listens on the owner's port."""
-    monkeypatch.setattr(targets, "_which", lambda c: None)
-    monkeypatch.setattr(targets, "_run", lambda args, timeout=300: (False, "faked"))
+    monkeypatch.setattr(ai_apps, "_which", lambda c: None)
+    monkeypatch.setattr(ai_apps, "_run", lambda args, timeout=300: (False, "faked"))
     monkeypatch.setattr(actions, "_popen", lambda *a, **k: pytest.fail("a process started"))
     monkeypatch.setattr(server, "_open", lambda url: None)
     monkeypatch.setattr(server, "_obsidian", lambda: True)

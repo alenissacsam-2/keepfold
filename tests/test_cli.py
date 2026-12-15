@@ -189,9 +189,9 @@ def test_doctor_pass_and_fail(vault, monkeypatch):
     monkeypatch.setattr(
         shutil, "which", lambda c, *a, **k: "keepfold" if c == "keepfold" else real(c, *a, **k)
     )
-    from keepfold.app import targets
+    from keepfold import ai_apps
 
-    monkeypatch.setattr(targets, "_which", lambda c: None)  # never the real `claude`
+    monkeypatch.setattr(ai_apps, "_which", lambda c: None)  # never the real `claude`
     r = run("doctor", "--vault", vault, ok=False)  # no git yet
     assert r.exit_code == 1 and "FAIL  Vault git" in r.output
     run("init", vault)

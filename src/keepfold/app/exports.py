@@ -273,7 +273,7 @@ def _claude_recent(now: float) -> bool:
 def _remind(now: float) -> bool:
     """The claude.ai reminder: Claude Desktop is connected, no claude.ai export came in the
     last DAYS days, and Later was not clicked in that time."""
-    from keepfold.app import targets
+    from keepfold import ai_apps
 
     try:
         if datetime.fromisoformat(_state().get("later", "")).timestamp() > now:
@@ -281,7 +281,7 @@ def _remind(now: float) -> bool:
     except TypeError, ValueError:
         pass
     try:
-        on = targets.ClaudeDesktop().connected()
+        on = ai_apps.ClaudeDesktop().connected()
     except OSError, ValueError:
         on = False
     return on and not _claude_recent(now)

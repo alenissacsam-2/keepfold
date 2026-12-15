@@ -19,7 +19,17 @@ from typing import Annotated
 
 import typer
 
-from keepfold import atomic, levels, planner, render, seams, sync_resolve, taint, vault_format
+from keepfold import (
+    ai_apps,
+    atomic,
+    levels,
+    planner,
+    render,
+    seams,
+    sync_resolve,
+    taint,
+    vault_format,
+)
 from keepfold import backup as backup_mod
 from keepfold import cram as cram_mod
 from keepfold import dashboard as dashboard_mod
@@ -38,7 +48,6 @@ from keepfold.events import (
     void_event,
 )
 from keepfold.session import _git
-from keepfold.update import CHECKOUT, REPO  # stdlib-only; update must not import cli (a cycle)
 from keepfold.vault import (
     CHAT_ARCHIVE,
     PRIVATE_BROWSE_DIR,
@@ -888,7 +897,7 @@ def migrate(
 
 # ---- setup wizard, sample vault -------------------------------------------------
 
-RELEASES = f"https://github.com/{REPO}/releases"
+RELEASES = f"https://github.com/{ai_apps.REPO}/releases"
 FIRST_PROMPTS = ("what do you know about me?", "/keepfold", "remember that I prefer short answers")
 PRIVACY = (
     "Privacy: the vault stays in a folder on this disk; Keepfold has no account or "
@@ -897,14 +906,6 @@ PRIVACY = (
     "Updates). Its server listens on 127.0.0.1 only. Tool results go to the AI model you "
     "chat with. See docs/PRIVACY.md."
 )
-
-
-def _marketplace() -> str | None:
-    """Where `claude plugin marketplace add` points: this source checkout, else the published
-    repo; None while neither exists."""
-    if (CHECKOUT / ".claude-plugin" / "marketplace.json").is_file():
-        return str(CHECKOUT)
-    return None if "<" in REPO else REPO
 
 
 NO_MARKETPLACE = (
@@ -1047,7 +1048,7 @@ def setup(
             if model
             else "skip     model"
         )
-        src = _marketplace()
+        src = ai_apps.marketplace()
         typer.echo(
             "skip     Claude Code plugin"
             if no_code
@@ -1122,13 +1123,13 @@ def setup(
 
 
 def _setup_code(ask) -> None:
-    src = _marketplace()
+    src = ai_apps.marketplace()
     if src is None:
         typer.echo(NO_MARKETPLACE)
         return
     cmds = [["plugin", "marketplace", "add", src], ["plugin", "install", "keepfold@keepfold"]]
     claude = shutil.which("claude")
-    if src == REPO and session_mod.git_exe() is None:  # Claude Code clones the repo with git
+    if src == ai_apps.REPO and session_mod.git_exe() is None:  # Claude Code clones it with git
         from keepfold.app.wizard import GIT_PAGE
 
         typer.echo(
@@ -1137,7 +1138,7 @@ def _setup_code(ask) -> None:
         )
         return
     # runs `claude` itself only once a published repo is chosen; a checkout path is printed
-    if claude and "<" not in REPO and ask("Install the Claude Code plugin with `claude`?"):
+    if claude and "<" not in ai_apps.REPO and ask("Install the Claude Code plugin with `claude`?"):
         for c in cmds:
             r = subprocess.run(
                 [claude, *c], capture_output=True, text=True, creationflags=NO_WINDOW
@@ -1157,17 +1158,13 @@ def _setup_code(ask) -> None:
 def _desktop_change(p: Path, entry: dict, dry_run: bool = False) -> str:
     """Set mcpServers.keepfold in `p` through the app's writer (timestamped backups); returns
     "created", "updated" or "unchanged". ValueError leaves a file it cannot parse untouched."""
-    from keepfold.app import targets
-
     existed = p.is_file()
-    if targets.edit_json(p, "mcpServers", entry, dry_run=dry_run) == "none":
+    if ai_apps.edit_json(p, "mcpServers", entry, dry_run=dry_run) == "none":
         return "unchanged"
     return "updated" if existed else "created"
 
 
 def _setup_desktop(configs: list[Path], entry: dict, ask) -> None:
-    from keepfold.app import targets
-
     if not configs:
         typer.echo(
             "Claude desktop: no config folder found. Open Settings > Developer > Edit "
@@ -1191,10 +1188,11 @@ def _setup_desktop(configs: list[Path], entry: dict, ask) -> None:
             if status == "updated"
             else f"created  {p}"
         )
-    src = _marketplace()
+    src = ai_apps.marketplace()
+    checkout = ai_apps.CHECKOUT
     zip_from = (
-        f"{CHECKOUT / 'dist'} (build it with `uv run python scripts/build_skills.py` in {CHECKOUT})"
-        if src == str(CHECKOUT)
+        f"{checkout / 'dist'} (build it with `uv run python scripts/build_skills.py` in {checkout})"
+        if src == str(checkout)
         else f"{RELEASES}/latest/download/keepfold-skill.zip"
     )
     typer.echo(
@@ -1204,7 +1202,7 @@ def _setup_desktop(configs: list[Path], entry: dict, ask) -> None:
     )
     _paste_text(
         "Chat has no hooks, so Claude uses Keepfold in every chat only when its "
-        "instructions say so. " + targets.PASTE_DESKTOP
+        "instructions say so. " + ai_apps.PASTE_DESKTOP
     )
 
 
@@ -1220,9 +1218,7 @@ def _paste_text(where: str) -> None:
 def disconnect() -> None:
     """Remove Keepfold from every AI app it is connected to, as Connect AI apps does (backups
     beside each file). The Windows uninstaller runs it when asked."""
-    from keepfold.app import targets
-
-    rows = targets.apply_all({t.id: False for t in targets.targets()}, None, typer.echo)
+    rows = ai_apps.apply_all({t.id: False for t in ai_apps.targets()}, None, typer.echo)
     for r in rows:
         typer.echo(
             f"{r['change']:<8} {r['label']}: {r.get('file') or ''} {r.get('detail') or ''}".rstrip()

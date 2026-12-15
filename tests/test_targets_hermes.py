@@ -7,8 +7,7 @@ import sys
 
 import pytest
 
-from keepfold import packs
-from keepfold.app import targets
+from keepfold import ai_apps, packs
 
 ENTRY = {"command": "C:\\tools\\keepfold.exe", "args": ["mcp", "--vault", "C:\\my vault"]}
 CONFIG = """\
@@ -36,13 +35,13 @@ def hh(home, monkeypatch, tmp_path):
 
 
 def _t():
-    return targets.by_id()["hermes"]
+    return ai_apps.by_id()["hermes"]
 
 
 def test_listed_and_detected_by_folder(home, monkeypatch, tmp_path):
-    monkeypatch.setattr(targets, "_which", lambda c: None)
+    monkeypatch.setattr(ai_apps, "_which", lambda c: None)
     monkeypatch.delenv("HERMES_HOME", raising=False)
-    assert "hermes" in targets.by_id() and not _t().detect()
+    assert "hermes" in ai_apps.by_id() and not _t().detect()
     monkeypatch.setenv("HERMES_HOME", str(tmp_path / "x"))
     assert not _t().detect()
     (tmp_path / "x").mkdir()
@@ -54,11 +53,11 @@ def test_default_home_per_os(home, monkeypatch, platform):
     monkeypatch.delenv("HERMES_HOME", raising=False)
     monkeypatch.setattr(sys, "platform", platform)
     if platform == "win32":
-        assert targets.hermes_home() == home / "LOCALAPPDATA" / "hermes"
+        assert ai_apps.hermes_home() == home / "LOCALAPPDATA" / "hermes"
         (home / ".hermes").mkdir()  # only ~/.hermes exists: that one
-        assert targets.hermes_home() == home / ".hermes"
+        assert ai_apps.hermes_home() == home / ".hermes"
     else:
-        assert targets.hermes_home() == home / ".hermes"
+        assert ai_apps.hermes_home() == home / ".hermes"
 
 
 def test_write_second_run_and_undo_byte_for_byte(hh):
@@ -92,7 +91,7 @@ def test_write_second_run_and_undo_byte_for_byte(hh):
     t.apply(ENTRY)
     assert cfg.read_bytes() == again
     # undo restores the original bytes
-    rows = targets.undo_last("hermes")
+    rows = ai_apps.undo_last("hermes")
     assert str(cfg) in [r["file"] for r in rows]
     assert cfg.read_bytes() == original
 
@@ -115,7 +114,7 @@ def test_new_config_and_instructions_file_are_created(hh):
     t.apply(ENTRY)
     assert t.connected()
     soul = (hh / "SOUL.md").read_text(encoding="utf-8")
-    assert soul.startswith(targets.START) and targets.END in soul
+    assert soul.startswith(ai_apps.START) and ai_apps.END in soul
     assert "keepfold_prime" in soul
     t.remove()
     assert not t.connected()
@@ -137,7 +136,7 @@ def test_soul_keeps_the_owners_text_and_is_idempotent(hh):
 
 
 def test_use_text_is_in_the_block(hh):
-    block = targets.rule_block(ENTRY, "")
+    block = ai_apps.rule_block(ENTRY, "")
     assert block.strip() and packs.USE_TEXT.split(".")[0][:20] in packs.USE_TEXT
 
 

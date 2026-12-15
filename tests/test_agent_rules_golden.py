@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from keepfold.app import targets
+from keepfold import ai_apps
 
 GOLDEN = Path(__file__).parent / "fixtures" / "agent_rules"
 
@@ -20,11 +20,11 @@ GOLDEN = Path(__file__).parent / "fixtures" / "agent_rules"
 def _rule_files(missing: Path) -> dict[str, str]:
     """{target id: the text it writes into a rules file that does not exist yet}."""
     out = {}
-    for t in targets.targets():
-        if isinstance(t, targets.Rules):
-            out[t.id] = targets.block_text(missing, targets.rule_block(None), t.RULE_HEAD)
-        elif isinstance(t, targets.Gemini):
-            out[t.id] = targets.block_text(missing, t.BLOCK)
+    for t in ai_apps.targets():
+        if isinstance(t, ai_apps.Rules):
+            out[t.id] = ai_apps.block_text(missing, ai_apps.rule_block(None), t.RULE_HEAD)
+        elif isinstance(t, ai_apps.Gemini):
+            out[t.id] = ai_apps.block_text(missing, t.BLOCK)
     return out
 
 

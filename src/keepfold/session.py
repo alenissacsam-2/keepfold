@@ -467,9 +467,9 @@ def _clt_ok() -> bool:  # tests replace this: never the real xcode-select
     """macOS: the Command Line Tools are installed (else /usr/bin/git is only Apple's stub)."""
     global _clt_found
     if not _clt_found:
-        from keepfold.app import targets
+        from keepfold import ai_apps
 
-        _clt_found = targets._run(["xcode-select", "-p"], timeout=5)[0]
+        _clt_found = ai_apps._run(["xcode-select", "-p"], timeout=5)[0]
     return _clt_found
 
 

@@ -10,8 +10,7 @@ import anyio
 import pytest
 import typer.main
 
-from keepfold import backup, events, taint, vault_format
-from keepfold.app import targets
+from keepfold import ai_apps, backup, events, taint, vault_format
 from keepfold.cli import app
 from keepfold.mcp_server import build_server
 from keepfold.vault import Vault
@@ -67,7 +66,7 @@ def test_stability_names_only_real_surfaces(root):
             for h in g["hooks"]:
                 cmd = h["command"].split(";")[0]
                 assert f"`{cmd}`" in TEXT, f"the plugin runs `{cmd}`; the page does not name it"
-    assert "`keepfold mcp`" in TEXT and '"mcp"' in inspect.getsource(targets)
+    assert "`keepfold mcp`" in TEXT and '"mcp"' in inspect.getsource(ai_apps)
     # backups: where, how many, and what the app's Update does first
     assert backup.KEEP == {"manual": 10, "update": 3, "migrate": 3, "auto": 4}
     assert "newest 10" in TEXT and "newest 3 of these `update`" in TEXT
@@ -90,7 +89,7 @@ def test_stability_names_only_real_surfaces(root):
     for field in (*stamped - {"grader"}, "grader.client", "grader.model"):
         assert f"`{field}`" in TEXT, f"event field `{field}` is not on the page"
     # rules-file markers, byte for byte
-    assert targets.START in TEXT and targets.END in TEXT
+    assert ai_apps.START in TEXT and ai_apps.END in TEXT
     # the stamp, the config file and its last good copy
     assert f"`{vault_format.STAMP}`" in TEXT and f"`format: {vault_format.CODE_FORMAT}`" in TEXT
     assert "~/.keepfold/config.yaml" in TEXT

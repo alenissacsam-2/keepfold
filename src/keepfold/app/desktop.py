@@ -559,9 +559,9 @@ def _gnome_list(text: str) -> list[str]:
 
 
 def _gsettings(*args: str) -> tuple[bool, str]:
-    from keepfold.app import targets
+    from keepfold import ai_apps
 
-    return targets._run(["gsettings", *args], timeout=10)
+    return ai_apps._run(["gsettings", *args], timeout=10)
 
 
 def _gnome_binding(accel: str | None) -> bool:

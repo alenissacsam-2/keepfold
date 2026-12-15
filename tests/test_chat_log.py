@@ -227,17 +227,17 @@ def rows(root, home, **kw):
 @pytest.fixture
 def no_claude(monkeypatch):
     """No `claude` on PATH (never the machine's real one)."""
-    from keepfold.app import targets
+    from keepfold import ai_apps
 
-    monkeypatch.setattr(targets, "_which", lambda c: None)
+    monkeypatch.setattr(ai_apps, "_which", lambda c: None)
 
 
 def test_doctor_counts_claude_on_path_as_installed(root, home, monkeypatch):
     """As the app's Connect: `claude` on PATH with no ~/.claude yet is installed, not set up."""
-    from keepfold.app import targets
+    from keepfold import ai_apps
 
     monkeypatch.setattr(
-        targets, "_which", lambda c: "C:\\bin\\claude.exe" if c == "claude" else None
+        ai_apps, "_which", lambda c: "C:\\bin\\claude.exe" if c == "claude" else None
     )
     st, detail, fix = rows(root, home, desktop_configs=[])["Claude Code"]
     assert st == "WARN" and "not configured" in detail and "Connect" in fix

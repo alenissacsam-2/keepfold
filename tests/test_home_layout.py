@@ -12,8 +12,8 @@ import pytest
 from test_app import _serve, call
 from test_home import FIXTURES, _note
 
-from keepfold import dashboard, localllm, taint
-from keepfold.app import server, status, targets
+from keepfold import ai_apps, dashboard, localllm, taint
+from keepfold.app import server, status
 from keepfold.cli import ME_PAGES
 from keepfold.vault import Vault
 
@@ -293,7 +293,7 @@ def test_get_started_ticks_from_the_vault_and_hides_for_good(tmp_path, monkeypat
             {"kind": "resource", "title": "A chat"},
             "Timeline: [[2026-11-01]] · Source: ChatGPT · Date: 2026-11-01\n",
         )
-        monkeypatch.setattr(targets, "describe", lambda base: [{"connected": True}])
+        monkeypatch.setattr(ai_apps, "describe", lambda base: [{"connected": True}])
         status.forget()
         home = call(app, "GET", "/api/home")[1]
         assert home["get_started"] == {"fact": True, "imported": True}
@@ -319,8 +319,8 @@ def _quiet(monkeypatch):
     monkeypatch.setattr(localllm, "_request", no_runner)
     monkeypatch.setattr(localllm, "_lms_exe", lambda cfg: None)
     monkeypatch.setattr(server, "_open", lambda url: None)
-    monkeypatch.setattr(targets, "_which", lambda c: None)
-    monkeypatch.setattr(targets, "_run", lambda args, timeout=300: (False, "faked"))
+    monkeypatch.setattr(ai_apps, "_which", lambda c: None)
+    monkeypatch.setattr(ai_apps, "_run", lambda args, timeout=300: (False, "faked"))
 
 
 # (Home's page tests, a builder's order, the pin, the snapshot's baked order and Get started's three

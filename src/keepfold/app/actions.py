@@ -727,9 +727,9 @@ def import_preview(job, source: str, path: Path, root: Path | None = None) -> di
 
 def _keepfold_hint() -> str:
     """Where to use imported chats: /keepfold in a connected app, else connect one first."""
-    from keepfold.app import targets
+    from keepfold import ai_apps
 
-    on = [t["label"] for t in targets.describe(None) if t["connected"]]
+    on = [t["label"] for t in ai_apps.describe(None) if t["connected"]]
     return (
         f"In {', '.join(on)}, type /keepfold to learn from them."
         if on
@@ -877,11 +877,11 @@ def import_run(
 
 def drop_old_task() -> bool:
     """Delete the Task Scheduler entry older versions made (Windows); True when one was there."""
-    from keepfold.app import targets
+    from keepfold import ai_apps
 
     if status.test_copy():  # a test copy never deletes the real install's entry
         return False
-    return targets._run(["schtasks", "/Delete", "/F", "/TN", status.LOGIN_TASK], timeout=30)[0]
+    return ai_apps._run(["schtasks", "/Delete", "/F", "/TN", status.LOGIN_TASK], timeout=30)[0]
 
 
 def migrate_login(root: Path | None) -> None:
@@ -897,7 +897,7 @@ def login(job, root: Path, on: bool) -> dict:
     """Create or delete what starts the receiver at login: a Run value on Windows (and any old
     Task Scheduler entry goes), else `status.login_file()` with its launchctl or systemctl
     commands."""
-    from keepfold.app import targets
+    from keepfold import ai_apps
 
     if (f := status.login_file()) is None:
         if on:
@@ -920,7 +920,7 @@ def login(job, root: Path, on: bool) -> dict:
     lines = []
     for args in status.login_commands(on):
         job.say("running: " + " ".join(args))
-        ok, out = targets._run(args, timeout=30)
+        ok, out = ai_apps._run(args, timeout=30)
         if not ok and on:
             raise ValueError(f"{args[0]} failed: {out[-300:]}")
         lines.append(out[-300:])

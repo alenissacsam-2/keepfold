@@ -14,8 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from keepfold import mcp_server, packs, session
-from keepfold.app import targets
+from keepfold import ai_apps, mcp_server, packs, session
 
 ENTRY = {"command": "C:\\tools\\keepfold.exe", "args": ["mcp", "--vault", "C:\\vault"]}
 
@@ -34,45 +33,45 @@ def test_an_app_installed_after_keepfold_started_is_found(home, tmp_path, monkey
     late = tmp_path / "late-bin"
     claude = _exe(late, "claude")
     monkeypatch.setenv("PATH", str(tmp_path / "empty"))
-    assert targets._which("claude") is None
+    assert ai_apps._which("claude") is None
     monkeypatch.setattr(session, "extra_path", lambda: str(late))
-    assert targets._which("claude").lower() == str(claude).lower()
-    ok, out = targets._run([sys.executable, "-c", "import os; print(os.environ['PATH'])"])
+    assert ai_apps._which("claude").lower() == str(claude).lower()
+    ok, out = ai_apps._run([sys.executable, "-c", "import os; print(os.environ['PATH'])"])
     assert ok and str(late) in out
 
 
 def test_claude_code_from_github_needs_git_first(home, tmp_path, monkeypatch):
     ran, git = [], {"on": None}
     monkeypatch.setattr(
-        targets,
+        ai_apps,
         "_which",
         lambda c: "C:\\bin\\claude.exe" if c == "claude" else git["on"] if c == "git" else None,
     )
     monkeypatch.setattr(
-        targets, "_run", lambda args, timeout=300: (ran.append(args), (True, "ok"))[1]
+        ai_apps, "_run", lambda args, timeout=300: (ran.append(args), (True, "ok"))[1]
     )
-    monkeypatch.setattr(targets.ClaudeCode, "_source", lambda self: "owner/repo")
-    t = targets.by_id()["claude-code"]
+    monkeypatch.setattr(ai_apps.ClaudeCode, "_source", lambda self: "owner/repo")
+    t = ai_apps.by_id()["claude-code"]
     (row,) = t.plan(True, ENTRY)
     assert row["change"] == "error" and row["detail"] == t.NO_GIT
     with pytest.raises(ValueError, match="needs Git"):
         t.apply(ENTRY)
     assert ran == [] and not (home / ".claude.json").exists()  # nothing half done
-    rows = targets.plan_all({"claude-code": True}, ENTRY)
+    rows = ai_apps.plan_all({"claude-code": True}, ENTRY)
     assert [r["change"] for r in rows] == ["error"]
-    assert targets.apply_all({"claude-code": True}, ENTRY) == [] and ran == []
+    assert ai_apps.apply_all({"claude-code": True}, ENTRY) == [] and ran == []
     git["on"] = "C:\\git\\git.exe"
     assert [r["change"] for r in t.plan(True, ENTRY)] == ["add"]
     t.apply(ENTRY)
     assert [a[1:3] for a in ran] == [["plugin", "marketplace"], ["plugin", "install"]]
     # a source checkout is a local marketplace: no clone, so no git needed
     git["on"] = None
-    monkeypatch.setattr(targets.ClaudeCode, "_source", lambda self: str(tmp_path))
+    monkeypatch.setattr(ai_apps.ClaudeCode, "_source", lambda self: str(tmp_path))
     assert [r["change"] for r in t.plan(True, ENTRY)] == ["add"]
 
 
 def test_rows_say_where_to_paste_the_instructions(home, monkeypatch):
-    monkeypatch.setattr(targets, "_which", lambda c: None)
+    monkeypatch.setattr(ai_apps, "_which", lambda c: None)
     for d in (
         ".claude",
         ".cursor",
@@ -83,23 +82,23 @@ def test_rows_say_where_to_paste_the_instructions(home, monkeypatch):
         "APPDATA/Code/User",
     ):
         (home / d).mkdir(parents=True)
-    rows = {r["id"]: r for r in targets.describe(ENTRY)}
+    rows = {r["id"]: r for r in ai_apps.describe(ENTRY)}
     assert {i: r["paste"] for i, r in rows.items() if r["paste"]} == {
-        "claude-desktop": targets.PASTE_DESKTOP,  # Chat has no hooks
-        "claude-code": targets.PASTE_CODE,  # no `claude`: the ~/.claude.json route, no hooks
-        "cursor": targets.PASTE_CURSOR,  # its rule file reaches the home folder only
-        "copilot-cli": targets.PASTE_COPILOT,
+        "claude-desktop": ai_apps.PASTE_DESKTOP,  # Chat has no hooks
+        "claude-code": ai_apps.PASTE_CODE,  # no `claude`: the ~/.claude.json route, no hooks
+        "cursor": ai_apps.PASTE_CURSOR,  # its rule file reaches the home folder only
+        "copilot-cli": ai_apps.PASTE_COPILOT,
     }
     assert all(rows[i]["detected"] for i in ("claude-code", "cursor", "copilot-cli"))
     # with the plugin (its hooks prime every chat), Claude Code needs no paste
     s = home / ".claude" / "settings.json"
     s.write_text(json.dumps({"enabledPlugins": {"keepfold@keepfold": True}}), encoding="utf-8")
-    assert {r["id"]: r for r in targets.describe(ENTRY)}["claude-code"]["paste"] == ""
+    assert {r["id"]: r for r in ai_apps.describe(ENTRY)}["claude-code"]["paste"] == ""
     s.unlink()
     monkeypatch.setattr(
-        targets, "_which", lambda c: "C:\\bin\\claude.exe" if c == "claude" else None
+        ai_apps, "_which", lambda c: "C:\\bin\\claude.exe" if c == "claude" else None
     )
-    assert {r["id"]: r for r in targets.describe(ENTRY)}["claude-code"]["paste"] == ""
+    assert {r["id"]: r for r in ai_apps.describe(ENTRY)}["claude-code"]["paste"] == ""
 
 
 def test_the_pasted_text_shares_its_lines_with_the_server_and_the_rule_block():
@@ -112,8 +111,8 @@ def test_the_pasted_text_shares_its_lines_with_the_server_and_the_rule_block():
     guide = (Path(__file__).resolve().parents[1] / "docs" / "CONNECT.md").read_text("utf-8")
     assert packs.USE_TEXT in guide  # the guide shows the text Copy instructions copies
     for where, file in (
-        (targets.PASTE_CODE, "~/.claude/CLAUDE.md"),  # the files rows name
-        (targets.PASTE_COPILOT, "~/.copilot/copilot-instructions.md"),
+        (ai_apps.PASTE_CODE, "~/.claude/CLAUDE.md"),  # the files rows name
+        (ai_apps.PASTE_COPILOT, "~/.copilot/copilot-instructions.md"),
     ):
         assert f"into {file}," in where and file in guide
 
@@ -139,12 +138,12 @@ def test_a_core_line_cannot_close_the_keepfold_block(tmp_path, monkeypatch):
     mine = "# My rules\n\nAlways answer in French.\n"
     f = tmp_path / "AGENTS.md"
     f.write_bytes(mine.encode())  # LF on every OS
-    new = targets.block_text(f, block)
-    assert new.count(targets.START) == 1 and new.count(targets.END) == 1
-    assert new.endswith(targets.END + "\n")
+    new = ai_apps.block_text(f, block)
+    assert new.count(ai_apps.START) == 1 and new.count(ai_apps.END) == 1
+    assert new.endswith(ai_apps.END + "\n")
     f.write_bytes(new.encode())
-    assert targets.block_text(f, block) is None  # applying again changes nothing
-    assert targets.block_text(f, None).strip() == mine.strip()  # remove: nothing left behind
+    assert ai_apps.block_text(f, block) is None  # applying again changes nothing
+    assert ai_apps.block_text(f, None).strip() == mine.strip()  # remove: nothing left behind
 
 
 def test_git_counts_only_on_the_path_claude_runs_with(home, tmp_path, monkeypatch):
@@ -152,8 +151,8 @@ def test_git_counts_only_on_the_path_claude_runs_with(home, tmp_path, monkeypatc
     monkeypatch.setenv("PATH", str(tmp_path / "empty"))
     monkeypatch.setattr(session, "extra_path", lambda: "")
     monkeypatch.setattr(session, "git_exe", lambda: r"C:\Program Files\Git\cmd\git.exe")
-    monkeypatch.setattr(targets.ClaudeCode, "_source", lambda self: "owner/repo")
-    t = targets.by_id()["claude-code"]
+    monkeypatch.setattr(ai_apps.ClaudeCode, "_source", lambda self: "owner/repo")
+    t = ai_apps.by_id()["claude-code"]
     assert t._no_git()
     git_dir = _exe(tmp_path / "git", "git").parent
     monkeypatch.setattr(session, "extra_path", lambda: str(git_dir))
@@ -165,27 +164,27 @@ def test_registry_path_adds_only_new_entries(monkeypatch, tmp_path):
     monkeypatch.setenv("PATH", os.pathsep.join((a, b)))
     same_b = (b.upper() if sys.platform == "win32" else b) + "\\"
     monkeypatch.setattr(session, "extra_path", lambda: os.pathsep.join((a, same_b, c, c, "")))
-    assert targets._env()["PATH"].split(os.pathsep) == [a, b, c]
+    assert ai_apps._env()["PATH"].split(os.pathsep) == [a, b, c]
 
 
 def test_a_connected_app_pointing_at_another_vault_is_stale(home, monkeypatch):
     """FX1 6a: after Change folder, a JSON or Codex TOML entry still names the old vault:
     describe marks it stale (Connect keeps it ticked, Apply re-points it); the same vault or
     an unconnected app is not stale."""
-    monkeypatch.setattr(targets, "_which", lambda c: None)
+    monkeypatch.setattr(ai_apps, "_which", lambda c: None)
     moved = {**ENTRY, "args": ["mcp", "--vault", "D:\\new vault"]}
     for d in (".codeium/windsurf", ".codex"):
         (home / d).mkdir(parents=True)
-    rows = {r["id"]: r for r in targets.describe(ENTRY)}
+    rows = {r["id"]: r for r in ai_apps.describe(ENTRY)}
     assert not rows["windsurf"]["stale"] and not rows["codex"]["stale"]  # not connected yet
-    targets.apply_all({"windsurf": True, "codex": True}, ENTRY)
-    rows = {r["id"]: r for r in targets.describe(ENTRY)}
+    ai_apps.apply_all({"windsurf": True, "codex": True}, ENTRY)
+    rows = {r["id"]: r for r in ai_apps.describe(ENTRY)}
     assert rows["windsurf"]["connected"] and rows["codex"]["connected"]
     assert not rows["windsurf"]["stale"] and not rows["codex"]["stale"]
-    rows = {r["id"]: r for r in targets.describe(moved)}
+    rows = {r["id"]: r for r in ai_apps.describe(moved)}
     assert rows["windsurf"]["stale"] and rows["codex"]["stale"]
-    targets.apply_all({"windsurf": True, "codex": True}, moved)  # Apply re-points both
-    rows = {r["id"]: r for r in targets.describe(moved)}
+    ai_apps.apply_all({"windsurf": True, "codex": True}, moved)  # Apply re-points both
+    rows = {r["id"]: r for r in ai_apps.describe(moved)}
     assert not rows["windsurf"]["stale"] and not rows["codex"]["stale"]
     assert "new vault" in (home / ".codeium/windsurf/mcp_config.json").read_text("utf-8")
 
@@ -235,7 +234,7 @@ def test_every_config_write_follows_a_shown_plan():
     block refresh (only the text between Keepfold's markers), the 0.6.1 migration, disconnect and
     uninstall, `keepfold setup` (it asks per file) and Undo (it names the files first). A new
     caller of a writer, or a new caller of what reaches one, fails here until it is listed."""
-    t = "app/targets.py"
+    t = "ai_apps.py"
     writers = {  # the connectors' own methods: reached only through the entry points below
         (t, "edit_json", "write"),
         (t, "Rules._rule_write", "write"),
@@ -298,70 +297,70 @@ def test_every_config_write_follows_a_shown_plan():
 
 
 def test_refresh_changes_only_the_block(home, monkeypatch):
-    monkeypatch.setattr(targets, "_which", lambda c: None)
+    monkeypatch.setattr(ai_apps, "_which", lambda c: None)
     (home / ".cursor").mkdir()
-    monkeypatch.setattr(targets, "rule_block", lambda base, client="": "Old core.\n")
-    targets.apply_all({"cursor": True}, ENTRY)
+    monkeypatch.setattr(ai_apps, "rule_block", lambda base, client="": "Old core.\n")
+    ai_apps.apply_all({"cursor": True}, ENTRY)
     rule = home / ".cursor" / "rules" / "keepfold.mdc"
     mcp = home / ".cursor" / "mcp.json"
     rule.write_bytes(b"My own rule.\n\n" + rule.read_bytes())  # text outside the markers
     before, mcp_before = rule.read_bytes().decode(), mcp.read_bytes()
-    monkeypatch.setattr(targets, "rule_block", lambda base, client="": "New core.\n")
-    rows = targets.refresh_rules(ENTRY)
+    monkeypatch.setattr(ai_apps, "rule_block", lambda base, client="": "New core.\n")
+    rows = ai_apps.refresh_rules(ENTRY)
     assert [r["file"] for r in rows] == [str(rule)]
     after = rule.read_bytes().decode()
     assert "New core." in after and "Old core." not in after
-    assert after.split(targets.START)[0] == before.split(targets.START)[0]  # all of it, outside
-    assert after.count(targets.START) == after.count(targets.END) == 1
+    assert after.split(ai_apps.START)[0] == before.split(ai_apps.START)[0]  # all of it, outside
+    assert after.count(ai_apps.START) == after.count(ai_apps.END) == 1
     assert mcp.read_bytes() == mcp_before and not list(mcp.parent.glob("mcp.json.*"))
     (bak,) = rule.parent.glob("keepfold.mdc.keepfold-*.bak")
     assert bak.read_bytes().decode() == before  # one backup, of the file as it was
-    assert targets.refresh_rules(ENTRY) == []  # the block is current: nothing is written
+    assert ai_apps.refresh_rules(ENTRY) == []  # the block is current: nothing is written
     rule.unlink()
-    assert targets.refresh_rules(ENTRY) == []  # never adds a block
+    assert ai_apps.refresh_rules(ENTRY) == []  # never adds a block
 
 
 def test_undo_restores_the_backup(home, monkeypatch):
-    monkeypatch.setattr(targets, "_which", lambda c: None)
+    monkeypatch.setattr(ai_apps, "_which", lambda c: None)
     cfg = home / ".codeium" / "windsurf" / "mcp_config.json"
     cfg.parent.mkdir(parents=True)
     mine = json.dumps({"mcpServers": {"other": {"command": "x"}}}, indent=2) + "\n"
     cfg.write_bytes(mine.encode())
-    rows = {r["id"]: r for r in targets.describe(ENTRY)}
+    rows = {r["id"]: r for r in ai_apps.describe(ENTRY)}
     assert rows["windsurf"]["undo"] == []  # no backup yet: no Undo button
     with pytest.raises(ValueError, match="no backup"):
-        targets.undo_last("windsurf")
+        ai_apps.undo_last("windsurf")
     with pytest.raises(ValueError, match="does not know"):
-        targets.undo_last("../../etc/passwd")
-    targets.apply_all({"windsurf": True}, ENTRY)
+        ai_apps.undo_last("../../etc/passwd")
+    ai_apps.apply_all({"windsurf": True}, ENTRY)
     connected = cfg.read_bytes()
     assert b"keepfold" in connected and connected != mine.encode()
-    row = {r["id"]: r for r in targets.describe(ENTRY)}["windsurf"]
+    row = {r["id"]: r for r in ai_apps.describe(ENTRY)}["windsurf"]
     (u,) = row["undo"]
     assert u["file"] == str(cfg) and u["backup"].startswith("mcp_config.json.keepfold-")
-    assert targets.undo_last("windsurf") == [
+    assert ai_apps.undo_last("windsurf") == [
         {"file": str(cfg), "change": "restored", "detail": u["backup"]}
     ]
     assert cfg.read_bytes() == mine.encode()  # back as it was before Keepfold
-    assert not targets.by_id()["windsurf"].connected()
+    assert not ai_apps.by_id()["windsurf"].connected()
     # the file as it was before the Undo is a backup too: Undo again brings the connection back
-    assert {r["id"]: r for r in targets.describe(ENTRY)}["windsurf"]["undo"]  # offered again
-    targets.undo_last("windsurf")
+    assert {r["id"]: r for r in ai_apps.describe(ENTRY)}["windsurf"]["undo"]  # offered again
+    ai_apps.undo_last("windsurf")
     assert cfg.read_bytes() == connected
-    targets.undo_last("windsurf")  # and the undo of the undo of the undo
+    ai_apps.undo_last("windsurf")  # and the undo of the undo of the undo
     assert cfg.read_bytes() == mine.encode()
     with pytest.raises(ValueError, match="no backup"):  # an app that was never changed
-        targets.undo_last("cline")
+        ai_apps.undo_last("cline")
 
 
 def test_undo_refuses_a_file_changed_since(home, monkeypatch):
     """A30: another program (Claude Code rewrites ~/.claude.json all day) or the owner changed
     the file after Keepfold's write: Undo would roll that back, so it restores nothing."""
-    monkeypatch.setattr(targets, "_which", lambda c: None)
+    monkeypatch.setattr(ai_apps, "_which", lambda c: None)
     cfg = home / ".codeium" / "windsurf" / "mcp_config.json"
     cfg.parent.mkdir(parents=True)
     cfg.write_text('{"mcpServers": {}}\n', encoding="utf-8")
-    targets.apply_all({"windsurf": True}, ENTRY)
+    ai_apps.apply_all({"windsurf": True}, ENTRY)
     (bak,) = cfg.parent.glob("mcp_config.json.keepfold-*.bak")
     stamp = datetime.strptime(bak.name.split(".keepfold-")[1][:15], "%Y%m%d-%H%M%S")
     later = stamp.timestamp() + 300
@@ -371,13 +370,13 @@ def test_undo_refuses_a_file_changed_since(home, monkeypatch):
     os.utime(cfg, (later, later))
     before = cfg.read_bytes()
     with pytest.raises(ValueError, match="changed after Keepfold's change on .*Use Disconnect"):
-        targets.undo_last("windsurf")
+        ai_apps.undo_last("windsurf")
     assert cfg.read_bytes() == before
     assert list(cfg.parent.glob("mcp_config.json.keepfold-*.bak")) == [bak]  # no new backup
-    assert {r["id"]: r for r in targets.describe(ENTRY)}["windsurf"]["undo"] == []
+    assert {r["id"]: r for r in ai_apps.describe(ENTRY)}["windsurf"]["undo"] == []
     cfg.unlink()  # a file that is gone is not recreated either
     with pytest.raises(ValueError, match="changed after"):
-        targets.undo_last("windsurf")
+        ai_apps.undo_last("windsurf")
     assert not cfg.exists()
 
 
@@ -385,8 +384,8 @@ def test_windsurf_writes_devin_desktops_file_and_the_old_builds_file(home):
     """Windsurf became Devin Desktop (2 June 2026): its agents read <devin dir>/mcp_config.json;
     older builds read ~/.codeium/windsurf/mcp_config.json. Keepfold writes the file of each one
     installed (the Devin one when neither is), and removing cleans both."""
-    t = targets.by_id()["windsurf"]
-    devin = targets._devin_dir() / "mcp_config.json"
+    t = ai_apps.by_id()["windsurf"]
+    devin = ai_apps._devin_dir() / "mcp_config.json"
     old = home / ".codeium" / "windsurf" / "mcp_config.json"
     assert str(devin).startswith(str(home))  # APPDATA, or ~/.config, is in the temp home
     assert not t.detect() and t.paths() == [devin]

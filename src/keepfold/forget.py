@@ -41,7 +41,7 @@ Where a page's or line's text can sit, and how a forget clears it:
 - damaged stores moved aside (`keepfold.quarantine`, `<store>.damaged-<stamp>` and sidecars):
   deleted, not pruned: a damaged file cannot be pruned reliably, and the live store is
   rebuilt from the pages (vectors) or the transcripts (chat import), so nothing else is lost;
-- the AI apps' rules files whose Keepfold block carries the pinned core (keepfold.app.targets:
+- the AI apps' rules files whose Keepfold block carries the pinned core (keepfold.ai_apps:
   Cursor, VS Code, Codex's AGENTS.md): rewritten through `targets.refresh_rules`, and the
   backup that rewrite makes is deleted (it holds only the old block beyond what the file
   keeps); older backups are named in `left` while they hold the text.
@@ -1482,13 +1482,13 @@ def _sync_service(root: Path) -> str | None:
 
 
 def _rule_files() -> list[Path]:
-    """Each AI app's rules file Keepfold keeps its block in (keepfold.app.targets), then the
+    """Each AI app's rules file Keepfold keeps its block in (keepfold.ai_apps), then the
     backups Keepfold made beside it."""
-    from keepfold.app import targets
+    from keepfold import ai_apps
 
     out = []
-    for t in targets.targets():
-        if isinstance(t, targets.Rules):
+    for t in ai_apps.targets():
+        if isinstance(t, ai_apps.Rules):
             try:
                 p = t.rule_path()
                 out += [p, *sorted(p.parent.glob(f"{p.name}.keepfold-*.bak"))]
@@ -1500,12 +1500,11 @@ def _rule_files() -> list[Path]:
 def _refresh_rules(vault: Vault) -> list[str]:
     """The AI apps' rules files whose Keepfold block (the pinned core) the forget changed,
     rewritten now through targets.refresh_rules: their paths."""
-    from keepfold import clients
-    from keepfold.app import targets
+    from keepfold import ai_apps, clients
 
     before = set(_rule_files())
     try:
-        rows = targets.refresh_rules(clients.server_entry(clients.mcp_command(), vault.root))
+        rows = ai_apps.refresh_rules(clients.server_entry(clients.mcp_command(), vault.root))
     except Exception as e:  # noqa: BLE001  (the app's own pass tries again; the receipt says)
         log.warning("forget: rules files not refreshed: %s", e)
         return []

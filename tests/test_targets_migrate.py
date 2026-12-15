@@ -12,8 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from keepfold import clients, doctor, taint
-from keepfold.app import targets
+from keepfold import ai_apps, clients, doctor, taint
 
 OLD_EXE = "C:\\Users\\José Smith\\AppData\\Local\\Programs\\Cortex\\bin\\cortex.exe"
 NEW_EXE = "C:\\Users\\José Smith\\AppData\\Local\\Programs\\Keepfold\\bin\\keepfold.exe"
@@ -52,13 +51,13 @@ def home(tmp_path, monkeypatch):
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
     monkeypatch.setattr(clients, "mcp_command", lambda: NEW_EXE)
     monkeypatch.setattr(taint, "_vault_root", lambda: None)
-    monkeypatch.setattr(targets, "_which", lambda c: None)  # never the real `claude`
-    monkeypatch.setattr(targets, "_run", lambda *a, **k: pytest.fail("ran a command"))
+    monkeypatch.setattr(ai_apps, "_which", lambda c: None)  # never the real `claude`
+    monkeypatch.setattr(ai_apps, "_run", lambda *a, **k: pytest.fail("ran a command"))
     return h
 
 
 def _t(tid):
-    t = targets.by_id()[tid]
+    t = ai_apps.by_id()[tid]
     return t.json if tid == "claude-code" else t
 
 
@@ -83,7 +82,7 @@ def _put(p: Path, data) -> bytes:
 
 
 def _rows(app=None, **kw):
-    rows = targets.migrate_old_entries(**kw)
+    rows = ai_apps.migrate_old_entries(**kw)
     return [r for r in rows if app is None or r["app"] == app]
 
 
@@ -92,9 +91,9 @@ def _baks(p: Path) -> list[Path]:
 
 
 def _all_nothing():
-    rows = targets.migrate_old_entries()
+    rows = ai_apps.migrate_old_entries()
     assert {r["action"] for r in rows} == {"nothing"}, [r for r in rows if r["action"] != "nothing"]
-    assert len(rows) == len(targets.targets())
+    assert len(rows) == len(ai_apps.targets())
 
 
 # ---- MCP entries in JSON configs ------------------------------------------------------------
@@ -107,7 +106,7 @@ def test_old_json_entry_moves_with_a_backup_and_once(home, tid):
     if tid == "cline":
         old["disabled"] = False  # a key the app adds itself stays
     _put(p, {"theme": "dark", t.key: {"other": {"command": "x"}, "cortex": old, "last": {}}})
-    label = targets.by_id()[tid].label
+    label = ai_apps.by_id()[tid].label
     (row,) = _rows(label)
     assert row["action"] == "moved" and row["file"] == str(p)
     assert (
@@ -126,7 +125,7 @@ def test_old_json_entry_moves_with_a_backup_and_once(home, tid):
 
 
 def test_antigravity_old_folder_too(home):
-    t = targets.by_id()["antigravity"]
+    t = ai_apps.by_id()["antigravity"]
     for p in t.all_paths():
         _put(p, {"mcpServers": {"cortex": OLD}})
     rows = _rows("Antigravity")
@@ -200,7 +199,7 @@ CODEX_OLD = (
 
 
 def test_codex_toml_moves(home):
-    t = targets.by_id()["codex"]
+    t = ai_apps.by_id()["codex"]
     _put(t.path(), CODEX_OLD)
     rows = _rows("Codex CLI")
     assert [(r["action"], r["file"]) for r in rows] == [("moved", str(t.path()))]
@@ -216,9 +215,9 @@ def test_codex_toml_moves(home):
 
 
 def test_codex_toml_old_and_new_become_one(home):
-    t = targets.by_id()["codex"]
+    t = ai_apps.by_id()["codex"]
     mine = {"command": "D:\\k\\keepfold.exe", "args": ["mcp"]}
-    _put(t.path(), targets.codex_text(CODEX_OLD, mine))
+    _put(t.path(), ai_apps.codex_text(CODEX_OLD, mine))
     (row,) = _rows("Codex CLI")
     assert row["action"] == "moved"
     assert tomllib.loads(t.path().read_text(encoding="utf-8"))["mcp_servers"] == {
@@ -235,7 +234,7 @@ def test_codex_toml_old_and_new_become_one(home):
     ],
 )
 def test_codex_toml_hand_written_or_malformed_is_untouched(home, text):
-    t = targets.by_id()["codex"]
+    t = ai_apps.by_id()["codex"]
     raw = _put(t.path(), text)
     (row,) = _rows("Codex CLI")
     assert row["action"] == ("left" if "uvx" in text else "error")
@@ -258,11 +257,11 @@ def _old_hooks(t, gemini: bool) -> dict:
 
 @pytest.mark.parametrize("tid", ["codex", "gemini-cli"])
 def test_old_hooks_move_and_no_hook_runs_cortex(home, tid):
-    t = targets.by_id()[tid]
+    t = ai_apps.by_id()[tid]
     mine = {"hooks": [{"type": "command", "command": "echo hi"}]}
     old = _old_hooks(t, tid == "gemini-cli")
     assert all(
-        not targets._OURS.search(h["command"])  # connect alone does not see them
+        not ai_apps._OURS.search(h["command"])  # connect alone does not see them
         for lst in old.values()
         for g in lst
         for h in g["hooks"]
@@ -283,7 +282,7 @@ def test_old_hooks_move_and_no_hook_runs_cortex(home, tid):
 
 
 def test_hand_written_hook_is_left(home):
-    t = targets.by_id()["codex"]
+    t = ai_apps.by_id()["codex"]
     hand = {"hooks": [{"type": "command", "command": "cortex prime-hook"}]}
     old = _old_hooks(t, False)
     old["UserPromptSubmit"].append(hand)
@@ -297,7 +296,7 @@ def test_hand_written_hook_is_left(home):
 
 
 def test_codex_hooks_malformed_is_untouched(home):
-    t = targets.by_id()["codex"]
+    t = ai_apps.by_id()["codex"]
     raw = _put(t.hook_path(), '{"hooks": {"UserPromptSubmit": [ "cortex prime-hook" ')
     (row,) = [r for r in _rows("Codex CLI") if r["file"] == str(t.hook_path())]
     assert row["action"] == "error" and t.hook_path().read_bytes() == raw
@@ -305,7 +304,7 @@ def test_codex_hooks_malformed_is_untouched(home):
 
 @pytest.mark.parametrize("crlf", [False, True])
 def test_rules_block_swapped_in_place_byte_for_byte(home, crlf):
-    t = targets.by_id()["codex"]
+    t = ai_apps.by_id()["codex"]
     before = "\ufeff# My agents\r\n\r\nBe brief.  \r\n\r\n"
     after = "\r\n## Mine\r\nTabs, not spaces.\t\r\n"
     if not crlf:
@@ -315,14 +314,14 @@ def test_rules_block_swapped_in_place_byte_for_byte(home, crlf):
     (row,) = [r for r in _rows("Codex CLI") if r["file"] == str(t.rule_path())]
     assert row["action"] == "moved" and _baks(t.rule_path())
     raw = t.rule_path().read_bytes().decode("utf-8")
-    new = f"{targets.START}\n{targets.rule_block(NEW_BASE, t.CLIENT)}{targets.END}\n"
+    new = f"{ai_apps.START}\n{ai_apps.rule_block(NEW_BASE, t.CLIENT)}{ai_apps.END}\n"
     assert raw == before + (new.replace("\n", "\r\n") if crlf else new) + after
     _all_nothing()
 
 
 def test_rules_old_and_new_block_become_one(home):
-    t = targets.by_id()["codex"]
-    new = f"{targets.START}\nmine\n{targets.END}\n"
+    t = ai_apps.by_id()["codex"]
+    new = f"{ai_apps.START}\nmine\n{ai_apps.END}\n"
     _put(t.rule_path(), "top\n" + OLD_BLOCK + "middle\n" + new + "end\n")
     (row,) = [r for r in _rows("Codex CLI") if r["file"] == str(t.rule_path())]
     assert row["action"] == "moved"
@@ -330,7 +329,7 @@ def test_rules_old_and_new_block_become_one(home):
 
 
 def test_rules_unpaired_old_markers_are_untouched(home):
-    t = targets.by_id()["codex"]
+    t = ai_apps.by_id()["codex"]
     raw = _put(t.rule_path(), "mine\n" + OLD_BLOCK.replace("<!-- cortex:end -->\n", ""))
     (row,) = [r for r in _rows("Codex CLI") if r["file"] == str(t.rule_path())]
     assert row["action"] == "error" and "pair up" in row["note"]
@@ -338,40 +337,40 @@ def test_rules_unpaired_old_markers_are_untouched(home):
 
 
 def test_gemini_md_block(home):
-    t = targets.by_id()["gemini-cli"]
+    t = ai_apps.by_id()["gemini-cli"]
     _put(t.md(), "My notes.\n\n" + OLD_BLOCK)
     (row,) = [r for r in _rows("Gemini CLI") if r["file"] == str(t.md())]
     assert row["action"] == "moved"
     assert t.md().read_text(encoding="utf-8") == (
-        f"My notes.\n\n{targets.START}\n{t.BLOCK}{targets.END}\n"
+        f"My notes.\n\n{ai_apps.START}\n{t.BLOCK}{ai_apps.END}\n"
     )
     _all_nothing()
 
 
 @pytest.mark.parametrize("tid", ["cursor", "vscode"])
 def test_rules_file_named_after_cortex_moves(home, tid):
-    t = targets.by_id()[tid]
-    old_path, head = targets.OLD_RULES[tid][0](), targets.OLD_RULES[tid][1]
+    t = ai_apps.by_id()[tid]
+    old_path, head = ai_apps.OLD_RULES[tid][0](), ai_apps.OLD_RULES[tid][1]
     _put(old_path, head + "\n" + OLD_BLOCK)
     (row,) = [r for r in _rows(t.label) if r["file"] == str(old_path)]
     assert row["action"] == "moved" and Path(row["backup"]).is_file()
     assert not old_path.exists()
     assert t.rule_path().read_text(encoding="utf-8") == (
-        f"{t.RULE_HEAD}\n{targets.START}\n{targets.rule_block(NEW_BASE, t.CLIENT)}{targets.END}\n"
+        f"{t.RULE_HEAD}\n{ai_apps.START}\n{ai_apps.rule_block(NEW_BASE, t.CLIENT)}{ai_apps.END}\n"
     )
     _all_nothing()
 
 
 def test_rules_file_named_after_cortex_keeps_the_owners_text(home):
-    t = targets.by_id()["cursor"]
-    old_path, head = targets.OLD_RULES["cursor"][0](), targets.OLD_RULES["cursor"][1]
+    t = ai_apps.by_id()["cursor"]
+    old_path, head = ai_apps.OLD_RULES["cursor"][0](), ai_apps.OLD_RULES["cursor"][1]
     _put(old_path, head + "Always answer in Spanish, José.\n\n" + OLD_BLOCK + "Bye.\n")
     (row,) = [r for r in _rows("Cursor") if r["file"] == str(old_path)]
     assert row["action"] == "moved" and "your own text" in row["note"]
     assert old_path.read_text(encoding="utf-8") == (
         head + "Always answer in Spanish, José.\n\nBye.\n"
     )
-    assert targets.START in t.rule_path().read_text(encoding="utf-8")
+    assert ai_apps.START in t.rule_path().read_text(encoding="utf-8")
     _all_nothing()
 
 
@@ -407,12 +406,12 @@ def test_plugin_moves_through_claude(home, monkeypatch):
         return True, "ok"
 
     monkeypatch.setattr(
-        targets,
+        ai_apps,
         "_which",
         lambda c: {"claude": "C:\\bin\\claude.exe", "git": "C:\\git\\git.exe"}.get(c),
     )
-    monkeypatch.setattr(targets, "_run", run)
-    monkeypatch.setattr(targets.ClaudeCode, "_source", lambda self: "owner/keepfold")
+    monkeypatch.setattr(ai_apps, "_run", run)
+    monkeypatch.setattr(ai_apps.ClaudeCode, "_source", lambda self: "owner/keepfold")
     assert [r["action"] for r in _rows("Claude Code", dry_run=True)] == ["moved"] and ran == []
     (row,) = _rows("Claude Code")
     assert row["action"] == "moved" and Path(row["backup"]).is_file()
@@ -431,9 +430,9 @@ def test_plugin_moves_through_claude(home, monkeypatch):
 
 def test_plugin_install_failing_keeps_the_old_one(home, monkeypatch):
     p = _settings({"cortex@cortex": True})
-    monkeypatch.setattr(targets, "_which", lambda c: "C:\\bin\\" + c + ".exe")
-    monkeypatch.setattr(targets, "_run", lambda args, timeout=300: (False, "no internet"))
-    monkeypatch.setattr(targets.ClaudeCode, "_source", lambda self: "owner/keepfold")
+    monkeypatch.setattr(ai_apps, "_which", lambda c: "C:\\bin\\" + c + ".exe")
+    monkeypatch.setattr(ai_apps, "_run", lambda args, timeout=300: (False, "no internet"))
+    monkeypatch.setattr(ai_apps.ClaudeCode, "_source", lambda self: "owner/keepfold")
     (row,) = _rows("Claude Code")
     assert row["action"] == "error" and "no internet" in row["note"]
     assert json.loads(p.read_text(encoding="utf-8"))["enabledPlugins"] == {"cortex@cortex": True}
@@ -448,5 +447,5 @@ def test_doctor_lists_what_is_left_until_moved(home):
     _put(p, {"mcpServers": {"cortex": OLD}})
     status, _, detail, fix = doctor.check_old_connections()
     assert status == "WARN" and str(p) in detail and "Claude Desktop" in fix
-    targets.migrate_old_entries()
+    ai_apps.migrate_old_entries()
     assert doctor.check_old_connections()[0] == "PASS"

@@ -1,7 +1,7 @@
 """`keepfold taint`: the plugin's PostToolUse hook records that Claude read outside text with a
 tool that is not Keepfold (web, browser, mail, other MCP servers). The MCP server treats a fresh
 marker as exposure (session.SessionManager._check_taint), so claim tiers see it. R7: Codex
-CLI's PostToolUse and Gemini CLI's AfterTool hooks (keepfold.app.targets) run it the same way.
+CLI's PostToolUse and Gemini CLI's AfterTool hooks (keepfold.ai_apps) run it the same way.
 
 This module is also the `keepfold` console entry: `keepfold taint` runs here without importing
 keepfold.cli (typer and every core module), since the hook fires on each matched tool call.
@@ -579,7 +579,7 @@ def main() -> None:
 
     if (code := migrate.at_start(sys.argv)) is not None:
         raise SystemExit(code)
-    # R7: `--client codex|gemini` (keepfold.app.targets writes it into those apps' hooks)
+    # R7: `--client codex|gemini` (keepfold.ai_apps writes it into those apps' hooks)
     client = sys.argv[3] if sys.argv[2:3] == ["--client"] and len(sys.argv) > 3 else None
     if raw is not None:
         run(raw)

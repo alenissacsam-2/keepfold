@@ -25,6 +25,7 @@ from pathlib import Path
 
 from keepfold import atomic
 from keepfold._proc import NO_WINDOW
+from keepfold.update import CHECKOUT, REPO
 
 NAME = "keepfold"
 
@@ -992,6 +993,14 @@ VSCODE_RULE = ("prompts", "keepfold.instructions.md")
 VSCODE_HEAD = '---\napplyTo: "**"\n---\n'
 
 
+def marketplace() -> str | None:
+    """Where `claude plugin marketplace add` points: this source checkout, else the published
+    repo; None while neither exists."""
+    if (CHECKOUT / ".claude-plugin" / "marketplace.json").is_file():
+        return str(CHECKOUT)
+    return None if "<" in REPO else REPO
+
+
 class ClaudeCode:
     """Claude Code: the Keepfold plugin (MCP server, /keepfold skill and hooks) through the `claude`
     CLI when it is on PATH and the marketplace source is known; else an `mcpServers` entry in
@@ -1023,9 +1032,7 @@ class ClaudeCode:
         )
 
     def _source(self) -> str | None:
-        from keepfold import cli
-
-        return cli._marketplace()
+        return marketplace()
 
     def _plugin_route(self) -> bool:
         return _which("claude") is not None and self._source() is not None

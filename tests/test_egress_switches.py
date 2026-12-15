@@ -20,8 +20,8 @@ from conftest import FakeEmbed
 from test_egress import NET_COMMANDS, NET_VERBS
 from test_egress_runtime import offline  # noqa: F401  (fixture)
 
-from keepfold import cloudllm, egress, semantic, update, voice_memos, webfetch
-from keepfold.app import server, status, targets, wizard
+from keepfold import ai_apps, cloudllm, egress, semantic, update, voice_memos, webfetch
+from keepfold.app import server, status, wizard
 
 pytestmark = pytest.mark.usefixtures("home")
 CLOUD = "cloudllm:\n  provider: openai\n  model: gpt-x\n  api_key_env: TEST_CLOUD_KEY\n"
@@ -102,7 +102,7 @@ def tick_passes(e: Env, n: int = 2) -> None:
             a.safety_net_auto,
             a.chat_import_auto,
             lambda: fact_harvest.auto(a),
-            lambda: targets.refresh_rules(a.entry()),
+            lambda: ai_apps.refresh_rules(a.entry()),
             a.status,
             a.setup,
         ):
@@ -220,8 +220,8 @@ def click_cli(e, monkeypatch):
 
 
 def click_targets(e, monkeypatch):
-    monkeypatch.setattr(targets, "_which", lambda cmd: cmd)
-    t = targets.ClaudeCode()
+    monkeypatch.setattr(ai_apps, "_which", lambda cmd: cmd)
+    t = ai_apps.ClaudeCode()
     with pytest.raises(ValueError):  # Connect AI apps: Claude Code's plugin route
         t._claude(t.commands()[0])
 
@@ -237,7 +237,7 @@ SWITCHES = {
     "gpu/pack.py": (no_click, click_gpu),
     "semantic.py": (no_click, click_semantic),
     "cli.py": (no_click, click_cli),
-    "app/targets.py": (no_click, click_targets),
+    "ai_apps.py": (no_click, click_targets),
 }
 WANT = {
     "update.py": "api.github.com",
@@ -249,7 +249,7 @@ WANT = {
     "gpu/pack.py": "pip install",
     "semantic.py": "huggingface.co",
     "cli.py": "marketplace add",
-    "app/targets.py": "marketplace add",
+    "ai_apps.py": "marketplace add",
 }
 
 
@@ -332,7 +332,7 @@ def test_every_entry_has_a_panel_row_and_the_apps_are_counted(env, root, monkeyp
     assert all(r["last_run"] is None for r in view["rows"]) and view["apps"] == 0
     status.forget()
     monkeypatch.setattr(
-        targets,
+        ai_apps,
         "describe",
         lambda entry: [
             {"id": "a", "connected": True},

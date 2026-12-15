@@ -6,7 +6,7 @@ fingerprint the person confirmed: typed from the admin's Settings page (`fingerp
 and answered y/N (`ask`). Nothing is trusted silently: with neither, it refuses. It then checks the
 token against the server, writes `~/.keepfold/team.json` `{url, token, ca}` owner-only, and points
 each installed AI app's Keepfold entry at `keepfold business bridge` and its hook at `keepfold
-business hook` through core `app/targets.py` (which backs every file up first); with the Claude
+business hook` through core `ai_apps.py` (which backs every file up first); with the Claude
 Code plugin on, nothing is written for Claude Code: the plugin's own `keepfold mcp` and `keepfold
 prime-hook` hand over to the team once team.json exists (core `taint.to_team`). What it changed is
 kept in `~/.keepfold/team-join.json` (no secret in it), so `leave` can put each file back from its
@@ -137,8 +137,7 @@ def connect(
     typed; else `ask(shown fingerprint) -> bool` must say yes; with neither, nothing is trusted.
     `apps`: AI app ids to point at the team (default: every one installed). Returns {url,
     fingerprint, rows (what changed in each app), warnings}. Raises JoinError."""
-    from keepfold import clients
-    from keepfold.app import targets
+    from keepfold import ai_apps, clients
     from keepfold_business import hook
 
     u = urlsplit(str(url).strip())
@@ -188,17 +187,17 @@ def connect(
         ]
         if w
     ]
-    override = targets.Override(clients.mcp_command(), ["business", "bridge"], "business hook")
-    chosen = [t for t in targets.targets() if apps is None or t.id in apps]
-    files = {f: _sha_file(f) for t in chosen for f in targets._app_files(t)}
-    start = datetime.now().strftime(targets._STAMP)
-    rows = targets.apply_all({t.id: True for t in chosen}, override)
+    override = ai_apps.Override(clients.mcp_command(), ["business", "bridge"], "business hook")
+    chosen = [t for t in ai_apps.targets() if apps is None or t.id in apps]
+    files = {f: _sha_file(f) for t in chosen for f in ai_apps._app_files(t)}
+    start = datetime.now().strftime(ai_apps._STAMP)
+    rows = ai_apps.apply_all({t.id: True for t in chosen}, override)
     try:  # a second join keeps the first one's backups: they hold the personal setup
         old = {r["file"]: r for r in json.loads(_file(RECORD_FILE).read_text("utf-8"))["files"]}
     except OSError, ValueError, KeyError, TypeError:
         old = {}
     for t in chosen:
-        for f in targets._app_files(t):
+        for f in ai_apps._app_files(t):
             if (now := _sha_file(f)) != files[f] and now is not None:
                 old[str(f)] = {
                     **old.get(
@@ -206,7 +205,7 @@ def connect(
                         {
                             "app": t.id,
                             "file": str(f),
-                            "backup": str(targets.first_backup_since(f, start) or "")
+                            "backup": str(ai_apps.first_backup_since(f, start) or "")
                             if files[f] is not None
                             else "",
                         },
@@ -251,7 +250,7 @@ def leave() -> dict:
     """Undo `connect`: each file it changed goes back to the backup it made (the file as it was
     before the join), a file the join created goes, and team.json is deleted. A file changed since
     is not overwritten: Keepfold's entries are taken out of it instead. Returns {rows, warnings}."""
-    from keepfold.app import targets
+    from keepfold import ai_apps
 
     rec_path, team = _file(RECORD_FILE), _file(TEAM_FILE)
     try:
@@ -267,16 +266,16 @@ def leave() -> dict:
                 continue  # already gone
             bak = Path(r["backup"]) if r["backup"] else None
             if now == r["sha"] and bak is None:  # the join made it
-                targets.backup(f)
+                ai_apps.backup(f)
                 f.unlink()
                 rows.append({"app": app, "file": str(f), "change": "removed"})
             elif now == r["sha"] and bak.is_file():
-                targets.backup(f)  # a leave can itself be undone
+                ai_apps.backup(f)  # a leave can itself be undone
                 atomic.replace(f, bak.read_bytes())
                 rows.append({"app": app, "file": str(f), "change": "restored"})
             elif app not in removed:  # changed since (or its backup is gone): only Keepfold's go
                 removed.add(app)
-                t = targets.by_id()[app]  # Claude Code's plugin is never uninstalled here
+                t = ai_apps.by_id()[app]  # Claude Code's plugin is never uninstalled here
                 rows += [
                     {"app": app, **x}
                     for x in (t.remove_team() if hasattr(t, "remove_team") else t.remove())

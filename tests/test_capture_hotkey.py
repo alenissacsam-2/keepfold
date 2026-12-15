@@ -10,8 +10,8 @@ import pytest
 from test_app import _serve, call
 from typer.testing import CliRunner
 
-from keepfold import cli, update
-from keepfold.app import bundle, desktop, server, targets
+from keepfold import ai_apps, cli, update
+from keepfold.app import bundle, desktop, server
 
 runner = CliRunner()
 KB = desktop.GNOME_KB
@@ -72,7 +72,7 @@ def gnome(home, monkeypatch):
     monkeypatch.setattr(bundle, "cli_path", lambda: None)
     monkeypatch.setattr("keepfold.clients.keepfold_command", lambda: "/home/u/bin/keepfold")
     fake = FakeGsettings()
-    monkeypatch.setattr(targets, "_run", fake)
+    monkeypatch.setattr(ai_apps, "_run", fake)
     return fake
 
 
@@ -137,7 +137,7 @@ def test_gnome_without_gsettings_or_an_odd_list_writes_nothing(gnome):
 def test_other_linux_desktops_have_no_hotkey_and_a_note(home, monkeypatch, root_committed):
     monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.setenv("XDG_CURRENT_DESKTOP", "KDE")
-    monkeypatch.setattr(targets, "_run", lambda *a, **k: pytest.fail("gsettings ran"))
+    monkeypatch.setattr(ai_apps, "_run", lambda *a, **k: pytest.fail("gsettings ran"))
     assert desktop._hotkey(lambda: None) is None
     srv, app = _serve(root_committed)
     try:

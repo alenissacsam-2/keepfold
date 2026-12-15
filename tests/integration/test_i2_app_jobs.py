@@ -13,8 +13,8 @@ from pathlib import Path
 import pytest
 
 from integration.builders import EXPORTS, chatgpt_zip
-from keepfold import chats, localllm
-from keepfold.app import actions, server, targets
+from keepfold import ai_apps, chats, localllm
+from keepfold.app import actions, server
 
 pytestmark = pytest.mark.usefixtures("home")
 # what the synthetic exports hold that the API must never echo: titles, URLs, a secret, text
@@ -43,7 +43,7 @@ def fakes(monkeypatch):
 
     monkeypatch.setattr(localllm, "_request", no_runner)
     monkeypatch.setattr(localllm, "_lms_exe", lambda cfg: None)
-    monkeypatch.setattr(targets, "_which", lambda c: None)
+    monkeypatch.setattr(ai_apps, "_which", lambda c: None)
     monkeypatch.setattr(actions, "_popen", no_proc)
     monkeypatch.setattr(server, "_open", lambda url: None)
     monkeypatch.setattr(server, "PORT", 0)  # never the owner's app port

@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from keepfold import clients
-from keepfold.app import bundle, server, targets
+from keepfold import ai_apps, clients
+from keepfold.app import bundle, server
 
 pytestmark = pytest.mark.usefixtures("home")
 MAC_EXE = "/Applications/Keepfold.app/Contents/MacOS/Keepfold"
@@ -157,7 +157,7 @@ def test_connect_apply_links_local_bin(monkeypatch, vault):
     app = server.App(vault)
     linked = []
     monkeypatch.setattr(bundle, "link_local_bin", lambda: linked.append(1))
-    monkeypatch.setattr(targets, "apply_all", lambda want, base, say: [])
+    monkeypatch.setattr(ai_apps, "apply_all", lambda want, base, say: [])
     app.connect_apply({"want": {}})
     for _ in range(200):
         if not app.jobs.running():

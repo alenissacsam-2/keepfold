@@ -14,8 +14,7 @@ from pathlib import Path
 import pytest
 from conftest import note
 
-from keepfold import delta, prime_hook, taint, xray
-from keepfold.app import targets
+from keepfold import ai_apps, delta, prime_hook, taint, xray
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -251,7 +250,7 @@ def test_taint_maps_each_apps_tool_names(vault, tmp_path):
     for tool in ("mcp_keepfold_keepfold_prime", "mcp__keepfold__keepfold_patch"):
         assert not taint.run(json.dumps({"session_id": "s", "tool_name": tool}))
     assert not marker.exists()
-    m = re.compile(targets.Gemini.TAINT)  # Gemini tests it as a JS RegExp: same syntax here
+    m = re.compile(ai_apps.Gemini.TAINT)  # Gemini tests it as a JS RegExp: same syntax here
     assert all(m.search(t) for t in ("web_fetch", "google_web_search", "mcp_fetch_get"))
     assert not any(
         m.search(t) for t in ("mcp_keepfold_keepfold_prime", "read_file", "run_shell_command")
@@ -259,19 +258,19 @@ def test_taint_maps_each_apps_tool_names(vault, tmp_path):
 
 
 def test_hook_command_quotes_for_each_shell(monkeypatch):
-    monkeypatch.setattr(targets.sys, "platform", "win32")
+    monkeypatch.setattr(ai_apps.sys, "platform", "win32")
     exe = {"command": "C:\\Program Files\\O'Neil\\keepfold.exe"}
     assert (
-        targets.hook_command(exe, "taint --client gemini", powershell=True)
+        ai_apps.hook_command(exe, "taint --client gemini", powershell=True)
         == "& 'C:\\Program Files\\O''Neil\\keepfold.exe' taint --client gemini"
     )
     assert (
-        targets.hook_command(exe, "prime-hook --client codex")
+        ai_apps.hook_command(exe, "prime-hook --client codex")
         == '"C:\\Program Files\\O\'Neil\\keepfold.exe" prime-hook --client codex'
     )
-    monkeypatch.setattr(targets.sys, "platform", "linux")
+    monkeypatch.setattr(ai_apps.sys, "platform", "linux")
     assert (
-        targets.hook_command({"command": "/opt/my tools/keepfold"}, "taint --client codex")
+        ai_apps.hook_command({"command": "/opt/my tools/keepfold"}, "taint --client codex")
         == "'/opt/my tools/keepfold' taint --client codex"
     )
 
@@ -286,14 +285,14 @@ def test_gemini_add_then_remove_keeps_the_owners_hooks(home):
     mine = {"type": "command", "command": "node lint.js", "name": "lint"}
     old = {"theme": "dark", "hooks": {"BeforeAgent": [{"hooks": [mine]}]}}
     p.write_text(json.dumps(old, indent=4), encoding="utf-8")
-    t = targets.by_id()["gemini-cli"]
+    t = ai_apps.by_id()["gemini-cli"]
     assert {"file": str(p), "change": "add", "detail": "the Keepfold hooks"} in t.plan(True, ENTRY)
     t.apply(ENTRY)
     hooks = json.loads(p.read_text("utf-8"))["hooks"]
     assert hooks["BeforeAgent"][0] == {"hooks": [mine]} and len(hooks["BeforeAgent"]) == 2
     ours = hooks["BeforeAgent"][1]["hooks"][0]
     assert ours["command"].endswith(" prime-hook --client gemini") and ours["timeout"] == 30000
-    assert hooks["AfterTool"][0]["matcher"] == targets.Gemini.TAINT
+    assert hooks["AfterTool"][0]["matcher"] == ai_apps.Gemini.TAINT
     assert hooks["SessionStart"][0]["hooks"][0]["command"] == ours["command"]
     assert t.plan(True, ENTRY) == []  # nothing left to do
     moved = {**ENTRY, "command": "D:\\new\\keepfold.exe"}
@@ -315,7 +314,7 @@ def test_codex_add_then_remove_leaves_hooks_json_as_it_was(home):
     d = home / ".codex"
     d.mkdir()
     p = d / "hooks.json"
-    t = targets.by_id()["codex"]
+    t = ai_apps.by_id()["codex"]
     rows = t.plan(True, ENTRY)
     assert {"file": str(p), "change": "add", "detail": "the Keepfold hooks"} in rows
     t.apply(ENTRY)
@@ -353,7 +352,7 @@ def test_an_unparseable_hooks_file_is_left_alone(home, bad):
     p, toml = d / "hooks.json", d / "config.toml"
     p.write_text(bad, encoding="utf-8")
     toml.write_text('model = "o3"\n', encoding="utf-8")
-    t = targets.by_id()["codex"]
+    t = ai_apps.by_id()["codex"]
     rows = [r for r in t.plan(True, ENTRY) if r["file"] == str(p)]
     assert rows[0]["change"] == "error" and "untouched" in rows[0]["detail"]
     with pytest.raises(ValueError, match="untouched"):

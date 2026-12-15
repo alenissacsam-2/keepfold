@@ -11,8 +11,9 @@ import sys
 import time
 from urllib.parse import urlsplit
 
+from keepfold import ai_apps
 from keepfold import home as home_mod
-from keepfold.app import status, targets
+from keepfold.app import status
 from keepfold.app.routes._common import CAPTURE_MAX, RECALL_MAX, URL_ONLY, NotFound
 from keepfold.secret_rules import log_where
 
@@ -79,7 +80,7 @@ class HomeRoutes:
                     t["connected"]
                     for t in status.kept(
                         ("targets", json.dumps(entry, sort_keys=True)),
-                        lambda: targets.describe(entry),
+                        lambda: ai_apps.describe(entry),
                     )
                 )
             }

@@ -11,8 +11,8 @@ from pathlib import Path
 import pytest
 from conftest import tiers
 
-from keepfold import cli, intent, logwriter
-from keepfold.app import actions, desktop, server, targets, wizard
+from keepfold import ai_apps, cli, intent, logwriter
+from keepfold.app import actions, desktop, server, wizard
 from keepfold.mcp_server import Keepfold
 from keepfold.vault import Vault
 
@@ -186,7 +186,7 @@ def test_setup_gives_the_last_screens_boxes_and_claudes_steps(fresh, monkeypatch
     assert s["switches"]["autostart"]["asked"] is True and s["switches"]["update_check"] is False
     assert s["claude"] == {
         "instructions": packs.use_text(),
-        "paste": targets.PASTE_DESKTOP,
+        "paste": ai_apps.PASTE_DESKTOP,
         "skill_url": skill_url(),
     }
 
@@ -246,7 +246,7 @@ def apps(monkeypatch):
         st["up"][5151] = "claude-desktop"
 
     monkeypatch.setattr(wizard, "_image_paths", lambda: [(p, EXE[i]) for p, i in st["up"].items()])
-    monkeypatch.setattr(targets, "_run", run)
+    monkeypatch.setattr(ai_apps, "_run", run)
     monkeypatch.setattr(actions, "_popen", popen)
     return st
 
@@ -306,7 +306,7 @@ def test_the_restart_routes_list_running_apps_and_start_one_job(fresh, apps, mon
     # the server entry calls shutil.which, which breaks on Linux with sys.platform faked
     monkeypatch.setattr(app, "entry", lambda: None)
     monkeypatch.setattr(
-        targets,
+        ai_apps,
         "describe",
         lambda entry: [
             {"id": "claude-desktop", "label": "Claude Desktop", "connected": True},

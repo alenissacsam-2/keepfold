@@ -1,4 +1,4 @@
-"""C3: the command and arguments override in app/targets.py. A joined team points each app's
+"""C3: the command and arguments override in ai_apps.py. A joined team points each app's
 Keepfold entry at `keepfold business bridge` and its prompt hook at `keepfold business hook`
 (`Override`); the writers, the backups and Disconnect work as for the usual entry. Fake homes only
 (the `home` fixture), never a real app config or `claude`."""
@@ -10,16 +10,15 @@ from pathlib import Path
 
 import pytest
 
-from keepfold import clients
-from keepfold.app import targets
+from keepfold import ai_apps, clients
 
 BASE = {"command": "C:\\k\\keepfold.exe", "args": ["mcp", "--vault", "C:\\vault"]}
-TEAM = targets.Override("C:\\k\\keepfold.exe", ["business", "bridge"], "business hook")
+TEAM = ai_apps.Override("C:\\k\\keepfold.exe", ["business", "bridge"], "business hook")
 
 
 @pytest.fixture(autouse=True)
 def _fake_apps(home, monkeypatch):
-    monkeypatch.setattr(targets, "_which", lambda c: None)  # never the real `claude` or `gemini`
+    monkeypatch.setattr(ai_apps, "_which", lambda c: None)  # never the real `claude` or `gemini`
     for d in (
         ".claude",
         ".codex",
@@ -39,7 +38,7 @@ def _json(p: Path) -> dict:
 def test_an_override_is_a_plain_entry_in_every_file_it_is_written_to(home):
     assert dict(TEAM) == {"command": "C:\\k\\keepfold.exe", "args": ["business", "bridge"]}
     assert type(json.loads(json.dumps(TEAM))) is dict and TEAM.hook == "business hook"
-    rows = targets.apply_all({"gemini-cli": True, "cursor": True, "claude-desktop": True}, TEAM)
+    rows = ai_apps.apply_all({"gemini-cli": True, "cursor": True, "claude-desktop": True}, TEAM)
     assert {r["id"] for r in rows} >= {"gemini-cli", "cursor", "claude-desktop"}
     for p in (
         home / ".gemini" / "settings.json",
@@ -51,7 +50,7 @@ def test_an_override_is_a_plain_entry_in_every_file_it_is_written_to(home):
 
 
 def test_gemini_and_codex_hooks_run_the_team_hook_and_keep_their_taint_hook(home):
-    targets.apply_all({"gemini-cli": True, "codex": True}, TEAM)
+    ai_apps.apply_all({"gemini-cli": True, "codex": True}, TEAM)
     gem = _json(home / ".gemini" / "settings.json")["hooks"]
     cmd = lambda g: g["hooks"][0]["command"]  # noqa: E731
     assert all(
@@ -69,25 +68,25 @@ def test_gemini_and_codex_hooks_run_the_team_hook_and_keep_their_taint_hook(home
 
 
 def test_the_usual_entry_still_writes_prime_hook(home):
-    targets.apply_all({"gemini-cli": True, "codex": True}, BASE)
+    ai_apps.apply_all({"gemini-cli": True, "codex": True}, BASE)
     text = (home / ".gemini" / "settings.json").read_text("utf-8")
     assert "prime-hook --client gemini" in text and "business" not in text
     assert "prime-hook --client codex" in (home / ".codex" / "hooks.json").read_text("utf-8")
 
 
 def test_the_team_hooks_replace_the_usual_ones_and_back_without_doubling(home):
-    targets.apply_all({"gemini-cli": True}, BASE)
-    targets.apply_all({"gemini-cli": True}, TEAM)
+    ai_apps.apply_all({"gemini-cli": True}, BASE)
+    ai_apps.apply_all({"gemini-cli": True}, TEAM)
     text = (home / ".gemini" / "settings.json").read_text("utf-8")
     assert text.count("business hook --client gemini") == 2 and "prime-hook" not in text
-    targets.apply_all({"gemini-cli": True}, BASE)
+    ai_apps.apply_all({"gemini-cli": True}, BASE)
     text = (home / ".gemini" / "settings.json").read_text("utf-8")
     assert text.count("prime-hook --client gemini") == 2 and "business" not in text
 
 
 def test_disconnect_takes_the_team_hooks_and_entries_out(home):
-    targets.apply_all({"gemini-cli": True, "codex": True, "claude-code": True}, TEAM)
-    targets.apply_all({"gemini-cli": False, "codex": False, "claude-code": False}, None)
+    ai_apps.apply_all({"gemini-cli": True, "codex": True, "claude-code": True}, TEAM)
+    ai_apps.apply_all({"gemini-cli": False, "codex": False, "claude-code": False}, None)
     for p in (
         home / ".gemini" / "settings.json",
         home / ".claude.json",
@@ -101,12 +100,12 @@ def test_disconnect_takes_the_team_hooks_and_entries_out(home):
 def test_claude_code_gets_the_entry_and_the_hooks_never_the_plugin(home, monkeypatch):
     ran = []
     monkeypatch.setattr(
-        targets, "_which", lambda c: "C:\\bin\\claude.exe" if c == "claude" else None
+        ai_apps, "_which", lambda c: "C:\\bin\\claude.exe" if c == "claude" else None
     )
     monkeypatch.setattr(
-        targets, "_run", lambda args, timeout=300: (ran.append(args), (True, ""))[1]
+        ai_apps, "_run", lambda args, timeout=300: (ran.append(args), (True, ""))[1]
     )
-    monkeypatch.setattr(targets.ClaudeCode, "_source", lambda self: "owner/repo")
+    monkeypatch.setattr(ai_apps.ClaudeCode, "_source", lambda self: "owner/repo")
     (home / ".claude" / "settings.json").write_text(
         json.dumps(
             {
@@ -118,12 +117,12 @@ def test_claude_code_gets_the_entry_and_the_hooks_never_the_plugin(home, monkeyp
         ),
         "utf-8",
     )
-    t = targets.by_id()["claude-code"]
+    t = ai_apps.by_id()["claude-code"]
     assert {r["file"] for r in t.plan(True, TEAM)} == {
         str(home / ".claude.json"),
         str(home / ".claude" / "settings.json"),
     }
-    rows = targets.apply_all({"claude-code": True}, TEAM)
+    rows = ai_apps.apply_all({"claude-code": True}, TEAM)
     assert not any(r["change"] == "error" for r in rows) and ran == []  # no `claude plugin ...`
     assert _json(home / ".claude.json")["mcpServers"]["keepfold"] == dict(TEAM)
     s = _json(home / ".claude" / "settings.json")
@@ -151,16 +150,16 @@ def test_with_the_plugin_on_claude_code_gets_nothing_written(home):
     settings = home / ".claude" / "settings.json"
     settings.write_text(json.dumps({"enabledPlugins": {"keepfold@keepfold": True}}), "utf-8")
     before = settings.read_bytes()
-    t = targets.by_id()["claude-code"]
+    t = ai_apps.by_id()["claude-code"]
     assert t.plan(True, TEAM) == [] and t.apply(TEAM) == []
-    assert targets.apply_all({"claude-code": True}, TEAM) == []
+    assert ai_apps.apply_all({"claude-code": True}, TEAM) == []
     assert settings.read_bytes() == before and not (home / ".claude.json").exists()
 
 
 def test_a_settings_file_that_is_not_json_is_left_alone(home):
     p = home / ".claude" / "settings.json"
     p.write_text("// mine\n{}", "utf-8")
-    t = targets.by_id()["claude-code"]
+    t = ai_apps.by_id()["claude-code"]
     with pytest.raises(ValueError, match="not plain JSON"):
         t.apply(TEAM)
     assert p.read_text("utf-8") == "// mine\n{}" and not (home / ".claude.json").exists()
@@ -169,15 +168,15 @@ def test_a_settings_file_that_is_not_json_is_left_alone(home):
 def test_the_first_backup_since_is_the_file_before_the_change(home):
     f = home / ".gemini" / "settings.json"
     f.write_text("{}", "utf-8")
-    start = targets.datetime.now().strftime(targets._STAMP)
-    targets.apply_all({"gemini-cli": True}, TEAM)  # MCP entry, then hooks: two writes
+    start = ai_apps.datetime.now().strftime(ai_apps._STAMP)
+    ai_apps.apply_all({"gemini-cli": True}, TEAM)  # MCP entry, then hooks: two writes
     assert len(list(f.parent.glob("settings.json.keepfold-*.bak"))) == 2
-    assert targets.first_backup_since(f, start).read_text("utf-8") == "{}"
-    assert targets.first_backup_since(f, "29990101-000000") is None
-    assert targets.undo_files(targets.by_id()["gemini-cli"])  # Undo still finds the newest
+    assert ai_apps.first_backup_since(f, start).read_text("utf-8") == "{}"
+    assert ai_apps.first_backup_since(f, "29990101-000000") is None
+    assert ai_apps.undo_files(ai_apps.by_id()["gemini-cli"])  # Undo still finds the newest
 
 
-@pytest.mark.skipif(targets.sys.platform != "win32", reason="the Windows shells")
+@pytest.mark.skipif(ai_apps.sys.platform != "win32", reason="the Windows shells")
 def test_the_hook_command_runs_under_the_shell_each_app_uses_with_spaces_in_the_path(tmp_path):
     """Claude Code (bash) and Codex (cmd.exe) run `"exe" args`, Gemini (PowerShell) `& 'exe'
     args`; each is run for real, from a folder with a space in its name. A form in the wrong
@@ -185,7 +184,7 @@ def test_the_hook_command_runs_under_the_shell_each_app_uses_with_spaces_in_the_
     import shutil
     import subprocess
 
-    src = Path(targets.sys.executable).parent / "keepfold.exe"  # a launcher that finds its Python
+    src = Path(ai_apps.sys.executable).parent / "keepfold.exe"  # a launcher that finds its Python
     bash = shutil.which("bash")
     if not src.is_file() or not bash:
         pytest.skip("no keepfold.exe launcher or no bash here")
@@ -193,8 +192,8 @@ def test_the_hook_command_runs_under_the_shell_each_app_uses_with_spaces_in_the_
     exe.parent.mkdir(parents=True)
     shutil.copy2(src, exe)
     base = {"command": str(exe), "args": []}
-    plain = targets.hook_command(base, "--help --client claude-code")
-    ps = targets.hook_command(base, "--help --client gemini", powershell=True)
+    plain = ai_apps.hook_command(base, "--help --client claude-code")
+    ps = ai_apps.hook_command(base, "--help --client gemini", powershell=True)
 
     def ran(argv) -> bool:
         r = subprocess.run(argv, capture_output=True, text=True, timeout=60)

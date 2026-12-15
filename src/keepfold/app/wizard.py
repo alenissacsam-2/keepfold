@@ -25,9 +25,9 @@ import zipfile
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
-from keepfold import egress, session, update
+from keepfold import ai_apps, egress, session, update
 from keepfold._proc import proxy_env
-from keepfold.app import actions, status, targets
+from keepfold.app import actions, status
 from keepfold.i18n import t
 
 # The words of MODELS, by model id: models() words each through t() (the key check reads them).
@@ -123,9 +123,9 @@ START_WAIT_S = 15  # Ollama's server takes a few seconds to answer after a start
 
 def _vram_gb() -> float | None:
     """The largest NVIDIA GPU's memory, from nvidia-smi; None without one."""
-    if targets._which("nvidia-smi") is None:
+    if ai_apps._which("nvidia-smi") is None:
         return None
-    ok, out = targets._run(
+    ok, out = ai_apps._run(
         ["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"], timeout=10
     )
     mib = [float(x) for x in out.split() if x.replace(".", "", 1).isdigit()] if ok else []
@@ -261,7 +261,7 @@ def _ollama_unit() -> Path:
 def ollama_exe() -> str | None:
     """`ollama` on PATH, or where the Windows installer puts it (PATH is not updated for a
     process started before the install), or inside Ollama.app on macOS, or Setup's Linux copy."""
-    if found := targets._which("ollama"):
+    if found := ai_apps._which("ollama"):
         return found
     own = (
         [a / OLLAMA_APP_BIN for a in _mac_apps()]
@@ -280,7 +280,7 @@ def ollama_exe() -> str | None:
 def install_plan() -> dict:
     """How to install Ollama here: a command the app may run on click, or one shown only."""
     if sys.platform == "win32":
-        ok = targets._which("winget") is not None
+        ok = ai_apps._which("winget") is not None
         return {
             "run": ["winget", "install", "--id", "Ollama.Ollama", "-e", *WINGET] if ok else None,
             "source": "winget package Ollama.Ollama, from ollama.com",
@@ -289,7 +289,7 @@ def install_plan() -> dict:
             "license": OLLAMA_LICENSE,
         }
     size = _ollama_size()[0]
-    if sys.platform == "darwin" and targets._which("brew") is not None:
+    if sys.platform == "darwin" and ai_apps._which("brew") is not None:
         return {
             "run": ["brew", "install", "ollama"],
             "source": "Homebrew",
@@ -371,7 +371,7 @@ def start(runner: str) -> dict:
         raise ValueError(f"{name} is not installed yet (step 3).")
     if runner == "lmstudio":
         args = [status.lms_path(), "server", "start"]
-        ok, out = targets._run(args, timeout=60)
+        ok, out = ai_apps._run(args, timeout=60)
         if not ok:
             raise ValueError(f"`lms server start` failed: {out[-300:]}")
     else:
@@ -712,7 +712,7 @@ def git_plan(scope: str = "user") -> dict:
         }
     run = (
         ["winget", "install", "--id", "Git.Git", "-e", "--scope", scope, *WINGET]
-        if sys.platform == "win32" and targets._which("winget")
+        if sys.platform == "win32" and ai_apps._which("winget")
         else None
     )
     return {
@@ -738,7 +738,7 @@ def install_git(job, scope: str = "user", root: Path | None = None) -> dict:
     if not plan["run"]:
         raise ValueError(f"Install git yourself from {plan['page']}")
     if sys.platform == "darwin":  # xcode-select only opens the OS dialog and returns at once
-        targets._run(plan["run"])
+        ai_apps._run(plan["run"])
         return {
             "ok": True,
             "lines": [
@@ -941,7 +941,7 @@ def _ollama_service(to: Path) -> list[str]:
         ["systemctl", "--user", "enable", unit.stem],
         ["systemctl", "--user", "restart", unit.stem],
     ):  # a reinstall runs the new copy
-        ok, out = targets._run(args, timeout=30)
+        ok, out = ai_apps._run(args, timeout=30)
         if not ok:
             unit.unlink(missing_ok=True)
             return [f"`{' '.join(args)}` failed: {out[-300:]}", "Click Start to run Ollama."]
@@ -1224,15 +1224,15 @@ def restart(job, id: str) -> dict:
         which = [x for p in pids for x in ("/PID", str(p))]
         # asked first, so an editor can keep unsaved work; forced only if it is still open (an
         # app that closes to the tray, as Claude Desktop does)
-        targets._run(["taskkill", "/T", *which], timeout=30)
+        ai_apps._run(["taskkill", "/T", *which], timeout=30)
         if not _wait(id, False, CLOSE_ASK_S):
-            targets._run(["taskkill", "/T", "/F", *which], timeout=30)
+            ai_apps._run(["taskkill", "/T", "/F", *which], timeout=30)
         if not _wait(id, False):
             return {
                 "ok": False,
                 "lines": [f"{name} did not close. Quit it yourself, then open it again."],
             }
-    ok, out = targets._run(
+    ok, out = ai_apps._run(
         [*_PS, f"(Get-StartApps | Where-Object Name -eq '{name}' | Select-Object -First 1).AppID"],
         timeout=30,
     )

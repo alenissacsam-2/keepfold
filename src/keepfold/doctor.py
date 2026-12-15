@@ -11,9 +11,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from keepfold import claims, crashlog, share
+from keepfold import ai_apps, claims, crashlog, share
 from keepfold._proc import NO_WINDOW
-from keepfold.app import targets
 from keepfold.clients import claude_desktop_config_paths
 from keepfold.contract import MAX_CHARS as CONTRACT_MAX_CHARS
 from keepfold.events import EventLog
@@ -794,7 +793,7 @@ def check_on_path() -> tuple[str, str, str, str]:
 def check_ai_apps() -> tuple[str, str, str, str]:
     """N9: WARN when no AI app the app's Connect section lists has a `keepfold` entry."""
     name = "AI app connected"
-    on = [t.label for t in targets.targets() if t.connected()]
+    on = [t.label for t in ai_apps.targets() if t.connected()]
     if on:
         return "PASS", name, ", ".join(on), ""
     return (
@@ -812,7 +811,7 @@ def check_old_connections() -> tuple[str, str, str, str]:
     a hook, a rules block, the cortex@cortex plugin): targets.migrate_old_entries, dry run."""
     name = "Old Cortex connections"
     try:
-        rows = [r for r in targets.migrate_old_entries(dry_run=True) if r["action"] != "nothing"]
+        rows = [r for r in ai_apps.migrate_old_entries(dry_run=True) if r["action"] != "nothing"]
     except Exception as e:  # noqa: BLE001  (a check never stops doctor)
         return "WARN", name, f"could not check: {e}", ""
     if not rows:
@@ -1394,7 +1393,7 @@ def check_clients(
     entry = _has_keepfold(home / ".claude.json")
     hook = plugin or "prime-hook" in json.dumps(_read_json(settings).get("hooks") or {})
     name, t = "Claude Code", last(False)
-    if not targets.ClaudeCode().detect():  # the app's test: `claude` on PATH counts too
+    if not ai_apps.ClaudeCode().detect():  # the app's test: `claude` on PATH counts too
         rows.append(("PASS", name, "not installed", ""))
         return rows
     how = (

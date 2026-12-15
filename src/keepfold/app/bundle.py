@@ -91,9 +91,9 @@ def start_app() -> None:  # tests replace this: never a real app start in a test
 
 
 def _ditto(src: Path, dest: Path) -> tuple[bool, str]:  # tests replace this
-    from keepfold.app import targets
+    from keepfold import ai_apps
 
-    return targets._run(["ditto", str(src), str(dest)])
+    return ai_apps._run(["ditto", str(src), str(dest)])
 
 
 def _open_after(dest: Path, pid: int) -> None:  # tests replace this

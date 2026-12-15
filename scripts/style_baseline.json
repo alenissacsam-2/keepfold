@@ -610,6 +610,13 @@
    "cognitive": 1,
    "private_ids": 1
   },
+  "src/keepfold/ai_apps.py": {
+   "cognitive": 5,
+   "cyclomatic": 2,
+   "long_module": 1,
+   "private_ids": 7,
+   "returns": 1
+  },
   "src/keepfold/anchor.py": {
    "cognitive": 2,
    "cyclomatic": 1,
@@ -711,13 +718,6 @@
    "long_functions": 2,
    "long_module": 1,
    "private_ids": 12
-  },
-  "src/keepfold/app/targets.py": {
-   "cognitive": 5,
-   "cyclomatic": 2,
-   "long_module": 1,
-   "private_ids": 7,
-   "returns": 1
   },
   "src/keepfold/app/wizard.py": {
    "cognitive": 3,

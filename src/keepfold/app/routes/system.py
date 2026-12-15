@@ -12,8 +12,8 @@ import sys
 import threading
 from pathlib import Path
 
-from keepfold import update
-from keepfold.app import actions, news, status, targets
+from keepfold import ai_apps, update
+from keepfold.app import actions, news, status
 from keepfold.app.routes._common import Busy, _bool, _connect_skipped
 
 
@@ -33,7 +33,7 @@ class SystemRoutes:
             or any(
                 t["connected"]
                 for t in status.kept(
-                    ("targets", json.dumps(entry, sort_keys=True)), lambda: targets.describe(entry)
+                    ("targets", json.dumps(entry, sort_keys=True)), lambda: ai_apps.describe(entry)
                 )
             )
         )

@@ -5,8 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from keepfold import atomic, clients, doctor
-from keepfold.app import targets
+from keepfold import ai_apps, atomic, clients, doctor
 
 pytestmark = pytest.mark.usefixtures("home")
 
@@ -49,7 +48,7 @@ def test_macos_and_linux(home, monkeypatch):
 
 
 def test_desktop_writer_keeps_keys_backs_up_and_is_idempotent(tmp_path):
-    """Setup and the app share one writer (app.targets): timestamped backups, and a `.bak`
+    """Setup and the app share one writer (ai_apps): timestamped backups, and a `.bak`
     the user already has is never overwritten."""
     path = tmp_path / CFG
     old = {"theme": "dark", "mcpServers": {"other": {"command": "x"}}}
@@ -60,9 +59,9 @@ def test_desktop_writer_keeps_keys_backs_up_and_is_idempotent(tmp_path):
     assert Path(entry["command"]).is_absolute()
     assert entry["args"] == ["mcp", "--vault", str(vault)]
 
-    assert targets.edit_json(path, "mcpServers", entry, dry_run=True) == "add"
+    assert ai_apps.edit_json(path, "mcpServers", entry, dry_run=True) == "add"
     assert json.loads(path.read_text(encoding="utf-8")) == old  # dry run wrote nothing
-    assert targets.edit_json(path, "mcpServers", entry) == "add"
+    assert ai_apps.edit_json(path, "mcpServers", entry) == "add"
     got = json.loads(path.read_text(encoding="utf-8"))
     assert got["theme"] == "dark" and got["mcpServers"]["other"] == {"command": "x"}
     assert got["mcpServers"]["keepfold"] == entry
@@ -70,7 +69,7 @@ def test_desktop_writer_keeps_keys_backs_up_and_is_idempotent(tmp_path):
     baks = list(tmp_path.glob(CFG + ".keepfold-*.bak"))
     assert [json.loads(b.read_text(encoding="utf-8")) for b in baks] == [old]
     before = path.read_bytes()
-    assert targets.edit_json(path, "mcpServers", entry) == "none"
+    assert ai_apps.edit_json(path, "mcpServers", entry) == "none"
     assert path.read_bytes() == before
     assert not list(tmp_path.glob("*.tmp"))
     # doctor sees the merged entry as a Keepfold server
@@ -92,7 +91,7 @@ def test_desktop_writer_accepts_a_bom(tmp_path):  # Notepad / PowerShell 5.1 "UT
     path = tmp_path / CFG
     path.write_text('{"mcpServers": {"other": {"command": "x"}}}', encoding="utf-8-sig")
     entry = clients.server_entry("/abs/keepfold", tmp_path)
-    assert targets.edit_json(path, "mcpServers", entry) == "add"
+    assert ai_apps.edit_json(path, "mcpServers", entry) == "add"
     assert not path.read_bytes().startswith(b"\xef\xbb\xbf")
     servers = json.loads(path.read_text(encoding="utf-8"))["mcpServers"]
     assert servers.keys() == {"other", "keepfold"}
@@ -101,7 +100,7 @@ def test_desktop_writer_accepts_a_bom(tmp_path):  # Notepad / PowerShell 5.1 "UT
 
 def _busy_replace(monkeypatch, fails: int | None):
     """os.replace in targets raising PermissionError `fails` times (None: always); no sleeps."""
-    real, calls = targets.os.replace, []
+    real, calls = ai_apps.os.replace, []
 
     def replace(src, dst):
         calls.append(dst)
@@ -109,7 +108,7 @@ def _busy_replace(monkeypatch, fails: int | None):
             raise PermissionError(13, "in use by another program")
         real(src, dst)
 
-    monkeypatch.setattr(targets.os, "replace", replace)
+    monkeypatch.setattr(ai_apps.os, "replace", replace)
     monkeypatch.setattr(atomic.time, "sleep", lambda s: None)
     return calls
 
@@ -118,7 +117,7 @@ def test_write_retries_a_busy_file(tmp_path, monkeypatch):  # S1: an editor or D
     path = tmp_path / "rules.md"
     path.write_text("old", encoding="utf-8")
     calls = _busy_replace(monkeypatch, 2)
-    targets.write(path, "new")
+    ai_apps.write(path, "new")
     assert len(calls) == 3 and path.read_text(encoding="utf-8") == "new"
     assert not list(tmp_path.glob("*.tmp"))
 
@@ -128,6 +127,6 @@ def test_write_gives_up_on_a_file_that_stays_busy(tmp_path, monkeypatch):
     path.write_text("old", encoding="utf-8")
     calls = _busy_replace(monkeypatch, None)
     with pytest.raises(PermissionError):
-        targets.write(path, "new")
+        ai_apps.write(path, "new")
     assert len(calls) == atomic.REPLACE_TRIES and path.read_text(encoding="utf-8") == "old"
     assert not list(tmp_path.glob("*.tmp"))

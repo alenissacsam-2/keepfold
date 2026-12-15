@@ -1,5 +1,5 @@
 """Claude desktop (Chat) config files: where they live per OS, and the `keepfold` MCP server
-entry. Used by `keepfold setup`, `keepfold doctor` and the app; `app.targets` writes the files."""
+entry. Used by `keepfold setup`, `keepfold doctor` and the app; `ai_apps` writes the files."""
 
 from __future__ import annotations
 
