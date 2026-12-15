@@ -13,7 +13,9 @@ const launch = () => spawn(cfg.browser, ['--headless=new', '--remote-debugging-p
   '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync',
   '--disable-background-networking', '--mute-audio', '--window-size=1440,900', 'about:blank'], { stdio: 'ignore' });
 let proc = launch();
-const out = { errors: [], csp: [], styles: 0, results: [] };
+process.on('exit', () => { try { proc.kill(); } catch (e) { /* gone */ } });  // every exit path, the fatal ones too: a POSIX browser outlives its parent
+// timeouts: the `until` steps that gave up (a test goes on after one, so a later assertion fails with a stale read; this names the wait)
+const out = { errors: [], csp: [], styles: 0, results: [], timeouts: [] };
 // `where` is the step running and `lastCall` the CDP call sent last: a watchdog that names them tells a page that never loaded from a
 // step that never settled, and a browser that is gone from one that hangs
 let where = 'start', lastCall = 'nothing';
@@ -54,7 +56,7 @@ new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
     } else if (msg.method === 'Runtime.consoleAPICalled' && p.type === 'error') {
       out.errors.push('console.error ' + p.args.map((a) => a.value || a.description).join(' '));
     } else if (msg.method === 'Log.entryAdded' && p.entry.level === 'error') {
-      out.errors.push('log ' + p.entry.source + ': ' + p.entry.text);
+      out.errors.push('log ' + p.entry.source + ': ' + p.entry.text + (p.entry.url ? ' (' + p.entry.url + ')' : ''));
     }
     for (const w of once.splice(0)) if (!w(msg)) once.push(w);
   });
@@ -135,6 +137,7 @@ new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
       case 'until': {
         v = false;
         for (let i = 0; i < (s.ms || 5000) / 50 && !v; i++) { try { v = await ev(s.js); } catch (e) { /* not up yet */ } if (!v) await sleep(50); }
+        if (!v) out.timeouts.push({ step: n, js: s.js.slice(0, 160) });
         break;
       }
       case 'wait': await sleep(s.ms); break;

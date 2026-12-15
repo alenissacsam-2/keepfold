@@ -150,17 +150,23 @@ def test_a_toast_held_near_its_end_keeps_at_least_one_second_after_it_is_let_go(
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_a_second_hold_keeps_the_time_the_toast_really_has_left(tmp_path, url):
-    # "Saved." lasts 2.65 s. Held 3 s from 0.3 s, let go (about 2.35 s left), held again 0.3 s later:
-    # about 2 s are still left, so the second release must not cut the toast to 1 s (a stale end time)
+    # "Saved." lasts 2.65 s of un-held time. Held 3 s from the start, let go, held again a moment later: what is left at the second
+    # hold is 2.65 s minus the two un-held stretches, so the second release must keep that (not cut the toast to 1 s from a stale end
+    # time). The un-held stretches are measured in the page (a loaded box eats the gaps between the ops), not assumed.
     out = run_page(tmp_path, url + LAB, [
         until("!!document.querySelector('#st-toast')"), FIRST_POLL,
-        click("#st-toast"), wait(300), {"op": "move", "sel": ".toast"}, wait(3000), {"op": "moveaway"},
-        wait(300), {"op": "move", "sel": ".toast"}, wait(500),
+        ev("window.__t0 = 0; 0"), click("#st-toast"),
+        # the toast's age counts from the first frame it is seen, not from the click
+        until_skip("(window.__t0 = window.__t0 || performance.now(), !!document.querySelector('.toast'))"),
+        {"op": "move", "sel": ".toast"}, ev("window.__h1 = performance.now(); 0"),
+        wait(3000), {"op": "moveaway"}, ev("window.__r1 = performance.now(); 0"),
+        {"op": "move", "sel": ".toast"}, ev("window.__h2 = performance.now(); 0"), wait(500),
         ev("window.__t = performance.now(); 0"), {"op": "moveaway"}, until("!document.querySelector('.toast')", 6000),
-        ev("performance.now() - window.__t"),
+        ev("[performance.now() - window.__t, 2650 - (window.__h1 - window.__t0) - (window.__h2 - window.__r1)]"),
     ], init=[STUB], limit=150)
-    v = out["vals"]
-    assert v[-1] >= 1600, v[-1]  # about 2 s; a cut to 1.05 s fails
+    after, left = out["vals"][-1]
+    assert left > 1400, left  # the premise: a box so slow that most of the toast ran out before the second hold proves nothing
+    assert after >= left - 250, (after, left)  # the time really left (a cut to 1.05 s fails); 250 ms for the polls
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
