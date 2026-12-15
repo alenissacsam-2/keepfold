@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 from conftest import note
 
-from keepfold import ai_apps, delta, prime_hook, taint, xray
+from keepfold import ai_apps, delta, entry, prime_hook, taint, xray
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -129,7 +129,7 @@ def test_tags_and_session_start(vault, tmp_path):
 def test_console_entry_takes_the_client(vault, tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["keepfold", "prime-hook", "--client", "gemini"])
     monkeypatch.setattr(taint, "read_stdin", lambda: gemini("Revise DBMS please", tmp_path))
-    taint.main()
+    entry.main()
     assert context(capsys.readouterr().out, "BeforeAgent").startswith(prime_hook.HEAD)
 
 
@@ -172,21 +172,21 @@ def test_a_joined_computers_prime_hook_runs_the_team_hook(vault, tmp_path, monke
     monkeypatch.setattr(brain_client, "prime", lambda *a: pytest.fail("the app was asked"))
     biz = _Business('{"team": "primed"}')
     team = _join(monkeypatch, biz)
-    taint.main()
+    entry.main()
     assert capsys.readouterr().out == '{"team": "primed"}'
     assert biz.calls == [["hook", "--client", "claude-code"]]
     monkeypatch.setattr(sys, "argv", ["keepfold", "prime-hook", "--client", "gemini"])
-    taint.main()
+    entry.main()
     assert biz.calls[-1] == ["hook", "--client", "gemini"]
     capsys.readouterr()
     # a broken team hook or no business package: nothing printed, no error, never the local prime
     for b in (_Business(boom=True), _Business(code=3), None):
         _join(monkeypatch, b)
-        taint.main()
+        entry.main()
         assert capsys.readouterr().out == ""
     team.unlink()  # left the team: the local hook primes again
     monkeypatch.setattr(brain_client, "prime", lambda raw, client: None)
-    taint.main()
+    entry.main()
     assert "additionalContext" in capsys.readouterr().out
 
 
@@ -201,15 +201,15 @@ def test_a_joined_computers_mcp_serves_the_team_unless_a_vault_is_given(vault, m
     biz = _Business()
     _join(monkeypatch, biz)
     monkeypatch.setattr(sys, "argv", ["keepfold", "mcp"])
-    taint.main()
+    entry.main()
     assert biz.calls == [["bridge"]] and served == []
     _join(monkeypatch, _Business(code=2))  # the bridge's own failure is the exit code
     with pytest.raises(SystemExit) as e:
-        taint.main()
+        entry.main()
     assert e.value.code == 2 and served == []
     _join(monkeypatch, _Business(boom=True))
     monkeypatch.setattr(sys, "argv", ["keepfold", "mcp", "--vault", str(vault)])
-    taint.main()
+    entry.main()
     assert len(served) == 1 and served[0].samefile(vault)
 
 
@@ -222,7 +222,7 @@ def test_a_joined_computers_mcp_without_the_business_package_refuses(vault, monk
     _join(monkeypatch, None)
     monkeypatch.setattr(sys, "argv", ["keepfold", "mcp"])
     with pytest.raises(SystemExit) as e:
-        taint.main()
+        entry.main()
     err = capsys.readouterr().err
     assert e.value.code == 1 and len(err.strip().splitlines()) == 1
     assert "error (not_set_up): This computer joined a Keepfold team" in err

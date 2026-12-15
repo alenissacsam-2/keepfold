@@ -16,7 +16,7 @@ DOCS = [
     for p in ("docs/GUIDE.md", "docs/INSTALL.md", "README.md", "docs/PRIVACY.md", "docs/TEAM.md")
     if (ROOT / p).is_file()
 ]
-HOOKS = {"prime-hook", "taint"}  # hook entry points, handled before the CLI loads (taint.main)
+HOOKS = {"prime-hook", "taint"}  # hook entry points, handled before the CLI loads (entry.main)
 SKIP = {"business"}  # argparse, not typer
 SPAN = re.compile(r"`([^`\n]+)`")
 PHRASE = re.compile(r"(?<![\w./-])keepfold((?:[ \t]+[a-z][a-z-]*)*)")

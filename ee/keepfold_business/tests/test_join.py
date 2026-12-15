@@ -317,8 +317,8 @@ def test_with_the_plugin_on_claude_code_runs_one_keepfold_server_and_one_prime(
 
     from keepfold_business import bridge as bridge_mod
 
+    from keepfold import entry, taint
     from keepfold import prime_hook as ph
-    from keepfold import taint
 
     url, ca = live
     before = _snapshot(plugin_apps)
@@ -348,7 +348,7 @@ def test_with_the_plugin_on_claude_code_runs_one_keepfold_server_and_one_prime(
     )
     monkeypatch.setattr(sys, "argv", ["keepfold", "prime-hook"])
     monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(payload.encode())))
-    taint.main()
+    entry.main()
     out = capsys.readouterr().out
     assert json.loads(out)["hookSpecificOutput"]["additionalContext"] and member not in out
     assert ph.NUDGE not in out  # primed by the server, not the fallback
@@ -356,7 +356,7 @@ def test_with_the_plugin_on_claude_code_runs_one_keepfold_server_and_one_prime(
     ran = []
     monkeypatch.setattr(bridge_mod, "run", lambda u=None: ran.append(u) or 0)
     monkeypatch.setattr(sys, "argv", ["keepfold", "mcp"])
-    taint.main()
+    entry.main()
     assert ran == [None]
 
     res = join.leave()

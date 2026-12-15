@@ -54,7 +54,7 @@ voice = ["faster-whisper==1.2.1"]
 ann = ["usearch==2.26.6"]
 
 [project.scripts]
-keepfold = "keepfold.taint:main"
+keepfold = "keepfold.entry:main"
 
 [project.gui-scripts]
 keepfold-app = "keepfold.app.launch:main"
@@ -166,6 +166,7 @@ source_modules = ["keepfold.**"]
 allow_indirect_imports = true
 forbidden_modules = [
     "keepfold.cli",
+    "keepfold.entry",
     "keepfold.mcp_server",
     "keepfold.mcp_text",
     "keepfold.mcp_resources",
@@ -183,6 +184,7 @@ forbidden_modules = [
 ignore_imports = [
     # the interfaces may import anything, each other included
     "keepfold.cli -> keepfold.**",
+    "keepfold.entry -> keepfold.**",
     "keepfold.app.** -> keepfold.**",
     "keepfold.mcp_server -> keepfold.**",
     "keepfold.mcp_text -> keepfold.**",
@@ -196,6 +198,8 @@ ignore_imports = [
     "keepfold.brain_mcp -> keepfold.**",
     "keepfold.mcp_proxy -> keepfold.**",
     # the breaks that exist today, to be moved out of the interfaces and deleted from here
+    # old launchers still name keepfold.taint:main, which forwards to entry.main
+    "keepfold.taint -> keepfold.entry",
     "keepfold.brain_host -> keepfold.brain_mcp",
     "keepfold.chats -> keepfold.brain_mcp",
     "keepfold.doctor -> keepfold.cli",
@@ -203,7 +207,4 @@ ignore_imports = [
     "keepfold.page_history -> keepfold.cli",
     "keepfold.prefetch -> keepfold.brain_mcp",
     "keepfold.sync_resolve -> keepfold.cli",
-    "keepfold.taint -> keepfold.cli",
-    "keepfold.taint -> keepfold.mcp_proxy",
-    "keepfold.taint -> keepfold.mcp_server",
 ]

@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 from conftest import FakeEmbed, events, git, note, run
 
-from keepfold import logwriter, prime, prime_hook, semantic, taint, topics
+from keepfold import entry, logwriter, prime, prime_hook, semantic, taint, topics
 from keepfold.mcp_server import Keepfold
 from keepfold.prime import PRIME_MAX
 from keepfold.vault import Vault
@@ -721,7 +721,7 @@ def test_prime_hook_console_entry_and_no_vault(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("KEEPFOLD_VAULT", str(tmp_path / "missing"))
     monkeypatch.setattr(sys, "argv", ["keepfold", "prime-hook"])
     monkeypatch.setattr(taint, "read_stdin", lambda: payload())
-    taint.main()
+    entry.main()
     assert capsys.readouterr().out == ""
     cfg = json.loads((ROOT / "plugin" / "hooks" / "hooks.json").read_text(encoding="utf-8"))
     (ups,) = cfg["hooks"]["UserPromptSubmit"]

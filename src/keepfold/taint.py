@@ -564,101 +564,11 @@ def cap_blas() -> None:
 
 
 def main() -> None:
-    """The `keepfold` console script."""
-    raw = None
-    if sys.argv[1:2] == ["taint"]:  # SEC8: after every Read and Bash, so the no is decided first
-        raw = read_stdin()
-        try:
-            quiet = _exposing(raw) is None
-        except Exception:  # noqa: BLE001  (garbage stdin: run() would write nothing either)
-            quiet = True
-        if quiet:  # it reads no home and writes nothing, so the ~/.cortex move (migrate below)
-            return  # waits for the next call that does more
-    cap_blas()
-    from keepfold import migrate  # first: ~/.cortex moves before anything reads the home
+    """Forwards to `keepfold.entry.main`: old wheels, installers and launchers still name
+    `keepfold.taint:main` (the one place the core reaches an interface)."""
+    from keepfold.entry import main as _main
 
-    if (code := migrate.at_start(sys.argv)) is not None:
-        raise SystemExit(code)
-    # R7: `--client codex|gemini` (keepfold.ai_apps writes it into those apps' hooks)
-    client = sys.argv[3] if sys.argv[2:3] == ["--client"] and len(sys.argv) > 3 else None
-    if raw is not None:
-        run(raw)
-        return  # exit 0, nothing on stdout
-    if sys.argv[1:2] == ["prime-hook"]:  # fires on every prompt: skip the CLI import too
-        if joined_team():  # C3: the plugin's hook primes from the team, as `business hook`
-            try:
-                utf8_stdio()  # as the CLI's callback does for `keepfold business hook`
-                if to_team(["hook", "--client", client or "claude-code"]) is None:
-                    read_stdin()  # no business package: nothing to prime from, and no split
-            except Exception as e:  # noqa: BLE001  (a hook never fails the chat)
-                from keepfold import crashlog  # G04
-
-                crashlog.record("prime_hook", e)
-            return
-        from keepfold import brain_client
-
-        raw, pending = read_stdin(), None
-        start = time.monotonic()
-        out = brain_client.prime(raw, client or "claude-code")  # D12 B2: the running app first
-        cold = out is None  # no app to ask, or it refused before acting: the cold path
-        if cold:
-            from keepfold import logwriter, prime_hook
-
-            logwriter.EXIT_S = 1.0  # its X-ray rows wait at most this at exit, after the answer
-            out, pending = prime_hook.answer(
-                raw,
-                *([client] if client else []),
-                budget=max(prime_hook.BUDGET - (time.monotonic() - start), 0.5),
-            )
-        if out:
-            sys.stdout.write(out)
-        if cold:
-            sys.stdout.flush()  # the answer first: the ring row never delays it
-            late = pending is not None and pending.is_alive()
-            prime_hook.ring_add(
-                prime_hook.root_for(),
-                {
-                    "c": "cold-late" if late else "cold",
-                    "ms": round((time.monotonic() - start) * 1000),
-                },
-            )
-        if pending is not None and pending.is_alive():
-            sys.stdout.flush()  # a prime still running past its budget must not hold the exit
-            logwriter.at_exit()  # os._exit skips atexit: the late X-ray row first
-            os._exit(0)
-        return
-    if sys.argv[1:2] == ["mcp"] and (opts := _mcp_options(sys.argv[2:])) is not None:
-        utf8_stdio()  # as the CLI's callback does
-        from keepfold import mcp_proxy  # R71 G: the proxy imports neither the SDK
-
-        if mcp_proxy.wanted(opts.get("private", False)):  # nor keepfold.vault; falls to mcp_server
-            try:
-                if code := mcp_proxy.main(**opts):
-                    raise SystemExit(code)
-            except KeyboardInterrupt:
-                raise SystemExit(130) from None
-            except Exception as e:  # the in-process fallback's VaultError, as below
-                from keepfold.vault import VaultError
-
-                if not isinstance(e, VaultError):
-                    raise
-                print(f"error ({e.code}): {e}", file=sys.stderr)
-                raise SystemExit(1) from None
-            return
-        from keepfold import mcp_server
-        from keepfold.vault import VaultError
-
-        try:
-            mcp_server.main(**opts)
-        except VaultError as e:  # as cli._errors prints it
-            print(f"error ({e.code}): {e}", file=sys.stderr)
-            raise SystemExit(1) from None
-        except KeyboardInterrupt:  # as typer exits on Ctrl+C
-            raise SystemExit(130) from None
-        return
-    from keepfold.cli import app
-
-    app()
+    _main()
 
 
 def joined_team() -> bool:
@@ -691,32 +601,3 @@ def utf8_stdio() -> None:
             stream.reconfigure(encoding="utf-8")  # state glyphs on a cp1252 console
         except AttributeError, ValueError:
             pass
-
-
-def _mcp_options(args: list[str]) -> dict | None:
-    """`keepfold mcp`'s options in the forms AI apps' entries use (`--vault PATH`, `--role R`,
-    `--private`), so the server starts without importing the CLI (typer and every command's
-    modules: about half a second of each connect). None runs the CLI: anything else (--help,
-    `--x=y`, a repeat, a value typer would expand on Windows: ~ $ % * ? [) or shell completion."""
-    if any(k.upper().startswith("_KEEPFOLD") for k in os.environ):  # typer's _KEEPFOLD_COMPLETE
-        return None
-    got, rest = {}, iter(args)
-    for a in rest:
-        if a == "--private" and "private" not in got:
-            got["private"] = True
-        elif (
-            a in ("--vault", "--role")
-            and a[2:] not in got
-            and (v := next(rest, ""))
-            and v[0] != "-"
-            and not set(v) & set("~$%*?[")
-        ):
-            got[a[2:]] = v
-        else:
-            return None
-    vault = got.get("vault") or os.environ.get("KEEPFOLD_VAULT")  # typer: an empty one is unset
-    return {
-        "vault": Path(vault) if vault else None,
-        "role": got.get("role", "owner"),
-        "private": got.get("private", False),
-    }

@@ -29,7 +29,7 @@ SLOW_INDEX = (
 def _start(tmp_path, patch=""):
     vault = tmp_path / "vault"
     shutil.copytree(FIXTURES / "vault_mini", vault)
-    boot = patch + "from keepfold.taint import main\nmain()\n"
+    boot = patch + "from keepfold.entry import main\nmain()\n"
     return subprocess.Popen(
         [sys.executable, "-c", boot, "mcp", "--vault", str(vault)],
         stdin=subprocess.PIPE,
@@ -115,7 +115,7 @@ def test_no_vault_set_exits_at_once_with_what_to_do(tmp_path):
     """A registry install (`uvx keepfold mcp` before any setup) has no config: it exits 1 with
     what to do while the client still holds stdin open, instead of serving or hanging."""
     with subprocess.Popen(
-        [sys.executable, "-c", "from keepfold.taint import main\nmain()\n", "mcp"],
+        [sys.executable, "-c", "from keepfold.entry import main\nmain()\n", "mcp"],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,

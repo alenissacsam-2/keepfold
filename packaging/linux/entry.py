@@ -7,5 +7,5 @@ from pathlib import Path
 if Path(sys.executable).name == "keepfold-app":
     from keepfold.app.launch import main
 else:
-    from keepfold.taint import main
+    from keepfold.entry import main
 sys.exit(main())

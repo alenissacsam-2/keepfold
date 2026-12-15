@@ -25,8 +25,8 @@ def report():
     sys.stderr.write('\\nIMPORTS ' + json.dumps({'third': third, 'keepfold': mine}) + '\\n')
 os._exit = lambda c: (report(), real_exit(c))
 sys.argv = ['keepfold', sys.argv[1]]
-from keepfold import taint
-taint.main()
+from keepfold import entry
+entry.main()
 report()
 """
 # Heavy imports that would cost seconds on every prompt or tool call. Today both paths also
@@ -56,8 +56,8 @@ def serve(vault, role, excluded, **kw):
                                               'catalog': bool(catalog._LOADED)}) + '\\n')
 mcp_server.serve = serve
 sys.argv = ['keepfold', 'mcp', '--vault', sys.argv[1]]
-from keepfold import taint
-taint.main()
+from keepfold import entry
+entry.main()
 """
 
 

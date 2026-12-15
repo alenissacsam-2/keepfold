@@ -463,7 +463,7 @@ def _start_work(vault: Vault) -> None:
 
 def main(vault: Path | None, role: str = "owner", private: bool = False) -> None:
     """`keepfold mcp`: the CLI command runs it, and so does the console script without importing
-    the CLI (keepfold.taint.main). `vault`: --vault or KEEPFOLD_VAULT, else config.yaml's; with
+    the CLI (keepfold.entry.main). `vault`: --vault or KEEPFOLD_VAULT, else config.yaml's; with
     neither on a joined computer, `keepfold business bridge` serves the team instead.
     By default (R71 K1; KEEPFOLD_NO_BRAIN=1 or KEEPFOLD_BRAIN=0 opts out) the proxy tries the
     vault's brain first and falls back to `main_inproc`

@@ -139,7 +139,7 @@ with the cap below.
 **OpenBLAS.** `taint.cap_blas()` sets `OPENBLAS_NUM_THREADS=4` unless the user set it or
 `OMP_NUM_THREADS`, which OpenBLAS also reads. It runs before numpy loads, first thing in each
 entry point:
-- `keepfold` (`taint.main`): the MCP server and every CLI command;
+- `keepfold` (`entry.main`): the MCP server and every CLI command;
 - the app (`launch.main`);
 - the receiver (`launch.receiver`).
 
