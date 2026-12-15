@@ -277,106 +277,100 @@ class Gen:
 
     # ---- events ---------------------------------------------------------------------------
 
-    def events(self, total: int) -> int:
-        """About `total` events: a chat_saved per chat page, the rest ask+grade pairs on
-        hub-weighted concepts, spread over the two years, written one file per (month, session)
-        through the vault's atomic writer. Returns the count."""
-        from keepfold.events import SESSION_RE, _check_fields, local_day
+    def _stamp(
+        self,
+        sec: int,
+        session: str,
+        kind: str,
+        source: str,
+        fields: dict,
+        *,
+        key=None,
+        mode=None,
+        p=None,
+    ) -> dict:
+        """One event `sec` seconds after BASE, with a time-ordered id, in the vault's schema."""
+        from keepfold.events import _check_fields, local_day
 
+        now = datetime(BASE.year, BASE.month, BASE.day, tzinfo=UTC) + timedelta(seconds=sec)
+        eid = _ulid(self.base_ms + sec * 1000, self.rng.getrandbits(80))
+        e = {
+            "id": eid,
+            "key": key or eid,
+            "ts": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "day": local_day(now, UTC),
+            "session": session,
+            "kind": kind,
+        }
+        if mode:
+            e["mode"] = mode
+        e["source"] = source
+        e.update(fields)
+        if p is not None:
+            e["predicted_p"] = p
+        e["schema"] = 1
+        _check_fields(fields)
+        return e
+
+    def _chat_events(self) -> list[dict]:
+        """A chat_saved event per chat page, on the chat's own day."""
         rng, ev = self.rng, []
-
-        def stamp(
-            sec: int,
-            session: str,
-            kind: str,
-            source: str,
-            fields: dict,
-            key=None,
-            mode=None,
-            p=None,
-        ) -> dict:
-            now = datetime(BASE.year, BASE.month, BASE.day, tzinfo=UTC) + timedelta(seconds=sec)
-            eid = _ulid(self.base_ms + sec * 1000, rng.getrandbits(80))
-            e = {
-                "id": eid,
-                "key": key or eid,
-                "ts": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                "day": local_day(now, UTC),
-                "session": session,
-                "kind": kind,
-            }
-            if mode:
-                e["mode"] = mode
-            e["source"] = source
-            e.update(fields)
-            if p is not None:
-                e["predicted_p"] = p
-            e["schema"] = 1
-            _check_fields(fields)
-            return e
-
         for pid, title, day in self.chats:
             sec = (date.fromisoformat(day) - BASE).days * 86400 + rng.randrange(86400)
+            payload = {
+                "kind": "chat_saved",
+                "source": "chatgpt",
+                "chat_id": pid,
+                "title": title,
+                "pages": [pid],
+                "auto": True,
+                "hash": f"{rng.getrandbits(40):010x}",
+            }
             ev.append(
-                stamp(
-                    sec,
-                    "import",
-                    "log",
-                    "imported",
-                    {
-                        "payload": {
-                            "kind": "chat_saved",
-                            "source": "chatgpt",
-                            "chat_id": pid,
-                            "title": title,
-                            "pages": [pid],
-                            "auto": True,
-                            "hash": f"{rng.getrandbits(40):010x}",
-                        }
-                    },
-                    key=f"chat-import:{pid}",
+                self._stamp(
+                    sec, "import", "log", "imported", {"payload": payload}, key=f"chat-import:{pid}"
                 )
             )
-        pairs = max(0, (total - len(ev)) // 2)
+        return ev
+
+    def _ask_grade_events(self, pairs: int) -> list[dict]:
+        """`pairs` ask+grade pairs on hub-weighted concepts, `SESSION_PAIRS` to a session."""
+        from keepfold.events import SESSION_RE
+
+        rng, ev = self.rng, []
         starts = sorted(rng.randrange(DAYS * 86400) for _ in range(pairs))
         for i, sec in enumerate(starts):
             if i % SESSION_PAIRS == 0:
                 session = "s_" + _ulid(self.base_ms + sec * 1000, rng.getrandbits(80))
                 assert SESSION_RE.fullmatch(session)
             obj = "concept:" + self.cends[rng.randrange(len(self.cends))]
-            ev.append(
-                stamp(
-                    sec,
-                    session,
-                    "ask",
-                    "tutor",
-                    {
-                        "object": obj,
-                        "item_type": ("recall", "application", "transfer")[i % 3],
-                        "question": self.text(10, 10),
-                        "answer_key": self.text(16, 16),
-                    },
-                    mode="learn",
-                )
-            )
+            question = {
+                "object": obj,
+                "item_type": ("recall", "application", "transfer")[i % 3],
+                "question": self.text(10, 10),
+                "answer_key": self.text(16, 16),
+            }
+            ev.append(self._stamp(sec, session, "ask", "tutor", question, mode="learn"))
             verdict = ("correct", "partial", "wrong")[min(2, int(3 * rng.random() ** 1.6))]
+            # the draw order below (delay, answer fields, probability) keeps every vault's bytes
+            delay = rng.randrange(280)
+            answer = {
+                "object": obj,
+                "verdict": verdict,
+                "confidence": 1 + rng.randrange(4),
+                "hints": rng.randrange(4),
+                "learner_answer": self.text(12, 12),
+            }
+            probability = round(rng.random(), 2)
             ev.append(
-                stamp(
-                    sec + 20 + rng.randrange(280),
-                    session,
-                    "grade",
-                    "tutor",
-                    {
-                        "object": obj,
-                        "verdict": verdict,
-                        "confidence": 1 + rng.randrange(4),
-                        "hints": rng.randrange(4),
-                        "learner_answer": self.text(12, 12),
-                    },
-                    mode="learn",
-                    p=round(rng.random(), 2),
+                self._stamp(
+                    sec + 20 + delay, session, "grade", "tutor", answer, mode="learn", p=probability
                 )
             )
+        return ev
+
+    def _write_events(self, ev: list[dict]) -> None:
+        """Write the events, one file per (month, session), through the vault's atomic writer."""
         files: dict[Path, list[str]] = {}
         for e in ev:
             p = self.v.root / "events" / e["day"][:4] / e["day"][5:7] / f"{e['session']}.jsonl"
@@ -388,6 +382,14 @@ class Gen:
             data = "".join(sorted(files[p])).encode()  # by id: the time order the reader sorts to
             self.v._atomic_write(p, data)
             self.bytes += len(data)
+
+    def events(self, total: int) -> int:
+        """About `total` events: a chat_saved per chat page, the rest ask+grade pairs on
+        hub-weighted concepts, spread over the two years, written one file per (month, session)
+        through the vault's atomic writer. Returns the count."""
+        ev = self._chat_events()
+        ev += self._ask_grade_events(max(0, (total - len(ev)) // 2))
+        self._write_events(ev)
         return len(ev)
 
 

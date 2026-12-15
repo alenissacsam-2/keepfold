@@ -101,7 +101,7 @@ def tick_label(v: float, unit: str) -> str:
     return f"{v:,.0f}" if v == int(v) else f"{v:g}"
 
 
-def text(x, y, s, t, size=12, fill="ink", anchor="start", weight=400) -> str:
+def text(x, y, s, t, size=12, *, fill="ink", anchor="start", weight=400) -> str:
     return (
         f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" fill="{t.get(fill, fill)}" '
         f'text-anchor="{anchor}" font-weight="{weight}">{escape(str(s))}</text>'
@@ -118,7 +118,7 @@ def svg(t, h: int, title: str, desc: str, body: list[str]) -> str:
 
 
 def header(t, title: str, sub: str) -> list[str]:
-    return [text(0, 20, title, t, 15, "ink", weight=600), text(0, 40, sub, t, 12, "ink2")]
+    return [text(0, 20, title, t, 15, fill="ink", weight=600), text(0, 40, sub, t, 12, fill="ink2")]
 
 
 def bar_path(x: float, y: float, w: float, h: float, r: float) -> str:
@@ -133,7 +133,21 @@ def bar_path(x: float, y: float, w: float, h: float, r: float) -> str:
 # ---- a line chart of seconds against a size -----------------------------------------------
 
 
-def line_chart(t, title, sub, xs, xlabel, series, unit, desc) -> str:
+def _spread_end_labels(ends: list[list], plot_bottom: float) -> None:
+    """Put the end labels (`[y of the line's end, label y, ...]`) at least 30 px apart (two
+    lines each), in place, and inside the plot. A label that moved gets a leader line."""
+    ends.sort()
+    for a, b in zip(ends, ends[1:], strict=False):
+        b[1] = max(b[1], a[1] + 30)
+    for k in range(len(ends) - 2, -1, -1):  # then pull up any pushed past the plot's bottom
+        ends[k][1] = min(ends[k][1], ends[k + 1][1] - 30)
+    if ends and ends[-1][1] > plot_bottom:
+        shift = ends[-1][1] - plot_bottom
+        for e in ends:
+            e[1] -= shift
+
+
+def line_chart(t, title, sub, xs, xlabel, *, series, unit, desc) -> str:
     """`series`: [(name, [seconds per x])], at most three (slots 1-3)."""
     scale = 1000 if unit == "ms" else 1
     left, right, top, bottom = 56, 230, 64, 52
@@ -155,11 +169,11 @@ def line_chart(t, title, sub, xs, xlabel, series, unit, desc) -> str:
             f'<line x1="{left}" x2="{left + pw}" y1="{y:.1f}" y2="{y:.1f}" '
             f'stroke="{t["grid" if v else "axis"]}" stroke-width="1"/>'
         )
-        body.append(text(left - 8, y + 4, tick_label(v, unit), t, 11, "muted", "end"))
-    body.append(text(left - 8, top - 12, unit, t, 11, "muted", "end"))
+        body.append(text(left - 8, y + 4, tick_label(v, unit), t, 11, fill="muted", anchor="end"))
+    body.append(text(left - 8, top - 12, unit, t, 11, fill="muted", anchor="end"))
     for x in xs:
-        body.append(text(px(x), top + ph + 18, f"{x:,}", t, 11, "muted", "middle"))
-    body.append(text(left + pw / 2, h - 10, xlabel, t, 12, "ink2", "middle"))
+        body.append(text(px(x), top + ph + 18, f"{x:,}", t, 11, fill="muted", anchor="middle"))
+    body.append(text(left + pw / 2, h - 10, xlabel, t, 12, fill="ink2", anchor="middle"))
     ends = []
     for i, (name, vs) in enumerate(series):
         c = t["series"][i]
@@ -175,15 +189,7 @@ def line_chart(t, title, sub, xs, xlabel, series, unit, desc) -> str:
                 f"{x:,}: {secs(v)}</title></circle>"
             )
         ends.append([py(vs[-1]), py(vs[-1]), name, vs[-1], c])
-    ends.sort()  # end labels apart by at least 30 px (two lines each), with a leader if moved
-    for a, b in zip(ends, ends[1:], strict=False):
-        b[1] = max(b[1], a[1] + 30)
-    for k in range(len(ends) - 2, -1, -1):  # then pull up any pushed past the plot's bottom
-        ends[k][1] = min(ends[k][1], ends[k + 1][1] - 30)
-    if ends and ends[-1][1] > top + ph:
-        shift = ends[-1][1] - (top + ph)
-        for e in ends:
-            e[1] -= shift
+    _spread_end_labels(ends, top + ph)
     lx = left + pw + 14
     for y0, y, name, v, c in ends:
         if abs(y - y0) > 1:
@@ -195,15 +201,15 @@ def line_chart(t, title, sub, xs, xlabel, series, unit, desc) -> str:
             f'<line x1="{lx}" x2="{lx + 14}" y1="{y - 4:.1f}" y2="{y - 4:.1f}" '
             f'stroke="{c}" stroke-width="2" stroke-linecap="round"/>'
         )
-        body.append(text(lx + 20, y, name, t, 12, "ink"))
-        body.append(text(lx + 20, y + 15, f"{secs(v)} at {xs[-1]:,}", t, 12, "ink2"))
+        body.append(text(lx + 20, y, name, t, 12, fill="ink"))
+        body.append(text(lx + 20, y + 15, f"{secs(v)} at {xs[-1]:,}", t, 12, fill="ink2"))
     return svg(t, h, title, desc, body)
 
 
 # ---- horizontal bars --------------------------------------------------------------------------
 
 
-def hbars(t, title, sub, rows, desc, label_w=250) -> str:
+def hbars(t, title, sub, rows, desc, *, label_w=250) -> str:
     """One series: [(label, seconds)], a bar each, value at the tip."""
     left, top, row = label_w, 64, 30
     h = top + row * len(rows) + 30
@@ -226,24 +232,53 @@ def hbars(t, title, sub, rows, desc, label_w=250) -> str:
                 f"{tick_label(v, unit)}" + (f" {unit}" if v == xmax else ""),
                 t,
                 11,
-                "muted",
-                "middle",
+                fill="muted",
+                anchor="middle",
             )
         )
     for i, (name, v) in enumerate(rows):
         y = top + i * row
         w = pw * v * scale / xmax
-        body.append(text(left - 10, y + 16, name, t, 12, "ink", "end"))
+        body.append(text(left - 10, y + 16, name, t, 12, fill="ink", anchor="end"))
         if w > 0.5:
             body.append(
                 f'<path d="{bar_path(left, y + 4, w, 16, 4)}" fill="{t["series"][0]}">'
                 f"<title>{escape(name)}: {secs(v)}</title></path>"
             )
-        body.append(text(left + w + 6, y + 16, secs(v), t, 12, "ink2"))
+        body.append(text(left + w + 6, y + 16, secs(v), t, 12, fill="ink2"))
     return svg(t, h, title, desc, body)
 
 
-def stacked(t, title, sub, rows, names, desc, label_w=170) -> str:
+def _stacked_row(
+    t: dict, label: str, counts: list, names: list, fills: tuple, box: tuple[float, ...]
+) -> list[str]:
+    """One bar of `stacked`: a path and a count per non-empty part, then the verdict text.
+    `box` is (left, y, plot width, x axis maximum)."""
+    left, y, pw, xmax = box
+    body = [text(left - 10, y + 17, label, t, 12, fill="ink", anchor="end")]
+    x, last = left, max((k for k, c in enumerate(counts) if c), default=-1)
+    for k, c in enumerate(counts):
+        if not c:
+            continue
+        w = pw * c / xmax - (0 if k == last else 2)  # a 2 px gap between parts
+        body.append(
+            f'<path d="{bar_path(x, y + 4, w, 18, 4 if k == last else 0)}" '
+            f'fill="{fills[k]}"><title>{escape(label)}: {c} '
+            f"{escape(names[k].lower())}</title></path>"
+        )
+        if w >= 18:
+            body.append(text(x + w / 2, y + 17, c, t, 11, fill=t["on"][k], anchor="middle"))
+        x += w + (0 if k == last else 2)
+    verdict = (
+        f"{counts[0]} of {counts[0] + counts[1]} run passed"
+        if counts[0] + counts[1]
+        else "needs a local model"
+    )
+    body.append(text(x + 8, y + 17, verdict, t, 12, fill="ink2"))
+    return body
+
+
+def stacked(t, title, sub, rows, names, *, desc, label_w=170) -> str:
     """rows: [(label, [count per part])], parts coloured slot 1, slot 2, then gray."""
     left, top, row = label_w, 92, 32
     h = top + row * len(rows) + 30
@@ -255,7 +290,7 @@ def stacked(t, title, sub, rows, names, desc, label_w=170) -> str:
     lx = 0  # legend: a swatch and a name per part, in bar order
     for name, f in zip(names, fills, strict=True):
         body.append(f'<rect x="{lx}" y="56" width="12" height="12" rx="2" fill="{f}"/>')
-        body.append(text(lx + 18, 66, name, t, 12, "ink2"))
+        body.append(text(lx + 18, 66, name, t, 12, fill="ink2"))
         lx += 34 + 7 * len(name)
     for v in ticks:
         x = left + pw * v / xmax
@@ -263,35 +298,9 @@ def stacked(t, title, sub, rows, names, desc, label_w=170) -> str:
             f'<line x1="{x:.1f}" x2="{x:.1f}" y1="{top - 6}" y2="{h - 26}" '
             f'stroke="{t["grid" if v else "axis"]}" stroke-width="1"/>'
         )
-        body.append(text(x, h - 10, tick_label(v, "n"), t, 11, "muted", "middle"))
+        body.append(text(x, h - 10, tick_label(v, "n"), t, 11, fill="muted", anchor="middle"))
     for i, (label, counts) in enumerate(rows):
-        y = top + i * row
-        body.append(text(left - 10, y + 17, label, t, 12, "ink", "end"))
-        x, last = left, max((k for k, c in enumerate(counts) if c), default=-1)
-        for k, c in enumerate(counts):
-            if not c:
-                continue
-            w = pw * c / xmax - (0 if k == last else 2)  # a 2 px gap between parts
-            body.append(
-                f'<path d="{bar_path(x, y + 4, w, 18, 4 if k == last else 0)}" '
-                f'fill="{fills[k]}"><title>{escape(label)}: {c} '
-                f"{escape(names[k].lower())}</title></path>"
-            )
-            if w >= 18:
-                body.append(text(x + w / 2, y + 17, c, t, 11, t["on"][k], "middle"))
-            x += w + (0 if k == last else 2)
-        body.append(
-            text(
-                x + 8,
-                y + 17,
-                f"{counts[0]} of {counts[0] + counts[1]} run passed"
-                if counts[0] + counts[1]
-                else "needs a local model",
-                t,
-                12,
-                "ink2",
-            )
-        )
+        body += _stacked_row(t, label, counts, names, fills, (left, top + i * row, pw, xmax))
     return svg(t, h, title, desc, body)
 
 
@@ -334,9 +343,9 @@ def startup_chart(r: dict, t: dict) -> str:
         f"Median of {r['runs']} runs, seconds; synthetic vaults (scripts/bench_index.py)",
         xs,
         "Notes in the vault",
-        s,
-        "s",
-        line_desc(xs, s, "notes"),
+        series=s,
+        unit="s",
+        desc=line_desc(xs, s, "notes"),
     )
 
 
@@ -356,9 +365,9 @@ def semantic_chart(r: dict, t: dict) -> str:
         "about 10 chunks a page (scripts/bench_scale.py vectors)",
         xs,
         "Pages in the vault",
-        s,
-        unit,
-        line_desc(xs, s, "pages"),
+        series=s,
+        unit=unit,
+        desc=line_desc(xs, s, "pages"),
     )
 
 
@@ -390,7 +399,7 @@ def chat_test_chart(r: dict, t: dict) -> str:
         f"{ct['needs_model']} need a local model",
         rows,
         ("Pass", "Fail", "Needs a local model"),
-        "Stacked bar chart by the kind of search a question needs. "
+        desc="Stacked bar chart by the kind of search a question needs. "
         + "; ".join(f"{n}: {c[0]} pass, {c[1]} fail, {c[2]} need a local model" for n, c in rows),
     )
 

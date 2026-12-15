@@ -68,20 +68,9 @@ def relabel(path: Path, tag: str) -> int:
     return len(rows)
 
 
-def main(argv: list[str] | None = None) -> int:
-    argv = sys.argv[1:] if argv is None else argv
-    cut = argv.index("--") if "--" in argv else len(argv)
-    mine, rest = argv[:cut], argv[cut + 1 :]
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    ap.add_argument("--tag", required=True, help="system label becomes keepfold-<tag>")
-    ap.add_argument("--set", action="append", default=[], metavar="NAME=VALUE")
-    ap.add_argument("--script", type=Path, help="run this script instead of memlife.run")
-    ap.add_argument("--no-graph", action="store_true", help="control run: no entity neighbours")
-    a = ap.parse_args(mine)
-    if not a.script and "--out" not in rest:
-        raise SystemExit("r60_ablate: pass --out FILE after `--`")
-    out = Path(rest[rest.index("--out") + 1]) if "--out" in rest else None
-
+def _apply_overrides(a: argparse.Namespace) -> dict:
+    """Set every `--set NAME=VALUE` constant (and `--no-graph`) in this process's modules;
+    return the labels and values that were applied."""
     from keepfold import graph, semantic
 
     graph.FILL_LATER = False
@@ -96,6 +85,24 @@ def main(argv: list[str] | None = None) -> int:
     if a.no_graph:
         semantic._entities = lambda index, seeds: {s: [] for s in seeds}
         applied["semantic._entities"] = "none"
+    return applied
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    cut = argv.index("--") if "--" in argv else len(argv)
+    mine, rest = argv[:cut], argv[cut + 1 :]
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    ap.add_argument("--tag", required=True, help="system label becomes keepfold-<tag>")
+    ap.add_argument("--set", action="append", default=[], metavar="NAME=VALUE")
+    ap.add_argument("--script", type=Path, help="run this script instead of memlife.run")
+    ap.add_argument("--no-graph", action="store_true", help="control run: no entity neighbours")
+    a = ap.parse_args(mine)
+    if not a.script and "--out" not in rest:
+        raise SystemExit("r60_ablate: pass --out FILE after `--`")
+    out = Path(rest[rest.index("--out") + 1]) if "--out" in rest else None
+
+    applied = _apply_overrides(a)
     print(f"r60_ablate: tag={a.tag} set={applied}", flush=True)
 
     if a.script:
