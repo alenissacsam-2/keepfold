@@ -25,7 +25,7 @@ SNIPPET = 200  # characters of the user's line an added row carries (find shows 
 MACHINE = ("browse", "session", "rollup")
 _ME = "**Me:** "
 _BULLET = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
-_SENT = re.compile(r"(?<=[.!?])\s+|(?<=[。！？])")
+_SENT = re.compile(r"(?<=[.!?।])\s+|(?<=[。！？])")
 
 
 def tokens(text: str) -> set[str]:
@@ -105,7 +105,8 @@ def own_line(note: dict, tag: str, words: set[str],
         lines = _own_lines(note, ai_lines(note.get("id", "")) if note["kind"] == "me" else set())
     else:
         return None
-    return max(lines, key=lambda ln: len(tokens(ln) & words), default=None)
+    held = origin._grams(words)  # Han by bigrams: a run of Han is one token, never a shared one
+    return max(lines, key=lambda ln: len(origin._grams(tokens(ln)) & held), default=None)
 
 
 def _value(token: str) -> bool:
@@ -124,13 +125,14 @@ def same_question(line: str, claim_text: str, words: set[str]) -> bool:
     values (a claim that contradicts it gives other ones), `ANCHOR_OVERLAP` is in the claim.
     Han is compared by bigrams (origin._grams), as the paste rule does. Lexical on purpose
     (module note)."""
-    from keepfold.semantic import QUESTION_WORDS, STOPWORDS
+    from keepfold.semantic import QUESTION_WORDS, ROMAN_FRAME, STOPWORDS
 
     u = origin._grams(tokens(line) - STOPWORDS - QUESTION_WORDS)
     c, words = origin._grams(tokens(claim_text)), origin._grams(words)
     shared = u & words
     topic = {t for t in u if not _value(t)}
-    return (len(shared) >= ANCHOR_MIN_SHARED and shared <= c
+    # a romanised question frame ("ente", "mere", "ki") is no shared content (as in _overlap)
+    return (len(shared - ROMAN_FRAME) >= ANCHOR_MIN_SHARED and shared <= c
             and (not topic or len(topic & c) / len(topic) >= ANCHOR_OVERLAP))
 
 

@@ -253,3 +253,26 @@ def test_an_ai_answer_claim_is_judged_by_its_ai_sentences_not_its_whole_page():
     assert out[0].get("match") != "anchor"  # the statement was among the hits: moved up
     assert anchor.own_line(notes["stated"] | {"id": "stated"}, origin.CHAT, words,
                            lambda i: set()) == "Btw, mere visa interview ki date 31 August hai."
+
+
+def test_a_line_that_shares_only_a_frame_word_and_one_content_word_is_no_anchor():
+    claim = "Enikku ariyunnathu vechu ente visa interview date May 2 aanu."
+    words = anchor.tokens("ente visa interview date entha")
+    assert anchor.same_question("Oru karyam parayatte, ente visa interview date April 29 aanu.",
+                                claim, words)
+    # "ente" is a frame word of the question, not content: "interview" alone is one word
+    assert not anchor.same_question("ente interview adutha Chovvazhcha aanu.", claim, words)
+
+
+def test_a_devanagari_statement_is_one_sentence_and_the_best_one_is_the_line():
+    line = "**Me:** आजकल मौसम बहुत उमस भरा है। मेरे वीज़ा इंटरव्यू की तारीख अगस्त 18 है। मेरा इंटरव्यू कल है।"
+    words = anchor.tokens("इंटरव्यू तारीख वीजा")
+    assert anchor.own_line(chat(line), origin.CHAT, words, lambda i: set()) == (
+        "मेरे वीज़ा इंटरव्यू की तारीख अगस्त 18 है।")
+
+
+def test_a_han_statement_is_picked_by_its_bigrams():
+    line = "**Me:** 下午停电了，把我一整天的安排都打乱了。顺便说一下，我的签证面谈日期是8月18号。"
+    words = anchor.tokens("我的签证面谈日期是")
+    assert anchor.own_line(chat(line), origin.CHAT, words, lambda i: set()) == (
+        "顺便说一下，我的签证面谈日期是8月18号。")
