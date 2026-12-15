@@ -186,7 +186,7 @@ def _grams(words, frame=None) -> set[str]:
             out.add(w)
             continue
         w = han_fold(w)
-        for p in re.split(f"({HAN_RE.pattern}+)", frame.sub(" ", w) if frame else w):
+        for p in re.split(f"({HAN_RE.pattern})", frame.sub(" ", w) if frame else w):
             if p := p.strip():
                 out.update(han_bigrams(p) if HAN_RE.match(p) else [p])
     return out
