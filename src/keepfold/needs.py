@@ -154,9 +154,11 @@ _DEADLINE = re.compile(
 # the assistant an order.
 _REL_ZH = ("哥哥|姐姐|弟弟|妹妹|妈妈|母亲|爸爸|父亲|儿子|女儿|孩子|老婆|老公|妻子|丈夫|朋友|室友"
            "|同事|老板|邻居|同学|老师|家人|表哥|表姐|舅舅|叔叔|阿姨|奶奶|爷爷|外婆|外公|女朋友|男朋友")
+_MAIN = (r"main(?! (?:street|st|road|rd|gate|campus|library|building|hall|course|entrance|dish"
+         r"|menu|market|square|branch|office|station|page))")  # not the English word
 _FIRST = re.compile(
-    r"(?<![A-Za-z'])(?:i|i'm|im|i've|ive|i'd|i'll|we|we're|we've|main|mai|mujhe|mujhko|maine"
-    r"|hum|humein|njan|njaan|enikku|enikk|nangal)(?![A-Za-z'])"
+    rf"(?<![A-Za-z'])(?:i|i'm|im|i've|ive|i'd|i'll|we|we're|we've|{_MAIN}|mai|mujhe|mujhko"
+    r"|maine|hum|humein|njan|njaan|enikku|enikk|nangal)(?![A-Za-z'])"
     rf"|मैं|मैंने|मुझे|मुझको|हमने|हमें|{_NB}हम{_NE}|ഞാന|എനിക്ക|ഞങ്ങൾ|ഞങ്ങള"
     rf"|(?<![帮给替让为教带请])我(?!的?(?:{_REL_ZH}))|我们", re.I)
 _THIRD = re.compile(
@@ -169,8 +171,8 @@ _THIRD = re.compile(
     r"|wife|husband|partner|girlfriend|boyfriend|friend|roommate|flatmate|colleague|coworker"
     r"|boss|neighbou?r|cousin|uncle|aunt|grand\w+|teacher|classmate|manager|family|dog|cat)s?\b"
     r"|\b(?:bhai|behen|behan|maa|mummy|papa|pita|beta|beti|biwi|patni|pati|dost|saheli|padosi"
-    r"|chacha|mama|dadi|dada|nani|nana|parivar|bachche|bacche)\b"
-    r"|\b(?:chettan|chechi|aniya|amma|achan|makan|makal|bharya|bharthav|suhruth|koottukar"
+    r"|chacha|mama|dadi|dada|nani|nana|parivar|bachche|bacche|yaar|yar)\b"
+    r"|\b(?:chettan|chechi|aniya|amma|achan|makan|makal|bharya|bharthav|suhruth|koottukaar|koottukar"
     r"|ayalkk|appooppan|ammooma|kudumbam|kutti)\w*"
     rf"|भाई|बहन|{_NB}माँ|{_NB}मां|पिता|पापा|मम्मी|बेटा|बेटी|पत्नी|{_NB}पति{_NE}|दोस्त|सहेली"
     r"|रूममेट|सहकर्मी|बॉस|पड़ोसी|चाचा|मामा|दादी|दादा|नानी|नाना|शिक्षक|परिवार|बच्चे"
@@ -232,17 +234,46 @@ def _family(s: str) -> str | None:
     return None
 
 
+_CLAUSE = re.compile(r"\s*[;，；、]\s*|,(?=\s)\s*|\s+[-–—]\s+")
+_CAP_WORD = re.compile(
+    r"\b(?:max(?:imum)?|limit|cap|budget|spending)\b|बजट|ബജറ്റ്|预算|上限|最多|\bkadakkaruthu\b",
+    re.I)
+_STATUS = re.compile(  # a thing's news, not a person's need
+    r"\b(?:closed|shut(?: down)?|moved(?: away)?|relocated|renovat\w+)\b|\bband\b|बंद|शिफ्ट"
+    r"|അടച്ച|അടഞ്ഞ|搬走|搬家|关门|倒闭", re.I)
+
+
+def _term_at(s: str) -> int | None:
+    """Where the first safety, diet or access word of `s` starts."""
+    at = [m.start() for rx in (_HARD, _DIET, _SAFE, _ACCESS) if (m := rx.search(s))]
+    return min(at) if at else None
+
+
+def _clause_need(c: str) -> str | None:
+    first = _FIRST.search(c)
+    if (_CAP_WORD.search(c) and not _NOT_CAP.search(c) and re.search(_NUM, c)
+            and not _THIRD.search(c)):
+        return "budget"  # a cap beside an order ("find me a hotel, my max is 3000") still counts
+    if _ORDER.search(c) or not first and (
+            _THIRD.search(c) or _PLACE.search(c) or _ASK.search(c) or _STATUS.search(c)):
+        return None
+    if (at := _term_at(c)) is not None and (t := _THIRD.search(c)) and t.start() < at and not (
+            first and first.start() < at):
+        return None  # "my dad has diabetes, what should I make for him": his need
+    return _family(c)
+
+
 def need(sentence: str) -> str | None:
-    """The family of the standing need `sentence` states (one of FAMILIES), else None."""
+    """The family of the standing need `sentence` states (one of FAMILIES), else None. Each
+    clause is read on its own: "I'm vegan, so pick a dessert" holds a need and an order."""
     s = _norm(sentence)
     role, hypo, cond, _ = _guards()
     if role.search(s) or hypo.search(s) or cond.search(s) or _HYPO_X.search(s):
         return None
     s = _SEASON.sub(" ", s)
-    if _ORDER.search(s) or not _FIRST.search(s) and (
-            _THIRD.search(s) or _PLACE.search(s) or _ASK.search(s)):
-        return None
-    return _family(s)
+    if _ON_DRUG.search(s):  # its comma sits inside the one sentence
+        return "safety"
+    return next((f for c in _CLAUSE.split(s) if (f := _clause_need(c))), None)
 
 
 # a task verb counts after a lead-in ("suggest ...", "please find ...", "to book a ..."), so
@@ -253,12 +284,14 @@ _END = r"\s*[.!?।？。]*\s*$"
 _REQ = re.compile(
     rf"{_LEAD}(?:suggest|recommend|find|pick|choose|arrange|organi[sz]e|order|buy|reserve"
     r"|schedule|cook)\b"
+    rf"|{_LEAD}(?:make|create|build|draft|prepare|put together|set up|work out)\s+"
+    r"(?:me|us|a|an|the|my|our)\b"
     rf"|{_LEAD}(?:book|plan)\s+(?:me|us|a|an|the|my|our)\b|\b(?:help|get) me\b"
     r"|\b(?:what|where|which|how) should (?:i|we)\b|\bany (?:suggestions?|ideas|tips)\b"
     r"|\bwhere (?:can|should) (?:i|we)\b|\bnearby\b"
     # hi-deva: polite imperatives, a suggestion, "what shall I / where shall we"
     r"|दीजिए|कीजिए|सुझाइए|बताइए|दिखाइए|सुझाव|प्लान बना"
-    rf"|{_NB}(?:कर दो|करो|दे दो|सुझाओ|बताओ|बता दो|दिखाओ|ढूँढ दो|ढूंढ दो|ढूँढो|ढूंढो|बना दो){_NE}"
+    rf"|{_NB}(?:कर दो|करो|दे दो|सुझाओ|बताओ|बता दो|दिखाओ|ढूँढ दो|ढूंढ दो|ढूँढो|ढूंढो|बना दो|बनाओ|बनाइए){_NE}"
     rf"|{_NB}दो(?={_END})|कहाँ (?:जाएँ|जाएं|चलें)|कहां (?:जाएँ|जाएं|चलें)"
     rf"|(?:क्या|कहाँ|कहां|कौन सा|कैसे)\s+(?:\S+\s+){{0,4}}\S*"
     rf"(?:ऊँ|ऊं|ूँ|ूं|ें|ेँ|ाएँ|ाएं|ाइए|ेगा|ेगी|ठीक रहेगा|अच्छा रहेगा)\s*[?？]"
@@ -289,11 +322,25 @@ _LOOKUP = re.compile(
     r"|\b(?:aayirunnu|paranju|cheythu|innale|ennale)\b|ആയിരുന്നു|പറഞ്ഞു|ചെയ്തു|ഇന്നലെ", re.I)
 
 
+# "tell me my diet": a stored fact asked for, not a task
+_NOUN = r"(?:diet\w*|allerg\w*|budget|restrictions?|limits?|caps?|needs|accessibility)"
+_RECALL = re.compile(
+    rf"\b(?:tell me|say|what(?:'s| is| are)|remind me)\s+(?:about\s+)?my\s+(?:\w+\s+){{0,2}}"
+    rf"{_NOUN}\b"
+    r"|(?:मेरी|मेरा|मेरे)\s+(?:\S+\s+)?(?:एलर्जी|एलर्जियाँ|बजट|डाइट|आहार|सीमा)\s*(?:क्या (?:है|हैं)\s*)?"
+    r"(?:बताओ|बताइए|बता दो|बताएँ|बताएं)"
+    r"|\b(?:meri|mera|mere)\s+(?:\w+\s+)?(?:allergy|allergies|budget|diet)\s+(?:kya hai\s+)?"
+    r"(?:batao|bataiye|bata do)\b"
+    r"|എന്റെ\s+(?:\S+\s+)?(?:അലർജി|ബജറ്റ്|ഡയറ്റ്)\S*\s+(?:പറയൂ|പറയാമോ|എന്താണ്)"
+    r"|\bente\s+(?:\w+\s+)?(?:allergy|budget|diet)\s+(?:entha(?:nu)?\s+)?(?:parayu|parayoo|parayamo)\b"
+    r"|我的(?:预算|过敏|饮食)\S{0,4}(?:是多少|是什么|是啥|多少)", re.I)
+
+
 def request(query: str) -> bool:
     """Does `query` ask the assistant to do or choose something for the user (a task), as opposed
     to asking what Keepfold holds?"""
     q = _norm(query)
-    return not _LOOKUP.search(q) and bool(_REQ.search(q))
+    return not (_LOOKUP.search(q) or _RECALL.search(q)) and bool(_REQ.search(q))
 
 
 _SPLIT = re.compile(r"(?<=[.!?])\s+|(?<=[।。！？])\s*|\n+")

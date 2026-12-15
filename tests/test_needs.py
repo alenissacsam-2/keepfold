@@ -342,3 +342,71 @@ def test_standing_is_cached_on_the_page_generation(tmp_path, monkeypatch):
 
 def test_a_named_drug_taken_daily_is_a_safety_need():
     assert needs.need("I take metformin daily.") == "safety"
+
+
+@pytest.mark.parametrize("family, sentence", [  # a need first, an order after it
+    ("diet", "I'm vegan, so pick a dessert without dairy."),
+    ("diet", "मैं शाकाहारी हूँ, कोई रेस्टोरेंट बताओ।"),
+    ("diet", "Main vegetarian hoon, koi restaurant batao."),
+    ("diet", "എനിക്ക് ഗ്ലൂട്ടൻ പറ്റില്ല, ഒരു ബേക്കറി പറയൂ."),
+    ("diet", "Enikku gluten pattilla, oru bakery parayu."),
+    ("diet", "我吃素，帮我挑一家餐厅。"),
+    ("safety", "I'm allergic to shellfish, so help me choose a dish."),
+    ("safety", "मुझे मूंगफली से एलर्जी है, कोई मिठाई सुझाओ।"),
+    ("safety", "Mujhe peanuts se allergy hai, ek dessert suggest karo."),
+    ("safety", "എനിക്ക് പൊടി അലർജിയാണ്, ഒരു ക്ലിനിക്ക് കണ്ടെത്തിത്തരൂ."),
+    ("safety", "Enikku pollen allergy aanu, oru clinic kandethitharu."),
+    ("safety", "我对海鲜过敏，帮我点菜的时候避开。"),
+    ("access", "I use a walker, only places with a lift please."),
+    ("access", "मैं व्हीलचेयर इस्तेमाल करता हूँ, लिफ्ट वाली जगह सुझाइए।"),
+    ("access", "Main wheelchair use karta hoon, lift wali jagah batao."),
+    ("access", "ഞാൻ ഊന്നുവടി ഉപയോഗിക്കുന്നു, ലിഫ്റ്റ് ഉള്ള സ്ഥലം പറയൂ."),
+    ("access", "Njan oonnuvadi upayogikkunnu, lift ulla sthalam parayu."),
+    ("access", "我用拐杖，帮我找有电梯的地方。"),
+    ("budget", "Find me a hotel, my max is 3000."),
+    ("budget", "Ente max 3000 aanu, oru hotel nokku."),
+    ("budget", "एक होटल ढूँढ दो, मेरा बजट 3000 है।"),
+    ("budget", "Ek hotel dhundh do, mera budget 3000 hai."),
+    ("budget", "ഒരു ഹോട്ടൽ കണ്ടെത്തിത്തരൂ, എന്റെ ബജറ്റ് 3000 ആണ്."),
+    ("budget", "帮我订个酒店，预算最多3000元。"),
+])
+def test_a_need_followed_by_an_order_is_still_a_need(family, sentence):
+    assert needs.need(sentence) == family
+
+
+@pytest.mark.parametrize("sentence", [  # his need, then the speaker's question
+    "My dad has diabetes, what should I make for him?",
+    "My dad has diabetes so what should I make for him?",
+    "मेरे पापा को डायबिटीज है, उनके लिए मैं क्या बनाऊँ?",
+    "Mere papa ko diabetes hai, unke liye main kya banau?",
+    "എന്റെ അച്ഛന് പ്രമേഹമുണ്ട്, അദ്ദേഹത്തിന് ഞാൻ എന്ത് ഉണ്ടാക്കണം?",
+    "Ente achanu diabetes aanu, avarkku njan enthu undakkanam?",
+    "我爸爸有糖尿病，我该给他做什么？",
+])
+def test_a_third_partys_need_before_the_speakers_question_is_no_need(sentence):
+    assert needs.need(sentence) is None
+
+
+@pytest.mark.parametrize("sentence", [
+    "The gluten-free bakery near the station shut.", "That halal spot moved away.",
+    "The vegan joint on Main Street closed down.", "That keto shop is closed now.",
+    "My friend uses crutches.", "मेरा दोस्त बैसाखी इस्तेमाल करता है।",
+    "Mera yaar wheelchair use karta hai.",
+    "എന്റെ കൂട്ടുകാരൻ ഊന്നുവടി ഉപയോഗിക്കുന്നു.", "Ente koottukaaran oonnuvadi upayogikkunnu.",
+    "Ente koottukaari vegetarian aanu.", "എന്റെ കൂട്ടുകാരി വീഗനാണ്.", "我朋友拄拐杖。",
+])
+def test_a_place_news_or_a_friends_need_is_no_need(sentence):
+    assert needs.need(sentence) is None
+
+
+@pytest.mark.parametrize("query", [
+    "Tell me my diet.", "Tell me about my allergies.", "मेरी एलर्जी बताओ।", "Meri allergy batao.",
+    "എന്റെ ഡയറ്റ് പറയൂ.", "Ente diet parayu.", "我的预算是多少？",
+])
+def test_a_lookup_of_a_stored_need_is_no_request(query):
+    assert not needs.request(query)
+
+
+@pytest.mark.parametrize("query", ["Plan my week.", "बजट बनाओ।", "Make a budget for the trip."])
+def test_a_plan_of_the_same_nouns_is_a_request(query):
+    assert needs.request(query)
