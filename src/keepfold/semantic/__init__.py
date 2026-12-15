@@ -54,6 +54,7 @@ from . import (
     embedder,
     explain,
     fusion_table,
+    hit_slots,
     keyword_arm,
     links,
     model_load,
@@ -88,6 +89,7 @@ _MODULES = (
     keyword_arm,
     weak_check,
     links,
+    hit_slots,
     rank,
     explain,
 )
