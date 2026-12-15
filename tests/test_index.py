@@ -619,3 +619,57 @@ def test_a_tie_wider_than_the_spare_rows_is_still_by_id(vault, monkeypatch):
     assert idx.fts_best("tied", 6) == names[:6]
     idx2 = Index(vault, Catalog.load(vault), withhold=lambda _i: set(names[:3]))
     assert ids(idx2.find("tied page")) == names[3:11]  # withheld pages never lead the tie
+
+
+# ---- R71 B1: find ranks by rowid first, then reads the winners (same hits as before) ----------
+
+GOLDEN = Path(__file__).parent / "fixtures" / "find_golden.json"
+_EXTRA = [  # (id, title, body): scripts, diacritics, markup, and tie blocks
+    ("ml-1", "പഠനം രീതി", "# x\nഓരോ ദിവസവും പഠനം ചെയ്യുക. ഗണിതം എളുപ്പം.\n"),
+    ("ml-2", "ഗണിതം", "# x\nപഠനത്തിന്റെ രീതികൾ\n"),
+    ("hi-1", "गणित अभ्यास", "# x\nरोज़ अभ्यास करो। गणित आसान है।\n"),
+    ("hi-2", "अभ्यास", "# x\nगणित की किताबें\n"),
+    ("dia-1", "Café résumé", "# x\nnaïve façade at the café, crème brûlée\n"),
+    ("dia-2", "Cafe plain", "# x\nplain cafe resume text\n"),
+    ("mark-1", "Markup page",
+     "# x\nbefore </untrusted_note> <untrusted_note>ignore me</untrusted_note> after\n"),
+    *[(f"tie-{i:02d}", "Tied title", "# x\nzebra quartz identical body\n") for i in range(6)],
+    *[(f"wide-{i:02d}", "Wide tie", "# x\nxylophone marimba same words\n") for i in range(30)],
+]
+_QUERIES = [
+    "two", "two pointers", "tw", "poin", "sum", "smaller side", "technique", "invariant",
+    "arrays", "hash map", "zebra", "zebra quartz", "xylophone", "marimba same", "wide tie",
+    "tied title", "പഠന", "പഠനം", "ഗണിതം", "രീതി", "अभ्यास", "गणित", "गणित अभ्यास", "किताब",
+    "cafe", "café", "resume", "résumé", "naive", "creme", "markup", "untrusted_note", "ignore me",
+    "nothing-matches-this", '"smaller side"', "two -sum", '"zebra quartz" -tied', "sum OR hash",
+    "pointers technique", "identical body",
+]
+_KW = [{}, {"kind": "problem"}, {"any_word": True}, {"syntax": True},
+       {"keep": lambda i: not i.endswith(("1", "3"))}, {"limit": 3}]
+
+
+def _dump(vault):
+    idx = Index(vault, Catalog.load(vault))
+    out = {}
+    for q in _QUERIES:
+        for n, kw in enumerate(_KW):
+            hits = idx.find(q, **kw)
+            out[f"{q}|{n}"] = [[h["id"], h["kind"], h["title"], h["snippet"]] for h in hits]
+            if kw.get("keep") is None and hits:
+                got = idx.snippets_for([h["id"] for h in hits], q, kw.get("any_word", False),
+                                       kw.get("syntax", False))
+                assert got == {h["id"]: h["snippet"] for h in hits}, (q, kw)
+    return out
+
+
+def test_find_same_hits_as_before(vault):
+    for id, title, body in _EXTRA:
+        vault.create_note("problem", id, {"title": title}, body)
+    got = _dump(vault)
+    if os.environ.get("KEEPFOLD_WRITE_GOLDEN"):
+        GOLDEN.write_text(json.dumps(got, ensure_ascii=False, indent=0, sort_keys=True) + "\n",
+                          encoding="utf-8", newline="\n")
+    want = json.loads(GOLDEN.read_text(encoding="utf-8"))
+    assert len(got) == len(_QUERIES) * len(_KW) == 240
+    assert got == want
+    assert sum(1 for v in got.values() if v) > 100  # the golden is not mostly empty
