@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 from conftest import events
-from hypothesis import given
+from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 from test_app import app as app  # noqa: F401 (fixture: a served App)
 from test_app import call
@@ -102,6 +102,7 @@ MONTHS = ("January", "February", "March", "April", "May", "June", "July", "Augus
 days = st.dates(date(2020, 1, 1), date(2035, 12, 31))
 
 
+@settings(suppress_health_check=[HealthCheck.too_slow])  # a loaded box draws dates slowly
 @given(d=days, today=days, hint=st.none() | st.integers(2020, 2035))
 def test_a_date_with_its_year_resolves_to_itself(d, today, hint):
     for raw in (d.isoformat(), f"{d.day} {MONTHS[d.month - 1]} {d.year}",
@@ -116,6 +117,7 @@ def test_a_date_with_its_year_resolves_to_itself(d, today, hint):
         assert syllabus.resolve(f"{d.day:02}/{d.month:02}/{d.year}", hint, today) == (None, False)
 
 
+@settings(suppress_health_check=[HealthCheck.too_slow])  # a loaded box draws dates slowly
 @given(d=days, today=days)
 def test_a_date_with_no_year_takes_the_file_year_or_the_next_coming_one(d, today):
     raw = f"{d.day} {MONTHS[d.month - 1]}"
