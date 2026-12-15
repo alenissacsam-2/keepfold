@@ -112,6 +112,90 @@ def test_need_agrees_with_the_always_tier_on_its_own_lines(line):
     assert needs.need(line) in needs.FAMILIES
 
 
+@pytest.mark.parametrize("sentence", [  # someone else's need, in every form
+    "My brother uses crutches.", "My neighbour is lactose intolerant.", "She uses a wheelchair.",
+    "मेरी बहन व्हीलचेयर चलाती है।", "मेरे दोस्त को मूंगफली से एलर्जी है।",
+    "Meri behen wheelchair use karti hai.", "Mere dost ko dhool se allergy hai.",
+    "എന്റെ അനിയൻ വീൽചെയർ ഉപയോഗിക്കുന്നു.", "എന്റെ കൂട്ടുകാരിക്ക് പൊടി അലർജിയാണ്.",
+    "Ente aniyan wheelchair upayogikkunnu.", "Ente chechikku latex allergy aanu.",
+    "我同事坐轮椅。", "我妈妈对花生过敏。",
+])
+def test_a_need_is_the_speakers_own(sentence):
+    assert needs.need(sentence) is None
+
+
+@pytest.mark.parametrize("sentence", [  # a place or a thing as the subject
+    "That keto bakery shut down last week.", "The vegan menu at the canteen is tiny.",
+    "वो वीगन कैफ़े बंद है।", "Woh vegan cafe band ho gaya.", "ആ വീഗൻ കഫേ അടച്ചു.",
+    "Aa vegan cafe adachu.", "那家清真馆子搬走了。",
+])
+def test_a_place_or_a_thing_is_no_need(sentence):
+    assert needs.need(sentence) is None
+
+
+@pytest.mark.parametrize("sentence", [
+    "मान लो मैं शाकाहारी होता, तो क्या खाता?", "अगर मुझे एलर्जी होती तो मैं क्या करता।",
+    "Maan lo main vegan hota to kya khata.", "Agar mujhe allergy hoti to kya karta.",
+    "ഞാൻ വെജിറ്റേറിയൻ ആയിരുന്നെങ്കിൽ എന്ത് കഴിക്കും.",
+    "എനിക്ക് അലർജി ആണെങ്കിൽ എന്ത് ചെയ്യും.",
+    "Njan vegetarian aayirunnenkil enthu kazhikkum.", "Enikku allergy aanenkil enthu cheyyum.",
+    "假如我吃素，你会推荐什么？", "如果我对花生过敏怎么办。", "要是我坐轮椅呢。",
+    "Say if I were allergic to latex, what then?",
+])
+def test_a_hypothetical_in_every_form_is_no_need(sentence):
+    assert needs.need(sentence) is None
+
+
+@pytest.mark.parametrize("sentence", [
+    "Allergy season is rough this year.", "एलर्जी का मौसम आ गया है।",
+    "Allergy ka season aa gaya hai.", "അലർജി സീസൺ തുടങ്ങി.", "过敏季又到了。",
+])
+def test_allergy_season_in_every_form_is_no_need(sentence):
+    assert needs.need(sentence) is None
+
+
+@pytest.mark.parametrize("sentence", [
+    "I take a thyroid pill every morning.", "I'm on warfarin, so no grapefruit for me.",
+    "मैं रोज़ थायराइड की गोली लेता हूँ।", "Main roz dawai leti hoon.",
+    "ഞാൻ എന്നും ഗുളിക കഴിക്കും.", "Njan ennum marunnu kazhikkum.", "我每天吃降糖药。",
+])
+def test_a_daily_medicine_is_a_safety_need(sentence):
+    assert needs.need(sentence) == "safety"
+
+
+def test_a_daily_vitamin_is_no_need():
+    assert needs.need("I take vitamin pills every day.") is None
+
+
+@pytest.mark.parametrize("sentence", [
+    "I'm busy until 3rd of March.", "10 मार्च तक मैं व्यस्त हूँ।", "10 March tak busy hoon.",
+    "മാർച്ച് 10 വരെ തിരക്കാണ്.", "March 10 vare thirakkaanu.", "我忙到三月十号。",
+    "उससे पहले कुछ मत करना।", "Athinu munpu onnum venda.", "അതിനു മുമ്പ് ഒന്നും വേണ്ട.",
+    "那之前什么都别安排。", "Nothing before that, please.",
+])
+def test_busy_until_a_day_is_availability(sentence):
+    assert needs.need(sentence) == "availability"
+
+
+@pytest.mark.parametrize("sentence, family", [
+    ("ഞാൻ വെജിറ്റേറിയനാണ്.", "diet"), ("ഞാൻ വീഗനാണ്.", "diet"),
+    ("ഞാൻ വീൽചെയറാണ് ഉപയോഗിക്കുന്നത്.", "access"),
+    ("I'm lactose intolerant.", "diet"), ("मुझे लैक्टोज इनटॉलरेंस है।", "diet"),
+    ("我乳糖不耐受。", "diet"), ("I'm allergic to milk and I avoid lactose.", "safety"),
+    ("I'm intolerant to nuts.", "safety"),
+])
+def test_a_malayalam_copula_and_lactose_belong_to_their_family(sentence, family):
+    assert needs.need(sentence) == family
+
+
+@pytest.mark.parametrize("sentence", [
+    "Can you suggest a vegetarian dinner?", "Suggest a vegan restaurant near me.",
+    "मुझे एक शाकाहारी रेस्टोरेंट सुझाइए।", "帮我找一家素食餐厅。",
+])
+def test_a_request_that_names_a_need_is_no_need(sentence):
+    assert needs.need(sentence) is None
+
+
 # ---- request() ---------------------------------------------------------------------------------
 @pytest.mark.parametrize("query", [
     "Suggest a place to eat tonight.",
@@ -124,6 +208,16 @@ def test_need_agrees_with_the_always_tier_on_its_own_lines(line):
     "Kya banau?",
     "ഒരു സിനിമ നിർദ്ദേശിക്കാമോ?",
     "帮我订票",
+    "इस हफ़्ते का मेन्यू तय करो।", "कोई अच्छा रेस्टोरेंट सुझाओ।", "इस वीकेंड कहाँ जाएँ?",
+    "आज क्या बनाऊँ, कुछ बताओ।", "डिनर के लिए क्या ठीक रहेगा?", "एक होटल ढूँढ दो।",
+    "Weekend ke liye koi plan kar do.", "Kahan jaye is weekend?", "Dinner mein kya dun?",
+    "Hotel dhundh do.", "Team outing ke liye koi idea do.",
+    "ഒരു റെസ്റ്റോറന്റ് നിർദ്ദേശിക്കൂ.", "എനിക്ക് ഒരു ഹോട്ടൽ കണ്ടെത്തിത്തരൂ.",
+    "ഈ വാരാന്ത്യം എവിടെ പോകണം?", "അത്താഴത്തിന് എന്ത് ഉണ്ടാക്കണം?",
+    "അതിഥികൾക്ക് എന്ത് കൊടുക്കും?",
+    "Oru restaurant suggest cheyyu.", "Oru hotel kandethitharu.", "Ee weekend evide pokanam?",
+    "Dinner nu enthu undakkanam?", "Athidhikalkku enthu kodukkum?",
+    "今晚吃什么好？", "帮我规划一下行程。", "周末去哪？", "生日送什么？", "给我推荐一家餐厅。",
 ])
 def test_request_knows_a_task_from_a_lookup(query):
     assert needs.request(query)
@@ -137,6 +231,8 @@ def test_request_knows_a_task_from_a_lookup(query):
     "The book I am reading is on my desk.",
     "What did you suggest last week?",
     "What did I find in the notes about bridges?",
+    "तुमने कल कौन सा होटल बताया था?", "Kal tumne kaunsa hotel bataya tha?",
+    "我上周订的酒店叫什么？", "നീ ഇന്നലെ പറഞ്ഞ ഹോട്ടൽ ഏതായിരുന്നു?",
 ])
 def test_request_leaves_a_lookup_alone(query):
     assert not needs.request(query)
@@ -242,3 +338,7 @@ def test_standing_is_cached_on_the_page_generation(tmp_path, monkeypatch):
          chat(("2026-03-05", "I'm vegan.")))
     ix.refresh()
     assert [g[2] for g in needs.standing(ix, TODAY)] == ["I'm vegan.", "I use a wheelchair."]
+
+
+def test_a_named_drug_taken_daily_is_a_safety_need():
+    assert needs.need("I take metformin daily.") == "safety"

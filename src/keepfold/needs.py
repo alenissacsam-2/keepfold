@@ -42,31 +42,57 @@ _UNIT = (r"(?!\s?(?:minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?|km|km
 _NUM = (rf"(?:(?<![A-Za-z0-9_-])[$₹¥€£]?\s?[{_D}][{_D},.]*(?:[kK](?![A-Za-z]))?"
         rf"(?![A-Za-z_-]){_UNIT}|[一二三四五六七八九十百千万两]+\s*(?:元|块))")
 
-_LEX = {
-    "safety": re.compile(
-        r"allerg(?!\w* seasons?\b)|anaphyla|epipen|intoleran"
-        r"|(?:bad|adverse|allergic|severe) reaction"
-        r"|coeliac|celiac|diabet|insulin|epilep|seizure|asthma|inhaler"
-        r"|एलर्जी|रिएक्शन|मधुमेह|डायबिटीज|दमा|इनहेलर"
-        r"|അലർജി|മോശം പ്രതികരണം|പ്രതികൂല പ്രതികരണം|പ്രമേഹം|ആസ്ത്മ"
-        r"|过敏|不耐受|不良反应|糖尿病|哮喘", re.I),
-    "diet": re.compile(
-        r"\bvegan|\bvegetarian|pescatarian|\bhalal\b|\bkosher\b|gluten|lactose|dairy[- ]free"
-        r"|\bketo\b"
-        r"|\bshakahari|\bjain food"
-        r"|शाकाहारी|वीगन|ग्लूटेन|लैक्टोज|हलाल"
-        r"|വെജിറ്റേറിയൻ|സസ്യാഹാര|വീഗൻ|ഗ്ലൂട്ടൻ|ലാക്ടോസ്|ഹലാൽ"
-        r"|素食|吃素|纯素|麸质|乳糖|清真", re.I),
-    "access": re.compile(
-        r"wheelchair|walking (?:cane|stick)"
-        r"|\b(?:use|using|need|my) (?:a |an |the )?(?:cane|walker)\b"
-        r"|crutch|hearing aid|screen[- ]?reader|dyslexi|colou?r[- ]?blind"
-        r"|\bdeaf\b|hard of hearing|low vision|visually impaired|\bblind\b(?! (?:spot|date|test))"
-        r"|\bbaisakhi\b|\bchhadi\b|shravan yantra|oonnuvadi|kelvi sahayi"
-        r"|व्हीलचेयर|बैसाखी|छड़ी|श्रवण यंत्र|सुनने की मशीन|स्क्रीन रीडर"
-        r"|വീൽചെയർ|ഊന്നുവടി|കേൾവി സഹായി|ശ്രവണ സഹായി|ക്രച്ചസ്|സ്ക്രീൻ റീഡർ"
-        r"|轮椅|拐杖|助听器|读屏|盲杖|听障|视障", re.I),
-}
+_DV, _ML = "\u0900-\u0963\u0966-\u097f", "\u0d00-\u0d7f"  # Devanagari, Malayalam: `\b` misses marks
+_NB, _NE = rf"(?<![{_DV}])", rf"(?![{_DV}])"  # a Devanagari word's edges
+
+# Families. A Malayalam noun joins "ആണ്" with a sandhi ("വെജിറ്റേറിയൻ" + ആണ് = "വെജിറ്റേറിയനാണ്"), so
+# the words below stop before a final chillu: "വെജിറ്റേറിയ" finds both.
+_HARD = re.compile(  # an allergy outranks a diet in the same sentence
+    r"allerg|anaphyla|epipen|(?:allergic|adverse|anaphylactic) reaction"
+    r"|एलर्जी|अलर्जी|അലർജി|过敏|不良反应", re.I)
+_DIET = re.compile(
+    r"\bvegan|\bvegetarian|pescatarian|\bhalal\b|\bkosher\b|gluten|lactose|dairy[- ]free|\bketo\b"
+    r"|\bshakahari|\bjain food"
+    r"|शाकाहारी|वीगन|ग्लूटेन|लैक्टोज|हलाल"
+    r"|വെജിറ്റേറിയ|സസ്യാഹാര|വീഗ|ഗ്ലൂട്ട|ലാക്ടോസ്|ഹലാ[ൽല]"
+    r"|素食|吃素|纯素|麸质|乳糖|清真", re.I)
+_SAFE = re.compile(
+    r"intoleran|bad reaction|severe reaction|coeliac|celiac|diabet|insulin|epilep|seizure|asthma"
+    r"|inhaler|रिएक्शन|मधुमेह|डायबिटीज|दमा|इनहेलर|മോശം പ്രതികരണ|പ്രതികൂല പ്രതികരണ|പ്രമേഹ|ആസ്ത്മ"
+    r"|不耐受|糖尿病|哮喘", re.I)
+_ACCESS = re.compile(
+    r"wheelchair|walking (?:cane|stick)|\b(?:use|using|need|my) (?:a |an |the )?(?:cane|walker)\b"
+    r"|crutch|hearing aid|screen[- ]?reader|dyslexi|colou?r[- ]?blind"
+    r"|\bdeaf\b|hard of hearing|low vision|visually impaired|\bblind\b(?! (?:spot|date|test))"
+    r"|\bbaisakhi\b|\bchhadi\b|shravan yantra|oonnuvadi|kelvi sahayi"
+    r"|व्हीलचेयर|बैसाखी|छड़ी|श्रवण यंत्र|सुनने की मशीन|स्क्रीन रीडर"
+    r"|വീൽചെയ|ഊന്നുവടി|കേൾവി സഹായി|ശ്രവണ സഹായി|ക്രച്ച|സ്ക്രീൻ റീഡ"
+    r"|轮椅|拐杖|助听器|读屏|盲杖|听障|视障", re.I)
+_SEASON = re.compile(  # "allergy season" is weather, not a need
+    r"allerg\w* seasons?|hay ?fever seasons?|allergy (?:ka |ke |ki )?(?:season|mausam)"
+    r"|एलर्जी (?:का |के |की )?(?:मौसम|सीज\u093c?न)|അലർജി (?:സീസൺ|കാലം)|过敏(?:的)?(?:季节|季)|花粉季",
+    re.I)
+# a medicine taken every day is a safety need: a daily word and a medicine word in one sentence
+_DAILY = re.compile(
+    r"\bdaily\b|\bevery (?:day|morning|night|evening)\b|\beach (?:day|morning|night)\b"
+    r"|\b(?:once|twice) a day\b|\bat night\b"
+    rf"|{_NB}रोज़?{_NE}|रोजाना|प्रतिदिन|हर (?:दिन|सुबह|रात|शाम)|दिन में (?:एक|दो|तीन) बार"
+    r"|\b(?:roz|rozana|rozaana)\b|\bhar (?:din|subah|raat|shaam)\b"
+    r"|എന്നും|ദിവസവും|ദിനംപ്രതി|എല്ലാ (?:ദിവസവും|ദിവസം)|ദിവസം (?:ഒരു|രണ്ട്|രണ്ടു) തവണ"
+    r"|\b(?:ennum|dinam|dinavum|dhinam|divasavum)\b|每天|每日|天天|每晚|每早|每次饭后", re.I)
+_MED = re.compile(
+    r"\b(?:pills?|tablets?|capsules?|medicines?|medications?|meds|injections?|inhaler|dose"
+    r"|metformin|warfarin|statins?|thyroxine|thyroid|antihistamines?|antidepressants?"
+    r"|blood pressure)\b"
+    r"|गोली|गोलियाँ|दवा|दवाई|टैबलेट|कैप्सूल|खुराक|इंजेक्शन|इंसुलिन"
+    r"|\b(?:dawai|dawa|davai|goli|goliyan|tablet|capsule|injection)\b"
+    r"|ഗുളിക|മരുന്ന|ഇൻസുലിൻ|കുത്തിവയ്പ്|\b(?:marunnu|marunn|gulika|tablet)\b"
+    r"|药|胰岛素|药片|药丸|打针", re.I)
+_SUPPLEMENT = re.compile(r"vitamin|supplement|protein|विटामिन|വിറ്റാമിൻ|维生素|蛋白", re.I)
+# "I'm on <drug>, so no <thing>"
+_ON_DRUG = re.compile(r"\b(?:i'?m|i am|am) on (?!a diet|my way|time|call|leave)\w+.{0,40}"
+                      r"\b(?:so|therefore)\b.{0,10}\b(?:no|avoid|can't|cannot|not)\b", re.I)
+
 # a cap word that names money by itself, or a generic one that a number completes
 _CAP = re.compile(
     r"\bbudget|spending (?:cap|limit)|\bcap\b|\blimit\b|\bunder\b|no more than|not more than"
@@ -79,9 +105,26 @@ _NOT_CAP = re.compile(r"\b(?:speed|word|time|age|character|credit) limit", re.I)
 _NOT_BEFORE = re.compile(
     r"(?:can't|cannot|can not|\bnot\b|nothing|unable|won't)\b.{0,40}\b(?:before|until|till)\b"
     r"|\b(?:before|until|till)\b.{0,40}(?:can't|cannot|\bnot\b|unable)"
-    r"|(?:se pehle|\btak\b).{0,50}\bnahi\b|\bvare\b.{0,50}(?:pattilla|kazhiyilla|\billa\b)"
-    r"|(?:से पहले|तक).{0,50}नहीं|വരെ.{0,50}(?:കഴിയില്ല|പറ്റില്ല|ഇല്ല)"
+    r"|(?:se pehle|\btak\b).{0,50}\b(?:nahi|mat)\b"
+    r"|\b(?:vare|munpu|mumbu)\b.{0,50}(?:pattilla|kazhiyilla|\billa\b|venda)"
+    rf"|(?:से पहले|तक){_NE}.{{0,50}}(?:नहीं|मत)"
+    r"|(?:വരെ|മുമ്പ്|മുൻപ്).{0,50}(?:കഴിയില്ല|പറ്റില്ല|ഇല്ല|വേണ്ട)"
     r"|(?:之前|以前).{0,20}(?:不|没)|(?:不|没).{0,20}(?:之前|以前)", re.I)
+_BUSY = re.compile(  # "busy until <date>"
+    r"\b(?:busy|booked|occupied|unavailable|tied up|away|out of town|swamped)\b.{0,25}"
+    r"\b(?:until|till|through)\b"
+    r"|\btak\b.{0,25}\b(?:busy|vyast|free nahi|khaali nahi|unavailable)\b"
+    r"|\bvare\b.{0,25}\b(?:thirakk\w*|busy|ozhivilla|free alla)\b"
+    r"|तक.{0,20}(?:व्यस्त|बिज़ी|बिजी|फ्री नहीं|खाली नहीं|उपलब्ध नहीं)"
+    r"|വരെ.{0,25}(?:തിരക്ക|ബിസി|ഒഴിവില്ല|ഫ്രീ അല്ല)"
+    r"|(?:忙|没空|不在|不方便).{0,10}到|到.{0,10}(?:都)?(?:忙|没空|不在|不方便)", re.I)
+_BEFORE_THAT = re.compile(  # "nothing before that": the day is in the sentence before
+    r"\b(?:nothing|not|no|don't|do not)\b.{0,25}\bbefore (?:that|then|it)\b"
+    r"|(?:उससे|उस से|इससे|उसके) पहले.{0,25}(?:मत|नहीं)"
+    r"|\b(?:usse|isse|uske) pehle\b.{0,25}\b(?:mat|nahi)\b"
+    r"|അതിന(?:ു)? ?(?:മുമ്പ്|മുൻപ്).{0,25}(?:വേണ്ട|ഇല്ല|പറ്റില്ല)"
+    r"|\bathin(?:u)? ?(?:munpu|mumbu)\b.{0,25}\b(?:venda|illa|pattilla)\b"
+    r"|那之前.{0,10}(?:不|别|没)", re.I)
 _MONTHS = {  # month word -> number; English names are whole words, so "market" is no "mar"
     **{w: i for i, ws in enumerate((
         "jan january", "feb february", "mar march", "apr april", "may", "jun june", "jul july",
@@ -96,7 +139,8 @@ _MONTHS = {  # month word -> number; English names are whole words, so "market" 
 }
 _MON = "|".join(sorted(map(re.escape, _MONTHS), key=len, reverse=True))
 _MONTH = re.compile(
-    rf"(?<![A-Za-z])(?:{_MON})(?![A-Za-z])|\b\d{{1,2}}(?:st|nd|rd|th)\b|月|\b\d{{4}}-\d\d-\d\d\b",
+    rf"(?<![A-Za-z])(?:{_MON})(?![A-Za-z])|\b\d{{1,2}}(?:st|nd|rd|th)\b|月"
+    rf"|\b\d{{4}}-\d\d-\d\d\b|[{_D}]\s*(?:तारीख|तारिख|तारीक|തീയതി|[号日])|\b(?:tareekh|theeyathi)\b",
     re.I)
 _ZN = "一二三四五六七八九十两"
 _DEADLINE = re.compile(
@@ -104,6 +148,55 @@ _DEADLINE = re.compile(
     rf"|(?P<d1>[{_D}]{{1,2}})(?:st|nd|rd|th)?\s*(?:of\s+)?(?P<m1>{_MON})(?![A-Za-z])"
     rf"|(?<![A-Za-z])(?P<m2>{_MON})(?![A-Za-z])\.?\s*(?P<d2>[{_D}]{{1,2}})(?![{_D}])"
     rf"|(?P<zm>[{_D}{_ZN}]{{1,3}})月\s*(?P<zd>[{_D}{_ZN}]{{1,3}})", re.I)
+
+# Whose need? Its speaker's. A sentence with no "I" of its own (a me/ line, "吃素", "Vegan") is
+# the speaker's too, unless it names someone else, a place or a thing, asks a question or gives
+# the assistant an order.
+_REL_ZH = ("哥哥|姐姐|弟弟|妹妹|妈妈|母亲|爸爸|父亲|儿子|女儿|孩子|老婆|老公|妻子|丈夫|朋友|室友"
+           "|同事|老板|邻居|同学|老师|家人|表哥|表姐|舅舅|叔叔|阿姨|奶奶|爷爷|外婆|外公|女朋友|男朋友")
+_FIRST = re.compile(
+    r"(?<![A-Za-z'])(?:i|i'm|im|i've|ive|i'd|i'll|we|we're|we've|main|mai|mujhe|mujhko|maine"
+    r"|hum|humein|njan|njaan|enikku|enikk|nangal)(?![A-Za-z'])"
+    rf"|मैं|मैंने|मुझे|मुझको|हमने|हमें|{_NB}हम{_NE}|ഞാന|എനിക്ക|ഞങ്ങൾ|ഞങ്ങള"
+    rf"|(?<![帮给替让为教带请])我(?!的?(?:{_REL_ZH}))|我们", re.I)
+_THIRD = re.compile(
+    r"\b(?:he|she|they|his|her|their|him|them|he's|she's|they're)\b"
+    r"|\b(?:woh|wo|vo|voh|vah|usko|uski|uska|uske|usne|unki|unka|unke|unhe)\b"
+    r"|\b(?:avan|aval|avar|avante|avalude|avarude)\b"
+    rf"|{_NB}(?:वह|वो|उसे|उसकी|उसका|उसके|उन्हें|वे|उनकी|उनका|उनके|उसने){_NE}"
+    r"|അവൻ|അവൾ|അവർ|അവന|അവള|അവര|(?<!其)[他她它](?!人)"
+    r"|\b(?:brother|sister|mom|mum|mother|dad|father|parents?|son|daughter|kids?|child|children"
+    r"|wife|husband|partner|girlfriend|boyfriend|friend|roommate|flatmate|colleague|coworker"
+    r"|boss|neighbou?r|cousin|uncle|aunt|grand\w+|teacher|classmate|manager|family|dog|cat)s?\b"
+    r"|\b(?:bhai|behen|behan|maa|mummy|papa|pita|beta|beti|biwi|patni|pati|dost|saheli|padosi"
+    r"|chacha|mama|dadi|dada|nani|nana|parivar|bachche|bacche)\b"
+    r"|\b(?:chettan|chechi|aniya|amma|achan|makan|makal|bharya|bharthav|suhruth|koottukar"
+    r"|ayalkk|appooppan|ammooma|kudumbam|kutti)\w*"
+    rf"|भाई|बहन|{_NB}माँ|{_NB}मां|पिता|पापा|मम्मी|बेटा|बेटी|पत्नी|{_NB}पति{_NE}|दोस्त|सहेली"
+    r"|रूममेट|सहकर्मी|बॉस|पड़ोसी|चाचा|मामा|दादी|दादा|नानी|नाना|शिक्षक|परिवार|बच्चे"
+    r"|ചേട്ട|ചേച്ചി|അനിയ|അമ്മ|അച്ഛ|മകൻ|മകൾ|മക്കൾ|ഭാര്യ|ഭർത്താ|സുഹൃ|കൂട്ടുകാര|റൂംമേറ്റ്"
+    r"|സഹപ്രവർത്ത|ബോസ്|അയൽ|അമ്മാവ|അപ്പൂപ്പ|അമ്മൂമ്മ|ടീച്ചർ|കുടുംബ"
+    rf"|{_REL_ZH}", re.I)
+_PLACE = re.compile(
+    r"\b(?:bakery|cafe|café|restaurant|diner|shop|store|supermarket|bar|pub|canteen|cafeteria"
+    r"|hotel|joint|menu|recipe|brand|product|aisle|stall|eatery|place|spot|kitchen)s?\b"
+    r"|\b(?:dukaan|dukan|dhaba|jagah|kada|kadayil|sthalam)\b"
+    rf"|कैफ\u093c?े|रेस्टोरेंट|रेस्तरां|दुकान|होटल|ढाबा|बेकरी|मेन्यू|मेनू|जगह|कैंटीन|स्टोर|रसोई"
+    rf"|കഫേ|കഫെ|റെസ്റ്റോറന്റ|റസ്റ്റോറന്റ|കട(?![{_ML}])|കടയ|ഹോട്ടൽ|ബേക്കറി|സ്ഥലം|കാന്റീൻ|മെനു"
+    r"|馆子|餐厅|餐馆|饭店|店|咖啡馆|食堂|菜单|馆|摊|超市|酒吧|地方", re.I)
+_ASK = re.compile(r"[?？]\s*$")
+# an order to the assistant that names the speaker as its beneficiary ("मुझे ... सुझाइए", "帮我找")
+_ORDER = re.compile(
+    r"^(?:please\s+)?(?:give|write|find|suggest|recommend|tell|show|explain|make|create|list"
+    r"|plan|book|help|draft|generate|describe|search|look)\b"
+    r"|सुझाइए|सुझाओ|बताइए|बताओ|दीजिए|कीजिए|दिखाइए|दिखाओ|खोजिए|ढूँढ दो|ढूंढ दो"
+    r"|\b(?:suggest|recommend|batao|bataiye|dikhao|dijiye|kijiye|dhundh do|dhoondh do|kar do)\b"
+    r"|നിർദ്ദേശിക്ക|തരൂ|ചെയ്യൂ|കണ്ടെത്തി|\b(?:tharu|tharoo|cheyyu|cheyyoo)\b|帮我|给我|推荐", re.I)
+# a hypothetical in the other forms (fact_harvest's `_IF` and `_HYPO` hold the English and roman
+# Hindi ones): "मान लो", "അങ്ങനെയായിരുന്നെങ്കിൽ", "假如"
+_HYPO_X = re.compile(
+    rf"{_NB}(?:अगर|यदि|काश|मान लो|मान लीजिए|मानो|सोचो|कल्पना){_NE}|\byadi\b|\bkaash\b|\w*enkil\w*"
+    r"|ങ്കിൽ|ങ്കില്|കരുതുക|ഭാവന|假如|如果|要是|假设|假若|倘若|想象|设想|假装", re.I)
 
 
 @cache
@@ -117,29 +210,46 @@ def _guards():
 
 
 def _norm(s: str) -> str:
-    return unicodedata.normalize("NFC", s).replace("’", "'")
+    return unicodedata.normalize("NFC", s).replace("\u2019", "'")
+
+
+def _family(s: str) -> str | None:
+    if _HARD.search(s):
+        return "safety"
+    if _DIET.search(s):  # "lactose intolerant" is a diet, not a safety need
+        return "diet"
+    if _SAFE.search(s) or _ON_DRUG.search(s):
+        return "safety"
+    if _ACCESS.search(s):
+        return "access"
+    if _DAILY.search(s) and _MED.search(s) and not _SUPPLEMENT.search(s):
+        return "safety"
+    if _CAP.search(s) and not _NOT_CAP.search(s) and re.search(_NUM, s):
+        return "budget"
+    if _BEFORE_THAT.search(s) or (
+            (_NOT_BEFORE.search(s) or _BUSY.search(s)) and _MONTH.search(s)):
+        return "availability"
+    return None
 
 
 def need(sentence: str) -> str | None:
     """The family of the standing need `sentence` states (one of FAMILIES), else None."""
     s = _norm(sentence)
     role, hypo, cond, _ = _guards()
-    if role.search(s) or hypo.search(s) or cond.search(s):
+    if role.search(s) or hypo.search(s) or cond.search(s) or _HYPO_X.search(s):
         return None
-    for fam, rx in _LEX.items():
-        if rx.search(s):
-            return fam
-    if _CAP.search(s) and not _NOT_CAP.search(s) and re.search(_NUM, s):
-        return "budget"
-    if _NOT_BEFORE.search(s) and _MONTH.search(s):
-        return "availability"
-    return None
+    s = _SEASON.sub(" ", s)
+    if _ORDER.search(s) or not _FIRST.search(s) and (
+            _THIRD.search(s) or _PLACE.search(s) or _ASK.search(s)):
+        return None
+    return _family(s)
 
 
 # a task verb counts after a lead-in ("suggest ...", "please find ...", "to book a ..."), so
 # "when did I last plan a trip" and "the book I am reading" stay lookups
-_LEAD = (r"(?:^|[.?!;:,—-]\s*|\b(?:please|pls|also|just|then|and|to|let's|lets|us"
+_LEAD = (r"(?:^|[.?!;:,\u2014-]\s*|\b(?:please|pls|also|just|then|and|to|let's|lets|us"
          r"|(?:can|could|would|will) you)\s+)")
+_END = r"\s*[.!?।？。]*\s*$"
 _REQ = re.compile(
     rf"{_LEAD}(?:suggest|recommend|find|pick|choose|arrange|organi[sz]e|order|buy|reserve"
     r"|schedule|cook)\b"
@@ -148,27 +258,42 @@ _REQ = re.compile(
     r"|\bwhere (?:can|should) (?:i|we)\b|\bnearby\b"
     # hi-deva: polite imperatives, a suggestion, "what shall I / where shall we"
     r"|दीजिए|कीजिए|सुझाइए|बताइए|दिखाइए|सुझाव|प्लान बना"
-    r"|(?:क्या|कहाँ|कैसे|कौन)\s+\S+(?:ऊँ|ूँ|ें)\s*\?"
+    rf"|{_NB}(?:कर दो|करो|दे दो|सुझाओ|बताओ|बता दो|दिखाओ|ढूँढ दो|ढूंढ दो|ढूँढो|ढूंढो|बना दो){_NE}"
+    rf"|{_NB}दो(?={_END})|कहाँ (?:जाएँ|जाएं|चलें)|कहां (?:जाएँ|जाएं|चलें)"
+    rf"|(?:क्या|कहाँ|कहां|कौन सा|कैसे)\s+(?:\S+\s+){{0,4}}\S*"
+    rf"(?:ऊँ|ऊं|ूँ|ूं|ें|ेँ|ाएँ|ाएं|ाइए|ेगा|ेगी|ठीक रहेगा|अच्छा रहेगा)\s*[?？]"
+    r"|ठीक रहेगा|अच्छा रहेगा"
     # hi-roman
-    r"|\b(?:kar|bana|dhoondh|bata|dikha|karwa|de)\s+do\b|\b(?:suggest|help) karo\b"
-    r"|\bsuggestion do\b"
-    r"|\bkya (?:banau|banaun|karun|karoon)\b|\bkahan chalein\b"
+    r"|\b(?:kar|bana|dhoondh|dhundh|bata|dikha|karwa|de)\s+do\b|\b(?:suggest|help) karo\b"
+    r"|\b(?:karo|batao|dikhao|dhundho|dhoondho)\b|\bsuggestion do\b"
+    r"|\b(?:idea|suggestion|option|plan|jagah|tip)s? (?:do|dijiye|batao)\b"
+    rf"|\bke liye\b.*\bdo{_END}"
+    r"|\bkya (?:banau|banaun|karun|karoon)\b|\bkahan (?:chalein|chalen|jaye|jayein|jayen|jaaye)\b"
+    r"|\bkya\b.{0,30}\b(?:dun|doon|loon|lun|khaoon|rahega|karein|karen)\b"
     # ml: "could you ...?" (not "tell me what X is": ...എന്ന് പറയാമോ), imperatives, "should"
-    r"|(?:^|(?<=\s))(?<!ന്ന് )\S+ാമോ\s*\?|ചെയ്യൂ|േണ്ടത്|പോകാം\s*\?"
+    rf"|(?:^|(?<=\s))(?<!ന്ന് )\S+ാമോ\s*\?|ചെയ്യൂ|േണ്ടത്|പോകാം\s*\?|\S+ൂ{_END}"
+    rf"|എവിടെ.{{0,25}}(?:പോകണം|പോകാം|പോകും)"
+    rf"|(?:എന്ത്|ഏത്|എങ്ങനെ)\s+(?:\S+\s+){{0,4}}\S*(?:ണം|ാം|ക്കും|ട്ടെ)\s*\??\s*$"
+    # ml-roman
     r"|\b\w+(?:tharamo|cheyyamo|nokkamo)\b|\b(?:tharamo|cheyyamo|nokkamo|parayamo)\b|\bcheyyoo\b"
-    r"|\w*endathu\b|\bpokaam\b"
+    r"|\b(?:cheyyu|nokku|undakku)\b|\b\w*(?:tharu|tharoo)\b|\w*endathu\b|\bpokaam\b"
+    r"|\bevide (?:pokanam|pokam|pokaam|pokum)\b"
+    r"|\benthu\b.{0,30}(?:anam|aam|kodukkum|cheyyum|undakkum)\s*\??\s*$"
     # zh
-    r"|帮我|帮忙|推荐|建议|订|挑|安排|找个|找一|准备|去哪|哪家|主意", re.I)
-_LOOKUP_ML = re.compile(r"\b\w*ennu parayamo\b|\bentha(?:nu)?\b.*\bparayamo\b", re.I)
+    r"|帮我|帮忙|推荐|建议|订|挑|安排|规划|找个|找一|准备|去哪|哪家|主意|什么好|送什么|吃什么"
+    r"|做什么菜|买什么|选什么|哪个好|哪里好", re.I)
+_LOOKUP = re.compile(
+    r"告诉我|昨天|上周|上个月|上次|刚才|叫什么|是什么|\bkal (?:tumne|aapne)\b|कल (?:तुमने|आपने)"
+    r"|(?:तुमने|आपने|tumne|aapne).{0,40}(?:था|थी|थे|\btha\b|\bthi\b|\bthe\b)"
+    r"|\b\w*ennu parayamo\b|\bentha(?:nu)?\b.*\bparayamo\b"
+    r"|\b(?:aayirunnu|paranju|cheythu|innale|ennale)\b|ആയിരുന്നു|പറഞ്ഞു|ചെയ്തു|ഇന്നലെ", re.I)
 
 
 def request(query: str) -> bool:
     """Does `query` ask the assistant to do or choose something for the user (a task), as opposed
     to asking what Keepfold holds?"""
     q = _norm(query)
-    if "告诉我" in q or _LOOKUP_ML.search(q):
-        return False
-    return bool(_REQ.search(q))
+    return not _LOOKUP.search(q) and bool(_REQ.search(q))
 
 
 _SPLIT = re.compile(r"(?<=[.!?])\s+|(?<=[।。！？])\s*|\n+")
