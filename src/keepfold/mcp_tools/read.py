@@ -25,6 +25,7 @@ from keepfold import (
     prime,
     render,
     review,
+    supersede,
     tombstone,
     xray,
 )
@@ -552,6 +553,8 @@ class ReadTools:
         if hits and not check:  # a chat hit whose matched words sit in a pasted web quote is `web`
             og = origin.for_query(og, self.index._notes, semantic._words(q.topic if q else query),
                                   anchor.tokens)
+            if not (q.between or q.sort or explicit):  # S3: the newest own restatement first
+                hits = supersede.latest_first(hits, q.topic, query, og, self.index._notes)
             # S10b: the user's own statement on the question goes directly above an outside hit
             hits = anchor.serve(self.index, self.vault, hits, q.topic if q else query, evs=evs,
                                 og=og, keep=keep, quiet=self._quiet(), outside=outside,

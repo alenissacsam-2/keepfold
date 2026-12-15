@@ -52,6 +52,7 @@ Everything since 0.9.0 (released 4 December 2026).
 - Search is faster on large vaults. The search index is stored in a database file, reads come from it instead of rescanning your pages, and a build that races a forget leaves no index file.
 - Levels are computed from only the new events since the last run, with saved checkpoints, so opening a vault with a long history is quicker.
 - The 3D brain builds faster on big vaults, and Brain has a Spread topics control.
+- When you restated a fact in different chats (your rent, your phone plan, where you work), search now puts your newest own statement of it first.
 - Search resolves a relative date in a chat (next Tuesday, kal hai, 明天) against the day of that chat, and a recall hit that holds such a date carries it.
 - Search handles Chinese final particles, and Hindi and Malayalam words stay whole in Chat and the prompt hook.
 - Keepfold writes its own `crash.log` for what hooks and the stdio server swallowed, and rotates its logs.

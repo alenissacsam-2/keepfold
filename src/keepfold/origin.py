@@ -142,12 +142,12 @@ def me_turns(body: str) -> list[str]:
     return ["\n".join(t).rstrip() for t in turns]
 
 
-def _pastes(turn: str):
-    """The texts a user turn says it copied from a website: from each quote that follows a
-    copied-from-a-site lead-in (the 100 characters before it) to the last quotation mark before
-    the next such lead-in (the turn's last mark when none follows), so marks inside a pasted
-    text (a quoted word, a title) do not cut it short. One span per paste: the scan resumes after
-    its end.
+def _spans(turn: str):
+    """(open, end) of each text a user turn says it copied from a website: `open` is the index of
+    a quote that follows a copied-from-a-site lead-in (the 100 characters before it), `end` that
+    of the last quotation mark before the next such lead-in (the turn's last mark when none
+    follows), so marks inside a pasted text (a quoted word, a title) do not cut it short. One
+    span per paste: the scan resumes after its end.
     shortcut: a second quote of the same paste's turn that is the user's own joins the span; it
     can only read as outside, never lift."""
     pos = 0
@@ -165,8 +165,29 @@ def _pastes(turn: str):
                 break
         end = max(turn.rfind('"', m.end(), stop), turn.rfind("\u201d", m.end(), stop))
         if 3 <= end - m.end() <= PASTE_MAX:
-            yield turn[m.end():end]
+            yield m.start(), end
         pos = max(end, m.end()) + 1
+
+
+def _pastes(turn: str):
+    """The texts a user turn says it copied from a website (`_spans`, without the quotes)."""
+    for start, end in _spans(turn):
+        yield turn[start + 1:end]
+
+
+_STOPS = re.compile(r"[.!?।。！？]")
+
+
+def own_text(turn: str) -> str:
+    """`turn` with each pasted span (`_spans`) cut out, from the start of the sentence that holds
+    its lead-in ("I copied this from the website:") to its closing quote: what the user wrote
+    outside the paste. A turn with no paste comes back whole."""
+    out, pos = [], 0
+    for start, end in _spans(turn):
+        cut = max((s.end() for s in _STOPS.finditer(turn, pos, start)), default=pos)
+        out.append(turn[pos:cut])
+        pos = end + 1
+    return " ".join([*out, turn[pos:]]) if out else turn
 
 
 def pasted(turn: str) -> bool:
