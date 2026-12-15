@@ -115,7 +115,7 @@ def test_two_vaults_in_one_process_keep_their_own_chat_flags(tmp_path, root, mon
     assert ka.index.gen == kb.index.gen
     assert "chat-hotel" in ka._cascade(None, HOTEL_Q)
     assert kb._cascade(None, HOTEL_Q) == {}  # no change line in the second vault
-    cf = ka._chat
+    cf = ka._chat_flags_memo
     cf.index, cf.root = kb.index, str(other)  # ka's finished fold, asked of the second vault
     assert cf.get() == {}  # same generation, other vault: the key differs, so it is not reused
 
@@ -160,7 +160,7 @@ def test_a_small_vault_folds_in_the_read_with_no_thread(root):
     k = Keepfold(Vault(root))
     k._refresh_index()
     assert "chat-hotel" in k._cascade(None, HOTEL_Q)  # the first read has its flag
-    assert chat_threads() == [] and k._chat._thread is None
+    assert chat_threads() == [] and k._chat_flags_memo._thread is None
     assert cascade.CHAT_SYNC_MAX >= 45  # MemLife's worlds (41-45 chat pages) stay in the read
 
 
@@ -169,7 +169,7 @@ def test_a_big_vault_serves_no_flag_until_its_fold_lands_then_the_last_one(root,
     k = Keepfold(Vault(root))
     k._refresh_index()
     assert k._cascade(None, HOTEL_Q) == {}  # the fold runs: nothing before the first result
-    cf = k._chat
+    cf = k._chat_flags_memo
     assert cf._thread.is_alive() and len(chat_threads()) == 1
     assert k._cascade(None, HOTEL_Q) == {} and len(chat_threads()) == 1  # never two at once
     gated.set()
@@ -186,7 +186,7 @@ def test_a_big_vault_serves_no_flag_until_its_fold_lands_then_the_last_one(root,
     k._refresh_index()
     assert "chat-hotel" not in k._cascade(None, HOTEL_Q)  # filtered to what is still there
     gated.set()
-    k._chat._thread.join(30)
+    k._chat_flags_memo._thread.join(30)
 
 
 def test_a_release_of_the_store_ends_the_fold_thread(root, gated):
