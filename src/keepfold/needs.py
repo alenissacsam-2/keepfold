@@ -38,7 +38,7 @@ SAFETY_EN = re.compile(
 
 _D = "0-9०-९൦-൯"  # ASCII, Devanagari and Malayalam digits, spelled out: `\d` and `\w` reach Han
 _UNIT = (r"(?!\s?(?:minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?|km|kms|kg|people|"
-         r"pages?|words?|%|percent)\b)")
+         r"pages?|words?|sentences?|lines?|bullets?|paragraphs?|%|percent)\b)")
 _NUM = (rf"(?:(?<![A-Za-z0-9_-])[$₹¥€£]?\s?[{_D}][{_D},.]*(?:[kK](?![A-Za-z]))?"
         rf"(?![A-Za-z_-]){_UNIT}|[一二三四五六七八九十百千万两]+\s*(?:元|块))")
 
@@ -273,7 +273,14 @@ def need(sentence: str) -> str | None:
     s = _SEASON.sub(" ", s)
     if _ON_DRUG.search(s):  # its comma sits inside the one sentence
         return "safety"
-    return next((f for c in _CLAUSE.split(s) if (f := _clause_need(c))), None)
+    if f := next((f for c in _CLAUSE.split(s) if (f := _clause_need(c))), None):
+        return f
+    # "Budget ka dhyan rakhna, 12000 rupaye se zyada kuch nahi": the cap word and its number sit
+    # in two clauses, so neither holds a need; read the sentence whole, with the same guards
+    if (_CAP_WORD.search(s) and re.search(_NUM, s) and not _ASK.search(s)
+            and _clause_need(s) == "budget"):
+        return "budget"
+    return None
 
 
 # a task verb counts after a lead-in ("suggest ...", "please find ...", "to book a ..."), so

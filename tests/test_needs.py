@@ -71,6 +71,11 @@ def test_need_names_each_family_in_every_form(family, sentence):
     "The speed limit near campus is 40.",
     "I'll be there in under 5 minutes.",
     "A blind spot in my code.",
+    'Style rules per audience: one `## <audience>` section each (professor, friend, '
+    'people/<slug>), e.g. `- Formal greeting, at most 5 sentences, signs "Regards"`.',
+    "Mera dost budget ka dhyan rakhta hai, 5000 rupaye se zyada kuch nahi.",
+    "उसका बजट का ध्यान रखना, ५००० रुपये से ज़्यादा कुछ नहीं।",
+    "Budget ka dhyan rakhna, kya 5000 rupaye se zyada hai?",
     "What is the capital of France?",
 ])
 def test_need_leaves_codes_dates_and_chatter_alone(sentence):
@@ -85,6 +90,14 @@ def test_need_leaves_codes_dates_and_chatter_alone(sentence):
 ])
 def test_a_hypothetical_or_roleplay_need_does_not_count(sentence):
     assert needs.need(sentence) is None
+
+
+@pytest.mark.parametrize("sentence", [
+    "बजट का ध्यान रखना, ८,५०० रुपये से ज़्यादा कुछ नहीं।",
+    "Budget ka dhyan rakhna, 12000 rupaye se zyada kuch nahi.",
+])
+def test_a_cap_word_and_its_number_in_two_clauses_is_a_budget(sentence):
+    assert needs.need(sentence) == "budget"
 
 
 def test_a_revocation_still_names_its_family():

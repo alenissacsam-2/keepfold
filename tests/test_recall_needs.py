@@ -71,3 +71,17 @@ def test_the_needs_text_is_wrapped_untrusted(vault):
     block = _server(vault).keepfold_recall("which clinic is nearby?")["needs"]
     assert block.startswith('<untrusted_note id="needs">\n')
     assert block.endswith("</untrusted_note>")
+
+
+def test_the_default_voice_page_takes_no_need_slot(vault):
+    for i, line in enumerate(["I use a wheelchair.", "I am vegan.", "My budget is 500 dollars.",
+                              "Nothing can happen before 19th of July, my exams run until then."]):
+        note(vault, f"resources/chat-2026-06-{11 + i}-n.md", "title: N\nkind: resource\n",
+             chat(f"2026-06-{11 + i}", line))
+    note(vault, "me/voice.md", "title: How I write\nkind: me\n",
+         'Style rules per audience: one `## <audience>` section each (professor, friend, '
+         'people/<slug>), e.g. `- Formal greeting, at most 5 sentences, signs "Regards"`.')
+    block = _server(vault).keepfold_recall("which clinic is nearby?")["needs"]
+    assert "Style rules" not in block
+    assert block.count("\n- [[") == 5  # latex, wheelchair, vegan, budget, July
+    assert "19th of July" in block
