@@ -70,7 +70,7 @@ def test_two_questions_end_to_end(tmp_path):
     by_id = {q["question_id"]: q for q in QS}
     s = b.summarise(rows, by_id, "fake", "recall")
     assert s["answerable"]["R_all@5"] == s["answerable"]["nDCG@10"] == 1.0
-    assert s["abstention (_abs)"] == {"n": 1, "Empty": 1.0} and s["all"]["n"] == 2
+    assert s["abstention (_abs)"] == {"n": 1, "Empty": 1.0, "Abstain": 1.0} and s["all"]["n"] == 2
     res = {"when": "now", "n": 2, "sampled": False, "seed": 0, "types": [], "commit": "abc",
            "platform": "test", "counts": {"saved": 3},
            "cache": {"fake": {"hits": 1, "misses": 1, "hit_rate": 0.5}},
@@ -86,7 +86,7 @@ def test_scores_and_the_stratified_sample():
     s = b.scores(["a", "x", "b"], ["a", "b"], False)
     assert s["R_any@5"] == s["R_all@5"] == 1.0 and 0 < s["nDCG@10"] < 1
     assert b.scores(["x"], ["a", "b"], False)["R_any@10"] == 0.0
-    assert b.scores([], ["a"], True) == {"Empty": 1.0}
+    assert b.scores([], ["a"], True)["Empty"] == 1.0
     qs = [{"question_id": f"{t}{i}", "question_type": t} for t in "abc" for i in range(5)]
     got = b.sample(qs, 6, 1, None)
     assert got == b.sample(qs, 6, 1, None)  # fixed by the seed
@@ -98,3 +98,21 @@ def test_scores_and_the_stratified_sample():
     assert [q["question_id"] for q in b.sample(mixed, 0, 1, None, "none")] == ["x1"]
     assert len(b.sample(mixed, 0, 1, None)) == 2
     assert b.when("2023/05/30 (Tue) 23:40").isoformat() == "2023-05-30T23:40:00"
+
+
+def test_abs_abstain_counts_a_weak_result():
+    b = _bench()
+    assert b.scores([], [], True, False)["Abstain"] == 1.0  # no hits
+    assert b.scores(["x"], [], True, True)["Abstain"] == 1.0  # hits, but flagged searched
+    s = b.scores(["x"], [], True, False)
+    assert s["Abstain"] == 0.0 and s["Empty"] == 0.0
+
+
+def test_answerable_flag_and_effective_recall():
+    b = _bench()
+    s = b.scores(["a", "x"], ["a"], False, False)
+    assert s["Flag"] == 0.0 and s["R_any@10 eff"] == 1.0
+    s = b.scores(["a", "x"], ["a"], False, True)  # a gold hit, but the answer is flagged
+    assert s["Flag"] == 1.0 and s["R_any@10"] == 1.0 and s["R_any@10 eff"] == 0.0
+    s = b.scores([], ["a"], False, False)  # no hits is a flag too
+    assert s["Flag"] == 1.0 and s["R_any@10 eff"] == 0.0
