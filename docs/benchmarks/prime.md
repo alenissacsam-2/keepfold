@@ -33,7 +33,7 @@ every one of them: 80% of the prime is `semantic._rank`. Its parts, as a share o
 - A page with no score factor of its own (no chat, no STALE status, not a journal, not in the
   quiet map, not an older version, not an `is_current` query) weighs 1.0 from a per-generation
   `Index.memo` (`semantic._plain`), without reading the page.
-- The playbook ids are kept per generation (`prime.playbook_ids`); the scan reads those.
+- The playbook ids are the keys of the store's `pscope` column (`Index.playbook_scopes`); the scan reads those, with no walk of the pages.
 - The top hits come from `heapq.nsmallest`, the visible ids from one memoised set, the keyword
   scaling is one pass, and the rowid map check and the withheld filter cost less per row.
 - `planner.next_question` walks the vault for hidden subjects only when a question is a candidate.

@@ -65,9 +65,30 @@ def test_plain_pages_rank_as_the_full_pass_ranks_them(world, monkeypatch, quiet)
     assert _recalls(_index(world), quiet) == got
 
 
+def _scan(ix):  # the walk of every page the pool replaced
+    return sorted(i for i, n in ix._notes.items() if n["kind"] == "note" and "playbook" in (
+        t if isinstance(t := n["fields"].get("tags"), list) else [t]))
+
+
+def test_the_pool_follows_a_playbook_added_changed_and_forgotten(world):
+    v = Vault(world)
+    ix = _index(world)
+    assert sorted(ix.playbook_scopes) == _scan(ix) == ["car-playbook", "other-playbook"]
+    note(world, "notes/new-playbook.md", "title: New\ntags: [playbook]\n", "# New\n")
+    note(world, "notes/cars.md", "title: Cars\ntags: [playbook, x]\n", "# Cars\n")
+    note(world, "notes/other-playbook.md", "title: Other\ntags: [misc]\n", "# Other\n")
+    ix = _index(world)
+    ix.refresh()
+    assert sorted(ix.playbook_scopes) == _scan(ix) == ["car-playbook", "cars", "new-playbook"]
+    v.path_for("note", "car-playbook").unlink()
+    ix = _index(world)
+    ix.refresh()
+    assert sorted(ix.playbook_scopes) == _scan(ix) == ["cars", "new-playbook"]
+
+
 def test_the_playbook_pool_gives_the_scan_of_every_page(world):
     ix = _index(world)
-    pool = prime.playbook_ids(ix._notes)
+    pool = list(ix.playbook_scopes)
     assert sorted(pool) == ["car-playbook", "other-playbook"]
     args = (Vault(world), "how do I talk about cars", [], ix._notes, set(), None, [])
     full = prime.playbooks(*args)
