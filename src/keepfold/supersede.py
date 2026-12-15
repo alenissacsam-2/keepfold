@@ -177,8 +177,9 @@ def latest_first(hits: list[dict], topic: str, text: str, og: Callable[[str], st
         n = notes.get(i)
         if n is None or og(i) not in (origin.CHAT, origin.YOU):
             continue
-        day = page_date(i, n["fields"], n["body"])
-        if day and states(own_lines({"id": i, **n}, og(i)), want):
+        body = n["body"]  # a lazy row reads it on demand and drops it from a ** copy
+        day = page_date(i, n["fields"], body)
+        if day and states(own_lines({"id": i, "kind": n["kind"], "body": body}, og(i)), want):
             group.append((k, day, h))
     now = is_current(text) or len(want) >= 2 or asks_now(text)
     if len({d for _, d, _ in group}) < 2 or (not now and len(group) > ONE_TERM_CAP):

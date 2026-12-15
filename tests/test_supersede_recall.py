@@ -294,3 +294,17 @@ def test_hits_outside_the_group_keep_their_slots_and_membership_never_changes(sp
         assert held == sorted(held, reverse=True)
     else:
         assert got == ids0
+
+
+def test_a_lazy_row_reads_its_body_on_demand():
+    from keepfold.index_store import LazyRow
+
+    hits, notes, og = pure([("a", "chat", OLD, "My rent is 15k.", "resource"),
+                            ("b", "chat", NEW, "My rent is 18k.", "resource")])
+
+    class Store:  # the rows above `lazy_above` hold no body
+        def body(self, i):
+            return notes[i]["body"]
+    lazy = {i: LazyRow(Store(), i, n["kind"], n["title"], n["fields"]) for i, n in notes.items()}
+    assert ids(supersede.latest_first(hits, "What is my rent?", "What is my rent?", og, lazy)) \
+        == ["b", "a"]
