@@ -184,9 +184,11 @@ def test_chat_import_and_sources_pass_cap_false(monkeypatch):
 
     from keepfold import chat_import, memwrite, sources
 
-    for mod in (chat_import, sources, memwrite):
+    for mod in (chat_import.landing, sources, memwrite):  # landing writes the chat pages
         text = inspect.getsource(mod)
         assert "cap=False" in text and "cut=True" not in text
+    for part in Path(chat_import.__file__).parent.glob("*.py"):
+        assert "cut=True" not in part.read_text(encoding="utf-8")
 
 
 def test_keepfold_add_over_the_cap_is_invalid_argument(root):

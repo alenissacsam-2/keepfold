@@ -1,0 +1,135 @@
+"""Which transcripts exist, what was seen of each (STATE) and the pacing of a pass."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import time
+from collections.abc import Callable
+from contextlib import closing
+from pathlib import Path
+
+from keepfold import (
+    chats,
+    quarantine,
+)
+from keepfold.vault import (
+    Vault,
+)
+
+STATE, LOCK = ".keepfold/chat-import.sqlite", ".keepfold/chat-import.lock"
+
+
+SLICE_S, REST_S = 0.2, 0.02  # work at most this long, then rest this long
+
+
+class _Stop(Exception):
+    pass
+
+
+class Pace:
+    """Call it often: past SLICE_S of work it rests REST_S (the app's threads get the GIL) and
+    raises _Stop once `cancelled()`."""
+
+    def __init__(self, cancelled: Callable[[], bool] | None = None):
+        self.cancelled, self.t = cancelled, time.perf_counter()
+
+    def __call__(self) -> None:
+        if time.perf_counter() - self.t >= SLICE_S:
+            time.sleep(REST_S)
+            if self.cancelled is not None and self.cancelled():
+                raise _Stop
+            self.t = time.perf_counter()
+
+
+def _transcripts():
+    """(source, path) of every Claude Code transcript (Cowork's run Claude Code too), Codex,
+    Gemini CLI and Copilot CLI session, imported export conversation and live-logged chat."""
+    yield from (("claude-code", p) for p in chats.root().glob("*/*.jsonl"))
+    yield from (("claude-code", p) for p in chats.cowork_files())
+    yield from (("codex", p) for p in chats.codex_files())
+    yield from (("gemini-cli", p) for p in chats.gemini_files())
+    yield from (("copilot-cli", p) for p in chats.copilot_files())
+    for d, s in [*chats.EXPORT_DIRS.values(), (chats.LIVE, chats.LIVE)]:
+        yield from ((s, p) for p in (chats.export_root() / d).glob("*.jsonl"))
+
+
+def _key(source: str, p: Path) -> str:
+    return f"{source}:{chats._cid(p)}"
+
+
+class State:
+    """STATE: per transcript key, its (mtime_ns, size) when handled and a JSON record (offset,
+    head, chat). WAL with synchronous=NORMAL: a commit per transcript costs no fsync, and a lost
+    one only means that transcript is read again. A damaged one (quick_check at the first open
+    in a process) is moved aside (keepfold.quarantine) and started again: the next pass reads
+    every transcript from its start, the event log's chat_saved ledger still knows each page
+    written (kept, edited or deleted ones stay so) and a forgotten chat's ledger page is
+    "[forgotten]", which never makes a page; only the time to read them again is lost."""
+
+    def __init__(self, vault: Vault):
+        p = vault.root / STATE
+        p.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            self._open(p)
+        except sqlite3.DatabaseError as e:  # a damaged cache starts over; a locked one waits
+            if not quarantine.torn(e) or not quarantine.heal(
+                p, e, "every chat is read again from its start", vault
+            ):
+                raise
+            self._open(p)
+
+    def _open(self, p: Path) -> None:
+        self.db = sqlite3.connect(p, timeout=10, check_same_thread=False)
+        try:
+            self.db.execute("PRAGMA journal_mode=WAL")
+            self.db.execute("PRAGMA synchronous=NORMAL")
+            self.db.execute(
+                "CREATE TABLE IF NOT EXISTS files (key TEXT PRIMARY KEY, "
+                "mtime_ns INTEGER, size INTEGER, data TEXT)"
+            )
+            quarantine.check(self.db, p, "files", ["key", "mtime_ns", "size", "data"])
+        except BaseException:
+            self.db.close()
+            raise
+
+    def close(self) -> None:
+        self.db.close()
+
+    def sigs(self) -> dict:
+        return {k: (m, s) for k, m, s in self.db.execute("SELECT key, mtime_ns, size FROM files")}
+
+    def get(self, key: str) -> dict:
+        row = self.db.execute("SELECT data FROM files WHERE key = ?", (key,)).fetchone()
+        try:
+            d = json.loads(row[0]) if row else {}
+        except TypeError, ValueError:
+            return {}
+        return d if isinstance(d, dict) else {}
+
+    def put(self, key: str, sig: tuple, record: dict) -> None:
+        with self.db:
+            self.db.execute(
+                "INSERT OR REPLACE INTO files VALUES (?, ?, ?, ?)",
+                (key, sig[0], sig[1], json.dumps(record, separators=(",", ":"))),
+            )
+
+
+def pending(vault: Vault, now: float | None = None, sigs: dict | None = None) -> list:
+    """(source, path, (mtime_ns, size)) of each transcript to look at, newest first: not
+    handled at this (mtime, size) and not touched in the last chats.LIVE_SECONDS. A directory
+    listing and stats only."""
+    if sigs is None:
+        with closing(State(vault)) as st:
+            sigs = st.sigs()
+    now = time.time() if now is None else now
+    out = []
+    for source, p in _transcripts():
+        try:
+            s = p.stat()
+        except OSError:
+            continue
+        sig = (s.st_mtime_ns, s.st_size)
+        if now - s.st_mtime >= chats.LIVE_SECONDS and sigs.get(_key(source, p)) != sig:
+            out.append((source, p, sig))
+    return sorted(out, key=lambda x: x[2][0], reverse=True)
