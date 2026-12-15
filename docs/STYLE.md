@@ -15,8 +15,8 @@ Keepfold has three layers. Code may import from its own layer or the layers belo
 
 | Layer | What it does | Examples |
 |---|---|---|
-| Interfaces | Turn a request into calls on the core and format the answer | `cli`, `mcp_server`, `mcp_tools`, `app`, `dashboard` |
-| Core | The learner model, search, chat and the rules about them | `prime`, `semantic`, `levels`, `review`, `chat` |
+| Interfaces | Turn a request into calls on the core and format the answer | `cli`, `entry`, `app`, `mcp_server`, `mcp_text`, `mcp_resources`, `mcp_web_tools`, `brain_mcp`, `mcp_proxy`, `mcp_adapter`, `agent_eval`, `agent_text`, `loop_eval`, `redteam` |
+| Core | The learner model, search, chat and the rules about them, including the 15 tool implementations (`tools`) and the dashboard (`dashboard`, `home`) | `prime`, `semantic`, `levels`, `review`, `chat`, `tools`, `dashboard` |
 | Storage | Read and write the vault, the event log and the index | `vault`, `events`, `index_store`, `vecstore` |
 
 - **The core never imports an interface.** If the core needs a constant or a helper that lives in `cli.py` or `app/`, move it down into the core and let the interface import it from there.
