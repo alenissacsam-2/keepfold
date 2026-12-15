@@ -72,7 +72,7 @@ BGE_REPO = "models--Qdrant--bge-small-en-v1.5-onnx-Q"
 
 # --- Pre-registration (11 Dec 2026, S08 plan §4): both lists are chosen by category before any
 # number is measured, on the model of G1b (2 Dec), and are not changed after the first run. T3
-# moves them to semantic.py.
+# moves them to semantic/weak_check.py.
 # The recall frame: words of a question about the chat or about asking, not about the topic.
 RECALL_FRAME = frozenset(
     """

@@ -89,7 +89,8 @@ def seal(preset: str) -> None:
     )
 
 
-# R57: the fast preset loads without fastembed, whose import alone (huggingface_hub, httpx,
+# Import stays light: heavy libraries load at first use. The fast preset loads without
+# fastembed, whose import alone (huggingface_hub, httpx,
 # requests, tqdm, rich) took 1.5-4 s of a cold start (docs/benchmarks/search.md "Embedder cold
 # start"); `_Light` runs the pinned files with onnxruntime and tokenizers. False: fastembed.
 LIGHT = True
@@ -167,7 +168,7 @@ def _fast_folder() -> Path | None:
     return d if all((d / rel).is_file() for rel in s["sha256"]) else None
 
 
-# onnxruntime's execution providers; the GPU worker (R64) sets it before it loads a model. A
+# onnxruntime's execution providers; the GPU worker sets it before it loads a model. A
 # fastembed call gets `providers=` only when it is not this default: today's call stays as it was.
 PROVIDERS: list = ["CPUExecutionProvider"]
 

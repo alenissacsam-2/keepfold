@@ -92,7 +92,7 @@ class _Held:
             if not self.model or self.busy or now - self.used < IDLE_UNLOAD:
                 return False
             m, self.model = self.model, None
-        if close := getattr(m, "close", None):  # the GPU embedder ends its child (R64)
+        if close := getattr(m, "close", None):  # the GPU embedder ends its child
             close()
         return True
 
@@ -184,8 +184,8 @@ def background():
 
 def _capped_load(preset: str = presets.DEFAULT):
     """The capped copy of `preset`'s model (made on first background use, again after an idle
-    drop), or False when it cannot be loaded: the full model does background work then. R64: a
-    preset on the GPU allow list gets the sidecar when `gpu.client.open` returns one (every D7
+    drop), or False when it cannot be loaded: the full model does background work then. A
+    preset on the GPU allow list gets the sidecar when `gpu.client.open` returns one (every GPU
     check lives there), wrapped so a GPU failure goes on with today's copy."""
     if presets.PRESETS[preset].get("gpu"):
         try:
@@ -195,7 +195,7 @@ def _capped_load(preset: str = presets.DEFAULT):
                 return client.Embedder(
                     c, lambda: _cpu_capped(preset) or model_load._load_model(preset)
                 )
-        except Exception as e:  # D9: silent, the type name only
+        except Exception as e:  # silent: the type name only
             log.warning("GPU embedding not used: %s", type(e).__name__)
     return _cpu_capped(preset)
 

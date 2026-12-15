@@ -27,7 +27,7 @@ __all__ = [
 
 RRF_K = 60
 
-W_PHON = 0.6  # SEARCH3b: the phonetic arm's weight, as a share of the keyword arm's (w_kw)
+W_PHON = 0.6  # the phonetic arm's weight, as a share of the keyword arm's (w_kw)
 
 
 class Fusion(NamedTuple):
@@ -54,16 +54,16 @@ class Fusion(NamedTuple):
     rests: float | None = None
 
 
-# SEARCH4b, on scripts/bench_search.py (fitted on its even-numbered questions, the odd ones held
-# out). Only the floor differs per model: w_cos 0.4-0.7 fitted within 0.01 on both, so the
-# weights stay 0.7/0.3. bge-small: with the query prefix it scores unrelated pages ~0.45-0.56 and
-# real matches >= 0.7 (a real vault); 0.62 is the quantile where the same share of (page, query)
-# pairs passes as heads did at 0.6 (3.6%, 30 queries on a 5,214-page vault), and the bench's
-# English zero-hit questions need it (at 0.58 one of them gets a hit). EmbeddingGemma 2
-# sits higher (unrelated ~0.52-0.62, answers ~0.63-0.86): 0.66. Chat pages x0.8, not 0.6: the
-# old weight cost 0.03-0.04 nDCG@10 on both models; 1.0 scored higher still, but the made-up
-# fixture often has the chat as the answer, so they keep a light down-rank.
-# SQ2 (0.9.0), same fit split, the 38 held-out questions read only after choosing:
+# Per-model fusion weights, on scripts/bench_search.py (fitted on its even-numbered questions,
+# the odd ones held out). Only the floor differs per model: w_cos 0.4-0.7 fitted within 0.01
+# on both, so the weights stay 0.7/0.3. bge-small: with the query prefix it scores unrelated pages
+# ~0.45-0.56 and real matches >= 0.7 (a real vault); 0.62 is the quantile where the same share of
+# (page, query) pairs passes as heads did at 0.6 (3.6%, 30 queries on a 5,214-page vault), and the
+# bench's English zero-hit questions need it (at 0.58 one of them gets a hit). EmbeddingGemma 2 sits
+# higher (unrelated ~0.52-0.62, answers ~0.63-0.86): 0.66. Chat pages x0.8, not 0.6: the old weight
+# cost 0.03-0.04 nDCG@10 on both models; 1.0 scored higher still, but the made-up fixture often has
+# the chat as the answer, so they keep a light down-rank. Measured on the search benchmark
+# (`scripts/bench_search.py`), same fit split, the 38 held-out questions read only after choosing:
 # bge-small low 0.56 (the gate stays 0.62, so zero-hit questions keep Empty .50; a plain floor
 # under 0.61 drops it to .25): fit .749 -> .769, all .743 -> .764; lows 0.50-0.56 all score
 # .764-.766, 0.56 is the plateau's top, the edge of the real-vault unrelated range. Only

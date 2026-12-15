@@ -27,7 +27,7 @@ def _neighbours(index: Index, id: str):
     return index.edges_of(id)
 
 
-MENTIONED_BY = 8  # R3a: the pages saying a page's name that count as linked, best BM25 first
+MENTIONED_BY = 8  # the pages saying a page's name that count as linked, best BM25 first
 # a hyphenated id is one word ("dec-x" is not in "dec-x-v2"); Indic marks stay inside a word
 _WORD = re.compile(rf"[\w{MARKS}-]+")
 
@@ -35,7 +35,8 @@ _WORD = re.compile(rf"[\w{MARKS}-]+")
 def _names(id: str, title: str, also: list[str] = ()) -> list[tuple[str, ...]]:
     """The words a page is named by in other pages' text: its title without a trailing
     "(…)" ("Paper (PDF)" is said "Paper") and an id with a hyphen and a letter; a one-word
-    name only of 5+ characters. R13d: `also` (its `aliases:`) are names too, of 2+ characters
+    name only of 5+ characters. A plain-name mention counts as a link: `also` (its `aliases:`) are
+    names too, of 2+ characters
     (an owner chose them: "DSA" names the page), matched as whole words like the rest."""
     out = []
     for name in (
@@ -69,9 +70,9 @@ def linked(
     quiet: dict[str, float] | None = None,
     rank: dict[str, float] | None = None,
 ) -> list[str]:
-    """R3a: the pages linked with those in `ids` by the most kinds of link (summed over
-    `ids`), then by `rank` (higher first: how well each answers the question), then in the
-    order of `ids`. The kinds: an edge either way (wiki links, front-matter keys), the page
+    """The pages linked with those in `ids` (both ways, for Chat) by the most kinds of link
+    (summed over `ids`), then by `rank` (higher first: how well each answers the question), then
+    in the order of `ids`. The kinds: an edge either way (wiki links, front-matter keys), the page
     saying another's name (`_names`) and another saying the page's name (`_says`). `ids`,
     quiet pages (weight 0), pages the index lacks and the pages Keepfold builds over many
     others (rollups, topic hubs: they link everything) are left out."""

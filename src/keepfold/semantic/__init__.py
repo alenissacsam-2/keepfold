@@ -1,4 +1,5 @@
-"""Semantic recall (SPEC §0 U7): vector cosine + FTS BM25, then graph neighbours.
+"""Semantic recall, local only by the user's choice: vector cosine + FTS BM25, then graph
+neighbours.
 
 The embedder is injected as `embed(texts) -> (n, d) array`, so tests use a fake one and never
 download the model. The real one is `BAAI/bge-small-en-v1.5` in ~/.keepfold/models (run by `_Light`,
@@ -27,13 +28,14 @@ a background run's end), the process empties its working set (TRIM, `_trim_if_no
 The weighted sum's floor and weights are per model (`FUSION`, `fusion()`). `fuse="rrf"` is an
 eval-only alternative to the weighted sum.
 
-SEARCH4c, presets (`PRESETS`): `fast` (the default, bge-small) and `meaning` (EmbeddingGemma 2),
-picked by `search_model` in the config (`chosen`). Each model has its own stores: the fast one
-today's file names, any other one the same names with its tag (`store_rel`); a store's settings
-name its model and dims, so two models never mix. Search uses `active()`: the chosen preset once
-its stores for the vault are complete (`build` marks them), else the fast one, so a switch never
-leaves search without vectors and never re-embeds on its own. Queries carry QUERY_PREFIX as
-today; a model with other prefixes swaps it for its own (`_prefixed`).
+Presets (`PRESETS`), each with its own vector stores: `fast` (the default, bge-small) and
+`meaning` (EmbeddingGemma 2), picked by `search_model` in the config (`chosen`). Each model has
+its own stores: the fast one today's file names, any other one the same names with its tag
+(`store_rel`); a store's settings name its model and dims, so two models never mix. Search uses
+`active()`: the chosen preset once its stores for the vault are complete (`build` marks them),
+else the fast one, so a switch never leaves search without vectors and never re-embeds on its
+own. Queries carry QUERY_PREFIX as today; a model with other prefixes swaps it for its own
+(`_prefixed`).
 
 The code lives in the submodules below. Callers and tests keep using `keepfold.semantic.X`:
 reading X gives the owner module's value, and setting or deleting X changes the owner module,

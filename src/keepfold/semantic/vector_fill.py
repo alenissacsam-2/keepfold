@@ -550,10 +550,7 @@ def fill_later(index: Index, embed, dim: int) -> threading.Thread | None:
 
 def _fill(index: Index, embed, dim: int) -> None:
     try:
-        with (
-            model_memory.background(),
-            callgate.background(),
-        ):  # R71 B8: rests while a tool call runs
+        with model_memory.background(), callgate.background():  # rests while a tool call runs
             vectors(index, embed, dim, save_every=FILL_SAVE_S, newest=True, keep=False)
     except Exception as e:  # noqa: BLE001  (the next search starts it again; the type only)
         log.warning("background embedding stopped: %s", type(e).__name__)

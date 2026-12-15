@@ -340,7 +340,7 @@ def _unread_ids(
     no cosine, which is not a low one: it ranks as keyword search ranks it, with no cover
     floor and the keyword-only weights. Before, it needed half the query's terms and then
     0.3 of its keyword score had to beat every embedded page's 0.7 x cosine. bench_search
-    --fill (5 Dec, docs/design/v12/research/PARTIAL-VECTORS-5DEC.md), nDCG@10 over all 179
+    --fill (5 Dec), nDCG@10 over all 179
     questions at 75% / 50% / 25% filled: bge-small .725/.672/.635 -> .798/.790/.789,
     gemma2 .726/.656/.597 -> .862/.840/.819, words alone .781; fully filled, unchanged.
     Dropping the meaning arm under 95% filled (memhtml's rule) gave .781/.786 throughout."""

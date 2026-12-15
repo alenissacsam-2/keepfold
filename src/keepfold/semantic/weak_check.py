@@ -107,7 +107,7 @@ INSTRUCTION_WORDS = frozenset(
     ).split()
 )
 # the chat around a request: greetings, politeness, request framing, connectives, time adverbs.
-# Chosen by category before measuring (G1b, 2 Dec): a lead-in such as "sorry to bother you
+# Chosen by category before measuring (2 Dec): a lead-in such as "sorry to bother you
 # again, ..." flagged 16 of 147 answerable bench questions weak on "sorry"; without these, 0
 CHAT_WORDS = frozenset(
     """hey hello thanks thank sorry kindly okay quick quickly short brief
@@ -171,14 +171,17 @@ def _capitalised(query: str) -> set[str]:
 # is left out: it starts ആരോഗ്യം (health).
 ML_QUESTION = re.compile("^(?:എന്ത|എവിട|എപ്പോ|എത്ര|ഏത)|ാമോ$")
 ML_LIST = frozenset((normalize_for_search("എന്നിവ"),))
-# first-person possessives: the word after one is what the question is about (R1)
+# first-person possessives: the word after one is what the question is about
 POSS = frozenset(normalize_for_search(w) for w in "my mera meri mere ente मेरा मेरी मेरे എന്റെ".split())
-POSS_MAXW = 5  # fitted on MemLife dev: 95 of the 96 S5 questions have at most 5 content words
+POSS_MAXW = (
+    5  # fitted on MemLife dev: 95 of the 96 possessive questions have at most 5 content words
+)
 
 
 # Two kin words side by side name a pair of relatives, not either one ("mom and dad", "माँ-पापा",
-# "mummy-papa"): a chat line about the parents holds "mom" and says nothing about her (S5 q028:
-# 10 of 96 S5 misses, "meri mummy ka naam" read as answered). Each tuple is one pair's two sides.
+# "mummy-papa"): a chat line about the parents holds "mom" and says nothing about her (10 of 96
+# possessive-question misses: "meri mummy ka naam" read as answered). Each tuple is one
+# pair's two sides.
 _KIN_PAIRS = tuple(
     (
         frozenset(normalize_for_search(w) for w in a.split()),
@@ -270,12 +273,12 @@ def weak_word(index: Index, query: str, hits: list[dict], embed=None) -> str:
     or a query word in its title (a Han title: 3 characters of the query in a row) ("" otherwise).
     A name in no page (`_capitalised`) ends the title escape: "when is my Amazon interview" shares
     only "interview" with the title "Infosys interview". With a counting cosine only such a
-    name counts, since the cosine of a near miss clears the floor (R12, 6 Dec: the lifecycle
+    name counts, since the cosine of a near miss clears the floor (6 Dec: the lifecycle
     bench's "did I ever" questions, 12 of 17 words-only fails by the title escape, 3 Chinese
     with no missing word ever). Measured on the bench (2 Dec): it flags 3 of the 5 no-answer
     questions that get hits ("piano class fees" in Malayalam) and 3 of 135 answered ones,
     where "any word in no page" alone flagged 48.
-    The possessed head (R1, S5): a short question's word right after "my" (`_poss_heads`; 3
+    The possessed head: a short question's word right after "my" (`_poss_heads`; 3
     letters count) that no page has is the missing word whatever the cover or the titles, since
     "my passport expiry date" is about the passport and a page that shares only "expiry" and
     "date" is a neighbour. A question over POSS_MAXW content words keeps today's verdict. A label

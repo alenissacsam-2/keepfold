@@ -156,6 +156,6 @@ Answer key: **Yes** means the code or a document does it. **No** means Keepfold 
 
 | Question | Answer | Evidence |
 | --- | --- | --- |
-| Does Keepfold train or fine-tune a model on user data? | No. It trains no model. Its search model is a downloaded embedding model that runs on the user's computer | [claim: docs/PRIVACY.md::When Keepfold uses the network; src/keepfold/semantic.py] |
+| Does Keepfold train or fine-tune a model on user data? | No. It trains no model. Its search model is a downloaded embedding model that runs on the user's computer | [claim: docs/PRIVACY.md::When Keepfold uses the network; src/keepfold/semantic/model_load.py] |
 | Can the user see what an AI app was told? | Yes. The app's X-ray page shows what an AI app got | [claim: src/keepfold/xray.py; docs/PRIVACY.md::What the AI model sees] |
 | Does Keepfold record who graded a result? | Yes. The grader client is stamped by the server, and the model name is self-reported | [claim: src/keepfold/events.py::grader] |

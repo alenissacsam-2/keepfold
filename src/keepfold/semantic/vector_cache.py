@@ -151,7 +151,7 @@ def _connect(root: Path, dim: int, write: bool = True, vault=None, model: str = 
 
 def _code_heads_once(conn, index: Index) -> None:
     """Once per store: delete the rows of pages with a "# line" in a fenced code block, whose
-    chunk headers C13 changed (the manifest key would keep their old vectors until an edit);
+    head chunks changed (the manifest key would keep their old vectors until an edit);
     the refresh re-embeds just those. The "c13" meta flag makes it run once; the deletes bump
     the store's stamp, so every process's `_sync` drops the rows from memory too."""
     if vecstore.get_meta(conn, "c13"):
@@ -252,7 +252,7 @@ def prune(vault) -> int:
     """Delete the rows of pages that went or changed from every model's store, with no model
     needed (a forget or a settings change must not leave a page's vectors behind; a changed
     page is embedded again later). The old .npz is deleted when it holds such a row: the store
-    read it in, so it only kept forgotten pages (G-5-5). Rows deleted from the stores."""
+    read it in, so it only kept forgotten pages. Rows deleted from the stores."""
     from keepfold.catalog import Catalog
 
     root = vault.root

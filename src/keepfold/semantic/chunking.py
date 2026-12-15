@@ -77,7 +77,7 @@ def _header(title: str, path: list[str], day: str, kind: str) -> str:
 
 def _heads(body: str, code: bool = False):
     """The heading lines of `body` outside fenced code blocks; with `code`, the heading-like
-    lines inside them instead (a "# install deps" comment: no heading, C13)."""
+    lines inside them instead (a "# install deps" comment: no heading)."""
     fences = [m.start() for m in _FENCE.finditer(body)]  # inside one: an odd count before
     return (h for h in _HEAD_LINE.finditer(body) if bisect.bisect(fences, h.start()) % 2 == code)
 
@@ -143,14 +143,14 @@ _FENCE = re.compile(r"^[ \t]*(?:```|~~~)", re.MULTILINE)
 _TURN = re.compile(r"\n(?:### [^\n]*\n)?\*\*Me:\*\*|\n### ")
 
 
-PASSAGE = 300  # RR-12: characters of a recall hit's best passage
+PASSAGE = 300  # characters of the passage shown under a recall hit
 
 
 def passage(n: dict, at: int, query: str) -> tuple[int, str]:
-    """RR-12: (offset in the page body, at a line start; the best passage, one line of at
-    most PASSAGE characters) from the best chunk starting at `at` (an offset in the filled
-    body): its first line holding a query word, else its start; else the first line holding
-    a query word, else the body's start."""
+    """The passage shown under a hit: (offset in the page body, at a line start; the best
+    passage, one line of at most PASSAGE characters) from the best chunk starting at `at` (an
+    offset in the filled body): its first line holding a query word, else its start; else the first
+    line holding a query word, else the body's start."""
     body = n["body"]
     words = [t for t in WORD_RE.findall(query.lower()) if len(t) > 2 and t not in STOPWORDS]
     # the matching line, not the chunk's first: a chunk starts up to CHUNK_CHARS before its

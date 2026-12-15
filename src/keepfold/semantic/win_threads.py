@@ -21,7 +21,7 @@ def _trim() -> None:
     """Empty this process's working set (Windows; nothing elsewhere). Its pages go to the
     standby list, where other programs may have them; the next call faults back only what it
     touches. Private bytes do not change: what the process still holds is in them
-    (docs/benchmarks/memory.md, M3)."""
+    (docs/benchmarks/memory.md)."""
     if sys.platform != "win32":
         return
     import ctypes

@@ -83,10 +83,11 @@ def _today() -> str:
 
 
 def older_versions(index: Index) -> frozenset[str]:
-    """RR-18: imported pages a newer import of the same file replaced: the same `Source:`
+    """Older versions of an imported page: pages a newer import of the same file replaced: the
+    same `Source:`
     label, `From:` origin and title on the header line (sources.HEADER) and an older Date
     (`x-2` is newer than `x` on the same day). A read-time fold, kept while no page changes
-    (`Index.memo`) and, across changes, per page (R71 B8: `Index.folded` parses a page that was
+    (`Index.memo`) and, across changes, per page (`Index.folded` parses a page that was
     added or changed, not every resource body); nothing is stored."""
     return index.memo("older_versions", lambda: _older_versions(index))
 

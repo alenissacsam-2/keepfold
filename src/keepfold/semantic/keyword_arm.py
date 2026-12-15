@@ -92,8 +92,9 @@ def _keyword(index: Index, query: str) -> dict[str, float]:
 
 
 def _phonetic(index: Index, query: str) -> dict[str, float]:
-    """SEARCH3b: `_keyword` over the phonetic shadow (index.PHON_BM25), so "bharat" finds
-    "भारत" and "भारत" finds a page named "Bharat". SEARCH5: a page meets each skeleton once,
+    """The phonetic arm: `_keyword` over the phonetic shadow (index.PHON_BM25), so "bharat" finds
+    "भारत" and "भारत" finds a page named "Bharat". For transliterated names: a page meets each
+    skeleton once,
     by phon or else by its Latin words (phw, index.PHW_BM25), so a name a page has in its title
     and body does not count twice. (Summing each term's BM25 is the ORed query's BM25.)"""
     s: dict[str, float] = {}

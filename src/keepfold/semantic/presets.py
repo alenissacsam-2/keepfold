@@ -47,12 +47,13 @@ CACHE = ".keepfold/vectors.db"  # the vector store (keepfold.vecstore)
 NPZ = ".keepfold/vectors-v3.npz"
 
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "  # bge, queries only
-# SEARCH4c: the search model presets. `tag` names the model's stores (`store_rel`; "" keeps
+# The search model presets. `tag` names the model's stores (`store_rel`; "" keeps
 # today's names); `batch` is fastembed's batch per model call (its peak RAM); `onnx`, how to
 # load an export fastembed does not list (as scripts/bench_search.py). Sizes and RAM: the
-# SEARCH4a bench (docs/design/v11/SEARCH-PLAN.md); licences: the Hugging Face cards, 29 Nov 2026.
+# model catalogue's bench; licences: the Hugging Face cards, 29 Nov 2026.
 DEFAULT = "fast"
-# G11: `revision` and `sha256` pin what `keepfold model download` fetches, taken 11 Dec 2026 from
+# Model files are pinned by hash: `revision` and `sha256` pin what `keepfold model download`
+# fetches, taken 11 Dec 2026 from
 # https://huggingface.co/api/models/<repo>/revision/main?blobs=true (the commit sha, the LFS
 # sha256 of each weight file); the small files (not LFS) hashed from their /resolve/<revision>/
 # URLs. meaning's tokenizer_config.json is left out: `_load_model` adds model_max_length to it.
@@ -76,7 +77,7 @@ PRESETS = {
         "passage": "",
         "tag": "",
         "gpu": True,
-        "gpu_mb": 800,  # R64 G0: 77x on the GPU, +621 MB of VRAM
+        "gpu_mb": 800,  # 77x on the GPU, +621 MB of VRAM
         "size": "about 65 MB",
         "ram": "about 0.5 GB",
         "languages": "English",
@@ -114,7 +115,7 @@ PRESETS = {
         # notes (218 full chunks) 1234 MB at 8, 2177 at 16, 142 vs 147 s
         "batch": 8,
         "gpu": True,
-        "gpu_mb": 3800,  # R64 G0: 20x on the GPU, +3.4 GB of VRAM
+        "gpu_mb": 3800,  # 20x on the GPU, +3.4 GB of VRAM
         "onnx": {
             "file": "onnx/model_q4.onnx",
             "extra": ["onnx/model_q4.onnx_data"],

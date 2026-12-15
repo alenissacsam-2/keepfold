@@ -20,7 +20,7 @@ __all__ = [
     "progress",
 ]
 
-# ---- building a preset's stores while search uses another (SEARCH4c) --------------------------
+# ---- building a preset's stores while search uses another -------------------------------------
 
 BUILD_SAVE_S = 0.0  # seconds between saves of the notes' first chunks: every batch
 

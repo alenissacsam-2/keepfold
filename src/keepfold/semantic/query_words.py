@@ -18,9 +18,9 @@ __all__ = [
     "_terms",
 ]
 
-# PLAN-0.7 §5.0 fix 2: a question's frame ("how many", "did I", "remember") is in almost no
-# answer page, so it held the right page's keyword cover under MIN_KW_COVER; these words leave
-# the cover and the BM25 (`_terms`) unless the query is nothing else (D20 F2's frame list).
+# A question's frame ("how many", "did I", "remember") is in almost no answer page, so it held
+# the right page's keyword cover under MIN_KW_COVER; these words leave the cover and the BM25
+# (`_terms`) unless the query is nothing else.
 QUESTION_WORDS = frozenset(
     "what which who whom whose when where why how did do does done was were have has had ever "
     "remember recall know knew tell show find found give about any anything something "
