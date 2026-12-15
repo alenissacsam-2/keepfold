@@ -322,3 +322,22 @@ def test_a_forgotten_page_leaves_no_text_in_the_file_after_the_swap(base, stale,
     st.release()
     for f in st.path.parent.glob("index.db*"):
         assert not any(w in f.read_bytes() for w in secrets.values()), f.name
+
+
+def test_a_changed_table_shape_is_rebuilt_blocking_and_find_answers(base, stale, tmp_path,
+                                                                    monkeypatch):
+    """The old tables serve only while their columns are the ones the queries select: a changed
+    column of `derived` (here a rename) takes today's blocking rebuild, which makes the table
+    again. A tokenizer change alone stays batched (the other tests)."""
+    v, st, cat = stale(copy_of(base, tmp_path))
+    real = index_store._derived_sql
+    monkeypatch.setattr(index_store, "_derived_sql", lambda s="": real(s).replace(
+        "hbody TEXT)", "hbody2 TEXT)").replace("d.hbody", "d.hbody2"))
+    st.db  # noqa: B018
+    assert meta(st, "folds") == NEW and meta(st, "folds_next") is None
+    assert "fts_new" not in tables(st)
+    assert "hbody2" in [r[1] for r in st.db.execute("PRAGMA table_info(derived)")]
+    assert match(st, '"uniq7"') and st.integrity()
+    st.release()
+    st.db  # noqa: B018
+    assert meta(st, "folds_next") is None and match(st, '"uniq7"')  # the next open: nothing to do
