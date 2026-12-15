@@ -1979,6 +1979,54 @@ POSS = frozenset(normalize_for_search(w)
 POSS_MAXW = 5  # fitted on MemLife dev: 95 of the 96 S5 questions have at most 5 content words
 
 
+# Two kin words side by side name a pair of relatives, not either one ("mom and dad", "माँ-पापा",
+# "mummy-papa"): a chat line about the parents holds "mom" and says nothing about her (S5 q028:
+# 10 of 96 S5 misses, "meri mummy ka naam" read as answered). Each tuple is one pair's two sides.
+_KIN_PAIRS = tuple(
+    (frozenset(normalize_for_search(w) for w in a.split()),
+     frozenset(normalize_for_search(w) for w in b.split())) for a, b in (
+        ("mom mum mummy mommy mama mother maa mataji माँ मां मॉम मम्मी मा माता माताजी अम्मा",
+         "dad daddy papa pappa father baap pitaji पापा पिता पिताजी बाप बापू अब्बा"),
+        ("brother bro bhai bhaiya भाई भैया भइया", "sister sis behen behan didi बहन बहिन दीदी"),
+        ("grandmother grandma dadi nani दादी नानी", "grandfather grandpa dada nana दादा नाना")))
+_KIN_WORDS = frozenset().union(*(a | b for a, b in _KIN_PAIRS))
+_KIN_JOIN = frozenset(normalize_for_search(w) for w in "and aur n और व तथा".split())
+# the same in Han: a pair glued into one word, and the kin terms that take no 的 after 我
+_ZH_PAIR = re.compile("爸爸妈妈|妈妈爸爸|爸爸和妈妈|妈妈和爸爸|爸妈|妈爸|父母|爹妈|爹娘|兄弟姐妹|"
+                      "哥哥姐姐|姐姐哥哥|兄妹|姐弟|兄弟|姐妹|爷爷奶奶|奶奶爷爷|外公外婆|外婆外公")
+_ZH_KIN = ("妈妈|爸爸|姐姐|哥哥|弟弟|妹妹|爷爷|奶奶|外公|外婆|姥姥|姥爷|叔叔|阿姨|舅舅|姑姑|姨妈|"
+           "伯父|伯母|儿子|女儿|老公|老婆|丈夫|妻子|妈|爸|姐|哥|弟|妹")
+_ZH_KIN_HEAD = re.compile(f"我({_ZH_KIN})(?=的)")
+
+
+def _outside_pair(index: Index, id: str, w: str) -> bool:
+    """Whether page `id` holds the kin word `w` other than as half of a kin pair (_KIN_PAIRS,
+    _ZH_PAIR). A page with no pair is as `held` has it. shortcut: a pair split by a line break
+    or a longer list ("mom, dad and Sam") still counts as the pair, never as the mother."""
+    text = han_fold(normalize_for_search(index._notes[id]["body"].lower()))
+    text = re.sub(r"\w+-(?:…|\.\.\.)", " ", text)  # a title cut mid-pair: "mummy-…"
+    toks = WORD_RE.findall(text)
+    drop = set()
+    for i, t in enumerate(toks):
+        j = i + 1 + (i + 1 < len(toks) and toks[i + 1] in _KIN_JOIN)
+        if j < len(toks) and any((t in a and toks[j] in b) or (t in b and toks[j] in a)
+                                 for a, b in _KIN_PAIRS):
+            drop |= {i, j}
+    rest = [_ZH_PAIR.sub(" ", t) if HAN_RE.search(t) else t for i, t in enumerate(toks)
+            if i not in drop]
+    if HAN_RE.search(w):
+        return any(w in t for t in rest)
+    # a looser spelling ("mumy") counts at 4+ letters only; a page whose other "माँ" sits in a
+    # cut title ("माँ-…", dropped above) shows no token, so it holds nothing
+    return any(t == w or (min(len(t), len(w)) >= 4 and _one_edit(t, w)) for t in rest)
+
+
+def _one_edit(a: str, b: str) -> bool:
+    """Whether `a` and `b` differ by at most one letter changed, added or dropped."""
+    i = len(os.path.commonprefix([a, b]))
+    return a[i + 1:] == b[i + 1:] or a[i + 1:] == b[i:] or a[i:] == b[i + 1:]
+
+
 def _frame(w: str) -> bool:
     """A word of the question's grammar, not its topic (see ROMAN_FRAME)."""
     if w in ROMAN_FRAME or w in ML_LIST or ML_QUESTION.search(w):
@@ -1995,6 +2043,7 @@ def _poss_heads(query: str, words: list[str]) -> tuple[list[str], list[str]]:
              if a in POSS and t in words and not _frame(t)]
     han = [h for run in HAN_RE.findall(han_fold(query)) for j in range(len(run))
            if run.startswith("我的", j) and (h := run[j + 2:].split("的")[0][:2])]
+    han += [m[1] for run in HAN_RE.findall(han_fold(query)) for m in _ZH_KIN_HEAD.finditer(run)]
     return latin, han
 
 
@@ -2031,11 +2080,16 @@ def weak_word(index: Index, query: str, hits: list[dict], embed=None) -> str:
             has[w] = set(_cover(index, w)) | set(_cover(index, w, phon=True))
         return has[w]
 
+    def held_head(w: str) -> bool:
+        """`held`, but a page that holds a kin word only as half of a pair does not (S5 q028)."""
+        kin = w in _KIN_WORDS or (HAN_RE.search(w) and any(c in _ZH_KIN for c in w))
+        return any(not kin or _outside_pair(index, i, w) for i in held(w))
+
     if sum(not _frame(w) for w in words) <= POSS_MAXW:
         latin, han = _poss_heads(query, words)
         # a Han head is absent when no query bigram holding its first character is held
-        if (h := next((w for w in latin if len(w) >= 3 and not held(w)), "")) or (h := next(
-                (h for h in han if not any(held(u) for u in dict.fromkeys(
+        if (h := next((w for w in latin if len(w) >= 3 and not held_head(w)), "")) or (h := next(
+                (h for h in han if not any(held_head(u) for u in dict.fromkeys(
                     u for w in _words(q) for u in _units(w)) if h[0] in u)), "")):
             return h
     if counting and not names.intersection(words):
