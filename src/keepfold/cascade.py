@@ -727,13 +727,16 @@ class ChatFlags:
     pages it runs in the read that needs it; above that, in ONE daemon thread, and a read serves
     the last finished result meanwhile ({} before the first): a flag is advice, a stale one is
     fine. The thread folds with no store lock held (the index streams bodies a batch at a time)
-    and ends on `stop` (the store's release calls it)."""
+    and ends on `stop` (the store's release calls it). `fold(index, stop)` swaps in another
+    pass over the pages (needs.standing's), `empty` is its result before the first, `name` its
+    thread's."""
 
-    def __init__(self, index, root):
+    def __init__(self, index, root, fold=None, empty=None, name="keepfold-chat-flags"):
         self.index, self.root = index, str(root)
+        self._fn, self._name = fold, name
         self._lock = threading.Lock()  # the fields below; never held while folding
         self._key: tuple | None = None
-        self._flags: dict = {}
+        self._flags = {} if empty is None else empty
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
         self._sized: tuple = (None, False)  # (key, big): counted once a generation
@@ -758,7 +761,7 @@ class ChatFlags:
             if self._thread is None or not self._thread.is_alive():
                 self._stop = stop = threading.Event()
                 self._thread = threading.Thread(target=self._run, args=(key, stop),
-                                                name="keepfold-chat-flags", daemon=True)
+                                                name=self._name, daemon=True)
                 self._thread.start()
             return self._flags
 
@@ -775,6 +778,14 @@ class ChatFlags:
         """chat_pages over the index's resource pages; {} (and a warning) when it cannot read a
         line: a flag is advice, and must never stop a read."""
         log, chats, t = logging.getLogger(__name__), 0, time.perf_counter()
+        if self._fn is not None:
+            try:
+                return self._fn(self.index, stop)
+            except Stopped:
+                raise
+            except Exception:
+                log.warning("%s failed", self._name, exc_info=True)
+                return self._flags
 
         def pages():
             nonlocal chats

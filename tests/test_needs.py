@@ -353,6 +353,34 @@ def test_standing_is_cached_on_the_page_generation(tmp_path, monkeypatch):
     assert [g[2] for g in needs.standing(ix, TODAY)] == ["I'm vegan.", "I use a wheelchair."]
 
 
+def test_a_changed_or_dropped_page_updates_its_needs_and_only_it_is_read_again(
+        tmp_path, monkeypatch):
+    pages = {"chat-2026-03-01-a": chat(("2026-03-01", "I'm vegan.")),
+             "chat-2026-03-02-b": chat(("2026-03-02", "I use a wheelchair.")),
+             "chat-2026-03-03-c": chat(("2026-03-03", "Thanks!"))}
+    ix = view(tmp_path, pages)
+    assert [g[2] for g in needs.standing(ix, TODAY)] == ["I'm vegan.", "I use a wheelchair."]
+    read, real = [], needs._page_rows
+    monkeypatch.setattr(needs, "_page_rows", lambda id, *a: read.append(id) or real(id, *a))
+    root = tmp_path / "v"
+    note(root, "resources/chat-2026-03-01-a.md", "title: Chat\nkind: resource\n",
+         chat(("2026-03-01", "I'm allergic to latex.")))
+    (root / "resources" / "chat-2026-03-02-b.md").unlink()
+    ix.refresh()
+    assert [g[2] for g in needs.standing(ix, TODAY)] == ["I'm allergic to latex."]
+    assert read == ["chat-2026-03-01-a"]  # the dropped page is gone, the untouched one is kept
+
+
+def test_a_past_availability_deadline_is_dropped_by_the_date_not_by_the_cache(
+        tmp_path, monkeypatch):
+    ix = view(tmp_path, {"chat-2026-06-01-a": chat(
+        ("2026-06-01", "Nothing can happen before 19th of July, my practicals run until then."))})
+    assert len(needs.standing(ix, "2026-07-07")) == 1
+    monkeypatch.setattr(needs, "need", lambda s: pytest.fail("a day change must not scan"))
+    assert needs.standing(ix, "2026-07-20") == []
+    assert len(needs.standing(ix, "2026-07-07")) == 1  # the rows still hold it
+
+
 def test_a_named_drug_taken_daily_is_a_safety_need():
     assert needs.need("I take metformin daily.") == "safety"
 
@@ -423,3 +451,13 @@ def test_a_lookup_of_a_stored_need_is_no_request(query):
 @pytest.mark.parametrize("query", ["Plan my week.", "बजट बनाओ।", "Make a budget for the trip."])
 def test_a_plan_of_the_same_nouns_is_a_request(query):
     assert needs.request(query)
+
+
+def test_a_deadline_past_the_shown_cut_still_expires_the_sentence(tmp_path):
+    pad = "my practicals, lab records, the viva, two project reviews and the hostel move " * 3
+    said = f"Nothing can happen until {pad.strip()}, so not before 19th of July."
+    assert said.index("19th") > needs.SHOWN_CHARS and needs.need(said) == "availability"
+    ix = view(tmp_path, {"chat-2026-06-01-a": chat(("2026-06-01", said))})
+    held = needs.standing(ix, "2026-07-07")
+    assert [len(g[2]) for g in held] == [needs.SHOWN_CHARS]  # shown cut, read in full
+    assert needs.standing(ix, "2026-07-20") == []
