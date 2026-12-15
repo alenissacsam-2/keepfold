@@ -736,6 +736,7 @@ class ChatFlags:
         self._flags: dict = {}
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
+        self._sized: tuple = (None, False)  # (key, big): counted once a generation
 
     def get(self) -> dict[str, list[tuple[str, str, str]]]:
         """The flags as of the index's generation, or (a big vault, a fold running) the last."""
@@ -743,7 +744,11 @@ class ChatFlags:
         with self._lock:
             if self._key == key:
                 return self._flags
-        big = sum(1 for n in self.index._notes.values() if n["kind"] == "resource") > CHAT_SYNC_MAX
+            sized = self._sized
+        if sized[0] != key:  # a read while the fold runs does not count every page again
+            sized = self._sized = (key, sum(
+                1 for n in self.index._notes.values() if n["kind"] == "resource") > CHAT_SYNC_MAX)
+        big = sized[1]
         if not big:
             flags = self._fold(None)
             with self._lock:
