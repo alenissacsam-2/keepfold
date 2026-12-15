@@ -196,8 +196,6 @@ ignore_imports = [
     "keepfold.brain_host -> keepfold.brain_mcp",
     "keepfold.chats -> keepfold.brain_mcp",
     "keepfold.correct -> keepfold.mcp_server",
-    "keepfold.diagnostics -> keepfold.app.status",
-    "keepfold.diagnostics -> keepfold.cli",
     "keepfold.doctor -> keepfold.cli",
     "keepfold.fact_harvest -> keepfold.mcp_server",
     "keepfold.migrations -> keepfold.cli",

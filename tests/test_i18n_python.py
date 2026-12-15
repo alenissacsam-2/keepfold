@@ -483,7 +483,7 @@ def test_the_literal_check_sees_a_bare_literal(tmp_path, monkeypatch):
 
 
 def test_the_bug_report_stays_english_in_a_hindi_ui(vault, hindi, monkeypatch):
-    from keepfold import diagnostics
+    from keepfold.app import diagnostics
 
     stub_slow_rows(monkeypatch)
     for fn in ("llm_row", "history_row", "git_row"):  # the report reads each row's state

@@ -653,6 +653,9 @@
    "long_module": 1,
    "private_ids": 6
   },
+  "src/keepfold/app/diagnostics.py": {
+   "private_ids": 3
+  },
   "src/keepfold/app/exports.py": {
    "cognitive": 1
   },
@@ -987,9 +990,6 @@
    "cognitive": 1,
    "nested_blocks": 1,
    "private_ids": 4
-  },
-  "src/keepfold/diagnostics.py": {
-   "private_ids": 3
   },
   "src/keepfold/digest.py": {
    "private_ids": 1

@@ -619,7 +619,7 @@ def _init_pointer(
 
 def _doctor_results(vault: Path | None, deep: bool = False) -> list[tuple]:
     """Every doctor check as (status, name, detail, fix); `keepfold doctor` prints them and
-    `keepfold.diagnostics` reads the failing ones."""
+    `keepfold.app.diagnostics` reads the failing ones."""
     results = [
         doctor_mod.check_python(),
         doctor_mod.check_duplicate_servers(),
@@ -733,7 +733,7 @@ def doctor(
         typer.echo(f"PASS  {doctor_mod.check_vault_acl(root)[2]}")
         return
     if report:
-        from keepfold import diagnostics
+        from keepfold.app import diagnostics
 
         try:
             root = _vault(vault, upgrade=False).root

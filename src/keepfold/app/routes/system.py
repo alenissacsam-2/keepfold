@@ -76,7 +76,7 @@ class SystemRoutes:
 
     def status_report(self) -> dict:
         """Copy details: the same block as `keepfold doctor --report` (no paths, notes, values)."""
-        from keepfold import diagnostics
+        from keepfold.app import diagnostics
 
         return {"text": diagnostics.bundle(self.root)}
 
