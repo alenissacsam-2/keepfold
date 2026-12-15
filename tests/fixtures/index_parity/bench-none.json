@@ -10528,8 +10528,8 @@
 "v-yt-001",
 "v-yt-075",
 "c-ml-007",
-"v-yt-062",
 "n-ml-007",
+"v-yt-062",
 "v-yt-002",
 "v-yt-003",
 "v-yt-005"
@@ -10616,11 +10616,11 @@
 "c-en-024",
 "v-yt-036",
 "n-en-045",
+"v-yt-035",
 "c-en-001",
 "c-en-004",
 "c-en-007",
-"c-en-013",
-"c-en-015"
+"c-en-013"
 ],
 "recall-hop:semester padikkan ulla timetable": [
 "n-ml-021"
@@ -10671,10 +10671,10 @@
 "v-yt-001",
 "c-ml-007",
 "c-ml-004",
+"v-yt-062",
 "v-yt-075",
 "n-en-005",
-"v-yt-015",
-"v-yt-062"
+"v-yt-015"
 ],
 "recall:KSRTC ticket cancel cheythal refund kittumo": [
 "c-ml-013",
@@ -10690,8 +10690,8 @@
 "v-yt-001",
 "v-yt-075",
 "c-ml-007",
-"v-yt-062",
 "n-ml-007",
+"v-yt-062",
 "v-yt-002",
 "v-yt-003",
 "v-yt-005"
@@ -10778,11 +10778,11 @@
 "c-en-024",
 "v-yt-036",
 "n-en-045",
+"v-yt-035",
 "c-en-001",
 "c-en-004",
 "c-en-007",
-"c-en-013",
-"c-en-015"
+"c-en-013"
 ],
 "recall:semester padikkan ulla timetable": [
 "n-ml-021"
@@ -10833,10 +10833,10 @@
 "v-yt-001",
 "c-ml-007",
 "c-ml-004",
+"v-yt-062",
 "v-yt-075",
 "n-en-005",
-"v-yt-015",
-"v-yt-062"
+"v-yt-015"
 ],
 "related:KSRTC ticket cancel cheythal refund kittumo": [
 {
