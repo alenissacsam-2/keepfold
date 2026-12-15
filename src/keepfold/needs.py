@@ -398,7 +398,7 @@ def _page_rows(id: str, n, body: str, role, hypo, me) -> list[tuple[str, str, st
     for day, raw in rows:
         text = _BULLET.match(raw)[1]
         if text and (fam := need(text)):
-            out.append((fam, day, id, text[:SHOWN_CHARS]))
+            out.append((fam, day, id, text))  # whole: a date may sit past SHOWN_CHARS
     return out
 
 
@@ -458,6 +458,7 @@ def standing(index: Index, today, cap: int = NEEDS_MAX) -> list[tuple[str, str, 
     rows.sort(key=lambda r: FAMILIES.index(r[0]))
     seen, out = set(), []
     for _fam, day, id, text in rows:
+        text = text[:SHOWN_CHARS]
         if (key := " ".join(text.casefold().split())) not in seen:
             seen.add(key)
             out.append((day, id, text))

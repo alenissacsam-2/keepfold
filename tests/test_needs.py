@@ -451,3 +451,13 @@ def test_a_lookup_of_a_stored_need_is_no_request(query):
 @pytest.mark.parametrize("query", ["Plan my week.", "बजट बनाओ।", "Make a budget for the trip."])
 def test_a_plan_of_the_same_nouns_is_a_request(query):
     assert needs.request(query)
+
+
+def test_a_deadline_past_the_shown_cut_still_expires_the_sentence(tmp_path):
+    pad = "my practicals, lab records, the viva, two project reviews and the hostel move " * 3
+    said = f"Nothing can happen until {pad.strip()}, so not before 19th of July."
+    assert said.index("19th") > needs.SHOWN_CHARS and needs.need(said) == "availability"
+    ix = view(tmp_path, {"chat-2026-06-01-a": chat(("2026-06-01", said))})
+    held = needs.standing(ix, "2026-07-07")
+    assert [len(g[2]) for g in held] == [needs.SHOWN_CHARS]  # shown cut, read in full
+    assert needs.standing(ix, "2026-07-20") == []
