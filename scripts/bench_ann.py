@@ -157,7 +157,22 @@ def _cand_recall(mx, tier, vecs: list, k: int) -> tuple[float, float, float]:
     return statistics.mean(out_), _pct(ms, 50), _pct(ms, 95)
 
 
-def _ranking(bs, semantic, idx, embed, name: str, qs: list[dict]):
+def _query_vectors(mx, embed, qs: list[dict], dim: int) -> tuple[list, list]:
+    """Unit query vectors: 1000 jittered copies of stored vectors, and the questions embedded."""
+    live = np.flatnonzero(np.repeat(mx._st.alive, mx._st.n))
+    rng = np.random.default_rng(3)
+    synth = []
+    for r in rng.choice(live, 1000, replace=False):
+        q = np.asarray(mx._st.arr[r]) + 0.1 * rng.normal(size=dim).astype(np.float32) / np.sqrt(dim)
+        synth.append(q / np.linalg.norm(q))
+    real = []
+    for q in qs:
+        e = np.asarray(embed([q["q"]])[0], np.float32)
+        real.append(e / np.linalg.norm(e))
+    return synth, real
+
+
+def _ranking(bs, semantic, idx, embed, *, name: str, qs: list[dict]):
     """(mean recall@50, mean nDCG@10, the top-50 ids per question) of the current tier."""
     r50, nd, tops = [], [], []
     with bs.patched(name):
@@ -205,17 +220,7 @@ def planted(pages: int, tmp: Path, out: Path | None) -> None:
     tier = ann_usearch.TIER
     stamp = mx._need(fresh=True).stamp()
     assert tier.ready(path, stamp)
-    live = np.flatnonzero(np.repeat(mx._st.alive, mx._st.n))
-    rng = np.random.default_rng(3)
-    synth = []
-    for r in rng.choice(live, 1000, replace=False):
-        q = np.asarray(mx._st.arr[r]) + 0.1 * rng.normal(size=dim).astype(np.float32) / np.sqrt(dim)
-        synth.append(q / np.linalg.norm(q))
-    real = []
-    for q in qs:
-        e = np.asarray(embed([q["q"]])[0], np.float32)
-        real.append(e / np.linalg.norm(e))
-
+    synth, real = _query_vectors(mx, embed, qs, dim)
     g1_real, p50, p95 = _cand_recall(mx, tier, real, 50)
     g1_synth, _, _ = _cand_recall(mx, tier, synth, 50)
     g1_all = (g1_real * len(real) + g1_synth * len(synth)) / (len(real) + len(synth))
@@ -223,13 +228,13 @@ def planted(pages: int, tmp: Path, out: Path | None) -> None:
     ann._TIERS.clear()
     old = ann.EXACT_LIMIT_ROWS
     ann.EXACT_LIMIT_ROWS = 10**9
-    ex50, exnd, extops = _ranking(bs, semantic, idx, embed, name, qs)
+    ex50, exnd, extops = _ranking(bs, semantic, idx, embed, name=name, qs=qs)
     ann.EXACT_LIMIT_ROWS = 0
     ann.register(ann.APPROX, tier)
-    a50, annd, atops = _ranking(bs, semantic, idx, embed, name, qs)
+    a50, annd, atops = _ranking(bs, semantic, idx, embed, name=name, qs=qs)
     same_rank = sum(a[:10] == b[:10] for a, b in zip(atops, extops, strict=True))
     ann_usearch.build(db, dim)  # rebuild from vectors.db
-    r50, rnd, rtops = _ranking(bs, semantic, idx, embed, name, qs)
+    r50, rnd, rtops = _ranking(bs, semantic, idx, embed, name=name, qs=qs)
     same_rebuild = sum(a[:10] == b[:10] for a, b in zip(atops, rtops, strict=True))
     ann.EXACT_LIMIT_ROWS = old
     _out(

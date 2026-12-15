@@ -250,7 +250,7 @@ def hbars(t, title, sub, rows, desc, *, label_w=250) -> str:
 
 
 def _stacked_row(
-    t: dict, label: str, counts: list, names: list, fills: tuple, box: tuple[float, ...]
+    t: dict, label: str, counts: list, names: list, fills: tuple, *, box: tuple[float, ...]
 ) -> list[str]:
     """One bar of `stacked`: a path and a count per non-empty part, then the verdict text.
     `box` is (left, y, plot width, x axis maximum)."""
@@ -300,7 +300,7 @@ def stacked(t, title, sub, rows, names, *, desc, label_w=170) -> str:
         )
         body.append(text(x, h - 10, tick_label(v, "n"), t, 11, fill="muted", anchor="middle"))
     for i, (label, counts) in enumerate(rows):
-        body += _stacked_row(t, label, counts, names, fills, (left, top + i * row, pw, xmax))
+        body += _stacked_row(t, label, counts, names, fills, box=(left, top + i * row, pw, xmax))
     return svg(t, h, title, desc, body)
 
 

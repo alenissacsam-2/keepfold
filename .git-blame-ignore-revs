@@ -1,2 +1,5 @@
 # ruff format over every Python file: mechanical, no hand edits
 d42ce3daec214d21d8a721b5f12dbaae9c55a227
+
+# memlife/gen.py became the package memlife/gen: the code moved, its lines did not change
+f7bb3c43135702a9cfa27a4bd6dd08fe4e332cf8

@@ -936,8 +936,8 @@ def bench_baseline(
 
 REST_GATES = {  # seconds at 50,000 pages (docs/benchmarks/scale.md, "The rest at 50k")
     # about 1.5x the 11 Dec run on a loaded box; the plan's were 30, 10, 60, 2, 30, 40, 40. The
-    # dashboard's is the first layout of the brain (98 s measured since the brain layout change, a rebuild 53 s):
-    # see the doc.
+    # dashboard's is the first layout of the brain (98 s measured since the layout change, a
+    # rebuild 53 s): see the doc.
     # lint_s and night_lint_s: 1.5x the T8d runs (39 s and 42 s)
     "dashboard_s": 150.0,
     "today_s": 8.0,
@@ -1046,7 +1046,7 @@ def bench_rest(tmp: Path, pages: int, tmp_root: str | None) -> None:
     )
 
 
-# ---- the persistent-index modes ----------------------------------------------------------------------------
+# ---- the persistent-index modes ----------------------------------------------------------
 
 
 def _need(mode: str, *mods: str) -> bool:

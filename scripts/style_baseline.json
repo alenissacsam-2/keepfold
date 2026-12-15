@@ -327,23 +327,14 @@
    "cognitive": 2,
    "private_ids": 1
   },
-  "installer/app_exe.py": {
-   "positional_args": 1
-  },
   "installer/setup_app.py": {
-   "cognitive": 6,
-   "cyclomatic": 5,
-   "long_functions": 3,
-   "long_module": 1,
-   "private_ids": 1
-  },
-  "installer/setup_progress.py": {
    "cognitive": 1,
    "cyclomatic": 1,
-   "long_functions": 1
+   "long_functions": 2,
+   "long_module": 1
   },
   "memlife/adapters/base.py": {
-   "private_ids": 3
+   "private_ids": 2
   },
   "memlife/adapters/basic_memory.py": {
    "private_ids": 1
@@ -352,10 +343,7 @@
    "private_ids": 1
   },
   "memlife/adapters/keepfold.py": {
-   "cognitive": 3,
-   "cyclomatic": 3,
-   "nested_blocks": 2,
-   "private_ids": 9
+   "private_ids": 6
   },
   "memlife/adapters/mem0_oss.py": {
    "private_ids": 1
@@ -366,62 +354,48 @@
   "memlife/adapters/rival_base.py": {
    "private_ids": 2
   },
-  "memlife/adapters/rivals/basic_memory_driver.py": {
-   "cognitive": 1,
-   "cyclomatic": 1,
-   "long_functions": 1,
-   "nested_blocks": 1
-  },
   "memlife/adapters/rivals/graphiti_driver.py": {
-   "cognitive": 1,
-   "cyclomatic": 1,
-   "long_functions": 1,
-   "nested_blocks": 2,
    "private_ids": 1
-  },
-  "memlife/adapters/rivals/mem0_driver.py": {
-   "cognitive": 1,
-   "cyclomatic": 1,
-   "nested_blocks": 4
-  },
-  "memlife/adapters/rivals/mempalace_driver.py": {
-   "cognitive": 1,
-   "cyclomatic": 1,
-   "nested_blocks": 6
   },
   "memlife/adapters/s8_scan.py": {
    "private_ids": 2
   },
-  "memlife/gen.py": {
-   "cognitive": 2,
-   "cyclomatic": 2,
-   "long_functions": 2,
-   "long_module": 1,
-   "positional_args": 6,
-   "private_ids": 40
+  "memlife/gen/constants.py": {
+   "private_ids": 5
+  },
+  "memlife/gen/dataset.py": {
+   "private_ids": 3
+  },
+  "memlife/gen/separate.py": {
+   "private_ids": 1
+  },
+  "memlife/gen/strata_v1.py": {
+   "private_ids": 13
+  },
+  "memlife/gen/strata_v2.py": {
+   "private_ids": 3
+  },
+  "memlife/gen/strata_v4.py": {
+   "positional_args": 2,
+   "private_ids": 2
+  },
+  "memlife/gen/world.py": {
+   "positional_args": 4,
+   "private_ids": 14
   },
   "memlife/poison_port.py": {
-   "cognitive": 1,
    "private_ids": 1
   },
   "memlife/poison_set.py": {
    "private_ids": 4
   },
   "memlife/report.py": {
-   "long_functions": 1,
    "private_ids": 3
   },
   "memlife/run.py": {
-   "cognitive": 1,
-   "cyclomatic": 1,
-   "long_functions": 1,
-   "nested_blocks": 4,
-   "private_ids": 5
+   "private_ids": 3
   },
   "memlife/score.py": {
-   "cognitive": 3,
-   "cyclomatic": 1,
-   "nested_blocks": 1,
    "private_ids": 9
   },
   "memlife/templates/en.py": {
@@ -489,93 +463,53 @@
   "memlife/textnorm.py": {
    "private_ids": 3
   },
-  "memlife/translit.py": {
-   "cognitive": 2,
-   "cyclomatic": 1
-  },
-  "memlife/verify.py": {
-   "cognitive": 1,
-   "cyclomatic": 1
-  },
   "scripts/abstain_fit.py": {
-   "cognitive": 1,
-   "long_functions": 1,
-   "positional_args": 3,
+   "positional_args": 1,
    "private_ids": 2
   },
   "scripts/bench_abstain.py": {
-   "long_functions": 1,
-   "positional_args": 4,
-   "private_ids": 4
+   "positional_args": 2,
+   "private_ids": 1
   },
   "scripts/bench_ann.py": {
-   "long_functions": 2,
-   "positional_args": 1,
    "private_ids": 1
   },
   "scripts/bench_brain3d.py": {
-   "long_functions": 1,
    "private_ids": 1
   },
   "scripts/bench_brainmap.py": {
-   "cognitive": 1,
    "private_ids": 1
   },
   "scripts/bench_cold.py": {
    "private_ids": 2
   },
   "scripts/bench_contra.py": {
-   "cognitive": 1,
-   "long_functions": 1,
-   "private_ids": 4
+   "private_ids": 3
   },
   "scripts/bench_cover.py": {
-   "cognitive": 2,
-   "long_functions": 1,
-   "nested_blocks": 1,
-   "positional_args": 1,
    "private_ids": 1
   },
   "scripts/bench_folds.py": {
    "private_ids": 1
   },
   "scripts/bench_fsrs.py": {
-   "cognitive": 1,
    "private_ids": 1
   },
   "scripts/bench_index.py": {
-   "private_ids": 4
-  },
-  "scripts/bench_lifecycle.py": {
-   "cognitive": 3,
-   "cyclomatic": 2,
-   "long_functions": 2,
-   "nested_blocks": 1,
-   "positional_args": 2
+   "private_ids": 2
   },
   "scripts/bench_locomo.py": {
    "private_ids": 1
   },
-  "scripts/bench_longmemeval.py": {
-   "long_functions": 1
-  },
   "scripts/bench_prime_order.py": {
-   "cognitive": 1,
    "private_ids": 1
   },
   "scripts/bench_scale.py": {
-   "cognitive": 3,
-   "cyclomatic": 2,
-   "long_functions": 3,
+   "long_functions": 1,
    "long_module": 1,
-   "private_ids": 13
+   "private_ids": 6
   },
   "scripts/bench_search.py": {
-   "cognitive": 4,
-   "cyclomatic": 1,
-   "long_functions": 2,
-   "nested_blocks": 1,
-   "positional_args": 4,
    "private_ids": 2
   },
   "scripts/check_style.py": {
@@ -585,23 +519,10 @@
    "private_ids": 1
   },
   "scripts/gen_vault.py": {
-   "long_functions": 1,
-   "positional_args": 1,
    "private_ids": 1
   },
-  "scripts/memory_probe.py": {
-   "cognitive": 2,
-   "cyclomatic": 2,
-   "long_functions": 4
-  },
   "scripts/r60_ablate.py": {
-   "cognitive": 1,
    "private_ids": 2
-  },
-  "scripts/readme_charts.py": {
-   "cognitive": 2,
-   "cyclomatic": 1,
-   "positional_args": 4
   },
   "src/keepfold/access.py": {
    "private_ids": 2
