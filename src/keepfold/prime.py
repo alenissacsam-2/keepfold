@@ -21,6 +21,7 @@ from keepfold import (
     claims,
     implicit,
     lesson_health,
+    needs,
     origin,
     poison,
     render,
@@ -64,12 +65,7 @@ CORE_MAX, CORE_HEAD = 500, "Core"
 # this many chars, out of the preferences cap; never ranked, so no prompt pushes them out
 ALWAYS_HEAD, ALWAYS_LINES, ALWAYS_MAX = "Always", 3, 240
 ALWAYS_PAGES = ("profile", "preferences", "setup")
-_ALWAYS = re.compile(
-    r"\b(?:allerg\w*|anaphyla\w*|epipen|intoleran\w*|coeliac|celiac|gluten|lactose"
-    r"|diet\w*|vegan|vegetarian|pescatarian|halal|kosher|accessibility|screen[- ]?reader"
-    r"|wheelchair|dyslexi\w*|colou?r[- ]?blind\w*|deaf|hard of hearing|low vision"
-    r"|visually impaired|medical|medications?|diabet\w*|insulin|epilep\w*|seizures?"
-    r"|asthma\w*|inhaler)\b", re.I)
+_ALWAYS = needs.SAFETY_EN  # the words live with the standing-need lexicon
 # PLAN §13.2 idea 1: me/goals.md's `## Now` lines that best match the prompt, a block this
 # long at most, outside the preferences cap
 GOALS_HEAD, GOALS_LINES, GOALS_MAX = "Goals", 2, 150

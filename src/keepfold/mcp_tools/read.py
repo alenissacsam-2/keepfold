@@ -618,6 +618,9 @@ class ReadTools:
         if not check and (held := "" if explicit and held_day is None
                           else self._as_of(q, evs or None, held_day)):
             out["as_of"] = _wrap("as_of", held)  # R07: the lines that held in the range
+        if not check and (standing := self._needs(query)):  # S17: a request gets the user's needs
+            out["needs"] = _wrap("needs", "\n".join(f"- [[{pid}]] ({day}) {text}"
+                                                    for day, pid, text in standing))
         if not check and (seen := self._visits(q.topic if q else query, q)):
             out["visits"] = _wrap("visits", "\n".join(seen))  # SEARCH3: no page ids
         if check:
@@ -626,6 +629,15 @@ class ReadTools:
         xray.record(self.vault, "keepfold_recall", self.sessions.client,  # R27b: ids only
                     {"recalled": _hit_ids(hits)}, {}, len(str(out.get("text") or "")))
         return self._said(q, out, True)
+
+    def _needs(self, query: str) -> list[tuple[str, str, str]]:
+        """S17: the user's standing needs (keepfold.needs) when `query` asks the assistant to act
+        or choose; else none. Folded from the pages at call time, nothing stored."""
+        from keepfold import needs
+
+        if not needs.request(query):
+            return []
+        return needs.standing(self.index, local_day(self._now()))
 
     def _checks(self, sentences: list[str]) -> list[dict]:
         """G1: per sentence, the top concept hit (recall's scoring and floors; private pages

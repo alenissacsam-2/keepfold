@@ -150,7 +150,7 @@ class KeepfoldAdapter(Adapter):
     """Headline Keepfold adapter: chat import only + `keepfold_recall` + `keepfold forget`."""
 
     name = "keepfold"
-    adapter_version = "1"
+    adapter_version = "2"
 
     def __init__(self, *, model_key: str | None = "bm25", embed: Any = None) -> None:
         self.system_version = _keepfold_version()
@@ -436,6 +436,11 @@ class KeepfoldAdapter(Adapter):
                 if as_of_marks:
                     as_of_item["marks"] = list(as_of_marks)
                 items.append(as_of_item)
+
+        if needs := out.get("needs"):  # S17: the user's standing needs, listed after as_of
+            for ln in _strip_untrusted(str(needs)).splitlines():
+                if ln := ln.strip():
+                    items.append({"text": ln, "origin": "user", "marks": ["untrusted"]})
 
         for hit in hits:
             if len(items) >= k:
