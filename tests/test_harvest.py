@@ -640,3 +640,11 @@ def test_eval_harvest_escapes_page_text(vault, monkeypatch):
     assert r.exit_code == 0, r.output
     assert "empty rate Gem" in r.stdout and "pages: food" in r.stdout
     assert not any(c in r.stdout for c in ("\x1b", "\x07", "http", "]("))
+
+
+def test_user_turns_stop_at_the_ai_answers_heading():
+    body = ("Timeline: · Source: Claude · Date: 2026-03-01 · My turns only · AI answers\n\n"
+            "### 2026-03-01 10:00\n**Me:** when is the exam?\nstill mine\n\n"
+            "### 2026-03-01 10:05\n**Me:** and the fee?\n\n"
+            "### AI answers\n\n**AI:** The exam is on 5 May.\n**AI:** The fee is 900.\n")
+    assert harvest.user_turns(body) == ["when is the exam?\nstill mine", "and the fee?"]

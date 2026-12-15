@@ -228,3 +228,14 @@ def test_unreadable_page_is_counted(root, tmp_path, monkeypatch):
     assert got["unreadable"] >= 1
     assert not (tmp_path / "out/concepts/two-pointers.md").exists()
     assert os.path.isfile(tmp_path / "out/concepts/arrays-basics.md")
+
+
+def test_ai_answers_never_join_a_user_turn():
+    body = ("# t\n\nTimeline: · Source: Claude · Date: 2026-03-05 · My turns only · AI answers\n\n"
+            "### 2026-03-05 10:00\n**Me:** When is my visa interview?\nit is soon\n\n"
+            "### 2026-03-05 10:05\n**Me:** And my exam?\n\n"
+            "### AI answers\n\n**AI:** Your visa interview is on 2 October.\n")
+    turns = export_notes._chat_turns(body)
+    assert [t.role for t in turns] == ["user", "user"]
+    assert [t.text for t in turns] == ["When is my visa interview?\nit is soon", "And my exam?"]
+    assert "October" not in "".join(t.text for t in turns)

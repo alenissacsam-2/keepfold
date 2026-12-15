@@ -23,10 +23,12 @@ What Keepfold never captures (docs/PRIVACY.md), and where each line is enforced:
   vault.scan_secrets on every write;
 - sign-in, payment and bank pages: browse.privacy.drop_reason (browse.lists AUTH/PAY/BANK);
 - adult browsing: browse.privacy.Settings.adult defaults to "skip";
-- AI replies in chat imports: chat_import keeps the user's own turns only;
-- code, diffs, command output from AI chats and coding sessions: chat_import (user turns only;
-  a coding session keeps paths and commit subjects only). A source of such text sets
-  `drops_code` and `scrub` drops its fenced code; the owner's own notes keep their code;
+- most of each AI reply in chat imports: chat_import keeps the user's own turns and, after a
+  question they asked, at most 2 sentences of the answer (Chat.reply), marked as the AI's;
+- code, diffs, command output from AI chats and coding sessions: chat_import (user turns and
+  those sentences, code taken out; a coding session keeps paths and commit subjects only).
+  A source of such text sets `drops_code` and `scrub` drops its fenced code; the owner's own
+  notes keep their code;
 - image or audio content: an Item is text only; importers' notes source skips non-text files
   and drops embeds;
 - other people's quoted text in mail: `scrub` here, for a source that sets `strips_quotes`

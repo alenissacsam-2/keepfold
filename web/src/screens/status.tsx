@@ -148,7 +148,7 @@ function ChatImport({ on }: { on: boolean }) {
   return (
     <Card title={t('Past AI chats')} id="chat-import-board">
       <SettingsRow id="chat-import" label={t('Save new AI chats to your notes automatically')}
-        detail={t("Every 5 minutes, your Claude Code, Codex, Gemini CLI and Copilot CLI sessions and the chats you imported become chat pages: your own messages only (a coding session as a short summary of files and commits, never code), with keys and passwords removed. No AI model is used. Chats in a category you set to skip are never saved.")}
+        detail={t("Every 5 minutes, your Claude Code, Codex, Gemini CLI and Copilot CLI sessions and the chats you imported become chat pages: your own messages and, after a question you asked, up to two sentences of the AI's answer (a coding session as a short summary of files and commits, never code or AI text), with keys and passwords removed. No AI model is used. Chats in a category you set to skip are never saved.")}
         check={{ checked: on, onChange: async (v) => (await post('/api/app/chat-import', { enabled: v })) !== null }} />
     </Card>
   );

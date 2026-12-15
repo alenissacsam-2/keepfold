@@ -57,6 +57,7 @@ Everything since 0.9.0 (released 4 December 2026).
 - Keepfold writes its own `crash.log` for what hooks and the stdio server swallowed, and rotates its logs.
 - `keepfold doctor` adds rows for home-folder permissions, clock skew and the GPU pack.
 - AI apps see shorter tool descriptions, so each chat costs fewer tokens.
+- A saved chat page now also keeps, after a question you asked, up to two sentences of the AI's answer, marked as the AI's under **AI answers**, so a recall can show what the AI said and say so. This starts with chats read after the update; a page you already have gains them only when its chat is read again.
 
 ### Fixed
 

@@ -58,7 +58,7 @@ from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 
-from keepfold import atomic, claims, memrec, sync_copies, tombstone
+from keepfold import atomic, claims, memrec, origin, sync_copies, tombstone
 from keepfold.events import local_day
 from keepfold.vault import (
     CHAT_ARCHIVE,
@@ -545,7 +545,7 @@ def _clip(x, n: int = memrec.MAX_FIELD) -> str:
 
 def _chat_turns(body: str) -> tuple[memrec.Turn, ...]:
     """The turns chat_import wrote (`### YYYY-MM-DD HH:MM` in local time, then `**Me:** text`) as
-    user turns with a UTC time; empty when the page holds none."""
+    user turns with a UTC time, up to its `### AI answers` block; empty when the page holds none."""
     turns: list[tuple[str | None, list[str]]] = []
     when = None
     for line in body.splitlines():
@@ -555,6 +555,8 @@ def _chat_turns(body: str) -> tuple[memrec.Turn, ...]:
         elif line.startswith(_ME):
             turns.append((when, [line[len(_ME):]]))
             when = None
+        elif line.rstrip() == origin.AI_HEAD:
+            break  # the AI's sentences after the turns are no part of a user turn
         elif turns:
             turns[-1][1].append(line)
     texts = [(w, "\n".join(t).rstrip("\n")) for w, t in turns]

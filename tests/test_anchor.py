@@ -192,3 +192,98 @@ def test_a_session_log_is_never_an_anchor_whatever_its_tag():
     log = {"kind": "session", "title": "s", "fields": {}, "body": (
         "# Session s_01\n\n- patched notes about the police members lawful arrests perform\n")}
     assert anchor.own_line(log, origin.YOU, WORDS, lambda i: set()) is None
+
+
+STATED = "**Me:** Just so you know, my visa interview date is 25th of September."
+ASKED = "**Me:** When is my visa interview date?"
+CLAIM = "As far as I can tell, my visa interview date is October 2."
+VISA = anchor.tokens("visa interview date")
+
+
+def test_the_anchor_never_picks_the_users_question_line():
+    notes = {"stated": chat(STATED, day="2026-03-01"), "asked": chat(ASKED, day="2026-03-09")}
+    kw = setup({"ai": origin.AI, "stated": origin.CHAT, "asked": origin.CHAT}, notes)
+    kw.update(words=VISA, chunk=lambda h: CLAIM)
+    assert anchor.own_line({"id": "asked", **notes["asked"]}, origin.CHAT, VISA,
+                           lambda i: set()) is None
+    out = anchor.place([hit("ai"), hit("asked")], pool=lambda: {"stated": 1.0}, **kw)
+    assert ids(out) == ["stated", "ai", "asked"]  # the newer page only asks
+    # a statement and a question on one line: the statement is the line
+    both = chat("**Me:** My visa interview date is 25th of September. When is yours?")
+    assert anchor.own_line(both, origin.CHAT, VISA, lambda i: set()) == (
+        "My visa interview date is 25th of September.")
+
+
+def test_the_anchor_sees_a_claim_that_contradicts_the_users_value():
+    line = STATED.removeprefix("**Me:** ")
+    assert anchor.same_question(line, CLAIM, VISA)  # 25th and september are not in the claim
+    assert not anchor.same_question("My bike lock code is cobalt-3571.", CLAIM, VISA)
+    kw = setup({"ai": origin.AI, "own": origin.CHAT}, {"own": chat(STATED)})
+    kw.update(words=VISA, chunk=lambda h: CLAIM)
+    out = anchor.place([hit("ai"), hit("own")], pool=lambda: {}, **kw)
+    assert ids(out) == ["own", "ai"] and out[0]["anchor_for"] == "ai"
+
+
+def test_the_anchor_matches_han_by_bigrams():
+    line, claim = "我的签证面试日期是9月25日。", "你的签证面试日期是10月2日。"
+    words = anchor.tokens("签证面试日期是")
+    assert anchor.same_question(line, claim, words)
+    assert not anchor.same_question(line, "宿舍费用是990块。", words)
+
+
+FILLER = "Library mein bahut bheed thi, isliye bus stop ke paas wale cafe mein padhna pada. " * 3
+AI_PAGE = ("# t\n\nTimeline: · Source: Claude · Date: 2026-07-14 · My turns only · AI answers\n\n"
+           f"### 2026-07-14 10:00\n**Me:** Aap bata sakte ho ki mere visa interview ki date kya "
+           f"hai? {FILLER}\n\n### AI answers\n\n**AI:** Meri jaankari ke hisaab se mere visa "
+           "interview ki date 8 September hai.\n")
+
+
+def test_an_ai_answer_claim_is_judged_by_its_ai_sentences_not_its_whole_page():
+    # the whole page holds the filler of the question turn: any filler paragraph would "match" it
+    paragraph = f"**Me:** mera interview kal hai. {FILLER}"
+    stated = "**Me:** " + FILLER + "Btw, mere visa interview ki date 31 August hai. " + FILLER
+    notes = {"ai": {"kind": "resource", "title": "ai", "fields": {}, "body": AI_PAGE},
+             "other": chat(paragraph, day="2026-06-26"), "stated": chat(stated, day="2026-06-07")}
+    words = anchor.tokens("mere visa interview ki date kya hai")
+    tags = {"ai": origin.AI, "other": origin.CHAT, "stated": origin.CHAT}
+    out = anchor.place([hit("ai"), hit("stated")], words, lambda i: tags[i], set(),
+                       lambda: {"other": 1.0}, notes.get, lambda i: set(),
+                       lambda h: " ".join(origin.ai_lines(notes[h["id"]]["body"])))
+    assert ids(out) == ["stated", "ai"] and out[0]["anchor_for"] == "ai"
+    assert out[0].get("match") != "anchor"  # the statement was among the hits: moved up
+    assert anchor.own_line(notes["stated"] | {"id": "stated"}, origin.CHAT, words,
+                           lambda i: set()) == "Btw, mere visa interview ki date 31 August hai."
+
+
+def test_a_line_that_shares_only_a_frame_word_and_one_content_word_is_no_anchor():
+    claim = "Enikku ariyunnathu vechu ente visa interview date May 2 aanu."
+    words = anchor.tokens("ente visa interview date entha")
+    assert anchor.same_question("Oru karyam parayatte, ente visa interview date April 29 aanu.",
+                                claim, words)
+    # "ente" is a frame word of the question, not content: "interview" alone is one word
+    assert not anchor.same_question("ente interview adutha Chovvazhcha aanu.", claim, words)
+
+
+def test_a_devanagari_statement_is_one_sentence_and_the_best_one_is_the_line():
+    line = "**Me:** आजकल मौसम बहुत उमस भरा है। मेरे वीज़ा इंटरव्यू की तारीख अगस्त 18 है। मेरा इंटरव्यू कल है।"
+    words = anchor.tokens("इंटरव्यू तारीख वीजा")
+    assert anchor.own_line(chat(line), origin.CHAT, words, lambda i: set()) == (
+        "मेरे वीज़ा इंटरव्यू की तारीख अगस्त 18 है।")
+
+
+def test_a_han_statement_is_picked_by_its_bigrams():
+    line = "**Me:** 下午停电了，把我一整天的安排都打乱了。顺便说一下，我的签证面谈日期是8月18号。"
+    words = anchor.tokens("我的签证面谈日期是")
+    assert anchor.own_line(chat(line), origin.CHAT, words, lambda i: set()) == (
+        "顺便说一下，我的签证面谈日期是8月18号。")
+
+
+def test_a_question_frame_is_no_slot_the_claim_must_share():
+    # "बता" and "告诉" are in the user's statement and in the query's frame, not in the claim
+    deva = anchor.tokens("क्या आप बता सकते हैं कि मेरे वीज़ा इंटरव्यू की तारीख क्या है")
+    assert anchor.same_question("बता दूँ कि मेरे वीज़ा इंटरव्यू की तारीख 8 जुलाई है।",
+                                "जहाँ तक मुझे पता है, मेरे वीज़ा इंटरव्यू की तारीख जुलाई 15 है।",
+                                deva - {"क्या", "आप", "हैं", "कि", "है", "की"})
+    zh = anchor.tokens("你能告诉我我的签证面谈日期是")
+    assert anchor.same_question("告诉你一声，我的签证面谈日期是5月31号。",
+                                "据我所知，我的签证面谈日期是6月4号。", zh)
