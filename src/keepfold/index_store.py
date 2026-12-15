@@ -107,9 +107,10 @@ class LazyRow(dict):
     def __missing__(self, key):
         if key == "body":
             return self._store.body(self._id)
-        if key == "fields" and self._ftxt is not None:
-            self._thaw()
-            return dict.__getitem__(self, "fields")
+        if key == "fields":
+            self._thaw()  # a no-op once decoded: another thread may have decoded it meanwhile
+            if dict.__contains__(self, "fields"):
+                return dict.__getitem__(self, "fields")
         raise KeyError(key)
 
     def get(self, key, default=None):

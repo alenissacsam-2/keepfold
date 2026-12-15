@@ -997,6 +997,7 @@ def bench_incremental(tmp: Path, pages: int, tmp_root: str | None,
     finally:
         for path, old in reversed(undo):  # the exact bytes back, atomically, as the vault writes
             v._atomic_write(path, old)
+        index.refresh(scan=False)  # the store reads the restored pages back (tracked writes)
     if not refresh:
         print("incremental: not available (no page-N pages to edit in the vault)")
         return
