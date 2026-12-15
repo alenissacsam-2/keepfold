@@ -60,6 +60,9 @@ HIDING_KINDS = ("domain", "area", "concept", "mistake")  # their pages decide pl
 BG_SCAN_PAGES = 20_000  # open pages from which a thread, not a tool call, scans for outside edits
 SCAN_IDLE_X = 10  # the thread waits this many times its last scan's time before the next one
 SCAN_FLOOR_S = 0.05  # and never scans more often than this (tests set the server's RESCAN_S to 0)
+CHECK_DELAY_S = 60  # quick_check starts this long after the file opened (F4: never in a first call)
+CHECK_EVERY_S = 86_400  # and at most once a day per store (the `checked` stamp)
+WAL_CAP = 64 << 20  # the scan thread's idle step truncates a WAL bigger than this
 LAZY_ABOVE = 200_000  # pages above which `rows()` holds no body (config index.lazy_bodies_above)
 
 
@@ -359,10 +362,11 @@ class IndexStore:
         self._bad: dict[str, tuple[int, int]] = {}  # rel -> stat of a file that did not parse
         self._import_pending = False  # a new file: the first full sync may import the snapshot
         self._seen = (0, "", None)  # (gen, epoch, data_version) as of the last poll
-        self._checked = False  # quick_check started for this process
+        self._checked = False  # quick_check was due once in this process
         self._bad_check = False  # it failed: the next sync quarantines the file
         self._check_thread: threading.Thread | None = None
         self._check_con: sqlite3.Connection | None = None
+        self._check_stop = threading.Event()  # ends a check that still waits its delay
         self._lost_text = False  # a page turned private since the last scrub
         self._rewrote = False  # a page was changed or dropped since the last WAL truncate
         self._dirs = [(d, k) for k in Vault.KIND_DIRS for d in Vault.dirs(k)]
@@ -435,24 +439,41 @@ class IndexStore:
         self._seen = (0, "", None)
         self._levels()
         if self.path is not None and not self._checked:
-            self._checked = True
             self._start_check()
 
     def _start_check(self) -> None:
-        """quick_check reads every page (4 s at 50k pages, the largest part of a start), so it
-        runs beside the first reads, on a connection of its own. A bad result makes the next
+        """quick_check reads every page (4 s at 50k pages), so it runs on a connection of its own,
+        after CHECK_DELAY_S and when the `checked` stamp is a day old, never inside a first call
+        (F4). It holds a read transaction only: a writer never waits for it, and the checkpoints
+        that would (TRUNCATE) never wait either (`_checkpoint`). A bad result makes the next
         `sync` quarantine the file. shortcut: a process that ends first (a short CLI command)
         never learns the result; the next long-lived one checks."""
-        path = self.path
+        path, stop = self.path, threading.Event()
+        self._check_stop = stop
 
         def run() -> None:
             con, bad = None, False
+            if stop.wait(CHECK_DELAY_S):  # a release first: the next open starts it again
+                return
+            self._checked = True  # the check runs (or is not due) once per process
             try:
                 con = sqlite3.connect(str(path), timeout=5.0, check_same_thread=False)
                 self._check_con = con
-                bad = con.execute("PRAGMA quick_check(1)").fetchone()[0] != "ok"
-            except sqlite3.Error as e:  # busy or interrupted: no verdict
-                bad = _corrupt(e)
+                row = con.execute("SELECT v FROM meta WHERE k = 'checked'").fetchone()
+                if row and time.time() - float(row[0]) < CHECK_EVERY_S:
+                    return
+                bad = self._run_check(con)
+                if not bad and self.lock.acquire(blocking=False):
+                    try:  # a stamp that finds the lock busy is skipped: the next start checks
+                        if self._db is not None and not stop.is_set():
+                            with self._tx():
+                                self._set_meta("checked", str(int(time.time())))
+                    except sqlite3.Error:
+                        pass
+                    finally:
+                        self.lock.release()
+            except (sqlite3.Error, ValueError) as e:  # busy or interrupted: no verdict
+                bad = isinstance(e, sqlite3.Error) and _corrupt(e)
             finally:
                 if con is not None:
                     with contextlib.suppress(sqlite3.Error):
@@ -463,9 +484,15 @@ class IndexStore:
                                               daemon=True)
         self._check_thread.start()
 
+    @staticmethod
+    def _run_check(con: sqlite3.Connection) -> bool:
+        """True when quick_check found damage (a seam: tests make it slow)."""
+        return con.execute("PRAGMA quick_check(1)").fetchone()[0] != "ok"
+
     def _stop_check(self) -> None:
         """End the check, so its connection does not hold the file (release, quarantine)."""
         th, con = self._check_thread, self._check_con
+        self._check_stop.set()
         if th is not None and th.is_alive():
             if con is not None:
                 with contextlib.suppress(sqlite3.Error):
@@ -556,7 +583,8 @@ class IndexStore:
             self.stop_scanner()
             self._stop_check()
             if self._db is not None:
-                with contextlib.suppress(sqlite3.Error):
+                self._checkpoint("TRUNCATE")  # the WAL ends empty (F4); busy: the next open's
+                with contextlib.suppress(sqlite3.Error):  # checkpoints take it
                     self._db.close()
             self._db, self._depth = None, 0
             self._reset_maps()
@@ -1187,6 +1215,7 @@ class IndexStore:
             t = time.monotonic()
             try:
                 self.scan_outside(stop)
+                self._idle_checkpoint()
             except Exception as e:  # noqa: BLE001  (a failed scan is tried again, never fatal)
                 log.warning("index store: background scan failed (%s)", type(e).__name__)
             wait = max(min_s, SCAN_FLOOR_S, SCAN_IDLE_X * (time.monotonic() - t))
@@ -1436,11 +1465,57 @@ class IndexStore:
             self._import_pending = False
         if self._lost_text:  # a page turned private: its old text must not stay
             self.scrub()
-        elif self._rewrote:  # a page changed: the WAL must not keep the frames of its old text
+        # a page changed: the WAL must not keep the frames of its old text. A store with a scan
+        # thread leaves that to its idle step (F4: no wait on a big store's write path); one
+        # without (a small store) truncates here, through the no-wait `_checkpoint`: busy
+        # leaves `_rewrote` set for the next sync, a release or the exit flush
+        if self._rewrote and not self.scanning() and self._checkpoint("TRUNCATE"):
             self._rewrote = False
-            with contextlib.suppress(sqlite3.Error):  # busy: a reader pins a frame
-                self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
         return changed
+
+    def _checkpoint(self, mode: str) -> bool:
+        """`PRAGMA wal_checkpoint(mode)` on a connection of its own with no busy wait, so it
+        never holds the store's connection or a writer behind a reader. True when it finished;
+        False when a reader pinned a frame or a writer was in (try again later). Never creates
+        the file."""
+        if self.path is None:
+            return True
+        from keepfold.index_ro import _uri
+
+        con = None
+        try:
+            con = sqlite3.connect(_uri(self.path).replace("mode=ro", "mode=rw"), uri=True,
+                                  timeout=0, check_same_thread=False)
+            return con.execute(f"PRAGMA wal_checkpoint({mode})").fetchone()[0] == 0
+        except sqlite3.Error:
+            return False
+        finally:
+            if con is not None:
+                with contextlib.suppress(sqlite3.Error):
+                    con.close()
+
+    def _idle_checkpoint(self) -> None:
+        """The scan thread's idle step: TRUNCATE when a page was rewritten (its old text must
+        not stay in the WAL) or the WAL passed WAL_CAP, else PASSIVE (a try that copies what no
+        reader pins and never waits). A busy TRUNCATE leaves `_rewrote` set: the next step
+        tries again."""
+        if self.path is None or not self.lock.acquire(blocking=False):
+            return  # a busy store is tried at the next step; a release, which holds the lock
+        try:  # through its close, is never met by a connection of this step on the file
+            if self._db is None:
+                return
+            try:
+                big = self.path.with_name(DB_FILE + "-wal").stat().st_size > WAL_CAP
+            except OSError:
+                big = False
+            if self._rewrote or big:
+                was, self._rewrote = self._rewrote, False
+                if not self._checkpoint("TRUNCATE"):
+                    self._rewrote = was
+            else:
+                self._checkpoint("PASSIVE")
+        finally:
+            self.lock.release()
 
     def _prepare_items(self, items, start: int, snap, errors: list[str]
                        ) -> list[tuple[_Prep | None, tuple]]:
@@ -1658,10 +1733,14 @@ def _flush_at_exit() -> None:
     the next process does not wait for a scan. Gives up after 2 s: never holds the exit."""
     for store in list(_REGISTRY.values()):
         if not store._dirty or store.catalog is None or store._db is None:
+            if store._rewrote and store._db is not None:  # F4: the WAL still holds old frames
+                store._checkpoint("TRUNCATE")
             continue
         if store.lock.acquire(timeout=2):
             try:
                 store.sync(store.catalog, paths=())
+                if store._rewrote:
+                    store._checkpoint("TRUNCATE")
             except Exception as e:  # noqa: BLE001  (the stat scan finishes it next time)
                 log.warning("index store: exit flush failed (%s)", type(e).__name__)
             finally:
