@@ -353,6 +353,34 @@ def test_standing_is_cached_on_the_page_generation(tmp_path, monkeypatch):
     assert [g[2] for g in needs.standing(ix, TODAY)] == ["I'm vegan.", "I use a wheelchair."]
 
 
+def test_a_changed_or_dropped_page_updates_its_needs_and_only_it_is_read_again(
+        tmp_path, monkeypatch):
+    pages = {"chat-2026-03-01-a": chat(("2026-03-01", "I'm vegan.")),
+             "chat-2026-03-02-b": chat(("2026-03-02", "I use a wheelchair.")),
+             "chat-2026-03-03-c": chat(("2026-03-03", "Thanks!"))}
+    ix = view(tmp_path, pages)
+    assert [g[2] for g in needs.standing(ix, TODAY)] == ["I'm vegan.", "I use a wheelchair."]
+    read, real = [], needs._page_rows
+    monkeypatch.setattr(needs, "_page_rows", lambda id, *a: read.append(id) or real(id, *a))
+    root = tmp_path / "v"
+    note(root, "resources/chat-2026-03-01-a.md", "title: Chat\nkind: resource\n",
+         chat(("2026-03-01", "I'm allergic to latex.")))
+    (root / "resources" / "chat-2026-03-02-b.md").unlink()
+    ix.refresh()
+    assert [g[2] for g in needs.standing(ix, TODAY)] == ["I'm allergic to latex."]
+    assert read == ["chat-2026-03-01-a"]  # the dropped page is gone, the untouched one is kept
+
+
+def test_a_past_availability_deadline_is_dropped_by_the_date_not_by_the_cache(
+        tmp_path, monkeypatch):
+    ix = view(tmp_path, {"chat-2026-06-01-a": chat(
+        ("2026-06-01", "Nothing can happen before 19th of July, my practicals run until then."))})
+    assert len(needs.standing(ix, "2026-07-07")) == 1
+    monkeypatch.setattr(needs, "need", lambda s: pytest.fail("a day change must not scan"))
+    assert needs.standing(ix, "2026-07-20") == []
+    assert len(needs.standing(ix, "2026-07-07")) == 1  # the rows still hold it
+
+
 def test_a_named_drug_taken_daily_is_a_safety_need():
     assert needs.need("I take metformin daily.") == "safety"
 

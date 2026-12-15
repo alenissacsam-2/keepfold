@@ -378,56 +378,87 @@ def _deadline(sentence: str, said: date) -> date | None:
         return None
 
 
-def _scan(index: Index, today: date) -> list[tuple[str, str, str, str]]:
-    """Every (family, day, page id, sentence) held now, unsorted."""
-    role, hypo, _, me = _guards()
-    out = []
-    for id, n in sorted(index.iter_notes(("resource", "me")), key=lambda kv: kv[0]):
-        body = n["body"]
-        if n["kind"] == "me":
-            rows = [("", ln) for ln in body.splitlines()]
-        elif "**Me:**" in body and page_source(body):
-            heads = [(m.start(), m[1]) for m in _HEAD.finditer(body)]
-            fallback = page_date(id, n["fields"], body)
-            rows = []
-            for m in me.finditer(body):
-                turn = m[1].strip()
-                if role.search(turn) or hypo.search(turn):
-                    continue
-                k = bisect(heads, (m.start(), "~")) - 1
-                rows += [(heads[k][1] if k >= 0 else fallback, s) for s in _SPLIT.split(turn)]
-        else:
-            continue
-        for day, raw in rows:
-            text = _BULLET.match(raw)[1]
-            fam = need(text) if text else None
-            if fam is None:
+def _page_rows(id: str, n, body: str, role, hypo, me) -> list[tuple[str, str, str, str]]:
+    """The (family, day, page id, sentence) rows one page holds, whatever `today` is."""
+    if n["kind"] == "me":
+        rows = [("", ln) for ln in body.splitlines()]
+    elif "**Me:**" in body and page_source(body):
+        heads = [(m.start(), m[1]) for m in _HEAD.finditer(body)]
+        fallback = page_date(id, n["fields"], body)
+        rows = []
+        for m in me.finditer(body):
+            turn = m[1].strip()
+            if role.search(turn) or hypo.search(turn):
                 continue
-            if fam == "availability":
-                ends = _deadline(_norm(text), date.fromisoformat(day) if day else today)
-                if ends and ends < today:
-                    continue
+            k = bisect(heads, (m.start(), "~")) - 1
+            rows += [(heads[k][1] if k >= 0 else fallback, s) for s in _SPLIT.split(turn)]
+    else:
+        return []
+    out = []
+    for day, raw in rows:
+        text = _BULLET.match(raw)[1]
+        if text and (fam := need(text)):
             out.append((fam, day, id, text[:SHOWN_CHARS]))
     return out
+
+
+def _scan(index: Index, held: dict, stop=None) -> list[tuple[str, str, str, str]]:
+    """Every (family, day, page id, sentence) held now, in page id order, whatever `today` is.
+    `held` (page id -> (body identity, rows)) keeps each page's rows: a page whose body did not
+    change is not read again, a page gone from the index drops out. `stop`: a set Event ends it."""
+    role, hypo, _, me = _guards()
+    fresh = {}
+    for id, n in index.iter_notes(("resource", "me")):  # streams: no sorted() over bodies
+        if stop is not None and stop.is_set():
+            from keepfold.cascade import Stopped
+
+            raise Stopped
+        body = n["body"] or ""
+        key = (n["kind"], str(n["fields"].get("date")), hash(body))  # page_date reads these
+        old = held.get(id)
+        fresh[id] = old if old and old[0] == key else (
+            key, _page_rows(id, n, body, role, hypo, me))
+    held.clear()  # shortcut: two folds at once (a read beside the thread) may lose one's pages
+    held.update(fresh)
+    return [r for id in sorted(fresh) for r in fresh[id][1]]
+
+
+def _flags(index: Index):
+    """The needs fold of `index` (cascade.ChatFlags: in the read for a small vault, in a
+    background thread for a big one, serving the last rows meanwhile, [] before the first)."""
+    from keepfold.cascade import ChatFlags
+
+    cf = index.__dict__.get("_needs_flags")
+    if cf is None or cf.index is not index:
+        held = {}
+        cf = index.__dict__["_needs_flags"] = ChatFlags(
+            index, index.vault.root, lambda ix, stop: _scan(ix, held, stop), [],
+            "keepfold-needs-scan")
+        index._store.add_helper(cf)  # a release of the store ends its thread
+    return cf
 
 
 def standing(index: Index, today, cap: int = NEEDS_MAX) -> list[tuple[str, str, str]]:
     """[(day, page id, sentence)] of the user's own standing needs, at most `cap`: by family
     (FAMILIES order), newest day first within one, a sentence once (any case). An old allergy is
     never pushed out by a newer budget line. The day is the chat turn's (the me/ line's: ''). A
-    "not before" date already past is dropped. `today`: an ISO day or a date. Cached on
-    `index.gen`; `index._notes` holds no private, hidden or withheld page."""
+    "not before" date already past is dropped. `today`: an ISO day or a date. The rows per page
+    are kept per index generation (`_scan`); the date and the order are applied after, so a day
+    change needs no new scan. A big vault's first scan runs in a thread: [] until it lands.
+    `index._notes` holds no private, hidden or withheld page."""
     now = date.fromisoformat(str(today)[:10])
-
-    def make():
-        rows = _scan(index, now)
-        rows.sort(key=lambda r: r[1], reverse=True)  # stable: page id order within one day
-        rows.sort(key=lambda r: FAMILIES.index(r[0]))
-        seen, out = set(), []
-        for _fam, day, id, text in rows:
-            if (key := " ".join(text.casefold().split())) not in seen:
-                seen.add(key)
-                out.append((day, id, text))
-        return out
-
-    return index.memo(f"needs:{now}", make)[:cap]
+    rows = []
+    for row in _flags(index).get():
+        if row[0] == "availability":
+            ends = _deadline(_norm(row[3]), date.fromisoformat(row[1]) if row[1] else now)
+            if ends and ends < now:
+                continue
+        rows.append(row)
+    rows.sort(key=lambda r: r[1], reverse=True)  # stable: page id order within one day
+    rows.sort(key=lambda r: FAMILIES.index(r[0]))
+    seen, out = set(), []
+    for _fam, day, id, text in rows:
+        if (key := " ".join(text.casefold().split())) not in seen:
+            seen.add(key)
+            out.append((day, id, text))
+    return out[:cap]
