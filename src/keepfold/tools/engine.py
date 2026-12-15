@@ -54,6 +54,7 @@ RESCAN_S = 1.5
 
 _SEEN_AT: dict[tuple[str, str], float] = {}  # (vault, client) -> monotonic time of its SEEN write
 SCAN_MARK = 3  # how many leading parts of Keepfold._rescan_mark decide that files are rescanned
+# SEEN holds each client's last call, rewritten at most every SEEN_EVERY s
 SEEN, SEEN_EVERY = ".keepfold/clients", 60.0
 SEEN_NAMES, SEEN_KEYS = 64, 1024  # most client files in SEEN; most keys in _SEEN_AT
 _norm_answer = norm_answer  # old name, kept importable

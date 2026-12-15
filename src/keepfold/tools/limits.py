@@ -151,8 +151,8 @@ READ_SIMILAR = 3  # RR-23: meaning-neighbours keepfold_read lists, from head vec
 # RR-21: pages changed or touched in the last LATELY_DAYS, a hint at what the user is up to
 PRIME_LATELY, LATELY_DAYS = 3, 7
 
-# the live chat log (Keepfold._chat_log): a call this long after the last one starts a new chat;
-# a gist's length; SEEN holds each client's last call, rewritten at most every SEEN_EVERY s
+# the live chat log (Engine._chat_log): a call this long after the last one starts a new chat,
+# and the length of a gist
 CHAT_IDLE, GIST_CHARS = 2 * 3600, 300
 
 TOUCH_MAX = 5
