@@ -1465,8 +1465,12 @@ class IndexStore:
             self._import_pending = False
         if self._lost_text:  # a page turned private: its old text must not stay
             self.scrub()
-        # a page changed: the WAL keeps the frames of its old text until the scan thread's idle
-        # step, a release or the exit flush truncates it (`_rewrote`; F4: never on this path)
+        # a page changed: the WAL must not keep the frames of its old text. A store with a scan
+        # thread leaves that to its idle step (F4: no wait on a big store's write path); one
+        # without (a small store) truncates here, through the no-wait `_checkpoint`: busy
+        # leaves `_rewrote` set for the next sync, a release or the exit flush
+        if self._rewrote and not self.scanning() and self._checkpoint("TRUNCATE"):
+            self._rewrote = False
         return changed
 
     def _checkpoint(self, mode: str) -> bool:

@@ -614,16 +614,80 @@ def wal_size(st: IndexStore) -> int:
     return w.stat().st_size if w.exists() else 0
 
 
-def rewritten(mk, n: int = 3):
-    """A synced store whose page `p0` was then changed: `_rewrote` is set, the WAL holds frames."""
+def scanner_on(st: IndexStore, monkeypatch) -> None:
+    """A scan thread that is alive and does nothing, as a big store's has (`release` ends it)."""
+    monkeypatch.setattr(IndexStore, "_scan_loop", lambda self, stop, min_s: stop.wait())
+    st.start_scanner(3600)
+    assert st.scanning()
+
+
+def rewritten(mk, monkeypatch, n: int = 3):
+    """A synced store with a scan thread whose page `p0` was then changed: `_rewrote` is set,
+    the WAL holds frames (a store without one truncates in `sync`)."""
     v, st, cat = mk()
     for i in range(n):
         page(v.root, f"notes/p{i}.md", f"alpha{i} lorem ipsum " * 50, title=f"P{i}")
     st.sync(cat)
     st.release()  # closes clean: the next open starts with an empty WAL
+    scanner_on(st, monkeypatch)
     page(v.root, "notes/p0.md", "changed words here", title="P0b")
     st.sync(cat)
     return v, st, cat
+
+
+def wal_bytes(st: IndexStore) -> bytes:
+    w = st.path.with_name(st.path.name + "-wal")
+    return w.read_bytes() if w.exists() else b""
+
+
+def rewrite_with_token(mk, monkeypatch, scanner: bool):
+    """A page with a unique word, synced, then rewritten without it; the sync's store."""
+    v, st, cat = mk()
+    page(v.root, "notes/t.md", "quokkawombattoken lorem ipsum " * 40, title="T")
+    st.sync(cat)
+    st.release()
+    st.sync(cat)  # opens again, empty WAL
+    if scanner:
+        scanner_on(st, monkeypatch)
+    page(v.root, "notes/t.md", "plain words instead " * 40, title="T2")
+    page(v.root, "notes/t2.md", "quokkawombattoken again", title="U")  # the token is in the WAL
+    st.sync(cat)
+    return v, st, cat
+
+
+def test_a_store_without_a_scan_thread_truncates_a_rewrite_in_sync(mk, monkeypatch):
+    v, st, cat = rewrite_with_token(mk, monkeypatch, scanner=False)
+    assert not st.scanning()
+    assert wal_size(st) == 0 and b"quokkawombattoken" not in wal_bytes(st)
+    assert not st._rewrote  # the no-wait truncate finished
+
+
+def test_a_store_with_a_scan_thread_leaves_it_to_the_idle_step(mk, monkeypatch):
+    v, st, cat = rewrite_with_token(mk, monkeypatch, scanner=True)
+    assert st.scanning() and st._rewrote
+    assert wal_size(st) > 0 and b"quokkawombattoken" in wal_bytes(st)  # not on the write path
+    st._idle_checkpoint()
+    assert wal_size(st) == 0 and b"quokkawombattoken" not in wal_bytes(st)
+
+
+def test_sync_without_a_scan_thread_keeps_the_flag_when_the_truncate_is_busy(mk, monkeypatch):
+    v, st, cat = mk()
+    page(v.root, "notes/t.md", "first words " * 40, title="T")
+    st.sync(cat)
+    pin = sqlite3.connect(st.path)  # a reader pinning a frame
+    try:
+        pin.execute("BEGIN")
+        pin.execute("SELECT count(*) FROM pages").fetchone()
+        page(v.root, "notes/t.md", "second words " * 40, title="T2")
+        t = time.perf_counter()
+        st.sync(cat)
+        assert time.perf_counter() - t < 1.0
+        assert st._rewrote  # busy: tried again at the next sync
+    finally:
+        pin.close()
+    page(v.root, "notes/t.md", "third words " * 40, title="T3")
+    st.sync(cat)
+    assert not st._rewrote and wal_size(st) == 0
 
 
 def test_a_write_during_a_slow_check_does_not_wait(mk, monkeypatch):
@@ -689,8 +753,9 @@ def test_the_check_waits_a_minute_and_runs_once_a_day(mk, monkeypatch):
         st2.release()
 
 
-def test_a_rewrite_leaves_its_frames_in_the_wal_and_a_crash_loses_nothing(mk, tmp_path):
-    v, st, cat = rewritten(mk)
+def test_a_rewrite_leaves_its_frames_in_the_wal_and_a_crash_loses_nothing(mk, monkeypatch,
+                                                                           tmp_path):
+    v, st, cat = rewritten(mk, monkeypatch)
     assert wal_size(st) > 0  # sync did not checkpoint
     crash = tmp_path / "crash"  # what a killed process leaves: the db and its WAL, no -shm
     crash.mkdir()
@@ -706,7 +771,7 @@ def test_a_rewrite_leaves_its_frames_in_the_wal_and_a_crash_loses_nothing(mk, tm
 
 
 def test_the_idle_step_truncates_a_rewrite_or_a_wal_over_the_cap(mk, monkeypatch):
-    v, st, cat = rewritten(mk)
+    v, st, cat = rewritten(mk, monkeypatch)
     assert wal_size(st) > 0
     st._idle_checkpoint()  # a page was rewritten: its old frames go
     assert wal_size(st) == 0 and not st._rewrote
@@ -720,8 +785,8 @@ def test_the_idle_step_truncates_a_rewrite_or_a_wal_over_the_cap(mk, monkeypatch
     assert wal_size(st) == 0
 
 
-def test_a_busy_checkpoint_does_not_wait_and_is_tried_again(mk):
-    v, st, cat = rewritten(mk)
+def test_a_busy_checkpoint_does_not_wait_and_is_tried_again(mk, monkeypatch):
+    v, st, cat = rewritten(mk, monkeypatch)
     pin = sqlite3.connect(st.path)  # a reader pinning a frame
     try:
         pin.execute("BEGIN")
@@ -738,8 +803,8 @@ def test_a_busy_checkpoint_does_not_wait_and_is_tried_again(mk):
     assert not st._rewrote and wal_size(st) == 0
 
 
-def test_the_wal_is_truncated_at_release(mk):
-    v, st, cat = rewritten(mk)
+def test_the_wal_is_truncated_at_release(mk, monkeypatch):
+    v, st, cat = rewritten(mk, monkeypatch)
     assert wal_size(st) > 0
     st.release()
     assert wal_size(st) == 0
