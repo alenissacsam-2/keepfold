@@ -113,11 +113,11 @@ def test_a_recall_is_not_blocked_by_the_chat_fold_of_a_big_vault(root, home, mon
     took = time.perf_counter() - took
     assert took < RECALL_BOUND_S, f"{took:.2f}s"
     assert not any("ask" in h for h in r["hits"])  # the fold is still held: no flag yet
-    assert k._chat._thread.is_alive()
+    assert k._chat_flags_memo._thread.is_alive()
     go.set()
-    k._chat._thread.join(60)  # bounded wait, no sleep loop
+    k._chat_flags_memo._thread.join(60)  # bounded wait, no sleep loop
     r = recall()  # the held fold started on the old generation: this read starts the next
-    k._chat._thread.join(60)
+    k._chat_flags_memo._thread.join(60)
     flagged = {h["id"] for h in recall()["hits"] if "ask" in h}
     assert flagged == {"chat-hotel"}
     k.index._store.release()
