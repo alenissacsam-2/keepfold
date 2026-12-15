@@ -397,7 +397,7 @@ def test_the_bug_report_stays_english_in_a_hindi_ui(vault, hindi, monkeypatch):
     assert i18n.current() == "hi"  # the override ends with the block
 
 
-def test_the_hindi_backup_row_has_no_english_sentence_and_the_doctor_stays_english(vault, monkeypatch):
+def test_the_hindi_backup_row_has_no_english_sentence_and_the_doctor_is_english(vault, monkeypatch):
     """The real hi table: the Backup row's value and next step are Hindi (the commands stay literal
     code in backticks); backup.stale(), which the CLI doctor prints, is unchanged English."""
     import re
@@ -410,6 +410,8 @@ def test_the_hindi_backup_row_has_no_english_sentence_and_the_doctor_stays_engli
         row = status.backup_row(vault)
         for text in (row["value"], row["detail"]):
             assert re.search(r"[\u0900-\u097f]", text), text  # Hindi
-            assert not re.search(r"[A-Za-z]{3,}", re.sub(r"`[^`]*`", "", text)), text  # no English word outside the code
+            outside = re.sub(r"`[^`]*`", "", text)  # the commands stay literal code
+            assert not re.search(r"[A-Za-z]{3,}", outside), text
         assert ("`keepfold backup" in row["detail"])
-        assert backup.stale(vault)[0] == ("never backed up" if age is None else "last backup 15 days ago")
+        want = "never backed up" if age is None else "last backup 15 days ago"
+        assert backup.stale(vault)[0] == want

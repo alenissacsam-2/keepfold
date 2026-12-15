@@ -30,7 +30,7 @@ from keepfold._proc import proxy_env
 from keepfold.app import actions, status, targets
 from keepfold.i18n import t
 
-# The words of MODELS, by model id: models() words each through t() (the key check reads these dicts).
+# The words of MODELS, by model id: models() words each through t() (the key check reads them).
 SIZE_TEXT = {"2b": "about 2 GB", "4b": "about 3 GB", "9b": "about 6 GB"}
 TRADEOFF_TEXT = {"2b": "Fast on any computer; good enough to sort pages into topics.",
                  "4b": "Better one-line summaries.", "9b": "The best answers."}
@@ -155,7 +155,8 @@ def recommend() -> str:
 def models() -> list[dict]:
     """MODELS as Setup shows them: `size` and `tradeoff` in the app's language (the label is
     the model's own name and `bytes` and the tags are data)."""
-    return [{**m, "size": t(SIZE_TEXT[m["id"]]), "tradeoff": t(TRADEOFF_TEXT[m["id"]])} for m in MODELS]
+    return [{**m, "size": t(SIZE_TEXT[m["id"]]), "tradeoff": t(TRADEOFF_TEXT[m["id"]])}
+            for m in MODELS]
 
 
 def hardware_label(label: str) -> str:
