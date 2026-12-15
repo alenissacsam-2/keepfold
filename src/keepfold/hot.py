@@ -795,7 +795,8 @@ class Hot:
                 self.clear()
                 return False
             st = self.load_state(db, keep=False)
-            if st is None:
+            if st is None:  # no live page has a word: nothing to fold the log into
+                self.clear()
                 return False
             ents = db.execute("SELECT word, gen FROM hot WHERE gen < ? ORDER BY gen",
                               (st.gen,)).fetchall()

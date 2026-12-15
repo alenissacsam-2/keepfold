@@ -1798,6 +1798,11 @@ class IndexStore:
                 if not same and self._bad.get(rel) == (mt, sz) and rel not in force:
                     continue
                 todo.append((rel, kind, Path(p), mt, sz, rel in force))
+            # by name within each folder, folders in listing order: NTFS lists names sorted,
+            # ext4 and APFS do not, and the rowids (FTS5's tie order) must not depend on the OS
+            order = dict.fromkeys(t[0].rpartition("/")[0] for t in todo)
+            dirs = {d: i for i, d in enumerate(order)}
+            todo.sort(key=lambda t: (dirs[t[0].rpartition("/")[0]], t[0]))
         else:
             for path in sorted(wanted):
                 if (rk := self._rel_kind(path)) is None:

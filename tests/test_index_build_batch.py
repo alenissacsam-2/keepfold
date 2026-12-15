@@ -73,6 +73,20 @@ def test_build_tables_equal_the_base_build(tmp_path):
         st.release()
 
 
+def test_the_build_does_not_follow_the_folder_listing_order(tmp_path, monkeypatch):
+    """NTFS lists names sorted, ext4 does not: a listing in reverse builds the same tables
+    (rowids are FTS5's tie order; CI 49591393457 ubuntu)."""
+    listed = Vault.note_entries
+    monkeypatch.setattr(Vault, "note_entries", lambda self, kind: iter(
+        sorted(listed(self, kind), key=lambda e: e.name, reverse=True)))
+    make_vault(tmp_path / "v", 60)
+    st = build(tmp_path / "v", hot=True)
+    try:
+        assert digest(st) == BASE_DIGEST
+    finally:
+        st.release()
+
+
 def test_batched_build_equals_page_by_page(tmp_path, monkeypatch):
     make_vault(tmp_path / "a", 2500)
     make_vault(tmp_path / "b", 2500)

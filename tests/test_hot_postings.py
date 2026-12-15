@@ -486,6 +486,21 @@ def test_a_log_far_past_recent_max_drops_the_tables_instead(env, monkeypatch):
     same_as_fts5(e, "common", False)
 
 
+def test_a_store_left_with_no_text_still_empties_the_log(env):
+    """Every page forgotten: no state to fold the log into, so the tables go (CI 49591393457
+    ubuntu, a Hypothesis case: three empty pages, `alpha` warm, all three forgotten)."""
+    e = env({"p000": ("T", "alpha common"), "p001": ("", ""), "p002": ("T", "common")})
+    e.warm("alpha*")
+    for i in ("p000", "p001", "p002"):
+        e.drop(i)
+        e.sync()
+    e.hot.compact()
+    with e.store.lock:
+        assert e.store.db.execute("SELECT count(*) FROM hot_chg").fetchone()[0] == 0
+    assert not e.hot.compact_due()
+    same_as_fts5(e, "alpha", False)
+
+
 def test_the_cap_drops_the_least_recently_used_entry(env, monkeypatch):
     e = env(synthetic())
     e.warm("common*", "alpha*", "beta*")
