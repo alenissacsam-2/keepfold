@@ -556,8 +556,12 @@ class IndexStore:
                 if row and time.time() - float(row[0]) < CHECK_EVERY_S:
                     return
                 bad = self._run_check(con)
-                if not bad and self.lock.acquire(blocking=False):
-                    try:  # a stamp that finds the lock busy is skipped: the next start checks
+                # The stamp waits for the lock (the opener may still hold it: a slow box ran the
+                # check twice a day); short waits, so a release holding the lock ends us at once.
+                while not bad and not stop.is_set():
+                    if not self.lock.acquire(timeout=0.1):
+                        continue
+                    try:
                         if self._db is not None and not stop.is_set():
                             with self._tx():
                                 self._set_meta("checked", str(int(time.time())))
@@ -565,6 +569,7 @@ class IndexStore:
                         pass
                     finally:
                         self.lock.release()
+                    break
             except (sqlite3.Error, ValueError) as e:  # busy or interrupted: no verdict
                 bad = isinstance(e, sqlite3.Error) and _corrupt(e)
             finally:

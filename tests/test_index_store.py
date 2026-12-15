@@ -586,12 +586,12 @@ def test_a_cut_off_build_resumes(tmp_path, mk, monkeypatch):
 
 
 def test_a_failed_background_check_quarantines_at_the_next_sync(mk, monkeypatch):
-    monkeypatch.setattr(index_store, "CHECK_DELAY_S", 0)
     v, st, cat = mk()
     for i in range(300):
         page(v.root, f"notes/n{i}.md", f"word{i} lorem ipsum " * 200, title=f"T{i}", id=f"n{i}")
     st.sync(cat)
-    st.release()
+    st.release()  # before the default delay: this store never checked, so no stamp
+    monkeypatch.setattr(index_store, "CHECK_DELAY_S", 0)
     with open(st.path, "r+b") as f:  # a page in the middle of the file: only quick_check sees it
         f.seek(4096 * (st.path.stat().st_size // 4096 // 2))
         f.write(os.urandom(4096))
@@ -749,6 +749,42 @@ def test_the_check_waits_a_minute_and_runs_once_a_day(mk, monkeypatch):
         st2.db  # noqa: B018
         st2._check_thread.join(10)
         assert calls == [1, 1]
+    finally:
+        st2.release()
+
+
+def test_a_check_that_finds_the_lock_held_stamps_once_it_is_free(mk, monkeypatch):
+    """CI 49555871456 (ubuntu): the check ended while the opener still held the lock, skipped
+    its stamp, and a second store the same day checked again. The stamp now waits for the lock,
+    and a release that holds it still ends the waiting check at once."""
+    v, st, cat = mk()
+    page(v.root, "notes/a.md", "apples", title="A")
+    st.sync(cat)
+    st.release()
+    ran = threading.Event()
+    monkeypatch.setattr(IndexStore, "_run_check", lambda self, con: ran.set() or False)
+    monkeypatch.setattr(index_store, "CHECK_DELAY_S", 0)
+    with st.lock:  # the opener's hold, made long
+        st.db  # noqa: B018
+        assert ran.wait(10)
+        st._check_thread.join(0.3)
+        assert st._check_thread.is_alive()  # waiting for the lock, not given up
+    st._check_thread.join(10)
+    assert not st._check_thread.is_alive()
+    assert st.db.execute("SELECT v FROM meta WHERE k = 'checked'").fetchone() is not None
+    with st.lock:
+        st.db.execute("DELETE FROM meta WHERE k = 'checked'")
+    st.release()
+    ran.clear()
+    st2 = IndexStore(v)  # a new process: the check is due again
+    try:
+        with st2.lock:  # a release while the check waits for the lock
+            st2.db  # noqa: B018
+            assert ran.wait(10)
+            t = time.perf_counter()
+            st2.release()
+            assert time.perf_counter() - t < 1.0
+        assert st2.db.execute("SELECT v FROM meta WHERE k = 'checked'").fetchone() is None
     finally:
         st2.release()
 
