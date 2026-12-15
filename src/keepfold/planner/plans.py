@@ -1,8 +1,13 @@
-"""Plans: the track notes, their next steps and their real deadlines."""
+"""Plans: the track notes, their next undone steps and their real deadlines.
+
+A plan is a checklist in a note's own order with no dates, so switching subjects only pauses
+it and nothing is ever "behind". Real dates belong to assessments and to a track's `deadline`.
+"""
 
 from __future__ import annotations
 
 import re
+from contextlib import suppress
 from datetime import date
 
 from keepfold import levels
@@ -11,6 +16,7 @@ from keepfold.planner.visibility import hidden
 from keepfold.vault import CHECKED_RE, UNCHECKED_RE, VaultError, is_private, read_notes
 
 _LINK_RE = re.compile(r"^\[\[([^\]|#^]+)(?:[|#^][^\]]*)?\]\]\s*")  # cut as index._target
+DEADLINE_FIELDS = ("deadline", "placement_date")  # a track's real date, first one set wins
 
 
 def _subject(catalog, id: str | None, pcs: dict | None = None) -> str | None:
@@ -46,38 +52,15 @@ def plans(
     solved = {n.id for n in read_notes(vault, "problem") if n.fields.get("status") == "solved"}
     out = []
     for track in vault.iter_notes("track"):
-        if is_private(track) or track.id in private or ended(track):  # D1: its lines too
+        if is_private(track) or track.id in private or ended(track):
             continue
-        steps, seen, done = [], set(), 0
-        for line in track.body.splitlines():
-            done += bool(CHECKED_RE.match(line))
-            if not UNCHECKED_RE.match(line):
-                continue
-            text = UNCHECKED_RE.sub("", line, count=1).strip()
-            m = _LINK_RE.match(text)
-            id = m.group(1).strip() if m else None
-            if (id or text) in seen or id in solved or id in private:
-                continue  # SPEC §5: never propose a solved problem
-            seen.add(id or text)
-            steps.append({"id": id, "title": (text[m.end() :].strip() if m else text) or id})
+        steps, done = _plan_steps(track.body, solved, private)
         links = link_targets(track.body)
-        subject, name = None, track.fields.get("subject")
-        if isinstance(name, str) and name.strip():
-            try:
-                subject = _subject(
-                    catalog,
-                    catalog.resolve(name.strip().rpartition(":")[2], ("domain", "area", "concept")),
-                )
-            except VaultError:
-                pass
-        if subject is None:
-            subs = [s for t in links if (s := _subject(catalog, t, pcs)) in catalog.entries]
-            subject = max(dict.fromkeys(subs), key=subs.count) if subs else track.id
         out.append(
             {
                 "id": track.id,
                 "title": str(track.fields.get("title") or track.id),
-                "subject": subject,
+                "subject": _plan_subject(catalog, track, links, pcs),
                 "steps": steps,
                 "done": done,
                 "links": links,
@@ -86,12 +69,50 @@ def plans(
     return out
 
 
+def _plan_steps(body: str, solved: set[str], private: set[str]) -> tuple[list[dict], int]:
+    """A track body's unchecked steps and its count of checked ones."""
+    steps, seen, done = [], set(), 0
+    for line in body.splitlines():
+        done += bool(CHECKED_RE.match(line))
+        step = _unchecked_step(line, seen, solved, private)
+        if step:
+            steps.append(step)
+    return steps, done
+
+
+def _unchecked_step(line: str, seen: set, solved: set[str], private: set[str]) -> dict | None:
+    """One checklist line as a step {id, title}, or None: not an unchecked item, a repeat of one
+    already `seen`, a solved problem (never proposed again) or a private id."""
+    if not UNCHECKED_RE.match(line):
+        return None
+    text = UNCHECKED_RE.sub("", line, count=1).strip()
+    link = _LINK_RE.match(text)
+    step_id = link.group(1).strip() if link else None
+    if (step_id or text) in seen or step_id in solved or step_id in private:
+        return None
+    seen.add(step_id or text)
+    return {"id": step_id, "title": (text[link.end() :].strip() if link else text) or step_id}
+
+
+def _plan_subject(catalog, track, links: list[str], pcs: dict) -> str:
+    """The track's `subject` field as a domain, else the domain most of its links fall in,
+    else the track id."""
+    subject, name = None, track.fields.get("subject")
+    if isinstance(name, str) and name.strip():
+        with suppress(VaultError):  # an unknown name falls back to the links below
+            subject = _subject(
+                catalog,
+                catalog.resolve(name.strip().rpartition(":")[2], ("domain", "area", "concept")),
+            )
+    if subject is not None:
+        return subject
+    subjects = [s for t in links if (s := _subject(catalog, t, pcs)) in catalog.entries]
+    return max(dict.fromkeys(subjects), key=subjects.count) if subjects else track.id
+
+
 def ended(track) -> bool:
     """A plan its owner finished or dropped (`status: done|dropped`): kept, never shown."""
     return track.fields.get("status") in ("done", "dropped")
-
-
-DEADLINE_FIELDS = ("deadline", "placement_date")  # a track's real date, first one set wins
 
 
 def _deadline(track) -> date | None:

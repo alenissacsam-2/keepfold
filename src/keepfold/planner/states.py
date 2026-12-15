@@ -1,4 +1,9 @@
-"""Concept states for planning: current states, due and ready, taught-not-checked, questions."""
+"""Concept states for planning: the cached current states, due and ready, taught-not-checked,
+and the questions a concept was last asked.
+
+The states themselves are folded by `levels`; this module adds the exam-aware replay as of a
+day, and the small rules several views share (what counts as due, ready or freshly taught).
+"""
 
 from __future__ import annotations
 
@@ -12,17 +17,16 @@ from keepfold.planner.assessments import exam_concepts
 from keepfold.planner.visibility import hidden
 
 UNCHECKED_DAYS = 7  # a concept leaves the "Taught, not yet checked" lane after this many days
-
 STUDY_KINDS = ("ask", "grade", "taught")  # plus `log` events with an evidence payload kind
 
 
 def _studied(ev: dict) -> bool:
     """Learning evidence, not an always-on ledger line (touch, need, access, journal...)."""
-    p = ev.get("payload")
+    payload = ev.get("payload")
     return ev.get("kind") in STUDY_KINDS or (
         ev.get("kind") == "log"
-        and isinstance(p, dict)
-        and p.get("kind") in levels.EVIDENCE_LOG_KINDS
+        and isinstance(payload, dict)
+        and payload.get("kind") in levels.EVIDENCE_LOG_KINDS
     )
 
 
@@ -38,12 +42,12 @@ def current_states(
 ) -> tuple[dict[str, ConceptState], dict]:
     """The one "current states" path: levels.replay with exam-aware retention as of `today`.
 
-    `keep` = (gen, ttl_s), for the server's every-call refresh (R71 B8: the fold's own stat
-    walks over the event files and the copy of every state cost 35 ms of every call at 20k
-    pages): while `gen` (the caller's cue that something this process wrote moved: its vault
-    writes and appended events) and `today` are the same and `ttl_s` has not passed, the last
-    answer is returned as it is. An edit made outside this process shows after `ttl_s`, as an
-    outside edit of a page does (RESCAN_S). The kept answer is shared: read it, never change it.
+    `keep` = (gen, ttl_s), for the server's every-call refresh (the fold's own stat walks over
+    the event files and the copy of every state cost 35 ms of every call at 20k pages): while
+    `gen` (the caller's cue that something this process wrote moved: its vault writes and
+    appended events) and `today` are the same and `ttl_s` has not passed, the last answer is
+    returned as it is. An edit made outside this process shows after `ttl_s`, as an outside
+    edit of a page does (RESCAN_S). The kept answer is shared: read it, never change it.
     With `events` nothing is kept (the caller's events are the input)."""
     if keep is not None and events is None:
         gen, ttl = keep
@@ -66,13 +70,13 @@ def fresh_unchecked(states, day: date | str) -> list[str]:
     planner lane, the start card and the session end card."""
     day = date.fromisoformat(day) if isinstance(day, str) else day
 
-    def fresh(st):
-        t = getattr(st, "last_taught_day", None)
-        return getattr(st, "unchecked", False) and (
-            t is None or (day - date.fromisoformat(t)).days <= UNCHECKED_DAYS
+    def fresh(state):
+        taught = getattr(state, "last_taught_day", None)
+        return getattr(state, "unchecked", False) and (
+            taught is None or (day - date.fromisoformat(taught)).days <= UNCHECKED_DAYS
         )
 
-    ids = sorted(c for c, st in states.items() if fresh(st))
+    ids = sorted(c for c, state in states.items() if fresh(state))
     # stable sort: equal days keep id order
     return sorted(
         ids, key=lambda c: getattr(states[c], "last_taught_day", None) or "", reverse=True
@@ -81,14 +85,14 @@ def fresh_unchecked(states, day: date | str) -> list[str]:
 
 def last_questions(vault, events: list[dict] | None = None) -> dict[str, str]:
     """concept -> the last question asked on it (ask or grade events), raw untrusted text:
-    Today.md's offline cue (ideas-r2 #13). The caller escapes it."""
+    Today.md's offline cue. The caller escapes it."""
     if events is None:  # the log's resumable fold (foldcache) carries it
         return levels.last_questions(vault)
     out: dict[str, str] = {}
     for it in levels._items(events, levels.problem_concepts(vault)):  # ts order: last wins
-        q = it.ev.get("question")
-        if it.concept and isinstance(q, str) and q.strip():
-            out[it.concept] = q
+        question = it.ev.get("question")
+        if it.concept and isinstance(question, str) and question.strip():
+            out[it.concept] = question
     return out
 
 
@@ -112,18 +116,19 @@ def next_question(
         rows = [r for r in rows if r[2] not in hide]
     if not rows:
         return None
-    plain, due, c = min(rows)
+    no_miss, due, c = min(rows)
     return {
         "id": c,
         "title": catalog.entries[c].title,
         "question": asked[c],
         "why": f"confident miss on {states[c].confident_miss}"
-        if not plain
+        if not no_miss
         else "overdue" + (f" since {due}" if due else ""),
     }
 
 
 def leech_why(st) -> str:
+    """The line on a concept forgotten again and again: rewrite its note, do not drill it."""
     return (
         f"A topic you keep forgetting: forgotten {st.lapses} times after you learned it. "
         "Simplify or split its note."

@@ -1,4 +1,9 @@
-"""Practice: the cold sweep, time budgets and mock papers."""
+"""Practice: the cold sweep, time budgets and mock papers.
+
+`sweep` is a short re-check of what the vault only knows from imports or what is long overdue;
+`estimate`, `fit` and `check_minutes` hold a plan to a time budget; `mock_paper` picks the
+questions of a practice paper. All of them read notes and events and return plain items.
+"""
 
 from __future__ import annotations
 
@@ -6,15 +11,14 @@ from datetime import date, datetime
 
 from keepfold import levels
 from keepfold.events import EventLog, local_day
-from keepfold.planner.assessments import _upcoming, _weights, assessments
+from keepfold.planner.assessments import _upcoming, _weights, assessments, days_phrase
 from keepfold.planner.states import is_due
 from keepfold.planner.visibility import hidden
 from keepfold.vault import invalid, is_private, read_notes
 
 SWEEP_CAP = 10
-
-# minutes per plan item: ESTIMATES, not measurements (council item 7 guessed recall ~1,
-# application ~5, problem ~15). warmup is one recall question; asked and refresh are a recall
+# minutes per plan item: ESTIMATES, not measurements (an early guess: recall ~1, application ~5,
+# problem ~15). warmup is one recall question; asked and refresh are a recall
 # question plus grading; unchecked and confident_miss are an application check that may re-teach
 # a gap; track items are mostly problems; new means teaching a concept, then checking it.
 # `problem` and `question` are mock-paper items with and without a problem anchor.
@@ -35,6 +39,9 @@ PAPER_MINUTES, PAPER_PRESETS = 45, (15, 30, 45)  # the owner has not picked the 
 UNKNOWN_DATE = "2026-10-01"  # the removed importer's placeholder day for undated rows
 
 
+# ---- the cold sweep -----------------------------------------------------------------------
+
+
 def sweep(
     vault,
     catalog,
@@ -43,7 +50,7 @@ def sweep(
     now: datetime,
     events: list[dict] | None = None,
 ) -> list[dict]:
-    """A cold re-check of up to SWEEP_CAP concepts (ideas-r2 #3), as plan items.
+    """A cold re-check of up to SWEEP_CAP concepts, as plan items.
 
     First the concepts whose only grade evidence is imported: every graded item (grade,
     self_report, solved problem_status) on them has `source: imported` or the UNKNOWN_DATE day.
@@ -55,48 +62,63 @@ def sweep(
     events = list(EventLog(vault).iter_events()) if events is None else list(events)
     private = hidden(vault, catalog)
     concepts = {c for c, e in catalog.entries.items() if e.kind == "concept" and c not in private}
-    real: dict[str, bool] = {}  # graded concept -> has evidence that is not imported
-    for it in levels._items(events, levels.problem_concepts(vault)):
-        if it.verdict is not None and it.concept in concepts:
-            real[it.concept] = real.get(it.concept, False) or (
-                it.ev.get("source") != "imported" and it.ev.get("day") != UNKNOWN_DATE
-            )
-    weight: dict[str, float] = {}
-    for a in assessments(vault):
-        for c, w in _weights(catalog, a["tests"]).items():
-            weight[c] = max(weight.get(c, 0.0), w)
-
-    def r(c):
-        x = getattr(states.get(c), "retrievability", None)
-        return 0.0 if x is None else x
-
+    real = _has_real_evidence(vault, events, concepts)
+    weight = _placement_weights(vault, catalog)
     imported = sorted(
-        (c for c, has in real.items() if not has), key=lambda c: (-weight.get(c, 0.0), r(c), c)
+        (c for c, has in real.items() if not has),
+        key=lambda c: (-weight.get(c, 0.0), _retrievability(states, c), c),
     )
     overdue = sorted(
         (c for c in concepts if real.get(c) and is_due(states.get(c), day)),
         key=lambda c: (-weight.get(c, 0.0), str(states[c].next_due or ""), c),
     )
-    out = []
-    for c in _interleave(catalog, (imported + overdue)[:SWEEP_CAP]):
-        st = states.get(c)
-        why = (
-            "Only imported evidence"
-            if c in imported
-            else f"due {st.next_due}"
-            if st.next_due
-            else "Needs refresh"
-        )
-        out.append(
-            {
-                "kind": "sweep",
-                "id": c,
-                "title": catalog.entries[c].title,
-                "state": st.state if st else "not_started",
-                "why": why,
-            }
-        )
-    return out
+    picked = _interleave(catalog, (imported + overdue)[:SWEEP_CAP])
+    return [_sweep_item(c, catalog, states, only_imported=c in imported) for c in picked]
+
+
+def _has_real_evidence(vault, events: list[dict], concepts: set[str]) -> dict[str, bool]:
+    """Graded concept -> whether any of its evidence is not imported."""
+    real: dict[str, bool] = {}
+    for it in levels._items(events, levels.problem_concepts(vault)):
+        if it.verdict is not None and it.concept in concepts:
+            real[it.concept] = real.get(it.concept, False) or (
+                it.ev.get("source") != "imported" and it.ev.get("day") != UNKNOWN_DATE
+            )
+    return real
+
+
+def _placement_weights(vault, catalog) -> dict[str, float]:
+    """Concept -> the highest `tests` weight any assessment gives it."""
+    weight: dict[str, float] = {}
+    for a in assessments(vault):
+        for c, w in _weights(catalog, a["tests"]).items():
+            weight[c] = max(weight.get(c, 0.0), w)
+    return weight
+
+
+def _retrievability(states, concept: str) -> float:
+    """A concept's recall now, 0 when it has none."""
+    recall = getattr(states.get(concept), "retrievability", None)
+    return 0.0 if recall is None else recall
+
+
+def _sweep_item(concept: str, catalog, states, *, only_imported: bool) -> dict:
+    """One sweep plan item."""
+    st = states.get(concept)
+    why = (
+        "Only imported evidence"
+        if only_imported
+        else f"due {st.next_due}"
+        if st.next_due
+        else "Needs refresh"
+    )
+    return {
+        "kind": "sweep",
+        "id": concept,
+        "title": catalog.entries[concept].title,
+        "state": st.state if st else "not_started",
+        "why": why,
+    }
 
 
 def _interleave(catalog, ids: list[str]) -> list[str]:
@@ -114,6 +136,9 @@ def _interleave(catalog, ids: list[str]) -> list[str]:
         out.append(left.pop(n))
         last = catalog.entries[out[-1]].domain
     return out
+
+
+# ---- time budgets -------------------------------------------------------------------------
 
 
 def check_minutes(minutes, presets: tuple[int, ...] | None = None) -> int | None:
@@ -153,7 +178,11 @@ def fit(items: list[dict], minutes: int) -> list[dict]:
 
 
 def budget_note(items: list[dict], minutes: int) -> str:
+    """The one-line "about N of M min" note under a fitted plan."""
     return f"about {estimate(items)} of {minutes} min (estimate)"
+
+
+# ---- mock papers --------------------------------------------------------------------------
 
 
 def mock_paper(
@@ -168,67 +197,112 @@ def mock_paper(
     (unsolved first, each used once; the item is then a problem), else a resource covering it,
     else None. Private and hidden concepts never appear.
     """
-    from keepfold.index import _edge_targets  # index imports planner
-
     day = date.fromisoformat(local_day(now))
     private = hidden(vault, catalog)
-    target, weight = None, {}
+    target, weight = _paper_target(vault, catalog, states, private, day)
+
+    def recall(c):
+        return levels.recall_at(states.get(c), now)
+
+    ranked = sorted(
+        weight,
+        key=lambda c: (-weight[c] * (1 - recall(c) + _has_open_mistake(states, c)), recall(c), c),
+    )
+    problems = _problem_anchors(vault, private)
+    resources = _resource_anchors(vault)
+    exam = (
+        f"{target['company'] or target['id']} test {days_phrase(target['days'])}"
+        if target
+        else None
+    )
+    items, used = [], set()
+    for c in ranked:
+        problem = next((p for _, p in sorted(problems.get(c, [])) if p not in used), None)
+        used.add(problem)
+        items.append(
+            _paper_item(
+                c,
+                catalog=catalog,
+                states=states,
+                recall=recall(c),
+                weight=weight[c],
+                exam=exam,
+                anchor=problem,
+                fallback_anchor=resources.get(c),
+            )
+        )
+    kept = {i["id"]: i for i in fit(items, minutes)}
+    return [kept[c] for c in _interleave(catalog, list(kept))]
+
+
+def _has_open_mistake(states, concept: str) -> bool:
+    return bool(getattr(states.get(concept), "open_mistakes", None))
+
+
+def _paper_target(vault, catalog, states, private: set[str], day: date) -> tuple[dict | None, dict]:
+    """(the soonest pending non-private assessment with weights, concept -> weight); with no
+    such assessment, no target and every concept with a state at weight 1."""
+    weight: dict = {}
     for a in _upcoming(vault, day):
         weight = {
             c: w for c, w in _weights(catalog, a["tests"]).items() if c not in private and w > 0
         }
         if not a["private"] and weight:
-            target = a
-            break
-    if target is None:
-        weight = {
-            c: 1.0
-            for c, e in catalog.entries.items()
-            if e.kind == "concept" and c in states and c not in private
-        }
+            return a, weight
+    return None, {
+        c: 1.0
+        for c, e in catalog.entries.items()
+        if e.kind == "concept" and c in states and c not in private
+    }
 
-    def recall(c):
-        return levels.recall_at(states.get(c), now)
 
-    def open_m(c):
-        return bool(getattr(states.get(c), "open_mistakes", None))
-
-    ranked = sorted(weight, key=lambda c: (-weight[c] * (1 - recall(c) + open_m(c)), recall(c), c))
+def _problem_anchors(vault, private: set[str]) -> dict[str, list[tuple[bool, str]]]:
+    """Concept -> [(solved, problem id)] of the non-private problems on it."""
     problems: dict[str, list[tuple[bool, str]]] = {}
     pcs = levels.problem_concepts(vault)
     for n in read_notes(vault, "problem"):
         if n.id not in private and not is_private(n):
             for c in pcs.get(n.id, []):
                 problems.setdefault(c, []).append((n.fields.get("status") == "solved", n.id))
+    return problems
+
+
+def _resource_anchors(vault) -> dict[str, str]:
+    """Concept -> the first (by id) non-private resource that covers it."""
+    from keepfold.index import _edge_targets  # index imports planner
+
     resources: dict[str, str] = {}
     for n in read_notes(vault, "resource"):
         if not is_private(n):
             for c in _edge_targets(n.fields.get("covers") or []):
                 resources[c] = min(resources.get(c, n.id), n.id)
-    if target:
-        n = target["days"]
-        when = "today" if n == 0 else "tomorrow" if n == 1 else f"in {n} days"
-        exam = f"{target['company'] or target['id']} test {when}"
-    items, used = [], set()
-    for c in ranked:
-        prob = next((p for _, p in sorted(problems.get(c, [])) if p not in used), None)
-        used.add(prob)
-        st = states.get(c)
-        why = (
-            ([f"{exam} (weight {weight[c]:g})"] if target else [])
-            + (["open mistake"] if open_m(c) else [])
-            + [f"recall {recall(c):.0%}" if getattr(st, "last_review", None) else "not yet checked"]
-        )
-        items.append(
-            {
-                "kind": "paper",
-                "id": c,
-                "title": catalog.entries[c].title,
-                "state": st.state if st else "not_started",
-                "why": " · ".join(why),
-                "anchor": prob or resources.get(c),
-                "minutes": MINUTES["problem" if prob else "question"],
-            }
-        )
-    kept = {i["id"]: i for i in fit(items, minutes)}
-    return [kept[c] for c in _interleave(catalog, list(kept))]
+    return resources
+
+
+def _paper_item(
+    concept: str,
+    *,
+    catalog,
+    states,
+    recall: float,
+    weight: float,
+    exam: str | None,
+    anchor: str | None,
+    fallback_anchor: str | None,
+) -> dict:
+    """One mock-paper question; a problem anchor makes it a (longer) problem item."""
+    st = states.get(concept)
+    why = (
+        ([f"{exam} (weight {weight:g})"] if exam else [])
+        + (["open mistake"] if _has_open_mistake(states, concept) else [])
+        + [f"recall {recall:.0%}" if getattr(st, "last_review", None) else "not yet checked"]
+    )
+    return {
+        "kind": "paper",
+        "id": concept,
+        "title": catalog.entries[concept].title,
+        "state": st.state if st else "not_started",
+        "why": " · ".join(why),
+        "anchor": anchor or fallback_anchor,
+        "minutes": MINUTES["problem" if anchor else "question"],
+    }

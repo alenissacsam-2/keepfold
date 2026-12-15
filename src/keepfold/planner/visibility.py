@@ -1,4 +1,8 @@
-"""Which pages generated views must not show: private subjects and what hangs under them."""
+"""Which pages generated views must not show: private subjects and what hangs under them.
+
+Every view that reaches an AI app or a snapshot (Today, the week summary, the dashboard) asks
+`hidden` for the ids to leave out, so the rule is written once.
+"""
 
 from __future__ import annotations
 
@@ -10,9 +14,9 @@ def hidden(vault, catalog, private: set[str] | None = None, mistakes=None, snap=
     """Ids generated views must not show: private domains, areas and concepts, and every
     catalog entry under a private domain or area (as the dashboard hides them). `private`, the
     flagged domain/area/concept ids, saves the vault walk when the caller already has them.
-    Also every mistake note that is private or about a hidden concept (OQ-22: a mistake is a
-    study item, `access.audience_of_study`); `mistakes`, those notes (the index's), saves that
-    walk too. `snap`: index.snapshot_lookup's, for the walks of a cold process."""
+    Also every mistake note that is private or about a hidden concept (a mistake is a study
+    item, `access.audience_of_study`); `mistakes`, those notes (the index's), saves that walk
+    too. `snap`: index.snapshot_lookup's, for the walks of a cold process."""
     share = levels.shared()  # a rebuild asks for the same ids again and again (levels.sharing)
     if share is None or private is not None or mistakes is not None or snap is not None:
         return _hidden(vault, catalog, private, mistakes, snap)
@@ -23,6 +27,7 @@ def hidden(vault, catalog, private: set[str] | None = None, mistakes=None, snap=
 
 
 def _hidden(vault, catalog, private=None, mistakes=None, snap=None) -> set[str]:
+    """`hidden` without the shared cache."""
     from keepfold import access
     from keepfold.index import _edge_targets  # index imports planner
 
@@ -49,5 +54,5 @@ def _hidden(vault, catalog, private=None, mistakes=None, snap=None) -> set[str]:
 
 def hidden_mistakes(mistakes: dict, hide: set[str]) -> set[str]:
     """The folded mistakes (levels.fold) a view must not name: hidden ones (`hidden`) and any
-    graded under a hidden concept, even with no note linking it (OQ-22)."""
+    graded under a hidden concept, even with no note linking it."""
     return {m.id for m in mistakes.values() if m.id in hide or any(c in hide for c in m.concepts)}
