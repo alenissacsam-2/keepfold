@@ -166,7 +166,8 @@ def place(hits: list[dict], words: set[str], og: Callable[[str], str], outside: 
     def line_of(i: str) -> str | None:
         if i not in lines:
             n = note(i)
-            lines[i] = own_line({"id": i, **n}, og(i), words, ai_lines) if n else None
+            lines[i] = (own_line({"id": i, **n, "body": n["body"]},  # **n skips a lazy row's body
+                                 og(i), words, ai_lines) if n else None)
         return lines[i]
 
     def newest(i: str) -> tuple[str, float, str]:
