@@ -167,7 +167,6 @@ allow_indirect_imports = true
 forbidden_modules = [
     "keepfold.cli",
     "keepfold.mcp_server",
-    "keepfold.mcp_tools",
     "keepfold.app",
     "keepfold.__main__",
     "keepfold.agent_eval",
@@ -183,8 +182,6 @@ ignore_imports = [
     "keepfold.cli -> keepfold.**",
     "keepfold.app.** -> keepfold.**",
     "keepfold.mcp_server -> keepfold.**",
-    "keepfold.mcp_tools -> keepfold.**",
-    "keepfold.mcp_tools.** -> keepfold.**",
     "keepfold.__main__ -> keepfold.**",
     "keepfold.agent_eval -> keepfold.**",
     "keepfold.agent_text -> keepfold.**",
@@ -193,6 +190,9 @@ ignore_imports = [
     "keepfold.brain_mcp -> keepfold.**",
     "keepfold.mcp_proxy -> keepfold.**",
     # the breaks that exist today, to be moved out of the interfaces and deleted from here
+    # the tool mixins still import their constants from mcp_server (until L5b)
+    "keepfold.tools -> keepfold.mcp_server",
+    "keepfold.tools.** -> keepfold.mcp_server",
     "keepfold.brain_host -> keepfold.brain_mcp",
     "keepfold.chats -> keepfold.brain_mcp",
     "keepfold.correct -> keepfold.mcp_server",

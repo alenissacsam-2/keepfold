@@ -25,7 +25,7 @@ from keepfold.mcp_server import (
     Keepfold,
     build_server,
 )
-from keepfold.mcp_tools.write import FIVE, five_next, five_text, route
+from keepfold.tools.write import FIVE, five_next, five_text, route
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")

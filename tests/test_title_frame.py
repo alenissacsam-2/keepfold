@@ -158,7 +158,7 @@ def test_log_echo_frames_an_instruction_title(root):
 
 def test_resurface_and_plan_rows_frame_an_instruction_title(root, monkeypatch):
     from keepfold import loops
-    from keepfold.mcp_tools.study import _titled
+    from keepfold.tools.study import _titled
 
     c = Keepfold(Vault(root))
     monkeypatch.setattr(

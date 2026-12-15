@@ -238,7 +238,7 @@ def test_build_server_sets_the_flag(v):
 
 
 def test_five_profile_write_op_create_routes_to_the_same_save(v):
-    from keepfold.mcp_tools.write import route
+    from keepfold.tools.write import route
 
     c = app(v, "chatgpt")
     tool, args = route(

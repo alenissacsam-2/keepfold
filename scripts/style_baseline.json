@@ -1236,58 +1236,6 @@
    "private_ids": 73,
    "returns": 4
   },
-  "src/keepfold/mcp_tools/add.py": {
-   "cognitive": 5,
-   "cyclomatic": 4,
-   "long_functions": 2,
-   "positional_args": 2,
-   "private_ids": 10
-  },
-  "src/keepfold/mcp_tools/log.py": {
-   "cognitive": 6,
-   "cyclomatic": 2,
-   "long_functions": 3,
-   "private_ids": 11
-  },
-  "src/keepfold/mcp_tools/patch.py": {
-   "cognitive": 2,
-   "cyclomatic": 2,
-   "long_functions": 2,
-   "positional_args": 5,
-   "private_ids": 27,
-   "returns": 1
-  },
-  "src/keepfold/mcp_tools/prime.py": {
-   "cognitive": 7,
-   "cyclomatic": 3,
-   "long_functions": 3,
-   "private_ids": 14
-  },
-  "src/keepfold/mcp_tools/read.py": {
-   "cognitive": 9,
-   "cyclomatic": 3,
-   "long_functions": 5,
-   "long_module": 1,
-   "positional_args": 5,
-   "private_ids": 45
-  },
-  "src/keepfold/mcp_tools/study.py": {
-   "cognitive": 4,
-   "cyclomatic": 3,
-   "long_functions": 4,
-   "positional_args": 2,
-   "private_ids": 6
-  },
-  "src/keepfold/mcp_tools/tidy.py": {
-   "cognitive": 2,
-   "positional_args": 1,
-   "private_ids": 13
-  },
-  "src/keepfold/mcp_tools/write.py": {
-   "positional_args": 1,
-   "private_ids": 1,
-   "returns": 1
-  },
   "src/keepfold/mem_basicmem.py": {
    "cognitive": 3,
    "cyclomatic": 2,
@@ -1649,6 +1597,58 @@
    "cyclomatic": 1,
    "long_functions": 1,
    "private_ids": 7
+  },
+  "src/keepfold/tools/add.py": {
+   "cognitive": 5,
+   "cyclomatic": 4,
+   "long_functions": 2,
+   "positional_args": 2,
+   "private_ids": 10
+  },
+  "src/keepfold/tools/log.py": {
+   "cognitive": 6,
+   "cyclomatic": 2,
+   "long_functions": 3,
+   "private_ids": 11
+  },
+  "src/keepfold/tools/patch.py": {
+   "cognitive": 2,
+   "cyclomatic": 2,
+   "long_functions": 2,
+   "positional_args": 5,
+   "private_ids": 27,
+   "returns": 1
+  },
+  "src/keepfold/tools/prime.py": {
+   "cognitive": 7,
+   "cyclomatic": 3,
+   "long_functions": 3,
+   "private_ids": 14
+  },
+  "src/keepfold/tools/read.py": {
+   "cognitive": 9,
+   "cyclomatic": 3,
+   "long_functions": 5,
+   "long_module": 1,
+   "positional_args": 5,
+   "private_ids": 45
+  },
+  "src/keepfold/tools/study.py": {
+   "cognitive": 4,
+   "cyclomatic": 3,
+   "long_functions": 4,
+   "positional_args": 2,
+   "private_ids": 6
+  },
+  "src/keepfold/tools/tidy.py": {
+   "cognitive": 2,
+   "positional_args": 1,
+   "private_ids": 13
+  },
+  "src/keepfold/tools/write.py": {
+   "positional_args": 1,
+   "private_ids": 1,
+   "returns": 1
   },
   "src/keepfold/tools5.py": {
    "private_ids": 2

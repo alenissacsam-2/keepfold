@@ -25,7 +25,7 @@ from mcp.types import ElicitResult, Implementation
 from keepfold import brain_client, brain_mcp, chats, mcp_proxy, mcp_server, pids, tools5
 from keepfold import brain_proto as proto
 from keepfold._proc import NO_WINDOW
-from keepfold.mcp_tools.write import FIVE
+from keepfold.tools.write import FIVE
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")

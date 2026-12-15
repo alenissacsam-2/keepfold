@@ -14,7 +14,7 @@ from keepfold.catalog import Catalog
 from keepfold.index import Index
 from keepfold.index_store import LazyRow
 from keepfold.mcp_server import Keepfold
-from keepfold.mcp_tools.prime import _coverage
+from keepfold.tools.prime import _coverage
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")

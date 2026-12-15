@@ -4873,7 +4873,7 @@ def recall_cmd(
     q = query_mod.parse(query, date.fromisoformat(local_day(datetime.now(UTC))))
     tools = keep = None
     if q.between is not None or q.sites or q.sort:
-        from keepfold.mcp_tools.read import ReadTools  # its filters need only an index
+        from keepfold.tools.read import ReadTools  # its filters need only an index
 
         tools = ReadTools.__new__(ReadTools)
         tools.index = idx

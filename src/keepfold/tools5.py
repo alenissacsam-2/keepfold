@@ -1,6 +1,6 @@
 """TOOLS5 (D-10): text naming an old tool, rewritten for a client of the "five" profile. Plain
 `re` only, so the Claude Code prime hook can import it without the MCP server
-(keepfold.mcp_tools imports keepfold.mcp_server, about 1.5 s on a cold hook)."""
+(keepfold.tools imports keepfold.mcp_server, about 1.5 s on a cold hook)."""
 
 from __future__ import annotations
 

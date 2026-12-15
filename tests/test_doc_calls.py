@@ -1,5 +1,5 @@
 """P1 call lint: every `keepfold_<tool>(...)` snippet the model reads (the skill and its modes,
-INSTRUCTIONS, tool descriptions, string literals in mcp_server.py and mcp_tools/) must match the
+INSTRUCTIONS, tool descriptions, string literals in mcp_server.py and tools/) must match the
 real input schemas. The MCP SDK silently drops an unknown argument, so a wrong name in a doc
 never errors.
 
@@ -19,7 +19,7 @@ from mcp import Client
 
 from keepfold import mcp_server, packs, prime_hook, tools5
 from keepfold.mcp_server import build_server
-from keepfold.mcp_tools.write import FIVE
+from keepfold.tools.write import FIVE
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -59,8 +59,8 @@ def sources() -> list[tuple[str, str]]:
         + [(f"DESCRIPTIONS[{k}]", v) for k, v in mcp_server.DESCRIPTIONS.items()]
         + [("mcp_server.py", s) for s in _strings(ROOT / "src" / "keepfold" / "mcp_server.py")]
         + [
-            (f"mcp_tools/{p.name}", s)
-            for p in sorted((ROOT / "src" / "keepfold" / "mcp_tools").glob("*.py"))
+            (f"tools/{p.name}", s)
+            for p in sorted((ROOT / "src" / "keepfold" / "tools").glob("*.py"))
             for s in _strings(p)
         ]
     )
@@ -188,7 +188,7 @@ def test_doc_calls_match_schemas(tools, five_tools):
     # (`next` lines, the five texts) against either profile's
     either = {**tools, **{k: {**tools.get(k, {}), **v} for k, v in five_tools.items()}}
     src = sources()
-    texts = [s for s in src if s[0] != "mcp_server.py" and not s[0].startswith("mcp_tools/")]
+    texts = [s for s in src if s[0] != "mcp_server.py" and not s[0].startswith("tools/")]
     bad, seen = lint(tools, texts)
     more, seen2 = lint(either, [s for s in src if s not in texts])
     assert seen + seen2 > 50  # the extractor still finds the docs' calls
@@ -221,7 +221,7 @@ OPT_IN = {"keepfold_clip"}  # listed under either profile while web.agent_fetch 
 
 
 def test_five_skill_calls_match_the_five(tools, five_tools):
-    from keepfold.mcp_tools.write import five_text
+    from keepfold.tools.write import five_text
 
     srcs = [(f"five:{src}", five_text(text)) for src, text in sources() if src.startswith("skills")]
     bad, seen = lint({**{k: tools[k] for k in SKILL_ONLY | OPT_IN}, **five_tools}, srcs)

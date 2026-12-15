@@ -27,7 +27,7 @@ def _shown(names: list[str]) -> str:
 
 
 def inject_sdk_names(cls: type) -> None:
-    """Put SDK_NAMES into the globals of `cls`'s module and each base's (the mcp_tools mixins):
+    """Put SDK_NAMES into the globals of `cls`'s module and each base's (the tools mixins):
     the tools' string annotations (Context, the click's Resolve) resolve there."""
     from mcp.server import mcpserver as sdk
 

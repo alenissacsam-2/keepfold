@@ -36,7 +36,7 @@ def _text(v) -> str | None:
 def sources() -> list[tuple[str, str, str]]:
     """(label, channel mcp|plugin|rules, text) of every fixed agent-facing string."""
     from keepfold import mcp_server, packs, prime_hook
-    from keepfold.mcp_tools import add
+    from keepfold.tools import add
 
     out = [
         ("mcp_server.INSTRUCTIONS", "mcp", mcp_server.INSTRUCTIONS),

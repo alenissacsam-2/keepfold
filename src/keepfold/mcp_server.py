@@ -783,7 +783,7 @@ async def _ask_click(
         return None  # the call itself reports the bad id
     if kind != "me" or nid not in claims.PAGES:
         return None
-    from keepfold.mcp_tools.patch import CORE_LINE  # patch imports this module
+    from keepfold.tools.patch import CORE_LINE  # patch imports this module
 
     if nid == "core" and len(text.strip().removeprefix("- ")) > CORE_LINE:
         return None
@@ -819,15 +819,15 @@ CASCADE_SPEC = foldcache.Spec(
 foldcache.memo(CASCADE_SPEC, lambda evs, ctx: ctx.server._cascade_fold(evs, ctx.view))
 
 
-# A1: the tool groups live in keepfold.mcp_tools; they import the names above from this module
-from keepfold.mcp_tools.add import AddTools  # noqa: E402
-from keepfold.mcp_tools.log import LogTools  # noqa: E402
-from keepfold.mcp_tools.patch import PatchTools  # noqa: E402
-from keepfold.mcp_tools.prime import PrimeTools  # noqa: E402
-from keepfold.mcp_tools.read import ReadTools  # noqa: E402
-from keepfold.mcp_tools.study import StudyTools  # noqa: E402
-from keepfold.mcp_tools.tidy import TidyTools  # noqa: E402
-from keepfold.mcp_tools.write import FIVE, WriteTools, route  # noqa: E402
+# A1: the tool groups live in keepfold.tools; they import the names above from this module
+from keepfold.tools.add import AddTools  # noqa: E402
+from keepfold.tools.log import LogTools  # noqa: E402
+from keepfold.tools.patch import PatchTools  # noqa: E402
+from keepfold.tools.prime import PrimeTools  # noqa: E402
+from keepfold.tools.read import ReadTools  # noqa: E402
+from keepfold.tools.study import StudyTools  # noqa: E402
+from keepfold.tools.tidy import TidyTools  # noqa: E402
+from keepfold.tools.write import FIVE, WriteTools, route  # noqa: E402
 
 
 class Keepfold(
@@ -1411,7 +1411,7 @@ class Keepfold(
         fields["verdict"] = verdict
         return fields
 
-    # ---- helpers two or more mcp_tools groups share ----------------------------
+    # ---- helpers two or more tool groups share ----------------------------
 
     def _raw(self, rel: str) -> str:
         p = self.vault.root / rel

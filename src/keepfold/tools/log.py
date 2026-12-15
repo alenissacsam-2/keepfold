@@ -761,7 +761,7 @@ class LogTools:
         company, day = p.get("company"), p.get("date")
         if not isinstance(company, str) or not company.strip():
             return None
-        from keepfold.mcp_tools.add import ASSESSMENT_KIND_FOLD
+        from keepfold.tools.add import ASSESSMENT_KIND_FOLD
 
         def kind(f):  # a page added before the fold ("online assessment") is still an oa
             k = str(f.get("kind") or "").strip().lower()

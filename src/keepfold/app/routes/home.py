@@ -565,9 +565,9 @@ class HomeRoutes:
         is Keepfold's words (review.CONTRA_ORIGIN). Nothing is written."""
         import re
 
-        from keepfold.mcp_tools.read import page_day
         from keepfold.render import plain
         from keepfold.review import CONTRA_ORIGIN
+        from keepfold.tools.read import page_day
 
         q = body.get("q")
         if not isinstance(q, str) or len(q) > CAPTURE_MAX:
