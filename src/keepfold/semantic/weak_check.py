@@ -282,72 +282,109 @@ def weak_word(index: Index, query: str, hits: list[dict], embed=None) -> str:
     only: the hits stay."""
     if not hits:
         return ""
-    q = han_fold(query) if HAN_RE.search(query) else query
-    qw = ZH_FUNC.sub(" ", ZH_FRAME.sub(" ", q)) if HAN_RE.search(q) else q
-    words = list(dict.fromkeys(w for w in query_words._words(qw) if w not in INSTRUCTION_WORDS))
-    words = [w for w in words if w not in CHAT_WORDS] or words
-    runs = [r for w in words for r in HAN_RE.findall(han_fold(w))]
-    words = list(dict.fromkeys(u for w in words for u in _units(w)))
+    q, words, runs = _candidate_words(query)
     names = _capitalised(query)
     counting = embed is not None and fusion_table.cosine_counts(query, embed)
-    has: dict[str, set[str]] = {}
-
-    def held(w: str) -> set[str]:
-        if w not in has:
-            has[w] = set(keyword_arm._cover(index, w)) | set(
-                keyword_arm._cover(index, w, phon=True)
-            )
-        return has[w]
-
-    def held_head(w: str) -> bool:
-        """`held`, but a page that holds a kin word only as half of a pair does not (S5 q028)."""
-        kin = w in _KIN_WORDS or (HAN_RE.search(w) and any(c in _ZH_KIN for c in w))
-        return any(not kin or _outside_pair(index, i, w) for i in held(w))
-
-    if sum(not _frame(w) for w in words) <= POSS_MAXW:
-        latin, han = _poss_heads(query, words)
-        # a Han head is absent when no query bigram holding its first character is held
-        if (h := next((w for w in latin if len(w) >= 3 and not held_head(w)), "")) or (
-            h := next(
-                (
-                    h
-                    for h in han
-                    if not any(
-                        held_head(u)
-                        for u in dict.fromkeys(u for w in query_words._words(q) for u in _units(w))
-                        if h[0] in u
-                    )
-                ),
-                "",
-            )
-        ):
-            return h
+    has = _PagesHolding(index)
+    if head := _missing_possessed_head(index, has, query, q, words):
+        return head
     if counting and not names.intersection(words):
         return ""
-    for w in words:
-        held(w)
     # a frame word no page holds is no evidence: it weighs top IDF and could be the missing word
     words = [w for w in words if has[w] or not _frame(w)]
     gaps = [w for w in words if not has[w] and len(w) * (1 + bool(HAN_RE.match(w))) >= 4]
     name = next((w for w in gaps if w in names), "")
     if not gaps or counting and not name:
         return ""
+    if _top_hit_answers(index, has, hits[:3], words, runs, name):
+        return ""
+    return name or gaps[0]
+
+
+class _PagesHolding(dict):
+    """word -> the pages that hold it, by letters or sound. Asked once per word, when first read."""
+
+    def __init__(self, index: Index):
+        super().__init__()
+        self.index = index
+
+    def __missing__(self, word: str) -> set[str]:
+        pages = self[word] = set(keyword_arm._cover(self.index, word)) | set(
+            keyword_arm._cover(self.index, word, phon=True)
+        )
+        return pages
+
+
+def _candidate_words(query: str) -> tuple[str, list[str], list[str]]:
+    """(the query with its Han folded, the words worth checking, the Han runs among them). The
+    words leave out request verbs, chat words, and the grammar of a Chinese question; a Han word
+    counts as its Latin bits and its Han runs' bigrams (`_units`)."""
+    q = han_fold(query) if HAN_RE.search(query) else query
+    qw = ZH_FUNC.sub(" ", ZH_FRAME.sub(" ", q)) if HAN_RE.search(q) else q
+    words = list(dict.fromkeys(w for w in query_words._words(qw) if w not in INSTRUCTION_WORDS))
+    words = [w for w in words if w not in CHAT_WORDS] or words
+    runs = [r for w in words for r in HAN_RE.findall(han_fold(w))]
+    words = list(dict.fromkeys(u for w in words for u in _units(w)))
+    return q, words, runs
+
+
+def _held_head(index: Index, has: _PagesHolding, word: str) -> bool:
+    """Whether a page holds `word`, but a page that holds a kin word only as half of a pair does
+    not: "mother" must be answered by the hit itself, not by a hit about "mom and dad"."""
+    kin = word in _KIN_WORDS or (HAN_RE.search(word) and any(c in _ZH_KIN for c in word))
+    return any(not kin or _outside_pair(index, i, word) for i in has[word])
+
+
+def _missing_possessed_head(
+    index: Index, has: _PagesHolding, query: str, q: str, words: list[str]
+) -> str:
+    """The possessed head no page holds, or "". A short question's word right after "my"
+    (`_poss_heads`; 3 letters count) is what it is about: "my passport expiry date" is about the
+    passport, and a page that shares only "expiry" and "date" is a neighbour. A question over
+    POSS_MAXW content words has none."""
+    if sum(not _frame(w) for w in words) > POSS_MAXW:
+        return ""
+    latin, han = _poss_heads(query, words)
+    if head := next((w for w in latin if len(w) >= 3 and not _held_head(index, has, w)), ""):
+        return head
+    # a Han head is absent when no query bigram holding its first character is held
+    units = dict.fromkeys(u for w in query_words._words(q) for u in _units(w))
+    return next(
+        (h for h in han if not any(_held_head(index, has, u) for u in units if h[0] in u)), ""
+    )
+
+
+def _idf_weights(index: Index, has: _PagesHolding, words: list[str]) -> dict[str, float]:
+    """Each word's rarity in the vault, 0 for a frame word: "entha" and "parayamo" are in few
+    pages, so rare, but are no evidence either way."""
     n = len(index._notes)
-    # a frame word is no evidence either way ("entha", "parayamo" are in few pages, so rare)
-    idf = {w: 0.0 if _frame(w) else math.log((n + 1) / (1 + len(has[w]))) for w in words}
+    return {w: 0.0 if _frame(w) else math.log((n + 1) / (1 + len(has[w]))) for w in words}
+
+
+def _top_hit_answers(
+    index: Index,
+    has: _PagesHolding,
+    hits: list[dict],
+    words: list[str],
+    runs: list[str],
+    name: str,
+) -> bool:
+    """Whether one of the `hits` answers the query anyway: it holds WEAK_COVER of the query's
+    IDF weight, or (with no missing `name`) a query word in its title."""
+    idf = _idf_weights(index, has, words)
     total = sum(idf.values()) or 1.0
     # a Han title shares 3+ characters: 阿里 of 阿里巴巴 (Alibaba) is in 阿里云 (Aliyun)
     tris = {r[i : i + 3] for r in runs for i in range(len(r) - 2)}
-    for h in hits[:3]:
+    for h in hits:
         got = [w for w in words if h["id"] in has[w]]
         title = normalize_for_search(index._notes.get(h["id"], {}).get("title", "").lower())
         if sum(idf[w] for w in got) / total >= WEAK_COVER:
-            return ""
+            return True
         title = han_fold(title) if tris else title
         # a frame word ("ente") heads a romanised chat page's title and every question: no topic
         if not name and (
             any(w in title for w in got if not HAN_RE.match(w) and not _frame(w))
             or any(t in title for t in tris)
         ):
-            return ""
-    return name or gaps[0]
+            return True
+    return False
