@@ -806,7 +806,7 @@ def test_chat_settings_is_a_popover_with_every_control_saved_once_on_change_with
     r.js("window.__r['/api/chat/settings'] = {status: 500, json: {error: 'boom /api/chat/settings'}}")
     r.do(click("#chat-keep-label .chat-cb"), wait(400))
     r.ev("fail", [TOAST, "document.querySelector('.toast').getAttribute('data-type')", "[...document.querySelectorAll('.pop .saved')].length"])
-    r.do(key("Escape", "Escape", 27), wait(300))
+    r.do(key("Escape", "Escape", 27), until("!document.querySelector('.pop')"))  # the popup leaves after its exit transition (macOS CI still had it at 300 ms)
     r.ev("esc", "[!!document.querySelector('.pop'), document.getElementById('chat-settings').getAttribute('aria-expanded')]")
     g = r.go(tmp_path, url, limit=150)
     assert g["closed"] == ["Chat settings", "false", False]
