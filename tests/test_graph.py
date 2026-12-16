@@ -21,7 +21,8 @@ pytestmark = pytest.mark.usefixtures("home")
 # the sha256 of src/keepfold/cascade.py with LF endings: graph.RULE stands for its `names`
 # (R57b moved its claims and review imports into the functions: `names` is unchanged, no bump;
 # S4 B1 added the chat-page fold below it: `names` is unchanged, no bump; S17 perf let ChatFlags
-# run another fold in its thread: `names` is unchanged, no bump)
+# run another fold in its thread: `names` is unchanged, no bump; the 17 Dec readability split moved
+# its steps into helpers: `names` is unchanged, no bump)
 CASCADE_SHA = "801bf58190de2ff2852c9e26ffed7abe53bdb5657bf4465a1dffcda29fe55275"
 
 
