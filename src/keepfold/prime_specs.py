@@ -10,7 +10,7 @@ from keepfold import claims, foldcache, prime, review
 
 _MODULES = (
     "keepfold.prime",
-    "keepfold.review",
+    *review.SOURCES,
     "keepfold.claims",
     "keepfold.xray",
     "keepfold.implicit",

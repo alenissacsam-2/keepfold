@@ -115,7 +115,8 @@ def test_no_snapshot_readers():
         "index_store/sync.py",
         "index_admin.py",
         "backup.py",
-        "forget.py",
+        "forget/stores.py",
+        "forget/sweep.py",
     }
     named = {
         p.relative_to(SRC).as_posix()

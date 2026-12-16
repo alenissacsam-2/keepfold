@@ -1,0 +1,220 @@
+"""Lines that came back: `reinforce` records a repeat at write time, `reinforced` folds the
+sightings (sessions, AI apps, days) and `use` counts how often a line was served or reconfirmed.
+Stale lines and prime's tie-break read them."""
+
+from __future__ import annotations
+
+import datetime as dt
+from collections.abc import Iterator
+
+from keepfold import claims
+from keepfold.events import local_day
+from keepfold.vault import VaultError
+
+from . import changes, claim_rows, facts, limits
+
+__all__ = (
+    "reinforce",
+    "reinforced",
+    "use",
+    "_same_facts_in",
+    "_merge",
+    "_retires_a_copy",
+    "_Sightings",
+    "_served_days",
+    "_yes_reconfirms",
+)
+
+
+def reinforce(log, session: str, page: str, claim: str, client: str | None = None) -> None:
+    """A new line repeated live line `claim` of me/<page> (a near-copy dropped at write
+    time): a `change` event {note: reinforce, page, claim, client} in `session`. `client` is
+    the AI app as the server knows it (the MCP handshake), never tool input; id, day and
+    session are stamped by the log. History only (`reinforced` folds it); best effort."""
+    try:
+        log.append(
+            session=session,
+            kind="change",
+            source="tutor",
+            fields={
+                "payload": {
+                    "note": limits.REINFORCE,
+                    "page": page,
+                    "claim": claim,
+                    **({"client": client[:100]} if client else {}),
+                }
+            },
+        )
+    except VaultError:
+        pass  # a sighting is never worth failing the write it rides on
+
+
+_FOLDED_KINDS = ("open", "change")  # the events `reinforced` reads: an app's open, a change
+
+
+def _merge(x: dict, y: dict) -> None:
+    """Fold sighting `y` of a retired copy into sighting `x` of the line that stays."""
+    x["sessions"] |= y["sessions"]
+    for s, d in y["days"].items():
+        x["days"][s] = min(d, x["days"].get(s, d))
+    x["apps"] |= y["apps"]
+    x["last"] = max(x["last"], y["last"])
+
+
+def _retires_a_copy(c: dict, known: dict | None) -> bool:
+    """Is this change an automatic retire of a near-copy of a line that stays (why `duplicate`,
+    or `update` when `known` shows the two lines say the same facts)?"""
+    if not (c.get("auto") and isinstance(k := c.get("kept"), dict)):
+        return False
+    return c.get("why") == "duplicate" or (
+        c.get("why") == "update"
+        and _same_facts_in(known, (c.get("id"), c.get("claim")), (k.get("page"), k.get("claim")))
+    )
+
+
+class _Sightings:
+    """The fold of `reinforced`: each claim's sightings, the AI app each session opened with and
+    the (session, day) that wrote each line."""
+
+    def __init__(self) -> None:
+        self.out: dict[str, dict] = {}
+        self.apps: dict = {}
+        self.wrote: dict = {}
+
+    def saw(self, cid, by) -> dict | None:
+        """Record that session `by[0]` said line `cid` again on day `by[1]`, via app `by[2]`."""
+        if not isinstance(cid, str) or by is None or not by[1]:
+            return None
+        x = self.out.setdefault(cid, {"sessions": set(), "apps": set(), "last": "", "days": {}})
+        sid, day, app = by
+        x["sessions"].add(sid)
+        x["days"][sid] = min(day, x["days"].get(sid, day))
+        if app := app or self.apps.get(sid):
+            x["apps"].add(app)
+        x["last"] = max(x["last"], day)
+        return x
+
+    def take(self, e: dict, known: dict | None) -> None:
+        """Fold one `open` or `change` event that Undo has not voided."""
+        pl, sid, day = changes._payload(e), e.get("session"), str(e.get("day") or "")
+        if e.get("kind") == "open" and isinstance(pl.get("client"), str):
+            self.apps[sid] = pl["client"]
+        if e.get("kind") != "change":
+            return
+        if pl.get("note") == limits.REINFORCE:
+            self.saw(pl.get("claim"), (sid, day, pl.get("client")))
+        if isinstance(c := pl.get("change"), dict):
+            self._change(c, sid, day, known)
+
+    def _change(self, c: dict, sid, day: str, known: dict | None) -> None:
+        if c.get("tier") and c.get("claim"):
+            for cid in changes.claim_ids(c):
+                self.wrote[cid] = (sid, day, None)
+        if _retires_a_copy(c, known):
+            self._hand_over(c)
+
+    def _hand_over(self, c: dict) -> None:
+        """The kept line takes over the sightings of the copy that was retired."""
+        copy = c.get("claim")
+        x = self.saw(
+            c["kept"].get("claim"), self.wrote.get(copy) if isinstance(copy, str) else None
+        )
+        if x is not None and (y := self.out.pop(copy, None)) is not None:
+            _merge(x, y)
+
+    def finish(self) -> dict[str, dict]:
+        """Once a line has a sighting, its own write counts too."""
+        for cid in list(self.out):
+            self.saw(cid, self.wrote.get(cid))
+        return self.out
+
+
+def reinforced(events, known: dict | None = None) -> dict[str, dict]:
+    """{claim id: {sessions, apps, last}} for each line that came back: a `reinforce` change
+    names it, or Keepfold retired a near-copy of it (an `auto` retire whose `kept` it is: why
+    `duplicate`, or why `update` when `known` (`known_texts`) shows the two lines say the same
+    facts, as a repeat at write time is recorded; not a swapped comparative). A sighting is the
+    session that said the line again (for a retired copy, the session that wrote the copy; a copy
+    no change wrote is not counted), its AI app (the event's `client`, else its session's `open`
+    one) and its day. A kept line takes over its retired copy's sightings, so a line said again
+    and again keeps adding up; once a line has one, its own write counts too. `len(sessions)` is
+    its proofs, `len(apps)` its apps, `days` {session: its first day} (for `use`)."""
+    events = list(events)
+    voided, sightings = changes._voided(events), _Sightings()
+    take = sightings.take
+    for e in events:  # most events are neither: skipped before any call
+        if e.get("kind") in _FOLDED_KINDS and e.get("id") not in voided:
+            take(e, known)
+    return sightings.finish()
+
+
+def _served_days(vault) -> Iterator[tuple[str, str]]:
+    """(claim id, day) for each claim line an X-ray call served to an AI app (the ring's rows)."""
+    from keepfold import xray
+
+    for r in xray.rows(vault):
+        try:
+            day = local_day(dt.datetime.fromisoformat(str(r.get("ts"))))
+        except TypeError, ValueError:
+            continue
+        for i in claim_rows.xray_ids(r.get("served")):
+            if i.startswith("^"):
+                yield i[1:], day
+
+
+def _yes_reconfirms(events: list[dict]) -> Iterator[tuple[str, str]]:
+    """(claim id, day) for each yes reconfirm Undo has not voided."""
+    voided = changes._voided(events)
+    for e in events:
+        pl = changes._payload(e)
+        if (
+            e.get("kind") == "log"
+            and pl.get("kind") == "reconfirm"
+            and pl.get("verdict") == "yes"
+            and e.get("id") not in voided
+        ):
+            yield pl.get("claim"), str(e.get("day") or "")
+
+
+def use(
+    vault, events, before: str | None = None, known: dict | None = None, back: dict | None = None
+) -> dict[str, dict]:
+    """{claim id: {n, last}}: how often a claim line was used and the last day it was: each X-ray
+    call that served it to an AI app, each yes reconfirm and each time it came back (`back`:
+    `reinforced` over `events`, folded here when not given; `known`: `known_texts`, read when not
+    given). With `before` (an ISO day) only days before it, so prime's order from it stays the
+    same all day. A fold over the X-ray ring and the events; nothing stored.
+    shortcut: the ring keeps xray.CAP calls, and a tidy's retire hands a copy's past sightings
+    to the kept line, so either during the day can move a line across a bucket edge
+    (prime.use_order); snapshot the fold per day if caches miss."""
+    events = list(events)
+    if back is None:
+        back = reinforced(events, claim_rows.known_texts(vault) if known is None else known)
+    out: dict[str, dict] = {}
+
+    def add(cid, day: str) -> None:
+        if isinstance(cid, str) and day and (before is None or day < before):
+            x = out.setdefault(cid, {"n": 0, "last": ""})
+            x["n"] += 1
+            x["last"] = max(x["last"], day)
+
+    for cid, day in _served_days(vault):
+        add(cid, day)
+    events = [e for e in events if before is None or str(e.get("day") or "") < before]
+    for cid, day in _yes_reconfirms(events):
+        add(cid, day)
+    for cid, x in back.items():
+        for day in x["days"].values():
+            add(cid, day)
+    return out
+
+
+def _same_facts_in(known: dict | None, a: tuple, b: tuple) -> bool:
+    """Do lines `a` and `b` ((page, id) in `known`) say the same facts, markers aside (a
+    retired line carries its `(until …)`)?"""
+    x, y = (known or {}).get(a), (known or {}).get(b)
+    return (
+        x is not None
+        and y is not None
+        and facts.same_facts(claims._MARK.sub("", x), claims._MARK.sub("", y))
+    )

@@ -24,7 +24,7 @@ Each line has one of three statuses:
 | CC6.2 Add and remove access | Met in code | An admin disables then removes a person, which revokes tokens and grants [claim: ee/keepfold_business/src/keepfold_business/cascade.py::remove_user] |
 | CC6.3 Least privilege | Met in code | Being an admin is not a grant to read a space [claim: docs/PRIVACY.md::Team server (Business edition)] |
 | CC6.4 Physical access | Not applicable | Keepfold hosts nothing. The user or firm secures the machine [claim: n/a] |
-| CC6.5 Disposal of data | Met in code | Forget removes a page and its copies. Git history, backups and what AI apps already received stay [claim: src/keepfold/forget.py::forget] |
+| CC6.5 Disposal of data | Met in code | Forget removes a page and its copies. Git history, backups and what AI apps already received stay [claim: src/keepfold/forget/entry.py::forget] |
 | CC6.6 Boundary protection | Met in code | The local app listens on 127.0.0.1 only. The team server blocks connections outside the private network by default [claim: src/keepfold/app/server/web.py::HOST; ee/keepfold_business/src/keepfold_business/egress.py::EgressError] |
 | CC6.7 Data in transit | Met in code | The team server serves TLS with a certificate it makes [claim: ee/keepfold_business/src/keepfold_business/tls.py::ensure] |
 | CC6.7 Data at rest | Met in code | The team server requires an encrypted disk. Keepfold does not encrypt the live vault or team root itself. Backups and server exports are sealed (see 8.24) [claim: ee/keepfold_business/src/keepfold_business/root.py::disk_problem; docs/TEAM.md::Disk encryption by Keepfold itself] |
@@ -48,7 +48,7 @@ Each line has one of three statuses:
 | P1 Notice | Met in code | The privacy page [claim: docs/PRIVACY.md] |
 | P2 Choice and consent | Met in code | Cloud processing and each automatic network call have a switch [claim: src/keepfold/egress.py::switch] |
 | P3 Collection | Met in code | No account and no telemetry [claim: docs/PRIVACY.md::Local first] |
-| P4 Use, retention and disposal | Met in code | Forget, and per space retention on the team server [claim: src/keepfold/forget.py::forget; ee/keepfold_business/src/keepfold_business/cascade.py::retention_pass] |
+| P4 Use, retention and disposal | Met in code | Forget, and per space retention on the team server [claim: src/keepfold/forget/entry.py::forget; ee/keepfold_business/src/keepfold_business/cascade.py::retention_pass] |
 | P5 Access | Met in code | A person can read their own notes, since they are plain files, and a team member can export their personal space [claim: docs/PRIVACY.md::Local first; ee/keepfold_business/src/keepfold_business/exports.py] |
 | P6 Disclosure to third parties | Met in code | What AI apps receive is described, and the user chooses which apps to connect [claim: docs/PRIVACY.md::What the AI model sees] |
 | P7 Quality | Organisation | The user keeps their notes correct [claim: org] |
@@ -110,7 +110,7 @@ Each line has one of three statuses:
 | 8.7 Protection against malware | Organisation | [claim: org] |
 | 8.8 Technical vulnerabilities | Met in code | Private reporting and security tests [claim: SECURITY.md; ee/keepfold_business/tests/test_threats.py] |
 | 8.9 Configuration management | Met in code | Settings in one file per user, and the team config in `team.yaml` [claim: ee/keepfold_business/src/keepfold_business/config.py::zero_egress] |
-| 8.10 Information deletion | Met in code | Forget, with the limits stated in its receipt [claim: src/keepfold/forget.py::forget] |
+| 8.10 Information deletion | Met in code | Forget, with the limits stated in its receipt [claim: src/keepfold/forget/entry.py::forget] |
 | 8.11 Data masking | Met in code | ID numbers are hidden from cloud AI apps and secrets are masked in logs [claim: src/keepfold/idmask.py::mask; src/keepfold/secret_rules.py::mask] |
 | 8.12 Data leakage prevention | Met in code | The network registry, zero egress and a leak scan of shipped files [claim: src/keepfold/egress.py::REGISTRY; tests/test_privacy_scan.py] |
 | 8.13 Information backup | Met in code | `keepfold backup`, sealed once a recovery key is set up and a plain zip before that, and the team root backup, sealed once `keepfold business backup-setup` has run. A plain team copy (`--plain`) refuses an unencrypted disk unless the admin accepts it [claim: src/keepfold/backup.py::_sealing; ee/keepfold_business/src/keepfold_business/rootbackup.py::DiskRefused; docs/TEAM.md::Backups of the team root are sealed once you set up a recovery key] |

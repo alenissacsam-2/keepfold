@@ -127,3 +127,13 @@ d125416f17e6f666cf1c847bd69c5b09e2d30496
 00196831cd6ca17f19fa3bea7e0695cd379a8c67
 # refactor: tools.patch and tools.log plain comments and names
 0600fd3f6c8844d6f339690a07e0f4882bc709b5
+# move: review becomes a package
+cf0fc469a8ca6b14ab05537fb6ba695ecf2c154a
+# move: forget becomes a package
+3c63773e28258b83b5eb1bfaf52fe542e19e14aa
+# refactor: review function splits
+6f6c9a5e2c0c9fb709cc02edc37574cb6953732e
+# refactor: forget function splits
+423fa2b3753d0b636bc3a5169601aa42153f6f93
+# refactor: review and forget plain comments, docstrings and names
+22972005b58702b980e9076d30462a66a8268973
