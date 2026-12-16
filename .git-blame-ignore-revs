@@ -228,3 +228,15 @@ ada8e55e5ca742de830325c48e6ddbed5912d038
 45711b8351843e1fd678715e251e0d351042bd34
 # refactor: night, claims and harvest docstrings and plain comments
 71791c864ed22fb881664f3b0fd8682b8a05e471
+# refactor: rollups function splits
+eb70c637a920f7e25a676057ba379d204c4f95eb
+# refactor: prime_hook function splits
+ba6e3977dce771f654b52b694f3f7d7b8b656d6e
+# move: ask page-line filter to ask_orders.py
+cb6f80b240cb49f3402ebb7b936ac605960eb175
+# refactor: ask function splits
+3f38940cacd2259d469fa3ace4443ceadc148f91
+# refactor: ask, prime_hook, rollups docstrings and plain comments
+f24285ae678b15af1ddd9e5272b33105ae1dc229
+# refactor: rollups keyword-only tails
+301030b5a3e8d7e3786f7d5d3d1ffd7ca575a949

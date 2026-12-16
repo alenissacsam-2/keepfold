@@ -1,7 +1,7 @@
 {
  "files": {
   "(jscpd)": {
-   "dup_lines": 863
+   "dup_lines": 854
   },
   "ee/keepfold_business/src/keepfold_business/access.py": {
    "private_ids": 2
@@ -589,11 +589,7 @@
    "private_ids": 1
   },
   "src/keepfold/ask.py": {
-   "cognitive": 6,
-   "cyclomatic": 1,
-   "long_functions": 1,
-   "positional_args": 3,
-   "private_ids": 26
+   "positional_args": 2
   },
   "src/keepfold/askfile.py": {
    "cognitive": 1,
@@ -1070,14 +1066,6 @@
   "src/keepfold/prime/standing.py": {
    "positional_args": 1
   },
-  "src/keepfold/prime_hook.py": {
-   "cognitive": 3,
-   "cyclomatic": 2,
-   "long_functions": 2,
-   "positional_args": 4,
-   "private_ids": 20,
-   "returns": 1
-  },
   "src/keepfold/prime_specs.py": {
    "private_ids": 1
   },
@@ -1124,11 +1112,6 @@
   },
   "src/keepfold/review/contra_flags.py": {
    "positional_args": 1
-  },
-  "src/keepfold/rollups.py": {
-   "cognitive": 5,
-   "cyclomatic": 1,
-   "positional_args": 2
   },
   "src/keepfold/safety_net.py": {
    "cognitive": 4,
