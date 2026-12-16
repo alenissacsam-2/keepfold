@@ -15,13 +15,8 @@ from typing import Annotated
 
 import typer
 
-from keepfold import (
-    taint,
-)
+from keepfold import taint
 from keepfold.cli.common import VaultOpt, cli_command, open_vault
-from keepfold.vault import (
-    VaultError,
-)
 
 browse_app = typer.Typer(
     no_args_is_help=True,
@@ -39,6 +34,7 @@ ProfileOpt = Annotated[
 
 def browse_sources(browser: str | None, profile: str | None) -> list:
     from keepfold.browse import sources
+    from keepfold.vault import VaultError
 
     if browser is not None and browser.lower() not in sources.BROWSERS:
         raise VaultError(
@@ -294,6 +290,7 @@ def browse_import(
     the private pages are written. Ctrl+C is safe: pages stay whole and the next run redoes
     the same days."""
     from keepfold import semantic
+    from keepfold.vault import VaultError
 
     if since is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", since):
         raise VaultError("invalid_argument", "--since must be a day like 2026-11-01.")
@@ -376,6 +373,7 @@ def browse_forget(
     add the site to deny_domains (or skip the category) so the next import leaves them out.
     Old versions in the vault's git history stay (see `keepfold doctor`)."""
     from keepfold.browse import forget, sites
+    from keepfold.vault import VaultError
 
     if (site is None) == (category is None):
         raise VaultError("invalid_argument", "give exactly one of --site or --category.")

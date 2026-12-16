@@ -15,9 +15,6 @@ from typing import Annotated
 
 import typer
 
-from keepfold import (
-    sync_resolve,
-)
 from keepfold.cli.common import (
     PassStdin,
     VaultOpt,
@@ -27,12 +24,6 @@ from keepfold.cli.common import (
     refuse_if_excluded,
 )
 from keepfold.cli.connect import print_mcp_config_snippet
-from keepfold.events import (
-    EventLog,
-)
-from keepfold.vault import (
-    VaultError,
-)
 
 sync_app = typer.Typer(no_args_is_help=True, help="Two-device sync leftovers.")
 
@@ -48,6 +39,8 @@ def sync_resolve_cmd(
 ) -> None:
     """Settle sync conflict copies that need no choice: identical ones, and ones that only add
     lines. Changed lines are left for you."""
+    from keepfold import sync_resolve
+
     r = sync_resolve.resolve(open_vault(vault), dry_run)
     if as_json:
         return typer.echo(json.dumps(r, indent=2))
@@ -90,6 +83,7 @@ def export_context_cmd(
     """Your profile, preferences, contract rules and current goals as plain Markdown to paste
     into other assistants: confirmed lines only, at most 6,000 characters, a dated snapshot."""
     from keepfold import export_context as ec
+    from keepfold.events import EventLog
 
     refuse_if_excluded("export")
     if mcp_config:
@@ -113,6 +107,7 @@ def export_context_cmd(
 def _check_export_target(v, dest: Path, *, encrypt: bool, passphrase_stdin: bool) -> None:
     """Refuse a bad destination or flag mix before any prompt."""
     from keepfold import export_notes
+    from keepfold.vault import VaultError
 
     if passphrase_stdin and not encrypt:
         raise VaultError("invalid_argument", "--passphrase-stdin goes with --encrypt.")
@@ -144,6 +139,7 @@ def _export_encrypted(
     v, dest: Path, *, passphrase_stdin: bool, include_private: bool, plain_links: bool, fmt: str
 ) -> None:
     from keepfold import backupkeys, export_notes
+    from keepfold.events import EventLog
 
     if not passphrase_stdin:
         typer.echo(
@@ -260,6 +256,7 @@ def export_notes_cmd(
     """Your pages, levels.csv, claims.jsonl and the event log in a folder other tools can
     read. Private pages stay out; a line an AI app guessed is marked (ask)."""
     from keepfold import export_notes
+    from keepfold.events import EventLog
 
     refuse_if_excluded("export")
     v = open_vault(vault)

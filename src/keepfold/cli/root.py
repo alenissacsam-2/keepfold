@@ -6,9 +6,9 @@ Every command module attaches its commands to `app`, directly or through a sub-a
 
 from __future__ import annotations
 
-from importlib.metadata import version
-
 import typer
+import typer.core
+import typer.main
 
 from keepfold import (
     taint,
@@ -33,11 +33,52 @@ typer.core.TyperOption.display_type_rich = lambda self, ctx: (
 )
 
 
-app = typer.Typer(no_args_is_help=True, epilog=EPILOG)
+def mount_plugins(target: typer.Typer) -> None:
+    """Each installed `keepfold.cli` entry point that is a Typer becomes a sub-app (the business
+    package's `keepfold business ...`); with none installed nothing changes."""
+    from keepfold import seams
+
+    for name, sub in seams.plugins("keepfold.cli"):
+        if isinstance(sub, typer.Typer):
+            target.add_typer(sub, name=name)
+
+
+class RootGroup(typer.core.TyperGroup):
+    """The `keepfold` command group. Plugin sub-apps join it on the first help, completion or
+    lookup of a name it lacks: finding them reads every installed package's metadata (0.1 s),
+    which `keepfold today` and the like never need."""
+
+    _plugins_loaded = False
+
+    def _load_plugins(self) -> None:
+        if self._plugins_loaded:
+            return
+        self._plugins_loaded = True
+        found = typer.Typer()
+        mount_plugins(found)
+        for info in found.registered_groups:
+            command = typer.main.get_command(info.typer_instance)
+            command.name = info.name
+            self.add_command(command)
+
+    def list_commands(self, ctx):
+        self._load_plugins()
+        return super().list_commands(ctx)
+
+    def get_command(self, ctx, cmd_name):
+        if (command := super().get_command(ctx, cmd_name)) is None:
+            self._load_plugins()
+            command = super().get_command(ctx, cmd_name)
+        return command
+
+
+app = typer.Typer(cls=RootGroup, no_args_is_help=True, epilog=EPILOG)
 
 
 def _version(value: bool) -> None:
     if value:
+        from importlib.metadata import version
+
         typer.echo(f"keepfold {version('keepfold')}")
         raise typer.Exit()
 

@@ -17,21 +17,9 @@ from typing import Annotated, NoReturn
 
 import typer
 
-from keepfold import (
-    render,
-    seams,
-    taint,
-)
+from keepfold import taint
 from keepfold.cli.common import VaultOpt, cli_command, open_vault
 from keepfold.cli.root import app
-from keepfold.events import (
-    EventLog,
-    parse_ts,
-)
-from keepfold.vault import (
-    VaultError,
-    vault_dir,
-)
 
 
 @app.command()
@@ -227,6 +215,7 @@ def verify_forgotten_cmd(
     read (in use, encrypted, damaged). Exit 3: bad input (the string was given on the command
     line, or is shorter than 4 characters)."""
     from keepfold import verify_forgotten
+    from keepfold.vault import vault_dir
 
     if args:
         _refuse_input(
@@ -309,6 +298,9 @@ vault_app = typer.Typer(no_args_is_help=True, help="A vault as a whole (a team v
 def vault_release(path: Path) -> None:
     """Turn a Keepfold Business team vault back into a plain vault, with no business package or
     key needed. You type the path again to confirm."""
+    from keepfold import seams
+    from keepfold.vault import VaultError
+
     root = path.expanduser().resolve()
     if not (root / seams.MARKER).is_file():
         raise VaultError("invalid_argument", f"{root} is not a team vault; nothing to release.")
@@ -350,6 +342,8 @@ def exclude_add(path: Path) -> None:
 @cli_command
 def exclude_remove(path: Path) -> None:
     """Stop excluding a folder (as listed by `keepfold exclude list`)."""
+    from keepfold.vault import VaultError
+
     p = path.expanduser().resolve()
 
     def merge(cfg: dict) -> dict:  # under the config lock
@@ -381,7 +375,8 @@ def access_cmd(
     vault: VaultOpt = None,
 ) -> None:
     """List act-as-me reads (and an old vault's drafts) from the access log, oldest first."""
-    from keepfold import share
+    from keepfold import render, share
+    from keepfold.events import EventLog, parse_ts
 
     since = (datetime.now() - timedelta(days=days)).date().isoformat()
     rows = share.access_rows(EventLog(open_vault(vault)).iter_events(), since)

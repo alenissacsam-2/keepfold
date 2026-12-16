@@ -15,7 +15,6 @@ from typing import Annotated
 
 import typer
 
-from keepfold._proc import NO_WINDOW
 from keepfold.cli.connect import disconnect
 from keepfold.cli.root import app
 
@@ -43,6 +42,8 @@ def _stop_autostart(say) -> bool:
 
 
 def _systemctl_user(*args: str):
+    from keepfold._proc import NO_WINDOW
+
     return subprocess.run(
         ["systemctl", "--user", *args],
         capture_output=True,

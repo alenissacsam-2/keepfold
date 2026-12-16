@@ -11,19 +11,7 @@ from typing import Annotated
 
 import typer
 
-from keepfold import (
-    levels,
-    seams,
-)
-from keepfold.catalog import Catalog
-from keepfold.catalog import sync as catalog_sync
 from keepfold.cli.common import VaultOpt, cli_command, open_vault
-from keepfold.events import (
-    EventLog,
-)
-from keepfold.vault import (
-    VaultError,
-)
 
 concept_app = typer.Typer(no_args_is_help=True, help="Edit the concept catalog.")
 
@@ -50,7 +38,7 @@ def index_rebuild(
     """Delete the search index file (index.db, its -wal and -shm, quarantined copies, an old JSON
     snapshot) and build it again from your pages. The index is a cache: your pages and events are
     never touched. A brain running for the vault is asked to let go of the file first."""
-    from keepfold import index_admin
+    from keepfold import index_admin, seams
 
     v = open_vault(vault, upgrade=False)
     seams.check(v.root, "write")
@@ -80,6 +68,9 @@ def concept_add(
     vault: VaultOpt = None,
 ) -> None:
     """Add a domain, area or concept to the catalog and create its note."""
+    from keepfold.catalog import Catalog
+    from keepfold.vault import VaultError
+
     v = open_vault(vault)
     try:
         cat = Catalog.load(v)
@@ -95,6 +86,8 @@ def concept_add(
 @cli_command
 def concept_alias(id: str, alias: str, vault: VaultOpt = None) -> None:
     """Add an alias to a domain, area or concept."""
+    from keepfold.catalog import Catalog
+
     Catalog.load(open_vault(vault)).alias(id, alias)
     typer.echo(f"aliased '{alias}' -> {id}")
 
@@ -103,6 +96,9 @@ def concept_alias(id: str, alias: str, vault: VaultOpt = None) -> None:
 @cli_command
 def concept_merge(src: str, dst: str, vault: VaultOpt = None) -> None:
     """Fold concept SRC into DST and append a remap event."""
+    from keepfold.catalog import Catalog
+    from keepfold.events import EventLog
+
     v = open_vault(vault)
     cat = Catalog.load(v)
     src, dst = cat.resolve(src), cat.resolve(dst)
@@ -131,6 +127,8 @@ def concept_duplicates(
 
 def state_reason(st) -> str:
     """Short reason for a concept's new state, from the Solid criteria it misses."""
+    from keepfold import levels
+
     if st is None:
         return "no events"
     if st.state == "solid":
@@ -163,4 +161,6 @@ def sync_report_lines(report: dict[str, list[str]]) -> list[str]:
 @cli_command
 def catalog_sync_cmd(vault: VaultOpt = None) -> None:
     """Make catalog.yaml agree with domains/, areas/ and concepts/; never deletes."""
+    from keepfold.catalog import sync as catalog_sync
+
     typer.echo("\n".join(sync_report_lines(catalog_sync(open_vault(vault)))) or "catalog in sync")

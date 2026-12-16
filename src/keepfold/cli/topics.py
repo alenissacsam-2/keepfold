@@ -11,14 +11,7 @@ from typing import Annotated
 
 import typer
 
-from keepfold import (
-    render,
-)
-from keepfold.catalog import Catalog
 from keepfold.cli.common import VaultOpt, cli_command, open_vault
-from keepfold.vault import (
-    VaultError,
-)
 
 topics_app = typer.Typer(no_args_is_help=True, help="The topic tree: hubs, filing, rebuilds.")
 
@@ -26,7 +19,9 @@ topics_app = typer.Typer(no_args_is_help=True, help="The topic tree: hubs, filin
 def _topics(vault: Path | None, embed: bool = False):
     """(vault, index, embedder or None) for the topics commands; `embed` requires the model."""
     from keepfold import semantic
+    from keepfold.catalog import Catalog
     from keepfold.index import Index
+    from keepfold.vault import VaultError
 
     v = open_vault(vault)
     model = semantic.embedder_at(v.root) if embed else None
@@ -88,7 +83,7 @@ def topics_attach(
     """File unfiled resources and notes under their nearest topic hub (backing off to the
     parent when the top hubs are close); the rest stay unfiled. Each filing is logged like the
     night's, so the app's Undo takes it back and the night never refiles a page you unfile."""
-    from keepfold import topics
+    from keepfold import render, topics
     from keepfold.night import file as night_file
     from keepfold.night import record
 
@@ -165,7 +160,7 @@ def _write_split_proposal(v, hub: str, prop: dict) -> None:
 
 def _apply_split(v, idx, embed, hub: str, prop: dict) -> None:
     """Create the proposal's children, named from their title terms and marked provisional."""
-    from keepfold import topics
+    from keepfold import render, topics
 
     res = topics.apply_split(
         v, idx, embed, hub, prop["hash"], topics.auto_children(prop), provisional=True
@@ -201,6 +196,7 @@ def topics_split(
     """Split proposals for big hubs: no HUB lists the candidates; --propose writes and prints
     one; --apply --auto-names applies it offline."""
     from keepfold import topics
+    from keepfold.vault import VaultError
 
     if hub is None:
         _list_split_candidates(vault)
@@ -250,6 +246,7 @@ def topics_eval(
     an ancestor) and exact share per margin. --splits: silhouette, browse cost, cohesion and ARI
     of the hand-made splits against automatic ones. Read-only."""
     from keepfold import topics
+    from keepfold.vault import VaultError
 
     floor = topics.FLOOR if floor is None else floor
     try:

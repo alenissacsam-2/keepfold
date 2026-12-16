@@ -9,8 +9,6 @@ from typing import Annotated
 
 import typer
 
-from keepfold import cram as cram_mod
-from keepfold import pocket as pocket_mod
 from keepfold.cli.common import VaultOpt, cli_command, open_vault
 from keepfold.cli.root import app
 
@@ -27,6 +25,8 @@ def pocket_export(
     vault: VaultOpt = None,
 ) -> None:
     """Write the cards due now to one Markdown file you can answer on a phone."""
+    from keepfold import pocket as pocket_mod
+
     path, n = pocket_mod.export(open_vault(vault), out, limit)
     typer.echo(f"{n} cards written to {path.name}")
 
@@ -41,6 +41,8 @@ def pocket_import(
     vault: VaultOpt = None,
 ) -> None:
     """Log the grades you filled in as review answers."""
+    from keepfold import pocket as pocket_mod
+
     typer.echo(pocket_mod.summary(pocket_mod.import_(open_vault(vault), path)))
 
 
@@ -58,6 +60,8 @@ def cram_cmd(
     vault: VaultOpt = None,
 ) -> None:
     """A one-page cram sheet for a dated test: its concepts, weakest first. Changes nothing."""
+    from keepfold import cram as cram_mod
+
     v = open_vault(vault)
     s = cram_mod.sheet(v, test)
     text = cram_mod.render_json(s) if as_json else cram_mod.render_md(s)

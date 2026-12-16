@@ -13,20 +13,14 @@ import functools
 import os
 import sys
 from pathlib import Path
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 import typer
 
-from keepfold import session as session_mod
-from keepfold import (
-    taint,
-    vault_format,
-)
-from keepfold.vault import (
-    Vault,
-    VaultError,
-    vault_dir,
-)
+from keepfold import taint
+
+if TYPE_CHECKING:
+    from keepfold.vault import Vault
 
 VaultOpt = Annotated[
     Path | None,
@@ -52,7 +46,7 @@ def upgrade_vault_format(v: Vault) -> None:
     stderr. Not in a source checkout (a dev run never upgrades a real vault; `keepfold migrate`
     does it there) and not while stamps are off (tests)."""
     from keepfold import migrate as migrate_mod
-    from keepfold import migrations
+    from keepfold import migrations, vault_format
 
     if vault_format.AUTO_STAMP and not migrate_mod.source_checkout():
         migrations.ensure(v, say=lambda line: typer.echo(line, err=True))
@@ -61,6 +55,8 @@ def upgrade_vault_format(v: Vault) -> None:
 def open_vault(path: Path | Vault | None, upgrade: bool = True) -> Vault:
     """The command's vault; `upgrade` False for the commands that never migrate (the hooks'
     `session sweep` and `doctor`; `mcp`'s server does it in a thread)."""
+    from keepfold.vault import Vault, vault_dir
+
     if isinstance(path, Vault):  # undo reruns commands on its locked Vault (the lock is per Vault)
         return path
     _opened.append(Vault(vault_dir(path)))
@@ -72,6 +68,8 @@ def open_vault(path: Path | Vault | None, upgrade: bool = True) -> Vault:
 def open_vault_if_set(path: Path | None) -> Vault | None:
     """The vault whose tombstone a chat-export import checks; none when no vault is set
     (the export folder does not need one)."""
+    from keepfold.vault import VaultError
+
     try:
         return open_vault(path, upgrade=False)
     except VaultError:
@@ -90,6 +88,8 @@ def apply_synced_forgets(v: Vault | None) -> None:
 def refuse_if_excluded(action: str) -> None:
     """Commands that print me/ text refuse inside an `exclude:` folder, as the server does:
     an agent there could otherwise read the user's lines through Bash."""
+    from keepfold.vault import VaultError
+
     if folder := taint.excluded(*taint.session_dirs()):
         raise VaultError("invalid_argument", f"{folder} is excluded; refusing to {action}.")
 
@@ -103,6 +103,8 @@ _depth = 0  # undo reruns replay and today; only the outermost command commits
 def _commit_cli(name: str) -> None:
     """`keepfold: cli <name>` commit of the files this command wrote (none: no commit). Other
     uncommitted changes stay for the next session close's `other changes` commit."""
+    from keepfold import session as session_mod
+
     for v in dict.fromkeys(_opened):
         if v.writes:
             session_mod._commit(v, f"keepfold: cli {name}", v.wrote_since(0))
@@ -120,7 +122,11 @@ def cli_command(fn):
         _depth += 1
         try:
             out = fn(*args, **kwargs)
-        except VaultError as e:
+        except Exception as e:
+            # a VaultError needs keepfold.vault, which a command that raised one has loaded
+            vault = sys.modules.get("keepfold.vault")
+            if vault is None or not isinstance(e, vault.VaultError):
+                raise
             typer.echo(f"error ({e.code}): {e}", err=True)
             raise typer.Exit(1) from None
         finally:

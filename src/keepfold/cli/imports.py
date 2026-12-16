@@ -13,10 +13,6 @@ from typing import Annotated
 
 import typer
 
-from keepfold import (
-    render,
-)
-from keepfold.catalog import Catalog
 from keepfold.cli.browse import browse_import
 from keepfold.cli.common import (
     VaultOpt,
@@ -27,16 +23,12 @@ from keepfold.cli.common import (
     open_vault_if_set,
 )
 from keepfold.cli.root import app
-from keepfold.events import (
-    EventLog,
-)
-from keepfold.vault import (
-    VaultError,
-)
 
 
 def _check_since(since: str | None) -> None:
     from datetime import date
+
+    from keepfold.vault import VaultError
 
     if since is None:
         return
@@ -48,6 +40,8 @@ def _check_since(since: str | None) -> None:
 
 def _confirm_topic(topic: dict, *, yes: bool, dry_run: bool) -> bool:
     """Show one matching topic of a chat; True when the person confirms it."""
+    from keepfold import render
+
     line = render.term(f"  {topic['title']} ({topic['id']})")
     if dry_run:
         typer.echo(line)
@@ -61,7 +55,7 @@ def _confirm_topic(topic: dict, *, yes: bool, dry_run: bool) -> bool:
 
 def _review_chats(rows: list[dict], idx, embed, quiet, *, yes: bool, dry_run: bool):
     """Walk the new chats and collect the (chat id, topic id) pairs the person confirms."""
-    from keepfold import digest
+    from keepfold import digest, render
 
     confirmed: list[tuple[str, str]] = []
     done: set[str] = set()  # a topic is asked about once per digest
@@ -101,6 +95,8 @@ def digest_cmd(
     Each topic you confirm records a topic touch (context, never a grade); the chats listed are
     not shown again. Runs only when you ask; local search only, no model."""
     from keepfold import digest, harvest, semantic, tombstone
+    from keepfold.catalog import Catalog
+    from keepfold.events import EventLog
     from keepfold.index import Index
 
     _check_since(since)
@@ -172,6 +168,7 @@ def syllabus_cmd(
 
 def _check_tier(tier: str | None) -> None:
     from keepfold import sources
+    from keepfold.vault import VaultError
 
     if tier is not None and tier not in sources.WORDS:
         raise VaultError("invalid_argument", f"--tier must be one of {', '.join(sources.WORDS)}.")
@@ -180,6 +177,7 @@ def _check_tier(tier: str | None) -> None:
 def _check_import_options(source: str | None, tier: str | None, private: bool) -> str | None:
     """Raise on a bad --source, --tier or --private; the tier the person gave, else None."""
     from keepfold import importers
+    from keepfold.vault import VaultError
 
     if source is not None and source not in importers.SOURCES:
         raise VaultError(
@@ -194,6 +192,7 @@ def _check_import_options(source: str | None, tier: str | None, private: bool) -
 def _undo_import_batch(batch: str | None, vault: Path | None) -> None:
     """`keepfold import undo <batch>`: take back a memory-tool import run."""
     from keepfold import memwrite
+    from keepfold.vault import VaultError
 
     if not batch:
         raise VaultError("invalid_argument", "Give the batch id: keepfold import undo <batch>.")
@@ -212,6 +211,7 @@ def _import_memory_export(
     """Another memory tool's export: its lines wait in Review as guesses. Without --yes it
     is a dry run; exit 1 when nothing could be imported."""
     from keepfold import memwrite
+    from keepfold.vault import VaultError
 
     if given:
         raise VaultError(
@@ -234,6 +234,8 @@ def _import_memory_export(
 
 
 def _import_hermes(home: Path | None, *, given: str | None, dry_run: bool, vault) -> None:
+    from keepfold.vault import VaultError
+
     if given:
         raise VaultError(
             "invalid_argument",
@@ -250,6 +252,7 @@ def _import_hermes(home: Path | None, *, given: str | None, dry_run: bool, vault
 def _detect_kinds(path: Path | None, source: str | None) -> list[str]:
     """The kinds of import in `path` (or the one --source names); raise when none."""
     from keepfold import importers
+    from keepfold.vault import VaultError
 
     if path is None and source != "zotero":
         raise VaultError(
@@ -267,6 +270,8 @@ def _detect_kinds(path: Path | None, source: str | None) -> list[str]:
 
 def _refuse_tier_for_untiered(kinds: list[str], given: str | None, private: bool) -> None:
     """Chats and Google activity have no private mode: --tier and --private are refused."""
+    from keepfold.vault import VaultError
+
     if not (given and {"chats", "takeout"} & set(kinds)):
         return
     from keepfold.app.actions import TIERED  # the imports that take a tier
@@ -481,6 +486,8 @@ def _clip_urls(path: Path) -> list[str]:
     import csv
     import io
 
+    from keepfold.vault import VaultError
+
     try:
         with path.open("rb") as f:
             raw = f.read(CLIP_FILE_MAX + 1)
@@ -525,6 +532,7 @@ def import_clients_cmd(
     (`keepfold --vault <vault>/clients/<client> find ...` reads one client). Re-importing skips
     what is already there and updates changed pages."""
     from keepfold import importers
+    from keepfold.vault import VaultError
 
     if source not in ("tally", "gst"):
         raise VaultError("invalid_argument", "--source must be tally or gst.")
@@ -570,6 +578,7 @@ def clip_cmd(
     robots.txt, and keeps the clean text (no images, scripts or links). Each site's own
     terms of use still apply to what you save. Needs no web.agent_fetch setting: you typed it."""
     from keepfold import webclip
+    from keepfold.vault import VaultError
 
     _check_tier(tier)
     todo = [*(urls or ()), *(_clip_urls(file) if file else ())]
@@ -617,7 +626,7 @@ def watch_add_cmd(
     vault: VaultOpt = None,
 ) -> None:
     """Watch a folder: the Keepfold app imports its new and changed files by itself."""
-    from keepfold import sources, watch
+    from keepfold import render, sources, watch
 
     _check_tier(tier)
     told: list[str] = []
@@ -637,7 +646,7 @@ def watch_add_cmd(
 @cli_command
 def watch_list_cmd(vault: VaultOpt = None) -> None:
     """The watched folders, their source and tier, and what their last pass did."""
-    from keepfold import sources, watch
+    from keepfold import render, sources, watch
 
     rows = watch.listing(open_vault(vault))["rows"]
     if not rows:
@@ -664,7 +673,8 @@ def watch_remove_cmd(
     path: Annotated[Path, typer.Argument(help="A watched folder.")], vault: VaultOpt = None
 ) -> None:
     """Stop watching a folder; the pages it brought stay."""
-    from keepfold import watch
+    from keepfold import render, watch
+    from keepfold.vault import VaultError
 
     if not watch.remove(open_vault(vault), path):
         raise VaultError("invalid_argument", f"{path} is not watched; see `keepfold watch list`.")

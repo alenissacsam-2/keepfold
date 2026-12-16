@@ -8,21 +8,15 @@ from __future__ import annotations
 
 import time
 from datetime import datetime
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 import typer
 
-from keepfold import (
-    taint,
-)
+from keepfold import taint
 from keepfold.cli.common import VaultOpt, cli_command, open_vault
-from keepfold.events import (
-    EventLog,
-)
-from keepfold.vault import (
-    Vault,
-    VaultError,
-)
+
+if TYPE_CHECKING:
+    from keepfold.vault import Vault
 
 night_app = typer.Typer(
     no_args_is_help=True,
@@ -133,8 +127,10 @@ def night_run(
     the file pass loads the search model if it is not in memory. Prints what it did."""
     import math
 
+    from keepfold.events import EventLog
     from keepfold.night import file as night_file
     from keepfold.night import health, passes
+    from keepfold.vault import VaultError
 
     if pass_ not in passes._passes:
         raise VaultError(

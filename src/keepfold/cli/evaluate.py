@@ -15,19 +15,7 @@ from typing import Annotated
 
 import typer
 
-from keepfold import (
-    levels,
-    render,
-)
-from keepfold.catalog import Catalog
 from keepfold.cli.common import VaultOpt, cli_command, open_vault
-from keepfold.events import (
-    EventLog,
-    local_day,
-)
-from keepfold.vault import (
-    VaultError,
-)
 
 eval_app = typer.Typer(help="Measure ranking on logged usage; bare `keepfold eval` runs `all`.")
 
@@ -96,7 +84,7 @@ def chat_eval_cmd(
     """Chat's offline test: 60 questions on a made-up vault in a temp folder, scored in code.
     Questions that need a model run only when a 2B local model is already loaded; nothing is
     loaded or downloaded, and your vault, settings and browsing are not used."""
-    from keepfold import chat_eval
+    from keepfold import chat_eval, render
 
     if keep is not None and keep.exists():
         typer.echo(f"error: {keep} already exists; --keep needs a new folder.", err=True)
@@ -142,6 +130,7 @@ def eval_recall(
     variant: recall@k and MRR. Then prime's slice misses from the X-ray ring (xray.slice_misses):
     pages read soon after a prime that it had not served."""
     from keepfold import recall_log, semantic, xray
+    from keepfold.catalog import Catalog
     from keepfold.index import Index
 
     v = open_vault(vault)
@@ -180,7 +169,9 @@ def eval_learning(
     """Read-only: how well the logged predicted_p forecasts graded items (pass = correct at
     hints <= 1): Brier, skill, log loss, reliability bins, split by mode, grader, source,
     item type and confidence."""
-    from keepfold import learning_eval
+    from keepfold import learning_eval, levels
+    from keepfold.events import EventLog
+    from keepfold.vault import VaultError
 
     if since is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", since):
         raise VaultError("invalid_argument", "--since must be a day like 2026-11-01.")
@@ -204,6 +195,7 @@ def eval_harvest_facts(
     recall, hypothetical false positives and polarity flips against their targets. Reads no
     vault and writes nothing."""
     from keepfold import fact_harvest as fh
+    from keepfold.vault import VaultError
 
     p = file or Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "harvest_eval.json"
     try:
@@ -282,7 +274,9 @@ def eval_all(
     """Recall and learning evals in one report; appends its numbers (never queries or text) to
     .keepfold/eval-history.jsonl and prints deltas against an earlier run from another commit on
     the same day and index. Run it before and after a tuning change."""
-    from keepfold import eval_history, learning_eval, recall_log, semantic
+    from keepfold import eval_history, learning_eval, levels, recall_log, semantic
+    from keepfold.catalog import Catalog
+    from keepfold.events import EventLog, local_day
     from keepfold.index import Index
 
     v = open_vault(vault)

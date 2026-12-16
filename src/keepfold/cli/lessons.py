@@ -8,10 +8,6 @@ from typing import Annotated
 import typer
 
 from keepfold.cli.common import VaultOpt, cli_command, open_vault
-from keepfold.events import (
-    EventLog,
-    lesson_outcome_payload,
-)
 
 lessons_app = typer.Typer(no_args_is_help=True, help="Lessons (playbooks) and how they worked.")
 
@@ -27,6 +23,8 @@ def lessons_outcome(
     vault: VaultOpt = None,
 ) -> None:
     """Record your own verdict on a playbook (it counts the same as an app's report)."""
+    from keepfold.events import EventLog, lesson_outcome_payload
+
     v = open_vault(vault)
     pl = lesson_outcome_payload(
         v,
@@ -49,6 +47,7 @@ def lessons_list(
 ) -> None:
     """Every playbook: served or not (and why), its four verdict counts, last use and apps."""
     from keepfold import lesson_health
+    from keepfold.events import EventLog
 
     v = open_vault(vault)
     rows = lesson_health.listing(v, EventLog(v).iter_events(), private=private)

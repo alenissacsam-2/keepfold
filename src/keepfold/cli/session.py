@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import typer
 
-from keepfold import session as session_mod
 from keepfold.cli.common import VaultOpt, cli_command, open_vault
 
 session_app = typer.Typer(no_args_is_help=True, help="Close orphan sessions.")
@@ -23,6 +22,8 @@ def _closed(ids: list[str]) -> None:
 @cli_command
 def session_sweep(vault: VaultOpt = None) -> None:
     """Close sessions with no close event whose server has exited or that have idled 2 h."""
+    from keepfold import session as session_mod
+
     _closed(session_mod.sweep(open_vault(vault, upgrade=False)))
 
 
@@ -30,4 +31,6 @@ def session_sweep(vault: VaultOpt = None) -> None:
 @cli_command
 def session_close(vault: VaultOpt = None) -> None:
     """Close every session with no close event now, whatever its age."""
+    from keepfold import session as session_mod
+
     _closed(session_mod.sweep(open_vault(vault), force=True))

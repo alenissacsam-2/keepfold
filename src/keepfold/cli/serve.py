@@ -11,9 +11,6 @@ import typer
 
 from keepfold.cli.common import VaultOpt, cli_command
 from keepfold.cli.root import app
-from keepfold.vault import (
-    vault_dir,
-)
 
 
 @app.command()
@@ -46,5 +43,6 @@ def brain(vault: VaultOpt = None) -> None:
     stops after 20 minutes with no connection. Normally started for you; there is no need to run
     it by hand."""
     from keepfold import brain_host
+    from keepfold.vault import vault_dir
 
     raise typer.Exit(brain_host.run(vault_dir(vault)))

@@ -14,18 +14,8 @@ from typing import Annotated
 
 import typer
 
-from keepfold import (
-    render,
-)
 from keepfold.cli.common import VaultOpt, cli_command, open_vault, refuse_if_excluded
 from keepfold.cli.root import app
-from keepfold.events import (
-    EventLog,
-    local_day,
-)
-from keepfold.vault import (
-    VaultError,
-)
 
 
 @app.command("claims")
@@ -48,7 +38,9 @@ def claims_cmd(
 ) -> None:
     """List live claims on the me/ claim pages with their id and authorship tier.
     --unasked and --summary print the other two views instead."""
-    from keepfold import claims
+    from keepfold import claims, render
+    from keepfold.events import EventLog
+    from keepfold.vault import VaultError
 
     if sum((tier is not None, unasked, summary)) > 1:
         raise VaultError("invalid_argument", "Use one of --tier, --unasked and --summary.")
@@ -77,7 +69,8 @@ def claims_cmd(
 def saved_cmd(days: int = 14, vault: VaultOpt = None) -> None:
     """What was saved about you without your say: claim lines an assistant wrote unasked or
     from outside text, then recent me/ changes, each with its undo. Read-only."""
-    from keepfold import claims
+    from keepfold import claims, render
+    from keepfold.events import EventLog, local_day
 
     refuse_if_excluded("list saved lines")
     v = open_vault(vault)
@@ -115,6 +108,7 @@ def saved_cmd(days: int = 14, vault: VaultOpt = None) -> None:
 def know_cmd(vault: VaultOpt = None) -> None:
     """How well Keepfold knows you: per me/ page, live claims by tier. Read-only."""
     from keepfold import know
+    from keepfold.events import EventLog, local_day
 
     def counts(d: dict) -> str:
         return ", ".join(f"{k} {n}" for k, n in d.items())
@@ -152,8 +146,7 @@ voice_app = typer.Typer(help="Your own sent messages (voice samples).")
 @cli_command
 def voice_cmd(ctx: typer.Context, vault: VaultOpt = None) -> None:
     """Count voice samples per audience and channel."""
-
-    from keepfold import voice
+    from keepfold import render, voice
 
     if ctx.invoked_subcommand is not None:
         return
@@ -180,6 +173,7 @@ def voice_import(
 ) -> None:
     """Add your own sent messages, separated by lines of `---`, as voice samples."""
     from keepfold import voice
+    from keepfold.vault import VaultError
 
     v = open_vault(vault)
     try:
@@ -200,7 +194,7 @@ def voice_measure(
     vault: VaultOpt = None,
 ) -> None:
     """Count how you write (sentence length, questions, greetings...) from your samples."""
-    from keepfold import voice
+    from keepfold import render, voice
 
     v = open_vault(vault)
     m = voice.measure(v)

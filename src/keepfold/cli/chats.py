@@ -15,10 +15,6 @@ from typing import Annotated
 
 import typer
 
-from keepfold import (
-    render,
-)
-from keepfold.catalog import Catalog
 from keepfold.cli.common import (
     VaultOpt,
     apply_synced_forgets,
@@ -28,14 +24,6 @@ from keepfold.cli.common import (
 )
 from keepfold.cli.evaluate import eval_app
 from keepfold.cli.root import app
-from keepfold.events import (
-    EventLog,
-    local_day,
-)
-from keepfold.vault import (
-    CHAT_ARCHIVE,
-    VaultError,
-)
 
 chats_app = typer.Typer(invoke_without_command=True)
 
@@ -53,7 +41,8 @@ def chats_cmd(
     r"""List past chats (Claude Code, and Claude Chat once imported), newest first; \[saved]
     marks ones already saved. `keepfold chats archive` moves chat pages out of git."""  # \[ keeps
     # Rich markup in --help from eating [saved]
-    from keepfold import chats
+    from keepfold import chats, render
+    from keepfold.events import EventLog
 
     if ctx.invoked_subcommand:
         return
@@ -86,6 +75,7 @@ def chats_archive_cmd(
     stay searchable, links keep working, and they leave the vault's git (old commits keep
     them). New chat pages go there too. --undo moves them back."""
     from keepfold import chat_archive
+    from keepfold.vault import CHAT_ARCHIVE
 
     v = open_vault(vault)
     where, to = (CHAT_ARCHIVE, "resources") if undo else ("resources", CHAT_ARCHIVE)
@@ -153,6 +143,7 @@ def import_chats_cmd(
     redacted; re-importing a newer export updates them. With --auto, save past chats as chat
     pages instead: your own turns only (a coding session as a short summary)."""
     from keepfold import chats, importers
+    from keepfold.vault import VaultError
 
     if auto:
         from keepfold import chat_import
@@ -316,7 +307,10 @@ def harvest_status(
     bridged hubs, the yes-rate, the waiting backlog, the 7-day keep share, the empty rate per
     app, and each run's pages with its `keepfold undo` command."""
     from keepfold import harvest, semantic, topics
+    from keepfold.catalog import Catalog
+    from keepfold.events import EventLog, local_day
     from keepfold.index import Index
+    from keepfold.vault import VaultError
 
     if since is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", since):
         raise VaultError("invalid_argument", "--since must be a day like 2026-11-01.")

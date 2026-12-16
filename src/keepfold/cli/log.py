@@ -7,21 +7,14 @@ event id, time, day and source are stamped by the server, never taken from the c
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 import typer
 
-from keepfold.catalog import Catalog, resolve_or_inbox
 from keepfold.cli.common import VaultOpt, cli_command, open_vault
-from keepfold.events import (
-    EventLog,
-    local_day,
-    log_assessment,
-)
-from keepfold.vault import (
-    Vault,
-    VaultError,
-)
+
+if TYPE_CHECKING:
+    from keepfold.vault import Vault
 
 log_app = typer.Typer(no_args_is_help=True, help="Record evidence (source external).")
 
@@ -50,6 +43,10 @@ def log_result(
     vault: VaultOpt = None,
 ) -> None:
     """Log a graded result on a concept."""
+    from keepfold.catalog import Catalog, resolve_or_inbox
+    from keepfold.events import EventLog
+    from keepfold.vault import VaultError
+
     if outcome not in VERDICTS:
         raise VaultError("invalid_argument", "The outcome must be pass, partial or fail.")
     v = open_vault(vault)
@@ -73,6 +70,8 @@ def log_solved(
     vault: VaultOpt = None,
 ) -> None:
     """Log a solved problem (a correct verdict on its primary concept)."""
+    from keepfold.events import EventLog, local_day
+
     v = open_vault(vault)
     _problem(v, problem)
     EventLog(v).append(
@@ -110,6 +109,8 @@ def log_assessment_cmd(
     vault: VaultOpt = None,
 ) -> None:
     """Log an assessment result; creates the assessment note if it is missing."""
+    from keepfold.events import EventLog, log_assessment
+
     v = open_vault(vault)
     felt_weak = [w.strip() for w in (weak or "").split(",") if w.strip()]
     log_assessment(
@@ -131,6 +132,9 @@ def log_assessment_cmd(
 @cli_command
 def log_taught(concept: str, vault: VaultOpt = None) -> None:
     """Mark a concept as taught, not yet checked."""
+    from keepfold.catalog import Catalog, resolve_or_inbox
+    from keepfold.events import EventLog
+
     v = open_vault(vault)
     obj = resolve_or_inbox(v, Catalog.load(v), concept, "keepfold log taught")
     EventLog(v).append(session="cli", kind="taught", source="external", fields={"object": obj})

@@ -11,13 +11,8 @@ from typing import Annotated
 
 import typer
 
-from keepfold import (
-    taint,
-)
+from keepfold import taint
 from keepfold.cli.common import cli_command
-from keepfold.vault import (
-    VaultError,
-)
 
 llm_app = typer.Typer(no_args_is_help=True, help="The optional local LLM (loopback only).")
 
@@ -105,6 +100,7 @@ def llm_start(
     (`lms server start`), and wait until it answers. Never installs or downloads."""
     from keepfold.app import wizard
     from keepfold.gpu import client
+    from keepfold.vault import VaultError
 
     if runner is None:
         cfg = taint.config().get("localllm")

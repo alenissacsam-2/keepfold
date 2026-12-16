@@ -9,18 +9,8 @@ from typing import Annotated
 
 import typer
 
-from keepfold import (
-    render,
-)
-from keepfold.catalog import Catalog
 from keepfold.cli.common import VaultOpt, cli_command, open_vault
 from keepfold.cli.root import app
-from keepfold.events import (
-    local_day,
-)
-from keepfold.vault import (
-    VaultError,
-)
 
 
 @app.command("lint")
@@ -38,6 +28,8 @@ def lint_cmd(
 ) -> None:
     """List vault problems to fix and add a line to log.md."""
     from keepfold import lint as lint_mod
+    from keepfold import render
+    from keepfold.events import local_day
 
     v = open_vault(vault)
     findings, totals = lint_mod.lint_report(v)
@@ -65,6 +57,7 @@ def agent_text_cmd(vault: VaultOpt = None) -> None:
     """Print every fixed string an agent can see (server instructions, tool descriptions, next
     hints, SKILL.md, hook templates, the rule-file block), then its size per app profile."""
     from keepfold import agent_text, profiles
+    from keepfold.vault import VaultError
 
     srcs = agent_text.sources()
     for label, channel, text in srcs:
@@ -122,6 +115,8 @@ def rollups_cmd(
 def reflect_cmd(vault: VaultOpt = None) -> None:
     """Show the reflect pack: unconfirmed lines, emerging clusters, old fleeting lines, week."""
     from keepfold import reflect as reflect_mod
+    from keepfold import render
+    from keepfold.catalog import Catalog
 
     v = open_vault(vault)
     out = reflect_mod.reflect(v, Catalog.load(v), datetime.now(UTC))
@@ -166,7 +161,7 @@ def pack_cmd(
 ) -> None:
     """Print a context pack to paste into a web chat (ChatGPT, Gemini): your pinned core, then
     the pack's preference lines, at most 1,500 (or 5,000) characters, never a private page."""
-    from keepfold import packs
+    from keepfold import packs, render
 
     if name not in packs.PACKS:
         typer.echo(f"error: the pack is one of {', '.join(packs.PACKS)}.", err=True)
