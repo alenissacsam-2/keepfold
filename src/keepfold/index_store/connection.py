@@ -9,6 +9,7 @@ import secrets
 import sqlite3
 import threading
 import time
+from pathlib import Path
 from typing import Literal
 
 from keepfold import hot, index_cols
@@ -16,15 +17,13 @@ from keepfold import hot, index_cols
 from . import consts, lazy
 from .consts import DB_FILE, FORMAT
 from .dbutil import _busy, _corrupt, _retry, _unlink
-from .schema import FTS_TABLES, GRAPH_TABLES, TABLES, _code_shape, _shape
+from .schema import FTS_TABLES, GRAPH_TABLES, TABLES, _code_shape, _shape, run_statements
 
 log = logging.getLogger(__name__)
 
 
 class _ConnectionMixin:
     """Open, close and rebuild the store's file."""
-
-    # ---- the connection -------------------------------------------------------------
 
     @property
     def db(self) -> sqlite3.Connection:
@@ -106,50 +105,66 @@ class _ConnectionMixin:
 
     def _start_check(self) -> None:
         """quick_check reads every page (4 s at 50k pages), so it runs on a connection of its own,
-        after CHECK_DELAY_S and when the `checked` stamp is a day old, never inside a first call
-        (F4). It holds a read transaction only: a writer never waits for it, and the checkpoints
+        after CHECK_DELAY_S and when the `checked` stamp is a day old, never inside a first call.
+        It holds a read transaction only: a writer never waits for it, and the checkpoints
         that would (TRUNCATE) never wait either (`_checkpoint`). A bad result makes the next
         `sync` quarantine the file. shortcut: a process that ends first (a short CLI command)
         never learns the result; the next long-lived one checks."""
-        path, stop = self.path, threading.Event()
+        stop = threading.Event()
         self._check_stop = stop
-
-        def run() -> None:
-            con, bad = None, False
-            if stop.wait(consts.CHECK_DELAY_S):  # a release first: the next open starts it again
-                return
-            self._checked = True  # the check runs (or is not due) once per process
-            try:
-                con = sqlite3.connect(str(path), timeout=5.0, check_same_thread=False)
-                self._check_con = con
-                row = con.execute("SELECT v FROM meta WHERE k = 'checked'").fetchone()
-                if row and time.time() - float(row[0]) < consts.CHECK_EVERY_S:
-                    return
-                bad = self._run_check(con)
-                # The stamp waits for the lock (the opener may still hold it: a slow box ran the
-                # check twice a day); short waits, so a release holding the lock ends us at once.
-                while not bad and not stop.is_set():
-                    if not self.lock.acquire(timeout=0.1):
-                        continue
-                    try:
-                        if self._db is not None and not stop.is_set():
-                            with self._tx():
-                                self._set_meta("checked", str(int(time.time())))
-                    except sqlite3.Error:
-                        pass
-                    finally:
-                        self.lock.release()
-                    break
-            except (sqlite3.Error, ValueError) as e:  # busy or interrupted: no verdict
-                bad = isinstance(e, sqlite3.Error) and _corrupt(e)
-            finally:
-                if con is not None:
-                    with contextlib.suppress(sqlite3.Error):
-                        con.close()
-            self._bad_check = self._bad_check or bad
-
-        self._check_thread = threading.Thread(target=run, name="keepfold-index-check", daemon=True)
+        self._check_thread = threading.Thread(
+            target=self._check_main,
+            args=(self.path, stop),
+            name="keepfold-index-check",
+            daemon=True,
+        )
         self._check_thread.start()
+
+    def _check_main(self, path: Path, stop: threading.Event) -> None:
+        """The check thread: wait out the delay, check unless a stamp says it ran lately, then
+        stamp the file."""
+        con, bad = None, False
+        if stop.wait(consts.CHECK_DELAY_S):  # a release first: the next open starts it again
+            return
+        self._checked = True  # the check runs (or is not due) once per process
+        try:
+            con = sqlite3.connect(str(path), timeout=5.0, check_same_thread=False)
+            self._check_con = con
+            if self._check_is_recent(con):
+                return
+            bad = self._run_check(con)
+            if not bad:
+                self._stamp_checked(stop)
+        except (sqlite3.Error, ValueError) as e:  # busy or interrupted: no verdict
+            bad = isinstance(e, sqlite3.Error) and _corrupt(e)
+        finally:
+            if con is not None:
+                with contextlib.suppress(sqlite3.Error):
+                    con.close()
+        self._bad_check = self._bad_check or bad
+
+    @staticmethod
+    def _check_is_recent(con: sqlite3.Connection) -> bool:
+        """Did a check run within CHECK_EVERY_S, by the file's `checked` stamp?"""
+        row = con.execute("SELECT v FROM meta WHERE k = 'checked'").fetchone()
+        return bool(row) and time.time() - float(row[0]) < consts.CHECK_EVERY_S
+
+    def _stamp_checked(self, stop: threading.Event) -> None:
+        """Write the `checked` stamp. It waits for the lock (the opener may still hold it: a slow
+        box ran the check twice a day), in short waits, so a release holding the lock ends us at
+        once."""
+        while not stop.is_set():
+            if not self.lock.acquire(timeout=0.1):
+                continue
+            try:
+                if self._db is not None and not stop.is_set():
+                    with self._tx():
+                        self._set_meta("checked", str(int(time.time())))
+            except sqlite3.Error:
+                pass
+            finally:
+                self.lock.release()
+            break
 
     @staticmethod
     def _run_check(con: sqlite3.Connection) -> bool:
@@ -186,9 +201,8 @@ class _ConnectionMixin:
             if db.execute("SELECT 1 FROM sqlite_master WHERE name = 'meta'").fetchone():
                 db.execute("ROLLBACK")
                 return False
-            for stmt in (TABLES, GRAPH_TABLES, FTS_TABLES, hot.HOT_TABLES):
-                for s in (x for x in stmt.split(";\n") if x.strip()):  # one statement at a time
-                    db.execute(s)
+            for sql in (TABLES, GRAPH_TABLES, FTS_TABLES, hot.HOT_TABLES):
+                run_statements(db, sql)
             db.executemany(
                 "INSERT INTO meta VALUES (?, ?)",
                 [
@@ -217,8 +231,7 @@ class _ConnectionMixin:
         db.execute("BEGIN IMMEDIATE")
         try:
             if not db.execute("SELECT 1 FROM meta WHERE k = 'graph'").fetchone():
-                for s in (x for x in GRAPH_TABLES.split(";\n") if x.strip()):
-                    db.execute(s)
+                run_statements(db, GRAPH_TABLES)
                 db.execute("INSERT OR REPLACE INTO meta VALUES ('graph', '1')")
             db.execute("COMMIT")
         except BaseException:
@@ -231,8 +244,7 @@ class _ConnectionMixin:
         db.execute("BEGIN IMMEDIATE")
         try:
             if not db.execute("SELECT 1 FROM meta WHERE k = 'hot'").fetchone():
-                for s in (x for x in hot.HOT_TABLES.split(";\n") if x.strip()):
-                    db.execute(s)
+                run_statements(db, hot.HOT_TABLES)
                 db.execute("INSERT OR REPLACE INTO meta VALUES ('hot', '1')")
             db.execute("COMMIT")
         except BaseException:

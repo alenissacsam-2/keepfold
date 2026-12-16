@@ -52,6 +52,7 @@ from .consts import DB_FILE, SQLITE_MIN
 from .folds import _FoldsMixin
 from .hidden import _HiddenMixin
 from .maintenance import _MaintenanceMixin
+from .mentions import _MentionsMixin
 from .parallel import _ParallelMixin
 from .prepare import _PrepareMixin
 from .reads import _ReadsMixin
@@ -67,6 +68,7 @@ class IndexStore(
     _FoldsMixin,
     _WritesMixin,
     _ReadsMixin,
+    _MentionsMixin,
     _MaintenanceMixin,
     _ScannerMixin,
     _PrepareMixin,
@@ -109,19 +111,39 @@ class IndexStore(
         self.lock = threading.RLock()
         self.gen = 0
         self.catalog: Any = None  # the last Index's: the exit flush needs one for planner.hidden
-        self.mode, self.why_memory = "disk", None
-        if private:
-            self.mode, self.why_memory = "memory", "a view that never writes"
-        elif os.environ.get("KEEPFOLD_INDEX", "").lower() == "memory":
-            self.mode, self.why_memory = "memory", "KEEPFOLD_INDEX=memory is set"
-        elif not vault_format.writable(vault.root):  # a vault that refuses writes gets none
-            self.mode, self.why_memory = "memory", "the vault refuses writes"
-        elif tuple(map(int, sqlite3.sqlite_version.split("."))) < SQLITE_MIN:
-            self.mode, self.why_memory = "memory", f"SQLite {sqlite3.sqlite_version} is too old"
-        elif why := netcheck.network_reason(vault.root):
-            self.mode, self.why_memory = "memory", f"the vault is on {why}"
+        self.mode, self.why_memory = self._pick_mode(vault, private)
         self.path = vault.root / ".keepfold" / DB_FILE if self.mode == "disk" else None
         self._db: sqlite3.Connection | None = None
+        self._init_maps()
+        self._init_scan_state()
+        self._init_check_state()
+        # a folds rebuild in batches is under way in the file (`_fold_begin`); `_fold_last` is the
+        # last rowid its new tables hold, read when a transaction begins (None: no rebuild)
+        self._fold_on = False
+        self._fold_last: int | None = None
+        # the hot postings (keepfold.hot); `_hot_armed` says the open transaction logs its page
+        # writes in `hot_chg` and `recent` (read when it begins, under the write lock)
+        self.hot = hot.Hot(self)
+        self._hot_armed = False
+        self._dirs = [(d, k) for k in Vault.KIND_DIRS for d in Vault.dirs(k)]
+
+    @staticmethod
+    def _pick_mode(vault: Vault, private: bool) -> tuple[str, str | None]:
+        """("disk", None), or ("memory", why): the file is used unless one of these holds."""
+        if private:
+            return "memory", "a view that never writes"
+        if os.environ.get("KEEPFOLD_INDEX", "").lower() == "memory":
+            return "memory", "KEEPFOLD_INDEX=memory is set"
+        if not vault_format.writable(vault.root):  # a vault that refuses writes gets none
+            return "memory", "the vault refuses writes"
+        if tuple(map(int, sqlite3.sqlite_version.split("."))) < SQLITE_MIN:
+            return "memory", f"SQLite {sqlite3.sqlite_version} is too old"
+        if why := netcheck.network_reason(vault.root):
+            return "memory", f"the vault is on {why}"
+        return "disk", None
+
+    def _init_maps(self) -> None:
+        """The process-wide maps, empty until a view first asks."""
         self._rows: dict[str, dict] | None = None
         self._lazy = False  # the loaded rows hold no body (LazyRow): set by `_load_rows`
         # (gen, id -> body): the last find's winners, read once by `remember_bodies` so a LazyRow
@@ -149,6 +171,9 @@ class IndexStore(
         # this store ran; the next view within RESCAN_S under the same mark skips its own
         # (tools.keepfold.Keepfold._scan_due). Cleared with the maps: a reopened store is scanned.
         self.scanned: tuple[float, tuple] | None = None
+
+    def _init_scan_state(self) -> None:
+        """The background scan, the sync's bookkeeping and the write flags."""
         # the background scan (`start_scanner`): its thread and stop flag; `scan_gen` moves when
         # a scan brought in a change, so a server core knows to settle its view
         self._scanner: tuple[threading.Thread, threading.Event] | None = None
@@ -158,22 +183,16 @@ class IndexStore(
         self._bad: dict[str, tuple[int, int]] = {}  # rel -> stat of a file that did not parse
         self._import_pending = False  # a new file: the first full sync may import the snapshot
         self._seen = (0, "", None)  # (gen, epoch, data_version) as of the last poll
+        self._lost_text = False  # a page turned private since the last scrub
+        self._rewrote = False  # a page was changed or dropped since the last WAL truncate
+
+    def _init_check_state(self) -> None:
+        """The background quick_check: its thread, connection and verdict."""
         self._checked = False  # quick_check was due once in this process
         self._bad_check = False  # it failed: the next sync quarantines the file
         self._check_thread: threading.Thread | None = None
         self._check_con: sqlite3.Connection | None = None
         self._check_stop = threading.Event()  # ends a check that still waits its delay
-        self._lost_text = False  # a page turned private since the last scrub
-        self._rewrote = False  # a page was changed or dropped since the last WAL truncate
-        # R71 B9: a folds rebuild in batches is under way in the file (`_fold_begin`); `_fold_last`
-        # is the last rowid its new tables hold, read when a transaction begins (None: no rebuild)
-        self._fold_on = False
-        self._fold_last: int | None = None
-        # R71 B3: the hot postings (keepfold.hot); `_hot_armed` says the open transaction logs its
-        # page writes in `hot_chg` and `recent` (read when it begins, under the write lock)
-        self.hot = hot.Hot(self)
-        self._hot_armed = False
-        self._dirs = [(d, k) for k in Vault.KIND_DIRS for d in Vault.dirs(k)]
 
 
 # Dependency order: each module imports only the ones before it.

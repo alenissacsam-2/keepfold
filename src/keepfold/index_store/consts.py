@@ -14,6 +14,7 @@ GONE_KEEP = 10_000  # tombstones kept for other processes
 MMAP_BYTES = 1 << 30  # reads of the file map it (no copy per page): a broad match reads thousands
 OPEN, PRIVATE, HIDDEN = 0, 1, 2  # pages.state: text kept, own `private: true`, hidden by a parent
 DROPPED = -1  # a pending row-map change: the page is gone
+FLAGGING_KINDS = ("domain", "area", "concept")  # with their own `private: true` they hide a subtree
 HIDING_KINDS = ("domain", "area", "concept", "mistake")  # their pages decide planner.hidden
 BG_SCAN_PAGES = 20_000  # open pages from which a thread, not a tool call, scans for outside edits
 SCAN_IDLE_X = 10  # the thread waits this many times its last scan's time before the next one
@@ -39,6 +40,7 @@ __all__ = (
     "PRIVATE",
     "HIDDEN",
     "DROPPED",
+    "FLAGGING_KINDS",
     "HIDING_KINDS",
     "BG_SCAN_PAGES",
     "SCAN_IDLE_X",

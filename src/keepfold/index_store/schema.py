@@ -88,13 +88,19 @@ def _shape(db: sqlite3.Connection) -> dict[str, list[str]]:
     return {t: [r[1] for r in db.execute(f"PRAGMA table_info({t})")] for t in SHAPED}
 
 
+def run_statements(db: sqlite3.Connection, sql: str) -> None:
+    """Run a script one statement at a time: `;` at the end of a line ends one."""
+    for stmt in sql.split(";\n"):
+        if stmt.strip():
+            db.execute(stmt)
+
+
 def _code_shape() -> dict[str, list[str]]:
     """The column names this code's schema gives `SHAPED` (a scratch database in memory)."""
     db = sqlite3.connect(":memory:")
     try:
         for text in (_tables(), _fts_tables()):
-            for s in (x for x in text.split(";\n") if x.strip()):
-                db.execute(s)
+            run_statements(db, text)
         return _shape(db)
     finally:
         db.close()
@@ -113,5 +119,6 @@ __all__ = (
     "NEW",
     "SHAPED",
     "_shape",
+    "run_statements",
     "_code_shape",
 )

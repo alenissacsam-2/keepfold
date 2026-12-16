@@ -27,12 +27,10 @@ class _FoldsMixin:
         lands too)."""
         self.db.execute("DROP VIEW IF EXISTS fts_v")
         self.db.execute("DROP TABLE IF EXISTS derived")
-        for s in (x for x in schema._derived_sql().split(";\n") if x.strip()):
-            self.db.execute(s)
+        schema.run_statements(self.db, schema._derived_sql())
         for s in DROP_FTS.split("; "):
             self.db.execute(s.rstrip(";"))
-        for s in (x for x in FTS_TABLES.split(";\n") if x.strip()):
-            self.db.execute(s)
+        schema.run_statements(self.db, FTS_TABLES)
         self.hot.clear()  # every count changes with the tables: none is kept, none is logged
         last = 0
         while rows := self.db.execute(
@@ -42,7 +40,17 @@ class _FoldsMixin:
         ).fetchall():
             for r in rows:
                 note = Note(Path(r[1]), r[2], r[7], json.loads(r[8]), r[9])
-                self._put_page(r[1], r[2], r[3], r[4], note, OPEN, r[5], r[6], reindex=True)
+                self._put_page(
+                    r[1],
+                    r[2],
+                    r[3],
+                    r[4],
+                    note,
+                    state=OPEN,
+                    confirmed=r[5],
+                    hash=r[6],
+                    reindex=True,
+                )
             last = rows[-1][0]
         self._set_meta("folds", self._folds_key())
         self._set_meta("folds_blocking", index_cols.FOLDS_BLOCKING)
@@ -73,8 +81,7 @@ class _FoldsMixin:
             }:
                 self._fold_abort()  # none, or another code's: start from rowid 0
                 stmts = schema._derived_sql(NEW) + _fts_tables(NEW)
-                for st in (x for x in stmts.split(";\n") if x.strip()):
-                    self.db.execute(st)
+                schema.run_statements(self.db, stmts)
                 self._set_meta("folds_next", want)
                 self._set_meta("folds_last_rowid", "0")
         self._fold_on = True
@@ -106,9 +113,8 @@ class _FoldsMixin:
             for rowid, rel, kind, id, fields, body in rows:
                 note = Note(Path(rel), kind, id, json.loads(fields), body)
                 d = index_cols.derive(note)
-                self._index_row(NEW, rowid, id, kind, body, d)
-                c.execute("DELETE FROM edges WHERE src = ?", (id,))  # as `rebuild` does: the
-                c.execute("DELETE FROM ment WHERE src = ?", (id,))  # graph fills them again
+                self._index_row(NEW, rowid, note, kind, d)
+                self._delete_graph_rows(id, nodes=False)  # the graph fills them again
                 c.execute("INSERT OR REPLACE INTO nodes VALUES (?, ?, ?)", (id, kind, d.raw[0]))
                 if d.edges:
                     c.executemany(

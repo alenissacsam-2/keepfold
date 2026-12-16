@@ -36,17 +36,23 @@ _REMOTE_FS = frozenset(
 )
 
 
+def _mount_entry(line: str, fmt: Literal["proc", "mount"]) -> tuple[str, str]:
+    """(mount point, file-system type) of one line of mount text; ("", "") for a line with none."""
+    if fmt == "proc":
+        f = line.split()
+        return (f[1].replace("\\040", " "), f[2]) if len(f) > 2 else ("", "")
+    m = re.match(
+        r".* on (.+) \(([^,)]+)", line
+    )  # macOS: "//host/share on /Volumes/share (smbfs, ..."
+    return (m[1], m[2]) if m else ("", "")
+
+
 def remote_fs(mounts: str, path: str, fmt: Literal["proc", "mount"] = "proc") -> str | None:
     """The file-system type of the longest mount point holding `path` when it is a network or
     synced one, else None. `mounts`: /proc/mounts text ("proc") or `mount` output ("mount")."""
     best, kind = "", ""
     for line in mounts.splitlines():
-        if fmt == "proc":
-            f = line.split()
-            point, fs = (f[1].replace("\\040", " "), f[2]) if len(f) > 2 else ("", "")
-        else:  # macOS: "//user@host/share on /Volumes/share (smbfs, nodev, ...)"
-            m = re.match(r".* on (.+) \(([^,)]+)", line)
-            point, fs = (m[1], m[2]) if m else ("", "")
+        point, fs = _mount_entry(line, fmt)
         if (
             point
             and (path == point or path.startswith(point.rstrip("/") + "/"))

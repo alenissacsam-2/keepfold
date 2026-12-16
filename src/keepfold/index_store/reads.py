@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import json
 import logging
-import re
-import sqlite3
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
@@ -159,113 +157,6 @@ class _ReadsMixin:
                 "SELECT count(*) FROM pages" + (" WHERE state = 0" if open_only else "")
             ).fetchone()[0]
 
-    EXACT_MAX = 2_000  # pages: up to this many, `mentioning` returns every open page
-
-    _FIELD_WS = re.compile(r"(?:\s|\\[nrt])+")  # a run of space, or JSON's escape of one
-
-    @staticmethod
-    def _field_needles(phrases: list[str]) -> re.Pattern:
-        """A pattern that finds any of `phrases` in a row's `fields` JSON as `_field_text` makes
-        it: each phrase whole (casefolded, one space between words, its first 60 characters), or
-        for one with a quote, backslash or control character (JSON writes those another way) its
-        longest word that has none. A needle that starts or ends in a word character must not
-        touch another, as the caller's own pattern has it (id `page-1` is not in `page-12`). One
-        regex trie, so a row costs a few microseconds however many phrases (a forget of 100
-        pages sweeps ~900). A phrase with no needle at all makes every row a candidate."""
-        # as forget's `_edge`: no edge on CJK, which has no spaces between words (a looser
-        # needle than the caller's pattern is fine; a stricter one would lose a row)
-        edge = re.compile(r"(?![\u3040-\u30ff\u3400-\u9fff])[\w-]")
-        words: dict[str, str] = {}  # needle -> the lookahead its end needs ("" for none)
-        for p in phrases:
-            norm = " ".join(p.casefold().split())
-            if not norm:
-                return re.compile("")
-            if not (norm.isprintable() and '"' not in norm and "\\" not in norm):
-                ok = [w for w in norm.split() if '"' not in w and "\\" not in w and w.isprintable()]
-                if not ok:
-                    return re.compile("")
-                norm = max(ok, key=len)
-            cut = norm[:60]
-            end = r"(?![\w-])" if len(cut) == len(norm) and edge.match(cut[-1]) else ""
-            words[cut] = end if words.get(cut, end) == end else ""
-
-        def trie(needles: dict[str, str]) -> str:
-            root: dict = {}
-            for w, end in needles.items():
-                node = root
-                for ch in w:
-                    node = node.setdefault(ch, {})
-                node[None] = end  # None: a needle ends here
-
-            def rx(node: dict) -> str:
-                alts = [re.escape(ch) + rx(sub) for ch, sub in node.items() if ch is not None]
-                if None in node:
-                    if not alts and not node[None]:
-                        return ""
-                    alts.append(node[None])  # one that ends here, whatever goes on past it
-                return alts[0] if len(alts) == 1 else "(?:" + "|".join(alts) + ")"
-
-            return rx(root)
-
-        left = {w: e for w, e in words.items() if edge.match(w[0])}
-        rest = {w: e for w, e in words.items() if w not in left}
-        alts = ([r"(?<![\w-])" + trie(left)] if left else []) + ([trie(rest)] if rest else [])
-        return re.compile("|".join(f"(?:{a})" for a in alts) or "(?!)")  # no phrase: no row
-
-    @classmethod
-    def _field_text(cls, fields: str) -> str:
-        return cls._FIELD_WS.sub(" ", fields.casefold())
-
-    def mentioning(self, phrases: Iterable[str], ids: Iterable[str]) -> list[tuple[str, str, str]]:
-        """(rel, body, fields JSON) of the open pages that may mention one of `phrases` (each
-        matched as a full-text phrase through the table's tokenizer) or link to one of `ids`: a
-        superset the caller checks with its own pattern, which costs the full-text index and the
-        graph instead of a read of every page (forget's "your pages that still mention it", per
-        forget). Up to EXACT_MAX pages it returns them all. Above that the body, title, aliases,
-        headings and summary come from the full-text index, and every front-matter field (any
-        key) from a scan of the stored `fields` JSON for one word of each phrase (casefolded, as
-        written): no page is parsed, and the rows read are `fields` only."""
-        words, ids = list(phrases), list(ids)
-        with self.lock:
-            db = self.db
-            cols = "rel, body, fields"
-            if (
-                db.execute("SELECT count(*) FROM pages WHERE state = 0").fetchone()[0]
-                <= self.EXACT_MAX
-            ):
-                return db.execute(f"SELECT {cols} FROM pages WHERE state = 0").fetchall()
-            out: dict[str, tuple[str, str, str]] = {}
-            needles = self._field_needles(words)
-            hit = [
-                rel
-                for rel, fields in db.execute("SELECT rel, fields FROM pages WHERE state = 0")
-                if needles.search(self._field_text(fields))
-            ]
-            for chunk in (hit[i : i + 400] for i in range(0, len(hit), 400)):
-                for r in db.execute(
-                    f"SELECT {cols} FROM pages WHERE rel IN ({','.join('?' * len(chunk))})", chunk
-                ):
-                    out[r[0]] = r
-            if words:
-                q = " OR ".join('"' + w.replace('"', "") + '"' for w in words)
-                try:
-                    for r in db.execute(
-                        f"SELECT {cols} FROM pages WHERE state = 0 AND rowid IN "
-                        "(SELECT rowid FROM fts WHERE fts MATCH ?)",
-                        (q,),
-                    ):
-                        out[r[0]] = r
-                except sqlite3.OperationalError as e:  # a query FTS5 cannot parse: no hits
-                    log.info("index store: mention query refused (%s)", type(e).__name__)
-            for chunk in (ids[i : i + 400] for i in range(0, len(ids), 400)):
-                for r in db.execute(
-                    f"SELECT {cols} FROM pages WHERE state = 0 AND id IN (SELECT src FROM "
-                    f"edges WHERE dst IN ({','.join('?' * len(chunk))}))",
-                    chunk,
-                ):
-                    out[r[0]] = r
-            return list(out.values())
-
     def _memo(self, name: str, make):
         """`make()` once per store generation (the gen of the last commit or poll)."""
         with self.lock:
@@ -295,31 +186,39 @@ class _ReadsMixin:
                 for (id,) in self.db.execute("SELECT id FROM gone WHERE gen > ?", (seen,)):
                     got.pop(id, None)
         if fresh:  # every open page of the kind, in rowid order, as of `gen` or later
-            for id, title, body in self.iter_bodies((kind,), titles=True):
-                if (v := parse(title, body)) is not None:
-                    got[id] = v
-        else:  # the pages written since: a page that is gone, private or of another kind drops
-            last = seen
-            while True:  # one batch a lock hold; gens are unique, so `gen > last` loses none
-                with self.lock:
-                    if self._db is None:
-                        return got
-                    rows = self.db.execute(
-                        "SELECT gen, id, state, kind, title, CASE WHEN state = 0 AND kind = ?1 "
-                        "THEN body END FROM pages WHERE gen > ?2 ORDER BY gen LIMIT ?3",
-                        (kind, last, consts.BATCH),
-                    ).fetchall()
-                for _, id, state, k, title, body in rows:
-                    if state == OPEN and k == kind and (v := parse(title, body)) is not None:
-                        got[id] = v
-                    else:
-                        got.pop(id, None)
-                if len(rows) < consts.BATCH:
-                    break
-                last = rows[-1][0]
+            self._fold_all(got, kind, parse)
+        elif not self._fold_since(got, seen, kind, parse):
+            return got  # released while it ran: nothing to keep
         with self.lock:  # as of `gen`: a write after it has a higher gen, read at the next call
             self._folds[name] = (gen, epoch, got)
         return got
+
+    def _fold_all(self, got: dict, kind: str, parse) -> None:
+        for id, title, body in self.iter_bodies((kind,), titles=True):
+            if (v := parse(title, body)) is not None:
+                got[id] = v
+
+    def _fold_since(self, got: dict, seen: int, kind: str, parse) -> bool:
+        """Parse the pages written since generation `seen` into `got`: a page that is gone,
+        private or of another kind drops. False when the store was released meanwhile."""
+        last = seen
+        while True:  # one batch a lock hold; gens are unique, so `gen > last` loses none
+            with self.lock:
+                if self._db is None:
+                    return False
+                rows = self.db.execute(
+                    "SELECT gen, id, state, kind, title, CASE WHEN state = 0 AND kind = ?1 "
+                    "THEN body END FROM pages WHERE gen > ?2 ORDER BY gen LIMIT ?3",
+                    (kind, last, consts.BATCH),
+                ).fetchall()
+            for _, id, state, k, title, body in rows:
+                if state == OPEN and k == kind and (v := parse(title, body)) is not None:
+                    got[id] = v
+                else:
+                    got.pop(id, None)
+            if len(rows) < consts.BATCH:
+                return True
+            last = rows[-1][0]
 
     def flagged(self) -> frozenset[str]:
         """Ids of the domains, areas and concepts with their own `private: true`."""
@@ -358,38 +257,53 @@ class _ReadsMixin:
             gen, epoch = int(self._meta("gen") or 0), self._meta("epoch") or ""
             seen = self._seen[0]
             if epoch != self._seen[1] or seen < int(self._meta("gone_floor") or 0):
-                old = set(self._rows) | set(self._marks)  # rebuilt elsewhere, or too far behind
-                self._rows = None
-                self._load_rows()
-                assert self._rows is not None
-                return old | set(self._rows) | set(self._marks)
-            changed: set[str] = set()
-            for (id,) in self.db.execute("SELECT id FROM gone WHERE gen > ?", (seen,)):
-                changed.add(id)
-                self._rows.pop(id, None)
-                self._marks.pop(id, None)
-                self._rid = None  # a tombstone does not carry the rowid
-                if self._p_id is not None and (path := self._id_p.pop(id, None)) is not None:
-                    self._p_id.pop(path, None)
-                    self._p_stat.pop(path, None)
-            body_col = "''" if self._lazy else "body"
-            for r in self.db.execute(
-                f"SELECT id, state, kind, title, fields, {body_col}, rel, "
-                "mtime_ns, size, rowid FROM pages WHERE gen > ?",
-                (seen,),
-            ):
-                changed.add(r[0])
-                if self._rid is not None:
-                    self._rid[r[9]] = r[0]
-                if r[1] == OPEN:
-                    self._rows[r[0]] = self._row(
-                        r[0], r[2], r[3], r[4] if self._lazy else json.loads(r[4]), r[5]
-                    )
-                    self._marks.pop(r[0], None)
-                else:
-                    self._rows.pop(r[0], None)
-                    self._marks[r[0]] = r[1]
-                if self._p_id is not None:
-                    self._set_file(r[6], r[0], r[7], r[8])
+                return self._reload_rows()  # rebuilt elsewhere, or too far behind
+            changed = self._poll_gone(seen)
+            changed |= self._poll_written(seen)
             self._seen, self.gen = (gen, epoch, dv), gen
             return changed
+
+    def _reload_rows(self) -> set[str]:
+        """Read every row again; the ids of the old and the new maps."""
+        old = set(self._rows) | set(self._marks)
+        self._rows = None
+        self._load_rows()
+        assert self._rows is not None
+        return old | set(self._rows) | set(self._marks)
+
+    def _poll_gone(self, seen: int) -> set[str]:
+        """Drop the pages other processes dropped since generation `seen`."""
+        changed: set[str] = set()
+        for (id,) in self.db.execute("SELECT id FROM gone WHERE gen > ?", (seen,)):
+            changed.add(id)
+            self._rows.pop(id, None)
+            self._marks.pop(id, None)
+            self._rid = None  # a tombstone does not carry the rowid
+            if self._p_id is not None and (path := self._id_p.pop(id, None)) is not None:
+                self._p_id.pop(path, None)
+                self._p_stat.pop(path, None)
+        return changed
+
+    def _poll_written(self, seen: int) -> set[str]:
+        """Take in the pages other processes wrote since generation `seen`."""
+        changed: set[str] = set()
+        body_col = "''" if self._lazy else "body"
+        for r in self.db.execute(
+            f"SELECT id, state, kind, title, fields, {body_col}, rel, "
+            "mtime_ns, size, rowid FROM pages WHERE gen > ?",
+            (seen,),
+        ):
+            changed.add(r[0])
+            if self._rid is not None:
+                self._rid[r[9]] = r[0]
+            if r[1] == OPEN:
+                self._rows[r[0]] = self._row(
+                    r[0], r[2], r[3], r[4] if self._lazy else json.loads(r[4]), r[5]
+                )
+                self._marks.pop(r[0], None)
+            else:
+                self._rows.pop(r[0], None)
+                self._marks[r[0]] = r[1]
+            if self._p_id is not None:
+                self._set_file(r[6], r[0], r[7], r[8])
+        return changed

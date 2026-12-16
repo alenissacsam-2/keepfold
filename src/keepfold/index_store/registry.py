@@ -74,19 +74,25 @@ def _flush_at_exit() -> None:
     """A process that wrote pages and ends (a one-shot CLI command) brings the store level, so
     the next process does not wait for a scan. Gives up after 2 s: never holds the exit."""
     for store in list(_REGISTRY.values()):
-        if not store._dirty or store.catalog is None or store._db is None:
-            if store._rewrote and store._db is not None:  # F4: the WAL still holds old frames
-                store._checkpoint("TRUNCATE")
-            continue
-        if store.lock.acquire(timeout=2):
-            try:
-                store.sync(store.catalog, paths=())
-                if store._rewrote:
-                    store._checkpoint("TRUNCATE")
-            except Exception as e:  # noqa: BLE001  (the stat scan finishes it next time)
-                log.warning("index store: exit flush failed (%s)", type(e).__name__)
-            finally:
-                store.lock.release()
+        _flush_store(store)
+
+
+def _flush_store(store: IndexStore) -> None:
+    """Sync one store's own writes (a store with nothing to sync only truncates its WAL)."""
+    if not store._dirty or store.catalog is None or store._db is None:
+        if store._rewrote and store._db is not None:  # the WAL still holds old frames
+            store._checkpoint("TRUNCATE")
+        return
+    if not store.lock.acquire(timeout=2):
+        return
+    try:
+        store.sync(store.catalog, paths=())
+        if store._rewrote:
+            store._checkpoint("TRUNCATE")
+    except Exception as e:  # noqa: BLE001  (the stat scan finishes it next time)
+        log.warning("index store: exit flush failed (%s)", type(e).__name__)
+    finally:
+        store.lock.release()
 
 
 if _on_track not in vault_mod.on_track:

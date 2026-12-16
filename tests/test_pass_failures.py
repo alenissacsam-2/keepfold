@@ -401,7 +401,7 @@ THREADS = {
     "start (sweep_synced, wait=False)",
     (
         "index_store/connection.py",
-        "run",
+        "self._check_main",
     ): "the index file's quick_check on a connection of its own, beside "
     "the first reads; a failure makes the next sync quarantine the file",
     (

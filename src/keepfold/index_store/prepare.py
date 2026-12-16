@@ -46,8 +46,6 @@ class _PrepareMixin:
         the vault's parse cache (the planner and levels then reuse the parse)."""
         if data is None:
             return self.vault._parse(self.vault._contained(path), kind)
-        from keepfold import vault as vault_mod
-
         self.vault._contained(path)
         text = data.decode("utf-8")
         parts = vault_mod._split(text)
@@ -64,15 +62,16 @@ class _PrepareMixin:
         rel: str,
         kind: str,
         path: Path,
-        mt: int,
-        sz: int,
+        stat: tuple[int, int],
+        *,
         start: int,
         force: bool,
         snap: Mapping | None,
         errors: list[str],
     ) -> _Prep | None:
         """Read and derive one page outside any transaction; None when it does not parse (its
-        error type goes to `errors`)."""
+        error type goes to `errors`). `stat`: (mtime_ns, size) as listed."""
+        mt, sz = stat
         racy = mt > start - consts.RACY_NS
         note = h = None
         try:
@@ -105,7 +104,12 @@ class _PrepareMixin:
         return [
             (
                 self._prepare(
-                    item[0], item[1], item[2], item[3], item[4], start, forced, snap, errors
+                    *item[:3],
+                    (item[3], item[4]),
+                    start=start,
+                    force=forced,
+                    snap=snap,
+                    errors=errors,
                 ),
                 item,
             )
