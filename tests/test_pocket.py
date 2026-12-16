@@ -7,9 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from keepfold import events, planner, pocket
+from keepfold import events, pocket
 from keepfold.catalog import Catalog
 from keepfold.events import EventLog
+from keepfold.planner import daily as planner_daily
+from keepfold.planner import practice as planner_practice
 from keepfold.vault import Vault
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -21,7 +23,8 @@ NOW = datetime(2026, 11, 15, 12, tzinfo=UTC)
 def v(tmp_path, monkeypatch):
     utc_day = lambda ts, tz=None: ts.astimezone(UTC).strftime("%Y-%m-%d")  # noqa: E731
     monkeypatch.setattr(events, "local_day", utc_day)
-    monkeypatch.setattr(planner, "local_day", utc_day)
+    monkeypatch.setattr(planner_daily, "local_day", utc_day)
+    monkeypatch.setattr(planner_practice, "local_day", utc_day)
     monkeypatch.setattr(pocket, "local_day", utc_day)
     root = tmp_path / "vault"
     shutil.copytree(FIXTURES / "vault_mini", root)
