@@ -25,7 +25,6 @@ __all__ = (
     "_ask_fields",
     "_remap_map",
     "_Items",
-    "_Fields",
     "_PLAN",
     "_with_ask_fields",
     "_share",
@@ -112,22 +111,6 @@ def _with_ask_fields(ev: dict, ask: dict) -> dict:
     return merged
 
 
-class _Fields:
-    """One event's own fields read together with its log payload's: the event wins."""
-
-    __slots__ = ("ev", "payload", "pkind")
-
-    def __init__(self, ev: dict):
-        self.ev = ev
-        self.payload = ev.get("payload") if isinstance(ev.get("payload"), dict) else {}
-        pkind = self.payload.get("kind") if ev.get("kind") == "log" else None
-        # touch, need, journal...: never taught, verdict or problem evidence
-        self.pkind = pkind if pkind in EVIDENCE_LOG_KINDS else None
-
-    def get(self, name: str):
-        return self.ev.get(name, self.payload.get(name))
-
-
 class _Items:
     """What a pass over placed events (live, regrades moved) remembers from one event to the
     next: the remap map, the asks, and the touched, primed, graded and solved sets. `item` turns
@@ -171,28 +154,32 @@ class _Items:
             return None
         if kind == "grade" and ev.get("ref") in self.asks:  # grade of a registered ask item
             ev = _with_ask_fields(ev, self.asks[ev["ref"]])
-        fields = _Fields(ev)
-        pid, concept, also = self._locate(fields)
-        verdict = self._verdict(fields, pid)
+        payload = ev.get("payload") if isinstance(ev.get("payload"), dict) else {}
+        pkind = payload.get("kind") if kind == "log" else None
+        if pkind not in EVIDENCE_LOG_KINDS:
+            pkind = None  # touch, need, journal...: never taught, verdict or problem evidence
+        problem = ev.get("problem", payload.get("problem"))
+        pid, concept, also = self._locate(ev, payload, problem)
+        verdict = self._verdict(ev, payload, pkind, pid)
         if verdict is _PLAN:
             return None
         item = _Item(
             ev,
             concept,
             verdict=verdict if verdict in ("correct", "partial", "wrong") else None,
-            taught=kind == "taught" or fields.pkind == "taught",
+            taught=kind == "taught" or pkind == "taught",
             also=[a for a in dict.fromkeys(also) if a and a != concept],
         )
-        item.hints = fields.get("hints") if isinstance(fields.get("hints"), int) else 0
-        item.confidence = fields.get("confidence")
-        item.item_type = self._item_type(fields, pid)
+        hints = ev.get("hints", payload.get("hints"))
+        item.hints = hints if isinstance(hints, int) else 0
+        item.confidence = ev.get("confidence", payload.get("confidence"))
+        item.item_type = self._item_type(ev, pkind, pid, problem)
         if kind != "ask":
             self._remember(item, pid)
         return item
 
-    def _locate(self, fields: _Fields) -> tuple[str | None, str | None, list[str | None]]:
+    def _locate(self, ev: dict, payload: dict, problem) -> tuple:
         """(problem id, concept, secondary concepts) an event lands on, remaps followed."""
-        ev, payload = fields.ev, fields.payload
         obj = self.follow(
             ev.get("object")
             or _prefixed(payload.get("concept"), "concept")
@@ -200,34 +187,35 @@ class _Items:
             or _prefixed(payload.get("problem"), "problem")
         )
         on_problem = isinstance(obj, str) and obj.startswith("problem:")
-        pid = obj if on_problem else _prefixed(fields.get("problem"), "problem")
+        pid = obj if on_problem else _prefixed(problem, "problem")
         concept = self.concept_of(
             _prefixed((self.linked(pid) or [None])[0], "concept") if on_problem else obj
         )
-        raw = fields.get("also") if isinstance(fields.get("also"), list) else []
+        raw = ev.get("also", payload.get("also"))
+        raw = raw if isinstance(raw, list) else []
         also = [self.concept_of(_prefixed(a, "concept")) for a in [*raw, *self.linked(pid)[1:]]]
         return pid, concept, also
 
-    def _verdict(self, fields: _Fields, pid: str | None):
+    def _verdict(self, ev: dict, payload: dict, pkind: str | None, pid: str | None):
         """The raw verdict an event carries, None for none, or `_PLAN` for a problem still to do."""
-        day = fields.ev.get("day")
-        if fields.ev.get("kind") == "grade" or fields.pkind == "self_report":
+        day = ev.get("day")
+        if ev.get("kind") == "grade" or pkind == "self_report":
             self.graded.add((pid, day))
-            return fields.get("verdict")
-        if fields.pkind != "problem_status":
+            return ev.get("verdict", payload.get("verdict"))
+        if pkind != "problem_status":
             return None
-        status = fields.payload.get("status")
+        status = payload.get("status")
         if status == "solved":
             # after that day's graded answer (a mock code phase) it is bookkeeping (board L2)
             return None if pid and (pid, day) in self.graded else "correct"
         return _PLAN if status == "todo" else None  # a plan is not evidence
 
-    def _item_type(self, fields: _Fields, pid: str | None) -> str | None:
-        item_type = fields.ev.get("item_type")
-        if item_type is None and (fields.get("problem") or fields.pkind == "problem_status"):
+    def _item_type(self, ev: dict, pkind: str | None, pid: str | None, problem) -> str | None:
+        item_type = ev.get("item_type")
+        if item_type is None and (problem or pkind == "problem_status"):
             # solving a problem applies the concept; re-solving one already solved correctly
             # on an earlier day recalls a remembered solution
-            day = fields.ev.get("day")
+            day = ev.get("day")
             return (
                 "recall" if day and pid in self.solved and self.solved[pid] < day else "application"
             )
