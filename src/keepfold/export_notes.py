@@ -98,6 +98,19 @@ TEXTY = frozenset(
 _LINK = re.compile(r"\[\[([^\[\]|#^]+)(?:[#^][^\[\]|]*)?(?:\|([^\[\]]*))?\]\]")
 _LABEL_DROP = re.compile(r'[\[\]"\\\r\n]')  # a label stays one line, valid inside YAML quotes
 _CSV_LEAD = ("=", "+", "-", "@", "\t", "\r")  # a spreadsheet would read these as a formula
+REPORT_COUNTS = (  # the counts a folder export reports, in this order
+    "pages",
+    "files",
+    "private",
+    "unreadable",
+    "copies",
+    "asks",
+    "claims",
+    "concepts",
+    "event_files",
+    "events_left_out",
+    "text_left_out",
+)
 
 
 def check_dest(dest: Path, vault: Vault) -> Path:
@@ -238,6 +251,183 @@ def _write(path: Path, data: bytes) -> None:
     atomic.replace(path, data, fsync=False)
 
 
+class _FolderExport:
+    """One folder export: scan the page folders for what may leave the vault, copy it, then
+    write the events, claims, levels and README. `counts` becomes `export`'s report."""
+
+    def __init__(
+        self,
+        vault: Vault,
+        dest: Path,
+        events: list[dict],
+        now: datetime,
+        *,
+        include_private: bool,
+        plain_links: bool,
+    ) -> None:
+        self.vault, self.root, self.dest = vault, vault.root, dest
+        self.events, self.now = events, now
+        self.include_private, self.plain_links = include_private, plain_links
+        self.tomb = tombstone.read(vault)  # what was forgotten stays out of the copy
+        self.hide_rels, self.ids = (set(), set()) if include_private else _private(vault)
+        self.counts: Counter = Counter()
+        self.plan: list[tuple[Path, str, bool]] = []  # (path, rel posix, is a page)
+        self.pages: dict[str, tuple[str, str]] = {}  # id -> (rel, title), the plain-links targets
+        self.left_out: list[str] = []  # text files a forgotten phrase could not be taken out of
+
+    def run(self) -> dict:
+        self._scan()
+        out = {rel for _, rel, _ in self.plan}
+        rows = [
+            r
+            for r in claims.tiers(self.vault, self.events)
+            if f"me/{r['page']}.md" in out
+            and not (self.tomb and self.tomb.claim(r["page"], r["id"]))
+        ]
+        asks: dict[str, list[dict]] = {}
+        for r in rows:
+            if _ask(r):
+                asks.setdefault(f"me/{r['page']}.md", []).append(r)
+        self._copy_plan(asks)
+        self._copy_events()
+        _write(self.dest / "claims.jsonl", self._claims_jsonl(rows))
+        n = self.counts
+        n["claims"] = len(rows)
+        text, n["concepts"] = _levels(self.vault, self.events, self.now, out, self.tomb)
+        _write(self.dest / "levels.csv", text.encode("utf-8"))
+        _write(self.dest / "README.txt", _readme(self.now, n, self.include_private).encode("utf-8"))
+        return {
+            "dest": str(self.dest),
+            "left_out_files": self.left_out,
+            **{k: n[k] for k in REPORT_COUNTS},
+        }
+
+    def _scan(self) -> None:
+        """Fill `plan` and `pages` from the page folders, counting what is left out."""
+        hidden_browse = os.path.normcase(self.root / PRIVATE_BROWSE_DIR)
+        for folder in FOLDERS:
+            for d, dirs, files in os.walk(self.root / folder):
+                dirs[:] = sorted(
+                    x
+                    for x in dirs
+                    if not x.startswith(".")
+                    and (
+                        self.include_private
+                        or os.path.normcase(os.path.join(d, x)) != hidden_browse
+                    )
+                )
+                names = set(files)
+                for name in sorted(files):
+                    self._scan_file(folder, Path(d) / name, names)
+
+    def _scan_file(self, folder: str, p: Path, names: set[str]) -> None:
+        name, rel = p.name, p.relative_to(self.root).as_posix()
+        if name.startswith(".") or name.endswith(".tmp") or p.is_symlink():
+            return  # a link may point out of the vault
+        if sync_copies.original(name, names) is not None:
+            self.counts["copies"] += 1
+            return
+        md = name.lower().endswith(".md")
+        if self.tomb and md and self.tomb.page(rel):  # forgotten, brought back by a sync or restore
+            return
+        if self._is_hidden(folder, p, md):
+            self.counts["private"] += 1
+            return
+        if md and not self._admit_page(p, rel):
+            return
+        self.plan.append((p, rel, md))
+
+    def _is_hidden(self, folder: str, p: Path, md: bool) -> bool:
+        """Whether a private path or page keeps the file out (never with include_private)."""
+        return not self.include_private and (
+            os.path.normcase(str(p.relative_to(self.root))) in self.hide_rels
+            or (md and p.stem in self.ids)
+            or (not md and folder == PEOPLE)
+        )
+
+    def _admit_page(self, p: Path, rel: str) -> bool:
+        """Whether a page is checked and may be copied; records it as a plain-links target."""
+        try:
+            note = self.vault.read_path(p)
+        except VaultError:  # unparseable or unreadable: never copied unchecked
+            self.counts["unreadable"] += 1
+            return False
+        if not self.include_private and is_private(note):
+            self.counts["private"] += 1
+            return False
+        self.pages.setdefault(p.stem, (rel, str(note.fields.get("title") or p.stem)))
+        return True
+
+    def _copy_plan(self, asks: dict[str, list[dict]]) -> None:
+        for p, rel, md in self.plan:
+            try:
+                data = self._rendered(p, rel, md, asks)
+            except OSError, UnicodeDecodeError:
+                self.counts["unreadable"] += 1
+                continue
+            if data is None:  # cannot be redacted safely: named, never copied
+                self.counts["text_left_out"] += 1
+                self.left_out.append(rel)
+                continue
+            _write(self.dest / rel, data)
+            self.counts["pages" if md else "files"] += 1
+
+    def _rendered(self, p: Path, rel: str, md: bool, asks: dict[str, list[dict]]) -> bytes | None:
+        """The bytes of one planned file as they leave: guessed me/ lines marked, links made
+        plain, forgotten text redacted. None when a raw text file cannot be redacted safely."""
+        data, tomb = p.read_bytes(), self.tomb
+        if md and (rel in asks or self.plain_links or tomb):
+            text = data.decode("utf-8")
+            if rel in asks:
+                text = _mark(text, asks[rel])
+                self.counts["asks"] += len(asks[rel])
+            if self.plain_links:
+                text = _plain(text, rel, self.pages)
+            return tomb.redact(text, lines=True).encode("utf-8")
+        if tomb.entries and p.suffix.lower() in TEXTY:  # a raw text file, by its kind
+            return _text_file(data, p.suffix.lower(), tomb)
+        return data
+
+    def _copy_events(self) -> None:
+        for d, dirs, files in os.walk(self.root / "events"):
+            dirs[:] = sorted(x for x in dirs if not x.startswith("."))
+            for name in sorted(x for x in files if x.endswith(".jsonl") and not x.startswith(".")):
+                self._copy_event_file(Path(d) / name)
+
+    def _copy_event_file(self, p: Path) -> None:
+        try:
+            data = p.read_bytes()
+        except OSError:
+            self.counts["unreadable"] += 1
+            return
+        if self.ids:
+            data, dropped = _events(data, self.ids)
+            self.counts["events_left_out"] += dropped
+        if self.tomb:
+            data = _redacted(data, self.tomb)
+        _write(self.dest / p.relative_to(self.root), data)
+        self.counts["event_files"] += 1
+
+    def _claims_jsonl(self, rows: list[dict]) -> bytes:
+        return "".join(_claim_line(r, self.tomb) + "\n" for r in rows).encode("utf-8")
+
+
+def _claim_line(r: dict, tomb: tombstone.Tombstone) -> str:
+    """One claims.jsonl line: a live me/ line and whose it is (yours, confirmed or a guess)."""
+    status = "guess" if _ask(r) else "confirmed" if r["tier"] == "confirmed" else "yours"
+    return json.dumps(
+        {
+            "page": r["page"],
+            "id": r["id"],
+            "text": tomb.redact(claims.bare(r["text"])),
+            "status": status,
+            "since": claims.since(r["text"]),
+            "until": m[1] if (m := claims._UNTIL.search(r["text"])) else None,
+        },
+        ensure_ascii=False,
+    )
+
+
 def export(
     vault: Vault,
     dest: Path,
@@ -254,151 +444,16 @@ def export(
     event_files and events_left_out. `fmt`: folder (the default), okf, mem or memrec. `staged`:
     `dest` is a staging folder this module made itself (the sealed path), so the place check,
     which would refuse a staging folder inside the vault, is skipped."""
-    root = vault.root
     if fmt not in FORMATS:
         raise VaultError("invalid_argument", f"Format must be one of {', '.join(FORMATS)}.")
     dest = Path(dest) if staged else check_dest(dest, vault)
     if fmt != "folder":
-        return _bundle(vault, dest, events, now, fmt, include_private, plain_links)
-    tomb = tombstone.read(vault)  # R17b: what was forgotten stays out of the copy
-    hide_rels, ids = (set(), set()) if include_private else _private(vault)
-    hidden_browse = os.path.normcase(root / PRIVATE_BROWSE_DIR)
-    n = Counter()
-    plan: list[tuple[Path, str, bool]] = []  # (path, rel posix, is a page)
-    pages: dict[str, tuple[str, str]] = {}  # id -> (rel, title), the plain-links targets
-    for folder in FOLDERS:
-        for d, dirs, files in os.walk(root / folder):
-            dirs[:] = sorted(
-                x
-                for x in dirs
-                if not x.startswith(".")
-                and (include_private or os.path.normcase(os.path.join(d, x)) != hidden_browse)
-            )
-            names = set(files)
-            for name in sorted(files):
-                p = Path(d) / name
-                rel = p.relative_to(root).as_posix()
-                if name.startswith(".") or name.endswith(".tmp") or p.is_symlink():
-                    continue  # a link may point out of the vault
-                if sync_copies.original(name, names) is not None:
-                    n["copies"] += 1
-                    continue
-                md = name.lower().endswith(".md")
-                if tomb and md and tomb.page(rel):  # forgotten, brought back by a sync or restore
-                    continue
-                if not include_private and (
-                    os.path.normcase(str(p.relative_to(root))) in hide_rels
-                    or (md and p.stem in ids)
-                    or (not md and folder == PEOPLE)
-                ):
-                    n["private"] += 1
-                    continue
-                if md:
-                    try:
-                        note = vault.read_path(p)
-                    except VaultError:  # unparseable or unreadable: never copied unchecked
-                        n["unreadable"] += 1
-                        continue
-                    if not include_private and is_private(note):
-                        n["private"] += 1
-                        continue
-                    pages.setdefault(p.stem, (rel, str(note.fields.get("title") or p.stem)))
-                plan.append((p, rel, md))
-    out = {rel for _, rel, _ in plan}
-    rows = [
-        r
-        for r in claims.tiers(vault, events)
-        if f"me/{r['page']}.md" in out and not (tomb and tomb.claim(r["page"], r["id"]))
-    ]
-    asks: dict[str, list[dict]] = {}
-    left_out: list[str] = []  # text files a forgotten phrase could not be taken out of safely
-    for r in rows:
-        if _ask(r):
-            asks.setdefault(f"me/{r['page']}.md", []).append(r)
-    for p, rel, md in plan:
-        try:
-            data = p.read_bytes()
-            if md and (rel in asks or plain_links or tomb):
-                text = data.decode("utf-8")
-                if rel in asks:
-                    text = _mark(text, asks[rel])
-                    n["asks"] += len(asks[rel])
-                if plain_links:
-                    text = _plain(text, rel, pages)
-                data = tomb.redact(text, lines=True).encode("utf-8")
-            elif tomb.entries and p.suffix.lower() in TEXTY:  # a raw text file, by its kind
-                data = _text_file(data, p.suffix.lower(), tomb)
-                if data is None:  # cannot be redacted safely: named, never copied
-                    n["text_left_out"] += 1
-                    left_out.append(rel)
-                    continue
-        except OSError, UnicodeDecodeError:
-            n["unreadable"] += 1
-            continue
-        _write(dest / rel, data)
-        n["pages" if md else "files"] += 1
-    for d, dirs, files in os.walk(root / "events"):
-        dirs[:] = sorted(x for x in dirs if not x.startswith("."))
-        for name in sorted(x for x in files if x.endswith(".jsonl") and not x.startswith(".")):
-            p = Path(d) / name
-            try:
-                data = p.read_bytes()
-            except OSError:
-                n["unreadable"] += 1
-                continue
-            if ids:
-                data, dropped = _events(data, ids)
-                n["events_left_out"] += dropped
-            if tomb:
-                data = _redacted(data, tomb)
-            _write(dest / p.relative_to(root), data)
-            n["event_files"] += 1
-    _write(
-        dest / "claims.jsonl",
-        "".join(
-            json.dumps(
-                {
-                    "page": r["page"],
-                    "id": r["id"],
-                    "text": tomb.redact(claims.bare(r["text"])),
-                    "status": "guess"
-                    if _ask(r)
-                    else "confirmed"
-                    if r["tier"] == "confirmed"
-                    else "yours",
-                    "since": claims.since(r["text"]),
-                    "until": m[1] if (m := claims._UNTIL.search(r["text"])) else None,
-                },
-                ensure_ascii=False,
-            )
-            + "\n"
-            for r in rows
-        ).encode("utf-8"),
-    )
-    n["claims"] = len(rows)
-    text, n["concepts"] = _levels(vault, events, now, out, tomb)
-    _write(dest / "levels.csv", text.encode("utf-8"))
-    _write(dest / "README.txt", _readme(now, n, include_private).encode("utf-8"))
-    return {
-        "dest": str(dest),
-        "left_out_files": left_out,
-        **{
-            k: n[k]
-            for k in (
-                "pages",
-                "files",
-                "private",
-                "unreadable",
-                "copies",
-                "asks",
-                "claims",
-                "concepts",
-                "event_files",
-                "events_left_out",
-                "text_left_out",
-            )
-        },
-    }
+        return _bundle(
+            vault, dest, events, now, fmt, include_private=include_private, plain_links=plain_links
+        )
+    return _FolderExport(
+        vault, dest, events, now, include_private=include_private, plain_links=plain_links
+    ).run()
 
 
 def _scrub_all(tomb: tombstone.Tombstone, v):
@@ -413,6 +468,40 @@ def _scrub_all(tomb: tombstone.Tombstone, v):
     return v
 
 
+def _scrub_json(text: str, suffix: str, tomb: tombstone.Tombstone) -> bytes:
+    """JSON (one value) or JSON lines with every string redacted; a line left alone stays as
+    written, and a changed one keeps its line ending."""
+    rows = text.splitlines(keepends=True) if suffix == ".jsonl" else [text]
+    out = []
+    for row in rows:
+        if not row.strip():
+            out.append(row)
+            continue
+        got = json.loads(row)
+        new = _scrub_all(tomb, got)
+        out.append(
+            row
+            if new == got
+            else json.dumps(new, ensure_ascii=False)
+            + (row[len(row.rstrip("\r\n")) :] if suffix == ".jsonl" else "")
+        )
+    return "".join(out).encode("utf-8")
+
+
+def _scrub_csv(data: bytes, text: str, suffix: str, tomb: tombstone.Tombstone) -> bytes:
+    """CSV or TSV redacted cell by cell in the same dialect; unchanged data is returned as is."""
+    delim = "\t" if suffix == ".tsv" else ","
+    rows = list(csv.reader(io.StringIO(text, newline=""), delimiter=delim))
+    new = [[tomb.redact(c) for c in r] for r in rows]
+    if new == rows:
+        return data
+    buf = io.StringIO(newline="")
+    csv.writer(buf, delimiter=delim, lineterminator="\r\n" if "\r\n" in text else "\n").writerows(
+        new
+    )
+    return buf.getvalue().encode("utf-8")
+
+
 def _text_file(data: bytes, suffix: str, tomb: tombstone.Tombstone) -> bytes | None:
     """A text file's bytes with each forgotten phrase taken out by its structure: JSON and
     JSON lines parsed and every string redacted, CSV and TSV cell by cell (the same dialect),
@@ -421,32 +510,9 @@ def _text_file(data: bytes, suffix: str, tomb: tombstone.Tombstone) -> bytes | N
     try:
         text = data.decode("utf-8")
         if suffix in (".json", ".jsonl"):
-            rows = text.splitlines(keepends=True) if suffix == ".jsonl" else [text]
-            out = []
-            for row in rows:
-                if not row.strip():
-                    out.append(row)
-                    continue
-                got = json.loads(row)
-                new = _scrub_all(tomb, got)
-                out.append(
-                    row
-                    if new == got
-                    else json.dumps(new, ensure_ascii=False)
-                    + (row[len(row.rstrip("\r\n")) :] if suffix == ".jsonl" else "")
-                )
-            return "".join(out).encode("utf-8")
+            return _scrub_json(text, suffix, tomb)
         if suffix in (".csv", ".tsv"):
-            delim = "\t" if suffix == ".tsv" else ","
-            rows = list(csv.reader(io.StringIO(text, newline=""), delimiter=delim))
-            new = [[tomb.redact(c) for c in r] for r in rows]
-            if new == rows:
-                return data
-            buf = io.StringIO(newline="")
-            csv.writer(
-                buf, delimiter=delim, lineterminator="\r\n" if "\r\n" in text else "\n"
-            ).writerows(new)
-            return buf.getvalue().encode("utf-8")
+            return _scrub_csv(data, text, suffix, tomb)
         return tomb.redact(text, lines=True).encode("utf-8")
     except UnicodeDecodeError, ValueError, RecursionError, csv.Error:
         return None
@@ -543,21 +609,136 @@ def _with_type(text: str, kind: str) -> str:
     return f"{opened}type: {kind}{nl}{fm}{closed}{body}"
 
 
+def _staged_rows(stage: Path, got: dict) -> list[tuple[str, str, str, dict, str]]:
+    """(rel, kind, text, fields, id) of every page in the staged folder export; a page whose
+    frontmatter will not parse is counted in `got["unreadable"]`."""
+    from keepfold.vault import _load_fm, _split
+
+    rows: list[tuple[str, str, str, dict, str]] = []
+    for p in sorted(stage.rglob("*.md")):
+        rel = p.relative_to(stage).as_posix()
+        if not any(rel.startswith(f + "/") for f in FOLDERS):
+            continue
+        text = p.read_text(encoding="utf-8")
+        try:
+            fm = _split(text)
+            rows.append((rel, _kind(rel), text, _load_fm(fm[1]) if fm else {}, p.stem))
+        except ValueError:
+            got["unreadable"] += 1
+    return rows
+
+
+def _okf_files(rows: list) -> dict[str, bytes]:
+    """An OKF folder: each page with a `type`, and index.md linking them."""
+    files = {rel: _with_type(text, kind).encode("utf-8") for rel, kind, text, _, _ in rows}
+    index = [f'---\nokf_version: "{OKF_VERSION}"\ntype: index\n---\n# Keepfold export\n']
+    index += [
+        f"- [{_LABEL_DROP.sub('', str(f.get('title') or i))}]({rel})\n" for rel, _, _, f, i in rows
+    ]
+    files["index.md"] = "".join(index).encode("utf-8")
+    return files
+
+
+def _memrec_files(records: list[memrec.Record], now: datetime) -> dict[str, bytes]:
+    """memrec.jsonl, one line a record, and the manifest that counts them."""
+    from importlib.metadata import version
+
+    return {
+        "memrec.jsonl": "".join(memrec.dumps(r) + "\n" for r in records).encode(),
+        "manifest.json": json.dumps(
+            memrec.Manifest(
+                source_tool="keepfold",
+                tool_version=version("keepfold"),
+                adapter_version="1",
+                exported_at=now.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                counts=dict(sorted(Counter(r.kind for r in records).items())),
+            ).to_dict(),
+            indent=2,
+        ).encode(),
+    }
+
+
+def _mem_item(vault: Vault, row: tuple[str, str, str, dict, str]) -> str:
+    """One line of items/pages.jsonl, from a (rel, kind, text, fields, id) row."""
+    rel, kind, text, f, i = row
+    try:  # the vault's own file: its time holds while the page does
+        day = datetime.fromtimestamp((vault.root / rel).stat().st_mtime, tz=UTC).date().isoformat()
+    except OSError:
+        day = None
+    return json.dumps(
+        {
+            "id": i,
+            "kind": kind,
+            "title": str(f.get("title") or i),
+            "text": text,
+            "created": str(f.get("created") or day),
+            "updated": str(f.get("updated") or day),
+            "ext": {k: v for k, v in f.items() if k not in ("id", "title", "created", "updated")},
+        },
+        ensure_ascii=False,
+        default=str,
+    )
+
+
+def _forgotten(vault: Vault) -> list[tuple[str, str]]:
+    """(day, keyed hash) of each forgotten phrase in the vault's tombstone ledger, sorted."""
+    return sorted(
+        (str(e.get("day") or ""), fp)
+        for e in tombstone.ledger(vault)
+        if isinstance(e.get("payload"), dict)
+        for fp in e["payload"].get("fp", ())
+        if isinstance(fp, str)
+    )
+
+
+def _mem_files(
+    vault: Vault, rows: list, now: datetime
+) -> tuple[dict[str, bytes], list[tuple[str, str]]]:
+    """A .mem 1.2 bundle's files, and the tombstones its audit log lists."""
+    from importlib.metadata import version
+
+    lines = [_mem_item(vault, row) for row in rows]
+    files = {"items/pages.jsonl": "".join(x + "\n" for x in lines).encode("utf-8")}
+    tombs = _forgotten(vault)
+    files["audit/tombstones.jsonl"] = "".join(
+        json.dumps(  # keyed hashes, never text
+            {"id": fp, "kind": fp.partition(":")[0], "forgotten_on": day or None}
+        )
+        + "\n"
+        for day, fp in tombs
+    ).encode("utf-8")
+    files["manifest.json"] = json.dumps(
+        {
+            "format": "mem",
+            "format_version": MEM_VERSION,
+            "created": now.isoformat(),
+            "counts": {"items": len(lines), "tombstones": len(tombs)},
+            "exporter": {"name": "keepfold", "version": version("keepfold")},
+        },
+        indent=2,
+    ).encode("utf-8")
+    files["CHECKSUMS"] = "".join(
+        f"{hashlib.sha256(files[k]).hexdigest()}  {k}\n" for k in sorted(files)
+    ).encode("utf-8")
+    return files, tombs
+
+
 def _bundle(
     vault: Vault,
     dest: Path,
     events: list[dict],
     now: datetime,
     fmt: str,
+    *,
     include_private: bool,
     plain_links: bool,
 ) -> dict:
-    from importlib.metadata import version
-
-    from keepfold.vault import _load_fm, _split
-
+    """An okf, mem or memrec export: the folder export of a staging folder next to `dest`, laid
+    out again in `fmt`, then written into `dest`."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     stage = Path(tempfile.mkdtemp(prefix=f".{dest.name}-stage-", dir=dest.parent))
+    tombs: list = []
+    records: list[memrec.Record] = []
     try:
         got = export(
             vault,
@@ -568,100 +749,14 @@ def _bundle(
             plain_links=plain_links,
             staged=True,
         )  # beside the DEST just checked
-        rows: list[tuple[str, str, str, dict, str]] = []  # (rel, kind, text, fields, id)
-        for p in sorted(stage.rglob("*.md")):
-            rel = p.relative_to(stage).as_posix()
-            if not any(rel.startswith(f + "/") for f in FOLDERS):
-                continue
-            text = p.read_text(encoding="utf-8")
-            try:
-                fm = _split(text)
-                rows.append((rel, _kind(rel), text, _load_fm(fm[1]) if fm else {}, p.stem))
-            except ValueError:
-                got["unreadable"] += 1
-        files: dict[str, bytes] = {}
-        tombs: list = []
-        records: list[memrec.Record] = []
+        rows = _staged_rows(stage, got)
         if fmt == "okf":
-            for rel, kind, text, _, _ in rows:
-                files[rel] = _with_type(text, kind).encode("utf-8")
-            index = [f'---\nokf_version: "{OKF_VERSION}"\ntype: index\n---\n# Keepfold export\n']
-            index += [
-                f"- [{_LABEL_DROP.sub('', str(f.get('title') or i))}]({rel})\n"
-                for rel, _, _, f, i in rows
-            ]
-            files["index.md"] = "".join(index).encode("utf-8")
+            files = _okf_files(rows)
         elif fmt == "memrec":
             records = _memrec(stage, rows)
-            files["memrec.jsonl"] = "".join(memrec.dumps(r) + "\n" for r in records).encode()
-            files["manifest.json"] = json.dumps(
-                memrec.Manifest(
-                    source_tool="keepfold",
-                    tool_version=version("keepfold"),
-                    adapter_version="1",
-                    exported_at=now.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                    counts=dict(sorted(Counter(r.kind for r in records).items())),
-                ).to_dict(),
-                indent=2,
-            ).encode()
+            files = _memrec_files(records, now)
         else:
-            lines = []
-            for rel, kind, text, f, i in rows:
-                try:  # the vault's own file: its time holds while the page does
-                    day = (
-                        datetime.fromtimestamp((vault.root / rel).stat().st_mtime, tz=UTC)
-                        .date()
-                        .isoformat()
-                    )
-                except OSError:
-                    day = None
-                lines.append(
-                    json.dumps(
-                        {
-                            "id": i,
-                            "kind": kind,
-                            "title": str(f.get("title") or i),
-                            "text": text,
-                            "created": str(f.get("created") or day),
-                            "updated": str(f.get("updated") or day),
-                            "ext": {
-                                k: v
-                                for k, v in f.items()
-                                if k not in ("id", "title", "created", "updated")
-                            },
-                        },
-                        ensure_ascii=False,
-                        default=str,
-                    )
-                )
-            files["items/pages.jsonl"] = "".join(x + "\n" for x in lines).encode("utf-8")
-            tombs = sorted(
-                (str(e.get("day") or ""), fp)
-                for e in tombstone.ledger(vault)
-                if isinstance(e.get("payload"), dict)
-                for fp in e["payload"].get("fp", ())
-                if isinstance(fp, str)
-            )
-            files["audit/tombstones.jsonl"] = "".join(
-                json.dumps(  # keyed hashes, never text
-                    {"id": fp, "kind": fp.partition(":")[0], "forgotten_on": day or None}
-                )
-                + "\n"
-                for day, fp in tombs
-            ).encode("utf-8")
-            files["manifest.json"] = json.dumps(
-                {
-                    "format": "mem",
-                    "format_version": MEM_VERSION,
-                    "created": now.isoformat(),
-                    "counts": {"items": len(lines), "tombstones": len(tombs)},
-                    "exporter": {"name": "keepfold", "version": version("keepfold")},
-                },
-                indent=2,
-            ).encode("utf-8")
-            files["CHECKSUMS"] = "".join(
-                f"{hashlib.sha256(files[k]).hexdigest()}  {k}\n" for k in sorted(files)
-            ).encode("utf-8")
+            files, tombs = _mem_files(vault, rows, now)
         for rel, data in files.items():
             _write(dest / rel, data)
     finally:
@@ -732,14 +827,10 @@ def _page_text(body: str, title: str) -> str:
     return text
 
 
-def _memrec(stage: Path, rows: list[tuple[str, str, str, dict, str]]) -> list[memrec.Record]:
-    """The records of the staged export `stage`: claims (claims.jsonl, in its order), then pages,
-    playbooks and chats, sorted by content so that no id Keepfold stamps decides the order."""
-    from keepfold.prime import PLAYBOOK_TAG
-    from keepfold.vault import _split
-
-    out: list[memrec.Record] = []
+def _claim_records(stage: Path) -> list[memrec.Record]:
+    """The claims of the staged export's claims.jsonl, in its order."""
     cj = stage / "claims.jsonl"
+    out = []
     for line in cj.read_text("utf-8").splitlines() if cj.is_file() else ():
         c = json.loads(line)
         since = _day(c.get("since"))
@@ -758,67 +849,89 @@ def _memrec(stage: Path, rows: list[tuple[str, str, str, dict, str]]) -> list[me
                 expires=_day(c["until"]) if c.get("until") else None,
             )
         )
-    pages: list[memrec.Record] = []
-    plays: list[memrec.Record] = []
-    chats: list[memrec.Record] = []
-    for rel, kind, text, f, i in rows:
-        chat = rel.startswith(CHAT_ARCHIVE + "/")
-        if kind not in MEMREC_KINDS or not (chat or rel.startswith(Vault.KIND_DIRS[kind] + "/")):
-            continue
-        fm = _split(text)
-        body = fm[3] if fm else text
-        title = _clip(f.get("title") or i)
-        day = _day(f.get("date")) if f.get("date") else None
-        tags = (
-            [t for t in f["tags"] if isinstance(t, str) and t.strip()]
-            if isinstance(f.get("tags"), list)
-            else []
+    return out
+
+
+def _page_tags(f: dict) -> list[str]:
+    tags = f.get("tags")
+    return [t for t in tags if isinstance(t, str) and t.strip()] if isinstance(tags, list) else []
+
+
+def _page_links(body: str) -> tuple[memrec.Link, ...]:
+    return tuple(
+        dict.fromkeys(memrec.Link(_clip(m[1])) for m in _LINK.finditer(body) if m[1].strip())
+    )[: memrec.MAX_LINKS]
+
+
+def _common_fields(f: dict, page_id: str, title: str, tags: list[str]) -> dict:
+    """The record fields every kind of page shares."""
+    return {
+        "source_tool": "keepfold",
+        "source_id": _clip(page_id),
+        "title": title,
+        "tags": tuple(dict.fromkeys(_clip(t, 128) for t in tags))[: memrec.MAX_TAGS],
+        "tier_hint": "private" if f.get("private") is True else "normal",
+    }
+
+
+def _page_record(
+    rel: str, kind: str, text: str, f: dict, page_id: str
+) -> tuple[str, memrec.Record] | None:
+    """(bucket, record) for one staged page, or None when memrec carries no such page. The
+    bucket is "chat", "playbook" or "page"."""
+    from keepfold.prime import PLAYBOOK_TAG
+    from keepfold.vault import _split
+
+    chat = rel.startswith(CHAT_ARCHIVE + "/")
+    if kind not in MEMREC_KINDS or not (chat or rel.startswith(Vault.KIND_DIRS[kind] + "/")):
+        return None
+    fm = _split(text)
+    body = fm[3] if fm else text
+    title = _clip(f.get("title") or page_id)
+    day = _day(f.get("date")) if f.get("date") else None
+    tags = _page_tags(f)
+    common = _common_fields(f, page_id, title, tags)
+    if chat and (turns := _chat_turns(body)):
+        return "chat", memrec.Record(
+            kind="chat",
+            turns=turns,
+            source_time=day,
+            time_source="created" if day else "none",
+            **common,
         )
-        common = {
-            "source_tool": "keepfold",
-            "source_id": _clip(i),
-            "title": title,
-            "tags": tuple(dict.fromkeys(_clip(t, 128) for t in tags))[: memrec.MAX_TAGS],
-            "tier_hint": "private" if f.get("private") is True else "normal",
-        }
-        if chat and (turns := _chat_turns(body)):
-            chats.append(
-                memrec.Record(
-                    kind="chat",
-                    turns=turns,
-                    source_time=day,
-                    time_source="created" if day else "none",
-                    **common,
-                )
-            )
-            continue
-        links = tuple(
-            dict.fromkeys(memrec.Link(_clip(m[1])) for m in _LINK.finditer(body) if m[1].strip())
-        )[: memrec.MAX_LINKS]
-        steps = re.search(r"^## Steps\n(.*?)\n*^## ", body, re.MULTILINE | re.DOTALL)
-        if kind == "note" and PLAYBOOK_TAG in tags and steps:
-            common["tags"] = tuple(t for t in common["tags"] if t != PLAYBOOK_TAG)
-            plays.append(memrec.Record(kind="playbook", text=steps[1], links=links, **common))
-        elif (words := _page_text(body, title)).strip():
-            pages.append(
-                memrec.Record(
-                    kind="page",
-                    text=words,
-                    links=links,
-                    valid_from=day,
-                    time_source="world" if day else "none",
-                    **common,
-                )
-            )
+    links = _page_links(body)
+    steps = re.search(r"^## Steps\n(.*?)\n*^## ", body, re.MULTILINE | re.DOTALL)
+    if kind == "note" and PLAYBOOK_TAG in tags and steps:
+        common["tags"] = tuple(t for t in common["tags"] if t != PLAYBOOK_TAG)
+        return "playbook", memrec.Record(kind="playbook", text=steps[1], links=links, **common)
+    if (words := _page_text(body, title)).strip():
+        return "page", memrec.Record(
+            kind="page",
+            text=words,
+            links=links,
+            valid_from=day,
+            time_source="world" if day else "none",
+            **common,
+        )
+    return None
 
-    def chat_order(r: memrec.Record) -> tuple[str, str, str]:
-        return (r.source_time or "", r.title, r.turns[0].text)
 
+def _chat_order(r: memrec.Record) -> tuple[str, str, str]:
+    return (r.source_time or "", r.title, r.turns[0].text)
+
+
+def _memrec(stage: Path, rows: list[tuple[str, str, str, dict, str]]) -> list[memrec.Record]:
+    """The records of the staged export `stage`: claims (claims.jsonl, in its order), then pages,
+    playbooks and chats, sorted by content so that no id Keepfold stamps decides the order."""
+    buckets: dict[str, list[memrec.Record]] = {"page": [], "playbook": [], "chat": []}
+    for row in rows:
+        if got := _page_record(*row):
+            buckets[got[0]].append(got[1])
     return [
-        *out,
-        *sorted(pages, key=lambda r: r.source_id),
-        *sorted(plays, key=lambda r: r.source_id),
-        *sorted(chats, key=chat_order),
+        *_claim_records(stage),
+        *sorted(buckets["page"], key=lambda r: r.source_id),
+        *sorted(buckets["playbook"], key=lambda r: r.source_id),
+        *sorted(buckets["chat"], key=_chat_order),
     ]
 
 
@@ -895,6 +1008,86 @@ def export_sealed(
     return {**got, "dest": str(out)}
 
 
+def _require_empty(dest: Path) -> None:
+    if dest.exists() and (not dest.is_dir() or any(dest.iterdir())):
+        raise VaultError(
+            "invalid_argument",
+            f"{dest} is not an empty folder. Open an export only into a new or empty folder.",
+        )
+
+
+def _require_sealed(src: Path) -> None:
+    """Refuse a file that does not start with an age header."""
+    from keepfold import seal
+
+    try:
+        with open(src, "rb") as f:
+            head = f.read(len(seal.INTRO))
+    except OSError as e:
+        raise VaultError("invalid_argument", f"{src} cannot be read: {e}") from None
+    if head != seal.INTRO:
+        raise VaultError("invalid_argument", "This file is not an encrypted Keepfold export.")
+
+
+def _vetted_members(z: zipfile.ZipFile, dest: Path) -> list[zipfile.ZipInfo]:
+    """The members of a sealed export's zip, once every one passed `backup._check`, no name
+    repeats, none is a backup's own and the total fits `backup.MAX_TOTAL` and the free disk."""
+    from keepfold import backup
+
+    infos = z.infolist()
+    for i in infos:
+        backup._check(i)
+    names = [i.filename.rstrip("/").casefold() for i in infos]
+    if len(set(names)) != len(names):
+        raise backup._refuse("This export names one file twice, which Keepfold never unpacks.")
+    if any(posixpath.normpath(n).startswith(backup.SEALED_DIR) for n in names):
+        raise backup._refuse(
+            "This export holds a Keepfold backup's own member, which "
+            "an export never carries: it looks crafted."
+        )
+    total = sum(i.file_size for i in infos)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if total > backup.MAX_TOTAL or total >= shutil.disk_usage(dest.parent).free:
+        raise backup._refuse(
+            f"This export unpacks to {total >> 20:,} MB: more than "
+            f"{dest.parent} has free or than Keepfold unpacks."
+        )
+    return infos
+
+
+def _extract_member(z: zipfile.ZipFile, info: zipfile.ZipInfo, partial: Path) -> None:
+    """Write one member under `partial`, refusing a path out of it or a Windows device name."""
+    from keepfold import backup
+
+    out = partial / info.filename
+    if not out.resolve().is_relative_to(partial.resolve()) or any(
+        ntpath.isreserved(x) for x in Path(info.filename).parts
+    ):
+        # CON, NUL.txt: a Windows device; refused on every OS so an export
+        # that opens on Linux also opens on Windows
+        raise backup._refuse(f"{info.filename[:200]!r} in this export is not a plain file name.")
+    if info.is_dir():
+        out.mkdir(parents=True, exist_ok=True)
+        return
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with z.open(info) as s, open(out, "xb") as d:
+        shutil.copyfileobj(s, d)
+
+
+def _unpack(z: zipfile.ZipFile, infos: list[zipfile.ZipInfo], dest: Path) -> None:
+    """Unpack into a .partial folder beside `dest`, renamed when whole; removed on any failure."""
+    partial = Path(tempfile.mkdtemp(prefix=f"{dest.name}.partial-", dir=dest.parent))
+    try:
+        for info in infos:
+            _extract_member(z, info, partial)
+        if dest.exists():
+            dest.rmdir()
+        os.replace(partial, dest)
+    except BaseException:
+        shutil.rmtree(partial, ignore_errors=True)
+        raise
+
+
 def open_sealed(src: Path, dest: Path, passphrase: str) -> Path:
     """Unpack the sealed export `src` into `dest`, a new or empty folder. The first bytes must be
     an age header; the whole file is verified (every chunk's tag) before a member is read, so a
@@ -903,21 +1096,11 @@ def open_sealed(src: Path, dest: Path, passphrase: str) -> Path:
     `..`, symlink, oversize member or zip bomb), a name twice, and a `.keepfold-sealed/` member
     (a backup's own, never in an export) is refused. Unpacked into a .partial folder beside
     `dest`, renamed when whole; removed on any failure. No decrypted zip is written to disk."""
-    from keepfold import backup, seal
+    from keepfold import seal
 
     src, dest = Path(src).expanduser().resolve(), Path(dest).expanduser().resolve()
-    if dest.exists() and (not dest.is_dir() or any(dest.iterdir())):
-        raise VaultError(
-            "invalid_argument",
-            f"{dest} is not an empty folder. Open an export only into a new or empty folder.",
-        )
-    try:
-        with open(src, "rb") as f:
-            head = f.read(len(seal.INTRO))
-    except OSError as e:
-        raise VaultError("invalid_argument", f"{src} cannot be read: {e}") from None
-    if head != seal.INTRO:
-        raise VaultError("invalid_argument", "This file is not an encrypted Keepfold export.")
+    _require_empty(dest)
+    _require_sealed(src)
     ident = [seal.ScryptIdentity(unicodedata.normalize("NFC", passphrase))]
     with seal.SealedReader(src, ident) as reader:
         while reader.read(1 << 22):  # every chunk's tag, before one byte is used
@@ -928,48 +1111,5 @@ def open_sealed(src: Path, dest: Path, passphrase: str) -> Path:
         except OSError, zipfile.BadZipFile:
             raise seal.damaged() from None
         with z:
-            infos = z.infolist()
-            for i in infos:
-                backup._check(i)
-            names = [i.filename.rstrip("/").casefold() for i in infos]
-            if len(set(names)) != len(names):
-                raise backup._refuse(
-                    "This export names one file twice, which Keepfold never unpacks."
-                )
-            if any(posixpath.normpath(n).startswith(backup.SEALED_DIR) for n in names):
-                raise backup._refuse(
-                    "This export holds a Keepfold backup's own member, which "
-                    "an export never carries: it looks crafted."
-                )
-            total = sum(i.file_size for i in infos)
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            if total > backup.MAX_TOTAL or total >= shutil.disk_usage(dest.parent).free:
-                raise backup._refuse(
-                    f"This export unpacks to {total >> 20:,} MB: more than "
-                    f"{dest.parent} has free or than Keepfold unpacks."
-                )
-            partial = Path(tempfile.mkdtemp(prefix=f"{dest.name}.partial-", dir=dest.parent))
-            try:
-                for i in infos:
-                    out = partial / i.filename
-                    if not out.resolve().is_relative_to(partial.resolve()) or any(
-                        ntpath.isreserved(x) for x in Path(i.filename).parts
-                    ):
-                        # CON, NUL.txt: a Windows device; refused on every OS so an export
-                        # that opens on Linux also opens on Windows
-                        raise backup._refuse(
-                            f"{i.filename[:200]!r} in this export is not a plain file name."
-                        )
-                    if i.is_dir():
-                        out.mkdir(parents=True, exist_ok=True)
-                        continue
-                    out.parent.mkdir(parents=True, exist_ok=True)
-                    with z.open(i) as s, open(out, "xb") as d:
-                        shutil.copyfileobj(s, d)
-                if dest.exists():
-                    dest.rmdir()
-                os.replace(partial, dest)
-            except BaseException:
-                shutil.rmtree(partial, ignore_errors=True)
-                raise
+            _unpack(z, _vetted_members(z, dest), dest)
     return dest
