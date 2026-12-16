@@ -125,21 +125,22 @@ def stem_tube() -> dict:
     }
 
 
-def _stem_links(sites: list[dict], hub_at: dict[str, int], first: int) -> list[tuple[int, int]]:
-    """The stem's fibres as node pairs (sites are `first` + their index): first each site up
-    to its biggest topic hub's page (a hub takes its HUB_SITES most visited sites), then
-    between similar sites: the related ones the store keeps, then the neighbours in
-    first-seen order that share its biggest hub, then its category. Most visited sites
-    choose first; no site gets more than STEM_LINKS."""
-    n = len(sites)
-    deg, pairs, out, per_hub = [0] * n, set(), [], {}
-    order = sorted(range(n), key=lambda k: (-sites[k]["visits"], sites[k]["site"]))
+def _hub_links(sites: list[dict], hub_at: dict[str, int], first: int, order: list[int]):
+    """Each site up to its biggest topic hub's page (a hub takes its HUB_SITES most visited
+    sites): (the node pairs, each site's link count)."""
+    deg, out, per_hub = [0] * len(sites), [], {}
     for k in order:
         hub = next((h for h, _ in sites[k]["hubs"] if h in hub_at), None)
         if hub is not None and per_hub.get(hub, 0) < HUB_SITES:
             per_hub[hub] = per_hub.get(hub, 0) + 1
             deg[k] += 1
             out.append((first + k, hub_at[hub]))
+    return out, deg
+
+
+def _similar_sites(sites: list[dict]) -> list[list[int]]:
+    """For each site the sites it may link to: the related ones the store keeps, then its
+    neighbours in first-seen order that share its biggest hub, then its category."""
     at = {r["site"]: k for k, r in enumerate(sites)}
     cand: list[list[int]] = [[at[s] for s in r["related"] if s in at] for r in sites]
     for key in (lambda r: r["hubs"][0][0] if r["hubs"] else None, lambda r: r["category"]):
@@ -150,6 +151,18 @@ def _stem_links(sites: list[dict], hub_at: dict[str, int], first: int) -> list[t
         for ks in groups.values():
             for t, k in enumerate(ks):
                 cand[k] += ks[max(t - 1, 0) : t] + ks[t + 1 : t + 2]
+    return cand
+
+
+def _stem_links(sites: list[dict], hub_at: dict[str, int], first: int) -> list[tuple[int, int]]:
+    """The stem's fibres as node pairs (sites are `first` + their index): first each site up
+    to its biggest topic hub's page (a hub takes its HUB_SITES most visited sites), then
+    between similar sites: the related ones the store keeps, then the neighbours in
+    first-seen order that share its biggest hub, then its category. Most visited sites
+    choose first; no site gets more than STEM_LINKS."""
+    order = sorted(range(len(sites)), key=lambda k: (-sites[k]["visits"], sites[k]["site"]))
+    out, deg = _hub_links(sites, hub_at, first, order)
+    cand, pairs = _similar_sites(sites), set()
     for k in order:
         for j in cand[k]:
             if deg[k] >= STEM_LINKS:
@@ -164,6 +177,11 @@ def _stem_links(sites: list[dict], hub_at: dict[str, int], first: int) -> list[t
     return out
 
 
+def _col(nd: dict, key: str, dtype: str, width: int = 1) -> np.ndarray:
+    """A node array of the blob, decoded as `width` columns."""
+    return np.frombuffer(base64.b64decode(nd[key]), dtype).reshape(-1, width)
+
+
 def with_stem(brain: dict, sites: list[dict], placed: dict, total: int) -> dict:
     """`brain` (a `build` blob) with the websites as a stem below the lobes: one node per site
     (`site:<site>`) after the pages, outside every lobe (lobe 65535), weighted by visits; their
@@ -175,73 +193,16 @@ def with_stem(brain: dict, sites: list[dict], placed: dict, total: int) -> dict:
     shared, not copied."""
     nd = brain["nodes"]
     n0, m = len(nd["ids"]), len(sites)
-    n = n0 + m
-
-    def col(k, t, w=1):
-        return np.frombuffer(base64.b64decode(nd[k]), t).reshape(-1, w)
-
     xyz = stem_xyz([r["site"] for r in sites], [placed[r["site"]][1] for r in sites])
-    visits = np.maximum(np.array([r["visits"] or 0 for r in sites], float), 0)
-    weight = np.log1p(visits) / max(math.log1p(visits.max(initial=0)), 1e-9)
-    nodes = {
-        "ids": [*nd["ids"], *(f"site:{r['site']}" for r in sites)],
-        "xyz": lobe_geometry._b64(np.concatenate([col("xyz", "<f4", 3), xyz]), "<f4"),
-        "lobe": lobe_geometry._b64(
-            np.concatenate([col("lobe", "<u2")[:, 0], np.full(m, 65535)]), "<u2"
-        ),
-        "depth": lobe_geometry._b64(
-            np.concatenate(
-                [col("depth", "<f4")[:, 0], np.maximum(-volume._field(xyz), 0) if m else []]
-            ),
-            "<f4",
-        ),
-        "embedded": lobe_geometry._b64(
-            np.concatenate([col("embedded", "u1")[:, 0], np.zeros(m)]), "u1"
-        ),
-        "weight": lobe_geometry._b64(np.concatenate([col("weight", "<f4")[:, 0], weight]), "<f4"),
-        "added": nd.get("added", {}),  # pages only: a site is never a growth
-        "born": nd.get("born", ""),  # likewise: shorter than ids, a site has no birth day
-        "group": nd.get("group", ""),
-    }  # and no group
-    old_none, none = (0xFFFFFFFF if n0 >= 65535 else 65535), (0xFFFFFFFF if n >= 65535 else 65535)
-    near = (
-        np.frombuffer(base64.b64decode(brain["near"]["ids"]), "<u4" if n0 >= 65535 else "<u2")
-        .astype(np.int64)
-        .reshape(-1, bridges.N_NEAR)
-    )
-    near = np.where(near == old_none, none, near)
-    near = np.concatenate([near, np.full((m, bridges.N_NEAR), none, np.int64)])
-    fb = brain["fibres"]
     links = np.array(
         _stem_links(sites, {i: k for k, i in enumerate(nd["ids"])}, n0), np.int64
     ).reshape(-1, 2)
-    allp = np.concatenate([col("xyz", "<f4", 3), xyz])
-    fibres = {
-        "a": lobe_geometry._b64(
-            np.concatenate([np.frombuffer(base64.b64decode(fb["a"]), "<u4"), links[:, 0]]), "<u4"
-        ),
-        "b": lobe_geometry._b64(
-            np.concatenate([np.frombuffer(base64.b64decode(fb["b"]), "<u4"), links[:, 1]]), "<u4"
-        ),
-        "c": lobe_geometry._b64(
-            np.concatenate(
-                [
-                    np.frombuffer(base64.b64decode(fb["c"]), "<f4"),
-                    ((allp[links[:, 0]] + allp[links[:, 1]]) / 2).ravel(),
-                ]
-            ),
-            "<f4",
-        ),
-        "k": lobe_geometry._b64(
-            np.concatenate([np.frombuffer(base64.b64decode(fb["k"]), "u1"), np.ones(len(links))]),
-            "u1",
-        ),
-    }
+    allp = np.concatenate([_col(nd, "xyz", "<f4", 3), xyz])
     return {
         **brain,
-        "nodes": nodes,
-        "near": {"ids": lobe_geometry._b64(near, "<u4" if n >= 65535 else "<u2")},
-        "fibres": fibres,
+        "nodes": _stem_nodes(nd, sites, xyz),
+        "near": _stem_near(brain, n0, m),
+        "fibres": _stem_fibres(brain["fibres"], allp, links),
         "mesh": [*brain["mesh"], stem_tube()],
         "stem": {
             "first": n0,
@@ -260,4 +221,63 @@ def with_stem(brain: dict, sites: list[dict], placed: dict, total: int) -> dict:
             ],
             "colors": {c: site_color(c) for c in sorted({r["category"] or "other" for r in sites})},
         },
+    }
+
+
+def _stem_nodes(nd: dict, sites: list[dict], xyz: np.ndarray) -> dict:
+    """The blob's `nodes` with one node per site after the pages, outside every lobe."""
+    m = len(sites)
+    visits = np.maximum(np.array([r["visits"] or 0 for r in sites], float), 0)
+    weight = np.log1p(visits) / max(math.log1p(visits.max(initial=0)), 1e-9)
+    return {
+        "ids": [*nd["ids"], *(f"site:{r['site']}" for r in sites)],
+        "xyz": lobe_geometry._b64(np.concatenate([_col(nd, "xyz", "<f4", 3), xyz]), "<f4"),
+        "lobe": lobe_geometry._b64(
+            np.concatenate([_col(nd, "lobe", "<u2")[:, 0], np.full(m, 65535)]), "<u2"
+        ),
+        "depth": lobe_geometry._b64(
+            np.concatenate(
+                [_col(nd, "depth", "<f4")[:, 0], np.maximum(-volume._field(xyz), 0) if m else []]
+            ),
+            "<f4",
+        ),
+        "embedded": lobe_geometry._b64(
+            np.concatenate([_col(nd, "embedded", "u1")[:, 0], np.zeros(m)]), "u1"
+        ),
+        "weight": lobe_geometry._b64(
+            np.concatenate([_col(nd, "weight", "<f4")[:, 0], weight]), "<f4"
+        ),
+        "added": nd.get("added", {}),  # pages only: a site is never a growth
+        "born": nd.get("born", ""),  # likewise: shorter than ids, a site has no birth day
+        "group": nd.get("group", ""),  # and no group
+    }
+
+
+def _stem_near(brain: dict, n0: int, m: int) -> dict:
+    """The blob's `near` table with an empty row per site (the id width may grow)."""
+    n = n0 + m
+    old_none, none = (0xFFFFFFFF if n0 >= 65535 else 65535), (0xFFFFFFFF if n >= 65535 else 65535)
+    near = (
+        np.frombuffer(base64.b64decode(brain["near"]["ids"]), "<u4" if n0 >= 65535 else "<u2")
+        .astype(np.int64)
+        .reshape(-1, bridges.N_NEAR)
+    )
+    near = np.where(near == old_none, none, near)
+    near = np.concatenate([near, np.full((m, bridges.N_NEAR), none, np.int64)])
+    return {"ids": lobe_geometry._b64(near, "<u4" if n >= 65535 else "<u2")}
+
+
+def _stem_fibres(fb: dict, allp: np.ndarray, links: np.ndarray) -> dict:
+    """The blob's fibres plus the stem's `links`, each a straight, similar-meaning fibre."""
+
+    def joined(key: str, dtype: str, extra) -> str:
+        return lobe_geometry._b64(
+            np.concatenate([np.frombuffer(base64.b64decode(fb[key]), dtype), extra]), dtype
+        )
+
+    return {
+        "a": joined("a", "<u4", links[:, 0]),
+        "b": joined("b", "<u4", links[:, 1]),
+        "c": joined("c", "<f4", ((allp[links[:, 0]] + allp[links[:, 1]]) / 2).ravel()),
+        "k": joined("k", "u1", np.ones(len(links))),
     }
