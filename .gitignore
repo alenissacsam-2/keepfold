@@ -1,5 +1,7 @@
 # private learner data never goes in the code repo
 vault/
+# the code package of that name is not private data
+!src/keepfold/vault/
 mydata/
 *.sqlite
 

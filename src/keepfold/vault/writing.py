@@ -1,0 +1,401 @@
+"""Writing pages: the write side of `Vault`; every write takes the lock and uses `atomic`."""
+
+from __future__ import annotations
+
+import logging
+import os
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+from ruamel.yaml.comments import CommentedMap
+
+from keepfold import atomic, seams, vault_format
+from keepfold.atomic import REPLACE_TRIES
+
+from .errors import VaultError, check_page_size, disk_full
+from .frontmatter import _dump_fm, _load_fm, _newline, _section, _split, _to_yaml
+from .reading import _PARSED
+from .schema import (
+    CHECKED_RE,
+    ENUMS,
+    HEADING_RE,
+    SET_FIELD_WHITELIST,
+    TOOL_PROPS,
+    UNCHECKED_RE,
+    check_day,
+)
+from .secret_scan import scan_secrets
+
+log = logging.getLogger(__package__)
+
+__all__ = [
+    "WriteMixin",
+]
+
+
+class WriteMixin:
+    """Writing pages: atomic replace, field and section edits, new pages, moves and removals."""
+
+    def _atomic_write(
+        self, path: Path, text: str | bytes, expect: os.stat_result | None = None
+    ) -> bool:
+        """Temp file + os.replace with retry. Returns False if the file changed since `expect`."""
+        seams.check(self.root, "write")
+
+        def unchanged() -> bool:
+            st = path.stat()
+            return (st.st_mtime_ns, st.st_size) == (expect.st_mtime_ns, expect.st_size)
+
+        try:
+            if not atomic.replace(path, text, guard=None if expect is None else unchanged):
+                return False
+        except PermissionError:
+            raise VaultError("vault_locked", atomic.locked_text(path)) from None
+        except OSError as e:
+            if full := disk_full(e):
+                raise full from e
+            raise
+        self._track(path)
+        return True
+
+    def _mutate(self, path: Path, change: Callable[[str], str], cap: bool = True) -> bool:
+        """Lock, read, apply `change`, write; reread and reapply if the file changed meanwhile."""
+        seams.check(self.root, "write")  # before the read: `change`'s errors may quote the page
+        with self.lock():
+            for _ in range(5):
+                try:
+                    st = path.stat()
+                    text = path.read_bytes().decode("utf-8")
+                except FileNotFoundError:
+                    raise VaultError(
+                        "unknown_id", f"{path.name} does not exist; check the id with find."
+                    ) from None
+                new = change(text)
+                if new == text:
+                    return False
+                if cap and path.suffix == ".md":
+                    check_page_size(new, text)
+                if self._atomic_write(path, new, expect=st):
+                    return True
+                log.info("%s changed during the edit; rereading", path)
+            raise VaultError("vault_locked", f"{path.name} keeps changing; try again.")
+
+    def _edit_fields(self, kind: str, id: str, values: dict) -> None:
+        def change(text: str) -> str:
+            parts = _split(text)
+            if parts is None:
+                raise VaultError("invalid_argument", f"{id} has no frontmatter.")
+            head, fm, close, body = parts
+            data = _load_fm(fm)
+            for k, v in values.items():
+                if v is None:
+                    data.pop(k, None)
+                else:
+                    data[k] = _to_yaml(v)
+            return head + _dump_fm(data, _newline(text)) + close + body
+
+        self._mutate(self.path_for(kind, id), change)
+
+    def set_field(self, kind: str, id: str, field: str, value) -> None:
+        if field in TOOL_PROPS or field == "merged_into":
+            raise VaultError(
+                "invalid_argument", f"'{field}' is computed by Keepfold and cannot be set by hand."
+            )
+        if field not in SET_FIELD_WHITELIST.get(kind, set()):
+            allowed = sorted(SET_FIELD_WHITELIST.get(kind, set()))
+            raise VaultError(
+                "invalid_argument",
+                f"'{field}' cannot be set on a {kind}; settable fields: {', '.join(allowed)}.",
+            )
+        if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+            raise VaultError("invalid_argument", "The value must be a string or a number.")
+        allowed_values = ENUMS.get((kind, field))
+        if allowed_values and value not in allowed_values:
+            raise VaultError(
+                "invalid_argument", f"{field} must be one of {', '.join(sorted(allowed_values))}."
+            )
+        if (kind, field) in (("assessment", "date"), ("track", "deadline")):
+            check_day(field, value)
+        scan_secrets(str(value))
+        self._edit_fields(kind, id, {field: value})
+
+    def set_tool_props(self, kind: str, id: str, status: str, next_date: str | None) -> None:
+        """Write keepfold_status and keepfold_next; a None next_date removes keepfold_next."""
+        self._edit_fields(kind, id, {"keepfold_status": status, "keepfold_next": next_date})
+
+    def append_to_section(
+        self, kind: str, id: str, heading: str, text: str, cap: bool = True
+    ) -> None:
+        scan_secrets(text)
+
+        def change(full: str) -> str:
+            parts = _split(full)
+            prefix = "".join(parts[:3]) if parts else ""
+            body = parts[3] if parts else full
+            nl = _newline(full)
+            lines = body.splitlines(keepends=True)
+            start, end = _section(lines, heading)
+            at = start
+            for j in range(end - 1, start - 1, -1):
+                if lines[j].strip():
+                    at = j + 1
+                    break
+            if at > 0 and not lines[at - 1].endswith("\n"):
+                lines[at - 1] += nl
+            new = text.replace("\r\n", "\n").rstrip("\n").replace("\n", nl) + nl
+            if at < len(lines) and HEADING_RE.match(lines[at].rstrip("\r\n")):
+                new += nl  # keep a blank line before the next heading
+            lines.insert(at, new)
+            return prefix + "".join(lines)
+
+        self._mutate(self.path_for(kind, id), change, cap)
+
+    def check_item(self, kind: str, id: str, section: str, item_text: str, ask: str = "") -> bool:
+        """Tick the one unchecked item in `section` containing `item_text`; `ask` (an AI app's
+        tick, DONEW: " (ask)") is appended to the item, for the user to remove when they agree.
+
+        Returns False if it was already ticked; raises invalid_argument if none or several match.
+        """
+        changed = False
+
+        def change(full: str) -> str:
+            nonlocal changed
+            parts = _split(full)
+            prefix = "".join(parts[:3]) if parts else ""
+            lines = (parts[3] if parts else full).splitlines(keepends=True)
+            start, end = _section(lines, section)
+            hits = [
+                i
+                for i in range(start, end)
+                if UNCHECKED_RE.match(lines[i]) and item_text in lines[i]
+            ]
+            if len(hits) > 1:
+                raise VaultError(
+                    "invalid_argument",
+                    f"{len(hits)} items in '{section}' match; give more of the item text.",
+                )
+            if not hits:
+                if any(
+                    CHECKED_RE.match(lines[i]) and item_text in lines[i] for i in range(start, end)
+                ):
+                    changed = False
+                    return full
+                raise VaultError(
+                    "invalid_argument",
+                    f"No unchecked item in '{section}' matches; check the item text.",
+                )
+            line = lines[hits[0]].replace("[ ]", "[x]", 1)
+            body = line.rstrip("\r\n")
+            lines[hits[0]] = body + ask + line[len(body) :]
+            changed = True
+            return prefix + "".join(lines)
+
+        self._mutate(self.path_for(kind, id), change)
+        return changed
+
+    def create_note(
+        self,
+        kind: str,
+        id: str,
+        fields: dict,
+        body: str,
+        folder: str | None = None,
+        cap: bool = True,
+    ) -> Path:
+        """A new page in its kind's folder, or in `folder`, one of Vault.dirs(kind). A page
+        over MAX_PAGE_BYTES is refused unless `cap` is False (importers of the owner's data)."""
+        seams.check(self.root, "write")  # before the clash checks, which name existing pages
+        path = self.path_for(kind, id)
+        if folder is not None:
+            if folder not in self.dirs(kind):
+                raise VaultError("invalid_argument", f"A {kind} page cannot go in {folder}/.")
+            if not path.exists():
+                path = self._contained(self.root / folder / f"{id}.md")
+        if fields.get("id", id) != id:
+            raise VaultError("invalid_argument", "fields.id must match the note id.")
+        data = CommentedMap((k, _to_yaml(v)) for k, v in {"id": id, **fields}.items())
+        if body and not body.endswith("\n"):
+            body += "\n"
+        text = "---\n" + _dump_fm(data, "\n") + "---\n" + body
+        if cap:
+            check_page_size(text)
+        scan_secrets(text)
+        with self.lock():
+            if path.exists():
+                raise VaultError(
+                    "invalid_argument", f"{kind} '{id}' already exists; patch it instead."
+                )
+            # ids are unique across kinds: the index keys nodes by id alone
+            # and across the stamp's declared folders, a newer Keepfold's kinds too (D7 §1.6)
+            other = next(
+                (
+                    k
+                    for k in self.KIND_DIRS
+                    for d in self.dirs(k)
+                    if (self.root / d / f"{id}.md").is_file()
+                ),
+                None,
+            ) or next(
+                (
+                    "page"
+                    for d in vault_format.declared_dirs(self.root)
+                    if (self.root / d / f"{id}.md").is_file()
+                ),
+                None,
+            )
+            if other:
+                title = fields.get("title") or id
+                raise VaultError(
+                    "invalid_id",
+                    f"The id '{id}' is already the {other} "
+                    f"'{id}', and ids are unique across kinds (force does not "
+                    f"override this); use that note or choose another title, "
+                    f"such as '{title} {kind}' (id {id}-{kind}).",
+                    [id],
+                )
+            path.parent.mkdir(parents=True, exist_ok=True)
+            self._atomic_write(path, text)
+        return path
+
+    def append_journal(self, day: str, hhmm: str, text: str) -> None:
+        """Add `- HH:MM text` under ## Log of the journal page for `day`, creating it if missing."""
+        text = " ".join(text.split())
+        scan_secrets(text)
+        from keepfold.relink import journal_up  # lazy: relink imports this module
+
+        with self.lock():
+            if not self.path_for("journal", day).is_file():
+                up = journal_up(self, day)  # Obsidian's graph: day -> month -> topic map
+                self.create_note(
+                    "journal",
+                    day,
+                    {"title": f"Journal {day}", "kind": "journal", "date": day},
+                    (f"Up: [[{up}]]\n\n" if up else "") + "## Log\n",
+                )
+            self.append_to_section("journal", day, "Log", f"- {hhmm} {text}")
+
+    def append_log(self, day: str, type: str, title: str) -> None:
+        """Add `## [day] type | title` to log.md; earlier lines are never touched."""
+        line = f"## [{day}] {type} | {' '.join(str(title).split())}\n"
+        path = self.root / "log.md"
+        with self.lock():
+            old = path.read_bytes().decode("utf-8") if path.is_file() else "# Log\n\n"
+            self.write_text(path, old + line)
+
+    def remove(self, path: Path) -> bool:
+        """Delete one vault file under the lock, retrying a Windows sharing error. False if it
+        was not there."""
+        seams.check(self.root, "write")
+        return self._remove(path)
+
+    def _remove(self, path: Path) -> bool:
+        """`remove` without the business gate: for seams.release alone."""
+        p = self._contained(path)
+        with self.lock():
+            _PARSED.pop(p, None)
+            for attempt in range(REPLACE_TRIES):
+                try:
+                    p.unlink()
+                    self._track(p)
+                    return True
+                except FileNotFoundError:
+                    return False
+                except PermissionError:
+                    if attempt == REPLACE_TRIES - 1:
+                        raise VaultError("vault_locked", atomic.locked_text(path)) from None
+                    time.sleep(0.05 * 2**attempt)
+        return False  # unreachable
+
+    def sweep_tmp(self, older_than: float = 3600) -> int:
+        """Delete the `.<name>.*.tmp` files (atomic.replace's temp names) a crash left, older
+        than `older_than` seconds, in the vault folder, `.keepfold/` and the kind folders (one
+        scandir each, not a walk of the vault), under the vault lock. A vault that refuses
+        writes, or a busy lock, leaves them. Returns how many were deleted."""
+        if not seams.allowed(self.root, "write") or vault_format.state(self.root).status not in (
+            "current",
+            "needs_upgrade",
+        ):
+            return 0
+        folders = [
+            self.root,
+            self.root / ".keepfold",
+            *(self.root / d for k in self.KIND_DIRS for d in self.dirs(k)),
+        ]
+        cut, gone = time.time() - older_than, 0
+        try:
+            with self.lock(timeout=1.0):
+                for folder in folders:
+                    try:
+                        with os.scandir(folder) as it:
+                            found = [
+                                e for e in it if e.name.startswith(".") and e.name.endswith(".tmp")
+                            ]
+                    except OSError:  # no such folder (yet)
+                        continue
+                    for e in found:
+                        try:
+                            if e.is_file(follow_symlinks=False) and e.stat().st_mtime < cut:
+                                os.unlink(e.path)
+                                gone += 1
+                        except OSError:  # taken or removed meanwhile
+                            continue
+        except VaultError:  # busy, or the format gate
+            pass
+        return gone
+
+    def move(self, src: Path, dst: Path) -> None:
+        """Move one vault file under the lock: `dst` written atomically with `src`'s bytes and
+        mtime, then `src` removed. A crash between leaves the same bytes in both, and a rerun
+        finishes; VaultError when `dst` already holds something else."""
+        seams.check(self.root, "write")
+        src, dst = self._contained(src), self._contained(dst)
+        with self.lock():
+            st, data = src.stat(), src.read_bytes()
+            if dst.exists() and dst.read_bytes() != data:
+                raise VaultError(
+                    "invalid_argument",
+                    f"{dst.name} is already in {dst.parent.relative_to(self.root).as_posix()}/.",
+                )
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            self._atomic_write(dst, data)
+            os.utime(dst, ns=(st.st_atime_ns, st.st_mtime_ns))  # pages keep their dates
+            self.remove(src)
+
+    def update_text(
+        self, path: Path, change: Callable[[str], str], default: str = "", cap: bool = True
+    ) -> bool:
+        """Read-modify-write a page the owner may edit at the same time (B13): `change` (which
+        may run more than once) gets the text, or `default` if the file is missing, and an
+        outside edit made meanwhile is reread instead of overwritten. False: nothing changed."""
+        p = self._contained(path)
+
+        def scanned(text: str) -> str:
+            new = change(text)
+            if new != text:
+                scan_secrets(new)
+            return new
+
+        with self.lock():
+            if p.is_file():
+                return self._mutate(p, scanned, cap)
+            new = scanned(default)
+            if new == default:
+                return False
+            if cap and p.suffix == ".md":
+                check_page_size(new)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            self._atomic_write(p, new)
+            return True
+
+    def write_text(self, path: Path, text: str) -> Path:
+        """Atomic write for generated files (Today.md, session notes, dashboard). Files under
+        `.keepfold/` are git-ignored local caches and views, never committed, so they skip the
+        secret scan (scanning an 18.8 MB dashboard took ~10 s at 5k pages)."""
+        p = self._contained(path)
+        if not p.is_relative_to(self.root / ".keepfold"):
+            scan_secrets(text)
+        with self.lock():
+            p.parent.mkdir(parents=True, exist_ok=True)
+            self._atomic_write(p, text)
+        return p
