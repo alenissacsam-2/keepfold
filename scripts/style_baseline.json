@@ -772,15 +772,6 @@
    "positional_args": 13,
    "private_ids": 2
   },
-  "src/keepfold/browse/build.py": {
-   "cognitive": 7,
-   "cyclomatic": 4,
-   "long_functions": 3,
-   "long_module": 1,
-   "nested_blocks": 2,
-   "positional_args": 4,
-   "private_ids": 10
-  },
   "src/keepfold/browse/forget.py": {
    "cognitive": 6,
    "cyclomatic": 2,
@@ -889,15 +880,8 @@
    "positional_args": 2,
    "returns": 2
   },
-  "src/keepfold/chat_import.py": {
-   "cognitive": 13,
-   "cyclomatic": 6,
-   "long_functions": 3,
-   "long_module": 1,
-   "nested_blocks": 1,
-   "positional_args": 5,
-   "private_ids": 8,
-   "returns": 2
+  "src/keepfold/chat_import/landing.py": {
+   "positional_args": 1
   },
   "src/keepfold/chat_pages.py": {
    "cognitive": 3,
@@ -961,15 +945,6 @@
   "src/keepfold/credstore.py": {
    "private_ids": 3,
    "returns": 1
-  },
-  "src/keepfold/dashboard.py": {
-   "cognitive": 8,
-   "cyclomatic": 4,
-   "long_functions": 1,
-   "long_module": 1,
-   "nested_blocks": 1,
-   "positional_args": 2,
-   "private_ids": 8
   },
   "src/keepfold/dates.py": {
    "cognitive": 2,
@@ -1154,9 +1129,9 @@
    "cyclomatic": 5,
    "long_functions": 2,
    "long_module": 1,
-   "nested_blocks": 3,
+   "nested_blocks": 2,
    "positional_args": 3,
-   "private_ids": 18
+   "private_ids": 14
   },
   "src/keepfold/intent.py": {
    "private_ids": 2
@@ -1467,14 +1442,6 @@
   },
   "src/keepfold/pids.py": {
    "returns": 1
-  },
-  "src/keepfold/planner.py": {
-   "cognitive": 9,
-   "cyclomatic": 3,
-   "long_functions": 1,
-   "long_module": 1,
-   "positional_args": 1,
-   "private_ids": 15
   },
   "src/keepfold/pocket.py": {
    "cognitive": 1,
