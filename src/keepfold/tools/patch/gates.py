@@ -1,0 +1,194 @@
+"""The checks that run before a patch writes: whether a relayed yes is the user's, which
+page a ref names, what `supersedes` may name, the lesson shape of a confirmed playbook and the
+guards of a harvest. Mixin of `PatchTools`."""
+
+from __future__ import annotations
+
+import json
+
+from keepfold import (
+    chats,
+    claims,
+    lessons,
+    prime,
+    review,
+)
+from keepfold.catalog import KINDS as CATALOG_KINDS
+from keepfold.events import local_day
+from keepfold.index import link_targets
+from keepfold.tools.limits import (
+    HUB_GENERATED,
+    SAID,
+    SUPERSEDES_MAX,
+)
+from keepfold.vault import ID_RE, VaultError, invalid
+
+
+class PatchGates:
+    """The refusals of keepfold_patch."""
+
+    def _unsaid(self, line: str) -> str | None:
+        """R3-2: why a relayed yes on `line` is not the user's: this chat read outside text, or
+        its live log (the prime prompt, chat_turn) holds user turns and none says the line (at
+        least SAID of its content words, review._bag). None: the yes stands (no log: as before)."""
+        if self.session.exposed:
+            return "this chat read outside text"
+        turns = [review._bag(t) for t in self._user_turns()]
+        want = review._bag(line)
+        if not turns or not want or any(len(want & t) >= SAID * len(want) for t in turns):
+            return None
+        return "the user's messages in this chat do not say it"
+
+    def _user_turns(self) -> list[str]:
+        """This chat's logged user turns (its live log: prime prompts, chat_turn); [] when it
+        keeps none here (Claude Code and other apps with their own transcripts)."""
+        if not self._chat:
+            return []
+        try:
+            rows = (
+                (chats.export_root() / chats.LIVE / f"{self._chat[0]}.jsonl")
+                .read_text("utf-8")
+                .splitlines()
+            )
+        except OSError:
+            return []
+        turns = []
+        for x in rows:
+            try:
+                r = json.loads(x)
+                if r.get("type") == "user":
+                    turns.append(str(r["message"]["content"]))
+            except ValueError, KeyError, TypeError, AttributeError:
+                continue
+        return turns
+
+    def _note_ref(self, ref: str) -> tuple[str, str]:
+        """'me/profile', 'concepts/x' or a bare id or concept name -> (kind, id)."""
+        if "/" in ref:
+            folder, _, id = ref.removesuffix(".md").partition("/")
+            kinds = {d: k for k, d in self.vault.KIND_DIRS.items()}
+            if folder not in kinds:
+                raise invalid(f"Unknown folder '{folder}'.")
+            return kinds[folder], id
+        found = [
+            k
+            for k in self.vault.KIND_DIRS
+            if ID_RE.fullmatch(ref) and self.vault.path_for(k, ref).is_file()
+        ]
+        if len(found) > 1:
+            raise invalid(f"'{ref}' exists as {', '.join(found)}; write it as <folder>/{ref}.")
+        if found:
+            return found[0], ref
+        id = self.catalog.resolve(ref, CATALOG_KINDS)  # unknown -> did_you_mean
+        return self.catalog.entries[id].kind, id
+
+    def _supersedes(self, ids, kind: str, nid: str, op: str, text: str) -> list[dict]:
+        """RR-4: keepfold_patch's `supersedes` -> [{page, claim}], each id one live line of a
+        non-private claim page; refused unless one line is added to a claim page."""
+        if (
+            not isinstance(ids, list)
+            or not 1 <= len(ids) <= SUPERSEDES_MAX
+            or not all(isinstance(x, str) for x in ids)
+        ):
+            raise invalid(f"supersedes takes 1 to {SUPERSEDES_MAX} claim ids (^c-…).")
+        if (
+            op != "append_to_section"
+            or kind != "me"
+            or nid not in claims.PAGES
+            or "\n" in text.strip()
+        ):
+            raise invalid(
+                "supersedes works only when adding one line to me/"
+                + ", me/".join(claims.PAGES)
+                + "."
+            )
+        day, hidden = local_day(self._now()), review._private(self.vault)
+        live = [
+            r for r in claims.rows(self.vault) if claims.is_live(r, day) and r["page"] not in hidden
+        ]
+        out = []
+        for cid in dict.fromkeys(x.strip().removeprefix("^") for x in ids):
+            hit = [r for r in live if r["id"] == cid]
+            if len(hit) != 1:
+                raise invalid(
+                    f"supersedes: {cid!r} is not a live claim id; read the me/* page "
+                    "for the line's ^c-… id."
+                )
+            out.append({"page": hit[0]["page"], "claim": cid})
+        return out
+
+    def _lesson_gate(
+        self, nid: str, op: str, target: str, text: str, confirmed: bool, clicked: bool
+    ) -> None:
+        """R82 L1: a write that confirms an agent's playbook needs a lesson shape (Cue, resolvable
+        Evidence not resting on web text alone), checked on the body as this patch leaves it.
+        Every confirm path (user_confirmed, the app's click, Review's Approve) comes through
+        here. An owner's own page, and any unconfirmed write, stays free-form."""
+        if not (self._tier(confirmed, clicked)["tier"] == "confirmed" or self.app_clicks):
+            return
+        n = self.vault.read("note", nid)
+        tags = n.fields.get("tags")
+        if prime.PLAYBOOK_TAG not in (tags if isinstance(tags, list) else [tags]):
+            return
+        evs = list(self.log.iter_events())
+        if nid not in prime.unconfirmed_notes(self.vault, {nid}, evs):
+            return
+        body = lessons.with_appended(n.body, target, text) if op == "append_to_section" else n.body
+        if problems := lessons.shape_problems(self.vault, body, evs):
+            raise invalid(
+                "This playbook is not a lesson yet: "
+                + " ".join(problems)
+                + " Fill ## Cue and ## Evidence first (unconfirmed patches), then "
+                "confirm. Nothing was written."
+            )
+
+    def _harvest_patch(
+        self,
+        kind: str,
+        nid: str,
+        op: str,
+        target: str,
+        text: str,
+        claim_page: bool,
+        confirmed: bool,
+    ) -> None:
+        """The patch guards while a harvest has served chats (harvest verdict item 4):
+        imported chat pages stay read-only, people pages are refused, each proposed about-me
+        line cites a served [[chat-…]] (a yes on the card is the user's own word, so needs
+        none), and a topic hub gets a missing section heading."""
+        from keepfold import harvest, semantic, topics
+
+        if kind == "person":  # a bare id; the gate refuses people/<id> before any session
+            raise VaultError(
+                "harvesting",
+                "keepfold_patch on a people page is refused while harvesting imported chats.",
+            )
+
+        n = self.index._notes.get(nid) if kind in topics.PAGE_KINDS else None
+        if n is not None and semantic.is_chat(n):
+            raise invalid(
+                "Imported chat pages are read-only while harvesting; link to the "
+                "chat from a note or a hub line instead."
+            )
+        if op != "append_to_section":
+            return
+        if (
+            claim_page
+            and not confirmed
+            and not all(
+                set(link_targets(ln)) & self.sessions.served
+                for ln in text.splitlines()
+                if ln.strip()
+            )
+        ):
+            raise invalid(
+                "Cite the chat: end each about-me line with (from [[chat-…]]), "
+                "naming a chat this harvest served."
+            )
+        if n is not None and topics.is_hub(n):
+            if target.strip().lstrip("#").strip() == harvest.OLD_KNOW:
+                raise invalid(
+                    "Harvest lines go under What I explored: the user's questions "
+                    "show what they explored, not what they know."
+                )
+            self._ensure_section(nid, target, kind="note", before=HUB_GENERATED)
