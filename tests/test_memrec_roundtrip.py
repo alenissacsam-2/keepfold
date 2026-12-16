@@ -24,10 +24,10 @@ import pytest
 from test_export_notes import CANARY, _setup
 from typer.testing import CliRunner
 
-from keepfold import cli, export_notes, memrec, memwrite, tombstone
+from keepfold import export_notes, memrec, memwrite, tombstone
 from keepfold.app import hello
 from keepfold.browse import privacy
-from keepfold.cli import app
+from keepfold.cli import app, exchange
 from keepfold.events import EventLog
 from keepfold.vault import Vault
 
@@ -261,7 +261,7 @@ def test_include_private_keeps_the_existing_guard(root, tmp_path, monkeypatch):
     run = CliRunner()
     r = run.invoke(app, [*args, str(tmp_path / "a")])  # CliRunner is no terminal
     assert r.exit_code == 1 and "real terminal" in r.output and not (tmp_path / "a").exists()
-    monkeypatch.setattr(cli, "_tty", lambda: True)
+    monkeypatch.setattr(exchange, "_tty", lambda: True)
     monkeypatch.setattr(hello, "verify", lambda *a, **k: (False, "Cancelled."))
     r = run.invoke(app, [*args, str(tmp_path / "b")])
     assert r.exit_code == 1 and "Cancelled." in r.output and not (tmp_path / "b").exists()

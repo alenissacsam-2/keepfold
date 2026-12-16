@@ -1,0 +1,221 @@
+"""TODO docstring for about_you."""
+
+from __future__ import annotations
+
+from collections import Counter
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Annotated
+
+import typer
+
+from keepfold import (
+    render,
+)
+from keepfold.cli.common import VaultOpt, _errors, _refuse_excluded, _vault
+from keepfold.cli.root import app
+from keepfold.events import (
+    EventLog,
+    local_day,
+)
+from keepfold.vault import (
+    VaultError,
+)
+
+
+@app.command("claims")
+@_errors
+def claims_cmd(
+    tier: Annotated[
+        str | None, typer.Option(help="Only this tier: confirmed, agent, exposed, typed or legacy.")
+    ] = None,
+    unasked: Annotated[
+        bool,
+        typer.Option(
+            "--unasked", help="What was saved about you without your say, with undo steps."
+        ),
+    ] = False,
+    summary: Annotated[
+        bool, typer.Option("--summary", help="How well Keepfold knows you, per me/ page.")
+    ] = False,
+    days: Annotated[int, typer.Option(help="With --unasked: days of me/ changes.")] = 14,
+    vault: VaultOpt = None,
+) -> None:
+    """List live claims on the me/ claim pages with their id and authorship tier.
+    --unasked and --summary print the other two views instead."""
+    from keepfold import claims
+
+    if sum((tier is not None, unasked, summary)) > 1:
+        raise VaultError("invalid_argument", "Use one of --tier, --unasked and --summary.")
+    if unasked:
+        return saved_cmd(days, vault)
+    if summary:
+        return know_cmd(vault)
+    if tier is not None and tier not in claims.TIERS:
+        raise VaultError("invalid_argument", f"--tier must be one of {', '.join(claims.TIERS)}.")
+    _refuse_excluded("list claims")
+    v = _vault(vault)
+    log = EventLog(v)
+    events = list(log.iter_events())
+    sample = {n.id for n in v.iter_notes("me") if n.fields.get("sample") is True}
+    for r in claims.tiers(v, events, log):
+        if tier in (None, r["tier"]):
+            typer.echo(
+                f"^{r['id']}  {r['tier']:<9}  me/{r['page']} § "
+                f"{render.esc(r['section'], 40)}  {render.esc(r['text'], 80)}"
+                + ("  (sample)" if r["page"] in sample else "")
+            )
+
+
+@app.command("saved", hidden=True)  # now `claims --unasked`
+@_errors
+def saved_cmd(days: int = 14, vault: VaultOpt = None) -> None:
+    """What was saved about you without your say: claim lines an assistant wrote unasked or
+    from outside text, then recent me/ changes, each with its undo. Read-only."""
+    from keepfold import claims
+
+    _refuse_excluded("list saved lines")
+    v = _vault(vault)
+    out = claims.saved(v, EventLog(v).iter_events(), local_day(datetime.now(UTC)), days)
+    typer.echo(f"Claim lines saved unasked: {len(out['claims'])}")
+    for r in out["claims"]:
+        label = {"exposed": "from outside text", "confirmed": "relayed yes"}.get(
+            r["tier"], "unasked"
+        )
+        typer.echo(
+            f"  ^{r['id']}  {r['day'] or '-'}  {label}  me/{r['page']} § "
+            f"{render.esc(r['section'], 40)}  {render.esc(r['text'], 100)}"
+        )
+        typer.echo(f"      undo: {r['undo']}")
+    typer.echo(
+        f"me/ changes in the last {days} days: {len(out['changes'])}"
+        + (
+            f" (latest {claims.SAVED_CHANGES})"
+            if len(out["changes"]) == claims.SAVED_CHANGES
+            else ""
+        )
+    )
+    for c in out["changes"]:
+        typer.echo(
+            f"  {c['day']}  me/{render.esc(c['page'], 40)}  {c['op']} "
+            f"{render.esc(c['target'], 60)}" + ("  (from outside text)" if c["exposed"] else "")
+        )
+        typer.echo(f"      undo: {c['undo']}")
+    if out["claims"]:
+        typer.echo("To keep an unasked line, say yes in a /keepfold reflect with no outside reads.")
+
+
+@app.command("know", hidden=True)  # now `claims --summary`
+@_errors
+def know_cmd(vault: VaultOpt = None) -> None:
+    """How well Keepfold knows you: per me/ page, live claims by tier. Read-only."""
+    from keepfold import know
+
+    def counts(d: dict) -> str:
+        return ", ".join(f"{k} {n}" for k, n in d.items())
+
+    _refuse_excluded("report")
+
+    def split(p: dict) -> str:  # idea 11: who gave the confirmed lines their yes
+        n = p["tiers"]["confirmed"]
+        return (
+            (
+                f" (confirmed: {p['clicked']} clicked, {p['reflected']} reflected, "
+                f"{n - p['clicked'] - p['reflected']} relayed)"
+            )
+            if n
+            else ""
+        )
+
+    v = _vault(vault)
+    out = know.report(v, EventLog(v).iter_events(), local_day(datetime.now(UTC)))
+    for p in out["pages"]:
+        if p["private"]:
+            typer.echo(f"me/{p['page']}: private")
+            continue
+        typer.echo(f"me/{p['page']}: {p['live']} live claims")
+        typer.echo(f"  tiers: {counts(p['tiers'])}{split(p)}")
+    t = out["total"]
+    typer.echo(f"All claim pages: {t['live']} live claims")
+    typer.echo(f"  tiers: {counts(t['tiers'])}{split(t)}")
+
+
+voice_app = typer.Typer(help="Your own sent messages (voice samples).")
+
+
+@voice_app.callback(invoke_without_command=True)
+@_errors
+def voice_cmd(ctx: typer.Context, vault: VaultOpt = None) -> None:
+    """Count voice samples per audience and channel."""
+
+    from keepfold import voice
+
+    if ctx.invoked_subcommand is not None:
+        return
+    v = _vault(vault)
+    counts = Counter(
+        (str(s.get("audience")), str(s.get("channel"))) for s in voice.rows(v, voice.SAMPLES)
+    )
+    for (a, c), n in sorted(counts.items()):
+        typer.echo(f"{render.esc(a, 60):<30} {render.esc(c, 10):<7} {n:>4}")
+    if not counts:
+        typer.echo("No voice samples yet; add your sent messages with `keepfold voice import`.")
+
+
+@voice_app.command("import")
+@_errors
+def voice_import(
+    file: Path,
+    audience: Annotated[str, typer.Option(help="A tag (professor) or people/<slug>.")],
+    act: Annotated[
+        str, typer.Option(help="request|reply|thanks|apology|update|decline|intro|other")
+    ],
+    channel: Annotated[str, typer.Option(help="email|chat|sms|social|ai|other")],
+    vault: VaultOpt = None,
+) -> None:
+    """Add your own sent messages, separated by lines of `---`, as voice samples."""
+    from keepfold import voice
+
+    v = _vault(vault)
+    try:
+        text = file.read_bytes().decode("utf-8")
+    except (OSError, UnicodeDecodeError) as e:
+        raise VaultError("invalid_argument", f"Cannot read {file}: {e}") from None
+    n = voice.import_text(v, text, audience, act, channel, datetime.now(UTC))
+    typer.echo(f"Imported {n} voice samples for {audience}.")
+
+
+@voice_app.command("measure")
+@_errors
+def voice_measure(
+    propose: Annotated[
+        bool,
+        typer.Option("--propose", help="Save the lines to me/voice; each waits for your Approve."),
+    ] = False,
+    vault: VaultOpt = None,
+) -> None:
+    """Count how you write (sentence length, questions, greetings...) from your samples."""
+    from keepfold import voice
+
+    v = _vault(vault)
+    m = voice.measure(v)
+    if not m:
+        typer.echo(
+            f"Not enough voice samples yet (at least {voice.MIN_GROUP} per audience, "
+            "not counting ones typed to an AI)."
+        )
+        return
+    for g, nums in m.items():
+        typer.echo(
+            f"{render.esc(g, 60)}: "
+            + ", ".join(f"{k} {render.esc(str(x), 40)}" for k, x in nums.items())
+        )
+        for line in voice.style_lines(m, g):
+            typer.echo(f"  - {render.esc(line, 200)}")
+    if propose:
+        n = voice.propose(v, m)
+        typer.echo(
+            f"me/voice: {n.get('proposed', 0)} proposed, {n.get('kept', 0)} kept, "
+            f"{n.get('withdrawn', 0)} withdrawn; they wait for your Approve in the Keepfold "
+            "app (Needs you)."
+        )

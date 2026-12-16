@@ -897,9 +897,9 @@ def test_ask_prints_the_answer_sources_and_model(vault, monkeypatch):
     # E3: CliRunner's streams are no terminal, so --private is refused before ask runs
     r = run("ask", "x", "--private", "--vault", vault, ok=False)
     assert r.exit_code == 1 and "only in a real terminal" in r.output and seen == [False]
-    from keepfold import cli as cli_mod
+    from keepfold.cli import search
 
-    monkeypatch.setattr(cli_mod, "_tty", lambda: True)
+    monkeypatch.setattr(search, "_tty", lambda: True)
     from keepfold.app import hello
 
     monkeypatch.setattr(hello, "verify", lambda *a: (True, None))  # D-16: the Hello pass
@@ -922,10 +922,11 @@ def test_ask_prints_the_answer_sources_and_model(vault, monkeypatch):
 
 
 def test_browse_import_takeout_says_how_many_rows_were_skipped(vault, monkeypatch):
-    from keepfold import cli, localllm, semantic
+    from keepfold import localllm, semantic
     from keepfold.browse import build
+    from keepfold.cli import browse
 
-    monkeypatch.setattr(cli, "_browse_sources", lambda *a: [])
+    monkeypatch.setattr(browse, "_browse_sources", lambda *a: [])
     monkeypatch.setattr(semantic, "load_embedder", lambda *a, **k: None)
     monkeypatch.setattr(localllm, "enabled", lambda: False)
     monkeypatch.setattr(build, "run", lambda *a, **k: {"takeout": 0})
@@ -958,11 +959,11 @@ def test_tier_on_a_chat_export_names_every_source_that_takes_one(vault):
 def uninstall_fakes(home, monkeypatch):
     """Recorders for every step `uninstall` takes, so no test reaches the real AI-app configs, login
     entry or Run key: the disconnect step, the receiver's login switch and the app's autostart."""
-    from keepfold import cli
     from keepfold.app import actions, desktop
+    from keepfold.cli import install
 
     calls = []
-    monkeypatch.setattr(cli, "disconnect", lambda: calls.append("disconnect"))
+    monkeypatch.setattr(install, "disconnect", lambda: calls.append("disconnect"))
     monkeypatch.setattr(actions, "login", lambda job, root, on: calls.append(("login", on)))
     monkeypatch.setattr(desktop, "set_autostart", lambda on: calls.append(("autostart", on)))
     auto = home / "autostart" / "io.github.alenissacsam_2.keepfold.desktop"

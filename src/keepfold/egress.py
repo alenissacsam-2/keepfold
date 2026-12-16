@@ -95,7 +95,7 @@ REGISTRY: tuple[Egress, ...] = (
         switch="browse.cloud_processing",
     ),
     Egress(
-        "cli.py",
+        "cli/connect.py",
         "github.com (through Claude Code)",
         "Claude Code's download of the Keepfold plugin",
         "only when `keepfold setup` asks to install the Claude Code plugin and you say yes",

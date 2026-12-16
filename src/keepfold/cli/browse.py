@@ -1,0 +1,389 @@
+"""TODO docstring for browse."""
+
+from __future__ import annotations
+
+import re
+import time
+from collections import Counter
+from pathlib import Path
+from typing import Annotated
+
+import typer
+
+from keepfold import (
+    taint,
+)
+from keepfold.cli.common import VaultOpt, _errors, _vault
+from keepfold.vault import (
+    VaultError,
+)
+
+# ---- browse brain: browsing, processed on this machine only ----
+
+browse_app = typer.Typer(
+    no_args_is_help=True,
+    help="Your browser history as Keepfold pages, read and filtered on this machine only.",
+)
+
+
+BrowserOpt = Annotated[str | None, typer.Option(help="chrome, edge, brave, comet or firefox.")]
+
+
+ProfileOpt = Annotated[
+    str | None, typer.Option(help="A profile folder name, such as Default or 'Profile 1'.")
+]
+
+
+def _browse_sources(browser: str | None, profile: str | None) -> list:
+    from keepfold.browse import sources
+
+    if browser is not None and browser.lower() not in sources.BROWSERS:
+        raise VaultError(
+            "invalid_argument", f"--browser must be one of {', '.join(sources.BROWSERS)}."
+        )
+    from dataclasses import replace
+
+    from keepfold.browse.privacy import load_settings
+
+    # an explicit --browser wins; otherwise `browse.browsers` in config (default: every one).
+    # A named --profile is read even when unticked (`browse.skip_profiles`), but only when the
+    # name is that one profile: "Default" never also reads another browser's unticked Default
+    s = load_settings()
+    if browser:
+        return sources.pick(sources.discover(), browser, profile)
+    got = sources.pick(sources.chosen(s), None, profile)
+    if profile and not got:
+        named = sources.pick(sources.chosen(replace(s, skip_profiles=())), None, profile)
+        got = named if len(named) == 1 else []
+    return got
+
+
+NEXT_SCAN = (
+    "next: `keepfold browse selftest` to see the import work on made-up data, then "
+    "`keepfold browse import --dry-run`, then `keepfold browse import`"
+)
+
+
+NO_BROWSERS = (
+    "no browser history found (looked for Chrome, Edge, Brave and Comet under "
+    "%LOCALAPPDATA% and Firefox under %APPDATA%; on macOS and Linux for Chrome, "
+    "Edge, Brave and Firefox in their usual folders, and on Linux also for Chromium "
+    "and the snap and Flatpak folders)"
+)
+
+
+NO_MODEL = (
+    "embedding model not downloaded: every page goes to the private page under "
+    '"Other" sections, none under your topic hubs. To fix: keepfold model download'
+)
+
+
+@browse_app.command("selftest")
+def browse_selftest() -> None:
+    """The whole import on made-up history in a temp folder (Chrome, Comet, Firefox and a
+    throwaway vault): never your vault or your browsers. Prints PASS/FAIL per check; exits 1
+    on any failure."""
+    from keepfold.browse import selftest
+
+    if not selftest.run(typer.echo):
+        raise typer.Exit(1)
+
+
+@browse_app.command("scan")
+@_errors
+def browse_scan(browser: BrowserOpt = None, profile: ProfileOpt = None) -> None:
+    """Dry run: per browser and profile, the visit and search counts, the date range, and how
+    many visits the privacy filter would drop, keep private or keep. Counts only; never a
+    title or URL; writes nothing."""
+    from keepfold.browse import load_settings, sources
+
+    srcs = _browse_sources(browser, profile)
+    s = load_settings()
+    typer.echo(
+        f"settings: not saved {', '.join(s.skip_categories) or 'none'}; hidden from "
+        f"Claude {', '.join(s.hidden_from_claude) or 'none'}; {len(s.deny)} denied, "
+        f"{len(s.allow)} allowed, {len(s.private)} private domains"
+    )
+    typer.echo(f"Comet found: {'yes' if any(x.browser == 'comet' for x in srcs) else 'no'}")
+    if not srcs:
+        typer.echo(NO_BROWSERS)
+        return
+    rows = sources.scan(srcs, s)
+    for r in rows:
+        if "error" in r:
+            typer.echo(f"{r['source']}: not read: {r['why']}")
+            continue
+        typer.echo(
+            f"{r['source']}: {r['visits']} visits, {r['searches']} searches, "
+            f"{r['first'] or '-'} to {r['last'] or '-'}; would drop {r['dropped']}, "
+            f"keep private {r['private']}, keep {r['kept']} ({r['maybe']} unsure)"
+        )
+    if any(r.get("maybe") for r in rows):
+        typer.echo("unsure: a sensitive word only; kept private like the rest")
+    days = [d for r in rows for d in (r.get("first"), r.get("last")) if d]
+    typer.echo(f"date range: {min(days)} to {max(days)}" if days else "date range: no visits")
+    typer.echo(NEXT_SCAN)
+
+
+@browse_app.command("import")
+@_errors
+def browse_import(
+    since: Annotated[
+        str | None,
+        typer.Option(
+            help="Rebuild the days from the Monday of this local day (YYYY-MM-DD) "
+            "on, not just the days with new visits."
+        ),
+    ] = None,
+    browser: BrowserOpt = None,
+    profile: ProfileOpt = None,
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="Do everything except writing; print counts only.")
+    ] = False,
+    takeout: Annotated[
+        Path | None,
+        typer.Option(
+            "--takeout",
+            help="Also read a Google Takeout My Activity export (.zip "
+            "or folder): Search, YouTube and Chrome, through the same privacy "
+            "filter; rows on days your browsers already hold are skipped.",
+        ),
+    ] = None,
+    vault: VaultOpt = None,
+) -> None:
+    """Write or update the browse day pages, the index, interest journal lines and "New
+    interest?" inbox lines. Idempotent: each day page is rebuilt from all of that day's visits
+    (from the chosen browsers only, with --browser or --profile). Prints counts only.
+    The public pages and journal lines need `browse.visible_to_claude: true`; by default only
+    the private pages are written. Ctrl+C is safe: pages stay whole and the next run redoes
+    the same days."""
+    from keepfold import semantic
+    from keepfold.browse import build, load_settings, sources
+
+    if since is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", since):
+        raise VaultError("invalid_argument", "--since must be a day like 2026-11-01.")
+    t0 = time.perf_counter()
+    v = _vault(vault)
+    google = None
+    if takeout is not None:
+        from keepfold.browse import takeout as takeout_mod
+
+        google = takeout_mod.records(takeout)
+        typer.echo(
+            f"takeout: {len(google)} activity rows read"
+            + (
+                f"; {google.skipped} row{'s' * (google.skipped != 1)} skipped (unreadable date)"
+                if google.skipped
+                else ""
+            )
+        )
+    srcs = _browse_sources(browser, profile)
+    if not srcs:
+        typer.echo(NO_BROWSERS + "; only visits the old capture extension saved, if any, are read")
+    embed = semantic.embedder_at(v.root)
+    if embed is None:
+        typer.echo(NO_MODEL)
+    from keepfold import localllm
+
+    runner, budget = None, None
+    if localllm.enabled():
+        try:  # the model only when it is already loaded: an import never loads one
+            runner = localllm.find_loaded()
+        except ValueError as e:  # a non-loopback localllm.url is refused
+            typer.echo(f"local LLM not used: {e}", err=True)
+    if runner is not None:
+        cfg = taint.config().get("localllm")
+        secs = cfg.get("budget_s", 300) if isinstance(cfg, dict) else 300
+        budget = localllm.Budget(secs if isinstance(secs, (int, float)) else 300)
+
+    def progress(key, n, new, err):
+        typer.echo(
+            f"{key}: not read: {sources.why(err)}; the other sources go on"
+            if err
+            else f"{key}: {n} visits read, {new} new"
+        )
+
+    try:
+        r = build.run(
+            v,
+            srcs,
+            load_settings(),
+            embed=embed,
+            runner=runner,
+            budget=budget,
+            since=since,
+            dry_run=dry_run,
+            progress=progress,
+            say=typer.echo,
+            takeout=google,
+        )
+    except KeyboardInterrupt:
+        typer.echo(
+            "stopped: every page on disk is whole and what was read is saved; run the "
+            "import again to finish",
+            err=True,
+        )
+        raise typer.Exit(130) from None
+    took = time.perf_counter() - t0
+    if google is not None:
+        typer.echo(
+            f"takeout: {r.get('takeout', 0)} rows used from days your browsers do not "
+            "hold; the rest the browsers already have"
+        )
+    if "days_from" not in r:
+        typer.echo(
+            "nothing new since the last import" + (" (dry run: nothing written)" if dry_run else "")
+        )
+        return
+    typer.echo(
+        f"visits from {r['days_from']}: kept {r.get('kept', 0)}, private "
+        f"{r.get('private', 0)}, dropped by the privacy filter {r.get('dropped', 0)}"
+    )
+    if dry_run:
+        typer.echo(
+            f"dry run, nothing written: would write {r.get('private_would', 0)} private "
+            f"and {r.get('public_would', 0)} public day pages, and remove up to "
+            f"{r.get('empty_would', 0)} emptied ones ({took:.1f} s)"
+        )
+        return
+    typer.echo(
+        f"days written: {r.get('private_written', 0)} private pages, "
+        f"{r.get('public_written', 0)} public; unchanged "
+        f"{r.get('public_same', 0) + r.get('private_same', 0)}, removed "
+        f"{r.get('public_removed', 0) + r.get('private_removed', 0)}"
+    )
+    if refused := r.get("public_failed", 0) + r.get("private_failed", 0):
+        typer.echo(f"pages the vault refused: {refused} (skipped)")
+    typer.echo(
+        f"interest lines {r.get('signals', 0)}; local model used: "
+        f"{'yes' if runner is not None else 'no'}; time taken {took:.1f} s"
+    )
+    if r.get("sources_failed"):
+        typer.echo(
+            f"{r['sources_failed']} source(s) not read: they keep their place, and the "
+            "next import rebuilds these days with them"
+        )
+    typer.echo(
+        "visible to Claude: yes — public day pages, index and interest lines written"
+        if r.get("visible_to_claude")
+        else "visible to Claude: no — only private pages written (browse.visible_to_claude)"
+    )
+    from keepfold.browse import sites
+
+    sites.update_vectors(v, typer.echo)
+
+
+@browse_app.command("deepen")
+@_errors
+def browse_deepen(
+    budget_s: Annotated[
+        float | None,
+        typer.Option(
+            "--budget-s",
+            help="Seconds the local model may spend (default: "
+            "localllm.budget_s in config, else 300).",
+        ),
+    ] = None,
+    vault: VaultOpt = None,
+) -> None:
+    """The local model's long pass over your site pages, most visited first: a category for
+    sites the built-in table does not know, a one-line description, related sites and topic
+    hubs. Resumable: answers are cached as they come, so the next run goes on where this one
+    stopped. Needs `localllm: {enabled: true}`. Prints counts only."""
+    from keepfold import browse_serve
+
+    v = _vault(vault)
+    try:
+        r = browse_serve.run_deepen(v, say=typer.echo, budget_s=budget_s)
+    except KeyboardInterrupt:
+        typer.echo("stopped: the answers so far are saved; run deepen again to go on", err=True)
+        raise typer.Exit(130) from None
+    if r is None:
+        typer.echo(
+            "no local model: add `localllm: {enabled: true}` to ~/.keepfold/config.yaml "
+            "and start one (see `keepfold llm status`)"
+        )
+
+
+@browse_app.command("status")
+@_errors
+def browse_status(vault: VaultOpt = None) -> None:
+    """The mode, the last import, the last read and cursor per browser and profile, and the
+    local LLM it used."""
+    from keepfold.browse import build, load_settings
+
+    for line in build.status(_vault(vault), visible=load_settings().visible_to_claude):
+        typer.echo(line)
+
+
+@browse_app.command("forget")
+@_errors
+def browse_forget(
+    site: Annotated[
+        str | None,
+        typer.Option("--site", help="A domain, such as example.com (its subdomains too)."),
+    ] = None,
+    category: Annotated[
+        str | None, typer.Option("--category", help="A category, such as health or shopping.")
+    ] = None,
+    vault: VaultOpt = None,
+) -> None:
+    """Remove everything stored about one site or one category: the private day page lines,
+    the site counts and pages, the old capture extension's saved visits, the local model's site
+    notes and the search vectors. Prints counts only. Your browsers still hold recent visits:
+    add the site to deny_domains (or skip the category) so the next import leaves them out.
+    Old versions in the vault's git history stay (see `keepfold doctor`)."""
+    from keepfold.browse import forget, sites
+
+    if (site is None) == (category is None):
+        raise VaultError("invalid_argument", "give exactly one of --site or --category.")
+    if category is not None:
+        category = category.strip().lower()
+        if category not in sites.LABELS:
+            raise VaultError(
+                "invalid_argument", f"--category must be one of {', '.join(sites.LABELS)}."
+            )
+        rule, what = forget.Rule(cats=frozenset({category})), f"category {category}"
+    else:
+        host = (site or "").strip().lower().removeprefix("https://").removeprefix("http://")
+        host = host.split("/", 1)[0].removeprefix("www.").rstrip(".")
+        if not re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)+", host):
+            raise VaultError("invalid_argument", "--site must be a domain like example.com.")
+        rule, what = forget.Rule(hosts=(host,)), host
+    from keepfold import forget as forget_
+
+    v = _vault(vault)
+    r = forget_.browse(v, rule, what)
+    c = Counter(r["removed"])
+    typer.echo(
+        f"forgot {what}: {c['day_lines']} lines on {c['day_pages']} private day pages, "
+        f"{c['site_keys']} site counts and {c['site_rows']} titles or searches, "
+        f"{c['sites_removed']} site pages, {c['inbox_records']} saved extension visits, "
+        f"{c['cache_sites'] + c['cache_descriptions']} local-model notes, "
+        f"{c['vectors']} search vectors, {c['compacted']} databases compacted"
+    )
+    for line in forget_.lines(r)[1:]:
+        typer.echo(line)
+
+
+@browse_app.command("serve")
+@_errors
+def browse_serve_cmd(
+    port: Annotated[
+        int | None,
+        typer.Option(hidden=True, help="Ignored: the receiver opens no port since 0.3.2."),
+    ] = None,
+    vault: VaultOpt = None,
+) -> None:
+    """Import new browser history in the background, every browse.auto_import_hours (as Start
+    at login runs it), until Ctrl+C. Opens no network port."""
+    from keepfold import browse_serve
+
+    v = _vault(vault)
+    typer.echo(
+        "Keepfold browse receiver: imports new browser history in the background; Ctrl+C stops it."
+    )
+    try:
+        browse_serve.serve(v)
+    except KeyboardInterrupt:
+        pass

@@ -1,0 +1,47 @@
+"""TODO docstring for serve."""
+
+from __future__ import annotations
+
+from typing import Annotated
+
+import typer
+
+from keepfold.cli.common import VaultOpt, _errors
+from keepfold.cli.root import app
+from keepfold.vault import (
+    vault_dir,
+)
+
+
+@app.command()
+@_errors
+def mcp(
+    vault: VaultOpt = None,
+    role: Annotated[
+        str, typer.Option(help="owner (default) or reader; fixed for this server's life.")
+    ] = "owner",
+    private: Annotated[
+        bool,
+        typer.Option(
+            "--private",
+            help="Also serve keepfold_browse_search over every browse page, private "
+            "ones included. For local models only; needs browse.private_mcp: true.",
+        ),
+    ] = False,
+) -> None:
+    """Serve the Keepfold MCP tools over stdio."""
+    from keepfold import mcp_server  # the mcp SDK is only needed here
+
+    mcp_server.main(vault, role, private)  # the console script runs it without this CLI too
+
+
+@app.command()
+@_errors
+def brain(vault: VaultOpt = None) -> None:
+    """Run this vault's brain: the one background process per vault that the hooks and the app
+    ask. Another brain already holding the vault makes this exit at once, with no error. It
+    stops after 20 minutes with no connection. Normally started for you; there is no need to run
+    it by hand."""
+    from keepfold import brain_host
+
+    raise typer.Exit(brain_host.run(vault_dir(vault)))

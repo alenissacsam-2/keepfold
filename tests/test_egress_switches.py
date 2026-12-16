@@ -211,12 +211,12 @@ def click_semantic(e, monkeypatch):
 
 
 def click_cli(e, monkeypatch):
-    from keepfold import cli
+    from keepfold.cli import connect
 
     monkeypatch.setattr(shutil, "which", lambda cmd, *a, **k: cmd)
-    monkeypatch.setattr(cli.session_mod, "git_exe", lambda: "git")
+    monkeypatch.setattr(connect.session_mod, "git_exe", lambda: "git")
     with contextlib.suppress(OSError):  # `keepfold setup`: yes to the Claude Code plugin
-        cli._setup_code(lambda q: True)
+        connect._setup_code(lambda q: True)
 
 
 def click_targets(e, monkeypatch):
@@ -236,7 +236,7 @@ SWITCHES = {
     "ann_usearch.py": (no_click, click_ann),
     "gpu/pack.py": (no_click, click_gpu),
     "semantic/model_load.py": (no_click, click_semantic),
-    "cli.py": (no_click, click_cli),
+    "cli/connect.py": (no_click, click_cli),
     "ai_apps.py": (no_click, click_targets),
 }
 WANT = {
@@ -248,7 +248,7 @@ WANT = {
     "ann_usearch.py": "pip install",
     "gpu/pack.py": "pip install",
     "semantic/model_load.py": "huggingface.co",
-    "cli.py": "marketplace add",
+    "cli/connect.py": "marketplace add",
     "ai_apps.py": "marketplace add",
 }
 

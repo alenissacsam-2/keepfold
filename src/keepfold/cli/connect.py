@@ -1,0 +1,378 @@
+"""TODO docstring for connect."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Annotated
+
+import typer
+
+from keepfold import (
+    ai_apps,
+    taint,
+)
+from keepfold import doctor as doctor_mod
+from keepfold import session as session_mod
+from keepfold._proc import NO_WINDOW
+from keepfold.cli.common import _errors, _pointer, _vault
+from keepfold.cli.health import doctor
+from keepfold.cli.launch import app_cmd
+from keepfold.cli.model import model_download
+from keepfold.cli.root import app
+from keepfold.cli.scaffold import _init, _report, install_folder
+from keepfold.vault import (
+    Vault,
+    VaultError,
+)
+
+# ---- setup wizard, sample vault -------------------------------------------------
+
+RELEASES = f"https://github.com/{ai_apps.REPO}/releases"
+
+
+FIRST_PROMPTS = ("what do you know about me?", "/keepfold", "remember that I prefer short answers")
+
+
+PRIVACY = (
+    "Privacy: the vault stays in a folder on this disk; Keepfold has no account or "
+    "telemetry. It downloads the search model, Ollama or a local model only when you ask. "
+    "While the app runs it checks GitHub for a new version (turn this off under Status → "
+    "Updates). Its server listens on 127.0.0.1 only. Tool results go to the AI model you "
+    "chat with. See docs/PRIVACY.md."
+)
+
+
+NO_MARKETPLACE = (
+    "Claude Code plugin: no Keepfold source checkout found and no published repo "
+    "yet. Clone the Keepfold repo, then in Claude Code type `/plugin marketplace add "
+    "<the clone's folder>` and `/plugin install keepfold@keepfold`, and restart it."
+)
+
+
+def _default_vault() -> Path:
+    return taint._vault_root() or Path.home() / "Keepfold"
+
+
+@app.command()
+@_errors
+def setup(
+    vault: Annotated[
+        Path | None,
+        typer.Option("--vault", help="Vault folder; asked when missing (default ~/Keepfold)."),
+    ] = None,
+    yes: Annotated[
+        bool, typer.Option("--yes", "-y", help="Take every default; ask nothing.")
+    ] = False,
+    no_model: Annotated[bool, typer.Option("--no-model", help="Skip the model download.")] = False,
+    no_desktop: Annotated[
+        bool, typer.Option("--no-desktop", help="Leave the Claude desktop config alone.")
+    ] = False,
+    no_code: Annotated[
+        bool, typer.Option("--no-code", help="Skip the Claude Code plugin.")
+    ] = False,
+    sample: Annotated[
+        bool | None,
+        typer.Option(
+            "--sample/--no-sample", help="Add the sample vault (default: yes for a new vault)."
+        ),
+    ] = None,
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="Print the plan; change nothing.")
+    ] = False,
+    print_mcp_config: Annotated[
+        bool,
+        typer.Option(
+            "--print-mcp-config",
+            help="Print only an mcpServers JSON snippet that runs `keepfold mcp "
+            "--vault` (Cursor, Gemini CLI); change nothing.",
+        ),
+    ] = False,
+) -> None:
+    """Set up Keepfold step by step (safe to rerun): vault, sample, model, Claude Code, Claude
+    desktop, checks."""
+    from keepfold import clients
+    from keepfold import sample as sample_mod
+
+    if print_mcp_config:
+        _print_mcp_config(vault or os.environ.get("KEEPFOLD_VAULT"))  # as VaultOpt resolves it
+        return
+
+    def ask(question: str) -> bool:
+        return yes or typer.confirm(question, default=True)
+
+    # 1. preflight
+    status, name, detail, fix = doctor_mod.check_python()
+    typer.echo(f"{status:<4}  {name}: {detail}")
+    if status == "FAIL":
+        typer.echo(f"      fix: {fix}")
+        raise typer.Exit(1)
+    if session_mod.git_exe() is None and session_mod.git_choice()[0]:
+        typer.echo(
+            "WARN  git not found: the vault gets no history or push block until you "
+            "install git and rerun `keepfold setup`."
+        )
+    if shutil.which("keepfold") is None:
+        typer.echo(
+            "WARN  `keepfold` is not on PATH: run `uv tool update-shell`, then open a new "
+            "terminal. Claude Code's plugin needs it on PATH."
+        )
+
+    # 2. vault location
+    if vault is None:
+        vault = (
+            _default_vault()
+            if yes
+            else Path(
+                typer.prompt(  # Explorer's "Copy as path" quotes
+                    "Vault folder", default=str(_default_vault())
+                )
+                .strip()
+                .strip("\"'")
+            )
+        )
+    root = vault.expanduser().resolve()
+    if root.exists() and not root.is_dir():
+        raise VaultError("invalid_argument", f"{root} is a file; pick a folder.")
+    if inst := install_folder(root):  # before the sample pages land there
+        raise VaultError(
+            "invalid_argument",
+            f"{root} is inside the folder Keepfold is installed "
+            f"in ({inst}); pick another folder for your notes.",
+        )
+    sync = doctor_mod.check_onedrive(root)
+    if sync[0] != "PASS":
+        typer.echo(f"WARN  {sync[2]}: {sync[3]}")
+    new = not (root / ".keepfold").is_dir()
+    if (
+        new
+        and root.is_dir()
+        and any(root.iterdir())
+        and not ask(
+            f"{root} has files but is no Keepfold vault yet. Use it? Keepfold adds folders and "
+            "never changes your notes."
+        )
+    ):
+        typer.echo("Nothing changed. Run `keepfold setup` again and pick another folder.")
+        raise typer.Exit(1)
+    if sample is None:
+        sample = new and ask(
+            "Add a small sample vault (a made-up person, Sam) to try things? "
+            "`keepfold sample remove` clears it."
+        )
+    model = not no_model and ask(
+        "Download the search model now? About 150 MB, once, from "
+        "huggingface.co; without it recall uses keywords only."
+    )
+    entry = clients.server_entry(clients.mcp_command(), root)
+    configs = [] if no_desktop else clients.setup_targets(clients.claude_desktop_config_paths())
+
+    if dry_run:
+        typer.echo(
+            f"plan     vault {root} ({'new' if new else 'exists'}): missing folders, "
+            f"me/ pages, .gitignore, git repo, pre-push hook; pointer {_pointer()}"
+        )
+        if sample:
+            missing = [r for r in sample_mod.files() if not (root / r).exists()]
+            typer.echo(
+                f"plan     sample: {len(missing)} of {len(sample_mod.files())} pages "
+                f"missing, {len(sample_mod.SEED)} sample events"
+            )
+        typer.echo(
+            f"plan     model: download (about 150 MB) into {Path.home() / '.keepfold' / 'models'}"
+            if model
+            else "skip     model"
+        )
+        src = ai_apps.marketplace()
+        typer.echo(
+            "skip     Claude Code plugin"
+            if no_code
+            else f"plan     Claude Code: claude plugin marketplace add {src}; "
+            "claude plugin install keepfold@keepfold"
+            if src
+            else f"plan     {NO_MARKETPLACE}"
+        )
+        for p in configs:
+            try:
+                typer.echo(
+                    f"plan     Claude desktop {p}: {_desktop_change(p, entry, dry_run=True)}"
+                )
+            except ValueError as e:
+                typer.echo(f"warning  {e}")
+        if not no_desktop and not configs:
+            typer.echo("plan     Claude desktop: no config folder found; print the entry")
+        typer.echo(
+            "skip     Claude desktop"
+            if no_desktop
+            else f"         entry: {json.dumps({'keepfold': entry})}"
+        )
+        typer.echo("plan     run the doctor checks")
+        typer.echo("dry run: nothing written")
+        return
+
+    # 3-4. sample pages first, so Sam's me/ pages take the place of the empty templates
+    did, skipped, warned = [], [], []
+    if sample:
+        root.mkdir(parents=True, exist_ok=True)
+        d, s = sample_mod.seed(Vault(root))
+        did, skipped = [f"sample {x}" for x in d], [f"sample {x}" for x in s]
+    d, s, warned = _init(root, default=True)  # the wizard's vault choice is explicit
+    _report(did + d, skipped + s, warned)
+
+    # 5. model
+    if model:
+        try:
+            model_download(vault=root)
+        except Exception as e:  # noqa: BLE001  (offline, disk, Hugging Face down)
+            typer.echo(
+                f"warning  model download failed ({e}); recall uses keyword search "
+                "until `keepfold model download` works."
+            )
+    else:
+        typer.echo("skipped  model (run `keepfold model download` later)")
+
+    # 6. Claude Code
+    if no_code:
+        typer.echo("skipped  Claude Code plugin")
+    elif doctor_mod.plugin_enabled():
+        typer.echo("skipped  Claude Code plugin (enabled)")
+    else:
+        _setup_code(ask)
+
+    # 7. Claude desktop
+    if not no_desktop:
+        _setup_desktop(configs, entry, ask)
+
+    # 8. verify
+    typer.echo("\nChecks:")
+    try:
+        doctor(vault=root)
+    except typer.Exit:
+        typer.echo("Fix the FAIL lines above, then rerun `keepfold setup`.")
+    typer.echo("\nTry these in Claude: " + " | ".join(f'"{p}"' for p in FIRST_PROMPTS))
+    typer.echo(PRIVACY)
+    if not yes and typer.confirm(
+        "Open the Keepfold app for other AI apps, a local model and browsing?", default=True
+    ):
+        app_cmd(vault=root)
+
+
+def _setup_code(ask) -> None:
+    src = ai_apps.marketplace()
+    if src is None:
+        typer.echo(NO_MARKETPLACE)
+        return
+    cmds = [["plugin", "marketplace", "add", src], ["plugin", "install", "keepfold@keepfold"]]
+    claude = shutil.which("claude")
+    if src == ai_apps.REPO and session_mod.git_exe() is None:  # Claude Code clones it with git
+        from keepfold.app.wizard import GIT_PAGE
+
+        typer.echo(
+            "Claude Code needs Git to download the Keepfold plugin from GitHub. Install Git "
+            f"from {GIT_PAGE}, open a new terminal, then run `keepfold setup` again."
+        )
+        return
+    # runs `claude` itself only once a published repo is chosen; a checkout path is printed
+    if claude and "<" not in ai_apps.REPO and ask("Install the Claude Code plugin with `claude`?"):
+        for c in cmds:
+            r = subprocess.run(
+                [claude, *c], capture_output=True, text=True, creationflags=NO_WINDOW
+            )
+            ok = r.returncode == 0
+            typer.echo(
+                f"{'ran     ' if ok else 'warning '} claude {' '.join(c)}"
+                + ("" if ok else f": {(r.stderr or r.stdout).strip()[:200]}")
+            )
+        typer.echo("Restart Claude Code, then type /keepfold.")
+        return
+    typer.echo("In Claude Code, type these two commands, then restart it:")
+    for c in cmds:
+        typer.echo(f"  /{' '.join(c)}")
+
+
+def _desktop_change(p: Path, entry: dict, dry_run: bool = False) -> str:
+    """Set mcpServers.keepfold in `p` through the app's writer (timestamped backups); returns
+    "created", "updated" or "unchanged". ValueError leaves a file it cannot parse untouched."""
+    existed = p.is_file()
+    if ai_apps.edit_json(p, "mcpServers", entry, dry_run=dry_run) == "none":
+        return "unchanged"
+    return "updated" if existed else "created"
+
+
+def _setup_desktop(configs: list[Path], entry: dict, ask) -> None:
+    if not configs:
+        typer.echo(
+            "Claude desktop: no config folder found. Open Settings > Developer > Edit "
+            'Config and add this under "mcpServers":'
+        )
+        typer.echo(json.dumps({"keepfold": entry}, indent=2))
+    for p in configs:
+        if not ask(f"Add Keepfold to the Claude desktop config {p}?"):
+            typer.echo(f"skipped  {p}")
+            continue
+        try:
+            status = _desktop_change(p, entry)
+        except ValueError as e:
+            typer.echo(f'warning  {e} Or add this under "mcpServers" yourself:')
+            typer.echo(json.dumps({"keepfold": entry}, indent=2))
+            continue
+        typer.echo(
+            f"skipped  {p} (keepfold entry exists)"
+            if status == "unchanged"
+            else f"{status:<8} {p} (backup beside it: {p.name}.keepfold-<time>.bak)"
+            if status == "updated"
+            else f"created  {p}"
+        )
+    src = ai_apps.marketplace()
+    checkout = ai_apps.CHECKOUT
+    zip_from = (
+        f"{checkout / 'dist'} (build it with `uv run python scripts/build_skills.py` in {checkout})"
+        if src == str(checkout)
+        else f"{RELEASES}/latest/download/keepfold-skill.zip"
+    )
+    typer.echo(
+        "Fully quit Claude desktop (tray or menu bar > Quit) and open it again. For "
+        f"/keepfold in Chat, upload keepfold-skill.zip from {zip_from} under Settings > "
+        "Capabilities > Skills."
+    )
+    _paste_text(
+        "Chat has no hooks, so Claude uses Keepfold in every chat only when its "
+        "instructions say so. " + ai_apps.PASTE_DESKTOP
+    )
+
+
+def _paste_text(where: str) -> None:
+    """Print packs.use_text() (the app's Copy instructions) with where to paste it."""
+    from keepfold import packs
+
+    typer.echo(f"\n{where} The text:\n")
+    typer.echo(packs.use_text())
+
+
+@app.command(hidden=True)  # the uninstaller's step; people use Connect AI apps in the app
+def disconnect() -> None:
+    """Remove Keepfold from every AI app it is connected to, as Connect AI apps does (backups
+    beside each file). The Windows uninstaller runs it when asked."""
+    rows = ai_apps.apply_all({t.id: False for t in ai_apps.targets()}, None, typer.echo)
+    for r in rows:
+        typer.echo(
+            f"{r['change']:<8} {r['label']}: {r.get('file') or ''} {r.get('detail') or ''}".rstrip()
+        )
+    if not rows:
+        typer.echo("No AI app had Keepfold.")
+    if any(r["change"] == "error" for r in rows):
+        raise typer.Exit(1)
+
+
+# ---- v6 agenda 7: portable context for other assistants ---------------------------
+
+
+def _print_mcp_config(vault: Path | None) -> None:
+    """The mcpServers JSON snippet for clients `setup` does not write (Cursor, Gemini CLI)."""
+    from keepfold import clients
+
+    entry = clients.server_entry(clients.mcp_command(), _vault(vault).root.resolve())
+    typer.echo(json.dumps({"mcpServers": {"keepfold": entry}}, indent=2))

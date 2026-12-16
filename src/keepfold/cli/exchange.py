@@ -1,0 +1,259 @@
+"""TODO docstring for exchange."""
+
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Annotated
+
+import typer
+
+from keepfold import (
+    sync_resolve,
+)
+from keepfold.cli.common import PassStdin, VaultOpt, _errors, _refuse_excluded, _tty, _vault
+from keepfold.cli.connect import _print_mcp_config
+from keepfold.events import (
+    EventLog,
+)
+from keepfold.vault import (
+    VaultError,
+)
+
+sync_app = typer.Typer(no_args_is_help=True, help="Two-device sync leftovers.")
+
+
+@sync_app.command("resolve")
+@_errors
+def sync_resolve_cmd(
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="Show what would be settled; change nothing.")
+    ] = False,
+    as_json: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+    vault: VaultOpt = None,
+) -> None:
+    """Settle sync conflict copies that need no choice: identical ones, and ones that only add
+    lines. Changed lines are left for you."""
+    r = sync_resolve.resolve(_vault(vault), dry_run)
+    if as_json:
+        return typer.echo(json.dumps(r, indent=2))
+    n = r["counts"]
+    if not (r["applied"] or r["left"] or any(n.values())):
+        return typer.echo("no sync conflict copies")
+    verb = "would settle" if r["dry_run"] else "settled"
+    for a in r["applied"]:
+        typer.echo(f"{verb} {a['copy']} -> {a['original']} ({a['action']})")
+    for x in r["left"]:
+        typer.echo(f"left {x['copy']} -> {x['original']}: {x['why']}")
+    priv = f", private {n['private']}" if n.get("private") else ""
+    typer.echo(
+        f"same {n['same']}, merge {n['merge']}, conflict {n['conflict']}, skip {n['skip']}{priv}"
+    )
+    if r["commit"]:
+        typer.echo(f"commit {r['commit'][:10]}")
+
+
+export_app = typer.Typer(no_args_is_help=True, help="Snapshots for other assistants.")
+
+
+@export_app.command("context")
+@_errors
+def export_context_cmd(
+    out: Annotated[
+        Path | None,
+        typer.Argument(
+            help="File to write (outside the vault and the Keepfold repo); else stdout."
+        ),
+    ] = None,
+    mcp_config: Annotated[
+        bool,
+        typer.Option(  # now setup --print-mcp-config
+            "--mcp-config", hidden=True
+        ),
+    ] = False,
+    vault: VaultOpt = None,
+) -> None:
+    """Your profile, preferences, contract rules and current goals as plain Markdown to paste
+    into other assistants: confirmed lines only, at most 6,000 characters, a dated snapshot."""
+    from keepfold import export_context as ec
+
+    _refuse_excluded("export")
+    if mcp_config:
+        return _print_mcp_config(vault)
+    v = _vault(vault)
+    target = ec.check_target(out, v) if out else None
+    text, skipped = ec.build(v, list(EventLog(v).iter_events()), datetime.now(UTC))
+    if target:
+        target.write_text(text, encoding="utf-8")
+        typer.echo(f"wrote {target} ({len(text)} characters)", err=True)
+    else:
+        typer.echo(text, nl=False)
+    if skipped:
+        typer.echo(
+            f"{skipped} lines are not confirmed, so they were left out; confirm them in "
+            "/keepfold reflect to export them.",
+            err=True,
+        )
+
+
+@export_app.command("notes")
+@_errors
+def export_notes_cmd(
+    dest: Annotated[
+        Path,
+        typer.Argument(
+            help="A new or empty folder outside the vault and the Keepfold "
+            "repo; with --encrypt, the name of the new DEST.zip.age file."
+        ),
+    ],
+    plain_links: Annotated[
+        bool,
+        typer.Option(
+            "--plain-links",
+            help="Write wiki links as relative Markdown links, for tools other than Obsidian.",
+        ),
+    ] = False,
+    include_private: Annotated[
+        bool,
+        typer.Option(
+            "--include-private",
+            help="Also export private pages: only in a real "
+            "terminal, after Windows Hello (or your Mac's or Linux's own "
+            "check).",
+        ),
+    ] = False,
+    fmt: Annotated[
+        str,
+        typer.Option(
+            "--format",
+            help="folder (pages, levels.csv, claims.jsonl, events), "
+            "okf (Markdown pages with a type, plus index.md), mem (a .mem "
+            "bundle: manifest, items, tombstones, CHECKSUMS) or memrec "
+            "(memrec.jsonl: claims, pages, playbooks and chats as memory "
+            "records another tool can import).",
+        ),
+    ] = "folder",
+    encrypt: Annotated[
+        bool,
+        typer.Option(
+            "--encrypt",
+            help="Write one passphrase-encrypted DEST.zip.age file "
+            "(opens with `keepfold export open`, or `age -d`) instead of a "
+            "folder; no plain copy is left anywhere.",
+        ),
+    ] = False,
+    passphrase_stdin: PassStdin = False,
+    vault: VaultOpt = None,
+) -> None:
+    """Your pages, levels.csv, claims.jsonl and the event log in a folder other tools can
+    read. Private pages stay out; a line an AI app guessed is marked (ask)."""
+    from keepfold import backupkeys, export_notes
+
+    _refuse_excluded("export")
+    v = _vault(vault)
+    if passphrase_stdin and not encrypt:
+        raise VaultError("invalid_argument", "--passphrase-stdin goes with --encrypt.")
+    if encrypt:
+        export_notes.check_sealed_dest(dest, v)
+    else:
+        export_notes.check_dest(dest, v)  # refuse before any prompt
+    if include_private:
+        if not _tty():
+            typer.echo(
+                "Refused: --include-private runs only in a real terminal, never in one "
+                "an AI app reads. Run it yourself in a terminal window, or leave it "
+                "out.",
+                err=True,
+            )
+            raise typer.Exit(1)
+        from keepfold.app import hello
+
+        ok, why = hello.verify()
+        if not ok:
+            typer.echo(f"Refused: {why or 'not verified'}", err=True)
+            raise typer.Exit(1)
+    if encrypt:
+        if not passphrase_stdin:
+            typer.echo(
+                "Choose a passphrase for this export (at least 14 characters). Keepfold "
+                "cannot open it without it, and nobody can recover it.",
+                err=True,
+            )
+        pw = backupkeys.prompt_passphrase(confirm=True, stdin=passphrase_stdin)
+        got = export_notes.export_sealed(
+            v,
+            dest,
+            list(EventLog(v).iter_events()),
+            datetime.now(UTC),
+            pw,
+            include_private=include_private,
+            plain_links=plain_links,
+            fmt=fmt,
+        )
+        typer.echo(
+            f"wrote {got['dest']} (encrypted, {fmt}); open it with `keepfold export "
+            "open FILE FOLDER` or `age -d FILE`"
+        )
+        if not include_private:
+            typer.echo(f"left out as private: {got['private']} pages and files")
+        return
+    got = export_notes.export(
+        v,
+        dest,
+        list(EventLog(v).iter_events()),
+        datetime.now(UTC),
+        include_private=include_private,
+        plain_links=plain_links,
+        fmt=fmt,
+    )
+    if fmt != "folder":
+        typer.echo(
+            f"wrote {got['dest']} ({fmt}): "
+            + (f"{got['records']} records" if fmt == "memrec" else f"{got['pages']} pages")
+        )
+        if not include_private:
+            typer.echo(f"left out as private: {got['private']} pages and files")
+        return
+    typer.echo(
+        f"wrote {got['dest']}: {got['pages']} pages, {got['concepts']} concepts in "
+        f"levels.csv, {got['claims']} lines in claims.jsonl ({got['asks']} marked "
+        f"(ask)), {got['event_files']} event files"
+    )
+    if not include_private:
+        typer.echo(
+            f"left out as private: {got['private']} pages and files, "
+            f"{got['events_left_out']} events"
+        )
+    if got["unreadable"]:
+        typer.echo(f"could not be read, left out: {got['unreadable']} files", err=True)
+    if got["text_left_out"]:
+        typer.echo(
+            "left out, a forgotten phrase could not be taken out of them safely: "
+            + ", ".join(got["left_out_files"]),
+            err=True,
+        )
+    if got["copies"]:
+        typer.echo(
+            f"sync conflict copies left out: {got['copies']} (`keepfold doctor` names them)",
+            err=True,
+        )
+
+
+@export_app.command("open")
+@_errors
+def export_open_cmd(
+    file: Annotated[
+        Path, typer.Argument(metavar="FILE", help="An encrypted export, DEST.zip.age.")
+    ],
+    dest: Annotated[Path, typer.Argument(help="A new or empty folder to unpack it into.")],
+    passphrase_stdin: PassStdin = False,
+) -> None:
+    """Decrypt and unpack an export made with `export notes --encrypt` into a new or empty
+    folder. The whole file is checked first; nothing is written if it was damaged, changed
+    or the passphrase is wrong."""
+    from keepfold import backupkeys, export_notes
+
+    pw = backupkeys.prompt_passphrase(confirm=False, stdin=passphrase_stdin)
+    out = export_notes.open_sealed(file, dest, pw)
+    typer.echo(f"Unpacked to {out}")

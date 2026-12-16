@@ -198,10 +198,10 @@ def test_setup_ends_by_offering_the_app(tmp_path, home, monkeypatch):
     """N1: an interactive setup offers `keepfold app`; --yes never opens it."""
     from test_cli import app, runner
 
-    from keepfold import cli
+    from keepfold.cli import connect
 
     opened = []
-    monkeypatch.setattr(cli, "app_cmd", lambda vault=None, **k: opened.append(vault))
+    monkeypatch.setattr(connect, "app_cmd", lambda vault=None, **k: opened.append(vault))
     root = tmp_path / "vault"
     args = ["setup", "--vault", str(root), "--no-model", "--no-desktop", "--no-code", "--no-sample"]
     r = runner.invoke(app, args, input="y\n")

@@ -12,6 +12,7 @@ from typer.testing import CliRunner
 
 from keepfold import ai_apps, app_bundle, cli, update
 from keepfold.app import desktop, server
+from keepfold.cli import install
 
 runner = CliRunner()
 KB = desktop.GNOME_KB
@@ -264,7 +265,7 @@ def capture(monkeypatch):
         ),
     )
     monkeypatch.setattr(server, "show_capture", lambda url: seen["shown"].append(url) or True)
-    monkeypatch.setattr(cli.time, "sleep", lambda s: None)
+    monkeypatch.setattr(install.time, "sleep", lambda s: None)
     return seen
 
 
@@ -292,7 +293,7 @@ def test_keepfold_capture_in_the_browser_app_says_so(capture, monkeypatch):
 def test_keepfold_capture_gives_up_when_the_app_never_answers(capture, monkeypatch):
     monkeypatch.setattr(server, "running_url", lambda: None)
     clock = itertools.count(0, 5)
-    monkeypatch.setattr(cli.time, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(install.time, "monotonic", lambda: next(clock))
     r = runner.invoke(cli.app, ["capture"])
     assert r.exit_code == 1 and capture["started"] == 1 and capture["shown"] == []
 

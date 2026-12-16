@@ -13,9 +13,9 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from keepfold import cli, export_notes, planner
+from keepfold import export_notes, planner
 from keepfold.app import hello
-from keepfold.cli import app
+from keepfold.cli import app, exchange
 from keepfold.events import EventLog
 from keepfold.vault import Vault, VaultError
 
@@ -264,7 +264,7 @@ def test_cli_include_private_needs_a_terminal_and_the_check(root, tmp_path, monk
     r = run.invoke(app, [*args, str(tmp_path / "a")])  # CliRunner: no terminal
     assert r.exit_code == 1 and "real terminal" in r.output
     assert not (tmp_path / "a").exists()
-    monkeypatch.setattr(cli, "_tty", lambda: True)
+    monkeypatch.setattr(exchange, "_tty", lambda: True)
     monkeypatch.setattr(hello, "verify", lambda *a, **k: (False, "Cancelled."))
     r = run.invoke(app, [*args, str(tmp_path / "b")])
     assert r.exit_code == 1 and "Cancelled." in r.output

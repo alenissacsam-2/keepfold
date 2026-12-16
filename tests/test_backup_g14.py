@@ -12,6 +12,7 @@ from test_backup_sealed import PW, _device, _run, _seed, _setup
 
 from keepfold import backup, cli, credstore, seal, taint
 from keepfold import backupkeys as bk
+from keepfold.cli import backups
 from keepfold.seal import X25519Identity
 from keepfold.vault import VaultError
 
@@ -324,7 +325,7 @@ def test_import_key_piped_without_the_dash(root, tmp_path, monkeypatch):
 
 def test_import_key_hidden_prompt(root, tmp_path, monkeypatch):
     _pub, secret, _zp = _two_machines(root, tmp_path, monkeypatch)
-    monkeypatch.setattr(cli, "_stdin_is_tty", lambda: True)
+    monkeypatch.setattr(backups, "_stdin_is_tty", lambda: True)
     asked = []
     monkeypatch.setattr("getpass.getpass", lambda prompt="": asked.append(prompt) or secret)
     r = _run(["backup", "import-key", "--vault", str(root)])
@@ -468,6 +469,6 @@ def test_app_backup_call_is_a_full_backup(root, monkeypatch):
     seen = {}
     real = backup.backup
     monkeypatch.setattr(backup, "backup", lambda *a, **k: seen.update(k) or real(*a, **k))
-    monkeypatch.setattr(cli, "backup_mod", backup)
+    monkeypatch.setattr(backups, "backup_mod", backup)
     cli.backup(vault=root)
     assert seen["private"] is True and seen["with_chats"] is False

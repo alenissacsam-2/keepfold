@@ -1,0 +1,311 @@
+"""TODO docstring for chats."""
+
+from __future__ import annotations
+
+import json
+import re
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Annotated
+
+import typer
+
+from keepfold import (
+    render,
+)
+from keepfold.catalog import Catalog
+from keepfold.cli.common import VaultOpt, _errors, _sweep, _tomb_vault, _vault
+from keepfold.cli.evaluate import eval_app
+from keepfold.cli.root import app
+from keepfold.events import (
+    EventLog,
+    local_day,
+)
+from keepfold.vault import (
+    CHAT_ARCHIVE,
+    VaultError,
+)
+
+chats_app = typer.Typer(invoke_without_command=True)
+
+
+@chats_app.callback()
+@_errors
+def chats_cmd(
+    ctx: typer.Context,
+    since: Annotated[
+        str | None, typer.Option(help="Only chats updated on or after this date (YYYY-MM-DD).")
+    ] = None,
+    limit: Annotated[int, typer.Option(help="Show at most this many.")] = 20,
+    vault: VaultOpt = None,
+) -> None:
+    r"""List past chats (Claude Code, and Claude Chat once imported), newest first; \[saved]
+    marks ones already saved. `keepfold chats archive` moves chat pages out of git."""  # \[ keeps
+    # Rich markup in --help from eating [saved]
+    from keepfold import chats
+
+    if ctx.invoked_subcommand:
+        return
+    v = _vault(vault)
+    saved = {c for _, c in chats.saved_ids(EventLog(v).iter_events())}
+    for c in chats.list_chats(saved, since, limit):
+        mark = " [saved]" if c["saved"] else ""
+        typer.echo(
+            render.term(
+                f"{c['updated'][:16]}  {c['id']}  {c['turns']} turns{mark}  {c['first_user_line']}"
+            )
+        )
+
+
+@chats_app.command("archive")
+@_errors
+def chats_archive_cmd(
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="List the pages that would move; change nothing.")
+    ] = False,
+    undo: Annotated[
+        bool,
+        typer.Option(
+            "--undo", help="Instead: move them back to resources/ and keep new chat pages there."
+        ),
+    ] = False,
+    vault: VaultOpt = None,
+) -> None:
+    """Move imported AI chat pages from resources/ into archive/chats/, which git ignores: they
+    stay searchable, links keep working, and they leave the vault's git (old commits keep
+    them). New chat pages go there too. --undo moves them back."""
+    from keepfold import chat_archive
+
+    v = _vault(vault)
+    where, to = (CHAT_ARCHIVE, "resources") if undo else ("resources", CHAT_ARCHIVE)
+    r = chat_archive.move(v, undo=undo, dry_run=dry_run)
+    n = len(r["ids"])
+    for i in r["ids"] if dry_run else ():
+        typer.echo(f"  {i}")
+    typer.echo(
+        f"{'Would move' if dry_run else 'Moved'} {n} chat page{'s' * (n != 1)} from "
+        f"{where}/ to {to}/" + (" (dry run: nothing changed)." if dry_run else ".")
+    )
+    if r["kept"]:
+        typer.echo(
+            f"Left {len(r['kept'])} where they are (another page of that id is in "
+            f"{to}/, or the file is open): {', '.join(r['kept'][:10])}"
+        )
+    if r["git"]:
+        typer.echo(r["git"])
+    elif not dry_run and not (v.root / ".git").exists():
+        typer.echo("The vault is not a git repo: no git step.")
+    if not dry_run:
+        typer.echo(
+            "New chat pages go to resources/ until you run `keepfold chats archive` again."
+            if undo
+            else "New chat pages go to archive/chats/; `--undo` reverses this."
+        )
+
+
+@app.command("import-chats")
+@_errors
+def import_chats_cmd(
+    export: Annotated[
+        Path | None,
+        typer.Argument(
+            help="The export: a claude.ai or ChatGPT .zip, a Google Takeout .zip of Gemini Apps "
+            "activity (JSON or HTML), or Perplexity thread .md files (one, a folder or a .zip)."
+        ),
+    ] = None,
+    source: Annotated[
+        str | None,
+        typer.Option(
+            help="Force the service when detection fails: claude, chatgpt, gemini or perplexity."
+        ),
+    ] = None,
+    auto: Annotated[
+        bool,
+        typer.Option(
+            "--auto",
+            help="Instead: write a chat page for each Claude Code chat and imported "
+            "conversation not saved yet or changed since (what the app does "
+            "every 5 minutes); no model.",
+        ),
+    ] = False,
+    vault: VaultOpt = None,
+) -> None:
+    """Import conversations from a claude.ai, ChatGPT, Gemini or Perplexity export so /keepfold can
+    learn from them like Claude Code chats. The service is detected from the file. Secrets are
+    redacted; re-importing a newer export updates them. With --auto, save past chats as chat
+    pages instead: your own turns only (a coding session as a short summary)."""
+    from keepfold import chats, importers
+
+    if auto:
+        from keepfold import chat_import
+
+        v = _vault(vault)
+        _sweep(v)
+        counts = chat_import.run(
+            v,
+            progress=lambda k, n, s: (
+                typer.echo(chat_import.eta(k, n, s)) if k == n or k % 25 == 0 else None
+            ),
+        )
+        wrote = counts.get("saved", 0) + counts.get("updated", 0)
+        said = ", ".join(f"{n} {k.replace('_', ' ')}" for k, n in sorted(counts.items()))
+        typer.echo(
+            f"{wrote} chat page{'s' * (wrote != 1)} written"
+            + (f" ({said})." if counts else "; no new or changed chats.")
+        )
+        return
+    if export is None:
+        raise VaultError("invalid_argument", "Give the export to import, or --auto.")
+    tv = _tomb_vault(vault)
+    _sweep(tv)
+    got = chats.import_export(export, source, vault=tv)
+    source, n = got
+    typer.echo(
+        f"Imported {n} {chats.GUIDES[source]['name']} conversation{'s' * (n != 1)} "
+        f"into {chats.export_root()}. Run /keepfold to learn from them."
+    )
+    typer.echo(importers.report_line(chats.GUIDES[source]["name"], got.report()))
+
+
+@app.command("safety-net")
+@_errors
+def safety_net_cmd(
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="Print what would be recorded; write nothing.")
+    ] = False,
+    undo: Annotated[
+        bool,
+        typer.Option(
+            "--undo",
+            help="Instead: void every event the safety net recorded (with --chat, "
+            "only that chat's).",
+        ),
+    ] = False,
+    chat: Annotated[
+        str | None, typer.Option(help="With --undo: the chat page id whose events to void.")
+    ] = None,
+    vault: VaultOpt = None,
+) -> None:
+    """Record what the chat model forgot: topic touches for concepts and topics named in your
+    recent chat pages, and (with a local model already loaded) the concepts a chat explained,
+    as taught. Private chats and hidden subjects are skipped; what a chat model logged is not
+    repeated. The app runs it after each chat import."""
+    from keepfold import safety_net, semantic
+
+    v = _vault(vault)
+    if undo:
+        n = safety_net.undo(v, chat)
+        typer.echo(f"voided {n} safety-net event{'s' * (n != 1)}")
+        return
+    with semantic.serving(v.root):  # its embedder: this vault's search model
+        runner, embed = safety_net.cli_tools()
+    out = safety_net.run(v, runner, embed, dry_run=dry_run)
+    if runner is None:
+        typer.echo(
+            "No local model is loaded: only topic touches (load the small model to "
+            "also record taught concepts)."
+        )
+    said = ", ".join(
+        f"{n} {k.replace('_', ' ')}" for k, n in sorted(out.items()) if isinstance(n, int)
+    )
+    dry = " [dry run: nothing written]" if dry_run else ""
+    typer.echo(
+        (out.get("line") or "Safety net: nothing new to record")
+        + (f" ({said})" if said else "")
+        + dry
+    )
+
+
+@app.command("fact-harvest")
+@_errors
+def fact_harvest_cmd(vault: VaultOpt = None) -> None:
+    """Save facts you stated about yourself in your recent chat pages (where you live, work or
+    study, what you work on, tools, goals, preferences) as about-me guesses, with a local model
+    already loaded. Your own words only; private chats and hidden subjects are skipped. The app
+    runs it after each chat import; `keepfold undo <session>` takes a pass back."""
+    from keepfold import fact_harvest
+
+    v = _vault(vault)
+    runner = fact_harvest.cli_runner()
+    if runner is None:
+        typer.echo("No local model is loaded: load the small model, then run this again.")
+        return
+    out = fact_harvest.run(v, runner)
+    said = ", ".join(
+        f"{n} {k.replace('_', ' ')}" for k, n in sorted(out.items()) if isinstance(n, int)
+    )
+    typer.echo(
+        f"Fact harvest: {said or 'nothing new'}"
+        + (f" (undo: keepfold undo {out['session']})" if out.get("session") else "")
+    )
+
+
+def _share(x) -> str:
+    return "-" if x is None else f"{x:.2f}"
+
+
+harvest_app = typer.Typer(no_args_is_help=True, help="The imported-chat harvest.")
+
+
+@harvest_app.command("status")
+@eval_app.command("harvest", hidden=True)  # now `harvest status`
+@_errors
+def harvest_status(
+    since: Annotated[
+        str | None, typer.Option(help="Only harvests on or after this local day (YYYY-MM-DD).")
+    ] = None,
+    json_out: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+    vault: VaultOpt = None,
+) -> None:
+    """Read-only: how the chat harvest is going: placement coverage,
+    bridged hubs, the yes-rate, the waiting backlog, the 7-day keep share, the empty rate per
+    app, and each run's pages with its `keepfold undo` command."""
+    from keepfold import duplicates, harvest, semantic, topics
+    from keepfold.index import Index
+
+    if since is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", since):
+        raise VaultError("invalid_argument", "--since must be a day like 2026-11-01.")
+    v = _vault(vault)
+    idx = Index(v, Catalog.load(v))
+    embed = semantic.embedder_at(v.root)
+    r = harvest.status(
+        idx,
+        topics.tree(idx),
+        topics.head_stack(idx, embed) if embed else None,
+        EventLog(v).iter_events(),
+        local_day(datetime.now(UTC)),
+        since,
+    )
+    if json_out:
+        typer.echo(json.dumps(r, indent=1))
+        return
+    if not embed:
+        typer.echo(semantic.NOT_SET_UP + " (no placement coverage)", err=True)
+    p, y, k = r["placement"], r["yes_rate"], r["keep"]
+    typer.echo(f"chats: {r['chats']}, harvested {r['harvested']}")
+    if p:
+        typer.echo(
+            f"placement coverage: {p['coverage']:.2f} ({p['harvested']} of {p['chats']} "
+            f"chats in {p['hubs']} hubs; target 0.40)"
+        )
+    typer.echo(
+        f"bridged hubs: {r['bridged_hubs']} of {r['hubs']}"
+        + (f"; placement hubs {p['bridged']} of {p['hubs']} (target 30)" if p else "")
+    )
+    typer.echo(f"yes-rate: {_share(y['rate'])} ({y['yes']} yes, {y['no']} no; guard 0.50 over 20+)")
+    typer.echo(f"waiting about-me lines: {r['waiting']} (guard 12 or fewer)")
+    typer.echo(
+        f"7-day keep share: {_share(k['share'])} ({k['kept']} of {k['pages']} pages; guard 0.85)"
+    )
+    for app_, e in r["empty"].items():  # app names and page ids are page/event text: escape
+        typer.echo(
+            f"empty rate {duplicates.safe(app_, 40)}: {e['rate']:.2f} ({e['empty']} of "
+            f"{e['chats']} chats)"
+        )
+    for run in r["runs"]:
+        pages = ", ".join(duplicates.safe(p, 80) for p in run["pages"])
+        typer.echo(
+            f"run {run['day']} {run['session']}: {run['bundles']} bundles, "
+            f"{run['chats']} chats, pages: {pages or 'none'}"
+        )
+        typer.echo(f"  undo: {run['undo']}")

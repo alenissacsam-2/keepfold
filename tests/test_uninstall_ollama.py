@@ -6,6 +6,7 @@ import pytest
 
 from keepfold import cli
 from keepfold.app import actions, desktop, wizard
+from keepfold.cli import install
 
 OLLAMA_LINE = (
     "Ollama and its models stay; remove them from your apps list if you no longer want them."
@@ -15,7 +16,7 @@ OLLAMA_LINE = (
 @pytest.fixture
 def steps(home, monkeypatch):
     """Every non-Ollama step faked, and subprocess.run recorded (no real systemctl)."""
-    monkeypatch.setattr(cli, "disconnect", lambda: None)
+    monkeypatch.setattr(install, "disconnect", lambda: None)
     monkeypatch.setattr(actions, "login", lambda job, root, on: None)
     monkeypatch.setattr(desktop, "autostart_file", lambda: None)
     monkeypatch.setattr(desktop, "set_autostart", lambda on: None)
@@ -25,7 +26,7 @@ def steps(home, monkeypatch):
         ran.append(args)
         return types.SimpleNamespace(returncode=0)
 
-    monkeypatch.setattr(cli.subprocess, "run", fake_run)
+    monkeypatch.setattr(install.subprocess, "run", fake_run)
     return ran
 
 
@@ -52,7 +53,7 @@ def test_missing_systemctl_still_removes_the_unit_and_says_so(home, steps, monke
     def no_systemctl(args, **kw):
         raise FileNotFoundError("systemctl")
 
-    monkeypatch.setattr(cli.subprocess, "run", no_systemctl)
+    monkeypatch.setattr(install.subprocess, "run", no_systemctl)
     out = []
     assert cli.uninstall_steps(out.append) is False  # the reload is best effort too
     assert not unit.exists()
