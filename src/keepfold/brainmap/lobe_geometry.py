@@ -13,19 +13,22 @@ import numpy as np
 
 from . import colours, lobe_regions, seeded, volume
 
-__all__ = ["_b64", "_r", "_mesh_b64", "_sited", "_geometry", "cached_geometry"]
+__all__ = ["_b64", "_rounded", "_mesh_b64", "_sited", "_geometry", "cached_geometry"]
 
 
 def _b64(a, dtype: str) -> str:
+    """`a` as base64 text of its bytes in numpy `dtype` ("<f4": little-endian float32)."""
     return base64.b64encode(np.ascontiguousarray(a, dtype=dtype).tobytes()).decode("ascii")
 
 
-def _r(v, nd=4) -> list[float]:
+def _rounded(v, nd=4) -> list[float]:
+    """The numbers of `v` as plain floats rounded to `nd` decimals, for the blob."""
     return [round(float(x), nd) for x in v]
 
 
 @lru_cache(maxsize=1)
 def _mesh_b64() -> tuple[str, str, str]:
+    """The brain mesh (positions, normals, triangle indices) as base64 text, built once."""
     vp, vn, tri = volume._mesh()
     return _b64(vp, "<f4"), _b64(vn, "<f4"), _b64(tri, "<u4")
 

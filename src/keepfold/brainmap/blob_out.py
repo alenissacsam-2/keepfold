@@ -121,7 +121,7 @@ def _groups(t, grp: np.ndarray, pos: np.ndarray) -> list[dict]:
             groups.append(
                 {
                     "lobe": t.lid[k],
-                    "centre": lobe_geometry._r(pos[m].mean(0)),
+                    "centre": lobe_geometry._rounded(pos[m].mean(0)),
                     "count": int(m.sum()),
                 }
             )
@@ -142,7 +142,7 @@ def _tracts(t, ring: np.ndarray, anchor: np.ndarray) -> list[dict]:
         if count < 2:
             break
         p1, p2 = (anchor[a] + (anchor[b] - anchor[a]) * f for f in (1 / 3, 2 / 3))
-        r = lobe_geometry._r
+        r = lobe_geometry._rounded
         # 45 % toward the centre
         tracts.append(
             {
@@ -158,7 +158,7 @@ def _tracts(t, ring: np.ndarray, anchor: np.ndarray) -> list[dict]:
 def _lobe_entries(t, lobes: dict, geo: tuple) -> list[dict]:
     """One entry per lobe for the renderer: title, anchor, colour, slot and so on."""
     _, centre, anchor, normal, area, _, color, _ = geo
-    r = lobe_geometry._r
+    r = lobe_geometry._rounded
     return [
         {
             "id": c["id"],
