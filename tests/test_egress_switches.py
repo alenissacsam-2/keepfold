@@ -235,7 +235,7 @@ SWITCHES = {
     "voice_memos.py": (no_click, click_voice),
     "ann_usearch.py": (no_click, click_ann),
     "gpu/pack.py": (no_click, click_gpu),
-    "semantic.py": (no_click, click_semantic),
+    "semantic/model_load.py": (no_click, click_semantic),
     "cli.py": (no_click, click_cli),
     "app/targets.py": (no_click, click_targets),
 }
@@ -247,7 +247,7 @@ WANT = {
     "voice_memos.py": "pip install",
     "ann_usearch.py": "pip install",
     "gpu/pack.py": "pip install",
-    "semantic.py": "huggingface.co",
+    "semantic/model_load.py": "huggingface.co",
     "cli.py": "marketplace add",
     "app/targets.py": "marketplace add",
 }

@@ -51,7 +51,7 @@ the arena, 217 MB without it.
 The models themselves are small: bge-small adds 171 MB, the reranker 95 MB, the background
 copy about 120 MB.
 
-## The fixes (src/keepfold/semantic.py)
+## The fixes (src/keepfold/semantic/)
 
 1. **No CPU arena** (`ARENA = False`, passed as fastembed's `enable_cpu_mem_arena` to the
    embedder, the background copy and the reranker). A run frees its buffers at its end. Idle
@@ -181,7 +181,7 @@ memory high:
 Measured in one process: 47 MB working set, then 216 MB after `load_embedder()`, 331 MB after
 background embedding, and 108 MB after the drop.
 
-Possible fixes, all outside M2's files (`semantic.py`, `browse_serve.py`, `safety_net.py`):
+Possible fixes, all outside M2's files (`semantic/`, `browse_serve.py`, `safety_net.py`):
 - `load_embedder()` returns the function without loading the model, since `_Held` loads it on
   first use anyway;
 - background uses inside `semantic.background()`, which the net would also use, no longer

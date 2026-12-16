@@ -199,6 +199,12 @@ MODULES_ON_THE_REQUEST_PATH = (
     "keepfold.chats",
     "keepfold.taint",
     "keepfold.semantic",
+    # the package's submodules, so a home-folder call added to any of them is scanned too
+    *(
+        f"keepfold.semantic.{p.stem}"
+        for p in (home_scan.PACKAGES["keepfold"] / "semantic").glob("*.py")
+        if p.stem != "__init__"
+    ),
     "keepfold.index",
     "keepfold.vault",
     "keepfold.events",
@@ -243,7 +249,7 @@ CORE_HOME_CALLERS = {
     "keepfold.mcp_tools.log:LogTools._turn_chat",
     "keepfold.mcp_tools.patch:PatchTools._user_turns",
     "keepfold.secret_rules:_tilde",
-    "keepfold.semantic:models_dir",
+    "keepfold.semantic.presets:models_dir",
     "keepfold.session:extra_path",
     "keepfold.session:no_hooks",
     "keepfold.taint:_config_path",

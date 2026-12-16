@@ -414,8 +414,11 @@ THREADS = {
     "joined with a time budget",
     ("prefetch.py", "_run"): "computes the MCP call a hook answer predicts, after the answer is "
     "sent (R56); one at a time (_BUSY), a failure is logged by type",
-    ("semantic.py", "loop"): "unloads an idle model",
-    ("semantic.py", "_fill"): "embeds the chunks a search found missing, as background work",
+    ("semantic/model_memory.py", "loop"): "unloads an idle model",
+    (
+        "semantic/vector_fill.py",
+        "_fill",
+    ): "embeds the chunks a search found missing, as background work",
     ("app/server.py", "_warm"): "loads the search model at the app's start",
     (
         "gpu/client.py",

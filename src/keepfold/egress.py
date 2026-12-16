@@ -78,7 +78,7 @@ REGISTRY: tuple[Egress, ...] = (
         switch="click",
     ),
     Egress(
-        "semantic.py",
+        "semantic/model_load.py",
         "huggingface.co",
         "the search model you choose (Fast about 65 MB, Best for meaning about 200 MB, "
         "once, into ~/.keepfold/models)",

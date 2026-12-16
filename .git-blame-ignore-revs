@@ -1,3 +1,6 @@
+# Commits that only move or mechanically split code: git blame skips them.
+# Use: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
 # ruff format over every Python file: mechanical, no hand edits
 d42ce3daec214d21d8a721b5f12dbaae9c55a227
 
@@ -11,3 +14,19 @@ b9b359e6b9d0829d8f2a34a3fa5dbb0c682ecf1f
 c3f8d42e0d99c40fa568c890fd8a920b0221ccd0
 6ceaf5060749b2417ad70836edc77fb7905f2c05
 963e91db4001ea08a304d07ed72387bfcb3662e4
+
+# semantic.py into the semantic package, and the helper splits and renames that followed
+# refactor: move semantic.py into the semantic package
+83813d97863c7de5ba2c92d86b03352aa985fba2
+# refactor: split _rank into scoring and slot helpers
+47457bb426c43ed429a9326724ea75709e89d1e9
+# refactor: split vectors and _vectors into one helper per step
+4ed07d6c7ceba2ac3ae03b1f71a1f38e01c5b17a
+# refactor: split weak_word into candidate words, held pages and the hit check
+c376295c6ffbb9512eac0eb7b27e8986a35660cd
+# refactor: split explained, linked, _phon_terms and _factors
+ecb9ca73589aae11cb0c801eb3961c60925ca3fb
+# refactor: plain names in semantic
+1e602c473345cdcdf5baa54ab8bdff42d48f0447
+# docs: plain-words comments in semantic, and its new paths
+647f9d23da4bb9f3546979d1762d8156cc029dd7
