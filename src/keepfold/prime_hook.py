@@ -32,6 +32,7 @@ import json
 import re
 import threading
 import time
+from collections import namedtuple
 from pathlib import Path
 
 from keepfold.taint import _same_dir, _vault_root, config, excluded, session_dirs
@@ -181,101 +182,191 @@ def answer(
     rank=None,
 ) -> tuple[str, threading.Thread | None]:
     """`run`'s stdout and the prime thread left running past `budget` seconds (BUDGET when
-    None), else None. D12 B2: the warm hook runs this in the app for another process, so
+    None), else None. The warm hook runs this in the app for another process, so
     `dirs` (its cwd, its CLAUDE_PROJECT_DIR) and `vault_env` (its KEEPFOLD_VAULT, "" when
     unset; see root_for) stand in for this process's own; with `mark_first` False the chat is
     marked primed only once its prime is served, so a late one is retried on the next prompt.
-    `rank` (D12 B4, prime.core's): None reads `prime.rank` (flags.prime_rank); a cold hook
+    `rank` (prime.core's): None reads `prime.rank` (flags.prime_rank); a cold hook
     has no embedder, so it ranks by words either way."""
     from keepfold import flags
 
     late: list[threading.Thread] = []
     budget = BUDGET if budget is None else budget
     rank = flags.prime_rank() if rank is None else rank
-    out = _answer(raw, client, dirs, vault_env, budget, mark_first, late, rank)
+    out = _answer(
+        raw,
+        client,
+        dirs=dirs,
+        vault_env=vault_env,
+        budget=budget,
+        mark_first=mark_first,
+        late=late,
+        rank=rank,
+    )
     return out, late[-1] if late else None
 
 
-def _answer(raw, client, dirs, vault_env, budget, mark_first, late, rank) -> str:
+# What one hook call carries: the payload (`hook`), the app's MCP name and its output event's
+# name, the chat's session id and folder, the vault root, and the prime's budget, whether the
+# chat is marked before its prime is served, the list late threads join and the prime's rank.
+_Turn = namedtuple("_Turn", "hook name event_out sid cwd root budget mark_first late rank")
+
+
+def _read_turn(raw, client, dirs, vault_env, **rest) -> _Turn | None:
+    """The call's `_Turn`, or None when the hook must print nothing: a session id that is not
+    a safe file name, an excluded folder (a client's repo: no profile in this chat) or no
+    vault."""
+    name, event_out = CLIENTS[client]
+    hook = json.loads(raw)
+    sid, cwd = hook.get("session_id"), hook.get("cwd")
+    if not (isinstance(sid, str) and SID_RE.fullmatch(sid)):
+        return None
+    cwd = cwd if isinstance(cwd, str) else None
+    if excluded(*(session_dirs(cwd) if dirs is None else (cwd or dirs[0], dirs[1]))):
+        return None
+    root = root_for(vault_env)
+    if root is None or not root.is_dir():
+        return None
+    return _Turn(hook, name, event_out, sid, cwd, root, **rest)
+
+
+def _answer(raw, client, *, dirs, vault_env, budget, mark_first, late, rank) -> str:
+    """The hook's output for one payload; "" for anything it must not answer, and on any error
+    (garbage stdin, a busy vault lock, a broken vault), which it only logs."""
     try:
-        name, ask = CLIENTS[client]
-        hook = json.loads(raw)
-        event = hook.get("hook_event_name")
-        sid, cwd = hook.get("session_id"), hook.get("cwd")
-        if not (isinstance(sid, str) and SID_RE.fullmatch(sid)):
+        turn = _read_turn(
+            raw,
+            client,
+            dirs,
+            vault_env,
+            budget=budget,
+            mark_first=mark_first,
+            late=late,
+            rank=rank,
+        )
+        if turn is None:
             return ""
-        cwd = cwd if isinstance(cwd, str) else None
-        if excluded(*(session_dirs(cwd) if dirs is None else (cwd or dirs[0], dirs[1]))):
-            return ""  # an excluded folder (a client's repo): no profile in this chat
-        root = root_for(vault_env)
-        if root is None or not root.is_dir():
-            return ""
-        off = (root / OFF / sid).is_file()  # SID_RE: the id is already a safe file name
+        off = (turn.root / OFF / turn.sid).is_file()  # SID_RE: the id is already a safe file name
+        event = turn.hook.get("hook_event_name")
         if event == "PreCompact":
-            return OFF_LINE if off else PRECOMPACT_FIVE if _five(root, name) else PRECOMPACT
+            return _precompact(turn, off)
         if event == "SessionStart":
-            source = hook.get("source")
-            if source not in AGAIN_SOURCES:
-                return ""
-            if off:
-                return _out("SessionStart", OFF_LINE)
-            got = _light(root, "", None, name, cwd, budget, late, rank)
-            done = AGAIN_SOURCES[source]
-            out = got[0] if got else None
-            return _out(
-                "SessionStart",
-                "\n\n".join([AGAIN.format(source=done), out, AGAIN_NEXT])
-                if out is not None
-                else AGAIN_NUDGE.format(source=done),
-            )
-        prompt = hook.get("prompt")
-        if not (isinstance(prompt, str) and prompt.strip()) or MACHINE.match(prompt):
-            return ""
-        if off or _off(root, sid, prompt):
-            return _out(ask, OFF_LINE)
-        saved, refused = _tags(root, prompt)
-        _ask(root, prompt)
-        note = ([TAGGED.format(lines="; ".join(saved))] if saved else []) + (
-            [REFUSED.format(lines=" ".join(refused))] if refused else []
-        )
-        if sid in _primed(root):
-            extra = [*_later(root, sid, prompt, name, budget, late, rank), *note]
-            return _out(ask, "\n\n".join(extra)) if extra else ""
-        from keepfold import delta
-
-        if delta.trivial(prompt):  # a greeting or an ack is not the chat's first prime
-            return _out(ask, "\n\n".join(note)) if note else ""
-        from keepfold.vault import Vault
-
-        vault = Vault(root)
-        # the cold hook marks before priming, so a slow or failing prime is never retried on
-        # every prompt (a cold retry costs seconds); the warm one only once it is served
-        if mark_first:
-            _mark(vault, sid)
-        got = _light(root, prompt, None, name, cwd, budget, late, rank)
-        if got is not None and not mark_first:
-            _mark(vault, sid)
-        out = got[0] if got else None
-        try:  # G3: the delta never repeats what this prime served
-            with vault.lock(LOCK_WAIT):
-                try:
-                    sessions = _sessions(root)
-                except ValueError:  # a corrupt sidecar starts over
-                    sessions = {}
-                sessions.pop(sid, None)
-                sessions[sid] = {"n": 1, "ids": got[1] if got else []}
-                _save(vault, sessions)
-        except Exception as e:  # noqa: BLE001  (a busy vault: the delta may repeat a line)
-            _crash(e)
-        return _out(
-            ask,
-            "\n\n".join([HEAD, out, NEXT_FIVE if _five(root, name) else NEXT, *note])
-            if out is not None
-            else "\n\n".join([NUDGE, *note]),
-        )
+            return _session_start(turn, off)
+        return _prompt_turn(turn, off)
     except Exception as e:  # noqa: BLE001  (garbage stdin, a busy vault lock, a broken vault)
         _crash(e)
         return ""
+
+
+def _precompact(turn: _Turn, off: bool) -> str:
+    """The one line before a compaction asking to record durable items first."""
+    if off:
+        return OFF_LINE
+    return PRECOMPACT_FIVE if _five(turn.root, turn.name) else PRECOMPACT
+
+
+def _session_start(turn: _Turn, off: bool) -> str:
+    """The light prime again, for a chat that was compacted, resumed or cleared (its first
+    prime is gone from the context); "" for any other SessionStart source."""
+    source = turn.hook.get("source")
+    if source not in AGAIN_SOURCES:
+        return ""
+    if off:
+        return _out("SessionStart", OFF_LINE)
+    got = _light(
+        turn.root,
+        "",
+        None,
+        turn.name,
+        cwd=turn.cwd,
+        budget=turn.budget,
+        late=turn.late,
+        rank=turn.rank,
+    )
+    done = AGAIN_SOURCES[source]
+    if got is None:
+        return _out("SessionStart", AGAIN_NUDGE.format(source=done))
+    return _out("SessionStart", "\n\n".join([AGAIN.format(source=done), got[0], AGAIN_NEXT]))
+
+
+def _tag_notes(saved: list[str], refused: list[str]) -> list[str]:
+    """The context lines that say which //tags Keepfold saved and which it refused."""
+    return ([TAGGED.format(lines="; ".join(saved))] if saved else []) + (
+        [REFUSED.format(lines=" ".join(refused))] if refused else []
+    )
+
+
+def _prompt_turn(turn: _Turn, off: bool) -> str:
+    """What a prompt gets: nothing for the app's own messages, the off line, or the prime (the
+    chat's first substantive prompt) or what a later prompt adds, then the notes on its tags."""
+    root, sid, event_out = turn.root, turn.sid, turn.event_out
+    prompt = turn.hook.get("prompt")
+    if not (isinstance(prompt, str) and prompt.strip()) or MACHINE.match(prompt):
+        return ""
+    if off or _off(root, sid, prompt):
+        return _out(event_out, OFF_LINE)
+    saved, refused = _tags(root, prompt)
+    _ask(root, prompt)
+    note = _tag_notes(saved, refused)
+    if sid in _primed(root):
+        extra = [
+            *_later(
+                root, sid, prompt, turn.name, budget=turn.budget, late=turn.late, rank=turn.rank
+            ),
+            *note,
+        ]
+        return _out(event_out, "\n\n".join(extra)) if extra else ""
+    from keepfold import delta
+
+    if delta.trivial(prompt):  # a greeting or an ack is not the chat's first prime
+        return _out(event_out, "\n\n".join(note)) if note else ""
+    return _first_prime(turn, prompt, note)
+
+
+def _first_prime(turn: _Turn, prompt: str, note: list[str]) -> str:
+    """The chat's first prime: marks the chat, serves the light prime with its Related block
+    and the instructions, or the nudge when the prime did not come in time."""
+    from keepfold.vault import Vault
+
+    root, sid = turn.root, turn.sid
+    vault = Vault(root)
+    # the cold hook marks before priming, so a slow or failing prime is never retried on
+    # every prompt (a cold retry costs seconds); the warm one only once it is served
+    if turn.mark_first:
+        _mark(vault, sid)
+    got = _light(
+        root,
+        prompt,
+        None,
+        turn.name,
+        cwd=turn.cwd,
+        budget=turn.budget,
+        late=turn.late,
+        rank=turn.rank,
+    )
+    if got is not None and not turn.mark_first:
+        _mark(vault, sid)
+    _remember_served(vault, sid, got[1] if got else [])
+    if got is None:
+        return _out(turn.event_out, "\n\n".join([NUDGE, *note]))
+    instructions = NEXT_FIVE if _five(root, turn.name) else NEXT
+    return _out(turn.event_out, "\n\n".join([HEAD, got[0], instructions, *note]))
+
+
+def _remember_served(vault, sid: str, ids: list[str]) -> None:
+    """Start the chat's SERVED entry with the ids its prime served, so the delta never repeats
+    them; a busy vault only means a later prompt may repeat a line."""
+    try:
+        with vault.lock(LOCK_WAIT):
+            try:
+                sessions = _sessions(vault.root)
+            except ValueError:  # a corrupt sidecar starts over
+                sessions = {}
+            sessions.pop(sid, None)
+            sessions[sid] = {"n": 1, "ids": ids}
+            _save(vault, sessions)
+    except Exception as e:  # noqa: BLE001  (a busy vault: the delta may repeat a line)
+        _crash(e)
 
 
 def _crash(e: BaseException) -> None:
@@ -336,37 +427,36 @@ def _mark(vault, sid: str) -> None:
         pass
 
 
-def _off(root, sid: str, prompt: str) -> bool:
-    """A24: does `prompt` turn memory off (tags.off)? If so, mark the session (OFF) first;
-    a busy vault leaves it unmarked, and this prompt is still off."""
-    if "//off" not in prompt.casefold():  # keepfold.tags is slow to import: only when it may
-        return False
-    from keepfold import tags
+def _stamp_file(root, path, text: str = "") -> None:
+    """Write `text` to `path` under the vault lock; a busy vault or a failed write leaves the
+    file as it was."""
     from keepfold.vault import Vault, VaultError
 
-    if not tags.off(prompt):
-        return False
     vault = Vault(root)
     try:
         with vault.lock(LOCK_WAIT):
-            vault.write_text(root / OFF / sid, "")
+            vault.write_text(path, text)
     except VaultError, OSError:
         pass
+
+
+def _off(root, sid: str, prompt: str) -> bool:
+    """Does `prompt` turn memory off (tags.off)? If so, mark the session (OFF) first; a busy
+    vault leaves it unmarked, and this prompt is still off."""
+    if "//off" not in prompt.casefold():  # keepfold.tags is slow to import: only when it may
+        return False
+    from keepfold import tags
+
+    if not tags.off(prompt):
+        return False
+    _stamp_file(root, root / OFF / sid)
     return True
 
 
 def _ask(root, prompt: str) -> None:
     """The user asked for a reflect: stamp ASKED; a busy vault leaves it unstamped."""
-    if not asks_reflect(prompt):
-        return
-    from keepfold.vault import Vault, VaultError
-
-    vault = Vault(root)
-    try:
-        with vault.lock(LOCK_WAIT):
-            vault.write_text(root / ASKED, "")
-    except VaultError, OSError:
-        pass
+    if asks_reflect(prompt):
+        _stamp_file(root, root / ASKED)
 
 
 def _tags(root, prompt: str) -> tuple[list[str], list[str]]:
@@ -418,10 +508,10 @@ def _save(vault, sessions: dict) -> None:
 
 
 def _later(
-    root, sid: str, prompt: str, client: str = "claude-code", budget=None, late=None, rank=None
+    root, sid: str, prompt: str, client: str = "claude-code", *, budget=None, late=None, rank=None
 ) -> list[str]:
-    """G3 and G5 for a later prompt of a primed chat: the new matching lines (delta.lines,
-    within BUDGET, not for a trivial prompt) and, every delta.EVERY-th prompt, the save nudge;
+    """For a later prompt of a primed chat: the new matching lines (delta.lines, within
+    BUDGET, not for a trivial prompt) and, every delta.EVERY-th prompt, the save nudge;
     SERVED counts the prompt and keeps the ids. [] on any error or a corrupt sidecar."""
     try:
         from keepfold import delta
@@ -431,7 +521,7 @@ def _later(
         got = (
             None
             if delta.trivial(prompt)
-            else _light(root, prompt, set(mine["ids"]), client, None, budget, late, rank)
+            else _light(root, prompt, set(mine["ids"]), client, budget=budget, late=late, rank=rank)
         )
         text, ids = got or ("", [])
         vault = Vault(root)
@@ -447,11 +537,26 @@ def _later(
         return []
 
 
+# What the prime thread works from: the vault, the prompt, the ids already served (`seen`, None
+# for a chat's first prime), the app's MCP name, its profile's scopes and `allow` filter, the
+# events, the AI-written pages, the withheld pages, the X-ray dict `prime.core` fills, and the
+# core's parts and remaining budget.
+_Prime = namedtuple("_Prime", "vault prompt seen client scopes allow evs ai held xr parts left")
+
+
+def _preload() -> None:
+    """Import what the prime thread uses before it starts, so its budget counts only its work
+    and an import error reaches the caller, not a thread."""
+    from keepfold import access, delta, origin, prime, profiles, xray  # noqa: F401
+    from keepfold.events import EventLog  # noqa: F401
+
+
 def _light(
     root,
     prompt: str,
     seen: set[str] | None = None,
     client: str = "claude-code",
+    *,
     cwd=None,
     budget=None,
     late: list | None = None,
@@ -460,94 +565,184 @@ def _light(
     """prime.core's context for `prompt` and the `^c-…` ids of the claim lines it serves,
     within `budget` seconds (BUDGET when None), else None (its thread left running and added
     to `late`, so the caller can exit without waiting). Without `seen` a short Related block
-    follows (`_related`, L9; `cwd`: the app's folder). With `seen` (a primed chat's served
-    ids, G3) the context is only delta.lines: "" when nothing new matches. `rank`: prime.core's
+    follows (`_related`; `cwd`: the app's folder). With `seen` (a primed chat's served
+    ids) the context is only delta.lines: "" when nothing new matches. `rank`: prime.core's
     (None: by meaning when this process's embedder is warm, as `keepfold eval loop` measures)."""
-    from datetime import UTC, datetime
-
-    from keepfold import access, delta, origin, prime, profiles, xray
-    from keepfold.events import EventLog
     from keepfold.vault import Vault
 
+    _preload()
     vault = Vault(root)
     box: dict = {}
-
-    def work() -> None:
-        try:
-            xr: dict = {}
-            # the owner's profile for the app (`client`: its MCP name), as keepfold_prime applies it
-            scopes = profiles.scopes_for(profiles.load(vault), client)
-            allow = None if scopes is None else (lambda p, h: access.scope_section(scopes, p, h))
-            evs = list(EventLog(vault).iter_events())
-            ai = origin.ai_pages(evs)  # R05
-            held = profiles.withheld(vault, scopes)
-            parts, left = prime.core(
-                vault, prompt, evs, datetime.now(UTC), held, xr, allow, client, rank, seen is None
-            )  # LETTERP: `letter`, first only
-            if seen is None:
-                ids = [c for c, _ in delta.claim_lines(vault, parts)]
-                served, trimmed = xr["served"], xr["trimmed"]
-                rel = _related(vault, prompt, cwd, scopes, held)
-                cap = prime.PRIME_CAPS["related"]
-                if lines := prime.fit_tails(
-                    [delta.related_line(i, t, ai) for i, t in rel], "related", cap, left[0]
-                ):
-                    prime.putter(parts, left)("Related", "\n".join(lines), "related", cap)
-                served["related"] = (
-                    [i for i, _ in rel[: len(lines)]]
-                    if parts and parts[-1].startswith("## Related\n")
-                    else []
-                )
-                if allow is None and (
-                    cap := prime.capture_line(  # CAPTURE: last, dropped first
-                        vault, evs, datetime.now(UTC), left[0]
-                    )
-                ):
-                    parts.append(cap)
-                out = "\n\n".join(parts)
-                ids += served["related"]  # a later prompt never serves them again
-            else:
-                out, ids = delta.lines(vault, prompt, parts, seen)
-                books, bids = delta.playbooks(vault, prompt, seen, scopes, evs, client)
-                pages, rids = delta.related(_related(vault, prompt, None, scopes, held, seen), ai)
-                served = {"preferences": ids, "playbooks": bids, "related": rids}
-                trimmed = {}
-                out = "\n\n".join(x for x in (out, books, pages) if x)
-                ids = ids + bids + rids
-            # before `out` is handed over: the process may exit as soon as it is
-            if seen is None or ids:
-                xray.record(vault, "prime-hook", client, served, trimmed, len(out), xr.get("rank"))
-            if out and profiles.tools(vault, client) == "five":  # TOOLS5: prime's own lines
-                from keepfold import tools5
-
-                out = tools5.prose(out)  # the hook sees no MCP study session
-            box["out"] = out, ids
-        except Exception as e:  # noqa: BLE001  (no traceback on stderr; nudge instead)
-            _crash(e)
-
     # the caller's context goes with it: a team server's read gate asks who reads (seams)
-    t = threading.Thread(target=contextvars.copy_context().run, args=(work,), daemon=True)
+    work = {"seen": seen, "client": client, "cwd": cwd, "rank": rank}
+    context = contextvars.copy_context()
+    t = threading.Thread(
+        target=context.run, args=(_prime_into, box, vault, prompt), kwargs=work, daemon=True
+    )
     start = time.monotonic()
     t.start()
     t.join(BUDGET if budget is None else budget)
     if t.is_alive():
-        if late is not None:
-            late.append(t)
-        # a slow hook leaves a row, so it is not invisible (readers ignore the extra keys)
-        xray.record(
-            vault,
-            "prime-hook",
-            client,
-            {},
-            {},
-            0,
-            extra={"ms": round((time.monotonic() - start) * 1000), "late": True},
-        )
+        _left_running(t, late, vault, client, start)
     return box.get("out")
 
 
-def _related(vault, prompt: str, cwd, scopes, held=frozenset(), seen=None) -> list[tuple[str, str]]:
-    """L9: up to RELATED_MAX (id, summary or title) of project and decision pages, no model:
+def _left_running(t: threading.Thread, late, vault, client: str, start: float) -> None:
+    """A prime thread past its budget: hand it to `late` and leave an X-ray row, so a slow hook
+    is not invisible (readers ignore the extra keys)."""
+    from keepfold import xray
+
+    if late is not None:
+        late.append(t)
+    extra = {"ms": round((time.monotonic() - start) * 1000), "late": True}
+    xray.record(vault, "prime-hook", client, {}, {}, 0, extra=extra)
+
+
+def _prime_into(box: dict, vault, prompt, *, seen, client, cwd, rank) -> None:
+    """The prime thread: puts (context, served ids) into `box["out"]`; on any error it logs
+    and leaves `box` empty (no traceback on stderr; the caller nudges instead)."""
+    from datetime import UTC, datetime
+
+    from keepfold import access, origin, prime, profiles, xray
+    from keepfold.events import EventLog
+
+    try:
+        xr: dict = {}
+        # the owner's profile for the app (`client`: its MCP name), as keepfold_prime applies it
+        scopes = profiles.scopes_for(profiles.load(vault), client)
+        allow = None if scopes is None else (lambda p, h: access.scope_section(scopes, p, h))
+        evs = list(EventLog(vault).iter_events())
+        ai = origin.ai_pages(evs)
+        held = profiles.withheld(vault, scopes)
+        parts, left = prime.core(
+            vault, prompt, evs, datetime.now(UTC), held, xr, allow, client, rank, seen is None
+        )  # `letter`, first only
+        state = _Prime(vault, prompt, seen, client, scopes, allow, evs, ai, held, xr, parts, left)
+        out, ids, served, trimmed = _first_context(state, cwd) if seen is None else _delta(state)
+        # before `out` is handed over: the process may exit as soon as it is
+        if seen is None or ids:
+            xray.record(vault, "prime-hook", client, served, trimmed, len(out), xr.get("rank"))
+        if out and profiles.tools(vault, client) == "five":  # prime's own lines
+            from keepfold import tools5
+
+            out = tools5.prose(out)  # the hook sees no MCP study session
+        box["out"] = out, ids
+    except Exception as e:  # noqa: BLE001  (no traceback on stderr; nudge instead)
+        _crash(e)
+
+
+def _first_context(state: _Prime, cwd) -> tuple[str, list[str], dict, dict]:
+    """A chat's first prime: the core's parts, a short Related block and, when the app has the
+    whole vault (no `allow` filter), the capture line last. (text, served ids, X-ray's served
+    and trimmed)."""
+    from datetime import UTC, datetime
+
+    from keepfold import delta, prime
+
+    vault, parts = state.vault, state.parts
+    ids = [c for c, _ in delta.claim_lines(vault, parts)]
+    served, trimmed = state.xr["served"], state.xr["trimmed"]
+    related = _related(vault, state.prompt, cwd, state.scopes, held=state.held)
+    served["related"] = _put_related(state, related)
+    if state.allow is None and (
+        cap := prime.capture_line(  # dropped first
+            vault, state.evs, datetime.now(UTC), state.left[0]
+        )
+    ):
+        parts.append(cap)
+    ids += served["related"]  # a later prompt never serves them again
+    return "\n\n".join(parts), ids, served, trimmed
+
+
+def _put_related(state: _Prime, related: list[tuple[str, str]]) -> list[str]:
+    """Add the Related section to the parts, as many lines as fit; the ids of those added."""
+    from keepfold import delta, prime
+
+    cap = prime.PRIME_CAPS["related"]
+    lines = prime.fit_tails(
+        [delta.related_line(i, t, state.ai) for i, t in related], "related", cap, state.left[0]
+    )
+    if lines:
+        prime.putter(state.parts, state.left)("Related", "\n".join(lines), "related", cap)
+    if state.parts and state.parts[-1].startswith("## Related\n"):
+        return [i for i, _ in related[: len(lines)]]
+    return []
+
+
+def _delta(state: _Prime) -> tuple[str, list[str], dict, dict]:
+    """A later prompt: only what the chat was not served yet (the lines, a playbook, related
+    pages) and the ids of those. (text, ids, X-ray's served, X-ray's trimmed)."""
+    from keepfold import delta
+
+    vault, prompt, seen = state.vault, state.prompt, state.seen
+    out, ids = delta.lines(vault, prompt, state.parts, seen)
+    books, bids = delta.playbooks(vault, prompt, seen, state.scopes, state.evs, state.client)
+    related = _related(vault, prompt, None, state.scopes, held=state.held, seen=seen)
+    pages, rids = delta.related(related, state.ai)
+    served = {"preferences": ids, "playbooks": bids, "related": rids}
+    return "\n\n".join(x for x in (out, books, pages) if x), ids + bids + rids, served, {}
+
+
+def _slug(text) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", str(text).casefold()).strip("-")
+
+
+def _project_here(pages: dict, cwd) -> str | None:
+    """The id of the project page of the repo `cwd` is in: its root folder (else the folder
+    itself) names the project, by id, title or alias."""
+    from keepfold.index import aliases
+
+    if not (isinstance(cwd, str) and cwd):
+        return None
+    d = Path(cwd)
+    name = _slug(next((p for p in (d, *d.parents) if (p / ".git").exists()), d).name)
+    if not name:
+        return None
+    return next(
+        (
+            i
+            for i, e in sorted(pages.items())
+            if e.kind == "project"
+            and name in {i, _slug(e.fields.get("title") or ""), *map(_slug, aliases(e.fields))}
+        ),
+        None,
+    )
+
+
+def _page_score(page, words) -> int:
+    """How many of `words` a page matches: 3 for a word in its id, title or aliases, 1 for one
+    in its body."""
+    from keepfold.index import aliases
+
+    head = " ".join(
+        [page.id.replace("-", " "), str(page.fields.get("title") or ""), *aliases(page.fields)]
+    ).casefold()
+    body = page.body.casefold()
+    return sum(3 if w in head else w in body for w in words)
+
+
+def _related_pair(vault, pages: dict, i: str, here) -> tuple[str, str] | None:
+    """(id, summary or title) of page `i` read from its file, or None when it is gone, renamed,
+    unreadable or private since the store's last sync. The repo's project also lists its open
+    Done when items (a `\\n  ` tail the caller drops before it drops a page, prime.fit_tails)."""
+    from keepfold import prime
+    from keepfold.vault import VaultError, is_private
+
+    try:
+        n = vault.read(pages[i].kind, i)
+    except VaultError, OSError:
+        return None
+    if is_private(n):
+        return None
+    tail = prime.done_when(n.body) if i == here else ""
+    summary = " ".join(str(n.fields.get("summary") or n.fields.get("title") or i).split())
+    return i, summary + ("\n" + tail if tail else "")
+
+
+def _related(
+    vault, prompt: str, cwd, scopes, *, held=frozenset(), seen=None
+) -> list[tuple[str, str]]:
+    """Up to RELATED_MAX (id, summary or title) of project and decision pages, no model:
     the project page of the repo `cwd` is in first, then keyword hits on prime.terms (title or
     alias 3, body 1). Searched in the index store through a read-only open (`index_ro`), never
     built ([] without one); what is served is read from the page itself, so a page made private
@@ -555,11 +750,7 @@ def _related(vault, prompt: str, cwd, scopes, held=frozenset(), seen=None) -> li
     without the `projects` scope) is left out, as the server's index does. [] for a core-only
     profile, as its Index keeps every page out. With `seen` (a later prompt's served ids): at
     most RELATED_LATER pages scoring RELATED_FLOOR or more, none served yet."""
-    from pathlib import Path
-
     from keepfold import index_ro, prime, xray
-    from keepfold.index import aliases
-    from keepfold.vault import VaultError, is_private
 
     if scopes is not None and scopes <= {"core"}:
         return []
@@ -574,60 +765,20 @@ def _related(vault, prompt: str, cwd, scopes, held=frozenset(), seen=None) -> li
     }
     if not pages:
         return []
-
-    def slug(s) -> str:
-        return re.sub(r"[^a-z0-9]+", "-", str(s).casefold()).strip("-")
-
-    here = None
-    if isinstance(cwd, str) and cwd:
-        d = Path(cwd)  # the repo's root folder names the project, else the folder itself
-        name = slug(next((p for p in (d, *d.parents) if (p / ".git").exists()), d).name)
-        here = (
-            next(
-                (
-                    i
-                    for i, e in sorted(pages.items())
-                    if e.kind == "project"
-                    and name
-                    in {i, slug(e.fields.get("title") or ""), *map(slug, aliases(e.fields))}
-                ),
-                None,
-            )
-            if name
-            else None
-        )
+    here = _project_here(pages, cwd)
     words = prime.terms(prompt)
-
-    def score(e) -> int:
-        head = " ".join(
-            [e.id.replace("-", " "), str(e.fields.get("title") or ""), *aliases(e.fields)]
-        ).casefold()
-        body = e.body.casefold()
-        return sum(3 if w in head else w in body for w in words)
-
     floor, cap = (1, RELATED_MAX) if seen is None else (RELATED_FLOOR, RELATED_LATER)
-    ranked = sorted((-s, i) for i, e in pages.items() if i != here and (s := score(e)) >= floor)
+    ranked = sorted(
+        (-s, i) for i, e in pages.items() if i != here and (s := _page_score(e, words)) >= floor
+    )
     mute, out = xray.settings(vault)["mute"], []
     for i in [here] * (here is not None) + [i for _, i in ranked]:
         if len(out) == cap:
             break
         if i in mute or i in held or i in (seen or ()):
             continue
-        try:
-            n = vault.read(pages[i].kind, i)
-        except VaultError, OSError:  # gone, renamed or unreadable since the store's last sync
-            continue
-        if not is_private(n):
-            # DONEW: the repo's project also lists its open Done when items (a `\n  ` tail the
-            # caller drops before it drops a page, prime.fit_tails)
-            tail = prime.done_when(n.body) if i == here else ""
-            out.append(
-                (
-                    i,
-                    " ".join(str(n.fields.get("summary") or n.fields.get("title") or i).split())
-                    + ("\n" + tail if tail else ""),
-                )
-            )
+        if pair := _related_pair(vault, pages, i, here):
+            out.append(pair)
     return out
 
 
