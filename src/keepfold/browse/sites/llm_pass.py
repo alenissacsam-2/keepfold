@@ -206,6 +206,20 @@ def _skipped_categories(llm: dict, settings: Settings) -> frozenset[str]:
     return frozenset(skip)
 
 
+def _describe_all(vault: Vault, d: _Deepening, todo: list[Page], hashes: dict, say) -> Counter:
+    """Ask about each page of `todo` until the budget runs out; the cache is saved every
+    SAVE_EVERY calls, so a stopped pass loses little."""
+    counts: Counter = Counter()
+    for n, p in enumerate(todo):
+        if d.budget is not None and not d.budget.ok():
+            counts["left"] = len(todo) - n
+            break
+        if _describe(d, p, counts) and counts["asked"] % SAVE_EVERY == 0:
+            _save(vault, CACHE, {"llm": d.llm, "hashes": hashes})
+            say(f"deepen: {counts['asked']} of {len(todo)} asked, {counts['described']} described")
+    return counts
+
+
 @held
 def deepen(
     vault: Vault, runner, budget, settings: Settings, *, tz=None, say=None, pick=None, fresh=None
@@ -233,14 +247,7 @@ def deepen(
     d.shown = _shown_now(d)
     todo = _to_describe(order, llm)
     say(f"deepen: {len(order)} site pages, {len(todo)} to describe")
-    c: Counter = Counter()
-    for n, p in enumerate(todo):
-        if budget is not None and not budget.ok():
-            c["left"] = len(todo) - n
-            break
-        if _describe(d, p, c) and c["asked"] % SAVE_EVERY == 0:
-            _save(vault, CACHE, {"llm": llm, "hashes": cache["hashes"]})
-            say(f"deepen: {c['asked']} of {len(todo)} asked, {c['described']} described")
+    c = _describe_all(vault, d, todo, cache["hashes"], say)
     _save(vault, CACHE, {"llm": llm, "hashes": cache["hashes"]})
     say(
         f"deepen: {c['described']} described, {c['failed']} unanswered, "
