@@ -38,7 +38,7 @@ _PS = ["powershell", "-NoProfile", "-NonInteractive", "-Command"]
 
 def _image_paths() -> list[tuple[int, str]]:
     """(pid, full exe path) of each process this user may query (Windows): Win32 calls, never
-    a program, since a page load asks it (A1/A10). Raises OSError when there is no list."""
+    a program, since a page load asks it. Raises OSError when there is no list."""
     from ctypes import wintypes as w
 
     k = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -92,6 +92,7 @@ def running(ids) -> list[str]:
 
 
 def _wait(id: str, up: bool, secs: float | None = None) -> bool:
+    """Wait until app `id` runs (`up`) or has closed, for `secs`; False on timeout."""
     deadline = time.monotonic() + (RESTART_WAIT_S if secs is None else secs)
     while (id in running([id])) != up:
         if time.monotonic() > deadline:

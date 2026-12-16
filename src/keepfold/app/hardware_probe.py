@@ -35,6 +35,7 @@ def _vram_gb() -> float | None:
 
 
 def _ram_gb() -> float | None:
+    """Total memory in GB, or None when the OS does not say."""
     try:
         if sys.platform == "win32":
 
@@ -80,6 +81,8 @@ def _amd_vram_gb(drm: Path = Path("/sys/class/drm")) -> float | None:
 
 @functools.cache  # nvidia-smi or a RAM query: the machine does not change while the app runs
 def hardware() -> dict:
+    """This computer's model memory: NVIDIA, Apple unified, AMD, else RAM. English label; see
+    `hardware_label`."""
     if (gb := _vram_gb()) is not None:
         return {"kind": "gpu", "gb": gb, "label": f"{gb:g} GB of graphics memory (NVIDIA)"}
     # Apple Silicon's GPU uses the RAM itself (unified memory)
