@@ -1,4 +1,4 @@
-"""R10: one honest forget. `forget(vault, id)` takes a page (`people/<slug>`, a chat page, any
+"""One honest forget. `forget(vault, id)` takes a page (`people/<slug>`, a chat page, any
 other page), or a claim line (`me/<page>^c-…`), out of every store Keepfold owns; `browse` does
 the same around `keepfold.browse.forget.purge`. Each returns a receipt: what went from each
 store, and what Keepfold cannot remove (`left`), named plainly.
@@ -23,7 +23,7 @@ Where a page's or line's text can sit, and how a forget clears it:
   swept, or deleted when the page forgotten is that chat's page; the chat import's state
   (.keepfold/chat-import.sqlite) loses the chat's record (a forgotten chat is marked so a
   re-import skips it);
-- the search index store (R71, .keepfold/index.db and its -wal and -shm): the pages that went
+- the search index store (.keepfold/index.db and its -wal and -shm): the pages that went
   or changed are dropped or written again in place (FTS5 and SQLite secure_delete, the phonetic
   tables merged without them, the WAL truncated, `IndexStore.scrub`); a copy it moved aside
   (index.db.bad-*) is deleted. A brain of another process is asked to let go of the file first
@@ -45,7 +45,7 @@ Where a page's or line's text can sit, and how a forget clears it:
   Cursor, VS Code, Codex's AGENTS.md): rewritten through `targets.refresh_rules`, and the
   backup that rewrite makes is deleted (it holds only the old block beyond what the file
   keeps); older backups are named in `left` while they hold the text.
-- the ledger (`keepfold.tombstone`, R17b: `redact` events in events/YYYY/MM/redact.jsonl):
+- the ledger (`keepfold.tombstone`: `redact` events in events/YYYY/MM/redact.jsonl):
   keyed fingerprints of the swept phrases, the page's path, imported sha and origin, a claim
   line's id, its chats and a browse forget's hosts, written first and kept out of the sweep, so
   importing the same export, notes or history again leaves it out, every event read redacts by

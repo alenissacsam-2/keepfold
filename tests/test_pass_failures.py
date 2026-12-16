@@ -406,8 +406,8 @@ THREADS = {
     ("mcp_server.py", "_warm_embedder"): "loads the embedder after the first request",
     ("mcp_server.py", "_start_work"): "the format stamp, sweep and catalog sync, off the "
     "handshake; its steps through night.health (WB5)",
-    ("forget/resweep.py", "run"): "applies the forgets another device synced in, off the MCP server's "
-    "start (sweep_synced, wait=False)",
+    ("forget/resweep.py", "run"): "applies the forgets another device synced in, off the MCP "
+    "server's start (sweep_synced, wait=False)",
     (
         "index_store/connection.py",
         "self._check_main",

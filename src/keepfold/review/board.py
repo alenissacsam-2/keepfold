@@ -334,7 +334,7 @@ def view(vault, events, today: str, legacy: dict | None = None, private: bool = 
 def _today(
     waiting: list[dict], pairs: list[dict], rules: list[dict], contra: list[dict] = ()
 ) -> list[dict]:
-    """R3-4's order, as {type, key} of cards in the boards (after G6's unsafe lines, which
+    """The order, as {type, key} of cards in the boards (after the unsafe lines, which
     `view` puts first): teaching-rule proposals, then contradiction pairs, repeated
     corrections, and last the other waiting lines that 2+ chats proposed (a single inference
     never)."""

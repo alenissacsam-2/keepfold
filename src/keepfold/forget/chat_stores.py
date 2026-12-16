@@ -117,7 +117,7 @@ def _drop_night(vault: Vault, items: list[str]) -> int:
     ledger was never made. Rows deleted; not on the receipt (ids and hashes, never text)."""
     from keepfold.night import ledger, nli
 
-    nli.forget(vault, items)  # R61 Q3: its app-only store of flags with a private page
+    nli.forget(vault, items)  # Its app-only store of flags with a private page
     if not (vault.root / NIGHT).is_file():
         return 0
     with closing(ledger.Ledger(vault)) as led:

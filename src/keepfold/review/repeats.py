@@ -17,7 +17,7 @@ __all__ = (
     "reinforce",
     "reinforced",
     "use",
-    "_same",
+    "_same_facts_in",
     "_merge",
     "_retires_a_copy",
     "_Sightings",
@@ -27,7 +27,7 @@ __all__ = (
 
 
 def reinforce(log, session: str, page: str, claim: str, client: str | None = None) -> None:
-    """R13b: a new line repeated live line `claim` of me/<page> (a near-copy dropped at write
+    """A new line repeated live line `claim` of me/<page> (a near-copy dropped at write
     time): a `change` event {note: reinforce, page, claim, client} in `session`. `client` is
     the AI app as the server knows it (the MCP handshake), never tool input; id, day and
     session are stamped by the log. History only (`reinforced` folds it); best effort."""
@@ -65,7 +65,7 @@ def _retires_a_copy(c: dict, known: dict | None) -> bool:
         return False
     return c.get("why") == "duplicate" or (
         c.get("why") == "update"
-        and _same(known, (c.get("id"), c.get("claim")), (k.get("page"), k.get("claim")))
+        and _same_facts_in(known, (c.get("id"), c.get("claim")), (k.get("page"), k.get("claim")))
     )
 
 
@@ -153,7 +153,7 @@ def _served_days(vault) -> Iterator[tuple[str, str]]:
             day = local_day(dt.datetime.fromisoformat(str(r.get("ts"))))
         except TypeError, ValueError:
             continue
-        for i in claim_rows._ids(r.get("served")):
+        for i in claim_rows.xray_ids(r.get("served")):
             if i.startswith("^"):
                 yield i[1:], day
 
@@ -205,7 +205,7 @@ def use(
     return out
 
 
-def _same(known: dict | None, a: tuple, b: tuple) -> bool:
+def _same_facts_in(known: dict | None, a: tuple, b: tuple) -> bool:
     """Do lines `a` and `b` ((page, id) in `known`) say the same facts, markers aside (a
     retired line carries its `(until …)`)?"""
     x, y = (known or {}).get(a), (known or {}).get(b)

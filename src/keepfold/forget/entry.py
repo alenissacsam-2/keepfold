@@ -36,7 +36,7 @@ def _flow(fn):
     def run(vault, *args, **kw):
         tombstone.PENDING.pop(vault.root, None)
         index_store.IndexStore.open(vault)
-        prefetch.clear(vault.root)  # R56: the brain's kept results go before the first write
+        prefetch.clear(vault.root)  # The brain's kept results go before the first write
         try:
             return fn(vault, *args, **kw)
         except BaseException:
@@ -58,6 +58,7 @@ def forget(vault: Vault, id: str, also: tuple[str, ...] = ()) -> dict:
 
 @_flow
 def page(vault: Vault, id: str, also: tuple[str, ...] = ()) -> dict:
+    """Forget one page: a batch of one. The receipt."""
     return _pages(vault, [id], also)
 
 
@@ -158,6 +159,7 @@ def _pages(vault: Vault, ids: list[str], also: tuple[str, ...]) -> dict:
 
 @_flow
 def claim(vault: Vault, page_: str | None, cid: str, also: tuple[str, ...] = ()) -> dict:
+    """Forget one claim line and the `## Past` lines that led to it, from every store."""
     from keepfold import claims, review
 
     seams.check(vault.root, "write")

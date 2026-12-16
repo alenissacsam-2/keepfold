@@ -115,7 +115,7 @@ def _proposals(events) -> dict:
 
 
 def sightings(events) -> dict:
-    """R3-4: {(page, text_hash): sessions}: the chats (one session each) that proposed the
+    """{(page, text_hash): sessions}: the chats (one session each) that proposed the
     same line."""
     return {k: v["sessions"] for k, v in _proposals(events).items()}
 

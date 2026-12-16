@@ -35,7 +35,7 @@ __all__ = (
 )
 
 
-# The cache registry (R71 H2): the disposable caches under .keepfold/ that hold text or vectors of
+# The cache registry: the disposable caches under .keepfold/ that hold text or vectors of
 # pages, as patterns. `_finish` scrubs each in place (the store and its WAL through `_scrub_store`,
 # a quarantined copy deleted, the float32 files zeroed by `semantic.prune` and compacted by
 # `_compact_vectors`); `keepfold index rebuild` brings them back. A test reads the raw bytes of
@@ -49,7 +49,7 @@ CACHES = (
     "vectors/*.f16",  # .f16: the old layout, a file a crash left
     "vectors/*.ann",  # approximate-tier index files (`ann`): deleted, rebuilt on demand
     "folds/*",
-)  # fold checkpoints (R72): question and concept text; deleted, not scrubbed
+)  # fold checkpoints: question and concept text; deleted, not scrubbed
 DBS = (".keepfold/vectors.db", chat_stores.STATE, chat_stores.NIGHT)
 BROWSE_DBS = (
     ".keepfold/browse/store.db",

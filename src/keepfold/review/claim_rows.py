@@ -12,7 +12,7 @@ from . import limits
 
 __all__ = (
     "known_texts",
-    "_ids",
+    "xray_ids",
     "_private",
     "_shown",
     "live_rows",
@@ -24,7 +24,7 @@ def known_texts(vault) -> dict:
     return {(r["page"], r["id"]): r["text"] for r in claims.rows(vault)}
 
 
-def _ids(blocks) -> set[str]:
+def xray_ids(blocks) -> set[str]:
     """The ids of an X-ray row's `served` or `trimmed` {block: [ids]}, whatever its shape."""
     return {
         i

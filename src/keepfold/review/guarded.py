@@ -14,7 +14,7 @@ from . import changes, limits
 
 __all__ = (
     "unsafe_lines",
-    "_by_app",
+    "_written_by_app",
     "GUARDED",
     "OUTSIDE",
     "GUARD_FILE",
@@ -27,6 +27,13 @@ __all__ = (
     "outside_lines",
     "record_baseline",
 )
+
+
+# The pages every AI app takes as standing orders. A line on them that Keepfold did not write
+# and the owner did not keep is "changed outside Keepfold" and is not served until Keep.
+GUARDED = ("core", "setup", "teaching-contract")
+OUTSIDE = "outside"  # the card's type and its Keep's `dismiss` id
+GUARD_FILE = ".keepfold/guard-baseline.json"  # the guarded lines present at the upgrade
 
 
 def _flags(r: dict, section_commands: dict) -> tuple[str | None, str | None]:
@@ -79,12 +86,14 @@ def unsafe_lines(vault, events) -> list[dict]:
             out.append(_unsafe_card(r, key, what, cmd))
     if any(x.get("command") for x in out):
         by = {(t["page"], t["id"]): t for t in claims.tiers(vault, events)}
-        out = [x for x in out if not x.get("command") or _by_app(by.get((x["page"], x["id"])))]
+        out = [
+            x for x in out if not x.get("command") or _written_by_app(by.get((x["page"], x["id"])))
+        ]
     return out
 
 
-def _by_app(t: dict | None) -> bool:
-    """G5b-6: a claims.tiers row an AI app wrote: not the owner's (a click or a //pref or
+def _written_by_app(t: dict | None) -> bool:
+    """A claims.tiers row an AI app wrote: not the owner's (a click or a //pref or
     //fact tag), nor a typed or legacy line."""
     return bool(t) and (
         t["tier"] in limits.INFERRED
@@ -92,21 +101,14 @@ def _by_app(t: dict | None) -> bool:
     )
 
 
-# R5a: the pages every AI app takes as standing orders. A line on them that Keepfold did not write
-# and the owner did not keep is "changed outside Keepfold" and is not served until Keep.
-GUARDED = ("core", "setup", "teaching-contract")
-OUTSIDE = "outside"  # the card's type and its Keep's `dismiss` id
-GUARD_FILE = ".keepfold/guard-baseline.json"  # the guarded lines present at the upgrade
-
-
 def line_hash(line: str) -> str:
-    """R5a: a guarded line's mark: the line without its claim id, whitespace collapsed; case
+    """A guarded line's mark: the line without its claim id, whitespace collapsed; case
     and `(confirmed …)`-style markers count, so any edit makes a new line."""
     return hashlib.sha256(" ".join(claims.strip_id(line).split()).encode()).hexdigest()[:16]
 
 
 def line_key(page: str, line: str) -> str:
-    """R5a: a guarded line's card key, also its mark in prime.held's set."""
+    """A guarded line's card key, also its mark in prime.held's set."""
     return f"{page}:{line_hash(line)}"
 
 
@@ -143,7 +145,7 @@ def guarded_lines(vault) -> list[dict]:
 
 
 def _baseline(vault) -> dict | None:
-    """R5a: GUARD_FILE's {page: line hashes}, None when it is missing or unreadable."""
+    """GUARD_FILE's {page: line hashes}, None when it is missing or unreadable."""
     try:
         got = json.loads((vault.root / GUARD_FILE).read_bytes())
     except OSError, ValueError:
@@ -208,7 +210,7 @@ def guard(vault, events) -> tuple[dict | None, set]:
 
 
 def outside_lines(vault, events) -> list[dict]:
-    """R5a: the `guarded_lines` changed outside Keepfold: neither written by Keepfold, present at
+    """The `guarded_lines` changed outside Keepfold: neither written by Keepfold, present at
     the baseline nor kept; [] before the baseline is taken. A removed line needs no guard."""
     ok, kept = guard(vault, events)
     if ok is None:
@@ -221,13 +223,13 @@ def outside_lines(vault, events) -> list[dict]:
 
 
 def record_baseline(vault) -> bool:
-    """R5a, first run: with no GUARD_FILE yet, every guarded line present now is written there
+    """With no GUARD_FILE yet, every guarded line present now is written there
     as Keepfold's own (through keepfold.vault, under its lock), so nothing the owner has on upgrade
     is withheld. A cache file, as the X-ray's, never a note; True when it wrote one. Run once by
     format step 0006 (keepfold.migrations), which also copies it into the log; prime and Review
     no longer take it lazily."""
     path = vault.root / GUARD_FILE
-    if path.is_file() or not vault_format.writable(vault.root):  # D7 §2.6: taken when writable
+    if path.is_file() or not vault_format.writable(vault.root):  # taken when writable
         return False
     with vault.lock():
         if path.is_file():  # another process took it meanwhile

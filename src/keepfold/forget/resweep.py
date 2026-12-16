@@ -42,9 +42,11 @@ class _Gone:
         self.tomb, self.chat = tomb, chat
 
     def sub(self, _mark: str, s: str) -> str:
+        """`s` with the forgotten text redacted."""
         return self.tomb.redact(s, self.chat, lines=True)
 
     def search(self, s: str) -> bool:
+        """Does `s` hold forgotten text?"""
         return self.sub(scrub.MARK, s) != s
 
 

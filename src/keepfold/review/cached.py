@@ -81,6 +81,7 @@ foldcache.memo(UNSAFE_SPEC, lambda evs, ctx: guarded.unsafe_lines(ctx.vault, evs
 
 
 def cached_known_texts(view, ctx) -> dict:
+    """`known_texts(vault)`."""
     return foldcache.get(view, KNOWN_SPEC, ctx)
 
 
@@ -90,10 +91,12 @@ def cached_reinforced(view, ctx) -> dict[str, dict]:
 
 
 def cached_outside_lines(view, ctx) -> list[dict]:
+    """`outside_lines(vault, events)`, keyed also on the baseline file and the format stamp."""
     return foldcache.get(view, OUTSIDE_SPEC, guard_ctx(ctx))
 
 
 def cached_unsafe_lines(view, ctx) -> list[dict]:
+    """`unsafe_lines(vault, events)`."""
     return foldcache.get(view, UNSAFE_SPEC, ctx)
 
 

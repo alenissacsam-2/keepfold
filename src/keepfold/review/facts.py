@@ -49,7 +49,7 @@ _NEG = frozenset(
     "hate hates dislike dislikes dont cannot".split()
 )
 _NEG_PHRASE = re.compile(r"\b(?:no longer|g(?:ive|ives|ave|iving|iven) up)\b")
-# W1: a line that says something ended ("used to", "ex-") is never the same fact as one that
+# A line that says something ended ("used to", "ex-") is never the same fact as one that
 # does not; past verb forms the stemmer merges ("lived") are `_past`'s
 _ENDED = re.compile(r"\b(?:used to|formerly|previously|no longer|back in \d{4})\b|\bex-")
 _NUM = re.compile(r"(\d+(?:[.,]\d+)*)\s*([^\s\d]\S*|)")  # a number and the word after it
@@ -63,7 +63,7 @@ _SUFFIX = re.compile(r"(?:(?<=..)ing|(?<!e)ed|es|s)$")
 
 @functools.cache
 def _word() -> re.Pattern:
-    """R30c: a word is Unicode letters and digits (not `_`) with their combining marks (a Hindi
+    """A word is Unicode letters and digits (not `_`) with their combining marks (a Hindi
     matra or virama, which Python's word class leaves out) and apostrophes, so "München",
     "दिल्ली" and "東京" are words. Built on first use (about 30 ms), so importing this module
     stays cheap.
@@ -110,12 +110,12 @@ def _bag(text: str) -> frozenset:
 
 
 def ended(text: str) -> bool:
-    """W1: does the line say something ended (`_ENDED`: used to, formerly, no longer, ex-)?"""
+    """Does the line say something ended (`_ENDED`: used to, formerly, no longer, ex-)?"""
     return bool(_ENDED.search(" ".join(_words(text))))
 
 
 def _past(text: str) -> frozenset:
-    """W1: the stems of the line's past verb forms, any word ending -ed (lived, used, studied).
+    """The stems of the line's past verb forms, any word ending -ed (lived, used, studied).
     shortcut: an adjective (based, interested) counts too, so such lines stay two (the safe
     side); a part-of-speech tagger if that keeps real copies apart."""
     return frozenset(_stem(w) for w in _words(text) if len(w) > 3 and w.endswith("ed"))
@@ -123,7 +123,7 @@ def _past(text: str) -> frozenset:
 
 @functools.lru_cache(maxsize=8192)  # settle compares every pair: each line is parsed once
 def _facts(text: str) -> tuple:
-    """W1: what `same_facts` compares: the bag, polarity, tense (`ended`, `_past`), the
+    """What `same_facts` compares: the bag, polarity, tense (`ended`, `_past`), the
     numbers with their units (a multiset), the raw `(until …)` stamp (claims.norm drops it),
     and the content words on each side of every comparative (`_CMP`)."""
     norm = " ".join(_words(text))
@@ -141,7 +141,7 @@ def _facts(text: str) -> tuple:
 
 
 def same_facts(a: str, b: str) -> bool:
-    """W1: the two lines say the same thing, so Keepfold may retire one by itself: equal bags and
+    """The two lines say the same thing, so Keepfold may retire one by itself: equal bags and
     the same polarity, tense, numbers, `(until …)` stamp and comparative order (`_facts`). A
     strict subset ("…peanuts" / "…peanuts and shellfish") never is."""
     return _facts(a) == _facts(b)
@@ -164,7 +164,7 @@ def opposed_key(text: str) -> frozenset:
 
 
 def opposed(a: str, b: str) -> bool:
-    """W1: the two lines say opposite things: equal bags (negation words and `_POLE` left
+    """The two lines say opposite things: equal bags (negation words and `_POLE` left
     out) and exactly one negated, or equal bags and a comparative reversed ("Rust over Go" /
     "Go over Rust")."""
     fa, fb = _facts(a), _facts(b)
@@ -175,7 +175,7 @@ def opposed(a: str, b: str) -> bool:
 
 
 def since_for(old: dict, new: dict, day: str, newer: bool | None = None) -> str | None:
-    """R13a: the `(since …)` day line `new` gets when it replaces `old` (rows with `text`, and
+    """The `(since …)` day line `new` gets when it replaces `old` (rows with `text`, and
     `day` when `newer` is None), or None. A line saying the same facts keeps the old line's own
     since day; a newer line saying something else gets `day`; an older one (the owner's line
     kept over a later guess) none. `newer` None: `new`'s tier day is after `old`'s."""

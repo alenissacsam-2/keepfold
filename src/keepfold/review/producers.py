@@ -136,7 +136,7 @@ def ledger(events, legacy: dict | None = None, now: dt.datetime | None = None) -
 
 
 def answered_today(events, today: str, goals: set[str] = frozenset()) -> int:
-    """R3-4: the Today's 5 kinds of card (TODAY_CARDS) the user answered on `today`: one per
+    """The Today's 5 kinds of card (TODAY_CARDS) the user answered on `today`: one per
     app click, each its own session stamped with the card's kind (app/server.py `_click`).
     1b: a Still true clicked on a `goals` claim (the Still your goal? card) counts too: its
     reconfirm is a log event, which the session's stamp does not reach."""
@@ -149,7 +149,7 @@ def answered_today(events, today: str, goals: set[str] = frozenset()) -> int:
         if (
             (
                 isinstance(c, dict) and c.get("card") in limits.TODAY_CARDS and not c.get("auto")
-            )  # D1/D2: not a click
+            )  # Not a click
             or (
                 e.get("kind") == "log"
                 and pl.get("kind") == "reconfirm"

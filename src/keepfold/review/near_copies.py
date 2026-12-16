@@ -32,19 +32,19 @@ def pair_key(a: dict, b: dict) -> str:
 
 
 def owned(r: dict) -> bool:
-    """D1/D2: the owner's own line (typed, legacy, or confirmed/approved), not a chat's
+    """The owner's own line (typed, legacy, or confirmed/approved), not a chat's
     inference (`INFERRED`)."""
     return r.get("tier") not in limits.INFERRED
 
 
 def rank(r: dict) -> tuple:
-    """D1: of near-duplicate lines the highest stays: the owner's over an inferred one, then
+    """Of near-duplicate lines the highest stays: the owner's over an inferred one, then
     the newer (its tier's day), then the longer, then the later line on its page."""
     return (owned(r), str(r.get("day") or ""), len(claims.norm(r["text"])), r.get("line_no", 0))
 
 
 def kept_cover(rows: list[dict], events, known: dict | None = None):
-    """D5: (covered(i, j), score, cut, no) over `rows`: covered when the user kept both of
+    """(covered(i, j), score, cut, no) over `rows`: covered when the user kept both of
     that pair (a `keep_both` change) or of a pair whose two lines are each near-duplicates of
     the two kept ones (`known`: `known_texts`)."""
     _, kept = claims.recorded_pairs(events)
@@ -56,7 +56,7 @@ def kept_cover(rows: list[dict], events, known: dict | None = None):
     no = [facts.negated(t) for t in texts]
     n = len(rows)
 
-    def near(i: int, k: int) -> bool:  # W1: only a line saying the same facts
+    def near(i: int, k: int) -> bool:  # Only a line saying the same facts
         return score(i, k) >= cut and facts.same_facts(texts[i], texts[k])
 
     def covered(i: int, j: int) -> bool:
@@ -90,6 +90,7 @@ class _Settling:
         return f"{self.rows[i]['page']}/{self.rows[i]['id']}" in self.skip
 
     def drop(self, i: int, k: int, why: str, newer: bool | None = None) -> None:
+        """Retire line i in favour of line k."""
         self.out.append({"retire": self.rows[i], "keep": self.rows[k], "why": why, "newer": newer})
         self.gone.add(i)
 
@@ -212,6 +213,7 @@ class _Settling:
         )
 
     def result(self, cards: list) -> dict:
+        """{retire, cards}: the cards of pairs whose lines both stayed, with their raw rows."""
         return {
             "retire": self.out,
             "cards": [
@@ -257,7 +259,7 @@ def settle(rows: list[dict], events, known: dict | None = None, skip=frozenset()
 
 
 def conflicts(rows: list[dict], events: list[dict], known: dict | None = None) -> list[dict]:
-    """D2: up to SHOWN_PAIRS pairs of `rows` (live, shown claim rows) that clash and Keepfold
+    """Up to SHOWN_PAIRS pairs of `rows` (live, shown claim rows) that clash and Keepfold
     does not settle itself (`settle`'s cards: an opposite pair of two of the owner's lines or
     two inferred ones, a guessed update left alone, a pair that may clash), as {key, why,
     left, right} with raw rows; Keep first or second retires the other line, Keep both
@@ -266,19 +268,19 @@ def conflicts(rows: list[dict], events: list[dict], known: dict | None = None) -
 
 
 def copies(rows: list[dict], r: dict) -> list[dict]:
-    """D5: `r` and the `rows` on its page that say the same (the `scorer` cut, W1
+    """`r` and the `rows` on its page that say the same (the `scorer` cut and
     `same_facts`), `r` first: what Keep first or second on a conflict card retires."""
     same = [
         x
         for x in rows
         if x["page"] == r["page"] and x["id"] != r["id"] and facts.same_facts(x["text"], r["text"])
-    ]  # W1: never a line holding another fact
+    ]  # Never a line holding another fact
     score, cut = similarity.scorer([r["text"], *(x["text"] for x in same)])
     return [r, *(x for i, x in enumerate(same, 1) if score(0, i) >= cut)]
 
 
 def collapse(items: list[dict], text=lambda x: x["text"]) -> list[dict]:
-    """D5: near-identical `items` (the `scorer` cut, W1 `same_facts`) as one: the first of each
+    """Near-identical `items` (the `scorer` cut and `same_facts`) as one: the first of each
     group, with `members` (the group, itself first). A click on it covers every member."""
     if not items:
         return []
@@ -293,7 +295,7 @@ def collapse(items: list[dict], text=lambda x: x["text"]) -> list[dict]:
                 if score(g[0], i) >= cut and facts.same_facts(texts[g[0]], texts[i])
             ),
             None,
-        )  # W1: the same facts only
+        )  # The same facts only
         if g is None:
             groups.append([i])
         else:
@@ -302,7 +304,7 @@ def collapse(items: list[dict], text=lambda x: x["text"]) -> list[dict]:
 
 
 def group(items: list[dict], want, field: str = "key", text=lambda x: x["text"]) -> list:
-    """D5: the `field` values of the `collapse` group of `items` holding the item whose `field`
+    """The `field` values of the `collapse` group of `items` holding the item whose `field`
     is `want`, that one first; [want] when none holds it."""
     for g in collapse(items, text):
         got = [m[field] for m in g["members"]]

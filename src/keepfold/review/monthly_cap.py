@@ -32,7 +32,7 @@ def _spare_left(events, today: str) -> int:
 
 
 def crowded(vault, rows: list[dict]) -> tuple[list[dict], int]:
-    """G7: (the `rows` (live, shown claim rows) the X-ray shows cut for space in most of the
+    """(the `rows` (live, shown claim rows) the X-ray shows cut for space in most of the
     latest WINDOW primes that offered them, at least CROWD_MIN, as {page, id, text (raw), cut,
     seen} most cut first; how many primes the window holds). A pinned line (Keep pins it) or a
     muted one is left out."""
@@ -43,7 +43,7 @@ def crowded(vault, rows: list[dict]) -> tuple[list[dict], int]:
     primes = [r for r in xray.rows(vault) if r.get("tool") in limits.PRIMES][-limits.WINDOW :]
     seen, cut = Counter(), Counter()
     for r in primes:
-        s, t = claim_rows._ids(r.get("served")), claim_rows._ids(r.get("trimmed"))
+        s, t = claim_rows.xray_ids(r.get("served")), claim_rows.xray_ids(r.get("trimmed"))
         seen.update(s | t)
         cut.update(t - s)
     xs = xray.settings(vault)
@@ -108,7 +108,7 @@ def unused(vault, events, today: str) -> tuple[list[dict], int, str | None]:
     calls = xray.rows(vault)
     if not calls:
         return [], 0, None
-    served = {i for r in calls for i in claim_rows._ids(r.get("served"))}
+    served = {i for r in calls for i in claim_rows.xray_ids(r.get("served"))}
     since = changes.days_before(today, limits.UNUSED_DAYS)
     kept = changes.dismissed_hashes(events, "playbooks", since)
     mute = xray.settings(vault)["mute"]

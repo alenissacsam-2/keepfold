@@ -30,7 +30,7 @@ _VECS_OF: list = [None]
 def _warm(texts: list[str]) -> list | None:
     """Unit vectors of `texts` from the bge embedder, only while this process has it in memory
     (`semantic.loaded_embedder`): never imports keepfold.semantic, loads a model or restarts its
-    idle clock (M3). None when not in memory or it fails."""
+    idle clock. None when not in memory or it fails."""
     sem = sys.modules.get("keepfold.semantic")
     embed = sem.loaded_embedder() if sem is not None else None
     if embed is None:

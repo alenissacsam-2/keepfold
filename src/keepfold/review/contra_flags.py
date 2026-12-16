@@ -14,11 +14,11 @@ __all__ = (
 
 
 def contra_cards(vault, events, today: str, private: bool = False) -> list[dict]:
-    """R61 T3: the night's disagreement flags that wait (night.nli.pending) as Review cards
+    """The night's disagreement flags that wait (night.nli.pending) as Review cards
     {key (the pid), by (Keepfold's words), a, b}, each side {page, title, date, origin (words),
     text}; every text is note text, shown through `plain`. Keepfold never says which side is
     right. Nothing is read unless a flag waits (nli.live, from the log alone). `private` (only the
-    app's Review passes it; R61 Q3): also the flags with a private page, whose private side says
+    app's Review passes it): also the flags with a private page, whose private side says
     so in its origin words; no other caller ever gets one."""
     from keepfold.catalog import Catalog
     from keepfold.index import Index
@@ -62,7 +62,7 @@ def contra_cards(vault, events, today: str, private: bool = False) -> list[dict]
 
 
 def contra_asks(vault, view, idx, today: str, memo: dict, in_scope) -> dict[str, tuple[str, str]]:
-    """R61 D9: {page id: (why, detail)} for a served row's "(ask)" mark (cascade.line): a page
+    """{page id: (why, detail)} for a served row's "(ask)" mark (cascade.line): a page
     in a waiting flag whose other page `in_scope(id)` says the client may get. `why` holds ids
     only; `detail` is the other statement, plain, at most 120 characters (note text: the caller
     serves it inside the untrusted wrap). The flags are folded once per log, index and day
