@@ -28,7 +28,7 @@ from __future__ import annotations
 import json
 import re
 from collections import Counter
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -293,9 +293,7 @@ _KNOWN = frozenset(f for f in Record.__dataclass_fields__ if f != "extra") | {"e
 
 def _record(obj: dict[str, Any], report: Report) -> Record | str:
     """One decoded line to a Record, or the reason it is skipped."""
-    for k in obj:
-        if isinstance(k, str) and k.strip().lower() in FORBIDDEN:
-            report.forbidden[k.strip().lower()] += 1
+    count_forbidden(obj, report)
     v = obj.get("v", SCHEMA)
     if isinstance(v, bool) or not isinstance(v, int) or v < 1:
         return "bad v"
@@ -352,8 +350,100 @@ def _record(obj: dict[str, Any], report: Report) -> Record | str:
     )
 
 
-def _no_constant(name: str) -> Any:
-    raise ValueError(name)  # NaN and Infinity are not JSON
+def no_constant(name: str) -> Any:
+    """`parse_constant` hook for `json.loads`: NaN and Infinity are not JSON, so reject them."""
+    raise ValueError(name)
+
+
+def decode_json(raw: bytes) -> Any:
+    """One JSON document from UTF-8 bytes, strict: raises on bad UTF-8, bad JSON, NaN, Infinity."""
+    return json.loads(raw.decode("utf-8"), parse_constant=no_constant)
+
+
+def stripped(x: Any) -> str:
+    """A string field stripped; anything that is not a string gives ''."""
+    return x.strip() if isinstance(x, str) else ""
+
+
+def scalar(x: Any) -> str:
+    """Like `stripped`, and an integer (not a bool) as its digits: a source id may be either."""
+    if isinstance(x, int) and not isinstance(x, bool):
+        return str(x)
+    return stripped(x)
+
+
+def short(x: Any, cap: int = MAX_FIELD) -> str:
+    """`scalar`, cut to `cap` characters."""
+    return scalar(x)[:cap]
+
+
+def as_dict(x: Any) -> dict[str, Any]:
+    """`x` when it is a dict, else an empty one."""
+    return x if isinstance(x, dict) else {}
+
+
+def count_forbidden(obj: dict[Any, Any], rep: Report, *, skip_id: bool = False) -> None:
+    """Count (in `rep.forbidden`, by lowercase name) each key of `obj` a record may never hold.
+    `skip_id` leaves `id` alone for a source whose own id field is read, not dropped."""
+    for k in obj:
+        name = k.strip().lower() if isinstance(k, str) else ""
+        if name in FORBIDDEN and not (skip_id and name == "id"):
+            rep.forbidden[name] += 1
+
+
+_BLANK = object()  # a blank JSONL line, between `decode_lines` and `from_items_with_blanks`
+_BOM = b"\xef\xbb\xbf"
+
+
+def read_export_bytes(path: str | Path, rep: Report) -> bytes | None:
+    """The bytes of a one-file export without a leading BOM; None (and `rep.truncated`) when the
+    file is over `MAX_TOTAL`. A missing file raises OSError, as any open does."""
+    p = Path(path)
+    if p.stat().st_size > MAX_TOTAL:
+        rep.truncated = True
+        return None
+    return p.read_bytes().removeprefix(_BOM)
+
+
+def decode_lines(
+    data: bytes, on_doc: Callable[[Any, int], list[tuple[int, Any]]]
+) -> list[tuple[int, Any]]:
+    """Items from JSON Lines for `from_items_with_blanks`: `on_doc(document, line number)` gives
+    the items of each good line; a blank, over-long, non-UTF-8 or bad line becomes one item that
+    keeps its line number."""
+    lines = data.split(b"\n")
+    if lines and not lines[-1]:
+        lines.pop()
+    out: list[tuple[int, Any]] = []
+    for n, raw in enumerate(lines, 1):
+        raw = raw.removesuffix(b"\r")
+        if not raw.strip():
+            out.append((n, _BLANK))
+        elif len(raw) > MAX_LINE:
+            out.append((n, "line too long"))
+        else:
+            out.extend(_line_items(raw, n, on_doc))
+    return out
+
+
+def _line_items(
+    raw: bytes, n: int, on_doc: Callable[[Any, int], list[tuple[int, Any]]]
+) -> list[tuple[int, Any]]:
+    try:
+        doc = decode_json(raw)
+    except UnicodeDecodeError:
+        return [(n, "not utf-8")]
+    except ValueError, RecursionError:
+        return [(n, "bad json")]
+    return on_doc(doc, n)
+
+
+def from_items_with_blanks(items: list[tuple[int, Any]], rep: Report) -> Iterator[Record]:
+    """`from_items`, plus the blank JSONL lines of `decode_lines`, which it has no word for."""
+    kept = [(n, x) for n, x in items if x is not _BLANK]
+    rep.lines += len(items) - len(kept)
+    rep.blank += len(items) - len(kept)
+    yield from from_items(kept, rep)
 
 
 def read_lines(
@@ -384,7 +474,7 @@ def read_lines(
             rep.blank += 1
             continue
         try:
-            obj = json.loads(raw.decode("utf-8"), parse_constant=_no_constant)
+            obj = decode_json(raw)
         except UnicodeDecodeError:
             rep.skip(n, "not utf-8")
             continue
@@ -527,7 +617,7 @@ def read_manifest(path: str | Path) -> Manifest:
     try:
         if p.stat().st_size > MAX_MANIFEST:
             return Manifest()
-        obj = json.loads(p.read_bytes().decode("utf-8"), parse_constant=_no_constant)
+        obj = decode_json(p.read_bytes())
     except OSError, ValueError, RecursionError:
         return Manifest()
     if not isinstance(obj, dict):

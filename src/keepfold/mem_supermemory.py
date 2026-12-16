@@ -88,14 +88,8 @@ Items = list[tuple[int, dict[str, Any] | str]]  # (position in the source, a dic
 # ---- small readers: each takes anything and never raises ----
 
 
-def _s(x: Any, cap: int = memrec.MAX_FIELD) -> str:
-    if isinstance(x, int) and not isinstance(x, bool):
-        x = str(x)
-    return x.strip()[:cap] if isinstance(x, str) else ""
-
-
 def _first_s(*xs: Any) -> str:
-    return next((s for x in xs if (s := _s(x))), "")
+    return next((s for x in xs if (s := memrec.short(x))), "")
 
 
 def _first(*xs: Any) -> Any:
@@ -106,20 +100,12 @@ def _text(*xs: Any) -> str:
     return next((x for x in xs if isinstance(x, str) and x.strip()), "")
 
 
-def _dict(x: Any) -> dict[str, Any]:
-    return x if isinstance(x, dict) else {}
-
-
 def _list(x: Any) -> list[Any]:
     return x if isinstance(x, list) else []
 
 
 def _head(x: Any) -> Any:
     return x[0] if isinstance(x, list) and x else x if isinstance(x, str) else None
-
-
-def _no_constant(name: str) -> Any:
-    raise ValueError(name)  # NaN and Infinity are not JSON
 
 
 def _scope(obj: dict[str, Any], *user_keys: str) -> dict[str, str]:
@@ -134,11 +120,11 @@ def _scope(obj: dict[str, Any], *user_keys: str) -> dict[str, str]:
 
 
 def _created(m: dict[str, Any]) -> Any:
-    return _first(_dict(m.get("system")).get("createdAt"), m.get("createdAt"))
+    return _first(memrec.as_dict(m.get("system")).get("createdAt"), m.get("createdAt"))
 
 
 def _updated(m: dict[str, Any]) -> Any:
-    return _first(_dict(m.get("system")).get("updatedAt"), m.get("updatedAt"))
+    return _first(memrec.as_dict(m.get("system")).get("updatedAt"), m.get("updatedAt"))
 
 
 def _extra(
@@ -157,7 +143,7 @@ def _extra(
         ("meta.", meta, skip_meta, _SECRETS),
     ):
         for k, v in src.items():
-            name = _s(k, 64)
+            name = memrec.short(k, 64)
             low = name.lower()
             if k in skip or not low:
                 continue
@@ -185,7 +171,7 @@ def _links(*xs: Any) -> list[dict[str, str]]:
                 if isinstance(i, dict)
             ]
         for other, rel in pairs:
-            link = {"id": _s(other), "rel": _s(rel, 64).lower()}
+            link = {"id": memrec.short(other), "rel": memrec.short(rel, 64).lower()}
             if link["id"] and link["rel"] in _RELATIONS and link not in out:
                 out.append(link)
     return out
@@ -202,7 +188,10 @@ def _memory(m: dict[str, Any], rep: memrec.Report) -> dict[str, Any] | str:
     text = _text(m.get("memory"), m.get("content"))
     if not text:
         return "no text"
-    meta, tc = _dict(m.get("metadata")), _dict(_dict(m.get("metadata")).get("temporalContext"))
+    meta, tc = (
+        memrec.as_dict(m.get("metadata")),
+        memrec.as_dict(memrec.as_dict(m.get("metadata")).get("temporalContext")),
+    )
     created = _created(m)
     # the first date that parses; a world date beats the tool's created time
     world = next(
@@ -220,7 +209,7 @@ def _memory(m: dict[str, Any], rep: memrec.Report) -> dict[str, Any] | str:
     d: dict[str, Any] = {
         "kind": "claim",
         "source_tool": TOOL,
-        "source_id": _s(m.get("id")),
+        "source_id": memrec.short(m.get("id")),
         "text": text,
         "origin": "ai",
         "valid_from": world,
@@ -250,7 +239,7 @@ def _document(doc: dict[str, Any], rep: memrec.Report) -> dict[str, Any] | str:
     text = _text(doc.get("content"), doc.get("summary"))
     if not text:
         return "no text"
-    system, meta = _dict(doc.get("system")), _dict(doc.get("metadata"))
+    system, meta = memrec.as_dict(doc.get("system")), memrec.as_dict(doc.get("metadata"))
     created = _created(doc)
     seed = {
         k: v
@@ -260,12 +249,12 @@ def _document(doc: dict[str, Any], rep: memrec.Report) -> dict[str, Any] | str:
         )
         if isinstance(v, str | int | float | bool) and v != ""
     }
-    by = (_s(doc.get("source")) + " " + _s(doc.get("type"))).lower()
+    by = (memrec.short(doc.get("source")) + " " + memrec.short(doc.get("type"))).lower()
     agent = "agent" in by or any(w in by.split() for w in ("ai", "mcp", "assistant", "llm"))
     return {
         "kind": "page",
         "source_tool": TOOL,
-        "source_id": _s(doc.get("id")),
+        "source_id": memrec.short(doc.get("id")),
         "title": doc.get("title"),
         "text": text,
         "source_time": created,
@@ -282,32 +271,32 @@ def _chain(ms: list[dict[str, Any]]) -> tuple[dict[int, int], dict[int, int]]:
     ignored. A cycle gives every member a newer version, so none stays live."""
     ids: dict[str, int] = {}
     for i, m in enumerate(ms):
-        if sid := _s(m.get("id")):
+        if sid := memrec.short(m.get("id")):
             ids.setdefault(sid, i)
     pred: dict[int, int] = {}
     for i, m in enumerate(ms):
         for f in ("updatesMemoryId", "parentMemoryId"):
-            j = ids.get(_s(m.get(f)))
+            j = ids.get(memrec.short(m.get(f)))
             if j is not None and j != i:
                 pred[i] = j
                 break
     for i, m in enumerate(ms):  # an older version that names its newer one
-        j = ids.get(_s(m.get("nextVersionId")))
+        j = ids.get(memrec.short(m.get("nextVersionId")))
         if j is not None and j != i:
             pred.setdefault(j, i)
     # versions that only name the chain's root: the next lower version of the same root
     vers: dict[int, int] = {}
     groups: dict[str, list[int]] = {}
     for i, m in enumerate(ms):
-        root, ver = _s(m.get("rootMemoryId")), m.get("version")
+        root, ver = memrec.short(m.get("rootMemoryId")), m.get("version")
         if not isinstance(ver, int) or isinstance(ver, bool):
             ver = None if root else 1  # the root itself is version 1 when it says nothing
-        if (sid := _s(m.get("id"))) and ver is not None:
+        if (sid := memrec.short(m.get("id"))) and ver is not None:
             vers[i] = ver
             groups.setdefault(root or sid, []).append(i)
     ordered = {r: sorted((vers[j], j) for j in g) for r, g in groups.items()}  # once per root
     for i, m in enumerate(ms):
-        root = _s(m.get("rootMemoryId"))
+        root = memrec.short(m.get("rootMemoryId"))
         if i not in pred and root and i in vers:
             k = bisect.bisect_left(ordered[root], (vers[i], -1)) - 1  # last lower (version, index)
             if k >= 0:
@@ -331,7 +320,7 @@ def _memories(raw: Items, rep: memrec.Report) -> Items:
         d = _memory(m, rep)
         if isinstance(d, dict):
             if i in pred:
-                d["supersedes"] = _s(ms[pred[i]].get("id"))
+                d["supersedes"] = memrec.short(ms[pred[i]].get("id"))
             if i in succ or m.get("isLatest") is False:
                 d["status"] = "past"
                 d["valid_to"] = _first(_created(ms[succ[i]]) if i in succ else None, _updated(m))
@@ -413,7 +402,7 @@ def _jsonl(p: Path, rep: memrec.Report, budget: int) -> Items:
                 rep.blank += 1
                 continue
             try:
-                obj = json.loads(raw.decode("utf-8"), parse_constant=_no_constant)
+                obj = memrec.decode_json(raw)
             except UnicodeDecodeError:
                 out.append((n, "not utf-8"))
             except ValueError, RecursionError:
@@ -453,8 +442,8 @@ def _node(node: dict[str, Any]) -> tuple[str, dict[str, Any]]:
     """A graph node: its kind ("memory", "document" or "") and its fields, from the node and
     from `node["data"]` (the node wins)."""
     own = {k: v for k, v in node.items() if k not in ("data", "type")}
-    flat = {**_dict(node.get("data")), **own}
-    kind = _s(node.get("type")).lower()
+    flat = {**memrec.as_dict(node.get("data")), **own}
+    kind = memrec.short(node.get("type")).lower()
     if kind not in ("memory", "document"):
         kind = (
             "memory"
@@ -475,7 +464,7 @@ def _page(p: Path, rep: memrec.Report) -> tuple[str, list[Items]]:
         which = _NAMES.index(p.stem.lower()) if p.stem.lower() in _NAMES else 1
         return "dump", [items if i == which else [] for i in range(3)]
     try:
-        obj = json.loads(p.read_bytes().decode("utf-8-sig"), parse_constant=_no_constant)
+        obj = json.loads(p.read_bytes().decode("utf-8-sig"), parse_constant=memrec.no_constant)
     except UnicodeDecodeError:
         return "", [[(1, "not utf-8")], [], []]
     except ValueError, RecursionError:

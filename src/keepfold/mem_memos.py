@@ -63,16 +63,8 @@ _DROP = frozenset(
 )
 
 
-def _no_constant(name: str) -> Any:
-    raise ValueError(name)
-
-
-def _s(x: Any) -> str:
-    return x.strip() if isinstance(x, str) else ""
-
-
 def _heavy(x: Any) -> bool:
-    low = _s(x).lower().replace(" ", "")
+    low = memrec.stripped(x).lower().replace(" ", "")
     return any(h in low for h in _HEAVY)
 
 
@@ -81,7 +73,13 @@ def _prov(meta: dict[str, Any]) -> str:
     bits = []
     for s in src[:5] if isinstance(src, list) else ():
         if isinstance(s, dict):
-            bits.append(" ".join(b for b in (_s(s.get("type")), _s(s.get("doc_path"))) if b))
+            bits.append(
+                " ".join(
+                    b
+                    for b in (memrec.stripped(s.get("type")), memrec.stripped(s.get("doc_path")))
+                    if b
+                )
+            )
     bits = [b for b in bits if b]
     return ("memos sources: " + "; ".join(bits))[:1000] if bits else ""
 
@@ -99,10 +97,12 @@ def _unit(
             name = k.strip().lower() if isinstance(k, str) else ""
             if name in memrec.FORBIDDEN and name != "id":
                 rep.forbidden[name] += 1
-    nid = _s(node.get("id")) or (str(node["id"]) if isinstance(node.get("id"), int) else "")
-    mtype = _s(meta.get("memory_type") or node.get("memory_type"))
+    nid = memrec.stripped(node.get("id")) or (
+        str(node["id"]) if isinstance(node.get("id"), int) else ""
+    )
+    mtype = memrec.stripped(meta.get("memory_type") or node.get("memory_type"))
     low = mtype.lower()
-    status = _s(meta.get("status")).lower()
+    status = memrec.stripped(meta.get("status")).lower()
     if _heavy(mtype) or _heavy(meta.get("type")):
         return [(pos, "parametric or activation memory")]
     if low in _TRANSIENT:
@@ -116,9 +116,9 @@ def _unit(
         hint = "profile"
     elif low == "preferencememory":
         hint = "preference"
-        if _s(meta.get("preference_type")).lower() == "implicit":
+        if memrec.stripped(meta.get("preference_type")).lower() == "implicit":
             rstatus, inf = "held", True
-    elif low in _PAGES or _s(meta.get("type")).lower() in ("summary", "topic"):
+    elif low in _PAGES or memrec.stripped(meta.get("type")).lower() in ("summary", "topic"):
         kind, hint = "page", "summary"
     elif low == "skillmemory":
         kind, hint, rstatus = "playbook", "procedure", "held"
@@ -138,7 +138,7 @@ def _unit(
     scope = {
         k: v
         for k, f in (("user", "user_id"), ("session", "session_id"), ("namespace", "mem_cube_id"))
-        if (v := _s(meta.get(f)))
+        if (v := memrec.stripped(meta.get(f)))
     }
     base: dict[str, Any] = {
         "kind": kind,
@@ -147,7 +147,7 @@ def _unit(
         "tags": tags,
         "kind_hint": hint,
         "origin": "ai",
-        "title": _s(meta.get("key")),
+        "title": memrec.stripped(meta.get("key")),
         "tier_hint": tier,
     }
     out: list[tuple[int, Any]] = []
@@ -160,7 +160,7 @@ def _unit(
         nxt = hist[i + 1].get("created_at") if i + 1 < len(hist) else meta.get("updated_at")
         rec = dict(
             base,
-            source_id=f"{nid}@v{_s(h.get('version')) or i + 1}",
+            source_id=f"{nid}@v{memrec.stripped(h.get('version')) or i + 1}",
             text=h["memory"],
             status="past",
             kind="claim" if kind == "page" else kind,
@@ -172,15 +172,15 @@ def _unit(
             out.append((pos, rec))
     text = node.get("memory") if isinstance(node.get("memory"), str) else ""
     if low == "preferencememory" and not text.strip():
-        text = _s(meta.get("preference"))
+        text = memrec.stripped(meta.get("preference"))
     rec = dict(base, source_id=nid, text=text, status=rstatus, inference=inf, note=_prov(meta))
     if memrec._time(meta.get("created_at")) is not None:
         rec["source_time"], rec["time_source"] = meta["created_at"], "created"
     if nid in links:
         rec["links"] = links[nid]
     extra: dict[str, Any] = {}
-    if _s(meta.get("visibility")):
-        extra["visibility"] = _s(meta["visibility"])
+    if memrec.stripped(meta.get("visibility")):
+        extra["visibility"] = memrec.stripped(meta["visibility"])
     if isinstance(meta.get("updated_at"), str):
         extra["updated_at"] = meta["updated_at"]
     for k, v in meta.items():
@@ -213,13 +213,17 @@ def _graph(obj: Any, base: int, rep: memrec.Report) -> list[tuple[int, Any]]:
         items = [(base, "parametric or activation memory") for k in obj if _heavy(k)]
     if nodes is None:
         return items or [(base, "unknown shape")]
-    ids = {_s(n.get("id")) for n in nodes if isinstance(n, dict)} - {""}
+    ids = {memrec.stripped(n.get("id")) for n in nodes if isinstance(n, dict)} - {""}
     links: dict[str, list[dict[str, str]]] = {}
     merged: set[str] = set()
     for e in edges:
         if not isinstance(e, dict):
             continue
-        a, b, t = _s(e.get("source")), _s(e.get("target")), _s(e.get("type")).upper()
+        a, b, t = (
+            memrec.stripped(e.get("source")),
+            memrec.stripped(e.get("target")),
+            memrec.stripped(e.get("type")).upper(),
+        )
         if a in ids and b in ids and a != b:
             if t == "MERGED_TO":
                 merged.add(a)
@@ -262,7 +266,8 @@ def _scan(path: str | Path, rep: memrec.Report) -> list[tuple[int, Any]]:
             continue
         try:
             obj = json.loads(
-                data.removeprefix(b"\xef\xbb\xbf").decode("utf-8"), parse_constant=_no_constant
+                data.removeprefix(b"\xef\xbb\xbf").decode("utf-8"),
+                parse_constant=memrec.no_constant,
             )
         except UnicodeDecodeError:
             items.append((len(items) + 1, "not utf-8"))

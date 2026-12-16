@@ -19,7 +19,6 @@ network, no lock, no thread. Never raises on content; a bad unit is skipped and 
 
 from __future__ import annotations
 
-import json
 import zipfile
 import zlib
 from collections.abc import Callable, Iterator
@@ -65,25 +64,8 @@ _HINT = {
 Opener = Callable[[str], IO[bytes] | None]
 
 
-def _no_constant(name: str) -> Any:
-    raise ValueError(name)  # NaN and Infinity are not JSON
-
-
-def _s(x: Any) -> str:
-    if isinstance(x, int) and not isinstance(x, bool):
-        return str(x)
-    return x.strip() if isinstance(x, str) else ""
-
-
 def _strs(x: Any) -> list[str]:
-    return [t for i in x if (t := _s(i))] if isinstance(x, list) else []
-
-
-def _count_forbidden(o: dict[Any, Any], rep: memrec.Report, *, skip_id: bool = False) -> None:
-    for k in o:
-        name = k.strip().lower() if isinstance(k, str) else ""
-        if name in memrec.FORBIDDEN and not (skip_id and name == "id"):
-            rep.forbidden[name] += 1
+    return [t for i in x if (t := memrec.scalar(i))] if isinstance(x, list) else []
 
 
 def _scalars(src: Any, prefix: str, out: dict[str, Any], rep: memrec.Report) -> None:
@@ -111,10 +93,10 @@ def _when(d: dict[str, Any], key: str, val: Any, world: bool = False) -> None:
 
 def _header(o: dict[str, Any], rep: memrec.Report, *, default_origin: str = "ai") -> dict[str, Any]:
     """The fields every typed record shares (the COGX header), as an interchange dict."""
-    _count_forbidden(o, rep)
+    memrec.count_forbidden(o, rep)
     d: dict[str, Any] = {
         "source_tool": TOOL,
-        "source_id": _s(o.get("external_id")),
+        "source_id": memrec.scalar(o.get("external_id")),
         "origin": default_origin,
     }
     if isinstance(o.get("version"), int) and not isinstance(o.get("version"), bool):
@@ -124,9 +106,9 @@ def _header(o: dict[str, Any], rep: memrec.Report, *, default_origin: str = "ai"
     d["scope"] = {
         k: v
         for k, v in (
-            ("user", _s(sc.get("user_id"))),
-            ("agent", _s(sc.get("agent_id"))),
-            ("session", _s(sc.get("session_id")) or _s(sc.get("run_id"))),
+            ("user", memrec.scalar(sc.get("user_id"))),
+            ("agent", memrec.scalar(sc.get("agent_id"))),
+            ("session", memrec.scalar(sc.get("session_id")) or memrec.scalar(sc.get("run_id"))),
         )
         if v
     }
@@ -137,7 +119,7 @@ def _header(o: dict[str, Any], rep: memrec.Report, *, default_origin: str = "ai"
     _when(d, "valid_from", first, world=True)
     if last not in (None, ""):
         d["valid_to"] = last
-    by = _s(o.get("invalidated_by"))
+    by = memrec.scalar(o.get("invalidated_by"))
     conf = o.get("confidence")
     contradicted = isinstance(conf, dict) and conf.get("outcome") == "contradicted"
     # shortcut: any validity end counts as past, even a future one; revisit on a real export
@@ -154,14 +136,14 @@ def _header(o: dict[str, Any], rep: memrec.Report, *, default_origin: str = "ai"
         d["inference"] = True
     if o.get("ai_involvement") == "none":
         d["origin"] = "human"
-    kind = _s(o.get("semantic_kind"))
+    kind = memrec.scalar(o.get("semantic_kind"))
     d["kind_hint"] = _HINT.get(kind, "other")
     extra: dict[str, Any] = {}
-    if _s(o.get("external_system")) not in ("", "unknown"):
-        extra["external_system"] = _s(o.get("external_system"))
+    if memrec.scalar(o.get("external_system")) not in ("", "unknown"):
+        extra["external_system"] = memrec.scalar(o.get("external_system"))
     og = o.get("origin")
-    if isinstance(og, dict) and _s(og.get("system")):
-        extra["origin"] = f"{_s(og.get('system'))}:{_s(og.get('id'))}"
+    if isinstance(og, dict) and memrec.scalar(og.get("system")):
+        extra["origin"] = f"{memrec.scalar(og.get('system'))}:{memrec.scalar(og.get('id'))}"
     _scalars(o.get("metadata"), "meta", extra, rep)
     d["extra"] = extra
     return d
@@ -178,9 +160,9 @@ def _document(o: dict[str, Any], names: dict[str, str], rep: memrec.Report) -> A
     d = _header(o, rep, default_origin="unknown")
     if not isinstance(o.get("content"), str):
         return "no content"
-    d.update(kind="page", text=o["content"], title=_s(o.get("title")))
-    if _s(o.get("mime_type")):
-        d["extra"]["mime_type"] = _s(o.get("mime_type"))
+    d.update(kind="page", text=o["content"], title=memrec.scalar(o.get("title")))
+    if memrec.scalar(o.get("mime_type")):
+        d["extra"]["mime_type"] = memrec.scalar(o.get("mime_type"))
     return [_finish(d, [])]
 
 
@@ -191,19 +173,19 @@ def _episode(o: dict[str, Any], names: dict[str, str], rep: memrec.Report) -> An
         for t in (o["turns"] if isinstance(o.get("turns"), list) else [])
         if isinstance(t, dict)
     ]
-    d.update(kind="chat", title=_s(o.get("title")), turns=turns)
+    d.update(kind="chat", title=memrec.scalar(o.get("title")), turns=turns)
     return [_finish(d, [])]
 
 
 def _entity(o: dict[str, Any], names: dict[str, str], rep: memrec.Report) -> Any:
     d = _header(o, rep)
-    name, eid = _s(o.get("name")), _s(o.get("external_id"))
+    name, eid = memrec.scalar(o.get("name")), memrec.scalar(o.get("external_id"))
     if eid and name and len(names) < MAX_NAMES:
         names[eid] = name[:200]
     desc = o.get("description")
     if not isinstance(desc, str) or not desc.strip():
         return "no description"
-    etype = _s(o.get("entity_type"))
+    etype = memrec.scalar(o.get("entity_type"))
     d.update(
         kind="person" if etype.lower() in _PERSON else "page",
         title=name,
@@ -218,7 +200,11 @@ def _entity(o: dict[str, Any], names: dict[str, str], rep: memrec.Report) -> Any
 
 def _fact(o: dict[str, Any], names: dict[str, str], rep: memrec.Report) -> Any:
     d = _header(o, rep)
-    a, p, b = _s(o.get("subject_ref")), _s(o.get("predicate")), _s(o.get("object_ref"))
+    a, p, b = (
+        memrec.scalar(o.get("subject_ref")),
+        memrec.scalar(o.get("predicate")),
+        memrec.scalar(o.get("object_ref")),
+    )
     text = (
         o.get("fact_text")
         if isinstance(o.get("fact_text"), str) and o["fact_text"].strip()
@@ -228,7 +214,10 @@ def _fact(o: dict[str, Any], names: dict[str, str], rep: memrec.Report) -> Any:
     )
     if not text:
         return "no text"
-    d.update(kind="playbook" if _s(o.get("semantic_kind")) == "procedure" else "claim", text=text)
+    d.update(
+        kind="playbook" if memrec.scalar(o.get("semantic_kind")) == "procedure" else "claim",
+        text=text,
+    )
     out = [_finish(d, [])]
     if a and b and p:  # the edge itself, for a writer that keeps relations
         out.append(
@@ -239,7 +228,7 @@ def _fact(o: dict[str, Any], names: dict[str, str], rep: memrec.Report) -> Any:
                 "text": f"{names.get(a, a)} {p} {names.get(b, b)}",
                 "origin": "ai",
                 "links": [{"id": b, "rel": p}],
-                "extra": {"fact": _s(o.get("external_id"))},
+                "extra": {"fact": memrec.scalar(o.get("external_id"))},
             }
         )
     return out
@@ -249,7 +238,7 @@ def _memory(o: dict[str, Any], names: dict[str, str], rep: memrec.Report) -> Any
     d = _header(o, rep)
     cats = _strs(o.get("categories"))
     d.update(
-        kind="playbook" if _s(o.get("semantic_kind")) == "procedure" else "claim",
+        kind="playbook" if memrec.scalar(o.get("semantic_kind")) == "procedure" else "claim",
         text=o["content"] if isinstance(o.get("content"), str) else "",
     )
     if cats:
@@ -259,7 +248,7 @@ def _memory(o: dict[str, Any], names: dict[str, str], rep: memrec.Report) -> Any
 
 def _block(o: dict[str, Any], names: dict[str, str], rep: memrec.Report) -> Any:
     d = _header(o, rep)
-    label = _s(o.get("label"))
+    label = memrec.scalar(o.get("label"))
     d.update(
         kind="page",
         title=label,
@@ -277,8 +266,8 @@ def _raw(o: dict[str, Any], names: dict[str, str], rep: memrec.Report) -> Any:
         if o.get("kind") == "raw_node" and isinstance(o.get("properties"), dict)
         else o
     )
-    _count_forbidden(props, rep, skip_id=True)
-    typ, nid = _s(props.get("type")), _s(props.get("id"))
+    memrec.count_forbidden(props, rep, skip_id=True)
+    typ, nid = memrec.scalar(props.get("type")), memrec.scalar(props.get("id"))
     if typ == "DocumentChunk":
         return "chunk dropped"
     if typ not in ("Entity", "Triplet"):
@@ -296,13 +285,13 @@ def _raw(o: dict[str, Any], names: dict[str, str], rep: memrec.Report) -> Any:
     if typ == "Triplet":
         d.update(kind="claim", text=props.get("text") if isinstance(props.get("text"), str) else "")
         return [_finish(d, [])]
-    name, desc = _s(props.get("name")), props.get("description")
+    name, desc = memrec.scalar(props.get("name")), props.get("description")
     if nid and name and len(names) < MAX_NAMES:
         names[nid] = name[:200]
     if not isinstance(desc, str) or not desc.strip():
         return "no description"
     isa = props.get("is_a")
-    etype = _s(isa.get("name") if isinstance(isa, dict) else isa)
+    etype = memrec.scalar(isa.get("name") if isinstance(isa, dict) else isa)
     d.update(
         kind="person" if etype.lower() in _PERSON else "page",
         title=name,
@@ -332,11 +321,7 @@ def _manifest_info(op: Opener) -> dict[str, Any]:
     try:
         with fh:
             raw = fh.read(memrec.MAX_MANIFEST + 1)
-        obj = (
-            json.loads(raw.decode("utf-8"), parse_constant=_no_constant)
-            if len(raw) <= memrec.MAX_MANIFEST
-            else None
-        )
+        obj = memrec.decode_json(raw) if len(raw) <= memrec.MAX_MANIFEST else None
     except (
         OSError,
         ValueError,
@@ -351,7 +336,7 @@ def _manifest_info(op: Opener) -> dict[str, Any]:
         return {}
     exp = obj.get("exported_at")
     return {
-        "version": _s(obj.get("cogx_version")),
+        "version": memrec.scalar(obj.get("cogx_version")),
         "exported_at": memrec._time(exp) if isinstance(exp, str | int | float) else None,
     }
 
@@ -392,7 +377,7 @@ def _walk(
                         continue
                     pos += 1
                     try:
-                        o = json.loads(raw.decode("utf-8"), parse_constant=_no_constant)
+                        o = memrec.decode_json(raw)
                     except UnicodeDecodeError:
                         yield pos, f"{fname}: not utf-8"
                         continue
@@ -482,7 +467,7 @@ def manifest(path: str | Path) -> dict[str, Any]:
         counts[rec.kind] = counts.get(rec.kind, 0) + 1
     return memrec.Manifest(
         source_tool=TOOL,
-        tool_version=_s(info.get("version")),
+        tool_version=memrec.scalar(info.get("version")),
         exported_at=info.get("exported_at"),
         adapter_version=ADAPTER_VERSION,
         counts=counts,

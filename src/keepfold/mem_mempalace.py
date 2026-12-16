@@ -100,12 +100,6 @@ _NEED = {
 # ---- small readers: each takes anything and never raises ----
 
 
-def _s(x: Any, cap: int = memrec.MAX_FIELD) -> str:
-    if isinstance(x, int) and not isinstance(x, bool):
-        x = str(x)
-    return x.strip()[:cap] if isinstance(x, str) else ""
-
-
 def _raw(x: Any) -> str:
     """A string cell as is (an int as its digits); anything else is empty."""
     if isinstance(x, int) and not isinstance(x, bool):
@@ -116,14 +110,6 @@ def _raw(x: Any) -> str:
 def _cell(x: Any) -> str | int | float | None:
     """A SQLite cell that is text or a number; bytes and the rest count as missing."""
     return x if isinstance(x, str | int | float) else None
-
-
-def _dict(x: Any) -> dict[str, Any]:
-    return x if isinstance(x, dict) else {}
-
-
-def _no_constant(name: str) -> Any:
-    raise ValueError(name)  # NaN and Infinity are not JSON
 
 
 def _key(x: Any) -> str | None:
@@ -169,7 +155,7 @@ def _hash(wing: str, source_file: str) -> str:
 
 
 def _tags(*parts: Any) -> list[str]:
-    seen = dict.fromkeys(t for x in parts if (t := _s(x, 128).lower()))
+    seen = dict.fromkeys(t for x in parts if (t := memrec.short(x, 128).lower()))
     return list(seen)[: memrec.MAX_TAGS]
 
 
@@ -330,10 +316,10 @@ def _exact(con: sqlite3.Connection) -> tuple[list[Drawer], bool]:
     out: list[Drawer] = []
     for did, doc, mj in rows:
         try:
-            meta = json.loads(mj, parse_constant=_no_constant) if isinstance(mj, str) else {}
+            meta = json.loads(mj, parse_constant=memrec.no_constant) if isinstance(mj, str) else {}
         except ValueError, RecursionError:
             meta = {}
-        out.append((_raw(did), doc if isinstance(doc, str) else "", _dict(meta)))
+        out.append((_raw(did), doc if isinstance(doc, str) else "", memrec.as_dict(meta)))
     return out, cut
 
 
@@ -434,7 +420,7 @@ def _extra(meta: dict[str, Any], chunks: int = 0) -> dict[str, str]:
     out = {
         k: s
         for k in ("source_file", "source_mtime", "added_by", "filed_at")
-        if (s := _s(_num_str(meta.get(k)), memrec.MAX_EXTRA_VALUE))
+        if (s := memrec.short(_num_str(meta.get(k)), memrec.MAX_EXTRA_VALUE))
     }
     if chunks:
         out["chunks"] = str(chunks)
@@ -454,7 +440,7 @@ def _page(
     chunks: int = 0,
 ) -> dict[str, Any]:
     first = members[0]
-    hall = _s(first.get("hall"))
+    hall = memrec.short(first.get("hall"))
     d: dict[str, Any] = {
         "kind": "page",
         "source_tool": TOOL,
@@ -473,7 +459,7 @@ def _page(
     }
     if held:
         d["status"], d["inference"] = "held", True
-    if wing := _s(first.get("wing")):
+    if wing := memrec.short(first.get("wing")):
         d["scope"] = {"namespace": wing}
     return d
 
@@ -500,11 +486,11 @@ def _drawers(
             out.append((n, "empty"))
         else:
             seen.add(did)
-            wing_of[did] = _s(meta.get("wing"))
+            wing_of[did] = memrec.short(meta.get("wing"))
             sf, wing = _raw(meta.get("source_file")), _raw(meta.get("wing"))
             if _raw(meta.get("ingest_mode")).strip().lower() == "convos":
                 kind = "convo"
-            elif _s(meta.get("room")) == "diary":
+            elif memrec.short(meta.get("room")) == "diary":
                 kind = "diary"
             elif meta.get("line_start") is not None:
                 kind = "note" if sf.strip().lower().endswith(NOTE_EXT) else "project"
@@ -527,7 +513,7 @@ def _drawers(
                 groups.setdefault(g, []).append((key, len(groups.get(g, [])), text, meta))
             else:
                 sid = sid_of[did] = "mempalace-" + did
-                room = _s(meta.get("room"))
+                room = memrec.short(meta.get("room"))
                 if kind == "diary":
                     filed = meta.get("filed_at")
                     when = (
@@ -641,16 +627,18 @@ def _supersede(groups: dict[str, list[int]], out: Items) -> None:
         if len(members) < 2:
             continue
         ends = sorted(
-            (k, i) for i in members if (k := _key(_dict(out[i][1]).get("valid_to"))) is not None
+            (k, i)
+            for i in members
+            if (k := _key(memrec.as_dict(out[i][1]).get("valid_to"))) is not None
         )
         keys = [k for k, _ in ends]
         for i in members:
-            d = _dict(out[i][1])
+            d = memrec.as_dict(out[i][1])
             start = _key(d.get("valid_from")) if d.get("time_source") == "world" else None
             at = bisect_right(keys, start) - 1 if start is not None else -1
             if at >= 0 and ends[at][1] == i:
                 at -= 1
-            if at >= 0 and (old := _dict(out[ends[at][1]][1]).get("source_id")):
+            if at >= 0 and (old := memrec.as_dict(out[ends[at][1]][1]).get("source_id")):
                 d["supersedes"] = old
 
 
@@ -694,7 +682,7 @@ def _triples(
             }
             if memrec._time(t[4]) is not None:
                 d["valid_from"], d["time_source"] = t[4], "world"
-            elif s := _s(t[7], memrec.MAX_EXTRA_VALUE):
+            elif s := memrec.short(t[7], memrec.MAX_EXTRA_VALUE):
                 d["extra"] = {"extracted_at": s}
             if _when(t[5]) is not None:
                 d["status"], d["valid_to"] = "past", t[5]

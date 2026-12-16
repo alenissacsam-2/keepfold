@@ -50,16 +50,6 @@ _OWN = ("persona", "guardrail", "rules")
 Items = list[tuple[int, dict[str, Any] | str]]
 
 
-def _no_constant(name: str) -> Any:
-    raise ValueError(name)  # NaN and Infinity are not JSON
-
-
-def _s(x: Any) -> str:
-    if isinstance(x, int) and not isinstance(x, bool):
-        return str(x)
-    return x.strip() if isinstance(x, str) else ""
-
-
 def _count(obj: Any, rep: memrec.Report, *, skip_id: bool = True) -> None:
     for k in obj if isinstance(obj, dict) else ():
         name = k.strip().lower() if isinstance(k, str) else ""
@@ -99,7 +89,7 @@ def _block(
     base = dict(
         base, source_id=sid, category=label, origin="ai", **({"extra": extra} if extra else {})
     )
-    note = _s(desc)
+    note = memrec.scalar(desc)
     if note:
         base["note"] = note
     kind = _kind(label)
@@ -158,7 +148,7 @@ def _chat(
         if not isinstance(m, dict):
             continue
         _count(m, rep)
-        role = _s(m.get("role")).lower()
+        role = memrec.scalar(m.get("role")).lower()
         text = _content(m.get("content"))
         if role in ("user", "assistant") and text.strip() and not m.get("group_id"):
             t = {"role": role, "text": text}
@@ -172,7 +162,7 @@ def _chat(
         "scope": scope,
         "turns": turns,
         "origin": "human",
-        "title": _s(agent.get("name")),
+        "title": memrec.scalar(agent.get("name")),
     }
     if turns and "time" in turns[0] and memrec._time(turns[0]["time"]) is not None:
         rec["source_time"], rec["time_source"] = turns[0]["time"], "created"
@@ -192,7 +182,7 @@ def _scan_af(obj: Any, rep: memrec.Report) -> tuple[Items, str | None]:
         if isinstance(obj.get("blocks"), list)
         else []
     )
-    by_id = {i: b for b in top if (i := _s(b.get("id")))}
+    by_id = {i: b for b in top if (i := memrec.scalar(b.get("id")))}
     items: Items = []
     seen: set[str] = set()
     pos = 0
@@ -201,7 +191,7 @@ def _scan_af(obj: Any, rep: memrec.Report) -> tuple[Items, str | None]:
         nonlocal pos
         pos += 1
         _count(b, rep)
-        bid = _s(b.get("id"))
+        bid = memrec.scalar(b.get("id"))
         if bid and bid in seen:
             return
         if bid:
@@ -215,9 +205,9 @@ def _scan_af(obj: Any, rep: memrec.Report) -> tuple[Items, str | None]:
         if memrec._time(b.get("created_at")) is not None:
             base["source_time"], base["time_source"] = b["created_at"], "created"
         _block(
-            _s(b.get("label")),
+            memrec.scalar(b.get("label")),
             b.get("value"),
-            bid or _s(b.get("label")),
+            bid or memrec.scalar(b.get("label")),
             base,
             pos,
             items,
@@ -232,7 +222,7 @@ def _scan_af(obj: Any, rep: memrec.Report) -> tuple[Items, str | None]:
             items.append((pos, "not an object"))
             continue
         _count(a, rep)
-        aid = _s(a.get("id")) or f"agent{n}"
+        aid = memrec.scalar(a.get("id")) or f"agent{n}"
         scope = {"agent": aid[: memrec.MAX_FIELD]}
         own = (
             [b for b in a.get("memory_blocks", []) if isinstance(b, dict)]
@@ -240,14 +230,14 @@ def _scan_af(obj: Any, rep: memrec.Report) -> tuple[Items, str | None]:
             else []
         )
         ids = a.get("block_ids") if isinstance(a.get("block_ids"), list) else []
-        refs = [by_id[i] for i in (_s(x) for x in ids) if i in by_id]
+        refs = [by_id[i] for i in (memrec.scalar(x) for x in ids) if i in by_id]
         for b in own + refs:
             emit(b, scope)
         pos += 1
         if (c := _chat(a, aid, scope, pos, rep)) is not None:
             items.append(c)
     for b in top:
-        if _s(b.get("id")) not in seen or not _s(b.get("id")):
+        if memrec.scalar(b.get("id")) not in seen or not memrec.scalar(b.get("id")):
             emit(b, {})
     return items, exported
 
@@ -363,7 +353,7 @@ def _scan(path: str | Path, rep: memrec.Report) -> tuple[Items, str, str | None]
     try:
         obj = json.loads(
             p.read_bytes().removeprefix(b"\xef\xbb\xbf").decode("utf-8"),
-            parse_constant=_no_constant,
+            parse_constant=memrec.no_constant,
         )
     except UnicodeDecodeError:
         return [(1, "not utf-8")], "af", None

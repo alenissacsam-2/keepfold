@@ -30,7 +30,6 @@ read. Pure: no vault, no network, no lock, no thread. Never raises on content.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -42,14 +41,6 @@ ADAPTER_VERSION = "1"
 _TEXT_KEYS = ("content", "text", "memory")
 _EPISODE = ("observation", "thoughts", "action", "result")
 _TRIPLE = ("subject", "predicate", "object")
-
-
-def _no_constant(name: str) -> Any:
-    raise ValueError(name)  # NaN and Infinity are not JSON
-
-
-def _s(x: Any) -> str:
-    return x.strip() if isinstance(x, str) else ""
 
 
 def _forbidden(obj: dict[Any, Any], rep: memrec.Report) -> None:
@@ -72,7 +63,7 @@ def _parts(value: dict[str, Any]) -> tuple[list[tuple[str, dict[str, Any]]], dic
     used: set[str] = set()
     if "profile" in kind.lower():
         for k, v in body.items():
-            if _s(v):
+            if memrec.stripped(v):
                 parts.append(
                     (
                         f"#{k}"[:64],
@@ -80,11 +71,11 @@ def _parts(value: dict[str, Any]) -> tuple[list[tuple[str, dict[str, Any]]], dic
                     )
                 )
                 used.add(k)
-    elif all(_s(body.get(k)) for k in _TRIPLE):
+    elif all(memrec.stripped(body.get(k)) for k in _TRIPLE):
         used.update(_TRIPLE)
         parts.append(("", {"kind": "claim", "text": " ".join(body[k].strip() for k in _TRIPLE)}))
-    elif _s(body.get("observation")):
-        lines = [f"{k}: {body[k].strip()}" for k in _EPISODE if _s(body.get(k))]
+    elif memrec.stripped(body.get("observation")):
+        lines = [f"{k}: {body[k].strip()}" for k in _EPISODE if memrec.stripped(body.get(k))]
         used.update(_EPISODE)
         parts.append(
             (
@@ -97,7 +88,7 @@ def _parts(value: dict[str, Any]) -> tuple[list[tuple[str, dict[str, Any]]], dic
                 },
             )
         )
-    elif key := next((k for k in _TEXT_KEYS if _s(body.get(k))), None):
+    elif key := next((k for k in _TEXT_KEYS if memrec.stripped(body.get(k))), None):
         used.add(key)
         parts.append(("", {"kind": "claim", "text": body[key].strip()}))
     else:
@@ -139,10 +130,18 @@ def _item(obj: dict[str, Any], n: int, rep: memrec.Report) -> list[tuple[int, An
         return [(n, "no value")]
     _forbidden(value, rep)
     ns = obj.get("namespace")
-    segs = [_s(x) for x in ns] if isinstance(ns, list) else [_s(ns)] if _s(ns) else []
+    segs = (
+        [memrec.stripped(x) for x in ns]
+        if isinstance(ns, list)
+        else [memrec.stripped(ns)]
+        if memrec.stripped(ns)
+        else []
+    )
     segs = [x for x in segs if x]
     prefix = ".".join(segs)
-    key = _s(obj.get("key")) or (str(obj["key"]) if type(obj.get("key")) is int else "")
+    key = memrec.stripped(obj.get("key")) or (
+        str(obj["key"]) if type(obj.get("key")) is int else ""
+    )
     base: dict[str, Any] = {
         "source_tool": TOOL,
         "origin": "ai",
@@ -191,7 +190,7 @@ def _items(path: str | Path, rep: memrec.Report) -> Iterator[tuple[int, Any] | N
                 yield None
                 continue
             try:
-                obj = json.loads(raw.decode("utf-8"), parse_constant=_no_constant)
+                obj = memrec.decode_json(raw)
             except UnicodeDecodeError:
                 yield n, "not utf-8"
                 continue
