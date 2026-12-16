@@ -145,16 +145,27 @@ def picked(text: str, got, items: list[str], prev: str) -> str | None:
     and no pick the only item of a one-item list; None otherwise. `got`: `text`'s date phrase."""
     m = _PICK.search(text)
     if m and m[0].lower().startswith("the other"):
-        named = [i for i in items if i.split(" (")[0].casefold() in prev.casefold()]
-        return (
-            next(i for i in items if i not in named)
-            if len(items) == 2 and len(named) == 1
-            else None
-        )
+        return _other_item(items, prev)
     if m:
-        w = (m[1] or m[2] or "").lower()
-        n = _ORDS[w] if w else int(m[3] or m[4])
-        return items[n - 1 if n > 0 else n] if items and -1 <= n <= len(items) and n else None
+        return _numbered_item(m, items)
+    return _only_item(text, got, items)
+
+
+def _other_item(items: list[str], prev: str) -> str | None:
+    """ "The other one" of two items: the one `prev` did not name."""
+    named = [i for i in items if i.split(" (")[0].casefold() in prev.casefold()]
+    return next(i for i in items if i not in named) if len(items) == 2 and len(named) == 1 else None
+
+
+def _numbered_item(m: re.Match, items: list[str]) -> str | None:
+    """The item an ordinal, "number 2" or "#2" of match `m` names (-1: the last one)."""
+    w = (m[1] or m[2] or "").lower()
+    n = _ORDS[w] if w else int(m[3] or m[4])
+    return items[n - 1 if n > 0 else n] if items and -1 <= n <= len(items) and n else None
+
+
+def _only_item(text: str, got, items: list[str]) -> str | None:
+    """With a pronoun pointing back and no pick, the only item of a one-item list."""
     own = text[: got[2][0]] + " " + text[got[2][1] :] if got else text
     own = _THIS_YEAR.sub(" ", _RELATIVE_THAT.sub(" ", own))
     if len(items) == 1 and _POINTS_BACK & set(re.findall(r"[\w']+", own.lower())):
