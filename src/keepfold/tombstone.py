@@ -457,6 +457,7 @@ class Tombstone:
         return bool(self.entries and self.keys)
 
     def has(self, prefix: str, d: bytes) -> bool:
+        """Does the ledger hold an entry of kind `prefix` for the digest `d`, under any key?"""
         return any(f"{prefix}:{_mac(k, d)}" in self.entries for k in self.keys)
 
     def _warm(self, ws: set[str]) -> bool:
@@ -590,21 +591,26 @@ class Tombstone:
         return self.has("l", _line(text))
 
     def sha(self, sha: str) -> bool:
+        """Is this imported page's header sha forgotten (the same item again is skipped)?"""
         return self.has("s", _d(sha))
 
     def chat(self, source: str, cid: str) -> bool:
+        """Is this chat (`<source>:<id>`) forgotten?"""
         return self.has("c", _d(f"{source}:{cid}"))
 
     def host(self, host: str) -> bool:
+        """Is this host, or a domain above it, forgotten?"""
         parts = _bare_host(host or "").split(".")
         return any(
             self.has("h", _d(".".join(parts[i:]))) for i in range(len(parts)) if parts[i:] != [""]
         )
 
     def page(self, rel: str) -> bool:
+        """Is the page at this vault path forgotten whole?"""
         return self.has("p", _d(rel))
 
     def claim(self, page: str, cid: str) -> bool:
+        """Is this claim line (`<page>^<id>`) forgotten?"""
         return self.has("k", _d(f"{page}^{cid}"))
 
 
@@ -809,6 +815,7 @@ _VAULT_ID = re.compile(r"[0-9A-Z]{26}")
 
 
 def mirror_file(vault_id: str) -> Path | None:
+    """This device's record file of the ledger of vault `vault_id`; None for a malformed id."""
     return (
         Path.home() / ".keepfold" / MIRROR / f"{vault_id}.jsonl"
         if _VAULT_ID.fullmatch(vault_id or "")
@@ -879,22 +886,27 @@ def phrases(own: Iterable[str], chat: Iterable[str]) -> set[tuple[str, bytes]]:
 
 
 def lines(texts: Iterable[str]) -> set[tuple[str, bytes]]:
+    """The `l` entries for whole lines (a forgotten page's month-page lines)."""
     return {("l", _line(t)) for t in texts if words(t)}
 
 
 def chat_entry(source: str, cid: str) -> tuple[str, bytes]:
+    """The `c` entry for a chat."""
     return "c", _d(f"{source}:{cid}")
 
 
 def host_entries(hosts: Iterable[str]) -> set[tuple[str, bytes]]:
+    """The `h` entries for hosts (a domain covers its subdomains)."""
     return {("h", _d(_bare_host(h))) for h in hosts if h}
 
 
 def sha_entry(sha: str) -> tuple[str, bytes]:
+    """The `s` entry for an imported page's header sha."""
     return "s", _d(sha)
 
 
 def page_entry(rel: str) -> tuple[str, bytes]:
+    """The `p` entry for a page that went whole (its vault path)."""
     return "p", _d(rel)
 
 
@@ -904,4 +916,5 @@ def id_entry(pid: str) -> tuple[str, bytes]:
 
 
 def claim_entry(page: str, cid: str) -> tuple[str, bytes]:
+    """The `k` entry for a claim line."""
     return "k", _d(f"{page}^{cid}")

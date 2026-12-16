@@ -154,9 +154,12 @@ class Fold:
                 self.undone.add((it["of"], it["page"]))
 
     def live(self, e: dict) -> bool:
+        """The event is no void and nobody voided it."""
         return e.get("kind") != "void" and e.get("id") not in self.voided
 
     def item_in_effect(self, e: dict, it: dict) -> bool:
+        """The item of a `filed` or `linked` event still stands: not undone, and the page is as
+        the item left it."""
         page = it["page"]
         if (
             not self.live(e)
@@ -174,6 +177,7 @@ class Fold:
         return bool(set(it.get("add") or ()) & set(record.covers_of(note)))
 
     def live_items(self, e: dict) -> list[dict]:
+        """The items of event `e` that are in effect."""
         return [it for it in items(e) if self.item_in_effect(e, it)]
 
     def _rows(self) -> dict:
@@ -189,6 +193,7 @@ class Fold:
         return self._claim_rows
 
     def in_effect(self, e: dict) -> bool:
+        """The event is in effect (module docstring): not voided, not overridden by a hand edit."""
         if not self.live(e):
             return False
         if _payload(e).get("kind") in ITEM_KINDS and e.get("kind") == "log":
