@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import datetime as dt
 
+from keepfold.events import local_day
 from keepfold.render import plain
 from keepfold.vault import is_private, read_notes
 
@@ -13,6 +14,10 @@ from . import changes, claim_rows, limits
 
 __all__ = (
     "_spare_left",
+    "_playbook_card",
+    "_is_playbook",
+    "_first_call_day",
+    "_idle_playbooks",
     "crowded",
     "unused",
     "unhealthy",
@@ -20,18 +25,9 @@ __all__ = (
 
 
 def _spare_left(events, today: str) -> int:
-    """G7: how many crowded and unused cards this month still has: STALE_PER_MONTH minus the
-    clicks this month stamped with a SPARE_CARDS card (one per click, its session)."""
-    voided, said = changes._voided(events), set()
-    for e in events:
-        c = changes._payload(e).get("change") if e.get("kind") == "change" else None
-        if (
-            isinstance(c, dict)
-            and c.get("card") in limits.SPARE_CARDS
-            and e.get("id") not in voided
-            and str(e.get("day") or "")[:7] == today[:7]
-        ):
-            said.add(e.get("session"))
+    """How many crowded and unused cards this month still has: STALE_PER_MONTH minus the clicks
+    this month stamped with a SPARE_CARDS card (one per click, its session)."""
+    said = changes.clicked_sessions(events, today, limits.SPARE_CARDS)
     return max(0, limits.STALE_PER_MONTH - len(said))
 
 
@@ -63,86 +59,80 @@ def crowded(vault, rows: list[dict]) -> tuple[list[dict], int]:
     return out, len(primes)
 
 
+def _playbook_card(n, root, extra: dict) -> dict:
+    """The card fields every playbook card has: id, shown title and vault-relative path."""
+    return {
+        "id": n.id,
+        "title": plain(str(n.fields.get("title") or n.id), limits.SHOWN),
+        "path": n.path.relative_to(root).as_posix(),
+        **extra,
+    }
+
+
+def _is_playbook(n) -> bool:
+    tags = n.fields.get("tags")
+    return limits.PLAYBOOK_TAG in (tags if isinstance(tags, list) else [tags])
+
+
+def _first_call_day(calls: list[dict]) -> str | None:
+    """The Keepfold day of the oldest X-ray call, None when its stamp does not parse."""
+    try:
+        return local_day(dt.datetime.fromisoformat(str(calls[0].get("ts"))))
+    except TypeError, ValueError:
+        return None
+
+
+def _idle_playbooks(vault, since: str, skip: set, kept: set) -> list[dict]:
+    """The playbooks (none private, none in `skip`, none whose id's hash is in `kept`) whose file
+    is older than `since`, oldest first."""
+    out = []
+    for n in read_notes(vault, "note"):
+        if not _is_playbook(n) or is_private(n) or n.id in skip or changes.text_hash(n.id) in kept:
+            continue
+        changed = dt.date.fromtimestamp(n.path.stat().st_mtime).isoformat()
+        if changed < since:
+            out.append(_playbook_card(n, vault.root, {"changed": changed}))
+    out.sort(key=lambda x: (x["changed"], x["id"]))
+    return out
+
+
 def unused(vault, events, today: str) -> tuple[list[dict], int, str | None]:
-    """G7: (the playbooks (`note` pages tagged PLAYBOOK_TAG, none private or muted) that no
-    X-ray call served and whose file is over UNUSED_DAYS old, not kept (a `dismiss` change on
-    id `playbooks` holding the id's hash) in the last UNUSED_DAYS, oldest first, as {id, title,
-    path (vault-relative), changed}; the X-ray calls seen; the first one's day). Nothing while
-    the X-ray holds no call. R27b: a keepfold_find, keepfold_recall or keepfold_read that returned a
+    """(the playbooks (`note` pages tagged PLAYBOOK_TAG, none private or muted) that no X-ray
+    call served and whose file is over UNUSED_DAYS old, not kept (a `dismiss` change on id
+    `playbooks` holding the id's hash) in the last UNUSED_DAYS, oldest first, as {id, title, path
+    (vault-relative), changed}; the X-ray calls seen; the first one's day). Nothing while the
+    X-ray holds no call. A keepfold_find, keepfold_recall or keepfold_read that returned a
     playbook counts as serving it too, which only ever keeps a playbook off this list."""
-    from keepfold import xray
+    from keepfold import lesson_health, xray
 
     calls = xray.rows(vault)
     if not calls:
         return [], 0, None
     served = {i for r in calls for i in claim_rows._ids(r.get("served"))}
-    since = (dt.date.fromisoformat(today) - dt.timedelta(days=limits.UNUSED_DAYS)).isoformat()
-    voided, kept = changes._voided(events), set()
-    for e in events:
-        c = changes._payload(e).get("change") if e.get("kind") == "change" else None
-        if (
-            isinstance(c, dict)
-            and c.get("tool") == "dismiss"
-            and c.get("id") == "playbooks"
-            and e.get("id") not in voided
-            and str(e.get("day") or "") > since
-        ):
-            kept.add(c.get("hash"))
+    since = changes.days_before(today, limits.UNUSED_DAYS)
+    kept = changes.dismissed_hashes(events, "playbooks", since)
     mute = xray.settings(vault)["mute"]
-    from keepfold import lesson_health
-
-    sick = lesson_health.withheld(vault, events, today)  # R82 L4: its own card, `unhealthy`
-    out = []
-    for n in read_notes(vault, "note"):
-        tags = n.fields.get("tags")
-        if (
-            limits.PLAYBOOK_TAG not in (tags if isinstance(tags, list) else [tags])
-            or is_private(n)
-            or n.id in mute
-            or n.id in served
-            or n.id in sick
-            or changes.text_hash(n.id) in kept
-        ):
-            continue
-        changed = dt.date.fromtimestamp(n.path.stat().st_mtime).isoformat()
-        if changed < since:
-            out.append(
-                {
-                    "id": n.id,
-                    "title": plain(str(n.fields.get("title") or n.id), limits.SHOWN),
-                    "path": n.path.relative_to(vault.root).as_posix(),
-                    "changed": changed,
-                }
-            )
-    out.sort(key=lambda x: (x["changed"], x["id"]))
-    try:  # the oldest call's Keepfold day
-        from keepfold.events import local_day
-
-        first = local_day(dt.datetime.fromisoformat(str(calls[0].get("ts"))))
-    except TypeError, ValueError:
-        first = None
-    return out, len(calls), first
+    sick = lesson_health.withheld(vault, events, today)  # its own card, `unhealthy`
+    out = _idle_playbooks(vault, since, {*mute, *served, *sick}, kept)
+    return out, len(calls), _first_call_day(calls)
 
 
 def unhealthy(vault, events, today: str) -> list[dict]:
-    """R82 L4: the playbooks (none private or muted) prime no longer serves
-    (lesson_health.withheld) as {id, title, path (vault-relative), reason, keepable}, by id.
-    Keep (a `dismiss` change on id `lessons-health`) answers only hurt outweighing helped;
-    forgotten or undone evidence stays withheld until Retire. Nothing here is stored."""
+    """The playbooks (none private or muted) prime no longer serves (lesson_health.withheld) as
+    {id, title, path (vault-relative), reason, keepable}, by id. Keep (a `dismiss` change on id
+    `lessons-health`) answers only hurt outweighing helped; forgotten or undone evidence stays
+    withheld until Retire. Nothing here is stored."""
     from keepfold import lesson_health, xray
 
     sick = lesson_health.withheld(vault, events, today)
     if not sick:
         return []
     mute = xray.settings(vault)["mute"]
+    unkeepable = (lesson_health.FORGOTTEN, lesson_health.UNDONE)
     out = [
-        {
-            "id": n.id,
-            "title": plain(str(n.fields.get("title") or n.id), limits.SHOWN),
-            "path": n.path.relative_to(vault.root).as_posix(),
-            "reason": sick[n.id],
-            "keepable": sick[n.id] not in (lesson_health.FORGOTTEN, lesson_health.UNDONE),
-        }
+        _playbook_card(
+            n, vault.root, {"reason": sick[n.id], "keepable": sick[n.id] not in unkeepable}
+        )
         for n in lesson_health._playbooks(vault)
         if n.id in sick and not is_private(n) and n.id not in mute
     ]

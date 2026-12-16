@@ -3,9 +3,10 @@ so the Review can order them and leave a single inference out after a while."""
 
 from __future__ import annotations
 
-import datetime as dt
 import hashlib
 import re
+from collections.abc import Iterator
+from typing import NamedTuple
 
 from keepfold import claims
 from keepfold.reflect import _PROPOSED, UNCONFIRMED, UNCONFIRMED_DAYS
@@ -14,6 +15,10 @@ from . import changes, claim_rows, limits
 
 __all__ = (
     "_page_of",
+    "_Proposal",
+    "_unconfirmed_lines",
+    "_parse_proposal",
+    "_proposal_key",
     "pending",
     "_proposals",
     "sightings",
@@ -36,48 +41,73 @@ def _page_of(vault, section: str) -> str:
     return "preferences"
 
 
+class _Proposal(NamedTuple):
+    """One waiting line of inbox.md, taken apart."""
+
+    section: str
+    text: str
+    since: str | None  # the day the proposal was stamped
+    tagged_page: str | None  # the `me/<page>` tag, when the line has one
+
+
+def _unconfirmed_lines(vault) -> Iterator[str]:
+    """The `- ` lines under inbox.md's `## About me (unconfirmed)` heading."""
+    p = vault.root / "inbox.md"
+    on = False
+    for ln in p.read_bytes().decode("utf-8").splitlines() if p.is_file() else []:
+        if ln.startswith("#"):
+            on = ln.strip() == UNCONFIRMED
+        elif on and ln.startswith("- "):
+            yield ln
+
+
+def _parse_proposal(ln: str) -> _Proposal | None:
+    """A waiting line as `<section>: <text>` with its stamp; None when it has no such shape."""
+    m = _PROPOSED.search(ln)
+    section, sep, text = _PROPOSED.sub("", ln)[2:].strip().partition(": ")
+    section, text = section.strip(), text.strip()
+    if not (sep and section and text):
+        return None
+    return _Proposal(section, text, m.group(1) if m else None, m and m.group(2))
+
+
+def _proposal_key(page: str, section: str, text: str) -> str:
+    return hashlib.sha256(
+        f"{page}\n{claims.norm(section)}\n{claims.norm(text)}".encode()
+    ).hexdigest()[:16]
+
+
 def pending(vault, today: str) -> list[dict]:
     """The waiting lines as {key, page, section, text, since} with raw note text, one per
     (page, section, text) with its latest stamp. Left out as reflect.unconfirmed leaves them
     (stamped over UNCONFIRMED_DAYS ago), and lines with no `<section>: ` or for a private page."""
-    p = vault.root / "inbox.md"
-    cut = (dt.date.fromisoformat(today) - dt.timedelta(days=UNCONFIRMED_DAYS)).isoformat()
-    hidden, out, on = claim_rows._private(vault), {}, False
-    for ln in p.read_bytes().decode("utf-8").splitlines() if p.is_file() else []:
-        if ln.startswith("#"):
-            on = ln.strip() == UNCONFIRMED
+    cut = changes.days_before(today, UNCONFIRMED_DAYS)
+    hidden, out = claim_rows._private(vault), {}
+    for ln in _unconfirmed_lines(vault):
+        got = _parse_proposal(ln)
+        if got is None or (got.since and got.since < cut):
             continue
-        if not on or not ln.startswith("- "):
-            continue
-        m = _PROPOSED.search(ln)
-        section, sep, text = _PROPOSED.sub("", ln)[2:].strip().partition(": ")
-        section, text, since = section.strip(), text.strip(), m.group(1) if m else None
-        if not (sep and section and text) or (since and since < cut):
-            continue
-        page = (m and m.group(2)) or _page_of(vault, section)
+        page = got.tagged_page or _page_of(vault, got.section)
         if page not in limits.PAGES or page in hidden:
             continue
-        key = hashlib.sha256(
-            f"{page}\n{claims.norm(section)}\n{claims.norm(text)}".encode()
-        ).hexdigest()[:16]
-        if key not in out or (since or "") > (out[key]["since"] or ""):
-            out[key] = {"key": key, "page": page, "section": section, "text": text, "since": since}
+        key = _proposal_key(page, got.section, got.text)
+        if key not in out or (got.since or "") > (out[key]["since"] or ""):
+            out[key] = {
+                "key": key,
+                "page": page,
+                "section": got.section,
+                "text": got.text,
+                "since": got.since,
+            }
     return list(out.values())
 
 
 def _proposals(events) -> dict:
     """{(page, text_hash): {sessions, producer}} of the unvoided `propose` changes that hold
-    their line's hash; `producer` (RR-10) is the latest one's, `chats` when it names none."""
-    events = list(events)
-    voided, out = changes._voided(events), {}
-    for e in events:
-        c = changes._payload(e).get("change") if e.get("kind") == "change" else None
-        if (
-            isinstance(c, dict)
-            and c.get("tool") == "propose"
-            and isinstance(c.get("hash"), str)
-            and e.get("id") not in voided
-        ):
+    their line's hash; `producer` is the latest one's, `chats` when it names none."""
+    out: dict = {}
+    for e, c in changes.live_changes(list(events)):
+        if c.get("tool") == "propose" and isinstance(c.get("hash"), str):
             x = out.setdefault((c.get("id"), c["hash"]), {"sessions": set()})
             x["sessions"].add(e.get("session"))
             x["producer"] = c.get("producer") if c.get("producer") in limits.PRODUCERS else "chats"

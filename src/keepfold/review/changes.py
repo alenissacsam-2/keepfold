@@ -1,9 +1,12 @@
-"""Reading the log's `change` events: which are voided, their payload, and a dismissed line's
-mark (`text_hash`, never the text itself). Every fold in this package starts here."""
+"""Reading the log's `change` events: which are voided, their payload, a dismissed line's
+mark (`text_hash`, never the text itself) and the day a number of days back. Every fold in this
+package starts here."""
 
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
+from collections.abc import Iterator
 
 from keepfold import claims
 
@@ -11,7 +14,13 @@ __all__ = (
     "text_hash",
     "_voided",
     "_payload",
+    "live_changes",
+    "claim_ids",
+    "_dismisses",
+    "dismissed_hashes",
+    "clicked_sessions",
     "dismissed",
+    "days_before",
 )
 
 
@@ -28,18 +37,52 @@ def _payload(e: dict) -> dict:
     return e["payload"] if isinstance(e.get("payload"), dict) else {}
 
 
-def dismissed(events, page: str, text: str) -> bool:
-    """True when Dismiss in the app dropped `text` for me/<page> (a `dismiss` change event)."""
-    events, h = list(events), text_hash(text)
+def live_changes(events: list[dict]) -> Iterator[tuple[dict, dict]]:
+    """Each `change` event Undo has not voided, as (event, its `change` dict), in log order.
+    `events` is a list: it is read twice."""
     voided = _voided(events)
     for e in events:
-        c = _payload(e).get("change") if e.get("kind") == "change" else None
-        if (
-            isinstance(c, dict)
-            and c.get("tool") == "dismiss"
-            and c.get("id") == page
-            and c.get("hash") == h
-            and e.get("id") not in voided
-        ):
-            return True
-    return False
+        if e.get("kind") != "change" or e.get("id") in voided:
+            continue
+        if isinstance(c := _payload(e).get("change"), dict):
+            yield e, c
+
+
+def claim_ids(c: dict) -> list:
+    """The claim ids a change names: its `claim`, a list or a single id."""
+    return c["claim"] if isinstance(c["claim"], list) else [c["claim"]]
+
+
+def _dismisses(events: list[dict], card: str, since: str | None) -> Iterator[dict]:
+    """The `dismiss` changes on id `card`; with `since` (an ISO day), only those after that day."""
+    for e, c in live_changes(events):
+        if c.get("tool") == "dismiss" and c.get("id") == card:
+            if since is None or str(e.get("day") or "") > since:
+                yield c
+
+
+def dismissed_hashes(events: list[dict], card: str, since: str | None = None) -> set:
+    """The hashes held by the `dismiss` changes on id `card` (a Keep or Dismiss in the app)."""
+    return {c.get("hash") for c in _dismisses(events, card, since)}
+
+
+def clicked_sessions(events: list[dict], today: str, cards: tuple[str, ...]) -> set:
+    """The sessions (one per click) with a change this calendar month stamped with a card in
+    `cards`."""
+    month = today[:7]
+    return {
+        e.get("session")
+        for e, c in live_changes(events)
+        if c.get("card") in cards and str(e.get("day") or "")[:7] == month
+    }
+
+
+def dismissed(events, page: str, text: str) -> bool:
+    """True when Dismiss in the app dropped `text` for me/<page> (a `dismiss` change event)."""
+    h = text_hash(text)
+    return any(c.get("hash") == h for c in _dismisses(list(events), page, None))
+
+
+def days_before(today: str, days: int) -> str:
+    """The ISO day `days` before `today`: what a fold compares an event's or line's day with."""
+    return (dt.date.fromisoformat(today) - dt.timedelta(days=days)).isoformat()

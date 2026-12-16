@@ -16,11 +16,13 @@ __all__ = (
     "owned",
     "rank",
     "kept_cover",
+    "_Settling",
     "settle",
     "conflicts",
     "copies",
     "collapse",
     "group",
+    "merged",
 )
 
 
@@ -68,130 +70,190 @@ def kept_cover(rows: list[dict], events, known: dict | None = None):
     return covered, score, cut, no
 
 
+class _Settling:
+    """One `settle` run: the rows, what the user already answered and the lines retired so far."""
+
+    def __init__(self, rows: list[dict], events: list[dict], known: dict | None, skip) -> None:
+        self.rows, self.skip = rows, skip
+        self.covered, self.score, self.cut, self.no = kept_cover(rows, events, known)
+        self.recorded, _ = claims.recorded_pairs(events)
+        self.at = {(r["page"], r["id"]): i for i, r in enumerate(rows)}
+        self.out: list[dict] = []  # the retires
+        self.gone: set[int] = set()  # indexes of the lines retired
+
+    def free(self, i: int, j: int) -> bool:
+        """Is the pair (i, j) open to a decision: not skipped, not covered by a Keep both?"""
+        return pair_key(self.rows[i], self.rows[j]) not in self.skip and not self.covered(i, j)
+
+    def kept(self, i: int) -> bool:
+        """Did the user undo Keepfold retiring this line? Then never again."""
+        return f"{self.rows[i]['page']}/{self.rows[i]['id']}" in self.skip
+
+    def drop(self, i: int, k: int, why: str, newer: bool | None = None) -> None:
+        self.out.append({"retire": self.rows[i], "keep": self.rows[k], "why": why, "newer": newer})
+        self.gone.add(i)
+
+    def retire_recorded(self) -> tuple[list, list]:
+        """Apply the recorded update and supersede pairs. Returns (asks, forced): the guessed
+        pairs left alone as cards, and the pairs exactly one of which is negated, which the
+        opposed step decides."""
+        asks, forced = [], []
+        for old, new, why, _ in self.recorded.values():
+            o, n = self.at.get(old), self.at.get(new)
+            if o is None or n is None or o in self.gone or n in self.gone or not self.free(o, n):
+                continue
+            a, b = self.rows[o]["text"], self.rows[n]["text"]
+            if why == "update" and not (facts.same_facts(a, b) or facts.opposed(a, b)):
+                asks.append((o, n))  # a guessed pair that would lose a fact: both stay
+            elif self.no[o] != self.no[n]:
+                forced.append((o, n))
+            else:
+                self._retire_older(o, n, why)
+        return asks, forced
+
+    def _retire_older(self, o: int, n: int, why: str) -> None:
+        """The newer line stays, unless the older is the owner's and the newer inferred."""
+        if owned(self.rows[o]) and not owned(self.rows[n]):
+            if not self.kept(n):
+                self.drop(n, o, why, False)
+        elif not self.kept(o):
+            self.drop(o, n, why, True)
+
+    def retire_duplicates(self) -> tuple[dict[int, int], list[int]]:
+        """Lines on one page that say the same facts: the one `rank` puts first stays. Returns
+        (rep: a retired line -> the kept line it near-duplicates, the kept lines in row order)."""
+        rep: dict[int, int] = {}
+        keep: list[int] = []
+        left = (i for i in range(len(self.rows)) if i not in self.gone)
+        for i in sorted(left, key=lambda i: rank(self.rows[i]), reverse=True):
+            k = next((k for k in keep if self._same_line(i, k)), None)
+            if k is None or self.kept(i):
+                keep.append(i)
+            else:
+                rep[i] = k
+                self.drop(i, k, "duplicate")
+        keep.sort()
+        return rep, keep
+
+    def _same_line(self, i: int, k: int) -> bool:
+        a, b = self.rows[i], self.rows[k]
+        return (
+            a["page"] == b["page"]
+            and self.score(i, k) >= self.cut
+            and facts.same_facts(a["text"], b["text"])
+            and self.free(i, k)
+        )
+
+    def opposed_pairs(self, keep: list[int], rep: dict[int, int], forced: list) -> list:
+        """The pairs to decide: the forced ones (through `rep`), then every `opposed` pair of the
+        lines kept. Opposed lines share their bag less `_POLE`, so only each group is compared."""
+        pairs = [(rep.get(a, a), rep.get(b, b)) for a, b in forced]
+        by: dict[frozenset, list[int]] = {}
+        for a in keep:
+            by.setdefault(facts.opposed_key(self.rows[a]["text"]), []).append(a)
+        pairs += sorted(
+            (a, b)
+            for g in by.values()
+            for x, a in enumerate(g)
+            for b in g[x + 1 :]
+            if facts.opposed(self.rows[a]["text"], self.rows[b]["text"])
+        )
+        return pairs
+
+    def decide(self, pairs: list, asks: list) -> tuple[list, set]:
+        """Opposite pairs: the owner's line stays over an inferred one; two of the owner's or two
+        inferred are a card. Then the guessed updates left alone (older left, newer right: the
+        app's Y keeps the right line). Returns (cards, the pairs seen)."""
+        cards: list[tuple[int, int, str]] = []
+        seen: set[frozenset] = set()
+        for a, b in pairs:
+            if self._open(a, b, seen):
+                seen.add(frozenset((a, b)))
+                self._decide_opposite(a, b, cards)
+        for a, b in asks:
+            if frozenset((a, b)) not in seen:
+                seen.add(frozenset((a, b)))
+                cards.append((a, b, "maybe_update"))
+        return cards, seen
+
+    def _open(self, a: int, b: int, seen: set) -> bool:
+        """Is (a, b) a pair still to decide: two lines, both still here, not seen, not skipped?"""
+        if a == b or a in self.gone or b in self.gone or frozenset((a, b)) in seen:
+            return False
+        return self.free(a, b)
+
+    def _decide_opposite(self, a: int, b: int, cards: list) -> None:
+        if owned(self.rows[a]) == owned(self.rows[b]):
+            cards.append((a, b, "opposite"))
+            return
+        lose, win = (b, a) if owned(self.rows[a]) else (a, b)
+        if not self.kept(lose):
+            self.drop(lose, win, "opposite")
+
+    def maybe_opposite(self, keep: list[int], cards: list, seen: set) -> None:
+        """Lines on one page as close as `scorer`'s cut, exactly one negated, not `opposed`: they
+        may clash, so a card whoever wrote them, never a retire."""
+        sides: dict[str, tuple] = {}
+        for a in keep:
+            if a not in self.gone:
+                sides.setdefault(self.rows[a]["page"], ([], []))[self.no[a]].append(a)
+        for yes, nay in sides.values():
+            for a, b in sorted(tuple(sorted(p)) for p in itertools.product(yes, nay)):
+                if self._may_clash(a, b, seen):
+                    seen.add(frozenset((a, b)))
+                    cards.append((a, b, "maybe_opposite"))
+
+    def _may_clash(self, a: int, b: int, seen: set) -> bool:
+        return (
+            frozenset((a, b)) not in seen
+            and self.score(a, b) >= self.cut
+            and self.free(a, b)
+            and not facts.opposed(self.rows[a]["text"], self.rows[b]["text"])
+        )
+
+    def result(self, cards: list) -> dict:
+        return {
+            "retire": self.out,
+            "cards": [
+                {
+                    "key": pair_key(self.rows[a], self.rows[b]),
+                    "why": why,
+                    "left": self.rows[a],
+                    "right": self.rows[b],
+                }
+                for a, b, why in cards
+                if a not in self.gone and b not in self.gone
+            ],
+        }
+
+
 def settle(rows: list[dict], events, known: dict | None = None, skip=frozenset()) -> dict:
-    """D1, D2, D5 over `rows` (tiered live claim rows, none private): {retire: [{retire, keep,
-    why, newer}] with raw rows, cards: [{key, why, left, right}]} (why `opposite`, `maybe_update`
-    or `maybe_opposite`). `newer` (R13a, `since_for`): whether `keep` is a recorded pair's newer
-    line; None when no pair says.
+    """What Keepfold retires itself and which pairs it asks about, over `rows` (tiered live claim
+    rows, none private): {retire: [{retire, keep, why, newer}] with raw rows, cards: [{key, why,
+    left, right}]} (why `opposite`, `maybe_update` or `maybe_opposite`). `newer` (`since_for`):
+    whether `keep` is a recorded pair's newer line; None when no pair says.
     - a recorded pair (claims.recorded_pairs) whose lines agree: the newer stays, unless the
       older is the owner's and the newer inferred (why `update` or `supersedes`); a guessed
-      `update` pair is applied only when `same_facts` or `opposed` (W1), else it is a card
-      (why `maybe_update`, the older line left), so prime.held's hold can end;
-    - lines on one page that say the same facts (`scorer` cut and `same_facts`): the one
-      `rank` puts first stays (why `duplicate`), so n copies are one line;
+      `update` pair is applied only when `same_facts` or `opposed`, else it is a card (why
+      `maybe_update`, the older line left), so prime.held's hold can end;
+    - lines on one page that say the same facts (`scorer` cut and `same_facts`): the one `rank`
+      puts first stays (why `duplicate`), so n copies are one line;
     - two of the lines left that are `opposed` (or a recorded pair exactly one of which is
       negated): the owner's stays over an inferred one (why `opposite`); two of the owner's or two
       inferred are a card, one per pair of near-copy groups;
-    - W1b: two lines left on one page, at least the `scorer` cut, exactly one negated but not
-      `opposed` ("Likes spicy food" / "Doesn't like very spicy Thai food"): a card (why
-      `maybe_opposite`) whoever wrote them, never retired by itself.
-    `conflicts` shows SHOWN_PAIRS cards at a time. A pair the user kept both of (`kept_cover`)
-    or whose key is in `skip` is left alone, and so is a line whose `page/id` is in `skip`
-    (an automatic retire the user undid)."""
+    - two lines left on one page, at least the `scorer` cut, exactly one negated but not `opposed`
+      ("Likes spicy food" / "Doesn't like very spicy Thai food"): a card (why `maybe_opposite`)
+      whoever wrote them, never retired by itself.
+    `conflicts` shows SHOWN_PAIRS cards at a time. A pair the user kept both of (`kept_cover`) or
+    whose key is in `skip` is left alone, and so is a line whose `page/id` is in `skip` (an
+    automatic retire the user undid)."""
     events = list(events)
-    covered, score, cut, no = kept_cover(rows, events, known)
-    recorded, _ = claims.recorded_pairs(events)
-    at = {(r["page"], r["id"]): i for i, r in enumerate(rows)}
-    out, gone, forced = [], set(), []
-
-    def free(i: int, j: int) -> bool:
-        return pair_key(rows[i], rows[j]) not in skip and not covered(i, j)
-
-    def kept(i: int) -> bool:  # the user undid Keepfold retiring this line: never again
-        return f"{rows[i]['page']}/{rows[i]['id']}" in skip
-
-    def drop(i: int, k: int, why: str, newer: bool | None = None) -> None:
-        out.append({"retire": rows[i], "keep": rows[k], "why": why, "newer": newer})
-        gone.add(i)
-
-    asks = []  # W1b: guessed updates left alone: a card, so prime.held's hold on the older ends
-    for old, new, why, _ in recorded.values():
-        o, n = at.get(old), at.get(new)
-        if o is None or n is None or o in gone or n in gone or not free(o, n):
-            continue
-        a, b = rows[o]["text"], rows[n]["text"]
-        if why == "update" and not (facts.same_facts(a, b) or facts.opposed(a, b)):
-            asks.append((o, n))  # W1: a guessed pair that would lose a fact: both stay
-            continue
-        if no[o] != no[n]:
-            forced.append((o, n))
-        elif owned(rows[o]) and not owned(rows[n]):
-            if not kept(n):
-                drop(n, o, why, False)
-        elif not kept(o):
-            drop(o, n, why, True)
-    rep: dict[int, int] = {}  # a line -> the kept line it near-duplicates
-    keep: list[int] = []
-    for i in sorted(
-        (i for i in range(len(rows)) if i not in gone), key=lambda i: rank(rows[i]), reverse=True
-    ):
-        k = next(
-            (
-                k
-                for k in keep
-                if rows[k]["page"] == rows[i]["page"]
-                and score(i, k) >= cut
-                and facts.same_facts(rows[i]["text"], rows[k]["text"])
-                and free(i, k)
-            ),
-            None,
-        )
-        if k is None or kept(i):
-            keep.append(i)
-        else:
-            rep[i] = k
-            drop(i, k, "duplicate")
-    keep.sort()
-    pairs = [(rep.get(a, a), rep.get(b, b)) for a, b in forced]
-    by: dict[frozenset, list[int]] = {}  # opposed lines share their bag less `_POLE`
-    for a in keep:
-        by.setdefault(facts._facts(rows[a]["text"])[0] - facts._POLE, []).append(a)
-    pairs += sorted(
-        (a, b)
-        for g in by.values()
-        for x, a in enumerate(g)
-        for b in g[x + 1 :]
-        if facts.opposed(rows[a]["text"], rows[b]["text"])
-    )
-    cards, seen = [], set()
-    for a, b in pairs:
-        if a == b or a in gone or b in gone or frozenset((a, b)) in seen or not free(a, b):
-            continue
-        seen.add(frozenset((a, b)))
-        if owned(rows[a]) != owned(rows[b]):
-            lose, win = (b, a) if owned(rows[a]) else (a, b)
-            if not kept(lose):
-                drop(lose, win, "opposite")
-        else:
-            cards.append((a, b, "opposite"))
-    for a, b in asks:  # older left, newer right: the app's Y keeps the right line
-        if frozenset((a, b)) not in seen:
-            seen.add(frozenset((a, b)))
-            cards.append((a, b, "maybe_update"))
-    # W1b: lines on one page as close as `scorer`'s cut, exactly one negated, not `opposed`:
-    # they may clash, so a card whoever wrote them, never a retire
-    sides: dict[str, tuple] = {}
-    for a in keep:
-        if a not in gone:
-            sides.setdefault(rows[a]["page"], ([], []))[no[a]].append(a)
-    for yes, nay in sides.values():
-        for a, b in sorted(tuple(sorted(p)) for p in itertools.product(yes, nay)):
-            if (
-                frozenset((a, b)) not in seen
-                and score(a, b) >= cut
-                and free(a, b)
-                and not facts.opposed(rows[a]["text"], rows[b]["text"])
-            ):
-                seen.add(frozenset((a, b)))
-                cards.append((a, b, "maybe_opposite"))
-    return {
-        "retire": out,
-        "cards": [
-            {"key": pair_key(rows[a], rows[b]), "why": why, "left": rows[a], "right": rows[b]}
-            for a, b, why in cards
-            if a not in gone and b not in gone
-        ],
-    }
+    run = _Settling(rows, events, known, skip)
+    asks, forced = run.retire_recorded()
+    rep, keep = run.retire_duplicates()
+    cards, seen = run.decide(run.opposed_pairs(keep, rep, forced), asks)
+    run.maybe_opposite(keep, cards, seen)
+    return run.result(cards)
 
 
 def conflicts(rows: list[dict], events: list[dict], known: dict | None = None) -> list[dict]:
@@ -247,3 +309,8 @@ def group(items: list[dict], want, field: str = "key", text=lambda x: x["text"])
         if want in got:
             return [want, *(x for x in got if x != want)]
     return [want]
+
+
+def merged(g: dict, **extra) -> dict:
+    """The first item of a `collapse` group without its `members`, with `extra` fields added."""
+    return {**{k: v for k, v in g.items() if k != "members"}, **extra}

@@ -30,6 +30,7 @@ __all__ = (
     "same_facts",
     "_swapped",
     "_POLE",
+    "opposed_key",
     "opposed",
     "since_for",
     "apart",
@@ -155,6 +156,11 @@ def _swapped(text: str) -> tuple:
 # the words a `_NEG` word answers (never/always, avoid/prefer, dislike/like, hate/love): left
 # out of the bags `opposed` compares, so "Always uses tabs" / "Never uses tabs" are opposites
 _POLE = frozenset(map(_stem, ("always", "prefer", "like", "love")))
+
+
+def opposed_key(text: str) -> frozenset:
+    """What opposed lines share: their bag less `_POLE`."""
+    return _facts(text)[0] - _POLE
 
 
 def opposed(a: str, b: str) -> bool:

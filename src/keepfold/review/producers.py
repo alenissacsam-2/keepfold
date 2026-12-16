@@ -27,74 +27,112 @@ def _guess(c: dict) -> bool:
     )
 
 
-def ledger(events, legacy: dict | None = None, now: dt.datetime | None = None) -> dict:
-    """RR-10, one fold for every producer: {producer: {accept, reject, paused}} since its
-    latest clicked `resume`. Votes, in log order:
-    - a Review click on its cards: the click's changes carry the `producer` the app stamped
-      (one verdict per click, its session); before that stamp, a commit decision's `decide`
-      and a `dismiss` of corrections, decisions or forget still count; a dismiss or a reject
-      is a reject;
-    - (NIGHT producers) a guess it saved: a reject when Undo voided it, an accept once it is
-      KEEP_DAYS old and not voided (D8 §6.4).
-    `legacy` ({producer: {accept, reject}}, night.ledger.legacy: meta.legacy_rr10) adds counts
-    to a producer that has not been resumed yet. Paused: PAUSE_AFTER or more decided and
-    rejects exceed accepts; for a NIGHT producer also PLAN §11's L1 rule (UNDO_RUN rejects in
-    a row, or over REJECT_SHARE of the last REJECT_OVER)."""
-    events = list(events)
-    kept_day = local_day((now or dt.datetime.now(dt.UTC)) - dt.timedelta(days=limits.KEEP_DAYS))
-    voided, said = changes._voided(events), {p: {} for p in limits.PRODUCERS}
-    resumed, guess_of = set(), {}
-    for e in events:
+class _Votes:
+    """The votes of one `ledger` fold: for each producer, its verdicts in log order, keyed so
+    that one click or one night guess counts once."""
+
+    def __init__(self, events: list[dict], now: dt.datetime | None):
+        self.kept_day = local_day(
+            (now or dt.datetime.now(dt.UTC)) - dt.timedelta(days=limits.KEEP_DAYS)
+        )
+        self.voided = changes._voided(events)
+        self.said: dict[str, dict] = {p: {} for p in limits.PRODUCERS}
+        self.resumed: set[str] = set()  # producers with a clicked `resume`: their legacy counts go
+        self.guess_of: dict = {}  # a night guess's event id -> its producer, for a later Undo
+
+    def take(self, e: dict) -> None:
+        """Count one event, if it is a vote."""
         if e.get("kind") == "void":
-            if (p := guess_of.get(e.get("ref"))) and e.get("id") not in voided:
-                said[p][e.get("id")] = "reject"  # Undo of a night guess
-            continue
+            self._undo(e)
+            return
         c = changes._payload(e).get("change") if e.get("kind") == "change" else None
         if not isinstance(c, dict):
-            continue
+            return
         if c.get("producer") in limits.NIGHT and _guess(c):
-            guess_of[e.get("id")] = p = c["producer"]
-            if e.get("id") not in voided and (e.get("day") or "9") <= kept_day:
-                said[p][e.get("id")] = "accept"
-            continue
-        if e.get("id") in voided or c.get("confirm") != "clicked":
-            continue
-        if c.get("tool") == "resume":
-            if c.get("producer") in limits.PRODUCERS:
-                said[c["producer"]] = {}  # counting starts again
-                resumed.add(c["producer"])
-            continue
+            self._night_guess(e, c)
+        elif e.get("id") not in self.voided and c.get("confirm") == "clicked":
+            if c.get("tool") == "resume":
+                self._resume(c)
+            else:
+                self._click(e, c)
+
+    def _undo(self, e: dict) -> None:
+        """Undo of a night guess: a reject."""
+        if (p := self.guess_of.get(e.get("ref"))) and e.get("id") not in self.voided:
+            self.said[p][e.get("id")] = "reject"
+
+    def _night_guess(self, e: dict, c: dict) -> None:
+        """A guess a night producer saved: an accept once it is old enough and not voided."""
+        self.guess_of[e.get("id")] = p = c["producer"]
+        if e.get("id") not in self.voided and (e.get("day") or "9") <= self.kept_day:
+            self.said[p][e.get("id")] = "accept"
+
+    def _resume(self, c: dict) -> None:
+        if c.get("producer") in limits.PRODUCERS:
+            self.said[c["producer"]] = {}  # counting starts again
+            self.resumed.add(c["producer"])
+
+    def _click(self, e: dict, c: dict) -> None:
         p = c.get("producer")
         if p not in limits.PRODUCERS:  # a click from before the stamp
-            p = (
-                "decisions"
-                if c.get("tool") == "decide"
-                else c.get("id")
-                if c.get("tool") == "dismiss" and c.get("id") in limits.LEGACY_DISMISS
-                else None
-            )
+            p = _legacy_producer(c)
         if p is None:
-            continue
+            return
         no = c.get("tool") == "dismiss" or c.get("op") == "reject"
-        said[p][e.get("session") or e.get("id")] = "reject" if no else "accept"
-    out = {}
-    for p, votes in said.items():
-        seq = [v == "reject" for v in votes.values()]
-        n = {"accept": seq.count(False), "reject": seq.count(True)}
-        if p not in resumed and isinstance(old := (legacy or {}).get(p), dict):
-            n = {k: n[k] + max(0, int(old.get(k) or 0)) for k in n}
-        paused = n["accept"] + n["reject"] >= limits.PAUSE_AFTER and n["reject"] > n["accept"]
-        if p in limits.NIGHT:
-            paused = (
-                paused
-                or (len(seq) >= limits.UNDO_RUN and all(seq[-limits.UNDO_RUN :]))
-                or (
-                    len(seq) >= limits.REJECT_OVER
-                    and sum(seq[-limits.REJECT_OVER :]) > limits.REJECT_SHARE * limits.REJECT_OVER
-                )
-            )
-        out[p] = {**n, "paused": paused}
-    return out
+        self.said[p][e.get("session") or e.get("id")] = "reject" if no else "accept"
+
+
+def _legacy_producer(c: dict) -> str | None:
+    """The producer of a click made before the app stamped one: a commit decision, or a dismiss of
+    corrections, decisions or forget cards."""
+    if c.get("tool") == "decide":
+        return "decisions"
+    if c.get("tool") == "dismiss" and c.get("id") in limits.LEGACY_DISMISS:
+        return c.get("id")
+    return None
+
+
+def _paused_by_undos(seq: list[bool]) -> bool:
+    """The night producers' own rule: UNDO_RUN rejects in a row, or over REJECT_SHARE of the last
+    REJECT_OVER votes."""
+    return (len(seq) >= limits.UNDO_RUN and all(seq[-limits.UNDO_RUN :])) or (
+        len(seq) >= limits.REJECT_OVER
+        and sum(seq[-limits.REJECT_OVER :]) > limits.REJECT_SHARE * limits.REJECT_OVER
+    )
+
+
+def _tally(producer: str, votes: dict, legacy: dict | None) -> dict:
+    """{accept, reject, paused} of one producer; `legacy` is the counts to add, if any."""
+    seq = [v == "reject" for v in votes.values()]
+    n = {"accept": seq.count(False), "reject": seq.count(True)}
+    if isinstance(legacy, dict):
+        n = {k: n[k] + max(0, int(legacy.get(k) or 0)) for k in n}
+    paused = n["accept"] + n["reject"] >= limits.PAUSE_AFTER and n["reject"] > n["accept"]
+    if producer in limits.NIGHT:
+        paused = paused or _paused_by_undos(seq)
+    return {**n, "paused": paused}
+
+
+def ledger(events, legacy: dict | None = None, now: dt.datetime | None = None) -> dict:
+    """One fold for every producer: {producer: {accept, reject, paused}} since its latest clicked
+    `resume`. Votes, in log order:
+    - a Review click on its cards: the click's changes carry the `producer` the app stamped (one
+      verdict per click, its session); before that stamp, a commit decision's `decide` and a
+      `dismiss` of corrections, decisions or forget still count; a dismiss or a reject is a reject;
+    - (NIGHT producers) a guess it saved: a reject when Undo voided it, an accept once it is
+      KEEP_DAYS old and not voided.
+    `legacy` ({producer: {accept, reject}}, night.ledger.legacy: meta.legacy_rr10) adds counts to
+    a producer that has not been resumed yet. Paused: PAUSE_AFTER or more decided and rejects
+    exceed accepts; for a NIGHT producer also `_paused_by_undos`."""
+    events = list(events)
+    votes = _Votes(events, now)
+    for e in events:
+        votes.take(e)
+    old = legacy or {}
+    return {
+        p: _tally(p, said, None if p in votes.resumed else old.get(p))
+        for p, said in votes.said.items()
+    }
 
 
 def answered_today(events, today: str, goals: set[str] = frozenset()) -> int:

@@ -3,8 +3,6 @@
 
 from __future__ import annotations
 
-import datetime as dt
-
 from keepfold import claims
 from keepfold.render import plain
 
@@ -24,127 +22,186 @@ from . import (
 )
 
 __all__ = (
+    "_BOARD_ORDER",
+    "_Context",
     "view",
     "_today",
 )
 
+# the boards in the order the view lists them
+_BOARD_ORDER = (
+    "pending",
+    "chats",
+    "expired",
+    "stale",
+    "conflicts",
+    "contra",
+    "rules",
+    "decisions",
+    "forget",
+    "imports",
+    "unsafe",
+    guarded.OUTSIDE,
+    "crowded",
+    "unhealthy",
+    "unused",
+    "promote",
+)
 
-def view(vault, events, today: str, legacy: dict | None = None, private: bool = False) -> dict:
-    """The Review view: every text is shown text (`_shown`). D4: the badge `count` is the
-    Today's 5 cards still unanswered; `more` counts every board's cards. R3-4: a
-    single inference (a waiting line other than a teaching rule that fewer than SIGHTINGS
-    chats proposed) leaves the view SINGLE_DAYS after its stamp (inbox.md keeps it), and
-    `today` orders at most TODAY_MAX cards a day (`_today`). RR-10: a `paused` producer's
-    cards (`ledger`) are not offered; `paused` lists them for the Status line. G5b-4: a claim
-    line on a card that chats said again carries `said` {times, last} (`reinforced`)."""
-    events = list(events)
-    led = producers.ledger(events, legacy)
-    off = {p for p, x in led.items() if x["paused"]}
-    hidden = claim_rows._private(vault)
-    rows = [r for r in claims.tiers(vault, events) if r["page"] not in hidden]  # writes nothing
-    inferred = {
-        r["id"] for r in rows if r["tier"] in limits.INFERRED
-    }  # A23: the lines shown as guesses
 
-    def guess(cid) -> dict:
-        return {"guess": True} if cid in inferred else {}
+class _Context:
+    """What the boards of one `view` share: the vault, the log, the day, the producers paused,
+    and the live claim rows with what the log says about them. Reading the rows writes nothing."""
 
-    expired = [
+    def __init__(self, vault, events: list[dict], today: str, off: set[str]) -> None:
+        self.vault, self.events, self.today, self.off = vault, events, today, off
+        self.hidden = claim_rows._private(vault)
+        self.rows = [r for r in claims.tiers(vault, events) if r["page"] not in self.hidden]
+        self.inferred = {r["id"] for r in self.rows if r["tier"] in limits.INFERRED}
+        self.known = claim_rows.known_texts(vault)
+        self.back = repeats.reinforced(events, self.known)
+        self.current = [r for r in self.rows if not claims.expired(r["text"], today)]
+
+    def guess(self, cid) -> dict:
+        """`guess: True` for a line shown as a guess (an AI app's inference)."""
+        return {"guess": True} if cid in self.inferred else {}
+
+    def said(self, cid: str) -> dict:
+        """How often chats said the line, a fold (`reinforced`): {said: {times, last}} or {}."""
+        x = self.back.get(cid)
+        return {"said": {"times": len(x["sessions"]), "last": x["last"]}} if x else {}
+
+    def side(self, r: dict) -> dict:
+        """A claim row as one side of a card."""
+        return {
+            "page": r["page"],
+            "id": r["id"],
+            "text": claim_rows._shown(r["text"]),
+            **self.said(r["id"]),
+            **self.guess(r["id"]),
+        }
+
+
+def _printable(text: str) -> str:
+    """`text` without control or invisible characters, for a card that shows a line as written."""
+    return "".join(c for c in text if c.isprintable())
+
+
+def _expired(ctx: _Context) -> list[dict]:
+    return [
         {"page": r["page"], "id": r["id"], "text": claim_rows._shown(r["text"]), "until": until}
-        for r in rows
-        if (until := claims.expired(r["text"], today))
+        for r in ctx.rows
+        if (until := claims.expired(r["text"], ctx.today))
     ]
-    seen, cut = (
-        inbox._proposals(events),
-        (dt.date.fromisoformat(today) - dt.timedelta(days=limits.SINGLE_DAYS)).isoformat(),
-    )
 
-    def single(p: dict) -> bool:
-        return (
-            p["page"] != "teaching-contract"
-            and len(seen.get((p["page"], changes.text_hash(p["text"])), {}).get("sessions", ()))
-            < limits.SIGHTINGS
-        )
 
+def _is_single(p: dict, seen: dict) -> bool:
+    """A waiting line other than a teaching rule that fewer than SIGHTINGS chats proposed."""
+    sessions = seen.get((p["page"], changes.text_hash(p["text"])), {}).get("sessions", ())
+    return p["page"] != "teaching-contract" and len(sessions) < limits.SIGHTINGS
+
+
+def _waiting(ctx: _Context) -> list[dict]:
+    """The waiting lines: a single inference leaves SINGLE_DAYS after its stamp (inbox.md keeps
+    it), a paused producer's lines are not offered, near-copies are one card."""
+    seen = inbox._proposals(ctx.events)
+    cut = changes.days_before(ctx.today, limits.SINGLE_DAYS)
     waiting = [
         {
             **p,
             "section": plain(p["section"], 80),
             "text": claim_rows._shown(p["text"]),
-            "single": single(p),
-            "guess": True,
-        }  # A23: a waiting line is an unconfirmed guess
-        for p in inbox.pending(vault, today)
-        if not (single(p) and (p["since"] or "~") < cut)
-        and inbox.producer_of(seen, p["page"], p["text"]) not in off
+            "single": _is_single(p, seen),
+            "guess": True,  # a waiting line is an unconfirmed guess
+        }
+        for p in inbox.pending(ctx.vault, ctx.today)
+        if not (_is_single(p, seen) and (p["since"] or "~") < cut)
+        and inbox.producer_of(seen, p["page"], p["text"]) not in ctx.off
     ]
-    waiting = [
-        {
-            **{k: v for k, v in g.items() if k != "members"},
-            "keys": [m["key"] for m in g["members"]],
-        }  # D5: one card per near-copy group
+    return [
+        near_copies.merged(g, keys=[m["key"] for m in g["members"]])
         for page in dict.fromkeys(p["page"] for p in waiting)
         for g in near_copies.collapse([p for p in waiting if p["page"] == page])
     ]
-    known = claim_rows.known_texts(vault)
-    back = repeats.reinforced(events, known)
 
-    def said(cid: str) -> dict:  # G5b-4: how often chats said the line, a fold (`reinforced`)
-        x = back.get(cid)
-        return {"said": {"times": len(x["sessions"]), "last": x["last"]}} if x else {}
 
-    old = [{**x, **said(x["id"])} for x in aging.stale(rows, events, today, known)]
+def _stale_cards(ctx: _Context) -> list[dict]:
+    old = aging.stale(ctx.rows, ctx.events, ctx.today, ctx.known)
+    return [{**x, **ctx.said(x["id"])} for x in old]
 
-    def side(r: dict) -> dict:
-        return {
-            "page": r["page"],
-            "id": r["id"],
-            "text": claim_rows._shown(r["text"]),
-            **said(r["id"]),
-            **guess(r["id"]),
+
+def _conflict_cards(ctx: _Context) -> list[dict]:
+    return [
+        {
+            "key": c["key"],
+            "why": c["why"],
+            "left": ctx.side(c["left"]),
+            "right": ctx.side(c["right"]),
         }
-
-    current = [r for r in rows if not claims.expired(r["text"], today)]  # = live_rows
-    pairs = [
-        {"key": c["key"], "why": c["why"], "left": side(c["left"]), "right": side(c["right"])}
-        for c in near_copies.conflicts(current, events, known)
+        for c in near_copies.conflicts(ctx.current, ctx.events, ctx.known)
     ]
-    from keepfold import corrections, more_sources  # read imported pages: only the Review asks
 
-    rules = [
+
+def _rule_cards(ctx: _Context) -> list[dict]:
+    from keepfold import corrections  # reads imported pages: only the Review asks
+
+    found = (
+        []
+        if "corrections" in ctx.off
+        else corrections.proposals(ctx.vault, ctx.events, ctx.current)
+    )
+    return [
         {
             "key": x["key"],
             "text": claim_rows._shown(x["text"]),
             "chats": x["chats"],
             "page": x["page"],
         }
-        for x in ([] if "corrections" in off else corrections.proposals(vault, events, current))
+        for x in found
     ]
-    decisions = [
-        {**x, "project": plain(x["project"], 80), "subject": plain(x["subject"], limits.SHOWN)}
-        for x in ([] if "decisions" in off else more_sources.decision_proposals(vault, events))
-    ]
-    from keepfold import tags  # it imports this module
 
-    forget = [
+
+def _decision_cards(ctx: _Context) -> list[dict]:
+    from keepfold import more_sources  # reads imported pages: only the Review asks
+
+    found = [] if "decisions" in ctx.off else more_sources.decision_proposals(ctx.vault, ctx.events)
+    return [
+        {**x, "project": plain(x["project"], 80), "subject": plain(x["subject"], limits.SHOWN)}
+        for x in found
+    ]
+
+
+def _forget_cards(ctx: _Context) -> list[dict]:
+    from keepfold import tags  # it imports this package
+
+    found = [] if "forget" in ctx.off else tags.forget_cards(ctx.vault, ctx.events, ctx.today)
+    return [
         {
             "key": g["key"],
             "keys": [m["key"] for m in g["members"]],
             "text": plain(g["text"], limits.SHOWN),
             "candidates": list(
-                {c["id"]: side(c) for m in g["members"] for c in m["candidates"]}.values()
+                {c["id"]: ctx.side(c) for m in g["members"] for c in m["candidates"]}.values()
             ),
         }
-        for g in near_copies.collapse(
-            [] if "forget" in off else tags.forget_cards(vault, events, today)
-        )
+        for g in near_copies.collapse(found)
     ]
+
+
+def _import_cards(ctx: _Context) -> list[dict]:
     from keepfold import sources
 
-    imports = [
-        {**x, "title": plain(x["title"], limits.SHOWN)} for x in sources.edited_pages(vault, events)
+    return [
+        {**x, "title": plain(x["title"], limits.SHOWN)}
+        for x in sources.edited_pages(ctx.vault, ctx.events)
     ]
-    unsafe = [
+
+
+def _unsafe_cards(ctx: _Context) -> list[dict]:
+    flagged = [
+        x for x in guarded.unsafe_lines(ctx.vault, ctx.events) if x["page"] not in ctx.hidden
+    ]
+    return [
         {
             "key": g["key"],
             "page": g["page"],
@@ -154,107 +211,123 @@ def view(vault, events, today: str, legacy: dict | None = None, private: bool = 
             "ids": [m["id"] for m in g["members"]],
             "invisible": claims.invisible(g["what"]),
             "command": bool(g.get("command")),
-            **guess(g["id"]),
-            "text": claim_rows._shown("".join(c for c in g["text"] if c.isprintable())),
+            **ctx.guess(g["id"]),
+            "text": claim_rows._shown(_printable(g["text"])),
         }
-        for g in near_copies.collapse(
-            [x for x in guarded.unsafe_lines(vault, events) if x["page"] not in hidden]
-        )
+        for g in near_copies.collapse(flagged)
     ]
-    outside = [
+
+
+def _outside_cards(ctx: _Context) -> list[dict]:
+    return [
         {
             "key": x["key"],
             "page": x["page"],
             "section": plain(x["section"] or "", 80),
             "id": x["id"],
-            **guess(x["id"]),
-            "text": claim_rows._shown(
-                "".join(c for c in claims.strip_id(x["line"]).removeprefix("- ") if c.isprintable())
-            ),
+            **ctx.guess(x["id"]),
+            "text": claim_rows._shown(_printable(claims.strip_id(x["line"]).removeprefix("- "))),
         }
-        for x in guarded.outside_lines(vault, events)
-        if x["page"] not in hidden
+        for x in guarded.outside_lines(ctx.vault, ctx.events)
+        if x["page"] not in ctx.hidden
     ]
-    spare = monthly_cap._spare_left(
-        events, today
-    )  # G7: crowded first, then unused, within the month's cap
-    lines, window = monthly_cap.crowded(vault, current) if spare else ([], 0)
+
+
+def _capped_cards(ctx: _Context) -> tuple[list[dict], list[dict], list[dict]]:
+    """(crowded, unhealthy, unused) cards, which share the month's cap in that order."""
+    spare = monthly_cap._spare_left(ctx.events, ctx.today)
+    lines, window = monthly_cap.crowded(ctx.vault, ctx.current) if spare else ([], 0)
     crowd = [
-        {**side(x), "cut": x["cut"], "seen": x["seen"], "window": window} for x in lines[:spare]
+        {**ctx.side(x), "cut": x["cut"], "seen": x["seen"], "window": window} for x in lines[:spare]
     ]
-    # R82 L4: the unhealthy playbooks share the monthly cap, after the crowded lines
-    sick = (
-        monthly_cap.unhealthy(vault, events, today)[: spare - len(crowd)]
-        if spare > len(crowd)
-        else []
-    )
+    sick = []
+    if spare > len(crowd):
+        sick = monthly_cap.unhealthy(ctx.vault, ctx.events, ctx.today)[: spare - len(crowd)]
     room = spare - len(crowd) - len(sick)
-    books, calls, since = monthly_cap.unused(vault, events, today) if room > 0 else ([], 0, None)
-    books = [{**x, "calls": calls, "since": since} for x in books[:room]]
-    pin = [
-        {**side(x), "proofs": x["proofs"], "apps": x["apps"], "served": x["served"]}
-        for x in pin_core.promote(vault, current, events, today)
-    ]  # R28a: one a month at most
-    marked = {x["id"] for x in (*old, *unsafe, *outside, *crowd, *pin) if x.get("guess")}
-    marked |= {s["id"] for c in pairs for s in (c["left"], c["right"]) if s.get("guess")}
-    marked |= {c["id"] for g in forget for c in g["candidates"] if c.get("guess")}
-    left = max(
-        0,
-        limits.TODAY_MAX
-        - producers.answered_today(events, today, {r["id"] for r in rows if r["page"] == "goals"}),
+    books, calls, since = [], 0, None
+    if room > 0:
+        books, calls, since = monthly_cap.unused(ctx.vault, ctx.events, ctx.today)
+    return crowd, sick, [{**x, "calls": calls, "since": since} for x in books[:room]]
+
+
+def _pin_cards(ctx: _Context) -> list[dict]:
+    """The "Pin it to Core?" card: one a month at most."""
+    return [
+        {**ctx.side(x), "proofs": x["proofs"], "apps": x["apps"], "served": x["served"]}
+        for x in pin_core.promote(ctx.vault, ctx.current, ctx.events, ctx.today)
+    ]
+
+
+def _guess_ids(boards: dict[str, list[dict]]) -> set[str]:
+    """The ids of the claim lines shown as a guess on any board."""
+    one_side = (
+        *boards["stale"],
+        *boards["unsafe"],
+        *boards[guarded.OUTSIDE],
+        *boards["crowded"],
+        *boards["promote"],
     )
-    contra = (
+    marked = {x["id"] for x in one_side if x.get("guess")}
+    for c in boards["conflicts"]:
+        marked |= {s["id"] for s in (c["left"], c["right"]) if s.get("guess")}
+    for g in boards["forget"]:
+        marked |= {c["id"] for c in g["candidates"] if c.get("guess")}
+    return marked
+
+
+def _today_cards(ctx: _Context, boards: dict[str, list[dict]]) -> tuple[list[dict], int]:
+    """(Today's cards, how many of the day's TODAY_MAX are left): the unsafe and outside lines
+    first (always asked), then the Still your goal? card, then `_today`'s order."""
+    goals = {r["id"] for r in ctx.rows if r["page"] == "goals"}
+    left = max(0, limits.TODAY_MAX - producers.answered_today(ctx.events, ctx.today, goals))
+    first = [{"type": "unsafe", "key": x["key"]} for x in boards["unsafe"]]
+    first += [{"type": guarded.OUTSIDE, "key": x["key"]} for x in boards[guarded.OUTSIDE]]
+    goal = [{"type": limits.GOAL, "key": x["key"]} for x in boards["stale"] if x.get("ask")]
+    rest = goal + _today(boards["pending"], boards["conflicts"], boards["rules"], boards["contra"])
+    return first + rest[: max(0, left - len(first))], left
+
+
+def view(vault, events, today: str, legacy: dict | None = None, private: bool = False) -> dict:
+    """The Review view: every text is shown text (`_shown`). The badge `count` is the Today's 5
+    cards still unanswered; `more` counts every board's cards. A single inference (a waiting line
+    other than a teaching rule that fewer than SIGHTINGS chats proposed) leaves the view
+    SINGLE_DAYS after its stamp (inbox.md keeps it), and `today` orders at most TODAY_MAX cards a
+    day (`_today`). A `paused` producer's cards (`ledger`) are not offered; `paused` lists them for
+    the Status line. A claim line on a card that chats said again carries `said` {times, last}
+    (`reinforced`)."""
+    events = list(events)
+    led = producers.ledger(events, legacy)
+    off = {p for p, x in led.items() if x["paused"]}
+    ctx = _Context(vault, events, today, off)
+    boards: dict[str, list[dict]] = {}
+    boards["pending"] = _waiting(ctx)
+    boards["expired"] = _expired(ctx)
+    boards["stale"] = _stale_cards(ctx)
+    boards["conflicts"] = _conflict_cards(ctx)
+    boards["rules"] = _rule_cards(ctx)
+    boards["decisions"] = _decision_cards(ctx)
+    boards["forget"] = _forget_cards(ctx)
+    boards["imports"] = _import_cards(ctx)
+    boards["unsafe"] = _unsafe_cards(ctx)
+    boards[guarded.OUTSIDE] = _outside_cards(ctx)
+    boards["crowded"], boards["unhealthy"], boards["unused"] = _capped_cards(ctx)
+    boards["promote"] = _pin_cards(ctx)
+    boards["contra"] = (
         [] if "night_contra" in off else contra_flags.contra_cards(vault, events, today, private)
     )
-    first = (
-        [{"type": "unsafe", "key": x["key"]} for x in unsafe]  # G6: always asked, first
-        + [{"type": guarded.OUTSIDE, "key": x["key"]} for x in outside]
-    )  # R5a: likewise
-    goal = [
-        {"type": limits.GOAL, "key": x["key"]} for x in old if x.get("ask")
-    ]  # 1b: next, when room
-    today_ = first + (goal + _today(waiting, pairs, rules, contra))[: max(0, left - len(first))]
-    from keepfold.night import cards  # CHAT-SORTING-3DEC §7: the unsorted chats' cards
+    from keepfold.night import cards  # the unsorted chats' cards
 
-    sort = [] if cards.PRODUCER in off else cards.view(vault, events)
+    boards["chats"] = [] if cards.PRODUCER in off else cards.view(vault, events)
+    today_, left = _today_cards(ctx, boards)
+    paused = [{"producer": p, "label": limits.PRODUCERS[p], **led[p]} for p in sorted(off)]
     return {
-        "pending": waiting,
-        "chats": sort,
-        "expired": expired,
-        "stale": old,
-        "conflicts": pairs,
-        "contra": contra,
-        "rules": rules,
-        "decisions": decisions,
-        "forget": forget,
-        "imports": imports,
-        "unsafe": unsafe,
-        guarded.OUTSIDE: outside,
-        "crowded": crowd,
-        "unhealthy": sick,
-        "unused": books,
-        "promote": pin,
+        **{k: boards[k] for k in _BOARD_ORDER},
         "today": today_,
         "today_left": left,
-        "paused": [{"producer": p, "label": limits.PRODUCERS[p], **led[p]} for p in sorted(off)],
-        "count": len(today_),  # D4: the badge counts only Today's 5 still unanswered
-        "guesses": len(waiting) + len(marked),  # A23: cards about a guess, in every board
-        "more": len(waiting)
-        + len(expired)
-        + len(old)
-        + len(pairs)
-        + len(contra)
-        + len(rules)
-        + len(decisions)
-        + len(forget)
-        + len(imports)
-        + len(unsafe)
-        + len(outside)
-        + len(crowd)
-        + len(sick)
-        + len(books)
-        + len(pin)
-        + len(sort),
+        "paused": paused,
+        "count": len(today_),  # the badge counts only Today's 5 still unanswered
+        "guesses": len(boards["pending"]) + len(_guess_ids(boards)),  # cards about a guess
+        "more": sum(len(cards_) for cards_ in boards.values()),
     }
 
 

@@ -29,48 +29,54 @@ __all__ = (
 )
 
 
+def _flags(r: dict, section_commands: dict) -> tuple[str | None, str | None]:
+    """(what claims.unsafe flags, else what claims.command flags) of live row `r`: its text or
+    its section. `section_commands` memoises the section check, one per section."""
+    what = claims.unsafe(r["text"], r["page"]) or claims.unsafe(r["section"], r["page"])
+    if what:
+        return what, None
+    if r["section"] not in section_commands:
+        section_commands[r["section"]] = claims.command(r["section"])
+    return None, claims.command(r["text"]) or section_commands[r["section"]]
+
+
+def _unsafe_key(r: dict) -> str:
+    """A flagged line's card key: its page, section and exact text, so an edited line is new."""
+    return hashlib.sha256(f"{r['page']}\n{r['section']}\n{r['text']}".encode()).hexdigest()[:16]
+
+
+def _unsafe_card(r: dict, key: str, what: str | None, cmd: str | None) -> dict:
+    return {
+        "key": key,
+        "page": r["page"],
+        "id": r["id"],
+        "section": r["section"],
+        "text": r["text"],
+        "what": what or cmd,
+        **({"command": True} if cmd else {}),
+    }
+
+
 def unsafe_lines(vault, events) -> list[dict]:
-    """G6: the live claim lines (private pages too) whose text or section claims.unsafe flags
-    and Keep has not kept, as {key, page, id, section, text (raw), what}. Keep is a `dismiss`
-    change on id `unsafe` holding the key's hash (`dismissed`); the key hashes the page and the
-    exact line, so a line edited since is checked again.
-    G5b-6: also a line whose text or section claims.command flags, when an AI app wrote it
-    (tier agent or exposed, or confirmed by a yes other than the owner's click or tag); its row
-    has `command: True`. The tier fold runs only when such a line is found."""
+    """The live claim lines (private pages too) whose text or section claims.unsafe flags and
+    Keep has not kept, as {key, page, id, section, text (raw), what}. Keep is a `dismiss` change
+    on id `unsafe` holding the key's hash (`dismissed`); the key hashes the page and the exact
+    line, so a line edited since is checked again.
+    Also a line whose text or section claims.command flags, when an AI app wrote it (tier agent
+    or exposed, or confirmed by a yes other than the owner's click or tag); its row has
+    `command: True`. The tier fold runs only when such a line is found."""
     events = list(events)
-    voided, kept = changes._voided(events), set()
-    for e in events:
-        c = changes._payload(e).get("change") if e.get("kind") == "change" else None
-        if (
-            isinstance(c, dict)
-            and c.get("tool") == "dismiss"
-            and c.get("id") == "unsafe"
-            and e.get("id") not in voided
-        ):
-            kept.add(c.get("hash"))
-    out, sections = [], {}
+    kept = changes.dismissed_hashes(events, "unsafe")
+    out, section_commands = [], {}
     for r in claims.rows(vault):
         if r["status"] != "live":
             continue
-        what = claims.unsafe(r["text"], r["page"]) or claims.unsafe(r["section"], r["page"])
-        if not what and r["section"] not in sections:
-            sections[r["section"]] = claims.command(r["section"])
-        cmd = None if what else claims.command(r["text"]) or sections[r["section"]]
+        what, cmd = _flags(r, section_commands)
         if not (what or cmd):
             continue
-        key = hashlib.sha256(f"{r['page']}\n{r['section']}\n{r['text']}".encode()).hexdigest()[:16]
+        key = _unsafe_key(r)
         if changes.text_hash(key) not in kept:
-            out.append(
-                {
-                    "key": key,
-                    "page": r["page"],
-                    "id": r["id"],
-                    "section": r["section"],
-                    "text": r["text"],
-                    "what": what or cmd,
-                    **({"command": True} if cmd else {}),
-                }
-            )
+            out.append(_unsafe_card(r, key, what, cmd))
     if any(x.get("command") for x in out):
         by = {(t["page"], t["id"]): t for t in claims.tiers(vault, events)}
         out = [x for x in out if not x.get("command") or _by_app(by.get((x["page"], x["id"])))]
@@ -104,33 +110,36 @@ def line_key(page: str, line: str) -> str:
     return f"{page}:{line_hash(line)}"
 
 
-def guarded_lines(vault) -> list[dict]:
-    """R5a: every line an AI app may be served from the GUARDED pages, as {page, section,
-    line, id (a claim row's, else None), key}: on me/core and me/setup the non-blank lines of
-    each `## ` section but Past and Not me, its heading included (keepfold_context serves a
-    section's other lines too); on the contract every non-blank line, front matter too."""
-    out = []
-    for page in GUARDED:
-        p = vault.root / "me" / f"{page}.md"
-        text = p.read_bytes().decode("utf-8") if p.is_file() else ""
-        claim = page in claims.PAGES
-        ids = {r["line_no"]: r["id"] for r in claims.parse(page, text)} if claim else {}
-        section = None
-        for no, ln in enumerate(text.splitlines()):
-            if claim and (m := claims._H2.match(ln)):
-                section = m.group(1)
-            if not ln.strip() or claim and (section is None or section.lower() in claims.RESERVED):
-                continue
-            out.append(
-                {
-                    "page": page,
-                    "section": section,
-                    "line": ln.rstrip(),
-                    "id": ids.get(no),
-                    "key": line_key(page, ln),
-                }
-            )
+def _page_lines(vault, page: str) -> list[dict]:
+    """The lines of one GUARDED page an AI app may be served, as `guarded_lines` describes."""
+    p = vault.root / "me" / f"{page}.md"
+    text = p.read_bytes().decode("utf-8") if p.is_file() else ""
+    claim = page in claims.PAGES
+    ids = {r["line_no"]: r["id"] for r in claims.parse(page, text)} if claim else {}
+    out, section = [], None
+    for no, ln in enumerate(text.splitlines()):
+        if claim and (m := claims._H2.match(ln)):
+            section = m.group(1)
+        if not ln.strip() or claim and (section is None or section.lower() in claims.RESERVED):
+            continue
+        out.append(
+            {
+                "page": page,
+                "section": section,
+                "line": ln.rstrip(),
+                "id": ids.get(no),
+                "key": line_key(page, ln),
+            }
+        )
     return out
+
+
+def guarded_lines(vault) -> list[dict]:
+    """Every line an AI app may be served from the GUARDED pages, as {page, section, line, id (a
+    claim row's, else None), key}: on me/core and me/setup the non-blank lines of each `## `
+    section but Past and Not me, its heading included (keepfold_context serves a section's other
+    lines too); on the contract every non-blank line, front matter too."""
+    return [x for page in GUARDED for x in _page_lines(vault, page)]
 
 
 def _baseline(vault) -> dict | None:
@@ -154,14 +163,10 @@ def logged_baseline(events) -> dict | None:
     return None
 
 
-def guard(vault, events) -> tuple[dict | None, set]:
-    """R5a: ({page: line hashes Keepfold wrote or found at the baseline}, None before the
-    baseline is taken; the hashes of the kept card keys). Written: an unvoided change on a
-    GUARDED page listing its `lines` (keepfold_patch), or a retire's `kept` line it stamped with
-    `(since …)` (R13a); kept: a `dismiss` change on id OUTSIDE. The baseline is GUARD_FILE, else
-    its copy in the log; with both gone from a vault whose format step 0006 ran, it is empty, so
-    every line Keepfold did not write counts as changed outside (D7 §2.7: fails closed)."""
-    events = list(events)
+def _loaded_baseline(vault, events: list[dict]) -> dict | None:
+    """The baseline: GUARD_FILE, else its copy in the log; with both gone from a vault whose
+    format step 0006 ran, an empty one (so every line Keepfold did not write counts as changed
+    outside: fails closed). None for a vault that never took one."""
     base = _baseline(vault)
     if base is None:
         base = logged_baseline(events)
@@ -169,18 +174,31 @@ def guard(vault, events) -> tuple[dict | None, set]:
         vault_format.state(vault.root).stamp
     ):
         base = {}
-    voided, ok, kept = changes._voided(events), {p: set() for p in GUARDED}, set()
-    for e in events:
-        c = changes._payload(e).get("change") if e.get("kind") == "change" else None
-        if not isinstance(c, dict) or e.get("id") in voided:
-            continue
+    return base
+
+
+def _written_hashes(events: list[dict]) -> dict[str, set]:
+    """{GUARDED page: hashes of the lines Keepfold wrote}: an unvoided change on the page listing
+    its `lines` (keepfold_patch), or a retire's `kept` line it stamped with `(since ...)`."""
+    ok: dict[str, set] = {p: set() for p in GUARDED}
+    for _, c in changes.live_changes(events):
         if c.get("id") in GUARDED and isinstance(c.get("lines"), list):
             ok[c["id"]].update(h for h in c["lines"] if isinstance(h, str))
-        elif c.get("tool") == "dismiss" and c.get("id") == OUTSIDE:
-            kept.add(c.get("hash"))
-        k = c.get("kept")  # R13a: the line a retire stamped `(since …)`, as Keepfold wrote it
+        k = c.get("kept")  # the line a retire stamped `(since ...)`, as Keepfold wrote it
         if isinstance(k, dict) and k.get("page") in GUARDED and isinstance(k.get("line"), str):
             ok[k["page"]].add(k["line"])
+    return ok
+
+
+def guard(vault, events) -> tuple[dict | None, set]:
+    """({page: line hashes Keepfold wrote or found at the baseline}, None before the baseline is
+    taken; the hashes of the kept card keys). Written: `_written_hashes`; kept: a `dismiss` change
+    on id OUTSIDE. The baseline is GUARD_FILE, else its copy in the log; with both gone from a
+    vault whose format step 0006 ran, it is empty, so every line Keepfold did not write counts as
+    changed outside (fails closed)."""
+    events = list(events)
+    base = _loaded_baseline(vault, events)
+    ok, kept = _written_hashes(events), changes.dismissed_hashes(events, OUTSIDE)
     if base is None:
         return None, kept
     for p in GUARDED:
