@@ -420,6 +420,17 @@ def _schedule(q: dict, every: list, sources: dict) -> dict:
     today = date.fromisoformat(q["today"])
     # no date phrase: every pending assessment from today on
     lo, hi = (q["lo"], q["hi"]) if q.get("period") else (q["today"], None)
+    rows = _assessment_rows(every, lo, hi)
+    cal_hi = (today + timedelta(days=CALENDAR_DAYS)).isoformat()
+    rows += _calendar_rows(every, lo, min(hi or cal_hi, cal_hi), rows)
+    for r in rows:
+        r["days_left"] = (date.fromisoformat(r["day"]) - today).days
+    rows.sort(key=lambda r: (r["day"], r["source"] != "assessment", r["title"]))
+    return _out(q, every, rows, sources, calendar_days=CALENDAR_DAYS)
+
+
+def _assessment_rows(every: list, lo: str, hi: str | None) -> list[dict]:
+    """The pending assessments dated `lo` or later (and by `hi`, when there is one)."""
     rows = []
     for i, n, _ in every:
         d = str(n["fields"].get("date") or "")[:10]
@@ -438,23 +449,24 @@ def _schedule(q: dict, every: list, sources: dict) -> dict:
                     "what": chat_study._title(n["fields"].get("kind") or ""),
                 }
             )
-    named = {(r["day"], w) for r in rows for w in _WORD.findall(r["title"].lower())}
-    cal_hi = (today + timedelta(days=CALENDAR_DAYS)).isoformat()
+    return rows
+
+
+def _calendar_rows(every: list, lo: str, last: str, assessments: list[dict]) -> list[dict]:
+    """The imported calendar lines dated from `lo` to `last`, except those an assessment
+    already names on the same day."""
+    named = {(r["day"], w) for r in assessments for w in _WORD.findall(r["title"].lower())}
+    rows = []
     for i, n, _ in every:
         if n["kind"] != "resource" or not i.startswith("calendar-"):
             continue
         for ln in n["body"].splitlines():
-            if not (m := _CAL_LINE.fullmatch(ln.strip())) or not (
-                lo <= m[1] <= (hi or cal_hi) and m[1] <= cal_hi
-            ):
+            if not (m := _CAL_LINE.fullmatch(ln.strip())) or not lo <= m[1] <= last:
                 continue
             title = chat_study._title(m[2])[:120]
             if title and not {(m[1], w) for w in _WORD.findall(title.lower())} & named:
                 rows.append({"id": i, "title": title, "day": m[1], "source": "calendar"})
-    for r in rows:
-        r["days_left"] = (date.fromisoformat(r["day"]) - today).days
-    rows.sort(key=lambda r: (r["day"], r["source"] != "assessment", r["title"]))
-    return _out(q, every, rows, sources, calendar_days=CALENDAR_DAYS)
+    return rows
 
 
 def _names(text: str, i: str) -> bool:
