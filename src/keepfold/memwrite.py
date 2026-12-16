@@ -66,6 +66,13 @@ _ESCAPE = re.compile(
 ALREADY = "already landed"
 UNDONE = "you undid this import"
 NOT_SAVED = "not saved (the line is already there, or was refused)"
+CHAT_WHY = {  # why `chat_import.one_chat` left a chat out
+    "forgotten": sources.FORGOTTEN,
+    "undone": UNDONE,
+    "empty": "no turns of yours",
+    "off_chat": "you turned it off (//off)",
+    "skipped_category": "its topic is set to skip",
+}
 WHY = {
     "secret_detected": "has a secret in it",
     "vault_locked": "the vault was busy",
@@ -206,6 +213,19 @@ def _day(*times: str | None) -> str | None:
 
 
 @dataclass
+class _PageSpec:
+    """Where one page or playbook goes in the vault."""
+
+    ik: str  # the item key its events carry
+    kind: str  # "note" for a playbook, else "resource"
+    pid: str
+    path: Path
+    title: str
+    origin: str
+    text: str
+
+
+@dataclass
 class _Claim:
     ik: str
     sid: str
@@ -220,8 +240,17 @@ class _Claim:
     updated: bool
 
 
+def _claim_since(rec: memrec.Record) -> str | None:
+    """The day a line is stamped `(since DAY)`: a world or created time, never a filed one."""
+    if rec.time_source == "world":
+        return _day(rec.valid_from, rec.source_time)
+    if rec.time_source == "created":
+        return _day(rec.source_time, rec.valid_from)
+    return None
+
+
 class Writer:
-    def __init__(self, vault: Vault, tool: str, batch: str, dry: bool, settings, now: datetime):
+    def __init__(self, vault: Vault, tool: str, batch: str, dry: bool, *, settings, now: datetime):
         self.vault, self.tool, self.batch, self.dry, self.now = vault, tool, batch, dry, now
         self.settings = settings
         self.today = local_day(now)
@@ -284,6 +313,7 @@ class Writer:
         sid: str,
         sha: str,
         status: str,
+        *,
         reason: str | None = None,
         ids: list[str] | None = None,
         batch: str | None = None,
@@ -302,15 +332,15 @@ class Writer:
     def skip(self, rec, sid, sha, reason: str, *, store: bool = True) -> None:
         self.res.skipped[reason] += 1
         if store:
-            self.row(rec, sid, sha, "skipped", reason)
+            self.row(rec, sid, sha, "skipped", reason=reason)
 
     def fail(
-        self, rec, sid, sha, pos: int, err: BaseException, ids: list[str] | None = None
+        self, rec, sid, sha, pos: int, err: BaseException, *, ids: list[str] | None = None
     ) -> None:
         code = getattr(err, "code", None)
         why = WHY.get(code) or ("could not be written" if code else type(err).__name__)
         self.res.failed.append((pos, why))
-        self.row(rec, sid, sha, "failed", why, ids)
+        self.row(rec, sid, sha, "failed", reason=why, ids=ids)
 
     # -- the run --
 
@@ -335,11 +365,11 @@ class Writer:
         changed = self.ledger.changed_from(sid, sha)
         try:
             if rec.kind == "claim":
-                self.claim(rec, pos, sid, sha, body, changed)
+                self.claim(rec, pos, sid, sha, body, changed=changed)
             elif rec.kind == "chat":
                 self.chat(rec, pos, sid, sha, changed)
             else:
-                self.page(rec, pos, sid, sha, body, changed)
+                self.page(rec, pos, sid, sha, body, changed=changed)
         except (VaultError, OSError, ValueError) as e:
             self.fail(rec, sid, sha, pos, e)
 
@@ -353,11 +383,11 @@ class Writer:
         return sources._sha(text), text
 
     def done(self, rec, sid, sha, ids, batch=None) -> None:
-        self.row(rec, sid, sha, "landed", None, ids, batch)
+        self.row(rec, sid, sha, "landed", ids=ids, batch=batch)
 
     # -- claims --
 
-    def claim(self, rec, pos, sid, sha, text, changed) -> None:
+    def claim(self, rec, pos, sid, sha, text, *, changed) -> None:
         ik = self.ik(sid, sha)
         fact = _one_line(text)
         if not fact:
@@ -365,21 +395,16 @@ class Writer:
         left = _forgotten(self.tomb, "", fact, f"{self.tool}://{sid}")
         if left is None or left != fact:
             return self.skip(rec, sid, sha, sources.FORGOTTEN)
-        page = {"preference": "preferences", "goal": "goals"}.get(rec.kind_hint, "profile")
         past = rec.status == "past"
         c = _Claim(
             ik,
             sid,
             sha,
             pos,
-            page,
+            {"preference": "preferences", "goal": "goals"}.get(rec.kind_hint, "profile"),
             fact,
             rec.status == "held" or rec.inference or rec.tier_hint == "private",
-            _day(rec.valid_from, rec.source_time)
-            if rec.time_source == "world"
-            else _day(rec.source_time, rec.valid_from)
-            if rec.time_source == "created"
-            else None,
+            _claim_since(rec),
             past,
             _day(rec.valid_to) if past else None,
             changed,
@@ -390,13 +415,8 @@ class Writer:
                 self.finish_past(rec, c, mark.get("claim"))
                 self.done(rec, sid, sha, mark["ids"], mark["batch"])
             return None
-        key = claims.norm(claims.bare(fact))
-        if key in self.seen or (have := self.have.get(key)) is not None and have != "not_me":
-            self.res.duplicate += 1
+        if self._known(rec, sid, sha, fact):
             return None
-        if key in self.have:  # a `## Not me` line: you said this is not you
-            return self.skip(rec, sid, sha, "you rejected it (Not me)")
-        self.seen.add(key)
         if self.dry:
             self.count(c)
             return None
@@ -404,6 +424,19 @@ class Writer:
         self.recs[ik] = rec
         if len(self.pending) >= CHUNK:
             self.flush()
+
+    def _known(self, rec, sid, sha, fact: str) -> bool:
+        """True when the line is already in the vault (a duplicate) or was rejected as `## Not
+        me` (skipped); otherwise the line is remembered for the rest of this run."""
+        key = claims.norm(claims.bare(fact))
+        if key in self.seen or (have := self.have.get(key)) is not None and have != "not_me":
+            self.res.duplicate += 1
+            return True
+        if key in self.have:  # a `## Not me` line: you said this is not you
+            self.skip(rec, sid, sha, "you rejected it (Not me)")
+            return True
+        self.seen.add(key)
+        return False
 
     def count(self, c: _Claim) -> None:
         self.res.landed += 1
@@ -439,7 +472,7 @@ class Writer:
             try:
                 self.finish_past(rec, c, claim)
             except (VaultError, OSError) as e:  # still its own line: undo takes it
-                self.fail(rec, c.sid, c.sha, c.pos, e, ids)
+                self.fail(rec, c.sid, c.sha, c.pos, e, ids=ids)
                 continue
             self.count(c)
             self.done(rec, c.sid, c.sha, ids)
@@ -478,79 +511,92 @@ class Writer:
 
     # -- pages and playbooks --
 
-    def page(self, rec, pos, sid, sha, text, changed) -> None:
-        ik, play = self.ik(sid, sha), rec.kind == "playbook"
+    def page_spec(self, rec, sid: str, sha: str, text: str) -> _PageSpec | str:
+        """Where a page or playbook goes, or the reason it is skipped."""
+        play = rec.kind == "playbook"
         title = (
             " ".join(sources.scrub(rec.title).split())[:120] or _one_line(text)[:60] or "Untitled"
         )
         origin = f"{self.tool}://{sid}"
         left = _forgotten(self.tomb, title, text, origin)
         if left is None or left != text or not text.strip():
-            return self.skip(rec, sid, sha, sources.FORGOTTEN if text.strip() else "no text")
+            return sources.FORGOTTEN if text.strip() else "no text"
         kind = "note" if play else "resource"
         pid = (page_slug(f"{self.tool}-{title}")[:70].rstrip("-.") or self.tool) + f"-{sha[:6]}"
-        path = self.vault.path_for(kind, pid)
-        mark = self.marks.get(ik)
-        if mark is not None and path.is_file():  # landed before its row was written
+        return _PageSpec(
+            self.ik(sid, sha), kind, pid, self.vault.path_for(kind, pid), title, origin, text
+        )
+
+    def page(self, rec, pos, sid, sha, text, *, changed) -> None:
+        spec = self.page_spec(rec, sid, sha, text)
+        if isinstance(spec, str):
+            return self.skip(rec, sid, sha, spec)
+        mark = self.marks.get(spec.ik)
+        if mark is not None and spec.path.is_file():  # landed before its row was written
             self.res.already += 1
             if not self.dry:
                 self.done(rec, sid, sha, mark["ids"], mark["batch"])
             return None
-        if path.is_file() or (not play and sha in self.hashes):
-            if path.is_file() and mark is None and not self.dry and self.mine(pid):
-                ids = [self.log_add(kind, pid, ik)["id"]]  # the page landed, its event did not
-                self.res.already += 1
-                return self.done(rec, sid, sha, ids)
-            self.res.duplicate += 1
-            return None
+        if spec.path.is_file() or (rec.kind != "playbook" and sha in self.hashes):
+            return self.existing_page(rec, sid, sha, spec, mark)
         if self.dry:
             self.res.landed += 1
             self.res.updated += changed
             return None
-        text = _ESCAPE.sub(lambda m: chr(92), text[:PAGE_CHARS])
-        tags = [t for t in (sources.scrub(x) for x in rec.tags) if t][:20]
-        date = _day(rec.valid_from, rec.source_time) or self.today
-        summary = _one_line(text)[:SUMMARY_CHARS]
-        if play:
-            body = f"# {title}\n\n## Steps\n{_demote(text)}\n\n## Pitfalls\n\n## Done when\n"
-            self.vault.create_note(
-                "note",
-                pid,
-                {
-                    "title": title,
-                    "kind": "note",
-                    "tags": [PLAYBOOK_TAG, *tags][:21],
-                    "summary": summary,
-                },
-                body,
-            )
-        else:
-            fields: dict[str, Any] = {
-                "title": title,
-                "kind": "resource",
-                "resource_type": "other",
-                "status": "reference",
-                "covers": [],
-                "related": [],
-                "date": date,
-                "summary": summary,
-            }
-            if tags:
-                fields["tags"] = tags
-            if rec.tier_hint == "private" or rec.status == "held":
-                fields["private"] = True
-            head = (
-                f"Source: {self.label} · Date: {date} · From: {sources.scrub(origin)} · sha: {sha}"
-            )
-            self.vault.create_note(
-                "resource", pid, fields, f"# {title}\n\n{head}\n\n{text}\n", cap=False
-            )
-            self.hashes[sha] = path
-        ev = self.log_add(kind, pid, ik)
+        self.create_page(rec, sha, spec)
+        ev = self.log_add(spec.kind, spec.pid, spec.ik)
         self.res.landed += 1
         self.res.updated += changed
         self.done(rec, sid, sha, [ev["id"]])
         self.ledger.flush()
+
+    def existing_page(self, rec, sid, sha, spec: _PageSpec, mark) -> None:
+        """The page is already in the vault: ours from an earlier run whose event was lost (its
+        event is logged now), or a duplicate."""
+        if spec.path.is_file() and mark is None and not self.dry and self.mine(spec.pid):
+            ids = [
+                self.log_add(spec.kind, spec.pid, spec.ik)["id"]
+            ]  # the page landed, its event did not
+            self.res.already += 1
+            return self.done(rec, sid, sha, ids)
+        self.res.duplicate += 1
+        return None
+
+    def create_page(self, rec, sha: str, spec: _PageSpec) -> None:
+        text = _ESCAPE.sub(lambda m: chr(92), spec.text[:PAGE_CHARS])
+        tags = [t for t in (sources.scrub(x) for x in rec.tags) if t][:20]
+        summary = _one_line(text)[:SUMMARY_CHARS]
+        if rec.kind == "playbook":
+            body = f"# {spec.title}\n\n## Steps\n{_demote(text)}\n\n## Pitfalls\n\n## Done when\n"
+            fields = {
+                "title": spec.title,
+                "kind": "note",
+                "tags": [PLAYBOOK_TAG, *tags][:21],
+                "summary": summary,
+            }
+            self.vault.create_note("note", spec.pid, fields, body)
+            return
+        date = _day(rec.valid_from, rec.source_time) or self.today
+        fields = {
+            "title": spec.title,
+            "kind": "resource",
+            "resource_type": "other",
+            "status": "reference",
+            "covers": [],
+            "related": [],
+            "date": date,
+            "summary": summary,
+        }
+        if tags:
+            fields["tags"] = tags
+        if rec.tier_hint == "private" or rec.status == "held":
+            fields["private"] = True
+        head = (
+            f"Source: {self.label} · Date: {date} · From: {sources.scrub(spec.origin)} · sha: {sha}"
+        )
+        body = f"# {spec.title}\n\n{head}\n\n{text}\n"
+        self.vault.create_note("resource", spec.pid, fields, body, cap=False)
+        self.hashes[sha] = spec.path
 
     def mine(self, pid: str) -> bool:
         """Is the page one this tool's earlier run made? Its id carries the tool and a sha."""
@@ -588,18 +634,7 @@ class Writer:
     def chat(self, rec, pos, sid, sha, changed) -> None:
         if self.tool not in chat_import.LABELS:
             return self.skip(rec, sid, sha, "no chat label for this tool")
-        # an untimed turn takes the time of the turn before it (the first a chat start or the
-        # chat's first known time); the import day only when the chat has no time at all
-        last = (
-            rec.source_time
-            or next((t.time for t in rec.turns if t.time), None)
-            or f"{self.today}T00:00:00Z"
-        )
-        turns = []
-        for t in rec.turns:
-            last = t.time or last
-            if t.role in MINE and t.text.strip():
-                turns.append((last, t.text))
+        turns = self._turns_of_yours(rec)
         if not turns:
             return self.skip(rec, sid, sha, "no turns of yours")
         # one chat id per source id (not per text): a chat that grew updates its page, and a
@@ -619,6 +654,26 @@ class Writer:
                 if not self.dry and what in ("saved", "updated", "unchanged")
                 else []
             )
+        self._count_chat(rec, sid, sha, what, ev, changed=changed)
+
+    def _turns_of_yours(self, rec: memrec.Record) -> list[tuple[str, str]]:
+        """(time, text) of each turn of yours. An untimed turn takes the time of the turn before
+        it (the first, a chat start or the chat's first known time); the import day only when the
+        chat has no time at all."""
+        last = (
+            rec.source_time
+            or next((t.time for t in rec.turns if t.time), None)
+            or f"{self.today}T00:00:00Z"
+        )
+        turns = []
+        for t in rec.turns:
+            last = t.time or last
+            if t.role in MINE and t.text.strip():
+                turns.append((last, t.text))
+        return turns
+
+    def _count_chat(self, rec, sid, sha, what: str, ev: list[str], *, changed) -> None:
+        """Count and record what `chat_import.one_chat` did with the chat."""
         if what in ("saved", "updated"):
             self.res.landed += 1
             self.res.updated += changed or what == "updated"
@@ -632,13 +687,7 @@ class Writer:
         elif what in ("earlier_import", "saved_by_hand", "edited_by_you", "deleted_by_you"):
             self.res.duplicate += 1
         else:
-            why = {
-                "forgotten": sources.FORGOTTEN,
-                "undone": UNDONE,
-                "empty": "no turns of yours",
-                "off_chat": "you turned it off (//off)",
-                "skipped_category": "its topic is set to skip",
-            }.get(what, what.replace("_", " "))
+            why = CHAT_WHY.get(what, what.replace("_", " "))
             self.skip(rec, sid, sha, why, store=what != "undone")
 
     def _chat_event(self, path: Path) -> list[str]:
@@ -691,9 +740,13 @@ def run(
         records = adapter.read(Path(path), rep) if path is not None else iter(())
     dry = not yes
     if dry:
-        return _go(Writer(vault, tool, mint_batch(now), True, settings, now), records, rep)
+        return _go(
+            Writer(vault, tool, mint_batch(now), True, settings=settings, now=now), records, rep
+        )
     with vault.job_lock(LOCK, 0, BUSY):
-        return _go(Writer(vault, tool, mint_batch(now), False, settings, now), records, rep)
+        return _go(
+            Writer(vault, tool, mint_batch(now), False, settings=settings, now=now), records, rep
+        )
 
 
 def _go(w: Writer, records, rep: memrec.Report) -> Result:
