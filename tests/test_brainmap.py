@@ -17,6 +17,7 @@ from typer.testing import CliRunner
 
 from keepfold import brainmap, dashboard, vecstore
 from keepfold.cli import app
+from keepfold.dashboard import data as dash_data
 from keepfold.events import EventLog
 from keepfold.semantic import CACHE
 from keepfold.vault import Vault
@@ -712,7 +713,7 @@ def test_cli_relayout(made, monkeypatch):
         seen.append(out["brain"])
         return out
 
-    monkeypatch.setattr(dashboard, "build_data", build_data)
+    monkeypatch.setattr(dash_data, "build_data", build_data)
     for flags in ((), ("--relayout",)):  # only --relayout builds the brain
         r = CliRunner().invoke(app, ["dashboard", "--no-open", "--vault", str(root), *flags])
         assert r.exit_code == 0, r.output

@@ -18,7 +18,7 @@ Answer key: **Yes** means the code or a document does it. **No** means Keepfold 
 
 | Question | Answer | Evidence |
 | --- | --- | --- |
-| Is note text treated as untrusted input? | Yes. It is wrapped in `<untrusted_note>` for AI apps and escaped in the dashboard | [claim: src/keepfold/ask.py::untrusted_note; src/keepfold/dashboard.py::default-src 'none'] |
+| Is note text treated as untrusted input? | Yes. It is wrapped in `<untrusted_note>` for AI apps and escaped in the dashboard | [claim: src/keepfold/ask.py::untrusted_note; src/keepfold/dashboard/export.py::default-src 'none'] |
 | Does the local app accept requests from other computers? | No. It listens on 127.0.0.1 only | [claim: src/keepfold/app/server.py::HOST] |
 | Are fields that prove who did what set by the server? | Yes. Event ids, times and source are stamped by the server, never taken from tool input | [claim: src/keepfold/events.py::Server-stamped] |
 | How is vulnerability reporting handled? | Privately, through GitHub's private vulnerability reporting | [claim: SECURITY.md] |
@@ -69,7 +69,7 @@ Answer key: **Yes** means the code or a document does it. **No** means Keepfold 
 | Can the team server be kept from the internet? | Yes. Zero egress is on by default and blocks connections outside the private network | [claim: ee/keepfold_business/src/keepfold_business/config.py::zero_egress; ee/keepfold_business/src/keepfold_business/egress.py::EgressError] |
 | Are secrets and ID numbers kept out of stored notes and AI apps? | Partly. Keepfold scans for secrets before saving, and hides Aadhaar, PAN, passport and card numbers from cloud AI apps | [claim: src/keepfold/vault.py::scan_secrets; src/keepfold/idmask.py::mask] |
 | Can a person delete their data? | Yes. `keepfold forget` removes a page and its copies. Git history, backups and what AI apps already received stay, and the receipt says so | [claim: src/keepfold/forget.py::forget; docs/PRIVACY.md::What it cannot remove] |
-| Does forget stop the same text coming back on import? | Yes. A tombstone of pseudonymised hashes is checked when notes and chats are imported. A hash is pseudonymised, not erased | [claim: src/keepfold/tombstone.py::Tombstone; src/keepfold/chat_import.py::tombstone] |
+| Does forget stop the same text coming back on import? | Yes. A tombstone of pseudonymised hashes is checked when notes and chats are imported. A hash is pseudonymised, not erased | [claim: src/keepfold/tombstone.py::Tombstone; src/keepfold/chat_import/landing.py::tombstone] |
 | Is data retained on a schedule? | On the team server, an admin sets a retention period per space. On a personal computer, the user decides | [claim: ee/keepfold_business/src/keepfold_business/cascade.py::retention_pass] |
 | Can a person take their data out? | Yes. `keepfold backup` and note export are built in, and a team member can export their personal space | [claim: src/keepfold/backup.py; src/keepfold/export_notes.py] |
 

@@ -20,6 +20,7 @@ from test_app import _serve, call, fakes  # noqa: F401  (a fixture: nothing real
 
 from keepfold import dashboard
 from keepfold.app import server
+from keepfold.dashboard import export as dash_export
 
 pytestmark = pytest.mark.usefixtures("home", "fakes")
 ROOT = Path(__file__).resolve().parents[1]
@@ -356,7 +357,7 @@ def test_the_inlined_bundle_has_no_script_close_or_comment_open_and_still_parses
         "export default [a, b, c, d, e];\n"
     )
     (web / "dash.js").write_text(evil, encoding="utf-8")
-    monkeypatch.setattr(dashboard, "WEB", web)
+    monkeypatch.setattr(dash_export, "WEB", web)
     html = dashboard.render_dash_snapshot({"pages": []})
     m = re.search(r'<script type="module">(.*?)</script>', html, re.DOTALL)
     js = m.group(1)

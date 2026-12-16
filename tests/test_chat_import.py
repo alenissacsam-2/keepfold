@@ -242,7 +242,7 @@ def test_a_rerun_is_idempotent_and_a_no_change_pass_only_stats(root_committed, d
         raise AssertionError("read a transcript on a no-change pass")
 
     with monkeypatch.context() as m:  # never monkeypatch.undo(): it drops the home isolation
-        m.setattr(chat_import, "read", no_read)
+        m.setattr(chat_import.landing, "read", no_read)
         assert chat_import.run(v) == {} and chat_import.pending(v) == []
     for f in root_committed.glob(chat_import.STATE + "*"):  # a lost state: read, write nothing
         f.unlink()
@@ -283,7 +283,7 @@ def _starts(monkeypatch):
         seen.append(f.tell())
         return real(f)
 
-    monkeypatch.setattr(chat_import, "_lines", spy)
+    monkeypatch.setattr(chat_import.readers, "_lines", spy)
     return seen
 
 
@@ -319,7 +319,7 @@ def test_a_huge_line_is_skipped_unparsed_and_a_half_written_one_waits(
     root_committed, dirs, monkeypatch
 ):
     code, _ = dirs
-    monkeypatch.setattr(chat_import, "MAX_LINE", 2000)
+    monkeypatch.setattr(chat_import.readers, "MAX_LINE", 2000)
     p = code / "p" / "big.jsonl"
     p.parent.mkdir(parents=True)
     whole = (
@@ -374,8 +374,8 @@ def test_a_cancel_stops_between_slices(root_committed, dirs, monkeypatch):
     code, _ = dirs
     for i in range(4):
         write(code / "p" / f"c{i}.jsonl", [u(f"question {i}")])
-    monkeypatch.setattr(chat_import, "SLICE_S", 0)
-    monkeypatch.setattr(chat_import, "REST_S", 0)
+    monkeypatch.setattr(chat_import.transcripts, "SLICE_S", 0)
+    monkeypatch.setattr(chat_import.transcripts, "REST_S", 0)
     calls = []
     got = chat_import.run(
         Vault(root_committed), cancelled=lambda: calls.append(1) or len(calls) > 2

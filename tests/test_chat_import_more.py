@@ -157,7 +157,7 @@ def test_a_codex_chat_grows_redacted_and_its_sub_agents_are_skipped(root_committ
     offsets = []
     real = chat_import.read
     monkeypatch.setattr(
-        chat_import,
+        chat_import.landing,
         "read",
         lambda path, prev=None, *a: (
             offsets.append((prev or {}).get("offset")) or real(path, prev, *a)

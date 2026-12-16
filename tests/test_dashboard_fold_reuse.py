@@ -230,7 +230,9 @@ def test_hidden_walks_the_vault_once_in_a_block_and_hands_out_copies(vault, monk
     want = planner.hidden(vault, cat)
     walks = []
     real = planner._hidden
-    monkeypatch.setattr(planner, "_hidden", lambda *a: (walks.append(a), real(*a))[1])
+    monkeypatch.setattr(
+        "keepfold.planner.visibility._hidden", lambda *a: (walks.append(a), real(*a))[1]
+    )
     with levels.sharing():
         got = planner.hidden(vault, cat)
         got.add("mine")  # a caller's own set

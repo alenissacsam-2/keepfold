@@ -160,7 +160,12 @@ def test_a_coding_page_is_read_only_through_its_in_my_words_lines(root):
 
 def test_a_private_chat_is_never_read(root, monkeypatch):
     seen = []
-    for mod, name in ((fact_harvest, "tier0"), (sn, "chat_of"), (chat_import, "_hash")):
+    for mod, name in (
+        (fact_harvest, "tier0"),
+        (sn, "chat_of"),
+        (chat_import, "_hash"),
+        (chat_import.landing, "_hash"),
+    ):
         real = getattr(mod, name)
         monkeypatch.setattr(
             mod,

@@ -42,7 +42,9 @@ def chats(root_committed):
         'title: "Ledger"\nkind: "resource"\n',
         "# Ledger\n\nNo timeline line any more.\n",
     )
-    chat_import._event(EventLog(Vault(r)), {}, "claude-code", "p/x", "Ledger", "chat-ledger", "h")
+    chat_import._event(
+        EventLog(Vault(r)), {}, ("claude-code", "p/x"), title="Ledger", pid="chat-ledger", h="h"
+    )
     note(r, "resources/book.md", 'title: "Book"\nkind: "resource"\n', "# Book\n\nA book.\n")
     note(r, "notes/trip.md", 'title: "Trip"\nkind: "note"\n', "# Trip\n\nSee [[chat-cars]].\n")
     git(r, "add", "-A")

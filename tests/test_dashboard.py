@@ -16,6 +16,8 @@ from typer.testing import CliRunner
 from keepfold import dashboard, levels, planner
 from keepfold.catalog import Catalog
 from keepfold.cli import app
+from keepfold.dashboard import data as dash_data
+from keepfold.dashboard import guide as dash_guide
 from keepfold.events import EventLog
 from keepfold.session import SessionManager
 from keepfold.vault import Vault
@@ -68,7 +70,7 @@ KEYS = {
     "applications",
     "oa_errors",
 }
-ASSETS = Path(dashboard.__file__).parent / "assets"
+ASSETS = dashboard.ASSETS
 # its header comment names the sinks it avoids; comments are not code
 BRAIN_JS = re.sub(
     r"/\*.*?\*/", "", (ASSETS / "brain3d.js").read_text(encoding="utf-8"), flags=re.DOTALL
@@ -770,12 +772,12 @@ def test_help_files_ship_in_the_wheel(tmp_path, monkeypatch):
         names = set(z.namelist())
         assert {"keepfold/assets/help/help.md", "keepfold/assets/help/GUIDE.md"} <= names
         z.extractall(tmp_path / "site", [n for n in names if n.startswith("keepfold/assets/help/")])
-    monkeypatch.setattr(dashboard, "ASSETS", assets)
-    monkeypatch.setattr(dashboard, "REPO", tmp_path / "not-a-checkout")
+    monkeypatch.setattr(dash_guide, "ASSETS", assets)
+    monkeypatch.setattr(dash_guide, "REPO", tmp_path / "not-a-checkout")
     h = dashboard._help()
     assert h["commands_md"].startswith("# Help")
     assert any("**Hub / topic tree**" in r for r in h["glossary_md"].splitlines())
-    monkeypatch.setattr(dashboard, "ASSETS", tmp_path / "nothing")
+    monkeypatch.setattr(dash_guide, "ASSETS", tmp_path / "nothing")
     assert dashboard._help() == {"commands_md": None, "glossary_md": None}
     # 3 Dec: the skill ships too, so an installed Keepfold can say Claude's copy is stale
     from keepfold import doctor, update
@@ -1013,7 +1015,7 @@ def test_a_leech_is_tagged_and_listed_for_someone_who_studies(root, monkeypatch)
     assert d["details"]["arrays-basics"]["leech"] == why
     assert "leech" not in d["details"]["two-pointers"]
     assert all(i["why"] == why for i in d["today"] if i["id"] == "arrays-basics")
-    monkeypatch.setattr(dashboard, "studies", lambda *a, **k: False)
+    monkeypatch.setattr(dash_data, "studies", lambda *a, **k: False)
     d = dashboard.build_data(Vault(root), now=NOW)
     assert d["leeches"] == [] and "leech" not in d["details"]["arrays-basics"]
 

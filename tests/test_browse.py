@@ -23,7 +23,16 @@ from conftest import git, note, windows_browsers
 from typer.testing import CliRunner
 
 from keepfold import backup, dashboard, events, semantic
-from keepfold.browse import Settings, build, filter_record, load_settings, privacy, sources
+from keepfold.browse import (
+    Settings,
+    build,
+    daypages,
+    filter_record,
+    load_settings,
+    placement,
+    privacy,
+    sources,
+)
 from keepfold.catalog import Catalog
 from keepfold.cli import app
 from keepfold.events import EventLog
@@ -684,6 +693,7 @@ def test_every_long_phase_says_how_far_it_got_in_counts_only(vault, browsers, mo
     from keepfold.browse import sites, vectors
 
     monkeypatch.setattr(build, "PROGRESS_S", 0)
+    monkeypatch.setattr(placement, "PROGRESS_S", 0)
     monkeypatch.setattr(sites, "PROGRESS_S", 0)
     monkeypatch.setattr(semantic, "PROGRESS_S", 0)
     monkeypatch.setattr(semantic, "_embedder", Embed())
@@ -1523,7 +1533,7 @@ R2_TITLES = [  # the second reviewer's p1/p2 probes: sensitive by meaning, hub-l
 def test_r2_no_probe_title_reaches_a_public_page_even_under_a_hub(tmp_path, monkeypatch):
     """H1/H2 moot: even when every title sits on a hub, the public page holds the hub, its
     time and counts, and the sensitive items add nothing to them."""
-    monkeypatch.setattr(build, "SHOWN", 100)
+    monkeypatch.setattr(daypages, "SHOWN", 100)
     items = [it(f"https://example.org/{n}", t, 9, secs=60) for n, t in enumerate(R2_TITLES)]
     v = Vault(tmp_path)
     where = build.place(items, HubEmbed(), HUB[0], HUB[1])
