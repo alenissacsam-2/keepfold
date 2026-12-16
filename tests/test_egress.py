@@ -206,7 +206,8 @@ def test_summary_is_one_line_per_outside_destination():
     outside = [e for e in egress.REGISTRY if not e.loopback]
     assert len(lines) == len({(e.dest, e.what) for e in outside}) < len(outside)
     assert all(isinstance(s, str) and s for s in lines) and len(set(lines)) == len(lines)
-    plugin = [s for s in lines if "Keepfold plugin" in s]  # cli.py and ai_apps/claude_code.py: one line
+    # cli.py and ai_apps/claude_code.py: one line
+    plugin = [s for s in lines if "Keepfold plugin" in s]
     assert len(plugin) == 1 and "you say yes, or when you connect Claude Code" in plugin[0]
     assert all(not e.dest.startswith("localhost") for e in outside)
     assert any(s.startswith("github.com") for s in lines)

@@ -25,8 +25,8 @@ ALLOWED = {
     "app/launch.py": "~/.keepfold/logs, the windowless app's stdout log",
     "crashlog.py": "~/.keepfold/logs/crash.log, the hooks' and server's crash record (type and "
     "place, no note text), plain append + os.replace rotation, not a vault file",
-    "app/server/application.py": "the owner's chosen snapshot file and ~/.keepfold app state, outside "
-    "the vault",
+    "app/server/application.py": "the owner's chosen snapshot file and ~/.keepfold app state, "
+    "outside the vault",
     "ai_apps/files.py": "agent rule files in other tools' folders (backed up, temp + os.replace)",
     "backup.py": "the backup zip at a path the owner names",
     "seal.py": "SealedWriter: the sealed (age) backup zip at the path backup.py names, via "
