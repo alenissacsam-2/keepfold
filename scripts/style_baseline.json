@@ -1,5 +1,8 @@
 {
  "files": {
+  "(jscpd)": {
+   "dup_lines": 1059
+  },
   "ee/keepfold_business/src/keepfold_business/access.py": {
    "private_ids": 2
   },
@@ -1417,15 +1420,20 @@
   "src/keepfold/secret_rules.py": {
    "private_ids": 2
   },
-  "src/keepfold/semantic.py": {
-   "cognitive": 8,
-   "cyclomatic": 3,
-   "long_functions": 5,
-   "long_module": 1,
-   "nested_blocks": 4,
-   "positional_args": 7,
-   "private_ids": 49,
-   "returns": 1
+  "src/keepfold/semantic/hit_slots.py": {
+   "positional_args": 3
+  },
+  "src/keepfold/semantic/page_weights.py": {
+   "positional_args": 2
+  },
+  "src/keepfold/semantic/rank.py": {
+   "positional_args": 3
+  },
+  "src/keepfold/semantic/vector_fill.py": {
+   "positional_args": 1
+  },
+  "src/keepfold/semantic/weak_check.py": {
+   "positional_args": 1
   },
   "src/keepfold/session.py": {
    "cognitive": 3,
