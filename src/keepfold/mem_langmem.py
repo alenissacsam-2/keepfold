@@ -31,6 +31,7 @@ read. Pure: no vault, no network, no lock, no thread. Never raises on content.
 from __future__ import annotations
 
 from collections.abc import Iterator
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -43,13 +44,75 @@ _EPISODE = ("observation", "thoughts", "action", "result")
 _TRIPLE = ("subject", "predicate", "object")
 
 
-def _forbidden(obj: dict[Any, Any], rep: memrec.Report) -> None:
-    for k in obj:
-        if isinstance(k, str) and k.strip().lower() in memrec.FORBIDDEN:
-            rep.forbidden[k.strip().lower()] += 1
+Parts = list[tuple[str, dict[str, Any]]]  # (id suffix, record fields) per record of one value
 
 
-def _parts(value: dict[str, Any]) -> tuple[list[tuple[str, dict[str, Any]]], dict[str, Any]]:
+def _profile_parts(body: dict[str, Any]) -> tuple[Parts, set[str]]:
+    """One profile claim per non-empty string field."""
+    fields = [(k, v) for k, v in body.items() if memrec.stripped(v)]
+    parts: Parts = [
+        (f"#{k}"[:64], {"kind": "claim", "kind_hint": "profile", "text": f"{k}: {v.strip()}"})
+        for k, v in fields
+    ]
+    return parts, {k for k, _ in fields}
+
+
+def _triple_part(body: dict[str, Any]) -> tuple[Parts, set[str]] | None:
+    if not all(memrec.stripped(body.get(k)) for k in _TRIPLE):
+        return None
+    text = " ".join(body[k].strip() for k in _TRIPLE)
+    return [("", {"kind": "claim", "text": text})], set(_TRIPLE)
+
+
+def _episode_part(body: dict[str, Any]) -> tuple[Parts, set[str]] | None:
+    """An agent lesson, held: never a fact about the user."""
+    if not memrec.stripped(body.get("observation")):
+        return None
+    lines = [f"{k}: {body[k].strip()}" for k in _EPISODE if memrec.stripped(body.get(k))]
+    fields = {
+        "kind": "playbook",
+        "kind_hint": "episode",
+        "status": "held",
+        "text": "\n".join(lines),
+    }
+    return [("", fields)], set(_EPISODE)
+
+
+def _text_part(body: dict[str, Any]) -> tuple[Parts, set[str]] | None:
+    key = next((k for k in _TEXT_KEYS if memrec.stripped(body.get(k))), None)
+    if key is None:
+        return None
+    return [("", {"kind": "claim", "text": body[key].strip()})], {key}
+
+
+def _page_part(body: dict[str, Any]) -> tuple[Parts, set[str]] | None:
+    """Any other value: one held page of its non-empty scalar fields."""
+    flat = [
+        (k, v)
+        for k, v in body.items()
+        if isinstance(k, str)
+        and isinstance(v, str | int | float)
+        and not isinstance(v, bool)
+        and str(v).strip()
+        and k.strip().lower() not in memrec.FORBIDDEN
+    ]
+    if not flat:
+        return None
+    text = "\n".join(f"{k}: {str(v).strip()}" for k, v in flat)
+    return [("", {"kind": "page", "status": "held", "text": text})], {k for k, _ in flat}
+
+
+def _shape_parts(body: dict[str, Any], kind: str) -> tuple[Parts, set[str]]:
+    """The records of one value body by its shape, and the fields they used."""
+    if "profile" in kind.lower():
+        return _profile_parts(body)
+    for build in (_triple_part, _episode_part, _text_part, _page_part):
+        if got := build(body):
+            return got
+    return [], set()
+
+
+def _parts(value: dict[str, Any]) -> tuple[Parts, dict[str, Any]]:
     """(id suffix, record fields) per record of one value, and the unused scalar fields."""
     kind = value["kind"].strip() if isinstance(value.get("kind"), str) else ""
     wrapped = bool(kind) and "content" in value
@@ -59,60 +122,7 @@ def _parts(value: dict[str, Any]) -> tuple[list[tuple[str, dict[str, Any]]], dic
     if not isinstance(body, dict):
         body = {}
     rest = {k: v for k, v in value.items() if k not in ("kind", "content")} if wrapped else {}
-    parts: list[tuple[str, dict[str, Any]]] = []
-    used: set[str] = set()
-    if "profile" in kind.lower():
-        for k, v in body.items():
-            if memrec.stripped(v):
-                parts.append(
-                    (
-                        f"#{k}"[:64],
-                        {"kind": "claim", "kind_hint": "profile", "text": f"{k}: {v.strip()}"},
-                    )
-                )
-                used.add(k)
-    elif all(memrec.stripped(body.get(k)) for k in _TRIPLE):
-        used.update(_TRIPLE)
-        parts.append(("", {"kind": "claim", "text": " ".join(body[k].strip() for k in _TRIPLE)}))
-    elif memrec.stripped(body.get("observation")):
-        lines = [f"{k}: {body[k].strip()}" for k in _EPISODE if memrec.stripped(body.get(k))]
-        used.update(_EPISODE)
-        parts.append(
-            (
-                "",
-                {
-                    "kind": "playbook",
-                    "kind_hint": "episode",
-                    "status": "held",
-                    "text": "\n".join(lines),
-                },
-            )
-        )
-    elif key := next((k for k in _TEXT_KEYS if memrec.stripped(body.get(k))), None):
-        used.add(key)
-        parts.append(("", {"kind": "claim", "text": body[key].strip()}))
-    else:
-        flat = [
-            (k, v)
-            for k, v in body.items()
-            if isinstance(k, str)
-            and isinstance(v, str | int | float)
-            and not isinstance(v, bool)
-            and str(v).strip()
-            and k.strip().lower() not in memrec.FORBIDDEN
-        ]
-        if flat:
-            used.update(k for k, _ in flat)
-            parts.append(
-                (
-                    "",
-                    {
-                        "kind": "page",
-                        "status": "held",
-                        "text": "\n".join(f"{k}: {str(v).strip()}" for k, v in flat),
-                    },
-                )
-            )
+    parts, used = _shape_parts(body, kind)
     left = {
         k: v
         for k, v in {**rest, **{k: v for k, v in body.items() if k not in used}}.items()
@@ -123,25 +133,13 @@ def _parts(value: dict[str, Any]) -> tuple[list[tuple[str, dict[str, Any]]], dic
     return parts, left
 
 
-def _item(obj: dict[str, Any], n: int, rep: memrec.Report) -> list[tuple[int, Any]]:
-    _forbidden(obj, rep)
-    value = obj.get("value")
-    if not isinstance(value, dict):
-        return [(n, "no value")]
-    _forbidden(value, rep)
-    ns = obj.get("namespace")
-    segs = (
-        [memrec.stripped(x) for x in ns]
-        if isinstance(ns, list)
-        else [memrec.stripped(ns)]
-        if memrec.stripped(ns)
-        else []
-    )
-    segs = [x for x in segs if x]
-    prefix = ".".join(segs)
-    key = memrec.stripped(obj.get("key")) or (
-        str(obj["key"]) if type(obj.get("key")) is int else ""
-    )
+def _namespace_segments(ns: Any) -> list[str]:
+    """The non-empty parts of a namespace: a list, or one dotted string kept as is."""
+    segs = [memrec.stripped(x) for x in ns] if isinstance(ns, list) else [memrec.stripped(ns)]
+    return [x for x in segs if x]
+
+
+def _item_base(obj: dict[str, Any], segs: list[str], prefix: str) -> dict[str, Any]:
     base: dict[str, Any] = {
         "source_tool": TOOL,
         "origin": "ai",
@@ -151,24 +149,47 @@ def _item(obj: dict[str, Any], n: int, rep: memrec.Report) -> list[tuple[int, An
         base["tags"] = ["unrendered-namespace"]
     if memrec._time(obj.get("created_at")) is not None:
         base["source_time"], base["time_source"] = obj["created_at"], "created"
-    parts, left = _parts(value)
+    return base
+
+
+def _item_extra(obj: dict[str, Any], left: dict[str, Any], rep: memrec.Report) -> dict[str, Any]:
     extra: dict[str, Any] = {}
-    if isinstance(obj.get("updated_at"), str | int | float) and obj.get("updated_at") != obj.get(
-        "created_at"
-    ):
-        extra["updated_at"] = obj["updated_at"]
+    updated = obj.get("updated_at")
+    if isinstance(updated, str | int | float) and updated != obj.get("created_at"):
+        extra["updated_at"] = updated
     for k, v in left.items():
         name = k.strip()
         if name.lower() in memrec.FORBIDDEN:
             rep.forbidden[name.lower()] += 1
         elif name and isinstance(v, str | int | float | bool):
             extra[f"value.{name}"] = v
+    return extra
+
+
+def _item(obj: dict[str, Any], n: int, rep: memrec.Report) -> list[tuple[int, Any]]:
+    memrec.count_forbidden(obj, rep)
+    value = obj.get("value")
+    if not isinstance(value, dict):
+        return [(n, "no value")]
+    memrec.count_forbidden(value, rep)
+    segs = _namespace_segments(obj.get("namespace"))
+    prefix = ".".join(segs)
+    key = memrec.stripped(obj.get("key")) or (
+        str(obj["key"]) if type(obj.get("key")) is int else ""
+    )
+    base = _item_base(obj, segs, prefix)
+    parts, left = _parts(value)
+    extra = _item_extra(obj, left, rep)
     if not parts:
         return [(n, "no text")]
     sid = f"{prefix}/{key}" if prefix else key
     return [
         (n, dict(base, source_id=sid + suffix, extra=extra, **fields)) for suffix, fields in parts
     ]
+
+
+def _doc_items(doc: Any, n: int, rep: memrec.Report) -> list[tuple[int, Any]]:
+    return _item(doc, n, rep) if isinstance(doc, dict) else [(n, "not an object")]
 
 
 def _items(path: str | Path, rep: memrec.Report) -> Iterator[tuple[int, Any] | None]:
@@ -178,6 +199,7 @@ def _items(path: str | Path, rep: memrec.Report) -> Iterator[tuple[int, Any] | N
         rep.truncated = True
         return
     cut: list[bool] = []
+    on_doc = partial(_doc_items, rep=rep)
     with p.open("rb") as fh:
         for n, raw in enumerate(memrec._file_lines(fh, memrec.MAX_LINE, memrec.MAX_TOTAL, cut), 1):
             if raw is None:
@@ -186,21 +208,10 @@ def _items(path: str | Path, rep: memrec.Report) -> Iterator[tuple[int, Any] | N
             raw = raw.removesuffix(b"\r")
             if n == 1:
                 raw = raw.removeprefix(b"\xef\xbb\xbf")
-            if not raw.strip():
-                yield None
-                continue
-            try:
-                obj = memrec.decode_json(raw)
-            except UnicodeDecodeError:
-                yield n, "not utf-8"
-                continue
-            except ValueError, RecursionError:
-                yield n, "bad json"
-                continue
-            if isinstance(obj, dict):
-                yield from _item(obj, n, rep)
+            if raw.strip():
+                yield from memrec.line_items(raw, n, on_doc)
             else:
-                yield n, "not an object"
+                yield None
     rep.truncated = rep.truncated or bool(cut)
 
 

@@ -422,13 +422,14 @@ def decode_lines(
         elif len(raw) > MAX_LINE:
             out.append((n, "line too long"))
         else:
-            out.extend(_line_items(raw, n, on_doc))
+            out.extend(line_items(raw, n, on_doc))
     return out
 
 
-def _line_items(
+def line_items(
     raw: bytes, n: int, on_doc: Callable[[Any, int], list[tuple[int, Any]]]
 ) -> list[tuple[int, Any]]:
+    """The items of one JSON line: `on_doc(document, n)`, or one item that says why it is bad."""
     try:
         doc = decode_json(raw)
     except UnicodeDecodeError:
