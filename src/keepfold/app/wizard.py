@@ -6,8 +6,6 @@ its source; each download runs as a cancellable process. `keepfold.localllm` nev
 
 from __future__ import annotations
 
-import ctypes
-import functools
 import json
 import os
 import platform
@@ -25,9 +23,9 @@ import zipfile
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
-from keepfold import ai_apps, egress, session, update
+from keepfold import ai_apps, egress, pkgforward, session, update
 from keepfold._proc import proxy_env
-from keepfold.app import actions, status
+from keepfold.app import actions, hardware_probe, restart_helper, status
 from keepfold.i18n import t
 
 # The words of MODELS, by model id: models() words each through t() (the key check reads them).
@@ -71,7 +69,7 @@ MODELS = [
     },
 ]
 EMBED = {"size": "about 65 MB", "source": "huggingface.co"}
-# council 18 Nov: connect first (the first useful result; recall falls back to keywords until
+# connect first (the first useful result; recall falls back to keywords until
 # the search model is in), then the search model; the multi-GB local model is optional
 ORDER = ("vault", "connect", "embed", "history", "llm")
 OLLAMA_PAGE = "https://ollama.com/download"
@@ -87,6 +85,7 @@ _OLLAMA_SIZES = {
 
 
 def _ollama_size() -> tuple[str, int]:
+    """This platform's Ollama download as (shown text, bytes needed)."""
     return _OLLAMA_SIZES.get(sys.platform, _OLLAMA_SIZES["win32"])
 
 
@@ -114,86 +113,9 @@ REGISTRY = "https://registry.ollama.ai"  # where `ollama pull` downloads from
 SPARE_BYTES = 10**9  # free space a download must leave behind
 LINUX_INSTALL = "curl -fsSL https://ollama.com/install.sh | sh"
 RUNNERS = {"ollama": "Ollama", "lmstudio": "LM Studio"}  # Ollama is the recommended one
+BAD_RUNNER = "runner must be ollama or lmstudio"
 STOPPED = "{} is installed but not running: click Start (or run `keepfold llm start`)."
 START_WAIT_S = 15  # Ollama's server takes a few seconds to answer after a start
-
-
-# ---- hardware ---------------------------------------------------------------------------------
-
-
-def _vram_gb() -> float | None:
-    """The largest NVIDIA GPU's memory, from nvidia-smi; None without one."""
-    if ai_apps._which("nvidia-smi") is None:
-        return None
-    ok, out = ai_apps._run(
-        ["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"], timeout=10
-    )
-    mib = [float(x) for x in out.split() if x.replace(".", "", 1).isdigit()] if ok else []
-    return round(max(mib) / 1024, 1) if mib else None
-
-
-def _ram_gb() -> float | None:
-    try:
-        if sys.platform == "win32":
-
-            class Mem(ctypes.Structure):
-                _fields_ = [
-                    ("dwLength", ctypes.c_ulong),
-                    ("dwMemoryLoad", ctypes.c_ulong),
-                    ("ullTotalPhys", ctypes.c_ulonglong),
-                    *(
-                        (n, ctypes.c_ulonglong)
-                        for n in (
-                            "ullAvailPhys",
-                            "ullTotalPageFile",
-                            "ullAvailPageFile",
-                            "ullTotalVirtual",
-                            "ullAvailVirtual",
-                            "ullAvailExtendedVirtual",
-                        )
-                    ),
-                ]
-
-            m = Mem()
-            m.dwLength = ctypes.sizeof(Mem)
-            if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)):
-                return None
-            return round(m.ullTotalPhys / 2**30, 1)
-        return round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30, 1)
-    except AttributeError, OSError, ValueError:
-        return None
-
-
-def _amd_vram_gb(drm: Path = Path("/sys/class/drm")) -> float | None:
-    """The largest AMD GPU's memory, from the amdgpu driver's sysfs file (bytes); None
-    without one, or when it is under 2 GB (an APU's carve-out of RAM: the RAM rule fits it)."""
-    sizes = []
-    for f in drm.glob("card*/device/mem_info_vram_total"):
-        try:
-            sizes.append(int(f.read_text().strip()))
-        except OSError, ValueError:
-            continue
-    return round(max(sizes) / 2**30, 1) if sizes and max(sizes) >= 2 * 2**30 else None
-
-
-@functools.cache  # nvidia-smi or a RAM query: the machine does not change while the app runs
-def hardware() -> dict:
-    if (gb := _vram_gb()) is not None:
-        return {"kind": "gpu", "gb": gb, "label": f"{gb:g} GB of graphics memory (NVIDIA)"}
-    # Apple Silicon's GPU uses the RAM itself (unified memory)
-    if sys.platform == "darwin" and platform.machine() == "arm64" and (gb := _ram_gb()):
-        return {"kind": "gpu", "gb": gb, "label": f"{gb:g} GB of unified memory (Apple Silicon)"}
-    if sys.platform.startswith("linux") and (gb := _amd_vram_gb()) is not None:
-        return {"kind": "gpu", "gb": gb, "label": f"{gb:g} GB of graphics memory (AMD)"}
-    gb = _ram_gb()
-    none = (
-        "no NVIDIA graphics card found" if sys.platform == "win32" else "no graphics memory found"
-    )
-    return {
-        "kind": "ram",
-        "gb": gb,
-        "label": f"{gb:g} GB of memory ({none})" if gb else "memory size unknown",
-    }
 
 
 def recommend() -> str:
@@ -210,29 +132,8 @@ def models() -> list[dict]:
     ]
 
 
-def hardware_label(label: str) -> str:
-    """`hardware()["label"]` (English, cached) in the app's language."""
-    m = re.fullmatch(r"([\d.]+) GB of (.*)", label)
-    gb, rest = (m[1], m[2]) if m else ("", label)
-    words = {
-        "graphics memory (NVIDIA)": lambda: t("{gb} GB of graphics memory (NVIDIA)", gb=gb),
-        "unified memory (Apple Silicon)": lambda: t(
-            "{gb} GB of unified memory (Apple Silicon)", gb=gb
-        ),
-        "graphics memory (AMD)": lambda: t("{gb} GB of graphics memory (AMD)", gb=gb),
-        "memory (no NVIDIA graphics card found)": lambda: t(
-            "{gb} GB of memory (no NVIDIA graphics card found)", gb=gb
-        ),
-        "memory (no graphics memory found)": lambda: t(
-            "{gb} GB of memory (no graphics memory found)", gb=gb
-        ),
-    }
-    if rest in words and m:
-        return words[rest]()
-    return t("memory size unknown") if label == "memory size unknown" else label
-
-
 def model(id: str) -> dict:
+    """The Setup model with this id; ValueError for an unknown one."""
     for m in MODELS:
         if m["id"] == id:
             return m
@@ -277,52 +178,56 @@ def ollama_exe() -> str | None:
     return str(p) if p and p.is_file() else None
 
 
+def _plan(run, source: str, size: str, page: str, license: str | None = None, **extra) -> dict:
+    """How to get a program: `run` the command the app may run on click (or None), where it
+    comes from, its size, its download page and its licence; `extra` keys (fetch, sums, to or
+    show) sit right after `run`."""
+    return {
+        "run": run,
+        **extra,
+        "source": source,
+        "size": size,
+        "page": page,
+        **({"license": license} if license else {}),
+    }
+
+
 def install_plan() -> dict:
     """How to install Ollama here: a command the app may run on click, or one shown only."""
     if sys.platform == "win32":
         ok = ai_apps._which("winget") is not None
-        return {
-            "run": ["winget", "install", "--id", "Ollama.Ollama", "-e", *WINGET] if ok else None,
-            "source": "winget package Ollama.Ollama, from ollama.com",
-            "size": _OLLAMA_SIZES["win32"][0],
-            "page": OLLAMA_PAGE,
-            "license": OLLAMA_LICENSE,
-        }
+        return _plan(
+            ["winget", "install", "--id", "Ollama.Ollama", "-e", *WINGET] if ok else None,
+            "winget package Ollama.Ollama, from ollama.com",
+            _OLLAMA_SIZES["win32"][0],
+            OLLAMA_PAGE,
+            OLLAMA_LICENSE,
+        )
     size = _ollama_size()[0]
     if sys.platform == "darwin" and ai_apps._which("brew") is not None:
-        return {
-            "run": ["brew", "install", "ollama"],
-            "source": "Homebrew",
-            "size": size,
-            "page": OLLAMA_PAGE,
-            "license": OLLAMA_LICENSE,
-        }
+        return _plan(["brew", "install", "ollama"], "Homebrew", size, OLLAMA_PAGE, OLLAMA_LICENSE)
     linux64 = sys.platform.startswith("linux") and platform.machine() == "x86_64"
     if sys.platform == "darwin" or linux64:
-        return {
-            "run": None,
-            "fetch": OLLAMA_RELEASE + OLLAMA_ASSET[sys.platform],
-            "sums": OLLAMA_RELEASE + OLLAMA_SUMS,
-            "to": str(_linux_ollama() if linux64 else install_dir()),
-            "source": "github.com/ollama/ollama releases",
-            "size": size,
-            "page": OLLAMA_PAGE,
-            "license": OLLAMA_LICENSE,
-        }
-    return {
-        "run": None,
-        "show": LINUX_INSTALL,
-        "source": "ollama.com",
-        "size": size,
-        "page": OLLAMA_PAGE,
-    }
+        return _plan(
+            None,
+            "github.com/ollama/ollama releases",
+            size,
+            OLLAMA_PAGE,
+            OLLAMA_LICENSE,
+            fetch=OLLAMA_RELEASE + OLLAMA_ASSET[sys.platform],
+            sums=OLLAMA_RELEASE + OLLAMA_SUMS,
+            to=str(_linux_ollama() if linux64 else install_dir()),
+        )
+    return _plan(None, "ollama.com", size, OLLAMA_PAGE, show=LINUX_INSTALL)
 
 
 def _ollama_state(serving: list[str] | None) -> str:
+    """ "running", "stopped" or "not_installed", given the models Ollama serves (None: none)."""
     return "running" if serving is not None else "stopped" if ollama_exe() else "not_installed"
 
 
 def _lms_state(exe: str | None) -> str:
+    """ "running", "stopped" or "not_installed" for LM Studio, given the path of `lms`."""
     if exe is None:
         return "not_installed"
     from keepfold import localllm
@@ -337,7 +242,7 @@ def runner_state(runner: str) -> str:
         return _ollama_state(status.ollama_models())
     if runner == "lmstudio":
         return _lms_state(status.lms_path())
-    raise ValueError("runner must be ollama or lmstudio")
+    raise ValueError(BAD_RUNNER)
 
 
 def _ollama_start_cmd() -> list[str]:
@@ -363,7 +268,7 @@ def start(runner: str) -> dict:
     detached `ollama serve` with no OLLAMA_HOST set by us; LM Studio: `lms server start`.
     {"ok", "state", "lines"}; raises ValueError when it is not installed or fails to start."""
     if runner not in RUNNERS:
-        raise ValueError("runner must be ollama or lmstudio")
+        raise ValueError(BAD_RUNNER)
     name, now = RUNNERS[runner], runner_state(runner)
     if now == "running":
         return {"ok": True, "state": now, "lines": [f"{name} is already running"]}
@@ -410,6 +315,7 @@ def start(runner: str) -> dict:
 
 
 def _have(m: dict, ollama: list[str] | None, lms: list[dict]) -> dict:
+    """Which runners already hold model `m`, given Ollama's names and LM Studio's models."""
     tag, key = m["ollama"].lower(), m["lms"].lower()
     return {
         "ollama": any(n.lower() in (tag, tag + ":latest") for n in ollama or []),
@@ -454,60 +360,27 @@ def _holds(row: dict, want: str) -> bool:
 
 
 def state(root: Path | None, scanned: dict | None = None) -> dict:
+    """Where each Setup step stands, for the wizard page."""
     v = status.vault(root)
     e = status.embedding(root if v["ok"] else None)
     q = status.llm(quick=True)  # the slow probes (~2.7 s), kept and shared with Status's
     ollama, lms_exe = q["ollama"], q["lms"]
     lms = status.kept(("lms_models", None), status.lms_models) if lms_exe else []
-    hw = {**hardware(), "label": hardware_label(hardware()["label"])}
-    opts = [{**m, "have": _have(m, ollama, lms)} for m in models()]
     have = installed(ollama, lms)
-    cfg = status.config().get("localllm")
-    cfg = cfg if isinstance(cfg, dict) else {}
-    want, by = str(cfg.get("model") or ""), cfg.get("runner")
-    held = bool(want) and (
-        (by not in RUNNERS and bool(cfg.get("url")))  # llama.cpp etc.: no model list to check
-        or any(_holds(x, want) for x in have if by not in RUNNERS or x["runner"] == by)
-    )
-    from keepfold import cli
-
-    o_state = _ollama_state(ollama)
-    l_state = "not_installed" if lms_exe is None else "running" if q["server_port"] else "stopped"
+    cfg = status.llm_settings()
     return {
-        # moved: the config names a folder that is gone; Setup asks instead of recreating it
-        "vault": {
-            "done": v["ok"],
-            "path": v["path"],
-            "default": str(cli._default_vault()),
-            "moved": bool(v["path"]) and not v.get("exists"),
-        },
+        "vault": _vault_state(v),
         "git": {
             "found": session.git_exe() is not None,
             "install": git_plan(),
             "enabled": session.git_choice()[0],
         },
         "embed": {"done": e["downloaded"], "indexed": e.get("indexed"), **EMBED},
-        "runner": {
-            "done": "running" in (o_state, l_state),
-            "recommend": "ollama",
-            "ollama": {
-                "found": ollama_exe() is not None,
-                "serving": ollama is not None,
-                "state": o_state,
-            },
-            "lmstudio": {"found": lms_exe is not None, "page": LMSTUDIO_PAGE, "state": l_state},
-            "install": install_plan(),
-        },
-        "model": {
-            "done": bool(have),
-            "hardware": hw,
-            "recommend": recommend(),
-            "options": opts,
-            "installed": have,
-        },
+        "runner": _runner_state_section(ollama, lms_exe, q),
+        "model": _model_state_section(ollama, lms, have),
         # done: the configured runner holds the configured model, whatever its name, and it is on
         "test": {
-            "done": cfg.get("enabled") is True and held,
+            "done": cfg.get("enabled") is True and _config_holds_model(cfg, have),
             "model": cfg.get("model"),
             "runner": cfg.get("runner"),
         },
@@ -515,6 +388,60 @@ def state(root: Path | None, scanned: dict | None = None) -> dict:
         | {"done": bool(h.get("imported"))},
         "order": list(ORDER),
     }
+
+
+def _vault_state(v: dict) -> dict:
+    """The Setup page's notes folder step."""
+    from keepfold import cli
+
+    return {
+        "done": v["ok"],
+        "path": v["path"],
+        "default": str(cli._default_vault()),
+        # moved: the config names a folder that is gone; Setup asks instead of recreating it
+        "moved": bool(v["path"]) and not v.get("exists"),
+    }
+
+
+def _runner_state_section(ollama: list[str] | None, lms_exe: str | None, q: dict) -> dict:
+    """The Setup page's local AI runner step."""
+    o_state = _ollama_state(ollama)
+    l_state = "not_installed" if lms_exe is None else "running" if q["server_port"] else "stopped"
+    return {
+        "done": "running" in (o_state, l_state),
+        "recommend": "ollama",
+        "ollama": {
+            "found": ollama_exe() is not None,
+            "serving": ollama is not None,
+            "state": o_state,
+        },
+        "lmstudio": {"found": lms_exe is not None, "page": LMSTUDIO_PAGE, "state": l_state},
+        "install": install_plan(),
+    }
+
+
+def _model_state_section(ollama: list[str] | None, lms: list[dict], have: list[dict]) -> dict:
+    """The Setup page's model step: this computer's hardware, sizes offered, what is installed."""
+    hw = {
+        **hardware_probe.hardware(),
+        "label": hardware_probe.hardware_label(hardware_probe.hardware()["label"]),
+    }
+    return {
+        "done": bool(have),
+        "hardware": hw,
+        "recommend": recommend(),
+        "options": [{**m, "have": _have(m, ollama, lms)} for m in models()],
+        "installed": have,
+    }
+
+
+def _config_holds_model(cfg: dict, have: list[dict]) -> bool:
+    """Whether the configured runner holds the configured model."""
+    want, by = str(cfg.get("model") or ""), cfg.get("runner")
+    return bool(want) and (
+        (by not in RUNNERS and bool(cfg.get("url")))  # llama.cpp etc.: no model list to check
+        or any(_holds(x, want) for x in have if by not in RUNNERS or x["runner"] == by)
+    )
 
 
 # ---- the steps' jobs ---------------------------------------------------------------------------
@@ -578,6 +505,7 @@ def make_vault(job, path: str) -> tuple[Path, dict]:
 
 
 def _keepfold() -> str:
+    """The `keepfold` command that runs the downloads."""
     from keepfold import clients
 
     return clients.keepfold_command()
@@ -593,7 +521,7 @@ def embed(job, root: Path | None) -> dict:
 
 
 def use_model(job, root: Path | None, preset: str) -> dict:
-    """Setup's Use this model (SEARCH4d), the owner's consent: `search_model` set as `keepfold
+    """Setup's Use this model, the owner's consent: `search_model` set as `keepfold
     model use` sets it, then `keepfold model download --preset` (the CLI's download, then its
     low-priority build of the preset's stores). A stop or failure that left search on its old
     model puts the old choice back."""
@@ -619,44 +547,17 @@ def use_model(job, root: Path | None, preset: str) -> dict:
 
 
 def search_card(root: Path | None, job=None, preset: str | None = None) -> dict:
-    """Setup's Search model card (SEARCH4d): each preset's size and memory (semantic.PRESETS),
-    the one search uses (None until one is downloaded), this computer's memory, and the status
-    line of the last Use this model job (`job`, of `preset`), None when there is none to show;
-    `retry`: the preset Try again starts again."""
+    """Setup's Search model card: each preset's size and memory (semantic.PRESETS), the one
+    search uses (None until one is downloaded), this computer's memory, and the status line of
+    the last Use this model job (`job`, of `preset`), None when there is none to show; `retry`:
+    the preset Try again starts again."""
     from keepfold import semantic
-    from keepfold.vault import Vault
 
     names = {k: t(v) for k, v in status.SEARCH_NAMES.items()}
     now = semantic.active(root)
     use = now if semantic.downloaded(now) else None
     busy = bool(job is not None and job.running)
-    line = retry = None
-    if job is not None:
-        r = job.result if isinstance(job.result, dict) else {}
-        keeps = t("Search keeps using {name}", name=names[now])
-        if busy and not semantic.downloaded(preset):
-            line = t("Downloading…")
-        elif use == preset:
-            line = t("Ready. Search now uses {name}.", name=names[preset])
-        elif busy:
-            pages = None
-            try:  # read while the build writes: a busy store gives no counts, never an error
-                pages = semantic.progress(Vault(root), preset)["pages"] if root else None
-            except Exception:  # noqa: BLE001
-                pass
-            line = (
-                t(
-                    "Building its index: {done} of {total} pages. {keeps} until it is done.",
-                    done=pages[0],
-                    total=pages[1],
-                    keeps=keeps,
-                )
-                if pages
-                else t("Building its index. {keeps} until it is done.", keeps=keeps)
-            )
-        elif job.error or (r.get("ok") is False and not r.get("cancelled")):
-            reason = str(job.error or (r.get("lines") or [t("it failed")])[-1]).rstrip(". ")
-            line, retry = t("It stopped: {reason}. {keeps}.", reason=reason, keeps=keeps), preset
+    line, retry = _last_job_line(job, preset, root=root, names=names, now=now, use=use, busy=busy)
     return {
         "presets": [
             {
@@ -669,11 +570,51 @@ def search_card(root: Path | None, job=None, preset: str | None = None) -> dict:
             for p, s in semantic.PRESETS.items()
         ],
         "in_use": use,
-        "ram_gb": _ram_gb(),
+        "ram_gb": hardware_probe._ram_gb(),
         "line": line,
         "retry": retry,
         "busy": busy,
     }
+
+
+def _last_job_line(job, preset, *, root, names: dict, now: str, use, busy: bool):
+    """(status line, preset to retry) for the last Use this model job; (None, None) without one."""
+    from keepfold import semantic
+
+    if job is None:
+        return None, None
+    keeps = t("Search keeps using {name}", name=names[now])
+    if busy and not semantic.downloaded(preset):
+        return t("Downloading…"), None
+    if use == preset:
+        return t("Ready. Search now uses {name}.", name=names[preset]), None
+    if busy:
+        return _building_line(root, preset, keeps), None
+    r = job.result if isinstance(job.result, dict) else {}
+    if job.error or (r.get("ok") is False and not r.get("cancelled")):
+        reason = str(job.error or (r.get("lines") or [t("it failed")])[-1]).rstrip(". ")
+        return t("It stopped: {reason}. {keeps}.", reason=reason, keeps=keeps), preset
+    return None, None
+
+
+def _building_line(root, preset: str, keeps: str) -> str:
+    """How far the preset's index build is, while search keeps using the old model."""
+    from keepfold import semantic
+    from keepfold.vault import Vault
+
+    pages = None
+    try:  # read while the build writes: a busy store gives no counts, never an error
+        pages = semantic.progress(Vault(root), preset)["pages"] if root else None
+    except Exception:  # noqa: BLE001
+        pass
+    if pages:
+        return t(
+            "Building its index: {done} of {total} pages. {keeps} until it is done.",
+            done=pages[0],
+            total=pages[1],
+            keeps=keeps,
+        )
+    return t("Building its index. {keeps} until it is done.", keeps=keeps)
 
 
 def voice(job) -> dict:
@@ -683,6 +624,7 @@ def voice(job) -> dict:
 
 
 def index(job, root: Path) -> dict:
+    """`keepfold model build`: index the notes with the search model."""
     return actions.run_proc(job, [_keepfold(), "model", "build", "--vault", str(root)])
 
 
@@ -694,34 +636,23 @@ def git_plan(scope: str = "user") -> dict:
     if scope not in ("user", "machine"):
         raise ValueError("scope must be user or machine")
     if sys.platform == "darwin":
-        return {
-            "run": ["xcode-select", "--install"],
-            "source": "Apple's Command Line Tools",
-            "size": "about 1 GB",
-            "page": GIT_PAGE,
-            "license": GIT_LICENSE,
-        }
+        return _plan(
+            ["xcode-select", "--install"],
+            "Apple's Command Line Tools",
+            "about 1 GB",
+            GIT_PAGE,
+            GIT_LICENSE,
+        )
     if sys.platform.startswith("linux"):
-        return {
-            "run": None,
-            "show": "sudo apt install git",
-            "source": "Ubuntu's apt",
-            "size": GIT_SIZE,
-            "page": GIT_PAGE,
-            "license": GIT_LICENSE,
-        }
+        return _plan(
+            None, "Ubuntu's apt", GIT_SIZE, GIT_PAGE, GIT_LICENSE, show="sudo apt install git"
+        )
     run = (
         ["winget", "install", "--id", "Git.Git", "-e", "--scope", scope, *WINGET]
         if sys.platform == "win32" and ai_apps._which("winget")
         else None
     )
-    return {
-        "run": run,
-        "source": "winget package Git.Git, from git-scm.com",
-        "size": GIT_SIZE,
-        "page": GIT_PAGE,
-        "license": GIT_LICENSE,
-    }
+    return _plan(run, "winget package Git.Git, from git-scm.com", GIT_SIZE, GIT_PAGE, GIT_LICENSE)
 
 
 ADMIN_GIT = (
@@ -762,6 +693,12 @@ def install_git(job, scope: str = "user", root: Path | None = None) -> dict:
     if root is None or not session.git_choice()[0] or not (root / ".keepfold").is_dir():
         out["lines"].append("Git is installed.")
         return out
+    _start_history(out, root)
+    return out
+
+
+def _start_history(out: dict, root: Path) -> None:
+    """Start the vault's git history now that git is installed; add what happened to `out`."""
     from keepfold import cli
     from keepfold.vault import VaultError
 
@@ -773,10 +710,9 @@ def install_git(job, scope: str = "user", root: Path | None = None) -> dict:
             f"{e} "
             "Click Use this folder under Notes folder to try again."
         )
-        return out
+        return
     out["lines"] += [str(x) for x in [*did, *warned]]
     out["lines"].append("Git is installed and your notes folder's history has started.")
-    return out
 
 
 def size_text(n: int) -> str:
@@ -824,28 +760,42 @@ def _download(url: str, dest: Path, job) -> Path:
     raises actions.Cancelled. A partial file is deleted."""
     if not url.startswith(_OLLAMA_RELEASES):
         raise ValueError(f"Refused a download that is not an Ollama release file: {url}")
+    return _save_stream(_open_release(url), dest, job)
+
+
+def _open_release(url: str):
+    """The open response for a release file, after at most 5 redirects within GitHub."""
     for _ in range(5):
         try:
-            r = update._get(url, None, "application/octet-stream")
-            break
+            return update._get(url, None, "application/octet-stream")
         except urllib.error.HTTPError as e:
-            if e.code not in update._REDIRECTS:
-                raise ValueError(f"GitHub answered {e.code} for {url}. Try again later.") from None
-            url = urljoin(url, e.headers.get("Location") or "")
-            p = urlsplit(url)
-            if not url.startswith(_OLLAMA_RELEASES) and (
-                p.scheme != "https" or (p.hostname or "") not in update._CDN
-            ):
-                raise ValueError(
-                    f"The download was sent to {p.hostname or url}, which is not GitHub; stopped."
-                ) from None
+            url = _redirect_target(url, e)
         except OSError as e:
             raise ValueError(
                 "The download stopped. Check your internet connection and try "
                 f"again ({getattr(e, 'reason', e)})."
             ) from None
-    else:
-        raise ValueError("The download was redirected too many times; stopped.")
+    raise ValueError("The download was redirected too many times; stopped.")
+
+
+def _redirect_target(url: str, e: urllib.error.HTTPError) -> str:
+    """Where a redirect answer sends the download; ValueError for any other answer or a host
+    that is not GitHub's."""
+    if e.code not in update._REDIRECTS:
+        raise ValueError(f"GitHub answered {e.code} for {url}. Try again later.") from None
+    url = urljoin(url, e.headers.get("Location") or "")
+    p = urlsplit(url)
+    if not url.startswith(_OLLAMA_RELEASES) and (
+        p.scheme != "https" or (p.hostname or "") not in update._CDN
+    ):
+        raise ValueError(
+            f"The download was sent to {p.hostname or url}, which is not GitHub; stopped."
+        ) from None
+    return url
+
+
+def _save_stream(r, dest: Path, job) -> Path:
+    """Write the response `r` to `dest` through a `.part` file, saying the progress once per MB."""
     part = dest.with_name(dest.name + ".part")
     total, got, said = int(r.headers.get("Content-Length") or 0), 0, -1
     try:
@@ -872,25 +822,34 @@ def _download(url: str, dest: Path, job) -> Path:
 
 
 def _unpack(src: Path, to: Path) -> None:
-    """Unpack `src` into `to`. A .tar.zst (Linux) streams through zstandard into tarfile's
-    "data" filter, which refuses paths and links outside `to` and drops special bits.
-    A zip keeps each file's Unix permission bits (zipfile drops them, and Ollama.app's
-    programs need their executable bits; never setuid, setgid or sticky) and its symlinks (app
-    frameworks use them). ValueError, before anything is written, for a zip file or link that
-    would land outside `to`."""
+    """Unpack `src` into `to`: a .tar.zst (Linux) or a zip (macOS). ValueError, before anything
+    is written, for an archive entry or link that would land outside `to`."""
     if src.name.endswith(".tar.zst"):
-        import zstandard  # Linux only (the dependency's platform marker)
+        _unpack_zst(src, to)
+    else:
+        _unpack_zip(src, to)
 
-        try:
-            with (
-                open(src, "rb") as f,
-                zstandard.ZstdDecompressor().stream_reader(f) as z,
-                tarfile.open(fileobj=z, mode="r|") as t,
-            ):
-                t.extractall(to, filter="data")
-        except (tarfile.TarError, zstandard.ZstdError) as e:
-            raise ValueError(f"Could not unpack {src.name}: {e}") from None
-        return
+
+def _unpack_zst(src: Path, to: Path) -> None:
+    """A .tar.zst streams through zstandard into tarfile's "data" filter, which refuses paths
+    and links outside `to` and drops special bits."""
+    import zstandard  # Linux only (the dependency's platform marker)
+
+    try:
+        with (
+            open(src, "rb") as f,
+            zstandard.ZstdDecompressor().stream_reader(f) as z,
+            tarfile.open(fileobj=z, mode="r|") as t,
+        ):
+            t.extractall(to, filter="data")
+    except (tarfile.TarError, zstandard.ZstdError) as e:
+        raise ValueError(f"Could not unpack {src.name}: {e}") from None
+
+
+def _unpack_zip(src: Path, to: Path) -> None:
+    """A zip keeps each file's Unix permission bits (zipfile drops them, and Ollama.app's
+    programs need their executable bits; never setuid, setgid or sticky) and its symlinks (app
+    frameworks use them). Every path and link is checked before the first write."""
     root = to.resolve()
 
     def inside(p: Path) -> Path:
@@ -907,19 +866,26 @@ def _unpack(src: Path, to: Path) -> None:
                 inside((root / i.filename).parent / links[i.filename])
         for i, mode in members:
             out = inside(root / i.filename)  # again: the links made so far now resolve
-            if i.filename in links:
-                inside(out.parent / links[i.filename])
-                out.parent.mkdir(parents=True, exist_ok=True)
-                out.unlink(missing_ok=True)
-                os.symlink(links[i.filename], out)
-            elif i.is_dir():
-                out.mkdir(parents=True, exist_ok=True)
-            else:
-                out.parent.mkdir(parents=True, exist_ok=True)
-                with z.open(i) as r, open(out, "wb") as f:
-                    shutil.copyfileobj(r, f)
-                if mode & 0o777:
-                    os.chmod(out, mode & 0o777)
+            target = links.get(i.filename)
+            if target is not None:
+                inside(out.parent / target)
+            _write_member(z, i, mode, out, target)
+
+
+def _write_member(z: zipfile.ZipFile, i: zipfile.ZipInfo, mode: int, out: Path, target) -> None:
+    """Write one checked zip member: a symlink to `target`, a folder, or a file with its mode."""
+    if target is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.unlink(missing_ok=True)
+        os.symlink(target, out)
+    elif i.is_dir():
+        out.mkdir(parents=True, exist_ok=True)
+    else:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with z.open(i) as r, open(out, "wb") as f:
+            shutil.copyfileobj(r, f)
+        if mode & 0o777:
+            os.chmod(out, mode & 0o777)
 
 
 def _ollama_service(to: Path) -> list[str]:
@@ -963,14 +929,9 @@ def fetch_ollama(job, plan: dict) -> dict:
     dest = Path(plan["to"]) / "Ollama.app" if zipped else Path(plan["to"])
     stage = None
     try:
-        text = _download(plan["sums"], sums, job).read_text(encoding="utf-8", errors="replace")
-        m = re.search(
-            rf"^([0-9a-fA-F]{{64}})\s+\*?(?:\./)?{re.escape(name)}\s*$", text, re.MULTILINE
-        )
-        if m is None:
-            raise ValueError(f"The release's checksum file has no line for {name}; stopped.")
+        expected = _release_checksum(plan["sums"], name, sums, job)
         _download(plan["fetch"], archive, job)
-        if update._sha256(archive) != m[1].lower():
+        if update._sha256(archive) != expected:
             raise ValueError(
                 f"The download of {name} does not match the release's checksum, "
                 "so it was deleted. Try again later."
@@ -979,17 +940,7 @@ def fetch_ollama(job, plan: dict) -> dict:
         dest.parent.mkdir(parents=True, exist_ok=True)
         stage = Path(tempfile.mkdtemp(prefix=".keepfold-ollama-", dir=dest.parent))
         _unpack(archive, stage / "new")
-        new = stage / "new" / dest.name if zipped else stage / "new"
-        if not (stage / "new" / OLLAMA_APP_BIN if zipped else new / "bin" / "ollama").is_file():
-            raise ValueError(f"{name} holds no ollama program; nothing was installed.")
-        if dest.exists() or dest.is_symlink():
-            os.replace(dest, stage / "old")
-        try:
-            os.replace(new, dest)
-        except OSError:
-            if (stage / "old").exists():  # put the older copy back
-                os.replace(stage / "old", dest)
-            raise
+        _swap_in(stage, dest, name=name, zipped=zipped)
     except actions.Cancelled:
         return {"ok": False, "cancelled": True, "lines": ["Cancelled; Ollama was not installed."]}
     finally:
@@ -1006,7 +957,33 @@ def fetch_ollama(job, plan: dict) -> dict:
     return {"ok": True, "lines": lines}
 
 
+def _release_checksum(url: str, name: str, dest: Path, job) -> str:
+    """The sha256 the release's checksum file (downloaded to `dest`) lists for `name`."""
+    text = _download(url, dest, job).read_text(encoding="utf-8", errors="replace")
+    m = re.search(rf"^([0-9a-fA-F]{{64}})\s+\*?(?:\./)?{re.escape(name)}\s*$", text, re.MULTILINE)
+    if m is None:
+        raise ValueError(f"The release's checksum file has no line for {name}; stopped.")
+    return m[1].lower()
+
+
+def _swap_in(stage: Path, dest: Path, *, name: str, zipped: bool) -> None:
+    """Replace `dest` with the unpacked copy in `stage`, keeping the older copy in `stage` until
+    the swap works and putting it back when it does not."""
+    new = stage / "new" / dest.name if zipped else stage / "new"
+    if not (stage / "new" / OLLAMA_APP_BIN if zipped else new / "bin" / "ollama").is_file():
+        raise ValueError(f"{name} holds no ollama program; nothing was installed.")
+    if dest.exists() or dest.is_symlink():
+        os.replace(dest, stage / "old")
+    try:
+        os.replace(new, dest)
+    except OSError:
+        if (stage / "old").exists():  # put the older copy back
+            os.replace(stage / "old", dest)
+        raise
+
+
 def install_ollama(job) -> dict:
+    """Install Ollama on the owner's click: the package manager's command, or the GitHub release."""
     plan = install_plan()
     if plan.get("fetch"):
         return fetch_ollama(job, plan)
@@ -1082,6 +1059,7 @@ def ollama_size(name: str) -> int:
 
 
 def pull_ollama(job, name: str) -> dict:
+    """`ollama pull` of an Ollama model name; ValueError while Ollama is missing or not running."""
     if (exe := ollama_exe()) is None:
         raise ValueError("Ollama is not installed yet: install it under Setup → Local model.")
     if status.ollama_models() is None:  # `ollama pull` needs the server
@@ -1090,6 +1068,7 @@ def pull_ollama(job, name: str) -> dict:
 
 
 def pull(job, id: str, runner: str) -> dict:
+    """Download Setup model `id` through `runner`; ValueError for an unknown runner or no `lms`."""
     m = model(id)
     if runner == "ollama":
         return pull_ollama(job, m["ollama"])
@@ -1097,7 +1076,7 @@ def pull(job, id: str, runner: str) -> dict:
         if (exe := status.lms_path()) is None:
             raise ValueError("LM Studio's `lms` was not found (step 3).")
         return actions.run_proc(job, [exe, "get", m["lms"], "--yes"], env=proxy_env())
-    raise ValueError("runner must be ollama or lmstudio")
+    raise ValueError(BAD_RUNNER)
 
 
 def test_and_save(job, id: str, runner: str) -> dict:
@@ -1106,15 +1085,9 @@ def test_and_save(job, id: str, runner: str) -> dict:
 
     m = model(id)
     if runner not in ("ollama", "lmstudio"):
-        raise ValueError("runner must be ollama or lmstudio")
+        raise ValueError(BAD_RUNNER)
     name = m["ollama"] if runner == "ollama" else m["lms"]
-    old = status.config().get("localllm")
-    local = {
-        **(old if isinstance(old, dict) else {}),
-        "enabled": True,
-        "model": name,
-        "runner": runner,
-    }
+    local = {**status.llm_settings(), "enabled": True, "model": name, "runner": runner}
     try:
         out = actions.llm_test(job, actions.llm_config(**local))
     except ValueError:
@@ -1135,129 +1108,6 @@ def test_and_save(job, id: str, runner: str) -> dict:
     return {**out, "lines": [*out["lines"], f"saved: local model on, {name}"]}
 
 
-# ---- FIRST screen 2: the Restart helper (Windows first, PLAN §13.0) ----------------------------
-
-# The AI apps it restarts: (Start menu name, folders their program runs from). Claude Code's own
-# claude.exe runs from ~/.local/bin, never from these, so a terminal chat is never ended.
-RESTART = {
-    "claude-desktop": ("Claude", ("\\AnthropicClaude\\", "\\WindowsApps\\Claude_")),
-    "cursor": ("Cursor", ("\\Programs\\cursor\\",)),
-    "vscode": ("Visual Studio Code", ("\\Microsoft VS Code\\",)),
-}
-RESTART_WAIT_S = 15
-CLOSE_ASK_S = 5  # how long an app asked to close gets before it is ended
-_PS = ["powershell", "-NoProfile", "-NonInteractive", "-Command"]
-
-
-def _image_paths() -> list[tuple[int, str]]:
-    """(pid, full exe path) of each process this user may query (Windows): Win32 calls, never
-    a program, since a page load asks it (A1/A10). Raises OSError when there is no list."""
-    from ctypes import wintypes as w
-
-    k = ctypes.WinDLL("kernel32", use_last_error=True)
-    k.K32EnumProcesses.argtypes = (ctypes.POINTER(w.DWORD), w.DWORD, ctypes.POINTER(w.DWORD))
-    k.OpenProcess.restype = w.HANDLE
-    k.OpenProcess.argtypes = (w.DWORD, w.BOOL, w.DWORD)
-    k.QueryFullProcessImageNameW.argtypes = (w.HANDLE, w.DWORD, w.LPWSTR, ctypes.POINTER(w.DWORD))
-    k.CloseHandle.argtypes = (w.HANDLE,)
-    n, got = 2048, w.DWORD()
-    while True:  # a full array may have cut the list short: ask again with a bigger one
-        pids = (w.DWORD * n)()
-        if not k.K32EnumProcesses(pids, ctypes.sizeof(pids), ctypes.byref(got)):
-            raise OSError("no process list")
-        if got.value < ctypes.sizeof(pids):
-            break
-        n *= 2
-    out, buf = [], ctypes.create_unicode_buffer(1024)
-    for pid in pids[: got.value // ctypes.sizeof(w.DWORD)]:
-        if not (h := k.OpenProcess(0x1000, False, pid)):  # PROCESS_QUERY_LIMITED_INFORMATION
-            continue
-        size = w.DWORD(len(buf))
-        if k.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(size)):
-            out.append((pid, buf.value))
-        k.CloseHandle(h)
-    return out
-
-
-def _apps_running() -> list[tuple[int, str]]:
-    """(pid, RESTART id) of each process running from a RESTART folder (by path: the Claude
-    Code CLI is a claude.exe too); [] off Windows or when the list cannot be read."""
-    if sys.platform != "win32":
-        return []
-    try:
-        procs = _image_paths()
-    except OSError:
-        return []
-
-    def app(path: str) -> str | None:
-        p = path.casefold()
-        return next(
-            (i for i, (_, fs) in RESTART.items() if any(f.casefold() in p for f in fs)), None
-        )
-
-    return [(pid, a) for pid, path in procs if (a := app(path))]
-
-
-def running(ids) -> list[str]:
-    """Which of these apps run now: the Restart helper's rows."""
-    procs = _apps_running() if ids else []
-    return [i for i in ids if any(a == i for _, a in procs)]
-
-
-def _wait(id: str, up: bool, secs: float | None = None) -> bool:
-    deadline = time.monotonic() + (RESTART_WAIT_S if secs is None else secs)
-    while (id in running([id])) != up:
-        if time.monotonic() > deadline:
-            return False
-        time.sleep(0.5)
-    return True
-
-
-def restart(job, id: str) -> dict:
-    """The Restart helper, after the user said yes: end the app's processes, then open it again
-    from the Start menu (shell:AppsFolder), and check it runs."""
-    if id not in RESTART or sys.platform != "win32":
-        raise ValueError("Keepfold can restart Claude Desktop, Cursor and VS Code on Windows.")
-    name = RESTART[id][0]
-    if pids := [p for p, a in _apps_running() if a == id]:
-        job.say(f"closing {name}")
-        which = [x for p in pids for x in ("/PID", str(p))]
-        # asked first, so an editor can keep unsaved work; forced only if it is still open (an
-        # app that closes to the tray, as Claude Desktop does)
-        ai_apps._run(["taskkill", "/T", *which], timeout=30)
-        if not _wait(id, False, CLOSE_ASK_S):
-            ai_apps._run(["taskkill", "/T", "/F", *which], timeout=30)
-        if not _wait(id, False):
-            return {
-                "ok": False,
-                "lines": [f"{name} did not close. Quit it yourself, then open it again."],
-            }
-    ok, out = ai_apps._run(
-        [*_PS, f"(Get-StartApps | Where-Object Name -eq '{name}' | Select-Object -First 1).AppID"],
-        timeout=30,
-    )
-    app = out.strip().splitlines()[-1].strip() if ok and out.strip() else ""
-    if not app:
-        return {"ok": False, "lines": [f"{name} is closed. Open it again from the Start menu."]}
-    job.say(f"opening {name}")
-    from keepfold._proc import NO_WINDOW
-
-    try:
-        actions._popen(
-            ["explorer.exe", f"shell:AppsFolder\\{app}"],
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            close_fds=True,
-            creationflags=NO_WINDOW,
-        )
-    except OSError as e:
-        return {
-            "ok": False,
-            "lines": [
-                f"{name} is closed and did not open again ({e}). Open it from the Start menu."
-            ],
-        }
-    if not _wait(id, True):
-        return {"ok": False, "lines": [f"{name} did not open again. Open it from the Start menu."]}
-    return {"ok": True, "lines": [f"{name} restarted."]}
+# The hardware probe and the Restart helper live in their own modules; every name they own is
+# still read and patched as `wizard.X` (`keepfold.pkgforward`).
+pkgforward.install(__name__, (hardware_probe, restart_helper))

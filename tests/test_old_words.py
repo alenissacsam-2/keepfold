@@ -10,10 +10,10 @@ from pathlib import Path
 import pytest
 from web_data import OLD_PLACES, OLD_WORDS
 
-from keepfold.app import status, wizard
+from keepfold.app import hardware_probe, restart_helper, status, wizard
 
 pytestmark = pytest.mark.usefixtures("home")
-ASSETS = Path(status.__file__).resolve().parents[1] / "assets"
+ASSETS = Path(status.__file__).resolve().parents[2] / "assets"
 # the few places an old word is not a place name: a job name the page matches on, Obsidian's own
 # word for a folder of notes, and the playbook pack for code review
 ALLOWED_WORDS = {
@@ -51,7 +51,12 @@ def test_no_old_words_in_the_brain_engine_and_the_servers_strings():
     texts = []
     texts += _js_texts(ASSETS / "brain3d.js")
     # Status rows and the setup helper's lines are the server's words in the same pages
-    for p in (status.__file__, wizard.__file__):
+    for p in (
+        *sorted(Path(status.__file__).parent.glob("*.py")),
+        wizard.__file__,
+        hardware_probe.__file__,
+        restart_helper.__file__,
+    ):
         tree = ast.parse(Path(p).read_text(encoding="utf-8"))
         docs = {
             id(n.body[0].value)

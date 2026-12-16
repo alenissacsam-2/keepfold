@@ -406,8 +406,10 @@ IN_SCOPE = [
         f"desktop/{m}.py"
         for m in ("settings", "os_hooks", "hotkeys", "notifier", "window", "tray", "entry")
     ),
-    "status.py",
+    *(f"status/{p.name}" for p in sorted((SRC / "status").glob("*.py"))),
     "wizard.py",
+    "hardware_probe.py",
+    "restart_helper.py",
     "routes/setup.py",
     "actions.py",
 ]
@@ -421,8 +423,11 @@ ALLOW = {
     ("wizard.py", "Fast on any computer"): "MODELS source text; wizard.models() words it",
     ("wizard.py", "Better one-line"): "MODELS source text; wizard.models() words it",
     ("wizard.py", "The best answers."): "MODELS source text; wizard.models() words it",
-    ("wizard.py", " GB of"): "hardware() caches the English label; hardware_label() words it",
-    ("wizard.py", "memory size unknown"): "hardware() caches the English label (as above)",
+    (
+        "hardware_probe.py",
+        " GB of",
+    ): "hardware() caches the English label; hardware_label() words it",
+    ("hardware_probe.py", "memory size unknown"): "hardware() caches the English label (as above)",
 }
 
 
