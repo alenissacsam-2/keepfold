@@ -249,3 +249,15 @@ f4f159430bcad5b7d8f5f18427895c3445ad87c8
 9a720e5ba4f14c3a290943372874ae972fb436d0
 # refactor: actions history_import trim
 c333a1127f92a55c2ae0e0e4f61e5ef504035ad3
+# refactor: anchor function splits
+97790b38a591086f68db7126899c5f1823efc715
+# refactor: sync_resolve function splits
+a30fb9637d0d870e19f0d1d646ef5a290a9a7e8a
+# refactor: safety_net function splits
+ee57639c61ef8f8788ab2d6b67913f36ad0fe733
+# refactor: relink function splits
+075ea326df0a5135fce0e76110bf74e07c615cb1
+# refactor: migrate function splits
+6f1de9a5bb0a9b2e5502bfb951886c9600619bf8
+# refactor: browse privacy filter function splits
+beaddcd831ce2dd18dfce68968eb44f455c1b735
