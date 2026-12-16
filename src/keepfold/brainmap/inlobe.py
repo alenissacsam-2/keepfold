@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import hashlib
+from typing import NamedTuple
 
 import numpy as np
 
@@ -57,6 +58,22 @@ def _embed(v: np.ndarray, key: str) -> np.ndarray:
     return _embed_many([v], [key])[0]
 
 
+class _Block(NamedTuple):
+    """One lobe's share of the joint relaxation: its start in the page order `t`, its `n`
+    pages' PCA layout `y`, the pulled pairs (`i`, `j`, weight `w`), the pages that push (`ii`),
+    the lobe's own random generator and its neighbour count `k`."""
+
+    t: int
+    n: int
+    y: np.ndarray
+    i: np.ndarray
+    j: np.ndarray
+    w: np.ndarray
+    ii: np.ndarray
+    rng: np.random.Generator
+    k: int
+
+
 def _embed_many(vs: list[np.ndarray], keys: list[str]) -> list[np.ndarray]:
     """Each lobe's pages in 3-D: PCA of their vectors, then EPOCHS rounds of relaxation in which
     each page is pulled toward its KNN nearest by cosine (weighted by it) and pushed from NEG
@@ -64,56 +81,69 @@ def _embed_many(vs: list[np.ndarray], keys: list[str]) -> list[np.ndarray]:
     and links are a block of it, its random pages come from a generator of its own seeded by
     its `key`, so each gets what it would alone."""
     out: list = [None] * len(vs)
-    todo = []
+    blocks = []
     for t, (v, key) in enumerate(zip(vs, keys, strict=True)):
-        n = len(v)
-        if n < 4:
-            out[t] = np.eye(3)[:n]
-            continue
-        x = v - v.mean(0)
-        if n < x.shape[1]:  # PCA scores from the smaller Gram matrix: eigh of 384 x 384 is slow
-            val, vec = np.linalg.eigh(x @ x.T)
-            y = vec[:, -3:] * np.sqrt(np.maximum(val[-3:], 0))
+        if len(v) < 4:
+            out[t] = np.eye(3)[: len(v)]
         else:
-            y = x @ np.linalg.eigh(x.T @ x)[1][:, -3:]
-        y = (y - y.mean(0)) / (y.std() or 1) * 3
-        nb, sim = neighbours._knn(v, KNN)
-        w = np.maximum(sim.ravel(), 0)
-        w = w / (w.max() or 1)
-        rng = np.random.default_rng(
-            int.from_bytes(hashlib.blake2b(key.encode(), digest_size=8).digest(), "little")
-        )
-        todo.append(
-            (
-                t,
-                n,
-                y,
-                np.repeat(np.arange(n), nb.shape[1]),
-                nb.ravel(),
-                w,
-                np.repeat(np.arange(n), NEG),
-                rng,
-                nb.shape[1],
-            )
-        )
-    if not todo:
-        return out
-    size = np.array([e[1] for e in todo])
+            blocks.append(_block(t, v, key))
+    for block, y in zip(blocks, _relax(blocks), strict=True):
+        out[block.t] = y
+    return out
+
+
+def _pca3(v: np.ndarray) -> np.ndarray:
+    """The first 3 principal scores of `v`, centred and scaled to a spread of 3."""
+    n = len(v)
+    x = v - v.mean(0)
+    if n < x.shape[1]:  # PCA scores from the smaller Gram matrix: eigh of 384 x 384 is slow
+        val, vec = np.linalg.eigh(x @ x.T)
+        y = vec[:, -3:] * np.sqrt(np.maximum(val[-3:], 0))
+    else:
+        y = x @ np.linalg.eigh(x.T @ x)[1][:, -3:]
+    return (y - y.mean(0)) / (y.std() or 1) * 3
+
+
+def _block(t: int, v: np.ndarray, key: str) -> _Block:
+    """A lobe's pages ready to relax: PCA layout, KNN pairs weighted by cosine, own generator."""
+    n = len(v)
+    y = _pca3(v)
+    nb, sim = neighbours._knn(v, KNN)
+    w = np.maximum(sim.ravel(), 0)
+    w = w / (w.max() or 1)
+    rng = np.random.default_rng(
+        int.from_bytes(hashlib.blake2b(key.encode(), digest_size=8).digest(), "little")
+    )
+    return _Block(
+        t,
+        n,
+        y,
+        np.repeat(np.arange(n), nb.shape[1]),
+        nb.ravel(),
+        w,
+        np.repeat(np.arange(n), NEG),
+        rng,
+        nb.shape[1],
+    )
+
+
+def _relax(blocks: list[_Block]) -> list[np.ndarray]:
+    """EPOCHS rounds of relaxation of all the lobes in one array, a column a coordinate (the
+    sums are the ones `.sum(1)` took, in its order; a length-3 axis sums slowly)."""
+    size = np.array([b.n for b in blocks])
     at = np.cumsum(size) - size
     total = int(size.sum())
-    i = np.concatenate([e[3] + o for e, o in zip(todo, at, strict=True)])
-    j = np.concatenate([e[4] + o for e, o in zip(todo, at, strict=True)])
-    w = np.concatenate([e[5] for e in todo])
-    ii = np.concatenate([e[6] + o for e, o in zip(todo, at, strict=True)])
-    per = np.repeat([float(e[8]) for e in todo], size)  # a lobe's KNN, each of its pages
-    # a column a coordinate (the sums are the ones `.sum(1)` took, in its order; a length-3
-    # axis sums slowly)
-    y = [np.ascontiguousarray(np.concatenate([e[2][:, c] for e in todo])) for c in range(3)]
+    i = np.concatenate([b.i + o for b, o in zip(blocks, at, strict=True)])
+    j = np.concatenate([b.j + o for b, o in zip(blocks, at, strict=True)])
+    w = np.concatenate([b.w for b in blocks])
+    ii = np.concatenate([b.ii + o for b, o in zip(blocks, at, strict=True)])
+    per = np.repeat([float(b.k) for b in blocks], size)  # a lobe's KNN, each of its pages
+    y = [np.ascontiguousarray(np.concatenate([b.y[:, c] for b in blocks])) for c in range(3)]
     for e in range(EPOCHS):
         d = [c[i] - c[j] for c in y]
         f = -2 * w / (1 + (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]))
         jj = np.concatenate(
-            [e_[7].integers(0, e_[1], len(e_[6])) + o for e_, o in zip(todo, at, strict=True)]
+            [b.rng.integers(0, b.n, len(b.ii)) + o for b, o in zip(blocks, at, strict=True)]
         )
         dn = [c[ii] - c[jj] for c in y]
         d2 = dn[0] * dn[0] + dn[1] * dn[1] + dn[2] * dn[2]
@@ -127,9 +157,7 @@ def _embed_many(vs: list[np.ndarray], keys: list[str]) -> list[np.ndarray]:
                 + np.bincount(ii, np.clip(f2 * dn[c], -4, 4) * diff, total)
             )
             y[c] = y[c] + (1 - e / EPOCHS) * dy / per
-    for (t, n, *_), o in zip(todo, at, strict=True):
-        out[t] = np.stack([c[o : o + n] for c in y], 1)
-    return out
+    return [np.stack([c[o : o + b.n] for c in y], 1) for b, o in zip(blocks, at, strict=True)]
 
 
 def _msqrt(c: np.ndarray, p: float) -> np.ndarray:
