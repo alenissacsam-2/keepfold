@@ -274,11 +274,14 @@ def _claude_code_step(plan: _SetupPlan, ask) -> None:
 
 
 def _verify_and_finish(root: Path, yes: bool) -> None:
-    """Run the doctor, say what to try first and offer to open the app."""
+    """Run the doctor, say what to try first and offer to open the app; exit 1 when a check
+    FAILed, once the rest has been said."""
     typer.echo("\nChecks:")
+    failed = False
     try:
         doctor(vault=root)
     except typer.Exit:
+        failed = True
         typer.echo("Fix the FAIL lines above, then rerun `keepfold setup`.")
     typer.echo("\nTry these in Claude: " + " | ".join(f'"{p}"' for p in FIRST_PROMPTS))
     typer.echo(PRIVACY)
@@ -286,6 +289,8 @@ def _verify_and_finish(root: Path, yes: bool) -> None:
         "Open the Keepfold app for other AI apps, a local model and browsing?", default=True
     ):
         app_cmd(vault=root)
+    if failed:
+        raise typer.Exit(1)
 
 
 SetupVault = Annotated[

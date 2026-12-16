@@ -214,3 +214,32 @@ def test_claims_json_has_the_columns_of_the_text(mini_vault):
 def test_claims_json_refuses_the_other_views(mini_vault):
     result = runner.invoke(app, ["claims", "--json", "--summary", "--vault", str(mini_vault)])
     assert result.exit_code == 1 and "--json" in result.output
+
+
+def test_setup_exits_1_when_a_check_fails(monkeypatch, tmp_path):
+    from keepfold.cli import connect
+
+    def failing_doctor(vault=None):
+        raise typer.Exit(1)
+
+    monkeypatch.setattr(connect, "doctor", failing_doctor)
+    with pytest.raises(typer.Exit) as stop:
+        connect._verify_and_finish(tmp_path, yes=True)
+    assert stop.value.exit_code == 1
+
+
+class _Runner:
+    def __init__(self, answer):
+        self.answer = answer
+
+    def describe(self):
+        return "fake runner"
+
+    def classify(self, text, labels):
+        return self.answer
+
+
+@pytest.mark.parametrize("answer, code", [(("programming", 0.9), 0), (None, 1)])
+def test_llm_test_exits_1_when_the_runner_gives_no_valid_answer(monkeypatch, answer, code):
+    monkeypatch.setattr("keepfold.cli.llm._local_llm", lambda *a, **k: _Runner(answer))
+    assert runner.invoke(app, ["llm", "test"]).exit_code == code

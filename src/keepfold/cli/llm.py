@@ -182,3 +182,5 @@ def llm_test() -> None:
     took = time.perf_counter() - t
     typer.echo(f"answer: {got[0]} (confidence {got[1]:.2f})" if got else "answer: none valid")
     typer.echo(f"time: {took:.2f} s")
+    if not got:  # the runner answered with nothing valid: the test failed
+        raise typer.Exit(1)
