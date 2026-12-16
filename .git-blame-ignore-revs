@@ -228,3 +228,12 @@ ada8e55e5ca742de830325c48e6ddbed5912d038
 45711b8351843e1fd678715e251e0d351042bd34
 # refactor: night, claims and harvest docstrings and plain comments
 71791c864ed22fb881664f3b0fd8682b8a05e471
+# refactor: tools/add and tools/study function splits
+1851c1141c7abf9344cbb726ff9ca91d1b4098e8
+0bd73c06736035539884d7d335e320bea1a9377a
+# refactor: cascade function splits
+2123f2b72b595588ff7cc2d79b303a67e135e4f7
+# refactor: chat_facts function splits
+88481feddcea458d1a0b09400d6cbfc1544d439f
+# refactor: chat_eval function splits
+eba0a3860b6ffa6bc180bd3ad7985e01f541e2aa

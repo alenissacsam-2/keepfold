@@ -22,7 +22,7 @@ pytestmark = pytest.mark.usefixtures("home")
 # (R57b moved its claims and review imports into the functions: `names` is unchanged, no bump;
 # S4 B1 added the chat-page fold below it: `names` is unchanged, no bump; S17 perf let ChatFlags
 # run another fold in its thread: `names` is unchanged, no bump)
-CASCADE_SHA = "451f11ca50b04d52c8330dff0001f52b0bf025daea12d32c0a88e764b8e1592b"
+CASCADE_SHA = "801bf58190de2ff2852c9e26ffed7abe53bdb5657bf4465a1dffcda29fe55275"
 
 
 @pytest.fixture(autouse=True)

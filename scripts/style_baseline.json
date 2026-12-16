@@ -1,7 +1,7 @@
 {
  "files": {
   "(jscpd)": {
-   "dup_lines": 863
+   "dup_lines": 860
   },
   "ee/keepfold_business/src/keepfold_business/access.py": {
    "private_ids": 2
@@ -671,13 +671,6 @@
   "src/keepfold/callgate.py": {
    "private_ids": 2
   },
-  "src/keepfold/cascade.py": {
-   "cognitive": 7,
-   "cyclomatic": 3,
-   "nested_blocks": 3,
-   "positional_args": 1,
-   "returns": 1
-  },
   "src/keepfold/catalog.py": {
    "cognitive": 4,
    "cyclomatic": 2,
@@ -695,21 +688,8 @@
   "src/keepfold/chat_archive.py": {
    "returns": 1
   },
-  "src/keepfold/chat_eval.py": {
-   "cognitive": 6,
-   "cyclomatic": 2,
-   "long_functions": 3,
-   "nested_blocks": 3,
-   "positional_args": 2,
-   "private_ids": 13
-  },
   "src/keepfold/chat_facts.py": {
-   "cognitive": 8,
-   "cyclomatic": 3,
-   "long_functions": 1,
-   "nested_blocks": 1,
-   "positional_args": 2,
-   "returns": 2
+   "positional_args": 1
   },
   "src/keepfold/chat_import/landing.py": {
    "positional_args": 1
@@ -1224,13 +1204,6 @@
    "long_functions": 1,
    "private_ids": 7
   },
-  "src/keepfold/tools/add.py": {
-   "cognitive": 5,
-   "cyclomatic": 4,
-   "long_functions": 2,
-   "positional_args": 2,
-   "private_ids": 10
-  },
   "src/keepfold/tools/confirm.py": {
    "private_ids": 1,
    "returns": 1
@@ -1270,13 +1243,6 @@
    "cognitive": 3,
    "positional_args": 1,
    "private_ids": 12
-  },
-  "src/keepfold/tools/study.py": {
-   "cognitive": 4,
-   "cyclomatic": 3,
-   "long_functions": 4,
-   "positional_args": 2,
-   "private_ids": 6
   },
   "src/keepfold/tools/tidy.py": {
    "cognitive": 2,

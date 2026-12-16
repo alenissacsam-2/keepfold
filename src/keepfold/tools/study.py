@@ -1,5 +1,10 @@
 """keepfold_start and its home card, keepfold_ask, keepfold_grade and keepfold_end: a study session.
-A mixin of `keepfold.tools.keepfold.Keepfold`."""
+
+A mixin of `keepfold.tools.keepfold.Keepfold`. The tools take a mode, a concept, a question, an
+answer or a verdict from the model and write `ask` and `grade` events through the event log; the
+server stamps `id`, `ts`, `day`, `source`, `predicted_p` and the grader's client, so none of
+them comes from tool input. Note text that reaches an answer goes through `served_title`.
+"""
 
 from __future__ import annotations
 
@@ -39,6 +44,22 @@ from keepfold.tools.limits import (
 from keepfold.vault import ID_RE, VaultError, invalid, is_private
 
 LOOP_LATE_DAYS = 7  # an open loop this many days past its due is asked about on the home card
+StartMode = Literal[
+    "home",
+    "learn",
+    "review",
+    "log",
+    "short",
+    "about",
+    "week",
+    "capture",
+    "reflect",
+    "project",
+    "save",
+    "history",
+    "sweep",
+    "mock",
+]
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context
@@ -55,38 +76,107 @@ def _titled(rows: list[dict]) -> list[dict]:
     ]
 
 
+def _check_minutes_use(minutes: int | None, mode: str, paper: bool) -> None:
+    """`minutes` belongs to a learn, short or review plan, or to a mock paper."""
+    if minutes is not None and not paper and mode not in ("learn", "short", "review"):
+        raise invalid(
+            "minutes is for a learn, short or review plan, or a mock paper "
+            "(mode 'mock', topic 'paper')."
+        )
+
+
+def _start_next(mode: str, topic: str | None, nxt: str, contract: str) -> str:
+    """The start card's `next` line: the mode's own text, then the focus, the short-session
+    offer and a note when the teaching contract was cut."""
+    if topic and mode in ("learn", "short"):
+        nxt = f"Focus: {topic}. " + nxt
+    if mode == "short":
+        nxt += " Offer to stop after 5 items."
+    if contract.endswith(TRUNCATED):
+        nxt += (
+            f" The teaching contract was cut at {CONTRACT_MAX:,} characters; suggest the "
+            "user runs `keepfold doctor` and trims me/teaching-contract.md."
+        )
+    return nxt
+
+
+def _loop_lines(open_loops: list[dict]) -> list[str]:
+    """Open loops as home-card lines, with the due date of every one that is not an idea."""
+    return [
+        r["title"] + (f" (due {r['due']})" if r["due"] and r["loop_type"] != "idea" else "")
+        for r in open_loops
+    ]
+
+
+def _late_loops(open_loops: list[dict], today_s: str) -> int:
+    """How many open loops that are not ideas are LOOP_LATE_DAYS or more past their due day."""
+    late = (date.fromisoformat(today_s) - timedelta(days=LOOP_LATE_DAYS)).isoformat()
+    return sum(
+        1 for r in open_loops if r["loop_type"] != "idea" and r["due"] and r["due"][:10] < late
+    )
+
+
+def _check_batch_call(hints: int, *per_item: Any) -> None:
+    """A batch takes only concept and key on the call; every other value goes on each item."""
+    if hints or any(x is not None for x in per_item):
+        raise invalid(
+            "With items (a batch), put answers and verdicts on each item; "
+            "only concept and key go on the call."
+        )
+
+
+def _home_next(unlearned: int, waiting: int) -> str:
+    """The home card's `next` line: the mode's text, then what to offer about past chats."""
+    return (
+        START_NEXT["home"]
+        + (HOME_UNLEARNED if unlearned else "")
+        + (HOME_WAITING if unlearned or waiting else "")
+        + (" If chats are left, offer to read 5 more." if unlearned else "")
+    )
+
+
+def _grade_next(mode: str, verdict: str, unnamed_miss: bool) -> str:
+    """The `next` line after one grade: what the tutor does with this verdict in this mode."""
+    if mode == "mock":
+        return MOCK_NEXT
+    if unnamed_miss and verdict == "wrong":
+        return "Confident miss: ask what went wrong, then pass new_mistake when you re-test."
+    if verdict == "correct":
+        return "Ask the next question (keepfold_ask), or move on."
+    if mode == "sweep":
+        return SWEEP_NEXT
+    return "Teach the gap briefly, then re-test with a new keepfold_ask."
+
+
+def _quiz_next(mode: str, right: int, total: int) -> str:
+    """The `next` line after a graded batch."""
+    if mode == "mock":
+        return MOCK_NEXT
+    if right == total:
+        return MORE_NEXT
+    if mode == "sweep":
+        return SWEEP_NEXT
+    return "Teach the missed items, then re-test."
+
+
+def _concept_id(fields: dict) -> str:
+    """The concept id of an item's `object` (`concept:<id>`)."""
+    return fields["object"].split(":", 1)[1]
+
+
 class StudyTools:
     """keepfold_start, keepfold_ask, keepfold_grade and keepfold_end."""
 
     def keepfold_start(
         self,
-        mode: Literal[
-            "home",
-            "learn",
-            "review",
-            "log",
-            "short",
-            "about",
-            "week",
-            "capture",
-            "reflect",
-            "project",
-            "save",
-            "history",
-            "sweep",
-            "mock",
-        ] = "home",
+        mode: StartMode = "home",
         topic: str | None = None,
         model: str | None = None,
         minutes: int | None = None,
         ctx: Context | None = None,
     ) -> dict[str, Any]:
         paper = mode == "mock" and (topic or "").lower().split()[:1] == ["paper"]
-        if minutes is not None and not paper and mode not in ("learn", "short", "review"):
-            raise invalid(
-                "minutes is for a learn, short or review plan, or a mock paper "
-                "(mode 'mock', topic 'paper')."
-            )
+        _check_minutes_use(minutes, mode, paper)
         minutes = planner.check_minutes(minutes, planner.PAPER_PRESETS if paper else None)
         s = self.sessions.start(mode, topic, model)
         self.session = s
@@ -99,17 +189,65 @@ class StudyTools:
         today = planner.today(
             self.vault, self.catalog, states, now=s.started, mode=mode, topic=topic, events=events
         )
-        if minutes and not paper:  # council item 7: the plan's tail that does not fit goes
+        if minutes and not paper:  # the plan's tail that does not fit goes
             today = planner.fit(today, minutes)
+        hide = self._hidden()
+        display = self._start_card(
+            mode, today, today_s, states=states, mistakes=mistakes, events=events, hide=hide
+        )
+        extra: dict[str, Any] = {}
+        if mode == "week":
+            display += self._week_block(extra, s, events, hide)
+        if minutes and not paper:
+            display += f"\n**Time:** {planner.budget_note(today, minutes)}"
+        nxt = START_NEXT[mode]
+        if paper:  # a practice paper the assistant writes from `paper`
+            minutes = minutes or planner.PAPER_MINUTES
+            shown, nxt = self._paper_block(extra, s, states, minutes)
+            display += shown
+        contract = self._contract(topic, today)
+        nxt = _start_next(mode, topic, nxt, contract)
+        return {
+            "session": s.id,
+            "mode": mode,
+            "display": display,
+            "brief": self._start_brief(mode, s, extra),
+            "contract": contract,
+            "today": _titled(today),
+            **extra,
+            "next": nxt,
+        }
+
+    def _start_brief(self, mode: str, s, extra: dict) -> str:
+        """BRIEF.md for the start card (a mock adds its own brief and a server stamp)."""
+        brief = render.brief_text(self._raw("BRIEF.md"))
+        if mode != "mock":
+            return brief
+        # the model has no clock; one server stamp keys every phase
+        extra["stamp"] = s.started.astimezone(UTC).strftime("%Y%m%d%H%M%S")
+        return MOCK_BRIEF + "\n\n" + brief
+
+    def _start_card(
+        self,
+        mode: str,
+        today: list[dict],
+        today_s: str,
+        *,
+        states: dict,
+        mistakes: dict,
+        events: list[dict],
+        hide: set,
+    ) -> str:
+        """The start card: today's plan, assessments, open mistakes, deadlines, applications."""
         notes = list(self.vault.iter_notes("mistake"))
         titles = {n.id: str(n.fields.get("title") or n.id) for n in notes}
-        # D1: private mistakes and, OQ-22, those about a private subject
-        hush = planner.hidden_mistakes(mistakes, hide := self._hidden())
+        # private mistakes and those about a private subject stay off the card
+        hush = planner.hidden_mistakes(mistakes, hide)
         open_m = sorted(
             (m for m in mistakes.values() if m.status == "open" and m.id not in hush),
             key=lambda m: (-m.count, m.id),
         )
-        display = render.start_card(
+        return render.start_card(
             mode=mode,
             today=today,
             assessments=planner.assessments(self.vault),
@@ -120,58 +258,30 @@ class StudyTools:
             applications=self._applications(today_s),
             next_q=planner.next_question(self.vault, self.catalog, states, today_s, events),
         )
-        extra = {}
-        if mode == "week":
-            w = extra["week"] = planner.week_summary(self.vault, self.catalog, now=s.started)
-            display += (
-                f"\n**This week:** {w['sessions']} sessions · {w['grades']} answers, "
-                f"{w['correct']} correct · {len(w['changed'])} concepts moved"
+
+    def _week_block(self, extra: dict, s, events: list[dict], hide: set) -> str:
+        """The week's card text; `extra["week"]` gets the week and its confidence mirror."""
+        w = extra["week"] = planner.week_summary(self.vault, self.catalog, now=s.started)
+        text = (
+            f"\n**This week:** {w['sessions']} sessions · {w['grades']} answers, "
+            f"{w['correct']} correct · {len(w['changed'])} concepts moved"
+        )
+        # display-only, over all answers so far, never fed to scheduling
+        w["confidence"] = learning_eval.confidence_mirror(events, self._pc, hide)
+        if lines := learning_eval.mirror_lines(w["confidence"]):
+            text += "\n**How sure vs how often right** (all answers so far):\n" + "\n".join(
+                f"- {line}" for line in lines
             )
-            # council item 6: display-only, over all answers so far, never fed to scheduling
-            w["confidence"] = learning_eval.confidence_mirror(events, self._pc, hide)
-            if lines := learning_eval.mirror_lines(w["confidence"]):
-                display += "\n**How sure vs how often right** (all answers so far):\n" + "\n".join(
-                    f"- {line}" for line in lines
-                )
-        if minutes and not paper:
-            display += f"\n**Time:** {planner.budget_note(today, minutes)}"
-        nxt = START_NEXT[mode]
-        if paper:  # council item 8: a practice paper the assistant writes from `paper`
-            minutes = minutes or planner.PAPER_MINUTES
-            p = extra["paper"] = planner.mock_paper(
-                self.vault, self.catalog, states, now=s.started, minutes=minutes
-            )
-            display += (
-                f"\n**Practice paper:** {len(p)} questions, {planner.budget_note(p, minutes)}"
-            )
-            nxt = PAPER_NEXT if p else PAPER_EMPTY_NEXT
-        if topic and mode in ("learn", "short"):
-            nxt = f"Focus: {topic}. " + nxt
-        if mode == "short":
-            nxt += " Offer to stop after 5 items."
-        contract = self._contract(topic, today)
-        if contract.endswith(TRUNCATED):
-            nxt += (
-                f" The teaching contract was cut at {CONTRACT_MAX:,} characters; suggest the "
-                "user runs `keepfold doctor` and trims me/teaching-contract.md."
-            )
-        brief = render.brief_text(self._raw("BRIEF.md"))
-        if mode == "mock":
-            brief = MOCK_BRIEF + "\n\n" + brief
-            # dogfood r4 #5: the model has no clock; one server stamp keys every phase
-            extra["stamp"] = s.started.astimezone(UTC).strftime("%Y%m%d%H%M%S")
-        if "paper" in extra:
-            extra["paper"] = _titled(extra["paper"])
-        return {
-            "session": s.id,
-            "mode": mode,
-            "display": display,
-            "brief": brief,
-            "contract": contract,
-            "today": _titled(today),
-            **extra,
-            "next": nxt,
-        }
+        return text
+
+    def _paper_block(self, extra: dict, s, states: dict, minutes: int) -> tuple[str, str]:
+        """The practice paper's card text and `next` line; `extra["paper"]` gets its questions."""
+        p = extra["paper"] = planner.mock_paper(
+            self.vault, self.catalog, states, now=s.started, minutes=minutes
+        )
+        text = f"\n**Practice paper:** {len(p)} questions, {planner.budget_note(p, minutes)}"
+        extra["paper"] = _titled(p)
+        return text, PAPER_NEXT if p else PAPER_EMPTY_NEXT
 
     def _home(
         self, s, states: dict, mistakes: dict, today_s: str, events: list[dict]
@@ -181,29 +291,12 @@ class StudyTools:
 
         hide = self._hidden()
         hush = planner.hidden_mistakes(mistakes, hide)
-        by_domain: dict[str, list[int]] = {}  # domain -> [in progress, solid, not started]
-        for cid, e in self.catalog.entries.items():
-            if e.kind != "concept" or cid in hide:
-                continue
-            st = self._state(states, cid)
-            by_domain.setdefault(e.domain, [0, 0, 0])[
-                1 if st == "solid" else 2 if st == "not_started" else 0
-            ] += 1
-        ranked = sorted(by_domain.items(), key=lambda kv: (-(kv[1][0] + kv[1][1]), kv[0]))
-        due = sorted(
-            (
-                (cid, st)
-                for cid, st in states.items()
-                if cid not in hide and planner.is_due(st, today_s)
-            ),
-            key=lambda kv: (kv[1].state != "needs_refresh", str(kv[1].next_due or ""), kv[0]),
-        )
-        # idea loops are never shown as (overdue) commitments (COACH-6)
+        ranked = self._ranked_domains(states, hide)
+        due = self._due_concepts(states, hide, today_s)
         open_loops = sorted(loops.loops(self.vault), key=lambda r: r["loop_type"] == "idea")
-        late = (date.fromisoformat(today_s) - timedelta(days=LOOP_LATE_DAYS)).isoformat()
         week = planner.week_summary(self.vault, self.catalog, now=s.started)
         moved = [c for c in week["changed"] if c["after"] == "solid" and c["id"] not in hide]
-        # G3: past chats to learn from; none on a team server (they are this computer's)
+        # past chats to learn from; none on a team server (they are this computer's)
         unlearned = chats.unlearned_count(self._learned()) if self.home_reads else 0
         display = render.home_card(
             domains=[(self._title(d), *n) for d, n in ranked],
@@ -211,17 +304,8 @@ class StudyTools:
             open_mistakes=sum(
                 1 for m in mistakes.values() if m.status == "open" and m.id not in hush
             ),
-            projects=[
-                str(n.fields.get("title") or n.id)
-                for n in self.vault.iter_notes("project")
-                if n.fields.get("status") == "active"
-                and not is_private(n)
-                and access.scope_kind(self._scopes(), "project")
-            ],
-            loops=[
-                r["title"] + (f" (due {r['due']})" if r["due"] and r["loop_type"] != "idea" else "")
-                for r in open_loops
-            ],
+            projects=self._active_projects(),
+            loops=_loop_lines(open_loops),
             ideas=[
                 r["title"] + (f" \u2014 {r['summary']}" if r["summary"] else "")
                 for r in loops.resurface(self.vault, today_s, 2)
@@ -237,11 +321,7 @@ class StudyTools:
             undated=self._undated(today_s),
             studies=dashboard.studies(self.vault, events),
             overdue=[p["id"] for p in planner.overdue_plans(self.vault, today_s)],
-            late_loops=sum(
-                1
-                for r in open_loops
-                if r["loop_type"] != "idea" and r["due"] and r["due"][:10] < late
-            ),
+            late_loops=_late_loops(open_loops, today_s),
             next_stage=[r["id"] for r in self._applications(today_s) if r["why"]],
         )
         return {
@@ -251,11 +331,43 @@ class StudyTools:
             "unlearned": unlearned,
             "contract": self._contract(None, []),
             "preferences": self._home_preferences(),
-            "next": START_NEXT["home"]
-            + (HOME_UNLEARNED if unlearned else "")
-            + (HOME_WAITING if unlearned or waiting else "")
-            + (" If chats are left, offer to read 5 more." if unlearned else ""),
+            "next": _home_next(unlearned, waiting),
         }
+
+    def _ranked_domains(self, states: dict, hide: set) -> list[tuple[str, list[int]]]:
+        """(domain, [in progress, solid, not started]) for each domain with a visible concept,
+        the busiest first."""
+        by_domain: dict[str, list[int]] = {}
+        for cid, e in self.catalog.entries.items():
+            if e.kind != "concept" or cid in hide:
+                continue
+            st = self._state(states, cid)
+            by_domain.setdefault(e.domain, [0, 0, 0])[
+                1 if st == "solid" else 2 if st == "not_started" else 0
+            ] += 1
+        return sorted(by_domain.items(), key=lambda kv: (-(kv[1][0] + kv[1][1]), kv[0]))
+
+    def _due_concepts(self, states: dict, hide: set, today_s: str) -> list:
+        """(concept id, state) for every visible concept due today, those needing a refresh
+        first."""
+        return sorted(
+            (
+                (cid, st)
+                for cid, st in states.items()
+                if cid not in hide and planner.is_due(st, today_s)
+            ),
+            key=lambda kv: (kv[1].state != "needs_refresh", str(kv[1].next_due or ""), kv[0]),
+        )
+
+    def _active_projects(self) -> list[str]:
+        """Titles of the active, non-private projects this client's scopes may see."""
+        return [
+            str(n.fields.get("title") or n.id)
+            for n in self.vault.iter_notes("project")
+            if n.fields.get("status") == "active"
+            and not is_private(n)
+            and access.scope_kind(self._scopes(), "project")
+        ]
 
     def _coming_up(
         self, states: dict, hide: set, today_s: str, events: list[dict], now: datetime
@@ -272,8 +384,8 @@ class StudyTools:
         if not up:
             return None
         tested = [c for c in planner._weights(self.catalog, up[0]["tests"]) if c not in hide]
-        # v6 item 8, B5: the recall forecast joins the Solid count only once MIN_PAIRS cold
-        # forecasts with history show it beats the base rate
+        # the recall forecast joins the Solid count only once MIN_PAIRS cold forecasts with
+        # history show it beats the base rate
         pairs, ok = learning_eval.calibrated(events, self._pc)
         return {
             **up[0],
@@ -303,7 +415,7 @@ class StudyTools:
         return [r["id"] for r in planner.unsettled(planner.assessments(self.vault), today_s)]
 
     def _ambient_edits(self, sid: str) -> list[dict]:
-        """SEC-1: sessions outside a /keepfold study mode that patched the teaching contract or
+        """Sessions outside a /keepfold study mode that patched the teaching contract or
         the profile since the previous home start, latest first."""
         found: dict[str, dict] = {}
         for e in self.log.iter_events():
@@ -351,6 +463,7 @@ class StudyTools:
         concept: str,
         item_type: ItemType,
         question: str,
+        *,
         answer_key: str | None = None,
         problem: str | None = None,
         also: list[str] | None = None,
@@ -367,7 +480,7 @@ class StudyTools:
             also=also,
             hide=hide,
         )
-        cid = fields["object"].split(":", 1)[1]
+        cid = _concept_id(fields)
         if answer_key is not None:
             fields["answer_key"] = answer_key
         if targets_mistakes:
@@ -377,7 +490,16 @@ class StudyTools:
         ev = self._append("ask", fields, key, predicted_p=p)
         hint = self.sessions.note("asked", cid)
         self.pending.add(ev["id"])
-        nxt = ASK_NEXT + hint
+        nxt = ASK_NEXT + hint + self._ask_nudges(cid, question, targets_mistakes, events, hide)
+        # predicted_p stays on the event only; showing it to the tutor anchors grading
+        return {"item_id": ev["id"], "next": nxt}
+
+    def _ask_nudges(
+        self, cid: str, question: str, targets_mistakes: list[str] | None, events: list, hide: set
+    ) -> str:
+        """What the tutor is told after an ask: keep the question short, and the open or
+        linked mistakes it could target in a later ask."""
+        nxt = ""
         if len(question) > ASK_LONG or question.count("?") >= 2:
             nxt += ASK_FOCUS
         open_m = [
@@ -387,27 +509,29 @@ class StudyTools:
         ]
         if open_m and not targets_mistakes:
             nxt += f" Open mistakes here: {', '.join(open_m)}; target them in a later ask."
-        if not targets_mistakes:  # v6 idea 9: imported mistake notes never opened by a grade
-            idx = self.index
-            idx.refresh()
-            traps = sorted(
-                m
-                for m in idx.linked_mistakes(cid)
-                if m not in open_m
-                and ID_RE.fullmatch(m)
-                and idx._notes.get(m, {}).get("kind") == "mistake"
-            )[:ASK_TRAPS]
-            if traps:
-                nxt += (
-                    f" Mistake notes linked here: {', '.join(traps)}; ask one as a trap "
-                    "in a later ask (targets_mistakes)."
-                )
-        # LEARN-5: predicted_p stays on the event only; showing it to the tutor anchors grading
-        return {"item_id": ev["id"], "next": nxt}
+        if not targets_mistakes and (traps := self._trap_notes(cid, open_m)):
+            nxt += (
+                f" Mistake notes linked here: {', '.join(traps)}; ask one as a trap "
+                "in a later ask (targets_mistakes)."
+            )
+        return nxt
+
+    def _trap_notes(self, cid: str, open_m: list[str]) -> list[str]:
+        """Imported mistake notes linked to the concept that no grade has opened yet."""
+        idx = self.index
+        idx.refresh()
+        return sorted(
+            m
+            for m in idx.linked_mistakes(cid)
+            if m not in open_m
+            and ID_RE.fullmatch(m)
+            and idx._notes.get(m, {}).get("kind") == "mistake"
+        )[:ASK_TRAPS]
 
     def keepfold_grade(
         self,
         learner_answer: str | None = None,
+        *,
         item_id: str | None = None,
         concept: str | None = None,
         question: str | None = None,
@@ -425,47 +549,26 @@ class StudyTools:
         ctx: Context | None = None,
     ) -> dict[str, Any]:
         if items is not None:  # a batch: concept and key apply to the call, the rest per item
-            if hints or any(
-                x is not None
-                for x in (
-                    learner_answer,
-                    item_id,
-                    question,
-                    item_type,
-                    problem,
-                    also,
-                    verdict,
-                    confidence,
-                    mistakes,
-                    new_mistake,
-                    targets_mistakes,
-                )
-            ):
-                raise invalid(
-                    "With items (a batch), put answers and verdicts on each item; "
-                    "only concept and key go on the call."
-                )
+            per_item = (learner_answer, item_id, question, item_type, problem, also, verdict)
+            _check_batch_call(hints, *per_item, confidence, mistakes, new_mistake, targets_mistakes)
             return self._quiz_result(items, concept, key)
         if learner_answer is None:
             raise invalid("learner_answer is required (or items for a batch).")
-        answer_key = None
-        if item_id:
-            ask = self._ask_event(item_id)
-            fields = {"object": ask["object"], "ref": item_id}
-            answer_key = ask.get("answer_key")
-        elif concept and question:
-            fields = self._item_fields(
-                concept=concept, question=question, item_type=item_type, problem=problem, also=also
-            )
-        else:
-            raise invalid("Pass item_id from keepfold_ask, or both concept and question.")
-        cid = fields["object"].split(":", 1)[1]
+        fields, answer_key = self._graded_item(
+            item_id,
+            concept=concept,
+            question=question,
+            item_type=item_type,
+            problem=problem,
+            also=also,
+        )
+        cid = _concept_id(fields)
         fields["learner_answer"] = learner_answer
         self._graded(fields, learner_answer, verdict, answer_key)
         fields["hints"] = hints
         if confidence is not None:
             fields["confidence"] = confidence
-        if targets_mistakes:  # G1: a grade with no ask; the fold unions it with an ask's
+        if targets_mistakes:  # a grade with no ask; the fold unions it with an ask's
             fields["targets_mistakes"] = targets_mistakes
         mistakes = list(mistakes or [])
         # never lose evidence: a confident miss without a named mistake is recorded, then nudged
@@ -473,19 +576,42 @@ class StudyTools:
             fields["verdict"] == "wrong" and confidence == 4 and not mistakes and not new_mistake
         )
         _check_fields({**fields, "mistakes": mistakes})  # validate before a note is created
-        out: dict[str, Any] = {}
-        if new_mistake:
-            mid, similar = self._mint_mistake(cid, new_mistake)
-            out["mistake"] = mid
-            if similar:
-                out["similar_mistakes"] = similar
-            mistakes.append(mid)
+        out = self._new_mistake(cid, new_mistake, mistakes) if new_mistake else {}
         if mistakes:
             fields["mistakes"] = list(dict.fromkeys(mistakes))
         events = self._events()
         p = levels.predicted_p(events, cid, self._now(), self._pc)
         ev = self._append("grade", fields, key, predicted_p=p)
-        prior = [e for e in events if e["id"] != ev["id"]]  # B11: a retry's grade is in events
+        return self._grade_result(cid, ev, events, item_id, out, unnamed_miss=unnamed_miss)
+
+    def _graded_item(
+        self, item_id, *, concept, question, item_type, problem, also
+    ) -> tuple[dict, Any]:
+        """The fields of the item a single grade is for, and the ask's answer key (None when
+        the grade has no ask): by `item_id` from keepfold_ask, else by concept and question."""
+        if item_id:
+            ask = self._ask_event(item_id)
+            return {"object": ask["object"], "ref": item_id}, ask.get("answer_key")
+        if concept and question:
+            fields = self._item_fields(
+                concept=concept, question=question, item_type=item_type, problem=problem, also=also
+            )
+            return fields, None
+        raise invalid("Pass item_id from keepfold_ask, or both concept and question.")
+
+    def _grade_result(
+        self,
+        cid: str,
+        ev: dict,
+        events: list,
+        item_id: str | None,
+        out: dict,
+        *,
+        unnamed_miss: bool,
+    ) -> dict[str, Any]:
+        """The answer to a grade just written: the state before and after, a display line and
+        the `next` line. `out` carries the mistake the call just made, if any."""
+        prior = [e for e in events if e["id"] != ev["id"]]  # a retry's grade is in events
         before, after = self._fold(prior), self._fold([*prior, ev])
         hint = self.sessions.note("graded", cid)
         self.pending.discard(item_id)
@@ -500,18 +626,7 @@ class StudyTools:
         }
         if ev.get("model_verdict"):
             out["verdict"] = ev["verdict"]
-        mode = self.session.mode
-        out["next"] = self._next(
-            MOCK_NEXT
-            if mode == "mock"
-            else "Confident miss: ask what went wrong, then pass new_mistake when you re-test."
-            if unnamed_miss and ev["verdict"] == "wrong"
-            else "Ask the next question (keepfold_ask), or move on."
-            if ev["verdict"] == "correct"
-            else SWEEP_NEXT
-            if mode == "sweep"
-            else "Teach the gap briefly, then re-test with a new keepfold_ask."
-        )
+        out["next"] = self._next(_grade_next(self.session.mode, ev["verdict"], unnamed_miss))
         if out.get("similar_mistakes"):
             out["next"] += (
                 f" Similar mistakes exist ({', '.join(out['similar_mistakes'])}); "
@@ -519,6 +634,13 @@ class StudyTools:
             )
         out["next"] += hint
         return out
+
+    def _new_mistake(self, cid: str, spec: dict, mistakes: list[str]) -> dict[str, Any]:
+        """Mint the mistake a grade names; its id joins `mistakes` (in place) and the answer
+        names it and any similar ones."""
+        mid, similar = self._mint_mistake(cid, spec)
+        mistakes.append(mid)
+        return {"mistake": mid, **({"similar_mistakes": similar} if similar else {})}
 
     def _mint_mistake(self, cid: str, spec: dict) -> tuple[str, list[str]]:
         """Create a mistake note for `cid` unless that exact id exists; return (id, similar ids)."""
@@ -547,66 +669,87 @@ class StudyTools:
     def _quiz_result(
         self, items: list[dict[str, Any]], concept: str | None, key: str | None
     ) -> dict[str, Any]:
+        """Grade a batch: every item is checked before anything is written, then all are."""
         if not 1 <= len(items) <= QUIZ_MAX:
             raise invalid(f"Send 1 to {QUIZ_MAX} items.")
-        batch = []
         hide = self._hidden()
-        for i, it in enumerate(items, 1):
-            if not isinstance(it, dict):
-                raise invalid(f"Item {i} must be an object.")
-            if it.get("item_id"):
-                ask = self._ask_event(it["item_id"])
-                fields = {"object": ask["object"], "ref": it["item_id"]}
-                answer_key = ask.get("answer_key")
-            else:
-                name = it.get("concept") or concept
-                if not name:
-                    raise invalid(f"Item {i} has no concept; pass concept on the item or the call.")
-                fields = self._item_fields(
-                    concept=name,
-                    question=str(it.get("question", "")),
-                    item_type=it.get("item_type"),
-                    hide=hide,
-                )
-                answer_key = None
-            answer = str(it.get("answer", ""))
-            fields["learner_answer"] = answer
-            verdict = it.get("verdict")
-            if verdict is None and isinstance(it.get("correct"), bool):
-                verdict = "correct" if it["correct"] else "wrong"
-            self._graded(fields, answer, verdict, answer_key)
-            for name in ("confidence", "hints", "mistakes"):
-                if it.get(name) is not None:
-                    fields[name] = it[name]
-            _check_fields(fields)  # the whole batch is valid before anything is written
-            batch.append(fields)
+        batch = [self._quiz_item(i, it, concept, hide) for i, it in enumerate(items, 1)]
         events = self._events()
-        new = []
-        now = self._now()
-        with self.vault.lock():
-            for i, fields in enumerate(batch, 1):
-                p = levels.predicted_p(events, fields["object"].split(":", 1)[1], now, self._pc)
-                new.append(
-                    self._append(
-                        "grade", fields, None if key is None else f"{key}:{i}", predicted_p=p
-                    )
-                )
+        new = self._append_batch(batch, events, key)
         ids = {e["id"] for e in new}
-        prior = [e for e in events if e["id"] not in ids]  # B11: a retry's grades are in events
+        prior = [e for e in events if e["id"] not in ids]  # a retry's grades are in events
         before, after = self._fold(prior), self._fold([*prior, *new])
-        cids = list(dict.fromkeys(f["object"].split(":", 1)[1] for f in batch))
         hint = ""
         for f in batch:
-            cid = f["object"].split(":", 1)[1]
+            cid = _concept_id(f)
             hint += self.sessions.note("graded", cid)
             self.pending.discard(f.get("ref"))
             self.taught.pop(cid, None)
         per = [
             {"id": c, "state_before": self._state(before, c), "state_after": self._state(after, c)}
-            for c in cids
+            for c in dict.fromkeys(_concept_id(f) for f in batch)
         ]
         right = sum(f["verdict"] == "correct" for f in batch)
-        lines = [f"Quiz: {right}/{len(batch)} correct"]
+        mode = self.session.mode
+        if (
+            mode != "mock"
+            and not self.asked_confidence  # how sure: asked on 2 mock phases only
+            and all(f.get("confidence") is None for f in batch)
+        ):
+            self.asked_confidence = True
+            hint += " Next time, collect how sure (1-4) per question."
+        return {
+            "recorded": len(batch),
+            "per_concept": per,
+            "display": self._quiz_card(right, len(batch), per, after),
+            "next": self._next(_quiz_next(mode, right, len(batch))) + hint,
+        }
+
+    def _quiz_item(self, i: int, it: Any, concept: str | None, hide: set) -> dict:
+        """The checked fields of batch item number `i`."""
+        if not isinstance(it, dict):
+            raise invalid(f"Item {i} must be an object.")
+        if it.get("item_id"):
+            ask = self._ask_event(it["item_id"])
+            fields = {"object": ask["object"], "ref": it["item_id"]}
+            answer_key = ask.get("answer_key")
+        else:
+            name = it.get("concept") or concept
+            if not name:
+                raise invalid(f"Item {i} has no concept; pass concept on the item or the call.")
+            fields = self._item_fields(
+                concept=name,
+                question=str(it.get("question", "")),
+                item_type=it.get("item_type"),
+                hide=hide,
+            )
+            answer_key = None
+        answer = str(it.get("answer", ""))
+        fields["learner_answer"] = answer
+        verdict = it.get("verdict")
+        if verdict is None and isinstance(it.get("correct"), bool):
+            verdict = "correct" if it["correct"] else "wrong"
+        self._graded(fields, answer, verdict, answer_key)
+        for name in ("confidence", "hints", "mistakes"):
+            if it.get(name) is not None:
+                fields[name] = it[name]
+        _check_fields(fields)  # the whole batch is valid before anything is written
+        return fields
+
+    def _append_batch(self, batch: list[dict], events: list, key: str | None) -> list[dict]:
+        """Append one grade event per item under one lock; item i takes the key `<key>:<i>`."""
+        now = self._now()
+        new = []
+        with self.vault.lock():
+            for i, fields in enumerate(batch, 1):
+                p = levels.predicted_p(events, _concept_id(fields), now, self._pc)
+                key_i = None if key is None else f"{key}:{i}"
+                new.append(self._append("grade", fields, key_i, predicted_p=p))
+        return new
+
+    def _quiz_card(self, right: int, total: int, per: list[dict], after: dict) -> str:
+        """The quiz's display text: the score, then one line per concept that moved."""
+        lines = [f"Quiz: {right}/{total} correct"]
         for p in per:
             note = levels.gap_note(after.get(p["id"]))
             lines.append(
@@ -614,29 +757,7 @@ class StudyTools:
                 f"{levels.GLYPH[p['state_before']]} → {levels.GLYPH[p['state_after']]} "
                 f"{levels.LABEL[p['state_after']]}" + (f" · {note}" if note else "")
             )
-        mode = self.session.mode
-        if (
-            mode != "mock"
-            and not self.asked_confidence  # mock.md: how sure on 2 phases only
-            and all(f.get("confidence") is None for f in batch)
-        ):
-            self.asked_confidence = True
-            hint += " Next time, collect how sure (1-4) per question."
-        nxt = (
-            MOCK_NEXT
-            if mode == "mock"
-            else MORE_NEXT
-            if right == len(batch)
-            else SWEEP_NEXT
-            if mode == "sweep"
-            else "Teach the missed items, then re-test."
-        )
-        return {
-            "recorded": len(batch),
-            "per_concept": per,
-            "display": "\n".join(lines),
-            "next": self._next(nxt) + hint,
-        }
+        return "\n".join(lines)
 
     def keepfold_end(self, summary: str = "", ctx: Context | None = None) -> dict[str, Any]:
         new_mistakes = list(self.new_mistakes)

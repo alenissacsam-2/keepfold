@@ -1,5 +1,10 @@
 """keepfold_add: a new page (concept, problem, note, resource, decision, ...) and its links.
-A mixin of `keepfold.tools.keepfold.Keepfold`."""
+
+A mixin of `keepfold.tools.keepfold.Keepfold`. The tool takes a kind, a title and a few fields
+from the model, checks them all at once, writes the page through `keepfold.vault` and answers
+with the new id, its path and a `next` line that says what the caller does with it.
+The server stamps `exposed` itself; no tool input can set it.
+"""
 
 from __future__ import annotations
 
@@ -28,13 +33,31 @@ from keepfold.vault import ENUMS, VaultError, check_page_size, invalid, is_priva
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context
 
+AddKind = Literal[
+    "domain",
+    "area",
+    "concept",
+    "problem",
+    "assessment",
+    "application",
+    "mistake",
+    "resource",
+    "note",
+    "project",
+    "decision",
+    "loop",
+    "person",
+    "track",
+    "handoff",
+]
+# Chat models send areas with every kind; refusing cost a failed call each time
 AREAS_LEFT = "Saved without the areas: only a concept takes areas. "
 NO_DATE = (
     "No date yet: ask the user for it, then keepfold_patch set_field date (YYYY-MM-DD); "
     "a date only in the text is never seen. "
 )
-# 3 Dec: wrong-kind hints; the page is still written, so "prepare stories for interviews" can
-# stay a loop. Where a model reads an exam or a sprint as a loop, project or note, it says so.
+# Wrong-kind hints: the page is still written, so "prepare stories for interviews" can stay a
+# loop. Where a model reads an exam or a sprint as a loop, project or note, the answer says so.
 EXAM_HINT = (
     "If this is an exam, test, OA or interview itself, add it as an assessment with "
     "fields.date and set this {kind}'s status dropped (a project: archived). "
@@ -46,7 +69,14 @@ PLAN_HINT = (
 # fields.kind spellings seen in a vault, folded to the four an assessment takes
 ASSESSMENT_KIND_FOLD = {"online assessment": "oa", "aptitude": "oa", "exam": "test"}
 
-
+PLAYBOOK_FILL = (
+    "Fill ## Cue, ## Steps and ## Evidence with keepfold_patch "
+    "append_to_section (Evidence: [[page]] links or event ids, plus a "
+    "one-line contrast), then ask the user to confirm it. "
+)
+PERMANENT_FILL = (
+    "Append each link with a short reason under ## Links (keepfold_patch append_to_section). "
+)
 PROFILE_ASK = (
     "Ask the user, then save each as a me/profile line such as 'CGPA: 8.2', "
     "'Branch: CSE' or 'Backlogs: 0' (keepfold_patch, user_confirmed=true). "
@@ -76,29 +106,123 @@ def kind_hint(kind: str, title: str) -> str:
     )
 
 
+def _names_in(value: Any) -> list:
+    """A field that holds one name or a list of names, as a list (anything else: none)."""
+    return [value] if isinstance(value, str) else value if isinstance(value, list) else []
+
+
+def _fold_assessment_kind(kind: str, fields: dict) -> str:
+    """Fold an assessment's `fields.kind` to one of the four it takes, in place. Returns the
+    `next` text for a kind that is none of them (the page is still written), else ""."""
+    if kind != "assessment" or not isinstance(raw := fields.get("kind"), str):
+        return ""
+    folded = raw.strip().lower()
+    folded = fields["kind"] = ASSESSMENT_KIND_FOLD.get(folded, folded)
+    if folded in ASSESSMENT_KINDS:
+        return ""
+    return f"fields.kind {folded!r} is not oa, mock, interview or test. "
+
+
+def _check_raw_text(kind: str, raw_text: str) -> None:
+    """Refuse raw_text on any kind but a resource, and a raw copy over the page-size cap."""
+    if kind != "resource":
+        raise invalid("raw_text is only for kind resource.")
+    check_page_size(raw_text)  # the raw/ copy is a page too
+
+
+def _note_problems(kind: str, fields: dict) -> list[str]:
+    """Every reason `fields` does not fit a new `kind` (unknown names, values outside an enum),
+    so a client fixes its call in one retry instead of one per field."""
+    extra = set(fields) - ADD_FIELDS[kind]
+    problems = []
+    if extra:
+        problems.append(
+            f"Fields not allowed on a {kind}: {', '.join(sorted(extra))}; allowed: "
+            f"{', '.join(sorted(ADD_FIELDS[kind]))}."
+        )
+    problems += [
+        f"{name} must be one of {', '.join(sorted(allowed))}."
+        for name, value in fields.items()
+        if (allowed := ENUMS.get((kind, name)))
+        and (not isinstance(value, str) or value not in allowed)
+    ]
+    return problems
+
+
+def _note_body(kind: str, title: str, fields: dict) -> str:
+    """The starting text of a new page: its headings, empty for the caller to fill by patch."""
+    if kind == "decision":
+        return f"# {title}{DECISION_BODY}"
+    if kind == "track":  # a study plan or sprint: `- [ ] ` steps
+        return f"# {title}\n\n## Steps\n"
+    if kind == "note" and fields.get("note_type") == "permanent":
+        return f"# {title}\n\n## Notes\n\n## Links\n"
+    if kind == "note" and PLAYBOOK_TAG in (fields.get("tags") or ()):
+        return (
+            f"# {title}\n\n## Cue\n\n## Steps\n\n## Pitfalls\n\n## Done when\n\n"
+            "## Evidence\n\n## Confidence\n"
+        )
+    return f"# {title}\n\n## Notes\n"
+
+
+def _note_fill_hints(kind: str, fields: dict) -> str:
+    """The `next` text that tells the caller which headings of a new note to fill."""
+    if kind != "note":
+        return ""
+    permanent = PERMANENT_FILL if fields.get("note_type") == "permanent" else ""
+    playbook = PLAYBOOK_FILL if PLAYBOOK_TAG in (fields.get("tags") or ()) else ""
+    return permanent + playbook
+
+
+def _cue_line(name: str, limit: int, value: Any) -> str:
+    """A loop's `trigger` or `blocker` as one checked line; a refusal names the field."""
+    line = " ".join(value.split()) if isinstance(value, str) else ""
+    if not line or len(line) > limit:
+        raise invalid(
+            f"{name} must be one line of 1 to {limit} characters"
+            + (
+                ": a date like 2026-12-10, a topic phrase or an app name."
+                if name == "trigger"
+                else ": a [[page id]] or free text."
+            )
+        )
+    if why := claims.unsafe(line):
+        raise invalid(f"{name} cannot hold {why}.")
+    return line
+
+
+def _check_options(fields: dict) -> None:
+    """A decision's `options` (2 to 6 short strings) and its `chosen` one."""
+    opts, chosen = fields.get("options"), fields.get("chosen")
+    if opts is not None and not (
+        isinstance(opts, list)
+        and 2 <= len(opts) <= 6
+        and all(isinstance(o, str) and 0 < len(o.strip()) <= 80 for o in opts)
+    ):
+        raise invalid("options must be a list of 2 to 6 strings of 80 characters or fewer.")
+    if chosen is not None and (opts is None or chosen not in opts):
+        raise invalid("chosen must be one of options (and needs options).")
+
+
+def _link_forms(fields: dict) -> None:
+    """Write every link field, and `project`, as `[[id]]` links, in place."""
+    for name in (n for n in LINK_FIELDS if n in fields):  # WIKI_DEFAULTS set each kind's own
+        v = fields.get(name)
+        items = v if isinstance(v, list) else [v] if v else []
+        fields[name] = [s if s.startswith("[[") else f"[[{s}]]" for s in map(str, items)]
+    if fields.get("project"):
+        t = _edge_targets(fields["project"])
+        fields["project"] = f"[[{t[0]}]]" if t else str(fields["project"])
+
+
 class AddTools:
     """keepfold_add and the pages it writes."""
 
     def keepfold_add(
         self,
-        kind: Literal[
-            "domain",
-            "area",
-            "concept",
-            "problem",
-            "assessment",
-            "application",
-            "mistake",
-            "resource",
-            "note",
-            "project",
-            "decision",
-            "loop",
-            "person",
-            "track",
-            "handoff",
-        ],
+        kind: AddKind,
         title: str,
+        *,
         parent: str | None = None,
         areas: list[str] | None = None,
         fields: dict[str, Any] | None = None,
@@ -107,91 +231,101 @@ class AddTools:
         key: str | None = None,
         ctx: Context | None = None,
     ) -> dict[str, Any]:
-        # L1: a <private> span is never written; relative dates get their day
+        # a <private> span is never written; relative dates get their day
         title, raw_text = _unprivate(title), _unprivate(raw_text)
         fields = {k: _unprivate(v) for k, v in (fields or {}).items()}
         if kind == "handoff":
             return self._add_handoff(title, parent, raw_text, fields)
-        if kind in PIN_KINDS and (today := _pin_day(self)):
-            from keepfold import dates  # its rules take ~0.1 s to compile: off the MCP start
-
-            title = dates.pin(title, today)
-            if isinstance(fields.get("summary"), str):
-                fields["summary"] = dates.pin(fields["summary"], today)
-        # 29 Nov: Chat models send areas with every kind; refusing cost a failed call each time
+        title = self._pin_dates(kind, title, fields)
         left = AREAS_LEFT if areas and kind != "concept" else ""
-        areas = areas if kind == "concept" else None
-        if raw_text is not None and kind != "resource":
-            raise invalid("raw_text is only for kind resource.")
         if raw_text is not None:
-            check_page_size(raw_text)  # the raw/ copy is a page too (G23)
+            _check_raw_text(kind, raw_text)
         if kind == "note" and fields.get("note_type") == "fleeting":
-            # a fleeting note is one inbox.md line, not a file (phase4-wiki.md §2a)
-            nid = inbox_add(self.vault, title, "fleeting")
-            hint = self.sessions.note(
-                "added",
-                change={
-                    "tool": "add",
-                    "id": nid,
-                    "kind": kind,
-                    "op": "create",
-                    "target": None,
-                    "note_type": "fleeting",
-                },
-            )
-            return {"id": nid, "path": "inbox.md", "next": left + self._next(MORE_NEXT) + hint}
-        if kind == "person":  # V4: private unless fields.private is false; id people/<slug>
-            pid = people.add(self.vault, title, fields)
-            hint = self.sessions.note(
-                "added",
-                change={"tool": "add", "id": pid, "kind": kind, "op": "create", "target": None},
-            )
-            return {
-                "id": pid,
-                "path": f"{pid}.md",
-                "next": left + "Fill '## Who they are to me' and '## How I write to them' "
-                f"with keepfold_patch(id='{pid}') from what the user tells you." + hint,
-            }
+            return self._add_fleeting(title, left)
+        if kind == "person":
+            return self._add_person(title, fields, left)
         if kind in CATALOG_KINDS:
-            if self.session.mode == "review":
-                raise VaultError(
-                    "read_only_mode",
-                    f"Review mode cannot add a {kind}; note it and add it in a learn session.",
-                )
-            extra = set(fields) - {"aliases", "requires"}
-            if extra:
-                raise invalid(f"A {kind} takes only aliases and requires in fields.")
-            nid = self.catalog.add(
-                kind,
-                title,
-                parent,
-                fields.get("aliases") or [],
-                fields.get("requires") or [],
-                force,
-                areas or [],
-            )
-        else:  # G-Q9-15: a page added after the chat read outside text says so (`exposed`)
-            if kind == "assessment" and isinstance(k := fields.get("kind"), str):
-                k = k.strip().lower()
-                k = fields["kind"] = ASSESSMENT_KIND_FOLD.get(k, k)
-                if k not in ASSESSMENT_KINDS:
-                    left += f"fields.kind {k!r} is not oa, mock, interview or test. "
+            nid = self._add_catalog(kind, title, parent, fields, force=force, areas=areas)
+        else:  # a page added after the chat read outside text says so (`exposed`)
+            left += _fold_assessment_kind(kind, fields)
             nid = self._add_note(
-                kind, title, parent, fields, force, raw_text, exposed=self.session.exposed
+                kind, title, parent, fields, force, raw_text=raw_text, exposed=self.session.exposed
             )
-        adopted = kind in CATALOG_KINDS and self.catalog.adopted
+        return self._added(kind, nid, title, fields, left)
+
+    def _pin_dates(self, kind: str, title: str, fields: dict) -> str:
+        """The title with its relative dates pinned to a day (`fields.summary` too, in place)."""
+        if kind not in PIN_KINDS or not (today := _pin_day(self)):
+            return title
+        from keepfold import dates  # its rules take ~0.1 s to compile: off the MCP start
+
+        if isinstance(fields.get("summary"), str):
+            fields["summary"] = dates.pin(fields["summary"], today)
+        return dates.pin(title, today)
+
+    def _add_fleeting(self, title: str, left: str) -> dict[str, Any]:
+        """A fleeting note is one inbox.md line, not a file."""
+        nid = inbox_add(self.vault, title, "fleeting")
         hint = self.sessions.note(
             "added",
-            nid if kind == "concept" else None,
             change={
                 "tool": "add",
                 "id": nid,
-                "kind": kind,
-                "op": "adopt" if adopted else "create",
+                "kind": "note",
+                "op": "create",
                 "target": None,
-                **({"note_type": fields.get("note_type")} if kind == "note" else {}),
+                "note_type": "fleeting",
             },
         )
+        return {"id": nid, "path": "inbox.md", "next": left + self._next(MORE_NEXT) + hint}
+
+    def _add_person(self, title: str, fields: dict, left: str) -> dict[str, Any]:
+        """A person page: private unless fields.private is false; id people/<slug>."""
+        pid = people.add(self.vault, title, fields)
+        hint = self.sessions.note(
+            "added",
+            change={"tool": "add", "id": pid, "kind": "person", "op": "create", "target": None},
+        )
+        return {
+            "id": pid,
+            "path": f"{pid}.md",
+            "next": left + "Fill '## Who they are to me' and '## How I write to them' "
+            f"with keepfold_patch(id='{pid}') from what the user tells you." + hint,
+        }
+
+    def _add_catalog(
+        self, kind: str, title: str, parent: str | None, fields: dict, *, force: bool, areas
+    ) -> str:
+        """A domain, area or concept, through the catalog (only a concept takes areas)."""
+        if self.session.mode == "review":
+            raise VaultError(
+                "read_only_mode",
+                f"Review mode cannot add a {kind}; note it and add it in a learn session.",
+            )
+        if set(fields) - {"aliases", "requires"}:
+            raise invalid(f"A {kind} takes only aliases and requires in fields.")
+        return self.catalog.add(
+            kind,
+            title,
+            parent,
+            fields.get("aliases") or [],
+            fields.get("requires") or [],
+            force,
+            (areas if kind == "concept" else None) or [],
+        )
+
+    def _added(self, kind: str, nid: str, title: str, fields: dict, left: str) -> dict[str, Any]:
+        """The answer for a page just written: id, path, `next` and any topic filing."""
+        adopted = kind in CATALOG_KINDS and self.catalog.adopted
+        change = {
+            "tool": "add",
+            "id": nid,
+            "kind": kind,
+            "op": "adopt" if adopted else "create",
+            "target": None,
+            **({"note_type": fields.get("note_type")} if kind == "note" else {}),
+        }
+        hint = self.sessions.note("added", nid if kind == "concept" else None, change=change)
         path = self.vault.path_for(kind, nid).relative_to(self.vault.root).as_posix()
         left += kind_hint(kind, title) + (
             NO_DATE if kind == "assessment" and not fields.get("date") else ""
@@ -203,17 +337,7 @@ class AddTools:
             auto = self._auto_topic(kind, nid, fields)
             out["next"] = auto.pop("next", "") + out["next"]
             out.update(auto)
-        if kind == "note" and PLAYBOOK_TAG in (fields.get("tags") or ()):
-            out["next"] = (
-                "Fill ## Cue, ## Steps and ## Evidence with keepfold_patch "
-                "append_to_section (Evidence: [[page]] links or event ids, plus a "
-                "one-line contrast), then ask the user to confirm it. "
-            ) + out["next"]
-        if kind == "note" and fields.get("note_type") == "permanent":
-            out["next"] = (
-                "Append each link with a short reason under ## Links "
-                "(keepfold_patch append_to_section). "
-            ) + out["next"]
+        out["next"] = _note_fill_hints(kind, fields) + out["next"]
         if adopted:
             out["adopted"] = True  # the hand-made note was registered in the catalog as is
         return out
@@ -252,7 +376,7 @@ class AddTools:
         }
 
     def _auto_topic(self, kind: str, nid: str, fields: dict) -> dict:
-        """REVIEW-1005 §5.4: file a new public resource or note under its nearest topic hub
+        """File a new public resource or note under its nearest topic hub
         when confident, else suggest the top 3. Nothing without the embedder, when
         fields.related already names a hub, or for a hub; it never fails the add."""
         from keepfold import semantic, topics
@@ -307,35 +431,45 @@ class AddTools:
         parent: str | None,
         fields: dict,
         force: bool,
+        *,
         raw_text: str | None = None,
         exposed: bool = False,
     ) -> str:
-        extra = set(fields) - ADD_FIELDS[kind]
-        problems = (
-            [
-                f"Fields not allowed on a {kind}: {', '.join(sorted(extra))}; allowed: "
-                f"{', '.join(sorted(ADD_FIELDS[kind]))}."
-            ]
-            if extra
-            else []
-        )
-        problems += [
-            f"{name} must be one of {', '.join(sorted(allowed))}."
-            for name, value in fields.items()
-            if (allowed := ENUMS.get((kind, name)))
-            and (not isinstance(value, str) or value not in allowed)
-        ]
-        if problems:  # all at once: a client fixes its call in one retry, not one per field
+        """Write a new page of `kind` and return its id; every check runs before any write."""
+        fields = self._checked_fields(kind, fields, raw_text)
+        slug = page_slug(title)
+        if not slug:
+            raise invalid("The title needs at least one letter or digit.")
+        if kind == "mistake" and parent:
+            slug = self._mistake_slug(slug, parent, fields)
+        base = slug[:81].rstrip("-.")
+        self._refuse_duplicates(kind, title, base, force)
+        nid = self._free_id(kind, base, raw_text)
+        if kind == "assessment":  # after the duplicate check: these may create concepts
+            fields = self._assessment_links(title, fields)
+        elif kind == "application":
+            fields = self._application_links(title, fields)
+        body = _note_body(kind, title, fields)
+        if kind in WIKI_DEFAULTS:
+            fields = {"kind": kind, **fields}
+        if exposed:  # server-stamped: never in ADD_FIELDS, so never from tool input
+            fields = {**fields, "exposed": True}
+        self._store_note(kind, nid, {"title": title, **fields}, body, raw_text)
+        return nid
+
+    def _checked_fields(self, kind: str, fields: dict, raw_text: str | None) -> dict:
+        """`fields` checked against the kind and filled with its defaults and link forms."""
+        if problems := _note_problems(kind, fields):
             raise invalid(" ".join(problems))
         if kind == "note" and "scope" in fields and fields["scope"] not in access.SCOPES:
-            raise invalid(f"scope must be one of {', '.join(access.SCOPES)}.")  # G4 playbooks
+            raise invalid(f"scope must be one of {', '.join(access.SCOPES)}.")
         if kind == "assessment":
             check_assessment_result(fields.get("score"), fields.get("date"))
         if kind == "application":
             fields = planner.check_rules(fields)
         if kind in WIKI_DEFAULTS:
             fields = self._wiki_fields(kind, fields, raw_text)
-        if kind == "problem" and fields.get("concepts") is not None:  # B9: unknown -> did_you_mean
+        if kind == "problem" and fields.get("concepts") is not None:  # unknown -> did_you_mean
             v = fields["concepts"]
             fields = {
                 **fields,
@@ -344,19 +478,20 @@ class AddTools:
                     for n in (v if isinstance(v, list) else [v])
                 ],
             }
-        slug = page_slug(title)
-        if not slug:
-            raise invalid("The title needs at least one letter or digit.")
-        if kind == "mistake" and parent:
-            cid = self._concept(parent)
-            domain = self.catalog.entries[cid].domain
-            slug = f"{domain}.{slug}" if domain else slug
-            fields.setdefault("concepts", [f"[[{cid}]]"])
-        base = slug[:81].rstrip("-.")
+        return fields
+
+    def _mistake_slug(self, slug: str, parent: str, fields: dict) -> str:
+        """A mistake's slug under its concept's domain; it links that concept (in place)."""
+        cid = self._concept(parent)
+        domain = self.catalog.entries[cid].domain
+        fields.setdefault("concepts", [f"[[{cid}]]"])
+        return f"{domain}.{slug}" if domain else slug
+
+    def _refuse_duplicates(self, kind: str, title: str, base: str, force: bool) -> None:
+        """Refuse a title that looks like an existing page, naming it, unless `force`."""
         self.index.refresh()
         dups = self.index.title_matches(title, kind, 3)
-        exists = self.vault.path_for(kind, base).is_file()
-        if exists and base not in dups:
+        if self.vault.path_for(kind, base).is_file() and base not in dups:
             dups.insert(0, base)
         if kind in ("assessment", "track"):  # a finished page is not a duplicate of the next round
             dups = [d for d in dups if self._open_page(kind, d)]
@@ -367,6 +502,9 @@ class AddTools:
             )
             e.did_you_mean = dups
             raise e
+
+    def _free_id(self, kind: str, base: str, raw_text: str | None) -> str:
+        """`base`, or `base-2`, `base-3`... the first id no page (nor raw file) uses yet."""
         raw = self.vault.root / "raw"
         nid, n = base, 2
         while self.vault.path_for(kind, nid).is_file() or (
@@ -374,37 +512,21 @@ class AddTools:
         ):
             nid = f"{base[:78].rstrip('-.')}-{n}"
             n += 1
-        if kind == "assessment":  # after the duplicate check: these may create concepts
-            fields = self._assessment_links(title, fields)
-        elif kind == "application":
-            fields = self._application_links(title, fields)
-        body = f"# {title}\n\n## Notes\n"
-        if kind == "decision":
-            body = f"# {title}{DECISION_BODY}"
-        elif kind == "track":  # a study plan or sprint: `- [ ] ` steps (planner.plans)
-            body = f"# {title}\n\n## Steps\n"
-        elif fields.get("note_type") == "permanent" and kind == "note":
-            body += "\n## Links\n"
-        elif kind == "note" and PLAYBOOK_TAG in (fields.get("tags") or ()):
-            body = (
-                f"# {title}\n\n## Cue\n\n## Steps\n\n## Pitfalls\n\n## Done when\n\n"
-                "## Evidence\n\n## Confidence\n"
-            )  # G4 + R82 L1, filled by patch
-        if kind in WIKI_DEFAULTS:
-            fields = {"kind": kind, **fields}
-        if exposed:  # server-stamped: never in ADD_FIELDS, so never from tool input
-            fields = {**fields, "exposed": True}
-        if raw_text is None:
-            self.vault.create_note(kind, nid, {"title": title, **fields}, body)
-            return nid
-        with self.vault.lock():  # raw/ files are written once and never overwritten
-            if (raw / f"{nid}.md").exists():
-                raise invalid(f"raw/{nid}.md already exists; retry the add.")
-            self.vault.create_note(
-                kind, nid, {"title": title, **fields, "source": f"raw/{nid}.md"}, body
-            )
-            self.vault.write_text(raw / f"{nid}.md", raw_text)
         return nid
+
+    def _store_note(
+        self, kind: str, nid: str, fields: dict, body: str, raw_text: str | None
+    ) -> None:
+        """Create the page, and its raw/ copy under one lock when there is raw text."""
+        if raw_text is None:
+            self.vault.create_note(kind, nid, fields, body)
+            return
+        raw = self.vault.root / "raw" / f"{nid}.md"
+        with self.vault.lock():  # raw/ files are written once and never overwritten
+            if raw.exists():
+                raise invalid(f"raw/{nid}.md already exists; retry the add.")
+            self.vault.create_note(kind, nid, {**fields, "source": f"raw/{nid}.md"}, body)
+            self.vault.write_text(raw, raw_text)
 
     def _open_page(self, kind: str, nid: str) -> bool:
         """Whether an assessment is still pending, or a track still going (a dup worth asking
@@ -423,30 +545,15 @@ class AddTools:
         refused name goes to inbox.md), so the planner and the graph see them. With no
         `application`, the public application of the same company is linked."""
         fields, hide = dict(fields), self._hidden()
-        cs, tests = fields.pop("concepts", None), fields.get("tests")
-        names = [cs] if isinstance(cs, str) else cs if isinstance(cs, list) else []
+        concepts, tests = fields.pop("concepts", None), fields.get("tests")
+        names = _names_in(concepts)
         if isinstance(tests, list):
             names, tests = [*tests, *names], {}
-        out, todo = {}, []
-        for k, w in tests.items() if isinstance(tests, dict) else ():
-            try:
-                i = self.catalog.resolve(_target(k) or str(k), CATALOG_KINDS, skip=hide)
-                out[f"{self.catalog.entries[i].kind}:{i}"] = w
-            except VaultError:
-                if ":" in str(k):
-                    out[k] = w  # an id key Keepfold does not know (yet): kept as written
-                else:
-                    todo.append((str(k), w))
+        weights, todo = self._known_tests(tests, hide)
         todo += [(str(n), 1) for n in names]
-        for (name, w), (_, cid, _) in zip(
-            todo, self._link_names([n for n, _ in todo], hide), strict=True
-        ):
-            if cid:
-                out.setdefault(f"concept:{cid}", w)
-            else:
-                inbox_add(self.vault, name, "tested by an assessment")
-        if out or tests is not None:
-            fields["tests"] = out
+        self._link_unknown(weights, todo, hide)
+        if weights or tests is not None:
+            fields["tests"] = weights
         if not fields.get("application"):
             me = {**fields, "title": title}
             apps = [
@@ -458,15 +565,38 @@ class AddTools:
                 fields["application"] = f"[[{apps[0]}]]"
         return fields
 
+    def _known_tests(self, tests: Any, hide) -> tuple[dict, list]:
+        """Split a `tests` dict into weights on pages Keepfold knows, and the (name, weight)
+        pairs it does not know yet."""
+        out, todo = {}, []
+        for k, w in tests.items() if isinstance(tests, dict) else ():
+            try:
+                i = self.catalog.resolve(_target(k) or str(k), CATALOG_KINDS, skip=hide)
+                out[f"{self.catalog.entries[i].kind}:{i}"] = w
+            except VaultError:
+                if ":" in str(k):
+                    out[k] = w  # an id key Keepfold does not know (yet): kept as written
+                else:
+                    todo.append((str(k), w))
+        return out, todo
+
+    def _link_unknown(self, out: dict, todo: list, hide) -> None:
+        """Weight each unknown (name, weight) on a concept, in `out`; a name that cannot be
+        one goes to inbox.md."""
+        for (name, w), (_, cid, _) in zip(
+            todo, self._link_names([n for n, _ in todo], hide), strict=True
+        ):
+            if cid:
+                out.setdefault(f"concept:{cid}", w)
+            else:
+                inbox_add(self.vault, name, "tested by an assessment")
+
     def _application_links(self, title: str, fields: dict) -> dict:
         """fields.assessment(s) as `[[id]]` links when the page exists (by id or title slug),
         plus every public assessment of the same company."""
         fields = dict(fields)
-        one, v = fields.pop("assessment", None), fields.get("assessments")
-        names = [
-            *([v] if isinstance(v, str) else v if isinstance(v, list) else []),
-            *([one] if one else []),
-        ]
+        one, many = fields.pop("assessment", None), fields.get("assessments")
+        names = [*_names_in(many), *([one] if one else [])]
         found = {n.id: n for n in self.vault.iter_notes("assessment") if not is_private(n)}
         me = {**fields, "title": title}
         links = [
@@ -488,51 +618,44 @@ class AddTools:
         )
 
     def _cue_fields(self, fields: dict) -> dict:
-        """R08: a loop's `trigger`, `blocker` and `evidence` checked and stored as one-line
-        text and `[[id]]` links (`expires` is dated by the caller); a refusal names the field."""
+        """A loop's `trigger`, `blocker` and `evidence` checked and stored as one-line text and
+        `[[id]]` links (`expires` is dated by the caller); a refusal names the field."""
         fields = dict(fields)
         for name, limit in (("trigger", loops.TRIGGER_CHARS), ("blocker", loops.BLOCKER_CHARS)):
-            v = fields.get(name)
-            if v is None:
-                continue
-            v = " ".join(v.split()) if isinstance(v, str) else ""
-            if not v or len(v) > limit:
-                raise invalid(
-                    f"{name} must be one line of 1 to {limit} characters"
-                    + (
-                        ": a date like 2026-12-10, a topic phrase or an app name."
-                        if name == "trigger"
-                        else ": a [[page id]] or free text."
-                    )
-                )
-            if why := claims.unsafe(v):
-                raise invalid(f"{name} cannot hold {why}.")
-            fields[name] = v
+            if fields.get(name) is not None:
+                fields[name] = _cue_line(name, limit, fields[name])
         if (t := fields.get("trigger")) and loops._DATE.match(t) and not loops.parse_day(t):
             raise invalid("trigger looks like a date but is not one; use YYYY-MM-DD.")
         if (b := fields.get("blocker")) and (m := loops._WIKI_ID.fullmatch(b)):
-            if not self._page_id(m[1]):
-                raise invalid(
-                    f"blocker [[{m[1]}]] is not a page; give an existing page id, "
-                    "or free text without [[ ]]."
-                )
-            fields["blocker"] = f"[[{self._page_id(m[1])}]]"
+            fields["blocker"] = self._blocker_link(m[1])
         if (ev := fields.get("evidence")) is not None:
-            ev = ev if isinstance(ev, list) else [ev]
-            ids = [self._page_id(e) if isinstance(e, str) else None for e in ev]
-            if not ids or len(ids) > loops.EVIDENCE_MAX or None in ids:
-                bad = [str(e) for e, i in zip(ev, ids, strict=False) if i is None]
-                raise invalid(
-                    f"evidence must be 1 to {loops.EVIDENCE_MAX} existing page ids"
-                    + (f"; no such page: {', '.join(bad)}." if bad else ".")
-                )
-            fields["evidence"] = [f"[[{i}]]" for i in dict.fromkeys(ids)]
+            fields["evidence"] = self._evidence_links(ev if isinstance(ev, list) else [ev])
         if ("blocker" in fields or "expires" in fields) and "trigger" not in fields:
             raise invalid("blocker and expires belong to a trigger; give fields.trigger too.")
         return fields
 
+    def _blocker_link(self, ref: str) -> str:
+        """A blocker's `[[id]]` as the page's own id, or a refusal naming the missing page."""
+        if not (page := self._page_id(ref)):
+            raise invalid(
+                f"blocker [[{ref}]] is not a page; give an existing page id, "
+                "or free text without [[ ]]."
+            )
+        return f"[[{page}]]"
+
+    def _evidence_links(self, evidence: list) -> list[str]:
+        """Evidence entries as `[[id]]` links, each an existing page; at most EVIDENCE_MAX."""
+        ids = [self._page_id(e) if isinstance(e, str) else None for e in evidence]
+        if not ids or len(ids) > loops.EVIDENCE_MAX or None in ids:
+            bad = [str(e) for e, i in zip(evidence, ids, strict=False) if i is None]
+            raise invalid(
+                f"evidence must be 1 to {loops.EVIDENCE_MAX} existing page ids"
+                + (f"; no such page: {', '.join(bad)}." if bad else ".")
+            )
+        return [f"[[{i}]]" for i in dict.fromkeys(ids)]
+
     def _wiki_fields(self, kind: str, fields: dict, raw_text: str | None) -> dict:
-        """Defaults, [[link]] form and the §2a rules for a new resource/note/project/decision."""
+        """Defaults, [[link]] form and the rules for a new resource/note/project/decision."""
         fields = {**WIKI_DEFAULTS[kind], **fields}
         if kind in ("decision", "loop"):
             fields.setdefault("date", local_day(self._now()))
@@ -541,27 +664,11 @@ class AddTools:
                 raise invalid(f"{name} must be a date like 2026-11-30.")
         if kind == "loop":
             fields = self._cue_fields(fields)
-        if kind == "decision":  # SPEC §0 U7: follow up 21 days after the decision
-            opts, chosen = fields.get("options"), fields.get("chosen")
-            if opts is not None and not (
-                isinstance(opts, list)
-                and 2 <= len(opts) <= 6
-                and all(isinstance(o, str) and 0 < len(o.strip()) <= 80 for o in opts)
-            ):
-                raise invalid("options must be a list of 2 to 6 strings of 80 characters or fewer.")
-            if chosen is not None and (opts is None or chosen not in opts):
-                raise invalid("chosen must be one of options (and needs options).")
-            fields.setdefault(
-                "review_on",
-                (loops.parse_day(fields["date"]) + timedelta(days=loops.REVIEW_DAYS)).isoformat(),
-            )
-        for name in (n for n in LINK_FIELDS if n in fields):  # WIKI_DEFAULTS set each kind's own
-            v = fields.get(name)
-            items = v if isinstance(v, list) else [v] if v else []
-            fields[name] = [s if s.startswith("[[") else f"[[{s}]]" for s in map(str, items)]
-        if fields.get("project"):
-            t = _edge_targets(fields["project"])
-            fields["project"] = f"[[{t[0]}]]" if t else str(fields["project"])
+        if kind == "decision":  # follow up REVIEW_DAYS after the decision
+            _check_options(fields)
+            review_day = loops.parse_day(fields["date"]) + timedelta(days=loops.REVIEW_DAYS)
+            fields.setdefault("review_on", review_day.isoformat())
+        _link_forms(fields)
         if fields.get("source") is not None:
             if raw_text is not None:
                 raise invalid("Pass raw_text or fields.source, not both.")
@@ -569,17 +676,21 @@ class AddTools:
         if raw_text is not None:
             scan_secrets(raw_text)  # before the note exists, so a refusal leaves nothing behind
         if fields.get("note_type") == "permanent":
-            linked = any(
-                self.vault.path_for(k, t).is_file()
-                for t in _edge_targets(fields["related"])
-                for k in self.vault.KIND_DIRS
-            )
-            r = self.vault.root
-            empty = not any((r / "notes").glob("*.md")) and not any((r / "concepts").glob("*.md"))
-            if not linked and not empty:
-                raise invalid(
-                    "A permanent note must link to at least one existing page: pass "
-                    "fields.related with page ids, then give each link a short reason "
-                    "in ## Links."
-                )
+            self._check_permanent_links(fields)
         return fields
+
+    def _check_permanent_links(self, fields: dict) -> None:
+        """A permanent note links to an existing page, unless the vault has no note yet."""
+        linked = any(
+            self.vault.path_for(k, t).is_file()
+            for t in _edge_targets(fields["related"])
+            for k in self.vault.KIND_DIRS
+        )
+        root = self.vault.root
+        empty = not any((root / "notes").glob("*.md")) and not any((root / "concepts").glob("*.md"))
+        if not linked and not empty:
+            raise invalid(
+                "A permanent note must link to at least one existing page: pass "
+                "fields.related with page ids, then give each link a short reason "
+                "in ## Links."
+            )
