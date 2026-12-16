@@ -118,7 +118,7 @@ class PatchGates:
         return out
 
     def _lesson_gate(
-        self, nid: str, op: str, target: str, text: str, confirmed: bool, clicked: bool
+        self, nid: str, op: str, target: str, text: str, *, confirmed: bool, clicked: bool
     ) -> None:
         """R82 L1: a write that confirms an agent's playbook needs a lesson shape (Cue, resolvable
         Evidence not resting on web text alone), checked on the body as this patch leaves it.
@@ -149,10 +149,11 @@ class PatchGates:
         op: str,
         target: str,
         text: str,
+        *,
         claim_page: bool,
         confirmed: bool,
     ) -> None:
-        """The patch guards while a harvest has served chats (harvest verdict item 4):
+        """The patch guards while a harvest has served chats:
         imported chat pages stay read-only, people pages are refused, each proposed about-me
         line cites a served [[chat-…]] (a yes on the card is the user's own word, so needs
         none), and a topic hub gets a missing section heading."""
@@ -172,15 +173,7 @@ class PatchGates:
             )
         if op != "append_to_section":
             return
-        if (
-            claim_page
-            and not confirmed
-            and not all(
-                set(link_targets(ln)) & self.sessions.served
-                for ln in text.splitlines()
-                if ln.strip()
-            )
-        ):
+        if claim_page and not confirmed and not self._cites_served_chat(text):
             raise invalid(
                 "Cite the chat: end each about-me line with (from [[chat-…]]), "
                 "naming a chat this harvest served."
@@ -192,3 +185,9 @@ class PatchGates:
                     "show what they explored, not what they know."
                 )
             self._ensure_section(nid, target, kind="note", before=HUB_GENERATED)
+
+    def _cites_served_chat(self, text: str) -> bool:
+        """Every line of `text` links a chat this harvest served."""
+        return all(
+            set(link_targets(ln)) & self.sessions.served for ln in text.splitlines() if ln.strip()
+        )

@@ -17,6 +17,14 @@ from keepfold.tools.limits import CONFIRM_PAGES
 from keepfold.vault import invalid, scan_secrets
 
 
+def _check_until(until: str | None, day: str) -> None:
+    """`until` (None: none) is a YYYY-MM-DD that is not after today (`day`)."""
+    if until is not None and not (
+        isinstance(until, str) and len(until) == 10 and loops.parse_day(until) and until <= day
+    ):
+        raise invalid("until must be YYYY-MM-DD, not after today.")
+
+
 class ReviewClicks:
     """Claim operations and the app's Review clicks."""
 
@@ -27,6 +35,7 @@ class ReviewClicks:
         target: str,
         text: str,
         confirmed: bool,
+        *,
         until: str | None = None,
         clicked: bool = False,
     ) -> dict[str, Any]:
@@ -38,67 +47,14 @@ class ReviewClicks:
                 + ("the proposed line's text." if op == "reject" else "the claim id (^c-…).")
             )
         day = local_day(self._now())
-        if until is not None and not (
-            isinstance(until, str) and len(until) == 10 and loops.parse_day(until) and until <= day
-        ):
-            raise invalid("until must be YYYY-MM-DD, not after today.")
-        path = self.vault.path_for("me", nid)
-        line = None
-        if op == "revise":
-            line = " ".join(text.split()).removeprefix("- ")
-            if not line:
-                raise invalid("revise needs text: the new wording.")
-            if nid in CONFIRM_PAGES:
-                if not confirmed:
-                    raise invalid(
-                        f"revise on me/{nid} needs user_confirmed=true; ask the user first."
-                    )
-                line += f" (confirmed {day})"
-            scan_secrets(line)
+        _check_until(until, day)
+        line = self._revised_line(nid, op, text, confirmed, day)
         claim, kept = None, None
         with self.vault.lock():
             if op == "reject":
-                inbox, said = claims.unpropose(self._raw("inbox.md"), target)
-                self.vault._mutate(path, lambda t: claims.add_not_me(t, said, day))
-                self.vault.write_text(self.vault.root / "inbox.md", inbox)
+                self._reject_line(nid, target, day)
             else:
-                if op == "retire" and self.sessions.stamp.get("card") == "conflict":
-                    kept = self._kept_by_click(nid, target, day)  # R13a: before it goes
-                done: dict[str, str] = {}
-
-                def edit(t: str) -> str:
-                    done["line"] = line
-                    old = next(
-                        (
-                            r
-                            for r in claims.parse(nid, t)
-                            if line is not None
-                            and r["id"] == target.strip().lstrip("^")
-                            and r["status"] == "live"
-                        ),
-                        None,
-                    )
-                    if (
-                        old
-                        and not claims.since(line)
-                        and "(until" not in line
-                        and (s := review.since_for(old, {"text": line}, day, True))
-                    ):
-                        # R13a: what it replaces; R07: the day the old one closed (`until`)
-                        done["line"] = f"{line} (since {until if until and s == day else s})"
-                    new, done["id"] = claims.move_to_past(
-                        t,
-                        nid,
-                        target,
-                        day,
-                        done["line"],
-                        until,
-                        link=kept[0]["id"] if kept else None,
-                    )
-                    return new
-
-                self.vault._mutate(path, edit)
-                claim, line = done["id"], done["line"]
+                claim, line, kept = self._move_to_past(nid, op, target, day, until=until, line=line)
         change = {"tool": "patch", "id": nid, "kind": "me", "op": op, "target": target}
         if kept:
             change.update(self._stamp_since(*kept))
@@ -117,6 +73,68 @@ class ReviewClicks:
             "summary": f"{op} {target!r} on me {nid}",
             "next": self._next(MORE_NEXT) + hint,
         }
+
+    def _revised_line(self, nid: str, op: str, text: str, confirmed: bool, day: str) -> str | None:
+        """The new wording of a revise (None for the other operations): one line, no secret,
+        and on a page that holds confirmed lines only with the user's yes."""
+        if op != "revise":
+            return None
+        line = " ".join(text.split()).removeprefix("- ")
+        if not line:
+            raise invalid("revise needs text: the new wording.")
+        if nid in CONFIRM_PAGES:
+            if not confirmed:
+                raise invalid(f"revise on me/{nid} needs user_confirmed=true; ask the user first.")
+            line += f" (confirmed {day})"
+        scan_secrets(line)
+        return line
+
+    def _reject_line(self, nid: str, target: str, day: str) -> None:
+        """A proposed line leaves inbox.md and goes under `## Not me` of me/<nid>."""
+        inbox, said = claims.unpropose(self._raw("inbox.md"), target)
+        self.vault._mutate(
+            self.vault.path_for("me", nid), lambda t: claims.add_not_me(t, said, day)
+        )
+        self.vault.write_text(self.vault.root / "inbox.md", inbox)
+
+    def _move_to_past(
+        self, nid: str, op: str, target: str, day: str, *, until: str | None, line: str | None
+    ) -> tuple[str, str | None, tuple[dict, str | None] | None]:
+        """Move the live claim `target` of me/<nid> to `## Past`, with the revised `line` in its
+        place (None: a retire). (its claim id, the line it left, the conflict card's line that
+        stays)."""
+        kept = None
+        if op == "retire" and self.sessions.stamp.get("card") == "conflict":
+            kept = self._kept_by_click(nid, target, day)  # R13a: before it goes
+        moved: dict[str, Any] = {}
+
+        def edit(t: str) -> str:
+            moved["line"] = line
+            old = next(
+                (
+                    r
+                    for r in claims.parse(nid, t)
+                    if line is not None
+                    and r["id"] == target.strip().lstrip("^")
+                    and r["status"] == "live"
+                ),
+                None,
+            )
+            if (
+                old
+                and not claims.since(line)
+                and "(until" not in line
+                and (s := review.since_for(old, {"text": line}, day, True))
+            ):
+                # R13a: what it replaces; R07: the day the old one closed (`until`)
+                moved["line"] = f"{line} (since {until if until and s == day else s})"
+            new, moved["id"] = claims.move_to_past(
+                t, nid, target, day, moved["line"], until, link=kept[0]["id"] if kept else None
+            )
+            return new
+
+        self.vault._mutate(self.vault.path_for("me", nid), edit)
+        return moved["id"], moved["line"], kept
 
     def _kept_by_click(self, page: str, target: str, day: str) -> tuple[dict, str | None] | None:
         """R13a: Keep first or second on a conflict card (the Review click's `card` stamp)

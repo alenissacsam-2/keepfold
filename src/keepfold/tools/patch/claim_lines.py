@@ -60,6 +60,7 @@ class ClaimLines:
         target: str,
         text: str,
         day: str,
+        *,
         confirmed: bool,
         clicked: bool,
         update: dict | None,
@@ -101,31 +102,32 @@ class ClaimLines:
         lost = next((x for x in plan if x["retire"] is new), None)
         if lost is None:
             return {"retire": [x for x in plan if x["keep"] is new]}
+        return {"lost": self._lost_result(lost)}
+
+    def _lost_result(self, lost: dict) -> dict:
+        """The result of a new claim line that `review.settle` retires in favour of the line
+        `lost["keep"]`: nothing is written."""
         keep = self._line_ref(lost["keep"])
         # a guessed `update` pair agrees (an opposite one is settled as `opposite`): a near-copy
         if lost["why"] in ("opposite", "supersedes"):
             return {
-                "lost": {
-                    "changed": False,
-                    "clashes_with": keep,
-                    "summary": f"not saved: it clashes with the user's own line ^{keep['id']} on "
-                    f"{keep['page']}",
-                    "next": "Not saved: it clashes with a line the user gave. Ask them in one "
-                    "question whether that changed; on yes, keepfold_patch it again with "
-                    f"user_confirmed=true and supersedes=['{keep['id']}'].",
-                }
+                "changed": False,
+                "clashes_with": keep,
+                "summary": f"not saved: it clashes with the user's own line ^{keep['id']} on "
+                f"{keep['page']}",
+                "next": "Not saved: it clashes with a line the user gave. Ask them in one "
+                "question whether that changed; on yes, keepfold_patch it again with "
+                f"user_confirmed=true and supersedes=['{keep['id']}'].",
             }
         if (s := self.sessions.current) is not None:  # R13b: the kept line came back
             review.reinforce(
                 self.log, s.id, lost["keep"]["page"], lost["keep"]["id"], self.sessions.client
             )
         return {
-            "lost": {
-                "changed": False,
-                "duplicate_of": keep,
-                "summary": f"not saved: {keep['page']} already says this (^{keep['id']})",
-                "next": "Already saved; go on." + self._next(MORE_NEXT),
-            }
+            "changed": False,
+            "duplicate_of": keep,
+            "summary": f"not saved: {keep['page']} already says this (^{keep['id']})",
+            "next": "Already saved; go on." + self._next(MORE_NEXT),
         }
 
     def _proposed_supersedes(self, page: str, text: str) -> list[dict] | None:
