@@ -94,52 +94,70 @@ def _seen(texts, known) -> set[str]:
     }
 
 
+def _classify(core: str, first: bool, stopwords) -> tuple[str, str, bool]:
+    """(word, "name" | "num" | "", is a stopword) for a token stripped of its edge marks. A name
+    is capitalized, not first in its sentence, not a stopword, month or weekday."""
+    low = core.casefold()
+    if any(c.isdigit() for c in core):
+        kind = "num"
+    elif (
+        core[0].isupper()
+        and not first
+        and len(core) > 1
+        and low not in stopwords
+        and low not in CALENDAR
+    ):
+        kind = "name"
+    else:
+        kind = ""
+    return core, kind, low in stopwords
+
+
+def _clauses(line: str, stopwords) -> list[list[tuple[str, str, bool]]]:
+    """A line cut into clauses at its punctuation, each a list of `_classify`'d words."""
+    words, first = [], True  # first: the next word starts a sentence
+    clauses = [words]
+    for tok in line.split():
+        core = tok.strip(EDGE)
+        if tok[0] in EDGE and words:
+            clauses.append(words := [])
+        if re.search(r"\w", core):  # not a bullet or a heading's marks
+            words.append(_classify(core, first, stopwords))
+            first = False
+        if tok[-1] in ".!?" and core.casefold() not in TITLES:
+            first = True
+        if tok[-1] in EDGE and words:
+            clauses.append(words := [])
+    return clauses
+
+
+def _is_phrase(run: list[tuple[str, str, bool]]) -> bool:
+    """Does a run of 2 to 4 words hold a name, two words only when both are names or numbers,
+    three or four when two of them are not stopwords?"""
+    if not any(k == "name" and w.casefold() not in TITLES for w, k, _ in run):
+        return False
+    if len(run) == 2:
+        return all(k for _, k, _ in run)
+    return sum(not s for _, _, s in run) >= 2
+
+
 def _phrases(text: str, pairs: bool = True) -> set[str]:
     """The name phrases of a forgotten text: each run of 2 to 4 words inside one clause that
     holds a name word (capitalized but not first in its sentence, not a stopword, month,
     weekday or a title like Dr alone): two words only when both are names or numbers ("Farah
     Siddiqui", "Hunter 350"), three or four when two of them are not stopwords ("key Ramesh
-    bhaiya"). A lone word never
-    ("Ramesh", "Pune": another chat's Ramesh is someone else), nor a run of small words around
-    one ("in the US"), so a chat keeps what does not carry the forgotten thing.
+    bhaiya"). A lone word never ("Ramesh", "Pune": another chat's Ramesh is someone else), nor
+    a run of small words around one ("in the US"), so a chat keeps what does not carry the
+    forgotten thing.
     shortcut: the first MAX_PHRASES (a long page's body); a later name is left in chats."""
     from keepfold.index import STOPWORDS
 
     out: list[str] = []
     for line in text.splitlines():
-        words, first = [], True  # (word, "name" | "num" | "", a stopword); first: sentence start
-        clauses = [words]
-        for tok in line.split():
-            core = tok.strip(EDGE)
-            if tok[0] in EDGE and words:
-                clauses.append(words := [])
-            if re.search(r"\w", core):  # not a bullet or a heading's marks
-                low = core.casefold()
-                kind = (
-                    "num"
-                    if any(c.isdigit() for c in core)
-                    else "name"
-                    if core[0].isupper()
-                    and not first
-                    and len(core) > 1
-                    and low not in STOPWORDS
-                    and low not in CALENDAR
-                    else ""
-                )
-                words.append((core, kind, low in STOPWORDS))
-                first = False
-            if tok[-1] in ".!?" and core.casefold() not in TITLES:
-                first = True
-            if tok[-1] in EDGE and words:
-                clauses.append(words := [])
-        for ws in clauses:
+        for ws in _clauses(line, STOPWORDS):
             for n in (2, 3, 4)[not pairs :]:
-                for i in range(len(ws) - n + 1):
-                    run = ws[i : i + n]
-                    if not any(k == "name" and w.casefold() not in TITLES for w, k, _ in run):
-                        continue
-                    if all(k for _, k, _ in run) if n == 2 else sum(not s for _, _, s in run) >= 2:
-                        out.append(" ".join(w for w, _, _ in run))
+                runs = (ws[i : i + n] for i in range(len(ws) - n + 1))
+                out += [" ".join(w for w, _, _ in run) for run in runs if _is_phrase(run)]
     return set(out[:MAX_PHRASES])
 
 

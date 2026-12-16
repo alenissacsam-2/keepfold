@@ -77,40 +77,41 @@ def batch(vault: Vault, ids, also: tuple[str, ...] = ()) -> dict:
     return _pages(vault, ids, also)
 
 
-def _pages(vault: Vault, ids: list[str], also: tuple[str, ...]) -> dict:
-    from keepfold import people, relink
-
-    seams.check(vault.root, "write")
-    found: dict[Path, str] = {}  # two ids of one page are one page
-    for id in ids:
-        kind, path = scope._page(vault, id)
-        found[path] = kind
-    notes = {p: vault.read_path(p) for p in found}
-    known = matching._known(vault)  # before the pages go: their own aliases count
+def _gather(
+    vault: Vault, found: dict[Path, str], notes: dict, known: set[str], also
+) -> scope.Forgotten:
+    """What the pages `found` (path -> kind, `notes` their parsed pages) hold that a forget
+    sweeps: their titles, people's names, link forms, the hashes an import must not bring back,
+    the names in their bodies (unless a chat page: its own chat goes whole), their chats and raw
+    files."""
     chats_of = scope._chat_ledgers(vault, {n.id for n in notes.values()})  # one pass over the log
-    texts, names, refs = set(also), set(), {}
-    more: list[str] = []
-    hashes: set = set()
-    rels, raws, chats = [], [], {}
+    target = scope.Forgotten(texts=set(also), known=known)
     for path, kind in found.items():
         note, rel = notes[path], path.relative_to(vault.root).as_posix()
         title, own_chats = str(note.fields.get("title") or ""), chats_of[note.id]
-        texts.add(title)
+        target.texts.add(title)
         if kind == "person":
-            names.add(title)
-        refs[rel.removesuffix(".md")] = kind  # people/<slug> for a person
-        hashes |= {
+            target.names.add(title)
+        target.refs[rel.removesuffix(".md")] = kind  # people/<slug> for a person
+        target.hashes |= {
             *scope._page_hashes(note, own_chats),
             tombstone.page_entry(rel),
             tombstone.id_entry(note.id),
         }
         if not own_chats:  # its names, from chats too; a chat page's own chat goes whole
-            more += [str(note.fields.get("summary") or ""), note.body]
-        chats.update({(c.get("source"), c.get("chat_id")): c for c in own_chats})
-        rels.append(rel)
+            target.more += [str(note.fields.get("summary") or ""), note.body]
+        target.chats.update({(c.get("source"), c.get("chat_id")): c for c in own_chats})
+        target.paths.append(rel)
         if (raw := str(note.fields.get("source") or "")).startswith("raw/"):
-            raws.append(raw)
-    held = tombstone.add(vault, hashes, "page")  # before the pages go
+            target.raws.append(raw)
+    return target
+
+
+def _remove_pages(vault: Vault, found: dict[Path, str], notes: dict) -> dict:
+    """The pages deleted, a person's voice samples and drafts with them, and a person's links
+    dropped from the hub. Counts."""
+    from keepfold import people, relink
+
     removed: dict = {}
     for path, kind in found.items():
         if kind == "person":
@@ -120,35 +121,39 @@ def _pages(vault: Vault, ids: list[str], also: tuple[str, ...]) -> dict:
         removed["page"] = sum(int(vault.remove(p)) for p in found)
     if "person" in found.values():
         relink.apply(vault, relink.people_fixes(vault))  # drop them from the hub
-    if chats:
-        removed["chats"] = chat_stores._drop_chats(vault, list(chats.values()))
+    return removed
+
+
+def _pages(vault: Vault, ids: list[str], also: tuple[str, ...]) -> dict:
+    seams.check(vault.root, "write")
+    found: dict[Path, str] = {}  # two ids of one page are one page
+    for id in ids:
+        kind, path = scope._page(vault, id)
+        found[path] = kind
+    notes = {p: vault.read_path(p) for p in found}
+    known = matching._known(vault)  # before the pages go: their own aliases count
+    target = _gather(vault, found, notes, known, also)
+    held = tombstone.add(vault, target.hashes, "page")  # before the pages go
+    removed = _remove_pages(vault, found, notes)
+    if target.chats:
+        removed["chats"] = chat_stores._drop_chats(vault, list(target.chats.values()))
     chat_stores._drop_night(
         vault,
         [
             *(n.id for n in notes.values()),
-            *(f"{c.get('source')}:{c.get('chat_id')}" for c in chats.values()),
+            *(f"{c.get('source')}:{c.get('chat_id')}" for c in target.chats.values()),
         ],
     )
-    removed.update(sweep._sweep(vault, texts, refs=refs, names=names, more=more, known=known))
+    removed.update(
+        sweep._sweep(
+            vault, target.texts, refs=target.refs, names=target.names, more=target.more, known=known
+        )
+    )
     removed["tombstone"] = removed.get("tombstone", 0) + held
     removed.update(stores._finish(vault))
-    what = (
-        f"{next(iter(found.values()))} page {rels[0]}" if len(rels) == 1 else f"{len(rels)} pages"
-    )
-    return receipt._receipt(
-        what,
-        removed,
-        vault,
-        rels,
-        texts,
-        raws,
-        list(chats.values()),
-        rules=receipt._refresh_rules(vault),
-        refs=refs,
-        names=names,
-        more=more,
-        known=known,
-    )
+    n = len(target.paths)
+    target.what = f"{next(iter(found.values()))} page {target.paths[0]}" if n == 1 else f"{n} pages"
+    return receipt._receipt(removed, vault, target, rules=receipt._refresh_rules(vault))
 
 
 @_flow
@@ -175,15 +180,10 @@ def claim(vault: Vault, page_: str | None, cid: str, also: tuple[str, ...] = ())
     known = matching._known(vault)
     removed = {"lines": len(gone), **sweep._sweep(vault, texts, hashes, known=known)}
     removed.update(stores._finish(vault))
-    return receipt._receipt(
-        f"a line on me/{pg}",
-        removed,
-        vault,
-        [f"me/{pg}.md"],
-        texts,
-        rules=receipt._refresh_rules(vault),
-        known=known,
+    target = scope.Forgotten(
+        what=f"a line on me/{pg}", paths=[f"me/{pg}.md"], texts=texts, known=known
     )
+    return receipt._receipt(removed, vault, target, rules=receipt._refresh_rules(vault))
 
 
 def due(events) -> list[dict]:
@@ -257,4 +257,6 @@ def browse(vault: Vault, rule, what: str) -> dict:
             "import leaves it out."
         )
     ]
-    return receipt._receipt(what, removed, vault, ["browse"], set(), extra=left)
+    return receipt._receipt(
+        removed, vault, scope.Forgotten(what=what, paths=["browse"], extra=left)
+    )

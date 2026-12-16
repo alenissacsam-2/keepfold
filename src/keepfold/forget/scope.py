@@ -5,20 +5,45 @@ bring back. Raises VaultError (`unknown_id`) before anything is removed."""
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from keepfold import seams, tombstone
 from keepfold.vault import ID_RE, Vault, VaultError, invalid
 
 __all__ = (
+    "Forgotten",
     "NOT_PAGES",
     "CLAIM_RE",
     "check",
+    "_pages_named",
     "_page",
     "_claim_rows",
     "_page_hashes",
     "_chat_ledgers",
 )
+
+
+@dataclass
+class Forgotten:
+    """What one forget is about, for its sweep and its receipt: `what` the receipt names, the
+    `paths` it forgot, the `texts` to sweep, the page's `raws` (raw files it was made from) and
+    `chats`, the `refs` ({`<folder>/<id>`: kind}) never swept as substrings, the `names` of people,
+    the `more` text whose name phrases are swept, the `known` names, the `hashes` the ledger
+    keeps and the `extra` lines for the receipt's `left`."""
+
+    what: str = ""
+    paths: list[str] = field(default_factory=list)
+    texts: set[str] = field(default_factory=set)
+    raws: list[str] = field(default_factory=list)
+    chats: dict = field(default_factory=dict)
+    refs: dict[str, str] = field(default_factory=dict)
+    names: set[str] = field(default_factory=set)
+    more: list[str] = field(default_factory=list)
+    known: set[str] = field(default_factory=set)
+    hashes: set = field(default_factory=set)
+    extra: list[str] = field(default_factory=list)
 
 
 NOT_PAGES = {
@@ -41,22 +66,29 @@ def check(vault: Vault, id: str) -> str:
     return f"{kind} page {path.relative_to(vault.root).as_posix()}"
 
 
+def _pages_named(vault: Vault, folder: str, stem: str) -> Iterator[tuple[str, Path]]:
+    """(kind, path) of each page file `<stem>.md` in `folder` (any folder when empty)."""
+    for kind in vault.KIND_DIRS:
+        for d in vault.dirs(kind):
+            if folder in ("", d) and (p := vault.root / d / f"{stem}.md").is_file():
+                yield kind, p
+
+
 def _page(vault: Vault, id: str) -> tuple[str, Path]:
     """(kind, path) of page `id`: a bare id, `<folder>/<id>` or `people/<slug>`."""
     ref = id.strip().removesuffix(".md")
     folder, _, stem = ref.rpartition("/")
-    if ID_RE.fullmatch(stem):
-        for kind in vault.KIND_DIRS:
-            for d in vault.dirs(kind):
-                if folder in ("", d) and (p := vault.root / d / f"{stem}.md").is_file():
-                    if kind in NOT_PAGES:
-                        raise invalid(f"{ref} is a {kind} page: {NOT_PAGES[kind]}.")
-                    return kind, p
-    raise VaultError(
-        "unknown_id",
-        f"No page '{ref}'; use its id (as keepfold_find shows it), "
-        "people/<slug> or me/<page>^c-xxxxx.",
-    )
+    found = next(_pages_named(vault, folder, stem), None) if ID_RE.fullmatch(stem) else None
+    if found is None:
+        raise VaultError(
+            "unknown_id",
+            f"No page '{ref}'; use its id (as keepfold_find shows it), "
+            "people/<slug> or me/<page>^c-xxxxx.",
+        )
+    kind, path = found
+    if kind in NOT_PAGES:
+        raise invalid(f"{ref} is a {kind} page: {NOT_PAGES[kind]}.")
+    return kind, path
 
 
 def _claim_rows(vault: Vault, page_: str | None, cid: str) -> list[dict]:

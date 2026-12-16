@@ -7,6 +7,8 @@ from __future__ import annotations
 import logging
 import threading
 from collections import Counter
+from collections.abc import Iterator
+from pathlib import Path
 
 from keepfold import seams, tombstone
 from keepfold.vault import Vault, VaultError
@@ -18,6 +20,9 @@ log = logging.getLogger(__package__)  # keepfold.forget, whichever submodule log
 __all__ = (
     "SWEEP_LOCK",
     "_Gone",
+    "_forgotten_pages",
+    "_drop_pages",
+    "_drop_lines",
     "reapply",
     "reapply_due",
     "_reapply_due",
@@ -43,6 +48,41 @@ class _Gone:
         return self.sub(scrub.MARK, s) != s
 
 
+def _forgotten_pages(vault: Vault, tomb: tombstone.Tombstone) -> Iterator[tuple[str, Path]]:
+    """(kind, path) of each page file the ledger says was forgotten."""
+    root = vault.root
+    for kind in vault.KIND_DIRS:
+        for d in vault.dirs(kind):
+            for p in sorted((root / d).glob("*.md")):
+                if kind not in scope.NOT_PAGES and tomb.page(p.relative_to(root).as_posix()):
+                    yield kind, p
+
+
+def _drop_pages(vault: Vault, tomb: tombstone.Tombstone, out: Counter) -> None:
+    """Delete each forgotten page, a person's voice samples and drafts with it."""
+    from keepfold import people, relink
+
+    for kind, p in _forgotten_pages(vault, tomb):
+        if kind == "person":
+            out.update(people.drop_voice(vault, people.PREFIX + vault.read_path(p).id))
+        out["page"] += vault.remove(p)
+        if kind == "person":
+            relink.apply(vault, relink.people_fixes(vault))
+
+
+def _drop_lines(vault: Vault, tomb: tombstone.Tombstone, out: Counter) -> None:
+    """Drop each claim line the ledger says was forgotten."""
+    from keepfold import claims
+
+    for r in claims.rows(vault):
+        if tomb.claim(r["page"], r["id"]):
+            vault.update_text(
+                vault.root / "me" / f"{r['page']}.md",
+                lambda t, r=r: claims.drop(t, r["page"], r["id"])[0],
+            )
+            out["lines"] += 1
+
+
 def reapply(vault: Vault, tomb: tombstone.Tombstone | None = None) -> dict:
     """The ledger applied again to a vault that may still hold what it took (a restored backup,
     another device's files): pages a forget took and claim lines it dropped go again, each
@@ -51,44 +91,20 @@ def reapply(vault: Vault, tomb: tombstone.Tombstone | None = None) -> dict:
     under a key this device lacks cannot be applied (its fingerprints cannot be told); the rest
     is, so one lost key never stops the others. The AI apps' rules files are left alone: a
     restore's folder is not the vault they point at."""
-    from keepfold import claims, people, relink
-
     seams.check(vault.root, "write")
     tomb = tomb or tombstone.of(tombstone.ledger(vault))
     if not tomb:
         return {}
-    out, root = Counter(), vault.root
-    for kind in vault.KIND_DIRS:
-        for d in vault.dirs(kind):
-            for p in sorted((root / d).glob("*.md")):
-                if kind in scope.NOT_PAGES or not tomb.page(p.relative_to(root).as_posix()):
-                    continue
-                if kind == "person":
-                    out.update(people.drop_voice(vault, people.PREFIX + vault.read_path(p).id))
-                out["page"] += vault.remove(p)
-                if kind == "person":
-                    relink.apply(vault, relink.people_fixes(vault))
-    for r in claims.rows(vault):
-        if tomb.claim(r["page"], r["id"]):
-            vault.update_text(
-                root / "me" / f"{r['page']}.md",
-                lambda t, r=r: claims.drop(t, r["page"], r["id"])[0],
-            )
-            out["lines"] += 1
+    out = Counter()
+    _drop_pages(vault, tomb, out)
+    _drop_lines(vault, tomb, out)
+    gone = sweep._Targets(_Gone(tomb, False), _Gone(tomb, True), frozenset(), None, None)
     out.update(
         sweep._walk(
-            vault,
-            lambda ev: tomb.event(ev) if isinstance(ev, dict) else tomb.redact(ev),
-            _Gone(tomb, False),
-            _Gone(tomb, True),
-            frozenset(),
-            None,
-            None,
+            vault, lambda ev: tomb.event(ev) if isinstance(ev, dict) else tomb.redact(ev), gone
         )
     )
-    fin = stores._finish(
-        vault, mark=False, full=True, build=False
-    )  # a restore changed files under it
+    fin = stores._finish(vault, mark=False, full=True, build=False)  # a restore changed files
     fin.pop("index_left")
     fin.pop("index").release()  # the file closed (opened again on use): a restore moves this folder
     return {k: n for k, n in (out + Counter(fin)).items() if n}
