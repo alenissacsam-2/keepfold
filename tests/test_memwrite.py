@@ -808,6 +808,25 @@ def test_undo_of_a_held_line_whose_inbox_write_fails_voids_nothing_and_can_be_re
     assert [e for e in events(root_plain) if e.get("kind") == "void"]
 
 
+def test_undo_of_a_held_line_still_drops_it_when_an_outside_edit_makes_the_write_rerun(
+    root_plain, monkeypatch
+):
+    r = go(root_plain, [rec("Asha might like jazz", sid="h", status="held")])
+    assert r.held == 1
+    real, raced = Vault._atomic_write, [1]
+
+    def racing(self, path, text, expect=None):
+        if Path(path).name == "inbox.md" and raced:
+            raced.pop()
+            return False  # an outside edit landed after the read: the vault rereads and reruns
+        return real(self, path, text, expect)
+
+    monkeypatch.setattr(Vault, "_atomic_write", racing)
+    got = memwrite.undo_batch(Vault(root_plain), r.batch)
+    assert not raced and got["items"] == 1
+    assert "Asha might like jazz" not in (root_plain / "inbox.md").read_text("utf-8")
+
+
 def test_undo_finds_a_held_line_whose_text_holds_an_open_proposed_marker(root_plain):
     text = "Asha saw (proposed draft"  # untrusted import text; the real marker is the last one
     r = go(root_plain, [rec(text, sid="h", status="held")])

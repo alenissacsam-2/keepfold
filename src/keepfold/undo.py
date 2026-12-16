@@ -559,10 +559,10 @@ def _is_held_line(line: str, page: str, mark: str) -> bool:
     )
 
 
-def _without_held_line(text: str, page: str, mark: str, done: bool) -> tuple[list[str], bool]:
+def _without_held_line(text: str, page: str, mark: str) -> tuple[list[str], bool]:
     """`text`'s lines (kept ends) without the first waiting line `_is_held_line` finds under the
-    unconfirmed heading, unless `done` says one went already; and whether one has gone."""
-    keep, on = [], False
+    unconfirmed heading; and whether one went."""
+    keep, on, done = [], False, False
     for line in text.splitlines(keepends=True):
         s = line.rstrip("\r\n")
         if s.startswith("#"):
@@ -592,12 +592,12 @@ def _undo_held(vault, e: dict, log: EventLog, now: datetime) -> Counter:
     dismissed meanwhile) only appends the void."""
     c, out = _change(e), Counter()
     page, mark = c.get("id"), c["hash"]
-    done = False  # kept across runs of `edit`, as `update_text` may run it again
 
     def edit(text: str) -> str:
-        nonlocal done
-        keep, done = _without_held_line(text, page, mark, done)
-        if done:  # the heading `_propose` added goes with its last line
+        # Each run starts fresh: `update_text` reruns `edit` on the reread page after an
+        # outside edit, and that page still holds the line.
+        keep, gone = _without_held_line(text, page, mark)
+        if gone:  # the heading `_propose` added goes with its last line
             _drop_empty_heading(keep)
         return "".join(keep)
 
