@@ -30,3 +30,21 @@ ecb9ca73589aae11cb0c801eb3961c60925ca3fb
 1e602c473345cdcdf5baa54ab8bdff42d48f0447
 # docs: plain-words comments in semantic, and its new paths
 647f9d23da4bb9f3546979d1762d8156cc029dd7
+# move: ai_apps becomes a package
+a0efe5a75f7a138a6a69c2b3f2259b0850353df5
+# refactor: ai_apps function splits and plain comments
+4db86c81cdeee73c02f180850680df803e5eea7a
+# move: doctor becomes a package
+e6cd01aed00b09035dbb27038a66cc38361f0977
+# refactor: doctor function splits and plain comments
+f6db769324921af13398d626a00deedaa9b88600
+# move: app.server becomes a package
+54c5e57bab0ba53c46c59a8bf773fc8cc9497c22
+# refactor: app.server function splits and plain comments
+4ffc30301e4515c2ffeaaef91efb9a59f92028b0
+# move: app.desktop becomes a package
+8119010040d6afbc534f521220ec7fc00bcc9499
+# refactor: app.desktop function splits and plain comments
+936eb4af0a6f325718bb399451b620ac63002dd2
+# refactor: Codex and Hermes connectors share one plan, apply and remove
+62b3b9fc8401976509aa31a6aed8b361b141f172
