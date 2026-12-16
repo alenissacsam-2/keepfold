@@ -84,6 +84,7 @@ class _FindMixin:
         limit: int = consts.MAX_HITS,
         any_word: bool = False,
         keep=None,
+        *,
         syntax: bool = False,
         snippets: bool = True,
     ) -> list[dict]:
@@ -104,47 +105,52 @@ class _FindMixin:
         self._fresh()
         match = fts_query(query, any_word, syntax)
         if kind in STATE_KINDS:
-            ids = self._state_ids(kind)
-            if match:
-                ranked = {
-                    r[0]: r[1]
-                    for r in self._q(
-                        f"SELECT id, {SNIP} FROM fts WHERE fts MATCH ? AND kind = 'concept'{{nw}}",
-                        (match,),
-                        "fts.id",
-                    )
-                }
-                ids = [i for i in ids if i in ranked]
-            ids = [i for i in ids if keep is None or keep(i)]
-            hits = []
-            for i in ids[:limit]:
-                n = self._notes[i]
-                hits.append(
-                    self._hit(
-                        i, n["kind"], n["title"], ranked[i] if match else _preview(n["body"]), query
-                    )
-                )
-            return hits
+            return self._find_states(kind, match, query, keep, limit)
         if not match:
             return []
+        win = self._find_window(match, kind, keep, limit)
+        cut = self._cut([r for r, _ in win], match, snippets)
+        return [self._hit(*cut[r], query) for r, _ in win if r in cut]
+
+    def _find_states(self, kind: str, match: str, query: str, keep, limit: int) -> list[dict]:
+        """The concepts in state `kind` (due, weak, ready), narrowed to the query's matches when
+        it has any, with a snippet from the match or the start of the page."""
+        ids = self._state_ids(kind)
+        if match:
+            ranked = {
+                r[0]: r[1]
+                for r in self._q(
+                    f"SELECT id, {SNIP} FROM fts WHERE fts MATCH ? AND kind = 'concept'{{nw}}",
+                    (match,),
+                    "fts.id",
+                )
+            }
+            ids = [i for i in ids if i in ranked]
+        ids = [i for i in ids if keep is None or keep(i)]
+        hits = []
+        for i in ids[:limit]:
+            n = self._notes[i]
+            snippet = ranked[i] if match else _preview(n["body"])
+            hits.append(self._hit(i, n["kind"], n["title"], snippet, query))
+        return hits
+
+    def _find_window(self, match: str, kind: str | None, keep, limit: int) -> list[tuple[int, str]]:
+        """(rowid, id) of the best `limit` pages for `match`, after `keep`."""
         where = "fts MATCH ?" + (" AND kind = ?" if kind else "")
         args = (match, kind) if kind else (match,)
         if keep is None:
             win = self._hot_win(match, limit) if kind is None else None
-            if win is None:
-                win = self._win(where, args, limit, BM25)
-        else:  # every match, by score then id (the ids from the rowid map, not the SQL)
-            with self._store.lock:
-                rows = self._q(
-                    f"SELECT rowid, {BM25} FROM fts WHERE {where}{{nw}} ORDER BY {BM25}",
-                    args,
-                    "fts.id",
-                )
-                ids = self._ids_of(rows)
-            ranked = sorted((s, ids[r], r) for r, s in rows if r in ids)
-            win = list(itertools.islice(((r, i) for _, i, r in ranked if keep(i)), limit))
-        cut = self._cut([r for r, _ in win], match, snippets)
-        return [self._hit(*cut[r], query) for r, _ in win if r in cut]
+            return win if win is not None else self._win(where, args, limit, BM25)
+        # every match, by score then id (the ids from the rowid map, not the SQL)
+        with self._store.lock:
+            rows = self._q(
+                f"SELECT rowid, {BM25} FROM fts WHERE {where}{{nw}} ORDER BY {BM25}",
+                args,
+                "fts.id",
+            )
+            ids = self._ids_of(rows)
+        ranked = sorted((s, ids[r], r) for r, s in rows if r in ids)
+        return list(itertools.islice(((r, i) for _, i, r in ranked if keep(i)), limit))
 
     def snippets_for(
         self, ids: list[str], query: str, any_word: bool = False, syntax: bool = False

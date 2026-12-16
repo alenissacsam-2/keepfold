@@ -65,6 +65,7 @@ class Index(_ViewMixin, _RankingMixin, _GraphMixin, _FindMixin, _ReadMixin):
         catalog,
         states: Mapping[str, Any] | None = None,
         withhold=None,
+        *,
         save: bool = True,
         scan: bool = True,
     ):
