@@ -58,7 +58,7 @@ FRONT_MAX = 2000  # characters of a routed half's data answer (a site list) the 
 class Route(NamedTuple):
     """A question Keepfold answers from its own data: the step line, and either `data` (its
     words, no model) or `fq` (a chat_facts query: counted by code, a model may word it), with
-    its `facts` when routing already read them (`_route`, D20 rule a)."""
+    its `facts` when routing already read them (`_route`)."""
 
     step: str
     data: Callable[[], str] | None = None
@@ -67,16 +67,16 @@ class Route(NamedTuple):
     pages: list | None = None  # the pages `data` cites [n] (a watch list's days), filled by it
 
 
-# D20 §2.3 (a): these answers, empty, fall through to the passage search ("what book did I
+# these answers, when empty, fall through to the passage search ("what book did I
 # choose for ...?" with no decision page); the others' "nothing" is itself the answer
 _FALLS_THROUGH = ("decisions", "between")
 
-# D20 §2.3 (b): these are written by Keepfold (`chat_facts.say`, an about's lead lines), no model
+# these are written by Keepfold (`chat_facts.say`, an about's lead lines), no model
 _BY_CODE = (*chat_facts.PAGE_KINDS, "about")
 
 
 def _picked_named(text: str, item: str | None) -> str:
-    """D20 P1: `text` with the item its pick phrase ("the second one") picks named after it:
+    """`text` with the item its pick phrase ("the second one") picks named after it:
     "... the second one (TinySQL (14 commits))?"; unchanged with no pick phrase."""
     m = follow_ups._PICK.search(text) if item else None
     if not m:
@@ -86,7 +86,7 @@ def _picked_named(text: str, item: str | None) -> str:
 
 
 def _leads(found: list[dict], first: int = 1) -> str:
-    """D20 D4: a line per passage, its first 1 or 2 sentences (`chat_pages.lead`, page text as
+    """A line per passage, its first 1 or 2 sentences (`chat_pages.lead`, page text as
     plain text), cited by its number (from `first`)."""
     out = []
     for n, p in enumerate(found, first):
@@ -217,17 +217,19 @@ def _span_phrase(own, today: date) -> str:
 
 
 def _sites_route(vault: Vault, text: str, own, today: date, s: dict, *, force: bool = False):
+    more = {"force": True} if force else {}  # a patched site_list may take no keyword
     return Route(
         "Counting the sites you visited" + _span_phrase(own, today),
-        lambda: site_lists.site_list(vault, text, own, s["sources"], today, force=force),
+        lambda: site_lists.site_list(vault, text, own, s["sources"], today, **more),
     )
 
 
 def _watch_route(vault: Vault, text: str, own, today: date, s: dict, *, q: dict | None = None):
     cite: list = []
+    more = {} if q is None else {"q": q}
     return Route(
         "Listing what you watched" + _span_phrase(own, today),
-        lambda: watch_answers.watch_list(vault, text, own, s["sources"], today, cite=cite, q=q),
+        lambda: watch_answers.watch_list(vault, text, own, s["sources"], today, cite=cite, **more),
         pages=cite,
     )
 
@@ -246,9 +248,10 @@ def _digest_route(
 ) -> Route:
     """A day's, week's or range's digest; `heading` finishes "Putting together your"."""
     listed: list = []
+    more = {} if unit is None else {"unit": unit}
     return Route(
         "Putting together your " + heading,
-        lambda: day_digest.digest(vault, lo, hi, s["sources"], today, unit=unit, cite=listed),
+        lambda: day_digest.digest(vault, lo, hi, s["sources"], today, cite=listed, **more),
         pages=listed,
     )
 
@@ -382,7 +385,7 @@ _AUX = re.compile(
     re.IGNORECASE,
 )
 
-# "..., and did I reverse it later?" asks about the first half's own answer (D20 D2)
+# "..., and did I reverse it later?" asks about the first half's own answer
 _NO_SPLIT = re.compile(
     r"^\s*compare\b|\bvs\.?(?!\w)|\bversus\b"
     r"|\band did i (?:reverse|change|undo|switch) (?:it|that)\b",
