@@ -44,6 +44,7 @@ def kept(key, fn):
 
 
 def _refresh(key, fn, hit: list) -> None:
+    """Re-run a stale probe on its own thread and keep its answer unless `forget` ran meanwhile."""
     try:
         v = fn()
     except Exception:  # noqa: BLE001  (the probes catch their own; a bug keeps the old answer)
@@ -56,5 +57,6 @@ def _refresh(key, fn, hit: list) -> None:
 
 
 def forget() -> None:
+    """Drop every kept answer: the next read waits for fresh ones."""
     with _kept_lock:
         _kept.clear()

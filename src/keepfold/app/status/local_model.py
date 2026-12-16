@@ -11,7 +11,7 @@ from . import cache, facts
 log = logging.getLogger(__name__)
 
 __all__ = [
-    "_llm_cfg",
+    "llm_settings",
     "ollama_models",
     "lms_path",
     "_lms_state",
@@ -23,7 +23,8 @@ __all__ = [
 # ---- local model (adapter to keepfold.localllm) -----------------------------------------------
 
 
-def _llm_cfg() -> dict:
+def llm_settings() -> dict:
+    """The `localllm` section of the config, or an empty dict."""
     c = facts.config().get("localllm")
     return c if isinstance(c, dict) else {}
 
@@ -44,10 +45,11 @@ def ollama_models() -> list[str] | None:
 
 
 def lms_path() -> str | None:
+    """The `lms` program's path, or None when LM Studio is not installed."""
     try:
         from keepfold import localllm
 
-        exe = localllm._lms_exe(_llm_cfg())
+        exe = localllm._lms_exe(llm_settings())
         return str(exe) if exe else None
     except OSError:
         return None
@@ -80,7 +82,7 @@ def _lms_state() -> dict:
 
 def llm(quick: bool = False) -> dict:
     """The local model's settings and both runners' state; `quick`: the probes as `kept`."""
-    c = _llm_cfg()
+    c = llm_settings()
     key = json.dumps(c, sort_keys=True, default=str)  # a settings change asks again
 
     def probe(name, fn):
@@ -102,7 +104,7 @@ def lms_models() -> list[dict]:
     try:
         from keepfold import localllm
 
-        exe = localllm._lms_exe(_llm_cfg())
+        exe = localllm._lms_exe(llm_settings())
         rows = localllm._rows(localllm._lms(exe, "ls", "--json")) if exe else []
     except OSError:
         return []

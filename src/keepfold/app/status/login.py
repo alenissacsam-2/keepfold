@@ -72,6 +72,7 @@ def test_copy() -> bool:
 
 
 def _no_test_copy() -> None:
+    """Raise OSError in a test copy: it never changes the real install's start-up settings."""
     if test_copy():
         raise OSError(
             "this copy of Keepfold runs with a test home folder, so it leaves Windows' "
@@ -80,6 +81,7 @@ def _no_test_copy() -> None:
 
 
 def run_get(name: str = LOGIN_TASK) -> str | None:  # tests replace run_get/set/delete (conftest)
+    """The Windows Run value `name`, or None. Tests replace run_get, run_set and run_delete."""
     import winreg
 
     try:
@@ -90,6 +92,7 @@ def run_get(name: str = LOGIN_TASK) -> str | None:  # tests replace run_get/set/
 
 
 def run_set(value: str, name: str = LOGIN_TASK) -> None:
+    """Set the Windows Run value `name` (not in a test copy)."""
     _no_test_copy()
     import winreg
 
@@ -98,6 +101,7 @@ def run_set(value: str, name: str = LOGIN_TASK) -> None:
 
 
 def run_delete(name: str = LOGIN_TASK) -> None:
+    """Delete the Windows Run value `name` (not in a test copy); fine when it is not there."""
     _no_test_copy()
     import winreg
 
@@ -138,6 +142,7 @@ def login_command(root: Path) -> str:
 
 
 def _systemd() -> bool:  # tests replace this; sd_booted()'s own test
+    """Whether systemd runs this computer (tests replace it)."""
     return Path("/run/systemd/system").is_dir()
 
 

@@ -17,7 +17,7 @@ from . import (
     facts,
     integration_rows,
 )
-from .row_parts import _go
+from .row_parts import _go, make_row
 
 log = logging.getLogger(__name__)
 
@@ -43,7 +43,7 @@ TEMP_VAULT = (
 
 
 def backup_row(root: Path, now: float | None = None) -> dict | None:
-    """G12: a nudge (same text as the doctor's) when no backup is newer than 14 days."""
+    """A nudge (same text as the doctor's) when no backup is newer than 14 days."""
     from keepfold import backup
 
     age = backup.age_days(root, now)
@@ -56,32 +56,16 @@ def backup_row(root: Path, now: float | None = None) -> dict | None:
         if backup.encrypted()
         else t("Run `keepfold backup setup` first, then `keepfold backup`.")
     )
-    return {
-        "id": "backup",
-        "label": t("Backup"),
-        "state": "warn",
-        "value": what,
-        "detail": fix,
-        "action": None,
-    }
+    return make_row("backup", t("Backup"), "warn", what, fix)
 
 
 def safe_row() -> dict | None:
-    """G08: the one row `keepfold app --safe` adds."""
+    """The one row `keepfold app --safe` adds."""
     from keepfold import vault_format
 
-    return (
-        {
-            "id": "safe",
-            "label": t("Safe mode"),
-            "state": "warn",
-            "value": t("Safe mode is on"),
-            "detail": vault_format.SAFE_TEXT,
-            "action": None,
-        }
-        if vault_format.SAFE
-        else None
-    )
+    if not vault_format.SAFE:
+        return None
+    return make_row("safe", t("Safe mode"), "warn", t("Safe mode is on"), vault_format.SAFE_TEXT)
 
 
 def rows(root: Path | None) -> list[dict]:
@@ -89,100 +73,127 @@ def rows(root: Path | None) -> list[dict]:
     v, out = facts.vault(root), []
     if row := safe_row():
         out.append(row)
-    if not v["path"]:
-        out.append(
-            {
-                "id": "vault",
-                "label": t("Notes folder"),
-                "state": "off",
-                "value": t("not set"),
-                "detail": t("Keepfold keeps your notes in a folder you choose."),
-                "action": _go("setup", t("Set up")),
-            }
-        )
-    else:
-        hot = v["ok"] and v["temp"]
-        out.append(
-            {
-                "id": "vault",
-                "label": t("Notes folder"),
-                "state": "ok" if v["ok"] and not hot else "warn",
-                "value": v["path"],
-                "count": v["notes"],
-                "detail": (
-                    t(TEMP_VAULT)
-                    if hot
-                    else t("Last indexed {when}.", when=v["last_index"] or t("not yet"))
-                    if v["ok"]
-                    else t("This folder is not a Keepfold notes folder yet.")
-                ),
-                "action": _go("vault", t("Change folder"))
-                if hot
-                else None
-                if v["ok"]
-                else _go("setup", t("Set up")),
-            }
-        )
-    if v["ok"] and (row := archive_row(root)):
-        out.append(row)
-    if v["ok"] and (row := backup_row(root)):
-        out.append(row)
+    out.append(_vault_row(v))
+    scope = root if v["ok"] else None  # the checks that read the vault run only on a real one
+    if v["ok"]:
+        out += [r for r in (archive_row(root), backup_row(root)) if r]
     out.append(git_row())
-    e = facts.embedding(root if v["ok"] else None)
-    building = (
-        " " + t("{name} is building its index.", name=t(facts.SEARCH_NAMES[e["pending"]]))
-        if e["pending"]
-        else ""
+    out.append(_search_model_row(facts.embedding(scope)))
+    out.append(_apps_row(root, v["ok"]))
+    if row := integration_rows.claude_code_row():
+        out.append(row)
+    out.append(integration_rows.llm_row())
+    out.append(integration_rows.history_row(scope, browsing.browse(scope)))
+    if (m := moved_row(root))["value"] != "nothing to move":  # only for people who had Cortex
+        out.append(m)
+    if row := _notify_row():
+        out.append(row)
+    if v["ok"]:
+        out += [r for r in (prompt_row(root), capture_health.capture_row(root)) if r]
+        out += sync_rows(root)
+    return out + pass_rows(scope)
+
+
+def _vault_row(v: dict) -> dict:
+    """The notes folder: not set, not a Keepfold folder, in a temporary folder, or fine."""
+    if not v["path"]:
+        return make_row(
+            "vault",
+            t("Notes folder"),
+            "off",
+            t("not set"),
+            t("Keepfold keeps your notes in a folder you choose."),
+            action=_go("setup", t("Set up")),
+        )
+    hot = v["ok"] and v["temp"]  # in a temporary folder: Windows can empty it at any time
+    return {
+        "id": "vault",
+        "label": t("Notes folder"),
+        "state": "ok" if v["ok"] and not hot else "warn",
+        "value": v["path"],
+        "count": v["notes"],
+        "detail": _vault_detail(v, hot),
+        "action": _vault_action(v, hot),
+    }
+
+
+def _vault_detail(v: dict, hot: bool) -> str:
+    """The line under the notes folder: temporary-folder warning, last index, or not set up."""
+    if hot:
+        return t(TEMP_VAULT)
+    if v["ok"]:
+        return t("Last indexed {when}.", when=v["last_index"] or t("not yet"))
+    return t("This folder is not a Keepfold notes folder yet.")
+
+
+def _vault_action(v: dict, hot: bool) -> dict | None:
+    """The notes folder row's button: change it when temporary, set up when not a notes folder."""
+    if hot:
+        return _go("vault", t("Change folder"))
+    if v["ok"]:
+        return None
+    return _go("setup", t("Set up"))
+
+
+def _search_model_row(e: dict) -> dict:
+    """The search model: downloaded (and which preset), or not; `e` is `facts.embedding`."""
+    if not e["downloaded"]:
+        return make_row(
+            "embed",
+            t("Search model"),
+            "off",
+            t("not downloaded"),
+            t("Without it, search matches words only.") + _building_note(e),
+            action=_go("setup", t("Download")),
+        )
+    return make_row(
+        "embed",
+        t("Search model"),
+        "ok",
+        t("downloaded, {name} in use", name=t(facts.SEARCH_NAMES[e["active"]])),
+        t("Finds notes by meaning, not just matching words.") + _building_note(e),
     )
-    out.append(
-        {
-            "id": "embed",
-            "label": t("Search model"),
-            "state": "ok" if e["downloaded"] else "off",
-            "value": t("downloaded, {name} in use", name=t(facts.SEARCH_NAMES[e["active"]]))
-            if e["downloaded"]
-            else t("not downloaded"),
-            "detail": (
-                t("Finds notes by meaning, not just matching words.")
-                if e["downloaded"]
-                else t("Without it, search matches words only.")
-            )
-            + building,
-            "action": None if e["downloaded"] else _go("setup", t("Download")),
-        }
-    )
+
+
+def _building_note(e: dict) -> str:
+    """The sentence about a chosen preset whose index is still being built, or nothing."""
+    if not e["pending"]:
+        return ""
+    return " " + t("{name} is building its index.", name=t(facts.SEARCH_NAMES[e["pending"]]))
+
+
+def _apps_row(root: Path | None, has_vault: bool) -> dict:
+    """The AI apps wired to Keepfold, warning about an old notes folder or another copy."""
     from keepfold import ai_apps, clients
 
     # with a vault, the same describe(entry) (and cache key) as the server's /api/status uses,
     # so `stale` (an entry naming another vault folder) costs nothing extra there
-    entry = clients.server_entry(clients.mcp_command(), root) if v["ok"] else None
-    ts = cache.kept(
+    entry = clients.server_entry(clients.mcp_command(), root) if has_vault else None
+    targets = cache.kept(
         ("targets", json.dumps(entry, sort_keys=True) if entry else None),
         lambda: ai_apps.describe(entry),
     )
-    on = [x["label"] for x in ts if x["connected"]]
-    out.append(
-        {
-            "id": "apps",
-            "label": t("AI apps"),
-            "state": "ok" if on else "off",
-            "value": ", ".join(on) or t("none connected"),
-            "detail": t("They read and record through Keepfold.")
-            if on
-            else t("Without one, nothing reads or records anything."),
-            "action": _go("connect", t("Open") if on else t("Connect")),
-        }
+    on = [x["label"] for x in targets if x["connected"]]
+    out = make_row(
+        "apps",
+        t("AI apps"),
+        "ok" if on else "off",
+        ", ".join(on) or t("none connected"),
+        t("They read and record through Keepfold.")
+        if on
+        else t("Without one, nothing reads or records anything."),
+        action=_go("connect", t("Open") if on else t("Connect")),
     )
-    if any(x["connected"] and x.get("stale") for x in ts):
-        out[-1].update(
+    if any(x["connected"] and x.get("stale") for x in targets):
+        out.update(
             state="warn",
             detail=t(
                 "An AI app still uses your old notes folder. Open Connect AI apps and click Apply."
             ),
             action=_go("connect", t("Open")),
         )
-    if stale := ai_apps.ClaudeDesktop().other_copy():  # uncached: Apply fixes it at once
-        out[-1].update(
+    if other := ai_apps.ClaudeDesktop().other_copy():  # uncached: Apply fixes it at once
+        out.update(
             state="warn",
             value=t("Claude Desktop runs a different copy of Keepfold"),
             detail=t(
@@ -191,78 +202,67 @@ def rows(root: Path | None) -> list[dict]:
                 "Apply under Connect points it at the installed one (backup "
                 "beside the file); then quit Claude Desktop from the tray and "
                 "open it again.",
-                files="; ".join(map(str, stale)),
+                files="; ".join(map(str, other)),
             ),
             action=_go("connect", t("Fix")),
         )
-    if row := integration_rows.claude_code_row():
-        out.append(row)
-    out.append(integration_rows.llm_row())
-    b = browsing.browse(root if v["ok"] else None)
-    out.append(integration_rows.history_row(root if v["ok"] else None, b))
-    if (m := moved_row(root))["value"] != "nothing to move":  # only for people who had Cortex
-        out.append(m)
+    return out
+
+
+def _notify_row() -> dict | None:
+    """A Mac said no at its first ask: tell the owner where to turn notifications on."""
     from keepfold.app import desktop
 
-    if desktop.load_state().get("notify_denied") is True:  # a Mac said no at its first ask
-        out.append(
-            {
-                "id": "notify",
-                "label": t("Notifications"),
-                "state": "warn",
-                "value": t("off in System Settings"),
-                "action": None,
-                "detail": t(
-                    "Keepfold's reminders and update notices don't pop up. Turn them "
-                    "on in System Settings, Notifications, Keepfold."
-                ),
-            }
-        )
-    if v["ok"] and (row := prompt_row(root)):
-        out.append(row)
-    if v["ok"] and (row := capture_health.capture_row(root)):
-        out.append(row)
-    if v["ok"]:
-        out += sync_rows(root)
-    return out + pass_rows(root if v["ok"] else None)
+    if desktop.load_state().get("notify_denied") is not True:
+        return None
+    return {
+        "id": "notify",
+        "label": t("Notifications"),
+        "state": "warn",
+        "value": t("off in System Settings"),
+        "action": None,
+        "detail": t(
+            "Keepfold's reminders and update notices don't pop up. Turn them "
+            "on in System Settings, Notifications, Keepfold."
+        ),
+    }
 
 
 ON_TIME = 0.8  # the share of prompt hook outcomes on time below which the row warns
 
 
 def prompt_row(root: Path) -> dict | None:
-    """D12 B2: the prompt hook's last outcomes (app.brain.outcomes: the app's ring, else the
-    vault's file) as how many were on time and the p95; none while app.warm_hook is off or
-    nothing has run. A refused one (another vault) is not counted."""
+    """The prompt hook's last outcomes (app.brain.outcomes: the app's ring, else the vault's
+    file) as how many were on time and the p95; none while app.warm_hook is off or nothing has
+    run. A refused one (another vault) is not counted."""
     from keepfold import flags
     from keepfold.app import brain
 
     if not flags.warm_hook():
         return None
-    rows = [r for r in brain.outcomes(root) if r["c"] != "vault"]
-    if not rows:
+    outcomes = [r for r in brain.outcomes(root) if r["c"] != "vault"]
+    if not outcomes:
         return None
-    on = sum(r["c"] in ("warm", "cold") for r in rows)
-    ms = sorted(r["ms"] for r in rows)
+    on = sum(r["c"] in ("warm", "cold") for r in outcomes)
+    ms = sorted(r["ms"] for r in outcomes)
     p95 = ms[max(0, -(-len(ms) * 95 // 100) - 1)]  # nearest rank
-    ok = on >= ON_TIME * len(rows)
-    return {
-        "id": "prompt",
-        "label": t("Prompt context"),
-        "state": "ok" if ok else "warn",
-        "value": t(
+    ok = on >= ON_TIME * len(outcomes)
+    return make_row(
+        "prompt",
+        t("Prompt context"),
+        "ok" if ok else "warn",
+        t(
             "{on} of the last {total} on time (p95 {p95} s)",
             on=on,
-            total=len(rows),
+            total=len(outcomes),
             p95=f"{p95 / 1000:.2f}",
         ),
-        "detail": None if ok else t("Some AI apps got your context late; Keepfold keeps trying."),
-        "action": None,
-    }
+        None if ok else t("Some AI apps got your context late; Keepfold keeps trying."),
+    )
 
 
 def sync_rows(root: Path) -> list[dict]:
-    """D15 §3.3: a "Sync" row when the vault folder sits in a sync service or holds online-only
+    """A "Sync" row when the vault folder sits in a sync service or holds online-only
     placeholders (Windows), an "Unreadable files" row when pages or event files cannot be read;
     counts only, never a file name. Kept for KEEP_S: the unreadable count reads every file."""
     from keepfold import sync_copies as sc
@@ -277,129 +277,135 @@ def sync_rows(root: Path) -> list[dict]:
         return []
     out = []
     if svc or off:
-        where = svc or t("cloud sync")
-        value = (
-            t(
-                "{where}, {files}",
-                where=where,
-                files=tn(off, "{n} online-only file", "{n} online-only files"),
-            )
-            if off
-            else where
-        )
-        out.append(
-            {
-                "id": "sync",
-                "label": t("Sync"),
-                "state": "warn",
-                "action": _go("vault", t("Change folder")),
-                "value": value,
-                "detail": (
-                    t(
-                        "Right-click your notes folder in File Explorer and choose Always keep "
-                        "on this device: Keepfold reads a page or event only once the sync app "
-                        "has downloaded it."
-                    )
-                    + " "
-                    if off
-                    else ""
-                )
-                + (
-                    t(
-                        "Your notes folder is in {svc}. Keepfold works best outside synced "
-                        "folders.",
-                        svc=svc,
-                    )
-                    if svc
-                    else ""
-                ),
-            }
-        )
+        out.append(_sync_row(svc, off))
     if bad:
-        out.append(
-            {
-                "id": "unreadable",
-                "label": t("Unreadable files"),
-                "state": "warn",
-                "action": None,
-                "count": bad,
-                "value": str(bad),
-                "detail": t(
-                    "Pages or event files Keepfold could not read (broken "
-                    "encoding or a read error)."
-                ),
-            }
-        )
+        out.append(_unreadable_row(bad))
     return out
+
+
+def _sync_row(svc, off: int) -> dict:
+    """`svc`: the sync service the folder sits in (or None); `off`: its online-only files."""
+    where = svc or t("cloud sync")
+    value = (
+        t(
+            "{where}, {files}",
+            where=where,
+            files=tn(off, "{n} online-only file", "{n} online-only files"),
+        )
+        if off
+        else where
+    )
+    return {
+        "id": "sync",
+        "label": t("Sync"),
+        "state": "warn",
+        "action": _go("vault", t("Change folder")),
+        "value": value,
+        "detail": _sync_detail(svc, off),
+    }
+
+
+def _sync_detail(svc, off: int) -> str:
+    """What to do about a sync service and online-only files, as one text."""
+    keep_here = (
+        t(
+            "Right-click your notes folder in File Explorer and choose Always keep "
+            "on this device: Keepfold reads a page or event only once the sync app "
+            "has downloaded it."
+        )
+        + " "
+        if off
+        else ""
+    )
+    in_service = (
+        t("Your notes folder is in {svc}. Keepfold works best outside synced folders.", svc=svc)
+        if svc
+        else ""
+    )
+    return keep_here + in_service
+
+
+def _unreadable_row(bad: int) -> dict:
+    """The "Unreadable files" row: `bad` pages or event files that could not be read."""
+    return {
+        "id": "unreadable",
+        "label": t("Unreadable files"),
+        "state": "warn",
+        "action": None,
+        "count": bad,
+        "value": str(bad),
+        "detail": t(
+            "Pages or event files Keepfold could not read (broken encoding or a read error)."
+        ),
+    }
 
 
 def pass_rows(root: Path | None) -> list[dict]:
-    """PLAN 5.7: a row per failing background step (night.health): its error's type name from
-    the first failure, warn at 3 in a row, bad after a day; nothing while every step is fine."""
+    """A row per failing background step (night.health): its error's type name from the first
+    failure, warn at 3 in a row, bad after a day; nothing while every step is fine."""
     from keepfold.night import health
 
     try:
-        ps = health.view(root)["passes"]
+        passes = health.view(root)["passes"]
     except Exception:  # noqa: BLE001  (a Status row must never cost the board)
         log.exception("pass health read failed")
         return []
-    out = []
-    for p in ps:
-        if not p["fails"]:
-            continue
-        n, since = p["fails"], ""
-        if n > 1 and p["first_fail"] is not None:
-            d = datetime.fromtimestamp(p["first_fail"])
-            since = t("{day} {month} {time}", day=d.day, month=f"{d:%b}", time=f"{d:%H:%M}")
-        value = (
-            t("failed {n} times since {since} ({error})", n=n, since=since, error=p["last_error"])
-            if since
-            else t("failed {n} times ({error})", n=n, error=p["last_error"])
-            if n > 1
-            else t("failed ({error})", error=p["last_error"])
+    return [_pass_row(p) for p in passes if p["fails"]]
+
+
+def _pass_row(p: dict) -> dict:
+    """The row of one failing background step `p` (a night.health pass)."""
+    bad = p["state"] == "bad"
+    return {
+        "id": f"pass-{p['name']}",
+        "label": p["label"],
+        "state": p["state"],
+        "value": _failed_value(p),
+        "detail": t(
+            "Failing for more than a day. Keepfold keeps trying; if it goes "
+            "on, report it with Copy details."
         )
-        out.append(
-            {
-                "id": f"pass-{p['name']}",
-                "label": p["label"],
-                "state": p["state"],
-                "value": value,
-                "detail": t(
-                    "Failing for more than a day. Keepfold keeps trying; if it goes "
-                    "on, report it with Copy details."
-                )
-                if p["state"] == "bad"
-                else t("Keepfold tries again on its next pass."),
-                "action": None,
-                **({"word": t("Retrying")} if p["state"] == "ok" else {}),
-            }
-        )
-    return out
+        if bad
+        else t("Keepfold tries again on its next pass."),
+        "action": None,
+        **({"word": t("Retrying")} if p["state"] == "ok" else {}),
+    }
+
+
+def _failed_value(p: dict) -> str:
+    """How often a step failed and, past one failure, since when."""
+    n, error = p["fails"], p["last_error"]
+    if n > 1 and p["first_fail"] is not None:
+        d = datetime.fromtimestamp(p["first_fail"])
+        since = t("{day} {month} {time}", day=d.day, month=f"{d:%b}", time=f"{d:%H:%M}")
+        return t("failed {n} times since {since} ({error})", n=n, since=since, error=error)
+    if n > 1:
+        return t("failed {n} times ({error})", n=n, error=error)
+    return t("failed ({error})", error=error)
 
 
 def moved_row(root: Path | None) -> dict:
-    """R3: the move from Cortex (keepfold.migrate.status): done, nothing to move, not moved yet
+    """The move from Cortex (keepfold.migrate.status): done, nothing to move, not moved yet
     (an old Cortex holds files) or both folders exist (which one is used)."""
     from keepfold import migrate
 
     state, value, detail = migrate.status(root)
-    return {
-        "id": "moved",
-        "label": t("Moved from Cortex"),
-        "state": state,
-        "value": value,
-        "detail": detail
+    return make_row(
+        "moved",
+        t("Moved from Cortex"),
+        state,
+        value,
+        detail
         or (
             t("Your Cortex settings and notes folder now use the Keepfold names.")
             if value == "done"
             else t("No Cortex folders here.")
         ),
-        "action": None,
-    }
+    )
 
 
 def archive_row(root: Path) -> dict | None:
-    """R3-10: after the automatic chat archive move, one line: what moved and how to undo it
+    """After the automatic chat archive move, one line: what moved and how to undo it
     (chat_archive.last_move, from the marker the move writes); None before or after an undo."""
     from keepfold import chat_archive
     from keepfold.vault import Vault
