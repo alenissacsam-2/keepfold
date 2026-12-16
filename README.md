@@ -764,7 +764,7 @@ Always run Python through `uv run`. Tests use only synthetic data in `tests/fixt
 - **The `/keepfold` skill:** edit `skills/keepfold/`, then run `uv run python scripts/build_skills.py` to refresh the plugin copy and `dist/keepfold-skill.zip`.
 - **A demo vault:** `uv run keepfold init <folder>` then `uv run python scripts/make_demo_vault.py <folder>` fills a throwaway vault with Sam, the made-up student, and made-up study history, as in the screenshots. Never point it at a real vault.
 
-Layout in brief: `src/keepfold/` is the Python package (`vault.py` for every write, `events.py` for the log, `levels.py` for the folds, `planner.py` for Today, `mcp_server.py` for the tools, `cli.py` for the commands, `app/` for the Keepfold app, `browse/` for browsing); `src/keepfold/assets/` holds the dashboard and app pages; `plugin/` is the Claude Code plugin.
+Layout in brief: `src/keepfold/` is the Python package (`vault.py` for every write, `events.py` for the log, `levels.py` for the folds, `planner/` for Today, `tools/` for the tools (`mcp_server.py` serves them), `cli/` for the commands, `app/` for the Keepfold app, `browse/` for browsing); `src/keepfold/assets/` holds the dashboard and app pages; `plugin/` is the Claude Code plugin.
 
 ## Found a problem?
 

@@ -19,7 +19,7 @@ Keepfold has three layers. Code may import from its own layer or the layers belo
 | Core | The learner model, search, chat and the rules about them, including the 15 tool implementations (`tools`) and the dashboard (`dashboard`, `home`) | `prime`, `semantic`, `levels`, `review`, `chat`, `tools`, `dashboard` |
 | Storage | Read and write the vault, the event log and the index | `vault`, `events`, `index_store`, `vecstore` |
 
-- **The core never imports an interface.** If the core needs a constant or a helper that lives in `cli.py` or `app/`, move it down into the core and let the interface import it from there.
+- **The core never imports an interface.** If the core needs a constant or a helper that lives in `cli/` or `app/`, move it down into the core and let the interface import it from there.
 - **Input and output stay at the edges.** A function that ranks pages takes pages and returns a ranking; it does not open files, print, or read config. The caller does the I/O and passes the values in, which also makes the function easy to test.
 - **One place per decision.** Each rule (who may see a private page, how a level is folded, which path a client config lives at) is written once, in the lowest layer that needs it.
 
