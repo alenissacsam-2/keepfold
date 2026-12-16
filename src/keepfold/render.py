@@ -190,7 +190,7 @@ def _when(days: int) -> str:
 
 
 def _count(n: int, noun: str) -> str:
-    """`n` and its noun, in the plural unless n is 1: "1 test", "2 tests"."""
+    """`n` and its noun, in the plural unless `n` is 1: "1 test", "2 tests"."""
     return f"{n} {noun}{'s' * (n != 1)}"
 
 

@@ -236,7 +236,7 @@ class _Node:
 
 
 def _hide_by_attributes(node: _Node, attributes: dict) -> None:
-    """Hide node `n` when its attributes or inline style hide it from a reader; otherwise note
+    """Hide `node` when its attributes or inline style hide it from a reader; otherwise note
     the inline colour and background it sets (see `_camouflaged`)."""
     style = attributes.get("style")
     if (
@@ -438,7 +438,7 @@ class _Writer:
         self.emit(lines)
 
     def enter(self, node: _Node, tag: str):
-        """Open the list, quote or list item `x`, unless it sits deeper than _MAX_CTX levels."""
+        """Open the list, quote or list item `node`, unless it sits deeper than _MAX_CTX levels."""
         if len(self.ctx) >= _MAX_CTX:
             return
         if tag == "li":
@@ -581,8 +581,8 @@ def _data_table(writer: _Writer, node: _Node) -> bool:
     if not table:
         return False
     rows, caption, width = table
-    if caption is not None and (text := _inline(caption)):
-        writer.emit([text])
+    if caption is not None and (caption_text := _inline(caption)):
+        writer.emit([caption_text])
     grid = [
         [_inline(text).replace("|", "\\|") for text in cells] + [""] * (width - len(cells))
         for cells in rows
@@ -598,7 +598,7 @@ _CONTEXT_TAGS = frozenset(("ul", "ol", "blockquote", "li"))  # these open an ind
 
 
 def _enter(writer: _Writer, node: _Node, stack: list) -> None:
-    """Start element `x`: write what it is itself, and push what is left of it on `st`."""
+    """Start element `node`: write what it is itself, and push what is left of it on `stack`."""
     tag = node.tag
     if node.skip or tag in _CHROME or (tag == "header" and not node.has_heading):
         return
@@ -617,17 +617,17 @@ def _enter(writer: _Writer, node: _Node, stack: list) -> None:
 
 
 def _leave(writer: _Writer, node: _Node) -> None:
-    """End element `x`: a heading becomes its line, a list or quote closes its indent."""
+    """End element `node`: a heading becomes its line, a list or quote closes its indent."""
     writer.flush(_HEADS.get(node.tag, 0))
     if node.pushed:
         writer.leave()
 
 
 def _render(roots: list[_Node]) -> str:
+    """The Markdown for the chosen root nodes, walked without recursion."""
     writer = _Writer()
-    stack: list = list(
-        reversed(roots)
-    )  # nodes enter, strings are text, a 1-tuple is a node leaving
+    # on the stack: a node enters, a string is text, a 1-tuple is a node leaving
+    stack: list = list(reversed(roots))
     while stack:
         item = stack.pop()
         kind = type(item)
