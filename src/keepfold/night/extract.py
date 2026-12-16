@@ -215,7 +215,9 @@ def _wants(r: dict | None) -> bool:
     return r is not None and r["state"] == "done" and r["ext"] in (EXT, "legacy")
 
 
-def _resig(led: Ledger, pass_: str, seen: _Seen, r: dict | None, now: float, known=KNOWN) -> bool:
+def _resig(
+    led: Ledger, pass_: str, seen: _Seen, r: dict | None, now: float, *, known=KNOWN
+) -> bool:
     """Row `r` of `pass_` takes the sig of `seen` when its body hash is its own and it is
     settled: True (nothing to do); else False."""
     if r is None or r["hash"] != seen.h or not _waits({**r, "sig": seen.sig}, seen.sig, now, known):
@@ -253,7 +255,7 @@ def run(
     another run holds LOCK."""
     try:
         with vault.job_lock(LOCK, 0, BUSY):
-            return _run(vault, now or datetime.now(UTC), until, guard, ledger, batch)
+            return _run(vault, now or datetime.now(UTC), until, guard, ledger, batch=batch)
     except VaultError as e:
         if e.code != "busy":
             raise
@@ -266,7 +268,7 @@ def tick(app, until: float) -> Counter:
     return run(Vault(app.root), until=until, guard=app.reviewing)
 
 
-def _run(vault, now, until, guard, ledger, batch) -> Counter:
+def _run(vault, now, until, guard, ledger, *, batch) -> Counter:
     led = ledger or Ledger(vault)
     try:
         todo = _todo(vault, led, now.timestamp())
@@ -343,7 +345,7 @@ class _Chats:
             return
         seen = _Seen(note, sig, chat_import._hash(note.body))
         facts_due = not _resig(self.led, PASS, seen, r, self.at)
-        props_due = not _resig(self.led, proposals.PASS, seen, q, self.at, (proposals.EXT,))
+        props_due = not _resig(self.led, proposals.PASS, seen, q, self.at, known=(proposals.EXT,))
         if facts_due or (props_due and _wants(r)):
             self._read(seen, facts_due=facts_due, props_due=props_due)
 

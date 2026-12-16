@@ -295,7 +295,7 @@ class Ledger:
         rows: dict[tuple[str, str], list] = {}
         for e in evs:
             for pass_, item, owner, h in _marks(e, e.get("id") in voided):
-                _put_mark(rows, pass_, item, owner, e, h)
+                _put_mark(rows, pass_, item, owner, e, h=h)
         with self.db:
             self.db.executemany(
                 "INSERT OR REPLACE INTO items (pass, item, hash, state, at) VALUES (?,?,?,?,?)",
@@ -358,7 +358,7 @@ def _legacy_counts(vault: Vault) -> dict[str, int]:
     return {k: int(old[k]) for k in ("accept", "reject")}
 
 
-def _put_mark(rows: dict, pass_: str, item: str, owner: bool, e: dict, h) -> None:
+def _put_mark(rows: dict, pass_: str, item: str, owner: bool, e: dict, *, h) -> None:
     """Record one row for `_rebuild`: `owner` is sticky, the day is the event's own."""
     try:
         at = parse_ts(e["ts"]).timestamp()
@@ -372,7 +372,7 @@ def _put_mark(rows: dict, pass_: str, item: str, owner: bool, e: dict, h) -> Non
 
 def _marks(e: dict, gone: bool):
     """(pass, item, owner, hash) of each ledger row event `e` implies; `gone`: it is voided."""
-    p, ek = e.get("payload"), e.get("key")
+    p = e.get("payload")
     if e.get("kind") != "log" or not isinstance(p, dict):
         return
     if p.get("kind") == "chat_saved":
@@ -380,11 +380,17 @@ def _marks(e: dict, gone: bool):
         if isinstance(src, str) and isinstance(cid, str):
             yield IMPORT, f"{src}:{cid}", gone, p.get("hash")
         return
+    ek = e.get("key")
     night = isinstance(ek, str) and ek.startswith("night:")
     pass_ = ek.split(":")[1] if night else KIND_PASS.get(p.get("kind"))
-    if not isinstance(pass_, str) or not TOKEN.fullmatch(pass_):
-        return
-    for it in p.get("items") or ():
+    if isinstance(pass_, str) and TOKEN.fullmatch(pass_):
+        yield from _item_marks(e, p.get("items"), pass_, night, gone=gone)
+
+
+def _item_marks(e: dict, items, pass_: str, night: bool, *, gone: bool):
+    """The marks of the `filed` or `linked` items of event `e`: `owner` for a voided event or a
+    hand or undo entry, `done` for Keepfold's own night event."""
+    for it in items or ():
         if not isinstance(it, dict) or not isinstance(it.get("page"), str):
             continue
         hand = it.get("how") in ("hand", "undo") or it.get("op") == "undo"
