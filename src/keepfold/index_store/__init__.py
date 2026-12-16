@@ -38,7 +38,6 @@ import sqlite3
 import sys
 import threading
 import time  # noqa: F401
-import types
 import weakref
 from pathlib import Path
 from typing import Any, Literal
@@ -50,6 +49,7 @@ from . import consts, dbutil, lazy, netcheck, parallel, prepare, registry, schem
 from .connection import _ConnectionMixin
 from .consts import DB_FILE, SQLITE_MIN
 from .folds import _FoldsMixin
+from .forward import forward_names
 from .hidden import _HiddenMixin
 from .maintenance import _MaintenanceMixin
 from .mentions import _MentionsMixin
@@ -195,30 +195,7 @@ class IndexStore(
         self._check_stop = threading.Event()  # ends a check that still waits its delay
 
 
-# Dependency order: each module imports only the ones before it.
-_MODULES = (consts, dbutil, schema, lazy, netcheck, registry, writes, prepare, parallel)
-_OWNER: dict[str, types.ModuleType] = {}
-for _m in _MODULES:
-    for _name in _m.__all__:
-        assert _name not in _OWNER, f"{_name} is defined in two index_store modules"
-        _OWNER[_name] = _m
-        globals()[_name] = getattr(_m, _name)
-
-
-class _Package(types.ModuleType):
-    """The package's module class: a write or delete of a name goes to its owner too."""
-
-    def __setattr__(self, name: str, value) -> None:
-        owner = _OWNER.get(name)
-        if owner is not None:
-            setattr(owner, name, value)
-        super().__setattr__(name, value)
-
-    def __delattr__(self, name: str) -> None:  # mock.patch's exit deletes, then sets the old value
-        owner = _OWNER.get(name)
-        if owner is not None:
-            delattr(owner, name)
-        super().__delattr__(name)
-
-
-sys.modules[__name__].__class__ = _Package
+forward_names(
+    sys.modules[__name__],
+    (consts, dbutil, schema, lazy, netcheck, registry, writes, prepare, parallel),
+)

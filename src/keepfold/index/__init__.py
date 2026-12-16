@@ -19,7 +19,6 @@ import itertools
 import sqlite3
 import sys
 import threading
-import types
 import weakref
 from collections.abc import Mapping
 from typing import Any
@@ -39,6 +38,7 @@ from keepfold.index_cols import edge_targets as _edge_targets  # noqa: F401
 from keepfold.index_cols import plain as _plain  # noqa: F401
 from keepfold.index_cols import target as _target  # noqa: F401
 from keepfold.index_store import _FTS_COLS, _VIEW_COLS, IndexStore  # noqa: F401
+from keepfold.index_store.forward import forward_names
 from keepfold.vault import Vault
 
 from . import consts, fts_match, reading, rows, snapshot, untrusted
@@ -98,32 +98,5 @@ class Index(_ViewMixin, _RankingMixin, _GraphMixin, _FindMixin, _ReadMixin):
             self._store.rows()
             self._opened_gen = self._store.gen
 
-    # ---- the store ------------------------------------------------------------
 
-
-_MODULES = (consts, untrusted, reading, fts_match, snapshot, rows)
-_OWNER: dict[str, types.ModuleType] = {}
-for _m in _MODULES:
-    for _name in _m.__all__:
-        assert _name not in _OWNER, f"{_name} is defined in two index modules"
-        _OWNER[_name] = _m
-        globals()[_name] = getattr(_m, _name)
-
-
-class _Package(types.ModuleType):
-    """The package's module class: a write or delete of a name goes to its owner too."""
-
-    def __setattr__(self, name: str, value) -> None:
-        owner = _OWNER.get(name)
-        if owner is not None:
-            setattr(owner, name, value)
-        super().__setattr__(name, value)
-
-    def __delattr__(self, name: str) -> None:  # mock.patch's exit deletes, then sets the old value
-        owner = _OWNER.get(name)
-        if owner is not None:
-            delattr(owner, name)
-        super().__delattr__(name)
-
-
-sys.modules[__name__].__class__ = _Package
+forward_names(sys.modules[__name__], (consts, untrusted, reading, fts_match, snapshot, rows))
