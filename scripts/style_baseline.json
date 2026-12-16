@@ -994,14 +994,6 @@
    "positional_args": 2,
    "private_ids": 5
   },
-  "src/keepfold/index.py": {
-   "cognitive": 2,
-   "cyclomatic": 1,
-   "long_functions": 1,
-   "long_module": 1,
-   "positional_args": 2,
-   "private_ids": 5
-  },
   "src/keepfold/index_admin.py": {
    "private_ids": 2
   },
@@ -1011,15 +1003,6 @@
   },
   "src/keepfold/index_ro.py": {
    "private_ids": 1
-  },
-  "src/keepfold/index_store.py": {
-   "cognitive": 12,
-   "cyclomatic": 5,
-   "long_functions": 2,
-   "long_module": 1,
-   "nested_blocks": 2,
-   "positional_args": 3,
-   "private_ids": 14
   },
   "src/keepfold/intent.py": {
    "private_ids": 2

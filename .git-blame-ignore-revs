@@ -63,3 +63,17 @@ aa2dbdb5203324e3c253c735afbea9cbeab1ead8
 7989251915f71459ec22c76189dee8ed6874b02f
 f5564e1a4818b613f9c1dfc052ebe97a7a2e2d59
 cbd763dbc4913dda12d650ba8fe656d7768bc721
+# readability b1d: index_store becomes a package, code moved as it was
+1b7db4f92f80b8fb68399ba4eb76ae41bdc20b56
+# readability b1d: index_store's sync mixin splits into prepare, parallel and hidden
+ea057598dd8e679b6ae4c2075a8692ef384c231e
+# readability b1d: index becomes a package, code moved as it was
+661f7724a0315e217cd48945c9e30d8c6f916fca
+# readability b1d: index_store's long functions split into helpers
+e735d3715f2398b8cf3392ddcffafd4995e6df8a
+# readability b1d: index.find and index.read split into helpers
+e627d075e25c6973523270779e532d6cb50bd482
+# readability b1d: docstrings, clearer private names and comments without plan ids
+286367b8dcac7839f0f33640eb340c8322152659
+# readability b1d: one forwarding helper replaces the two copies in the package inits
+5f92e623948ae9373c1f643b9a9d389fcca1318d

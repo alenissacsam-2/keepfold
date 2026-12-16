@@ -209,6 +209,12 @@ MODULES_ON_THE_REQUEST_PATH = (
         if p.stem != "__init__"
     ),
     "keepfold.index",
+    # the package's submodules, so a home-folder call added to any of them is scanned too
+    *(
+        f"keepfold.index.{p.stem}"
+        for p in (home_scan.PACKAGES["keepfold"] / "index").glob("*.py")
+        if p.stem != "__init__"
+    ),
     "keepfold.vault",
     "keepfold.events",
     "keepfold.catalog",

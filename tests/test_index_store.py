@@ -470,7 +470,7 @@ def _ops(store: IndexStore, ops) -> dict[int, tuple[int, int]]:
             store._drop_page(f"notes/p{i}.md")
             live.pop(i, None)
         else:
-            store._put_page(f"notes/p{i}.md", "note", seed, seed % 97, _note(i, seed), state)
+            store._put_page(f"notes/p{i}.md", "note", seed, seed % 97, _note(i, seed), state=state)
             live[i] = (state, seed)
     return live
 
