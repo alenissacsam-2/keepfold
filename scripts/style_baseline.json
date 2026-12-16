@@ -1,7 +1,7 @@
 {
  "files": {
   "(jscpd)": {
-   "dup_lines": 1059
+   "dup_lines": 1036
   },
   "ee/keepfold_business/src/keepfold_business/access.py": {
    "private_ids": 2
@@ -491,13 +491,6 @@
    "cognitive": 1,
    "private_ids": 1
   },
-  "src/keepfold/ai_apps.py": {
-   "cognitive": 5,
-   "cyclomatic": 2,
-   "long_module": 1,
-   "private_ids": 7,
-   "returns": 1
-  },
   "src/keepfold/anchor.py": {
    "cognitive": 2,
    "cyclomatic": 1,
@@ -526,13 +519,6 @@
   },
   "src/keepfold/app/brain.py": {
    "private_ids": 8
-  },
-  "src/keepfold/app/desktop.py": {
-   "cognitive": 4,
-   "cyclomatic": 1,
-   "long_functions": 1,
-   "long_module": 1,
-   "private_ids": 6
   },
   "src/keepfold/app/diagnostics.py": {
    "private_ids": 3
@@ -584,14 +570,6 @@
   },
   "src/keepfold/app/routes/xray.py": {
    "private_ids": 3
-  },
-  "src/keepfold/app/server.py": {
-   "cognitive": 4,
-   "cyclomatic": 3,
-   "long_functions": 3,
-   "long_module": 1,
-   "private_ids": 18,
-   "returns": 1
   },
   "src/keepfold/app/status.py": {
    "cognitive": 4,
@@ -874,13 +852,6 @@
   },
   "src/keepfold/digest.py": {
    "private_ids": 1
-  },
-  "src/keepfold/doctor.py": {
-   "cognitive": 2,
-   "long_functions": 1,
-   "long_module": 1,
-   "private_ids": 18,
-   "returns": 3
   },
   "src/keepfold/duplicates.py": {
    "cognitive": 1,
