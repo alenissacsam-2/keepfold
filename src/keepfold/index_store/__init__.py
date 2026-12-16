@@ -25,19 +25,12 @@ X changes the owner module, so a patch on `keepfold.index_store` reaches the cod
 
 from __future__ import annotations
 
-import atexit  # noqa: F401  (names the old single module had, read through it by tests and scripts)
-import contextlib  # noqa: F401
-import hashlib  # noqa: F401
-import json  # noqa: F401
+import json  # noqa: F401  (tests patch `index_store.json.loads`)
 import logging
-import multiprocessing  # noqa: F401
 import os
-import re  # noqa: F401
-import secrets  # noqa: F401
 import sqlite3
 import sys
 import threading
-import time  # noqa: F401
 import weakref
 from pathlib import Path
 from typing import Any, Literal

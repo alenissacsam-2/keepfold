@@ -321,7 +321,7 @@ class _ConnectionMixin:
             self.stop_scanner()
             self._stop_check()
             if self._db is not None:
-                self._checkpoint("TRUNCATE")  # the WAL ends empty (F4); busy: the next open's
+                self._checkpoint("TRUNCATE")  # the WAL ends empty; busy: the next open's
                 with contextlib.suppress(sqlite3.Error):  # checkpoints take it
                     self._db.close()
             self._db, self._depth = None, 0

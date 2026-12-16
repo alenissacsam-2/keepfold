@@ -60,8 +60,8 @@ def release_root(root: Path) -> None:
 def let_go(root: Path) -> bool:
     """Close the connection of the store `root` has in this process, if any, but keep it in the
     registry (its views keep their object, which opens the file again on use): another process
-    is about to compact or scrub the files and a held connection would pin a WAL frame (F2's
-    `compact` op). True when a store was open."""
+    is about to compact or scrub the files and a held connection would pin a WAL frame (the
+    `compact` op of forget and index rebuild). True when a store was open."""
     with _REGISTRY_LOCK:
         store = _REGISTRY.get(_identity(Path(root)))
     if store is None or not store.is_open():
