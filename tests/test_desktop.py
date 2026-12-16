@@ -1,4 +1,4 @@
-"""The desktop app (keepfold/app/desktop.py) with fake pywebview and pystray modules and the fake
+"""The desktop app (keepfold/app/desktop/) with fake pywebview and pystray modules and the fake
 Run key (conftest): window and tray, close hides, Quit ends everything, a second launch shows
 the window, no idle stop, the browser fallback, Start with Windows (the first-run-once rule),
 notifications (once a day, private left out, job ends) and their settings API."""

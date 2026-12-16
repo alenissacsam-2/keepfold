@@ -367,15 +367,15 @@ SRC = Path(__file__).resolve().parents[1] / "src" / "keepfold"
 # (file under src/keepfold, the target's source) -> why it is its own thread
 THREADS = {
     ("brain_host.py", "self._run"): "a vault brain's listener on 127.0.0.1 (WB1, R71 D)",
-    ("app/desktop.py", "self.loop"): "the global hotkey's message loop",
-    ("app/desktop.py", "self.hide"): "hides the window off the window toolkit's thread",
-    ("app/desktop.py", "self.hide_box"): "hides the capture box off the toolkit's thread",
-    ("app/desktop.py", "icon.run"): "the tray icon's own event loop",
-    ("app/desktop.py", "srv.serve_forever"): "the desktop app's HTTP server",
-    ("app/desktop.py", "notes.loop"): "the reminders and update notices loop",
-    ("app/desktop.py", "d.end"): "quits off the window toolkit's thread",
-    ("app/desktop.py", "d.smoke"): "the release workflow's GUI smoke check",
-    ("app/desktop.py", "d.watch_first_load"): "watches that the first page loads",
+    ("app/desktop/hotkeys.py", "self.loop"): "the global hotkey's message loop",
+    ("app/desktop/window.py", "self.hide"): "hides the window off the window toolkit's thread",
+    ("app/desktop/window.py", "self.hide_box"): "hides the capture box off the toolkit's thread",
+    ("app/desktop/tray.py", "icon.run"): "the tray icon's own event loop",
+    ("app/desktop/entry.py", "srv.serve_forever"): "the desktop app's HTTP server",
+    ("app/desktop/entry.py", "notes.loop"): "the reminders and update notices loop",
+    ("app/desktop/entry.py", "d.end"): "quits off the window toolkit's thread",
+    ("app/desktop/entry.py", "d.smoke"): "the release workflow's GUI smoke check",
+    ("app/desktop/entry.py", "d.watch_first_load"): "watches that the first page loads",
     ("brain_host.py", "_warm_up"): "loads the embedder for the warm hook's meaning rank, off "
     "the prime (WB4)",
     ("foldcache.py", "_commit"): "writes a fold checkpoint slot off the call (R72 T6); a failure "

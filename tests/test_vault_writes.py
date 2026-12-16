@@ -19,7 +19,7 @@ ALLOWED = {
     ".keepfold/tmp, removed after; the page itself goes through vault",
     "events.py": "the append-only event log: one O_APPEND line per event under the vault lock",
     "app/actions.py": "the Start-at-login file in the user's Startup folder, outside the vault",
-    "app/desktop.py": "~/.keepfold/desktop.json, the desktop app's window state",
+    "app/desktop/settings.py": "~/.keepfold/desktop.json, the desktop app's window state",
     "app/wizard.py": "the Ollama download and its unpacked app under ~/.keepfold (staging + "
     "os.replace), not the vault",
     "app/launch.py": "~/.keepfold/logs, the windowless app's stdout log",
