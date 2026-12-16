@@ -19,7 +19,7 @@ Answer key: **Yes** means the code or a document does it. **No** means Keepfold 
 | Question | Answer | Evidence |
 | --- | --- | --- |
 | Is note text treated as untrusted input? | Yes. It is wrapped in `<untrusted_note>` for AI apps and escaped in the dashboard | [claim: src/keepfold/ask.py::untrusted_note; src/keepfold/dashboard.py::default-src 'none'] |
-| Does the local app accept requests from other computers? | No. It listens on 127.0.0.1 only | [claim: src/keepfold/app/server.py::HOST] |
+| Does the local app accept requests from other computers? | No. It listens on 127.0.0.1 only | [claim: src/keepfold/app/server/web.py::HOST] |
 | Are fields that prove who did what set by the server? | Yes. Event ids, times and source are stamped by the server, never taken from tool input | [claim: src/keepfold/events.py::Server-stamped] |
 | How is vulnerability reporting handled? | Privately, through GitHub's private vulnerability reporting | [claim: SECURITY.md] |
 

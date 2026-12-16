@@ -591,7 +591,7 @@ def _account_sid(sysdir: Path) -> str | None:
     return me
 
 
-# twin: src/keepfold/doctor.py lock_down; its skip rules belong in both
+# twin: src/keepfold/doctor/acl.py lock_down; its skip rules belong in both
 def lock_down(d: Path) -> str:
     """Owner-only permissions for a new install folder `d`: only this account, SYSTEM and
     Administrators can change it, so no other account on the PC swaps a program Keepfold runs.

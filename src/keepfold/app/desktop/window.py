@@ -17,7 +17,6 @@ from .settings import autostart_state, save_state
 
 __all__ = (
     "SLEEP_S",
-    "SAVES",
     "BOX",
     "BOX_MAX",
     "SMOKE_LOAD_S",
@@ -28,7 +27,6 @@ __all__ = (
 
 
 SLEEP_S = 60  # this long in the tray, the page sleeps (WebView2's TrySuspendAsync)
-SAVES = "Recent saves"  # the tray item opening Tonight's Saves board (what each app saved today)
 BOX = (560, 120)  # the quick-capture box, CSS px
 BOX_MAX = 440  # its height with the `?` hits listed
 # `--smoke` (release-apps.yml): wait this long for the page to load, then keep the window up this

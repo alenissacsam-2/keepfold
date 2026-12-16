@@ -25,7 +25,7 @@ Each line has one of three statuses:
 | CC6.3 Least privilege | Met in code | Being an admin is not a grant to read a space [claim: docs/PRIVACY.md::Team server (Business edition)] |
 | CC6.4 Physical access | Not applicable | Keepfold hosts nothing. The user or firm secures the machine [claim: n/a] |
 | CC6.5 Disposal of data | Met in code | Forget removes a page and its copies. Git history, backups and what AI apps already received stay [claim: src/keepfold/forget.py::forget] |
-| CC6.6 Boundary protection | Met in code | The local app listens on 127.0.0.1 only. The team server blocks connections outside the private network by default [claim: src/keepfold/app/server.py::HOST; ee/keepfold_business/src/keepfold_business/egress.py::EgressError] |
+| CC6.6 Boundary protection | Met in code | The local app listens on 127.0.0.1 only. The team server blocks connections outside the private network by default [claim: src/keepfold/app/server/web.py::HOST; ee/keepfold_business/src/keepfold_business/egress.py::EgressError] |
 | CC6.7 Data in transit | Met in code | The team server serves TLS with a certificate it makes [claim: ee/keepfold_business/src/keepfold_business/tls.py::ensure] |
 | CC6.7 Data at rest | Met in code | The team server requires an encrypted disk. Keepfold does not encrypt the live vault or team root itself. Backups and server exports are sealed (see 8.24) [claim: ee/keepfold_business/src/keepfold_business/root.py::disk_problem; docs/TEAM.md::Disk encryption by Keepfold itself] |
 | CC6.8 Malicious software | Not applicable | Keepfold does not manage endpoints. The user or firm runs malware protection [claim: n/a] |

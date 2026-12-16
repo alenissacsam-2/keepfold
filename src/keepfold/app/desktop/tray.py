@@ -13,9 +13,10 @@ from keepfold.i18n import t
 
 from . import os_hooks
 from .settings import autostart_label, autostart_state
-from .window import SAVES, Desktop
+from .window import Desktop
 
 __all__ = (
+    "SAVES",
     "ICON",
     "ICON_PNG",
     "GREIGE",
@@ -80,6 +81,7 @@ _LEGS = tuple(
 _HAIR = _pts("182 147 256 128 256 206 182 226")  # a crease round the ink face, for a dark tray
 
 
+SAVES = "Recent saves"  # the tray item opening Tonight's Saves board (what each app saved today)
 _SUPERSAMPLE = 4  # the logo is drawn at 4x and scaled down
 
 
