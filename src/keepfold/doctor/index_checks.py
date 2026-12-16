@@ -22,56 +22,55 @@ __all__ = (
 STORE_FIX = "Run `keepfold index rebuild` to build it again from your pages."
 
 
-def check_index_store(root: Path, deep: bool = False) -> list[tuple[str, str, str, str]]:
-    """R71: the search index file (.keepfold/index.db) in rows: its mode (on disk, or in memory
-    and why), a WARN when the vault sits on a network share or in a synced folder (SQLite's WAL
-    cannot be trusted there, so the store runs from memory and builds again at every start),
-    leftover copies of a damaged file (they hold note text) and old generations of the vector
-    files a program kept mapped; with `deep` the file's integrity (SQLite's check and FTS5's,
-    which read it all). Opens no file but to read it, makes none."""
-    from keepfold import index_ro, sync_copies
-    from keepfold.index_store import IndexStore
+def _memory_row(name: str, store) -> tuple[str, str, str, str]:
+    """The row for an index that runs from memory: a choice (KEEPFOLD_INDEX) or a fault."""
+    chosen = os.environ.get("KEEPFOLD_INDEX", "").lower() == "memory"
+    network = str(store.why_memory).startswith("the vault is on")  # index_store.network_reason
+    return (
+        "PASS" if chosen else "WARN",
+        name,
+        f"memory ({store.why_memory}): the index is built again at every start",
+        ""
+        if chosen
+        else "Keep the vault on a local, unsynced folder to get the persistent index."
+        if network
+        else "Free disk space or give the folder write access to get the persistent index.",
+    )
 
-    name, root = "Search index store", Path(root)
-    store = IndexStore(Vault(root))  # decides the mode from the folder; opens no file
-    file = root / ".keepfold" / index_ro.DB_FILE
-    rows = []
-    if store.mode == "memory":
-        env = os.environ.get("KEEPFOLD_INDEX", "").lower() == "memory"
-        net = str(store.why_memory).startswith("the vault is on")  # index_store.network_reason
+
+def _disk_rows(name: str, root: Path, file: Path) -> list[tuple[str, str, str, str]]:
+    """The rows for an index on disk: its size and pages, and a warning when a sync tool
+    holds its folder."""
+    from keepfold import index_ro, sync_copies
+
+    detail = "on disk, not built yet (made at first use)"
+    if got := index_ro.summary(root):
+        detail = f"on disk, {file.stat().st_size // 1024:,} KB, {got[0]} pages" + (
+            "" if got[1] else " (first build not finished: it continues at the next start)"
+        )
+        rows = [("PASS", name, detail, "")]
+    elif file.is_file():
+        rows = [("WARN", name, "the index file cannot be read", STORE_FIX)]
+    else:
+        rows = [("PASS", name, detail, "")]
+    if service := sync_copies.sync_service(root):
         rows.append(
             (
-                "PASS" if env else "WARN",
+                "WARN",
                 name,
-                f"memory ({store.why_memory}): the index is built again at every start",
-                ""
-                if env
-                else "Keep the vault on a local, unsynced folder to get the persistent index."
-                if net
-                else "Free disk space or give the folder write access to get the persistent index.",
+                f"the index file sits in {service}'s folder",
+                "A sync tool can copy the file apart from its -wal and corrupt it: move "
+                "the vault out of the synced folder, or set KEEPFOLD_INDEX=memory.",
             )
         )
-    else:
-        detail = "on disk, not built yet (made at first use)"
-        if got := index_ro.summary(root):
-            detail = f"on disk, {file.stat().st_size // 1024:,} KB, {got[0]} pages" + (
-                "" if got[1] else " (first build not finished: it continues at the next start)"
-            )
-            rows.append(("PASS", name, detail, ""))
-        elif file.is_file():
-            rows.append(("WARN", name, "the index file cannot be read", STORE_FIX))
-        else:
-            rows.append(("PASS", name, detail, ""))
-        if service := sync_copies.sync_service(root):
-            rows.append(
-                (
-                    "WARN",
-                    name,
-                    f"the index file sits in {service}'s folder",
-                    "A sync tool can copy the file apart from its -wal and corrupt it: move "
-                    "the vault out of the synced folder, or set KEEPFOLD_INDEX=memory.",
-                )
-            )
+    return rows
+
+
+def _leftover_rows(root: Path, file: Path) -> list[tuple[str, str, str, str]]:
+    """Warnings for copies of a damaged index, old vector files and a failed fast index."""
+    from keepfold import index_ro
+
+    rows = []
     if bad := sorted(p.name for p in file.parent.glob(f"{index_ro.DB_FILE}.bad-*")):
         rows.append(
             (
@@ -101,18 +100,39 @@ def check_index_store(root: Path, deep: bool = False) -> list[tuple[str, str, st
                 "Search still works and is exact; only a very large vault is slower.",
             )
         )
+    return rows
+
+
+def _integrity_row(store) -> tuple[str, str, str, str]:
+    """SQLite's and FTS5's own checks of the index file; they read all of it."""
+    try:
+        ok = store.integrity()
+    except sqlite3.Error:
+        ok = False
+    finally:
+        store.release()
+    if ok:
+        return "PASS", "Search index integrity", "SQLite and full-text checks passed", ""
+    return "FAIL", "Search index integrity", "the index file is damaged", STORE_FIX
+
+
+def check_index_store(root: Path, deep: bool = False) -> list[tuple[str, str, str, str]]:
+    """The search index file (.keepfold/index.db) in rows: its mode (on disk, or in memory
+    and why), a WARN when the vault sits on a network share or in a synced folder (SQLite's WAL
+    cannot be trusted there, so the store runs from memory and builds again at every start),
+    leftover copies of a damaged file (they hold note text) and old generations of the vector
+    files a program kept mapped; with `deep` the file's integrity (SQLite's check and FTS5's,
+    which read it all). Opens no file but to read it, makes none."""
+    from keepfold import index_ro
+    from keepfold.index_store import IndexStore
+
+    name, root = "Search index store", Path(root)
+    store = IndexStore(Vault(root))  # decides the mode from the folder; opens no file
+    file = root / ".keepfold" / index_ro.DB_FILE
+    rows = [_memory_row(name, store)] if store.mode == "memory" else _disk_rows(name, root, file)
+    rows += _leftover_rows(root, file)
     if deep and store.mode == "disk" and file.is_file():
-        try:
-            ok = store.integrity()
-        except sqlite3.Error:
-            ok = False
-        finally:
-            store.release()
-        rows.append(
-            ("PASS", "Search index integrity", "SQLite and full-text checks passed", "")
-            if ok
-            else ("FAIL", "Search index integrity", "the index file is damaged", STORE_FIX)
-        )
+        rows.append(_integrity_row(store))
     return rows
 
 
@@ -125,7 +145,7 @@ def _ann_status(root: Path) -> str:
 
 
 def check_folds(root: Path) -> tuple[str, str, str, str]:
-    """R72: the fold checkpoints (.keepfold/folds). Read-only. Each slot is loaded as a new
+    """The fold checkpoints (.keepfold/folds). Read-only. Each slot is loaded as a new
     process would and the result resumed from it is compared with a full fold (a log over
     200,000 events is not refolded here). FAIL when they differ: that is a bug, and the fix is
     to delete the folder; WARN on a damaged file (it is deleted and refolded at the next use,

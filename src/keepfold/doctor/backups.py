@@ -15,7 +15,7 @@ __all__ = (
 
 
 def check_backups(root: Path) -> list[tuple[str, str, str, str]]:
-    """R37: whether backups are encrypted (`keepfold backup setup` has run) and how many days ago
+    """Whether backups are encrypted (`keepfold backup setup` has run) and how many days ago
     the passphrase last opened the recovery key (`keepfold backup check`). Also deletes stale
     backup-snap-* files a crash left in ~/.keepfold/tmp."""
     from keepfold import backup, taint
@@ -26,7 +26,7 @@ def check_backups(root: Path) -> list[tuple[str, str, str, str]]:
 
 
 def _age_rows(root: Path) -> list[tuple[str, str, str, str]]:
-    """G12: when the newest backup was made, and the free space on the vault's drive (G05)."""
+    """When the newest backup was made, and the free space on the vault's drive."""
 
     from keepfold import backup
 
@@ -89,7 +89,7 @@ def _encryption_rows(cfg) -> list[tuple[str, str, str, str]]:
 
 
 def restore_test(cfg: dict) -> tuple[str, str, str, str]:
-    """G13: when `keepfold backup verify` last restored a backup and compared it with the vault."""
+    """When `keepfold backup verify` last restored a backup and compared it with the vault."""
     from datetime import date
 
     name, fix = "Last restore test", "Run `keepfold backup verify`."

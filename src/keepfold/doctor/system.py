@@ -42,6 +42,7 @@ def connects() -> list[str]:
 
 
 def check_python() -> tuple[str, str, str, str]:
+    """FAIL unless this is Python 3.14 or newer and its sqlite has FTS5 (the search index)."""
     name = "Python and FTS5"
     ver = ".".join(map(str, sys.version_info[:3]))
     if sys.version_info < (3, 14):  # noqa: UP036 (the check is the point)
@@ -116,7 +117,7 @@ def _newest_event(root: Path) -> dict | None:
 
 
 def check_clock(root: Path, now=None) -> tuple[str, str, str, str]:
-    """G07: FAIL when the newest event is dated over a day ahead of now (a clock set too far
+    """FAIL when the newest event is dated over a day ahead of now (a clock set too far
     ahead; the log is append-only, so such an event is cancelled with `keepfold void`)."""
     from datetime import UTC, datetime, timedelta
 
@@ -262,6 +263,7 @@ def app_hint() -> str:
 
 
 def check_search_model() -> tuple[str, str, str, str]:
+    """WARN while the search model is not downloaded (recall then uses keywords only)."""
     from keepfold import semantic
 
     d = semantic.models_dir()
@@ -296,6 +298,7 @@ def check_on_path() -> tuple[str, str, str, str]:
 
 
 def check_local_model() -> tuple[str, str, str, str]:
+    """The local model: off, or whether a runner answers with the configured model."""
     from keepfold import localllm
     from keepfold.taint import config
 
@@ -317,7 +320,7 @@ def check_local_model() -> tuple[str, str, str, str]:
 
 
 def check_gpu() -> tuple[str, str, str, str]:
-    """R64 T1/R68: the NVIDIA GPU and the optional GPU pack, a state; WARN only when the pack is
+    """The NVIDIA GPU and the optional GPU pack, a state; WARN only when the pack is
     installed but cannot run (driver below 580, no nvidia-smi, or the last run fell back)."""
     from keepfold.gpu import detect
 

@@ -31,7 +31,7 @@ __all__ = (
 
 
 def check_ai_apps() -> tuple[str, str, str, str]:
-    """N9: WARN when no AI app the app's Connect section lists has a `keepfold` entry."""
+    """WARN when no AI app the app's Connect section lists has a `keepfold` entry."""
     name = "AI app connected"
     on = [t.label for t in ai_apps.targets() if t.connected()]
     if on:
@@ -47,7 +47,7 @@ def check_ai_apps() -> tuple[str, str, str, str]:
 
 
 def check_old_connections() -> tuple[str, str, str, str]:
-    """R4: WARN while an AI app still holds an entry under the old name Cortex (an MCP entry,
+    """WARN while an AI app still holds an entry under the old name Cortex (an MCP entry,
     a hook, a rules block, the cortex@cortex plugin): targets.migrate_old_entries, dry run."""
     name = "Old Cortex connections"
     try:
@@ -130,88 +130,97 @@ def _when(t: float | None) -> str:
     return f"last call {datetime.fromtimestamp(t):%Y-%m-%d %H:%M}" if t else "no call recorded yet"
 
 
+def _latest_call(seen: dict[str, float], chat: bool) -> float | None:
+    """The newest call of a Claude client: the Chat tab names itself claude-ai, Code
+    claude-code (`seen`: lower-cased client name -> time)."""
+    times = [t for k, t in seen.items() if "claude" in k and ("claude-code" in k) != chat]
+    return max(times, default=None)
+
+
+def _desktop_row(paths: list[Path], have: list[str], t: float | None) -> tuple[str, str, str, str]:
+    """The Claude Desktop (Chat) row: `paths` its config files, `have` those holding Keepfold,
+    `t` the time of its last call."""
+    name = "Claude Desktop (Chat)"
+    if not paths:
+        return "PASS", name, "not installed", ""
+    if not have:
+        return (
+            "WARN",
+            name,
+            f"Keepfold is not in {paths[0]}, so its chats are not logged",
+            "Tick Claude Desktop under Connect in the Keepfold app (or run "
+            "`keepfold setup`), then quit Claude Desktop from the tray and open it "
+            "again.",
+        )
+    return (
+        "PASS" if t else "WARN",
+        name,
+        f"Keepfold in {'; '.join(have)}; {_when(t)}",
+        ""
+        if t
+        else "Quit Claude Desktop from the tray, open it again and start "
+        "a new chat; if no call shows up, see docs/INSTALL.md (Troubleshooting).",
+    )
+
+
+def _code_route(plugin: bool, entry: bool, in_desktop_config: bool) -> str:
+    """How Keepfold reaches Claude Code ("" when it does not)."""
+    if plugin:
+        return "plugin"
+    if entry:
+        return "~/.claude.json"
+    return "the desktop config only (its Code tab)" if in_desktop_config else ""
+
+
+def _code_fix(plugin: bool, hook: bool) -> str:
+    """What to do when Claude Code is not fully connected."""
+    if plugin and hook:
+        return (
+            "Restart Claude Code and start a new chat; if no call shows up, see "
+            "docs/INSTALL.md (Troubleshooting)."
+        )
+    return (
+        "Tick Claude Code under Connect in the Keepfold app: it installs the Keepfold "
+        "plugin, which brings the server and the prime hook. Its chats are saved "
+        "from their transcripts either way."
+    )
+
+
+def _code_row(
+    settings: Path, in_desktop_config: bool, t: float | None
+) -> tuple[str, str, str, str]:
+    """The Claude Code row: how Keepfold reaches it, the prime hook and the last call."""
+    name = "Claude Code"
+    if not ai_apps.ClaudeCode().detect():  # the app's test: `claude` on PATH counts too
+        return "PASS", name, "not installed", ""
+    plugin = plugin_enabled(settings)
+    entry = _has_keepfold(Path.home() / ".claude.json")
+    hook = plugin or "prime-hook" in json.dumps(_read_json(settings).get("hooks") or {})
+    how = _code_route(plugin, entry, in_desktop_config)
+    detail = (
+        f"Keepfold from {how}" if how else "Keepfold not configured"
+    ) + f"; prime hook {'installed' if hook else 'missing'}; {_when(t)}"
+    if bool(how) and hook and t:
+        return "PASS", name, detail, ""
+    return "WARN", name, detail, _code_fix(plugin, hook)
+
+
 def check_clients(
     root: Path, settings: Path | None = None, desktop_configs: list[Path] | None = None
 ) -> list[tuple[str, str, str, str]]:
     """Per Claude client: Keepfold configured, the Claude Code prime hook, and its last call."""
-    calls = last_calls(root)
-    seen = {k.casefold(): t for k, t in calls.items()}
-
-    def last(chat: bool) -> float | None:  # the Chat tab names itself claude-ai; Code claude-code
-        ts = [t for k, t in seen.items() if "claude" in k and ("claude-code" in k) != chat]
-        return max(ts, default=None)
-
-    rows = []
+    seen = {k.casefold(): t for k, t in last_calls(root).items()}
     paths = claude_desktop_config_paths() if desktop_configs is None else desktop_configs
     have = [str(p) for p in paths if _has_keepfold(p)]
-    name, t = "Claude Desktop (Chat)", last(True)
-    if not paths:
-        rows.append(("PASS", name, "not installed", ""))
-    elif not have:
-        rows.append(
-            (
-                "WARN",
-                name,
-                f"Keepfold is not in {paths[0]}, so its chats are not logged",
-                "Tick Claude Desktop under Connect in the Keepfold app (or run "
-                "`keepfold setup`), then quit Claude Desktop from the tray and open it "
-                "again.",
-            )
-        )
-    else:
-        rows.append(
-            (
-                "PASS" if t else "WARN",
-                name,
-                f"Keepfold in {'; '.join(have)}; {_when(t)}",
-                ""
-                if t
-                else "Quit Claude Desktop from the tray, open it again and start "
-                "a new chat; if no call shows up, see docs/INSTALL.md (Troubleshooting).",
-            )
-        )
-    home = Path.home()
-    settings = settings or home / ".claude" / "settings.json"
-    plugin = plugin_enabled(settings)
-    entry = _has_keepfold(home / ".claude.json")
-    hook = plugin or "prime-hook" in json.dumps(_read_json(settings).get("hooks") or {})
-    name, t = "Claude Code", last(False)
-    if not ai_apps.ClaudeCode().detect():  # the app's test: `claude` on PATH counts too
-        rows.append(("PASS", name, "not installed", ""))
-        return rows
-    how = (
-        "plugin"
-        if plugin
-        else "~/.claude.json"
-        if entry
-        else "the desktop config only (its Code tab)"
-        if have
-        else ""
-    )
-    detail = (
-        f"Keepfold from {how}" if how else "Keepfold not configured"
-    ) + f"; prime hook {'installed' if hook else 'missing'}; {_when(t)}"
-    ok = bool(how) and hook and t
-    rows.append(
-        (
-            "PASS" if ok else "WARN",
-            name,
-            detail,
-            ""
-            if ok
-            else "Tick Claude Code under Connect in the Keepfold app: it installs the Keepfold "
-            "plugin, which brings the server and the prime hook. Its chats are saved "
-            "from their transcripts either way."
-            if not (plugin and hook)
-            else "Restart Claude Code and start a new chat; if no call shows up, see "
-            "docs/INSTALL.md (Troubleshooting).",
-        )
-    )
-    return rows
+    settings = settings or Path.home() / ".claude" / "settings.json"
+    return [
+        _desktop_row(paths, have, _latest_call(seen, chat=True)),
+        _code_row(settings, bool(have), _latest_call(seen, chat=False)),
+    ]
 
 
 def check_hidden_errors() -> tuple[str, str, str, str]:
-    """G04: WARN when a hook or the MCP server crashed in the last 7 days (crashlog: type and
+    """WARN when a hook or the MCP server crashed in the last 7 days (crashlog: type and
     place only, never a message)."""
     name, rows = "Hidden process errors", crashlog.recent()
     if not rows:
@@ -251,7 +260,7 @@ def check_duplicate_servers(
 
 
 def check_moved(root: Path | None) -> list[tuple[str, str, str, str]]:
-    """R3: "Moved from Cortex" (keepfold.migrate.status: done, nothing to move, not moved yet,
+    """The "Moved from Cortex" row (keepfold.migrate.status: done, nothing to move, not moved yet,
     both folders), and a WARN while a CORTEX_* variable is set (Keepfold reads only KEEPFOLD_*)."""
     from keepfold import migrate
 

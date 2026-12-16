@@ -31,7 +31,7 @@ __all__ = (
 
 
 def check_kill(root: Path) -> tuple[str, str, str, str]:
-    """v5 PHASE4 V5: show the kill switch state (a state, not a fault)."""
+    """Show the kill switch state (a state, not a fault)."""
     on = share.killed(Vault(root))
     return (
         "PASS",
@@ -42,7 +42,7 @@ def check_kill(root: Path) -> tuple[str, str, str, str]:
 
 
 def check_key_store() -> tuple[str, str, str, str]:
-    """R74: which store holds the redaction keys (a state, not a fault: the file is what a
+    """Which store holds the redaction keys (a state, not a fault: the file is what a
     headless server uses). It asks the store nothing, so no keychain prompt opens."""
     from keepfold import credstore, tombstone
 
@@ -105,7 +105,7 @@ def check_sync_copies(root: Path) -> tuple[str, str, str, str]:
     shown, private = sync_copies.find_visible(vault)
     if not shown and not private:
         return "PASS", name, "none", ""
-    try:  # G15: how many `keepfold sync resolve` settles by itself; a count never fails doctor
+    try:  # how many `keepfold sync resolve` settles by itself; a count never fails doctor
         auto = sum(p["action"] in ("same", "merge") for p in sync_resolve.plan(vault, shown))
     except Exception:  # noqa: BLE001
         auto = 0
@@ -156,6 +156,7 @@ def check_damaged_stores(root: Path) -> list[tuple[str, str, str, str]]:
 
 
 def check_id_clashes(root: Path) -> tuple[str, str, str, str]:
+    """WARN when two notes of different kinds share an id (the index keeps one per id)."""
     name = "Note ids unique across kinds"
     seen: dict[str, list[str]] = {}
     for kind in Vault.KIND_DIRS:
@@ -172,7 +173,7 @@ def check_id_clashes(root: Path) -> tuple[str, str, str, str]:
     return "PASS", name, f"{len(seen)} ids", ""
 
 
-# RR-38: the import header (`Source: <label> · Date:`) or a chat page's Timeline line
+# the import header (`Source: <label> · Date:`) or a chat page's Timeline line
 _IMPORT_HEAD = re.compile(
     r"^(?:Timeline: [^\n]*?)?Source: ([^·\n]+?) · Date: [^\n]*$", re.MULTILINE
 )
@@ -185,7 +186,7 @@ def _quartiles(xs: list[int]) -> list[int]:
 
 
 def check_import_shapes(root: Path) -> list[tuple[str, str, str, str]]:
-    """RR-38: per import source, its pages' length quartiles (characters below the header
+    """Per import source, its pages' length quartiles (characters below the header
     line) and the share of pages that are mostly links (sources.link_lines over 60% of the
     lines, the quality gate's rule) or numbers only (under 10% letters and at least 30% digits
     of their non-space characters). Numbers only: no page text, and a label Keepfold's importers
@@ -241,7 +242,7 @@ def check_import_shapes(root: Path) -> list[tuple[str, str, str, str]]:
 
 
 def check_claims(root: Path) -> tuple[str, str, str, str]:
-    """Live claims per authorship tier (v5 F3); a preview, so doctor records no baseline."""
+    """Live claims per authorship tier; a preview, so doctor records no baseline."""
     v = Vault(root)
     rows = claims.tiers(v, EventLog(v).iter_events())
     return (
@@ -253,6 +254,7 @@ def check_claims(root: Path) -> tuple[str, str, str, str]:
 
 
 def check_contract_size(root: Path) -> tuple[str, str, str, str]:
+    """WARN when the teaching contract is longer than `keepfold_start` serves."""
     name = "Teaching contract size"
     p = Path(root) / "me" / "teaching-contract.md"
     n = len(p.read_bytes().decode("utf-8")) if p.is_file() else 0  # whole file, before scoping

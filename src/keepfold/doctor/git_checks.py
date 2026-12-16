@@ -39,19 +39,21 @@ def _remote_warn(name: str, remotes: list[str], off: bool) -> tuple[str, str, st
     )
 
 
-def check_git(root: Path) -> tuple[str, str, str, str]:
-    name = "Vault git: no remote, push blocked"
-    root = Path(root).resolve()
-    if not git_choice()[0]:
-        if _old_repo(root) and (remotes := _git(root, "remote").stdout.split()):
-            return _remote_warn(name, remotes, off=True)
-        return (
-            "PASS",
-            name,
-            "git is off in your settings (your choice): Keepfold keeps no "
-            "history of the vault and `keepfold undo` is off",
-            "",
-        )
+def _git_off_row(name: str, root: Path) -> tuple[str, str, str, str]:
+    """The row while git is off in the settings: remotes of an old repo still matter."""
+    if _old_repo(root) and (remotes := _git(root, "remote").stdout.split()):
+        return _remote_warn(name, remotes, off=True)
+    return (
+        "PASS",
+        name,
+        "git is off in your settings (your choice): Keepfold keeps no "
+        "history of the vault and `keepfold undo` is off",
+        "",
+    )
+
+
+def _repo_problem(name: str, root: Path) -> tuple[str, str, str, str] | None:
+    """The row for a missing git, repo or pre-push hook, else None."""
     if not (root / ".git").is_dir() and git_exe() is None:
         return (
             "WARN",
@@ -66,19 +68,27 @@ def check_git(root: Path) -> tuple[str, str, str, str]:
         return "FAIL", name, "the vault has no git repo", "Run `keepfold init <vault>`."
     if not (root / ".git" / "hooks" / "pre-push").is_file():
         return "FAIL", name, "no pre-push hook", "Run `keepfold init <vault>` to add it."
+    return None
+
+
+def check_git(root: Path) -> tuple[str, str, str, str]:
+    """PASS when the vault's git has no remote and a pre-push hook; else the problem found."""
+    name = "Vault git: no remote, push blocked"
+    root = Path(root).resolve()
+    if not git_choice()[0]:
+        return _git_off_row(name, root)
+    if problem := _repo_problem(name, root):
+        return problem
     remotes = _git(root, "remote").stdout.split()
     if remotes:
         return _remote_warn(name, remotes, off=False)
     return "PASS", name, "no remote; pre-push hook present", ""
 
 
-def check_private_browse_git(root: Path) -> tuple[str, str, str, str]:
-    """v7 C3: private browse pages must not be in the vault's git. Keepfold untracks them on the
-    next browse import, but never rewrites history; this says how."""
+def _no_private_check_row(name: str, root: Path) -> tuple[str, str, str, str] | None:
+    """The row when there is nothing to look for in git (off, kept by choice, no repo)."""
     from keepfold.browse import forget
 
-    name = "Private browsing out of git"
-    root = Path(root)
     git_on, kept = git_choice()
     if not git_on:
         if _old_repo(root) and (n := forget.private_in_history(root)):
@@ -88,6 +98,11 @@ def check_private_browse_git(root: Path) -> tuple[str, str, str, str]:
         return "PASS", name, "private browsing pages are kept in git by your choice", ""
     if not (root / ".git").exists():
         return "PASS", name, "no repo (see Vault git)", ""
+    return None
+
+
+def _private_tracking_row(name: str, root: Path) -> tuple[str, str, str, str] | None:
+    """The row when private browse pages are tracked, or the folder is not ignored, else None."""
     if _git(root, "ls-files", "--", PRIVATE_BROWSE_DIR).stdout.strip():
         return (
             "WARN",
@@ -96,28 +111,41 @@ def check_private_browse_git(root: Path) -> tuple[str, str, str, str]:
             "Run `keepfold browse import` once (it untracks the folder), or run "
             "`git rm -r --cached browse/private` in the vault and commit.",
         )
-    if _git(root, "check-ignore", "-q", PRIVATE_BROWSE_DIR + "/x.md").returncode:
-        if not (root / PRIVATE_BROWSE_DIR).exists():  # an older vault, nothing private yet
-            return (
-                "PASS",
-                name,
-                "no private pages yet; the .gitignore line is added before the first one",
-                "",
-            )
+    if not _git(root, "check-ignore", "-q", PRIVATE_BROWSE_DIR + "/x.md").returncode:
+        return None
+    if not (root / PRIVATE_BROWSE_DIR).exists():  # an older vault, nothing private yet
         return (
-            "WARN",
+            "PASS",
             name,
-            "browse/private/ is not in the vault's .gitignore",
-            f"Run `keepfold init {root}` or `keepfold browse import`; either adds the line.",
+            "no private pages yet; the .gitignore line is added before the first one",
+            "",
         )
-    n = forget.private_in_history(root)
-    if n:
+    return (
+        "WARN",
+        name,
+        "browse/private/ is not in the vault's .gitignore",
+        f"Run `keepfold init {root}` or `keepfold browse import`; either adds the line.",
+    )
+
+
+def check_private_browse_git(root: Path) -> tuple[str, str, str, str]:
+    """Private browse pages must not be in the vault's git. Keepfold untracks them on the
+    next browse import, but never rewrites history; this says how."""
+    from keepfold.browse import forget
+
+    name = "Private browsing out of git"
+    root = Path(root)
+    if row := _no_private_check_row(name, root):
+        return row
+    if row := _private_tracking_row(name, root):
+        return row
+    if n := forget.private_in_history(root):
         return _history_warn(name, n)
     return "PASS", name, "browse/private/ is ignored and in no commit", ""
 
 
 def check_chat_archive_git(root: Path) -> tuple[str, str, str, str]:
-    """v9 C5: imported chat pages sit in archive/chats/, which the vault's .gitignore keeps out
+    """Imported chat pages sit in archive/chats/, which the vault's .gitignore keeps out
     of git."""
     name = "Chat archive out of git"
     root = Path(root)
@@ -141,7 +169,7 @@ def check_chat_archive_git(root: Path) -> tuple[str, str, str, str]:
 
 
 def check_browse_legacy(root: Path) -> tuple[str, str, str, str]:
-    """F3: the browse files from before the store (`browse.legacy`), not read in yet."""
+    """The browse files from before the store (`browse.legacy`), not read in yet."""
     from keepfold.browse import legacy
 
     name = "Old browse files"
@@ -173,7 +201,7 @@ def _history_warn(name: str, n: int) -> tuple[str, str, str, str]:
 
 
 def check_git_identity(root: Path) -> tuple[str, str, str, str]:
-    """N11: with no git identity every session commit fails silently, so `keepfold undo` has
+    """With no git identity every session commit fails silently, so `keepfold undo` has
     nothing to revert."""
     name = "Vault git identity"
     if not git_choice()[0]:

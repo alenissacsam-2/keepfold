@@ -32,7 +32,7 @@ __all__ = (
 )
 
 
-# ---- D6 fix 4: a vault folder only its owner opens ----------------------------------------------
+# ---- a vault folder only its owner opens -----------------------------------------------------
 
 ACL_NAME = "Vault folder permissions"
 ACL_FIX = "Run `keepfold doctor --fix-permissions`"
@@ -135,6 +135,22 @@ def _owner_only(sddl: str, me: str | None) -> bool:
     return "P" in flags and bool(allowed & _as_me(me)) and not _others(sddl, me)
 
 
+def _windows_refusal(root: Path, me: str | None) -> str | None:
+    """Why a Windows folder's permissions stay as they are (a network drive, another drive than
+    the home folder's, no NTFS, a folder this account does not own), else None."""
+    vol, home = _volume(root), _volume(Path.home())
+    if str(root).startswith("\\\\") or vol is None or vol[1] == 4:  # DRIVE_REMOTE
+        return "it is on a network drive"
+    if home is None or vol[0].casefold() != home[0].casefold():
+        return "it is on another drive than your home folder"
+    if vol[2] != "NTFS":
+        return f"its drive uses {vol[2] or 'a file system'} without NTFS permissions"
+    owner = re.match(r"O:([A-Z]{2}|S-[\d-]+)", _sddl(root))
+    if not me or not owner or owner.group(1) not in (*_as_me(me), "BA", _ADMINS):
+        return "your Windows account does not own it"
+    return None
+
+
 def _acl_plan(root: Path) -> tuple[str | None, str | None]:
     """(why the folder's permissions stay as they are, else None; this account's Windows SID).
     Owner-only permissions could lock the owner out of a synced folder, a network drive, a
@@ -148,21 +164,11 @@ def _acl_plan(root: Path) -> tuple[str | None, str | None]:
     if sys.platform != "win32":
         return (None if root.stat().st_uid == os.getuid() else "another account owns it"), None
     me = _my_sid()
-    vol, home = _volume(root), _volume(Path.home())
-    if str(root).startswith("\\\\") or vol is None or vol[1] == 4:  # DRIVE_REMOTE
-        return "it is on a network drive", me
-    if home is None or vol[0].casefold() != home[0].casefold():
-        return "it is on another drive than your home folder", me
-    if vol[2] != "NTFS":
-        return f"its drive uses {vol[2] or 'a file system'} without NTFS permissions", me
-    owner = re.match(r"O:([A-Z]{2}|S-[\d-]+)", _sddl(root))
-    if not me or not owner or owner.group(1) not in (*_as_me(me), "BA", _ADMINS):
-        return "your Windows account does not own it", me
-    return None, me
+    return _windows_refusal(root, me), me
 
 
 def lock_down(root: Path) -> str | None:
-    """Owner-only permissions for the vault folder `root` (D6 fix 4): on Windows only you,
+    """Owner-only permissions for the vault folder `root`: on Windows only you,
     SYSTEM and Administrators (icacls, inheritance off), elsewhere mode 0o700. None when done,
     else a warning saying why the permissions stayed as they were (`_acl_plan`)."""
     root = Path(root).resolve()
@@ -222,7 +228,7 @@ def check_vault_acl(root: Path) -> tuple[str, str, str, str]:
 
 
 def check_home_acl() -> tuple[str, str, str, str]:
-    """G22: WARN when `~/.keepfold` (config, logs, chat copies, backups) is open to other accounts
+    """WARN when `~/.keepfold` (config, logs, chat copies, backups) is open to other accounts
     on POSIX. On Windows the profile folder's ACL is already private to you, so it is a PASS."""
     name, home = "Keepfold home folder permissions", Path.home() / ".keepfold"
     if not home.exists():
