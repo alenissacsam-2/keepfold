@@ -1,4 +1,4 @@
-"""Vault backup copies (D7 §6): one zip of the whole vault, .git included, and the durable
+"""Vault backup copies: one zip of the whole vault, .git included, and the durable
 browse stores in .keepfold/browse (sites.json, state.json, browse.legacy's *.migrated backups,
 inbox-archive/, any not-yet-imported inbox-*.jsonl the capture extension left before 0.3.2,
 filtered like the archive), which hold browsing the browsers have already forgotten. The SQLite
@@ -19,7 +19,7 @@ Zips go to `folder(root)`: ~/.keepfold/backups/<vault_id>, or `backup.folder` in
 (never inside the vault, which may be synced and which forget sweeps), named
 keepfold-<time>-<reason>.zip; the newest KEEP[reason] zips of each reason are kept.
 
-R37 T3: once `keepfold backup setup` has run (`backup.recovery` in config.yaml), every backup is a
+Once `keepfold backup setup` has run (`backup.recovery` in config.yaml), every backup is a
 sealed age v1 file, keepfold-<time>-<reason>.zip.age (keepfold.seal, keepfold.backupkeys): the
 zip streams straight into the encrypted file, so no plain zip ever touches the disk. Portable by
 default (the recovery key plus a passphrase stanza open it anywhere); `backup.shreddable: true`
@@ -36,7 +36,7 @@ store in .keepfold/browse (its visits mix private browsing in), the chat import'
 (.keepfold/chat-import.sqlite: the raw turns of private chats too), and .git, whose history
 holds every private page.
 
-G14: a backup also carries, as one small file (`.keepfold-extra/keepfold-settings.yaml`, sealed with
+A backup also carries, as one small file (`.keepfold-extra/keepfold-settings.yaml`, sealed with
 the rest), an allow-listed subset of config.yaml (`SETTINGS_KEYS`; `settings()` drops by key name
 anything that looks like a key, token, secret, password or address, and never packs the vault
 path or `backup.recovery`), and, only with `with_chats=True` (`keepfold backup --with-chats`), the
@@ -61,7 +61,9 @@ import time
 import zipfile
 from collections.abc import Callable
 from contextlib import ExitStack, closing, nullcontext
+from dataclasses import dataclass
 from datetime import date, datetime
+from functools import partial
 from pathlib import Path
 
 from keepfold import atomic, quarantine, seal, seams, taint, vault_format
@@ -69,13 +71,13 @@ from keepfold import backupkeys as bk
 from keepfold.seal import SealedReader, SealedWriter, Stanza, X25519Identity, X25519Recipient
 from keepfold.vault import PRIVATE_BROWSE_DIR, Vault, VaultError, check_day, sqlite_ro_uri
 
-# the newest zips kept per reason (D7 §6); manual's 10 is the owner's choice (verdict Q11 a)
+# the newest zips kept per reason; manual's 10 is the owner's choice
 KEEP = {
     "manual": 10,
     "update": 3,
     "migrate": 3,  # migrate: keepfold.migrations, before a run
     "auto": 4,
-}  # auto: the app's weekly backup (G12), only once backups are encrypted
+}  # auto: the app's weekly backup, only once backups are encrypted
 SEALED_DIR = ".keepfold-sealed"  # a sealed zip's own folder: never unpacked into a vault
 KEYS_MEMBER = f"{SEALED_DIR}/redaction-keys"
 MAX_KEYS = 1 << 20  # a restore reads at most this many bytes of redaction keys (32 bytes each)
@@ -90,7 +92,7 @@ DBS = (
     CHAT_STATE,
     ".keepfold/night.sqlite",
 )
-EXTRA_DIR = ".keepfold-extra"  # G14: a backup's own extras; restore never unpacks them as files
+EXTRA_DIR = ".keepfold-extra"  # a backup's own extras; restore never unpacks them as files
 SETTINGS_MEMBER = f"{EXTRA_DIR}/keepfold-settings.yaml"
 CHATS_PREFIX = f"{EXTRA_DIR}/chats/"
 CHAT_DIR = ".keepfold/browse/chat"  # chat.DIR (not imported: chat loads the search stack)
@@ -159,14 +161,22 @@ def _refuse(msg: str) -> VaultError:
     return VaultError("invalid_argument", msg)
 
 
+def _backup_cfg() -> dict:
+    """The `backup:` section of config.yaml; {} when it is missing or not a mapping."""
+    cfg = taint.config().get("backup")
+    return cfg if isinstance(cfg, dict) else {}
+
+
+def _vault_id(root: Path) -> object:
+    """The vault_id in the format stamp of `root` (None while the vault has no stamp)."""
+    return vault_format.state(root).stamp.get("vault_id")
+
+
 def base(root: Path | None = None) -> Path:
     """The folder that holds every vault's backup folder: `backup.folder` in config.yaml, else
     ~/.keepfold/backups. It also holds `recovery-identity.age` (the passphrase-sealed recovery
     key, made by `keepfold backup setup`). VaultError when it is inside the vault `root`."""
-    from keepfold import taint
-
-    cfg = taint.config().get("backup")
-    f = cfg.get("folder") if isinstance(cfg, dict) else None
+    f = _backup_cfg().get("folder")
     where = (
         Path(f).expanduser()
         if isinstance(f, str) and f.strip()
@@ -186,7 +196,7 @@ def folder(root: Path) -> Path:
     the vault."""
     root = Path(root).resolve()
     where = base(root)
-    vid = vault_format.state(root).stamp.get("vault_id")
+    vid = _vault_id(root)
     return where / vid if isinstance(vid, str) and ID_RE.fullmatch(vid) else where
 
 
@@ -208,10 +218,7 @@ def last(root: Path) -> Path | None:
 
 def encrypted() -> bool:
     """`keepfold backup setup` has run (`backup.recovery` in config.yaml)."""
-    from keepfold import taint
-
-    cfg = taint.config().get("backup")
-    return bool(isinstance(cfg, dict) and cfg.get("recovery"))
+    return bool(_backup_cfg().get("recovery"))
 
 
 def age_days(root: Path, now: float | None = None) -> int | None:
@@ -225,7 +232,7 @@ def age_days(root: Path, now: float | None = None) -> int | None:
 
 
 def due(root: Path, now: float | None = None) -> bool:
-    """G12: backups are encrypted and the newest zip of any reason is 7+ days old, or none exists.
+    """Backups are encrypted and the newest zip of any reason is 7+ days old, or none exists.
     Never true for plain backups: an automatic plain zip would hold private browsing unasked."""
     if not encrypted():
         return False
@@ -309,7 +316,7 @@ def _sealing(root: Path, dest_dir: Path) -> tuple[X25519Recipient, bytes] | None
     whether backups are set up) and a missing recovery-identity.age (`backup_key_missing`) both
     stop the backup. A recovery key in the credential store counts as set up even when
     config.yaml lost `backup.recovery`."""
-    from keepfold import credstore, taint
+    from keepfold import credstore
 
     if taint.config_error():
         raise VaultError(
@@ -319,8 +326,7 @@ def _sealing(root: Path, dest_dir: Path) -> tuple[X25519Recipient, bytes] | None
             "backup was made (a plain one would be unprotected). Fix the file "
             "(`keepfold doctor` says where), then back up again.",
         )
-    cfg = taint.config().get("backup")
-    pub = cfg.get("recovery") if isinstance(cfg, dict) else None
+    pub = _backup_cfg().get("recovery")
     stored = credstore.get(bk.CRED_NAME)
     if isinstance(pub, str) and pub.strip():
         rec = X25519Recipient.parse(pub.strip())
@@ -355,10 +361,7 @@ def _sealing(root: Path, dest_dir: Path) -> tuple[X25519Recipient, bytes] | None
 
 
 def _shreddable() -> bool:
-    from keepfold import taint
-
-    cfg = taint.config().get("backup")
-    return isinstance(cfg, dict) and cfg.get("shreddable") is True
+    return _backup_cfg().get("shreddable") is True
 
 
 def _lock(v: Vault, root: Path):
@@ -507,43 +510,39 @@ def _chat_members(infos) -> list[zipfile.ZipInfo]:
     ]
 
 
-def backup(
-    root: Path,
-    dest_dir: Path | None = None,
-    private: bool = True,
-    reason: str = "manual",
-    *,
-    with_chats: bool = False,
-) -> Path:
-    """Zip `root` into dest_dir (default `folder(root)`); returns the backup's path: a zip, or,
-    once `keepfold backup setup` has run, a sealed `.zip.age` (module docstring). An unstamped
-    vault is stamped first (its vault_id names the folder). Refused when dest_dir is inside the
-    vault or has less free space than twice the vault's size. `private` False leaves out the
-    private pages and stores (module docstring). `with_chats` adds the local chat history
-    (refused with `private=False`: it is private browsing's neighbour and a shared copy must not
-    carry it)."""
-    from keepfold import tombstone
+@dataclass
+class _Plan:
+    """What one backup puts in its zip and what it leaves out."""
 
-    root = Path(root).resolve()
-    seams.check(root, "read")
-    if with_chats and not private:
-        raise _refuse("--with-chats cannot go with --no-private: chat history is private data.")
-    keep = KEEP[reason]
-    v = Vault(root)
-    if not (root / vault_format.STAMP).exists() and vault_format.writable(root):  # not in safe mode
-        vault_format.write_stamp(v)
-    _mirror(v)  # R17b: this device's record of the forgets, for a restore after the vault is lost
-    dest_dir = Path(dest_dir).resolve() if dest_dir else folder(root)
-    if dest_dir.is_relative_to(root):
-        raise _refuse(f"{dest_dir} is inside the vault; back up to a folder outside it.")
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    sealing = _sealing(root, dest_dir)
-    ext = ".zip.age" if sealing else ".zip"
-    dest = dest_dir / f"keepfold-{datetime.now():%Y%m%d-%H%M%S}-{reason}{ext}"
-    tmp = dest.with_name(dest.name + ".tmp")  # a sealed file's own temp has this name too
+    root: Path
+    private: bool
+    with_chats: bool
+    dest: Path
+    skip_dirs: set[Path]
+    skip_files: set[Path]
+    files: list[Path]
+    dbs: list[Path]
+
+    @property
+    def git(self) -> Path:
+        return self.root / ".git"
+
+    @property
+    def gitignore(self) -> Path:
+        return self.root / ".gitignore"
+
+    def git_files(self):
+        return _git_files(self.git, self.skip_dirs, self.skip_files)
+
+
+def _exclusions(
+    root: Path, private: bool, dest: Path, tmp: Path
+) -> tuple[set[Path], set[Path], list[Path]]:
+    """(folders, files, SQLite stores) of `root` that a backup handles apart from the plain file
+    walk: what it leaves out (caches, locks, the zip itself, and with `private` False the private
+    data) and the stores that SQLite's own backup copies."""
     browse = root / ".keepfold" / "browse"
-    git, gitignore = root / ".git", root / ".gitignore"
-    kf = root / ".keepfold"
+    git, kf = root / ".git", root / ".keepfold"
     # vectors: f32 search caches; folds: fold checkpoints (question text, rebuilt by a refold)
     skip_dirs = {
         kf / "backups",
@@ -577,89 +576,158 @@ def backup(
         *(() if private else private_files(root)),
         *quarantine.found(root),
     }
+    return skip_dirs, skip_files, dbs
+
+
+def _plan(root: Path, private: bool, with_chats: bool, dest: Path, tmp: Path) -> _Plan:
+    """Decide what the backup of `root` takes (walks the vault once)."""
+    skip_dirs, skip_files, dbs = _exclusions(root, private, dest, tmp)
+    git, gitignore = root / ".git", root / ".gitignore"
     files = list(_walk(root, skip_dirs | {git}, skip_files | {gitignore}))
-    need = 2 * sum(
-        map(
-            _size,
-            [*files, gitignore, *dbs, *(_git_files(git, skip_dirs, skip_files) if private else ())],
-        )
-    )
+    return _Plan(root, private, with_chats, dest, skip_dirs, skip_files, files, dbs)
+
+
+def _check_space(dest_dir: Path, plan: _Plan) -> None:
+    """Refuse when `dest_dir` has less free space than twice the size of what is to be zipped."""
+    sizes = [*plan.files, plan.gitignore, *plan.dbs, *(plan.git_files() if plan.private else ())]
+    need = 2 * sum(map(_size, sizes))
     if (free := shutil.disk_usage(dest_dir).free) < need:
         raise _refuse(
             f"Not enough free space to back up: {dest_dir} has {free >> 20:,} MB free "
             f"and a backup needs twice the vault's size ({need >> 20:,} MB). Free "
             "some space, or set backup.folder to a folder on another drive."
         )
-    lock = _lock(v, root)
 
-    def fill(z: zipfile.ZipFile) -> None:
-        gone = sum(not _add(z, p, root) for p in files)
-        for db in [db for db in dbs if db.is_file()]:
-            fd, name = tempfile.mkstemp(dir=tmp_dir(), prefix=SNAP_PREFIX, suffix=".db")
-            os.close(fd)
-            snap = Path(name)
-            try:
-                with (
-                    closing(sqlite3.connect(sqlite_ro_uri(db), uri=True)) as src,
-                    closing(sqlite3.connect(snap)) as dst,
-                ):
-                    src.backup(dst)
-                z.write(snap, db.relative_to(root).as_posix())
-            finally:
-                snap.unlink(missing_ok=True)
-        with lock:
-            later = [*_git_files(git, skip_dirs, skip_files)] if private else []
-            gone += sum(
-                not _add(z, p, root) for p in ([gitignore] if gitignore.is_file() else []) + later
-            )
-        # a --no-private zip is the one meant to be shared: browse.private_domains and
-        # deny_domains name sites the user keeps private, so it carries no settings
-        if private and (text := _settings_text(taint.config())):
-            z.writestr(SETTINGS_MEMBER, text)
-        if with_chats:
-            for p in sorted((root / CHAT_DIR).glob("*.jsonl")):
-                if CHAT_FILE.fullmatch(p.name):
-                    try:
-                        z.write(p, CHATS_PREFIX + p.name)
-                    except FileNotFoundError:  # deleted since the listing
-                        pass
-        if gone:
-            log.debug("backup %s: skipped %d file(s) that vanished while zipping", dest.name, gone)
 
+def _add_db_snapshot(z: zipfile.ZipFile, db: Path, root: Path) -> None:
+    """Zip a consistent SQLite snapshot of `db` (SQLite's own backup, through a temp file in
+    ~/.keepfold/tmp), never the live file and its WAL."""
+    fd, name = tempfile.mkstemp(dir=tmp_dir(), prefix=SNAP_PREFIX, suffix=".db")
+    os.close(fd)
+    snap = Path(name)
+    try:
+        with (
+            closing(sqlite3.connect(sqlite_ro_uri(db), uri=True)) as src,
+            closing(sqlite3.connect(snap)) as dst,
+        ):
+            src.backup(dst)
+        z.write(snap, db.relative_to(root).as_posix())
+    finally:
+        snap.unlink(missing_ok=True)
+
+
+def _add_chats(z: zipfile.ZipFile, root: Path) -> None:
+    """Zip the local chat history under `.keepfold-extra/chats/`."""
+    for p in sorted((root / CHAT_DIR).glob("*.jsonl")):
+        if not CHAT_FILE.fullmatch(p.name):
+            continue
+        try:
+            z.write(p, CHATS_PREFIX + p.name)
+        except FileNotFoundError:  # deleted since the listing
+            pass
+
+
+def _fill(z: zipfile.ZipFile, *, plan: _Plan, lock) -> None:
+    """Put everything of `plan` into the open zip `z`; `.git` and `.gitignore` go in under `lock`,
+    which commits take too, so a ref never precedes its objects."""
+    root = plan.root
+    gone = sum(not _add(z, p, root) for p in plan.files)
+    for db in [db for db in plan.dbs if db.is_file()]:
+        _add_db_snapshot(z, db, root)
+    with lock:
+        later = [*plan.git_files()] if plan.private else []
+        gitignore = [plan.gitignore] if plan.gitignore.is_file() else []
+        gone += sum(not _add(z, p, root) for p in gitignore + later)
+    # a --no-private zip is the one meant to be shared: browse.private_domains and
+    # deny_domains name sites the user keeps private, so it carries no settings
+    if plan.private and (text := _settings_text(taint.config())):
+        z.writestr(SETTINGS_MEMBER, text)
+    if plan.with_chats:
+        _add_chats(z, root)
+    if gone:
+        log.debug("backup %s: skipped %d file(s) that vanished while zipping", plan.dest.name, gone)
+
+
+def _write_plain(tmp: Path, dest: Path, fill: Callable[[zipfile.ZipFile], None]) -> None:
+    """Write the zip to `tmp` and move it to `dest`."""
+    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+        fill(z)
+    os.replace(tmp, dest)
+
+
+def backup(
+    root: Path,
+    dest_dir: Path | None = None,
+    private: bool = True,
+    reason: str = "manual",
+    *,
+    with_chats: bool = False,
+) -> Path:
+    """Zip `root` into dest_dir (default `folder(root)`); returns the backup's path: a zip, or,
+    once `keepfold backup setup` has run, a sealed `.zip.age` (module docstring). An unstamped
+    vault is stamped first (its vault_id names the folder). Refused when dest_dir is inside the
+    vault or has less free space than twice the vault's size. `private` False leaves out the
+    private pages and stores (module docstring). `with_chats` adds the local chat history
+    (refused with `private=False`: it is private browsing's neighbour and a shared copy must not
+    carry it)."""
+    from keepfold import tombstone
+
+    root = Path(root).resolve()
+    seams.check(root, "read")
+    if with_chats and not private:
+        raise _refuse("--with-chats cannot go with --no-private: chat history is private data.")
+    keep = KEEP[reason]
+    v = Vault(root)
+    if not (root / vault_format.STAMP).exists() and vault_format.writable(root):  # not in safe mode
+        vault_format.write_stamp(v)
+    _mirror(v)  # this device's record of the forgets, for a restore after the vault is lost
+    dest_dir = Path(dest_dir).resolve() if dest_dir else folder(root)
+    if dest_dir.is_relative_to(root):
+        raise _refuse(f"{dest_dir} is inside the vault; back up to a folder outside it.")
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    sealing = _sealing(root, dest_dir)
+    ext = ".zip.age" if sealing else ".zip"
+    dest = dest_dir / f"keepfold-{datetime.now():%Y%m%d-%H%M%S}-{reason}{ext}"
+    tmp = dest.with_name(dest.name + ".tmp")  # a sealed file's own temp has this name too
+    plan = _plan(root, private, with_chats, dest, tmp)
+    _check_space(dest_dir, plan)
+    fill = partial(_fill, plan=plan, lock=_lock(v, root))
     try:
         if sealing is None:
-            with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
-                fill(z)
-            os.replace(tmp, dest)
+            _write_plain(tmp, dest, fill)
         else:
             # a --no-private backup leaves the redaction keys out too: a copy shared as "public"
             # must not carry what unlocks the forget ledger
-            _write_sealed(
-                v, root, dest, dest_dir, sealing, fill, tombstone.export_keys() if private else b""
-            )
+            keys = tombstone.export_keys() if private else b""
+            _write_sealed(v, root, dest, dest_dir, sealing, fill=fill, keys=keys)
     finally:
         tmp.unlink(missing_ok=True)
-    _prune(v, root, dest_dir, reason, keep, sealing)
+    _prune(v, root, dest_dir, reason, keep=keep, sealing=sealing)
     return dest
 
 
-def _prune(v: Vault, root: Path, dest_dir: Path, reason: str, keep: int, sealing) -> None:
+def _prune(v: Vault, root: Path, dest_dir: Path, reason: str, *, keep: int, sealing) -> None:
     """Delete all but the newest `keep` backups of `reason`; the key of a deleted shreddable one
     is shredded too (only a key that opens the file under the keyring: `_authentic`), so a copy of
     it that left the folder dies with it. A failed shred is logged, never fails the backup."""
     old = zips(dest_dir, reason)[:-keep]
-    kids: list[str] = []
     if sealing is not None and any(p.name.endswith(".age") and _kid(p) for p in old):
         try:
             with _lock(v, root):
                 ring = _ring(sealing[0], dest_dir)
                 kids = _authentic(old, ring)[0]
                 if kids:
-                    ring.shred(kids, lambda covers: False, "")
+                    _shred(ring, kids)
         except (OSError, VaultError) as e:
             log.warning("old backups were deleted but their keys were not shredded (%s)", e)
     for p in old:
         p.unlink(missing_ok=True)
+
+
+def _shred(ring: bk.Keyring, kids: list[str]) -> list[str]:
+    """Shred the keys `kids` in `ring`; the ids shredded. No file is ever covered (`covers`) here:
+    every kid named is for a file that is going or has gone."""
+    return ring.shred(kids, lambda covers: False, "")
 
 
 def _authentic(files: list[Path], ring: bk.Keyring) -> tuple[list[str], list[str], list[str]]:
@@ -682,35 +750,46 @@ def _authentic(files: list[Path], ring: bk.Keyring) -> tuple[list[str], list[str
     return list(dict.fromkeys(kids)), gone, skipped
 
 
+def _put_identity(root: Path, dest_dir: Path, sealed: bytes) -> None:
+    """Put a copy of recovery-identity.age beside the backup, so a stick holds all it needs.
+    Refused when another computer's copy is there."""
+    ident = dest_dir / bk.IDENTITY_FILE
+    if not ident.exists() or ident.read_bytes() != sealed:
+        if ident.exists() and not _own_folder(root, dest_dir):
+            raise _escrow_clash(bk.IDENTITY_FILE)
+        atomic.replace(ident, sealed)
+
+
+def _recipients(v: Vault, root: Path, dest_dir: Path, sealing: tuple[X25519Recipient, bytes]):
+    """(the recipients of a new sealed file, its keyring, its key id). Portable (the default):
+    the recovery key and a passphrase stanza, no keyring. Shreddable (`backup.shreddable`): one
+    keyring stanza; the file's key is minted here and exists only in the keyring, whose live and
+    escrow (`dest_dir`) copies are written before the file."""
+    rec, sealed = sealing
+    if not _shreddable():
+        rcp = bk.recipients_for(bk.Mode.PORTABLE, recovery=rec, sealed_identity=sealed)
+        return rcp, None, None
+    vid = _vault_id(root)
+    with _lock(v, root):
+        ring = _ring(rec, dest_dir)
+        kid, key = ring.add([str(vid)] if vid else [])
+    return bk.recipients_for(bk.Mode.SHREDDABLE, keyring_key=(kid, key)), ring, kid
+
+
 def _write_sealed(
     v: Vault,
     root: Path,
     dest: Path,
     dest_dir: Path,
     sealing: tuple[X25519Recipient, bytes],
-    fill,
+    *,
+    fill: Callable[[zipfile.ZipFile], None],
     keys: bytes,
 ) -> None:
-    """Stream the zip into the sealed file `dest`. Portable (the default): the recovery key and a
-    passphrase stanza. Shreddable (`backup.shreddable`): one keyring stanza; the file's key is
-    minted here and exists only in the keyring, whose live and escrow (`dest_dir`) copies are
-    written before the file; a failed backup shreds the key again. A copy of
-    recovery-identity.age goes beside the backup, so a stick holds all it needs."""
-    rec, sealed = sealing
-    ident = dest_dir / bk.IDENTITY_FILE
-    if not ident.exists() or ident.read_bytes() != sealed:
-        if ident.exists() and not _own_folder(root, dest_dir):
-            raise _escrow_clash(bk.IDENTITY_FILE)
-        atomic.replace(ident, sealed)
-    kid = ring = None
-    if _shreddable():
-        vid = vault_format.state(root).stamp.get("vault_id")
-        with _lock(v, root):
-            ring = _ring(rec, dest_dir)
-            kid, key = ring.add([str(vid)] if vid else [])
-        rcp = bk.recipients_for(bk.Mode.SHREDDABLE, keyring_key=(kid, key))
-    else:
-        rcp = bk.recipients_for(bk.Mode.PORTABLE, recovery=rec, sealed_identity=sealed)
+    """Stream the zip into the sealed file `dest` (see `_recipients` for who can open it); a
+    failed backup shreds the key it minted again."""
+    _put_identity(root, dest_dir, sealing[1])
+    rcp, ring, kid = _recipients(v, root, dest_dir, sealing)
     try:
         with SealedWriter(dest, rcp) as w, zipfile.ZipFile(w, "w", zipfile.ZIP_DEFLATED) as z:
             fill(z)
@@ -719,7 +798,7 @@ def _write_sealed(
     except BaseException:
         if ring is not None:
             with _lock(v, root):
-                ring.shred([kid], lambda covers: False, "")
+                _shred(ring, [kid])
         raise
 
 
@@ -787,11 +866,12 @@ def shred_before(root: Path, before: date) -> dict:
             kids, _gone, out["skipped"] = _authentic(cand, ring)
             out["files"] = [p.name for p in cand if p.name not in out["skipped"]]
             if kids:
-                out["shredded"] = ring.shred(kids, lambda covers: False, "")
+                out["shredded"] = _shred(ring, kids)
     return out
 
 
 def same_drive(a: Path, b: Path) -> bool:
+    """Whether the two paths are on one drive (device id)."""
     return Path(a).stat().st_dev == Path(b).stat().st_dev
 
 
@@ -916,6 +996,126 @@ def _open_zip(
         raise seal.damaged() from None
 
 
+def _require_empty(dest: Path) -> None:
+    """Refuse a `dest` that is not a new or empty folder, so nothing is restored over a vault."""
+    if dest.exists() and (not dest.is_dir() or any(dest.iterdir())):
+        raise _refuse(
+            f"{dest} is not an empty folder. Restore only into a new or empty folder, "
+            "so nothing is ever restored over a vault."
+        )
+
+
+def _check_members(z: zipfile.ZipFile, infos: list[zipfile.ZipInfo], sealed: bool) -> list[str]:
+    """Check every member of the zip before anything is unpacked; the member names, folded. A name
+    must be a plain relative one, appear once, and not sit in `.keepfold-sealed/` (a sealed
+    backup's redaction keys, which are read and never unpacked, excepted); those keys must be
+    the size Keepfold writes them."""
+    for i in infos:
+        _check(i)
+    names = [i.filename.rstrip("/").casefold() for i in infos]
+    if len(set(names)) != len(names):
+        raise _refuse("This zip names one file twice, which restore never unpacks.")
+    # names are normalised again here (`_check` already refuses '.', '..' and empty parts)
+    held = [
+        i.filename
+        for i in infos
+        if posixpath.normpath(i.filename).casefold().startswith(SEALED_DIR)
+        and not (sealed and posixpath.normpath(i.filename) == KEYS_MEMBER)
+    ]
+    if held:
+        raise _refuse(
+            f"This backup holds {held[0][:200]!r}, which only Keepfold's own sealed "
+            "backups carry (and restore never unpacks): it looks crafted, so "
+            "nothing was restored."
+        )
+    if sealed and KEYS_MEMBER in names:  # a forged file cannot bloat the key file
+        from keepfold.tombstone import KEY_BYTES
+
+        size = z.getinfo(KEYS_MEMBER).file_size
+        if not 0 < size <= MAX_KEYS or size % KEY_BYTES:
+            raise _refuse(
+                "The redaction keys in this backup are not the size Keepfold "
+                "writes them, so it looks crafted and nothing was restored."
+            )
+    return names
+
+
+def _check_room(infos: list[zipfile.ZipInfo], dest: Path) -> None:
+    """Refuse a zip that unpacks to more than MAX_TOTAL or than the disk under `dest` has free."""
+    total = sum(i.file_size for i in infos)
+    parent = next(p for p in dest.parents if p.exists())
+    if total > MAX_TOTAL or total >= shutil.disk_usage(parent).free:
+        raise _refuse(
+            f"This zip unpacks to {total >> 20:,} MB: more than {parent} has free "
+            f"or than restore unpacks ({MAX_TOTAL >> 30} GB)."
+        )
+
+
+def _unpack_name(i: zipfile.ZipInfo, chats_back: list[zipfile.ZipInfo]) -> str | None:
+    """Where member `i` goes in the restored vault, None for one that is never unpacked: the
+    redaction keys, the settings (the caller's) and chats nobody asked for (`chats_back` are the
+    chat files to put back, named like a chat)."""
+    if i.filename == KEYS_MEMBER:
+        return None
+    name = i.filename
+    if name.casefold().startswith(f"{EXTRA_DIR}/"):
+        return f"{CHAT_DIR}/{name[len(CHATS_PREFIX) :]}" if i in chats_back else None
+    return name
+
+
+def _extract(
+    z: zipfile.ZipFile, infos: list[zipfile.ZipInfo], staging: Path, chats_back: list
+) -> None:
+    """Unpack the members into the folder `staging`, each one a new file inside it."""
+    for i in infos:
+        name = _unpack_name(i, chats_back)
+        if name is None:
+            continue
+        out = staging / name
+        if not out.resolve().is_relative_to(staging.resolve()):  # CON, AUX on Windows
+            raise _refuse(f"{i.filename[:200]!r} in this zip is not a plain file name.")
+        if i.is_dir():
+            out.mkdir(parents=True, exist_ok=True)
+            continue
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with z.open(i) as src, open(out, "xb") as dst:
+            shutil.copyfileobj(src, dst)
+
+
+def _unpack(
+    z: zipfile.ZipFile,
+    infos: list[zipfile.ZipInfo],
+    dest: Path,
+    *,
+    zp: Path,
+    old: dict | None,
+    chats_back: list[zipfile.ZipInfo],
+    has_keys: bool,
+    ledger_from: Path | None,
+    warn: list[str] | None,
+) -> list[str]:
+    """Unpack into a .partial folder beside `dest`, give the vault its new id, import the
+    redaction keys, apply the ledger again (`_relay`), then rename it to `dest`. The ids of the
+    ledger events applied. A failure removes the .partial folder."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix=f"{dest.name}.partial-", dir=dest.parent))
+    try:
+        _extract(z, infos, staging, chats_back)
+        _restamp(staging, zp, old)
+        if has_keys:
+            from keepfold import tombstone
+
+            tombstone.import_keys(z.read(KEYS_MEMBER))  # size checked in `_check_members`
+        applied = _relay(staging, ledger_from, warn, (old or {}).get("vault_id"))
+        if dest.exists():
+            dest.rmdir()
+        os.replace(staging, dest)
+    except BaseException:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
+    return applied
+
+
 def restore(
     zp: Path,
     dest: Path,
@@ -936,96 +1136,39 @@ def restore(
     A sealed zip's `.keepfold-sealed/redaction-keys` member (this device family's forget keys)
     is imported before the ledger is applied and never unpacked; a plain zip, or a sealed one,
     that holds any other `.keepfold-sealed/` member is refused as crafted.
-    R17b: the forget ledger of `ledger_from` (the vault restored beside, which may hold forgets
+    The forget ledger of `ledger_from` (the vault restored beside, which may hold forgets
     newer than the zip) joins the zip's, and the whole ledger is applied again before the
     rename (`_relay`), so nothing forgotten comes back. A key the zip's own ledger names that
     this device lacks does not stop the restore (those forgets were swept before the zip was
     made): a warning is appended to `warn` and logged. A forget newer than the zip, from
     `ledger_from`, under a key this device lacks does stop it (key_missing). Nothing outside
     `dest` and its .partial folder is written but this device's record of the ledger applied,
-    and the redaction keys a sealed backup brought. G14: `.keepfold-extra/` is never unpacked as
+    and the redaction keys a sealed backup brought. `.keepfold-extra/` is never unpacked as
     files. `ask`, when given, is called once, before anything is unpacked, with {"settings": the
     backup's allowed settings or None, "chats": how many chat files it holds}; it returns True to
     put the chats back into `dest/.keepfold/browse/chat`. Applying the settings is the caller's
     (`apply_settings`, after the restore). With no `ask`, neither comes back. Returns `dest`."""
     zp, dest = Path(zp).resolve(), Path(dest).resolve()
-    if dest.exists() and (not dest.is_dir() or any(dest.iterdir())):
-        raise _refuse(
-            f"{dest} is not an empty folder. Restore only into a new or empty folder, "
-            "so nothing is ever restored over a vault."
-        )
+    _require_empty(dest)
     with ExitStack() as stack:
         z, sealed = _open_zip(zp, passphrase, recovery_key, stack)
         infos = z.infolist()
-        for i in infos:
-            _check(i)
-        names = [i.filename.rstrip("/").casefold() for i in infos]
-        if len(set(names)) != len(names):
-            raise _refuse("This zip names one file twice, which restore never unpacks.")
-        # names are normalised again here (`_check` already refuses '.', '..' and empty parts)
-        held = [
-            i.filename
-            for i in infos
-            if posixpath.normpath(i.filename).casefold().startswith(SEALED_DIR)
-            and not (sealed and posixpath.normpath(i.filename) == KEYS_MEMBER)
-        ]
-        if held:
-            raise _refuse(
-                f"This backup holds {held[0][:200]!r}, which only Keepfold's own sealed "
-                "backups carry (and restore never unpacks): it looks crafted, so "
-                "nothing was restored."
-            )
-        if sealed and KEYS_MEMBER in names:  # item 3: a forged file cannot bloat the key file
-            from keepfold.tombstone import KEY_BYTES
-
-            size = z.getinfo(KEYS_MEMBER).file_size
-            if not 0 < size <= MAX_KEYS or size % KEY_BYTES:
-                raise _refuse(
-                    "The redaction keys in this backup are not the size Keepfold "
-                    "writes them, so it looks crafted and nothing was restored."
-                )
+        names = _check_members(z, infos, sealed)
         old = _zip_stamp(z)
         chats = _chat_members(infos)
         take = bool(ask and ask({"settings": _read_settings(z, warn), "chats": len(chats)}))
-        total = sum(i.file_size for i in infos)
-        parent = next(p for p in dest.parents if p.exists())
-        if total > MAX_TOTAL or total >= shutil.disk_usage(parent).free:
-            raise _refuse(
-                f"This zip unpacks to {total >> 20:,} MB: more than {parent} has free "
-                f"or than restore unpacks ({MAX_TOTAL >> 30} GB)."
-            )
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        partial = Path(tempfile.mkdtemp(prefix=f"{dest.name}.partial-", dir=dest.parent))
-        try:
-            for i in infos:
-                if i.filename == KEYS_MEMBER:
-                    continue
-                name = i.filename
-                if name.casefold().startswith(f"{EXTRA_DIR}/"):  # settings: the caller's
-                    if not (take and i in chats):  # chats: only ones named like a chat, if asked
-                        continue
-                    name = f"{CHAT_DIR}/{name[len(CHATS_PREFIX) :]}"
-                out = partial / name
-                if not out.resolve().is_relative_to(partial.resolve()):  # CON, AUX on Windows
-                    raise _refuse(f"{i.filename[:200]!r} in this zip is not a plain file name.")
-                if i.is_dir():
-                    out.mkdir(parents=True, exist_ok=True)
-                    continue
-                out.parent.mkdir(parents=True, exist_ok=True)
-                with z.open(i) as src, open(out, "xb") as dst:
-                    shutil.copyfileobj(src, dst)
-            _restamp(partial, zp, old)
-            if sealed and KEYS_MEMBER in names:
-                from keepfold import tombstone
-
-                tombstone.import_keys(z.read(KEYS_MEMBER))  # size checked above
-            applied = _relay(partial, ledger_from, warn, (old or {}).get("vault_id"))
-            if dest.exists():
-                dest.rmdir()
-            os.replace(partial, dest)
-        except BaseException:
-            shutil.rmtree(partial, ignore_errors=True)
-            raise
+        _check_room(infos, dest)
+        applied = _unpack(
+            z,
+            infos,
+            dest,
+            zp=zp,
+            old=old,
+            chats_back=chats if take else [],
+            has_keys=sealed and KEYS_MEMBER in names,
+            ledger_from=ledger_from,
+            warn=warn,
+        )
     if applied:
         from keepfold import forget
 
@@ -1044,23 +1187,14 @@ def _mirror(v: Vault) -> None:
         log.warning("the forget ledger of %s was not recorded on this device (%s)", v.root, e)
 
 
-def _relay(
-    root: Path, src: Path | None, warn: list[str] | None = None, vault_id: str | None = None
-) -> list[str]:
-    """R17b: the ledger events of the vault at `src`, and those this device recorded for the
-    zip's vault (`vault_id`: the vault may be lost, with nothing at `src`), that the vault
-    unpacked at `root` lacks, copied in as they are (ids and stamps kept, as a merge keeps
-    them; an event with no real `day` is left out), then the whole ledger applied again
-    (`forget.reapply`). Refused, and with it the restore, when an event copied in names a key
-    this device lacks and nobody retired: that forget is newer than the zip and cannot be
-    applied. A key only the zip's own ledger names is a warning (added to `warn`, and logged):
-    its forgets were swept before the zip was made. The ids of the ledger events applied here
-    (those under a key this device holds)."""
-    from keepfold import forget, tombstone
+def _new_ledger_events(
+    v: Vault, src: Path | None, vault_id: str | None, have: set[str]
+) -> tuple[list[dict], dict[Path, list[str]]]:
+    """The ledger events of the vault at `src` and of this device's record for `vault_id` that the
+    vault `v` lacks (ids not in `have`, which gains them): the events, and their JSON lines by the
+    event file each belongs in. An event with no real `day` is left out."""
+    from keepfold import tombstone
 
-    v = Vault(root)
-    zipped = tombstone.ledger(v)
-    have = {e["id"] for e in zipped}
     added: list[dict] = []
     new: dict[Path, list[str]] = {}
     other = (
@@ -1071,13 +1205,22 @@ def _relay(
             check_day("day", e.get("day"))
         except VaultError:  # a path is made of it: only a real day will do
             continue
-        if e["id"] not in have:
-            day = e["day"]
-            have.add(e["id"])
-            added.append(e)
-            p = v.root / "events" / day[:4] / day[5:7] / f"{tombstone.SESSION}.jsonl"
-            new.setdefault(p, []).append(json.dumps(e, ensure_ascii=False, separators=(",", ":")))
-    tomb = tombstone.of([*zipped, *added])
+        if e["id"] in have:
+            continue
+        day = e["day"]
+        have.add(e["id"])
+        added.append(e)
+        p = v.root / "events" / day[:4] / day[5:7] / f"{tombstone.SESSION}.jsonl"
+        new.setdefault(p, []).append(json.dumps(e, ensure_ascii=False, separators=(",", ":")))
+    return added, new
+
+
+def _check_ledger_keys(added: list[dict], tomb, warn: list[str] | None) -> None:
+    """Refuse (key_missing) when an event copied in names a key this device lacks and nobody
+    retired: that forget is newer than the zip and cannot be applied. A key only the zip's own
+    ledger names is a warning (logged, and added to `warn`)."""
+    from keepfold import tombstone
+
     if lacking := sorted(
         tombstone.names(e["payload"] for e in added if isinstance(e.get("payload"), dict))[0]
         & tomb.missing
@@ -1103,6 +1246,10 @@ def _relay(
         log.warning("%s", msg)
         if warn is not None:
             warn.append(msg)
+
+
+def _append_ledger_rows(v: Vault, new: dict[Path, list[str]]) -> None:
+    """Append the JSON lines to their event files, as they are (a merge keeps ids and stamps)."""
     for p, rows in new.items():
         p.parent.mkdir(parents=True, exist_ok=True)
         old = p.read_text("utf-8") if p.is_file() else ""
@@ -1112,6 +1259,29 @@ def _relay(
             + ("\n" if old and not old.endswith("\n") else "")
             + "".join(r + "\n" for r in rows),
         )
+
+
+def _relay(
+    root: Path, src: Path | None, warn: list[str] | None = None, vault_id: str | None = None
+) -> list[str]:
+    """The ledger events of the vault at `src`, and those this device recorded for the
+    zip's vault (`vault_id`: the vault may be lost, with nothing at `src`), that the vault
+    unpacked at `root` lacks, copied in as they are (ids and stamps kept, as a merge keeps
+    them; an event with no real `day` is left out), then the whole ledger applied again
+    (`forget.reapply`). Refused, and with it the restore, when an event copied in names a key
+    this device lacks and nobody retired: that forget is newer than the zip and cannot be
+    applied. A key only the zip's own ledger names is a warning (added to `warn`, and logged):
+    its forgets were swept before the zip was made. The ids of the ledger events applied here
+    (those under a key this device holds)."""
+    from keepfold import forget, tombstone
+
+    v = Vault(root)
+    zipped = tombstone.ledger(v)
+    have = {e["id"] for e in zipped}
+    added, new = _new_ledger_events(v, src, vault_id, have)
+    tomb = tombstone.of([*zipped, *added])
+    _check_ledger_keys(added, tomb, warn)
+    _append_ledger_rows(v, new)
     tombstone._LEDGER.pop(v.root, None)
     if not have:
         return []
@@ -1123,11 +1293,8 @@ def _restamp(root: Path, zp: Path, old: dict | None) -> None:
     """Give the vault unpacked at `root` a new vault_id: its stamp names the old id in
     `restored_from` ({vault_id, zip, at}), and a format event copies the stamp into the log
     (vault_format.write_stamp rebuilds a lost stamp from the newest one)."""
-    import time
-
     from ulid import ULID
 
-    from keepfold import atomic
     from keepfold.events import EventLog
 
     v = Vault(root)
@@ -1186,7 +1353,7 @@ def _unrestamp(data: bytes) -> bytes:
 
 
 def record_verified(ok: bool) -> None:
-    """G13: stamp when a backup was last restored and compared (the doctor's restore test)."""
+    """Stamp when a backup was last restored and compared (the doctor's restore test)."""
     taint.write_config(
         lambda cfg: {
             "backup": {
@@ -1211,6 +1378,45 @@ def newer_line(res: dict) -> str | None:
     )
 
 
+def _compare_restored(res: dict, rel: str, p: Path, live: dict[str, Path], when: float) -> None:
+    """Add one restored file `rel` to the `verify` result `res`: the format event `restore`
+    appended to a log does not count, and a log that only grew is a newer edit."""
+    data = p.read_bytes()
+    is_log = rel.endswith(".jsonl")
+    if is_log:
+        data = _unrestamp(data)
+        res["events"] += data.count(b"\n")
+    if rel not in live:
+        res["extra"].append(rel)
+        return
+    cur = live[rel].read_bytes()
+    if cur == data:
+        return
+    fresh = live[rel].stat().st_mtime > when
+    grew = is_log and cur.startswith(data)  # logs only grow
+    res["newer" if fresh or grew else "changed"].append(rel)
+
+
+def _compare_kept(got: dict[str, Path], live: dict[str, Path], when: float) -> dict:
+    """The `verify` result of comparing the restored files `got` with the live ones: `newer` holds
+    the differences that come from edits made after the backup's time `when`."""
+    res: dict = {
+        "when": when,
+        "missing": [],
+        "extra": [],
+        "changed": [],
+        "newer": [],
+        "pages": sum(k.endswith(".md") for k in got),
+        "events": 0,
+    }
+    for rel, p in got.items():
+        _compare_restored(res, rel, p, live, when)
+    for rel, p in live.items():
+        if rel not in got:
+            res["newer" if p.stat().st_mtime > when else "missing"].append(rel)
+    return res
+
+
 def verify(
     root: Path, zp: Path, *, passphrase: str | None = None, recovery_key: str | None = None
 ) -> dict:
@@ -1228,35 +1434,7 @@ def verify(
     try:
         dest = restore(zp, tmp / "restored", passphrase=passphrase, recovery_key=recovery_key)
         temp_id = tombstone._vault_id(Vault(dest))
-        got, live = _kept(dest), _kept(root)
-        res: dict = {
-            "when": when,
-            "missing": [],
-            "extra": [],
-            "changed": [],
-            "newer": [],
-            "pages": sum(k.endswith(".md") for k in got),
-            "events": 0,
-        }
-        for rel, p in got.items():
-            data = p.read_bytes()
-            is_log = rel.endswith(".jsonl")
-            if is_log:
-                data = _unrestamp(data)
-                res["events"] += data.count(b"\n")
-            if rel not in live:
-                res["extra"].append(rel)
-                continue
-            cur = live[rel].read_bytes()
-            if cur == data:
-                continue
-            fresh = live[rel].stat().st_mtime > when
-            grew = is_log and cur.startswith(data)  # logs only grow
-            res["newer" if fresh or grew else "changed"].append(rel)
-        for rel, p in live.items():
-            if rel not in got:
-                res["newer" if p.stat().st_mtime > when else "missing"].append(rel)
-        return res
+        return _compare_kept(_kept(dest), _kept(root), when)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
         if temp_id and (m := tombstone.mirror_file(temp_id)) is not None:
