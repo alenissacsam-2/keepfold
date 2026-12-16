@@ -33,7 +33,7 @@ MAIL_CHARS = 1500  # one message's own text on a month page
 MAIL_NAMES = 5  # recipients named per message, then "and N more"
 
 
-def _s(n: int) -> str:
+def _plural(n: int) -> str:
     return "s" * (n != 1)
 
 
@@ -94,6 +94,7 @@ class _Text(HTMLParser):
 
 
 def html_text(html: str) -> str:
+    """An HTML mail body as plain text, one line per block."""
     p = _Text()
     p.feed(html)
     p.close()
@@ -307,7 +308,8 @@ def _month_pages(months: dict, origin: str):
         yield sources.Item(
             f"Sent mail {month}",
             msgs[-1][0],
-            f"My sent mail in {month}: {n} message{_s(n)}.\n\n" + "\n\n".join(s for _, s in msgs),
+            f"My sent mail in {month}: {n} message{_plural(n)}.\n\n"
+            + "\n\n".join(s for _, s in msgs),
             origin,
             key=f"mail {month}",
         )
@@ -831,7 +833,7 @@ def _photo_pages(days: dict):
         yield sources.Item(
             day,
             day,
-            f"{day}: {n} photo{_s(n)} ("
+            f"{day}: {n} photo{_plural(n)} ("
             + ", ".join(names[:ALBUMS])
             + (f" and {more} more" if more > 0 else "")
             + ")",
@@ -982,7 +984,7 @@ def _liked_item(liked: list[tuple[str, str]], mtime: float) -> sources.Item:
         date.fromtimestamp(mtime).isoformat(),
         "\n".join(
             [
-                f"My liked songs on Spotify: {n} song{_s(n)}, as the export lists them.",
+                f"My liked songs on Spotify: {n} song{_plural(n)}, as the export lists them.",
                 "",
                 *(f"- {t} — {a}" for t, a in liked),
             ]

@@ -4,9 +4,10 @@ so the local Chat (a small model reading a few ~700-character passages) can answ
 
 - docs: one page per .pdf/.docx (pypdf; .docx through zipfile + its word/document.xml): the
   title (PDF metadata, else the file name), the date (PDF creation date, else the file's), the
-  full text up to DOC_FULL_CHARS (R17; a PDF's pages under `## Page N` headings, `_paged`).
-  Keyed by its first DOC_CHARS characters (all a page held before R17) with `updates`, so a
-  re-import refills a page imported clipped, unless the owner edited it (`keeps_edits`).
+  full text up to DOC_FULL_CHARS (a PDF's pages under `## Page N` headings, `_paged`).
+  Keyed by its first DOC_CHARS characters (all a page held before the full text was kept)
+  with `updates`, so a re-import refills a page imported clipped, unless the owner edited it
+  (`keeps_edits`).
   .md/.txt go through importers.note_item, keyed as notes are, so a
   note imported before is a duplicate here. Encrypted, scanned (no text) and oversized files are
   skipped with the reason. C2: a scanned PDF's pages are read with the OS's own offline OCR
@@ -50,9 +51,9 @@ from keepfold.vault import VaultError, is_private
 
 DOC_SUFFIXES = (".pdf", ".docx")
 DOC_CHARS, README_CHARS, SUBJECTS, MANY = 1500, 800, 20, 50
-# R17: a document page keeps its full text up to this (about 250 dense pages), so embedding it
-# and opening it in Obsidian stay quick; DOC_CHARS is now only the dedupe key (what the import
-# kept before R17, so a page imported then is found and refilled)
+# a document page keeps its full text up to this (about 250 dense pages), so embedding it
+# and opening it in Obsidian stay quick; DOC_CHARS is only the dedupe key (what the import
+# kept before the full text was stored, so a page imported then is found and refilled)
 DOC_FULL_CHARS = 500_000
 KEPT = "Keepfold kept the first {} of {} pages."  # a PDF page past DOC_FULL_CHARS or the OCR limits
 # the docs import's lines that are never a page's summary: its page headings and KEPT's line
@@ -526,8 +527,8 @@ def docs_source(
 
 
 def _docs(items) -> sources.Source:
-    """R17: `updates` (keyed by the text the import kept before), so a page imported clipped
-    gets its full text, unless the owner edited it (`keeps_edits`)."""
+    """`updates` (keyed by the text the import kept before the full text was stored), so a
+    page imported clipped gets its full text, unless the owner edited it (`keeps_edits`)."""
     return sources.Source(
         "docs",
         "Documents",
@@ -1023,14 +1024,14 @@ def highlights_source(path: Path) -> sources.Source:
 
 
 def zotero_source(path: Path | None) -> sources.Source:
-    """R18: a Zotero library (keepfold.zotero); with no path, the one on this computer."""
+    """A Zotero library (keepfold.zotero); with no path, the one on this computer."""
     from keepfold import zotero  # it imports this module
 
     return zotero.source(path)
 
 
 def anki_source(path: Path) -> sources.Source:
-    """R22: Anki decks (keepfold.anki); the caller runs `anki.link` after the import."""
+    """Anki decks (keepfold.anki); the caller runs `anki.link` after the import."""
     from keepfold import anki  # loaded only for an Anki import
 
     return anki.source(path)
@@ -1041,6 +1042,6 @@ SOURCE_OF = {
     "repos": repos_source,
     "highlights": highlights_source,
     **life_sources.SOURCE_OF,
-    "zotero": zotero_source,  # Sources B, then R18
+    "zotero": zotero_source,
     "anki": anki_source,
 }

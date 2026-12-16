@@ -25,7 +25,7 @@ __all__ = [
     "_XML_DECL",
     "_XML_CTRL",
     "_tally_xml",
-    "_t",
+    "_text_of",
     "_tally_day",
     "_tally_company",
     "_tally_ledgers",
@@ -68,7 +68,7 @@ def _tally_xml(read):
         raise VaultError("invalid_argument", "That is not readable XML.") from None
 
 
-def _t(el, tag: str) -> str:
+def _text_of(el, tag: str) -> str:
     c = el.find(tag)
     return (c.text or "").strip() if c is not None else ""
 
@@ -91,21 +91,28 @@ def _tally_ledgers(root) -> tuple[list[dict], int]:
     out, bad = [], 0
     for el in root.iter("LEDGER"):
         name = _plain(
-            el.get("NAME") or _t(el, "NAME") or _t(el, "LANGUAGENAME.LIST/NAME.LIST/NAME"), 120
+            el.get("NAME")
+            or _text_of(el, "NAME")
+            or _text_of(el, "LANGUAGENAME.LIST/NAME.LIST/NAME"),
+            120,
         )
         if not name:
             continue
-        gst = _t(el, "PARTYGSTIN") or _t(el, "GSTIN") or _t(el, "LEDGSTREGDETAILS.LIST/GSTIN")
+        gst = (
+            _text_of(el, "PARTYGSTIN")
+            or _text_of(el, "GSTIN")
+            or _text_of(el, "LEDGSTREGDETAILS.LIST/GSTIN")
+        )
         if gst and not valid_gstin(gst.upper()):
             bad += 1
             continue
         out.append(
             {
                 "name": name,
-                "group": _plain(_t(el, "PARENT"), 120),
+                "group": _plain(_text_of(el, "PARENT"), 120),
                 "gstin": gst.upper(),
-                "open": _dec(_t(el, "OPENINGBALANCE")),
-                "close": _dec(_t(el, "CLOSINGBALANCE")),
+                "open": _dec(_text_of(el, "OPENINGBALANCE")),
+                "close": _dec(_text_of(el, "CLOSINGBALANCE")),
             }
         )
     return out, bad
@@ -115,12 +122,12 @@ def _bill_rows(entry) -> list[tuple]:
     """(name, kind, amount, credit days) of each bill allocation of a ledger entry."""
     bills = []
     for b in entry.findall("BILLALLOCATIONS.LIST"):
-        n = re.match(r"\d+", _t(b, "BILLCREDITPERIOD"))
-        if (ba := _dec(_t(b, "AMOUNT"))) is not None:
+        n = re.match(r"\d+", _text_of(b, "BILLCREDITPERIOD"))
+        if (ba := _dec(_text_of(b, "AMOUNT"))) is not None:
             bills.append(
                 (
-                    _plain(_t(b, "NAME"), 80),
-                    _t(b, "BILLTYPE").lower(),
+                    _plain(_text_of(b, "NAME"), 80),
+                    _text_of(b, "BILLTYPE").lower(),
                     abs(ba),
                     int(n[0]) if n else 0,
                 )
@@ -134,8 +141,8 @@ def _party_entries(voucher, party: str) -> tuple[Decimal | None, list[tuple]]:
     for ent in (
         e for tag in ("ALLLEDGERENTRIES.LIST", "LEDGERENTRIES.LIST") for e in voucher.findall(tag)
     ):
-        a = _dec(_t(ent, "AMOUNT"))
-        if _plain(_t(ent, "LEDGERNAME"), 120) != party or a is None:
+        a = _dec(_text_of(ent, "AMOUNT"))
+        if _plain(_text_of(ent, "LEDGERNAME"), 120) != party or a is None:
             continue
         amt = abs(a) if amt is None else amt + abs(a)
         bills += _bill_rows(ent)
@@ -147,15 +154,16 @@ def _tally_vouchers(root) -> list[dict]:
     amount, credit days)."""
     out = []
     for el in root.iter("VOUCHER"):
-        day = _tally_day(_t(el, "DATE"))
-        party = _plain(_t(el, "PARTYLEDGERNAME"), 120)
+        day = _tally_day(_text_of(el, "DATE"))
+        party = _plain(_text_of(el, "PARTYLEDGERNAME"), 120)
         if not (day and party):
             continue
         amt, bills = _party_entries(el, party)
         out.append(
             {
                 "day": day,
-                "type": _plain(_t(el, "VOUCHERTYPENAME") or el.get("VCHTYPE"), 60) or "Voucher",
+                "type": _plain(_text_of(el, "VOUCHERTYPENAME") or el.get("VCHTYPE"), 60)
+                or "Voucher",
                 "party": party,
                 "amt": amt,
                 "bills": bills,

@@ -37,7 +37,7 @@ SOURCES = {
     "anki": "anki",
     "hermes": "hermes",
     **dict.fromkeys(memrec.ADAPTERS, "memory"),
-}  # another memory tool's export (R81)
+}  # another memory tool's export
 
 
 GUIDES = {

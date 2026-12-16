@@ -31,7 +31,7 @@ _ESC = re.compile(r"\\([\\;,nN])")
 def _events(text: str):
     """(properties) per VEVENT: name -> (params, value), the first of each name."""
     ev = None
-    for line in re.sub(r"\r?\n[ \t]", "", text).splitlines():  # unfold (RFC 5545 §3.1)
+    for line in re.sub(r"\r?\n[ \t]", "", text).splitlines():  # unfold (RFC 5545, section 3.1)
         if line.strip() == "BEGIN:VEVENT":
             ev = {}
         elif line.strip() == "END:VEVENT" and ev is not None:

@@ -1,4 +1,4 @@
-"""`keepfold export notes DEST` (D15 §1.3): the vault as a folder other tools can read, for
+"""`keepfold export notes DEST` the vault as a folder other tools can read, for
 someone leaving Keepfold or opening their notes elsewhere. It writes nothing in the vault.
 
 - Pages: every kind folder plus archive/chats/, copied as they are (still an Obsidian vault).
@@ -17,13 +17,13 @@ someone leaving Keepfold or opening their notes elsewhere. It writes nothing in 
 - Never exported: .git/, .keepfold/ and ~/.keepfold (only the folders above are walked).
 - `plain_links`: `[[id]]` and `[[id|label]]` become relative Markdown links to the exported
   page (`[title](../concepts/id.md)`); a link to a page not exported becomes its label only.
-- `fmt` okf and mem (R26, eDiscovery): the same pages and the same rules, laid out as an OKF
+- `fmt` okf and mem (for eDiscovery): the same pages and the same rules, laid out as an OKF
   folder (Markdown pages that each carry a `type`, plus index.md with `okf_version`) or a .mem
   bundle (manifest.json, items/pages.jsonl, audit/tombstones.jsonl, CHECKSUMS). Both are made
   from the folder export of a staging folder next to DEST, so private pages, forgotten text and
   the never-walked folders are handled once, there. Matched from the summary of OKF v0.1 (only
   `type` required) and .mem 1.2 (manifest, items, audit, CHECKSUMS, `ext`), not the full specs.
-- `fmt` memrec (S12): the same staging folder, written as memrec records (`memrec.jsonl`, one
+- `fmt` memrec: the same staging folder, written as memrec records (`memrec.jsonl`, one
   line a record, plus manifest.json), the shape `keepfold import` lands, so memory leaves Keepfold
   as easily as it comes in. Live me/ lines are claims (origin ai for a guess, human for a line
   that is yours or confirmed), notes, concepts and resources are pages (a note tagged playbook is
@@ -31,7 +31,7 @@ someone leaving Keepfold or opening their notes elsewhere. It writes nothing in 
   domains, problems, ...), generated pages (sessions, journal, rollups, browse), me/ lines in
   `## Past` or waiting in Review, and Keepfold's own stamps. docs/benchmarks/migration.md has the
   field-loss table.
-- `--encrypt` (R37 T4, `export_sealed`): the same export, built in
+- `--encrypt` (`export_sealed`): the same export, built in
   `~/.keepfold/tmp/export-<random>/` (never beside DEST; removed in `finally`, on error and
   Ctrl-C too) and streamed into `DEST.zip.age`, a standard age file with a scrypt passphrase
   stanza only (`age -d` opens it).
@@ -935,7 +935,7 @@ def _memrec(stage: Path, rows: list[tuple[str, str, str, dict, str]]) -> list[me
     ]
 
 
-# ---- sealed exports (R37 T4) -----------------------------------------------------------------
+# ---- sealed exports -----------------------------------------------------------------
 
 SEALED_SUFFIX = ".zip.age"
 
