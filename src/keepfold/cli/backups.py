@@ -27,10 +27,8 @@ from keepfold.cli.common import (
 )
 from keepfold.cli.root import examples
 
-backup_app = typer.Typer(
-    invoke_without_command=True,
-    help=("Zip the whole vault. After `keepfold backup setup`, every backup is encrypted."),
-)
+# No `help=` here: Typer shows it instead of the callback's docstring, which then never appears.
+backup_app = typer.Typer(invoke_without_command=True)
 
 
 @cli_command
@@ -72,10 +70,14 @@ def backup_cmd(
     with_chats: WithChats = False,
     vault: VaultOpt = None,
 ) -> None:
-    """Zip the whole vault (with .git) to ~/.keepfold/backups/<vault id> or --to DIR: a plain zip,
-    or, once `keepfold backup setup` has run, an encrypted keepfold-<time>-<reason>.zip.age that
-    age or rage can open too. It carries a safe subset of your settings (no keys, tokens or
-    addresses; none with --no-private).
+    """Zip the whole vault. After `keepfold backup setup`, every backup is encrypted.
+
+    The zip (with .git) goes to ~/.keepfold/backups/<vault id> or
+    --to DIR: a plain zip, or, once `keepfold backup setup` has run,
+    an encrypted keepfold-<time>-<reason>.zip.age that age or rage
+    can open too. It carries a safe subset of your settings (no keys,
+    tokens or addresses; none with --no-private).
+
     Subcommands: setup, import-key, check, verify, rekey, shred."""
     if ctx.invoked_subcommand is None:
         backup(to, no_private, with_chats, vault)

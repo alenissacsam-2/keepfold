@@ -305,3 +305,8 @@ def test_help_prints_within_its_budget():
         subprocess.run([sys.executable, "-c", code], capture_output=True, check=True)
         times.append(time.perf_counter() - start)
     assert statistics.median(times) <= HELP_BUDGET_S, times
+
+
+def test_the_backup_group_shows_its_docstring():
+    out = runner.invoke(app, ["backup", "--help"], env={"COLUMNS": "200"}).output
+    assert "Subcommands: setup" in out and "age or rage" in out
