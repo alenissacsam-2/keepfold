@@ -211,6 +211,62 @@ def intent(vault: Vault, text: str) -> str | None:
     return top if top != "none" and a >= floor and a - b >= margin else None
 
 
+def _span_phrase(own, today: date) -> str:
+    """ " from <the dates>" for the question's own date phrase `own`, else nothing."""
+    return f" from {turn_context._span(own[0], own[1], today)}" if own else ""
+
+
+def _sites_route(vault: Vault, text: str, own, today: date, s: dict, *, force: bool = False):
+    return Route(
+        "Counting the sites you visited" + _span_phrase(own, today),
+        lambda: site_lists.site_list(vault, text, own, s["sources"], today, force=force),
+    )
+
+
+def _watch_route(vault: Vault, text: str, own, today: date, s: dict, *, q: dict | None = None):
+    cite: list = []
+    return Route(
+        "Listing what you watched" + _span_phrase(own, today),
+        lambda: watch_answers.watch_list(vault, text, own, s["sources"], today, cite=cite, q=q),
+        pages=cite,
+    )
+
+
+def _liked_route(vault: Vault, text: str, s: dict) -> Route:
+    liked: list = []
+    return Route(
+        "Reading your liked songs",
+        lambda: liked_answers.liked_songs(vault, text, s["sources"], liked),
+        pages=liked,
+    )
+
+
+def _digest_route(
+    vault: Vault, s: dict, today: date, lo: date, hi: date, *, heading: str, unit=None
+) -> Route:
+    """A day's, week's or range's digest; `heading` finishes "Putting together your"."""
+    listed: list = []
+    return Route(
+        "Putting together your " + heading,
+        lambda: day_digest.digest(vault, lo, hi, s["sources"], today, unit=unit, cite=listed),
+        pages=listed,
+    )
+
+
+def _watch_question(text: str) -> dict:
+    """The watch question for `text` when only the services it names are known (the shape
+    `asks_watch` gives): any date, no language, every video."""
+    named = [(n, ss) for rx, n, ss in watch_answers.SERVICES if re.search(rx, text, re.IGNORECASE)]
+    return {
+        "sites": {x for _, ss in named for x in ss} or None,
+        "names": [n for n, _ in named],
+        "langs": [],
+        "old": False,
+        "one": False,
+        "count": False,
+    }
+
+
 def _by_meaning(vault: Vault, text: str, own, today: date, s: dict) -> Route | None:
     """`_route`'s last step: the answer `intent` names. A day's digest or study needs the
     question's own past dates within the last year; the rest read all days without them. Only
@@ -221,26 +277,22 @@ def _by_meaning(vault: Vault, text: str, own, today: date, s: dict) -> Route | N
         or (want := intent(vault, text)) is None
     ):
         return None
-    span = f" from {turn_context._span(own[0], own[1], today)}" if own else ""
     if want in ("digest", "range") and not (
         own and today - timedelta(366) <= own[1] and own[0] <= today
     ):
         return None
+    return _intent_route(want, vault, text, own, today, s=s)
+
+
+def _intent_route(want: str, vault: Vault, text: str, own, today: date, *, s: dict) -> Route:
+    """The Route that answers intent `want`: digest, range, watch, sites, else liked songs."""
     if want == "digest":
-        lo, hi, listed = own[0], min(own[1], today), []
-        return Route(
-            "Putting together your "
-            + (
-                "day"
-                if lo == hi == today
-                else f"days {'on' if lo == hi else 'from'} {turn_context._span(lo, hi, today)}"
-            ),
-            lambda: day_digest.digest(vault, lo, hi, s["sources"], today, cite=listed),
-            pages=listed,
-        )
+        lo, hi = own[0], min(own[1], today)
+        days = "day" if lo == hi == today else _days_heading("days", lo, hi, today)
+        return _digest_route(vault, s, today, lo, hi, heading=days)
     if want == "range":
         return Route(
-            chat_study.STEP["range"] + span,
+            chat_study.STEP["range"] + _span_phrase(own, today),
             lambda: (
                 chat_study.answer(vault, "range", own, today, bool(s["sources"].get("private")))
                 if s["sources"].get("notes")
@@ -248,94 +300,67 @@ def _by_meaning(vault: Vault, text: str, own, today: date, s: dict) -> Route | N
             ),
         )
     if want == "watch":
-        named = [
-            (n, ss) for rx, n, ss in watch_answers.SERVICES if re.search(rx, text, re.IGNORECASE)
-        ]
-        q = {
-            "sites": {x for _, ss in named for x in ss} or None,
-            "names": [n for n, _ in named],
-            "langs": [],
-            "old": False,
-            "one": False,
-            "count": False,
-        }
-        cite: list = []
-        return Route(
-            "Listing what you watched" + span,
-            lambda: watch_answers.watch_list(vault, text, own, s["sources"], today, cite=cite, q=q),
-            pages=cite,
-        )
+        return _watch_route(vault, text, own, today, s, q=_watch_question(text))
     if want == "sites":
-        return Route(
-            "Counting the sites you visited" + span,
-            lambda: site_lists.site_list(vault, text, own, s["sources"], today, force=True),
-        )
-    cite = []
-    return Route(
-        "Reading your liked songs",
-        lambda: liked_answers.liked_songs(vault, text, s["sources"], cite),
-        pages=cite,
-    )
+        return _sites_route(vault, text, own, today, s, force=True)
+    return _liked_route(vault, text, s)
 
 
-def _route(
-    vault: Vault, text: str, own, today: date, first: bool, s: dict, leans: bool = False
-) -> Route | None:
+def _days_heading(unit: str, lo: date, hi: date, today: date) -> str:
+    """ "days on <day>" or "week from <the range>": a digest's heading after a unit word."""
+    return f"{unit} {'on' if lo == hi else 'from'} {turn_context._span(lo, hi, today)}"
+
+
+def _route(vault: Vault, text: str, own, today: date, first: bool, *, s: dict, leans: bool = False):
     """The data answer for `text`, or None (the passages answer it): a site list, a watch list,
     liked songs, a digest, a study answer, then chat_facts' typed answers, then by meaning
     (`_by_meaning`; neither for a follow-up). `own`: chat._when of `text`'s own date phrase;
     `first`: the chat's first question."""
-    span = f" from {turn_context._span(own[0], own[1], today)}" if own else ""
     if site_lists.asks_sites(text, today):
-        return Route(
-            "Counting the sites you visited" + span,
-            lambda: site_lists.site_list(vault, text, own, s["sources"], today),
-        )
+        return _sites_route(vault, text, own, today, s)
     if watch_answers.asks_watch(text, today):
-        cite: list = []
-        return Route(
-            "Listing what you watched" + span,
-            lambda: watch_answers.watch_list(vault, text, own, s["sources"], today, cite=cite),
-            pages=cite,
-        )
+        return _watch_route(vault, text, own, today, s)
     if liked_answers.asks_likes(text):
-        liked: list = []
-        return Route(
-            "Reading your liked songs",
-            lambda: liked_answers.liked_songs(vault, text, s["sources"], liked),
-            pages=liked,
-        )
-    if (asked := chat_study.kind(text, own, today, first)) == "digest":
+        return _liked_route(vault, text, s)
+    if (asked := chat_study.kind(text, own, today, first)) is not None:
+        return _study_route(vault, text, own, today, first, s=s, asked=asked)
+    return _facts_route(vault, text, own, today, s, leans=leans)
+
+
+def _study_route(
+    vault: Vault, text: str, own, today: date, first: bool, *, s: dict, asked: str
+) -> Route:
+    """A digest, or a study answer (what was studied, learned, weak and so on), by code."""
+    if asked == "digest":
         lo, hi, unit = chat_study.digest_days(text, own, today)
-        listed: list = []
-        return Route(
-            "Putting together your "
-            + (
-                "day"
-                if (unit, lo) == ("day", today)
-                else f"{unit} {'on' if lo == hi else 'from'} {turn_context._span(lo, hi, today)}"
-            ),
-            lambda: day_digest.digest(vault, lo, hi, s["sources"], today, unit=unit, cite=listed),
-            pages=listed,
-        )
-    if asked is not None:
-        return Route(
-            chat_study.STEP[asked] + (span if asked == "range" else ""),
-            lambda: (
-                chat_study.study_answer(
-                    vault, text, own, today, first, bool(s["sources"].get("private"))
-                )
-                if s["sources"].get("notes")
-                else site_lists.NOTES_OFF
-            ),
-        )
-    if not leans and (fq := chat_facts.route(text, own, today)) is not None:
+        heading = "day" if (unit, lo) == ("day", today) else _days_heading(unit, lo, hi, today)
+        return _digest_route(vault, s, today, lo, hi, heading=heading, unit=unit)
+    return Route(
+        chat_study.STEP[asked] + (_span_phrase(own, today) if asked == "range" else ""),
+        lambda: (
+            chat_study.study_answer(
+                vault, text, own, today, first, bool(s["sources"].get("private"))
+            )
+            if s["sources"].get("notes")
+            else site_lists.NOTES_OFF
+        ),
+    )
+
+
+def _facts_route(
+    vault: Vault, text: str, own, today: date, s: dict, *, leans: bool
+) -> Route | None:
+    """chat_facts' typed answer (a count, first, last, timeline, compare ...), else the answer
+    by meaning; neither for a follow-up (`leans`)."""
+    if leans:
+        return None
+    if (fq := chat_facts.route(text, own, today)) is not None:
         if fq["kind"] not in _FALLS_THROUGH and not fq.get("named"):
             return Route(chat_facts.step(fq, today), fq=fq)  # a model, if any, only words it
         facts = chat_facts.facts(vault, fq, s["sources"])
         if not chat_facts.empty(facts):
             return Route(chat_facts.step(fq, today), fq=fq, facts=facts)
-    return None if leans else _by_meaning(vault, text, own, today, s)
+    return _by_meaning(vault, text, own, today, s)
 
 
 def _by_code(vault: Vault, r: Route, sources: dict, today: date) -> str:

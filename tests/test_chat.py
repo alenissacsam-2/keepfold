@@ -2020,7 +2020,9 @@ def test_a_future_date_does_not_narrow_the_search(vault, stream, monkeypatch):
     ],
 )
 def test_the_router_picks_one_data_answer(vault, text, leans, want):
-    r = chat._route(vault, text, chat._when(text, TODAY), TODAY, True, chat.get_settings(), leans)
+    r = chat._route(
+        vault, text, chat._when(text, TODAY), TODAY, True, s=chat.get_settings(), leans=leans
+    )
     assert (r.step if r else None) == want
     assert r is None or (r.data is None) is (r.fq is not None)
 

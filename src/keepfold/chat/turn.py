@@ -285,7 +285,7 @@ def _route_stage(t: SimpleNamespace) -> bool:
     # other half's passages, or two searches. A half that routes wins over the whole question
     # routing ("how many times did I visit X and how many times did I visit Y?")
     def half(h: str) -> routing.Route | None:
-        return routing._route(vault, h, _when(h, today, first), today, not prev, s)
+        return routing._route(vault, h, _when(h, today, first), today, not prev, s=s)
 
     split = (
         [(h, half(h)) for h in routing.halves(text, lambda h: half(h) is not None)]
@@ -296,7 +296,7 @@ def _route_stage(t: SimpleNamespace) -> bool:
     route = (
         None
         if files or read or any(r for _, r in split)
-        else routing._route(vault, text, own, today, not prev, s, leans and bool(prev))
+        else routing._route(vault, text, own, today, not prev, s=s, leans=leans and bool(prev))
     )
     split = split if route is None else []
     codes = (
