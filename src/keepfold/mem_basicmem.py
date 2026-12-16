@@ -84,17 +84,21 @@ def _frontmatter_end(lines: list[str]) -> int:
     )
 
 
+def _frontmatter_value(v: str) -> list[str] | str:
+    """`[a, b]` is a list, an empty value starts a `- item` list, anything else is text."""
+    if v.startswith("[") and v.endswith("]"):
+        return [_unquote(x) for x in v[1:-1].split(",") if x.strip()]
+    return _unquote(v) if v else []
+
+
 def _frontmatter_keys(lines: list[str]) -> dict[str, Any]:
     """The flat `key: value`, `key: [a, b]` and `key:` + `- item` lines; nested maps are ignored."""
     fm: dict[str, Any] = {}
     key = ""
     for ln in lines:
         if (m := _KEY.match(ln)) and not ln[:1].isspace():
-            key, v = m.group(1).lower(), m.group(2).strip()
-            if v.startswith("[") and v.endswith("]"):
-                fm[key] = [_unquote(x) for x in v[1:-1].split(",") if x.strip()]
-            else:
-                fm[key] = _unquote(v) if v else []
+            key = m.group(1).lower()
+            fm[key] = _frontmatter_value(m.group(2).strip())
         elif key and isinstance(fm.get(key), list) and ln.strip().startswith("- "):
             fm[key].append(_unquote(ln.strip()[2:]))
         if len(fm) >= 100:

@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import json
 import re
+from bisect import bisect_right
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
@@ -451,6 +452,57 @@ def from_items_with_blanks(items: list[tuple[int, Any]], rep: Report) -> Iterato
     rep.lines += len(items) - len(kept)
     rep.blank += len(items) - len(kept)
     yield from from_items(kept, rep)
+
+
+Items = list[tuple[int, dict[str, Any] | str]]  # (position in the source, a dict or a skip reason)
+
+
+def time_key(x: Any) -> str | None:
+    """A time as a string that sorts and compares right (a bare date is midnight), or None."""
+    t = _time(x)
+    return t if t is None or len(t) > 10 else t + "T00:00:00Z"
+
+
+def time_field(x: Any) -> str | int | float | None:
+    """A time field that is set (a string, a number), else None."""
+    ok = isinstance(x, str | int | float) and not isinstance(x, bool)
+    return x if ok and x != "" else None
+
+
+def day_of(x: Any) -> str:
+    """The `YYYY-MM-DD` of a time, or '' when it does not parse."""
+    return (_time(x) or "")[:10]
+
+
+def supersede_by_time(chains: Iterable[list[int]], out: Items) -> None:
+    """Each chain lists the positions in `out` of records about the same thing. A newer record
+    that begins (world time) when an older one ended gets `supersedes`: that older record's
+    source id. One index per chain and a bisect, so 100k records stay linear."""
+    for members in chains:
+        if len(members) < 2:
+            continue
+        ends = sorted(
+            (k, i)
+            for i in members
+            if (k := time_key(as_dict(out[i][1]).get("valid_to"))) is not None
+        )
+        keys = [k for k, _ in ends]
+        for i in members:
+            d = as_dict(out[i][1])
+            at = _ended_before(i, d, keys, ends)
+            if at is not None and (old := as_dict(out[at][1]).get("source_id")):
+                d["supersedes"] = old
+
+
+def _ended_before(
+    i: int, d: dict[str, Any], keys: list[str], ends: list[tuple[str, int]]
+) -> int | None:
+    """The position of the record that ended last before record `i` began (not `i`), if any."""
+    start = time_key(d.get("valid_from")) if d.get("time_source") == "world" else None
+    at = bisect_right(keys, start) - 1 if start is not None else -1
+    if at >= 0 and ends[at][1] == i:
+        at -= 1
+    return ends[at][1] if at >= 0 else None
 
 
 def read_lines(

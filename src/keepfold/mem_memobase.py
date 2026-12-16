@@ -199,6 +199,7 @@ def _profiles(
     profiles: list[dict[str, Any]],
     cur: dict[Key, dict[str, Any]],
     last_past: dict[Key, str],
+    *,
     base: dict[str, Any],
     pos: int,
     rep: memrec.Report,
@@ -237,7 +238,7 @@ def _unit(u: dict[str, Any], pos: int, project: str, rep: memrec.Report) -> list
             cur.setdefault((d[0].lower(), d[1].lower()), p)
     past, last_past = _past_claims(events, cur, base, pos, rep)
     out += past
-    out += _profiles(profiles, cur, last_past, base, pos, rep)
+    out += _profiles(profiles, cur, last_past, base=base, pos=pos, rep=rep)
     gists = _rows(u.get("gists"), "gists", pos, out)
     out += _events(events, gists, base, pos, rep)
     return out + _blobs(u.get("blobs"), base, pos, rep)

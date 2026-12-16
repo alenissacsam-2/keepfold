@@ -82,7 +82,7 @@ _DOC_KEYS = frozenset(
     }
 )
 
-Items = list[tuple[int, dict[str, Any] | str]]  # (position in the source, a dict or a skip reason)
+Items = memrec.Items
 
 
 # ---- small readers: each takes anything and never raises ----
@@ -132,6 +132,7 @@ def _scalar_extras(
     prefix: str,
     skip: frozenset[str],
     secret: frozenset[str],
+    *,
     out: dict[str, str],
     rep: memrec.Report,
 ) -> None:
@@ -156,8 +157,10 @@ def _extra(
     """Unknown top-level scalars and `metadata` scalars (as `meta.<key>`) to `extra`. Embeddings,
     scores, credentials and any key with "token" or "key" in it are counted and dropped."""
     out = dict(seed or {})
-    _scalar_extras(obj, "", used, memrec.FORBIDDEN, out, rep)
-    _scalar_extras(meta, "meta.", frozenset({"temporalContext", "forgetAfter"}), _SECRETS, out, rep)
+    _scalar_extras(obj, "", used, memrec.FORBIDDEN, out=out, rep=rep)
+    _scalar_extras(
+        meta, "meta.", frozenset({"temporalContext", "forgetAfter"}), _SECRETS, out=out, rep=rep
+    )
     return out
 
 
@@ -187,6 +190,16 @@ def _links(*xs: Any) -> list[dict[str, str]]:
 # ---- the three kinds of unit ----
 
 
+def _world_date(m: dict[str, Any], temporal: dict[str, Any]) -> Any:
+    """The first date that parses; a world date beats the tool's created time."""
+    candidates = (
+        temporal.get("documentDate"),
+        _head(temporal.get("eventDate")),
+        m.get("temporalEventStartMs"),
+    )
+    return next((c for c in candidates if memrec._time(c) is not None), None)
+
+
 def _memory(m: dict[str, Any], rep: memrec.Report) -> dict[str, Any] | str:
     """One memory to an interchange dict, or the reason to skip it. The chain fields (status,
     supersedes, valid_to) are added later, once the whole input is known."""
@@ -200,19 +213,7 @@ def _memory(m: dict[str, Any], rep: memrec.Report) -> dict[str, Any] | str:
         memrec.as_dict(memrec.as_dict(m.get("metadata")).get("temporalContext")),
     )
     created = _created(m)
-    # the first date that parses; a world date beats the tool's created time
-    world = next(
-        (
-            c
-            for c in (
-                tc.get("documentDate"),
-                _head(tc.get("eventDate")),
-                m.get("temporalEventStartMs"),
-            )
-            if memrec._time(c) is not None
-        ),
-        None,
-    )
+    world = _world_date(m, tc)
     d: dict[str, Any] = {
         "kind": "claim",
         "source_tool": TOOL,
@@ -331,6 +332,7 @@ def _set_chain_fields(
     d: dict[str, Any],
     m: dict[str, Any],
     i: int,
+    *,
     ms: list[dict[str, Any]],
     pred: dict[int, int],
     succ: dict[int, int],
@@ -357,7 +359,7 @@ def _memories(raw: Items, rep: memrec.Report) -> Items:
         i += 1
         d = _memory(m, rep)
         if isinstance(d, dict):
-            _set_chain_fields(d, m, i, ms, pred, succ)
+            _set_chain_fields(d, m, i, ms=ms, pred=pred, succ=succ)
         out.append((n, d))
     return out
 

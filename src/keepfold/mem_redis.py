@@ -58,6 +58,17 @@ def _set_times(rec: dict[str, Any], m: dict[str, Any]) -> None:
         rec["valid_from"], rec["time_source"] = m["event_date"], "world"
 
 
+def _add_mapping(extra: dict[str, Any], d: Any, prefix: str, rep: memrec.Report) -> None:
+    """The scalar entries of a metadata or attributes map as `prefix.key`; forbidden keys are
+    counted and dropped."""
+    for k, v in d.items() if isinstance(d, dict) else ():
+        name = k.strip() if isinstance(k, str) else ""
+        if name.lower() in memrec.FORBIDDEN:
+            rep.forbidden[name.lower()] += 1
+        elif name and isinstance(v, str | int | float | bool):
+            extra[f"{prefix}.{name}"] = v
+
+
 def _add_extra_fields(extra: dict[str, Any], m: dict[str, Any], rep: memrec.Report) -> None:
     for k, keys in (
         ("updated_at", ("updated_at", "updatedAt")),
@@ -69,13 +80,7 @@ def _add_extra_fields(extra: dict[str, Any], m: dict[str, Any], rep: memrec.Repo
     if src := _names(m.get("extracted_from")):
         extra["extracted_from"] = ",".join(src)
     for field, prefix in (("metadata", "meta"), ("attributes", "attr")):
-        d = m.get(field)
-        for k, v in d.items() if isinstance(d, dict) else ():
-            name = k.strip() if isinstance(k, str) else ""
-            if name.lower() in memrec.FORBIDDEN:
-                rep.forbidden[name.lower()] += 1
-            elif name and isinstance(v, str | int | float | bool):
-                extra[f"{prefix}.{name}"] = v
+        _add_mapping(extra, m.get(field), prefix, rep)
 
 
 def _memory(m: dict[str, Any], rep: memrec.Report) -> dict[str, Any] | str:

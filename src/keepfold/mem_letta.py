@@ -47,7 +47,7 @@ MAX_FILES = 5000
 MAX_DEPTH = 8
 MAX_LINES = 1000  # claim lines of one block
 _OWN = ("persona", "guardrail", "rules")
-Items = list[tuple[int, dict[str, Any] | str]]
+Items = memrec.Items
 
 
 def _count(obj: Any, rep: memrec.Report, *, skip_id: bool = True) -> None:

@@ -217,6 +217,7 @@ def _unit(
     m: dict[str, Any],
     pos: int,
     hist: dict[str, list[Any]],
+    *,
     by_id: dict[str, Any],
     sup: dict[str, str],
     rep: memrec.Report,
@@ -286,7 +287,7 @@ def _scan(path: str | Path, rep: memrec.Report) -> _Scan:
     items: list[tuple[int, Any]] = []
     for pos, m in enumerate(mems, 1):
         if isinstance(m, dict):
-            items.extend(_unit(m, pos, hist, by_id, sup, rep))
+            items.extend(_unit(m, pos, hist, by_id=by_id, sup=sup, rep=rep))
         else:
             items.append((pos, "not an object"))
     return _Scan(version, exported_at, items)
@@ -298,7 +299,9 @@ def _scan_lines(data: bytes, rep: memrec.Report) -> list[tuple[int, Any]]:
     by_id, sup = _replacements(m for _, m in parsed)
     items: list[tuple[int, Any]] = []
     for n, m in parsed:
-        items.extend(_unit(m, n, {}, by_id, sup, rep) if isinstance(m, dict) else [(n, m)])
+        items.extend(
+            _unit(m, n, {}, by_id=by_id, sup=sup, rep=rep) if isinstance(m, dict) else [(n, m)]
+        )
     return items
 
 

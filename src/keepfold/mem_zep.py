@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import json
 import stat
-from bisect import bisect_right
 from collections import Counter
 from collections.abc import Iterator
 from itertools import islice
@@ -45,7 +44,7 @@ _DROP = frozenset(
 MAX_TEXT = 200_000  # one page; memrec caps no text, the writer's PAGE_CHARS is the same
 _ROLES = {"user": "user", "human": "user", "assistant": "assistant", "ai": "assistant"}
 
-Items = list[tuple[int, dict[str, Any] | str]]  # (position in its list, a dict or a skip reason)
+Items = memrec.Items
 
 
 # ---- small readers: each takes anything and never raises ----
@@ -69,22 +68,6 @@ def _text(x: Any) -> str:
         except ValueError, TypeError, RecursionError:
             return ""
     return ""
-
-
-def _key(x: Any) -> str | None:
-    """A time as a string that sorts and compares right (a bare date is midnight), or None."""
-    t = memrec._time(x)
-    return t if t is None or len(t) > 10 else t + "T00:00:00Z"
-
-
-def _when(x: Any) -> str | int | float | None:
-    """A time field that is set (a string, a number), else None."""
-    ok = isinstance(x, str | int | float) and not isinstance(x, bool)
-    return x if ok and x != "" else None
-
-
-def _day(x: Any) -> str:
-    return (memrec._time(x) or "")[:10]
 
 
 def _scope(meta: dict[str, str], o: dict[str, Any]) -> dict[str, str]:
@@ -137,7 +120,7 @@ def _claim(e: dict[str, Any], meta: dict[str, str]) -> dict[str, Any]:
             if (s := memrec.short(v))
         },
     }
-    if (inv := _when(e.get("invalid_at"))) is not None:
+    if (inv := memrec.time_field(e.get("invalid_at"))) is not None:
         d["status"], d["valid_to"] = "past", inv
     if links := [
         {"id": "zep-" + u, "rel": "from"}
@@ -151,9 +134,9 @@ def _claim(e: dict[str, Any], meta: dict[str, str]) -> dict[str, Any]:
 def _fact_line(e: dict[str, Any]) -> str:
     """One line of an entity page: the fact, with its day from when it began or ended."""
     line = "- " + " ".join(e["fact"].split())
-    if _when(e.get("invalid_at")) is not None:
-        return line + (f" (until {day})" if (day := _day(e.get("invalid_at"))) else "")
-    return line + (f" (since {day})" if (day := _day(e.get("valid_at"))) else "")
+    if memrec.time_field(e.get("invalid_at")) is not None:
+        return line + (f" (until {day})" if (day := memrec.day_of(e.get("invalid_at"))) else "")
+    return line + (f" (since {day})" if (day := memrec.day_of(e.get("valid_at"))) else "")
 
 
 def _attrs(node: dict[str, Any], rep: memrec.Report) -> dict[str, str]:
@@ -264,7 +247,7 @@ class _MessageGroups:
         else:
             self.first[gid] = (len(out), n)
             out.append((n, ""))  # the group's page goes here
-        at, group = _key(e.get("valid_at")), self.lines.setdefault(gid, [])
+        at, group = memrec.time_key(e.get("valid_at")), self.lines.setdefault(gid, [])
         group.append((at is None, at or "", len(group), line))
 
     def fill(self, out: Items, meta: dict[str, str]) -> None:
@@ -318,36 +301,6 @@ def _threads(raw: Items, meta: dict[str, str]) -> Items:
     return [(n, t if isinstance(t, str) else _thread(t, meta)) for n, t in raw]
 
 
-def _supersede(groups: dict[tuple[str, str, str], list[int]], out: Items) -> None:
-    """Same source, target and relation: a newer fact that begins when an older one ended gets
-    `supersedes`. One index per group and a bisect, so 100k edges stay linear."""
-    for members in groups.values():
-        if len(members) < 2:
-            continue
-        ends = sorted(
-            (k, i)
-            for i in members
-            if (k := _key(memrec.as_dict(out[i][1]).get("valid_to"))) is not None
-        )
-        keys = [k for k, _ in ends]
-        for i in members:
-            d = memrec.as_dict(out[i][1])
-            at = _ended_before(i, d, keys, ends)
-            if at is not None and (old := memrec.as_dict(out[at][1]).get("source_id")):
-                d["supersedes"] = old
-
-
-def _ended_before(
-    i: int, d: dict[str, Any], keys: list[str], ends: list[tuple[str, int]]
-) -> int | None:
-    """The index of the fact that ended last before fact `i` began (not `i` itself), if any."""
-    start = _key(d.get("valid_from")) if d.get("time_source") == "world" else None
-    at = bisect_right(keys, start) - 1 if start is not None else -1
-    if at >= 0 and ends[at][1] == i:
-        at -= 1
-    return ends[at][1] if at >= 0 else None
-
-
 def _edges(
     raw: Items,
     index: dict[str, tuple[dict[str, Any], str]],
@@ -381,7 +334,7 @@ def _edges(
                 folded.setdefault(src, []).append(line)
                 size[src] += len(line) + 1
             out.append((n, "in page"))
-    _supersede(groups, out)
+    memrec.supersede_by_time(groups.values(), out)
     return out
 
 
