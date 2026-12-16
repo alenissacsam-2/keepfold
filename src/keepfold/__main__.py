@@ -1,4 +1,4 @@
-"""`python -m keepfold`: the same entry as the `keepfold` console script (keepfold.taint.main)."""
+"""`python -m keepfold`: the same entry as the `keepfold` console script (keepfold.entry.main)."""
 
 import sys
 
@@ -11,6 +11,6 @@ if __name__ == "__main__":
 
         taint.cap_blas()
         raise SystemExit(brain_host.run(Path(sys.argv[3])))
-    from keepfold.taint import main
+    from keepfold.entry import main
 
     main()

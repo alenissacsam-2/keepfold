@@ -1,5 +1,5 @@
 """keepfold_patch and the claim operations it and the app's Review clicks run (settle, supersede,
-dismiss, decide, keep both, resume). A mixin of `keepfold.mcp_server.Keepfold`."""
+dismiss, decide, keep both, resume). A mixin of `keepfold.tools.keepfold.Keepfold`."""
 
 from __future__ import annotations
 
@@ -23,23 +23,19 @@ from keepfold import (
 from keepfold.catalog import KINDS as CATALOG_KINDS
 from keepfold.events import local_day
 from keepfold.index import _wrap, link_targets
-from keepfold.mcp_server import (
+from keepfold.reflect import UNCONFIRMED
+from keepfold.tools.confirm import _ask_click, _Yes
+from keepfold.tools.framing import _pin_day, _update_of
+from keepfold.tools.hints import HELD_NEXT, MORE_NEXT, SUPERSEDES_NEXT
+from keepfold.tools.limits import (
     CONFIRM_PAGES,
-    HELD_NEXT,
     HUB_GENERATED,
-    MORE_NEXT,
     PATCH_TARGET,
     PIN_KINDS,
     SAID,
     STEER_PAGES,
     SUPERSEDES_MAX,
-    SUPERSEDES_NEXT,
-    _ask_click,
-    _pin_day,
-    _update_of,
-    _Yes,
 )
-from keepfold.reflect import UNCONFIRMED
 from keepfold.vault import ID_RE, VaultError, invalid, is_private, scan_secrets
 
 # DONEW: after an AI app ticks a project's Done when item

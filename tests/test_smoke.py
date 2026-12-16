@@ -6,9 +6,9 @@ from conftest import git
 from mcp import Client
 from typer.testing import CliRunner
 
-from keepfold import mcp_server
 from keepfold.cli import app
 from keepfold.mcp_server import build_server
+from keepfold.tools import restart
 from keepfold.vault import Vault
 
 MODULES = [
@@ -34,7 +34,7 @@ def test_import(name):
 
 @pytest.fixture
 def root(root_committed, monkeypatch):
-    monkeypatch.setattr(mcp_server, "CODE_MTIME", float("inf"))  # no restart_needed noise
+    monkeypatch.setattr(restart, "CODE_MTIME", float("inf"))  # no restart_needed noise
     return root_committed
 
 

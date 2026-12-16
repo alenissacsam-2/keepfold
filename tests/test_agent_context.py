@@ -14,8 +14,7 @@ from mcp import Client
 from mcp.types import Implementation
 from typer.testing import CliRunner
 
-from keepfold import access, mcp_server, packs, profiles
-from keepfold.app import targets
+from keepfold import access, ai_apps, mcp_server, packs, profiles
 from keepfold.cli import app
 from keepfold.vault import Vault
 
@@ -102,12 +101,12 @@ def test_codex_agents_md_block_add_refresh_remove(home, vroot):
     md = home / ".codex" / "AGENTS.md"
     mine = "# My rules\n\nAlways run the tests.\n"
     md.write_bytes(mine.encode())
-    t = targets.by_id()["codex"]
+    t = ai_apps.by_id()["codex"]
     rows = t.plan(True, entry(vroot))
     assert (str(md), "add") in [(r["file"], r["change"]) for r in rows]
     t.apply(entry(vroot))
     text = md.read_text(encoding="utf-8")
-    assert text.startswith(mine) and text.count(targets.START) == 1
+    assert text.startswith(mine) and text.count(ai_apps.START) == 1
     assert "- Call me Sam.\n- Reply in British English.\n" in text
     assert packs.PRIME_LINE in text and "^c-" not in text
     assert [b.read_bytes() for b in _baks(md)] == [mine.encode()]  # backed up first
@@ -118,12 +117,12 @@ def test_codex_agents_md_block_add_refresh_remove(home, vroot):
     # the core changes: the app's periodic check rewrites the block, nothing else
     md.write_text(text.replace(mine, "# My rules\n\nEdited by me.\n"), encoding="utf-8")
     note(vroot, "me/core.md", "id: core\n", "# Core\n\n## Core\n- Call me Alex.\n")
-    done = targets.refresh_rules(entry(vroot))
+    done = ai_apps.refresh_rules(entry(vroot))
     assert [(r["id"], r["change"]) for r in done] == [("codex", "update")]
     text = md.read_text(encoding="utf-8")
     assert "Call me Alex." in text and "Call me Sam." not in text
     assert text.startswith("# My rules\n\nEdited by me.\n")
-    assert targets.refresh_rules(entry(vroot)) == []  # unchanged: nothing written
+    assert ai_apps.refresh_rules(entry(vroot)) == []  # unchanged: nothing written
 
     t.remove()
     assert md.read_text(encoding="utf-8") == "# My rules\n\nEdited by me.\n"
@@ -136,7 +135,7 @@ def test_a_passing_error_never_strips_the_core_from_rules_files(home, vroot, mon
 
     (home / ".codex").mkdir()
     md = home / ".codex" / "AGENTS.md"
-    t = targets.by_id()["codex"]
+    t = ai_apps.by_id()["codex"]
     t.apply(entry(vroot))
     note(vroot, "me/core.md", "id: core\n", "# Core\n\n## Core\n- Call me Alex.\n")  # stale
     before, baks = md.read_bytes(), _baks(md)
@@ -145,7 +144,7 @@ def test_a_passing_error_never_strips_the_core_from_rules_files(home, vroot, mon
         raise VaultError("vault_locked", "The vault is busy; try again in a moment.")
 
     monkeypatch.setattr(profiles, "load", busy)
-    assert targets.refresh_rules(entry(vroot)) == []
+    assert ai_apps.refresh_rules(entry(vroot)) == []
     assert md.read_bytes() == before and _baks(md) == baks
     assert ("error", "The vault is busy; try again in a moment.") in [
         (r["change"], r["detail"]) for r in t.plan(True, entry(vroot))
@@ -160,7 +159,7 @@ def test_an_approve_into_the_core_refreshes_the_block_at_once(home, vroot, monke
 
     (home / ".codex").mkdir()
     md = home / ".codex" / "AGENTS.md"
-    targets.by_id()["codex"].apply(entry(vroot))
+    ai_apps.by_id()["codex"].apply(entry(vroot))
     assert "Call me Sam." in md.read_text(encoding="utf-8")
     core = mcp_server.Keepfold(Vault(vroot))
     out = core._call(
@@ -179,7 +178,7 @@ def test_an_approve_into_the_core_refreshes_the_block_at_once(home, vroot, monke
     def boom(base):
         raise RuntimeError("rules file locked")
 
-    monkeypatch.setattr(targets, "refresh_rules", boom)  # logged, never raised
+    monkeypatch.setattr(ai_apps, "refresh_rules", boom)  # logged, never raised
     core._call(
         "keepfold_patch",
         core.keepfold_patch,
@@ -192,20 +191,20 @@ def test_an_approve_into_the_core_refreshes_the_block_at_once(home, vroot, monke
 
 def test_cursor_and_vscode_rules_files(home, vroot):
     (home / ".cursor").mkdir()
-    vs = targets._vscode_user()
+    vs = ai_apps._vscode_user()
     vs.mkdir(parents=True)
     assert str(vs).startswith(str(home))
     for tid, path, head in (
-        ("cursor", home / ".cursor" / "rules" / "keepfold.mdc", targets.CURSOR_HEAD),
-        ("vscode", vs / "prompts" / "keepfold.instructions.md", targets.VSCODE_HEAD),
+        ("cursor", home / ".cursor" / "rules" / "keepfold.mdc", ai_apps.CURSOR_HEAD),
+        ("vscode", vs / "prompts" / "keepfold.instructions.md", ai_apps.VSCODE_HEAD),
     ):
-        t = targets.by_id()[tid]
+        t = ai_apps.by_id()[tid]
         t.apply(entry(vroot))
         text = path.read_text(encoding="utf-8")
         assert text.startswith(head) and "Call me Sam." in text and packs.PRIME_LINE in text
         assert not _baks(path)  # a new file: nothing to back up
         assert (
-            str(path) in next(r for r in targets.describe(entry(vroot)) if r["id"] == tid)["files"]
+            str(path) in next(r for r in ai_apps.describe(entry(vroot)) if r["id"] == tid)["files"]
         )
         t.remove()
         assert not path.exists() and len(_baks(path)) == 1  # only Keepfold's own rule was in it
@@ -217,20 +216,20 @@ def test_rules_file_with_owner_text_keeps_it(home, vroot):
     p.parent.mkdir()
     own = b"---\r\nalwaysApply: false\r\n---\r\nMy own rule.\r\n"  # a Windows file
     p.write_bytes(own)
-    t = targets.by_id()["cursor"]
+    t = ai_apps.by_id()["cursor"]
     t.apply(entry(vroot))
     assert p.read_bytes().startswith(own) and b"Call me Sam.\r\n" in p.read_bytes()
     t.remove()
     assert p.read_bytes() == own
 
 
-@pytest.mark.parametrize("bad", [f"x\n{targets.START}\nno end\n", "\udcff"])
+@pytest.mark.parametrize("bad", [f"x\n{ai_apps.START}\nno end\n", "\udcff"])
 def test_unparseable_rules_file_is_left_alone(home, vroot, bad):
     (home / ".codex").mkdir()
     md = home / ".codex" / "AGENTS.md"
     raw = bad.encode("utf-8", "surrogateescape")
     md.write_bytes(raw)
-    t = targets.by_id()["codex"]
+    t = ai_apps.by_id()["codex"]
     row = next(r for r in t.plan(True, entry(vroot)) if r["file"] == str(md))
     assert row["change"] == "error" and "untouched" in row["detail"]
     with pytest.raises(ValueError, match="untouched"):
@@ -240,7 +239,7 @@ def test_unparseable_rules_file_is_left_alone(home, vroot, bad):
 
 def test_block_without_a_vault_is_the_prime_line(home):
     (home / ".codex").mkdir()
-    t = targets.by_id()["codex"]
+    t = ai_apps.by_id()["codex"]
     t.apply({"command": "x", "args": ["mcp", "--vault", str(home / "nowhere")]})
     text = (home / ".codex" / "AGENTS.md").read_text(encoding="utf-8")
     assert packs.PRIME_LINE in text and "About me" not in text
@@ -255,7 +254,7 @@ def test_private_core_and_hidden_subjects_stay_out(home, vroot):
     )
     note(vroot, "me/preferences.md", "id: preferences\nprivate: true\n", PREFS)
     (home / ".codex").mkdir()
-    targets.by_id()["codex"].apply(entry(vroot))
+    ai_apps.by_id()["codex"].apply(entry(vroot))
     block = (home / ".codex" / "AGENTS.md").read_text(encoding="utf-8")
     out = block + "".join(packs.pack(Vault(vroot), n) for n in packs.PACKS)
     for canary in ("canary-core", "canary-pers", "python first", "tarot"):
@@ -276,7 +275,7 @@ def test_a_core_line_muted_in_the_xray_stays_out_of_rules_and_packs(home, vroot)
     assert "CANARY-MUTE-4Q" in packs.rule_block(v)
     xray.set_flag(v, "mute", xray.claim("c-mmmmm"), True)
     (home / ".codex").mkdir()
-    targets.by_id()["codex"].apply(entry(vroot))
+    ai_apps.by_id()["codex"].apply(entry(vroot))
     out = (home / ".codex" / "AGENTS.md").read_text(encoding="utf-8") + "".join(
         packs.pack(v, n) for n in packs.PACKS
     )
@@ -290,14 +289,14 @@ def test_rules_files_follow_each_apps_profile(home, vroot):
     (home / ".cursor").mkdir()
     (home / ".codex").mkdir()
     for tid in ("cursor", "codex"):
-        targets.by_id()[tid].apply(entry(vroot))
+        ai_apps.by_id()[tid].apply(entry(vroot))
     cursor = (home / ".cursor" / "rules" / "keepfold.mdc").read_text(encoding="utf-8")
     codex = (home / ".codex" / "AGENTS.md").read_text(encoding="utf-8")
     assert "Call me Sam." not in cursor and packs.PRIME_LINE in cursor
     assert "Call me Sam." in codex  # Codex's default profile has the core
     # the periodic pass keeps each file to its own profile
     note(vroot, "me/core.md", "id: core\n", "# Core\n\n## Core\n- Call me Alex.\n")
-    targets.refresh_rules(entry(vroot))
+    ai_apps.refresh_rules(entry(vroot))
     assert "Call me Alex." not in (home / ".cursor" / "rules" / "keepfold.mdc").read_text(
         encoding="utf-8"
     )

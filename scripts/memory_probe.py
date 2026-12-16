@@ -673,13 +673,13 @@ def launch_probe(
 
 
 def serve_child(tmp: Path, models: Path, scale: float) -> None:
-    """`keepfold mcp --vault` as an AI app starts it (taint.main), on the made-up vault with the
+    """`keepfold mcp --vault` as an AI app starts it (entry.main), on the made-up vault with the
     real models readable. On stderr every minute: `@@` and its memory and loaded models.
     keepfold.semantic is imported first, to point it at the models and scale its idle unload:
     numpy then loads before the handshake instead of in the warm-up a moment after."""
     import threading
 
-    from keepfold import semantic, taint
+    from keepfold import entry, semantic
 
     semantic.models_dir = lambda: models
     semantic.IDLE_UNLOAD *= scale
@@ -697,7 +697,7 @@ def serve_child(tmp: Path, models: Path, scale: float) -> None:
 
     threading.Thread(target=watch, daemon=True, name="probe-watch").start()
     sys.argv = ["keepfold", "mcp", "--vault", str(tmp / "vault")]
-    taint.main()
+    entry.main()
 
 
 class _StdioClient:

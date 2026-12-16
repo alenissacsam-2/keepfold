@@ -776,15 +776,14 @@ def rows(root: Path | None) -> list[dict]:
             "action": None if e["downloaded"] else _go("setup", t("Download")),
         }
     )
-    from keepfold import clients
-    from keepfold.app import targets
+    from keepfold import ai_apps, clients
 
     # with a vault, the same describe(entry) (and cache key) as the server's /api/status uses,
     # so `stale` (an entry naming another vault folder) costs nothing extra there
     entry = clients.server_entry(clients.mcp_command(), root) if v["ok"] else None
     ts = kept(
         ("targets", json.dumps(entry, sort_keys=True) if entry else None),
-        lambda: targets.describe(entry),
+        lambda: ai_apps.describe(entry),
     )
     on = [x["label"] for x in ts if x["connected"]]
     out.append(
@@ -807,7 +806,7 @@ def rows(root: Path | None) -> list[dict]:
             ),
             action=_go("connect", t("Open")),
         )
-    if stale := targets.ClaudeDesktop().other_copy():  # uncached: Apply fixes it at once
+    if stale := ai_apps.ClaudeDesktop().other_copy():  # uncached: Apply fixes it at once
         out[-1].update(
             state="warn",
             value=t("Claude Desktop runs a different copy of Keepfold"),

@@ -10,10 +10,11 @@ from mcp import Client
 from mcp.types import ElicitResult, ErrorData
 from typer.testing import CliRunner
 
-from keepfold import claims, know, mcp_server
+from keepfold import claims, know
 from keepfold.cli import app
 from keepfold.events import EventLog
 from keepfold.mcp_server import build_server
+from keepfold.tools import confirm
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -123,7 +124,7 @@ async def _slow():
 )
 def test_dialog_failure_falls_back_to_relayed(root, monkeypatch, reply):
     """Handshake era only: a 2026-07-28 server waits on nothing, the client drives the retry."""
-    monkeypatch.setattr(mcp_server, "ELICIT_WAIT", 0.2)  # _slow times out
+    monkeypatch.setattr(confirm, "ELICIT_WAIT", 0.2)  # _slow times out
     (out,), asked = drive(root, reply)
     assert len(asked) == 1 and out["changed"] is True
     (c,) = stamps(root)

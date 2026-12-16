@@ -245,8 +245,8 @@ def propose(vault, m: dict | None = None) -> dict:
     (approved) are never touched, and one under `## Not me` is not proposed again. Returns
     counts: proposed, kept, withdrawn, not_me."""
     from keepfold import claims, review
-    from keepfold.mcp_server import Keepfold  # the SDK: only when writing
     from keepfold.render import plain
+    from keepfold.tools.keepfold import Keepfold  # only when writing
 
     m = measure(vault) if m is None else m
     want = {("Everyone" if g == "all" else g): [MEASURED + x for x in style_lines(m, g)] for g in m}

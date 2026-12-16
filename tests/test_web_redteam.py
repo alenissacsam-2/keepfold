@@ -24,7 +24,7 @@ from conftest import note, run
 from test_webclip import make_pdf
 from test_webfetch import PUBLIC, Net, send
 
-from keepfold import mcp_server, sources, webclean, webclip, webfetch
+from keepfold import mcp_web_tools, sources, webclean, webclip, webfetch
 from keepfold.index import _wrap
 from keepfold.vault import Vault
 from keepfold.webfetch import WebFetchError
@@ -673,4 +673,4 @@ def test_the_probe_pages_are_what_the_cleaner_really_sees():
         c = webclean.clean(page(frag), URL)
         assert all(t in c.markdown for t in tokens)
     assert sources.scrub  # the tool and the clip both redact with this
-    assert mcp_server.CLIP_PREVIEW > 0
+    assert mcp_web_tools.CLIP_PREVIEW > 0

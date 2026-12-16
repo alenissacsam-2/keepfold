@@ -17,8 +17,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from keepfold import session, update
-from keepfold.app import actions, status, targets, wizard
+from keepfold import ai_apps, session, update
+from keepfold.app import actions, status, wizard
 
 
 @pytest.fixture
@@ -153,7 +153,7 @@ def test_ollama_install_never_asks_and_names_package_and_license(monkeypatch):
     """Deps A1: winget has no console in the app: --disable-interactivity, and the agreements
     are accepted only with a License link to show beside the button."""
     monkeypatch.setattr(sys, "platform", "win32")
-    monkeypatch.setattr(targets, "_which", lambda c: "winget" if c == "winget" else None)
+    monkeypatch.setattr(ai_apps, "_which", lambda c: "winget" if c == "winget" else None)
     plan = wizard.install_plan()
     assert plan["run"][:5] == ["winget", "install", "--id", "Ollama.Ollama", "-e"]
     assert {
@@ -210,7 +210,7 @@ def test_mac_install_git_opens_the_os_dialog(monkeypatch):
     monkeypatch.setattr(sys, "platform", "darwin")
     ran = []
     monkeypatch.setattr(
-        targets, "_run", lambda args, timeout=300: (ran.append(args), (True, ""))[1]
+        ai_apps, "_run", lambda args, timeout=300: (ran.append(args), (True, ""))[1]
     )
     out = wizard.install_git(None)
     assert ran == [["xcode-select", "--install"]]
@@ -235,7 +235,7 @@ def test_linux_git_plan_shows_apt(monkeypatch):
 
 @pytest.fixture
 def no_nvidia(monkeypatch):
-    monkeypatch.setattr(targets, "_which", lambda c: None)
+    monkeypatch.setattr(ai_apps, "_which", lambda c: None)
     wizard.hardware.cache_clear()
     yield
     wizard.hardware.cache_clear()
@@ -340,7 +340,7 @@ def _app_zip(tmp_path):
 
 def test_mac_plan_without_brew_fetches(monkeypatch, home):
     monkeypatch.setattr(sys, "platform", "darwin")
-    monkeypatch.setattr(targets, "_which", lambda c: None)
+    monkeypatch.setattr(ai_apps, "_which", lambda c: None)
     plan = wizard.install_plan()
     assert plan["run"] is None and plan["fetch"].endswith("Ollama-darwin.zip")
     assert plan["fetch"] == wizard.OLLAMA_RELEASE + "Ollama-darwin.zip"
@@ -348,7 +348,7 @@ def test_mac_plan_without_brew_fetches(monkeypatch, home):
     assert plan["to"] == str(home / "Applications") and plan["license"]
     assert plan["source"] == "github.com/ollama/ollama releases"
     assert wizard.install_dir() == home / "Applications"
-    monkeypatch.setattr(targets, "_which", lambda c: "/opt/homebrew/bin/brew")
+    monkeypatch.setattr(ai_apps, "_which", lambda c: "/opt/homebrew/bin/brew")
     plan = wizard.install_plan()
     assert plan["run"] == ["brew", "install", "ollama"] and plan["license"]
     assert "fetch" not in plan
@@ -356,7 +356,7 @@ def test_mac_plan_without_brew_fetches(monkeypatch, home):
 
 def test_fetch_ollama_checks_sum(tmp_path, monkeypatch, home):
     monkeypatch.setattr(sys, "platform", "darwin")
-    monkeypatch.setattr(targets, "_which", lambda c: None)
+    monkeypatch.setattr(ai_apps, "_which", lambda c: None)
     plan = wizard.install_plan()
     _fake_download(monkeypatch, _app_zip(tmp_path), "0" * 64 + "  ./Ollama-darwin.zip\n")
     with pytest.raises(ValueError, match="checksum"):
@@ -371,8 +371,8 @@ def test_fetch_ollama_checks_sum(tmp_path, monkeypatch, home):
 
 def test_fetch_ollama_mac_unzips_the_app_keeping_exec_bits(tmp_path, monkeypatch, home):
     monkeypatch.setattr(sys, "platform", "darwin")
-    monkeypatch.setattr(targets, "_which", lambda c: None)
-    monkeypatch.setattr(targets, "_run", lambda *a, **k: pytest.fail("nothing may run"))
+    monkeypatch.setattr(ai_apps, "_which", lambda c: None)
+    monkeypatch.setattr(ai_apps, "_run", lambda *a, **k: pytest.fail("nothing may run"))
     archive = _app_zip(tmp_path)
     sums = f"{'2' * 64}  ./ollama-darwin.tgz\n{update._sha256(archive)}  ./Ollama-darwin.zip\n"
     got = _fake_download(monkeypatch, archive, sums)
@@ -484,7 +484,7 @@ def test_download_follows_only_github_redirects(tmp_path, monkeypatch):
 def _linux(monkeypatch, machine="x86_64"):
     monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.setattr(wizard.platform, "machine", lambda: machine)
-    monkeypatch.setattr(targets, "_which", lambda c: None)
+    monkeypatch.setattr(ai_apps, "_which", lambda c: None)
 
 
 def _fake_unpack(monkeypatch, fail=False):
@@ -538,7 +538,7 @@ def test_ollama_sizes_per_os(monkeypatch):
 def test_fetch_ollama_linux_checksum_mismatch_installs_nothing(tmp_path, monkeypatch, home):
     _linux(monkeypatch)
     monkeypatch.setattr(wizard, "_unpack", lambda *a: pytest.fail("unpacked a bad download"))
-    monkeypatch.setattr(targets, "_run", lambda *a, **k: pytest.fail("nothing may run"))
+    monkeypatch.setattr(ai_apps, "_run", lambda *a, **k: pytest.fail("nothing may run"))
     archive, _ = _tarball(tmp_path)
     _fake_download(monkeypatch, archive, "0" * 64 + "  ./ollama-linux-amd64.tar.zst\n")
     plan = wizard.install_plan()
@@ -556,7 +556,7 @@ def test_fetch_ollama_linux_writes_user_unit(tmp_path, monkeypatch, home):
     monkeypatch.setattr(status, "_systemd", lambda: True)
     ran = []
     monkeypatch.setattr(
-        targets, "_run", lambda args, timeout=300: (ran.append(args), (True, ""))[1]
+        ai_apps, "_run", lambda args, timeout=300: (ran.append(args), (True, ""))[1]
     )
     _fake_download(monkeypatch, *_tarball(tmp_path))
     _fake_unpack(monkeypatch)
@@ -589,7 +589,7 @@ def test_fetch_ollama_linux_without_working_systemctl_falls_back_to_serve(
 
     _linux(monkeypatch)
     monkeypatch.setattr(status, "_systemd", lambda: True)
-    monkeypatch.setattr(targets, "_run", lambda args, timeout=300: (False, "no user bus"))
+    monkeypatch.setattr(ai_apps, "_run", lambda args, timeout=300: (False, "no user bus"))
     _fake_download(monkeypatch, *_tarball(tmp_path))
     _fake_unpack(monkeypatch)
     out = wizard.fetch_ollama(_job(), wizard.install_plan())
@@ -601,7 +601,7 @@ def test_fetch_ollama_linux_without_working_systemctl_falls_back_to_serve(
 
 def test_fetch_ollama_failed_unpack_leaves_no_partial_copy(tmp_path, monkeypatch, home):
     _linux(monkeypatch)
-    monkeypatch.setattr(targets, "_run", lambda *a, **k: pytest.fail("nothing may run"))
+    monkeypatch.setattr(ai_apps, "_run", lambda *a, **k: pytest.fail("nothing may run"))
     _fake_download(monkeypatch, *_tarball(tmp_path))
     _fake_unpack(monkeypatch, fail=True)
     plan = wizard.install_plan()

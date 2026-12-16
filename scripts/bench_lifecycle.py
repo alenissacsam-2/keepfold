@@ -73,6 +73,7 @@ import bench_search as bs
 
 from keepfold import chat_import, claims, logwriter, mcp_server, semantic
 from keepfold import forget as forget_mod
+from keepfold.tools import engine
 from keepfold.vault import Vault
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -235,7 +236,7 @@ class Live:
             )
             if p.returncode:
                 raise SystemExit(f"forget {s['id']}: {p.stderr or p.stdout}")
-            time.sleep(mcp_server.RESCAN_S + 0.1)  # the live server rescans other processes' edits
+            time.sleep(engine.RESCAN_S + 0.1)  # the live server rescans other processes' edits
             return
         if what == "chat_import":  # what the app and `keepfold import-chats --auto` run
             logwriter.flush(Vault(self.root))

@@ -199,9 +199,9 @@ def autostart_args() -> list[str]:
 
     if update.mode() != "app":
         raise ValueError("Start at login comes with the Keepfold app.")
-    from keepfold.app import bundle
+    from keepfold import app_bundle
 
-    return [bundle.LINUX_APP.as_posix(), "--hidden"]
+    return [app_bundle.LINUX_APP.as_posix(), "--hidden"]
 
 
 def _autostart_supported() -> bool:
@@ -219,9 +219,9 @@ def _smapp():  # tests replace this: never the real login items in a test
 
 
 def autostart_state() -> dict:
-    from keepfold.app import bundle
+    from keepfold import app_bundle
 
-    if bundle._mac_app():
+    if app_bundle._mac_app():
         st = _smapp().status()
         out = {"supported": True, "enabled": st == SM_ENABLED, "label": autostart_label()}
         return {**out, "note": APPROVE} if st == SM_APPROVAL else out
@@ -237,9 +237,9 @@ def set_autostart(enabled: bool) -> dict:
     """Start with Windows (Start at login on Mac and Linux) on or off, only on the user's click
     (D-11: the first-run guide's ticked box, the tray, Settings). Either choice counts as made
     (`autostart_asked`), so the guide's box shows it next time instead of its default."""
-    from keepfold.app import bundle
+    from keepfold import app_bundle
 
-    if bundle._mac_app():
+    if app_bundle._mac_app():
         svc = _smapp()
         ok, err = (svc.registerAndReturnError_ if enabled else svc.unregisterAndReturnError_)(None)
         # registered but waiting for approval counts as on; autostart_state says where
@@ -559,9 +559,9 @@ def _gnome_list(text: str) -> list[str]:
 
 
 def _gsettings(*args: str) -> tuple[bool, str]:
-    from keepfold.app import targets
+    from keepfold import ai_apps
 
-    return targets._run(["gsettings", *args], timeout=10)
+    return ai_apps._run(["gsettings", *args], timeout=10)
 
 
 def _gnome_binding(accel: str | None) -> bool:
@@ -582,10 +582,9 @@ def _gnome_binding(accel: str | None) -> bool:
                 "set", GNOME_SCHEMA, "custom-keybindings", repr([p for p in paths if p != GNOME_KB])
             )[0]
         return _gsettings("reset-recursively", entry)[0] and ok
-    from keepfold import clients
-    from keepfold.app import bundle
+    from keepfold import app_bundle, clients
 
-    cli = bundle.cli_path()
+    cli = app_bundle.cli_path()
     command = f"{shlex.quote(cli.as_posix() if cli else clients.keepfold_command())} capture"
     for key, value in (
         ("name", "Keepfold quick capture"),
@@ -1561,9 +1560,9 @@ def run(
         if hidden:  # Start with Windows: the page sleeps until the window is first opened
             d.sleep_later()
         else:
-            from keepfold.app import bundle
+            from keepfold import app_bundle
 
-            if bundle._mac_app():  # its login item passes no --hidden: tell from the launch
+            if app_bundle._mac_app():  # its login item passes no --hidden: tell from the launch
                 try:
                     d.launch_watch = _when_launched(d.launched)
                 except Exception as e:  # noqa: BLE001  (no pyobjc: the window shows)

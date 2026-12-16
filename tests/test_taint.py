@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 from conftest import events, run, tiers
 
-from keepfold import taint
+from keepfold import entry, taint
 
 pytestmark = pytest.mark.usefixtures("home")
 
@@ -234,7 +234,7 @@ def test_console_entry_and_no_vault(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("KEEPFOLD_VAULT", str(tmp_path / "missing"))
     monkeypatch.setattr(sys, "argv", ["keepfold", "taint"])
     monkeypatch.setattr(sys, "stdin", None)  # no stdin at all: still exits quietly
-    taint.main()
+    entry.main()
     assert capsys.readouterr().out == ""
     assert taint.run(hook("WebFetch")) is False  # no vault folder: nothing to mark
 
@@ -260,7 +260,7 @@ def test_a_quiet_payload_returns_before_the_home_is_read(tmp_path, monkeypatch):
     ]:
         seen.clear()
         monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(raw.encode())))
-        taint.main()
+        entry.main()
         assert seen == want, raw
     assert (tmp_path / taint.MARKER).exists()
 
@@ -319,7 +319,7 @@ def test_entry_points_cap_blas_threads_before_numpy_unless_the_user_chose(monkey
 )
 def test_mcp_options_take_only_the_forms_ai_apps_write(monkeypatch, args, want):
     monkeypatch.delenv("KEEPFOLD_VAULT", raising=False)
-    got = taint._mcp_options(args)
+    got = entry._mcp_options(args)
     assert got == (
         None if want is None else {"vault": None, "role": "owner", "private": False, **want}
     )
@@ -327,12 +327,12 @@ def test_mcp_options_take_only_the_forms_ai_apps_write(monkeypatch, args, want):
 
 def test_mcp_options_read_keepfold_vault_as_typer_does(monkeypatch, tmp_path):
     monkeypatch.setenv("KEEPFOLD_VAULT", "")  # empty: unset, as typer reads it
-    assert taint._mcp_options([])["vault"] is None
+    assert entry._mcp_options([])["vault"] is None
     monkeypatch.setenv("KEEPFOLD_VAULT", str(tmp_path))
-    assert taint._mcp_options([])["vault"] == tmp_path
-    assert taint._mcp_options(["--vault", "v"])["vault"] == Path("v")  # the option wins
+    assert entry._mcp_options([])["vault"] == tmp_path
+    assert entry._mcp_options(["--vault", "v"])["vault"] == Path("v")  # the option wins
     monkeypatch.setenv("_KEEPFOLD_COMPLETE", "bash_complete")  # shell completion: the CLI's
-    assert taint._mcp_options([]) is None
+    assert entry._mcp_options([]) is None
 
 
 def test_keepfold_mcp_skips_the_cli_with_its_outcome(tmp_path, monkeypatch, capsys):
@@ -353,7 +353,7 @@ def test_keepfold_mcp_skips_the_cli_with_its_outcome(tmp_path, monkeypatch, caps
     def console(args):
         monkeypatch.setattr(sys, "argv", ["keepfold", "mcp", *args])
         try:
-            taint.main()
+            entry.main()
         except SystemExit as e:
             return e.code, capsys.readouterr().err
         return 0, capsys.readouterr().err

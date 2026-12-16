@@ -125,6 +125,9 @@ def test_no_snapshot_readers():
         "dashboard.py",
         "loop_eval.py",
         "mcp_server.py",
+        "tools/engine.py",
+        "tools/served.py",
+        "tools/keepfold.py",
         "brain_mcp.py",
     ):
         assert "snapshot_path" not in (SRC / name).read_text(encoding="utf-8")

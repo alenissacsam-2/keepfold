@@ -39,6 +39,7 @@ from keepfold import (
     forget,
     localllm,
     logwriter,
+    mcp_resources,
     mcp_server,
     packs,
     prime_hook,
@@ -221,7 +222,7 @@ async def _mcp(root, out: dict[str, str]) -> set[str]:
         out["mcp initialize"] = c.instructions or ""
         listed = (await c.list_tools()).tools
         out["mcp tools/list"] = json.dumps([t.model_dump(mode="json") for t in listed])
-        for uri in mcp_server.RESOURCES:
+        for uri in mcp_resources.RESOURCES:
             try:
                 got = (await c.read_resource(uri)).contents[0].text
             except MCPError as e:

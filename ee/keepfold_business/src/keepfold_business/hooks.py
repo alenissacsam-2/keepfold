@@ -32,7 +32,8 @@ import anyio
 
 from keepfold import seams
 from keepfold.index import MAX_HITS, STATE_KINDS
-from keepfold.mcp_server import ERROR_NEXT, READ_ONLY_TOOLS
+from keepfold.mcp_text import READ_ONLY_TOOLS
+from keepfold.tools.hints import ERROR_NEXT
 from keepfold.vault import VaultError
 from keepfold_business import audit, federate, policy, spaces, tokens
 from keepfold_business.policy import Caller, Denied, Principal, View

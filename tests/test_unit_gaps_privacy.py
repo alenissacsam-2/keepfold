@@ -11,8 +11,8 @@ from pathlib import Path
 import pytest
 from conftest import FakeEmbed, note
 
-from keepfold import semantic
-from keepfold.app import actions, server, status, targets
+from keepfold import ai_apps, semantic
+from keepfold.app import actions, server, status
 from keepfold.browse import build, privacy, sites
 from keepfold.browse.privacy import Kept
 from keepfold.vault import Vault, VaultError
@@ -24,8 +24,8 @@ MARKERS = ("TITLEMARKER", "URLMARKER", "SEARCHMARKER", "markerdomain")
 @pytest.fixture(autouse=True)
 def no_process(monkeypatch):
     monkeypatch.setattr(actions, "_popen", lambda *a, **k: pytest.fail("no process in tests"))
-    monkeypatch.setattr(targets, "_run", lambda *a, **k: (False, "faked"))
-    monkeypatch.setattr(targets, "_which", lambda c: None)
+    monkeypatch.setattr(ai_apps, "_run", lambda *a, **k: (False, "faked"))
+    monkeypatch.setattr(ai_apps, "_which", lambda c: None)
 
 
 # ---- 1. app/actions: uploads and import jobs --------------------------------------------------
@@ -210,7 +210,7 @@ def test_status_safe_drops_every_free_text_value():
     assert status.safe(["not", "a", "dict"]) == {}
 
 
-# ---- 2. app/targets: connector files ---------------------------------------------------------
+# ---- 2. ai_apps: connector files ---------------------------------------------------------
 
 ENTRY = {"command": "keepfold", "args": ["mcp", "--vault", "C:\\v"]}
 
@@ -224,18 +224,18 @@ def test_edit_json_keeps_other_keys_backs_up_and_removes(tmp_path):
     p.write_text(
         '{"theme": "dark", "mcpServers": {"other": {"command": "x"}}}', encoding="utf-8-sig"
     )  # a BOM, as Notepad writes it
-    assert targets.edit_json(p, "mcpServers", ENTRY, dry_run=True) == "add"
+    assert ai_apps.edit_json(p, "mcpServers", ENTRY, dry_run=True) == "add"
     assert not _baks(p)  # a dry run writes nothing
-    assert targets.edit_json(p, "mcpServers", ENTRY) == "add"
+    assert ai_apps.edit_json(p, "mcpServers", ENTRY) == "add"
     d = json.loads(p.read_text(encoding="utf-8"))
     assert d["theme"] == "dark" and d["mcpServers"]["other"] == {"command": "x"}
     assert d["mcpServers"]["keepfold"] == ENTRY and len(_baks(p)) == 1
-    assert targets.edit_json(p, "mcpServers", ENTRY) == "none"
-    assert targets.edit_json(p, "mcpServers", {**ENTRY, "args": []}) == "update"
-    assert targets.edit_json(p, "mcpServers", None) == "remove"
+    assert ai_apps.edit_json(p, "mcpServers", ENTRY) == "none"
+    assert ai_apps.edit_json(p, "mcpServers", {**ENTRY, "args": []}) == "update"
+    assert ai_apps.edit_json(p, "mcpServers", None) == "remove"
     d = json.loads(p.read_text(encoding="utf-8"))
     assert "keepfold" not in d["mcpServers"] and d["mcpServers"]["other"] and d["theme"]
-    assert targets.edit_json(p, "mcpServers", None) == "none"
+    assert ai_apps.edit_json(p, "mcpServers", None) == "none"
 
 
 @pytest.mark.parametrize("bad", ['{"a": 1,}', "// c\n{}", "[1]", '{"mcpServers": []}'])
@@ -243,7 +243,7 @@ def test_edit_json_leaves_a_file_it_cannot_read_whole_untouched(tmp_path, bad):
     p = tmp_path / "mcp.json"
     p.write_text(bad, encoding="utf-8")
     with pytest.raises(ValueError, match="untouched"):
-        targets.edit_json(p, "mcpServers", ENTRY)
+        ai_apps.edit_json(p, "mcpServers", ENTRY)
     assert p.read_text(encoding="utf-8") == bad and not _baks(p)
 
 
@@ -251,16 +251,16 @@ def test_codex_text_round_trip_keeps_other_tables():
     import tomllib
 
     old = 'model = "o3"\n\n[mcp_servers.other]\ncommand = "x"\n\n[profiles.a]\nk = 1\n'
-    added = targets.codex_text(old, ENTRY)
+    added = ai_apps.codex_text(old, ENTRY)
     d = tomllib.loads(added)
     assert d["mcp_servers"]["keepfold"] == ENTRY and d["mcp_servers"]["other"] == {"command": "x"}
     assert d["model"] == "o3" and d["profiles"] == {"a": {"k": 1}}
-    gone = tomllib.loads(targets.codex_text(added, None))
+    gone = tomllib.loads(ai_apps.codex_text(added, None))
     assert gone == tomllib.loads(old)
     with pytest.raises(ValueError, match="untouched"):
-        targets.codex_text("[a\n", ENTRY)
+        ai_apps.codex_text("[a\n", ENTRY)
     with pytest.raises(ValueError, match="by hand"):  # an inline keepfold table is not edited
-        targets.codex_text('mcp_servers = { keepfold = { command = "y" } }\n', ENTRY)
+        ai_apps.codex_text('mcp_servers = { keepfold = { command = "y" } }\n', ENTRY)
 
 
 def test_only_lm_studio_gets_private_and_only_with_the_toggle(home):
@@ -270,14 +270,14 @@ def test_only_lm_studio_gets_private_and_only_with_the_toggle(home):
             f"browse:\n  private_mcp: {str(v).lower()}\n", encoding="utf-8"
         )
 
-    lms = targets.LMStudio()
-    others = [t for t in targets.targets() if not isinstance(t, targets.LMStudio)]
+    lms = ai_apps.LMStudio()
+    others = [t for t in ai_apps.targets() if not isinstance(t, ai_apps.LMStudio)]
     on(False)
-    assert targets._base(lms, "private", ENTRY) == ENTRY
+    assert ai_apps._base(lms, "private", ENTRY) == ENTRY
     on(True)
-    assert targets._base(lms, "private", ENTRY)["args"][-1] == targets.PRIVATE
-    assert targets._base(lms, True, ENTRY) == ENTRY  # a plain tick: no --private
-    assert all(targets._base(t, "private", ENTRY) == ENTRY for t in others)
+    assert ai_apps._base(lms, "private", ENTRY)["args"][-1] == ai_apps.PRIVATE
+    assert ai_apps._base(lms, True, ENTRY) == ENTRY  # a plain tick: no --private
+    assert all(ai_apps._base(t, "private", ENTRY) == ENTRY for t in others)
 
 
 # ---- 3. browse/privacy and browse/build ------------------------------------------------------

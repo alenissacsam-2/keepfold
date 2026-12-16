@@ -15,7 +15,7 @@ from conftest import FakeEmbed, note
 
 from keepfold import brain_host, forget, prefetch, semantic, xray
 from keepfold.mcp_server import Keepfold
-from keepfold.mcp_tools.prime import PrimeTools
+from keepfold.tools.prime import PrimeTools
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")

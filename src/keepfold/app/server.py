@@ -29,8 +29,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path, PurePosixPath
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
-from keepfold import atomic, i18n, update, vault_format
-from keepfold.app import actions, exports, news, status, targets
+from keepfold import ai_apps, atomic, i18n, update, vault_format
+from keepfold.app import actions, exports, news, status
 from keepfold.app.routes._common import (  # noqa: F401  (re-exported: `server.Busy` and the rest)
     CAPTURE_MAX,
     CLOUD_FIELDS,
@@ -188,7 +188,7 @@ def _open_path(p: Path) -> None:
     if sys.platform == "win32" and _open is webbrowser.open:
         os.startfile(p)
     elif _open is webbrowser.open and (cmd := _opener()):
-        targets._run([*cmd, str(p)], timeout=10)
+        ai_apps._run([*cmd, str(p)], timeout=10)
     else:
         _open(p.as_uri())
 
@@ -204,7 +204,7 @@ def _obsidian() -> bool:  # tests replace this
         except OSError, RuntimeError:  # no home, or a folder it may not read
             return False
     if sys.platform != "win32":
-        ok, out = targets._run(
+        ok, out = ai_apps._run(
             ["xdg-mime", "query", "default", "x-scheme-handler/obsidian"], timeout=5
         )
         return ok and bool(out)
@@ -393,7 +393,7 @@ class App(
         # X-ray's dry runs and compares: one read-only Index, one request at a time (_dry_index)
         self.dry, self.dry_index, self.dry_used = threading.Lock(), None, 0.0
         self.warming: threading.Thread | None = None  # `warm_status`'s thread
-        self.core = None  # (vault root, mcp_server.Keepfold) for the Review's clicks
+        self.core = None  # (vault root, tools.keepfold.Keepfold) for the Review's clicks
         self.reviewing = threading.Lock()  # one Review click at a time
         self.get = {
             "/api/status": self.status,
@@ -1417,7 +1417,7 @@ def start(
             except Exception as e:  # noqa: BLE001  (the next pass tries again)
                 echo(f"keepfold app: automatic chat import check failed: {_log_where(e)}")
             try:  # plan v9 item 8: the Keepfold block in agents' rules files follows the core
-                health.step("rules_refresh", lambda: targets.refresh_rules(app.entry()), app)
+                health.step("rules_refresh", lambda: ai_apps.refresh_rules(app.entry()), app)
             except Exception as e:  # noqa: BLE001  (the next pass tries again)
                 echo(f"keepfold app: rules block refresh failed: {_log_where(e)}")
             passes.run_new(app)  # the night passes, while app.night is on (none yet)

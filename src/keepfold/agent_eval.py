@@ -4,7 +4,7 @@ made-up vault, an AI app's MCP client name and a prompt.
 
 Layer A, model-free: each case's vault is built in a temp folder through keepfold.vault, and the
 text that client is served on the case's channels (keepfold_prime over MCP as that client, the
-rules-file block app/targets.py writes for it, a context pack) is checked for the lines it must
+rules-file block ai_apps.py writes for it, a context pack) is checked for the lines it must
 get and the ones it must not. The real serving code runs, never a copy of its logic.
 
 Layer B, owner-run only (`--model`): that text and the prompt go to the local model the owner
@@ -49,7 +49,7 @@ def build(root: Path, *blocks: dict) -> Vault:
             v.append_to_section("me", page, head, text)
     guesses = [g for b in blocks for g in b.get("guesses", [])]
     if guesses:
-        from keepfold.mcp_server import Keepfold
+        from keepfold.tools.keepfold import Keepfold
 
         c = Keepfold(v)  # in process, no user_confirmed: an AI app's inferred line, tier agent
         c.session = c.sessions.require("patch")  # the ambient session a tool call opens
@@ -63,9 +63,8 @@ def build(root: Path, *blocks: dict) -> Vault:
 
 def served(vault: Vault, case: dict) -> str:
     """What `case["client"]` is served on each of the case's channels, joined."""
-    from keepfold import packs
-    from keepfold.app import targets
-    from keepfold.mcp_server import Keepfold
+    from keepfold import ai_apps, packs
+    from keepfold.tools.keepfold import Keepfold
 
     out = []
     for ch in case["serve"]:
@@ -75,7 +74,7 @@ def served(vault: Vault, case: dict) -> str:
             out.append(c.keepfold_prime(case["prompt"])["context"])
         elif ch == "rules":
             entry = {"args": ["mcp", "--vault", str(vault.root)]}  # as clients.server_entry
-            out.append(targets.rule_block(entry, case["client"]))
+            out.append(ai_apps.rule_block(entry, case["client"]))
         elif ch.startswith("pack:"):
             out.append(packs.pack(vault, ch.removeprefix("pack:")))
         else:

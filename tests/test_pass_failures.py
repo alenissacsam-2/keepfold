@@ -14,6 +14,7 @@ from test_app import fakes as fakes
 from test_app import vault as vault
 
 from keepfold import (
+    ai_apps,
     ann_usearch,
     brainmap,
     browse_serve,
@@ -23,7 +24,7 @@ from keepfold import (
     flags,
     rollups,
 )
-from keepfold.app import server, status, targets
+from keepfold.app import server, status
 from keepfold.night import extract, health, ledger, passes
 from keepfold.night import file as night_file
 from keepfold.night import lint as night_lint
@@ -43,7 +44,7 @@ CALLEES = {
     "safety_net": (server.App, "safety_net_auto"),
     "fact_harvest": (fact_harvest, "auto"),
     "chat_import": (server.App, "chat_import_auto"),
-    "rules_refresh": (targets, "refresh_rules"),
+    "rules_refresh": (ai_apps, "refresh_rules"),
     "updates": (server.App, "update_quietly"),
     "piggyback": (fact_harvest, "after_chat"),
     "extract": (extract, "tick"),
@@ -392,7 +393,7 @@ THREADS = {
     ("app/status.py", "_refresh"): "refreshes a stale kept Status probe in the background",
     ("graph.py", "_run"): "fills the name keys of the graph at background priority, off a query "
     "(R60 G1); a failure is logged by type and the next query starts it again",
-    ("mcp_server.py", "self._build_index"): "the search index build, off the handshake",
+    ("tools/engine.py", "self._build_index"): "the search index build, off the handshake",
     ("mcp_server.py", "_warm_embedder"): "loads the embedder after the first request",
     ("mcp_server.py", "_start_work"): "the format stamp, sweep and catalog sync, off the "
     "handshake; its steps through night.health (WB5)",

@@ -1,5 +1,5 @@
 """Claude desktop (Chat) config files: where they live per OS, and the `keepfold` MCP server
-entry. Used by `keepfold setup`, `keepfold doctor` and the app; `app.targets` writes the files."""
+entry. Used by `keepfold setup`, `keepfold doctor` and the app; `ai_apps` writes the files."""
 
 from __future__ import annotations
 
@@ -73,10 +73,9 @@ def installed_keepfold() -> Path | None:
     """`bin\\keepfold.exe` of the KeepfoldSetup.exe install (the folder this Python runs from, else
     the one Apps & Features names, else the installer's default folder); the Mac or Linux app's
     own CLI (bundle.cli_path); else None."""
-    from keepfold import update
-    from keepfold.app import bundle
+    from keepfold import app_bundle, update
 
-    if (cli := bundle.cli_path()) is not None:
+    if (cli := app_bundle.cli_path()) is not None:
         return cli
     local = os.environ.get("LOCALAPPDATA")
     for d in (

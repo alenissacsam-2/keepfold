@@ -163,7 +163,7 @@ def lint_report(
 ) -> tuple[list[dict], dict]:
     """(findings sorted by SEVERITY, capped per KIND_CAP and at MAX_FINDINGS;
     {kind: total found} before any cut). `withheld`: bare ids of me/ pages whose claim text
-    the caller may not see (mcp_server.Keepfold._withheld). `notes`: `list(read_notes(vault))`
+    the caller may not see (tools.keepfold.Keepfold._withheld). `notes`: `list(read_notes(vault))`
     of a caller that walks the pages for more than this (the night pass)."""
     now = now or dt.datetime.now()
     if notes is None:

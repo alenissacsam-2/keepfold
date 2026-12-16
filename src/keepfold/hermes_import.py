@@ -1,5 +1,5 @@
 """`keepfold import hermes`: what Hermes Agent knows about the owner, read from its home folder
-(the one `keepfold setup` finds: app.targets.hermes_home) and nothing written back.
+(the one `keepfold setup` finds: ai_apps.hermes_home) and nothing written back.
 
 Facts, read in the MIT hermes-agent clone (formats only, no code taken):
 - memories/USER.md (who the owner is) and memories/MEMORY.md (the agent's own notes): entries
@@ -42,7 +42,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from keepfold import chat_import, importers, memrec, memwrite, sources
-from keepfold.app.targets import hermes_home
+from keepfold.ai_apps import hermes_home
 from keepfold.catalog import page_slug
 from keepfold.prime import PLAYBOOK_TAG
 from keepfold.vault import Vault, VaultError

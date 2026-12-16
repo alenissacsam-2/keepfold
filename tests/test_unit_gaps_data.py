@@ -10,8 +10,8 @@ from datetime import UTC, datetime
 import pytest
 from conftest import git
 
-from keepfold import backup, events, logwriter, recall_log, session, taint
-from keepfold.app import actions, server, status, targets, wizard
+from keepfold import ai_apps, backup, events, logwriter, recall_log, session, taint
+from keepfold.app import actions, server, status, wizard
 from keepfold.catalog import Catalog, resolve_or_inbox
 from keepfold.vault import Vault, VaultError
 
@@ -237,13 +237,13 @@ def test_test_and_save_writes_config_only_after_a_pass(config, monkeypatch):
 
 
 def test_install_ollama_runs_only_the_shown_command(monkeypatch):
-    monkeypatch.setattr(targets, "_which", lambda c: None)
+    monkeypatch.setattr(ai_apps, "_which", lambda c: None)
     monkeypatch.setattr(actions, "_popen", lambda *a, **k: pytest.fail("nothing may run"))
     if wizard.install_plan().get("fetch"):
         pytest.skip("this platform downloads Ollama itself (tests/test_wizard.py covers it)")
     with pytest.raises(ValueError, match="Install Ollama yourself"):
         wizard.install_ollama(server.Job("i", "s", True))
-    monkeypatch.setattr(targets, "_which", lambda c: f"C:/bin/{c}.exe")
+    monkeypatch.setattr(ai_apps, "_which", lambda c: f"C:/bin/{c}.exe")
     ran = []
 
     class P:
@@ -260,12 +260,12 @@ def test_install_ollama_runs_only_the_shown_command(monkeypatch):
 
 
 def test_ollama_exe_finds_the_windows_install_off_path(monkeypatch, home):
-    monkeypatch.setattr(targets, "_which", lambda c: None)
+    monkeypatch.setattr(ai_apps, "_which", lambda c: None)
     monkeypatch.setenv("LOCALAPPDATA", str(home / "L"))
     assert wizard.ollama_exe() is None
     exe = home / "L" / "Programs" / "Ollama" / "ollama.exe"
     exe.parent.mkdir(parents=True)
     exe.write_bytes(b"")
     assert wizard.ollama_exe() == str(exe)
-    monkeypatch.setattr(targets, "_which", lambda c: "C:/on/path/ollama.exe")
+    monkeypatch.setattr(ai_apps, "_which", lambda c: "C:/on/path/ollama.exe")
     assert wizard.ollama_exe() == "C:/on/path/ollama.exe"

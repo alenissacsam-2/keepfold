@@ -20,8 +20,8 @@ from urllib.parse import quote
 import pytest
 from conftest import windows_browsers
 
-from keepfold import clients, update
-from keepfold.app import actions, server, status, targets, wizard
+from keepfold import ai_apps, clients, update
+from keepfold.app import actions, server, status, wizard
 
 pytestmark = pytest.mark.usefixtures("home")
 ENTRY = {"command": "C:\\tools\\keepfold.exe", "args": ["mcp", "--vault", 'C:\\notes "v"']}
@@ -53,8 +53,8 @@ def fakes(monkeypatch):
     def no_runner(*a, **k):
         raise OSError("no runner in tests")
 
-    monkeypatch.setattr(targets, "_which", lambda c: None)
-    monkeypatch.setattr(targets, "_run", run)
+    monkeypatch.setattr(ai_apps, "_which", lambda c: None)
+    monkeypatch.setattr(ai_apps, "_run", run)
     monkeypatch.setattr(actions, "_popen", popen)
     monkeypatch.setattr(server, "_open", lambda url: calls.append(["open", url]))
     monkeypatch.setattr(server, "_obsidian", lambda: True)  # never this computer's registry
@@ -400,7 +400,7 @@ def test_lands_on_setup_until_the_vault_and_an_app_or_a_skipped_connect(app, mon
     assert taint.config()["app"] == {"other": 1}
     assert call(app, "GET", "/api/status")[1]["land"] == "setup"
     assert call(app, "POST", "/api/setup/skip", {"skipped": "yes"})[0] == 400
-    monkeypatch.setattr(targets, "describe", lambda base: [{"label": "Claude", "connected": True}])
+    monkeypatch.setattr(ai_apps, "describe", lambda base: [{"label": "Claude", "connected": True}])
     assert call(app, "GET", "/api/status")[1]["land"] == "status"
 
 
@@ -513,10 +513,10 @@ def _baks(p: Path) -> list[Path]:
 @pytest.mark.parametrize("tid", JSON_TARGETS)
 def test_json_connector_add_remove_keep_backup(home, tid):
     rel = JSON_TARGETS[tid]
-    path = home / rel if rel else targets._vscode_user() / "mcp.json"  # APPDATA is in home
+    path = home / rel if rel else ai_apps._vscode_user() / "mcp.json"  # APPDATA is in home
     assert str(path).startswith(str(home))
     key = "servers" if tid == "vscode" else "mcpServers"
-    t = targets.by_id()[tid]
+    t = ai_apps.by_id()[tid]
     assert not t.detect() and not t.connected()
     path.parent.mkdir(parents=True)
     assert t.detect()
@@ -547,7 +547,7 @@ def test_antigravity_moves_to_its_2_0_config_file(home):
     new = home / ".gemini" / "config" / "mcp_config.json"
     old.parent.mkdir(parents=True)
     old.write_text(json.dumps({"mcpServers": {"keepfold": ENTRY}}), encoding="utf-8")
-    t = targets.by_id()["antigravity"]
+    t = ai_apps.by_id()["antigravity"]
     assert t.detect() and t.connected() and t.paths() == [new]
     assert [r["change"] for r in t.plan(True, ENTRY)] == ["add"]  # describe: stale
     t.apply(ENTRY)
@@ -566,7 +566,7 @@ def test_bad_json_is_refused_and_untouched(home, bad):
     path = home / ".cursor" / "mcp.json"
     path.parent.mkdir(parents=True)
     path.write_text(bad, encoding="utf-8")
-    t = targets.by_id()["cursor"]
+    t = ai_apps.by_id()["cursor"]
     rows = t.plan(True, ENTRY)
     assert rows[0]["change"] == "error" and "untouched" in rows[0]["detail"]
     with pytest.raises(ValueError, match="untouched"):
@@ -576,7 +576,7 @@ def test_bad_json_is_refused_and_untouched(home, bad):
 
 def test_new_file_gets_no_backup(home):
     (home / ".cursor").mkdir()
-    t = targets.by_id()["cursor"]
+    t = ai_apps.by_id()["cursor"]
     t.apply(ENTRY)
     p = home / ".cursor" / "mcp.json"
     assert json.loads(p.read_text())["mcpServers"]["keepfold"] == ENTRY and not _baks(p)
@@ -588,7 +588,7 @@ def test_claude_desktop_uses_its_config_folder(home):
         / {"win32": "APPDATA", "darwin": "Library/Application Support"}.get(sys.platform, ".config")
         / "Claude"
     )  # clients.claude_desktop_config_paths
-    t = targets.by_id()["claude-desktop"]
+    t = ai_apps.by_id()["claude-desktop"]
     if not str(folder).startswith(str(home)):
         pytest.skip("APPDATA is not under the temp home")
     assert not t.detect()
@@ -607,7 +607,7 @@ def test_gemini_block_between_markers(home):
     (home / ".gemini").mkdir()
     md = home / ".gemini" / "GEMINI.md"
     md.write_text("# Mine\n\nKeep this.\n", encoding="utf-8")
-    t = targets.by_id()["gemini-cli"]
+    t = ai_apps.by_id()["gemini-cli"]
     assert {r["file"] for r in t.plan(True, ENTRY)} == {
         str(home / ".gemini" / "settings.json"),
         str(md),
@@ -615,7 +615,7 @@ def test_gemini_block_between_markers(home):
     t.apply(ENTRY)
     t.apply(ENTRY)  # idempotent: one block
     text = md.read_text(encoding="utf-8")
-    assert text.count(targets.Gemini.START) == 1 and text.startswith("# Mine\n\nKeep this.\n")
+    assert text.count(ai_apps.Gemini.START) == 1 and text.startswith("# Mine\n\nKeep this.\n")
     t.remove()
     assert md.read_text(encoding="utf-8") == "# Mine\n\nKeep this.\n"
     assert t.plan(False) == []
@@ -640,7 +640,7 @@ def test_codex_toml_exact_writer(home):
     p = home / ".codex" / "config.toml"
     p.parent.mkdir()
     p.write_text(CODEX, encoding="utf-8")
-    t = targets.by_id()["codex"]
+    t = ai_apps.by_id()["codex"]
     assert t.detect() and not t.connected()
     t.apply(ENTRY)
     data = tomllib.loads(p.read_text(encoding="utf-8"))
@@ -656,7 +656,7 @@ def test_codex_toml_exact_writer(home):
 def test_codex_refuses_bad_or_inline_toml(home):
     p = home / ".codex" / "config.toml"
     p.parent.mkdir()
-    t = targets.by_id()["codex"]
+    t = ai_apps.by_id()["codex"]
     for bad in ('model = "o3\n', 'mcp_servers = { keepfold = { command = "x" } }\n'):
         p.write_text(bad, encoding="utf-8")
         assert t.plan(True, ENTRY)[0]["change"] == "error"
@@ -673,27 +673,26 @@ def test_codex_sub_table_of_keepfold_goes_too(home):
         "\n[tui]\nx = 1\n",
         encoding="utf-8",
     )
-    targets.by_id()["codex"].apply(ENTRY)
+    ai_apps.by_id()["codex"].apply(ENTRY)
     data = tomllib.loads(p.read_text(encoding="utf-8"))
     assert data["mcp_servers"]["keepfold"] == ENTRY and data["tui"] == {"x": 1}
 
 
 def test_claude_code_plugin_via_cli(home, monkeypatch, fakes):
     monkeypatch.setattr(
-        targets, "_which", lambda c: "C:\\bin\\claude.exe" if c == "claude" else None
+        ai_apps, "_which", lambda c: "C:\\bin\\claude.exe" if c == "claude" else None
     )
     monkeypatch.setattr(
-        targets, "_run", lambda args, timeout=300: (fakes.append(args), (True, "ok"))[1]
+        ai_apps, "_run", lambda args, timeout=300: (fakes.append(args), (True, "ok"))[1]
     )
-    t = targets.by_id()["claude-code"]
+    t = ai_apps.by_id()["claude-code"]
     assert t.detect() and not t.connected()
     plan = t.plan(True, ENTRY)
     assert len(plan) == 1 and "claude plugin install keepfold@keepfold" in plan[0]["detail"]
     t.apply(ENTRY)
-    from keepfold import cli
 
     assert fakes[-2:] == [
-        ["C:\\bin\\claude.exe", "plugin", "marketplace", "add", str(cli._marketplace())],
+        ["C:\\bin\\claude.exe", "plugin", "marketplace", "add", str(ai_apps.marketplace())],
         ["C:\\bin\\claude.exe", "plugin", "install", "keepfold@keepfold"],
     ]
     s = home / ".claude" / "settings.json"
@@ -707,7 +706,7 @@ def test_claude_code_plugin_via_cli(home, monkeypatch, fakes):
 def test_claude_code_without_cli_edits_claude_json(home):
     p = home / ".claude.json"
     p.write_text('{"numStartups": 3, "mcpServers": {"x": {"command": "y"}}}', encoding="utf-8")
-    t = targets.by_id()["claude-code"]
+    t = ai_apps.by_id()["claude-code"]
     assert t.detect()
     t.apply(ENTRY)
     data = json.loads(p.read_text())
@@ -732,7 +731,7 @@ def test_connect_over_the_api(app, home, vault):
     assert len(rows) == 14 and rows["cursor"]["detected"] and not rows["windsurf"]["detected"]
     from keepfold import packs  # CN: Copy instructions copies this, on rows saying where
 
-    assert js["instructions"] == packs.USE_TEXT and rows["cursor"]["paste"] == targets.PASTE_CURSOR
+    assert js["instructions"] == packs.USE_TEXT and rows["cursor"]["paste"] == ai_apps.PASTE_CURSOR
     assert (
         str(vault.resolve())
         in json.loads(rows["cursor"]["snippet"])["mcpServers"]["keepfold"]["args"]
@@ -1364,7 +1363,7 @@ def test_llm_pull_runs_ollama_pull_with_the_name(app, monkeypatch):
     assert call(app, "POST", "/api/llm/pull", {"name": "gpt-oss:20b-cloud"})[0] == 400
     call(app, "POST", "/api/llm/pull", {"name": "gemma3:2b"})  # not installed
     assert "not installed" in wait_job(app)["error"] and started == []
-    monkeypatch.setattr(targets, "_which", lambda c: "C:\\o\\ollama.exe" if c == "ollama" else None)
+    monkeypatch.setattr(ai_apps, "_which", lambda c: "C:\\o\\ollama.exe" if c == "ollama" else None)
     call(app, "POST", "/api/llm/pull", {"name": "gemma3:2b"})  # installed, not answering
     assert wizard.STOPPED.format("Ollama") in wait_job(app)["error"] and started == []
     monkeypatch.setattr(status, "ollama_models", list)
@@ -1388,15 +1387,15 @@ def test_one_job_at_a_time(app, unlocked):
 
 def test_recommendation_by_memory(monkeypatch):
     assert wizard.recommend() == "2b"  # every computer (owner rule); see test_wizard.py
-    monkeypatch.setattr(targets, "_which", lambda c: "nvidia-smi")
-    monkeypatch.setattr(targets, "_run", lambda a, timeout=0: (True, "8192\n6144\n"))
+    monkeypatch.setattr(ai_apps, "_which", lambda c: "nvidia-smi")
+    monkeypatch.setattr(ai_apps, "_run", lambda a, timeout=0: (True, "8192\n6144\n"))
     wizard.hardware.cache_clear()  # probed once per app run
     assert wizard.hardware() == {
         "kind": "gpu",
         "gb": 8.0,
         "label": "8 GB of graphics memory (NVIDIA)",
     }
-    monkeypatch.setattr(targets, "_which", lambda c: None)
+    monkeypatch.setattr(ai_apps, "_which", lambda c: None)
     assert wizard.hardware()["kind"] == "gpu"  # cached
     # no Apple Silicon or AMD card either: a Mac runner's unified memory counts as graphics memory
     monkeypatch.setattr(wizard.platform, "machine", lambda: "x86_64")
@@ -1427,7 +1426,7 @@ class FakeProc:
 
 def test_setup_pull_streams_progress_and_cancels(app, monkeypatch):
     started = []
-    monkeypatch.setattr(targets, "_which", lambda c: "C:\\o\\ollama.exe" if c == "ollama" else None)
+    monkeypatch.setattr(ai_apps, "_which", lambda c: "C:\\o\\ollama.exe" if c == "ollama" else None)
     monkeypatch.setattr(
         actions,
         "_popen",
@@ -1500,7 +1499,7 @@ def test_runner_states_and_a_stopped_test_says_start(app, monkeypatch):
 
     assert wizard.runner_state("ollama") == "not_installed"
     assert wizard.runner_state("lmstudio") == "not_installed"
-    monkeypatch.setattr(targets, "_which", lambda c: "C:\\o\\ollama.exe" if c == "ollama" else None)
+    monkeypatch.setattr(ai_apps, "_which", lambda c: "C:\\o\\ollama.exe" if c == "ollama" else None)
     assert wizard.runner_state("ollama") == "stopped"
     _, s, _, _ = call(app, "GET", "/api/setup")
     assert s["runner"]["ollama"]["state"] == "stopped" and not s["runner"]["done"]
@@ -1519,7 +1518,7 @@ def test_start_ollama_detached_then_waits_until_it_answers(monkeypatch, home):
     import sys
 
     started, serving = [], []
-    monkeypatch.setattr(targets, "_which", lambda c: "C:\\o\\ollama.exe" if c == "ollama" else None)
+    monkeypatch.setattr(ai_apps, "_which", lambda c: "C:\\o\\ollama.exe" if c == "ollama" else None)
     monkeypatch.setattr(status, "ollama_models", lambda: [] if serving else None)
     monkeypatch.setattr(
         actions, "_popen", lambda args, **k: (started.append((args, k)), serving.append(1))
@@ -1538,7 +1537,7 @@ def test_start_ollama_detached_then_waits_until_it_answers(monkeypatch, home):
         serving.clear()
         wizard.start("ollama")
         assert started[-1][0] == [str(app_exe)]
-    monkeypatch.setattr(targets, "_which", lambda c: None)
+    monkeypatch.setattr(ai_apps, "_which", lambda c: None)
     serving.clear()
     with pytest.raises(ValueError, match="not installed"):
         wizard.start("ollama")
@@ -1553,7 +1552,7 @@ def test_start_lmstudio_runs_lms_server_start(monkeypatch, fakes):
         localllm, "lmstudio_state", lambda config=None: {"port": ports[-1], "loaded": []}
     )
     monkeypatch.setattr(
-        targets,
+        ai_apps,
         "_run",
         lambda args, timeout=300: (fakes.append(list(args)), ports.append(1234), (True, "started"))[
             -1
@@ -1562,7 +1561,7 @@ def test_start_lmstudio_runs_lms_server_start(monkeypatch, fakes):
     assert wizard.runner_state("lmstudio") == "stopped"
     out = wizard.start("lmstudio")
     assert out["ok"] and fakes[-1] == ["C:\\lms\\lms.exe", "server", "start"]
-    monkeypatch.setattr(targets, "_run", lambda args, timeout=300: (False, "boom"))
+    monkeypatch.setattr(ai_apps, "_run", lambda args, timeout=300: (False, "boom"))
     ports.append(None)
     with pytest.raises(ValueError, match="lms server start"):
         wizard.start("lmstudio")
@@ -1602,7 +1601,7 @@ def test_start_at_login_outside_windows(monkeypatch, home, fakes, plat, systemd,
     monkeypatch.setattr(status, "_systemd", lambda: systemd)
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
     monkeypatch.setattr(
-        targets, "_run", lambda args, timeout=300: (fakes.append(list(args)), (True, ""))[-1]
+        ai_apps, "_run", lambda args, timeout=300: (fakes.append(list(args)), (True, ""))[-1]
     )
     root, f = PurePosixPath("/home/sam/my vault 100%"), home / rel
     assert status.login_task() == {"supported": True, "exists": False}
@@ -1679,7 +1678,7 @@ def test_change_folder_leaves_another_installs_start_at_login_alone(
     """A login entry this Keepfold did not make for the old folder (another install's receiver,
     or another vault) is never re-pointed by a vault move: a test copy once took over the
     owner's real entry this way."""
-    monkeypatch.setattr(targets, "_which", lambda c: None)
+    monkeypatch.setattr(ai_apps, "_which", lambda c: None)
     monkeypatch.setattr(status, "login_file", lambda: None)  # the Run key, as on Windows
     logins = []
     monkeypatch.setattr(actions, "login", lambda job, root, on: logins.append((root, on)))
@@ -1700,13 +1699,13 @@ def test_change_folder_asks_to_move_connected_apps_and_moves_start_at_login(
     """FX1 6b/6c: after a real vault change the job says `reconnect` while an app still
     names the old folder (Connect's Apply moves it); Start at login is re-registered for the
     new vault (registration mocked). The same folder again changes nothing."""
-    monkeypatch.setattr(targets, "_which", lambda c: None)
-    monkeypatch.setattr(targets, "_run", lambda *a, **k: (False, "no runs in tests"))
+    monkeypatch.setattr(ai_apps, "_which", lambda c: None)
+    monkeypatch.setattr(ai_apps, "_run", lambda *a, **k: (False, "no runs in tests"))
     monkeypatch.setattr(status, "login_file", lambda: None)  # the Run key, as on Windows
     logins = []
     monkeypatch.setattr(actions, "login", lambda job, root, on: logins.append((root, on)))
     (home / ".codeium" / "windsurf").mkdir(parents=True)
-    targets.apply_all({"windsurf": True}, app.entry())
+    ai_apps.apply_all({"windsurf": True}, app.entry())
     _no_real_run_key[status.LOGIN_TASK] = status.login_command(vault)
     call(app, "POST", "/api/setup/vault", {"path": str(vault)})  # the same folder
     job = wait_job(app)
@@ -1717,7 +1716,7 @@ def test_change_folder_asks_to_move_connected_apps_and_moves_start_at_login(
     assert job["error"] is None and job["result"]["reconnect"] is True
     assert logins == [(new.resolve(), True)]
     assert "Start at login now uses the new folder." in job["result"]["lines"]
-    targets.apply_all({"windsurf": True}, app.entry())  # Connect's Apply
+    ai_apps.apply_all({"windsurf": True}, app.entry())  # Connect's Apply
     call(app, "POST", "/api/setup/vault", {"path": str(vault)})  # back: windsurf names `new`
     assert wait_job(app)["result"]["reconnect"] is True
 
@@ -1755,7 +1754,7 @@ def _home_bytes(home) -> bytes:
 
 
 def test_no_target_writes_private_but_lm_studio_opt_in(home):
-    for t in targets.targets():  # every app found on this (temp) computer
+    for t in ai_apps.targets():  # every app found on this (temp) computer
         for p in t.paths():
             p.parent.mkdir(parents=True, exist_ok=True)
     for d in (
@@ -1767,34 +1766,34 @@ def test_no_target_writes_private_but_lm_studio_opt_in(home):
         ".config/Claude",
     ):  # macOS, Linux
         (home / d).mkdir(parents=True, exist_ok=True)
-    ids = [t.id for t in targets.targets()]
-    assert all(targets.by_id()[i].detect() for i in ids)
-    done = targets.apply_all(dict.fromkeys(ids, True), ENTRY)
+    ids = [t.id for t in ai_apps.targets()]
+    assert all(ai_apps.by_id()[i].detect() for i in ids)
+    done = ai_apps.apply_all(dict.fromkeys(ids, True), ENTRY)
     assert {r["id"] for r in done if r["change"] != "error"} == set(ids), done
     assert b"--private" not in _home_bytes(home)
 
     for on in (False, True):  # the opt-in: refused for all while off, LM Studio only when on
         _private_on(home, on)
         for i in ids:
-            rows = targets.plan_all({i: "private"}, ENTRY)
+            rows = ai_apps.plan_all({i: "private"}, ENTRY)
             if on and i == "lmstudio":
                 assert [r["change"] for r in rows] == ["update"]
             else:
                 assert [r["change"] for r in rows] == ["error"], (i, rows)
-                assert targets.apply_all({i: "private"}, ENTRY) == []
+                assert ai_apps.apply_all({i: "private"}, ENTRY) == []
         assert b"--private" not in _home_bytes(home)
-    targets.apply_all({"lmstudio": "private"}, ENTRY)
+    ai_apps.apply_all({"lmstudio": "private"}, ENTRY)
     lms = home / ".lmstudio" / "mcp.json"
     assert json.loads(lms.read_text())["mcpServers"]["keepfold"]["args"][-1] == "--private"
-    assert targets.by_id()["lmstudio"].private()
+    assert ai_apps.by_id()["lmstudio"].private()
     rest = [
         p
         for p in home.rglob("*")
         if p.is_file() and p != lms and ".keepfold" not in p.parts and not p.name.endswith(".bak")
     ]
     assert not [p for p in rest if b"--private" in p.read_bytes()]
-    targets.apply_all({"lmstudio": True}, ENTRY)  # unticking the opt-in takes it out
-    assert "--private" not in lms.read_text() and not targets.by_id()["lmstudio"].private()
+    ai_apps.apply_all({"lmstudio": True}, ENTRY)  # unticking the opt-in takes it out
+    assert "--private" not in lms.read_text() and not ai_apps.by_id()["lmstudio"].private()
 
 
 def test_connect_offers_private_only_for_lm_studio_when_on(app, home):
@@ -2077,7 +2076,7 @@ def test_setup_start_and_one_click_model(app, monkeypatch):
         def classify(self, text, labels):
             return "programming", 0.9
 
-    monkeypatch.setattr(targets, "_which", lambda c: "C:\\o\\ollama.exe" if c == "ollama" else None)
+    monkeypatch.setattr(ai_apps, "_which", lambda c: "C:\\o\\ollama.exe" if c == "ollama" else None)
     monkeypatch.setattr(status, "ollama_models", list)
     pulled = []
     monkeypatch.setattr(
@@ -2779,9 +2778,9 @@ def test_claude_code_plugin_route_is_labelled_as_commands(vault, monkeypatch):
     """QA 8: Claude Code's plugin route shows commands, not a config entry."""
     from keepfold import clients
 
-    monkeypatch.setattr(targets.ClaudeCode, "_plugin_route", lambda self: True)
+    monkeypatch.setattr(ai_apps.ClaudeCode, "_plugin_route", lambda self: True)
     base = clients.server_entry("keepfold", vault)
-    rows = {t["id"]: t for t in targets.describe(base)}
+    rows = {t["id"]: t for t in ai_apps.describe(base)}
     assert rows["claude-code"]["commands"] is True
     assert rows["claude-code"]["snippet"].startswith("claude plugin ")
     assert not any(t.get("commands") for i, t in rows.items() if i != "claude-code")
@@ -3371,12 +3370,12 @@ def test_update_apply_app_mode_refuses_a_lower_or_equal_version(app, github, mon
 def test_no_write_access_offers_download(app, github, monkeypatch, tmp_path):
     """Review Focus 3: a standard Mac user cannot change /Applications. Update now offers the
     release page instead of failing, and downloads nothing."""
-    from keepfold.app import bundle
+    from keepfold import app_bundle
 
     monkeypatch.setattr(update, "mode", lambda: "app")
     monkeypatch.setattr(sys, "platform", "darwin")
     mac_app = tmp_path / "Applications" / "Keepfold.app"
-    monkeypatch.setattr(bundle, "app_path", lambda: mac_app)
+    monkeypatch.setattr(app_bundle, "app_path", lambda: mac_app)
     monkeypatch.setattr(update, "_writable", lambda p: p != mac_app.parent)
     monkeypatch.setattr(update, "download_asset", lambda *a: pytest.fail("downloaded"))
     call(app, "POST", "/api/update/apply", {})
@@ -3410,7 +3409,7 @@ def test_open_path_uses_os_opener(monkeypatch, tmp_path, plat, opener):
     monkeypatch.setattr(webbrowser, "open", lambda *a, **k: pytest.fail("opened the browser"))
     monkeypatch.setattr(server, "_open", webbrowser.open)  # the default, not the fakes' recorder
     monkeypatch.setattr(
-        targets, "_run", lambda args, timeout=300: ran.append((args, timeout)) or (True, "")
+        ai_apps, "_run", lambda args, timeout=300: ran.append((args, timeout)) or (True, "")
     )
     monkeypatch.setattr(sys, "platform", plat)
     server._open_path(tmp_path)
@@ -3574,7 +3573,7 @@ def test_obsidian_is_found_on_linux_by_its_xdg_handler(monkeypatch, ran, found):
     monkeypatch.setattr(sys, "platform", "linux")
     calls = []
     monkeypatch.setattr(
-        targets, "_run", lambda args, timeout=300: calls.append((args, timeout)) or ran
+        ai_apps, "_run", lambda args, timeout=300: calls.append((args, timeout)) or ran
     )
     assert REAL_OBSIDIAN() is found
     assert calls == [(["xdg-mime", "query", "default", "x-scheme-handler/obsidian"], 5)]
@@ -3615,7 +3614,7 @@ def test_start_at_login_on_windows_is_a_run_value(monkeypatch, fakes, tmp_path, 
     actions.login(job, root, False)
     assert _no_real_run_key == {} and status.login_task()["exists"] is False
     # migration: an old task (schtasks /Delete succeeds) becomes the Run value
-    monkeypatch.setattr(targets, "_run", lambda a, timeout=300: (fakes.append(a), (True, ""))[1])
+    monkeypatch.setattr(ai_apps, "_run", lambda a, timeout=300: (fakes.append(a), (True, ""))[1])
     actions.migrate_login(root)
     assert _no_real_run_key == {status.LOGIN_TASK: want}
     fakes.clear()
@@ -3639,7 +3638,7 @@ def test_a_test_copy_never_changes_windows_start_up_settings(monkeypatch):
         monkeypatch.setattr(winreg, name, lambda *a, n=name: writes.append(n))
     monkeypatch.setattr(status, "run_set", REAL_RUN[0])
     monkeypatch.setattr(status, "run_delete", REAL_RUN[1])
-    monkeypatch.setattr(targets, "_run", lambda a, timeout=300: (writes.append(a), (True, ""))[1])
+    monkeypatch.setattr(ai_apps, "_run", lambda a, timeout=300: (writes.append(a), (True, ""))[1])
     assert status.test_copy() is True  # conftest moved USERPROFILE to a temp folder
     with pytest.raises(OSError, match="test home folder"):
         status.run_set("x")
@@ -3712,7 +3711,7 @@ def test_git_is_offered_and_doctor_warns_without_it(app, vault, monkeypatch):
     monkeypatch.setattr(sys, "platform", "win32")
     # no git, and the real which() would ask Windows (_winapi) now, which Linux has not
     monkeypatch.setattr(shutil, "which", lambda c, *a, **k: None)
-    monkeypatch.setattr(targets, "_which", lambda c: "winget" if c == "winget" else None)
+    monkeypatch.setattr(ai_apps, "_which", lambda c: "winget" if c == "winget" else None)
     monkeypatch.setattr(session, "git_exe", lambda: None)
     monkeypatch.setattr(wizard, "free_space_ok", lambda p, n: (True, ""))
     g = server.App(vault).setup()["git"]
@@ -3773,7 +3772,7 @@ def test_git_user_scope_failure_offers_the_admin_install(app, vault, monkeypatch
     from keepfold import cli, session
 
     monkeypatch.setattr(sys, "platform", "win32")
-    monkeypatch.setattr(targets, "_which", lambda c: "winget" if c == "winget" else None)
+    monkeypatch.setattr(ai_apps, "_which", lambda c: "winget" if c == "winget" else None)
     monkeypatch.setattr(session, "git_exe", lambda: None)
     monkeypatch.setattr(wizard, "free_space_ok", lambda p, n: (True, ""))
     monkeypatch.setattr(cli, "_init", lambda *a, **k: pytest.fail("no git, no init"))
@@ -3807,7 +3806,7 @@ def test_downloads_check_free_space_first(app, vault, monkeypatch):
     from keepfold import session
 
     monkeypatch.setattr(sys, "platform", "win32")
-    monkeypatch.setattr(targets, "_which", lambda c: f"C:/bin/{c}.exe")
+    monkeypatch.setattr(ai_apps, "_which", lambda c: f"C:/bin/{c}.exe")
     monkeypatch.setattr(session, "git_exe", lambda: None)
     monkeypatch.setattr(status, "ollama_models", list)
     asked = []
@@ -3902,13 +3901,13 @@ def test_status_git_row_installs_and_llm_row_judges_the_chosen_runner(vault, mon
     from keepfold import session
 
     monkeypatch.setattr(sys, "platform", "win32")
-    monkeypatch.setattr(targets, "_which", lambda c: "winget" if c == "winget" else None)
+    monkeypatch.setattr(ai_apps, "_which", lambda c: "winget" if c == "winget" else None)
     monkeypatch.setattr(session, "git_exe", lambda: None)
     row = status.git_row()
     assert row["state"] == "off" and row["value"] == "not installed"
     assert "Git.Git" in row["install"]["label"] and "about 70 MB" in row["install"]["label"]
     assert row["install"]["license"] == wizard.GIT_LICENSE and row["page"] is None
-    monkeypatch.setattr(targets, "_which", lambda c: None)  # no winget: the page instead
+    monkeypatch.setattr(ai_apps, "_which", lambda c: None)  # no winget: the page instead
     assert status.git_row()["install"] is None and status.git_row()["page"] == wizard.GIT_PAGE
     monkeypatch.setattr(session, "git_exe", lambda: "C:/git/cmd/git.exe")
     assert status.git_row()["state"] == "ok" and "install" not in status.git_row()
@@ -4371,14 +4370,13 @@ def test_a_browser_that_leaves_mid_answer_is_dropped_quietly(vault, gone):
 @pytest.fixture
 def uninstall(monkeypatch, tmp_path):
     """Fakes for every step: the shared `keepfold uninstall` steps, the Trash and pkexec."""
-    from keepfold import cli
-    from keepfold.app import bundle
+    from keepfold import app_bundle, cli
 
     calls = []
     mac_app = tmp_path / "Applications" / "Keepfold.app"
     monkeypatch.setattr(update, "mode", lambda: "app")
     monkeypatch.setattr(cli, "uninstall_steps", lambda say: calls.append("steps") or False)
-    monkeypatch.setattr(bundle, "app_path", lambda: mac_app)
+    monkeypatch.setattr(app_bundle, "app_path", lambda: mac_app)
     monkeypatch.setattr(update, "_trash", lambda p: calls.append(("trash", p)))
     monkeypatch.setattr(update, "_apt_remove", lambda: calls.append("apt") or (True, ""))
     return calls, mac_app

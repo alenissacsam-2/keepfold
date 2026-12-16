@@ -8,7 +8,8 @@ import pytest
 from conftest import note
 from test_review_auto import VIM, commit, live, page
 
-from keepfold.mcp_server import TIDY_FILE, Keepfold
+from keepfold.mcp_server import Keepfold
+from keepfold.tools.limits import TIDY_FILE
 from keepfold.vault import Vault, VaultError
 
 pytestmark = pytest.mark.usefixtures("home")

@@ -251,7 +251,7 @@ def pending(vault: Vault, events, now: datetime | None = None) -> list[dict]:
 
 
 def answer(core, item: dict, create: bool) -> dict:
-    """The owner's click on `item` (one of `pending`'s) through `core`, an mcp_server.Keepfold
+    """The owner's click on `item` (one of `pending`'s) through `core`, an tools.keepfold.Keepfold
     with app_clicks set and a session open: Create's page (keepfold_add's result) or {}."""
     core.sessions.stamp = {"producer": item["producer"], "pid": item["pid"]}
     try:

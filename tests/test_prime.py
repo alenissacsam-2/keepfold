@@ -15,8 +15,9 @@ import numpy as np
 import pytest
 from conftest import FakeEmbed, events, git, note, run
 
-from keepfold import logwriter, prime, prime_hook, semantic, taint, topics
-from keepfold.mcp_server import PRIME_MAX, Keepfold
+from keepfold import entry, logwriter, prime, prime_hook, semantic, taint, topics
+from keepfold.mcp_server import Keepfold
+from keepfold.prime import PRIME_MAX
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -697,7 +698,7 @@ def test_prime_hook_stays_light(vault):
         "out = prime_hook.run(sys.stdin.read())\n"
         "heavy = sorted(m for m in sys.modules if m.split('.')[0] in "
         "('mcp', 'numpy', 'fastembed', 'onnxruntime') or m in "
-        "('keepfold.semantic', 'keepfold.mcp_server', 'keepfold.cli'))\n"
+        "('keepfold.semantic', 'keepfold.mcp_server', 'keepfold.tools.keepfold', 'keepfold.cli'))\n"
         "print(json.dumps({'out': out, 'heavy': heavy}))\n"
     )
     r = subprocess.run(
@@ -720,7 +721,7 @@ def test_prime_hook_console_entry_and_no_vault(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("KEEPFOLD_VAULT", str(tmp_path / "missing"))
     monkeypatch.setattr(sys, "argv", ["keepfold", "prime-hook"])
     monkeypatch.setattr(taint, "read_stdin", lambda: payload())
-    taint.main()
+    entry.main()
     assert capsys.readouterr().out == ""
     cfg = json.loads((ROOT / "plugin" / "hooks" / "hooks.json").read_text(encoding="utf-8"))
     (ups,) = cfg["hooks"]["UserPromptSubmit"]
@@ -863,7 +864,7 @@ def test_lately_lists_recent_pages_from_the_related_budget(vault, monkeypatch):
 
     from keepfold import xray
     from keepfold.events import EventLog
-    from keepfold.mcp_server import LATELY_HEAD
+    from keepfold.tools.hints import LATELY_HEAD
 
     monkeypatch.setattr(semantic, "_embedder", None)  # keyword and graph hits only
     note(vault, "notes/diary.md", "title: Secret diary\nprivate: true\n", "# Secret diary\n")

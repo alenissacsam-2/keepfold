@@ -6,6 +6,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from keepfold import ai_apps
 from keepfold.app import status, wizard
 
 DRY_IDLE_S = 600  # X-ray's shared dry-run index goes after 10 unused minutes, as a model does
@@ -83,9 +84,7 @@ def _domains(v, key: str) -> list[str]:
 
 
 def _checkout() -> Path:
-    from keepfold import cli
-
-    return cli.CHECKOUT
+    return ai_apps.CHECKOUT
 
 
 def skill_url() -> str:

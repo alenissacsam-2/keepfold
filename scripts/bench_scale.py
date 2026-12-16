@@ -1486,7 +1486,7 @@ def prefetch_lat(root: Path, n: int) -> dict:
     from mcp.types import Implementation
 
     from keepfold import brain_mcp, mcp_server, prefetch
-    from keepfold.mcp_tools.prime import PrimeTools
+    from keepfold.tools.prime import PrimeTools
     from keepfold.vault import Vault
 
     settle, prefetch.SETTLE_S = prefetch.SETTLE_S, 0.0

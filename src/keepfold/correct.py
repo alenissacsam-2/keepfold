@@ -192,7 +192,7 @@ def propose(vault, hits) -> int:
             waiting.add((page, claims.norm(h["section"]), claims.norm(text)))
     if not todo:
         return 0
-    from keepfold.mcp_server import Keepfold  # the SDK: only when there is something to write
+    from keepfold.tools.keepfold import Keepfold  # only when there is something to write
 
     core = Keepfold(vault, build=False)  # me/ lines only: no index (as tags.apply_in)
     core._ready.set()

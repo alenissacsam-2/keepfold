@@ -200,7 +200,7 @@ def test_an_out_of_scope_playbook_reaches_the_app_through_no_tool(root):
 def test_an_app_no_profile_names_gets_no_page_from_any_tool(root):
     """R12: an unknown app (scopes: core only) gets the pinned core and no vault page from any
     tool; each tool's `next` says why and where the owner can give it more."""
-    from keepfold.mcp_server import CORE_ONLY_NEXT
+    from keepfold.tools.hints import CORE_ONLY_NEXT
 
     book(root, "release-steps", "Rust release steps", "how I ship a Rust crate")
     c = Keepfold(Vault(root))

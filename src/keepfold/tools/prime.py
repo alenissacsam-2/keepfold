@@ -1,5 +1,5 @@
 """keepfold_prime and keepfold_as_me: what an AI app reads about the user before it answers or
-writes as them. A mixin of `keepfold.mcp_server.Keepfold`."""
+writes as them. A mixin of `keepfold.tools.keepfold.Keepfold`."""
 
 from __future__ import annotations
 
@@ -26,24 +26,6 @@ from keepfold import (
 )
 from keepfold.events import local_day
 from keepfold.index import _wrap
-from keepfold.mcp_server import (
-    AS_ME_ASKS,
-    AS_ME_NEXT,
-    AS_ME_TASK,
-    CHAT_NEXT,
-    COVERAGE_KINDS,
-    COVERAGE_MAX,
-    COVERAGE_SAYS,
-    LATELY_DAYS,
-    LATELY_HEAD,
-    PRIME_LATELY,
-    PRIME_MISTAKES,
-    PRIME_POOL,
-    PRIME_RECALLS,
-    TAGS_NEXT,
-    page_label,
-    served_title,
-)
 from keepfold.prime import (
     LEGEND,
     PLAYBOOK_SAYS,
@@ -53,6 +35,19 @@ from keepfold.prime import (
     PRIME_PROMPT,
 )
 from keepfold.prime_hook import OFF_LINE
+from keepfold.tools.framing import page_label, served_title
+from keepfold.tools.hints import AS_ME_NEXT, CHAT_NEXT, COVERAGE_SAYS, LATELY_HEAD, TAGS_NEXT
+from keepfold.tools.limits import (
+    AS_ME_ASKS,
+    AS_ME_TASK,
+    COVERAGE_KINDS,
+    COVERAGE_MAX,
+    LATELY_DAYS,
+    PRIME_LATELY,
+    PRIME_MISTAKES,
+    PRIME_POOL,
+    PRIME_RECALLS,
+)
 from keepfold.vault import VaultError, invalid, scan_secrets
 
 log = logging.getLogger(__name__)

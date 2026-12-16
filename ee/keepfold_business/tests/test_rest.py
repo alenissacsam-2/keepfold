@@ -384,15 +384,15 @@ def test_a_non_ascii_digit_limit_is_400_and_401_first(w):
 
 
 def test_eighty_client_names_leave_at_most_64_seen_files(w):
-    from keepfold import mcp_server
+    from keepfold.tools import engine
 
-    mcp_server._SEEN_AT.clear()
+    engine._SEEN_AT.clear()
     for i in range(80):
         r = api(w, "a", "POST", "/tools/keepfold_find", client=f"zz name {i}", json={"query": "x"})
         assert r.status_code == 200
-    seen = [f for d in w.root.rglob(mcp_server.SEEN) if d.is_dir() for f in d.iterdir()]
-    assert 0 < len(seen) <= mcp_server.SEEN_NAMES
-    assert len(mcp_server._SEEN_AT) <= mcp_server.SEEN_KEYS + 1
+    seen = [f for d in w.root.rglob(engine.SEEN) if d.is_dir() for f in d.iterdir()]
+    assert 0 < len(seen) <= engine.SEEN_NAMES
+    assert len(engine._SEEN_AT) <= engine.SEEN_KEYS + 1
 
 
 def test_the_access_log_masks_a_page_id_in_the_path(w, caplog):

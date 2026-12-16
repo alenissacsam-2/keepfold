@@ -1,5 +1,5 @@
 """keepfold_add: a new page (concept, problem, note, resource, decision, ...) and its links.
-A mixin of `keepfold.mcp_server.Keepfold`."""
+A mixin of `keepfold.tools.keepfold.Keepfold`."""
 
 from __future__ import annotations
 
@@ -12,19 +12,17 @@ from keepfold.catalog import KINDS as CATALOG_KINDS
 from keepfold.catalog import inbox_add, page_slug
 from keepfold.events import check_assessment_result, local_day
 from keepfold.index import _edge_targets, _target, _wrap
-from keepfold.mcp_server import (
+from keepfold.prime import PLAYBOOK_TAG
+from keepfold.tools.framing import _pin_day, _same_company, _unprivate
+from keepfold.tools.hints import MORE_NEXT
+from keepfold.tools.limits import (
     ADD_FIELDS,
     ASSESSMENT_KINDS,
     DECISION_BODY,
     LINK_FIELDS,
-    MORE_NEXT,
     PIN_KINDS,
     WIKI_DEFAULTS,
-    _pin_day,
-    _same_company,
-    _unprivate,
 )
-from keepfold.prime import PLAYBOOK_TAG
 from keepfold.vault import ENUMS, VaultError, check_page_size, invalid, is_private, scan_secrets
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals

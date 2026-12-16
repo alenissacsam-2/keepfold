@@ -17,8 +17,7 @@ from keepfold_business import bridge, cli, join, tls
 from test_bridge import live, member  # noqa: F401  (the fixtures: a live server and ann's token)
 from typer.testing import CliRunner
 
-from keepfold import clients
-from keepfold.app import targets
+from keepfold import ai_apps, clients
 
 EXE = "C:/keepfold/bin/keepfold.exe"
 PERSONAL = {"command": "C:/old/keepfold.exe", "args": ["mcp", "--vault", "C:/vault"]}
@@ -31,7 +30,7 @@ def apps(_no_real_home, monkeypatch):
     """A home with Claude Desktop, Claude Code (its ~/.claude.json and settings.json), Codex CLI
     and Gemini CLI, each already holding the member's personal Keepfold entry; no real `claude`."""
     h = _no_real_home
-    monkeypatch.setattr(targets, "_which", lambda c: None)
+    monkeypatch.setattr(ai_apps, "_which", lambda c: None)
     monkeypatch.setattr(clients, "mcp_command", lambda: EXE)
     for d in (
         "LOCALAPPDATA/Claude-Data/claude_ab12",
@@ -304,7 +303,7 @@ def _claude_code_keepfold(home: Path) -> tuple[int, int]:
     )
     mine = json.loads((home / ".claude" / "settings.json").read_text("utf-8")).get("hooks", {})
     primes += sum(
-        bool(targets._OURS.search(h["command"]))
+        bool(ai_apps._OURS.search(h["command"]))
         for g in mine.get("UserPromptSubmit", [])
         for h in g["hooks"]
     )
@@ -318,8 +317,8 @@ def test_with_the_plugin_on_claude_code_runs_one_keepfold_server_and_one_prime(
 
     from keepfold_business import bridge as bridge_mod
 
+    from keepfold import entry, taint
     from keepfold import prime_hook as ph
-    from keepfold import taint
 
     url, ca = live
     before = _snapshot(plugin_apps)
@@ -349,7 +348,7 @@ def test_with_the_plugin_on_claude_code_runs_one_keepfold_server_and_one_prime(
     )
     monkeypatch.setattr(sys, "argv", ["keepfold", "prime-hook"])
     monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(payload.encode())))
-    taint.main()
+    entry.main()
     out = capsys.readouterr().out
     assert json.loads(out)["hookSpecificOutput"]["additionalContext"] and member not in out
     assert ph.NUDGE not in out  # primed by the server, not the fallback
@@ -357,7 +356,7 @@ def test_with_the_plugin_on_claude_code_runs_one_keepfold_server_and_one_prime(
     ran = []
     monkeypatch.setattr(bridge_mod, "run", lambda u=None: ran.append(u) or 0)
     monkeypatch.setattr(sys, "argv", ["keepfold", "mcp"])
-    taint.main()
+    entry.main()
     assert ran == [None]
 
     res = join.leave()

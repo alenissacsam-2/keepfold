@@ -1324,7 +1324,7 @@ def _save(
     (counts saved / review / not_saved, the session id or None). The night's extract pass
     passes its `producer`, `stamp` (more change fields: its `ext`) and `since` ({chat id: day}:
     a saved line gets `(since day)`, claims.stamp_since)."""
-    from keepfold.mcp_server import Keepfold  # the SDK: only when there is something to write
+    from keepfold.tools.keepfold import Keepfold  # only when there is something to write
 
     counts: Counter = Counter()
     tomb = tombstone.read(vault)  # R17: a line holding a phrase the owner forgot is never saved

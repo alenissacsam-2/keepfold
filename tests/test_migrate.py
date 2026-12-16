@@ -504,12 +504,12 @@ def test_cli_exit_codes_and_json(auto, tmp_path, monkeypatch):
 def test_apps_result_message_and_once_at_launch(auto, tmp_path, monkeypatch):
     """The AI-app rows set the overall state and the installer's one line; the app's start
     repoints them once after a move from Cortex, and a failure there never stops the app."""
-    from keepfold.app import targets
+    from keepfold import ai_apps
 
     rows = [{"app": "Cursor", "file": "x", "action": "moved", "backup": "b", "note": "n"}]
     calls = []
     monkeypatch.setattr(
-        targets, "migrate_old_entries", lambda: calls.append(1) or [dict(r) for r in rows]
+        ai_apps, "migrate_old_entries", lambda: calls.append(1) or [dict(r) for r in rows]
     )
     old_home(Path.home(), old_vault(tmp_path / "v"))
     r = migrate.everything()
@@ -525,5 +525,5 @@ def test_apps_result_message_and_once_at_launch(auto, tmp_path, monkeypatch):
     r = migrate.everything()
     assert (r["state"], r["exit"]) == ("error", 1)
     assert r["message"] == "Cursor: its config is not valid JSON."
-    monkeypatch.setattr(targets, "migrate_old_entries", lambda: 1 / 0)
+    monkeypatch.setattr(ai_apps, "migrate_old_entries", lambda: 1 / 0)
     assert migrate.everything()["apps"]["state"] == "error"

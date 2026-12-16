@@ -12,8 +12,8 @@ import sys
 import threading
 from pathlib import Path
 
-from keepfold import update
-from keepfold.app import actions, bundle, status, targets, wizard
+from keepfold import ai_apps, app_bundle, update
+from keepfold.app import actions, status, wizard
 from keepfold.app.routes._common import (
     CLOUD_FIELDS,
     _bool,
@@ -210,12 +210,12 @@ class SetupRoutes:
             # WAVE-B 19: Claude Desktop's two steps Keepfold cannot do itself
             "claude": {
                 "instructions": packs.use_text(),
-                "paste": targets.PASTE_DESKTOP,
+                "paste": ai_apps.PASTE_DESKTOP,
                 "skill_url": skill_url(),
             },
             "connect": [
                 {k: t[k] for k in ("id", "label", "detected", "connected")}
-                for t in targets.describe(self.entry())
+                for t in ai_apps.describe(self.entry())
             ],
             "first_prompts": list(cli.FIRST_PROMPTS),
             "connect_skipped": _connect_skipped(),
@@ -268,7 +268,7 @@ class SetupRoutes:
                 "scopes": list(access.SCOPES),
             }
         return {
-            "targets": targets.describe(self.entry()),
+            "targets": ai_apps.describe(self.entry()),
             "vault": self.entry() is not None,
             "instructions": packs.use_text(),  # Copy instructions on rows with a `paste`
             "skill_zip": str(_checkout() / "dist" / "keepfold-skill.zip"),
@@ -310,18 +310,18 @@ class SetupRoutes:
         return {"profiles": profiles.save(self._vault(), body)}  # body: {profiles, unknown}
 
     def connect_plan(self, body: dict) -> dict:
-        if bundle.translocated():  # the configs would name a temporary path: Move first
+        if app_bundle.translocated():  # the configs would name a temporary path: Move first
             return {"move": True}
-        return {"rows": targets.plan_all(self._want(body), self.entry())}
+        return {"rows": ai_apps.plan_all(self._want(body), self.entry())}
 
     def connect_apply(self, body: dict) -> dict:
-        if bundle.translocated():
+        if app_bundle.translocated():
             return {"move": True}
         want, base = self._want(body), self.entry()
 
         def run(job):
-            bundle.link_local_bin()  # the Mac app's ~/.local/bin/keepfold; elsewhere nothing
-            return {"ok": True, "rows": targets.apply_all(want, base, job.say)}
+            app_bundle.link_local_bin()  # the Mac app's ~/.local/bin/keepfold; elsewhere nothing
+            return {"ok": True, "rows": ai_apps.apply_all(want, base, job.say)}
 
         return self.jobs.start("Connecting AI apps", "connect", run)
 
@@ -330,13 +330,13 @@ class SetupRoutes:
         (targets.undo_last). The app sends an id only; it never names a file."""
         if not isinstance(body, dict) or set(body) != {"id"} or not isinstance(body["id"], str):
             raise ValueError("send the app id only.")
-        return {"ok": True, "rows": targets.undo_last(body["id"])}
+        return {"ok": True, "rows": ai_apps.undo_last(body["id"])}
 
     def connect_running(self) -> dict:
         """FIRST's Restart helper: which connected AI apps run now (Windows first)."""
         return {
             "running": wizard.running(
-                [t["id"] for t in targets.describe(self.entry()) if t["connected"]]
+                [t["id"] for t in ai_apps.describe(self.entry()) if t["connected"]]
             )
         }
 
@@ -346,7 +346,7 @@ class SetupRoutes:
         if not isinstance(body, dict) or set(body) != {"id"} or body["id"] not in wizard.RESTART:
             raise ValueError("send the app id only.")
         label = next(
-            (t["label"] for t in targets.describe(self.entry()) if t["id"] == body["id"]),
+            (t["label"] for t in ai_apps.describe(self.entry()) if t["id"] == body["id"]),
             body["id"],
         )
         return self.jobs.start(
@@ -356,7 +356,7 @@ class SetupRoutes:
     def app_move(self, body: dict) -> dict:
         """Move Keepfold to Applications: copy the translocated Mac app there and quit; the copy
         opens once this app has ended."""
-        bundle.move_to_applications()
+        app_bundle.move_to_applications()
         threading.Timer(2, self.stop.set).start()  # the page reads the answer first
         return {"ok": True}
 
@@ -579,7 +579,7 @@ class SetupRoutes:
 
         taint.write_config(merge)
         try:  # the rules files' pinned core follows the switch at once
-            targets.refresh_rules(self.entry())
+            ai_apps.refresh_rules(self.entry())
         except Exception as e:  # noqa: BLE001  (the periodic pass tries again)
             print(f"keepfold app: rules block refresh failed: {log_where(e)}", file=sys.stderr)
         return {"ok": True}
@@ -799,7 +799,7 @@ class SetupRoutes:
                     out["lines"].append("Start at login now uses the new folder.")
                 except Exception as e:  # noqa: BLE001  (the vault itself is set up)
                     out["lines"].append(f"Start at login still uses the old folder: {e}")
-            if any(t.get("stale") for t in targets.describe(self.entry())):
+            if any(t.get("stale") for t in ai_apps.describe(self.entry())):
                 out["reconnect"] = True
             return out
 

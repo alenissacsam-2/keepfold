@@ -8,7 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from keepfold.app import exports, server, targets
+from keepfold import ai_apps
+from keepfold.app import exports, server
 
 EXPORTS = Path(__file__).parent / "fixtures" / "exports"
 CLAUDE = ["conversations.json", "users.json", "projects.json"]
@@ -22,7 +23,7 @@ def dl(tmp_path, home, monkeypatch):
     d = tmp_path / "Downloads"
     d.mkdir()
     monkeypatch.setenv("KEEPFOLD_DOWNLOADS_DIR", str(d))
-    monkeypatch.setattr(targets.ClaudeDesktop, "connected", lambda self: False)
+    monkeypatch.setattr(ai_apps.ClaudeDesktop, "connected", lambda self: False)
     exports.forget()
     exports._kinds.clear()
     return d
@@ -96,7 +97,7 @@ def test_the_reminder_needs_claude_desktop_and_no_recent_claude_import(dl, monke
     from keepfold import chats
 
     assert exports.offer()["remind"] is False
-    monkeypatch.setattr(targets.ClaudeDesktop, "connected", lambda self: True)
+    monkeypatch.setattr(ai_apps.ClaudeDesktop, "connected", lambda self: True)
     exports.forget()
     assert exports.offer() == {"found": None, "remind": True}
     make(dl, "c.zip", CLAUDE)  # a found export wins
@@ -167,7 +168,7 @@ def test_not_this_one_and_later_over_http(app, dl, monkeypatch):
 
     p = make(dl, "c.zip", CLAUDE)
     assert call(app, "POST", "/api/import/pickup/dismiss", {"path": str(p)})[0] == 200
-    monkeypatch.setattr(targets.ClaudeDesktop, "connected", lambda self: True)
+    monkeypatch.setattr(ai_apps.ClaudeDesktop, "connected", lambda self: True)
     exports.forget()
     assert call(app, "GET", "/api/import/pickup")[1] == {"found": None, "remind": True}
     assert call(app, "POST", "/api/import/pickup/later", {})[0] == 200

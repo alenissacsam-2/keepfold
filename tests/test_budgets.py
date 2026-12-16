@@ -25,15 +25,20 @@ def report():
     sys.stderr.write('\\nIMPORTS ' + json.dumps({'third': third, 'keepfold': mine}) + '\\n')
 os._exit = lambda c: (report(), real_exit(c))
 sys.argv = ['keepfold', sys.argv[1]]
-from keepfold import taint
-taint.main()
+from keepfold import entry
+entry.main()
 report()
 """
 # Heavy imports that would cost seconds on every prompt or tool call. Today both paths also
 # import ruamel (taint.config reads the pointer with it; r1-systems P2) and the prime path
 # imports fsrs; those are allowed here until P2 lands.
 HEAVY = {"mcp", "numpy", "fastembed", "onnxruntime", "typer", "tokenizers"}
-HEAVY_KEEPFOLD = {"keepfold.mcp_server", "keepfold.semantic", "keepfold.cli"}
+HEAVY_KEEPFOLD = {
+    "keepfold.mcp_server",
+    "keepfold.tools.keepfold",
+    "keepfold.semantic",
+    "keepfold.cli",
+}
 
 
 # `keepfold mcp` as the console script runs it, stopped where serve() would start stdio: what it
@@ -51,8 +56,8 @@ def serve(vault, role, excluded, **kw):
                                               'catalog': bool(catalog._LOADED)}) + '\\n')
 mcp_server.serve = serve
 sys.argv = ['keepfold', 'mcp', '--vault', sys.argv[1]]
-from keepfold import taint
-taint.main()
+from keepfold import entry
+entry.main()
 """
 
 
@@ -138,7 +143,7 @@ def test_a_tagged_prompt_saves_without_the_sdk(root):
     )
     line = next(x for x in r.stderr.splitlines() if x.startswith("IMPORTS "))
     got = json.loads(line.removeprefix("IMPORTS "))
-    assert "keepfold.mcp_server" in got["keepfold"] and "Keepfold saved" in r.stdout
+    assert "keepfold.tools.keepfold" in got["keepfold"] and "Keepfold saved" in r.stdout
     assert not HEAVY & set(got["third"]), got["third"]
     assert "keepfold.semantic" not in got["keepfold"]
 

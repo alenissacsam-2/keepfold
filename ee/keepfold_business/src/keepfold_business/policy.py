@@ -133,7 +133,7 @@ def known_tools() -> frozenset[str]:
     """The tools a team server lists: the core's own tables, the ones `build_server` registers
     (DESCRIPTIONS, plus keepfold_write from FIVE_DESCRIPTIONS). Not keepfold_clip or
     keepfold_browse_search: a team server never adds them."""
-    from keepfold.mcp_server import DESCRIPTIONS, FIVE_DESCRIPTIONS  # lazy: pulls in the SDK
+    from keepfold.mcp_text import DESCRIPTIONS, FIVE_DESCRIPTIONS
 
     return frozenset(DESCRIPTIONS) | frozenset(FIVE_DESCRIPTIONS)
 

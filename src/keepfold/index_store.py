@@ -495,7 +495,7 @@ class IndexStore:
         self._dirty: set[Path] = set()
         # (monotonic time, the server's scan mark) of the last full stat scan a server's view of
         # this store ran; the next view within RESCAN_S under the same mark skips its own
-        # (mcp_server.Keepfold._scan_due). Cleared with the maps: a reopened store is scanned.
+        # (tools.keepfold.Keepfold._scan_due). Cleared with the maps: a reopened store is scanned.
         self.scanned: tuple[float, tuple] | None = None
         # the background scan (`start_scanner`): its thread and stop flag; `scan_gen` moves when
         # a scan brought in a change, so a server core knows to settle its view

@@ -13,7 +13,8 @@ from mcp import Client
 from test_app import _serve, call
 
 from keepfold import prime, semantic, xray
-from keepfold.mcp_server import Keepfold, build_server, dry_prime
+from keepfold.mcp_server import Keepfold, build_server
+from keepfold.tools.keepfold import dry_prime
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")

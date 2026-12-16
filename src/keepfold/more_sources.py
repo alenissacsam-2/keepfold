@@ -405,7 +405,7 @@ def _child_argv() -> list[str]:
     """The parse child's command line. A frozen Mac/Linux app takes no `-c`, so it starts its
     own CLI (next to `sys.executable` in the onedir folder) with the hidden `_parse-child`."""
     if getattr(sys, "frozen", False):
-        from keepfold.app.bundle import CLI
+        from keepfold.app_bundle import CLI
 
         name = CLI if sys.platform == "darwin" else "keepfold"
         return [str(Path(sys.executable).with_name(name)), "_parse-child"]

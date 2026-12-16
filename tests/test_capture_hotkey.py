@@ -10,8 +10,8 @@ import pytest
 from test_app import _serve, call
 from typer.testing import CliRunner
 
-from keepfold import cli, update
-from keepfold.app import bundle, desktop, server, targets
+from keepfold import ai_apps, app_bundle, cli, update
+from keepfold.app import desktop, server
 
 runner = CliRunner()
 KB = desktop.GNOME_KB
@@ -69,10 +69,10 @@ class FakeGsettings:
 def gnome(home, monkeypatch):
     monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.setenv("XDG_CURRENT_DESKTOP", "ubuntu:GNOME")
-    monkeypatch.setattr(bundle, "cli_path", lambda: None)
+    monkeypatch.setattr(app_bundle, "cli_path", lambda: None)
     monkeypatch.setattr("keepfold.clients.keepfold_command", lambda: "/home/u/bin/keepfold")
     fake = FakeGsettings()
-    monkeypatch.setattr(targets, "_run", fake)
+    monkeypatch.setattr(ai_apps, "_run", fake)
     return fake
 
 
@@ -118,7 +118,7 @@ def test_gnome_change_and_off_remove_only_keepfolds_entry(gnome):
 
 def test_gnome_an_empty_list_and_the_deb_command(gnome, monkeypatch):
     gnome.listed = "@as []"
-    monkeypatch.setattr(bundle, "cli_path", lambda: bundle.LINUX_CLI)
+    monkeypatch.setattr(app_bundle, "cli_path", lambda: app_bundle.LINUX_CLI)
     desktop._hotkey(lambda: None).start()
     assert desktop._gnome_list(gnome.listed) == [KB]
     assert gnome.keys["command"] == "'/usr/bin/keepfold capture'"
@@ -137,7 +137,7 @@ def test_gnome_without_gsettings_or_an_odd_list_writes_nothing(gnome):
 def test_other_linux_desktops_have_no_hotkey_and_a_note(home, monkeypatch, root_committed):
     monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.setenv("XDG_CURRENT_DESKTOP", "KDE")
-    monkeypatch.setattr(targets, "_run", lambda *a, **k: pytest.fail("gsettings ran"))
+    monkeypatch.setattr(ai_apps, "_run", lambda *a, **k: pytest.fail("gsettings ran"))
     assert desktop._hotkey(lambda: None) is None
     srv, app = _serve(root_committed)
     try:
@@ -250,7 +250,7 @@ def test_the_capture_endpoint_and_show_capture(root_committed, home):
 def capture(monkeypatch):
     seen = {"started": 0, "shown": [], "urls": []}
     monkeypatch.setattr(
-        bundle, "start_app", lambda: seen.__setitem__("started", seen["started"] + 1)
+        app_bundle, "start_app", lambda: seen.__setitem__("started", seen["started"] + 1)
     )
     monkeypatch.setattr(
         server,
@@ -315,8 +315,8 @@ def test_start_app_per_os(monkeypatch, platform, mode, exe, want):
     monkeypatch.setattr(sys, "platform", platform)
     monkeypatch.setattr(sys, "executable", exe)
     monkeypatch.setattr(update, "mode", lambda: mode)
-    monkeypatch.setattr(bundle.subprocess, "Popen", lambda args, **kw: seen.append((args, kw)))
-    bundle.start_app()
+    monkeypatch.setattr(app_bundle.subprocess, "Popen", lambda args, **kw: seen.append((args, kw)))
+    app_bundle.start_app()
     ((args, kw),) = seen
     assert [a.replace("\\", "/") for a in args] == want
-    assert kw["creationflags"] == bundle.NO_WINDOW and kw["start_new_session"] is True
+    assert kw["creationflags"] == app_bundle.NO_WINDOW and kw["start_new_session"] is True

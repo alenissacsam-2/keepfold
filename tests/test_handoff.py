@@ -75,7 +75,7 @@ def test_the_writing_app_does_not_get_its_own_note(v):
 
 
 def test_related_only_serves_it_too_a_dry_run_does_not(v):
-    from keepfold.mcp_server import dry_prime
+    from keepfold.tools.keepfold import dry_prime
 
     save(app(v, "chatgpt"))
     dry_prime(v, "claude-ai", "hello there")
@@ -238,7 +238,7 @@ def test_build_server_sets_the_flag(v):
 
 
 def test_five_profile_write_op_create_routes_to_the_same_save(v):
-    from keepfold.mcp_tools.write import route
+    from keepfold.tools.write import route
 
     c = app(v, "chatgpt")
     tool, args = route(

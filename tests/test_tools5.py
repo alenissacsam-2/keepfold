@@ -17,15 +17,9 @@ from mcp.types import Implementation
 
 from keepfold import cli, packs, prime, prime_hook, profiles, tools5
 from keepfold.mcp_adapter import input_schemas
-from keepfold.mcp_server import (
-    DESCRIPTIONS,
-    FIVE_DESCRIPTIONS,
-    INSTRUCTIONS,
-    INSTRUCTIONS_FIVE,
-    Keepfold,
-    build_server,
-)
-from keepfold.mcp_tools.write import FIVE, five_next, five_text, route
+from keepfold.mcp_server import Keepfold, build_server
+from keepfold.mcp_text import DESCRIPTIONS, FIVE_DESCRIPTIONS, INSTRUCTIONS, INSTRUCTIONS_FIVE
+from keepfold.tools.write import FIVE, five_next, five_text, route
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")

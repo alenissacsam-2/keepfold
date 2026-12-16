@@ -7,8 +7,7 @@ from datetime import UTC, datetime
 import pytest
 from test_cli import run  # the CliRunner helper, not a fixture
 
-from keepfold import clients, dashboard, levels, packs, sample
-from keepfold.app import targets
+from keepfold import ai_apps, clients, dashboard, levels, packs, sample
 from keepfold.catalog import Catalog
 from keepfold.events import EventLog, local_day
 from keepfold.lint import lint_report
@@ -142,7 +141,7 @@ def test_setup_writes_desktop_config(tmp_path, home, monkeypatch):
     got = json.loads(cfg.read_text(encoding="utf-8"))
     assert got["mcpServers"]["keepfold"]["args"] == ["mcp", "--vault", str(root.resolve())]
     assert got["theme"] == "dark" and "Fully quit Claude desktop" in out
-    assert targets.PASTE_DESKTOP in out and packs.USE_TEXT in out  # CN: what to paste, where
+    assert ai_apps.PASTE_DESKTOP in out and packs.USE_TEXT in out  # CN: what to paste, where
     assert f"updated  {cfg}" in out and ".keepfold-" in out
     assert old_bak.read_text(encoding="utf-8") == "mine"
     baks = list(cfg.parent.glob(cfg.name + ".keepfold-*.bak"))  # the app's timestamped backup
@@ -165,7 +164,6 @@ def test_code_step_prints_commands_without_claude(tmp_path, home, monkeypatch):
 
 def test_setup_points_at_the_checkout_never_a_placeholder(tmp_path, home, monkeypatch):
     """Audit F10: the local checkout's marketplace, or a clear note; never `<owner>/<repo>`."""
-    from keepfold import cli
 
     real = shutil.which
     monkeypatch.setattr(
@@ -179,14 +177,14 @@ def test_setup_points_at_the_checkout_never_a_placeholder(tmp_path, home, monkey
     checkout = tmp_path / "checkout"
     (checkout / ".claude-plugin").mkdir(parents=True)
     (checkout / ".claude-plugin" / "marketplace.json").write_text("{}", encoding="utf-8")
-    monkeypatch.setattr(cli, "CHECKOUT", checkout)
+    monkeypatch.setattr(ai_apps, "CHECKOUT", checkout)
     args = ("setup", "--vault", tmp_path / "v", "--yes", "--no-model", "--no-sample")
     out = run(*args).output
     assert f"/plugin marketplace add {checkout}" in out and str(checkout / "dist") in out
     assert f"marketplace add {checkout}" in run(*args, "--dry-run").output
-    monkeypatch.setattr(cli, "CHECKOUT", tmp_path / "nowhere")  # e.g. a non-editable install
+    monkeypatch.setattr(ai_apps, "CHECKOUT", tmp_path / "nowhere")  # e.g. a non-editable install
     out = run(*args).output + run(*args, "--dry-run").output
-    assert f"marketplace add {cli.REPO}" in out  # the published repo, once there is one
+    assert f"marketplace add {ai_apps.REPO}" in out  # the published repo, once there is one
     assert "<owner>" not in out
     # CN: Claude Code clones the published repo with git; without git, say so first
     from keepfold import session

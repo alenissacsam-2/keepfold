@@ -1,5 +1,5 @@
 """keepfold_reflect (pack, lint, split) and `tidy`, what Keepfold settles itself: wrong merges,
-old guesses, the inbox. A mixin of `keepfold.mcp_server.Keepfold`."""
+old guesses, the inbox. A mixin of `keepfold.tools.keepfold.Keepfold`."""
 
 from __future__ import annotations
 
@@ -12,16 +12,10 @@ from keepfold import claims, lesson_candidates, levels, review, xray
 from keepfold import lint as lint_mod
 from keepfold.events import local_day
 from keepfold.index import _wrap
-from keepfold.mcp_server import (
-    GUESS_DAYS,
-    REFLECT_HARVEST_NEXT,
-    REFLECT_NEXT,
-    SPLITS_MAX,
-    STEER_PAGES,
-    TIDY_FILE,
-    served_title,
-)
 from keepfold.reflect import reflect
+from keepfold.tools.framing import served_title
+from keepfold.tools.hints import REFLECT_HARVEST_NEXT, REFLECT_NEXT
+from keepfold.tools.limits import GUESS_DAYS, SPLITS_MAX, STEER_PAGES, TIDY_FILE
 from keepfold.vault import VaultError, invalid, is_private
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals

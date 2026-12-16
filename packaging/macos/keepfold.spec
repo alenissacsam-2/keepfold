@@ -1,6 +1,6 @@
 # PyInstaller spec for Keepfold.app (macOS, onedir), run by packaging/macos/build.sh, which first
 # writes the icon to dist/macos-build/Keepfold.icns. Two executables share one bundle: the GUI
-# `Keepfold` (keepfold.app.launch:main) and the console `keepfold-cli` (keepfold.taint:main), whose
+# `Keepfold` (keepfold.app.launch:main) and the console `keepfold-cli` (keepfold.entry:main), whose
 # names differ by more than case (APFS ignores case). PyInstaller signs it ad hoc.
 from importlib.metadata import version
 from pathlib import Path

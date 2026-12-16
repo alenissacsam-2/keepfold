@@ -2,7 +2,8 @@
 bump (pinned exactly in pyproject.toml) touches only this module: the tool manager, the
 session's `client_params`, the middleware list (provisional: "the signature may change in a 2.x
 minor") and the names the tools' string annotations resolve to. The rest of the package uses
-the SDK's public API (MCPServer, add_tool, Context, ...) or these helpers."""
+the SDK's public API (MCPServer, add_tool, Context, ...) or these helpers; only the client's name
+is read in the core (`keepfold.tools.client`), as attributes, with no SDK import."""
 
 from __future__ import annotations
 
@@ -13,7 +14,11 @@ from collections.abc import Mapping
 from dataclasses import replace
 from typing import Annotated, Any
 
+from keepfold.tools.client import client_name
+
 SDK_NAMES = ("Context", "Elicit", "ElicitationResult", "MCPServer", "Resolve")
+# modules outside the Keepfold MRO that use SDK_NAMES at run time or in a tool's annotations
+SDK_MODULES = {"keepfold.tools.confirm", "keepfold.mcp_server", "keepfold.mcp_web_tools"}
 FIX_NEXT = "Fix the call as the message says and retry."  # mcp_server's default error `next`
 SHOW_NAMES, NAME_MAX = 5, 40  # caller-sent names echoed in the error: a bounded message
 
@@ -27,13 +32,16 @@ def _shown(names: list[str]) -> str:
 
 
 def inject_sdk_names(cls: type) -> None:
-    """Put SDK_NAMES into the globals of `cls`'s module and each base's (the mcp_tools mixins):
-    the tools' string annotations (Context, the click's Resolve) resolve there."""
+    """Put SDK_NAMES into the globals of `cls`'s module and each base's (the tools mixins), and of
+    the server modules whose annotations or calls name them (tools.confirm's `Elicit(...)`, the
+    server's own tools): the string annotations (Context, Resolve) resolve there."""
     from mcp.server import mcpserver as sdk
 
     names = {n: getattr(sdk, n) for n in SDK_NAMES}
-    for c in cls.__mro__[:-1]:  # not `object`
-        vars(sys.modules[c.__module__]).update(names)
+    modules = {c.__module__ for c in cls.__mro__[:-1]}  # not `object`
+    modules |= SDK_MODULES & sys.modules.keys()
+    for name in modules:
+        vars(sys.modules[name]).update(names)
 
 
 def add_params(tool, fn, extra: dict[str, tuple[Any, Any, str]]) -> None:
@@ -57,13 +65,6 @@ def add_params(tool, fn, extra: dict[str, tuple[Any, Any, str]]) -> None:
             ),
         ]
     )
-
-
-def client_name(ctx: Any) -> str:
-    """The MCP client's name from its `initialize` (or a stateless request's _meta envelope,
-    which the SDK copies into client_params); "" when the client sent none or there is no ctx."""
-    params = getattr(getattr(ctx, "session", None), "client_params", None)
-    return str(getattr(getattr(params, "client_info", None), "name", "") or "")
 
 
 def input_schemas(server: Any) -> dict[str, dict]:

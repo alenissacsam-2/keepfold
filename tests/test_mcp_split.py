@@ -1,4 +1,4 @@
-"""A1: `Keepfold`'s tools live in `keepfold.mcp_tools` mixins. The split is a pure move: the
+"""A1: `Keepfold`'s tools live in `keepfold.tools` mixins. The split is a pure move: the
 `tools/list` a client reads stays byte-identical to the snapshot taken before it, and every name
 `dir(Keepfold)` had before it still resolves. Snapshots: tests/fixtures/mcp_split/."""
 

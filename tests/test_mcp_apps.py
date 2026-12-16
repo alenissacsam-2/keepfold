@@ -11,7 +11,8 @@ from mcp import Client
 from mcp.client.extension import advertise
 from test_web_shell import ev, run_page, until
 
-from keepfold.mcp_server import CARD_URI, build_server
+from keepfold.mcp_resources import CARD_URI
+from keepfold.mcp_server import build_server
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -45,7 +46,7 @@ def test_only_recall_is_bound_and_the_extension_is_advertised(root):
 
 
 def test_recall_output_is_identical_with_and_without_the_card(root, monkeypatch):
-    from keepfold import mcp_server
+    from keepfold import mcp_resources
 
     async def recall(server, **kw):
         async with Client(server, **kw) as client:
@@ -56,7 +57,7 @@ def test_recall_output_is_identical_with_and_without_the_card(root, monkeypatch)
     async def main():
         plain = await recall(build_server(Vault(root)))
         apps = await recall(build_server(Vault(root)), extensions=[APPS])
-        monkeypatch.setattr(mcp_server, "CARD_META", None)  # a server that never binds the card
+        monkeypatch.setattr(mcp_resources, "CARD_META", None)  # a server that never binds the card
         unbound = await recall(build_server(Vault(root)))
         assert '"two-pointers"' in plain and plain == apps == unbound
 

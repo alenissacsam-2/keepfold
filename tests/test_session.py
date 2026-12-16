@@ -9,9 +9,9 @@ import pytest
 from conftest import git
 from typer.testing import CliRunner
 
+from keepfold import ai_apps
 from keepfold import cli as cli_mod
 from keepfold import session as sm_mod
-from keepfold.app import targets
 from keepfold.cli import app
 from keepfold.events import EventLog
 from keepfold.session import SessionManager, sweep
@@ -935,7 +935,7 @@ def test_git_missing_tool(monkeypatch):
         ran.append(args)
         raise FileNotFoundError(args[0])
 
-    monkeypatch.setattr(targets.subprocess, "run", missing)
+    monkeypatch.setattr(ai_apps.subprocess, "run", missing)
     assert sm_mod._clt_ok() is False
     assert ran == [["xcode-select", "-p"]]
 

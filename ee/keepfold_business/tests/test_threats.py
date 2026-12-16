@@ -194,6 +194,9 @@ def test_t2_home_canary(world, _no_real_home):
 
 MODULES_ON_THE_REQUEST_PATH = (
     "keepfold.mcp_server",
+    "keepfold.mcp_text",
+    "keepfold.mcp_resources",
+    "keepfold.mcp_web_tools",
     "keepfold.prime_hook",
     "keepfold.mcp_adapter",
     "keepfold.chats",
@@ -244,10 +247,10 @@ CORE_HOME_CALLERS = {
     "keepfold.forget:_applied",
     "keepfold.forget:_drop_chats",
     "keepfold.forget:_transcripts",
-    "keepfold.mcp_server:Keepfold._chat_log",
-    "keepfold.mcp_tools.log:LogTools._chat_turns",
-    "keepfold.mcp_tools.log:LogTools._turn_chat",
-    "keepfold.mcp_tools.patch:PatchTools._user_turns",
+    "keepfold.tools.engine:Engine._chat_log",
+    "keepfold.tools.log:LogTools._chat_turns",
+    "keepfold.tools.log:LogTools._turn_chat",
+    "keepfold.tools.patch:PatchTools._user_turns",
     "keepfold.secret_rules:_tilde",
     "keepfold.semantic.presets:models_dir",
     "keepfold.session:extra_path",
@@ -270,9 +273,7 @@ def test_t2_home_reads_allowlisted():
     reach = home_scan.reachable(
         ["keepfold.mcp_server", "keepfold.prime_hook", "keepfold.mcp_adapter"]
     )
-    core = {
-        m for m in reach if m.startswith("keepfold.mcp_tools") or m in MODULES_ON_THE_REQUEST_PATH
-    }
+    core = {m for m in reach if m.startswith("keepfold.tools.") or m in MODULES_ON_THE_REQUEST_PATH}
     new_core = home_scan.home_callers(core) - CORE_HOME_CALLERS
     assert not new_core, f"new code on the request path reads the home folder: {sorted(new_core)}"
     pkg = home_scan.PACKAGES["keepfold_business"]

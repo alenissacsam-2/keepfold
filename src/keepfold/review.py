@@ -10,7 +10,7 @@
   on one page that may clash (close, exactly one negated, not `opposed`; W1b); a guessed
   update pair `settle` left alone (W1b). Everything else `settle` resolves itself: lines that
   say the same facts (D1, W1 `same_facts`), recorded `possible_update_of` / `supersedes`
-  pairs and an owner's line against an inferred one (D2); mcp_server.Keepfold._tidy retires the
+  pairs and an owner's line against an inferred one (D2); tools.keepfold.Keepfold._tidy retires the
   loser through the retire path;
 - rules (plan 5b, N2): a correction the user typed in two or more imported chats, offered as a
   me/core line (keepfold.corrections; Approve or Dismiss);
@@ -39,7 +39,7 @@ Similarity (`scorer`): cosine with the bge embedder when this process has it loa
 (never loaded or downloaded here), else word overlap: the Jaccard of the crudely stemmed words,
 stop words and negation words left out.
 
-The app's handlers (app/server.py) write through `mcp_server.Keepfold` with `app_clicks` set,
+The app's handlers (app/server.py) write through `tools.keepfold.Keepfold` with `app_clicks` set,
 so every write is keepfold_patch's or keepfold_log's own code path."""
 
 from __future__ import annotations
@@ -62,8 +62,8 @@ from keepfold.vault import VaultError, is_private, read_notes
 STALE_DAYS = {"preferences": 180, "personality": 180, "profile": 365, "goals": 30}
 STALE_PER_MONTH = 3
 GOAL_ASK = "Still your goal?"  # PLAN §13.2 1b: the card on a stale me/goals `## Now` line
-QUOTED_DAYS = 30  # A21: mcp_server.GUESS_DAYS; a quoted guess this old asks Still true?
-# the pages a proposal may wait for: mcp_server.CONFIRM_PAGES and, while harvesting, every
+QUOTED_DAYS = 30  # A21: tools.limits.GUESS_DAYS; a quoted guess this old asks Still true?
+# the pages a proposal may wait for: tools.limits.CONFIRM_PAGES and, while harvesting, every
 # claim page; the order is the guess for an old line with no `me/<page>` tag
 PAGES = (*claims.PAGES, "portrait", "teaching-contract")
 SHOWN = 300  # characters of a line shown

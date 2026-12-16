@@ -1,5 +1,5 @@
 """keepfold_find, keepfold_recall, keepfold_read, keepfold_context and keepfold_chats: what the
-vault holds, read back. A mixin of `keepfold.mcp_server.Keepfold`."""
+vault holds, read back. A mixin of `keepfold.tools.keepfold.Keepfold`."""
 
 from __future__ import annotations
 
@@ -43,23 +43,8 @@ from keepfold.index import (
     _preview,
     _wrap,
 )
-from keepfold.mcp_server import (
-    CHECK_CHARS,
-    CHECK_MIN,
-    CHECK_NEXT,
-    CHECK_SENTENCES,
-    CONTEXT_CAPS,
-    CORE_ONLY_NEXT,
-    EVIDENCE,
-    EXTERNAL_SOURCE,
-    HARVEST_NEXT,
-    MINE,
-    RAW_TEXT_SUFFIXES,
-    READ_SIMILAR,
-    SENTENCE_RE,
-    TIMELINE_DAYS,
-    TIMELINE_KINDS,
-    TIMELINE_MAX,
+from keepfold.prime import CONTEXT_MAX, NOT_RECORDED, WITHHELD
+from keepfold.tools.framing import (
     _find_out,
     _hit_ids,
     _same_file,
@@ -67,7 +52,22 @@ from keepfold.mcp_server import (
     page_label,
     served_title,
 )
-from keepfold.prime import CONTEXT_MAX, NOT_RECORDED, WITHHELD
+from keepfold.tools.hints import CHECK_NEXT, CORE_ONLY_NEXT, HARVEST_NEXT
+from keepfold.tools.limits import (
+    CHECK_CHARS,
+    CHECK_MIN,
+    CHECK_SENTENCES,
+    CONTEXT_CAPS,
+    EVIDENCE,
+    EXTERNAL_SOURCE,
+    MINE,
+    RAW_TEXT_SUFFIXES,
+    READ_SIMILAR,
+    SENTENCE_RE,
+    TIMELINE_DAYS,
+    TIMELINE_KINDS,
+    TIMELINE_MAX,
+)
 from keepfold.vault import VaultError, check_day, invalid, is_private, read_notes
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals

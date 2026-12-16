@@ -41,7 +41,7 @@ log = logging.getLogger(__name__)
 
 # SPEC §0 U4: reads never need or open a session; the first write with none opens "ambient".
 # Permission names: resurface, lint, split, void and quiz_result are actions of find, reflect,
-# log and grade (mcp_server._action) that keep the rights of the tools they replaced.
+# log and grade (tools.engine._action) that keep the rights of the tools they replaced.
 READS = frozenset(
     {"find", "read", "context", "lint", "reflect", "chats", "resurface", "recall", "as_me", "prime"}
 )  # as_me (PHASE4 V3) logs access
@@ -467,9 +467,9 @@ def _clt_ok() -> bool:  # tests replace this: never the real xcode-select
     """macOS: the Command Line Tools are installed (else /usr/bin/git is only Apple's stub)."""
     global _clt_found
     if not _clt_found:
-        from keepfold.app import targets
+        from keepfold import ai_apps
 
-        _clt_found = targets._run(["xcode-select", "-p"], timeout=5)[0]
+        _clt_found = ai_apps._run(["xcode-select", "-p"], timeout=5)[0]
     return _clt_found
 
 

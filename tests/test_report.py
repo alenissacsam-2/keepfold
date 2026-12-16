@@ -10,8 +10,8 @@ import pytest
 import yaml
 from typer.testing import CliRunner
 
-from keepfold import localllm, update
-from keepfold.app import actions, server, status, targets
+from keepfold import ai_apps, localllm, update
+from keepfold.app import actions, server, status
 from keepfold.cli import app as cli
 
 ROOT = Path(__file__).parent.parent
@@ -77,7 +77,7 @@ def fake_home(tmp_path, monkeypatch):
 
     monkeypatch.setattr(localllm, "_request", no_runner)
     monkeypatch.setattr(localllm, "_lms_exe", lambda cfg: None)
-    monkeypatch.setattr(targets, "_which", lambda c: None)
+    monkeypatch.setattr(ai_apps, "_which", lambda c: None)
     monkeypatch.setattr(actions, "_popen", lambda *a, **k: pytest.fail("started a process"))
     monkeypatch.setattr(status, "ollama_models", lambda: None)
     monkeypatch.setattr(status, "lms_models", list)
@@ -152,14 +152,14 @@ def test_status_warns_when_an_ai_app_names_the_old_vault(fake_home, monkeypatch)
     home, vault = fake_home
     monkeypatch.setattr(clients, "mcp_command", lambda: "keepfold")
     (home / ".codeium/windsurf").mkdir(parents=True)
-    targets.apply_all({"windsurf": True}, clients.server_entry("keepfold", home / "old vault"))
+    ai_apps.apply_all({"windsurf": True}, clients.server_entry("keepfold", home / "old vault"))
     apps = next(r for r in status.rows(vault) if r["id"] == "apps")
     assert apps["state"] == "warn" and apps["action"] == {"go": "connect", "label": "Open"}
     assert apps["detail"] == (
         "An AI app still uses your old notes folder. Open Connect AI apps and click Apply."
     )
     assert "- AI apps: Needs attention" in status.report(vault)
-    targets.apply_all({"windsurf": True}, clients.server_entry("keepfold", vault))
+    ai_apps.apply_all({"windsurf": True}, clients.server_entry("keepfold", vault))
     status.forget()
     assert next(r for r in status.rows(vault) if r["id"] == "apps")["state"] == "ok"
 

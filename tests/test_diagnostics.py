@@ -5,7 +5,7 @@ from __future__ import annotations
 from test_report import USER, fake_home  # noqa: F401  (the fixture)
 from typer.testing import CliRunner
 
-from keepfold import diagnostics
+from keepfold.app import diagnostics
 from keepfold.cli import app as cli
 
 KEY = "sk-ant-abcdefghijkl1234567890"

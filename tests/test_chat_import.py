@@ -814,6 +814,8 @@ def test_the_app_lists_chats_made_private_and_why_newest_first_paged(
     from keepfold import mcp_server
     from keepfold.app import hello
     from keepfold.events import EventLog
+    from keepfold.tools import engine, served
+    from keepfold.tools import keepfold as keepfold_facade
 
     code, _ = dirs
     for d in range(1, 26):
@@ -875,7 +877,9 @@ def test_the_app_lists_chats_made_private_and_why_newest_first_paged(
     assert [r["category"] for r in chat_import.made_private(Vault(root_committed), evs)] == [
         "health"
     ] * 24
-    src = inspect.getsource(mcp_server)
+    src = "".join(  # the server and the tool core (the facade's state and serving halves)
+        inspect.getsource(m) for m in (mcp_server, engine, served, keepfold_facade)
+    )
     assert "made_private" not in src and "private-chats" not in src
 
 

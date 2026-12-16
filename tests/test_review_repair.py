@@ -12,7 +12,8 @@ from typer.testing import CliRunner
 
 from keepfold import claims
 from keepfold.events import EventLog
-from keepfold.mcp_server import TIDY_FILE, Keepfold
+from keepfold.mcp_server import Keepfold
+from keepfold.tools.limits import TIDY_FILE
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")

@@ -12,8 +12,18 @@ from test_browse_sites import OWNER
 from test_chat_log import serve
 from typer.testing import CliRunner
 
-from keepfold import chat_import, claims, clients, forget, levels, prime_hook, semantic, tags
-from keepfold.app import server, targets
+from keepfold import (
+    ai_apps,
+    chat_import,
+    claims,
+    clients,
+    forget,
+    levels,
+    prime_hook,
+    semantic,
+    tags,
+)
+from keepfold.app import server
 from keepfold.browse import build, sources
 from keepfold.catalog import Catalog
 from keepfold.cli import app
@@ -127,8 +137,8 @@ def test_canary_leaves_every_store(root, home, tmp_path, monkeypatch):
     serve(root, body)
     (home / ".codex").mkdir()  # Codex, Cursor and VS Code rules files, all under the temp home
     (home / ".cursor").mkdir()
-    targets._vscode_user().mkdir(parents=True)
-    rules = [targets.by_id()[t] for t in ("codex", "cursor", "vscode")]
+    ai_apps._vscode_user().mkdir(parents=True)
+    rules = [ai_apps.by_id()[t] for t in ("codex", "cursor", "vscode")]
     for t in rules:
         t.apply(clients.server_entry("keepfold", root))
     rules = [t.rule_path() for t in rules]

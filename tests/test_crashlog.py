@@ -10,7 +10,7 @@ import time
 
 import pytest
 
-from keepfold import crashlog, doctor, prime_hook, tags, taint
+from keepfold import crashlog, doctor, entry, prime_hook, tags, taint
 from keepfold import mcp_server as mcp
 from keepfold import vault as vault_mod
 
@@ -164,7 +164,7 @@ def test_a_failed_team_hook_records_and_exits_quietly(home, monkeypatch, capsys)
     monkeypatch.setattr(migrate, "at_start", lambda argv: None)
     monkeypatch.setattr(taint, "joined_team", lambda: True)
     monkeypatch.setattr(taint, "to_team", lambda argv: _boom())
-    taint.main()
+    entry.main()
     assert capsys.readouterr().out == ""
     _only(home, "prime_hook")
 

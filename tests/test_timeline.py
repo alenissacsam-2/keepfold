@@ -8,7 +8,8 @@ from pathlib import Path
 import pytest
 from conftest import note
 
-from keepfold.mcp_server import CORE_ONLY_NEXT, Keepfold
+from keepfold.mcp_server import Keepfold
+from keepfold.tools.hints import CORE_ONLY_NEXT
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")

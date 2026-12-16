@@ -16,8 +16,9 @@ from conftest import events
 from mcp import Client
 from mcp.types import Implementation
 
-from keepfold import chat_import, chats, doctor, harvest, mcp_server
+from keepfold import chat_import, chats, doctor, harvest, mcp_text
 from keepfold.mcp_server import build_server
+from keepfold.tools import engine
 from keepfold.vault import CHAT_ARCHIVE, Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -204,7 +205,7 @@ def test_cowork_transcripts_are_imported(root_committed):
 
 
 def test_instructions_and_skill_say_every_chat_is_logged():
-    text = mcp_server.INSTRUCTIONS
+    text = mcp_text.INSTRUCTIONS
     assert "Every chat is logged in Keepfold; say so if asked" in text
     assert "keepfold_log(kind='chat_turn'" in text and len(text) < 1600
     skill = (ROOT / "skills" / "keepfold" / "SKILL.md").read_text("utf-8")
@@ -227,17 +228,17 @@ def rows(root, home, **kw):
 @pytest.fixture
 def no_claude(monkeypatch):
     """No `claude` on PATH (never the machine's real one)."""
-    from keepfold.app import targets
+    from keepfold import ai_apps
 
-    monkeypatch.setattr(targets, "_which", lambda c: None)
+    monkeypatch.setattr(ai_apps, "_which", lambda c: None)
 
 
 def test_doctor_counts_claude_on_path_as_installed(root, home, monkeypatch):
     """As the app's Connect: `claude` on PATH with no ~/.claude yet is installed, not set up."""
-    from keepfold.app import targets
+    from keepfold import ai_apps
 
     monkeypatch.setattr(
-        targets, "_which", lambda c: "C:\\bin\\claude.exe" if c == "claude" else None
+        ai_apps, "_which", lambda c: "C:\\bin\\claude.exe" if c == "claude" else None
     )
     st, detail, fix = rows(root, home, desktop_configs=[])["Claude Code"]
     assert st == "WARN" and "not configured" in detail and "Connect" in fix
@@ -280,11 +281,11 @@ def test_doctor_shows_each_client_and_its_last_call(root, home, no_claude):
 
 
 def test_the_client_mark_is_written_at_most_once_a_minute(root, monkeypatch):
-    monkeypatch.setattr(mcp_server, "SEEN_EVERY", 3600.0)
+    monkeypatch.setattr(engine, "SEEN_EVERY", 3600.0)
 
     async def body(call):
         await call("keepfold_find", {"query": "x"})
-        mark = root / mcp_server.SEEN / "claude-ai.txt"
+        mark = root / engine.SEEN / "claude-ai.txt"
         os.utime(mark, (1, 1))
         await call("keepfold_find", {"query": "y"})
         assert mark.stat().st_mtime == 1  # not rewritten inside SEEN_EVERY

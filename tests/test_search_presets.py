@@ -463,15 +463,15 @@ def app_job(root, fake_models, monkeypatch):
     """The app on `root` with no runner probe; the job's process is a CliProc (`procs`)."""
     import sys
 
-    from keepfold import _proc, localllm
-    from keepfold.app import actions, server, targets
+    from keepfold import _proc, ai_apps, localllm
+    from keepfold.app import actions, server
 
     def no_runner(*a, **k):
         raise OSError("no runner in tests")
 
     monkeypatch.setattr(localllm, "_request", no_runner)
     monkeypatch.setattr(localllm, "_lms_exe", lambda cfg: None)
-    monkeypatch.setattr(targets, "_which", lambda c: None)
+    monkeypatch.setattr(ai_apps, "_which", lambda c: None)
     monkeypatch.setattr(_proc.urllib.request, "getproxies", dict)
     monkeypatch.setitem(sys.modules, "truststore", None)
     monkeypatch.setenv("HF_HUB_DISABLE_TELEMETRY", "1")

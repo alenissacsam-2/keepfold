@@ -273,13 +273,15 @@ def _warn(e: BaseException) -> None:
 def _core(root: Path, client: str):
     """A core built as a brain connection's is for an owner client named `client`: it only
     computes, so it has no session, writes no log and answers no one. Its cache is `CACHE`."""
-    from keepfold import brain_mcp, mcp_server
+    from keepfold import brain_mcp
+    from keepfold.tools.keepfold import Keepfold
+    from keepfold.vault import Vault
 
     k = (str(root), client)
     with _CORES_LOCK:
         core = _CORES.get(k)
     if core is None:
-        core = mcp_server.Keepfold(mcp_server.Vault(root), "owner", build=None)
+        core = Keepfold(Vault(root), "owner", build=None)
         core.over_mcp, core.sessions.client, core.cache = True, client, CACHE
         core._lock = brain_mcp.CALL_LOCK
         with _CORES_LOCK:

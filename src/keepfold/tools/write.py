@@ -1,6 +1,6 @@
 """keepfold_write (TOOLS5, D-10): one tool for keepfold_add and keepfold_patch, plus `route`, which
 turns a call of the "five" profile's tools into the old tool it stands for. A mixin of
-`keepfold.mcp_server.Keepfold`.
+`keepfold.tools.keepfold.Keepfold`.
 
 Over MCP a call never runs keepfold_write itself: the profile middleware (build_server) routes it
 to keepfold_add or keepfold_patch with its arguments unchanged, so the gate, the session, the

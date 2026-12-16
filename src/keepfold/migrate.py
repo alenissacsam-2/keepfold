@@ -446,11 +446,11 @@ APPS = "apps-migrated"  # in ~/.keepfold: the AI apps were repointed (the app's 
 
 def _apps() -> dict:
     """The AI-app connections made under the old names, repointed
-    (keepfold.app.targets.migrate_old_entries): {state, rows, message}."""
+    (keepfold.ai_apps.migrate_old_entries): {state, rows, message}."""
     try:
-        from keepfold.app import targets
+        from keepfold import ai_apps
 
-        rows = targets.migrate_old_entries()
+        rows = ai_apps.migrate_old_entries()
     except Exception as e:  # noqa: BLE001  (an app part that fails must not stop the move)
         return {
             "state": "error",

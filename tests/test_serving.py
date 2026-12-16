@@ -4,7 +4,8 @@ scores 0.5, an (ask) line 0.5 × 0.3 (bets and surprisal were removed on 20 Nov 
 import pytest
 
 from keepfold import claims
-from keepfold.mcp_server import LEGEND, Keepfold
+from keepfold.mcp_server import Keepfold
+from keepfold.prime import LEGEND
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")

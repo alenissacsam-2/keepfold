@@ -1,5 +1,5 @@
 """keepfold_log and its kinds (touch, taught, journal, chat turns, assessments, problems,
-void), plus the //tags a user turn carries. A mixin of `keepfold.mcp_server.Keepfold`."""
+void), plus the //tags a user turn carries. A mixin of `keepfold.tools.keepfold.Keepfold`."""
 
 from __future__ import annotations
 
@@ -32,17 +32,10 @@ from keepfold.events import (
     log_assessment,
     void_event,
 )
-from keepfold.mcp_server import (
-    ASSESSMENT_KINDS,
-    MORE_NEXT,
-    TAGS_NEXT,
-    TOUCH_MAX,
-    VERDICTS,
-    _pin_day,
-    _same_company,
-    served_title,
-)
 from keepfold.prime_hook import ASK_FRESH, ASKED, OFF, OFF_LINE, asks_reflect
+from keepfold.tools.framing import _pin_day, _same_company, served_title
+from keepfold.tools.hints import MORE_NEXT, TAGS_NEXT
+from keepfold.tools.limits import ASSESSMENT_KINDS, TOUCH_MAX, VERDICTS
 from keepfold.vault import ENUMS, ID_RE, VaultError, invalid, is_private
 
 if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
@@ -761,7 +754,7 @@ class LogTools:
         company, day = p.get("company"), p.get("date")
         if not isinstance(company, str) or not company.strip():
             return None
-        from keepfold.mcp_tools.add import ASSESSMENT_KIND_FOLD
+        from keepfold.tools.add import ASSESSMENT_KIND_FOLD
 
         def kind(f):  # a page added before the fold ("online assessment") is still an oa
             k = str(f.get("kind") or "").strip().lower()

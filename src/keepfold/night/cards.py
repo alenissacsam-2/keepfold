@@ -459,7 +459,7 @@ def check_name(name) -> str:
 
 
 def answer(core, card: dict, yes: bool, name: str | None = None, picks: dict | None = None) -> dict:
-    """The owner's click on `card` (one of `pending`'s) through `core`, an mcp_server.Keepfold
+    """The owner's click on `card` (one of `pending`'s) through `core`, an tools.keepfold.Keepfold
     with app_clicks set and a session open: Yes files, creates or sets aside; No leaves the
     chats alone. A choose card's `picks` ({page: hub or "none"}) file the picked chats and
     leave the "none" ones. Counts {filed, aside, left} and the new hub's id."""

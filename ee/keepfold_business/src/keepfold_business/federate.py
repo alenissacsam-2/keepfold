@@ -36,8 +36,8 @@ from keepfold import origin as r05
 from keepfold import planner, seams, semantic
 from keepfold.events import local_day
 from keepfold.index import MAX_HITS, STATE_KINDS, _one_line, _wrap
-from keepfold.mcp_tools.read import build_keep
 from keepfold.render import plain
+from keepfold.tools.read import build_keep
 from keepfold.vault import VaultError, check_day, invalid
 from keepfold_business import policy, spaces
 from keepfold_business.spaces import PERSONAL

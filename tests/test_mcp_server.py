@@ -324,7 +324,7 @@ def test_ask_then_grade_with_answer_key(root):
 
 def test_a_long_or_two_part_ask_gets_a_soft_focus_hint(root):
     """RR-20: the ask is still recorded; only `next` nudges toward one focused question."""
-    from keepfold.mcp_server import ASK_FOCUS
+    from keepfold.tools.hints import ASK_FOCUS
 
     async def body(call):
         await call("keepfold_start")

@@ -7,7 +7,8 @@ from __future__ import annotations
 
 import sys
 
-from keepfold.app import actions, targets
+from keepfold import ai_apps
+from keepfold.app import actions
 from keepfold.app.routes._common import NotFound
 from keepfold.secret_rules import log_where
 
@@ -15,11 +16,11 @@ from keepfold.secret_rules import log_where
 class ReviewRoutes:
     # ---- Review (plan 5a): what waits for the user's own click ----
     def tidy_about_me(self) -> dict:
-        """D1-D3: Keepfold's own sweep of the about-me lines (mcp_server.Keepfold.tidy), at start
+        """D1-D3: Keepfold's own sweep of the about-me lines (Keepfold.tidy), at start
         and with each chat-import pass: waiting about-me lines move to their pages, near-copies
         and settled pairs are retired, in one session `keepfold undo` can take back. Not an app
         click, so nothing is stamped `clicked`."""
-        from keepfold.mcp_server import Keepfold
+        from keepfold.tools.keepfold import Keepfold
         from keepfold.vault import Vault
 
         root = self.root
@@ -140,7 +141,7 @@ class ReviewRoutes:
         card: str | None = None,
         producer: str | None = None,
     ) -> dict:
-        """One Review click, written by an mcp_server.Keepfold with `app_clicks` set through the
+        """One Review click, written by an tools.keepfold.Keepfold with `app_clicks` set through the
         tool's own code path (keepfold_patch, keepfold_log), in a session closed at once so it is
         committed and `keepfold undo` can take it back. Returns the fresh Review view. `card`
         (R3-4) and `producer` (RR-10, review.ledger): stamped on each change the click
@@ -148,10 +149,10 @@ class ReviewRoutes:
         return self._clicks([(tool, method, kwargs, card, producer)])
 
     def _with_core(self, fn, summary: str):
-        """fn(core) with the app's shared mcp_server.Keepfold (`app_clicks` set: every write is
+        """fn(core) with the app's shared tools.keepfold.Keepfold (`app_clicks` set: every write is
         the owner's own) under the Review lock, in a session closed at once so it is committed
         and `keepfold undo` can take it back; fn's own result."""
-        from keepfold.mcp_server import Keepfold
+        from keepfold.tools.keepfold import Keepfold
         from keepfold.vault import Vault
 
         root = self.need_root()
@@ -194,7 +195,7 @@ class ReviewRoutes:
             c[2].get("id") == "me/core" or c[2].get("page") in ("outside", "core") for c in calls
         ):
             try:  # follows the core at once
-                targets.refresh_rules(self.entry())
+                ai_apps.refresh_rules(self.entry())
             except Exception as e:  # noqa: BLE001  (the periodic pass tries again)
                 print(f"keepfold app: rules block refresh failed: {log_where(e)}", file=sys.stderr)
         return self.review()

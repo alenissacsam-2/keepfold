@@ -25,7 +25,7 @@ from mcp.types import ElicitResult, Implementation
 from keepfold import brain_client, brain_mcp, chats, mcp_proxy, mcp_server, pids, tools5
 from keepfold import brain_proto as proto
 from keepfold._proc import NO_WINDOW
-from keepfold.mcp_tools.write import FIVE
+from keepfold.tools.write import FIVE
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -116,7 +116,7 @@ def test_private_flag_stays_inproc(root, brain_env, monkeypatch):
         [
             sys.executable,
             "-c",
-            "from keepfold.taint import main\nmain()\n",
+            "from keepfold.entry import main\nmain()\n",
             "mcp",
             "--vault",
             str(root),
@@ -523,7 +523,7 @@ def test_console_script_spawns_the_brain_and_serves(tmp_path, brain_env):
     session through it, and exits 0 on stdin EOF while the brain lives on."""
     vault = tmp_path / "vault"
     shutil.copytree(FIXTURES / "vault_mini", vault)
-    boot = "from keepfold.taint import main\nmain()\n"
+    boot = "from keepfold.entry import main\nmain()\n"
     p = subprocess.Popen(
         [sys.executable, "-c", boot, "mcp", "--vault", str(vault)],
         stdin=subprocess.PIPE,

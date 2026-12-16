@@ -15,7 +15,7 @@ import time
 
 import pytest
 
-from keepfold import brain_client, flags, pids, prime, prime_hook, taint
+from keepfold import brain_client, entry, flags, pids, prime, prime_hook, taint
 from keepfold.app import brain, status
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -75,7 +75,7 @@ def hook(monkeypatch, capsys, raw: str, vault) -> str:
     monkeypatch.setenv("KEEPFOLD_VAULT", str(vault))
     monkeypatch.setattr(sys, "argv", ["keepfold", "prime-hook"])
     monkeypatch.setattr(taint, "read_stdin", lambda: raw)
-    taint.main()  # returns: exit 0
+    entry.main()  # returns: exit 0
     return capsys.readouterr().out
 
 

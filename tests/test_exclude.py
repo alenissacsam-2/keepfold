@@ -8,7 +8,7 @@ from conftest import events
 from test_prime import payload, vault  # noqa: F401
 from typer.testing import CliRunner
 
-from keepfold import mcp_server, prime_hook, taint
+from keepfold import mcp_server, mcp_text, prime_hook, taint
 from keepfold.cli import app
 from keepfold.vault import Vault
 
@@ -157,7 +157,7 @@ def test_excluded_server_refuses_every_tool_and_says_why(root, monkeypatch):
     server = made["server"]
     core = server.keepfold
     assert core.role == "reader"
-    assert server.instructions == mcp_server.EXCLUDED_INSTRUCTIONS
+    assert server.instructions == mcp_text.EXCLUDED_INSTRUCTIONS
     assert "keepfold_prime" not in server.instructions
     for name, args in (
         ("keepfold_prime", {"prompt": "pointers"}),

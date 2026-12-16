@@ -17,7 +17,7 @@ from urllib.error import HTTPError, URLError
 import pytest
 
 from keepfold import update
-from keepfold.cli import REPO
+from keepfold.update import REPO
 
 API = f"{update.API}/repos/{REPO}/releases/latest"
 DL = f"https://github.com/{REPO}/releases/download/v0.2.0/"
@@ -541,14 +541,14 @@ def mac(tmp_path, monkeypatch):
     """The frozen Mac app at tmp/Applications/Keepfold.app and its downloaded update zip, with
     fakes for ditto, codesign, ps, ending processes, the exchange and the reopen: never the real
     /Applications, processes or home."""
-    from keepfold.app import bundle
+    from keepfold import app_bundle
 
     _on(monkeypatch, "darwin", True)
     monkeypatch.setattr(update, "current", lambda: "0.1.0")
     app = tmp_path / "Applications" / "Keepfold.app"
     (app / "Contents" / "MacOS").mkdir(parents=True)
     (app / "Contents" / "MacOS" / "Keepfold").write_text("old")
-    monkeypatch.setattr(bundle, "app_path", lambda: app)
+    monkeypatch.setattr(app_bundle, "app_path", lambda: app)
     monkeypatch.setattr(update, "_writable", lambda p: True)
     archive = tmp_path / "dl" / MAC
     archive.parent.mkdir()

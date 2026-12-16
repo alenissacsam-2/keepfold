@@ -29,12 +29,12 @@ def render(fields: list[str], body: str) -> str:
 def build(src: Path, out: Path, five: bool = False) -> tuple[Path, Path]:
     """Write <out>/plugin/skills/keepfold/ (SKILL.md + modes/) and <out>/dist/keepfold-skill.zip
     (the skill inside keeps its name, keepfold). `five`: TOOLS5's variant for the "five" MCP
-    tools, each old add, patch and chats call rewritten (keepfold.mcp_tools.write.five_text),
+    tools, each old add, patch and chats call rewritten (keepfold.tools.write.five_text),
     at the same paths: built when `mcp.tools` flips to "five"."""
     fields, body = split(src.read_text(encoding="utf-8"))
     modes = sorted((src.parent / "modes").glob("*.md"))
     if five:
-        from keepfold.mcp_tools.write import five_text
+        from keepfold.tools.write import five_text
 
         body = five_text(body)
         texts = {m: five_text(m.read_text(encoding="utf-8")).encode() for m in modes}

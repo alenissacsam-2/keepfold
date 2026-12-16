@@ -352,7 +352,7 @@ def take_over(vault: Path, *, wait_s: float = 10.0) -> Election | None:
 
 
 def _code_mtime() -> float:
-    """Newest mtime of the keepfold package's .py files, as mcp_server._code_mtime reads it."""
+    """Newest mtime of the keepfold package's .py files, as tools.restart._code_mtime reads it."""
     return max((p.stat().st_mtime for p in Path(__file__).parent.rglob("*.py")), default=0.0)
 
 
