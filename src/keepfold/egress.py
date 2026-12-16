@@ -125,7 +125,7 @@ REGISTRY: tuple[Egress, ...] = (
         loopback=True,
     ),
     Egress(
-        "app/server.py",
+        "app/server/lifecycle.py",
         "localhost",
         "the app's own page, and a check whether an app is already running",
         "while the app runs",
