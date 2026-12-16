@@ -48,3 +48,17 @@ e6eaafe6ce438c942926cd055ca42ebae7d30ca6
 f39be789f44e86a36f7e448f85dfd316a0a04351
 # layers L7: the process entry moves from taint.py to entry.py
 439bcbfad6bb60f5e72f65113b1533798b9cf07b
+# readability b1d: index_store becomes a package, code moved as it was
+1b7db4f92f80b8fb68399ba4eb76ae41bdc20b56
+# readability b1d: index_store's sync mixin splits into prepare, parallel and hidden
+ea057598dd8e679b6ae4c2075a8692ef384c231e
+# readability b1d: index becomes a package, code moved as it was
+661f7724a0315e217cd48945c9e30d8c6f916fca
+# readability b1d: index_store's long functions split into helpers
+e735d3715f2398b8cf3392ddcffafd4995e6df8a
+# readability b1d: index.find and index.read split into helpers
+e627d075e25c6973523270779e532d6cb50bd482
+# readability b1d: docstrings, clearer private names and comments without plan ids
+286367b8dcac7839f0f33640eb340c8322152659
+# readability b1d: one forwarding helper replaces the two copies in the package inits
+5f92e623948ae9373c1f643b9a9d389fcca1318d
