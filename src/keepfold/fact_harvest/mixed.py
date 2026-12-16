@@ -20,6 +20,8 @@ __all__ = (
     "_MX_SUBJECT",
     "_MX_VERB",
     "_MX_X",
+    "_mixed_line",
+    "_mixed_part",
     "_mixed",
 )
 
@@ -239,6 +241,39 @@ _MIXED = [
 ]
 
 
+def _mixed_line(m: re.Match, page: str, fmt: str) -> tuple[str, str] | None:
+    """The vetted (page, line) one `_MIXED` rule's match states, or None when its object is not
+    one the owner could mean (a function word, a relative, a place with a postposition)."""
+    g = {k: v for k, v in m.groupdict().items() if v is not None}
+    x = _object(g["x"], 4)
+    words = {w.casefold() for w in re.findall(r"[\w-]+", g["x"])}
+    k = (g.get("k") or "").casefold()
+    if (
+        x is None
+        or words & _MX_FUNC
+        or (k and (k in _MX_KIN or k in _MYK))
+        or (fmt == "Is {a}{x}" and x.casefold().endswith(("il", "yil")))
+    ):
+        return None
+    v = next((b for k2, b in _MX_VERB.items() if g.get("v", "").casefold().startswith(k2)), "")
+    fill = {
+        "x": x,
+        "a": "a " if g.get("a") else "",
+        "v": v,
+        "V": _third(v).capitalize(),
+        "K": _MX_KEY.get(k, k.capitalize()),
+    }
+    return _vet(page, re.sub(r"(?<![\w-])veg\b", "vegetarian", fmt.format(**fill)))
+
+
+def _mixed_part(part: str) -> tuple[str, str] | None:
+    """The line the first `_MIXED` rule that fits the whole of `part` gives."""
+    for rx, page, fmt in _MIXED:
+        if m := rx.fullmatch(part):
+            return _mixed_line(m, page, fmt)
+    return None
+
+
 def _mixed(clause: str) -> list[tuple[str, str]]:
     """L8: the (page, line)s a code-mixed clause states (`_MIXED`), else []. "X aur Y" is two
     statements; the second one without its own subject gets "main"."""
@@ -247,31 +282,6 @@ def _mixed(clause: str) -> list[tuple[str, str]]:
         re.split(r"\s+aur\s+", clause.strip().rstrip(".!"), flags=re.IGNORECASE)
     ):
         part = part if i == 0 or _MX_SUBJECT.match(part) else f"main {part}"
-        for rx, page, fmt in _MIXED:
-            if not (m := rx.fullmatch(part)):
-                continue
-            g = {k: v for k, v in m.groupdict().items() if v is not None}
-            x = _object(g["x"], 4)
-            words = {w.casefold() for w in re.findall(r"[\w-]+", g["x"])}
-            k = (g.get("k") or "").casefold()
-            if (
-                x is None
-                or words & _MX_FUNC
-                or (k and (k in _MX_KIN or k in _MYK))
-                or (fmt == "Is {a}{x}" and x.casefold().endswith(("il", "yil")))
-            ):
-                break
-            v = next(
-                (b for k, b in _MX_VERB.items() if g.get("v", "").casefold().startswith(k)), ""
-            )
-            fill = {
-                "x": x,
-                "a": "a " if g.get("a") else "",
-                "v": v,
-                "V": _third(v).capitalize(),
-                "K": _MX_KEY.get(k, k.capitalize()),
-            }
-            if got := _vet(page, re.sub(r"(?<![\w-])veg\b", "vegetarian", fmt.format(**fill))):
-                out.append(got)
-            break
+        if got := _mixed_part(part):
+            out.append(got)
     return out

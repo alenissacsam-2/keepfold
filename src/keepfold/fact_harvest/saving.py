@@ -12,7 +12,48 @@ from .clauses import _style
 from .consts import PAGES, PRODUCER
 from .patterns import STYLE
 
-__all__ = ("_save",)
+__all__ = ("_propose_for_review", "_append_line", "_save_one", "_save")
+
+
+def _propose_for_review(core, page: str, fact: str, section: str) -> None:
+    """G-Q9-14: leave the line waiting in the Review, as tags.act proposes."""
+    core._propose(
+        f"- {section}: {fact} (proposed {local_day(core._now())}, me/{page})",
+        page=page,
+    )
+    core.sessions.note(
+        "patched",
+        change={
+            "tool": "propose",
+            "id": page,
+            "kind": "me",
+            "op": "append_to_section",
+            "target": section,
+            "hash": review.text_hash(fact),
+        },
+    )
+
+
+def _append_line(core, page: str, fact: str, section: str, day: str | None) -> dict:
+    """Write the line as keepfold_patch writes an about-me guess; its result."""
+    core._ensure_section(page, section)
+    out = core.keepfold_patch(f"me/{page}", "append_to_section", section, fact)
+    if day and isinstance(out.get("claim"), str):
+        core._stamp_since({"page": page, "id": out["claim"]}, day)
+    return out
+
+
+def _save_one(core, chat: str, page: str, fact: str, *, held: bool, since: dict | None) -> str:
+    """Save or hold one line; the count it goes under: saved, review or not_saved."""
+    section = STYLE if page == "preferences" and _style(fact) else PAGES[page]
+    try:
+        if held:
+            _propose_for_review(core, page, fact, section)
+            return "review"
+        out = _append_line(core, page, fact, section, (since or {}).get(chat))
+    except VaultError:
+        out = {}
+    return "saved" if out.get("changed") else "not_saved"
 
 
 def _save(
@@ -43,33 +84,7 @@ def _save(
                 counts["forgotten"] += 1
                 continue
             core.sessions.stamp = {"producer": producer, "chat": chat, **(stamp or {})}
-            section = STYLE if page == "preferences" and _style(fact) else PAGES[page]
-            try:
-                if held:
-                    core._propose(
-                        f"- {section}: {fact} (proposed {local_day(core._now())}, me/{page})",
-                        page=page,
-                    )
-                    core.sessions.note(
-                        "patched",
-                        change={
-                            "tool": "propose",
-                            "id": page,
-                            "kind": "me",
-                            "op": "append_to_section",
-                            "target": section,
-                            "hash": review.text_hash(fact),
-                        },
-                    )
-                    counts["review"] += 1
-                    continue
-                core._ensure_section(page, section)
-                out = core.keepfold_patch(f"me/{page}", "append_to_section", section, fact)
-                if (day := (since or {}).get(chat)) and isinstance(out.get("claim"), str):
-                    core._stamp_since({"page": page, "id": out["claim"]}, day)
-            except VaultError:
-                out = {}
-            counts["saved" if out.get("changed") else "not_saved"] += 1
+            counts[_save_one(core, chat, page, fact, held=held, since=since)] += 1
     finally:
         core.sessions.stamp = {}
         if core.sessions.current is not None:

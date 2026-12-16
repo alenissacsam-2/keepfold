@@ -46,6 +46,12 @@ from .patterns import (
 
 __all__ = (
     "_clean",
+    "_checked_objects",
+    "_open_verb_refused",
+    "_my_noun_refused",
+    "_object_refused",
+    "_fill",
+    "_quote_end",
     "_fact",
     "_gerund",
     "_object",
@@ -84,39 +90,48 @@ def _third(v: str) -> str:
     return v[:-1] + "ies" if v.endswith("y") and v[-2:-1] not in "aeiou" else v + "s"
 
 
-def _fact(m: re.Match, fmt: str) -> tuple[str, str] | None:
-    """(fact, quote) from a template match, or None when an object is not one."""
-    g = {k: v for k, v in m.groupdict().items() if v is not None}
+def _checked_objects(g: dict) -> bool:
+    """Cut the template's object groups (`t`, `x`) down; False when one is not an object."""
     for k in ("t", "x"):
         if k in g:
             g[k] = _object(g[k])
             if g[k] is None:
-                return None
-    n = g.get("n", "").casefold().replace("’", "'")
-    third = False
-    if o := g.pop("ov", "").casefold():  # L8: an open verb (`_LIFE`, a habit word, `_STOPV`)
-        if (
-            o in (_STOPV_NEG if n else _STOPV | _CLOSED_V)
-            or o.endswith(("ed", "ing"))
-            or _TASKN.search(g["x"])
-            or (not n and o not in _LIFE and not _HABIT.search(m.string))
-        ):
-            return None
-        g["v"], third = o, not n or n == "no longer"
-    if "mk" in g:  # L8: "my <noun> is ..."
-        g["k"] = g["mk"]
-        words = {w.casefold() for w in re.findall(r"[\w-]+", g["k"])}
-        if (
-            words & _MYK
-            or g["x"].split()[0].casefold() in _MYX
-            or _TASKN.search(g["x"])
-            or _VAGUE.match(g["x"])
-        ):
-            return None
+                return False
+    return True
+
+
+def _open_verb_refused(o: str, n: str, g: dict, text: str) -> bool:
+    """L8: an open verb (`_LIFE`, or any verb beside a habit word, minus `_STOPV`) the harvest
+    does not take: a closed one, a participle, a task noun, or no sign of a habit."""
+    return bool(
+        o in (_STOPV_NEG if n else _STOPV | _CLOSED_V)
+        or o.endswith(("ed", "ing"))
+        or _TASKN.search(g["x"])
+        or (not n and o not in _LIFE and not _HABIT.search(text))
+    )
+
+
+def _my_noun_refused(g: dict) -> bool:
+    """L8: "my <noun> is ..." with a guarded noun, or an object that is a passing state, a task
+    or vague."""
+    words = {w.casefold() for w in re.findall(r"[\w-]+", g["k"])}
+    return bool(
+        words & _MYK
+        or g["x"].split()[0].casefold() in _MYX
+        or _TASKN.search(g["x"])
+        or _VAGUE.match(g["x"])
+    )
+
+
+def _object_refused(g: dict, n: str, third: bool) -> bool:
+    """A negated "have" with a vague object, or a vague object of a verb, a negation or a noun."""
     if n and g.get("v", "").casefold() == "have" and _HAVE_BAD.match(g["x"]):
-        return None
-    if g.get("x") and _VAGUE.match(g["x"]) and (n or "s" in g or third or "mk" in g):
-        return None
+        return True
+    return bool(g.get("x") and _VAGUE.match(g["x"]) and (n or "s" in g or third or "mk" in g))
+
+
+def _fill(g: dict, n: str, third: bool) -> dict:
+    """The values a template's format string takes: the groups and their cased forms."""
     v = g.get("v", "").casefold()
     fill = {
         **g,
@@ -129,9 +144,35 @@ def _fact(m: re.Match, fmt: str) -> tuple[str, str] | None:
     }
     if n in ("never", "no longer"):
         fill["v"] = _third(v)
-    fact = fmt.format(**fill)
-    end = m.end("y") if "y" in g else m.start("x") + len(g["x"]) if "x" in g else m.end("v")
-    return fact[0].upper() + fact[1:], m.string[m.start("q") : end]
+    return fill
+
+
+def _quote_end(m: re.Match, g: dict) -> int:
+    """Where the quote a template matched ends: after `y`, else after the object, else the verb."""
+    if "y" in g:
+        return m.end("y")
+    return m.start("x") + len(g["x"]) if "x" in g else m.end("v")
+
+
+def _fact(m: re.Match, fmt: str) -> tuple[str, str] | None:
+    """(fact, quote) from a template match, or None when an object is not one."""
+    g = {k: v for k, v in m.groupdict().items() if v is not None}
+    if not _checked_objects(g):
+        return None
+    n = g.get("n", "").casefold().replace("’", "'")
+    third = False
+    if o := g.pop("ov", "").casefold():  # L8: an open verb
+        if _open_verb_refused(o, n, g, m.string):
+            return None
+        g["v"], third = o, not n or n == "no longer"
+    if "mk" in g:  # L8: "my <noun> is ..."
+        g["k"] = g["mk"]
+        if _my_noun_refused(g):
+            return None
+    if _object_refused(g, n, third):
+        return None
+    fact = fmt.format(**_fill(g, n, third))
+    return fact[0].upper() + fact[1:], m.string[m.start("q") : _quote_end(m, g)]
 
 
 def _route(page: str, fact: str) -> str:

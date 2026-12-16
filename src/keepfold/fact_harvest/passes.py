@@ -20,6 +20,10 @@ from .consts import BUSY, LOCK, MAX_CHATS, PASSES, PASSES_MAX, STATE
 from .model import ask_model
 
 __all__ = (
+    "_pages_to_read",
+    "_Reader",
+    "_save_found",
+    "_remember_pass",
     "PIGGY_S",
     "PIGGY_WAIT_S",
     "after_chat",
@@ -27,6 +31,104 @@ __all__ = (
     "cli_runner",
     "run",
 )
+
+
+def _pages_to_read(vault: Vault, todo, state: dict, model: bool, counts: Counter) -> list[tuple]:
+    """The chat pages a pass reads, newest first, as (note, chat, signature, hash, again). A page
+    whose text did not change only has its signature updated, and a page that is no chat is
+    noted and left; `again`: a model pass reads a chat only Tier 0 read."""
+    work = []
+    for path, sig in todo:
+        try:
+            note = vault.read("resource", path.stem)
+        except VaultError:
+            continue
+        h = chat_import._hash(note.body)
+        rec = state.get(path.stem) if isinstance(state.get(path.stem), dict) else {}
+        again = rec.get("hash") == h and rec.get("l2") is False  # Tier 0 read it already
+        if rec.get("hash") == h and not (model and again):
+            state[path.stem] = {**rec, "sig": sig}  # only frontmatter or Topics: changed
+        elif (chat := sn.chat_of(note)) is None:
+            counts["skipped_not_chat"] += 1
+            state[path.stem] = {"what": "not_chat", "sig": sig, "hash": h}
+        else:
+            work.append((note, chat, sig, h, again))
+    work.sort(key=lambda x: (x[1].last_day(), x[0].id), reverse=True)  # newest first
+    return work
+
+
+class _Reader:
+    """Reads the chats of one pass until the budget or MAX_CHATS says stop. The lines it takes are
+    in `found`, each chat's record for STATE in `done`."""
+
+    def __init__(self, vault: Vault, runner, state: dict, counts: Counter, *, now, stop_at, gate):
+        self.vault, self.runner, self.state, self.counts = vault, runner, state, counts
+        self.now, self.stop_at, self.gate = now, stop_at, gate
+        self.found: list[tuple] = []
+        self.done: dict[str, dict] = {}
+        self.halt = False
+        self.ctx = self.hidden = None
+
+    def read_all(self, work: list[tuple]) -> None:
+        if not work:
+            return
+        self.ctx = chat_import.Ctx(self.vault)
+        cat = Catalog.load(self.vault)
+        self.hidden = sn.hidden_pattern(cat, planner.hidden(self.vault, cat))
+        for page in work:
+            self._read(page)
+
+    def _read(self, page: tuple) -> None:
+        note, chat, sig, h, again = page
+        if why := sn.skip_reason(note, chat, self.ctx, self.hidden, self.now):
+            self.counts[f"skipped_{why}"] += 1
+            self.state[note.id] = {"what": why, "sig": sig, "hash": h}
+            return
+        self.halt = (
+            self.halt
+            or (self.stop_at is not None and time.monotonic() >= self.stop_at)
+            or (self.gate is not None and not self.gate())
+        )
+        if self.halt or self.counts["chats"] >= MAX_CHATS:
+            self.counts["left"] += 1  # next pass
+            return
+        self._harvest(note, chat, sig, h, again)
+
+    def _harvest(self, note, chat, sig, h: str, again: bool) -> None:
+        model = self.runner is not None
+        turns = harvest.user_turns(note.body) or chat.turns
+        t0 = rules.tier0(turns)  # again: only to drop the model's copies of its lines
+        facts = [] if again else t0
+        if n := len(facts):
+            self.counts["tier0"] += n
+        got = ask_model(self.runner, turns) if model else None
+        if got is None and (again or not facts and model):
+            return  # no answer: pending for a later pass
+        seen = {_norm(f) for _, f, _ in t0}
+        facts += [x for x in got or () if _norm(x[1]) not in seen]
+        self.counts["chats"] += 1
+        self.counts["facts"] += len(facts)
+        self.found += [(chat.id, *x) for x in facts]
+        self.done[note.id] = {
+            "what": "done",
+            "facts": len(facts),
+            "sig": sig,
+            "hash": h,
+            "l2": got is not None,
+        }
+
+
+def _save_found(vault: Vault, found: list[tuple], guard) -> tuple[Counter, str | None]:
+    with guard or nullcontext():
+        return saving._save(vault, found)
+
+
+def _remember_pass(state: dict, sid: str | None, now: datetime, saved: int) -> None:
+    """RR-10: `ledger` judges the pass by its session later."""
+    state[PASSES] = [
+        *(state.get(PASSES) or ()),
+        {"session": sid, "ts": now.isoformat(), "day": local_day(now), "saved": saved},
+    ][-PASSES_MAX:]
 
 
 def run(
@@ -53,80 +155,19 @@ def run(
     if not todo:
         return {}
     stop_at = None if budget_s is None else time.monotonic() + budget_s
-    halt = False
     with vault.job_lock(LOCK, 0, BUSY):
         counts: Counter = Counter()
-        work, found, done = [], [], {}
-        for path, sig in todo:
-            try:
-                note = vault.read("resource", path.stem)
-            except VaultError:
-                continue
-            h = chat_import._hash(note.body)
-            rec = state.get(path.stem) if isinstance(state.get(path.stem), dict) else {}
-            again = rec.get("hash") == h and rec.get("l2") is False  # Tier 0 read it already
-            if rec.get("hash") == h and not (model and again):
-                state[path.stem] = {**rec, "sig": sig}  # only frontmatter or Topics: changed
-            elif (chat := sn.chat_of(note)) is None:
-                counts["skipped_not_chat"] += 1
-                state[path.stem] = {"what": "not_chat", "sig": sig, "hash": h}
-            else:
-                work.append((note, chat, sig, h, again))
-        work.sort(key=lambda x: (x[1].last_day(), x[0].id), reverse=True)  # newest first
+        work = _pages_to_read(vault, todo, state, model, counts)
         sid = None
         try:
-            if work:
-                ctx = chat_import.Ctx(vault)
-                cat = Catalog.load(vault)
-                hidden = sn.hidden_pattern(cat, planner.hidden(vault, cat))
-            for note, chat, sig, h, again in work:
-                if why := sn.skip_reason(note, chat, ctx, hidden, now):
-                    counts[f"skipped_{why}"] += 1
-                    state[note.id] = {"what": why, "sig": sig, "hash": h}
-                    continue
-                halt = (
-                    halt
-                    or (stop_at is not None and time.monotonic() >= stop_at)
-                    or (gate is not None and not gate())
-                )
-                if halt or counts["chats"] >= MAX_CHATS:
-                    counts["left"] += 1  # next pass
-                    continue
-                turns = harvest.user_turns(note.body) or chat.turns
-                t0 = rules.tier0(turns)  # again: only to drop the model's copies of its lines
-                facts = [] if again else t0
-                if n := len(facts):
-                    counts["tier0"] += n
-                got = ask_model(runner, turns) if model else None
-                if got is None and (again or not facts and model):
-                    continue  # no answer: pending for a later pass
-                seen = {_norm(f) for _, f, _ in t0}
-                facts += [x for x in got or () if _norm(x[1]) not in seen]
-                counts["chats"] += 1
-                counts["facts"] += len(facts)
-                found += [(chat.id, *x) for x in facts]
-                done[note.id] = {
-                    "what": "done",
-                    "facts": len(facts),
-                    "sig": sig,
-                    "hash": h,
-                    "l2": got is not None,
-                }
-            if found:
-                with guard or nullcontext():
-                    saved, sid = saving._save(vault, found)
+            reader = _Reader(vault, runner, state, counts, now=now, stop_at=stop_at, gate=gate)
+            reader.read_all(work)
+            if reader.found:
+                saved, sid = _save_found(vault, reader.found, guard)
                 counts.update(saved)
-                if saved["saved"]:  # RR-10: `ledger` judges the pass by its session later
-                    state[PASSES] = [
-                        *(state.get(PASSES) or ()),
-                        {
-                            "session": sid,
-                            "ts": now.isoformat(),
-                            "day": local_day(now),
-                            "saved": saved["saved"],
-                        },
-                    ][-PASSES_MAX:]
-            state.update(done)
+                if saved["saved"]:
+                    _remember_pass(state, sid, now, saved["saved"])
+            state.update(reader.done)
         finally:
             vault.write_text(vault.root / STATE, json.dumps(state, sort_keys=True))
     return {**counts, **({"session": sid} if sid else {})}
