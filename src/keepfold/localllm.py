@@ -185,7 +185,7 @@ class Runner:
     base: str
     model: str
     chat_path = "/v1/chat/completions"  # an openai runner's chat endpoint under `base`
-    # R66: reuse the KV cache of the shared prompt prefix (system + about). Newer llama.cpp servers
+    # Reuse the KV cache of the shared prompt prefix (system + about). Newer llama.cpp servers
     # do it by default, older ones only when asked; LM Studio is expected to ignore the key
     # (untested). A hosted API may reject an unknown key, so cloudllm turns this off.
     cache_prompt = True
@@ -219,6 +219,46 @@ class Runner:
             budget=budget,
         )
 
+    def _request_body(
+        self,
+        msgs: list[dict],
+        *,
+        stream: bool,
+        temperature: float,
+        max_tokens: int,
+        json_mode: bool,
+    ) -> tuple[str, dict]:
+        """(url, JSON body) of one chat request; `msgs` ends with the user's turn and may get a
+        turn appended (the Qwen trick below). The url is checked loopback when it is sent."""
+        if self.kind == "ollama":
+            body = {
+                "model": self.model,
+                "messages": msgs,
+                "stream": stream,
+                "think": False,
+                "options": {"temperature": temperature, "num_predict": max_tokens},
+            }
+            if json_mode:
+                body["format"] = "json"
+            return self.base + "/api/chat", body
+        # LM Studio refuses json_object and Qwen 3.5 thinks forever under json_schema, so
+        # JSON is asked for in the prompt. Qwen 3.5 ignores enable_thinking=false and a
+        # system /no_think; an assistant turn opening with an empty think block skips the
+        # thinking (measured: 579 reasoning tokens and no answer -> 0 tokens, 0.75 s)
+        if "qwen" in self.model.lower():
+            msgs[-1]["content"] += " /no_think"
+            msgs.append({"role": "assistant", "content": "<think>\n\n</think>\n\n"})
+        body = {
+            "model": self.model,
+            "messages": msgs,
+            "stream": stream,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+        }
+        if self.cache_prompt:
+            body["cache_prompt"] = True
+        return self.base + self.chat_path, body
+
     def _chat(
         self,
         system: str,
@@ -233,35 +273,9 @@ class Runner:
         if budget is not None and not budget.ok():
             return None
         msgs = [{"role": "system", "content": system}, {"role": "user", "content": user}]
-        if self.kind == "ollama":
-            url = self.base + "/api/chat"
-            body = {
-                "model": self.model,
-                "messages": msgs,
-                "stream": False,
-                "think": False,
-                "options": {"temperature": temperature, "num_predict": max_tokens},
-            }
-            if json_mode:
-                body["format"] = "json"
-        else:
-            # LM Studio refuses json_object and Qwen 3.5 thinks forever under json_schema, so
-            # JSON is asked for in the prompt. Qwen 3.5 ignores enable_thinking=false and a
-            # system /no_think; an assistant turn opening with an empty think block skips the
-            # thinking (measured: 579 reasoning tokens and no answer -> 0 tokens, 0.75 s)
-            if "qwen" in self.model.lower():
-                msgs[1]["content"] += " /no_think"
-                msgs.append({"role": "assistant", "content": "<think>\n\n</think>\n\n"})
-            url = self.base + self.chat_path
-            body = {
-                "model": self.model,
-                "messages": msgs,
-                "stream": False,
-                "temperature": temperature,
-                "max_tokens": max_tokens,
-            }
-            if self.cache_prompt:
-                body["cache_prompt"] = True
+        url, body = self._request_body(
+            msgs, stream=False, temperature=temperature, max_tokens=max_tokens, json_mode=json_mode
+        )
         t0 = time.monotonic()
         try:
             out = self._post(url, body, timeout)
@@ -295,29 +309,9 @@ class Runner:
         (threading.Event) stops at the next line and closes the response. Raises OSError (no
         answer, timeout, HTTP error) or ValueError (a refused url)."""
         msgs = [{"role": m["role"], "content": m["content"]} for m in messages]
-        if self.kind == "ollama":
-            url = self.base + "/api/chat"
-            body = {
-                "model": self.model,
-                "messages": msgs,
-                "stream": True,
-                "think": False,
-                "options": {"temperature": temperature, "num_predict": max_tokens},
-            }
-        else:
-            if "qwen" in self.model.lower():  # the trick _chat explains
-                msgs[-1]["content"] += " /no_think"
-                msgs.append({"role": "assistant", "content": "<think>\n\n</think>\n\n"})
-            url = self.base + self.chat_path
-            body = {
-                "model": self.model,
-                "messages": msgs,
-                "stream": True,
-                "temperature": temperature,
-                "max_tokens": max_tokens,
-            }
-            if self.cache_prompt:
-                body["cache_prompt"] = True
+        url, body = self._request_body(
+            msgs, stream=True, temperature=temperature, max_tokens=max_tokens, json_mode=False
+        )
         req = urllib.request.Request(
             _check_url(url),
             data=json.dumps(body).encode(),
@@ -588,6 +582,12 @@ def loaded(runner: Runner, timeout: float = _PROBE_TIMEOUT) -> bool:
     return _local_name([n for n in names if isinstance(n, str)], runner.model) is not None
 
 
+def _probe_only(config: dict, cfg: dict, url: str | None) -> dict:
+    """`config` with the runner disabled (so `find` never starts LM Studio or loads a model),
+    pointed at `url` when there is one."""
+    return {**config, "localllm": {**cfg, "enabled": False, **({"url": url} if url else {})}}
+
+
 def find_loaded(config: dict | None = None) -> Runner | None:
     """The configured local runner only when it is enabled and its model is already loaded;
     never starts LM Studio's server or loads a model (unlike `find` with runner lmstudio)."""
@@ -597,10 +597,7 @@ def find_loaded(config: dict | None = None) -> Runner | None:
     st = lmstudio_state(config) if cfg.get("runner") == "lmstudio" else None
     url = cfg.get("url") or (f"http://127.0.0.1:{st['port']}" if st and st["port"] else None)
     try:
-        r = find(
-            {**config, "localllm": {**cfg, "enabled": False, **({"url": url} if url else {})}},
-            background=True,
-        )
+        r = find(_probe_only(config, cfg, url), background=True)
     except ValueError:
         return None
     return r if r is not None and loaded(r) else None
@@ -699,12 +696,7 @@ def find(config: dict | None = None, *, background: bool = False) -> Runner | No
     localllm.url is tried first, as Ollama and then as an OpenAI-compatible server.
     `background` (imports and site descriptions, which run while the owner is away) asks for
     `localllm.background_model` first, a slower but better model, and falls back to `model`."""
-    if config is None:
-        from keepfold.taint import config as load_config
-
-        config = load_config()
-    cfg = config.get("localllm") if isinstance(config, dict) else None
-    cfg = cfg if isinstance(cfg, dict) else {}
+    config, cfg = _cfg(config)
     bg = _wanted(cfg.get("background_model")) if background else None
     if bg and bg != _wanted(cfg.get("model")) and (r := _find(config, cfg, bg)):
         return r
@@ -829,9 +821,7 @@ def status(config: dict | None = None, lms: bool = False) -> dict:
     # find() starts LM Studio and loads the model only when enabled, so ask with it off,
     # pointed at a server that is already up
     try:
-        runner = find(
-            {**config, "localllm": {**cfg, "enabled": False, **({"url": url} if url else {})}}
-        )
+        runner = find(_probe_only(config, cfg, url))
     except ValueError as e:
         return {"lmstudio": st, "runner": None, "error": str(e)}
     if not lms and runner and runner.kind == "openai":
@@ -839,7 +829,7 @@ def status(config: dict | None = None, lms: bool = False) -> dict:
     return {"lmstudio": st, "runner": runner, "error": None}
 
 
-CONTEXTS = ((6 * 2**30, 8192), (4 * 2**30, 6144))  # D20 F9: free RAM -> tokens; else 4096
+CONTEXTS = ((6 * 2**30, 8192), (4 * 2**30, 6144))  # free RAM -> tokens; else 4096
 
 
 def context_for(free: int | None) -> int:
@@ -886,6 +876,50 @@ def _free_ram() -> int | None:
         return None
 
 
+def _may_use_server(cfg: dict, st: dict) -> bool:
+    """True for runner lmstudio, else only when `localllm.url` is on the port of the running
+    LM Studio server."""
+    if cfg.get("runner") == "lmstudio":
+        return True
+    try:
+        port = urlsplit(str(cfg.get("url") or "")).port
+    except ValueError:
+        return False
+    return st["port"] is not None and port == st["port"]
+
+
+def _load_model(exe: Path, config: dict, model: str, ttl: int) -> dict | None:
+    """Load `model` (already on disk) and return its row of `lms ps`; None when it is not on
+    this machine or did not load; a model on another device (LM Link) is refused."""
+    disk = _row(_rows(_lms(exe, "ls", "--json")), model)
+    if disk is None:
+        return None  # not on this machine: `lms load` could offer a download
+    if disk.get("deviceIdentifier"):
+        raise ValueError(_CLOUD)
+    from keepfold.gpu import client
+
+    client.yield_now()  # a GPU embedding run goes on the CPU before the model loads
+    context = str(context_for(_free_ram()))
+    args = ("load", model, "--ttl", str(int(ttl)), "-y", "--context-length", context)
+    _lms(exe, *args, timeout=180, parse=False)
+    if (st := lmstudio_state(config)) is None:
+        return None
+    return _row(st["loaded"], model)
+
+
+def _model_ready(exe: Path, config: dict, st: dict, model: str, ttl: int) -> bool:
+    """True when `model` is loaded in LM Studio (loading it if need be); a model on another
+    device is refused."""
+    row = _row(st["loaded"], model)
+    if row is None:
+        row = _load_model(exe, config, model, ttl)
+    if row is None:
+        return False
+    if row.get("deviceIdentifier"):
+        raise ValueError(_CLOUD)
+    return True
+
+
 def ensure_lmstudio(model: str | None, ttl: int = 600, config: dict | None = None) -> str | None:
     """With `localllm: {enabled: true, runner: lmstudio}` (or a localllm.url on the port of a
     running LM Studio server): start the server and load `model` (already on disk, never
@@ -896,13 +930,8 @@ def ensure_lmstudio(model: str | None, ttl: int = 600, config: dict | None = Non
     if not enabled(config) or (st := lmstudio_state(config)) is None:
         return None
     exe = _lms_exe(cfg)
-    if cfg.get("runner") != "lmstudio":
-        try:
-            port = urlsplit(str(cfg.get("url") or "")).port
-        except ValueError:
-            return None
-        if st["port"] is None or port != st["port"]:
-            return None
+    if not _may_use_server(cfg, st):
+        return None
     if st["port"] is None:
         _lms(exe, "server", "start", timeout=60, parse=False)
         if (st := lmstudio_state(config)) is None or st["port"] is None:
@@ -912,30 +941,4 @@ def ensure_lmstudio(model: str | None, ttl: int = 600, config: dict | None = Non
         return base
     if not _MODEL_ID.fullmatch(model):
         return None
-    row = _row(st["loaded"], model)
-    if row is None:
-        disk = _row(_rows(_lms(exe, "ls", "--json")), model)
-        if disk is None:
-            return None  # not on this machine: `lms load` could offer a download
-        if disk.get("deviceIdentifier"):
-            raise ValueError(_CLOUD)
-        from keepfold.gpu import client
-
-        client.yield_now()  # R64 D8: a GPU embedding run goes on the CPU before the model loads
-        _lms(
-            exe,
-            "load",
-            model,
-            "--ttl",
-            str(int(ttl)),
-            "-y",
-            "--context-length",
-            str(context_for(_free_ram())),
-            timeout=180,
-            parse=False,
-        )
-        if (st := lmstudio_state(config)) is None or (row := _row(st["loaded"], model)) is None:
-            return None
-    if row.get("deviceIdentifier"):
-        raise ValueError(_CLOUD)
-    return base
+    return base if _model_ready(exe, config, st, model, ttl) else None
