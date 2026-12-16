@@ -8,6 +8,7 @@ them there.
 
 from __future__ import annotations
 
+import functools
 import os
 import sys
 import time
@@ -16,6 +17,28 @@ from pathlib import Path
 from keepfold import taint
 
 
+def stopped() -> None:
+    """Ctrl+C: say so on stderr and exit 130, the code a shell reports for it, with no traceback."""
+    print("Stopped.", file=sys.stderr)
+    raise SystemExit(130)
+
+
+def stop_on_ctrl_c(run):
+    """The Ctrl+C handler of the `keepfold` process, for what runs outside a command (start-up,
+    the hooks). Inside a command the root group calls `stopped` too, because typer would exit
+    130 without a word; a command with clean-up of its own catches the interrupt first."""
+
+    @functools.wraps(run)
+    def guarded() -> None:
+        try:
+            run()
+        except KeyboardInterrupt:
+            stopped()
+
+    return guarded
+
+
+@stop_on_ctrl_c
 def main() -> None:
     """The `keepfold` console script."""
     raw = None

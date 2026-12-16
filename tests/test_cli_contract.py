@@ -132,3 +132,30 @@ def test_today_names_the_longest_session_the_planner_takes():
 
     out = runner.invoke(app, ["today", "--help"], env={"COLUMNS": "200"}).output
     assert f"to {planner.MINUTES_MAX} minutes" in out
+
+
+def _press_ctrl_c(monkeypatch, capsys, argv):
+    from keepfold import entry
+
+    monkeypatch.setattr(sys, "argv", ["keepfold", *argv])
+    with pytest.raises(SystemExit) as stop:
+        entry.main()
+    err = capsys.readouterr().err
+    assert stop.value.code == 130 and "Traceback" not in err
+    return err
+
+
+def test_ctrl_c_inside_a_command_says_stopped_and_exits_130(monkeypatch, capsys):
+    def interrupted(*args, **kwargs):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("keepfold.cli.study.refuse_if_excluded", interrupted)
+    assert _press_ctrl_c(monkeypatch, capsys, ["brief"]).strip() == "Stopped."
+
+
+def test_ctrl_c_before_the_commands_run_says_stopped_and_exits_130(monkeypatch, capsys):
+    def interrupted():
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("keepfold.cli.app", interrupted)
+    assert _press_ctrl_c(monkeypatch, capsys, ["brief"]).strip() == "Stopped."

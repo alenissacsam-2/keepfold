@@ -112,6 +112,14 @@ class RootGroup(typer.core.TyperGroup):
             self._place(info.name, command)
             self.add_command(command)
 
+    def invoke(self, ctx):
+        try:
+            return super().invoke(ctx)
+        except KeyboardInterrupt:  # typer would end it silently; the entry's one message instead
+            from keepfold.entry import stopped
+
+            stopped()
+
     def list_commands(self, ctx):
         self._load_plugins()
         return sorted(super().list_commands(ctx), key=lambda name: _ORDER.get(name, (-1, 0)))
