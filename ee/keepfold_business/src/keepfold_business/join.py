@@ -30,6 +30,7 @@ from urllib.parse import urlsplit
 
 from keepfold import atomic
 from keepfold import egress as core
+from keepfold._proc import NO_WINDOW
 
 TEAM_FILE = (".keepfold", "team.json")  # what the bridge and the hook read
 RECORD_FILE = (".keepfold", "team-join.json")  # what `connect` changed, for `leave`
@@ -113,7 +114,7 @@ def _private(path: Path, text: str) -> str | None:
                 errors="replace",
                 timeout=60,
                 stdin=subprocess.DEVNULL,
-                creationflags=doctor.NO_WINDOW,
+                creationflags=NO_WINDOW,
             )
             if r.returncode:
                 return f"Could not make {path.name} owner-only: {(r.stdout + r.stderr).strip()}"
