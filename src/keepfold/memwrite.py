@@ -250,7 +250,7 @@ def _claim_since(rec: memrec.Record) -> str | None:
 
 
 class Writer:
-    def __init__(self, vault: Vault, tool: str, batch: str, dry: bool, *, settings, now: datetime):
+    def __init__(self, vault: Vault, tool: str, batch: str, dry: bool, settings, now: datetime):
         self.vault, self.tool, self.batch, self.dry, self.now = vault, tool, batch, dry, now
         self.settings = settings
         self.today = local_day(now)
@@ -369,7 +369,7 @@ class Writer:
             elif rec.kind == "chat":
                 self.chat(rec, pos, sid, sha, changed)
             else:
-                self.page(rec, pos, sid, sha, body, changed=changed)
+                self.page(rec, pos, sid, sha, body, changed)
         except (VaultError, OSError, ValueError) as e:
             self.fail(rec, sid, sha, pos, e)
 
@@ -527,7 +527,7 @@ class Writer:
             self.ik(sid, sha), kind, pid, self.vault.path_for(kind, pid), title, origin, text
         )
 
-    def page(self, rec, pos, sid, sha, text, *, changed) -> None:
+    def page(self, rec, pos, sid, sha, text, changed) -> None:
         spec = self.page_spec(rec, sid, sha, text)
         if isinstance(spec, str):
             return self.skip(rec, sid, sha, spec)
@@ -740,13 +740,9 @@ def run(
         records = adapter.read(Path(path), rep) if path is not None else iter(())
     dry = not yes
     if dry:
-        return _go(
-            Writer(vault, tool, mint_batch(now), True, settings=settings, now=now), records, rep
-        )
+        return _go(Writer(vault, tool, mint_batch(now), True, settings, now), records, rep)
     with vault.job_lock(LOCK, 0, BUSY):
-        return _go(
-            Writer(vault, tool, mint_batch(now), False, settings=settings, now=now), records, rep
-        )
+        return _go(Writer(vault, tool, mint_batch(now), False, settings, now), records, rep)
 
 
 def _go(w: Writer, records, rep: memrec.Report) -> Result:
