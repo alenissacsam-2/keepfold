@@ -11,7 +11,7 @@ from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 from ruamel.yaml.scalarstring import DoubleQuotedScalarString
 
-from .errors import VaultError
+from .errors import invalid
 from .schema import HEADING_RE
 
 __all__ = [
@@ -58,7 +58,7 @@ _FLAT = re.compile(r'([A-Za-z_][\w-]*): ("(?:[^"\\]|\\.)*"|-?(?:0|[1-9][0-9]*)|t
 
 def _flat_fm(fm: str) -> CommentedMap | None:
     """Flat `key: "json string" | int | true | false` lines (generated pages, sites._fm) read
-    without ruamel, which took ~5 ms a page (R2-10: minutes for 20k site pages), to the values
+    without ruamel, which took ~5 ms a page (minutes for 20k site pages), to the values
     and types ruamel gives them; None for anything else."""
     out = CommentedMap()
     for line in fm.splitlines():
@@ -148,6 +148,4 @@ def _section(lines: list[str], heading: str) -> tuple[int, int]:
                 if n and len(n.group(1)) <= level:
                     return i + 1, j
             return i + 1, len(lines)
-    raise VaultError(
-        "invalid_argument", f"Heading '{want}' is not in the note; use an existing heading."
-    )
+    raise invalid(f"Heading '{want}' is not in the note; use an existing heading.")

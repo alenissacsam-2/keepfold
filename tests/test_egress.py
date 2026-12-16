@@ -42,7 +42,7 @@ ALLOWED = {
     "ai_apps/old_names.py": "`claude plugin marketplace remove` of the old Cortex plugin's "
     "marketplace, run only after the new plugin installed (that install is "
     "ai_apps/claude_code.py, registered); it downloads nothing",
-    "vault.py": "socket.gethostname() names this PC in the vault lock; no connection",
+    "vault/lockfile.py": "socket.gethostname() names this PC in the vault lock; no connection",
     "migrate.py": "asks 127.0.0.1 only whether an old Cortex app still runs, and names this "
     "PC in the old lock (socket.gethostname()); nothing leaves the PC",
     "migrations.py": "socket.gethostname() names this PC in the upgrade's marker; no connection",

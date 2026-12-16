@@ -18,6 +18,7 @@ def secret_pattern(text: str) -> str | None:
 
 
 def scan_secrets(text: str) -> None:
+    """Raise VaultError("secret_detected") when `text` looks like it holds a key or token."""
     if secret_pattern(text):
         raise VaultError(
             "secret_detected",

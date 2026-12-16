@@ -14,7 +14,7 @@ from keepfold import atomic, seams, vault_format
 from keepfold.atomic import REPLACE_TRIES
 
 from . import frontmatter, reading
-from .errors import VaultError, check_page_size, disk_full
+from .errors import VaultError, check_page_size, disk_full, invalid
 from .schema import (
     CHECKED_RE,
     ENUMS,
@@ -110,7 +110,7 @@ class WriteMixin:
         def change(text: str) -> str:
             parts = frontmatter._split(text)
             if parts is None:
-                raise VaultError("invalid_argument", f"{id} has no frontmatter.")
+                raise invalid(f"{id} has no frontmatter.")
             head, fm, close, body = parts
             data = frontmatter._load_fm(fm)
             for k, v in values.items():
@@ -123,23 +123,20 @@ class WriteMixin:
         self._mutate(self.path_for(kind, id), change)
 
     def set_field(self, kind: str, id: str, field: str, value) -> None:
+        """Set one whitelisted front matter field of a page to a string or number, checked against
+        the kind's enum and secret scan. VaultError for a field a tool may not set."""
         if field in TOOL_PROPS or field == "merged_into":
-            raise VaultError(
-                "invalid_argument", f"'{field}' is computed by Keepfold and cannot be set by hand."
-            )
+            raise invalid(f"'{field}' is computed by Keepfold and cannot be set by hand.")
         if field not in SET_FIELD_WHITELIST.get(kind, set()):
             allowed = sorted(SET_FIELD_WHITELIST.get(kind, set()))
-            raise VaultError(
-                "invalid_argument",
+            raise invalid(
                 f"'{field}' cannot be set on a {kind}; settable fields: {', '.join(allowed)}.",
             )
         if isinstance(value, bool) or not isinstance(value, (str, int, float)):
-            raise VaultError("invalid_argument", "The value must be a string or a number.")
+            raise invalid("The value must be a string or a number.")
         allowed_values = ENUMS.get((kind, field))
         if allowed_values and value not in allowed_values:
-            raise VaultError(
-                "invalid_argument", f"{field} must be one of {', '.join(sorted(allowed_values))}."
-            )
+            raise invalid(f"{field} must be one of {', '.join(sorted(allowed_values))}.")
         if (kind, field) in (("assessment", "date"), ("track", "deadline")):
             check_day(field, value)
         scan_secrets(str(value))
@@ -152,6 +149,8 @@ class WriteMixin:
     def append_to_section(
         self, kind: str, id: str, heading: str, text: str, cap: bool = True
     ) -> None:
+        """Add `text` at the end of the section under `heading`, keeping a blank line before the
+        next heading. `cap` False: no page size limit (importers of the owner's data)."""
         scan_secrets(text)
 
         def change(full: str) -> str:
@@ -196,8 +195,7 @@ class WriteMixin:
                 if UNCHECKED_RE.match(lines[i]) and item_text in lines[i]
             ]
             if len(hits) > 1:
-                raise VaultError(
-                    "invalid_argument",
+                raise invalid(
                     f"{len(hits)} items in '{section}' match; give more of the item text.",
                 )
             if not hits:
@@ -206,8 +204,7 @@ class WriteMixin:
                 ):
                     changed = False
                     return full
-                raise VaultError(
-                    "invalid_argument",
+                raise invalid(
                     f"No unchecked item in '{section}' matches; check the item text.",
                 )
             line = lines[hits[0]].replace("[ ]", "[x]", 1)
@@ -234,16 +231,14 @@ class WriteMixin:
         seams.check(self.root, "write")  # before the clash checks, which name existing pages
         path = self._new_page_path(kind, id, folder)
         if fields.get("id", id) != id:
-            raise VaultError("invalid_argument", "fields.id must match the note id.")
+            raise invalid("fields.id must match the note id.")
         text = _new_page_text(id, fields, body)
         if cap:
             check_page_size(text)
         scan_secrets(text)
         with self.lock():
             if path.exists():
-                raise VaultError(
-                    "invalid_argument", f"{kind} '{id}' already exists; patch it instead."
-                )
+                raise invalid(f"{kind} '{id}' already exists; patch it instead.")
             self._refuse_taken_id(kind, id, fields)
             path.parent.mkdir(parents=True, exist_ok=True)
             self._atomic_write(path, text)
@@ -254,7 +249,7 @@ class WriteMixin:
         path = self.path_for(kind, id)
         if folder is not None:
             if folder not in self.dirs(kind):
-                raise VaultError("invalid_argument", f"A {kind} page cannot go in {folder}/.")
+                raise invalid(f"A {kind} page cannot go in {folder}/.")
             if not path.exists():
                 path = self._contained(self.root / folder / f"{id}.md")
         return path
@@ -371,8 +366,7 @@ class WriteMixin:
         with self.lock():
             st, data = src.stat(), src.read_bytes()
             if dst.exists() and dst.read_bytes() != data:
-                raise VaultError(
-                    "invalid_argument",
+                raise invalid(
                     f"{dst.name} is already in {dst.parent.relative_to(self.root).as_posix()}/.",
                 )
             dst.parent.mkdir(parents=True, exist_ok=True)
@@ -383,7 +377,7 @@ class WriteMixin:
     def update_text(
         self, path: Path, change: Callable[[str], str], default: str = "", cap: bool = True
     ) -> bool:
-        """Read-modify-write a page the owner may edit at the same time (B13): `change` (which
+        """Read-modify-write a page the owner may edit at the same time: `change` (which
         may run more than once) gets the text, or `default` if the file is missing, and an
         outside edit made meanwhile is reread instead of overwritten. False: nothing changed."""
         p = self._contained(path)

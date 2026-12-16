@@ -16,7 +16,7 @@ from ruamel.yaml.comments import CommentedMap
 from keepfold import index_ro, seams
 
 from . import frontmatter
-from .errors import VaultError
+from .errors import VaultError, invalid
 from .frontmatter import parse_error
 from .note import Note
 from .schema import ID_RE, PRIVATE_BROWSE_DIR
@@ -108,7 +108,7 @@ def _touch(path: Path) -> None:
 
 def warm(paths: list[Path]) -> None:
     """Read files once in parallel before a sequential parse: the first open of a newly
-    written file waits for the antivirus scan (~9 ms each here, R2-10), and scans overlap."""
+    written file waits for the antivirus scan (~9 ms each here), and scans overlap."""
     from concurrent.futures import ThreadPoolExecutor
 
     try:
@@ -173,15 +173,15 @@ class ReadMixin:
         return None
 
     def read(self, kind: str, id: str) -> Note:
+        """The page `id` of `kind`. VaultError: unknown_id when it is missing, invalid_argument
+        when its front matter cannot be parsed."""
         path = self.path_for(kind, id)
         if not path.is_file() or not seams.allowed(self.root, "read"):
             raise VaultError("unknown_id", f"No {kind} note '{id}'; check the id with find.")
         try:
             return self._parse(path, kind)
         except Exception as e:  # YAML, fence or encoding errors
-            raise VaultError(
-                "invalid_argument", f"{path.name} cannot be parsed: {parse_error(e)}"
-            ) from e
+            raise invalid(f"{path.name} cannot be parsed: {parse_error(e)}") from e
 
     def read_path(self, path: Path) -> Note:
         """Read a vault file outside the kind folders, such as BRIEF.md, Today.md or inbox.md."""
@@ -199,9 +199,7 @@ class ReadMixin:
                 or kinds.get(p.parent.name, "file"),
             )
         except Exception as e:
-            raise VaultError(
-                "invalid_argument", f"{p.name} cannot be parsed: {parse_error(e)}"
-            ) from e
+            raise invalid(f"{p.name} cannot be parsed: {parse_error(e)}") from e
 
     def note_paths(self, kind: str) -> list[Path]:
         """The .md files of a kind folder (note_entries)."""
@@ -250,7 +248,7 @@ class ReadMixin:
         try:
             for k in kinds:
                 if k not in self.KIND_DIRS:
-                    raise VaultError("invalid_argument", f"Unknown kind '{k}'.")
+                    raise invalid(f"Unknown kind '{k}'.")
                 yield from self._notes_of_kind(k, snap)
         finally:
             if con is not None:

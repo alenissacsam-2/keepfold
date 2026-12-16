@@ -226,7 +226,7 @@ class LockMixin:
         self._token = self._take(self._lock_path, timeout)
 
     def _take(self, path: Path, timeout: float) -> str:
-        # D7 §2.1: every lock passes the format gate, but for the thread migrating this Vault
+        # every lock passes the format gate, but for the thread migrating this Vault
         # (vault_format.migrating): per Vault and thread, so the same Vault's other threads (an
         # MCP server's tool calls) still get vault_upgrading instead of waiting on the lock
         if getattr(self, "_migrating", None) != threading.get_ident():
@@ -237,7 +237,7 @@ class LockMixin:
             # 3 counter digits after the ms keep tokens unique: before Python 3.13 time.time() on
             # Windows ticks every 15.6 ms, so two takes in one tick shared a token, the loser's
             # discard unmarked the holder's, and its live lock looked like a leftover to steal
-            # the 4th field, born, is this process's start time (audit #2). An older Keepfold
+            # the 4th field, born, is this process's start time. An older Keepfold
             # splits it into the host, sees another PC and applies the 120 s age rule: the same
             # as a hostname change, accepted
             token = (

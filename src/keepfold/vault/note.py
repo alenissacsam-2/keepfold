@@ -17,6 +17,8 @@ __all__ = [
 
 @dataclass
 class Note:
+    """One parsed page: its file, kind, id, front matter fields and body text."""
+
     path: Path
     kind: str
     id: str
@@ -34,6 +36,7 @@ def truthy(v) -> bool:
 
 
 def is_private(note: Note) -> bool:
-    # v5 PHASE4 V4: people pages are private unless their frontmatter says `private: false`
+    """Is the page private: flagged `private`, or a people page that does not say otherwise?"""
+    # people pages are private unless their frontmatter says `private: false`
     p = note.fields.get("private")
     return truthy(p) or (note.kind == "person" and p is not False)

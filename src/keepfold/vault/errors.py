@@ -24,10 +24,11 @@ class VaultError(Exception):
 
 
 def invalid(msg: str) -> VaultError:
+    """The VaultError for input a caller got wrong: code `invalid_argument`."""
     return VaultError("invalid_argument", msg)
 
 
-# Size caps (G23). One event line is at most 256 KiB of UTF-8 JSON; one page at most 1 MiB.
+# Size caps. One event line is at most 256 KiB of UTF-8 JSON; one page at most 1 MiB.
 # The page cap guards tool and agent writes; importers of the owner's own exports pass cap=False.
 MAX_EVENT_BYTES = 256 * 1024
 MAX_PAGE_BYTES = 1024 * 1024

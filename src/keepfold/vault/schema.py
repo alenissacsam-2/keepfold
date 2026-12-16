@@ -27,7 +27,7 @@ PRIVATE_BROWSE_DIR = "browse/private"
 # C5: imported AI chat pages (resources), vault-relative; git-ignored, read like resources/
 CHAT_ARCHIVE = "archive/chats"
 
-# SPEC §15a.2: fields marked * per kind. TOOL_PROPS are written only by set_tool_props.
+# The fields a tool may set, per kind. TOOL_PROPS are written only by set_tool_props.
 SET_FIELD_WHITELIST = {
     "problem": {"status", "solved_on"},
     "assessment": {"date", "outcome", "score", "summary"},
@@ -37,7 +37,7 @@ SET_FIELD_WHITELIST = {
     "note": {"summary"},
     "project": {"status", "summary"},
     "decision": {"status", "summary", "review_on"},
-    "loop": {"status", "due", "summary", "blocker"},  # blocker: R08, "" clears an intention's
+    "loop": {"status", "due", "summary", "blocker"},  # blocker: "" clears an intention's
 }
 TOOL_PROPS = {"keepfold_status", "keepfold_next"}
 ENUMS = {
@@ -55,7 +55,7 @@ ENUMS = {
         "rejected",
         "withdrawn",
     },
-    # phase4-wiki.md §2, §2a
+    # the vocabulary of resource and note pages
     ("resource", "resource_type"): {"book", "paper", "course", "video", "repo", "article", "other"},
     ("resource", "status"): {"queued", "reading", "done", "reference"},
     ("note", "note_type"): {"fleeting", "literature", "permanent", "structure"},
@@ -73,7 +73,7 @@ CHECKED_RE = re.compile(r"^\s*[-*] \[[xX]\] ")
 
 
 def check_day(name: str, value) -> None:
-    """B10: YYYY-MM-DD and a real day, or the exam clock silently skips the note."""
+    """YYYY-MM-DD and a real day, or the exam clock silently skips the note."""
     try:
         ok = bool(
             isinstance(value, str)

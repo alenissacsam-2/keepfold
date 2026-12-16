@@ -6,7 +6,7 @@ import os
 import tempfile
 from pathlib import Path, PurePath
 
-from .errors import VaultError
+from .errors import invalid
 
 __all__ = [
     "in_temp_folder",
@@ -42,15 +42,13 @@ def vault_dir(path: Path | None) -> Path:
     if path is None and (v := taint.config().get("vault")):
         path = Path(v)
     if path is None:
-        raise VaultError(
-            "invalid_argument",
+        raise invalid(
             "No vault set; run `keepfold app` (or `keepfold "
             "setup` in a terminal) to set Keepfold up, or pass --vault PATH or set "
             "KEEPFOLD_VAULT.",
         )
     if not Path(path).is_dir():
-        raise VaultError(
-            "invalid_argument",
+        raise invalid(
             f"The vault folder {path} does not exist; run `keepfold init <path>`.",
         )
     return Path(path)

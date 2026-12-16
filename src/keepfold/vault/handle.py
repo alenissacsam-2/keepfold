@@ -10,7 +10,7 @@ from pathlib import Path
 
 from keepfold import prefetch
 
-from .errors import VaultError
+from .errors import VaultError, invalid
 from .lockfile import LockMixin
 from .note import Note
 from .reading import ReadMixin
@@ -32,7 +32,7 @@ _CHANGES: dict[Path, int] = {}  # vault root -> Vault.changes()
 
 
 def _bump(root: Path) -> None:
-    """R56: tell other processes a page (or an event: they are files outside `.keepfold/` too)
+    """Tell other processes a page (or an event: they are files outside `.keepfold/` too)
     was written or removed, for the brain's result cache (keepfold.prefetch.marker reads the
     file). Where `_CHANGES` is this process's own count, this one is every process's: a fixed
     8 bytes, so it never grows. A vault with no `.keepfold/` yet has no brain to tell."""
@@ -66,6 +66,9 @@ on_track: list[Callable[[Path, Path], None]] = []
 
 
 class Vault(ReadMixin, WriteMixin, LockMixin):
+    """A vault folder: its page kinds and folders, the write counters, and, from the mixins,
+    reading, writing and locking. Every write goes through `lock` and `_atomic_write`."""
+
     KIND_DIRS = {
         "concept": "concepts",
         "area": "areas",
@@ -84,7 +87,7 @@ class Vault(ReadMixin, WriteMixin, LockMixin):
         "journal": "journal",
         "loop": "loops",
         "person": "people",
-        "browse": "browse",  # browse-brain.md §3: generated day pages; browse/private/ is not read
+        "browse": "browse",  # generated day pages; browse/private/ is not read
         "rollup": "rollups",  # keepfold.rollups: generated week, month and year pages
     }
     # more folders a kind's pages may sit in, read like its own; a new page goes to the main
@@ -138,9 +141,10 @@ class Vault(ReadMixin, WriteMixin, LockMixin):
         return {p for p, n in list(self.written.items()) if n > mark}
 
     def path_for(self, kind: str, id: str) -> Path:
+        """The file of page `id` of `kind`: in its folder, or in one of the kind's extra folders
+        when the page is there. VaultError for an unknown kind, a bad id or a path outside."""
         if kind not in self.KIND_DIRS:
-            raise VaultError(
-                "invalid_argument",
+            raise invalid(
                 f"Unknown kind '{kind}'; use one of {', '.join(self.KIND_DIRS)}.",
             )
         if not isinstance(id, str) or not ID_RE.fullmatch(id):
