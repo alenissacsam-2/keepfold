@@ -1,4 +1,4 @@
-"""D8 §3.2-3.3: how a night pass writes. Each write is a `kind: log` event in session `import`,
+"""How a night pass writes. Each write is a `kind: log` event in session `import`,
 stamped `source: "night"` here (never from input), whose payload is `filed`, `linked` or
 `proposed`; filing and linking go at most BATCH items an event. The event's key is
 `night:<pass>:<sha1 of its sorted item keys>[:16]`.
@@ -37,17 +37,19 @@ log = logging.getLogger(__name__)
 
 BATCH = 50
 SESSION = "import"
-SOURCE = "night"  # Keepfold's own night code is the only writer of this source (I2)
+SOURCE = "night"  # Keepfold's own night code is the only writer of this source
 
 
 # ---- pages --------------------------------------------------------------------------------
 
 
 def page_path(vault, page: str):
+    """The file of a resource or note page."""
     return vault.path_for(topics.page_kind(vault, page), page)
 
 
 def text_hash(text: str) -> str:
+    """A short hash of page text, as the items keep it (`was`, `hash`)."""
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
@@ -60,6 +62,7 @@ def page_hash(vault, page: str) -> str | None:
 
 
 def page_text(vault, page: str) -> str:
+    """The page's file text, as it is on disk."""
     return page_path(vault, page).read_bytes().decode("utf-8")
 
 
@@ -73,6 +76,7 @@ def hubs_of(vault, note) -> list[str]:
 
 
 def covers_of(note) -> list[str]:
+    """The concept ids in the note's `covers`, once each."""
     return list(dict.fromkeys(_edge_targets(note.fields.get("covers") or [])))
 
 
@@ -238,6 +242,7 @@ def apply_filed(vault, it: dict) -> None:
 
 
 def apply_linked(vault, it: dict) -> None:
+    """The write of a `linked` item: its ids into `covers`, or out of it for an undo."""
     change = uncover_change(it) if it.get("op") == "undo" else covers_change(it["add"])
     vault._mutate(page_path(vault, it["page"]), change)
 
@@ -258,6 +263,7 @@ APPLY = {"filed": apply_filed, "linked": apply_linked}
 
 
 def event_key(pass_: str, keys) -> str:
+    """The key of a night event: the pass and a hash of the sorted item keys."""
     return f"night:{pass_}:" + hashlib.sha1("\n".join(sorted(keys)).encode()).hexdigest()[:16]
 
 
@@ -462,7 +468,7 @@ def link(
 
 
 def propose(vault, pass_: str, proposal: dict, now=None) -> dict:
-    """A `proposed` event (no vault write): `proposal` holds D8 §3.2's fields, its `pid` the
+    """A `proposed` event (no vault write): `proposal` holds the card's fields, its `pid` the
     item key, so the same proposal is logged once."""
     pid = proposal.get("pid")
     if not isinstance(pid, str) or not pid:

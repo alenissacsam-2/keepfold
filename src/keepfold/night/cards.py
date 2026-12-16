@@ -1,9 +1,8 @@
-"""CHAT-SORTING-3DEC §7 steps 0, 1, 3 and 4: Review cards for the unsorted chats the night's
-file pass does not file itself ("Suggest, I approve"). Nothing in the vault changes until the
-owner clicks.
+"""Review cards for the unsorted chats the night's file pass does not file itself ("Suggest, I
+approve"). Nothing in the vault changes until the owner clicks.
 
 `plan` is pure. night.file.file_chats runs it after its sure band, on the vectors it loaded,
-over the chats the pass left (not left alone). It makes the cards in §7's order:
+over the chats the pass left (not left alone). It makes the cards in this order:
 - projects: every unfiled coding session (topics.chat_app "coding") while there is no Projects
   topic (night.file.projects_hub);
 - aside: chats under TINY words, and same-title copies at SAME or more to the kept copy (the
@@ -29,11 +28,12 @@ only.
 `answer` is the owner's click (POST /api/review/chats) through the MCP core, in one session:
 a new topic's hub (vault.create_note, under the session's commit), each chat filed with a
 `filed` event (night.record.file, how `proposal`, in that session, so Undo last night never
-takes it), then one `change` on id CHANGE_ID holding the pid, the producer PRODUCER (RR-10) and
-the chats it sets `aside` or leaves (`left`: Not now, None). `answers` folds those: aside and left
-chats are never offered again and the file pass leaves them alone (night.file.left_alone); set
-aside chats also leave the brain's Unsorted chats ring (dashboard). Nothing is deleted: Undo
-(`keepfold undo <session>`, or the fold's undo.undo_event on a filing) puts it all back."""
+takes it), then one `change` on id CHANGE_ID holding the pid, the producer PRODUCER (the review
+ledger's) and the chats it sets `aside` or leaves (`left`: Not now, None). `answers` folds
+those: aside and left chats are never offered again and the file pass leaves them alone
+(night.file.left_alone); set aside chats also leave the brain's Unsorted chats ring
+(dashboard). Nothing is deleted: Undo (`keepfold undo <session>`, or the fold's
+undo.undo_event on a filing) puts it all back."""
 
 from __future__ import annotations
 
@@ -57,14 +57,14 @@ from keepfold.vault import VaultError, is_private, scan_secrets
 log = logging.getLogger(__name__)
 
 PASS = "sort"  # the proposed events' key namespace
-PRODUCER = "night_filing"  # review.PRODUCERS (D8 §6.2 RR-10)
+PRODUCER = "night_filing"  # a name in review.PRODUCERS
 CHANGE_ID = "chats"  # the answer's change id, as proposals' is "night"
 TYPES = ("projects", "aside", "area", "batch", "new_topic", "choose")
-REVIEW = 0.74  # §7 step 5: a best hub under this stays unsorted (no area or choose card)
-TINY, SAME = 50, 0.97  # §7 step 1: words; same-title copies' cosine to the kept copy
-STOP, MIN_TOPIC, TIGHT = 0.719, 8, 0.72  # §4: the existing hubs' p25 cohesion
-GAP = 0.04  # §4: a cluster this far ahead of its runner-up hub is sure as a batch
-REGROW = 100  # D8 §5.2: cluster again once the leftovers grew by this many
+REVIEW = 0.74  # a best hub scoring under this stays unsorted (no area or choose card)
+TINY, SAME = 50, 0.97  # words; same-title copies' cosine to the kept copy
+STOP, MIN_TOPIC, TIGHT = 0.719, 8, 0.72  # the existing hubs' 25th-percentile cohesion
+GAP = 0.04  # a cluster this far ahead of its runner-up hub is sure as a batch
+REGROW = 100  # cluster again once the leftovers grew by this many
 TITLES = ".keepfold/proposals/chat-cards.json"
 TITLE_CHARS = 120
 NAME_CHARS = 80
@@ -372,7 +372,7 @@ def _still_open(c: dict, said: dict, fresh: str, round_: int | None) -> bool:
 
 def pending(events, now: datetime | None = None) -> list[dict]:
     """The cards that wait (the module docstring): their payload with `id` and `day`, pages cut
-    to the chats still unsorted, in §7's order, choose cards smallest first."""
+    to the chats still unsorted, in TYPES order, choose cards smallest first."""
     from keepfold.night import proposals
 
     events = list(events)

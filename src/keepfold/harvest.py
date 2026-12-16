@@ -1,4 +1,4 @@
-"""Harvest the imported chat pages into the wiki (docs/design/v6/arena/harvest-verdict.md).
+"""Harvest the imported chat pages into the wiki.
 
 No LLM here: an attended agent session asks `keepfold_chats(action="harvest")` for a bundle,
 writes notes, decisions, hub lines and about-me proposals itself, then logs `harvested`.
@@ -26,7 +26,7 @@ from keepfold.render import plain
 from keepfold.semantic import is_chat
 from keepfold.vault import ID_RE, VaultError, is_private
 
-DUPE_COS = 0.97  # REVIEW-1005 §1.5: same-day re-logs, not cross-app copies
+DUPE_COS = 0.97  # same-day re-logs, not cross-app copies
 CONCEPT_COS = 0.68  # above the everyday hubs' p90 (0.64) to their nearest concept head
 CONCEPTS_MAX = 5
 QUIET_WEIGHT = 0.4  # replaces the chat weight (semantic.fusion().chat, 0.8) for a harvested chat
@@ -107,7 +107,7 @@ def fold(events) -> tuple[set[str], set[str], dict[str, str]]:
     return done, skipped, dupes
 
 
-# R72: kind-keyed memos. `fold` reads `harvested` log events and the voids that name them; a
+# Kind-keyed memos. `fold` reads `harvested` log events and the voids that name them; a
 # touch or chat turn leaves the key alone. `quiet` is `fold`'s weights, so it has the same key.
 FOLD_SPEC = foldcache.Spec(
     "harvest.fold", ("keepfold.harvest",), frozenset({"log:harvested", "void"}), "none", False
@@ -136,7 +136,7 @@ def cached_quiet(view, ctx=None) -> dict[str, float]:
     return dict(foldcache.get(view, QUIET_SPEC, ctx))
 
 
-_QUIET: list = [None]  # D12 B3: (log view signature, quiet's weights) of the last view folded
+_QUIET: list = [None]  # (log view signature, quiet's weights) of the last view folded
 
 
 def quiet(events) -> dict[str, float]:

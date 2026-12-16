@@ -1,6 +1,7 @@
-"""D8 §3.1 (cut by D-27): the night ledger, `<vault>/.keepfold/night.sqlite`. Per (pass, item)
-what the night passes did; a `runs` log of each pass run (ints-only counts, the newest RUNS_MAX
-kept); `meta` for a few stamps. Built, not wired: only tests, backup and forget touch it.
+"""The night ledger, `<vault>/.keepfold/night.sqlite`: per (pass, item) what the night passes
+did; a `runs` log of each pass run (ints-only counts, the newest RUNS_MAX kept); `meta` for a
+few stamps. The night passes read and write it through `Ledger`; backup copies the file and
+forget deletes rows from it.
 
 It opens like `chat_import.State`: WAL with synchronous=NORMAL (a lost commit only redoes an
 item, and its keyed event makes that a no-op), `quarantine.check` at the first open in a
@@ -32,7 +33,7 @@ STATES = ("todo", "done", "skip", "failed", "quarantined", "owner")
 RUNS_MAX = 5_000
 IMPORT = "import"  # the pass a chat_saved event marks done (the chat's transcript key)
 KIND_PASS = {"filed": "file", "linked": "extract"}  # a hand or undo entry outside a night: key
-TIER_R = -1  # D8 §5.3's tier R (the safety net) as an `items.tier`: below tier 0
+TIER_R = -1  # the safety net's rules-only tier as an `items.tier`: below tier 0
 LEGACY_TO = "night_facts"  # the producer meta.legacy_rr10's counts carry over to
 COLS = {
     "meta": ["k", "v"],
@@ -113,6 +114,8 @@ def _counts(v) -> str:
 
 
 class Ledger:
+    """The night ledger of one vault (module docstring); `close` it when done."""
+
     def __init__(self, vault: Vault):
         p = vault.root / PATH
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -143,11 +146,13 @@ class Ledger:
             raise
 
     def close(self) -> None:
+        """Close the database."""
         self.db.close()
 
     # ---- meta ---------------------------------------------------------------------------------
 
     def meta(self, k: str):
+        """The stamp `k` (a number, a token or counts), None when unset."""
         row = self.db.execute("SELECT v FROM meta WHERE k = ?", (k,)).fetchone()
         return json.loads(row[0]) if row else None
 
@@ -183,6 +188,7 @@ class Ledger:
         retry_at=None,
         at=None,
     ) -> None:
+        """Set the row of (`pass_`, `item`); every field is checked against its shape."""
         if state not in STATES:
             raise ValueError(f"state must be one of {', '.join(STATES)}")
         row = (
@@ -202,11 +208,13 @@ class Ledger:
             self.db.execute("INSERT OR REPLACE INTO items VALUES (?,?,?,?,?,?,?,?,?,?,?)", row)
 
     def get(self, pass_: str, item: str) -> dict | None:
+        """The row of (`pass_`, `item`), None when there is none."""
         cur = self.db.execute("SELECT * FROM items WHERE pass = ? AND item = ?", (pass_, key(item)))
         row = cur.fetchone()
         return dict(zip(COLS["items"], row, strict=True)) if row else None
 
     def items(self, pass_: str, state: str | None = None) -> list[dict]:
+        """The rows of `pass_` (those in `state`, when given), by item."""
         rows = self.db.execute(
             "SELECT * FROM items WHERE pass = ? AND (? IS NULL OR state = ?) ORDER BY item",
             (pass_, state, state),
@@ -266,7 +274,7 @@ class Ledger:
     # ---- seed ---------------------------------------------------------------------------------
 
     def seed(self, vault: Vault, pass_: str = "extract") -> int:
-        """D8 §11 (cut by D30's N7): once (meta `seeded`), `pass_` rows from the safety net's
+        """Once (meta `seeded`), `pass_` rows from the safety net's
         and the fact harvest's JSON stores, which are only read, never rewritten. A page either
         read (`what: done`) gets a `done` row with its sig and body hash: tier TIER_R from the
         safety net alone, tier 0 from the fact harvest (tier 2 when its model read it too), ext

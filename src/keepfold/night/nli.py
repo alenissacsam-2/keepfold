@@ -1,13 +1,16 @@
-"""R61 T1: the night pass `nli` finds statements on two pages that seem to disagree, where at
-least one side is the owner's own word, and logs each pair as one flag. It never edits a page.
+"""The night pass `nli`: finds statements on two pages that seem to disagree, where at least
+one side is the owner's own word, and logs each pair as one flag. It never edits a page.
 
-Statements (D3) are sentences of 4-40 words (a Han character counts as a word) and at most 300
+In: the vault's pages, its index and its event log. Out: `log` events (flags), the night ledger's
+`nli` rows, and for flags that name a private page the app-local store `PRIVATE_FILE`.
+
+Statements are sentences of 4-40 words (a Han character counts as a word) and at most 300
 characters, no heading, question, code, quote or table line, holding a name key, a number or a
-date; at most MAX_STMTS a page, the owner's own first. Pairs (D4) never join a page to itself or
+date; at most MAX_STMTS a page, the owner's own first. Pairs never join a page to itself or
 two me/ pages, need one own side (anchor's rules: `you` pages not import-headed, `**Me:**` turns
 of a "My turns only" chat without a pasted web quote, me/ lines not held by an AI tier), and
 skip browse, rollup, session and people pages and pages with recall weight 0. Private pages are
-read too (R61 Q3): a flag with a private page on either side is never an event. It lives in the
+read too: a flag with a private page on either side is never an event. It lives in the
 app-local store `PRIVATE_FILE` (page ids, line hashes and a salted pid, no text), and `pending`
 returns it only with `private=True`, which only the app's Review route passes.
 
@@ -16,11 +19,12 @@ Tier R (rules, no model), the first that holds: `rule:polarity` (the same facts,
 disjoint days; a relative date resolves against its own page's date) and `rule:number` (the same
 facts, numbers differing; ranges and "about" widen a value). A line that says something ended
 ("used to", "no longer") or has another past tense never clashes with a present one: that is a
-change over time. SHIP names the kinds allowed to flag; R61 F1 set it from the held-out fresh split.
+change over time. SHIP names the kinds allowed to flag; it was set from the held-out fresh split
+of the contradiction fixtures.
 Tier M is a seam: `run(..., model=)` takes `model(pairs) -> list[bool]` over the gated pairs the
-rules left (T2 builds it); with `model=None` the tick is Tier R alone.
+rules left (the model tier builds it); with `model=None` the tick is Tier R alone.
 
-Candidates (D5) come from changed pages only: a page whose (mtime_ns, size) or the rule/model
+Candidates come from changed pages only: a page whose (mtime_ns, size) or the rule/model
 `ext` differs from its ledger row (pass `nli`, page ids and sigs only, no text), newest first.
 Partners are the page's graph neighbours, its typed-edge links and the FTS5 BM25 hits of its
 statements (`_search`: the rarest words of a statement, no model), at most MAX_PARTNERS; a
@@ -31,7 +35,7 @@ page's ledger row is written once all its pairs are done. Speed: a tick with no 
 returns at one fingerprint compare (meta `nli_fp`), and no tick runs past its deadline: every
 long loop checks it, and a page cut short is not marked done.
 
-A flag (D7) is a `log` event of payload kind `contradiction`, key `night:nli:<sha1(pid)[:16]>`:
+A flag is a `log` event of payload kind `contradiction`, key `night:nli:<sha1(pid)[:16]>`:
 the pid, `ext`, the two (page, linehash) pairs and `by`; no text, no score. `pending` folds the
 events with the pages' current text; `answered` reads the owner's clicks (`change` events with
 `confirm: clicked` and the `night_contra` stamp) and nothing else can answer a flag."""
@@ -68,7 +72,7 @@ from keepfold.night import record
 from keepfold.night.ledger import Ledger
 from keepfold.vault import Vault
 
-PRIVATE_FILE = ".keepfold/private-contra.json"  # R61 Q3: flags with a private page, app-only
+PRIVATE_FILE = ".keepfold/private-contra.json"  # flags with a private page, app-only
 PASS, KIND, PRODUCER = "nli", "contradiction", "night_contra"
 RULES = "r1"  # the rule version: a bump re-checks every page over the following ticks
 ASK_ID = "contra"  # the owner's click: `change.id`; tool `dismiss` (Not a clash), `decide` (Both)
@@ -76,7 +80,9 @@ OPEN_DAYS = 30
 MIN_WORDS, MAX_WORDS, MAX_CHARS, MAX_STMTS = 4, 40, 300, 40
 PARTNER_TOP, SEARCH_LIMIT, JACCARD = 3, 8, 0.2
 MAX_READ, MAX_NEW, MAX_OPEN, MAX_PER_PAGE, MODEL_PAIRS = 400, 5, 20, 2, 2000
-SHIP = frozenset({"rule:polarity", "rule:date", "rule:number"})  # go on every form: R61 F1
+SHIP = frozenset(
+    {"rule:polarity", "rule:date", "rule:number"}
+)  # go on every form (set from the held-out fresh split)
 SKIP_KINDS = frozenset(anchor.MACHINE) | {"person", "people"}
 Model = Callable[[list[tuple[str, str]]], list[bool]]
 
@@ -286,6 +292,8 @@ def clash(
 
 
 class Stmt(NamedTuple):
+    """One checkable sentence of a page, with what the gate and the pair rules read."""
+
     page: str
     text: str
     h: str  # the linehash
@@ -300,6 +308,7 @@ _BULLET = anchor._BULLET
 
 
 def line_hash(text: str) -> str:
+    """A statement's id on its page: a hash of its plain, casefolded, single-spaced text."""
     return hashlib.sha1(" ".join(excerpt._plain(text).casefold().split()).encode()).hexdigest()[:16]
 
 
@@ -630,7 +639,7 @@ def pending(vault: Vault, today: str, events=None, idx=None, private: bool = Fal
     """The flags that wait, newest first: live events less than OPEN_DAYS old with no click,
     both lines still on their pages (re-hashed now), neither page private or gone, one side
     still the owner's own and not two me/ lines. `private`: also the flags with a private page
-    (R61 Q3), only for the app's own Review; every other caller leaves it False and never sees
+    only for the app's own Review; every other caller leaves it False and never sees
     one. Each: `pid`, `id` (the event's), `day`, `by`,
     `a` (the owner's own side) and `b`, each {page, line, text (plain, at most 160 characters),
     title, date, origin, own, private}; `private` on the flag too. Text is note text: the
@@ -658,7 +667,7 @@ def pending(vault: Vault, today: str, events=None, idx=None, private: bool = Fal
 
 # ---- the pass -----------------------------------------------------------------------------
 
-# the tick's speed knobs (R61 F2)
+# the tick's speed knobs
 SEARCH_TERMS = 2  # the statement's rarest words a search uses
 MAX_PARTNERS = 12  # partner pages a page is read against: neighbours, links, then search hits
 CACHE_PAGES = 4096  # pages whose statements one tick keeps
@@ -731,8 +740,8 @@ def _budget(led: Ledger, day: str, name: str) -> int:
 def run(app, until: float, now: datetime | None = None, model: Model | None = None) -> dict:
     """One night tick (the module docstring) until `until` (a `time.monotonic()` deadline).
     Counts: `pages` done, `pairs` compared, `flags` logged, `model_pairs` sent to the model,
-    `left` changed pages not done. `model`: T2's seam; its `revision` attribute, if any, joins
-    the ledger `ext`. `now`: for tests."""
+    `left` changed pages not done. `model`: the model tier's seam; its `revision` attribute, if
+    any, joins the ledger `ext`. `now`: for tests."""
     vault = Vault(app.root)
     idx, led = Index(vault, Catalog.load(vault)), Ledger(vault)
     try:
@@ -1048,7 +1057,7 @@ class _Tick:
             "b": {"page": b[0], "line": b[1]},
             "by": by,
         }
-        if hidden:  # R61 Q3: never an event, so no tool, export or receipt can name the page
+        if hidden:  # never an event, so no tool, export or receipt can name the page
             store["flags"].append({**body, "day": self.today})
             _save(self.vault, store)
         else:
