@@ -3,6 +3,7 @@ demand; below it nothing changes. Every tool answers the same either way, and th
 many pages (night jobs, harvest, coverage) stream bodies from `IndexStore.iter_bodies`."""
 
 import shutil
+import threading
 
 import pytest
 from conftest import FakeEmbed
@@ -12,7 +13,7 @@ from test_harvest import prep
 from keepfold import harvest, index_store, semantic, taint
 from keepfold.catalog import Catalog
 from keepfold.index import Index
-from keepfold.index_store import LazyRow
+from keepfold.index_store import IndexStore, LazyRow
 from keepfold.mcp_server import Keepfold
 from keepfold.mcp_tools.prime import _coverage
 from keepfold.vault import Vault
@@ -203,3 +204,100 @@ def test_batch_sites_stream(root, tmp_path, monkeypatch):
     assert spy.by_id < 200, spy.by_id
     idx._store.release()
     idx0._store.release()
+
+
+def _body_reads(store) -> list[str]:
+    """The statements `store`'s connection runs that read one page's body (`IndexStore.body`)."""
+    seen: list[str] = []
+    store.db.set_trace_callback(lambda s: seen.append(s) if "SELECT body FROM pages" in s else None)
+    return seen
+
+
+def test_a_find_reads_its_winners_bodies_once(twins):
+    """`_cut` reads the winners' text; the origin tags and anchors that follow in the same find take
+    it from there, not one query per hit (R71 fp50)."""
+    _, lazy = twins
+    store = lazy.index._store
+    for q in ("car motor", "Source: ChatGPT", "page"):
+        lazy.keepfold_find(q)  # warm
+        reads = _body_reads(store)
+        try:
+            out = lazy.keepfold_find(q)
+        finally:
+            store.db.set_trace_callback(None)
+        assert out, q
+        assert reads == [], (q, len(reads))
+
+
+def test_the_body_memo_is_bounded_and_dies_with_the_generation(twins):
+    _, lazy = twins
+    store = lazy.index._store
+    ids = list(store.rows())[:500]
+    rowids = {i: r for r, i in store.rowid_ids().items()}
+    store.remember_bodies([rowids[i] for i in ids])
+    gen, memo = store._bodies
+    assert gen == store.gen and 0 < len(memo) <= index_store.BODY_MEMO_MAX
+    assert sum(map(len, memo.values())) <= index_store.BODY_MEMO_BYTES
+    store.rows()["page-1"]  # a lookup is no read of the memo's
+    store.gen += 1  # a write moved the generation: nothing of the old one is served
+    reads = _body_reads(store)
+    try:
+        store.body(next(iter(memo)))
+    finally:
+        store.db.set_trace_callback(None)
+    assert len(reads) == 1
+
+
+@pytest.mark.parametrize("writer", ["same", "other"])
+def test_a_memoised_body_never_outlives_a_write(twins, writer):
+    """After a page is rewritten (here, or by a second store on the same file) the next read of
+    its body is the new text, whatever `_cut` memoised before."""
+    _, lazy = twins
+    idx = lazy.index
+    store = idx._store
+    assert "page-101" in [h["id"] for h in idx.find("unique101")]
+    assert "unique101" in store.body("page-101")  # `_cut` held it
+    p = idx.vault.root / "notes" / "page-101.md"
+    text = '---\ntitle: "Page 101"\nkind: note\n---\n# Page 101\n\nzebra words\n'
+    if writer == "same":
+        idx.vault.write_text(p, text)
+        idx.refresh(scan=False)
+    else:  # another connection to the file, as another process
+        other = IndexStore(idx.vault)
+        try:
+            p.write_text(text, encoding="utf-8")
+            other.sync(Catalog.load(idx.vault), [p])
+        finally:
+            other.release()
+        idx.refresh(scan=False)
+    assert "zebra" in idx._notes["page-101"]["body"]
+    assert [h["id"] for h in idx.find("zebra")] == ["page-101"]
+    assert "unique101" not in store.body("page-101")
+
+
+def test_a_memoised_body_does_not_wait_for_the_store_lock(twins):
+    """The scan thread holds the store lock in steps of milliseconds; a find's origin tags read
+    memoised bodies and must not queue behind it (R71 fp50: 5-9 ms per memo hit, probed)."""
+    _, lazy = twins
+    store = lazy.index._store
+    rid = next(iter(store.rowid_ids()))
+    store.remember_bodies([rid])
+    id = next(iter(store._bodies[1]))
+    held, release, got = threading.Event(), threading.Event(), []
+
+    def hold():
+        with store.lock:
+            held.set()
+            release.wait(10)
+
+    t = threading.Thread(target=hold)
+    t.start()
+    held.wait(10)
+    try:
+        r = threading.Thread(target=lambda: got.append(store.body(id)))
+        r.start()
+        r.join(5)
+        assert got == [store._bodies[1][id]], "the memo hit waited for the lock"
+    finally:
+        release.set()
+        t.join()

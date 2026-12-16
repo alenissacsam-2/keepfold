@@ -779,6 +779,7 @@ class Index:
             rows = self._store.db.execute(
                 f"SELECT {', '.join(_VIEW_COLS)} FROM fts_v WHERE rowid IN ({marks})", tuple(rowids)
             ).fetchall()
+            self._store.remember_bodies(rowids)  # the origin tags that follow read them again
         base = {r[0]: (r[1], r[2], r[3], "") for r in rows}
         if not snippets or not rows:
             return base

@@ -65,6 +65,8 @@ CHECK_DELAY_S = 60  # quick_check starts this long after the file opened (F4: ne
 CHECK_EVERY_S = 86_400  # and at most once a day per store (the `checked` stamp)
 WAL_CAP = 64 << 20  # the scan thread's idle step truncates a WAL bigger than this
 LAZY_ABOVE = 200_000  # pages above which `rows()` holds no body (config index.lazy_bodies_above)
+BODY_MEMO_MAX = 32  # pages whose body the last find's winners left in `IndexStore.body`'s memo
+BODY_MEMO_BYTES = 2 << 20  # and the text they may hold together
 
 
 def lazy_above() -> int:
@@ -470,6 +472,9 @@ class IndexStore:
         self._db: sqlite3.Connection | None = None
         self._rows: dict[str, dict] | None = None
         self._lazy = False  # the loaded rows hold no body (LazyRow): set by `_load_rows`
+        # (gen, id -> body): the last find's winners, read once by `remember_bodies` so a LazyRow
+        # read of the same find is no query; good only while the store's gen is the one it holds
+        self._bodies: tuple[int, dict[str, str]] = (-1, {})
         self._marks: dict[str, int] = {}  # id -> state of the marker pages (with `_rows`)
         # row-map changes of the open transaction: id -> (state, row); None: dropped
         self._pending: dict[str, tuple[int, dict | None] | None] = {}
@@ -664,6 +669,7 @@ class IndexStore:
     def _reset_maps(self) -> None:
         """Forget the process-wide maps (rows, markers, files, memos): the next use loads them."""
         self._rows, self._pending, self._pend_files = None, {}, {}
+        self._bodies = (-1, {})
         self._rid, self._pend_rid = None, {}
         self.scanned = None
         self._marks, self._memos = {}, {}
@@ -1306,6 +1312,7 @@ class IndexStore:
             else:
                 marks[r[0]] = r[1]
         self._rows, self._marks, self._memos = rows, marks, {}
+        self._bodies = (-1, {})
         self._p_id, self._p_stat, self._id_p = None, {}, {}  # built again by `files`
         self._seen = (
             int(self._meta("gen") or 0),
@@ -1330,8 +1337,33 @@ class IndexStore:
         self.rows()
         return self._lazy
 
+    def remember_bodies(self, rowids: list[int]) -> None:
+        """Hold the text of these pages (a find's winners, at most BODY_MEMO_MAX and
+        BODY_MEMO_BYTES) for `body`, until a write moves the generation. Only a lazy store reads
+        bodies one by one; not inside a write transaction, whose rows may yet roll back."""
+        with self.lock:
+            if not self.is_lazy() or self._depth or not rowids:
+                return
+            marks = ",".join("?" * len(rowids[:BODY_MEMO_MAX]))
+            got, size = {}, 0
+            for id, body in self.db.execute(
+                f"SELECT id, body FROM pages WHERE rowid IN ({marks}) AND state = 0",
+                tuple(rowids[:BODY_MEMO_MAX]),
+            ):
+                size += len(body)
+                if size > BODY_MEMO_BYTES:
+                    break
+                got[id] = body
+            self._bodies = (self.gen, got)
+
     def body(self, id: str) -> str:
         """The stored text of the open page `id` ("" when it is gone): what a LazyRow reads."""
+        # a hit takes no lock: the scan thread holds it in steps of milliseconds, and a find's
+        # origin tags would queue behind it (probed: 5-9 ms a hit). `_bodies` is replaced whole
+        # and its dict never changes; a write transaction sets `_depth` and moves `gen`.
+        gen, held = self._bodies
+        if gen == self.gen and not self._depth and id in held:
+            return held[id]
         with self.lock:
             r = self.db.execute(
                 "SELECT body FROM pages WHERE id = ? AND state = 0", (id,)
