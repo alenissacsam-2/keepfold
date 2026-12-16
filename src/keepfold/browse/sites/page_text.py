@@ -9,6 +9,7 @@ import io
 import json
 import re
 from collections import Counter, defaultdict
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
@@ -96,10 +97,13 @@ def _day(ts: int, tz) -> str:
     return local_day(datetime.fromtimestamp(ts, UTC), tz)  # the 04:00 study day, as Item.day
 
 
-def _page_text(p: Page, ids: dict[str, Page], llm: dict, tz) -> tuple[str, str]:
-    """(relative path, text) of one site page."""
-    entry = (llm.get(p.site) or {}).get("h" if p.hidden else "v")
-    up = HIDDEN_INDEX_ID if p.hidden else INDEX_ID
+def _most_first(counts) -> list:
+    """The (name, count) pairs of a Counter or dict, most first, ties by name."""
+    return sorted(counts.items(), key=lambda x: (-x[1], x[0]))
+
+
+def _page_fields(p: Page, tz) -> dict:
+    """The frontmatter of a site page."""
     fields = {
         "id": p.id,
         "title": p.site,
@@ -112,6 +116,76 @@ def _page_text(p: Page, ids: dict[str, Page], llm: dict, tz) -> tuple[str, str]:
     }
     if p.hidden:
         fields["private"] = True
+    return fields
+
+
+def _topic_lines(p: Page, entry: dict | None) -> list[str]:
+    """The Topics section: the hubs the visits fell under and the ones the local model named."""
+    hubs = Counter(p.hubs)
+    for hub in (entry or {}).get("topics") or []:
+        hubs.setdefault(hub, 0)
+    if not hubs:
+        return []
+    return [
+        "",
+        "## Topics",
+        *[f"- [[{h}]]" + (f" · {n} visits" if n else "") for h, n in _most_first(hubs)],
+    ]
+
+
+def _top_page_lines(p: Page) -> list[str]:
+    """The Top pages section: the most visited URLs by title."""
+    rows = sorted(p.pages.items(), key=lambda x: (-x[1][1], -x[1][2], x[0]))
+    if not rows:
+        return []
+    out = ["", "## Top pages"]
+    for url, (title, n, secs) in rows[:TOP_PAGES]:
+        out.append(
+            f"- {esc(title) or esc(urlsplit(url).path, 80) or '/'} · {n} visit"
+            f"{'s' if n != 1 else ''} · {_dur(secs)}"
+        )
+    if len(rows) > TOP_PAGES:
+        out.append(f"- and {len(rows) - TOP_PAGES} more")
+    return out
+
+
+def _search_lines(p: Page) -> list[str]:
+    """The sections of the searches that led here and the ones made on the site."""
+    out: list[str] = []
+    for head, counts in (
+        ("## Searches that led here", p.led),
+        ("## Searches on this site", p.here),
+    ):
+        if counts:
+            out += ["", head, *[f"- {esc(t)} · {n}" for t, n in _most_first(counts)[:TOP_SEARCHES]]]
+    return out
+
+
+def _may_list(p: Page, pid: str, ids: dict[str, Page]) -> bool:
+    """Whether page `p` may link page `pid`: it exists, and a visible page never links a
+    hidden one."""
+    return pid in ids and (p.hidden or not ids[pid].hidden)
+
+
+def _related_ids(p: Page, entry: dict | None, ids: dict[str, Page]) -> list[str]:
+    """The pages shown as related: the local model's first, then the ones visited in the same
+    sessions; a visible page never links a hidden one."""
+    rel: list[str] = []
+    for s in (entry or {}).get("related") or []:
+        for pid in (page_id(s, False), page_id(s, True)):
+            if _may_list(p, pid, ids) and pid not in rel:
+                rel.append(pid)
+    for pid, _ in _most_first(p.co):
+        if pid != p.id and _may_list(p, pid, ids) and pid not in rel:
+            rel.append(pid)
+    return [r for r in rel if r != p.id][:TOP_RELATED]
+
+
+def _page_text(p: Page, ids: dict[str, Page], llm: dict, tz) -> tuple[str, str]:
+    """(relative path, text) of one site page."""
+    entry = (llm.get(p.site) or {}).get("h" if p.hidden else "v")
+    up = HIDDEN_INDEX_ID if p.hidden else INDEX_ID
+    fields = _page_fields(p, tz)
     out = [f"# {p.site}", "", f"Up: [[{up}]]", ""]
     if desc := _valid_desc(entry, p):
         out += [esc(desc, 200), ""]
@@ -120,58 +194,24 @@ def _page_text(p: Page, ids: dict[str, Page], llm: dict, tz) -> tuple[str, str]:
         f"{_dur(p.secs)} · first seen {fields['first_seen']} · last seen "
         f"{fields['last_seen']}"
     ]
-    hubs = Counter(p.hubs)
-    for hub in (entry or {}).get("topics") or []:
-        hubs.setdefault(hub, 0)
-    if hubs:
-        out += [
-            "",
-            "## Topics",
-            *[
-                f"- [[{h}]]" + (f" · {n} visits" if n else "")
-                for h, n in sorted(hubs.items(), key=lambda x: (-x[1], x[0]))
-            ],
-        ]
-    rows = sorted(p.pages.items(), key=lambda x: (-x[1][1], -x[1][2], x[0]))
-    if rows:
-        out += ["", "## Top pages"]
-        for url, (t, n, s) in rows[:TOP_PAGES]:
-            out.append(
-                f"- {esc(t) or esc(urlsplit(url).path, 80) or '/'} · {n} visit"
-                f"{'s' if n != 1 else ''} · {_dur(s)}"
-            )
-        if len(rows) > TOP_PAGES:
-            out.append(f"- and {len(rows) - TOP_PAGES} more")
-    for head, c in (("## Searches that led here", p.led), ("## Searches on this site", p.here)):
-        if c:
-            out += [
-                "",
-                head,
-                *[
-                    f"- {esc(t)} · {n}"
-                    for t, n in sorted(c.items(), key=lambda x: (-x[1], x[0]))[:TOP_SEARCHES]
-                ],
-            ]
-    rel: list[str] = []
-    for s in (entry or {}).get("related") or []:  # the LLM's first, then visited together
-        for pid in (page_id(s, False), page_id(s, True)):
-            if pid in ids and (p.hidden or not ids[pid].hidden) and pid not in rel:
-                rel.append(pid)
-    for pid, _ in sorted(p.co.items(), key=lambda x: (-x[1], x[0])):
-        if pid in ids and pid != p.id and (p.hidden or not ids[pid].hidden) and pid not in rel:
-            rel.append(pid)
-    rel = [r for r in rel if r != p.id][:TOP_RELATED]
-    if rel:
+    out += _topic_lines(p, entry) + _top_page_lines(p) + _search_lines(p)
+    if rel := _related_ids(p, entry, ids):
         out += ["", "## Related sites", *[f"- [[{r}]]" for r in rel]]
     root = HIDDEN_SITES_DIR if p.hidden else SITES_DIR
     return f"{root}/{p.category}/{p.id}.md", _fm(fields, "\n".join(out) + "\n")
 
 
+def _doc_fields(doc_id: str, title: str, private: bool) -> dict:
+    """The frontmatter of an index or profile page."""
+    fields = {"id": doc_id, "title": title, "kind": "browse"}
+    if private:
+        fields["private"] = True
+    return fields
+
+
 def _index_text(shown: list[Page], hidden_index: bool) -> str:
     pid = HIDDEN_INDEX_ID if hidden_index else INDEX_ID
-    fields = {"id": pid, "title": "Sites (private)" if hidden_index else "Sites", "kind": "browse"}
-    if hidden_index:
-        fields["private"] = True
+    fields = _doc_fields(pid, "Sites (private)" if hidden_index else "Sites", hidden_index)
     up = HIDDEN_PROFILE_ID if hidden_index else PROFILE_ID
     out = [f"# {fields['title']}", "", f"Up: [[{up}]]"]
     by: dict[str, list[Page]] = defaultdict(list)
@@ -224,56 +264,61 @@ def _csv(shown: list[Page], tz, hidden_col: bool) -> str:
     return buf.getvalue()
 
 
-def _profile_text(
-    shown: list[Page], hidden_profile: bool, settings: Settings, linked: bool = True
-) -> str:
-    pid = HIDDEN_PROFILE_ID if hidden_profile else PROFILE_ID
-    fields = {
-        "id": pid,
-        "title": "Browsing profile" + (" (private)" if hidden_profile else ""),
-        "kind": "browse",
-    }
-    if hidden_profile:
-        fields["private"] = True
-    hours, weekdays, months, msecs, hubs = Counter(), Counter(), Counter(), Counter(), Counter()
-    msites: dict[str, set] = defaultdict(set)
-    cats: dict[str, list] = defaultdict(lambda: [0, 0, 0])
+@dataclass
+class _Totals:
+    """What the profile sums over the pages it covers."""
+
+    hours: Counter = field(default_factory=Counter)
+    weekdays: Counter = field(default_factory=Counter)
+    months: Counter = field(default_factory=Counter)
+    month_secs: Counter = field(default_factory=Counter)
+    hubs: Counter = field(default_factory=Counter)
+    month_sites: dict[str, set] = field(default_factory=lambda: defaultdict(set))
+    cats: dict[str, list] = field(default_factory=lambda: defaultdict(lambda: [0, 0, 0]))
+
+
+def _sum_pages(shown: list[Page]) -> _Totals:
+    """The hours, weekdays, months, hubs and per-category visits, time and sites of `shown`."""
+    t = _Totals()
     for p in shown:
-        hours.update(p.hours)
-        weekdays.update(p.weekdays)
-        months.update(p.months)
-        msecs.update(p.month_secs)
-        hubs.update(p.hubs)
-        for mo in p.months:
-            msites[mo].add(p.id)
-        c = cats[p.category]
+        t.hours.update(p.hours)
+        t.weekdays.update(p.weekdays)
+        t.months.update(p.months)
+        t.month_secs.update(p.month_secs)
+        t.hubs.update(p.hubs)
+        for month in p.months:
+            t.month_sites[month].add(p.id)
+        c = t.cats[p.category]
         c[0], c[1], c[2] = c[0] + p.visits, c[1] + p.secs, c[2] + 1
-    total = sum(p.visits for p in shown)
-    out = [
-        f"# {fields['title']}",
-        "",
-        *([f"Up: [[{HIDDEN_INDEX_ID if hidden_profile else INDEX_ID}]]", ""] if linked else []),
-        f"{total} visits to {len(shown)} sites.",
-    ]
-    out += [
+    return t
+
+
+def _when_lines(t: _Totals) -> list[str]:
+    return [
         "",
         "## When I browse",
         "",
         "### By hour",
-        *[f"- {h:02d}:00 · {hours[h]} visits" for h in range(24) if hours[h]],
+        *[f"- {h:02d}:00 · {t.hours[h]} visits" for h in range(24) if t.hours[h]],
         "",
         "### By weekday",
-        *[f"- {WEEKDAYS[d]} · {weekdays[d]} visits" for d in range(7) if weekdays[d]],
+        *[f"- {WEEKDAYS[d]} · {t.weekdays[d]} visits" for d in range(7) if t.weekdays[d]],
     ]
-    out += [
+
+
+def _category_lines(t: _Totals) -> list[str]:
+    return [
         "",
         "## Top categories",
         *[
             f"- {c} · {v} visits · {_dur(s)} · {n} site{'s' if n != 1 else ''}"
-            for c, (v, s, n) in sorted(cats.items(), key=lambda x: (-x[1][0], x[0]))
+            for c, (v, s, n) in sorted(t.cats.items(), key=lambda x: (-x[1][0], x[0]))
         ],
     ]
-    out += [
+
+
+def _top_site_lines(shown: list[Page], linked: bool) -> list[str]:
+    return [
         "",
         "## Top sites",
         *[
@@ -283,62 +328,83 @@ def _profile_text(
             for p in sorted(shown, key=lambda p: (-p.visits, p.site))[:TOP_SITES]
         ],
     ]
-    if hubs:
-        out += [
-            "",
-            "## Interests",
-            *[
-                f"- [[{h}]] · {n} visits"
-                for h, n in sorted(hubs.items(), key=lambda x: (-x[1], x[0]))[:20]
-            ],
-        ]
-    out += [
+
+
+def _interest_lines(t: _Totals) -> list[str]:
+    if not t.hubs:
+        return []
+    return ["", "## Interests", *[f"- [[{h}]] · {n} visits" for h, n in _most_first(t.hubs)[:20]]]
+
+
+def _month_lines(t: _Totals) -> list[str]:
+    return [
         "",
         "## Months",
         *[
-            f"- {mo} · {months[mo]} visits · {_dur(msecs[mo])} · {len(msites[mo])} sites"
-            for mo in sorted(months, reverse=True)
+            f"- {mo} · {t.months[mo]} visits · {_dur(t.month_secs[mo])} "
+            f"· {len(t.month_sites[mo])} sites"
+            for mo in sorted(t.months, reverse=True)
         ],
     ]
+
+
+def _hidden_category_block(category: str, shown: list[Page]) -> list[str]:
+    """One hidden category's section of the private profile: its sites and its searches;
+    nothing when the profile has neither."""
+    ps = [p for p in shown if p.hidden and p.category == category]
+    terms: Counter = Counter()
+    for p in shown:
+        if p.hidden:
+            for cat, term, n in p.searches:
+                if cat == category:
+                    terms[term] += n
+    if not ps and not terms:
+        return []
+    top_sites = [
+        f"- [[{p.id}]] · {p.visits} visits · {_dur(p.secs)}"
+        for p in sorted(ps, key=lambda p: (-p.visits, p.site))[:TOP_SITES]
+    ]
+    top_searches = [f"- {esc(t)} · {n}" for t, n in _most_first(terms)[:TOP_SITES]]
+    return [
+        "",
+        f"### {category}",
+        f"{sum(p.visits for p in ps)} visits · {_dur(sum(p.secs for p in ps))} · {len(ps)} sites",
+        "",
+        "Top sites:",
+        *(top_sites or ["- none"]),
+        "",
+        "Top searches:",
+        *(top_searches or ["- none"]),
+    ]
+
+
+def _hidden_category_lines(shown: list[Page], settings: Settings) -> list[str]:
+    """The private profile's section of the categories hidden from Claude."""
+    rows: list[str] = []
+    for category in lists.CATEGORIES:
+        if category in settings.hidden_from_claude:
+            rows += _hidden_category_block(category, shown)
+    return ["", "## Hidden categories", *rows] if rows else []
+
+
+def _profile_text(
+    shown: list[Page], hidden_profile: bool, settings: Settings, linked: bool = True
+) -> str:
+    pid = HIDDEN_PROFILE_ID if hidden_profile else PROFILE_ID
+    title = "Browsing profile" + (" (private)" if hidden_profile else "")
+    fields = _doc_fields(pid, title, hidden_profile)
+    t = _sum_pages(shown)
+    total = sum(p.visits for p in shown)
+    out = [
+        f"# {fields['title']}",
+        "",
+        *([f"Up: [[{HIDDEN_INDEX_ID if hidden_profile else INDEX_ID}]]", ""] if linked else []),
+        f"{total} visits to {len(shown)} sites.",
+    ]
+    out += _when_lines(t) + _category_lines(t) + _top_site_lines(shown, linked)
+    out += _interest_lines(t) + _month_lines(t)
     if hidden_profile:
-        hide = [c for c in lists.CATEGORIES if c in settings.hidden_from_claude]
-        rows = []
-        for c in hide:
-            ps = [p for p in shown if p.hidden and p.category == c]
-            terms = Counter()
-            for p in shown:
-                if p.hidden:
-                    for cat, t, n in p.searches:
-                        if cat == c:
-                            terms[t] += n
-            if not ps and not terms:
-                continue
-            rows += [
-                "",
-                f"### {c}",
-                f"{sum(p.visits for p in ps)} visits · "
-                f"{_dur(sum(p.secs for p in ps))} · {len(ps)} sites",
-                "",
-                "Top sites:",
-                *(
-                    [
-                        f"- [[{p.id}]] · {p.visits} visits · {_dur(p.secs)}"
-                        for p in sorted(ps, key=lambda p: (-p.visits, p.site))[:TOP_SITES]
-                    ]
-                    or ["- none"]
-                ),
-                "",
-                "Top searches:",
-                *(
-                    [
-                        f"- {esc(t)} · {n}"
-                        for t, n in sorted(terms.items(), key=lambda x: (-x[1], x[0]))[:TOP_SITES]
-                    ]
-                    or ["- none"]
-                ),
-            ]
-        if rows:
-            out += ["", "## Hidden categories", *rows]
+        out += _hidden_category_lines(shown, settings)
     return _fm(fields, "\n".join(out) + "\n")
 
 
