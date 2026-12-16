@@ -14,14 +14,47 @@ from keepfold import (
     taint,
 )
 
-EPILOG = (
-    "About you: claims [--unasked|--summary], voice, export context · "
-    "Study: today, brief, reflect, recall, log, eval · "
-    "Import: import [--dry-run|--private], import-chats, watch, digest · "
-    "Chats: chats, harvest status, safety-net, fact-harvest · "
-    "Vault: lint, relink, concept duplicates, topics, replay, undo, backup, restore · "
-    "Setup: app, setup [--print-mcp-config], init, doctor, model download, exclude"
-)
+EPILOG = "Run `keepfold COMMAND --help` for one command's options and examples."
+
+# The panels of `keepfold --help`, in order, with each panel's commands in order. A command or
+# group of the root that is not here (a plugin's, a hidden one) is left out of every panel.
+PANELS = {
+    "Start here": ("app", "setup", "init", "doctor", "migrate", "uninstall"),
+    "Every day": ("today", "brief", "ask", "recall", "reflect", "cram", "pack", "dashboard"),
+    "Bring things in": (
+        "import",
+        "import-chats",
+        "import-clients",
+        "clip",
+        "syllabus",
+        "digest",
+        "fact-harvest",
+        "safety-net",
+        "watch",
+        "voice",
+        "browse",
+        "pocket",
+    ),
+    "About you and privacy": (
+        "claims",
+        "correct",
+        "forget",
+        "verify-forgotten",
+        "retire-key",
+        "access",
+        "kill",
+        "exclude",
+        "export",
+    ),
+    "History and backups": ("history", "undo", "void", "replay", "restore", "backup", "sync"),
+    "Learning": ("log", "lessons", "concept", "catalog", "topics", "session"),
+    "Search and models": ("model", "index", "llm", "chats", "night", "harvest", "sample"),
+    "For AI apps": ("mcp", "brain", "agent-text", "business", "vault"),
+    "Checks": ("lint", "relink", "rollups", "eval", "chat"),
+}
+_ORDER = {
+    name: (rank, i) for rank, names in enumerate(PANELS.values()) for i, name in enumerate(names)
+}
 
 
 # typer 0.29 prints <bool> after every flag, --help too; a flag takes no value, so show none
@@ -44,11 +77,23 @@ def mount_plugins(target: typer.Typer) -> None:
 
 
 class RootGroup(typer.core.TyperGroup):
-    """The `keepfold` command group. Plugin sub-apps join it on the first help, completion or
-    lookup of a name it lacks: finding them reads every installed package's metadata (0.1 s),
-    which `keepfold today` and the like never need."""
+    """The `keepfold` command group: its commands list under the PANELS, in their order.
+
+    Plugin sub-apps join it on the first help, completion or lookup of a name it lacks: finding
+    them reads every installed package's metadata (0.1 s), which `keepfold today` and the like
+    never need."""
 
     _plugins_loaded = False
+
+    def __init__(self, **kwargs) -> None:
+        super().__init__(**kwargs)
+        for name, command in self.commands.items():
+            self._place(name, command)
+
+    @staticmethod
+    def _place(name: str, command) -> None:
+        if name in _ORDER:
+            command.rich_help_panel = tuple(PANELS)[_ORDER[name][0]]
 
     def _load_plugins(self) -> None:
         if self._plugins_loaded:
@@ -59,11 +104,12 @@ class RootGroup(typer.core.TyperGroup):
         for info in found.registered_groups:
             command = typer.main.get_command(info.typer_instance)
             command.name = info.name
+            self._place(info.name, command)
             self.add_command(command)
 
     def list_commands(self, ctx):
         self._load_plugins()
-        return super().list_commands(ctx)
+        return sorted(super().list_commands(ctx), key=lambda name: _ORDER.get(name, (-1, 0)))
 
     def get_command(self, ctx, cmd_name):
         if (command := super().get_command(ctx, cmd_name)) is None:

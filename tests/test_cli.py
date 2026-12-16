@@ -804,26 +804,21 @@ def test_chats_lists_past_chats(vault, chats_dir):
     assert len(run("chats", "--since", "2026-11-11", "--vault", vault).stdout.splitlines()) == 1
 
 
-def test_help_epilogue_names_real_commands():
-    """review r4 S9: `keepfold --help` groups the commands; every name it lists exists."""
+def test_help_lists_every_command_under_its_panel():
+    """`keepfold --help` groups the commands in panels, in order; every name in them exists."""
     import typer
 
-    from keepfold.cli import EPILOG
+    from keepfold.cli.root import PANELS
 
     root = typer.main.get_command(app)
-    names = [n for group in EPILOG.split(" · ") for n in group.split(": ", 1)[1].split(", ")]
-    assert "claims [--unasked|--summary]" in names and "harvest status" in names
-    for name in names:
-        words, _, flags = name.partition(" [")
-        cmd = root
-        for part in words.split():
-            assert part in getattr(cmd, "commands", {}), name
-            cmd = cmd.commands[part]
-        opts = {o for p in cmd.params for o in p.opts}
-        assert all(f in opts for f in flags.rstrip("]").split("|") if f), name
+    known = set(root.list_commands(typer._click.core.Context(root)))
     out = run("--help").output
-    assert "About you: claims" in out and "New here? Run `keepfold app`." in out
-    assert EPILOG.split("Setup: ", 1)[1].startswith("app, ")
+    for panel, names in PANELS.items():
+        assert panel in out
+        assert all(n in known for n in names if n != "business"), panel  # an optional plugin
+    assert list(map(out.index, PANELS)) == sorted(map(out.index, PANELS))
+    assert "New here? Run `keepfold app`." in out
+    assert PANELS["Start here"][0] == "app"
 
 
 def test_llm_start_starts_the_configured_runner(home, monkeypatch):
