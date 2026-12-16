@@ -130,27 +130,76 @@ def _slots_once(
     again, till none moves, but a stored slot holds while it scores SLOT_FLOOR or more. Ties: the
     stored slot, the ring order, the least used slot. Last (unless `improve` is off) `_improve`
     moves single lobes and swaps pairs while the whole map gets strictly better."""
-    rank = {k: t for t, k in enumerate(order)}
-    near = {k: [j for j in order if j != k and adj[k, j]] for k in order}
-    slot = dict(stored)
+    colouring = _Colouring(adj, order, stored)
+    left = [k for k in order if k not in colouring.slot]
+    if not stored and not colouring.has_clique() and colouring.search_goals(left):
+        return colouring.slot
+    colouring.slot = dict(stored)
+    colouring.greedy(left)
+    # a stored lobe at the floor once the new lobes are in stays as it is, whatever moves around it
+    held = {k for k in stored if colouring.score(k, colouring.slot[k]) >= SLOT_FLOOR}
+    colouring.choose_again(held)
+    near, slot = colouring.near, colouring.slot
+    slot = _improve(near, order, held, slot) if improve else slot
+    # a complete stored colouring stays unless the new one is strictly better: the greedy rounds
+    # can trade a pair for a worse map, and rebuilding from the stored slots then flip-flopped
+    if all(k in stored for k in order) and _worth(near, order, slot) <= _worth(near, order, stored):
+        return dict(stored)
+    return slot
 
-    def score(k, s):
-        return min((_D[s, slot[j]] for j in near[k] if j in slot), default=np.inf)
 
-    def best(k):
-        used = Counter(slot.values())
-        ring = [SLOT_RING[(rank[k] + i) % 8] for i in range(8)]
-        return max(ring, key=lambda s: (score(k, s), s == stored.get(k), -ring.index(s), -used[s]))
+class _Colouring:
+    """One run of `_slots_once`: the touching lobes, the slots given so far, the search steps."""
 
-    def dsatur(left):  # most distinct slots among touching lobes, then most touching, then `order`
+    def __init__(self, adj: np.ndarray, order: list[int], stored: dict[int, int]):
+        self.adj, self.order, self.stored = adj, order, stored
+        self.rank = {k: t for t, k in enumerate(order)}
+        self.near = {k: [j for j in order if j != k and adj[k, j]] for k in order}
+        self.slot = dict(stored)
+        self.steps = 0
+
+    def score(self, k: int, s: int):
+        """The smallest distance between slot `s` and the slots of lobe `k`'s touching lobes."""
+        return min((_D[s, self.slot[j]] for j in self.near[k] if j in self.slot), default=np.inf)
+
+    def best(self, k: int) -> int:
+        """The slot of the best worst distance for lobe `k`. Ties: the stored slot, the ring
+        order, the least used slot."""
+        used = Counter(self.slot.values())
+        ring = [SLOT_RING[(self.rank[k] + i) % 8] for i in range(8)]
         return max(
-            left,
-            key=lambda k: (len({slot[j] for j in near[k] if j in slot}), len(near[k]), -rank[k]),
+            ring,
+            key=lambda s: (self.score(k, s), s == self.stored.get(k), -ring.index(s), -used[s]),
         )
 
-    steps = [0]
+    def dsatur(self, left: list[int]) -> int:
+        """The lobe with most distinct slots among its touching lobes, then most touching lobes,
+        then first in `order`."""
+        near, slot = self.near, self.slot
+        return max(
+            left,
+            key=lambda k: (
+                len({slot[j] for j in near[k] if j in slot}),
+                len(near[k]),
+                -self.rank[k],
+            ),
+        )
 
-    def narrow(k, s, comp, dom, saved):  # arc consistency over the lobes left; False: one has none
+    def has_clique(self) -> bool:
+        """Whether any 4 lobes touch each other: no goal colouring is searched for then (the
+        pairs at 6 or more have none)."""
+        near = self.near
+        return any(
+            self.adj[np.ix_(c, c)].any()
+            for a in self.order
+            for b in near[a]
+            if a < b
+            if len(c := [j for j in near[a] if j in near[b]]) > 1
+        )
+
+    def narrow(self, k: int, s: int, comp: list[int], dom: dict, saved: dict) -> bool:
+        """Arc consistency over the lobes left once `k` takes slot `s`; False: a lobe has none.
+        `dom` is a bit mask per lobe of the slots it may still take, `saved` what to restore."""
         saved.setdefault(k, dom[k])
         dom[k] = 1 << s
         queue = [k]
@@ -160,8 +209,8 @@ def _slots_once(
             for t in range(8):
                 if dom[u] >> t & 1:
                     sup |= comp[t]
-            for v in near[u]:
-                if v not in slot and (new := dom[v] & sup) != dom[v]:
+            for v in self.near[u]:
+                if v not in self.slot and (new := dom[v] & sup) != dom[v]:
                     saved.setdefault(v, dom[v])
                     dom[v] = new
                     if not new:
@@ -170,64 +219,57 @@ def _slots_once(
         return True
 
     # shortcut: depth = lobe count (fine below ~900); a goal colouring needing over SLOT_BUDGET
-    # steps is missed and the floor holds; `dom` = bit mask of the slots a lobe may still take
-    def search(left, comp, dom):
+    # steps is missed and the floor holds
+    def search(self, left: list[int], comp: list[int], dom: dict) -> bool:
+        """Backtracking, the lobe with the fewest slots left first."""
         if not left:
             return True
-        k = min(left, key=lambda k: (dom[k].bit_count(), -len(near[k]), rank[k]))  # fewest first
+        near, rank = self.near, self.rank
+        k = min(left, key=lambda k: (dom[k].bit_count(), -len(near[k]), rank[k]))
         rest = [j for j in left if j != k]
         for i in range(8):
             s = SLOT_RING[(rank[k] + i) % 8]
             if not dom[k] >> s & 1:
                 continue
-            steps[0] += 1
-            if steps[0] > SLOT_BUDGET:
+            self.steps += 1
+            if self.steps > SLOT_BUDGET:
                 return False
-            slot[k], saved = s, {}
-            if narrow(k, s, comp, dom, saved) and search(rest, comp, dom):
+            self.slot[k], saved = s, {}
+            if self.narrow(k, s, comp, dom, saved) and self.search(rest, comp, dom):
                 return True
             dom.update(saved)
-            del slot[k]
+            del self.slot[k]
         return False
 
-    left = [k for k in order if k not in slot]
-    clique = any(
-        adj[np.ix_(c, c)].any()
-        for a in order
-        for b in near[a]
-        if a < b
-        if len(c := [j for j in near[a] if j in near[b]]) > 1
-    )
-    if not stored and not clique:
+    def search_goals(self, left: list[int]) -> bool:
+        """Look for every touching pair at SLOT_GOAL or more, then at SLOT_FLOOR."""
         for goal in (SLOT_GOAL, SLOT_FLOOR):
-            steps[0] = 0
-            slot.clear()  # a search that ran out of budget leaves lobes placed
+            self.steps = 0
+            self.slot.clear()  # a search that ran out of budget leaves lobes placed
             comp = [sum(1 << t for t in range(8) if _D[u, t] >= goal) for u in range(8)]
-            if search(left, comp, dict.fromkeys(order, 255)):
-                return slot
-    slot = dict(stored)
-    while left:
-        k = dsatur(left)
-        left.remove(k)
-        slot[k] = best(k)
-    # a stored lobe at the floor once the new lobes are in stays as it is, whatever moves around it
-    held = {k for k in stored if score(k, slot[k]) >= SLOT_FLOOR}
-    for _ in range(SLOT_ROUNDS):  # the lobes under the goal choose again, till none moves
-        moved = False
-        for k in order:
-            cur = score(k, slot[k])
-            if cur < SLOT_GOAL and k not in held:
-                s = best(k)
-                if score(k, s) > cur:
-                    slot[k], moved = s, True
-        if not moved:
-            break
-    slot = _improve(near, order, held, slot) if improve else slot
-    # a complete stored colouring stays unless the new one is strictly better: the greedy rounds
-    # can trade a pair for a worse map, and rebuilding from the stored slots then flip-flopped
-    if all(k in stored for k in order) and _worth(near, order, slot) <= _worth(near, order, stored):
-        return dict(stored)
-    return slot
+            if self.search(left, comp, dict.fromkeys(self.order, 255)):
+                return True
+        return False
+
+    def greedy(self, left: list[int]) -> None:
+        """Each new lobe, in DSatur order, takes the slot of the best worst distance."""
+        while left:
+            k = self.dsatur(left)
+            left.remove(k)
+            self.slot[k] = self.best(k)
+
+    def choose_again(self, held: set[int]) -> None:
+        """The lobes under the goal choose again, till none moves; a lobe in `held` stays."""
+        for _ in range(SLOT_ROUNDS):
+            moved = False
+            for k in self.order:
+                cur = self.score(k, self.slot[k])
+                if cur < SLOT_GOAL and k not in held:
+                    s = self.best(k)
+                    if self.score(k, s) > cur:
+                        self.slot[k], moved = s, True
+            if not moved:
+                break
 
 
 def _worth(near, order, slot) -> tuple:
@@ -249,44 +291,71 @@ def _improve(near, order, held, slot) -> dict[int, int]:
     b = np.array([j for k in order for j in near[k] if k < j])
     if not len(a):
         return slot
-    at = {k: t for t, k in enumerate(order)}
-    sl = np.array([slot[k] for k in order])
-    ea, eb = (np.array([at[x] for x in e]) for e in (a, b))
-    mine = [np.flatnonzero((ea == t) | (eb == t)) for t in range(len(order))]
+    climb = _Climb(order, held, slot, a, b)
+    climb.run()
+    return {k: int(climb.sl[t]) for t, k in enumerate(order)}
 
-    def value():
-        d = _D[sl[ea], sl[eb]]
+
+class _Climb:
+    """The state of `_improve`: a slot per lobe row, the touching pairs as rows, moves tried."""
+
+    def __init__(self, order, held, slot, a, b):
+        self.order, self.held = order, held
+        at = {k: t for t, k in enumerate(order)}
+        self.sl = np.array([slot[k] for k in order])
+        self.ea, self.eb = (np.array([at[x] for x in e]) for e in (a, b))
+        self.mine = [np.flatnonzero((self.ea == t) | (self.eb == t)) for t in range(len(order))]
+        self.cur, self.tries = self.value(), 0
+
+    def value(self) -> tuple:
+        """The whole map's (worst touching distance, minus the pairs under SLOT_FLOOR, minus
+        those under SLOT_GOAL, sum of distances)."""
+        d = _D[self.sl[self.ea], self.sl[self.eb]]
         return d.min(), -(d < SLOT_FLOOR).sum(), -(d < SLOT_GOAL).sum(), d.sum()
 
-    def free(t):
-        return order[t] not in held
+    def free(self, t: int) -> bool:
+        return self.order[t] not in self.held
 
-    cur, tries, gain = value(), 0, True
-    while gain and tries < SLOT_BUDGET:
-        gain = False
-        for t in range(len(order)):
-            if not mine[t].size or not free(t):
+    def run(self) -> None:
+        """Move lobes, then swap pairs, until a round gains nothing or the moves run out."""
+        gain = True
+        while gain and self.tries < SLOT_BUDGET:
+            moved = self.move_lobes()
+            swapped = self.swap_lobes()
+            gain = moved or swapped
+
+    def move_lobes(self) -> bool:
+        """Each free lobe tries every other slot (the ring order from the one after its own)
+        and keeps the best strict gain."""
+        sl, gain = self.sl, False
+        for t in range(len(self.order)):
+            if not self.mine[t].size or not self.free(t):
                 continue
             was, win = sl[t], None
-            for i in range(1, 8):  # the ring order from the slot after its own
+            for i in range(1, 8):
                 s = SLOT_RING[(SLOT_RING.index(was) + i) % 8]
-                sl[t], tries = s, tries + 1
-                if (v := value()) > cur:
-                    cur, win = v, s
+                sl[t], self.tries = s, self.tries + 1
+                if (v := self.value()) > self.cur:
+                    self.cur, win = v, s
             sl[t] = was if win is None else win
             gain |= win is not None
-        for t in range(len(order)):
-            for u in range(t + 1, len(order)):
+        return gain
+
+    def swap_lobes(self) -> bool:
+        """Two free lobes swap slots when that is a strict gain."""
+        sl, gain, n = self.sl, False, len(self.order)
+        for t in range(n):
+            for u in range(t + 1, n):
                 if (
                     sl[t] == sl[u]
-                    or tries >= SLOT_BUDGET
-                    or not (mine[t].size or mine[u].size)
-                    or not (free(t) and free(u))
+                    or self.tries >= SLOT_BUDGET
+                    or not (self.mine[t].size or self.mine[u].size)
+                    or not (self.free(t) and self.free(u))
                 ):
                     continue
-                sl[t], sl[u], tries = sl[u], sl[t], tries + 1
-                if (v := value()) > cur:
-                    cur, gain = v, True
+                sl[t], sl[u], self.tries = sl[u], sl[t], self.tries + 1
+                if (v := self.value()) > self.cur:
+                    self.cur, gain = v, True
                 else:
                     sl[t], sl[u] = sl[u], sl[t]
-    return {k: int(sl[t]) for t, k in enumerate(order)}
+        return gain
