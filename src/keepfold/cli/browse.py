@@ -125,86 +125,57 @@ def browse_scan(browser: BrowserOpt = None, profile: ProfileOpt = None) -> None:
     typer.echo(NEXT_SCAN)
 
 
-@browse_app.command("import")
-@_errors
-def browse_import(
-    since: Annotated[
-        str | None,
-        typer.Option(
-            help="Rebuild the days from the Monday of this local day (YYYY-MM-DD) "
-            "on, not just the days with new visits."
-        ),
-    ] = None,
-    browser: BrowserOpt = None,
-    profile: ProfileOpt = None,
-    dry_run: Annotated[
-        bool, typer.Option("--dry-run", help="Do everything except writing; print counts only.")
-    ] = False,
-    takeout: Annotated[
-        Path | None,
-        typer.Option(
-            "--takeout",
-            help="Also read a Google Takeout My Activity export (.zip "
-            "or folder): Search, YouTube and Chrome, through the same privacy "
-            "filter; rows on days your browsers already hold are skipped.",
-        ),
-    ] = None,
-    vault: VaultOpt = None,
-) -> None:
-    """Write or update the browse day pages, the index, interest journal lines and "New
-    interest?" inbox lines. Idempotent: each day page is rebuilt from all of that day's visits
-    (from the chosen browsers only, with --browser or --profile). Prints counts only.
-    The public pages and journal lines need `browse.visible_to_claude: true`; by default only
-    the private pages are written. Ctrl+C is safe: pages stay whole and the next run redoes
-    the same days."""
-    from keepfold import semantic
-    from keepfold.browse import build, load_settings, sources
+def _read_takeout(takeout: Path):
+    """The activity rows of a Google Takeout export, and how many it read and skipped."""
+    from keepfold.browse import takeout as takeout_mod
 
-    if since is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", since):
-        raise VaultError("invalid_argument", "--since must be a day like 2026-11-01.")
-    t0 = time.perf_counter()
-    v = _vault(vault)
-    google = None
-    if takeout is not None:
-        from keepfold.browse import takeout as takeout_mod
-
-        google = takeout_mod.records(takeout)
-        typer.echo(
-            f"takeout: {len(google)} activity rows read"
-            + (
-                f"; {google.skipped} row{'s' * (google.skipped != 1)} skipped (unreadable date)"
-                if google.skipped
-                else ""
-            )
+    google = takeout_mod.records(takeout)
+    typer.echo(
+        f"takeout: {len(google)} activity rows read"
+        + (
+            f"; {google.skipped} row{'s' * (google.skipped != 1)} skipped (unreadable date)"
+            if google.skipped
+            else ""
         )
-    srcs = _browse_sources(browser, profile)
-    if not srcs:
-        typer.echo(NO_BROWSERS + "; only visits the old capture extension saved, if any, are read")
-    embed = semantic.embedder_at(v.root)
-    if embed is None:
-        typer.echo(NO_MODEL)
+    )
+    return google
+
+
+def _loaded_local_llm():
+    """(runner, time budget) of the local model when it is already loaded: an import never loads
+    one. (None, None) when it is off, refused or not loaded."""
     from keepfold import localllm
 
-    runner, budget = None, None
-    if localllm.enabled():
-        try:  # the model only when it is already loaded: an import never loads one
-            runner = localllm.find_loaded()
-        except ValueError as e:  # a non-loopback localllm.url is refused
-            typer.echo(f"local LLM not used: {e}", err=True)
-    if runner is not None:
-        cfg = taint.config().get("localllm")
-        secs = cfg.get("budget_s", 300) if isinstance(cfg, dict) else 300
-        budget = localllm.Budget(secs if isinstance(secs, (int, float)) else 300)
+    if not localllm.enabled():
+        return None, None
+    try:
+        runner = localllm.find_loaded()
+    except ValueError as e:  # a non-loopback localllm.url is refused
+        typer.echo(f"local LLM not used: {e}", err=True)
+        return None, None
+    if runner is None:
+        return None, None
+    cfg = taint.config().get("localllm")
+    secs = cfg.get("budget_s", 300) if isinstance(cfg, dict) else 300
+    return runner, localllm.Budget(secs if isinstance(secs, (int, float)) else 300)
 
-    def progress(key, n, new, err):
-        typer.echo(
-            f"{key}: not read: {sources.why(err)}; the other sources go on"
-            if err
-            else f"{key}: {n} visits read, {new} new"
-        )
+
+def _say_source_progress(key: str, n: int, new: int, err) -> None:
+    from keepfold.browse import sources
+
+    typer.echo(
+        f"{key}: not read: {sources.why(err)}; the other sources go on"
+        if err
+        else f"{key}: {n} visits read, {new} new"
+    )
+
+
+def _build_days(v, srcs, embed, runner, budget, *, since, dry_run: bool, google) -> dict:
+    """Run the browse build; Ctrl+C leaves whole pages and exits 130."""
+    from keepfold.browse import build, load_settings
 
     try:
-        r = build.run(
+        return build.run(
             v,
             srcs,
             load_settings(),
@@ -213,7 +184,7 @@ def browse_import(
             budget=budget,
             since=since,
             dry_run=dry_run,
-            progress=progress,
+            progress=_say_source_progress,
             say=typer.echo,
             takeout=google,
         )
@@ -224,28 +195,10 @@ def browse_import(
             err=True,
         )
         raise typer.Exit(130) from None
-    took = time.perf_counter() - t0
-    if google is not None:
-        typer.echo(
-            f"takeout: {r.get('takeout', 0)} rows used from days your browsers do not "
-            "hold; the rest the browsers already have"
-        )
-    if "days_from" not in r:
-        typer.echo(
-            "nothing new since the last import" + (" (dry run: nothing written)" if dry_run else "")
-        )
-        return
-    typer.echo(
-        f"visits from {r['days_from']}: kept {r.get('kept', 0)}, private "
-        f"{r.get('private', 0)}, dropped by the privacy filter {r.get('dropped', 0)}"
-    )
-    if dry_run:
-        typer.echo(
-            f"dry run, nothing written: would write {r.get('private_would', 0)} private "
-            f"and {r.get('public_would', 0)} public day pages, and remove up to "
-            f"{r.get('empty_would', 0)} emptied ones ({took:.1f} s)"
-        )
-        return
+
+
+def _print_written(r: dict, took: float, runner) -> None:
+    """The counts after a real import."""
     typer.echo(
         f"days written: {r.get('private_written', 0)} private pages, "
         f"{r.get('public_written', 0)} public; unchanged "
@@ -268,9 +221,95 @@ def browse_import(
         if r.get("visible_to_claude")
         else "visible to Claude: no — only private pages written (browse.visible_to_claude)"
     )
-    from keepfold.browse import sites
 
-    sites.update_vectors(v, typer.echo)
+
+def _print_import(r: dict, took: float, runner, *, dry_run: bool, google) -> bool:
+    """Say what the build did; True when it wrote pages."""
+    if google is not None:
+        typer.echo(
+            f"takeout: {r.get('takeout', 0)} rows used from days your browsers do not "
+            "hold; the rest the browsers already have"
+        )
+    if "days_from" not in r:
+        typer.echo(
+            "nothing new since the last import" + (" (dry run: nothing written)" if dry_run else "")
+        )
+        return False
+    typer.echo(
+        f"visits from {r['days_from']}: kept {r.get('kept', 0)}, private "
+        f"{r.get('private', 0)}, dropped by the privacy filter {r.get('dropped', 0)}"
+    )
+    if dry_run:
+        typer.echo(
+            f"dry run, nothing written: would write {r.get('private_would', 0)} private "
+            f"and {r.get('public_would', 0)} public day pages, and remove up to "
+            f"{r.get('empty_would', 0)} emptied ones ({took:.1f} s)"
+        )
+        return False
+    _print_written(r, took, runner)
+    return True
+
+
+BrowseImportSince = Annotated[
+    str | None,
+    typer.Option(
+        help="Rebuild the days from the Monday of this local day (YYYY-MM-DD) "
+        "on, not just the days with new visits."
+    ),
+]
+
+BrowseImportDryRun = Annotated[
+    bool, typer.Option("--dry-run", help="Do everything except writing; print counts only.")
+]
+
+BrowseImportTakeout = Annotated[
+    Path | None,
+    typer.Option(
+        "--takeout",
+        help="Also read a Google Takeout My Activity export (.zip "
+        "or folder): Search, YouTube and Chrome, through the same privacy "
+        "filter; rows on days your browsers already hold are skipped.",
+    ),
+]
+
+
+@browse_app.command("import")
+@_errors
+def browse_import(
+    *,
+    since: BrowseImportSince = None,
+    browser: BrowserOpt = None,
+    profile: ProfileOpt = None,
+    dry_run: BrowseImportDryRun = False,
+    takeout: BrowseImportTakeout = None,
+    vault: VaultOpt = None,
+) -> None:
+    """Write or update the browse day pages, the index, interest journal lines and "New
+    interest?" inbox lines. Idempotent: each day page is rebuilt from all of that day's visits
+    (from the chosen browsers only, with --browser or --profile). Prints counts only.
+    The public pages and journal lines need `browse.visible_to_claude: true`; by default only
+    the private pages are written. Ctrl+C is safe: pages stay whole and the next run redoes
+    the same days."""
+    from keepfold import semantic
+
+    if since is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", since):
+        raise VaultError("invalid_argument", "--since must be a day like 2026-11-01.")
+    t0 = time.perf_counter()
+    v = _vault(vault)
+    google = _read_takeout(takeout) if takeout is not None else None
+    srcs = _browse_sources(browser, profile)
+    if not srcs:
+        typer.echo(NO_BROWSERS + "; only visits the old capture extension saved, if any, are read")
+    embed = semantic.embedder_at(v.root)
+    if embed is None:
+        typer.echo(NO_MODEL)
+    runner, budget = _loaded_local_llm()
+    r = _build_days(v, srcs, embed, runner, budget, since=since, dry_run=dry_run, google=google)
+    took = time.perf_counter() - t0
+    if _print_import(r, took, runner, dry_run=dry_run, google=google):
+        from keepfold.browse import sites
+
+        sites.update_vectors(v, typer.echo)
 
 
 @browse_app.command("deepen")

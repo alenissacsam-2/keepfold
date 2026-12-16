@@ -52,27 +52,34 @@ def topics_status(vault: VaultOpt = None) -> None:
     typer.echo(f"pages (resources and notes): {s['pages']}; unfiled: {s['unfiled']}")
 
 
+TopicsAttachMargin = Annotated[
+    float | None,
+    typer.Option(
+        help="How far the best hub must beat the next one (default: the search "
+        "model's, 0.02 for the fast one)."
+    ),
+]
+
+TopicsAttachFloor = Annotated[
+    float | None,
+    typer.Option(
+        help="The lowest similarity that still files a page (default: the "
+        "search model's, 0.80 for the fast one)."
+    ),
+]
+
+TopicsAttachLimit = Annotated[
+    int | None, typer.Option(help="Try a seeded sample of N unfiled pages.")
+]
+
+
 @topics_app.command("attach")
 @_errors
 def topics_attach(
     dry_run: DryRun = False,
-    margin: Annotated[
-        float | None,
-        typer.Option(
-            help="How far the best hub must beat the next one (default: the search "
-            "model's, 0.02 for the fast one)."
-        ),
-    ] = None,
-    floor: Annotated[
-        float | None,
-        typer.Option(
-            help="The lowest similarity that still files a page (default: the "
-            "search model's, 0.80 for the fast one)."
-        ),
-    ] = None,
-    limit: Annotated[
-        int | None, typer.Option(help="Try a seeded sample of N unfiled pages.")
-    ] = None,
+    margin: TopicsAttachMargin = None,
+    floor: TopicsAttachFloor = None,
+    limit: TopicsAttachLimit = None,
     vault: VaultOpt = None,
 ) -> None:
     """File unfiled resources and notes under their nearest topic hub (backing off to the
@@ -126,6 +133,48 @@ def topics_build(dry_run: DryRun = False, vault: VaultOpt = None) -> None:
     )
 
 
+def _list_split_candidates(vault: Path | None) -> None:
+    from keepfold import topics
+
+    _, idx, _ = _topics(vault)
+    rows = topics.split_candidates(idx, topics.tree(idx))
+    typer.echo(f"split candidates (over {topics.SPLIT_N} direct pages): {len(rows)}")
+    for h, n in rows:
+        typer.echo(f"  {h} ({n} pages)")
+
+
+def _write_split_proposal(v, hub: str, prop: dict) -> None:
+    """Write the proposal file and print its clusters."""
+    from keepfold import topics
+
+    topics.write_proposal(v, prop)
+    typer.echo(
+        f"{hub}: k={prop['k']} silhouette {prop['silhouette']:.3f} hash "
+        f"{prop['hash']}" + (f" ({prop['note']})" if prop.get("note") else "")
+    )
+    for k, c in enumerate(prop["clusters"], 1):
+        typer.echo(f"  cluster {k} ({len(c['members'])} pages): {', '.join(c['terms'])}")
+        for s in c["sample_titles"]:
+            typer.echo(f"    - {s}")
+    typer.echo(f"  stay on the parent: {len(prop['stay'])}")
+    typer.echo(f"written {topics.proposal_path(v, hub)}")
+
+
+def _apply_split(v, idx, embed, hub: str, prop: dict) -> None:
+    """Create the proposal's children, named from their title terms and marked provisional."""
+    from keepfold import topics
+
+    res = topics.apply_split(
+        v, idx, embed, hub, prop["hash"], topics.auto_children(prop), provisional=True
+    )
+    for c in res["children"]:
+        typer.echo(f"  {c['id']} ({c['n']} pages): {render.term(c['title'])}")
+    typer.echo(
+        f"created {len(res['children'])} provisional sub-topics; {res['stayed']} pages "
+        "stay on the parent"
+    )
+
+
 @topics_app.command("split")
 @_errors
 def topics_split(
@@ -151,11 +200,7 @@ def topics_split(
     from keepfold import topics
 
     if hub is None:
-        _, idx, _ = _topics(vault)
-        rows = topics.split_candidates(idx, topics.tree(idx))
-        typer.echo(f"split candidates (over {topics.SPLIT_N} direct pages): {len(rows)}")
-        for h, n in rows:
-            typer.echo(f"  {h} ({n} pages)")
+        _list_split_candidates(vault)
         return
     if propose == apply:
         raise VaultError("invalid_argument", "Pass --propose or --apply --auto-names.")
@@ -175,42 +220,27 @@ def topics_split(
             f"deep, under {3 * topics.MIN_CHILD} pages, or no clear clusters.",
         )
     if propose:
-        topics.write_proposal(v, prop)
-        typer.echo(
-            f"{hub}: k={prop['k']} silhouette {prop['silhouette']:.3f} hash "
-            f"{prop['hash']}" + (f" ({prop['note']})" if prop.get("note") else "")
-        )
-        for k, c in enumerate(prop["clusters"], 1):
-            typer.echo(f"  cluster {k} ({len(c['members'])} pages): {', '.join(c['terms'])}")
-            for s in c["sample_titles"]:
-                typer.echo(f"    - {s}")
-        typer.echo(f"  stay on the parent: {len(prop['stay'])}")
-        typer.echo(f"written {topics.proposal_path(v, hub)}")
-        return
-    res = topics.apply_split(
-        v, idx, embed, hub, prop["hash"], topics.auto_children(prop), provisional=True
-    )
-    for c in res["children"]:
-        typer.echo(f"  {c['id']} ({c['n']} pages): {render.term(c['title'])}")
-    typer.echo(
-        f"created {len(res['children'])} provisional sub-topics; {res['stayed']} pages "
-        "stay on the parent"
-    )
+        _write_split_proposal(v, hub, prop)
+    else:
+        _apply_split(v, idx, embed, hub, prop)
+
+
+TopicsEvalMargins = Annotated[str, typer.Option(help="Comma-separated margins to try.")]
+
+TopicsEvalFloor = Annotated[float | None, typer.Option(help="The similarity floor (default 0.80).")]
+
+TopicsEvalSplits = Annotated[
+    bool,
+    typer.Option("--splits", help="Score the hand-made splits against automatic ones instead."),
+]
 
 
 @topics_app.command("eval")
 @_errors
 def topics_eval(
-    margins: Annotated[
-        str, typer.Option(help="Comma-separated margins to try.")
-    ] = "0.01,0.02,0.03",
-    floor: Annotated[
-        float | None, typer.Option(help="The similarity floor (default 0.80).")
-    ] = None,
-    splits: Annotated[
-        bool,
-        typer.Option("--splits", help="Score the hand-made splits against automatic ones instead."),
-    ] = False,
+    margins: TopicsEvalMargins = "0.01,0.02,0.03",
+    floor: TopicsEvalFloor = None,
+    splits: TopicsEvalSplits = False,
     vault: VaultOpt = None,
 ) -> None:
     """Leave-one-out on the pages that have hubs: attached share, precision (the page's hub or

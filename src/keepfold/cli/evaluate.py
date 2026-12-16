@@ -30,52 +30,63 @@ eval_app = typer.Typer(help="Measure ranking on logged usage; bare `keepfold eva
 chat_app = typer.Typer(help="Keepfold's Chat, from the command line.")
 
 
+ChatEvalOut = Annotated[
+    Path | None,
+    typer.Option("--out", help="Also write the full report (answers, served passages) as JSON."),
+]
+
+ChatEvalKeep = Annotated[
+    Path | None,
+    typer.Option("--keep", help="Build the made-up vault in this new folder and leave it there."),
+]
+
+ChatEvalNoModel = Annotated[
+    bool,
+    typer.Option("--no-model", help="Run only the questions Keepfold answers with no model."),
+]
+
+ChatEvalServed = Annotated[
+    bool, typer.Option("--served", help="List the passages each answer was given.")
+]
+
+ChatEvalRuns = Annotated[
+    int,
+    typer.Option(
+        "--runs",
+        min=1,
+        help="Ask each model question this many times; a question passes "
+        "pass^N only if every run passed.",
+    ),
+]
+
+ChatEvalRetrieval = Annotated[
+    bool,
+    typer.Option(
+        "--retrieval",
+        help="Search only: the search model serves each question, a stub "
+        "stands in for the chat model.",
+    ),
+]
+
+ChatEvalReplay = Annotated[
+    Path | None,
+    typer.Option(
+        "--replay",
+        help="Re-score a report saved with --out with today's scorer, with no model and no vault.",
+    ),
+]
+
+
 @chat_app.command("eval")
 def chat_eval_cmd(
-    out: Annotated[
-        Path | None,
-        typer.Option(
-            "--out", help="Also write the full report (answers, served passages) as JSON."
-        ),
-    ] = None,
-    keep: Annotated[
-        Path | None,
-        typer.Option(
-            "--keep", help="Build the made-up vault in this new folder and leave it there."
-        ),
-    ] = None,
-    no_model: Annotated[
-        bool,
-        typer.Option("--no-model", help="Run only the questions Keepfold answers with no model."),
-    ] = False,
-    served: Annotated[
-        bool, typer.Option("--served", help="List the passages each answer was given.")
-    ] = False,
-    runs: Annotated[
-        int,
-        typer.Option(
-            "--runs",
-            min=1,
-            help="Ask each model question this many times; a question passes "
-            "pass^N only if every run passed.",
-        ),
-    ] = 1,
-    retrieval: Annotated[
-        bool,
-        typer.Option(
-            "--retrieval",
-            help="Search only: the search model serves each question, a stub "
-            "stands in for the chat model.",
-        ),
-    ] = False,
-    replay: Annotated[
-        Path | None,
-        typer.Option(
-            "--replay",
-            help="Re-score a report saved with --out with today's scorer, with no "
-            "model and no vault.",
-        ),
-    ] = None,
+    *,
+    out: ChatEvalOut = None,
+    keep: ChatEvalKeep = None,
+    no_model: ChatEvalNoModel = False,
+    served: ChatEvalServed = False,
+    runs: ChatEvalRuns = 1,
+    retrieval: ChatEvalRetrieval = False,
+    replay: ChatEvalReplay = None,
 ) -> None:
     """Chat's offline test: 60 questions on a made-up vault in a temp folder, scored in code.
     Questions that need a model run only when a 2B local model is already loaded; nothing is

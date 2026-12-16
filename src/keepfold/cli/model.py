@@ -188,109 +188,93 @@ def model_remove(
     typer.echo("GPU pack removed" if gone else "no GPU pack installed")
 
 
-@model_app.command("download")
-@_errors
-def model_download(
-    what: Annotated[
-        str | None,
-        typer.Argument(
-            help="nli: instead, the optional model of the disagreement check (about 360 MB, "
-            "450 MB for the business edition)."
-        ),
-    ] = None,
-    vault: VaultOpt = None,
-    voice: Annotated[
-        bool,
-        typer.Option(
-            "--voice",
-            help="Instead: install faster-whisper and download the local speech model "
-            "for voice memos (about 150 MB).",
-        ),
-    ] = False,
-    ann: Annotated[
-        bool,
-        typer.Option(
-            "--ann",
-            help="Instead: install the usearch package (about 2 MB) for the fast "
-            "search index of a very large vault, and build the index.",
-        ),
-    ] = False,
-    gpu: Annotated[
-        bool,
-        typer.Option(
-            "--gpu",
-            help="Instead: the optional GPU pack for NVIDIA cards on Windows and Linux "
-            "(about 1.2 GB from pypi.org; NVIDIA's licence applies to its "
-            "libraries).",
-        ),
-    ] = False,
-    preset: Annotated[
-        str | None,
-        typer.Option(
-            "--preset",
-            help="fast or meaning; default: the one chosen with `keepfold model "
-            "use` (fast until then).",
-        ),
-    ] = None,
-) -> None:
-    """Download the embedding model once, then build the vault's vector cache."""
+def _download_voice_model() -> None:
+    """`model download --voice`: faster-whisper and its local speech model."""
+    from keepfold import semantic, voice_memos
+
+    try:
+        _download_setup()
+        voice_memos.install(typer.echo)
+    except Exception as e:  # noqa: BLE001  (a plain sentence, never a traceback)
+        typer.echo(
+            f"The speech model install stopped ({e}). Try again later or on another network.",
+            err=True,
+        )
+        raise typer.Exit(1) from None
+    typer.echo(f"speech model ready in {semantic.models_dir()}")
+
+
+def _download_ann_index(vault: Path | None) -> None:
+    """`model download --ann`: the usearch package, then the fast index of every large store."""
+    from keepfold import ann_usearch
+
+    try:
+        _download_setup()
+        ann_usearch.install(typer.echo)
+        try:
+            n = ann_usearch.build_all(_vault(vault).root, typer.echo)
+        except VaultError as e:
+            typer.echo(f"no vault indexed: {e}")
+            n = 0
+    except Exception as e:  # noqa: BLE001  (a plain sentence, never a traceback)
+        typer.echo(
+            f"The fast index install stopped ({e}). Try again later or on another network.",
+            err=True,
+        )
+        raise typer.Exit(1) from None
+    typer.echo(f"fast index ready ({n} store{'s' if n != 1 else ''} above the exact limit built)")
+
+
+def _fetch_search_model(p: str, models_dir: Path):
+    """Download preset `p` if it is missing and seal it; returns its embedder."""
     from keepfold import semantic
 
-    if gpu and (what is not None or voice or ann):
-        raise VaultError(
-            "invalid_argument", "--gpu stands alone: run it without a name, --voice or --ann."
-        )
-    if gpu:
-        _download_gpu()
-        return
-    if what is not None:
-        if what != "nli":
-            raise VaultError(
-                "invalid_argument",
-                f"Nothing to download called {what[:40]!r}: "
-                "use `nli`, or no name for the search model.",
-            )
-        _download_nli()
-        return
-    if voice:
-        from keepfold import voice_memos
+    if p == semantic.DEFAULT:
+        (models_dir / doctor_mod.MODEL_READY).unlink(missing_ok=True)  # back once this run finishes
+        typer.echo(f"model {semantic.MODEL}: downloading if missing into {models_dir} ...")
+        semantic.prefetch(p)  # the pinned revision first
+        embed = (
+            semantic.load_embedder(download=True)
+            if semantic.chosen() == p
+            else semantic.embedder_for(p, download=True)
+        )  # --preset fast, meaning chosen
+        semantic.seal(p)
+        return embed
+    s = semantic.PRESETS[p]
+    typer.echo(
+        f"model {s['model']} ({p}, {s['size']}): licence {s['licence']} "
+        f"({s['licence_url']})"
+        + (f"; use under {s['policy']} ({s['policy_url']})" if s.get("policy") else "")
+    )
+    (models_dir / semantic.marker(p)).unlink(missing_ok=True)
+    typer.echo(f"downloading if missing into {models_dir} ...")
+    semantic.prefetch(p)
+    embed = semantic.embedder_for(p, download=True)
+    semantic.seal(p)
+    return embed
 
-        try:
-            _download_setup()
-            voice_memos.install(typer.echo)
-        except Exception as e:  # noqa: BLE001  (a plain sentence, never a traceback)
-            typer.echo(
-                f"The speech model install stopped ({e}). Try again later or on another network.",
-                err=True,
-            )
-            raise typer.Exit(1) from None
-        typer.echo(f"speech model ready in {semantic.models_dir()}")
-        return
 
-    if ann:
-        from keepfold import ann_usearch
+def _stop_download(e: Exception, seen: list[str], p: str) -> None:
+    """Say why the download stopped in one plain sentence and exit 1."""
+    from keepfold import semantic
 
-        try:
-            _download_setup()
-            ann_usearch.install(typer.echo)
-            try:
-                n = ann_usearch.build_all(_vault(vault).root, typer.echo)
-            except VaultError as e:
-                typer.echo(f"no vault indexed: {e}")
-                n = 0
-        except Exception as e:  # noqa: BLE001  (a plain sentence, never a traceback)
-            typer.echo(
-                f"The fast index install stopped ({e}). Try again later or on another network.",
-                err=True,
-            )
-            raise typer.Exit(1) from None
-        typer.echo(
-            f"fast index ready ({n} store{'s' if n != 1 else ''} above the exact limit built)"
-        )
-        return
+    sentence = _download_error(
+        e, seen, size="about 150 MB" if p == semantic.DEFAULT else semantic.PRESETS[p]["size"]
+    )
+    try:
+        log = _log_download_error(e, seen)
+        sentence += f" Details are in the log: {log}"
+    except OSError:  # a full disk may refuse the log too
+        pass
+    typer.echo(sentence, err=True)
+    raise typer.Exit(1) from None
+
+
+def _download_search_model(vault: Path | None, preset: str | None) -> None:
+    """`model download`: fetch the search model, then build the vault's vector cache with it."""
+    from keepfold import semantic
 
     p = _preset(preset or semantic.chosen())
-    d = semantic.models_dir()
     seen: list[str] = []
     try:
         from loguru import logger  # fastembed's logger, where its download errors go
@@ -300,43 +284,13 @@ def model_download(
         logger = sink = None
     try:
         _download_setup()
-        if p == semantic.DEFAULT:
-            (d / doctor_mod.MODEL_READY).unlink(missing_ok=True)  # back once this run finishes
-            typer.echo(f"model {semantic.MODEL}: downloading if missing into {d} ...")
-            semantic.prefetch(p)  # the pinned revision first (G11)
-            embed = (
-                semantic.load_embedder(download=True)
-                if semantic.chosen() == p
-                else semantic.embedder_for(p, download=True)
-            )  # --preset fast, meaning chosen
-            semantic.seal(p)
-        else:
-            s = semantic.PRESETS[p]
-            typer.echo(
-                f"model {s['model']} ({p}, {s['size']}): licence {s['licence']} "
-                f"({s['licence_url']})"
-                + (f"; use under {s['policy']} ({s['policy_url']})" if s.get("policy") else "")
-            )
-            (d / semantic.marker(p)).unlink(missing_ok=True)
-            typer.echo(f"downloading if missing into {d} ...")
-            semantic.prefetch(p)
-            embed = semantic.embedder_for(p, download=True)
-            semantic.seal(p)
+        embed = _fetch_search_model(p, semantic.models_dir())
     except Exception as e:  # noqa: BLE001  (a plain sentence, never a traceback)
-        sentence = _download_error(
-            e, seen, size="about 150 MB" if p == semantic.DEFAULT else semantic.PRESETS[p]["size"]
-        )
-        try:
-            log = _log_download_error(e, seen)
-            sentence += f" Details are in the log: {log}"
-        except OSError:  # a full disk may refuse the log too
-            pass
-        typer.echo(sentence, err=True)
-        raise typer.Exit(1) from None
+        _stop_download(e, seen, p)
     finally:
         if sink is not None:
             logger.remove(sink)
-    typer.echo(f"model ready: {_dir_mb(d):.0f} MB in {d}")
+    typer.echo(f"model ready: {_dir_mb(semantic.models_dir()):.0f} MB in {semantic.models_dir()}")
     try:
         v = _vault(vault)
     except VaultError as e:
@@ -351,6 +305,86 @@ def model_download(
             f"search keeps using {semantic.active(v.root)}; run `keepfold model use {p}` "
             "to switch to it"
         )
+
+
+ModelDownloadWhat = Annotated[
+    str | None,
+    typer.Argument(
+        help="nli: instead, the optional model of the disagreement check (about 360 MB, "
+        "450 MB for the business edition)."
+    ),
+]
+
+ModelDownloadVoice = Annotated[
+    bool,
+    typer.Option(
+        "--voice",
+        help="Instead: install faster-whisper and download the local speech model "
+        "for voice memos (about 150 MB).",
+    ),
+]
+
+ModelDownloadAnn = Annotated[
+    bool,
+    typer.Option(
+        "--ann",
+        help="Instead: install the usearch package (about 2 MB) for the fast "
+        "search index of a very large vault, and build the index.",
+    ),
+]
+
+ModelDownloadGpu = Annotated[
+    bool,
+    typer.Option(
+        "--gpu",
+        help="Instead: the optional GPU pack for NVIDIA cards on Windows and Linux "
+        "(about 1.2 GB from pypi.org; NVIDIA's licence applies to its "
+        "libraries).",
+    ),
+]
+
+ModelDownloadPreset = Annotated[
+    str | None,
+    typer.Option(
+        "--preset",
+        help="fast or meaning; default: the one chosen with `keepfold model "
+        "use` (fast until then).",
+    ),
+]
+
+
+@model_app.command("download")
+@_errors
+def model_download(
+    what: ModelDownloadWhat = None,
+    vault: VaultOpt = None,
+    *,
+    voice: ModelDownloadVoice = False,
+    ann: ModelDownloadAnn = False,
+    gpu: ModelDownloadGpu = False,
+    preset: ModelDownloadPreset = None,
+) -> None:
+    """Download the embedding model once, then build the vault's vector cache."""
+    if gpu and (what is not None or voice or ann):
+        raise VaultError(
+            "invalid_argument", "--gpu stands alone: run it without a name, --voice or --ann."
+        )
+    if gpu:
+        _download_gpu()
+    elif what is not None:
+        if what != "nli":
+            raise VaultError(
+                "invalid_argument",
+                f"Nothing to download called {what[:40]!r}: "
+                "use `nli`, or no name for the search model.",
+            )
+        _download_nli()
+    elif voice:
+        _download_voice_model()
+    elif ann:
+        _download_ann_index(vault)
+    else:
+        _download_search_model(vault, preset)
 
 
 def _preset(name: str) -> str:
@@ -522,24 +556,12 @@ def model_use(
         )
 
 
-@model_app.command("prune")
-@_errors
-def model_prune(
-    yes: Annotated[
-        bool, typer.Option("--yes", help="Delete them; without it, only say what would go.")
-    ] = False,
-    vault: VaultOpt = None,
-) -> None:
-    """Delete the indexes and the downloaded files of the search models not chosen (never the
-    one search uses now)."""
+def _prune_candidates(v: Vault | None) -> tuple[list[Path], list[Path]]:
+    """(model folders, store files) of the search models that are neither chosen nor in use."""
     from keepfold import semantic
     from keepfold.browse import items
     from keepfold.browse import vectors as browse_vectors
 
-    try:
-        v = _vault(vault, upgrade=False)
-    except VaultError:
-        v = None
     keep = {semantic.chosen(), semantic.active(v.root if v else None)}
     # the English reranker removed in 0.9.0 (no gain by benchmark): its old download goes too
     old = semantic.models_dir() / semantic._folder("Xenova/ms-marco-MiniLM-L-6-v2")
@@ -553,6 +575,24 @@ def model_prune(
             stores += [
                 f for s in ("", "-wal", "-shm") if v and (f := v.root / f"{db}{s}").is_file()
             ]
+    return models, stores
+
+
+@model_app.command("prune")
+@_errors
+def model_prune(
+    yes: Annotated[
+        bool, typer.Option("--yes", help="Delete them; without it, only say what would go.")
+    ] = False,
+    vault: VaultOpt = None,
+) -> None:
+    """Delete the indexes and the downloaded files of the search models not chosen (never the
+    one search uses now)."""
+    try:
+        v = _vault(vault, upgrade=False)
+    except VaultError:
+        v = None
+    models, stores = _prune_candidates(v)
     if not models and not stores:
         typer.echo("nothing to prune")
         return

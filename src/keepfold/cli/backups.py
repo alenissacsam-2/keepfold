@@ -79,7 +79,7 @@ def backup_cmd(
         backup(to, no_private, with_chats, vault)
 
 
-def _backup_secret(stdin: bool) -> tuple[str | None, str | None]:
+def backup_secret(stdin: bool) -> tuple[str | None, str | None]:
     """(passphrase, written recovery key) from a no-echo prompt or one stdin line: a line that is
     a recovery key (AGE-SECRET-KEY-1...) is taken as one."""
     from keepfold import backupkeys
@@ -137,6 +137,91 @@ def _parse_recovery_key(line: str):
         ) from None
 
 
+def _read_recovery_key_line(source: str | None) -> str:
+    """The key line from standard input (`-`, or a pipe) or the hidden prompt, never from an
+    argument: a shell keeps its arguments in its history."""
+    import getpass
+
+    if source not in (None, "-"):
+        raise VaultError(
+            "invalid_argument",
+            "Never type the recovery key as an argument: your "
+            "shell would keep it. Run `keepfold backup import-key` with nothing "
+            "after it and type the key at the hidden prompt, or pipe it in with `-`.",
+        )
+    if source == "-" or not _stdin_is_tty():
+        return sys.stdin.readline()
+    return getpass.getpass("Recovery key (AGE-SECRET-KEY-1...): ")
+
+
+def _prove_key_opens(check: Path, ident) -> None:
+    """Raise unless `ident` opens the encrypted backup `check`."""
+    from keepfold import seal
+
+    try:
+        with open(check, "rb") as f:
+            head = f.read(len(seal.INTRO))
+    except OSError as e:
+        raise VaultError("invalid_argument", f"{check} cannot be read: {e.strerror}.") from None
+    if head != seal.INTRO:
+        raise VaultError(
+            "invalid_argument",
+            f"{check.name} is not encrypted, so it cannot "
+            "prove the key. Give an encrypted backup (.zip.age).",
+        )
+    with seal.SealedReader(check, [ident]):  # the header MAC: only this key opens it
+        pass
+
+
+def _store_recovery_key(ident) -> bool:
+    """Keep the key in the credential store and its public half in the config; True when this
+    computer already had the key."""
+    from keepfold import backupkeys, credstore
+
+    secret, pub = ident.secret_string(), str(ident.recipient())
+    stored = credstore.get(backupkeys.CRED_NAME)
+    if stored is not None and stored != secret.encode("ascii"):
+        raise VaultError(
+            "backup_key_exists",
+            "A different recovery key is already on this "
+            "computer. Keepfold never replaces it: backups sealed to it could no "
+            "longer be opened.",
+        )
+    if stored is None:
+        credstore.put(backupkeys.CRED_NAME, secret.encode("ascii"))
+    taint.write_config(lambda cfg: {"backup": {**(cfg.get("backup") or {}), "recovery": pub}})
+    return stored is not None
+
+
+def _restore_identity_file(check: Path | None, vault: Path | None) -> str:
+    """Put back recovery-identity.age from the header of the backup given with --check. When
+    there is none to copy it from, the sentence that says what to do instead (else "")."""
+    from keepfold import backupkeys
+
+    root = _tomb_vault(vault)
+    where = backup_mod.base(root.root if root else None)
+    if (where / backupkeys.IDENTITY_FILE).exists():
+        return ""
+    sealed = None
+    if check is not None:  # a portable backup carries the passphrase-sealed copy in its header
+        sealed = next(
+            (
+                st.body[32:]
+                for st in backup_mod._stanzas(check)
+                if st.type == backupkeys.IDENTITY and len(st.body) > 32
+            ),
+            None,
+        )
+    if not sealed:
+        return (
+            f" Backups here also need recovery-identity.age: copy it from your old backup "
+            f"folder into {where}, or give --check with one of your old backups."
+        )
+    where.mkdir(parents=True, exist_ok=True)
+    atomic.replace(where / backupkeys.IDENTITY_FILE, sealed)
+    return ""
+
+
 @backup_app.command("import-key")
 @_errors
 def backup_import_key(
@@ -160,76 +245,15 @@ def backup_import_key(
 ) -> None:
     """On a new computer, store the written recovery key so backups made here are encrypted and
     this computer opens the old ones. Type the key at the hidden prompt, or pipe it in (`-`)."""
-    import getpass
-
-    from keepfold import atomic, backupkeys, credstore, seal
-
-    if source not in (None, "-"):
-        raise VaultError(
-            "invalid_argument",
-            "Never type the recovery key as an argument: your "
-            "shell would keep it. Run `keepfold backup import-key` with nothing "
-            "after it and type the key at the hidden prompt, or pipe it in with `-`.",
-        )
-    if source == "-" or not _stdin_is_tty():
-        line = sys.stdin.readline()
-    else:
-        line = getpass.getpass("Recovery key (AGE-SECRET-KEY-1...): ")
-    ident = _parse_recovery_key(line)
+    ident = _parse_recovery_key(_read_recovery_key_line(source))
     if check is not None:
-        try:
-            with open(check, "rb") as f:
-                head = f.read(len(seal.INTRO))
-        except OSError as e:
-            raise VaultError("invalid_argument", f"{check} cannot be read: {e.strerror}.") from None
-        if head != seal.INTRO:
-            raise VaultError(
-                "invalid_argument",
-                f"{check.name} is not encrypted, so it cannot "
-                "prove the key. Give an encrypted backup (.zip.age).",
-            )
-        with seal.SealedReader(check, [ident]):  # the header MAC: only this key opens it
-            pass
-    secret, pub = ident.secret_string(), str(ident.recipient())
-    stored = credstore.get(backupkeys.CRED_NAME)
-    if stored is not None and stored != secret.encode("ascii"):
-        raise VaultError(
-            "backup_key_exists",
-            "A different recovery key is already on this "
-            "computer. Keepfold never replaces it: backups sealed to it could no "
-            "longer be opened.",
-        )
-    if stored is None:
-        credstore.put(backupkeys.CRED_NAME, secret.encode("ascii"))
-    taint.write_config(lambda cfg: {"backup": {**(cfg.get("backup") or {}), "recovery": pub}})
-    root = _tomb_vault(vault)
-    where = backup_mod.base(root.root if root else None)
-    note = ""
-    if not (where / backupkeys.IDENTITY_FILE).exists():
-        sealed = (
-            next(
-                (
-                    st.body[32:]
-                    for st in backup_mod._stanzas(check)
-                    if st.type == backupkeys.IDENTITY and len(st.body) > 32
-                ),
-                None,
-            )
-            if check is not None
-            else None
-        )
-        if sealed:  # a portable backup carries the passphrase-sealed copy of the key in its header
-            where.mkdir(parents=True, exist_ok=True)
-            atomic.replace(where / backupkeys.IDENTITY_FILE, sealed)
-        else:
-            note = (
-                f" Backups here also need recovery-identity.age: copy it from your old backup "
-                f"folder into {where}, or give --check with one of your old backups."
-            )
+        _prove_key_opens(check, ident)
+    already = _store_recovery_key(ident)
+    note = _restore_identity_file(check, vault)
     typer.echo(
         (
             "This computer already had that recovery key. "
-            if stored
+            if already
             else "Recovery key stored on this computer. "
         )
         + "Backups made here are encrypted from now on."
@@ -254,6 +278,74 @@ def backup_check(passphrase_stdin: PassStdin = False, vault: VaultOpt = None) ->
     typer.echo("The passphrase opens your recovery key.")
 
 
+def stdin_secret(passphrase_stdin: bool) -> tuple[str | None, str | None]:
+    """The passphrase or recovery key read from standard input, or none when it is not asked."""
+    return backup_secret(True) if passphrase_stdin else (None, None)
+
+
+def run_with_secret(action, secret: tuple[str | None, str | None], *, may_ask: bool):
+    """Run `action(passphrase, recovery_key)`. A sealed backup that the given secret does not
+    open gets one more try with a secret typed at the prompt, unless `may_ask` is False."""
+    try:
+        return action(*secret)
+    except VaultError as e:
+        if not may_ask or e.code not in ("sealed_no_key", "sealed_wrong_key"):
+            raise
+        typer.echo(
+            "This backup is encrypted. Type its passphrase, or your written recovery key.", err=True
+        )
+        return action(*backup_secret(False))
+
+
+def _verify_newest(root: Path, latest: str | None, passphrase_stdin: bool) -> tuple[Path, dict]:
+    """Restore the newest backup (of the kind `latest`) into a temp folder and compare it with
+    the vault; exit 2 when there is no backup or it cannot be opened."""
+    found = backup_mod.zips(backup_mod.folder(root), latest)
+    if not found:
+        typer.echo(
+            f"No {latest + ' ' if latest else ''}backup of this vault to test. "
+            "Make one with `keepfold backup`.",
+            err=True,
+        )
+        raise typer.Exit(2)
+    secret = stdin_secret(passphrase_stdin)
+    try:
+        res = run_with_secret(
+            lambda pw, rk: backup_mod.verify(root, found[-1], passphrase=pw, recovery_key=rk),
+            secret,
+            may_ask=not passphrase_stdin,
+        )
+    except VaultError as e:
+        typer.echo(f"error ({e.code}): the backup {found[-1].name} cannot be tested: {e}", err=True)
+        raise typer.Exit(2) from None
+    return found[-1], res
+
+
+def _print_verify(res: dict) -> bool:
+    """Say what the comparison found; True when the backup matches the vault."""
+    day = datetime.fromtimestamp(res["when"]).strftime("%Y-%m-%d %H:%M")
+    bad = [f"{k}: {r}" for k in ("missing", "changed") for r in res[k]]
+    backup_mod.record_verified(not bad)
+    if line := backup_mod.newer_line(res):
+        typer.echo(line)
+    if res["extra"]:  # a file is in the zip only because it was in the vault when it was made
+        typer.echo(
+            f"{len(res['extra'])} file(s) deleted from the vault since the backup "
+            "(expected): " + ", ".join(res["extra"][:5]) + (" ..." if len(res["extra"]) > 5 else "")
+        )
+    if not bad:
+        typer.echo(f"Backup of {day} restores: {res['pages']} pages, {res['events']} events match.")
+        return True
+    typer.echo(
+        f"Backup of {day} does NOT match the vault ({len(bad)} difference{'s' * (len(bad) != 1)}):"
+    )
+    for line in bad[:20]:
+        typer.echo(f"  {line}")
+    if len(bad) > 20:
+        typer.echo(f"  and {len(bad) - 20} more")
+    return False
+
+
 @backup_app.command("verify")
 @_errors
 def backup_verify(
@@ -272,54 +364,9 @@ def backup_verify(
     """Restore the newest backup into a temp folder and compare it with the vault: pages, events
     and a hash of each file. Exit 0 when it matches, 1 when it differs, 2 when there is no backup
     or it cannot be opened. Edits made after the backup are reported apart, not as failures."""
-    root = _vault(vault).root
-    found = backup_mod.zips(backup_mod.folder(root), latest)
-    if not found:
-        typer.echo(
-            f"No {latest + ' ' if latest else ''}backup of this vault to test. "
-            "Make one with `keepfold backup`.",
-            err=True,
-        )
-        raise typer.Exit(2)
-    pw = rk = None
-    if passphrase_stdin:
-        pw, rk = _backup_secret(True)
-    try:
-        try:
-            res = backup_mod.verify(root, found[-1], passphrase=pw, recovery_key=rk)
-        except VaultError as e:
-            if passphrase_stdin or e.code not in ("sealed_no_key", "sealed_wrong_key"):
-                raise
-            typer.echo(
-                "This backup is encrypted. Type its passphrase, or your written recovery key.",
-                err=True,
-            )
-            pw, rk = _backup_secret(False)
-            res = backup_mod.verify(root, found[-1], passphrase=pw, recovery_key=rk)
-    except VaultError as e:
-        typer.echo(f"error ({e.code}): the backup {found[-1].name} cannot be tested: {e}", err=True)
-        raise typer.Exit(2) from None
-    day = datetime.fromtimestamp(res["when"]).strftime("%Y-%m-%d %H:%M")
-    bad = [f"{k}: {r}" for k in ("missing", "changed") for r in res[k]]
-    backup_mod.record_verified(not bad)
-    if line := backup_mod.newer_line(res):
-        typer.echo(line)
-    if res["extra"]:  # a file is in the zip only because it was in the vault when it was made
-        typer.echo(
-            f"{len(res['extra'])} file(s) deleted from the vault since the backup "
-            "(expected): " + ", ".join(res["extra"][:5]) + (" ..." if len(res["extra"]) > 5 else "")
-        )
-    if not bad:
-        typer.echo(f"Backup of {day} restores: {res['pages']} pages, {res['events']} events match.")
-        return
-    typer.echo(
-        f"Backup of {day} does NOT match the vault ({len(bad)} difference{'s' * (len(bad) != 1)}):"
-    )
-    for line in bad[:20]:
-        typer.echo(f"  {line}")
-    if len(bad) > 20:
-        typer.echo(f"  and {len(bad) - 20} more")
-    raise typer.Exit(1)
+    _, res = _verify_newest(_vault(vault).root, latest, passphrase_stdin)
+    if not _print_verify(res):
+        raise typer.Exit(1)
 
 
 @backup_app.command("rekey")

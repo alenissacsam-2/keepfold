@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import webbrowser
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, NamedTuple
 
 import typer
 
@@ -164,6 +164,66 @@ def void(
     typer.echo(f"voided {event_id}")
 
 
+class _Restamp(NamedTuple):
+    """What a replay found: concepts per state, how many changed, and (dry run) the changes
+    grouped by kind."""
+
+    counts: dict[str, int]
+    changed: int
+    groups: dict[str, list[str]]
+
+
+def _restamp_concepts(v: Vault, states: dict, *, dry_run: bool) -> _Restamp:
+    """Compare every concept's stamped status and next-due day with its folded state; write the
+    differences, or with `dry_run` only describe them."""
+    counts = dict.fromkeys(levels.STATES, 0)
+    changed = 0
+    groups: dict[str, list[str]] = {}
+    for note in v.iter_notes("concept"):
+        st = states.get(note.id)
+        status, nxt = (st.state, st.next_due) if st else ("not_started", None)
+        counts[status] += 1
+        old_next = note.fields.get("keepfold_next")
+        old_next = None if old_next is None else str(old_next)  # YAML may parse a bare date
+        old = note.fields.get("keepfold_status")
+        if (old, old_next) == (status, nxt):
+            continue
+        changed += 1
+        if not dry_run:
+            v.set_tool_props("concept", note.id, status, nxt)
+            continue
+        key = f"{old or 'unstamped'} → {status}" if old != status else "next due moved"
+        groups.setdefault(key, []).append(
+            f"{note.id}  {old or 'unstamped'} → {status}  (next {old_next} → {nxt})  {_why(st)}"
+        )
+    return _Restamp(counts, changed, groups)
+
+
+def _print_replay_diff(v: Vault, found: _Restamp, *, all_: bool) -> None:
+    """A dry run's diff: the groups, each capped at 25 lines unless `all_`, then calibration."""
+    for key, lines in sorted(found.groups.items(), key=lambda kv: -len(kv[1])):
+        typer.echo(f"{key}: {len(lines)}")
+    typer.echo(f"unchanged: {sum(found.counts.values()) - found.changed}")
+    for key, lines in found.groups.items():
+        typer.echo(f"\n{key}")
+        shown = lines if all_ else lines[:25]
+        for line in shown:
+            typer.echo(line)
+        if len(shown) < len(lines):
+            typer.echo(f"+{len(lines) - len(shown)} more")
+    typer.echo(
+        "\ncalibration: state going into a graded day, and how often that day's first item passed"
+    )
+    for s, (n, ok) in levels.calibration(
+        EventLog(v).iter_events(), levels.problem_concepts(v)
+    ).items():
+        typer.echo(
+            f"{levels.LABEL[s]}: {n} concept-day{'s' * (n != 1)}"
+            + (f", {ok / n:.0%} passed" if n else "")
+        )
+    typer.echo("")
+
+
 @app.command()
 @_errors
 def replay(
@@ -183,49 +243,9 @@ def replay(
         for line in _sync_lines(catalog_sync(v, if_changed=True)):
             typer.echo(line)
     states, _ = planner.current_states(v, local_day(datetime.now(UTC)))
-    counts = dict.fromkeys(levels.STATES, 0)
-    changed = 0
-    groups: dict[str, list[str]] = {}
-    for note in v.iter_notes("concept"):
-        st = states.get(note.id)
-        status, nxt = (st.state, st.next_due) if st else ("not_started", None)
-        counts[status] += 1
-        old_next = note.fields.get("keepfold_next")
-        old_next = None if old_next is None else str(old_next)  # YAML may parse a bare date
-        old = note.fields.get("keepfold_status")
-        if (old, old_next) != (status, nxt):
-            changed += 1
-            if dry_run:
-                key = f"{old or 'unstamped'} → {status}" if old != status else "next due moved"
-                groups.setdefault(key, []).append(
-                    f"{note.id}  {old or 'unstamped'} → {status}  (next {old_next} → {nxt})"
-                    f"  {_why(st)}"
-                )
-            else:
-                v.set_tool_props("concept", note.id, status, nxt)
+    found = _restamp_concepts(v, states, dry_run=dry_run)
     if dry_run:
-        for key, lines in sorted(groups.items(), key=lambda kv: -len(kv[1])):
-            typer.echo(f"{key}: {len(lines)}")
-        typer.echo(f"unchanged: {sum(counts.values()) - changed}")
-        for key, lines in groups.items():
-            typer.echo(f"\n{key}")
-            shown = lines if all_ else lines[:25]
-            for line in shown:
-                typer.echo(line)
-            if len(shown) < len(lines):
-                typer.echo(f"+{len(lines) - len(shown)} more")
-        typer.echo(
-            "\ncalibration: state going into a graded day, and how often that day's"
-            " first item passed"
-        )
-        for s, (n, ok) in levels.calibration(
-            EventLog(v).iter_events(), levels.problem_concepts(v)
-        ).items():
-            typer.echo(
-                f"{levels.LABEL[s]}: {n} concept-day{'s' * (n != 1)}"
-                + (f", {ok / n:.0%} passed" if n else "")
-            )
-        typer.echo("")
+        _print_replay_diff(v, found, all_=all_)
     for s in levels.STATES:
-        typer.echo(f"{levels.GLYPH[s]} {levels.LABEL[s]}: {counts[s]}")
-    typer.echo(f"{changed} note(s) {'would change' if dry_run else 'updated'}")
+        typer.echo(f"{levels.GLYPH[s]} {levels.LABEL[s]}: {found.counts[s]}")
+    typer.echo(f"{found.changed} note(s) {'would change' if dry_run else 'updated'}")

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Annotated
 
@@ -103,9 +104,25 @@ def install_folder(p: Path) -> Path | None:
     return next((d for d in (p, *p.parents) if (d / INSTALL_MARKER).is_file()), None)
 
 
-def _init(root: Path, default: bool = False) -> tuple[list[str], list[str], list[str]]:
-    """The work of `keepfold init`: (created, skipped, warnings). The ~/.keepfold pointer moves
-    only when it names no vault yet or `default` is set (every chat's hook and server read it)."""
+@dataclass
+class _InitLog:
+    """What `_init` did, left alone and warned about: the three lists it returns."""
+
+    did: list[str] = field(default_factory=list)
+    skipped: list[str] = field(default_factory=list)
+    warned: list[str] = field(default_factory=list)
+
+    def write_if_missing(self, vault: Vault, rel: str, text: str) -> None:
+        """Write `rel` into the vault unless it exists; either way say which."""
+        if (vault.root / rel).exists():
+            self.skipped.append(rel)
+        else:
+            vault.write_text(vault.root / rel, text)
+            self.did.append(rel)
+
+
+def _check_root(root: Path) -> None:
+    """Raise when `root` is a file, or inside the folder Keepfold is installed in."""
     if root.exists() and not root.is_dir():
         raise VaultError("invalid_argument", f"{root} is a file; pick a folder.")
     if inst := install_folder(root):
@@ -115,32 +132,13 @@ def _init(root: Path, default: bool = False) -> tuple[list[str], list[str], list
             f"in ({inst}); uninstalling Keepfold empties that folder. Pick another "
             "folder for your notes.",
         )
-    created = not root.exists() or not any(root.iterdir())  # else an adopted folder: "pre-1.0"
-    root.mkdir(parents=True, exist_ok=True)
-    vault = Vault(root)
-    did, skipped, warned = [], [], []
-    # D6 fix 4: a new vault opens for its owner only; an existing one changes only through
-    # `keepfold doctor --fix-permissions`
-    if created and (why := doctor_mod.lock_down(root)):
-        warned.append(why)
-    for name in SECTIONS:
-        (skipped if (root / name).is_dir() else did).append(f"{name}/")
-        (root / name).mkdir(exist_ok=True)
-    for rel, text in (
-        (".keepfold/config.yaml", "schema: 1\n"),
-        (".gitignore", GITIGNORE),
-        (".gitattributes", "* text=auto eol=lf\n"),
-    ):  # keep LF despite core.autocrlf
-        if (root / rel).exists():
-            skipped.append(rel)
-        else:
-            vault.write_text(root / rel, text)
-            did.append(rel)
-    git_on, private_kept = session_mod.git_choice()
-    ignore = root / ".gitignore"
+
+
+def _add_ignore_lines(vault: Vault, private_kept: bool, log: _InitLog) -> None:
+    """Older vaults: append the .gitignore lines that are missing; the private line only while
+    private browsing stays out of git (the default)."""
+    ignore = vault.root / ".gitignore"
     old = ignore.read_text(encoding="utf-8")
-    # older vaults: append if missing; the private line only while private browsing stays out
-    # of git (the default)
     for line in (
         FORMAT_KEEP,
         WORKSPACE_IGNORE,
@@ -151,28 +149,20 @@ def _init(root: Path, default: bool = False) -> tuple[list[str], list[str], list
         if line not in old.splitlines():
             old += ("" if old.endswith("\n") or not old else "\n") + line + "\n"
             vault.write_text(ignore, old)
-            did.append(".gitignore line")
+            log.did.append(".gitignore line")
     if private_kept:
         from keepfold.browse.forget import drop_private_ignore
 
         if drop_private_ignore(vault):
-            did.append(".gitignore: browse/private/ kept in git (your choice)")
-    _obsidian(vault, did, skipped)
-    for rel, text in ME_PAGES.items():
-        if (root / rel).exists():
-            skipped.append(rel)
-        else:
-            vault.write_text(root / rel, text)
-            did.append(rel)
-    if vault_format.AUTO_STAMP and vault_format.write_stamp(vault, created=created):
-        did.append(vault_format.STAMP)
-    if not git_on:  # the owner's choice; an existing .git is left as it is
-        skipped.append("git (off in settings)")
-        return _init_pointer(root, default, did, skipped, warned)
+            log.did.append(".gitignore: browse/private/ kept in git (your choice)")
+
+
+def _git_init(root: Path, log: _InitLog) -> None:
+    """`git init` unless the folder has a repo; a missing git is a warning, not an error."""
     if (root / ".git").exists():
-        skipped.append("git init")
+        log.skipped.append("git init")
     elif session_mod.git_exe() is None:
-        warned.append(
+        log.warned.append(
             "git not found: no vault history or push block yet; install git, then "
             "rerun `keepfold init` or `keepfold setup`"
         )
@@ -180,36 +170,69 @@ def _init(root: Path, default: bool = False) -> tuple[list[str], list[str], list
         r = _git(root, "init", "-q")
         if r.returncode:
             raise VaultError("invalid_argument", f"git init failed: {r.stderr.strip()}")
-        did.append("git init")
+        log.did.append("git init")
+
+
+def _git_defaults(root: Path, vault: Vault, log: _InitLog) -> None:
+    """The pre-push block, a commit identity, fsync and a first commit of the starter pages."""
     hook = root / ".git" / "hooks" / "pre-push"
     if hook.exists():
-        skipped.append("pre-push hook")
+        log.skipped.append("pre-push hook")
     elif (root / ".git").is_dir():
         vault.write_text(hook, PRE_PUSH)
         os.chmod(hook, 0o755)
-        did.append("pre-push hook")
+        log.did.append("pre-push hook")
+    if not ((root / ".git").is_dir() and session_mod.git_exe()):
+        return
     # without an identity every session commit fails silently and `keepfold undo` does nothing
-    if (
-        (root / ".git").is_dir()
-        and session_mod.git_exe()
-        and not _git(root, "config", "user.email").stdout.strip()
-    ):
+    if not _git(root, "config", "user.email").stdout.strip():
         _git(root, "config", "user.name", "Keepfold")
         _git(root, "config", "user.email", "keepfold@localhost")
-        did.append("git identity Keepfold <keepfold@localhost> (this vault only)")
-    # D7 §1.3: git syncs its objects and refs, so a power cut cannot leave a broken history
-    if (
-        (root / ".git").is_dir()
-        and session_mod.git_exe()
-        and not _git(root, "config", "core.fsync").stdout.strip()
-    ):
+        log.did.append("git identity Keepfold <keepfold@localhost> (this vault only)")
+    # git syncs its objects and refs, so a power cut cannot leave a broken history
+    if not _git(root, "config", "core.fsync").stdout.strip():
         _git(root, "config", "core.fsync", "committed")
-        did.append("git core.fsync committed")
-    if (root / ".git").is_dir() and session_mod.git_exe() and vault.writes:
+        log.did.append("git core.fsync committed")
+    if vault.writes:
         # the starter pages get a first version, so `keepfold undo` has one to go back to
         if session_mod._commit(vault, "keepfold: init", vault.wrote_since(0)):
-            did.append("git commit keepfold: init")
-    return _init_pointer(root, default, did, skipped, warned)
+            log.did.append("git commit keepfold: init")
+
+
+def _init(root: Path, default: bool = False) -> tuple[list[str], list[str], list[str]]:
+    """The work of `keepfold init`: (created, skipped, warnings). The ~/.keepfold pointer moves
+    only when it names no vault yet or `default` is set (every chat's hook and server read it)."""
+    _check_root(root)
+    created = not root.exists() or not any(root.iterdir())  # else an adopted folder: "pre-1.0"
+    root.mkdir(parents=True, exist_ok=True)
+    vault = Vault(root)
+    log = _InitLog()
+    # a new vault opens for its owner only; an existing one changes only through
+    # `keepfold doctor --fix-permissions`
+    if created and (why := doctor_mod.lock_down(root)):
+        log.warned.append(why)
+    for name in SECTIONS:
+        (log.skipped if (root / name).is_dir() else log.did).append(f"{name}/")
+        (root / name).mkdir(exist_ok=True)
+    for rel, text in (
+        (".keepfold/config.yaml", "schema: 1\n"),
+        (".gitignore", GITIGNORE),
+        (".gitattributes", "* text=auto eol=lf\n"),  # keep LF despite core.autocrlf
+    ):
+        log.write_if_missing(vault, rel, text)
+    git_on, private_kept = session_mod.git_choice()
+    _add_ignore_lines(vault, private_kept, log)
+    _obsidian(vault, log.did, log.skipped)
+    for rel, text in ME_PAGES.items():
+        log.write_if_missing(vault, rel, text)
+    if vault_format.AUTO_STAMP and vault_format.write_stamp(vault, created=created):
+        log.did.append(vault_format.STAMP)
+    if git_on:
+        _git_init(root, log)
+        _git_defaults(root, vault, log)
+    else:  # the owner's choice; an existing .git is left as it is
+        log.skipped.append("git (off in settings)")
+    return _init_pointer(root, default, log.did, log.skipped, log.warned)
 
 
 def _init_pointer(

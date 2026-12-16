@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import subprocess
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated
 
@@ -57,54 +58,31 @@ def _default_vault() -> Path:
     return taint._vault_root() or Path.home() / "Keepfold"
 
 
-@app.command()
-@_errors
-def setup(
-    vault: Annotated[
-        Path | None,
-        typer.Option("--vault", help="Vault folder; asked when missing (default ~/Keepfold)."),
-    ] = None,
-    yes: Annotated[
-        bool, typer.Option("--yes", "-y", help="Take every default; ask nothing.")
-    ] = False,
-    no_model: Annotated[bool, typer.Option("--no-model", help="Skip the model download.")] = False,
-    no_desktop: Annotated[
-        bool, typer.Option("--no-desktop", help="Leave the Claude desktop config alone.")
-    ] = False,
-    no_code: Annotated[
-        bool, typer.Option("--no-code", help="Skip the Claude Code plugin.")
-    ] = False,
-    sample: Annotated[
-        bool | None,
-        typer.Option(
-            "--sample/--no-sample", help="Add the sample vault (default: yes for a new vault)."
-        ),
-    ] = None,
-    dry_run: Annotated[
-        bool, typer.Option("--dry-run", help="Print the plan; change nothing.")
-    ] = False,
-    print_mcp_config: Annotated[
-        bool,
-        typer.Option(
-            "--print-mcp-config",
-            help="Print only an mcpServers JSON snippet that runs `keepfold mcp "
-            "--vault` (Cursor, Gemini CLI); change nothing.",
-        ),
-    ] = False,
-) -> None:
-    """Set up Keepfold step by step (safe to rerun): vault, sample, model, Claude Code, Claude
-    desktop, checks."""
-    from keepfold import clients
-    from keepfold import sample as sample_mod
+@dataclass
+class _SetupPlan:
+    """What `keepfold setup` decided to do, before it changes anything."""
 
-    if print_mcp_config:
-        _print_mcp_config(vault or os.environ.get("KEEPFOLD_VAULT"))  # as VaultOpt resolves it
-        return
+    root: Path
+    new: bool  # the vault folder has no .keepfold/ yet
+    sample: bool
+    model: bool
+    no_code: bool
+    no_desktop: bool
+    entry: dict  # the mcpServers entry for the Claude desktop config
+    configs: list[Path]  # the Claude desktop config files that exist
+
+
+def _make_ask(yes: bool):
+    """The setup's yes/no question: --yes takes every default."""
 
     def ask(question: str) -> bool:
         return yes or typer.confirm(question, default=True)
 
-    # 1. preflight
+    return ask
+
+
+def _preflight() -> None:
+    """Python must work (else exit 1); a missing git or PATH entry is a warning."""
     status, name, detail, fix = doctor_mod.check_python()
     typer.echo(f"{status:<4}  {name}: {detail}")
     if status == "FAIL":
@@ -121,7 +99,10 @@ def setup(
             "terminal. Claude Code's plugin needs it on PATH."
         )
 
-    # 2. vault location
+
+def _choose_vault_folder(vault: Path | None, yes: bool) -> Path:
+    """The vault folder: --vault, else the default or the typed answer. Raise when it is a file
+    or inside the install folder; warn when a sync service holds it."""
     if vault is None:
         vault = (
             _default_vault()
@@ -146,18 +127,35 @@ def setup(
     sync = doctor_mod.check_onedrive(root)
     if sync[0] != "PASS":
         typer.echo(f"WARN  {sync[2]}: {sync[3]}")
-    new = not (root / ".keepfold").is_dir()
-    if (
-        new
-        and root.is_dir()
-        and any(root.iterdir())
-        and not ask(
-            f"{root} has files but is no Keepfold vault yet. Use it? Keepfold adds folders and "
-            "never changes your notes."
-        )
+    return root
+
+
+def _confirm_adopting(root: Path, new: bool, ask) -> None:
+    """A folder that has files but no vault yet needs a yes; a no exits 1."""
+    if not (new and root.is_dir() and any(root.iterdir())):
+        return
+    if not ask(
+        f"{root} has files but is no Keepfold vault yet. Use it? Keepfold adds folders and "
+        "never changes your notes."
     ):
         typer.echo("Nothing changed. Run `keepfold setup` again and pick another folder.")
         raise typer.Exit(1)
+
+
+def _plan_setup(
+    root: Path,
+    new: bool,
+    ask,
+    *,
+    sample: bool | None,
+    no_model: bool,
+    no_code: bool,
+    no_desktop: bool,
+) -> _SetupPlan:
+    """Ask the setup's questions (sample vault, model download) and look up the Claude desktop
+    config files."""
+    from keepfold import clients
+
     if sample is None:
         sample = new and ask(
             "Add a small sample vault (a made-up person, Sam) to try things? "
@@ -167,86 +165,107 @@ def setup(
         "Download the search model now? About 150 MB, once, from "
         "huggingface.co; without it recall uses keywords only."
     )
-    entry = clients.server_entry(clients.mcp_command(), root)
     configs = [] if no_desktop else clients.setup_targets(clients.claude_desktop_config_paths())
+    return _SetupPlan(
+        root=root,
+        new=new,
+        sample=sample,
+        model=model,
+        no_code=no_code,
+        no_desktop=no_desktop,
+        entry=clients.server_entry(clients.mcp_command(), root),
+        configs=configs,
+    )
 
-    if dry_run:
+
+def _print_plan(plan: _SetupPlan) -> None:
+    """`setup --dry-run`: one line per step it would take."""
+    typer.echo(
+        f"plan     vault {plan.root} ({'new' if plan.new else 'exists'}): missing folders, "
+        f"me/ pages, .gitignore, git repo, pre-push hook; pointer {_pointer()}"
+    )
+    if plan.sample:
+        from keepfold import sample as sample_mod
+
+        missing = [r for r in sample_mod.files() if not (plan.root / r).exists()]
         typer.echo(
-            f"plan     vault {root} ({'new' if new else 'exists'}): missing folders, "
-            f"me/ pages, .gitignore, git repo, pre-push hook; pointer {_pointer()}"
+            f"plan     sample: {len(missing)} of {len(sample_mod.files())} pages "
+            f"missing, {len(sample_mod.SEED)} sample events"
         )
-        if sample:
-            missing = [r for r in sample_mod.files() if not (root / r).exists()]
+    typer.echo(
+        f"plan     model: download (about 150 MB) into {Path.home() / '.keepfold' / 'models'}"
+        if plan.model
+        else "skip     model"
+    )
+    src = ai_apps.marketplace()
+    typer.echo(
+        "skip     Claude Code plugin"
+        if plan.no_code
+        else f"plan     Claude Code: claude plugin marketplace add {src}; "
+        "claude plugin install keepfold@keepfold"
+        if src
+        else f"plan     {NO_MARKETPLACE}"
+    )
+    _print_desktop_plan(plan)
+    typer.echo("plan     run the doctor checks")
+    typer.echo("dry run: nothing written")
+
+
+def _print_desktop_plan(plan: _SetupPlan) -> None:
+    for p in plan.configs:
+        try:
             typer.echo(
-                f"plan     sample: {len(missing)} of {len(sample_mod.files())} pages "
-                f"missing, {len(sample_mod.SEED)} sample events"
+                f"plan     Claude desktop {p}: {_desktop_change(p, plan.entry, dry_run=True)}"
             )
-        typer.echo(
-            f"plan     model: download (about 150 MB) into {Path.home() / '.keepfold' / 'models'}"
-            if model
-            else "skip     model"
-        )
-        src = ai_apps.marketplace()
-        typer.echo(
-            "skip     Claude Code plugin"
-            if no_code
-            else f"plan     Claude Code: claude plugin marketplace add {src}; "
-            "claude plugin install keepfold@keepfold"
-            if src
-            else f"plan     {NO_MARKETPLACE}"
-        )
-        for p in configs:
-            try:
-                typer.echo(
-                    f"plan     Claude desktop {p}: {_desktop_change(p, entry, dry_run=True)}"
-                )
-            except ValueError as e:
-                typer.echo(f"warning  {e}")
-        if not no_desktop and not configs:
-            typer.echo("plan     Claude desktop: no config folder found; print the entry")
-        typer.echo(
-            "skip     Claude desktop"
-            if no_desktop
-            else f"         entry: {json.dumps({'keepfold': entry})}"
-        )
-        typer.echo("plan     run the doctor checks")
-        typer.echo("dry run: nothing written")
-        return
+        except ValueError as e:
+            typer.echo(f"warning  {e}")
+    if not plan.no_desktop and not plan.configs:
+        typer.echo("plan     Claude desktop: no config folder found; print the entry")
+    typer.echo(
+        "skip     Claude desktop"
+        if plan.no_desktop
+        else f"         entry: {json.dumps({'keepfold': plan.entry})}"
+    )
 
-    # 3-4. sample pages first, so Sam's me/ pages take the place of the empty templates
-    did, skipped, warned = [], [], []
-    if sample:
-        root.mkdir(parents=True, exist_ok=True)
-        d, s = sample_mod.seed(Vault(root))
+
+def _create_vault(plan: _SetupPlan) -> None:
+    """The sample pages first, so Sam's me/ pages take the place of the empty templates; then
+    the vault itself."""
+    from keepfold import sample as sample_mod
+
+    did, skipped = [], []
+    if plan.sample:
+        plan.root.mkdir(parents=True, exist_ok=True)
+        d, s = sample_mod.seed(Vault(plan.root))
         did, skipped = [f"sample {x}" for x in d], [f"sample {x}" for x in s]
-    d, s, warned = _init(root, default=True)  # the wizard's vault choice is explicit
+    d, s, warned = _init(plan.root, default=True)  # the wizard's vault choice is explicit
     _report(did + d, skipped + s, warned)
 
-    # 5. model
-    if model:
-        try:
-            model_download(vault=root)
-        except Exception as e:  # noqa: BLE001  (offline, disk, Hugging Face down)
-            typer.echo(
-                f"warning  model download failed ({e}); recall uses keyword search "
-                "until `keepfold model download` works."
-            )
-    else:
-        typer.echo("skipped  model (run `keepfold model download` later)")
 
-    # 6. Claude Code
-    if no_code:
+def _download_model_step(plan: _SetupPlan) -> None:
+    if not plan.model:
+        typer.echo("skipped  model (run `keepfold model download` later)")
+        return
+    try:
+        model_download(vault=plan.root)
+    except Exception as e:  # noqa: BLE001  (offline, disk, Hugging Face down)
+        typer.echo(
+            f"warning  model download failed ({e}); recall uses keyword search "
+            "until `keepfold model download` works."
+        )
+
+
+def _claude_code_step(plan: _SetupPlan, ask) -> None:
+    if plan.no_code:
         typer.echo("skipped  Claude Code plugin")
     elif doctor_mod.plugin_enabled():
         typer.echo("skipped  Claude Code plugin (enabled)")
     else:
         _setup_code(ask)
 
-    # 7. Claude desktop
-    if not no_desktop:
-        _setup_desktop(configs, entry, ask)
 
-    # 8. verify
+def _verify_and_finish(root: Path, yes: bool) -> None:
+    """Run the doctor, say what to try first and offer to open the app."""
     typer.echo("\nChecks:")
     try:
         doctor(vault=root)
@@ -258,6 +277,75 @@ def setup(
         "Open the Keepfold app for other AI apps, a local model and browsing?", default=True
     ):
         app_cmd(vault=root)
+
+
+SetupVault = Annotated[
+    Path | None,
+    typer.Option("--vault", help="Vault folder; asked when missing (default ~/Keepfold)."),
+]
+
+SetupYes = Annotated[bool, typer.Option("--yes", "-y", help="Take every default; ask nothing.")]
+
+SetupNoDesktop = Annotated[
+    bool, typer.Option("--no-desktop", help="Leave the Claude desktop config alone.")
+]
+
+SetupNoCode = Annotated[bool, typer.Option("--no-code", help="Skip the Claude Code plugin.")]
+
+SetupSample = Annotated[
+    bool | None,
+    typer.Option(
+        "--sample/--no-sample", help="Add the sample vault (default: yes for a new vault)."
+    ),
+]
+
+SetupDryRun = Annotated[bool, typer.Option("--dry-run", help="Print the plan; change nothing.")]
+
+SetupPrintMcpConfig = Annotated[
+    bool,
+    typer.Option(
+        "--print-mcp-config",
+        help="Print only an mcpServers JSON snippet that runs `keepfold mcp "
+        "--vault` (Cursor, Gemini CLI); change nothing.",
+    ),
+]
+
+
+@app.command()
+@_errors
+def setup(
+    *,
+    vault: SetupVault = None,
+    yes: SetupYes = False,
+    no_model: Annotated[bool, typer.Option("--no-model", help="Skip the model download.")] = False,
+    no_desktop: SetupNoDesktop = False,
+    no_code: SetupNoCode = False,
+    sample: SetupSample = None,
+    dry_run: SetupDryRun = False,
+    print_mcp_config: SetupPrintMcpConfig = False,
+) -> None:
+    """Set up Keepfold step by step (safe to rerun): vault, sample, model, Claude Code, Claude
+    desktop, checks."""
+    if print_mcp_config:
+        _print_mcp_config(vault or os.environ.get("KEEPFOLD_VAULT"))  # as VaultOpt resolves it
+        return
+    ask = _make_ask(yes)
+    _preflight()
+    root = _choose_vault_folder(vault, yes)
+    new = not (root / ".keepfold").is_dir()
+    _confirm_adopting(root, new, ask)
+    plan = _plan_setup(
+        root, new, ask, sample=sample, no_model=no_model, no_code=no_code, no_desktop=no_desktop
+    )
+    if dry_run:
+        _print_plan(plan)
+        return
+    _create_vault(plan)
+    _download_model_step(plan)
+    _claude_code_step(plan, ask)
+    if not no_desktop:
+        _setup_desktop(plan.configs, plan.entry, ask)
+    _verify_and_finish(root, yes)
 
 
 def _setup_code(ask) -> None:

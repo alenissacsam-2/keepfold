@@ -19,10 +19,68 @@ from keepfold.events import (
 )
 
 
+def _query_filter(idx, q):
+    """The tools and filter behind a query's date range, sites or order; (None, None) when it
+    names none of them."""
+    if q.between is None and not q.sites and not q.sort:
+        return None, None
+    from keepfold.tools.read import ReadTools  # its filters need only an index
+
+    tools = ReadTools.__new__(ReadTools)
+    tools.index = idx
+    return tools, tools._q_keep(q, None)
+
+
+def _search_hits(v, idx, q, *, limit: int, hops: int, ex):
+    """(hits, notice, filter) of the parsed query, as keepfold_recall ranks them: the topic
+    ranked, kept to the range and services, in the asked order."""
+    from keepfold import harvest, semantic
+
+    tools, keep = _query_filter(idx, q)
+    hits, notice = semantic.search(
+        idx,
+        q.topic,
+        semantic.MAX_LIMIT if tools else limit,
+        hops,
+        quiet=harvest.quiet(EventLog(v).iter_events()),
+        explain=ex,
+        near=tools is None,
+        keep=keep,
+    )
+    if tools:  # index.find's top-ups carry no score
+        hits = [
+            {"score": 0.0, **h}
+            for h in tools._q_hits(q, hits, keep, max(1, min(semantic.MAX_LIMIT, int(limit))))
+        ]
+    return hits, notice, keep
+
+
+def _print_misses(misses: list[dict]) -> None:
+    """The pages that just missed the cut, and why."""
+    typer.echo("missed:" if misses else "missed: none")
+    for p in misses:
+        typer.echo(f"{p['score']:.3f}  {p['id']}: {p['reason']}\n         " + _parts(p))
+
+
+def _print_shown(shown: list[dict], rank: dict, parts: list[dict] | None) -> None:
+    """One line per hit; with a trace (`parts`), each ranked hit's score parts below it."""
+    for h in shown:
+        typer.echo(
+            render.term(
+                f"{h['score']:.3f}  {h['match']:<7}  {h['id']} — {h['title']}"
+                + (f"  (via {h['via']})" if "via" in h else "")
+                + (f"  (anchor for {h['anchor_for']})" if "anchor_for" in h else "")
+            )
+        )
+        if parts is not None and h["id"] in rank:
+            typer.echo("         " + _parts(parts[rank[h["id"]]]))
+
+
 @app.command("recall")
 @_errors
 def recall_cmd(
     query: str,
+    *,
     limit: Annotated[int, typer.Option(help="Show at most this many hits.")] = 8,
     hops: Annotated[
         int, typer.Option(help="Also follow links up to this many steps from each hit (0-2).")
@@ -51,30 +109,8 @@ def recall_cmd(
     v = _vault(vault)
     idx = Index(v, Catalog.load(v))
     ex = {} if explain or show_misses else None
-    # as keepfold_recall: the topic ranked, kept to the range and services, in the asked order
     q = query_mod.parse(query, date.fromisoformat(local_day(datetime.now(UTC))))
-    tools = keep = None
-    if q.between is not None or q.sites or q.sort:
-        from keepfold.tools.read import ReadTools  # its filters need only an index
-
-        tools = ReadTools.__new__(ReadTools)
-        tools.index = idx
-        keep = tools._q_keep(q, None)
-    hits, notice = semantic.search(
-        idx,
-        q.topic,
-        semantic.MAX_LIMIT if tools else limit,
-        hops,
-        quiet=harvest.quiet(EventLog(v).iter_events()),
-        explain=ex,
-        near=tools is None,
-        keep=keep,
-    )  # as keepfold_recall
-    if tools:  # index.find's top-ups carry no score
-        hits = [
-            {"score": 0.0, **h}
-            for h in tools._q_hits(q, hits, keep, max(1, min(semantic.MAX_LIMIT, int(limit))))
-        ]
+    hits, notice, keep = _search_hits(v, idx, q, limit=limit, hops=hops, ex=ex)
     if notice:
         typer.echo(notice, err=True)
     if explain:
@@ -82,27 +118,16 @@ def recall_cmd(
     parts, misses = (
         semantic.explained(idx, ex, hits, 5 if show_misses else 0) if ex is not None else ([], [])
     )
-    # S10b: as keepfold_recall, the user's own statement goes directly above an outside hit (the
+    # as keepfold_recall, the user's own statement goes directly above an outside hit (the
     # trace above is of the ranked hits; an anchor row has no score parts)
     rank = {h["id"]: k for k, h in enumerate(hits)}
     evs = list(EventLog(v).iter_events()) if hits else []
     shown = anchor.serve(idx, v, hits, q.topic, evs=evs, keep=keep, quiet=harvest.quiet(evs))
-    for h in shown:
-        typer.echo(
-            render.term(
-                f"{h['score']:.3f}  {h['match']:<7}  {h['id']} — {h['title']}"
-                + (f"  (via {h['via']})" if "via" in h else "")
-                + (f"  (anchor for {h['anchor_for']})" if "anchor_for" in h else "")
-            )
-        )
-        if explain and h["id"] in rank:
-            typer.echo("         " + _parts(parts[rank[h["id"]]]))
+    _print_shown(shown, rank, parts if explain else None)
     if not hits:
         typer.echo("no hits")
     if show_misses:
-        typer.echo("missed:" if misses else "missed: none")
-        for p in misses:
-            typer.echo(f"{p['score']:.3f}  {p['id']}: {p['reason']}\n         " + _parts(p))
+        _print_misses(misses)
 
 
 @app.command("ask")

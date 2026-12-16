@@ -31,6 +31,24 @@ def _local_llm(config: dict | None = None, background: bool = False):
         return None
 
 
+def _print_lmstudio(st: dict) -> None:
+    ids = ", ".join(str(r.get("identifier")) for r in st["loaded"]) or "none"
+    srv = f"on port {st['port']}" if st["port"] else "off"
+    typer.echo(f"LM Studio: server {srv}, loaded: {ids}")
+
+
+def _print_latency(runner, st: dict | None) -> None:
+    """Ping the runner once, unless LM Studio would load the model for the ping."""
+    if st is not None and st["port"]:
+        on = any(runner.model.lower() == str(r.get("identifier", "")).lower() for r in st["loaded"])
+        typer.echo(f"loaded in LM Studio: {'yes' if on else 'no'}")
+        if not on:  # a ping would make LM Studio load it
+            typer.echo("latency: not tested; run `keepfold llm start` to load it")
+            return
+    lat = runner.ping()
+    typer.echo(f"latency (1 token): {lat:.2f} s" if lat is not None else "latency: no answer")
+
+
 @llm_app.command("status")
 def llm_status() -> None:
     """Which local runner (Ollama, llama.cpp or LM Studio on loopback) answers: runner, model,
@@ -46,10 +64,9 @@ def llm_status() -> None:
         f"{cfg.get('model') or 'any'}, {'on' if localllm.enabled() else 'off'}"
     )
     got = localllm.status(conf)  # read-only: never starts LM Studio or loads a model
-    if (st := got["lmstudio"]) is not None:
-        ids = ", ".join(str(r.get("identifier")) for r in st["loaded"]) or "none"
-        srv = f"on port {st['port']}" if st["port"] else "off"
-        typer.echo(f"LM Studio: server {srv}, loaded: {ids}")
+    st = got["lmstudio"]
+    if st is not None:
+        _print_lmstudio(st)
     if got["error"]:  # a non-loopback localllm.url or a cloud model is refused
         typer.echo(f"local LLM not used: {got['error']}", err=True)
     if (runner := got["runner"]) is None:
@@ -67,14 +84,7 @@ def llm_status() -> None:
             "not used by `keepfold browse import` until you add `localllm: {enabled: true}` "
             "to ~/.keepfold/config.yaml"
         )
-    if st is not None and st["port"]:
-        on = any(runner.model.lower() == str(r.get("identifier", "")).lower() for r in st["loaded"])
-        typer.echo(f"loaded in LM Studio: {'yes' if on else 'no'}")
-        if not on:  # a ping would make LM Studio load it
-            typer.echo("latency: not tested; run `keepfold llm start` to load it")
-            return
-    lat = runner.ping()
-    typer.echo(f"latency (1 token): {lat:.2f} s" if lat is not None else "latency: no answer")
+    _print_latency(runner, st)
 
 
 @llm_app.command("start")

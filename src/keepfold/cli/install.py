@@ -15,28 +15,18 @@ from keepfold.cli.connect import disconnect
 from keepfold.cli.root import app
 
 
-def uninstall_steps(say) -> bool:
-    """`keepfold uninstall`'s steps, shared with the app's Uninstall Keepfold… (server
-    app_uninstall): disconnect every AI app, turn off both login entries, delete the
-    ~/.local/bin link. The rest still runs after a failed step; True when one failed."""
-    import types
-
+def _stop_autostart(say) -> bool:
+    """Turn off the Keepfold app's start at login; True when that failed."""
     from keepfold import update
-    from keepfold.app import actions, desktop
+    from keepfold.app import desktop
 
-    failed = False
-    try:
-        disconnect()
-    except typer.Exit:  # an AI app's file could not be changed: the rest still runs
-        failed = True
-    actions.login(types.SimpleNamespace(say=say), None, False)  # the page's switch, off
     if update.mode() == "app" and sys.platform == "darwin":  # SMAppService, not a file
         try:
             desktop.set_autostart(False)
             say("The Keepfold app no longer starts at login.")
         except ValueError as e:
             say(str(e))
-            failed = True
+            return True
     elif (f := desktop.autostart_file()) is not None:
         if f.exists():
             f.unlink()
@@ -44,45 +34,110 @@ def uninstall_steps(say) -> bool:
     elif sys.platform == "win32":
         desktop.set_autostart(False)
         say("The Keepfold app no longer starts with Windows.")
+    return False
+
+
+def _systemctl_user(*args: str):
+    return subprocess.run(
+        ["systemctl", "--user", *args],
+        capture_output=True,
+        timeout=30,
+        creationflags=NO_WINDOW,
+    )
+
+
+def _remove_ollama_unit(say) -> bool:
+    """Stop and delete the Linux Ollama service Setup wrote (Ollama itself stays); True when
+    its unit file could not be deleted."""
+    from keepfold.app import wizard
+
+    unit = wizard._ollama_unit()
+    if not unit.exists():
+        return False
+    try:
+        if _systemctl_user("disable", "--now", unit.name).returncode != 0:
+            say("systemctl could not stop the Ollama service; removing its unit file anyway.")
+    except OSError, subprocess.SubprocessError:
+        say("systemctl is not available; removing the Ollama service's unit file anyway.")
+    try:
+        unit.unlink()
+        say(f"removed {unit}")
+    except OSError as e:
+        say(f"could not remove {unit}: {e}")
+        return True
+    try:  # best effort: the reload only makes systemd forget the removed unit
+        _systemctl_user("daemon-reload")
+    except OSError, subprocess.SubprocessError:
+        pass
+    return False
+
+
+def uninstall_steps(say) -> bool:
+    """`keepfold uninstall`'s steps, shared with the app's Uninstall Keepfold… (server
+    app_uninstall): disconnect every AI app, turn off both login entries, delete the
+    ~/.local/bin link. The rest still runs after a failed step; True when one failed."""
+    import types
+
+    from keepfold.app import actions
+
+    failed = False
+    try:
+        disconnect()
+    except typer.Exit:  # an AI app's file could not be changed: the rest still runs
+        failed = True
+    actions.login(types.SimpleNamespace(say=say), None, False)  # the page's switch, off
+    failed |= _stop_autostart(say)
     link = Path.home() / ".local" / "bin" / "keepfold"
     if link.is_symlink():  # a real file there is not ours to delete
         link.unlink()
         say(f"removed {link}")
-    from keepfold.app import wizard
-
-    unit = wizard._ollama_unit()  # the Linux Ollama service Setup wrote; Ollama itself stays
-    if unit.exists():
-        try:
-            if (
-                subprocess.run(
-                    ["systemctl", "--user", "disable", "--now", unit.name],
-                    capture_output=True,
-                    timeout=30,
-                    creationflags=NO_WINDOW,
-                ).returncode
-                != 0
-            ):
-                say("systemctl could not stop the Ollama service; removing its unit file anyway.")
-        except OSError, subprocess.SubprocessError:
-            say("systemctl is not available; removing the Ollama service's unit file anyway.")
-        try:
-            unit.unlink()
-            say(f"removed {unit}")
-        except OSError as e:
-            say(f"could not remove {unit}: {e}")
-            failed = True
-        else:
-            try:  # best effort: the reload only makes systemd forget the removed unit
-                subprocess.run(
-                    ["systemctl", "--user", "daemon-reload"],
-                    capture_output=True,
-                    timeout=30,
-                    creationflags=NO_WINDOW,
-                )
-            except OSError, subprocess.SubprocessError:
-                pass
+    failed |= _remove_ollama_unit(say)
     say("Ollama and its models stay; remove them from your apps list if you no longer want them.")
     return failed
+
+
+def _confirm_data_removal(home: Path, vault, *, yes: bool, yes_backups: bool) -> tuple[bool, bool]:
+    """List Keepfold's data folders and ask whether to delete them and, separately, the
+    backups. Returns (delete the folders, delete backups/ too)."""
+    from keepfold import appdata
+
+    rows = appdata.folders(home, vault)
+    typer.echo("Keepfold's data folders:")
+    for p, n, is_vault in rows:
+        typer.echo(
+            f"  {p.name:<12} {appdata.human(n):>9}" + ("  (your vault: kept)" if is_vault else "")
+        )
+    if not rows:
+        typer.echo("  none")
+    data_ok = bool(rows) and (yes or typer.confirm("Delete these folders (never your vault)?"))
+    b = next((n for p, n, v in rows if p.name == appdata.BACKUPS and not v), None)
+    backups_ok = (
+        data_ok
+        and b is not None
+        and (
+            yes_backups
+            or typer.confirm(
+                f"backups/ holds {appdata.human(b)} of your backup zips. Delete them too? "
+                "(--yes does not answer this)",
+                default=False,
+            )
+        )
+    )
+    return data_ok, backups_ok
+
+
+def _removal_hint() -> str:
+    """How to remove the program itself, for the way this copy was installed."""
+    from keepfold import update
+
+    mode = update.mode()
+    if mode == "app" and sys.platform == "darwin":
+        return "Move Keepfold to the Trash from Applications."
+    if mode == "app":
+        return "Remove the app: sudo apt remove keepfold"
+    if mode == "installer":
+        return "Use Settings > Apps > Keepfold."
+    return "Remove the program: uv tool uninstall keepfold"
 
 
 @app.command()
@@ -106,36 +161,14 @@ def uninstall(
 ) -> None:
     """Take Keepfold out of your AI apps and stop it starting at login. Your vault and
     ~/.keepfold are kept unless --remove-app-data; the last line says how to remove the program."""
-    from keepfold import appdata, update
+    from keepfold import appdata
 
     link = Path.home() / ".local" / "bin" / "keepfold"
     home = Path.home() / ".keepfold"
     vault = appdata.config_vault(home)
-    rows = appdata.folders(home, vault) if remove_app_data else []
     data_ok = backups_ok = False
     if remove_app_data:
-        typer.echo("Keepfold's data folders:")
-        for p, n, is_vault in rows:
-            typer.echo(
-                f"  {p.name:<12} {appdata.human(n):>9}"
-                + ("  (your vault: kept)" if is_vault else "")
-            )
-        if not rows:
-            typer.echo("  none")
-        data_ok = bool(rows) and (yes or typer.confirm("Delete these folders (never your vault)?"))
-        b = next((n for p, n, v in rows if p.name == appdata.BACKUPS and not v), None)
-        backups_ok = (
-            data_ok
-            and b is not None
-            and (
-                yes_backups
-                or typer.confirm(
-                    f"backups/ holds {appdata.human(b)} of your backup zips. Delete them too? "
-                    "(--yes does not answer this)",
-                    default=False,
-                )
-            )
-        )
+        data_ok, backups_ok = _confirm_data_removal(home, vault, yes=yes, yes_backups=yes_backups)
     if not yes:
         typer.echo(
             "This will:\n  1. Remove Keepfold from every AI app it is connected to "
@@ -149,16 +182,7 @@ def uninstall(
     failed = uninstall_steps(typer.echo)
     if data_ok:
         failed |= appdata.remove(home, vault, typer.echo, backups=backups_ok)
-    mode = update.mode()
-    typer.echo(
-        "Move Keepfold to the Trash from Applications."
-        if mode == "app" and sys.platform == "darwin"
-        else "Remove the app: sudo apt remove keepfold"
-        if mode == "app"
-        else "Use Settings > Apps > Keepfold."
-        if mode == "installer"
-        else "Remove the program: uv tool uninstall keepfold"
-    )
+    typer.echo(_removal_hint())
     typer.echo(
         "Your vault is kept; delete it yourself if you want it gone."
         if data_ok

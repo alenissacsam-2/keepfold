@@ -97,124 +97,67 @@ def export_context_cmd(
         )
 
 
-@export_app.command("notes")
-@_errors
-def export_notes_cmd(
-    dest: Annotated[
-        Path,
-        typer.Argument(
-            help="A new or empty folder outside the vault and the Keepfold "
-            "repo; with --encrypt, the name of the new DEST.zip.age file."
-        ),
-    ],
-    plain_links: Annotated[
-        bool,
-        typer.Option(
-            "--plain-links",
-            help="Write wiki links as relative Markdown links, for tools other than Obsidian.",
-        ),
-    ] = False,
-    include_private: Annotated[
-        bool,
-        typer.Option(
-            "--include-private",
-            help="Also export private pages: only in a real "
-            "terminal, after Windows Hello (or your Mac's or Linux's own "
-            "check).",
-        ),
-    ] = False,
-    fmt: Annotated[
-        str,
-        typer.Option(
-            "--format",
-            help="folder (pages, levels.csv, claims.jsonl, events), "
-            "okf (Markdown pages with a type, plus index.md), mem (a .mem "
-            "bundle: manifest, items, tombstones, CHECKSUMS) or memrec "
-            "(memrec.jsonl: claims, pages, playbooks and chats as memory "
-            "records another tool can import).",
-        ),
-    ] = "folder",
-    encrypt: Annotated[
-        bool,
-        typer.Option(
-            "--encrypt",
-            help="Write one passphrase-encrypted DEST.zip.age file "
-            "(opens with `keepfold export open`, or `age -d`) instead of a "
-            "folder; no plain copy is left anywhere.",
-        ),
-    ] = False,
-    passphrase_stdin: PassStdin = False,
-    vault: VaultOpt = None,
-) -> None:
-    """Your pages, levels.csv, claims.jsonl and the event log in a folder other tools can
-    read. Private pages stay out; a line an AI app guessed is marked (ask)."""
-    from keepfold import backupkeys, export_notes
+def _check_export_target(v, dest: Path, *, encrypt: bool, passphrase_stdin: bool) -> None:
+    """Refuse a bad destination or flag mix before any prompt."""
+    from keepfold import export_notes
 
-    _refuse_excluded("export")
-    v = _vault(vault)
     if passphrase_stdin and not encrypt:
         raise VaultError("invalid_argument", "--passphrase-stdin goes with --encrypt.")
     if encrypt:
         export_notes.check_sealed_dest(dest, v)
     else:
-        export_notes.check_dest(dest, v)  # refuse before any prompt
-    if include_private:
-        if not _tty():
-            typer.echo(
-                "Refused: --include-private runs only in a real terminal, never in one "
-                "an AI app reads. Run it yourself in a terminal window, or leave it "
-                "out.",
-                err=True,
-            )
-            raise typer.Exit(1)
-        from keepfold.app import hello
+        export_notes.check_dest(dest, v)
 
-        ok, why = hello.verify()
-        if not ok:
-            typer.echo(f"Refused: {why or 'not verified'}", err=True)
-            raise typer.Exit(1)
-    if encrypt:
-        if not passphrase_stdin:
-            typer.echo(
-                "Choose a passphrase for this export (at least 14 characters). Keepfold "
-                "cannot open it without it, and nobody can recover it.",
-                err=True,
-            )
-        pw = backupkeys.prompt_passphrase(confirm=True, stdin=passphrase_stdin)
-        got = export_notes.export_sealed(
-            v,
-            dest,
-            list(EventLog(v).iter_events()),
-            datetime.now(UTC),
-            pw,
-            include_private=include_private,
-            plain_links=plain_links,
-            fmt=fmt,
-        )
+
+def _require_private_export_allowed() -> None:
+    """--include-private needs a real terminal and the Hello check; exit 1 otherwise."""
+    if not _tty():
         typer.echo(
-            f"wrote {got['dest']} (encrypted, {fmt}); open it with `keepfold export "
-            "open FILE FOLDER` or `age -d FILE`"
+            "Refused: --include-private runs only in a real terminal, never in one "
+            "an AI app reads. Run it yourself in a terminal window, or leave it "
+            "out.",
+            err=True,
         )
-        if not include_private:
-            typer.echo(f"left out as private: {got['private']} pages and files")
-        return
-    got = export_notes.export(
+        raise typer.Exit(1)
+    from keepfold.app import hello
+
+    ok, why = hello.verify()
+    if not ok:
+        typer.echo(f"Refused: {why or 'not verified'}", err=True)
+        raise typer.Exit(1)
+
+
+def _export_encrypted(
+    v, dest: Path, *, passphrase_stdin: bool, include_private: bool, plain_links: bool, fmt: str
+) -> None:
+    from keepfold import backupkeys, export_notes
+
+    if not passphrase_stdin:
+        typer.echo(
+            "Choose a passphrase for this export (at least 14 characters). Keepfold "
+            "cannot open it without it, and nobody can recover it.",
+            err=True,
+        )
+    pw = backupkeys.prompt_passphrase(confirm=True, stdin=passphrase_stdin)
+    got = export_notes.export_sealed(
         v,
         dest,
         list(EventLog(v).iter_events()),
         datetime.now(UTC),
+        pw,
         include_private=include_private,
         plain_links=plain_links,
         fmt=fmt,
     )
-    if fmt != "folder":
-        typer.echo(
-            f"wrote {got['dest']} ({fmt}): "
-            + (f"{got['records']} records" if fmt == "memrec" else f"{got['pages']} pages")
-        )
-        if not include_private:
-            typer.echo(f"left out as private: {got['private']} pages and files")
-        return
+    typer.echo(
+        f"wrote {got['dest']} (encrypted, {fmt}); open it with `keepfold export "
+        "open FILE FOLDER` or `age -d FILE`"
+    )
+    if not include_private:
+        typer.echo(f"left out as private: {got['private']} pages and files")
+
+
+def _print_folder_export(got: dict, include_private: bool) -> None:
     typer.echo(
         f"wrote {got['dest']}: {got['pages']} pages, {got['concepts']} concepts in "
         f"levels.csv, {got['claims']} lines in claims.jsonl ({got['asks']} marked "
@@ -238,6 +181,106 @@ def export_notes_cmd(
             f"sync conflict copies left out: {got['copies']} (`keepfold doctor` names them)",
             err=True,
         )
+
+
+ExportNotesDest = Annotated[
+    Path,
+    typer.Argument(
+        help="A new or empty folder outside the vault and the Keepfold "
+        "repo; with --encrypt, the name of the new DEST.zip.age file."
+    ),
+]
+
+ExportNotesPlainLinks = Annotated[
+    bool,
+    typer.Option(
+        "--plain-links",
+        help="Write wiki links as relative Markdown links, for tools other than Obsidian.",
+    ),
+]
+
+ExportNotesIncludePrivate = Annotated[
+    bool,
+    typer.Option(
+        "--include-private",
+        help="Also export private pages: only in a real "
+        "terminal, after Windows Hello (or your Mac's or Linux's own "
+        "check).",
+    ),
+]
+
+ExportNotesFmt = Annotated[
+    str,
+    typer.Option(
+        "--format",
+        help="folder (pages, levels.csv, claims.jsonl, events), "
+        "okf (Markdown pages with a type, plus index.md), mem (a .mem "
+        "bundle: manifest, items, tombstones, CHECKSUMS) or memrec "
+        "(memrec.jsonl: claims, pages, playbooks and chats as memory "
+        "records another tool can import).",
+    ),
+]
+
+ExportNotesEncrypt = Annotated[
+    bool,
+    typer.Option(
+        "--encrypt",
+        help="Write one passphrase-encrypted DEST.zip.age file "
+        "(opens with `keepfold export open`, or `age -d`) instead of a "
+        "folder; no plain copy is left anywhere.",
+    ),
+]
+
+
+@export_app.command("notes")
+@_errors
+def export_notes_cmd(
+    dest: ExportNotesDest,
+    *,
+    plain_links: ExportNotesPlainLinks = False,
+    include_private: ExportNotesIncludePrivate = False,
+    fmt: ExportNotesFmt = "folder",
+    encrypt: ExportNotesEncrypt = False,
+    passphrase_stdin: PassStdin = False,
+    vault: VaultOpt = None,
+) -> None:
+    """Your pages, levels.csv, claims.jsonl and the event log in a folder other tools can
+    read. Private pages stay out; a line an AI app guessed is marked (ask)."""
+    from keepfold import export_notes
+
+    _refuse_excluded("export")
+    v = _vault(vault)
+    _check_export_target(v, dest, encrypt=encrypt, passphrase_stdin=passphrase_stdin)
+    if include_private:
+        _require_private_export_allowed()
+    if encrypt:
+        _export_encrypted(
+            v,
+            dest,
+            passphrase_stdin=passphrase_stdin,
+            include_private=include_private,
+            plain_links=plain_links,
+            fmt=fmt,
+        )
+        return
+    got = export_notes.export(
+        v,
+        dest,
+        list(EventLog(v).iter_events()),
+        datetime.now(UTC),
+        include_private=include_private,
+        plain_links=plain_links,
+        fmt=fmt,
+    )
+    if fmt == "folder":
+        _print_folder_export(got, include_private)
+        return
+    typer.echo(
+        f"wrote {got['dest']} ({fmt}): "
+        + (f"{got['records']} records" if fmt == "memrec" else f"{got['pages']} pages")
+    )
+    if not include_private:
+        typer.echo(f"left out as private: {got['private']} pages and files")
 
 
 @export_app.command("open")

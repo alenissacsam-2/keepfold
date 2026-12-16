@@ -62,6 +62,7 @@ def index_rebuild(
 @_errors
 def concept_add(
     title: str,
+    *,
     parent: Annotated[
         str | None,
         typer.Option(help="The parent id (a domain for an area, an area for a concept)."),

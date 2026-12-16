@@ -38,6 +38,7 @@ def _problem(v: Vault, id: str) -> str:
 def log_result(
     concept: str,
     outcome: Annotated[str, typer.Argument(help="pass|partial|fail")],
+    *,
     hints: Annotated[int, typer.Option(help="Hints you needed.")] = 0,
     confidence: Annotated[
         int | None, typer.Option(help="How sure you were before checking, 1-4.")
@@ -96,6 +97,7 @@ def log_solved(
 @_errors
 def log_assessment_cmd(
     id: str,
+    *,
     outcome: Annotated[str, typer.Option(help="pending|taken|pass|fail|unknown")],
     score: Annotated[str | None, typer.Option(help="Your score as written, e.g. 7/10.")] = None,
     company: Annotated[str | None, typer.Option(help="Who set the test.")] = None,

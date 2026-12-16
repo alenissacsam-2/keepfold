@@ -7,7 +7,7 @@ import os
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, NoReturn
 
 import typer
 
@@ -53,33 +53,87 @@ def forget(
         typer.echo(line)
 
 
+def _printable(text: str) -> str:
+    """Note text is data: no control or escape characters reach the terminal."""
+    return "".join(c if c.isprintable() else " " for c in text)
+
+
+def _print_hits(hits) -> None:
+    """The places a wrong claim lives, grouped by kind."""
+    from keepfold import correct as correct_
+
+    kinds = {k: [h for h in hits if h["kind"] == k] for k in correct_.ORDER}
+    for kind, rows in kinds.items():
+        if rows:
+            typer.echo(f"{kind} ({len(rows)})")
+        for h in rows:
+            typer.echo(
+                f"  {h['page']}{' (private)' if h['private'] else ''}: {_printable(h['line'])}"
+            )
+            typer.echo(
+                f"    new: {_printable(h['new'])}" if h["new"] else f"    stale, ask: {h['why']}"
+            )
+
+
+def _print_correction_summary(
+    hits, *, sent: int | None, ready: int, has_new_text: bool, limit: int
+) -> None:
+    """What the run did or would do with the proposals; `sent` is None without --propose."""
+    by_hand = sum(1 for h in hits if h["new"] and not h["review"])
+    typer.echo("")
+    if sent is not None:
+        typer.echo(
+            f"{sent} proposals sent to Review (you Approve each there; no page "
+            f"changed)." + (f" {ready - sent} were already waiting." if sent < ready else "")
+        )
+    else:
+        typer.echo(
+            f"{ready} proposals ready; run with --propose to send them to Review."
+            + ("" if has_new_text else ' Add --to "<new text>" to get new lines.')
+        )
+    if by_hand:
+        typer.echo(
+            f"{by_hand} more have a new line to type in by hand: Review holds about-me lines only."
+        )
+    if hits.left_out:
+        typer.echo(f"{hits.left_out} left out (limit {limit}); narrow the text or raise --limit.")
+
+
+CorrectWrong = Annotated[
+    str, typer.Argument(help='The wrong claim, as it reads in your pages: "Lives in Pune".')
+]
+
+CorrectTo = Annotated[
+    str | None,
+    typer.Option(
+        "--to",
+        help='What it should say: "Lives in '
+        'Mumbai". Without it every place is listed as '
+        "stale, with no new line.",
+    ),
+]
+
+CorrectPropose = Annotated[
+    bool,
+    typer.Option(
+        "--propose",
+        help="Send the fixes Review can hold to "
+        "Review (needs --to). Without it nothing is "
+        "written.",
+    ),
+]
+
+CorrectAsJson = Annotated[bool, typer.Option("--json", help="Print the list as one JSON object.")]
+
+
 @app.command()
 @_errors
 def correct(
-    wrong: Annotated[
-        str, typer.Argument(help='The wrong claim, as it reads in your pages: "Lives in Pune".')
-    ],
-    to: Annotated[
-        str | None,
-        typer.Option(
-            "--to",
-            help='What it should say: "Lives in '
-            'Mumbai". Without it every place is listed as '
-            "stale, with no new line.",
-        ),
-    ] = None,
-    propose: Annotated[
-        bool,
-        typer.Option(
-            "--propose",
-            help="Send the fixes Review can hold to "
-            "Review (needs --to). Without it nothing is "
-            "written.",
-        ),
-    ] = False,
-    as_json: Annotated[
-        bool, typer.Option("--json", help="Print the list as one JSON object.")
-    ] = False,
+    wrong: CorrectWrong,
+    *,
+    to: CorrectTo = None,
+    propose: CorrectPropose = False,
+    as_json: CorrectAsJson = False,
     limit: Annotated[int, typer.Option("--limit", min=1, help="Most places to list.")] = 50,
     vault: VaultOpt = None,
 ) -> None:
@@ -110,57 +164,51 @@ def correct(
                 indent=2,
             )
         )
-        return
-    if not hits:
+    elif not hits:
         typer.echo(f'Nothing found for "{wrong}".')
-        return
-
-    def shown(text: str) -> str:  # note text is data: no control or escape characters
-        return "".join(c if c.isprintable() else " " for c in text)
-
-    kinds = {k: [h for h in hits if h["kind"] == k] for k in correct_.ORDER}
-    for kind, rows in kinds.items():
-        if rows:
-            typer.echo(f"{kind} ({len(rows)})")
-        for h in rows:
-            typer.echo(f"  {h['page']}{' (private)' if h['private'] else ''}: {shown(h['line'])}")
-            typer.echo(f"    new: {shown(h['new'])}" if h["new"] else f"    stale, ask: {h['why']}")
-    by_hand = sum(1 for h in hits if h["new"] and not h["review"])
-    typer.echo("")
-    if propose:
-        typer.echo(
-            f"{sent} proposals sent to Review (you Approve each there; no page "
-            f"changed)." + (f" {ready - sent} were already waiting." if sent < ready else "")
-        )
     else:
-        typer.echo(
-            f"{ready} proposals ready; run with --propose to send them to Review."
-            + ("" if to else ' Add --to "<new text>" to get new lines.')
-        )
-    if by_hand:
-        typer.echo(
-            f"{by_hand} more have a new line to type in by hand: Review holds about-me lines only."
-        )
-    if hits.left_out:
-        typer.echo(f"{hits.left_out} left out (limit {limit}); narrow the text or raise --limit.")
+        _print_hits(hits)
+        _print_correction_summary(hits, sent=sent, ready=ready, has_new_text=bool(to), limit=limit)
+
+
+VerifyForgottenStdin = Annotated[
+    bool,
+    typer.Option(
+        "--stdin",
+        help="Read the string from standard input "
+        "(one trailing newline dropped) instead of a hidden "
+        "prompt.",
+    ),
+]
+
+VerifyForgottenAsJson = Annotated[
+    bool, typer.Option("--json", help="Print the report as one JSON object.")
+]
+
+
+def _refuse_input(why: str) -> NoReturn:
+    """verify-forgotten's bad-input exit: the sentence on stderr, exit code 3."""
+    typer.echo(f"error: {why}", err=True)
+    raise typer.Exit(3)
+
+
+def _read_search_string(stdin: bool) -> str:
+    """The string to look for, from standard input or a hidden prompt; never an argument."""
+    try:
+        if stdin:
+            text = sys.stdin.buffer.read().decode("utf-8")
+            return text.removesuffix("\n").removesuffix("\r")
+        return typer.prompt("String to look for (hidden)", hide_input=True)
+    except typer.Abort, UnicodeDecodeError, EOFError:
+        _refuse_input("no string given, or it is not UTF-8 text.")
 
 
 @app.command("verify-forgotten")
 @_errors
 def verify_forgotten_cmd(
     args: Annotated[list[str] | None, typer.Argument(hidden=True)] = None,
-    stdin: Annotated[
-        bool,
-        typer.Option(
-            "--stdin",
-            help="Read the string from standard input "
-            "(one trailing newline dropped) instead of a hidden "
-            "prompt.",
-        ),
-    ] = False,
-    as_json: Annotated[
-        bool, typer.Option("--json", help="Print the report as one JSON object.")
-    ] = False,
+    stdin: VerifyForgottenStdin = False,
+    as_json: VerifyForgottenAsJson = False,
     vault: VaultOpt = None,
 ) -> None:
     """After `keepfold forget`, check that no copy of a string is left in the vault folder and
@@ -176,27 +224,16 @@ def verify_forgotten_cmd(
     line, or is shorter than 4 characters)."""
     from keepfold import verify_forgotten
 
-    def refuse(why: str) -> None:
-        typer.echo(f"error: {why}", err=True)
-        raise typer.Exit(3)
-
     if args:
-        refuse(
+        _refuse_input(
             "Keepfold never takes the string from the command line (shell history and the "
             "process list would keep it). Run it with no argument and type the string at the "
             "hidden prompt, or pipe it in with --stdin."
         )
     root = vault_dir(vault)  # a Vault is not opened: nothing may be created in the folder
-    try:
-        if stdin:
-            text = sys.stdin.buffer.read().decode("utf-8")
-            text = text.removesuffix("\n").removesuffix("\r")
-        else:
-            text = typer.prompt("String to look for (hidden)", hide_input=True)
-    except typer.Abort, UnicodeDecodeError, EOFError:
-        refuse("no string given, or it is not UTF-8 text.")
+    text = _read_search_string(stdin)
     if len(text) < verify_forgotten.MIN_LEN:
-        refuse(
+        _refuse_input(
             f"the string must be at least {verify_forgotten.MIN_LEN} characters "
             f"(it has {len(text)})."
         )

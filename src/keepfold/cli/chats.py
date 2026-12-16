@@ -103,31 +103,38 @@ def chats_archive_cmd(
         )
 
 
+ImportChatsExport = Annotated[
+    Path | None,
+    typer.Argument(
+        help="The export: a claude.ai or ChatGPT .zip, a Google Takeout .zip of Gemini Apps "
+        "activity (JSON or HTML), or Perplexity thread .md files (one, a folder or a .zip)."
+    ),
+]
+
+ImportChatsSource = Annotated[
+    str | None,
+    typer.Option(
+        help="Force the service when detection fails: claude, chatgpt, gemini or perplexity."
+    ),
+]
+
+ImportChatsAuto = Annotated[
+    bool,
+    typer.Option(
+        "--auto",
+        help="Instead: write a chat page for each Claude Code chat and imported "
+        "conversation not saved yet or changed since (what the app does "
+        "every 5 minutes); no model.",
+    ),
+]
+
+
 @app.command("import-chats")
 @_errors
 def import_chats_cmd(
-    export: Annotated[
-        Path | None,
-        typer.Argument(
-            help="The export: a claude.ai or ChatGPT .zip, a Google Takeout .zip of Gemini Apps "
-            "activity (JSON or HTML), or Perplexity thread .md files (one, a folder or a .zip)."
-        ),
-    ] = None,
-    source: Annotated[
-        str | None,
-        typer.Option(
-            help="Force the service when detection fails: claude, chatgpt, gemini or perplexity."
-        ),
-    ] = None,
-    auto: Annotated[
-        bool,
-        typer.Option(
-            "--auto",
-            help="Instead: write a chat page for each Claude Code chat and imported "
-            "conversation not saved yet or changed since (what the app does "
-            "every 5 minutes); no model.",
-        ),
-    ] = False,
+    export: ImportChatsExport = None,
+    source: ImportChatsSource = None,
+    auto: ImportChatsAuto = False,
     vault: VaultOpt = None,
 ) -> None:
     """Import conversations from a claude.ai, ChatGPT, Gemini or Perplexity export so /keepfold can
@@ -247,40 +254,15 @@ def _share(x) -> str:
 harvest_app = typer.Typer(no_args_is_help=True, help="The imported-chat harvest.")
 
 
-@harvest_app.command("status")
-@eval_app.command("harvest", hidden=True)  # now `harvest status`
-@_errors
-def harvest_status(
-    since: Annotated[
-        str | None, typer.Option(help="Only harvests on or after this local day (YYYY-MM-DD).")
-    ] = None,
-    json_out: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
-    vault: VaultOpt = None,
-) -> None:
-    """Read-only: how the chat harvest is going: placement coverage,
-    bridged hubs, the yes-rate, the waiting backlog, the 7-day keep share, the empty rate per
-    app, and each run's pages with its `keepfold undo` command."""
-    from keepfold import duplicates, harvest, semantic, topics
-    from keepfold.index import Index
+HarvestStatusSince = Annotated[
+    str | None, typer.Option(help="Only harvests on or after this local day (YYYY-MM-DD).")
+]
 
-    if since is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", since):
-        raise VaultError("invalid_argument", "--since must be a day like 2026-11-01.")
-    v = _vault(vault)
-    idx = Index(v, Catalog.load(v))
-    embed = semantic.embedder_at(v.root)
-    r = harvest.status(
-        idx,
-        topics.tree(idx),
-        topics.head_stack(idx, embed) if embed else None,
-        EventLog(v).iter_events(),
-        local_day(datetime.now(UTC)),
-        since,
-    )
-    if json_out:
-        typer.echo(json.dumps(r, indent=1))
-        return
-    if not embed:
-        typer.echo(semantic.NOT_SET_UP + " (no placement coverage)", err=True)
+
+def _print_harvest(r: dict) -> None:
+    """The harvest status as text: the guards first, then each run with its undo command."""
+    from keepfold import duplicates
+
     p, y, k = r["placement"], r["yes_rate"], r["keep"]
     typer.echo(f"chats: {r['chats']}, harvested {r['harvested']}")
     if p:
@@ -309,3 +291,38 @@ def harvest_status(
             f"{run['chats']} chats, pages: {pages or 'none'}"
         )
         typer.echo(f"  undo: {run['undo']}")
+
+
+@harvest_app.command("status")
+@eval_app.command("harvest", hidden=True)  # now `harvest status`
+@_errors
+def harvest_status(
+    since: HarvestStatusSince = None,
+    json_out: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+    vault: VaultOpt = None,
+) -> None:
+    """Read-only: how the chat harvest is going: placement coverage,
+    bridged hubs, the yes-rate, the waiting backlog, the 7-day keep share, the empty rate per
+    app, and each run's pages with its `keepfold undo` command."""
+    from keepfold import harvest, semantic, topics
+    from keepfold.index import Index
+
+    if since is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", since):
+        raise VaultError("invalid_argument", "--since must be a day like 2026-11-01.")
+    v = _vault(vault)
+    idx = Index(v, Catalog.load(v))
+    embed = semantic.embedder_at(v.root)
+    r = harvest.status(
+        idx,
+        topics.tree(idx),
+        topics.head_stack(idx, embed) if embed else None,
+        EventLog(v).iter_events(),
+        local_day(datetime.now(UTC)),
+        since,
+    )
+    if json_out:
+        typer.echo(json.dumps(r, indent=1))
+        return
+    if not embed:
+        typer.echo(semantic.NOT_SET_UP + " (no placement coverage)", err=True)
+    _print_harvest(r)
