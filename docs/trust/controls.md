@@ -42,7 +42,7 @@ Each line has one of three statuses:
 
 | Criteria | Status | How Keepfold meets it |
 | --- | --- | --- |
-| A1 Availability | Organisation | The user or firm runs the machine and its uptime. Safe writes protect files from half-written changes [claim: src/keepfold/atomic.py::replace; src/keepfold/vault.py::lock] |
+| A1 Availability | Organisation | The user or firm runs the machine and its uptime. Safe writes protect files from half-written changes [claim: src/keepfold/atomic.py::replace; src/keepfold/vault/lockfile.py::lock] |
 | C1 Confidentiality | Met in code | Private pages are left out of what tools return, as a rule the tools follow and not a lock on the files [claim: docs/PRIVACY.md::Private is a rule Keepfold's tools follow] |
 | PI1 Processing integrity | Met in code | The server stamps event fields, and the vault format is checked [claim: src/keepfold/events.py::Server-stamped; src/keepfold/vault_format.py] |
 | P1 Notice | Met in code | The privacy page [claim: docs/PRIVACY.md] |
@@ -64,7 +64,7 @@ Each line has one of three statuses:
 | 5.8 Security in project management | Organisation | [claim: org] |
 | 5.9 Inventory of assets | Organisation | [claim: org] |
 | 5.10 Acceptable use | Organisation | [claim: org] |
-| 5.12 and 5.13 Classification and labelling | Met in code | A page can be marked private, and share tiers decide what Keepfold shows when it writes as the user [claim: src/keepfold/vault.py::is_private] |
+| 5.12 and 5.13 Classification and labelling | Met in code | A page can be marked private, and share tiers decide what Keepfold shows when it writes as the user [claim: src/keepfold/vault/note.py::is_private] |
 | 5.14 Information transfer | Met in code | Every outbound connection is listed and switchable [claim: src/keepfold/egress.py::REGISTRY] |
 | 5.15 Access control | Met in code | Roles, spaces and grants [claim: ee/keepfold_business/src/keepfold_business/policy.py::can] |
 | 5.16 Identity management | Met in code | People records, disable and remove [claim: ee/keepfold_business/src/keepfold_business/users.py; ee/keepfold_business/src/keepfold_business/cascade.py::remove_user] |
@@ -76,7 +76,7 @@ Each line has one of three statuses:
 | 5.29 and 5.30 Continuity and ICT readiness | Organisation | The firm plans its own. Backup is built in [claim: src/keepfold/backup.py] |
 | 5.31 Legal and contractual requirements | Organisation | The firm decides its duties [claim: org] |
 | 5.32 Intellectual property | Met in code | The licence boundary is public [claim: LICENSE; ee/keepfold_business/LICENSE] |
-| 5.33 Protection of records | Met in code | Plain files with a lock, atomic writes and a chained audit trail [claim: src/keepfold/vault.py::lock; ee/keepfold_business/src/keepfold_business/audit.py::verify] |
+| 5.33 Protection of records | Met in code | Plain files with a lock, atomic writes and a chained audit trail [claim: src/keepfold/vault/lockfile.py::lock; ee/keepfold_business/src/keepfold_business/audit.py::verify] |
 | 5.34 Privacy and PII protection | Met in code | No telemetry, forget, ID number hiding [claim: docs/PRIVACY.md; src/keepfold/idmask.py::mask] |
 | 5.35 and 5.36 Independent review and compliance | Not applicable | No independent review has happened yet [claim: n/a] |
 | 5.37 Documented operating procedures | Met in code | The install, setup and team guides [claim: docs/INSTALL.md; docs/SETUP.md; docs/TEAM.md] |
@@ -103,7 +103,7 @@ Each line has one of three statuses:
 | --- | --- | --- |
 | 8.1 User endpoint devices | Organisation | [claim: org] |
 | 8.2 Privileged access | Met in code | Admin is not a read grant, and admin exports of a personal space are audited [claim: docs/PRIVACY.md::Team server (Business edition)] |
-| 8.3 Information access restriction | Met in code | Private pages, the access gate and team policy [claim: src/keepfold/vault.py::is_private; ee/keepfold_business/src/keepfold_business/policy.py::can] |
+| 8.3 Information access restriction | Met in code | Private pages, the access gate and team policy [claim: src/keepfold/vault/note.py::is_private; ee/keepfold_business/src/keepfold_business/policy.py::can] |
 | 8.4 Access to source code | Met in code | The core is MIT licensed and open [claim: LICENSE] |
 | 8.5 Secure authentication | Met in code | Authenticator codes, OpenID Connect, OAuth with PKCE, and an attempt limiter [claim: ee/keepfold_business/src/keepfold_business/local_auth.py::Limiter; ee/keepfold_business/src/keepfold_business/oauth.py::s256] |
 | 8.6 Capacity management | Organisation | [claim: org] |

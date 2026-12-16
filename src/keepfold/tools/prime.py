@@ -30,9 +30,7 @@ from keepfold import (
 )
 from keepfold.events import local_day
 from keepfold.index import _wrap
-from keepfold.prime import (
-    PRIME_PROMPT,
-)
+from keepfold.prime import PRIME_PROMPT
 from keepfold.prime_hook import OFF_LINE
 from keepfold.tools import prime_blocks
 from keepfold.tools.framing import page_label, served_title
