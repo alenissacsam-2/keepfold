@@ -57,6 +57,11 @@ _ORDER = {
 }
 
 
+def examples(*commands: str) -> str:
+    """A command's epilog: each example on its own line (typer joins single line breaks)."""
+    return "Examples:\n\n" + "\n\n".join(f"  {command}" for command in commands)
+
+
 # typer 0.29 prints <bool> after every flag, --help too; a flag takes no value, so show none
 _display_type = typer.core.TyperOption.display_type_rich
 

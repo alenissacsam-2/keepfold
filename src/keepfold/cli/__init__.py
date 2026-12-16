@@ -1,13 +1,10 @@
 """The `keepfold` command-line interface. Logic lives in the core modules.
 
 Each module holds one group of commands and attaches them to `root.app`, or to a sub-app it
-defines. This file imports them in an order that fixes the command order of `keepfold --help`,
-attaches the sub-apps and mounts plugins. It also re-exports the names other code reaches as
-`keepfold.cli.X`.
+defines. This file imports them all, attaches the sub-apps and re-exports the names other code
+reaches as `keepfold.cli.X`. `keepfold --help` lists the commands in the panels of
+`root.PANELS`, not in import order; plugins (`keepfold business`) mount when first needed.
 """
-
-# The imports after the `app` command must stay below it: that fixes the help order.
-# ruff: noqa: E402
 
 from __future__ import annotations
 
@@ -15,43 +12,35 @@ import importlib
 import sys
 import types
 
-# Root commands list in the order their modules are imported, so this order is the help order.
-from keepfold.cli import (  # isort: skip
-    scaffold,
-    health,  # noqa: F401
-    connect,
-    install,  # noqa: F401
-    vault_tools,  # noqa: F401
-    chats,
-    imports,
+from keepfold.cli import (
     about_you,
-    study,  # noqa: F401
-    recovery,  # noqa: F401
-    serve,  # noqa: F401
-    privacy,
-    search,  # noqa: F401
-    launch,
-)
-from keepfold.cli.root import app
-
-# `app` comes after `ask` and before `cram`, so it registers between the two imports.
-app.command("app")(launch.app_cmd)
-
-from keepfold.cli import (  # isort: skip
-    pocket,
     backups,
     browse,
     catalog,
+    chats,
     common,
+    connect,
     evaluate,
     exchange,
+    health,  # noqa: F401
+    imports,
+    install,  # noqa: F401
+    launch,
     lessons,
     llm,
     log,
     model,
     night,
+    pocket,
+    privacy,
+    recovery,  # noqa: F401
+    scaffold,
+    search,  # noqa: F401
+    serve,  # noqa: F401
     session,
+    study,  # noqa: F401
     topics,
+    vault_tools,  # noqa: F401
 )
 from keepfold.cli.backups import backup
 from keepfold.cli.backups import parse_recovery_key as _parse_recovery_key
@@ -76,7 +65,7 @@ from keepfold.cli.install import uninstall_steps
 from keepfold.cli.launch import app_cmd
 from keepfold.cli.model import _download_error, _download_setup, model_download
 from keepfold.cli.recovery import undo
-from keepfold.cli.root import EPILOG, mount_plugins
+from keepfold.cli.root import EPILOG, app, examples, mount_plugins
 from keepfold.cli.scaffold import init_vault as _init
 from keepfold.cli.study import FIRST_STEPS, _today_line, replay, today
 
@@ -115,6 +104,11 @@ __all__ = [
     "undo",
     "uninstall_steps",
 ]
+
+app.command(
+    "app",
+    epilog=examples("keepfold app", "keepfold app --no-open", "keepfold app --safe"),
+)(launch.app_cmd)
 
 for _name, _sub in (
     ("log", log.log_app),

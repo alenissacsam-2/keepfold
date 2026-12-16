@@ -1,0 +1,134 @@
+"""What every `keepfold` command must keep: grouped help, plain help text, a cheap import.
+
+These walk the whole command tree, so a new command that breaks a rule fails here. The
+`business` group comes from a plugin with its own help and is left out.
+"""
+
+from __future__ import annotations
+
+import re
+import subprocess
+import sys
+
+import pytest
+import typer
+import typer.main
+from typer.testing import CliRunner
+
+from keepfold.cli import app
+from keepfold.cli.root import PANELS
+
+runner = CliRunner()
+
+
+def _walk(command=None, path=()):
+    """(path, click command) for every visible command and group under the root."""
+    command = command or typer.main.get_command(app)
+    ctx = typer._click.core.Context(command)
+    yield path, command
+    for name in command.list_commands(ctx) if hasattr(command, "list_commands") else ():
+        sub = command.get_command(ctx, name)
+        if sub is None or sub.hidden or (not path and name == "business"):
+            continue
+        yield from _walk(sub, (*path, name))
+
+
+ALL = list(_walk())
+LEAVES_AND_GROUPS = [(path, cmd) for path, cmd in ALL if path]
+
+
+def _id(item) -> str:
+    return " ".join(item[0]) or "keepfold"
+
+
+def test_every_visible_top_level_command_is_in_a_panel():
+    root = typer.main.get_command(app)
+    ctx = typer._click.core.Context(root)
+    for name in root.list_commands(ctx):
+        command = root.get_command(ctx, name)
+        if not command.hidden and name != "business":
+            assert command.rich_help_panel in PANELS, name
+
+
+def test_the_panels_list_each_command_once():
+    names = [n for panel in PANELS.values() for n in panel]
+    assert len(names) == len(set(names))
+
+
+def test_help_prints_the_panels_in_order():
+    out = runner.invoke(app, ["--help"]).output
+    at = [out.index(f" {panel} ") for panel in PANELS]
+    assert at == sorted(at)
+
+
+@pytest.mark.parametrize("item", ALL, ids=_id)
+def test_help_renders_for_every_command(item):
+    path, _ = item
+    result = runner.invoke(app, [*path, "--help"])
+    assert result.exit_code == 0 and "Usage:" in result.output
+
+
+def _help_lines(command) -> list[str]:
+    return (command.help or "").strip().splitlines()
+
+
+@pytest.mark.parametrize("item", ALL, ids=_id)
+def test_a_summary_line_of_at_most_80_characters_leads_the_help(item):
+    lines = _help_lines(item[1])
+    assert lines, "no help text"
+    assert len(lines[0]) <= 80, lines[0]
+    assert len(lines) == 1 or not lines[1].strip(), "the summary is its own paragraph"
+
+
+# a design-note id (R52, task B7, Tier 0, D6 fix 4) or a module path leaked into help text
+LEAK = re.compile(
+    r"\b(?:R\d{1,3}[a-z]?|[A-Z]\d{1,2}[a-z]?|Tier \d|task [A-Z]\d+|fix \d)\b"
+    r"|\bkeepfold\.[a-z_]+\b|\b[a-z_]+\.py\b|\b_[a-z]+[a-z_]*\(|\bSPEC\b|§"
+)
+
+
+@pytest.mark.parametrize("item", ALL, ids=_id)
+def test_help_has_no_task_codes_or_module_names(item):
+    path, _ = item
+    out = runner.invoke(app, [*path, "--help"], env={"COLUMNS": "200"}).output
+    assert not LEAK.findall(out), LEAK.findall(out)
+
+
+def test_import_leaves_the_heavy_modules_out():
+    code = (
+        "import sys, keepfold.cli\n"
+        "heavy = ('numpy', 'keepfold.index', 'keepfold.index_store', 'keepfold.dashboard',\n"
+        "         'keepfold.brainmap', 'keepfold.planner', 'keepfold.levels', 'keepfold.update',\n"
+        "         'multiprocessing', 'importlib.metadata')\n"
+        "print(','.join(m for m in heavy if m in sys.modules))\n"
+    )
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == ""
+
+
+TEN_MOST_USED = [
+    ("app",),
+    ("setup",),
+    ("today",),
+    ("ask",),
+    ("recall",),
+    ("import",),
+    ("clip",),
+    ("forget",),
+    ("backup", "setup"),
+    ("doctor",),
+]
+
+
+@pytest.mark.parametrize("path", TEN_MOST_USED, ids=" ".join)
+def test_the_ten_most_used_commands_show_examples(path):
+    out = runner.invoke(app, [*path, "--help"], env={"COLUMNS": "200"}).output
+    assert "Examples:" in out and f"keepfold {' '.join(path)}" in out
+
+
+def test_today_names_the_longest_session_the_planner_takes():
+    from keepfold import planner
+
+    out = runner.invoke(app, ["today", "--help"], env={"COLUMNS": "200"}).output
+    assert f"to {planner.MINUTES_MAX} minutes" in out

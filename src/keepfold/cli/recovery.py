@@ -225,13 +225,14 @@ def restore(
     no_chats: RestoreNoChats = False,
     vault: VaultOpt = None,
 ) -> None:
-    """Unpack a backup into a new or empty folder, never over a vault; the restored vault
-    gets its own vault id, and what you forgot in the vault it is restored beside stays
-    forgotten. An encrypted backup opens with this computer's recovery key; on another computer
-    it asks for the passphrase or the written recovery key. `--latest [update|migrate]` picks
-    the newest backup of this vault, so rolling back after an update needs no path. A backup
-    also carries a safe subset of your settings and, if made with `--with-chats`, your Chat
-    history: restore shows what would change and asks before applying either."""
+    """Unpack a backup into a new or empty folder, never over a vault.
+
+    The restored vault gets its own vault id, and what you forgot in the vault it is restored beside
+    stays forgotten. An encrypted backup opens with this computer's recovery key; on another
+    computer it asks for the passphrase or the written recovery key. `--latest [update|migrate]`
+    picks the newest backup of this vault, so rolling back after an update needs no path. A backup
+    also carries a safe subset of your settings and, if made with `--with-chats`, your Chat history:
+    restore shows what would change and asks before applying either."""
     from keepfold import backup as backup_mod
 
     answers = _RestoreAnswers(yes, apply_settings, no_settings, apply_chats, no_chats)
@@ -462,8 +463,10 @@ def _commit_undo(v: Vault, session_id: str) -> None:
 @app.command()
 @cli_command
 def undo(session_id: str, vault: VaultOpt = None) -> None:
-    """Revert a session's vault commit; where a later session changed the same lines, the later
-    text is kept. Then restamp props and Today.md and commit."""
+    """Revert a session's vault commit.
+
+    Where a later session changed the same lines, the later text is kept. Then restamps props and
+    Today.md and commits."""
     from keepfold.vault import VaultError
 
     if not SESSION_ID_RE.fullmatch(session_id):
@@ -546,9 +549,11 @@ def history(
     as_json: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
     vault: VaultOpt = None,
 ) -> None:
-    """Show a page's history from the notes folder's git: each commit that changed it, newest
-    first, with the day, the chat session it belongs to, the lines added and removed, and the
-    page's path then. --show REV prints one old version; --restore REV puts it back.
+    """Show a page's history from the notes folder's git.
+
+    Lists each commit that changed it, newest first, with the day, the chat session it belongs to,
+    the lines added and removed, and the page's path then. --show REV prints one old version;
+    --restore REV puts it back.
 
     With git off it says "History is off" and why. Forgotten pages are never shown or restored."""
     from keepfold import page_history as ph

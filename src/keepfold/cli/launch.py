@@ -42,8 +42,10 @@ def app_cmd(
         ),
     ] = False,
 ) -> None:
-    """Open the Keepfold app in your browser: setup, AI apps, local model, browsing, vault.
-    Runs on 127.0.0.1 only and stops after 30 minutes idle."""
+    """Open the Keepfold app in your browser.
+
+    Set up Keepfold, connect AI apps and the local model, and manage browsing and your vault from
+    it. Runs on 127.0.0.1 only and stops after 30 minutes idle."""
     from keepfold.app import server
 
     if window and not safe:

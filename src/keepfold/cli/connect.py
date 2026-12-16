@@ -23,7 +23,7 @@ from keepfold.cli.common import cli_command, config_path, open_vault
 from keepfold.cli.health import doctor
 from keepfold.cli.launch import app_cmd
 from keepfold.cli.model import model_download
-from keepfold.cli.root import app
+from keepfold.cli.root import app, examples
 from keepfold.cli.scaffold import init_vault, install_folder, print_init_report
 
 
@@ -320,7 +320,9 @@ SetupPrintMcpConfig = Annotated[
 ]
 
 
-@app.command()
+@app.command(
+    epilog=examples("keepfold setup", "keepfold setup --dry-run", "keepfold setup --yes --no-model")
+)
 @cli_command
 def setup(
     *,
@@ -333,8 +335,10 @@ def setup(
     dry_run: SetupDryRun = False,
     print_mcp_config: SetupPrintMcpConfig = False,
 ) -> None:
-    """Set up Keepfold step by step (safe to rerun): vault, sample, model, Claude Code, Claude
-    desktop, checks."""
+    """Set up Keepfold step by step; safe to rerun.
+
+    The steps are the vault, the sample, the search model, Claude Code, Claude desktop and the
+    checks."""
     if print_mcp_config:
         print_mcp_config_snippet(
             vault or os.environ.get("KEEPFOLD_VAULT")

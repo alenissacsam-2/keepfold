@@ -165,8 +165,10 @@ def uninstall(
         ),
     ] = False,
 ) -> None:
-    """Take Keepfold out of your AI apps and stop it starting at login. Your vault and
-    ~/.keepfold are kept unless --remove-app-data; the last line says how to remove the program."""
+    """Take Keepfold out of your AI apps and stop it starting at login.
+
+    Your vault and ~/.keepfold are kept unless --remove-app-data; the last line says how to remove
+    the program."""
     from keepfold import appdata
 
     link = Path.home() / ".local" / "bin" / "keepfold"

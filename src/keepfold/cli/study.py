@@ -14,7 +14,7 @@ import typer
 
 from keepfold.cli.catalog import state_reason, sync_report_lines
 from keepfold.cli.common import VaultOpt, cli_command, open_vault, refuse_if_excluded
-from keepfold.cli.root import app
+from keepfold.cli.root import app, examples
 
 if TYPE_CHECKING:
     from keepfold.vault import Vault
@@ -81,7 +81,7 @@ def brief(vault: VaultOpt = None) -> None:
     _print_today(v, datetime.now(UTC))
 
 
-@app.command()
+@app.command(epilog=examples("keepfold today", "keepfold today --minutes 30"))
 @cli_command
 def today(
     minutes: Annotated[
@@ -128,9 +128,10 @@ def dashboard(
     ] = False,
     vault: VaultOpt = None,
 ) -> None:
-    """Rewrite index.md and open the dashboard: the Keepfold app's live home, starting the app
-    as `keepfold app` does when it is not running. Export snapshot (the app's Vault page) saves
-    an offline copy."""
+    """Rewrite index.md and open the dashboard.
+
+    The dashboard is the Keepfold app's live home; it starts the app as `keepfold app` does when it
+    is not running. Export snapshot (the app's Vault page) saves an offline copy."""
     from keepfold import dashboard as dashboard_mod
 
     v, now = open_vault(vault), datetime.now(UTC)
@@ -245,9 +246,10 @@ def replay(
     ] = False,
     vault: VaultOpt = None,
 ) -> None:
-    """Recompute all states and rewrite keepfold_status/keepfold_next where they changed.
+    """Recompute every state and rewrite keepfold_status and keepfold_next.
 
-    --dry-run prints a diff of what would change; --all lifts its 25-line cap per group."""
+    Only where they changed. --dry-run prints a diff of what would change; --all lifts its 25-line
+    cap per group."""
     from keepfold import levels, planner
     from keepfold.catalog import sync as catalog_sync
     from keepfold.events import local_day

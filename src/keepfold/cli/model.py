@@ -450,10 +450,12 @@ def _build(v: Vault, embed) -> None:
 @model_app.command("build")
 @cli_command
 def model_build(vault: VaultOpt = None) -> None:
-    """Build every chunk of the vault's vector cache (a recall builds only a second's worth).
-    Saves each minute; run it again to resume. Never downloads. Then, when the chosen search
-    model (`keepfold model use`) is downloaded but not in use yet, build its index in the
-    background; search switches to it once it is complete."""
+    """Build the vault's whole vector cache.
+
+    Builds every chunk (a recall builds only a second's worth). Saves each minute; run it again to
+    resume. Never downloads. Then, when the chosen search model (`keepfold model use`) is downloaded
+    but not in use yet, builds its index in the background; search switches to it once it is
+    complete."""
     from keepfold import semantic
     from keepfold.vault import VaultError
 
@@ -471,8 +473,10 @@ def model_build(vault: VaultOpt = None) -> None:
 @model_app.command("status")
 @cli_command
 def model_status(vault: VaultOpt = None) -> None:
-    """Show whether the model is downloaded and the vault's vector cache size. Also the chosen
-    search model, the one search uses now and how far the chosen one's index is built."""
+    """Show whether the model is downloaded and the vector cache size.
+
+    Also the chosen search model, the one search uses now and how far the chosen one's index is
+    built."""
     from keepfold import semantic
     from keepfold.vault import VaultError
 
@@ -532,9 +536,10 @@ def model_use(
     ],
     vault: VaultOpt = None,
 ) -> None:
-    """Choose the search model. Never downloads and never rebuilds by itself: search switches
-    once the chosen model is downloaded and its index built, and keeps the one it uses until
-    then."""
+    """Choose the search model.
+
+    Never downloads and never rebuilds by itself: search switches once the chosen model is
+    downloaded and its index built, and keeps the one it uses until then."""
     from keepfold import semantic
     from keepfold.app import wizard
     from keepfold.vault import VaultError
@@ -599,8 +604,9 @@ def model_prune(
     ] = False,
     vault: VaultOpt = None,
 ) -> None:
-    """Delete the indexes and the downloaded files of the search models not chosen (never the
-    one search uses now)."""
+    """Delete the search models you did not choose, with their indexes.
+
+    Deletes the indexes and the downloaded files, never those of the one search uses now."""
     from keepfold.vault import VaultError
 
     try:

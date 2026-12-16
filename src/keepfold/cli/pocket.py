@@ -59,7 +59,9 @@ def cram_cmd(
     as_json: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
     vault: VaultOpt = None,
 ) -> None:
-    """A one-page cram sheet for a dated test: its concepts, weakest first. Changes nothing."""
+    """Print a one-page cram sheet for a dated test.
+
+    Lists its concepts, weakest first. Changes nothing."""
     from keepfold import cram as cram_mod
 
     v = open_vault(vault)

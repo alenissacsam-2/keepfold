@@ -38,10 +38,11 @@ def mcp(
 @app.command()
 @cli_command
 def brain(vault: VaultOpt = None) -> None:
-    """Run this vault's brain: the one background process per vault that the hooks and the app
-    ask. Another brain already holding the vault makes this exit at once, with no error. It
-    stops after 20 minutes with no connection. Normally started for you; there is no need to run
-    it by hand."""
+    """Run this vault's brain, the background process the hooks and app ask.
+
+    It is the one process per vault that the hooks and the app ask. Another brain already holding
+    the vault makes this exit at once, with no error. It stops after 20 minutes with no connection.
+    Normally started for you; there is no need to run it by hand."""
     from keepfold import brain_host
     from keepfold.vault import vault_dir
 

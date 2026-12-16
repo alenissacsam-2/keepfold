@@ -21,7 +21,9 @@ def _closed(ids: list[str]) -> None:
 @session_app.command("sweep")
 @cli_command
 def session_sweep(vault: VaultOpt = None) -> None:
-    """Close sessions with no close event whose server has exited or that have idled 2 h."""
+    """Close sessions whose server has exited or that have idled 2 hours.
+
+    Only sessions with no close event."""
     from keepfold import session as session_mod
 
     _closed(session_mod.sweep(open_vault(vault, upgrade=False)))

@@ -20,8 +20,8 @@ if TYPE_CHECKING:
 
 night_app = typer.Typer(
     no_args_is_help=True,
-    help="The night passes (reading chats, filing "
-    "them into topics): on or off, their status, a run now.",
+    help="The night passes: read chats and file them into topics.\n\n"
+    "Turn them on or off, see their status, or run one now.",
 )
 
 
@@ -63,7 +63,9 @@ def _night_counts(c: dict) -> str:
 @night_app.command("status")
 @cli_command
 def night_status(vault: VaultOpt = None) -> None:
-    """Each night pass: on or off (`app.night`), its last run and result, what it waits for."""
+    """Show each night pass: on or off, its last run and result, what it waits for.
+
+    On or off is the `app.night` setting."""
     from keepfold import flags
     from keepfold.night import health, passes
 
@@ -101,7 +103,9 @@ def _set_night(on: bool) -> None:
 @night_app.command("on")
 @cli_command
 def night_on() -> None:
-    """Turn the night passes on (`app.night: true`): the app runs them with its chat import."""
+    """Turn the night passes on: the app runs them with its chat import.
+
+    Sets `app.night: true`."""
     _set_night(True)
     typer.echo("Night passes: on.")
 
@@ -123,8 +127,10 @@ def night_run(
     ] = "file",
     vault: VaultOpt = None,
 ) -> None:
-    """Run one night pass now, in the foreground, whether the night passes are on or off;
-    the file pass loads the search model if it is not in memory. Prints what it did."""
+    """Run one night pass now, in the foreground.
+
+    Works whether the night passes are on or off; the file pass loads the search model if it is not
+    in memory. Prints what it did."""
     import math
 
     from keepfold.events import EventLog

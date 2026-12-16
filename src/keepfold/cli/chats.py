@@ -38,8 +38,10 @@ def chats_cmd(
     limit: Annotated[int, typer.Option(help="Show at most this many.")] = 20,
     vault: VaultOpt = None,
 ) -> None:
-    r"""List past chats (Claude Code, and Claude Chat once imported), newest first; \[saved]
-    marks ones already saved. `keepfold chats archive` moves chat pages out of git."""  # \[ keeps
+    r"""List past chats, newest first.
+
+    Claude Code chats, and Claude Chat ones once imported; \[saved] marks ones already saved.
+    `keepfold chats archive` moves chat pages out of git."""
     # Rich markup in --help from eating [saved]
     from keepfold import chats, render
     from keepfold.events import EventLog
@@ -71,9 +73,11 @@ def chats_archive_cmd(
     ] = False,
     vault: VaultOpt = None,
 ) -> None:
-    """Move imported AI chat pages from resources/ into archive/chats/, which git ignores: they
-    stay searchable, links keep working, and they leave the vault's git (old commits keep
-    them). New chat pages go there too. --undo moves them back."""
+    """Move imported AI chat pages out of git into archive/chats/.
+
+    They move from resources/ into archive/chats/, which git ignores: they stay searchable, links
+    keep working, and they leave the vault's git (old commits keep them). New chat pages go there
+    too. --undo moves them back."""
     from keepfold import chat_archive
     from keepfold.vault import CHAT_ARCHIVE
 
@@ -138,10 +142,11 @@ def import_chats_cmd(
     auto: ImportChatsAuto = False,
     vault: VaultOpt = None,
 ) -> None:
-    """Import conversations from a claude.ai, ChatGPT, Gemini or Perplexity export so /keepfold can
-    learn from them like Claude Code chats. The service is detected from the file. Secrets are
-    redacted; re-importing a newer export updates them. With --auto, save past chats as chat
-    pages instead: your own turns only (a coding session as a short summary)."""
+    """Import chats from a claude.ai, ChatGPT, Gemini or Perplexity export.
+
+    So /keepfold can learn from them like Claude Code chats. The service is detected from the file.
+    Secrets are redacted; re-importing a newer export updates them. With --auto, save past chats as
+    chat pages instead: your own turns only (a coding session as a short summary)."""
     from keepfold import chats, importers
     from keepfold.vault import VaultError
 
@@ -195,10 +200,12 @@ def safety_net_cmd(
     ] = None,
     vault: VaultOpt = None,
 ) -> None:
-    """Record what the chat model forgot: topic touches for concepts and topics named in your
-    recent chat pages, and (with a local model already loaded) the concepts a chat explained,
-    as taught. Private chats and hidden subjects are skipped; what a chat model logged is not
-    repeated. The app runs it after each chat import."""
+    """Record what the chat model forgot to log from your recent chats.
+
+    Records topic touches for concepts and topics named in your recent chat pages and, with a local
+    model already loaded, the concepts a chat explained, as taught. Private chats and hidden
+    subjects are skipped; what a chat model logged is not repeated. The app runs it after each chat
+    import."""
     from keepfold import safety_net, semantic
 
     v = open_vault(vault)
@@ -228,10 +235,11 @@ def safety_net_cmd(
 @app.command("fact-harvest")
 @cli_command
 def fact_harvest_cmd(vault: VaultOpt = None) -> None:
-    """Save facts you stated about yourself in your recent chat pages (where you live, work or
-    study, what you work on, tools, goals, preferences) as about-me guesses, with a local model
-    already loaded. Your own words only; private chats and hidden subjects are skipped. The app
-    runs it after each chat import; `keepfold undo <session>` takes a pass back."""
+    """Save facts you stated about yourself in recent chats as about-me guesses.
+
+    Where you live, work or study, what you work on, tools, goals and preferences, found by a local
+    model that is already loaded. Your own words only; private chats and hidden subjects are
+    skipped. The app runs it after each chat import; `keepfold undo <session>` takes a pass back."""
     from keepfold import fact_harvest
 
     v = open_vault(vault)
@@ -303,9 +311,10 @@ def harvest_status(
     json_out: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
     vault: VaultOpt = None,
 ) -> None:
-    """Read-only: how the chat harvest is going: placement coverage,
-    bridged hubs, the yes-rate, the waiting backlog, the 7-day keep share, the empty rate per
-    app, and each run's pages with its `keepfold undo` command."""
+    """Show how the chat harvest is going (read-only).
+
+    Placement coverage, bridged hubs, the yes-rate, the waiting backlog, the 7-day keep share, the
+    empty rate per app, and each run's pages with its `keepfold undo` command."""
     from keepfold import harvest, semantic, topics
     from keepfold.catalog import Catalog
     from keepfold.events import EventLog, local_day

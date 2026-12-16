@@ -37,8 +37,9 @@ def sync_resolve_cmd(
     as_json: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
     vault: VaultOpt = None,
 ) -> None:
-    """Settle sync conflict copies that need no choice: identical ones, and ones that only add
-    lines. Changed lines are left for you."""
+    """Settle sync conflict copies that need no choice.
+
+    That means identical ones, and ones that only add lines. Changed lines are left for you."""
     from keepfold import sync_resolve
 
     r = sync_resolve.resolve(open_vault(vault), dry_run)
@@ -80,8 +81,10 @@ def export_context_cmd(
     ] = False,
     vault: VaultOpt = None,
 ) -> None:
-    """Your profile, preferences, contract rules and current goals as plain Markdown to paste
-    into other assistants: confirmed lines only, at most 6,000 characters, a dated snapshot."""
+    """Your profile and goals as Markdown to paste into other assistants.
+
+    Your profile, preferences, contract rules and current goals as plain Markdown: confirmed lines
+    only, at most 6,000 characters, a dated snapshot."""
     from keepfold import export_context as ec
     from keepfold.events import EventLog
 
@@ -253,8 +256,10 @@ def export_notes_cmd(
     passphrase_stdin: PassStdin = False,
     vault: VaultOpt = None,
 ) -> None:
-    """Your pages, levels.csv, claims.jsonl and the event log in a folder other tools can
-    read. Private pages stay out; a line an AI app guessed is marked (ask)."""
+    """Your pages and logs in a folder other tools can read.
+
+    Your pages, levels.csv, claims.jsonl and the event log. Private pages stay out; a line an AI app
+    guessed is marked (ask)."""
     from keepfold import export_notes
     from keepfold.events import EventLog
 
@@ -302,9 +307,10 @@ def export_open_cmd(
     dest: Annotated[Path, typer.Argument(help="A new or empty folder to unpack it into.")],
     passphrase_stdin: PassStdin = False,
 ) -> None:
-    """Decrypt and unpack an export made with `export notes --encrypt` into a new or empty
-    folder. The whole file is checked first; nothing is written if it was damaged, changed
-    or the passphrase is wrong."""
+    """Decrypt and unpack an encrypted export into a new or empty folder.
+
+    Opens an export made with `export notes --encrypt`. The whole file is checked first; nothing is
+    written if it was damaged, changed or the passphrase is wrong."""
     from keepfold import backupkeys, export_notes
 
     pw = backupkeys.prompt_passphrase(confirm=False, stdin=passphrase_stdin)

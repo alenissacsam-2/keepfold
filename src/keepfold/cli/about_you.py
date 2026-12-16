@@ -36,8 +36,9 @@ def claims_cmd(
     days: Annotated[int, typer.Option(help="With --unasked: days of me/ changes.")] = 14,
     vault: VaultOpt = None,
 ) -> None:
-    """List live claims on the me/ claim pages with their id and authorship tier.
-    --unasked and --summary print the other two views instead."""
+    """List the live claims on your me/ pages, with each one's id and tier.
+
+    --unasked and --summary print the other two views instead. The tier says who wrote the line."""
     from keepfold import claims, render
     from keepfold.events import EventLog
     from keepfold.vault import VaultError
@@ -193,7 +194,9 @@ def voice_measure(
     ] = False,
     vault: VaultOpt = None,
 ) -> None:
-    """Count how you write (sentence length, questions, greetings...) from your samples."""
+    """Count how you write (sentence length, questions, greetings...).
+
+    Counts them from your voice samples."""
     from keepfold import render, voice
 
     v = open_vault(vault)

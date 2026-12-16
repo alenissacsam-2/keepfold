@@ -35,9 +35,11 @@ def index_rebuild(
         ),
     ] = False,
 ) -> None:
-    """Delete the search index file (index.db, its -wal and -shm, quarantined copies, an old JSON
-    snapshot) and build it again from your pages. The index is a cache: your pages and events are
-    never touched. A brain running for the vault is asked to let go of the file first."""
+    """Delete the search index and build it again from your pages.
+
+    Deletes index.db, its -wal and -shm, quarantined copies and an old JSON snapshot. The index is a
+    cache: your pages and events are never touched. A brain running for the vault is asked to let go
+    of the file first."""
     from keepfold import index_admin, seams
 
     v = open_vault(vault, upgrade=False)
@@ -117,8 +119,9 @@ def concept_merge(src: str, dst: str, vault: VaultOpt = None) -> None:
 def concept_duplicates(
     limit: Annotated[int, typer.Option(help="pairs to show")] = 20, vault: VaultOpt = None
 ) -> None:
-    """List concept pairs that probably mean the same thing, with evidence and the merge
-    command for each. Read-only: it merges nothing."""
+    """List concept pairs that probably mean the same thing.
+
+    With the evidence and the merge command for each. Read-only: it merges nothing."""
     from keepfold import duplicates, semantic
 
     v = open_vault(vault)

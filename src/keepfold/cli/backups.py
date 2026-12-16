@@ -25,6 +25,7 @@ from keepfold.cli.common import (
     open_vault,
     open_vault_if_set,
 )
+from keepfold.cli.root import examples
 
 backup_app = typer.Typer(
     invoke_without_command=True,
@@ -89,11 +90,13 @@ def backup_secret(stdin: bool) -> tuple[str | None, str | None]:
     return (None, line) if line.startswith("AGE-SECRET-KEY-1") else (line, None)
 
 
-@backup_app.command("setup")
+@backup_app.command("setup", epilog=examples("keepfold backup setup", "keepfold backup check"))
 @cli_command
 def backup_setup(passphrase_stdin: PassStdin = False, vault: VaultOpt = None) -> None:
-    """Make your backup recovery key and encrypt every backup from now on, the automatic ones
-    too (no prompt at backup time). Asks for a passphrase twice and prints the recovery key once."""
+    """Make your backup recovery key and encrypt every backup from now on.
+
+    The automatic backups too (no prompt at backup time). Asks for a passphrase twice and prints the
+    recovery key once."""
     from keepfold import backup as backup_mod
     from keepfold import backupkeys
 
@@ -251,8 +254,10 @@ def backup_import_key(
     ] = None,
     vault: VaultOpt = None,
 ) -> None:
-    """On a new computer, store the written recovery key so backups made here are encrypted and
-    this computer opens the old ones. Type the key at the hidden prompt, or pipe it in (`-`)."""
+    """Store your written recovery key on a new computer.
+
+    Backups made here are then encrypted and this computer opens the old ones. Type the key at the
+    hidden prompt, or pipe it in (`-`)."""
     ident = parse_recovery_key(_read_recovery_key_line(source))
     if check is not None:
         _prove_key_opens(check, ident)
@@ -378,9 +383,11 @@ def backup_verify(
     passphrase_stdin: PassStdin = False,
     vault: VaultOpt = None,
 ) -> None:
-    """Restore the newest backup into a temp folder and compare it with the vault: pages, events
-    and a hash of each file. Exit 0 when it matches, 1 when it differs, 2 when there is no backup
-    or it cannot be opened. Edits made after the backup are reported apart, not as failures."""
+    """Restore the newest backup to a temp folder and compare it with the vault.
+
+    Compares pages, events and a hash of each file. Exit 0 when it matches, 1 when it differs, 2
+    when there is no backup or it cannot be opened. Edits made after the backup are reported apart,
+    not as failures."""
     _, res = _verify_newest(open_vault(vault).root, latest, passphrase_stdin)
     if not _print_verify(res):
         raise typer.Exit(1)
@@ -389,9 +396,11 @@ def backup_verify(
 @backup_app.command("rekey")
 @cli_command
 def backup_rekey(passphrase_stdin: PassStdin = False, vault: VaultOpt = None) -> None:
-    """Change the backup passphrase and rewrite the header of every portable backup of this vault
-    to the new one (the data is copied unchanged). For when the old passphrase leaked. Copies of
-    an old backup made earlier, on a stick or in a cloud folder, still open with the old one."""
+    """Change the backup passphrase on every portable backup of this vault.
+
+    Rewrites each portable backup's header to the new passphrase (the data is copied unchanged). For
+    when the old passphrase leaked. Copies of an old backup made earlier, on a stick or in a cloud
+    folder, still open with the old one."""
     from keepfold import atomic, backupkeys
     from keepfold import backup as backup_mod
     from keepfold.seal import X25519Recipient
@@ -439,10 +448,11 @@ def backup_shred(
     ],
     vault: VaultOpt = None,
 ) -> None:
-    """Make old backups unreadable: shred the keys of shreddable backups (`backup.shreddable:
-    true` in config.yaml) made before a date. The files stay; Keepfold and anyone holding them can
-    no longer open them. Not erasure: a copy of keyring.age made before, or a portable backup,
-    still opens."""
+    """Make old backups unreadable by shredding their keys.
+
+    Shreds the keys of shreddable backups (`backup.shreddable: true` in config.yaml) made before a
+    date. The files stay; Keepfold and anyone holding them can no longer open them. Not erasure: a
+    copy of keyring.age made before, or a portable backup, still opens."""
     from datetime import date
 
     from keepfold import backup as backup_mod

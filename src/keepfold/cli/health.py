@@ -15,7 +15,7 @@ import typer
 
 from keepfold import taint
 from keepfold.cli.common import VaultOpt, open_vault
-from keepfold.cli.root import app
+from keepfold.cli.root import app, examples
 
 
 def _machine_checks() -> list[tuple]:
@@ -193,7 +193,9 @@ DoctorDeep = Annotated[
 ]
 
 
-@app.command()
+@app.command(
+    epilog=examples("keepfold doctor", "keepfold doctor --privacy", "keepfold doctor --report")
+)
 def doctor(
     vault: VaultOpt = None,
     *,
@@ -204,12 +206,13 @@ def doctor(
     fix_permissions: DoctorFixPermissions = False,
     deep: DoctorDeep = False,
 ) -> None:
-    """Check Python/FTS5, the search model, PATH, the local model, OneDrive and the vault git,
-    then list where Keepfold connects; exit 1 on any FAIL. --security: the offline red team
-    (keepfold.redteam) instead. --report: the details for a bug report (--no-logs drops the
-    log tails). --fix-permissions:
-    owner-only permissions for the vault folder (D6 fix 4), the only way an existing vault's
-    permissions change."""
+    """Check that Keepfold works here and list where it connects.
+
+    Checks Python and FTS5, the search model, PATH, the local model, OneDrive and the vault's git,
+    then lists where Keepfold connects. Exits 1 on any FAIL. --security runs the offline red team
+    instead. --report prints the details for a bug report (--no-logs drops the log tails).
+    --fix-permissions sets owner-only permissions on the vault folder; it is the only way an
+    existing vault's permissions change."""
     from keepfold import doctor as doctor_mod
 
     if fix_permissions:
@@ -327,11 +330,13 @@ def migrate(
         ),
     ] = False,
 ) -> None:
-    """Move what Cortex (0.6.1 and older) left: ~/.cortex to ~/.keepfold, a vault's .cortex/ to
-    .keepfold/ with its ignore lines and note keys, and the AI-app connections; then bring each
-    vault to this Keepfold's format (a backup first; keepfold.migrations), also in a source
-    checkout. Exit 0 done or nothing to do, 2 blocked (an old Cortex still runs), 1 error: the
-    Cortex part's; a format upgrade that stops is reported per vault and retried at next open."""
+    """Move what Cortex (0.6.1 and older) left over to Keepfold.
+
+    Moves ~/.cortex to ~/.keepfold, a vault's .cortex/ to .keepfold/ with its ignore lines and note
+    keys, and the AI-app connections; then brings each vault to this Keepfold's format (a backup
+    first), also in a source checkout. Exit 0: done or nothing to do. Exit 2: blocked (an old Cortex
+    still runs). Exit 1: an error in the Cortex part. A format upgrade that stops is reported per
+    vault and retried at the next open."""
     from keepfold import migrate as migrate_mod
 
     if dry_run:

@@ -22,7 +22,7 @@ from keepfold.cli.common import (
     open_vault,
     open_vault_if_set,
 )
-from keepfold.cli.root import app
+from keepfold.cli.root import app, examples
 
 
 def _check_since(since: str | None) -> None:
@@ -91,9 +91,11 @@ def digest_cmd(
     limit: Annotated[int, typer.Option(min=1, max=50, help="Chats per digest.")] = 10,
     vault: VaultOpt = None,
 ) -> None:
-    """Review chats imported since your last digest: the topics each one seems to be about.
-    Each topic you confirm records a topic touch (context, never a grade); the chats listed are
-    not shown again. Runs only when you ask; local search only, no model."""
+    """Review chats imported since your last digest, topic by topic.
+
+    Shows the topics each chat seems to be about. Each topic you confirm records a topic touch
+    (context, never a grade); the chats listed are not shown again. Runs only when you ask; local
+    search only, no model."""
     from keepfold import digest, harvest, semantic, tombstone
     from keepfold.catalog import Catalog
     from keepfold.events import EventLog
@@ -132,8 +134,9 @@ def syllabus_cmd(
     ],
     vault: VaultOpt = None,
 ) -> None:
-    """Propose topics and dated exams, quizzes and deadlines from a syllabus. Nothing is
-    saved as a topic or an assessment until you click Create on it in the app's Review."""
+    """Propose topics and dated exams, quizzes and deadlines from a syllabus.
+
+    Nothing is saved as a topic or assessment until you click Create on it in the app's Review."""
     from keepfold import render, syllabus
 
     got = syllabus.propose(open_vault(vault), path)
@@ -431,7 +434,14 @@ ImportTier = Annotated[
 ]
 
 
-@app.command("import")
+@app.command(
+    "import",
+    epilog=examples(
+        "keepfold import ~/Downloads/chatgpt-export.zip",
+        "keepfold import ~/notes --dry-run",
+        "keepfold import undo BATCH_ID",
+    ),
+)
 @cli_command
 def import_cmd(
     path: ImportPath = None,
@@ -445,8 +455,10 @@ def import_cmd(
     tier: ImportTier = None,
     vault: VaultOpt = None,
 ) -> None:
-    """Import anything about you; the kind is detected from the file. Re-importing skips notes
-    and events already in and updates chats. `import-chats` still imports chat exports only."""
+    """Import anything about you; the kind is detected from the file.
+
+    Re-importing skips notes and events already in and updates chats. `import-chats` still imports
+    chat exports only."""
     from keepfold import memrec
 
     given = _check_import_options(source, tier, private)
@@ -528,9 +540,11 @@ def import_clients_cmd(
     dry_run: Annotated[bool, typer.Option("--dry-run", help="Count; write nothing.")] = False,
     vault: VaultOpt = None,
 ) -> None:
-    """R52: Tally exports or GST returns, one folder per client under clients/ in your vault
-    (`keepfold --vault <vault>/clients/<client> find ...` reads one client). Re-importing skips
-    what is already there and updates changed pages."""
+    """Import Tally exports or GST returns, one folder per client.
+
+    Each client gets a folder under clients/ in your vault (point --vault at
+    <vault>/clients/<client> to read one client). Re-importing skips what is already there and
+    updates changed pages."""
     from keepfold import importers
     from keepfold.vault import VaultError
 
@@ -545,7 +559,13 @@ def import_clients_cmd(
         )
 
 
-@app.command("clip")
+@app.command(
+    "clip",
+    epilog=examples(
+        "keepfold clip https://example.com/article",
+        "keepfold clip --file reading-list.txt --dry-run",
+    ),
+)
 @cli_command
 def clip_cmd(
     urls: Annotated[
@@ -574,9 +594,11 @@ def clip_cmd(
     ] = None,
     vault: VaultOpt = None,
 ) -> None:
-    """Save web pages as pages in your vault. Keepfold fetches only public sites, honours
-    robots.txt, and keeps the clean text (no images, scripts or links). Each site's own
-    terms of use still apply to what you save. Needs no web.agent_fetch setting: you typed it."""
+    """Save web pages as pages in your vault.
+
+    Keepfold fetches only public sites, honours robots.txt, and keeps the clean text (no images,
+    scripts or links). Each site's own terms of use still apply to what you save. Needs no
+    web.agent_fetch setting: you typed it."""
     from keepfold import webclip
     from keepfold.vault import VaultError
 
@@ -593,9 +615,8 @@ def clip_cmd(
 
 watch_app = typer.Typer(
     no_args_is_help=True,
-    help="Folders (and Zotero) that come in by "
-    "themselves: the app reads their new and changed files every 10 "
-    "minutes while it runs.",
+    help="Folders that import by themselves while the app runs.\n\n"
+    "The app reads their new and changed files (and Zotero's) every 10 minutes while it runs.",
 )
 
 

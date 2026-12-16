@@ -45,7 +45,9 @@ def lessons_list(
     json_out: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
     vault: VaultOpt = None,
 ) -> None:
-    """Every playbook: served or not (and why), its four verdict counts, last use and apps."""
+    """List every playbook: served or not, verdict counts, last use and apps.
+
+    Shows why a playbook is not served, and its four verdict counts."""
     from keepfold import lesson_health
     from keepfold.events import EventLog
 
@@ -78,8 +80,10 @@ def lessons_retire(
     ] = None,
     vault: VaultOpt = None,
 ) -> None:
-    """Retire a playbook: its tag becomes playbook-past and a line joins its Past section. The
-    page stays; tag it playbook again to revive it. `keepfold undo <session>` takes it back."""
+    """Retire a playbook.
+
+    Its tag becomes playbook-past and a line joins its Past section. The page stays; tag it playbook
+    again to revive it. `keepfold undo <session>` takes it back."""
     from keepfold import lesson_health
     from keepfold.tools.keepfold import Keepfold
 

@@ -50,9 +50,11 @@ def _print_latency(runner, st: dict | None) -> None:
 
 @llm_app.command("status")
 def llm_status() -> None:
-    """Which local runner (Ollama, llama.cpp or LM Studio on loopback) answers: runner, model,
-    port, whether LM Studio has it loaded, and a one-token latency test. Read-only: it never
-    starts LM Studio's server or loads a model (`keepfold llm start` does). Never downloads."""
+    """Show which local runner answers: Ollama, llama.cpp or LM Studio.
+
+    Looks on loopback for the runner, the model, the port, whether LM Studio has it loaded, and runs
+    a one-token latency test. Read-only: it never starts LM Studio's server or loads a model
+    (`keepfold llm start` does). Never downloads."""
     from keepfold import localllm
 
     conf = taint.config()
@@ -96,8 +98,10 @@ def llm_start(
         ),
     ] = None,
 ) -> None:
-    """Start an installed local runner: Ollama (its app, else `ollama serve`) or LM Studio
-    (`lms server start`), and wait until it answers. Never installs or downloads."""
+    """Start an installed local runner and wait until it answers.
+
+    Ollama (its app, else `ollama serve`) or LM Studio (`lms server start`). Never installs or
+    downloads."""
     from keepfold.app import wizard
     from keepfold.gpu import client
     from keepfold.vault import VaultError
@@ -119,7 +123,9 @@ def llm_start(
 
 @llm_app.command("test")
 def llm_test() -> None:
-    """Send the runner one synthetic prompt (never your data) and print its answer and time."""
+    """Send the runner one made-up prompt; print its answer and time.
+
+    The prompt is synthetic: it never contains your data."""
     runner = _local_llm()
     if runner is None:
         typer.echo("no local LLM found; see `keepfold llm status`")

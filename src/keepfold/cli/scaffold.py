@@ -68,8 +68,9 @@ def init(
         typer.Option("--default", help="Make this the default vault even when one is already set."),
     ] = False,
 ) -> None:
-    """Create or adopt a vault (idempotent; never touches notes); point ~/.keepfold at it when no
-    default vault is set yet, or with --default."""
+    """Create or adopt a vault (idempotent; never touches notes).
+
+    Points ~/.keepfold at it when no default vault is set yet, or with --default."""
     from keepfold.vault import Vault
 
     print_init_report(*init_vault(path.resolve(), default=default))
