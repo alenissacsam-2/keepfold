@@ -29,20 +29,18 @@ import json  # noqa: F401  (tests patch `index_store.json.loads`)
 import logging
 import os
 import sqlite3
-import sys
 import threading
 import weakref
 from pathlib import Path
 from typing import Any, Literal
 
-from keepfold import hot, vault_format
+from keepfold import hot, pkgforward, vault_format
 from keepfold.vault import Vault
 
 from . import consts, dbutil, lazy, netcheck, parallel, prepare, registry, schema, writes
 from .connection import _ConnectionMixin
 from .consts import DB_FILE, SQLITE_MIN
 from .folds import _FoldsMixin
-from .forward import forward_names
 from .hidden import _HiddenMixin
 from .maintenance import _MaintenanceMixin
 from .mentions import _MentionsMixin
@@ -188,7 +186,7 @@ class IndexStore(
         self._check_stop = threading.Event()  # ends a check that still waits its delay
 
 
-forward_names(
-    sys.modules[__name__],
+pkgforward.install(
+    __name__,
     (consts, dbutil, schema, lazy, netcheck, registry, writes, prepare, parallel),
 )

@@ -17,12 +17,12 @@ from __future__ import annotations
 
 import itertools
 import sqlite3
-import sys
 import threading
 import weakref
 from collections.abc import Mapping
 from typing import Any
 
+from keepfold import pkgforward
 from keepfold.index_cols import (  # noqa: F401  (the names other modules import from here)
     EDGE_KEYS,
     FENCE_RE,
@@ -38,7 +38,6 @@ from keepfold.index_cols import edge_targets as _edge_targets  # noqa: F401
 from keepfold.index_cols import plain as _plain  # noqa: F401
 from keepfold.index_cols import target as _target  # noqa: F401
 from keepfold.index_store import _FTS_COLS, _VIEW_COLS, IndexStore  # noqa: F401
-from keepfold.index_store.forward import forward_names
 from keepfold.vault import Vault
 
 from . import consts, fts_match, reading, rows, snapshot, untrusted
@@ -99,4 +98,4 @@ class Index(_ViewMixin, _RankingMixin, _GraphMixin, _FindMixin, _ReadMixin):
             self._opened_gen = self._store.gen
 
 
-forward_names(sys.modules[__name__], (consts, untrusted, reading, fts_match, snapshot, rows))
+pkgforward.install(__name__, (consts, untrusted, reading, fts_match, snapshot, rows))
