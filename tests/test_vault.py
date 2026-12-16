@@ -1,5 +1,7 @@
 import os
 import shutil
+import socket
+import sys
 import time
 from pathlib import Path
 
@@ -410,7 +412,7 @@ def test_a_coarse_clock_never_lets_a_second_taker_steal_a_live_lock(v, monkeypat
     """CI 27 Nov: time.time() ticks every 15.6 ms on Windows before Python 3.13, so a second
     Vault of this process tried in the holder's tick, built the same token, and its failed try
     unmarked the holder's: the live lock was then stolen as a leftover."""
-    monkeypatch.setattr(vault_mod.time, "time", lambda: 1795770412.091)
+    monkeypatch.setattr(time, "time", lambda: 1795770412.091)
     with Vault(v.root).lock(timeout=0.3), pytest.raises(VaultError), v.lock(timeout=0.3):
         pass
     assert not (v.root / ".keepfold" / "lock").exists()
@@ -540,9 +542,9 @@ def test_etime_parser(out, secs):
 def test_pid_started_on_a_mac_reads_ps_and_survives_its_absence(monkeypatch):
     import subprocess
 
-    monkeypatch.setattr(vault_mod.sys, "platform", "darwin")
+    monkeypatch.setattr(sys, "platform", "darwin")
     monkeypatch.setattr(
-        vault_mod.subprocess,
+        subprocess,
         "run",
         lambda *a, **k: subprocess.CompletedProcess(a[0], 0, stdout="  01:40\n"),
     )
@@ -555,7 +557,7 @@ def test_pid_started_on_a_mac_reads_ps_and_survives_its_absence(monkeypatch):
         raise subprocess.TimeoutExpired(a[0], 2)
 
     for run in (missing, slow, lambda *a, **k: subprocess.CompletedProcess(a[0], 1, stdout="")):
-        monkeypatch.setattr(vault_mod.subprocess, "run", run)
+        monkeypatch.setattr(subprocess, "run", run)
         assert vault_mod._pid_started(4242) is None
 
 
@@ -569,8 +571,8 @@ def test_replace_retries_permission_error(v, monkeypatch):
             raise PermissionError("locked by another program")
         return real(src, dst)
 
-    monkeypatch.setattr(vault_mod.os, "replace", flaky)
-    monkeypatch.setattr(vault_mod.time, "sleep", lambda s: None)
+    monkeypatch.setattr(os, "replace", flaky)
+    monkeypatch.setattr(time, "sleep", lambda s: None)
     v.set_field("problem", "lc-1", "status", "solved")
     assert len(calls) == 3
     assert v.read("problem", "lc-1").fields["status"] == "solved"
@@ -646,8 +648,8 @@ def test_replace_always_failing_is_vault_locked(v, monkeypatch):
     def locked(src, dst):
         raise PermissionError("locked by another program")
 
-    monkeypatch.setattr(vault_mod.os, "replace", locked)
-    monkeypatch.setattr(vault_mod.time, "sleep", lambda s: None)
+    monkeypatch.setattr(os, "replace", locked)
+    monkeypatch.setattr(time, "sleep", lambda s: None)
     with pytest.raises(VaultError) as e:
         v.set_field("problem", "lc-1", "status", "solved")
     assert code(e) == "vault_locked" and "lc-1.md" in str(e.value)
@@ -711,7 +713,7 @@ def test_iter_notes_leaves_out_browse_site_pages(tmp_path):
 
 def test_a_non_ascii_hostname_takes_and_releases_the_lock(v, monkeypatch):
     """Audit #6: a Cyrillic PC name on a cp1252 locale broke the token write and left the lock."""
-    monkeypatch.setattr(vault_mod.socket, "gethostname", lambda: "Иван-ПК")
+    monkeypatch.setattr(socket, "gethostname", lambda: "Иван-ПК")
     lock = v.root / ".keepfold" / "lock"
     with v.lock(timeout=0.3):
         assert lock.read_bytes().decode("utf-8").split()[2] == "Иван-ПК"
@@ -726,8 +728,8 @@ def test_own_live_lock_is_kept_after_the_hostname_changes(v, monkeypatch):
     lock then looked like another host's and was stolen once LOCK_STALE_S passed."""
     with v.lock(timeout=0.3):
         later = time.time() + vault_mod.LOCK_STALE_S + 60
-        monkeypatch.setattr(vault_mod.socket, "gethostname", lambda: "dhcp-10-4-2-7.campus.edu")
-        monkeypatch.setattr(vault_mod.time, "time", lambda: later)
+        monkeypatch.setattr(socket, "gethostname", lambda: "dhcp-10-4-2-7.campus.edu")
+        monkeypatch.setattr(time, "time", lambda: later)
         with pytest.raises(VaultError) as e, Vault(v.root).lock(timeout=0.3):
             pass
         assert code(e) == "vault_locked"

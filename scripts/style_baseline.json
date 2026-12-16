@@ -1225,13 +1225,20 @@
   "src/keepfold/prefetch.py": {
    "private_ids": 1
   },
-  "src/keepfold/prime.py": {
-   "cognitive": 11,
-   "cyclomatic": 3,
-   "long_functions": 1,
-   "long_module": 1,
-   "positional_args": 8,
-   "private_ids": 62
+  "src/keepfold/prime/assemble.py": {
+   "positional_args": 1
+  },
+  "src/keepfold/prime/claimlines.py": {
+   "positional_args": 1
+  },
+  "src/keepfold/prime/playbook_block.py": {
+   "positional_args": 1
+  },
+  "src/keepfold/prime/preferences.py": {
+   "positional_args": 1
+  },
+  "src/keepfold/prime/standing.py": {
+   "positional_args": 1
   },
   "src/keepfold/prime_hook.py": {
    "cognitive": 3,
@@ -1420,12 +1427,6 @@
   "src/keepfold/tools/patch/tool.py": {
    "positional_args": 1
   },
-  "src/keepfold/tools/prime.py": {
-   "cognitive": 7,
-   "cyclomatic": 3,
-   "long_functions": 3,
-   "private_ids": 14
-  },
   "src/keepfold/tools/read/find.py": {
    "positional_args": 2
   },
@@ -1483,14 +1484,6 @@
    "cyclomatic": 2,
    "positional_args": 1,
    "private_ids": 2
-  },
-  "src/keepfold/vault.py": {
-   "cognitive": 4,
-   "cyclomatic": 1,
-   "long_module": 1,
-   "nested_blocks": 2,
-   "positional_args": 1,
-   "private_ids": 15
   },
   "src/keepfold/vault_format.py": {
    "private_ids": 7

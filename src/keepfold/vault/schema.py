@@ -1,0 +1,86 @@
+"""What a page may hold: ids, field whitelists, enums and heading patterns."""
+
+from __future__ import annotations
+
+import re
+from datetime import date
+
+from .errors import invalid
+
+__all__ = [
+    "ID_RE",
+    "PRIVATE_BROWSE_DIR",
+    "CHAT_ARCHIVE",
+    "SET_FIELD_WHITELIST",
+    "TOOL_PROPS",
+    "ENUMS",
+    "HEADING_RE",
+    "UNCHECKED_RE",
+    "CHECKED_RE",
+    "check_day",
+]
+
+
+ID_RE = re.compile(r"^[a-z0-9][a-z0-9.-]{0,80}$")
+# The private browse folder, vault-relative: kept from Claude, git and the index.
+PRIVATE_BROWSE_DIR = "browse/private"
+# C5: imported AI chat pages (resources), vault-relative; git-ignored, read like resources/
+CHAT_ARCHIVE = "archive/chats"
+
+# The fields a tool may set, per kind. TOOL_PROPS are written only by set_tool_props.
+SET_FIELD_WHITELIST = {
+    "problem": {"status", "solved_on"},
+    "assessment": {"date", "outcome", "score", "summary"},
+    "application": {"status", "min_cgpa", "branches", "max_backlogs"},
+    "track": {"current_day", "status", "deadline", "summary"},
+    "resource": {"status", "summary", "url"},
+    "note": {"summary"},
+    "project": {"status", "summary"},
+    "decision": {"status", "summary", "review_on"},
+    "loop": {"status", "due", "summary", "blocker"},  # blocker: "" clears an intention's
+}
+TOOL_PROPS = {"keepfold_status", "keepfold_next"}
+ENUMS = {
+    ("problem", "status"): {"todo", "attempted", "solved"},
+    # taken: the test is done and the result is not out yet; only pending counts as coming up
+    ("assessment", "outcome"): {"pending", "taken", "pass", "fail", "unknown"},
+    # planner.STAGES in order (interview: the rounds), then the two that end an application
+    ("application", "status"): {
+        "applied",
+        "oa",
+        "interview",
+        "offer",
+        "accepted",
+        "joining_letter",
+        "rejected",
+        "withdrawn",
+    },
+    # the vocabulary of resource and note pages
+    ("resource", "resource_type"): {"book", "paper", "course", "video", "repo", "article", "other"},
+    ("resource", "status"): {"queued", "reading", "done", "reference"},
+    ("note", "note_type"): {"fleeting", "literature", "permanent", "structure"},
+    ("project", "status"): {"idea", "active", "paused", "shipped", "archived"},
+    ("decision", "status"): {"proposed", "accepted", "superseded", "retired"},
+    ("loop", "status"): {"open", "done", "dropped"},
+    ("loop", "loop_type"): {"commitment", "question", "idea"},
+    # a study plan or sprint; done or dropped leaves the plans and the deadlines
+    ("track", "status"): {"active", "done", "dropped"},
+}
+
+HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(.*?)[ \t]*$")
+UNCHECKED_RE = re.compile(r"^\s*[-*] \[ \] ")
+CHECKED_RE = re.compile(r"^\s*[-*] \[[xX]\] ")
+
+
+def check_day(name: str, value) -> None:
+    """YYYY-MM-DD and a real day, or the exam clock silently skips the note."""
+    try:
+        ok = bool(
+            isinstance(value, str)
+            and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value)
+            and date.fromisoformat(value)
+        )
+    except ValueError:
+        ok = False
+    if not ok:
+        raise invalid(f"{name} must be a date like 2026-11-30.")

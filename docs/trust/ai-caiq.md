@@ -29,7 +29,7 @@ Answer key: **Yes** means the code or a document does it. **No** means Keepfold 
 | --- | --- | --- |
 | Can the user back up and restore their data? | Yes. `keepfold backup` writes a zip of the vault, `keepfold restore` unpacks one into a new or empty folder, and an update backs the vault up first | [claim: src/keepfold/backup.py::restore; docs/STABILITY.md::Update backs up first] |
 | Can a team admin back up the team server? | Yes. `keepfold business backup` copies the team root, and `keepfold business restore` puts a backup into a new or empty folder. Restoring on a new machine does not put the recovery key into its credential store, and no command does that yet | [claim: ee/keepfold_business/src/keepfold_business/rootbackup.py::backup_root; ee/keepfold_business/src/keepfold_business/rootbackup.py::restore_root; docs/TEAM.md::Restoring on a new machine] |
-| Does Keepfold protect against half-written files? | Yes. Writes use a lock, a temporary file and an atomic replace | [claim: src/keepfold/vault.py::lock; src/keepfold/atomic.py::replace] |
+| Does Keepfold protect against half-written files? | Yes. Writes use a lock, a temporary file and an atomic replace | [claim: src/keepfold/vault/lockfile.py::lock; src/keepfold/atomic.py::replace] |
 | Is there a disaster recovery site or a service level? | N/A. Keepfold runs on the user's machine and sells no hosted service | [claim: n/a] |
 
 ## Change control
@@ -67,7 +67,7 @@ Answer key: **Yes** means the code or a document does it. **No** means Keepfold 
 | Does Keepfold send telemetry? | No | [claim: docs/PRIVACY.md::Local first] |
 | Can a customer see every outbound connection? | Yes. One registry lists them, `keepfold doctor --privacy` prints it, and a test keeps it complete | [claim: src/keepfold/egress.py::summary; tests/test_egress.py] |
 | Can the team server be kept from the internet? | Yes. Zero egress is on by default and blocks connections outside the private network | [claim: ee/keepfold_business/src/keepfold_business/config.py::zero_egress; ee/keepfold_business/src/keepfold_business/egress.py::EgressError] |
-| Are secrets and ID numbers kept out of stored notes and AI apps? | Partly. Keepfold scans for secrets before saving, and hides Aadhaar, PAN, passport and card numbers from cloud AI apps | [claim: src/keepfold/vault.py::scan_secrets; src/keepfold/idmask.py::mask] |
+| Are secrets and ID numbers kept out of stored notes and AI apps? | Partly. Keepfold scans for secrets before saving, and hides Aadhaar, PAN, passport and card numbers from cloud AI apps | [claim: src/keepfold/vault/secret_scan.py::scan_secrets; src/keepfold/idmask.py::mask] |
 | Can a person delete their data? | Yes. `keepfold forget` removes a page and its copies. Git history, backups and what AI apps already received stay, and the receipt says so | [claim: src/keepfold/forget/entry.py::forget; docs/PRIVACY.md::What it cannot remove] |
 | Does forget stop the same text coming back on import? | Yes. A tombstone of pseudonymised hashes is checked when notes and chats are imported. A hash is pseudonymised, not erased | [claim: src/keepfold/tombstone.py::Tombstone; src/keepfold/chat_import/landing.py::tombstone] |
 | Is data retained on a schedule? | On the team server, an admin sets a retention period per space. On a personal computer, the user decides | [claim: ee/keepfold_business/src/keepfold_business/cascade.py::retention_pass] |

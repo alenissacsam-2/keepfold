@@ -9,11 +9,11 @@ Keepfold has no SOC 2 report and no ISO 27001 certificate. See the [trust centre
 | Area | What Keepfold does | Where |
 | --- | --- | --- |
 | Local storage | Keeps notes and events as plain files in a folder you choose, with no account | [claim: docs/PRIVACY.md::Local first] |
-| Safe writes | Every change to the vault takes a lock, writes a temporary file and swaps it in with a retry | [claim: src/keepfold/vault.py::lock; src/keepfold/atomic.py::replace] |
+| Safe writes | Every change to the vault takes a lock, writes a temporary file and swaps it in with a retry | [claim: src/keepfold/vault/lockfile.py::lock; src/keepfold/atomic.py::replace] |
 | Network | Lists every place that can reach the network, and fails a test when one is missing | [claim: src/keepfold/egress.py::REGISTRY; tests/test_egress.py] |
 | Zero egress on the server | Refuses connections outside the private network unless the admin turns it off | [claim: src/keepfold/egress.py::EgressBlocked; ee/keepfold_business/src/keepfold_business/egress.py::EgressError] |
 | Untrusted note text | Wraps note text in `<untrusted_note>` for AI apps and sets a strict content security policy on the dashboard | [claim: src/keepfold/ask.py::untrusted_note; src/keepfold/dashboard/export.py::default-src 'none'] |
-| Secrets and ID numbers | Scans for secrets before saving and masks ID numbers | [claim: src/keepfold/vault.py::scan_secrets; src/keepfold/idmask.py::mask] |
+| Secrets and ID numbers | Scans for secrets before saving and masks ID numbers | [claim: src/keepfold/vault/secret_scan.py::scan_secrets; src/keepfold/idmask.py::mask] |
 | Forget | Removes a page from notes, events and caches, and keeps pseudonymised hashes so imports do not restore it. Git history, backups and what AI apps already received stay | [claim: src/keepfold/forget/entry.py::forget; src/keepfold/tombstone.py::Tombstone] |
 | Team access control | Applies roles, spaces and grants on every server request | [claim: ee/keepfold_business/src/keepfold_business/policy.py::can] |
 | Sign-in | Stores passwords as salted scrypt hashes, supports an authenticator code, and verifies sign-in tokens from an OpenID Connect provider | [claim: ee/keepfold_business/src/keepfold_business/local_auth.py::hash_password; ee/keepfold_business/src/keepfold_business/oidc.py::check_id_token] |

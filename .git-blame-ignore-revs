@@ -137,3 +137,11 @@ cf0fc469a8ca6b14ab05537fb6ba695ecf2c154a
 423fa2b3753d0b636bc3a5169601aa42153f6f93
 # refactor: review and forget plain comments, docstrings and names
 22972005b58702b980e9076d30462a66a8268973
+# refactor: vault.py becomes a package (move)
+d827e99a337fc72e79a308e9769781a3be98606b
+# refactor: vault functions inside the style limits
+2a2bba8707168afc1432a2272d2c52fd89f46796
+# refactor: prime.py becomes a package (move)
+783b0843ceba539c727879a2dcb88a5aef0bc098
+# refactor: prime and tools/prime functions inside the style limits
+85fd56a2cd39fe8c30d396fde63421202b5fb21e
