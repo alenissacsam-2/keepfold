@@ -24,11 +24,18 @@ class KeepfoldError(Exception):
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Refuse every redirect, so the Authorization header never goes to another host."""
+
     def redirect_request(self, *a, **k):
         return None  # the 3xx then surfaces as an HTTPError
 
 
 class Client:
+    """A connection to one team server: `call`, `find`, `read`, `add`, `log` and `me`.
+
+    `base_url` is https (http only for localhost); `token` is a bearer token the server issued.
+    """
+
     def __init__(
         self,
         base_url: str,
@@ -85,6 +92,7 @@ class Client:
         source: str | None = None,
         space: str | None = None,
     ) -> dict[str, Any]:
+        """Search the pages you may read; the filters narrow by date, source and space."""
         params = {
             "q": q,
             "limit": limit,
@@ -102,9 +110,11 @@ class Client:
         return self._send("GET", "/pages/" + urllib.parse.quote(ref, safe="@/"))["result"]
 
     def add(self, kind: str, title: str, **more: Any) -> dict[str, Any]:
+        """Add a page (`keepfold_add`); `more` carries the tool's other fields."""
         return self.call("keepfold_add", kind=kind, title=title, **more)
 
     def log(self, kind: str, payload: dict[str, Any], **more: Any) -> dict[str, Any]:
+        """Record an event (`keepfold_log`); the server stamps its id, time and source."""
         return self.call("keepfold_log", kind=kind, payload=payload, **more)
 
     def me(self) -> dict[str, Any]:
@@ -114,6 +124,7 @@ class Client:
     # ---- transport -------------------------------------------------------------------------------
 
     def _send(self, method: str, path: str, body: dict | None = None) -> dict[str, Any]:
+        """One request; the decoded JSON object, or a `KeepfoldError` for any failure."""
         headers = {"Authorization": f"Bearer {self._token}", "Accept": "application/json"}
         if self._client_name:
             headers["X-Keepfold-Client"] = self._client_name

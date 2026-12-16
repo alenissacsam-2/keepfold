@@ -296,16 +296,34 @@ def bench_browse(tmp: Path, visits: int) -> None:
 # ---- home and brain -----------------------------------------------------------------------
 
 
-def home_vault(root: Path, pages: int, dim: int = DIM) -> None:
-    """A vault of about `pages` pages shaped like a real one: topic hubs of uneven size (the
-    big ones split into groups), pages in 4 sub-topics each and chained by links, 8 % unsorted
-    chats (the ring), journal days, a few unfiled pages and 5 % with no vector."""
+def _store_home_vectors(root: Path, vecs: dict, dim: int) -> None:
+    """Write the page vectors into the vault's vector cache, one chunk each."""
     import hashlib
     from contextlib import closing
 
     from keepfold import vecstore
     from keepfold.semantic import CACHE
 
+    with closing(vecstore.connect(root / CACHE)) as con:
+        vecstore.prepare(con, {"model": "fake", "dim": dim})
+        vecstore.put(
+            con,
+            {
+                i: (
+                    hashlib.md5(np.asarray(v).tobytes()).hexdigest(),
+                    True,
+                    np.zeros(1, np.int32),
+                    np.asarray(v, np.float32)[None],
+                )
+                for i, v in vecs.items()
+            },
+        )
+
+
+def home_vault(root: Path, pages: int, dim: int = DIM) -> None:
+    """A vault of about `pages` pages shaped like a real one: topic hubs of uneven size (the
+    big ones split into groups), pages in 4 sub-topics each and chained by links, 8 % unsorted
+    chats (the ring), journal days, a few unfiled pages and 5 % with no vector."""
     rng = np.random.default_rng(4)
     for d in ("notes", "resources", "journal"):
         (root / d).mkdir(exist_ok=True)
@@ -363,20 +381,7 @@ def home_vault(root: Path, pages: int, dim: int = DIM) -> None:
     for i in range(loose):
         note("notes", f"loose-{i}", {"kind": "note", "title": f'"Loose {i}"'}, _page(rng, 800))
         vecs[f"loose-{i}"] = unit(rng.normal(size=dim))
-    with closing(vecstore.connect(root / CACHE)) as con:
-        vecstore.prepare(con, {"model": "fake", "dim": dim})
-        vecstore.put(
-            con,
-            {
-                i: (
-                    hashlib.md5(np.asarray(v).tobytes()).hexdigest(),
-                    True,
-                    np.zeros(1, np.int32),
-                    np.asarray(v, np.float32)[None],
-                )
-                for i, v in vecs.items()
-            },
-        )
+    _store_home_vectors(root, vecs, dim)
     print(
         f"  {topics} topics, {n} topic pages, {chats} chats, {days} days, {loose} unfiled, "
         f"{len(vecs)} vectors"
@@ -514,14 +519,14 @@ def bench_home(tmp: Path, pages: int, runs: int, vault: Path | None, relayout: b
     print(f"  vault at {root}")
 
 
-# ---- baseline (R53: today's code, before R71's persistent index) --------------------------
+# ---- baseline (today's code, before the persistent index) --------------------------
 
 DOCS = HERE.parent / "docs" / "benchmarks"
 _SYL = "ka lo mi ne ru sa te vi zo ba de fi gu ho ja ku le mo nu pi".split()
 VOCAB = np.array(sorted({a + b + c for a in _SYL for b in _SYL for c in _SYL}))[:4000]
 
 
-GRAPH = {"on": False, "names": False}  # --graph / --names (R60 G3)
+GRAPH = {"on": False, "names": False}  # --graph / --names
 _PLACE = "Bay Hall Lane Court Ridge Mill Quay Park Hill Row".split()
 
 
@@ -927,12 +932,12 @@ def bench_baseline(
     print(_table({label: row}))
 
 
-# ---- R58 T8: the rest at 50k -------------------------------------------------------------
+# ---- the rest at 50k -------------------------------------------------------------
 
 REST_GATES = {  # seconds at 50,000 pages (docs/benchmarks/scale.md, "The rest at 50k")
     # about 1.5x the 11 Dec run on a loaded box; the plan's were 30, 10, 60, 2, 30, 40, 40. The
-    # dashboard's is the first layout of the brain (98 s measured since R58 T8g, a rebuild 53 s):
-    # see the doc.
+    # dashboard's is the first layout of the brain (98 s measured since the layout change, a
+    # rebuild 53 s): see the doc.
     # lint_s and night_lint_s: 1.5x the T8d runs (39 s and 42 s)
     "dashboard_s": 150.0,
     "today_s": 8.0,
@@ -1041,7 +1046,7 @@ def bench_rest(tmp: Path, pages: int, tmp_root: str | None) -> None:
     )
 
 
-# ---- R71 modes ----------------------------------------------------------------------------
+# ---- the persistent-index modes ----------------------------------------------------------
 
 
 def _need(mode: str, *mods: str) -> bool:
@@ -1060,28 +1065,30 @@ def _flags(root: Path, tmp_root: str | None) -> list[str]:
     )
 
 
+def _paths_in(x):
+    """Every non-blank string in a loaded config (nested too), as a resolved path."""
+    if isinstance(x, str):
+        if x.strip():
+            yield Path(os.path.expanduser(x)).resolve()
+    elif isinstance(x, dict):
+        for y in x.values():
+            yield from _paths_in(y)
+    elif isinstance(x, list):
+        for y in x:
+            yield from _paths_in(y)
+
+
 def _existing(vault: Path) -> Path:
     """--vault DIR for `incremental` and `brain`: exit unless it is a folder that is not under
     the real ~/.keepfold nor a path named in its config.yaml (read to compare, never printed)."""
     root = vault.resolve()
     home = (REAL_HOME / ".keepfold").resolve()
     named = {home}
-
-    def walk(x) -> None:
-        if isinstance(x, str):
-            named.add(Path(os.path.expanduser(x)).resolve()) if x.strip() else None
-        elif isinstance(x, dict):
-            for y in x.values():
-                walk(y)
-        elif isinstance(x, list):
-            for y in x:
-                walk(y)
-
     cfg = home / "config.yaml"
     if cfg.is_file():
         from ruamel.yaml import YAML
 
-        walk(YAML(typ="safe").load(cfg.read_text(encoding="utf-8")))
+        named |= set(_paths_in(YAML(typ="safe").load(cfg.read_text(encoding="utf-8"))))
     if any(root == n or n in root.parents or root in n.parents for n in named):
         raise SystemExit("--vault: refused, that is under ~/.keepfold or a vault its config names")
     if not root.is_dir():
@@ -1135,6 +1142,16 @@ def _checking(index) -> bool:
     return t is not None and t.is_alive()
 
 
+def _wait_for_check(index) -> None:
+    """Wait (at most CHECK_WAIT_S) for the store's startup check, and say how long it took."""
+    if not _checking(index):
+        return
+    t = time.perf_counter()
+    index._store._check_thread.join(CHECK_WAIT_S)
+    end = "ended" if not _checking(index) else f"still running after {CHECK_WAIT_S:.0f} s"
+    print(f"waited {time.perf_counter() - t:.1f} s for the store's startup check ({end})")
+
+
 def bench_incremental(
     tmp: Path, pages: int, tmp_root: str | None, vault: Path | None = None
 ) -> None:
@@ -1180,11 +1197,7 @@ def bench_incremental(
         while _checking(index) and k < 5:  # they run while the check does
             step(k, in_check)
             k += 1
-        if _checking(index):
-            t = time.perf_counter()
-            index._store._check_thread.join(CHECK_WAIT_S)
-            end = "ended" if not _checking(index) else f"still running after {CHECK_WAIT_S:.0f} s"
-            print(f"waited {time.perf_counter() - t:.1f} s for the store's startup check ({end})")
+        _wait_for_check(index)
         for j in range(5):
             step(k + j, refresh)
     finally:
@@ -1451,6 +1464,16 @@ def _check_big(pages: int, tmp_root: str | None) -> None:
         raise SystemExit("--pages 100000 or more needs --tmp (or KEEPFOLD_BENCH_TMP) on D:")
 
 
+def _latency_stats(xs: list[float]) -> dict:
+    """The median, p75 and p95 (ms) of `xs`, and how many there are."""
+    return {
+        "p50_ms": statistics.median(xs),
+        "p75_ms": statistics.quantiles(xs, n=4)[2],
+        "p95_ms": statistics.quantiles(xs, n=20)[18],
+        "n": len(xs),
+    }
+
+
 def prefetch_lat(root: Path, n: int) -> dict:
     """R56, in this process: `keepfold_prime(prompt, related_only=true)` through the brain's
     server (`build_server(..., call_lock=...)`, so its cache) with the SDK's in-memory client,
@@ -1478,15 +1501,6 @@ def prefetch_lat(root: Path, n: int) -> dict:
     prompts = [f"what do I know about {q}?" for q in _queries(n + 1)]
     server = mcp_server.build_server(Vault(root), "owner", None, call_lock=brain_mcp.CALL_LOCK)
     out: dict = {}
-
-    def stats(xs):
-        q = statistics.quantiles(xs, n=20)
-        return {
-            "p50_ms": statistics.median(xs),
-            "p75_ms": statistics.quantiles(xs, n=4)[2],
-            "p95_ms": q[18],
-            "n": len(xs),
-        }
 
     def prefetched(p):
         assert prefetch._BUSY.acquire(blocking=False)
@@ -1525,7 +1539,7 @@ def prefetch_lat(root: Path, n: int) -> dict:
                 hit.append(ms)
                 assert len(computed) == before, "a prefetched call must compute nothing"
                 assert got == want, "a hit is the miss's result"
-            out["miss"], out["hit"] = stats(miss), stats(hit)
+            out["miss"], out["hit"] = _latency_stats(miss), _latency_stats(hit)
 
     try:
         anyio.run(main)
@@ -1566,7 +1580,8 @@ R71 = {
 }
 
 
-def main() -> None:
+def _parse_args() -> argparse.Namespace:
+    """The command line."""
     ap = argparse.ArgumentParser()
     ap.add_argument(
         "what",
@@ -1653,7 +1668,42 @@ def main() -> None:
         action="store_true",
         help="home: keep the stored layout (no first-layout start)",
     )
-    args = ap.parse_args()
+    return ap.parse_args()
+
+
+# the child-process modes: each prints one JSON line for its parent to read
+_CHILD_RUNS = {
+    "baseline-build": lambda a: baseline_build(a.vault),
+    "baseline-run": lambda a: baseline_run(a.vault, a.queries),
+    "rest-run": lambda a: rest_run(a.vault),
+    "reopen-run": lambda a: reopen_run(a.vault),
+    "forget-run": lambda a: forget_run(a.vault, not a.no_loop),
+}
+
+
+def _run_bench(args: argparse.Namespace, tmp: Path) -> None:
+    """Run the benchmark `args.what` names in `tmp`."""
+    simple = {
+        "baseline": lambda: bench_baseline(tmp, args.pages, args.cap_gb, args.queries, args.tmp),
+        "recall": lambda: bench_recall(tmp, args.pages),
+        "forget": lambda: bench_forget(tmp, args.pages, args.tmp, not args.no_loop),
+        "vectors": lambda: bench_vectors(tmp, args.notes),
+        "vault": lambda: bench_vault(tmp, args.pages),
+        "home": lambda: bench_home(tmp, args.pages, args.runs, args.vault, not args.no_relayout),
+        "home-once": lambda: print(json.dumps(_home_once(args.vault, args.edit, args.miss))),
+    }
+    if args.what in ("incremental", "brain"):
+        R71[args.what](tmp, args.pages, args.tmp, args.vault)
+    elif args.what in simple:
+        simple[args.what]()
+    elif args.what in R71:
+        R71[args.what](tmp, args.pages, args.tmp)
+    else:
+        bench_browse(tmp, args.visits)
+
+
+def main() -> None:
+    args = _parse_args()
     RICH["on"], RICH["plant"] = args.rich, args.plant
     GRAPH["on"], GRAPH["names"] = args.graph, args.names
     CHECK_DELAY["s"] = args.check_delay
@@ -1665,44 +1715,13 @@ def main() -> None:
     if args.cap_gb and args.what.startswith("baseline-"):
         job = _cap_memory(args.cap_gb)  # noqa: F841  (held: the job lives as long as its handle)
     try:
-        if args.what == "baseline-build":
-            print(json.dumps(baseline_build(args.vault)))
-            return
-        if args.what == "baseline-run":
-            print(json.dumps(baseline_run(args.vault, args.queries)))
-            return
-        if args.what == "rest-run":
-            print(json.dumps(rest_run(args.vault)))
-            return
-        if args.what == "reopen-run":
-            print(json.dumps(reopen_run(args.vault)))
-            return
-        if args.what == "forget-run":
-            print(json.dumps(forget_run(args.vault, not args.no_loop)))
+        if args.what in _CHILD_RUNS:
+            print(json.dumps(_CHILD_RUNS[args.what](args)))
             return
         import keepfold
 
         print(f"{args.what} with {Path(keepfold.__file__).parent}")
-        if args.what == "baseline":
-            bench_baseline(tmp, args.pages, args.cap_gb, args.queries, args.tmp)
-        elif args.what == "recall":
-            bench_recall(tmp, args.pages)
-        elif args.what == "forget":
-            bench_forget(tmp, args.pages, args.tmp, not args.no_loop)
-        elif args.what in ("incremental", "brain"):
-            R71[args.what](tmp, args.pages, args.tmp, args.vault)
-        elif args.what in R71:
-            R71[args.what](tmp, args.pages, args.tmp)
-        elif args.what == "vectors":
-            bench_vectors(tmp, args.notes)
-        elif args.what == "vault":
-            bench_vault(tmp, args.pages)
-        elif args.what == "home":
-            bench_home(tmp, args.pages, args.runs, args.vault, not args.no_relayout)
-        elif args.what == "home-once":
-            print(json.dumps(_home_once(args.vault, args.edit, args.miss)))
-        else:
-            bench_browse(tmp, args.visits)
+        _run_bench(args, tmp)
     finally:
         stopping = args.vault if args.what == "brain" and args.vault else tmp / "vault"
         if args.what in ("brain", "clients", "failover") and stopping.is_dir():

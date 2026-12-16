@@ -69,77 +69,117 @@ def _n(text: str) -> int:
     return int(m.group()) if m else 0
 
 
+def _installing(s: State, t: str) -> tuple[dict, float]:
+    """The install step starts: the words differ for an update."""
+    status = (
+        f"Installing {keepfold(s.version)}…"
+        if s.mode == "update"
+        else "Downloading Python 3.14 and packages (first install only)…"
+    )
+    return {"step": "install", "status": status}, 0
+
+
+def _resolved(s: State, t: str) -> tuple[dict, float]:
+    """uv knows how many packages it installs."""
+    n = _n(t)
+    return {"packages": n, "status": f"Installing {n} packages…"}, 0.3
+
+
+def _download_started(s: State, t: str) -> tuple[dict, float] | None:
+    """A package download starts (only after uv said how many there are)."""
+    if not s.packages:
+        return None
+    return {"started": s.started + 1}, 0.3 + 0.4 * s.downloaded / (s.started + 1)
+
+
+def _download_done(s: State, t: str) -> tuple[dict, float] | None:
+    """A package download ends (only after uv said how many there are)."""
+    if not s.packages:
+        return None
+    done = s.downloaded + 1
+    return {"downloaded": done}, 0.3 + 0.4 * done / max(s.started, done)
+
+
+def _updated(s: State, t: str) -> tuple[dict, float]:
+    """An update finished; the app opens next."""
+    to = s.version or "the new version"
+    return {"step": "open", "status": f"Keepfold is updated to {to}. Opening it…"}, 0
+
+
+def _opened(s: State, t: str) -> tuple[dict, float]:
+    """The app is open again."""
+    to = s.version or "the new version"
+    status = (
+        f"Keepfold is updated to {to}. Restart Claude and your other AI apps so they reconnect."
+    )
+    return {"step": "open", "status": status}, 1
+
+
+# (how the line is matched, the pattern, what it means). The first rule that matches wins; the
+# meaning is (state changes, how far into the step 0..1) or a function of (state, line) that
+# returns it, or None when its condition does not hold. Order matters: "Downloading cpython"
+# comes before the general "Downloading ".
+_RULES: list[tuple[str, str, object]] = [
+    (
+        "prefix",
+        "waiting for process",
+        ({"step": "wait", "status": "Waiting for Keepfold to close…"}, 0),
+    ),
+    (
+        "prefix",
+        "closing ",
+        ({"step": "close", "status": "Closing programs that use Keepfold…"}, 0.5),
+    ),
+    ("prefix", "Installing Keepfold ", _installing),
+    ("prefix", "running: ", ({}, 0.02)),
+    ("prefix", "Downloading cpython", ({}, 0.05)),
+    ("prefix", "Downloaded cpython", ({}, 0.2)),
+    ("prefix", "Installed Python", ({}, 0.25)),
+    ("prefix", "Resolved ", _resolved),
+    ("prefix", "Downloading ", _download_started),
+    ("prefix", "Downloaded ", _download_done),
+    ("prefix", "Prepared ", ({}, 0.7)),
+    ("prefix", "Uninstalled ", ({}, 0.72)),
+    (
+        "regex",
+        r"Installed \d+ packages? ",
+        ({"status": "Getting Keepfold ready for a fast first start…"}, 0.8),
+    ),
+    ("prefix", "Bytecode compiled", ({}, 0.95)),
+    ("regex", r"Installed \d+ executables?", ({}, 1)),
+    ("prefix", "app: ", ({"step": "finish", "status": "Making shortcuts…"}, 0.3)),
+    ("prefix", "added to your PATH", ({}, 0.5)),
+    ("prefix", "shortcut: ", ({}, 0.6)),
+    ("prefix", "added to Apps & Features", ({}, 0.9)),
+    ("prefix", "Keepfold is updated", _updated),
+    ("equal", "opened the Keepfold app", _opened),
+    ("equal", "Keepfold is installed.", ({"step": "done", "status": "Keepfold is installed."}, 1)),
+]
+
+
+def _matches(kind: str, pattern: str, text: str) -> bool:
+    if kind == "prefix":
+        return text.startswith(pattern)
+    if kind == "equal":
+        return text == pattern
+    return re.match(pattern, text) is not None
+
+
+def _classify(s: State, text: str) -> tuple[dict, float | None]:
+    """What one log line means: (state changes, how far into the step 0..1 or None)."""
+    for kind, pattern, meaning in _RULES:
+        if not _matches(kind, pattern, text):
+            continue
+        result = meaning(s, text) if callable(meaning) else meaning
+        if result is not None:
+            return result
+    return {}, None
+
+
 def progress(s: State, line: str) -> State:
     """The state after one log line: the step and the bar never move backwards."""
-    t, v, to = line.strip(), keepfold(s.version), s.version or "the new version"
-    new: dict = {}
-    sub = None  # how far into the (new) step, 0..1
-    if t.startswith("waiting for process"):
-        new, sub = {"step": "wait", "status": "Waiting for Keepfold to close…"}, 0
-    elif t.startswith("closing "):
-        new, sub = {"step": "close", "status": "Closing programs that use Keepfold…"}, 0.5
-    elif t.startswith("Installing Keepfold "):
-        new, sub = (
-            {
-                "step": "install",
-                "status": (
-                    f"Installing {v}…"
-                    if s.mode == "update"
-                    else "Downloading Python 3.14 and packages (first install only)…"
-                ),
-            },
-            0,
-        )
-    elif t.startswith("running: "):
-        sub = 0.02
-    elif t.startswith("Downloading cpython"):
-        sub = 0.05
-    elif t.startswith("Downloaded cpython"):
-        sub = 0.2
-    elif t.startswith("Installed Python"):
-        sub = 0.25
-    elif t.startswith("Resolved "):
-        n = _n(t)
-        new, sub = {"packages": n, "status": f"Installing {n} packages…"}, 0.3
-    elif t.startswith("Downloading ") and s.packages:
-        new = {"started": s.started + 1}
-        sub = 0.3 + 0.4 * s.downloaded / (s.started + 1)
-    elif t.startswith("Downloaded ") and s.packages:
-        done = s.downloaded + 1
-        new, sub = {"downloaded": done}, 0.3 + 0.4 * done / max(s.started, done)
-    elif t.startswith("Prepared "):
-        sub = 0.7
-    elif t.startswith("Uninstalled "):
-        sub = 0.72
-    elif re.match(r"Installed \d+ packages? ", t):
-        new, sub = {"status": "Getting Keepfold ready for a fast first start…"}, 0.8
-    elif t.startswith("Bytecode compiled"):
-        sub = 0.95
-    elif re.match(r"Installed \d+ executables?", t):
-        sub = 1
-    elif t.startswith("app: "):
-        new, sub = {"step": "finish", "status": "Making shortcuts…"}, 0.3
-    elif t.startswith("added to your PATH"):
-        sub = 0.5
-    elif t.startswith("shortcut: "):
-        sub = 0.6
-    elif t.startswith("added to Apps & Features"):
-        sub = 0.9
-    elif t.startswith("Keepfold is updated"):
-        new, sub = {"step": "open", "status": f"Keepfold is updated to {to}. Opening it…"}, 0
-    elif t == "opened the Keepfold app":
-        new, sub = (
-            {
-                "step": "open",
-                "status": (
-                    f"Keepfold is updated to {to}. Restart Claude and your other AI apps so they "
-                    "reconnect."
-                ),
-            },
-            1,
-        )
-    elif t == "Keepfold is installed.":
-        new, sub = {"step": "done", "status": "Keepfold is installed."}, 1
+    new, sub = _classify(s, line.strip())
+    new = dict(new)
     order = list(SPANS[s.mode])
     if new.get("step", s.step) not in order:  # install has no "close" row: the words only
         new.pop("step")

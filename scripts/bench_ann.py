@@ -45,23 +45,16 @@ def _pct(xs, p):
     return float(np.percentile(xs, p))
 
 
-def synthetic(
-    rows: int,
-    out: Path | None,
-    dim: int = 384,
-    queries: int = 200,
-    k: int = 50,
-    tmp: Path = Path("ann-bench"),
-) -> None:
-    """The matrix lives in a memory-mapped file under `tmp` (3 GB at 2M rows), so the run needs
-    little RAM beyond the index (0.8 GB at 2M rows); the exact top k is one blocked pass."""
+def _synthetic_index(rows: int, dim: int, tmp: Path, rng: np.random.Generator):
+    """Fill a memory-mapped matrix with clustered unit vectors and build the index over it.
+
+    Returns (matrix file, matrix, index, seconds spent adding to the index)."""
     from usearch.index import Index
 
     from keepfold import ann_usearch as au
 
     tmp.mkdir(parents=True, exist_ok=True)
     f = tmp / f"synthetic-{rows}.npy"
-    rng = np.random.default_rng(7)
     centers = rng.normal(size=(max(100, rows // 1000), dim)).astype(np.float32)
     centers /= np.linalg.norm(centers, axis=1, keepdims=True)
     mat = np.lib.format.open_memmap(f, mode="w+", dtype=np.float32, shape=(rows, dim))
@@ -83,13 +76,14 @@ def synthetic(
         index.add(np.arange(a, b, dtype=np.uint64), mat[a:b])
         build += time.perf_counter() - t
     mat.flush()
-    qi = rng.integers(0, rows, queries)
-    qs = mat[qi] + 0.2 * rng.normal(size=(queries, dim)).astype(np.float32) / np.sqrt(dim)
-    qs /= np.linalg.norm(qs, axis=1, keepdims=True)
-    k2 = 40  # what `_rank` asks at limit 10: RANK_K x limit pages
-    top = np.zeros((queries, k), np.int64)
-    best = np.full((queries, k), -2.0, np.float32)
-    for a in range(0, rows, 100_000):  # one pass: the exact top k of every query
+    return f, mat, index, build
+
+
+def _exact_top(qs: np.ndarray, mat, rows: int, k: int) -> tuple[np.ndarray, np.ndarray]:
+    """One blocked pass: the exact top k ids and scores of every query."""
+    top = np.zeros((len(qs), k), np.int64)
+    best = np.full((len(qs), k), -2.0, np.float32)
+    for a in range(0, rows, 100_000):
         blk = qs @ np.asarray(mat[a : a + 100_000]).T
         cand = np.concatenate([best, blk], axis=1)
         ids = np.concatenate(
@@ -97,6 +91,29 @@ def synthetic(
         )
         o = np.argpartition(-cand, k - 1, axis=1)[:, :k]
         best, top = np.take_along_axis(cand, o, 1), np.take_along_axis(ids, o, 1)
+    return top, best
+
+
+def synthetic(
+    rows: int,
+    out: Path | None,
+    *,
+    dim: int = 384,
+    queries: int = 200,
+    k: int = 50,
+    tmp: Path = Path("ann-bench"),
+) -> None:
+    """The matrix lives in a memory-mapped file under `tmp` (3 GB at 2M rows), so the run needs
+    little RAM beyond the index (0.8 GB at 2M rows); the exact top k is one blocked pass."""
+    from keepfold import ann_usearch as au
+
+    rng = np.random.default_rng(7)
+    f, mat, index, build = _synthetic_index(rows, dim, tmp, rng)
+    qi = rng.integers(0, rows, queries)
+    qs = mat[qi] + 0.2 * rng.normal(size=(queries, dim)).astype(np.float32) / np.sqrt(dim)
+    qs /= np.linalg.norm(qs, axis=1, keepdims=True)
+    k2 = 40  # what `_rank` asks at limit 10: RANK_K x limit pages
+    top, best = _exact_top(qs, mat, rows, k)
     ms, rec, rec_k = [], [], []
     for n, q in enumerate(qs):
         t = time.perf_counter()
@@ -126,6 +143,46 @@ def synthetic(
             "load": os.environ.get("BENCH_LOAD", "unrecorded"),
         },
     )
+
+
+def _cand_recall(mx, tier, vecs: list, k: int) -> tuple[float, float, float]:
+    """Share of the exact top k the tier's candidates hold, and the candidate p50 and p95 in ms."""
+    out_, ms = [], []
+    for q in vecs:
+        want = {p for p, _, _ in mx.score(q, k)}
+        tt = time.perf_counter()
+        got = set(tier.candidates(q, k))
+        ms.append((time.perf_counter() - tt) * 1000)
+        out_.append(len(got & want) / len(want))
+    return statistics.mean(out_), _pct(ms, 50), _pct(ms, 95)
+
+
+def _query_vectors(mx, embed, qs: list[dict], dim: int) -> tuple[list, list]:
+    """Unit query vectors: 1000 jittered copies of stored vectors, and the questions embedded."""
+    live = np.flatnonzero(np.repeat(mx._st.alive, mx._st.n))
+    rng = np.random.default_rng(3)
+    synth = []
+    for r in rng.choice(live, 1000, replace=False):
+        q = np.asarray(mx._st.arr[r]) + 0.1 * rng.normal(size=dim).astype(np.float32) / np.sqrt(dim)
+        synth.append(q / np.linalg.norm(q))
+    real = []
+    for q in qs:
+        e = np.asarray(embed([q["q"]])[0], np.float32)
+        real.append(e / np.linalg.norm(e))
+    return synth, real
+
+
+def _ranking(bs, semantic, idx, embed, *, name: str, qs: list[dict]):
+    """(mean recall@50, mean nDCG@10, the top-50 ids per question) of the current tier."""
+    r50, nd, tops = [], [], []
+    with bs.patched(name):
+        semantic.recall(idx, "warm up", embed, 50, near=True)
+        for q in qs:
+            got = [h["id"] for h in semantic.recall(idx, q["q"], embed, 50, near=True)]
+            tops.append(got)
+            r50.append(sum(1 for i in q["rel"] if i in got[:50]) / len(q["rel"]))
+            nd.append(bs.scores(got, q["rel"])["nDCG@10"])
+    return statistics.mean(r50), statistics.mean(nd), tops
 
 
 def planted(pages: int, tmp: Path, out: Path | None) -> None:
@@ -163,52 +220,21 @@ def planted(pages: int, tmp: Path, out: Path | None) -> None:
     tier = ann_usearch.TIER
     stamp = mx._need(fresh=True).stamp()
     assert tier.ready(path, stamp)
-    live = np.flatnonzero(np.repeat(mx._st.alive, mx._st.n))
-    rng = np.random.default_rng(3)
-    synth = []
-    for r in rng.choice(live, 1000, replace=False):
-        q = np.asarray(mx._st.arr[r]) + 0.1 * rng.normal(size=dim).astype(np.float32) / np.sqrt(dim)
-        synth.append(q / np.linalg.norm(q))
-    real = []
-    for q in qs:
-        e = np.asarray(embed([q["q"]])[0], np.float32)
-        real.append(e / np.linalg.norm(e))
-
-    def cand_recall(vecs, k):
-        out_, ms = [], []
-        for q in vecs:
-            want = {p for p, _, _ in mx.score(q, k)}
-            tt = time.perf_counter()
-            got = set(tier.candidates(q, k))
-            ms.append((time.perf_counter() - tt) * 1000)
-            out_.append(len(got & want) / len(want))
-        return statistics.mean(out_), _pct(ms, 50), _pct(ms, 95)
-
-    g1_real, p50, p95 = cand_recall(real, 50)
-    g1_synth, _, _ = cand_recall(synth, 50)
+    synth, real = _query_vectors(mx, embed, qs, dim)
+    g1_real, p50, p95 = _cand_recall(mx, tier, real, 50)
+    g1_synth, _, _ = _cand_recall(mx, tier, synth, 50)
     g1_all = (g1_real * len(real) + g1_synth * len(synth)) / (len(real) + len(synth))
-
-    def ranking():
-        r50, nd, tops = [], [], []
-        with bs.patched(name):
-            semantic.recall(idx, "warm up", embed, 50, near=True)
-            for q in qs:
-                got = [h["id"] for h in semantic.recall(idx, q["q"], embed, 50, near=True)]
-                tops.append(got)
-                r50.append(sum(1 for i in q["rel"] if i in got[:50]) / len(q["rel"]))
-                nd.append(bs.scores(got, q["rel"])["nDCG@10"])
-        return statistics.mean(r50), statistics.mean(nd), tops
 
     ann._TIERS.clear()
     old = ann.EXACT_LIMIT_ROWS
     ann.EXACT_LIMIT_ROWS = 10**9
-    ex50, exnd, extops = ranking()
+    ex50, exnd, extops = _ranking(bs, semantic, idx, embed, name=name, qs=qs)
     ann.EXACT_LIMIT_ROWS = 0
     ann.register(ann.APPROX, tier)
-    a50, annd, atops = ranking()
+    a50, annd, atops = _ranking(bs, semantic, idx, embed, name=name, qs=qs)
     same_rank = sum(a[:10] == b[:10] for a, b in zip(atops, extops, strict=True))
     ann_usearch.build(db, dim)  # rebuild from vectors.db
-    r50, rnd, rtops = ranking()
+    r50, rnd, rtops = _ranking(bs, semantic, idx, embed, name=name, qs=qs)
     same_rebuild = sum(a[:10] == b[:10] for a, b in zip(atops, rtops, strict=True))
     ann.EXACT_LIMIT_ROWS = old
     _out(

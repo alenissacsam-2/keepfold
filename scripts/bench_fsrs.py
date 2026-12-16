@@ -111,6 +111,26 @@ def prepare(card_ids, ratings, elapsed):
     return (history, scored) if len(scored) >= MIN_ROWS else None
 
 
+def _rare_intervals(sub: list[tuple[int, int]], rows: list, first_rating: int) -> set[int]:
+    """The `delta_t` values to drop among the second reviews `sub` of one first rating: the
+    rarest ones, until 5 percent (at least 20 rows) are kept."""
+    counts: dict[int, int] = {}
+    for c, j in sub:
+        counts[rows[c][j][2]] = counts.get(rows[c][j][2], 0) + 1
+    threshold = max(len(sub) * 0.05, 20.0)
+    removed: set[int] = set()
+    taken = 0
+    for dt, cnt in sorted(counts.items(), key=lambda kv: (kv[1], -kv[0])):
+        if taken + cnt >= threshold:
+            if cnt < 6 or dt > (365 if first_rating == 4 else 100):
+                removed.add(dt)
+                taken += cnt
+        else:
+            removed.add(dt)
+            taken += cnt
+    return removed
+
+
 def _outliers(rows):
     """`_handle_outliers_and_continuity`: rows with i == 2 grouped by first rating drop the
     rarest `delta_t` values, then every row after a gap in `i` inside a card goes."""
@@ -123,20 +143,7 @@ def _outliers(rows):
         sub = [(c, j) for c, j in second if rows[c][j][5] == fr]
         if not sub:
             continue
-        counts: dict[int, int] = {}
-        for c, j in sub:
-            counts[rows[c][j][2]] = counts.get(rows[c][j][2], 0) + 1
-        threshold = max(len(sub) * 0.05, 20.0)
-        removed: set[int] = set()
-        taken = 0
-        for dt, cnt in sorted(counts.items(), key=lambda kv: (kv[1], -kv[0])):
-            if taken + cnt >= threshold:
-                if cnt < 6 or dt > (365 if fr == 4 else 100):
-                    removed.add(dt)
-                    taken += cnt
-            else:
-                removed.add(dt)
-                taken += cnt
+        removed = _rare_intervals(sub, rows, fr)
         drop |= {(c, j) for c, j in sub if rows[c][j][2] in removed}
         kept_any |= any(rows[c][j][2] not in removed for c, j in sub)
     if not kept_any:

@@ -43,6 +43,7 @@ def check_split(split: Path) -> tuple[str | None, list[str]]:
 
 
 def check_pins(root: Path) -> list[str]:
+    """Problems with the TEST_*.sha256 pin files under the data root."""
     errs = []
     for pin in sorted(root.glob("v*/TEST_*.sha256")):
         if not _HEX.fullmatch(pin.read_text(encoding="utf-8").strip()):
@@ -50,9 +51,40 @@ def check_pins(root: Path) -> list[str]:
     return errs
 
 
+_REQUIRED_KEYS = ("system", "system_version", "adapter_version", "dataset_hash")
+
+
+def _check_result_line(
+    path: Path, n: int, line: str, known: dict[str, str]
+) -> tuple[dict | None, str | None]:
+    """(record, None) for a good result line, (None, problem) for the first bad one."""
+    try:
+        record = json.loads(line)
+        for key in _REQUIRED_KEYS:
+            if not isinstance(record.get(key), str) or not record[key]:
+                raise ValueError(f"missing {key}")
+    except ValueError as e:
+        return None, f"{path}:{n}: {e}"
+    if record["dataset_hash"] not in known:
+        return None, f"{path}:{n}: dataset_hash {record['dataset_hash']} matches no split here"
+    return record, None
+
+
+def _check_result_totals(path: Path, seen: set, support: set) -> list[str]:
+    """Problems that only show once every line has been read."""
+    errs = []
+    if len(seen) != len({s[0] for s in seen}):
+        errs.append(f"{path}: one system has mixed versions or datasets")
+    for system in {x[0] for x in seen} - support:
+        errs.append(f"{path}: no support line for {system}")
+    if not seen:
+        errs.append(f"{path}: empty")
+    return errs
+
+
 def check_results(path: Path, known: dict[str, str]) -> list[str]:
     """Every line carries system, versions and a dataset hash that one known split produced."""
-    errs, support, seen = [], set(), set()
+    support, seen = set(), set()
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
     except OSError as e:
@@ -60,52 +92,38 @@ def check_results(path: Path, known: dict[str, str]) -> list[str]:
     for n, line in enumerate(lines, 1):
         if not line.strip():
             continue
-        try:
-            r = json.loads(line)
-            for k in ("system", "system_version", "adapter_version", "dataset_hash"):
-                if not isinstance(r.get(k), str) or not r[k]:
-                    raise ValueError(f"missing {k}")
-        except ValueError as e:
-            errs.append(f"{path}:{n}: {e}")
-            break
-        if r["dataset_hash"] not in known:
-            errs.append(f"{path}:{n}: dataset_hash {r['dataset_hash']} matches no split here")
-            break
-        seen.add((r["system"], r["system_version"], r["adapter_version"], r["dataset_hash"]))
-        if r.get("type") == "support":
-            support.add(r["system"])
-    if not errs:
-        if len(seen) != len({s[0] for s in seen}):
-            errs.append(f"{path}: one system has mixed versions or datasets")
-        for s in {x[0] for x in seen} - support:
-            errs.append(f"{path}: no support line for {s}")
-        if not seen:
-            errs.append(f"{path}: empty")
-    return errs
+        record, problem = _check_result_line(path, n, line, known)
+        if problem:
+            return [problem]
+        seen.add(tuple(record[key] for key in _REQUIRED_KEYS))
+        if record.get("type") == "support":
+            support.add(record["system"])
+    return _check_result_totals(path, seen, support)
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="memlife verify", description=__doc__.split("\n")[0])
-    ap.add_argument("results", nargs="*", help="result JSONL files to check")
-    ap.add_argument("--data", default=str(DATA_ROOT), help="data root holding v*/dev")
-    a = ap.parse_args(argv)
-    root = Path(a.data)
+    """Run the checks; print `ok ...` per good file, `FAIL ...` to stderr, exit 1 on any problem."""
+    parser = argparse.ArgumentParser(prog="memlife verify", description=__doc__.split("\n")[0])
+    parser.add_argument("results", nargs="*", help="result JSONL files to check")
+    parser.add_argument("--data", default=str(DATA_ROOT), help="data root holding v*/dev")
+    args = parser.parse_args(argv)
+    root = Path(args.data)
     errs, known = check_pins(root), {}
     splits = sorted(p.parent for p in root.glob("v*/*/MANIFEST.json"))
     if not splits:
         errs.append(f"{root}: no v*/<split>/MANIFEST.json found")
-    for s in splits:
-        h, e = check_split(s)
-        errs += e
-        if h and not e:
-            known[h] = str(s)
-            print(f"ok {s.relative_to(root).as_posix()} {h}")
-    for r in a.results:
-        errs += check_results(Path(r), known)
-        if not any(x.startswith(str(Path(r))) for x in errs):
-            print(f"ok {r}")
-    for e in errs:
-        print(f"FAIL {e}", file=sys.stderr)
+    for split in splits:
+        split_hash, split_errs = check_split(split)
+        errs += split_errs
+        if split_hash and not split_errs:
+            known[split_hash] = str(split)
+            print(f"ok {split.relative_to(root).as_posix()} {split_hash}")
+    for result in args.results:
+        errs += check_results(Path(result), known)
+        if not any(x.startswith(str(Path(result))) for x in errs):
+            print(f"ok {result}")
+    for err in errs:
+        print(f"FAIL {err}", file=sys.stderr)
     return 1 if errs else 0
 
 

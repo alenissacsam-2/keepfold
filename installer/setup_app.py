@@ -551,48 +551,59 @@ def check_dir(d: Path) -> None:
         )
 
 
-# twin: src/keepfold/doctor.py lock_down (D6 fix 4); its skip rules belong in both
+def _no_lock_reason(d: Path) -> str | None:
+    """Why the permissions of `d` are left as they are (a network drive, another drive than
+    LOCALAPPDATA's, no NTFS permissions), or None when they can be locked down."""
+    import ctypes
+
+    drive = os.path.splitdrive(str(d))[0]
+    if drive.startswith("\\\\"):
+        return "it is on a network drive"
+    if drive.casefold() != os.path.splitdrive(os.path.realpath(_local()))[0].casefold():
+        return "it is on another drive than your user folder"
+    fs = ctypes.create_unicode_buffer(64)
+    has_volume = ctypes.windll.kernel32.GetVolumeInformationW(
+        drive + "\\", None, 0, None, None, None, fs, 64
+    )
+    if not has_volume or fs.value != "NTFS":
+        return "its drive has no NTFS permissions"
+    return None
+
+
+def _account_sid(sysdir: Path) -> str | None:
+    """This account's SID from whoami, or None when it names no user or domain account."""
+    me = None
+    try:
+        out = subprocess.run(
+            [str(sysdir / "whoami.exe"), "/user", "/fo", "csv", "/nh"],
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=15,
+            stdin=subprocess.DEVNULL,
+            creationflags=NO_WINDOW,
+        ).stdout
+        me = out.strip().rpartition(",")[2].strip('"')
+    except OSError, subprocess.SubprocessError:
+        pass
+    if not me or not me.startswith(("S-1-5-21-", "S-1-12-1-")):
+        return None
+    return me
+
+
+# twin: src/keepfold/doctor.py lock_down; its skip rules belong in both
 def lock_down(d: Path) -> str:
     """Owner-only permissions for a new install folder `d`: only this account, SYSTEM and
     Administrators can change it, so no other account on the PC swaps a program Keepfold runs.
     Left as it is (and the line says why) on a network drive, a drive other than
     LOCALAPPDATA's (a reinstalled Windows makes a new account), a drive without NTFS
     permissions, or when whoami names no account. Returns a line for the log."""
-    import ctypes
-
     sysdir = Path(os.environ.get("SystemRoot") or r"C:\Windows", "System32")
     d = Path(os.path.realpath(d))
-    drive = os.path.splitdrive(str(d))[0]
-    fs = ctypes.create_unicode_buffer(64)
-    why = (
-        "it is on a network drive"
-        if drive.startswith("\\\\")
-        else "it is on another drive than your user folder"
-        if drive.casefold() != os.path.splitdrive(os.path.realpath(_local()))[0].casefold()
-        else "its drive has no NTFS permissions"
-        if not ctypes.windll.kernel32.GetVolumeInformationW(
-            drive + "\\", None, 0, None, None, None, fs, 64
-        )
-        or fs.value != "NTFS"
-        else None
-    )
-    me = None
-    if not why:
-        try:
-            out = subprocess.run(
-                [str(sysdir / "whoami.exe"), "/user", "/fo", "csv", "/nh"],
-                capture_output=True,
-                text=True,
-                errors="replace",
-                timeout=15,
-                stdin=subprocess.DEVNULL,
-                creationflags=NO_WINDOW,
-            ).stdout
-            me = out.strip().rpartition(",")[2].strip('"')
-        except OSError, subprocess.SubprocessError:
-            pass
-        if not me or not me.startswith(("S-1-5-21-", "S-1-12-1-")):
-            why = "whoami named no account"
+    why = _no_lock_reason(d)
+    me = None if why else _account_sid(sysdir)
+    if not why and me is None:
+        why = "whoami named no account"
     if why:
         return f"warning: the permissions of {d} were left as they are: {why}"
     # this account's entry first, inheritance off second: never a moment without access
@@ -631,41 +642,35 @@ def installed_items(d: Path) -> list[Path]:
     ]
 
 
-def install(
-    d: Path, opts: argparse.Namespace, say, src: Path | None = None
-) -> tuple[int, str] | None:
-    """Install into `d`; over a Cortex install (0.6.1 and older) also move its data and retire
-    it, returning `migrate`'s (exit code, message), else None."""
-    src = src or payload_dir()
-    wheel = wheel_in(src)
-    check_dir(d)
-    if opts.update and not (d / MARKER).is_file():
-        raise SetupError(f"Keepfold is not installed in {d}; run {EXE} without --update.")
-    old = old_install()
-    # uv cannot replace a running bin\keepfold.exe (os error 32); an old Cortex is closed too
+def _stop_programs_in_use(d: Path) -> None:
+    """uv cannot replace a running bin\\keepfold.exe (os error 32); an old Cortex is closed too.
+    Raises SetupError naming what is still running."""
     if busy := end_brains(in_use_all(d), lambda: in_use_all(d), *folders(d)):
         raise SetupError(
             in_use_text(busy)
             + " Close them, then run setup again: "
             + "; ".join(f"{path} (process {pid})" for pid, path in busy)
         )
-    fresh = not d.exists() or not any(d.iterdir())  # an install or update over one: left as is
-    d.mkdir(parents=True, exist_ok=True)
-    if fresh:
-        say(lock_down(d))
-    (d / MARKER).write_text(f"Keepfold is installed in this folder ({EXE}).\n", encoding="utf-8")
+
+
+def _copy_payload(src: Path, d: Path, wheel: Path) -> list[str]:
+    """Copy uv, the wheel and (when bundled) the pins into `d`; return the uv arguments that use
+    the pins. uv.lock's versions (installer/build.py): the same exe installs the same packages
+    every day."""
     for old_wheel in d.glob("keepfold-*.whl"):
         if old_wheel.name != wheel.name:
             old_wheel.unlink()
     shutil.copy2(src / "uv.exe", d / "uv.exe")
     shutil.copy2(wheel, d / wheel.name)
-    # uv.lock's versions (installer/build.py): the same exe installs the same packages every day
-    pins = []
-    if (src / "constraints.txt").is_file():
-        shutil.copy2(src / "constraints.txt", d / "constraints.txt")
-        # relative, run in `d`: uv 0.9.15 splits a -c path on spaces (uv#22290, fixed in 0.13)
-        pins = ["-c", "constraints.txt"]
-    say(f"Installing Keepfold {version_of(wheel)} into {d} (downloads Python and packages)...")
+    if not (src / "constraints.txt").is_file():
+        return []
+    shutil.copy2(src / "constraints.txt", d / "constraints.txt")
+    # relative, run in `d`: uv 0.9.15 splits a -c path on spaces (uv#22290, fixed in 0.13)
+    return ["-c", "constraints.txt"]
+
+
+def _uv_tool_install(d: Path, wheel: Path, pins: list[str], say) -> None:
+    """`uv tool install` of the wheel into `d`; a failure gets network advice."""
     try:
         # x64 Python on every PC: Windows on ARM runs it emulated, and some pinned packages
         # (cryptography, py-rust-stemmers) have no win_arm64 wheels
@@ -692,12 +697,11 @@ def install(
             "block the download, so another Wi-Fi can help. If Keepfold is open, "
             "close it (Quit on its page) and run setup again."
         ) from None
-    shutil.rmtree(d / "cache", ignore_errors=True)
-    drop_old_pythons(d, say)
-    try:
-        app_exe.make(d, version_of(wheel), say)
-    except OSError as e:
-        raise SetupError(f"Could not make {app_exe.NAME} ({e}).") from None
+
+
+def _register_install(d: Path, opts: argparse.Namespace, wheel: Path, say) -> Path:
+    """The PATH entry, shortcuts and Apps & Features entry that `opts` asks for; returns this
+    setup's own exe path."""
     me = Path(sys.executable).resolve()
     if getattr(sys, "frozen", False) and me != (d / EXE).resolve():
         shutil.copy2(me, d / EXE)  # Apps & Features runs this copy to uninstall
@@ -715,6 +719,36 @@ def install(
     if not opts.no_registry:
         register(d, version_of(wheel))
         say("added to Apps & Features (uninstall from there)")
+    return me
+
+
+def install(
+    d: Path, opts: argparse.Namespace, say, src: Path | None = None
+) -> tuple[int, str] | None:
+    """Install into `d`; over a Cortex install (0.6.1 and older) also move its data and retire
+    it, returning `migrate`'s (exit code, message), else None."""
+    src = src or payload_dir()
+    wheel = wheel_in(src)
+    check_dir(d)
+    if opts.update and not (d / MARKER).is_file():
+        raise SetupError(f"Keepfold is not installed in {d}; run {EXE} without --update.")
+    old = old_install()
+    _stop_programs_in_use(d)
+    fresh = not d.exists() or not any(d.iterdir())  # an install or update over one: left as is
+    d.mkdir(parents=True, exist_ok=True)
+    if fresh:
+        say(lock_down(d))
+    (d / MARKER).write_text(f"Keepfold is installed in this folder ({EXE}).\n", encoding="utf-8")
+    pins = _copy_payload(src, d, wheel)
+    say(f"Installing Keepfold {version_of(wheel)} into {d} (downloads Python and packages)...")
+    _uv_tool_install(d, wheel, pins, say)
+    shutil.rmtree(d / "cache", ignore_errors=True)
+    drop_old_pythons(d, say)
+    try:
+        app_exe.make(d, version_of(wheel), say)
+    except OSError as e:
+        raise SetupError(f"Could not make {app_exe.NAME} ({e}).") from None
+    me = _register_install(d, opts, wheel, say)
     drop_old_files(d, me, say, setup=not opts.no_registry)
     moved = None
     if old is not None:
@@ -851,7 +885,7 @@ def moved_text(code: int, text: str) -> str:
     return text
 
 
-# twin: src/keepfold/app/status.py test_copy (FX5); a fix belongs in both
+# twin: src/keepfold/app/status.py test_copy; a fix belongs in both
 def test_copy() -> bool:
     """Whether this runs with a home folder that is not the signed-in user's profile (a test
     copy): such a copy never changes the Run values or Task Scheduler."""
@@ -947,6 +981,33 @@ def carry_over(d: Path, say) -> None:
         say("removed the old Task Scheduler entry")
 
 
+def _delete(path: Path) -> None:
+    """Delete a file, or a folder with everything in it (uv's Python ships read-only files)."""
+    if path.is_dir():
+        shutil.rmtree(path, onexc=_force)
+    else:
+        path.unlink()
+
+
+def _remove_old_program(old: Path, d: Path, say) -> bool:
+    """Delete the old Cortex program files (never the new install); False, with a warning, when
+    one is in use so the old program stays."""
+    me = Path(sys.executable).resolve()
+    items = [old / n for n in (OLD_IN_PLACE if old == d else OLD_INSTALLED)]
+    try:
+        for p in [*items, *old.glob(OLD_WHEELS)]:
+            if p == me or not p.exists() or d.is_relative_to(p):  # never the new install
+                continue
+            _delete(p)
+    except OSError as e:
+        say(
+            f"warning: the old Cortex file {e.filename} is in use, so the old program stays; "
+            f"run {EXE} again once it is closed."
+        )
+        return False
+    return True
+
+
 def retire_old(old: Path, d: Path, opts: argparse.Namespace, say) -> None:
     """Once the new install answered: Cortex's Windows entries become Keepfold's, then its
     program files go (only the names its setup made), its marker, its folder when it is the
@@ -959,18 +1020,7 @@ def retire_old(old: Path, d: Path, opts: argparse.Namespace, say) -> None:
             if _old_shortcut_here(lnk, old):
                 lnk.with_name(OLD_LNK).unlink(missing_ok=True)
                 say(f"removed the old shortcut {lnk.with_name(OLD_LNK)}")
-    me = Path(sys.executable).resolve()
-    items = [old / n for n in (OLD_IN_PLACE if old == d else OLD_INSTALLED)]
-    try:
-        for p in [*items, *old.glob(OLD_WHEELS)]:
-            if p == me or not p.exists() or d.is_relative_to(p):  # never the new install
-                continue
-            shutil.rmtree(p, onexc=_force) if p.is_dir() else p.unlink()
-    except OSError as e:
-        say(
-            f"warning: the old Cortex file {e.filename} is in use, so the old program stays; "
-            f"run {EXE} again once it is closed."
-        )
+    if not _remove_old_program(old, d, say):
         return
     if old != d and not opts.no_path:
         set_user_path(drop_path(get_user_path(), str(old / "bin")))
@@ -1000,6 +1050,31 @@ def disconnect_apps(d: Path, say) -> None:
         say(f"warning: some AI apps still list Keepfold ({e}); remove it there by hand.")
 
 
+def _remove_installed_files(d: Path, me: Path, retry: str) -> None:
+    """Delete only the names install() creates (never a vault or other files kept here)."""
+    try:
+        for p in installed_items(d):
+            if p != me:
+                _delete(p)
+    except OSError as e:
+        raise SetupError(
+            f"Could not remove {e.filename}: a program still uses it. Close it, " + retry
+        ) from None
+
+
+def _remove_entries(d: Path, opts: argparse.Namespace) -> None:
+    """The shortcuts, PATH entry, Start at login and registry key that point at the files."""
+    if not opts.no_shortcuts:
+        for lnk in shortcut_paths():
+            lnk.unlink(missing_ok=True)
+            lnk.with_name(OLD_LNK).unlink(missing_ok=True)
+    if not opts.no_path:
+        set_user_path(drop_path(get_user_path(), str(d / "bin")))
+    if not opts.no_registry:
+        drop_login()
+        unregister()
+
+
 def uninstall(d: Path, opts: argparse.Namespace, say) -> bool:
     """Remove what install() made, files first; True when this exe runs from `d` and the
     caller must `remove_later(d)` once it has said goodbye."""
@@ -1023,24 +1098,9 @@ def uninstall(d: Path, opts: argparse.Namespace, say) -> bool:
             + "; ".join(f"{path} (process {pid})" for pid, path in busy)
         )
     me = Path(sys.executable).resolve()
-    try:  # only the names install() creates: never a vault or other files kept here
-        for p in installed_items(d):
-            if p != me:
-                shutil.rmtree(p, onexc=_force) if p.is_dir() else p.unlink()
-    except OSError as e:
-        raise SetupError(
-            f"Could not remove {e.filename}: a program still uses it. Close it, " + retry
-        ) from None
+    _remove_installed_files(d, me, retry)
     # the files are gone: now the entries that point at them (kept until here, for a retry)
-    if not opts.no_shortcuts:
-        for lnk in shortcut_paths():
-            lnk.unlink(missing_ok=True)
-            lnk.with_name(OLD_LNK).unlink(missing_ok=True)
-    if not opts.no_path:
-        set_user_path(drop_path(get_user_path(), str(d / "bin")))
-    if not opts.no_registry:
-        drop_login()
-        unregister()
+    _remove_entries(d, opts)
     marker.unlink()
     if opts.remove_app_data:  # last: an install that failed above keeps its data for the retry
         home = Path.home() / ".keepfold"
@@ -1798,24 +1858,19 @@ def uninstall_window(root, opts: argparse.Namespace, say_file) -> int:
     return 0
 
 
-def main(argv: list[str] | None = None) -> int:
-    opts = parse_args(argv)
-    logf = open(LOG, "w", encoding="utf-8", buffering=1)  # noqa: SIM115
+def _wait_for_app(opts: argparse.Namespace, say_file) -> None:
+    """Wait for `--wait-pid` (the Keepfold app) to exit, then for its launcher to let go of
+    the install folder."""
+    say_file(f"waiting for process {opts.wait_pid} (the Keepfold app) to exit")
+    wait_pid(opts.wait_pid)
+    for _ in range(10):  # its launcher, bin\keepfold-app.exe, exits a moment later
+        if not in_use(opts.dir):
+            break
+        time.sleep(0.3)
 
-    def say_file(line: str) -> None:
-        logf.write(line + "\n")
-        if sys.stdout is not None:
-            print(line)
 
-    if opts.wait_pid and (opts.quiet or not opts.update):  # the update window waits itself
-        say_file(f"waiting for process {opts.wait_pid} (the Keepfold app) to exit")
-        wait_pid(opts.wait_pid)
-        for _ in range(10):  # its launcher, bin\keepfold-app.exe, exits a moment later
-            if not in_use(opts.dir):
-                break
-            time.sleep(0.3)
-    if not opts.quiet:
-        return window(opts, say_file)
+def _run_quiet(opts: argparse.Namespace, say_file) -> int:
+    """Install, update or uninstall without a window; the exit code."""
     try:
         if opts.uninstall:
             if uninstall(opts.dir, opts, say_file):
@@ -1829,6 +1884,22 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as e:  # noqa: BLE001
         say_file(traceback.format_exc() if not isinstance(e, SetupError) else f"error: {e}")
         return 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    opts = parse_args(argv)
+    logf = open(LOG, "w", encoding="utf-8", buffering=1)  # noqa: SIM115
+
+    def say_file(line: str) -> None:
+        logf.write(line + "\n")
+        if sys.stdout is not None:
+            print(line)
+
+    if opts.wait_pid and (opts.quiet or not opts.update):  # the update window waits itself
+        _wait_for_app(opts, say_file)
+    if not opts.quiet:
+        return window(opts, say_file)
+    return _run_quiet(opts, say_file)
 
 
 if __name__ == "__main__":

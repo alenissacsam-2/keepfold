@@ -397,7 +397,8 @@ def med_of(rs: list[dict], *path: str) -> float | None:
     return round(statistics.median(vals), 2) if vals else None
 
 
-def main() -> None:
+def _parse_args() -> argparse.Namespace:
+    """The command line."""
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--sizes", type=int, nargs="+", default=[10_000, 20_000, 50_000])
     ap.add_argument("--runs", type=int, default=3)
@@ -422,69 +423,56 @@ def main() -> None:
     ap.add_argument(
         "--profile", action="store_true", help="one run, print the CPU self-time top 25"
     )
-    a = ap.parse_args()
-    if a.diff:
-        print(json.dumps(diff(Path(a.diff[0]), Path(a.diff[1]))))
-        return
-    work = Path(a.work)
-    work.mkdir(parents=True, exist_ok=True)
-    if a.same:
-        # same camera, no motion (reduced), 10k pages: two pictures of REF (the noise floor: a few
-        # dust sprites use Math.random) and one of this file; mean over 0.05 of 255 or over 0.3 % of the
-        # pixels more than 8 off fails
-        shots = {k: work / f"same-{k}.raw" for k in ("ref1", "ref2", "new")}
-        for k, src in (("ref1", a.same), ("ref2", a.same), ("new", None)):
-            drive(work, 10_000, js_text(src), "same", shot=shots[k], reduced=True)
-        floor, got = diff(shots["ref1"], shots["ref2"]), diff(shots["ref1"], shots["new"])
-        print(json.dumps({"ref_vs_ref": floor, "ref_vs_new": got}))
-        sys.exit(0 if got["mean_abs"] < 0.05 and got["share_over_8"] < 3e-3 else 1)
-    js = js_text(a.ref)
-    if a.shot:
-        out = drive(work, a.sizes[0], js, "shot", shot=Path(a.shot), reduced=True)
-        print(json.dumps({k: v for k, v in out.items() if k != "shot"}))
-        return
-    if a.profile:
-        r = drive(work, a.sizes[0], js, "prof", prof=True, frames=a.frames)
-        print("\n".join(r["profile"] + r["mount_lines"]))
-        return
-    res: dict = {
-        "label": a.label or (a.ref or "worktree"),
-        "host": f"{platform.processor()} {os.cpu_count()} cpus",
-        "note": a.note,
-        "runs": a.runs,
-        "sizes": {},
+    return ap.parse_args()
+
+
+def _same_view(a: argparse.Namespace, work: Path) -> None:
+    """--same: compare the 10k view of this file with REF's; exit 1 when they differ."""
+    # same camera, no motion (reduced), 10k pages: two pictures of REF (the noise floor: a few
+    # dust sprites use Math.random) and one of this file; mean over 0.05 of 255 or over 0.3 % of the
+    # pixels more than 8 off fails
+    shots = {k: work / f"same-{k}.raw" for k in ("ref1", "ref2", "new")}
+    for k, src in (("ref1", a.same), ("ref2", a.same), ("new", None)):
+        drive(work, 10_000, js_text(src), "same", shot=shots[k], reduced=True)
+    floor, got = diff(shots["ref1"], shots["ref2"]), diff(shots["ref1"], shots["new"])
+    print(json.dumps({"ref_vs_ref": floor, "ref_vs_new": got}))
+    sys.exit(0 if got["mean_abs"] < 0.05 and got["share_over_8"] < 3e-3 else 1)
+
+
+def _measure_size(a: argparse.Namespace, work: Path, js: str, n: int) -> dict:
+    """The medians over `--runs` runs at `n` pages."""
+    _, layout_s = blob_for(n, work)
+    rs = []
+    for k in range(a.runs):
+        r = drive(work, n, js, f"r{k}", frames=a.frames)
+        assert not r["errors"], r["errors"][:3]
+        rs.append(r)
+        print(
+            n,
+            k,
+            json.dumps({x: r[x] for x in ("mount_sync_ms", "mount_ms", "frame", "pick", "hover")}),
+            flush=True,
+        )
+    return {
+        "runs": rs,
+        "layout_s": layout_s,
+        "mount_ms": med_of(rs, "mount_ms"),
+        "mount_sync_ms": med_of(rs, "mount_sync_ms"),
+        "frame_median_ms": med_of(rs, "frame", "median"),
+        "frame_p95_ms": med_of(rs, "frame", "p95"),
+        "frame_cpu_median_ms": med_of(rs, "frame_cpu", "median"),
+        "frame_cpu_p95_ms": med_of(rs, "frame_cpu", "p95"),
+        "pick_median_ms": med_of(rs, "pick", "median"),
+        "pick_p95_ms": med_of(rs, "pick", "p95"),
+        "hover_call_median_ms": med_of(rs, "hover", "call_median"),
+        "hover_call_p95_ms": med_of(rs, "hover", "call_p95"),
+        "hover_frame_median_ms": med_of(rs, "hover", "frame_median"),
+        "renderer": rs[0].get("renderer"),
     }
-    for n in a.sizes:
-        _, layout_s = blob_for(n, work)
-        rs = []
-        for k in range(a.runs):
-            r = drive(work, n, js, f"r{k}", frames=a.frames)
-            assert not r["errors"], r["errors"][:3]
-            rs.append(r)
-            print(
-                n,
-                k,
-                json.dumps(
-                    {x: r[x] for x in ("mount_sync_ms", "mount_ms", "frame", "pick", "hover")}
-                ),
-                flush=True,
-            )
-        res["sizes"][str(n)] = {
-            "runs": rs,
-            "layout_s": layout_s,
-            "mount_ms": med_of(rs, "mount_ms"),
-            "mount_sync_ms": med_of(rs, "mount_sync_ms"),
-            "frame_median_ms": med_of(rs, "frame", "median"),
-            "frame_p95_ms": med_of(rs, "frame", "p95"),
-            "frame_cpu_median_ms": med_of(rs, "frame_cpu", "median"),
-            "frame_cpu_p95_ms": med_of(rs, "frame_cpu", "p95"),
-            "pick_median_ms": med_of(rs, "pick", "median"),
-            "pick_p95_ms": med_of(rs, "pick", "p95"),
-            "hover_call_median_ms": med_of(rs, "hover", "call_median"),
-            "hover_call_p95_ms": med_of(rs, "hover", "call_p95"),
-            "hover_frame_median_ms": med_of(rs, "hover", "frame_median"),
-            "renderer": rs[0].get("renderer"),
-        }
+
+
+def _write_results(a: argparse.Namespace, res: dict) -> None:
+    """Write the JSON and the markdown table into --out, and print the table."""
     text = json.dumps(res, indent=1, sort_keys=True)
     d = Path(a.out)
     d.mkdir(parents=True, exist_ok=True)
@@ -506,6 +494,36 @@ def main() -> None:
         + "\n",
         encoding="utf-8",
     )
+
+
+def main() -> None:
+    a = _parse_args()
+    if a.diff:
+        print(json.dumps(diff(Path(a.diff[0]), Path(a.diff[1]))))
+        return
+    work = Path(a.work)
+    work.mkdir(parents=True, exist_ok=True)
+    if a.same:
+        _same_view(a, work)
+    js = js_text(a.ref)
+    if a.shot:
+        out = drive(work, a.sizes[0], js, "shot", shot=Path(a.shot), reduced=True)
+        print(json.dumps({k: v for k, v in out.items() if k != "shot"}))
+        return
+    if a.profile:
+        r = drive(work, a.sizes[0], js, "prof", prof=True, frames=a.frames)
+        print("\n".join(r["profile"] + r["mount_lines"]))
+        return
+    res: dict = {
+        "label": a.label or (a.ref or "worktree"),
+        "host": f"{platform.processor()} {os.cpu_count()} cpus",
+        "note": a.note,
+        "runs": a.runs,
+        "sizes": {},
+    }
+    for n in a.sizes:
+        res["sizes"][str(n)] = _measure_size(a, work, js, n)
+    _write_results(a, res)
 
 
 if __name__ == "__main__":

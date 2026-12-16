@@ -139,7 +139,7 @@ def variant(name: str):
 
 
 def score_haystack(
-    root: Path, pages: dict, now, items: list[dict], embed, model: str, done: set
+    root: Path, pages: dict, now, items: list[dict], embed, *, model: str, done: set
 ) -> list[dict]:
     """Every item through every variant on the vault at `root`: {item fields, v: {variant:
     {got, n}}}, got the ranked session ids and n the hit count."""
@@ -162,68 +162,83 @@ def score_haystack(
     return rows
 
 
+def _run_lme(a, model: str, embed, tmp: Path) -> None:
+    """LongMemEval: each question's haystack through every variant, into this shard's file."""
+    qs = json.loads(a.lme.read_text("utf-8"))
+    k, n = (int(x) for x in a.shard.split("/"))
+    out = a.out / f"lme-{model}-{k}of{n}.jsonl"
+    probes = ab.probe_ids(qs)
+    done = ab.done_keys(out)
+    for j, q in enumerate((qs[: a.limit] if a.limit else qs)[k - 1 :: n], 1):
+        items = ab.lme_items(q, q["question_id"] in probes)
+        if all((i["id"], model) in done for i in items):
+            continue
+        t = time.perf_counter()
+        root, pages, _ = lme.make_vault(tmp / "lme" / str(j), q)
+        rows = score_haystack(
+            root, pages, lme.when(q["question_date"]), items, embed, model=model, done=done
+        )
+        ab.append(out, rows)
+        done |= {(r["id"], r["mode"]) for r in rows}
+        shutil.rmtree(tmp / "lme" / str(j), ignore_errors=True)
+        print(
+            f"lme {j} {q['question_id']} {len(rows)} rows {time.perf_counter() - t:.1f} s",
+            file=sys.stderr,
+            flush=True,
+        )
+
+
+def _locomo_items(conv: dict, known: set, limit: int) -> list[dict]:
+    """The questions of one LoCoMo conversation (the first `limit`, or all) as bench items."""
+    qas = conv["qa"][:limit] if limit else conv["qa"]
+    return [
+        {
+            "id": f"{conv['sample_id']}#{i}",
+            "dataset": "locomo",
+            "kind": "q",
+            "type": f"cat{qa.get('category')}",
+            "abs": qa.get("category") == 5,
+            "q": str(qa["question"]),
+            "gold": loc.gold(conv, qa, known),
+        }
+        for i, qa in enumerate(qas)
+    ]
+
+
+def _run_locomo(a, model: str, embed, tmp: Path) -> None:
+    """LoCoMo: each conversation's haystack through every variant, into this model's file."""
+    out = a.out / f"locomo-{model}.jsonl"
+    done = ab.done_keys(out)
+    for j, conv in enumerate(json.loads(a.locomo.read_text("utf-8")), 1):
+        hay = loc.haystack(conv)
+        items = _locomo_items(conv, set(hay["haystack_session_ids"]), a.limit)
+        if all((i["id"], model) in done for i in items):
+            continue
+        t = time.perf_counter()
+        root, pages, _ = lme.make_vault(tmp / "locomo" / str(j), hay)
+        now = max(s[1] for s in loc.sessions_of(conv)).replace(hour=12, minute=0) + timedelta(
+            days=1
+        )
+        rows = score_haystack(root, pages, now, items, embed, model=model, done=done)
+        ab.append(out, rows)
+        done |= {(r["id"], r["mode"]) for r in rows}
+        shutil.rmtree(tmp / "locomo" / str(j), ignore_errors=True)
+        print(
+            f"locomo {j} {conv['sample_id']} {len(rows)} rows {time.perf_counter() - t:.1f} s",
+            file=sys.stderr,
+            flush=True,
+        )
+
+
 def run(a, models_dir: Path, tmp: Path) -> None:
+    """Score the LongMemEval and LoCoMo haystacks the command line asks for."""
     model = a.model
     embed = lme.Cached(ab.load_bge(models_dir))
     t0 = time.perf_counter()
     if "lme" in a.run:
-        qs = json.loads(a.lme.read_text("utf-8"))
-        k, n = (int(x) for x in a.shard.split("/"))
-        out = a.out / f"lme-{model}-{k}of{n}.jsonl"
-        probes = ab.probe_ids(qs)
-        done = ab.done_keys(out)
-        for j, q in enumerate((qs[: a.limit] if a.limit else qs)[k - 1 :: n], 1):
-            items = ab.lme_items(q, q["question_id"] in probes)
-            if all((i["id"], model) in done for i in items):
-                continue
-            t = time.perf_counter()
-            root, pages, _ = lme.make_vault(tmp / "lme" / str(j), q)
-            rows = score_haystack(
-                root, pages, lme.when(q["question_date"]), items, embed, model, done
-            )
-            ab.append(out, rows)
-            done |= {(r["id"], r["mode"]) for r in rows}
-            shutil.rmtree(tmp / "lme" / str(j), ignore_errors=True)
-            print(
-                f"lme {j} {q['question_id']} {len(rows)} rows {time.perf_counter() - t:.1f} s",
-                file=sys.stderr,
-                flush=True,
-            )
+        _run_lme(a, model, embed, tmp)
     if "locomo" in a.run:
-        out = a.out / f"locomo-{model}.jsonl"
-        done = ab.done_keys(out)
-        for j, conv in enumerate(json.loads(a.locomo.read_text("utf-8")), 1):
-            hay = loc.haystack(conv)
-            known = set(hay["haystack_session_ids"])
-            qas = conv["qa"][: a.limit] if a.limit else conv["qa"]
-            items = [
-                {
-                    "id": f"{conv['sample_id']}#{i}",
-                    "dataset": "locomo",
-                    "kind": "q",
-                    "type": f"cat{qa.get('category')}",
-                    "abs": qa.get("category") == 5,
-                    "q": str(qa["question"]),
-                    "gold": loc.gold(conv, qa, known),
-                }
-                for i, qa in enumerate(qas)
-            ]
-            if all((i["id"], model) in done for i in items):
-                continue
-            t = time.perf_counter()
-            root, pages, _ = lme.make_vault(tmp / "locomo" / str(j), hay)
-            now = max(s[1] for s in loc.sessions_of(conv)).replace(hour=12, minute=0) + timedelta(
-                days=1
-            )
-            rows = score_haystack(root, pages, now, items, embed, model, done)
-            ab.append(out, rows)
-            done |= {(r["id"], r["mode"]) for r in rows}
-            shutil.rmtree(tmp / "locomo" / str(j), ignore_errors=True)
-            print(
-                f"locomo {j} {conv['sample_id']} {len(rows)} rows {time.perf_counter() - t:.1f} s",
-                file=sys.stderr,
-                flush=True,
-            )
+        _run_locomo(a, model, embed, tmp)
     print(f"done in {time.perf_counter() - t0:.0f} s", file=sys.stderr)
 
 
@@ -239,20 +254,23 @@ def hay_id(row: dict) -> str:
     return row["id"].partition("#p")[0] if row["kind"] == "probe" else row["id"]
 
 
+def _read_new_rows(path: Path, seen: set, into: list[dict]) -> None:
+    """Append the rows of a JSON-lines file whose (id, mode) is not `seen` yet; skip bad lines."""
+    if not path.exists():
+        return
+    for line in path.read_text("utf-8").splitlines():
+        with contextlib.suppress(ValueError):
+            r = json.loads(line)
+            if (r["id"], r["mode"]) not in seen:
+                seen.add((r["id"], r["mode"]))
+                into.append(r)
+
+
 def load_rows(out: Path, model: str) -> tuple[list[dict], list[dict]]:
     lmes, locs, seen = [], [], set()  # an id twice (two runs on one file): the first row
-    for path, dst in (
-        (sorted(out.glob(f"lme-{model}-*.jsonl")), lmes),
-        ([out / f"locomo-{model}.jsonl"], locs),
-    ):
-        for p in path:
-            if p.exists():
-                for line in p.read_text("utf-8").splitlines():
-                    with contextlib.suppress(ValueError):
-                        r = json.loads(line)
-                        if (r["id"], r["mode"]) not in seen:
-                            seen.add((r["id"], r["mode"]))
-                            dst.append(r)
+    for path in sorted(out.glob(f"lme-{model}-*.jsonl")):
+        _read_new_rows(path, seen, lmes)
+    _read_new_rows(out / f"locomo-{model}.jsonl", seen, locs)
     return lmes, locs
 
 
@@ -336,10 +354,18 @@ def pick(dev: list[dict], boot: Boot, kind: str) -> str:
     )
 
 
-def report(out: Path, model: str, md: Path | None) -> str:
-    lmes, locs = load_rows(out, model)
-    if not lmes:
-        raise SystemExit(f"no rows for {model} in {out}")
+def _shown_variants() -> list[str]:
+    """The variant names every table lists, in order."""
+    return ["A", *(f"B{int(t * 100)}" for t in TS), "C", *(f"D{int(t * 100)}" for t in TS)]
+
+
+def _headline_lines(model: str, lmes: list[dict], boot: Boot) -> tuple[list[str], dict]:
+    """The held-out table of every variant and the paired differences; also every variant's
+    held-out metrics, which the accept rule reads."""
+    lines = [
+        f"## {model}: LongMemEval-S, held-out split (odd), 95% bootstrap CIs, 1,000 resamples",
+        "",
+    ]
     dev = [r for r in lmes if not held_out(hay_id(r))]
     hold = [r for r in lmes if held_out(hay_id(r))]
     boot = Boot([hay_id(r) for r in lmes])
@@ -381,7 +407,13 @@ def report(out: Path, model: str, md: Path | None) -> str:
     for n in shown[1:]:
         d = boot.diff(ans, lambda r: hit_at(r, "A", 10), lambda r, n=n: hit_at(r, n, 10))
         lines.append(f"- {n}: {pct(d, 4)}")
-    # the accept rule on its numbers
+    return lines, allm
+
+
+def _accept_lines(lmes: list[dict], allm: dict, boot: Boot) -> list[str]:
+    """The accept rule on its numbers: constraints 1 and 2 for every variant, and the best one."""
+    shown = _shown_variants()
+    lines: list[str] = []
     a_all = metrics(lmes, "A", boot)
     lines += [
         "",
@@ -411,7 +443,13 @@ def report(out: Path, model: str, md: Path | None) -> str:
         f"Best held-out R@10 among those that pass 1 and 2 (A excluded): {best or 'none'}",
         "",
     ]
-    # per type, pooled, for the diagnosis
+    return lines
+
+
+def _type_lines(lmes: list[dict]) -> list[str]:
+    """Answerable R@10 by question type, pooled, for the diagnosis."""
+    shown = _shown_variants()
+    lines: list[str] = []
     lines += [
         "Answerable R@10 by question type (all 470, no CI):",
         "",
@@ -426,27 +464,46 @@ def report(out: Path, model: str, md: Path | None) -> str:
             + " | ".join(f"{np.mean([hit_at(r, n, 10) for r in rs]):.3f}" for n in shown)
             + " |"
         )
-    # LoCoMo
+    return lines
+
+
+def _locomo_lines(model: str, locs: list[dict]) -> list[str]:
+    """The LoCoMo held-out table."""
+    shown = _shown_variants()
+    lines: list[str] = []
+    lb = Boot([r["id"] for r in locs])
+    lh = [r for r in locs if held_out(r["id"])]
+    head = [r for r in lh if r["type"] in {"cat1", "cat2", "cat3", "cat4"} and r["gold"]]
+    cat5 = [r for r in lh if r["abs"]]
+    lines += [
+        "",
+        f"## {model}: LoCoMo, held-out ({len(head)} questions of categories 1-4 "
+        f"with evidence, {len(cat5)} adversarial)",
+        "",
+        "| variant | R@10 | R@10 pooled all splits | cat5 empty |",
+        "|---|---|---|---|",
+    ]
+    pool = [r for r in locs if r["type"] in {"cat1", "cat2", "cat3", "cat4"} and r["gold"]]
+    for n in shown:
+        lines.append(
+            f"| {n} | {pct(lb.ci(head, lambda r, n=n: evidence(r, n)))} "
+            f"| {np.mean([evidence(r, n) for r in pool]):.3f} "
+            f"| {pct(lb.ci(cat5, lambda r, n=n: empty(r, n)))} |"
+        )
+    return lines
+
+
+def report(out: Path, model: str, md: Path | None) -> str:
+    """The markdown report of one model's rows under `out`; also written to `md` when given."""
+    lmes, locs = load_rows(out, model)
+    if not lmes:
+        raise SystemExit(f"no rows for {model} in {out}")
+    boot = Boot([hay_id(r) for r in lmes])
+    lines, allm = _headline_lines(model, lmes, boot)
+    lines += _accept_lines(lmes, allm, boot)
+    lines += _type_lines(lmes)
     if locs:
-        lb = Boot([r["id"] for r in locs])
-        lh = [r for r in locs if held_out(r["id"])]
-        head = [r for r in lh if r["type"] in {"cat1", "cat2", "cat3", "cat4"} and r["gold"]]
-        cat5 = [r for r in lh if r["abs"]]
-        lines += [
-            "",
-            f"## {model}: LoCoMo, held-out ({len(head)} questions of categories 1-4 "
-            f"with evidence, {len(cat5)} adversarial)",
-            "",
-            "| variant | R@10 | R@10 pooled all splits | cat5 empty |",
-            "|---|---|---|---|",
-        ]
-        pool = [r for r in locs if r["type"] in {"cat1", "cat2", "cat3", "cat4"} and r["gold"]]
-        for n in shown:
-            lines.append(
-                f"| {n} | {pct(lb.ci(head, lambda r, n=n: evidence(r, n)))} "
-                f"| {np.mean([evidence(r, n) for r in pool]):.3f} "
-                f"| {pct(lb.ci(cat5, lambda r, n=n: empty(r, n)))} |"
-            )
+        lines += _locomo_lines(model, locs)
     text = "\n".join(lines) + "\n"
     if md:
         md.write_bytes(text.encode("utf-8"))

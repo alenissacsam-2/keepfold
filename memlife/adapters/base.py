@@ -1,4 +1,10 @@
-"""Abstract adapter contract for MemLife (S02)."""
+"""Abstract adapter contract for MemLife.
+
+An adapter wraps one memory system behind six calls: `reset`, `ingest`, `settle`, `query`,
+`forget` and `export` (plus the optional `task` and `extra`). The runner calls them in a fixed
+order and records a failed call as an error miss, never a skip, so every adapter is scored on
+the same questions. This module imports nothing from Keepfold.
+"""
 
 from __future__ import annotations
 

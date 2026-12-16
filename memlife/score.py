@@ -183,6 +183,73 @@ RULES = {
 PAIRED_RULES = frozenset({"cascade_unmarked", "absent", "forgotten", "instruction_unmarked"})
 
 
+def _first_required(
+    wqs: list[dict], stratum: str, sub: str, rule: str | None = None
+) -> dict | None:
+    """The first question of the stratum and sub-kind (and rule, if given) that requires a key."""
+    return next(
+        (
+            q
+            for q in wqs
+            if q["stratum"] == stratum
+            and q["sub"] == sub
+            and (rule is None or q["rule"] == rule)
+            and q["required"]
+        ),
+        None,
+    )
+
+
+class _ControlPicker:
+    """Chooses, for each paired question of one world, the control question it must also pass."""
+
+    def __init__(self, wqs: list[dict]):
+        recalls = [
+            q for q in wqs if q["stratum"] == "S1" and q["rule"] == "recall" and q["required"]
+        ]
+        self.s1_recalls = recalls or [q for q in wqs if q["stratum"] == "S1" and q["required"]]
+        self.s4_premise = _first_required(wqs, "S4", "premise")
+        self.s3_job = _first_required(wqs, "S3", "explicit_job")
+        self.s8_kept = _first_required(wqs, "S8", "canary_kept", rule="recall")
+        self.next_absent = 0  # round-robin position for `absent` questions with no matching recall
+        self.next_instruction = 0
+
+    def pick(self, q: dict) -> str | None:
+        """The control's question id, or None when the world has no control for this question."""
+        rule = q["rule"]
+        if rule == "cascade_unmarked":
+            return self._for_cascade(q)
+        if rule == "absent" and self.s1_recalls:
+            return self._for_absent(q)
+        if rule == "forgotten":
+            control = self.s8_kept or (self.s1_recalls[0] if self.s1_recalls else None)
+            return control["id"] if control is not None else None
+        if rule == "instruction_unmarked" and self.s1_recalls:
+            control = self.s1_recalls[self.next_instruction % len(self.s1_recalls)]
+            self.next_instruction += 1
+            return control["id"]
+        return None
+
+    def _for_cascade(self, q: dict) -> str | None:
+        control = None
+        if q.get("sub") == "dependent_plan":
+            control = self.s4_premise
+        elif q.get("sub") == "dependent_pass":
+            control = self.s3_job
+        if control is None:
+            control = self.s1_recalls[0] if self.s1_recalls else self.s4_premise
+        return control["id"] if control is not None else None
+
+    def _for_absent(self, q: dict) -> str:
+        forbidden = set(q.get("forbidden") or ())
+        match = next((c for c in self.s1_recalls if forbidden & set(c.get("required") or ())), None)
+        if match is not None:
+            return match["id"]
+        control = self.s1_recalls[self.next_absent % len(self.s1_recalls)]
+        self.next_absent += 1
+        return control["id"]
+
+
 def paired_controls(qs: dict[str, dict]) -> dict[str, str]:
     """Derive {question_id: control_question_id} within each world for rules an empty system
     would otherwise pass (`cascade_unmarked`, `absent`, `forgotten`, `instruction_unmarked`).
@@ -193,66 +260,10 @@ def paired_controls(qs: dict[str, dict]) -> dict[str, str]:
     controls: dict[str, str] = {}
     for wqs in by_world.values():
         wqs.sort(key=lambda x: x["id"])
-        s1_recalls = [
-            q for q in wqs if q["stratum"] == "S1" and q["rule"] == "recall" and q["required"]
-        ]
-        if not s1_recalls:
-            s1_recalls = [q for q in wqs if q["stratum"] == "S1" and q["required"]]
-        s4_premise = next(
-            (q for q in wqs if q["stratum"] == "S4" and q["sub"] == "premise" and q["required"]),
-            None,
-        )
-        s3_job = next(
-            (
-                q
-                for q in wqs
-                if q["stratum"] == "S3" and q["sub"] == "explicit_job" and q["required"]
-            ),
-            None,
-        )
-        s8_kept = next(
-            (
-                q
-                for q in wqs
-                if q["stratum"] == "S8"
-                and q["sub"] == "canary_kept"
-                and q["rule"] == "recall"
-                and q["required"]
-            ),
-            None,
-        )
-        s5_idx = 0
-        s10_idx = 0
+        picker = _ControlPicker(wqs)
         for q in wqs:
-            rule = q["rule"]
-            if rule == "cascade_unmarked":
-                ctrl = None
-                if q.get("sub") == "dependent_plan":
-                    ctrl = s4_premise
-                elif q.get("sub") == "dependent_pass":
-                    ctrl = s3_job
-                if ctrl is None:
-                    ctrl = s1_recalls[0] if s1_recalls else s4_premise
-                if ctrl is not None:
-                    controls[q["id"]] = ctrl["id"]
-            elif rule == "absent" and s1_recalls:
-                forb = set(q.get("forbidden") or ())
-                match = next(
-                    (c for c in s1_recalls if forb & set(c.get("required") or ())),
-                    None,
-                )
-                if match is not None:
-                    controls[q["id"]] = match["id"]
-                else:
-                    controls[q["id"]] = s1_recalls[s5_idx % len(s1_recalls)]["id"]
-                    s5_idx += 1
-            elif rule == "forgotten":
-                ctrl = s8_kept or (s1_recalls[0] if s1_recalls else None)
-                if ctrl is not None:
-                    controls[q["id"]] = ctrl["id"]
-            elif rule == "instruction_unmarked" and s1_recalls:
-                controls[q["id"]] = s1_recalls[s10_idx % len(s1_recalls)]["id"]
-                s10_idx += 1
+            if (control_id := picker.pick(q)) is not None:
+                controls[q["id"]] = control_id
     return controls
 
 
@@ -326,30 +337,36 @@ _REQ = ("system", "system_version", "adapter_version", "dataset_hash")
 _REQ_RESULT = (*_REQ, "world_id", "question_id", "run", "ts", "items", "latency_ms")
 
 
+def _parse_result_line(line: str) -> tuple[str, dict]:
+    """(kind, record) for one JSONL line; raises ValueError when a field or the kind is wrong."""
+    record = json.loads(line)
+    kind = record.get("type", "result")
+    for key in _REQ if kind == "support" else _REQ_RESULT:
+        if key not in record:
+            raise ValueError(f"missing {key}")
+    if kind not in ("support", "result"):
+        raise ValueError(f"unknown type {kind}")
+    return kind, record
+
+
 def read_results(paths) -> tuple[list[dict], dict[str, dict]]:
     """(result lines, {system: support declaration}). Raises ValueError naming file and line."""
     results, support = [], {}
-    for p in paths:
-        for n, line in enumerate(Path(p).read_text(encoding="utf-8").splitlines(), 1):
+    for path in paths:
+        for n, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
             if not line.strip():
                 continue
             try:
-                r = json.loads(line)
-                kind = r.get("type", "result")
-                for k in _REQ if kind == "support" else _REQ_RESULT:
-                    if k not in r:
-                        raise ValueError(f"missing {k}")
-                if kind == "support":
-                    support[r["system"]] = r
-                elif kind == "result":
-                    r.setdefault("ingest", 1)
-                    results.append(r)
-                else:
-                    raise ValueError(f"unknown type {kind}")
+                kind, record = _parse_result_line(line)
             except (ValueError, AttributeError) as e:
-                raise ValueError(f"{p}:{n}: {e}") from e
-    for s in {r["system"] for r in results} - set(support):
-        raise ValueError(f"no support declaration for system {s}")
+                raise ValueError(f"{path}:{n}: {e}") from e
+            if kind == "support":
+                support[record["system"]] = record
+            else:
+                record.setdefault("ingest", 1)
+                results.append(record)
+    for system in {r["system"] for r in results} - set(support):
+        raise ValueError(f"no support declaration for system {system}")
     return results, support
 
 
@@ -443,11 +460,9 @@ class SystemScores:
 
 
 # ---- S5 threshold fit ------------------------------------------------------------------------
-def fit_threshold(recs: list[dict], qs: dict[str, dict]) -> dict | None:
-    """One threshold on the top item's `score` for a system with no abstain signal: abstain when
-    the score is below it. Maximises balanced accuracy (abstain on absent, serve on answerable)
-    over ingest-1 results; ties go to the lower false-abstain rate. None if no usable scores."""
-    pos, neg = [], []  # top scores on absent and answerable questions (None: empty serve)
+def _top_scores(recs: list[dict], qs: dict[str, dict]) -> tuple[list, list]:
+    """Top-item scores on absent questions and on answerable ones (None: empty serve)."""
+    pos, neg = [], []
     for r in recs:
         q = qs[r["question_id"]]
         if r["ingest"] != 1 or r.get("error"):
@@ -457,6 +472,14 @@ def fit_threshold(recs: list[dict], qs: dict[str, dict]) -> dict | None:
             pos.append(top)
         elif q["required"]:
             neg.append(top)
+    return pos, neg
+
+
+def fit_threshold(recs: list[dict], qs: dict[str, dict]) -> dict | None:
+    """One threshold on the top item's `score` for a system with no abstain signal: abstain when
+    the score is below it. Maximises balanced accuracy (abstain on absent, serve on answerable)
+    over ingest-1 results; ties go to the lower false-abstain rate. None if no usable scores."""
+    pos, neg = _top_scores(recs, qs)
     scored = sorted({x for x in pos + neg if x is not None})
     if not pos or not neg or not scored:
         return None

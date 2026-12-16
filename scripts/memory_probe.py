@@ -39,6 +39,7 @@ from __future__ import annotations
 import argparse
 import ctypes
 import gc
+import json
 import os
 import shutil
 import statistics
@@ -227,6 +228,92 @@ def _home(tmp: Path) -> dict:
 # ---- the probe -------------------------------------------------------------------------------
 
 
+def _probe_embedder(r: Report, core, semantic):
+    """Load the embedder and build the semantic index; None when no model is installed."""
+    embed, s = timed(semantic.load_embedder)
+    if embed is None:
+        print(f"!! no embedding model in {MODELS}: the model steps are skipped")
+        return None
+    r.step("embedder loaded", s)
+    dim = len(semantic._embed(embed, ["keepfold"])[0])
+    stack, s = timed(lambda: semantic.vectors(core.index, embed, dim))
+    r.step(f"semantic index built ({len(stack[3])} chunks)", s)
+    return embed
+
+
+def _probe_recalls(r: Report, core, semantic, embed, queries: list[str]) -> None:
+    """The first recall, twelve more, and the query embedding time."""
+    _, s = timed(lambda: core.keepfold_recall(queries[0]))
+    r.step("first recall", s)
+    lat = []
+    for q in queries[1:13]:
+        lat.append(timed(lambda q=q: core.keepfold_recall(q))[1])
+    r.step(f"12 recalls (median {statistics.median(lat) * 1000:.0f} ms)", sum(lat))
+    if embed is None:
+        return
+    q_lat = []
+    for q in queries[:30]:
+        q_lat.append(timed(lambda q=q: embed([semantic.QUERY_PREFIX + q]))[1])
+    print(
+        f"   query embedding median {statistics.median(q_lat) * 1000:.1f} ms, "
+        f"p90 {sorted(q_lat)[int(len(q_lat) * 0.9)] * 1000:.1f} ms"
+    )
+
+
+def _probe_background_and_home(r: Report, semantic, v, embed, queries: list[str]) -> None:
+    """The background browse-vector copy, a private browse search and the app home builds."""
+    from keepfold.browse import vectors as browse_vectors
+    from keepfold.home import HomeCache
+
+    if embed is not None:
+
+        def bg():
+            with semantic.background():
+                return browse_vectors.update(v)
+
+        got, s = timed(bg)
+        r.step(f"background copy: browse vectors ({got['chunks']} chunks)", s)
+        _, s = timed(lambda: browse_vectors.search(v, queries[3]))
+        r.step("private browse search", s)
+    home = HomeCache(v)
+    _, s = timed(lambda: home.get(False))
+    r.step("app home (build_data, feed, caches)", s)
+    _, s = timed(lambda: home.get(True))
+    r.step("app home, private", s)
+
+
+def _probe_idle(r: Report, core, semantic, embed, queries: list[str]) -> None:
+    """Free what an idle server frees, then time the first use after that."""
+    gc.collect()
+    r.step("idle (gc.collect)")
+    drop = getattr(semantic, "drop_idle", None)
+    if drop is not None:
+        dropped, s = timed(lambda: drop(time.monotonic() + 10**6))
+        r.step(f"models dropped: {', '.join(dropped) or 'none'}", s)
+        gc.collect()
+        r.step("gc.collect")
+    heap_trim()
+    r.step("C heap trimmed (_heapmin)")
+    if embed is not None:
+        _, s = timed(lambda: embed([semantic.QUERY_PREFIX + queries[20]]))
+        r.step("first query embedding after idle (reload)", s)
+        _, s = timed(lambda: core.keepfold_recall(queries[21]))
+        r.step("recall after idle", s)
+        lat = [timed(lambda q=q: embed([semantic.QUERY_PREFIX + q]))[1] for q in queries[:30]]
+        print(f"   query embedding after reload: median {statistics.median(lat) * 1000:.1f} ms")
+
+
+def _print_top_allocations() -> None:
+    """The fifteen Python lines that hold the most memory (needs --trace)."""
+    import tracemalloc
+
+    snap = tracemalloc.take_snapshot()
+    print("\ntop Python allocations (tracemalloc, by line):")
+    for st in snap.statistics("lineno")[:15]:
+        f = st.traceback[0]
+        print(f"  {st.size / MB:7.1f} MB  {st.count:8d}  {Path(f.filename).name}:{f.lineno}")
+
+
 def probe(tmp: Path, trace: bool) -> None:
     import tracemalloc
 
@@ -252,75 +339,13 @@ def probe(tmp: Path, trace: bool) -> None:
 
     core, s = timed(core_open)
     r.step("MCP core open (catalog + index)", s)
-
-    embed, s = timed(semantic.load_embedder)
-    if embed is None:
-        print(f"!! no embedding model in {MODELS}: the model steps are skipped")
-    else:
-        r.step("embedder loaded", s)
-        dim = len(semantic._embed(embed, ["keepfold"])[0])
-        stack, s = timed(lambda: semantic.vectors(core.index, embed, dim))
-        r.step(f"semantic index built ({len(stack[3])} chunks)", s)
+    embed = _probe_embedder(r, core, semantic)
     queries = [f"what do I know about {a} and {b}" for a, b in zip(WORDS, WORDS[5:], strict=False)]
-    _, s = timed(lambda: core.keepfold_recall(queries[0]))
-    r.step("first recall", s)
-    lat = []
-    for q in queries[1:13]:
-        lat.append(timed(lambda q=q: core.keepfold_recall(q))[1])
-    r.step(f"12 recalls (median {statistics.median(lat) * 1000:.0f} ms)", sum(lat))
-    q_lat = []
-    if embed is not None:
-        for q in queries[:30]:
-            q_lat.append(timed(lambda q=q: embed([semantic.QUERY_PREFIX + q]))[1])
-        print(
-            f"   query embedding median {statistics.median(q_lat) * 1000:.1f} ms, "
-            f"p90 {sorted(q_lat)[int(len(q_lat) * 0.9)] * 1000:.1f} ms"
-        )
-
-    from keepfold.browse import vectors as browse_vectors
-
-    if embed is not None:
-
-        def bg():
-            with semantic.background():
-                return browse_vectors.update(v)
-
-        got, s = timed(bg)
-        r.step(f"background copy: browse vectors ({got['chunks']} chunks)", s)
-        _, s = timed(lambda: browse_vectors.search(v, queries[3]))
-        r.step("private browse search", s)
-
-    from keepfold.home import HomeCache
-
-    home = HomeCache(v)
-    _, s = timed(lambda: home.get(False))
-    r.step("app home (build_data, feed, caches)", s)
-    _, s = timed(lambda: home.get(True))
-    r.step("app home, private", s)
-
-    gc.collect()
-    r.step("idle (gc.collect)")
-    drop = getattr(semantic, "drop_idle", None)
-    if drop is not None:
-        dropped, s = timed(lambda: drop(time.monotonic() + 10**6))
-        r.step(f"models dropped: {', '.join(dropped) or 'none'}", s)
-        gc.collect()
-        r.step("gc.collect")
-    heap_trim()
-    r.step("C heap trimmed (_heapmin)")
-    if embed is not None:
-        _, s = timed(lambda: embed([semantic.QUERY_PREFIX + queries[20]]))
-        r.step("first query embedding after idle (reload)", s)
-        _, s = timed(lambda: core.keepfold_recall(queries[21]))
-        r.step("recall after idle", s)
-        lat = [timed(lambda q=q: embed([semantic.QUERY_PREFIX + q]))[1] for q in queries[:30]]
-        print(f"   query embedding after reload: median {statistics.median(lat) * 1000:.1f} ms")
+    _probe_recalls(r, core, semantic, embed, queries)
+    _probe_background_and_home(r, semantic, v, embed, queries)
+    _probe_idle(r, core, semantic, embed, queries)
     if trace:
-        snap = tracemalloc.take_snapshot()
-        print("\ntop Python allocations (tracemalloc, by line):")
-        for st in snap.statistics("lineno")[:15]:
-            f = st.traceback[0]
-            print(f"  {st.size / MB:7.1f} MB  {st.count:8d}  {Path(f.filename).name}:{f.lineno}")
+        _print_top_allocations()
 
 
 # ---- the desktop app's WebView2 processes (--app) ---------------------------------------------
@@ -537,6 +562,76 @@ def _feed(root: Path, minute: float, stop) -> None:
             )
 
 
+def _loaded_models(held: dict, scale: float) -> str:
+    """The search models that are loaded, each with the seconds it has gone unused."""
+    now = time.monotonic()
+    return (
+        ", ".join(f"{n} ({(now - h.used) / scale:.0f})" for n, h in held.items() if h.model)
+        or "none"
+    )
+
+
+def _track_model_use(semantic, held: dict, uses: list):
+    """Patch `semantic._Held.use` so each use records who keeps a model warm: the thread and
+    the Keepfold frames."""
+    import threading
+    import traceback
+    from contextlib import contextmanager
+
+    names, real_use = {id(h): n for n, h in held.items()}, semantic._Held.use
+
+    @contextmanager
+    def use(self, *a, **k):
+        where = [
+            f"{Path(f.filename).stem}.{f.name}"
+            for f in traceback.extract_stack()[:-2]
+            if "keepfold" in f.filename and Path(f.filename).stem != "semantic"
+        ]
+        uses.append(
+            f"{names.get(id(self), '?')}: {threading.current_thread().name} "
+            f"({' < '.join(where[:-4:-1])})"
+        )
+        with real_use(self, *a, **k) as m:
+            yield m
+
+    semantic._Held.use = use
+
+
+def _launch_drive(semantic, apps, *, minutes: int, scale: float, busy: bool, state: tuple) -> None:
+    """Print one row a minute for `minutes` minutes, then what dropping the models gives back.
+    `state` is (held models, recorded uses, the event that stops the feed)."""
+    held, uses, stop = state
+    me = os.getpid()
+    d = _desktop(apps)
+    t0 = time.monotonic()
+    try:
+        if busy and (embed := semantic.load_embedder()) is not None:
+            embed([semantic.QUERY_PREFIX + "what do I know about graphs"])
+            print("   0: a person's search (the embedder loaded)")
+        for minute in range(1, minutes + 1):
+            time.sleep(max(0.0, t0 + 60 * scale * minute - time.monotonic()))
+            ws, priv, _ = memory()
+            kids = [u for p in descendants(me) if (u := usage(p))]
+            print(
+                f"{minute:4d}{ws:8.0f}{priv:9.0f}{sum(k[1] for k in kids):13.0f}"
+                f"{sum(k[2] for k in kids):7.0f}  {'job' if d.app.jobs.running() else '-'}"
+                f", {_loaded_models(held, scale)}"
+            )
+            for u in sorted(set(uses)):
+                print(f"        used: {u}")
+            uses.clear()
+        stop.set()
+        dropped = semantic.drop_idle(time.monotonic() + 10**6)
+        gc.collect()
+        ws, priv, _ = memory()
+        print(
+            f"   dropped {', '.join(dropped) or 'nothing'}: ws {ws:.0f} MB, private "
+            f"{priv:.0f} MB; OPENBLAS_NUM_THREADS={os.environ.get('OPENBLAS_NUM_THREADS')}"
+        )
+    finally:
+        d.quit()
+
+
 def launch_probe(
     tmp: Path, minutes: int, hidden: bool, busy: bool = False, scale: float = 1.0
 ) -> None:
@@ -548,8 +643,6 @@ def launch_probe(
     the start, then the PC in use as `_feed` makes it, so the live import and the safety net
     run on their schedules; `scale` shortens every schedule and the minute (`_scale`)."""
     import threading
-    import traceback
-    from contextlib import contextmanager
 
     from keepfold import semantic
     from keepfold.app import launch
@@ -565,67 +658,16 @@ def launch_probe(
         ).start()
     apps, _ = _fake_app()
     held = {"embedder": semantic._main, "background copy": semantic._capped}
-    names, uses, real_use = {id(h): n for n, h in held.items()}, [], semantic._Held.use
-
-    @contextmanager
-    def use(self, *a, **k):  # who keeps a model warm: the thread and the Keepfold frames
-        where = [
-            f"{Path(f.filename).stem}.{f.name}"
-            for f in traceback.extract_stack()[:-2]
-            if "keepfold" in f.filename and Path(f.filename).stem != "semantic"
-        ]
-        uses.append(
-            f"{names.get(id(self), '?')}: {threading.current_thread().name} "
-            f"({' < '.join(where[:-4:-1])})"
-        )
-        with real_use(self, *a, **k) as m:
-            yield m
-
-    semantic._Held.use = use
-    me = os.getpid()
+    uses: list[str] = []
+    _track_model_use(semantic, held, uses)
     print(
         f"{'min':>4}{'ws MB':>8}{'priv MB':>9}{'WebView2 ws':>13}{'priv':>7}  jobs, "
         "models loaded (seconds unused)"
     )
-
-    def drive():
-        d = _desktop(apps)
-        t0 = time.monotonic()
-        try:
-            if busy and (embed := semantic.load_embedder()) is not None:
-                embed([semantic.QUERY_PREFIX + "what do I know about graphs"])
-                print("   0: a person's search (the embedder loaded)")
-            for minute in range(1, minutes + 1):
-                time.sleep(max(0.0, t0 + 60 * scale * minute - time.monotonic()))
-                ws, priv, _ = memory()
-                kids = [u for p in descendants(me) if (u := usage(p))]
-                now = time.monotonic()
-                loaded = (
-                    ", ".join(
-                        f"{n} ({(now - h.used) / scale:.0f})" for n, h in held.items() if h.model
-                    )
-                    or "none"
-                )
-                print(
-                    f"{minute:4d}{ws:8.0f}{priv:9.0f}{sum(k[1] for k in kids):13.0f}"
-                    f"{sum(k[2] for k in kids):7.0f}  {'job' if d.app.jobs.running() else '-'}"
-                    f", {loaded}"
-                )
-                for u in sorted(set(uses)):
-                    print(f"        used: {u}")
-                uses.clear()
-            stop.set()
-            dropped = semantic.drop_idle(time.monotonic() + 10**6)
-            gc.collect()
-            ws, priv, _ = memory()
-            print(
-                f"   dropped {', '.join(dropped) or 'nothing'}: ws {ws:.0f} MB, private "
-                f"{priv:.0f} MB; OPENBLAS_NUM_THREADS={os.environ.get('OPENBLAS_NUM_THREADS')}"
-            )
-        finally:
-            d.quit()
-
-    threading.Thread(target=drive, daemon=True, name="probe-drive").start()
+    drive_args = dict(minutes=minutes, scale=scale, busy=busy, state=(held, uses, stop))
+    threading.Thread(
+        target=lambda: _launch_drive(semantic, apps, **drive_args), daemon=True, name="probe-drive"
+    ).start()
     sys.argv = [sys.argv[0], *(["--hidden"] if hidden else [])]
     launch.main()
 
@@ -649,11 +691,7 @@ def serve_child(tmp: Path, models: Path, scale: float) -> None:
         for minute in range(1, 10**6):
             time.sleep(max(0.0, t0 + 60 * scale * minute - time.monotonic()))
             ws, priv, _ = memory()
-            now = time.monotonic()
-            loaded = (
-                ", ".join(f"{n} ({(now - h.used) / scale:.0f})" for n, h in held.items() if h.model)
-                or "none"
-            )
+            loaded = _loaded_models(held, scale)
             sys.stderr.write(f"@@{minute:4d}{ws:8.0f}{priv:9.0f}  {loaded}\n")
             sys.stderr.flush()
 
@@ -662,12 +700,51 @@ def serve_child(tmp: Path, models: Path, scale: float) -> None:
     taint.main()
 
 
+class _StdioClient:
+    """A JSON-RPC client on a child process's stdin and stdout (newline-delimited messages)."""
+
+    def __init__(self, proc: subprocess.Popen):
+        self.proc = proc
+        self.last_id = 0
+
+    def call(self, method: str, params: dict | None = None) -> dict | None:
+        """Send one message and, for a request, wait for its reply."""
+        msg = {"jsonrpc": "2.0", "method": method, **({} if params is None else {"params": params})}
+        if not method.startswith("notifications/"):
+            self.last_id += 1
+            msg["id"] = self.last_id
+        self.proc.stdin.write((json.dumps(msg) + "\n").encode())
+        self.proc.stdin.flush()
+        while "id" in msg:
+            line = self.proc.stdout.readline()
+            if not line:
+                raise RuntimeError("the server ended")
+            r = json.loads(line)
+            if r.get("id") == self.last_id and "method" not in r:
+                if "error" in r or r.get("result", {}).get("isError"):
+                    print(f"!! {method}: {str(r)[:300]}")
+                return r
+        return None
+
+    def timed_call(self, label: str, method: str, params: dict | None = None) -> None:
+        """`call`, then print how long it took."""
+        t = time.perf_counter()
+        self.call(method, params)
+        print(f"   {label}: {time.perf_counter() - t:.2f} s", flush=True)
+
+    def tools(self, when: str) -> None:
+        """One keepfold_prime and one keepfold_recall."""
+        prime = {"prompt": "what do I know about graphs and binary search"}
+        recall = {"query": "dynamic programming interview notes"}
+        for name, arguments in (("keepfold_prime", prime), ("keepfold_recall", recall)):
+            self.timed_call(f"{name}{when}", "tools/call", {"name": name, "arguments": arguments})
+
+
 def mcp_probe(tmp: Path, minutes: int, scale: float) -> None:
     """One `keepfold mcp` connection (`serve_child`), driven over stdio as an AI app does:
     initialize, one keepfold_prime, one keepfold_recall, then idle `minutes` (each 60 * `scale` s,
     the idle unload scaled alike); then a prime and a recall again. Prints the calls' seconds
     and the server's memory and loaded models each minute."""
-    import json
     import threading
 
     p = subprocess.Popen(
@@ -694,51 +771,9 @@ def mcp_probe(tmp: Path, minutes: int, scale: float) -> None:
                 print(s[2:], flush=True)
 
     threading.Thread(target=rows, daemon=True).start()
-    n = [0]
-
-    def call(method: str, params: dict | None = None) -> dict | None:
-        msg = {"jsonrpc": "2.0", "method": method, **({} if params is None else {"params": params})}
-        if not method.startswith("notifications/"):
-            n[0] += 1
-            msg["id"] = n[0]
-        p.stdin.write((json.dumps(msg) + "\n").encode())
-        p.stdin.flush()
-        while "id" in msg:
-            line = p.stdout.readline()
-            if not line:
-                raise RuntimeError("the server ended")
-            r = json.loads(line)
-            if r.get("id") == n[0] and "method" not in r:
-                if "error" in r or r.get("result", {}).get("isError"):
-                    print(f"!! {method}: {str(r)[:300]}")
-                return r
-        return None
-
-    def timed_call(label: str, method: str, params: dict | None = None) -> None:
-        t = time.perf_counter()
-        call(method, params)
-        print(f"   {label}: {time.perf_counter() - t:.2f} s", flush=True)
-
-    def tools(when: str) -> None:
-        timed_call(
-            f"keepfold_prime{when}",
-            "tools/call",
-            {
-                "name": "keepfold_prime",
-                "arguments": {"prompt": "what do I know about graphs and binary search"},
-            },
-        )
-        timed_call(
-            f"keepfold_recall{when}",
-            "tools/call",
-            {
-                "name": "keepfold_recall",
-                "arguments": {"query": "dynamic programming interview notes"},
-            },
-        )
-
+    client = _StdioClient(p)
     t0 = time.monotonic()
-    timed_call(
+    client.timed_call(
         "initialize",
         "initialize",
         {
@@ -747,16 +782,17 @@ def mcp_probe(tmp: Path, minutes: int, scale: float) -> None:
             "clientInfo": {"name": "memory-probe", "version": "0"},
         },
     )
-    call("notifications/initialized")
-    tools(" (first)")
+    client.call("notifications/initialized")
+    client.tools(" (first)")
     time.sleep(max(0.0, t0 + 60 * scale * minutes - time.monotonic()) + 1)
-    tools(" after idle")
+    client.tools(" after idle")
     time.sleep(60 * scale + 1)  # one more row: the models loaded again
     p.stdin.close()
     p.wait(60)
 
 
-def main() -> None:
+def _parse_args() -> argparse.Namespace:
+    """The command line."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--notes", type=int, default=1500)
     ap.add_argument("--visits", type=int, default=30_000)
@@ -801,7 +837,30 @@ def main() -> None:
     ap.add_argument("--make", help=argparse.SUPPRESS)  # the child: make the vault there
     ap.add_argument("--models", help=argparse.SUPPRESS)  # the child: and index it with these
     ap.add_argument("--serve", help=argparse.SUPPRESS)  # the child: `keepfold mcp` on that vault
-    args = ap.parse_args()
+    return ap.parse_args()
+
+
+def _make_vault(tmp: Path, args: argparse.Namespace, env: dict) -> None:
+    """Make the made-up vault in a child process, which indexes it when a probe needs models."""
+    subprocess.run(
+        [
+            sys.executable,
+            __file__,
+            "--make",
+            str(tmp),
+            "--notes",
+            str(args.notes),
+            "--visits",
+            str(args.visits),
+            *(["--models", str(MODELS)] if args.launch or args.mcp else []),
+        ],
+        check=True,
+        env={**os.environ, **env},
+    )
+
+
+def main() -> None:
+    args = _parse_args()
     sys.stdout.reconfigure(line_buffering=True)  # each line as it comes, into a file too
     from keepfold import taint
 
@@ -816,22 +875,7 @@ def main() -> None:
         return
     tmp = Path(tempfile.mkdtemp(prefix="keepfold-memory-probe-"))
     try:
-        env = _home(tmp)
-        subprocess.run(
-            [
-                sys.executable,
-                __file__,
-                "--make",
-                str(tmp),
-                "--notes",
-                str(args.notes),
-                "--visits",
-                str(args.visits),
-                *(["--models", str(MODELS)] if args.launch or args.mcp else []),
-            ],
-            check=True,
-            env={**os.environ, **env},
-        )
+        _make_vault(tmp, args, _home(tmp))
         print(
             f"{os.cpu_count()} logical cores; models in {MODELS.name}: "
             f"{'yes' if MODELS.is_dir() else 'no'}"

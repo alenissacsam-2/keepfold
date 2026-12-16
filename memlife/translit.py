@@ -59,6 +59,45 @@ _ML = {
 }
 
 
+def _consonant(text: str, i: int, ch: str, T: dict, out: list) -> int:
+    """Append the unit for consonant `ch`, with its nukta and vowel sign; return the next index."""
+    unit = [T["C"][ch], None, ""]
+    if T["NUK"] and i < len(text) and text[i] == T["NUK"]:
+        unit[0] = T["NUKTA"].get(ch, unit[0])
+        i += 1
+    if i < len(text):
+        if text[i] == T["VIR"]:
+            unit[1] = ""
+            i += 1
+        elif text[i] in T["M"]:
+            unit[1] = T["M"][text[i]]
+            i += 1
+    previous = out[-1] if out else None
+    after_dead_n = isinstance(previous, list) and previous[0] == "n" and previous[1] == ""
+    if ch == "റ" and not T["schwa"] and after_dead_n:
+        unit[0] = "t"  # ന്റ is read nt
+    out.append(unit)
+    return i
+
+
+def _nasal_or_visarga(ch: str, T: dict, out: list) -> None:
+    """Add anusvara or visarga to the unit before it, or keep it as a literal at a run start."""
+    is_anusvara = ch in T["ANUS"]
+    add = "h" if ch == T["VISARGA"] else "n"
+    if not T["schwa"] and is_anusvara:
+        add = "m"
+    if not (out and isinstance(out[-1], list)):
+        out.append(add)
+        return
+    unit = out[-1]
+    if is_anusvara and T["schwa"] and unit[1] == "e":
+        unit[2] = "in"
+    elif is_anusvara and T["schwa"] and unit[1] == "ee":
+        unit[1], unit[2] = "i", "n"
+    else:
+        unit[2] += add
+
+
 def _units(text: str, T: dict) -> list:
     """Split text into items: str (literal) or list [consonant, vowel, suffix].
 
@@ -69,43 +108,11 @@ def _units(text: str, T: dict) -> list:
         ch = text[i]
         i += 1
         if ch in T["C"]:
-            u = [T["C"][ch], None, ""]
-            if T["NUK"] and i < len(text) and text[i] == T["NUK"]:
-                u[0] = T["NUKTA"].get(ch, u[0])
-                i += 1
-            if i < len(text):
-                if text[i] == T["VIR"]:
-                    u[1] = ""
-                    i += 1
-                elif text[i] in T["M"]:
-                    u[1] = T["M"][text[i]]
-                    i += 1
-            if (
-                ch == "റ"
-                and not T["schwa"]
-                and out
-                and isinstance(out[-1], list)
-                and out[-1][0] == "n"
-                and out[-1][1] == ""
-            ):
-                u[0] = "t"  # ന്റ is read nt
-            out.append(u)
+            i = _consonant(text, i, ch, T, out)
         elif ch in T["V"]:
             out.append(["", T["V"][ch], ""])
         elif ch in T["ANUS"] or ch == T["VISARGA"]:
-            add = (
-                "m" if not T["schwa"] and ch in T["ANUS"] else ("h" if ch == T["VISARGA"] else "n")
-            )
-            if out and isinstance(out[-1], list):
-                u = out[-1]
-                if ch in T["ANUS"] and T["schwa"] and u[1] == "e":
-                    u[2] = "in"
-                elif ch in T["ANUS"] and T["schwa"] and u[1] == "ee":
-                    u[1], u[2] = "i", "n"
-                else:
-                    u[2] += add
-            else:
-                out.append(add)
+            _nasal_or_visarga(ch, T, out)
         elif ch in T.get("CHILLU", {}):
             out.append(["", T["CHILLU"][ch], ""])
         elif ch in T["PUNCT"]:
@@ -124,8 +131,23 @@ def _word_end_u(out: list) -> None:
                 u[1] = "u"
 
 
+def _between_vowelled(run: list, idx: int) -> bool:
+    """True when both neighbours of run[idx] keep a vowel (so its own schwa goes)."""
+    return idx >= 1 and run[idx - 1][1] != "" and run[idx + 1][1] != ""
+
+
+def _delete_schwas(run: list) -> None:
+    """Hindi schwa deletion inside one run of units, right to left."""
+    for idx in range(len(run) - 1, -1, -1):
+        unit = run[idx]
+        if unit[1] is not None or unit[2] or not unit[0] or len(run) == 1:
+            continue
+        if idx == len(run) - 1 or _between_vowelled(run, idx):
+            unit[1] = ""
+
+
 def _schwa(out: list) -> None:
-    """Hindi schwa deletion, right to left, per run of units."""
+    """Hindi schwa deletion, per run of units."""
     k = 0
     while k < len(out):
         if not isinstance(out[k], list):
@@ -134,28 +156,24 @@ def _schwa(out: list) -> None:
         j = k
         while j < len(out) and isinstance(out[j], list):
             j += 1
-        run = out[k:j]
-        for idx in range(len(run) - 1, -1, -1):
-            u = run[idx]
-            if u[1] is not None or u[2] or not u[0] or len(run) == 1:
-                continue
-            if idx == len(run) - 1 or idx >= 1 and run[idx - 1][1] != "" and run[idx + 1][1] != "":
-                u[1] = ""
+        _delete_schwas(out[k:j])
         k = j
 
 
 def _render(out: list) -> str:
-    s = []
-    for u in out:
-        if isinstance(u, list):
-            vowel = "a" if u[1] is None else u[1]
-            s.append(u[0] + vowel + u[2])
+    """Join the units into the Latin text."""
+    parts = []
+    for unit in out:
+        if isinstance(unit, list):
+            vowel = "a" if unit[1] is None else unit[1]
+            parts.append(unit[0] + vowel + unit[2])
         else:
-            s.append(u)
-    return "".join(s)
+            parts.append(unit)
+    return "".join(parts)
 
 
 def _convert(text: str, T: dict) -> str:
+    """Transliterate one placeholder-free piece of text with table T."""
     out = _units(text, T)
     if T["schwa"]:
         _schwa(out)
@@ -168,6 +186,8 @@ _PLACEHOLDER = re.compile(r"(\{[^{}]*\})")
 
 
 def _protect(fn):
+    """Wrap a converter so `{placeholders}` pass through unchanged."""
+
     def run(text: str) -> str:
         return "".join(p if p.startswith("{") else fn(p) for p in _PLACEHOLDER.split(text))
 

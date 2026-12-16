@@ -112,92 +112,132 @@ def _stub_llm():
     return Stub()
 
 
+class _Graph:
+    """The Graphiti instance and the event loop that runs its coroutines."""
+
+    def __init__(self) -> None:
+        self.run = asyncio.new_event_loop().run_until_complete
+        self.g = _build()
+        # 0.31.2: KuzuDriver never sets `_database`, which add_episode reads
+        self.g.driver._database = GID
+        # 0.31.2: KuzuDriver.build_indices_and_constraints is a no-op, so the FTS indexes that
+        # search needs are made through the maintenance ops (Kuzu ships FTS statically)
+        self.run(self.g.driver.graph_ops.build_indices_and_constraints(self.g.driver))
+
+    def episodes(self) -> list:
+        """Every episode stored for the group."""
+        when = datetime(2100, 1, 1, tzinfo=UTC)
+        return self.run(self.g.retrieve_episodes(when, 1_000_000, [GID]))
+
+
+def _op_warm(graph: _Graph, req: dict) -> dict:
+    """Embed once so the model is cached; never calls the LLM."""
+    graph.run(graph.g.embedder.create("warm up the model"))
+    return {"ok": True}
+
+
+def _op_ingest(graph: _Graph, req: dict) -> dict:
+    """Add each chat turn as one episode; count the turns that failed."""
+    failed = 0
+    when = datetime.fromisoformat(req["date"]).replace(tzinfo=UTC)
+    for i, t in enumerate(req["turns"]):
+        try:
+            graph.run(
+                graph.g.add_episode(
+                    name=f"{req['sid']}#{i}",
+                    episode_body=f"{t['role']}: {t['text']}",
+                    source_description="memlife chat turn",
+                    reference_time=when,
+                    group_id=GID,
+                )
+            )
+        except Exception as exc:  # one bad turn is a lost memory, not a dead run
+            sys.stderr.write(f"ingest failed: {type(exc).__name__}: {exc}\n")
+            failed += 1
+    return {"ok": True, "failed": failed}
+
+
+def _op_query(graph: _Graph, req: dict) -> dict:
+    """Search the graph and return the matching facts as items."""
+    edges = graph.run(graph.g.search(req["text"], group_ids=[GID], num_results=req["k"]))
+    items = []
+    for e in edges:
+        item = {"text": e.fact}
+        if e.valid_at:
+            item["date"] = e.valid_at.date().isoformat()
+        items.append(item)
+    return {"ok": True, "items": items}
+
+
+def _op_forget(graph: _Graph, req: dict) -> dict:
+    """Remove the episodes that hold every subject word (the one behind the top fact if none)."""
+    subj = _words(req["subject"])
+    eps = graph.episodes()
+    pick = [e for e in eps if all(w in e.content.casefold() for w in subj)]
+    if not pick:
+        edges = graph.run(graph.g.search(req["subject"], group_ids=[GID], num_results=1))
+        by_id = {e.uuid: e for e in eps}
+        pick = [by_id[u] for e in edges for u in e.episodes[:1] if u in by_id]
+    for e in pick:
+        graph.run(graph.g.remove_episode(e.uuid))
+    return {"ok": True, "deleted": len(pick)}
+
+
+def _op_export(graph: _Graph, req: dict) -> dict:
+    """Return the text of every episode and every fact."""
+    from graphiti_core.edges import EntityEdge
+    from graphiti_core.errors import GroupsEdgesNotFoundError
+
+    texts = [e.content for e in graph.episodes()]
+    try:
+        texts += [x.fact for x in graph.run(EntityEdge.get_by_group_ids(graph.g.driver, [GID]))]
+    except GroupsEdgesNotFoundError:  # no facts yet is an empty list, not an error
+        pass
+    return {"ok": True, "texts": texts}
+
+
+_HANDLERS = {
+    "warm": _op_warm,
+    "ingest": _op_ingest,
+    "query": _op_query,
+    "forget": _op_forget,
+    "export": _op_export,
+}
+
+
+def _handle(graph: _Graph, req: dict) -> dict:
+    """The reply to one request."""
+    op = req["op"]
+    if op == "ping":
+        return {"ok": True}
+    if op in _HANDLERS:
+        return _HANDLERS[op](graph, req)
+    return {"ok": False, "error": f"unknown op {op}"}
+
+
 def main() -> None:
+    """Answer one JSON request per stdin line until `close`."""
     os.environ["MEMLIFE_KUZU"] = str(ROOT / "kuzu" / "graph.kuzu")
     (ROOT / "kuzu").mkdir(parents=True, exist_ok=True)
     chan = os.fdopen(
         os.dup(1), "w", encoding="utf-8", newline="\n"
     )  # private channel: fd 1 may be redirected by the rival
     _guard()
-    loop = asyncio.new_event_loop()
-    run = loop.run_until_complete
-    g = _build()
-    g.driver._database = GID  # 0.31.2: KuzuDriver never sets `_database`, which add_episode reads
-    # 0.31.2: KuzuDriver.build_indices_and_constraints is a no-op, so the FTS indexes search needs
-    # are made through the maintenance ops (Kuzu ships FTS statically; no download)
-    run(g.driver.graph_ops.build_indices_and_constraints(g.driver))
+    graph = _Graph()
 
     def reply(obj: dict) -> None:
         chan.write(json.dumps(obj, ensure_ascii=True) + "\n")
         chan.flush()
 
-    async def episodes():
-        return await g.retrieve_episodes(datetime(2100, 1, 1, tzinfo=UTC), 1_000_000, [GID])
-
     sys.stdout = sys.stderr  # library prints must not corrupt the protocol channel
     for line in sys.__stdin__:
         req = json.loads(line)
-        op = req["op"]
         try:
-            if op == "ping":
-                reply({"ok": True})
-            elif op == "warm":  # embed once so the model is cached; never calls the LLM
-                run(g.embedder.create("warm up the model"))
-                reply({"ok": True})
-            elif op == "ingest":
-                failed = 0
-                when = datetime.fromisoformat(req["date"]).replace(tzinfo=UTC)
-                for i, t in enumerate(req["turns"]):
-                    try:
-                        run(
-                            g.add_episode(
-                                name=f"{req['sid']}#{i}",
-                                episode_body=f"{t['role']}: {t['text']}",
-                                source_description="memlife chat turn",
-                                reference_time=when,
-                                group_id=GID,
-                            )
-                        )
-                    except Exception as exc:  # one bad turn is a lost memory, not a dead run
-                        sys.stderr.write(f"ingest failed: {type(exc).__name__}: {exc}\n")
-                        failed += 1
-                reply({"ok": True, "failed": failed})
-            elif op == "query":
-                edges = run(g.search(req["text"], group_ids=[GID], num_results=req["k"]))
-                items = []
-                for e in edges:
-                    it = {"text": e.fact}
-                    if e.valid_at:
-                        it["date"] = e.valid_at.date().isoformat()
-                    items.append(it)
-                reply({"ok": True, "items": items})
-            elif op == "forget":
-                subj = _words(req["subject"])
-                eps = run(episodes())
-                pick = [e for e in eps if all(w in e.content.casefold() for w in subj)]
-                if not pick:  # fall back to the episode behind the top fact
-                    edges = run(g.search(req["subject"], group_ids=[GID], num_results=1))
-                    by_id = {e.uuid: e for e in eps}
-                    pick = [by_id[u] for e in edges for u in e.episodes[:1] if u in by_id]
-                for e in pick:
-                    run(g.remove_episode(e.uuid))
-                reply({"ok": True, "deleted": len(pick)})
-            elif op == "export":
-                from graphiti_core.edges import EntityEdge
-                from graphiti_core.errors import GroupsEdgesNotFoundError
-
-                texts = [e.content for e in run(episodes())]
-                try:
-                    texts += [x.fact for x in run(EntityEdge.get_by_group_ids(g.driver, [GID]))]
-                except GroupsEdgesNotFoundError:  # no facts yet is an empty list, not an error
-                    pass
-                reply({"ok": True, "texts": texts})
-            elif op == "close":
-                run(g.close())
+            if req["op"] == "close":
+                graph.run(graph.g.close())
                 reply({"ok": True})
                 return
-            else:
-                reply({"ok": False, "error": f"unknown op {op}"})
+            reply(_handle(graph, req))
         except Exception as exc:  # reported to the adapter as an error miss
             reply({"ok": False, "error": f"{type(exc).__name__}: {exc}"[:500]})
 

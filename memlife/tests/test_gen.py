@@ -1,3 +1,9 @@
+"""Generator tests: determinism, keys inside their sessions, counts per form, and scripts.
+
+Uses the public dev seed only. Nothing here imports `keepfold`; the generator must run from
+the standalone `memlife` package.
+"""
+
 import hashlib
 import json
 import os

@@ -253,19 +253,8 @@ def intervals(scs: list[SystemScores], seed: int, resamples: int) -> list[str]:
     return out
 
 
-def build(paths, data, thresholds=None, seed=0, resamples=2000) -> tuple[str, dict]:
-    qs, dh = load_dataset(data)
-    recs, support = read_results(paths)
-    bad = sorted({r["dataset_hash"] for r in recs} - {dh})
-    if bad:
-        raise ValueError(f"dataset_hash in results {bad} is not the dataset's {dh}")
-    thr = load_thresholds(thresholds)
-    systems = sorted({r["system"] for r in recs})
-    scs = [
-        SystemScores(s, recs, qs, support[s], (thr.get(s) or {}).get("threshold")) for s in systems
-    ]
-    eval_worlds = {q["world_id"] for sc in scs for q in sc.qs.values()}
-    null_sc = null_scores(qs, dh, eval_worlds, max((sc.runs for sc in scs), default=1))
+def _overview_lines(scs: list, dh: str) -> list[str]:
+    """The title, the scoring note, the systems table and the support matrix."""
     md = [
         "# MemLife report",
         "",
@@ -305,21 +294,12 @@ def build(paths, data, thresholds=None, seed=0, resamples=2000) -> tuple[str, di
             + ", ".join(f"{sc.system} {'yes' if sc.support.get('task') else 'no'}" for sc in scs)
             + ".",
         ]
-    md += [
-        "",
-        "A stratum that needs a field the system lacks (S8 needs forget, S9 needs origin) "
-        f'reads "{NS}", never zero.',
-        "",
-        "## Strata by system",
-        "",
-        f"pass^{PASS_K} in percent across all forms run by each system, beside the `null (empty)` "
-        "baseline. Paired recall controls gate `cascade_unmarked` (S4), `absent` (S5), "
-        "`forgotten` (S8) and `instruction_unmarked` (S10) against a same-world recall question, "
-        "so an empty system scores 0.0 on every stratum.",
-        "",
-        *strata_by_system_table(scs, null_sc),
-        "",
-    ]
+    return md
+
+
+def _per_system_sections(scs: list) -> list[str]:
+    """One section per system: its strata table, its languages table and its notes."""
+    md: list[str] = []
     for sc in scs:
         md += [
             f"## {sc.system} {sc.version}",
@@ -335,6 +315,66 @@ def build(paths, data, thresholds=None, seed=0, resamples=2000) -> tuple[str, di
             *notes(sc),
             "",
         ]
+    return md
+
+
+def _summary_json(scs: list, null_sc: SystemScores, dh: str, costs: dict) -> dict:
+    """The machine-readable summary written next to the markdown."""
+
+    def cells(sc: SystemScores) -> dict:
+        return {
+            f"{s}/{f or 'all'}": sc.cell(s, f) for s in present(null_sc.qs) for f in (*FORMS, None)
+        }
+
+    return {
+        "dataset_hash": dh,
+        "null_system": {"strata": cells(null_sc)},
+        "context_cost": costs,
+        "systems": {
+            sc.system: {
+                "version": sc.version,
+                "adapter": sc.adapter,
+                "runs": sc.runs,
+                "strata": cells(sc),
+                "false_abstain": sc.false_abstain(),
+                "repeatability": sc.repeatability(),
+            }
+            for sc in scs
+        },
+    }
+
+
+def build(paths, data, thresholds=None, seed=0, resamples=2000) -> tuple[str, dict]:
+    """The report markdown and its JSON summary for the result files in `paths`."""
+    qs, dh = load_dataset(data)
+    recs, support = read_results(paths)
+    bad = sorted({r["dataset_hash"] for r in recs} - {dh})
+    if bad:
+        raise ValueError(f"dataset_hash in results {bad} is not the dataset's {dh}")
+    thr = load_thresholds(thresholds)
+    systems = sorted({r["system"] for r in recs})
+    scs = [
+        SystemScores(s, recs, qs, support[s], (thr.get(s) or {}).get("threshold")) for s in systems
+    ]
+    eval_worlds = {q["world_id"] for sc in scs for q in sc.qs.values()}
+    null_sc = null_scores(qs, dh, eval_worlds, max((sc.runs for sc in scs), default=1))
+    md = _overview_lines(scs, dh)
+    md += [
+        "",
+        "A stratum that needs a field the system lacks (S8 needs forget, S9 needs origin) "
+        f'reads "{NS}", never zero.',
+        "",
+        "## Strata by system",
+        "",
+        f"pass^{PASS_K} in percent across all forms run by each system, beside the `null (empty)` "
+        "baseline. Paired recall controls gate `cascade_unmarked` (S4), `absent` (S5), "
+        "`forgotten` (S8) and `instruction_unmarked` (S10) against a same-world recall question, "
+        "so an empty system scores 0.0 on every stratum.",
+        "",
+        *strata_by_system_table(scs, null_sc),
+        "",
+    ]
+    md += _per_system_sections(scs)
     costs = {sc.system: context_cost(sc) for sc in scs}
     md += context_cost_section(costs, null_sc.system)
     if len(scs) > 1:
@@ -350,33 +390,7 @@ def build(paths, data, thresholds=None, seed=0, resamples=2000) -> tuple[str, di
     for p in map(Path, paths):
         md.append(f"- `{p}` sha256 `{hashlib.sha256(p.read_bytes()).hexdigest()}`")
     md.append("")
-    data_out = {
-        "dataset_hash": dh,
-        "null_system": {
-            "strata": {
-                f"{s}/{f or 'all'}": null_sc.cell(s, f)
-                for s in present(null_sc.qs)
-                for f in (*FORMS, None)
-            },
-        },
-        "context_cost": costs,
-        "systems": {
-            sc.system: {
-                "version": sc.version,
-                "adapter": sc.adapter,
-                "runs": sc.runs,
-                "strata": {
-                    f"{s}/{f or 'all'}": sc.cell(s, f)
-                    for s in present(null_sc.qs)
-                    for f in (*FORMS, None)
-                },
-                "false_abstain": sc.false_abstain(),
-                "repeatability": sc.repeatability(),
-            }
-            for sc in scs
-        },
-    }
-    return "\n".join(md), data_out
+    return "\n".join(md), _summary_json(scs, null_sc, dh, costs)
 
 
 def main(argv=None) -> int:

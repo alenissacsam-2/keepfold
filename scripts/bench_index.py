@@ -24,7 +24,7 @@ from keepfold.catalog import Catalog
 from keepfold.index import SNAPSHOT, Index
 from keepfold.vault import Vault
 
-# §1.1 counts of .md files per folder (5,198 in all)
+# counts of .md files per folder in the reference vault (5,198 in all)
 MIX = {
     "resources": 3682,
     "notes": 477,
@@ -131,7 +131,7 @@ def main() -> None:
     root = tmp / "vault"
     try:
         timed(f"generate {args.notes} notes", lambda: generate(root, args.notes))
-        # §1.4 measured with a warm OS file cache; the first open of a new file also pays the
+        # measured with a warm OS file cache; the first open of a new file also pays the
         # virus scanner (~13 ms a file on Windows), which would swamp the build itself
         timed("first read (warm cache)", lambda: [p.read_bytes() for p in root.rglob("*.md")])
         v = Vault(root)
