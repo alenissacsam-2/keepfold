@@ -11,6 +11,8 @@ __all__ = ["_replace_days", "day_rows", "migrate_days", "put_days"]
 
 
 def _replace_days(con: sqlite3.Connection, days_, rows: list) -> None:
+    """Replace the rows of the days `days_` with `rows` and move the "days_gen" stamp; the caller
+    holds the transaction."""
     con.executemany("DELETE FROM site_days WHERE day = ?", [(d,) for d in days_])
     con.executemany("INSERT OR REPLACE INTO site_days VALUES (?, ?, ?, ?, ?)", rows)
     set_meta(con, "days_gen", int(get_meta(con, "days_gen", 0) or 0) + 1)

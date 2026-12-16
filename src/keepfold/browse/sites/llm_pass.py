@@ -63,6 +63,8 @@ def _hubs(vault: Vault) -> dict[str, str]:
 
 
 def _clean(text) -> str | None:
+    """A model's text cleaned for a page: links, tags and markup out, 200 characters; None when
+    empty or secret-like."""
     if not isinstance(text, str):
         return None
     s = re.sub(r"https?://\S+|www\.\S+|<[^>]*>|[*_`#>\[\]|]", "", text)

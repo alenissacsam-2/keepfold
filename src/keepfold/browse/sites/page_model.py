@@ -22,6 +22,9 @@ __all__ = ["Page", "_deep", "_shown", "_sides", "_valid_desc", "pages"]
 
 @dataclass
 class Page:
+    """One site page as the settings decide it: its totals, the titles, searches and related sites
+    it may show, and the (day, key) counts it came from."""
+
     site: str
     hidden: bool
     category: str = "other"

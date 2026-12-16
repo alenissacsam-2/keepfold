@@ -105,6 +105,8 @@ def set_cursor(
     stat: str | None,
     now: datetime,
 ) -> None:
+    """Move source `key`'s cursor to the newest visit id and raw time seen (never back), with the
+    History file's `stat` and when it was read."""
     old_id, old_raw, _ = cursor(con, key)
     con.execute(
         "INSERT OR REPLACE INTO sources VALUES (?, ?, ?, ?, ?)",
@@ -136,7 +138,7 @@ def file_stat(path) -> str | None:
 
 
 def text_of(k: Kept) -> str:
-    """The text the local model is asked about (C1): a search term, or a title that is not
+    """The text the local model is asked about: a search term, or a title that is not
     just the host."""
     return k.search or (k.title if k.title != k.host else "")
 
@@ -146,6 +148,7 @@ _NEUTRAL = Settings()  # no deny, allow or private domains: `judge` before the u
 
 @functools.cache
 def _lists_hash() -> str:
+    """A hash of the word and domain lists: the privacy memo is emptied when they change."""
     from keepfold.browse import lists
 
     blob = json.dumps(
@@ -164,6 +167,7 @@ def memo_version() -> str:
 
 
 def _memo_key(rec: tuple) -> str:
+    """The memo key of a record (URL, title, channel): a hash of its text."""
     return hashlib.sha256("\0".join(x or "" for x in rec).encode("utf-8", "replace")).hexdigest()[
         :32
     ]
@@ -201,6 +205,7 @@ def _memo(con: sqlite3.Connection, keys: list[str]) -> dict[str, Kept]:
 
 
 def _host(url: str) -> str:
+    """The host of `url`; '' when it cannot be read."""
     try:
         return urlsplit(url).hostname or ""
     except ValueError:
@@ -333,6 +338,7 @@ def ingest(
 
 
 def native_of(*parts) -> str:
+    """The key of a record that has none of its own: a hash of `parts`."""
     return hashlib.sha1("|".join(map(str, parts)).encode("utf-8", "replace")).hexdigest()[:20]
 
 

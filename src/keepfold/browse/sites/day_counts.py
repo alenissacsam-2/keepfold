@@ -46,6 +46,7 @@ VERDICTS = ".keepfold/browse/verdicts.json"  # the labels before the store: `leg
 
 
 def _load(vault: Vault, rel: str) -> dict:
+    """The JSON object stored at `rel` in the vault; {} when missing or unreadable."""
     try:
         d = json.loads((vault.root / rel).read_text(encoding="utf-8"))
     except OSError, ValueError:
@@ -54,6 +55,7 @@ def _load(vault: Vault, rel: str) -> dict:
 
 
 def _save(vault: Vault, rel: str, data: dict) -> None:
+    """Write `data` as JSON to `rel` through the vault, unless the file already holds it."""
     text = json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     p = vault.root / rel
     if not (p.is_file() and p.read_text(encoding="utf-8") == text):
@@ -145,7 +147,7 @@ def _put_days(vault: Vault, days: dict, checkpoint: bool = False) -> None:
 
 
 def _json_days(vault: Vault) -> tuple[dict, str | None]:
-    """site-days.json's counts, and the name an unreadable file was set aside as (R2-7): a
+    """site-days.json's counts, and the name an unreadable file was set aside as: a
     torn file is never read as empty, since it holds the days the browsers forgot. Only
     `legacy.migrate` reads it."""
     p = vault.root / DAYS
@@ -200,6 +202,8 @@ def load_verdicts(vault: Vault) -> dict[str, str]:
 
 
 def load_cache(vault: Vault) -> dict:
+    """The local model's cache: {"llm": its output per site, "hashes": the file hashes of the last
+    write}."""
     c = _load(vault, CACHE)
     return {
         "llm": c.get("llm") if isinstance(c.get("llm"), dict) else {},

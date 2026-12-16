@@ -41,14 +41,17 @@ __all__ = [
 
 
 def mark(con: sqlite3.Connection, days) -> None:
+    """Mark `days` dirty: the next run makes their pages again."""
     con.executemany("INSERT OR IGNORE INTO dirty VALUES (?)", [(d,) for d in days])
 
 
 def dirty(con: sqlite3.Connection) -> set[str]:
+    """The days whose pages must be made again."""
     return {d for (d,) in con.execute("SELECT day FROM dirty")}
 
 
 def clean(con: sqlite3.Connection, days) -> None:
+    """Mark `days` clean: their pages and site counts are saved."""
     with con:
         con.executemany("DELETE FROM dirty WHERE day = ?", [(d,) for d in days])
 
@@ -73,6 +76,7 @@ def partial(con: sqlite3.Connection) -> set[str]:
 
 
 def mark_unsummarised(con: sqlite3.Connection, days, on: bool) -> None:
+    """Record (`on`) or clear that `days` were made without the local model's lines."""
     with con:
         if on:
             con.executemany("INSERT OR IGNORE INTO unsummarised VALUES (?)", [(d,) for d in days])
@@ -173,6 +177,7 @@ _DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
 def day_ok(day) -> bool:
+    """Whether `day` is a `YYYY-MM-DD` string."""
     return isinstance(day, str) and bool(_DAY.fullmatch(day))
 
 

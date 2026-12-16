@@ -59,6 +59,7 @@ def site_of(host: str, path: str = "/") -> str:
 
 
 def host_of(site: str) -> str:
+    """The host part of a site (`medium.com/@user` is on `medium.com`)."""
     return site.split("/", 1)[0]
 
 
@@ -98,15 +99,18 @@ def site_category(site: str, llm: dict) -> str:
 
 
 def _key(site: str, cat: str | None, pd: bool) -> str:
+    """The key of a site's counts: `site|category|private`."""
     return f"{site}|{cat or ''}|{int(pd)}"
 
 
 def _split(key: str) -> tuple[str, str, bool]:
+    """A counts key as (site, category, private)."""
     site, cat, pd = key.rsplit("|", 2)
     return site, cat, pd == "1"
 
 
 def _key_site(key: str) -> str:
+    """The site of a counts key."""
     return key.rsplit("|", 2)[0]
 
 
@@ -129,4 +133,5 @@ def _urls(p) -> list:
 
 
 def _h(text: str) -> str:
+    """A short hash of a title or search term, as the cache's `fed` lists name them."""
     return hashlib.sha1(text.encode("utf-8")).hexdigest()[:10]

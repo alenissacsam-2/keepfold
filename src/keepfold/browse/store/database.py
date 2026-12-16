@@ -74,6 +74,7 @@ _INDEXES = (("visits_day", "visits(day, ts)"), ("visits_tkey", "visits(tkey)"))
 
 
 def exists(vault: Vault) -> bool:
+    """Whether the vault has a browsing store file."""
     return (vault.root / PATH).is_file()
 
 
@@ -141,6 +142,7 @@ def version(vault: Vault) -> tuple:
 
 
 def get_meta(con: sqlite3.Connection, k: str, default=None):
+    """The JSON value kept under `k` in the meta table; `default` when absent or unreadable."""
     row = con.execute("SELECT v FROM meta WHERE k = ?", (k,)).fetchone()
     try:
         return json.loads(row[0]) if row else default
@@ -149,6 +151,7 @@ def get_meta(con: sqlite3.Connection, k: str, default=None):
 
 
 def set_meta(con: sqlite3.Connection, k: str, v) -> None:
+    """Keep `v` (as JSON) under `k` in the meta table; the caller commits."""
     con.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (k, json.dumps(v)))
 
 
@@ -156,6 +159,7 @@ IN_CHUNK = 500  # values per `IN (...)`: SQLite caps the variables of one statem
 
 
 def _chunks(xs: list, n: int):
+    """`xs` in slices of `n`."""
     for i in range(0, len(xs), n):
         yield xs[i : i + n]
 

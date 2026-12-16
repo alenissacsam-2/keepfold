@@ -88,12 +88,14 @@ def _fm(fields: dict, body: str) -> str:
 
 
 def _dur(secs: float) -> str:
+    """`secs` as "12 min" or "1 h 5 min"."""
     m = max(1, round(secs / 60))
     h, m = divmod(m, 60)
     return f"{m} min" if not h else f"{h} h {m} min" if m else f"{h} h"
 
 
 def _day(ts: int, tz) -> str:
+    """The study day (04:00 cutoff) of an epoch time, as `Item.day`."""
     return local_day(datetime.fromtimestamp(ts, UTC), tz)  # the 04:00 study day, as Item.day
 
 
@@ -210,6 +212,7 @@ def _doc_fields(doc_id: str, title: str, private: bool) -> dict:
 
 
 def _index_text(shown: list[Page], hidden_index: bool) -> str:
+    """The sites index page: the sites of `shown`, grouped by category."""
     pid = HIDDEN_INDEX_ID if hidden_index else INDEX_ID
     fields = _doc_fields(pid, "Sites (private)" if hidden_index else "Sites", hidden_index)
     up = HIDDEN_PROFILE_ID if hidden_index else PROFILE_ID
@@ -234,6 +237,7 @@ def _index_text(shown: list[Page], hidden_index: bool) -> str:
 
 
 def _csv(shown: list[Page], tz, hidden_col: bool) -> str:
+    """The sites as CSV (`hidden_col`: with the column that says which are hidden)."""
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\n")
     w.writerow(
@@ -390,6 +394,8 @@ def _hidden_category_lines(shown: list[Page], settings: Settings) -> list[str]:
 def _profile_text(
     shown: list[Page], hidden_profile: bool, settings: Settings, linked: bool = True
 ) -> str:
+    """The browsing profile page of `shown`: when, categories, sites, interests, months and, for
+    the private profile, the hidden categories."""
     pid = HIDDEN_PROFILE_ID if hidden_profile else PROFILE_ID
     title = "Browsing profile" + (" (private)" if hidden_profile else "")
     fields = _doc_fields(pid, title, hidden_profile)
@@ -412,7 +418,7 @@ _OURS = re.compile(r'\A---\nid: "?(browse-[a-z0-9.-]+)"?\n(?:[^\n]*\n)*?kind: "?
 
 
 def _ours(path) -> bool:
-    """A file this module made (R2-2): a CSV with its header row, or a `browse-*.md` whose
+    """A file this module made: a CSV with its header row, or a `browse-*.md` whose
     frontmatter starts with its own id and says kind browse. An owner's own note under
     browse/sites/ is never one."""
     try:
