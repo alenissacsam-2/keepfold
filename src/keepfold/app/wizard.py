@@ -6,8 +6,6 @@ its source; each download runs as a cancellable process. `keepfold.localllm` nev
 
 from __future__ import annotations
 
-import ctypes
-import functools
 import json
 import os
 import platform
@@ -25,9 +23,9 @@ import zipfile
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
-from keepfold import ai_apps, egress, session, update
+from keepfold import ai_apps, egress, pkgforward, session, update
 from keepfold._proc import proxy_env
-from keepfold.app import actions, status
+from keepfold.app import actions, hardware_probe, restart_helper, status
 from keepfold.i18n import t
 
 # The words of MODELS, by model id: models() words each through t() (the key check reads them).
@@ -118,84 +116,6 @@ STOPPED = "{} is installed but not running: click Start (or run `keepfold llm st
 START_WAIT_S = 15  # Ollama's server takes a few seconds to answer after a start
 
 
-# ---- hardware ---------------------------------------------------------------------------------
-
-
-def _vram_gb() -> float | None:
-    """The largest NVIDIA GPU's memory, from nvidia-smi; None without one."""
-    if ai_apps._which("nvidia-smi") is None:
-        return None
-    ok, out = ai_apps._run(
-        ["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"], timeout=10
-    )
-    mib = [float(x) for x in out.split() if x.replace(".", "", 1).isdigit()] if ok else []
-    return round(max(mib) / 1024, 1) if mib else None
-
-
-def _ram_gb() -> float | None:
-    try:
-        if sys.platform == "win32":
-
-            class Mem(ctypes.Structure):
-                _fields_ = [
-                    ("dwLength", ctypes.c_ulong),
-                    ("dwMemoryLoad", ctypes.c_ulong),
-                    ("ullTotalPhys", ctypes.c_ulonglong),
-                    *(
-                        (n, ctypes.c_ulonglong)
-                        for n in (
-                            "ullAvailPhys",
-                            "ullTotalPageFile",
-                            "ullAvailPageFile",
-                            "ullTotalVirtual",
-                            "ullAvailVirtual",
-                            "ullAvailExtendedVirtual",
-                        )
-                    ),
-                ]
-
-            m = Mem()
-            m.dwLength = ctypes.sizeof(Mem)
-            if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)):
-                return None
-            return round(m.ullTotalPhys / 2**30, 1)
-        return round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30, 1)
-    except AttributeError, OSError, ValueError:
-        return None
-
-
-def _amd_vram_gb(drm: Path = Path("/sys/class/drm")) -> float | None:
-    """The largest AMD GPU's memory, from the amdgpu driver's sysfs file (bytes); None
-    without one, or when it is under 2 GB (an APU's carve-out of RAM: the RAM rule fits it)."""
-    sizes = []
-    for f in drm.glob("card*/device/mem_info_vram_total"):
-        try:
-            sizes.append(int(f.read_text().strip()))
-        except OSError, ValueError:
-            continue
-    return round(max(sizes) / 2**30, 1) if sizes and max(sizes) >= 2 * 2**30 else None
-
-
-@functools.cache  # nvidia-smi or a RAM query: the machine does not change while the app runs
-def hardware() -> dict:
-    if (gb := _vram_gb()) is not None:
-        return {"kind": "gpu", "gb": gb, "label": f"{gb:g} GB of graphics memory (NVIDIA)"}
-    # Apple Silicon's GPU uses the RAM itself (unified memory)
-    if sys.platform == "darwin" and platform.machine() == "arm64" and (gb := _ram_gb()):
-        return {"kind": "gpu", "gb": gb, "label": f"{gb:g} GB of unified memory (Apple Silicon)"}
-    if sys.platform.startswith("linux") and (gb := _amd_vram_gb()) is not None:
-        return {"kind": "gpu", "gb": gb, "label": f"{gb:g} GB of graphics memory (AMD)"}
-    gb = _ram_gb()
-    none = (
-        "no NVIDIA graphics card found" if sys.platform == "win32" else "no graphics memory found"
-    )
-    return {
-        "kind": "ram",
-        "gb": gb,
-        "label": f"{gb:g} GB of memory ({none})" if gb else "memory size unknown",
-    }
-
-
 def recommend() -> str:
     """The 2B on every computer (owner rule: nothing larger by default). The 4B and 9B stay
     offered under More sizes, for a laptop that can run them."""
@@ -208,28 +128,6 @@ def models() -> list[dict]:
     return [
         {**m, "size": t(SIZE_TEXT[m["id"]]), "tradeoff": t(TRADEOFF_TEXT[m["id"]])} for m in MODELS
     ]
-
-
-def hardware_label(label: str) -> str:
-    """`hardware()["label"]` (English, cached) in the app's language."""
-    m = re.fullmatch(r"([\d.]+) GB of (.*)", label)
-    gb, rest = (m[1], m[2]) if m else ("", label)
-    words = {
-        "graphics memory (NVIDIA)": lambda: t("{gb} GB of graphics memory (NVIDIA)", gb=gb),
-        "unified memory (Apple Silicon)": lambda: t(
-            "{gb} GB of unified memory (Apple Silicon)", gb=gb
-        ),
-        "graphics memory (AMD)": lambda: t("{gb} GB of graphics memory (AMD)", gb=gb),
-        "memory (no NVIDIA graphics card found)": lambda: t(
-            "{gb} GB of memory (no NVIDIA graphics card found)", gb=gb
-        ),
-        "memory (no graphics memory found)": lambda: t(
-            "{gb} GB of memory (no graphics memory found)", gb=gb
-        ),
-    }
-    if rest in words and m:
-        return words[rest]()
-    return t("memory size unknown") if label == "memory size unknown" else label
 
 
 def model(id: str) -> dict:
@@ -459,7 +357,10 @@ def state(root: Path | None, scanned: dict | None = None) -> dict:
     q = status.llm(quick=True)  # the slow probes (~2.7 s), kept and shared with Status's
     ollama, lms_exe = q["ollama"], q["lms"]
     lms = status.kept(("lms_models", None), status.lms_models) if lms_exe else []
-    hw = {**hardware(), "label": hardware_label(hardware()["label"])}
+    hw = {
+        **hardware_probe.hardware(),
+        "label": hardware_probe.hardware_label(hardware_probe.hardware()["label"]),
+    }
     opts = [{**m, "have": _have(m, ollama, lms)} for m in models()]
     have = installed(ollama, lms)
     cfg = status.config().get("localllm")
@@ -669,7 +570,7 @@ def search_card(root: Path | None, job=None, preset: str | None = None) -> dict:
             for p, s in semantic.PRESETS.items()
         ],
         "in_use": use,
-        "ram_gb": _ram_gb(),
+        "ram_gb": hardware_probe._ram_gb(),
         "line": line,
         "retry": retry,
         "busy": busy,
@@ -1135,129 +1036,6 @@ def test_and_save(job, id: str, runner: str) -> dict:
     return {**out, "lines": [*out["lines"], f"saved: local model on, {name}"]}
 
 
-# ---- FIRST screen 2: the Restart helper (Windows first, PLAN §13.0) ----------------------------
-
-# The AI apps it restarts: (Start menu name, folders their program runs from). Claude Code's own
-# claude.exe runs from ~/.local/bin, never from these, so a terminal chat is never ended.
-RESTART = {
-    "claude-desktop": ("Claude", ("\\AnthropicClaude\\", "\\WindowsApps\\Claude_")),
-    "cursor": ("Cursor", ("\\Programs\\cursor\\",)),
-    "vscode": ("Visual Studio Code", ("\\Microsoft VS Code\\",)),
-}
-RESTART_WAIT_S = 15
-CLOSE_ASK_S = 5  # how long an app asked to close gets before it is ended
-_PS = ["powershell", "-NoProfile", "-NonInteractive", "-Command"]
-
-
-def _image_paths() -> list[tuple[int, str]]:
-    """(pid, full exe path) of each process this user may query (Windows): Win32 calls, never
-    a program, since a page load asks it (A1/A10). Raises OSError when there is no list."""
-    from ctypes import wintypes as w
-
-    k = ctypes.WinDLL("kernel32", use_last_error=True)
-    k.K32EnumProcesses.argtypes = (ctypes.POINTER(w.DWORD), w.DWORD, ctypes.POINTER(w.DWORD))
-    k.OpenProcess.restype = w.HANDLE
-    k.OpenProcess.argtypes = (w.DWORD, w.BOOL, w.DWORD)
-    k.QueryFullProcessImageNameW.argtypes = (w.HANDLE, w.DWORD, w.LPWSTR, ctypes.POINTER(w.DWORD))
-    k.CloseHandle.argtypes = (w.HANDLE,)
-    n, got = 2048, w.DWORD()
-    while True:  # a full array may have cut the list short: ask again with a bigger one
-        pids = (w.DWORD * n)()
-        if not k.K32EnumProcesses(pids, ctypes.sizeof(pids), ctypes.byref(got)):
-            raise OSError("no process list")
-        if got.value < ctypes.sizeof(pids):
-            break
-        n *= 2
-    out, buf = [], ctypes.create_unicode_buffer(1024)
-    for pid in pids[: got.value // ctypes.sizeof(w.DWORD)]:
-        if not (h := k.OpenProcess(0x1000, False, pid)):  # PROCESS_QUERY_LIMITED_INFORMATION
-            continue
-        size = w.DWORD(len(buf))
-        if k.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(size)):
-            out.append((pid, buf.value))
-        k.CloseHandle(h)
-    return out
-
-
-def _apps_running() -> list[tuple[int, str]]:
-    """(pid, RESTART id) of each process running from a RESTART folder (by path: the Claude
-    Code CLI is a claude.exe too); [] off Windows or when the list cannot be read."""
-    if sys.platform != "win32":
-        return []
-    try:
-        procs = _image_paths()
-    except OSError:
-        return []
-
-    def app(path: str) -> str | None:
-        p = path.casefold()
-        return next(
-            (i for i, (_, fs) in RESTART.items() if any(f.casefold() in p for f in fs)), None
-        )
-
-    return [(pid, a) for pid, path in procs if (a := app(path))]
-
-
-def running(ids) -> list[str]:
-    """Which of these apps run now: the Restart helper's rows."""
-    procs = _apps_running() if ids else []
-    return [i for i in ids if any(a == i for _, a in procs)]
-
-
-def _wait(id: str, up: bool, secs: float | None = None) -> bool:
-    deadline = time.monotonic() + (RESTART_WAIT_S if secs is None else secs)
-    while (id in running([id])) != up:
-        if time.monotonic() > deadline:
-            return False
-        time.sleep(0.5)
-    return True
-
-
-def restart(job, id: str) -> dict:
-    """The Restart helper, after the user said yes: end the app's processes, then open it again
-    from the Start menu (shell:AppsFolder), and check it runs."""
-    if id not in RESTART or sys.platform != "win32":
-        raise ValueError("Keepfold can restart Claude Desktop, Cursor and VS Code on Windows.")
-    name = RESTART[id][0]
-    if pids := [p for p, a in _apps_running() if a == id]:
-        job.say(f"closing {name}")
-        which = [x for p in pids for x in ("/PID", str(p))]
-        # asked first, so an editor can keep unsaved work; forced only if it is still open (an
-        # app that closes to the tray, as Claude Desktop does)
-        ai_apps._run(["taskkill", "/T", *which], timeout=30)
-        if not _wait(id, False, CLOSE_ASK_S):
-            ai_apps._run(["taskkill", "/T", "/F", *which], timeout=30)
-        if not _wait(id, False):
-            return {
-                "ok": False,
-                "lines": [f"{name} did not close. Quit it yourself, then open it again."],
-            }
-    ok, out = ai_apps._run(
-        [*_PS, f"(Get-StartApps | Where-Object Name -eq '{name}' | Select-Object -First 1).AppID"],
-        timeout=30,
-    )
-    app = out.strip().splitlines()[-1].strip() if ok and out.strip() else ""
-    if not app:
-        return {"ok": False, "lines": [f"{name} is closed. Open it again from the Start menu."]}
-    job.say(f"opening {name}")
-    from keepfold._proc import NO_WINDOW
-
-    try:
-        actions._popen(
-            ["explorer.exe", f"shell:AppsFolder\\{app}"],
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            close_fds=True,
-            creationflags=NO_WINDOW,
-        )
-    except OSError as e:
-        return {
-            "ok": False,
-            "lines": [
-                f"{name} is closed and did not open again ({e}). Open it from the Start menu."
-            ],
-        }
-    if not _wait(id, True):
-        return {"ok": False, "lines": [f"{name} did not open again. Open it from the Start menu."]}
-    return {"ok": True, "lines": [f"{name} restarted."]}
+# The hardware probe and the Restart helper live in their own modules; every name they own is
+# still read and patched as `wizard.X` (`keepfold.pkgforward`).
+pkgforward.install(__name__, (hardware_probe, restart_helper))
