@@ -46,35 +46,14 @@ from typing import Any, Literal
 from keepfold import hot, vault_format
 from keepfold.vault import Vault
 
-from . import (
-    connection as connection,
-)
-from . import (
-    consts,
-    dbutil,
-    lazy,
-    netcheck,
-    registry,
-    schema,
-    sync,
-    writes,
-)
-from . import (
-    folds as folds,
-)
-from . import (
-    maintenance as maintenance,
-)
-from . import (
-    reads as reads,
-)
-from . import (
-    scanner as scanner,
-)
+from . import consts, dbutil, lazy, netcheck, parallel, prepare, registry, schema, writes
 from .connection import _ConnectionMixin
 from .consts import DB_FILE, SQLITE_MIN
 from .folds import _FoldsMixin
+from .hidden import _HiddenMixin
 from .maintenance import _MaintenanceMixin
+from .parallel import _ParallelMixin
+from .prepare import _PrepareMixin
 from .reads import _ReadsMixin
 from .scanner import _ScannerMixin
 from .sync import _SyncMixin
@@ -90,6 +69,9 @@ class IndexStore(
     _ReadsMixin,
     _MaintenanceMixin,
     _ScannerMixin,
+    _PrepareMixin,
+    _ParallelMixin,
+    _HiddenMixin,
     _SyncMixin,
 ):
     """One vault's search index on disk, shared by every view of it in the process."""
@@ -195,7 +177,7 @@ class IndexStore(
 
 
 # Dependency order: each module imports only the ones before it.
-_MODULES = (consts, dbutil, schema, lazy, netcheck, registry, writes, sync)
+_MODULES = (consts, dbutil, schema, lazy, netcheck, registry, writes, prepare, parallel)
 _OWNER: dict[str, types.ModuleType] = {}
 for _m in _MODULES:
     for _name in _m.__all__:

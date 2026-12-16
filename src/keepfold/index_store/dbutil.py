@@ -37,9 +37,14 @@ def _unlink(path: Path) -> bool:
     return _retry(path.unlink)
 
 
+def _now_ns() -> int:
+    return time.time_ns()
+
+
 __all__ = (
     "_corrupt",
     "_busy",
     "_retry",
     "_unlink",
+    "_now_ns",
 )
