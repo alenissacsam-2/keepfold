@@ -14,6 +14,7 @@ import sys
 import threading
 import time
 from collections import Counter
+from dataclasses import dataclass
 from pathlib import Path
 
 from keepfold._proc import NO_WINDOW, Tree
@@ -107,6 +108,20 @@ def run_proc(job, args: list[str], env: dict | None = None, input: bytes | None 
     `env`: the child's environment (default ours). `input`: bytes for its stdin (a secret that
     must not be an argument: the process list and the job's "running:" line show those)."""
     job.say("running: " + subprocess.list2cmdline(args))
+    p = _start_proc(args, env, input)
+    tree = job.proc = Tree(p)
+    try:
+        lines = _say_output(p, job)
+        rc = p.wait()
+    finally:
+        tree.close()
+    cancelled = job.cancelled.is_set()
+    return {"ok": rc == 0 and not cancelled, "cancelled": cancelled, "lines": lines[-50:]}
+
+
+def _start_proc(args: list[str], env: dict | None, input: bytes | None):
+    """Start `args` with its output piped back, in its own process group (POSIX: for Cancel);
+    ValueError when it cannot start."""
     try:
         p = _popen(
             args,
@@ -116,7 +131,7 @@ def run_proc(job, args: list[str], env: dict | None = None, input: bytes | None 
             creationflags=NO_WINDOW,
             env=env,
             start_new_session=True,
-        )  # POSIX: its own process group, for Cancel
+        )
     except OSError as e:
         raise ValueError(f"could not start {args[0]}: {e}") from None
     if input is not None:
@@ -125,26 +140,25 @@ def run_proc(job, args: list[str], env: dict | None = None, input: bytes | None 
             p.stdin.close()
         except OSError:  # the child exited without reading it: its exit code tells
             pass
-    tree = job.proc = Tree(p)
+    return p
+
+
+def _say_output(p, job) -> list[str]:
+    """Hand each line the process prints (carriage returns count as line ends) to the job's
+    progress; all the non-empty lines, ANSI codes removed."""
     lines, buf = [], b""
     read = getattr(p.stdout, "read1", None) or p.stdout.read
-    try:
-        while True:
-            chunk = read(4096)
-            buf += chunk or b"\n"
-            *done, buf = re.split(rb"[\r\n]", buf)
-            for raw in done:
-                line = _ANSI.sub("", raw.decode("utf-8", "replace")).strip()
-                if line:
-                    job.say(line)
-                    lines.append(line)
-            if not chunk:
-                break
-        rc = p.wait()
-    finally:
-        tree.close()
-    cancelled = job.cancelled.is_set()
-    return {"ok": rc == 0 and not cancelled, "cancelled": cancelled, "lines": lines[-50:]}
+    while True:
+        chunk = read(4096)
+        buf += chunk or b"\n"
+        *done, buf = re.split(rb"[\r\n]", buf)
+        for raw in done:
+            line = _ANSI.sub("", raw.decode("utf-8", "replace")).strip()
+            if line:
+                job.say(line)
+                lines.append(line)
+        if not chunk:
+            return lines
 
 
 # ---- dashboard and vault (the existing CLI commands) ------------------------------------------
@@ -160,6 +174,7 @@ APP_FIX = {
 
 
 def doctor(job, root: Path | None) -> dict:
+    """`keepfold doctor` in-process; its fixes that say to open the app use the app's words."""
     from keepfold import cli
 
     out = capture(job, cli.doctor, vault=root)
@@ -176,6 +191,7 @@ def doctor(job, root: Path | None) -> dict:
 
 
 def backup(job, root: Path) -> dict:
+    """`keepfold backup` in-process."""
     from keepfold import cli
 
     return capture(job, cli.backup, vault=root)
@@ -192,6 +208,7 @@ def llm_config(**changes) -> dict:
 
 
 def llm_load(job, model: str) -> dict:
+    """Load a model in LM Studio's server (no download); ValueError when it cannot."""
     from keepfold import localllm
 
     if not hasattr(localllm, "ensure_lmstudio"):
@@ -233,12 +250,14 @@ def llm_test(job, config: dict | None = None) -> dict:
 
 
 def _vault(root: Path):
+    """The vault at `root` (imported late: the app starts without it)."""
     from keepfold.vault import Vault
 
     return Vault(root)
 
 
 def browse_process(job, root: Path) -> dict:
+    """Import new browser history from the profiles imported before; counts only."""
     from keepfold import browse_serve
 
     job.say("importing new browser history (counts only)")
@@ -249,6 +268,7 @@ def browse_process(job, root: Path) -> dict:
 
 
 def browse_selftest(job) -> dict:
+    """The browse code's own checks; only the PASS and FAIL lines."""
     from keepfold.browse import selftest
 
     lines: list[str] = []
@@ -261,6 +281,7 @@ def browse_selftest(job) -> dict:
 
 
 def browse_scan(job) -> dict:
+    """Count each browser profile's history, writing nothing; counts only."""
     from keepfold.browse import load_settings, sources
 
     job.say("reading browser history counts (nothing is written)")
@@ -345,54 +366,25 @@ def history_import(job, root: Path, keys: set[str], takeout: list | None = None)
                 "lands under Other."
             ],
         }
-
-    def check():
-        if job.cancelled.is_set():
-            raise Cancelled
-
+    watch = _HistoryWatch(job)
     runner, budget = browse_serve.idle_runner()
     v = _vault(root)
     moving = () if store.migrated(v) else store.MIGRATE_STEPS
-    names = (*moving, *build.PHASES)
-
-    def step(n, done, total):  # n counts from 1 over `names`
-        job.progress(n, len(names), done, total, names[n - 1])
-        check()
-
-    def progress(key, n, new, err):
-        job.say(
-            f"{key}: not read ({type(err).__name__}); the others go on"
-            if err
-            else f"{key}: {n} visits read, {new} new"
-        )
-        check()
-
-    @functools.wraps(embed)  # keeps its `model`, which picks its store (semantic.model_of)
-    def watched_embed(texts):
-        check()
-        return embed(texts)
-
+    watch.names = (*moving, *build.PHASES)
     try:
-        if moving:
-            store.migrate(v, settings=load_settings(), step=step)
-            if not store.migrated(v):
-                return {
-                    "ok": False,
-                    "lines": [
-                        "The site pages could not be moved into the store; nothing was imported."
-                    ],
-                }
+        if moving and (failed := _move_site_pages(v, watch.step)) is not None:
+            return failed
         job.say(f"reading {len(srcs)} browser profile(s); the first time can take a while")
         r = build.run(
             v,
             srcs,
             load_settings(),
-            embed=watched_embed,
-            runner=_Watched(runner, check) if runner is not None else None,
+            embed=_watched_embed(embed, watch.check),
+            runner=_Watched(runner, watch.check) if runner is not None else None,
             budget=budget,
-            progress=progress,
+            progress=watch.progress,
             takeout=takeout,
-            step=lambda n, d, t: step(n + len(moving), d, t),
+            step=lambda n, d, t: watch.step(n + len(moving), d, t),
             summaries=False,
         )
     except Cancelled:
@@ -401,6 +393,61 @@ def history_import(job, root: Path, keys: set[str], takeout: list | None = None)
             "cancelled": True,
             "lines": ["Stopped. What was read is saved; the next import goes on from there."],
         }
+    if "days_from" not in r:
+        job.say("nothing new since the last import")
+    return {"ok": True, "counts": status.safe(_history_summary(r, runner, takeout))}
+
+
+class _HistoryWatch:
+    """The progress lines and Cancel checks of one history import. `names` (the step names,
+    set once the steps are known) number the steps from 1."""
+
+    def __init__(self, job):
+        self.job, self.names = job, ()
+
+    def check(self) -> None:
+        if self.job.cancelled.is_set():
+            raise Cancelled
+
+    def step(self, n: int, done: int, total: int) -> None:
+        self.job.progress(n, len(self.names), done, total, self.names[n - 1])
+        self.check()
+
+    def progress(self, key: str, n: int, new: int, err) -> None:
+        self.job.say(
+            f"{key}: not read ({type(err).__name__}); the others go on"
+            if err
+            else f"{key}: {n} visits read, {new} new"
+        )
+        self.check()
+
+
+def _watched_embed(embed, check):
+    """`embed` that checks for Cancel before each call."""
+
+    @functools.wraps(embed)  # keeps its `model`, which picks its store (semantic.model_of)
+    def watched(texts):
+        check()
+        return embed(texts)
+
+    return watched
+
+
+def _move_site_pages(v, step) -> dict | None:
+    """Move the site pages into the store first; None when it worked, else the failed result."""
+    from keepfold.browse import load_settings, store
+
+    store.migrate(v, settings=load_settings(), step=step)
+    if store.migrated(v):
+        return None
+    return {
+        "ok": False,
+        "lines": ["The site pages could not be moved into the store; nothing was imported."],
+    }
+
+
+def _history_summary(r: dict, runner, takeout: list | None) -> dict:
+    """The counts of a finished history import."""
     summary = {
         "days_written": r.get("private_written", 0) + r.get("public_written", 0),
         "private_pages": r.get("private_written", 0),
@@ -414,9 +461,7 @@ def history_import(job, root: Path, keys: set[str], takeout: list | None = None)
     }
     if takeout is not None:
         summary["google_rows_used"] = r.get("takeout", 0)
-    if "days_from" not in r:
-        job.say("nothing new since the last import")
-    return {"ok": True, "counts": status.safe(summary)}
+    return summary
 
 
 def chat_import(job, root: Path) -> dict:
@@ -427,7 +472,7 @@ def chat_import(job, root: Path) -> dict:
     from keepfold.vault import VaultError
 
     v = _vault(root)
-    try:  # C5: once, chat pages already in resources/ move to the git-ignored archive
+    try:  # once, chat pages already in resources/ move to the git-ignored archive
         if (moved := chat_archive.auto(v)) and moved["ids"]:
             job.say(f"{len(moved['ids'])} chat pages moved out of git, to archive/chats/")
     except VaultError as e:  # busy (another import) or a file open elsewhere: next pass
@@ -442,7 +487,7 @@ def chat_import(job, root: Path) -> dict:
     finally:
         _commit(v, "chats")
     wrote = counts.get("saved", 0) + counts.get("updated", 0)
-    job.say(f"{wrote} chat page{_s(wrote)} written" if wrote else "no new chats")
+    job.say(f"{wrote} chat page{_plural_s(wrote)} written" if wrote else "no new chats")
     return {
         "ok": not counts.get("failed"),
         "quiet": not (wrote or counts.get("failed")),
@@ -461,11 +506,12 @@ GOOGLE_NOTE = (
 
 
 def tmp_dir() -> Path:
+    """Where uploads and downloaded installers wait: ~/.keepfold/tmp."""
     return Path.home() / ".keepfold" / "tmp"
 
 
 def sweep_uploads(max_age_s: float = 24 * 3600) -> None:
-    """Delete uploads older than a day: a killed app never ran its own cleanup (r1 S7)."""
+    """Delete uploads older than a day: a killed app never ran its own cleanup."""
     cutoff = time.time() - max_age_s
     for p in tmp_dir().glob("upload-*"):
         with contextlib.suppress(OSError):
@@ -528,7 +574,7 @@ OWN_CHECK = (
 
 def _kind(source: str, path: Path) -> str:
     """The importer this card's file needs, detected as `keepfold import` does. A file of
-    another kind is refused with the card that takes it (R3-1)."""
+    another kind is refused with the card that takes it."""
     from keepfold import importers
 
     if source in OWN_CHECK:  # the source says what it skips, or refuses
@@ -552,7 +598,8 @@ def _commit(v, what: str) -> None:
         session._commit(v, f"keepfold: app import {what}", v.wrote_since(0))
 
 
-def _s(n: int) -> str:
+def _plural_s(n: int) -> str:
+    """ "s" unless `n` is 1, for a plural."""
     return "s" * (n != 1)
 
 
@@ -561,13 +608,13 @@ def _notes(flavor: str, n: int) -> str:
     from keepfold import importers
 
     label = importers.LABELS[flavor]
-    return ("" if label == "Notes" else label + " ") + "note" + _s(n)
+    return ("" if label == "Notes" else label + " ") + "note" + _plural_s(n)
 
 
 def _skipped_rows(rows) -> str:
     """The count of HTML rows takeout.records skipped for an unreadable time, as a sentence."""
     n = rows.skipped
-    return f" {n:,} row{_s(n)} skipped (unreadable date)." if n else ""
+    return f" {n:,} row{_plural_s(n)} skipped (unreadable date)." if n else ""
 
 
 def _readable(fn, *args):
@@ -582,135 +629,190 @@ def _readable(fn, *args):
 
 def import_preview(job, source: str, path: Path, root: Path | None = None) -> dict:
     """A dry run: what an import of `path` would bring, counts and dates only."""
-    from keepfold import chats, importers, more_sources, sources
+    from keepfold import more_sources, sources
 
     job.say("reading the file (nothing is imported yet)")
     kind = _kind(source, path)
-    if kind == "takeout":
-        from keepfold import semantic
-        from keepfold.browse import takeout
-
-        rows = _readable(takeout.records, path)
-        if not rows:
-            raise ValueError(
-                "Found no Search, YouTube or Chrome activity in this "
-                "export (My Activity, or YouTube's watch and search history; "
-                "Takeouts in some languages are not read yet)." + _skipped_rows(rows)
-            )
-        kinds = Counter(v.source.rsplit("/", 1)[-1] for v in rows)
-        out = {
-            "ok": True,
-            "kind": "import-preview",
-            "found": len(rows),
-            "note": GOOGLE_NOTE,
-            "lines": [
-                f"Found {len(rows):,} activity rows from {rows[0].start:%Y-%m-%d} to "
-                f"{rows[-1].start:%Y-%m-%d}: "
-                + ", ".join(
-                    f"{k.capitalize() if k != 'youtube' else 'YouTube'} {n:,}"
-                    for k, n in sorted(kinds.items())
-                )
-                + "."
-                + _skipped_rows(rows)
-            ],
-        }
-        if semantic.embedder_at(root) is None:  # said here, not after Import (R3-3)
-            from keepfold.app import wizard
-
-            out.update(
-                ok=False,
-                need="embed",
-                lines=[
-                    *out["lines"],
-                    (
-                        f"Download the search model first ({wizard.EMBED['size']}): it sorts each "
-                        f"page "
-                        "into a topic, and without it every page lands under Other."
-                    ),
-                ],
-            )
-        return out
-    if kind == "voice-memos":
-        from keepfold import voice_memos
-
-        if not path.is_dir():
-            raise ValueError(f"{path.name} is not a folder; paste the folder of recordings.")
-        if voice_memos.load_transcriber() is None:  # asked at Check; nothing downloads unasked
-            return {
-                "ok": False,
-                "kind": "import-preview",
-                "need": "voice",
-                "found": 0,
-                "lines": ["Needs the local speech model (~150 MB). Install?"],
-                "note": t(
-                    "It transcribes on this computer: your recordings never leave it, "
-                    "and nothing is downloaded until you click Install."
-                ),
-            }
-    if kind in TIERED:
-        # C2: the page asks the tier before Import, starting from the last choice or default
-        v = _vault(root)
-        tier = _tier(v, kind, path)[0]
-        counted = sources.Audience.CLOUD if tier is sources.Audience.SKIP else tier
+    if (early := _preview_untiered(kind, path, root)) is not None:
+        return early
+    if kind not in TIERED:
+        return _preview_chats(source, path, root)
+    # the page asks the tier before Import, starting from the last choice or default
+    v = _vault(root)
+    tier = _tier(v, kind, path)[0]
+    counted = sources.Audience.CLOUD if tier is sources.Audience.SKIP else tier
     if kind == "voice-memos":  # counted only: transcribing waits for Import
-        n, new = voice_memos.count(v, path)
-        return {
-            "ok": True,
-            "kind": "import-preview",
-            "found": new,
-            "tier": tier.value,
-            "lines": [
-                f"Found {n:,} recording{_s(n)}, {new:,} of them new. Each new one is "
-                "transcribed on this computer when you click Import, which can take "
-                "a while; the progress shows at the top."
-            ],
-        }
+        return _preview_voice_memos(v, path, tier)
     if kind in more_sources.SOURCE_OF:
-        src = _source(kind, path)
-        r = _readable(sources.run, v, src, counted, True)
-        return {
-            "ok": True,
-            "kind": "import-preview",
-            "found": r["imported"] + r["updated"],
-            "tier": tier.value,
-            "lines": [_found(r), importers.report_line(src.label, r)],
-        }
+        return _preview_source(kind, path, v, tier, counted)
     if kind == "notes":
-        r = _readable(importers.import_notes, v, path, None, True, False, counted)
-        new, same, skipped = r["new"], r["same"], r["skipped"]
-        return {
-            "ok": True,
-            "kind": "import-preview",
-            "found": new,
-            "tier": tier.value,
-            "lines": [
-                f"Found {new:,} new {_notes(r['source'], new)}"
-                + (f", {same:,} already imported" if same else "")
-                + (
-                    f"; {skipped:,} file{_s(skipped)} skipped (hidden, not text or over 5 MB)"
-                    if skipped
-                    else ""
-                )
-                + "."
+        return _preview_notes(path, v, tier, counted)
+    return _preview_calendar(path, v, tier, counted)
+
+
+def _preview(found: int, tier, lines: list[str]) -> dict:
+    """A preview of a tiered import: what it would find, at which tier."""
+    return {
+        "ok": True,
+        "kind": "import-preview",
+        "found": found,
+        "tier": tier.value,
+        "lines": lines,
+    }
+
+
+def _preview_untiered(kind: str, path: Path, root: Path | None) -> dict | None:
+    """The preview of a Google activity export, or the refusal of a voice memos folder that
+    cannot be read yet; None for every other kind."""
+    if kind == "takeout":
+        return _preview_takeout(path, root)
+    if kind == "voice-memos":
+        return _voice_memos_gate(path)
+    return None
+
+
+def _preview_takeout(path: Path, root: Path | None) -> dict:
+    """A Google activity export's preview: row count and dates; `need` the model if missing."""
+    from keepfold import semantic
+    from keepfold.browse import takeout
+
+    rows = _readable(takeout.records, path)
+    if not rows:
+        raise ValueError(
+            "Found no Search, YouTube or Chrome activity in this "
+            "export (My Activity, or YouTube's watch and search history; "
+            "Takeouts in some languages are not read yet)." + _skipped_rows(rows)
+        )
+    kinds = Counter(v.source.rsplit("/", 1)[-1] for v in rows)
+    out = {
+        "ok": True,
+        "kind": "import-preview",
+        "found": len(rows),
+        "note": GOOGLE_NOTE,
+        "lines": [
+            f"Found {len(rows):,} activity rows from {rows[0].start:%Y-%m-%d} to "
+            f"{rows[-1].start:%Y-%m-%d}: "
+            + ", ".join(
+                f"{k.capitalize() if k != 'youtube' else 'YouTube'} {n:,}"
+                for k, n in sorted(kinds.items())
+            )
+            + "."
+            + _skipped_rows(rows)
+        ],
+    }
+    if semantic.embedder_at(root) is None:  # said here, not after Import
+        from keepfold.app import wizard
+
+        out.update(
+            ok=False,
+            need="embed",
+            lines=[
+                *out["lines"],
+                (
+                    f"Download the search model first ({wizard.EMBED['size']}): it sorts each "
+                    f"page "
+                    "into a topic, and without it every page lands under Other."
+                ),
             ],
-        }
-    if kind == "calendar":
-        r = _readable(importers.import_calendar, v, path, True, False, counted)
-        return {
-            "ok": True,
-            "kind": "import-preview",
-            "found": r["new"],
-            "tier": tier.value,
-            "lines": [
-                f"Found {r['events']:,} event{_s(r['events'])} in {r['months']:,} "
-                f"month{_s(r['months'])}, {r['new']:,} of them new."
-            ],
-        }
+        )
+    return out
+
+
+def _voice_memos_gate(path: Path) -> dict | None:
+    """ValueError for a path that is not a folder; the "needs the speech model" answer while
+    there is none (asked at Check: nothing downloads unasked); None when counting can go on."""
+    from keepfold import voice_memos
+
+    if not path.is_dir():
+        raise ValueError(f"{path.name} is not a folder; paste the folder of recordings.")
+    if voice_memos.load_transcriber() is not None:
+        return None
+    return {
+        "ok": False,
+        "kind": "import-preview",
+        "need": "voice",
+        "found": 0,
+        "lines": ["Needs the local speech model (~150 MB). Install?"],
+        "note": t(
+            "It transcribes on this computer: your recordings never leave it, "
+            "and nothing is downloaded until you click Install."
+        ),
+    }
+
+
+def _preview_voice_memos(v, path: Path, tier) -> dict:
+    """A folder of recordings' preview: how many, how many new."""
+    from keepfold import voice_memos
+
+    n, new = voice_memos.count(v, path)
+    return _preview(
+        new,
+        tier,
+        [
+            f"Found {n:,} recording{_plural_s(n)}, {new:,} of them new. Each new one is "
+            "transcribed on this computer when you click Import, which can take "
+            "a while; the progress shows at the top."
+        ],
+    )
+
+
+def _preview_source(kind: str, path: Path, v, tier, counted) -> dict:
+    """A docs, repos, highlights, mail, ... preview (the `more_sources` kinds)."""
+    from keepfold import importers, sources
+
+    src = _source(kind, path)
+    r = _readable(sources.run, v, src, counted, True)
+    return _preview(
+        r["imported"] + r["updated"], tier, [_found(r), importers.report_line(src.label, r)]
+    )
+
+
+def _preview_notes(path: Path, v, tier, counted) -> dict:
+    """A notes folder's preview at the tier the page chose."""
+    from keepfold import importers
+
+    r = _readable(importers.import_notes, v, path, None, True, False, counted)
+    new, same, skipped = r["new"], r["same"], r["skipped"]
+    return _preview(
+        new,
+        tier,
+        [
+            f"Found {new:,} new {_notes(r['source'], new)}"
+            + (f", {same:,} already imported" if same else "")
+            + (
+                f"; {skipped:,} file{_plural_s(skipped)} skipped (hidden, not text or over 5 MB)"
+                if skipped
+                else ""
+            )
+            + "."
+        ],
+    )
+
+
+def _preview_calendar(path: Path, v, tier, counted) -> dict:
+    """A calendar's preview at the tier the page chose."""
+    from keepfold import importers
+
+    r = _readable(importers.import_calendar, v, path, True, False, counted)
+    return _preview(
+        r["new"],
+        tier,
+        [
+            f"Found {r['events']:,} event{_plural_s(r['events'])} in {r['months']:,} "
+            f"month{_plural_s(r['months'])}, {r['new']:,} of them new."
+        ],
+    )
+
+
+def _preview_chats(source: str, path: Path, root: Path | None) -> dict:
+    """A chat export's preview; `detected` names the export when it is not the one chosen."""
+    from keepfold import chats
+
     got, new, old = _readable(chats.import_export, path, None, True, _vault(root) if root else None)
     n = new + old
     name = chats.GUIDES[got]["name"]
     lines = [
-        f"Found {n:,} {name} conversation{_s(n)}"
+        f"Found {n:,} {name} conversation{_plural_s(n)}"
         + (f", {old:,} already imported (those are updated)." if old else ".")
     ]
     if got != source:
@@ -739,6 +841,7 @@ def _keepfold_hint() -> str:
 
 
 def _source(kind: str, path: Path, job=None):
+    """The `sources.Source` that reads `path` for this kind of import."""
     from keepfold import importers, more_sources, voice_memos
 
     if kind == "voice-memos":  # the job: a line per recording, and Cancel
@@ -756,7 +859,7 @@ def _source(kind: str, path: Path, job=None):
 def _found(r: dict) -> str:
     """A docs, repos or highlights preview's count, as a sentence."""
     return (
-        f"Found {r['imported']:,} new item{_s(r['imported'])}"
+        f"Found {r['imported']:,} new item{_plural_s(r['imported'])}"
         + (f", {r['updated']:,} changed" if r["updated"] else "")
         + (f", {r['duplicate']:,} already in" if r["duplicate"] else "")
         + "."
@@ -776,103 +879,140 @@ def import_run(
 ) -> dict:
     """Import `path`; `tier` (skip, local or cloud) is the page's choice for notes and
     calendars, the user's click."""
-    from keepfold import chats, importers, more_sources, sources
+    from keepfold import more_sources, sources
 
     job.say("reading the file")
-    kind, told = _kind(source, path), []  # told: RR-29's line when the tier got stricter
-    if kind in TIERED:
-        v = _vault(root)
-        t = _tier(v, kind, path, tier, told.append)[0]
-        if t is sources.Audience.SKIP:
-            return {
-                "ok": True,
-                "kind": "import",
-                "counts": {
-                    "notes" if kind == "notes" else "events" if kind == "calendar" else kind: 0
-                },
-                "lines": ["Nothing was imported: you chose Don't save.", *told],
-            }
-    if kind in more_sources.SOURCE_OF:
-        job.say("importing")
-        src = _source(kind, path, job)
-        r = _readable(sources.run, v, src, t, False)
-        if kind == "anki":  # parent decks and concepts, once the pages exist
-            from keepfold import anki
-
-            anki.link(v)
-        _commit(v, kind)
-        return {
-            "ok": True,
-            "kind": "import",
-            "counts": {kind: r["imported"] + r["updated"]},
-            "lines": [
-                f"{_found(r).replace('Found', 'Imported', 1)} Pages are in {root / 'resources'}.",
-                importers.report_line(src.label, r),
-                *told,
-            ],
-        }
-    if kind == "notes":
-        job.say("importing the notes")
-        r = _readable(importers.import_notes, v, path, None, False, False, t)
-        _commit(v, "notes")
-        return {
-            "ok": True,
-            "kind": "import",
-            "counts": {"notes": r["new"]},
-            "lines": [
-                f"Imported {r['new']:,} {_notes(r['source'], r['new'])} into "
-                f"{root / 'resources'}"
-                + (f"; {r['same']:,} were already in." if r["same"] else "."),
-                importers.report_line(importers.LABELS[r["source"]], r),
-                *told,
-            ],
-        }
-    if kind == "calendar":
-        job.say("importing the calendar")
-        r = _readable(importers.import_calendar, v, path, False, False, t)
-        _commit(v, "calendar")
-        return {
-            "ok": True,
-            "kind": "import",
-            "counts": {"events": r["new"]},
-            "lines": [
-                f"Imported {r['new']:,} new event{_s(r['new'])} into the calendar-YYYY-MM month "
-                f"pages in {root / 'resources'}.",
-                importers.report_line("Calendar", r),
-                *told,
-            ],
-        }
-    if kind == "takeout":
-        from keepfold.browse import load_settings, sources, takeout
-        from keepfold.vault import PRIVATE_BROWSE_DIR
-
-        rows = _readable(takeout.records, path)
-        # S2: only the browsers `browse.browsers` allows
-        out = history_import(
-            job, root, {s.key for s in sources.chosen(load_settings())}, takeout=rows
+    kind, told = _kind(source, path), []  # told: the line that says the tier got stricter
+    if kind not in TIERED:
+        return _run_takeout(job, path, root) if kind == "takeout" else _run_chats(job, path, root)
+    v = _vault(root)
+    audience = _tier(v, kind, path, tier, told.append)[0]
+    run = _TieredRun(job, v, root, audience, told)
+    if audience is sources.Audience.SKIP:
+        return _imported(
+            {_count_key(kind): 0}, ["Nothing was imported: you chose Don't save.", *told]
         )
-        if out.get("ok"):
-            out["lines"] = [
-                f"Your Google activity is in the private day pages under "
-                f"{root / PRIVATE_BROWSE_DIR}. Rows on days your browsers "
-                "already hold were skipped: the browsers have them." + _skipped_rows(rows),
-                GOOGLE_NOTE,
-            ]
-        return out
+    if kind in more_sources.SOURCE_OF:
+        return _run_source(run, kind, path)
+    if kind == "notes":
+        return _run_notes(run, path)
+    return _run_calendar(run, path)
+
+
+@dataclass
+class _TieredRun:
+    """What one tiered import works with: its job, vault, the vault's path, the tier it runs
+    at, and `told`, the lines that say a stricter tier was used."""
+
+    job: object
+    vault: object
+    root: Path
+    audience: object
+    told: list
+
+
+def _imported(counts: dict, lines: list[str]) -> dict:
+    """A finished import's result."""
+    return {"ok": True, "kind": "import", "counts": counts, "lines": lines}
+
+
+def _count_key(kind: str) -> str:
+    """The name an import's count goes under: notes, events (a calendar's) or the kind."""
+    return {"notes": "notes", "calendar": "events"}.get(kind, kind)
+
+
+def _run_source(run: _TieredRun, kind: str, path: Path) -> dict:
+    """A docs, repos, highlights, mail, ... import (the `more_sources` kinds)."""
+    from keepfold import importers, sources
+
+    run.job.say("importing")
+    src = _source(kind, path, run.job)
+    r = _readable(sources.run, run.vault, src, run.audience, False)
+    if kind == "anki":  # parent decks and concepts, once the pages exist
+        from keepfold import anki
+
+        anki.link(run.vault)
+    _commit(run.vault, kind)
+    return _imported(
+        {kind: r["imported"] + r["updated"]},
+        [
+            f"{_found(r).replace('Found', 'Imported', 1)} Pages are in {run.root / 'resources'}.",
+            importers.report_line(src.label, r),
+            *run.told,
+        ],
+    )
+
+
+def _run_notes(run: _TieredRun, path: Path) -> dict:
+    """Import a notes folder at the run's tier."""
+    from keepfold import importers
+
+    run.job.say("importing the notes")
+    r = _readable(importers.import_notes, run.vault, path, None, False, False, run.audience)
+    _commit(run.vault, "notes")
+    return _imported(
+        {"notes": r["new"]},
+        [
+            f"Imported {r['new']:,} {_notes(r['source'], r['new'])} into "
+            f"{run.root / 'resources'}"
+            + (f"; {r['same']:,} were already in." if r["same"] else "."),
+            importers.report_line(importers.LABELS[r["source"]], r),
+            *run.told,
+        ],
+    )
+
+
+def _run_calendar(run: _TieredRun, path: Path) -> dict:
+    """Import a calendar at the run's tier."""
+    from keepfold import importers
+
+    run.job.say("importing the calendar")
+    r = _readable(importers.import_calendar, run.vault, path, False, False, run.audience)
+    _commit(run.vault, "calendar")
+    return _imported(
+        {"events": r["new"]},
+        [
+            f"Imported {r['new']:,} new event{_plural_s(r['new'])} into the calendar-YYYY-MM month "
+            f"pages in {run.root / 'resources'}.",
+            importers.report_line("Calendar", r),
+            *run.told,
+        ],
+    )
+
+
+def _run_takeout(job, path: Path, root: Path | None) -> dict:
+    """Google activity: through the browsing import, for the browsers `browse.browsers` allows."""
+    from keepfold.browse import load_settings, sources, takeout
+    from keepfold.vault import PRIVATE_BROWSE_DIR
+
+    rows = _readable(takeout.records, path)
+    out = history_import(job, root, {s.key for s in sources.chosen(load_settings())}, takeout=rows)
+    if out.get("ok"):
+        out["lines"] = [
+            f"Your Google activity is in the private day pages under "
+            f"{root / PRIVATE_BROWSE_DIR}. Rows on days your browsers "
+            "already hold were skipped: the browsers have them." + _skipped_rows(rows),
+            GOOGLE_NOTE,
+        ]
+    return out
+
+
+def _run_chats(job, path: Path, root: Path | None) -> dict:
+    """Import a chat export."""
+    from keepfold import chats, importers
+
     job.say("importing the conversations")
     res = _readable(chats.import_export, path, None, False, _vault(root) if root else None)
     got, n = res
     where = chats.export_root() / chats.EXPORT_DIRS[got][0]
-    return {
-        "ok": True,
-        "kind": "import",
-        "counts": {"conversations": n},
-        "lines": [
-            f"Imported {n:,} {chats.GUIDES[got]['name']} conversation{_s(n)} into {where}. "
+    return _imported(
+        {"conversations": n},
+        [
+            f"Imported {n:,} {chats.GUIDES[got]['name']} conversation{_plural_s(n)} into {where}. "
             + _keepfold_hint(),
             importers.report_line(chats.GUIDES[got]["name"], res.report()),
         ],
-    }
+    )
 
 
 def drop_old_task() -> bool:
