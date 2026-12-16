@@ -1,5 +1,7 @@
-"""D8 §6.3 and D19 §4.1: Undo as a fold over events. The page is the state and the events are
-the history; Undo only appends.
+"""Undo as a fold over events. The page is the state and the events are the history; Undo only
+appends. A night pass's `filed` and `linked` items, an agent's guess about the learner, a retired
+about-me line, a touch and a memory receipt each have an inverse here; callers are the CLI, the
+app's Undo buttons and the night loop.
 
 `in_effect(event, vault)` is the one helper: an event is in effect while it is not voided and
 no hand edit overrode it. For a night `filed` or `linked` item that means the page still has the
@@ -8,7 +10,7 @@ not undone yet, and (filing) the page's hubs are still the item's or (linking) s
 still in its covers. Any other change to the page counts as a hand edit: Undo skips the item and
 its ledger row turns `owner`.
 
-The inverses (D8 §6.3):
+The inverses:
 - `filed`: an undo entry (`filed`, `how: undo`, hubs = prev), then topics.place's writes back
   to prev; the page comes back to its bytes (the Topics line with its blank lines, and a
   `related` key the filing added, go again: the item's `at`/`ins` and `had`);
@@ -22,13 +24,13 @@ or a retired copy first logs a keyed intent (`not_me` or `restore`, with the pag
 inverse leaves), so a redo after a crash between the page edit and the void appends the void.
 Nothing needs git, and pages in archive/chats/ undo like any other.
 
-A memory receipt (keepfold.receipts, RCPT) is undone by `undo_receipt`: the same inverses for
-its night events, any about-me line rejected, a page it added deleted while unchanged, a saved
-chat voided for good, any other logged entry voided.
+A memory receipt (keepfold.receipts) is undone by `undo_receipt`: the same inverses for its
+night events, any about-me line rejected, a page it added deleted while unchanged, a saved chat
+voided for good, any other logged entry voided.
 
-For N5, N7 and every later pass: an undone or hand-changed item's ledger row is `owner`. A pass
-must skip ledger `owner` rows before it files, links or proposes for that page again; record.py
-does not check (a page whose hash no longer matches any logged item is new work to it)."""
+An undone or hand-changed item's ledger row is `owner`. A night pass must skip ledger `owner`
+rows before it files, links or proposes for that page again; record.py does not check (a page
+whose hash no longer matches any logged item is new work to it)."""
 
 from __future__ import annotations
 
@@ -108,6 +110,16 @@ def _learning(e: dict) -> bool:
     )
 
 
+def _only_undo_items(e: dict) -> bool:
+    """The event has items and every one is an undo entry (nothing of the night's own left)."""
+    its = items(e)
+    return bool(its) and all(_is_undo(it) for it in its)
+
+
+def _void(log: EventLog, event_id: str, now: datetime) -> None:
+    void_event(log, session=SESSION, event_id=event_id, reason=REASON, source=SOURCE, now=now)
+
+
 class Fold:
     """The fold over one read of the log: voids, each page's latest entry hash, undone items."""
 
@@ -121,25 +133,33 @@ class Fold:
         self.started: set[str] = set()  # hubs whose conversation list a night filing started
         self.bare: set[tuple[str, str]] = set()  # (kind, page): a night item added the key
         for e in self.events:
-            for it in items(e):
-                if not _is_undo(it):
-                    self.started.update(it.get("new") or ())
-                    if it.get("had") is False:
-                        self.bare.add((_payload(e)["kind"], it["page"]))
-            if e.get("id") in self.voided:
-                continue
-            for it in items(e):
-                if isinstance(it.get("hash"), str):
-                    self.expect[it["page"]] = it["hash"]
-                if _is_undo(it) and isinstance(it.get("of"), str):
-                    self.undone.add((it["of"], it["page"]))
+            if its := items(e):
+                self._index(e, its)
         self._tiers = None
         self._claim_rows = None
 
+    def _index(self, e: dict, its: list[dict]) -> None:
+        """Record what the items of one `filed` or `linked` event say about their pages."""
+        for it in its:
+            if not _is_undo(it):
+                self.started.update(it.get("new") or ())
+                if it.get("had") is False:
+                    self.bare.add((_payload(e)["kind"], it["page"]))
+        if e.get("id") in self.voided:
+            return
+        for it in its:
+            if isinstance(it.get("hash"), str):
+                self.expect[it["page"]] = it["hash"]
+            if _is_undo(it) and isinstance(it.get("of"), str):
+                self.undone.add((it["of"], it["page"]))
+
     def live(self, e: dict) -> bool:
+        """The event is no void and nobody voided it."""
         return e.get("kind") != "void" and e.get("id") not in self.voided
 
     def item_in_effect(self, e: dict, it: dict) -> bool:
+        """The item of a `filed` or `linked` event still stands: not undone, and the page is as
+        the item left it."""
         page = it["page"]
         if (
             not self.live(e)
@@ -157,6 +177,7 @@ class Fold:
         return bool(set(it.get("add") or ()) & set(record.covers_of(note)))
 
     def live_items(self, e: dict) -> list[dict]:
+        """The items of event `e` that are in effect."""
         return [it for it in items(e) if self.item_in_effect(e, it)]
 
     def _rows(self) -> dict:
@@ -172,6 +193,7 @@ class Fold:
         return self._claim_rows
 
     def in_effect(self, e: dict) -> bool:
+        """The event is in effect (module docstring): not voided, not overridden by a hand edit."""
         if not self.live(e):
             return False
         if _payload(e).get("kind") in ITEM_KINDS and e.get("kind") == "log":
@@ -241,7 +263,11 @@ def _inverse(vault, fold: Fold, e: dict, it: dict) -> dict:
     return out
 
 
-def _undo_items(vault, fold: Fold, e: dict, page: str | None, ledger: Ledger, now) -> Counter:
+def _undo_items(
+    vault, fold: Fold, e: dict, page: str | None, *, ledger: Ledger, now: datetime
+) -> Counter:
+    """Undo the items of a `filed` or `linked` event (those of `page` only, when given); counts
+    items undone and items left to the owner."""
     pass_ = _pass(e)
     mine = [it for it in items(e) if page is None or it["page"] == page]
     key = record.event_key(pass_, [f"undo:{e['id']}:{page or ''}"])
@@ -277,7 +303,7 @@ def _undo_items(vault, fold: Fold, e: dict, page: str | None, ledger: Ledger, no
 
 def _claim_change(page: str, cids: list[str], guess: bool, day: str, drop: bool = False):
     """The page change undoing a guess (its lines to `## Not me`, dated `day`; with `drop` the
-    lines go outright, in any section: R81 A1) or a retirement (its lines back from `## Past`)."""
+    lines go outright, in any section) or a retirement (its lines back from `## Past`)."""
 
     def edit(t: str) -> str:
         for cid in cids:
@@ -298,7 +324,7 @@ def _claim_change(page: str, cids: list[str], guess: bool, day: str, drop: bool 
 
 
 def _drop_in_effect(fold: Fold, e: dict) -> bool:
-    """R81 A1 (`claims_as="drop"`): the batch's line is still its own to take away: in `## Past`
+    """`claims_as="drop"`: the batch's line is still its own to take away: in `## Past`
     (an import's retired line, which has no tier any more), or live and still a guess."""
     c = _change(e)
     rows = fold.claim_rows()
@@ -313,7 +339,7 @@ def _drop_in_effect(fold: Fold, e: dict) -> bool:
 
 
 def _undo_claim(
-    vault, fold: Fold, e: dict, log: EventLog, now: datetime, drop: bool = False
+    vault, fold: Fold, e: dict, log: EventLog, *, now: datetime, drop: bool = False
 ) -> Counter:
     """A written line's (a guess, or on a receipt any line) or a retirement's Undo: the line to
     `## Not me`, or back from `## Past`. A keyed intent holding the page hash the inverse
@@ -359,7 +385,7 @@ def _undo_claim(
                 out["kept"] += 1
                 return out
             vault._mutate(path, _claim_change(page, cids, guess, p["day"], drop))
-    void_event(log, session=SESSION, event_id=e["id"], reason=REASON, source=SOURCE, now=now)
+    _void(log, e["id"], now)
     out["undone"] += 1
     return out
 
@@ -382,39 +408,33 @@ def undo_event(
     if e is None:
         raise VaultError("unknown_id", f"No event '{event_id}' in the log.")
     out: Counter = Counter()
-    if (
-        not fold.live(e)
-        or _payload(e).get("kind") == "proposed"
-        or (items(e) and all(_is_undo(it) for it in items(e)))
-    ):
-        return out  # gone already; (b): a proposal is dismissed on Review; an Undo stays
+    if not fold.live(e) or _payload(e).get("kind") == "proposed" or _only_undo_items(e):
+        return out  # gone already, or a proposal (dismissed on Review), or an Undo (stays)
     log = EventLog(vault)
     if items(e):
         own = ledger is None
         ledger = ledger or Ledger(vault)
         try:
-            out += _undo_items(vault, fold, e, page, ledger, now)
+            out += _undo_items(vault, fold, e, page, ledger=ledger, now=now)
         finally:
             if own:
                 ledger.close()
         if page is None:
-            void_event(
-                log, session=SESSION, event_id=event_id, reason=REASON, source=SOURCE, now=now
-            )
+            _void(log, event_id, now)
         return out
     if page is not None:
         raise VaultError("invalid_argument", "Only a filing or a linking is undone per page.")
     if _guess(e) or _retire(e):
-        return _undo_claim(vault, fold, e, log, now)
+        return _undo_claim(vault, fold, e, log, now=now)
     if not _learning(e):
-        return out  # not an (a) action Undo knows
-    void_event(log, session=SESSION, event_id=event_id, reason=REASON, source=SOURCE, now=now)
+        return out  # not an action Undo knows
+    _void(log, event_id, now)
     out["undone"] += 1
     return out
 
 
 def last_night(now: datetime, tz=None) -> str:
-    """D8 §3.2: "last night" is the Keepfold day before `now`'s."""
+    """ "Last night" is the Keepfold day before `now`'s."""
     return (date.fromisoformat(local_day(now, tz)) - timedelta(days=1)).isoformat()
 
 
@@ -425,9 +445,8 @@ def _night(e: dict) -> bool:
 
 
 def night_events(events, day: str) -> list[dict]:
-    """Day `day`'s live night events, newest first. The `edges` events (R60 G4, the typed
-    links' history) and the `contradiction` flags (R61) are bookkeeping, not an action: never
-    listed, so never undone."""
+    """Day `day`'s live night events, newest first. The `edges` events (the typed links' history)
+    and the `contradiction` flags are bookkeeping, not an action: never listed, so never undone."""
     evs = list(events)
     voided = {e.get("ref") for e in evs if e.get("kind") == "void"}
     return [
@@ -485,7 +504,7 @@ def from_page(vault, page: str, events=None) -> list[dict]:
     return out
 
 
-# ---- receipts (RCPT, D19 §4.1) ------------------------------------------------------------
+# ---- receipts -----------------------------------------------------------------------------
 
 BOOK = ("open", "close", "resume", "void", "remap")  # session bookkeeping: no Undo
 
@@ -494,9 +513,7 @@ def own(e: dict) -> bool:
     """An entry an Undo wrote (a claim Undo's keyed intent, a night undo entry): never a write
     of its own on a receipt."""
     k = e.get("key")
-    return (isinstance(k, str) and k.startswith("undo:")) or (
-        bool(items(e)) and all(_is_undo(it) for it in items(e))
-    )
+    return (isinstance(k, str) and k.startswith("undo:")) or _only_undo_items(e)
 
 
 def _claimed(e: dict) -> bool:
@@ -528,49 +545,64 @@ def _held(e: dict) -> bool:
 _HELD_LINE = re.compile(r"^- [^:\n]+: (.*?)\s*\(proposed \d{4}-\d{2}-\d{2}, me/[^)\s]+\)\s*$")
 
 
-def _undo_held(vault, e: dict, log: EventLog, now: datetime) -> Counter:
-    """R81 A1 (`claims_as="drop"`): the waiting line a `propose` change put in inbox.md (found by
-    the hash the change holds, never by text) goes, then the void. Nothing waiting any more
-    (decided or dismissed meanwhile) only appends the void."""
+HELD_HEADING = "## About me (unconfirmed)"
+
+
+def _is_held_line(line: str, page: str, mark: str) -> bool:
+    """`line` is the waiting line for `page` whose text hashes to `mark`."""
     from keepfold import review
 
+    return bool(
+        (m := _HELD_LINE.match(line))
+        and f"me/{page})" in line
+        and review.text_hash(m.group(1)) == mark
+    )
+
+
+def _without_held_line(text: str, page: str, mark: str, done: bool) -> tuple[list[str], bool]:
+    """`text`'s lines (kept ends) without the first waiting line `_is_held_line` finds under the
+    unconfirmed heading, unless `done` says one went already; and whether one has gone."""
+    keep, on = [], False
+    for line in text.splitlines(keepends=True):
+        s = line.rstrip("\r\n")
+        if s.startswith("#"):
+            on = s.strip() == HELD_HEADING
+        elif on and not done and _is_held_line(s, page, mark):
+            done = True
+            continue
+        keep.append(line)
+    return keep, done
+
+
+def _drop_empty_heading(keep: list[str]) -> None:
+    """Remove the unconfirmed heading from `keep` (in place), with the blank line before it,
+    when its last line has gone."""
+    at = next((i for i, x in enumerate(keep) if x.strip() == HELD_HEADING), None)
+    if at is None:
+        return
+    end = next((j for j in range(at + 1, len(keep)) if keep[j].startswith("#")), len(keep))
+    if not any(x.strip() for x in keep[at + 1 : end]):
+        lo = at - 1 if at and not keep[at - 1].strip() else at
+        keep[lo:end] = []
+
+
+def _undo_held(vault, e: dict, log: EventLog, now: datetime) -> Counter:
+    """`claims_as="drop"`: the waiting line a `propose` change put in inbox.md (found by the hash
+    the change holds, never by text) goes, then the void. Nothing waiting any more (decided or
+    dismissed meanwhile) only appends the void."""
     c, out = _change(e), Counter()
     page, mark = c.get("id"), c["hash"]
-    done = False
+    done = False  # kept across runs of `edit`, as `update_text` may run it again
 
     def edit(text: str) -> str:
         nonlocal done
-        keep, on = [], False
-        for line in text.splitlines(keepends=True):
-            s = line.rstrip("\r\n")
-            if s.startswith("#"):
-                on = s.strip() == "## About me (unconfirmed)"
-            elif (
-                on
-                and not done
-                and (m := _HELD_LINE.match(s))
-                and f"me/{page})" in s
-                and review.text_hash(m.group(1)) == mark
-            ):
-                done = True
-                continue
-            keep.append(line)
+        keep, done = _without_held_line(text, page, mark, done)
         if done:  # the heading `_propose` added goes with its last line
-            at = next(
-                (i for i, x in enumerate(keep) if x.strip() == "## About me (unconfirmed)"), None
-            )
-            end = (
-                next((j for j in range(at + 1, len(keep)) if keep[j].startswith("#")), len(keep))
-                if at is not None
-                else 0
-            )
-            if at is not None and not any(x.strip() for x in keep[at + 1 : end]):
-                lo = at - 1 if at and not keep[at - 1].strip() else at
-                keep[lo:end] = []
+            _drop_empty_heading(keep)
         return "".join(keep)
 
     vault.update_text(vault.root / "inbox.md", edit)  # a failure reaches the caller: no void
-    void_event(log, session=SESSION, event_id=e["id"], reason=REASON, source=SOURCE, now=now)
+    _void(log, e["id"], now)
     out["undone"] += 1
     return out
 
@@ -686,60 +718,91 @@ def _restamp(vault, concepts: set[str], now: datetime) -> None:
         )
 
 
+class _ReceiptUndo:
+    """One `undo_receipt` run: the log fold, the counts, and what waits for the end (the page
+    adds that went, the edits that follow them, the concepts to fold again)."""
+
+    def __init__(self, vault, event_ids, now: datetime, drop: bool):
+        self.vault, self.now, self.drop = vault, now, drop
+        self.fold = Fold(vault)
+        self.mine = {i for i in event_ids if i in self.fold.by_id}
+        self.log = EventLog(vault)
+        self.out: Counter = Counter()
+        self.gone: set = set()
+        self.later: list[dict] = []
+        self.touched: set[str] = set()
+
+    def events(self) -> list[dict]:
+        """The receipt's events, newest first."""
+        return sorted(
+            (self.fold.by_id[i] for i in self.mine),
+            key=lambda x: (x.get("ts") or "", x["id"]),
+            reverse=True,
+        )
+
+    def void(self, e: dict) -> None:
+        _void(self.log, e["id"], self.now)
+        self.out["undone"] += 1
+        self.touched.update(_concepts(e))
+
+    def keep_or_void(self, e: dict, removed: bool) -> None:
+        """Void `e` when its page went, else count it kept."""
+        if removed:
+            self.void(e)
+        else:
+            self.out["kept"] += 1
+
+    def undo_one(self, e: dict) -> None:
+        if self.fold.live(e) and not own(e) and e.get("kind") not in BOOK:
+            self._dispatch(e)
+
+    def _dispatch(self, e: dict) -> None:
+        if _night(e):
+            self.out += undo_event(self.vault, e["id"], now=self.now)
+        elif _claimed(e) or _retire(e):
+            self.out += _undo_claim(
+                self.vault, self.fold, e, self.log, now=self.now, drop=self.drop
+            )
+        elif self.drop and _held(e):
+            self.out += _undo_held(self.vault, e, self.log, self.now)
+        else:
+            self._undo_written(e)
+
+    def _undo_written(self, e: dict) -> None:
+        """A page add, a saved chat, an edit or any other logged entry."""
+        if _added(e):
+            removed = _drop_page(self.vault, self.fold, e, self.mine)
+            if removed:
+                self.gone.add(_names(e))
+            self.keep_or_void(e, removed)
+        elif _chat_saved(e):
+            self.keep_or_void(e, _drop_chat(self.vault, self.fold, e))
+        elif e.get("kind") == "change":
+            self.later.append(e)  # an edit: undone only with the page this receipt added
+        else:
+            self.void(e)
+
+    def finish(self) -> None:
+        """The edits of a page that went go with it; fold the touched concepts again."""
+        for e in self.later:
+            self.keep_or_void(e, _names(e) in self.gone)
+        _restamp(self.vault, self.touched, self.now)
+
+
 def undo_receipt(
     vault, event_ids, *, now: datetime | None = None, claims_as: str = "not_me"
 ) -> Counter:
-    """Undo one receipt (keepfold.receipts): its events, newest first, through the inverse
-    table of D19 §4.1. A night event goes through `undo_event`; an about-me line is rejected
-    (`## Not me`) and a retired one restored; a page the receipt added is deleted while
-    unchanged since; a saved chat is voided, its page deleted while unchanged, and never
-    imported again (chat_import's ledger skips a voided chat_saved); any other logged entry is
-    voided. An edit of a page the receipt did not add is kept (counted), as is anything
-    changed since. A second Undo finds nothing left to do. `claims_as="drop"` (R81 A1, an
-    import's batch): a written line goes outright, from any section, and a waiting line leaves
-    the inbox; no `## Not me` line is written, so the same true fact can come in again."""
-    now = now or datetime.now(UTC)
-    drop = claims_as == "drop"
-    fold = Fold(vault)
-    mine = {i for i in event_ids if i in fold.by_id}
-    evs = sorted(
-        (fold.by_id[i] for i in mine), key=lambda x: (x.get("ts") or "", x["id"]), reverse=True
-    )
-    log, out, gone, later, touched = EventLog(vault), Counter(), set(), [], set()
-
-    def void(e):
-        void_event(log, session=SESSION, event_id=e["id"], reason=REASON, source=SOURCE, now=now)
-        out["undone"] += 1
-        touched.update(_concepts(e))
-
-    for e in evs:
-        if not fold.live(e) or own(e) or e.get("kind") in BOOK:
-            continue
-        if _night(e):
-            out += undo_event(vault, e["id"], now=now)
-        elif _claimed(e) or _retire(e):
-            out += _undo_claim(vault, fold, e, log, now, drop)
-        elif drop and _held(e):
-            out += _undo_held(vault, e, log, now)
-        elif _added(e):
-            if _drop_page(vault, fold, e, mine):
-                gone.add(_names(e))
-                void(e)
-            else:
-                out["kept"] += 1
-        elif _chat_saved(e):
-            if _drop_chat(vault, fold, e):
-                void(e)
-            else:
-                out["kept"] += 1
-        elif e.get("kind") == "change":
-            later.append(e)  # an edit: undone only with the page this receipt added
-        else:
-            void(e)
-    for e in later:
-        if _names(e) in gone:
-            void(e)
-        else:
-            out["kept"] += 1
-    _restamp(vault, touched, now)
-    return out
+    """Undo one receipt (keepfold.receipts): its events, newest first. A night event goes through
+    `undo_event`; an about-me line is rejected (`## Not me`) and a retired one restored; a page
+    the receipt added is deleted while unchanged since; a saved chat is voided, its page deleted
+    while unchanged, and never imported again (chat_import's ledger skips a voided chat_saved);
+    any other logged entry is voided. An edit of a page the receipt did not add is kept
+    (counted), as is anything changed since. A second Undo finds nothing left to do.
+    `claims_as="drop"` (an import's batch): a written line goes outright, from any section, and
+    a waiting line leaves the inbox; no `## Not me` line is written, so the same true fact can
+    come in again."""
+    run = _ReceiptUndo(vault, event_ids, now or datetime.now(UTC), claims_as == "drop")
+    for e in run.events():
+        run.undo_one(e)
+    run.finish()
+    return run.out

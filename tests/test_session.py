@@ -268,14 +268,14 @@ def test_session_page_escapes_hostile_text():
     bad = "[click](http://evil.example) ![img](http://x/p.png) https://raw.example/a \x1b[31m\x00"
     rows = [{"id": "c1", "title": bad, "before": None, "after": "learning"}]
     text = sm_mod._session_md(
-        "S1",
-        "learn",
-        T0,
-        T0 + timedelta(minutes=5),
-        {},
-        rows,
-        [{"id": "c2", "title": bad}],
-        bad + " x" * 2500,
+        sid="S1",
+        mode="learn",
+        started=T0,
+        ended=T0 + timedelta(minutes=5),
+        counts={},
+        rows=rows,
+        unchecked=[{"id": "c2", "title": bad}],
+        summary=bad + " x" * 2500,
     )
     assert "http" not in text and "evil" not in text and "](" not in text and "img" not in text
     assert "\x1b" not in text and "\x00" not in text

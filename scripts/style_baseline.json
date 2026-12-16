@@ -579,13 +579,7 @@
    "cyclomatic": 1
   },
   "src/keepfold/backup.py": {
-   "cognitive": 4,
-   "cyclomatic": 2,
-   "long_functions": 2,
-   "long_module": 1,
-   "nested_blocks": 1,
-   "positional_args": 2,
-   "private_ids": 15
+   "long_module": 1
   },
   "src/keepfold/backupkeys.py": {
    "private_ids": 4
@@ -1119,13 +1113,7 @@
    "positional_args": 1
   },
   "src/keepfold/session.py": {
-   "cognitive": 3,
-   "cyclomatic": 1,
-   "long_functions": 2,
-   "long_module": 1,
-   "positional_args": 2,
-   "private_ids": 14,
-   "returns": 1
+   "long_module": 1
   },
   "src/keepfold/sources.py": {
    "cognitive": 3,
@@ -1170,12 +1158,6 @@
    "cognitive": 1,
    "cyclomatic": 1,
    "private_ids": 1
-  },
-  "src/keepfold/tombstone.py": {
-   "cognitive": 2,
-   "cyclomatic": 1,
-   "nested_blocks": 2,
-   "private_ids": 14
   },
   "src/keepfold/tonight.py": {
    "cognitive": 1,
@@ -1242,12 +1224,6 @@
   "src/keepfold/translit.py": {
    "cognitive": 1,
    "private_ids": 2
-  },
-  "src/keepfold/undo.py": {
-   "cognitive": 3,
-   "cyclomatic": 1,
-   "positional_args": 2,
-   "private_ids": 19
   },
   "src/keepfold/update.py": {
    "cognitive": 3,

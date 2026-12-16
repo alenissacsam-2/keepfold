@@ -1,4 +1,4 @@
-"""R17, R17b: what a forget leaves behind so nothing brings the text back. Fingerprints only,
+"""What a forget leaves behind so nothing brings the text back. Fingerprints only,
 never the text: an entry is a prefix and an HMAC-SHA256 (24 hex), under the user's redaction
 key, of the sha256 of casefolded, NFKC-normalised word tokens (`_TOK`: punctuation and spacing
 ignored). A plain hash of a short phrase, such as a name, could be confirmed by guessing;
@@ -31,8 +31,8 @@ they sit in events/YYYY/MM/redact.jsonl, read alone and cheaply) holding only th
 the key's id and the forget's scope. It syncs and is backed up with the vault. Every event
 reader honours it (EventLog.iter_events redacts what it serves); restore copies in the ledger of
 the vault it is restored beside and re-applies it, and the app's periodic pass re-applies a
-ledger another device wrote (`forget.reapply_due`). R17's plain-hash tombstones.json (never in
-a release) is not read; the next forget deletes it.
+ledger another device wrote (`forget.reapply_due`). An early plain-hash tombstones.json (never
+in a release) is not read; the next forget deletes it.
 
 The key (KEY_BYTES random bytes) lives outside the vault, in the OS credential store (`credstore`,
 name `redaction-keys`: Windows Credential Manager, the macOS Keychain or the Linux Secret
@@ -40,11 +40,11 @@ Service), or in `key_file()` where none is usable (a headless server); one entry
 several keys, oldest first: a device that lacked the key mints its own at its first forget, and
 a device then needs every key the ledger names. The file is wrapped with DPAPI on Windows
 (the user's account); elsewhere it is mode 0o600 in a 0o700 folder. A key file next to an OS
-store (from before R74, a restore, a second device) is joined into the store, store first, and
-renamed `<file>.migrated` once the store holds the union, read back; never deleted, never
-renamed on a failure (`_read_keys`). The key reaches the user's
-other devices only inside an encrypted backup or export (R37) or encrypted sync (R77), never in
-the vault in the clear: `export_keys` and `import_keys` are their interface.
+store (from before the store was used, a restore, a second device) is joined into the store,
+store first, and renamed `<file>.migrated` once the store holds the union, read back; never
+deleted, never renamed on a failure (`_read_keys`). The key reaches the user's other devices only
+inside an encrypted backup, export or sync, never in the vault in the clear: `export_keys` and
+`import_keys` are their interface.
 
 A device without a key the ledger names refuses every import (`load` raises key_missing): it
 cannot tell a forgotten phrase, and an import would bring it back into pages and events, and
@@ -74,7 +74,7 @@ import re
 import secrets
 import time
 import unicodedata
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from keepfold import atomic, credstore
@@ -82,7 +82,9 @@ from keepfold.vault import ID_RE, Vault, VaultError
 
 log = logging.getLogger(__name__)
 
-OLD_FILE = ".keepfold/tombstones.json"  # R17's plain hashes: deleted by the next forget
+OLD_FILE = (
+    ".keepfold/tombstones.json"  # an early version's plain hashes: deleted by the next forget
+)
 SESSION = KIND = "redact"
 MARK = "[forgotten]"  # forget.MARK
 KEY_BYTES = 32
@@ -181,6 +183,11 @@ def words(text: str) -> list[tuple[str, int, int]]:
     return [(w, m.start(), m.end()) for m in _TOK.finditer(text) if (w := _norm(m[0]))]
 
 
+def _bare_host(host: str) -> str:
+    """`host` lower-cased, without a trailing dot or a leading `www.`."""
+    return host.lower().rstrip(".").removeprefix("www.")
+
+
 def _line(text: str) -> bytes:
     return _d(" ".join(w for w, _, _ in words(text)))
 
@@ -191,7 +198,7 @@ NAME = "redaction-keys"  # the keys' name in `credstore`
 
 
 def key_file() -> Path:
-    """The file the keys lived in before R74, and live in when no OS store is usable."""
+    """The file the keys lived in before the OS store was used, and live in when none is usable."""
     return credstore.file_path(NAME)
 
 
@@ -267,10 +274,10 @@ def _locked():
 
 
 def _read_keys() -> tuple[bytes, ...]:
-    """The keys, oldest first; () when there is none. With an OS store (R74) they live there; a
-    key file this device still has (from before R74, or one a restore or a second device
-    brought) is joined to them, store first, and renamed `<file>.migrated` once the store holds
-    them (read back, compared). A failure leaves the file where it is and keeps using it.
+    """The keys, oldest first; () when there is none. With an OS store they live there; a
+    key file this device still has (from before the store was used, or one a restore or a second
+    device brought) is joined to them, store first, and renamed `<file>.migrated` once the store
+    holds them (read back, compared). A failure leaves the file where it is and keeps using it.
     VaultError when what holds the keys cannot be read: it is then never replaced."""
     if credstore.is_file():
         return _parse(credstore.get(NAME), str(key_file()))
@@ -336,51 +343,63 @@ def keys() -> tuple[bytes, ...]:
     return ks
 
 
+_NEW_FILE = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+
+
+def _write_synced(fd: int, make_data: Callable[[], bytes]) -> None:
+    """Write `make_data()` to the open descriptor `fd` (closed here) and flush it to disk."""
+    with os.fdopen(fd, "wb") as f:
+        f.write(make_data())
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def _place_key_file(tmp: Path, p: Path) -> None:
+    """Link the key file `tmp` to `p`, which may already exist (then it stays)."""
+    try:
+        os.link(tmp, p)
+    except FileExistsError:
+        pass
+    except OSError:  # a file system without hard links: created in place with O_EXCL, so an
+        # existing key is never overwritten, whatever else runs. Honest limit: a crash (power
+        # loss) between the create and the end of the write leaves a short file, which reads
+        # as damaged and is never replaced (`_read_keys`): the owner restores or deletes it
+        try:
+            fd = os.open(p, _NEW_FILE, 0o600)
+        except FileExistsError:
+            return
+        try:
+            _write_synced(fd, tmp.read_bytes)
+        except BaseException:  # a failed write: nothing half written stays
+            p.unlink(missing_ok=True)
+            raise
+
+
 def _mint() -> bytes:
     """A first key for this device: written beside the file and linked into place, so two
     first forgets at once keep one key, which both then use."""
     p = key_file()
     p.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     tmp = p.with_name(f".{p.name}.{secrets.token_hex(4)}.tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
+    fd = os.open(tmp, _NEW_FILE, 0o600)
     try:
-        with os.fdopen(fd, "wb") as f:
-            f.write(_seal(secrets.token_bytes(KEY_BYTES)))
-            f.flush()
-            os.fsync(f.fileno())
-        try:
-            os.link(tmp, p)
-        except FileExistsError:
-            pass
-        except OSError:  # a file system without hard links: created in place with O_EXCL, so an
-            # existing key is never overwritten, whatever else runs. Honest limit: a crash (power
-            # loss) between the create and the end of the write leaves a short file, which reads
-            # as damaged and is never replaced (`_read_keys`): the owner restores or deletes it
-            try:
-                fd = os.open(
-                    p, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600
-                )
-            except FileExistsError:
-                pass
-            else:
-                try:
-                    with os.fdopen(fd, "wb") as f:
-                        f.write(tmp.read_bytes())
-                        f.flush()
-                        os.fsync(f.fileno())
-                except BaseException:  # a failed write: nothing half written stays
-                    p.unlink(missing_ok=True)
-                    raise
+        _write_synced(fd, lambda: _seal(secrets.token_bytes(KEY_BYTES)))
+        _place_key_file(tmp, p)
     finally:
         tmp.unlink(missing_ok=True)
     _KEYS.clear()  # with an OS store the file is joined into it (`_read_keys`) when read next
     return keys()[-1]
 
 
+def _newest_key() -> bytes:
+    """This device's newest key; a first one is minted when it has none."""
+    ks = keys()
+    return ks[-1] if ks else _mint()
+
+
 def export_keys() -> bytes:
-    """Every key of this device, raw, for R37 (an encrypted backup or export) and R77 (encrypted
-    sync) to carry inside their encryption. Never write it anywhere in the clear.
-    TODO(R37, R77): call it when sealing a bundle, and import_keys when opening one."""
+    """Every key of this device, raw, for an encrypted backup, export or sync to carry inside its
+    encryption. Never write it anywhere in the clear."""
     return b"".join(keys())
 
 
@@ -397,6 +416,17 @@ def import_keys(raw: bytes) -> list[str]:
 
 
 # ---- the tombstone ----------------------------------------------------------------------------
+
+
+def _merge_spans(spans: list[tuple[int, int]]) -> list[list[int]]:
+    """`spans` sorted, with the overlapping ones ("Royal Enfield", "Enfield Hunter") as one."""
+    runs: list[list[int]] = []
+    for a, b in sorted(spans):
+        if runs and a <= runs[-1][1]:
+            runs[-1][1] = max(runs[-1][1], b)
+        else:
+            runs.append([a, b])
+    return runs
 
 
 class Tombstone:
@@ -427,6 +457,7 @@ class Tombstone:
         return bool(self.entries and self.keys)
 
     def has(self, prefix: str, d: bytes) -> bool:
+        """Does the ledger hold an entry of kind `prefix` for the digest `d`, under any key?"""
         return any(f"{prefix}:{_mac(k, d)}" in self.entries for k in self.keys)
 
     def _warm(self, ws: set[str]) -> bool:
@@ -449,16 +480,11 @@ class Tombstone:
         spans = self._id_spans(text) if self._ids else []
         if any(self.sizes.values()):
             spans += self._whole_ids(text, self._phrase_spans(text, chat))
-        runs: list[list[int]] = []  # overlapping spans ("Royal Enfield", "Enfield Hunter") as one
-        for a, b in sorted(spans):
-            if runs and a <= runs[-1][1]:
-                runs[-1][1] = max(runs[-1][1], b)
-            else:
-                runs.append([a, b])
-        if (
-            runs
-            and ID_RE.fullmatch(text)
-            and any(not any(a <= s and e <= b for a, b in runs) for _, s, e in words(text))
+        if not spans:
+            return text
+        runs = _merge_spans(spans)
+        if ID_RE.fullmatch(text) and any(
+            not any(a <= s and e <= b for a, b in runs) for _, s, e in words(text)
         ):
             return text  # a live id that also holds other words (`farah-siddiqui-sessions`)
         for a, b in reversed(runs):
@@ -490,8 +516,17 @@ class Tombstone:
             else set(_norm("\0".join(_TOK.findall(text))).split("\0"))
         ):
             return []
-        ws, spans = words(text), []
-        # a phrase lies inside a run of words that each belong to some forgotten phrase
+        ws = words(text)
+        runs = self._hot_runs(ws)
+        spans: list[tuple[int, int]] = []
+        for scope in "a" if chat else "ao":
+            for k in self.sizes[scope]:
+                spans += self._window_spans(ws, runs, f"{scope}{k}", k)
+        return spans
+
+    def _hot_runs(self, ws: list[tuple[str, int, int]]) -> list[tuple[int, int]]:
+        """(first, end) indexes of the runs of words that each belong to some forgotten phrase:
+        a phrase lies inside one."""
         runs, a = [], None
         for i, (w, _, _) in enumerate(ws):
             if not self._words or w in self._hot:
@@ -501,13 +536,18 @@ class Tombstone:
                 a = None
         if a is not None:
             runs.append((a, len(ws)))
-        for scope in "a" if chat else "ao":
-            for k in self.sizes[scope]:
-                for lo, hi in runs:
-                    for i in range(lo, hi - k + 1):
-                        if self._phrase(f"{scope}{k}", " ".join(w for w, _, _ in ws[i : i + k])):
-                            spans.append((ws[i][1], ws[i + k - 1][2]))
-        return spans
+        return runs
+
+    def _window_spans(
+        self, ws: list[tuple[str, int, int]], runs: list[tuple[int, int]], prefix: str, k: int
+    ) -> list[tuple[int, int]]:
+        """The text spans of the forgotten phrases of `k` words (entry kind `prefix`) in `runs`."""
+        return [
+            (ws[i][1], ws[i + k - 1][2])
+            for lo, hi in runs
+            for i in range(lo, hi - k + 1)
+            if self._phrase(prefix, " ".join(w for w, _, _ in ws[i : i + k]))
+        ]
 
     def _phrase(self, prefix: str, phrase: str) -> bool:
         """Is `phrase` (normalised words) a forgotten one of kind `prefix`? Asked again and
@@ -551,21 +591,26 @@ class Tombstone:
         return self.has("l", _line(text))
 
     def sha(self, sha: str) -> bool:
+        """Is this imported page's header sha forgotten (the same item again is skipped)?"""
         return self.has("s", _d(sha))
 
     def chat(self, source: str, cid: str) -> bool:
+        """Is this chat (`<source>:<id>`) forgotten?"""
         return self.has("c", _d(f"{source}:{cid}"))
 
     def host(self, host: str) -> bool:
-        parts = (host or "").lower().rstrip(".").removeprefix("www.").split(".")
+        """Is this host, or a domain above it, forgotten?"""
+        parts = _bare_host(host or "").split(".")
         return any(
             self.has("h", _d(".".join(parts[i:]))) for i in range(len(parts)) if parts[i:] != [""]
         )
 
     def page(self, rel: str) -> bool:
+        """Is the page at this vault path forgotten whole?"""
         return self.has("p", _d(rel))
 
     def claim(self, page: str, cid: str) -> bool:
+        """Is this claim line (`<page>^<id>`) forgotten?"""
         return self.has("k", _d(f"{page}^{cid}"))
 
 
@@ -720,8 +765,7 @@ def retire(vault: Vault, ids: Iterable[str]) -> list[str]:
         )
     if not ids:
         return []
-    ks = keys()
-    key = ks[-1] if ks else _mint()
+    key = _newest_key()
     ev = EventLog(vault).append(
         session=SESSION,
         kind=KIND,
@@ -744,8 +788,7 @@ def add(vault: Vault, entries: Iterable[tuple[str, bytes]], scope: str = "phrase
     entries = set(entries)
     if not entries:
         return 0
-    ks = keys()
-    key = ks[-1] if ks else _mint()
+    key = _newest_key()
     _LEDGER.pop(vault.root, None)
     if new := sorted({f"{p}:{_mac(key, d)}" for p, d in entries} - of(ledger(vault)).entries):
         ev = EventLog(vault).append(
@@ -772,6 +815,7 @@ _VAULT_ID = re.compile(r"[0-9A-Z]{26}")
 
 
 def mirror_file(vault_id: str) -> Path | None:
+    """This device's record file of the ledger of vault `vault_id`; None for a malformed id."""
     return (
         Path.home() / ".keepfold" / MIRROR / f"{vault_id}.jsonl"
         if _VAULT_ID.fullmatch(vault_id or "")
@@ -842,22 +886,27 @@ def phrases(own: Iterable[str], chat: Iterable[str]) -> set[tuple[str, bytes]]:
 
 
 def lines(texts: Iterable[str]) -> set[tuple[str, bytes]]:
+    """The `l` entries for whole lines (a forgotten page's month-page lines)."""
     return {("l", _line(t)) for t in texts if words(t)}
 
 
 def chat_entry(source: str, cid: str) -> tuple[str, bytes]:
+    """The `c` entry for a chat."""
     return "c", _d(f"{source}:{cid}")
 
 
 def host_entries(hosts: Iterable[str]) -> set[tuple[str, bytes]]:
-    return {("h", _d(h.lower().rstrip(".").removeprefix("www."))) for h in hosts if h}
+    """The `h` entries for hosts (a domain covers its subdomains)."""
+    return {("h", _d(_bare_host(h))) for h in hosts if h}
 
 
 def sha_entry(sha: str) -> tuple[str, bytes]:
+    """The `s` entry for an imported page's header sha."""
     return "s", _d(sha)
 
 
 def page_entry(rel: str) -> tuple[str, bytes]:
+    """The `p` entry for a page that went whole (its vault path)."""
     return "p", _d(rel)
 
 
@@ -867,4 +916,5 @@ def id_entry(pid: str) -> tuple[str, bytes]:
 
 
 def claim_entry(page: str, cid: str) -> tuple[str, bytes]:
+    """The `k` entry for a claim line."""
     return "k", _d(f"{page}^{cid}")

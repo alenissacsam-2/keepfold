@@ -249,3 +249,11 @@ f4f159430bcad5b7d8f5f18427895c3445ad87c8
 9a720e5ba4f14c3a290943372874ae972fb436d0
 # refactor: actions history_import trim
 c333a1127f92a55c2ae0e0e4f61e5ef504035ad3
+# refactor: undo function splits
+5a45a0d784da0088325edd0bc779640528d79534
+# refactor: tombstone function splits
+8ffdd49daf1b33fb6e9974df9610cb68b3a5730b
+# refactor: session function splits
+4db88f13b09bec6ea1268bcad73fba2184b73538
+# refactor: backup function splits
+6632c4b13571edd7003a97cd78adcc84675dd875
