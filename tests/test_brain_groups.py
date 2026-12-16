@@ -410,11 +410,11 @@ def test_bridges_match_the_dense_computation(seed, monkeypatch):
     links = rng.integers(0, n, (4000, 2))
     want, got = (
         _old_bridges(vec, rows, pl, links, n, r10),
-        brainmap._bridges(vec, rows, pl, links, n, r10),
+        brainmap._bridges(vec, rows, pl, links, n, r10=r10),
     )
     assert len(want[0]) == brainmap.N_BRIDGES
     for w, g in zip(want, got, strict=True):
         assert w.dtype == g.dtype and w.tobytes() == g.tobytes()
     one = rows[pl[rows] == pl[rows[0]]]  # one lobe, and no rows: no bridges
     for r in (one, rows[:0]):
-        assert all(len(a) == 0 for a in brainmap._bridges(vec, r, pl, links, n, r10))
+        assert all(len(a) == 0 for a in brainmap._bridges(vec, r, pl, links, n, r10=r10))
