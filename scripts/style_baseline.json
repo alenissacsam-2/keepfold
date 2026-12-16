@@ -842,14 +842,6 @@
    "cognitive": 1,
    "private_ids": 4
   },
-  "src/keepfold/export_notes.py": {
-   "cognitive": 5,
-   "cyclomatic": 2,
-   "long_functions": 3,
-   "nested_blocks": 5,
-   "positional_args": 1,
-   "private_ids": 7
-  },
   "src/keepfold/fact_harvest.py": {
    "cognitive": 5,
    "cyclomatic": 3,
@@ -927,13 +919,8 @@
    "private_ids": 1,
    "returns": 1
   },
-  "src/keepfold/importers.py": {
-   "cognitive": 6,
-   "cyclomatic": 2,
-   "long_functions": 1,
-   "long_module": 1,
-   "positional_args": 2,
-   "private_ids": 5
+  "src/keepfold/importers/notes.py": {
+   "positional_args": 1
   },
   "src/keepfold/index_admin.py": {
    "private_ids": 2
@@ -970,10 +957,6 @@
    "long_functions": 1,
    "long_module": 1,
    "private_ids": 12
-  },
-  "src/keepfold/life_sources.py": {
-   "cognitive": 9,
-   "cyclomatic": 4
   },
   "src/keepfold/lint.py": {
    "cognitive": 1,
@@ -1048,11 +1031,6 @@
    "cyclomatic": 1,
    "positional_args": 1,
    "private_ids": 6
-  },
-  "src/keepfold/more_sources.py": {
-   "cognitive": 5,
-   "cyclomatic": 1,
-   "private_ids": 9
   },
   "src/keepfold/needs.py": {
    "cognitive": 1,
