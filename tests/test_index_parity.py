@@ -657,7 +657,6 @@ def test_no_raw_table_sql_outside_index():
     )  # SQL, not prose
     own = {
         root / "src" / "keepfold" / "index.py",
-        root / "src" / "keepfold" / "index_store.py",
         root / "src" / "keepfold" / "index_ro.py",
         root / "src" / "keepfold" / "graph.py",
         # verify-forgotten (B1 T1) reads fts5vocab in a temp COPY of any database to report
@@ -669,11 +668,12 @@ def test_no_raw_table_sql_outside_index():
         # a connector's own database (its own fts table, principals joined in SQL), not the index
         root / "ee" / "keepfold_business" / "src" / "keepfold_business" / "conn_store.py",
     }
+    own_dirs = {root / "src" / "keepfold" / "index_store"}  # the store's package
     hits = [
         f"{p.relative_to(root)}:{n}"
         for tree in (root / "src", root / "ee")
         for p in tree.rglob("*.py")
-        if p not in own and "tests" not in p.parts
+        if p not in own and not (set(p.parents) & own_dirs) and "tests" not in p.parts
         for n, line in enumerate(p.read_text("utf-8", "replace").splitlines(), 1)
         if pat.search(line)
     ]

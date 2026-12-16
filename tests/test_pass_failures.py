@@ -399,9 +399,15 @@ THREADS = {
     "handshake; its steps through night.health (WB5)",
     ("forget.py", "run"): "applies the forgets another device synced in, off the MCP server's "
     "start (sweep_synced, wait=False)",
-    ("index_store.py", "run"): "the index file's quick_check on a connection of its own, beside "
+    (
+        "index_store/connection.py",
+        "run",
+    ): "the index file's quick_check on a connection of its own, beside "
     "the first reads; a failure makes the next sync quarantine the file",
-    ("index_store.py", "self._scan_loop"): "the scan for outside edits of a store of 20,000 pages "
+    (
+        "index_store/scanner.py",
+        "self._scan_loop",
+    ): "the scan for outside edits of a store of 20,000 pages "
     "or more, off the tool calls (F1); stopped by release",
     ("cascade.py", "self._run"): "the chat fold of a vault above CHAT_SYNC_MAX resource pages "
     "(ChatFlags, S4 B1); a read serves the last result meanwhile; ended by the store's release",

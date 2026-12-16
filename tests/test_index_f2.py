@@ -109,9 +109,9 @@ def test_no_snapshot_readers():
     """No core module reads index-snapshot.json: the name appears only where the file is
     deleted (forget, index rebuild), skipped (backup), imported once (the store), or still
     written for ee's team spaces until brief H (index.py)."""
-    allowed = {"index.py", "index_store.py", "index_admin.py", "backup.py", "forget.py"}
+    allowed = {"index.py", "index_store/sync.py", "index_admin.py", "backup.py", "forget.py"}
     named = {
-        p.name
+        p.relative_to(SRC).as_posix()
         for p in SRC.rglob("*.py")
         if "index-snapshot" in (t := p.read_text(encoding="utf-8"))
         or "SNAPSHOT" in t
