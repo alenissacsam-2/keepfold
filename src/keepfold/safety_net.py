@@ -58,13 +58,14 @@ from collections import Counter
 from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import NamedTuple
 
 from keepfold import chat_import, localllm, planner, tags, topics
 from keepfold.catalog import Catalog, page_slug, slugify
 from keepfold.events import EventLog, live, local_day, parse_ts, void_event
 from keepfold.index import STOPWORDS, Index
 from keepfold.textnorm import WORD_RE
-from keepfold.vault import Vault, VaultError, is_private, secret_pattern
+from keepfold.vault import Note, Vault, VaultError, is_private, secret_pattern
 
 log = logging.getLogger(__name__)
 
@@ -84,6 +85,7 @@ NAME_CHARS, NAME_WORDS, MIN_NAME = 60, 6, 4
 DOMAIN, AREA = "From chats", "Unsorted"  # where a new concept goes when the chat has no area
 LEARNING = ("ask", "grade", "taught")  # event kinds
 LEARNING_LOGS = ("touch", "taught", "self_report")  # log payload kinds
+KEPT_KEYS = ("touched", "taught")  # what a chat's ledger row keeps when its text changed
 GENERIC = frozenset(
     "concept concepts topic topics idea ideas programming code coding example examples question "
     "questions answer answers help thing things data function functions learning study studying "
@@ -118,6 +120,17 @@ class Chat:
         return local_day(self.end) if self.end else self.day
 
 
+def _fold(text: str) -> str:
+    """`text` casefolded with its white space collapsed: how names are matched."""
+    return " ".join(text.casefold().split())
+
+
+def _payload(event: dict) -> dict:
+    """An event's payload when it is a dict, else {}."""
+    p = event.get("payload")
+    return p if isinstance(p, dict) else {}
+
+
 def chat_of(note) -> Chat | None:
     """The chat on an ordinary chat page (the user's turns), else None."""
     body = note.body
@@ -140,34 +153,39 @@ def chat_of(note) -> Chat | None:
     return Chat(note.id, title, turns, min(times, default=None), max(times, default=None), day)
 
 
+def _during(event: dict, chat: Chat) -> bool:
+    """Was `event` logged while `chat` ran? A chat with no turn times counts by its day."""
+    if chat.start is None:
+        return event.get("day") == chat.day
+    try:
+        t = parse_ts(event["ts"])
+    except KeyError, TypeError, ValueError:
+        return False
+    return chat.start - BEFORE <= t <= chat.end + AFTER
+
+
 def recorded(chat: Chat, learning: list[dict]) -> set[str]:
     """The page ids a chat model already logged learning for during `chat` (the module
     docstring's rule): event objects and touch ids."""
     out: set[str] = set()
     for e in learning:
-        if chat.start is not None:
-            try:
-                t = parse_ts(e["ts"])
-            except KeyError, TypeError, ValueError:
-                continue
-            if not chat.start - BEFORE <= t <= chat.end + AFTER:
-                continue
-        elif e.get("day") != chat.day:
+        if not _during(e, chat):
             continue
         if obj := str(e.get("object") or "").partition(":")[2]:
             out.add(obj)
-        p = e.get("payload") if isinstance(e.get("payload"), dict) else {}
-        out.update(i for i in p.get("ids") or () if isinstance(i, str))
+        out.update(i for i in _payload(e).get("ids") or () if isinstance(i, str))
     return out
 
 
 def _learning(events) -> list[dict]:
+    """The live events that logged learning, but not those this module or an import wrote."""
     out = []
     for e in live(events):
         if e.get("source") in (SOURCE, "imported"):
             continue
-        p = e.get("payload") if isinstance(e.get("payload"), dict) else {}
-        if e.get("kind") in LEARNING or (e.get("kind") == "log" and p.get("kind") in LEARNING_LOGS):
+        if e.get("kind") in LEARNING or (
+            e.get("kind") == "log" and _payload(e).get("kind") in LEARNING_LOGS
+        ):
             out.append(e)
     return out
 
@@ -422,19 +440,32 @@ class _Pass:
         self._names()
 
     def _names(self) -> None:
-        cat, notes = self.catalog.entries, self.index._notes
-        self.by_name: dict[str, str] = {}  # casefolded name -> page id
-        for e in cat.values():
+        """`by_name` (every public concept and topic hub name, folded, to its page id) and
+        `public`, the pattern that finds those names in a chat."""
+        self.by_name: dict[str, str] = {}
+        self._add_concept_names()
+        self._add_hub_names()
+        self.public = _pattern(self.by_name)
+
+    def _add_names(self, names, page_id: str) -> None:
+        for n in names:
+            self.by_name.setdefault(_fold(n), page_id)
+
+    def _add_concept_names(self) -> None:
+        notes = self.index._notes
+        for e in self.catalog.entries.values():
             if e.kind == "concept" and e.id not in self.hide and e.id in notes:
-                for n in [e.title, *e.aliases]:
-                    self.by_name.setdefault(" ".join(n.casefold().split()), e.id)
+                self._add_names([e.title, *e.aliases], e.id)
+
+    def _add_hub_names(self) -> None:
+        notes = self.index._notes
         for h, title in self.link.tree.title.items():
             if h == topics.ROOT or h not in notes:
                 continue
             al = notes[h]["fields"].get("aliases")
-            for n in [title, *(al if isinstance(al, list) else [al] if al else [])]:
-                self.by_name.setdefault(" ".join(str(n).casefold().split()), h)
-        self.public = _pattern(self.by_name)
+            self._add_names(
+                map(str, [title, *(al if isinstance(al, list) else [al] if al else [])]), h
+            )
 
     # ---- one chat ----
 
@@ -444,7 +475,7 @@ class _Pass:
     def layer1(self, chat: Chat) -> list[str]:
         ids = list(
             dict.fromkeys(
-                self.by_name[" ".join(m[0].casefold().split())]
+                self.by_name[_fold(m[0])]
                 for m in (self.public.finditer(chat.text) if self.public else ())
             )
         )
@@ -472,41 +503,56 @@ class _Pass:
         self.counts["touches"] += len(new)
 
     def layer2(self, chat: Chat, matched: list[str], rec: dict, done: set[str]) -> None:
+        """Ask the model what the chat explained and record each concept as taught, up to the
+        day's cap. `matched` grows with the concept ids found; `rec` is the chat's ledger row."""
         if self.taught_today >= TAUGHT_PER_DAY:
             return  # the day's cap: no model call, no new concept
         for name in ask_model(self.runner, chat):
             if self.taught_today >= TAUGHT_PER_DAY:
                 break
-            what, cid = self.link.resolve(name)
-            if what == "drop":
-                continue
-            made = False
-            if what == "new":
-                if self.dry:
-                    self.counts["new"] += 1
-                    self.new_ids.append(page_slug(name))
-                    continue
-                cid, made = self.link.create(name, matched)
-                if cid is None:
-                    continue
-            if made:
+            cid = self._concept_to_teach(name, matched, rec, done)
+            if cid is not None:
+                self._record_taught(chat, cid, matched, rec)
+
+    def _concept_to_teach(
+        self, name: str, matched: list[str], rec: dict, done: set[str]
+    ) -> str | None:
+        """The concept id a model's `name` stands for, made when it is new; None when nothing
+        is to be recorded: a hidden concept, a refused or (dry run) not yet made name, or one the
+        chat model logged already."""
+        what, cid = self.link.resolve(name)
+        if what == "drop":
+            return None
+        made = False
+        if what == "new":
+            if self.dry:
                 self.counts["new"] += 1
-                self.new_ids.append(cid)
-            elif cid in rec["taught"] or cid in done:  # the chat model logged it already
-                continue
-            matched.append(cid)
-            self._append(
-                "taught",
-                {
-                    "object": f"concept:{cid}",
-                    "payload": {"kind": "taught", "auto": SOURCE, "chat": chat.id},
-                },
-                f"safety-net:{chat.id}:taught:{cid}",
-            )
-            rec["taught"].append(cid)
-            self.counts["taught"] += 1
-            self.taught_today += 1
-            self.taught_ids.append(cid)
+                self.new_ids.append(page_slug(name))
+                return None
+            cid, made = self.link.create(name, matched)
+            if cid is None:
+                return None
+        if made:
+            self.counts["new"] += 1
+            self.new_ids.append(cid)
+        elif cid in rec["taught"] or cid in done:  # the chat model logged it already
+            return None
+        return cid
+
+    def _record_taught(self, chat: Chat, cid: str, matched: list[str], rec: dict) -> None:
+        matched.append(cid)
+        self._append(
+            "taught",
+            {
+                "object": f"concept:{cid}",
+                "payload": {"kind": "taught", "auto": SOURCE, "chat": chat.id},
+            },
+            f"safety-net:{chat.id}:taught:{cid}",
+        )
+        rec["taught"].append(cid)
+        self.counts["taught"] += 1
+        self.taught_today += 1
+        self.taught_ids.append(cid)
 
     def one(self, note, chat: Chat, h: str, rec: dict) -> dict:
         if why := self.skip(note, chat):
@@ -542,6 +588,54 @@ class _Pass:
         return s
 
 
+class _Work(NamedTuple):
+    """One chat page a pass will look at, with its ledger row so far."""
+
+    note: Note
+    chat: Chat
+    sig: list[int]
+    digest: str
+    rec: dict
+
+
+def _triage(vault: Vault, ledger: dict, todo: list, runner) -> tuple[list[_Work], Counter]:
+    """Go through the changed pages: those whose text did not change only get a new signature
+    in the ledger, non-chats are marked, and the chats are returned newest first."""
+    skipped: Counter = Counter()
+    work: list[_Work] = []
+    for path, sig in todo:
+        try:
+            note = vault.read("resource", path.stem)
+        except VaultError:
+            continue
+        h = chat_import._hash(note.body)
+        prior = ledger.get(path.stem)
+        rec = prior if isinstance(prior, dict) else {}
+        if rec.get("hash") == h and not (runner is not None and rec.get("l2") is False):
+            ledger[path.stem] = {**rec, "sig": sig}  # only frontmatter or Topics: changed
+        elif (chat := chat_of(note)) is None:  # most resources: no index or catalog needed
+            skipped["skipped_not_chat"] += 1
+            ledger[path.stem] = {"what": "not_chat", "sig": sig, "hash": h}
+        else:
+            carried = rec if rec.get("hash") == h else {k: rec[k] for k in KEPT_KEYS if k in rec}
+            work.append(_Work(note, chat, sig, h, carried))
+    work.sort(key=lambda w: (w.chat.last_day(), w.note.id), reverse=True)  # newest first
+    return work, skipped
+
+
+def _summarize(
+    vault: Vault, p: _Pass | None, skipped: Counter, now: datetime, dry_run: bool
+) -> dict:
+    """The counts of a pass; when it recorded something, the ids and the line (also journaled)."""
+    out: dict = dict(skipped + (p.counts if p else Counter()))
+    if p is not None and p.events:
+        out.update(new_ids=p.new_ids, taught_ids=p.taught_ids, line=p.line())
+        if not dry_run:
+            at = now.astimezone()
+            vault.append_journal(local_day(now), at.strftime("%H:%M"), p.line())
+    return out
+
+
 def run(
     vault: Vault, runner=None, embed=None, *, dry_run: bool = False, now: datetime | None = None
 ) -> dict:
@@ -556,51 +650,25 @@ def run(
         return {}
     lock = nullcontext() if dry_run else vault.job_lock(LOCK, 0, BUSY)
     with lock:
-        p, skipped, work = None, Counter(), []
-        for path, sig in todo:
-            try:
-                note = vault.read("resource", path.stem)
-            except VaultError:
-                continue
-            h = chat_import._hash(note.body)
-            rec = ledger.get(path.stem) if isinstance(ledger.get(path.stem), dict) else {}
-            if rec.get("hash") == h and not (runner is not None and rec.get("l2") is False):
-                ledger[path.stem] = {**rec, "sig": sig}  # only frontmatter or Topics: changed
-            elif (chat := chat_of(note)) is None:  # most resources: no index or catalog needed
-                skipped["skipped_not_chat"] += 1
-                ledger[path.stem] = {"what": "not_chat", "sig": sig, "hash": h}
-            else:
-                work.append(
-                    (
-                        note,
-                        chat,
-                        sig,
-                        h,
-                        rec
-                        if rec.get("hash") == h
-                        else {k: rec[k] for k in ("touched", "taught") if k in rec},
-                    )
-                )
-        work.sort(key=lambda x: (x[1].last_day(), x[0].id), reverse=True)  # newest first
+        work, skipped = _triage(vault, ledger, todo, runner)
+        p = None
         try:
-            for note, chat, sig, h, rec in work:
+            for w in work:
                 p = p or _Pass(vault, runner, embed, dry_run, now)
-                if p.skip(note, chat) is None and (
+                if p.skip(w.note, w.chat) is None and (
                     p.counts["chats"] >= MAX_CHATS or p.events + 1 + PER_CHAT > MAX_EVENTS
                 ):
                     p.counts["left"] += 1  # next pass
                     continue
-                ledger[note.id] = {**p.one(note, chat, h, rec), "sig": sig, "hash": h}
+                ledger[w.note.id] = {
+                    **p.one(w.note, w.chat, w.digest, w.rec),
+                    "sig": w.sig,
+                    "hash": w.digest,
+                }
         finally:
             if not dry_run:
                 vault.write_text(vault.root / STATE, json.dumps(ledger, sort_keys=True))
-        out: dict = dict(skipped + (p.counts if p else Counter()))
-        if p is not None and p.events:
-            out.update(new_ids=p.new_ids, taught_ids=p.taught_ids, line=p.line())
-            if not dry_run:
-                at = now.astimezone()
-                vault.append_journal(local_day(now), at.strftime("%H:%M"), p.line())
-        return out
+        return _summarize(vault, p, skipped, now, dry_run)
 
 
 def pending(vault: Vault) -> bool:
@@ -615,10 +683,9 @@ def undo(vault: Vault, chat: str | None = None, now: datetime | None = None) -> 
     evlog = EventLog(vault)
     n = 0
     for e in live(evlog.iter_events()):
-        p = e.get("payload")
+        p = _payload(e)
         if (
             e.get("source") == SOURCE
-            and isinstance(p, dict)
             and p.get("auto") == SOURCE
             and (chat is None or p.get("chat") == chat)
         ):
