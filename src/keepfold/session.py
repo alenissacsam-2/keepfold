@@ -1,10 +1,12 @@
-"""Session lifecycle (SPEC §0 U4, §6, §15a.6-7, §15a.9): implicit sessions, modes, idle close,
-end pipeline.
+"""Session lifecycle and the vault's git history: implicit sessions, modes, idle close, the end
+pipeline and the commits.
 
 Pure Python; the MCP server and the CLI drive it. Closing runs the end pipeline: `close`
 event, tool props of touched concepts, then (unless the session is quiet) journal line, session
 note, Today.md and log.md line, then the session's git commit. No close rebuilds a whole-vault
 view: `keepfold dashboard` rewrites index.md, and the app's live home is the dashboard.
+Every vault write goes through `keepfold.vault`; git is run only through `_run_git`, with no
+hooks.
 """
 
 from __future__ import annotations
@@ -39,12 +41,12 @@ from keepfold.vault import (
 
 log = logging.getLogger(__name__)
 
-# SPEC §0 U4: reads never need or open a session; the first write with none opens "ambient".
+# Reads never need or open a session; the first write with none opens "ambient".
 # Permission names: resurface, lint, split, void and quiz_result are actions of find, reflect,
 # log and grade (tools.engine._action) that keep the rights of the tools they replaced.
 READS = frozenset(
     {"find", "read", "context", "lint", "reflect", "chats", "resurface", "recall", "as_me", "prime"}
-)  # as_me (PHASE4 V3) logs access
+)  # as_me logs access
 WRITES = frozenset({"ask", "grade", "quiz_result", "log", "patch", "add", "void", "split"})
 _ALL = READS | WRITES | {"start", "end"}
 _READ_ONLY = READS | {"start", "end"}
@@ -70,20 +72,22 @@ ALLOWED = {
     "harvest": _ALL,
 }
 IDLE_CLOSE = timedelta(hours=2)
-LIVE_CLOSE = timedelta(hours=24)  # B2: a sweep closes a live server's session only this idle
+LIVE_CLOSE = timedelta(hours=24)  # a sweep closes a live server's session only this idle
 RESUME_AFTER = timedelta(minutes=15)
 EVENT_BUDGET, PATCH_BUDGET = 40, 10
 COUNT_KINDS = ("asked", "graded", "logged", "patched", "added")
 # Ledger `log` kinds: they record that a chat happened (a topic touch, a resurface,
 # an act-as-me read), never learning evidence, a change, a note or a grade. A session whose only
 # writes are these closes quietly: its close event and commit, no journal, session note,
-# Today.md or log.md line (v6 CONSENSUS item 5, r1-user P1). Every other log kind is loud.
+# Today.md or log.md line. Every other log kind is loud.
 LEDGER_LOG_KINDS = frozenset({"touch", "resurfaced", "access", "chat_learned"})
 SUMMARY_MAX = 600
 
 
 @dataclass
 class Session:
+    """One open session: its mode, what it has counted and touched, and its exposure flag."""
+
     id: str
     mode: str
     topic: str | None
@@ -97,7 +101,7 @@ class Session:
     over_patches: bool = False
     changes: list[dict] = field(default_factory=list)  # {tool, id, kind, op, target} per write
     before: dict = field(default_factory=dict, repr=False)  # levels snapshot at start
-    exposed: bool = False  # v5 F3: served external text; its claim writes are tier `exposed`
+    exposed: bool = False  # served external text; its claim writes are tier `exposed`
     mark: int = 0  # vault.writes at start: files written after it are this session's to commit
 
 
@@ -109,12 +113,23 @@ def _no_session() -> VaultError:
     return VaultError("no_session", "No open Keepfold session to close.")
 
 
+def _closed_in(events) -> bool:
+    """Whether a `close` event is among `events`."""
+    return any(e.get("kind") == "close" for e in events)
+
+
+def _is_session_id(sid) -> bool:
+    return isinstance(sid, str) and sid.startswith("s_") and bool(SESSION_RE.fullmatch(sid))
+
+
 class SessionManager:
+    """Opens, resumes and closes the sessions of one vault (one per MCP server or CLI run)."""
+
     def __init__(self, vault: Vault, *, client: str | None = None, clock=datetime.now):
         self.vault, self.client, self.clock = vault, client, clock
         self.log = EventLog(vault)  # share this one so idempotency keys stay cached
         self.current: Session | None = None
-        # v6 T2: the latest outside read. Exposure follows time, not the session: any session
+        # The latest outside read. Exposure follows time, not the session: any session
         # opening within IDLE_CLOSE of it starts exposed, so closing one never launders it.
         # shortcut: in memory only, so a server restart forgets a Keepfold-side read (a hook
         # marker still counts); persist it if restarts inside a chat turn out to matter.
@@ -123,16 +138,16 @@ class SessionManager:
         # Imported chat ids a harvest bundle served and the session that served them: the
         # harvest guards (`harvesting`) hold only while that session is current, and a new or
         # closed session clears them. shortcut: process state, so a server restart lifts the
-        # guards (harvest verdict, contradiction 3); persist it if that bites.
+        # guards; persist it if that bites.
         self.served: set[str] = set()
         self.served_sid: str | None = None
-        # R3-4: fields the Keepfold app's Review click adds to each change it writes ({card}),
+        # Fields the Keepfold app's Review click adds to each change it writes ({card}),
         # set by app/server.py around one click; never tool input
         self.stamp: dict = {}
         self._leased = -1  # vault.writes at the last lease
 
     def lease(self) -> None:
-        """#53: lease the files the current session wrote so far to it (`lease`), after any
+        """Lease the files the current session wrote so far to it (`lease`), after any
         new write; the MCP server calls it after each tool call."""
         s = self.current
         if s is not None and self.vault.writes != self._leased:
@@ -164,7 +179,7 @@ class SessionManager:
         return _utc(self.clock())
 
     def expose(self, at: datetime | None = None) -> None:
-        """v5 F3: external text was served (at `at`, default now). It marks the open session
+        """External text was served (at `at`, default now). It marks the open session
         and every session that opens within IDLE_CLOSE after it."""
         at = at or self._now()
         self._exposed_at = max(self._exposed_at or at, at)
@@ -190,6 +205,8 @@ class SessionManager:
     def start(
         self, mode: str = "learn", topic: str | None = None, model: str | None = None
     ) -> Session:
+        """Open a session in `mode` (closing the current one first). `topic` and `model` are
+        what the caller says it is about and which model runs it."""
         if mode not in MODES:
             raise VaultError("invalid_argument", f"mode must be one of {', '.join(sorted(MODES))}.")
         if self.current is not None:
@@ -234,18 +251,14 @@ class SessionManager:
         s = self.current
         now = self._now()
         if s is not None and now - s.last_activity > IDLE_CLOSE:
-            # B15: it ended at its last activity (+1 s: the close sorts after its last event)
+            # it ended at its last activity (+1 s: the close sorts after its last event)
             self.close(
                 summary="auto-closed after 2 h idle", ended=s.last_activity + timedelta(seconds=1)
             )
             s = None
         self._check_taint()
-        if (
-            s is not None
-            and tool in WRITES
-            and any(e.get("kind") == "close" for e in self.log.iter_events(session=s.id))
-        ):
-            # B2: another process closed it (a sweep, `keepfold session close`); a write there
+        if s is not None and tool in WRITES and _closed_in(self.log.iter_events(session=s.id)):
+            # another process closed it (a sweep, `keepfold session close`); a write there
             # would miss its commit and `keepfold undo`, so it goes to a fresh session
             self._closed()
             new = self.start(s.mode, s.topic, s.model)
@@ -312,8 +325,8 @@ class SessionManager:
 
     def _persist(self, s: Session, kind: str, concept: str | None, change: dict | None) -> None:
         """A `change` event so a sweep-close rebuilds the counts and Changed list (levels and
-        the planner ignore it). It must never fail the write it records. `exposed` (v6 T3) is
-        stamped from the session, never from tool input."""
+        the planner ignore it). It must never fail the write it records. `exposed` is stamped
+        from the session, never from tool input."""
         payload = {
             "note": kind,
             **({"concept": concept} if concept else {}),
@@ -333,7 +346,8 @@ class SessionManager:
             log.warning("change event not recorded: %s", e)
 
     def close(self, summary: str = "", ended: datetime | None = None) -> dict:
-        """`ended`: when the session really ended (an idle close: its last activity)."""
+        """Close the current session (the end pipeline) and return its end card as a dict.
+        `ended`: when the session really ended (an idle close: its last activity)."""
         s = self.current
         if s is None:
             raise _no_session()
@@ -373,9 +387,10 @@ def _minutes(started: datetime, ended: datetime) -> int:
 
 
 def _session_md(
-    sid, mode, started, ended, counts, rows, unchecked, summary, changes=(), left_out: int = 0
+    *, sid, mode, started, ended, counts, rows, unchecked, summary, changes=(), left_out: int = 0
 ) -> str:
-    """`left_out`: how many private or hidden topics `_end` kept off the page."""
+    """The session note's text. `left_out`: how many private or hidden topics `_end` kept off
+    the page."""
     mins = _minutes(started, ended)
     lines = [
         f"# Session {sid}",
@@ -498,9 +513,9 @@ def git_exe() -> str | None:
 
 
 def no_hooks() -> list[str]:
-    """git options that run no hook and no fsmonitor a vault or a scanned repo plants (D6 fix
-    4): hooks are looked for in a folder Keepfold never makes, in ~/.keepfold, which only the
-    owner can write (an empty core.hooksPath would mean the drive's root folder)."""
+    """git options that run no hook and no fsmonitor a vault or a scanned repo plants: hooks are
+    looked for in a folder Keepfold never makes, in ~/.keepfold, which only the owner can write
+    (an empty core.hooksPath would mean the drive's root folder)."""
     return [
         "-c",
         f"core.hooksPath={Path.home() / '.keepfold' / 'no-hooks'}",
@@ -544,6 +559,7 @@ def git_busy(root: Path) -> str | None:
 
 
 def unmerged_paths(root: Path) -> list[str]:
+    """The vault repo's files with unresolved merge conflicts, sorted."""
     out = _git(root, "diff", "--name-only", "-z", "--diff-filter=U").stdout
     return sorted(set(filter(None, out.split("\0"))))
 
@@ -578,7 +594,7 @@ def _rel(vault: Vault, paths) -> set[str]:
 def _commit_paths(top: str, paths: list[str], message: str) -> bool:
     """Stage and commit exactly `paths` (a pathspec commit leaves anything else in the index)."""
     if gone := [p for p in paths if not (Path(top) / p).exists()]:
-        # a new file deleted since the snapshot (B12: we run outside the lock) matches no
+        # a new file deleted since the snapshot (we run outside the lock) matches no
         # pathspec and would fail the whole add; a tracked one's deletion is committed
         tracked = set(_gitz(top, "ls-files", "-z").stdout.split("\0"))
         paths = [p for p in paths if p not in gone or p in tracked]
@@ -616,11 +632,11 @@ def _unchanged(top: str, paths: list[str], stats: dict[str, tuple | None]) -> li
     return keep
 
 
-SCAN_MAX_BYTES = 1 << 20  # r1-trust T7: larger files (exports, media) are not scanned
+SCAN_MAX_BYTES = 1 << 20  # larger files (exports, media) are not scanned
 
 
 def _withhold_secrets(top: str, paths: list[str], withheld: list[str]) -> list[str]:
-    """v6 T7: drop from `paths` (repo-relative) each file that looks like it holds a key, so it
+    """Drop from `paths` (repo-relative) each file that looks like it holds a key, so it
     stays uncommitted; only the files about to be committed are read, never the whole vault.
     Each drop is logged and added to `withheld` as "<path>: <pattern>", never the secret."""
     keep = []
@@ -647,6 +663,50 @@ def _withhold_secrets(top: str, paths: list[str], withheld: list[str]) -> list[s
     return keep
 
 
+def _snapshot_changes(
+    vault: Vault, mine, exclude, before: str | None, keep_private: bool
+) -> tuple[str, list[str], list[str], dict] | None:
+    """Under the vault lock: (the repo's top folder, the changed paths that are `mine`, the other
+    changed paths to commit first, a stat key per path), or None when there is nothing to commit
+    now (not a repo, no change, a revert or merge in progress). See `_commit` for the rules."""
+    top = _gitz(vault.root, "rev-parse", "--show-toplevel")
+    if top.returncode:
+        return None
+    top = top.stdout.strip()
+    from keepfold.browse.forget import PRIVATE_IGNORE
+
+    status = _gitz(top, "status", "--porcelain", "-z", "--untracked-files=all")
+    pre = _gitz(vault.root, "rev-parse", "--show-prefix").stdout.strip()
+    # A private browse page still in the index (staged, or tracked before the ignore
+    # line) is never committed; `untrack_private` takes it out of the index. With
+    # `git.private_browsing` on, the owner chose to commit it like any other page.
+    # Nor is a page in the chat archive, even with its .gitignore line missing
+    changed = [
+        c
+        for c in _status_paths(status.stdout)
+        if (keep_private or not c.startswith(pre + PRIVATE_IGNORE))
+        and not c.startswith(pre + CHAT_ARCHIVE + "/")
+    ]
+    if status.returncode or not changed:
+        return None
+    if busy := git_busy(vault.root):
+        log.warning("vault commit skipped (%s); finish or abort it in git first", busy)
+        return None
+    ours, other = changed, []
+    if mine is not None:
+        keys = {pre + r for r in _rel(vault, mine)}
+        skip = {pre + r for r in _rel(vault, exclude)}
+        ours = [c for c in changed if c in keys]
+        other = [c for c in changed if c not in keys and c not in skip] if before else []
+    return top, ours, other, {c: _stat(top, c) for c in ours + other}
+
+
+def _find_commit(top: str, message: str) -> str | None:
+    """The newest commit with exactly `message`: HEAD may already be another process's later one."""
+    shas = _gitz(top, "log", "-z", "-n", "20", "--format=%H %B").stdout.split("\0")
+    return next((h for h, _, b in (s.partition(" ") for s in shas) if b.strip() == message), None)
+
+
 def _commit(
     vault: Vault,
     message: str,
@@ -667,37 +727,11 @@ def _commit(
     if not enabled:  # the owner's choice: no history; an existing .git is left as it is
         return None
     with vault.lock():
-        top = _gitz(vault.root, "rev-parse", "--show-toplevel")
-        if top.returncode:
-            return None
-        top = top.stdout.strip()
-        from keepfold.browse.forget import PRIVATE_IGNORE
-
-        status = _gitz(top, "status", "--porcelain", "-z", "--untracked-files=all")
-        pre = _gitz(vault.root, "rev-parse", "--show-prefix").stdout.strip()
-        # C3: a private browse page still in the index (staged, or tracked before the ignore
-        # line) is never committed; `untrack_private` takes it out of the index. With
-        # `git.private_browsing` on, the owner chose to commit it like any other page.
-        # C5: nor is a page in the chat archive, even with its .gitignore line missing
-        changed = [
-            c
-            for c in _status_paths(status.stdout)
-            if (keep_private or not c.startswith(pre + PRIVATE_IGNORE))
-            and not c.startswith(pre + CHAT_ARCHIVE + "/")
-        ]
-        if status.returncode or not changed:
-            return None
-        if busy := git_busy(vault.root):
-            log.warning("vault commit skipped (%s); finish or abort it in git first", busy)
-            return None
-        ours, other = changed, []
-        if mine is not None:
-            keys = {pre + r for r in _rel(vault, mine)}
-            skip = {pre + r for r in _rel(vault, exclude)}
-            ours = [c for c in changed if c in keys]
-            other = [c for c in changed if c not in keys and c not in skip] if before else []
-        stats = {c: _stat(top, c) for c in ours + other}
-    # B12: the lock covered only the snapshot and the path lists; the scan, add and commit run
+        snapshot = _snapshot_changes(vault, mine, exclude, before, keep_private)
+    if snapshot is None:
+        return None
+    top, ours, other, stats = snapshot
+    # The lock covered only the snapshot and the path lists; the scan, add and commit run
     # on those exact paths outside it, so other writers never wait on git. A file another
     # writer changed meanwhile (its stat differs from the snapshot's) is dropped right before
     # the add and stays modified for its owner's next commit, so this commit never holds
@@ -712,9 +746,7 @@ def _commit(
     ours = _unchanged(top, ours, stats)
     if not ours or not _commit_paths(top, ours, message):
         return None
-    # HEAD may already be another process's later commit: the newest with our message
-    shas = _gitz(top, "log", "-z", "-n", "20", "--format=%H %B").stdout.split("\0")
-    return next((h for h, _, b in (s.partition(" ") for s in shas) if b.strip() == message), None)
+    return _find_commit(top, message)
 
 
 _DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -726,13 +758,7 @@ def _owned(vault: Vault, events) -> dict[str, set[Path]]:
     out: dict[str, set[Path]] = {}
     for e in events:
         sid, day = e.get("session"), e.get("day")
-        if not (
-            isinstance(sid, str)
-            and sid.startswith("s_")
-            and SESSION_RE.fullmatch(sid)
-            and isinstance(day, str)
-            and _DAY_RE.fullmatch(day)
-        ):
+        if not (_is_session_id(sid) and isinstance(day, str) and _DAY_RE.fullmatch(day)):
             continue
         paths = out.setdefault(sid, set())
         paths.add(vault.root / "events" / day[:4] / day[5:7] / f"{sid}.jsonl")
@@ -747,7 +773,7 @@ def _owned(vault: Vault, events) -> dict[str, set[Path]]:
 
 
 def exposed_pages(events) -> set[str]:
-    """v6 T3: ids of pages whose latest `change` event was written in an exposed session.
+    """Ids of pages whose latest `change` event was written in an exposed session.
     Events only, never file mtime: `_end` writes `keepfold_status` on concept pages and logs no
     change, so an mtime rule would clear every touched concept on close. `events` sorted."""
     latest: dict[str, bool] = {}
@@ -760,7 +786,13 @@ def exposed_pages(events) -> set[str]:
 
 
 def _commit_session(
-    vault: Vault, evlog: EventLog, sid: str, mode: str, mark: int, withheld: list[str] | None = None
+    vault: Vault,
+    evlog: EventLog,
+    sid: str,
+    mode: str,
+    *,
+    mark: int,
+    withheld: list[str] | None = None,
 ) -> str | None:
     """Commit what this session wrote: the files this process wrote since `mark` plus what its
     events show. Other changes (hand edits, CLI writes, other processes) go in a commit of
@@ -793,7 +825,7 @@ LEASES = ".keepfold/open-sessions.json"
 
 
 def leases(vault: Vault) -> dict[str, list[str]]:
-    """#53: open session id -> the vault files (relative, posix) its process wrote, as that
+    """Open session id -> the vault files (relative, posix) its process wrote, as that
     process last leased them ({} when there is no readable file)."""
     try:
         data = json.loads((vault.root / LEASES).read_text(encoding="utf-8"))
@@ -811,7 +843,7 @@ def _write_leases(vault: Vault, data: dict[str, list[str]]) -> None:
 
 
 def lease(vault: Vault, sid: str, paths) -> None:
-    """#53: lease `paths` (files open session `sid` wrote in this process) to `sid`. Events
+    """Lease `paths` (files open session `sid` wrote in this process) to `sid`. Events
     name only the pages a change record names, not a journal line or inbox.md, so without it
     another process's close swept those into its `other changes` commit and `undo sid` missed
     them; a sweep close of `sid` commits them as its own."""
@@ -825,6 +857,101 @@ def lease(vault: Vault, sid: str, paths) -> None:
         data = leases(vault)
         if data.get(sid, []) != rels:
             _write_leases(vault, {**data, sid: rels})
+
+
+def _end_result(sid: str, mode: str, counts: dict, minutes: int, changes, **parts) -> dict:
+    """The end card of a session; `parts` are its moved, unchecked, today and commit entries."""
+    return {
+        "session": sid,
+        "mode": mode,
+        "counts": dict(counts),
+        "moved": parts["moved"],
+        "unchecked": parts["unchecked"],
+        "today": parts["today"],
+        "minutes": minutes,
+        "changes": list(changes),
+        "commit": parts["commit"],
+    }
+
+
+def _close_once(
+    vault: Vault, evlog: EventLog, *, sid: str, mode: str, ended: datetime, summary: str, on_closed
+) -> bool:
+    """Append the session's `close` event. False when a sweep in another process closed it
+    meanwhile (the check and the append share the vault lock). `on_closed` runs either way: the
+    session is closed from here on, whatever fails later."""
+    fields = {"summary": summary[:SUMMARY_MAX]} if summary else {}
+    with vault.lock():
+        if _closed_in(evlog.iter_events(session=sid)):
+            if on_closed:
+                on_closed()
+            return False
+        evlog.append(session=sid, kind="close", source="tutor", mode=mode, fields=fields, now=ended)
+    if on_closed:
+        on_closed()
+    return True
+
+
+def _title(catalog: Catalog, concept: str) -> str:
+    entry = catalog.entries.get(concept)
+    return entry.title if entry else concept
+
+
+def _set_props(vault: Vault, concept: str, after) -> None:
+    """Stamp the tool-owned props of `concept` from its state `after` the session."""
+    try:
+        vault.set_tool_props(
+            "concept",
+            concept,
+            after.state if after else "not_started",
+            after.next_due if after else None,
+        )
+    except VaultError as e:
+        if e.code not in ("unknown_id", "invalid_id"):
+            raise
+
+
+def _concept_rows(vault: Vault, catalog: Catalog, touched: set[str], before: dict, after: dict):
+    """One row per touched concept (state before and after) and the concept's props stamped."""
+    rows = []
+    for c in sorted(touched):
+        b, a = before.get(c), after.get(c)
+        rows.append(
+            {
+                "id": c,
+                "title": _title(catalog, c),
+                "before": b.state if b else "not_started",
+                "after": a.state if a else "not_started",
+            }
+        )
+        _set_props(vault, c, a)
+    return rows
+
+
+def _is_quiet(changes, counts: dict, ledger: int) -> bool:
+    """A session whose only writes were ledger `log` kinds writes no journal, note or Today."""
+    return (
+        not changes
+        and counts.get("logged", 0) == ledger
+        and not any(counts.get(k) for k in COUNT_KINDS if k != "logged")
+    )
+
+
+def _without_private(vault: Vault, catalog: Catalog, rows, unchecked, changes):
+    """`rows`, `unchecked` and `changes` less the private or hidden topics, and how many were left
+    out. The page, Today/home and the end card never name one; events, levels and tool props
+    still cover every touched concept."""
+    hide = _private_ids(vault, catalog, changes)
+    left_out = len(
+        {r["id"] for r in rows if r["id"] in hide}
+        | {c["id"] for c in changes if c.get("id") in hide}
+    )
+    return (
+        [r for r in rows if r["id"] not in hide],
+        [u for u in unchecked if u["id"] not in hide],
+        [c for c in changes if c.get("id") not in hide],
+        left_out,
+    )
 
 
 def _end(
@@ -845,78 +972,31 @@ def _end(
     ledger: int = 0,
     now: datetime | None = None,
 ) -> dict:
-    """`mark`: vault.writes when the session started in this process; files written since
+    """The end pipeline of one session: close event, concept props, note, Today.md, commit.
+    `mark`: vault.writes when the session started in this process; files written since
     then belong to it. `ledger`: how many of counts["logged"] were LEDGER_LOG_KINDS; a session
     with nothing else is quiet. `ended` dates the close event, duration and journal line;
-    `now` (default `ended`) the states, tool props and Today.md written at the close (B15)."""
+    `now` (default `ended`) the states, tool props and Today.md written at the close."""
     now = now or ended
-    fields = {"summary": summary[:SUMMARY_MAX]} if summary else {}
-    with vault.lock():  # SEC-6: a sweep in another process may have closed it meanwhile
-        if any(e.get("kind") == "close" for e in evlog.iter_events(session=sid)):
-            if on_closed:
-                on_closed()
-            return {
-                "session": sid,
-                "mode": mode,
-                "counts": dict(counts),
-                "moved": [],
-                "unchecked": [],
-                "today": [],
-                "minutes": _minutes(started, ended),
-                "changes": list(changes),
-                "commit": None,
-                "already_closed": True,
-            }
-        evlog.append(session=sid, kind="close", source="tutor", mode=mode, fields=fields, now=ended)
-    if on_closed:
-        on_closed()  # the session is closed from here on, whatever fails below
+    minutes = _minutes(started, ended)
+    if not _close_once(
+        vault, evlog, sid=sid, mode=mode, ended=ended, summary=summary, on_closed=on_closed
+    ):
+        card = _end_result(
+            sid, mode, counts, minutes, changes, moved=[], unchecked=[], today=[], commit=None
+        )
+        return {**card, "already_closed": True}
+    as_of = local_day(now)
     catalog = Catalog.load(vault)
-    after, _ = planner.current_states(vault, local_day(now), catalog)
-
-    def title(c):
-        e = catalog.entries.get(c)
-        return e.title if e else c
-
-    rows = []
+    after, _ = planner.current_states(vault, as_of, catalog)
     unchecked = [
-        {"id": c, "title": title(c)}
-        for c in planner.fresh_unchecked(
-            {c: after[c] for c in touched if c in after}, local_day(now)
-        )
+        {"id": c, "title": _title(catalog, c)}
+        for c in planner.fresh_unchecked({c: after[c] for c in touched if c in after}, as_of)
     ]
-    for c in sorted(touched):
-        b, a = before.get(c), after.get(c)
-        rows.append(
-            {
-                "id": c,
-                "title": title(c),
-                "before": b.state if b else "not_started",
-                "after": a.state if a else "not_started",
-            }
-        )
-        try:
-            vault.set_tool_props(
-                "concept", c, a.state if a else "not_started", a.next_due if a else None
-            )
-        except VaultError as e:
-            if e.code not in ("unknown_id", "invalid_id"):
-                raise
+    rows = _concept_rows(vault, catalog, touched, before, after)
     today = planner.today(vault, catalog, after, now=now)
-    quiet = (
-        not changes
-        and counts.get("logged", 0) == ledger
-        and not any(counts.get(k) for k in COUNT_KINDS if k != "logged")
-    )
-    # the page, Today/home and the end card never name a private or hidden topic (E1 privacy
-    # gate); events, levels and tool props above still cover every touched concept
-    hide = _private_ids(vault, catalog, changes)
-    left = {r["id"] for r in rows if r["id"] in hide} | {
-        c["id"] for c in changes if c.get("id") in hide
-    }
-    rows = [r for r in rows if r["id"] not in hide]
-    unchecked = [u for u in unchecked if u["id"] not in hide]
-    changes = [c for c in changes if c.get("id") not in hide]
-    moved = [r for r in rows if r["before"] != r["after"]]
+    quiet = _is_quiet(changes, counts, ledger)
+    rows, unchecked, changes, left_out = _without_private(vault, catalog, rows, unchecked, changes)
     if not quiet:
         _record(
             vault,
@@ -930,24 +1010,25 @@ def _end(
             summary=summary,
             changes=changes,
             today=today,
-            as_of=local_day(now),
-            left_out=len(left),
-            next_q=planner.next_question(vault, catalog, after, local_day(now)),
+            as_of=as_of,
+            left_out=left_out,
+            next_q=planner.next_question(vault, catalog, after, as_of),
         )
     withheld: list[str] = []
-    commit = _commit_session(vault, evlog, sid, mode, mark, withheld)
-    return {
-        "session": sid,
-        "mode": mode,
-        "counts": dict(counts),
-        "moved": moved,
-        "unchecked": unchecked,
-        "today": today,
-        "minutes": _minutes(started, ended),
-        "changes": list(changes),
-        "commit": commit,
-        "not_committed": withheld,
-    }
+    commit = _commit_session(vault, evlog, sid, mode, mark=mark, withheld=withheld)
+    moved = [r for r in rows if r["before"] != r["after"]]
+    card = _end_result(
+        sid,
+        mode,
+        counts,
+        minutes,
+        changes,
+        moved=moved,
+        unchecked=unchecked,
+        today=today,
+        commit=commit,
+    )
+    return {**card, "not_committed": withheld}
 
 
 # The journal line a session close writes. AUTO_JOURNAL matches it so the portrait gate
@@ -1001,7 +1082,16 @@ def _record(
         log.exception("journal line failed")
     name = f"{local_day(started)}-{mode}-{sid[-8:].lower()}"
     text = _session_md(
-        sid, mode, started, ended, counts, rows, unchecked, summary, changes, left_out
+        sid=sid,
+        mode=mode,
+        started=started,
+        ended=ended,
+        counts=counts,
+        rows=rows,
+        unchecked=unchecked,
+        summary=summary,
+        changes=changes,
+        left_out=left_out,
     )
     day = next(
         (
@@ -1134,43 +1224,105 @@ def housekeeping(vault: Vault) -> None:
         log.exception("housekeeping failed")
 
 
-def sweep(vault: Vault, clock=datetime.now, *, force: bool = False) -> list[str]:
-    """Close orphan sessions (events but no `close`) idle > 2 h or whose server process has
-    exited (the pid in its `open` event), or all of them with `force`. A session whose server
-    is still alive is left open until it idles out. Housekeeping (see `housekeeping`) runs
-    first."""
-    housekeeping(vault)
-    evlog = EventLog(vault)
-    events = list(evlog.iter_events())
+def _open_pid(evs: list[dict]) -> object:
+    """The server process id in a session's `open` event, None when it has none."""
+    return next(
+        (
+            e["payload"].get("pid")
+            for e in evs
+            if e.get("kind") == "open" and isinstance(e.get("payload"), dict)
+        ),
+        None,
+    )
+
+
+def _orphans(
+    events: list[dict], now: datetime, force: bool
+) -> list[tuple[str, list[dict], datetime]]:
+    """The sessions with events but no `close` that a sweep may close now, as (id, its events,
+    time of its last event): idle over 2 h, or whose server process has exited, or all of them
+    with `force`."""
     by_session: dict[str, list[dict]] = {}
     for ev in events:
         sid = ev.get("session")
-        if isinstance(sid, str) and sid.startswith("s_") and SESSION_RE.fullmatch(sid):
+        if _is_session_id(sid):
             by_session.setdefault(sid, []).append(ev)
-    now = _utc(clock())
     due = []
     for sid, evs in by_session.items():
-        if any(e.get("kind") == "close" for e in evs):
+        if _closed_in(evs):
             continue
-        pid = next(
-            (
-                e["payload"].get("pid")
-                for e in evs
-                if e.get("kind") == "open" and isinstance(e.get("payload"), dict)
-            ),
-            None,
-        )
+        pid = _open_pid(evs)
         alive = type(pid) is int and _pid_alive(pid)
         gone = type(pid) is int and not alive
         last = parse_ts(evs[-1]["ts"])
-        # B2: a live server's session may be reading for hours without an event; it closes
+        # A live server's session may be reading for hours without an event; it closes
         # itself when idle, so a sweep waits a day for it (pid reuse aside)
         if not force and not gone and now - last <= (LIVE_CLOSE if alive else IDLE_CLOSE):
             continue
         due.append((sid, evs, last))
+    return due
+
+
+@dataclass
+class _Orphan:
+    """What the in-memory session would hold, rebuilt from an orphan session's events."""
+
+    mode: str
+    counts: dict
+    ledger: int
+    touched: set[str]
+    changes: list[dict]
+
+
+def _rebuild(evs: list[dict]) -> _Orphan:
+    """The counts, touched concepts and changes of a session another process ran."""
+    kinds = [e.get("kind") for e in evs]
+    counts = dict.fromkeys(COUNT_KINDS, 0)
+    counts.update(
+        asked=kinds.count("ask"),
+        graded=kinds.count("grade"),
+        logged=kinds.count("log") + kinds.count("taught"),
+    )
+    ledger = sum(
+        e.get("kind") == "log"
+        and isinstance(e.get("payload"), dict)
+        and e["payload"].get("kind") in LEDGER_LOG_KINDS
+        for e in evs
+    )
+    touched = {
+        o.split(":", 1)[1]
+        for e in evs
+        for o in [e.get("object"), *(e.get("also") or [])]
+        if isinstance(o, str) and o.startswith("concept:")
+    }
+    changes = []
+    for e in evs:  # what SessionManager.note recorded, as the in-memory close sees it
+        p = e.get("payload") if e.get("kind") == "change" else None
+        if not isinstance(p, dict):
+            continue
+        if p.get("note") in ("patched", "added"):
+            counts[p["note"]] += 1
+        if isinstance(p.get("concept"), str):
+            touched.add(p["concept"])
+        if isinstance(p.get("change"), dict):
+            changes.append(p["change"])
+    mode = next((e["mode"] for e in evs if e.get("mode") in MODES), "learn")
+    return _Orphan(mode, counts, ledger, touched, changes)
+
+
+def sweep(vault: Vault, clock=datetime.now, *, force: bool = False) -> list[str]:
+    """Close orphan sessions (events but no `close`) idle > 2 h or whose server process has
+    exited (the pid in its `open` event), or all of them with `force`. A session whose server
+    is still alive is left open until it idles out. Housekeeping (see `housekeeping`) runs
+    first. Returns the ids closed."""
+    housekeeping(vault)
+    evlog = EventLog(vault)
+    events = list(evlog.iter_events())
+    now = _utc(clock())
+    due = _orphans(events, now, force)
     if not due:
         return []
-    # WB5: one fold for every orphan. A session cannot be subtracted from a finished fold (each
+    # One fold for every orphan. A session cannot be subtracted from a finished fold (each
     # concept's FSRS steps run in day order, a grade settles an ask from any session, a void can
     # cross sessions), so the fold leaves out every orphan closed here: each `before` excludes
     # its own session, and differs from a fold without only it where two orphans share a concept
@@ -1180,56 +1332,26 @@ def sweep(vault: Vault, clock=datetime.now, *, force: bool = False) -> list[str]
     )
     closed = []
     for sid, evs, last in due:
-        kinds = [e.get("kind") for e in evs]
-        counts = dict.fromkeys(COUNT_KINDS, 0)
-        counts.update(
-            asked=kinds.count("ask"),
-            graded=kinds.count("grade"),
-            logged=kinds.count("log") + kinds.count("taught"),
-        )
-        ledger = sum(
-            e.get("kind") == "log"
-            and isinstance(e.get("payload"), dict)
-            and e["payload"].get("kind") in LEDGER_LOG_KINDS
-            for e in evs
-        )
-        touched = {
-            o.split(":", 1)[1]
-            for e in evs
-            for o in [e.get("object"), *(e.get("also") or [])]
-            if isinstance(o, str) and o.startswith("concept:")
-        }
-        changes = []
-        for e in evs:  # what SessionManager.note recorded, as the in-memory close sees it
-            p = e.get("payload") if e.get("kind") == "change" else None
-            if not isinstance(p, dict):
-                continue
-            if p.get("note") in ("patched", "added"):
-                counts[p["note"]] += 1
-            if isinstance(p.get("concept"), str):
-                touched.add(p["concept"])
-            if isinstance(p.get("change"), dict):
-                changes.append(p["change"])
-        mode = next((e["mode"] for e in evs if e.get("mode") in MODES), "learn")
-        if any(e.get("kind") == "close" for e in evlog.iter_events(session=sid)):
+        orphan = _rebuild(evs)
+        if _closed_in(evlog.iter_events(session=sid)):
             continue  # another process closed it since the scan; _end re-checks under the lock
-        # B15: an idle or orphaned session ended at its last event (+1 s, so the close sorts
+        # An idle or orphaned session ended at its last event (+1 s, so the close sorts
         # after it); `force` closes it now
         res = _end(
             vault,
             evlog,
             sid=sid,
-            mode=mode,
+            mode=orphan.mode,
             started=parse_ts(evs[0]["ts"]),
             ended=now if force else min(now, last + timedelta(seconds=1)),
             now=now,
-            counts=counts,
-            touched=touched,
+            counts=orphan.counts,
+            touched=orphan.touched,
             before=before,
             summary="auto-closed",
-            changes=changes,
+            changes=orphan.changes,
             mark=vault.writes,
-            ledger=ledger,
+            ledger=orphan.ledger,
         )  # another process ran it
         if not res.get("already_closed"):
             closed.append(sid)
