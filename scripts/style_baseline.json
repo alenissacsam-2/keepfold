@@ -735,12 +735,7 @@
    "private_ids": 4
   },
   "src/keepfold/claims.py": {
-   "cognitive": 5,
-   "cyclomatic": 2,
-   "long_functions": 1,
-   "positional_args": 1,
-   "private_ids": 16,
-   "returns": 1
+   "positional_args": 1
   },
   "src/keepfold/cloudllm.py": {
    "private_ids": 3
@@ -857,10 +852,7 @@
    "private_ids": 5
   },
   "src/keepfold/harvest.py": {
-   "cognitive": 4,
-   "long_functions": 1,
-   "positional_args": 3,
-   "private_ids": 4
+   "positional_args": 2
   },
   "src/keepfold/hermes_import.py": {
    "nested_blocks": 2,
@@ -1005,16 +997,7 @@
    "returns": 1
   },
   "src/keepfold/night/cards.py": {
-   "cognitive": 3,
-   "positional_args": 2,
-   "private_ids": 11
-  },
-  "src/keepfold/night/extract.py": {
-   "cognitive": 2,
-   "cyclomatic": 1,
-   "long_functions": 1,
-   "positional_args": 2,
-   "private_ids": 11
+   "positional_args": 1
   },
   "src/keepfold/night/file.py": {
    "cognitive": 1,
@@ -1025,10 +1008,7 @@
    "private_ids": 3
   },
   "src/keepfold/night/ledger.py": {
-   "cognitive": 2,
-   "cyclomatic": 1,
-   "positional_args": 1,
-   "private_ids": 8
+   "positional_args": 1
   },
   "src/keepfold/night/letter.py": {
    "cognitive": 1,
@@ -1038,14 +1018,6 @@
   "src/keepfold/night/lint.py": {
    "private_ids": 1
   },
-  "src/keepfold/night/nli.py": {
-   "cognitive": 4,
-   "cyclomatic": 2,
-   "long_functions": 1,
-   "nested_blocks": 2,
-   "positional_args": 2,
-   "private_ids": 16
-  },
   "src/keepfold/night/passes.py": {
    "private_ids": 12
   },
@@ -1054,12 +1026,6 @@
    "positional_args": 1,
    "private_ids": 10,
    "returns": 1
-  },
-  "src/keepfold/night/record.py": {
-   "cognitive": 2,
-   "nested_blocks": 1,
-   "positional_args": 2,
-   "private_ids": 4
   },
   "src/keepfold/nli_model.py": {
    "private_ids": 6

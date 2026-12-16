@@ -1,4 +1,4 @@
-"""D8 §3.2-3.3: how a night pass writes. Each write is a `kind: log` event in session `import`,
+"""How a night pass writes. Each write is a `kind: log` event in session `import`,
 stamped `source: "night"` here (never from input), whose payload is `filed`, `linked` or
 `proposed`; filing and linking go at most BATCH items an event. The event's key is
 `night:<pass>:<sha1 of its sorted item keys>[:16]`.
@@ -37,17 +37,19 @@ log = logging.getLogger(__name__)
 
 BATCH = 50
 SESSION = "import"
-SOURCE = "night"  # Keepfold's own night code is the only writer of this source (I2)
+SOURCE = "night"  # Keepfold's own night code is the only writer of this source
 
 
 # ---- pages --------------------------------------------------------------------------------
 
 
 def page_path(vault, page: str):
+    """The file of a resource or note page."""
     return vault.path_for(topics.page_kind(vault, page), page)
 
 
 def text_hash(text: str) -> str:
+    """A short hash of page text, as the items keep it (`was`, `hash`)."""
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
@@ -60,6 +62,7 @@ def page_hash(vault, page: str) -> str | None:
 
 
 def page_text(vault, page: str) -> str:
+    """The page's file text, as it is on disk."""
     return page_path(vault, page).read_bytes().decode("utf-8")
 
 
@@ -73,6 +76,7 @@ def hubs_of(vault, note) -> list[str]:
 
 
 def covers_of(note) -> list[str]:
+    """The concept ids in the note's `covers`, once each."""
     return list(dict.fromkeys(_edge_targets(note.fields.get("covers") or [])))
 
 
@@ -238,6 +242,7 @@ def apply_filed(vault, it: dict) -> None:
 
 
 def apply_linked(vault, it: dict) -> None:
+    """The write of a `linked` item: its ids into `covers`, or out of it for an undo."""
     change = uncover_change(it) if it.get("op") == "undo" else covers_change(it["add"])
     vault._mutate(page_path(vault, it["page"]), change)
 
@@ -258,6 +263,7 @@ APPLY = {"filed": apply_filed, "linked": apply_linked}
 
 
 def event_key(pass_: str, keys) -> str:
+    """The key of a night event: the pass and a hash of the sorted item keys."""
     return f"night:{pass_}:" + hashlib.sha1("\n".join(sorted(keys)).encode()).hexdigest()[:16]
 
 
@@ -265,11 +271,29 @@ def _item_key(kind: str, it: dict) -> str:
     return f"{kind}:{it['page']}:{it['was']}"
 
 
+def _apply_item(vault, ledger: Ledger, pass_: str, kind: str, it: dict) -> tuple[str | None, bool]:
+    """Step 2 for one item, under the vault lock (one page write at a time): the write when the
+    page still has the bytes the event saw. (the page's hash after it, whether the write failed)."""
+    with vault.lock():
+        now = page_hash(vault, it["page"])
+        if now == it["was"] != it["hash"]:
+            try:
+                APPLY[kind](vault, it)
+            except VaultError as e:  # a hub gone meanwhile: the rest of the batch goes on
+                ledger.put(pass_, it["page"], "failed", why=e, at=time.time())
+                return now, True
+            now = page_hash(vault, it["page"])
+            if now != it["hash"]:
+                log.warning("a night %s write left an unexpected page", kind)
+        return now, False
+
+
 def settle(
     vault,
     ledger: Ledger,
     pass_: str,
     ev: dict,
+    *,
     state: str = "done",
     ext: str | None = None,
     only=None,
@@ -282,18 +306,10 @@ def settle(
     for it in ev["payload"]["items"]:
         if only is not None and it["page"] not in only:
             continue
-        with vault.lock():  # one page write at a time
-            now = page_hash(vault, it["page"])
-            if now == it["was"] != it["hash"]:
-                try:
-                    APPLY[kind](vault, it)
-                except VaultError as e:  # a hub gone meanwhile: the rest of the batch goes on
-                    ledger.put(pass_, it["page"], "failed", why=e, at=time.time())
-                    out["failed"] += 1
-                    continue
-                now = page_hash(vault, it["page"])
-                if now != it["hash"]:
-                    log.warning("a night %s write left an unexpected page", kind)
+        now, failed = _apply_item(vault, ledger, pass_, kind, it)
+        if failed:
+            out["failed"] += 1
+            continue
         ok = now == it["hash"]
         ledger.put(
             pass_, it["page"], state if ok else "owner", hash=it["hash"], ext=ext, at=time.time()
@@ -352,36 +368,56 @@ def _logged(vault, kind: str) -> tuple[dict, dict]:
     return was, left
 
 
-def _write(vault, pass_, kind, make, pairs, ext, ledger, now, by=None) -> Counter:
+class _Writer:
+    """One `_write` call: the batches of items it logs and settles, and the events a redo finds."""
+
+    def __init__(self, vault, ledger: Ledger, pass_: str, kind: str, *, ext, now, by):
+        self.vault, self.ledger, self.pass_, self.kind = vault, ledger, pass_, kind
+        self.ext, self.now, self.by = ext, now, by
+        self.was, self.left = _logged(vault, kind)
+
+    def batch(self, make, pairs: list) -> Counter:
+        """Settle the redo of the logged items, then log and settle the new ones."""
+        items, redo = self._plan(make, pairs)
+        out: Counter = Counter()
+        for ev, pages in redo.values():  # logged before a crash: only steps 2 and 3
+            out += settle(self.vault, self.ledger, self.pass_, ev, ext=self.ext, only=pages)
+        if items:
+            ev = log_items(
+                self.vault,
+                self.pass_,
+                self.kind,
+                items,
+                extra={"ext": self.ext} if self.ext else None,
+                now=self.now,
+                **(self.by or {}),
+            )
+            out += settle(self.vault, self.ledger, self.pass_, ev, ext=self.ext)
+        return out
+
+    def _plan(self, make, pairs: list) -> tuple[list[dict], dict]:
+        """(the new items, {event id: (event, pages)} to redo), the pages read as they are now."""
+        items, redo = [], {}
+        with self.vault.lock():  # reads only
+            for page, x in pairs:
+                h = page_hash(self.vault, page)
+                # logged and not written yet; or written, with nothing new to do (its
+                # ledger row may be missing): steps 2 and 3 of that event's item
+                if (ev := self.was.get((page, h))) is None and (it := make(page, x)):
+                    items.append(it)
+                elif ev is not None or (ev := self.left.get((page, h))) is not None:
+                    redo.setdefault(ev["id"], (ev, set()))[1].add(page)
+        return items, redo
+
+
+def _write(vault, pass_, kind, make, pairs, *, ext, ledger, now, by=None) -> Counter:
     own = ledger is None
     ledger = ledger or Ledger(vault)
+    writer = _Writer(vault, ledger, pass_, kind, ext=ext, now=now, by=by)
     out: Counter = Counter()
-    was, left = _logged(vault, kind)
     try:
         for i in range(0, len(pairs), BATCH):
-            items, redo = [], {}
-            with vault.lock():  # reads only: the items as the pages are now
-                for page, x in pairs[i : i + BATCH]:
-                    h = page_hash(vault, page)
-                    # logged and not written yet; or written, with nothing new to do (its
-                    # ledger row may be missing): steps 2 and 3 of that event's item
-                    if (ev := was.get((page, h))) is None and (it := make(page, x)):
-                        items.append(it)
-                    elif ev is not None or (ev := left.get((page, h))) is not None:
-                        redo.setdefault(ev["id"], (ev, set()))[1].add(page)
-            for ev, pages in redo.values():  # logged before a crash: only steps 2 and 3
-                out += settle(vault, ledger, pass_, ev, ext=ext, only=pages)
-            if items:
-                ev = log_items(
-                    vault,
-                    pass_,
-                    kind,
-                    items,
-                    extra={"ext": ext} if ext else None,
-                    now=now,
-                    **(by or {}),
-                )
-                out += settle(vault, ledger, pass_, ev, ext=ext)
+            out += writer.batch(make, pairs[i : i + BATCH])
     finally:
         if own:
             ledger.close()
@@ -408,10 +444,10 @@ def file(
         "filed",
         lambda p, h: filed_item(vault, p, h, how),
         list(placements),
-        ext,
-        ledger,
-        now,
-        by,
+        ext=ext,
+        ledger=ledger,
+        now=now,
+        by=by,
     )
 
 
@@ -425,14 +461,14 @@ def link(
         "linked",
         lambda p, ids: linked_item(vault, p, ids),
         list(links),
-        ext,
-        ledger,
-        now,
+        ext=ext,
+        ledger=ledger,
+        now=now,
     )
 
 
 def propose(vault, pass_: str, proposal: dict, now=None) -> dict:
-    """A `proposed` event (no vault write): `proposal` holds D8 §3.2's fields, its `pid` the
+    """A `proposed` event (no vault write): `proposal` holds the card's fields, its `pid` the
     item key, so the same proposal is logged once."""
     pid = proposal.get("pid")
     if not isinstance(pid, str) or not pid:

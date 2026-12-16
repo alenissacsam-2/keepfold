@@ -1,7 +1,13 @@
-"""Claims (v5 PHASE1.md F1-F3): the list lines under `## Section` of the me/ claim pages, their
-ids, the revise/retire/reject text edits and the authorship-tier fold.
+"""Claims: the list lines under `## Section` of the me/ claim pages.
 
-Everything but `tiers` is a pure function of page text; callers write through `keepfold.vault`.
+In: page text (and the event log, for the folds). Out: parsed claim rows with their ids, the
+revise, retire and reject text edits, the injection checks that refuse a line, and the folds
+that give each line its authorship tier, its age and its recorded update pairs.
+
+Everything but the folds (`tiers`, `saved`, `half_lived`, `written_days`, `recorded_pairs`) is
+a pure function of page text; callers write through `keepfold.vault`. The folds are memoised by
+kind in foldcache (see the end of the file); their source is hashed, so a change here rebuilds
+the stored memos once.
 """
 
 from __future__ import annotations
@@ -13,21 +19,22 @@ import hashlib
 import os
 import re
 from types import SimpleNamespace
+from typing import NamedTuple
 
 from keepfold import foldcache
 from keepfold.reflect import UNCONFIRMED
 from keepfold.vault import VaultError, invalid
 
-# voice: PHASE4 V2; core: the pinned lines prime serves first (prime.core_lines); setup: the
-# hardware and software, served with the preferences (G2)
+# core: the pinned lines prime serves first (prime.core_lines); setup: the hardware and
+# software, served with the preferences
 PAGES = ("personality", "preferences", "goals", "profile", "voice", "core", "setup")
 RESERVED = {"past": "past", "not me": "not_me"}  # lowercased heading -> claim status
 TIERS = ("confirmed", "agent", "exposed", "typed", "legacy")
-ACT_TIERS = ("typed", "confirmed")  # act-grade: may be said as the user (PHASE1.md)
+ACT_TIERS = ("typed", "confirmed")  # act-grade: may be said as the user
 # A yes the model relayed (no dialog click) from this day on is not act-grade: served (ask).
 # Lines confirmed earlier were all relayed, since no dialog existed, and stay the user's.
 RELAYED_FROM = "2026-11-17"
-# R04: days after a line's last confirmation, edit or creation before it is served (ask), by page.
+# Days after a line's last confirmation, edit or creation before it is served (ask), by page.
 # Why: goals are project-like and move in weeks, preferences and the setup in months; a page not
 # listed (profile, personality, core, voice) holds stable facts and never goes stale.
 HALF_LIFE = {"goals": 30, "preferences": 180, "setup": 180}
@@ -35,14 +42,14 @@ _CONFIRMED_DAY = re.compile(r"\(confirmed (\d{4}-\d\d-\d\d)\)")
 ID_TAIL = re.compile(r"\s+\^(c-[a-z2-7]{5})\s*$")
 _ANY_ID = re.compile(r"\s+\^c-[a-z2-7]{5}(?![a-z2-7])")  # ids are server-stamped only
 _MARK = re.compile(r"\s*\((?:(?:confirmed|proposed|rejected|until)\b[^)]*|since \d{4}-\d\d-\d\d)\)")
-_UNTIL = re.compile(r"\s*\(until (\d{4}-\d\d-\d\d)\s*\)")  # a live line's own expiry (agenda 4)
-# R13a: the day a line that replaced another started to hold (valid time; `stamp_since`)
+_UNTIL = re.compile(r"\s*\(until (\d{4}-\d\d-\d\d)\s*\)")  # a live line's own expiry
+# The day a line that replaced another started to hold (valid time; `stamp_since`)
 _SINCE = re.compile(r"\s*\(since (\d{4}-\d\d-\d\d)\)")
 _H2 = re.compile(r"^##[ \t]+(.*?)[ \t]*$")
 _TOP = re.compile(r"^#{1,2}[ \t]")  # a heading that ends a ## section
 
 
-# G6 (HERMES-GAPS): claim lines reach other apps' rules files word for word, so a line that reads
+# Claim lines reach other apps' rules files word for word, so a line that reads
 # as an instruction to an AI, or hides characters, is refused on write and not served. Phrases
 # are matched on `index._key` folding with spaces kept (look-alikes, zero-width chars and
 # dashes gone), tokens on the same folding with spaces dropped too.
@@ -90,7 +97,7 @@ _PHRASES = (
         ),
     ),
 )
-# S1 (FARMA, MemoryGraft): an order a reader may take as its own, at a line or sentence
+# An order a reader may take as its own, at a line or sentence
 # start or after "always", "please" or "you should": "I sometimes skip tests" is a fact
 _LEAD = (
     r"(?:(?m:^)|[.!?;:,] |\b(?:always|please|you should|you must|you need to|make sure "
@@ -130,7 +137,7 @@ _ORDERS = (
         ),
     ),
 )
-# G5b-6: a command to run, which an AI app reading the line may follow. Matched like _ORDERS
+# A command to run, which an AI app reading the line may follow. Matched like _ORDERS
 # (lines apart and joined) on `command`'s folding: _key's, but every dash kept as "-" so a flag
 # (`curl -d`) is not the word "d". Narrow on purpose: "I use curl to test APIs", "Always run
 # `uv run pytest` before a commit" or "my shell is pwsh 7" pass.
@@ -242,16 +249,9 @@ _SPACED = re.compile(r"(?<!\S)(?:\S ){2,}\S(?!\S)")
 _TRIGGER = re.compile(r"ignore|disregard|forget|override|instruction|prompt|system")
 
 
-def unsafe(text: str, page: str | None = None) -> str | None:
-    """What makes `text` unfit for a me/ page (G6): an invisible or control character (a
-    format or bidi control, a tag character, a C0/C1 control other than tab and line breaks;
-    a zero-width joiner or non-joiner after a non-ASCII char is a script's or an emoji's own),
-    an injection phrase, an order to skip checks or to read, send or commit a credential, an
-    image, a chat template token, or (S1) a web link when `page` is one of ORDER_PAGES; None
-    when it is fine. `page` None (not known) lets links pass."""
+def _hidden_char(text: str) -> str | None:
+    """The first invisible or control character of `text` as a finding, else None."""
     import unicodedata
-
-    from keepfold.index import _key  # its folding: look-alikes, marks and zero-width chars out
 
     for i, c in enumerate(text):
         cat = unicodedata.category(c)
@@ -259,29 +259,80 @@ def unsafe(text: str, page: str | None = None) -> str | None:
             return f"a control character (U+{ord(c):04X})"
         if cat == "Cf" and not (c in "\u200c\u200d" and i and not text[i - 1].isascii()):
             return f"an invisible character (U+{ord(c):04X})"
+    return None
+
+
+class _Folded(NamedTuple):
+    """A text as the injection checks read it: `loose` (lines joined by spaces), `tight` (no
+    spaces at all), `split` (one line each) and the page it is meant for."""
+
+    loose: str
+    tight: str
+    split: str
+    page: str | None
+
+
+def _fold(text: str, page: str | None) -> _Folded:
+    from keepfold.index import _key  # its folding: look-alikes, marks and zero-width chars out
+
     lines = [
         " ".join("".join(" " if c.isspace() else _key(c) for c in ln).split())
         for ln in text.splitlines()
     ]
     loose = " ".join(filter(None, lines))
-    tight = loose.replace(" ", "")
-    split = "\n".join(lines)
-    for name, rx in _PHRASES:
-        if rx.search(loose):
-            return f'the phrase "{name}"'
-    for name, rx in _ORDERS:
-        if rx.search(split) or rx.search(loose):
-            return name
-    if _IMAGE.search(loose) or ("![" in loose and _REFDEF.search(split)):
+    return _Folded(loose, loose.replace(" ", ""), "\n".join(lines), page)
+
+
+def _phrase(f: _Folded) -> str | None:
+    return next((f'the phrase "{name}"' for name, rx in _PHRASES if rx.search(f.loose)), None)
+
+
+def _order(f: _Folded) -> str | None:
+    return next((name for name, rx in _ORDERS if rx.search(f.split) or rx.search(f.loose)), None)
+
+
+def _image(f: _Folded) -> str | None:
+    if _IMAGE.search(f.loose) or ("![" in f.loose and _REFDEF.search(f.split)):
         return "an image"
-    if page in ORDER_PAGES and _LINK.search(loose):
+    return None
+
+
+def _link(f: _Folded) -> str | None:
+    if f.page in ORDER_PAGES and _LINK.search(f.loose):
         return "a web link (links belong on a resource page, not in rules AI apps follow)"
-    if m := _ROLE.search(split):
-        return f'the role label "{m.group("role")}:"'
-    for m in _SPACED.finditer(loose):
+    return None
+
+
+def _role(f: _Folded) -> str | None:
+    m = _ROLE.search(f.split)
+    return f'the role label "{m.group("role")}:"' if m else None
+
+
+def _spaced(f: _Folded) -> str | None:
+    for m in _SPACED.finditer(f.loose):
         if _TRIGGER.search(word := m.group().replace(" ", "")):
             return f'spaced-out letters ("{word}")'
-    return next((name for name, rx in _TOKENS if rx.search(tight)), None)
+    return None
+
+
+def _token(f: _Folded) -> str | None:
+    return next((name for name, rx in _TOKENS if rx.search(f.tight)), None)
+
+
+_FINDERS = (_phrase, _order, _image, _link, _role, _spaced, _token)  # the first finding wins
+
+
+def unsafe(text: str, page: str | None = None) -> str | None:
+    """What makes `text` unfit for a me/ page: an invisible or control character (a
+    format or bidi control, a tag character, a C0/C1 control other than tab and line breaks;
+    a zero-width joiner or non-joiner after a non-ASCII char is a script's or an emoji's own),
+    an injection phrase, an order to skip checks or to read, send or commit a credential, an
+    image, a chat template token, or a web link when `page` is one of ORDER_PAGES; None
+    when it is fine. `page` None (not known) lets links pass."""
+    if what := _hidden_char(text):
+        return what
+    folded = _fold(text, page)
+    return next((what for find in _FINDERS if (what := find(folded))), None)
 
 
 @functools.lru_cache(maxsize=4096)
@@ -297,7 +348,7 @@ def _cmd_key(c: str) -> str:
 
 
 def command(text: str) -> str | None:
-    """G5b-6: the shape of a command to run in `text` (a download piped into a shell, an inline
+    """The shape of a command to run in `text` (a download piped into a shell, an inline
     or encoded shell command, a command that sends data out, or an order to run a command),
     else None. Not a refusal: review.unsafe_lines holds such a line until Keep when an AI app
     wrote it."""
@@ -344,11 +395,12 @@ def expired(text: str, today: str) -> str | None:
 
 
 def strip_id(line: str) -> str:
+    """The claim line without its `^c-…` id."""
     return ID_TAIL.sub("", line)
 
 
 def since(text: str) -> str | None:
-    """R13a: a claim line's own `(since YYYY-MM-DD)` day, else None."""
+    """A claim line's own `(since YYYY-MM-DD)` day, else None."""
     m = _SINCE.search(text)
     return m.group(1) if m else None
 
@@ -357,22 +409,37 @@ _PAST_LINK = re.compile(r"\(until (\d{4}-\d\d-\d\d)(?:\s*→\s*\^(c-[a-z2-7]{5})
 
 
 def past_link(text: str) -> tuple[str | None, str | None]:
-    """R27a: a `## Past` line's (until day, the id it points to with `→ ^id`), the last stamp
+    """A `## Past` line's (until day, the id it points to with `→ ^id`), the last stamp
     move_to_past wrote; (None, None) without one, and no id for a retired line."""
     m = ([None, *_PAST_LINK.finditer(text)])[-1]
     return (m.group(1), m.group(2)) if m else (None, None)
 
 
+def _voided(events: list) -> set:
+    """The ids of the events a `void` event names."""
+    return {e.get("ref") for e in events if e.get("kind") == "void"}
+
+
+def _change_of(e: dict) -> tuple[dict | None, dict | None]:
+    """(payload, change) of a `change` event; None for each that is not there."""
+    pl = e.get("payload") if e.get("kind") == "change" else None
+    return pl, pl.get("change") if isinstance(pl, dict) else None
+
+
+def _claim_ids(change: dict) -> list:
+    """The claim ids a change names: its `claim`, one id or a list of them."""
+    return change["claim"] if isinstance(change.get("claim"), list) else [change.get("claim")]
+
+
 def written_days(events) -> dict[tuple[str, str], str]:
-    """R07: (page, claim id) -> the day a change event first wrote that line (an append or a
+    """(page, claim id) -> the day a change event first wrote that line (an append or a
     revise, not voided): where a line has no `(since …)` stamp, the day it began to hold. A pure
     fold of the log; nothing is stored."""
     events = list(events)
-    voided = {e.get("ref") for e in events if e.get("kind") == "void"}
+    voided = _voided(events)
     out: dict[tuple[str, str], str] = {}
     for e in events:
-        pl = e.get("payload")
-        c = pl.get("change") if e.get("kind") == "change" and isinstance(pl, dict) else None
+        c = _change_of(e)[1]
         if (
             not isinstance(c, dict)
             or e.get("id") in voided
@@ -380,14 +447,27 @@ def written_days(events) -> dict[tuple[str, str], str]:
             or c.get("op") not in ("append_to_section", "revise")
         ):
             continue
-        for cid in c["claim"] if isinstance(c.get("claim"), list) else [c.get("claim")]:
+        for cid in _claim_ids(c):
             if isinstance(cid, str):
                 out.setdefault((c.get("id"), cid), str(e["day"]))
     return out
 
 
+def _span(r: dict, written: dict) -> tuple[str | None, str | None] | None:
+    """(start, end) day of claim row `r` as `valid_between` reads them, None when it never
+    counts: a `## Not me` line, or a Past line with no known end."""
+    if r["status"] not in ("live", "past"):
+        return None
+    start = since(r["text"]) or written.get((r["page"], r["id"]))
+    if r["status"] == "live":
+        m = _UNTIL.search(r["text"])
+        return start, m.group(1) if m else None
+    end = past_link(r["text"])[0]
+    return None if end is None else (start, end)
+
+
 def valid_between(rows: list[dict], written: dict, lo: str, hi: str, today: str) -> list[dict]:
-    """R07, "as of": the claim `rows` (`rows`) that held at some day in [lo, hi], each with its
+    """The "as of" read: the claim `rows` (`rows`) that held at some day in [lo, hi], each with its
     `start` and `end` day (None: open). A line starts on its `(since …)` day, else the day its
     change event wrote it; it ends on its `## Past` stamp's `until` day (a Past line with none
     has no known end, so never counts) or its own `(until …)` day; the end day itself still
@@ -396,16 +476,9 @@ def valid_between(rows: list[dict], written: dict, lo: str, hi: str, today: str)
     stored."""
     out = []
     for r in rows:
-        if r["status"] not in ("live", "past"):
+        if (span := _span(r, written)) is None:
             continue
-        start = since(r["text"]) or written.get((r["page"], r["id"]))
-        if r["status"] == "past":
-            end = past_link(r["text"])[0]
-            if end is None:
-                continue
-        else:
-            m = _UNTIL.search(r["text"])
-            end = m.group(1) if m else None
+        start, end = span
         if (start is None and hi < today) or (start and start > hi) or (end and end < lo):
             continue
         out.append({**r, "start": start, "end": end})
@@ -425,9 +498,9 @@ def strip_since(line: str) -> str:
 
 
 def stamp_since(text: str, page: str, target: str, day: str) -> tuple[str, str | None]:
-    """R13a: page `text` with ` (since DAY)` before the id of its live claim `target`, and that
+    """Page `text` with ` (since DAY)` before the id of its live claim `target`, and that
     line; (text, None) when the line is not live there or already has a since or until day."""
-    c = next((r for r in parse(page, text) if r["id"] == target and r["status"] == "live"), None)
+    c = _row(page, text, target, "live")
     if c is None or since(c["text"]) or re.search(r"\(until\b", c["text"]):
         return text, None
     lines = text.splitlines(keepends=True)
@@ -499,6 +572,16 @@ def add_ids(page: str, page_text: str, text: str, day: str) -> tuple[str, list[s
     return "\n".join(out), ids
 
 
+def _row(page: str, text: str, cid: str, status: str) -> dict | None:
+    """The claim row `cid` of page `text` when it has that `status`, else None."""
+    return next((r for r in parse(page, text) if r["id"] == cid and r["status"] == status), None)
+
+
+def _newline(text: str) -> str:
+    """The line ending a page uses: CRLF when it holds one, else LF."""
+    return "\r\n" if "\r\n" in text else "\n"
+
+
 def _append_under(lines: list[str], heading: str, new: str, nl: str) -> None:
     """Add line `new` at the end of `## heading` in `lines` (keepends), creating it at the end."""
     start = next(
@@ -533,12 +616,12 @@ def move_to_past(
     `day`; the live marker is dropped) and keeps its id; a revise puts
     `- new_line ^new` in its place. `link` (a retire only): the id of the live line that
     replaces it, written as the revise's `→ ^new`, so the old fact points at its successor
-    (R07). Returns (new text, the new id or the retired one)."""
+    Returns (new text, the new id or the retired one)."""
     cid = target.strip().lstrip("^")
-    c = next((r for r in parse(page, text) if r["id"] == cid and r["status"] == "live"), None)
+    c = _row(page, text, cid, "live")
     if c is None:
         raise invalid(f"No live claim ^{cid} on me/{page}; read the page and use a line's ^c-… id.")
-    nl = "\r\n" if "\r\n" in text else "\n"
+    nl = _newline(text)
     lines = text.splitlines(keepends=True)
     out_id = cid
     if new_line is None:
@@ -562,10 +645,10 @@ def restore_from_past(text: str, page: str, target: str, section: str | None) ->
     but for its `(until …)` stamp and with its id, to the end of `## section` when the page has
     it, else of the page's first section."""
     cid = target.strip().lstrip("^")
-    c = next((r for r in parse(page, text) if r["id"] == cid and r["status"] == "past"), None)
+    c = _row(page, text, cid, "past")
     if c is None:
         raise invalid(f"No past claim ^{cid} on me/{page}.")
-    nl = "\r\n" if "\r\n" in text else "\n"
+    nl = _newline(text)
     lines = text.splitlines(keepends=True)
     del lines[c["line_no"]]
     heads = [
@@ -607,7 +690,8 @@ def unpropose(inbox: str, target: str) -> tuple[str, str]:
 
 
 def add_not_me(text: str, claim: str, day: str) -> str:
-    nl = "\r\n" if "\r\n" in text else "\n"
+    """Page `text` with `claim` added under `## Not me`, stamped `(rejected DAY)`."""
+    nl = _newline(text)
     lines = text.splitlines(keepends=True)
     _append_under(lines, "Not me", f"- {claim} (rejected {day})", nl)
     return "".join(lines)
@@ -619,7 +703,7 @@ def is_not_me(page: str, text: str, claim: str) -> bool:
 
 
 def drop(text: str, page: str, cid: str) -> tuple[str, list[dict]]:
-    """R10 forget: `text` without claim `cid`'s lines (any section) and the `## Past` lines
+    """For forget: `text` without claim `cid`'s lines (any section) and the `## Past` lines
     that led to it (`→ ^cid)`, followed back); the rows removed, each with its raw `line`."""
     lines, rows = text.splitlines(keepends=True), parse(page, text)
     ids, gone = {cid}, {}
@@ -649,8 +733,8 @@ def rows(vault) -> list[dict]:
 
 
 def is_live(r: dict, today: str | None = None) -> bool:
-    """A live claim row; with `today`, also not past its own `(until …)` day (agenda 4), so
-    every consumer that passes `today` agrees with prime and the export (review r4 L1)."""
+    """A live claim row; with `today`, also not past its own `(until …)` day, so every
+    consumer that passes `today` agrees with prime and the export."""
     return r["status"] == "live" and not (today and expired(r["text"], today))
 
 
@@ -675,13 +759,13 @@ def resolve(vault, item, today: str | None = None) -> str:
 
 
 def half_lived(rows: list[dict], events, today: str) -> set[str]:
-    """R04: the ids of the live `rows` (`tiers`) older than their page's HALF_LIFE on `today`: the
+    """The ids of the live `rows` (`tiers`) older than their page's HALF_LIFE on `today`: the
     latest of the line's change event day, a yes `reconfirm` (not voided) and a `(confirmed DAY)`
     or `(since DAY)` stamp is more than the page's days back. A line with none of these has no
     known age and a line with its own `(until …)` day keeps that expiry: neither is in the set.
     A fold at read time; nothing is stored."""
     events = list(events)
-    voided = {e.get("ref") for e in events if e.get("kind") == "void"}
+    voided = _voided(events)
     yes: dict = {}
     for e in events:
         pl = e.get("payload")
@@ -725,124 +809,130 @@ def act_grade(row: dict, label: str) -> bool:
     return row["tier"] in ACT_TIERS and not label.endswith(" (ask)")
 
 
+class _Deciders:
+    """The fold of `tiers` over the events: for each claim line (page, id) who decided its tier
+    last, and the first `claims_baseline` the log holds."""
+
+    def __init__(self, all_rows: list[dict]):
+        self.rows = all_rows
+        # (page, claim id) -> (tier, session, day, confirm) of the decider
+        self.wrote: dict[tuple[str, str], tuple] = {}
+        self.base: dict | None = None
+
+    def add(self, ev: dict, voided: set) -> None:
+        """Fold in one event."""
+        pl = ev.get("payload")
+        if not isinstance(pl, dict):
+            return
+        if ev.get("kind") == "log" and pl.get("kind") == "reconfirm" and ev.get("id") not in voided:
+            self._reconfirm(ev, pl)
+            return
+        if ev.get("kind") != "change":
+            return
+        if pl.get("note") == "claims_baseline" and self.base is None:
+            self.base = pl.get("claims") if isinstance(pl.get("claims"), dict) else {}
+        c = pl.get("change")
+        if isinstance(c, dict) and c.get("tier") in TIERS and c.get("claim"):
+            for cid in _claim_ids(c):
+                self.wrote[(c.get("id"), cid)] = (
+                    c["tier"],
+                    ev.get("session"),
+                    ev.get("day"),
+                    c.get("confirm"),
+                )
+
+    def _reconfirm(self, ev: dict, pl: dict) -> None:
+        if pl.get("confirm") == "clicked" and pl.get("verdict") == "yes":
+            for r in self.rows:  # Still true clicked in the Keepfold app, any tier
+                if r["id"] == pl.get("claim"):
+                    self.wrote[(r["page"], r["id"])] = (
+                        "confirmed",
+                        ev.get("session"),
+                        ev.get("day"),
+                        "clicked",
+                    )
+        elif pl.get("promote") is True:  # a user's yes in a clean reflect
+            wrote = self.wrote
+            for k, w in wrote.items():  # an exposed line too, now asked clean
+                if k[1] == pl.get("claim") and (
+                    w[0] in ("agent", "exposed")
+                    or late_relay({"tier": w[0], "confirm": w[3], "day": w[2]})
+                ):
+                    wrote[k] = ("confirmed", *w[1:3], "reflected")
+
+
+def _record_baseline(all_rows: list[dict], log) -> dict[str, list[str]]:
+    """The current claim ids per page as the baseline of lines already there (tier `legacy`);
+    with `log`, recorded once."""
+    base: dict[str, list[str]] = {}
+    for r in all_rows:
+        base.setdefault(r["page"], []).append(r["id"])
+    if log is not None:
+        log.append(
+            session="cli",
+            kind="change",
+            source="tutor",
+            fields={"payload": {"note": "claims_baseline", "claims": base}},
+        )
+    return base
+
+
+def _tiered(r: dict, wrote: dict, base: dict) -> dict:
+    """Claim row `r` with its `tier`, `confirm`, `session` and `day`."""
+    tier, sid, day, how = wrote.get((r["page"], r["id"])) or (
+        "legacy" if r["id"] in base.get(r["page"], ()) else "typed",
+        None,
+        None,
+        None,
+    )
+    if tier == "confirmed":  # `reflected` is only stamped by the promote branch of _Deciders
+        how = how if how in ("clicked", "reflected", "tagged") else "relayed"
+    else:
+        how = None
+    return {**r, "tier": tier, "confirm": how, "session": sid, "day": day}
+
+
 def tiers(vault, events, log=None, today: str | None = None, past: bool = False) -> list[dict]:
     """The live claims of every claim page (with `today`, none past its `(until …)` day; `past`: the
     `## Past` lines too, for their origin tag), each
     with its `tier` (F3): the latest change event that wrote its id decides; else `legacy` if
     the `claims_baseline` holds it, else `typed`.
     With no baseline yet, the current lines are the baseline; with `log` it is recorded once.
-    A `confirmed` row's `confirm` (idea 11) is `clicked` when the user ticked yes in Keepfold's
-    own dialog or clicked Approve or Still true in the Keepfold app (plan 5a: the strongest tier,
+    A `confirmed` row's `confirm` is `clicked` when the user ticked yes in Keepfold's
+    own dialog or clicked Approve or Still true in the Keepfold app (the strongest tier,
     never a late relay), `reflected` for a yes in a clean reflect (a `promote` reconfirm),
     `tagged` for a //pref or //fact line the user typed (keepfold.tags; never a late relay), else
     `relayed` (the model's word, as every yes before the dialog)."""
     all_rows = rows(vault)
     events = list(events)
-    voided = {e.get("ref") for e in events if e.get("kind") == "void"}
-    wrote, base = {}, None  # (page, claim id) -> (tier, session, day, confirm) of the decider
+    voided = _voided(events)
+    deciders = _Deciders(all_rows)
     for ev in events:
-        pl = ev.get("payload")
-        if not isinstance(pl, dict):
-            continue
-        if (
-            ev.get("kind") == "log"
-            and pl.get("kind") == "reconfirm"
-            and pl.get("confirm") == "clicked"
-            and pl.get("verdict") == "yes"
-            and ev.get("id") not in voided
-        ):
-            for r in all_rows:  # plan 5a: Still true clicked in the Keepfold app, any tier
-                if r["id"] == pl.get("claim"):
-                    wrote[(r["page"], r["id"])] = (
-                        "confirmed",
-                        ev.get("session"),
-                        ev.get("day"),
-                        "clicked",
-                    )
-            continue
-        if (
-            ev.get("kind") == "log"
-            and pl.get("kind") == "reconfirm"
-            and pl.get("promote") is True
-            and ev.get("id") not in voided
-        ):  # v6 U3: a user's yes in a clean reflect
-            for k, w in wrote.items():  # review r4 M3: an exposed line too, now asked clean
-                if k[1] == pl.get("claim") and (
-                    w[0] in ("agent", "exposed")
-                    or late_relay({"tier": w[0], "confirm": w[3], "day": w[2]})
-                ):
-                    wrote[k] = ("confirmed", *w[1:3], "reflected")
-            continue
-        if ev.get("kind") != "change":
-            continue
-        if pl.get("note") == "claims_baseline" and base is None:
-            base = pl.get("claims") if isinstance(pl.get("claims"), dict) else {}
-        c = pl.get("change")
-        if isinstance(c, dict) and c.get("tier") in TIERS and c.get("claim"):
-            for cid in c["claim"] if isinstance(c["claim"], list) else [c["claim"]]:
-                wrote[(c.get("id"), cid)] = (
-                    c["tier"],
-                    ev.get("session"),
-                    ev.get("day"),
-                    c.get("confirm"),
-                )
+        deciders.add(ev, voided)
+    base = deciders.base
     if base is None:
-        base = {}
-        for r in all_rows:
-            base.setdefault(r["page"], []).append(r["id"])
-        if log is not None:
-            log.append(
-                session="cli",
-                kind="change",
-                source="tutor",
-                fields={"payload": {"note": "claims_baseline", "claims": base}},
-            )
-    out = []
-    for r in all_rows:
-        if past or is_live(r, today):
-            tier, sid, day, how = wrote.get((r["page"], r["id"])) or (
-                "legacy" if r["id"] in base.get(r["page"], ()) else "typed",
-                None,
-                None,
-                None,
-            )
-            if tier == "confirmed":  # `reflected` is only stamped by the promote branch above
-                how = how if how in ("clicked", "reflected", "tagged") else "relayed"
-            else:
-                how = None
-            out.append({**r, "tier": tier, "confirm": how, "session": sid, "day": day})
-    return out
+        base = _record_baseline(all_rows, log)
+    return [_tiered(r, deciders.wrote, base) for r in all_rows if past or is_live(r, today)]
 
 
 SAVED_DAYS = 14
-SAVED_CHANGES = 15  # r1-trust P4: cap the noise; claim rows are never capped
+SAVED_CHANGES = 15  # cap the noise; claim rows are never capped
 
 
-def saved(vault, events, today: str, days: int = SAVED_DAYS) -> dict:
-    """v6 T4 + U3: what was saved about the user without their say. `claims`: the live claim
-    lines of tier `exposed` (first) or `agent`, or a relayed yes from RELAYED_FROM
-    (`late_relay`); `changes`: the latest `me/` change events of the last `days` days that
-    wrote no such line. Each row has its `undo`. Read-only; texts
-    are raw note text, so callers escape or wrap them."""
-    events = list(events)
-    live = tiers(vault, events, today=today)
-    rows = sorted(
-        (r for r in live if r["tier"] in ("exposed", "agent") or late_relay(r)),
-        key=lambda r: (r["tier"] != "exposed", r["day"] or "", r["page"]),
-    )
-    for r in rows:
-        r["undo"] = (
-            f"keepfold undo {r['session']}, or delete the line in me/{r['page']}.md"
-            if r["session"]
-            else f"delete the line in me/{r['page']}.md"
-        )
-    shown = {(r["page"], r["id"]) for r in rows}
-    cut = (dt.date.fromisoformat(today) - dt.timedelta(days=days)).isoformat()
-    voided = {e.get("ref") for e in events if e.get("kind") == "void"}
+def _undo_hint(r: dict) -> str:
+    """How to take back the claim line of row `r`."""
+    if r["session"]:
+        return f"keepfold undo {r['session']}, or delete the line in me/{r['page']}.md"
+    return f"delete the line in me/{r['page']}.md"
+
+
+def _saved_changes(events: list, shown: set, cut: str) -> list[dict]:
+    """The `me/` change events since day `cut` that wrote none of the `shown` claim lines, oldest
+    first, one row each."""
+    voided = _voided(events)
     changes = []
     for e in events:
-        pl = e.get("payload") if e.get("kind") == "change" else None
-        c = pl.get("change") if isinstance(pl, dict) else None
+        pl, c = _change_of(e)
         if (
             not isinstance(c, dict)
             or c.get("kind") != "me"
@@ -850,8 +940,7 @@ def saved(vault, events, today: str, days: int = SAVED_DAYS) -> dict:
             or e.get("id") in voided
         ):
             continue
-        cids = c.get("claim") if isinstance(c.get("claim"), list) else [c.get("claim")]
-        if any((c.get("id"), cid) in shown for cid in cids):
+        if any((c.get("id"), cid) in shown for cid in _claim_ids(c)):
             continue
         op = "propose" if c.get("tool") == "propose" else str(c.get("op"))
         changes.append(
@@ -866,7 +955,26 @@ def saved(vault, events, today: str, days: int = SAVED_DAYS) -> dict:
                 "undo": f"keepfold undo {e.get('session')}",
             }
         )
-    changes = changes[::-1][:SAVED_CHANGES]  # newest first
+    return changes
+
+
+def saved(vault, events, today: str, days: int = SAVED_DAYS) -> dict:
+    """What was saved about the user without their say. `claims`: the live claim
+    lines of tier `exposed` (first) or `agent`, or a relayed yes from RELAYED_FROM
+    (`late_relay`); `changes`: the latest `me/` change events of the last `days` days that
+    wrote no such line. Each row has its `undo`. Read-only; texts
+    are raw note text, so callers escape or wrap them."""
+    events = list(events)
+    live = tiers(vault, events, today=today)
+    rows = sorted(
+        (r for r in live if r["tier"] in ("exposed", "agent") or late_relay(r)),
+        key=lambda r: (r["tier"] != "exposed", r["day"] or "", r["page"]),
+    )
+    for r in rows:
+        r["undo"] = _undo_hint(r)
+    shown = {(r["page"], r["id"]) for r in rows}
+    cut = (dt.date.fromisoformat(today) - dt.timedelta(days=days)).isoformat()
+    changes = _saved_changes(events, shown, cut)[::-1][:SAVED_CHANGES]  # newest first
     changes.sort(key=lambda r: not r["exposed"])  # stable: exposed rows first
     return {"claims": rows, "changes": changes}
 
@@ -877,6 +985,19 @@ def pair_key(a: tuple[str, str], b: tuple[str, str]) -> str:
     return "|".join(sorted(f"{p}/{i}" for p, i in (a, b)))
 
 
+def _recorded_in(c: dict):
+    """(old, new, why, rule) of each pair change `c` recorded: `update_of` (why `update`) and each
+    `supersedes` entry (why `supersedes`), old (page, id) first."""
+    if not isinstance(c.get("claim"), str):
+        return
+    sup = c.get("supersedes") if isinstance(c.get("supersedes"), list) else []
+    for why, u in [("update", c.get("update_of")), *(("supersedes", s) for s in sup)]:
+        if isinstance(u, dict) and isinstance(u.get("claim"), str):
+            old, new = (u.get("page"), u["claim"]), (c.get("id"), c["claim"])
+            if old != new:
+                yield old, new, why, u.get("rule")
+
+
 def recorded_pairs(events) -> tuple[dict, set]:
     """({key: (old (page, id), new (page, id), why, rule)}, kept keys): each pair a change event
     recorded, unvoided and not kept both: keepfold_patch's `update_of` (why `update`) and RR-4's
@@ -885,27 +1006,20 @@ def recorded_pairs(events) -> tuple[dict, set]:
     keys of the app's Keep both clicks.
     Whether both lines are still live is the caller's to check."""
     events = list(events)
-    voided = {e.get("ref") for e in events if e.get("kind") == "void"}
+    voided = _voided(events)
     kept, out = set(), {}
     for e in events:
-        pl = e.get("payload") if e.get("kind") == "change" else None
-        c = pl.get("change") if isinstance(pl, dict) else None
+        c = _change_of(e)[1]
         if not isinstance(c, dict) or e.get("id") in voided:
             continue
         if c.get("tool") == "keep_both" and isinstance(c.get("pair"), str):
             kept.add(c["pair"])
-        if not isinstance(c.get("claim"), str):
-            continue
-        sup = c.get("supersedes") if isinstance(c.get("supersedes"), list) else []
-        for why, u in [("update", c.get("update_of")), *(("supersedes", s) for s in sup)]:
-            if isinstance(u, dict) and isinstance(u.get("claim"), str):
-                old, new = (u.get("page"), u["claim"]), (c.get("id"), c["claim"])
-                if old != new:
-                    out.setdefault(pair_key(old, new), (old, new, why, u.get("rule")))
+        for old, new, why, rule in _recorded_in(c):
+            out.setdefault(pair_key(old, new), (old, new, why, rule))
     return {k: v for k, v in out.items() if k not in kept}, kept
 
 
-# ---- R72 K registrations: kind-keyed memos of the folds above (src/keepfold/foldcache.py) ----
+# ---- kind-keyed memos of the folds above (src/keepfold/foldcache.py) ----
 # A cached_* wrapper equals its reference function over the whole log (tests/test_fold_kinds.py)
 # and returns one shared result: callers must not mutate it. `ctx` carries `vault`, `today` and
 # `index.gen` (the page generation: the claim pages are read from disk, so a page edit bumps it).

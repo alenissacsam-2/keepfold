@@ -1,6 +1,7 @@
-"""D8 §3.1 (cut by D-27): the night ledger, `<vault>/.keepfold/night.sqlite`. Per (pass, item)
-what the night passes did; a `runs` log of each pass run (ints-only counts, the newest RUNS_MAX
-kept); `meta` for a few stamps. Built, not wired: only tests, backup and forget touch it.
+"""The night ledger, `<vault>/.keepfold/night.sqlite`: per (pass, item) what the night passes
+did; a `runs` log of each pass run (ints-only counts, the newest RUNS_MAX kept); `meta` for a
+few stamps. The night passes read and write it through `Ledger`; backup copies the file and
+forget deletes rows from it.
 
 It opens like `chat_import.State`: WAL with synchronous=NORMAL (a lost commit only redoes an
 item, and its keyed event makes that a no-op), `quarantine.check` at the first open in a
@@ -32,7 +33,7 @@ STATES = ("todo", "done", "skip", "failed", "quarantined", "owner")
 RUNS_MAX = 5_000
 IMPORT = "import"  # the pass a chat_saved event marks done (the chat's transcript key)
 KIND_PASS = {"filed": "file", "linked": "extract"}  # a hand or undo entry outside a night: key
-TIER_R = -1  # D8 §5.3's tier R (the safety net) as an `items.tier`: below tier 0
+TIER_R = -1  # the safety net's rules-only tier as an `items.tier`: below tier 0
 LEGACY_TO = "night_facts"  # the producer meta.legacy_rr10's counts carry over to
 COLS = {
     "meta": ["k", "v"],
@@ -113,6 +114,8 @@ def _counts(v) -> str:
 
 
 class Ledger:
+    """The night ledger of one vault (module docstring); `close` it when done."""
+
     def __init__(self, vault: Vault):
         p = vault.root / PATH
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -143,11 +146,13 @@ class Ledger:
             raise
 
     def close(self) -> None:
+        """Close the database."""
         self.db.close()
 
     # ---- meta ---------------------------------------------------------------------------------
 
     def meta(self, k: str):
+        """The stamp `k` (a number, a token or counts), None when unset."""
         row = self.db.execute("SELECT v FROM meta WHERE k = ?", (k,)).fetchone()
         return json.loads(row[0]) if row else None
 
@@ -183,6 +188,7 @@ class Ledger:
         retry_at=None,
         at=None,
     ) -> None:
+        """Set the row of (`pass_`, `item`); every field is checked against its shape."""
         if state not in STATES:
             raise ValueError(f"state must be one of {', '.join(STATES)}")
         row = (
@@ -202,11 +208,13 @@ class Ledger:
             self.db.execute("INSERT OR REPLACE INTO items VALUES (?,?,?,?,?,?,?,?,?,?,?)", row)
 
     def get(self, pass_: str, item: str) -> dict | None:
+        """The row of (`pass_`, `item`), None when there is none."""
         cur = self.db.execute("SELECT * FROM items WHERE pass = ? AND item = ?", (pass_, key(item)))
         row = cur.fetchone()
         return dict(zip(COLS["items"], row, strict=True)) if row else None
 
     def items(self, pass_: str, state: str | None = None) -> list[dict]:
+        """The rows of `pass_` (those in `state`, when given), by item."""
         rows = self.db.execute(
             "SELECT * FROM items WHERE pass = ? AND (? IS NULL OR state = ?) ORDER BY item",
             (pass_, state, state),
@@ -266,7 +274,7 @@ class Ledger:
     # ---- seed ---------------------------------------------------------------------------------
 
     def seed(self, vault: Vault, pass_: str = "extract") -> int:
-        """D8 §11 (cut by D30's N7): once (meta `seeded`), `pass_` rows from the safety net's
+        """Once (meta `seeded`), `pass_` rows from the safety net's
         and the fact harvest's JSON stores, which are only read, never rewritten. A page either
         read (`what: done`) gets a `done` row with its sig and body hash: tier TIER_R from the
         safety net alone, tier 0 from the fact harvest (tier 2 when its model read it too), ext
@@ -275,29 +283,8 @@ class Ledger:
         (LEGACY_TO) start from (`legacy`). Rows added."""
         if self.meta("seeded") is not None:
             return 0
-        from keepfold import fact_harvest, safety_net  # heavy imports: once a ledger
-
-        rows: dict[str, tuple] = {}
-        for state, tier in (
-            (safety_net.STATE, lambda r: TIER_R),
-            (fact_harvest.STATE, lambda r: 2 if r.get("l2") else 0),
-        ):
-            for page, r in safety_net._load(vault, state).items():
-                if not (ID_RE.fullmatch(page) and isinstance(r, dict) and r.get("what") == "done"):
-                    continue
-                sig, h = r.get("sig"), r.get("hash")
-                sig = f"{sig[0]}:{sig[1]}" if isinstance(sig, list) and len(sig) == 2 else None
-                rows[page] = (
-                    _token("pass", pass_, False),
-                    page,
-                    sig if sig and SIG.fullmatch(sig) else None,
-                    h if isinstance(h, str) and HASH.fullmatch(h) else None,
-                    tier(r),
-                    "legacy",
-                    "done",
-                )
-        old = fact_harvest.ledger(vault)
-        self.set_meta("legacy_rr10", {k: int(old[k]) for k in ("accept", "reject")})
+        rows = _legacy_rows(vault, pass_)
+        self.set_meta("legacy_rr10", _legacy_counts(vault))
         with self.db:
             n = self.db.executemany(
                 "INSERT OR IGNORE INTO items (pass, item, sig, hash, tier, "
@@ -314,39 +301,9 @@ class Ledger:
         evs = list(EventLog(vault).iter_events())
         voided = {e.get("ref") for e in evs if e.get("kind") == "void"}
         rows: dict[tuple[str, str], list] = {}
-
-        def mark(pass_, item, owner, e, h=None):
-            try:
-                at = parse_ts(e["ts"]).timestamp()
-            except KeyError, TypeError, ValueError:
-                at = None
-            k = (pass_, key(item))
-            old = rows.get(k)
-            state = "owner" if owner or (old and old[1] == "owner") else "done"
-            rows[k] = [h if isinstance(h, str) and HASH.fullmatch(h) else None, state, at]
-
         for e in evs:
-            p, ek = e.get("payload"), e.get("key")
-            if e.get("kind") != "log" or not isinstance(p, dict):
-                continue
-            gone = e.get("id") in voided
-            if p.get("kind") == "chat_saved":
-                src, cid = p.get("source"), p.get("chat_id")
-                if isinstance(src, str) and isinstance(cid, str):
-                    mark(IMPORT, f"{src}:{cid}", gone, e, p.get("hash"))
-                continue
-            night = isinstance(ek, str) and ek.startswith("night:")
-            pass_ = ek.split(":")[1] if night else KIND_PASS.get(p.get("kind"))
-            if not isinstance(pass_, str) or not TOKEN.fullmatch(pass_):
-                continue
-            for it in p.get("items") or ():
-                if not isinstance(it, dict) or not isinstance(it.get("page"), str):
-                    continue
-                hand = it.get("how") in ("hand", "undo") or it.get("op") == "undo"
-                if gone or hand:
-                    mark(pass_, it["page"], True, e)
-                elif night and e.get("source") == "night":  # only Keepfold's night marks done
-                    mark(pass_, it["page"], False, e)
+            for pass_, item, owner, h in _marks(e, e.get("id") in voided):
+                _put_mark(rows, pass_, item, owner, e, h=h)
         with self.db:
             self.db.executemany(
                 "INSERT OR REPLACE INTO items (pass, item, hash, state, at) VALUES (?,?,?,?,?)",
@@ -369,3 +326,83 @@ def legacy(src) -> dict:
         finally:
             led.close()
     return {LEGACY_TO: v} if isinstance(v, dict) else {}
+
+
+def _legacy_row(pass_: str, page: str, r: dict, tier) -> tuple:
+    """The `done` row (pass, item, sig, hash, tier, ext, state) seeded from legacy record `r`."""
+    sig, h = r.get("sig"), r.get("hash")
+    sig = f"{sig[0]}:{sig[1]}" if isinstance(sig, list) and len(sig) == 2 else None
+    return (
+        _token("pass", pass_, False),
+        page,
+        sig if sig and SIG.fullmatch(sig) else None,
+        h if isinstance(h, str) and HASH.fullmatch(h) else None,
+        tier(r),
+        "legacy",
+        "done",
+    )
+
+
+def _legacy_rows(vault: Vault, pass_: str) -> dict[str, tuple]:
+    """The seed rows by page: the fact harvest's store second, so its tier wins over the net's."""
+    from keepfold import fact_harvest, safety_net  # heavy imports: once a ledger
+
+    rows: dict[str, tuple] = {}
+    for state, tier in (
+        (safety_net.STATE, lambda r: TIER_R),
+        (fact_harvest.STATE, lambda r: 2 if r.get("l2") else 0),
+    ):
+        for page, r in safety_net._load(vault, state).items():
+            if ID_RE.fullmatch(page) and isinstance(r, dict) and r.get("what") == "done":
+                rows[page] = _legacy_row(pass_, page, r, tier)
+    return rows
+
+
+def _legacy_counts(vault: Vault) -> dict[str, int]:
+    """The fact harvest's RR-10 accept and reject counts, for `meta.legacy_rr10`."""
+    from keepfold import fact_harvest
+
+    old = fact_harvest.ledger(vault)
+    return {k: int(old[k]) for k in ("accept", "reject")}
+
+
+def _put_mark(rows: dict, pass_: str, item: str, owner: bool, e: dict, *, h) -> None:
+    """Record one row for `_rebuild`: `owner` is sticky, the day is the event's own."""
+    try:
+        at = parse_ts(e["ts"]).timestamp()
+    except KeyError, TypeError, ValueError:
+        at = None
+    k = (pass_, key(item))
+    old = rows.get(k)
+    state = "owner" if owner or (old and old[1] == "owner") else "done"
+    rows[k] = [h if isinstance(h, str) and HASH.fullmatch(h) else None, state, at]
+
+
+def _marks(e: dict, gone: bool):
+    """(pass, item, owner, hash) of each ledger row event `e` implies; `gone`: it is voided."""
+    p = e.get("payload")
+    if e.get("kind") != "log" or not isinstance(p, dict):
+        return
+    if p.get("kind") == "chat_saved":
+        src, cid = p.get("source"), p.get("chat_id")
+        if isinstance(src, str) and isinstance(cid, str):
+            yield IMPORT, f"{src}:{cid}", gone, p.get("hash")
+        return
+    ek = e.get("key")
+    night = isinstance(ek, str) and ek.startswith("night:")
+    pass_ = ek.split(":")[1] if night else KIND_PASS.get(p.get("kind"))
+    if isinstance(pass_, str) and TOKEN.fullmatch(pass_):
+        yield from _item_marks(e, p.get("items"), pass_, night, gone=gone)
+
+
+def _item_marks(e: dict, items, pass_: str, night: bool, *, gone: bool):
+    """The marks of the `filed` or `linked` items of event `e`: `owner` for a voided event or a
+    hand or undo entry, `done` for Keepfold's own night event."""
+    for it in items or ():
+        if not isinstance(it, dict) or not isinstance(it.get("page"), str):
+            continue
+        hand = it.get("how") in ("hand", "undo") or it.get("op") == "undo"
+        if gone or hand:
+            yield pass_, it["page"], True, None
+        elif night and e.get("source") == "night":  # only Keepfold's night marks done
+            yield pass_, it["page"], False, None

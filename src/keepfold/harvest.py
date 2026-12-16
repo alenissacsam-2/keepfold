@@ -1,4 +1,4 @@
-"""Harvest the imported chat pages into the wiki (docs/design/v6/arena/harvest-verdict.md).
+"""Harvest the imported chat pages into the wiki.
 
 No LLM here: an attended agent session asks `keepfold_chats(action="harvest")` for a bundle,
 writes notes, decisions, hub lines and about-me proposals itself, then logs `harvested`.
@@ -26,7 +26,7 @@ from keepfold.render import plain
 from keepfold.semantic import is_chat
 from keepfold.vault import ID_RE, VaultError, is_private
 
-DUPE_COS = 0.97  # REVIEW-1005 §1.5: same-day re-logs, not cross-app copies
+DUPE_COS = 0.97  # same-day re-logs, not cross-app copies
 CONCEPT_COS = 0.68  # above the everyday hubs' p90 (0.64) to their nearest concept head
 CONCEPTS_MAX = 5
 QUIET_WEIGHT = 0.4  # replaces the chat weight (semantic.fusion().chat, 0.8) for a harvested chat
@@ -37,6 +37,41 @@ KNOW = "What I explored"  # the user's questions show interest, not knowledge
 OLD_KNOW = "What I know"  # hand- or LLM-written on older hubs: read, never written or renamed
 KEEP_DAYS = 7
 ME = "**Me:**"
+
+
+class _Turns:
+    """The `**Me:**` turns of a chat page, read one line at a time."""
+
+    def __init__(self, mine: bool, them: str):
+        self.mine, self.them = mine, them  # `them`: the page app's own speaker line
+        self.out: list[str] = []
+        self.cur: list[str] | None = None  # the open turn's lines
+
+    def _close(self) -> None:
+        self.out.append("\n".join(self.cur).strip())
+        self.cur = None
+
+    def feed(self, ln: str) -> bool:
+        """Read one line; False when a turn's end cannot be found (a `**Me:**` that has no reply
+        before the next one)."""
+        if self.mine and self.cur is not None and ln.startswith(("### ", ME)):
+            self._close()
+        if ln.startswith(ME):
+            if self.cur is not None:
+                return False
+            self.cur = [ln[len(ME) :]]
+        elif ln.startswith(self.them):
+            if self.cur is not None:
+                self._close()
+        elif self.cur is not None:
+            self.cur.append(ln)
+        return True
+
+    def result(self) -> list[str] | None:
+        """The turns, None when one is still open or there is none."""
+        if self.mine and self.cur is not None:
+            self._close()
+        return None if self.cur is not None or not self.out else self.out
 
 
 def user_turns(body: str) -> list[str] | None:
@@ -50,25 +85,11 @@ def user_turns(body: str) -> list[str] | None:
     if not app:
         return None
     mine = MINE in (topics.TL_RE.search(body) or [""])[0]
-    them, out, cur = f"**{app}:**", [], None
+    turns = _Turns(mine, f"**{app}:**")
     for ln in body.splitlines():
-        if mine and cur is not None and ln.startswith(("### ", ME)):
-            out.append("\n".join(cur).strip())
-            cur = None
-        if ln.startswith(ME):
-            if cur is not None:
-                return None
-            cur = [ln[len(ME) :]]
-        elif ln.startswith(them):
-            if cur is not None:
-                out.append("\n".join(cur).strip())
-            cur = None
-        elif cur is not None:
-            cur.append(ln)
-    if mine and cur is not None:
-        out.append("\n".join(cur).strip())
-        cur = None
-    return None if cur is not None or not out else out
+        if not turns.feed(ln):
+            return None
+    return turns.result()
 
 
 def fold(events) -> tuple[set[str], set[str], dict[str, str]]:
@@ -86,7 +107,7 @@ def fold(events) -> tuple[set[str], set[str], dict[str, str]]:
     return done, skipped, dupes
 
 
-# R72: kind-keyed memos. `fold` reads `harvested` log events and the voids that name them; a
+# Kind-keyed memos. `fold` reads `harvested` log events and the voids that name them; a
 # touch or chat turn leaves the key alone. `quiet` is `fold`'s weights, so it has the same key.
 FOLD_SPEC = foldcache.Spec(
     "harvest.fold", ("keepfold.harvest",), frozenset({"log:harvested", "void"}), "none", False
@@ -115,7 +136,7 @@ def cached_quiet(view, ctx=None) -> dict[str, float]:
     return dict(foldcache.get(view, QUIET_SPEC, ctx))
 
 
-_QUIET: list = [None]  # D12 B3: (log view signature, quiet's weights) of the last view folded
+_QUIET: list = [None]  # (log view signature, quiet's weights) of the last view folded
 
 
 def quiet(events) -> dict[str, float]:
@@ -162,14 +183,8 @@ def private_hub(vault, id: str, notes) -> bool:
     return is_private(n) and isinstance(tags, list) and "topic" in tags
 
 
-def queue(index, t, stack, done, skipped, within: str | None = None) -> list[dict]:
-    """Units to harvest, best first: [{unit, chats (newest first), newest, score, concepts
-    [(id, cos)]}]. A hub's score is its centroid's best concept cosine (then its newest chat);
-    unfiled chats come last as `month:YYYY-MM` units, newest month first. Done chats, chats
-    under a skipped hub, chats whose `Topics:` line names a private hub and, with `within`
-    (a hub), chats outside its subtree are left out."""
-    hubs, cids, sims = _hub_sims(index, t, topics.heads(stack))
-    row = {h: k for k, h in enumerate(hubs)}
+def _units(index, t, done: set, skipped: set, within: str | None) -> dict[str, list]:
+    """The chats still to harvest as (day, id) per unit: their first hub, else `month:YYYY-MM`."""
     units: dict[str, list[tuple[str, str]]] = defaultdict(list)
     private: dict[str, bool] = {}  # a hub id named on a Topics: line -> private on disk
     for i, n in index.iter_notes(("resource",)):  # a chat is a resource page
@@ -187,24 +202,40 @@ def queue(index, t, stack, done, skipped, within: str | None = None) -> list[dic
             continue
         day = topics.page_date(i, n["fields"], n["body"])
         units[home or f"month:{day[:7]}"].append((day, i))
-    out = []
-    for u, rows in units.items():
-        rows.sort(reverse=True)
-        s = sims[row[u]] if u in row else np.zeros(0)
-        top = [
-            (cids[j], float(s[j]))
-            for j in np.argsort(-s, kind="stable")[:CONCEPTS_MAX]
-            if s[j] >= CONCEPT_COS
-        ]
-        out.append(
-            {
-                "unit": u,
-                "chats": [i for _, i in rows],
-                "newest": rows[0][0],
-                "score": float(s.max()) if len(s) else 0.0,
-                "concepts": top,
-            }
-        )
+    return units
+
+
+def _unit_row(unit: str, rows: list, sims, cids: list[str]) -> dict:
+    """The queue entry of one unit: its chats newest first, and the concepts its centroid is
+    near (`sims`: the hub's cosine to each concept, empty for a month)."""
+    rows.sort(reverse=True)
+    top = [
+        (cids[j], float(sims[j]))
+        for j in np.argsort(-sims, kind="stable")[:CONCEPTS_MAX]
+        if sims[j] >= CONCEPT_COS
+    ]
+    return {
+        "unit": unit,
+        "chats": [i for _, i in rows],
+        "newest": rows[0][0],
+        "score": float(sims.max()) if len(sims) else 0.0,
+        "concepts": top,
+    }
+
+
+def queue(index, t, stack, done, skipped, *, within: str | None = None) -> list[dict]:
+    """Units to harvest, best first: [{unit, chats (newest first), newest, score, concepts
+    [(id, cos)]}]. A hub's score is its centroid's best concept cosine (then its newest chat);
+    unfiled chats come last as `month:YYYY-MM` units, newest month first. Done chats, chats
+    under a skipped hub, chats whose `Topics:` line names a private hub and, with `within`
+    (a hub), chats outside its subtree are left out."""
+    hubs, cids, sims = _hub_sims(index, t, topics.heads(stack))
+    row = {h: k for k, h in enumerate(hubs)}
+    units = _units(index, t, done, skipped, within)
+    out = [
+        _unit_row(u, rows, sims[row[u]] if u in row else np.zeros(0), cids)
+        for u, rows in units.items()
+    ]
     month = [x for x in out if x["unit"].startswith("month:")]
     return sorted(
         (x for x in out if x not in month),
@@ -286,6 +317,69 @@ def _know(index, h: str) -> str:
     return _wrap(f"know:{h}", text[-KNOW_CHARS:]) if text else ""
 
 
+def _unit_blocks(index, u: dict, folded: dict[str, str], *, start: int, hub: str | None) -> list:
+    """(text block, row) of each chat of unit `u` that is not a folded copy, numbered from
+    `start` + 1 and tagged with its `hub` (None for a month)."""
+    blocks = []
+    for i in u["chats"]:
+        if i not in folded:
+            copies = sorted(c for c, k in folded.items() if k == i)
+            b, r = _block(index, i, start + len(blocks) + 1, copies)
+            blocks.append((b, {**r, "hub": hub}))
+    return blocks
+
+
+def _hub_row(index, t, u: dict) -> dict:
+    """A bundle's entry for the hub of unit `u`: title, path, what the user explored, concepts."""
+    h = u["unit"]
+    return {
+        "id": h,
+        "title": plain(t.title[h], 80),
+        "path": plain(_path(t, h), 200),
+        "know": _know(index, h),
+        "concepts": [
+            {
+                "id": c,
+                "title": plain(index._notes[c]["title"], 80),
+                "state": GLYPHS[index._state(c)],
+            }
+            for c, _ in u["concepts"]
+        ],
+    }
+
+
+class _Pack:
+    """The units a bundle takes so far: their text blocks, chat rows and hub entries."""
+
+    def __init__(self) -> None:
+        self.hubs: list[dict] = []
+        self.rows: list[dict] = []
+        self.text: list[str] = []
+        self.size = self.count = 0  # characters and chat ids taken
+
+    def add(self, index, t, hv, u: dict) -> bool:
+        """Take unit `u` whole when it fits; False when the bundle is full. A first unit too big
+        alone is cut by date (`_page`) and the rest waits."""
+        h = u["unit"]
+        month = h.startswith("month:")
+        head = f"## Unfiled chats, {h[6:] or 'undated'}" if month else f"## {h}: {_path(t, h)}"
+        folded = dupes(index, hv, u["chats"])
+        blocks = _unit_blocks(index, u, folded, start=len(self.rows), hub=None if month else h)
+        need = len(head) + 1 + sum(len(b) + 1 for b, _ in blocks)
+        ids = sum(1 + len(r["dupes"]) for _, r in blocks)
+        if self.size + need > chats.PART_CHARS or self.count + ids > CHATS_MAX:
+            if self.rows:
+                return False
+            blocks = _page(blocks, chats.PART_CHARS - len(head) - 1)
+        self.text += [head, *(b for b, _ in blocks)]
+        self.rows += [r for _, r in blocks]
+        self.size += need
+        self.count += ids
+        if not month:
+            self.hubs.append(_hub_row(index, t, u))
+        return len(blocks) >= len(u["chats"]) - len(folded)  # a paged unit fills the bundle
+
+
 def bundle(
     index, t, stack, done, skipped, within: str | None = None, stamp: str = ""
 ) -> dict | None:
@@ -295,58 +389,21 @@ def bundle(
     chats [{id, hub, date, source, turns, dupes, title_only?}], text (wrapped), progress}.
     `bundle` hashes `stamp` (the serve time) with the ids, so a key never outlives a void."""
     hv = topics.heads(stack)
-    units = queue(index, t, stack, done, skipped, within)
+    units = queue(index, t, stack, done, skipped, within=within)
     if not units:
         return None
-    hubs, rows, text, size, count = [], [], [], 0, 0
+    pack = _Pack()
     for u in units:
-        h = u["unit"]
-        month = h.startswith("month:")
-        head = f"## Unfiled chats, {h[6:] or 'undated'}" if month else f"## {h}: {_path(t, h)}"
-        folded = dupes(index, hv, u["chats"])
-        blocks = []
-        for i in u["chats"]:
-            if i not in folded:
-                copies = sorted(c for c, k in folded.items() if k == i)
-                b, r = _block(index, i, len(rows) + len(blocks) + 1, copies)
-                blocks.append((b, {**r, "hub": None if month else h}))
-        need = len(head) + 1 + sum(len(b) + 1 for b, _ in blocks)
-        ids = sum(1 + len(r["dupes"]) for _, r in blocks)
-        if size + need > chats.PART_CHARS or count + ids > CHATS_MAX:
-            if rows:
-                break
-            blocks = _page(blocks, chats.PART_CHARS - len(head) - 1)
-        text += [head, *(b for b, _ in blocks)]
-        rows += [r for _, r in blocks]
-        size += need
-        count += ids
-        if not month:
-            hubs.append(
-                {
-                    "id": h,
-                    "title": plain(t.title[h], 80),
-                    "path": plain(_path(t, h), 200),
-                    "know": _know(index, h),
-                    "concepts": [
-                        {
-                            "id": c,
-                            "title": plain(index._notes[c]["title"], 80),
-                            "state": GLYPHS[index._state(c)],
-                        }
-                        for c, _ in u["concepts"]
-                    ],
-                }
-            )
-        if len(blocks) < len(u["chats"]) - len(folded):
-            break  # a paged unit fills the bundle
-    ids = [i for r in rows for i in (r["id"], *r["dupes"])]
+        if not pack.add(index, t, hv, u):
+            break
+    ids = [i for r in pack.rows for i in (r["id"], *r["dupes"])]
     left = sum(len(u["chats"]) for u in units)
     total = sum(1 for _, n in index.iter_notes(("resource",)) if is_chat(n))
     return {
         "bundle": hashlib.sha256(f"{stamp}|{' '.join(ids)}".encode()).hexdigest()[:16],
-        "hubs": hubs,
-        "chats": rows,
-        "text": _wrap("harvest", "\n".join(text)),
+        "hubs": pack.hubs,
+        "chats": pack.rows,
+        "text": _wrap("harvest", "\n".join(pack.text)),
         "progress": {"chats": total, "harvested": len(done & set(index._notes)), "left": left},
     }
 
@@ -368,6 +425,65 @@ def _page(blocks: list, cap: int) -> list:
         out.append((b, r))
         size, ids = size + len(b) + 1, ids + n
     return out
+
+
+def _placement(index, t, stack, *, skipped: set, done: set, bridged: set) -> dict:
+    """The placement numbers: the chats in a hub that has a concept at CONCEPT_COS."""
+    units = [u for u in queue(index, t, stack, set(), skipped) if u["concepts"]]
+    place = {i for u in units for i in u["chats"]}
+    return {
+        "hubs": len(units),
+        "chats": len(place),
+        "harvested": len(place & done),
+        "coverage": round(len(place & done) / len(place), 3) if place else 0.0,
+        "bridged": len(bridged & {u["unit"] for u in units}),
+    }
+
+
+def _yes_rate(vault) -> dict:
+    """Live me/ lines that cite a [[chat-…]] against `## Not me` ones."""
+    cited = [r for r in claims.rows(vault) if "[[chat-" in r["text"]]
+    yes, no = (sum(r["status"] == s for r in cited) for s in ("live", "not_me"))
+    return {"yes": yes, "no": no, "rate": round(yes / (yes + no), 3) if yes + no else None}
+
+
+def _keep_share(index, evs: list, today: str) -> dict:
+    """The share of pages that harvested events at least KEEP_DAYS old name and that still exist."""
+    cut = (dt.date.fromisoformat(today) - dt.timedelta(days=KEEP_DAYS)).isoformat()
+    old = [p for e in evs if str(e.get("day", "")) <= cut for p in e["payload"].get("pages") or ()]
+    kept = sum(p in index._notes for p in old)
+    return {"pages": len(old), "kept": kept, "share": round(kept / len(old), 3) if old else None}
+
+
+def _empty_and_runs(index, evs: list) -> tuple[dict, list]:
+    """(chats and empty ones per app with the empty rate, one entry per harvesting session)."""
+    apps: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+    runs: dict[str, dict] = {}
+    for e in evs:
+        p, sid = e["payload"], str(e.get("session"))
+        for c in p.get("chats") or ():
+            n = index._notes.get(c)
+            a = apps[topics.page_source(n["body"]) if n else "?"]
+            a[0] += 1
+            a[1] += p.get("outcome") == "empty"
+        r = runs.setdefault(
+            sid,
+            {
+                "session": sid,
+                "day": e.get("day"),
+                "bundles": 0,
+                "chats": 0,
+                "pages": [],
+                "undo": f"keepfold undo {sid}",
+            },
+        )
+        r["bundles"] += 1
+        r["chats"] += len(p.get("chats") or ())
+        r["pages"] += [x for x in p.get("pages") or () if x not in r["pages"]]
+    empty = {
+        a: {"chats": c, "empty": k, "rate": round(k / c, 3)} for a, (c, k) in sorted(apps.items())
+    }
+    return empty, list(runs.values())
 
 
 def status(index, t, stack, events, today: str, since: str | None = None) -> dict:
@@ -399,55 +515,8 @@ def status(index, t, stack, events, today: str, since: str | None = None) -> dic
         "waiting": len(unconfirmed(index.vault, today)[0]),
     }
     if stack is not None:
-        units = [u for u in queue(index, t, stack, set(), skipped) if u["concepts"]]
-        place = {i for u in units for i in u["chats"]}
-        out["placement"] = {
-            "hubs": len(units),
-            "chats": len(place),
-            "harvested": len(place & done),
-            "coverage": round(len(place & done) / len(place), 3) if place else 0.0,
-            "bridged": len(bridged & {u["unit"] for u in units}),
-        }
-    cited = [r for r in claims.rows(index.vault) if "[[chat-" in r["text"]]
-    yes, no = (sum(r["status"] == s for r in cited) for s in ("live", "not_me"))
-    out["yes_rate"] = {
-        "yes": yes,
-        "no": no,
-        "rate": round(yes / (yes + no), 3) if yes + no else None,
-    }
-    cut = (dt.date.fromisoformat(today) - dt.timedelta(days=KEEP_DAYS)).isoformat()
-    old = [p for e in evs if str(e.get("day", "")) <= cut for p in e["payload"].get("pages") or ()]
-    kept = sum(p in index._notes for p in old)
-    out["keep"] = {
-        "pages": len(old),
-        "kept": kept,
-        "share": round(kept / len(old), 3) if old else None,
-    }
-    apps: dict[str, list[int]] = defaultdict(lambda: [0, 0])
-    runs: dict[str, dict] = {}
-    for e in evs:
-        p, sid = e["payload"], str(e.get("session"))
-        for c in p.get("chats") or ():
-            n = index._notes.get(c)
-            a = apps[topics.page_source(n["body"]) if n else "?"]
-            a[0] += 1
-            a[1] += p.get("outcome") == "empty"
-        r = runs.setdefault(
-            sid,
-            {
-                "session": sid,
-                "day": e.get("day"),
-                "bundles": 0,
-                "chats": 0,
-                "pages": [],
-                "undo": f"keepfold undo {sid}",
-            },
-        )
-        r["bundles"] += 1
-        r["chats"] += len(p.get("chats") or ())
-        r["pages"] += [x for x in p.get("pages") or () if x not in r["pages"]]
-    out["empty"] = {
-        a: {"chats": c, "empty": k, "rate": round(k / c, 3)} for a, (c, k) in sorted(apps.items())
-    }
-    out["runs"] = list(runs.values())
+        out["placement"] = _placement(index, t, stack, skipped=skipped, done=done, bridged=bridged)
+    out["yes_rate"] = _yes_rate(index.vault)
+    out["keep"] = _keep_share(index, evs, today)
+    out["empty"], out["runs"] = _empty_and_runs(index, evs)
     return out
