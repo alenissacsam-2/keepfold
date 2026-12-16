@@ -13,21 +13,15 @@ from typing import Annotated
 
 import typer
 
-from keepfold import doctor as doctor_mod
-from keepfold import (
-    taint,
-    vault_format,
-)
+from keepfold import taint
 from keepfold.cli.common import VaultOpt, open_vault
-from keepfold.cli.root import app
-from keepfold.vault import (
-    Vault,
-    VaultError,
-)
+from keepfold.cli.root import app, examples
 
 
 def _machine_checks() -> list[tuple]:
     """The checks that need no vault: Python, search model, PATH, local model, AI apps."""
+    from keepfold import doctor as doctor_mod
+
     return [
         doctor_mod.check_python(),
         doctor_mod.check_duplicate_servers(),
@@ -47,6 +41,8 @@ def _machine_checks() -> list[tuple]:
 def _add_vault_checks(results: list[tuple], root: Path, deep: bool) -> None:
     """Add the vault's checks to `results` as they run, so a VaultError part-way keeps the
     ones already done."""
+    from keepfold import doctor as doctor_mod
+
     results += doctor_mod.check_business(root)  # first: a team vault denies the rest
     results += doctor_mod.check_backups(root)
     results += [
@@ -76,6 +72,9 @@ def _add_vault_checks(results: list[tuple], root: Path, deep: bool) -> None:
 def doctor_results(vault: Path | None, deep: bool = False) -> list[tuple]:
     """Every doctor check as (status, name, detail, fix); `keepfold doctor` prints them and
     `keepfold.app.diagnostics` reads the failing ones."""
+    from keepfold import doctor as doctor_mod
+    from keepfold.vault import VaultError
+
     results = _machine_checks()
     try:
         _add_vault_checks(results, open_vault(vault, upgrade=False).root, deep)
@@ -98,6 +97,8 @@ def doctor_results(vault: Path | None, deep: bool = False) -> list[tuple]:
 
 def _fix_permissions(vault: Path | None) -> None:
     """`doctor --fix-permissions`: lock the vault folder to its owner; exit 1 when that fails."""
+    from keepfold import doctor as doctor_mod
+
     root = open_vault(vault, upgrade=False).root
     if why := doctor_mod.lock_down(root):
         typer.echo(f"WARN  {why}")
@@ -108,6 +109,7 @@ def _fix_permissions(vault: Path | None) -> None:
 def _print_report(vault: Path | None, no_logs: bool) -> None:
     """`doctor --report`: the details to paste into a bug report, with or without log tails."""
     from keepfold.app import diagnostics
+    from keepfold.vault import VaultError
 
     try:
         root = open_vault(vault, upgrade=False).root
@@ -134,6 +136,8 @@ def _run_red_team() -> None:
 
 def _print_checks(vault: Path | None, deep: bool) -> None:
     """Every check's line, then where Keepfold connects; exit 1 on any FAIL."""
+    from keepfold import doctor as doctor_mod
+
     results = doctor_results(vault, deep)
     for status, name, detail, fix in results:
         typer.echo(f"{status:<4}  {name}: {detail}")
@@ -189,7 +193,9 @@ DoctorDeep = Annotated[
 ]
 
 
-@app.command()
+@app.command(
+    epilog=examples("keepfold doctor", "keepfold doctor --privacy", "keepfold doctor --report")
+)
 def doctor(
     vault: VaultOpt = None,
     *,
@@ -200,12 +206,15 @@ def doctor(
     fix_permissions: DoctorFixPermissions = False,
     deep: DoctorDeep = False,
 ) -> None:
-    """Check Python/FTS5, the search model, PATH, the local model, OneDrive and the vault git,
-    then list where Keepfold connects; exit 1 on any FAIL. --security: the offline red team
-    (keepfold.redteam) instead. --report: the details for a bug report (--no-logs drops the
-    log tails). --fix-permissions:
-    owner-only permissions for the vault folder (D6 fix 4), the only way an existing vault's
-    permissions change."""
+    """Check that Keepfold works here and list where it connects.
+
+    Checks Python and FTS5, the search model, PATH, the local model, OneDrive and the vault's git,
+    then lists where Keepfold connects. Exits 1 on any FAIL. --security runs the offline red team
+    instead. --report prints the details for a bug report (--no-logs drops the log tails).
+    --fix-permissions sets owner-only permissions on the vault folder; it is the only way an
+    existing vault's permissions change."""
+    from keepfold import doctor as doctor_mod
+
     if fix_permissions:
         _fix_permissions(vault)
     elif report:
@@ -230,7 +239,7 @@ MOVED = {
 def _print_migration_plan(vaults: list[Path] | None, as_json: bool) -> None:
     """`migrate --dry-run`: the format steps each vault still needs."""
     from keepfold import migrate as migrate_mod
-    from keepfold import migrations
+    from keepfold import migrations, vault_format
 
     roots = vaults or ([r] if (r := taint._vault_root()) else [])
     rows = [
@@ -258,6 +267,7 @@ def _upgrade_formats(r: dict, say) -> None:
     """Bring each vault that moved cleanly to this version's format; a vault whose upgrade stops
     gets its error recorded, and the next open retries it."""
     from keepfold import migrations
+    from keepfold.vault import Vault
 
     for x in r["vaults"]:
         if x["state"] in ("blocked", "error") or not Path(x["path"]).is_dir():
@@ -320,11 +330,13 @@ def migrate(
         ),
     ] = False,
 ) -> None:
-    """Move what Cortex (0.6.1 and older) left: ~/.cortex to ~/.keepfold, a vault's .cortex/ to
-    .keepfold/ with its ignore lines and note keys, and the AI-app connections; then bring each
-    vault to this Keepfold's format (a backup first; keepfold.migrations), also in a source
-    checkout. Exit 0 done or nothing to do, 2 blocked (an old Cortex still runs), 1 error: the
-    Cortex part's; a format upgrade that stops is reported per vault and retried at next open."""
+    """Move what Cortex (0.6.1 and older) left over to Keepfold.
+
+    Moves ~/.cortex to ~/.keepfold, a vault's .cortex/ to .keepfold/ with its ignore lines and note
+    keys, and the AI-app connections; then brings each vault to this Keepfold's format (a backup
+    first), also in a source checkout. Exit 0: done or nothing to do. Exit 2: blocked (an old Cortex
+    still runs). Exit 1: an error in the Cortex part. A format upgrade that stops is reported per
+    vault and retried at the next open."""
     from keepfold import migrate as migrate_mod
 
     if dry_run:

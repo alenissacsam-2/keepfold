@@ -18,25 +18,19 @@ from typing import Annotated
 
 import typer
 
-from keepfold import (
-    ai_apps,
-    taint,
-)
-from keepfold import doctor as doctor_mod
-from keepfold import session as session_mod
-from keepfold._proc import NO_WINDOW
+from keepfold import taint
 from keepfold.cli.common import cli_command, config_path, open_vault
 from keepfold.cli.health import doctor
 from keepfold.cli.launch import app_cmd
 from keepfold.cli.model import model_download
-from keepfold.cli.root import app
+from keepfold.cli.root import app, examples
 from keepfold.cli.scaffold import init_vault, install_folder, print_init_report
-from keepfold.vault import (
-    Vault,
-    VaultError,
-)
 
-RELEASES = f"https://github.com/{ai_apps.REPO}/releases"
+
+def releases_url() -> str:
+    from keepfold import ai_apps
+
+    return f"https://github.com/{ai_apps.REPO}/releases"
 
 
 FIRST_PROMPTS = ("what do you know about me?", "/keepfold", "remember that I prefer short answers")
@@ -87,6 +81,9 @@ def _make_ask(yes: bool):
 
 def _preflight() -> None:
     """Python must work (else exit 1); a missing git or PATH entry is a warning."""
+    from keepfold import doctor as doctor_mod
+    from keepfold import session as session_mod
+
     status, name, detail, fix = doctor_mod.check_python()
     typer.echo(f"{status:<4}  {name}: {detail}")
     if status == "FAIL":
@@ -107,6 +104,9 @@ def _preflight() -> None:
 def _choose_vault_folder(vault: Path | None, yes: bool) -> Path:
     """The vault folder: --vault, else the default or the typed answer. Raise when it is a file
     or inside the install folder; warn when a sync service holds it."""
+    from keepfold import doctor as doctor_mod
+    from keepfold.vault import VaultError
+
     if vault is None:
         vault = (
             default_vault_folder()
@@ -184,6 +184,8 @@ def _plan_setup(
 
 def _print_plan(plan: _SetupPlan) -> None:
     """`setup --dry-run`: one line per step it would take."""
+    from keepfold import ai_apps
+
     typer.echo(
         f"plan     vault {plan.root} ({'new' if plan.new else 'exists'}): missing folders, "
         f"me/ pages, .gitignore, git repo, pre-push hook; pointer {config_path()}"
@@ -236,6 +238,7 @@ def _create_vault(plan: _SetupPlan) -> None:
     """The sample pages first, so Sam's me/ pages take the place of the empty templates; then
     the vault itself."""
     from keepfold import sample as sample_mod
+    from keepfold.vault import Vault
 
     did, skipped = [], []
     if plan.sample:
@@ -260,6 +263,8 @@ def _download_model_step(plan: _SetupPlan) -> None:
 
 
 def _claude_code_step(plan: _SetupPlan, ask) -> None:
+    from keepfold import doctor as doctor_mod
+
     if plan.no_code:
         typer.echo("skipped  Claude Code plugin")
     elif doctor_mod.plugin_enabled():
@@ -269,11 +274,14 @@ def _claude_code_step(plan: _SetupPlan, ask) -> None:
 
 
 def _verify_and_finish(root: Path, yes: bool) -> None:
-    """Run the doctor, say what to try first and offer to open the app."""
+    """Run the doctor, say what to try first and offer to open the app; exit 1 when a check
+    FAILed, once the rest has been said."""
     typer.echo("\nChecks:")
+    failed = False
     try:
         doctor(vault=root)
     except typer.Exit:
+        failed = True
         typer.echo("Fix the FAIL lines above, then rerun `keepfold setup`.")
     typer.echo("\nTry these in Claude: " + " | ".join(f'"{p}"' for p in FIRST_PROMPTS))
     typer.echo(PRIVACY)
@@ -281,6 +289,8 @@ def _verify_and_finish(root: Path, yes: bool) -> None:
         "Open the Keepfold app for other AI apps, a local model and browsing?", default=True
     ):
         app_cmd(vault=root)
+    if failed:
+        raise typer.Exit(1)
 
 
 SetupVault = Annotated[
@@ -315,7 +325,9 @@ SetupPrintMcpConfig = Annotated[
 ]
 
 
-@app.command()
+@app.command(
+    epilog=examples("keepfold setup", "keepfold setup --dry-run", "keepfold setup --yes --no-model")
+)
 @cli_command
 def setup(
     *,
@@ -328,8 +340,10 @@ def setup(
     dry_run: SetupDryRun = False,
     print_mcp_config: SetupPrintMcpConfig = False,
 ) -> None:
-    """Set up Keepfold step by step (safe to rerun): vault, sample, model, Claude Code, Claude
-    desktop, checks."""
+    """Set up Keepfold step by step; safe to rerun.
+
+    The steps are the vault, the sample, the search model, Claude Code, Claude desktop and the
+    checks."""
     if print_mcp_config:
         print_mcp_config_snippet(
             vault or os.environ.get("KEEPFOLD_VAULT")
@@ -355,6 +369,10 @@ def setup(
 
 
 def _setup_code(ask) -> None:
+    from keepfold import ai_apps
+    from keepfold import session as session_mod
+    from keepfold._proc import NO_WINDOW
+
     src = ai_apps.marketplace()
     if src is None:
         typer.echo(NO_MARKETPLACE)
@@ -390,6 +408,8 @@ def _setup_code(ask) -> None:
 def _desktop_change(p: Path, entry: dict, dry_run: bool = False) -> str:
     """Set mcpServers.keepfold in `p` through the app's writer (timestamped backups); returns
     "created", "updated" or "unchanged". ValueError leaves a file it cannot parse untouched."""
+    from keepfold import ai_apps
+
     existed = p.is_file()
     if ai_apps.edit_json(p, "mcpServers", entry, dry_run=dry_run) == "none":
         return "unchanged"
@@ -397,6 +417,8 @@ def _desktop_change(p: Path, entry: dict, dry_run: bool = False) -> str:
 
 
 def _setup_desktop(configs: list[Path], entry: dict, ask) -> None:
+    from keepfold import ai_apps
+
     if not configs:
         typer.echo(
             "Claude desktop: no config folder found. Open Settings > Developer > Edit "
@@ -425,7 +447,7 @@ def _setup_desktop(configs: list[Path], entry: dict, ask) -> None:
     zip_from = (
         f"{checkout / 'dist'} (build it with `uv run python scripts/build_skills.py` in {checkout})"
         if src == str(checkout)
-        else f"{RELEASES}/latest/download/keepfold-skill.zip"
+        else f"{releases_url()}/latest/download/keepfold-skill.zip"
     )
     typer.echo(
         "Fully quit Claude desktop (tray or menu bar > Quit) and open it again. For "
@@ -450,6 +472,8 @@ def _paste_text(where: str) -> None:
 def disconnect() -> None:
     """Remove Keepfold from every AI app it is connected to, as Connect AI apps does (backups
     beside each file). The Windows uninstaller runs it when asked."""
+    from keepfold import ai_apps
+
     rows = ai_apps.apply_all({t.id: False for t in ai_apps.targets()}, None, typer.echo)
     for r in rows:
         typer.echo(

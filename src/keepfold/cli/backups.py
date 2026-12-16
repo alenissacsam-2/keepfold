@@ -15,11 +15,7 @@ from typing import Annotated
 
 import typer
 
-from keepfold import (
-    atomic,
-    taint,
-)
-from keepfold import backup as backup_mod
+from keepfold import taint
 from keepfold.cli.common import (
     NoPrivate,
     PassStdin,
@@ -29,9 +25,7 @@ from keepfold.cli.common import (
     open_vault,
     open_vault_if_set,
 )
-from keepfold.vault import (
-    VaultError,
-)
+from keepfold.cli.root import examples
 
 backup_app = typer.Typer(
     invoke_without_command=True,
@@ -52,6 +46,8 @@ def backup(
     with_chats: WithChats = False,
     vault: VaultOpt = None,
 ) -> None:
+    from keepfold import backup as backup_mod
+
     v = open_vault(vault)
     dest = backup_mod.backup(v.root, to, private=not no_private, with_chats=with_chats)
     typer.echo(f"{dest} ({dest.stat().st_size:,} bytes)")
@@ -94,11 +90,14 @@ def backup_secret(stdin: bool) -> tuple[str | None, str | None]:
     return (None, line) if line.startswith("AGE-SECRET-KEY-1") else (line, None)
 
 
-@backup_app.command("setup")
+@backup_app.command("setup", epilog=examples("keepfold backup setup", "keepfold backup check"))
 @cli_command
 def backup_setup(passphrase_stdin: PassStdin = False, vault: VaultOpt = None) -> None:
-    """Make your backup recovery key and encrypt every backup from now on, the automatic ones
-    too (no prompt at backup time). Asks for a passphrase twice and prints the recovery key once."""
+    """Make your backup recovery key and encrypt every backup from now on.
+
+    The automatic backups too (no prompt at backup time). Asks for a passphrase twice and prints the
+    recovery key once."""
+    from keepfold import backup as backup_mod
     from keepfold import backupkeys
 
     typer.echo(
@@ -128,6 +127,7 @@ def parse_recovery_key(line: str):
     """The recovery key in `line` (the AGE-SECRET-KEY-1... text `backup setup` showed once), or a
     VaultError that never repeats what was typed."""
     from keepfold.seal import X25519Identity
+    from keepfold.vault import VaultError
 
     line = line.strip()
     try:
@@ -148,6 +148,8 @@ def _read_recovery_key_line(source: str | None) -> str:
     argument: a shell keeps its arguments in its history."""
     import getpass
 
+    from keepfold.vault import VaultError
+
     if source not in (None, "-"):
         raise VaultError(
             "invalid_argument",
@@ -163,6 +165,7 @@ def _read_recovery_key_line(source: str | None) -> str:
 def _prove_key_opens(check: Path, ident) -> None:
     """Raise unless `ident` opens the encrypted backup `check`."""
     from keepfold import seal
+    from keepfold.vault import VaultError
 
     try:
         with open(check, "rb") as f:
@@ -183,6 +186,7 @@ def _store_recovery_key(ident) -> bool:
     """Keep the key in the credential store and its public half in the config; True when this
     computer already had the key."""
     from keepfold import backupkeys, credstore
+    from keepfold.vault import VaultError
 
     secret, pub = ident.secret_string(), str(ident.recipient())
     stored = credstore.get(backupkeys.CRED_NAME)
@@ -202,7 +206,8 @@ def _store_recovery_key(ident) -> bool:
 def _restore_identity_file(check: Path | None, vault: Path | None) -> str:
     """Put back recovery-identity.age from the header of the backup given with --check. When
     there is none to copy it from, the sentence that says what to do instead (else "")."""
-    from keepfold import backupkeys
+    from keepfold import atomic, backupkeys
+    from keepfold import backup as backup_mod
 
     root = open_vault_if_set(vault)
     where = backup_mod.base(root.root if root else None)
@@ -249,8 +254,10 @@ def backup_import_key(
     ] = None,
     vault: VaultOpt = None,
 ) -> None:
-    """On a new computer, store the written recovery key so backups made here are encrypted and
-    this computer opens the old ones. Type the key at the hidden prompt, or pipe it in (`-`)."""
+    """Store your written recovery key on a new computer.
+
+    Backups made here are then encrypted and this computer opens the old ones. Type the key at the
+    hidden prompt, or pipe it in (`-`)."""
     ident = parse_recovery_key(_read_recovery_key_line(source))
     if check is not None:
         _prove_key_opens(check, ident)
@@ -273,7 +280,9 @@ def backup_check(passphrase_stdin: PassStdin = False, vault: VaultOpt = None) ->
     """Prove your passphrase still opens your recovery key (no restore needed)."""
     from datetime import date
 
+    from keepfold import backup as backup_mod
     from keepfold import backupkeys
+    from keepfold.vault import VaultError
 
     pw = backupkeys.prompt_passphrase(confirm=False, stdin=passphrase_stdin)
     root = open_vault_if_set(vault)
@@ -292,6 +301,8 @@ def stdin_secret(passphrase_stdin: bool) -> tuple[str | None, str | None]:
 def run_with_secret(action, secret: tuple[str | None, str | None], *, may_ask: bool):
     """Run `action(passphrase, recovery_key)`. A sealed backup that the given secret does not
     open gets one more try with a secret typed at the prompt, unless `may_ask` is False."""
+    from keepfold.vault import VaultError
+
     try:
         return action(*secret)
     except VaultError as e:
@@ -306,6 +317,9 @@ def run_with_secret(action, secret: tuple[str | None, str | None], *, may_ask: b
 def _verify_newest(root: Path, latest: str | None, passphrase_stdin: bool) -> tuple[Path, dict]:
     """Restore the newest backup (of the kind `latest`) into a temp folder and compare it with
     the vault; exit 2 when there is no backup or it cannot be opened."""
+    from keepfold import backup as backup_mod
+    from keepfold.vault import VaultError
+
     found = backup_mod.zips(backup_mod.folder(root), latest)
     if not found:
         typer.echo(
@@ -329,6 +343,8 @@ def _verify_newest(root: Path, latest: str | None, passphrase_stdin: bool) -> tu
 
 def _print_verify(res: dict) -> bool:
     """Say what the comparison found; True when the backup matches the vault."""
+    from keepfold import backup as backup_mod
+
     day = datetime.fromtimestamp(res["when"]).strftime("%Y-%m-%d %H:%M")
     bad = [f"{k}: {r}" for k in ("missing", "changed") for r in res[k]]
     backup_mod.record_verified(not bad)
@@ -367,9 +383,11 @@ def backup_verify(
     passphrase_stdin: PassStdin = False,
     vault: VaultOpt = None,
 ) -> None:
-    """Restore the newest backup into a temp folder and compare it with the vault: pages, events
-    and a hash of each file. Exit 0 when it matches, 1 when it differs, 2 when there is no backup
-    or it cannot be opened. Edits made after the backup are reported apart, not as failures."""
+    """Restore the newest backup to a temp folder and compare it with the vault.
+
+    Compares pages, events and a hash of each file. Exit 0 when it matches, 1 when it differs, 2
+    when there is no backup or it cannot be opened. Edits made after the backup are reported apart,
+    not as failures."""
     _, res = _verify_newest(open_vault(vault).root, latest, passphrase_stdin)
     if not _print_verify(res):
         raise typer.Exit(1)
@@ -378,11 +396,15 @@ def backup_verify(
 @backup_app.command("rekey")
 @cli_command
 def backup_rekey(passphrase_stdin: PassStdin = False, vault: VaultOpt = None) -> None:
-    """Change the backup passphrase and rewrite the header of every portable backup of this vault
-    to the new one (the data is copied unchanged). For when the old passphrase leaked. Copies of
-    an old backup made earlier, on a stick or in a cloud folder, still open with the old one."""
-    from keepfold import backupkeys
+    """Change the backup passphrase on every portable backup of this vault.
+
+    Rewrites each portable backup's header to the new passphrase (the data is copied unchanged). For
+    when the old passphrase leaked. Copies of an old backup made earlier, on a stick or in a cloud
+    folder, still open with the old one."""
+    from keepfold import atomic, backupkeys
+    from keepfold import backup as backup_mod
     from keepfold.seal import X25519Recipient
+    from keepfold.vault import VaultError
 
     v = open_vault(vault)
     if not taint.config().get("backup", {}).get("recovery"):
@@ -426,11 +448,15 @@ def backup_shred(
     ],
     vault: VaultOpt = None,
 ) -> None:
-    """Make old backups unreadable: shred the keys of shreddable backups (`backup.shreddable:
-    true` in config.yaml) made before a date. The files stay; Keepfold and anyone holding them can
-    no longer open them. Not erasure: a copy of keyring.age made before, or a portable backup,
-    still opens."""
+    """Make old backups unreadable by shredding their keys.
+
+    Shreds the keys of shreddable backups (`backup.shreddable: true` in config.yaml) made before a
+    date. The files stay; Keepfold and anyone holding them can no longer open them. Not erasure: a
+    copy of keyring.age made before, or a portable backup, still opens."""
     from datetime import date
+
+    from keepfold import backup as backup_mod
+    from keepfold.vault import VaultError
 
     try:
         day = date.fromisoformat(before)

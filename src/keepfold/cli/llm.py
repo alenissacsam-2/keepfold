@@ -7,17 +7,12 @@ read-only; only `start` starts a runner. Nothing here downloads a model.
 from __future__ import annotations
 
 import time
-from typing import Annotated
+from typing import Annotated, NamedTuple
 
 import typer
 
-from keepfold import (
-    taint,
-)
-from keepfold.cli.common import cli_command
-from keepfold.vault import (
-    VaultError,
-)
+from keepfold import taint
+from keepfold.cli.common import JsonOpt, cli_command, echo_json
 
 llm_app = typer.Typer(no_args_is_help=True, help="The optional local LLM (loopback only).")
 
@@ -41,34 +36,61 @@ def _print_lmstudio(st: dict) -> None:
     typer.echo(f"LM Studio: server {srv}, loaded: {ids}")
 
 
-def _print_latency(runner, st: dict | None) -> None:
+class _Probe(NamedTuple):
+    loaded: bool | None  # the model is loaded in LM Studio; None when LM Studio is not asked
+    tested: bool  # the runner was pinged (not when a ping would make LM Studio load the model)
+    seconds: float | None  # the one-token ping's time; None when untested or unanswered
+
+
+def _probe(runner, st: dict | None) -> _Probe:
     """Ping the runner once, unless LM Studio would load the model for the ping."""
+    loaded = None
     if st is not None and st["port"]:
-        on = any(runner.model.lower() == str(r.get("identifier", "")).lower() for r in st["loaded"])
-        typer.echo(f"loaded in LM Studio: {'yes' if on else 'no'}")
-        if not on:  # a ping would make LM Studio load it
-            typer.echo("latency: not tested; run `keepfold llm start` to load it")
-            return
-    lat = runner.ping()
-    typer.echo(f"latency (1 token): {lat:.2f} s" if lat is not None else "latency: no answer")
+        loaded = any(
+            runner.model.lower() == str(r.get("identifier", "")).lower() for r in st["loaded"]
+        )
+        if not loaded:  # a ping would make LM Studio load it
+            return _Probe(loaded, False, None)
+    return _Probe(loaded, True, runner.ping())
+
+
+def _print_latency(probe: _Probe) -> None:
+    if probe.loaded is not None:
+        typer.echo(f"loaded in LM Studio: {'yes' if probe.loaded else 'no'}")
+    if not probe.tested:
+        typer.echo("latency: not tested; run `keepfold llm start` to load it")
+    elif probe.seconds is None:
+        typer.echo("latency: no answer")
+    else:
+        typer.echo(f"latency (1 token): {probe.seconds:.2f} s")
 
 
 @llm_app.command("status")
-def llm_status() -> None:
-    """Which local runner (Ollama, llama.cpp or LM Studio on loopback) answers: runner, model,
-    port, whether LM Studio has it loaded, and a one-token latency test. Read-only: it never
-    starts LM Studio's server or loads a model (`keepfold llm start` does). Never downloads."""
+def llm_status(json_out: JsonOpt = False) -> None:
+    """Show which local runner answers: Ollama, llama.cpp or LM Studio.
+
+    Looks on loopback for the runner, the model, the port, whether LM Studio has it loaded, and runs
+    a one-token latency test. Read-only: it never starts LM Studio's server or loads a model
+    (`keepfold llm start` does). Never downloads."""
     from keepfold import localllm
 
     conf = taint.config()
     cfg = conf.get("localllm")
     cfg = cfg if isinstance(cfg, dict) else {}
-    typer.echo(
-        f"config: runner {cfg.get('runner') or 'auto'}, model "
-        f"{cfg.get('model') or 'any'}, {'on' if localllm.enabled() else 'off'}"
-    )
+    config = {
+        "runner": cfg.get("runner") or "auto",
+        "model": cfg.get("model") or "any",
+        "enabled": localllm.enabled(),
+    }
     got = localllm.status(conf)  # read-only: never starts LM Studio or loads a model
     st = got["lmstudio"]
+    if json_out:
+        _echo_status_json(config, got)
+        return
+    typer.echo(
+        f"config: runner {config['runner']}, model {config['model']}, "
+        f"{'on' if config['enabled'] else 'off'}"
+    )
     if st is not None:
         _print_lmstudio(st)
     if got["error"]:  # a non-loopback localllm.url or a cloud model is refused
@@ -88,7 +110,26 @@ def llm_status() -> None:
             "not used by `keepfold browse import` until you add `localllm: {enabled: true}` "
             "to ~/.keepfold/config.yaml"
         )
-    _print_latency(runner, st)
+    _print_latency(_probe(runner, st))
+
+
+def _echo_status_json(config: dict, got: dict) -> None:
+    """`llm status --json`: the config, LM Studio's state, the runner found and its ping."""
+    st, runner = got["lmstudio"], got["runner"]
+    probe = _probe(runner, st) if runner is not None else None
+    echo_json(
+        {
+            "config": config,
+            "lmstudio": None
+            if st is None
+            else {"port": st["port"], "loaded": [str(r.get("identifier")) for r in st["loaded"]]},
+            "error": got["error"],
+            "runner": runner.describe() if runner is not None else None,
+            "loaded_in_lmstudio": probe.loaded if probe else None,
+            "latency_tested": probe.tested if probe else False,
+            "latency_seconds": probe.seconds if probe else None,
+        }
+    )
 
 
 @llm_app.command("start")
@@ -101,10 +142,13 @@ def llm_start(
         ),
     ] = None,
 ) -> None:
-    """Start an installed local runner: Ollama (its app, else `ollama serve`) or LM Studio
-    (`lms server start`), and wait until it answers. Never installs or downloads."""
+    """Start an installed local runner and wait until it answers.
+
+    Ollama (its app, else `ollama serve`) or LM Studio (`lms server start`). Never installs or
+    downloads."""
     from keepfold.app import wizard
     from keepfold.gpu import client
+    from keepfold.vault import VaultError
 
     if runner is None:
         cfg = taint.config().get("localllm")
@@ -123,7 +167,9 @@ def llm_start(
 
 @llm_app.command("test")
 def llm_test() -> None:
-    """Send the runner one synthetic prompt (never your data) and print its answer and time."""
+    """Send the runner one made-up prompt; print its answer and time.
+
+    The prompt is synthetic: it never contains your data."""
     runner = _local_llm()
     if runner is None:
         typer.echo("no local LLM found; see `keepfold llm status`")
@@ -136,3 +182,5 @@ def llm_test() -> None:
     took = time.perf_counter() - t
     typer.echo(f"answer: {got[0]} (confidence {got[1]:.2f})" if got else "answer: none valid")
     typer.echo(f"time: {took:.2f} s")
+    if not got:  # the runner answered with nothing valid: the test failed
+        raise typer.Exit(1)

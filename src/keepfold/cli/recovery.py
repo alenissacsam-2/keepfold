@@ -13,21 +13,17 @@ import re
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 import typer
 
-from keepfold import backup as backup_mod
-from keepfold import session as session_mod
 from keepfold.cli.backups import run_with_secret, stdin_secret
 from keepfold.cli.common import PassStdin, VaultOpt, cli_command, open_vault, open_vault_if_set
 from keepfold.cli.root import app
 from keepfold.cli.study import replay, today
-from keepfold.events import (
-    EventLog,
-)
-from keepfold.session import _git
-from keepfold.vault import Vault, VaultError
+
+if TYPE_CHECKING:
+    from keepfold.vault import Vault
 
 SESSION_ID_RE = re.compile(r"^s_[0-9A-HJKMNP-TV-Z]{26}$")
 
@@ -60,6 +56,8 @@ class _RestoreAnswers:
 
     def check_flags(self) -> None:
         """Raise when a flag and its opposite are both given."""
+        from keepfold.vault import VaultError
+
         if self.apply_settings and self.no_settings or self.apply_chats and self.no_chats:
             raise VaultError(
                 "invalid_argument",
@@ -94,6 +92,8 @@ class _RestoreAnswers:
         return False
 
     def _ask_settings(self, settings: dict) -> None:
+        from keepfold import backup as backup_mod
+
         changes = backup_mod.settings_diff(settings)
         if not changes:
             return
@@ -115,6 +115,9 @@ def _default_restore_dest(vault: Path | None) -> Path:
 
 def _restore_source(zip_path: Path | None, latest: bool, vault: Path | None) -> Path:
     """The backup to restore: the path given, or with --latest this vault's newest one."""
+    from keepfold import backup as backup_mod
+    from keepfold.vault import VaultError
+
     if not latest:
         if zip_path is None:
             raise VaultError("invalid_argument", "Give the backup to restore, or use --latest.")
@@ -222,13 +225,16 @@ def restore(
     no_chats: RestoreNoChats = False,
     vault: VaultOpt = None,
 ) -> None:
-    """Unpack a backup into a new or empty folder, never over a vault; the restored vault
-    gets its own vault id, and what you forgot in the vault it is restored beside stays
-    forgotten. An encrypted backup opens with this computer's recovery key; on another computer
-    it asks for the passphrase or the written recovery key. `--latest [update|migrate]` picks
-    the newest backup of this vault, so rolling back after an update needs no path. A backup
-    also carries a safe subset of your settings and, if made with `--with-chats`, your Chat
-    history: restore shows what would change and asks before applying either."""
+    """Unpack a backup into a new or empty folder, never over a vault.
+
+    The restored vault gets its own vault id, and what you forgot in the vault it is restored beside
+    stays forgotten. An encrypted backup opens with this computer's recovery key; on another
+    computer it asks for the passphrase or the written recovery key. `--latest [update|migrate]`
+    picks the newest backup of this vault, so rolling back after an update needs no path. A backup
+    also carries a safe subset of your settings and, if made with `--with-chats`, your Chat history:
+    restore shows what would change and asks before applying either."""
+    from keepfold import backup as backup_mod
+
     answers = _RestoreAnswers(yes, apply_settings, no_settings, apply_chats, no_chats)
     answers.check_flags()
     zip_path = _restore_source(zip_path, latest, vault)
@@ -262,6 +268,9 @@ def restore(
 def _require_git_history() -> bool:
     """Undo works from the vault's git history: raise when git is off. Returns whether browse
     pages kept private (ignored by git) stay out of the history."""
+    from keepfold import session as session_mod
+    from keepfold.vault import VaultError
+
     git_on, private_kept = session_mod.git_choice()
     if not git_on:
         raise VaultError(
@@ -277,6 +286,8 @@ def _require_git_history() -> bool:
 
 def _find_session_commit(v: Vault, session_id: str) -> tuple[str, str]:
     """(commit hash, subject) of the session's vault commit; ("", "") when none mentions it."""
+    from keepfold.session import _git
+
     # anchored: `keepfold: other changes before session <id>` is not that session's commit;
     # `cortex:` is how 0.6.1 and older (Cortex) named the same commits
     found = _git(
@@ -294,6 +305,10 @@ def _find_session_commit(v: Vault, session_id: str) -> tuple[str, str]:
 
 def _refuse_unclean_repo(v: Vault) -> None:
     """Raise when the vault's git repo is mid-operation or has uncommitted changes."""
+    from keepfold import session as session_mod
+    from keepfold.session import _git
+    from keepfold.vault import VaultError
+
     if busy := session_mod.git_busy(v.root):
         raise VaultError(
             "invalid_argument",
@@ -320,6 +335,7 @@ def _refuse_unclean_repo(v: Vault) -> None:
 def _filed_cards(v: Vault, session_id: str) -> list[dict]:
     """A Review card's filings in this session, newest first."""
     from keepfold import undo as undo_
+    from keepfold.events import EventLog
 
     return [
         it
@@ -347,6 +363,7 @@ class _Reverter:
 
     def __init__(self, v: Vault, commit: str, session_id: str, private_kept: bool) -> None:
         from keepfold.browse.forget import PRIVATE_IGNORE
+        from keepfold.session import _git
 
         self.v, self.commit, self.session_id = v, commit, session_id
         # A private browse page the commit holds (an older vault) is never reverted, committed
@@ -368,6 +385,8 @@ class _Reverter:
 
     def keep_private(self) -> None:
         """Put the private pages back as they were and take them out of the index."""
+        from keepfold.session import _git
+
         for p in self.private:
             _git(self.v.root, "reset", "-q", "--", p)
             if p in self.saved:
@@ -378,6 +397,8 @@ class _Reverter:
 
     def abort(self) -> None:
         """Back to HEAD: the tree was clean and we hold the lock, so HEAD is the whole state."""
+        from keepfold.session import _git
+
         _git(self.v.root, "revert", "--abort")
         _git(self.v.root, "reset", "-q", "--hard", "HEAD")
         self.keep_private()
@@ -390,6 +411,10 @@ class _Reverter:
     def revert(self) -> list[str]:
         """Revert the commit in the working tree; a later session's overlapping text wins, and
         those paths come back as the list of what was kept."""
+        from keepfold import session as session_mod
+        from keepfold.session import _git
+        from keepfold.vault import VaultError
+
         root = self.v.root
         kept: list[str] = []
         if _git(root, "revert", "--no-commit", self.commit).returncode:
@@ -408,6 +433,10 @@ class _Reverter:
 
     def _settle_unmerged(self) -> None:
         """modify/delete conflicts: keep HEAD's side."""
+        from keepfold import session as session_mod
+        from keepfold.session import _git
+        from keepfold.vault import VaultError
+
         root = self.v.root
         for p in session_mod.unmerged_paths(root):
             in_head = (
@@ -419,6 +448,9 @@ class _Reverter:
 
 
 def _commit_undo(v: Vault, session_id: str) -> None:
+    from keepfold.session import _git
+    from keepfold.vault import VaultError
+
     for args in (("add", "-A"), ("commit", "-q", "-m", f"keepfold: undo {session_id}")):
         r = _git(v.root, *args)
         if r.returncode:
@@ -431,8 +463,12 @@ def _commit_undo(v: Vault, session_id: str) -> None:
 @app.command()
 @cli_command
 def undo(session_id: str, vault: VaultOpt = None) -> None:
-    """Revert a session's vault commit; where a later session changed the same lines, the later
-    text is kept. Then restamp props and Today.md and commit."""
+    """Revert a session's vault commit.
+
+    Where a later session changed the same lines, the later text is kept. Then restamps props and
+    Today.md and commits."""
+    from keepfold.vault import VaultError
+
     if not SESSION_ID_RE.fullmatch(session_id):
         raise VaultError("invalid_argument", "The session id looks like s_<26-char ULID>.")
     v = open_vault(vault)
@@ -513,12 +549,15 @@ def history(
     as_json: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
     vault: VaultOpt = None,
 ) -> None:
-    """Show a page's history from the notes folder's git: each commit that changed it, newest
-    first, with the day, the chat session it belongs to, the lines added and removed, and the
-    page's path then. --show REV prints one old version; --restore REV puts it back.
+    """Show a page's history from the notes folder's git.
+
+    Lists each commit that changed it, newest first, with the day, the chat session it belongs to,
+    the lines added and removed, and the page's path then. --show REV prints one old version;
+    --restore REV puts it back.
 
     With git off it says "History is off" and why. Forgotten pages are never shown or restored."""
     from keepfold import page_history as ph
+    from keepfold.vault import VaultError
 
     if show and restore:
         raise VaultError("invalid_argument", "Use --show or --restore, not both.")

@@ -15,13 +15,8 @@ from typing import Annotated
 
 import typer
 
-from keepfold import (
-    taint,
-)
-from keepfold.cli.common import VaultOpt, cli_command, open_vault
-from keepfold.vault import (
-    VaultError,
-)
+from keepfold import taint
+from keepfold.cli.common import JsonOpt, VaultOpt, cli_command, echo_json, open_vault
 
 browse_app = typer.Typer(
     no_args_is_help=True,
@@ -39,6 +34,7 @@ ProfileOpt = Annotated[
 
 def browse_sources(browser: str | None, profile: str | None) -> list:
     from keepfold.browse import sources
+    from keepfold.vault import VaultError
 
     if browser is not None and browser.lower() not in sources.BROWSERS:
         raise VaultError(
@@ -83,9 +79,10 @@ NO_MODEL = (
 
 @browse_app.command("selftest")
 def browse_selftest() -> None:
-    """The whole import on made-up history in a temp folder (Chrome, Comet, Firefox and a
-    throwaway vault): never your vault or your browsers. Prints PASS/FAIL per check; exits 1
-    on any failure."""
+    """Run the whole browse import on made-up history in a temp folder.
+
+    Uses made-up Chrome, Comet and Firefox histories and a throwaway vault: never your vault or your
+    browsers. Prints PASS or FAIL per check; exits 1 on any failure."""
     from keepfold.browse import selftest
 
     if not selftest.run(typer.echo):
@@ -95,9 +92,10 @@ def browse_selftest() -> None:
 @browse_app.command("scan")
 @cli_command
 def browse_scan(browser: BrowserOpt = None, profile: ProfileOpt = None) -> None:
-    """Dry run: per browser and profile, the visit and search counts, the date range, and how
-    many visits the privacy filter would drop, keep private or keep. Counts only; never a
-    title or URL; writes nothing."""
+    """Dry run: count visits per browser and profile, and write nothing.
+
+    Shows the visit and search counts, the date range, and how many visits the privacy filter would
+    drop, keep private or keep. Counts only; never a title or URL."""
     from keepfold.browse import load_settings, sources
 
     srcs = browse_sources(browser, profile)
@@ -287,13 +285,15 @@ def browse_import(
     takeout: BrowseImportTakeout = None,
     vault: VaultOpt = None,
 ) -> None:
-    """Write or update the browse day pages, the index, interest journal lines and "New
-    interest?" inbox lines. Idempotent: each day page is rebuilt from all of that day's visits
-    (from the chosen browsers only, with --browser or --profile). Prints counts only.
-    The public pages and journal lines need `browse.visible_to_claude: true`; by default only
-    the private pages are written. Ctrl+C is safe: pages stay whole and the next run redoes
-    the same days."""
+    """Write or update the browse day pages and the lines drawn from them.
+
+    Writes the day pages, the index, interest journal lines and "New interest?" inbox lines.
+    Idempotent: each day page is rebuilt from all of that day's visits (from the chosen browsers
+    only, with --browser or --profile). Prints counts only. The public pages and journal lines need
+    `browse.visible_to_claude: true`; by default only the private pages are written. Ctrl+C is safe:
+    pages stay whole and the next run redoes the same days."""
     from keepfold import semantic
+    from keepfold.vault import VaultError
 
     if since is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", since):
         raise VaultError("invalid_argument", "--since must be a day like 2026-11-01.")
@@ -328,10 +328,12 @@ def browse_deepen(
     ] = None,
     vault: VaultOpt = None,
 ) -> None:
-    """The local model's long pass over your site pages, most visited first: a category for
-    sites the built-in table does not know, a one-line description, related sites and topic
-    hubs. Resumable: answers are cached as they come, so the next run goes on where this one
-    stopped. Needs `localllm: {enabled: true}`. Prints counts only."""
+    """Let the local model read your most visited sites, most visited first.
+
+    A long pass over your site pages: it gives sites the built-in table does not know a category, a
+    one-line description, related sites and topic hubs. Resumable: answers are cached as they come,
+    so the next run goes on where this one stopped. Needs `localllm: {enabled: true}`. Prints counts
+    only."""
     from keepfold import browse_serve
 
     v = open_vault(vault)
@@ -349,12 +351,28 @@ def browse_deepen(
 
 @browse_app.command("status")
 @cli_command
-def browse_status(vault: VaultOpt = None) -> None:
-    """The mode, the last import, the last read and cursor per browser and profile, and the
-    local LLM it used."""
+def browse_status(json_out: JsonOpt = False, vault: VaultOpt = None) -> None:
+    """Show the browse mode, the last import and the last read.
+
+    Also the cursor per browser and profile, and the local LLM it used."""
     from keepfold.browse import build, load_settings
 
-    for line in build.status(open_vault(vault), visible=load_settings().visible_to_claude):
+    v, visible = open_vault(vault), load_settings().visible_to_claude
+    if json_out:
+        state = build.load_state(v)
+        echo_json(
+            {
+                "visible_to_claude": visible,
+                "last_run": state.get("last_run"),
+                "llm": state.get("llm"),
+                "embeddings": bool(state.get("embedder")),
+                "pending": state.get("pending"),
+                "sources": state.get("sources") or {},
+                "inbox_files": len(state.get("inbox") or {}),
+            }
+        )
+        return
+    for line in build.status(v, visible=visible):
         typer.echo(line)
 
 
@@ -370,12 +388,14 @@ def browse_forget(
     ] = None,
     vault: VaultOpt = None,
 ) -> None:
-    """Remove everything stored about one site or one category: the private day page lines,
-    the site counts and pages, the old capture extension's saved visits, the local model's site
-    notes and the search vectors. Prints counts only. Your browsers still hold recent visits:
-    add the site to deny_domains (or skip the category) so the next import leaves them out.
-    Old versions in the vault's git history stay (see `keepfold doctor`)."""
+    """Remove everything stored about one site or one category.
+
+    Removes the private day page lines, the site counts and pages, the old capture extension's saved
+    visits, the local model's site notes and the search vectors. Prints counts only. Your browsers
+    still hold recent visits: add the site to deny_domains (or skip the category) so the next import
+    leaves them out. Old versions in the vault's git history stay (see `keepfold doctor`)."""
     from keepfold.browse import forget, sites
+    from keepfold.vault import VaultError
 
     if (site is None) == (category is None):
         raise VaultError("invalid_argument", "give exactly one of --site or --category.")
@@ -417,8 +437,9 @@ def browse_serve_cmd(
     ] = None,
     vault: VaultOpt = None,
 ) -> None:
-    """Import new browser history in the background, every browse.auto_import_hours (as Start
-    at login runs it), until Ctrl+C. Opens no network port."""
+    """Import new browser history in the background until Ctrl+C.
+
+    Runs every browse.auto_import_hours (as Start at login runs it). Opens no network port."""
     from keepfold import browse_serve
 
     v = open_vault(vault)

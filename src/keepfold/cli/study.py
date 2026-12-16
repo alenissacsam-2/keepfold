@@ -8,29 +8,16 @@ from __future__ import annotations
 
 import webbrowser
 from datetime import UTC, datetime
-from typing import Annotated, NamedTuple
+from typing import TYPE_CHECKING, Annotated, NamedTuple
 
 import typer
 
-from keepfold import dashboard as dashboard_mod
-from keepfold import (
-    levels,
-    planner,
-    render,
-)
-from keepfold.catalog import Catalog, page_slug
-from keepfold.catalog import sync as catalog_sync
 from keepfold.cli.catalog import state_reason, sync_report_lines
 from keepfold.cli.common import VaultOpt, cli_command, open_vault, refuse_if_excluded
-from keepfold.cli.root import app
-from keepfold.events import (
-    EventLog,
-    local_day,
-    void_event,
-)
-from keepfold.vault import (
-    Vault,
-)
+from keepfold.cli.root import app, examples
+
+if TYPE_CHECKING:
+    from keepfold.vault import Vault
 
 FIRST_STEPS = (
     "To start: 1. add a test date (tell any Claude chat, or add one in assessments/); "
@@ -40,6 +27,9 @@ FIRST_STEPS = (
 
 
 def _today_line(it: dict) -> str:
+    from keepfold import levels
+    from keepfold.catalog import page_slug
+
     state = it["state"]
     head = f"{levels.GLYPH[state]} {levels.LABEL[state]}" if state else "- Plan step"
     # the id only when it says something the title doesn't ("Sorting", not "Sorting (sorting)")
@@ -53,6 +43,10 @@ def _today_line(it: dict) -> str:
 
 def _print_today(v: Vault, now: datetime, minutes: int | None = None) -> list[dict]:
     """Print Today (cut to `minutes` when given) and return the whole plan for Today.md."""
+    from keepfold import planner, render
+    from keepfold.catalog import Catalog
+    from keepfold.events import EventLog, local_day
+
     catalog, day = Catalog.load(v), local_day(now)
     states, _ = planner.current_states(v, day, catalog)
     typer.echo("## Today")
@@ -87,19 +81,23 @@ def brief(vault: VaultOpt = None) -> None:
     _print_today(v, datetime.now(UTC))
 
 
-@app.command()
+@app.command(epilog=examples("keepfold today", "keepfold today --minutes 30"))
 @cli_command
 def today(
     minutes: Annotated[
         int | None,
         typer.Option(
-            help=f"Print only what fits a session this long (1-{planner.MINUTES_MAX}; "
-            "estimates). Today.md keeps the whole plan."
+            help="Print only what fits a session this long, from 1 to 240 minutes (estimates). "
+            "Today.md keeps the whole plan."
         ),
     ] = None,
     vault: VaultOpt = None,
 ) -> None:
     """Print Today and rewrite Today.md."""
+    from keepfold import planner, render
+    from keepfold.catalog import Catalog
+    from keepfold.events import local_day
+
     v, now = open_vault(vault), datetime.now(UTC)
     items = _print_today(v, now, planner.check_minutes(minutes))
     v.write_text(
@@ -130,9 +128,12 @@ def dashboard(
     ] = False,
     vault: VaultOpt = None,
 ) -> None:
-    """Rewrite index.md and open the dashboard: the Keepfold app's live home, starting the app
-    as `keepfold app` does when it is not running. Export snapshot (the app's Vault page) saves
-    an offline copy."""
+    """Rewrite index.md and open the dashboard.
+
+    The dashboard is the Keepfold app's live home; it starts the app as `keepfold app` does when it
+    is not running. Export snapshot (the app's Vault page) saves an offline copy."""
+    from keepfold import dashboard as dashboard_mod
+
     v, now = open_vault(vault), datetime.now(UTC)
     if (old := dashboard_mod.retire_old(v)) is not None:
         typer.echo(
@@ -161,6 +162,8 @@ def void(
     vault: VaultOpt = None,
 ) -> None:
     """Cancel one earlier event so it stops counting toward levels."""
+    from keepfold.events import EventLog, void_event
+
     v = open_vault(vault)
     void_event(EventLog(v), session="cli", event_id=event_id, reason=reason, source="external")
     typer.echo(f"voided {event_id}")
@@ -178,6 +181,8 @@ class _Restamp(NamedTuple):
 def _restamp_concepts(v: Vault, states: dict, *, dry_run: bool) -> _Restamp:
     """Compare every concept's stamped status and next-due day with its folded state; write the
     differences, or with `dry_run` only describe them."""
+    from keepfold import levels
+
     counts = dict.fromkeys(levels.STATES, 0)
     changed = 0
     groups: dict[str, list[str]] = {}
@@ -204,6 +209,9 @@ def _restamp_concepts(v: Vault, states: dict, *, dry_run: bool) -> _Restamp:
 
 def _print_replay_diff(v: Vault, found: _Restamp, *, all_: bool) -> None:
     """A dry run's diff: the groups, each capped at 25 lines unless `all_`, then calibration."""
+    from keepfold import levels
+    from keepfold.events import EventLog
+
     for key, lines in sorted(found.groups.items(), key=lambda kv: -len(kv[1])):
         typer.echo(f"{key}: {len(lines)}")
     typer.echo(f"unchanged: {sum(found.counts.values()) - found.changed}")
@@ -238,9 +246,14 @@ def replay(
     ] = False,
     vault: VaultOpt = None,
 ) -> None:
-    """Recompute all states and rewrite keepfold_status/keepfold_next where they changed.
+    """Recompute every state and rewrite keepfold_status and keepfold_next.
 
-    --dry-run prints a diff of what would change; --all lifts its 25-line cap per group."""
+    Only where they changed. --dry-run prints a diff of what would change; --all lifts its 25-line
+    cap per group."""
+    from keepfold import levels, planner
+    from keepfold.catalog import sync as catalog_sync
+    from keepfold.events import local_day
+
     v = open_vault(vault)
     if not dry_run:  # a dry run changes nothing, so it skips the catalog sync too
         for line in sync_report_lines(catalog_sync(v, if_changed=True)):

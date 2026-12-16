@@ -761,15 +761,6 @@
    "private_ids": 16,
    "returns": 1
   },
-  "src/keepfold/cli/evaluate.py": {
-   "private_ids": 2
-  },
-  "src/keepfold/cli/health.py": {
-   "private_ids": 1
-  },
-  "src/keepfold/cli/imports.py": {
-   "private_ids": 1
-  },
   "src/keepfold/cloudllm.py": {
    "private_ids": 3
   },

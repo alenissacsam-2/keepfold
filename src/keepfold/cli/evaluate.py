@@ -15,19 +15,7 @@ from typing import Annotated
 
 import typer
 
-from keepfold import (
-    levels,
-    render,
-)
-from keepfold.catalog import Catalog
 from keepfold.cli.common import VaultOpt, cli_command, open_vault
-from keepfold.events import (
-    EventLog,
-    local_day,
-)
-from keepfold.vault import (
-    VaultError,
-)
 
 eval_app = typer.Typer(help="Measure ranking on logged usage; bare `keepfold eval` runs `all`.")
 
@@ -93,10 +81,12 @@ def chat_eval_cmd(
     retrieval: ChatEvalRetrieval = False,
     replay: ChatEvalReplay = None,
 ) -> None:
-    """Chat's offline test: 60 questions on a made-up vault in a temp folder, scored in code.
-    Questions that need a model run only when a 2B local model is already loaded; nothing is
-    loaded or downloaded, and your vault, settings and browsing are not used."""
-    from keepfold import chat_eval
+    """Run Chat's offline test: 60 questions on a made-up vault.
+
+    The vault is made up in a temp folder and the answers are scored in code. Questions that need a
+    model run only when a 2B local model is already loaded; nothing is loaded or downloaded, and
+    your vault, settings and browsing are not used."""
+    from keepfold import chat_eval, render
 
     if keep is not None and keep.exists():
         typer.echo(f"error: {keep} already exists; --keep needs a new folder.", err=True)
@@ -138,10 +128,12 @@ def eval_main(ctx: typer.Context, k: int = 8, vault: VaultOpt = None) -> None:
 def eval_recall(
     k: Annotated[int, typer.Option(help="Score the top k hits.")] = 8, vault: VaultOpt = None
 ) -> None:
-    """Replay logged recall queries (relevant = pages opened after them) through each ranking
-    variant: recall@k and MRR. Then prime's slice misses from the X-ray ring (xray.slice_misses):
-    pages read soon after a prime that it had not served."""
+    """Replay logged recall queries through each ranking variant.
+
+    Relevant means pages opened after the query. Reports recall@k and MRR, then the pages read soon
+    after a prime that it had not served (from the X-ray log)."""
     from keepfold import recall_log, semantic, xray
+    from keepfold.catalog import Catalog
     from keepfold.index import Index
 
     v = open_vault(vault)
@@ -177,10 +169,14 @@ def eval_learning(
     json_out: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
     vault: VaultOpt = None,
 ) -> None:
-    """Read-only: how well the logged predicted_p forecasts graded items (pass = correct at
-    hints <= 1): Brier, skill, log loss, reliability bins, split by mode, grader, source,
-    item type and confidence."""
-    from keepfold import learning_eval
+    """Check how well logged forecasts matched graded results (read-only).
+
+    How well the logged predicted_p forecast graded items (pass = correct at hints <= 1): Brier
+    score, skill, log loss and reliability bins, split by mode, grader, source, item type and
+    confidence."""
+    from keepfold import learning_eval, levels
+    from keepfold.events import EventLog
+    from keepfold.vault import VaultError
 
     if since is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", since):
         raise VaultError("invalid_argument", "--since must be a day like 2026-11-01.")
@@ -200,10 +196,12 @@ def eval_harvest_facts(
         ),
     ] = None,
 ) -> None:
-    """R6d: run the no-model fact finder (Tier 0) over labelled chat turns: precision,
-    recall, hypothetical false positives and polarity flips against their targets. Reads no
-    vault and writes nothing."""
+    """Test the no-model fact finder on labelled chat turns.
+
+    Reports precision, recall, hypothetical false positives and polarity flips against their
+    targets. Reads no vault and writes nothing."""
     from keepfold import fact_harvest as fh
+    from keepfold.vault import VaultError
 
     p = file or Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "harvest_eval.json"
     try:
@@ -243,9 +241,10 @@ def eval_agent(
     ] = False,
     json_out: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
 ) -> None:
-    """R12: does each AI app get the right lines about you and none it must not? Builds ten
-    made-up vaults and checks what each app is served (Layer A, no model); --model also
-    checks a loaded local model's replies. Reads no vault of yours."""
+    """Check each AI app gets the right lines about you and none it must not.
+
+    Builds ten made-up vaults and checks what each app is served (no model); --model also checks a
+    loaded local model's replies. Reads no vault of yours."""
     from keepfold import agent_eval
 
     r = agent_eval.run(model=model)
@@ -259,11 +258,12 @@ def eval_agent(
 def eval_loop(
     json_out: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
 ) -> None:
-    """Does what you tell your AI apps come back to you? Pushes made-up chats (26 things a
-    student says) through Keepfold's no-model paths in a temporary home and a temporary
-    notes folder, then counts what was kept, what the next chat is served and what retires
-    unseen. Reads no vault of yours, never touches ~/.keepfold, loads no model. Run it from a
-    repo checkout (it reads tests/fixtures/loop/)."""
+    """Check that what you tell your AI apps comes back to you.
+
+    Pushes made-up chats (26 things a student says) through Keepfold's no-model paths in a temporary
+    home and a temporary notes folder, then counts what was kept, what the next chat is served and
+    what retires unseen. Reads no vault of yours, never touches ~/.keepfold, loads no model. Run it
+    from a repo checkout (it reads tests/fixtures/loop/)."""
     from keepfold import loop_eval
 
     try:
@@ -279,10 +279,14 @@ def eval_loop(
 def eval_all(
     k: Annotated[int, typer.Option(help="Score the top k recall hits.")] = 8, vault: VaultOpt = None
 ) -> None:
-    """Recall and learning evals in one report; appends its numbers (never queries or text) to
-    .keepfold/eval-history.jsonl and prints deltas against an earlier run from another commit on
-    the same day and index. Run it before and after a tuning change."""
-    from keepfold import eval_history, learning_eval, recall_log, semantic
+    """Run the recall and learning evals together in one report.
+
+    Appends its numbers (never queries or text) to .keepfold/eval-history.jsonl and prints deltas
+    against an earlier run from another commit on the same day and index. Run it before and after a
+    tuning change."""
+    from keepfold import eval_history, learning_eval, levels, recall_log, semantic
+    from keepfold.catalog import Catalog
+    from keepfold.events import EventLog, local_day
     from keepfold.index import Index
 
     v = open_vault(vault)

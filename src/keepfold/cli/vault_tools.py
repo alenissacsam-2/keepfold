@@ -9,18 +9,8 @@ from typing import Annotated
 
 import typer
 
-from keepfold import (
-    render,
-)
-from keepfold.catalog import Catalog
 from keepfold.cli.common import VaultOpt, cli_command, open_vault
 from keepfold.cli.root import app
-from keepfold.events import (
-    local_day,
-)
-from keepfold.vault import (
-    VaultError,
-)
 
 
 @app.command("lint")
@@ -38,6 +28,8 @@ def lint_cmd(
 ) -> None:
     """List vault problems to fix and add a line to log.md."""
     from keepfold import lint as lint_mod
+    from keepfold import render
+    from keepfold.events import local_day
 
     v = open_vault(vault)
     findings, totals = lint_mod.lint_report(v)
@@ -62,9 +54,12 @@ def lint_cmd(
 @app.command("agent-text")
 @cli_command
 def agent_text_cmd(vault: VaultOpt = None) -> None:
-    """Print every fixed string an agent can see (server instructions, tool descriptions, next
-    hints, SKILL.md, hook templates, the rule-file block), then its size per app profile."""
+    """Print every fixed string an AI app can see.
+
+    Server instructions, tool descriptions, next hints, SKILL.md, hook templates and the rule-file
+    block, then their size per app profile."""
     from keepfold import agent_text, profiles
+    from keepfold.vault import VaultError
 
     srcs = agent_text.sources()
     for label, channel, text in srcs:
@@ -86,9 +81,11 @@ def relink_cmd(
     ] = False,
     vault: VaultOpt = None,
 ) -> None:
-    r"""Add the [\[links]] Obsidian's graph needs (session -> day -> month -> topic map, the
-    people hub, frontmatter edges as "[\[id]]"), fix near-miss links, escape junk ones, and
-    report unresolved links."""  # \[ keeps Rich markup in --help from eating [links]
+    r"""Add the links Obsidian's graph needs and fix broken ones.
+
+    Adds the [\[links]] Obsidian's graph needs (session -> day -> month -> topic map, the people
+    hub, frontmatter edges as "[\[id]]"), fixes near-miss links, escapes junk ones, and reports
+    unresolved links."""
     from keepfold import relink
 
     out = relink.run(open_vault(vault), dry_run=dry_run)
@@ -105,8 +102,10 @@ def rollups_cmd(
     ] = None,
     vault: VaultOpt = None,
 ) -> None:
-    """Write the week, month and year rollup pages (rollups/): counts and top items per source,
-    built by code, no model. Only pages whose text changed are written."""
+    """Write the week, month and year rollup pages in rollups/.
+
+    Counts and top items per source, built by code, no model. Only pages whose text changed are
+    written."""
     from keepfold import rollups
 
     out = rollups.run(open_vault(vault), since)
@@ -120,8 +119,12 @@ def rollups_cmd(
 @app.command("reflect")
 @cli_command
 def reflect_cmd(vault: VaultOpt = None) -> None:
-    """Show the reflect pack: unconfirmed lines, emerging clusters, old fleeting lines, week."""
+    """Show the reflect pack.
+
+    Unconfirmed lines, emerging clusters, old fleeting lines and the week."""
     from keepfold import reflect as reflect_mod
+    from keepfold import render
+    from keepfold.catalog import Catalog
 
     v = open_vault(vault)
     out = reflect_mod.reflect(v, Catalog.load(v), datetime.now(UTC))
@@ -164,9 +167,11 @@ def pack_cmd(
     chars: Annotated[int, typer.Option("--chars", help="the most characters: 1500 or 5000")] = 1500,
     vault: VaultOpt = None,
 ) -> None:
-    """Print a context pack to paste into a web chat (ChatGPT, Gemini): your pinned core, then
-    the pack's preference lines, at most 1,500 (or 5,000) characters, never a private page."""
-    from keepfold import packs
+    """Print a context pack to paste into a web chat (ChatGPT, Gemini).
+
+    Your pinned core, then the pack's preference lines, at most 1,500 (or 5,000) characters, never a
+    private page."""
+    from keepfold import packs, render
 
     if name not in packs.PACKS:
         typer.echo(f"error: the pack is one of {', '.join(packs.PACKS)}.", err=True)

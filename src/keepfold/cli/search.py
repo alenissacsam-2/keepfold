@@ -12,16 +12,8 @@ from typing import Annotated
 
 import typer
 
-from keepfold import (
-    render,
-)
-from keepfold.catalog import Catalog
 from keepfold.cli.common import VaultOpt, cli_command, is_terminal, open_vault
-from keepfold.cli.root import app
-from keepfold.events import (
-    EventLog,
-    local_day,
-)
+from keepfold.cli.root import app, examples
 
 
 def _query_filter(idx, q):
@@ -40,6 +32,7 @@ def _search_hits(v, idx, q, *, limit: int, hops: int, ex):
     """(hits, notice, filter) of the parsed query, as keepfold_recall ranks them: the topic
     ranked, kept to the range and services, in the asked order."""
     from keepfold import harvest, semantic
+    from keepfold.events import EventLog
 
     tools, keep = _query_filter(idx, q)
     hits, notice = semantic.search(
@@ -69,6 +62,8 @@ def _print_misses(misses: list[dict]) -> None:
 
 def _print_shown(shown: list[dict], rank: dict, parts: list[dict] | None) -> None:
     """One line per hit; with a trace (`parts`), each ranked hit's score parts below it."""
+    from keepfold import render
+
     for h in shown:
         typer.echo(
             render.term(
@@ -81,7 +76,13 @@ def _print_shown(shown: list[dict], rank: dict, parts: list[dict] | None) -> Non
             typer.echo("         " + _parts(parts[rank[h["id"]]]))
 
 
-@app.command("recall")
+@app.command(
+    "recall",
+    epilog=examples(
+        'keepfold recall "graph traversal"',
+        'keepfold recall "dynamic programming" --limit 3',
+    ),
+)
 @cli_command
 def recall_cmd(
     query: str,
@@ -104,11 +105,15 @@ def recall_cmd(
         False, help="Also list the next 5 pages that missed the cut, and why."
     ),
 ) -> None:
-    """Pages similar in meaning or by keyword, plus their linked pages. Never logs a recall."""
+    """Find pages by meaning or keyword, plus the pages they link to.
+
+    Never logs a recall."""
     from datetime import date
 
     from keepfold import anchor, harvest, semantic
     from keepfold import query as query_mod
+    from keepfold.catalog import Catalog
+    from keepfold.events import EventLog, local_day
     from keepfold.index import Index
 
     v = open_vault(vault)
@@ -135,7 +140,10 @@ def recall_cmd(
         _print_misses(misses)
 
 
-@app.command("ask")
+@app.command(
+    "ask",
+    epilog=examples('keepfold ask "What did I decide about my thesis topic?"'),
+)
 @cli_command
 def ask_cmd(
     question: str,
@@ -149,10 +157,12 @@ def ask_cmd(
         ),
     ),
 ) -> None:
-    """Answer a question from your notes, saved AI chats and browsing with the local model
-    only (Ollama or LM Studio); never a cloud model. Prints the cited sources. Private notes
-    and private browsing only with --private: a terminal an AI app runs must never print them."""
-    from keepfold import access, ask
+    """Answer a question from your notes with a local model.
+
+    Reads your notes, saved AI chats and browsing, and answers with the local model only (Ollama or
+    LM Studio); never a cloud model. Prints the cited sources. Private notes and private browsing
+    only with --private: a terminal an AI app runs must never print them."""
+    from keepfold import access, ask, render
 
     if private and not access.may_see(
         "terminal", access.Audience.LOCAL, "note", private_flag=True, tty=is_terminal()
@@ -192,7 +202,7 @@ def _trace_head(q, ex: dict, kept: bool) -> None:
     """`recall --explain`'s first lines: keepfold.query's reading of the question `q` (what
     keepfold_recall, `ask` and Chat search), what was ranked (`kept`: filtered to its range
     and services) and the arms' weights."""
-    from keepfold import semantic
+    from keepfold import render, semantic
 
     rng = (
         f"{q.lo} to {q.hi}" + (" (future: no page filter)" if q.future else "") if q.lo else "none"

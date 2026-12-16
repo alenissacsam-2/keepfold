@@ -17,34 +17,26 @@ from typing import Annotated, NoReturn
 
 import typer
 
-from keepfold import (
-    render,
-    seams,
-    taint,
-)
-from keepfold.cli.common import VaultOpt, cli_command, open_vault
-from keepfold.cli.root import app
-from keepfold.events import (
-    EventLog,
-    parse_ts,
-)
-from keepfold.vault import (
-    VaultError,
-    vault_dir,
-)
+from keepfold import taint
+from keepfold.cli.common import JsonOpt, VaultOpt, cli_command, echo_json, open_vault
+from keepfold.cli.root import app, examples
 
 
-@app.command()
+@app.command(
+    epilog=examples("keepfold forget people/alex-kim", "keepfold forget me/profile^c-ab12c --yes")
+)
 @cli_command
 def forget(
     id: str,
     yes: Annotated[bool, typer.Option("--yes", "-y", help="Skip the confirmation prompt.")] = False,
     vault: VaultOpt = None,
 ) -> None:
-    """Forget a page (people/<slug>, a page id, a chat page) or one line of a me/ page
-    (me/<page>^c-xxxxx) everywhere Keepfold keeps it: the page or line, the event log (its text
-    redacted, ids and grades kept), Keepfold's own pages and caches, the chats it keeps, the
-    search snapshot and vectors. Prints a receipt, with what Keepfold cannot remove."""
+    """Forget a page, or one line of a me/ page, everywhere Keepfold keeps it.
+
+    The page can be people/<slug>, a page id or a chat page; a line is me/<page>^c-xxxxx. Removes
+    the page or line, the event log's text (redacted; ids and grades stay), Keepfold's own pages and
+    caches, the chats it keeps, the search snapshot and vectors. Prints a receipt, with what
+    Keepfold cannot remove."""
     from keepfold import forget as forget_
 
     v = open_vault(vault)
@@ -141,10 +133,11 @@ def correct(
     limit: Annotated[int, typer.Option("--limit", min=1, help="Most places to list.")] = 50,
     vault: VaultOpt = None,
 ) -> None:
-    """Find every place one wrong claim lives (pages, about-me lines, goals, lessons, plans)
-    and the new line each could get, plus the pages that cite one of them. Read-only unless
-    --propose: that sends each about-me fix to Review, where you Approve it. Other pages are
-    listed with the new line, never changed."""
+    """Find every place one wrong claim lives, and the line each could get instead.
+
+    Looks in pages, about-me lines, goals, lessons and plans, and lists the pages that cite one of
+    them. Read-only unless --propose: that sends each about-me fix to Review, where you Approve it.
+    Other pages are listed with the new line, never changed."""
     from keepfold import correct as correct_
 
     if propose and not to:
@@ -215,18 +208,20 @@ def verify_forgotten_cmd(
     as_json: VerifyForgottenAsJson = False,
     vault: VaultOpt = None,
 ) -> None:
-    """After `keepfold forget`, check that no copy of a string is left in the vault folder and
-    in ~/.keepfold. Read-only and offline. The string is typed at a hidden prompt, or piped with
-    --stdin; it is never taken from the command line (shell history and the process list would
-    keep it) and never printed, only its length. At least 4 characters. It looks for UTF-8,
-    UTF-16 and JSON-escaped copies, in NFC and NFD spelling, ASCII in any case, also inside
-    .zip and .gz files and in the full-text index terms. The report names each file, form, count
-    and byte offset (never the text around it) and always lists what is not scanned (git history,
-    backups, sync history, other apps' copies, swap, freed disk space). Exit 0: no copy found and
-    everything was read. Exit 1: a copy was found. Exit 2: none found, but something could not be
-    read (in use, encrypted, damaged). Exit 3: bad input (the string was given on the command
+    """Check that no copy of a forgotten string is left, after `keepfold forget`.
+
+    Looks in the vault folder and in ~/.keepfold. Read-only and offline. The string is typed at a
+    hidden prompt, or piped with --stdin; it is never taken from the command line (shell history and
+    the process list would keep it) and never printed, only its length. At least 4 characters. It
+    looks for UTF-8, UTF-16 and JSON-escaped copies, in NFC and NFD spelling, ASCII in any case,
+    also inside .zip and .gz files and in the full-text index terms. The report names each file,
+    form, count and byte offset (never the text around it) and always lists what is not scanned (git
+    history, backups, sync history, other apps' copies, swap, freed disk space). Exit 0: no copy
+    found and everything was read. Exit 1: a copy was found. Exit 2: none found, but something could
+    not be read (in use, encrypted, damaged). Exit 3: bad input (the string was given on the command
     line, or is shorter than 4 characters)."""
     from keepfold import verify_forgotten
+    from keepfold.vault import vault_dir
 
     if args:
         _refuse_input(
@@ -267,9 +262,10 @@ def retire_key(
     yes: Annotated[bool, typer.Option("--yes", "-y", help="Skip the confirmation prompt.")] = False,
     vault: VaultOpt = None,
 ) -> None:
-    """Give up on a forget key that is gone for good (a lost device, a reinstall that broke the
-    key's lock), so imports are no longer refused for it. Phrases forgotten under that key can
-    come back through an import."""
+    """Give up on a forget key that is gone for good.
+
+    For a lost device, or a reinstall that broke the key's lock. Imports are then no longer refused
+    for it. Phrases forgotten under that key can come back through an import."""
     from keepfold import tombstone
 
     v = open_vault(vault)
@@ -307,8 +303,12 @@ vault_app = typer.Typer(no_args_is_help=True, help="A vault as a whole (a team v
 @vault_app.command("release")
 @cli_command
 def vault_release(path: Path) -> None:
-    """Turn a Keepfold Business team vault back into a plain vault, with no business package or
-    key needed. You type the path again to confirm."""
+    """Turn a Keepfold Business team vault back into a plain vault.
+
+    Needs no business package or key. You type the path again to confirm."""
+    from keepfold import seams
+    from keepfold.vault import VaultError
+
     root = path.expanduser().resolve()
     if not (root / seams.MARKER).is_file():
         raise VaultError("invalid_argument", f"{root} is not a team vault; nothing to release.")
@@ -328,8 +328,8 @@ def vault_release(path: Path) -> None:
 
 exclude_app = typer.Typer(
     no_args_is_help=True,
-    help="Folders where Claude Code sessions get "
-    "no priming and no Keepfold tools (a client's repo, cloned code).",
+    help="Folders Claude Code sessions keep Keepfold out of.\n\n"
+    "There they get no priming and no Keepfold tools (a client's repo, cloned code).",
 )
 
 
@@ -350,6 +350,8 @@ def exclude_add(path: Path) -> None:
 @cli_command
 def exclude_remove(path: Path) -> None:
     """Stop excluding a folder (as listed by `keepfold exclude list`)."""
+    from keepfold.vault import VaultError
+
     p = path.expanduser().resolve()
 
     def merge(cfg: dict) -> dict:  # under the config lock
@@ -367,10 +369,14 @@ def exclude_remove(path: Path) -> None:
 
 @exclude_app.command("list")
 @cli_command
-def exclude_list() -> None:
-    """Print the excluded folders, one per line."""
+def exclude_list(json_out: JsonOpt = False) -> None:
+    """Print the excluded folders, one per line (or one JSON array)."""
     taint.check_config("`keepfold exclude list`")  # an empty list would read as "none excluded"
-    for f in taint.exclude_list():
+    folders = taint.exclude_list()
+    if json_out:
+        echo_json(folders)
+        return
+    for f in folders:
         typer.echo(f)
 
 
@@ -380,8 +386,11 @@ def access_cmd(
     days: Annotated[int, typer.Option(help="How many days back to list.")] = 30,
     vault: VaultOpt = None,
 ) -> None:
-    """List act-as-me reads (and an old vault's drafts) from the access log, oldest first."""
-    from keepfold import share
+    """List act-as-me reads from the access log, oldest first.
+
+    Also an old vault's drafts."""
+    from keepfold import render, share
+    from keepfold.events import EventLog, parse_ts
 
     since = (datetime.now() - timedelta(days=days)).date().isoformat()
     rows = share.access_rows(EventLog(open_vault(vault)).iter_events(), since)

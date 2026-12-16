@@ -1,60 +1,46 @@
 """The `keepfold` command-line interface. Logic lives in the core modules.
 
 Each module holds one group of commands and attaches them to `root.app`, or to a sub-app it
-defines. This file imports them in an order that fixes the command order of `keepfold --help`,
-attaches the sub-apps and mounts plugins. It also re-exports the names other code reaches as
-`keepfold.cli.X`.
+defines. This file imports them all, attaches the sub-apps and re-exports the names other code
+reaches as `keepfold.cli.X`. `keepfold --help` lists the commands in the panels of
+`root.PANELS`, not in import order; plugins (`keepfold business`) mount when first needed.
 """
-
-# The imports after the `app` command must stay below it: that fixes the help order.
-# ruff: noqa: E402
 
 from __future__ import annotations
 
+import importlib
 import sys
 import types
 
-import typer
-
-from keepfold import seams
-
-# Root commands list in the order their modules are imported, so this order is the help order.
-from keepfold.cli import (  # isort: skip
-    scaffold,
-    health,  # noqa: F401
-    connect,  # noqa: F401
-    install,  # noqa: F401
-    vault_tools,  # noqa: F401
-    chats,
-    imports,
+from keepfold.cli import (
     about_you,
-    study,  # noqa: F401
-    recovery,  # noqa: F401
-    serve,  # noqa: F401
-    privacy,
-    search,  # noqa: F401
-    launch,
-)
-from keepfold.cli.root import app
-
-# `app` comes after `ask` and before `cram`, so it registers between the two imports.
-app.command("app")(launch.app_cmd)
-
-from keepfold.cli import (  # isort: skip
-    pocket,
     backups,
     browse,
     catalog,
+    chats,
     common,
+    connect,
     evaluate,
     exchange,
+    health,  # noqa: F401
+    imports,
+    install,  # noqa: F401
+    launch,
     lessons,
     llm,
     log,
     model,
     night,
+    pocket,
+    privacy,
+    recovery,  # noqa: F401
+    scaffold,
+    search,  # noqa: F401
+    serve,  # noqa: F401
     session,
+    study,  # noqa: F401
     topics,
+    vault_tools,  # noqa: F401
 )
 from keepfold.cli.backups import backup
 from keepfold.cli.backups import parse_recovery_key as _parse_recovery_key
@@ -67,7 +53,6 @@ from keepfold.cli.common import upgrade_vault_format as _upgrade
 from keepfold.cli.common import write_config as _write_config
 from keepfold.cli.connect import (
     FIRST_PROMPTS,
-    RELEASES,
     _paste_text,
     _setup_code,
     disconnect,
@@ -80,37 +65,16 @@ from keepfold.cli.install import uninstall_steps
 from keepfold.cli.launch import app_cmd
 from keepfold.cli.model import _download_error, _download_setup, model_download
 from keepfold.cli.recovery import undo
-from keepfold.cli.root import EPILOG
+from keepfold.cli.root import EPILOG, app, examples, mount_plugins
 from keepfold.cli.scaffold import init_vault as _init
 from keepfold.cli.study import FIRST_STEPS, _today_line, replay, today
-from keepfold.cli.vault_layout import (
-    CHAT_ARCHIVE_IGNORE,
-    COLOR_GROUPS,
-    FORMAT_KEEP,
-    GITIGNORE,
-    ME_PAGES,
-    PRIVATE_BROWSE_IGNORE,
-    SECTIONS,
-    TMP_IGNORE,
-    WORKSPACE_IGNORE,
-)
 
 # The old private names stay for the code that reads them as `keepfold.cli.X` (the app's
 # wizard and actions, the migrations, the business package, scripts and tests).
 __all__ = [
-    "CHAT_ARCHIVE_IGNORE",
-    "COLOR_GROUPS",
     "EPILOG",
     "FIRST_PROMPTS",
     "FIRST_STEPS",
-    "FORMAT_KEEP",
-    "GITIGNORE",
-    "ME_PAGES",
-    "PRIVATE_BROWSE_IGNORE",
-    "RELEASES",
-    "SECTIONS",
-    "TMP_IGNORE",
-    "WORKSPACE_IGNORE",
     "_browse_sources",
     "_clip_urls",
     "_default_vault",
@@ -141,6 +105,11 @@ __all__ = [
     "uninstall_steps",
 ]
 
+app.command(
+    "app",
+    epilog=examples("keepfold app", "keepfold app --no-open", "keepfold app --safe"),
+)(launch.app_cmd)
+
 for _name, _sub in (
     ("log", log.log_app),
     ("lessons", lessons.lessons_app),
@@ -169,16 +138,32 @@ for _name, _sub in (
     app.add_typer(_sub, name=_name)
 
 
-def mount_plugins(target: typer.Typer) -> None:
-    """Each installed `keepfold.cli` entry point that is a Typer becomes a sub-app (the business
-    package's `keepfold business ...`); with none installed nothing changes."""
-    for name, sub in seams.plugins("keepfold.cli"):
-        if isinstance(sub, typer.Typer):
-            target.add_typer(sub, name=name)
-
-
-mount_plugins(app)
 app.add_typer(pocket.pocket_app, name="pocket")
+
+# Names other code reads as `keepfold.cli.X` that live in modules the commands load on use, so
+# `import keepfold.cli` stays cheap (keepfold.cli.vault_layout imports keepfold.vault).
+_LAZY = dict.fromkeys(
+    (
+        "CHAT_ARCHIVE_IGNORE",
+        "COLOR_GROUPS",
+        "FORMAT_KEEP",
+        "GITIGNORE",
+        "ME_PAGES",
+        "PRIVATE_BROWSE_IGNORE",
+        "SECTIONS",
+        "TMP_IGNORE",
+        "WORKSPACE_IGNORE",
+    ),
+    "keepfold.cli.vault_layout",
+)
+
+
+def __getattr__(name: str):
+    if name == "RELEASES":
+        return connect.releases_url()
+    if module := _LAZY.get(name):
+        return getattr(importlib.import_module(module), name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 class _Package(types.ModuleType):

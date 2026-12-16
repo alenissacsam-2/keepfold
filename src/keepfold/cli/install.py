@@ -15,7 +15,6 @@ from typing import Annotated
 
 import typer
 
-from keepfold._proc import NO_WINDOW
 from keepfold.cli.connect import disconnect
 from keepfold.cli.root import app
 
@@ -43,6 +42,8 @@ def _stop_autostart(say) -> bool:
 
 
 def _systemctl_user(*args: str):
+    from keepfold._proc import NO_WINDOW
+
     return subprocess.run(
         ["systemctl", "--user", *args],
         capture_output=True,
@@ -164,8 +165,10 @@ def uninstall(
         ),
     ] = False,
 ) -> None:
-    """Take Keepfold out of your AI apps and stop it starting at login. Your vault and
-    ~/.keepfold are kept unless --remove-app-data; the last line says how to remove the program."""
+    """Take Keepfold out of your AI apps and stop it starting at login.
+
+    Your vault and ~/.keepfold are kept unless --remove-app-data; the last line says how to remove
+    the program."""
     from keepfold import appdata
 
     link = Path.home() / ".local" / "bin" / "keepfold"

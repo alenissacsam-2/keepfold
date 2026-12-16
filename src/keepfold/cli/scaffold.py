@@ -12,16 +12,11 @@ import os
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 import typer
 
-from keepfold import doctor as doctor_mod
-from keepfold import session as session_mod
-from keepfold import (
-    taint,
-    vault_format,
-)
+from keepfold import taint
 from keepfold.cli.common import (
     VaultOpt,
     cli_command,
@@ -31,32 +26,17 @@ from keepfold.cli.common import (
     write_config,
 )
 from keepfold.cli.root import app
-from keepfold.cli.vault_layout import (
-    BASES,
-    CHAT_ARCHIVE_IGNORE,
-    COLOR_GROUPS,
-    FORMAT_KEEP,
-    GITIGNORE,
-    ME_PAGES,
-    OLD_COLOR_GROUPS,
-    PRE_PUSH,
-    PRIVATE_BROWSE_IGNORE,
-    SECTIONS,
-    TMP_IGNORE,
-    WORKSPACE_IGNORE,
-)
-from keepfold.session import _git
-from keepfold.vault import (
-    Vault,
-    VaultError,
-    in_temp_folder,
-)
+
+if TYPE_CHECKING:
+    from keepfold.vault import Vault
 
 
 def _obsidian(vault: Vault, did: list, skipped: list) -> None:
     """Graph colours and Bases views. colorGroups are set only when graph.json has none or only
     old Keepfold defaults (order matters, so merging into the user's own groups would scramble
     them); every other graph setting is kept."""
+    from keepfold.cli.vault_layout import BASES, COLOR_GROUPS, OLD_COLOR_GROUPS
+
     graph = vault.root / ".obsidian" / "graph.json"
     data = json.loads(graph.read_text(encoding="utf-8")) if graph.exists() else {}
     have = [g.get("query") for g in data.get("colorGroups") or []]
@@ -88,8 +68,11 @@ def init(
         typer.Option("--default", help="Make this the default vault even when one is already set."),
     ] = False,
 ) -> None:
-    """Create or adopt a vault (idempotent; never touches notes); point ~/.keepfold at it when no
-    default vault is set yet, or with --default."""
+    """Create or adopt a vault (idempotent; never touches notes).
+
+    Points ~/.keepfold at it when no default vault is set yet, or with --default."""
+    from keepfold.vault import Vault
+
     print_init_report(*init_vault(path.resolve(), default=default))
     upgrade_vault_format(Vault(path.resolve()))  # a new vault takes every format step
     typer.echo("Next: run `keepfold app`")
@@ -132,6 +115,8 @@ class _InitLog:
 
 def _check_root(root: Path) -> None:
     """Raise when `root` is a file, or inside the folder Keepfold is installed in."""
+    from keepfold.vault import VaultError
+
     if root.exists() and not root.is_dir():
         raise VaultError("invalid_argument", f"{root} is a file; pick a folder.")
     if inst := install_folder(root):
@@ -146,6 +131,14 @@ def _check_root(root: Path) -> None:
 def _add_ignore_lines(vault: Vault, private_kept: bool, log: _InitLog) -> None:
     """Older vaults: append the .gitignore lines that are missing; the private line only while
     private browsing stays out of git (the default)."""
+    from keepfold.cli.vault_layout import (
+        CHAT_ARCHIVE_IGNORE,
+        FORMAT_KEEP,
+        PRIVATE_BROWSE_IGNORE,
+        TMP_IGNORE,
+        WORKSPACE_IGNORE,
+    )
+
     ignore = vault.root / ".gitignore"
     old = ignore.read_text(encoding="utf-8")
     for line in (
@@ -168,6 +161,10 @@ def _add_ignore_lines(vault: Vault, private_kept: bool, log: _InitLog) -> None:
 
 def _git_init(root: Path, log: _InitLog) -> None:
     """`git init` unless the folder has a repo; a missing git is a warning, not an error."""
+    from keepfold import session as session_mod
+    from keepfold.session import _git
+    from keepfold.vault import VaultError
+
     if (root / ".git").exists():
         log.skipped.append("git init")
     elif session_mod.git_exe() is None:
@@ -184,6 +181,10 @@ def _git_init(root: Path, log: _InitLog) -> None:
 
 def _git_defaults(root: Path, vault: Vault, log: _InitLog) -> None:
     """The pre-push block, a commit identity, fsync and a first commit of the starter pages."""
+    from keepfold import session as session_mod
+    from keepfold.cli.vault_layout import PRE_PUSH
+    from keepfold.session import _git
+
     hook = root / ".git" / "hooks" / "pre-push"
     if hook.exists():
         log.skipped.append("pre-push hook")
@@ -211,6 +212,12 @@ def _git_defaults(root: Path, vault: Vault, log: _InitLog) -> None:
 def init_vault(root: Path, default: bool = False) -> tuple[list[str], list[str], list[str]]:
     """The work of `keepfold init`: (created, skipped, warnings). The ~/.keepfold pointer moves
     only when it names no vault yet or `default` is set (every chat's hook and server read it)."""
+    from keepfold import doctor as doctor_mod
+    from keepfold import session as session_mod
+    from keepfold import vault_format
+    from keepfold.cli.vault_layout import GITIGNORE, ME_PAGES, SECTIONS
+    from keepfold.vault import Vault
+
     _check_root(root)
     created = not root.exists() or not any(root.iterdir())  # else an adopted folder: "pre-1.0"
     root.mkdir(parents=True, exist_ok=True)
@@ -249,6 +256,8 @@ def point_config_at_vault(
 ) -> tuple[list[str], list[str], list[str]]:
     """The last step of `init_vault`: point ~/.keepfold at the vault if it names none, or when
     `default` is set."""
+    from keepfold.vault import in_temp_folder
+
     current = taint.config().get("vault")
     if not current:  # a first setup: What's new starts at this version, not at BEFORE_NEWS
         from keepfold.app import news
@@ -288,6 +297,7 @@ sample_app = typer.Typer(no_args_is_help=True, help="The sample vault (a made-up
 def sample_remove(vault: VaultOpt = None) -> None:
     """Delete the `sample: true` pages and void the sample events (history stays)."""
     from keepfold import sample as sample_mod
+    from keepfold.cli.vault_layout import ME_PAGES
 
     v = open_vault(vault)
     removed, n = sample_mod.remove(v)

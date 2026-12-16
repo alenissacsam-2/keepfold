@@ -8,26 +8,20 @@ from __future__ import annotations
 
 import time
 from datetime import datetime
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 import typer
 
-from keepfold import (
-    taint,
-)
-from keepfold.cli.common import VaultOpt, cli_command, open_vault
-from keepfold.events import (
-    EventLog,
-)
-from keepfold.vault import (
-    Vault,
-    VaultError,
-)
+from keepfold import taint
+from keepfold.cli.common import JsonOpt, VaultOpt, cli_command, echo_json, open_vault
+
+if TYPE_CHECKING:
+    from keepfold.vault import Vault
 
 night_app = typer.Typer(
     no_args_is_help=True,
-    help="The night passes (reading chats, filing "
-    "them into topics): on or off, their status, a run now.",
+    help="The night passes: read chats and file them into topics.\n\n"
+    "Turn them on or off, see their status, or run one now.",
 )
 
 
@@ -66,29 +60,51 @@ def _night_counts(c: dict) -> str:
     )
 
 
+def _night_pass_facts(name: str, p: dict) -> dict:
+    """One pass of `night status`, as the facts its text lines (and `--json`) are made from."""
+    from keepfold.night import health
+
+    last = p.get("last_run") or p.get("last_ok")
+    return {
+        "name": name,
+        "label": health.PASSES.get(name, name),
+        "last_run": f"{datetime.fromtimestamp(last):%Y-%m-%d %H:%M}" if last else None,
+        "counts": p.get("counts") or None,
+        "waiting": p.get("waiting") or None,
+        "fails": p.get("fails") or 0,
+        "last_error": p.get("last_error"),
+    }
+
+
+def _print_night_pass(f: dict, on: bool) -> None:
+    typer.echo(f"{f['label']} ({f['name']}): {'on' if on else 'off'}")
+    typer.echo("  last run: " + (f["last_run"] or "never"))
+    if f["counts"]:
+        typer.echo(f"  last result: {_night_counts(f['counts'])}")
+    if f["waiting"]:
+        typer.echo(f"  waiting for {NIGHT_WAIT.get(f['waiting'], f['waiting'])}")
+    if f["fails"]:
+        typer.echo(f"  failing: {f['fails']} in a row ({f['last_error']})")
+
+
 @night_app.command("status")
 @cli_command
-def night_status(vault: VaultOpt = None) -> None:
-    """Each night pass: on or off (`app.night`), its last run and result, what it waits for."""
+def night_status(json_out: JsonOpt = False, vault: VaultOpt = None) -> None:
+    """Show each night pass: on or off, its last run and result, what it waits for.
+
+    On or off is the `app.night` setting."""
     from keepfold import flags
     from keepfold.night import health, passes
 
     v = open_vault(vault)
     on = flags.night()
     rows = {p["name"]: p for p in health.view(v.root)["passes"]}
-    for name in passes._passes:
-        p = rows.get(name) or {}
-        typer.echo(f"{health.PASSES.get(name, name)} ({name}): {'on' if on else 'off'}")
-        last = p.get("last_run") or p.get("last_ok")
-        typer.echo(
-            "  last run: " + (f"{datetime.fromtimestamp(last):%Y-%m-%d %H:%M}" if last else "never")
-        )
-        if p.get("counts"):
-            typer.echo(f"  last result: {_night_counts(p['counts'])}")
-        if p.get("waiting"):
-            typer.echo(f"  waiting for {NIGHT_WAIT.get(p['waiting'], p['waiting'])}")
-        if p.get("fails"):
-            typer.echo(f"  failing: {p['fails']} in a row ({p.get('last_error')})")
+    facts = [_night_pass_facts(name, rows.get(name) or {}) for name in passes._passes]
+    if json_out:
+        echo_json({"on": on, "passes": facts})
+        return
+    for f in facts:
+        _print_night_pass(f, on)
     if not on:
         typer.echo(
             "The night passes are off; `keepfold night on` turns them on (they run "
@@ -107,7 +123,9 @@ def _set_night(on: bool) -> None:
 @night_app.command("on")
 @cli_command
 def night_on() -> None:
-    """Turn the night passes on (`app.night: true`): the app runs them with its chat import."""
+    """Turn the night passes on: the app runs them with its chat import.
+
+    Sets `app.night: true`."""
     _set_night(True)
     typer.echo("Night passes: on.")
 
@@ -129,12 +147,16 @@ def night_run(
     ] = "file",
     vault: VaultOpt = None,
 ) -> None:
-    """Run one night pass now, in the foreground, whether the night passes are on or off;
-    the file pass loads the search model if it is not in memory. Prints what it did."""
+    """Run one night pass now, in the foreground.
+
+    Works whether the night passes are on or off; the file pass loads the search model if it is not
+    in memory. Prints what it did."""
     import math
 
+    from keepfold.events import EventLog
     from keepfold.night import file as night_file
     from keepfold.night import health, passes
+    from keepfold.vault import VaultError
 
     if pass_ not in passes._passes:
         raise VaultError(

@@ -469,6 +469,5 @@ def test_app_backup_call_is_a_full_backup(root, monkeypatch):
     seen = {}
     real = backup.backup
     monkeypatch.setattr(backup, "backup", lambda *a, **k: seen.update(k) or real(*a, **k))
-    monkeypatch.setattr(backups, "backup_mod", backup)
     cli.backup(vault=root)
     assert seen["private"] is True and seen["with_chats"] is False

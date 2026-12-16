@@ -11,14 +11,7 @@ from typing import Annotated
 
 import typer
 
-from keepfold import (
-    render,
-)
-from keepfold.catalog import Catalog
-from keepfold.cli.common import VaultOpt, cli_command, open_vault
-from keepfold.vault import (
-    VaultError,
-)
+from keepfold.cli.common import JsonOpt, VaultOpt, cli_command, echo_json, open_vault
 
 topics_app = typer.Typer(no_args_is_help=True, help="The topic tree: hubs, filing, rebuilds.")
 
@@ -26,7 +19,9 @@ topics_app = typer.Typer(no_args_is_help=True, help="The topic tree: hubs, filin
 def _topics(vault: Path | None, embed: bool = False):
     """(vault, index, embedder or None) for the topics commands; `embed` requires the model."""
     from keepfold import semantic
+    from keepfold.catalog import Catalog
     from keepfold.index import Index
+    from keepfold.vault import VaultError
 
     v = open_vault(vault)
     model = semantic.embedder_at(v.root) if embed else None
@@ -40,12 +35,15 @@ DryRun = Annotated[bool, typer.Option("--dry-run", help="Report what would chang
 
 @topics_app.command("status")
 @cli_command
-def topics_status(vault: VaultOpt = None) -> None:
+def topics_status(json_out: JsonOpt = False, vault: VaultOpt = None) -> None:
     """Counts: hubs per depth, hubs over the split size, unfiled pages."""
     from keepfold import topics
 
     _, idx, _ = _topics(vault)
     s = topics.status(idx, topics.tree(idx))
+    if json_out:
+        echo_json({**s, "split_n": topics.SPLIT_N})
+        return
     typer.echo(
         f"hubs: {s['hubs']} ("
         + ", ".join(f"depth {d}: {n}" for d, n in s["by_depth"].items())
@@ -85,10 +83,12 @@ def topics_attach(
     limit: TopicsAttachLimit = None,
     vault: VaultOpt = None,
 ) -> None:
-    """File unfiled resources and notes under their nearest topic hub (backing off to the
-    parent when the top hubs are close); the rest stay unfiled. Each filing is logged like the
-    night's, so the app's Undo takes it back and the night never refiles a page you unfile."""
-    from keepfold import topics
+    """File unfiled resources and notes under their nearest topic hub.
+
+    Backs off to the parent when the top hubs are close; the rest stay unfiled. Each filing is
+    logged like the night's, so the app's Undo takes it back and the night never refiles a page you
+    unfile."""
+    from keepfold import render, topics
     from keepfold.night import file as night_file
     from keepfold.night import record
 
@@ -123,8 +123,10 @@ def topics_attach(
 @topics_app.command("build")
 @cli_command
 def topics_build(dry_run: DryRun = False, vault: VaultOpt = None) -> None:
-    """Regenerate the generated hub sections (Part of line, Sub-topics, Conversations, Areas)
-    and the month pages' Links in place; hand-written text is never rewritten."""
+    """Rebuild the generated hub sections in place.
+
+    Regenerates the Part of line, Sub-topics, Conversations and Areas, and the month pages' Links;
+    hand-written text is never rewritten."""
     from keepfold import topics
 
     v, idx, _ = _topics(vault)
@@ -165,7 +167,7 @@ def _write_split_proposal(v, hub: str, prop: dict) -> None:
 
 def _apply_split(v, idx, embed, hub: str, prop: dict) -> None:
     """Create the proposal's children, named from their title terms and marked provisional."""
-    from keepfold import topics
+    from keepfold import render, topics
 
     res = topics.apply_split(
         v, idx, embed, hub, prop["hash"], topics.auto_children(prop), provisional=True
@@ -198,9 +200,12 @@ def topics_split(
     ] = False,
     vault: VaultOpt = None,
 ) -> None:
-    """Split proposals for big hubs: no HUB lists the candidates; --propose writes and prints
-    one; --apply --auto-names applies it offline."""
+    """Propose splits for big hubs.
+
+    With no HUB, lists the candidates; --propose writes and prints one; --apply --auto-names applies
+    it offline."""
     from keepfold import topics
+    from keepfold.vault import VaultError
 
     if hub is None:
         _list_split_candidates(vault)
@@ -246,10 +251,13 @@ def topics_eval(
     splits: TopicsEvalSplits = False,
     vault: VaultOpt = None,
 ) -> None:
-    """Leave-one-out on the pages that have hubs: attached share, precision (the page's hub or
-    an ancestor) and exact share per margin. --splits: silhouette, browse cost, cohesion and ARI
-    of the hand-made splits against automatic ones. Read-only."""
+    """Leave-one-out test on the pages that have hubs.
+
+    Reports the attached share, precision (the page's hub or an ancestor) and exact share per
+    margin. --splits: silhouette, browse cost, cohesion and ARI of the hand-made splits against
+    automatic ones. Read-only."""
     from keepfold import topics
+    from keepfold.vault import VaultError
 
     floor = topics.FLOOR if floor is None else floor
     try:

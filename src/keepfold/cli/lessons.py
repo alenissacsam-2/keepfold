@@ -8,10 +8,6 @@ from typing import Annotated
 import typer
 
 from keepfold.cli.common import VaultOpt, cli_command, open_vault
-from keepfold.events import (
-    EventLog,
-    lesson_outcome_payload,
-)
 
 lessons_app = typer.Typer(no_args_is_help=True, help="Lessons (playbooks) and how they worked.")
 
@@ -27,6 +23,8 @@ def lessons_outcome(
     vault: VaultOpt = None,
 ) -> None:
     """Record your own verdict on a playbook (it counts the same as an app's report)."""
+    from keepfold.events import EventLog, lesson_outcome_payload
+
     v = open_vault(vault)
     pl = lesson_outcome_payload(
         v,
@@ -47,8 +45,11 @@ def lessons_list(
     json_out: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
     vault: VaultOpt = None,
 ) -> None:
-    """Every playbook: served or not (and why), its four verdict counts, last use and apps."""
+    """List every playbook: served or not, verdict counts, last use and apps.
+
+    Shows why a playbook is not served, and its four verdict counts."""
     from keepfold import lesson_health
+    from keepfold.events import EventLog
 
     v = open_vault(vault)
     rows = lesson_health.listing(v, EventLog(v).iter_events(), private=private)
@@ -79,8 +80,10 @@ def lessons_retire(
     ] = None,
     vault: VaultOpt = None,
 ) -> None:
-    """Retire a playbook: its tag becomes playbook-past and a line joins its Past section. The
-    page stays; tag it playbook again to revive it. `keepfold undo <session>` takes it back."""
+    """Retire a playbook.
+
+    Its tag becomes playbook-past and a line joins its Past section. The page stays; tag it playbook
+    again to revive it. `keepfold undo <session>` takes it back."""
     from keepfold import lesson_health
     from keepfold.tools.keepfold import Keepfold
 
