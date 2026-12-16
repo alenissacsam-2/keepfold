@@ -11,6 +11,7 @@ from typer.testing import CliRunner
 from keepfold import ask, chat, semantic
 from keepfold import cli as cli_mod
 from keepfold.app import hello, server
+from keepfold.cli import search
 
 pytestmark = pytest.mark.usefixtures("home")
 SECRET = "notes/secret-garage.md"
@@ -120,7 +121,7 @@ def test_ask_private_needs_the_unlock(vault_app, prompts, monkeypatch):
             seen.append(private) or {"answer": "Yes.", "model": "m", "sources": []}
         ),
     )
-    monkeypatch.setattr(cli_mod, "_tty", lambda: True)
+    monkeypatch.setattr(search, "is_terminal", lambda: True)
     args = ["ask", "x", "--private", "--vault", str(vault_app.root)]
     prompts.answer = (False, "Cancelled; private items stay hidden.")
     r = CliRunner().invoke(cli_mod.app, args)

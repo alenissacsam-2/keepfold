@@ -1,0 +1,197 @@
+"""The `keepfold` command-line interface. Logic lives in the core modules.
+
+Each module holds one group of commands and attaches them to `root.app`, or to a sub-app it
+defines. This file imports them in an order that fixes the command order of `keepfold --help`,
+attaches the sub-apps and mounts plugins. It also re-exports the names other code reaches as
+`keepfold.cli.X`.
+"""
+
+# The imports after the `app` command must stay below it: that fixes the help order.
+# ruff: noqa: E402
+
+from __future__ import annotations
+
+import sys
+import types
+
+import typer
+
+from keepfold import seams
+
+# Root commands list in the order their modules are imported, so this order is the help order.
+from keepfold.cli import (  # isort: skip
+    scaffold,
+    health,  # noqa: F401
+    connect,  # noqa: F401
+    install,  # noqa: F401
+    vault_tools,  # noqa: F401
+    chats,
+    imports,
+    about_you,
+    study,  # noqa: F401
+    recovery,  # noqa: F401
+    serve,  # noqa: F401
+    privacy,
+    search,  # noqa: F401
+    launch,
+)
+from keepfold.cli.root import app
+
+# `app` comes after `ask` and before `cram`, so it registers between the two imports.
+app.command("app")(launch.app_cmd)
+
+from keepfold.cli import (  # isort: skip
+    pocket,
+    backups,
+    browse,
+    catalog,
+    common,
+    evaluate,
+    exchange,
+    lessons,
+    llm,
+    log,
+    model,
+    night,
+    session,
+    topics,
+)
+from keepfold.cli.backups import backup
+from keepfold.cli.backups import parse_recovery_key as _parse_recovery_key
+from keepfold.cli.browse import browse_sources as _browse_sources
+from keepfold.cli.common import cli_command as _errors
+from keepfold.cli.common import config_path as _pointer
+from keepfold.cli.common import is_terminal as _tty
+from keepfold.cli.common import open_vault as _vault
+from keepfold.cli.common import upgrade_vault_format as _upgrade
+from keepfold.cli.common import write_config as _write_config
+from keepfold.cli.connect import (
+    FIRST_PROMPTS,
+    RELEASES,
+    _paste_text,
+    _setup_code,
+    disconnect,
+)
+from keepfold.cli.connect import default_vault_folder as _default_vault
+from keepfold.cli.health import doctor
+from keepfold.cli.health import doctor_results as _doctor_results
+from keepfold.cli.imports import _clip_urls
+from keepfold.cli.install import uninstall_steps
+from keepfold.cli.launch import app_cmd
+from keepfold.cli.model import _download_error, _download_setup, model_download
+from keepfold.cli.recovery import undo
+from keepfold.cli.root import EPILOG
+from keepfold.cli.scaffold import init_vault as _init
+from keepfold.cli.study import FIRST_STEPS, _today_line, replay, today
+from keepfold.cli.vault_layout import (
+    CHAT_ARCHIVE_IGNORE,
+    COLOR_GROUPS,
+    FORMAT_KEEP,
+    GITIGNORE,
+    ME_PAGES,
+    PRIVATE_BROWSE_IGNORE,
+    SECTIONS,
+    TMP_IGNORE,
+    WORKSPACE_IGNORE,
+)
+
+# The old private names stay for the code that reads them as `keepfold.cli.X` (the app's
+# wizard and actions, the migrations, the business package, scripts and tests).
+__all__ = [
+    "CHAT_ARCHIVE_IGNORE",
+    "COLOR_GROUPS",
+    "EPILOG",
+    "FIRST_PROMPTS",
+    "FIRST_STEPS",
+    "FORMAT_KEEP",
+    "GITIGNORE",
+    "ME_PAGES",
+    "PRIVATE_BROWSE_IGNORE",
+    "RELEASES",
+    "SECTIONS",
+    "TMP_IGNORE",
+    "WORKSPACE_IGNORE",
+    "_browse_sources",
+    "_clip_urls",
+    "_default_vault",
+    "_doctor_results",
+    "_download_error",
+    "_download_setup",
+    "_errors",
+    "_init",
+    "_paste_text",
+    "_parse_recovery_key",
+    "_pointer",
+    "_setup_code",
+    "_today_line",
+    "_tty",
+    "_upgrade",
+    "_vault",
+    "_write_config",
+    "app",
+    "app_cmd",
+    "backup",
+    "disconnect",
+    "doctor",
+    "mount_plugins",
+    "model_download",
+    "replay",
+    "today",
+    "undo",
+    "uninstall_steps",
+]
+
+for _name, _sub in (
+    ("log", log.log_app),
+    ("lessons", lessons.lessons_app),
+    ("concept", catalog.concept_app),
+    ("catalog", catalog.catalog_app),
+    ("session", session.session_app),
+    ("model", model.model_app),
+    ("eval", evaluate.eval_app),
+    ("topics", topics.topics_app),
+    ("index", catalog.index_app),
+    ("sample", scaffold.sample_app),
+    ("chats", chats.chats_app),
+    ("watch", imports.watch_app),
+    ("voice", about_you.voice_app),
+    ("backup", backups.backup_app),
+    ("vault", privacy.vault_app),
+    ("exclude", privacy.exclude_app),
+    ("chat", evaluate.chat_app),
+    ("night", night.night_app),
+    ("harvest", chats.harvest_app),
+    ("sync", exchange.sync_app),
+    ("export", exchange.export_app),
+    ("browse", browse.browse_app),
+    ("llm", llm.llm_app),
+):
+    app.add_typer(_sub, name=_name)
+
+
+def mount_plugins(target: typer.Typer) -> None:
+    """Each installed `keepfold.cli` entry point that is a Typer becomes a sub-app (the business
+    package's `keepfold business ...`); with none installed nothing changes."""
+    for name, sub in seams.plugins("keepfold.cli"):
+        if isinstance(sub, typer.Typer):
+            target.add_typer(sub, name=name)
+
+
+mount_plugins(app)
+app.add_typer(pocket.pocket_app, name="pocket")
+
+
+class _Package(types.ModuleType):
+    """`cli._depth` reads and writes `common._depth`, the counter `_errors` keeps: page_history
+    raises it so the commands it reruns do not commit on their own."""
+
+    @property
+    def _depth(self) -> int:
+        return common._depth
+
+    @_depth.setter
+    def _depth(self, value: int) -> None:
+        common._depth = value
+
+
+sys.modules[__name__].__class__ = _Package

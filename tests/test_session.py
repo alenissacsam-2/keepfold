@@ -10,9 +10,8 @@ from conftest import git
 from typer.testing import CliRunner
 
 from keepfold import ai_apps
-from keepfold import cli as cli_mod
 from keepfold import session as sm_mod
-from keepfold.cli import app
+from keepfold.cli import app, study
 from keepfold.events import EventLog
 from keepfold.session import SessionManager, sweep
 from keepfold.vault import SECRET_RES, Vault, VaultError
@@ -597,7 +596,7 @@ def test_exam_retention_agrees_across_start_close_and_replay(mgr, root, monkeypa
         def now(cls, tz=None):
             return T0
 
-    monkeypatch.setattr(cli_mod, "datetime", Frozen)
+    monkeypatch.setattr(study, "datetime", Frozen)
     r = CliRunner().invoke(app, ["replay", "--vault", str(root)])
     assert r.exit_code == 0, r.output
     assert note.read_text(encoding="utf-8") == stamped  # same keepfold_status / keepfold_next

@@ -30,6 +30,12 @@ ecb9ca73589aae11cb0c801eb3961c60925ca3fb
 1e602c473345cdcdf5baa54ab8bdff42d48f0447
 # docs: plain-words comments in semantic, and its new paths
 647f9d23da4bb9f3546979d1762d8156cc029dd7
+# refactor: move cli.py into the keepfold.cli package, one module per command group
+26c71c18457856e301acdbdf085a0ed6bc89fffa
+# refactor: split the long cli commands into named helpers
+13307b300ffee74181cd68c9c79916b2af5882e5
+# refactor: cli module docstrings, public names for shared helpers, plain comments
+5b7bcbebf48c6f52be415d73db0ebc9e453813a5
 # layers L1: app/targets.py becomes the core module ai_apps.py
 8ae45c1d64d53c8dc64c94296b2808de12ac61cf
 # layers L2: app/bundle.py becomes the core module app_bundle.py

@@ -254,7 +254,7 @@ def test_every_config_write_follows_a_shown_plan():
         (t, "_mig_block", "write"),
         (t, "_mig_old_rule", "write"),
         (t, "_mig_hooks", "write"),
-        ("cli.py", "_desktop_change", "edit_json"),
+        ("cli/connect.py", "_desktop_change", "edit_json"),
     }  # `keepfold setup`: ask() per file first
     assert _callers({"write", "edit_json", "codex_text"}, bare_in=t) == writers
     # the one place bytes reach a config file: the writer and Undo
@@ -263,7 +263,7 @@ def test_every_config_write_follows_a_shown_plan():
         (t, "undo_last"),
     }
     entry = {  # who may start a change: Apply, disconnect, the refresh, migrate, Undo
-        ("cli.py", "disconnect", "apply_all"),
+        ("cli/connect.py", "disconnect", "apply_all"),
         ("app/routes/setup.py", "SetupRoutes.connect_apply.run", "apply_all"),
         ("forget.py", "_refresh_rules", "refresh_rules"),
         ("app/server.py", "start.chats", "refresh_rules"),

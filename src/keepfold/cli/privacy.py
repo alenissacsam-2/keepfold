@@ -1,0 +1,395 @@
+"""The commands that remove or limit what Keepfold keeps: `forget`, `correct`,
+`verify-forgotten`, `retire-key`, `kill`, `access`, and the `vault` and `exclude` groups.
+
+A forget redacts every copy in the vault and records a ledger that other devices apply.
+`verify-forgotten` reads the string from a hidden prompt or stdin, never from the command
+line. Excluded folders keep the commands that print note text out of an AI agent's reach.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Annotated, NoReturn
+
+import typer
+
+from keepfold import (
+    render,
+    seams,
+    taint,
+)
+from keepfold.cli.common import VaultOpt, cli_command, open_vault
+from keepfold.cli.root import app
+from keepfold.events import (
+    EventLog,
+    parse_ts,
+)
+from keepfold.vault import (
+    VaultError,
+    vault_dir,
+)
+
+
+@app.command()
+@cli_command
+def forget(
+    id: str,
+    yes: Annotated[bool, typer.Option("--yes", "-y", help="Skip the confirmation prompt.")] = False,
+    vault: VaultOpt = None,
+) -> None:
+    """Forget a page (people/<slug>, a page id, a chat page) or one line of a me/ page
+    (me/<page>^c-xxxxx) everywhere Keepfold keeps it: the page or line, the event log (its text
+    redacted, ids and grades kept), Keepfold's own pages and caches, the chats it keeps, the
+    search snapshot and vectors. Prints a receipt, with what Keepfold cannot remove."""
+    from keepfold import forget as forget_
+
+    v = open_vault(vault)
+    if not yes:
+        typer.confirm(
+            f"Forget {forget_.check(v, id)} everywhere Keepfold keeps it? This cannot be undone.",
+            abort=True,
+        )
+    for line in forget_.lines(forget_.forget(v, id)):
+        typer.echo(line)
+
+
+def _printable(text: str) -> str:
+    """Note text is data: no control or escape characters reach the terminal."""
+    return "".join(c if c.isprintable() else " " for c in text)
+
+
+def _print_hits(hits) -> None:
+    """The places a wrong claim lives, grouped by kind."""
+    from keepfold import correct as correct_
+
+    kinds = {k: [h for h in hits if h["kind"] == k] for k in correct_.ORDER}
+    for kind, rows in kinds.items():
+        if rows:
+            typer.echo(f"{kind} ({len(rows)})")
+        for h in rows:
+            typer.echo(
+                f"  {h['page']}{' (private)' if h['private'] else ''}: {_printable(h['line'])}"
+            )
+            typer.echo(
+                f"    new: {_printable(h['new'])}" if h["new"] else f"    stale, ask: {h['why']}"
+            )
+
+
+def _print_correction_summary(
+    hits, *, sent: int | None, ready: int, has_new_text: bool, limit: int
+) -> None:
+    """What the run did or would do with the proposals; `sent` is None without --propose."""
+    by_hand = sum(1 for h in hits if h["new"] and not h["review"])
+    typer.echo("")
+    if sent is not None:
+        typer.echo(
+            f"{sent} proposals sent to Review (you Approve each there; no page "
+            f"changed)." + (f" {ready - sent} were already waiting." if sent < ready else "")
+        )
+    else:
+        typer.echo(
+            f"{ready} proposals ready; run with --propose to send them to Review."
+            + ("" if has_new_text else ' Add --to "<new text>" to get new lines.')
+        )
+    if by_hand:
+        typer.echo(
+            f"{by_hand} more have a new line to type in by hand: Review holds about-me lines only."
+        )
+    if hits.left_out:
+        typer.echo(f"{hits.left_out} left out (limit {limit}); narrow the text or raise --limit.")
+
+
+CorrectWrong = Annotated[
+    str, typer.Argument(help='The wrong claim, as it reads in your pages: "Lives in Pune".')
+]
+
+CorrectTo = Annotated[
+    str | None,
+    typer.Option(
+        "--to",
+        help='What it should say: "Lives in '
+        'Mumbai". Without it every place is listed as '
+        "stale, with no new line.",
+    ),
+]
+
+CorrectPropose = Annotated[
+    bool,
+    typer.Option(
+        "--propose",
+        help="Send the fixes Review can hold to "
+        "Review (needs --to). Without it nothing is "
+        "written.",
+    ),
+]
+
+CorrectAsJson = Annotated[bool, typer.Option("--json", help="Print the list as one JSON object.")]
+
+
+@app.command()
+@cli_command
+def correct(
+    wrong: CorrectWrong,
+    *,
+    to: CorrectTo = None,
+    propose: CorrectPropose = False,
+    as_json: CorrectAsJson = False,
+    limit: Annotated[int, typer.Option("--limit", min=1, help="Most places to list.")] = 50,
+    vault: VaultOpt = None,
+) -> None:
+    """Find every place one wrong claim lives (pages, about-me lines, goals, lessons, plans)
+    and the new line each could get, plus the pages that cite one of them. Read-only unless
+    --propose: that sends each about-me fix to Review, where you Approve it. Other pages are
+    listed with the new line, never changed."""
+    from keepfold import correct as correct_
+
+    if propose and not to:
+        raise typer.BadParameter("--propose needs --to.")
+    v = open_vault(vault)
+    hits = correct_.find(v, wrong, to, limit)
+    ready = sum(1 for h in hits if h["review"])
+    sent = correct_.propose(v, hits) if propose else None
+    if as_json:
+        typer.echo(
+            json.dumps(
+                {
+                    "wrong": wrong,
+                    "to": to,
+                    "hits": hits,
+                    "left_out": hits.left_out,
+                    "ready": ready,
+                    **({"proposed": sent} if propose else {}),
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+    elif not hits:
+        typer.echo(f'Nothing found for "{wrong}".')
+    else:
+        _print_hits(hits)
+        _print_correction_summary(hits, sent=sent, ready=ready, has_new_text=bool(to), limit=limit)
+
+
+VerifyForgottenStdin = Annotated[
+    bool,
+    typer.Option(
+        "--stdin",
+        help="Read the string from standard input "
+        "(one trailing newline dropped) instead of a hidden "
+        "prompt.",
+    ),
+]
+
+VerifyForgottenAsJson = Annotated[
+    bool, typer.Option("--json", help="Print the report as one JSON object.")
+]
+
+
+def _refuse_input(why: str) -> NoReturn:
+    """verify-forgotten's bad-input exit: the sentence on stderr, exit code 3."""
+    typer.echo(f"error: {why}", err=True)
+    raise typer.Exit(3)
+
+
+def _read_search_string(stdin: bool) -> str:
+    """The string to look for, from standard input or a hidden prompt; never an argument."""
+    try:
+        if stdin:
+            text = sys.stdin.buffer.read().decode("utf-8")
+            return text.removesuffix("\n").removesuffix("\r")
+        return typer.prompt("String to look for (hidden)", hide_input=True)
+    except typer.Abort, UnicodeDecodeError, EOFError:
+        _refuse_input("no string given, or it is not UTF-8 text.")
+
+
+@app.command("verify-forgotten")
+@cli_command
+def verify_forgotten_cmd(
+    args: Annotated[list[str] | None, typer.Argument(hidden=True)] = None,
+    stdin: VerifyForgottenStdin = False,
+    as_json: VerifyForgottenAsJson = False,
+    vault: VaultOpt = None,
+) -> None:
+    """After `keepfold forget`, check that no copy of a string is left in the vault folder and
+    in ~/.keepfold. Read-only and offline. The string is typed at a hidden prompt, or piped with
+    --stdin; it is never taken from the command line (shell history and the process list would
+    keep it) and never printed, only its length. At least 4 characters. It looks for UTF-8,
+    UTF-16 and JSON-escaped copies, in NFC and NFD spelling, ASCII in any case, also inside
+    .zip and .gz files and in the full-text index terms. The report names each file, form, count
+    and byte offset (never the text around it) and always lists what is not scanned (git history,
+    backups, sync history, other apps' copies, swap, freed disk space). Exit 0: no copy found and
+    everything was read. Exit 1: a copy was found. Exit 2: none found, but something could not be
+    read (in use, encrypted, damaged). Exit 3: bad input (the string was given on the command
+    line, or is shorter than 4 characters)."""
+    from keepfold import verify_forgotten
+
+    if args:
+        _refuse_input(
+            "Keepfold never takes the string from the command line (shell history and the "
+            "process list would keep it). Run it with no argument and type the string at the "
+            "hidden prompt, or pipe it in with --stdin."
+        )
+    root = vault_dir(vault)  # a Vault is not opened: nothing may be created in the folder
+    text = _read_search_string(stdin)
+    if len(text) < verify_forgotten.MIN_LEN:
+        _refuse_input(
+            f"the string must be at least {verify_forgotten.MIN_LEN} characters "
+            f"(it has {len(text)})."
+        )
+    try:
+        rep = verify_forgotten.verify(root, text)
+    except Exception as e:  # not re-raised: a traceback would show the string in its locals
+        typer.echo(f"error: the scan failed ({type(e).__name__}); nothing was changed.", err=True)
+        raise typer.Exit(2) from None
+    typer.echo(
+        json.dumps(rep, ensure_ascii=False, indent=2)
+        if as_json
+        else "\n".join(verify_forgotten.lines(rep))
+    )
+    if rep["exit"]:
+        raise typer.Exit(rep["exit"])
+
+
+@app.command("retire-key")
+@cli_command
+def retire_key(
+    key_id: Annotated[
+        str,
+        typer.Argument(
+            metavar="KEY_ID", help="A key id from the message that refused an import or a restore."
+        ),
+    ],
+    yes: Annotated[bool, typer.Option("--yes", "-y", help="Skip the confirmation prompt.")] = False,
+    vault: VaultOpt = None,
+) -> None:
+    """Give up on a forget key that is gone for good (a lost device, a reinstall that broke the
+    key's lock), so imports are no longer refused for it. Phrases forgotten under that key can
+    come back through an import."""
+    from keepfold import tombstone
+
+    v = open_vault(vault)
+    if not yes:
+        typer.confirm(
+            f"Retire key {key_id}? Phrases you forgot under it can come back through "
+            "an import. This cannot be undone.",
+            abort=True,
+        )
+    for kid in tombstone.retire(v, [key_id]):
+        typer.echo(f"Retired key {kid}. Imports here are no longer refused for it.")
+
+
+@app.command()
+@cli_command
+def kill(
+    off: Annotated[bool, typer.Option("--off", help="Turn the switch off.")] = False,
+    vault: VaultOpt = None,
+) -> None:
+    """Kill switch: stop act-as-me and every reader server."""
+    from keepfold import share
+
+    share.set_kill(open_vault(vault), not off)
+    typer.echo(
+        "kill switch off"
+        if off
+        else "kill switch on: act-as-me and the reader role "
+        "are refused (`keepfold kill --off` to undo)"
+    )
+
+
+vault_app = typer.Typer(no_args_is_help=True, help="A vault as a whole (a team vault's release).")
+
+
+@vault_app.command("release")
+@cli_command
+def vault_release(path: Path) -> None:
+    """Turn a Keepfold Business team vault back into a plain vault, with no business package or
+    key needed. You type the path again to confirm."""
+    root = path.expanduser().resolve()
+    if not (root / seams.MARKER).is_file():
+        raise VaultError("invalid_argument", f"{root} is not a team vault; nothing to release.")
+    typer.echo(
+        f"Team permissions will stop applying to {root}: anyone who can open the "
+        "folder can read all of it, and Keepfold opens it as a plain vault."
+    )
+    typed = typer.prompt("Type the path again to confirm")
+    if os.path.normcase(Path(typed.strip().strip('"')).expanduser().resolve()) != os.path.normcase(
+        root
+    ):
+        typer.echo("The paths differ; nothing was changed.", err=True)
+        raise typer.Exit(1)
+    seams.release(root)
+    typer.echo(f"Released {root}: permissions no longer apply to this folder.")
+
+
+exclude_app = typer.Typer(
+    no_args_is_help=True,
+    help="Folders where Claude Code sessions get "
+    "no priming and no Keepfold tools (a client's repo, cloned code).",
+)
+
+
+@exclude_app.command("add")
+@cli_command
+def exclude_add(path: Path) -> None:
+    """Exclude a folder and everything under it."""
+    p = str(path.expanduser().resolve())
+    taint.check_config("adding an excluded folder")  # else excluded() says every one already is
+    if f := taint.excluded(p):
+        typer.echo(f"already excluded (by {f})")
+        return
+    taint.write_config(lambda cfg: {"exclude": [*taint.exclude_list(cfg), p]})
+    typer.echo(f"excluded {p} (new Claude Code sessions there: no priming, no Keepfold tools)")
+
+
+@exclude_app.command("remove")
+@cli_command
+def exclude_remove(path: Path) -> None:
+    """Stop excluding a folder (as listed by `keepfold exclude list`)."""
+    p = path.expanduser().resolve()
+
+    def merge(cfg: dict) -> dict:  # under the config lock
+        folders = taint.exclude_list(cfg)
+        keep = [f for f in folders if Path(f).expanduser().resolve() != p]
+        if len(keep) == len(folders):
+            raise VaultError(
+                "invalid_argument", f"{p} is not in the exclude list; see `keepfold exclude list`."
+            )
+        return {"exclude": keep}
+
+    taint.write_config(merge)
+    typer.echo(f"no longer excluded: {p}")
+
+
+@exclude_app.command("list")
+@cli_command
+def exclude_list() -> None:
+    """Print the excluded folders, one per line."""
+    taint.check_config("`keepfold exclude list`")  # an empty list would read as "none excluded"
+    for f in taint.exclude_list():
+        typer.echo(f)
+
+
+@app.command("access")
+@cli_command
+def access_cmd(
+    days: Annotated[int, typer.Option(help="How many days back to list.")] = 30,
+    vault: VaultOpt = None,
+) -> None:
+    """List act-as-me reads (and an old vault's drafts) from the access log, oldest first."""
+    from keepfold import share
+
+    since = (datetime.now() - timedelta(days=days)).date().isoformat()
+    rows = share.access_rows(EventLog(open_vault(vault)).iter_events(), since)
+    for r in rows:
+        ts = parse_ts(r["ts"])
+        typer.echo(
+            f"{r['day']}  {ts.astimezone():%H:%M}  {r['client'] or '-'}  {r['access']}  "
+            f"{r['audience'] or '-'}  {render.plain(r['task'] or '', 80)}"
+        )
+    if not rows:
+        typer.echo(f"no access in the last {days} days")

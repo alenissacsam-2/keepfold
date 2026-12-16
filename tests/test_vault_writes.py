@@ -41,7 +41,8 @@ ALLOWED = {
     "browse/sources.py": "temp copies of browser history databases, deleted after reading",
     "browse/store.py": "browse page zips: temp + os.replace under the browse job lock",
     "chats.py": "imported chat logs in the chats export folder (~/.keepfold), not vault pages",
-    "cli.py": "--out files the owner names and the model-ready mark in ~/.keepfold/models",
+    "cli/evaluate.py": "--out: the chat eval report at a path the owner names",
+    "cli/exchange.py": "--out: the context export file at a path the owner names",
     "export_notes.py": "open_sealed: an encrypted export unpacked into a new or empty folder the "
     "owner names (a .partial temp folder beside it, then os.replace)",
     "redteam.py": "P2's made-up chat export in the red team's own temp folder, not a vault file",

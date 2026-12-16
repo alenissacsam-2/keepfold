@@ -1,0 +1,238 @@
+"""The files a new vault starts with: its folders, the .gitignore, the Obsidian colour groups
+and bases, and the about-me page templates.
+
+`keepfold.cli.scaffold` writes them; other code reads the constants through `keepfold.cli`
+(`ME_PAGES`, `GITIGNORE`, `COLOR_GROUPS`). Data only, no logic.
+"""
+
+from __future__ import annotations
+
+from keepfold.vault import (
+    CHAT_ARCHIVE,
+    PRIVATE_BROWSE_DIR,
+)
+
+SECTIONS = (
+    "me",
+    "tracks",
+    "concepts",
+    "areas",
+    "domains",
+    "mistakes",
+    "problems",
+    "assessments",
+    "applications",
+    "sessions",
+    "events",
+    ".keepfold",
+    "resources",
+    "notes",
+    "projects",
+    "decisions",
+    "loops",
+    "raw",
+)
+
+
+PRE_PUSH = "#!/bin/sh\necho 'keepfold: this vault is local only; push refused.' >&2\nexit 1\n"
+
+
+WORKSPACE_IGNORE = ".obsidian/workspace*.json"
+
+
+PRIVATE_BROWSE_IGNORE = PRIVATE_BROWSE_DIR + "/"  # private browsing never enters git
+
+
+CHAT_ARCHIVE_IGNORE = CHAT_ARCHIVE + "/"  # imported AI chats never enter git
+
+
+TMP_IGNORE = ".*.tmp"  # a crash's leftover vault._atomic_write temp file never enters git
+
+
+FORMAT_KEEP = "!.keepfold/format.json"  # the format stamp is in the vault's history
+
+
+GITIGNORE = (
+    f".keepfold/*\n!.keepfold/config.yaml\n{FORMAT_KEEP}\n{WORKSPACE_IGNORE}\n"
+    f"{PRIVATE_BROWSE_IGNORE}\n{CHAT_ARCHIVE_IGNORE}\n{TMP_IGNORE}\n"
+)
+
+
+OLD_COLOR_GROUPS = [
+    ("[keepfold_status:solid]", "1D9E75"),
+    ("[keepfold_status:learning]", "BA7517"),
+    ("[keepfold_status:needs_refresh]", "993556"),
+    ("path:domains", "7F77DD"),
+    ("path:areas", "888780"),
+    ("path:projects", "7F77DD"),
+    ("path:resources", "888780"),
+    ("path:notes", "888780"),
+    ("path:decisions", "888780"),
+]  # before v6: init upgrades only these
+
+
+COLOR_GROUPS = [  # first match wins in Obsidian, so the order matters
+    ("file:my-topic-map", "FFFFFF"),
+    ("tag:#topic", "F472B6"),
+    ('path:"me/" OR path:"people/"', "FDE68A"),
+    ("[keepfold_status:solid]", "22C55E"),
+    ("[keepfold_status:needs_refresh]", "F59E0B"),
+    ("[keepfold_status:learning]", "3B82F6"),
+    ("[keepfold_status:unverified]", "22D3EE"),
+    ("[keepfold_status:not_started]", "475569"),
+    ('path:"domains/"', "8B5CF6"),
+    ('path:"areas/"', "2DD4BF"),
+    ('path:"problems/"', "FB923C"),
+    ('path:"mistakes/"', "EF4444"),
+    ('path:"assessments/" OR path:"applications/"', "FACC15"),
+    ('path:"projects/"', "84CC16"),
+    ('path:"decisions/"', "10B981"),
+    ('path:"journal/"', "C4B5FD"),
+    ('path:"notes/"', "A78BFA"),
+    ('path:"loops/"', "FDBA74"),
+    ('path:"resources/"', "5B4636"),
+    ('path:"sessions/" OR path:"events/" OR path:"views/" OR path:"raw/"', "3F3F46"),
+    ("file:index OR file:inbox OR file:log OR file:Today OR file:BRIEF", "E2E8F0"),
+]
+
+
+BASES = {
+    "views/Due.base": """filters:
+  and:
+    - file.inFolder("concepts")
+    - keepfold_next <= today()
+views:
+  - type: table
+    name: Due
+    order:
+      - file.name
+      - keepfold_status
+      - keepfold_next
+    sort:
+      - property: keepfold_next
+        direction: ASC
+""",
+    "views/Weak.base": """filters:
+  and:
+    - file.inFolder("concepts")
+    - or:
+        - keepfold_status == "learning"
+        - keepfold_status == "needs_refresh"
+views:
+  - type: table
+    name: Weak
+    order:
+      - file.name
+      - keepfold_status
+      - keepfold_next
+""",
+    "views/Projects.base": """filters:
+  and:
+    - file.inFolder("projects")
+views:
+  - type: table
+    name: Projects
+    groupBy:
+      property: status
+      direction: ASC
+    order:
+      - file.name
+      - status
+      - summary
+      - stack
+""",
+    "views/Resources.base": """filters:
+  and:
+    - file.inFolder("resources")
+views:
+  - type: table
+    name: Resources
+    groupBy:
+      property: status
+      direction: ASC
+    order:
+      - file.name
+      - status
+      - resource_type
+      - summary
+""",
+    "views/Mistakes.base": """filters:
+  and:
+    - file.inFolder("mistakes")
+views:
+  - type: table
+    name: Mistakes
+    order:
+      - file.name
+      - file.mtime
+    sort:
+      - property: file.mtime
+        direction: DESC
+""",
+}
+
+
+def _page(summary: str, *headings: str, intro: str = "") -> str:
+    body = "".join(f"\n## {h}\n" for h in headings)
+    return f"---\nsummary: {summary}\n---\n\n# {summary}\n{intro}{body}"
+
+
+CLAIM_TAIL = ("Past", "Not me")  # v5 F1: reserved on every claim page, never served
+
+
+ME_PAGES = {
+    "me/profile.md": _page("Who I am", "Background", "Current focus", *CLAIM_TAIL),
+    "me/teaching-contract.md": _page(
+        "How to teach me", "Core rules", intro="\nAsk before you teach. Keep answers short.\n"
+    )
+    + (
+        "\n- Ask a closed-book question before explaining.\n\n## Domain overrides\n\n"
+        "<!-- Add `### <domain id>` subsections (e.g. `### math`); only matching ones load. -->\n"
+    ),
+    "me/preferences.md": _page(
+        "My preferences",
+        "Coding",
+        "Communication",
+        "Learning",
+        "Workflow",
+        "Environment",
+        "Career",
+        "Personal",
+        *CLAIM_TAIL,
+    ),
+    "me/goals.md": _page("My goals", "Now", "Later", *CLAIM_TAIL),
+    "me/setup.md": _page("My setup", "Hardware", "Software", *CLAIM_TAIL),
+    "me/personality.md": _page(
+        "How I tick",
+        "Values",
+        "How I think",
+        "How I decide",
+        "Strengths",
+        "Growth edges",
+        "Communication",
+        "Energy and routines",
+        *CLAIM_TAIL,
+        intro="\nOne line per entry: `- <trait> — seen: <evidence> (confirmed YYYY-MM-DD)`.\n",
+    ),
+    "me/portrait.md": _page(
+        "My monthly portrait",
+        intro="\nOne `## YYYY-MM` section per month, drafted by the assistant and approved by "
+        "me.\n",
+    ),
+    "me/core.md": _page(  # prime.core_lines: pinned, first in every prime
+        "Always about me",
+        "Core",
+        *CLAIM_TAIL,
+        intro="\nPinned: every chat starts with these lines, word for word, ahead of "
+        "everything else (500 characters in all; a line that does not fit is left out "
+        "whole). Only lines you write or confirm count.\n",
+    ),
+    "me/voice.md": _page(  # PHASE4 V2: served only by keepfold_as_me
+        "How I write",
+        "Everyone",
+        *CLAIM_TAIL,
+        intro="\nStyle rules per audience: one `## <audience>` section each (professor, friend, "
+        'people/<slug>), e.g. `- Formal greeting, at most 5 sentences, signs "Regards"`.'
+        "\n",
+    ),
+}

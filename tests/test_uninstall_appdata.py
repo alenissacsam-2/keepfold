@@ -5,13 +5,14 @@ import pytest
 from typer.testing import CliRunner
 
 from keepfold import appdata, cli
+from keepfold.cli import install
 
 run = CliRunner().invoke
 
 
 @pytest.fixture
 def kf(home, monkeypatch):
-    monkeypatch.setattr(cli, "uninstall_steps", lambda say: False)
+    monkeypatch.setattr(install, "uninstall_steps", lambda say: False)
     k = home / ".keepfold"
     for name, n in (("models", 3000), ("logs", 10), ("backups", 2048)):
         (k / name).mkdir(parents=True)
