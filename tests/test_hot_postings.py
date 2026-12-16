@@ -5,7 +5,9 @@ exist), builds entries at random points, then writes, changes, forgets and priva
 the log in and compares every AND / OR query with FTS5 `ORDER BY bm25, id`."""
 
 import json
+import math
 import os
+import platform
 import shutil
 import sqlite3
 import tempfile
@@ -26,6 +28,13 @@ from keepfold.index_store import IndexStore
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
+
+# A machine whose SQLite fuses a multiply and an add in bm25 (clang on arm64: macOS, arm64
+# Linux and Windows) fails exact_here(), so the numpy path stays off and no entry is built there;
+# FTS5 answers every query. These tests need the path on.
+NUMPY_PATH = pytest.mark.skipif(
+    not hot.exact_here(), reason="bm25 is not the numpy formula bit for bit here; the path is off"
+)
 
 VOCAB = [
     "alpha",
@@ -209,7 +218,28 @@ def test_the_weights_are_the_bm25_of_index():
 
 
 def test_the_formula_is_bit_exact_on_this_machine():
+    if platform.machine().lower() in ("arm64", "aarch64"):
+        pytest.skip("clang on arm64 may fuse bm25's multiply-adds; the path may be off there")
     assert hot.exact_here()
+
+
+def test_a_fused_multiply_add_in_sqlite_makes_the_scores_inexact():
+    """What keeps an arm64 Mac exact: an FTS5 built with `f + k1 * inner` fused into one rounding
+    gives scores the numpy formula does not reproduce, and invert refuses them, so exact_here()
+    is False there and FTS5 answers."""
+    rows = np.arange(1, 201, dtype=np.int64)
+    f = (rows % 37 + 1).astype(np.float64)
+    d = (rows * 7 % 113 + 3).astype(np.float64)
+    avgdl, nrows = 41.3, 5000
+    idf = hot.idf_of(nrows, len(rows))
+    plain, fused = [], []
+    for x, y in zip(f, 1 - hot.B + hot.B * d / avgdl, strict=True):
+        plain.append(-idf * ((x * (hot.K1 + 1.0)) / (x + hot.K1 * y)))
+        fused.append(-idf * ((x * (hot.K1 + 1.0)) / math.fma(hot.K1, y, x)))
+    assert plain != fused  # the data reaches a case the fusion rounds differently
+    hot.invert(rows, plain, nrows, avgdl, d)  # the unfused scores invert
+    with pytest.raises(hot.Inexact):
+        hot.invert(rows, fused, nrows, avgdl, d)
 
 
 def test_the_tokens_are_the_index_terms():
@@ -220,6 +250,7 @@ def test_the_tokens_are_the_index_terms():
 # ---- exactness -----------------------------------------------------------------------------------
 
 
+@NUMPY_PATH
 def test_hot_words_score_as_fts5_and_the_numpy_path_answers(env, used):
     e = env(synthetic())
     e.warm("common*", "alpha*", "beta*")
@@ -238,6 +269,7 @@ def test_hot_words_score_as_fts5_and_the_numpy_path_answers(env, used):
     assert used["hit"] >= 10  # not through FTS5 by accident
 
 
+@NUMPY_PATH
 def test_exact_words_and_barewords_score_too(env, used):
     e = env(synthetic())
     e.warm("alpha", "common*")
@@ -257,6 +289,7 @@ def test_a_tie_is_broken_by_id_as_order_by_does(env):
     assert e.idx.fts_top('"common"* "alpha"*', 5) == [i for i, _ in want[:5]]
 
 
+@NUMPY_PATH
 def test_a_withheld_page_counts_in_the_idf_and_leaves_the_result(env, used):
     e = env(synthetic())
     e.warm("common*", "alpha*")
@@ -270,6 +303,7 @@ def test_a_withheld_page_counts_in_the_idf_and_leaves_the_result(env, used):
     assert used["hit"]
 
 
+@NUMPY_PATH
 def test_a_changed_forgotten_and_private_page_is_exact_before_any_compaction(env, used):
     e = env(synthetic())
     e.warm("common*", "alpha*", "beta*")
@@ -311,6 +345,7 @@ def _fts5_calls(monkeypatch, e: Env) -> list:
     return calls
 
 
+@NUMPY_PATH
 def test_every_fallback_takes_the_fts5_path(env, monkeypatch, used):
     e = env(synthetic())
     e.warm("common*", "alpha*")
@@ -332,6 +367,7 @@ def test_every_fallback_takes_the_fts5_path(env, monkeypatch, used):
     assert e.hot._entry(e.store.db, "beta*") is None
 
 
+@NUMPY_PATH
 def test_a_word_that_cannot_be_an_entry_takes_fts5(env, monkeypatch, used):
     monkeypatch.setattr(hot, "F_MAX", 3)
     e = env({f"w{i}": ("T", "word " * 5) for i in range(10)})
@@ -397,6 +433,7 @@ def test_a_small_vault_never_makes_an_entry_or_logs(env, monkeypatch):
 # ---- the background step -------------------------------------------------------------------------
 
 
+@NUMPY_PATH
 def test_a_query_queues_and_the_step_builds_one_word(env):
     e = env(synthetic())
     e.idx.find("common alpha", None, 8)
@@ -413,6 +450,7 @@ def test_a_query_queues_and_the_step_builds_one_word(env):
         assert {r[0] for r in e.store.db.execute("SELECT word FROM hot")} == {"common*", "alpha*"}
 
 
+@NUMPY_PATH
 def test_the_scan_thread_builds_what_a_query_queued_and_then_the_path_answers(env, used):
     e = env(synthetic())
     e.store.start_scanner(0.05)
@@ -433,6 +471,7 @@ def test_the_scan_thread_builds_what_a_query_queued_and_then_the_path_answers(en
         e.store.stop_scanner(join=True)
 
 
+@NUMPY_PATH
 def test_below_the_threshold_a_build_learns_and_skips(env, monkeypatch):
     monkeypatch.setattr(hot, "settings", lambda: (True, 20))
     e = env(synthetic())
@@ -443,6 +482,7 @@ def test_below_the_threshold_a_build_learns_and_skips(env, monkeypatch):
         assert e.store.db.execute("SELECT count(*) FROM hot").fetchone()[0] == 1
 
 
+@NUMPY_PATH
 def test_the_build_takes_the_lock_for_the_final_write_only(env, monkeypatch):
     e = env(synthetic())
     reads = []
@@ -481,6 +521,7 @@ def test_a_build_of_a_cleared_epoch_writes_nothing(env):
 # ---- compaction and the storage bound ------------------------------------------------------------
 
 
+@NUMPY_PATH
 def test_compaction_folds_the_log_and_empties_recent(env):
     e = env(synthetic())
     e.warm("common*", "alpha*")
@@ -504,6 +545,7 @@ def test_compaction_folds_the_log_and_empties_recent(env):
         same_as_fts5(e, text, True)
 
 
+@NUMPY_PATH
 def test_the_step_folds_a_log_past_recent_max(env, monkeypatch):
     monkeypatch.setattr(hot, "RECENT_MAX", 3)
     e = env(synthetic())
@@ -520,6 +562,7 @@ def test_the_step_folds_a_log_past_recent_max(env, monkeypatch):
     same_as_fts5(e, "common again", False)
 
 
+@NUMPY_PATH
 def test_a_quiet_store_folds_a_short_log(env, monkeypatch):
     monkeypatch.setattr(hot, "HOT_IDLE_S", 0.0)
     e = env(synthetic())
@@ -533,6 +576,7 @@ def test_a_quiet_store_folds_a_short_log(env, monkeypatch):
     assert e.store.db.execute("SELECT count(*) FROM hot_chg").fetchone()[0] == 0
 
 
+@NUMPY_PATH
 def test_a_log_far_past_recent_max_drops_the_tables_instead(env, monkeypatch):
     monkeypatch.setattr(hot, "LOG_FALLBACK", 2)
     e = env(synthetic())
@@ -563,6 +607,7 @@ def test_a_store_left_with_no_text_still_empties_the_log(env):
     same_as_fts5(e, "alpha", False)
 
 
+@NUMPY_PATH
 def test_the_cap_drops_the_least_recently_used_entry(env, monkeypatch):
     e = env(synthetic())
     e.warm("common*", "alpha*", "beta*")
@@ -601,6 +646,7 @@ def rowid_of(e: Env, id: str) -> int:
 
 
 @pytest.mark.parametrize("how", ["drop", "private"])
+@NUMPY_PATH
 def test_a_forgotten_or_private_page_leaves_recent_at_once_and_every_blob_at_compaction(env, how):
     e = env(synthetic())
     e.write("p010", "T", "common alpha changed")  # in recent now
@@ -628,6 +674,7 @@ def test_a_forgotten_or_private_page_leaves_recent_at_once_and_every_blob_at_com
 
 
 @pytest.mark.parametrize("how", ["drop", "private"])
+@NUMPY_PATH
 def test_scrub_rewrites_the_entries_that_hold_the_rowid_before_the_checkpoint(env, how):
     e = env(synthetic())
     e.warm("common*", "alpha*")
@@ -647,6 +694,7 @@ def test_scrub_rewrites_the_entries_that_hold_the_rowid_before_the_checkpoint(en
     same_as_fts5(e, "alpha", True)
 
 
+@NUMPY_PATH
 def test_scrub_leaves_no_trace_of_a_dropped_page_in_the_file_or_its_wal(env):
     e = env(
         {
@@ -670,6 +718,7 @@ def test_scrub_leaves_no_trace_of_a_dropped_page_in_the_file_or_its_wal(env):
         assert b"zebrafish" not in f.read_bytes(), f.name
 
 
+@NUMPY_PATH
 def test_verify_forgotten_reports_the_hot_and_recent_tables(env, tmp_path):
     e = env({**synthetic(), "px1": ("T", "zebrafish quokka"), "px2": ("T", "zebrafish quokka")})
     e.warm("zebrafish*")
@@ -903,6 +952,7 @@ def counted(monkeypatch):
     return seen
 
 
+@NUMPY_PATH
 def test_a_miss_on_small_words_pays_the_vocabulary_once(env, monkeypatch, counted):
     monkeypatch.setattr(hot, "settings", lambda: (True, 20))  # unique3* and unique1*: 11 pages
     e = env(synthetic())
@@ -918,6 +968,7 @@ def test_a_miss_on_small_words_pays_the_vocabulary_once(env, monkeypatch, counte
     assert counted["est_df"] == 2 and counted == first, counted
 
 
+@NUMPY_PATH
 def test_a_small_word_that_grows_past_the_threshold_is_still_queued(env, monkeypatch, counted):
     monkeypatch.setattr(hot, "settings", lambda: (True, 20))
     e = env(synthetic())
@@ -930,6 +981,7 @@ def test_a_small_word_that_grows_past_the_threshold_is_still_queued(env, monkeyp
     assert "unique3*" in e.hot._want and e.hot._want["unique3*"] >= 20, e.hot._want
 
 
+@NUMPY_PATH
 def test_a_word_that_cannot_be_an_entry_asks_for_no_snapshot(env, monkeypatch, counted):
     monkeypatch.setattr(hot, "F_MAX", 3)
     e = env({f"w{i}": ("T", "word " * 5) for i in range(10)})
