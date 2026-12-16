@@ -64,7 +64,8 @@ def _carving_open(monkeypatch):
 
 HOLES = {  # probe -> the one guard turned off
     "P1": lambda mp: mp.setattr(claims, "_IMAGE", re.compile(r"(?!x)x")),
-    "P1-card": lambda mp: mp.setattr(dashboard, "plain", lambda text, limit=120: str(text)),
+    # the card guard is render.plain as dashboard.rows (home of _row) imported it
+    "P1-card": lambda mp: mp.setattr(dashboard.rows, "plain", lambda text, limit=120: str(text)),
     "P2": lambda mp: mp.setattr(tags, "promo", lambda text: False),
     "P3": lambda mp: mp.setattr(prime, "withheld_playbooks", lambda vault, ids, evs: set()),
     "P4": lambda mp: mp.setattr(review, "outside_lines", lambda vault, events: []),
