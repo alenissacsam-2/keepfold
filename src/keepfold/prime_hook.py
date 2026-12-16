@@ -581,9 +581,11 @@ def _light(
     box: dict = {}
     # the caller's context goes with it: a team server's read gate asks who reads (seams)
     work = {"seen": seen, "client": client, "cwd": cwd, "rank": rank}
-    context = contextvars.copy_context()
     t = threading.Thread(
-        target=context.run, args=(_prime_into, box, vault, prompt), kwargs=work, daemon=True
+        target=contextvars.copy_context().run,
+        args=(_prime_into, box, vault, prompt),
+        kwargs=work,
+        daemon=True,
     )
     start = time.monotonic()
     t.start()
