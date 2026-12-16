@@ -26,7 +26,7 @@ class LazyRow(dict):
     """A row of `IndexStore.rows()` above the lazy threshold: `kind` and `title` are held; the
     `body` is read from the store when asked for (`row["body"]`, `row.get("body")`), never kept,
     so a loop over every page holds one body at a time; `fields` arrives as the stored JSON text
-    and is decoded on first use (R71 F5: a reopen decodes none of them). A page that is gone
+    and is decoded on first use (a reopen decodes none of them). A page that is gone
     reads as "".
 
     `fields` is a key like `kind`: every read that would list or copy the keys (`{**row}`,
@@ -59,6 +59,7 @@ class LazyRow(dict):
         raise KeyError(key)
 
     def get(self, key, default=None):
+        """`dict.get` that reads a lazy body when asked for `body`."""
         if key == "fields":
             self._thaw()
         return self["body"] if key == "body" else super().get(key, default)

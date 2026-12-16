@@ -209,6 +209,8 @@ class _SyncMixin:
             self._rewrote = False
 
     def _write(self, preps, hidden: set[str], changed: set[str]) -> None:
+        """Write one batch of prepared pages in one transaction; a page that stopped parsing leaves
+        the index, two files with one id keep the first."""
         if not preps:
             return
         with self._tx():

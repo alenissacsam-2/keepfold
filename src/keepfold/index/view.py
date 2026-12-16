@@ -67,10 +67,11 @@ class _ViewMixin:
         st.poll()
 
     def _settle_withhold(self) -> None:
+        """Recompute the withheld set; a change drops the caches that depend on it."""
         w = frozenset(self.withhold(self)) if self.withhold else frozenset()
         if w != self._withheld:
-            self._withheld, self._pcache = w, None
-            self._wver += 1
+            self._withheld, self._private_cache = w, None
+            self._withheld_version += 1
 
     def _not_withheld(self, col: str) -> str:
         """` AND <col> NOT IN (<this view's withheld ids>)` for a query on the store's tables,
@@ -79,21 +80,22 @@ class _ViewMixin:
             return ""
         db = self._store.db
         have = db.execute(
-            "SELECT 1 FROM temp.sqlite_master WHERE name = ?", (self._wname,)
+            "SELECT 1 FROM temp.sqlite_master WHERE name = ?", (self._withheld_table,)
         ).fetchone()
-        if self._wbuilt != self._wver or not have:
+        if self._withheld_built != self._withheld_version or not have:
+            table = self._withheld_table
             db.execute(
-                f"CREATE TEMP TABLE IF NOT EXISTS {self._wname}(id TEXT PRIMARY KEY) WITHOUT ROWID"
+                f"CREATE TEMP TABLE IF NOT EXISTS {table}(id TEXT PRIMARY KEY) WITHOUT ROWID"
             )
-            db.execute(f"DELETE FROM temp.{self._wname}")
+            db.execute(f"DELETE FROM temp.{self._withheld_table}")
             # one JSON array, not a row per id: a core-only client withholds every page (50k
             # ids: executemany took 0.2-0.4 s, json_each about a tenth of that)
             db.execute(
-                f"INSERT OR IGNORE INTO temp.{self._wname} SELECT value FROM json_each(?)",
+                f"INSERT OR IGNORE INTO temp.{self._withheld_table} SELECT value FROM json_each(?)",
                 (json.dumps(sorted(self._withheld)),),
             )  # sorted: appends
-            self._wbuilt = self._wver
-        return f" AND {col} NOT IN (SELECT id FROM temp.{self._wname})"
+            self._withheld_built = self._withheld_version
+        return f" AND {col} NOT IN (SELECT id FROM temp.{self._withheld_table})"
 
     def _q(self, sql: str, args: tuple = (), col: str = "", col1: str = "") -> list:
         """The rows of `sql`, with `{nw}` where the filter on column `col` goes (this view's
@@ -138,7 +140,7 @@ class _ViewMixin:
         """A number that changes when a page is added, changed or dropped (by any process, once
         seen) or this view's withheld set changes: `memo` keeps a fold while it holds."""
         self._fresh()
-        return (self._store.gen << 20) | (self._wver & 0xFFFFF)
+        return (self._store.gen << 20) | (self._withheld_version & 0xFFFFF)
 
     @property
     def _notes(self) -> Mapping[str, dict]:
@@ -186,15 +188,16 @@ class _ViewMixin:
         st = self._store
         if not self._ok():
             return frozenset()
-        key = (st.gen, self._wver)
-        if self._pcache is None or self._pcache[0] != key:
+        key = (st.gen, self._withheld_version)
+        if self._private_cache is None or self._private_cache[0] != key:
             marks, rows = st.marked(), st.rows()
             held = frozenset(i for i in self._withheld if i in rows or i in marks)
-            self._pcache = (key, frozenset(marks) | held)
-        return self._pcache[1]
+            self._private_cache = (key, frozenset(marks) | held)
+        return self._private_cache[1]
 
     @property
     def snapshot_path(self) -> Path:
+        """Where the legacy snapshot file lives."""
         return self.vault.root / consts.SNAPSHOT
 
     @staticmethod
@@ -204,7 +207,7 @@ class _ViewMixin:
 
     def _snapshot_data(self) -> dict:
         """The legacy snapshot (schema 1) of this view's pages: what the hooks and the dashboard
-        still read until F2 moves them to the store. A page this view withholds is left out,
+        still read until those readers move to the store. A page this view withholds is left out,
         as a hidden one always was (its own `private: true` is kept as a marker, but for a
         mistake, which `planner.hidden` hides)."""
         files = {}
@@ -221,7 +224,7 @@ class _ViewMixin:
 
     @property
     def dirty(self) -> bool:
-        """Compatibility, until F2 moves the snapshot's readers (the prime hook, the delta, the
+        """Compatibility, until the snapshot's readers (the prime hook, the delta, the
         dashboard) to the store: is the legacy snapshot file behind this view? Missing, or a
         page changed in the store since this view last wrote it (or opened)."""
         if not self.save or not self.snapshot_path.is_file():
@@ -230,7 +233,7 @@ class _ViewMixin:
         return self._store.gen != (self._opened_gen if self._saved_gen is None else self._saved_gen)
 
     def save_snapshot(self) -> None:
-        """Compatibility, until F2 moves the snapshot's readers to the store: write the legacy
+        """Compatibility, until the snapshot's readers move to the store: write the legacy
         file from the store's pages. Only callers that ask do (a server's exit, the team
         snapshot job); the index never writes it on its own. A failure only logs."""
         if not self.save:

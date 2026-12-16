@@ -92,6 +92,7 @@ class _PrepareMixin:
             return None
 
     def _state_of(self, prep: _Prep, hidden: set[str]) -> int:
+        """The state a prepared page is stored in: private, hidden by a parent, or open."""
         return PRIVATE if is_private(prep.note) else HIDDEN if prep.note.id in hidden else OPEN
 
     def _prepare_items(

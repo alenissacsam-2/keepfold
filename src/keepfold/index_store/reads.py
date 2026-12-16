@@ -36,6 +36,7 @@ class _ReadsMixin:
         return {"kind": kind, "title": title, "fields": fields, "body": body}
 
     def _load_rows(self) -> None:
+        """Read every row of `pages` into the process-wide maps."""
         db = self.db
         rows, marks, rid = {}, {}, {}
         # above the threshold the load leaves the body column unread (it is most of the file)
@@ -51,14 +52,18 @@ class _ReadsMixin:
                 marks[r[0]] = r[1]
         self._rows, self._marks, self._memos = rows, marks, {}
         self._bodies = (-1, {})
-        self._p_id, self._p_stat, self._id_p = None, {}, {}  # built again by `files`
+        self._id_of_path, self._stat_of_path, self._path_of_id = (
+            None,
+            {},
+            {},
+        )  # built again by `files`
         self._seen = (
             int(self._meta("gen") or 0),
             self._meta("epoch") or "",
             db.execute("PRAGMA data_version").fetchone()[0],
         )
         self.gen = self._seen[0]
-        self._rid = rid  # the load walked every row already
+        self._id_of_rowid = rid  # the load walked every row already
 
     def rowid_ids(self, fresh: bool = False) -> Mapping[int, str]:
         """rowid -> id of every page row (the rowid the search tables carry), one per process,
@@ -66,9 +71,9 @@ class _ReadsMixin:
         never change it."""
         with self.lock:
             self.rows()
-            if fresh or self._rid is None:
-                self._rid = dict(self.db.execute("SELECT rowid, id FROM pages"))
-            return self._rid
+            if fresh or self._id_of_rowid is None:
+                self._id_of_rowid = dict(self.db.execute("SELECT rowid, id FROM pages"))
+            return self._id_of_rowid
 
     def is_lazy(self) -> bool:
         """Do the rows of `rows()` hold no body (more pages than `lazy_above`)?"""
@@ -121,6 +126,7 @@ class _ReadsMixin:
             last = rows[-1][0]
 
     def _body_batch(self, last: int, where: str, kinds: tuple) -> list:
+        """One batch of (rowid, id, body, title) after rowid `last`, under the lock."""
         with self.lock:
             return self.db.execute(
                 f"SELECT rowid, id, body, title FROM pages WHERE state = 0 AND rowid > ?{where} "
@@ -142,13 +148,17 @@ class _ReadsMixin:
         `Index._ids` and `Index._stats` show, kept level with the store. Read, never change."""
         with self.lock:
             self.rows()
-            if self._p_id is None:
+            if self._id_of_path is None:
                 root = self.vault.root
-                self._p_id, self._p_stat, self._id_p = {}, {}, {}
+                self._id_of_path, self._stat_of_path, self._path_of_id = {}, {}, {}
                 for rel, id, mt, sz in self.db.execute("SELECT rel, id, mtime_ns, size FROM pages"):
                     path = root / rel
-                    self._p_id[path], self._p_stat[path], self._id_p[id] = id, (mt, sz), path
-            return self._p_id, self._p_stat
+                    self._id_of_path[path], self._stat_of_path[path], self._path_of_id[id] = (
+                        id,
+                        (mt, sz),
+                        path,
+                    )
+            return self._id_of_path, self._stat_of_path
 
     def count(self, open_only: bool = True) -> int:
         """How many pages the file holds: the open ones, or every row (markers too)."""
@@ -278,10 +288,13 @@ class _ReadsMixin:
             changed.add(id)
             self._rows.pop(id, None)
             self._marks.pop(id, None)
-            self._rid = None  # a tombstone does not carry the rowid
-            if self._p_id is not None and (path := self._id_p.pop(id, None)) is not None:
-                self._p_id.pop(path, None)
-                self._p_stat.pop(path, None)
+            self._id_of_rowid = None  # a tombstone does not carry the rowid
+            if (
+                self._id_of_path is not None
+                and (path := self._path_of_id.pop(id, None)) is not None
+            ):
+                self._id_of_path.pop(path, None)
+                self._stat_of_path.pop(path, None)
         return changed
 
     def _poll_written(self, seen: int) -> set[str]:
@@ -294,8 +307,8 @@ class _ReadsMixin:
             (seen,),
         ):
             changed.add(r[0])
-            if self._rid is not None:
-                self._rid[r[9]] = r[0]
+            if self._id_of_rowid is not None:
+                self._id_of_rowid[r[9]] = r[0]
             if r[1] == OPEN:
                 self._rows[r[0]] = self._row(
                     r[0], r[2], r[3], r[4] if self._lazy else json.loads(r[4]), r[5]
@@ -304,6 +317,6 @@ class _ReadsMixin:
             else:
                 self._rows.pop(r[0], None)
                 self._marks[r[0]] = r[1]
-            if self._p_id is not None:
+            if self._id_of_path is not None:
                 self._set_file(r[6], r[0], r[7], r[8])
         return changed

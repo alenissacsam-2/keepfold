@@ -90,13 +90,13 @@ class _WritesMixin:
             except BaseException:
                 with contextlib.suppress(sqlite3.Error):
                     self.db.execute("ROLLBACK")
-                self._pending, self._pend_files, self._pend_rid = {}, {}, {}
+                self._pending, self._pending_files, self._pending_rowids = {}, {}, {}
                 self.gen = gen0
                 raise
             finally:
                 self._depth = 0
-            self._apply(self._pending, self._pend_files)
-            self._pending, self._pend_files, self._pend_rid = {}, {}, {}
+            self._apply(self._pending, self._pending_files)
+            self._pending, self._pending_files, self._pending_rowids = {}, {}, {}
 
     def _begin(self) -> None:
         """Open the outermost transaction and read the state a write depends on, under the write
@@ -111,9 +111,9 @@ class _WritesMixin:
         """Take a committed transaction's changes into the process-wide maps (those loaded)."""
         if self._rows is not None:
             self._apply_rows(pending)
-        if self._rid is not None:
+        if self._id_of_rowid is not None:
             self._apply_rowids()
-        if self._p_id is not None:
+        if self._id_of_path is not None:
             self._apply_files(files)
 
     def _apply_rows(self, pending: dict) -> None:
@@ -130,11 +130,11 @@ class _WritesMixin:
                 self._marks[id] = state
 
     def _apply_rowids(self) -> None:
-        for rowid, id in self._pend_rid.items():
+        for rowid, id in self._pending_rowids.items():
             if id is None:
-                self._rid.pop(rowid, None)
+                self._id_of_rowid.pop(rowid, None)
             else:
-                self._rid[rowid] = id
+                self._id_of_rowid[rowid] = id
 
     def _apply_files(self, files: dict) -> None:
         for rel, ch in files.items():
@@ -144,20 +144,24 @@ class _WritesMixin:
                 self._set_file(rel, *ch)
 
     def _set_file(self, rel: str, id: str, mtime_ns: int, size: int) -> None:
-        assert self._p_id is not None
+        assert self._id_of_path is not None
         path = self.vault.root / rel
-        if (old := self._id_p.get(id)) is not None and old != path:  # the id moved
-            self._p_id.pop(old, None)
-            self._p_stat.pop(old, None)
-        self._p_id[path], self._p_stat[path], self._id_p[id] = id, (mtime_ns, size), path
+        if (old := self._path_of_id.get(id)) is not None and old != path:  # the id moved
+            self._id_of_path.pop(old, None)
+            self._stat_of_path.pop(old, None)
+        self._id_of_path[path], self._stat_of_path[path], self._path_of_id[id] = (
+            id,
+            (mtime_ns, size),
+            path,
+        )
 
     def _unset_file(self, rel: str) -> None:
-        assert self._p_id is not None
+        assert self._id_of_path is not None
         path = self.vault.root / rel
-        if (id := self._p_id.pop(path, None)) is not None:
-            self._p_stat.pop(path, None)
-            if self._id_p.get(id) == path:  # not already given to the id's new file
-                self._id_p.pop(id)
+        if (id := self._id_of_path.pop(path, None)) is not None:
+            self._stat_of_path.pop(path, None)
+            if self._path_of_id.get(id) == path:  # not already given to the id's new file
+                self._path_of_id.pop(id)
 
     def _bump(self) -> int:
         self.gen += 1
@@ -269,8 +273,8 @@ class _WritesMixin:
                 self._del_derived(rowid)
             if self._hot_armed:
                 self.db.execute("INSERT INTO hot_chg VALUES (?, ?)", (rowid, gen))
-            self._pend_files[rel] = (note.id, mtime_ns, size)
-            self._pend_rid[rowid] = note.id
+            self._pending_files[rel] = (note.id, mtime_ns, size)
+            self._pending_rowids[rowid] = note.id
             if d is None:
                 self._pending[note.id] = (state, None)
             else:
@@ -341,8 +345,8 @@ class _WritesMixin:
                 self.db.execute("DELETE FROM gone WHERE gen <= ?", (gen - consts.GONE_KEEP,))
                 self._set_meta("gone_floor", str(max(0, gen - consts.GONE_KEEP)))
             self._pending[old[1]] = (DROPPED, None)
-            self._pend_files[rel] = None
-            self._pend_rid[old[0]] = None
+            self._pending_files[rel] = None
+            self._pending_rowids[old[0]] = None
             return old[1]
 
 

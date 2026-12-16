@@ -51,7 +51,7 @@ CREATE INDEX gone_gen ON gone(gen);
 
 
 TABLES = _tables()
-# R60 G1: the name keys of the graph (keepfold.graph). Apart from TABLES: a file made before it
+# The name keys of the graph (keepfold.graph). Apart from TABLES: a file made before it
 # gets it at open (`_add_graph`), with no FORMAT bump, so no user's index is built again
 GRAPH_TABLES = """
 CREATE TABLE IF NOT EXISTS ment(key TEXT NOT NULL, src TEXT NOT NULL, PRIMARY KEY (key, src))

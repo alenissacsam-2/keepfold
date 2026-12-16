@@ -55,7 +55,7 @@ class _FoldsMixin:
         self._set_meta("folds", self._folds_key())
         self._set_meta("folds_blocking", index_cols.FOLDS_BLOCKING)
 
-    # ---- the folds rebuild in batches (R71 B9) ----------------------------------------
+    # ---- the folds rebuild in batches ----------------------------------------
     # Above `lazy_above()` pages a changed FOLDS stamp does not re-derive in one transaction (it
     # blocked the first read for minutes at 1M and made a WAL the size of the search tables).
     # `_fold_begin` makes the new tables (`*_new`) and `meta.folds_next` / `folds_last_rowid`;

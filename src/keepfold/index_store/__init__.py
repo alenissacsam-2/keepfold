@@ -153,15 +153,15 @@ class IndexStore(
         # row-map changes of the open transaction: id -> (state, row); None: dropped
         self._pending: dict[str, tuple[int, dict | None] | None] = {}
         # the page files by path, built when a view first asks (`files`) and kept level after;
-        # `_pend_files` (rel -> (id, mtime_ns, size) or None) is the open transaction's share
-        self._p_id: dict[Path, str] | None = None
-        self._p_stat: dict[Path, tuple[int, int]] = {}
-        self._id_p: dict[str, Path] = {}
-        self._pend_files: dict[str, tuple[str, int, int] | None] = {}
+        # `_pending_files` (rel -> (id, mtime_ns, size) or None) is the open transaction's share
+        self._id_of_path: dict[Path, str] | None = None
+        self._stat_of_path: dict[Path, tuple[int, int]] = {}
+        self._path_of_id: dict[str, Path] = {}
+        self._pending_files: dict[str, tuple[str, int, int] | None] = {}
         # rowid -> id of every page row (`rowid_ids`), kept level with the writes: a rowid the
-        # open transaction wrote waits in `_pend_rid` (None: dropped) until it commits
-        self._rid: dict[int, str] | None = None
-        self._pend_rid: dict[int, str | None] = {}
+        # open transaction wrote waits in `_pending_rowids` (None: dropped) until it commits
+        self._id_of_rowid: dict[int, str] | None = None
+        self._pending_rowids: dict[int, str | None] = {}
         self._memos: dict[str, tuple[int, Any]] = {}
         # name -> (gen read as of, epoch, id -> value): `folded`'s per-page results
         self._folds: dict[str, tuple[int, str, dict[str, Any]]] = {}

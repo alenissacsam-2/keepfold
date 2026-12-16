@@ -23,6 +23,7 @@ class _ReadMixin:
     # ---- read -------------------------------------------------------------
 
     def _resolve(self, id: str) -> str:
+        """`id` itself, or the catalog's match for it; `unknown_id` with suggestions when none."""
         if id in self._notes:
             return id
         kinds = ("domain", "area", "concept")
@@ -39,6 +40,7 @@ class _ReadMixin:
         )
 
     def _visible(self, ids: list[str]) -> list[str]:
+        """`ids` without the pages no result may name."""
         private = self._private
         return [i for i in ids if i not in private]
 

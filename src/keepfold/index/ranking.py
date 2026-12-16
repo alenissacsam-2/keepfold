@@ -64,6 +64,7 @@ class _RankingMixin:
         return self.hot_scores(p[1], p[0])
 
     def _rowid_ids(self, rows: list[int]) -> Mapping[int, str]:
+        """The store's rowid map, read again once if a rowid of `rows` is not in it."""
         ids = self._store.rowid_ids()
         return ids if all(r in ids for r in rows) else self._store.rowid_ids(fresh=True)
 
@@ -166,16 +167,16 @@ class _RankingMixin:
         if not snippets or not rows:
             return base
         out = {}
-        with self._mem_lock:
-            if self._mem is None:
-                self._mem = sqlite3.connect(":memory:", check_same_thread=False)
+        with self._snippet_lock:
+            if self._snippet_db is None:
+                self._snippet_db = sqlite3.connect(":memory:", check_same_thread=False)
                 cols = ", ".join(
                     c + (" UNINDEXED" if c in ("id", "kind") else "") for c in _FTS_COLS
                 )
-                self._mem.execute(
+                self._snippet_db.execute(
                     f'CREATE VIRTUAL TABLE fts USING fts5({cols}, tokenize="{FTS_TOKENIZE}")'
                 )
-            db = self._mem
+            db = self._snippet_db
             db.execute("DELETE FROM fts")
             db.executemany(
                 f"INSERT INTO fts({', '.join(_VIEW_COLS)}) VALUES "
@@ -191,6 +192,7 @@ class _RankingMixin:
         return [i for i, _ in self._by_rowid("SELECT rowid, 0 FROM fts WHERE fts MATCH ?", match)]
 
     def fts_any(self, match: str) -> bool:
+        """Does `match` find at least one page this view shows?"""
         self._fresh()
         return bool(self._q("SELECT 1 FROM fts WHERE fts MATCH ?{nw} LIMIT 1", (match,), "fts.id"))
 
@@ -255,7 +257,7 @@ class _RankingMixin:
             )
             if self._withheld:
                 self._not_withheld("")  # builds the temp table
-                held = f"IN (SELECT id FROM temp.{self._wname})"
+                held = f"IN (SELECT id FROM temp.{self._withheld_table})"
                 n -= db.execute(
                     f"SELECT count(*) FROM pages WHERE state = 0 AND id {held}"
                 ).fetchone()[0]

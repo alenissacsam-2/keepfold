@@ -81,17 +81,17 @@ class Index(_ViewMixin, _RankingMixin, _GraphMixin, _FindMixin, _ReadMixin):
         self._store = IndexStore.open(vault, shared=save)
         self._own_store = not save  # a store of this view alone
         self._withheld: frozenset[str] = frozenset()
-        self._wver = 0  # moves with `_withheld`: part of `gen` and of every cache below
-        self._wname = f"w{next(_VIEWS)}"  # this view's temp table of withheld ids
-        self._wbuilt = -1
-        self._mem: sqlite3.Connection | None = None  # `_cut`'s one in-memory FTS5 table
-        self._mem_lock = threading.Lock()
-        weakref.finalize(self, _drop_temp, self._store, self._wname)
+        self._withheld_version = 0  # moves with `_withheld`: part of `gen` and of every cache below
+        self._withheld_table = f"w{next(_VIEWS)}"  # this view's temp table of withheld ids
+        self._withheld_built = -1
+        self._snippet_db: sqlite3.Connection | None = None  # `_cut`'s one in-memory FTS5 table
+        self._snippet_lock = threading.Lock()
+        weakref.finalize(self, _drop_temp, self._store, self._withheld_table)
         self._over: dict[str, Any] = {}  # `_notes`, `_ids`, `_stats` as a copy sets them
         self._opened_gen = -1  # the store's gen once opened: later changes make the snapshot stale
         self._view = _Rows(self)
         self._saved_gen: int | None = None  # the store's gen when this view last wrote the snapshot
-        self._pcache: tuple[tuple[int, int], frozenset[str]] | None = None
+        self._private_cache: tuple[tuple[int, int], frozenset[str]] | None = None
         self._memo: dict[str, tuple[int, Any]] = {}
         n = self.refresh(scan)  # scan=False: the caller knows the store was scanned a moment ago
         if self._ok() and not n:  # nothing changed since the store was opened: as saved

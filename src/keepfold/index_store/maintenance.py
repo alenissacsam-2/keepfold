@@ -21,7 +21,7 @@ class _MaintenanceMixin:
         contentless tables (phon, phw) keep a deleted row's words in their segments until a
         merge, so rewrite them without it (`optimize`; secure_delete zeroes what that frees),
         then truncate the WAL, whose old frames hold the page images. Forget calls it after
-        its `_drop_page`s (F2). Costs a rewrite of those two tables."""
+        its `_drop_page`s. Costs a rewrite of those two tables."""
         with self.lock:
             self._lost_text = self._rewrote = False
             with self._tx():
@@ -33,7 +33,7 @@ class _MaintenanceMixin:
                 # reads everything again, which is what a floor at the current gen asks for
                 self.db.execute("DELETE FROM gone")
                 self._set_meta("gone_floor", self._meta("gen") or "0")
-            with contextlib.suppress(sqlite3.Error):  # busy: a reader pins a frame; F2 retries
+            with contextlib.suppress(sqlite3.Error):  # busy: a reader pins a frame; forget retries
                 self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
 
     def integrity(self) -> bool:

@@ -56,13 +56,14 @@ class _GraphMixin:
 
     def typed_edges(self) -> list[tuple[str, str, str]]:
         """(src, dst, type) of every typed (non-`mentions`) edge to a page that is there and
-        open (`nodes` holds open pages only; an edge's src is always open). R60 G4's night."""
+        open (`nodes` holds open pages only; an edge's src is always open)."""
         return self._q(
             "SELECT e.src, e.dst, e.type FROM edges e JOIN nodes n ON n.id = e.dst "
             "WHERE e.type <> 'mentions'"
         )
 
     def _edge_dsts(self, id: str, type: str) -> list[str]:
+        """Targets of the edges of `type` out of `id` (none when `id` is withheld)."""
         if id in self._withheld:
             return []
         return [
@@ -70,6 +71,7 @@ class _GraphMixin:
         ]
 
     def _edge_srcs(self, id: str, type: str, kind: str) -> list[str]:
+        """Sources of the edges of `type` into `id`, from pages of `kind`, in id order."""
         return [
             r[0]
             for r in self._q(
@@ -101,4 +103,5 @@ class _GraphMixin:
         )
 
     def phw_match(self, match: str) -> list[str]:
+        """Ids of the pages this view shows that `match` finds in the `phw` table."""
         return [i for i, _ in self.phw(match)]

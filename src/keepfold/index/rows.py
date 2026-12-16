@@ -39,6 +39,7 @@ class _Rows(Mapping):
         return row
 
     def get(self, id: str, default=None):
+        """The row of `id`, or `default` when it is gone or withheld."""
         row = self._data().get(id)
         return default if row is None or id in self._ix._withheld else row
 
@@ -54,16 +55,19 @@ class _Rows(Mapping):
 
     # lists, copied first: another thread's commit may change the shared map during a loop
     def keys_list(self) -> list[str]:
+        """The ids of the pages this view shows, copied."""
         w = self._ix._withheld
         rows = list(self._data())
         return [i for i in rows if i not in w] if w else rows
 
     def items(self):  # type: ignore[override]
+        """(id, row) of the pages this view shows, copied."""
         w = self._ix._withheld
         rows = list(self._data().items())
         return [kv for kv in rows if kv[0] not in w] if w else rows
 
     def values(self):  # type: ignore[override]
+        """The rows of the pages this view shows, copied."""
         return [r for _, r in self.items()]
 
 

@@ -31,6 +31,7 @@ class _FindMixin:
         return getattr(self.states.get(id), "state", None) or "not_started"
 
     def _hit(self, id: str, kind: str, title: str, snippet: str, query: str = "") -> dict:
+        """One hit as a tool returns it: kind, title, summary, state and a one-line snippet."""
         state = self._state(id) if kind == "concept" else None
         summary = self._notes[id]["fields"].get("summary")
         snippet = _shown(snippet, summary, query)
@@ -45,6 +46,7 @@ class _FindMixin:
         }
 
     def _state_ids(self, kind: str) -> list[str]:
+        """Ids of the concepts in state `kind` (due: by next due day; weak; ready)."""
         concepts = [
             r[0]
             for r in self._q(

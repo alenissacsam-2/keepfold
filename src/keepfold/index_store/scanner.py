@@ -78,7 +78,7 @@ class _ScannerMixin:
                 s[0].join(10)
 
     def _scan_loop(self, stop: threading.Event, min_s: float) -> None:
-        with callgate.background():  # R71 B8: every step below rests while a tool call runs
+        with callgate.background():  # every step below rests while a tool call runs
             self._scan_steps(stop, min_s)
 
     def _scan_steps(self, stop: threading.Event, min_s: float) -> None:
@@ -97,7 +97,7 @@ class _ScannerMixin:
             except Exception as e:  # noqa: BLE001  (tried again at the next step, never fatal)
                 more = False
                 log.warning("index store: folds rebuild step failed (%s)", type(e).__name__)
-            try:  # the hot postings' step (R71 B3): one build or fold at a time, between scans
+            try:  # the hot postings' step: one build or fold at a time, between scans
                 end, hot_more = time.monotonic() + max(1.0, consts.SCAN_IDLE_X * spent), False
                 callgate.yield_now()
                 while self.hot.step(stop):
@@ -140,7 +140,7 @@ class _ScannerMixin:
     def scan_outside(self, stop: threading.Event | None = None) -> int:
         """Bring the store level with edits made outside this process (Obsidian, a sync): list
         and stat every page file with the lock free, find the files whose stat differs from
-        `_p_stat` (and the unconfirmed rows), then read just those under the lock. Own writes
+        `_stat_of_path` (and the unconfirmed rows), then read just those under the lock. Own writes
         go first (`mark_dirty`). Returns how many pages changed. shortcut: a listing with no
         page at all against a store with pages is a vanished folder, not a delete: skipped."""
         root = self.vault.root
@@ -173,6 +173,7 @@ class _ScannerMixin:
             return len(changed)
 
     def _rel_kind(self, path: Path) -> tuple[str, str] | None:
+        """(rel, kind) of a page file under the vault, or None for any other path."""
         try:
             rel = Path(path).relative_to(self.vault.root).as_posix()
         except ValueError:

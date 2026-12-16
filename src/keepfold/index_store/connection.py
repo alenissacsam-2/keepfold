@@ -41,6 +41,8 @@ class _ConnectionMixin:
         self.why_memory = f"the folder cannot be written ({why})"
 
     def _connect(self) -> None:
+        """Open the file, with the fallbacks: a damaged file is set aside and built again, one that
+        cannot be opened or written is served from memory."""
         if self.path is not None:
             try:
                 self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -184,12 +186,12 @@ class _ConnectionMixin:
 
     def _reset_maps(self) -> None:
         """Forget the process-wide maps (rows, markers, files, memos): the next use loads them."""
-        self._rows, self._pending, self._pend_files = None, {}, {}
+        self._rows, self._pending, self._pending_files = None, {}, {}
         self._bodies = (-1, {})
-        self._rid, self._pend_rid = None, {}
+        self._id_of_rowid, self._pending_rowids = None, {}
         self.scanned = None
         self._marks, self._memos = {}, {}
-        self._p_id, self._p_stat, self._id_p = None, {}, {}
+        self._id_of_path, self._stat_of_path, self._path_of_id = None, {}, {}
         self._fold_on, self._fold_last = False, None
         self._hot_armed = False
         self.hot.drop_caches()
@@ -261,10 +263,12 @@ class _ConnectionMixin:
         return index_cols.FOLDS
 
     def _meta(self, k: str) -> str | None:
+        """The value of `meta.k`, or None."""
         r = self.db.execute("SELECT v FROM meta WHERE k = ?", (k,)).fetchone()
         return r[0] if r else None
 
     def _set_meta(self, k: str, v: str) -> None:
+        """Set `meta.k` (inside a transaction, so it lands with the writes it describes)."""
         self.db.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (k, v))
 
     def _levels(self) -> None:
@@ -299,6 +303,7 @@ class _ConnectionMixin:
             self._fold_begin(want)
 
     def is_open(self) -> bool:
+        """Does the store hold an open connection?"""
         return self._db is not None
 
     def add_helper(self, helper) -> None:

@@ -58,7 +58,7 @@ def _once(terms: list[str]) -> list[str]:
 
 def fts_query(text: str, any_word: bool = False, syntax: bool = False) -> str:
     """User text to a safe MATCH string: each word a quoted prefix term, ANDed. `any_word` ORs
-    the words and drops stopwords instead. '' if none. With `syntax` (agent search, RR-33) a
+    the words and drops stopwords instead. '' if none. With `syntax` (agent search) a
     "quoted span" is an exact phrase and a leading -word excludes that word; a query with no
     positive term left, or one FTS5 refuses, falls back to the literal form."""
     text = normalize_for_search(text or "")
