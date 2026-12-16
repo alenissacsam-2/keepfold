@@ -274,7 +274,7 @@ def test_every_config_write_follows_a_shown_plan():
         ("app/routes/review.py", "ReviewRoutes._clicks", "refresh_rules"),
         ("app/routes/setup.py", "SetupRoutes.privacy", "refresh_rules"),  # hide_ids switch
         ("migrate.py", "_apps", "migrate_old_entries"),
-        ("doctor.py", "check_old_connections", "migrate_old_entries"),  # dry_run only
+        ("doctor/apps.py", "check_old_connections", "migrate_old_entries"),  # dry_run only
         (rules, "Rules.apply", "_rule_write"),
         (rules, "Rules.remove", "_rule_write"),
         (registry, "refresh_rules", "_rule_write"),
