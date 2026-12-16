@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import json
 import re
+import statistics
 import subprocess
 import sys
+import time
 
 import pytest
 import typer
@@ -243,3 +245,20 @@ class _Runner:
 def test_llm_test_exits_1_when_the_runner_gives_no_valid_answer(monkeypatch, answer, code):
     monkeypatch.setattr("keepfold.cli.llm._local_llm", lambda *a, **k: _Runner(answer))
     assert runner.invoke(app, ["llm", "test"]).exit_code == code
+
+
+# It was 3.4 s. The aim is 1.2 s, but on the maintainer's PC typer and rich alone import in 0.7 s,
+# building the 145 commands takes 0.2 s and finding the business plugin 0.2 s, so this holds 1.5 s.
+HELP_BUDGET_S = 1.5
+
+
+@pytest.mark.perf
+def test_help_prints_within_its_budget():
+    """The first thing a new user types: the median of five runs, through the console entry."""
+    code = "import sys; sys.argv = ['keepfold', '--help']; from keepfold.entry import main; main()"
+    times = []
+    for _ in range(5):
+        start = time.perf_counter()
+        subprocess.run([sys.executable, "-c", code], capture_output=True, check=True)
+        times.append(time.perf_counter() - start)
+    assert statistics.median(times) <= HELP_BUDGET_S, times
