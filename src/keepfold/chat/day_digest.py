@@ -235,11 +235,7 @@ def _nothing(lo: date, hi: date, days: list[str], today: date) -> str | None:
     i = bisect.bisect_left(days, a)
     if i < len(days) and days[i] <= b:
         return None
-    when = (
-        f"on {turn_context._span(lo, hi, today)}"
-        if lo == hi
-        else f"from {turn_context._span(lo, hi, today)}"
-    )
+    when = _when_phrase(lo, hi, today)
     out = f"Keepfold has nothing {when}."
     if days and (a > days[-1] or b < days[0]):
         out += f" Your data covers {_month_name(days[0][:7])} – {_month_name(days[-1][:7])}."
@@ -252,6 +248,7 @@ def digest(
     hi: date,
     sources: dict,
     today: date,
+    *,
     unit: str | None = None,
     cite: list | None = None,
 ) -> str:
@@ -262,49 +259,83 @@ def digest(
     "days" for the heading (chat_study.digest_days), else by the range. `cite` (Chat's route,
     D20 D6): the notes, saved AI chats and private notes it shows go into it as sources, each
     cited [n], as watch_list's days."""
-    when = (
+    when = _when_phrase(lo, hi, today)
+    sections = []
+    studied = _studied_section(vault, lo, hi, sources, today)
+    site_section, skipped = _site_section(vault, lo, hi, sources)
+    pages = _pages_in(vault, lo.isoformat(), hi.isoformat(), sources)
+    for section in (studied, site_section, *_page_sections(vault, pages, lo, hi, today, cite=cite)):
+        if section:
+            sections.append(section)
+    tail = _left_out(sources, skipped)
+    if not sections:
+        return " ".join([f"Keepfold has nothing recorded {when}.", *tail])
+    out = [f"**Your {_heading_unit(unit, lo, hi, today)}** {when}:"]
+    for sec in sections:
+        out += ["", *sec]
+    return "\n".join([*out, *([""] + tail if tail else [])])
+
+
+def _when_phrase(lo: date, hi: date, today: date) -> str:
+    """ "on <day>" for one day, else "from <the range>"."""
+    return (
         f"on {turn_context._span(lo, hi, today)}"
         if lo == hi
         else f"from {turn_context._span(lo, hi, today)}"
     )
+
+
+def _heading_unit(unit: str | None, lo: date, hi: date, today: date) -> str:
+    """The word in the heading: `unit` or by the range; "week so far" for this week's Monday
+    to today (on a Monday too, when it is one day so far)."""
     unit = unit or ("day" if lo == hi else "days")
     if unit == "week" and (lo, hi) == (_monday(today), today):
-        unit = "week so far"  # on a Monday too, when it is one day so far
-    sections = []
+        return "week so far"
+    return unit
+
+
+def _studied_section(vault: Vault, lo: date, hi: date, sources: dict, today: date) -> list | None:
+    """What was studied, as lines (chat_study's range answer), when the notes switch is on and
+    there was any."""
     studied = (
         chat_study.answer(vault, "range", (lo, hi, None), today, bool(sources.get("private")))
         if sources.get("notes")
         else chat_study.NO_STUDY
     )
-    if not studied.startswith(chat_study.NO_STUDY):
-        sections.append(studied.splitlines())
-    skipped: list = []
-    if sources.get("browsing") or sources.get("private"):
-        seen, _, _, _, settings = site_lists._site_counts(vault, (lo, hi), sources)
-        skipped = sorted(settings.skip_categories)
-        if seen:
-            order = sorted(seen.items(), key=lambda kv: (-kv[1]["n"], kv[0]))
-            visits = sum(e["n"] for e in seen.values())
-            sections.append(
-                _capped(
-                    f"**{_plural(len(order), 'site')}** visited ({_plural(visits, 'visit')}), "
-                    "most first:",
-                    [
-                        f"**{s}**"
-                        + ("" if e["cat"] in ("", "other") else f" · {e['cat']}")
-                        + f" · {_plural(e['n'], 'visit')}"
-                        for s, e in order
-                    ],
-                    "more sites",
-                )
-            )
-    pages = _pages_in(vault, lo.isoformat(), hi.isoformat(), sources)
-    notes = [p for p in reversed(pages) if p[1] != "journal" and not p[5] and not p[6]]
-    chats = [p for p in reversed(pages) if p[5] and not p[6]]
-    private = [p for p in reversed(pages) if p[6]]  # any kind: under the private switch only
-    shown = {}  # id -> its passage, read once for the pages the sections show
+    return None if studied.startswith(chat_study.NO_STUDY) else studied.splitlines()
+
+
+def _site_section(vault: Vault, lo: date, hi: date, sources: dict) -> tuple[list | None, list]:
+    """(the most visited sites as lines, or None; the categories set to Don't save)."""
+    if not (sources.get("browsing") or sources.get("private")):
+        return None, []
+    seen, _, _, _, settings = site_lists._site_counts(vault, (lo, hi), sources)
+    skipped = sorted(settings.skip_categories)
+    if not seen:
+        return None, skipped
+    order = sorted(seen.items(), key=lambda kv: (-kv[1]["n"], kv[0]))
+    visits = sum(e["n"] for e in seen.values())
+    return (
+        _capped(
+            f"**{_plural(len(order), 'site')}** visited ({_plural(visits, 'visit')}), most first:",
+            [
+                f"**{s}**"
+                + ("" if e["cat"] in ("", "other") else f" · {e['cat']}")
+                + f" · {_plural(e['n'], 'visit')}"
+                for s, e in order
+            ],
+            "more sites",
+        ),
+        skipped,
+    )
+
+
+def _marker(vault: Vault, groups: list, cite: list | None):
+    """A function giving a page's line with its "[n]" once the page's passage is in `cite` (read
+    once for the pages the sections show); with no `cite` a line stays as it is."""
+    shown = {}  # id -> its passage
     if cite is not None:
-        ids = [p[2] for g in (notes, chats, private) for p in g[:DIGEST_SHOWN]]
+        ids = [p[2] for g in groups for p in g[:DIGEST_SHOWN]]
         shown = {
             q["path"].rsplit("/", 1)[-1].removesuffix(".md"): q  # a page's id is its stem
             for q in evidence._page_passages(vault, ids)
@@ -317,15 +348,28 @@ def digest(
             n[p[2]] = len(cite)
         return p[3] + (f" [{n[p[2]]}]" if p[2] in n else "")
 
+    return mark
+
+
+def _page_sections(vault: Vault, pages: list, lo: date, hi: date, today: date, *, cite):
+    """The sections of pages written or changed: notes, saved AI chats, private notes, then the
+    journal lines; each is None when it has nothing."""
+    notes = [p for p in reversed(pages) if p[1] != "journal" and not p[5] and not p[6]]
+    chats = [p for p in reversed(pages) if p[5] and not p[6]]
+    private = [p for p in reversed(pages) if p[6]]  # any kind: under the private switch only
+    mark = _marker(vault, [notes, chats, private], cite)
     notes, chats, private = [[mark(p) for p in g] for g in (notes, chats, private)]
-    if notes:
-        sections.append(_capped(f"**{_plural(len(notes), 'note')}** written or changed:", notes))
-    if chats:
-        sections.append(_capped(f"**{_plural(len(chats), 'saved AI chat')}**:", chats))
-    if private:
-        sections.append(
-            _capped(f"**{_plural(len(private), 'private note')}** written or changed:", private)
-        )
+    return [
+        notes and _capped(f"**{_plural(len(notes), 'note')}** written or changed:", notes),
+        chats and _capped(f"**{_plural(len(chats), 'saved AI chat')}**:", chats),
+        private
+        and _capped(f"**{_plural(len(private), 'private note')}** written or changed:", private),
+        _journal_section(pages, lo, hi, today),
+    ]
+
+
+def _journal_section(pages: list, lo: date, hi: date, today: date) -> list | None:
+    """The journal lines of the days, each with its day when the range is more than one."""
     journal = [
         (turn_context._span(d := date.fromisoformat(p[0]), d, today) + " " if lo != hi else "")
         + chat_study._title(ln[2:].strip())
@@ -334,8 +378,11 @@ def digest(
         for ln in p[4].splitlines()
         if _JOURNAL_LINE.match(ln)
     ]
-    if journal:
-        sections.append(_capped(f"**Journal** ({_plural(len(journal), 'line')}):", journal))
+    return _capped(f"**Journal** ({_plural(len(journal), 'line')}):", journal) if journal else None
+
+
+def _left_out(sources: dict, skipped: list) -> list[str]:
+    """The closing line: what Chat's switches and the Don't-save categories leave out."""
     off = [
         label
         for k, label in (
@@ -349,10 +396,4 @@ def digest(
     left = [f"{', '.join(off)} (switched off in Chat settings)"] if off else []
     if skipped:
         left.append(f"site categories set to Don't save ({', '.join(skipped)}), never stored")
-    tail = ["Not included: " + "; ".join(left) + "."] if left else []
-    if not sections:
-        return " ".join([f"Keepfold has nothing recorded {when}.", *tail])
-    out = [f"**Your {unit}** {when}:"]
-    for sec in sections:
-        out += ["", *sec]
-    return "\n".join([*out, *([""] + tail if tail else [])])
+    return ["Not included: " + "; ".join(left) + "."] if left else []

@@ -235,7 +235,7 @@ def _by_meaning(vault: Vault, text: str, own, today: date, s: dict) -> Route | N
                 if lo == hi == today
                 else f"days {'on' if lo == hi else 'from'} {turn_context._span(lo, hi, today)}"
             ),
-            lambda: day_digest.digest(vault, lo, hi, s["sources"], today, None, listed),
+            lambda: day_digest.digest(vault, lo, hi, s["sources"], today, cite=listed),
             pages=listed,
         )
     if want == "range":
@@ -315,7 +315,7 @@ def _route(
                 if (unit, lo) == ("day", today)
                 else f"{unit} {'on' if lo == hi else 'from'} {turn_context._span(lo, hi, today)}"
             ),
-            lambda: day_digest.digest(vault, lo, hi, s["sources"], today, unit, listed),
+            lambda: day_digest.digest(vault, lo, hi, s["sources"], today, unit=unit, cite=listed),
             pages=listed,
         )
     if asked is not None:
