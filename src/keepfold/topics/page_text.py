@@ -10,9 +10,12 @@ __all__ = (
     "_parts",
     "_find",
     "_blank_tail",
+    "_replace_section",
+    "_insert_section",
     "_set_section",
     "_set_partof",
     "_owned",
+    "_insert_topics_line",
     "_topics_line",
 )
 
@@ -38,7 +41,37 @@ def _blank_tail(lines: list[str]) -> list[str]:
     return lines[len(lines) - n :]
 
 
-def _set_section(body: str, heading: str, rows: list[str], nl: str, alts=(), before=()) -> str:
+def _replace_section(lines: list[str], sec: tuple[int, int], block: list[str], nl: str) -> None:
+    """Put `block` where the section `sec` was, its trailing blank lines kept."""
+    s, e = sec
+    tail = _blank_tail(lines[s:e])
+    if block:
+        block += tail or ([nl] if e < len(lines) else [])
+    if block and lines[e - 1 : e] and not lines[e - 1].endswith("\n") and e == len(lines):
+        block[-1] = block[-1].rstrip("\r\n")  # the file had no final newline
+    lines[s - 1 : e] = block
+
+
+def _insert_section(lines: list[str], block: list[str], before, nl: str) -> None:
+    """Put a new section before the first `before` heading present, else at the end."""
+    at = next(
+        (
+            i
+            for i, ln in enumerate(lines)
+            if (m := HEADING_RE.match(ln.rstrip("\r\n"))) and m.group(2) in before
+        ),
+        len(lines),
+    )
+    if at < len(lines):
+        block.append(nl)
+    if at and lines[at - 1].strip():
+        if not lines[at - 1].endswith("\n"):
+            lines[at - 1] += nl
+        block.insert(0, nl)
+    lines[at:at] = block
+
+
+def _set_section(body: str, heading: str, rows: list[str], nl: str, *, alts=(), before=()) -> str:
     """`## heading` (found under it or an alternative name, then renamed) holding `rows`, its
     trailing blank lines kept; no rows removes the section. A missing one goes before the first
     `before` heading present, else at the end."""
@@ -46,29 +79,9 @@ def _set_section(body: str, heading: str, rows: list[str], nl: str, alts=(), bef
     sec = _find(lines, (heading, *alts))
     block = [f"## {heading}{nl}", *(r + nl for r in rows)] if rows else []
     if sec:
-        s, e = sec
-        tail = _blank_tail(lines[s:e])
-        if block:
-            block += tail or ([nl] if e < len(lines) else [])
-        if block and lines[e - 1 : e] and not lines[e - 1].endswith("\n") and e == len(lines):
-            block[-1] = block[-1].rstrip("\r\n")  # the file had no final newline
-        lines[s - 1 : e] = block
+        _replace_section(lines, sec, block, nl)
     elif block:
-        at = next(
-            (
-                i
-                for i, ln in enumerate(lines)
-                if (m := HEADING_RE.match(ln.rstrip("\r\n"))) and m.group(2) in before
-            ),
-            len(lines),
-        )
-        if at < len(lines):
-            block.append(nl)
-        if at and lines[at - 1].strip():
-            if not lines[at - 1].endswith("\n"):
-                lines[at - 1] += nl
-            block.insert(0, nl)
-        lines[at:at] = block
+        _insert_section(lines, block, before, nl)
     return "".join(lines)
 
 
@@ -107,15 +120,8 @@ def _owned(body: str, headings) -> list[str]:
     return [ln.rstrip() for ln in lines if ln.strip()]
 
 
-def _topics_line(body: str, line: str | None, nl: str) -> str:
-    m = TOP_RE.search(body)
-    if m:
-        if line is not None:
-            return body[: m.start()] + line + body[m.end() :]
-        end = m.end() + (len(nl) if body.startswith(nl, m.end()) else 0)
-        return body[: m.start()] + body[end:]
-    if line is None:
-        return body
+def _insert_topics_line(body: str, line: str, nl: str) -> str:
+    """`line` after the Timeline line, else under the H1, else first."""
     if t := TL_RE.search(body):
         return body[: t.end()] + nl + line + body[t.end() :]
     lines = body.splitlines(keepends=True)
@@ -128,3 +134,14 @@ def _topics_line(body: str, line: str | None, nl: str) -> str:
         lines[1:1] = new
         return "".join(lines)
     return line + nl + (nl if body.strip() and body[:1] not in "\r\n" else "") + body
+
+
+def _topics_line(body: str, line: str | None, nl: str) -> str:
+    """The body with its `Topics:` line set to `line`; added if missing, removed if None."""
+    m = TOP_RE.search(body)
+    if m is None:
+        return body if line is None else _insert_topics_line(body, line, nl)
+    if line is not None:
+        return body[: m.start()] + line + body[m.end() :]
+    end = m.end() + (len(nl) if body.startswith(nl, m.end()) else 0)
+    return body[: m.start()] + body[end:]

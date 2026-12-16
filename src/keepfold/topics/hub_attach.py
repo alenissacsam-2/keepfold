@@ -57,7 +57,9 @@ class Attach:
     top: list[tuple[str, float]]  # the best 3 hubs, for suggestions
 
 
-def attach(vec, t: Tree, cents, exclude=(), margin: float = MARGIN, floor: float = FLOOR) -> Attach:
+def attach(
+    vec, t: Tree, cents, exclude=(), *, margin: float = MARGIN, floor: float = FLOOR
+) -> Attach:
     """The hub for unit vector `vec`: the LCA of every hub within `margin` of the best cosine
     to a member centroid; none under `floor` or at the root. A hub in `exclude` (the page's
     own) loses the page's vector first (leave-one-out)."""
@@ -145,7 +147,7 @@ def attach_unfiled(
     if limit is not None:
         random.Random(0).shuffle(scope)
         scope = scope[: max(0, limit)]
-    return len(scope), [(p, attach(hv[p], t, cents, (), margin, floor)) for p in scope]
+    return len(scope), [(p, attach(hv[p], t, cents, (), margin=margin, floor=floor)) for p in scope]
 
 
 def evaluate(
@@ -161,7 +163,7 @@ def evaluate(
         att = ok = exact = 0
         depth: Counter = Counter()
         for i, hs in pages:
-            a = attach(hv[i], t, cents, hs, m, floor)
+            a = attach(hv[i], t, cents, hs, margin=m, floor=floor)
             if a.hub is None:
                 continue
             att += 1

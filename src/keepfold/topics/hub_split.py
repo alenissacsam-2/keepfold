@@ -44,6 +44,12 @@ __all__ = (
     "proposal_path",
     "write_proposal",
     "auto_children",
+    "_check_children",
+    "_child_spec",
+    "_id_taken",
+    "_child_ids",
+    "_moves",
+    "_write_split",
     "apply_split",
 )
 
@@ -158,7 +164,7 @@ def _terms(titles: list[list[str]]) -> list[list[str]]:
 
 
 def _proposal(
-    index: Index, hub: str, ids: list[str], hv: dict, seed: int = 0, gate: bool = True
+    index: Index, hub: str, ids: list[str], hv: dict, *, seed: int = 0, gate: bool = True
 ) -> dict | None:
     """The split proposal over pages `ids` (sorted): clusters of at least MIN_CHILD pages with a
     non-negative silhouette, the rest in `stay`. None under SIL_MIN or with fewer than 2
@@ -214,7 +220,7 @@ def propose_split(index: Index, t: Tree, stack, hub: str, seed: int = 0) -> dict
         return None
     hv = heads(stack)
     ids = sorted(p for p in members(index, t).get(hub, ()) if p in hv)
-    return _proposal(index, hub, ids, hv, seed)
+    return _proposal(index, hub, ids, hv, seed=seed)
 
 
 def split_candidates(index: Index, t: Tree) -> list[tuple[str, int]]:
@@ -263,6 +269,91 @@ def auto_children(prop: dict) -> list[dict]:
     ]
 
 
+def _check_children(prop: dict, children) -> None:
+    """The children are a list of 1 to MAX_K objects: one per cluster, or all with members."""
+    if not isinstance(children, list) or not children or len(children) > MAX_K:
+        raise invalid(f"children must be a list of 1 to {MAX_K} {{title, desc, members?}}.")
+    if not all(isinstance(c, dict) for c in children):
+        raise invalid("Each child is an object {title, desc, members?}.")
+    own = all(c.get("members") is not None for c in children)
+    if not own and len(children) != len(prop["clusters"]):
+        raise invalid(
+            f"Give {len(prop['clusters'])} children, one per cluster in order, or a "
+            "members list on every child."
+        )
+
+
+def _child_spec(k: int, child: dict, prop: dict, hub: str, direct: set) -> tuple[str, str, list]:
+    """(title, desc, members) of child `k`, checked: members are direct pages of the hub."""
+    title, desc = (" ".join(str(child.get(f) or "").split()) for f in ("title", "desc"))
+    if not page_slug(title) or not desc:
+        raise invalid("Each child needs a title (with a letter or digit) and a desc.")
+    ms = child.get("members")
+    if ms is None:
+        ms = prop["clusters"][k]["members"]
+    if not isinstance(ms, list) or not ms:
+        raise invalid("members must be a non-empty list of page ids.")
+    ms = list(dict.fromkeys(str(m) for m in ms))
+    if bad := [m for m in ms if m not in direct]:
+        raise invalid(f"Not direct pages of {hub}: {', '.join(bad[:5])}.")
+    scan_secrets(f"{title}\n{desc}")
+    return title, desc, ms
+
+
+def _id_taken(vault: Vault, cid: str) -> bool:
+    return any(
+        (vault.root / d / f"{cid}.md").exists() for k in vault.KIND_DIRS for d in vault.dirs(k)
+    )
+
+
+def _child_ids(vault: Vault, hub: str, plan: list[tuple[str, str, list]]) -> list[str]:
+    """A free note id for each child: the hub and the title's slug, a number added on a clash."""
+    ids: list[str] = []
+    for title, _, _ in plan:
+        base = f"{hub}-{page_slug(title)}"[:70].rstrip("-.")
+        cid, n = base, 2
+        while cid in ids or _id_taken(vault, cid):
+            cid = f"{base[:66].rstrip('-.')}-{n}"
+            n += 1
+        ids.append(cid)
+    return ids
+
+
+def _moves(index: Index, t: Tree, hub: str, kids: list[tuple]) -> dict[str, tuple[list, str]]:
+    """page -> (its new hubs, its kind): the hubs it keeps besides `hub`, then its new children."""
+    moves = {}
+    for m in sorted({m for *_, ms in kids for m in ms}):
+        hs = [h for h in page_hubs(index._notes[m], t.parent) if h != hub]
+        hs += [cid for cid, _, _, ms in kids if m in ms]
+        if len(hs) > MAX_HUBS:
+            raise invalid(f"'{m}' would have more than {MAX_HUBS} topics.")
+        moves[m] = (hs, index._notes[m]["kind"])
+    return moves
+
+
+def _write_split(
+    vault: Vault, index: Index, hub: str, kids: list[tuple], moves: dict, *, provisional: bool
+) -> None:
+    """Create the child hubs, file their pages under them and rebuild the parts `build` owns."""
+    with vault.lock():
+        for cid, title, desc, _ in kids:
+            fields = {
+                "title": title,
+                "kind": "note",
+                "note_type": "structure",
+                "tags": ["topic"],
+                "related": [f"[[{hub}]]"],
+                "summary": desc,
+            }
+            if provisional:
+                fields["names"] = "provisional"
+            vault.create_note("note", cid, fields, f"# {title}\n\n{desc}\n")
+        for m, (hs, kind) in moves.items():
+            place(vault, m, hs, kind)
+        index.refresh()
+        build(vault, index, only={hub, *(cid for cid, *_ in kids)})
+
+
 def apply_split(
     vault: Vault, index: Index, embed, hub: str, hash: str, children, provisional: bool = False
 ) -> dict:
@@ -278,74 +369,17 @@ def apply_split(
         raise invalid(
             "The split proposal no longer matches: pages changed; run keepfold_reflect again."
         )
-    if not isinstance(children, list) or not children or len(children) > MAX_K:
-        raise invalid(f"children must be a list of 1 to {MAX_K} {{title, desc, members?}}.")
-    if not all(isinstance(c, dict) for c in children):
-        raise invalid("Each child is an object {title, desc, members?}.")
-    own = all(c.get("members") is not None for c in children)
-    if not own and len(children) != len(prop["clusters"]):
-        raise invalid(
-            f"Give {len(prop['clusters'])} children, one per cluster in order, or a "
-            "members list on every child."
-        )
+    _check_children(prop, children)
     direct = set(members(index, t).get(hub, ()))
-    plan, uses = [], Counter()
-    for k, c in enumerate(children):
-        title, desc = (" ".join(str(c.get(f) or "").split()) for f in ("title", "desc"))
-        if not page_slug(title) or not desc:
-            raise invalid("Each child needs a title (with a letter or digit) and a desc.")
-        ms = c.get("members")
-        if ms is None:
-            ms = prop["clusters"][k]["members"]
-        if not isinstance(ms, list) or not ms:
-            raise invalid("members must be a non-empty list of page ids.")
-        ms = list(dict.fromkeys(str(m) for m in ms))
-        if bad := [m for m in ms if m not in direct]:
-            raise invalid(f"Not direct pages of {hub}: {', '.join(bad[:5])}.")
-        scan_secrets(f"{title}\n{desc}")
-        uses.update(ms)
-        plan.append((title, desc, ms))
+    plan = [_child_spec(k, c, prop, hub, direct) for k, c in enumerate(children)]
+    uses = Counter(m for _, _, ms in plan for m in ms)
     if over := sorted(m for m, n in uses.items() if n > 2):
         raise invalid(f"A page goes in at most 2 children: {', '.join(over[:5])}.")
-    ids: list[str] = []
-    for title, _, _ in plan:
-        base = f"{hub}-{page_slug(title)}"[:70].rstrip("-.")
-        cid, n = base, 2
-        while cid in ids or any(
-            (vault.root / d / f"{cid}.md").exists() for k in vault.KIND_DIRS for d in vault.dirs(k)
-        ):
-            cid = f"{base[:66].rstrip('-.')}-{n}"
-            n += 1
-        ids.append(cid)
-    moves = {}
-    for m in sorted(uses):
-        hs = [h for h in page_hubs(index._notes[m], t.parent) if h != hub]
-        hs += [cid for cid, (_, _, ms) in zip(ids, plan, strict=True) if m in ms]
-        if len(hs) > MAX_HUBS:
-            raise invalid(f"'{m}' would have more than {MAX_HUBS} topics.")
-        moves[m] = (hs, index._notes[m]["kind"])
-    with vault.lock():
-        for cid, (title, desc, _) in zip(ids, plan, strict=True):
-            fields = {
-                "title": title,
-                "kind": "note",
-                "note_type": "structure",
-                "tags": ["topic"],
-                "related": [f"[[{hub}]]"],
-                "summary": desc,
-            }
-            if provisional:
-                fields["names"] = "provisional"
-            vault.create_note("note", cid, fields, f"# {title}\n\n{desc}\n")
-        for m, (hs, kind) in moves.items():
-            place(vault, m, hs, kind)
-        index.refresh()
-        build(vault, index, only={hub, *ids})
+    ids = _child_ids(vault, hub, plan)
+    kids = [(cid, title, desc, ms) for cid, (title, desc, ms) in zip(ids, plan, strict=True)]
+    _write_split(vault, index, hub, kids, _moves(index, t, hub, kids), provisional=provisional)
     return {
-        "children": [
-            {"id": cid, "title": title, "n": len(ms)}
-            for cid, (title, _, ms) in zip(ids, plan, strict=True)
-        ],
+        "children": [{"id": cid, "title": title, "n": len(ms)} for cid, title, _, ms in kids],
         "stayed": len(direct - set(uses)),
         "moved": len(uses),
     }
