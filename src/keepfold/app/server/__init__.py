@@ -13,8 +13,9 @@ Long actions run as background jobs, one at a time, with a progress line (`Jobs`
 The code lives in the submodules; this package re-exports every name the old single module had,
 so `server.X` keeps working for callers and for tests that patch it (see `keepfold.pkgforward`).
 Layout: `web` (what is served), `opener` (open a file or note), `jobs`, `application` (the `App`
-object), `http_handler` (the request handler) and `lifecycle` (the server class, `start`,
-`finish`, `run` and the state file).
+object), `routing` (its route tables), `http_handler` (the request handler), `loops` (the
+background threads) and `lifecycle` (the server class, `start`, `finish`, `run` and the state
+file).
 """
 
 import json  # noqa: F401  (tests read server.json and server.threading)
@@ -39,8 +40,8 @@ from keepfold.app.routes._common import (  # noqa: F401  (re-exported: `server.B
     skill_url,
 )
 
-from . import application, http_handler, jobs, lifecycle, opener, web
+from . import application, http_handler, jobs, lifecycle, loops, opener, routing, web
 
 # Dependency order: each module imports only the ones before it.
-_MODULES = (web, opener, jobs, application, http_handler, lifecycle)
+_MODULES = (web, opener, jobs, routing, application, http_handler, loops, lifecycle)
 pkgforward.install(__name__, _MODULES)

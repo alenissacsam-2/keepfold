@@ -17,6 +17,8 @@ __all__ = (
 
 
 class Job:
+    """One background job: its lines of progress, its result or error, and how long it ran."""
+
     def __init__(self, name: str, section: str, cancellable: bool):
         self.name, self.section, self.cancellable = name, section, cancellable
         self.lines: list[str] = []
@@ -46,10 +48,12 @@ class Job:
         }
 
     def say(self, line) -> None:
+        """Add a progress line (the last 300 are kept, each cut at 400 characters)."""
         self.lines.append(str(line)[:400])
         del self.lines[:-300]
 
     def cancel(self) -> None:
+        """Ask the job to stop, and end its child process if it has one."""
         self.cancelled.set()
         if self.proc is not None:
             try:
@@ -58,6 +62,7 @@ class Job:
                 pass
 
     def view(self) -> dict:
+        """The job as the page shows it, with its progress and a time estimate when stepped."""
         out = {
             "name": self.name,
             "section": self.section,
@@ -80,7 +85,24 @@ class Job:
         return out
 
 
+def _record_error(job: Job, error: Exception, quiet_errors: bool) -> None:
+    """Put a failed job's error on the job: its message, or its type only when `quiet_errors`
+    and it is not a refusal written for users. An unexpected error is logged by type."""
+    from keepfold.vault import VaultError  # its messages are written for users
+
+    refusal = isinstance(error, ValueError | VaultError)
+    job.error = (
+        type(error).__name__
+        if quiet_errors and not refusal
+        else str(error)[:500] or type(error).__name__
+    )
+    if not quiet_errors and not refusal:
+        _log_exc()
+
+
 class Jobs:
+    """The one running or last job, and the sequence number the page polls for changes."""
+
     def __init__(self):
         self.lock = threading.Lock()
         self.cur: Job | None = None
@@ -102,29 +124,27 @@ class Jobs:
             try:
                 job.result = fn(job)
             except Exception as e:  # noqa: BLE001  (reported on the page, never a traceback)
-                from keepfold.vault import VaultError  # its messages are written for users
-
-                job.error = (
-                    type(e).__name__
-                    if quiet_errors and not isinstance(e, ValueError | VaultError)
-                    else str(e)[:500] or type(e).__name__
-                )
-                if not quiet_errors and not isinstance(e, ValueError | VaultError):  # refusals
-                    _log_exc()
+                _record_error(job, e, quiet_errors)
             finally:
-                job.running, job.ended = False, time.monotonic()
-                status.forget()  # a job may have changed what Status shows
-                if self.on_end is not None:
-                    try:
-                        self.on_end(job)
-                    except Exception:  # noqa: BLE001  (a notification never fails the job)
-                        _log_exc()
+                self._end(job)
 
         threading.Thread(target=body, daemon=True, name=f"keepfold-app-{name}").start()
         return {"job": name, "seq": self.seq}
 
+    def _end(self, job: Job) -> None:
+        """Mark `job` over and tell the listeners."""
+        job.running, job.ended = False, time.monotonic()
+        status.forget()  # a job may have changed what Status shows
+        if self.on_end is not None:
+            try:
+                self.on_end(job)
+            except Exception:  # noqa: BLE001  (a notification never fails the job)
+                _log_exc()
+
     def view(self) -> dict:
+        """The job as the page shows it, and the sequence number."""
         return {"job": self.cur.view() if self.cur else None, "seq": self.seq}
 
     def running(self) -> bool:
+        """Whether a job runs now."""
         return self.cur is not None and self.cur.running

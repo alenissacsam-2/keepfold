@@ -9,6 +9,7 @@ import re
 import secrets
 import threading
 import time
+from operator import attrgetter
 from pathlib import Path
 
 from keepfold import i18n, vault_format
@@ -31,7 +32,8 @@ from keepfold.app.routes.xray import XrayRoutes
 
 from .jobs import Jobs
 from .opener import _open_note, _open_path
-from .web import PICTURE, PICTURE_MAX, UPLOAD, snapshot_name
+from .routing import GET_ROUTES, POST_ROUTES
+from .web import PICTURE_MAX, snapshot_name
 
 __all__ = (
     "PRIVATE_S",
@@ -42,8 +44,8 @@ __all__ = (
 
 
 PRIVATE_S = 10 * 60  # the Private switch relocks by itself after 10 minutes
-PIGGYBACK = True  # C8: a fact-harvest pass after each Chat turn (tests turn it off: conftest)
-# D7 §2.6: the banner on a vault this Keepfold must not change (fixed text, no note text)
+PIGGYBACK = True  # a fact-harvest pass after each Chat turn (tests turn it off: conftest)
+# the banner on a vault this Keepfold must not change (fixed text, no note text)
 READ_ONLY = {
     "too_new": "This notes folder was made by a newer Keepfold. It is read-only here "
     "until you update.",
@@ -53,7 +55,9 @@ READ_ONLY = {
 }
 
 
-# ---- the app ---------------------------------------------------------------------------------
+def _bind_routes(app: App, table: dict[str, str | None]) -> dict:
+    """{path: the bound method `table` names for it}; a path with no name stays None."""
+    return {path: None if name is None else attrgetter(name)(app) for path, name in table.items()}
 
 
 class App(
@@ -70,6 +74,9 @@ class App(
     ReceiptsRoutes,
     LangRoutes,
 ):
+    """One running Keepfold app: the vault it serves, its token, jobs, locks and route tables.
+    The route mixins add the handlers; the ones here are not tied to a page."""
+
     def __init__(self, root: Path | None):
         self.root = Path(root).resolve() if root else None
         self.token = secrets.token_urlsafe(32)
@@ -78,11 +85,11 @@ class App(
         self.scanned: dict = {}  # source key -> the last scan's counts
         self.uploads: dict[str, Path] = {}  # upload id -> its file under ~/.keepfold/tmp
         self.chatting = threading.Lock()  # one chat answer at a time, beside any job
-        self.piggy = threading.Lock()  # C8: one fact-harvest piggyback after a Chat turn at once
+        self.piggy = threading.Lock()  # one fact-harvest piggyback after a Chat turn at once
         self.echo = print  # `start` sets its own: the background passes' log lines
         from keepfold import askfile
 
-        self.files = askfile.Store()  # C1: files attached in Chat, in memory only
+        self.files = askfile.Store()  # files attached in Chat, in memory only
         self.last = time.monotonic()
         self.stop = threading.Event()
         self.finished = False  # `finish` ran
@@ -96,156 +103,13 @@ class App(
         self.warming: threading.Thread | None = None  # `warm_status`'s thread
         self.core = None  # (vault root, tools.keepfold.Keepfold) for the Review's clicks
         self.reviewing = threading.Lock()  # one Review click at a time
-        self.get = {
-            "/api/status": self.status,
-            "/api/status/report": self.status_report,
-            "/api/connect": self.connect,
-            "/api/connect/running": self.connect_running,
-            "/api/app/autostart": self.autostart,
-            "/api/app/notify": self.notify,
-            "/api/app/hotkey": self.hotkey,
-            "/api/app/welcome": self.welcome,
-            "/api/home": self.home,
-            "/api/home/version": self.home_version,
-            "/api/home/delta": self.home_delta,
-            "/api/home/site": self.home_site,
-            "/api/home/check": self.cold_check,
-            "/api/import/pickup": self.pickup,
-            "/api/vault/snapshot": None,
-            "/api/llm": self.llm,
-            "/api/browse": self.browse,
-            "/api/vault": self.vault,
-            "/api/setup": self.setup,
-            "/api/chat": self.chat_state,
-            "/api/chat/list": self.chat_list,
-            "/api/chat/get": self.chat_get,
-            "/api/chat/passage": self.chat_passage,
-            "/api/chat/pages": self.chat_pages,
-            "/api/chat/settings": self.chat_settings_get,
-            "/api/update": self.update_state,
-            "/api/job": self.jobs.view,
-            "/api/review": self.review,
-            "/api/xray": self.xray,
-            "/api/tonight": self.tonight,
-            "/api/browse/private-chats": self.private_chats,
-        }
-        self.post = {
-            "/api/connect/plan": self.connect_plan,
-            "/api/connect/apply": self.connect_apply,
-            "/api/connect/undo": self.connect_undo,
-            "/api/connect/restart": self.connect_restart,
-            "/api/app/move": self.app_move,
-            "/api/app/uninstall": self.app_uninstall,
-            "/api/connect/path": self.connect_path,
-            "/api/connect/copied": self.pack_copied,
-            "/api/profiles": self.profiles_set,
-            "/api/llm/settings": self.llm_settings,
-            "/api/llm/load": self.llm_load,
-            "/api/llm/test": self.llm_test,
-            "/api/llm/pull": self.llm_pull,
-            "/api/llm/size": self.llm_size,
-            "/api/browse/settings": self.browse_settings,
-            "/api/browse/cloud": self.cloud,
-            "/api/privacy": self.privacy,
-            "/api/browse/auto": self.auto_settings,
-            "/api/chat": None,  # do_POST streams it
-            "/api/chat/delete": self.chat_delete,
-            "/api/chat/settings": self.chat_settings,
-            "/api/chat/eval": self.chat_eval,
-            "/api/chat/attach": self.chat_attach,
-            "/api/chat/file/remove": self.chat_file_remove,
-            "/api/chat/file/save": self.chat_file_save,
-            "/api/browse/login": self.login,
-            "/api/browse/process": self.process,
-            "/api/browse/selftest": self.selftest,
-            "/api/browse/scan": self.scan,
-            "/api/browse/import": self.history_import,
-            "/api/vault/export": self.export,
-            "/api/vault/backup": self.backup,
-            "/api/backup/verify": self.backup_verify,
-            PICTURE: self.brain_picture,
-            "/api/home/unlock": self.unlock,
-            "/api/home/lock": self.lock,
-            "/api/home/check/answer": self.cold_answer,
-            "/api/home/date": self.home_date,
-            "/api/home/settle": self.home_settle,
-            "/api/home/layout": self.home_layout,
-            "/api/home/fact": self.home_fact,
-            "/api/vault/doctor": self.doctor,
-            "/api/vault/git": self.git_settings,
-            "/api/config/restore": self.config_restore,
-            "/api/open": self.open,
-            "/api/setup/vault": self.setup_vault,
-            "/api/setup/embed": self.setup_embed,
-            "/api/setup/intent": self.setup_intent,
-            "/api/setup/voice": self.setup_voice,
-            "/api/setup/index": self.setup_index,
-            "/api/setup/install": self.setup_install,
-            "/api/setup/git": self.setup_git,
-            "/api/setup/pull": self.setup_pull,
-            "/api/setup/test": self.setup_test,
-            "/api/setup/start": self.setup_start,
-            "/api/setup/model": self.setup_model,
-            UPLOAD: None,  # do_POST streams it
-            "/api/import/preview": self.import_preview,
-            "/api/import/run": self.import_run,
-            "/api/import/pickup/add": self.pickup_add,
-            "/api/import/pickup/dismiss": self.pickup_dismiss,
-            "/api/import/pickup/later": self.pickup_later,
-            "/api/import/watch/add": self.watch_add,
-            "/api/import/watch/remove": self.watch_remove,
-            "/api/job/cancel": self.cancel,
-            "/api/quit": self.quit,
-            "/api/setup/skip": self.setup_skip,
-            "/api/update/check": self.update_check,
-            "/api/update/apply": self.update_apply,
-            "/api/update/back": self.update_back,
-            "/api/whats_new/seen": self.news_seen,
-            "/api/window/show": self.window_show,
-            "/api/window/capture": self.window_capture,
-            "/api/app/autostart": self.autostart_set,
-            "/api/app/notify": self.notify_set,
-            "/api/app/chat-import": self.chat_import_set,
-            "/api/app/welcome": self.welcome_set,
-            "/api/app/hotkey": self.hotkey_set,
-            "/api/app/update-check": self.update_check_set,
-            "/api/capture/hide": self.capture_hide,
-            "/api/capture/size": self.capture_size,
-            "/api/capture/recall": self.capture_recall,
-            "/api/capture/open": self.capture_open,
-            "/api/review/approve": self.review_approve,
-            "/api/review/dismiss": self.review_dismiss,
-            "/api/review/still": self.review_still,
-            "/api/review/retire": self.review_retire,
-            "/api/review/conflict": self.review_conflict,
-            "/api/review/rule/approve": self.review_rule_approve,
-            "/api/review/rule/approve-all": self.review_rule_approve_all,
-            "/api/review/resume": self.review_resume,
-            "/api/review/rule/dismiss": self.review_rule_dismiss,
-            "/api/review/decision/approve": self.review_decision_approve,
-            "/api/review/decision/dismiss": self.review_decision_dismiss,
-            "/api/review/forget/dismiss": self.review_forget_dismiss,
-            "/api/review/import/dismiss": self.review_import_dismiss,
-            "/api/review/unsafe/keep": self.review_unsafe_keep,
-            "/api/review/outside/keep": self.review_outside_keep,
-            "/api/review/outside/remove": self.review_outside_remove,
-            "/api/review/crowded/keep": self.review_crowded_keep,
-            "/api/review/playbook/keep": self.review_playbook_keep,
-            "/api/review/lesson/keep": self.review_lesson_keep,
-            "/api/review/lesson/retire": self.review_lesson_retire,
-            "/api/review/promote/pin": self.review_promote_pin,
-            "/api/review/promote/later": self.review_promote_later,
-            "/api/xray/pin": self.xray_pin,
-            "/api/xray/mute": self.xray_mute,
-            "/api/xray/dryrun": self.xray_dryrun,
-            "/api/xray/trace": self.xray_trace,
-            "/api/xray/compare": self.xray_compare,
-            "/api/xray/ack": self.xray_ack,
-            "/api/tonight/undo": self.tonight_undo,
-            "/api/capture": self.capture,
-        }
-        # a route mixin may declare `GET` / `POST` ({path: method name}) instead of editing the
-        # tables above; a path that is already routed (there or in another mixin) is a bug
+        self.get = _bind_routes(self, GET_ROUTES)
+        self.post = _bind_routes(self, POST_ROUTES)
+        self._add_mixin_routes()
+
+    def _add_mixin_routes(self) -> None:
+        """Routes a mixin declares in a `GET` or `POST` table ({path: method name}) instead of
+        in `routing`; a path that is already routed (there or in another mixin) is a bug."""
         for cls in type(self).__mro__:
             for table, name in ((self.get, "GET"), (self.post, "POST")):
                 for path, method in vars(cls).get(name, {}).items():
@@ -254,9 +118,11 @@ class App(
                     table[path] = getattr(self, method)
 
     def touch(self) -> None:
+        """Note a request: the idle stop counts from the last one."""
         self.last = time.monotonic()
 
     def need_root(self) -> Path:
+        """The vault folder; ValueError while no notes folder is set up."""
         if self.root is None or not (self.root / ".keepfold").is_dir():
             raise ValueError("Set up a notes folder first (Setup, step 1).")
         return self.root
@@ -268,6 +134,7 @@ class App(
         return READ_ONLY.get(vault_format.state(self.root).status, "") if self.root else ""
 
     def banner(self) -> bytes:
+        """The read-only notice the pages show, as HTML (empty while the vault is writable)."""
         text = self.read_only()
         return (
             (
@@ -278,6 +145,7 @@ class App(
         )
 
     def entry(self) -> dict | None:
+        """The MCP server entry AI apps get for this vault; None before a vault exists."""
         if self.root is None or not (self.root / ".keepfold").is_dir():
             return None
         from keepfold import clients
@@ -312,7 +180,7 @@ class App(
         return local_day(datetime.now(UTC))
 
     def piggyback(self) -> threading.Thread | None:
-        """C8: after a Chat turn ends, a daemon thread waits fact_harvest.PIGGY_WAIT_S and then
+        """After a Chat turn ends, a daemon thread waits fact_harvest.PIGGY_WAIT_S and then
         runs fact_harvest.after_chat, unless the app is quitting or a new Chat turn started
         meanwhile. At most one at a time (`piggy`); it never holds `chatting`. The thread, or
         None when one already runs."""
@@ -421,21 +289,42 @@ class App(
             raise bad from None
         return {"saved": dest.name}
 
+    def _page_in_vault(self, rel) -> Path:
+        """A Markdown page inside the vault, from the path a source of an answer names;
+        ValueError for anything else (an absolute path, a dot folder, outside the vault)."""
+        root = self.need_root()
+        p = (root / rel).resolve() if isinstance(rel, str) and rel else None
+        if (
+            p is None
+            or Path(rel).is_absolute()
+            or not p.is_relative_to(root)
+            or p.suffix != ".md"
+            or not p.is_file()
+            or p.relative_to(root).parts[0].startswith(".")
+        ):
+            raise ValueError("not a page in this notes folder")
+        return p
+
+    @staticmethod
+    def _vault_target(root: Path, what: str) -> Path:
+        """The folder, or for "private" the private browse index (else its folder), to open."""
+        if what != "private":
+            return root
+        from keepfold.vault import PRIVATE_BROWSE_DIR
+
+        p = root / PRIVATE_BROWSE_DIR / "browse-private-index.md"
+        if not p.is_file():
+            p = p.parent
+            if not p.is_dir():
+                raise ValueError("There are no private browse pages yet.")
+        return p
+
     def open(self, body: dict) -> dict:
+        """Open a page of the vault, the vault, its private browse folder or a plain folder in
+        Obsidian or the system's file opener, or the built skill zip's folder."""
         what = body.get("what")
         if what == "page":  # a source of an answer: a Markdown page inside the vault
-            root, rel = self.need_root(), body.get("path")
-            p = (root / rel).resolve() if isinstance(rel, str) and rel else None
-            if (
-                p is None
-                or Path(rel).is_absolute()
-                or not p.is_relative_to(root)
-                or p.suffix != ".md"
-                or not p.is_file()
-                or p.relative_to(root).parts[0].startswith(".")
-            ):
-                raise ValueError("not a page in this notes folder")
-            return _open_note(p)
+            return _open_note(self._page_in_vault(body.get("path")))
         if what == "skill_zip":
             p = _checkout() / "dist"
             if not p.is_dir():
@@ -444,16 +333,8 @@ class App(
             return {"ok": True}
         root = self.need_root()
         if what in ("vault", "private"):
-            from keepfold.vault import PRIVATE_BROWSE_DIR
-
-            p = root / PRIVATE_BROWSE_DIR / "browse-private-index.md" if what == "private" else root
-            if what == "private" and not p.is_file():
-                p = p.parent
-                if not p.is_dir():
-                    raise ValueError("There are no private browse pages yet.")
-            return _open_note(p)
-        if what == "folder":  # the plain folder, in Explorer or Finder
-            _open_path(root)
-        else:
+            return _open_note(self._vault_target(root, what))
+        if what != "folder":
             raise ValueError("unknown thing to open")
+        _open_path(root)  # the plain folder, in Explorer or Finder
         return {"ok": True}

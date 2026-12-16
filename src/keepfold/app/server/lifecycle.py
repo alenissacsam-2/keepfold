@@ -8,26 +8,21 @@ import json
 import os
 import socket
 import threading
-import time
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from keepfold import ai_apps, atomic, update, vault_format
+from keepfold import atomic, update, vault_format
 from keepfold.app import actions, news
 from keepfold.secret_rules import log_exc as _log_exc
-from keepfold.secret_rules import log_where as _log_where
 
 from . import opener
 from .application import App
 from .http_handler import _handler
+from .loops import auto, chats, updates, watch
 from .web import HOST
 
 __all__ = (
-    "IDLE_S",
-    "UPDATE_FIRST_S",
-    "UPDATE_EVERY_S",
-    "WATCH_S",
     "WARM_STATUS",
     "PORT",
     "MAX_CONNECTIONS",
@@ -49,9 +44,6 @@ __all__ = (
 )
 
 
-IDLE_S = 30 * 60
-UPDATE_FIRST_S, UPDATE_EVERY_S = 60, 6 * 3600  # the quiet update check: a minute in, then 6 h
-WATCH_S = 5  # seconds between idle checks
 WARM_STATUS = True  # `start` asks Status's slow probes at once (tests turn it off: conftest)
 PORT = 47615  # tried first: one origin across launches keeps the page's theme and brain style
 
@@ -108,6 +100,7 @@ def make_server(root: Path | None, port: int = 0) -> tuple[ThreadingHTTPServer, 
 
 
 def state_file() -> Path:
+    """The file a running app leaves so a second launch can find it."""
     return Path.home() / ".keepfold" / "app.json"
 
 
@@ -132,7 +125,7 @@ def _drop_state(app: App) -> None:
 def running_url() -> str | None:
     """The link of a Keepfold app that runs now (app.json names it, its pid is alive and it
     answers with that key), else None: a stale or unreadable file is ignored. The pid comes
-    first (D6): after a crash another user's program may hold the port, and the key goes to it."""
+    first: after a crash another user's program may hold the port, and the key goes to it."""
     import http.client
 
     from keepfold import pids
@@ -211,7 +204,7 @@ def start_url(app: App, now=None) -> str:
 
 
 def start_migrations(app: App) -> dict | None:
-    """MIGa: `migrations.ensure` as a job when the vault's stamp has steps left (or none yet,
+    """`migrations.ensure` as a job when the vault's stamp has steps left (or none yet,
     or a stopped run's marker); nothing when it is current, too new or unreadable. Background
     writes during the run get vault_upgrading and retry at their next pass."""
     from keepfold import migrate, migrations, vault_format
@@ -244,190 +237,111 @@ def _warm(root: Path | None) -> None:
         mcp_server._warm_embedder(root)
 
 
-def start(
-    root: Path | None, *, port: int = 0, echo=print, idle: bool = True, safe: bool = False
-) -> tuple[ThreadingHTTPServer, App, str]:
-    """The app's server, app.json and its watch and auto-import threads, not yet serving: the
-    caller runs `srv.serve_forever` and then `finish`. `idle`: stop after 30 minutes with no
-    request and no job (the browser app; the desktop app runs until Quit). No `port`: PORT if
-    it is free, else any free one. `safe` (G08, `keepfold app --safe`): the vault refuses every
-    write (vault_format.SAFE), no brain port, and no watcher, import, update, backup or night
-    thread starts; the pages, backup and export still work."""
-    if safe:
-        vault_format.SAFE = True
-        os.environ["KEEPFOLD_NO_BRAIN"] = "1"  # this process (and its children) only
+def _quietly(step, *args) -> None:
+    """Run one start-up step. A failure is logged (type and place only) and the app starts
+    anyway: each step is something the app can do without."""
     try:
-        srv, app = make_server(root, port or PORT)
+        step(*args)
+    except Exception:  # noqa: BLE001  (the step's own fallback is noted where it is passed)
+        _log_exc()
+
+
+def _start_brain(app: App, safe: bool) -> None:
+    """The brain port, up while the app runs: with a vault it is that vault's brain (a running
+    `keepfold brain` is asked to yield first, up to 10 s); without one the window-level
+    listener. No lock to be had: no brain, and the hooks use the one that has it."""
+    from keepfold.app import brain
+
+    has = app.root is not None and (app.root / ".keepfold").is_dir()
+    if not safe:
+        app.brain = brain.Brain(app.token, root=lambda: app.root, vault=app.root if has else None)
+
+
+def _sweep_snapshots() -> None:
+    """Delete a crashed backup's plain database copies, a day old."""
+    from keepfold import backup
+
+    backup.sweep_snapshots()
+
+
+def _migrate_login(app: App) -> None:
+    actions.migrate_login(app.root if app.entry() else None)
+
+
+def _bind_server(root: Path | None, port: int) -> tuple[ThreadingHTTPServer, App]:
+    """The server on `port`, else on PORT if it is free, else on any free port."""
+    try:
+        return make_server(root, port or PORT)
     except OSError as e:
         if port:
             raise SystemExit(
                 f"Port {port} is in use or not allowed ({e.strerror or e}). Pick "
                 "another, or leave --port out for a free one."
             ) from None
-        srv, app = make_server(root, 0)  # PORT is taken (a second Keepfold, another program)
-    app.echo = echo
-    url = start_url(app)
-    try:
-        _save_state(app)
-    except OSError:  # no single-instance file: a second launch starts its own app
-        _log_exc()
-    try:  # D12 B1: the brain port, up while the app runs. R71 D: with a vault it is that vault's
-        # brain (a running `keepfold brain` is asked to yield first, up to 10 s); without one
-        # the window-level listener; no lock to be had: no brain, hooks use the one that has it
-        from keepfold.app import brain
+        return make_server(root, 0)  # PORT is taken (a second Keepfold, another program)
 
-        has = app.root is not None and (app.root / ".keepfold").is_dir()
-        if not safe:
-            app.brain = brain.Brain(
-                app.token, root=lambda: app.root, vault=app.root if has else None
-            )
-    except Exception:  # noqa: BLE001  (no brain: hooks take today's cold path)
-        _log_exc()
-    try:
-        from keepfold import backup
 
-        backup.sweep_snapshots()  # R37: a crashed backup's plain database copies, a day old
-    except Exception:  # noqa: BLE001  (a leftover stays until the next start)
-        _log_exc()
-    try:
-        news.start()  # a fresh install remembers this version, so it shows no What's new
-    except Exception:  # noqa: BLE001  (an unwritable config only means no card; the app opens)
-        _log_exc()
-    try:
-        actions.migrate_login(app.root if app.entry() else None)
-    except Exception:  # noqa: BLE001  (Start at login stays as it was; the app still opens)
-        _log_exc()
+def _start_steps(app: App, safe: bool) -> None:
+    """The start-up work besides the server itself; each step may fail on its own."""
+    _quietly(_start_brain, app, safe)
+    _quietly(_sweep_snapshots)
+    _quietly(news.start)  # a fresh install remembers this version, so it shows no What's new
+    _quietly(_migrate_login, app)  # Start at login stays as it was if this fails
     if app.entry() is not None and not safe:
-        try:  # D7 §2.5 (MIGa): the format migrations are the app's first job (a backup, the
-            # steps, the stamp last), only when the vault needs them; a source checkout only
-            # stamps, so a dev run never upgrades a real vault
-            start_migrations(app)
-        except Exception:  # noqa: BLE001  (a too_new or busy vault: tried at the next start)
-            _log_exc()
+        # the format migrations are the app's first job (a backup, the steps, the stamp last),
+        # only when the vault needs them; a source checkout only stamps, so a dev run never
+        # upgrades a real vault. A too-new or busy vault is tried again at the next start.
+        _quietly(start_migrations, app)
         threading.Thread(
             target=_warm, args=(app.root,), daemon=True, name="keepfold-app-embedder"
         ).start()
-    from keepfold.night import health, passes
 
-    def watch():
-        while not app.stop.wait(WATCH_S):
-            if idle and time.monotonic() - app.last > IDLE_S and not app.jobs.running():
-                echo("keepfold app: 30 minutes idle; stopping.")
-                break
-            app.drop_dry()
-        app.stop.set()
-        if not app.finished:  # after `finish`, shutdown() waits forever on a server never served
-            srv.shutdown()
 
-    def forget_due():  # R10: a //forget's sweep, queued by a hook or keepfold_prime
-        if app.read_only():  # D7 §2.6: no background pass writes a vault that refuses writes
-            return
-        try:
-            health.step("forget", app.forget_due, app)
-        except Exception as e:  # noqa: BLE001  (the next pass tries again)
-            echo(f"keepfold app: forgetting a //forget line failed: {_log_where(e)}")
-
-    def auto():  # the live import: first after a minute, then every 10
-        from keepfold import browse_serve
-
-        wait = browse_serve.AUTO_FIRST_S
-        forget_due()  # once at start, then with each pass
-        while not app.stop.wait(wait):
-            wait = browse_serve.AUTO_EVERY_S
-            if app.read_only():
-                continue
-            try:
-                health.step("live_import", app.auto_import, app)
-            except Exception as e:  # noqa: BLE001  (the next check tries again)
-                echo(
-                    f"keepfold app: live import failed: {_log_where(e)}; retried in "
-                    f"{browse_serve.AUTO_EVERY_S // 60} minutes"
-                )
-            try:  # R18: the watched folders' new and changed files; stats only when none
-                health.step("watched_folders", app.watch_auto, app)
-            except Exception as e:  # noqa: BLE001  (the next pass tries again)
-                echo(f"keepfold app: watched folders failed: {_log_where(e)}")
-            forget_due()
-            try:  # the rollup pages after the import; a stamp check when nothing changed
-                if (
-                    app.root is not None
-                    and (app.root / ".keepfold").is_dir()
-                    and not app.jobs.running()
-                ):
-                    from keepfold import rollups
-
-                    health.step("rollups", lambda: rollups.run(app._vault()), app)
-            except Exception as e:  # noqa: BLE001  (the next pass tries again)
-                echo(f"keepfold app: rollup pages failed: {_log_where(e)}")
-
-    def tidy():  # D1-D3: the about-me sweep, at start and with each chat-import pass
-        if app.read_only():
-            return
-        try:
-            health.step("tidy", app.tidy_about_me, app)
-        except Exception as e:  # noqa: BLE001  (the next pass tries again)
-            echo(f"keepfold app: tidying the about-me lines failed: {_log_where(e)}")
-
-    def chats():  # app.chat_import: the first pass a minute after start, then every 5 minutes
-        from keepfold import chat_import
-
-        wait = chat_import.FIRST_S
-        tidy()
-        while not app.stop.wait(wait):
-            wait = chat_import.EVERY_S
-            if app.read_only():  # imports, harvest, rules refresh: all write
-                continue
-            tidy()
-            # the safety net reads the pages the last import wrote; first, since the import
-            # below starts a job and the net waits while any job runs
-            try:
-                health.step("safety_net", app.safety_net_auto, app)
-            except Exception as e:  # noqa: BLE001  (the next pass tries again)
-                echo(
-                    f"keepfold app: the chat safety net failed: {_log_where(e)}; retried in "
-                    f"{chat_import.EVERY_S // 60} minutes"
-                )
-            try:  # facts the owner stated in those chats, saved as about-me guesses
-                from keepfold import fact_harvest
-
-                health.step("fact_harvest", lambda: fact_harvest.auto(app), app)
-            except Exception as e:  # noqa: BLE001  (the next pass tries again)
-                echo(f"keepfold app: saving facts from chats failed: {_log_where(e)}")
-            try:
-                health.step("chat_import", app.chat_import_auto, app)
-            except Exception as e:  # noqa: BLE001  (the next pass tries again)
-                echo(f"keepfold app: automatic chat import check failed: {_log_where(e)}")
-            try:  # plan v9 item 8: the Keepfold block in agents' rules files follows the core
-                health.step("rules_refresh", lambda: ai_apps.refresh_rules(app.entry()), app)
-            except Exception as e:  # noqa: BLE001  (the next pass tries again)
-                echo(f"keepfold app: rules block refresh failed: {_log_where(e)}")
-            passes.run_new(app)  # the night passes, while app.night is on (none yet)
-
-    def updates():  # the quiet update check: a minute after start, then every 6 hours
-        wait = UPDATE_FIRST_S
-        while not app.stop.wait(wait):
-            wait = UPDATE_EVERY_S
-            try:
-                health.step("updates", app.update_quietly, app, quiet=(update.UpdateError,))
-            except Exception as e:  # noqa: BLE001  (offline, GitHub busy: the next check tries)
-                echo(f"keepfold app: the update check failed: {_log_where(e)}")
-            try:  # G12: the weekly encrypted backup, on the same 6-hourly pass
-                health.step("auto_backup", app.auto_backup, app)
-            except Exception as e:  # noqa: BLE001  (the next check tries again)
-                echo(f"keepfold app: the weekly backup failed: {_log_where(e)}")
-
-    threading.Thread(target=watch, daemon=True, name="keepfold-app-watch").start()
+def _start_threads(srv, app: App, idle: bool, echo, safe: bool) -> None:
+    """The watch thread and, unless `safe`, the import, update and warm-up threads."""
+    threading.Thread(
+        target=watch, args=(app, srv, idle, echo), daemon=True, name="keepfold-app-watch"
+    ).start()
     if safe:  # no import, update, backup, forget or night thread; the idle watch stays
-        return srv, app, url
-    threading.Thread(target=auto, daemon=True, name="keepfold-app-auto-import").start()
-    threading.Thread(target=chats, daemon=True, name="keepfold-app-chat-import").start()
-    threading.Thread(target=updates, daemon=True, name="keepfold-app-updates").start()
+        return
+    threading.Thread(
+        target=auto, args=(app, echo), daemon=True, name="keepfold-app-auto-import"
+    ).start()
+    threading.Thread(
+        target=chats, args=(app, echo), daemon=True, name="keepfold-app-chat-import"
+    ).start()
+    threading.Thread(
+        target=updates, args=(app, echo), daemon=True, name="keepfold-app-updates"
+    ).start()
     if WARM_STATUS:
         app.warm_status()
         if app.entry() is not None:  # the first page: its brain built before the window asks
             threading.Thread(
                 target=app.warm_home, daemon=True, name="keepfold-app-warm-home"
             ).start()
+
+
+def start(
+    root: Path | None, *, port: int = 0, echo=print, idle: bool = True, safe: bool = False
+) -> tuple[ThreadingHTTPServer, App, str]:
+    """The app's server, app.json and its watch and auto-import threads, not yet serving: the
+    caller runs `srv.serve_forever` and then `finish`. `idle`: stop after 30 minutes with no
+    request and no job (the browser app; the desktop app runs until Quit). No `port`: PORT if
+    it is free, else any free one. `safe` (`keepfold app --safe`): the vault refuses every
+    write (vault_format.SAFE), no brain port, and no watcher, import, update, backup or night
+    thread starts; the pages, backup and export still work."""
+    if safe:
+        vault_format.SAFE = True
+        os.environ["KEEPFOLD_NO_BRAIN"] = "1"  # this process (and its children) only
+    srv, app = _bind_server(root, port)
+    app.echo = echo
+    url = start_url(app)
+    try:
+        _save_state(app)
+    except OSError:  # no single-instance file: a second launch starts its own app
+        _log_exc()
+    _start_steps(app, safe)
+    _start_threads(srv, app, idle, echo, safe)
     return srv, app, url
 
 

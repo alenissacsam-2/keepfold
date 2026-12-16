@@ -270,7 +270,7 @@ def test_every_config_write_follows_a_shown_plan():
         ("cli.py", "disconnect", "apply_all"),
         ("app/routes/setup.py", "SetupRoutes.connect_apply.run", "apply_all"),
         ("forget.py", "_refresh_rules", "refresh_rules"),
-        ("app/server/lifecycle.py", "start.chats", "refresh_rules"),
+        ("app/server/loops.py", "_refresh_rules_block", "refresh_rules"),
         ("app/routes/review.py", "ReviewRoutes._clicks", "refresh_rules"),
         ("app/routes/setup.py", "SetupRoutes.privacy", "refresh_rules"),  # hide_ids switch
         ("migrate.py", "_apps", "migrate_old_entries"),

@@ -387,7 +387,10 @@ THREADS = {
         "app/server/application.py",
         "go",
     ): "the Chat turn's fact-harvest piggyback; its step is in health",
-    ("app/server/http_handler.py", "keepalive"): "keeps a streamed Chat answer's connection alive",
+    (
+        "app/server/http_handler.py",
+        "stream.keepalive",
+    ): "keeps a streamed Chat answer's connection alive",
     ("app/server/lifecycle.py", "watch"): "the idle stop and the dry index's drop",
     ("app/server/lifecycle.py", "auto"): "the live import loop; each step through night.health",
     ("app/server/lifecycle.py", "chats"): "the chat import loop; each step through night.health",

@@ -45,10 +45,10 @@ UPLOAD_EXT = (
     ".ics",
     ".mbox",
     ".pdf",
-    ".docx",  # these two: a document, or a file attached in Chat (C1)
+    ".docx",  # these two: a document, or a file attached in Chat
     ".apkg",
     ".colpkg",
-)  # Anki exports (R22)
+)  # the last two: Anki exports
 # the built React UI (web/ at the repo root; the build is committed)
 WEB = Path(__file__).resolve().parents[2] / "assets" / "web"
 _JS, _CSS = "text/javascript; charset=utf-8", "text/css; charset=utf-8"
@@ -108,11 +108,12 @@ def expired(installed: bool) -> bytes:
 
 
 def snapshot_name() -> str:
+    """The file name of today's snapshot download."""
     return f"keepfold-snapshot-{time.strftime('%Y-%m-%d')}.html"
 
 
 def reopen() -> str:
-    """How this user reopens the app (A12): the Start menu for an installer install."""
+    """How this user reopens the app the Start menu for an installer install."""
     m = update.mode()
     if m == "app":
         return i18n.t(
