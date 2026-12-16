@@ -40,12 +40,20 @@ class _Votes:
         self.resumed: set[str] = set()  # producers with a clicked `resume`: their legacy counts go
         self.guess_of: dict = {}  # a night guess's event id -> its producer, for a later Undo
 
-    def take(self, e: dict) -> None:
-        """Count one event, if it is a vote."""
-        if e.get("kind") == "void":
-            self._undo(e)
-            return
-        c = changes._payload(e).get("change") if e.get("kind") == "change" else None
+    def feed(self, events: list[dict]) -> None:
+        """Count each event that is a vote, in log order. The loop reads only the kind: most
+        events are neither a void nor a change."""
+        guess_of, voided, said = self.guess_of, self.voided, self.said
+        for e in events:
+            kind = e.get("kind")
+            if kind == "void":  # Undo of a night guess: a reject
+                if (p := guess_of.get(e.get("ref"))) and e.get("id") not in voided:
+                    said[p][e.get("id")] = "reject"
+            elif kind == "change":
+                self._change(e)
+
+    def _change(self, e: dict) -> None:
+        c = changes._payload(e).get("change")
         if not isinstance(c, dict):
             return
         if c.get("producer") in limits.NIGHT and _guess(c):
@@ -55,11 +63,6 @@ class _Votes:
                 self._resume(c)
             else:
                 self._click(e, c)
-
-    def _undo(self, e: dict) -> None:
-        """Undo of a night guess: a reject."""
-        if (p := self.guess_of.get(e.get("ref"))) and e.get("id") not in self.voided:
-            self.said[p][e.get("id")] = "reject"
 
     def _night_guess(self, e: dict, c: dict) -> None:
         """A guess a night producer saved: an accept once it is old enough and not voided."""
@@ -126,8 +129,7 @@ def ledger(events, legacy: dict | None = None, now: dt.datetime | None = None) -
     exceed accepts; for a NIGHT producer also `_paused_by_undos`."""
     events = list(events)
     votes = _Votes(events, now)
-    for e in events:
-        votes.take(e)
+    votes.feed(events)
     old = legacy or {}
     return {
         p: _tally(p, said, None if p in votes.resumed else old.get(p))

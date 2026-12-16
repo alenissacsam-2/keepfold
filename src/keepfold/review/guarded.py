@@ -179,11 +179,12 @@ def _loaded_baseline(vault, events: list[dict]) -> dict | None:
     return base
 
 
-def _written_hashes(events: list[dict]) -> dict[str, set]:
-    """{GUARDED page: hashes of the lines Keepfold wrote}: an unvoided change on the page listing
-    its `lines` (keepfold_patch), or a retire's `kept` line it stamped with `(since ...)`."""
+def _written_hashes(live: list[tuple[dict, dict]]) -> dict[str, set]:
+    """{GUARDED page: hashes of the lines Keepfold wrote}: an unvoided change (`live`:
+    changes.live_changes) on the page listing its `lines` (keepfold_patch), or a retire's `kept`
+    line it stamped with `(since ...)`."""
     ok: dict[str, set] = {p: set() for p in GUARDED}
-    for _, c in changes.live_changes(events):
+    for _, c in live:
         if c.get("id") in GUARDED and isinstance(c.get("lines"), list):
             ok[c["id"]].update(h for h in c["lines"] if isinstance(h, str))
         k = c.get("kept")  # the line a retire stamped `(since ...)`, as Keepfold wrote it
@@ -200,7 +201,8 @@ def guard(vault, events) -> tuple[dict | None, set]:
     changed outside (fails closed)."""
     events = list(events)
     base = _loaded_baseline(vault, events)
-    ok, kept = _written_hashes(events), changes.dismissed_hashes(events, OUTSIDE)
+    live = list(changes.live_changes(events))  # read once, for both questions
+    ok, kept = _written_hashes(live), changes.dismissal_hashes(live, OUTSIDE)
     if base is None:
         return None, kept
     for p in GUARDED:

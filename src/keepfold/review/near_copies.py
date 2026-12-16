@@ -126,8 +126,26 @@ class _Settling:
         rep: dict[int, int] = {}
         keep: list[int] = []
         left = (i for i in range(len(self.rows)) if i not in self.gone)
-        for i in sorted(left, key=lambda i: rank(self.rows[i]), reverse=True):
-            k = next((k for k in keep if self._same_line(i, k)), None)
+        rows, score, cut, same_facts, free = (
+            self.rows,
+            self.score,
+            self.cut,
+            facts.same_facts,
+            self.free,
+        )
+        for i in sorted(left, key=lambda i: rank(rows[i]), reverse=True):
+            page, text = rows[i]["page"], rows[i]["text"]
+            k = next(
+                (
+                    k
+                    for k in keep
+                    if rows[k]["page"] == page
+                    and score(i, k) >= cut
+                    and same_facts(text, rows[k]["text"])
+                    and free(i, k)
+                ),
+                None,
+            )
             if k is None or self.kept(i):
                 keep.append(i)
             else:
@@ -135,15 +153,6 @@ class _Settling:
                 self.drop(i, k, "duplicate")
         keep.sort()
         return rep, keep
-
-    def _same_line(self, i: int, k: int) -> bool:
-        a, b = self.rows[i], self.rows[k]
-        return (
-            a["page"] == b["page"]
-            and self.score(i, k) >= self.cut
-            and facts.same_facts(a["text"], b["text"])
-            and self.free(i, k)
-        )
 
     def opposed_pairs(self, keep: list[int], rep: dict[int, int], forced: list) -> list:
         """The pairs to decide: the forced ones (through `rep`), then every `opposed` pair of the

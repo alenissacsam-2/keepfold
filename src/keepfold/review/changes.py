@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 
 from keepfold import claims
 
@@ -17,6 +17,7 @@ __all__ = (
     "live_changes",
     "claim_ids",
     "_dismisses",
+    "dismissal_hashes",
     "dismissed_hashes",
     "clicked_sessions",
     "dismissed",
@@ -53,17 +54,24 @@ def claim_ids(c: dict) -> list:
     return c["claim"] if isinstance(c["claim"], list) else [c["claim"]]
 
 
-def _dismisses(events: list[dict], card: str, since: str | None) -> Iterator[dict]:
-    """The `dismiss` changes on id `card`; with `since` (an ISO day), only those after that day."""
-    for e, c in live_changes(events):
+def _dismisses(live: Iterable[tuple[dict, dict]], card: str, since: str | None) -> Iterator[dict]:
+    """The `dismiss` changes among `live` (`live_changes`) on id `card`; with `since` (an ISO day),
+    only those after that day."""
+    for e, c in live:
         if c.get("tool") == "dismiss" and c.get("id") == card:
             if since is None or str(e.get("day") or "") > since:
                 yield c
 
 
+def dismissal_hashes(live: Iterable[tuple[dict, dict]], card: str, since: str | None = None) -> set:
+    """The hashes held by the `dismiss` changes on id `card` among `live` (a Keep or Dismiss in
+    the app). For a fold that reads `live_changes` once and asks about several cards."""
+    return {c.get("hash") for c in _dismisses(live, card, since)}
+
+
 def dismissed_hashes(events: list[dict], card: str, since: str | None = None) -> set:
     """The hashes held by the `dismiss` changes on id `card` (a Keep or Dismiss in the app)."""
-    return {c.get("hash") for c in _dismisses(events, card, since)}
+    return dismissal_hashes(live_changes(events), card, since)
 
 
 def clicked_sessions(events: list[dict], today: str, cards: tuple[str, ...]) -> set:
@@ -80,7 +88,7 @@ def clicked_sessions(events: list[dict], today: str, cards: tuple[str, ...]) -> 
 def dismissed(events, page: str, text: str) -> bool:
     """True when Dismiss in the app dropped `text` for me/<page> (a `dismiss` change event)."""
     h = text_hash(text)
-    return any(c.get("hash") == h for c in _dismisses(list(events), page, None))
+    return any(c.get("hash") == h for c in _dismisses(live_changes(list(events)), page, None))
 
 
 def days_before(today: str, days: int) -> str:

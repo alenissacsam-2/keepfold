@@ -7,6 +7,7 @@ files, no vault."""
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 
 from keepfold.vault import Vault
 
@@ -131,11 +132,19 @@ def _clauses(line: str, stopwords) -> list[list[tuple[str, str, bool]]]:
     return clauses
 
 
+def _name_runs(ws: list[tuple[str, str, bool]], pairs: bool) -> Iterator[list]:
+    """The runs of 2 to 4 words (3 or 4 without `pairs`) of one clause that hold a name word, not
+    a title like Dr alone."""
+    names = [k == "name" and w.casefold() not in TITLES for w, k, _ in ws]
+    for n in (2, 3, 4)[not pairs :]:
+        for i in range(len(ws) - n + 1):
+            if any(names[i : i + n]):
+                yield ws[i : i + n]
+
+
 def _is_phrase(run: list[tuple[str, str, bool]]) -> bool:
-    """Does a run of 2 to 4 words hold a name, two words only when both are names or numbers,
-    three or four when two of them are not stopwords?"""
-    if not any(k == "name" and w.casefold() not in TITLES for w, k, _ in run):
-        return False
+    """Is a run that holds a name a phrase: two words only when both are names or numbers, three
+    or four when two of them are not stopwords?"""
     if len(run) == 2:
         return all(k for _, k, _ in run)
     return sum(not s for _, _, s in run) >= 2
@@ -155,9 +164,7 @@ def _phrases(text: str, pairs: bool = True) -> set[str]:
     out: list[str] = []
     for line in text.splitlines():
         for ws in _clauses(line, STOPWORDS):
-            for n in (2, 3, 4)[not pairs :]:
-                runs = (ws[i : i + n] for i in range(len(ws) - n + 1))
-                out += [" ".join(w for w, _, _ in run) for run in runs if _is_phrase(run)]
+            out += [" ".join(w for w, _, _ in r) for r in _name_runs(ws, pairs) if _is_phrase(r)]
     return set(out[:MAX_PHRASES])
 
 

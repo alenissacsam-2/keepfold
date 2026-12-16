@@ -49,6 +49,9 @@ def reinforce(log, session: str, page: str, claim: str, client: str | None = Non
         pass  # a sighting is never worth failing the write it rides on
 
 
+_FOLDED_KINDS = ("open", "change")  # the events `reinforced` reads: an app's open, a change
+
+
 def _merge(x: dict, y: dict) -> None:
     """Fold sighting `y` of a retired copy into sighting `x` of the line that stays."""
     x["sessions"] |= y["sessions"]
@@ -92,7 +95,7 @@ class _Sightings:
         return x
 
     def take(self, e: dict, known: dict | None) -> None:
-        """Fold one event that Undo has not voided."""
+        """Fold one `open` or `change` event that Undo has not voided."""
         pl, sid, day = changes._payload(e), e.get("session"), str(e.get("day") or "")
         if e.get("kind") == "open" and isinstance(pl.get("client"), str):
             self.apps[sid] = pl["client"]
@@ -138,9 +141,10 @@ def reinforced(events, known: dict | None = None) -> dict[str, dict]:
     its proofs, `len(apps)` its apps, `days` {session: its first day} (for `use`)."""
     events = list(events)
     voided, sightings = changes._voided(events), _Sightings()
-    for e in events:
-        if e.get("id") not in voided:
-            sightings.take(e, known)
+    take = sightings.take
+    for e in events:  # most events are neither: skipped before any call
+        if e.get("kind") in _FOLDED_KINDS and e.get("id") not in voided:
+            take(e, known)
     return sightings.finish()
 
 
