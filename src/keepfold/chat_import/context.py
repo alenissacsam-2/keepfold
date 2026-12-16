@@ -1,4 +1,10 @@
-"""What one pass looks up at most once (`Ctx`), and the live-log and export pairing."""
+"""What one import pass looks up at most once (`Ctx`), and the live-log and export pairing.
+
+`Ctx` holds the settings, the project pages, the sessions marked off and the chat pages an earlier
+import wrote, each loaded on first use. A chat logged live in a Chat tab and the same conversation
+in a claude.ai export are one chat (`Ctx.partner`: the same first message, started within
+SAME_CHAT, and no other candidate either way); `_merged` joins their turns.
+"""
 
 from __future__ import annotations
 
@@ -9,13 +15,7 @@ from dataclasses import replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from keepfold import (
-    chat_archive,
-    chats,
-    prime_hook,
-    taint,
-    topics,
-)
+from keepfold import chat_archive, chats, prime_hook, taint, topics
 from keepfold.browse import privacy
 from keepfold.catalog import slugify
 from keepfold.chat_import.ledger import _ledger
@@ -23,20 +23,49 @@ from keepfold.chat_import.page import _DATE, _ME, _SOURCE, LABELS, MINE
 from keepfold.chat_import.readers import read
 from keepfold.chat_import.summary import Chat, _when
 from keepfold.events import EventLog
-from keepfold.vault import (
-    Vault,
-    is_private,
-)
+from keepfold.vault import Vault, is_private
 
 EXPORT = chats.EXPORT_DIRS["claude"]  # (folder, source) of claude.ai export conversations
-
-
 # the live log starts at keepfold_prime, seconds after the first message; 15 minutes allows a slow
 # first call or a skewed clock, while two chats opening alike that close are rare (and ambiguous)
 SAME_CHAT = timedelta(minutes=15)
-
-
 OPENING = 200  # characters of the first message compared
+
+
+def _project_ids(vault: Vault) -> dict[str, str]:
+    """Each non-private project page's id and title, as slugs, mapped to its id."""
+    out: dict[str, str] = {}
+    for n in vault.iter_notes("project"):
+        if not is_private(n):
+            for k in (n.id, str(n.fields.get("title") or "")):
+                if s := slugify(k):
+                    out.setdefault(s, n.id)
+    return out
+
+
+def _earlier_chat(path: Path) -> tuple[tuple[str, str], tuple[str, str]] | None:
+    """For a chat page an older import wrote (a `Source:` line, no `My turns only`): ((app, its
+    first `**Me:**` line as `_match` keys it), (its date, its id)); None for any other page."""
+    try:
+        with path.open("rb") as f:
+            head = f.read(4096).decode("utf-8", "replace")
+    except OSError:
+        return None
+    timeline = topics.TL_RE.search(head)
+    src = _SOURCE.search(timeline[0]) if timeline and MINE not in timeline[0] else None
+    me = _ME.search(head)
+    if not (src and me and (key := _match(me[1]))):
+        return None
+    date_found = _DATE.search(timeline[0])
+    return (src[1].casefold(), key), (date_found[1] if date_found else "", path.stem)
+
+
+def _within_a_day(page_day: str, day: str) -> bool:
+    """Whether two ISO days are at most a day apart; a missing or invalid one counts as near."""
+    try:
+        return abs((date.fromisoformat(page_day) - date.fromisoformat(day)).days) <= 1
+    except ValueError:  # no date, or not a real one
+        return True
 
 
 class Ctx:
@@ -47,16 +76,17 @@ class Ctx:
         self.vault = vault
         # an imported AI chat is global unless its category says otherwise
         self.settings = replace(settings or privacy.load_settings(), visible_to_claude=True)
-        self.folder = chat_archive.folder()  # where a new page goes (C5: the archive)
+        self.folder = chat_archive.folder()  # where a new page goes (the git-ignored archive)
         self._projects: dict[str, str] | None = None
         self._pages: dict | None = None
         self._excluded: dict[str, bool] = {}
-        self._off: set[str] | None = None  # A24: the session ids marked off
+        self._off: set[str] | None = None  # the session ids marked off
         self._off_pages: set[str] | None = None
         self._heads: dict | None = None  # path -> (source, opening, start)
         self._openings: dict = {}  # opening -> [(source, start, path)]
 
     def audience(self, text: str) -> str:
+        """Who may read `text`, by its sensitive category: "skip", "local" or "cloud"."""
         return self.judge(text)[1]
 
     def judge(self, text: str) -> tuple[str | None, str]:
@@ -65,13 +95,14 @@ class Ctx:
         return cat, privacy.audience(cat, self.settings)
 
     def excluded(self, cwd: str) -> bool:
+        """Whether a session's folder is under an `exclude:` entry of the config."""
         if cwd not in self._excluded:
             self._excluded[cwd] = bool(cwd) and taint.excluded(cwd) is not None
         return self._excluded[cwd]
 
     def marked_off(self, name: str) -> bool:
-        """A24: did the prime hook mark this session off (prime_hook.OFF)? `name`: a
-        transcript's file stem, the session id itself or ending in `-<id>` (Codex)."""
+        """Did the prime hook mark this session off (prime_hook.OFF)? `name`: a transcript's
+        file stem, the session id itself or ending in `-<id>` (Codex)."""
         if self._off is None:
             try:
                 self._off = {p.name for p in (self.vault.root / prime_hook.OFF).iterdir()}
@@ -80,8 +111,8 @@ class Ctx:
         return name in self._off or any(name.endswith("-" + i) for i in self._off)
 
     def off_pages(self) -> set[str]:
-        """A24: the chat pages written for a session before it was marked off (`marked_off`),
-        by the chat_saved ledger; the event log is read only when a session is marked."""
+        """The chat pages written for a session before it was marked off (`marked_off`), by the
+        chat_saved ledger; the event log is read only when a session is marked."""
         if self._off_pages is None:
             self._off_pages = set()
             # marked_off("") only loads the marks
@@ -98,40 +129,22 @@ class Ctx:
     def project(self, name: str) -> str | None:
         """A non-private project page whose id or title is `name` (as slugs)."""
         if self._projects is None:
-            self._projects = {}
-            for n in self.vault.iter_notes("project"):
-                if not is_private(n):
-                    for k in (n.id, str(n.fields.get("title") or "")):
-                        if s := slugify(k):
-                            self._projects.setdefault(s, n.id)
+            self._projects = _project_ids(self.vault)
         return self._projects.get(slugify(name))
 
     def duplicate(self, source: str, c: Chat, day: str) -> str | None:
-        """A chat page from before (the 15 Nov import, not this module's) of the same app whose
-        first `**Me:**` line matches `c`'s first turn, dated within a day of it."""
+        """A chat page from an older import (not this module's) of the same app whose first
+        `**Me:**` line matches `c`'s first turn, dated within a day of it."""
         if self._pages is None:
             self._pages = {}
             for p in self.vault.note_paths("resource"):  # resources/ and archive/chats/
-                try:
-                    with p.open("rb") as f:
-                        head = f.read(4096).decode("utf-8", "replace")
-                except OSError:
-                    continue
-                tl = topics.TL_RE.search(head)
-                src = _SOURCE.search(tl[0]) if tl and MINE not in tl[0] else None
-                me = _ME.search(head)
-                if src and me and (k := _match(me[1])):
-                    d = _DATE.search(tl[0])
-                    self._pages.setdefault((src[1].casefold(), k), []).append(
-                        (d[1] if d else "", p.stem)
-                    )
-        k = _match(c.head)
-        for d, pid in self._pages.get((LABELS[source].casefold(), k), []) if k else []:
-            try:
-                near = abs((date.fromisoformat(d) - date.fromisoformat(day)).days) <= 1
-            except ValueError:  # no date, or not a real one
-                near = True
-            if near:
+                if found := _earlier_chat(p):
+                    self._pages.setdefault(found[0], []).append(found[1])
+        key = _match(c.head)
+        if not key:
+            return None
+        for page_day, pid in self._pages.get((LABELS[source].casefold(), key), []):
+            if _within_a_day(page_day, day):
                 return pid
         return None
 
@@ -156,6 +169,7 @@ class Ctx:
 
 
 def _said(text: str) -> str:
+    """A turn as compared between a live log and an export: redacted, on one line, cut."""
     return " ".join(chats.redact(text).split())[:OPENING]
 
 
@@ -198,4 +212,5 @@ def _merged(export: Path, live: Path, pace: Callable[[], None]) -> Chat:
 
 
 def _match(line: str) -> str:
+    """A line as an earlier import's duplicate check compares it: words only, lowercased."""
     return re.sub(r"\W+", "", chats.redact(line).casefold())[:60]

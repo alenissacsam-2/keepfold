@@ -1,13 +1,15 @@
-"""The `chat_saved` ledger in the event log: which chats were written, and to which page."""
+"""The `chat_saved` ledger in the event log: which chats were written, and to which page.
+
+Every page the import writes gets one `chat_saved` event (payload `auto: true` and the body's
+`hash`). Reading the log back (`_ledger`) tells a later pass whether a chat is new, unchanged,
+edited by its owner, saved by hand or undone, so nothing is rewritten that should be left alone.
+"""
 
 from __future__ import annotations
 
 import hashlib
-import logging
 
 from keepfold.events import EventLog
-
-log = logging.getLogger("keepfold.chat_import")
 
 UNDONE = {"undone": True}  # _ledger's entry for a chat whose latest chat_saved was voided
 
@@ -34,16 +36,17 @@ def _ledger(events) -> dict:
 def _event(
     evlog: EventLog,
     ledger: dict,
-    source: str,
-    cid: str,
+    chat: tuple[str, str],
+    *,
     title: str,
     pid: str,
     h: str,
     category: str | None = None,
 ) -> None:
-    """The chat_saved ledger line. The key makes a retry after a crash a no-op; `ledger` is
-    kept current for this pass. `category`: the sensitive category that made the page
-    private (`made_private` lists it)."""
+    """The chat_saved ledger line for `chat`, a (source, chat id) pair. The key makes a retry
+    after a crash a no-op; `ledger` is kept current for this pass. `category`: the sensitive
+    category that made the page private (`made_private` lists it)."""
+    source, cid = chat
     key = "chat-import:" + hashlib.sha1(f"{source}:{cid}".encode()).hexdigest()[:16] + f":{h}"
     payload = {
         "kind": "chat_saved",
@@ -58,4 +61,4 @@ def _event(
     evlog.append(
         session="import", kind="log", source="imported", key=key, fields={"payload": payload}
     )
-    ledger[(source, cid)] = payload
+    ledger[chat] = payload

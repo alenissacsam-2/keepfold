@@ -48,21 +48,13 @@ from collections import Counter
 from collections.abc import Callable
 from contextlib import closing
 from datetime import UTC, datetime
+from pathlib import Path
 
-from keepfold import (
-    chat_archive,
-    chats,
-    origin,
-    prime_hook,
-    quarantine,
-    render,
-    tags,
-    taint,
-    tombstone,
-    topics,
-)
+from keepfold import chat_archive, chats, taint
 from keepfold.browse import privacy
-from keepfold.catalog import slugify
+
+# the submodules too, so `chat_import.readers` and the others are reachable by name
+from keepfold.chat_import import context, landing, ledger, page, readers, summary, transcripts
 from keepfold.chat_import.context import (
     EXPORT,
     OPENING,
@@ -73,8 +65,22 @@ from keepfold.chat_import.context import (
     _opening,
     _said,
 )
-from keepfold.chat_import.landing import _Edited, _land, _one, _rewrite, made_private, one, one_chat
-from keepfold.chat_import.ledger import UNDONE, _event, _ledger, _pid
+from keepfold.chat_import.landing import (
+    Writer,
+    _Edited,
+    _land,
+    _one,
+    _rewrite,
+    made_private,
+    one,
+    one_chat,
+)
+from keepfold.chat_import.ledger import (
+    UNDONE,
+    _event,
+    _ledger,
+    _pid,
+)
 from keepfold.chat_import.page import (
     _ABS,
     _DATE,
@@ -164,16 +170,7 @@ from keepfold.chat_import.transcripts import (
     pending,
 )
 from keepfold.events import EventLog, local_day
-from keepfold.vault import (
-    Vault,
-    VaultError,
-    _dump_fm,
-    _load_fm,
-    _newline,
-    _split,
-    is_private,
-    truthy,
-)
+from keepfold.vault import Vault, VaultError
 
 __all__ = [
     "AGENTS",
@@ -218,6 +215,7 @@ __all__ = [
     "TITLE_CHARS",
     "TRANSIENT",
     "UNDONE",
+    "Writer",
     "_ABS",
     "_BULLET",
     "_CODEX_CONTEXT",
@@ -284,35 +282,20 @@ __all__ = [
     "read",
     "run",
     "strip_thinking",
-    "origin",
-    "prime_hook",
-    "quarantine",
-    "render",
-    "tags",
-    "tombstone",
-    "topics",
-    "slugify",
-    "_dump_fm",
-    "_load_fm",
-    "_newline",
-    "_split",
-    "is_private",
-    "truthy",
+    "context",
+    "landing",
+    "ledger",
+    "page",
+    "readers",
+    "summary",
+    "transcripts",
 ]
-
 
 log = logging.getLogger(__name__)
 
-
 FIRST_S, EVERY_S = 60, 300  # the app's first pass a minute after start, then every 5 minutes
-
-
 BUSY = "A chat import is already running."
-
-
 FEW = 5  # more chats than this: the progress line shows a percent and the time left
-
-
 TRANSIENT = ("vault_locked", "busy")  # retried next pass; other failures wait for a change
 
 
@@ -322,6 +305,31 @@ def enabled() -> bool:
     cfg, err = taint._read()
     a = cfg.get("app")
     return not err and not (isinstance(a, dict) and a.get("chat_import") is False)
+
+
+def _import_one(
+    writer: Writer,
+    state: State,
+    source: str,
+    path: Path,
+    pace: Pace,
+) -> tuple[str, dict, bool]:
+    """One transcript of a pass: (what happened as a count's name, its new STATE record, whether
+    to look at it again next pass). A failure is logged and counted, never raised; _Stop is."""
+    try:
+        if pace.cancelled is not None and pace.cancelled():
+            raise _Stop
+        pace()
+        what, rec = one(writer, source, path, state.get(_key(source, path)), pace)
+    except (OSError, ValueError, VaultError) as e:
+        log.warning(
+            "chat import: %s not imported (%s)",
+            chats._cid(path),
+            getattr(e, "code", type(e).__name__),
+        )
+        # read from the start once it changes; a transient failure is tried again next pass
+        return "failed", {}, isinstance(e, OSError) or getattr(e, "code", None) in TRANSIENT
+    return what, rec, False
 
 
 def run(
@@ -339,38 +347,25 @@ def run(
     taint.check_config("the chat import")
     with vault.job_lock(LOCK, 0, BUSY), closing(State(vault)) as state:
         todo = pending(vault, now, state.sigs())
-        counts: Counter = Counter()
         if not todo:
             return {}
+        counts: Counter = Counter()
         evlog = EventLog(vault)
-        ledger = _ledger(evlog.iter_events())
-        ctx, t0, pace = Ctx(vault, settings), time.monotonic(), Pace(cancelled)
-        if ctx.folder:
+        writer = Writer(vault, evlog, Ctx(vault, settings), _ledger(evlog.iter_events()))
+        started, pace = time.monotonic(), Pace(cancelled)
+        if writer.ctx.folder:
             chat_archive.ensure_ignored(vault)  # an older vault: before a page lands there
         for k, (source, path, sig) in enumerate(todo, 1):
-            key = _key(source, path)
             try:
-                if cancelled is not None and cancelled():
-                    raise _Stop
-                pace()
-                what, rec = one(vault, evlog, ctx, ledger, source, path, state.get(key), pace)
+                what, rec, retry = _import_one(writer, state, source, path, pace)
             except _Stop:
                 counts["stopped"] = 1
                 break
-            except (OSError, ValueError, VaultError) as e:
-                log.warning(
-                    "chat import: %s not imported (%s)",
-                    chats._cid(path),
-                    getattr(e, "code", type(e).__name__),
-                )
-                what, rec = "failed", {}  # read from the start once it changes
-                if isinstance(e, OSError) or getattr(e, "code", None) in TRANSIENT:
-                    sig = None  # tried again next pass
             counts[what] += 1
-            if sig is not None:
-                state.put(key, sig, rec)
+            if not retry:
+                state.put(_key(source, path), sig, rec)
             if progress is not None:
-                progress(k, len(todo), time.monotonic() - t0)
+                progress(k, len(todo), time.monotonic() - started)
         if n := counts["saved"] + counts["updated"]:
             vault.append_log(
                 local_day(datetime.now(UTC)),

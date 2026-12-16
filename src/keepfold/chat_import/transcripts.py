@@ -1,4 +1,12 @@
-"""Which transcripts exist, what was seen of each (STATE) and the pacing of a pass."""
+"""Which transcripts exist, what was seen of each (STATE) and the pacing of a pass.
+
+Transcripts are append-only, and some are tens of MB. STATE (SQLite under `.keepfold/`, a
+git-ignored cache) keeps per transcript its (mtime, size), the byte offset read so far, a hash of
+its first line and the bounded running summary (`Chat`): a pass with nothing new only lists and
+stats files (`pending`), a grown transcript is read from its offset only, and one that shrank or
+whose first line changed is read again from the start. Newest transcripts go first; work runs in
+short slices (SLICE_S) with a rest between them (`Pace`) so the app stays responsive.
+"""
 
 from __future__ import annotations
 
@@ -18,13 +26,11 @@ from keepfold.vault import (
 )
 
 STATE, LOCK = ".keepfold/chat-import.sqlite", ".keepfold/chat-import.lock"
-
-
 SLICE_S, REST_S = 0.2, 0.02  # work at most this long, then rest this long
 
 
 class _Stop(Exception):
-    pass
+    """The pass was cancelled (`Pace` raises it once `cancelled()`)."""
 
 
 class Pace:
@@ -55,6 +61,7 @@ def _transcripts():
 
 
 def _key(source: str, p: Path) -> str:
+    """The key of a transcript in STATE."""
     return f"{source}:{chats._cid(p)}"
 
 
@@ -94,12 +101,15 @@ class State:
             raise
 
     def close(self) -> None:
+        """Close the database."""
         self.db.close()
 
     def sigs(self) -> dict:
+        """key -> (mtime_ns, size) of every transcript handled."""
         return {k: (m, s) for k, m, s in self.db.execute("SELECT key, mtime_ns, size FROM files")}
 
     def get(self, key: str) -> dict:
+        """The record kept for `key` ({} for none, or one that does not read)."""
         row = self.db.execute("SELECT data FROM files WHERE key = ?", (key,)).fetchone()
         try:
             d = json.loads(row[0]) if row else {}
@@ -108,6 +118,7 @@ class State:
         return d if isinstance(d, dict) else {}
 
     def put(self, key: str, sig: tuple, record: dict) -> None:
+        """Keep `record` for `key` at `sig`, (mtime_ns, size)."""
         with self.db:
             self.db.execute(
                 "INSERT OR REPLACE INTO files VALUES (?, ?, ?, ?)",

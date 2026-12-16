@@ -1,18 +1,21 @@
-"""Writing one chat's page: the ledger, tombstone, category and edit rules."""
+"""Writing one chat's page: the ledger, tombstone, category and edit rules.
+
+`one` handles a transcript and `one_chat` a session that is not a transcript file (`keepfold
+import hermes`); both end in `_land`, which writes, updates or leaves alone the page `build`
+made. A page is rewritten only while its body (less a `Topics:` line) is still what was written:
+an owner's edit or deletion and a chat saved by hand are left alone. A chat in a category the
+owner set to skip is never written; a local-only one is written private. Every write goes
+through `keepfold.vault`.
+"""
 
 from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
-from keepfold import (
-    chats,
-    render,
-    tags,
-    tombstone,
-    topics,
-)
+from keepfold import chats, render, tags, tombstone, topics
 from keepfold.browse import privacy
 from keepfold.chat_import.context import EXPORT, Ctx, _merged
 from keepfold.chat_import.ledger import UNDONE, _event, _ledger, _pid
@@ -20,111 +23,201 @@ from keepfold.chat_import.page import AGENTS, LABELS, Page, _hash, build, page_i
 from keepfold.chat_import.readers import read
 from keepfold.chat_import.summary import _GONE, Chat
 from keepfold.events import EventLog
-from keepfold.vault import (
-    Vault,
-    VaultError,
-    _dump_fm,
-    _load_fm,
-    _newline,
-    _split,
-    truthy,
-)
+from keepfold.vault import Vault, VaultError, _dump_fm, _load_fm, _newline, _split, truthy
 
 log = logging.getLogger("keepfold.chat_import")
 
 
+@dataclass
+class Writer:
+    """What a pass writes with: the vault, its event log, the pass's `Ctx` and the ledger
+    (kept current as chats are written). `dry_run` writes nothing and says what would happen."""
+
+    vault: Vault
+    evlog: EventLog
+    ctx: Ctx
+    ledger: dict
+    dry_run: bool = False
+
+
+@dataclass
+class _Job:
+    """One chat on its way to a page: where it came from, what was read of it (`chat`, and
+    `rec`, the STATE record to keep), the ledger keys the page is written for and what the
+    ledger already held (`had`)."""
+
+    source: str
+    path: Path
+    chat: Chat
+    rec: dict
+    keys: list
+    had: dict | None
+
+
+@dataclass
+class _Plan:
+    """What `_land` decided for a job's page: its id and file, the hash of the body to write,
+    the audience of its category and, for a local-only one, that category."""
+
+    page: Page
+    pid: str
+    h: str
+    md: Path
+    audience: str
+    category: str | None
+
+
 class _Edited(Exception):
-    pass
+    """The page's body is no longer the one that was written: the owner edited it."""
+
+
+def made_private(vault: Vault, events, settings: privacy.Settings | None = None) -> list[dict]:
+    """The imported chats this module wrote private for a sensitive category and that are still
+    private, newest first: [{id, title, app, date, category}]; titles plain (`render.plain`),
+    never chat text. The category is the one recorded when the page was written; a page
+    written before it was recorded is judged again from its body under the settings of now
+    (listed only when that category is local-only)."""
+    ctx = Ctx(vault, settings)
+    out: dict[str, dict] = {}
+    for p in _ledger(events).values():
+        pid = _pid(p)
+        if not p.get("auto") or pid is None or pid in out:
+            continue
+        if row := _private_row(vault, ctx, p, pid):
+            out[pid] = row
+    return sorted(out.values(), key=lambda r: (r["date"], r["id"]), reverse=True)
+
+
+def _private_row(vault: Vault, ctx: Ctx, entry: dict, pid: str) -> dict | None:
+    """`made_private`'s row for one ledger entry; None when its page is gone or not private."""
+    try:
+        n = vault.read("resource", pid)
+    except VaultError:
+        return None
+    if n.fields.get("private") is not True:
+        return None
+    cat = entry.get("category")
+    if not isinstance(cat, str):
+        cat, audience = ctx.judge(n.body)
+        if audience != "local" or cat is None:
+            return None
+    return {
+        "id": pid,
+        "title": render.plain(str(n.fields.get("title") or pid)),
+        "app": LABELS.get(entry.get("source"), str(entry.get("source") or "")),
+        "date": str(n.fields.get("date") or ""),
+        "category": cat,
+    }
+
+
+def _updated_frontmatter(fm: str, nl: str, h1: str, page: Page, private: bool) -> str:
+    """The page's frontmatter: its title follows the heading `page` brings unless the owner
+    renamed it, and `private` sets `private: true` (never unset)."""
+    data = _load_fm(fm)
+    retitle = data.get("title") == h1 != page.title
+    if not (retitle or (private and not truthy(data.get("private")))):
+        return fm
+    if retitle:
+        data["title"] = page.title
+    if private:
+        data["private"] = True
+    return _dump_fm(data, nl)
+
+
+def _changed(text: str, page: Page, was: str, private: bool) -> str:
+    """A page file's text with its body replaced by `page`'s, keeping its `Topics:` line and
+    line ends. _Edited when the body is no longer the one hashed `was`."""
+    parts = _split(text)
+    if parts is None:
+        raise _Edited
+    head, fm, close, body = parts
+    if _hash(body) != was:
+        raise _Edited
+    nl = _newline(text)
+    m = topics.TOP_RE.search(body)
+    h1 = body.lstrip().split("\n", 1)[0].removeprefix("# ").strip()
+    fm = _updated_frontmatter(fm, nl, h1, page, private)
+    new = topics._topics_line(page.body, m[0] if m else None, "\n")
+    return head + fm + close + new.replace("\n", nl)
 
 
 def _rewrite(vault: Vault, path: Path, page: Page, was: str, private: bool) -> None:
     """Replace the page body, keeping its `Topics:` line and frontmatter (the title follows the
     heading unless the owner renamed it); `private` sets `private: true` (never unset).
     _Edited when the body is no longer the one hashed `was`."""
+    vault.update_text(path, lambda text: _changed(text, page, was, private), cap=False)
 
-    def change(text: str) -> str:
-        parts = _split(text)
-        if parts is None:
-            raise _Edited
-        head, fm, close, body = parts
-        if _hash(body) != was:
-            raise _Edited
-        nl = _newline(text)
-        m = topics.TOP_RE.search(body)
-        data = _load_fm(fm)
-        h1 = body.lstrip().split("\n", 1)[0].removeprefix("# ").strip()
-        retitle = data.get("title") == h1 != page.title
-        if retitle or (private and not truthy(data.get("private"))):
-            if retitle:
-                data["title"] = page.title
-            if private:
-                data["private"] = True
-            fm = _dump_fm(data, nl)
-        new = topics._topics_line(page.body, m[0] if m else None, "\n")
-        return head + fm + close + new.replace("\n", nl)
 
-    vault.update_text(path, change, cap=False)
+def _closed_to_import(had: dict | None) -> str | None:
+    """The count's name when the ledger says this chat is never imported: the owner undid its
+    import ("undone") or saved it by hand ("saved_by_hand")."""
+    if had is UNDONE:
+        return "undone"
+    if had is not None and not had.get("auto"):
+        return "saved_by_hand"
+    return None
 
 
 def one(
-    vault: Vault,
-    evlog: EventLog,
-    ctx: Ctx,
-    ledger: dict,
+    writer: Writer,
     source: str,
     path: Path,
     prev: dict | None = None,
     pace: Callable[[], None] = lambda: None,
 ) -> tuple[str, dict]:
     """Write or update one transcript's page from its STATE record `prev`; returns what
-    happened (a count's name) and the new record. R17: a chat the owner forgot is skipped, first
+    happened (a count's name) and the new record. A chat the owner forgot is skipped, first
     of all, and its turns lose each forgotten phrase (`_GONE`)."""
-    tomb = tombstone.load(vault)
+    tomb = tombstone.load(writer.vault)
     if tomb.chat(source, chats._cid(path)):
         return "forgotten", {"adopted": "forgotten"}
     token = _GONE.set(tomb or None)
     try:
-        return _one(vault, evlog, ctx, ledger, source, path, prev, pace)
+        return _one(writer, source, path, prev, pace)
     finally:
         _GONE.reset(token)
 
 
+def _with_partner(
+    writer: Writer, source: str, path: Path, c: Chat, had: dict | None, *, pace: Callable[[], None]
+) -> tuple[Chat, list, dict | None]:
+    """A claude.ai export and its live Chat-tab log are one chat: the merged chat, the ledger
+    keys of both (the page is written for each) and the ledger entry that holds the page. Any
+    other chat comes back as it is, with its own key."""
+    keys = [(source, chats._cid(path))]
+    if source not in (EXPORT[1], chats.LIVE) or (other := writer.ctx.partner(path)) is None:
+        return c, keys, had
+    other_key = (EXPORT[1] if source == chats.LIVE else chats.LIVE, chats._cid(other))
+    theirs_entry = writer.ledger.get(other_key)
+    mine, theirs = _pid(had), _pid(theirs_entry)
+    # a hand-saved partner, or two pages already (written before this rule), stay apart
+    if (theirs_entry is None or theirs_entry.get("auto")) and not (
+        mine and theirs and mine != theirs
+    ):
+        export, live = (path, other) if source == EXPORT[1] else (other, path)
+        keys.append(other_key)
+        return _merged(export, live, pace), keys, had if mine else theirs_entry
+    return c, keys, had
+
+
 def _one(
-    vault: Vault,
-    evlog: EventLog,
-    ctx: Ctx,
-    ledger: dict,
-    source: str,
-    path: Path,
-    prev: dict | None,
-    pace: Callable[[], None],
+    writer: Writer, source: str, path: Path, prev: dict | None, pace: Callable[[], None]
 ) -> tuple[str, dict]:
-    cid = chats._cid(path)
-    had = ledger.get((source, cid))
-    if had is UNDONE:  # the owner undid its import: never brought back
-        return "undone", {}
-    if had is not None and not had.get("auto"):
-        return "saved_by_hand", {}
+    """`one` with the tombstone in force: the chat read, paired and landed."""
+    had = writer.ledger.get((source, chats._cid(path)))
+    if why := _closed_to_import(had):
+        return why, {}
     if prev and isinstance(prev.get("adopted"), str):
         return "earlier_import", prev
     c, rec = read(path, prev, pace, source)
     if not c.n:
         return "empty", rec
-    if ctx.excluded(c.cwd):
+    if writer.ctx.excluded(c.cwd):
         return "excluded_folder", rec
-    keys = [(source, cid)]  # the ledger keys this page is written for
-    if source in (EXPORT[1], chats.LIVE) and (other := ctx.partner(path)) is not None:
-        okey = (EXPORT[1] if source == chats.LIVE else chats.LIVE, chats._cid(other))
-        o = ledger.get(okey)
-        mine, theirs = _pid(had), _pid(o)
-        # a hand-saved partner, or two pages already (written before this rule), stay apart
-        if (o is None or o.get("auto")) and not (mine and theirs and mine != theirs):
-            c = _merged(*((path, other) if source == EXPORT[1] else (other, path)), pace)
-            keys.append(okey)
-            had = had if mine else o
-    if c.off or ctx.marked_off(path.stem):  # A24: STATE keeps no text of it either
+    c, keys, had = _with_partner(writer, source, path, c, had, pace=pace)
+    if c.off or writer.ctx.marked_off(path.stem):  # STATE keeps no text of it either
         return "off_chat", {**rec, "chat": Chat(n=c.n, off=True).dump()} if rec else rec
-    return _land(vault, evlog, ctx, ledger, source, path, c, rec, keys, had)
+    return _land(writer, _Job(source, path, c, rec, keys, had))
 
 
 def one_chat(
@@ -142,13 +235,12 @@ def one_chat(
     and stem make the chat id. The same ledger, tombstone, category and edit rules as `one`;
     returns the count's name. `dry_run` writes nothing (and says what would happen)."""
     tomb = tombstone.load(vault)
-    if tomb.chat(source, chats._cid(path)):
+    cid = chats._cid(path)
+    if tomb.chat(source, cid):
         return "forgotten"
-    had = ledger.get((source, chats._cid(path)))
-    if had is UNDONE:
-        return "undone"
-    if had is not None and not had.get("auto"):
-        return "saved_by_hand"
+    had = ledger.get((source, cid))
+    if why := _closed_to_import(had):
+        return why
     token = _GONE.set(tomb or None)
     try:
         c = Chat()
@@ -159,134 +251,110 @@ def one_chat(
             return "empty"
         if c.off or ctx.marked_off(path.stem):
             return "off_chat"
-        return _land(
-            vault,
-            evlog,
-            ctx,
-            ledger,
-            source,
-            path,
-            c,
-            {},
-            [(source, chats._cid(path))],
-            had,
-            dry_run,
-        )[0]
+        job = _Job(source, path, c, {}, [(source, cid)], had)
+        return _land(Writer(vault, evlog, ctx, ledger, dry_run), job)[0]
     finally:
         _GONE.reset(token)
 
 
-def _land(
-    vault: Vault,
-    evlog: EventLog,
-    ctx: Ctx,
-    ledger: dict,
-    source: str,
-    path: Path,
-    c: Chat,
-    rec: dict,
-    keys: list,
-    had: dict | None,
-    dry_run: bool = False,
-) -> tuple[str, dict]:
+def _save_tags(writer: Writer, c: Chat, cid: str) -> None:
+    """Propose the chat's //tags. An import is no proof the owner typed them (tags.SAID), so
+    they only propose; a failure is logged, and the page is still written."""
+    try:
+        tags.apply_in(
+            writer.vault,
+            [tuple(t) for t in c.tags],
+            writer.evlog,
+            forget_said=False,
+            said=tags.SAID["import"],
+        )
+    except (OSError, ValueError, VaultError) as e:
+        log.warning(
+            "chat import: the //tags of %s not saved (%s)",
+            cid,
+            getattr(e, "code", type(e).__name__),
+        )
+
+
+def _mark(writer: Writer, job: _Job, plan: _Plan) -> None:
+    """The chat_saved ledger line for each key whose entry is missing or out of date."""
+    if writer.dry_run:
+        return
+    for key in job.keys:
+        entry = writer.ledger.get(key)
+        if entry is None or entry.get("hash") != plan.h or _pid(entry) != plan.pid:
+            _event(
+                writer.evlog,
+                writer.ledger,
+                key,
+                title=plan.page.title,
+                pid=plan.pid,
+                h=plan.h,
+                category=plan.category,
+            )
+
+
+def _create(writer: Writer, job: _Job, plan: _Plan) -> str:
+    """The page file is missing: a first import writes it; one the owner deleted stays gone."""
+    if job.had is not None:
+        return "deleted_by_you"  # never brought back
+    fields = {
+        "title": plan.page.title,
+        "kind": "resource",
+        "resource_type": "other",
+        "status": "reference",
+        "covers": [],
+        "related": plan.page.related,
+        "date": plan.page.day,
+        **({"private": True} if plan.audience == "local" else {}),
+    }
+    if not writer.dry_run:
+        writer.vault.create_note(
+            "resource", plan.pid, fields, plan.page.body, folder=writer.ctx.folder, cap=False
+        )
+    _mark(writer, job, plan)
+    return "saved"
+
+
+def _update(writer: Writer, job: _Job, plan: _Plan) -> str:
+    """The page file exists: rewrite it while it is still what was written, else leave it."""
+    now = _hash(writer.vault.read("resource", plan.pid).body)
+    if now == plan.h:
+        _mark(writer, job, plan)
+        return "unchanged"
+    if job.had is None or job.had.get("hash") != now:
+        return "edited_by_you"
+    try:
+        if not writer.dry_run:
+            _rewrite(writer.vault, plan.md, plan.page, now, plan.audience == "local")
+    except _Edited:
+        return "edited_by_you"
+    _mark(writer, job, plan)
+    return "updated"
+
+
+def _land(writer: Writer, job: _Job) -> tuple[str, dict]:
     """`_one`'s second half: the built page written, updated or left as it is."""
-    cid = chats._cid(path)
-    page = build(source, path, c, ctx)
+    c, ctx = job.chat, writer.ctx
+    page = build(job.source, job.path, c, ctx)
     cat, audience = ctx.judge(page.text)
     if audience == "skip":
-        return "skipped_category", rec
-    # D-15: an import is no proof the owner typed a //tag (tags.SAID), so its tags only
-    # propose; a private (local-only) chat's stay in its private page, off the shared me/* pages
-    if c.tags and audience != "local" and not dry_run:
-        try:
-            tags.apply_in(
-                vault,
-                [tuple(t) for t in c.tags],
-                evlog,
-                forget_said=False,
-                said=tags.SAID["import"],
-            )
-        except (OSError, ValueError, VaultError) as e:  # the page is still written
-            log.warning(
-                "chat import: the //tags of %s not saved (%s)",
-                cid,
-                getattr(e, "code", type(e).__name__),
-            )
-    pid = _pid(had)
-    if pid is None and source not in AGENTS and (old := ctx.duplicate(source, c, page.day)):
+        return "skipped_category", job.rec
+    # a private (local-only) chat's tags stay in its private page, off the shared me/* pages
+    if c.tags and audience != "local" and not writer.dry_run:
+        _save_tags(writer, c, chats._cid(job.path))
+    pid = _pid(job.had)
+    if pid is None and job.source not in AGENTS and (old := ctx.duplicate(job.source, c, page.day)):
         # kept in STATE only, not the event log: thousands of these would each cost an append
         return "earlier_import", {"adopted": old}
-    pid = pid or page_id(source, path, page)
-    h, md = _hash(page.body), vault.path_for("resource", pid)
-
-    def mark() -> None:
-        for s, i in keys if not dry_run else ():
-            e = ledger.get((s, i))
-            if e is None or e.get("hash") != h or _pid(e) != pid:
-                _event(
-                    evlog, ledger, s, i, page.title, pid, h, cat if audience == "local" else None
-                )
-
-    if not md.is_file():
-        if had is not None:
-            return "deleted_by_you", rec  # never brought back
-        fields = {
-            "title": page.title,
-            "kind": "resource",
-            "resource_type": "other",
-            "status": "reference",
-            "covers": [],
-            "related": page.related,
-            "date": page.day,
-            **({"private": True} if audience == "local" else {}),
-        }
-        if not dry_run:
-            vault.create_note("resource", pid, fields, page.body, folder=ctx.folder, cap=False)
-        mark()
-        return "saved", rec
-    now = _hash(vault.read("resource", pid).body)
-    if now == h:
-        mark()
-        return "unchanged", rec
-    if had is None or had.get("hash") != now:
-        return "edited_by_you", rec
-    try:
-        if not dry_run:
-            _rewrite(vault, md, page, now, audience == "local")
-    except _Edited:
-        return "edited_by_you", rec
-    mark()
-    return "updated", rec
-
-
-def made_private(vault: Vault, events, settings: privacy.Settings | None = None) -> list[dict]:
-    """The imported chats this module wrote private for a sensitive category and that are still
-    private, newest first: [{id, title, app, date, category}]; titles plain (`render.plain`),
-    never chat text. The category is the one recorded when the page was written; a page
-    written before it was recorded is judged again from its body under the settings of now
-    (listed only when that category is local-only)."""
-    ctx = Ctx(vault, settings)
-    out: dict[str, dict] = {}
-    for p in _ledger(events).values():
-        pid = _pid(p)
-        if not p.get("auto") or pid is None or pid in out:
-            continue
-        try:
-            n = vault.read("resource", pid)
-        except VaultError:
-            continue
-        if n.fields.get("private") is not True:
-            continue
-        cat = p.get("category")
-        if not isinstance(cat, str):
-            cat, aud = ctx.judge(n.body)
-            if aud != "local" or cat is None:
-                continue
-        out[pid] = {
-            "id": pid,
-            "title": render.plain(str(n.fields.get("title") or pid)),
-            "app": LABELS.get(p.get("source"), str(p.get("source") or "")),
-            "date": str(n.fields.get("date") or ""),
-            "category": cat,
-        }
-    return sorted(out.values(), key=lambda r: (r["date"], r["id"]), reverse=True)
+    pid = pid or page_id(job.source, job.path, page)
+    plan = _Plan(
+        page,
+        pid,
+        _hash(page.body),
+        writer.vault.path_for("resource", pid),
+        audience,
+        cat if audience == "local" else None,
+    )
+    land = _create if not plan.md.is_file() else _update
+    return land(writer, job, plan), job.rec
