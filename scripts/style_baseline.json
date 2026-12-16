@@ -510,13 +510,6 @@
   "src/keepfold/ann_usearch.py": {
    "private_ids": 1
   },
-  "src/keepfold/app/actions.py": {
-   "cognitive": 3,
-   "cyclomatic": 2,
-   "long_functions": 3,
-   "private_ids": 2,
-   "returns": 1
-  },
   "src/keepfold/app/brain.py": {
    "private_ids": 8
   },
@@ -570,20 +563,6 @@
   },
   "src/keepfold/app/routes/xray.py": {
    "private_ids": 3
-  },
-  "src/keepfold/app/status.py": {
-   "cognitive": 4,
-   "cyclomatic": 1,
-   "long_functions": 2,
-   "long_module": 1,
-   "private_ids": 12
-  },
-  "src/keepfold/app/wizard.py": {
-   "cognitive": 3,
-   "cyclomatic": 2,
-   "long_module": 1,
-   "private_ids": 3,
-   "returns": 1
   },
   "src/keepfold/app_bundle.py": {
    "private_ids": 1

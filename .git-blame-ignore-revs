@@ -167,3 +167,13 @@ a15652a676324ee323644f6158ce7d12863c2f5b
 2fa031532ed446d38092f144dd978ddd448cec22
 # refactor: export_notes function splits
 fe9490e90f05b83e269f254881898c14c1b12d9a
+# refactor: status becomes a package, one module per concern (moved verbatim)
+b5a1d336780d92f5856eb0c6a6eb4bdcb710ff3e
+# refactor: wizard hardware probe and Restart helper move to their own modules (moved verbatim)
+fcf074776cd1fb735a15405cbc1a0f9574acbe37
+# refactor: status function splits
+f4f159430bcad5b7d8f5f18427895c3445ad87c8
+# refactor: wizard function splits
+9ed9b650134884013390efd45278e604c411f09c
+# refactor: actions function splits
+9a720e5ba4f14c3a290943372874ae972fb436d0
