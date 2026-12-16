@@ -1948,11 +1948,11 @@ def test_a_week_digest_on_a_monday_is_your_week_so_far(vault, monkeypatch):
         vault,
         {"2026-11-16": {"github.com||0": {"n": 1}}, "2026-11-10": {"github.com||0": {"n": 1}}},
     )
-    assert chat.digest(vault, monday, monday, ALL_ON, monday, "week").startswith(
+    assert chat.digest(vault, monday, monday, ALL_ON, monday, unit="week").startswith(
         "**Your week so far** on 16 Nov:"
     )  # the fixture's Kitchen day note and the site
     assert chat.digest(
-        vault, date(2026, 11, 9), date(2026, 11, 15), ALL_ON, monday, "week"
+        vault, date(2026, 11, 9), date(2026, 11, 15), ALL_ON, monday, unit="week"
     ).startswith("**Your week** from 9 Nov to 15 Nov:")
     monkeypatch.setattr(semantic, "load_embedder", lambda *a, **k: None)
 
@@ -2020,7 +2020,9 @@ def test_a_future_date_does_not_narrow_the_search(vault, stream, monkeypatch):
     ],
 )
 def test_the_router_picks_one_data_answer(vault, text, leans, want):
-    r = chat._route(vault, text, chat._when(text, TODAY), TODAY, True, chat.get_settings(), leans)
+    r = chat._route(
+        vault, text, chat._when(text, TODAY), TODAY, True, s=chat.get_settings(), leans=leans
+    )
     assert (r.step if r else None) == want
     assert r is None or (r.data is None) is (r.fq is not None)
 

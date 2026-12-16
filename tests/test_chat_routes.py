@@ -515,8 +515,8 @@ def test_an_empty_decision_answer_falls_through_to_the_search(vault):
         "Who are the people named Zanzibar?",
         "How many days are there between my Apex Systems OA and my zanzibar party?",
     ):
-        assert chat._route(vault, text, None, TODAY, True, s) is None, text
-    r = chat._route(vault, "What was the most recent decision I recorded?", None, TODAY, True, s)
+        assert chat._route(vault, text, None, TODAY, True, s=s) is None, text
+    r = chat._route(vault, "What was the most recent decision I recorded?", None, TODAY, True, s=s)
     assert r.facts["rows"][0]["id"] == "dec-storage-engine-v2"  # read once, while routing
     # with no search model it says so, as any searched question does
     events = []

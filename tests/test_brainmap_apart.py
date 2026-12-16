@@ -95,7 +95,7 @@ def test_apart_matches_the_every_point_search(n, seed, tail, spread, with_still,
     p, rad, keys, rng = _crowd(n, seed, tail, spread)
     still = rng.random(n) < 0.5 if with_still else None
     want = _apart_every_point(p, rad, keys, _keep, still, h)
-    got = brainmap._apart(p, rad, keys, _keep, still, h)
+    got = brainmap._apart(p, rad, keys, _keep, still=still, h=h)
     assert np.array_equal(got, want)
 
 
@@ -147,7 +147,7 @@ def test_pairs_are_the_same_for_any_cell_size_and_sort(cell, stable):
     rng = np.random.default_rng(2)
     p = rng.random((400, 3)) * 5
     q, h = np.sort(rng.choice(400, 25, replace=False)), 0.9
-    a, b, d = _pairs(p, h, q, {}, None if cell is None else cell * h, stable)
+    a, b, d = _pairs(p, h, q, {}, cell=None if cell is None else cell * h, stable=stable)
     dist = np.linalg.norm(p[q][:, None] - p[None], axis=2)
     ra, rb = np.nonzero((dist < h) & (q[:, None] != np.arange(400)[None]))
     want = sorted(zip(q[ra].tolist(), rb.tolist(), strict=True))
@@ -225,12 +225,12 @@ def test_pairs_seg_is_the_pairs_of_each_set(seed, nseg, size, stable):
     pairs, same differences, no pair across two sets): in the same order when `stable`."""
     p, seg, off, w, h, qs = _segments(seed, nseg, size)
     q = np.concatenate([off[j] + qs[j] for j in range(nseg)]).astype(np.int64)
-    a, b, d = brainmap._pairs_seg(p, seg, w, h, q, stable)
+    a, b, d = brainmap._pairs_seg(p, seg, w, h, q, stable=stable)
     assert np.array_equal(seg[a], seg[b]) and np.array_equal(d, p[a] - p[b])
     for j in range(nseg):
         s = seg[a] == j
         pj = p[off[j] : off[j + 1]]
-        wa, wb, wd = _pairs(pj, h[j], qs[j].astype(np.int64), None, w[j], stable)
+        wa, wb, wd = _pairs(pj, h[j], qs[j].astype(np.int64), None, cell=w[j], stable=stable)
         ga, gb, gd = a[s] - off[j], b[s] - off[j], d[s]
         if stable:  # the same order: `_room` adds the pushes in it
             assert np.array_equal(ga, wa) and np.array_equal(gb, wb) and np.array_equal(gd, wd)
@@ -316,8 +316,8 @@ def _apart_t8h(
                         hk,
                         mem[moving[mem]],
                         hashes,
-                        max(h for _, h in tiers) if few else None,
-                        False,
+                        cell=max(h for _, h in tiers) if few else None,
+                        stable=False,
                     )
                 )
             rest = mem[~moving[mem]]
@@ -408,7 +408,7 @@ def test_apart_many_is_each_set_alone(seed, nseg, size, with_still):
         got_calls.append((pts.copy(), idx.copy()))
         return _keep(pts, idx)
 
-    got = brainmap._apart_many(p, off, rad, keys, keep, still, h)
+    got = brainmap._apart_many(p, off, rad, keys, keep, still=still, h=h)
     for j in range(nseg):
         lo, hi = off[j], off[j + 1]
         calls = []
@@ -561,11 +561,11 @@ def test_room_many_is_each_set_alone(seed, nseg, size, gap):
         np.concatenate([off[j] + moves[j] for j in range(nseg)]),
         h,
         keys,
-        keep,
-        10,
-        label if grouped.any() else None,
-        grouped,
-        gap,
+        keep=keep,
+        rounds=10,
+        group=label if grouped.any() else None,
+        grouped=grouped,
+        gap=gap,
     )
     for j in range(nseg):
         lo, hi = off[j], off[j + 1]
@@ -597,9 +597,9 @@ def test_room_many_is_each_set_alone(seed, nseg, size, gap):
         float(h[0]),
         keys[: off[1]],
         _keep,
-        10,
-        label[: off[1]] if grouped[0] else None,
-        gap,
+        rounds=10,
+        group=label[: off[1]] if grouped[0] else None,
+        gap=gap,
     )
     assert np.array_equal(
         one,
