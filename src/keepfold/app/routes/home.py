@@ -7,8 +7,10 @@ mixin and its get/post tables still bind `self.<name>`."""
 from __future__ import annotations
 
 import json
+import re
 import sys
 import time
+from datetime import date
 from urllib.parse import urlsplit
 
 from keepfold import ai_apps
@@ -16,6 +18,64 @@ from keepfold import home as home_mod
 from keepfold.app import status
 from keepfold.app.routes._common import CAPTURE_MAX, RECALL_MAX, URL_ONLY, NotFound
 from keepfold.secret_rules import log_where
+
+
+def _settle_missing() -> ValueError:
+    return ValueError("That test or plan is not in your notes folder.")
+
+
+def _has_assessment(vault, what: str, day: str) -> bool:
+    """True when an assessment page of this name (case ignored) is already dated `day`."""
+    return any(
+        str(n.fields.get("date") or "")[:10] == day
+        and str(n.fields.get("title") or "").casefold() == what.casefold()
+        for n in vault.iter_notes("assessment")
+    )
+
+
+def _settle_kind(vault, sid: str) -> str:
+    """ "assessment" or "track" for the page `sid`; a missing or private one is never named."""
+    from keepfold.vault import is_private
+
+    kind = next((k for k in ("assessment", "track") if vault.path_for(k, sid).is_file()), None)
+    if kind is None or is_private(vault.read(kind, sid)):
+        raise _settle_missing()
+    return kind
+
+
+def _settle_ref(kind: str, sid: str) -> str:
+    from keepfold.vault import Vault
+
+    return f"{Vault.KIND_DIRS[kind]}/{sid}"
+
+
+def _capturable(text: str) -> str:
+    """`text` without its <private> parts; a ValueError when nothing is left to save."""
+    from keepfold import chats
+
+    clean = chats.drop_private(text).strip()
+    if not clean.replace(chats.PRIVATE, "").strip():
+        raise ValueError("Nothing to save: a <private> part is never saved.")
+    return clean
+
+
+def _recall_hit(idx, page_id: str, n: dict, path, origin) -> dict:
+    """One `?` hit of the capture box: note text through `plain`, the origin in Keepfold's words."""
+    from keepfold.render import plain
+    from keepfold.review import CONTRA_ORIGIN
+    from keepfold.tools.read import page_day
+
+    text = str(n["fields"].get("summary") or "") or re.sub(
+        r"^#[^\n]*\n", "", str(n["body"]).lstrip()
+    )
+    word = CONTRA_ORIGIN.get(origin(page_id), "imported")
+    return {
+        "id": page_id,
+        "title": plain(str(n["title"]), 120) or page_id,
+        "excerpt": plain(text, 140),
+        "day": page_day(idx, page_id, n, path),
+        "origin": "imported" if word == CONTRA_ORIGIN["chat"] else word,
+    }
 
 
 class HomeRoutes:
@@ -115,7 +175,7 @@ class HomeRoutes:
         desktop._merge_app(merge)
         return self._home_prefs({})
 
-    # ---- Settings, About you (PLAN §13.1): the picks, the goal lines and the playbook gallery ----
+    # ---- Settings, About you: the picks, the goal lines and the playbook gallery ----
     GET = {"/api/about": "about"}
     POST = {
         "/api/about/picks": "about_picks",
@@ -269,29 +329,43 @@ class HomeRoutes:
 
         return {"items": home.cold_check(self._vault(), datetime.now(UTC))}
 
+    def _ambient_call(self, root, tool: str, kwargs: dict, summary: str) -> dict:
+        """`tool(kwargs)` through the shared core as the owner's own click: an `app_clicks`
+        Keepfold, the app as client (server-set, as grader.client always is), model "self", in a
+        session closed at once so it is committed and `keepfold undo` takes it back. Call with
+        `self.reviewing` held. A refusal is a ValueError with the core's own message."""
+        from keepfold.tools.keepfold import Keepfold
+        from keepfold.vault import Vault
+
+        if self.core is None or self.core[0] != root:
+            core = Keepfold(Vault(root))
+            core.app_clicks = True  # every write here is the user's own click
+            self.core = (root, core)
+        core = self.core[1]
+        client = core.sessions.client
+        core.sessions.client = "keepfold-app"
+        try:
+            core.session = core.sessions.start("ambient", None, "self")
+            core._reset()
+            out = core._call(tool, getattr(core, tool), kwargs)
+        finally:
+            core.sessions.client = client
+            if core.sessions.current is not None:
+                core.sessions.close(summary=summary)
+        if "error" in out:
+            raise ValueError(out.get("message") or out["error"])
+        return out
+
     def cold_answer(self, body: dict) -> dict:
         """One answer: a closed-book recall item graded by the user (wrong; right at confidence
         2; right at confidence 4), written by keepfold_grade's own code path as the Review's clicks
         are (`_click`: an `app_clicks` Keepfold, a session closed at once so it is committed and
         `keepfold undo` takes it back), with the app as client and model "self". A concept the
         check would not offer now (unknown, private, not due) is a 404."""
-        from datetime import UTC, datetime
-
-        from keepfold import home, planner
-        from keepfold.catalog import Catalog
-        from keepfold.events import local_day
-        from keepfold.tools.keepfold import Keepfold
-        from keepfold.vault import Vault
-
         cid, answer = body.get("id"), body.get("answer")
         if answer not in self.COLD_ANSWERS:
             raise ValueError("answer must be forgot, shaky or knew.")
-        v = self._vault()
-        day = local_day(datetime.now(UTC))
-        catalog = Catalog.load(v)
-        if not isinstance(cid, str) or cid not in home.cold_due(
-            planner.current_states(v, day, catalog)[0], catalog, planner.hidden(v, catalog), day
-        ):
+        if not isinstance(cid, str) or cid not in self._cold_offer():
             raise NotFound
         verdict, confidence, said = self.COLD_ANSWERS[answer]
         kwargs = {
@@ -304,39 +378,29 @@ class HomeRoutes:
         }
         root = self.need_root()
         with self.reviewing:
-            if self.core is None or self.core[0] != root:
-                core = Keepfold(Vault(root))
-                core.app_clicks = True  # every write here is the user's own click
-                self.core = (root, core)
-            core = self.core[1]
-            client = core.sessions.client
-            core.sessions.client = "keepfold-app"  # server-set, as grader.client always is
-            try:
-                core.session = core.sessions.start("ambient", None, "self")
-                core._reset()
-                out = core._call("keepfold_grade", core.keepfold_grade, kwargs)
-            finally:
-                core.sessions.client = client
-                if core.sessions.current is not None:
-                    core.sessions.close(summary="90-second check in the Keepfold app")
-        if "error" in out:
-            raise ValueError(out.get("message") or out["error"])
+            self._ambient_call(
+                root, "keepfold_grade", kwargs, "90-second check in the Keepfold app"
+            )
         return {"recorded": True}
+
+    def _cold_offer(self) -> list[str]:
+        """The concepts the 90-second check would offer now."""
+        from datetime import UTC, datetime
+
+        from keepfold import home, planner
+        from keepfold.catalog import Catalog
+        from keepfold.events import local_day
+
+        v = self._vault()
+        day = local_day(datetime.now(UTC))
+        catalog = Catalog.load(v)
+        states = planner.current_states(v, day, catalog)[0]
+        return home.cold_due(states, catalog, planner.hidden(v, catalog), day)
 
     DATE_KINDS = ("exam", "deadline")
 
-    def home_date(self, body: dict) -> dict:
-        """Home's Add a date (R31): an exam or deadline as an assessment page {title, date,
-        kind, outcome: pending}, written by keepfold_add's own code path as an AI app's add is (an
-        `app_clicks` Keepfold, the app as client, a session closed at once so `keepfold undo` takes
-        it back), so the planner, Next up, Chat and the snapshot see it. Refused: a name empty
-        or over 120 characters, a date that is not real or before today, another kind, and the
-        same name on the same day (an assessment page already has it)."""
-        from datetime import date
-
-        from keepfold.tools.keepfold import Keepfold
-        from keepfold.vault import Vault
-
+    def _date_fields(self, body: dict) -> tuple[str, date, str]:
+        """(name, day, kind) of an Add a date body; a ValueError says what to fix."""
         what, when, kind = body.get("what"), body.get("when"), body.get("kind", "exam")
         what = what.strip() if isinstance(what, str) else ""
         if not what:
@@ -353,42 +417,32 @@ class HomeRoutes:
             raise ValueError("That date has passed. Pick today or a later day.")
         if kind not in self.DATE_KINDS:
             raise ValueError("kind must be exam or deadline.")
+        return what, day, kind
+
+    def home_date(self, body: dict) -> dict:
+        """Home's Add a date: an exam or deadline as an assessment page {title, date,
+        kind, outcome: pending}, written by keepfold_add's own code path as an AI app's add is (an
+        `app_clicks` Keepfold, the app as client, a session closed at once so `keepfold undo` takes
+        it back), so the planner, Next up, Chat and the snapshot see it. Refused: a name empty
+        or over 120 characters, a date that is not real or before today, another kind, and the
+        same name on the same day (an assessment page already has it)."""
+        from keepfold.vault import Vault
+
+        what, day, kind = self._date_fields(body)
         root = self.need_root()
         with self.reviewing:
-            v = Vault(root)
-            if any(
-                str(n.fields.get("date") or "")[:10] == day.isoformat()
-                and str(n.fields.get("title") or "").casefold() == what.casefold()
-                for n in v.iter_notes("assessment")
-            ):
+            if _has_assessment(Vault(root), what, day.isoformat()):
                 raise ValueError("That is on your board already.")
-            if self.core is None or self.core[0] != root:
-                core = Keepfold(v)
-                core.app_clicks = True  # every write here is the user's own click
-                self.core = (root, core)
-            core = self.core[1]
-            client = core.sessions.client
-            core.sessions.client = "keepfold-app"  # server-set, as grader.client always is
-            try:
-                core.session = core.sessions.start("ambient", None, "self")
-                core._reset()
-                # force: another day's page of the same name (last term's DSA exam) is no copy
-                out = core._call(
-                    "keepfold_add",
-                    core.keepfold_add,
-                    {
-                        "kind": "assessment",
-                        "title": what,
-                        "force": True,
-                        "fields": {"date": day.isoformat(), "kind": kind, "outcome": "pending"},
-                    },
-                )
-            finally:
-                core.sessions.client = client
-                if core.sessions.current is not None:
-                    core.sessions.close(summary="Added a date in the Keepfold app")
-        if "error" in out:
-            raise ValueError(out.get("message") or out["error"])
+            # force: another day's page of the same name (last term's DSA exam) is no copy
+            kwargs = {
+                "kind": "assessment",
+                "title": what,
+                "force": True,
+                "fields": {"date": day.isoformat(), "kind": kind, "outcome": "pending"},
+            }
+            out = self._ambient_call(
+                root, "keepfold_add", kwargs, "Added a date in the Keepfold app"
+            )
         return {"id": out["id"], "title": what, "date": day.isoformat(), "kind": kind}
 
     SETTLE_OUTCOMES = ("taken", "pass", "fail", "unknown")
@@ -401,84 +455,65 @@ class HomeRoutes:
         assessment_result; `date` YYYY-MM-DD sets a test's date (a past day too) or a plan's
         deadline (today or later); `plan` "done" ends a plan. Refused: an unknown or private
         id, the wrong kind for the action, a bad outcome or date, and more than one action."""
-        import re
-        from datetime import date
-
-        from keepfold.tools.keepfold import Keepfold
-        from keepfold.vault import ID_RE, Vault, is_private
+        from keepfold.vault import ID_RE, Vault
 
         acts = [k for k in ("outcome", "date", "plan") if k in body]
         if set(body) - {"id", "outcome", "date", "plan"} or len(acts) != 1:
             raise ValueError("Send the id and one of outcome, date or plan.")
         act, value, sid = acts[0], body[acts[0]], body.get("id")
-        missing = ValueError("That test or plan is not in your notes folder.")
         if not isinstance(sid, str) or not ID_RE.fullmatch(sid):
-            raise missing
+            raise _settle_missing()
         root = self.need_root()
         with self.reviewing:
-            v = Vault(root)
-            kind = next((k for k in ("assessment", "track") if v.path_for(k, sid).is_file()), None)
-            if kind is None or is_private(v.read(kind, sid)):  # a private one is never named
-                raise missing
-            ref = f"{Vault.KIND_DIRS[kind]}/{sid}"
-            if act == "outcome":
-                if kind != "assessment":
-                    raise ValueError("Only a test takes a result.")
-                if value not in self.SETTLE_OUTCOMES:
-                    raise ValueError("outcome must be taken, pass, fail or unknown.")
-                call = (
-                    "keepfold_log",
-                    {"kind": "assessment_result", "payload": {"assessment": sid, "outcome": value}},
-                )
-            elif act == "date":
-                try:
-                    day = (
-                        date.fromisoformat(value)
-                        if isinstance(value, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value)
-                        else None
-                    )
-                except ValueError:
-                    day = None
-                if day is None:
-                    raise ValueError("Pick a date.")
-                if kind == "track" and day.isoformat() < self._today():
-                    raise ValueError("That date has passed. Pick today or a later day.")
-                call = (
-                    "keepfold_patch",
-                    {
-                        "id": ref,
-                        "op": "set_field",
-                        "text": day.isoformat(),
-                        "target": "date" if kind == "assessment" else "deadline",
-                    },
-                )
-            else:
-                if kind != "track":
-                    raise ValueError("Only a plan can be marked done.")
-                if value != "done":
-                    raise ValueError("plan must be done.")
-                call = (
-                    "keepfold_patch",
-                    {"id": ref, "op": "set_field", "target": "status", "text": "done"},
-                )
-            if self.core is None or self.core[0] != root:
-                core = Keepfold(v)
-                core.app_clicks = True  # every write here is the user's own click
-                self.core = (root, core)
-            core = self.core[1]
-            client = core.sessions.client
-            core.sessions.client = "keepfold-app"  # server-set, as grader.client always is
-            try:
-                core.session = core.sessions.start("ambient", None, "self")
-                core._reset()
-                out = core._call(call[0], getattr(core, call[0]), call[1])
-            finally:
-                core.sessions.client = client
-                if core.sessions.current is not None:
-                    core.sessions.close(summary="Settled a test or plan in the Keepfold app")
-        if "error" in out:
-            raise ValueError(out.get("message") or out["error"])
-        return {"id": sid, "kind": kind, act: value if act != "date" else day.isoformat()}
+            kind = _settle_kind(Vault(root), sid)
+            build = {
+                "outcome": self._settle_outcome,
+                "date": self._settle_date,
+                "plan": self._settle_plan,
+            }
+            tool, kwargs = build[act](kind, sid, value)
+            self._ambient_call(root, tool, kwargs, "Settled a test or plan in the Keepfold app")
+        return {"id": sid, "kind": kind, act: value}
+
+    @staticmethod
+    def _settle_outcome(kind: str, sid: str, value) -> tuple[str, dict]:
+        if kind != "assessment":
+            raise ValueError("Only a test takes a result.")
+        if value not in HomeRoutes.SETTLE_OUTCOMES:
+            raise ValueError("outcome must be taken, pass, fail or unknown.")
+        payload = {"assessment": sid, "outcome": value}
+        return "keepfold_log", {"kind": "assessment_result", "payload": payload}
+
+    def _settle_date(self, kind: str, sid: str, value) -> tuple[str, dict]:
+        try:
+            day = (
+                date.fromisoformat(value)
+                if isinstance(value, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value)
+                else None
+            )
+        except ValueError:
+            day = None
+        if day is None:
+            raise ValueError("Pick a date.")
+        if kind == "track" and day.isoformat() < self._today():
+            raise ValueError("That date has passed. Pick today or a later day.")
+        field = "date" if kind == "assessment" else "deadline"
+        ref = _settle_ref(kind, sid)
+        return "keepfold_patch", {
+            "id": ref,
+            "op": "set_field",
+            "text": day.isoformat(),
+            "target": field,
+        }
+
+    @staticmethod
+    def _settle_plan(kind: str, sid: str, value) -> tuple[str, dict]:
+        if kind != "track":
+            raise ValueError("Only a plan can be marked done.")
+        if value != "done":
+            raise ValueError("plan must be done.")
+        ref = _settle_ref(kind, sid)
+        return "keepfold_patch", {"id": ref, "op": "set_field", "target": "status", "text": "done"}
 
     def capture(self, body: dict) -> dict:
         """Quick capture (the desktop app's hotkey box): one typed line, written through the
@@ -488,59 +523,67 @@ class HomeRoutes:
         the index has that URL already; anything else is a journal line. {kind, said}: `said`
         is the hint line's text. A refusal (a secret, an unsafe line) is a ValueError with the
         core's own message, and nothing is written."""
-        from datetime import date
-
-        from keepfold import chats, dates, tags
-        from keepfold.events import local_day
+        from keepfold import tags
 
         text = body.get("text")
         if not isinstance(text, str) or not text.strip():
             raise ValueError("Type something first.")
         if len(text) > CAPTURE_MAX:
             raise ValueError(f"Keep it to {CAPTURE_MAX:,} characters.")
-        clean = chats.drop_private(text).strip()
-        if not clean.replace(chats.PRIVATE, "").strip():
-            raise ValueError("Nothing to save: a <private> part is never saved.")
+        clean = _capturable(text)
         if (found := tags.find(text)) == [("off", "")]:  # A24: a chat's switch, not a capture
             raise ValueError("Nothing saved: //off only works in a chat.")
         if found:
-
-            def tag(core) -> tuple[list[str], list[str]]:
-                refused: list[str] = []
-                day = local_day(core._now())
-                return tags.apply(core, [(t, x, day) for t, x in found], refused=refused), refused
-
-            lines, refused = self._with_core(tag, "Quick capture in the Keepfold app")
-            if refused:
-                raise ValueError("; ".join(lines + refused))
-            return {"kind": "tag", "said": "; ".join(lines) or "Already saved today."}
+            return self._capture_tags(found)
         parts = urlsplit(clean) if URL_ONLY.fullmatch(clean) else None
         if parts is not None and parts.hostname:
-            want = clean.removesuffix("/")
-            title = (parts.hostname + parts.path.removesuffix("/"))[:200]
+            return self._capture_link(clean, parts)
+        return self._capture_journal(clean)
 
-            def link(core) -> dict:
-                core.index.refresh()
-                for n in core.index._notes.values():  # the index's parsed frontmatter
-                    u = n["fields"].get("url")
-                    if (
-                        n["kind"] == "resource"
-                        and isinstance(u, str)
-                        and u.strip().removesuffix("/") == want
-                    ):
-                        return {"already": n["title"]}
-                return core._call(
-                    "keepfold_add",
-                    core.keepfold_add,
-                    {"kind": "resource", "title": title, "force": True, "fields": {"url": clean}},
-                )
+    def _capture_tags(self, found: list) -> dict:
+        from keepfold import tags
+        from keepfold.events import local_day
 
-            out = self._with_core(link, "Quick capture in the Keepfold app")
-            if "error" in out:
-                raise ValueError(out.get("message") or out["error"])
-            if "already" in out:
-                return {"kind": "link", "said": f"Already saved: {out['already']}"}
-            return {"kind": "link", "said": "Link saved"}
+        def tag(core) -> tuple[list[str], list[str]]:
+            refused: list[str] = []
+            day = local_day(core._now())
+            return tags.apply(core, [(t, x, day) for t, x in found], refused=refused), refused
+
+        lines, refused = self._with_core(tag, "Quick capture in the Keepfold app")
+        if refused:
+            raise ValueError("; ".join(lines + refused))
+        return {"kind": "tag", "said": "; ".join(lines) or "Already saved today."}
+
+    def _capture_link(self, clean: str, parts) -> dict:
+        want = clean.removesuffix("/")
+        title = (parts.hostname + parts.path.removesuffix("/"))[:200]
+
+        def link(core) -> dict:
+            core.index.refresh()
+            for n in core.index._notes.values():  # the index's parsed frontmatter
+                u = n["fields"].get("url")
+                if (
+                    n["kind"] == "resource"
+                    and isinstance(u, str)
+                    and u.strip().removesuffix("/") == want
+                ):
+                    return {"already": n["title"]}
+            return core._call(
+                "keepfold_add",
+                core.keepfold_add,
+                {"kind": "resource", "title": title, "force": True, "fields": {"url": clean}},
+            )
+
+        out = self._with_core(link, "Quick capture in the Keepfold app")
+        if "error" in out:
+            raise ValueError(out.get("message") or out["error"])
+        if "already" in out:
+            return {"kind": "link", "said": f"Already saved: {out['already']}"}
+        return {"kind": "link", "said": "Link saved"}
+
+    def _capture_journal(self, clean: str) -> dict:
+        from keepfold import dates
+        from keepfold.events import local_day
 
         def journal(core) -> dict:
             now = core._now()
@@ -563,12 +606,6 @@ class HomeRoutes:
         check again). {hits: [{id, title, excerpt, day, origin}]}: every text is note text
         through `plain` (no link, image, URL or tag), the excerpt cut at 140 characters; origin
         is Keepfold's words (review.CONTRA_ORIGIN). Nothing is written."""
-        import re
-
-        from keepfold.render import plain
-        from keepfold.review import CONTRA_ORIGIN
-        from keepfold.tools.read import page_day
-
         q = body.get("q")
         if not isinstance(q, str) or len(q) > CAPTURE_MAX:
             raise ValueError("Type something first.")
@@ -577,26 +614,14 @@ class HomeRoutes:
 
         def find(core) -> list[dict]:
             out = core._find(q.strip(), None, RECALL_MAX, None, None, None)
-            idx, og = core.index, core._origin()
+            idx, origin = core.index, core._origin()
             paths = {i: p for p, i in idx._ids.items()}
             rows = []
             for h in out.get("hits") or []:
                 n = idx._notes.get(h["id"])
                 if n is None or not idx.visible(h["id"]) or n["fields"].get("private") is True:
                     continue
-                text = str(n["fields"].get("summary") or "") or re.sub(
-                    r"^#[^\n]*\n", "", str(n["body"]).lstrip()
-                )
-                word = CONTRA_ORIGIN.get(og(h["id"]), "imported")
-                rows.append(
-                    {
-                        "id": h["id"],
-                        "title": plain(str(n["title"]), 120) or h["id"],
-                        "excerpt": plain(text, 140),
-                        "day": page_day(idx, h["id"], n, paths.get(h["id"])),
-                        "origin": "imported" if word == CONTRA_ORIGIN["chat"] else word,
-                    }
-                )
+                rows.append(_recall_hit(idx, h["id"], n, paths.get(h["id"]), origin))
             return rows[:RECALL_MAX]
 
         return {"hits": self._with_core(find, "Quick capture search in the Keepfold app")}
