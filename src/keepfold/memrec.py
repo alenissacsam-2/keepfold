@@ -439,6 +439,12 @@ def line_items(
     return on_doc(doc, n)
 
 
+def object_item(doc: Any, n: int) -> list[tuple[int, Any]]:
+    """The `line_items` callback of a source whose lines are plain objects: the dict itself, or
+    the reason a line holding any other JSON value is skipped."""
+    return [(n, doc if isinstance(doc, dict) else "not an object")]
+
+
 def from_items_with_blanks(items: list[tuple[int, Any]], rep: Report) -> Iterator[Record]:
     """`from_items`, plus the blank JSONL lines of `decode_lines`, which it has no word for."""
     kept = [(n, x) for n, x in items if x is not _BLANK]

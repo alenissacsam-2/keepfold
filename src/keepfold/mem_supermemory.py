@@ -127,6 +127,25 @@ def _updated(m: dict[str, Any]) -> Any:
     return _first(memrec.as_dict(m.get("system")).get("updatedAt"), m.get("updatedAt"))
 
 
+def _scalar_extras(
+    src: dict[str, Any],
+    prefix: str,
+    skip: frozenset[str],
+    secret: frozenset[str],
+    out: dict[str, str],
+    rep: memrec.Report,
+) -> None:
+    for k, v in src.items():
+        name = memrec.short(k, 64)
+        low = name.lower()
+        if k in skip or not low:
+            continue
+        if low in _DROP or low in secret or "token" in low or "key" in low:
+            rep.forbidden[low] += 1
+        elif isinstance(v, str | int | float | bool) and len(out) < memrec.MAX_EXTRA:
+            out.setdefault(prefix + name, v if isinstance(v, str) else str(v))
+
+
 def _extra(
     obj: dict[str, Any],
     used: frozenset[str],
@@ -137,20 +156,8 @@ def _extra(
     """Unknown top-level scalars and `metadata` scalars (as `meta.<key>`) to `extra`. Embeddings,
     scores, credentials and any key with "token" or "key" in it are counted and dropped."""
     out = dict(seed or {})
-    skip_meta = frozenset({"temporalContext", "forgetAfter"})
-    for prefix, src, skip, secret in (
-        ("", obj, used, memrec.FORBIDDEN),
-        ("meta.", meta, skip_meta, _SECRETS),
-    ):
-        for k, v in src.items():
-            name = memrec.short(k, 64)
-            low = name.lower()
-            if k in skip or not low:
-                continue
-            if low in _DROP or low in secret or "token" in low or "key" in low:
-                rep.forbidden[low] += 1
-            elif isinstance(v, str | int | float | bool) and len(out) < memrec.MAX_EXTRA:
-                out.setdefault(prefix + name, v if isinstance(v, str) else str(v))
+    _scalar_extras(obj, "", used, memrec.FORBIDDEN, out, rep)
+    _scalar_extras(meta, "meta.", frozenset({"temporalContext", "forgetAfter"}), _SECRETS, out, rep)
     return out
 
 
@@ -265,14 +272,8 @@ def _document(doc: dict[str, Any], rep: memrec.Report) -> dict[str, Any] | str:
     }
 
 
-def _chain(ms: list[dict[str, Any]]) -> tuple[dict[int, int], dict[int, int]]:
-    """For each memory index: the index of the version it replaced (`pred`) and of its first
-    newer version (`succ`). Ids that are not in the input, and a memory pointing at itself, are
-    ignored. A cycle gives every member a newer version, so none stays live."""
-    ids: dict[str, int] = {}
-    for i, m in enumerate(ms):
-        if sid := memrec.short(m.get("id")):
-            ids.setdefault(sid, i)
+def _direct_preds(ms: list[dict[str, Any]], ids: dict[str, int]) -> dict[int, int]:
+    """The version each memory names as the one it updates, or that names it as its next."""
     pred: dict[int, int] = {}
     for i, m in enumerate(ms):
         for f in ("updatesMemoryId", "parentMemoryId"):
@@ -284,7 +285,13 @@ def _chain(ms: list[dict[str, Any]]) -> tuple[dict[int, int], dict[int, int]]:
         j = ids.get(memrec.short(m.get("nextVersionId")))
         if j is not None and j != i:
             pred.setdefault(j, i)
-    # versions that only name the chain's root: the next lower version of the same root
+    return pred
+
+
+def _root_versions(
+    ms: list[dict[str, Any]],
+) -> tuple[dict[int, int], dict[str, list[tuple[int, int]]]]:
+    """Each memory's version number, and per chain root its (version, index) pairs, sorted."""
     vers: dict[int, int] = {}
     groups: dict[str, list[int]] = {}
     for i, m in enumerate(ms):
@@ -294,7 +301,20 @@ def _chain(ms: list[dict[str, Any]]) -> tuple[dict[int, int], dict[int, int]]:
         if (sid := memrec.short(m.get("id"))) and ver is not None:
             vers[i] = ver
             groups.setdefault(root or sid, []).append(i)
-    ordered = {r: sorted((vers[j], j) for j in g) for r, g in groups.items()}  # once per root
+    return vers, {r: sorted((vers[j], j) for j in g) for r, g in groups.items()}  # once per root
+
+
+def _chain(ms: list[dict[str, Any]]) -> tuple[dict[int, int], dict[int, int]]:
+    """For each memory index: the index of the version it replaced (`pred`) and of its first
+    newer version (`succ`). Ids that are not in the input, and a memory pointing at itself, are
+    ignored. A cycle gives every member a newer version, so none stays live."""
+    ids: dict[str, int] = {}
+    for i, m in enumerate(ms):
+        if sid := memrec.short(m.get("id")):
+            ids.setdefault(sid, i)
+    pred = _direct_preds(ms, ids)
+    # versions that only name the chain's root: the next lower version of the same root
+    vers, ordered = _root_versions(ms)
     for i, m in enumerate(ms):
         root = memrec.short(m.get("rootMemoryId"))
         if i not in pred and root and i in vers:
@@ -305,6 +325,24 @@ def _chain(ms: list[dict[str, Any]]) -> tuple[dict[int, int], dict[int, int]]:
     for i, j in sorted(pred.items()):
         succ.setdefault(j, i)
     return pred, succ
+
+
+def _set_chain_fields(
+    d: dict[str, Any],
+    m: dict[str, Any],
+    i: int,
+    ms: list[dict[str, Any]],
+    pred: dict[int, int],
+    succ: dict[int, int],
+) -> None:
+    """supersedes, status and valid_to of memory `i`, from the version chain of all of them."""
+    if i in pred:
+        d["supersedes"] = memrec.short(ms[pred[i]].get("id"))
+    if i in succ or m.get("isLatest") is False:
+        d["status"] = "past"
+        d["valid_to"] = _first(_created(ms[succ[i]]) if i in succ else None, _updated(m))
+    elif m.get("isInference") is True:
+        d["status"] = "held"
 
 
 def _memories(raw: Items, rep: memrec.Report) -> Items:
@@ -319,52 +357,40 @@ def _memories(raw: Items, rep: memrec.Report) -> Items:
         i += 1
         d = _memory(m, rep)
         if isinstance(d, dict):
-            if i in pred:
-                d["supersedes"] = memrec.short(ms[pred[i]].get("id"))
-            if i in succ or m.get("isLatest") is False:
-                d["status"] = "past"
-                d["valid_to"] = _first(_created(ms[succ[i]]) if i in succ else None, _updated(m))
-            elif m.get("isInference") is True:
-                d["status"] = "held"
+            _set_chain_fields(d, m, i, ms, pred, succ)
         out.append((n, d))
     return out
+
+
+def _edge(e: dict[str, Any], known: dict[str, dict[str, Any]]) -> dict[str, Any] | str:
+    """One edge as a link record, or the reason it is skipped; extends and derives from a claim
+    also become a link on it."""
+    a = _first_s(e.get("source"), e.get("from"), e.get("sourceId"), e.get("fromId"))
+    b = _first_s(e.get("target"), e.get("to"), e.get("targetId"), e.get("toId"))
+    rel = _first_s(e.get("relation"), e.get("type"))[:64].lower() or "related"
+    if rel == "updates":
+        return "chain edge"
+    if a not in known or b not in known:
+        return "dangling edge"
+    link = {"id": b, "rel": rel}
+    if rel in _RELATIONS and known[a]["kind"] == "claim":
+        links = known[a].setdefault("links", [])
+        if len(links) < memrec.MAX_LINKS and link not in links:  # memrec reads at most this
+            links.append(link)
+    return {
+        "kind": "link",
+        "source_tool": TOOL,
+        "source_id": f"{a}->{b}",
+        "text": f"{a} {rel} {b}",
+        "links": [link],
+        "origin": "ai",
+    }
 
 
 def _edges(raw: Items, known: dict[str, dict[str, Any]]) -> Items:
     """An edge is a link record when both ends are known; extends and derives from a memory
     also become a link on it. An "updates" edge is the chain, already read from the memories."""
-    out: Items = []
-    for n, e in raw:
-        if isinstance(e, str):
-            out.append((n, e))
-            continue
-        a = _first_s(e.get("source"), e.get("from"), e.get("sourceId"), e.get("fromId"))
-        b = _first_s(e.get("target"), e.get("to"), e.get("targetId"), e.get("toId"))
-        rel = _first_s(e.get("relation"), e.get("type"))[:64].lower() or "related"
-        if rel == "updates":
-            out.append((n, "chain edge"))
-        elif a not in known or b not in known:
-            out.append((n, "dangling edge"))
-        else:
-            link = {"id": b, "rel": rel}
-            if rel in _RELATIONS and known[a]["kind"] == "claim":
-                links = known[a].setdefault("links", [])
-                if len(links) < memrec.MAX_LINKS and link not in links:  # memrec reads at most this
-                    links.append(link)
-            out.append(
-                (
-                    n,
-                    {
-                        "kind": "link",
-                        "source_tool": TOOL,
-                        "source_id": f"{a}->{b}",
-                        "text": f"{a} {rel} {b}",
-                        "links": [link],
-                        "origin": "ai",
-                    },
-                )
-            )
-    return out
+    return [(n, e if isinstance(e, str) else _edge(e, known)) for n, e in raw]
 
 
 def _assemble(docs: Items, mems: Items, edges: Items, rep: memrec.Report) -> Items:
@@ -397,18 +423,11 @@ def _jsonl(p: Path, rep: memrec.Report, budget: int) -> Items:
             raw = raw.removesuffix(b"\r")
             if n == 1:
                 raw = raw.removeprefix(b"\xef\xbb\xbf")
-            if not raw.strip():
+            if raw.strip():
+                out += memrec.line_items(raw, n, memrec.object_item)
+            else:
                 rep.lines += 1
                 rep.blank += 1
-                continue
-            try:
-                obj = memrec.decode_json(raw)
-            except UnicodeDecodeError:
-                out.append((n, "not utf-8"))
-            except ValueError, RecursionError:
-                out.append((n, "bad json"))
-            else:
-                out.append((n, obj if isinstance(obj, dict) else "not an object"))
     rep.truncated = rep.truncated or bool(cut)
     return out
 
@@ -455,6 +474,36 @@ def _node(node: dict[str, Any]) -> tuple[str, dict[str, Any]]:
     return kind, flat
 
 
+def _graph_page(nodes: list[Any], edges: Any) -> list[Items]:
+    """A graph page: each node is a memory or a document by its type or by its fields."""
+    docs: Items = []
+    mems: Items = []
+    for n, node in _items(nodes):
+        if isinstance(node, str):
+            mems.append((n, node))
+            continue
+        kind, flat = _node(node)
+        (mems if kind == "memory" else docs).append((n, flat) if kind else (n, "unknown node"))
+    return [docs, mems, _items(_list(edges))]
+
+
+def _shape(obj: Any) -> tuple[str, list[Items]]:
+    """(page shape, [documents, memories, edges]) of one decoded page."""
+    if isinstance(obj, list):
+        return "v5", [[], _items(obj), []]
+    if isinstance(obj, dict) and isinstance(obj.get("nodes"), list):
+        return "graph", _graph_page(obj["nodes"], obj.get("edges"))
+    if isinstance(obj, dict) and (
+        isinstance(obj.get("memories"), list) or isinstance(obj.get("documents"), list)
+    ):
+        return "v5", [
+            _items(_list(obj.get("documents"))),
+            _items(_list(obj.get("memories"))),
+            _items(_list(obj.get("edges"))),
+        ]
+    return "", [[(1, "unknown shape")], [], []]
+
+
 def _page(p: Path, rep: memrec.Report) -> tuple[str, list[Items]]:
     if p.stat().st_size > memrec.MAX_TOTAL:
         rep.truncated = True
@@ -469,27 +518,7 @@ def _page(p: Path, rep: memrec.Report) -> tuple[str, list[Items]]:
         return "", [[(1, "not utf-8")], [], []]
     except ValueError, RecursionError:
         return "", [[(1, "bad json")], [], []]
-    if isinstance(obj, list):
-        return "v5", [[], _items(obj), []]
-    if isinstance(obj, dict) and isinstance(obj.get("nodes"), list):
-        docs: Items = []
-        mems: Items = []
-        for n, node in _items(obj["nodes"]):
-            if isinstance(node, str):
-                mems.append((n, node))
-                continue
-            kind, flat = _node(node)
-            (mems if kind == "memory" else docs).append((n, flat) if kind else (n, "unknown node"))
-        return "graph", [docs, mems, _items(_list(obj.get("edges")))]
-    if isinstance(obj, dict) and (
-        isinstance(obj.get("memories"), list) or isinstance(obj.get("documents"), list)
-    ):
-        return "v5", [
-            _items(_list(obj.get("documents"))),
-            _items(_list(obj.get("memories"))),
-            _items(_list(obj.get("edges"))),
-        ]
-    return "", [[(1, "unknown shape")], [], []]
+    return _shape(obj)
 
 
 def _load(path: str | Path, rep: memrec.Report) -> tuple[str, Items]:

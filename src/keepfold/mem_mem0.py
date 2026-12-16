@@ -292,13 +292,9 @@ def _scan(path: str | Path, rep: memrec.Report) -> _Scan:
     return _Scan(version, exported_at, items)
 
 
-def _object_item(doc: Any, n: int) -> list[tuple[int, Any]]:
-    return [(n, doc if isinstance(doc, dict) else "not an object")]
-
-
 def _scan_lines(data: bytes, rep: memrec.Report) -> list[tuple[int, Any]]:
     """JSON Lines: one memory per line; a bad or blank line keeps its line number."""
-    parsed = memrec.decode_lines(data, _object_item)
+    parsed = memrec.decode_lines(data, memrec.object_item)
     by_id, sup = _replacements(m for _, m in parsed)
     items: list[tuple[int, Any]] = []
     for n, m in parsed:

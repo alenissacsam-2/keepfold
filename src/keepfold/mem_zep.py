@@ -250,12 +250,52 @@ def _thread(t: dict[str, Any], meta: dict[str, str]) -> dict[str, Any] | str:
 # ---- the four lists ----
 
 
+class _MessageGroups:
+    """Message episodes by group: each group becomes one page, at the slot of its first episode."""
+
+    def __init__(self) -> None:
+        self.lines: dict[str, list[tuple[bool, str, int, str]]] = {}  # per group: sort key + line
+        self.first: dict[str, tuple[int, int]] = {}  # per group: its slot in `out` and position
+
+    def add(self, out: Items, n: int, e: dict[str, Any], line: str) -> None:
+        gid = memrec.short(e.get("group_id"))
+        if gid in self.first:
+            out.append((n, "grouped"))
+        else:
+            self.first[gid] = (len(out), n)
+            out.append((n, ""))  # the group's page goes here
+        at, group = _key(e.get("valid_at")), self.lines.setdefault(gid, [])
+        group.append((at is None, at or "", len(group), line))
+
+    def fill(self, out: Items, meta: dict[str, str]) -> None:
+        for gid, group in self.lines.items():
+            slot, n = self.first[gid]
+            out[slot] = (n, _group_page(gid, group, meta))
+
+
+def _group_page(
+    gid: str, group: list[tuple[bool, str, int, str]], meta: dict[str, str]
+) -> dict[str, Any]:
+    """One held page of a group's message lines, dated lines first; never parsed for roles."""
+    return {
+        "kind": "page",
+        "source_tool": TOOL,
+        "source_id": "zep-messages-" + (gid or "ungrouped"),
+        "title": f"Zep messages {gid}".strip(),
+        "kind_hint": "episode",
+        "status": "held",
+        "inference": True,
+        "origin": "ai",
+        "scope": _scope(meta, {"group_id": gid}),
+        "text": "\n".join(x[3] for x in sorted(group))[:MAX_TEXT],
+    }
+
+
 def _episodes(raw: Items, threads: bool, meta: dict[str, str]) -> Items:
     """Text and json episodes are pages. Message episodes are one held page per group (never
     parsed for roles), or skipped when threads carry the same messages."""
     out: Items = []
-    lines: dict[str, list[tuple[bool, str, int, str]]] = {}  # per group: sort key and the line
-    first: dict[str, tuple[int, int]] = {}  # per group: its slot in `out` and its position
+    groups = _MessageGroups()
     for n, e in raw:
         source = memrec.short(e.get("source")).lower() if isinstance(e, dict) else ""
         if isinstance(e, str):
@@ -269,31 +309,8 @@ def _episodes(raw: Items, threads: bool, meta: dict[str, str]) -> Items:
         elif not (line := " ".join(_text(e.get("content")).split())):
             out.append((n, "no text"))
         else:
-            gid = memrec.short(e.get("group_id"))
-            if gid in first:
-                out.append((n, "grouped"))
-            else:
-                first[gid] = (len(out), n)
-                out.append((n, ""))  # the group's page goes here
-            at, group = _key(e.get("valid_at")), lines.setdefault(gid, [])
-            group.append((at is None, at or "", len(group), line))
-    for gid, group in lines.items():
-        slot, n = first[gid]
-        out[slot] = (
-            n,
-            {
-                "kind": "page",
-                "source_tool": TOOL,
-                "source_id": "zep-messages-" + (gid or "ungrouped"),
-                "title": f"Zep messages {gid}".strip(),
-                "kind_hint": "episode",
-                "status": "held",
-                "inference": True,
-                "origin": "ai",
-                "scope": _scope(meta, {"group_id": gid}),
-                "text": "\n".join(x[3] for x in sorted(group))[:MAX_TEXT],
-            },
-        )
+            groups.add(out, n, e, line)
+    groups.fill(out, meta)
     return out
 
 
@@ -315,12 +332,20 @@ def _supersede(groups: dict[tuple[str, str, str], list[int]], out: Items) -> Non
         keys = [k for k, _ in ends]
         for i in members:
             d = memrec.as_dict(out[i][1])
-            start = _key(d.get("valid_from")) if d.get("time_source") == "world" else None
-            at = bisect_right(keys, start) - 1 if start is not None else -1
-            if at >= 0 and ends[at][1] == i:
-                at -= 1
-            if at >= 0 and (old := memrec.as_dict(out[ends[at][1]][1]).get("source_id")):
+            at = _ended_before(i, d, keys, ends)
+            if at is not None and (old := memrec.as_dict(out[at][1]).get("source_id")):
                 d["supersedes"] = old
+
+
+def _ended_before(
+    i: int, d: dict[str, Any], keys: list[str], ends: list[tuple[str, int]]
+) -> int | None:
+    """The index of the fact that ended last before fact `i` began (not `i` itself), if any."""
+    start = _key(d.get("valid_from")) if d.get("time_source") == "world" else None
+    at = bisect_right(keys, start) - 1 if start is not None else -1
+    if at >= 0 and ends[at][1] == i:
+        at -= 1
+    return ends[at][1] if at >= 0 else None
 
 
 def _edges(
@@ -462,9 +487,8 @@ def _page(p: Path, rep: memrec.Report) -> tuple[dict[str, str], dict[str, Items]
     return (_meta(obj), lists) if lists is not None else ({}, {"episodes": [(1, "unknown shape")]})
 
 
-def _folder(p: Path, rep: memrec.Report) -> tuple[dict[str, str], dict[str, Items]]:
-    """Up to five files, never a symlink and never outside the folder; one byte budget over
-    all of them (`memrec.MAX_TOTAL`)."""
+def _stat_files(p: Path) -> tuple[dict[str, tuple[Path, int]], dict[str, Items]]:
+    """The regular files of a dump folder with their sizes; a non-regular one is noted as a skip."""
     found: dict[str, tuple[Path, int]] = {}
     lists: dict[str, Items] = {}
     for name in (*_FILES, "meta"):
@@ -477,6 +501,21 @@ def _folder(p: Path, rep: memrec.Report) -> tuple[dict[str, str], dict[str, Item
             found[name] = (f, st.st_size)
         elif name != "meta":
             lists[name] = [(1, "not a regular file")]
+    return found, lists
+
+
+def _read_list(name: str, f: Path) -> Items:
+    obj, bad = _parse(f)
+    got = None if bad else _lists({name: obj} if isinstance(obj, list) else obj)
+    if bad or not got or name not in got:
+        return [(1, bad or "unknown shape")]
+    return got[name]
+
+
+def _folder(p: Path, rep: memrec.Report) -> tuple[dict[str, str], dict[str, Items]]:
+    """Up to five files, never a symlink and never outside the folder; one byte budget over
+    all of them (`memrec.MAX_TOTAL`)."""
+    found, lists = _stat_files(p)
     if sum(size for _, size in found.values()) > memrec.MAX_TOTAL:
         rep.truncated = True
         return {}, {}
@@ -485,12 +524,8 @@ def _folder(p: Path, rep: memrec.Report) -> tuple[dict[str, str], dict[str, Item
         if name == "meta":  # a broken or huge meta.json is just absent
             obj, bad = _parse(f) if size <= memrec.MAX_MANIFEST else (None, "huge")
             meta = {} if bad else _meta(obj)
-            continue
-        obj, bad = _parse(f)
-        got = None if bad else _lists({name: obj} if isinstance(obj, list) else obj)
-        lists[name] = (
-            [(1, bad or "unknown shape")] if bad or not got or name not in got else got[name]
-        )
+        else:
+            lists[name] = _read_list(name, f)
     return meta, lists
 
 
