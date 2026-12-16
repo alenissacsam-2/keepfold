@@ -15,8 +15,9 @@ from ruamel.yaml.comments import CommentedMap
 
 from keepfold import index_ro, seams
 
+from . import frontmatter
 from .errors import VaultError
-from .frontmatter import _load_fm, _split, parse_error
+from .frontmatter import parse_error
 from .note import Note
 from .schema import ID_RE, PRIVATE_BROWSE_DIR
 
@@ -117,27 +118,25 @@ def warm(paths: list[Path]) -> None:
         pass  # warm-up is only a speed-up, the sequential parse that follows reads the files
 
 
+def _read_page(path: Path) -> tuple[CommentedMap, str]:
+    """The front matter fields and the body of the page file at `path`."""
+    text = path.read_bytes().decode("utf-8")
+    parts = frontmatter._split(text)
+    fields = CommentedMap() if parts is None else frontmatter._load_fm(parts[1])
+    return fields, text if parts is None else parts[3]
+
+
 class ReadMixin:
     """Reading pages: parse one, walk a kind's folders, iterate notes."""
 
     def _parse(self, path: Path, kind: str, snap=None, entry: os.DirEntry | None = None) -> Note:
+        """The note at `path`, from the parse cache, the search store (`snap`) or the file.
+        `entry`: the walk's directory entry, which gives the stat for free."""
         seams.check(self.root, "read")  # before the cache: it may hold a page from before the mark
         hit = _PARSED.get(path)
         if entry is not None and (hit is None or len(hit[0]) == 2):
-            # a walk (iter_notes): the stat from the directory listing, which Windows gives
-            # free, for what needs no inode: the store's row, and a cache entry seeded from the
-            # store (a 2-tuple key). A page cached with its inode takes the path.stat below.
-            try:
-                es = entry.stat()
-            except OSError:
-                es = None
-            if es is not None:
-                k2 = (es.st_mtime_ns, es.st_size)
-                if hit is not None and hit[0] == k2:
-                    _remember(path, hit)
-                    return Note(path, kind, path.stem, copy.copy(hit[1]), hit[2])
-                if hit is None and snap is not None and (note := snap(path, kind, k2)):
-                    return note
+            if note := self._parse_by_listing(path, kind, snap, entry, hit):
+                return note
         st = path.stat()  # before the read: a change after it misses the cache next time
         key = (st.st_ino, st.st_mtime_ns, st.st_size)  # an atomic replace gets a new file id
         hit = _PARSED.get(path)  # again: another thread may have changed it
@@ -147,14 +146,31 @@ class ReadMixin:
             # values are JSON, not the round-trip form a write needs
             if snap is not None and (note := snap(path, kind, key[1:])) is not None:
                 return note
-            text = path.read_bytes().decode("utf-8")
-            parts = _split(text)
-            fields = CommentedMap() if parts is None else _load_fm(parts[1])
-            hit = (key, fields, text if parts is None else parts[3])
+            fields, body = _read_page(path)
+            hit = (key, fields, body)
         _remember(path, hit)
         # shortcut: a shallow copy guards top-level edits only; nested lists are shared, and
         # no caller mutates them. Deep-copy here if one ever must.
         return Note(path, kind, path.stem, copy.copy(hit[1]), hit[2])
+
+    def _parse_by_listing(
+        self, path: Path, kind: str, snap, entry: os.DirEntry, hit
+    ) -> Note | None:
+        """A walk (iter_notes) takes the stat from the directory listing, which Windows gives
+        free, for what needs no inode: the store's row, and a cache entry seeded from the store
+        (a 2-tuple key). A page cached with its inode takes the path.stat in `_parse`. None: no
+        answer from the listing's stat."""
+        try:
+            es = entry.stat()
+        except OSError:
+            return None
+        k2 = (es.st_mtime_ns, es.st_size)
+        if hit is not None and hit[0] == k2:
+            _remember(path, hit)
+            return Note(path, kind, path.stem, copy.copy(hit[1]), hit[2])
+        if hit is None and snap is not None:
+            return snap(path, kind, k2) or None
+        return None
 
     def read(self, kind: str, id: str) -> Note:
         path = self.path_for(kind, id)
@@ -228,7 +244,6 @@ class ReadMixin:
         and none of it enters `_PARSED`. No store (a first run, memory-only, none yet) or a
         stale row: the file is read as ever."""
         kinds = [kind] if kind else list(self.KIND_DIRS)
-        sites = self.root / self.KIND_DIRS["browse"] / "sites"
         con = None
         if readonly and snap is None and (con := index_ro.connect(self.root)):
             snap = _store_lookup(self.root, con)
@@ -236,23 +251,28 @@ class ReadMixin:
             for k in kinds:
                 if k not in self.KIND_DIRS:
                     raise VaultError("invalid_argument", f"Unknown kind '{k}'.")
-                # sorted as the Paths would be (their parts, case folded on Windows), without
-                # building a Path per comparison
-                sep, fold = os.sep, os.path.normcase
-                for e in sorted(self.note_entries(k), key=lambda e: fold(e.path).split(sep)):
-                    path = Path(e.path)
-                    # browse site pages (browse/sites/<category>/, up to tens of thousands) are
-                    # for find and recall, which read note_paths; whole-vault walks skip them
-                    # (R2-10)
-                    if k == "browse" and path.parent.parent == sites:  # only browse/ has sites/
-                        continue
-                    if not ID_RE.fullmatch(path.stem):
-                        log.warning("skipping %s: file name is not a valid id", path)
-                        continue
-                    try:
-                        yield self._parse(path, k, snap, e)
-                    except Exception as e:
-                        log.warning("skipping %s: %s", path, parse_error(e))
+                yield from self._notes_of_kind(k, snap)
         finally:
             if con is not None:
                 con.close()
+
+    def _notes_of_kind(self, k: str, snap) -> Iterator[Note]:
+        """The notes of one kind folder in path order; a page that cannot be read is skipped
+        with a warning."""
+        sites = self.root / self.KIND_DIRS["browse"] / "sites"
+        # sorted as the Paths would be (their parts, case folded on Windows), without
+        # building a Path per comparison
+        sep, fold = os.sep, os.path.normcase
+        for e in sorted(self.note_entries(k), key=lambda e: fold(e.path).split(sep)):
+            path = Path(e.path)
+            # browse site pages (browse/sites/<category>/, up to tens of thousands) are for
+            # find and recall, which read note_paths; whole-vault walks skip them
+            if k == "browse" and path.parent.parent == sites:  # only browse/ has sites/
+                continue
+            if not ID_RE.fullmatch(path.stem):
+                log.warning("skipping %s: file name is not a valid id", path)
+                continue
+            try:
+                yield self._parse(path, k, snap, e)
+            except Exception as e:
+                log.warning("skipping %s: %s", path, parse_error(e))

@@ -13,9 +13,8 @@ from ruamel.yaml.comments import CommentedMap
 from keepfold import atomic, seams, vault_format
 from keepfold.atomic import REPLACE_TRIES
 
+from . import frontmatter, reading
 from .errors import VaultError, check_page_size, disk_full
-from .frontmatter import _dump_fm, _load_fm, _newline, _section, _split, _to_yaml
-from .reading import _PARSED
 from .schema import (
     CHECKED_RE,
     ENUMS,
@@ -32,6 +31,32 @@ log = logging.getLogger(__package__)
 __all__ = [
     "WriteMixin",
 ]
+
+
+def _new_page_text(id: str, fields: dict, body: str) -> str:
+    """The file text of a new page: its front matter (`id` first) and its body."""
+    data = CommentedMap((k, frontmatter._to_yaml(v)) for k, v in {"id": id, **fields}.items())
+    if body and not body.endswith("\n"):
+        body += "\n"
+    return "---\n" + frontmatter._dump_fm(data, "\n") + "---\n" + body
+
+
+def _sweep_folder(folder: Path, cut: float) -> int:
+    """Delete the temp files of `folder` last changed before `cut` (a time); how many went."""
+    try:
+        with os.scandir(folder) as it:
+            found = [e for e in it if e.name.startswith(".") and e.name.endswith(".tmp")]
+    except OSError:  # no such folder (yet)
+        return 0
+    gone = 0
+    for e in found:
+        try:
+            if e.is_file(follow_symlinks=False) and e.stat().st_mtime < cut:
+                os.unlink(e.path)
+                gone += 1
+        except OSError:  # taken or removed meanwhile
+            continue
+    return gone
 
 
 class WriteMixin:
@@ -83,17 +108,17 @@ class WriteMixin:
 
     def _edit_fields(self, kind: str, id: str, values: dict) -> None:
         def change(text: str) -> str:
-            parts = _split(text)
+            parts = frontmatter._split(text)
             if parts is None:
                 raise VaultError("invalid_argument", f"{id} has no frontmatter.")
             head, fm, close, body = parts
-            data = _load_fm(fm)
+            data = frontmatter._load_fm(fm)
             for k, v in values.items():
                 if v is None:
                     data.pop(k, None)
                 else:
-                    data[k] = _to_yaml(v)
-            return head + _dump_fm(data, _newline(text)) + close + body
+                    data[k] = frontmatter._to_yaml(v)
+            return head + frontmatter._dump_fm(data, frontmatter._newline(text)) + close + body
 
         self._mutate(self.path_for(kind, id), change)
 
@@ -130,12 +155,12 @@ class WriteMixin:
         scan_secrets(text)
 
         def change(full: str) -> str:
-            parts = _split(full)
+            parts = frontmatter._split(full)
             prefix = "".join(parts[:3]) if parts else ""
             body = parts[3] if parts else full
-            nl = _newline(full)
+            nl = frontmatter._newline(full)
             lines = body.splitlines(keepends=True)
-            start, end = _section(lines, heading)
+            start, end = frontmatter._section(lines, heading)
             at = start
             for j in range(end - 1, start - 1, -1):
                 if lines[j].strip():
@@ -161,10 +186,10 @@ class WriteMixin:
 
         def change(full: str) -> str:
             nonlocal changed
-            parts = _split(full)
+            parts = frontmatter._split(full)
             prefix = "".join(parts[:3]) if parts else ""
             lines = (parts[3] if parts else full).splitlines(keepends=True)
-            start, end = _section(lines, section)
+            start, end = frontmatter._section(lines, section)
             hits = [
                 i
                 for i in range(start, end)
@@ -201,23 +226,16 @@ class WriteMixin:
         fields: dict,
         body: str,
         folder: str | None = None,
+        *,
         cap: bool = True,
     ) -> Path:
         """A new page in its kind's folder, or in `folder`, one of Vault.dirs(kind). A page
         over MAX_PAGE_BYTES is refused unless `cap` is False (importers of the owner's data)."""
         seams.check(self.root, "write")  # before the clash checks, which name existing pages
-        path = self.path_for(kind, id)
-        if folder is not None:
-            if folder not in self.dirs(kind):
-                raise VaultError("invalid_argument", f"A {kind} page cannot go in {folder}/.")
-            if not path.exists():
-                path = self._contained(self.root / folder / f"{id}.md")
+        path = self._new_page_path(kind, id, folder)
         if fields.get("id", id) != id:
             raise VaultError("invalid_argument", "fields.id must match the note id.")
-        data = CommentedMap((k, _to_yaml(v)) for k, v in {"id": id, **fields}.items())
-        if body and not body.endswith("\n"):
-            body += "\n"
-        text = "---\n" + _dump_fm(data, "\n") + "---\n" + body
+        text = _new_page_text(id, fields, body)
         if cap:
             check_page_size(text)
         scan_secrets(text)
@@ -226,37 +244,50 @@ class WriteMixin:
                 raise VaultError(
                     "invalid_argument", f"{kind} '{id}' already exists; patch it instead."
                 )
-            # ids are unique across kinds: the index keys nodes by id alone
-            # and across the stamp's declared folders, a newer Keepfold's kinds too (D7 §1.6)
-            other = next(
-                (
-                    k
-                    for k in self.KIND_DIRS
-                    for d in self.dirs(k)
-                    if (self.root / d / f"{id}.md").is_file()
-                ),
-                None,
-            ) or next(
-                (
-                    "page"
-                    for d in vault_format.declared_dirs(self.root)
-                    if (self.root / d / f"{id}.md").is_file()
-                ),
-                None,
-            )
-            if other:
-                title = fields.get("title") or id
-                raise VaultError(
-                    "invalid_id",
-                    f"The id '{id}' is already the {other} "
-                    f"'{id}', and ids are unique across kinds (force does not "
-                    f"override this); use that note or choose another title, "
-                    f"such as '{title} {kind}' (id {id}-{kind}).",
-                    [id],
-                )
+            self._refuse_taken_id(kind, id, fields)
             path.parent.mkdir(parents=True, exist_ok=True)
             self._atomic_write(path, text)
         return path
+
+    def _new_page_path(self, kind: str, id: str, folder: str | None) -> Path:
+        """Where a new page goes: its kind's folder, or `folder` when it names one of the kind's."""
+        path = self.path_for(kind, id)
+        if folder is not None:
+            if folder not in self.dirs(kind):
+                raise VaultError("invalid_argument", f"A {kind} page cannot go in {folder}/.")
+            if not path.exists():
+                path = self._contained(self.root / folder / f"{id}.md")
+        return path
+
+    def _refuse_taken_id(self, kind: str, id: str, fields: dict) -> None:
+        """Ids are unique across kinds (the index keys nodes by id alone), and across the folders
+        the format stamp declares, so a newer Keepfold's kinds count too."""
+        other = next(
+            (
+                k
+                for k in self.KIND_DIRS
+                for d in self.dirs(k)
+                if (self.root / d / f"{id}.md").is_file()
+            ),
+            None,
+        ) or next(
+            (
+                "page"
+                for d in vault_format.declared_dirs(self.root)
+                if (self.root / d / f"{id}.md").is_file()
+            ),
+            None,
+        )
+        if other:
+            title = fields.get("title") or id
+            raise VaultError(
+                "invalid_id",
+                f"The id '{id}' is already the {other} "
+                f"'{id}', and ids are unique across kinds (force does not "
+                f"override this); use that note or choose another title, "
+                f"such as '{title} {kind}' (id {id}-{kind}).",
+                [id],
+            )
 
     def append_journal(self, day: str, hhmm: str, text: str) -> None:
         """Add `- HH:MM text` under ## Log of the journal page for `day`, creating it if missing."""
@@ -293,7 +324,7 @@ class WriteMixin:
         """`remove` without the business gate: for seams.release alone."""
         p = self._contained(path)
         with self.lock():
-            _PARSED.pop(p, None)
+            reading._PARSED.pop(p, None)
             for attempt in range(REPLACE_TRIES):
                 try:
                     p.unlink()
@@ -326,20 +357,7 @@ class WriteMixin:
         try:
             with self.lock(timeout=1.0):
                 for folder in folders:
-                    try:
-                        with os.scandir(folder) as it:
-                            found = [
-                                e for e in it if e.name.startswith(".") and e.name.endswith(".tmp")
-                            ]
-                    except OSError:  # no such folder (yet)
-                        continue
-                    for e in found:
-                        try:
-                            if e.is_file(follow_symlinks=False) and e.stat().st_mtime < cut:
-                                os.unlink(e.path)
-                                gone += 1
-                        except OSError:  # taken or removed meanwhile
-                            continue
+                    gone += _sweep_folder(folder, cut)
         except VaultError:  # busy, or the format gate
             pass
         return gone

@@ -137,6 +137,38 @@ def _holder_text(path: Path) -> str:
     )
 
 
+def _holder_is_gone(content: str, age: float) -> bool:
+    """Is the holder named by a lock file's token `content` gone? `age`: seconds since the file
+    was last written. A holder this host can see is stale when its pid is dead, or when the
+    process with that pid started after the lock was written (a pid reused after a reboot).
+    No readable pid, or another host's: the age decides."""
+    try:
+        pid_s, ts_s, *rest = content.split()  # gethostname() never holds a space
+        pid, ts = int(pid_s), float(ts_s)
+        born = float(rest[1]) if len(rest) > 1 else 0  # 0: an older token or unknown
+    except ValueError:
+        return age > LOCK_STALE_S
+    age = time.time() - ts
+    if rest and rest[0] != socket.gethostname():
+        return age > LOCK_STALE_S
+    if pid == os.getpid():
+        return True  # this process's own leftover: not in _HELD (checked by the caller)
+    return not _pid_alive(pid) or _live_pid_is_stale(pid, ts, born, age)
+
+
+def _live_pid_is_stale(pid: int, ts: float, born: float, age: float) -> bool:
+    """A live process holds `pid`: is it a later one than the one that wrote the lock at `ts`?
+    Its start time unknown, a lock under 10 x LOCK_STALE_S stays (a long job's lock)."""
+    started = _pid_started(pid)
+    known = bool(born) and started is not None
+    if known and abs(started - born) <= _BORN_TOL_S:
+        return False  # the holder itself, whatever the clock did since the take
+    if known and _FIXED_START:
+        return True  # another start time on a fixed clock: a reused pid
+    holder_is_the_writer = started <= ts + 5 if started is not None else age <= 10 * LOCK_STALE_S
+    return not holder_is_the_writer  # 5 s of clock slack
+
+
 class LockMixin:
     """The vault lock and the job locks: one lock file with a "pid ts host born" token."""
 
@@ -228,6 +260,7 @@ class LockMixin:
             return token
 
     def _steal_if_stale(self, path: Path) -> bool:
+        """Delete the lock file at `path` when its holder is gone. True: try to take it again."""
         try:
             content = path.read_text(encoding="utf-8", errors="replace")
             age = time.time() - path.stat().st_mtime
@@ -235,34 +268,7 @@ class LockMixin:
             return False  # vanished or being written; retry the create
         if content in _HELD:
             return False  # this process holds it now, even if gethostname() changed since
-        # a holder this host can see is stale when its pid is dead, or when the process with
-        # that pid started after the lock was written (G4: a pid reused after a reboot); its
-        # start time unknown, a lock under 10 x LOCK_STALE_S stays (R2-3: a long sites.write).
-        # No readable pid, or another host's: the file's age decides
-        try:
-            pid_s, ts_s, *rest = content.split()  # gethostname() never holds a space
-            pid, ts = int(pid_s), float(ts_s)
-            born = float(rest[1]) if len(rest) > 1 else 0  # 0: an older token or unknown
-            age = time.time() - ts
-            local = not rest or rest[0] == socket.gethostname()
-        except ValueError:
-            local = False
-        if local and pid == os.getpid():
-            pass  # this process's own leftover: not in _HELD (checked above), so stale
-        elif local and _pid_alive(pid):
-            started = _pid_started(pid)
-            known = bool(born) and started is not None
-            if known and abs(started - born) <= _BORN_TOL_S:
-                return False  # the holder itself, whatever the clock did since the take
-            if known and _FIXED_START:
-                pass  # another start time on a fixed clock: a reused pid, so stale
-            elif (
-                started <= ts + 5
-                if started is not None  # 5 s of clock slack
-                else age <= 10 * LOCK_STALE_S
-            ):
-                return False
-        elif not local and age <= LOCK_STALE_S:
+        if not _holder_is_gone(content, age):
             return False
         # shortcut: a second stealer could race between this read and unlink; the window is
         # tiny and only opens after a crash. Upgrade to rename-then-verify if it ever bites.
