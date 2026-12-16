@@ -811,13 +811,14 @@
    "private_ids": 16,
    "returns": 1
   },
-  "src/keepfold/cli.py": {
-   "cognitive": 22,
-   "cyclomatic": 15,
-   "long_functions": 13,
-   "long_module": 1,
-   "positional_args": 15,
-   "private_ids": 29
+  "src/keepfold/cli/evaluate.py": {
+   "private_ids": 2
+  },
+  "src/keepfold/cli/health.py": {
+   "private_ids": 1
+  },
+  "src/keepfold/cli/imports.py": {
+   "private_ids": 1
   },
   "src/keepfold/cloudllm.py": {
    "private_ids": 3
