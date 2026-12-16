@@ -359,3 +359,30 @@ def test_a_changed_table_shape_is_rebuilt_blocking_and_find_answers(
     st.release()
     st.db  # noqa: B018
     assert meta(st, "folds_next") is None and match(st, '"uniq7"')  # the next open: nothing to do
+
+
+@pytest.mark.parametrize("half_built", [False, True])
+def test_a_store_stamped_by_an_equivalent_older_code_is_adopted_without_a_rebuild(
+    base, stale, tmp_path, monkeypatch, half_built
+):
+    """A formatter moved the hash of `index_cols`, not the rows (FOLDS_SAME lists the old hash):
+    the older version's store is current, so no batch runs and a find never waits for one. A
+    walk this code began before it knew the stamp (`half_built`) is dropped, not resumed."""
+    old = index_cols.FOLDS
+    v, st, cat = stale(copy_of(base, tmp_path))
+    if half_built:
+        st.db  # noqa: B018  (the open sees the new stamp, which is not in FOLDS_SAME yet)
+        batches(st, 3)
+        assert meta(st, "folds_next") == NEW
+        st.release()
+    monkeypatch.setattr(index_store, "FOLDS_SAME", frozenset({old}))
+    calls = []
+    real = index_cols.derive
+    monkeypatch.setattr(index_cols, "derive", lambda *a: calls.append(1) or real(*a))
+    st2 = IndexStore(v)
+    st2.db  # noqa: B018
+    assert meta(st2, "folds") == NEW
+    assert meta(st2, "folds_next") is None and not st2._fold_on
+    assert not {t for t in tables(st2) if t.endswith("_new")} and calls == []
+    assert st2.integrity() and match(st2, '"uniq7"')
+    st2.release()
