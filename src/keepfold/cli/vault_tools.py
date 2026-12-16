@@ -26,13 +26,16 @@ def lint_cmd(
     ] = False,
     vault: VaultOpt = None,
 ) -> None:
-    """List vault problems to fix and add a line to log.md."""
+    """List vault problems to fix and add a line to log.md.
+
+    Exits 1 when it lists any problem, 0 when the vault is clean."""
     from keepfold import lint as lint_mod
     from keepfold import render
     from keepfold.events import local_day
 
     v = open_vault(vault)
     findings, totals = lint_mod.lint_report(v)
+    lost: list = []
     for f in findings:
         typer.echo(render.term(f"{f['kind']}: {f['id']} - {f['detail']}"))
     more = lint_mod.not_shown(findings, totals)
@@ -49,6 +52,8 @@ def lint_cmd(
             + ("" if embed else " (keyword only: no model)")
         )
     v.append_log(local_day(datetime.now(UTC)), "lint", f"{len(findings)} findings")
+    if findings or lost:  # like grep: 1 = it found something to fix
+        raise typer.Exit(1)
 
 
 @app.command("agent-text")

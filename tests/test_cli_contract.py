@@ -247,6 +247,49 @@ def test_llm_test_exits_1_when_the_runner_gives_no_valid_answer(monkeypatch, ans
     assert runner.invoke(app, ["llm", "test"]).exit_code == code
 
 
+def test_a_closed_stdout_ends_the_process_quietly():
+    """`keepfold --help | head`: no traceback and no ignored-exception line, exit 0 or 1."""
+    code = "import sys; sys.argv = ['keepfold', '--help']; from keepfold.entry import main; main()"
+    proc = subprocess.Popen(
+        [sys.executable, "-c", code], stdout=subprocess.PIPE, stderr=subprocess.PIPE
+    )
+    proc.stdout.close()  # the reader is gone before the first byte is written
+    err = proc.stderr.read().decode(errors="replace")
+    assert proc.wait(timeout=60) in (0, 1)
+    assert "Traceback" not in err and "Exception ignored" not in err and "OSError" not in err
+
+
+def test_an_unrelated_einval_keeps_its_traceback():
+    import errno
+
+    from keepfold.entry import stop_on_ctrl_c
+
+    def bug():
+        raise OSError(errno.EINVAL, "Invalid argument")
+
+    with pytest.raises(OSError, match="Invalid argument"):
+        stop_on_ctrl_c(bug)()
+
+
+@pytest.mark.parametrize("flag, code", [("--ann", 1), (None, 0)])
+def test_model_download_without_a_vault_says_so_on_stderr(monkeypatch, tmp_path, flag, code):
+    """`--ann` asked for an index that was not built (1); the model itself downloaded (0)."""
+    from keepfold.cli import model
+    from keepfold.vault import VaultError
+
+    def no_vault(*a, **k):
+        raise VaultError("no_vault", "no vault here")
+
+    monkeypatch.setattr(model, "_download_setup", lambda: None)
+    monkeypatch.setattr(model, "_fetch_search_model", lambda *a: None)
+    monkeypatch.setattr(model, "open_vault", no_vault)
+    monkeypatch.setattr("keepfold.ann_usearch.install", lambda say: None)
+    monkeypatch.setenv("KEEPFOLD_HOME", str(tmp_path))
+    result = runner.invoke(app, ["model", "download", *([flag] if flag else [])])
+    assert result.exit_code == code, result.output
+    assert "no vault indexed" in result.stderr and "no vault indexed" not in result.stdout
+
+
 # It was 3.4 s. The aim is 1.2 s, but on the maintainer's PC typer and rich alone import in 0.7 s,
 # building the 145 commands takes 0.2 s and finding the business plugin 0.2 s, so this holds 1.5 s.
 HELP_BUDGET_S = 1.5
@@ -262,3 +305,8 @@ def test_help_prints_within_its_budget():
         subprocess.run([sys.executable, "-c", code], capture_output=True, check=True)
         times.append(time.perf_counter() - start)
     assert statistics.median(times) <= HELP_BUDGET_S, times
+
+
+def test_the_backup_group_shows_its_docstring():
+    out = runner.invoke(app, ["backup", "--help"], env={"COLUMNS": "200"}).output
+    assert "Subcommands: setup" in out and "age or rage" in out

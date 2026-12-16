@@ -8,6 +8,7 @@ them there.
 
 from __future__ import annotations
 
+import errno
 import functools
 import os
 import sys
@@ -23,10 +24,31 @@ def stopped() -> None:
     raise SystemExit(130)
 
 
+def _stdout_gone() -> bool:
+    """True when stdout's reader has gone: its buffered text cannot be flushed any more."""
+    try:
+        sys.stdout.flush()
+    except OSError, ValueError:
+        return True
+    return False
+
+
+def reader_gone() -> None:
+    """`keepfold ... | head`: exit 1 with no traceback. Stdout points at the null device first
+    (the recipe of the Python docs), so the interpreter's final flush does not raise again."""
+    try:
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+    except OSError, ValueError:  # no stdout to point away: nothing is left to flush either
+        pass
+    raise SystemExit(1)
+
+
 def stop_on_ctrl_c(run):
-    """The Ctrl+C handler of the `keepfold` process, for what runs outside a command (start-up,
-    the hooks). Inside a command the root group calls `stopped` too, because typer would exit
-    130 without a word; a command with clean-up of its own catches the interrupt first."""
+    """The Ctrl+C and broken-pipe handler of the `keepfold` process, for what runs outside a
+    command (start-up, the hooks). Inside a command the root group calls `stopped` too, because
+    typer would exit 130 without a word; a command with clean-up of its own catches the interrupt
+    first. Windows reports a closed pipe as OSError EINVAL, so that counts as a closed pipe only
+    when stdout cannot be flushed: any other EINVAL is a bug and keeps its traceback."""
 
     @functools.wraps(run)
     def guarded() -> None:
@@ -34,6 +56,12 @@ def stop_on_ctrl_c(run):
             run()
         except KeyboardInterrupt:
             stopped()
+        except BrokenPipeError:
+            reader_gone()
+        except OSError as e:
+            if e.errno != errno.EINVAL or not _stdout_gone():
+                raise
+            reader_gone()
 
     return guarded
 

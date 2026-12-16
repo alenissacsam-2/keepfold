@@ -27,7 +27,7 @@
    "returns": 1
   },
   "ee/keepfold_business/src/keepfold_business/cli.py": {
-   "private_ids": 3
+   "private_ids": 2
   },
   "ee/keepfold_business/src/keepfold_business/config.py": {
    "cognitive": 2,

@@ -180,7 +180,7 @@ def test_lint_cap_and_tool_and_cli(root):
     mcp(root, body)
     assert not (root / "log.md").exists()  # the tool is read-only
     out = CliRunner().invoke(app, ["lint", "--vault", str(root)])
-    assert out.exit_code == 0 and "30 findings" in out.output
+    assert out.exit_code == 1 and "30 findings" in out.output
     assert "] lint | 30 findings\n" in (root / "log.md").read_text(encoding="utf-8")
 
 
@@ -365,6 +365,6 @@ def test_lint_findability_reports_and_never_writes(root):
     assert [f["id"] for f in got] == ["lost"] and got[0]["kind"] == "not_findable"
     assert {p: p.read_bytes() for p in root.rglob("*.md")} == before
     out = CliRunner().invoke(app, ["lint", "--findability", "--vault", str(root)])
-    assert out.exit_code == 0, out.output
+    assert out.exit_code == 1, out.output  # a lost page is a finding
     assert "not_findable: lost" in out.output
     assert "1 pages not findable by their own text (keyword only: no model)" in out.output

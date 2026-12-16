@@ -10,9 +10,7 @@ import typer
 import typer.core
 import typer.main
 
-from keepfold import (
-    taint,
-)
+from keepfold import taint
 
 EPILOG = "Run `keepfold COMMAND --help` for one command's options and examples."
 
