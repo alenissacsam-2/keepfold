@@ -20,7 +20,7 @@ from keepfold.browse.privacy import Kept, Settings
 from keepfold.events import local_day
 from keepfold.vault import Vault
 
-from .database import _chunks, get_meta, set_meta
+from .database import get_meta, rows_in, set_meta
 from .marks import mark
 
 __all__ = [
@@ -190,16 +190,13 @@ def _memo(con: sqlite3.Connection, keys: list[str]) -> dict[str, Kept]:
             con.execute("DELETE FROM judged")
             set_meta(con, "judged_version", v)
     out = {}
-    for chunk in _chunks(keys, 500):
-        for h, kept in con.execute(
-            f"SELECT h, kept FROM judged WHERE h IN ({', '.join('?' * len(chunk))})", chunk
-        ):
-            try:
-                d = json.loads(kept)
-                d.pop("channel", None)
-                out[h] = Kept(**d)
-            except ValueError, TypeError:  # judged again
-                pass
+    for h, kept in rows_in(con, "SELECT h, kept FROM judged WHERE h IN ({})", keys):
+        try:
+            d = json.loads(kept)
+            d.pop("channel", None)
+            out[h] = Kept(**d)
+        except ValueError, TypeError:  # judged again
+            pass
     return out
 
 
@@ -208,6 +205,80 @@ def _host(url: str) -> str:
         return urlsplit(url).hostname or ""
     except ValueError:
         return ""
+
+
+def _judge_record(
+    v, h: str, memo: dict[str, Kept], settings: Settings, memo_changes: tuple[list, list]
+) -> tuple[Kept | None, Kept | None]:
+    """The filter's verdict on one record: (as the neutral `judge` made it and `_settle` set it
+    under the settings, then as the settings' actions leave it; None for a record that is
+    dropped). A kept record the memo lacks goes into `add`, a memo row for a record now dropped
+    into `stale`."""
+    add, stale = memo_changes
+    k = memo.get(h) or privacy.judge(v.url, v.title, settings=_NEUTRAL, channel=v.channel)
+    ks = _settle(k, settings)
+    a = privacy.apply(ks, settings=settings)
+    if a is None and h in memo:
+        stale.append((h,))
+    elif a is not None and h not in memo:
+        add.append((h, json.dumps({**asdict(k), "channel": v.channel or ""}, ensure_ascii=False)))
+    return ks, a
+
+
+def _visit_row(v, k: Kept, a: Kept, tz) -> tuple:
+    """The `visits` row of a kept visit `v`: `k` is its record as the settings settle it, `a`
+    the same after the settings' actions (a private visit keeps no excerpt)."""
+    text = text_of(k)
+    return (
+        v.source,
+        v.native,
+        v.start.timestamp(),
+        local_day(v.start, tz),
+        k.url,
+        k.title,
+        k.host,
+        sites.site_of(k.host, urlsplit(k.url).path),
+        k.category,
+        int(k.maybe),
+        k.search,
+        k.engine,
+        k.video,
+        v.channel or "",
+        "" if a.private else v.excerpt or "",
+        float(v.secs),
+        privacy.text_key(text) if text else None,
+    )
+
+
+def _upsert_chunk(
+    con: sqlite3.Connection, chunk: list, quiet_until: float | None, c: Counter
+) -> set[str]:
+    """Upsert the rows of `chunk`, one by one (executemany returns no RETURNING rows); the days
+    of the rows that are new or changed and newer than `quiet_until`."""
+    days = set()
+    for row in chunk:
+        for day, ts in con.execute(_UPSERT, row).fetchall():
+            c["new"] += 1
+            if quiet_until is None or ts > quiet_until:
+                days.add(day)
+    return days
+
+
+def _without_forgotten(visits: list, tomb, c: Counter) -> list:
+    """`visits` without those to a host the owner forgot (`tomb`); counted as "forgotten"."""
+    if not tomb:
+        return visits
+    kept = [v for v in visits if not tomb.host(_host(v.url))]
+    c["forgotten"] = len(visits) - len(kept)
+    return kept
+
+
+def _save_rows(con: sqlite3.Connection, rows: list, quiet_until: float | None, c: Counter) -> None:
+    """Upsert `rows`, CHUNK per transaction; a new or changed row marks its day dirty, except one
+    no newer than `quiet_until`."""
+    for i in range(0, len(rows), CHUNK):
+        with con:
+            mark(con, _upsert_chunk(con, rows[i : i + CHUNK], quiet_until, c))
 
 
 def ingest(
@@ -227,13 +298,11 @@ def ingest(
     is pure, so a record is judged once). The store's memo (table judged) keeps `judge`'s
     verdict before the user's domain lists by a hash of the record, for kept records only (a
     record that is not stored leaves no trace), so a record read again in a later run is not
-    judged again. `tomb` (R17, keepfold.tombstone): a visit to a host the owner forgot is
+    judged again. `tomb` (keepfold.tombstone): a visit to a host the owner forgot is
     dropped first of all. Counts: "dropped" (never stored), "forgotten" (dropped by `tomb`),
     "new" (rows new or changed)."""
     c: Counter = Counter()
-    if tomb:
-        kept = [v for v in visits if not tomb.host(_host(v.url))]
-        c["forgotten"], visits = len(visits) - len(kept), kept
+    visits = _without_forgotten(visits, tomb, c)
     seen = {} if seen is None else seen
     if len(seen) > SEEN_CAP:  # bounded however long the history: judged again after
         seen.clear()
@@ -243,56 +312,19 @@ def ingest(
         if rec not in seen
     }
     memo = _memo(con, list(keys.values()))
-    add, stale, rows = [], [], []
+    memo_changes: tuple[list, list] = ([], [])
+    rows = []
     for v in visits:
         rec = (v.url, v.title, v.channel)
         if rec not in seen:
-            h = keys[rec]
-            k = memo.get(h) or privacy.judge(v.url, v.title, settings=_NEUTRAL, channel=v.channel)
-            ks = _settle(k, settings)
-            a = privacy.apply(ks, settings=settings)
-            if a is None and h in memo:
-                stale.append((h,))
-            elif a is not None and h not in memo:
-                add.append(
-                    (h, json.dumps({**asdict(k), "channel": v.channel or ""}, ensure_ascii=False))
-                )
-            seen[rec] = (ks, a)
+            seen[rec] = _judge_record(v, keys[rec], memo, settings, memo_changes)
         k, a = seen[rec]
         if a is None:
             c["dropped"] += 1
             continue
-        text = text_of(k)
-        rows.append(
-            (
-                v.source,
-                v.native,
-                v.start.timestamp(),
-                local_day(v.start, tz),
-                k.url,
-                k.title,
-                k.host,
-                sites.site_of(k.host, urlsplit(k.url).path),
-                k.category,
-                int(k.maybe),
-                k.search,
-                k.engine,
-                k.video,
-                v.channel or "",
-                "" if a.private else v.excerpt or "",
-                float(v.secs),
-                privacy.text_key(text) if text else None,
-            )
-        )
-    for i in range(0, len(rows), CHUNK):
-        with con:
-            days = set()
-            for r in rows[i : i + CHUNK]:  # one by one: executemany returns no RETURNING rows
-                for day, ts in con.execute(_UPSERT, r).fetchall():
-                    c["new"] += 1
-                    if quiet_until is None or ts > quiet_until:
-                        days.add(day)
-            mark(con, days)
+        rows.append(_visit_row(v, k, a, tz))
+    _save_rows(con, rows, quiet_until, c)
+    add, stale = memo_changes
     if add or stale:  # after the rows: a memo row's record is stored
         with con:
             con.executemany("INSERT OR REPLACE INTO judged VALUES (?, ?)", add)
@@ -302,6 +334,38 @@ def ingest(
 
 def native_of(*parts) -> str:
     return hashlib.sha1("|".join(map(str, parts)).encode("utf-8", "replace")).hexdigest()[:20]
+
+
+def _inbox_visits(path) -> list:
+    """The visits of one inbox file, each keyed by a hash of its record's start, URL and
+    title; a line that is not a record with a URL is skipped."""
+    from keepfold.browse import build
+
+    visits: list = []
+    for line in path.read_bytes().decode("utf-8", "replace").splitlines():
+        try:
+            record = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(record, dict) or not isinstance(record.get("url"), str):
+            continue
+        found = build.inbox_visits([record])
+        for v in found:
+            v.native = native_of(record.get("start"), record["url"], record.get("title") or "")
+        visits += found
+    return visits
+
+
+def _unread_inbox_file(con: sqlite3.Connection, path, name: str) -> str | None:
+    """The size and mtime stamp of inbox file `path` when it changed since it was last read
+    (recorded under `name`), else None."""
+    try:
+        st = path.stat()
+    except OSError:
+        return None
+    stat = json.dumps([st.st_size, st.st_mtime_ns])
+    row = con.execute("SELECT stat FROM files WHERE name = ?", (name,)).fetchone()
+    return None if row and row[0] == stat else stat
 
 
 def ingest_files(
@@ -317,35 +381,21 @@ def ingest_files(
     changed. A record's key is a hash of its start, URL and title, so the same record in the
     inbox and later in the archive is one row. The extension is gone (0.3.2) and no new files
     arrive; the ones it left still import."""
-    from keepfold.browse import build
-
     c: Counter = Counter()
     for folder in folders:
-        for p in sorted((vault.root / folder).glob("inbox-*.jsonl")):
-            name = f"{folder}/{p.name}"
-            try:
-                st = p.stat()
-            except OSError:
+        for path in sorted((vault.root / folder).glob("inbox-*.jsonl")):
+            name = f"{folder}/{path.name}"
+            stat = _unread_inbox_file(con, path, name)
+            if stat is None:
                 continue
-            stat = json.dumps([st.st_size, st.st_mtime_ns])
-            row = con.execute("SELECT stat FROM files WHERE name = ?", (name,)).fetchone()
-            if row and row[0] == stat:
-                continue
-            visits = []
-            for line in p.read_bytes().decode("utf-8", "replace").splitlines():
-                try:
-                    r = json.loads(line)
-                except ValueError:
-                    continue
-                if not isinstance(r, dict) or not isinstance(r.get("url"), str):
-                    continue
-                vs = build.inbox_visits([r])
-                for v in vs:
-                    v.native = native_of(r.get("start"), r["url"], r.get("title") or "")
-                visits += vs
             c.update(
                 ingest(
-                    con, visits, settings, tz, quiet_until=quiet_until, tomb=tombstone.load(vault)
+                    con,
+                    _inbox_visits(path),
+                    settings,
+                    tz,
+                    quiet_until=quiet_until,
+                    tomb=tombstone.load(vault),
                 )
             )
             with con:
@@ -374,6 +424,33 @@ def _kept(row, settings: Settings) -> Kept | None:
     return privacy.apply(k, settings=settings)
 
 
+def _rows_of_days(con: sqlite3.Connection, days_: set[str]) -> list:
+    """The stored visits of `days_` (source, ts, day, url, title, host, category, maybe, search,
+    engine, video, channel, excerpt, secs)."""
+    return list(
+        rows_in(
+            con,
+            "SELECT source, ts, day, url, title, host, category, maybe, search, engine, video, "
+            "channel, excerpt, secs FROM visits WHERE day IN ({})",
+            sorted(days_),
+        )
+    )
+
+
+def _drop_takeout_overlap(rows: list) -> list:
+    """The rows without Google activity (`takeout/...`) on a day a browser or the extension
+    holds a visit of."""
+    browsing = {row[2] for row in rows if not row[0].startswith("takeout")}
+    return [r for r in rows if not r[0].startswith("takeout") or r[2] not in browsing]
+
+
+def _source_name(source: str) -> str:
+    """Which browser ("comet/Default" counts as "comet"), "extension" or "takeout/..."."""
+    if source == EXT or source.startswith("takeout"):
+        return source
+    return source.split("/")[0]
+
+
 def items(con: sqlite3.Connection, days_: set[str], settings: Settings) -> tuple[list, Counter]:
     """The build's items of `days_` (build.Item), as the settings of now keep them: an
     extension record merges into the History visit of the same scrubbed URL, minute and private
@@ -382,36 +459,29 @@ def items(con: sqlite3.Connection, days_: set[str], settings: Settings) -> tuple
     from keepfold.browse.build import Item
 
     c: Counter = Counter()
-    rows: list = []
-    for chunk in _chunks(sorted(days_), 500):
-        rows += con.execute(
-            "SELECT source, ts, day, url, title, host, category, maybe, search, engine, video, "
-            "channel, excerpt, secs FROM visits WHERE day IN "
-            f"({', '.join('?' * len(chunk))})",
-            chunk,
-        ).fetchall()
-    rank = {True: 0, False: 1}
-    browsing = {r[2] for r in rows if not r[0].startswith("takeout")}
-    rows = [r for r in rows if not r[0].startswith("takeout") or r[2] not in browsing]
-    rows.sort(key=lambda r: (rank[r[0] != EXT], r[1]))
+    rows = _drop_takeout_overlap(_rows_of_days(con, days_))
+    rows.sort(
+        key=lambda r: (r[0] == EXT, r[1])
+    )  # History visits first, the extension's records after
     out, at = [], {}
-    for r in rows:
-        k = _kept(r, settings)
+    for row in rows:
+        source, ts, day, *_, channel, excerpt, secs = row
+        k = _kept(row, settings)
         if k is None:
             c["dropped"] += 1
             continue
-        start = datetime.fromtimestamp(r[1], UTC)
+        start = datetime.fromtimestamp(ts, UTC)
         key = (k.url, k.private, start.strftime("%Y%m%d%H%M"))
-        if r[0] == EXT and key in at:
+        if source == EXT and key in at:
             hit = at[key]
-            hit.secs = r[13] or hit.secs
-            hit.excerpt = r[12] or hit.excerpt
-            hit.channel = r[11] or hit.channel
+            hit.secs = secs or hit.secs
+            hit.excerpt = excerpt or hit.excerpt
+            hit.channel = channel or hit.channel
             continue
-        # which browser ("comet/Default" counts as "comet"), "extension" or "takeout/..."
-        src = r[0] if r[0] == EXT or r[0].startswith("takeout") else r[0].split("/")[0]
-        it = Item(r[2], start, r[13], k, r[12] if not k.private else "", r[11], src)
-        out.append(it)
-        at.setdefault(key, it)
+        item = Item(
+            day, start, secs, k, excerpt if not k.private else "", channel, _source_name(source)
+        )
+        out.append(item)
+        at.setdefault(key, item)
     out.sort(key=lambda i: (i.start, i.k.url))
     return out, c
