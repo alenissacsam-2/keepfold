@@ -338,16 +338,17 @@ def _put_memo(vault, key: str, data: dict) -> None:
         log.warning("brain memo not saved: %s", e)
 
 
+def _arr(s: str, dtype: str, *shape: int) -> np.ndarray:
+    """An array stored as base64 text."""
+    return np.frombuffer(base64.b64decode(s), dtype).reshape(*shape).astype(dtype.lstrip("<"))
+
+
 def _read_memo(root, memo: dict, knn_only: bool = False) -> None:
     """MEMO back into `memo` when it is unchanged since it was written. Its geometry, groups
     and nearest pages only when it was stored with the blob this process read (`memo["blob"]`,
     `memo["out"]`); with `knn_only`, just the nearest-page table, which is a function of the
     vectors alone (every row is checked by its digest when it is used): the first build of a
     process whose stored blob is stale (a page changed while the app was closed)."""
-
-    def arr(s, dtype, *shape):
-        return np.frombuffer(base64.b64decode(s), dtype).reshape(*shape).astype(dtype.lstrip("<"))
-
     try:
         got = json.loads((root / MEMO).read_text(encoding="utf-8"))
         data = got["memo"]
@@ -364,24 +365,7 @@ def _read_memo(root, memo: dict, knn_only: bool = False) -> None:
             keys = None
         knn = _knn_load(data["knn"], keys)
         if same:
-            gkey, body, regs, centre, anchor, normal, area, color, vol = data["geometry"]
-            sw = {b: (arr(s, "<f8", -1, 3), arr(w, "<f8", -1)) for b, (s, w) in body.items()}
-            regions = {r: (b, j, *sw[b], arr(q, "<f8", -1, 3)) for r, b, j, q in regs}
-            geometry = (
-                gkey,
-                (
-                    regions,
-                    *(arr(a, "<f8", -1, 3) for a in (centre, anchor, normal)),
-                    arr(area, "<f8", -1),
-                    memo["out"]["mesh"],
-                    color,
-                    vol,
-                ),
-            )
-            groups = {
-                (i, bytes.fromhex(d)): None if g is None else arr(g, "<i8", -1)
-                for i, d, g in data["groups"]
-            }
+            geometry, groups = _stored_geometry(data, memo["out"]["mesh"])
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
         if not isinstance(e, FileNotFoundError):
             log.warning("brain memo unreadable, computing it again: %s", e)
@@ -389,6 +373,30 @@ def _read_memo(root, memo: dict, knn_only: bool = False) -> None:
     if same:
         memo["geometry"], memo["groups"] = geometry, groups
     memo["knn"] = knn
+
+
+def _stored_geometry(data: dict, mesh: list) -> tuple:
+    """The lobe geometry and each lobe's groups as `_write_memo` stored them; the mesh is the
+    blob's."""
+    gkey, body, regs, centre, anchor, normal, area, color, vol = data["geometry"]
+    sw = {b: (_arr(s, "<f8", -1, 3), _arr(w, "<f8", -1)) for b, (s, w) in body.items()}
+    regions = {r: (b, j, *sw[b], _arr(q, "<f8", -1, 3)) for r, b, j, q in regs}
+    geometry = (
+        gkey,
+        (
+            regions,
+            *(_arr(a, "<f8", -1, 3) for a in (centre, anchor, normal)),
+            _arr(area, "<f8", -1),
+            mesh,
+            color,
+            vol,
+        ),
+    )
+    groups = {
+        (i, bytes.fromhex(d)): None if g is None else _arr(g, "<i8", -1)
+        for i, d, g in data["groups"]
+    }
+    return geometry, groups
 
 
 def _memo_knn(root) -> tuple | None:
@@ -505,20 +513,25 @@ def _born_days(raw) -> dict[str, int]:
     )
 
 
+def _event_names(ev: dict) -> list:
+    """The pages an event names: its object, or those a payload lists (`note`, `concept`,
+    `problem`, `resource`, `ids`, `pages`, `chats`)."""
+    pay = ev.get("payload") if isinstance(ev.get("payload"), dict) else {}
+    names = [
+        str(ev.get("object") or "").partition(":")[2],
+        *(pay.get(k) for k in ("note", "concept", "problem", "resource")),
+    ]
+    for k in ("ids", "pages", "chats"):
+        names += pay[k] if isinstance(pay.get(k), list) else []
+    return names
+
+
 def _first_seen(vault, want: set[str]) -> dict[str, int]:
-    """The day number of the first event naming each of `want`: its object, or a page a payload
-    lists (`note`, `concept`, `problem`, `resource`, `ids`, `pages`, `chats`). One pass."""
+    """The day number of the first event naming each of `want`. One pass."""
     out: dict[str, int] = {}
     for ev in EventLog(vault).iter_events():  # in time order: a page's first sighting is its day
         day = _day(ev.get("day") or ev.get("ts"))
-        pay = ev.get("payload") if isinstance(ev.get("payload"), dict) else {}
-        names = [
-            str(ev.get("object") or "").partition(":")[2],
-            *(pay.get(k) for k in ("note", "concept", "problem", "resource")),
-        ]
-        for k in ("ids", "pages", "chats"):
-            names += pay[k] if isinstance(pay.get(k), list) else []
-        for n in names:
+        for n in _event_names(ev):
             if day and isinstance(n, str) and n in want and n not in out:
                 out[n] = day
         if len(out) == len(want):
