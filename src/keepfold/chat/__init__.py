@@ -42,13 +42,18 @@ from . import (
     chat_settings,
     day_digest,
     evidence,
+    finish_stage,
     follow_ups,
     liked_answers,
+    model_stage,
+    retrieve_stage,
+    route_stage,
     routing,
     site_lists,
     storage,
     turn,
     turn_context,
+    turn_words,
     watch_answers,
 )
 
@@ -66,6 +71,11 @@ _MODULES = (
     turn_context,
     evidence,
     routing,
+    turn_words,
+    route_stage,
+    retrieve_stage,
+    model_stage,
+    finish_stage,
     turn,
 )
 pkgforward.install(__name__, _MODULES)
