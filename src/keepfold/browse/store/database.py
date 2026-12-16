@@ -15,6 +15,7 @@ __all__ = [
     "PATH",
     "_DDL",
     "_INDEXES",
+    "IN_CHUNK",
     "_chunks",
     "bulk",
     "connect",
@@ -151,6 +152,17 @@ def set_meta(con: sqlite3.Connection, k: str, v) -> None:
     con.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (k, json.dumps(v)))
 
 
+IN_CHUNK = 500  # values per `IN (...)`: SQLite caps the variables of one statement
+
+
 def _chunks(xs: list, n: int):
     for i in range(0, len(xs), n):
         yield xs[i : i + n]
+
+
+def rows_in(con: sqlite3.Connection, query: str, values: list):
+    """The rows of `query` for `values`, IN_CHUNK values to a statement. `query` holds one `{}`
+    where the `?, ?` marks of a chunk go (`... WHERE day IN ({})`); `values` are not
+    re-sorted, so the rows come chunk by chunk in the order given."""
+    for chunk in _chunks(values, IN_CHUNK):
+        yield from con.execute(query.format(", ".join("?" * len(chunk))), chunk)

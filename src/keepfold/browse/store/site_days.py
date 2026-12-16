@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from .database import _chunks, get_meta, set_meta
+from .database import get_meta, rows_in, set_meta
 
 __all__ = ["_replace_days", "day_rows", "migrate_days", "put_days"]
 
@@ -47,7 +47,4 @@ def day_rows(con: sqlite3.Connection, col: str = "counts", days_=None, sites_=No
     if days_ is None and sites_ is None:
         return con.execute(q).fetchall()
     by, vals = ("day", days_) if days_ is not None else ("site", sites_)
-    out: list = []
-    for chunk in _chunks(sorted(vals), 500):
-        out += con.execute(f"{q} WHERE {by} IN ({', '.join('?' * len(chunk))})", chunk).fetchall()
-    return out
+    return list(rows_in(con, f"{q} WHERE {by} IN ({{}})", sorted(vals)))

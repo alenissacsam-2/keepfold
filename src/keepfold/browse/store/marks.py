@@ -15,7 +15,7 @@ from keepfold.browse.privacy import Settings
 from keepfold.vault import Vault
 
 from . import database
-from .database import _chunks, exists, get_meta
+from .database import _chunks, exists, get_meta, rows_in
 
 log = logging.getLogger(__name__)
 
@@ -165,16 +165,8 @@ def by_day(con: sqlite3.Connection, days_: set[str] | None = None) -> dict[str, 
     """{day: visits} the store holds (of `days_` only, when given)."""
     if days_ is None:
         return dict(con.execute("SELECT day, COUNT(*) FROM visits GROUP BY day"))
-    out: dict[str, int] = {}
-    for chunk in _chunks(sorted(days_), 500):
-        out.update(
-            con.execute(
-                "SELECT day, COUNT(*) FROM visits WHERE day IN "
-                f"({', '.join('?' * len(chunk))}) GROUP BY day",
-                chunk,
-            )
-        )
-    return out
+    query = "SELECT day, COUNT(*) FROM visits WHERE day IN ({}) GROUP BY day"
+    return dict(rows_in(con, query, sorted(days_)))
 
 
 _DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
