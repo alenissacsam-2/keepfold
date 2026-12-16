@@ -115,3 +115,15 @@ f6db769324921af13398d626a00deedaa9b88600
 936eb4af0a6f325718bb399451b620ac63002dd2
 # refactor: Codex and Hermes connectors share one plan, apply and remove
 62b3b9fc8401976509aa31a6aed8b361b141f172
+# move: tools.read becomes a package
+02f0f267af1c0bc5008142cefc94b6853903ac51
+# move: tools.patch becomes a package
+b49a9fce986880c26926b791d1fa18863efef07c
+# refactor: tools.log function splits
+61fccb3f98c3d48b061fd3a881e90f00bdb5759f
+# refactor: tools.patch function splits
+d125416f17e6f666cf1c847bd69c5b09e2d30496
+# refactor: tools.read function splits and plain comments
+00196831cd6ca17f19fa3bea7e0695cd379a8c67
+# refactor: tools.patch and tools.log plain comments and names
+0600fd3f6c8844d6f339690a07e0f4882bc709b5
