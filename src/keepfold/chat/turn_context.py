@@ -185,14 +185,7 @@ def _sent(msgs: list, sources: dict | None, spent: int = 0) -> list:
     characters of HISTORY_BUDGET are taken already (the `about` block)."""
     pairs = [(i, m) for i, m in enumerate(msgs) if not m.get("unanswered")]
     if sources is not None:
-        kept: list = []
-        for i, m in pairs:
-            if m["role"] == "assistant" and _made_with_off(m, sources):
-                while kept and kept[-1][1]["role"] == "user":
-                    kept.pop()
-                continue
-            kept.append((i, m))
-        pairs = kept
+        pairs = _without_switched_off(pairs, sources)
     out, left = [], HISTORY_BUDGET - spent
     for i, m in reversed(pairs[-TURNS:]):
         text = m["text"].strip()
@@ -206,6 +199,18 @@ def _sent(msgs: list, sources: dict | None, spent: int = 0) -> list:
     while out and out[0][1]["role"] != "user":
         out.pop(0)
     return out
+
+
+def _without_switched_off(pairs: list, sources: dict) -> list:
+    """`pairs` less each answer made with a switch now off, and the question(s) before it."""
+    kept: list = []
+    for i, m in pairs:
+        if m["role"] == "assistant" and _made_with_off(m, sources):
+            while kept and kept[-1][1]["role"] == "user":
+                kept.pop()
+            continue
+        kept.append((i, m))
+    return kept
 
 
 def remembers(msgs: list, sources: dict | None = None) -> int:
