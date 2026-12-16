@@ -46,6 +46,46 @@ def _toml_value(v) -> str:
     return json.dumps(v, ensure_ascii=False)
 
 
+def _without_server_table(old: str, name: str) -> str:
+    """`old` with the `[mcp_servers.<name>]` table and its sub-tables dropped, line by line, so
+    every other byte stays as it was."""
+    keep, skipping, table = [], False, _server_table(name)
+    for line in old.splitlines(keepends=True):
+        if _TABLE.match(line):
+            skipping = bool(table.match(line))
+        if not skipping:
+            keep.append(line)
+    return "".join(keep).rstrip("\n")
+
+
+def _with_server_table(text: str, name: str, entry: dict | None) -> str:
+    """`text` (already without the table) with `entry` appended as `[mcp_servers.<name>]`."""
+    if entry is None:
+        return text + "\n" if text.strip() else text
+    block = f"[mcp_servers.{name}]\n" + "".join(
+        f"{k} = {_toml_value(v)}\n" for k, v in entry.items()
+    )
+    return (text + "\n\n" if text.strip() else "") + block
+
+
+def _wanted_toml(before: dict, name: str, entry: dict | None) -> dict:
+    """The data `before` should parse to once `name` is set to `entry` (None: dropped)."""
+    want = copy.deepcopy(before)
+    servers = want.setdefault("mcp_servers", {})
+    if entry is None:
+        servers.pop(name, None)
+    else:
+        servers[name] = entry
+    return want
+
+
+def _parsed_or_none(text: str) -> dict | None:
+    try:
+        return tomllib.loads(text)
+    except tomllib.TOMLDecodeError:
+        return None
+
+
 def codex_text(old: str, entry: dict | None, name: str = NAME) -> str:
     """`old` with the `[mcp_servers.<name>]` table (and its sub-tables) dropped, then `entry`
     appended as that table. Raises ValueError unless the result parses to exactly the old
@@ -55,33 +95,11 @@ def codex_text(old: str, entry: dict | None, name: str = NAME) -> str:
         before = tomllib.loads(old)
     except tomllib.TOMLDecodeError as e:
         raise ValueError(f"not valid TOML ({e}); Keepfold left it untouched.") from None
-    keep, skipping, table = [], False, _server_table(name)
-    for line in old.splitlines(keepends=True):
-        if _TABLE.match(line):
-            skipping = bool(table.match(line))
-        if not skipping:
-            keep.append(line)
-    text = "".join(keep).rstrip("\n")
-    if entry is not None:
-        block = f"[mcp_servers.{name}]\n" + "".join(
-            f"{k} = {_toml_value(v)}\n" for k, v in entry.items()
-        )
-        text = (text + "\n\n" if text.strip() else "") + block
-    elif text.strip():
-        text += "\n"
-    want = copy.deepcopy(before)
-    servers = want.setdefault("mcp_servers", {})
-    if entry is None:
-        servers.pop(name, None)
-    else:
-        servers[name] = entry
-    try:
-        after = tomllib.loads(text)
-    except tomllib.TOMLDecodeError:
-        after = None
-    for d in (want, after or {}):
-        if d.get("mcp_servers") == {}:
-            del d["mcp_servers"]
+    text = _with_server_table(_without_server_table(old, name), name, entry)
+    want, after = _wanted_toml(before, name, entry), _parsed_or_none(text)
+    for data in (want, after or {}):
+        if data.get("mcp_servers") == {}:
+            del data["mcp_servers"]  # an emptied table is the same as none
     if after != want:
         raise ValueError(
             f"Keepfold could not change it safely (the {name} entry is written in a "
@@ -146,7 +164,7 @@ class CodexToml:
 
 
 class Codex(Hooks, Rules, CodexToml):
-    """Codex CLI, plus the Keepfold block in its global `~/.codex/AGENTS.md`. R7: and Keepfold's
+    """Codex CLI, plus the Keepfold block in its global `~/.codex/AGENTS.md`, and Keepfold's
     hooks in `~/.codex/hooks.json` (learn.chatgpt.com/docs/hooks): UserPromptSubmit primes the
     prompt, SessionStart serves the prime again after a compaction, resume or clear, and
     PostToolUse marks outside text after another server's MCP tool (timeouts in seconds).
@@ -207,18 +225,14 @@ def _yaml():
     return y
 
 
-def hermes_text(old: str, entry: dict | None) -> str:
-    """`config.yaml` text with `mcp_servers.keepfold` set to `entry` (None: dropped), every other
-    key, server and comment kept. Unchanged text comes back byte for byte (the caller compares).
-    ValueError when the file is not a YAML map."""
-    from io import StringIO
-
+def _load_yaml_map(yaml, old: str):
+    """`old` parsed by `yaml` (round trip) as a YAML map (an empty file is an empty map).
+    ValueError, the file untouched, when it is not YAML or not a map."""
     from ruamel.yaml import YAMLError
-    from ruamel.yaml.comments import CommentedMap, CommentedSeq
+    from ruamel.yaml.comments import CommentedMap
 
-    y = _yaml()
     try:
-        data = y.load(old) if old.strip() else CommentedMap()
+        data = yaml.load(old) if old.strip() else CommentedMap()
     except YAMLError:
         raise ValueError(
             "is not valid YAML; Keepfold left it untouched. Fix it, or add the entry by hand."
@@ -227,6 +241,31 @@ def hermes_text(old: str, entry: dict | None) -> str:
         data = CommentedMap()
     if not isinstance(data, dict):
         raise ValueError("is not a YAML map; Keepfold left it untouched.")
+    return data
+
+
+def _flow_args_entry(entry: dict):
+    """`entry` as a YAML map whose `args` list prints on one line, as `hermes mcp add` writes it."""
+    from ruamel.yaml.comments import CommentedMap, CommentedSeq
+
+    want = CommentedMap(entry)
+    if isinstance(want.get("args"), list):
+        args = CommentedSeq(want["args"])
+        args.fa.set_flow_style()
+        want["args"] = args
+    return want
+
+
+def hermes_text(old: str, entry: dict | None) -> str:
+    """`config.yaml` text with `mcp_servers.keepfold` set to `entry` (None: dropped), every other
+    key, server and comment kept. Unchanged text comes back byte for byte (the caller compares).
+    ValueError when the file is not a YAML map."""
+    from io import StringIO
+
+    from ruamel.yaml.comments import CommentedMap
+
+    yaml = _yaml()  # one instance for load and dump, so quoting and comments round-trip
+    data = _load_yaml_map(yaml, old)
     servers = data.get("mcp_servers")
     if servers is None:
         servers = CommentedMap()
@@ -237,20 +276,15 @@ def hermes_text(old: str, entry: dict | None) -> str:
             return old
         del servers[NAME]
     else:
-        want = CommentedMap(entry)
-        if isinstance(want.get("args"), list):
-            args = CommentedSeq(want["args"])
-            args.fa.set_flow_style()
-            want["args"] = args
         if dict(servers.get(NAME) or {}) == entry:
             return old
-        servers[NAME] = want
+        servers[NAME] = _flow_args_entry(entry)
     if servers:
         data["mcp_servers"] = servers
     elif "mcp_servers" in data:
         del data["mcp_servers"]
     out = StringIO()
-    y.dump(data, out)
+    yaml.dump(data, out)
     return out.getvalue() if data else ""  # an empty map would dump as "{}"
 
 

@@ -106,7 +106,7 @@ class ClaudeCode:
         return Path.home() / ".claude" / "settings.json"
 
     def hook_groups(self, base: dict) -> dict:
-        """C3: a joined team's prompt hooks, written into settings.json only without the plugin
+        """A joined team's prompt hooks, written into settings.json only without the plugin
         (with it, the plugin's own `keepfold prime-hook` runs the team's hook)."""
 
         def hook(s: int) -> dict:
@@ -131,35 +131,37 @@ class ClaudeCode:
         return [_row(self.hook_path(), change, "the Keepfold hooks")] if new is not None else []
 
     def plan(self, add: bool, base: dict | None = None) -> list[dict]:
+        if not add:
+            return self._plan_remove()
+        if hasattr(base, "hook"):  # a joined team: the entry and hooks, never the plugin
+            return self._plan_team(base)
+        return self._plan_add(base)
+
+    def _plan_team(self, base: dict) -> list[dict]:
+        if self._plugin_on():  # its `keepfold mcp` and `prime-hook` hand over to the team
+            return []
+        return self.json.plan(True, base) + self._team_hooks(self.hook_groups(base), True)
+
+    def _plan_add(self, base: dict | None) -> list[dict]:
         settings = Path.home() / ".claude" / "settings.json"
-        if add and hasattr(base, "hook"):  # a joined team: the entry and hooks, never the plugin
-            if self._plugin_on():  # its `keepfold mcp` and `prime-hook` hand over to the team
-                return []
-            return self.json.plan(True, base) + self._team_hooks(self.hook_groups(base), True)
-        if add:
-            if self._plugin_on():
-                return []
-            if self._plugin_route():
-                if self._no_git():
-                    return [_row(settings, "error", self.NO_GIT)]
-                return [
-                    _row(
-                        settings,
-                        "add",
-                        "runs: " + "; ".join("claude " + " ".join(c) for c in self.commands()),
-                    )
-                ]
+        if self._plugin_on():
+            return []
+        if not self._plugin_route():
             return self.json.plan(True, base)
-        out = (
-            [_row(settings, "remove", f"runs: claude plugin uninstall {self.PLUGIN}")]
-            if self._plugin_on() and files._which("claude")
-            else []
-        )
-        return (
-            out
-            + self.json.plan(False)
-            + (self._team_hooks(None, True) if self._has_team_hooks() else [])
-        )
+        if self._no_git():
+            return [_row(settings, "error", self.NO_GIT)]
+        runs = "; ".join("claude " + " ".join(c) for c in self.commands())
+        return [_row(settings, "add", "runs: " + runs)]
+
+    def _plan_remove(self) -> list[dict]:
+        settings = Path.home() / ".claude" / "settings.json"
+        out = []
+        if self._plugin_on() and files._which("claude"):
+            out.append(_row(settings, "remove", f"runs: claude plugin uninstall {self.PLUGIN}"))
+        out += self.json.plan(False)
+        if self._has_team_hooks():
+            out += self._team_hooks(None, True)
+        return out
 
     def _claude(self, args: list[str]) -> dict:
         ok, out = files._run([str(files._which("claude")), *args])

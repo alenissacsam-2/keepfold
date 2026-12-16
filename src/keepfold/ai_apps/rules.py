@@ -5,12 +5,11 @@ Both are mixins that extend a target's `plan`, `apply` and `remove`."""
 from __future__ import annotations
 
 import copy
-import json
 import re
 import sys
 from pathlib import Path
 
-from .files import NAME, START, _read, _row, backup, block_text, load_json, write
+from .files import NAME, START, _read, _row, backup, block_text, json_text, load_json, write
 
 __all__ = (
     "_vault_of",
@@ -38,7 +37,7 @@ def rule_block(base: dict | None, client: str = "") -> str:
     """packs.rule_block for the vault `base` points at, within the owner's profile for the MCP
     `client` name (keepfold.profiles, as over MCP); the prime line alone without a vault. Raises
     when the vault cannot be read (busy, a bad profiles.json): a block without the core would
-    strip it from every rules file (D1 §2.4)."""
+    strip it from every rules file."""
     from keepfold import packs, profiles
     from keepfold.vault import Vault
 
@@ -108,14 +107,14 @@ def _hook_re(name: str) -> re.Pattern:
     )
 
 
-# R7: Keepfold's hooks in an app's config: any hook whose command runs `keepfold prime-hook` or
+# Keepfold's hooks in an app's config: any hook whose command runs `keepfold prime-hook` or
 # `keepfold taint` with `--client <app>` (hook_command writes it so). The new name only: the old
 # one is migrate_old_entries' (OLD_HOOK).
 _OURS = _hook_re(NAME)
 
 
 class Override(dict):
-    """A different entry for the apps (C3, a joined team): `command` and `args` as `server_entry`
+    """A different entry for the apps (a joined team): `command` and `args` as `server_entry`
     makes them (a plain dict in every file it is written to), and `hook`, the subcommand the
     apps' prompt hooks run instead of `prime-hook` (`business hook`)."""
 
@@ -152,6 +151,29 @@ def _ours(group, pats=(_OURS,)) -> bool:
     )
 
 
+def _drop_our_groups(hooks: dict, pats) -> bool:
+    """Take Keepfold's groups out of every event list in `hooks` (an event left empty goes);
+    whether there were any."""
+    had = False
+    for event, groups in list(hooks.items()):
+        if isinstance(groups, list) and any(_ours(g, pats) for g in groups):
+            had = True
+            if keep := [g for g in groups if not _ours(g, pats)]:
+                hooks[event] = keep
+            else:
+                del hooks[event]
+    return had
+
+
+def _add_groups(hooks: dict, groups: dict, path: Path) -> None:
+    """Append Keepfold's `groups` ({event: [group]}) to the event lists of `hooks`."""
+    for event, added in groups.items():
+        current = hooks.setdefault(event, [])
+        if not isinstance(current, list):
+            raise ValueError(f'{path}: "hooks.{event}" is not a list; Keepfold left it untouched.')
+        current.extend(added)
+
+
 def hook_change(path: Path, groups: dict | None, pats=(_OURS,)) -> tuple[str, dict | None]:
     """(change, the file's data after it, or None when it would not change) for `path` with
     Keepfold's hook groups taken out of its `hooks` and `groups` ({event: [group]}; None: none)
@@ -163,19 +185,8 @@ def hook_change(path: Path, groups: dict | None, pats=(_OURS,)) -> tuple[str, di
     hooks = new.get("hooks", {})
     if not isinstance(hooks, dict):
         raise ValueError(f'{path}: "hooks" is not an object; Keepfold left it untouched.')
-    had = False
-    for ev, lst in list(hooks.items()):
-        if isinstance(lst, list) and any(_ours(g, pats) for g in lst):
-            had = True
-            if keep := [g for g in lst if not _ours(g, pats)]:
-                hooks[ev] = keep
-            else:
-                del hooks[ev]
-    for ev, gs in (groups or {}).items():
-        lst = hooks.setdefault(ev, [])
-        if not isinstance(lst, list):
-            raise ValueError(f'{path}: "hooks.{ev}" is not a list; Keepfold left it untouched.')
-        lst.extend(gs)
+    had = _drop_our_groups(hooks, pats)
+    _add_groups(hooks, groups or {}, path)
     if hooks:
         new["hooks"] = hooks
     elif had:  # emptied by taking Keepfold's out (an empty `hooks` the owner wrote stays)
@@ -186,7 +197,7 @@ def hook_change(path: Path, groups: dict | None, pats=(_OURS,)) -> tuple[str, di
 
 
 class Hooks:
-    """R7: a target whose app runs `keepfold prime-hook --client <app>` on each prompt (and
+    """A target whose app runs `keepfold prime-hook --client <app>` on each prompt (and
     `keepfold taint` after a tool) from a JSON hooks config: Apply adds or refreshes Keepfold's
     hook groups, Remove takes out only those (a file left `{}` goes, after its backup)."""
 
@@ -213,7 +224,7 @@ class Hooks:
         if new is None:
             return []
         if new:
-            write(p, json.dumps(new, indent=2, ensure_ascii=False) + "\n")
+            write(p, json_text(new))
         else:  # only Keepfold's hooks were in it
             backup(p)
             p.unlink()

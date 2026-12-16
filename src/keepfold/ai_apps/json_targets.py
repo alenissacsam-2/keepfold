@@ -195,7 +195,7 @@ class ClaudeDesktop(JsonTarget):
 
 class Gemini(Hooks, JsonTarget):
     """Gemini CLI: `~/.gemini/settings.json` plus a short block in `~/.gemini/GEMINI.md`
-    between markers, so it can be taken out again. R7: settings.json also gets Keepfold's hooks
+    between markers, so it can be taken out again. settings.json also gets Keepfold's hooks
     (github.com/google-gemini/gemini-cli docs/hooks/reference.md): BeforeAgent primes the
     prompt (`hookSpecificOutput.additionalContext`), SessionStart serves the prime again after
     a resume or /clear, AfterTool marks outside text (timeouts in milliseconds)."""

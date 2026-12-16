@@ -1,4 +1,4 @@
-"""The AI apps Keepfold can add itself to (docs/design/keepfold-app.md section 2.2).
+"""The AI apps Keepfold can add itself to (the Connect page of the app, and `keepfold setup`).
 
 Each connector has `detect()` (the app is on this computer), `connected()` (its config holds a
 `keepfold` entry), `plan(add, entry)` (the files that would change), `apply(entry)` and `remove()`.
@@ -7,7 +7,7 @@ only the `keepfold` entry, and leaves a file it cannot parse untouched with a cl
 `entry` is `clients.server_entry(...)`: {"command": ..., "args": ["mcp", "--vault", ...]}.
 Cursor, VS Code (Copilot) and Codex also get a marked Keepfold block (the pinned core and the
 keepfold_prime line) in a rules file (`Rules`); `refresh_rules` keeps it current. Gemini CLI and
-Codex CLI also get Keepfold's prompt and after-tool hooks (`Hooks`, R7).
+Codex CLI also get Keepfold's prompt and after-tool hooks (`Hooks`).
 
 The code lives in the submodules; this package re-exports every name the old single module had,
 so `ai_apps.X` keeps working for callers and for tests that patch it (see `keepfold.pkgforward`).

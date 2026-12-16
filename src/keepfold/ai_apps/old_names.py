@@ -4,7 +4,6 @@ them to what a fresh connect writes now, and `keepfold doctor` lists what is lef
 
 from __future__ import annotations
 
-import json
 import re
 import tomllib
 from pathlib import Path
@@ -12,7 +11,7 @@ from pathlib import Path
 from . import other_apps, rules
 from .claude_code import ClaudeCode
 from .codex_hermes import CodexToml, codex_text
-from .files import END, NAME, START, _read, _servers, backup, load_json, write
+from .files import END, NAME, START, _read, _servers, backup, json_text, load_json, write
 from .json_targets import Gemini, JsonTarget
 from .other_apps import PRIVATE
 from .registry import VSCODE_HEAD, targets
@@ -47,12 +46,11 @@ __all__ = (
 )
 
 
-# ---- 0.6.1 migration ----------------------------------------------------------------------
+# ---- the Cortex names (0.6.1 and older) ------------------------------------------------
 # What Keepfold wrote into other apps while it was called Cortex (0.6.1 and older). This block
 # is the only place the old names are recognised: migrate_old_entries rewrites them to what a
-# fresh connect writes now, and `keepfold doctor` lists what is left (docs/design/v11/
-# RENAME-PLAN.md, "AI apps"). Everything else (_OURS, keepfold.taint.EXCLUDED, the hook
-# matchers) accepts only the new names.
+# fresh connect writes now, and `keepfold doctor` lists what is left. Everything else (_OURS,
+# keepfold.taint.EXCLUDED, the hook matchers) accepts only the new names.
 OLD_KEY = "cortex"  # the MCP server key, and the name of the executable it ran
 OLD_START = "<!-- cortex:start"  # " (added by the Cortex app; it removes this block) -->"
 OLD_END = "<!-- cortex:end -->"
@@ -191,7 +189,7 @@ def _mig_json(t, path: Path, key: str, dry_run: bool) -> list[dict]:
             t,
             path,
             "moved",
-            write(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n"),
+            write(path, json_text(data)),
             note,
         )
     ]
@@ -315,7 +313,7 @@ def _mig_hooks(t, base, dry_run: bool) -> list[dict]:
                     t,
                     p,
                     "moved",
-                    write(p, json.dumps(new, indent=2, ensure_ascii=False) + "\n"),
+                    write(p, json_text(new)),
                     note,
                 )
             )

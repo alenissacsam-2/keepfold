@@ -58,7 +58,7 @@ def refresh_rules(base: dict | None) -> list[dict]:
     return out
 
 
-# Plan v9 item 8: the rules files that carry the Keepfold block. Cursor documents no global
+# The rules files that carry the Keepfold block. Cursor documents no global
 # rules file (its User Rules live in its settings database; `.cursor/rules` is per project),
 # so Keepfold keeps an always-applied rule at ~/.cursor/rules/keepfold.mdc: Cursor applies it in
 # the home folder as a project; for every project the owner pastes packs.USE_TEXT into its
@@ -141,4 +141,5 @@ def targets() -> list:
 
 
 def by_id() -> dict:
+    """The supported apps by their `id` ("cursor", "codex", ...)."""
     return {t.id: t for t in targets()}

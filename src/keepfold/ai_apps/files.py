@@ -26,6 +26,7 @@ __all__ = (
     "write",
     "_read",
     "load_json",
+    "json_text",
     "_servers",
     "edit_json",
     "_has",
@@ -136,6 +137,11 @@ def load_json(path: Path) -> dict:
     return data
 
 
+def json_text(data: dict) -> str:
+    """`data` as a JSON config file's text: two-space indent, non-ASCII kept, a final newline."""
+    return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+
+
 def _servers(data: dict, key: str, path: Path) -> dict:
     servers = data.get(key, {})
     if not isinstance(servers, dict):
@@ -162,7 +168,7 @@ def edit_json(path: Path, key: str, entry: dict | None, dry_run: bool = False) -
             servers[NAME] = entry
     if not dry_run:
         data[key] = servers
-        write(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+        write(path, json_text(data))
     return change
 
 
