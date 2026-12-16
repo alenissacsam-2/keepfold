@@ -105,24 +105,27 @@ def pick_list(vault: Vault, q: str, sources: dict, today: date | None = None) ->
             if fts_query(words)
             else (idx._ids[p] for p in sorted(idx._ids, key=lambda p: idx._stats[p], reverse=True))
         )
-        out = []
-        for i in ids:
-            if i in idx._notes and _may_read(idx, i, paths, sources):
-                n = idx._notes[i]
-                day = ask._note_day(vault, i, n, paths[i]) if qq.understood else ""
-                if not (qq.keeps(day) and qq.mentions(f"{n['title']}\n{n['body']}")):
-                    continue
-                out.append(
-                    {
-                        "id": i,
-                        "title": chat_study._title(n["title"]) or i,
-                        "kind": n["kind"],
-                        "day": day,
-                    }
-                )
-                if len(out) == PICK and not qq.sort:
-                    break
+        out = _pickable(vault, idx, ids, sources=sources, paths=paths, qq=qq)
     return [{k: v for k, v in p.items() if k != "day"} for p in qq.order(out)[:PICK]]
+
+
+def _pickable(vault: Vault, idx, ids, *, sources: dict, paths: dict, qq) -> list[dict]:
+    """The candidates `ids` Chat may read that `qq`'s date range and service keep, as
+    {id, title, kind, day}; stops at PICK unless `qq` sorts them."""
+    out = []
+    for i in ids:
+        if i not in idx._notes or not _may_read(idx, i, paths, sources):
+            continue
+        n = idx._notes[i]
+        day = ask._note_day(vault, i, n, paths[i]) if qq.understood else ""
+        if not (qq.keeps(day) and qq.mentions(f"{n['title']}\n{n['body']}")):
+            continue
+        out.append(
+            {"id": i, "title": chat_study._title(n["title"]) or i, "kind": n["kind"], "day": day}
+        )
+        if len(out) == PICK and not qq.sort:
+            break
+    return out
 
 
 def picked_pages(vault: Vault, ids, sources: dict) -> list[dict]:
@@ -184,8 +187,39 @@ def passage(vault: Vault, path, at, size, sources: dict, unlocked: bool = False)
     from `at` of the page's body, links and images stripped. Under Chat's switches of now, as an
     answer reads (`ask._switch`): a page whose switch is off, a private one with `private` off,
     raises PermissionError, never shows. A path outside the vault or not a page: ValueError."""
-    from keepfold.browse import vectors
+    _check_path(path)
+    try:
+        at, size = max(0, int(at)), int(size)
+    except TypeError, ValueError:
+        raise ValueError("at and len must be whole numbers.") from None
+    size = min(size, ask.PASSAGE) if size > 0 else ask.PASSAGE
+    n, private = _read_page(vault, path)
+    kind = "browse" if path.startswith("browse/") else "chat" if semantic.is_chat(n) else "note"
+    if not sources.get(ask._switch({"path": path, "kind": kind, "private": private})):
+        raise PermissionError("That page is under a source switch that is off in Chat now.")
+    if (private or path.startswith(PRIVATE_BROWSE_DIR + "/")) and not unlocked:
+        # the Hello lock (`unlocked`) gates a private page's text; the model read it anyway
+        return {
+            "path": path,
+            "title": "",
+            "kind": kind,
+            "heading": "",
+            "text": LOCKED_PASSAGE,
+            "locked": True,
+        }
+    body = n["body"]
+    heads = [m for m in _HEADING.finditer(body) if m.start() <= at]
+    return {
+        "path": path,
+        "title": chat_study._title(n["title"]),
+        "kind": kind,
+        "heading": chat_study._title(heads[-1][1]) if heads else "",
+        "text": _clean(body[at : at + size]),
+    }
 
+
+def _check_path(path) -> None:
+    """Only a vault-relative page path (`.md`, no backslash, no `..`) passes; else ValueError."""
     if (
         not isinstance(path, str)
         or not path.endswith(".md")
@@ -194,11 +228,14 @@ def passage(vault: Vault, path, at, size, sources: dict, unlocked: bool = False)
         or ".." in path.split("/")
     ):
         raise ValueError("Not a page of this vault.")
-    try:
-        at, size = max(0, int(at)), int(size)
-    except TypeError, ValueError:
-        raise ValueError("at and len must be whole numbers.") from None
-    size = min(size, ask.PASSAGE) if size > 0 else ask.PASSAGE
+
+
+def _read_page(vault: Vault, path: str) -> tuple[dict, bool]:
+    """(the page's note, whether it is private) for a checked `path`: from the shared index, else
+    read from the file (a private page, a browse page the private search reads). ValueError
+    when the page is outside the vault or gone."""
+    from keepfold.browse import vectors
+
     try:
         full = vault._contained(path)
     except VaultError as e:
@@ -218,28 +255,7 @@ def passage(vault: Vault, path, at, size, sources: dict, unlocked: bool = False)
         n = {"title": title or full.stem, "body": body, "kind": "browse"}
     if n is None:
         raise ValueError("That page is gone.")
-    kind = "browse" if path.startswith("browse/") else "chat" if semantic.is_chat(n) else "note"
-    if not sources.get(ask._switch({"path": path, "kind": kind, "private": private})):
-        raise PermissionError("That page is under a source switch that is off in Chat now.")
-    if (private or path.startswith(PRIVATE_BROWSE_DIR + "/")) and not unlocked:
-        # D-16: the Hello lock (`unlocked`) gates a private page's text; the model read it anyway
-        return {
-            "path": path,
-            "title": "",
-            "kind": kind,
-            "heading": "",
-            "text": LOCKED_PASSAGE,
-            "locked": True,
-        }
-    body = n["body"]
-    heads = [m for m in _HEADING.finditer(body) if m.start() <= at]
-    return {
-        "path": path,
-        "title": chat_study._title(n["title"]),
-        "kind": kind,
-        "heading": chat_study._title(heads[-1][1]) if heads else "",
-        "text": _clean(body[at : at + size]),
-    }
+    return n, private
 
 
 def _inert(text: str) -> str:
