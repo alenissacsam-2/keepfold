@@ -145,3 +145,18 @@ d827e99a337fc72e79a308e9769781a3be98606b
 783b0843ceba539c727879a2dcb88a5aef0bc098
 # refactor: prime and tools/prime functions inside the style limits
 85fd56a2cd39fe8c30d396fde63421202b5fb21e
+
+# refactor: levels.py becomes a package (move)
+9a145a824a8117d4d53f44d2ec0d1a591028dc3d
+# refactor: levels functions inside the style limits
+a693a069c7a878eec3d85edd594b3e438dc38754
+# refactor: topics.py becomes a package (move)
+2d8cc3536ba2cc70d8f561b970b34d7bc65c4926
+# refactor: topics functions inside the style limits
+c59c0aef1aeb7c36dc6ac3f0b3a2862841c7e03e
+# refactor: fact_harvest.py becomes a package (move)
+9ebb9cf4cb90018e4f8f543a44d942201ba904dd
+# refactor: fact_harvest functions inside the style limits
+dc96506cc7a3eaeb3940d356ef65533738aac639
+# refactor: levels, topics and fact_harvest docstrings, names and merged copies
+5d4979cc4933bdb5eb9a77539e585c4c39f8d29c
