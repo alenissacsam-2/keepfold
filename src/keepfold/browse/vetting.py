@@ -1,4 +1,11 @@
-"""The local model's verdicts on titles and searches"""
+"""The local model's verdicts on titles and searches, applied before any page is written.
+
+`vet` sends the records no word list could classify to the local model (`local_only`: the
+loopback model, never a cloud runner) and applies its labels: a sensitive label makes the record
+that category, "ordinary" clears it, and no verdict keeps a title local. Verdicts are saved by
+text hash in the store, never the text. `keepfold.browse.build` runs this as phase 3 of an
+import and re-exports these names.
+"""
 
 from __future__ import annotations
 
@@ -13,8 +20,6 @@ from keepfold.vault import Vault
 
 if TYPE_CHECKING:
     from keepfold.browse.daypages import Item
-
-# ---- the local model's verdict (C1) -------------------------------------------------------
 
 VET_LABELS = (*lists.CATEGORIES, "ordinary")
 
@@ -48,7 +53,7 @@ def vet(
     keep_local: bool | None = None,
     step=None,
 ) -> tuple[list[Item], Counter]:
-    """C1, before any page is written: an uncategorised record's title or search term goes
+    """Before any page is written: an uncategorised record's title or search term goes
     to the local model (`local_only(runner)`; only when `ask`), newest first, in batches
     (`titles.check`), and each batch's labels are saved by text hash in the store (`con`; a
     stop keeps them). A sensitive label makes it that category (skip drops it, a hidden one

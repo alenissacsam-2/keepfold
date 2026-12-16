@@ -1,4 +1,11 @@
-"""Placing browsing under the owner's topic hubs"""
+"""Placing visits under the owner's topic hubs: which section of a day page each belongs to.
+
+`hubs` reads the owner's topic hubs from the vault; `place` gives each (URL, private) pair a
+section: ("hub", id) when it is close enough to a hub, else ("other", label) from a cluster of
+the far pages, else ("site", host) with no embedder. `public` says whether a visit may show on
+a public page: only when it is not private and sits under a hub. `keepfold.browse.build` runs
+this inside phase 4 of an import and re-exports these names.
+"""
 
 from __future__ import annotations
 
@@ -19,10 +26,8 @@ if TYPE_CHECKING:
 HUB_FLOOR = topics.TOUCH_FLOOR
 JOIN = 0.75  # far pages join a cluster at this cosine to its centroid
 
-EMBED_BATCH = 256
+EMBED_BATCH = 256  # texts embedded per call
 PROGRESS_S = 5.0  # a phase longer than this says how far it got (counts only)
-
-# ---- topics -------------------------------------------------------------------------------
 
 
 def hubs(vault: Vault, embed, save: bool = True) -> tuple[list[str], np.ndarray, dict[str, str]]:
@@ -48,10 +53,12 @@ def hubs(vault: Vault, embed, save: bool = True) -> tuple[list[str], np.ndarray,
 
 
 def _text(it: Item) -> str:
+    """The text a visit is placed by: its search term, title or host, and a start of its excerpt."""
     return " ".join(f"{it.k.search or it.k.title or it.k.host} {it.excerpt[:500]}".split())
 
 
 def _embed_all(embed, texts: list[str], say=None) -> np.ndarray:
+    """`texts` embedded in batches, saying how far it got (`say`, counts only)."""
     from keepfold import semantic
 
     return semantic.embed_all(
@@ -130,6 +137,6 @@ def place(
 
 
 def public(i: Item, where: dict) -> bool:
-    """Public is the exception (privacy review H1): no sensitive category, maybe or private
-    domain, and placed under an existing topic hub. Everything else goes to the private page."""
+    """Public is the exception: no sensitive category, maybe or private domain, and placed
+    under an existing topic hub. Everything else goes to the private page."""
     return not i.k.private and (where.get((i.k.url, False)) or ("",))[0] == "hub"

@@ -1,4 +1,11 @@
-"""The extension's inbox files and their archive"""
+"""The capture extension's inbox files and the archive of the ones an import consumed.
+
+The extension (removed in 0.3.2) wrote `.keepfold/browse/inbox-*.jsonl` through a receiver. No
+new files arrive, but the files and the archive it left still import, so its visits, time on
+screen and excerpts stay in the store, the day pages, Chat and search. A file an import read
+whole moves to `.keepfold/browse/inbox-archive/`, its records filtered again with the settings
+of that day; `keepfold.browse.build` re-exports these names.
+"""
 
 from __future__ import annotations
 
@@ -12,6 +19,7 @@ from keepfold.vault import Vault
 
 
 def _inbox_time(v) -> datetime | None:
+    """An inbox record's start (epoch milliseconds or ISO text) as a UTC-aware time, or None."""
     try:
         if isinstance(v, (int, float)) and not isinstance(v, bool):
             return datetime.fromtimestamp(v / 1000, UTC)
@@ -23,7 +31,7 @@ def _inbox_time(v) -> datetime | None:
     return None
 
 
-ARCHIVE = ".keepfold/browse/inbox-archive"  # consumed inbox files, filtered (review C5)
+ARCHIVE = ".keepfold/browse/inbox-archive"  # consumed inbox files, filtered again
 # kept at least this long (Chrome keeps about this long): a browser not read this run (unticked,
 # not chosen, not imported yet) or Takeout may bring back an older day, whose rebuild needs it
 ARCHIVE_DAYS = 90
@@ -92,46 +100,60 @@ def inbox_visits(records: list) -> list[sources.Visit]:
     return out
 
 
+def _unchanged_lines(path, stat: list[int]) -> list[str] | None:
+    """The lines of inbox file `path` if it is unchanged since `stat` ([size, mtime]) was taken,
+    else None (also when it cannot be read)."""
+    try:
+        same = [path.stat().st_size, path.stat().st_mtime_ns] == stat
+        lines = path.read_bytes().decode("utf-8", "replace").splitlines()
+    except OSError:
+        return None
+    return lines if same else None
+
+
+def _kept_lines(lines: list[str], settings: Settings) -> list[str]:
+    """The records of an inbox file's `lines` that still pass the filter, as JSON lines: a
+    private one keeps no excerpt, a malformed or dropped one goes."""
+    keep = []
+    for line in lines:
+        try:
+            record = json.loads(line)
+            kept = privacy.filter_record(
+                str(record["url"]),
+                str(record.get("title") or ""),
+                settings=settings,
+                channel=str(record.get("channel") or ""),
+            )
+        except ValueError, TypeError, KeyError:
+            continue
+        if kept is None:
+            continue
+        if kept.private and record.get("excerpt"):
+            record["excerpt"] = ""
+        keep.append(json.dumps(record, ensure_ascii=False))
+    return keep
+
+
 def _archive_consumed(
     vault: Vault, stats: dict[str, list[int]], settings: Settings
 ) -> dict[str, list[int]]:
     """Move each inbox file this run read whole and that is unchanged since, whatever its
-    date (C16), into ARCHIVE (C5), so a later rebuild of its day still has the visits only
-    the extension saw. Its records are filtered again on the way (the settings of now): a
-    dropped one goes, a private one keeps no excerpt. The stats of the files that stay."""
+    date, into ARCHIVE, so a later rebuild of its day still has the visits only the extension
+    saw. Its records are filtered again on the way (the settings of now): a dropped one goes,
+    a private one keeps no excerpt. The stats of the files that stay."""
     left = dict(stats)
     with vault.lock():  # the receiver appended under the same lock (before 0.3.2)
-        for name, st in stats.items():
-            p = vault.root / ".keepfold" / "browse" / name
-            try:
-                same = [p.stat().st_size, p.stat().st_mtime_ns] == st
-                lines = p.read_bytes().decode("utf-8", "replace").splitlines()
-            except OSError:
+        for name, stat in stats.items():
+            path = vault.root / ".keepfold" / "browse" / name
+            lines = _unchanged_lines(path, stat)
+            if lines is None:
                 continue
-            if not same:
-                continue
-            keep = []
-            for line in lines:
-                try:
-                    r = json.loads(line)
-                    k = privacy.filter_record(
-                        str(r["url"]),
-                        str(r.get("title") or ""),
-                        settings=settings,
-                        channel=str(r.get("channel") or ""),
-                    )
-                except ValueError, TypeError, KeyError:
-                    continue
-                if k is None:
-                    continue
-                if k.private and r.get("excerpt"):
-                    r["excerpt"] = ""
-                keep.append(json.dumps(r, ensure_ascii=False))
+            keep = _kept_lines(lines, settings)
             if keep:
-                a = vault.root / ARCHIVE / name
-                old = a.read_bytes().decode("utf-8", "replace") if a.is_file() else ""
-                vault.write_text(a, old + "".join(f"{ln}\n" for ln in keep))
-            vault.remove(p)
+                archived = vault.root / ARCHIVE / name
+                old = archived.read_bytes().decode("utf-8", "replace") if archived.is_file() else ""
+                vault.write_text(archived, old + "".join(f"{ln}\n" for ln in keep))
+            vault.remove(path)
             del left[name]
     return left
 
