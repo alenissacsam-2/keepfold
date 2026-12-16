@@ -1,0 +1,171 @@
+"""The chat side of a forget: the transcripts Keepfold keeps, chat_import's state store
+(`.keepfold/chat-import.sqlite`) and the night ledger (`.keepfold/night.sqlite`). A forgotten
+chat is marked in the state store so a re-import skips it. Each store is changed under the
+chat-import lock."""
+
+from __future__ import annotations
+
+import json
+import re
+import sqlite3
+from contextlib import closing
+from pathlib import Path
+
+from keepfold.vault import ID_RE, Vault
+
+from . import scrub
+
+__all__ = (
+    "STATE",
+    "NIGHT",
+    "_ledger_pages",
+    "_transcripts",
+    "_chat_lock",
+    "_sweep_transcripts",
+    "_drop_chats",
+    "_drop_night",
+    "_db",
+    "_drop_state",
+    "_scrub_state",
+)
+
+
+STATE = ".keepfold/chat-import.sqlite"  # chat_import.STATE (not imported: it loads a lot)
+NIGHT = ".keepfold/night.sqlite"  # night.ledger.PATH
+
+
+def _ledger_pages(vault: Vault) -> list[Path]:
+    """The chat pages the chat_saved ledger names (archive/chats/ or resources/)."""
+    from keepfold.events import EventLog
+
+    out = []
+    for e in EventLog(vault).iter_events():
+        p = e.get("payload")
+        if e.get("kind") == "log" and isinstance(p, dict) and p.get("kind") == "chat_saved":
+            for pid in p.get("pages") or []:
+                if isinstance(pid, str) and ID_RE.fullmatch(pid):
+                    out += [
+                        f
+                        for d in vault.dirs("resource")
+                        if (f := vault.root / d / f"{pid}.md").is_file()
+                    ]
+    return out
+
+
+def _transcripts() -> list[tuple[str, Path]]:
+    """(chat_import's state key, path) of every transcript Keepfold keeps: the imported exports
+    and the live logs under chats.export_root(); Claude Code's own are not Keepfold's."""
+    from keepfold import chats
+
+    out = []
+    for d, source in [*chats.EXPORT_DIRS.values(), (chats.LIVE, chats.LIVE)]:
+        out += [
+            (f"{source}:{d}/{p.stem}", p) for p in sorted((chats.export_root() / d).glob("*.jsonl"))
+        ]
+    return out
+
+
+def _chat_lock(vault: Vault):
+    return vault.job_lock(
+        ".keepfold/chat-import.lock",
+        10,
+        "A chat import is running; try the forget again in a minute.",
+    )
+
+
+def _sweep_transcripts(vault: Vault, pat: re.Pattern, needles) -> list[str]:
+    """Each copy of a text in the transcripts Keepfold keeps, replaced; their state keys."""
+    swept = []
+    with _chat_lock(vault):
+        for key, p in _transcripts():
+            got = scrub._lines(
+                p,
+                lambda o: (
+                    scrub._scrub(o, pat) if not isinstance(o, str) else pat.sub(scrub.MARK, o)
+                ),
+                needles,
+            )
+            if got and got[1]:
+                # shortcut: a live log appended to during this rewrite loses that turn; a forget
+                # is rare and the next turn logs again
+                scrub._write(vault, p, got[0])
+                swept.append(key)
+    return swept
+
+
+def _drop_chats(vault: Vault, chats_: list[dict]) -> int:
+    """A forgotten chat page's chats: the transcript Keepfold keeps deleted, and its state record
+    replaced by a mark (no text) that makes chat_import skip that chat for good, so neither a
+    later turn nor importing the export again brings it back. How many transcripts went."""
+    from keepfold import chats
+
+    n = 0
+    with _chat_lock(vault):
+        for c in chats_:
+            cid = str(c.get("chat_id") or "")
+            if c.get("source") != "claude-code" and re.fullmatch(r"[\w.-]+/[\w.-]+", cid):
+                p = chats.export_root() / f"{cid}.jsonl"
+                if p.is_file():
+                    p.unlink()
+                    n += 1
+    _drop_state(vault, [f"{c.get('source')}:{c.get('chat_id')}" for c in chats_], mark=True)
+    return n
+
+
+def _drop_night(vault: Vault, items: list[str]) -> int:
+    """The night ledger's rows of a forgotten page and its chats (any pass); none when the
+    ledger was never made. Rows deleted; not on the receipt (ids and hashes, never text)."""
+    from keepfold.night import ledger, nli
+
+    nli.forget(vault, items)  # R61 Q3: its app-only store of flags with a private page
+    if not (vault.root / NIGHT).is_file():
+        return 0
+    with closing(ledger.Ledger(vault)) as led:
+        return led.forget(items)
+
+
+def _db(path: Path) -> sqlite3.Connection:
+    con = sqlite3.connect(path, timeout=10, isolation_level=None)
+    con.execute("PRAGMA secure_delete=ON")
+    return con
+
+
+def _drop_state(vault: Vault, keys: list[str], mark: bool) -> int:
+    """chat_import's records of `keys`: deleted (the swept transcript is read again from the
+    start), or with `mark` replaced by {"adopted": "forgotten"}. Rows changed."""
+    p = vault.root / STATE
+    if not keys or not p.is_file():
+        return 0
+    n = 0
+    with _chat_lock(vault), closing(_db(p)) as con:
+        for k in keys:
+            if mark:  # the sig stays: unchanged it is not read; changed, `adopted` skips it
+                n += con.execute(
+                    "UPDATE files SET data = ? WHERE key = ?",
+                    (json.dumps({"adopted": "forgotten"}), k),
+                ).rowcount
+                n += con.execute(
+                    "INSERT OR IGNORE INTO files VALUES (?, 0, 0, ?)",
+                    (k, json.dumps({"adopted": "forgotten"})),
+                ).rowcount
+            else:
+                n += con.execute("DELETE FROM files WHERE key = ?", (k,)).rowcount
+    return n
+
+
+def _scrub_state(vault: Vault, pat: re.Pattern) -> int:
+    """Copies left in chat_import's records (a Claude Code chat's summary): replaced."""
+    p = vault.root / STATE
+    if not p.is_file():
+        return 0
+    n = 0
+    with _chat_lock(vault), closing(_db(p)) as con:
+        for key, data in con.execute("SELECT key, data FROM files").fetchall():
+            try:
+                rec = json.loads(data)
+            except TypeError, ValueError:
+                continue
+            if (new := scrub._scrub(rec, pat)) != rec:
+                con.execute("UPDATE files SET data = ? WHERE key = ?", (json.dumps(new), key))
+                n += 1
+    return n

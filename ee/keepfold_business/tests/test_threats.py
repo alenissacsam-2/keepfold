@@ -220,6 +220,12 @@ MODULES_ON_THE_REQUEST_PATH = (
     "keepfold.catalog",
     "keepfold.backup",
     "keepfold.forget",
+    # the package's submodules, so a home-folder call added to any of them is scanned too
+    *(
+        f"keepfold.forget.{p.stem}"
+        for p in (home_scan.PACKAGES["keepfold"] / "forget").glob("*.py")
+        if p.stem != "__init__"
+    ),
     "keepfold.session",
     "keepfold.secret_rules",
     "keepfold.prime",
@@ -250,9 +256,9 @@ CORE_HOME_CALLERS = {
     "keepfold.chats:root",
     "keepfold.chats:source_of",
     "keepfold.egress:_runs_file",
-    "keepfold.forget:_applied",
-    "keepfold.forget:_drop_chats",
-    "keepfold.forget:_transcripts",
+    "keepfold.forget.applied:_applied",
+    "keepfold.forget.chat_stores:_drop_chats",
+    "keepfold.forget.chat_stores:_transcripts",
     "keepfold.tools.engine:Engine._chat_log",
     "keepfold.tools.log:LogTools._chat_turns",
     "keepfold.tools.log:LogTools._turn_chat",
@@ -267,7 +273,8 @@ CORE_HOME_CALLERS = {
     "keepfold.taint:excluded",
     "keepfold.taint:joined_team",
 }  # C3: the CLI's prime-hook goes quiet on a joined computer
-# forget:_applied reads the per-device ledger of applied forgets (on purpose not in the vault).
+# forget.applied:_applied reads the per-device ledger of applied forgets (on purpose not in the
+# vault).
 # Callers: the CLI (forget, restore), the app's periodic pass and mcp_server.serve's start-up sweep,
 # the personal stdio entry (role owner) that a team server (build_server with hooks) never calls;
 # no tool handler reaches it.
