@@ -98,6 +98,8 @@ class FindTools:
         where: str | None = None,
         ctx: Context | None = None,
     ) -> dict[str, Any]:
+        """Search the vault by keyword, or list pages by `kind` (a state such as due or weak,
+        loops, problems, a timeline); `since`, `until`, `source` and `where` filter the pages."""
         out = self._find(query, kind, limit, since, until, source, where)
         # the X-ray keeps the ids it returned (never the query), for the broad-read flag
         xray.record(

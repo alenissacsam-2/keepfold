@@ -28,7 +28,7 @@ class PatchGates:
     """The refusals of keepfold_patch."""
 
     def _unsaid(self, line: str) -> str | None:
-        """R3-2: why a relayed yes on `line` is not the user's: this chat read outside text, or
+        """Why a relayed yes on `line` is not the user's: this chat read outside text, or
         its live log (the prime prompt, chat_turn) holds user turns and none says the line (at
         least SAID of its content words, review._bag). None: the yes stands (no log: as before)."""
         if self.session.exposed:
@@ -83,7 +83,7 @@ class PatchGates:
         return self.catalog.entries[id].kind, id
 
     def _supersedes(self, ids, kind: str, nid: str, op: str, text: str) -> list[dict]:
-        """RR-4: keepfold_patch's `supersedes` -> [{page, claim}], each id one live line of a
+        """Keepfold_patch's `supersedes` -> [{page, claim}], each id one live line of a
         non-private claim page; refused unless one line is added to a claim page."""
         if (
             not isinstance(ids, list)
@@ -120,7 +120,7 @@ class PatchGates:
     def _lesson_gate(
         self, nid: str, op: str, target: str, text: str, *, confirmed: bool, clicked: bool
     ) -> None:
-        """R82 L1: a write that confirms an agent's playbook needs a lesson shape (Cue, resolvable
+        """A write that confirms an agent's playbook needs a lesson shape (Cue, resolvable
         Evidence not resting on web text alone), checked on the body as this patch leaves it.
         Every confirm path (user_confirmed, the app's click, Review's Approve) comes through
         here. An owner's own page, and any unconfirmed write, stays free-form."""

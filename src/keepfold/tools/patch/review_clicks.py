@@ -39,8 +39,8 @@ class ReviewClicks:
         until: str | None = None,
         clicked: bool = False,
     ) -> dict[str, Any]:
-        """v5 F2: revise or retire a live claim (`target` its id), or reject a proposed line
-        (`target` its text) into `## Not me`. `until` (H2) dates the `## Past` line."""
+        """Revise or retire a live claim (`target` its id), or reject a proposed line
+        (`target` its text) into `## Not me`. `until` dates the `## Past` line."""
         if not target.strip():
             raise invalid(
                 f"{op} needs target: "
@@ -58,7 +58,7 @@ class ReviewClicks:
         change = {"tool": "patch", "id": nid, "kind": "me", "op": op, "target": target}
         if kept:
             change.update(self._stamp_since(*kept))
-        if line is not None and nid in review.GUARDED:  # R5a: the revised line Keepfold wrote
+        if line is not None and nid in review.GUARDED:  # the revised line Keepfold wrote
             change["lines"] = [review.line_hash(f"- {claims._ANY_ID.sub('', line)}")]
         if claim:
             change.update(claim=claim, **self._tier(confirmed, clicked))
@@ -105,7 +105,7 @@ class ReviewClicks:
         stays)."""
         kept = None
         if op == "retire" and self.sessions.stamp.get("card") == "conflict":
-            kept = self._kept_by_click(nid, target, day)  # R13a: before it goes
+            kept = self._kept_by_click(nid, target, day)  # before it goes
         moved: dict[str, Any] = {}
 
         def edit(t: str) -> str:
@@ -126,7 +126,7 @@ class ReviewClicks:
                 and "(until" not in line
                 and (s := review.since_for(old, {"text": line}, day, True))
             ):
-                # R13a: what it replaces; R07: the day the old one closed (`until`)
+                # what it replaces; the day the old one closed (`until`)
                 moved["line"] = f"{line} (since {until if until and s == day else s})"
             new, moved["id"] = claims.move_to_past(
                 t, nid, target, day, moved["line"], until, link=kept[0]["id"] if kept else None
@@ -137,7 +137,7 @@ class ReviewClicks:
         return moved["id"], moved["line"], kept
 
     def _kept_by_click(self, page: str, target: str, day: str) -> tuple[dict, str | None] | None:
-        """R13a: Keep first or second on a conflict card (the Review click's `card` stamp)
+        """Keep first or second on a conflict card (the Review click's `card` stamp)
         retires the other line: (the card's line that stays, the since it gets:
         review.since_for, a guessed update's right line being the newer), or None when the
         retired line is on no shown card or on several."""
@@ -162,7 +162,7 @@ class ReviewClicks:
         """Plan 5a, the app's Dismiss on a page with no `## Not me` (the contract, the
         portrait): the waiting line leaves inbox.md and a `dismiss` change (its text's hash,
         never the text) keeps it from being proposed again (`review.dismissed`). Not `waiting`
-        (plan 5b, a repeated correction, page `corrections`): only the change."""
+        (a repeated correction, page `corrections`): only the change."""
         if not self.app_clicks:
             raise invalid("Dismiss is the Keepfold app's own action.")
         if waiting:
@@ -184,7 +184,7 @@ class ReviewClicks:
         return {"changed": True, "summary": f"dismissed a proposed line for me {page}"}
 
     def _remove_outside(self, page: str, key: str) -> dict[str, Any]:
-        """R5a, the app's Remove on a line changed outside Keepfold that is no claim line (a
+        """The app's Remove on a line changed outside Keepfold that is no claim line (a
         contract line, a heading or other line on me/core or me/setup; a claim line is retired
         instead): the first line of me/<page> with card key `key` is deleted and a `remove`
         change recorded, so `keepfold undo` puts it back."""
@@ -227,7 +227,7 @@ class ReviewClicks:
         }
 
     def _decide(self, title: str, fields: dict, hash: str) -> dict[str, Any]:
-        """RR-9, the app's Approve on a decision found in a commit subject: a decision page (as
+        """The app's Approve on a decision found in a commit subject: a decision page (as
         keepfold_add writes it) and a `decide` change holding the proposal's key, so the Review
         does not offer it again (more_sources.decision_proposals)."""
         if not self.app_clicks:
@@ -266,7 +266,7 @@ class ReviewClicks:
         return {"changed": True, "summary": "kept both lines"}
 
     def _resume(self, producer: str) -> dict[str, Any]:
-        """RR-10, the app's Resume on a paused Review producer (review.ledger): a `resume`
+        """The app's Resume on a paused Review producer (review.ledger): a `resume`
         change, after which its cards are offered again and its count starts over."""
         if not self.app_clicks:
             raise invalid("Resume is the Keepfold app's own action.")

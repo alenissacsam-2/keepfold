@@ -72,40 +72,40 @@ class ContextTools:
         active projects and plans, and the preferences of `scope`, within a character budget."""
         parts: list[str] = []
         left = [CONTEXT_MAX]
-        cx = _Context(put=prime.putter(parts, left), left=left)
-        summary = self._put_profile(cx)
-        cx.mute = xray.settings(self.vault)["mute"]
-        cx.served["profile"] = ["me/profile"] if summary else []
+        call = _Context(put=prime.putter(parts, left), left=left)
+        summary = self._put_profile(call)
+        call.mute = xray.settings(self.vault)["mute"]
+        call.served["profile"] = ["me/profile"] if summary else []
         if topic:
-            self._put_topic(cx, topic)
+            self._put_topic(call, topic)
         if scope in ("all", "projects") and access.scope_kind(self._scopes(), "project"):
-            self._put_projects(cx)
+            self._put_projects(call)
         got: list = []
         self._personality_prefs(
-            scope, cx.put, served=cx.claims_served, asks=" (ask)" in summary, lines=got
+            scope, call.put, served=call.claims_served, asks=" (ask)" in summary, lines=got
         )
         context = "\n\n".join(parts)
         for (
             cid,
             line,
         ) in got:  # a claim line is served if it survived the char budget whole
-            (cx.served if _neutralise(line) + "\n" in context else cx.trimmed).setdefault(
+            (call.served if _neutralise(line) + "\n" in context else call.trimmed).setdefault(
                 "claims", []
             ).append(cid)
         xray.record(
             self.vault,
             "keepfold_context",
             self.sessions.client,
-            cx.served,
-            cx.trimmed,
+            call.served,
+            call.trimmed,
             len(context),
         )
-        return self._context_result(cx, topic, context)
+        return self._context_result(call, topic, context)
 
-    def _put_profile(self, cx: _Context) -> str:
+    def _put_profile(self, call: _Context) -> str:
         """The Profile block (or why it is missing); returns the profile summary."""
         hide = "profile" in self._withheld()
-        claims_served = cx.claims_served = self._served_claims()
+        claims_served = call.claims_served = self._served_claims()
         summary = (
             ""
             if hide
@@ -113,7 +113,7 @@ class ContextTools:
                 self.vault, local_day(self._now()), claims_served, self._held()
             )
         )
-        cx.put(
+        call.put(
             "Profile",
             summary or (WITHHELD.format(n=1) if hide else f"me/profile.md: {NOT_RECORDED}"),
             "me/profile" if summary else None,
@@ -121,42 +121,42 @@ class ContextTools:
         )
         return summary
 
-    def _put_topic(self, cx: _Context, topic: str) -> None:
+    def _put_topic(self, call: _Context, topic: str) -> None:
         """The blocks for a topic: its concepts with their state, the related pages (trimmed to
         the budget whole lines at a time, the least relevant first), what held on a date the
         topic names and the pages the user visited."""
         self._refresh_index()
-        q, embed, hits = self._topic_hits(topic, cx.mute)
-        cx.q, cx.embed, cx.hits = q, embed, hits
+        q, embed, hits = self._topic_hits(topic, call.mute)
+        call.q, call.embed, call.hits = q, embed, hits
         # Topic concepts come from the recall hits; an all-words match misses phrases
-        cx.concepts = self._topic_concepts(topic, hits, embed, cx.mute)
-        cx.served["topic"] = [h["id"] for h in cx.concepts]
-        lines = self._concept_lines(cx.concepts)
-        cx.put(
+        call.concepts = self._topic_concepts(topic, hits, embed, call.mute)
+        call.served["topic"] = [h["id"] for h in call.concepts]
+        lines = self._concept_lines(call.concepts)
+        call.put(
             f"Topic: {render.esc(topic)}",
             "\n".join(lines) or "No matching concepts.",
             cap=CONTEXT_CAPS["topic"],
         )
-        cx.evs = list(self.log.iter_events())
-        asks = self._cascade(cx.evs, topic)
-        og = self._origin(cx.evs)
+        call.evs = list(self.log.iter_events())
+        asks = self._cascade(call.evs, topic)
+        og = self._origin(call.evs)
         rel = [
             f"- [[{h['id']}]] {origin.tag(og(h['id']))}{cascade.line(asks.get(h['id']))}"
             f" — {origin.neutral(str(h.get('summary') or h['title']))}"
             for h in hits
         ]
         while rel and len(_wrap("related", "\n".join(rel))) + 12 > min(
-            CONTEXT_CAPS["related"], cx.left[0]
+            CONTEXT_CAPS["related"], call.left[0]
         ):  # 12: the "## Related\n" head
             rel.pop()  # trim whole lines, last (least relevant) first
         if rel:
-            cx.put("Related", "\n".join(rel), "related", CONTEXT_CAPS["related"])
+            call.put("Related", "\n".join(rel), "related", CONTEXT_CAPS["related"])
         ids = [h["id"] for h in hits]
-        cx.served["related"], cx.trimmed["related"] = ids[: len(rel)], ids[len(rel) :]
-        if held := self._as_of(q, cx.evs):  # the claim lines that held in its range
-            cx.put("As of", held, "as-of", CONTEXT_CAPS["related"])
+        call.served["related"], call.trimmed["related"] = ids[: len(rel)], ids[len(rel) :]
+        if held := self._as_of(q, call.evs):  # the claim lines that held in its range
+            call.put("As of", held, "as-of", CONTEXT_CAPS["related"])
         if seen := self._visits(topic, q):  # the videos and pages visited
-            cx.put("Visits", "\n".join(seen), "visits", CONTEXT_CAPS["related"])
+            call.put("Visits", "\n".join(seen), "visits", CONTEXT_CAPS["related"])
 
     def _topic_hits(self, topic: str, mute: set[str]) -> tuple[Any, Any, list[dict]]:
         """(the topic's parsed words, the embedder or None, the topic's hits): by meaning when
@@ -211,11 +211,11 @@ class ContextTools:
             )
         return lines
 
-    def _put_projects(self, cx: _Context) -> None:
+    def _put_projects(self, call: _Context) -> None:
         """The active projects and the plans and tests that are not projects (3 Dec); titles
         are note text, so wrapped alike."""
         self._refresh_index()
-        og = self._origin(cx.evs)
+        og = self._origin(call.evs)
         lines = [
             f"- {origin.neutral(str(n.fields.get('title') or n.id))} "
             f"{origin.tag(og(n.id))}"
@@ -223,7 +223,7 @@ class ContextTools:
             for n in self.vault.iter_notes("project")
             if n.fields.get("status") == "active" and not is_private(n)
         ]
-        cx.put(
+        call.put(
             "Active projects",
             "\n".join(lines) or "none",
             "projects" if lines else None,
@@ -231,30 +231,32 @@ class ContextTools:
         )
         for label, plan_lines in self._plan_lines():
             if plan_lines:
-                cx.put(
+                call.put(
                     label,
                     "\n".join(plan_lines),
                     label.lower().replace(" ", "-"),
                     CONTEXT_CAPS["projects"],
                 )
 
-    def _context_result(self, cx: _Context, topic: str | None, context: str) -> dict[str, Any]:
+    def _context_result(self, call: _Context, topic: str | None, context: str) -> dict[str, Any]:
         """The context with its `next`; a topic with no match also says what was searched."""
         out: dict[str, Any] = {"context": context}
         lead = ""
         if topic and (
-            not cx.hits or cx.embed and all(h["match"] not in ("similar", "dated") for h in cx.hits)
+            not call.hits
+            or call.embed
+            and all(h["match"] not in ("similar", "dated") for h in call.hits)
         ):
             out["searched"] = self._searched(
-                (), None, "keyword + meaning" if cx.embed else "keyword", False
+                (), None, "keyword + meaning" if call.embed else "keyword", False
             )  # RR-14
-            lead = self._absent(out["searched"], bool(cx.hits), "")
+            lead = self._absent(out["searched"], bool(call.hits), "")
         out["next"] = self._next(
             lead
             + "Use this to tailor your answer; save durable new facts with keepfold_patch."
-            + (self._offer([h["id"] for h in cx.concepts]) if topic else "")
+            + (self._offer([h["id"] for h in call.concepts]) if topic else "")
         )
-        return self._said(cx.q, out)
+        return self._said(call.q, out)
 
     def _plan_lines(self) -> list[tuple[str, list[str]]]:
         """keepfold_context's ("Plans", up to 3 lines) and ("Coming up", up to 3 lines): the

@@ -29,9 +29,9 @@ class ClaimLines:
         """Append one line under `heading` (default `## About me (unconfirmed)`) in inbox.md
         (created if missing)."""
         scan_secrets(text)
-        claims.check(text, page)  # G6: every waiting line is an about-me line or a teaching rule
+        claims.check(text, page)  # every waiting line is an about-me line or a teaching rule
 
-        def add(page: str) -> str:  # B13: reruns on the reread page if the owner edited it
+        def add(page: str) -> str:  # reruns on the reread page if the owner edited it
             lines = page.rstrip("\n").split("\n")
             if heading not in lines:
                 lines += ["", heading]
@@ -66,7 +66,7 @@ class ClaimLines:
         update: dict | None,
         sup: list | None,
     ) -> dict:
-        """D1/D2/D3 at write time: `review.settle` over the live lines plus the line about to be
+        """At write time, `review.settle` over the live lines plus the line about to be
         written to me/<page> (with its `update_of` guess or `supersedes` as a recorded pair).
         {lost: the result to return, nothing written} when the new line is the one to retire
         (a near-copy of a line that stays, or a guess that clashes with the user's own line);
@@ -119,7 +119,7 @@ class ClaimLines:
                 "question whether that changed; on yes, keepfold_patch it again with "
                 f"user_confirmed=true and supersedes=['{keep['id']}'].",
             }
-        if (s := self.sessions.current) is not None:  # R13b: the kept line came back
+        if (s := self.sessions.current) is not None:  # the kept line came back
             review.reinforce(
                 self.log, s.id, lost["keep"]["page"], lost["keep"]["id"], self.sessions.client
             )
@@ -131,7 +131,7 @@ class ClaimLines:
         }
 
     def _proposed_supersedes(self, page: str, text: str) -> list[dict] | None:
-        """RR-4: the `supersedes` of the latest proposal of `text` for me/<page>, its lines
+        """The `supersedes` of the latest proposal of `text` for me/<page>, its lines
         still live; None when it named none. Approve writes the pair the proposal named."""
         h, sup = review.text_hash(text), None
         voided = {e.get("ref") for e in self.log.iter_events() if e.get("kind") == "void"}
@@ -178,7 +178,7 @@ class ClaimLines:
         return {"rests": {"rule": cascade.RULE, "on": on}} if on else {}
 
     def _held_command(self, out: dict[str, Any], text: str) -> dict[str, Any]:
-        """G5b-6: `out` with HELD_NEXT first in its `next` when the claim line it names is held
+        """`out` with HELD_NEXT first in its `next` when the claim line it names is held
         for a command to run (review.unsafe_lines); text with no command costs nothing."""
         ids = out.get("claim")
         ids = set(ids) if isinstance(ids, list) else {ids} if ids else set()
@@ -197,7 +197,7 @@ class ClaimLines:
 
     def _line_ref(self, r: dict) -> dict:
         """A claim row as a result names it: {id, page, text} with the text wrapped, or no text
-        for a page outside this client's scopes (plan v9 item 8)."""
+        for a page outside this client's scopes."""
         ref, scopes = f"me/{r['page']}", self._scopes()
         ok = scopes is None or (
             r["page"] not in access.SECTIONED and access.scope_page(scopes, r["page"])
@@ -205,9 +205,9 @@ class ClaimLines:
         return {"id": r["id"], "page": ref, **({"text": _wrap(ref, r["text"])} if ok else {})}
 
     def _tier(self, confirmed: bool, clicked: bool = False) -> dict[str, str]:
-        """v5 F3: the server-computed authorship tier of a claim this session writes; with a yes,
+        """The server-computed authorship tier of a claim this session writes; with a yes,
         idea 11's `confirm`: `clicked` in Keepfold's own dialog or the Keepfold app, else `relayed`
-        by the model. An app click has no model in between, so no exposure either (plan 5a)."""
+        by the model. An app click has no model in between, so no exposure either."""
         app = self.app_clicks
         out = {
             "tier": "exposed"
@@ -225,13 +225,13 @@ class ClaimLines:
         if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month):
             raise invalid("A portrait section is named YYYY-MM, e.g. 2026-11.")
 
-        def add(t: str) -> str:  # B13: an owner's edit made meanwhile is reread, not lost
+        def add(t: str) -> str:  # an owner's edit made meanwhile is reread, not lost
             return t if f"## {month}" in t.splitlines() else t.rstrip("\n") + f"\n\n## {month}\n"
 
         self.vault.update_text(self.vault.root / "me" / "portrait.md", add, "# Portrait\n")
 
     def _voice_section(self, audience: str) -> None:
-        """V2: me/voice.md gets its `## <audience>` heading on first use, before `## Past`."""
+        """Me/voice.md gets its `## <audience>` heading on first use, before `## Past`."""
         if audience != "Everyone":
             voice.check_audience(audience)
         self._ensure_section("voice", audience, "# How I write\n")
@@ -250,7 +250,7 @@ class ClaimLines:
             raise invalid("target must be a one-line section name.")
         heading = heading.strip()
 
-        def add(text: str) -> str:  # B13: reruns on the reread page if the owner edited it
+        def add(text: str) -> str:  # reruns on the reread page if the owner edited it
             nl = "\r\n" if "\r\n" in text else "\n"
             lines = text.replace("\r\n", "\n").rstrip("\n").split("\n")
             if f"## {heading}" in lines:

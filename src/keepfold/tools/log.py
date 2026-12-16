@@ -1,5 +1,11 @@
-"""keepfold_log and its kinds (touch, taught, journal, chat turns, assessments, problems,
-void), plus the //tags a user turn carries. A mixin of `keepfold.tools.keepfold.Keepfold`."""
+"""keepfold_log: one thing that happened, as an event, a journal line or a ledger entry.
+
+Each `kind` (touch, taught, self_report, assessment_result, problem_status, journal, chat turns,
+the harvest and chat ledgers, void and others) has one `_log_*` method that checks its payload.
+The server stamps `id`, `ts`, `day`, `source`, `predicted_p` and `grader.client`; none of them is
+read from the payload. Also here: the //tags a user turn carries and the //off switch. A mixin of
+`keepfold.tools.keepfold.Keepfold`; every write goes through `keepfold.vault` or the event log.
+"""
 
 from __future__ import annotations
 
@@ -76,13 +82,13 @@ def _concept_id(obj: str) -> str | None:
     return obj.split(":", 1)[1] if obj.startswith("concept:") else None
 
 
-def _journal_text(p: dict) -> str:
+def _journal_text(payload: dict) -> str:
     """A journal line's words (a <private> span dropped) with its mood and energy, 1 to 5."""
-    text = " ".join(chats.drop_private(str(p.get("text") or "")).split())  # L1
+    text = " ".join(chats.drop_private(str(payload.get("text") or "")).split())
     if not text:
         raise invalid("journal needs payload.text.")
     for name in ("mood", "energy"):
-        v = p.get(name)
+        v = payload.get(name)
         if v is None:
             continue
         if type(v) is not int or not 1 <= v <= 5:
@@ -138,11 +144,11 @@ class LogTools:
     ) -> dict[str, Any]:
         """Record one thing that happened: a kind's `payload` becomes an event, a journal line
         or a ledger entry, with the server stamping its id, day, source and grader."""
-        if kind == "access":  # V5: written by the server only
+        if kind == "access":  # written by the server only
             raise invalid("access events are written by the server; they cannot be logged.")
         if not isinstance(payload, dict):
             raise invalid("payload must be an object.")
-        if kind in ("need", "need_skip"):  # R3-9: an old client's call; old events still load
+        if kind in ("need", "need_skip"):  # an old client's call; old events still load
             raise invalid(
                 f"keepfold_log kind '{kind}' was removed (21 Nov 2026); nothing was "
                 "written. Say the missing fact in one line instead."
@@ -159,48 +165,50 @@ class LogTools:
             "next": self._next(MORE_NEXT) + hint + plan,
         }
 
-    def _own_results(self, p: dict, key: str | None) -> dict[str, Callable[[], dict[str, Any]]]:
+    def _own_results(
+        self, payload: dict, key: str | None
+    ) -> dict[str, Callable[[], dict[str, Any]]]:
         """The kinds that answer with a result of their own, not the common one."""
         return {
-            "void": lambda: self._void(p),  # cancels one earlier event
-            "journal": lambda: self._log_journal(p),  # a note: no event, never in levels
-            "touch": lambda: self._log_touch(p, key),  # a repeat in a session writes nothing
-            "harvested": lambda: self._log_harvested(p, key),  # a retried key writes nothing
-            "chat_turn": lambda: self._log_chat_turn(p),  # the live chat log: no event
+            "void": lambda: self._void(payload),  # cancels one earlier event
+            "journal": lambda: self._log_journal(payload),  # a note: no event, never in levels
+            "touch": lambda: self._log_touch(payload, key),  # a repeat in a session writes nothing
+            "harvested": lambda: self._log_harvested(payload, key),  # a retried key writes nothing
+            "chat_turn": lambda: self._log_chat_turn(payload),  # the live chat log: no event
         }
 
-    def _log_kind(self, kind: str, p: dict, key: str | None) -> _Logged:
+    def _log_kind(self, kind: str, payload: dict, key: str | None) -> _Logged:
         """Write the row for `kind` and say what was written; a kind with no handler of its own
         is a problem status."""
         handlers = {  # each returns the line to show, or a _Logged when it has more to say
-            "assessment_result": lambda: self._log_assessment(p, key),
-            "self_report": lambda: self._log_self_report(p, key),
-            "taught": lambda: self._log_taught(p, key),
-            "capture": lambda: self._log_capture(p),
-            "chat_saved": lambda: self._log_chat_saved(p, key),
-            "resurfaced": lambda: self._log_resurfaced(p, key),
-            "chat_learned": lambda: self._log_chat_learned(p, key),
-            "reconfirm": lambda: self._log_reconfirm(p, key),
-            "spot_check": lambda: self._log_spot_check(p, key),
-            "lesson_outcome": lambda: self._log_lesson_outcome(p, key),
-            "voice_sample": lambda: self._log_voice_sample(p),
+            "assessment_result": lambda: self._log_assessment(payload, key),
+            "self_report": lambda: self._log_self_report(payload, key),
+            "taught": lambda: self._log_taught(payload, key),
+            "capture": lambda: self._log_capture(payload),
+            "chat_saved": lambda: self._log_chat_saved(payload, key),
+            "resurfaced": lambda: self._log_resurfaced(payload, key),
+            "chat_learned": lambda: self._log_chat_learned(payload, key),
+            "reconfirm": lambda: self._log_reconfirm(payload, key),
+            "spot_check": lambda: self._log_spot_check(payload, key),
+            "lesson_outcome": lambda: self._log_lesson_outcome(payload, key),
+            "voice_sample": lambda: self._log_voice_sample(payload),
         }
-        logged = handlers.get(kind, lambda: self._log_problem(p, key))()
+        logged = handlers.get(kind, lambda: self._log_problem(payload, key))()
         return logged if isinstance(logged, _Logged) else _Logged(logged)
 
     # -- kinds that name a concept ------------------------------------------------------------
 
-    def _log_self_report(self, p: dict, key: str | None) -> _Logged:
+    def _log_self_report(self, payload: dict, key: str | None) -> _Logged:
         """The learner's own verdict on a concept; the server stamps `source` and `predicted_p`."""
-        if p.get("verdict") not in VERDICTS:
+        if payload.get("verdict") not in VERDICTS:
             raise invalid("self_report needs verdict: correct, partial or wrong.")
-        _check_hints(p.get("hints"))
-        obj, made = self._log_concept(p, "self_report")  # after the checks: it may create
+        _check_hints(payload.get("hints"))
+        obj, made = self._log_concept(payload, "self_report")  # after the checks: it may create
         cid = _concept_id(obj)
-        pl = {"kind": "self_report", "concept": obj.split(":", 1)[1], "verdict": p["verdict"]}
+        pl = {"kind": "self_report", "concept": obj.split(":", 1)[1], "verdict": payload["verdict"]}
         for name in ("hints", "note"):
-            if p.get(name) is not None:
-                pl[name] = p[name]
+            if payload.get(name) is not None:
+                pl[name] = payload[name]
         predicted = None
         if cid:  # server-stamped like ask and grade, so eval learning can pair it
             # _events also refreshes self._pc, read next
@@ -208,22 +216,22 @@ class LogTools:
         self._append(
             "log", {"object": obj, "payload": pl}, key, predicted_p=predicted, source="self"
         )
-        name = self._shown(cid) if cid else render.esc(p["concept"])
-        return self._concept_logged(f"{name}: {p['verdict']}", cid, made)
+        name = self._shown(cid) if cid else render.esc(payload["concept"])
+        return self._concept_logged(f"{name}: {payload['verdict']}", cid, made)
 
-    def _log_taught(self, p: dict, key: str | None) -> _Logged:
+    def _log_taught(self, payload: dict, key: str | None) -> _Logged:
         """A concept the AI app taught, not yet checked."""
-        summary = str(p.get("summary") or "")
+        summary = str(payload.get("summary") or "")
         if len(summary) > 300:
             raise invalid("summary must be 300 characters or fewer.")
-        obj, made = self._log_concept(p, "taught")  # after the check: it may create
+        obj, made = self._log_concept(payload, "taught")  # after the check: it may create
         pl = {"kind": "taught", **({"summary": summary} if summary else {})}
         self._append("taught", {"object": obj, "payload": pl}, key)
         cid = _concept_id(obj)
         if cid:
             t = self._title(cid)
             self.taught[cid] = served_title(cid, t, shown=t)  # `next` names it
-        name = self._shown(cid) if cid else render.esc(p["concept"])
+        name = self._shown(cid) if cid else render.esc(payload["concept"])
         return self._concept_logged(f"Taught, not yet checked: {name}", cid, made)
 
     def _concept_logged(self, line: str, cid: str | None, made: bool) -> _Logged:
@@ -237,40 +245,40 @@ class LogTools:
         where = " › ".join(self._shown(i) for i in (entry.domain, entry.parent) if i)
         return _Logged(f"Created {self._shown(cid)} under {where}. " + line, cid, {"id": cid})
 
-    def _log_concept(self, p: dict, what: str) -> tuple[str, bool]:
+    def _log_concept(self, payload: dict, what: str) -> tuple[str, bool]:
         """(object, created): 'concept:<id>' for a known or newly made concept (_link_names),
         else 'inbox:<slug>' (a refused or hidden name, parked in inbox.md)."""
-        if not p.get("concept"):
+        if not payload.get("concept"):
             raise invalid(f"{what} needs payload.concept.")
         [(name, cid, made)] = self._link_names(
-            [p["concept"]], text=str(p.get("summary") or p.get("note") or "")
+            [payload["concept"]], text=str(payload.get("summary") or payload.get("note") or "")
         )
         if cid:
             return f"concept:{cid}", made
         return inbox_add(self.vault, name, f"keepfold_log {what}"), False
 
-    def _log_resurfaced(self, p: dict, key: str | None) -> str:
+    def _log_resurfaced(self, payload: dict, key: str | None) -> str:
         """The ideas the AI app showed again."""
-        ids = p.get("ids")
+        ids = payload.get("ids")
         if not _is_id_list(ids, 20, 1):
             raise invalid("resurfaced needs payload.ids: 1 to 20 page ids.")
         self._append("log", {"payload": {"kind": "resurfaced", "ids": ids}}, key)
         return f"Recorded {len(ids)} resurfaced"
 
-    def _log_lesson_outcome(self, p: dict, key: str | None) -> str:
-        """R82 L2: an app's verdict on a playbook it used (source tutor; the owner's CLI is
+    def _log_lesson_outcome(self, payload: dict, key: str | None) -> str:
+        """An app's verdict on a playbook it used (source tutor; the owner's CLI is
         external)."""
         self._refresh_index()
-        pl = lesson_outcome_payload(self.vault, p, hidden=self.index._private)
+        pl = lesson_outcome_payload(self.vault, payload, hidden=self.index._private)
         self._append("log", {"payload": pl}, key)
         return f"Lesson outcome: {render.esc(pl['playbook'])} {pl['verdict']}"
 
-    def _log_voice_sample(self, p: dict) -> _Logged:
-        """V1: a writing sample goes to voice/, not the event log. `via` is server-stamped
+    def _log_voice_sample(self, payload: dict) -> _Logged:
+        """A writing sample goes to voice/, not the event log. `via` is server-stamped
         (voice.fields keeps only its own keys): as_me says an AI app logged it, as the user's CLI
         import (no `via`) is the user's own."""
         sample_id = voice.add(
-            self.vault, voice.SAMPLES, [{**voice.fields(p), "via": "ai"}], self._now()
+            self.vault, voice.SAMPLES, [{**voice.fields(payload), "via": "ai"}], self._now()
         )[0]
         return _Logged("Voice sample saved", extra={"id": sample_id})
 
@@ -296,11 +304,11 @@ class LogTools:
             "Never invent a plan."
         )
 
-    def _log_touch(self, p: dict, key: str | None) -> dict[str, Any]:
+    def _log_touch(self, payload: dict, key: str | None) -> dict[str, Any]:
         """The user's message was about these pages (usually keepfold_prime's topic hubs). Each
         page is logged at most once per session, so a chat never counts a topic twice; no
         object, so levels and the planner ignore it."""
-        ids = p.get("ids")
+        ids = payload.get("ids")
         if not _is_id_list(ids, TOUCH_MAX, 1):
             raise invalid(f"touch needs payload.ids: 1 to {TOUCH_MAX} page ids.")
         self._refresh_index()
@@ -326,15 +334,15 @@ class LogTools:
             "next": self._next(MORE_NEXT) + hint,
         }
 
-    def _log_reconfirm(self, p: dict, key: str | None) -> str:
-        """v6 U3: the user's answer to "still yours?" about a line saved unasked. A yes in a
+    def _log_reconfirm(self, payload: dict, key: str | None) -> str:
+        """The user's answer to "still yours?" about a line saved unasked. A yes in a
         reflect the user started, in a clean session, promotes an `agent` or `exposed` line to
         `confirmed` (`claims.tiers`); `promote` is server-stamped, never read from input. A no
         changes nothing (the user retires the line with keepfold_patch)."""
-        if p.get("verdict") not in ("yes", "no"):
+        if payload.get("verdict") not in ("yes", "no"):
             raise invalid("reconfirm needs payload.verdict: yes or no.")
-        cid = claims.resolve(self.vault, p.get("claim"), local_day(self._now()))
-        reflect = p["verdict"] == "yes" and self.session.mode == "reflect"
+        cid = claims.resolve(self.vault, payload.get("claim"), local_day(self._now()))
+        reflect = payload["verdict"] == "yes" and self.session.mode == "reflect"
         promote = reflect and not self.session.exposed and self._asked_reflect()
         self._append(
             "log",
@@ -342,15 +350,15 @@ class LogTools:
                 "payload": {
                     "kind": "reconfirm",
                     "claim": cid,
-                    "verdict": p["verdict"],
+                    "verdict": payload["verdict"],
                     **({"promote": True} if promote else {}),
-                    # plan 5a: Still true in the Keepfold app
+                    # Still true in the Keepfold app
                     **({"confirm": "clicked"} if self.app_clicks else {}),
                 }
             },
             key,
         )
-        return f"Still true: {p['verdict']} (^{cid})" + (
+        return f"Still true: {payload['verdict']} (^{cid})" + (
             "; still marked (ask): no sign the user asked for this reflect, so Still true in the "
             "Keepfold app confirms it"
             if reflect and not promote and not self.session.exposed
@@ -368,12 +376,12 @@ class LogTools:
         except OSError:
             return False
 
-    def _log_spot_check(self, p: dict, key: str | None) -> str:
-        """v6 idea 10: the user's verdict on a model-graded answer from the reflect pack. A
+    def _log_spot_check(self, payload: dict, key: str | None) -> str:
+        """The user's verdict on a model-graded answer from the reflect pack. A
         flip voids the grade and regrades it as a self_report (source self, no predicted_p, so
         eval learning does not pair it); `was` is copied from the grade event, never read from
         input. The void, the regrade and the spot_check row are written under one vault lock."""
-        eid, verdict = p.get("event_id"), p.get("verdict")
+        eid, verdict = payload.get("event_id"), payload.get("verdict")
         if not isinstance(eid, str) or verdict not in VERDICTS:
             raise invalid(
                 "spot_check needs payload {event_id, verdict}: a spot_check row's "
@@ -415,7 +423,7 @@ class LogTools:
         }
         if isinstance(target.get("hints"), int):
             pl["hints"] = target["hints"]
-        # B4: server-written, never tool input
+        # server-written, never tool input
         pl["note"], pl["regrade_of"] = "spot-check flip", target["id"]
         self._append(
             "log",
@@ -454,15 +462,15 @@ class LogTools:
                 [*(ask.get("targets_mistakes") or []), *(target.get("targets_mistakes") or [])]
             )
         ):
-            same["targets_mistakes"] = mistakes  # G1: the grade's and its ask's, as the fold
+            same["targets_mistakes"] = mistakes  # the grade's and its ask's, as the fold
         return same
 
-    def _log_capture(self, p: dict) -> str:
-        """An ingest: one log.md line; no event (phase4-wiki.md §3)."""
-        pages = p.get("pages")
+    def _log_capture(self, payload: dict) -> str:
+        """An ingest: one log.md line; no event."""
+        pages = payload.get("pages")
         if not _is_id_list(pages, 50):
             raise invalid("capture needs payload.pages: a list of up to 50 page ids.")
-        rid = p.get("resource")
+        rid = payload.get("resource")
         if not isinstance(rid, str) or not ID_RE.fullmatch(rid):
             raise invalid(
                 "capture needs payload.resource: the id of the resource page the pages came from."
@@ -474,26 +482,26 @@ class LogTools:
         return f"Captured {served_title(rid, title, shown=render.esc(title))}: {len(pages)} pages"
 
     @staticmethod
-    def _chat_ref(p: dict, kind: str) -> tuple[str, str]:
+    def _chat_ref(payload: dict, kind: str) -> tuple[str, str]:
         """The checked (source, chat_id) of a chat ledger payload."""
-        source, chat_id = p.get("source"), p.get("chat_id")
+        source, chat_id = payload.get("source"), payload.get("chat_id")
         if source not in chats.SOURCES:
             raise invalid(f"{kind} needs payload.source: one of {', '.join(chats.SOURCES)}.")
         if not isinstance(chat_id, str) or not chat_id.strip() or len(chat_id) > 300:
             raise invalid(f"{kind} needs payload.chat_id (the chat's id, up to 300 chars).")
         return source, chat_id
 
-    def _log_chat_saved(self, p: dict, key: str | None) -> str:
+    def _log_chat_saved(self, payload: dict, key: str | None) -> str:
         """The dedupe ledger for /keepfold save and history: an event, a log.md line and a
         journal line. Levels ignore it (no concept)."""
-        source, chat_id = self._chat_ref(p, "chat_saved")
-        title, pages = p.get("title"), p.get("pages", [])
+        source, chat_id = self._chat_ref(payload, "chat_saved")
+        title, pages = payload.get("title"), payload.get("pages", [])
         if not isinstance(title, str) or not title.strip():
             raise invalid("chat_saved needs payload.title.")
         if not _is_id_list(pages, 50):
             raise invalid("chat_saved payload.pages must be a list of up to 50 page ids.")
         saved = chats.saved_ids(self.log.iter_events())
-        if p.get("again") is not True and (source, chat_id) in saved:
+        if payload.get("again") is not True and (source, chat_id) in saved:
             raise VaultError("already_saved", f"Chat {chat_id} was already saved.")
         self._append(
             "log",
@@ -517,7 +525,7 @@ class LogTools:
         shown = served_title(chat_id, title, shown=render.esc(title))
         return f"Saved chat {shown}: {len(pages)} pages"
 
-    def _log_harvested(self, p: dict, key: str | None) -> dict[str, Any]:
+    def _log_harvested(self, payload: dict, key: str | None) -> dict[str, Any]:
         """The harvest ledger: one event per bundle (chats already logged are dropped) and a
         log.md line, no journal line (the month pages exist). Outcome `skipped` takes a hub or
         area id instead and drops its subtree from the queue; a void re-queues either."""
@@ -529,15 +537,15 @@ class LogTools:
                 "display_line": "Already recorded",
                 "next": self._next(MORE_NEXT),
             }
-        outcome = p.get("outcome", "harvested")
+        outcome = payload.get("outcome", "harvested")
         if outcome not in harvest.OUTCOMES:
             raise invalid("harvested payload.outcome must be harvested, empty or skipped.")
         self._refresh_index()
         notes = self.index._notes
         if outcome == "skipped":
-            pl, what, said = self._harvest_skipped(p, notes)
+            pl, what, said = self._harvest_skipped(payload, notes)
         else:
-            pl, what, said = self._harvest_bundle(p, notes, outcome)
+            pl, what, said = self._harvest_bundle(payload, notes, outcome)
         self._append("log", {"payload": pl}, key)
         self.vault.append_log(local_day(self._now()), "harvest", what)
         hint = self.sessions.note("logged", log_kind="harvested")
@@ -547,12 +555,12 @@ class LogTools:
             "next": self._next(MORE_NEXT) + hint,
         }
 
-    def _harvest_skipped(self, p: dict, notes: dict) -> tuple[dict, str, str]:
+    def _harvest_skipped(self, payload: dict, notes: dict) -> tuple[dict, str, str]:
         """(payload, log.md line, line shown) for a skipped hub or area, which `payload.hub`
         names; a private hub is named in neither line."""
         from keepfold import harvest, topics
 
-        hub = p.get("hub")
+        hub = payload.get("hub")
         private = isinstance(hub, str) and harvest.private_hub(self.vault, hub, notes)
         if not private and not (
             isinstance(hub, str) and hub in notes and topics.is_hub(notes[hub])
@@ -565,14 +573,14 @@ class LogTools:
         what = f"skipped {render.plain(title, 80)}"
         return pl, what, "skipped " + served_title(hub, title, 80, shown=render.esc(title, 80))
 
-    def _harvest_bundle(self, p: dict, notes: dict, outcome: str) -> tuple[dict, str, str]:
+    def _harvest_bundle(self, payload: dict, notes: dict, outcome: str) -> tuple[dict, str, str]:
         """(payload, log.md line, line shown) for a bundle of imported chats, as the bundle
         served them: the chats not harvested yet, their dupes and the pages and lines found."""
         from keepfold import harvest
 
-        ids, dupes = p.get("chats"), p.get("dupes") or {}
-        pages, found = p.get("pages", []), p.get("found", 0)
-        if isinstance(found, list):  # dogfood r4: the lines themselves; store their count
+        ids, dupes = payload.get("chats"), payload.get("dupes") or {}
+        pages, found = payload.get("pages", []), payload.get("found", 0)
+        if isinstance(found, list):  # the lines themselves; store their count
             found = len(found)
         if isinstance(pages, list):  # dogfood r4: "me/personality" means "personality"
             pages = [x.removeprefix("me/") if isinstance(x, str) else x for x in pages]
@@ -639,10 +647,10 @@ class LogTools:
 
         return topics.page_date(id, n["fields"], n["body"]), topics.page_source(n["body"])
 
-    def _log_chat_learned(self, p: dict, key: str | None) -> str:
-        """G3 ledger: a past chat was read for what it says about the user."""
-        source, chat_id = self._chat_ref(p, "chat_learned")
-        found = p.get("found")
+    def _log_chat_learned(self, payload: dict, key: str | None) -> str:
+        """A past chat was read for what it says about the user."""
+        source, chat_id = self._chat_ref(payload, "chat_learned")
+        found = payload.get("found")
         if type(found) is not int or not 0 <= found <= 100:
             raise invalid("chat_learned needs payload.found: the number of lines proposed, 0-100.")
         self._append(
@@ -659,17 +667,17 @@ class LogTools:
         )
         return f"Learned from chat {render.esc(chat_id)}: {found} proposed"
 
-    def _log_chat_turn(self, p: dict) -> dict[str, Any]:
-        user, gist = p.get("user"), p.get("gist") or ""
+    def _log_chat_turn(self, payload: dict) -> dict[str, Any]:
+        user, gist = payload.get("user"), payload.get("gist") or ""
         if not isinstance(user, str) or not user.strip():
             raise invalid("chat_turn needs payload.user: the user's new message, verbatim.")
         if not isinstance(gist, str):
             raise invalid("chat_turn payload.gist must be text: your last answer in one line.")
-        cid = self._turn_chat(p.get("chat"))
-        if self._is_off(cid) or tags.off(user):  # A24: nothing logged, served or saved
+        cid = self._turn_chat(payload.get("chat"))
+        if self._is_off(cid) or tags.off(user):  # nothing logged, served or saved
             self._go_off(cid)
             return {"recorded": 0, "display_line": OFF_LINE, "next": OFF_LINE}
-        cid = self._chat_log(user, gist, p.get("chat"))
+        cid = self._chat_log(user, gist, payload.get("chat"))
         tagged = {"tags": t} if (t := self._tags(user)) else {}
         more = TAGS_NEXT if tagged else ""
         if cid is None:
@@ -696,7 +704,7 @@ class LogTools:
         }
 
     def _chats_off(self) -> set[str]:
-        """A24: the chats a //off turned memory off for on this server (in memory)."""
+        """The chats a //off turned memory off for on this server (in memory)."""
         return vars(self).setdefault("_off_chats", set())
 
     def _is_off(self, cid: str | None) -> bool:
@@ -718,7 +726,7 @@ class LogTools:
         return self._chat[0] if self._chat else None
 
     def _go_off(self, cid: str | None) -> None:
-        """A24: chat `cid` (None: one not logged yet, a placeholder that names no live log) is
+        """Chat `cid` (None: one not logged yet, a placeholder that names no live log) is
         off on this server and becomes its current chat, so a later turn with no chat id is
         not logged either; a live log's id is marked too (prime_hook.OFF), so chat_import
         skips it. Other chats on this server are untouched."""
@@ -733,7 +741,7 @@ class LogTools:
         off.add(cid)
 
     def _turn_delta(self, cid: str, user: str) -> str:
-        """G3: the Profile and Preferences lines a turn brings that its chat was not served
+        """The Profile and Preferences lines a turn brings that its chat was not served
         (keepfold.delta, from prime.core with this client's scopes and withheld pages), recorded
         in the X-ray; "" for a greeting, an ack, a slash command, none or an error."""
         if delta.trivial(user):
@@ -763,7 +771,7 @@ class LogTools:
 
     @staticmethod
     def _chat_turns(cid: str) -> int:
-        """G5: the user turns in chat `cid`'s live log; 0 when it cannot be read."""
+        """The user turns in chat `cid`'s live log; 0 when it cannot be read."""
         try:
             rows = (
                 (chats.export_root() / chats.LIVE / f"{cid}.jsonl").read_text("utf-8").splitlines()
@@ -779,9 +787,9 @@ class LogTools:
         return n
 
     def _tags(self, user: str, hooked: bool = False) -> list[str]:
-        """R3-5: act on the //tags in a user turn (keepfold.tags); the display lines. `hooked`
+        """Act on the //tags in a user turn (keepfold.tags); the display lines. `hooked`
         (keepfold_prime related_only): the prime hook saved them moments ago, maybe before the
-        04:00 day change, so an hour ago's day key counts as saved too. D-15: the text came
+        04:00 day change, so an hour ago's day key counts as saved too. The text came
         from the model, so its tags only propose (tags.SAID["mcp"])."""
         found = tags.find(user)
         now = self._now()
@@ -799,20 +807,20 @@ class LogTools:
         """One //tag, through `_call` (its `key` dedupes); an exposed chat only proposes."""
         return tags.act(self, tag, text, said and not self.session.exposed)
 
-    def _log_journal(self, p: dict) -> dict[str, Any]:
+    def _log_journal(self, payload: dict) -> dict[str, Any]:
         """A journal line: a note, not evidence, so it writes no event and never enters levels or
         the planner. `date` backdates it; the events keep the real day."""
-        text = _journal_text(p)
+        text = _journal_text(payload)
         now = self._now()
         day, hhmm = local_day(now), f"{now.astimezone():%H:%M}"
-        if p.get("date") is not None:  # BIO-1: a backdated line
-            text, day, hhmm = _backdated(p["date"], text, day, hhmm)
-        if _pin_day(self):  # L1: as of the line's own day (a backdated line's, not today's)
+        if payload.get("date") is not None:  # a backdated line
+            text, day, hhmm = _backdated(payload["date"], text, day, hhmm)
+        if _pin_day(self):  # as of the line's own day (a backdated line's, not today's)
             from keepfold import dates  # its rules take ~0.1 s to compile: off the MCP start
 
             text = dates.pin(text, date.fromisoformat(day))
         self.vault.append_journal(day, hhmm, text)
-        # R70: `page`, not `id`: origin.ai_pages tags the day an AI app wrote a line into as `AI`,
+        # `page`, not `id`: origin.ai_pages tags the day an AI app wrote a line into as `AI`,
         # while undo and the exposed fold (which read `id`) see this change as they always did
         hint = self.sessions.note("journal", change={"tool": "journal", "page": day})
         return {
@@ -821,12 +829,12 @@ class LogTools:
             "next": self._next(MORE_NEXT) + hint,
         }
 
-    def _open_assessment(self, p: dict, akind: str | None) -> str | None:
+    def _open_assessment(self, payload: dict, akind: str | None) -> str | None:
         """3 Dec: the id of the one pending or taken assessment of payload.company (same kind or
         none, same date or none) that a result sent without payload.assessment is for, so it does
         not make a second page beside it; the page's date is set when it has none. None when no
         page matches; more than one is refused, naming them."""
-        company, day = p.get("company"), p.get("date")
+        company, day = payload.get("company"), payload.get("date")
         if not isinstance(company, str) or not company.strip():
             return None
         from keepfold.tools.add import ASSESSMENT_KIND_FOLD
@@ -853,42 +861,36 @@ class LogTools:
             self.vault.set_field("assessment", found[0].id, "date", day)
         return found[0].id
 
-    def _log_assessment(self, p: dict, key: str | None) -> str:
+    def _log_assessment(self, payload: dict, key: str | None) -> str:
         """A result for an assessment (an online test, mock or interview); `outcome` says how far
         it got. The page is `payload.assessment`, the one open one of that company, or a new one."""
-        outcome = p.get("outcome")
+        outcome = payload.get("outcome")
         if not isinstance(outcome, str) or outcome not in ENUMS[("assessment", "outcome")]:
             raise invalid(
                 "outcome must be pending (not taken yet), taken (done, result not out), "
                 "pass, fail or unknown."
             )
-        akind = p.get("assessment_kind")
+        akind = payload.get("assessment_kind")
         if akind is not None and (not isinstance(akind, str) or akind not in ASSESSMENT_KINDS):
             raise invalid("assessment_kind must be oa, mock, interview or test.")
-        aid = (
-            p.get("assessment")
-            or self._open_assessment(p, akind)
-            or slugify(
-                "-".join(str(p[k]) for k in ("company", "assessment_kind", "date") if p.get(k))
-            )
-        )
-        if not aid or not ID_RE.fullmatch(str(aid)):
-            raise invalid("Pass payload.assessment (an id), or company, assessment_kind and date.")
-        check_assessment_result(p.get("score"), p.get("date"))  # before felt_weak hits the inbox
-        err = p.get("error_type")
+        aid = self._assessment_id(payload, akind)
+        check_assessment_result(
+            payload.get("score"), payload.get("date")
+        )  # before felt_weak hits the inbox
+        err = payload.get("error_type")
         if err is not None and (not isinstance(err, str) or err not in planner.ERROR_TYPES):
             raise invalid("error_type must be approach, time, edge_case or careless.")
-        weak = self._felt_weak_ids(p.get("felt_weak") or [])
+        weak = self._felt_weak_ids(payload.get("felt_weak") or [])
         log_assessment(
             self.log,
             session=self.session.id,
             source="tutor",
             assessment=str(aid),
             outcome=outcome,
-            score=p.get("score"),
-            company=p.get("company"),
+            score=payload.get("score"),
+            company=payload.get("company"),
             kind=akind,
-            date=p.get("date"),
+            date=payload.get("date"),
             felt_weak=weak or None,
             key=key,
             error_type=err,
@@ -899,6 +901,24 @@ class LogTools:
         return f"Assessment {render.esc(aid)}: {outcome}" + (
             f" ({planner.ERROR_TYPES[err]})" if err else ""
         )
+
+    def _assessment_id(self, payload: dict, akind: str | None) -> str:
+        """The assessment page a result is for: `payload.assessment`, the one open assessment of
+        that company, or an id made from the company, kind and date."""
+        aid = (
+            payload.get("assessment")
+            or self._open_assessment(payload, akind)
+            or slugify(
+                "-".join(
+                    str(payload[k])
+                    for k in ("company", "assessment_kind", "date")
+                    if payload.get(k)
+                )
+            )
+        )
+        if not aid or not ID_RE.fullmatch(str(aid)):
+            raise invalid("Pass payload.assessment (an id), or company, assessment_kind and date.")
+        return aid
 
     def _felt_weak_ids(self, felt: Any) -> list[str]:
         """The concept ids (or inbox objects) for the names the learner felt weak on."""
@@ -914,13 +934,13 @@ class LogTools:
                 weak.append(cid or inbox_add(self.vault, name, "felt weak in an assessment"))
         return weak
 
-    def _log_problem(self, p: dict, key: str | None) -> str:
+    def _log_problem(self, payload: dict, key: str | None) -> str:
         """A problem's status (todo, attempted, solved), with the hints it took."""
-        status, h = p.get("status"), p.get("hints")
+        status, h = payload.get("status"), payload.get("hints")
         if not isinstance(status, str) or status not in ENUMS[("problem", "status")]:
             raise invalid("status must be todo, attempted or solved.")
         _check_hints(h)
-        pid = self._problem_id(p, status)
+        pid = self._problem_id(payload, status)
         obj = f"problem:{pid}"
         pl = {"kind": "problem_status", "problem": pid, "status": status}
         if h is not None:
@@ -931,22 +951,22 @@ class LogTools:
             self.vault.set_field("problem", pid, "solved_on", local_day(self._now()))
         return f"Problem {render.esc(pid)}: {status}"
 
-    def _problem_id(self, p: dict, status: str) -> str:
+    def _problem_id(self, payload: dict, status: str) -> str:
         """The problem page payload.problem names (an id or a title). An unknown one is created
         with that title, linked to payload.concepts (names, through _link_names); never in review
         mode, which keeps the unknown_id error."""
-        name = " ".join(str(p.get("problem") or "").split())
+        name = " ".join(str(payload.get("problem") or "").split())
         for i in (name, page_slug(name)):
             if i and ID_RE.fullmatch(i) and self.vault.path_for("problem", i).is_file():
                 return i
         if not page_slug(name) or self.session.mode == "review":
             return self._problem(name).partition(":")[2]  # unknown_id with a hint
-        return self._create_problem(p, name, status)
+        return self._create_problem(payload, name, status)
 
-    def _create_problem(self, p: dict, name: str, status: str) -> str:
+    def _create_problem(self, payload: dict, name: str, status: str) -> str:
         """A new problem page `name`, linked to the concepts `payload.concepts` names; the id of
         the existing page when it has exactly this title."""
-        cs = p.get("concepts")
+        cs = payload.get("concepts")
         names = [cs] if isinstance(cs, str) else cs if isinstance(cs, list) else []
         linked = [f"[[{c}]]" for _, c, _ in self._link_names(names, text=name) if c]
         fields = {"status": status, **({"concepts": linked} if linked else {})}
@@ -977,8 +997,8 @@ class LogTools:
             None,
         )
 
-    def _void(self, p: dict) -> dict[str, Any]:
-        event_id, reason = p.get("event_id"), p.get("reason")
+    def _void(self, payload: dict) -> dict[str, Any]:
+        event_id, reason = payload.get("event_id"), payload.get("reason")
         if not isinstance(event_id, str) or not event_id:
             raise invalid("void needs payload {event_id, reason}: the id of the event to cancel.")
         _, target = void_event(

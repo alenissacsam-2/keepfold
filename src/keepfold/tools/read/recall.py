@@ -121,35 +121,35 @@ class RecallTools:
         """Search by meaning: the pages that best answer `query`, with the passage of each top
         hit, what it adds (what held on a past day, the user's needs, visited pages) and, when
         nothing fits, what the search covered. `check`: vet text written as the user instead."""
-        rc = _Recall(query, limit, hops, check, chats, since, until, source)
-        rc.sentences = self._check_sentences(query) if check else []
-        rc.explicit = not check and as_of is not None  # as_of beats the question's range
-        rc.held_day = self._as_of_range(as_of) if rc.explicit else None
+        call = _Recall(query, limit, hops, check, chats, since, until, source)
+        call.sentences = self._check_sentences(query) if check else []
+        call.explicit = not check and as_of is not None  # as_of beats the question's range
+        call.held_day = self._as_of_range(as_of) if call.explicit else None
         self._refresh_index()
         # a date, an order or a service in the words filters and sorts (keepfold.query); a
         # check is the user's own text, never a search question
-        rc.q = None if check else self._query(query)
-        rc.keep = self._q_keep(rc.q, self._keep(since, until, source))
-        rc.hits, rc.notice = self._recall_search(rc)
+        call.q = None if check else self._query(query)
+        call.keep = self._q_keep(call.q, self._keep(since, until, source))
+        call.hits, call.notice = self._recall_search(call)
         if not check:  # a check is a draft to vet, not a search: no eval row
-            self._note_recall("keepfold_recall", query, [h["id"] for h in rc.hits])
-        self._recall_serve(rc)
-        out = self._recall_out(rc)
+            self._note_recall("keepfold_recall", query, [h["id"] for h in call.hits])
+        self._recall_serve(call)
+        out = self._recall_out(call)
         if not check:
-            self._add_evidence(rc, out)
-        if rc.notice:
-            out["notice"] = rc.notice
-        self._add_next(rc, out)
-        self._add_extras(rc, out)
+            self._add_evidence(call, out)
+        if call.notice:
+            out["notice"] = call.notice
+        self._add_next(call, out)
+        self._add_extras(call, out)
         xray.record(
             self.vault,
             "keepfold_recall",
             self.sessions.client,  # ids only
-            {"recalled": _hit_ids(rc.hits)},
+            {"recalled": _hit_ids(call.hits)},
             {},
             len(str(out.get("text") or "")),
         )
-        return self._said(rc.q, out, True)
+        return self._said(call.q, out, True)
 
     def _check_sentences(self, text: str) -> list[str]:
         """The sentences of text written as the user, to check against their
@@ -162,21 +162,21 @@ class RecallTools:
             )
         return sentences
 
-    def _recall_search(self, rc: _Recall) -> tuple[list[dict], str | None]:
+    def _recall_search(self, call: _Recall) -> tuple[list[dict], str | None]:
         """The ranked pages and the search's notice. The filter runs inside the rank, so it
         picks from every match, not the top MAX_LIMIT."""
         from keepfold import (
             semantic,  # numpy and the model load on first use, not at start
         )
 
-        q, keep = rc.q, rc.keep
+        q, keep = call.q, call.keep
         picks = keep is not None or bool(q and q.sort)  # the filter or sort reads the pool
         hits, notice = semantic.search(
             self.index,
-            rc.topic,
-            semantic.MAX_LIMIT if picks else rc.limit,
-            rc.hops,
-            chats=rc.chats,
+            call.topic,
+            semantic.MAX_LIMIT if picks else call.limit,
+            call.hops,
+            chats=call.chats,
             quiet=self._quiet(),
             near=not picks,
             keep=keep,
@@ -188,68 +188,72 @@ class RecallTools:
                     self.index,
                     q.topic,
                     n,
-                    rc.hops,
-                    chats=rc.chats,
+                    call.hops,
+                    chats=call.chats,
                     quiet=self._quiet(),
                     near=True,
-                    keep=self._q_keep(q, self._keep(rc.since, rc.until, rc.source), soft=True),
+                    keep=self._q_keep(
+                        q, self._keep(call.since, call.until, call.source), soft=True
+                    ),
                 )[0]
 
-            cap = max(1, min(semantic.MAX_LIMIT, int(rc.limit)))
+            cap = max(1, min(semantic.MAX_LIMIT, int(call.limit)))
             hits = self._q_hits(q, hits, keep, cap, fill)
         return hits, notice
 
-    def _recall_serve(self, rc: _Recall) -> None:
+    def _recall_serve(self, call: _Recall) -> None:
         """Read what serving the hits needs (one read of the log) and put them in the order the
         user sees them."""
-        hits = rc.hits
-        rc.evs = list(self.log.iter_events()) if hits else []  # one read for the three below
-        rc.outside = session_mod.exposed_pages(rc.evs) if hits else set()
-        rc.asks = self._cascade(rc.evs, rc.topic) if hits and not rc.check else {}
-        rc.og = self._origin(rc.evs) if hits else None
-        rc.ranked = hits  # the weak verdict reads the ranked list, not the anchors
-        if not hits or rc.check:
+        hits = call.hits
+        call.evs = list(self.log.iter_events()) if hits else []  # one read for the three below
+        call.outside = session_mod.exposed_pages(call.evs) if hits else set()
+        call.asks = self._cascade(call.evs, call.topic) if hits and not call.check else {}
+        call.og = self._origin(call.evs) if hits else None
+        call.ranked = hits  # the weak verdict reads the ranked list, not the anchors
+        if not hits or call.check:
             return
         from keepfold import semantic
 
-        q = rc.q
+        q = call.q
         # a chat hit whose matched words sit in a pasted web quote is `web`
-        rc.og = origin.for_query(rc.og, self.index._notes, semantic._words(rc.topic), anchor.tokens)
-        if not (q.between or q.sort or rc.explicit):  # the newest own restatement first
+        call.og = origin.for_query(
+            call.og, self.index._notes, semantic._words(call.topic), anchor.tokens
+        )
+        if not (q.between or q.sort or call.explicit):  # the newest own restatement first
             hits = supersede.latest_first(
                 hits,
                 q.topic,
-                rc.query,
-                rc.og,
+                call.query,
+                call.og,
                 self.index._notes,
-                lambda want: self._holding(want, hits, rc.keep, rc.chats),
+                lambda want: self._holding(want, hits, call.keep, call.chats),
             )
         # the user's own statement on the question goes directly above an outside hit
-        rc.hits = anchor.serve(
+        call.hits = anchor.serve(
             self.index,
             self.vault,
             hits,
-            rc.topic,
-            evs=rc.evs,
-            og=rc.og,
-            keep=rc.keep,
+            call.topic,
+            evs=call.evs,
+            og=call.og,
+            keep=call.keep,
             quiet=self._quiet(),
-            outside=rc.outside,
-            ai_lines=self._ai_lines_for(rc.evs),
+            outside=call.outside,
+            ai_lines=self._ai_lines_for(call.evs),
         )
 
-    def _recall_out(self, rc: _Recall) -> dict[str, Any]:
+    def _recall_out(self, call: _Recall) -> dict[str, Any]:
         """The hits as rows and as the wrapped text the AI app reads."""
-        hits, og = rc.hits, rc.og
+        hits, og = call.hits, call.og
         lines = "\n".join(
             f"- [[{h['id']}]] {origin.neutral(str(h['title']))} "
             + origin.tag(og(h["id"]))
             + (anchor.ANCHOR_SAYS if h.get("anchor_for") else "")
-            + (" (from outside text)" if h["id"] in rc.outside else "")
+            + (" (from outside text)" if h["id"] in call.outside else "")
             + (" (outside the dates asked)" if h.get("outside") else "")
-            + cascade.line(rc.asks.get(h["id"]))
+            + cascade.line(call.asks.get(h["id"]))
             + (f" — {origin.neutral(str(h['summary']))}" if h["summary"] else "")
-            + ("" if rc.check else self._excerpt(h, og))
+            + ("" if call.check else self._excerpt(h, og))
             for h in hits
         )
         # the shared index scores with every page's statistics, so a client with a
@@ -264,14 +268,14 @@ class RecallTools:
                 {
                     **{k: h[k] for k in keys if k in h},
                     "origin": og(h["id"]),
-                    **({"ask": rc.asks[h["id"]][0]} if h["id"] in rc.asks else {}),
+                    **({"ask": call.asks[h["id"]][0]} if h["id"] in call.asks else {}),
                 }
                 for h in hits
             ],
             "text": _wrap("recall", lines) if hits else "",
         }
 
-    def _add_evidence(self, rc: _Recall, out: dict[str, Any]) -> None:
+    def _add_evidence(self, call: _Recall, out: dict[str, Any]) -> None:
         """The evidence of the top hits, where in the page and what, and the relative
         days a chat's text resolves to."""
         from keepfold import (
@@ -279,22 +283,22 @@ class RecallTools:
             semantic,
         )
 
-        for h, row in zip(rc.hits[:EVIDENCE], out["hits"], strict=False):
+        for h, row in zip(call.hits[:EVIDENCE], out["hits"], strict=False):
             n = self.index._notes[h["id"]]
             if drop := self._unheld(h["id"]):  # no held line in a me/ page's passage
                 n = {**n, "body": drop(n["body"])}
-            row["at"], text = semantic.passage(n, h.get("at", 0), rc.query)
+            row["at"], text = semantic.passage(n, h.get("at", 0), call.query)
             row["passage"] = _wrap(h["id"], text)
             self._expose_on(h["id"], n["kind"], n["fields"])
-        words = semantic._words(rc.query)
-        for h, row in zip(rc.hits, out["hits"], strict=False):  # a chat's relative days, resolved
+        words = semantic._words(call.query)
+        for h, row in zip(call.hits, out["hits"], strict=False):  # a chat's relative days, resolved
             body = self.index._notes[h["id"]]["body"]
             if drop := self._unheld(h["id"]):
                 body = drop(body)
             if got := reldates.lines(body, words):
                 row["dates"] = _wrap(h["id"], "\n".join(got))
 
-    def _weak_verdict(self, rc: _Recall) -> tuple[str, bool]:
+    def _weak_verdict(self, call: _Recall) -> tuple[str, bool]:
         """RR-14: (the question's word that no page has, whether the answer is weak). Weak when,
         with the model, no hit cleared the meaning floor (keyword or linked hits only); a
         range's own pages, listed for a question with no words, are not. When the cosine does
@@ -303,32 +307,32 @@ class RecallTools:
         page is weak too: a near miss clears the floor."""
         from keepfold import semantic
 
-        words, ranked = rc.topic, rc.ranked
+        words, ranked = call.topic, call.ranked
         embed = semantic.embedder_at(self.vault.root)
         # a sort or a range listing ("dated") answers by the filter, not by the words
-        listed = bool(rc.q and rc.q.sort) or any(h["match"] == "dated" for h in ranked)
-        gap = "" if rc.check or listed else semantic.weak_word(self.index, words, ranked, embed)
+        listed = bool(call.q and call.q.sort) or any(h["match"] == "dated" for h in ranked)
+        gap = "" if call.check or listed else semantic.weak_word(self.index, words, ranked, embed)
         weak = bool(gap)
         if embed is not None and semantic.cosine_counts(words, embed):
             weak = (
                 weak
                 or bool(ranked)
-                and not rc.notice
+                and not call.notice
                 and all(h["match"] not in ("similar", "dated") for h in ranked)
             )
         return gap, weak
 
-    def _add_next(self, rc: _Recall, out: dict[str, Any]) -> None:
+    def _add_next(self, call: _Recall, out: dict[str, Any]) -> None:
         """`next`: read a hit, or (nothing fits) what the search covered and how to go on."""
-        gap, weak = self._weak_verdict(rc)
-        if rc.hits and not weak:
+        gap, weak = self._weak_verdict(call)
+        if call.hits and not weak:
             out["next"] = self._next(
                 "Call keepfold_read on an id for details (with a hit's at= "
                 "to read around its passage); cite pages as [[id]]."
             )
             return
         out["searched"] = self._searched(
-            (), rc.keep, "keyword" if rc.notice else "keyword + meaning", rc.chats
+            (), call.keep, "keyword" if call.notice else "keyword + meaning", call.chats
         )
         out["next"] = self._next(
             self._absent(
@@ -336,30 +340,30 @@ class RecallTools:
                 weak,
                 (f'No page has "{gap}"; these hits share only other words. ' if gap else "")
                 + "Try other words"
-                + ("." if rc.chats else " or chats=true."),
+                + ("." if call.chats else " or chats=true."),
             )
         )
 
-    def _add_extras(self, rc: _Recall, out: dict[str, Any]) -> None:
+    def _add_extras(self, call: _Recall, out: dict[str, Any]) -> None:
         """What a recall adds to its pages: the draft check's verdicts, or the lines that held on
         the asked day, the user's standing needs and the pages they visited."""
-        if rc.check:
-            out["checks"] = self._checks(rc.sentences)
+        if call.check:
+            out["checks"] = self._checks(call.sentences)
             out["next"] = CHECK_NEXT
             return
         held = (
             ""
-            if rc.explicit and rc.held_day is None
-            else self._as_of(rc.q, rc.evs or None, rc.held_day)
+            if call.explicit and call.held_day is None
+            else self._as_of(call.q, call.evs or None, call.held_day)
         )
         if held:
             out["as_of"] = _wrap("as_of", held)  # the lines that held in the range
-        if standing := self._needs(rc.query):  # a request gets the user's needs
+        if standing := self._needs(call.query):  # a request gets the user's needs
             out["needs"] = _wrap(
                 "needs",
                 "\n".join(f"- [[{pid}]] ({day}) {text}" for day, pid, text in standing),
             )
-        if seen := self._visits(rc.topic, rc.q):
+        if seen := self._visits(call.topic, call.q):
             out["visits"] = _wrap("visits", "\n".join(seen))  # no page ids
 
     def _as_of_range(self, as_of: str) -> tuple[str, str] | None:
