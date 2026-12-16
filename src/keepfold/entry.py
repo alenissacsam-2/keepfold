@@ -28,7 +28,7 @@ def _stdout_gone() -> bool:
     """True when stdout's reader has gone: its buffered text cannot be flushed any more."""
     try:
         sys.stdout.flush()
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return True
     return False
 
@@ -38,7 +38,7 @@ def reader_gone() -> None:
     (the recipe of the Python docs), so the interpreter's final flush does not raise again."""
     try:
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
-    except (OSError, ValueError):  # no stdout to point away: nothing is left to flush either
+    except OSError, ValueError:  # no stdout to point away: nothing is left to flush either
         pass
     raise SystemExit(1)
 

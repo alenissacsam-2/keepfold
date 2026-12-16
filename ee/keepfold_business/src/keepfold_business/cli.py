@@ -196,9 +196,6 @@ def hook(
     raise typer.Exit(fn(client) or 0)
 
 
-# Design tasks behind the help lines below (the help shows plain words only): bridge B7, leave and
-# hook C3, users B2/B9, groups R73, connector R45, scim R22, token and kill B2, audit B5, forget,
-# export and backup B8, hold R24, import R81, backup-setup R37 T6, backup-shred R37 T7, restore R32.
 _passthrough("users", "users", "Add, list, disable and delete users and set roles.")
 _passthrough(
     "groups",
@@ -219,8 +216,7 @@ _passthrough("hold", "cascade", "Put a shared space on legal hold, or lift it.")
 _passthrough(
     "import",
     "teamimport",
-    "Import another memory tool's export: a scope map, then "
-    "people, spaces or the unclaimed area.",
+    "Import another memory tool's export: a scope map, then people, spaces or the unclaimed area.",
 )
 _passthrough("export", "exports", "Export a space or a user's personal space.")
 _passthrough("backup", "rootbackup", "Back up the team root to a folder.")
