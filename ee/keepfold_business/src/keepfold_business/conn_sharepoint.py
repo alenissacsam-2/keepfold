@@ -41,13 +41,12 @@ verified-domain address; a guest never maps). Every upstream string is untrusted
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
-from html.parser import HTMLParser
 from urllib.parse import quote
 
 from keepfold_business import conn, conn_graph, conn_text
+from keepfold_business.conn_answer import digest_of, json_object, load_cursor, rows_of
 from keepfold_business.conn_graph import GUID_RE, Graph
 from keepfold_business.conn_sync import NotFound, SyncError
 
@@ -154,62 +153,49 @@ def _stamp(s) -> str:
     return s if isinstance(s, str) and TIME_RE.fullmatch(s) else ""
 
 
-def _json(raw: bytes):
-    try:
-        return json.loads(raw)
-    except ValueError:
-        raise SyncError("bad_answer") from None
+BLOCK_TAGS = frozenset(
+    {"p", "br", "li", "div", "h1", "h2", "h3", "h4", "tr"}
+)  # a line break at each
 
 
-def _obj(raw: bytes) -> dict:
-    d = _json(raw)
-    if not isinstance(d, dict):
-        raise SyncError("bad_answer")
-    return d
+def _is_mirrorable_file(it: dict) -> bool:
+    """Is this item answer a live file of a kind this module mirrors, small enough to read?"""
+    name, size = it.get("name"), it.get("size")
+    return not (
+        "deleted" in it
+        or not isinstance(it.get("file"), dict)
+        or not _mirrored(name)
+        or not isinstance(size, int)
+        or isinstance(size, bool)
+        or size > MAX_FILE
+    )
 
 
-def _rows(d, key: str = "value") -> list[dict]:
-    rows = d.get(key) if isinstance(d, dict) else None
-    if not isinstance(rows, list) or not all(isinstance(x, dict) for x in rows):
-        raise SyncError("bad_answer")
-    return rows
+def _granted(s: dict) -> set[tuple[str, str]]:
+    """What one granted-to identity set names: users, groups and a SharePoint site group."""
+    out: set[tuple[str, str]] = set()
+    for facet, tag in (("user", "u"), ("group", "g")):
+        f = s.get(facet)
+        if isinstance(f, dict) and (i := _guid(f.get("id"))):
+            out.add((tag, i))  # an id that is no GUID ("Everyone" claims) is skipped
+    sg = s.get("siteGroup")
+    if isinstance(sg, dict) and isinstance(sg.get("id"), str) and GROUP_ID_RE.fullmatch(sg["id"]):
+        out.add(("sg", sg["id"]))
+    return out
 
 
-def _digest(readers) -> str:
-    return hashlib.blake2b("\0".join(sorted(readers)).encode(), digest_size=16).hexdigest()
-
-
-class _Text(HTMLParser):
-    """Text of a web part's HTML: tags, scripts and styles dropped."""
-
-    def __init__(self):
-        super().__init__()
-        self.bits: list[str] = []
-        self._skip = 0
-
-    def handle_starttag(self, tag, attrs):
-        if tag in ("script", "style"):
-            self._skip += 1
-        elif tag in ("p", "br", "li", "div", "h1", "h2", "h3", "h4", "tr"):
-            self.bits.append("\n")
-
-    def handle_endtag(self, tag):
-        if tag in ("script", "style") and self._skip:
-            self._skip -= 1
-
-    def handle_data(self, data):
-        if not self._skip:
-            self.bits.append(data)
-
-
-def _html_text(html) -> str:
-    p = _Text()
-    try:
-        p.feed(html if isinstance(html, str) else "")
-        p.close()
-    except Exception:  # noqa: BLE001  hostile markup: no text, never a crash
-        return ""
-    return re.sub(r"\n\s*\n+", "\n", re.sub(r"[ \t]+", " ", "".join(p.bits))).strip()
+def _login_claim(login: str) -> tuple[str, str] | None:
+    """`("u", email)` for a membership claim, `("g", GUID)` for a tenant or federated group claim,
+    else None (a `_o` owners suffix is no GUID: nobody)."""
+    claim = login.rsplit("|", 2)
+    if len(claim) != 3:
+        return None
+    if claim[0] == "i:0#.f" and claim[1] == "membership":
+        return "u", claim[2]
+    kinds = (("c:0t.c", "tenant"), ("c:0o.c", "federateddirectoryclaimprovider"))
+    if (claim[0], claim[1]) in kinds and (gid := _guid(claim[2])):
+        return "g", gid
+    return None
 
 
 def _web_parts(node, out: list[str], depth: int = 0) -> None:
@@ -218,7 +204,11 @@ def _web_parts(node, out: list[str], depth: int = 0) -> None:
         return
     if isinstance(node, dict):
         if node.get("@odata.type") == "#microsoft.graph.textWebPart":
-            out.append(_html_text(node.get("innerHtml")))
+            out.append(
+                conn_text.html_to_text(
+                    node["innerHtml"] if isinstance(node.get("innerHtml"), str) else "", BLOCK_TAGS
+                )
+            )
         for v in node.values():
             _web_parts(v, out, depth + 1)
     elif isinstance(node, list):
@@ -227,11 +217,7 @@ def _web_parts(node, out: list[str], depth: int = 0) -> None:
 
 
 def _cursor(raw) -> dict:
-    try:
-        d = json.loads(raw) if raw else {}
-    except ValueError:
-        d = {}
-    d = d if isinstance(d, dict) else {}
+    d = load_cursor(raw)
     return {
         "t": {
             k: v for k, v in (d.get("t") or {}).items() if isinstance(k, str) and isinstance(v, str)
@@ -250,7 +236,7 @@ def _cursor(raw) -> dict:
 # ---- the connector -------------------------------------------------------------------------------
 
 
-class SharePoint:
+class SharePoint(conn_graph.GraphHooks):
     kind = "sharepoint"
 
     def __init__(self, cfg: dict):
@@ -261,15 +247,6 @@ class SharePoint:
         self._page: tuple[str, list, str | None, str | None] | None = None  # the last delta page
         self._sg: dict[tuple[str, str], tuple[frozenset, frozenset]] = {}  # site groups, this turn
 
-    def hosts(self) -> tuple[str, ...]:
-        return self.g.hosts()
-
-    def auth(self, secret: bytes, http) -> dict[str, str]:
-        return self.g.auth(secret, http)
-
-    def identities(self, http) -> list[tuple[str, str, str]]:
-        return self.g.identities(http)
-
     # -- the libraries
 
     def _layout(self, http) -> dict[str, tuple[str, str]]:
@@ -278,30 +255,33 @@ class SharePoint:
         if self._lay is None:
             lay: dict[str, tuple[str, str]] = {}
             for entry in self.sites:
-                host, _, path = entry.partition(":")
-                try:
-                    site = _obj(
-                        self.g.get(http, f"{self.g.base}/sites/{host}:{path}?$select=id")[2]
-                    )
-                except NotFound:
-                    continue
-                sid = site.get("id")
-                if not isinstance(sid, str) or not SITE_ID_RE.fullmatch(sid):
-                    raise SyncError("bad_answer")
-                for dr in self.g.pages(
-                    http,
-                    f"{self.g.base}/sites/{sid}/drives?$select=id,name,driveType",
-                    gone_ok=True,
-                ):
-                    did = dr.get("id")
-                    if (
-                        dr.get("driveType") == "documentLibrary"
-                        and isinstance(did, str)
-                        and DRIVE_RE.fullmatch(did)
-                    ):
-                        lay[did] = (sid, f"https://{host}{path}")
+                lay.update(self._site_drives(http, entry))
             self._lay = lay
         return self._lay
+
+    def _site_drives(self, http, entry: str) -> dict[str, tuple[str, str]]:
+        """The document libraries of one configured site (`host:path`), by drive id; none when the
+        site is gone."""
+        host, _, path = entry.partition(":")
+        try:
+            site = json_object(self.g.get(http, f"{self.g.base}/sites/{host}:{path}?$select=id")[2])
+        except NotFound:
+            return {}
+        sid = site.get("id")
+        if not isinstance(sid, str) or not SITE_ID_RE.fullmatch(sid):
+            raise SyncError("bad_answer")
+        out: dict[str, tuple[str, str]] = {}
+        for dr in self.g.pages(
+            http, f"{self.g.base}/sites/{sid}/drives?$select=id,name,driveType", gone_ok=True
+        ):
+            did = dr.get("id")
+            if (
+                dr.get("driveType") == "documentLibrary"
+                and isinstance(did, str)
+                and DRIVE_RE.fullmatch(did)
+            ):
+                out[did] = (sid, f"https://{host}{path}")
+        return out
 
     def _walk(self, http, drive: str) -> tuple[list[dict], str]:
         """Every item of a drive's full delta listing and its delta link, or an error."""
@@ -366,19 +346,8 @@ class SharePoint:
         out: set[tuple[str, str]] = set()
         many = p.get("grantedToIdentitiesV2")
         for s in [p.get("grantedToV2"), *(many if isinstance(many, list) else [])]:
-            if not isinstance(s, dict):
-                continue
-            for facet, tag in (("user", "u"), ("group", "g")):
-                f = s.get(facet)
-                if isinstance(f, dict) and (i := _guid(f.get("id"))):
-                    out.add((tag, i))  # an id that is no GUID ("Everyone" claims) is skipped
-            sg = s.get("siteGroup")
-            if (
-                isinstance(sg, dict)
-                and isinstance(sg.get("id"), str)
-                and GROUP_ID_RE.fullmatch(sg["id"])
-            ):
-                out.add(("sg", sg["id"]))
+            if isinstance(s, dict):
+                out |= _granted(s)
         return out
 
     def _site_group(self, http, drive: str, gid: str) -> tuple[frozenset, frozenset]:
@@ -389,46 +358,47 @@ class SharePoint:
             return self._sg[web, gid]
         if not web:
             raise SyncError("no_site")
+        try:
+            users, groups = self._site_group_members(http, web, gid)
+        except NotFound:
+            users, groups = set(), set()
+        self._sg[web, gid] = (frozenset(users), frozenset(groups))
+        return self._sg[web, gid]
+
+    def _site_group_members(self, http, web: str, gid: str) -> tuple[set[str], set[str]]:
+        """The user and group oids a site group's member list names, page by page."""
         users: set[str] = set()
         groups: set[str] = set()
         snap = None
         url: str | None = f"{web}/_api/web/sitegroups/getbyid({gid})/users?$select=LoginName"
         seen: set[str] = set()
-        try:
-            while url:
-                if url in seen or len(seen) >= MAX_REST_PAGES:
-                    raise SyncError("too_many_pages")
-                seen.add(url)
-                d = _obj(
-                    self.g.sp_get(
-                        http, url, headers={"Accept": "application/json;odata=nometadata"}
-                    )[2]
-                )
-                for row in _rows(d):
-                    login = row.get("LoginName")
-                    if not isinstance(login, str):
-                        continue
-                    claim = login.rsplit("|", 2)
-                    if len(claim) == 3 and claim[0] == "i:0#.f" and claim[1] == "membership":
-                        snap = snap or self.g.directory(http)
-                        if oid := snap.oid_of(claim[2]):
-                            users.add(oid)
-                    elif (
-                        len(claim) == 3
-                        and (claim[0], claim[1])
-                        in (
-                            ("c:0t.c", "tenant"),
-                            ("c:0o.c", "federateddirectoryclaimprovider"),
-                        )
-                        and (gid2 := _guid(claim[2]))
-                    ):  # a `_o` (owners) suffix is no GUID: nobody
-                        groups.add(gid2)
-                nxt = d.get("odata.nextLink") or d.get("@odata.nextLink")
-                url = nxt if isinstance(nxt, str) else None
-        except NotFound:
-            users, groups = set(), set()
-        self._sg[web, gid] = (frozenset(users), frozenset(groups))
-        return self._sg[web, gid]
+        while url:
+            if url in seen or len(seen) >= MAX_REST_PAGES:
+                raise SyncError("too_many_pages")
+            seen.add(url)
+            d = json_object(
+                self.g.sp_get(http, url, headers={"Accept": "application/json;odata=nometadata"})[2]
+            )
+            snap = self._add_members(http, rows_of(d, "value"), users, groups, snap)
+            nxt = d.get("odata.nextLink") or d.get("@odata.nextLink")
+            url = nxt if isinstance(nxt, str) else None
+        return users, groups
+
+    def _add_members(self, http, rows: list[dict], users: set, groups: set, snap):
+        """Add the users and groups of a page of site group members; returns the directory
+        snapshot, read the first time a user claim needs it."""
+        for row in rows:
+            login = row.get("LoginName")
+            claim = _login_claim(login) if isinstance(login, str) else None
+            if claim is None:
+                continue
+            if claim[0] == "g":
+                groups.add(claim[1])
+                continue
+            snap = snap or self.g.directory(http)
+            if oid := snap.oid_of(claim[1]):
+                users.add(oid)
+        return snap
 
     def _readers(self, http, drive: str, claims) -> tuple[frozenset[str], frozenset[str]]:
         users: set[str] = set()
@@ -472,16 +442,16 @@ class SharePoint:
                 raise SyncError("bad_answer")
             claims, tag = hit[1], hit[0]
         else:
-            d = _obj(raw)
+            d = json_object(raw)
             nxt = d.get("@odata.nextLink")
-            rows = _rows(d) + (self.g.pages(http, nxt) if isinstance(nxt, str) else [])
+            rows = rows_of(d, "value") + (self.g.pages(http, nxt) if isinstance(nxt, str) else [])
             claims = frozenset(c for p in rows for c in self._claims(p))
             e = h.get("etag")  # a list in several pages has no one etag: it is read whole each time
             tag = e if isinstance(e, str) and len(e) < 200 and not nxt else None
         # resolved at every pass, 304 or not: a site group changes without the list changing
         readers, groups = self._readers(http, drive, claims)
         _PERMS[ck] = (tag, claims, groups)
-        digest = _digest(readers)
+        digest = digest_of(*sorted(readers))
         if digest == etag:
             raise conn.Unchanged
         return conn.Acl(scope, readers, False, digest)
@@ -524,12 +494,7 @@ class SharePoint:
         try:
             items, nxt, dl = self._delta_page(http, st["u"])
         except NotFound:
-            if st["u"] == self._delta_start(cur):  # the library is gone
-                st["d"].append(cur)
-                st["c"], st["u"], st["o"] = "", "", 0
-            else:  # a stale delta link (410): a full listing of this drive
-                st["t"].pop(cur, None)
-                st["u"], st["o"] = self._delta_start(cur), 0
+            self._drive_missing(st, cur)
             return [], json.dumps(st, separators=(",", ":"), sort_keys=True), True
         chunk = items[st["o"] : st["o"] + limit]
         out = []
@@ -539,15 +504,29 @@ class SharePoint:
         st["o"] += len(chunk)
         if st["o"] >= len(items):
             st["o"] = 0
-            if nxt:
-                st["u"] = nxt
-            elif dl:
-                st["t"][cur] = dl
-                st["d"].append(cur)
-                st["c"], st["u"] = "", ""
-            else:
-                raise SyncError("bad_answer")
+            self._next_page(st, cur, nxt, dl)
         return out, json.dumps(st, separators=(",", ":"), sort_keys=True), True
+
+    def _drive_missing(self, st: dict, cur: str) -> None:
+        """The page answered 404: the library is gone, or its stored delta link is stale (410)."""
+        if st["u"] == self._delta_start(cur):  # the library is gone
+            st["d"].append(cur)
+            st["c"], st["u"], st["o"] = "", "", 0
+        else:  # a stale delta link (410): a full listing of this drive
+            st["t"].pop(cur, None)
+            st["u"], st["o"] = self._delta_start(cur), 0
+
+    @staticmethod
+    def _next_page(st: dict, cur: str, nxt: str | None, dl: str | None) -> None:
+        """A page is fully handed out: go on to the next, or finish the drive (its delta link)."""
+        if nxt:
+            st["u"] = nxt
+        elif dl:
+            st["t"][cur] = dl
+            st["d"].append(cur)
+            st["c"], st["u"] = "", ""
+        else:
+            raise SyncError("bad_answer")
 
     def _change(self, drive: str, it: dict) -> conn.Change | None:
         iid = it.get("id")
@@ -562,7 +541,7 @@ class SharePoint:
     # -- one item
 
     def _item(self, http, drive: str, iid: str) -> dict:
-        return _obj(
+        return json_object(
             self.g.get(
                 http, f"{self.g.base}/drives/{_enc(drive)}/items/{iid}?$select={ITEM_FIELDS}"
             )[2]
@@ -577,43 +556,15 @@ class SharePoint:
         if drive not in lay:
             return None
         it = self._item(http, drive, iid)  # a 404 is the framework's "gone"
-        name, size = it.get("name"), it.get("size")
-        if (
-            "deleted" in it
-            or not isinstance(it.get("file"), dict)
-            or not _mirrored(name)
-            or not isinstance(size, int)
-            or isinstance(size, bool)
-            or size > MAX_FILE
-        ):
+        if not _is_mirrorable_file(it):
             return None
-        title, kind = name, "file"
-        if _ext(name) == PAGE_EXT:
-            ids = it.get("sharepointIds")
-            pid = _guid(ids.get("listItemUniqueId")) if isinstance(ids, dict) else None
-            if pid is None:
-                return None
-            body, title = self._site_page(http, lay[drive][0], pid, name)
-            if body is None:
-                return None
-            kind = "page"
+        if _ext(it.get("name")) == PAGE_EXT:
+            read = self._read_site_page(http, lay[drive][0], it)
         else:
-            url = it.get("@microsoft.graph.downloadUrl")
-            if not isinstance(url, str):
-                return None
-            try:
-                data = self.g.download(http, url)
-            except SyncError as e:
-                if e.reason == "download_host":  # a host that is not ours: skipped, never fetched
-                    return None
-                raise
-            body = (
-                conn_text.office(name, data)
-                if _ext(name) in OFFICE_EXT
-                else data.decode("utf-8", "replace")
-            )
-            if body is None:  # refused by a cap, a DTD or a bad zip
-                return None
+            read = self._read_file(http, it)
+        if read is None:
+            return None
+        body, title, kind = read
         by = (
             (it.get("lastModifiedBy") or {}).get("user")
             if isinstance(it.get("lastModifiedBy"), dict)
@@ -632,6 +583,34 @@ class SharePoint:
             _stamp(it.get("lastModifiedDateTime")),
         )
 
+    def _read_site_page(self, http, site: str, it: dict) -> tuple[str, str, str] | None:
+        """`(text, title, "page")` of an `.aspx` file that is a site page, else None."""
+        ids = it.get("sharepointIds")
+        pid = _guid(ids.get("listItemUniqueId")) if isinstance(ids, dict) else None
+        if pid is None:
+            return None
+        body, title = self._site_page(http, site, pid, it["name"])
+        return None if body is None else (body, title, "page")
+
+    def _read_file(self, http, it: dict) -> tuple[str, str, str] | None:
+        """`(text, name, "file")` of a text or Office file; None when it is skipped or refused."""
+        name = it["name"]
+        url = it.get("@microsoft.graph.downloadUrl")
+        if not isinstance(url, str):
+            return None
+        try:
+            data = self.g.download(http, url)
+        except SyncError as e:
+            if e.reason == "download_host":  # a host that is not ours: skipped, never fetched
+                return None
+            raise
+        body = (
+            conn_text.office(name, data)
+            if _ext(name) in OFFICE_EXT
+            else data.decode("utf-8", "replace")
+        )
+        return None if body is None else (body, name, "file")  # None: a cap, a DTD or a bad zip
+
     def _origin(self, http, by: dict) -> str:
         """`member` only for an enabled Member of the tenant; anyone else (a guest, an app, an
         unknown id) is `external`."""
@@ -640,7 +619,7 @@ class SharePoint:
 
     def _site_page(self, http, site: str, pid: str, name: str) -> tuple[str | None, str]:
         try:
-            d = _obj(
+            d = json_object(
                 self.g.get(
                     http,
                     f"{self.g.base}/sites/{site}/pages/{pid}/"

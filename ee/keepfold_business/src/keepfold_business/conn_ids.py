@@ -39,6 +39,7 @@ def _note(
     actor: str,
     via: str,
     cid: str,
+    *,
     change: str,
     how: str,
     user: str | None = None,
@@ -107,71 +108,112 @@ def apply_identities(
     for a weaker source over a stronger one, nor for an ambiguous or unknown id. `email_domains`
     (L4, a kind whose upstream does not vouch for an email): an `email` entry counts only when its
     domain is in this set (empty: none does); None: no check."""
-    n = {"added": 0, "changed": 0, "ambiguous": 0}
+    mapper = _Mapper(root, st, cid, actor, via)
     if st.connectors_get(cid) is None:
-        return n
+        return mapper.n
+    logins, cand = _collect_entries(st, entries, email_domains)
+    mapper.load_rows()
+    mapper.resolve_pending(logins)
+    mapper.apply_candidates(cand)
+    return mapper.n
+
+
+def _valid_entry(ext, how, value) -> bool:
+    """An identities entry of the right types, with an ext that fits and a value of sane length."""
+    return bool(
+        isinstance(ext, str)
+        and isinstance(how, str)
+        and isinstance(value, str)
+        and conn.EXT_RE.fullmatch(ext)
+        and len(value) <= VALUE_MAX
+    )
+
+
+def _collect_entries(st: Store, entries, email_domains: frozenset[str] | None):
+    """Sort the entries into `logins` (login -> the exts that claim it) and `cand` (ext -> how ->
+    the active user ids its email matches)."""
     logins: dict[str, set[str]] = {}
-    cand: dict[str, dict[str, set[str]]] = {}  # ext -> how -> user ids
+    cand: dict[str, dict[str, set[str]]] = {}
     for ext, how, value in entries:
-        if not (
-            isinstance(ext, str)
-            and isinstance(how, str)
-            and isinstance(value, str)
-            and conn.EXT_RE.fullmatch(ext)
-            and len(value) <= VALUE_MAX
-        ):
+        if not _valid_entry(ext, how, value):
             continue
         value = value.strip().lower()
         if how == "login":
             logins.setdefault(value, set()).add(ext)
         elif how in ("idp", "email") and "@" in value:
-            if (
-                how == "email"
-                and email_domains is not None
-                and value.rpartition("@")[2] not in email_domains
-            ):
+            if how == "email" and _outside_team(value, email_domains):
                 continue  # not a team domain: this email is only the upstream's word
             u = st.users_by_email(value)
             ids = cand.setdefault(ext, {}).setdefault(how, set())
             if u and u["status"] == "active":
                 ids.add(u["id"])
-    rows = {r["ext"]: r for r in st.conn_ids_list(cid=cid)}
-    for r in [r for r in rows.values() if r["ext"].startswith(PENDING)]:  # admin logins first
-        exts = logins.get(r["ext"][len(PENDING) :], set())
-        if len(exts) != 1:  # not found yet, or two ids claim the login: stay pending
-            continue
-        (ext,) = exts
-        held = rows.get(ext)
-        if held and held["how"] == "admin" and held["user_id"] != r["user_id"]:
-            st.conn_ids_remove(cid, r["ext"])  # two admin choices for one id: the admin resolves
-            _note(root, actor, via, cid, "ambiguous", "admin", r["user_id"])
-            n["ambiguous"] += 1
-            continue
+    return logins, cand
+
+
+def _outside_team(email: str, email_domains: frozenset[str] | None) -> bool:
+    """L4: is the email's domain missing from a team-domain list that is in force?"""
+    return email_domains is not None and email.rpartition("@")[2] not in email_domains
+
+
+class _Mapper:
+    """One identities pass over one connector: its rows, its counts and its audit context."""
+
+    def __init__(self, root, st: Store, cid: str, actor: str, via: str):
+        self.root, self.st, self.cid, self.actor, self.via = root, st, cid, actor, via
+        self.n = {"added": 0, "changed": 0, "ambiguous": 0}
+        self.rows: dict[str, dict] = {}
+
+    def load_rows(self) -> None:
+        """Read the connector's mappings (after the entries, which may call the upstream)."""
+        self.rows = {r["ext"]: r for r in self.st.conn_ids_list(cid=self.cid)}
+
+    def note(self, change: str, how: str, user: str | None = None, ext: str | None = None) -> None:
+        _note(self.root, self.actor, self.via, self.cid, change=change, how=how, user=user, ext=ext)
+
+    def resolve_pending(self, logins: dict[str, set[str]]) -> None:
+        """Swap each pending admin `login:` row for the id that now has that login."""
+        for r in [r for r in self.rows.values() if r["ext"].startswith(PENDING)]:
+            exts = logins.get(r["ext"][len(PENDING) :], set())
+            if len(exts) == 1:  # not found yet, or two ids claim the login: stay pending
+                self._resolve(r, *exts)
+
+    def _resolve(self, pending: dict, ext: str) -> None:
+        st, cid = self.st, self.cid
+        held = self.rows.get(ext)
+        if held and held["how"] == "admin" and held["user_id"] != pending["user_id"]:
+            st.conn_ids_remove(cid, pending["ext"])  # two admin choices for one id: admin resolves
+            self.note("ambiguous", "admin", pending["user_id"])
+            self.n["ambiguous"] += 1
+            return
         if not (held and held["how"] == "admin"):
-            st.conn_ids_set(cid, ext, r["user_id"], "admin", r["set_by"])
-        st.conn_ids_remove(cid, r["ext"])
-        rows[ext] = {"ext": ext, "user_id": r["user_id"], "how": "admin"}
-        _note(root, actor, via, cid, "resolve", "admin", r["user_id"], ext)
-        n["changed"] += 1
-    for ext, by_how in sorted(cand.items()):
-        how = min((h for h, ids in by_how.items() if ids), key=_rank, default=None)
-        if how is None:
-            continue  # nobody matched: grants nobody
-        ids = by_how[how]
-        if len(ids) > 1:
-            _note(root, actor, via, cid, "ambiguous", how, ext=ext)
-            n["ambiguous"] += 1
-            continue
-        (uid,) = ids
-        held = rows.get(ext)
+            st.conn_ids_set(cid, ext, pending["user_id"], "admin", pending["set_by"])
+        st.conn_ids_remove(cid, pending["ext"])
+        self.rows[ext] = {"ext": ext, "user_id": pending["user_id"], "how": "admin"}
+        self.note("resolve", "admin", pending["user_id"], ext)
+        self.n["changed"] += 1
+
+    def apply_candidates(self, cand: dict[str, dict[str, set[str]]]) -> None:
+        """Map each ext whose email matched exactly one active user, by its strongest source."""
+        for ext, by_how in sorted(cand.items()):
+            how = min((h for h, ids in by_how.items() if ids), key=_rank, default=None)
+            if how is None:
+                continue  # nobody matched: grants nobody
+            ids = by_how[how]
+            if len(ids) > 1:
+                self.note("ambiguous", how, ext=ext)
+                self.n["ambiguous"] += 1
+                continue
+            self._map_one(ext, how, *ids)
+
+    def _map_one(self, ext: str, how: str, uid: str) -> None:
+        held = self.rows.get(ext)
         if held and (
             _rank(held["how"]) < _rank(how) or (held["how"] == how and held["user_id"] == uid)
         ):
-            continue  # a stronger source, or already so: no write, no gen bump
-        if st.conn_ids_set(cid, ext, uid, how, actor):
-            _note(root, actor, via, cid, "changed" if held else "added", how, uid, ext)
-            n["changed" if held else "added"] += 1
-    return n
+            return  # a stronger source, or already so: no write, no gen bump
+        if self.st.conn_ids_set(self.cid, ext, uid, how, self.actor):
+            self.note("changed" if held else "added", how, uid, ext)
+            self.n["changed" if held else "added"] += 1
 
 
 # ---- admin operations (shared by the web routes and the CLI) -------------------------------------
@@ -207,7 +249,16 @@ def admin_map(root, st: Store, actor: str, via: str, cid, user, *, ext=None, log
     if held and held["user_id"] == uid and held["how"] == "admin":
         return
     st.conn_ids_set(c["id"], key, uid, "admin", actor)
-    _note(root, actor, via, c["id"], "changed" if held else "added", "admin", uid, key)
+    _note(
+        root,
+        actor,
+        via,
+        c["id"],
+        change="changed" if held else "added",
+        how="admin",
+        user=uid,
+        ext=key,
+    )
 
 
 def admin_unmap(root, st: Store, actor: str, via: str, cid, *, ext=None, login=None) -> bool:
@@ -215,7 +266,9 @@ def admin_unmap(root, st: Store, actor: str, via: str, cid, *, ext=None, login=N
     held = next((r for r in st.conn_ids_list(cid=c["id"]) if r["ext"] == key), None)
     if held is None or not st.conn_ids_remove(c["id"], key):
         return False
-    _note(root, actor, via, c["id"], "removed", held["how"], held["user_id"], key)
+    _note(
+        root, actor, via, c["id"], change="removed", how=held["how"], user=held["user_id"], ext=key
+    )
     return True
 
 

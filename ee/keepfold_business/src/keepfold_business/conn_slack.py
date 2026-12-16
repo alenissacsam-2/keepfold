@@ -63,7 +63,6 @@ error, a log or the audit chain."""
 
 from __future__ import annotations
 
-import hashlib
 import json
 import logging
 import re
@@ -72,7 +71,8 @@ from datetime import UTC, datetime, timedelta
 from urllib.parse import urlencode
 
 from keepfold_business import conn
-from keepfold_business.conn_sync import Denied, NotFound, RateLimited, Stop, SyncError
+from keepfold_business.conn_answer import digest_of, json_value, load_cursor
+from keepfold_business.conn_sync import Denied, NotFound, RateLimited, Stop, SyncError, http_now
 
 log = logging.getLogger(__name__)
 
@@ -139,8 +139,13 @@ def _utcnow() -> datetime:
 
 def _now(http) -> datetime:
     """The job's clock when the connector runs under it (so a fake clock drives the pacing)."""
-    run = getattr(http, "run", None)
-    return run.clock() if run is not None and hasattr(run, "clock") else _utcnow()
+    return http_now(http, _utcnow)
+
+
+def _untouched(root: dict, last_sweep: int, cut: int) -> bool:
+    """Is this root, in the window, untouched since the last sweep (no reply or edit after `cut`)?
+    `last_sweep` 0 means no sweep yet: every root counts."""
+    return bool(last_sweep) and max(root["us"], root["latest"], root["edited"]) <= cut
 
 
 def _micro(t: datetime) -> int:
@@ -197,21 +202,10 @@ def make(cfg: dict) -> Slack:
 # ---- small parsers -------------------------------------------------------------------------------
 
 
-def _json(raw: bytes):
-    try:
-        return json.loads(raw)
-    except ValueError:
-        raise SyncError("bad_answer") from None
-
-
 def _next(d: dict) -> str:
     meta = d.get("response_metadata")
     c = meta.get("next_cursor") if isinstance(meta, dict) else None
     return c if isinstance(c, str) and 0 < len(c) <= 500 else ""
-
-
-def _digest(ids) -> str:
-    return hashlib.blake2b("\0".join(sorted(ids)).encode(), digest_size=16).hexdigest()
 
 
 def _plain(m: dict) -> bool:
@@ -251,11 +245,7 @@ def _who(m: dict) -> str:
 
 
 def _cursor_in(raw) -> dict:
-    try:
-        d = json.loads(raw) if raw else {}
-    except ValueError:
-        d = {}
-    d = d if isinstance(d, dict) else {}
+    d = load_cursor(raw)
     cs = {}
     for k, v in d["c"].items() if isinstance(d.get("c"), dict) else ():
         if isinstance(k, str) and CHAN_RE.fullmatch(k) and isinstance(v, dict):
@@ -314,7 +304,7 @@ class Slack:
             self._pace(http, method)
         self._used += 1
         _, _, raw = http(f"{BASE}/{method}?{urlencode(params)}")
-        d = _json(raw)
+        d = json_value(raw)
         if not isinstance(d, dict):
             raise SyncError("bad_answer")
         if d.get("ok") is True:
@@ -399,7 +389,7 @@ class Slack:
             for u in self._all(http, "conversations.members", "members", channel=chan)
             if isinstance(u, str) and USER_RE.fullmatch(u)
         }  # a malformed id only narrows
-        digest = _digest(ids)
+        digest = digest_of(*sorted(ids))
         if digest == etag:
             raise conn.Unchanged
         return conn.Acl(
@@ -582,38 +572,59 @@ class Slack:
             if out:
                 return out, False
             raise
+        cs["k"] = self._read_roots(http, chan, roots, cs, d=d, limit=limit, out=out)
+        if cs["k"] < len(roots):
+            return out, False
+        return out, self._end_page(chan, cs, nxt)
+
+    def _read_roots(
+        self, http, chan: str, roots: list[dict], cs: dict, *, d: int, limit: int, out: list
+    ) -> int:
+        """Read the page's roots from the saved position, adding their changes to `out`, until the
+        page is done, `PER` changes are out, or a pause. Returns the position reached."""
         k0 = i = cs["k"]
         cut = d - SKEW
         try:
             while i < len(roots) and len(out) < PER:
                 r = roots[i]
-                if d and max(r["us"], r["latest"], r["edited"]) <= cut:
+                if _untouched(r, d, cut):
                     i += 1  # in the window but not touched since the last sweep
                     continue
                 if self._used >= limit - 1:
                     raise Stop("budget")
-                msgs = self._fetch(http, chan, r["ts"]) if r["n"] else [r["m"]]
+                msgs = self._root_messages(http, chan, r)
                 i += 1
-                if msgs and (it := self._item(chan, msgs)) is not None:
-                    self._texts[it.key] = it
-                    out.append(conn.Change(it.key, it.scope, updated=it.updated))
+                if (ch := self._root_change(chan, msgs)) is not None:
+                    out.append(ch)
         except NotFound:  # the thread went between the page and now: nothing to mirror
             i += 1
         except RateLimited, Stop:
             if not out and i == k0:
                 raise
-        cs["k"] = i
-        if i < len(roots):
-            return out, False
+        return i
+
+    def _root_messages(self, http, chan: str, r: dict) -> list:
+        """A thread's messages: fetched when it has replies, else just its root."""
+        return self._fetch(http, chan, r["ts"]) if r["n"] else [r["m"]]
+
+    def _root_change(self, chan: str, msgs: list) -> conn.Change | None:
+        """The change for one thread's messages (kept for `text`), or None when it is not one."""
+        if msgs and (it := self._item(chan, msgs)) is not None:
+            self._texts[it.key] = it
+            return conn.Change(it.key, it.scope, updated=it.updated)
+        return None
+
+    def _end_page(self, chan: str, cs: dict, nxt: str | None) -> bool:
+        """A page's roots are all handled: go on to the next page, or end the sweep (True)."""
         _PAGES.pop((self.cid, chan, cs["h"], cs["f"]), None)
         if nxt:
             cs["h"], cs["k"] = nxt, 0
-            return out, False
+            return False
         t = cs["t"]
         cs.clear()
         cs["d"] = t
         _keep(_SWEPT, (self.cid, chan), t)
-        return out, True
+        return True
 
     # -- one item
 
@@ -641,6 +652,22 @@ class Slack:
         threads the changes pass stored since are in it)."""
         chan = self._chan(http, scope)
         key, now = (self.cid, chan), _now(http)
+        part = self._listing_part(key, now)
+        _keep(_LIST, key, part, 50)
+        floor = self._floor(http)
+        try:
+            while part["ph"] < 2:
+                self._list_step(http, chan, key, part, now=now, floor=floor)
+        except RateLimited, Stop:
+            raise
+        except Exception:
+            _LIST.pop(key, None)
+            raise
+        return sorted(part["keys"])
+
+    def _listing_part(self, key: tuple, now: datetime) -> dict:
+        """The listing state to go on with: the kept one, or a new one (also when the kept one is
+        old); a finished one is set up for one more top-up."""
         part = _LIST.get(key)
         if part is None or now - part["at"] >= KEEP_TTL:
             # `ref`: what changed after it was not seen by an earlier listing; `bound`: a root older
@@ -659,30 +686,26 @@ class Slack:
             }
         elif part["ph"] == 2:  # finished before: one more top-up, from the last phase's start
             part |= {"ph": 1, "h": ""}
-        _keep(_LIST, key, part, 50)
-        floor = self._floor(http)
-        try:
-            while part["ph"] < 2:
-                if not part["h"]:
-                    part["s"] = _micro(now)  # this phase's start: a top-up reaches back to it
-                oldest = floor if part["ph"] == 0 else max(part["t"] - SKEW, floor)
-                roots, nxt = self._history(http, chan, oldest, part["h"])
-                part["keys"].update(f"{chan}:{r['ts']}" for r in roots)
-                if part["ph"] == 0:
-                    self._queue(chan, roots, part)
-                if len(part["keys"]) > MAX_KEYS:
-                    raise SyncError("truncated")
-                part["h"], part["at"] = nxt, now
-                if not nxt:
-                    if part["ph"] == 0:
-                        _keep(_LISTED, key, part["s"])
-                    part["ph"], part["t"] = part["ph"] + 1, part["s"]
-        except RateLimited, Stop:
-            raise
-        except Exception:
-            _LIST.pop(key, None)
-            raise
-        return sorted(part["keys"])
+        return part
+
+    def _list_step(
+        self, http, chan: str, key: tuple, part: dict, *, now: datetime, floor: int
+    ) -> None:
+        """Read one history page of the listing and move its state on."""
+        if not part["h"]:
+            part["s"] = _micro(now)  # this phase's start: a top-up reaches back to it
+        oldest = floor if part["ph"] == 0 else max(part["t"] - SKEW, floor)
+        roots, nxt = self._history(http, chan, oldest, part["h"])
+        part["keys"].update(f"{chan}:{r['ts']}" for r in roots)
+        if part["ph"] == 0:
+            self._queue(chan, roots, part)
+        if len(part["keys"]) > MAX_KEYS:
+            raise SyncError("truncated")
+        part["h"], part["at"] = nxt, now
+        if not nxt:
+            if part["ph"] == 0:
+                _keep(_LISTED, key, part["s"])
+            part["ph"], part["t"] = part["ph"] + 1, part["s"]
 
     def _queue(self, chan: str, roots: list[dict], part: dict) -> None:
         """Old roots (outside the next sweep's window) with a reply or an edit newer than the last

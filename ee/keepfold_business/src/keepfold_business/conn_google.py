@@ -45,7 +45,6 @@ Google's docs read for this module (10 Dec 2026):
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 from collections.abc import Iterable, Mapping
@@ -54,12 +53,18 @@ from datetime import UTC, datetime, timedelta
 from urllib.parse import quote, urlencode
 
 import jwt
-from cryptography.exceptions import UnsupportedAlgorithm
-from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from keepfold_business import conn
-from keepfold_business.conn_sync import Denied, NotFound, SyncError
+from keepfold_business.conn_answer import json_value
+from keepfold_business.conn_sync import (
+    Denied,
+    NotFound,
+    SyncError,
+    load_rsa_key,
+    secret_digest,
+)
+from keepfold_business.conn_sync import credential_der as credential_der
 
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 DIRECTORY = "https://admin.googleapis.com/admin/directory/v1"
@@ -136,31 +141,6 @@ def check_account(rest: dict) -> dict:
     return out
 
 
-def _load_key(secret: bytes) -> rsa.RSAPrivateKey:
-    """The service account's RSA key from PEM or DER. A reason word on any failure, never key
-    text."""
-    try:
-        load = (
-            serialization.load_pem_private_key
-            if secret.lstrip().startswith(b"-----")
-            else serialization.load_der_private_key
-        )
-        key = load(secret, password=None)
-    except ValueError, TypeError, UnsupportedAlgorithm:
-        raise Denied("bad_credential") from None
-    if not isinstance(key, rsa.RSAPrivateKey) or key.key_size < 2048:
-        raise Denied("bad_credential")
-    return key
-
-
-def credential_der(secret: bytes) -> bytes:
-    """The key as PKCS#8 DER (about 1.2 KB): the form the credential store should keep, since a
-    PEM in base64 comes near the Windows Credential Manager limit (R45 D3)."""
-    return _load_key(secret).private_bytes(
-        serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
-    )
-
-
 # ---- X2: tell a rate-limit 403 from a real one -------------------------------------------------
 
 
@@ -231,13 +211,6 @@ def flatten(direct: Mapping[str, Iterable[tuple]], users: Iterable[str]) -> list
     return out
 
 
-def _json(raw: bytes):
-    try:
-        return json.loads(raw)
-    except ValueError:
-        raise SyncError("bad_answer") from None
-
-
 # ---- the helper --------------------------------------------------------------------------------
 
 
@@ -255,8 +228,8 @@ class Google:
     def auth(self, secret: bytes, http) -> dict[str, str]:
         """The kind's `auth` hook: loads the key for this turn (a bad one is `bad_credential` at
         once) and returns no header: a token is per (subject, scopes), see `request`."""
-        self._key = _load_key(secret)
-        self._fp = hashlib.blake2b(secret, digest_size=16).digest()
+        self._key = load_rsa_key(secret)
+        self._fp = secret_digest(secret)
         return {}
 
     def _ck(self, subject: str, scopes: tuple[str, ...]) -> tuple:
@@ -304,7 +277,7 @@ class Google:
             headers={"Content-Type": "application/x-www-form-urlencoded"},
             body=urlencode({"grant_type": GRANT, "assertion": signed}).encode(),
         )
-        d = _json(raw)
+        d = json_value(raw)
         tok, life = (
             (d.get("access_token"), d.get("expires_in")) if isinstance(d, dict) else (None, None)
         )
@@ -362,7 +335,7 @@ class Google:
         for _ in range(MAX_PAGES):
             q = {**params, **({"pageToken": token} if token else {})}
             _, _, raw = self.request(http, f"{DIRECTORY}/{path}?{urlencode(q)}", scopes=scopes)
-            d = _json(raw)
+            d = json_value(raw)
             rows = d.get(key) if isinstance(d, dict) else None
             rows = [] if rows is None and isinstance(d, dict) else rows
             if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
@@ -384,13 +357,30 @@ class Google:
             return hit
         _SNAPS.pop(ck, None)
         c = self.customer
+        users = self._directory_users(http, c)
+        groups = self._directory_groups(http, c)
+        domains = self._verified_domains(http, c)
+        snap = Directory(
+            t0,
+            users,
+            {m: i for i, m in users.items()},
+            groups,
+            {m: i for i, m in groups.items()},
+            domains,
+        )
+        _SNAPS[ck] = snap
+        return snap
+
+    def _directory_users(self, http, customer: str) -> dict[str, str]:
+        """Active users by id to their lowercased primary email. An email two ids claim maps to
+        nobody."""
         users, seen, dup = {}, set(), set()
         for u in self._pages(
             http,
             "users",
             "users",
             {
-                "customer": c,
+                "customer": customer,
                 "maxResults": USER_PAGE,
                 "showDeleted": "false",
                 "fields": "nextPageToken,users(id,primaryEmail,suspended,archived)",
@@ -412,13 +402,20 @@ class Google:
                 dup.add(mail)  # one email, two ids: ambiguous, so it maps to nobody
             seen.add(mail)
             users[uid] = mail
-        users = {i: m for i, m in users.items() if m not in dup}
+        return {i: m for i, m in users.items() if m not in dup}
+
+    def _directory_groups(self, http, customer: str) -> dict[str, str]:
+        """Groups by id to their lowercased email."""
         groups = {}
         for g in self._pages(
             http,
             "groups",
             "groups",
-            {"customer": c, "maxResults": GROUP_PAGE, "fields": "nextPageToken,groups(id,email)"},
+            {
+                "customer": customer,
+                "maxResults": GROUP_PAGE,
+                "fields": "nextPageToken,groups(id,email)",
+            },
             DIRECTORY_SCOPES,
         ):
             gid, mail = g.get("id"), g.get("email")
@@ -429,30 +426,26 @@ class Google:
                 and EMAIL_RE.fullmatch(mail.lower())
             ):
                 groups[gid] = mail.lower()
+        return groups
+
+    def _verified_domains(self, http, customer: str) -> frozenset[str]:
+        """The customer's verified domain names, lowercased."""
         _, _, raw = self.request(
-            http, f"{DIRECTORY}/customer/{quote(c, safe='')}/domains", scopes=DIRECTORY_SCOPES
+            http,
+            f"{DIRECTORY}/customer/{quote(customer, safe='')}/domains",
+            scopes=DIRECTORY_SCOPES,
         )
-        d = _json(raw)
+        d = json_value(raw)
         rows = d.get("domains") if isinstance(d, dict) else None
         if not isinstance(rows, list):
             raise SyncError("bad_answer")
-        domains = frozenset(
+        return frozenset(
             r["domainName"].lower()
             for r in rows
             if isinstance(r, dict)
             and r.get("verified") is True
             and isinstance(r.get("domainName"), str)
         )
-        snap = Directory(
-            t0,
-            users,
-            {m: i for i, m in users.items()},
-            groups,
-            {m: i for i, m in groups.items()},
-            domains,
-        )
-        _SNAPS[ck] = snap
-        return snap
 
     # -- the framework hooks
 
@@ -489,3 +482,27 @@ class Google:
             for uid, mail in sorted(snap.users.items())
             if _domain(mail) in snap.domains
         ]
+
+
+class GoogleHooks:
+    """The framework hooks every Google kind passes through to its `Google` helper (`self.g`). A
+    kind adds `members` only when its ACLs have group grants (see `GoogleGroupHooks`): the
+    framework runs a members pass for any kind that has the method."""
+
+    g: Google
+
+    def auth(self, secret: bytes, http) -> dict[str, str]:
+        return self.g.auth(secret, http)
+
+    def limited(self, status: int, body: bytes) -> bool:
+        return limited(status, body)
+
+    def identities(self, http) -> list[tuple[str, str, str]]:
+        return self.g.identities(http)
+
+
+class GoogleGroupHooks(GoogleHooks):
+    """`GoogleHooks` and the group closure, for a kind whose ACLs name Google groups."""
+
+    def members(self, http) -> list[tuple[str, str]]:
+        return self.g.members(http)

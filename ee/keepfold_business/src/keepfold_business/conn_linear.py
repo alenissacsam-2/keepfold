@@ -39,14 +39,21 @@ Every upstream string is untrusted: the framework strips and caps it."""
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlencode
 
 from keepfold_business import conn
-from keepfold_business.conn_sync import Denied, NotFound, Stop, SyncError
+from keepfold_business.conn_answer import digest_of, json_value, load_cursor
+from keepfold_business.conn_sync import (
+    Denied,
+    NotFound,
+    Stop,
+    SyncError,
+    http_now,
+    secret_digest,
+)
 
 HOST = "api.linear.app"
 API = f"https://{HOST}/graphql"
@@ -74,8 +81,7 @@ def _utcnow() -> datetime:
 
 def _now(http) -> datetime:
     """The job's clock when the connector runs under it (so a fake clock drives token expiry)."""
-    run = getattr(http, "run", None)
-    return run.clock() if run is not None and hasattr(run, "clock") else _utcnow()
+    return http_now(http, _utcnow)
 
 
 # ---- config --------------------------------------------------------------------------------------
@@ -95,13 +101,6 @@ def make(cfg: dict) -> Linear:
 # ---- small parsers -------------------------------------------------------------------------------
 
 
-def _json(raw: bytes):
-    try:
-        return json.loads(raw)
-    except ValueError:
-        raise SyncError("bad_answer") from None
-
-
 def _str(v) -> str:
     return v if isinstance(v, str) else ""
 
@@ -112,10 +111,6 @@ def _id(v) -> str | None:
 
 def _stamp(v) -> str:
     return v if isinstance(v, str) and TIME_RE.fullmatch(v) else ""
-
-
-def _digest(*parts) -> str:
-    return hashlib.blake2b("\0".join(parts).encode(), digest_size=16).hexdigest()
 
 
 def limited(status: int, body: bytes) -> bool:
@@ -136,11 +131,7 @@ def _missing(errors) -> bool:
 
 
 def _cursor(raw) -> dict:
-    try:
-        d = json.loads(raw) if raw else {}
-    except ValueError:
-        d = {}
-    d = d if isinstance(d, dict) else {}
+    d = load_cursor(raw)
     return {
         k: _stamp(d.get(k))
         if k != "a"
@@ -213,52 +204,12 @@ class Linear:
     def auth(self, secret: bytes, http) -> dict[str, str]:
         """An app token for this turn. The credential must be the OAuth app's JSON: a personal API
         key (or anything else) is refused before any request."""
-        try:
-            cred = json.loads(secret)
-            cid, sec = cred["client_id"], cred["client_secret"]
-            if not (
-                isinstance(cid, str)
-                and isinstance(sec, str)
-                and cid
-                and sec
-                and cid.isascii()
-                and sec.isascii()
-                and set(cred) <= {"client_id", "client_secret"}
-            ):
-                raise ValueError
-        except ValueError, KeyError, TypeError:
-            raise Denied("bad_credential") from None
-        fp, now = hashlib.blake2b(secret, digest_size=16).digest(), _now(http)
+        cid, sec = _read_credential(secret)
+        fp, now = secret_digest(secret), _now(http)
         hit = _TOKENS.get(fp)
         if not (hit and now < hit[1]):
             _TOKENS.pop(fp, None)
-            _, _, raw = http(
-                TOKEN_URL,
-                method="POST",
-                headers={"Content-Type": "application/x-www-form-urlencoded"},
-                body=urlencode(
-                    {
-                        "grant_type": "client_credentials",
-                        "scope": "read",
-                        "client_id": cid,
-                        "client_secret": sec,
-                    }
-                ).encode(),
-            )
-            d = _json(raw)
-            tok = d.get("access_token") if isinstance(d, dict) else None
-            if (
-                not isinstance(tok, str)
-                or not tok.isascii()
-                or not tok.isprintable()
-                or " " in tok
-                or not tok
-            ):
-                raise Denied("bad_token")
-            until, ttl = now + TOKEN_LIFE, d.get("expires_in")
-            if isinstance(ttl, int) and not isinstance(ttl, bool) and ttl > 0:
-                until = min(until, now + timedelta(seconds=ttl) - TOKEN_MARGIN)
-            _TOKENS[fp] = hit = (tok, until)
+            _TOKENS[fp] = hit = _buy_token(http, cid, sec, now)
         self._fp = fp
         return {"Authorization": "Bearer " + hit[0]}
 
@@ -277,7 +228,7 @@ class Linear:
         except Denied:
             _TOKENS.pop(self._fp, None)  # a refused token is bought again
             raise
-        d = _json(raw)
+        d = json_value(raw)
         if not isinstance(d, dict):
             raise SyncError("bad_answer")
         if d.get("errors"):
@@ -294,16 +245,7 @@ class Linear:
         out, after = [], None
         for _ in range(MAX_PAGES):
             node = self._gql(http, query, {**(variables or {}), "after": after})
-            for k in path:
-                node = node.get(k) if isinstance(node, dict) else None
-            nodes = node.get("nodes") if isinstance(node, dict) else None
-            info = node.get("pageInfo") if isinstance(node, dict) else None
-            if (
-                not isinstance(nodes, list)
-                or not isinstance(info, dict)
-                or not all(isinstance(n, dict) for n in nodes)
-            ):
-                raise SyncError("bad_answer")
+            nodes, info = _connection(node, path)
             out += nodes
             if info.get("hasNextPage") is not True:
                 return out
@@ -341,7 +283,7 @@ class Linear:
         readers = {conn.principal(self.cid, "g", m[1].lower())}
         if vis == "public":
             readers.add(conn.principal(self.cid, "g", WORKSPACE))
-        digest = _digest("public" if vis == "public" else "private")
+        digest = digest_of("public" if vis == "public" else "private")
         if digest == etag:
             raise conn.Unchanged
         return conn.Acl(scope, frozenset(readers), False, digest)
@@ -396,13 +338,20 @@ class Linear:
         info = conn_.get("pageInfo") if isinstance(conn_, dict) else None
         if not isinstance(nodes, list) or not isinstance(info, dict):
             raise SyncError("bad_answer")
-        out, newest = [], st["m"]
+        out, newest = self._issue_changes(nodes, teams, st["m"])
+        more, end = info.get("hasNextPage") is True, info.get("endCursor")
+        if more and (not isinstance(end, str) or not end or len(end) > 500):
+            raise SyncError("bad_answer")
+        nxt = {"s": st["s"], "a": end, "m": newest} if more else {"s": newest or st["s"]}
+        return out, json.dumps(nxt, separators=(",", ":"), sort_keys=True), more
+
+    def _issue_changes(self, nodes: list, teams: dict, newest: str) -> tuple[list, str]:
+        """The changes of a page of issues in mirrored teams, and the newest `updatedAt` seen."""
+        out = []
         for it in nodes:
             if not isinstance(it, dict) or (iid := _id(it.get("id"))) is None:
                 continue
-            tid = (
-                _id((it.get("team") or {}).get("id")) if isinstance(it.get("team"), dict) else None
-            )
+            tid = _team_id(it)
             if tid not in teams:
                 continue  # a team we do not mirror (archived, gone): no scope for the item
             key, upd = f"issue:{iid}", _stamp(it.get("updatedAt"))
@@ -412,11 +361,7 @@ class Linear:
                 continue
             self._texts[key] = _item(key, tid, it)
             out.append(conn.Change(key, f"team:{tid}", updated=upd))
-        more, end = info.get("hasNextPage") is True, info.get("endCursor")
-        if more and (not isinstance(end, str) or not end or len(end) > 500):
-            raise SyncError("bad_answer")
-        nxt = {"s": st["s"], "a": end, "m": newest} if more else {"s": newest or st["s"]}
-        return out, json.dumps(nxt, separators=(",", ":"), sort_keys=True), more
+        return out, newest
 
     # -- one item
 
@@ -430,7 +375,7 @@ class Linear:
         it = data.get("issue") if data else None
         if not isinstance(it, dict) or it.get("archivedAt") or it.get("trashed") is True:
             return None
-        tid = _id((it.get("team") or {}).get("id")) if isinstance(it.get("team"), dict) else None
+        tid = _team_id(it)
         if tid is None or tid not in self.teams(http):
             return None
         return _item(key, tid, it)
@@ -462,8 +407,80 @@ class Linear:
         ]
 
 
-def _item(key: str, tid: str, it: dict) -> conn.ItemText:
-    who = it.get("creator") if isinstance(it.get("creator"), dict) else {}
+def _connection(node, path: tuple) -> tuple[list[dict], dict]:
+    """The `nodes` and `pageInfo` of the connection at `path` in a GraphQL `data` object."""
+    for k in path:
+        node = node.get(k) if isinstance(node, dict) else None
+    nodes = node.get("nodes") if isinstance(node, dict) else None
+    info = node.get("pageInfo") if isinstance(node, dict) else None
+    if (
+        not isinstance(nodes, list)
+        or not isinstance(info, dict)
+        or not all(isinstance(n, dict) for n in nodes)
+    ):
+        raise SyncError("bad_answer")
+    return nodes, info
+
+
+def _read_credential(secret: bytes) -> tuple[str, str]:
+    """`(client id, client secret)` of the OAuth app's JSON credential. A personal API key (or
+    anything else) is `bad_credential`, before any request."""
+    try:
+        cred = json.loads(secret)
+        cid, sec = cred["client_id"], cred["client_secret"]
+        if not (
+            isinstance(cid, str)
+            and isinstance(sec, str)
+            and cid
+            and sec
+            and cid.isascii()
+            and sec.isascii()
+            and set(cred) <= {"client_id", "client_secret"}
+        ):
+            raise ValueError
+    except ValueError, KeyError, TypeError:
+        raise Denied("bad_credential") from None
+    return cid, sec
+
+
+def _buy_token(http, cid: str, sec: str, now: datetime) -> tuple[str, datetime]:
+    """Exchange the app's client credentials for a token: `(token, time to stop using it)`."""
+    _, _, raw = http(
+        TOKEN_URL,
+        method="POST",
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+        body=urlencode(
+            {
+                "grant_type": "client_credentials",
+                "scope": "read",
+                "client_id": cid,
+                "client_secret": sec,
+            }
+        ).encode(),
+    )
+    d = json_value(raw)
+    tok = d.get("access_token") if isinstance(d, dict) else None
+    if (
+        not isinstance(tok, str)
+        or not tok.isascii()
+        or not tok.isprintable()
+        or " " in tok
+        or not tok
+    ):
+        raise Denied("bad_token")
+    until, ttl = now + TOKEN_LIFE, d.get("expires_in")
+    if isinstance(ttl, int) and not isinstance(ttl, bool) and ttl > 0:
+        until = min(until, now + timedelta(seconds=ttl) - TOKEN_MARGIN)
+    return tok, until
+
+
+def _team_id(it: dict) -> str | None:
+    """The id of the team an issue answer names, or None."""
+    return _id((it.get("team") or {}).get("id")) if isinstance(it.get("team"), dict) else None
+
+
+def _comment_lines(it: dict) -> list[str]:
+    """`author: text` for each comment of an issue answer that has text."""
     nodes = (
         (it.get("comments") or {}).get("nodes") if isinstance(it.get("comments"), dict) else None
     ) or []
@@ -474,6 +491,12 @@ def _item(key: str, tid: str, it: dict) -> conn.ItemText:
             lines.append(
                 f"{_str(u.get('displayName') or u.get('name')) or 'someone'}: {_str(c['body'])}"
             )
+    return lines
+
+
+def _item(key: str, tid: str, it: dict) -> conn.ItemText:
+    who = it.get("creator") if isinstance(it.get("creator"), dict) else {}
+    lines = _comment_lines(it)
     body = _str(it.get("description"))
     if lines:
         body += "\n\nComments:\n" + "\n".join(lines)

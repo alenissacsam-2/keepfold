@@ -303,7 +303,16 @@ def clock(_clean):
 
 def run_http(fake: FakeTeams, c: Teams, clock, *, secret=KEY):
     """What the framework does at the top of a turn: a real `_Http`, then the kind's auth hook."""
-    r = conn_sync._Run(None, CID, None, conn.settings({}), clock, lambda: 0.0, 20.0, set())
+    r = conn_sync._Run(
+        None,
+        CID,
+        None,
+        conn.settings({}),
+        clock=clock,
+        mono=lambda: 0.0,
+        turn_s=20.0,
+        suppressed=set(),
+    )
     http = conn_sync._Http(r, c.hosts(), fake, True, lambda url: True)
     r.http = http
     http.auth = c.auth(secret, http)

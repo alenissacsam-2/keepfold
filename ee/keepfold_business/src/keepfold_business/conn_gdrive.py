@@ -62,12 +62,12 @@ module never logs and never formats a URL, a token or an answer into a message."
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 from urllib.parse import quote, urlencode
 
 from keepfold_business import conn, conn_google, conn_text
+from keepfold_business.conn_answer import digest_of, json_object, load_cursor
 from keepfold_business.conn_google import Google
 from keepfold_business.conn_sync import ANSWER_MAX, Denied, NotFound, SyncError, Transient
 
@@ -138,16 +138,6 @@ def make(cfg: dict) -> Drive:
 # ---- small parsers -------------------------------------------------------------------------------
 
 
-def _obj(raw: bytes) -> dict:
-    try:
-        d = json.loads(raw)
-    except ValueError:
-        raise SyncError("bad_answer") from None
-    if not isinstance(d, dict):
-        raise SyncError("bad_answer")
-    return d
-
-
 def _tok(v) -> str:
     if not isinstance(v, str) or not TOKEN_RE.fullmatch(v):
         raise SyncError("bad_answer")
@@ -211,23 +201,25 @@ def _folder_info(r: dict) -> tuple[str, bool] | None:
     return (r["parents"][0] if r["parents"] else "", r["limited"]) if ok else None
 
 
+def _drive_place(v: dict) -> dict | None:
+    """One drive's saved place (a page token, or a start token and the last file), or None."""
+    t, i, a = v.get("t"), v.get("i"), v.get("a")
+    if isinstance(t, str) and TOKEN_RE.fullmatch(t):
+        return {"t": t}
+    if isinstance(i, str) and TOKEN_RE.fullmatch(i):
+        return {"i": i, "a": a if isinstance(a, str) and FILE_RE.fullmatch(a) else ""}
+    return None
+
+
 def _cursor(raw) -> dict:
     """`{"p": position in this round, "d": {drive: {"t": page token} | {"i": start token, "a":
     last listed file id}}}`: anything odd is dropped, which only restarts that drive."""
-    try:
-        d = json.loads(raw) if raw else {}
-    except ValueError:
-        d = {}
-    d = d if isinstance(d, dict) else {}
+    d = load_cursor(raw)
     out: dict = {}
     for k, v in (d["d"] if isinstance(d.get("d"), dict) else {}).items():
-        if not (isinstance(k, str) and DRIVE_RE.fullmatch(k) and isinstance(v, dict)):
-            continue
-        t, i, a = v.get("t"), v.get("i"), v.get("a")
-        if isinstance(t, str) and TOKEN_RE.fullmatch(t):
-            out[k] = {"t": t}
-        elif isinstance(i, str) and TOKEN_RE.fullmatch(i):
-            out[k] = {"i": i, "a": a if isinstance(a, str) and FILE_RE.fullmatch(a) else ""}
+        if isinstance(k, str) and DRIVE_RE.fullmatch(k) and isinstance(v, dict):
+            if (place := _drive_place(v)) is not None:
+                out[k] = place
     return {
         "p": d["p"] if isinstance(d.get("p"), int) and not isinstance(d["p"], bool) else 0,
         "d": out,
@@ -237,7 +229,7 @@ def _cursor(raw) -> dict:
 # ---- the connector ---------------------------------------------------------------------------
 
 
-class Drive:
+class Drive(conn_google.GoogleGroupHooks):
     kind = "gdrive"
 
     def __init__(self, cfg: dict):
@@ -251,20 +243,6 @@ class Drive:
     def hosts(self) -> tuple[str, ...]:
         return HOSTS
 
-    # -- the helper's hooks
-
-    def auth(self, secret: bytes, http) -> dict[str, str]:
-        return self.g.auth(secret, http)
-
-    def limited(self, status: int, body: bytes) -> bool:
-        return conn_google.limited(status, body)
-
-    def members(self, http) -> list[tuple[str, str]]:
-        return self.g.members(http)
-
-    def identities(self, http) -> list[tuple[str, str, str]]:
-        return self.g.identities(http)
-
     # -- calls
 
     def _call(self, http, path: str, q: dict) -> bytes:
@@ -277,7 +255,9 @@ class Drive:
         out: list[dict] = []
         token = None
         for _ in range(MAX_PAGES):
-            d = _obj(self._call(http, path, {**q, **({"pageToken": token} if token else {})}))
+            d = json_object(
+                self._call(http, path, {**q, **({"pageToken": token} if token else {})})
+            )
             rows = d.get(key, [])
             if not isinstance(rows, list) or not all(isinstance(x, dict) for x in rows):
                 raise SyncError("bad_answer")
@@ -290,7 +270,7 @@ class Drive:
 
     def _meta_of(self, http, fid: str) -> dict | None:
         return _row(
-            _obj(
+            json_object(
                 self._call(
                     http, f"files/{fid}", {"supportsAllDrives": "true", "fields": FILE_FIELDS}
                 )
@@ -344,22 +324,7 @@ class Drive:
         if self._list is None:
             rows: dict[str, dict] = {}
             for d in self.drives:
-                for f in self._all(
-                    http,
-                    "files",
-                    "files",
-                    {
-                        "corpora": "drive",
-                        "driveId": d,
-                        "includeItemsFromAllDrives": "true",
-                        "supportsAllDrives": "true",
-                        "q": "trashed = false",
-                        "pageSize": LIST_PAGE,
-                        "fields": f"nextPageToken,files({FILE_FIELDS})",
-                    },
-                ):
-                    if (r := _row(f)) is not None and r["drive"] == d:
-                        rows[r["id"]] = r
+                rows.update(self._drive_files(http, d))
             for r in rows.values():  # the whole folder map first: a chain never meets a gap
                 if r["mime"] == FOLDER:
                     self._folders[r["id"]] = _folder_info(r)
@@ -369,6 +334,27 @@ class Drive:
             )[: self.max_files]
             self._list = sorted(keep, key=lambda r: r["id"])
         return self._list
+
+    def _drive_files(self, http, drive: str) -> dict[str, dict]:
+        """The files of one shared drive, by file id; a listing that fails raises."""
+        rows: dict[str, dict] = {}
+        for f in self._all(
+            http,
+            "files",
+            "files",
+            {
+                "corpora": "drive",
+                "driveId": drive,
+                "includeItemsFromAllDrives": "true",
+                "supportsAllDrives": "true",
+                "q": "trashed = false",
+                "pageSize": LIST_PAGE,
+                "fields": f"nextPageToken,files({FILE_FIELDS})",
+            },
+        ):
+            if (r := _row(f)) is not None and r["drive"] == drive:
+                rows[r["id"]] = r
+        return rows
 
     def scopes(self, http) -> list[tuple[str, bool]]:
         return [(f"file:{r['id']}", False) for r in self._listing(http)]
@@ -401,7 +387,7 @@ class Drive:
         ):
             if (who := self._reader(snap, p)) is not None:
                 readers.add(who)
-        digest = hashlib.blake2b("\0".join(sorted(readers)).encode(), digest_size=16).hexdigest()
+        digest = digest_of(*sorted(readers))
         if digest == etag:
             raise conn.Unchanged
         return conn.Acl(scope, frozenset(readers), False, digest)
@@ -440,7 +426,7 @@ class Drive:
         elif "i" in ds:
             got, done = self._first(http, drive, ds, limit)
         else:  # the token comes BEFORE the listing, so a change in between is replayed
-            tok = _obj(
+            tok = json_object(
                 self._call(
                     http, "changes/startPageToken", {"driveId": drive, "supportsAllDrives": "true"}
                 )
@@ -471,7 +457,7 @@ class Drive:
 
     def _tail(self, http, drive: str, ds: dict, limit: int):
         try:
-            d = _obj(
+            d = json_object(
                 self._call(
                     http,
                     "changes",

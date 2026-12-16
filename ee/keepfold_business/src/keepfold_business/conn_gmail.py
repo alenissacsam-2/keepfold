@@ -58,7 +58,6 @@ from __future__ import annotations
 import base64
 import binascii
 import codecs
-import hashlib
 import json
 import re
 from datetime import UTC, datetime
@@ -67,6 +66,7 @@ from html.parser import HTMLParser
 from urllib.parse import quote, urlencode
 
 from keepfold_business import conn, conn_google
+from keepfold_business.conn_answer import digest_of, json_object, load_cursor
 from keepfold_business.conn_google import Google
 from keepfold_business.conn_sync import Denied, NotFound, SyncError
 
@@ -121,16 +121,6 @@ def make(cfg: dict) -> Gmail:
 # ---- small parsers -------------------------------------------------------------------------------
 
 
-def _obj(raw: bytes) -> dict:
-    try:
-        d = json.loads(raw)
-    except ValueError:
-        raise SyncError("bad_answer") from None
-    if not isinstance(d, dict):
-        raise SyncError("bad_answer")
-    return d
-
-
 def _hid(v) -> str:
     if not isinstance(v, str) or not HID_RE.fullmatch(v):
         raise SyncError("bad_answer")
@@ -143,29 +133,31 @@ def _tid(v) -> str:
     return v
 
 
+def _mailbox_place(v: dict) -> dict | None:
+    """One mailbox's saved place (a history id and page token, or the id taken before a listing
+    with the page token and the count so far), or None when it is not one."""
+    h, i, t, n = v.get("h"), v.get("i"), v.get("t"), v.get("n")
+    t = t if isinstance(t, str) and TOKEN_RE.fullmatch(t) else ""
+    if isinstance(h, str) and HID_RE.fullmatch(h):
+        return {"h": h, "t": t}
+    if isinstance(i, str) and HID_RE.fullmatch(i):
+        return {
+            "i": i,
+            "t": t,
+            "n": n if isinstance(n, int) and not isinstance(n, bool) and n >= 0 else 0,
+        }
+    return None
+
+
 def _cursor(raw, boxes) -> dict:
     """`{"p": position in this round, "m": {mailbox: {"h": history id, "t": page token} | {"i":
     history id taken before the listing, "t": page token, "n": threads listed so far}}}`. Anything
     odd is dropped, which only starts that mailbox over."""
-    try:
-        d = json.loads(raw) if raw else {}
-    except ValueError:
-        d = {}
-    d = d if isinstance(d, dict) else {}
+    d = load_cursor(raw)
     out: dict = {}
     for k, v in (d["m"] if isinstance(d.get("m"), dict) else {}).items():
-        if k not in boxes or not isinstance(v, dict):
-            continue
-        h, i, t, n = v.get("h"), v.get("i"), v.get("t"), v.get("n")
-        t = t if isinstance(t, str) and TOKEN_RE.fullmatch(t) else ""
-        if isinstance(h, str) and HID_RE.fullmatch(h):
-            out[k] = {"h": h, "t": t}
-        elif isinstance(i, str) and HID_RE.fullmatch(i):
-            out[k] = {
-                "i": i,
-                "t": t,
-                "n": n if isinstance(n, int) and not isinstance(n, bool) and n >= 0 else 0,
-            }
+        if k in boxes and isinstance(v, dict) and (place := _mailbox_place(v)) is not None:
+            out[k] = place
     return {
         "p": d["p"] if isinstance(d.get("p"), int) and not isinstance(d["p"], bool) else 0,
         "m": out,
@@ -254,15 +246,25 @@ def _texts(part, budget: list[int], depth: int = 0) -> list[str]:
     if isinstance(kids, list):
         got = [_texts(k, budget, depth + 1) for k in kids]
         if mime == "multipart/alternative":
-            plain = [
-                g
-                for k, g in zip(kids, got, strict=False)
-                if isinstance(k, dict) and k.get("mimeType") == "text/plain" and g
-            ]
-            if plain:
-                return [t for g in plain for t in g]
-            return [t for g in got for t in g[:1]][:1] if any(got) else []
+            return _pick_alternative(kids, got)
         return [t for g in got for t in g]
+    return _leaf_text(part, mime)
+
+
+def _pick_alternative(kids: list, got: list[list[str]]) -> list[str]:
+    """The text of a `multipart/alternative`: its plain leaves, else the first text of the rest."""
+    plain = [
+        g
+        for k, g in zip(kids, got, strict=False)
+        if isinstance(k, dict) and k.get("mimeType") == "text/plain" and g
+    ]
+    if plain:
+        return [t for g in plain for t in g]
+    return [t for g in got for t in g[:1]][:1] if any(got) else []
+
+
+def _leaf_text(part: dict, mime) -> list[str]:
+    """The text of a `text/plain` or `text/html` leaf (HTML reduced to text); nothing for others."""
     if mime == "text/plain":
         t = _decode(part)
     elif mime == "text/html":
@@ -271,6 +273,26 @@ def _texts(part, budget: list[int], depth: int = 0) -> list[str]:
     else:
         t = None
     return [t] if t and t.strip() else []
+
+
+def _thread_parts(msgs: list) -> tuple[list[str], str] | None:
+    """`("From: ..." text of each message, newest time)` of a thread; None when any message may
+    not be mirrored (unreadable, or labelled spam, trash, draft or chat)."""
+    parts, when, budget = [], "", [MAX_PARTS]
+    for msg in msgs:
+        labels = msg.get("labelIds", []) if isinstance(msg, dict) else None
+        if (
+            not isinstance(labels, list)
+            or not all(isinstance(x, str) for x in labels)
+            or EXCLUDED & set(labels)
+        ):
+            return None
+        pl = msg.get("payload")
+        texts = _texts(pl, budget) if isinstance(pl, dict) else []
+        sender = parseaddr(_header(pl, "from") if isinstance(pl, dict) else "")[1]
+        parts.append(f"From: {sender}\n" + "\n".join(texts))
+        when = max(when, _when(msg.get("internalDate")))
+    return parts, when
 
 
 def _when(ms) -> str:
@@ -283,7 +305,7 @@ def _when(ms) -> str:
 # ---- the connector ---------------------------------------------------------------------------
 
 
-class Gmail:
+class Gmail(conn_google.GoogleHooks):  # no `members`: a Gmail ACL has no group grant
     kind = "gmail"
 
     def __init__(self, cfg: dict):
@@ -293,17 +315,6 @@ class Gmail:
 
     def hosts(self) -> tuple[str, ...]:
         return HOSTS
-
-    # -- the helper's hooks (no `members`: a Gmail ACL has no group grant)
-
-    def auth(self, secret: bytes, http) -> dict[str, str]:
-        return self.g.auth(secret, http)
-
-    def limited(self, status: int, body: bytes) -> bool:
-        return conn_google.limited(status, body)
-
-    def identities(self, http) -> list[tuple[str, str, str]]:
-        return self.g.identities(http)
 
     # -- calls
 
@@ -327,7 +338,7 @@ class Gmail:
             "fields": "nextPageToken,threads(id)",
             **({"pageToken": token} if token else {}),
         }
-        d = _obj(self._get(http, email, "threads", q))
+        d = json_object(self._get(http, email, "threads", q))
         rows = d.get("threads", [])
         if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
             raise SyncError("bad_answer")
@@ -374,7 +385,7 @@ class Gmail:
                 and (uid := snap.user_id(r.get("delegateEmail")))
             ):
                 readers.add(conn.principal(self.cid, "u", uid))
-        digest = hashlib.blake2b("\0".join(sorted(readers)).encode(), digest_size=16).hexdigest()
+        digest = digest_of(*sorted(readers))
         if digest == etag:
             raise conn.Unchanged
         return conn.Acl(scope, frozenset(readers), False, digest)
@@ -389,7 +400,7 @@ class Gmail:
             if e.reason != "denied":
                 raise
             raw = self._get(http, email, "settings/delegates", {}, conn_google.GMAIL_SETTINGS)
-        rows = _obj(raw).get("delegates", [])
+        rows = json_object(raw).get("delegates", [])
         if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
             raise SyncError("bad_answer")
         if len(rows) > MAX_DELEGATES:
@@ -414,7 +425,7 @@ class Gmail:
         elif "i" in ms:
             got, done = self._first(http, dirid, email, ms, limit)
         else:  # the history id comes BEFORE the listing, so a change in between is replayed
-            d = _obj(self._get(http, email, "profile", {"fields": "historyId"}))
+            d = json_object(self._get(http, email, "profile", {"fields": "historyId"}))
             ms.update(i=_hid(d.get("historyId")), t="", n=0)
             got, done = [], False
         pos += done
@@ -451,7 +462,7 @@ class Gmail:
         if ms["t"]:
             q.append(("pageToken", ms["t"]))
         try:
-            d = _obj(self._get(http, email, "history", q))
+            d = json_object(self._get(http, email, "history", q))
         except NotFound:  # the history id is too old: list the mailbox again, delete nothing
             ms.clear()
             return [], False
@@ -491,24 +502,16 @@ class Gmail:
         email = self._boxes(http)[1].get(m[1]) if m else None
         if email is None:
             return None  # not a listed mailbox of this connector: not mirrored
-        d = _obj(self._get(http, email, f"threads/{quote(m[2], safe='')}", {"format": "full"}))
+        d = json_object(
+            self._get(http, email, f"threads/{quote(m[2], safe='')}", {"format": "full"})
+        )
         msgs = d.get("messages")
         if d.get("id") != m[2] or not isinstance(msgs, list) or not msgs:
             return None  # a thread with no messages is gone
-        parts, when, budget = [], "", [MAX_PARTS]
-        for msg in msgs:
-            labels = msg.get("labelIds", []) if isinstance(msg, dict) else None
-            if (
-                not isinstance(labels, list)
-                or not all(isinstance(x, str) for x in labels)
-                or EXCLUDED & set(labels)
-            ):
-                return None  # a message that cannot be read, or is spam, trash, a draft or a chat
-            pl = msg.get("payload")
-            texts = _texts(pl, budget) if isinstance(pl, dict) else []
-            sender = parseaddr(_header(pl, "from") if isinstance(pl, dict) else "")[1]
-            parts.append(f"From: {sender}\n" + "\n".join(texts))
-            when = max(when, _when(msg.get("internalDate")))
+        thread = _thread_parts(msgs)
+        if thread is None:
+            return None  # a message that cannot be read, or is spam, trash, a draft or a chat
+        parts, when = thread
         first = msgs[0].get("payload")
         title = (_header(first, "subject") if isinstance(first, dict) else "") or "(no subject)"
         return conn.ItemText(

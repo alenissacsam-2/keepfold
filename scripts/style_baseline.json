@@ -38,110 +38,67 @@
    "private_ids": 14
   },
   "ee/keepfold_business/src/keepfold_business/conn_atlassian.py": {
-   "cognitive": 1,
    "private_ids": 1
   },
   "ee/keepfold_business/src/keepfold_business/conn_confluence.py": {
-   "cognitive": 4,
-   "cyclomatic": 1,
    "private_ids": 2
   },
   "ee/keepfold_business/src/keepfold_business/conn_gdrive.py": {
-   "cognitive": 2,
    "private_ids": 2
   },
   "ee/keepfold_business/src/keepfold_business/conn_github.py": {
-   "cognitive": 3,
-   "cyclomatic": 1,
-   "nested_blocks": 2,
-   "private_ids": 8,
-   "returns": 1
+   "private_ids": 6
   },
   "ee/keepfold_business/src/keepfold_business/conn_gmail.py": {
-   "cognitive": 3,
    "private_ids": 1
   },
   "ee/keepfold_business/src/keepfold_business/conn_gmeet.py": {
-   "cognitive": 3,
-   "positional_args": 1,
    "private_ids": 2
   },
   "ee/keepfold_business/src/keepfold_business/conn_google.py": {
-   "cognitive": 1,
-   "private_ids": 6
+   "private_ids": 4
   },
   "ee/keepfold_business/src/keepfold_business/conn_graph.py": {
-   "private_ids": 3
+   "private_ids": 1
   },
   "ee/keepfold_business/src/keepfold_business/conn_hubspot.py": {
-   "cognitive": 3,
-   "cyclomatic": 1,
    "private_ids": 3
   },
   "ee/keepfold_business/src/keepfold_business/conn_ids.py": {
-   "cognitive": 1,
-   "cyclomatic": 1,
-   "long_functions": 1,
-   "positional_args": 2,
-   "private_ids": 6
-  },
-  "ee/keepfold_business/src/keepfold_business/conn_jira.py": {
-   "cognitive": 3,
-   "cyclomatic": 2,
-   "private_ids": 1
-  },
-  "ee/keepfold_business/src/keepfold_business/conn_linear.py": {
-   "cognitive": 3,
-   "private_ids": 1
-  },
-  "ee/keepfold_business/src/keepfold_business/conn_notion.py": {
-   "cognitive": 5,
-   "cyclomatic": 2,
-   "private_ids": 2
-  },
-  "ee/keepfold_business/src/keepfold_business/conn_outlook.py": {
-   "cognitive": 2,
-   "private_ids": 1
-  },
-  "ee/keepfold_business/src/keepfold_business/conn_salesforce.py": {
-   "cognitive": 3,
-   "cyclomatic": 1,
    "positional_args": 1,
    "private_ids": 6
   },
+  "ee/keepfold_business/src/keepfold_business/conn_jira.py": {
+   "private_ids": 1
+  },
+  "ee/keepfold_business/src/keepfold_business/conn_linear.py": {
+   "private_ids": 1
+  },
+  "ee/keepfold_business/src/keepfold_business/conn_notion.py": {
+   "private_ids": 2
+  },
+  "ee/keepfold_business/src/keepfold_business/conn_outlook.py": {
+   "private_ids": 1
+  },
+  "ee/keepfold_business/src/keepfold_business/conn_salesforce.py": {
+   "private_ids": 6
+  },
   "ee/keepfold_business/src/keepfold_business/conn_sharepoint.py": {
-   "cognitive": 5,
-   "cyclomatic": 2,
-   "nested_blocks": 1,
-   "private_ids": 1,
-   "returns": 1
+   "private_ids": 1
   },
   "ee/keepfold_business/src/keepfold_business/conn_slack.py": {
-   "cognitive": 2,
-   "cyclomatic": 2,
    "private_ids": 4
   },
   "ee/keepfold_business/src/keepfold_business/conn_store.py": {
-   "cognitive": 1,
-   "long_functions": 1,
-   "nested_blocks": 1,
    "private_ids": 9
   },
   "ee/keepfold_business/src/keepfold_business/conn_sync.py": {
-   "cognitive": 6,
-   "cyclomatic": 2,
-   "nested_blocks": 1,
-   "positional_args": 3,
    "private_ids": 9
   },
   "ee/keepfold_business/src/keepfold_business/conn_teams.py": {
-   "cognitive": 1,
    "private_ids": 1
   },
   "ee/keepfold_business/src/keepfold_business/conn_text.py": {
-   "cognitive": 2,
-   "cyclomatic": 2,
-   "nested_blocks": 2,
    "private_ids": 1
   },
   "ee/keepfold_business/src/keepfold_business/conn_zoom.py": {
@@ -1075,9 +1032,9 @@
    "cyclomatic": 5,
    "long_functions": 2,
    "long_module": 1,
-   "nested_blocks": 3,
+   "nested_blocks": 2,
    "positional_args": 3,
-   "private_ids": 18
+   "private_ids": 14
   },
   "src/keepfold/intent.py": {
    "private_ids": 2

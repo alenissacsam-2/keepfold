@@ -53,14 +53,13 @@ store cleans and caps it. Every upstream string is untrusted and every refusal i
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 from datetime import timedelta
-from html.parser import HTMLParser
 from urllib.parse import quote
 
-from keepfold_business import conn, conn_graph
+from keepfold_business import conn, conn_graph, conn_text
+from keepfold_business.conn_answer import digest_of, json_object, load_cursor, rows_of
 from keepfold_business.conn_graph import Graph
 from keepfold_business.conn_sync import NotFound, SyncError
 
@@ -101,7 +100,12 @@ def check(rest: dict) -> dict:
             "these mailboxes with RBAC for Applications in Exchange"
         )
     out["rbac_confirmed"] = True
-    boxes = rest.get("mailboxes")
+    out["mailboxes"] = _check_mailboxes(rest.get("mailboxes"))
+    return out
+
+
+def _check_mailboxes(boxes) -> list:
+    """The mailboxes, each a user id or a shared `{id, readers_group}`, with none listed twice."""
     if not isinstance(boxes, list) or not 1 <= len(boxes) <= MAX_BOXES:
         raise ValueError(f"mailboxes is a list of 1 to {MAX_BOXES} mailboxes")
     seen: dict[str, object] = {}
@@ -120,8 +124,7 @@ def check(rest: dict) -> dict:
             entry = oid = _id(b, "a mailbox id")
         if seen.setdefault(oid, entry) != entry:  # one mailbox, two meanings: refused
             raise ValueError("a mailbox is listed twice")
-    out["mailboxes"] = list(seen.values())
-    return out
+    return list(seen.values())
 
 
 def make(cfg: dict) -> Outlook:
@@ -150,64 +153,11 @@ def _stamp(s) -> str:
     return s if isinstance(s, str) and TIME_RE.fullmatch(s) else ""
 
 
-def _json(raw: bytes):
-    try:
-        return json.loads(raw)
-    except ValueError:
-        raise SyncError("bad_answer") from None
-
-
-def _obj(raw: bytes) -> dict:
-    d = _json(raw)
-    if not isinstance(d, dict):
-        raise SyncError("bad_answer")
-    return d
-
-
-def _digest(readers) -> str:
-    return hashlib.blake2b("\0".join(sorted(readers)).encode(), digest_size=16).hexdigest()
-
-
-class _Text(HTMLParser):
-    """Text of an HTML body (the vendor was asked for text; this is the fallback): tags, scripts
-    and styles dropped."""
-
-    def __init__(self):
-        super().__init__()
-        self.bits: list[str] = []
-        self._skip = 0
-
-    def handle_starttag(self, tag, attrs):
-        if tag in ("script", "style"):
-            self._skip += 1
-        elif tag in ("p", "br", "li", "div", "h1", "h2", "h3", "tr"):
-            self.bits.append("\n")
-
-    def handle_endtag(self, tag):
-        if tag in ("script", "style") and self._skip:
-            self._skip -= 1
-
-    def handle_data(self, data):
-        if not self._skip:
-            self.bits.append(data)
-
-
-def _html_text(html: str) -> str:
-    p = _Text()
-    try:
-        p.feed(html)
-        p.close()
-    except Exception:  # noqa: BLE001  hostile markup: no text, never a crash
-        return ""
-    return re.sub(r"\n\s*\n+", "\n", re.sub(r"[ \t]+", " ", "".join(p.bits))).strip()
+BLOCK_TAGS = frozenset({"p", "br", "li", "div", "h1", "h2", "h3", "tr"})  # a line break at each
 
 
 def _cursor(raw) -> dict:
-    try:
-        d = json.loads(raw) if raw else {}
-    except ValueError:
-        d = {}
-    d = d if isinstance(d, dict) else {}
+    d = load_cursor(raw)
 
     def s(k):
         return d[k] if isinstance(d.get(k), str) else ""
@@ -231,7 +181,7 @@ def _dump(st: dict) -> str:
 # ---- the connector -------------------------------------------------------------------------------
 
 
-class Outlook:
+class Outlook(conn_graph.GraphHooks):
     kind = "outlook"
 
     def __init__(self, cfg: dict):
@@ -248,15 +198,6 @@ class Outlook:
         self._users: dict[str, dict] = {}  # this turn's mailbox owners
         self._pg: tuple[str, list, str | None, str | None] | None = None  # the last delta page
 
-    def hosts(self) -> tuple[str, ...]:
-        return self.g.hosts()
-
-    def auth(self, secret: bytes, http) -> dict[str, str]:
-        return self.g.auth(secret, http)
-
-    def identities(self, http) -> list[tuple[str, str, str]]:
-        return self.g.identities(http)
-
     def _get(self, http, url: str):
         return self.g.get(http, url, headers={"Prefer": PREFER})
 
@@ -265,7 +206,7 @@ class Outlook:
     def _user(self, http, oid: str) -> dict:
         """The mailbox's own user object, once per turn. A 404 is the framework's "gone"."""
         if oid not in self._users:
-            d = _obj(
+            d = json_object(
                 self.g.get(http, f"{self.g.base}/users/{oid}?$select=id,userType,accountEnabled")[2]
             )
             if conn_graph._ok_id(d.get("id")) != oid:
@@ -299,7 +240,7 @@ class Outlook:
             readers = {conn.principal(self.cid, "u", oid)}
         else:  # a guest, a disabled owner or a shape we do not know: nobody
             readers = set()
-        digest = _digest(readers)
+        digest = digest_of(*sorted(readers))
         if digest == etag:
             raise conn.Unchanged
         return conn.Acl(scope, frozenset(readers), False, digest)
@@ -329,12 +270,10 @@ class Outlook:
     def _page(self, http, url: str):
         if self._pg and self._pg[0] == url:
             return self._pg[1:]
-        d = _obj(
+        d = json_object(
             self.g.get(http, url, headers={"Prefer": f"{PREFER}, odata.maxpagesize={PAGE_SIZE}"})[2]
         )
-        rows = d.get("value")
-        if not isinstance(rows, list) or not all(isinstance(x, dict) for x in rows):
-            raise SyncError("bad_answer")
+        rows = rows_of(d, "value")
         link = self.g._link
         got = (rows, link(d.get("@odata.nextLink")), link(d.get("@odata.deltaLink")))
         self._pg = (url, *got)
@@ -377,35 +316,49 @@ class Outlook:
             if not todo:  # a round is over: the next call starts a new one
                 st["d"], st["c"], st["u"], st["o"], st["f"] = [], "", "", 0, 0
                 return [], _dump(st), False
-            cur, link = todo[0], st["t"].get(todo[0], "")
-            if not link.startswith(self._base(cur)):  # none, or one for another folder
-                st["t"].pop(cur, None)
-                link = ""
-            st["c"], st["u"], st["o"], st["f"] = cur, link or self._start(cur), 0, int(not link)
+            cur = todo[0]
+            self._begin_folder(st, cur)
         try:
             rows, nxt, dl = self._page(http, st["u"])
         except NotFound:
-            if st["f"]:  # the mailbox or folder is gone: nothing to read, nothing mirrored
-                st["d"].append(cur)
-                st["c"], st["u"], st["o"] = "", "", 0
-            else:  # a stale link (410): a full listing of this folder
-                st["t"].pop(cur, None)
-                st["u"], st["o"], st["f"] = self._start(cur), 0, 1
+            self._folder_missing(st, cur)
             return [], _dump(st), True
         oid, chunk = cur.split("/")[0], rows[st["o"] : st["o"] + limit]
         out = [ch for it in chunk if (ch := self._change(oid, it))]
         st["o"] += len(chunk)
         if st["o"] >= len(rows):
             st["o"] = 0
-            if nxt:
-                st["u"], st["f"] = nxt, 0
-            elif dl:
-                st["t"][cur] = dl
-                st["d"].append(cur)
-                st["c"], st["u"], st["f"] = "", "", 0
-            else:
-                raise SyncError("bad_answer")
+            self._next_page(st, cur, nxt, dl)
         return out, _dump(st), True
+
+    def _begin_folder(self, st: dict, cur: str) -> None:
+        """Start reading a folder: from its stored delta link, else from a full listing."""
+        link = st["t"].get(cur, "")
+        if not link.startswith(self._base(cur)):  # none, or one for another folder
+            st["t"].pop(cur, None)
+            link = ""
+        st["c"], st["u"], st["o"], st["f"] = cur, link or self._start(cur), 0, int(not link)
+
+    def _folder_missing(self, st: dict, cur: str) -> None:
+        """The page answered 404: the folder is gone, or its stored link is stale (410)."""
+        if st["f"]:  # the mailbox or folder is gone: nothing to read, nothing mirrored
+            st["d"].append(cur)
+            st["c"], st["u"], st["o"] = "", "", 0
+        else:  # a stale link (410): a full listing of this folder
+            st["t"].pop(cur, None)
+            st["u"], st["o"], st["f"] = self._start(cur), 0, 1
+
+    @staticmethod
+    def _next_page(st: dict, cur: str, nxt: str | None, dl: str | None) -> None:
+        """A page is fully handed out: go on to the next, or finish the folder (its delta link)."""
+        if nxt:
+            st["u"], st["f"] = nxt, 0
+        elif dl:
+            st["t"][cur] = dl
+            st["d"].append(cur)
+            st["c"], st["u"], st["f"] = "", "", 0
+        else:
+            raise SyncError("bad_answer")
 
     @staticmethod
     def _change(oid: str, it: dict) -> conn.Change | None:
@@ -424,14 +377,14 @@ class Outlook:
         if parsed is None or parsed[0] not in self.boxes:
             return None
         oid, mid = parsed
-        d = _obj(
+        d = json_object(
             self._get(http, f"{self.g.base}/users/{oid}/messages/{mid}?$select={MSG_FIELDS}")[2]
         )  # a 404 is the framework's "gone"
         if d.get("isDraft") is not False:  # a draft, or a shape we do not know
             return None
         body = d.get("body") if isinstance(d.get("body"), dict) else {}
         raw = body.get("content") if isinstance(body.get("content"), str) else ""
-        text = raw if body.get("contentType") == "text" else _html_text(raw)
+        text = raw if body.get("contentType") == "text" else conn_text.html_to_text(raw, BLOCK_TAGS)
         who = (d.get("from") or {}).get("emailAddress") if isinstance(d.get("from"), dict) else None
         who = who if isinstance(who, dict) else {}
         return conn.ItemText(

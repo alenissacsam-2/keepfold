@@ -310,7 +310,7 @@ def test_the_key_loads_from_pem_pkcs8_and_der_and_der_is_small():
     assert conn_github.credential_der(pkcs8) == der == conn_github.credential_der(der)
     assert len(der) < 1400 and len(base64.b64encode(der)) < 1900  # R45 D3: well under 2560
     for form in (KEY, pkcs8, der):
-        assert isinstance(conn_github._load_key(form), rsa.RSAPrivateKey)
+        assert isinstance(conn_sync.load_rsa_key(form), rsa.RSAPrivateKey)
 
 
 # the PEM header is split so tests/test_no_private_keys.py does not flag this file
@@ -320,7 +320,7 @@ def test_the_key_loads_from_pem_pkcs8_and_der_and_der_is_small():
 )
 def test_a_bad_key_is_one_reason_word(secret):
     with pytest.raises(Denied) as e:
-        conn_github._load_key(secret)
+        conn_sync.load_rsa_key(secret)
     assert e.value.reason == "bad_credential" and "BEGIN" not in str(e.value)
 
 
@@ -333,7 +333,7 @@ def test_a_small_or_non_rsa_key_is_refused():
     )
     for secret in (small, ec_key):
         with pytest.raises(Denied):
-            conn_github._load_key(secret)
+            conn_sync.load_rsa_key(secret)
 
 
 def test_the_jwt_is_rs256_short_and_signed_by_the_app_key(monkeypatch):

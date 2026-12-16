@@ -37,6 +37,7 @@ from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 
@@ -119,6 +120,40 @@ _HITS = (
 )
 
 
+class _Clean(NamedTuple):
+    """An item's fields after checking and capping, ready to write."""
+
+    key: str
+    scope: str
+    kind: str
+    title: str
+    body: str
+    cut: int
+    url: str | None
+    author: str | None
+    origin: str
+    updated: str
+    at: str
+    hash: bytes
+
+    def row_values(self) -> tuple:
+        """The columns an item row takes from its content, in the order both SQL statements use:
+        kind, title, body, url, author, origin, updated, fetched_at, size, hash, cut."""
+        return (
+            self.kind,
+            self.title,
+            self.body,
+            self.url,
+            self.author,
+            self.origin,
+            self.updated,
+            self.at,
+            len(self.body.encode()),
+            self.hash,
+            self.cut,
+        )
+
+
 class StoreError(Exception):
     """The store cannot be had (a folder that cannot be made, a file that cannot be set aside)."""
 
@@ -150,6 +185,26 @@ def _corrupt(e: sqlite3.Error) -> bool:
         any(s in str(e).lower() for s in ("malformed", "not a database", "disk image"))
         or ((getattr(e, "sqlite_errorcode", None) or 0) & 0xFF) in (11, 26)
     )
+
+
+def _set_aside(f: Path, dst: Path | None) -> None:
+    """Move a store file to `dst` (three tries), or delete it when there is no `dst` or it cannot
+    be moved. A file that is still there after that raises StoreError."""
+    if not f.exists():
+        return
+    moved = False
+    for i in range(3):
+        try:
+            if dst is not None:
+                os.replace(f, dst)
+                moved = True
+            break
+        except OSError:
+            time.sleep(0.05 * i)
+    if not moved:
+        _unlink(f)
+    if f.exists():
+        raise StoreError("quarantine")
 
 
 def _unlink(p: Path) -> None:
@@ -322,22 +377,7 @@ class ConnStore:
             bad = self.dir / f"{DB_FILE}.bad-{int(time.time())}"
             for p, dst in ((self.path, bad), (self.vpath, None)):
                 for ext in ("", "-wal", "-shm"):
-                    f = p.with_name(p.name + ext)
-                    if not f.exists():
-                        continue
-                    moved = False
-                    for i in range(3):
-                        try:
-                            if dst is not None and ext == "":
-                                os.replace(f, dst)
-                                moved = True
-                            break
-                        except OSError:
-                            time.sleep(0.05 * i)
-                    if not moved:
-                        _unlink(f)
-                    if f.exists():
-                        raise StoreError("quarantine")
+                    _set_aside(p.with_name(p.name + ext), dst if ext == "" else None)
             self.rebuilt = True
             if self.write:
                 self._open_writer()
@@ -558,6 +598,29 @@ class ConnStore:
         """Store one item (its scope is made `unknown` if new: hidden until an ACL lands). Text is
         cleaned and capped, key, scope and kind are checked (ValueError). `run` marks it seen for
         a reconcile. (iid, "new" | "changed" | "same")."""
+        c = self._clean_item(it)
+        with self.batch():
+            sid = self.ensure_scope(c.scope)
+            self._db.execute("DELETE FROM gone WHERE ext_hash = ?", (ext_hash(c.key),))
+            r = self._q("SELECT rowid, iid, hash, title, body FROM items WHERE ext = ?", (c.key,))
+            if r and r[0][2] == c.hash:
+                self._db.execute(
+                    "UPDATE items SET seen = ?, fetched_at = ?, updated = ? WHERE rowid = ?",
+                    (run, c.at, c.updated, r[0][0]),
+                )
+                return r[0][1], "same"
+            if r:
+                rowid, iid = self._update_item(r[0], sid, c, run), r[0][1]
+            else:
+                iid = conn.new_iid()
+                rowid = self._insert_item(iid, sid, c, run)
+            self._db.execute(
+                "INSERT INTO fts(rowid, title, body) VALUES (?, ?, ?)", (rowid, c.title, c.body)
+            )
+            return iid, "changed" if r else "new"
+
+    def _clean_item(self, it: conn.ItemText) -> _Clean:
+        """The item's fields checked and capped, with the stamps and hash that go with them."""
         key, scope = _check_key(it.key, "key"), _check_key(it.scope, "scope")
         if not isinstance(it.kind, str) or not KIND_RE.fullmatch(it.kind):
             raise ValueError("kind")
@@ -575,68 +638,28 @@ class ConnStore:
             "\0".join((scope, it.kind, title, body, url or "", author or "", origin)).encode(),
             digest_size=16,
         ).digest()
-        with self.batch():
-            sid = self.ensure_scope(scope)
-            self._db.execute("DELETE FROM gone WHERE ext_hash = ?", (ext_hash(key),))
-            r = self._q("SELECT rowid, iid, hash, title, body FROM items WHERE ext = ?", (key,))
-            if r and r[0][2] == h:
-                self._db.execute(
-                    "UPDATE items SET seen = ?, fetched_at = ?, updated = ? WHERE rowid = ?",
-                    (run, at, updated, r[0][0]),
-                )
-                return r[0][1], "same"
-            if r:
-                rowid, iid, _, ot, ob = r[0]
-                self._fts_delete(rowid, ot, ob)
-                self._db.execute(
-                    "UPDATE items SET scope = ?, kind = ?, title = ?, body = ?, url = ?, "
-                    "author = ?, origin = ?, updated = ?, fetched_at = ?, size = ?, hash = ?, "
-                    "cut = ?, seen = ? WHERE rowid = ?",
-                    (
-                        sid,
-                        it.kind,
-                        title,
-                        body,
-                        url,
-                        author,
-                        origin,
-                        updated,
-                        at,
-                        len(body.encode()),
-                        h,
-                        cut,
-                        run,
-                        rowid,
-                    ),
-                )
-            else:
-                iid = conn.new_iid()
-                rowid = self._db.execute(
-                    "INSERT INTO items(iid, ext, scope, kind, title, body, url, author, origin, "
-                    "updated, fetched_at, size, hash, cut, seen) VALUES "
-                    "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    (
-                        iid,
-                        key,
-                        sid,
-                        it.kind,
-                        title,
-                        body,
-                        url,
-                        author,
-                        origin,
-                        updated,
-                        at,
-                        len(body.encode()),
-                        h,
-                        cut,
-                        run,
-                    ),
-                ).lastrowid
-            self._db.execute(
-                "INSERT INTO fts(rowid, title, body) VALUES (?, ?, ?)", (rowid, title, body)
-            )
-            return iid, "changed" if r else "new"
+        return _Clean(key, scope, it.kind, title, body, cut, url, author, origin, updated, at, h)
+
+    def _update_item(self, row: tuple, sid: int, c: _Clean, run: int) -> int:
+        """Rewrite a stored item whose content changed (its old text leaves the FTS index)."""
+        rowid, _, _, old_title, old_body = row
+        self._fts_delete(rowid, old_title, old_body)
+        self._db.execute(
+            "UPDATE items SET scope = ?, kind = ?, title = ?, body = ?, url = ?, "
+            "author = ?, origin = ?, updated = ?, fetched_at = ?, size = ?, hash = ?, "
+            "cut = ?, seen = ? WHERE rowid = ?",
+            (sid, *c.row_values(), run, rowid),
+        )
+        return rowid
+
+    def _insert_item(self, iid: str, sid: int, c: _Clean, run: int) -> int:
+        """Insert a new item; returns its row id."""
+        return self._db.execute(
+            "INSERT INTO items(iid, ext, scope, kind, title, body, url, author, origin, "
+            "updated, fetched_at, size, hash, cut, seen) VALUES "
+            "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (iid, c.key, sid, *c.row_values(), run),
+        ).lastrowid
 
     def _fts_delete(self, rowid: int, title: str, body: str) -> None:
         self._db.execute(

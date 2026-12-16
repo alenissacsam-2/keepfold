@@ -51,14 +51,21 @@ this module never logs and never formats a URL, a token or an answer into a mess
 from __future__ import annotations
 
 import base64
-import hashlib
 import json
 import re
 from datetime import UTC, date, datetime, timedelta
 from urllib.parse import quote, urlencode
 
 from keepfold_business import conn
-from keepfold_business.conn_sync import Denied, NotFound, SyncError, Transient
+from keepfold_business.conn_answer import digest_of, json_object, load_cursor
+from keepfold_business.conn_sync import (
+    Denied,
+    NotFound,
+    SyncError,
+    Transient,
+    http_now,
+    secret_digest,
+)
 
 HOSTS = ("zoom.us", "api.zoom.us")
 API = "https://api.zoom.us/v2"
@@ -89,8 +96,7 @@ def _utcnow() -> datetime:
 
 def _now(http) -> datetime:
     """The job's clock when the connector runs under it (so a fake clock drives token expiry)."""
-    run = getattr(http, "run", None)
-    return run.clock() if run is not None and hasattr(run, "clock") else _utcnow()
+    return http_now(http, _utcnow)
 
 
 # ---- config ------------------------------------------------------------------------------------
@@ -124,16 +130,6 @@ def make(cfg: dict) -> Zoom:
 
 
 # ---- small parsers -------------------------------------------------------------------------------
-
-
-def _obj(raw: bytes) -> dict:
-    try:
-        d = json.loads(raw)
-    except ValueError:
-        raise SyncError("bad_answer") from None
-    if not isinstance(d, dict):
-        raise SyncError("bad_answer")
-    return d
 
 
 def _str(v) -> str:
@@ -178,11 +174,7 @@ def _row(d) -> dict | None:
 
 def _cursor(raw) -> tuple[str, list[str]]:
     """`(newest stamp handed out, the uuids handed out at that stamp)`; anything odd restarts."""
-    try:
-        d = json.loads(raw) if raw else {}
-    except ValueError:
-        d = {}
-    d = d if isinstance(d, dict) else {}
+    d = load_cursor(raw)
     s, ids = d.get("s"), d.get("i")
     if not (
         isinstance(s, str)
@@ -260,7 +252,7 @@ class Zoom:
         except ValueError, KeyError, TypeError:
             raise Denied("bad_credential") from None
         self._basic = base64.b64encode(f"{cid}:{sec}".encode("ascii")).decode("ascii")
-        self._fp = hashlib.blake2b(secret, digest_size=16).digest()
+        self._fp = secret_digest(secret)
         return {}
 
     def _token(self, http) -> str:
@@ -277,7 +269,7 @@ class Zoom:
             body=b"",
             headers={"Authorization": "Basic " + self._basic},
         )
-        d = _obj(raw)
+        d = json_object(raw)
         tok, life = d.get("access_token"), d.get("expires_in")
         if (
             not isinstance(tok, str)
@@ -313,7 +305,9 @@ class Zoom:
         out: list[dict] = []
         token = ""
         for _ in range(MAX_PAGES):
-            d = _obj(self._get(http, path, {**q, **({"next_page_token": token} if token else {})}))
+            d = json_object(
+                self._get(http, path, {**q, **({"next_page_token": token} if token else {})})
+            )
             rows = d.get(key)
             if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
                 raise SyncError("bad_answer")
@@ -409,7 +403,7 @@ class Zoom:
             h = d.get("meeting_host_id") if d else None
             host = h if isinstance(h, str) else ""
         readers = {conn.principal(self.cid, "u", host)} if host in self._active(http) else set()
-        digest = hashlib.blake2b("\0".join(sorted(readers)).encode(), digest_size=16).hexdigest()
+        digest = digest_of(*sorted(readers))
         if digest == etag:
             raise conn.Unchanged
         return conn.Acl(scope, frozenset(readers), False, digest)

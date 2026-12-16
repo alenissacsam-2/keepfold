@@ -889,7 +889,14 @@ class World:
         """The reconcile pass on its own, over the stored scopes named."""
         st = ConnStore.writer(self.root, CID, "jira", self.clock)
         run = conn_sync._Run(
-            self.root, CID, st, conn.settings({}), self.clock, time.monotonic, 20.0, set()
+            self.root,
+            CID,
+            st,
+            conn.settings({}),
+            clock=self.clock,
+            mono=time.monotonic,
+            turn_s=20.0,
+            suppressed=set(),
         )
         c = Jira(cfg())
         run.http = conn_sync._Http(run, c.hosts(), self.fake, True, None)

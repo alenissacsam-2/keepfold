@@ -85,16 +85,22 @@ network library: `http` is the framework's, bound to `hosts()`."""
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from html.parser import HTMLParser
 from urllib.parse import parse_qsl, urlsplit
 
 from keepfold_business import conn, conn_atlassian
-from keepfold_business.conn_atlassian import GROUP_RE, PATH_RE, Atlassian, account_ext
-from keepfold_business.conn_sync import NotFound, SyncError
+from keepfold_business.conn_answer import digest_of, iso_time, load_cursor, rows_of
+from keepfold_business.conn_atlassian import (
+    PATH_RE,
+    Atlassian,
+    group_ext,
+    numeric_id,
+    user_ext,
+)
+from keepfold_business.conn_sync import NotFound, SyncError, http_now
 
 PER = 50  # items per changes call: the framework's page size
 V2_PER = 250  # the most a v2 list gives
@@ -107,7 +113,6 @@ BODY_MAX = 2_000_000  # characters of storage XHTML read
 
 PAGES = "/wiki/api/v2/pages"
 KEY_RE = re.compile(r"page:([0-9]{1,18})")
-ID_RE = re.compile(r"[0-9]{1,18}")
 STATE = ("OPEN", "EDIT_RESTRICTED", "VIEW_RESTRICTED")
 RESTRICT = {
     "page": "pages",
@@ -141,44 +146,6 @@ def make(cfg: dict) -> Confluence:
 # ---- small parsers -----------------------------------------------------------------------------
 
 
-def _id(v) -> str | None:
-    v = str(v) if isinstance(v, int) and not isinstance(v, bool) else v
-    return v if isinstance(v, str) and ID_RE.fullmatch(v) else None
-
-
-def _rows(d, key: str) -> list[dict]:
-    rows = d.get(key) if isinstance(d, dict) else None
-    if not isinstance(rows, list) or not all(isinstance(x, dict) for x in rows):
-        raise SyncError("bad_answer")
-    return rows
-
-
-def _t(s) -> datetime | None:
-    try:
-        t = datetime.fromisoformat(s)
-    except ValueError, TypeError:
-        return None
-    return t if t.tzinfo else t.replace(tzinfo=UTC)
-
-
-def _gext(v) -> str | None:
-    """A group id as an ext, or None (such a group is left out: only less is granted)."""
-    return v if isinstance(v, str) and GROUP_RE.fullmatch(v) and conn.EXT_RE.fullmatch(v) else None
-
-
-def _uext(v) -> str | None:
-    try:
-        return account_ext(v)
-    except ValueError:
-        return None
-
-
-def _now(http) -> datetime:
-    """The job's clock when the connector runs under it (so a fake clock drives the caches)."""
-    run = getattr(http, "run", None)
-    return run.clock() if run is not None and hasattr(run, "clock") else datetime.now(UTC)
-
-
 def _cached(key: tuple, now: datetime, fetch):
     hit = _CACHE.get(key)
     if hit and hit[0] <= now < hit[0] + TTL:
@@ -192,10 +159,6 @@ def _put(key: tuple, now: datetime, val) -> None:
     if len(_CACHE) >= CACHE_MAX:  # shortcut: drop everything; the next pass refills it
         _CACHE.clear()
     _CACHE[key] = (now, val)
-
-
-def _digest(readers) -> str:
-    return hashlib.blake2b("\0".join(sorted(readers)).encode(), digest_size=16).hexdigest()
 
 
 def _next_cursor(d) -> str | None:
@@ -273,11 +236,7 @@ def storage_text(xhtml) -> str:
 
 
 def _cursor(raw) -> dict:
-    try:
-        d = json.loads(raw) if raw else {}
-    except ValueError:
-        d = {}
-    d = d if isinstance(d, dict) else {}
+    d = load_cursor(raw)
 
     def s(k):
         return d[k] if isinstance(d.get(k), str) and len(d[k]) <= 2100 else ""
@@ -334,32 +293,35 @@ class Confluence(Atlassian):
     def listing(self, http) -> dict[str, dict]:
         """Current pages by id, newest modified first, at most `max_pages`; whole or it raises."""
         if self._rows is None:
-            rows: dict[str, dict] = {}
-            cur, seen = None, set()
-            for _ in range(MAX_PAGES):
-                d = self.get(
-                    http,
-                    PAGES,
-                    {
-                        "status": "current",
-                        "sort": "-modified-date",
-                        "limit": V2_PER,
-                        **({"cursor": cur} if cur else {}),
-                    },
-                )
-                for r in _rows(d, "results"):
-                    if (pid := _id(r.get("id"))) is not None and r.get("status") == "current":
-                        rows[pid] = r
-                cur = _next_cursor(d)
-                if cur is None or len(rows) >= self.max_pages:
-                    break
-                if cur in seen:
-                    raise SyncError("bad_link")
-                seen.add(cur)
-            else:
-                raise SyncError("too_many_pages")
-            self._rows = dict(list(rows.items())[: self.max_pages])
+            self._rows = self._fetch_listing(http)
         return self._rows
+
+    def _fetch_listing(self, http) -> dict[str, dict]:
+        rows: dict[str, dict] = {}
+        cur, seen = None, set()
+        for _ in range(MAX_PAGES):
+            d = self.get(
+                http,
+                PAGES,
+                {
+                    "status": "current",
+                    "sort": "-modified-date",
+                    "limit": V2_PER,
+                    **({"cursor": cur} if cur else {}),
+                },
+            )
+            for r in rows_of(d, "results"):
+                if (pid := numeric_id(r.get("id"))) is not None and r.get("status") == "current":
+                    rows[pid] = r
+            cur = _next_cursor(d)
+            if cur is None or len(rows) >= self.max_pages:
+                break
+            if cur in seen:
+                raise SyncError("bad_link")
+            seen.add(cur)
+        else:
+            raise SyncError("too_many_pages")
+        return dict(list(rows.items())[: self.max_pages])
 
     def scopes(self, http) -> list[tuple[str, bool]]:
         return [(f"page:{p}", False) for p in sorted(self.listing(http), key=int)]  # never public
@@ -383,7 +345,7 @@ class Confluence(Atlassian):
             m = d.get("mode") if isinstance(d, dict) else None
             return m if isinstance(m, str) else ""
 
-        return _cached(self._key("mode"), _now(http), ask)
+        return _cached(self._key("mode"), http_now(http), ask)
 
     def _read_roles(self, http) -> frozenset[str]:
         def ask():
@@ -396,51 +358,58 @@ class Confluence(Atlassian):
                 in (r["spacePermissions"] if isinstance(r.get("spacePermissions"), list) else ())
             )
 
-        return _cached(self._key("roles"), _now(http), ask)
+        return _cached(self._key("roles"), http_now(http), ask)
 
     def _space(self, http, space: str) -> tuple[frozenset[str], frozenset[str]]:
         """`(user exts, group exts)` that may read the space; five minutes in memory."""
-        return _cached(self._key("space", space), _now(http), lambda: self._space_now(http, space))
+        return _cached(
+            self._key("space", space), http_now(http), lambda: self._space_now(http, space)
+        )
 
     def _space_now(self, http, space: str):
         mode = self._mode(http)
-        grants: list[tuple] = []  # (principal type word, id)
         if mode == "PRE_ROLES":
-            for r in self._sub_all(
-                http, f"/wiki/api/v2/spaces/{space}/permissions", {"limit": V2_PER}
-            ):
-                p, op = r.get("principal"), r.get("operation")
-                if (
-                    isinstance(p, dict)
-                    and isinstance(op, dict)
-                    and op.get("key") == "read"
-                    and op.get("targetType") == "space"
-                ):
-                    grants.append((p.get("type"), p.get("id")))
+            grants = self._pre_role_grants(http, space)
         elif mode == "ROLES":
-            read = self._read_roles(http)
-            for r in self._sub_all(
-                http, f"/wiki/api/v2/spaces/{space}/role-assignments", {"limit": V2_PER}
-            ):
-                p = r.get("principal")
-                if isinstance(p, dict) and r.get("roleId") in read:
-                    grants.append(
-                        (
-                            {"USER": "user", "GROUP": "group"}.get(p.get("principalType")),
-                            p.get("principalId"),
-                        )
-                    )
+            grants = self._role_grants(http, space)
         else:
             raise SyncError("roles_mode")
-        users = {u for t, i in grants if t == "user" and (u := _uext(i))}
-        groups = {g for t, i in grants if t == "group" and (g := _gext(i))}
+        users = {u for t, i in grants if t == "user" and (u := user_ext(i))}
+        groups = {g for t, i in grants if t == "group" and (g := group_ext(i))}
         return frozenset(users), frozenset(groups)  # ACCESS_CLASS, a role, anything else: nobody
+
+    def _pre_role_grants(self, http, space: str) -> list[tuple]:
+        """`(principal type word, id)` of every read grant on the space (a site without roles)."""
+        grants: list[tuple] = []
+        for r in self._sub_all(http, f"/wiki/api/v2/spaces/{space}/permissions", {"limit": V2_PER}):
+            p, op = r.get("principal"), r.get("operation")
+            if (
+                isinstance(p, dict)
+                and isinstance(op, dict)
+                and op.get("key") == "read"
+                and op.get("targetType") == "space"
+            ):
+                grants.append((p.get("type"), p.get("id")))
+        return grants
+
+    def _role_grants(self, http, space: str) -> list[tuple]:
+        """`(principal type word, id)` of every assignment of a role that can read the space."""
+        read = self._read_roles(http)
+        grants: list[tuple] = []
+        for r in self._sub_all(
+            http, f"/wiki/api/v2/spaces/{space}/role-assignments", {"limit": V2_PER}
+        ):
+            p = r.get("principal")
+            if isinstance(p, dict) and r.get("roleId") in read:
+                kind = {"USER": "user", "GROUP": "group"}.get(p.get("principalType"))
+                grants.append((kind, p.get("principalId")))
+        return grants
 
     def _node(self, http, typ, nid: str, fresh: bool) -> _Restr | None:
         """None: no view restriction. Else who may read the node (empty: nobody)."""
         if not fresh:
             return _cached(
-                self._key("node", typ, nid), _now(http), lambda: self._node_now(http, typ, nid)
+                self._key("node", typ, nid), http_now(http), lambda: self._node_now(http, typ, nid)
             )
         return self._node_now(http, typ, nid)
 
@@ -455,8 +424,16 @@ class Confluence(Atlassian):
             return None
         if state != "VIEW_RESTRICTED":
             return _Restr()  # a word we do not know: nobody
+        return self._view_restricted(http, nid)
+
+    def _view_restricted(self, http, nid: str) -> _Restr:
+        """Who the node's view restriction names, read page by page; whole or it raises."""
         users: set[str] = set()
         groups: set[str] = set()
+        parts = (
+            ("user", users, self._restricted_user),
+            ("group", groups, lambda g: group_ext(g.get("id"))),
+        )
         start = 0
         for _ in range(MAX_PAGES):
             d = self._sub(
@@ -468,18 +445,10 @@ class Confluence(Atlassian):
             if not isinstance(r, dict):
                 raise SyncError("bad_answer")
             full, step = False, 0
-            for part_key, into, pick in (
-                ("user", users, self._restricted_user),
-                ("group", groups, lambda g: _gext(g.get("id"))),
-            ):
-                part = r.get(part_key)
-                if not isinstance(part, dict):
-                    raise SyncError("bad_answer")
-                rows = _rows(part, "results")
-                into.update(x for g in rows if (x := pick(g)))
-                lim = part.get("limit")
-                full |= len(rows) >= (lim if isinstance(lim, int) and lim > 0 else LIST_PER)
-                step = max(step, len(rows))
+            for part_key, into, pick in parts:
+                count, part_full = _restriction_part(r, part_key, into, pick)
+                full |= part_full
+                step = max(step, count)
             if not full or not step:
                 return _Restr(users, groups)
             start += step
@@ -487,7 +456,7 @@ class Confluence(Atlassian):
 
     @staticmethod
     def _restricted_user(u: dict) -> str | None:
-        return None if u.get("accountType") == "app" else _uext(u.get("accountId"))
+        return None if u.get("accountType") == "app" else user_ext(u.get("accountId"))
 
     def _group_users(self, http, gid: str) -> frozenset[str]:
         def ask():
@@ -496,7 +465,7 @@ class Confluence(Atlassian):
             except NotFound:  # a group deleted upstream has no members
                 return frozenset()
 
-        return _cached(self._key("group", gid), _now(http), ask)
+        return _cached(self._key("group", gid), http_now(http), ask)
 
     def _expand(self, http, users, groups) -> frozenset[str]:
         out = set(users)
@@ -511,19 +480,19 @@ class Confluence(Atlassian):
         by: dict[str, set[str]] = {}
         for g, u in pairs:
             by.setdefault(g, set()).add(u)
-        now = _now(http)
+        now = http_now(http)
         for g, us in by.items():
             _put(self._key("group", g), now, frozenset(us))
         return pairs
 
     def _ancestors(self, http, pid: str) -> list[tuple[str, str]]:
         d = self._sub(http, f"{PAGES}/{pid}/ancestors", {"limit": V2_PER})
-        rows = _rows(d, "results")
+        rows = rows_of(d, "results")
         if len(rows) >= V2_PER:
             raise SyncError("too_deep")  # a chain cut here could drop a restriction
         out = []
         for r in rows:
-            nid = _id(r.get("id"))
+            nid = numeric_id(r.get("id"))
             if nid is None or not isinstance(r.get("type"), str):
                 raise SyncError("bad_answer")  # never skipped: that would lose a restriction
             out.append((r["type"], nid))
@@ -535,11 +504,11 @@ class Confluence(Atlassian):
             raise NotFound
         pid = m[1]
         page = self.get(http, f"{PAGES}/{pid}")  # a 404 here: the page is gone
-        if not isinstance(page, dict) or _id(page.get("id")) != pid:
+        if not isinstance(page, dict) or numeric_id(page.get("id")) != pid:
             raise SyncError("bad_answer")
         if page.get("status") != "current":
             raise NotFound
-        if (space := _id(page.get("spaceId"))) is None:
+        if (space := numeric_id(page.get("spaceId"))) is None:
             raise SyncError("bad_answer")
         nodes = [self._node(http, t, i, False) for t, i in self._ancestors(http, pid)]
         nodes.append(self._node(http, "page", pid, True))  # its own state: never from the cache
@@ -555,7 +524,7 @@ class Confluence(Atlassian):
                     break
                 users &= self._expand(http, n.users, n.groups)
             readers = {conn.principal(self.cid, "u", u) for u in users}
-        digest = _digest(readers)
+        digest = digest_of(*sorted(readers))
         if digest == etag:
             raise conn.Unchanged
         return conn.Acl(scope, frozenset(readers), False, digest)
@@ -575,47 +544,46 @@ class Confluence(Atlassian):
             if st["nx"]:
                 params["cursor"] = st["nx"]
         d = self.get(http, PAGES, params)
-        out: list[conn.Change] = []
         if ph == 0:
-            since = _t(st["s"])
-            cut = since - OVERLAP if since else None
-            end = False
-            top = d.get("_links") if isinstance(d.get("_links"), dict) else {}
-            for r in _rows(d, "results"):
-                if st["n"] >= self.max_pages or (
-                    cut and (mod := _t(_updated(r))) is not None and mod < cut
-                ):
-                    end = True
-                    break
-                st["n"] += 1
-                if (it := self._item(r, top.get("base"))) is not None:
-                    self._texts[it.key] = it
-                    out.append(conn.Change(it.key, it.scope, updated=it.updated))
-                    if (mod := _t(it.updated)) and (not st["m"] or mod > _t(st["m"])):
-                        st["m"] = it.updated
-            nxt = _next_cursor(d)
-            if end or nxt is None or st["n"] >= self.max_pages:
-                st["ph"], st["nx"] = 1, ""
-            else:
-                st["nx"] = nxt
-            more = True
+            out, more = self._read_current(d, st), True
         else:
-            for r in _rows(d, "results"):
-                if (pid := _id(r.get("id"))) is not None:
-                    out.append(conn.Change(f"page:{pid}", f"page:{pid}", deleted=True))
-            more = ph == 1
-            if more:
-                st["ph"] = 2
-            else:  # the round is whole: its newest time is the next round's `since`
-                st = {"s": st["m"] or st["s"], "m": "", "nx": "", "n": 0, "ph": 0}
+            out, st, more = _read_deletions(d, st, ph)
         return out, json.dumps(st, separators=(",", ":"), sort_keys=True), more
+
+    def _read_current(self, d: dict, st: dict) -> list[conn.Change]:
+        """Phase 0: one page of current pages; moves the cursor on, or on to the deletion phases."""
+        out, end = self._scan_current(d, st)
+        nxt = _next_cursor(d)
+        if end or nxt is None or st["n"] >= self.max_pages:
+            st["ph"], st["nx"] = 1, ""
+        else:
+            st["nx"] = nxt
+        return out
+
+    def _scan_current(self, d: dict, st: dict) -> tuple[list[conn.Change], bool]:
+        """The changes of a page's rows, and whether the round's end (the cap, or a row older than
+        the last round's newest time minus the overlap) was reached."""
+        since = iso_time(st["s"])
+        cut = since - OVERLAP if since else None
+        out: list[conn.Change] = []
+        top = d.get("_links") if isinstance(d.get("_links"), dict) else {}
+        for r in rows_of(d, "results"):
+            if st["n"] >= self.max_pages or _older_than(r, cut):
+                return out, True
+            st["n"] += 1
+            if (it := self._item(r, top.get("base"))) is not None:
+                self._texts[it.key] = it
+                out.append(conn.Change(it.key, it.scope, updated=it.updated))
+                if _is_newer(it.updated, st["m"]):
+                    st["m"] = it.updated
+        return out, False
 
     # -- one item
 
     def _item(self, d, base=None) -> conn.ItemText | None:
         """The item of a page answer (a list row or a single page; a list row has no `base` of its
         own, the list's is passed); None: not a current page."""
-        pid = _id(d.get("id")) if isinstance(d, dict) else None
+        pid = numeric_id(d.get("id")) if isinstance(d, dict) else None
         if pid is None or d.get("status") != "current":
             return None
         body = d.get("body")
@@ -662,6 +630,44 @@ class Confluence(Atlassian):
         if it is not None and it.key != key:
             raise SyncError("bad_answer")
         return it
+
+
+def _older_than(row: dict, cut) -> bool:
+    """Was this row last modified before `cut` (None: no cut)?"""
+    return bool(cut and (mod := iso_time(_updated(row))) is not None and mod < cut)
+
+
+def _is_newer(updated: str, newest: str) -> bool:
+    """Is `updated` a time later than `newest` (an empty `newest` is beaten by any time)?"""
+    return bool((mod := iso_time(updated)) and (not newest or mod > iso_time(newest)))
+
+
+def _restriction_part(r: dict, key: str, into: set, pick) -> tuple[int, bool]:
+    """Add the pickable rows of one restriction list (`user` or `group`) to `into`. Returns the
+    row count and whether the page was full (so there may be more)."""
+    part = r.get(key)
+    if not isinstance(part, dict):
+        raise SyncError("bad_answer")
+    rows = rows_of(part, "results")
+    into.update(x for g in rows if (x := pick(g)))
+    lim = part.get("limit")
+    return len(rows), len(rows) >= (lim if isinstance(lim, int) and lim > 0 else LIST_PER)
+
+
+def _read_deletions(d: dict, st: dict, ph: int) -> tuple[list[conn.Change], dict, bool]:
+    """Phases 1 and 2: one page of trashed (1) or archived (2) pages as deletions. After phase 2
+    the round is whole: its newest time becomes the next round's `since`."""
+    out = [
+        conn.Change(f"page:{pid}", f"page:{pid}", deleted=True)
+        for r in rows_of(d, "results")
+        if (pid := numeric_id(r.get("id"))) is not None
+    ]
+    more = ph == 1
+    if more:
+        st["ph"] = 2
+    else:
+        st = {"s": st["m"] or st["s"], "m": "", "nx": "", "n": 0, "ph": 0}
+    return out, st, more
 
 
 def _updated(d: dict) -> str:

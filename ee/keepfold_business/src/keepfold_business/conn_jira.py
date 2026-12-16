@@ -70,21 +70,22 @@ network library: `http` is the framework's, bound to `hosts()`."""
 
 from __future__ import annotations
 
-import hashlib
 import json
 import math
 import re
 from datetime import UTC, datetime
 
 from keepfold_business import conn, conn_atlassian
+from keepfold_business.conn_answer import digest_of, iso_time, json_value, load_cursor
 from keepfold_business.conn_atlassian import (
     ACCEPT,
-    GROUP_RE,
     JIRA,
     Atlassian,
-    account_ext,
+    group_ext,
+    numeric_id,
+    user_ext,
 )
-from keepfold_business.conn_sync import Denied, NotFound, SyncError
+from keepfold_business.conn_sync import Denied, NotFound, SyncError, http_now
 
 PER = 50  # items per changes call: the framework's page size
 KEYS_PER = 1000  # ids asked per page of the reconcile listing
@@ -99,7 +100,6 @@ SEARCH = "/rest/api/3/search/jql"
 FIELDS = ["summary", "description", "security", "project", "updated", "comment", "reporter"]
 SCOPE_RE = re.compile(r"project:([0-9]{1,18})")
 KEY_RE = re.compile(r"issue:([0-9]{1,18})")
-ID_RE = re.compile(r"[0-9]{1,18}")
 ISSUE_KEY_RE = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,254}-[0-9]{1,18}")
 TOKEN_RE = re.compile(r"[\x21-\x7e]{1,2000}")
 BOUND_RE = re.compile(r"-\d{1,9}m")  # a round's pinned relative bound
@@ -141,45 +141,6 @@ def make(cfg: dict) -> Jira:
 # ---- small parsers -----------------------------------------------------------------------------
 
 
-def _json(raw: bytes):
-    try:
-        return json.loads(raw)
-    except ValueError:
-        raise SyncError("bad_answer") from None
-
-
-def _id(v) -> str | None:
-    v = str(v) if isinstance(v, int) and not isinstance(v, bool) else v
-    return v if isinstance(v, str) and ID_RE.fullmatch(v) else None
-
-
-def _t(s) -> datetime | None:
-    """A Jira time (`2026-12-10T18:03:11.123+0530`) with its own offset; naive means UTC."""
-    try:
-        t = datetime.fromisoformat(s)
-    except ValueError, TypeError:
-        return None
-    return t if t.tzinfo else t.replace(tzinfo=UTC)
-
-
-def _now(http) -> datetime:
-    """The job's clock when the connector runs under it (so a fake clock drives the bound)."""
-    run = getattr(http, "run", None)
-    return run.clock() if run is not None and hasattr(run, "clock") else datetime.now(UTC)
-
-
-def _gext(v) -> str | None:
-    """A group id as an ext, or None (such a group is left out: only less is granted)."""
-    return v if isinstance(v, str) and GROUP_RE.fullmatch(v) and conn.EXT_RE.fullmatch(v) else None
-
-
-def _uext(v) -> str | None:
-    try:
-        return account_ext(v)
-    except ValueError:
-        return None
-
-
 def _dict(v) -> dict:
     return v if isinstance(v, dict) else {}
 
@@ -188,62 +149,74 @@ def _rows(v) -> list[dict]:
     return [x for x in v if isinstance(x, dict)] if isinstance(v, list) else []
 
 
-def _digest(readers) -> str:
-    return hashlib.blake2b("\0".join(sorted(readers)).encode(), digest_size=16).hexdigest()
-
-
 def adf_text(doc) -> str:
     """An Atlassian Document Format tree (or a plain string) as text: text runs, line breaks, the
     words of mentions and emoji; links, media and cards give nothing. Bounded in depth and size."""
     if isinstance(doc, str):
         return doc[:ADF_MAX].strip()
-    out: list[str] = []
-    size = 0
-
-    def walk(n, depth):
-        nonlocal size
-        if depth > ADF_DEPTH or size > ADF_MAX or not isinstance(n, dict):
-            return
-        t = n.get("type")
-        if t == "text":
-            s = n.get("text")
-            if isinstance(s, str):
-                out.append(s)
-                size += len(s)
-        elif t == "hardBreak":
-            out.append("\n")
-        elif t in ATTR_TEXT:
-            s = _dict(n.get("attrs")).get("text")
-            if isinstance(s, str):
-                out.append(s)
-                size += len(s)
-        elif isinstance(n.get("content"), list):
-            for c in n["content"]:
-                walk(c, depth + 1)
-        if t in BLOCKS:
-            out.append("\n")
-
-    walk(doc, 0)
-    text = re.sub(r"[ \t\r\f\v]+", " ", "".join(out))
+    writer = _AdfWriter()
+    writer.walk(doc, 0)
+    text = re.sub(r"[ \t\r\f\v]+", " ", "".join(writer.out))
     return re.sub(r"\n\s*\n+", "\n\n", text).strip()[:ADF_MAX]
 
 
+class _AdfWriter:
+    """The text of an ADF tree, walked depth first and stopped at the size cap."""
+
+    def __init__(self):
+        self.out: list[str] = []
+        self.size = 0
+
+    def add(self, s) -> None:
+        """Add a text run (anything that is not a string adds nothing)."""
+        if isinstance(s, str):
+            self.out.append(s)
+            self.size += len(s)
+
+    def walk(self, n, depth: int) -> None:
+        if depth > ADF_DEPTH or self.size > ADF_MAX or not isinstance(n, dict):
+            return
+        t = n.get("type")
+        if t == "text":
+            self.add(n.get("text"))
+        elif t == "hardBreak":
+            self.out.append("\n")
+        elif t in ATTR_TEXT:
+            self.add(_dict(n.get("attrs")).get("text"))
+        elif isinstance(n.get("content"), list):
+            for c in n["content"]:
+                self.walk(c, depth + 1)
+        if t in BLOCKS:
+            self.out.append("\n")
+
+
 def _cursor(raw) -> dict:
-    try:
-        d = json.loads(raw) if raw else {}
-    except ValueError:
-        d = {}
-    d = d if isinstance(d, dict) else {}
+    d = load_cursor(raw)
 
     def s(k, ok):
         return d[k] if isinstance(d.get(k), str) and ok(d[k]) else ""
 
     return {
-        "s": s("s", lambda v: _t(v) is not None),
-        "m": s("m", lambda v: _t(v) is not None),
+        "s": s("s", lambda v: iso_time(v) is not None),
+        "m": s("m", lambda v: iso_time(v) is not None),
         "t": s("t", TOKEN_RE.fullmatch),
         "b": s("b", BOUND_RE.fullmatch),
     }
+
+
+def _round_bound(st: dict, now: datetime) -> str:
+    """The JQL lower bound of this round: the one a paging round began with (a page token belongs
+    to its query), else the first-sync bound, else a relative one: no time zone is named, so none
+    can be wrong."""
+    since = iso_time(st["s"])
+    if st["t"] and st["b"]:
+        bound = st["b"]
+    elif since is None:
+        bound = f'"{FIRST}"'
+    else:
+        late = (now - since.astimezone(UTC)).total_seconds()
+        bound = f"-{max(0, math.ceil(late / 60)) + OVERLAP_MIN}m"
+    return bound
 
 
 def _dump(st: dict) -> str:
@@ -286,7 +259,7 @@ class Jira(Atlassian):
         except Denied:
             conn_atlassian._TOKENS.pop(self._client or "", None)
             raise
-        return _json(raw)
+        return json_value(raw)
 
     # -- projects: scopes
 
@@ -300,7 +273,7 @@ class Jira(Atlassian):
                 "values",
                 JIRA,
             )
-            self._projects = {pid: r for r in rows if (pid := _id(r.get("id"))) is not None}
+            self._projects = {pid: r for r in rows if (pid := numeric_id(r.get("id"))) is not None}
         return self._projects
 
     def scopes(self, http) -> list[tuple[str, bool]]:
@@ -310,7 +283,7 @@ class Jira(Atlassian):
     # -- who may read
 
     def _role_readers(self, http, pid: str, role) -> set[str]:
-        rid = _id(role)
+        rid = numeric_id(role)
         if rid is None:
             return set()
         d = self._sub(
@@ -319,11 +292,11 @@ class Jira(Atlassian):
         out: set[str] = set()
         for a in _rows(_dict(d).get("actors")):
             if a.get("type") == "atlassian-user-role-actor" and (
-                u := _uext(_dict(a.get("actorUser")).get("accountId"))
+                u := user_ext(_dict(a.get("actorUser")).get("accountId"))
             ):
                 out.add(conn.principal(self.cid, "u", u))
             elif a.get("type") == "atlassian-group-role-actor" and (
-                g := _gext(_dict(a.get("actorGroup")).get("groupId"))
+                g := group_ext(_dict(a.get("actorGroup")).get("groupId"))
             ):
                 out.add(conn.principal(self.cid, "g", g))
         return out
@@ -332,21 +305,22 @@ class Jira(Atlassian):
         typ, value = h.get("type"), h.get("value")
         if typ == "group":
             seen = _dict(h.get("group")).get("groupId")  # with `expand=all`: it must agree
-            ok = _gext(value) if seen in (None, value) else None
-            return {conn.principal(self.cid, "g", ok)} if ok else set()
+            return self._one(group_ext(value) if seen in (None, value) else None, "g")
         if typ == "user":
             seen = _dict(h.get("user")).get("accountId")
-            ok = _uext(value) if seen in (None, value) else None
-            return {conn.principal(self.cid, "u", ok)} if ok else set()
+            return self._one(user_ext(value) if seen in (None, value) else None, "u")
         if typ == "projectRole":
             seen = _dict(h.get("projectRole")).get("id")
-            if seen is not None and _id(seen) != _id(value):
+            if seen is not None and numeric_id(seen) != numeric_id(value):
                 return set()
             return self._role_readers(http, pid, value)
         if typ == "projectLead":
-            ok = _uext(lead)
-            return {conn.principal(self.cid, "u", ok)} if ok else set()
+            return self._one(user_ext(lead), "u")
         return set()  # anyone, applicationRole, reporter, assignee, custom fields, unknown words
+
+    def _one(self, ext: str | None, kind: str) -> set[str]:
+        """The principal of one user (`u`) or group (`g`) ext, or nobody when it is None."""
+        return {conn.principal(self.cid, kind, ext)} if ext else set()
 
     def acl(self, http, scope: str, etag: str | None) -> conn.Acl:
         m = SCOPE_RE.fullmatch(scope)
@@ -357,7 +331,7 @@ class Jira(Atlassian):
         if proj is None:
             raise NotFound
         got = self._sub(http, f"/rest/api/3/project/{pid}/permissionscheme")
-        scheme = _id(_dict(got).get("id"))
+        scheme = numeric_id(_dict(got).get("id"))
         if scheme is None:
             raise SyncError("bad_answer")
         perms = self._sub(
@@ -371,7 +345,7 @@ class Jira(Atlassian):
         for p in _rows(grants):
             if p.get("permission") == "BROWSE_PROJECTS":
                 readers |= self._holder_readers(http, pid, lead, _dict(p.get("holder")))
-        digest = _digest(readers)
+        digest = digest_of(*sorted(readers))
         if digest == etag:
             raise conn.Unchanged
         return conn.Acl(scope, frozenset(readers), False, digest)
@@ -415,7 +389,11 @@ class Jira(Atlassian):
             rows, token = self._search(
                 http, f"project = {m[1]}", ["id", "security"], KEYS_PER, token
             )
-            out |= {f"issue:{i}" for r in rows if (i := _id(r.get("id"))) and not self._secured(r)}
+            out |= {
+                f"issue:{i}"
+                for r in rows
+                if (i := numeric_id(r.get("id"))) and not self._secured(r)
+            }
             if not token:
                 return sorted(out)
         raise SyncError("too_many_pages")
@@ -428,14 +406,7 @@ class Jira(Atlassian):
         round's relative bound, kept while it pages (a token belongs to its query)."""
         self._texts.clear()
         st = _cursor(cursor)
-        since = _t(st["s"])
-        if st["t"] and st["b"]:
-            bound = st["b"]  # a round pages with the JQL it began with: the token is the query's
-        elif since is None:
-            bound = f'"{FIRST}"'
-        else:  # relative: no time zone is named, so none can be wrong
-            late = (_now(http) - since.astimezone(UTC)).total_seconds()
-            bound = f"-{max(0, math.ceil(late / 60)) + OVERLAP_MIN}m"
+        bound = _round_bound(st, http_now(http))
         st["b"] = bound if BOUND_RE.fullmatch(bound) else ""
         jql = f"updated >= {bound} ORDER BY updated DESC"  # newest first: see the docstring
         try:
@@ -445,15 +416,24 @@ class Jira(Atlassian):
                 raise
             st["t"] = st["b"] = ""  # a refused page token: the round starts again (upserts)
             return [], _dump(st), True
+        out = self._row_changes(http, rows, st)
+        if token:
+            st["t"] = token
+        else:  # the round is whole: its newest time is the next round's `since`
+            st = {"s": st["m"] or st["s"], "m": "", "t": "", "b": ""}
+        return out, _dump(st), bool(token)
+
+    def _row_changes(self, http, rows: list[dict], st: dict) -> list[conn.Change]:
+        """The changes of a page of issues; tracks the round's newest `updated` in `st["m"]`."""
         out: list[conn.Change] = []
-        newest = _t(st["m"])
+        newest = iso_time(st["m"])
         for r in rows:
             f = _dict(r.get("fields"))
-            iid, pid = _id(r.get("id")), _id(_dict(f.get("project")).get("id"))
+            iid, pid = numeric_id(r.get("id")), numeric_id(_dict(f.get("project")).get("id"))
             if iid is None or pid is None:
                 continue
             key, scope = f"issue:{iid}", f"project:{pid}"
-            at = _t(f.get("updated"))
+            at = iso_time(f.get("updated"))
             if at is not None and (newest is None or at > newest):
                 newest, st["m"] = at, f["updated"]
             if self._secured(r):
@@ -463,11 +443,7 @@ class Jira(Atlassian):
             if it is not None:
                 self._texts[key] = it
                 out.append(conn.Change(key, scope, updated=it.updated))
-        if token:
-            st["t"] = token
-        else:  # the round is whole: its newest time is the next round's `since`
-            st = {"s": st["m"] or st["s"], "m": "", "t": "", "b": ""}
-        return out, _dump(st), bool(token)
+        return out
 
     # -- one item
 
@@ -478,7 +454,7 @@ class Jira(Atlassian):
             isinstance(total, int)
             and not isinstance(total, bool)
             and total > len(rows)
-            and (iid := _id(issue.get("id")))
+            and (iid := numeric_id(issue.get("id")))
         ):  # the embedded list is a cut: fetch the tail
             d = self._sub(
                 http,
@@ -493,7 +469,7 @@ class Jira(Atlassian):
     def _item(self, http, issue: dict) -> conn.ItemText | None:
         """The item of an issue answer; None: not an issue we may mirror."""
         f = _dict(issue.get("fields"))
-        iid, pid = _id(issue.get("id")), _id(_dict(f.get("project")).get("id"))
+        iid, pid = numeric_id(issue.get("id")), numeric_id(_dict(f.get("project")).get("id"))
         if iid is None or pid is None or self._secured(issue):
             return None
         parts = [adf_text(f.get("description"))]
@@ -508,7 +484,7 @@ class Jira(Atlassian):
             self._url_of(issue),
             who.get("displayName") or "",
             "external" if who.get("accountType") == "customer" else "member",
-            f.get("updated") if _t(f.get("updated")) else "",
+            f.get("updated") if iso_time(f.get("updated")) else "",
         )
 
     def _url_of(self, issue: dict) -> str:
@@ -524,7 +500,7 @@ class Jira(Atlassian):
         if not m:
             return None
         d = self.get(http, f"/rest/api/3/issue/{m[1]}", {"fields": ",".join(FIELDS)})  # 404: gone
-        if not isinstance(d, dict) or _id(d.get("id")) != m[1]:
+        if not isinstance(d, dict) or numeric_id(d.get("id")) != m[1]:
             raise SyncError("bad_answer")
         return self._item(http, d)  # None (a security level): the framework deletes it
 

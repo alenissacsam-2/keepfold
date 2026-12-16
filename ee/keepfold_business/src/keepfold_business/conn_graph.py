@@ -45,8 +45,6 @@ untrusted; every refusal is a reason word."""
 from __future__ import annotations
 
 import base64
-import hashlib
-import json
 import re
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -54,12 +52,18 @@ from typing import NamedTuple
 from urllib.parse import urlencode, urlsplit
 
 import jwt
-from cryptography.exceptions import UnsupportedAlgorithm
-from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from keepfold_business import conn
-from keepfold_business.conn_sync import Denied, NotFound, SyncError
+from keepfold_business.conn_answer import json_value
+from keepfold_business.conn_sync import (
+    Denied,
+    NotFound,
+    SyncError,
+    load_rsa_key,
+    secret_digest,
+)
+from keepfold_business.conn_sync import credential_der as credential_der
 
 ASSERTION_ALG = "PS256"
 DEFAULT_AUTHORITY, DEFAULT_GRAPH = "login.microsoftonline.com", "graph.microsoft.com"
@@ -131,36 +135,6 @@ def _thumbprint(v) -> str:
 # ---- the certificate key -------------------------------------------------------------------------
 
 
-def _load_key(secret: bytes) -> rsa.RSAPrivateKey:
-    """The certificate's RSA key from PEM or DER. A reason word on any failure, never key text."""
-    try:
-        load = (
-            serialization.load_pem_private_key
-            if secret.lstrip().startswith(b"-----")
-            else serialization.load_der_private_key
-        )
-        key = load(secret, password=None)
-    except ValueError, TypeError, UnsupportedAlgorithm:
-        raise Denied("bad_credential") from None
-    if not isinstance(key, rsa.RSAPrivateKey) or key.key_size < 2048:
-        raise Denied("bad_credential")
-    return key
-
-
-def credential_der(secret: bytes) -> bytes:
-    """The key as PKCS#8 DER, the form the credential store should keep (R45 D3: under 2560 B)."""
-    return _load_key(secret).private_bytes(
-        serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
-    )
-
-
-def _json(raw: bytes):
-    try:
-        return json.loads(raw)
-    except ValueError:
-        raise SyncError("bad_answer") from None
-
-
 def _ok_id(v) -> str | None:
     return v.lower() if isinstance(v, str) and GUID_RE.fullmatch(v) else None
 
@@ -201,6 +175,25 @@ class Directory:
 # ---- the helper ----------------------------------------------------------------------------------
 
 
+def _read_token(d, now: datetime) -> tuple[str, datetime]:
+    """The access token of a token answer and the time to stop using it (its lifetime, cut at a
+    day, less the margin). Any other shape is `bad_token`."""
+    tok = d.get("access_token") if isinstance(d, dict) else None
+    life = d.get("expires_in") if isinstance(d, dict) else None
+    life = int(life) if isinstance(life, str) and life.isdigit() else life
+    if (
+        not isinstance(tok, str)
+        or not tok.isascii()
+        or not tok.strip()
+        or str(d.get("token_type", "")).lower() != "bearer"
+        or isinstance(life, bool)
+        or not isinstance(life, int)
+        or life <= 0
+    ):
+        raise Denied("bad_token")
+    return tok, now + timedelta(seconds=min(life, TOKEN_MAX_S)) - TOKEN_MARGIN
+
+
 class Graph:
     def __init__(self, cfg: dict):
         self.cid = cfg["cid"]
@@ -223,8 +216,8 @@ class Graph:
     def auth(self, secret: bytes, http) -> dict[str, str]:
         """The kind's `auth` hook: the Graph token for this turn. Loads the key and keeps it (the
         object, not the bytes) for `sp_get`."""
-        self._key = _load_key(secret)
-        self._fp = hashlib.blake2b(secret + self.thumb.encode(), digest_size=16).digest()
+        self._key = load_rsa_key(secret)
+        self._fp = secret_digest(secret + self.thumb.encode())
         return {"Authorization": "Bearer " + self._token(http, self.graph_host)}
 
     def _token(self, http, host: str) -> str:
@@ -236,8 +229,24 @@ class Graph:
             return hit[1]
         _TOKENS.pop(ck, None)
         endpoint = f"https://{self.authority}/{self.tenant}/oauth2/v2.0/token"
+        body = urlencode(
+            {
+                "scope": f"https://{host}/.default",
+                "client_id": self.client_id,
+                "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+                "client_assertion": self._assertion(endpoint, now),
+                "grant_type": "client_credentials",
+            }
+        )
+        _, _, raw = http(endpoint, method="POST", headers=FORM, body=body.encode(), auth=False)
+        tok, until = _read_token(json_value(raw), now)
+        _TOKENS[ck] = (self._fp, tok, until)  # a lifetime under the margin is used once, not kept
+        return tok
+
+    def _assertion(self, endpoint: str, now: datetime) -> str:
+        """The signed client assertion (a short PS256 JWT) that proves the certificate's key."""
         iat = int(now.timestamp())
-        signed = jwt.encode(
+        return jwt.encode(
             {
                 "aud": endpoint,
                 "iss": self.client_id,
@@ -251,33 +260,6 @@ class Graph:
             algorithm=ASSERTION_ALG,
             headers={"x5t#S256": self.thumb},
         )
-        body = urlencode(
-            {
-                "scope": f"https://{host}/.default",
-                "client_id": self.client_id,
-                "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
-                "client_assertion": signed,
-                "grant_type": "client_credentials",
-            }
-        )
-        _, _, raw = http(endpoint, method="POST", headers=FORM, body=body.encode(), auth=False)
-        d = _json(raw)
-        tok = d.get("access_token") if isinstance(d, dict) else None
-        life = d.get("expires_in") if isinstance(d, dict) else None
-        life = int(life) if isinstance(life, str) and life.isdigit() else life
-        if (
-            not isinstance(tok, str)
-            or not tok.isascii()
-            or not tok.strip()
-            or str(d.get("token_type", "")).lower() != "bearer"
-            or isinstance(life, bool)
-            or not isinstance(life, int)
-            or life <= 0
-        ):
-            raise Denied("bad_token")
-        until = now + timedelta(seconds=min(life, TOKEN_MAX_S)) - TOKEN_MARGIN
-        _TOKENS[ck] = (self._fp, tok, until)  # a lifetime under the margin is used once, not kept
-        return tok
 
     def _call(self, http, host: str, url: str, **kw):
         try:
@@ -341,7 +323,7 @@ class Graph:
 
     def page(self, http, url: str) -> tuple[list[dict], str | None, str | None]:
         """One Graph page: `(items, nextLink, deltaLink)`; both links are host-checked."""
-        d = _json(self.get(http, url)[2])
+        d = json_value(self.get(http, url)[2])
         items = d.get("value") if isinstance(d, dict) else None
         if not isinstance(items, list) or not all(isinstance(x, dict) for x in items):
             raise SyncError("bad_answer")
@@ -420,3 +402,19 @@ def _low(v) -> str:
 
 def make(cfg: dict) -> Graph:
     return Graph(cfg)
+
+
+class GraphHooks:
+    """The framework hooks every Microsoft kind passes through to its `Graph` helper (`self.g`).
+    Each kind writes its own `members`: what groups it reads differs."""
+
+    g: Graph
+
+    def hosts(self) -> tuple[str, ...]:
+        return self.g.hosts()
+
+    def auth(self, secret: bytes, http) -> dict[str, str]:
+        return self.g.auth(secret, http)
+
+    def identities(self, http) -> list[tuple[str, str, str]]:
+        return self.g.identities(http)
