@@ -15,9 +15,11 @@ import typer
 
 from keepfold.cli.browse import browse_import
 from keepfold.cli.common import (
+    JsonOpt,
     VaultOpt,
     apply_synced_forgets,
     cli_command,
+    echo_json,
     is_terminal,
     open_vault,
     open_vault_if_set,
@@ -665,11 +667,25 @@ def watch_add_cmd(
 
 @watch_app.command("list")
 @cli_command
-def watch_list_cmd(vault: VaultOpt = None) -> None:
+def watch_list_cmd(json_out: JsonOpt = False, vault: VaultOpt = None) -> None:
     """The watched folders, their source and tier, and what their last pass did."""
     from keepfold import render, sources, watch
 
     rows = watch.listing(open_vault(vault))["rows"]
+    if json_out:
+        echo_json(
+            [
+                {
+                    "path": str(w["path"]),
+                    "source": w["source"],
+                    "tier": sources.word(sources.Audience(w["tier"])),
+                    "missing": bool(w["missing"]),
+                    "last": w.get("last") or None,
+                }
+                for w in rows
+            ]
+        )
+        return
     if not rows:
         typer.echo("No folder is watched; add one with `keepfold watch add <folder>`.")
     for w in rows:

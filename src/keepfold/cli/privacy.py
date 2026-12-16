@@ -18,7 +18,7 @@ from typing import Annotated, NoReturn
 import typer
 
 from keepfold import taint
-from keepfold.cli.common import VaultOpt, cli_command, open_vault
+from keepfold.cli.common import JsonOpt, VaultOpt, cli_command, echo_json, open_vault
 from keepfold.cli.root import app, examples
 
 
@@ -369,10 +369,14 @@ def exclude_remove(path: Path) -> None:
 
 @exclude_app.command("list")
 @cli_command
-def exclude_list() -> None:
-    """Print the excluded folders, one per line."""
+def exclude_list(json_out: JsonOpt = False) -> None:
+    """Print the excluded folders, one per line (or one JSON array)."""
     taint.check_config("`keepfold exclude list`")  # an empty list would read as "none excluded"
-    for f in taint.exclude_list():
+    folders = taint.exclude_list()
+    if json_out:
+        echo_json(folders)
+        return
+    for f in folders:
         typer.echo(f)
 
 

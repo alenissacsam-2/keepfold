@@ -6,6 +6,7 @@ These walk the whole command tree, so a new command that breaks a rule fails her
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 import sys
@@ -159,3 +160,57 @@ def test_ctrl_c_before_the_commands_run_says_stopped_and_exits_130(monkeypatch, 
 
     monkeypatch.setattr("keepfold.cli.app", interrupted)
     assert _press_ctrl_c(monkeypatch, capsys, ["brief"]).strip() == "Stopped."
+
+
+# the status and list commands that print one JSON document (`--json`) instead of text
+JSON_COMMANDS = [
+    ("watch", "list"),
+    ("night", "status"),
+    ("model", "status"),
+    ("llm", "status"),
+    ("browse", "status"),
+    ("harvest", "status"),
+    ("topics", "status"),
+    ("lessons", "list"),
+    ("claims",),
+    ("exclude", "list"),
+]
+
+
+@pytest.fixture
+def mini_vault(tmp_path):
+    import shutil
+    from pathlib import Path
+
+    root = tmp_path / "vault"
+    shutil.copytree(Path(__file__).parent / "fixtures" / "vault_mini", root)
+    return root
+
+
+@pytest.mark.parametrize("path", JSON_COMMANDS, ids=" ".join)
+def test_json_prints_one_document_and_nothing_else_on_stdout(path, mini_vault, monkeypatch):
+    from keepfold import localllm
+
+    # `llm status` must not look for a runner on this machine
+    monkeypatch.setattr(
+        localllm, "status", lambda *a, **k: {"lmstudio": None, "runner": None, "error": None}
+    )
+    args = [*path, "--json"] + (
+        [] if path[0] in ("llm", "exclude") else ["--vault", str(mini_vault)]
+    )
+    result = runner.invoke(app, args)
+    assert result.exit_code == 0, result.output
+    assert isinstance(json.loads(result.stdout), dict | list)
+
+
+def test_claims_json_has_the_columns_of_the_text(mini_vault):
+    text = runner.invoke(app, ["claims", "--vault", str(mini_vault)]).stdout.splitlines()
+    rows = json.loads(runner.invoke(app, ["claims", "--json", "--vault", str(mini_vault)]).stdout)
+    assert len(rows) == len(text) and rows
+    assert all({"id", "tier", "page", "section", "text", "sample"} <= set(r) for r in rows)
+    assert all(f"^{r['id']} " in line for r, line in zip(rows, text, strict=True))
+
+
+def test_claims_json_refuses_the_other_views(mini_vault):
+    result = runner.invoke(app, ["claims", "--json", "--summary", "--vault", str(mini_vault)])
+    assert result.exit_code == 1 and "--json" in result.output

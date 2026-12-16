@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Annotated
 import typer
 
 from keepfold import taint
-from keepfold.cli.common import VaultOpt, cli_command, open_vault
+from keepfold.cli.common import JsonOpt, VaultOpt, cli_command, echo_json, open_vault
 
 if TYPE_CHECKING:
     from keepfold.vault import Vault
@@ -60,9 +60,25 @@ def _night_counts(c: dict) -> str:
     )
 
 
+def _night_pass_json(name: str, p: dict) -> dict:
+    """One pass of `night status --json`: the facts its text lines are made from."""
+    from keepfold.night import health
+
+    last = p.get("last_run") or p.get("last_ok")
+    return {
+        "name": name,
+        "label": health.PASSES.get(name, name),
+        "last_run": f"{datetime.fromtimestamp(last):%Y-%m-%d %H:%M}" if last else None,
+        "counts": p.get("counts") or None,
+        "waiting": p.get("waiting") or None,
+        "fails": p.get("fails") or 0,
+        "last_error": p.get("last_error"),
+    }
+
+
 @night_app.command("status")
 @cli_command
-def night_status(vault: VaultOpt = None) -> None:
+def night_status(json_out: JsonOpt = False, vault: VaultOpt = None) -> None:
     """Show each night pass: on or off, its last run and result, what it waits for.
 
     On or off is the `app.night` setting."""
@@ -72,6 +88,11 @@ def night_status(vault: VaultOpt = None) -> None:
     v = open_vault(vault)
     on = flags.night()
     rows = {p["name"]: p for p in health.view(v.root)["passes"]}
+    if json_out:
+        echo_json(
+            {"on": on, "passes": [_night_pass_json(n, rows.get(n) or {}) for n in passes._passes]}
+        )
+        return
     for name in passes._passes:
         p = rows.get(name) or {}
         typer.echo(f"{health.PASSES.get(name, name)} ({name}): {'on' if on else 'off'}")

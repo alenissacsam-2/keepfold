@@ -14,7 +14,14 @@ from typing import Annotated
 
 import typer
 
-from keepfold.cli.common import VaultOpt, cli_command, open_vault, refuse_if_excluded
+from keepfold.cli.common import (
+    JsonOpt,
+    VaultOpt,
+    cli_command,
+    echo_json,
+    open_vault,
+    refuse_if_excluded,
+)
 from keepfold.cli.root import app
 
 
@@ -34,17 +41,23 @@ def claims_cmd(
         bool, typer.Option("--summary", help="How well Keepfold knows you, per me/ page.")
     ] = False,
     days: Annotated[int, typer.Option(help="With --unasked: days of me/ changes.")] = 14,
+    json_out: JsonOpt = False,
     vault: VaultOpt = None,
 ) -> None:
     """List the live claims on your me/ pages, with each one's id and tier.
 
-    --unasked and --summary print the other two views instead. The tier says who wrote the line."""
+    --unasked and --summary print the other two views instead. The tier says who wrote the line.
+    --json prints the list as one JSON array."""
     from keepfold import claims, render
     from keepfold.events import EventLog
     from keepfold.vault import VaultError
 
     if sum((tier is not None, unasked, summary)) > 1:
         raise VaultError("invalid_argument", "Use one of --tier, --unasked and --summary.")
+    if json_out and (unasked or summary):
+        raise VaultError(
+            "invalid_argument", "--json lists claims; use it without --unasked or --summary."
+        )
     if unasked:
         return saved_cmd(days, vault)
     if summary:
@@ -56,13 +69,17 @@ def claims_cmd(
     log = EventLog(v)
     events = list(log.iter_events())
     sample = {n.id for n in v.iter_notes("me") if n.fields.get("sample") is True}
-    for r in claims.tiers(v, events, log):
-        if tier in (None, r["tier"]):
-            typer.echo(
-                f"^{r['id']}  {r['tier']:<9}  me/{r['page']} § "
-                f"{render.esc(r['section'], 40)}  {render.esc(r['text'], 80)}"
-                + ("  (sample)" if r["page"] in sample else "")
-            )
+    rows = [r for r in claims.tiers(v, events, log) if tier in (None, r["tier"])]
+    if json_out:
+        keys = ("id", "tier", "page", "section", "text")
+        echo_json([{**{k: r[k] for k in keys}, "sample": r["page"] in sample} for r in rows])
+        return None
+    for r in rows:
+        typer.echo(
+            f"^{r['id']}  {r['tier']:<9}  me/{r['page']} § "
+            f"{render.esc(r['section'], 40)}  {render.esc(r['text'], 80)}"
+            + ("  (sample)" if r["page"] in sample else "")
+        )
 
 
 @app.command("saved", hidden=True)  # now `claims --unasked`

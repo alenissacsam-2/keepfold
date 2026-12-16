@@ -11,7 +11,7 @@ from typing import Annotated
 
 import typer
 
-from keepfold.cli.common import VaultOpt, cli_command, open_vault
+from keepfold.cli.common import JsonOpt, VaultOpt, cli_command, echo_json, open_vault
 
 topics_app = typer.Typer(no_args_is_help=True, help="The topic tree: hubs, filing, rebuilds.")
 
@@ -35,12 +35,15 @@ DryRun = Annotated[bool, typer.Option("--dry-run", help="Report what would chang
 
 @topics_app.command("status")
 @cli_command
-def topics_status(vault: VaultOpt = None) -> None:
+def topics_status(json_out: JsonOpt = False, vault: VaultOpt = None) -> None:
     """Counts: hubs per depth, hubs over the split size, unfiled pages."""
     from keepfold import topics
 
     _, idx, _ = _topics(vault)
     s = topics.status(idx, topics.tree(idx))
+    if json_out:
+        echo_json({**s, "split_n": topics.SPLIT_N})
+        return
     typer.echo(
         f"hubs: {s['hubs']} ("
         + ", ".join(f"depth {d}: {n}" for d, n in s["by_depth"].items())

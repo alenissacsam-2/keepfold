@@ -16,7 +16,7 @@ from typing import Annotated
 import typer
 
 from keepfold import taint
-from keepfold.cli.common import VaultOpt, cli_command, open_vault
+from keepfold.cli.common import JsonOpt, VaultOpt, cli_command, echo_json, open_vault
 
 browse_app = typer.Typer(
     no_args_is_help=True,
@@ -351,13 +351,28 @@ def browse_deepen(
 
 @browse_app.command("status")
 @cli_command
-def browse_status(vault: VaultOpt = None) -> None:
+def browse_status(json_out: JsonOpt = False, vault: VaultOpt = None) -> None:
     """Show the browse mode, the last import and the last read.
 
     Also the cursor per browser and profile, and the local LLM it used."""
     from keepfold.browse import build, load_settings
 
-    for line in build.status(open_vault(vault), visible=load_settings().visible_to_claude):
+    v, visible = open_vault(vault), load_settings().visible_to_claude
+    if json_out:
+        state = build.load_state(v)
+        echo_json(
+            {
+                "visible_to_claude": visible,
+                "last_run": state.get("last_run"),
+                "llm": state.get("llm"),
+                "embeddings": bool(state.get("embedder")),
+                "pending": state.get("pending"),
+                "sources": state.get("sources") or {},
+                "inbox_files": len(state.get("inbox") or {}),
+            }
+        )
+        return
+    for line in build.status(v, visible=visible):
         typer.echo(line)
 
 

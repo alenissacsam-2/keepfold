@@ -10,6 +10,7 @@ no command module.
 from __future__ import annotations
 
 import functools
+import json
 import os
 import sys
 from pathlib import Path
@@ -136,6 +137,14 @@ def cli_command(fn):
         return out
 
     return wrapper
+
+
+JsonOpt = Annotated[bool, typer.Option("--json", help="Print one JSON document instead of text.")]
+
+
+def echo_json(data) -> None:
+    """The one JSON document a `--json` command prints on stdout; its warnings go to stderr."""
+    typer.echo(json.dumps(data, indent=1))
 
 
 # Annotated with real defaults: the app calls `backup(vault=...)` in-process, where an old-style

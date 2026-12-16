@@ -15,7 +15,14 @@ from typing import TYPE_CHECKING, Annotated
 
 import typer
 
-from keepfold.cli.common import VaultOpt, cli_command, open_vault, write_config
+from keepfold.cli.common import (
+    JsonOpt,
+    VaultOpt,
+    cli_command,
+    echo_json,
+    open_vault,
+    write_config,
+)
 
 if TYPE_CHECKING:
     from keepfold.vault import Vault
@@ -470,58 +477,100 @@ def model_build(vault: VaultOpt = None) -> None:
         _build_preset(v, p)
 
 
+def _model_state(v: Vault | None) -> dict:
+    """What `model status` reports as plain data; `v` is None when no vault is set."""
+    from keepfold import nli_model, semantic
+
+    root = v.root if v is not None else None
+    used, chosen = semantic.active_model(root), semantic.chosen()
+    active, d, spec = semantic.active(root), semantic.models_dir(), nli_model.spec()
+    state = {
+        "model": used,
+        "ready": semantic.embedder_at(root) is not None,
+        "dir": d,
+        "size_mb": _dir_mb(d),
+        "chosen": chosen,
+        "in_use": active,
+        "nli_repo": spec.repo,
+        "nli_ready": nli_model.state(spec) == "ready",
+        "nli_forms": [f for f, on in nli_model.GATE.items() if on],
+        "has_vault": v is not None,
+        "progress": None,
+        "vectors": None,
+    }
+    if v is None:
+        return state
+    if chosen != active:
+        state["progress"] = {"downloaded": semantic.downloaded(chosen)} | (
+            semantic.progress(v, chosen) if semantic.downloaded(chosen) else {}
+        )
+    cache = v.root / semantic.store_rel(semantic.CACHE, used)
+    if cache.exists():
+        state["vectors"] = {"path": cache, "size_bytes": cache.stat().st_size}
+    return state
+
+
+def _print_model_state(s: dict) -> None:
+    if s["ready"]:
+        typer.echo(f"model {s['model']}: ready, {s['size_mb']:.0f} MB in {s['dir']}")
+    else:
+        typer.echo(f"model {s['model']}: not downloaded; run `keepfold model download`")
+    typer.echo(f"search model: {s['chosen']} chosen, {s['in_use']} in use")
+    typer.echo(
+        f"disagreement model {s['nli_repo']}: "
+        + (
+            "ready"
+            if s["nli_ready"]
+            else "not downloaded, rules only; run `keepfold model download nli`"
+        )
+        + f"; forms on: {', '.join(s['nli_forms']) or 'none'}"
+    )
+    if not s["has_vault"]:
+        return
+    if g := s["progress"]:
+        if not g["downloaded"]:
+            typer.echo(f"{s['chosen']}: not downloaded; run `keepfold model download`")
+        else:
+            typer.echo(
+                f"{s['chosen']} index: {g['pages'][0]} of {g['pages'][1]} pages, "
+                f"{g['browse'][0]} of {g['browse'][1]} browse pages, {g['items'][0]} of "
+                f"{g['items'][1]} visit items; run `keepfold model build` to go on"
+            )
+    if cache := s["vectors"]:
+        typer.echo(f"vectors: {cache['path']} ({cache['size_bytes'] / 1e6:.1f} MB)")
+    else:
+        typer.echo("vectors: not built yet (built on the first recall)")
+
+
 @model_app.command("status")
 @cli_command
-def model_status(vault: VaultOpt = None) -> None:
+def model_status(json_out: JsonOpt = False, vault: VaultOpt = None) -> None:
     """Show whether the model is downloaded and the vector cache size.
 
     Also the chosen search model, the one search uses now and how far the chosen one's index is
     built."""
-    from keepfold import semantic
     from keepfold.vault import VaultError
 
-    d = semantic.models_dir()
     try:
         v = open_vault(vault)
     except VaultError:
         v = None
-    root = v.root if v is not None else None
-    used, p = semantic.active_model(root), semantic.chosen()
-    if semantic.embedder_at(root) is None:
-        typer.echo(f"model {used}: not downloaded; run `keepfold model download`")
+    state = _model_state(v)
+    if json_out:
+        echo_json(_model_json(state))
     else:
-        typer.echo(f"model {used}: ready, {_dir_mb(d):.0f} MB in {d}")
-    typer.echo(f"search model: {p} chosen, {semantic.active(root)} in use")
-    from keepfold import nli_model
+        _print_model_state(state)
 
-    s = nli_model.spec()
-    typer.echo(
-        f"disagreement model {s.repo}: "
-        + (
-            "ready"
-            if nli_model.state(s) == "ready"
-            else "not downloaded, rules only; run `keepfold model download nli`"
-        )
-        + f"; forms on: {', '.join(f for f, on in nli_model.GATE.items() if on) or 'none'}"
-    )
-    if v is None:
-        return
-    if p != semantic.active(root):
-        if not semantic.downloaded(p):
-            typer.echo(f"{p}: not downloaded; run `keepfold model download`")
-        else:
-            g = semantic.progress(v, p)
-            typer.echo(
-                f"{p} index: {g['pages'][0]} of {g['pages'][1]} pages, "
-                f"{g['browse'][0]} of {g['browse'][1]} browse pages, {g['items'][0]} of "
-                f"{g['items'][1]} visit items; run `keepfold model build` to go on"
-            )
-    cache = v.root / semantic.store_rel(semantic.CACHE, used)
-    typer.echo(
-        f"vectors: {cache} ({cache.stat().st_size / 1e6:.1f} MB)"
-        if cache.exists()
-        else "vectors: not built yet (built on the first recall)"
-    )
+
+def _model_json(s: dict) -> dict:
+    """The same facts with paths as text and sizes in megabytes."""
+    out = {**s, "dir": str(s["dir"]), "size_mb": round(s["size_mb"], 1) if s["ready"] else None}
+    if s["vectors"]:
+        out["vectors"] = {
+            "path": str(s["vectors"]["path"]),
+            "size_mb": round(s["vectors"]["size_bytes"] / 1e6, 1),
+        }
+    return out
 
 
 @model_app.command("use")
