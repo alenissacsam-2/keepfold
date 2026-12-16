@@ -36,3 +36,21 @@ ecb9ca73589aae11cb0c801eb3961c60925ca3fb
 13307b300ffee74181cd68c9c79916b2af5882e5
 # refactor: cli module docstrings, public names for shared helpers, plain comments
 5b7bcbebf48c6f52be415d73db0ebc9e453813a5
+# layers L1: app/targets.py becomes the core module ai_apps.py
+8ae45c1d64d53c8dc64c94296b2808de12ac61cf
+# layers L2: app/bundle.py becomes the core module app_bundle.py
+2e2c8650fafa405dc8aa00d050e03585c30a5c95
+# layers L3: diagnostics.py moves up into app/
+e7e971910e64dd4e0f63ced97dc82ee3aadcf535
+# layers L5a: the 8 tool mixins move from mcp_tools/ to tools/
+7a9734474972728a0bf2c8046b783009c01e7174
+# layers L5b: tool constants, helpers and the restart and confirm gates move out of mcp_server
+e6eaafe6ce438c942926cd055ca42ebae7d30ca6
+# layers L5c: Keepfold splits into Engine, Served and the Keepfold facade in tools/
+46a3a63cb474b2b0ed63e80929686658229cee04
+# layers L5d: xray, tags, correct, voice, fact_harvest and prefetch use the tool core, not mcp_server
+0dc9e905bd051259776fce6a3a5211442c262de5
+# layers L6: mcp_server splits into mcp_text, mcp_resources and mcp_web_tools
+f39be789f44e86a36f7e448f85dfd316a0a04351
+# layers L7: the process entry moves from taint.py to entry.py
+439bcbfad6bb60f5e72f65113b1533798b9cf07b
