@@ -1,4 +1,4 @@
-"""Redis Agent Memory import adapter (R81 T16, research §9.2 to §9.5).
+"""Redis Agent Memory import adapter.
 
 Reads one JSON export of the Redis Agent Memory Server (open source, `V0/agent_memory_server`,
 field names confirmed from `models.py` at 843d207) or of the managed Redis Agent Memory product:
@@ -37,12 +37,13 @@ _SCOPE = (
 )
 
 
-def _g(m: dict[str, Any], *keys: str) -> Any:
+def _first_set(m: dict[str, Any], *keys: str) -> Any:
+    """The value of the first of `keys` that `m` sets (not None), else None."""
     return next((m[k] for k in keys if m.get(k) is not None), None)
 
 
 def _scope(m: dict[str, Any]) -> dict[str, str]:
-    return {k: v for k, keys in _SCOPE if (v := memrec.scalar(_g(m, *keys)))}
+    return {k: v for k, keys in _SCOPE if (v := memrec.scalar(_first_set(m, *keys)))}
 
 
 def _names(x: Any) -> list[str]:
@@ -51,7 +52,7 @@ def _names(x: Any) -> list[str]:
 
 def _set_times(rec: dict[str, Any], m: dict[str, Any]) -> None:
     """The creation time, then the event date, which wins as the world time."""
-    created = _g(m, "created_at", "createdAt")
+    created = _first_set(m, "created_at", "createdAt")
     if memrec._time(created) is not None:
         rec["source_time"], rec["time_source"] = created, "created"
     if memrec._time(m.get("event_date")) is not None:
@@ -74,7 +75,7 @@ def _add_extra_fields(extra: dict[str, Any], m: dict[str, Any], rep: memrec.Repo
         ("updated_at", ("updated_at", "updatedAt")),
         ("last_accessed", ("last_accessed",)),
     ):
-        v = _g(m, *keys)
+        v = _first_set(m, *keys)
         if isinstance(v, str | int | float) and not isinstance(v, bool):
             extra[k] = v
     if src := _names(m.get("extracted_from")):
@@ -85,9 +86,9 @@ def _add_extra_fields(extra: dict[str, Any], m: dict[str, Any], rep: memrec.Repo
 
 def _memory(m: dict[str, Any], rep: memrec.Report) -> dict[str, Any] | str:
     memrec.count_forbidden(m, rep, skip_id=True)
-    if _g(m, "documentManaged", "document_managed") is True:
+    if _first_set(m, "documentManaged", "document_managed") is True:
         return "document managed"
-    raw = _g(m, "memory_type", "memoryType")
+    raw = _first_set(m, "memory_type", "memoryType")
     mtype = "semantic" if raw is None else raw.strip().lower() if isinstance(raw, str) else ""
     tags = _names(m.get("topics")) + [f"entity:{e}" for e in _names(m.get("entities"))]
     if m.get("pinned") is True:
@@ -97,7 +98,7 @@ def _memory(m: dict[str, Any], rep: memrec.Report) -> dict[str, Any] | str:
         "source_tool": TOOL,
         "text": m.get("text"),
         "scope": _scope(m),
-        "source_id": memrec.scalar(_g(m, "id", "memoryId", "memory_id")),
+        "source_id": memrec.scalar(_first_set(m, "id", "memoryId", "memory_id")),
         "tags": tags,
         "origin": "ai",
         "kind_hint": "episode" if mtype == "episodic" else "other",
@@ -129,7 +130,7 @@ def _chat(d: dict[str, Any]) -> dict[str, Any]:
         "kind": "chat",
         "source_tool": TOOL,
         "scope": _scope(d),
-        "source_id": memrec.scalar(_g(d, "session_id", "sessionId")),
+        "source_id": memrec.scalar(_first_set(d, "session_id", "sessionId")),
         "turns": turns,
     }
     if memrec._time(d.get("created_at")) is not None:
@@ -183,6 +184,7 @@ def read(path: str | Path, report: memrec.Report | None = None) -> Iterator[memr
 
 
 def manifest(path: str | Path) -> dict[str, Any]:
+    """Counts per record kind of what `read` yields."""
     rep = memrec.Report()
     counts: dict[str, int] = {"claim": 0, "chat": 0}
     for rec in memrec.from_items_with_blanks(_scan(path, rep), rep):

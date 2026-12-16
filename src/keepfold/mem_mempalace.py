@@ -1,4 +1,4 @@
-"""The MemPalace import adapter (R81 T25): a palace folder, or one of its SQLite files, to
+"""The MemPalace import adapter: a palace folder, or one of its SQLite files, to
 interchange `Record`s.
 
 A palace holds `chroma.sqlite3` (or `sqlite_exact.sqlite3`), `knowledge_graph.sqlite3` and
@@ -793,6 +793,8 @@ def _locate(p: Path, mode: int, budget: list[int]) -> _Found:
 
 
 class Loaded:
+    """What one palace gave: its items, version, blank line count and counters."""
+
     def __init__(self) -> None:
         self.version, self.items, self.blank = "", [], 0
         self.stats: Counter[str] = Counter()

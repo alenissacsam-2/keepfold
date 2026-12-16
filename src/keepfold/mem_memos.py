@@ -1,10 +1,10 @@
-"""MemOS import adapter (R81 T15, research §8).
+"""MemOS import adapter.
 
 Reads a MemOS textual-memory dump and yields interchange `Record`s. Pure: no vault, no network,
 no lock, no thread, no write; never raises on content (a bad unit is skipped and counted).
 
 Shapes confirmed from MemTensor/MemOS source (`tree.py` `TreeTextMemory.dump` writes the graph
-store's `export_graph` as one JSON file; research §8.2 gives `{nodes:[{id,memory,metadata}],
+store's `export_graph` as one JSON file; its shape is `{nodes:[{id,memory,metadata}],
 edges:[{source,target,type}]}`): that graph dump, a bare list of items `{id,memory,metadata}`,
 or an object holding such a list under `memories`, `results` or `items`. A folder is read as its
 top level `*.json` files (the dump's file name comes from config, so it is not fixed).
@@ -329,6 +329,7 @@ def read(path: str | Path, report: memrec.Report | None = None) -> Iterator[memr
 
 
 def manifest(path: str | Path) -> dict[str, Any]:
+    """Counts per record kind plus `history_rows` (earlier versions of a memory)."""
     rep = memrec.Report()
     counts = {"claim": 0, "page": 0, "playbook": 0, "history_rows": 0}
     for rec in memrec.from_items(_scan(path, rep), rep):

@@ -1,4 +1,4 @@
-"""COGX import adapter (R81 T10, research §5.4 and §5.5).
+"""COGX import adapter.
 
 Reads Cognee's COGX exchange archive (`cognee/modules/migration/cogx.py`, version 0.2, read at
 `main` on 9 Dec 2026): a folder, or a zip of one, holding `manifest.json` plus `documents.jsonl`,
@@ -54,7 +54,7 @@ _BAD_ARCHIVE = (
 MAX_ENTRIES = 10_000  # zip members
 MAX_NAMES = 100_000  # entity names kept to word a fact
 _PERSON = frozenset({"person", "human", "user", "people"})
-# Cognee ranking numbers: derived, never kept (research §5.5)
+# Cognee ranking numbers: derived, never kept
 _DROP = frozenset({"topological_rank", "importance_weight", "feedback_weight"})
 _HINT = {
     "preference": "preference",
@@ -502,6 +502,7 @@ def read(path: str | Path, report: memrec.Report | None = None) -> Iterator[memr
 
 
 def manifest(path: str | Path) -> dict[str, Any]:
+    """Counts per record kind, with the archive's COGX version and export time."""
     rep, info = memrec.Report(), {}
     counts: dict[str, int] = {}
     for rec in memrec.from_items(_items(Path(path), rep, info), rep):

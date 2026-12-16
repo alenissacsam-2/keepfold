@@ -1,4 +1,4 @@
-"""The memory-import writer (R81 T2): the records a `mem_<tool>` adapter reads, landed in a vault.
+"""The memory-import writer: the records a `mem_<tool>` adapter reads, landed in a vault.
 
 `keepfold import --source <tool> <file>` is a dry run (it writes nothing); `--yes` is the real
 run. `keepfold import undo <batch>` takes one run back. The adapters are pure (memrec); this is
@@ -18,7 +18,7 @@ AI origin, never confirmed):
 The batch: a ULID the writer mints. Every event it logs holds it (`change.batch`; a chat's
 `chat_saved` is `chat_import`'s own event, so its id is in the ledger row instead), and the ledger
 rows hold the event ids, which are the undo set (`undo.undo_receipt(..., claims_as="drop")`: the
-batch's lines go outright and no `## Not me` line is written, R81 A1).
+batch's lines go outright and no `## Not me` line is written).
 
 The ledger, `.keepfold/imports/<tool>.jsonl`, written through `vault.write_text`, is the cursor:
 one row per (source id, sha of the masked text) with `landed`, `skipped`, `failed` or `undone`.
@@ -158,6 +158,8 @@ def _ledgers(vault: Vault) -> list[tuple[str, Ledger]]:
 
 @dataclass
 class Result:
+    """What one import run read, landed, skipped and failed."""
+
     tool: str
     batch: str
     dry: bool
@@ -191,6 +193,7 @@ class Result:
 
 
 def mint_batch(now: datetime | None = None) -> str:
+    """A new batch id (a ULID) for one run."""
     return str(ULID.from_datetime(now or datetime.now(UTC)))
 
 
@@ -250,6 +253,8 @@ def _claim_since(rec: memrec.Record) -> str | None:
 
 
 class Writer:
+    """One run of the writer: takes each record, lands or skips it, and keeps the ledger."""
+
     def __init__(self, vault: Vault, tool: str, batch: str, dry: bool, settings, now: datetime):
         self.vault, self.tool, self.batch, self.dry, self.now = vault, tool, batch, dry, now
         self.settings = settings

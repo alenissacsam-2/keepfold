@@ -1,4 +1,4 @@
-"""Letta import adapter (R81 T11, research §4): an Agent File (`.af`, JSON) or a MemFS memory
+"""Letta import adapter: an Agent File (`.af`, JSON) or a MemFS memory
 repository (a folder of Markdown files) to interchange `Record`s.
 
 Pure: no vault, no network, no lock, no thread, no subprocess, no write. Never raises on content
@@ -391,6 +391,7 @@ def read(path: str | Path, report: memrec.Report | None = None) -> Iterator[memr
 
 
 def manifest(path: str | Path) -> dict[str, Any]:
+    """Counts per record kind, with the source shape (`af` or `memfs`) and export time."""
     rep = memrec.Report()
     items, version, exported = _scan(path, rep)
     counts: dict[str, int] = {}

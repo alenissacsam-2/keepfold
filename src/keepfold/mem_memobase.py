@@ -1,4 +1,4 @@
-"""Memobase import adapter (R81 T14, research §7).
+"""Memobase import adapter.
 
 Memobase has no export. The server (`memodb-io/memobase` at 358c16b, `models/response.py` and
 `models/blob.py`) lists a user's rows over HTTP: `GET /users/profile/{id}` (`ProfileData`: `id`,
@@ -412,6 +412,7 @@ def read(path: str | Path, report: memrec.Report | None = None) -> Iterator[memr
 
 
 def manifest(path: str | Path) -> dict[str, Any]:
+    """Counts per record kind plus `past` (earlier profile versions), with the export time."""
     rep = memrec.Report()
     scan = _scan(path, rep)
     counts = {"claim": 0, "page": 0, "chat": 0, "past": 0}

@@ -1,4 +1,4 @@
-"""The Zep and Graphiti import adapter (R81 T8): one JSON object (or a dump folder) holding
+"""The Zep and Graphiti import adapter: one JSON object (or a dump folder) holding
 `nodes`, `edges`, `episodes` and `threads`, to interchange `Record`s.
 
 Pure: it opens no vault, no network and no lock, starts nothing and writes nothing. Every field is

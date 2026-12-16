@@ -1,6 +1,6 @@
-"""The memory interchange record and its tolerant reader (R81 T1, research §14.1).
+"""The memory interchange record and its tolerant reader.
 
-An adapter reads one export from another memory tool and yields `Record`s; `memwrite` (T2)
+An adapter reads one export from another memory tool and yields `Record`s; `memwrite`
 lands them in a vault. This module is the frozen middle: the record, `time_source`, the
 `manifest.json`, `read` and `ADAPTERS`. It opens no vault, no network and no lock.
 
@@ -18,7 +18,7 @@ with no `time_source` is `none`.
 Unknown enum values fail safe: status becomes `held`, tier_hint `private`, the rest the
 neutral default. All times are normalised to `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM:SSZ` (UTC).
 
-For T2: `text` and `turns` are not the only untrusted text. `title`, `note`, `category`,
+For `memwrite`: `text` and `turns` are not the only untrusted text. `title`, `note`, `category`,
 `tags`, `scope` values and `extra` values reach the vault too, so the writer's masking
 (sources.scrub, idmask in ee) must cover every one of them.
 """
@@ -85,7 +85,7 @@ FORBIDDEN = frozenset(
 )
 
 # One adapter per name: `keepfold.mem_<name>` holds `read(path)` and `manifest(path)`.
-# Add one line per adapter (like server.PARTS); a plain tuple so T2 and T21 can walk it.
+# Add one line per adapter; a plain tuple so the writer and the team import can walk it.
 ADAPTERS: tuple[str, ...] = (
     "mem0",
     "paste",
@@ -102,7 +102,9 @@ ADAPTERS: tuple[str, ...] = (
 )
 
 MAX_LINE = 8 * 1024 * 1024  # one JSON line; a longer one is skipped, never held whole
-MAX_TOTAL = 2 * 1024**3  # same as importers.MAX_STREAM; not imported (T2 imports this module)
+MAX_TOTAL = (
+    2 * 1024**3
+)  # same as importers.MAX_STREAM; not imported (`memwrite` imports this module)
 MAX_FIELD = 512  # a short string field: ids, titles, tags, scope values
 MAX_EXTRA_VALUE = 200
 MAX_EXTRA = 32
@@ -116,18 +118,24 @@ _BAD = re.compile("[\x00\ud800-\udfff]")  # NUL and lone surrogates (a vault fil
 
 
 class Turn(NamedTuple):
+    """One turn of a chat."""
+
     role: str
     text: str
     time: str | None = None
 
 
 class Link(NamedTuple):
+    """A link to another record of the same source."""
+
     id: str  # source id of the other record
     rel: str = ""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Record:
+    """One memory, page, chat, playbook, person or link read from another tool."""
+
     v: int = SCHEMA
     kind: str
     source_tool: str = ""
@@ -181,6 +189,8 @@ class Report:
 
 @dataclass(frozen=True, slots=True)
 class Manifest:
+    """What an export says about itself (`manifest.json`), plus the counts an adapter adds."""
+
     source_tool: str = ""
     tool_version: str = ""
     exported_at: str | None = None
@@ -692,6 +702,7 @@ def to_dict(rec: Record) -> dict[str, Any]:
 
 
 def dumps(rec: Record) -> str:
+    """One record as a compact JSON line."""
     return json.dumps(to_dict(rec), ensure_ascii=False, separators=(",", ":"))
 
 

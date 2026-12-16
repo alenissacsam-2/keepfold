@@ -1,4 +1,4 @@
-"""Basic Memory import adapter (R81 T12, research §11).
+"""Basic Memory import adapter.
 
 Reads a folder of Basic Memory Markdown notes (or one note file) and yields interchange
 `Record`s. The folder is the source of truth; the SQLite index is derived and never read. Format
@@ -337,6 +337,7 @@ def read(path: str | Path, report: memrec.Report | None = None) -> Iterator[memr
 
 
 def manifest(path: str | Path) -> dict[str, Any]:
+    """Counts per record kind of what `read` yields."""
     counts: dict[str, int] = {}
     for rec in read(path):
         counts[rec.kind] = counts.get(rec.kind, 0) + 1

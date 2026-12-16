@@ -1,6 +1,6 @@
-"""The paste adapter (R81 T9): memory lines a person copied out of a consumer AI app.
+"""The paste adapter: memory lines a person copied out of a consumer AI app.
 
-No consumer app exports its saved memories as a file (research §13), so the person pastes the list
+No consumer app exports its saved memories as a file, so the person pastes the list
 into a text file: dated lines, bullet or numbered lines, or a fenced block of them (the shape the
 Claude import prompt asks for). One line is one `claim`, written by the app (origin `ai`). A line
 carries a time only when it starts with a valid ISO date, and that date is when the app saved it
@@ -109,6 +109,7 @@ def read(
 
 
 def manifest(path: str | Path, *, tool: str = "paste") -> dict[str, Any]:
+    """Counts of the pasted claims, and how many of them carry a date."""
     recs = list(read(path, tool=tool))
     dated = sum(1 for r in recs if r.source_time)
     return memrec.Manifest(

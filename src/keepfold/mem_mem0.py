@@ -1,4 +1,4 @@
-"""Mem0 import adapter (R81 T7, research §2.2 to §2.5).
+"""Mem0 import adapter.
 
 Reads one Mem0 export and yields interchange `Record`s: a Platform page (`results`), an OSS
 `Memory.get_all` dump (a bare list), JSON Lines, and optional history rows. Pure: no vault, no
@@ -312,6 +312,7 @@ def read(path: str | Path, report: memrec.Report | None = None) -> Iterator[memr
 
 
 def manifest(path: str | Path) -> dict[str, Any]:
+    """Counts per record kind plus `history_rows`, with the export's shape and time."""
     rep = memrec.Report()
     scan = _scan(path, rep)
     counts = {"claim": 0, "playbook": 0, "history_rows": 0}

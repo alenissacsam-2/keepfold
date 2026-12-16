@@ -1,4 +1,4 @@
-"""LangMem and LangGraph Store import adapter (R81 T13, research §6).
+"""LangMem and LangGraph Store import adapter.
 
 There is no official export, so we read a generic JSONL dump of Store items: one object per line,
 `{"namespace": [...], "key": "...", "value": {...}, "created_at": ..., "updated_at": ...}`
@@ -227,6 +227,7 @@ def read(path: str | Path, report: memrec.Report | None = None) -> Iterator[memr
 
 
 def manifest(path: str | Path) -> dict[str, Any]:
+    """Counts per record kind of what `read` yields."""
     counts: dict[str, int] = {}
     for rec in read(path):
         counts[rec.kind] = counts.get(rec.kind, 0) + 1

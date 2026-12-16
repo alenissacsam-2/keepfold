@@ -1,4 +1,4 @@
-"""The Supermemory import adapter (R81 T6a): a dump folder, a v5 list page, a graph page or a bare
+"""The Supermemory import adapter: a dump folder, a v5 list page, a graph page or a bare
 list of memories, to interchange `Record`s.
 
 Pure: it opens no vault, no network and no lock, starts nothing and writes nothing. Every field is
