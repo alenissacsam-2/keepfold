@@ -73,6 +73,53 @@ def _count(x) -> int | None:
         return None
 
 
+def _visits(a: dict, browser: str | None) -> tuple[int | None, int]:
+    """(the visits a stored entry counts, None to skip it; the visits it leaves out for want of
+    a stored browser) for `browser` (None: any)."""
+    n = a.get("n", 0)
+    if type(n) is not int and (n := _count(n)) is None:
+        return None, 0  # a malformed entry is skipped, never the whole answer
+    if not browser:
+        return n, 0
+    w = a.get("w")
+    if not isinstance(w, dict):
+        return None, n
+    # ids are source keys ("comet/Default"); a bare browser name is accepted too
+    per = [_count(c) for k, c in w.items() if isinstance(k, str) and k.split("/")[0] == browser]
+    if None in per:
+        return None, 0
+    n = min(n, sum(per))  # a forget lowers "n" only
+    return (n if n > 0 else None), 0
+
+
+def _allowed_side(side, day: str, key: str, a, sources: dict) -> bool | None:
+    """Whether a stored entry is private (`sides`), or None when it is malformed or its Chat
+    switch (`private` or `browsing`) is off."""
+    h = side(day, key) if isinstance(a, dict) else None
+    if h is None or not sources.get("private" if h else "browsing"):
+        return None
+    return h
+
+
+class _Tally:
+    """The sites' visit counts, added up one stored entry at a time."""
+
+    def __init__(self, sites_module, category_of):
+        self.sites, self.category_of = sites_module, category_of
+        self.seen: dict[str, dict] = {}
+        self.meta: dict[str, tuple[str, str]] = {}  # key -> (site, category)
+
+    def add(self, key: str, day: str, n: int, hidden: bool) -> None:
+        if (m := self.meta.get(key)) is None:
+            site, cat, _pd = self.sites._split(key)
+            m = self.meta[key] = (site, cat or self.category_of(site))
+        if (e := self.seen.get(m[0])) is None:
+            e = self.seen[m[0]] = {"n": 0, "days": set(), "hidden": False, "cat": m[1]}
+        e["n"] += n
+        e["days"].add(day)
+        e["hidden"] |= bool(hidden)
+
+
 def _site_counts(vault: Vault, got, sources: dict, browser: str | None = None):
     """(seen {site: {n, days, hidden, cat}}, visits left out for want of a stored browser,
     days, llm cache, browse settings) for `got`'s days (None: all days), under Chat's
@@ -85,45 +132,20 @@ def _site_counts(vault: Vault, got, sources: dict, browser: str | None = None):
     settings = load_settings()
     side, scat = sites._sides(settings, llm, days)
     lo, hi = (got[0].isoformat(), got[1].isoformat()) if got else ("", "9999")
-    seen: dict[str, dict] = {}
-    meta: dict[str, tuple[str, str]] = {}  # key -> (site, category)
+    tally = _Tally(sites, scat)
     unknown = 0  # visits of a named browser's range stored before Keepfold kept the browser
     for day, keys in days.items():
         if not lo <= day <= hi or not isinstance(keys, dict):
             continue
         for key, a in keys.items():
-            h = side(day, key) if isinstance(a, dict) else None
-            if h is None or not sources.get("private" if h else "browsing"):
+            h = _allowed_side(side, day, key, a, sources)
+            if h is None:
                 continue
-            n = a.get("n", 0)
-            if type(n) is not int and (n := _count(n)) is None:
-                continue  # a malformed entry is skipped, never the whole answer
-            if browser:
-                w = a.get("w")
-                if not isinstance(w, dict):
-                    unknown += n
-                    continue
-                # ids are source keys ("comet/Default"); a bare browser name is accepted too
-                per = [
-                    _count(c)
-                    for k, c in w.items()
-                    if isinstance(k, str) and k.split("/")[0] == browser
-                ]
-                if None in per:
-                    continue
-                b = sum(per)
-                n = min(n, b)  # a forget lowers "n" only
-                if n <= 0:
-                    continue
-            if (m := meta.get(key)) is None:
-                site, cat, _pd = sites._split(key)
-                m = meta[key] = (site, cat or scat(site))
-            if (e := seen.get(m[0])) is None:
-                e = seen[m[0]] = {"n": 0, "days": set(), "hidden": False, "cat": m[1]}
-            e["n"] += n
-            e["days"].add(day)
-            e["hidden"] |= bool(h)
-    return seen, unknown, days, llm, settings
+            n, left_out = _visits(a, browser)
+            unknown += left_out
+            if n is not None:
+                tally.add(key, day, n, h)
+    return tally.seen, unknown, days, llm, settings
 
 
 def asks_sites(text: str, today: date | None = None) -> bool:
@@ -141,7 +163,7 @@ def asks_sites(text: str, today: date | None = None) -> bool:
 
 
 def site_list(
-    vault: Vault, text: str, got, sources: dict, today: date | None = None, force: bool = False
+    vault: Vault, text: str, got, sources: dict, today: date | None = None, *, force: bool = False
 ) -> str | None:
     """The answer to a question asking for a list of sites (`asks_sites`, or `force`), or None
     for any other question:
@@ -156,14 +178,30 @@ def site_list(
         return "Browsing is switched off in Chat settings, so I cannot list sites."
     browser = b[1].lower() if b else None
     seen, unknown, days, llm, settings = _site_counts(vault, got, sources, browser)
-    lo = got[0].isoformat() if got else ""
+    when = _range_phrase(got, today, browser)
+    notes = _site_notes(unknown, days, got, settings)
+    if not seen:
+        return " ".join([f"No sites are stored {when}."] + notes)
+    order = sorted(seen.items(), key=lambda kv: (-kv[1]["n"], kv[0]))
+    lines = [f"**{len(order)} site{'s' * (len(order) != 1)}** {when}, most visits first:", ""]
+    lines += [_site_line(site, e, llm) for site, e in order[:SITES_SHOWN]]
+    if len(order) > SITES_SHOWN:
+        lines.append(f"- and {len(order) - SITES_SHOWN} more with fewer visits")
+    return "\n".join(lines + ([""] + notes if notes else []))
+
+
+def _range_phrase(got, today: date, browser: str | None) -> str:
+    """ "from <the dates>" (or "in everything Keepfold has stored"), with the browser's name."""
     when = (
         f"from {turn_context._span(got[0], got[1], today)}"
         if got
         else "in everything Keepfold has stored"
     )
-    if browser:
-        when = f"in {browser.title()} {when}"
+    return f"in {browser.title()} {when}" if browser else when
+
+
+def _site_notes(unknown: int, days: dict, got, settings) -> list[str]:
+    """The caveats under a site list: what the range leaves out and why."""
     notes = []
     if unknown:
         notes.append(
@@ -172,7 +210,7 @@ def site_list(
             "Days your browsers no longer fully hold cannot get it back."
         )
     stored = min((d for d in days if isinstance(days[d], dict)), default=None)
-    if stored and lo < stored:
+    if stored and (got[0].isoformat() if got else "") < stored:
         notes.append(
             f"Keepfold has browsing from {stored} on; browsers keep about 90 days of "
             "history, so older days are here only if they were imported then."
@@ -182,22 +220,19 @@ def site_list(
             f"Categories set to Don't save ({', '.join(skipped)}) are never stored, so "
             "they cannot be listed; change that under Browsing in the app."
         )
-    if not seen:
-        return " ".join([f"No sites are stored {when}."] + notes)
-    order = sorted(seen.items(), key=lambda kv: (-kv[1]["n"], kv[0]))
-    lines = [f"**{len(order)} site{'s' * (len(order) != 1)}** {when}, most visits first:", ""]
-    for site, e in order[:SITES_SHOWN]:
-        entry = llm.get(site) if isinstance(llm.get(site), dict) else {}
-        # a visible site never shows what the model wrote from private titles ("h")
-        said = (entry.get("h") or entry.get("v")) if e["hidden"] else entry.get("v")
-        said = said if isinstance(said, dict) else {}
-        desc = _MD.sub("", str(said.get("desc") or "")).strip()
-        cat = "" if e["cat"] in ("", "other") else f" · {e['cat']}"
-        nd = len(e["days"])
-        lines.append(
-            f"- **{site}**{cat} · {e['n']} visit{'s' * (e['n'] != 1)} on {nd} "
-            f"day{'s' * (nd != 1)}" + (f": {desc}" if desc else "")
-        )
-    if len(order) > SITES_SHOWN:
-        lines.append(f"- and {len(order) - SITES_SHOWN} more with fewer visits")
-    return "\n".join(lines + ([""] + notes if notes else []))
+    return notes
+
+
+def _site_line(site: str, e: dict, llm: dict) -> str:
+    """One site's bullet: category, visits, days and the local model's one-line description."""
+    entry = llm.get(site) if isinstance(llm.get(site), dict) else {}
+    # a visible site never shows what the model wrote from private titles ("h")
+    said = (entry.get("h") or entry.get("v")) if e["hidden"] else entry.get("v")
+    said = said if isinstance(said, dict) else {}
+    desc = _MD.sub("", str(said.get("desc") or "")).strip()
+    cat = "" if e["cat"] in ("", "other") else f" · {e['cat']}"
+    nd = len(e["days"])
+    return (
+        f"- **{site}**{cat} · {e['n']} visit{'s' * (e['n'] != 1)} on {nd} "
+        f"day{'s' * (nd != 1)}" + (f": {desc}" if desc else "")
+    )
