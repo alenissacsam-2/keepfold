@@ -1,7 +1,7 @@
 {
  "files": {
   "(jscpd)": {
-   "dup_lines": 1059
+   "dup_lines": 1053
   },
   "ee/keepfold_business/src/keepfold_business/access.py": {
    "private_ids": 2
@@ -648,14 +648,6 @@
    "nested_blocks": 1,
    "private_ids": 4
   },
-  "src/keepfold/brainmap.py": {
-   "cognitive": 7,
-   "cyclomatic": 6,
-   "long_functions": 5,
-   "long_module": 1,
-   "positional_args": 13,
-   "private_ids": 2
-  },
   "src/keepfold/browse/build.py": {
    "cognitive": 7,
    "cyclomatic": 4,
@@ -744,15 +736,11 @@
    "positional_args": 1,
    "private_ids": 3
   },
-  "src/keepfold/chat.py": {
-   "cognitive": 17,
-   "cyclomatic": 6,
-   "long_functions": 6,
-   "long_module": 1,
-   "nested_blocks": 6,
-   "positional_args": 6,
-   "private_ids": 24,
-   "returns": 2
+  "src/keepfold/chat/evidence.py": {
+   "positional_args": 1
+  },
+  "src/keepfold/chat/turn.py": {
+   "positional_args": 1
   },
   "src/keepfold/chat_archive.py": {
    "returns": 1
