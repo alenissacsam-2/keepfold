@@ -1,11 +1,10 @@
-"""Reading a me/ page for prime: the note, its `## ` sections and the words for a missing one."""
+"""Reading a me/ page for prime: the note, its `## ` sections, and the words served when it is
+missing or held back. Part of `keepfold.prime`.
+"""
 
 from __future__ import annotations
 
-from keepfold.vault import (
-    Vault,
-    VaultError,
-)
+from keepfold.vault import Vault, VaultError
 
 __all__ = [
     "NOT_RECORDED",
@@ -14,9 +13,7 @@ __all__ = [
     "me",
 ]
 
-
 NOT_RECORDED = "not recorded yet; ask the user and save it with keepfold_patch."
-
 # a non-owner server leaves out me/ pages not shared with work (tools.keepfold.Keepfold._withheld)
 WITHHELD = "withheld: {n} me/ page(s) not shared with this server's role."
 

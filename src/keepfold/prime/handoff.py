@@ -134,7 +134,7 @@ def handoff_block(
             continue
         who = f"from {row['from']}, " if row.get("from") else ""
         text = tomb.redact(row["text"]) if tomb else row["text"]
-        lines.append(f"- {who}{row['at'][:10]}: {poison.frame(text, origin.AI)}")  # R70
+        lines.append(f"- {who}{row['at'][:10]}: {poison.frame(text, origin.AI)}")
     if not lines:
         return "", 0
     block = f"## {HANDOFF_HEAD}\n{HANDOFF_SAYS}\n{_wrap('handoff', chr(10).join(lines))}"

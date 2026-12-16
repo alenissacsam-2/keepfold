@@ -1,22 +1,21 @@
-"""What prime folds without the prompt, memoized per vault while the me/ pages are unchanged."""
+"""What prime folds without the prompt, memoized per vault while the me/ pages are unchanged.
+
+Part of `keepfold.prime`. `assemble.core` takes the claim rows, the served labels, the held and
+cross-app ids and the reinforcement fold from `_folds`: through the fold caches (keyed by the
+digests of the event kinds each fold reads, so a `touch` or chat turn leaves them valid) when it
+has the log's `View`, else folded afresh.
+"""
 
 from __future__ import annotations
 
 import os
 from types import SimpleNamespace
 
-from keepfold import (
-    claims,
-    review,
-    xray,
-)
+from keepfold import claims, review, xray
 from keepfold.events import _VIEWS, EventLog, View
-from keepfold.vault import (
-    Vault,
-)
+from keepfold.vault import Vault
 
 from . import claimlines
-from .claimlines import held, served_claims
 
 __all__ = [
     "use_order",
@@ -33,11 +32,15 @@ __all__ = [
     "_use",
 ]
 
+MEMO = True  # off only to compare the memoized and the fresh fold (tests/test_prime_memo.py)
+MEMO_VAULTS = 8  # past this many vaults the page memo starts over
+_MEMO: dict = {}  # str(vault root) -> (stats, X-ray settings, claim ids): what the me/ pages decide
+
 
 def use_order(
     vault: Vault, events, today: str, known: dict | None = None, back: dict | None = None
 ) -> dict[str, int]:
-    """G5b-4: {`^c-…` id: use bucket}: the log2 of how often a line was used before `today`
+    """{`^c-…` id: use bucket}: the log2 of how often a line was used before `today`
     (review.use; `back`: its `reinforced` fold when the caller has it), so the calls of one day
     leave prime's order as it was that morning."""
     return {
@@ -46,20 +49,11 @@ def use_order(
     }
 
 
-# D12 B3, R72: core's prompt-free folds. They come from the K memos of foldcache (claims, review
-# and prime_specs: each keyed by the digests of the event kinds it reads, so a `touch` or chat
-# turn leaves them valid), over the log's View. A list that is not the log's own View is folded
-# afresh; so is every call with MEMO off.
-MEMO = True  # off only to compare the two (tests/test_prime_memo.py)
-MEMO_VAULTS = 8  # past this many vaults the page memo starts over
-_MEMO: dict = {}  # str(vault root) -> (stats, X-ray settings, claim ids): what the me/ pages decide
-
-
 def view_sig(events: list[dict], where: str | None = None) -> tuple | None:
-    """D12 B3: the signature (EventLog.signature's, as iter_events took it) of the cached event
-    view `events` was copied from: one with the same ids in the same order, under `where` (its
-    events folder) or, without it, the only such view; None for any other list. R72: only
-    harvest.quiet (the list form) still asks; core uses `log_view`."""
+    """The signature (EventLog.signature's, as iter_events took it) of the cached event view
+    `events` was copied from: one with the same ids in the same order, under `where` (its events
+    folder) or, without it, the only such view; None for any other list. Only harvest.quiet (the
+    list form) still asks; `core` uses `log_view`."""
     hits = [
         sig
         for w, (sig, evs) in list(_VIEWS.items())
@@ -84,6 +78,7 @@ def log_view(vault: Vault, events) -> View | None:
 
 
 def _stat(path) -> tuple:
+    """(inode, size, mtime in ns) of `path`, or () when it cannot be read."""
     try:
         st = os.stat(path)
     except OSError:
@@ -93,7 +88,7 @@ def _stat(path) -> tuple:
 
 def stats(vault: Vault) -> tuple:
     """Every file the folds read that is neither the log nor an indexed page, with its stat: the
-    me/ pages, the X-ray settings and the R5a guard baseline. Stat only: nothing is read."""
+    me/ pages, the X-ray settings and the guard baseline. Stat only: nothing is read."""
     return tuple(
         (str(p), _stat(p))
         for p in [
@@ -105,10 +100,10 @@ def stats(vault: Vault) -> tuple:
 
 
 def fold_ctx(vault: Vault, today: str, client: str | None = None, *gen):
-    """What the K folds take as `ctx`: the vault, the day, the client and a page generation made
-    of the vault's root, the me/ pages' stats (read from disk each call, as the folds do) and `gen`
-    (the index generation, for a caller that has an index). The root keeps two vaults' results
-    apart (an empty log has the same digest in both)."""
+    """What the fold caches take as `ctx`: the vault, the day, the client and a page generation
+    made of the vault's root, the me/ pages' stats (read from disk each call, as the folds do)
+    and `gen` (the index generation, for a caller that has an index). The root keeps two vaults'
+    results apart (an empty log has the same digest in both)."""
     return SimpleNamespace(
         vault=vault,
         today=today,
@@ -130,11 +125,11 @@ def _pages(vault: Vault, stat: tuple) -> tuple[dict, dict]:
 
 
 def _folds(vault: Vault, events, view: View | None, day: str, client: str | None) -> dict:
-    """D12 B3: what core folds that no prompt changes: the claim rows, the served labels, the held
-    and cross-app ids and the reinforcement fold. With the log's `view` (and MEMO on) each is a
-    K memo (R72), so only the `stats` (a stat per me/ page) and the memos' own digests are read;
-    else (or with MEMO off) folded afresh over `events`. `cross` (by app) and `rules` are filled
-    as core needs them. `ctx`: fold_ctx's, None without a view."""
+    """What `core` folds that no prompt changes: the claim rows, the served labels, the held
+    and cross-app ids and the reinforcement fold. With the log's `view` (and MEMO on) each comes
+    from a fold cache, so only the `stats` (a stat per me/ page) and the caches' own digests are
+    read; else (or with MEMO off) folded afresh over `events`. `cross` (by app) and `rules` are
+    filled as core needs them. `ctx`: fold_ctx's, None without a view."""
     if MEMO and view is not None:
         from keepfold import prime_specs
 
@@ -159,10 +154,10 @@ def _folds(vault: Vault, events, view: View | None, day: str, client: str | None
     again = review.reinforced(events, known)
     return {
         "rows": rows,
-        "served": served_claims(vault, events, rows, day),
+        "served": claimlines.served_claims(vault, events, rows, day),
         "xs": xray.settings(vault),
         "ids": claimlines.claim_ids(vault),
-        "held": held(vault, events, day, rows),
+        "held": claimlines.held(vault, events, day, rows),
         "known": known,
         "again": again,
         "back": {xray.claim(c): x["last"] for c, x in again.items()},
@@ -172,7 +167,7 @@ def _folds(vault: Vault, events, view: View | None, day: str, client: str | None
 
 
 def _use(vault: Vault, f: dict, view: View | None, events, day: str) -> dict[str, int]:
-    """use_order from the folds: the log's reconfirms and voids (the K memo of `reinforced` behind
+    """use_order from the folds: the log's reconfirms and voids (the cache of `reinforced` behind
     them) and the X-ray ring as it is now."""
     if f["ctx"] is not None:
         return {

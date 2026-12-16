@@ -1,19 +1,19 @@
-"""The Teaching contract block: me/teaching-contract.md cut to its core rules."""
+"""The Teaching contract block: me/teaching-contract.md cut to its core rules.
+
+Part of `keepfold.prime`: `contract` reads the page (without the lines changed outside Keepfold
+until the owner keeps them) and `contract_core` keeps its rules, not its title or preamble.
+"""
 
 from __future__ import annotations
 
 import re
 
-from keepfold import (
-    review,
-)
+from keepfold import review
 from keepfold.contract import MAX_CHARS as CONTRACT_MAX
 from keepfold.contract import scope_contract
 from keepfold.events import EventLog
 from keepfold.index import TRUNCATED
-from keepfold.vault import (
-    Vault,
-)
+from keepfold.vault import Vault
 
 __all__ = [
     "contract",
@@ -26,7 +26,7 @@ __all__ = [
 
 def contract(vault: Vault, domains: set, events=None, outside=None) -> str:
     """me/teaching-contract.md with the overrides of `domains`, cut at CONTRACT_MAX, without
-    the lines changed outside Keepfold (R5a, review.outside_lines over `events`, else the log)
+    the lines changed outside Keepfold (review.outside_lines over `events`, else the log)
     until the owner keeps them. `outside`: a function that gives that fold's result (core's K
     memo), used instead of the fold."""
     p = vault.root / "me/teaching-contract.md"
@@ -55,23 +55,20 @@ _RULE = re.compile(r"(\d+[.)]|[-*+])\s+(.*)")
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s")
 
 
-def contract_core(text: str) -> list[str]:
-    """CONSENSUS item 3: the contract's rules, not its title or preamble. The lines of a
-    `## Core rules` (or `## Core`) section if there is one, else each top-level numbered or
-    bulleted rule's lead (its leading bold text, else its first sentence), in order."""
-    lines = text.splitlines()
-    if lines and lines[0].strip() == "---":  # frontmatter
-        end = next((i for i, ln in enumerate(lines[1:], 1) if ln.strip() == "---"), 0)
-        lines = lines[end + 1 :]
-    at = next((i for i, ln in enumerate(lines) if _CORE_HEAD.fullmatch(ln.rstrip())), None)
-    if at is not None:
-        out = []
-        for ln in lines[at + 1 :]:
-            if ln.startswith("#"):
-                break
-            if ln.strip():
-                out.append(ln.rstrip())
-        return out
+def _core_section(lines: list[str], at: int) -> list[str]:
+    """The non-blank lines of the `## Core rules` section whose heading is `lines[at]`."""
+    out = []
+    for ln in lines[at + 1 :]:
+        if ln.startswith("#"):
+            break
+        if ln.strip():
+            out.append(ln.rstrip())
+    return out
+
+
+def _rule_leads(lines: list[str]) -> list[str]:
+    """The lead of each top-level numbered or bulleted rule: its leading bold text, else its
+    first sentence."""
     out = []
     for ln in lines:
         if not (m := _RULE.fullmatch(ln.rstrip())):  # indented lines are sub-points
@@ -81,3 +78,14 @@ def contract_core(text: str) -> list[str]:
         lead = bold.group(0) if bold else _SENTENCE_END.split(body, maxsplit=1)[0]
         out.append(f"{m.group(1)} {lead}")
     return out
+
+
+def contract_core(text: str) -> list[str]:
+    """The contract's rules, not its title or preamble: the lines of a `## Core rules` (or
+    `## Core`) section if there is one, else each top-level rule's lead, in order."""
+    lines = text.splitlines()
+    if lines and lines[0].strip() == "---":  # frontmatter
+        end = next((i for i, ln in enumerate(lines[1:], 1) if ln.strip() == "---"), 0)
+        lines = lines[end + 1 :]
+    at = next((i for i, ln in enumerate(lines) if _CORE_HEAD.fullmatch(ln.rstrip())), None)
+    return _rule_leads(lines) if at is None else _core_section(lines, at)

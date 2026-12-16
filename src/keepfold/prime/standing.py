@@ -1,22 +1,18 @@
-"""The owner's standing lines: Core, Always, Goals and Learned lately."""
+"""The owner's standing lines: Core, Always, Goals and Learned lately.
+
+Small blocks put in front of the ranked Preferences, each outside the preferences cap so that no
+prompt pushes them out: the pinned Core lines, the owner's own safety lines (Always), the goals
+that match the prompt, and the newest unconfirmed guesses that match it. Part of `keepfold.prime`.
+"""
 
 from __future__ import annotations
 
-from keepfold import (
-    claims,
-    needs,
-    origin,
-    poison,
-    xray,
-)
-from keepfold.vault import (
-    Vault,
-    is_private,
-)
+from collections.abc import Iterator
 
-from .claimlines import claim_items
-from .matching import owner_first, terms
-from .pages import me
+from keepfold import claims, needs, origin, poison, xray
+from keepfold.vault import Vault, is_private
+
+from . import claimlines, matching, pages
 
 __all__ = [
     "LEARNED_HEAD",
@@ -39,21 +35,17 @@ __all__ = [
     "learned",
 ]
 
-
-# A21 (D2 L1): the newest unconfirmed guesses that match the prompt, outside the preference cap
+# the newest unconfirmed guesses that match the prompt, outside the preference cap
 LEARNED_HEAD, LEARNED_MAX, LEARNED_PAGES = "Learned lately (ask)", 2, ("profile", "preferences")
-
 # me/core.md: the user's pinned lines, first in every prime, whole lines within this many chars
 CORE_MAX, CORE_HEAD = 500, "Core"
-
-# D19 §4.3: the owner's own safety lines, right after Core in every prime, whole lines within
-# this many chars, out of the preferences cap; never ranked, so no prompt pushes them out
+# the owner's own safety lines, right after Core in every prime, whole lines within this many
+# chars, out of the preferences cap; never ranked, so no prompt pushes them out
 ALWAYS_HEAD, ALWAYS_LINES, ALWAYS_MAX = "Always", 3, 240
 ALWAYS_PAGES = ("profile", "preferences", "setup")
 _ALWAYS = needs.SAFETY_EN  # the words live with the standing-need lexicon
-
-# PLAN §13.2 idea 1: me/goals.md's `## Now` lines that best match the prompt, a block this
-# long at most, outside the preferences cap
+# me/goals.md's `## Now` lines that best match the prompt, a block this long at most, outside the
+# preferences cap
 GOALS_HEAD, GOALS_LINES, GOALS_MAX = "Goals", 2, 150
 
 
@@ -67,10 +59,9 @@ def core_lines(
 ) -> list[str]:
     """me/core.md's live lines the user wrote or confirmed (the ones `served` labels plain),
     verbatim (claim id and `(since …)` stripped) in page order, as many whole lines as fit
-    CORE_MAX; [] with no
-    page, a withheld or private page. Agent, exposed or relayed lines are never pinned, and a
-    line whose id (`ids`) is muted in the X-ray is left out."""
-    note = None if "core" in withheld else me(vault, "core")
+    CORE_MAX; [] with no page, a withheld or private page. Agent, exposed or relayed lines are
+    never pinned, and a line whose id (`ids`) is muted in the X-ray is left out."""
+    note = None if "core" in withheld else pages.me(vault, "core")
     if note is None or is_private(note):
         return []
     out, size = [], 0
@@ -90,9 +81,24 @@ def core_lines(
 
 
 def always_match(line: str) -> bool:
-    """D19 §4.3: does `line` name a safety need (an allergy, an intolerance, a diet,
-    accessibility, a medical matter)? N8 asks it of a guess before its "Keep in every chat?"."""
+    """Does `line` name a safety need (an allergy, an intolerance, a diet, accessibility, a
+    medical matter)? A guess is asked this before its "Keep in every chat?"."""
     return bool(_ALWAYS.search(line))
+
+
+def _always_items(
+    vault: Vault, page: str, *, served: dict, today: str, ids: dict, mute: set[str], withheld, allow
+) -> Iterator[tuple[str, str, bool, str | None]]:
+    """(section name, labelled list line, labelled?, `^c-…` id or None) of the claim lines of one
+    page the always tier reads; nothing for a withheld or private page. `allow` (an agent
+    profile's sections) does not limit the profile page, which is served as `learned`."""
+    if page in withheld or (note := pages.me(vault, page)) is None or is_private(note):
+        return
+    ok = (lambda h: True) if allow is None or page == "profile" else (lambda h, p=page: allow(p, h))
+    for head, _, items in claimlines.claim_items(vault, page, ok, served, today, ids, mute):
+        name = head[3:].strip()
+        for _, line, lab, cid in items:
+            yield name, line, lab, cid
 
 
 def always_lines(
@@ -101,37 +107,39 @@ def always_lines(
     today: str,
     ids: dict,
     mute: set[str],
+    *,
     withheld: set[str] = frozenset(),
     allow=None,
     pinned: list[str] = (),
 ) -> list[tuple[str, str | None, str]]:
-    """D19 §4.3, the always tier: [(served line, `^c-…` id or None, bare text)] of the user's
-    own lines (served plain: never a guess) on ALWAYS_PAGES that `always_match` (section name
-    included), ALWAYS_LINES whole lines within ALWAYS_MAX at most, page order, newest first in a
-    section. Computed per call after `mute` (X-ray mutes, held and cross-app lines), `withheld`
-    and private pages and `allow` (an agent profile's sections; the profile page as `learned`);
+    """The always tier: [(served line, `^c-…` id or None, bare text)] of the user's own lines
+    (served plain: never a guess) on ALWAYS_PAGES that `always_match` (section name included),
+    ALWAYS_LINES whole lines within ALWAYS_MAX at most, page order, newest first in a section.
+    Computed per call after `mute` (X-ray mutes, held and cross-app lines), `withheld` and
+    private pages and `allow` (an agent profile's sections; the profile page as `learned`);
     never a `pinned` (Core) line again."""
     seen = {claims.norm(ln) for ln in pinned}
     out, size = [], 0
     for page in ALWAYS_PAGES:
-        if page in withheld or (note := me(vault, page)) is None or is_private(note):
-            continue
-        ok = (
-            (lambda h: True)
-            if allow is None or page == "profile"
-            else (lambda h, p=page: allow(p, h))
+        items = _always_items(
+            vault,
+            page,
+            served=served,
+            today=today,
+            ids=ids,
+            mute=mute,
+            withheld=withheld,
+            allow=allow,
         )
-        for head, _, items in claim_items(vault, page, ok, served, today, ids, mute):
-            name = head[3:].strip()
-            for _, line, lab, cid in items:
-                bare = line[2:]
-                text = f"- [{name}] {bare}"
-                if lab or claims.norm(bare) in seen or not always_match(f"{name}: {bare}"):
-                    continue
-                if len(out) < ALWAYS_LINES and size + bool(out) + len(text) <= ALWAYS_MAX:
-                    size += bool(out) + len(text)
-                    out.append((text, cid, bare))
-                    seen.add(claims.norm(bare))
+        for name, line, lab, cid in items:
+            bare = line[2:]
+            text = f"- [{name}] {bare}"
+            if lab or claims.norm(bare) in seen or not always_match(f"{name}: {bare}"):
+                continue
+            if len(out) < ALWAYS_LINES and size + bool(out) + len(text) <= ALWAYS_MAX:
+                size += bool(out) + len(text)
+                out.append((text, cid, bare))
+                seen.add(claims.norm(bare))
     return out
 
 
@@ -140,23 +148,24 @@ def goal_lines(
     prompt: str,
     served: dict,
     today: str,
+    *,
     ids: dict,
     mute: set[str],
     withheld: set[str] = frozenset(),
     allow=None,
 ) -> list[tuple]:
-    """PLAN §13.2 idea 1: [(labelled line, `^c-…` id)] of me/goals.md's live `## Now` lines
-    (claim_items: muted ones out), the ones sharing more prompt words (`terms`, pref_rows' word
+    """[(labelled line, `^c-…` id)] of me/goals.md's live `## Now` lines (claim_items: muted
+    ones out), the ones sharing more prompt words (`matching.terms`, the preference lines' word
     match) first, else claim_items' order, never a guess (`(ask)`) before the user's own line;
     GOALS_LINES at most. [] for a withheld or private page, or a `## Now` that
     `allow(page, heading)` (an agent profile) refuses."""
-    if "goals" in withheld or (note := me(vault, "goals")) is None or is_private(note):
+    if "goals" in withheld or (note := pages.me(vault, "goals")) is None or is_private(note):
         return []
-    want = terms(prompt)
+    want = matching.terms(prompt)
     items = sorted(
         [
             (line, cid)
-            for _, _, got in claim_items(
+            for _, _, got in claimlines.claim_items(
                 vault,
                 "goals",
                 lambda h: h == "now" and (allow is None or allow("goals", h)),
@@ -169,7 +178,9 @@ def goal_lines(
         ],
         key=lambda x: -sum(t in x[0].removesuffix(" (ask)").lower() for t in want),
     )
-    return owner_first(items, lambda x: "now", lambda x: x[0].endswith(" (ask)"))[:GOALS_LINES]
+    return matching.owner_first(items, lambda x: "now", lambda x: x[0].endswith(" (ask)"))[
+        :GOALS_LINES
+    ]
 
 
 def learned(
@@ -177,19 +188,21 @@ def learned(
     served: dict,
     prompt: str,
     today: str,
+    *,
     mute: set[str],
     pins: set[str],
     withheld: set[str] = frozenset(),
     allow=None,
 ) -> list[tuple]:
-    """A21 (D2 L1): the "Learned lately" candidates, newest first: [(served line, `^c-…`
-    id)] of the live unconfirmed guesses (served ` (ask)`) on LEARNED_PAGES that share a prompt
-    word (`terms`, with their section's name as pref_rows matches), never a muted, X-ray
-    pinned (Preferences leads with it), withheld or `allow`-refused one. `rows`: claims.tiers'."""
-    want, out = terms(prompt), []
+    """The "Learned lately" candidates, newest first: [(served line, `^c-…` id)] of the live
+    unconfirmed guesses (served ` (ask)`) on LEARNED_PAGES that share a prompt word
+    (`matching.terms`, with their section's name as the preference lines match), never a muted,
+    X-ray pinned (Preferences leads with it), withheld or `allow`-refused one.
+    `rows`: claims.tiers'."""
+    want, out = matching.terms(prompt), []
     for r in rows:
         key, cid = (r["page"], r["section"], r["text"]), xray.claim(r["id"])
-        # a guess or a late relay: a line only past its half-life (R04) is no "learned lately"
+        # a guess or a late relay: a line only past its half-life is no "learned lately"
         if (
             r["page"] in LEARNED_PAGES
             and r["page"] not in withheld

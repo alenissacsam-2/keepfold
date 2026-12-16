@@ -1,6 +1,13 @@
-"""The prime's character budget: block caps and the helpers that fit lines inside them."""
+"""The prime's character budget: the cap of each block and the helpers that fit lines inside it.
+
+Every block of keepfold_prime is put into one budget (`PRIME_MAX`) and, besides, within its own
+cap (`PRIME_CAPS`). `putter` appends a wrapped block to the parts, `fit` keeps the whole lines
+that fit, and `more` names the call that reads what `fit` cut. Part of `keepfold.prime`.
+"""
 
 from __future__ import annotations
+
+from collections.abc import Callable
 
 from keepfold.index import _wrap
 
@@ -16,9 +23,7 @@ __all__ = [
     "more",
 ]
 
-
 CONTEXT_MAX = 2400  # characters, about 600 tokens
-
 # keepfold_prime: one cheap first call per chat, about 500 tokens
 PRIME_MAX, PRIME_PROMPT = 2000, 2000
 PRIME_CAPS = {
@@ -28,11 +33,11 @@ PRIME_CAPS = {
     "related": 450,
     "mistakes": 250,
     "learned": 250,
-    "intentions": 360,
-}  # R08: only when one is active
+    "intentions": 360,  # only when one is active
+}
 
 
-def putter(parts: list[str], left: list[int]):
+def putter(parts: list[str], left: list[int]) -> Callable[..., None]:
     """A `put(head, text, id, cap, tail)` that appends a wrapped block to `parts`, within `cap`
     and the remaining budget `left[0]`; `tail` (a `more` line) follows the wrapped text,
     outside the note, since it is Keepfold's own word."""
@@ -58,7 +63,7 @@ def putter(parts: list[str], left: list[int]):
 
 def fit(lines: list[str], id: str, cap: int, left: int, what: str = "") -> list[str]:
     """`lines` minus the last ones until their wrapped block fits `cap` and `left`. With
-    `what` (a MORE key) and lines cut, room is kept for the `more` line saying so (RR-13)."""
+    `what` (a MORE key) and lines cut, room is kept for the `more` line saying so."""
     keep, room = list(lines), 0
     while keep and len(_wrap(id, "\n".join(keep))) + 40 + room > min(cap, left):
         keep.pop()  # 40: room for the "## <head>\n" line
@@ -68,14 +73,14 @@ def fit(lines: list[str], id: str, cap: int, left: int, what: str = "") -> list[
 
 
 def fit_tails(lines: list[str], id: str, cap: int, left: int, what: str = "") -> list[str]:
-    """fit(), where a line may carry a `\\n  Done when…` tail (DONEW): kept only when it costs
-    no whole line, so a tail never pushes a page out of Related."""
+    """`fit`, where a line may carry a `\\n  Done when…` tail: kept only when it costs no whole
+    line, so a tail never pushes a page out of Related."""
     plain = [ln.split("\n", 1)[0] for ln in lines]
     base, rich = fit(plain, id, cap, left, what), fit(lines, id, cap, left, what)
     return rich if len(rich) >= len(base) else base
 
 
-# RR-13: the line after a block fit() cut, naming the call that reads the rest
+# the line after a block `fit` cut, naming the call that reads the rest
 MORE = {
     "preference": "keepfold_context(scope='all')",
     "contract": "keepfold_read(id='me/teaching-contract')",
