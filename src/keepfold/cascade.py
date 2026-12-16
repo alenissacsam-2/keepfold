@@ -41,6 +41,7 @@ RULE = 1
 PAGES = ("profile", "goals")  # the me/ pages whose changed lines are premises
 GOALS = "goals"  # the page whose live lines can rest on a changed one (job-to-goal)
 STALE = ("superseded", "retired")  # semantic.STALE's decision statuses
+DONE = ("done", "dropped")  # a plan with one of these statuses is over: nothing rests on a change
 DEPENDENT_KINDS = ("decision", "project", "track", "note")  # pages that cite a decision
 MAX_NAMED = 2  # tests named in one "(ask)"
 # a word: letters and digits, plus the Indic signs (vowel marks, virama) `\w` leaves out, so
@@ -95,18 +96,36 @@ def names(text: str) -> set[str]:
     (_STOP) nor a number, nor a capitalised name word, casefolded.
     shortcut: a pair only, so a lone Devanagari or Malayalam word is no name, and _STOP holds
     English, Hindi and Malayalam only; add words or a language when a world needs it."""
-    runs, run, end, plain, out = [], [], 0, [], set()
-    for m in _TOKEN.finditer(text):
-        strong, num = _strong(text, m), m.group().isdigit()
-        if plain and text[plain[-1].end() : m.start()].strip():  # punctuation breaks a word run
+    tokens = [(m, _strong(text, m), m.group().isdigit()) for m in _TOKEN.finditer(text)]
+    out = _word_pairs(text, tokens)
+    for run in _capital_runs(text, tokens):
+        out |= _run_names(text, run)
+    return out | _han_names(text)
+
+
+def _word_pairs(text: str, tokens: list) -> set[str]:
+    """Each pair of neighbouring plain words (see `names`); punctuation breaks a run."""
+    out: set[str] = set()
+    plain: list = []
+    for m, strong, num in tokens:
+        if plain and text[plain[-1].end() : m.start()].strip():
             plain = []
         w = m.group().casefold()
         if strong or num or _HAN.search(w) or w in _STOP or len(w) < 2:
             plain = []
-        else:
-            if plain:
-                out.add(f"{plain[-1].group().casefold()} {w}")
-            plain.append(m)
+            continue
+        if plain:
+            out.add(f"{plain[-1].group().casefold()} {w}")
+        plain.append(m)
+    return out
+
+
+def _capital_runs(text: str, tokens: list) -> list[list]:
+    """The runs of capitalised words and numbers, only spaces between: [(match, strong)]."""
+    runs: list[list] = []
+    run: list = []
+    end = 0
+    for m, strong, num in tokens:
         if run and (not (strong or num) or text[end : m.start()].strip()):
             runs.append(run)
             run = []
@@ -114,20 +133,30 @@ def names(text: str) -> set[str]:
             run.append((m, strong))
         end = m.end()
     runs.append(run)
-    for run in runs:
-        for i in range(len(run)):
-            for j in range(i + 1, len(run) + 1):
-                part = run[i:j]
-                p = " ".join(text[part[0][0].start() : part[-1][0].end()].split())
-                if any(s for _, s in part) and (j - i > 1 or len(p) >= 3 and p not in _MONTHS):
-                    out.add(p)
-    for h in _HAN.findall(text):
-        out |= {
-            g
-            for k in range(len(h) - HAN_GRAM + 1)
-            if not _HAN_STOP.intersection(g := h[k : k + HAN_GRAM])
-        }
+    return runs
+
+
+def _run_names(text: str, run: list) -> set[str]:
+    """The name parts of one capitalised run: each stretch that holds a strong word and is
+    two words or more, or one word of 3+ letters that is no month or weekday."""
+    out = set()
+    for i in range(len(run)):
+        for j in range(i + 1, len(run) + 1):
+            part = run[i:j]
+            p = " ".join(text[part[0][0].start() : part[-1][0].end()].split())
+            if any(s for _, s in part) and (j - i > 1 or len(p) >= 3 and p not in _MONTHS):
+                out.add(p)
     return out
+
+
+def _han_names(text: str) -> set[str]:
+    """Each HAN_GRAM-character piece of a Han run that holds no function character."""
+    return {
+        g
+        for h in _HAN.findall(text)
+        for k in range(len(h) - HAN_GRAM + 1)
+        if not _HAN_STOP.intersection(g := h[k : k + HAN_GRAM])
+    }
 
 
 def _words(text: str) -> set[str]:
@@ -161,6 +190,7 @@ def _goal_words(ps: list[dict], rows: list[dict]) -> dict[str, dict]:
 
 
 def _has(text: str, name: str) -> bool:
+    """Whether `text` says `name` as a whole word (a Han name: anywhere in the text)."""
     if _HAN.fullmatch(name):
         return name in text
     flags = re.IGNORECASE if name == name.casefold() else 0  # a casefolded pair or digits: any case
@@ -264,6 +294,13 @@ def guess(old: str, new: str | None, rows: list[dict], tracks: dict[str, str]) -
     return sorted(out)
 
 
+def _change(event: dict) -> dict | None:
+    """The `change` record of a log event of kind `change`, None for any other event."""
+    payload = event.get("payload") if event.get("kind") == "change" else None
+    change = payload.get("change") if isinstance(payload, dict) else None
+    return change if isinstance(change, dict) else None
+
+
 def _guessed(events) -> dict[tuple[str, str], list[str]]:
     """{(page, changed line's id): plan ids} that `guess` found when the line changed, as the
     unvoided change events record them (`rests`: {rule, on: {id: [plan ids]}}) under RULE; a
@@ -272,9 +309,8 @@ def _guessed(events) -> dict[tuple[str, str], list[str]]:
     voided = {e.get("ref") for e in events if e.get("kind") == "void"}
     out: dict[tuple[str, str], list[str]] = {}
     for e in events:
-        pl = e.get("payload") if e.get("kind") == "change" else None
-        c = pl.get("change") if isinstance(pl, dict) else None
-        r = c.get("rests") if isinstance(c, dict) else None
+        c = _change(e)
+        r = c.get("rests") if c else None
         if (
             isinstance(r, dict)
             and r.get("rule") == RULE
@@ -296,9 +332,8 @@ def _days(events) -> tuple[dict[str, str], dict[str, str]]:
     born: dict[str, str] = {}
     status: dict[str, str] = {}
     for e in events:
-        pl = e.get("payload") if e.get("kind") == "change" else None
-        c = pl.get("change") if isinstance(pl, dict) else None
-        if isinstance(c, dict) and isinstance(c.get("id"), str):
+        c = _change(e)
+        if c and isinstance(c.get("id"), str):
             born.setdefault(c["id"], str(e.get("day") or ""))
             if c.get("op") == "set_field" and c.get("target") == "status":
                 status[c["id"]] = str(e.get("day") or "")
@@ -327,6 +362,25 @@ def goal_lines(rows: list[dict], hidden: set[str] = frozenset()) -> set[str]:
     }
 
 
+class _View(NamedTuple):
+    """The pages one `pages` call reads, indexed once: `notes` as the index serves them, each
+    page's `kind` and `status`, and `born` (`_days`)."""
+
+    notes: dict
+    kind: dict
+    status: dict
+    born: dict
+
+    def open_track(self, i: str, out: dict) -> bool:
+        """A plan that is still going and not yet flagged."""
+        return self.kind.get(i) == "track" and i not in out and self.status[i] not in DONE
+
+
+def _track_text(n: dict) -> str:
+    """The text of a plan a name can show up in: title, summary and body."""
+    return f"{n['title']}\n{n['fields'].get('summary') or ''}\n{n['body']}"
+
+
 def pages(
     notes: dict, edges: list[tuple[str, str]], rows: list[dict], events, held: dict | None = None
 ) -> dict[str, tuple[str, str]]:
@@ -337,9 +391,24 @@ def pages(
     withheld one), `edges`: its (src, dst) links, `rows`: claims.rows, `events`: the log (when
     each page was made, `_days`), `held`: premises'."""
     out: dict[str, tuple[str, str]] = {}
-    kind = {i: n["kind"] for i, n in notes.items()}
     status = {i: str(n["fields"].get("status") or "") for i, n in notes.items()}
     born, stale_on = _days(events)
+    view = _View(notes, {i: n["kind"] for i, n in notes.items()}, status, born)
+    tests = _flag_stale_decisions(view, edges, stale_on, out)
+    _flag_finished_plans(view, tests, out)
+    ps = [p for p in premises(rows, held) if p["page"] in notes]  # a withheld page is none
+    _flag_by_name(view, ps, out)
+    _flag_by_goal_word(view, ps, rows, out)
+    _flag_by_guess(view, ps, events, out)
+    return out
+
+
+def _flag_stale_decisions(
+    view: _View, edges: list[tuple[str, str]], stale_on: dict[str, str], out: dict
+) -> dict[str, set[str]]:
+    """Flag each live page that links a superseded or retired decision (one made after the
+    decision went stale does not rest on it), in `out`. Returns {plan: the tests it links}."""
+    kind, status = view.kind, view.status
     tests: dict[str, set[str]] = {}
     for src, dst in edges:
         if src not in kind or dst not in kind or src == dst:
@@ -350,55 +419,65 @@ def pages(
             kind[dst] == "decision"
             and status[dst] in STALE
             and kind[src] in DEPENDENT_KINDS
-            and status[src] not in (*STALE, "done", "dropped")
-            and not (dst in stale_on and born.get(src, "") >= stale_on[dst])
+            and status[src] not in (*STALE, *DONE)
+            and not (dst in stale_on and view.born.get(src, "") >= stale_on[dst])
         ):
             out.setdefault(src, (f"[[{dst}]] is {status[dst]}", ""))
+    return tests
+
+
+def _flag_finished_plans(view: _View, tests: dict[str, set[str]], out: dict) -> None:
+    """Flag each open plan whose linked tests all have a result, naming up to MAX_NAMED."""
     for t, ids in tests.items():
         done = sorted(
-            i for i in ids if str(notes[i]["fields"].get("outcome") or "pending") != "pending"
+            i for i in ids if str(view.notes[i]["fields"].get("outcome") or "pending") != "pending"
         )
-        if len(done) == len(ids) and status[t] not in ("done", "dropped"):
+        if len(done) == len(ids) and view.status[t] not in DONE:
             named = " and ".join(f"[[{i}]]" for i in done[:MAX_NAMED])
             out[t] = (f"{named} {'is' if len(done) == 1 else 'are'} done", "")
-    ps = [p for p in premises(rows, held) if p["page"] in notes]  # a withheld page is none
-    for i, n in notes.items() if ps else ():
-        if n["kind"] != "track" or i in out or status[i] in ("done", "dropped"):
+
+
+def _flag_by_name(view: _View, ps: list[dict], out: dict) -> None:
+    """Flag each open plan that says a name a changed line of PAGES dropped, unless the plan
+    was made on or after the change."""
+    for i, n in view.notes.items() if ps else ():
+        if not view.open_track(i, out):
             continue
-        text = f"{n['title']}\n{n['fields'].get('summary') or ''}\n{n['body']}"
+        text = _track_text(n)
+        born = view.born.get(i, "")
         if why := next(
+            (w for p in ps if not (p["day"] and born >= p["day"]) and (w := _why(p, text))), None
+        ):
+            out[i] = why
+
+
+def _flag_by_goal_word(view: _View, ps: list[dict], rows: list[dict], out: dict) -> None:
+    """Flag each open plan that shares a word with a live goal resting on a changed line."""
+    gw = _goal_words(ps, rows) if GOALS in view.notes else {}  # a withheld goals page is none
+    for i, n in view.notes.items() if gw else ():
+        if not view.open_track(i, out):
+            continue
+        if w := next(
             (
                 w
-                for p in ps
-                if not (p["day"] and born.get(i, "") >= p["day"]) and (w := _why(p, text))
+                for w in sorted(_words(_track_text(n)))
+                if w in gw and not (gw[w]["day"] and view.born.get(i, "") >= gw[w]["day"])
             ),
             None,
         ):
-            out[i] = why
-    gw = _goal_words(ps, rows) if GOALS in notes else {}  # a withheld goals page is none
-    for i, n in notes.items() if gw else ():
-        if n["kind"] == "track" and i not in out and status[i] not in ("done", "dropped"):
-            text = f"{n['title']}\n{n['fields'].get('summary') or ''}\n{n['body']}"
-            if w := next(
-                (
-                    w
-                    for w in sorted(_words(text))
-                    if w in gw and not (gw[w]["day"] and born.get(i, "") >= gw[w]["day"])
-                ),
-                None,
-            ):
-                out[i] = (f"me/{gw[w]['page']} changed", w)
+            out[i] = (f"me/{gw[w]['page']} changed", w)
+
+
+def _flag_by_guess(view: _View, ps: list[dict], events, out: dict) -> None:
+    """Flag each open plan a model put under a changed line when the line changed (`guess`,
+    as `_guessed` reads the log)."""
     changed = {(p["page"], p["id"]) for p in ps}
     for (page, cid), ids in _guessed(events).items() if changed else ():
+        if (page, cid) not in changed:
+            continue
         for i in ids:  # by meaning, as `guess` recorded them when the line changed
-            if (
-                (page, cid) in changed
-                and kind.get(i) == "track"
-                and i not in out
-                and status[i] not in ("done", "dropped")
-            ):
+            if view.open_track(i, out):
                 out[i] = (f"me/{page} changed", "")
-    return out
 
 
 def line(flag: tuple[str, str] | None) -> str:
@@ -492,6 +571,8 @@ def _subject(text: str) -> tuple[frozenset, frozenset]:
 
 @functools.lru_cache(maxsize=1 << 16)
 def _facts(text: str) -> tuple:
+    """The `Line` fields after the text, read from it: words, dates, names, the subject's sound
+    keys and Han bigrams, and whether it holds an update word."""
     from keepfold import implicit
 
     return (
@@ -522,37 +603,39 @@ def chat_lines(pages, stop: threading.Event | None = None) -> list[Line]:
     """The dated sentences the user said in the chat pages of `pages` (a {id: {body, ...}} map, or
     any iterable of (id, body): a lazy store streams them), oldest first (a page's own order for
     one turn)."""
-    from keepfold import origin, reldates
-
     out: list[Line] = []
     for pid, body in (
         ((i, n.get("body") or "") for i, n in pages.items()) if hasattr(pages, "items") else pages
     ):
         if stop is not None and stop.is_set():
             raise Stopped
-        if "**Me:**" not in body:
-            continue
-        marks = list(reldates._TURN.finditer(body))
-        for i, m in enumerate(marks):
-            end = marks[i + 1].start() if i + 1 < len(marks) else len(body)
-            for turn in origin.me_turns(body[m.end() : end]):
-                for sent in _SENT.split(turn.removeprefix("**Me:**")):
-                    sent = sent.strip()
-                    if sent and not sent.endswith(("?", "？")) and len(sent) <= MAX_SENTENCE:
-                        facts = (
-                            (
-                                " ".join(_CHAT_WORD.findall(sent.casefold())),
-                                (),
-                                frozenset(),
-                                frozenset(),
-                                frozenset(),
-                                False,
-                            )
-                            if _plain(sent)
-                            else _facts(sent)
-                        )
-                        out.append(Line(pid, (m[1], m[2]), sent, *facts))
+        if "**Me:**" in body:
+            out += (Line(pid, at, sent, *_sentence_facts(sent)) for at, sent in _said(body))
     return sorted(out, key=lambda x: x.at)  # stable: a page's own order stays for one turn
+
+
+def _said(body: str) -> Iterator[tuple[tuple[str, str], str]]:
+    """(the turn's (day, time), sentence) for each statement, not question, of at most
+    MAX_SENTENCE characters that the user made in a chat page, in the page's order."""
+    from keepfold import origin, reldates
+
+    marks = list(reldates._TURN.finditer(body))
+    for i, m in enumerate(marks):
+        end = marks[i + 1].start() if i + 1 < len(marks) else len(body)
+        for turn in origin.me_turns(body[m.end() : end]):
+            for sent in _SENT.split(turn.removeprefix("**Me:**")):
+                sent = sent.strip()
+                if sent and not sent.endswith(("?", "？")) and len(sent) <= MAX_SENTENCE:
+                    yield (m[1], m[2]), sent
+
+
+def _sentence_facts(sent: str) -> tuple:
+    """The `Line` fields after the text: its words and its facts (`_facts`); a line `_plain`
+    says holds none has only its words."""
+    if _plain(sent):
+        none = frozenset()
+        return " ".join(_CHAT_WORD.findall(sent.casefold())), (), none, none, none, False
+    return _facts(sent)
 
 
 def _terms(keys, grams=()):
@@ -574,6 +657,7 @@ def _terms(keys, grams=()):
 
 @functools.lru_cache(maxsize=1 << 16)
 def _term_set(keys: frozenset) -> frozenset:
+    """`_terms` of `keys`, as a set (cached: lines repeat their subjects)."""
     return frozenset(_terms(keys))
 
 
@@ -584,6 +668,7 @@ def _near_keys(a, b) -> list:
 
 
 def _latin(text: str) -> bool:
+    """Whether most of the letters of `text` are ASCII."""
     letters = [c for c in text if c.isalpha()]
     return bool(letters) and sum(c.isascii() for c in letters) * 2 > len(letters)
 
@@ -594,12 +679,13 @@ def _real(text: str, found: set[str]) -> set[str]:
 
 
 def _name_keys(found: set[str]) -> frozenset:
+    """The sound keys of the words of each name in `found`."""
     from keepfold import implicit
 
     return frozenset(k for n in found for w in n.split() if (k := implicit._key(w)))
 
 
-def _enough(ks, gs, okeys, ograms, nkeys, ngrams) -> bool:
+def _enough(ks, gs, *, okeys, ograms, nkeys, ngrams) -> bool:
     """The pair shares at least SHARE of the shorter line's subject (sound keys, Han bigrams)."""
     oh, nh = len(okeys) + len(ograms), len(nkeys) + len(ngrams)
     if not (ks or gs) or not oh or not nh:
@@ -609,18 +695,27 @@ def _enough(ks, gs, okeys, ograms, nkeys, ngrams) -> bool:
 
 def _pair(o: Line, n: Line) -> Change | None:
     """`n` changes `o` (the date branch when `n` holds dates, else the name branch), or None."""
+    if n.dates:
+        return _date_change(o, n)
+    return None if o.dates else _name_change(o, n)
+
+
+def _date_change(o: Line, n: Line) -> Change | None:
+    """`n` gives a date and `o` gave another, both on one subject."""
     from keepfold import implicit
 
-    if n.dates:
-        gone = tuple(d for d in o.dates if not any(implicit._same_key(d, x) for x in n.dates))
-        if not gone:
-            return None
-        ks, gs = _near_keys(o.keys, n.keys), o.grams & n.grams
-        if not _enough(ks, gs, o.keys, o.grams, n.keys, n.grams):
-            return None
-        return Change(o, n, gone, frozenset(), tuple(ks), gs)
-    if o.dates:
+    gone = tuple(d for d in o.dates if not any(implicit._same_key(d, x) for x in n.dates))
+    if not gone:
         return None
+    ks, gs = _near_keys(o.keys, n.keys), o.grams & n.grams
+    if not _enough(ks, gs, okeys=o.keys, ograms=o.grams, nkeys=n.keys, ngrams=n.grams):
+        return None
+    return Change(o, n, gone, frozenset(), tuple(ks), gs)
+
+
+def _name_change(o: Line, n: Line) -> Change | None:
+    """Neither line has a date; `n` gives a name `o` does not say and drops one `o` does, both
+    on one subject."""
     gone = _real(o.text, {x for x in o.names if not _has(n.text, x)})
     new = _real(n.text, {x for x in n.names if not _has(o.text, x)})
     if not gone or not new:
@@ -633,7 +728,7 @@ def _pair(o: Line, n: Line) -> Change | None:
     ks = _near_keys(okeys, nkeys)
     drop = {g for nm in gone | new for g in _grams(nm)} - (o.grams & n.grams)
     gs = (o.grams & n.grams) - drop
-    if not _enough(ks, gs, okeys, o.grams - drop, nkeys, n.grams - drop):
+    if not _enough(ks, gs, okeys=okeys, ograms=o.grams - drop, nkeys=nkeys, ngrams=n.grams - drop):
         return None
     return Change(o, n, (), frozenset(gone), tuple(ks), gs)
 
@@ -697,20 +792,29 @@ class _Index:
     def saying(self, name: str) -> list[int]:
         """The lines that may say `name` (all its words, or its first two Han characters)."""
         if _HAN.fullmatch(name):
-            if self._hans is None:
-                self._hans = defaultdict(set)
-                for i, x in enumerate(self.lines):
-                    for h in _HAN.findall(x.text):
-                        for k in range(len(h) - 1):
-                            self._hans[h[k : k + 2]].add(i)
-            return sorted(self._hans.get(name[:2], ()))
+            return sorted(self._han_pairs().get(name[:2], ()))
+        words = self._word_lines()
+        found = [words.get(m.group().casefold(), set()) for m in _TOKEN.finditer(name)]
+        return sorted(set.intersection(*found)) if found else range(len(self.lines))
+
+    def _han_pairs(self) -> dict[str, set[int]]:
+        """{two Han characters: the lines that hold them next to each other}, made once."""
+        if self._hans is None:
+            self._hans = defaultdict(set)
+            for i, x in enumerate(self.lines):
+                for h in _HAN.findall(x.text):
+                    for k in range(len(h) - 1):
+                        self._hans[h[k : k + 2]].add(i)
+        return self._hans
+
+    def _word_lines(self) -> dict[str, set[int]]:
+        """{casefolded word: the lines that say it}, made once."""
         if self._words is None:
             self._words = defaultdict(set)
             for i, x in enumerate(self.lines):
                 for m in _TOKEN.finditer(x.text):
                     self._words[m.group().casefold()].add(i)
-        found = [self._words.get(m.group().casefold(), set()) for m in _TOKEN.finditer(name)]
-        return sorted(set.intersection(*found)) if found else range(len(self.lines))
+        return self._words
 
 
 def _reverted(c: Change, lines: list[Line], ix: _Index, ats: list) -> bool:
@@ -752,21 +856,27 @@ def chat_changes(
             continue
         if stop is not None and stop.is_set():
             raise Stopped
-        pool = "dated" if n.dates else "named"  # the old lines a date or a name change can meet
-        un, seen, found = len(n.keys) + len(n.grams), set(), []
-        for i, shared_with in ix.older(n, pool, bisect_left(ats, n.at)):  # latest first
-            o = lines[i]
-            if o.norm == n.norm or o.norm in seen:
-                continue
-            if n.dates and shared_with < SHARE * min(un, len(o.keys) + len(o.grams)):
-                continue
-            seen.add(o.norm)
-            if c := _pair(o, n):
-                found.append(c)
-                if len(found) >= MAX_OLDER:
-                    break
+        found = _changes_to(n, lines, ix, ats)
         out += [c for c in found if not _reverted(c, lines, ix, ats)]
     return out
+
+
+def _changes_to(n: Line, lines: list[Line], ix: _Index, ats: list) -> list[Change]:
+    """The changes line `n` makes to earlier lines: the latest MAX_OLDER that qualify."""
+    pool = "dated" if n.dates else "named"  # the old lines a date or a name change can meet
+    un, seen, found = len(n.keys) + len(n.grams), set(), []
+    for i, shared_with in ix.older(n, pool, bisect_left(ats, n.at)):  # latest first
+        o = lines[i]
+        if o.norm == n.norm or o.norm in seen:
+            continue
+        if n.dates and shared_with < SHARE * min(un, len(o.keys) + len(o.grams)):
+            continue
+        seen.add(o.norm)
+        if c := _pair(o, n):
+            found.append(c)
+            if len(found) >= MAX_OLDER:
+                break
+    return found
 
 
 def chat_pages(notes, stop: threading.Event | None = None) -> dict[str, list[tuple[str, str, str]]]:
@@ -776,54 +886,72 @@ def chat_pages(notes, stop: threading.Event | None = None) -> dict[str, list[tup
     it" (Keepfold's words and an id); `detail` the gone date as the line said it, or the dropped
     name (note text: inside the untrusted wrap only); the sentence is for the query gate (`meets`).
     {} when no line changes."""
-    from keepfold import implicit
-
     lines = chat_lines(notes, stop)
     ix = _Index(lines)
-    ats = [x.at for x in lines]
-    out: dict[str, list[tuple[str, str, str]]] = {}
-    done: set[tuple[str, str]] = set()  # (page, sentence) flagged: the first change's flag stands
-    # (words, bigrams) of a pair -> [the date lines sharing one, how far the changes have read
-    # them, the lines a change skipped as its own premise]; the changes come in time order
-    subject: dict[tuple, list] = {}
-
-    def flag(i: int, c: Change, detail: str) -> bool:
-        """Flag line `i`; False for a line that says the old or the new line again (the premise
-        itself, not something resting on it), which a later change may still flag."""
-        d = lines[i]
-        if (d.pid, d.text) in done:
-            return True
-        if d.norm in (c.old.norm, c.new.norm):
-            return False
-        done.add((d.pid, d.text))
-        out.setdefault(d.pid, []).append((f"[[{c.new.pid}]] changed it", detail, d.text))
-        return True
-
+    flagger = _Flagger(lines, ix)
     for c in chat_changes(lines, ix, stop):
         if stop is not None and stop.is_set():
             raise Stopped
-        before = bisect_left(ats, c.new.at)  # a dependent is said before the change
+        flagger.flag_dependents(c)
+    return flagger.out
+
+
+class _Flagger:
+    """Flags the chat lines that rest on each change, in time order, into `out` (the result of
+    `chat_pages`). The first change's flag on a line stands."""
+
+    def __init__(self, lines: list[Line], ix: _Index):
+        self.lines, self.ix = lines, ix
+        self.ats = [x.at for x in lines]
+        self.out: dict[str, list[tuple[str, str, str]]] = {}
+        self.done: set[tuple[str, str]] = set()  # (page, sentence) flagged
+        # (words, bigrams) of a pair -> [the date lines sharing one, how far the changes have
+        # read them, the lines a change skipped as its own premise]
+        self.subject: dict[tuple, list] = {}
+
+    def flag(self, i: int, c: Change, detail: str) -> bool:
+        """Flag line `i`; False for a line that says the old or the new line again (the premise
+        itself, not something resting on it), which a later change may still flag."""
+        d = self.lines[i]
+        if (d.pid, d.text) in self.done:
+            return True
+        if d.norm in (c.old.norm, c.new.norm):
+            return False
+        self.done.add((d.pid, d.text))
+        self.out.setdefault(d.pid, []).append((f"[[{c.new.pid}]] changed it", detail, d.text))
+        return True
+
+    def flag_dependents(self, c: Change) -> None:
+        """Flag the lines said before change `c` that rest on it."""
+        before = bisect_left(self.ats, c.new.at)  # a dependent is said before the change
         if c.gone:
-            detail, key = c.gone[0].shown, (frozenset(c.keys), c.grams)
-            for g in c.gone:  # rule A: the gone date again
-                same = ix.on_day(g)
-                for i in same[: bisect_left(same, before)]:
-                    if any(implicit._same_key(g, x) for x in lines[i].dates):
-                        flag(i, c, detail)
-            if key not in subject:  # rule B: any date line on the subject
-                subject[key] = [sorted(ix.sharing(*key, "dated")), 0, []]
-            idx, seen, held = subject[key]
-            cut = bisect_left(idx, before)
-            subject[key][1:] = [
-                max(seen, cut),
-                [i for i in held + idx[seen:cut] if not flag(i, c, detail)],
-            ]
-        for i in sorted({i for nm in c.names for i in ix.saying(nm) if i < before}):
-            if (lines[i].pid, lines[i].text) not in done and (  # rule A: the dropped name again
+            self._flag_by_date(c, before)
+        names_said = sorted({i for nm in c.names for i in self.ix.saying(nm) if i < before})
+        for i in names_said:
+            lines = self.lines
+            if (lines[i].pid, lines[i].text) not in self.done and (  # the dropped name again
                 nm := shared(c.old.text, set(c.names), lines[i].text)
             ):
-                flag(i, c, nm)
-    return out
+                self.flag(i, c, nm)
+
+    def _flag_by_date(self, c: Change, before: int) -> None:
+        """Rule A: a line that says the gone date again. Rule B: any date line on the subject."""
+        from keepfold import implicit
+
+        detail, key = c.gone[0].shown, (frozenset(c.keys), c.grams)
+        for g in c.gone:
+            same = self.ix.on_day(g)
+            for i in same[: bisect_left(same, before)]:
+                if any(implicit._same_key(g, x) for x in self.lines[i].dates):
+                    self.flag(i, c, detail)
+        if key not in self.subject:
+            self.subject[key] = [sorted(self.ix.sharing(*key, "dated")), 0, []]
+        idx, seen, held = self.subject[key]
+        cut = bisect_left(idx, before)
+        self.subject[key][1:] = [
+            max(seen, cut),
+            [i for i in held + idx[seen:cut] if not self.flag(i, c, detail)],
+        ]
 
 
 def meets(query: str, sentence: str) -> bool:
