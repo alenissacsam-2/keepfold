@@ -99,6 +99,7 @@ _GAPS = re.compile(
 
 
 def _per(n: int) -> str:
+    """The regex for "each day", "per week" or "day by day", its groups numbered `n`."""
     return rf"(?:(?:each|every|per) (?P<u{n}>day|week)|(?P<v{n}>day|week) by (?:day|week))"
 
 
@@ -176,13 +177,7 @@ def route(text: str, got, today: date) -> dict | None:
     chat._when's (first day, last day, span) of `text`'s own date phrase. No date: all days, or
     the last 7 for a timeline. Ranges stop at today."""
     try:  # a year date() refuses ("in 0000", "of December 9999"): no route, not a crash
-        if not got and (y := _YEAR.search(text)):  # chat._when has no years: ours only
-            year = int(y[2]) if y[2] else today.year - (y[1].lower() == "last")
-            got = (date(year, 1, 1), date(year, 12, 31), y.span())
-        if not got and (m := _OF_MONTH.search(text)):  # "timeline of October": chat's "in"
-            from keepfold import chat
-
-            got = (*chat._month(m[1], m[2], today), m.span())
+        got = _date_span(text, got, today)
     except ValueError:
         return None
     rest = chat_study._norm(text[: got[2][0]] + " " + text[got[2][1] :] if got else text)
@@ -197,74 +192,115 @@ def route(text: str, got, today: date) -> dict | None:
         return None  # nothing is dated in the future
     base = {"lo": lo, "hi": hi, "focus": None, "unit": None}
     if m := _TIMELINE.fullmatch(rest):
-        if not got:
-            lo = (today - timedelta(days=6)).isoformat()
-        span = date.fromisoformat(hi) - date.fromisoformat(lo)
-        unit = (
-            m["u1"]
-            or m["v1"]
-            or m["u2"]
-            or m["v2"]
-            or ("day" if span < timedelta(days=14) else "week")
-        )
-        return {**base, "kind": "timeline", "term": "", "lo": lo, "unit": unit}
-    if (
+        return _timeline_route(base, m, got, today)
+    if older := _older_timeline(base, text, rest, got, today):
+        return older
+    return _route_by_words(base, rest)
+
+
+def _date_span(text: str, got, today: date):
+    """`got`, or when it is none the year (chat._when has no years: ours only) or the month
+    ("timeline of October": chat's "in") that `text` names, as (first day, last day, span)."""
+    if not got and (y := _YEAR.search(text)):
+        year = int(y[2]) if y[2] else today.year - (y[1].lower() == "last")
+        got = (date(year, 1, 1), date(year, 12, 31), y.span())
+    if not got and (m := _OF_MONTH.search(text)):
+        from keepfold import chat
+
+        got = (*chat._month(m[1], m[2], today), m.span())
+    return got
+
+
+def _timeline_route(base: dict, m: re.Match, got, today: date) -> dict:
+    """A timeline: the last 7 days when the question names no date; its unit as asked, else a
+    day under two weeks and a week over."""
+    lo = base["lo"] if got else (today - timedelta(days=6)).isoformat()
+    span = date.fromisoformat(base["hi"]) - date.fromisoformat(lo)
+    unit = (
+        m["u1"] or m["v1"] or m["u2"] or m["v2"] or ("day" if span < timedelta(days=14) else "week")
+    )
+    return {**base, "kind": "timeline", "term": "", "lo": lo, "unit": unit}
+
+
+def _older_timeline(base: dict, text: str, rest: str, got, today: date) -> dict | None:
+    """ "what did I do in March 2024?": older than the digest's year, so a timeline."""
+    if not (
         got
         and got[1] < today - chat_study._RECENT
         and chat_study._digest(text, got)
         and "happened" not in rest
     ):
-        # "what did I do in March 2024?": older than the digest's year, so a timeline
-        unit = "day" if got[1] - got[0] < timedelta(days=14) else "week"
-        return {**base, "kind": "timeline", "term": "", "unit": unit}
+        return None
+    unit = "day" if got[1] - got[0] < timedelta(days=14) else "week"
+    return {**base, "kind": "timeline", "term": "", "unit": unit}
+
+
+def _route_by_words(base: dict, rest: str) -> dict | None:
+    """The route the question's words ask for, the first pattern that fits; None for advice
+    ("should I...") and for a pattern with no subject."""
     if m := _ABOUT.fullmatch(rest):
-        term = _subject(m["x"])
-        return {**base, "kind": "about", "term": term} if words(term) else None
+        return _term_route(base, "about", m["x"])
     if _ADVICE.search(rest):
         return None
     if m := _FIRST.fullmatch(rest):
-        term = _subject(m["x"])
-        w = m["w"] or m["w2"] or "first"
-        kind = "first" if w == "first" or m["s"] else "last"
-        return {**base, "kind": kind, "term": term} if words(term) else None
+        return _first_route(base, m)
     if m := _COUNT.fullmatch(rest):
-        if m["noun"]:
-            if not _OWN.match(m["y"]):
-                return None
-            noun = m["noun"]
-            x = _HAVE.sub(" ", m["y"])
-            focus = (
-                None
-                if noun == "days"
-                else next((v for k, v in _FOCUS.items() if noun.startswith(k)), None)
-            )
-            unit = "days" if noun == "days" else None
-        else:
-            x, focus, unit = m["x"], None, None
-            if _BROWSING_VERB.match(x.strip()):
-                focus = "browsing"
-        term = _subject(x)
-        if not words(term) and focus is None:
-            return None  # "how many times did I?": nothing to count
-        return {**base, "kind": "count", "term": term, "focus": focus, "unit": unit}
+        return _count_route(base, m)
     if m := _GAPS.fullmatch(rest):
-        term = _subject(m["x"])
-        return {**base, "kind": "gaps", "term": term} if words(term) else None
-    if m := _COMPARE.fullmatch(rest):
-        # not _subject: its leading verbs ("go", "read") can be a side's whole name
-        sides = [
-            " ".join(_TAIL_FILL.sub("", " " + x).split())
-            for x in (m["a"] or m["c"], m["b"] or m["d"])
-        ]
-        sides = [re.sub(r"^(?:(?:the|a|an|my) )+", "", s) for s in sides]
-        # a side is a name, not a clause: "what did I decide about tabs vs spaces?" is no
-        # compare; an explicit "compare" allows longer names
-        most = SIDE_WORDS + 2 * bool(m["a"])
-        if (
-            all(words(s) and len(s.split()) <= most and not _ASKS.match(s) for s in sides)
-            and sides[0] != sides[1]
-        ):
-            return {**base, "kind": "compare", "term": " vs ".join(sides), "sides": sides}
+        return _term_route(base, "gaps", m["x"])
+    return _compare_route(base, rest)
+
+
+def _term_route(base: dict, kind: str, x: str) -> dict | None:
+    """A route on the subject in `x`; None when it holds no word to match."""
+    term = _subject(x)
+    return {**base, "kind": kind, "term": term} if words(term) else None
+
+
+def _first_route(base: dict, m: re.Match) -> dict | None:
+    """When did I first (or start, or last) ...: kind first or last."""
+    w = m["w"] or m["w2"] or "first"
+    return _term_route(base, "first" if w == "first" or m["s"] else "last", m["x"])
+
+
+def _count_route(base: dict, m: re.Match) -> dict | None:
+    """How many times / how many chats ...: a count, of one source when the noun names one."""
+    if m["noun"]:
+        if not _OWN.match(m["y"]):
+            return None
+        x, noun = _HAVE.sub(" ", m["y"]), m["noun"]
+        focus = (
+            None
+            if noun == "days"
+            else next((v for k, v in _FOCUS.items() if noun.startswith(k)), None)
+        )
+        unit = "days" if noun == "days" else None
+    else:
+        x, unit = m["x"], None
+        focus = "browsing" if _BROWSING_VERB.match(x.strip()) else None
+    term = _subject(x)
+    if not words(term) and focus is None:
+        return None  # "how many times did I?": nothing to count
+    return {**base, "kind": "count", "term": term, "focus": focus, "unit": unit}
+
+
+def _compare_route(base: dict, rest: str) -> dict | None:
+    """ "X vs Y": a compare of two sides that are names, not clauses; None for any other text."""
+    if not (m := _COMPARE.fullmatch(rest)):
+        return None
+    # not _subject: its leading verbs ("go", "read") can be a side's whole name
+    sides = [
+        " ".join(_TAIL_FILL.sub("", " " + x).split()) for x in (m["a"] or m["c"], m["b"] or m["d"])
+    ]
+    sides = [re.sub(r"^(?:(?:the|a|an|my) )+", "", s) for s in sides]
+    # a side is a name, not a clause: "what did I decide about tabs vs spaces?" is no
+    # compare; an explicit "compare" allows longer names
+    most = SIDE_WORDS + 2 * bool(m["a"])
+    if (
+        all(words(s) and len(s.split()) <= most and not _ASKS.match(s) for s in sides)
+        and sides[0] != sides[1]
+    ):
+        return {**base, "kind": "compare", "term": " vs ".join(sides), "sides": sides}
     return None
 
 
@@ -272,6 +308,7 @@ def route(text: str, got, today: date) -> dict | None:
 
 
 def _matcher(ws: list[str]):
+    """(match(text): whether the text holds every word of `ws`, the compiled patterns)."""
     # whole words, their plurals ("clas" from "class": classes) and a version (python3), so
     # "java" is not JavaScript; edges are word characters or marks, not \b: a vowel sign is not
     # \w, so \b would end हिंदी early and start a match mid-word (जेक्ट inside प्रोजेक्ट)
@@ -283,7 +320,7 @@ def _matcher(ws: list[str]):
 
 
 def _pages(
-    vault, lo: str, hi: str, sources: dict, match, rxs, want: set, titles: dict
+    vault, lo: str, hi: str, sources: dict, *, match, rxs, want: set, titles: dict
 ) -> tuple[int, list]:
     """(items read, matches) of notes, saved AI chats and journal lines dated in [lo, hi]
     under Chat's switches (`chat._pages_in`). An item: (day, ts, source, title, n, mentions,
@@ -294,14 +331,9 @@ def _pages(
     read, out = 0, []
     for d, kind, _id, title, body, is_chat, _, names in chat._pages_in(vault, lo, hi, sources):
         if kind == "journal":
-            if "journal" not in want:
-                continue
-            for ln in body.splitlines():
-                if chat._JOURNAL_LINE.match(ln):
-                    read += 1
-                    line = chat_study._title(ln[2:].strip())
-                    if match(line):
-                        out.append((d, 0.0, "journal", line, 1, 1, ""))
+            if "journal" in want:
+                lines_read, items = _journal_items(d, body, match)
+                read, out = read + lines_read, out + items
             continue
         titles.setdefault(title.casefold(), (_id, title, kind, d, names))
         src = "chats" if is_chat else "notes"
@@ -311,6 +343,20 @@ def _pages(
         hay = f"{title}\n{body}"
         if match(hay):
             out.append((d, 0.0, src, title, 1, sum(len(rx.findall(hay)) for rx in rxs), "", _id))
+    return read, out
+
+
+def _journal_items(day: str, body: str, match) -> tuple[int, list]:
+    """(lines read, matches) of one journal page: each dated bullet is an item of its own."""
+    from keepfold import chat
+
+    read, out = 0, []
+    for ln in body.splitlines():
+        if chat._JOURNAL_LINE.match(ln):
+            read += 1
+            line = chat_study._title(ln[2:].strip())
+            if match(line):
+                out.append((day, 0.0, "journal", line, 1, 1, ""))
     return read, out
 
 
@@ -331,7 +377,7 @@ def _sides(settings):
 
 
 def _visits(
-    vault, lo: str, hi: str, sources: dict, ws: list[str], match, last: bool = False
+    vault, lo: str, hi: str, sources: dict, ws: list[str], match, *, last: bool = False
 ) -> tuple[int, list]:
     """(visits read, matches) of the browsing store in [lo, hi]: a visible visit under Chat's
     `browsing` switch, a private or hidden one under `private`, a dropped one never; a Google
@@ -343,6 +389,32 @@ def _visits(
     if not (sources.get("browsing") or sources.get("private")) or not store.exists(vault):
         return 0, []
     side = _sides(load_settings())
+    rows = _visit_groups(vault, lo, hi, ws, match, last=last)
+    browsed = {r[0] for r in rows if not r[4]}
+    read, got = 0, {}
+    for d, site, host, cat, takeout, n_all, ts, title, n in rows:
+        h = side(host, cat)  # the privacy verdict per group, never per row
+        if (
+            h is None
+            or not sources.get("private" if h else "browsing")
+            or (takeout and d in browsed)
+        ):
+            continue
+        read += n_all
+        if n:
+            _keep_visit(got, (d, site), (ts, title, n), last)
+    return read, [
+        (d, float(ts), "browsing", chat_study._title(title) or site, n, n, site)
+        for (d, site), (ts, title, n) in got.items()
+    ]
+
+
+def _visit_groups(vault, lo: str, hi: str, ws: list[str], match, *, last: bool) -> list:
+    """One row per day, site, host, category and source of the visits in [lo, hi]: (day, site,
+    host, category, is a Google activity row, visits, the first (`last`: last) matching ts, its
+    title, distinct matching visits)."""
+    from keepfold.browse import store
+
     hit, args = "1", [lo, hi]
     if ws:  # LIKE first, cheap; then the whole words in Python
         hay = "(title || ' ' || host || ' ' || COALESCE(search, ''))"
@@ -358,37 +430,26 @@ def _visits(
             return last_hay[1]
 
         con.create_function("cx_match", 1, matches)
-        rows = con.execute(  # title: the row of the MIN/MAX (SQLite's bare column rule)
+        return con.execute(  # title: the row of the MIN/MAX (SQLite's bare column rule)
             f"SELECT day, site, host, category, source LIKE 'takeout%', COUNT(*), "
             f"{'MAX' if last else 'MIN'}(CASE WHEN {hit} THEN ts END), title, "
             f"COUNT(DISTINCT CASE WHEN {hit} THEN url || '@' || CAST(ts / 60 AS INTEGER) END) "
             "FROM visits WHERE day BETWEEN ? AND ? GROUP BY 1, 2, 3, 4, 5",
             args,
         ).fetchall()
-    browsed = {r[0] for r in rows if not r[4]}
-    read, got = 0, {}
-    for d, site, host, cat, takeout, n_all, ts, title, n in rows:
-        h = side(host, cat)  # the privacy verdict per group, never per row
-        if (
-            h is None
-            or not sources.get("private" if h else "browsing")
-            or (takeout and d in browsed)
-        ):
-            continue
-        read += n_all
-        if not n:
-            continue
-        e = got.get((d, site))
-        if e is None:
-            got[d, site] = [ts, title, n]
-        else:
-            if (ts > e[0]) if last else (ts < e[0]):
-                e[0], e[1] = ts, title
-            e[2] += n
-    return read, [
-        (d, float(ts), "browsing", chat_study._title(title) or site, n, n, site)
-        for (d, site), (ts, title, n) in got.items()
-    ]
+
+
+def _keep_visit(got: dict, where: tuple, found: tuple, last: bool) -> None:
+    """Merge a group's (ts, title, visits) into `got[where]`: the earliest ts and title, the
+    latest when `last`, and the visits added up."""
+    e = got.get(where)
+    if e is None:
+        got[where] = list(found)
+        return
+    ts, title, n = found
+    if (ts > e[0]) if last else (ts < e[0]):
+        e[0], e[1] = ts, title
+    e[2] += n
 
 
 def _study(vault, lo: str, hi: str, sources: dict, match) -> tuple[int, list]:
@@ -402,25 +463,37 @@ def _study(vault, lo: str, hi: str, sources: dict, match) -> tuple[int, list]:
     events = list(EventLog(vault).iter_events())
     voided = {e.get("ref") for e in events if e.get("kind") == "void"}
     for ev in events:
-        obj, d = str(ev.get("object") or ""), str(ev.get("day") or "")
-        if (
-            not obj.startswith("concept:")
-            or not lo <= d <= hi
-            or ev.get("id") in voided
-            or ev.get("kind") in BOOKKEEPING
-        ):
+        hit = _studied_concept(ev, voided, lo, hi)
+        if hit is None or hit[0] in hide:
             continue
-        c = obj[8:]
-        if c in hide:
-            continue
+        concept, day = hit
         read += 1
-        if c not in names:
-            e = catalog.entries.get(c)
-            title = chat_study._title(e.title if e else c) or c
-            names[c] = (title, match(" ".join([c, title, *(e.aliases if e else [])])))
-        if names[c][1]:
-            out.append((d, 0.0, "study", names[c][0], 1, 1, ""))
+        if concept not in names:
+            names[concept] = _concept_match(catalog, concept, match)
+        if names[concept][1]:
+            out.append((day, 0.0, "study", names[concept][0], 1, 1, ""))
     return read, out
+
+
+def _studied_concept(ev: dict, voided: set, lo: str, hi: str) -> tuple[str, str] | None:
+    """(concept id, day) of a studying event dated in [lo, hi], None for any other event: not
+    a concept's, out of range, voided, or the log's own bookkeeping."""
+    obj, d = str(ev.get("object") or ""), str(ev.get("day") or "")
+    if (
+        not obj.startswith("concept:")
+        or not lo <= d <= hi
+        or ev.get("id") in voided
+        or ev.get("kind") in BOOKKEEPING
+    ):
+        return None
+    return obj[8:], d
+
+
+def _concept_match(catalog, concept: str, match) -> tuple[str, bool]:
+    """(the concept's title, whether its id, title or an alias holds the words)."""
+    e = catalog.entries.get(concept)
+    title = chat_study._title(e.title if e else concept) or concept
+    return title, match(" ".join([concept, title, *(e.aliases if e else [])]))
 
 
 def _gather(vault, q: dict, sources: dict) -> tuple[int, list, list, dict]:
@@ -432,10 +505,10 @@ def _gather(vault, q: dict, sources: dict) -> tuple[int, list, list, dict]:
     lo, hi = q["lo"], q["hi"]
     read, found, titles = 0, [], {}
     if want & {"notes", "chats", "journal"}:
-        r, f = _pages(vault, lo, hi, sources, match, rxs, want, titles)
+        r, f = _pages(vault, lo, hi, sources, match=match, rxs=rxs, want=want, titles=titles)
         read, found = read + r, found + f
     if "browsing" in want:
-        r, f = _visits(vault, lo, hi, sources, ws, match, q["kind"] == "last")
+        r, f = _visits(vault, lo, hi, sources, ws, match, last=q["kind"] == "last")
         read, found = read + r, found + f
     if "study" in want and sources.get("notes"):  # studying is under the notes switch
         r, f = _study(vault, lo, hi, sources, match)
@@ -447,14 +520,29 @@ def _gather(vault, q: dict, sources: dict) -> tuple[int, list, list, dict]:
 
 
 def _row(it) -> dict:
+    """An item as a facts row: its day, source and framed title (the site when it has none)."""
     return {"day": it[0], "source": it[2], "title": chat_study._title(it[3]) or it[6]}
 
 
 def _counts(found: list) -> dict:
+    """{source: items found}, in SOURCES order, none for a source with no item."""
     by: Counter = Counter()
     for it in found:
         by[it[2]] += it[4]
     return {s: by[s] for s in SOURCES if by[s]}
+
+
+def _answer(q: dict, *, total: int, sources: dict, rows: list, read: int, off: list) -> dict:
+    """The fields every facts answer of route `q` starts with."""
+    return {
+        "kind": q["kind"],
+        "query": q["term"],
+        "period": None if q["lo"] == FIRST_DAY else [q["lo"], q["hi"]],
+        "total": total,
+        "sources": sources,
+        "rows": rows,
+        "coverage": {"read": read, "matched": total, "off": off},
+    }
 
 
 def facts(vault, q: dict, sources: dict) -> dict:
@@ -469,33 +557,12 @@ def facts(vault, q: dict, sources: dict) -> dict:
     if q["kind"] == "compare":
         return _compare(vault, q, sources)
     read, found, off, titles = _gather(vault, q, sources)
-    out = {
-        "kind": q["kind"],
-        "query": q["term"],
-        "period": None if q["lo"] == FIRST_DAY else [q["lo"], q["hi"]],
-        "total": sum(it[4] for it in found),
-        "sources": _counts(found),
-        "rows": [],
-        "coverage": {"read": read, "matched": sum(it[4] for it in found), "off": off},
-    }
+    out = _answer(
+        q, total=sum(it[4] for it in found), sources=_counts(found), rows=[], read=read, off=off
+    )
     found.sort(key=lambda it: (it[0], it[1], it[3]))
     if q["kind"] == "count":
-        days: dict = defaultdict(set)
-        for it in found:
-            days[it[2]].add(it[0])
-        out["rows"] = [
-            {
-                "source": s,
-                "count": n,
-                "days": len(days[s]),
-                "first": min(days[s]),
-                "last": max(days[s]),
-            }
-            for s, n in out["sources"].items()
-        ]
-        out["focus"], out["unit"] = q["focus"], q["unit"] or "times"
-        if q["unit"] == "days":
-            out["total"] = len({it[0] for it in found})
+        _count_facts(out, found, q)
     elif q["kind"] in ("first", "last"):
         ends = found[:SHOWN] if q["kind"] == "first" else found[::-1][:SHOWN]
         out["rows"] = [_row(it) for it in ends]
@@ -504,24 +571,44 @@ def facts(vault, q: dict, sources: dict) -> dict:
         out["unit"] = q["unit"]
         out["rows"], out["more"] = _buckets(found, q["unit"])
     else:  # about
-        out["rows"] = [{"source": s, "count": n} for s, n in out["sources"].items()]
-        out["first"] = _row(found[0]) if found else None
-        out["last"] = _row(found[-1]) if found else None
-        pages = sorted(
-            (it for it in found if it[2] in ("notes", "chats")),
-            key=lambda it: (-it[5], it[0], it[3]),
-        )
-        out["related"] = list(dict.fromkeys(it[3] for it in pages))[:5]
-        sites: Counter = Counter()
-        for it in found:
-            if it[2] == "browsing":
-                sites[it[6]] += it[4]
-        out["sites"] = [
-            {"site": s, "visits": n}
-            for s, n in sorted(sites.items(), key=lambda kv: (-kv[1], kv[0]))[:5]
-        ]
+        _about_facts(out, found)
         out["page"] = _page(vault, q["term"], sources, titles)
     return out
+
+
+def _count_facts(out: dict, found: list, q: dict) -> None:
+    """A count's rows (per source: count, days, first and last day), focus and unit; a count of
+    days is the number of distinct days."""
+    days: dict = defaultdict(set)
+    for it in found:
+        days[it[2]].add(it[0])
+    out["rows"] = [
+        {"source": s, "count": n, "days": len(days[s]), "first": min(days[s]), "last": max(days[s])}
+        for s, n in out["sources"].items()
+    ]
+    out["focus"], out["unit"] = q["focus"], q["unit"] or "times"
+    if q["unit"] == "days":
+        out["total"] = len({it[0] for it in found})
+
+
+def _about_facts(out: dict, found: list) -> None:
+    """An about's rows, its first and last item, the pages that mention it most and its sites."""
+    out["rows"] = [{"source": s, "count": n} for s, n in out["sources"].items()]
+    out["first"] = _row(found[0]) if found else None
+    out["last"] = _row(found[-1]) if found else None
+    pages = sorted(
+        (it for it in found if it[2] in ("notes", "chats")),
+        key=lambda it: (-it[5], it[0], it[3]),
+    )
+    out["related"] = list(dict.fromkeys(it[3] for it in pages))[:5]
+    sites: Counter = Counter()
+    for it in found:
+        if it[2] == "browsing":
+            sites[it[6]] += it[4]
+    out["sites"] = [
+        {"site": s, "visits": n}
+        for s, n in sorted(sites.items(), key=lambda kv: (-kv[1], kv[0]))[:5]
+    ]
 
 
 def _compare(vault, q: dict, sources: dict) -> dict:
@@ -548,16 +635,14 @@ def _compare(vault, q: dict, sources: dict) -> dict:
             }
         )
     by = {s: sum(r["sources"].get(s, 0) for r in rows) for s in SOURCES}
-    total = sum(r["total"] for r in rows)
-    return {
-        "kind": "compare",
-        "query": q["term"],
-        "period": None if q["lo"] == FIRST_DAY else [q["lo"], q["hi"]],
-        "total": total,
-        "sources": {s: n for s, n in by.items() if n},
-        "rows": rows,
-        "coverage": {"read": read, "matched": total, "off": off},
-    }
+    return _answer(
+        q,
+        total=sum(r["total"] for r in rows),
+        sources={s: n for s, n in by.items() if n},
+        rows=rows,
+        read=read,
+        off=off,
+    )
 
 
 UNOPENED = 5  # recall questions listed by a gaps answer
@@ -569,11 +654,6 @@ def _gaps(vault, q: dict, sources: dict) -> dict:
     day it last changed, source, hub}, the longest untouched first) and recall questions
     holding the term whose results were never opened (`unopened`). Hubs are notes: nothing
     without the notes switch. The shared index holds no private page, so none is listed."""
-    from datetime import UTC, datetime
-
-    from keepfold import chat, semantic, topics
-    from keepfold.events import local_day
-
     off = [k for k, on in sources.items() if not on]
     out = {
         "kind": "gaps",
@@ -590,7 +670,29 @@ def _gaps(vault, q: dict, sources: dict) -> dict:
     if not sources.get("notes"):
         return out
     match = _matcher(words(q["term"]))[0]
-    key = q["term"].casefold()
+    if (found := _hub_pages(vault, q["term"], match)) is None:
+        return out
+    hub, hub_title, pages, paths = found
+    rows = _hub_rows(pages, paths, sources)
+    counts = Counter(r["source"] for r in rows)
+    out.update(
+        total=len(rows),
+        sources={s: counts[s] for s in SOURCES if counts[s]},
+        rows=rows[:ROWS],
+        more=max(0, len(rows) - ROWS),
+        unopened=_unopened(vault, match),
+        page={"id": hub, "title": hub_title, "kind": "note"},
+        coverage={"read": len(pages), "matched": len(rows), "off": off},
+    )
+    return out
+
+
+def _hub_pages(vault, term: str, match) -> tuple[str, str, list, dict] | None:
+    """(hub id, its title, [(id, note)] of its sub-topics and pages, {id: path}) for the topic
+    hub that `term` names, None when there is none."""
+    from keepfold import chat, topics
+
+    key = term.casefold()
     with chat._INDEX_LOCK:
         idx = chat._index(vault)
         t = topics.tree(idx)
@@ -601,10 +703,22 @@ def _gaps(vault, q: dict, sources: dict) -> dict:
             default=None,
         )
         if hub is None:
-            return out
+            return None
         kids = [*t.kids.get(hub, []), *sorted(topics.members(idx, t).get(hub, ()))]
         paths = {i: p for p, i in idx._ids.items()}
         pages = [(i, idx._notes[i]) for i in kids if i in idx._notes and i in paths]
+    return hub, title[hub], pages, paths
+
+
+def _hub_rows(pages: list, paths: dict, sources: dict) -> list[dict]:
+    """A row per page under a hub (those of a source that is off, or whose file cannot be
+    read, left out): title, the day the file last changed, source, whether it is a hub; the
+    longest untouched first."""
+    from datetime import UTC, datetime
+
+    from keepfold import semantic, topics
+    from keepfold.events import local_day
+
     rows = []
     for i, n in pages:
         src = "chats" if semantic.is_chat(n) else "notes"
@@ -623,17 +737,7 @@ def _gaps(vault, q: dict, sources: dict) -> dict:
             }
         )
     rows.sort(key=lambda r: (r["day"], r["title"]))
-    counts = Counter(r["source"] for r in rows)
-    out.update(
-        total=len(rows),
-        sources={s: counts[s] for s in SOURCES if counts[s]},
-        rows=rows[:ROWS],
-        more=max(0, len(rows) - ROWS),
-        unopened=_unopened(vault, match),
-        page={"id": hub, "title": title[hub], "kind": "note"},
-        coverage={"read": len(pages), "matched": len(rows), "off": off},
-    )
-    return out
+    return rows
 
 
 def _unopened(vault, match) -> list[str]:
@@ -661,14 +765,6 @@ def _buckets(found: list, unit: str) -> tuple[list, int]:
     rows = []
     for start in sorted(groups, reverse=True):
         its = groups[start]
-        top: dict = {}
-        for s in SOURCES:
-            w: Counter = Counter()
-            for it in its:
-                if it[2] == s:
-                    w[it[6] or it[3]] += it[4]  # a site, or a title
-            if w:
-                top[s] = [t for t, _ in sorted(w.items(), key=lambda kv: (-kv[1], kv[0]))[:SHOWN]]
         end = start + timedelta(days=6) if unit == "week" else start
         rows.append(
             {
@@ -676,10 +772,23 @@ def _buckets(found: list, unit: str) -> tuple[list, int]:
                 "to": end.isoformat(),
                 "total": sum(it[4] for it in its),
                 "sources": _counts(its),
-                "top": top,
+                "top": _top_titles(its),
             }
         )
     return rows[:ROWS], max(0, len(rows) - ROWS)
+
+
+def _top_titles(its: list) -> dict[str, list[str]]:
+    """{source: its SHOWN most counted sites or titles} for each source that has an item."""
+    top: dict = {}
+    for s in SOURCES:
+        w: Counter = Counter()
+        for it in its:
+            if it[2] == s:
+                w[it[6] or it[3]] += it[4]  # a site, or a title
+        if w:
+            top[s] = [t for t, _ in sorted(w.items(), key=lambda kv: (-kv[1], kv[0]))[:SHOWN]]
+    return top
 
 
 def _page(vault, term: str, sources: dict, titles: dict) -> dict | None:
@@ -693,7 +802,7 @@ def _page(vault, term: str, sources: dict, titles: dict) -> dict | None:
         for e in catalog.entries.values():
             if e.id not in hide and key in {n.casefold() for n in (e.id, e.title, *e.aliases)}:
                 return {"id": e.id, "title": chat_study._title(e.title) or e.id, "kind": e.kind}
-    # R13d-2: else an alias names a page as its title does (titles first; the oldest page wins)
+    # else an alias names a page as its title does (titles first; the oldest page wins)
     named = titles.get(key) or next(
         (t for t in titles.values() if any(len(a) >= 2 and a.casefold() == key for a in t[4])), None
     )
@@ -707,10 +816,12 @@ def _page(vault, term: str, sources: dict, titles: dict) -> dict | None:
 
 
 def _day(d: str, today: date) -> str:
+    """A day as chat words it ("yesterday", "3 March")."""
     return chat_study._day(date.fromisoformat(d), today)
 
 
 def _when(f: dict, today: date) -> str:
+    """ " on <day>" or " from <day> to <day>" for the facts' period, "" for all days."""
     if not f["period"]:
         return ""
     lo, hi = (date.fromisoformat(d) for d in f["period"])
@@ -720,10 +831,12 @@ def _when(f: dict, today: date) -> str:
 
 
 def _split(by: dict) -> str:
+    """{source: count} as "3 notes, 2 visits"."""
     return ", ".join(chat_study._plural(n, NOUN[s]) for s, n in by.items())
 
 
 def empty(f: dict) -> bool:
+    """Whether the facts hold nothing at all: no item and no page."""
     return not f["total"] and not f.get("page")
 
 
@@ -742,20 +855,13 @@ def say(f: dict, today: date) -> str:
         return "; ".join(_say_side(r, when, today) for r in f["rows"]) + "."
     if empty(f):
         return f"I found nothing about {subject} in your archive{when}."
+    return _say_by_kind(f, subject, when, today)
+
+
+def _say_by_kind(f: dict, subject: str, when: str, today: date) -> str:
+    """The words for facts that hold something: a count, first, last, timeline or about."""
     if f["kind"] == "count":
-        if f["unit"] == "days":
-            return (
-                f"{subject} shows up on {chat_study._plural(f['total'], 'day')}{when} "
-                f"({_split(f['sources'])})."
-            )
-        if f["focus"]:
-            what = chat_study._plural(f["total"], NOUN[f["focus"]])
-            verb = "mentions" if f["total"] == 1 else "mention"
-            return f"{what}{when}" + (f" {verb} {subject}." if q else ".")
-        return (
-            f"{subject} shows up {chat_study._plural(f['total'], 'time')}{when}: "
-            f"{_split(f['sources'])}."
-        )
+        return _say_count(f, subject, when)
     if f["kind"] in ("first", "last"):
         it = f["item"]
         return (
@@ -763,15 +869,42 @@ def say(f: dict, today: date) -> str:
             f'"{it["title"]}" ({NOUN[it["source"]]}).'
         )
     if f["kind"] == "timeline":
-        days = len({r["from"] for r in f["rows"]}) + f["more"]
-        busiest = max(f["rows"], key=lambda r: (r["total"], r["from"]))
-        unit = f["unit"]
+        return _say_timeline(f, when, today)
+    return _say_about(f, subject, when, today)
+
+
+def _say_count(f: dict, subject: str, when: str) -> str:
+    """A count in words: of days, of one source, or of times across every source."""
+    if f["unit"] == "days":
         return (
-            f"{chat_study._plural(f['total'], 'item')}{when} across "
-            f"{chat_study._plural(days, unit)}: {_split(f['sources'])}. The busiest {unit} "
-            f"was {'the week of ' if unit == 'week' else ''}{_day(busiest['from'], today)} "
-            f"({chat_study._plural(busiest['total'], 'item')})."
+            f"{subject} shows up on {chat_study._plural(f['total'], 'day')}{when} "
+            f"({_split(f['sources'])})."
         )
+    if f["focus"]:
+        what = chat_study._plural(f["total"], NOUN[f["focus"]])
+        verb = "mentions" if f["total"] == 1 else "mention"
+        return f"{what}{when}" + (f" {verb} {subject}." if f["query"] else ".")
+    return (
+        f"{subject} shows up {chat_study._plural(f['total'], 'time')}{when}: "
+        f"{_split(f['sources'])}."
+    )
+
+
+def _say_timeline(f: dict, when: str, today: date) -> str:
+    """A timeline in words: the items, the days they span and the busiest one."""
+    days = len({r["from"] for r in f["rows"]}) + f["more"]
+    busiest = max(f["rows"], key=lambda r: (r["total"], r["from"]))
+    unit = f["unit"]
+    return (
+        f"{chat_study._plural(f['total'], 'item')}{when} across "
+        f"{chat_study._plural(days, unit)}: {_split(f['sources'])}. The busiest {unit} "
+        f"was {'the week of ' if unit == 'week' else ''}{_day(busiest['from'], today)} "
+        f"({chat_study._plural(busiest['total'], 'item')})."
+    )
+
+
+def _say_about(f: dict, subject: str, when: str, today: date) -> str:
+    """An about in words: its page, how often it shows up and the pages that mention it most."""
     parts = []
     if f["page"]:
         parts.append(f'Your page "{f["page"]["title"]}" is about it.')
@@ -787,6 +920,7 @@ def say(f: dict, today: date) -> str:
 
 
 def _say_side(r: dict, when: str, today: date) -> str:
+    """One side of a compare in words: how often it shows up and where most."""
     if not r["total"]:
         return f'"{r["term"]}" shows up nowhere{when}'
     p = r["page"]
@@ -798,6 +932,8 @@ def _say_side(r: dict, when: str, today: date) -> str:
 
 
 def _say_gaps(f: dict, today: date) -> str:
+    """A gaps answer in words: the hub, its longest untouched pages and the searches that
+    opened nothing."""
     if not f["page"]:
         return f'No topic page matches "{f["query"]}", so I cannot list what is under it.'
     head = f'Your topic "{f["page"]["title"]}"'
@@ -821,37 +957,57 @@ def _say_gaps(f: dict, today: date) -> str:
 def _lines(f: dict, today: date) -> list[str]:
     """Every fact as a line for the model: the plain-word summary, then the rows."""
     out = [say(f, today)]
-    if f["kind"] == "count":
-        out += [
-            f"- {NOUN[r['source']]}s: {r['count']} on {chat_study._plural(r['days'], 'day')}"
-            f", first {r['first']}, last {r['last']}"
-            for r in f["rows"]
-        ]
-    elif f["kind"] in ("first", "last"):
-        out += [f"- {r['day']}: {r['title']} ({NOUN[r['source']]})" for r in f["rows"]]
-    elif f["kind"] == "timeline":
-        for r in f["rows"][:14]:
-            tops = "; ".join(f"{s}: {', '.join(ts)}" for s, ts in r["top"].items())
-            out.append(
-                f"- {r['from']}"
-                + (f" to {r['to']}" if r["to"] != r["from"] else "")
-                + f": {r['total']} items ({_split(r['sources'])}). {tops}"
-            )
-    elif f["kind"] == "gaps":
-        out += [
-            f"- last changed {r['day']}: {r['title']}" + (" (sub-topic)" if r["hub"] else "")
-            for r in f["rows"]
-        ]
-    elif f["kind"] == "compare":
-        pass  # say holds both sides
-    elif f["kind"] in PAGE_KINDS:
-        out += chat_pages.lines(f)
-    else:
-        if f["sites"]:
-            out.append(
-                "Sites: " + ", ".join(f"{s['site']} ({s['visits']} visits)" for s in f["sites"])
-            )
+    if f["kind"] in PAGE_KINDS:
+        return out + chat_pages.lines(f)
+    return out + _ROW_LINES.get(f["kind"], _about_lines)(f)
+
+
+def _count_lines(f: dict) -> list[str]:
+    return [
+        f"- {NOUN[r['source']]}s: {r['count']} on {chat_study._plural(r['days'], 'day')}"
+        f", first {r['first']}, last {r['last']}"
+        for r in f["rows"]
+    ]
+
+
+def _edge_lines(f: dict) -> list[str]:
+    return [f"- {r['day']}: {r['title']} ({NOUN[r['source']]})" for r in f["rows"]]
+
+
+def _timeline_lines(f: dict) -> list[str]:
+    out = []
+    for r in f["rows"][:14]:
+        tops = "; ".join(f"{s}: {', '.join(ts)}" for s, ts in r["top"].items())
+        out.append(
+            f"- {r['from']}"
+            + (f" to {r['to']}" if r["to"] != r["from"] else "")
+            + f": {r['total']} items ({_split(r['sources'])}). {tops}"
+        )
     return out
+
+
+def _gaps_lines(f: dict) -> list[str]:
+    return [
+        f"- last changed {r['day']}: {r['title']}" + (" (sub-topic)" if r["hub"] else "")
+        for r in f["rows"]
+    ]
+
+
+def _about_lines(f: dict) -> list[str]:
+    if not f["sites"]:
+        return []
+    return ["Sites: " + ", ".join(f"{s['site']} ({s['visits']} visits)" for s in f["sites"])]
+
+
+# the rows' lines by kind; a compare has none (`say` holds both sides), an about lists its sites
+_ROW_LINES = {
+    "count": _count_lines,
+    "first": _edge_lines,
+    "last": _edge_lines,
+    "timeline": _timeline_lines,
+    "gaps": _gaps_lines,
+    "compare": lambda f: [],
+}
 
 
 def prompt(f: dict, found: list, question: str, today: date) -> str:
@@ -887,6 +1043,7 @@ STEP = {
 
 
 def step(q: dict, today: date) -> str:
+    """The progress line chat shows while route `q` is computed ("Counting "rust" from 3 March")."""
     from keepfold import chat
 
     s = (
