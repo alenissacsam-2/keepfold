@@ -300,47 +300,67 @@ async def _recognize(engine, images) -> str:
     return "\n".join(lines)
 
 
+def _unlocked(rd) -> bool:
+    """Whether the PDF can be read: it is not encrypted, or opens with an empty password (many
+    "encrypted" ones do)."""
+    if not rd.is_encrypted:
+        return True
+    try:
+        return bool(rd.decrypt(""))
+    except Exception:  # noqa: BLE001 - AES needs a crypto library pypdf may lack
+        return False
+
+
+def _extract_pages(rd, limit: int) -> tuple[list[str], int]:
+    """(each page's text up to about `limit` characters in all, how many pages OCR read text
+    from). Only a page with no text but with images is OCR'd, within OCR_PAGES and OCR_BUDGET."""
+    start = time.monotonic()
+    pages, n, tried, read = [], 0, 0, 0
+    for page in rd.pages:
+        text = page.extract_text() or ""
+        if not text.strip() and _has_images(page) and (engine := _ocr_engine()) is not None:
+            if tried >= OCR_PAGES or time.monotonic() - start > OCR_BUDGET:
+                break
+            tried += 1
+            text = _ocr(engine, page)
+            read += bool(text.strip())
+        pages.append(text)
+        n += 1 + len(text)
+        if n > limit:
+            break
+    return pages, read
+
+
+def _pdf_title_and_date(rd) -> tuple[str, str]:
+    """(the PDF's metadata title, its creation day), "" for each one it lacks."""
+    meta = rd.metadata
+    title = str(meta.title or "").strip() if meta else ""
+    try:
+        made = meta.creation_date.date().isoformat() if meta and meta.creation_date else ""
+    except Exception:  # noqa: BLE001 - a malformed date string
+        made = ""
+    return title, made
+
+
 def _pdf_pages(data: bytes, limit: int) -> tuple[str, str, list[str], int, int | None] | str:
     """(title, YYYY-MM-DD or "", each page's text up to about `limit` characters in all, the
     page count, ocr) or a skip reason. The app's Chat reads an attached PDF this way (askfile).
 
-    C2: a page with no text but with images (a scan) is read with Windows OCR (`_ocr`); a page
-    with some text is never OCR'd. `ocr` is how many pages OCR read text from, or None when no
-    page has text and this computer has no OCR (`_ocr_engine`): then nothing changes from
-    before C2. Limits: at most OCR_PAGES pages are OCR'd per file, and none is started past
-    OCR_BUDGET seconds; at either the reading stops there, so `pages` is shorter than the page
-    count (askfile says where it stopped)."""
+    A page with no text but with images (a scan) is read with this computer's offline OCR
+    (`_ocr`); a page with some text is never OCR'd. `ocr` is how many pages OCR read text
+    from, or None when no page has text and this computer has no OCR (`_ocr_engine`). Limits:
+    at most OCR_PAGES pages are OCR'd per file, and none is started past OCR_BUDGET seconds; at
+    either the reading stops there, so `pages` is shorter than the page count (askfile says
+    where it stopped)."""
     from pypdf import PdfReader
 
-    start = time.monotonic()
     try:
         rd = PdfReader(io.BytesIO(data))
-        if rd.is_encrypted:
-            try:  # many "encrypted" PDFs open with an empty password
-                if not rd.decrypt(""):
-                    return "encrypted"
-            except Exception:  # noqa: BLE001 - AES needs a crypto library pypdf may lack
-                return "encrypted"
-        pages, n, tried, read = [], 0, 0, 0
-        for page in rd.pages:
-            text = page.extract_text() or ""
-            if not text.strip() and _has_images(page) and (engine := _ocr_engine()) is not None:
-                if tried >= OCR_PAGES or time.monotonic() - start > OCR_BUDGET:
-                    break
-                tried += 1
-                text = _ocr(engine, page)
-                read += bool(text.strip())
-            pages.append(text)
-            n += 1 + len(pages[-1])
-            if n > limit:
-                break
+        if not _unlocked(rd):
+            return "encrypted"
+        pages, read = _extract_pages(rd, limit)
         total = len(rd.pages)
-        meta = rd.metadata
-        title = str(meta.title or "").strip() if meta else ""
-        try:
-            made = meta.creation_date.date().isoformat() if meta and meta.creation_date else ""
-        except Exception:  # noqa: BLE001 - a malformed date string
-            made = ""
+        title, made = _pdf_title_and_date(rd)
     except Exception:  # noqa: BLE001 - pypdf raises many types on a damaged file
         return "unreadable"
     # the engine is only asked for when no page has text, so a text PDF never loads it
@@ -526,51 +546,67 @@ def doc_source(name: str, size: int, mtime: float, read, parse) -> sources.Sourc
     return _docs(lambda: _doc_items(Path(name), [(name, size, mtime, read)], (), parse))
 
 
+def _skip_reason(name: str, skip: tuple[str, ...]) -> str | None:
+    """Why a file is no document (a hidden file, a skipped folder, a shortcut, another type)."""
+    low, folder = name.lower(), PurePosixPath(name).parent.as_posix()
+    if PurePosixPath(name).name.startswith(".") or skip_folder(folder, skip):
+        return "not a document"  # a hidden file, or a skipped folder inside a .zip
+    if low.endswith(POINTERS):
+        return "a shortcut, not the file"
+    if not low.endswith(DOC_SUFFIXES + importers.NOTE_SUFFIXES):
+        return "not a document"
+    return None
+
+
+def _parsed(low: str, size: int, read, parse) -> tuple | str:
+    """The parse result of a .pdf or .docx, or "over 200 MB" when it is past a cap."""
+    try:
+        data = read() if size <= importers.MAX_ENTRY else None
+    except VaultError:  # past the whole import's cap
+        data = None
+    if data is None:
+        return "over 200 MB"
+    return parse("pdf" if low.endswith(".pdf") else "docx", data)
+
+
+def _doc_item(path: Path, name: str, mtime: float, got: tuple) -> sources.Item | str:
+    """The page of one parsed document, or "scanned or no text"."""
+    if isinstance(got[2], list):  # a PDF: `_pdf_pages`' pages
+        title, made, pages, total, ocr = got
+        text, flat = _paged(pages, total)
+    else:
+        (title, made, flat), ocr = got, 0
+        text = _clip(flat, DOC_FULL_CHARS)
+    if not text.strip():
+        return "scanned or no text"
+    # last: the first body line is the page's summary; the engine is asked only after OCR ran
+    mark = "\n\n" + ocr_line((_ocr_engine() or ("windows",))[0]) if ocr else ""
+    # the key is the text the import kept before the full text was stored, so its page is found
+    # and refilled
+    return sources.Item(
+        title or PurePosixPath(name).stem,
+        made or _day(mtime),
+        text + mark,
+        _origin(path, name),
+        key=_clip(flat, DOC_CHARS) + mark,
+    )
+
+
+def _doc_entry(path: Path, file: tuple, skip: tuple[str, ...], parse) -> sources.Item | str:
+    """One `importers._files` entry as an Item, or the reason it is skipped."""
+    name, size, mtime, read = file
+    if reason := _skip_reason(name, skip):
+        return reason
+    low = name.lower()
+    if low.endswith(importers.NOTE_SUFFIXES):
+        return importers.note_item(name, size, mtime, read)
+    got = _parsed(low, size, read, parse)
+    return got if isinstance(got, str) else _doc_item(path, name, mtime, got)
+
+
 def _doc_items(path: Path, files: list, skip: tuple[str, ...], parse: _Parser):
-    for name, size, mtime, read in files:
-        low, folder = name.lower(), PurePosixPath(name).parent.as_posix()
-        if PurePosixPath(name).name.startswith(".") or skip_folder(folder, skip):
-            yield "not a document"  # a hidden file, or a skipped folder inside a .zip
-            continue
-        if low.endswith(POINTERS):
-            yield "a shortcut, not the file"
-            continue
-        if not low.endswith(DOC_SUFFIXES + importers.NOTE_SUFFIXES):
-            yield "not a document"
-            continue
-        if low.endswith(importers.NOTE_SUFFIXES):
-            yield importers.note_item(name, size, mtime, read)
-            continue
-        try:
-            data = read() if size <= importers.MAX_ENTRY else None
-        except VaultError:  # past the whole import's cap
-            data = None
-        if data is None:
-            yield "over 200 MB"
-            continue
-        got = parse("pdf" if low.endswith(".pdf") else "docx", data)
-        if isinstance(got, str):
-            yield got
-            continue
-        if isinstance(got[2], list):  # a PDF: `_pdf_pages`' pages
-            title, made, pages, total, ocr = got
-            text, flat = _paged(pages, total)
-        else:
-            (title, made, flat), ocr = got, 0
-            text = _clip(flat, DOC_FULL_CHARS)
-        if not text.strip():
-            yield "scanned or no text"
-            continue
-        # last: the first body line is the page's summary; the engine is asked only after OCR ran
-        mark = "\n\n" + ocr_line((_ocr_engine() or ("windows",))[0]) if ocr else ""
-        # the key is the text the import kept before R17, so its page is found and refilled
-        yield sources.Item(
-            title or PurePosixPath(name).stem,
-            made or _day(mtime),
-            text + mark,
-            _origin(path, name),
-            key=_clip(flat, DOC_CHARS) + mark,
-        )
+    for file in files:
+        yield _doc_entry(path, file, skip, parse)
 
 
 # ---- repos ----
@@ -698,18 +734,13 @@ def repo_item(repo: Path) -> sources.Item | str:
     return sources.Item(repo.name, last, text, str(repo), key=f"repo {repo.resolve()}")
 
 
-def decision_proposals(vault, events) -> list[dict]:
-    """RR-9: up to SHOWN_DECISIONS commit subjects from the repo pages' `## DECISIONS`, newest
-    first, as {key, page, project, date, hash, word, subject, private} for the app's Review.
-    The key hashes the repo page and the commit, so a re-import never offers one again; left
-    out are those the owner approved (a `decide` change) or dismissed (a `dismiss` change), both
-    on id `decisions` and holding the key. `private` follows the repo page (an unreadable page
-    counts as private), and Approve makes a private page's decision private too."""
+def _settled_decisions(events: list) -> set:
+    """Hashes of the commits the owner approved (a `decide` change) or dismissed (a `dismiss`
+    change), both on id `decisions`."""
     from keepfold import review
 
-    events = list(events)
     voided = review._voided(events)
-    done = {
+    return {
         c.get("hash")
         for e in events
         if e.get("kind") == "change"
@@ -718,31 +749,50 @@ def decision_proposals(vault, events) -> list[dict]:
         and c.get("tool") in ("dismiss", "decide")
         and c.get("id") == "decisions"
     }
+
+
+def _repo_decisions(vault, page: Path, done: set) -> list[dict]:
+    """The decision cards of one repo page that are not settled yet."""
+    from keepfold import review
+
+    try:
+        note = vault.read_path(page)
+    except VaultError:
+        return []
+    if not re.search(r"^Source: Git · ", note.body, re.MULTILINE):
+        return []
+    private, project = is_private(note), str(note.fields.get("title") or page.stem)
+    section = note.body.partition(f"\n## {DECISIONS}\n")[2].split("\n## ", 1)[0]
+    out = []
+    for m in map(_HIT.match, section.splitlines()):
+        key = review.text_hash(f"{page.stem} {m.group(2)}") if m else None
+        if m and key not in done:
+            out.append(
+                {
+                    "key": key,
+                    "page": page.stem,
+                    "project": project,
+                    "date": m.group(1),
+                    "hash": m.group(2),
+                    "word": m.group(3),
+                    "subject": m.group(4),
+                    "private": private,
+                }
+            )
+    return out
+
+
+def decision_proposals(vault, events) -> list[dict]:
+    """Up to SHOWN_DECISIONS commit subjects from the repo pages' decisions section, newest
+    first, as {key, page, project, date, hash, word, subject, private} for the app's Review.
+    The key hashes the repo page and the commit, so a re-import never offers one again; left
+    out are those the owner approved or dismissed (`_settled_decisions`). `private` follows
+    the repo page (an unreadable page counts as private), and Approve makes a private page's
+    decision private too."""
+    done = _settled_decisions(list(events))
     out = []
     for p in sorted((vault.root / "resources").glob("repo-*.md")):
-        try:
-            note = vault.read_path(p)
-        except VaultError:
-            continue
-        if not re.search(r"^Source: Git · ", note.body, re.MULTILINE):
-            continue
-        private, project = is_private(note), str(note.fields.get("title") or p.stem)
-        section = note.body.partition(f"\n## {DECISIONS}\n")[2].split("\n## ", 1)[0]
-        for m in map(_HIT.match, section.splitlines()):
-            key = review.text_hash(f"{p.stem} {m.group(2)}") if m else None
-            if m and key not in done:
-                out.append(
-                    {
-                        "key": key,
-                        "page": p.stem,
-                        "project": project,
-                        "date": m.group(1),
-                        "hash": m.group(2),
-                        "word": m.group(3),
-                        "subject": m.group(4),
-                        "private": private,
-                    }
-                )
+        out += _repo_decisions(vault, p, done)
     out.sort(key=lambda x: (x["date"], x["project"], x["hash"]), reverse=True)
     return out[:SHOWN_DECISIONS]
 
@@ -839,44 +889,62 @@ def _readwise(text: str):
         )
 
 
-def _book_items(app: str, origin: str, mtime: float, rows) -> list:
-    """Items per book (per book and month past MANY highlights), and skip reasons."""
-    books, out = defaultdict(list), []
+def _split_rows(rows) -> tuple[dict, list[str]]:
+    """({(title, author): [(day, quote, is a note)]}, the skip reasons) of a reader's rows."""
+    books, skipped = defaultdict(list), []
     for r in rows:
         if isinstance(r, str):
-            out.append(r)
+            skipped.append(r)
         else:
             books[r[0], r[1]].append(r[2:])
-    for (title, author), hs in books.items():
-        groups = defaultdict(list)
-        for h in hs:
-            groups[h[0][:7] if len(hs) > MANY else ""].append(h)
-        for i, (month, g) in enumerate(sorted(groups.items())):
-            days = sorted(d for d, *_ in g if d)
-            span = f", {days[0]} to {days[-1]}" if days else ""
-            name = f"{title} ({month or 'undated'})" if len(groups) > 1 else title
-            by = f" by {author}" if author else ""
-            head = (
-                f'My {app} highlights from "{title}"{by}'
-                + (f" in {month}" if month else "")
-                + f" ({len(g)} highlight{'s' * (len(g) != 1)}{span})."
+    return books, skipped
+
+
+def _book_text(app: str, title: str, author: str, *, month: str, group: list, days: list) -> str:
+    """A book page's text: a head line, then a bullet per highlight."""
+    span = f", {days[0]} to {days[-1]}" if days else ""
+    by = f" by {author}" if author else ""
+    head = (
+        f'My {app} highlights from "{title}"{by}'
+        + (f" in {month}" if month else "")
+        + f" ({len(group)} highlight{'s' * (len(group) != 1)}{span})."
+    )
+    body = "\n".join(
+        f"- {d + ': ' if d else ''}" + (f"My note: {q}" if note else f'"{q}"')
+        for d, q, note in group
+    )
+    return f"{head}\n\n{body}"
+
+
+def _book_page(app: str, book: tuple, highlights: list, origin: str, mtime: float) -> list:
+    """One book's Items: one, or one per month past MANY highlights."""
+    (title, author), hs = book, highlights
+    groups = defaultdict(list)
+    for h in hs:
+        groups[h[0][:7] if len(hs) > MANY else ""].append(h)
+    out = []
+    for i, (month, g) in enumerate(sorted(groups.items())):
+        days = sorted(d for d, *_ in g if d)
+        out.append(
+            sources.Item(
+                f"{title} ({month or 'undated'})" if len(groups) > 1 else title,
+                days[-1] if days else _day(mtime),
+                _book_text(app, title, author, month=month, group=g, days=days),
+                origin,
+                # the first part keeps the whole book's key: a book that
+                # grows past MANY rewrites its page, never leaves it stale
+                key=f"highlights {app} {title} {author} {month * bool(i)}",
+                who=author,
             )
-            body = "\n".join(
-                f"- {d + ': ' if d else ''}" + (f"My note: {q}" if note else f'"{q}"')
-                for d, q, note in g
-            )
-            out.append(
-                sources.Item(
-                    name,
-                    days[-1] if days else _day(mtime),
-                    f"{head}\n\n{body}",
-                    origin,
-                    # the first part keeps the whole book's key: a book that
-                    # grows past MANY rewrites its page, never leaves it stale
-                    key=f"highlights {app} {title} {author} {month * bool(i)}",
-                    who=author,
-                )
-            )
+        )
+    return out
+
+
+def _book_items(app: str, origin: str, mtime: float, rows) -> list:
+    """Items per book (per book and month past MANY highlights), and skip reasons."""
+    books, out = _split_rows(rows)
+    for book, hs in books.items():
+        out += _book_page(app, book, hs, origin, mtime)
     return out
 
 
@@ -896,6 +964,32 @@ def _pocket(text: str):
         )
 
 
+HIGHLIGHT_SKIPS = (
+    "bookmark or empty",
+    "no readable date",
+    "over 200 MB",
+    "a Pocket list (import it on its own)",
+)
+
+
+def _highlight_file_items(path: Path, file: tuple, kind: str, pocket: bool):
+    """The Items and skip reasons of one highlights file."""
+    name, _size, mtime, read = file
+    if kind == "pocket" and not pocket:
+        yield HIGHLIGHT_SKIPS[3]
+        return
+    try:  # My Clippings.txt is a .txt but not a note: an export's cap, not a note's
+        text = read(cap=importers.MAX_ENTRY).decode("utf-8-sig", "replace")
+    except VaultError:
+        yield "over 200 MB"
+        return
+    if kind == "pocket":
+        yield from _pocket(text)
+        return
+    app, rows = ("Kindle", _kindle(text)) if kind == "kindle" else ("Readwise", _readwise(text))
+    yield from _book_items(app, _origin(path, name), mtime, rows)
+
+
 def highlights_source(path: Path) -> sources.Source:
     """Kindle and Readwise: item pages per book; Pocket alone: month pages of saved articles.
     A Pocket list beside Kindle or Readwise files is skipped (import it on its own)."""
@@ -907,30 +1001,10 @@ def highlights_source(path: Path) -> sources.Source:
             f"Found no Kindle clippings, Readwise or Pocket export in {path.name}.",
         )
     pocket = all(k == "pocket" for _, k in found)
-    skips = (
-        "bookmark or empty",
-        "no readable date",
-        "over 200 MB",
-        "a Pocket list (import it on its own)",
-    )
 
     def items():
-        for (name, _size, mtime, read), kind in found:
-            if kind == "pocket" and not pocket:
-                yield skips[3]
-                continue
-            try:  # My Clippings.txt is a .txt but not a note: an export's cap, not a note's
-                text = read(cap=importers.MAX_ENTRY).decode("utf-8-sig", "replace")
-            except VaultError:
-                yield "over 200 MB"
-                continue
-            if kind == "pocket":
-                yield from _pocket(text)
-                continue
-            app, rows = (
-                ("Kindle", _kindle(text)) if kind == "kindle" else ("Readwise", _readwise(text))
-            )
-            yield from _book_items(app, _origin(path, name), mtime, rows)
+        for file, kind in found:
+            yield from _highlight_file_items(path, file, kind, pocket)
 
     if pocket:
         return sources.Source(
@@ -941,9 +1015,11 @@ def highlights_source(path: Path) -> sources.Source:
             page="month",
             prefix="pocket",
             noun="saved articles",
-            skips=skips,
+            skips=HIGHLIGHT_SKIPS,
         )
-    return sources.Source("highlights", "Highlights", "file", items, updates=True, skips=skips)
+    return sources.Source(
+        "highlights", "Highlights", "file", items, updates=True, skips=HIGHLIGHT_SKIPS
+    )
 
 
 def zotero_source(path: Path | None) -> sources.Source:
