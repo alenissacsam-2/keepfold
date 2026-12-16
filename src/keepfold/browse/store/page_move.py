@@ -22,6 +22,8 @@ from .site_pages import put_pages
 
 __all__ = [
     "MIGRATE_STEPS",
+    "_HOST_LINE",
+    "_PRIVATE_LINE",
     "_page_site",
     "_prune_dirs",
     "_site_page_files",
@@ -51,13 +53,17 @@ def _site_page_files(vault: Vault) -> list:
     return out
 
 
+_HOST_LINE = re.compile(r'^host: "?([^"\n]+)"?$', re.MULTILINE)  # a site page's frontmatter
+_PRIVATE_LINE = re.compile(r"^private: true$", re.MULTILINE)
+
+
 def _page_site(path) -> tuple[str, bool] | None:
     """(host, private) from a site page's frontmatter; None for an index page."""
     head = path.read_bytes()[:2000].decode("utf-8", "replace")
-    m = re.search(r'^host: "?([^"\n]+)"?$', head, re.MULTILINE)
+    m = _HOST_LINE.search(head)
     if not m:
         return None
-    return m.group(1), bool(re.search(r"^private: true$", head, re.MULTILINE))
+    return m.group(1), bool(_PRIVATE_LINE.search(head))
 
 
 MIGRATE_STEPS = (
@@ -66,6 +72,48 @@ MIGRATE_STEPS = (
     "removing the site pages",
     "making the profiles",
 )
+
+
+def _new_report(files: list, pages: list) -> dict:
+    """The counts `migrate` starts from: the pages and files on disk, nothing moved yet."""
+    return {
+        "pages": sum(1 for _, s in pages if s),
+        "files": len(files),
+        "missing": 0,
+        "zip": None,
+        "removed": 0,
+        "already": False,
+    }
+
+
+def _save_site_rows(
+    vault: Vault, settings: Settings, files: list, dry_run: bool, report: dict
+) -> set[tuple[str, bool]] | None:
+    """Make the site rows from the counts (`sites.pages` into the store; in memory for a dry
+    run) and return the (site, hidden) pairs the store holds. None when the run ends here: the
+    pages are moved already and nothing is left on disk, or it is a dry run."""
+    with closing(database.connect(vault, memory=dry_run)) as con:
+        if get_meta(con, "pages_migrated"):
+            report["already"] = True
+            if not files or dry_run:
+                return None
+        days, _ = sites.load_days(vault)
+        llm = sites.load_cache(vault)["llm"]
+        put_pages(con, sites.pages(vault, settings, days, llm), llm)
+        return {(s, bool(h)) for s, h in con.execute("SELECT site, hidden FROM site_pages")}
+
+
+def _remove_pages(vault: Vault, files: list, report: dict, step, today: str | None) -> None:
+    """Zip the site pages (checked), then remove them from the vault, saying the progress."""
+    report["zip"] = _zip(vault, files, today or date.today().isoformat())
+    last = time.monotonic()
+    for n, p in enumerate(files):
+        report["removed"] += vault.remove(p)
+        if time.monotonic() - last >= 0.5 or n + 1 == len(files):
+            step(3, n + 1, len(files))
+            last = time.monotonic()
+    for d in (sites.SITES_DIR, sites.HIDDEN_SITES_DIR):
+        _prune_dirs(vault.root / d)
 
 
 @sites.held
@@ -86,44 +134,23 @@ def migrate(
     step(1, 0, 1)
     files = _site_page_files(vault)
     pages = [(p, _page_site(p)) for p in files]
-    report = {
-        "pages": sum(1 for _, s in pages if s),
-        "files": len(files),
-        "missing": 0,
-        "zip": None,
-        "removed": 0,
-        "already": False,
-    }
-    from keepfold.browse import legacy  # the counts from before the store first (F3)
+    report = _new_report(files, pages)
+    from keepfold.browse import legacy  # the counts from before the store come first
 
     moved = {} if dry_run else legacy.migrate(vault)
     if moved.get(sites.DAYS, "migrated") != "migrated":  # torn or not read in: pages stay
         report["error"] = "site counts unreadable"
         return report
-    with closing(database.connect(vault, memory=dry_run)) as con:
-        if get_meta(con, "pages_migrated"):
-            report["already"] = True
-            if not files or dry_run:
-                return report
-        days, _ = sites.load_days(vault)
-        llm = sites.load_cache(vault)["llm"]
-        put_pages(con, sites.pages(vault, settings, days, llm), llm)
-        held = {(s, bool(h)) for s, h in con.execute("SELECT site, hidden FROM site_pages")}
+    held = _save_site_rows(vault, settings, files, dry_run, report)
+    if held is None:
+        return report
     report["sites"] = len(held)
     report["missing"] = sum(1 for _, s in pages if s and s not in held)
     if dry_run or report["missing"]:
         return report
     step(2, 0, 1)
     if files:
-        report["zip"] = _zip(vault, files, today or date.today().isoformat())
-        last = time.monotonic()
-        for n, p in enumerate(files):
-            report["removed"] += vault.remove(p)
-            if time.monotonic() - last >= 0.5 or n + 1 == len(files):
-                step(3, n + 1, len(files))
-                last = time.monotonic()
-        for d in (sites.SITES_DIR, sites.HIDDEN_SITES_DIR):
-            _prune_dirs(vault.root / d)
+        _remove_pages(vault, files, report, step, today)
     with closing(database.connect(vault)) as con, con:
         set_meta(con, "pages_migrated", today or date.today().isoformat())
     # the site rows, the profile and CSVs as the store keeps them; the pages' vectors go
