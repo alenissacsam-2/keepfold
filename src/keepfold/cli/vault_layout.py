@@ -1,4 +1,9 @@
-"""TODO docstring for vault_layout."""
+"""The files a new vault starts with: its folders, the .gitignore, the Obsidian colour groups
+and bases, and the about-me page templates.
+
+`keepfold.cli.scaffold` writes them; other code reads the constants through `keepfold.cli`
+(`ME_PAGES`, `GITIGNORE`, `COLOR_GROUPS`). Data only, no logic.
+"""
 
 from __future__ import annotations
 
@@ -35,16 +40,16 @@ PRE_PUSH = "#!/bin/sh\necho 'keepfold: this vault is local only; push refused.' 
 WORKSPACE_IGNORE = ".obsidian/workspace*.json"
 
 
-PRIVATE_BROWSE_IGNORE = PRIVATE_BROWSE_DIR + "/"  # v7 C3: private browsing never enters git
+PRIVATE_BROWSE_IGNORE = PRIVATE_BROWSE_DIR + "/"  # private browsing never enters git
 
 
-CHAT_ARCHIVE_IGNORE = CHAT_ARCHIVE + "/"  # v9 C5: imported AI chats never enter git
+CHAT_ARCHIVE_IGNORE = CHAT_ARCHIVE + "/"  # imported AI chats never enter git
 
 
-TMP_IGNORE = ".*.tmp"  # D1 §2.2: a crash's leftover vault._atomic_write temp file never enters git
+TMP_IGNORE = ".*.tmp"  # a crash's leftover vault._atomic_write temp file never enters git
 
 
-FORMAT_KEEP = "!.keepfold/format.json"  # D7 §1.3: the format stamp is in the vault's history
+FORMAT_KEEP = "!.keepfold/format.json"  # the format stamp is in the vault's history
 
 
 GITIGNORE = (

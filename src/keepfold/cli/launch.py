@@ -1,4 +1,7 @@
-"""TODO docstring for launch."""
+"""`keepfold app`: open the Keepfold app in the browser, or in its window when it has one.
+
+The server listens on 127.0.0.1 only and stops after 30 minutes idle.
+"""
 
 from __future__ import annotations
 
@@ -11,8 +14,6 @@ from keepfold import (
     taint,
 )
 from keepfold.cli.common import VaultOpt
-
-# ---- the Keepfold app ----------------------------------------------
 
 
 def app_cmd(

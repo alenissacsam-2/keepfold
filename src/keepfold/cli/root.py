@@ -1,4 +1,8 @@
-"""TODO docstring for root."""
+"""The root Typer app: its name, help text and the `--version` flag.
+
+Every command module attaches its commands to `app`, directly or through a sub-app that
+`keepfold.cli` adds in order. This module imports no command module.
+"""
 
 from __future__ import annotations
 

@@ -121,7 +121,7 @@ def test_ask_private_needs_the_unlock(vault_app, prompts, monkeypatch):
             seen.append(private) or {"answer": "Yes.", "model": "m", "sources": []}
         ),
     )
-    monkeypatch.setattr(search, "_tty", lambda: True)
+    monkeypatch.setattr(search, "is_terminal", lambda: True)
     args = ["ask", "x", "--private", "--vault", str(vault_app.root)]
     prompts.answer = (False, "Cancelled; private items stay hidden.")
     r = CliRunner().invoke(cli_mod.app, args)

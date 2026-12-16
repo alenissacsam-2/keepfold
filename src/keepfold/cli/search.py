@@ -1,4 +1,9 @@
-"""TODO docstring for search."""
+"""`keepfold recall` and `keepfold ask`.
+
+`recall` is the same search the AI apps get, printed; it never logs. `ask` answers from your
+notes with the local model only. Private notes and browsing come only with `--private`, in a
+real terminal, after the owner's check.
+"""
 
 from __future__ import annotations
 
@@ -11,7 +16,7 @@ from keepfold import (
     render,
 )
 from keepfold.catalog import Catalog
-from keepfold.cli.common import VaultOpt, _errors, _tty, _vault
+from keepfold.cli.common import VaultOpt, cli_command, is_terminal, open_vault
 from keepfold.cli.root import app
 from keepfold.events import (
     EventLog,
@@ -77,7 +82,7 @@ def _print_shown(shown: list[dict], rank: dict, parts: list[dict] | None) -> Non
 
 
 @app.command("recall")
-@_errors
+@cli_command
 def recall_cmd(
     query: str,
     *,
@@ -106,7 +111,7 @@ def recall_cmd(
     from keepfold import query as query_mod
     from keepfold.index import Index
 
-    v = _vault(vault)
+    v = open_vault(vault)
     idx = Index(v, Catalog.load(v))
     ex = {} if explain or show_misses else None
     q = query_mod.parse(query, date.fromisoformat(local_day(datetime.now(UTC))))
@@ -131,7 +136,7 @@ def recall_cmd(
 
 
 @app.command("ask")
-@_errors
+@cli_command
 def ask_cmd(
     question: str,
     vault: VaultOpt = None,
@@ -150,7 +155,7 @@ def ask_cmd(
     from keepfold import access, ask
 
     if private and not access.may_see(
-        "terminal", access.Audience.LOCAL, "note", private_flag=True, tty=_tty()
+        "terminal", access.Audience.LOCAL, "note", private_flag=True, tty=is_terminal()
     ):
         typer.echo(
             "Refused: private answers print only in a real terminal, never in one an AI "
@@ -159,7 +164,7 @@ def ask_cmd(
             err=True,
         )
         raise typer.Exit(1)
-    if private:  # D-16: reading private notes needs the Hello pass (this process: one prompt)
+    if private:  # reading private notes needs the Hello pass (this process: one prompt)
         from keepfold.app import hello
 
         ok, why = hello.verify()
@@ -167,7 +172,7 @@ def ask_cmd(
             typer.echo(f"Refused: {why}", err=True)
             raise typer.Exit(1)
     try:
-        out = ask.ask(_vault(vault), question, private=private)
+        out = ask.ask(open_vault(vault), question, private=private)
     except ValueError as e:  # localllm refuses a cloud model or a non-loopback url in config
         typer.echo(
             f"{e}. Fix localllm in ~/.keepfold/config.yaml: it must name a model on this computer.",

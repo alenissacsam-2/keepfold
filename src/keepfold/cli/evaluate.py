@@ -1,4 +1,9 @@
-"""TODO docstring for evaluate."""
+"""The measuring commands: the `eval` group (recall, learning, harvest-facts, agent, loop, all)
+and `chat eval`.
+
+They run on made-up or logged data and never write to the vault. `keepfold eval` alone runs
+`all`.
+"""
 
 from __future__ import annotations
 
@@ -15,7 +20,7 @@ from keepfold import (
     render,
 )
 from keepfold.catalog import Catalog
-from keepfold.cli.common import VaultOpt, _errors, _vault
+from keepfold.cli.common import VaultOpt, cli_command, open_vault
 from keepfold.events import (
     EventLog,
     local_day,
@@ -129,7 +134,7 @@ def eval_main(ctx: typer.Context, k: int = 8, vault: VaultOpt = None) -> None:
 
 
 @eval_app.command("recall")
-@_errors
+@cli_command
 def eval_recall(
     k: Annotated[int, typer.Option(help="Score the top k hits.")] = 8, vault: VaultOpt = None
 ) -> None:
@@ -139,7 +144,7 @@ def eval_recall(
     from keepfold import recall_log, semantic, xray
     from keepfold.index import Index
 
-    v = _vault(vault)
+    v = open_vault(vault)
     pairs = recall_log.eval_set(recall_log.rows(v))
     embed = semantic.embedder_at(v.root)
     typer.echo(
@@ -164,7 +169,7 @@ def eval_recall(
 
 
 @eval_app.command("learning")
-@_errors
+@cli_command
 def eval_learning(
     since: Annotated[
         str | None, typer.Option(help="Only items graded on or after this local day (YYYY-MM-DD).")
@@ -179,13 +184,13 @@ def eval_learning(
 
     if since is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", since):
         raise VaultError("invalid_argument", "--since must be a day like 2026-11-01.")
-    v = _vault(vault)
+    v = open_vault(vault)
     r = learning_eval.report(EventLog(v).iter_events(), levels.problem_concepts(v), since)
     typer.echo(json.dumps(r, indent=1) if json_out else learning_eval.text(r))
 
 
 @eval_app.command("harvest-facts")
-@_errors
+@cli_command
 def eval_harvest_facts(
     file: Annotated[
         Path | None,
@@ -226,7 +231,7 @@ def eval_harvest_facts(
 
 
 @eval_app.command("agent")
-@_errors
+@cli_command
 def eval_agent(
     model: Annotated[
         bool,
@@ -250,7 +255,7 @@ def eval_agent(
 
 
 @eval_app.command("loop")
-@_errors
+@cli_command
 def eval_loop(
     json_out: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
 ) -> None:
@@ -270,7 +275,7 @@ def eval_loop(
 
 
 @eval_app.command("all")
-@_errors
+@cli_command
 def eval_all(
     k: Annotated[int, typer.Option(help="Score the top k recall hits.")] = 8, vault: VaultOpt = None
 ) -> None:
@@ -280,7 +285,7 @@ def eval_all(
     from keepfold import eval_history, learning_eval, recall_log, semantic
     from keepfold.index import Index
 
-    v = _vault(vault)
+    v = open_vault(vault)
     idx = Index(v, Catalog.load(v))
     pairs = recall_log.eval_set(recall_log.rows(v))
     embed = semantic.embedder_at(v.root)

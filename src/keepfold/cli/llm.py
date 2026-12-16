@@ -1,4 +1,8 @@
-"""TODO docstring for llm."""
+"""The `llm` group for the optional local model (Ollama, LM Studio or llama.cpp).
+
+Loopback only: a non-loopback address or a cloud model in the config is refused. `status` is
+read-only; only `start` starts a runner. Nothing here downloads a model.
+"""
 
 from __future__ import annotations
 
@@ -10,7 +14,7 @@ import typer
 from keepfold import (
     taint,
 )
-from keepfold.cli.common import _errors
+from keepfold.cli.common import cli_command
 from keepfold.vault import (
     VaultError,
 )
@@ -88,7 +92,7 @@ def llm_status() -> None:
 
 
 @llm_app.command("start")
-@_errors
+@cli_command
 def llm_start(
     runner: Annotated[
         str | None,
@@ -106,7 +110,7 @@ def llm_start(
         cfg = taint.config().get("localllm")
         runner = cfg.get("runner") if isinstance(cfg, dict) else None
         runner = runner if runner in wizard.RUNNERS else "ollama"
-    client.yield_now()  # R64 D8: a GPU embedding run goes on the CPU before a model loads
+    client.yield_now()  # a GPU embedding run goes on the CPU before a model loads
     try:
         out = wizard.start(runner)
     except ValueError as e:

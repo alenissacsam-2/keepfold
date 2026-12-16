@@ -261,7 +261,7 @@ def test_include_private_keeps_the_existing_guard(root, tmp_path, monkeypatch):
     run = CliRunner()
     r = run.invoke(app, [*args, str(tmp_path / "a")])  # CliRunner is no terminal
     assert r.exit_code == 1 and "real terminal" in r.output and not (tmp_path / "a").exists()
-    monkeypatch.setattr(exchange, "_tty", lambda: True)
+    monkeypatch.setattr(exchange, "is_terminal", lambda: True)
     monkeypatch.setattr(hello, "verify", lambda *a, **k: (False, "Cancelled."))
     r = run.invoke(app, [*args, str(tmp_path / "b")])
     assert r.exit_code == 1 and "Cancelled." in r.output and not (tmp_path / "b").exists()

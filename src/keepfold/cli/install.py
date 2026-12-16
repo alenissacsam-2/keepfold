@@ -1,4 +1,9 @@
-"""TODO docstring for install."""
+"""Taking Keepfold out and the commands the installers call: `uninstall`, `capture`, `selftest`
+and the hidden `_parse-child`.
+
+`uninstall_steps` is shared with the app's Uninstall button. The vault is never deleted, and
+`~/.keepfold` only with `--remove-app-data` after a confirm.
+"""
 
 from __future__ import annotations
 
@@ -233,7 +238,7 @@ def selftest() -> None:
         raise typer.Exit(1) from None
 
 
-@app.command("_parse-child", hidden=True)  # the frozen apps' PDF/.docx parse child (RR-37)
+@app.command("_parse-child", hidden=True)  # the frozen apps' PDF/.docx parse child
 def parse_child() -> None:
     """Parse documents from stdin in a child process; see more_sources._child_argv."""
     from keepfold import more_sources

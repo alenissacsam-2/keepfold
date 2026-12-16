@@ -1,4 +1,8 @@
-"""TODO docstring for log."""
+"""The `log` group: record evidence about what you learned.
+
+Every record is an event with `source` external, appended through `keepfold.events`. The
+event id, time, day and source are stamped by the server, never taken from the command line.
+"""
 
 from __future__ import annotations
 
@@ -8,7 +12,7 @@ from typing import Annotated
 import typer
 
 from keepfold.catalog import Catalog, resolve_or_inbox
-from keepfold.cli.common import VaultOpt, _errors, _vault
+from keepfold.cli.common import VaultOpt, cli_command, open_vault
 from keepfold.events import (
     EventLog,
     local_day,
@@ -25,16 +29,13 @@ log_app = typer.Typer(no_args_is_help=True, help="Record evidence (source extern
 VERDICTS = {"pass": "correct", "partial": "partial", "fail": "wrong"}
 
 
-# ---- log ------------------------------------------------------------------------
-
-
 def _problem(v: Vault, id: str) -> str:
     v.read("problem", id)  # raises unknown_id with a hint
     return id
 
 
 @log_app.command("result")
-@_errors
+@cli_command
 def log_result(
     concept: str,
     outcome: Annotated[str, typer.Argument(help="pass|partial|fail")],
@@ -51,7 +52,7 @@ def log_result(
     """Log a graded result on a concept."""
     if outcome not in VERDICTS:
         raise VaultError("invalid_argument", "The outcome must be pass, partial or fail.")
-    v = _vault(vault)
+    v = open_vault(vault)
     obj = resolve_or_inbox(v, Catalog.load(v), concept, "keepfold log result")
     fields = {"object": obj, "verdict": VERDICTS[outcome], "hints": hints}
     if confidence is not None:
@@ -65,14 +66,14 @@ def log_result(
 
 
 @log_app.command("solved")
-@_errors
+@cli_command
 def log_solved(
     problem: str,
     hints: Annotated[int, typer.Option(help="Hints you needed.")] = 0,
     vault: VaultOpt = None,
 ) -> None:
     """Log a solved problem (a correct verdict on its primary concept)."""
-    v = _vault(vault)
+    v = open_vault(vault)
     _problem(v, problem)
     EventLog(v).append(
         session="cli",
@@ -94,7 +95,7 @@ def log_solved(
 
 
 @log_app.command("assessment")
-@_errors
+@cli_command
 def log_assessment_cmd(
     id: str,
     *,
@@ -109,7 +110,7 @@ def log_assessment_cmd(
     vault: VaultOpt = None,
 ) -> None:
     """Log an assessment result; creates the assessment note if it is missing."""
-    v = _vault(vault)
+    v = open_vault(vault)
     felt_weak = [w.strip() for w in (weak or "").split(",") if w.strip()]
     log_assessment(
         EventLog(v),
@@ -127,10 +128,10 @@ def log_assessment_cmd(
 
 
 @log_app.command("taught")
-@_errors
+@cli_command
 def log_taught(concept: str, vault: VaultOpt = None) -> None:
     """Mark a concept as taught, not yet checked."""
-    v = _vault(vault)
+    v = open_vault(vault)
     obj = resolve_or_inbox(v, Catalog.load(v), concept, "keepfold log taught")
     EventLog(v).append(session="cli", kind="taught", source="external", fields={"object": obj})
     typer.echo(

@@ -1,4 +1,9 @@
-"""TODO docstring for browse."""
+"""The `keepfold browse` group: scan, import, deepen, status, forget, serve and selftest.
+
+Browsing history is read from the browsers on this machine and turned into day pages; nothing
+leaves the machine. Private pages stay out of the index and out of git. The build itself is
+`keepfold.browse`; this module is its command line.
+"""
 
 from __future__ import annotations
 
@@ -13,12 +18,10 @@ import typer
 from keepfold import (
     taint,
 )
-from keepfold.cli.common import VaultOpt, _errors, _vault
+from keepfold.cli.common import VaultOpt, cli_command, open_vault
 from keepfold.vault import (
     VaultError,
 )
-
-# ---- browse brain: browsing, processed on this machine only ----
 
 browse_app = typer.Typer(
     no_args_is_help=True,
@@ -34,7 +37,7 @@ ProfileOpt = Annotated[
 ]
 
 
-def _browse_sources(browser: str | None, profile: str | None) -> list:
+def browse_sources(browser: str | None, profile: str | None) -> list:
     from keepfold.browse import sources
 
     if browser is not None and browser.lower() not in sources.BROWSERS:
@@ -90,14 +93,14 @@ def browse_selftest() -> None:
 
 
 @browse_app.command("scan")
-@_errors
+@cli_command
 def browse_scan(browser: BrowserOpt = None, profile: ProfileOpt = None) -> None:
     """Dry run: per browser and profile, the visit and search counts, the date range, and how
     many visits the privacy filter would drop, keep private or keep. Counts only; never a
     title or URL; writes nothing."""
     from keepfold.browse import load_settings, sources
 
-    srcs = _browse_sources(browser, profile)
+    srcs = browse_sources(browser, profile)
     s = load_settings()
     typer.echo(
         f"settings: not saved {', '.join(s.skip_categories) or 'none'}; hidden from "
@@ -274,7 +277,7 @@ BrowseImportTakeout = Annotated[
 
 
 @browse_app.command("import")
-@_errors
+@cli_command
 def browse_import(
     *,
     since: BrowseImportSince = None,
@@ -295,9 +298,9 @@ def browse_import(
     if since is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", since):
         raise VaultError("invalid_argument", "--since must be a day like 2026-11-01.")
     t0 = time.perf_counter()
-    v = _vault(vault)
+    v = open_vault(vault)
     google = _read_takeout(takeout) if takeout is not None else None
-    srcs = _browse_sources(browser, profile)
+    srcs = browse_sources(browser, profile)
     if not srcs:
         typer.echo(NO_BROWSERS + "; only visits the old capture extension saved, if any, are read")
     embed = semantic.embedder_at(v.root)
@@ -313,7 +316,7 @@ def browse_import(
 
 
 @browse_app.command("deepen")
-@_errors
+@cli_command
 def browse_deepen(
     budget_s: Annotated[
         float | None,
@@ -331,7 +334,7 @@ def browse_deepen(
     stopped. Needs `localllm: {enabled: true}`. Prints counts only."""
     from keepfold import browse_serve
 
-    v = _vault(vault)
+    v = open_vault(vault)
     try:
         r = browse_serve.run_deepen(v, say=typer.echo, budget_s=budget_s)
     except KeyboardInterrupt:
@@ -345,18 +348,18 @@ def browse_deepen(
 
 
 @browse_app.command("status")
-@_errors
+@cli_command
 def browse_status(vault: VaultOpt = None) -> None:
     """The mode, the last import, the last read and cursor per browser and profile, and the
     local LLM it used."""
     from keepfold.browse import build, load_settings
 
-    for line in build.status(_vault(vault), visible=load_settings().visible_to_claude):
+    for line in build.status(open_vault(vault), visible=load_settings().visible_to_claude):
         typer.echo(line)
 
 
 @browse_app.command("forget")
-@_errors
+@cli_command
 def browse_forget(
     site: Annotated[
         str | None,
@@ -391,7 +394,7 @@ def browse_forget(
         rule, what = forget.Rule(hosts=(host,)), host
     from keepfold import forget as forget_
 
-    v = _vault(vault)
+    v = open_vault(vault)
     r = forget_.browse(v, rule, what)
     c = Counter(r["removed"])
     typer.echo(
@@ -406,7 +409,7 @@ def browse_forget(
 
 
 @browse_app.command("serve")
-@_errors
+@cli_command
 def browse_serve_cmd(
     port: Annotated[
         int | None,
@@ -418,7 +421,7 @@ def browse_serve_cmd(
     at login runs it), until Ctrl+C. Opens no network port."""
     from keepfold import browse_serve
 
-    v = _vault(vault)
+    v = open_vault(vault)
     typer.echo(
         "Keepfold browse receiver: imports new browser history in the background; Ctrl+C stops it."
     )

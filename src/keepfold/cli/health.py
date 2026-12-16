@@ -1,4 +1,9 @@
-"""TODO docstring for health."""
+"""`keepfold doctor` and `keepfold migrate`.
+
+The doctor lists every check as PASS, WARN or FAIL with a fix, and exits 1 on any FAIL.
+`doctor_results` is also what the app's Status page reads. `migrate` moves what the earlier
+Cortex name left behind and brings each vault to this version's format, after a backup.
+"""
 
 from __future__ import annotations
 
@@ -13,7 +18,7 @@ from keepfold import (
     taint,
     vault_format,
 )
-from keepfold.cli.common import VaultOpt, _vault
+from keepfold.cli.common import VaultOpt, open_vault
 from keepfold.cli.root import app
 from keepfold.vault import (
     Vault,
@@ -68,12 +73,12 @@ def _add_vault_checks(results: list[tuple], root: Path, deep: bool) -> None:
     ]
 
 
-def _doctor_results(vault: Path | None, deep: bool = False) -> list[tuple]:
+def doctor_results(vault: Path | None, deep: bool = False) -> list[tuple]:
     """Every doctor check as (status, name, detail, fix); `keepfold doctor` prints them and
     `keepfold.app.diagnostics` reads the failing ones."""
     results = _machine_checks()
     try:
-        _add_vault_checks(results, _vault(vault, upgrade=False).root, deep)
+        _add_vault_checks(results, open_vault(vault, upgrade=False).root, deep)
     except VaultError as e:
         results.append(
             (
@@ -93,7 +98,7 @@ def _doctor_results(vault: Path | None, deep: bool = False) -> list[tuple]:
 
 def _fix_permissions(vault: Path | None) -> None:
     """`doctor --fix-permissions`: lock the vault folder to its owner; exit 1 when that fails."""
-    root = _vault(vault, upgrade=False).root
+    root = open_vault(vault, upgrade=False).root
     if why := doctor_mod.lock_down(root):
         typer.echo(f"WARN  {why}")
         raise typer.Exit(1)
@@ -105,7 +110,7 @@ def _print_report(vault: Path | None, no_logs: bool) -> None:
     from keepfold.app import diagnostics
 
     try:
-        root = _vault(vault, upgrade=False).root
+        root = open_vault(vault, upgrade=False).root
     except VaultError:
         root = None
     typer.echo(diagnostics.bundle(root, logs=not no_logs))
@@ -129,7 +134,7 @@ def _run_red_team() -> None:
 
 def _print_checks(vault: Path | None, deep: bool) -> None:
     """Every check's line, then where Keepfold connects; exit 1 on any FAIL."""
-    results = _doctor_results(vault, deep)
+    results = doctor_results(vault, deep)
     for status, name, detail, fix in results:
         typer.echo(f"{status:<4}  {name}: {detail}")
         if fix:

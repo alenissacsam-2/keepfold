@@ -1,4 +1,10 @@
-"""TODO docstring for connect."""
+"""`keepfold setup` and the commands that connect Keepfold to AI apps.
+
+Setup is a list of steps (preflight, vault, sample, model, Claude Code plugin, Claude desktop,
+doctor), each safe to rerun. `disconnect` takes Keepfold out of every AI app again; it is also
+the first step of `uninstall`. Config files of other apps change only through `keepfold.clients`
+and `keepfold.ai_apps`, with a backup beside each file.
+"""
 
 from __future__ import annotations
 
@@ -19,18 +25,16 @@ from keepfold import (
 from keepfold import doctor as doctor_mod
 from keepfold import session as session_mod
 from keepfold._proc import NO_WINDOW
-from keepfold.cli.common import _errors, _pointer, _vault
+from keepfold.cli.common import cli_command, config_path, open_vault
 from keepfold.cli.health import doctor
 from keepfold.cli.launch import app_cmd
 from keepfold.cli.model import model_download
 from keepfold.cli.root import app
-from keepfold.cli.scaffold import _init, _report, install_folder
+from keepfold.cli.scaffold import init_vault, install_folder, print_init_report
 from keepfold.vault import (
     Vault,
     VaultError,
 )
-
-# ---- setup wizard, sample vault -------------------------------------------------
 
 RELEASES = f"https://github.com/{ai_apps.REPO}/releases"
 
@@ -54,7 +58,7 @@ NO_MARKETPLACE = (
 )
 
 
-def _default_vault() -> Path:
+def default_vault_folder() -> Path:
     return taint._vault_root() or Path.home() / "Keepfold"
 
 
@@ -105,11 +109,11 @@ def _choose_vault_folder(vault: Path | None, yes: bool) -> Path:
     or inside the install folder; warn when a sync service holds it."""
     if vault is None:
         vault = (
-            _default_vault()
+            default_vault_folder()
             if yes
             else Path(
                 typer.prompt(  # Explorer's "Copy as path" quotes
-                    "Vault folder", default=str(_default_vault())
+                    "Vault folder", default=str(default_vault_folder())
                 )
                 .strip()
                 .strip("\"'")
@@ -182,7 +186,7 @@ def _print_plan(plan: _SetupPlan) -> None:
     """`setup --dry-run`: one line per step it would take."""
     typer.echo(
         f"plan     vault {plan.root} ({'new' if plan.new else 'exists'}): missing folders, "
-        f"me/ pages, .gitignore, git repo, pre-push hook; pointer {_pointer()}"
+        f"me/ pages, .gitignore, git repo, pre-push hook; pointer {config_path()}"
     )
     if plan.sample:
         from keepfold import sample as sample_mod
@@ -238,8 +242,8 @@ def _create_vault(plan: _SetupPlan) -> None:
         plan.root.mkdir(parents=True, exist_ok=True)
         d, s = sample_mod.seed(Vault(plan.root))
         did, skipped = [f"sample {x}" for x in d], [f"sample {x}" for x in s]
-    d, s, warned = _init(plan.root, default=True)  # the wizard's vault choice is explicit
-    _report(did + d, skipped + s, warned)
+    d, s, warned = init_vault(plan.root, default=True)  # the wizard's vault choice is explicit
+    print_init_report(did + d, skipped + s, warned)
 
 
 def _download_model_step(plan: _SetupPlan) -> None:
@@ -312,7 +316,7 @@ SetupPrintMcpConfig = Annotated[
 
 
 @app.command()
-@_errors
+@cli_command
 def setup(
     *,
     vault: SetupVault = None,
@@ -327,7 +331,7 @@ def setup(
     """Set up Keepfold step by step (safe to rerun): vault, sample, model, Claude Code, Claude
     desktop, checks."""
     if print_mcp_config:
-        _print_mcp_config(vault or os.environ.get("KEEPFOLD_VAULT"))  # as VaultOpt resolves it
+        print_mcp_config(vault or os.environ.get("KEEPFOLD_VAULT"))  # as VaultOpt resolves it
         return
     ask = _make_ask(yes)
     _preflight()
@@ -455,12 +459,9 @@ def disconnect() -> None:
         raise typer.Exit(1)
 
 
-# ---- v6 agenda 7: portable context for other assistants ---------------------------
-
-
-def _print_mcp_config(vault: Path | None) -> None:
+def print_mcp_config(vault: Path | None) -> None:
     """The mcpServers JSON snippet for clients `setup` does not write (Cursor, Gemini CLI)."""
     from keepfold import clients
 
-    entry = clients.server_entry(clients.mcp_command(), _vault(vault).root.resolve())
+    entry = clients.server_entry(clients.mcp_command(), open_vault(vault).root.resolve())
     typer.echo(json.dumps({"mcpServers": {"keepfold": entry}}, indent=2))

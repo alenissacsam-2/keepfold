@@ -1,4 +1,10 @@
-"""TODO docstring for imports."""
+"""Bringing data in: `import`, `import-clients`, `clip`, `digest`, `syllabus` and the `watch`
+group.
+
+`import` detects the kind of file. Imports that take a tier ask once per source in a real
+terminal and remember the answer. Before a command that imports, a forget another device
+synced in is applied to this vault. Web pages are fetched only through `keepfold.webfetch`.
+"""
 
 from __future__ import annotations
 
@@ -12,7 +18,14 @@ from keepfold import (
 )
 from keepfold.catalog import Catalog
 from keepfold.cli.browse import browse_import
-from keepfold.cli.common import VaultOpt, _errors, _sweep, _tomb_vault, _tty, _vault
+from keepfold.cli.common import (
+    VaultOpt,
+    apply_synced_forgets,
+    cli_command,
+    is_terminal,
+    open_vault,
+    open_vault_if_set,
+)
 from keepfold.cli.root import app
 from keepfold.events import (
     EventLog,
@@ -67,7 +80,7 @@ def _review_chats(rows: list[dict], idx, embed, quiet, *, yes: bool, dry_run: bo
 
 
 @app.command("digest")
-@_errors
+@cli_command
 def digest_cmd(
     yes: Annotated[
         bool, typer.Option("--yes", help="Confirm every topic shown without asking.")
@@ -91,8 +104,8 @@ def digest_cmd(
     from keepfold.index import Index
 
     _check_since(since)
-    v = _vault(vault)
-    _sweep(v)
+    v = open_vault(vault)
+    apply_synced_forgets(v)
     events = list(EventLog(v).iter_events())
     rows = digest.new_chats(digest.reviewed(events), limit, since, tombstone.read(v))
     if not rows:
@@ -116,7 +129,7 @@ def digest_cmd(
 
 
 @app.command("syllabus")
-@_errors
+@cli_command
 def syllabus_cmd(
     path: Annotated[
         Path, typer.Argument(help="A syllabus or timetable: .pdf, .docx, .ics, .md or .txt.")
@@ -127,7 +140,7 @@ def syllabus_cmd(
     saved as a topic or an assessment until you click Create on it in the app's Review."""
     from keepfold import render, syllabus
 
-    got = syllabus.propose(_vault(vault), path)
+    got = syllabus.propose(open_vault(vault), path)
     new_t = [(t, e) for t, e in got["topics"] if e]
     new_i = [(i, e) for i, e in got["items"] if e]
     if got["source"] is None:
@@ -184,7 +197,7 @@ def _undo_import_batch(batch: str | None, vault: Path | None) -> None:
 
     if not batch:
         raise VaultError("invalid_argument", "Give the batch id: keepfold import undo <batch>.")
-    got = memwrite.undo_batch(_vault(vault), batch)
+    got = memwrite.undo_batch(open_vault(vault), batch)
     typer.echo(
         f"Undid import batch {batch}: {got['items']} item"
         f"{'s' * (got['items'] != 1)}, {got.get('undone', 0)} event"
@@ -208,10 +221,10 @@ def _import_memory_export(
         )
     if path is None:
         raise VaultError("invalid_argument", "Give the export file or folder to import.")
-    v = _vault(vault)
+    v = open_vault(vault)
     yes = yes and not dry_run
     if yes:
-        _sweep(v)
+        apply_synced_forgets(v)
     res = memwrite.run(v, source, path, yes=yes)
     for line in memwrite.report_lines(res):
         typer.echo(line)
@@ -229,7 +242,7 @@ def _import_hermes(home: Path | None, *, given: str | None, dry_run: bool, vault
         )
     from keepfold import hermes_import
 
-    r = hermes_import.run(_vault(vault), home, dry_run)
+    r = hermes_import.run(open_vault(vault), home, dry_run)
     for line in hermes_import.report(r, dry_run):
         typer.echo(line)
 
@@ -302,7 +315,7 @@ def _pick_source_and_tier(kind: str, path: Path | None, source: str | None, *, g
         if kind == "calendar"
         else more_sources.SOURCE_OF[kind](path)
     )
-    ask = _ask_tier if given is None and _tty() else None
+    ask = _ask_tier if given is None and is_terminal() else None
     told: list[str] = []  # what a stricter tier did to the pages already in
     t, how = sources.pick_tier(v, src, given, ask, save=not dry_run, said=told.append)
     how_given = (
@@ -320,7 +333,7 @@ def _import_tiered(
     """One kind of import that takes a tier: notes, a calendar, or a source of more_sources."""
     from keepfold import importers, more_sources, sources
 
-    v = _vault(vault)
+    v = open_vault(vault)
     src, t, flavor = _pick_source_and_tier(kind, path, source, given=given, v=v, dry_run=dry_run)
     dry = _dry_note(dry_run)
     if t is sources.Audience.SKIP:
@@ -414,7 +427,7 @@ ImportTier = Annotated[
 
 
 @app.command("import")
-@_errors
+@cli_command
 def import_cmd(
     path: ImportPath = None,
     batch: ImportBatch = None,
@@ -445,9 +458,9 @@ def import_cmd(
         return
     kinds = _detect_kinds(path, source)
     _refuse_tier_for_untiered(kinds, given, private)
-    tomb_vault = _tomb_vault(vault)
+    tomb_vault = open_vault_if_set(vault)
     if not dry_run:
-        _sweep(tomb_vault)
+        apply_synced_forgets(tomb_vault)
     for kind in kinds:
         if kind == "chats":
             _import_chat_export(path, source, dry_run=dry_run, tomb_vault=tomb_vault)
@@ -490,7 +503,7 @@ def _clip_urls(path: Path) -> list[str]:
 
 
 @app.command("import-clients")
-@_errors
+@cli_command
 def import_clients_cmd(
     path: Annotated[
         Path,
@@ -515,7 +528,7 @@ def import_clients_cmd(
 
     if source not in ("tally", "gst"):
         raise VaultError("invalid_argument", "--source must be tally or gst.")
-    v = _vault(vault)
+    v = open_vault(vault)
     srcs = (importers.tally_sources if source == "tally" else importers.gst_sources)(path, client)
     for slug, r in importers.import_clients(v, srcs, dry_run, tier).items():
         typer.echo(
@@ -525,7 +538,7 @@ def import_clients_cmd(
 
 
 @app.command("clip")
-@_errors
+@cli_command
 def clip_cmd(
     urls: Annotated[
         list[str] | None,
@@ -562,9 +575,9 @@ def clip_cmd(
     todo = [*(urls or ()), *(_clip_urls(file) if file else ())]
     if not todo:
         raise VaultError("invalid_argument", "Give at least one web address, or --file.")
-    v = _vault(vault)
+    v = open_vault(vault)
     if not dry_run:
-        _sweep(v)
+        apply_synced_forgets(v)
     r = webclip.clip(v, todo, tier=tier, dry_run=dry_run)
     typer.echo(webclip.report_line(r) + (" (dry run: nothing written)" if dry_run else ""))
 
@@ -578,7 +591,7 @@ watch_app = typer.Typer(
 
 
 @watch_app.command("add")
-@_errors
+@cli_command
 def watch_add_cmd(
     path: Annotated[
         Path | None,
@@ -608,7 +621,7 @@ def watch_add_cmd(
 
     _check_tier(tier)
     told: list[str] = []
-    w = watch.add(_vault(vault), path, source, tier, said=told.append)
+    w = watch.add(open_vault(vault), path, source, tier, said=told.append)
     typer.echo(
         render.term(
             f"Watching {w['path']} as {w['source']}, tier "
@@ -621,12 +634,12 @@ def watch_add_cmd(
 
 
 @watch_app.command("list")
-@_errors
+@cli_command
 def watch_list_cmd(vault: VaultOpt = None) -> None:
     """The watched folders, their source and tier, and what their last pass did."""
     from keepfold import sources, watch
 
-    rows = watch.listing(_vault(vault))["rows"]
+    rows = watch.listing(open_vault(vault))["rows"]
     if not rows:
         typer.echo("No folder is watched; add one with `keepfold watch add <folder>`.")
     for w in rows:
@@ -646,14 +659,14 @@ def watch_list_cmd(vault: VaultOpt = None) -> None:
 
 
 @watch_app.command("remove")
-@_errors
+@cli_command
 def watch_remove_cmd(
     path: Annotated[Path, typer.Argument(help="A watched folder.")], vault: VaultOpt = None
 ) -> None:
     """Stop watching a folder; the pages it brought stay."""
     from keepfold import watch
 
-    if not watch.remove(_vault(vault), path):
+    if not watch.remove(open_vault(vault), path):
         raise VaultError("invalid_argument", f"{path} is not watched; see `keepfold watch list`.")
     typer.echo(render.term(f"Stopped watching {path}; its pages stay."))
 

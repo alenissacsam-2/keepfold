@@ -56,25 +56,32 @@ from keepfold.cli import (  # isort: skip
     session,
     topics,
 )
-from keepfold.cli.backups import _parse_recovery_key, backup
-from keepfold.cli.browse import _browse_sources
-from keepfold.cli.common import _errors, _tty, _upgrade, _vault, _write_config
+from keepfold.cli.backups import backup
+from keepfold.cli.backups import parse_recovery_key as _parse_recovery_key
+from keepfold.cli.browse import browse_sources as _browse_sources
+from keepfold.cli.common import cli_command as _errors
+from keepfold.cli.common import config_path as _pointer
+from keepfold.cli.common import is_terminal as _tty
+from keepfold.cli.common import open_vault as _vault
+from keepfold.cli.common import upgrade_vault_format as _upgrade
+from keepfold.cli.common import write_config as _write_config
 from keepfold.cli.connect import (
     FIRST_PROMPTS,
     RELEASES,
-    _default_vault,
     _paste_text,
     _setup_code,
     disconnect,
 )
-from keepfold.cli.health import _doctor_results, doctor
+from keepfold.cli.connect import default_vault_folder as _default_vault
+from keepfold.cli.health import doctor
+from keepfold.cli.health import doctor_results as _doctor_results
 from keepfold.cli.imports import _clip_urls
 from keepfold.cli.install import uninstall_steps
 from keepfold.cli.launch import app_cmd
 from keepfold.cli.model import _download_error, _download_setup, model_download
 from keepfold.cli.recovery import undo
 from keepfold.cli.root import EPILOG
-from keepfold.cli.scaffold import _init
+from keepfold.cli.scaffold import init_vault as _init
 from keepfold.cli.study import FIRST_STEPS, _today_line, replay, today
 from keepfold.cli.vault_layout import (
     CHAT_ARCHIVE_IGNORE,
@@ -88,6 +95,8 @@ from keepfold.cli.vault_layout import (
     WORKSPACE_IGNORE,
 )
 
+# The old private names stay for the code that reads them as `keepfold.cli.X` (the app's
+# wizard and actions, the migrations, the business package, scripts and tests).
 __all__ = [
     "CHAT_ARCHIVE_IGNORE",
     "COLOR_GROUPS",
@@ -112,6 +121,7 @@ __all__ = [
     "_init",
     "_paste_text",
     "_parse_recovery_key",
+    "_pointer",
     "_setup_code",
     "_today_line",
     "_tty",
@@ -160,8 +170,8 @@ for _name, _sub in (
 
 
 def mount_plugins(target: typer.Typer) -> None:
-    """TEAM-SERVER-DESIGN §7.2 part 3: each installed `keepfold.cli` entry point that is a Typer
-    becomes a sub-app (the business package's `keepfold business ...`); none: nothing changes."""
+    """Each installed `keepfold.cli` entry point that is a Typer becomes a sub-app (the business
+    package's `keepfold business ...`); with none installed nothing changes."""
     for name, sub in seams.plugins("keepfold.cli"):
         if isinstance(sub, typer.Typer):
             target.add_typer(sub, name=name)

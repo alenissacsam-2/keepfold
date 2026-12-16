@@ -1,4 +1,9 @@
-"""TODO docstring for model."""
+"""The `model` group: the local embedding model behind semantic recall.
+
+`model download` is the only command that fetches the model (and, on request, the voice model,
+the fast-index package or the GPU pack); a recall never downloads. Everything else works on
+files already on disk.
+"""
 
 from __future__ import annotations
 
@@ -13,16 +18,13 @@ import typer
 from keepfold import doctor as doctor_mod
 from keepfold._proc import proxy_env
 from keepfold.catalog import Catalog
-from keepfold.cli.common import VaultOpt, _errors, _vault, _write_config
+from keepfold.cli.common import VaultOpt, cli_command, open_vault, write_config
 from keepfold.vault import (
     Vault,
     VaultError,
 )
 
 model_app = typer.Typer(no_args_is_help=True, help="The local embedding model for recall.")
-
-
-# ---- semantic recall ------------------------------------------------
 
 
 def _dir_mb(d: Path) -> float:
@@ -77,7 +79,7 @@ def _download_error(
     """One plain sentence for a failed model download. fastembed swallows the network error and
     raises a bare ValueError, so `seen` (its logged errors) is read along with the chain."""
     if isinstance(e, VaultError) and e.code == "model_mismatch":
-        return str(e)  # G11: already a plain sentence
+        return str(e)  # already a plain sentence
     return _download_sentence(e, seen).format(model=model, size=size)
 
 
@@ -168,7 +170,7 @@ def _download_gpu() -> None:
 
 
 @model_app.command("remove")
-@_errors
+@cli_command
 def model_remove(
     gpu: Annotated[bool, typer.Option("--gpu", help="Delete the GPU pack.")] = False,
 ) -> None:
@@ -212,7 +214,7 @@ def _download_ann_index(vault: Path | None) -> None:
         _download_setup()
         ann_usearch.install(typer.echo)
         try:
-            n = ann_usearch.build_all(_vault(vault).root, typer.echo)
+            n = ann_usearch.build_all(open_vault(vault).root, typer.echo)
         except VaultError as e:
             typer.echo(f"no vault indexed: {e}")
             n = 0
@@ -292,7 +294,7 @@ def _download_search_model(vault: Path | None, preset: str | None) -> None:
             logger.remove(sink)
     typer.echo(f"model ready: {_dir_mb(semantic.models_dir()):.0f} MB in {semantic.models_dir()}")
     try:
-        v = _vault(vault)
+        v = open_vault(vault)
     except VaultError as e:
         typer.echo(f"no vault indexed: {e}")
         return
@@ -354,7 +356,7 @@ ModelDownloadPreset = Annotated[
 
 
 @model_app.command("download")
-@_errors
+@cli_command
 def model_download(
     what: ModelDownloadWhat = None,
     vault: VaultOpt = None,
@@ -438,7 +440,7 @@ def _build(v: Vault, embed) -> None:
 
 
 @model_app.command("build")
-@_errors
+@cli_command
 def model_build(vault: VaultOpt = None) -> None:
     """Build every chunk of the vault's vector cache (a recall builds only a second's worth).
     Saves each minute; run it again to resume. Never downloads. Then, when the chosen search
@@ -447,7 +449,7 @@ def model_build(vault: VaultOpt = None) -> None:
     from keepfold import semantic
 
     semantic.ARENA = True  # a short-lived bulk build: the arena's speed, its memory ends with us
-    v = _vault(vault)
+    v = open_vault(vault)
     embed, p = semantic.embedder_at(v.root), semantic.chosen()
     if embed is None and not semantic.downloaded(p):
         raise VaultError("invalid_argument", semantic.NOT_SET_UP)
@@ -458,7 +460,7 @@ def model_build(vault: VaultOpt = None) -> None:
 
 
 @model_app.command("status")
-@_errors
+@cli_command
 def model_status(vault: VaultOpt = None) -> None:
     """Show whether the model is downloaded and the vault's vector cache size. Also the chosen
     search model, the one search uses now and how far the chosen one's index is built."""
@@ -466,7 +468,7 @@ def model_status(vault: VaultOpt = None) -> None:
 
     d = semantic.models_dir()
     try:
-        v = _vault(vault)
+        v = open_vault(vault)
     except VaultError:
         v = None
     root = v.root if v is not None else None
@@ -509,7 +511,7 @@ def model_status(vault: VaultOpt = None) -> None:
 
 
 @model_app.command("use")
-@_errors
+@cli_command
 def model_use(
     preset: Annotated[
         str,
@@ -527,7 +529,7 @@ def model_use(
     from keepfold.app import wizard
 
     p = _preset(preset)
-    _write_config(search_model=p)
+    write_config(search_model=p)
     s = semantic.PRESETS[p]
     typer.echo(
         f"search model: {p} ({s['model']}; {s['languages']}; {s['size']} to download, "
@@ -539,7 +541,7 @@ def model_use(
             "meant for; the PC may slow down while it builds its index"
         )
     try:
-        root = _vault(vault, upgrade=False).root
+        root = open_vault(vault, upgrade=False).root
     except VaultError:
         root = None
     now = semantic.active(root)
@@ -579,7 +581,7 @@ def _prune_candidates(v: Vault | None) -> tuple[list[Path], list[Path]]:
 
 
 @model_app.command("prune")
-@_errors
+@cli_command
 def model_prune(
     yes: Annotated[
         bool, typer.Option("--yes", help="Delete them; without it, only say what would go.")
@@ -589,7 +591,7 @@ def model_prune(
     """Delete the indexes and the downloaded files of the search models not chosen (never the
     one search uses now)."""
     try:
-        v = _vault(vault, upgrade=False)
+        v = open_vault(vault, upgrade=False)
     except VaultError:
         v = None
     models, stores = _prune_candidates(v)

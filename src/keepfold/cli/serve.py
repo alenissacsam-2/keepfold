@@ -1,4 +1,7 @@
-"""TODO docstring for serve."""
+"""The commands that run a server: `keepfold mcp` (the MCP tools over stdio) and
+`keepfold brain` (the one background process per vault that the hooks and the app ask).
+Neither commits on its own: their sessions commit.
+"""
 
 from __future__ import annotations
 
@@ -6,7 +9,7 @@ from typing import Annotated
 
 import typer
 
-from keepfold.cli.common import VaultOpt, _errors
+from keepfold.cli.common import VaultOpt, cli_command
 from keepfold.cli.root import app
 from keepfold.vault import (
     vault_dir,
@@ -14,7 +17,7 @@ from keepfold.vault import (
 
 
 @app.command()
-@_errors
+@cli_command
 def mcp(
     vault: VaultOpt = None,
     role: Annotated[
@@ -36,7 +39,7 @@ def mcp(
 
 
 @app.command()
-@_errors
+@cli_command
 def brain(vault: VaultOpt = None) -> None:
     """Run this vault's brain: the one background process per vault that the hooks and the app
     ask. Another brain already holding the vault makes this exit at once, with no error. It

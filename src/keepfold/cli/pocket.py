@@ -1,4 +1,6 @@
-"""TODO docstring for pocket."""
+"""Review away from the screen: `cram` (a one-page sheet for a dated test) and the `pocket`
+group (a file of due cards to answer on a phone, and its import).
+"""
 
 from __future__ import annotations
 
@@ -9,14 +11,14 @@ import typer
 
 from keepfold import cram as cram_mod
 from keepfold import pocket as pocket_mod
-from keepfold.cli.common import VaultOpt, _errors, _vault
+from keepfold.cli.common import VaultOpt, cli_command, open_vault
 from keepfold.cli.root import app
 
 pocket_app = typer.Typer(no_args_is_help=True, help="Review on your phone: a file of due cards.")
 
 
 @pocket_app.command("export")
-@_errors
+@cli_command
 def pocket_export(
     limit: Annotated[int, typer.Option(help="Most cards to write.")] = 20,
     out: Annotated[
@@ -25,12 +27,12 @@ def pocket_export(
     vault: VaultOpt = None,
 ) -> None:
     """Write the cards due now to one Markdown file you can answer on a phone."""
-    path, n = pocket_mod.export(_vault(vault), out, limit)
+    path, n = pocket_mod.export(open_vault(vault), out, limit)
     typer.echo(f"{n} cards written to {path.name}")
 
 
 @pocket_app.command("import")
-@_errors
+@cli_command
 def pocket_import(
     path: Annotated[
         Path | None,
@@ -39,11 +41,11 @@ def pocket_import(
     vault: VaultOpt = None,
 ) -> None:
     """Log the grades you filled in as review answers."""
-    typer.echo(pocket_mod.summary(pocket_mod.import_(_vault(vault), path)))
+    typer.echo(pocket_mod.summary(pocket_mod.import_(open_vault(vault), path)))
 
 
 @app.command("cram")
-@_errors
+@cli_command
 def cram_cmd(
     test: Annotated[
         str | None,
@@ -56,7 +58,7 @@ def cram_cmd(
     vault: VaultOpt = None,
 ) -> None:
     """A one-page cram sheet for a dated test: its concepts, weakest first. Changes nothing."""
-    v = _vault(vault)
+    v = open_vault(vault)
     s = cram_mod.sheet(v, test)
     text = cram_mod.render_json(s) if as_json else cram_mod.render_md(s)
     if out is None:

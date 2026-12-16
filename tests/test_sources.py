@@ -179,7 +179,7 @@ def test_cli_tier_flag_default_and_memory(root_plain):
 def test_cli_asks_once_per_source_in_a_terminal(root_plain, tmp_path, monkeypatch):
     from keepfold.cli import imports
 
-    monkeypatch.setattr(imports, "_tty", lambda: True)
+    monkeypatch.setattr(imports, "is_terminal", lambda: True)
     notes = tmp_path / "notes"
     notes.mkdir()
     (notes / "One.md").write_bytes(b"# One\n\nfirst\n")

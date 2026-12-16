@@ -1,4 +1,10 @@
-"""TODO docstring for exchange."""
+"""Moving data between Keepfold and other tools: the `export` group (context, notes, open) and
+`sync resolve`.
+
+An export can leave private pages out or, with `--include-private`, take them only in a real
+terminal after the owner's check. It can also write one encrypted file. Both commands print
+note text, so they refuse inside an excluded folder.
+"""
 
 from __future__ import annotations
 
@@ -12,8 +18,15 @@ import typer
 from keepfold import (
     sync_resolve,
 )
-from keepfold.cli.common import PassStdin, VaultOpt, _errors, _refuse_excluded, _tty, _vault
-from keepfold.cli.connect import _print_mcp_config
+from keepfold.cli.common import (
+    PassStdin,
+    VaultOpt,
+    cli_command,
+    is_terminal,
+    open_vault,
+    refuse_if_excluded,
+)
+from keepfold.cli.connect import print_mcp_config
 from keepfold.events import (
     EventLog,
 )
@@ -25,7 +38,7 @@ sync_app = typer.Typer(no_args_is_help=True, help="Two-device sync leftovers.")
 
 
 @sync_app.command("resolve")
-@_errors
+@cli_command
 def sync_resolve_cmd(
     dry_run: Annotated[
         bool, typer.Option("--dry-run", help="Show what would be settled; change nothing.")
@@ -35,7 +48,7 @@ def sync_resolve_cmd(
 ) -> None:
     """Settle sync conflict copies that need no choice: identical ones, and ones that only add
     lines. Changed lines are left for you."""
-    r = sync_resolve.resolve(_vault(vault), dry_run)
+    r = sync_resolve.resolve(open_vault(vault), dry_run)
     if as_json:
         return typer.echo(json.dumps(r, indent=2))
     n = r["counts"]
@@ -58,7 +71,7 @@ export_app = typer.Typer(no_args_is_help=True, help="Snapshots for other assista
 
 
 @export_app.command("context")
-@_errors
+@cli_command
 def export_context_cmd(
     out: Annotated[
         Path | None,
@@ -78,10 +91,10 @@ def export_context_cmd(
     into other assistants: confirmed lines only, at most 6,000 characters, a dated snapshot."""
     from keepfold import export_context as ec
 
-    _refuse_excluded("export")
+    refuse_if_excluded("export")
     if mcp_config:
-        return _print_mcp_config(vault)
-    v = _vault(vault)
+        return print_mcp_config(vault)
+    v = open_vault(vault)
     target = ec.check_target(out, v) if out else None
     text, skipped = ec.build(v, list(EventLog(v).iter_events()), datetime.now(UTC))
     if target:
@@ -111,7 +124,7 @@ def _check_export_target(v, dest: Path, *, encrypt: bool, passphrase_stdin: bool
 
 def _require_private_export_allowed() -> None:
     """--include-private needs a real terminal and the Hello check; exit 1 otherwise."""
-    if not _tty():
+    if not is_terminal():
         typer.echo(
             "Refused: --include-private runs only in a real terminal, never in one "
             "an AI app reads. Run it yourself in a terminal window, or leave it "
@@ -233,7 +246,7 @@ ExportNotesEncrypt = Annotated[
 
 
 @export_app.command("notes")
-@_errors
+@cli_command
 def export_notes_cmd(
     dest: ExportNotesDest,
     *,
@@ -248,8 +261,8 @@ def export_notes_cmd(
     read. Private pages stay out; a line an AI app guessed is marked (ask)."""
     from keepfold import export_notes
 
-    _refuse_excluded("export")
-    v = _vault(vault)
+    refuse_if_excluded("export")
+    v = open_vault(vault)
     _check_export_target(v, dest, encrypt=encrypt, passphrase_stdin=passphrase_stdin)
     if include_private:
         _require_private_export_allowed()
@@ -284,7 +297,7 @@ def export_notes_cmd(
 
 
 @export_app.command("open")
-@_errors
+@cli_command
 def export_open_cmd(
     file: Annotated[
         Path, typer.Argument(metavar="FILE", help="An encrypted export, DEST.zip.age.")

@@ -1,4 +1,10 @@
-"""TODO docstring for backups."""
+"""`keepfold backup` and its group: setup, import-key, check, verify, rekey and shred.
+
+A backup is a zip of the whole vault, encrypted once `backup setup` has made a recovery key.
+The keys and the zip format live in `keepfold.backupkeys` and `keepfold.backup`; this module
+only reads the passphrase (hidden prompt or stdin) and prints the result. A passphrase or
+recovery key is never taken from an argument, so a shell cannot keep it.
+"""
 
 from __future__ import annotations
 
@@ -19,9 +25,9 @@ from keepfold.cli.common import (
     PassStdin,
     VaultOpt,
     WithChats,
-    _errors,
-    _tomb_vault,
-    _vault,
+    cli_command,
+    open_vault,
+    open_vault_if_set,
 )
 from keepfold.vault import (
     VaultError,
@@ -33,7 +39,7 @@ backup_app = typer.Typer(
 )
 
 
-@_errors
+@cli_command
 def backup(
     to: Annotated[
         Path | None,
@@ -46,7 +52,7 @@ def backup(
     with_chats: WithChats = False,
     vault: VaultOpt = None,
 ) -> None:
-    v = _vault(vault)
+    v = open_vault(vault)
     dest = backup_mod.backup(v.root, to, private=not no_private, with_chats=with_chats)
     typer.echo(f"{dest} ({dest.stat().st_size:,} bytes)")
     if to is not None and backup_mod.same_drive(dest, v.root):
@@ -56,7 +62,7 @@ def backup(
 
 
 @backup_app.callback()
-@_errors
+@cli_command
 def backup_cmd(
     ctx: typer.Context,
     to: Annotated[
@@ -89,7 +95,7 @@ def backup_secret(stdin: bool) -> tuple[str | None, str | None]:
 
 
 @backup_app.command("setup")
-@_errors
+@cli_command
 def backup_setup(passphrase_stdin: PassStdin = False, vault: VaultOpt = None) -> None:
     """Make your backup recovery key and encrypt every backup from now on, the automatic ones
     too (no prompt at backup time). Asks for a passphrase twice and prints the recovery key once."""
@@ -102,7 +108,7 @@ def backup_setup(passphrase_stdin: PassStdin = False, vault: VaultOpt = None) ->
         err=True,
     )
     pw = backupkeys.prompt_passphrase(confirm=True, stdin=passphrase_stdin)
-    root = _tomb_vault(vault)
+    root = open_vault_if_set(vault)
     _pub, secret = backupkeys.setup(pw, folder=backup_mod.base(root.root if root else None))
     typer.echo("Backups are now encrypted. Your recovery key, shown this once:")
     typer.echo(secret)
@@ -118,7 +124,7 @@ def _stdin_is_tty() -> bool:
     return sys.stdin.isatty()
 
 
-def _parse_recovery_key(line: str):
+def parse_recovery_key(line: str):
     """The recovery key in `line` (the AGE-SECRET-KEY-1... text `backup setup` showed once), or a
     VaultError that never repeats what was typed."""
     from keepfold.seal import X25519Identity
@@ -198,7 +204,7 @@ def _restore_identity_file(check: Path | None, vault: Path | None) -> str:
     there is none to copy it from, the sentence that says what to do instead (else "")."""
     from keepfold import backupkeys
 
-    root = _tomb_vault(vault)
+    root = open_vault_if_set(vault)
     where = backup_mod.base(root.root if root else None)
     if (where / backupkeys.IDENTITY_FILE).exists():
         return ""
@@ -223,7 +229,7 @@ def _restore_identity_file(check: Path | None, vault: Path | None) -> str:
 
 
 @backup_app.command("import-key")
-@_errors
+@cli_command
 def backup_import_key(
     source: Annotated[
         str | None,
@@ -245,7 +251,7 @@ def backup_import_key(
 ) -> None:
     """On a new computer, store the written recovery key so backups made here are encrypted and
     this computer opens the old ones. Type the key at the hidden prompt, or pipe it in (`-`)."""
-    ident = _parse_recovery_key(_read_recovery_key_line(source))
+    ident = parse_recovery_key(_read_recovery_key_line(source))
     if check is not None:
         _prove_key_opens(check, ident)
     already = _store_recovery_key(ident)
@@ -262,7 +268,7 @@ def backup_import_key(
 
 
 @backup_app.command("check")
-@_errors
+@cli_command
 def backup_check(passphrase_stdin: PassStdin = False, vault: VaultOpt = None) -> None:
     """Prove your passphrase still opens your recovery key (no restore needed)."""
     from datetime import date
@@ -270,7 +276,7 @@ def backup_check(passphrase_stdin: PassStdin = False, vault: VaultOpt = None) ->
     from keepfold import backupkeys
 
     pw = backupkeys.prompt_passphrase(confirm=False, stdin=passphrase_stdin)
-    root = _tomb_vault(vault)
+    root = open_vault_if_set(vault)
     if not backupkeys.check(pw, folder=backup_mod.base(root.root if root else None)):
         raise VaultError("sealed_wrong_key", "That passphrase does not open your recovery key.")
     today = date.today().isoformat()
@@ -347,7 +353,7 @@ def _print_verify(res: dict) -> bool:
 
 
 @backup_app.command("verify")
-@_errors
+@cli_command
 def backup_verify(
     latest: Annotated[
         str | None,
@@ -364,13 +370,13 @@ def backup_verify(
     """Restore the newest backup into a temp folder and compare it with the vault: pages, events
     and a hash of each file. Exit 0 when it matches, 1 when it differs, 2 when there is no backup
     or it cannot be opened. Edits made after the backup are reported apart, not as failures."""
-    _, res = _verify_newest(_vault(vault).root, latest, passphrase_stdin)
+    _, res = _verify_newest(open_vault(vault).root, latest, passphrase_stdin)
     if not _print_verify(res):
         raise typer.Exit(1)
 
 
 @backup_app.command("rekey")
-@_errors
+@cli_command
 def backup_rekey(passphrase_stdin: PassStdin = False, vault: VaultOpt = None) -> None:
     """Change the backup passphrase and rewrite the header of every portable backup of this vault
     to the new one (the data is copied unchanged). For when the old passphrase leaked. Copies of
@@ -378,7 +384,7 @@ def backup_rekey(passphrase_stdin: PassStdin = False, vault: VaultOpt = None) ->
     from keepfold import backupkeys
     from keepfold.seal import X25519Recipient
 
-    v = _vault(vault)
+    v = open_vault(vault)
     if not taint.config().get("backup", {}).get("recovery"):
         raise VaultError(
             "invalid_argument", "Backups are not encrypted yet: run `keepfold backup setup` first."
@@ -410,7 +416,7 @@ def backup_rekey(passphrase_stdin: PassStdin = False, vault: VaultOpt = None) ->
 
 
 @backup_app.command("shred")
-@_errors
+@cli_command
 def backup_shred(
     before: Annotated[
         str,
@@ -430,7 +436,7 @@ def backup_shred(
         day = date.fromisoformat(before)
     except ValueError:
         raise VaultError("invalid_argument", "--before takes a date, YYYY-MM-DD.") from None
-    got = backup_mod.shred_before(_vault(vault).root, day)
+    got = backup_mod.shred_before(open_vault(vault).root, day)
     n = len(got["shredded"])
     typer.echo(
         f"Shredded {n} backup key{'s' * (n != 1)} ({len(got['files'])} backup file"

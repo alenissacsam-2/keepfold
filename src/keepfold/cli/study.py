@@ -1,4 +1,8 @@
-"""TODO docstring for study."""
+"""The daily study commands: `brief`, `today`, `dashboard`, `void` and `replay`.
+
+Levels are folded from events, so `replay` only restamps `keepfold_status` and `keepfold_next`
+on the concept notes where they differ. Note text printed here is escaped.
+"""
 
 from __future__ import annotations
 
@@ -16,8 +20,8 @@ from keepfold import (
 )
 from keepfold.catalog import Catalog, page_slug
 from keepfold.catalog import sync as catalog_sync
-from keepfold.cli.catalog import _sync_lines, _why
-from keepfold.cli.common import VaultOpt, _errors, _refuse_excluded, _vault
+from keepfold.cli.catalog import state_reason, sync_report_lines
+from keepfold.cli.common import VaultOpt, cli_command, open_vault, refuse_if_excluded
 from keepfold.cli.root import app
 from keepfold.events import (
     EventLog,
@@ -27,8 +31,6 @@ from keepfold.events import (
 from keepfold.vault import (
     Vault,
 )
-
-# ---- brief ----------------------------------------------------------------------
 
 FIRST_STEPS = (
     "To start: 1. add a test date (tell any Claude chat, or add one in assessments/); "
@@ -71,11 +73,11 @@ def _print_today(v: Vault, now: datetime, minutes: int | None = None) -> list[di
 
 
 @app.command()
-@_errors
+@cli_command
 def brief(vault: VaultOpt = None) -> None:
     """Print BRIEF.md, the teaching contract verbatim, and Today."""
-    _refuse_excluded("print the brief")
-    v = _vault(vault)
+    refuse_if_excluded("print the brief")
+    v = open_vault(vault)
     for rel in ("BRIEF.md", "me/teaching-contract.md"):
         p = v.root / rel
         if rel == "BRIEF.md" and not p.is_file():  # optional: only a vault you wrote one in
@@ -86,7 +88,7 @@ def brief(vault: VaultOpt = None) -> None:
 
 
 @app.command()
-@_errors
+@cli_command
 def today(
     minutes: Annotated[
         int | None,
@@ -98,7 +100,7 @@ def today(
     vault: VaultOpt = None,
 ) -> None:
     """Print Today and rewrite Today.md."""
-    v, now = _vault(vault), datetime.now(UTC)
+    v, now = open_vault(vault), datetime.now(UTC)
     items = _print_today(v, now, planner.check_minutes(minutes))
     v.write_text(
         v.root / "Today.md",
@@ -118,7 +120,7 @@ def today(
 
 
 @app.command()
-@_errors
+@cli_command
 def dashboard(
     no_open: Annotated[
         bool, typer.Option("--no-open", help="Rewrite index.md only; do not open the app.")
@@ -131,7 +133,7 @@ def dashboard(
     """Rewrite index.md and open the dashboard: the Keepfold app's live home, starting the app
     as `keepfold app` does when it is not running. Export snapshot (the app's Vault page) saves
     an offline copy."""
-    v, now = _vault(vault), datetime.now(UTC)
+    v, now = open_vault(vault), datetime.now(UTC)
     if (old := dashboard_mod.retire_old(v)) is not None:
         typer.echo(
             f"Keepfold no longer writes .keepfold/dashboard.html; moved it to {old}", err=True
@@ -152,14 +154,14 @@ def dashboard(
 
 
 @app.command()
-@_errors
+@cli_command
 def void(
     event_id: str,
     reason: Annotated[str, typer.Option(help="Why it is cancelled.")],
     vault: VaultOpt = None,
 ) -> None:
     """Cancel one earlier event so it stops counting toward levels."""
-    v = _vault(vault)
+    v = open_vault(vault)
     void_event(EventLog(v), session="cli", event_id=event_id, reason=reason, source="external")
     typer.echo(f"voided {event_id}")
 
@@ -194,7 +196,8 @@ def _restamp_concepts(v: Vault, states: dict, *, dry_run: bool) -> _Restamp:
             continue
         key = f"{old or 'unstamped'} → {status}" if old != status else "next due moved"
         groups.setdefault(key, []).append(
-            f"{note.id}  {old or 'unstamped'} → {status}  (next {old_next} → {nxt})  {_why(st)}"
+            f"{note.id}  {old or 'unstamped'} → {status}  (next {old_next} → {nxt})"
+            f"  {state_reason(st)}"
         )
     return _Restamp(counts, changed, groups)
 
@@ -225,7 +228,7 @@ def _print_replay_diff(v: Vault, found: _Restamp, *, all_: bool) -> None:
 
 
 @app.command()
-@_errors
+@cli_command
 def replay(
     dry_run: Annotated[
         bool, typer.Option(help="Print a diff of what would change; write nothing.")
@@ -238,9 +241,9 @@ def replay(
     """Recompute all states and rewrite keepfold_status/keepfold_next where they changed.
 
     --dry-run prints a diff of what would change; --all lifts its 25-line cap per group."""
-    v = _vault(vault)
+    v = open_vault(vault)
     if not dry_run:  # a dry run changes nothing, so it skips the catalog sync too
-        for line in _sync_lines(catalog_sync(v, if_changed=True)):
+        for line in sync_report_lines(catalog_sync(v, if_changed=True)):
             typer.echo(line)
     states, _ = planner.current_states(v, local_day(datetime.now(UTC)))
     found = _restamp_concepts(v, states, dry_run=dry_run)

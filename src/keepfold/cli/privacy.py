@@ -1,4 +1,10 @@
-"""TODO docstring for privacy."""
+"""The commands that remove or limit what Keepfold keeps: `forget`, `correct`,
+`verify-forgotten`, `retire-key`, `kill`, `access`, and the `vault` and `exclude` groups.
+
+A forget redacts every copy in the vault and records a ledger that other devices apply.
+`verify-forgotten` reads the string from a hidden prompt or stdin, never from the command
+line. Excluded folders keep the commands that print note text out of an AI agent's reach.
+"""
 
 from __future__ import annotations
 
@@ -16,7 +22,7 @@ from keepfold import (
     seams,
     taint,
 )
-from keepfold.cli.common import VaultOpt, _errors, _vault
+from keepfold.cli.common import VaultOpt, cli_command, open_vault
 from keepfold.cli.root import app
 from keepfold.events import (
     EventLog,
@@ -27,11 +33,9 @@ from keepfold.vault import (
     vault_dir,
 )
 
-# ---- v5 PHASE4 V4-V5: forget, kill switch, access log ----------------------------
-
 
 @app.command()
-@_errors
+@cli_command
 def forget(
     id: str,
     yes: Annotated[bool, typer.Option("--yes", "-y", help="Skip the confirmation prompt.")] = False,
@@ -43,7 +47,7 @@ def forget(
     search snapshot and vectors. Prints a receipt, with what Keepfold cannot remove."""
     from keepfold import forget as forget_
 
-    v = _vault(vault)
+    v = open_vault(vault)
     if not yes:
         typer.confirm(
             f"Forget {forget_.check(v, id)} everywhere Keepfold keeps it? This cannot be undone.",
@@ -127,7 +131,7 @@ CorrectAsJson = Annotated[bool, typer.Option("--json", help="Print the list as o
 
 
 @app.command()
-@_errors
+@cli_command
 def correct(
     wrong: CorrectWrong,
     *,
@@ -145,7 +149,7 @@ def correct(
 
     if propose and not to:
         raise typer.BadParameter("--propose needs --to.")
-    v = _vault(vault)
+    v = open_vault(vault)
     hits = correct_.find(v, wrong, to, limit)
     ready = sum(1 for h in hits if h["review"])
     sent = correct_.propose(v, hits) if propose else None
@@ -204,7 +208,7 @@ def _read_search_string(stdin: bool) -> str:
 
 
 @app.command("verify-forgotten")
-@_errors
+@cli_command
 def verify_forgotten_cmd(
     args: Annotated[list[str] | None, typer.Argument(hidden=True)] = None,
     stdin: VerifyForgottenStdin = False,
@@ -252,7 +256,7 @@ def verify_forgotten_cmd(
 
 
 @app.command("retire-key")
-@_errors
+@cli_command
 def retire_key(
     key_id: Annotated[
         str,
@@ -268,7 +272,7 @@ def retire_key(
     come back through an import."""
     from keepfold import tombstone
 
-    v = _vault(vault)
+    v = open_vault(vault)
     if not yes:
         typer.confirm(
             f"Retire key {key_id}? Phrases you forgot under it can come back through "
@@ -280,7 +284,7 @@ def retire_key(
 
 
 @app.command()
-@_errors
+@cli_command
 def kill(
     off: Annotated[bool, typer.Option("--off", help="Turn the switch off.")] = False,
     vault: VaultOpt = None,
@@ -288,7 +292,7 @@ def kill(
     """Kill switch: stop act-as-me and every reader server."""
     from keepfold import share
 
-    share.set_kill(_vault(vault), not off)
+    share.set_kill(open_vault(vault), not off)
     typer.echo(
         "kill switch off"
         if off
@@ -301,7 +305,7 @@ vault_app = typer.Typer(no_args_is_help=True, help="A vault as a whole (a team v
 
 
 @vault_app.command("release")
-@_errors
+@cli_command
 def vault_release(path: Path) -> None:
     """Turn a Keepfold Business team vault back into a plain vault, with no business package or
     key needed. You type the path again to confirm."""
@@ -330,7 +334,7 @@ exclude_app = typer.Typer(
 
 
 @exclude_app.command("add")
-@_errors
+@cli_command
 def exclude_add(path: Path) -> None:
     """Exclude a folder and everything under it."""
     p = str(path.expanduser().resolve())
@@ -343,7 +347,7 @@ def exclude_add(path: Path) -> None:
 
 
 @exclude_app.command("remove")
-@_errors
+@cli_command
 def exclude_remove(path: Path) -> None:
     """Stop excluding a folder (as listed by `keepfold exclude list`)."""
     p = path.expanduser().resolve()
@@ -362,7 +366,7 @@ def exclude_remove(path: Path) -> None:
 
 
 @exclude_app.command("list")
-@_errors
+@cli_command
 def exclude_list() -> None:
     """Print the excluded folders, one per line."""
     taint.check_config("`keepfold exclude list`")  # an empty list would read as "none excluded"
@@ -371,7 +375,7 @@ def exclude_list() -> None:
 
 
 @app.command("access")
-@_errors
+@cli_command
 def access_cmd(
     days: Annotated[int, typer.Option(help="How many days back to list.")] = 30,
     vault: VaultOpt = None,
@@ -380,7 +384,7 @@ def access_cmd(
     from keepfold import share
 
     since = (datetime.now() - timedelta(days=days)).date().isoformat()
-    rows = share.access_rows(EventLog(_vault(vault)).iter_events(), since)
+    rows = share.access_rows(EventLog(open_vault(vault)).iter_events(), since)
     for r in rows:
         ts = parse_ts(r["ts"])
         typer.echo(

@@ -1,4 +1,9 @@
-"""TODO docstring for catalog."""
+"""The concept catalog commands: `concept` (add, alias, merge, duplicates), `catalog sync`
+and `index rebuild`.
+
+`catalog.yaml` and the search index are derived from the notes; these commands keep them in
+step. Notes are changed only through `keepfold.vault`.
+"""
 
 from __future__ import annotations
 
@@ -12,7 +17,7 @@ from keepfold import (
 )
 from keepfold.catalog import Catalog
 from keepfold.catalog import sync as catalog_sync
-from keepfold.cli.common import VaultOpt, _errors, _vault
+from keepfold.cli.common import VaultOpt, cli_command, open_vault
 from keepfold.events import (
     EventLog,
 )
@@ -30,7 +35,7 @@ index_app = typer.Typer(no_args_is_help=True, help="The search index file (.keep
 
 
 @index_app.command("rebuild")
-@_errors
+@cli_command
 def index_rebuild(
     vault: VaultOpt = None,
     vectors: Annotated[
@@ -47,7 +52,7 @@ def index_rebuild(
     never touched. A brain running for the vault is asked to let go of the file first."""
     from keepfold import index_admin
 
-    v = _vault(vault, upgrade=False)
+    v = open_vault(vault, upgrade=False)
     seams.check(v.root, "write")
     got = index_admin.rebuild(v, vectors)
     typer.echo(f"search index built again: {got['pages']} pages")
@@ -55,11 +60,8 @@ def index_rebuild(
         typer.echo(f"vector files made again: {got['vectors']}")
 
 
-# ---- concept --------------------------------------------------------------------
-
-
 @concept_app.command("add")
-@_errors
+@cli_command
 def concept_add(
     title: str,
     *,
@@ -78,7 +80,7 @@ def concept_add(
     vault: VaultOpt = None,
 ) -> None:
     """Add a domain, area or concept to the catalog and create its note."""
-    v = _vault(vault)
+    v = open_vault(vault)
     try:
         cat = Catalog.load(v)
         id = cat.add(kind, title, parent, alias or [], requires or [], force)
@@ -90,18 +92,18 @@ def concept_add(
 
 
 @concept_app.command("alias")
-@_errors
+@cli_command
 def concept_alias(id: str, alias: str, vault: VaultOpt = None) -> None:
     """Add an alias to a domain, area or concept."""
-    Catalog.load(_vault(vault)).alias(id, alias)
+    Catalog.load(open_vault(vault)).alias(id, alias)
     typer.echo(f"aliased '{alias}' -> {id}")
 
 
 @concept_app.command("merge")
-@_errors
+@cli_command
 def concept_merge(src: str, dst: str, vault: VaultOpt = None) -> None:
     """Fold concept SRC into DST and append a remap event."""
-    v = _vault(vault)
+    v = open_vault(vault)
     cat = Catalog.load(v)
     src, dst = cat.resolve(src), cat.resolve(dst)
     cat.merge(src, dst)
@@ -115,7 +117,7 @@ def concept_merge(src: str, dst: str, vault: VaultOpt = None) -> None:
 
 
 @concept_app.command("duplicates")
-@_errors
+@cli_command
 def concept_duplicates(
     limit: Annotated[int, typer.Option(help="pairs to show")] = 20, vault: VaultOpt = None
 ) -> None:
@@ -123,14 +125,11 @@ def concept_duplicates(
     command for each. Read-only: it merges nothing."""
     from keepfold import duplicates, semantic
 
-    v = _vault(vault)
+    v = open_vault(vault)
     typer.echo(duplicates.report(*duplicates.find(v, semantic.embedder_at(v.root), limit)))
 
 
-# ---- replay, backup, undo, import -----------------------------------------------
-
-
-def _why(st) -> str:
+def state_reason(st) -> str:
     """Short reason for a concept's new state, from the Solid criteria it misses."""
     if st is None:
         return "no events"
@@ -156,12 +155,12 @@ def _why(st) -> str:
     return "; ".join(why) or st.state
 
 
-def _sync_lines(report: dict[str, list[str]]) -> list[str]:
+def sync_report_lines(report: dict[str, list[str]]) -> list[str]:
     return [f"{what} {item}" for what, items in report.items() for item in items]
 
 
 @catalog_app.command("sync")
-@_errors
+@cli_command
 def catalog_sync_cmd(vault: VaultOpt = None) -> None:
     """Make catalog.yaml agree with domains/, areas/ and concepts/; never deletes."""
-    typer.echo("\n".join(_sync_lines(catalog_sync(_vault(vault)))) or "catalog in sync")
+    typer.echo("\n".join(sync_report_lines(catalog_sync(open_vault(vault)))) or "catalog in sync")

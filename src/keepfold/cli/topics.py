@@ -1,4 +1,7 @@
-"""TODO docstring for topics."""
+"""The `topics` group: the topic tree of hubs, filing a page under a hub, rebuilds and splits.
+
+Splits and attaches are proposals written to a file first; applying one needs its hash.
+"""
 
 from __future__ import annotations
 
@@ -12,7 +15,7 @@ from keepfold import (
     render,
 )
 from keepfold.catalog import Catalog
-from keepfold.cli.common import VaultOpt, _errors, _vault
+from keepfold.cli.common import VaultOpt, cli_command, open_vault
 from keepfold.vault import (
     VaultError,
 )
@@ -25,7 +28,7 @@ def _topics(vault: Path | None, embed: bool = False):
     from keepfold import semantic
     from keepfold.index import Index
 
-    v = _vault(vault)
+    v = open_vault(vault)
     model = semantic.embedder_at(v.root) if embed else None
     if embed and model is None:
         raise VaultError("invalid_argument", semantic.NOT_SET_UP)
@@ -36,7 +39,7 @@ DryRun = Annotated[bool, typer.Option("--dry-run", help="Report what would chang
 
 
 @topics_app.command("status")
-@_errors
+@cli_command
 def topics_status(vault: VaultOpt = None) -> None:
     """Counts: hubs per depth, hubs over the split size, unfiled pages."""
     from keepfold import topics
@@ -74,7 +77,7 @@ TopicsAttachLimit = Annotated[
 
 
 @topics_app.command("attach")
-@_errors
+@cli_command
 def topics_attach(
     dry_run: DryRun = False,
     margin: TopicsAttachMargin = None,
@@ -106,7 +109,7 @@ def topics_attach(
             f"  {p} -> {a.hub} ({a.score:.3f}): {render.term(idx._notes[p]['title'])} -> "
             f"{render.term(tree.title[a.hub])}"
         )
-    if not dry_run:  # CHAT-SORTING-3DEC §8.9: `filed` events, as the night pass writes
+    if not dry_run:  # `filed` events, as the night pass writes
         record.file(
             v,
             night_file.PASS,
@@ -118,7 +121,7 @@ def topics_attach(
 
 
 @topics_app.command("build")
-@_errors
+@cli_command
 def topics_build(dry_run: DryRun = False, vault: VaultOpt = None) -> None:
     """Regenerate the generated hub sections (Part of line, Sub-topics, Conversations, Areas)
     and the month pages' Links in place; hand-written text is never rewritten."""
@@ -176,7 +179,7 @@ def _apply_split(v, idx, embed, hub: str, prop: dict) -> None:
 
 
 @topics_app.command("split")
-@_errors
+@cli_command
 def topics_split(
     hub: Annotated[str | None, typer.Argument(help="The hub to split.")] = None,
     propose: Annotated[
@@ -236,7 +239,7 @@ TopicsEvalSplits = Annotated[
 
 
 @topics_app.command("eval")
-@_errors
+@cli_command
 def topics_eval(
     margins: TopicsEvalMargins = "0.01,0.02,0.03",
     floor: TopicsEvalFloor = None,

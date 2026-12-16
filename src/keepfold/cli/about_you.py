@@ -1,4 +1,9 @@
-"""TODO docstring for about_you."""
+"""The commands about what Keepfold knows of you: `claims` (and the hidden `saved` and `know`
+that it replaced) and the `voice` group for your own sent messages.
+
+They print claim text from your pages, so each one refuses inside an excluded folder
+(`refuse_if_excluded`): an AI agent there could read the lines through the terminal.
+"""
 
 from __future__ import annotations
 
@@ -12,7 +17,7 @@ import typer
 from keepfold import (
     render,
 )
-from keepfold.cli.common import VaultOpt, _errors, _refuse_excluded, _vault
+from keepfold.cli.common import VaultOpt, cli_command, open_vault, refuse_if_excluded
 from keepfold.cli.root import app
 from keepfold.events import (
     EventLog,
@@ -24,7 +29,7 @@ from keepfold.vault import (
 
 
 @app.command("claims")
-@_errors
+@cli_command
 def claims_cmd(
     tier: Annotated[
         str | None, typer.Option(help="Only this tier: confirmed, agent, exposed, typed or legacy.")
@@ -53,8 +58,8 @@ def claims_cmd(
         return know_cmd(vault)
     if tier is not None and tier not in claims.TIERS:
         raise VaultError("invalid_argument", f"--tier must be one of {', '.join(claims.TIERS)}.")
-    _refuse_excluded("list claims")
-    v = _vault(vault)
+    refuse_if_excluded("list claims")
+    v = open_vault(vault)
     log = EventLog(v)
     events = list(log.iter_events())
     sample = {n.id for n in v.iter_notes("me") if n.fields.get("sample") is True}
@@ -68,14 +73,14 @@ def claims_cmd(
 
 
 @app.command("saved", hidden=True)  # now `claims --unasked`
-@_errors
+@cli_command
 def saved_cmd(days: int = 14, vault: VaultOpt = None) -> None:
     """What was saved about you without your say: claim lines an assistant wrote unasked or
     from outside text, then recent me/ changes, each with its undo. Read-only."""
     from keepfold import claims
 
-    _refuse_excluded("list saved lines")
-    v = _vault(vault)
+    refuse_if_excluded("list saved lines")
+    v = open_vault(vault)
     out = claims.saved(v, EventLog(v).iter_events(), local_day(datetime.now(UTC)), days)
     typer.echo(f"Claim lines saved unasked: {len(out['claims'])}")
     for r in out["claims"]:
@@ -106,7 +111,7 @@ def saved_cmd(days: int = 14, vault: VaultOpt = None) -> None:
 
 
 @app.command("know", hidden=True)  # now `claims --summary`
-@_errors
+@cli_command
 def know_cmd(vault: VaultOpt = None) -> None:
     """How well Keepfold knows you: per me/ page, live claims by tier. Read-only."""
     from keepfold import know
@@ -114,7 +119,7 @@ def know_cmd(vault: VaultOpt = None) -> None:
     def counts(d: dict) -> str:
         return ", ".join(f"{k} {n}" for k, n in d.items())
 
-    _refuse_excluded("report")
+    refuse_if_excluded("report")
 
     def split(p: dict) -> str:  # idea 11: who gave the confirmed lines their yes
         n = p["tiers"]["confirmed"]
@@ -127,7 +132,7 @@ def know_cmd(vault: VaultOpt = None) -> None:
             else ""
         )
 
-    v = _vault(vault)
+    v = open_vault(vault)
     out = know.report(v, EventLog(v).iter_events(), local_day(datetime.now(UTC)))
     for p in out["pages"]:
         if p["private"]:
@@ -144,7 +149,7 @@ voice_app = typer.Typer(help="Your own sent messages (voice samples).")
 
 
 @voice_app.callback(invoke_without_command=True)
-@_errors
+@cli_command
 def voice_cmd(ctx: typer.Context, vault: VaultOpt = None) -> None:
     """Count voice samples per audience and channel."""
 
@@ -152,7 +157,7 @@ def voice_cmd(ctx: typer.Context, vault: VaultOpt = None) -> None:
 
     if ctx.invoked_subcommand is not None:
         return
-    v = _vault(vault)
+    v = open_vault(vault)
     counts = Counter(
         (str(s.get("audience")), str(s.get("channel"))) for s in voice.rows(v, voice.SAMPLES)
     )
@@ -163,7 +168,7 @@ def voice_cmd(ctx: typer.Context, vault: VaultOpt = None) -> None:
 
 
 @voice_app.command("import")
-@_errors
+@cli_command
 def voice_import(
     file: Path,
     audience: Annotated[str, typer.Option(help="A tag (professor) or people/<slug>.")],
@@ -176,7 +181,7 @@ def voice_import(
     """Add your own sent messages, separated by lines of `---`, as voice samples."""
     from keepfold import voice
 
-    v = _vault(vault)
+    v = open_vault(vault)
     try:
         text = file.read_bytes().decode("utf-8")
     except (OSError, UnicodeDecodeError) as e:
@@ -186,7 +191,7 @@ def voice_import(
 
 
 @voice_app.command("measure")
-@_errors
+@cli_command
 def voice_measure(
     propose: Annotated[
         bool,
@@ -197,7 +202,7 @@ def voice_measure(
     """Count how you write (sentence length, questions, greetings...) from your samples."""
     from keepfold import voice
 
-    v = _vault(vault)
+    v = open_vault(vault)
     m = voice.measure(v)
     if not m:
         typer.echo(

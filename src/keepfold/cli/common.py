@@ -1,4 +1,11 @@
-"""TODO docstring for common."""
+"""What every command group shares: the `--vault` option and other option types, the vault a
+command opens, and the wrapper every command carries.
+
+`cli_command` prints a VaultError as one line on stderr and exits 1, and after a successful
+command commits the vault files it wrote. `open_vault` is the one way a command gets its vault;
+it runs the vault format upgrade first. Command modules import from here; this module imports
+no command module.
+"""
 
 from __future__ import annotations
 
@@ -31,17 +38,17 @@ VaultOpt = Annotated[
 ]
 
 
-def _pointer() -> Path:
+def config_path() -> Path:
     return Path.home() / ".keepfold" / "config.yaml"
 
 
-def _write_config(**keys) -> Path:
+def write_config(**keys) -> Path:
     """Set `keys` in ~/.keepfold/config.yaml, keeping its other keys (exclude)."""
     return taint.write_config(keys)
 
 
-def _upgrade(v: Vault) -> None:
-    """D7 §2.3: a CLI command runs the vault format migrations in the foreground, progress on
+def upgrade_vault_format(v: Vault) -> None:
+    """A CLI command runs the vault format migrations in the foreground, progress on
     stderr. Not in a source checkout (a dev run never upgrades a real vault; `keepfold migrate`
     does it there) and not while stamps are off (tests)."""
     from keepfold import migrate as migrate_mod
@@ -51,28 +58,28 @@ def _upgrade(v: Vault) -> None:
         migrations.ensure(v, say=lambda line: typer.echo(line, err=True))
 
 
-def _vault(path: Path | Vault | None, upgrade: bool = True) -> Vault:
+def open_vault(path: Path | Vault | None, upgrade: bool = True) -> Vault:
     """The command's vault; `upgrade` False for the commands that never migrate (the hooks'
     `session sweep` and `doctor`; `mcp`'s server does it in a thread)."""
     if isinstance(path, Vault):  # undo reruns commands on its locked Vault (the lock is per Vault)
         return path
     _opened.append(Vault(vault_dir(path)))
     if upgrade:
-        _upgrade(_opened[-1])
+        upgrade_vault_format(_opened[-1])
     return _opened[-1]
 
 
-def _tomb_vault(path: Path | None) -> Vault | None:
-    """The vault whose tombstone a chat-export import checks (R17); none when no vault is set
+def open_vault_if_set(path: Path | None) -> Vault | None:
+    """The vault whose tombstone a chat-export import checks; none when no vault is set
     (the export folder does not need one)."""
     try:
-        return _vault(path, upgrade=False)
+        return open_vault(path, upgrade=False)
     except VaultError:
         return None
 
 
-def _sweep(v: Vault | None) -> None:
-    """R17b: before a command that imports or digests, a forget another device synced in is
+def apply_synced_forgets(v: Vault | None) -> None:
+    """Before a command that imports or digests, a forget another device synced in is
     applied to this vault's files, as the app's periodic pass would (never raises)."""
     if v is not None:
         from keepfold import forget
@@ -80,14 +87,14 @@ def _sweep(v: Vault | None) -> None:
         forget.sweep_synced(v)
 
 
-def _refuse_excluded(action: str) -> None:
+def refuse_if_excluded(action: str) -> None:
     """Commands that print me/ text refuse inside an `exclude:` folder, as the server does:
     an agent there could otherwise read the user's lines through Bash."""
     if folder := taint.excluded(*taint.session_dirs()):
         raise VaultError("invalid_argument", f"{folder} is excluded; refusing to {action}.")
 
 
-_opened: list[Vault] = []  # the vaults this command opened; _errors commits what it wrote
+_opened: list[Vault] = []  # the vaults this command opened; cli_command commits what it wrote
 
 
 _depth = 0  # undo reruns replay and today; only the outermost command commits
@@ -101,7 +108,7 @@ def _commit_cli(name: str) -> None:
             session_mod._commit(v, f"keepfold: cli {name}", v.wrote_since(0))
 
 
-def _errors(fn):
+def cli_command(fn):
     """Print a VaultError as one line on stderr and exit 1, instead of a traceback. On
     success, commit the vault files the command wrote (not for `mcp`: its sessions commit)."""
 
@@ -126,8 +133,8 @@ def _errors(fn):
 
 
 # Annotated with real defaults: the app calls `backup(vault=...)` in-process, where an old-style
-# `= typer.Option(False)` default is an OptionInfo object, which is truthy (8-11 Dec the app's
-# Backup button wrote --no-private zips)
+# `= typer.Option(False)` default is an OptionInfo object, which is truthy: the app's Backup
+# button once wrote --no-private zips.
 NoPrivate = Annotated[
     bool,
     typer.Option(
@@ -164,7 +171,7 @@ PassStdin = Annotated[
 ]
 
 
-def _tty() -> bool:
+def is_terminal() -> bool:
     """stdin and stdout are both a real terminal (E3: a pipe or an AI app's runner is not; nor
     is NUL, which Windows calls a tty, so stdin must also be a console)."""
     try:

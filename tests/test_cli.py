@@ -899,7 +899,7 @@ def test_ask_prints_the_answer_sources_and_model(vault, monkeypatch):
     assert r.exit_code == 1 and "only in a real terminal" in r.output and seen == [False]
     from keepfold.cli import search
 
-    monkeypatch.setattr(search, "_tty", lambda: True)
+    monkeypatch.setattr(search, "is_terminal", lambda: True)
     from keepfold.app import hello
 
     monkeypatch.setattr(hello, "verify", lambda *a: (True, None))  # D-16: the Hello pass
@@ -926,7 +926,7 @@ def test_browse_import_takeout_says_how_many_rows_were_skipped(vault, monkeypatc
     from keepfold.browse import build
     from keepfold.cli import browse
 
-    monkeypatch.setattr(browse, "_browse_sources", lambda *a: [])
+    monkeypatch.setattr(browse, "browse_sources", lambda *a: [])
     monkeypatch.setattr(semantic, "load_embedder", lambda *a, **k: None)
     monkeypatch.setattr(localllm, "enabled", lambda: False)
     monkeypatch.setattr(build, "run", lambda *a, **k: {"takeout": 0})

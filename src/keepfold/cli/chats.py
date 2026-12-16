@@ -1,4 +1,9 @@
-"""TODO docstring for chats."""
+"""Saved AI chats: the `chats` group, `import-chats`, `safety-net`, `fact-harvest` and the
+`harvest` group.
+
+Imported chats are read-only history. The harvest turns them into pages and about-me lines,
+and every run is one session that `keepfold undo` can take back.
+"""
 
 from __future__ import annotations
 
@@ -14,7 +19,13 @@ from keepfold import (
     render,
 )
 from keepfold.catalog import Catalog
-from keepfold.cli.common import VaultOpt, _errors, _sweep, _tomb_vault, _vault
+from keepfold.cli.common import (
+    VaultOpt,
+    apply_synced_forgets,
+    cli_command,
+    open_vault,
+    open_vault_if_set,
+)
 from keepfold.cli.evaluate import eval_app
 from keepfold.cli.root import app
 from keepfold.events import (
@@ -30,7 +41,7 @@ chats_app = typer.Typer(invoke_without_command=True)
 
 
 @chats_app.callback()
-@_errors
+@cli_command
 def chats_cmd(
     ctx: typer.Context,
     since: Annotated[
@@ -46,7 +57,7 @@ def chats_cmd(
 
     if ctx.invoked_subcommand:
         return
-    v = _vault(vault)
+    v = open_vault(vault)
     saved = {c for _, c in chats.saved_ids(EventLog(v).iter_events())}
     for c in chats.list_chats(saved, since, limit):
         mark = " [saved]" if c["saved"] else ""
@@ -58,7 +69,7 @@ def chats_cmd(
 
 
 @chats_app.command("archive")
-@_errors
+@cli_command
 def chats_archive_cmd(
     dry_run: Annotated[
         bool, typer.Option("--dry-run", help="List the pages that would move; change nothing.")
@@ -76,7 +87,7 @@ def chats_archive_cmd(
     them). New chat pages go there too. --undo moves them back."""
     from keepfold import chat_archive
 
-    v = _vault(vault)
+    v = open_vault(vault)
     where, to = (CHAT_ARCHIVE, "resources") if undo else ("resources", CHAT_ARCHIVE)
     r = chat_archive.move(v, undo=undo, dry_run=dry_run)
     n = len(r["ids"])
@@ -130,7 +141,7 @@ ImportChatsAuto = Annotated[
 
 
 @app.command("import-chats")
-@_errors
+@cli_command
 def import_chats_cmd(
     export: ImportChatsExport = None,
     source: ImportChatsSource = None,
@@ -146,8 +157,8 @@ def import_chats_cmd(
     if auto:
         from keepfold import chat_import
 
-        v = _vault(vault)
-        _sweep(v)
+        v = open_vault(vault)
+        apply_synced_forgets(v)
         counts = chat_import.run(
             v,
             progress=lambda k, n, s: (
@@ -163,8 +174,8 @@ def import_chats_cmd(
         return
     if export is None:
         raise VaultError("invalid_argument", "Give the export to import, or --auto.")
-    tv = _tomb_vault(vault)
-    _sweep(tv)
+    tv = open_vault_if_set(vault)
+    apply_synced_forgets(tv)
     got = chats.import_export(export, source, vault=tv)
     source, n = got
     typer.echo(
@@ -175,7 +186,7 @@ def import_chats_cmd(
 
 
 @app.command("safety-net")
-@_errors
+@cli_command
 def safety_net_cmd(
     dry_run: Annotated[
         bool, typer.Option("--dry-run", help="Print what would be recorded; write nothing.")
@@ -199,7 +210,7 @@ def safety_net_cmd(
     repeated. The app runs it after each chat import."""
     from keepfold import safety_net, semantic
 
-    v = _vault(vault)
+    v = open_vault(vault)
     if undo:
         n = safety_net.undo(v, chat)
         typer.echo(f"voided {n} safety-net event{'s' * (n != 1)}")
@@ -224,7 +235,7 @@ def safety_net_cmd(
 
 
 @app.command("fact-harvest")
-@_errors
+@cli_command
 def fact_harvest_cmd(vault: VaultOpt = None) -> None:
     """Save facts you stated about yourself in your recent chat pages (where you live, work or
     study, what you work on, tools, goals, preferences) as about-me guesses, with a local model
@@ -232,7 +243,7 @@ def fact_harvest_cmd(vault: VaultOpt = None) -> None:
     runs it after each chat import; `keepfold undo <session>` takes a pass back."""
     from keepfold import fact_harvest
 
-    v = _vault(vault)
+    v = open_vault(vault)
     runner = fact_harvest.cli_runner()
     if runner is None:
         typer.echo("No local model is loaded: load the small model, then run this again.")
@@ -295,7 +306,7 @@ def _print_harvest(r: dict) -> None:
 
 @harvest_app.command("status")
 @eval_app.command("harvest", hidden=True)  # now `harvest status`
-@_errors
+@cli_command
 def harvest_status(
     since: HarvestStatusSince = None,
     json_out: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
@@ -309,7 +320,7 @@ def harvest_status(
 
     if since is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", since):
         raise VaultError("invalid_argument", "--since must be a day like 2026-11-01.")
-    v = _vault(vault)
+    v = open_vault(vault)
     idx = Index(v, Catalog.load(v))
     embed = semantic.embedder_at(v.root)
     r = harvest.status(

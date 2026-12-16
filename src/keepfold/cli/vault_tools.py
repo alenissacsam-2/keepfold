@@ -1,4 +1,6 @@
-"""TODO docstring for vault_tools."""
+"""Maintenance commands on the vault's pages: `lint`, `agent-text`, `relink`, `rollups`,
+`reflect` and `pack`.
+"""
 
 from __future__ import annotations
 
@@ -11,7 +13,7 @@ from keepfold import (
     render,
 )
 from keepfold.catalog import Catalog
-from keepfold.cli.common import VaultOpt, _errors, _vault
+from keepfold.cli.common import VaultOpt, cli_command, open_vault
 from keepfold.cli.root import app
 from keepfold.events import (
     local_day,
@@ -22,7 +24,7 @@ from keepfold.vault import (
 
 
 @app.command("lint")
-@_errors
+@cli_command
 def lint_cmd(
     findability: Annotated[
         bool,
@@ -37,7 +39,7 @@ def lint_cmd(
     """List vault problems to fix and add a line to log.md."""
     from keepfold import lint as lint_mod
 
-    v = _vault(vault)
+    v = open_vault(vault)
     findings, totals = lint_mod.lint_report(v)
     for f in findings:
         typer.echo(render.term(f"{f['kind']}: {f['id']} - {f['detail']}"))
@@ -58,7 +60,7 @@ def lint_cmd(
 
 
 @app.command("agent-text")
-@_errors
+@cli_command
 def agent_text_cmd(vault: VaultOpt = None) -> None:
     """Print every fixed string an agent can see (server instructions, tool descriptions, next
     hints, SKILL.md, hook templates, the rule-file block), then its size per app profile."""
@@ -68,7 +70,7 @@ def agent_text_cmd(vault: VaultOpt = None) -> None:
     for label, channel, text in srcs:
         typer.echo(f"== {label} [{channel}] ({len(text)} chars) ==\n{text}\n")
     try:  # the owner's profiles when a vault is set; DEFAULT otherwise (no vault text is read)
-        data = profiles.load(_vault(vault))
+        data = profiles.load(open_vault(vault))
     except VaultError:
         data = profiles.DEFAULT
     typer.echo("== chars per app profile ==")
@@ -77,7 +79,7 @@ def agent_text_cmd(vault: VaultOpt = None) -> None:
 
 
 @app.command("relink")
-@_errors
+@cli_command
 def relink_cmd(
     dry_run: Annotated[
         bool, typer.Option("--dry-run", help="Report what would change; write nothing.")
@@ -89,14 +91,14 @@ def relink_cmd(
     report unresolved links."""  # \[ keeps Rich markup in --help from eating [links]
     from keepfold import relink
 
-    out = relink.run(_vault(vault), dry_run=dry_run)
+    out = relink.run(open_vault(vault), dry_run=dry_run)
     for line in relink.report_lines(out):
         typer.echo(line)
     typer.echo("dry run: nothing written" if dry_run else "written")
 
 
 @app.command("rollups")
-@_errors
+@cli_command
 def rollups_cmd(
     since: Annotated[
         str | None, typer.Option(help="Only periods ending in or after this month (YYYY-MM).")
@@ -107,7 +109,7 @@ def rollups_cmd(
     built by code, no model. Only pages whose text changed are written."""
     from keepfold import rollups
 
-    out = rollups.run(_vault(vault), since)
+    out = rollups.run(open_vault(vault), since)
     typer.echo(
         "rollups: nothing changed"
         if out is None
@@ -116,12 +118,12 @@ def rollups_cmd(
 
 
 @app.command("reflect")
-@_errors
+@cli_command
 def reflect_cmd(vault: VaultOpt = None) -> None:
     """Show the reflect pack: unconfirmed lines, emerging clusters, old fleeting lines, week."""
     from keepfold import reflect as reflect_mod
 
-    v = _vault(vault)
+    v = open_vault(vault)
     out = reflect_mod.reflect(v, Catalog.load(v), datetime.now(UTC))
     typer.echo(
         f"Unconfirmed about-me lines: {len(out['unconfirmed'])}"
@@ -154,7 +156,7 @@ def reflect_cmd(vault: VaultOpt = None) -> None:
 
 
 @app.command("pack")
-@_errors
+@cli_command
 def pack_cmd(
     name: Annotated[
         str, typer.Argument(help="general, coding, writing, interview, research or review")
@@ -172,7 +174,7 @@ def pack_cmd(
     if chars not in packs.SIZES:
         typer.echo("error: --chars is 1500 or 5000.", err=True)
         raise typer.Exit(2)
-    text = packs.pack(_vault(vault), name, chars)
+    text = packs.pack(open_vault(vault), name, chars)
     if not text:
         typer.echo("Nothing to pack yet: add lines to me/core.md or me/preferences.md.", err=True)
         raise typer.Exit(1)

@@ -1,4 +1,9 @@
-"""TODO docstring for recovery."""
+"""Getting an earlier state back: `restore` (a backup into a new folder), `undo` (revert one
+session's commit) and `history` (one page's git history, show and restore).
+
+`undo` keeps a later session's text where the two overlap and never touches the private
+browse pages. `restore` never writes over a vault.
+"""
 
 from __future__ import annotations
 
@@ -15,7 +20,7 @@ import typer
 from keepfold import backup as backup_mod
 from keepfold import session as session_mod
 from keepfold.cli.backups import run_with_secret, stdin_secret
-from keepfold.cli.common import PassStdin, VaultOpt, _errors, _tomb_vault, _vault
+from keepfold.cli.common import PassStdin, VaultOpt, cli_command, open_vault, open_vault_if_set
 from keepfold.cli.root import app
 from keepfold.cli.study import replay, today
 from keepfold.events import (
@@ -104,7 +109,7 @@ class _RestoreAnswers:
 
 def _default_restore_dest(vault: Path | None) -> Path:
     """A new folder beside the vault, named for the time."""
-    root = _vault(vault).root
+    root = open_vault(vault).root
     return root.parent / f"{root.name}-restored-{datetime.now():%Y%m%d-%H%M}"
 
 
@@ -122,7 +127,7 @@ def _restore_source(zip_path: Path | None, latest: bool, vault: Path | None) -> 
             "Give either a backup path or --latest, not "
             "both. With --latest the restore folder is chosen for you.",
         )
-    folder = backup_mod.folder(_vault(vault).root)
+    folder = backup_mod.folder(open_vault(vault).root)
     found = backup_mod.zips(folder, reason)
     if not found:
         raise VaultError(
@@ -203,7 +208,7 @@ RestoreNoChats = Annotated[
 
 
 @app.command()
-@_errors
+@cli_command
 def restore(
     zip_path: RestoreZipPath = None,
     dest: RestoreDest = None,
@@ -228,7 +233,7 @@ def restore(
     answers.check_flags()
     zip_path = _restore_source(zip_path, latest, vault)
     dest = dest or _default_restore_dest(vault)
-    beside = _tomb_vault(vault)  # its forget ledger; none on a device with no vault yet
+    beside = open_vault_if_set(vault)  # its forget ledger; none on a device with no vault yet
     warned: list[str] = []
     out = run_with_secret(
         lambda pw, rk: backup_mod.restore(
@@ -424,13 +429,13 @@ def _commit_undo(v: Vault, session_id: str) -> None:
 
 
 @app.command()
-@_errors
+@cli_command
 def undo(session_id: str, vault: VaultOpt = None) -> None:
     """Revert a session's vault commit; where a later session changed the same lines, the later
     text is kept. Then restamp props and Today.md and commit."""
     if not SESSION_ID_RE.fullmatch(session_id):
         raise VaultError("invalid_argument", "The session id looks like s_<26-char ULID>.")
-    v = _vault(vault)
+    v = open_vault(vault)
     private_kept = _require_git_history()
     with v.lock():
         commit, subject = _find_session_commit(v, session_id)
@@ -498,7 +503,7 @@ HistoryLimit = Annotated[
 
 
 @app.command()
-@_errors
+@cli_command
 def history(
     page: HistoryPage,
     *,
@@ -517,7 +522,7 @@ def history(
 
     if show and restore:
         raise VaultError("invalid_argument", "Use --show or --restore, not both.")
-    v = _vault(vault)
+    v = open_vault(vault)
     emit = functools.partial(_emit_history, as_json)
     try:
         if show:

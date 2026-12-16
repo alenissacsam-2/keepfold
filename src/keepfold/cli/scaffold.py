@@ -1,4 +1,9 @@
-"""TODO docstring for scaffold."""
+"""`keepfold init`, the code behind it, and the `sample` group.
+
+`init_vault` makes the vault folders, starter pages, .gitignore, git repo and pre-push hook
+(a vault never pushes). It is safe to rerun and never changes an existing note. It points
+`~/.keepfold/config.yaml` at the vault only when that names none, or with `--default`.
+"""
 
 from __future__ import annotations
 
@@ -17,7 +22,14 @@ from keepfold import (
     taint,
     vault_format,
 )
-from keepfold.cli.common import VaultOpt, _errors, _pointer, _upgrade, _vault, _write_config
+from keepfold.cli.common import (
+    VaultOpt,
+    cli_command,
+    config_path,
+    open_vault,
+    upgrade_vault_format,
+    write_config,
+)
 from keepfold.cli.root import app
 from keepfold.cli.vault_layout import (
     BASES,
@@ -67,11 +79,8 @@ def _obsidian(vault: Vault, did: list, skipped: list) -> None:
             did.append(rel)
 
 
-# ---- init, doctor ---------------------------------------------------------------
-
-
 @app.command()
-@_errors
+@cli_command
 def init(
     path: Path,
     default: Annotated[
@@ -81,12 +90,12 @@ def init(
 ) -> None:
     """Create or adopt a vault (idempotent; never touches notes); point ~/.keepfold at it when no
     default vault is set yet, or with --default."""
-    _report(*_init(path.resolve(), default=default))
-    _upgrade(Vault(path.resolve()))  # a new vault takes every format step (D7 §2.3)
+    print_init_report(*init_vault(path.resolve(), default=default))
+    upgrade_vault_format(Vault(path.resolve()))  # a new vault takes every format step
     typer.echo("Next: run `keepfold app`")
 
 
-def _report(did: list[str], skipped: list[str], warned: list[str] = ()) -> None:
+def print_init_report(did: list[str], skipped: list[str], warned: list[str] = ()) -> None:
     for line in did:
         typer.echo(f"created  {line}")
     for line in skipped:
@@ -106,7 +115,7 @@ def install_folder(p: Path) -> Path | None:
 
 @dataclass
 class _InitLog:
-    """What `_init` did, left alone and warned about: the three lists it returns."""
+    """What `init_vault` did, left alone and warned about: the three lists it returns."""
 
     did: list[str] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)
@@ -199,7 +208,7 @@ def _git_defaults(root: Path, vault: Vault, log: _InitLog) -> None:
             log.did.append("git commit keepfold: init")
 
 
-def _init(root: Path, default: bool = False) -> tuple[list[str], list[str], list[str]]:
+def init_vault(root: Path, default: bool = False) -> tuple[list[str], list[str], list[str]]:
     """The work of `keepfold init`: (created, skipped, warnings). The ~/.keepfold pointer moves
     only when it names no vault yet or `default` is set (every chat's hook and server read it)."""
     _check_root(root)
@@ -232,13 +241,14 @@ def _init(root: Path, default: bool = False) -> tuple[list[str], list[str], list
         _git_defaults(root, vault, log)
     else:  # the owner's choice; an existing .git is left as it is
         log.skipped.append("git (off in settings)")
-    return _init_pointer(root, default, log.did, log.skipped, log.warned)
+    return point_config_at_vault(root, default, log.did, log.skipped, log.warned)
 
 
-def _init_pointer(
+def point_config_at_vault(
     root: Path, default: bool, did: list[str], skipped: list[str], warned: list[str]
 ) -> tuple[list[str], list[str], list[str]]:
-    """The last step of `_init`: point ~/.keepfold at the vault if it names none (or `default`)."""
+    """The last step of `init_vault`: point ~/.keepfold at the vault if it names none, or when
+    `default` is set."""
     current = taint.config().get("vault")
     if not current:  # a first setup: What's new starts at this version, not at BEFORE_NEWS
         from keepfold.app import news
@@ -259,9 +269,9 @@ def _init_pointer(
             "system can empty. Pick a folder in your home folder."
         )
     elif default or not current:
-        did.append(f"pointer {_write_config(vault=str(root))}")
+        did.append(f"pointer {write_config(vault=str(root))}")
     elif Path(current).resolve() == root:
-        skipped.append(f"pointer {_pointer()}")
+        skipped.append(f"pointer {config_path()}")
     else:
         warned.append(
             f'kept the default vault {current}; run `keepfold init "{root}" '
@@ -274,12 +284,12 @@ sample_app = typer.Typer(no_args_is_help=True, help="The sample vault (a made-up
 
 
 @sample_app.command("remove")
-@_errors
+@cli_command
 def sample_remove(vault: VaultOpt = None) -> None:
     """Delete the `sample: true` pages and void the sample events (history stays)."""
     from keepfold import sample as sample_mod
 
-    v = _vault(vault)
+    v = open_vault(vault)
     removed, n = sample_mod.remove(v)
     for rel in removed:
         typer.echo(f"removed  {rel}")

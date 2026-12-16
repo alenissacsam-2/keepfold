@@ -1,4 +1,8 @@
-"""TODO docstring for night."""
+"""The `night` group: the night passes (reading chats, filing them into topics).
+
+`on` and `off` set whether the app runs them with its chat import (`app.night` in the config),
+`status` shows each pass, and `run` does one pass now in the foreground.
+"""
 
 from __future__ import annotations
 
@@ -11,7 +15,7 @@ import typer
 from keepfold import (
     taint,
 )
-from keepfold.cli.common import VaultOpt, _errors, _vault
+from keepfold.cli.common import VaultOpt, cli_command, open_vault
 from keepfold.events import (
     EventLog,
 )
@@ -63,13 +67,13 @@ def _night_counts(c: dict) -> str:
 
 
 @night_app.command("status")
-@_errors
+@cli_command
 def night_status(vault: VaultOpt = None) -> None:
     """Each night pass: on or off (`app.night`), its last run and result, what it waits for."""
     from keepfold import flags
     from keepfold.night import health, passes
 
-    v = _vault(vault)
+    v = open_vault(vault)
     on = flags.night()
     rows = {p["name"]: p for p in health.view(v.root)["passes"]}
     for name in passes._passes:
@@ -101,7 +105,7 @@ def _set_night(on: bool) -> None:
 
 
 @night_app.command("on")
-@_errors
+@cli_command
 def night_on() -> None:
     """Turn the night passes on (`app.night: true`): the app runs them with its chat import."""
     _set_night(True)
@@ -109,7 +113,7 @@ def night_on() -> None:
 
 
 @night_app.command("off")
-@_errors
+@cli_command
 def night_off() -> None:
     """Turn the night passes off (`app.night: false`)."""
     _set_night(False)
@@ -117,7 +121,7 @@ def night_off() -> None:
 
 
 @night_app.command("run")
-@_errors
+@cli_command
 def night_run(
     pass_: Annotated[
         str,
@@ -137,7 +141,7 @@ def night_run(
             "invalid_argument",
             f"No night pass {pass_!r}; the passes are {', '.join(passes._passes)}.",
         )
-    v = _vault(vault)
+    v = open_vault(vault)
     a, n0 = _night_app(v), len(list(EventLog(v).iter_events()))
     if pass_ == night_file.PASS:
         out = health.step(pass_, lambda: night_file.run(a, math.inf, now=True), a)
