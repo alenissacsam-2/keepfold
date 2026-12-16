@@ -56,10 +56,10 @@ def test_no_outside_hit_returns_the_same_list_and_never_reads_the_pool():
         raise AssertionError("pool read")
 
     h = [hit("a"), hit("b")]
-    assert (
-        anchor.place(h, WORDS, lambda i: origin.YOU, set(), boom, lambda i: None, lambda i: set())
-        is h
+    got = anchor.place(
+        h, WORDS, lambda i: origin.YOU, set(), boom, note=lambda i: None, ai_lines=lambda i: set()
     )
+    assert got is h
 
 
 def test_user_hit_below_the_claim_moves_directly_above_it():
@@ -311,9 +311,9 @@ def test_an_ai_answer_claim_is_judged_by_its_ai_sentences_not_its_whole_page():
         lambda i: tags[i],
         set(),
         lambda: {"other": 1.0},
-        notes.get,
-        lambda i: set(),
-        lambda h: " ".join(origin.ai_lines(notes[h["id"]]["body"])),
+        note=notes.get,
+        ai_lines=lambda i: set(),
+        chunk=lambda h: " ".join(origin.ai_lines(notes[h["id"]]["body"])),
     )
     assert ids(out) == ["stated", "ai"] and out[0]["anchor_for"] == "ai"
     assert out[0].get("match") != "anchor"  # the statement was among the hits: moved up
