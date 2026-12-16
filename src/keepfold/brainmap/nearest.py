@@ -1,7 +1,7 @@
 """Nearest-sample search in 3-D, by a dense scan for few points and a hashed grid for many.
 
-`_nearest` snaps points to the closest region sample; `_spots` and `_clearest` find the sample
-nearest a point that also has the most room."""
+`_nearest` gives each point its closest region sample, `_spots` its `k` closest; `_clearest`
+takes, for a page pushed out of its region, the near sample with the most room round it."""
 
 from __future__ import annotations
 

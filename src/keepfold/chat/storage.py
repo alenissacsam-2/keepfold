@@ -55,6 +55,7 @@ def _now() -> str:
 
 
 def new() -> str:
+    """A new chat id: a ULID."""
     from ulid import ULID  # lazy, as in events: its import is slow
 
     return str(ULID())
@@ -140,6 +141,7 @@ def list(vault: Vault) -> list:  # shadows the builtin on purpose: chat.list
 
 
 def delete(vault: Vault, id: str) -> bool:
+    """Delete chat `id`, its file and any memory-only copy; whether either was there."""
     p = _path(vault, id)
     with _LIVE_LOCK:
         gone = _live.pop(id, None) is not None
@@ -147,6 +149,7 @@ def delete(vault: Vault, id: str) -> bool:
 
 
 def delete_all(vault: Vault) -> int:
+    """Delete every chat, memory-only ones too; how many went."""
     folder = vault.root / DIR
     with _LIVE_LOCK:
         n = len(_live)

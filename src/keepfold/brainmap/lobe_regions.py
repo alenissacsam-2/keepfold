@@ -1,8 +1,9 @@
 """Regions: the 3-D sites of the lobes and the power diagram that cuts the volume among them.
 
 Sites come from classical MDS of the lobe affinity, then damped Lloyd moves with a capacity
-constraint (volume ~ count^0.65). The cerebellum, frontal pole and archive ring pools are
-chosen here from the lobes' kinds."""
+constraint (volume ~ count^0.65); `_assign` gives a point its cell and `_level` spreads pages
+over a region rank for rank. The routine lobes go to the cerebellum, the frontal ones to the
+frontal pole and the archive ones to the ring, by their kinds."""
 
 from __future__ import annotations
 

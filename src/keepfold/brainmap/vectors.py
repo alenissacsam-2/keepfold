@@ -1,7 +1,7 @@
 """Page vectors for the brain layout, read from the semantic vector cache.
 
-It only reads: it never embeds and never downloads a model. `memo` keeps the parsed cache
-between builds while the cache file's stamp is unchanged."""
+It only reads: it never embeds and never downloads a model. `memo` keeps the loaded vectors
+between builds while the vector store's stamp is unchanged."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ def _stamp(path) -> tuple[int, int] | None:
 
 def _heads(root, key) -> tuple[list[str], np.ndarray]:
     """`semantic.heads(root)`: the mapped float32 file's first rows when it holds the store as
-    of stamp `key` (no float16 blob is read or widened: R58 T6), else the store's."""
+    of stamp `key` (no float16 blob is read or widened), else the store's."""
     if key is not None and seams.allowed(root, "read"):
         try:
             p = root / semantic.store_rel(semantic.CACHE, semantic.active_model(root))

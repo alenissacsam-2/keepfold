@@ -170,7 +170,7 @@ def _private_names(vault: Vault) -> tuple:
 
 def has_private(vault: Vault) -> bool:
     """Whether Chat's private switch could show anything: a private page the kept index
-    leaves out (`ask.private_pages`) or a file under browse/private/ (D-16)."""
+    leaves out (`ask.private_pages`) or a file under browse/private/."""
     with _INDEX_LOCK:
         if _index(vault, FRESH)._private:
             return True
@@ -256,8 +256,8 @@ def digest(
     was studied (chat_study's range answer), the most visited sites (`_site_counts`), notes,
     saved AI chats and private notes written or changed, and journal lines, each section capped
     and only when it has something, then one line on what is left out. `unit`: "day", "week" or
-    "days" for the heading (chat_study.digest_days), else by the range. `cite` (Chat's route,
-    D20 D6): the notes, saved AI chats and private notes it shows go into it as sources, each
+    "days" for the heading (chat_study.digest_days), else by the range. `cite` (Chat's route):
+    the notes, saved AI chats and private notes it shows go into it as sources, each
     cited [n], as watch_list's days."""
     when = _when_phrase(lo, hi, today)
     sections = []

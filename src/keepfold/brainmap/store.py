@@ -1,7 +1,8 @@
 """What the brain map keeps on disk: the layout, the last blob and the build memo.
 
 All three are view caches under `.keepfold/`, written through the vault. `refresh` is the
-night pass that rebuilds the layout; `_blob_key` ties the stored blob to its inputs."""
+night pass that brings the memo's nearest-page table up to date; `_blob_key` ties the stored
+blob to its inputs."""
 
 from __future__ import annotations
 
@@ -436,7 +437,7 @@ _PART: dict = {}  # vault root -> (stamp, rows, the unfinished full search of th
 
 
 def refresh(root, until: float) -> dict:
-    """The night pass `brain` (R58 T6): bring MEMO's nearest-page table up to the vectors, so
+    """The night pass `brain`: bring MEMO's nearest-page table up to the vectors, so
     the app's next build after a restart patches it instead of searching every page against
     every page (minutes at 50,000 pages). A few changed pages are patched; a table that is
     missing or far behind is searched in full, a block of pages at a time, and a tick that runs
