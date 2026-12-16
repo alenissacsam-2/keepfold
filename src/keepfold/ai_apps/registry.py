@@ -1,0 +1,145 @@
+"""The list of supported AI apps, in the order the Connect page shows them, and the periodic
+refresh of the Keepfold block in the rules files that already hold one."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from . import other_apps, rules
+from .claude_code import ClaudeCode
+from .codex_hermes import Codex, Hermes
+from .files import START, _read
+from .json_targets import (
+    PASTE_COPILOT,
+    PASTE_CURSOR,
+    ClaudeDesktop,
+    Gemini,
+    JsonTarget,
+    RuleJson,
+    Windsurf,
+)
+from .other_apps import CLINE_ID, Antigravity, LMStudio, Zed
+from .rules import Rules
+
+__all__ = (
+    "refresh_rules",
+    "CURSOR_RULE",
+    "CURSOR_HEAD",
+    "VSCODE_RULE",
+    "VSCODE_HEAD",
+    "targets",
+    "by_id",
+)
+
+
+def refresh_rules(base: dict | None) -> list[dict]:
+    """The app's periodic check (each automatic chat-import pass, every 5 minutes): rewrite
+    the Keepfold block where a rules file holds one and the pinned core changed since. Never
+    adds a block; a file it cannot read, or a block it cannot build (a busy or unreadable
+    vault), is skipped, so a passing error never strips the core. Rows of what it rewrote."""
+    have = []
+    for t in targets():
+        try:
+            if isinstance(t, Rules) and START in (_read(t.rule_path()) or ""):
+                have.append(t)
+        except OSError, ValueError:
+            pass
+    if base is None or not have:
+        return []
+    out = []
+    for t in have:
+        try:
+            out += [
+                {"id": t.id, "label": t.label, **r}
+                for r in t._rule_write(True, rules.rule_block(base, t.CLIENT))
+            ]
+        except Exception:  # noqa: BLE001  (the next pass tries again)
+            pass
+    return out
+
+
+# The rules files that carry the Keepfold block. Cursor documents no global
+# rules file (its User Rules live in its settings database; `.cursor/rules` is per project),
+# so Keepfold keeps an always-applied rule at ~/.cursor/rules/keepfold.mdc: Cursor applies it in
+# the home folder as a project; for every project the owner pastes packs.USE_TEXT into its
+# User Rules (PASTE_CURSOR, docs/CONNECT.md). VS Code applies every `*.instructions.md` in the
+# user profile's prompts folder to Copilot chats in any workspace
+# (`.github/copilot-instructions.md` is per repository). Codex reads ~/.codex/AGENTS.md in
+# every project.
+CURSOR_RULE = (".cursor", "rules", "keepfold.mdc")
+CURSOR_HEAD = "---\ndescription: About me, from Keepfold\nalwaysApply: true\n---\n"
+VSCODE_RULE = ("prompts", "keepfold.instructions.md")
+VSCODE_HEAD = '---\napplyTo: "**"\n---\n'
+
+
+def targets() -> list:
+    """Every supported AI app, in the order the page lists them."""
+    h = Path.home
+    return [
+        ClaudeDesktop(),
+        ClaudeCode(),
+        Gemini(),
+        Antigravity(),
+        RuleJson(
+            "cursor",
+            "Cursor",
+            lambda: h() / ".cursor" / "mcp.json",
+            rule=lambda: h().joinpath(*CURSOR_RULE),
+            head=CURSOR_HEAD,
+            client="cursor-vscode",
+            paste=PASTE_CURSOR,
+        ),
+        RuleJson(
+            "vscode",
+            "VS Code (Copilot)",
+            lambda: other_apps._vscode_user() / "mcp.json",
+            key="servers",
+            extra={"type": "stdio"},
+            rule=lambda: other_apps._vscode_user().joinpath(*VSCODE_RULE),
+            head=VSCODE_HEAD,
+            client="Visual Studio Code",
+        ),
+        Windsurf(),
+        LMStudio(),
+        Codex(),
+        Hermes(),
+        Zed(),
+        # Cline in VS Code: globalStorage/<extension id>/settings/cline_mcp_settings.json, key
+        # mcpServers: https://docs.cline.bot/mcp/configuring-mcp-servers and github.com/cline/cline
+        # apps/vscode/src/core/storage/disk.ts (getMcpSettingsFilePath)
+        JsonTarget(
+            "cline",
+            "Cline (VS Code)",
+            lambda: (
+                other_apps._vscode_user()
+                / "globalStorage"
+                / CLINE_ID
+                / "settings"
+                / "cline_mcp_settings.json"
+            ),
+            home=lambda: other_apps._vscode_user() / "globalStorage" / CLINE_ID,
+        ),
+        # Copilot CLI: ~/.copilot/mcp-config.json; a stdio server is type "local" with tools:
+        # https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers
+        JsonTarget(
+            "copilot-cli",
+            "GitHub Copilot CLI",
+            lambda: h() / ".copilot" / "mcp-config.json",
+            home=lambda: h() / ".copilot",
+            extra={"type": "local", "tools": ["*"]},
+            paste=PASTE_COPILOT,
+        ),
+        # Junie, user scope ~/.junie/mcp/mcp.json, key mcpServers:
+        # https://junie.jetbrains.com/docs/junie-cli-mcp-configuration.html
+        JsonTarget(
+            "junie",
+            "JetBrains Junie",
+            lambda: h() / ".junie" / "mcp" / "mcp.json",
+            home=lambda: h() / ".junie",
+        ),
+    ]
+
+
+def by_id() -> dict:
+    """The supported apps by their `id` ("cursor", "codex", ...)."""
+    return {t.id: t for t in targets()}

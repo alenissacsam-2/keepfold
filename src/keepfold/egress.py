@@ -102,7 +102,7 @@ REGISTRY: tuple[Egress, ...] = (
         switch="click",
     ),
     Egress(
-        "ai_apps.py",
+        "ai_apps/claude_code.py",
         "github.com (through Claude Code)",
         "Claude Code's download of the Keepfold plugin",
         "when you connect Claude Code in Connect AI apps",
@@ -125,7 +125,7 @@ REGISTRY: tuple[Egress, ...] = (
         loopback=True,
     ),
     Egress(
-        "app/server.py",
+        "app/server/lifecycle.py",
         "localhost",
         "the app's own page, and a check whether an app is already running",
         "while the app runs",

@@ -39,6 +39,9 @@ ALLOWED = {
     "egress.py": "the address check and the pinned opener (R75): it connects only for a caller "
     "that is itself registered (cloudllm.py), and the zero-egress guard's own "
     "sockets stay inside the private ranges",
+    "ai_apps/old_names.py": "`claude plugin marketplace remove` of the old Cortex plugin's "
+    "marketplace, run only after the new plugin installed (that install is "
+    "ai_apps/claude_code.py, registered); it downloads nothing",
     "vault.py": "socket.gethostname() names this PC in the vault lock; no connection",
     "migrate.py": "asks 127.0.0.1 only whether an old Cortex app still runs, and names this "
     "PC in the old lock (socket.gethostname()); nothing leaves the PC",
@@ -203,7 +206,8 @@ def test_summary_is_one_line_per_outside_destination():
     outside = [e for e in egress.REGISTRY if not e.loopback]
     assert len(lines) == len({(e.dest, e.what) for e in outside}) < len(outside)
     assert all(isinstance(s, str) and s for s in lines) and len(set(lines)) == len(lines)
-    plugin = [s for s in lines if "Keepfold plugin" in s]  # cli.py and ai_apps.py: one line
+    # cli.py and ai_apps/claude_code.py: one line
+    plugin = [s for s in lines if "Keepfold plugin" in s]
     assert len(plugin) == 1 and "you say yes, or when you connect Claude Code" in plugin[0]
     assert all(not e.dest.startswith("localhost") for e in outside)
     assert any(s.startswith("github.com") for s in lines)

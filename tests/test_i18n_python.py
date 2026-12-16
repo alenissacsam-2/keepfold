@@ -400,8 +400,17 @@ def test_english_is_byte_identical(vault, monkeypatch):
 
 # ---- the Python literal check (G19 plan §8 item 2) -------------------------------------------
 
-SRC = Path(desktop.__file__).parent
-IN_SCOPE = ["desktop.py", "status.py", "wizard.py", "routes/setup.py", "actions.py"]
+SRC = Path(desktop.__file__).parent.parent
+IN_SCOPE = [
+    *(
+        f"desktop/{m}.py"
+        for m in ("settings", "os_hooks", "hotkeys", "notifier", "window", "tray", "entry")
+    ),
+    "status.py",
+    "wizard.py",
+    "routes/setup.py",
+    "actions.py",
+]
 FIELDS = {"label", "value", "detail", "note", "action", "tradeoff", "title", "text"}
 WRAPS = {"t", "tn", "tc"}
 SINKS = {"item", "MenuAction", "send", "notify", "_notify_mac", "_notify_linux"}  # tray, toasts

@@ -1,0 +1,47 @@
+"""`keepfold app`: a stdlib HTTP server on 127.0.0.1 and one page.
+
+Security, because the app changes other apps' config files:
+- a per-launch random token on every request: the page, its CSS and JS take it as `?t=` (the
+  page then cleans the URL); every API call sends it as the `X-Keepfold-Token` header;
+- the Host must be the app's own loopback address (DNS rebinding), and any Origin its own;
+- GET never changes anything; changes are POST with `Content-Type: application/json`;
+- CSP `default-src 'self'`, no inline script; the page builds its DOM without innerHTML;
+- in the browser it stops after 30 minutes idle, or on Quit; the desktop app (desktop.py: its
+  own window and a tray icon) runs until Quit.
+Long actions run as background jobs, one at a time, with a progress line (`Jobs`).
+
+The code lives in the submodules; this package re-exports every name the old single module had,
+so `server.X` keeps working for callers and for tests that patch it (see `keepfold.pkgforward`).
+Layout: `web` (what is served), `opener` (open a file or note), `jobs`, `application` (the `App`
+object), `routing` (its route tables), `http_handler` (the request handler), `loops` (the
+background threads) and `lifecycle` (the server class, `start`, `finish`, `run` and the state
+file).
+"""
+
+import json  # noqa: F401  (tests read server.json and server.threading)
+import threading  # noqa: F401
+
+from keepfold import pkgforward
+from keepfold.app import actions, status  # noqa: F401  (tests patch server.actions)
+from keepfold.app.routes._common import (  # noqa: F401  (re-exported: `server.Busy` and the rest)
+    CAPTURE_MAX,
+    CLOUD_FIELDS,
+    DRY_IDLE_S,
+    IMPORTS,
+    PAGE_ROWS,
+    URL_ONLY,
+    Busy,
+    NotFound,
+    _bool,
+    _checkout,
+    _connect_skipped,
+    _disk,
+    _domains,
+    skill_url,
+)
+
+from . import application, http_handler, jobs, lifecycle, loops, opener, routing, web
+
+# Dependency order: each module imports only the ones before it.
+_MODULES = (web, opener, jobs, routing, application, http_handler, loops, lifecycle)
+pkgforward.install(__name__, _MODULES)

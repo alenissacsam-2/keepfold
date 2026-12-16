@@ -237,7 +237,7 @@ SWITCHES = {
     "gpu/pack.py": (no_click, click_gpu),
     "semantic/model_load.py": (no_click, click_semantic),
     "cli/connect.py": (no_click, click_cli),
-    "ai_apps.py": (no_click, click_targets),
+    "ai_apps/claude_code.py": (no_click, click_targets),
 }
 WANT = {
     "update.py": "api.github.com",
@@ -249,7 +249,7 @@ WANT = {
     "gpu/pack.py": "pip install",
     "semantic/model_load.py": "huggingface.co",
     "cli/connect.py": "marketplace add",
-    "ai_apps.py": "marketplace add",
+    "ai_apps/claude_code.py": "marketplace add",
 }
 
 

@@ -13,7 +13,7 @@ from keepfold import ai_apps
 from keepfold.app import actions, server
 
 pytestmark = [pytest.mark.usefixtures("home"), pytest.mark.gate("G8")]
-ASSETS = Path(server.__file__).resolve().parents[1] / "assets"
+ASSETS = Path(server.__file__).resolve().parents[2] / "assets"
 
 
 @pytest.fixture(autouse=True)
