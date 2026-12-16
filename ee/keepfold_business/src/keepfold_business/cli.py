@@ -110,7 +110,7 @@ def doctor(root: Path = typer.Argument(..., help="The team root folder.")) -> No
     raise typer.Exit(fn(root) or 0)
 
 
-license_app = typer.Typer(no_args_is_help=True, help="The offline license key (task B3).")
+license_app = typer.Typer(no_args_is_help=True, help="The offline license key.")
 app.add_typer(license_app, name="license")
 
 
@@ -149,7 +149,7 @@ def license_remove(root: Path = ROOT_OPT):
 
 @app.command("bridge")
 def bridge(url: str = typer.Argument(None, help="The server's URL (default: the joined team).")):
-    """Connect an AI app (stdio) to the team server (task B7)."""
+    """Connect an AI app (stdio) to the team server."""
     fn = _later("bridge", "run")
     if fn is None:
         raise _not_built("bridge")
@@ -176,7 +176,7 @@ def join(
 
 @app.command("leave")
 def leave():
-    """Leave the team: put your AI apps back from their backups and delete team.json (task C3)."""
+    """Leave the team: put your AI apps back from their backups and delete team.json."""
     fn = _later("join", "cli_leave")
     if fn is None:
         raise _not_built("leave")
@@ -189,46 +189,49 @@ def hook(
         "claude-code", "--client", help="The app: claude-code, codex or gemini."
     ),
 ):
-    """The prime hook for a joined team: ask the server, fall back to the nudge (task C3)."""
+    """The prime hook for a joined team: ask the server, fall back to the nudge."""
     fn = _later("hook", "run")
     if fn is None:
         raise _not_built("hook")
     raise typer.Exit(fn(client) or 0)
 
 
-_passthrough("users", "users", "Add, list, disable and delete users and set roles (task B2/B9).")
+# Design tasks behind the help lines below (the help shows plain words only): bridge B7, leave and
+# hook C3, users B2/B9, groups R73, connector R45, scim R22, token and kill B2, audit B5, forget,
+# export and backup B8, hold R24, import R81, backup-setup R37 T6, backup-shred R37 T7, restore R32.
+_passthrough("users", "users", "Add, list, disable and delete users and set roles.")
 _passthrough(
     "groups",
     "groups",
-    "Make groups, set their members, map them to sign-in provider groups (task R73).",
+    "Make groups, set their members, map them to sign-in provider groups.",
 )
 _passthrough(
     "connector",
     "conn",
-    "Add, list, enable, disable and remove connectors, and set their credentials (task R45).",
+    "Add, list, enable, disable and remove connectors, and set their credentials.",
 )
-_passthrough("scim", "scim", "SCIM provisioning: issue, list and revoke SCIM tokens (task R22).")
-_passthrough("token", "tokens", "Issue, list and revoke member tokens (task B2).")
-_passthrough("kill", "tokens", "The kill switch: refuse every token at once (task B2).")
-_passthrough("audit", "audit", "Verify, export and list the audit chain (task B5).")
-_passthrough("forget", "cascade", "Forget a page in every space and personal vault (task B8).")
-_passthrough("hold", "cascade", "Put a shared space on legal hold, or lift it (task R24).")
+_passthrough("scim", "scim", "SCIM provisioning: issue, list and revoke SCIM tokens.")
+_passthrough("token", "tokens", "Issue, list and revoke member tokens.")
+_passthrough("kill", "tokens", "The kill switch: refuse every token at once.")
+_passthrough("audit", "audit", "Verify, export and list the audit chain.")
+_passthrough("forget", "cascade", "Forget a page in every space and personal vault.")
+_passthrough("hold", "cascade", "Put a shared space on legal hold, or lift it.")
 _passthrough(
     "import",
     "teamimport",
     "Import another memory tool's export: a scope map, then "
-    "people, spaces or the unclaimed area (task R81).",
+    "people, spaces or the unclaimed area.",
 )
-_passthrough("export", "exports", "Export a space or a user's personal space (task B8).")
-_passthrough("backup", "rootbackup", "Back up the team root to a folder (task B8).")
+_passthrough("export", "exports", "Export a space or a user's personal space.")
+_passthrough("backup", "rootbackup", "Back up the team root to a folder.")
 _passthrough(
     "backup-setup",
     "rootbackup",
-    "Make the team's backup recovery key, so backups and exports are sealed (R37 T6).",
+    "Make the team's backup recovery key, so backups and exports are sealed.",
 )
 _passthrough(
     "backup-shred",
     "cascade",
-    "Shred the backup keys of backups older than a date, after the legal-hold check (R37 T7).",
+    "Shred the backup keys of backups older than a date, after the legal-hold check.",
 )
-_passthrough("restore", "rootbackup", "Restore a backup into a new or empty team root (task R32).")
+_passthrough("restore", "rootbackup", "Restore a backup into a new or empty team root.")
