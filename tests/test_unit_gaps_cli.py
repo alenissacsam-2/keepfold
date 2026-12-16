@@ -59,7 +59,7 @@ CASES = [
     (["doctor", "--vault", "{V}"], {0, 1}),  # 1: the fixture repo has no remote or push hook
     (["setup", "--dry-run", "--yes", "--vault", "{V}"], {0}),
     (["setup", "--print-mcp-config", "--vault", "{V}"], {0}),
-    (["lint", "--vault", "{V}"], {0}),
+    (["lint", "--vault", "{V}"], {0, 1}),  # 1: it lists findings
     (["agent-text", "--vault", "{V}"], {0}),
     (["relink", "--dry-run", "--vault", "{V}"], {0}),
     (["reflect", "--vault", "{V}"], {0}),
