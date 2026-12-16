@@ -27,7 +27,7 @@ ALLOWED = {
     "place, no note text), plain append + os.replace rotation, not a vault file",
     "app/server.py": "the owner's chosen snapshot file and ~/.keepfold app state, outside "
     "the vault",
-    "ai_apps.py": "agent rule files in other tools' folders (backed up, temp + os.replace)",
+    "ai_apps/files.py": "agent rule files in other tools' folders (backed up, temp + os.replace)",
     "backup.py": "the backup zip at a path the owner names",
     "seal.py": "SealedWriter: the sealed (age) backup zip at the path backup.py names, via "
     "<path>.tmp, fsync and os.replace; never a vault file",

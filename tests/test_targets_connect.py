@@ -192,9 +192,9 @@ def test_a_connected_app_pointing_at_another_vault_is_stale(home, monkeypatch):
 SRC = Path(__file__).resolve().parents[1] / "src" / "keepfold"
 
 
-def _callers(names: set[str], bare_in: str | None = None) -> set[tuple[str, str, str]]:
+def _callers(names: set[str], bare_in: str = "\0") -> set[tuple[str, str, str]]:
     """(file under src/keepfold, enclosing Class.function, called name) for every call of one of
-    `names` (a function or a method; a bare `write` counts only in the file `bare_in`)."""
+    `names` (a function or a method; a bare `write` counts only in the files under `bare_in`)."""
     found = set()
 
     def walk(rel, node, stack):
@@ -211,7 +211,7 @@ def _callers(names: set[str], bare_in: str | None = None) -> set[tuple[str, str,
                 owner = getattr(getattr(f, "value", None), "id", "")  # `owner.n(...)`
                 if (
                     n in names
-                    and (n != "write" or rel == bare_in or owner == "targets")
+                    and (n != "write" or rel.startswith(bare_in) or owner == "targets")
                     and (n != "replace" or owner == "atomic")
                 ):
                     found.add((rel, ".".join(stack), n))
@@ -234,33 +234,37 @@ def test_every_config_write_follows_a_shown_plan():
     block refresh (only the text between Keepfold's markers), the 0.6.1 migration, disconnect and
     uninstall, `keepfold setup` (it asks per file) and Undo (it names the files first). A new
     caller of a writer, or a new caller of what reaches one, fails here until it is listed."""
-    t = "ai_apps.py"
+    pkg = "ai_apps/"
+    files, rules = pkg + "files.py", pkg + "rules.py"
+    json_t, text_t = pkg + "json_targets.py", pkg + "codex_hermes.py"
+    claude, old, undo = pkg + "claude_code.py", pkg + "old_names.py", pkg + "undo.py"
+    registry = pkg + "registry.py"
     writers = {  # the connectors' own methods: reached only through the entry points below
-        (t, "edit_json", "write"),
-        (t, "Rules._rule_write", "write"),
-        (t, "Hooks._hook_write", "write"),
-        (t, "Gemini.apply", "write"),
-        (t, "Gemini.remove", "write"),
-        (t, "CodexToml._do", "write"),
-        (t, "HermesYaml._do", "write"),
-        (t, "JsonTarget.plan", "edit_json"),
-        (t, "JsonTarget.apply", "edit_json"),
-        (t, "JsonTarget.remove", "edit_json"),
-        (t, "CodexToml.snippet", "codex_text"),
-        (t, "CodexToml._change", "codex_text"),
-        (t, "_mig_json", "write"),
-        (t, "_mig_codex", "write"),
-        (t, "_mig_codex", "codex_text"),
-        (t, "_mig_block", "write"),
-        (t, "_mig_old_rule", "write"),
-        (t, "_mig_hooks", "write"),
+        (files, "edit_json", "write"),
+        (rules, "Rules._rule_write", "write"),
+        (rules, "Hooks._hook_write", "write"),
+        (json_t, "Gemini.apply", "write"),
+        (json_t, "Gemini.remove", "write"),
+        (text_t, "CodexToml._do", "write"),
+        (text_t, "HermesYaml._do", "write"),
+        (json_t, "JsonTarget.plan", "edit_json"),
+        (json_t, "JsonTarget.apply", "edit_json"),
+        (json_t, "JsonTarget.remove", "edit_json"),
+        (text_t, "CodexToml.snippet", "codex_text"),
+        (text_t, "CodexToml._change", "codex_text"),
+        (old, "_mig_json", "write"),
+        (old, "_mig_codex", "write"),
+        (old, "_mig_codex", "codex_text"),
+        (old, "_mig_block", "write"),
+        (old, "_mig_old_rule", "write"),
+        (old, "_mig_hooks", "write"),
         ("cli.py", "_desktop_change", "edit_json"),
     }  # `keepfold setup`: ask() per file first
-    assert _callers({"write", "edit_json", "codex_text"}, bare_in=t) == writers
+    assert _callers({"write", "edit_json", "codex_text"}, bare_in=pkg) == writers
     # the one place bytes reach a config file: the writer and Undo
-    assert {(f, q) for f, q, _ in _callers({"replace"}) if f == t} == {
-        (t, "write"),
-        (t, "undo_last"),
+    assert {(f, q) for f, q, _ in _callers({"replace"}) if f.startswith(pkg)} == {
+        (files, "write"),
+        (undo, "undo_last"),
     }
     entry = {  # who may start a change: Apply, disconnect, the refresh, migrate, Undo
         ("cli.py", "disconnect", "apply_all"),
@@ -271,13 +275,13 @@ def test_every_config_write_follows_a_shown_plan():
         ("app/routes/setup.py", "SetupRoutes.privacy", "refresh_rules"),  # hide_ids switch
         ("migrate.py", "_apps", "migrate_old_entries"),
         ("doctor.py", "check_old_connections", "migrate_old_entries"),  # dry_run only
-        (t, "Rules.apply", "_rule_write"),
-        (t, "Rules.remove", "_rule_write"),
-        (t, "refresh_rules", "_rule_write"),
-        (t, "_mig_old_rule", "_rule_write"),
-        (t, "Hooks.apply", "_hook_write"),
-        (t, "Hooks.remove", "_hook_write"),
-        (t, "ClaudeCode._team_hooks", "_hook_write"),  # C3: a joined team's hooks, via apply/remove
+        (rules, "Rules.apply", "_rule_write"),
+        (rules, "Rules.remove", "_rule_write"),
+        (registry, "refresh_rules", "_rule_write"),
+        (old, "_mig_old_rule", "_rule_write"),
+        (rules, "Hooks.apply", "_hook_write"),
+        (rules, "Hooks.remove", "_hook_write"),
+        (claude, "ClaudeCode._team_hooks", "_hook_write"),  # C3: a joined team's hooks, via apply/remove
         ("app/routes/setup.py", "SetupRoutes.connect_undo", "undo_last"),
     }
     assert (
