@@ -691,6 +691,10 @@ def _probe(kind: str, base: str, path: str, wanted: str | None) -> Runner | None
     return Runner(kind, base, model) if model else None
 
 
+# a runner's own url is asked as Ollama, then as an OpenAI-compatible server
+_URL_PROBES = (("ollama", "/api/tags"), ("openai", "/v1/models"))
+
+
 def find(config: dict | None = None, *, background: bool = False) -> Runner | None:
     """First local runner that answers and holds the configured model, or None. A configured
     localllm.url is tried first, as Ollama and then as an OpenAI-compatible server.
@@ -715,15 +719,20 @@ def _find(config: dict, cfg: dict, wanted: str | None) -> Runner | None:
         url = url or got
     if url:
         base = _check_url(str(url)).rstrip("/")  # fails loudly on a non-loopback config
-        probes = [("ollama", base, "/api/tags"), ("openai", base, "/v1/models")] + probes
+        probes = [(kind, base, path) for kind, path in _URL_PROBES] + probes
+    if r := _first_answer(probes, wanted):
+        return r
+    if enabled(config) and not lms_first and (got := ensure_lmstudio(wanted, config=config)):
+        base = str(url or got).rstrip("/")
+        return _first_answer([(kind, base, path) for kind, path in _URL_PROBES], wanted)
+    return None
+
+
+def _first_answer(probes: list[tuple[str, str, str]], wanted: str | None) -> Runner | None:
+    """The first of the (kind, base url, models path) probes that answers with a model."""
     for kind, base, path in probes:
         if r := _probe(kind, base, path, wanted):
             return r
-    if enabled(config) and not lms_first and (got := ensure_lmstudio(wanted, config=config)):
-        base = str(url or got).rstrip("/")
-        for kind, path in (("ollama", "/api/tags"), ("openai", "/v1/models")):
-            if r := _probe(kind, base, path, wanted):
-                return r
     return None
 
 
