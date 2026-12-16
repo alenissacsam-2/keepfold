@@ -1,7 +1,7 @@
 {
  "files": {
   "(jscpd)": {
-   "dup_lines": 860
+   "dup_lines": 853
   },
   "ee/keepfold_business/src/keepfold_business/access.py": {
    "private_ids": 2
@@ -491,13 +491,6 @@
    "cognitive": 1,
    "private_ids": 1
   },
-  "src/keepfold/anchor.py": {
-   "cognitive": 2,
-   "cyclomatic": 1,
-   "long_functions": 2,
-   "positional_args": 1,
-   "private_ids": 2
-  },
   "src/keepfold/anki.py": {
    "cognitive": 3,
    "cyclomatic": 1,
@@ -613,12 +606,6 @@
   },
   "src/keepfold/browse/lists.py": {
    "private_ids": 7
-  },
-  "src/keepfold/browse/privacy.py": {
-   "cognitive": 2,
-   "cyclomatic": 1,
-   "private_ids": 7,
-   "returns": 3
   },
   "src/keepfold/browse/selftest.py": {
    "long_functions": 1
@@ -937,12 +924,6 @@
   "src/keepfold/memwrite.py": {
    "positional_args": 2
   },
-  "src/keepfold/migrate.py": {
-   "cognitive": 3,
-   "cyclomatic": 1,
-   "private_ids": 1,
-   "returns": 1
-  },
   "src/keepfold/migrations.py": {
    "cognitive": 1,
    "cyclomatic": 1,
@@ -1068,12 +1049,6 @@
   "src/keepfold/reldates.py": {
    "cognitive": 1
   },
-  "src/keepfold/relink.py": {
-   "cognitive": 3,
-   "cyclomatic": 1,
-   "long_functions": 1,
-   "private_ids": 1
-  },
   "src/keepfold/render.py": {
    "cognitive": 6,
    "cyclomatic": 3,
@@ -1088,10 +1063,6 @@
    "cognitive": 5,
    "cyclomatic": 1,
    "positional_args": 2
-  },
-  "src/keepfold/safety_net.py": {
-   "cognitive": 4,
-   "cyclomatic": 1
   },
   "src/keepfold/seal.py": {
    "cognitive": 2,
@@ -1147,13 +1118,6 @@
    "cognitive": 2,
    "cyclomatic": 1,
    "private_ids": 2,
-   "returns": 1
-  },
-  "src/keepfold/sync_resolve.py": {
-   "cognitive": 2,
-   "cyclomatic": 1,
-   "nested_blocks": 1,
-   "private_ids": 1,
    "returns": 1
   },
   "src/keepfold/tags.py": {
