@@ -1,4 +1,7 @@
-"""Tier 0: facts from a chat's user turns with no model."""
+"""Tier 0: facts from a chat's user turns with no model.
+
+In: the user's turns of one chat. Out: at most PER_CHAT checked (page, fact, held) lines, where
+`held` means the turn reads like a promotion and the line waits in the Review."""
 
 from __future__ import annotations
 
@@ -110,7 +113,7 @@ def _read_sentence(
 
 
 def tier0(turns: list[str], proposals: list | None = None) -> list[tuple[str, str, bool]]:
-    """R6a: at most PER_CHAT checked (page, fact, review) from `turns` with no model (the
+    """At most PER_CHAT checked (page, fact, review) from `turns` with no model (the
     module docstring's rules); `review`: its turn reads like a promotion (`planted`). Every
     statement of a clause counts (`_AND`); a style order (`_style`) is a preferences line.
     `proposals`, when given, gets at most PER_CHAT (kind, word, clause) for the clauses that

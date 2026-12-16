@@ -1,4 +1,8 @@
-"""One concept's graded days as the accumulator keeps them, and the memo of what they fold to."""
+"""One concept's graded days as the accumulator keeps them, and the memo of what they fold to.
+
+A `_Cell` holds a concept's counters and the reduced items of its graded days; its `key` is a
+chained digest of those items. `_record` memoises the day loop and the FSRS card per key, so a
+new day or an exam date costs no refold and a new item costs one concept's."""
 
 from __future__ import annotations
 

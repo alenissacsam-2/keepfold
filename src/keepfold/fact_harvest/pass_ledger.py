@@ -1,4 +1,7 @@
-"""Which passes the owner kept or undid, and whether the imports producer is paused."""
+"""Which passes the owner kept or undid, and whether the imports producer is paused.
+
+A fold over the event log and the harvest state: a pass whose session is gone from the log counts
+its lines as rejects; one still there KEEP_DAYS later counts them as accepts."""
 
 from __future__ import annotations
 
@@ -19,7 +22,7 @@ __all__ = (
 
 
 def ledger(vault: Vault, events=None, now: datetime | None = None) -> dict:
-    """RR-10 for the lines these passes saved: {accept, reject, paused} (the module
+    """Judge the lines these passes saved: {accept, reject, paused} (the module
     docstring's rules), over STATE's passes and the event log (`events`, read when None)."""
     events = list(EventLog(vault).iter_events() if events is None else events)
     voided = review._voided(events)
@@ -58,7 +61,7 @@ def ledger(vault: Vault, events=None, now: datetime | None = None) -> dict:
 
 
 def paused(vault: Vault) -> bool:
-    """RR-10: is the imports producer paused, by Review clicks (review.ledger) or by the
+    """Is the imports producer paused, by Review clicks (review.ledger) or by the
     passes the owner undid (`ledger`)?"""
     events = list(EventLog(vault).iter_events())
     return review.ledger(events)[PRODUCER]["paused"] or ledger(vault, events)["paused"]

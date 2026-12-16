@@ -1,4 +1,7 @@
-"""Edit the text of a hub or a page body: sections, the `Part of` line, the `Topics:` line."""
+"""Edit the text of a hub or a page body: sections, the `Part of` line, the `Topics:` line.
+
+Each function takes a body and returns the new body; none touches the vault. Line endings and a
+missing final newline are kept as they were."""
 
 from __future__ import annotations
 
@@ -86,7 +89,7 @@ def _set_section(body: str, heading: str, rows: list[str], nl: str, *, alts=(), 
 
 
 def _set_partof(body: str, line: str, nl: str) -> str:
-    """`line` as the `Part of …` line under the H1 (replaced, else inserted)."""
+    """`line` as the `Part of …` line under the first heading (replaced, else inserted)."""
     lines = body.splitlines(keepends=True)
     h = next((i for i, ln in enumerate(lines) if ln.startswith("# ")), None)
     if h is None:
@@ -121,7 +124,7 @@ def _owned(body: str, headings) -> list[str]:
 
 
 def _insert_topics_line(body: str, line: str, nl: str) -> str:
-    """`line` after the Timeline line, else under the H1, else first."""
+    """`line` after the Timeline line, else under the first heading, else first."""
     if t := TL_RE.search(body):
         return body[: t.end()] + nl + line + body[t.end() :]
     lines = body.splitlines(keepends=True)

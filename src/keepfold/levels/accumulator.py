@@ -1,4 +1,8 @@
-"""The levels fold as a state that takes events one at a time, and its disk form."""
+"""The levels fold as a state that takes events one at a time, and its disk form.
+
+`_Acc.feed` takes the log in (ts, id) order with the log's facts bound; `apply` takes events
+already live and placed, as `fold` does. `result` reads the states as of a day without changing
+the accumulator, and `dump` and `load` move it through foldcache's slot files."""
 
 from __future__ import annotations
 
@@ -9,7 +13,7 @@ from fsrs import Card
 
 from .cells import _MEMO, _Cell, _chain, _record
 from .facts import _Facts, _matters
-from .items import _ASK_KEYS, _Item, _Items
+from .items import _ask_fields, _Item, _Items
 from .rating import _jitter, _new_scheduler, _retrievability
 from .states import (
     CONFIDENT_MISS_DAYS,
@@ -99,7 +103,7 @@ def _could_be_solid(st: ConceptState, *, last_graded: str | None) -> bool:
 
 
 def _solid_state(st: ConceptState, rec: dict, asof: _AsOf) -> None:
-    """Solid is shown after a real gap, not only predicted (LEARN-1); before it the label waits
+    """Solid is shown after a real gap, not only predicted; before it the label waits
     for the check, and the check is due on `solid_after`."""
     if st.gap_pass:
         st.state = "solid" if asof.day <= date.fromisoformat(st.next_due) else "needs_refresh"
@@ -116,12 +120,12 @@ def _solid_state(st: ConceptState, rec: dict, asof: _AsOf) -> None:
 
 
 class _Acc:
-    """The levels fold as a state that takes events one at a time (R72). `feed` takes the log
+    """The levels fold as a state that takes events one at a time. `feed` takes the log
     in (ts, id) order with `facts` (see _Facts) bound; `apply` takes events already live and
     placed, as `fold` does. `result` is the fold's output as of a day, from this state."""
 
     def __init__(self, problem_concepts=None):
-        self.b = _Items(problem_concepts)
+        self.resolver = _Items(problem_concepts)
         self.n = 0  # items so far
         self.cells: dict[str, _Cell] = {}  # concept -> its counters and days, by first sight
         self.evidence: set[str] = set()
@@ -135,7 +139,8 @@ class _Acc:
         self.moved: set[str] = set()
 
     def bind(self, facts: _Facts) -> None:
-        self.voided, self.at, self.moved, self.b.remap = (
+        """Take the log's facts (voids, remaps, regrades) the events are read against."""
+        self.voided, self.at, self.moved, self.resolver.remap = (
             facts.voided,
             facts.at,
             facts.moved,
@@ -143,6 +148,7 @@ class _Acc:
         )
 
     def cell(self, c: str) -> _Cell:
+        """The concept's cell, made on first sight."""
         cell = self.cells.get(c)
         if cell is None:
             cell = self.cells[c] = _Cell()
@@ -158,6 +164,7 @@ class _Acc:
             self.ask_cnt[c] -= 1
 
     def feed(self, ev: dict) -> None:
+        """Take one event of the log, in (ts, id) order."""
         k = ev.get("kind")
         if k == "void" or k == "remap":  # in the facts
             return
@@ -179,12 +186,13 @@ class _Acc:
         )
 
     def apply(self, ev: dict) -> None:
+        """Take one event that is already live and placed."""
         kind = ev.get("kind")
         if kind == "ask":
-            self.b.asks[ev["id"]] = {k: ev[k] for k in _ASK_KEYS if k in ev}
+            self.resolver.asks[ev["id"]] = _ask_fields(ev)
         elif kind == "grade":
             self._settle(ev.get("ref"))
-        if (it := self.b.item(ev)) is not None:
+        if (it := self.resolver.item(ev)) is not None:
             self._take(it)
 
     def _see(self, c: str, ev: dict, day: str | None) -> _Cell:
@@ -234,24 +242,31 @@ class _Acc:
 
     def _mistaken(self, it: _Item) -> None:
         """What a graded item does to the mistakes (all of it that does not touch a cell)."""
-        ev, c, day, mistakes = it.ev, it.concept, it.ev.get("day"), self.mistakes
         if it.verdict in ("wrong", "partial"):
-            for m in ev.get("mistakes") or []:
-                ms = mistakes.setdefault(m, MistakeState(m))
-                ms.status, ms.count, ms.last_day, ms.exposures = "open", ms.count + 1, day, []
-                if c is not None and c not in ms.concepts:
-                    ms.concepts.append(c)
+            self._open_mistakes(it)
         elif it.verdict == "correct":
-            for m in ev.get("targets_mistakes") or []:
-                ms = mistakes.get(m)
-                if ms is None or ms.status != "open":
-                    continue
-                ms.exposures.append(day)
-                if (
-                    len(ms.exposures) >= RESOLVE_EXPOSURES
-                    and len(set(ms.exposures)) >= RESOLVE_DAYS
-                ):
-                    ms.status = "resolved"
+            self._practise_mistakes(it)
+
+    def _open_mistakes(self, it: _Item) -> None:
+        """A wrong or partial answer reopens every mistake it names and counts it again."""
+        day = it.ev.get("day")
+        for m in it.ev.get("mistakes") or []:
+            ms = self.mistakes.setdefault(m, MistakeState(m))
+            ms.status, ms.count, ms.last_day, ms.exposures = "open", ms.count + 1, day, []
+            if it.concept is not None and it.concept not in ms.concepts:
+                ms.concepts.append(it.concept)
+
+    def _practise_mistakes(self, it: _Item) -> None:
+        """A correct answer is one exposure of each open mistake it targets; enough exposures on
+        enough days resolve it."""
+        day = it.ev.get("day")
+        for m in it.ev.get("targets_mistakes") or []:
+            ms = self.mistakes.get(m)
+            if ms is None or ms.status != "open":
+                continue
+            ms.exposures.append(day)
+            if len(ms.exposures) >= RESOLVE_EXPOSURES and len(set(ms.exposures)) >= RESOLVE_DAYS:
+                ms.status = "resolved"
 
     def result(
         self,
@@ -308,6 +323,7 @@ class _Acc:
     # -- disk and checkpoint form: JSON-safe --
 
     def dump(self) -> dict:
+        """The accumulator as JSON-safe data, for a slot file or a checkpoint."""
         memo = {}
         for cell in self.cells.values():
             rec = _MEMO.get(cell.key) if cell.days else None
@@ -320,15 +336,15 @@ class _Acc:
                         for r, (_, card, lapses, interval) in rec["sched"].items()
                     },
                 }
-        b = self.b
+        resolver = self.resolver
         return {
-            "pcs": b.problems,
-            "remap": b.remap,
-            "asks": b.asks,
-            "solved": b.solved,
-            "touched": sorted(map(list, b.touched), key=repr),
-            "primed": sorted(map(list, b.primed), key=repr),
-            "graded": sorted(map(list, b.graded), key=repr),
+            "pcs": resolver.problems,
+            "remap": resolver.remap,
+            "asks": resolver.asks,
+            "solved": resolver.solved,
+            "touched": sorted(map(list, resolver.touched), key=repr),
+            "primed": sorted(map(list, resolver.primed), key=repr),
+            "graded": sorted(map(list, resolver.graded), key=repr),
             "n": self.n,
             "evidence": sorted(self.evidence),
             "last_q": self.last_q,
@@ -359,12 +375,13 @@ class _Acc:
 
     @classmethod
     def load(cls, d: dict) -> _Acc:
+        """The accumulator `dump` wrote."""
         s = cls(d["pcs"])
-        b = s.b
-        b.remap, b.asks, b.solved = d["remap"], d["asks"], d["solved"]
-        b.touched = {tuple(x) for x in d["touched"]}
-        b.primed = {tuple(x) for x in d["primed"]}
-        b.graded = {tuple(x) for x in d["graded"]}
+        resolver = s.resolver
+        resolver.remap, resolver.asks, resolver.solved = d["remap"], d["asks"], d["solved"]
+        resolver.touched = {tuple(x) for x in d["touched"]}
+        resolver.primed = {tuple(x) for x in d["primed"]}
+        resolver.graded = {tuple(x) for x in d["graded"]}
         s.n, s.evidence, s.last_q = d["n"], set(d["evidence"]), d["last_q"]
         s.mistakes = {
             m: MistakeState(m, status, count, last_day, concepts, exposures)

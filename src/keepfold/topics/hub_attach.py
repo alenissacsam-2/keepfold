@@ -1,4 +1,8 @@
-"""Attach a page to the hub nearest its first chunk vector, backing off to a common ancestor."""
+"""Attach a page to the hub nearest its first chunk vector, backing off to a common ancestor.
+
+In: unit vectors (`heads`), the tree and the hubs' member centroids. Out: an `Attach` (hub,
+score, the hubs near it) and, for a chat prompt, the hub it is about. Leave-one-out `evaluate`
+measures the rule. No vault writes."""
 
 from __future__ import annotations
 
@@ -51,6 +55,8 @@ def centroids(index: Index, t: Tree, stack):
 
 @dataclass
 class Attach:
+    """Where a page would go: the hub, the best cosine, the hubs near it and the best three."""
+
     hub: str | None  # None: not attached
     score: float  # the best hub's cosine
     near: list[tuple[str, float]]  # hubs within margin of the best
@@ -153,7 +159,7 @@ def attach_unfiled(
 def evaluate(
     index: Index, t: Tree, stack, margins=(0.01, 0.02, 0.03), floor: float = FLOOR
 ) -> list[dict]:
-    """Leave-one-out over pages with hubs (REVIEW-1005 §1.7): per margin the share attached,
+    """Leave-one-out over pages with hubs : per margin the share attached,
     and of those the share on one of the page's hubs or an ancestor (precision) or exactly
     on one (exact), plus attachments by depth."""
     hv, cents = heads(stack), centroids(index, t, stack)

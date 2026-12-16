@@ -1,4 +1,8 @@
-"""How a day of answers rates an FSRS card, when it is due, and how well it is remembered."""
+"""Turn a concept's graded days into an FSRS card and a summary of the days.
+
+In: per-day lists of `_Item`. Out: the card (stability, due date), its lapses, the pass-day
+summary the Solid rule reads, and retrievability at a time. A day is one review: the cold block
+of its answers sets the rating (see `_day_rating`). Pure: nothing is read from disk."""
 
 from __future__ import annotations
 
@@ -118,7 +122,7 @@ def _batch_rating(primary: list[_Item], batch: list[_Item], guarded: bool) -> Ra
 
 
 def _day_rating(items: list[_Item], card: Card) -> Rating:
-    """Rate the day by its cold retrieval (LEARN-2, G1): the cold block is every primary item
+    """Rate the day by its cold retrieval: the cold block is every primary item
     before the first teaching that day (a `taught` or `also` credit on the concept), starting
     only when nothing on the concept came earlier that local day. Later quiz questions are
     usually different questions, not retries, so the block is rated by its pass share: all Easy
@@ -210,7 +214,7 @@ def recall_at(st: ConceptState | None, when: datetime) -> float:
 
 
 def _is_gap_pass(day: str, first_pass: str | None, last_graded: str | None) -> bool:
-    """A gap pass: >= 7 days after the first pass day and >= 3 days off before it (§15a.25)."""
+    """A gap pass: >= 7 days after the first pass day and >= 3 days off before it."""
     if first_pass is None:
         return False
     d = date.fromisoformat(day)
@@ -222,8 +226,8 @@ def _is_gap_pass(day: str, first_pass: str | None, last_graded: str | None) -> b
 def _scan_items(
     items: list[_Item], day: str, confident_miss: str | None
 ) -> tuple[str | None, bool]:
-    """A day's items: the confident miss after them (a correct on a later day clears one,
-    §15a.20) and whether one passed at a depth the learner applied or transferred."""
+    """A day's items: the confident miss after them (a correct on a later day clears one) and
+    whether one passed at a depth the learner applied or transferred."""
     depth = False
     for i in items:
         if i.verdict == "wrong" and i.confidence == 4:

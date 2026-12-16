@@ -1,4 +1,7 @@
-"""The numbers, names and patterns every part of the harvest shares."""
+"""The numbers, names and patterns every part of the harvest shares.
+
+The state files, the caps (chats per pass, facts per chat, quote and line lengths), the pages a
+fact may go to and the prompt the model pass sends."""
 
 from __future__ import annotations
 
@@ -42,7 +45,7 @@ PAGES = {
     "goals": "Now",
     "personality": "Values",
 }
-CONTAINS = 0.6  # R6b: the share of a fact's content words (review._bag) its quote must hold
+CONTAINS = 0.6  # the share of a fact's content words (review._bag) its quote must hold
 _FIRST = re.compile(r"(?<![\w'])(?:i|i'm|im|i've|i'd|i'll|my|me|mine|myself)(?![\w'])")
 _END = re.compile(r"[.!?]+(?=\s|$)|[,;](?=\s)")  # a sentence's or a clause's end
 _ASK = re.compile(

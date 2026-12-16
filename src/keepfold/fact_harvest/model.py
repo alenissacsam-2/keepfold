@@ -1,4 +1,7 @@
-"""The model pass: ask a loaded local model for facts, then check each one."""
+"""The model pass: ask a loaded local model for facts, then check each one.
+
+The model reads only the user's own turns, wrapped as untrusted data. Whatever it says goes through
+`checks.check`; a reply that is not the asked JSON gives no facts."""
 
 from __future__ import annotations
 

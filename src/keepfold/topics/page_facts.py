@@ -1,4 +1,7 @@
-"""Facts read off a page: its day, its source app, its conversation line, the filing numbers."""
+"""Facts read off a page: its day, its source app, its conversation line, the filing numbers.
+
+Pure functions over a page's fields and body, shared by the file pass, the dashboard's chat ring
+and the hub rebuild."""
 
 from __future__ import annotations
 
@@ -32,7 +35,7 @@ def _timeline(body: str) -> str:
 
 def page_date(id: str, fields, body: str) -> str:
     """`date`, else `Date:` on the Timeline line, else a day in the id; '' without one. Only a
-    real calendar day counts: an id like "ticket-1234-56-78" is undated (CHAT-SORTING §8.10)."""
+    real calendar day counts: an id like "ticket-1234-56-78" is undated."""
     from datetime import date
 
     d = fields.get("date")
@@ -68,6 +71,7 @@ def filing(embed) -> tuple[float, float]:
 
 
 def conv_line(id: str, title: str, date: str, source: str) -> str:
+    """A hub's conversation line for a page: day, source and a link."""
     return "- " + " · ".join(x for x in (date, source, f"[[{id}|{alias(title)}]]") if x)
 
 

@@ -1,4 +1,7 @@
-"""Set a page's topics: its `related` hubs, its `Topics:` line and the hubs' conversation lines."""
+"""Set a page's topics: its `related` hubs, its `Topics:` line and the hubs' conversation lines.
+
+In: a page id and the hub ids it should have. Out: whether anything changed. Private pages and hub
+pages are refused; every write goes through `keepfold.vault`."""
 
 from __future__ import annotations
 
@@ -40,6 +43,7 @@ def _hub_page(vault: Vault, id: str):
 
 
 def page_kind(vault: Vault, id: str) -> str:
+    """Whether the id is a resource or a note."""
     for k in PAGE_KINDS:
         if vault.path_for(k, id).is_file():
             return k
@@ -109,9 +113,9 @@ def _hub_drop(id: str):
 
 def place(vault: Vault, page_id: str, hubs: list[str], kind: str | None = None) -> bool:
     """Set a resource's or note's topics to `hubs` (0 to MAX_HUBS hub ids): the hub ids in
-    `related` (other ids kept) and the body `Topics:` line (under `Timeline:`, else the H1);
-    the page's line is added to each new hub's conversation section and dropped from hubs it
-    left. Returns whether anything changed. Private pages and hubs are refused."""
+    `related` (other ids kept) and the body `Topics:` line (under `Timeline:`, else the first
+    heading); the page's line is added to each new hub's conversation section and dropped from
+    hubs it left. Returns whether anything changed. Private pages and hubs are refused."""
     hubs = list(dict.fromkeys(str(h).strip() for h in hubs if str(h).strip()))
     if len(hubs) > MAX_HUBS:
         raise VaultError("invalid_argument", f"A page takes at most {MAX_HUBS} topics.")

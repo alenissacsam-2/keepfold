@@ -5,7 +5,7 @@ the root is `my-topic-map`. A resource's or note's topics are the hub ids in its
 mirrored by its body `Topics:` line (frontmatter wins). `attach` files a page under the hub
 nearest its chunk-0 vector, backing off to the lowest common ancestor of the hubs within
 `margin` of the best. `build` rewrites only the generated hub parts (the `Part of` line under
-the H1, `## Sub-topics` / `## Subtopics` / `## Areas` and `## Conversations` / `## Other
+the first heading, `## Sub-topics` / `## Subtopics` / `## Areas` and `## Conversations` / `## Other
 conversations`) and the month pages' `## Links`; everything else on a hub belongs to the user or
 the assistant. Private pages are never members, never listed and never edited. Every write goes
 through `keepfold.vault`.

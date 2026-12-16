@@ -1,4 +1,7 @@
-"""Score Tier 0 over labelled turns (`keepfold eval harvest-facts`)."""
+"""Score Tier 0 over labelled turns (`keepfold eval harvest-facts`).
+
+In: the eval file's items. Out: counts, precision, recall and the false-positive rates `meets`
+compares with TARGETS."""
 
 from __future__ import annotations
 
@@ -14,12 +17,17 @@ __all__ = (
 )
 
 
-TARGETS = {"precision": 0.9, "hypothetical_fp": 0.02, "reaction_fp": 0.02, "flips": 0}  # R6d
+TARGETS = {
+    "precision": 0.9,
+    "hypothetical_fp": 0.02,
+    "reaction_fp": 0.02,
+    "flips": 0,
+}  # the targets `meets` checks
 UNREAL = ("hypothetical", "roleplay")  # the eval kinds whose turns state nothing true
 
 
 def evaluate(items: list[dict]) -> dict:
-    """R6d: Tier 0 over labelled turns ({kind, turn, expect: [fact], held?}, the eval file's
+    """Tier 0 over labelled turns ({kind, turn, expect: [fact], held?}, the eval file's
     `items`). An extracted fact is right when its content words (review._bag) and polarity
     equal an expected one's, a flip when only its polarity differs. Returns counts and
     precision, recall, hypothetical_fp (the share of UNREAL turns with any fact), reaction_fp

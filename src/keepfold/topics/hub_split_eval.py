@@ -1,4 +1,7 @@
-"""Measure automatic splits against the hand splits already in the vault. Read-only."""
+"""Measure automatic splits against the hand splits already in the vault. Read-only.
+
+`evaluate_splits` compares, per hub that was split by hand, browse cost, cohesion and agreement
+(ARI) of the manual and the automatic split."""
 
 from __future__ import annotations
 
@@ -130,7 +133,7 @@ def _median(key: str, rows: list[dict]) -> float:
 
 
 def evaluate_splits(index: Index, t: Tree, stack, seed: int = 0) -> dict:
-    """REVIEW-1005 §6.4 on the hand-split hubs (children holding pages, at least 10 pages in
+    """The hand-split hubs (children holding pages, at least 10 pages in
     all): the manual split's silhouette (its p25 calibrates SIL_MIN), browse-cost reduction
     manual vs automatic, cohesion, and ARI at the chosen k. Read-only."""
     hv, mem = heads(stack), members(index, t)

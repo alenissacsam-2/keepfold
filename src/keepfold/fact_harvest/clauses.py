@@ -1,14 +1,16 @@
-"""Read one clause: build a fact from a template match, a style order, a quit phrase or a plan."""
+"""Read one clause: build a fact from a template match, a style order, a quit phrase or a plan.
+
+In: a clause (or a regex match on it). Out: a (fact, quote) or (page, line), or None when the
+clause says nothing the owner could mean. Pure; every line still goes through `checks`."""
 
 from __future__ import annotations
 
 import re
 
-from keepfold import chat_import, claims, loops
-from keepfold.vault import secret_pattern
+from keepfold import chat_import, loops
 
-from .checks import check
-from .consts import _FIRST, LINE_CHARS, PAGES
+from .checks import _line_unsafe, check
+from .consts import _FIRST
 from .patterns import (
     _BLOCKQUOTE,
     _CLOSED_V,
@@ -61,6 +63,8 @@ __all__ = (
     "_style",
     "_third",
     "_vet",
+    "_groups",
+    "_words",
 )
 
 
@@ -101,7 +105,7 @@ def _checked_objects(g: dict) -> bool:
 
 
 def _open_verb_refused(o: str, n: str, g: dict, text: str) -> bool:
-    """L8: an open verb (`_LIFE`, or any verb beside a habit word, minus `_STOPV`) the harvest
+    """An open verb (`_LIFE`, or any verb beside a habit word, minus `_STOPV`) the harvest
     does not take: a closed one, a participle, a task noun, or no sign of a habit."""
     return bool(
         o in (_STOPV_NEG if n else _STOPV | _CLOSED_V)
@@ -112,11 +116,10 @@ def _open_verb_refused(o: str, n: str, g: dict, text: str) -> bool:
 
 
 def _my_noun_refused(g: dict) -> bool:
-    """L8: "my <noun> is ..." with a guarded noun, or an object that is a passing state, a task
+    """A "my <noun> is ..." clause with a guarded noun, or an object that is a passing state, a task
     or vague."""
-    words = {w.casefold() for w in re.findall(r"[\w-]+", g["k"])}
     return bool(
-        words & _MYK
+        _words(g["k"]) & _MYK
         or g["x"].split()[0].casefold() in _MYX
         or _TASKN.search(g["x"])
         or _VAGUE.match(g["x"])
@@ -156,16 +159,16 @@ def _quote_end(m: re.Match, g: dict) -> int:
 
 def _fact(m: re.Match, fmt: str) -> tuple[str, str] | None:
     """(fact, quote) from a template match, or None when an object is not one."""
-    g = {k: v for k, v in m.groupdict().items() if v is not None}
+    g = _groups(m)
     if not _checked_objects(g):
         return None
     n = g.get("n", "").casefold().replace("’", "'")
     third = False
-    if o := g.pop("ov", "").casefold():  # L8: an open verb
+    if o := g.pop("ov", "").casefold():  # an open verb
         if _open_verb_refused(o, n, g, m.string):
             return None
         g["v"], third = o, not n or n == "no longer"
-    if "mk" in g:  # L8: "my <noun> is ..."
+    if "mk" in g:  # "my <noun> is ..."
         g["k"] = g["mk"]
         if _my_noun_refused(g):
             return None
@@ -210,7 +213,7 @@ def _clean(turn: str) -> str:
 
 
 def _style(clause: str) -> tuple[str, str] | None:
-    """L5: ("preferences", line) for a standing style order (`_STYLE`), as said, or None. It has
+    """("preferences", line) for a standing style order (`_STYLE`), as said, or None. It has
     no first-person word, so `check`'s `said` cannot pass it: the line gets the same
     claims.unsafe, claims.command, secret and length checks here."""
     m = _STYLE.fullmatch(clause.strip())
@@ -222,19 +225,22 @@ def _style(clause: str) -> tuple[str, str] | None:
 
 def _vet(page: str, fact: str, section: str | None = None) -> tuple[str, str] | None:
     """(page, fact) when a line Tier 0 built without `check` passes what `check` asks of a
-    model's fact: claims.unsafe, claims.command, secret_pattern and LINE_CHARS."""
-    if (
-        len(fact) > LINE_CHARS
-        or claims.unsafe(f"{section or PAGES[page]}\n{fact}", page)
-        or claims.command(fact)
-        or secret_pattern(fact)
-    ):
-        return None
-    return page, fact
+    model's fact (`_line_unsafe`)."""
+    return None if _line_unsafe(page, fact, section) else (page, fact)
+
+
+def _groups(m: re.Match) -> dict[str, str]:
+    """The groups of a template match that took part."""
+    return {k: v for k, v in m.groupdict().items() if v is not None}
+
+
+def _words(text: str) -> set[str]:
+    """The lower-cased words (hyphens kept) of an object."""
+    return {w.casefold() for w in re.findall(r"[\w-]+", text)}
 
 
 def _proposal(clause: str) -> tuple[str, str, str] | None:
-    """L2: (kind, signal word, clause) for an owner's decision (more_sources.decision_word, or
+    """(kind, signal word, clause) for an owner's decision (more_sources.decision_word, or
     "going with", "let's use") or project ("I'm building …") phrase, else None."""
     from keepfold.more_sources import decision_word  # heavy imports: only when asked for
 

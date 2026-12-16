@@ -1,4 +1,9 @@
-"""Events to evidence: apply void, regrade and remap, find each event's concept and verdict."""
+"""Events to evidence: the first step of every levels fold.
+
+In: the event log (any order) and the problem notes' concepts. Out: one `_Item` per event that
+counts as evidence, in (ts, id) order, with void, regrade and remap already applied, its concept
+found and its verdict read. `sharing()` lets one dashboard rebuild do this once for every pass
+that needs it."""
 
 from __future__ import annotations
 
@@ -17,6 +22,8 @@ __all__ = (
     "_prefixed",
     "placed",
     "_ASK_KEYS",
+    "_ask_fields",
+    "_remap_map",
     "_Items",
     "_Fields",
     "_PLAN",
@@ -55,7 +62,7 @@ def _prefixed(value, prefix: str) -> str | None:
 def placed(events: Iterable[dict]) -> list[dict]:
     """The live events in (ts, id) order, each regrade (a self_report whose payload
     `regrade_of` names a voided grade: a spot-check flip, written by the server) moved to that
-    grade's day, ts and place, so a verdict fixed later rates the day it was answered (B4)."""
+    grade's day, ts and place, so a verdict fixed later rates the day it was answered."""
     raw = sorted(events, key=lambda e: (e["ts"], e["id"]))
     voided = {e.get("ref") for e in raw if e.get("kind") == "void"}
     grades = {e["id"]: e for e in raw if e.get("kind") == "grade" and e["id"] in voided}
@@ -77,13 +84,27 @@ def placed(events: Iterable[dict]) -> list[dict]:
 _ASK_KEYS = ("object", "problem", "also", "targets_mistakes", "item_type")
 
 
+def _ask_fields(ev: dict) -> dict:
+    """The fields of an ask that a grade of it reads (`_ASK_KEYS`)."""
+    return {k: ev[k] for k in _ASK_KEYS if k in ev}
+
+
+def _remap_map(events, voided=()) -> dict[str, str]:
+    """ref -> object over the remap events not voided, the last one winning."""
+    return {
+        e["ref"]: e["object"]
+        for e in events
+        if e.get("kind") == "remap" and e["id"] not in voided and e.get("ref") and e.get("object")
+    }
+
+
 _PLAN = object()  # `_Items._verdict`: a problem still to do, which is not evidence
 
 
 def _with_ask_fields(ev: dict, ask: dict) -> dict:
     """A grade of a registered ask item: the ask's fields under the grade's own, and the union of
     the mistakes both name."""
-    merged = {**{k: ask[k] for k in _ASK_KEYS if k in ask}, **ev}
+    merged = {**_ask_fields(ask), **ev}
     if ask.get("targets_mistakes"):
         merged["targets_mistakes"] = list(
             dict.fromkeys([*ask["targets_mistakes"], *(ev.get("targets_mistakes") or [])])
@@ -123,6 +144,7 @@ class _Items:
         self.graded: set[tuple[str | None, str | None]] = set()  # (problem id, day) with a grade
 
     def follow(self, obj: str | None) -> str | None:
+        """The object after every remap that names it (transitive, cycle-safe)."""
         remap = self.remap
         if obj not in remap:  # nearly every object
             return obj
@@ -133,10 +155,12 @@ class _Items:
         return obj
 
     def concept_of(self, obj: str | None) -> str | None:
+        """The concept id an object lands on, or None when it is not a concept."""
         obj = self.follow(obj)
         return obj.split(":", 1)[1] if isinstance(obj, str) and obj.startswith("concept:") else None
 
     def linked(self, pid: str | None) -> list[str]:  # a problem's concepts, primary first
+        """A problem's concepts, primary first."""
         cs = self.problems.get(pid.split(":", 1)[1]) if pid else None
         return [cs] if isinstance(cs, str) else list(cs or [])
 
@@ -202,7 +226,7 @@ class _Items:
         item_type = fields.ev.get("item_type")
         if item_type is None and (fields.get("problem") or fields.pkind == "problem_status"):
             # solving a problem applies the concept; re-solving one already solved correctly
-            # on an earlier day recalls a remembered solution (LEARN-7)
+            # on an earlier day recalls a remembered solution
             day = fields.ev.get("day")
             return (
                 "recall" if day and pid in self.solved and self.solved[pid] < day else "application"
@@ -265,19 +289,13 @@ def _stream(
     ):
         return hit[1], hit[2], hit[4]
     evs = placed(events)
-    b = _Items(pcs)
-    b.remap = {
-        e["ref"]: e["object"]
-        for e in evs
-        if e.get("kind") == "remap" and e.get("ref") and e.get("object")
-    }
-    b.asks = {
-        e["id"]: {k: e[k] for k in _ASK_KEYS if k in e} for e in evs if e.get("kind") == "ask"
-    }
-    its = [b.item(ev) for ev in evs]
+    resolver = _Items(pcs)
+    resolver.remap = _remap_map(evs)
+    resolver.asks = {e["id"]: _ask_fields(e) for e in evs if e.get("kind") == "ask"}
+    its = [resolver.item(ev) for ev in evs]
     if cache is not None:
-        cache["s"] = (list(events), evs, its, dict(pcs), b)  # a list of its own
-    return evs, its, b
+        cache["s"] = (list(events), evs, its, dict(pcs), resolver)  # a list of its own
+    return evs, its, resolver
 
 
 def _items(

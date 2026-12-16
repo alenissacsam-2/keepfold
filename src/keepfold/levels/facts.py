@@ -1,10 +1,15 @@
-"""What the whole log says about its own events: voids, remaps and regrades, read once per view."""
+"""What the whole log says about its own events, read once per view.
+
+A void, a remap and a regrade change what earlier events fold to, so a fold of the log in order
+needs them before the events they touch. `_facts` collects them; their digest rides in the
+fold's `inputs`, so a change of any starts the fold over."""
 
 from __future__ import annotations
 
 import hashlib
 import json
 
+from .items import _remap_map
 from .states import EVIDENCE_LOG_KINDS
 
 __all__ = (
@@ -59,11 +64,7 @@ def _facts(view) -> _Facts:
     if hit is not None and hit[0] == key:
         return hit[1]
     voided = {e.get("ref") for e in view.of_kinds(("void",))}
-    remap = {
-        e["ref"]: e["object"]
-        for e in view.of_kinds(("remap",))
-        if e["id"] not in voided and e.get("ref") and e.get("object")
-    }
+    remap = _remap_map(view.of_kinds(("remap",)), voided)
     regrades = [
         e
         for e in view.of_kinds(("log:self_report",))

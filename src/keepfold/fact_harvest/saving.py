@@ -1,4 +1,8 @@
-"""Write the facts of a pass as inferred about-me lines in one background session."""
+"""Write the facts of a pass as inferred about-me lines in one background session.
+
+In: (chat id, page, fact, held) tuples. Out: counts and the session id. A line holding a phrase
+the owner forgot is never saved; a held line waits in the Review. The writes go through the
+tool core's keepfold_patch, so near-copies and clashes are handled there."""
 
 from __future__ import annotations
 
@@ -16,7 +20,7 @@ __all__ = ("_propose_for_review", "_append_line", "_save_one", "_save")
 
 
 def _propose_for_review(core, page: str, fact: str, section: str) -> None:
-    """G-Q9-14: leave the line waiting in the Review, as tags.act proposes."""
+    """Leave the line waiting in the Review, as tags.act proposes."""
     core._propose(
         f"- {section}: {fact} (proposed {local_day(core._now())}, me/{page})",
         page=page,
@@ -65,14 +69,14 @@ def _save(
     since: dict | None = None,
 ) -> tuple[Counter, str | None]:
     """Write each (chat id, page, fact, review) as an inferred about-me line in one background
-    session, or with `review` (G-Q9-14) as a line waiting in the Review, as tags.act proposes;
+    session, or with `review` as a line waiting in the Review, as tags.act proposes;
     (counts saved / review / not_saved, the session id or None). The night's extract pass
     passes its `producer`, `stamp` (more change fields: its `ext`) and `since` ({chat id: day}:
     a saved line gets `(since day)`, claims.stamp_since)."""
     from keepfold.tools.keepfold import Keepfold  # only when there is something to write
 
     counts: Counter = Counter()
-    tomb = tombstone.read(vault)  # R17: a line holding a phrase the owner forgot is never saved
+    tomb = tombstone.read(vault)  # A line holding a phrase the owner forgot is never saved
     core = Keepfold(vault, build=False)  # me/ pages only: no index (as tags.apply_in)
     core._ready.set()
     core.session = core.sessions.start("harvest")

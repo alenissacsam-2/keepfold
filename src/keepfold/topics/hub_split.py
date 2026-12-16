@@ -1,4 +1,7 @@
-"""Split proposals for a big hub: cluster its pages, label the clusters, create the child hubs."""
+"""Split proposals for a big hub: cluster its pages, label the clusters, create the child hubs.
+
+`propose_split` is read-only and returns clusters with a hash of its inputs; `apply_split`
+recomputes it, checks the hash and validates everything before its first write."""
 
 from __future__ import annotations
 
@@ -244,6 +247,7 @@ def split_candidates(index: Index, t: Tree) -> list[tuple[str, int]]:
 
 
 def proposal_path(vault: Vault, hub: str):
+    """Where a hub's split proposal is kept."""
     return vault.root / ".keepfold" / "proposals" / f"split-{hub}.json"
 
 

@@ -1,4 +1,8 @@
-"""One pass over the new chat pages, and the app's two entry points for it."""
+"""One pass over the new chat pages, and the app's two entry points for it.
+
+`run` reads the pages that changed since the last pass (STATE keeps their size, time and hash),
+newest first, up to MAX_CHATS, within an optional time budget. `auto` and `after_chat` decide when
+the app may run one."""
 
 from __future__ import annotations
 
@@ -124,7 +128,7 @@ def _save_found(vault: Vault, found: list[tuple], guard) -> tuple[Counter, str |
 
 
 def _remember_pass(state: dict, sid: str | None, now: datetime, saved: int) -> None:
-    """RR-10: `ledger` judges the pass by its session later."""
+    """`ledger` judges the pass by its session later."""
     state[PASSES] = [
         *(state.get(PASSES) or ()),
         {"session": sid, "ts": now.isoformat(), "day": local_day(now), "saved": saved},
@@ -188,11 +192,11 @@ def auto(app) -> dict | None:
     return run(v, sn.background_tools()[0], guard=app.reviewing)
 
 
-PIGGY_WAIT_S, PIGGY_S = 3.0, 10.0  # C8: the wait after a Chat turn; the pass's time budget
+PIGGY_WAIT_S, PIGGY_S = 3.0, 10.0  # The wait after a Chat turn; the pass's time budget
 
 
 def after_chat(app) -> dict | None:
-    """C8: the app's piggyback pass right after a local Chat turn ended (server.py
+    """The app's piggyback pass right after a local Chat turn ended (server.py
     App.piggyback, PIGGY_WAIT_S later): only with the chat import on, a vault set up, no job
     running, no Chat turn in flight, something pending, the producer not paused and the local
     model enabled and already loaded. Its counts, or None when it did not run; never with

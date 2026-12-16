@@ -1,4 +1,8 @@
-"""Regenerate the parts of hub pages and month pages that `build` owns, in place."""
+"""Regenerate the parts of hub pages and month pages that `build` owns, in place.
+
+`build` rewrites the `Part of` line, the sub-topic and conversation sections of every hub and the
+`## Links` of month pages. A page whose hand-written text would change is skipped and counted
+as unsafe. A dry run writes nothing, not even a lock."""
 
 from __future__ import annotations
 

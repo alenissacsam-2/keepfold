@@ -1,10 +1,13 @@
-"""Code-mixed Latin script (Hinglish, Manglish): a fixed table of verb forms, no translation."""
+"""Code-mixed Latin script (Hinglish, Manglish): a fixed table of verb forms, no translation.
+
+Each rule matches a whole clause; the line is built in English from the table and the owner's own
+words for the thing. No free text is translated and no model reads it."""
 
 from __future__ import annotations
 
 import re
 
-from .clauses import _object, _third, _vet
+from .clauses import _groups, _object, _third, _vet, _words
 from .patterns import _MYK
 
 __all__ = (
@@ -26,7 +29,7 @@ __all__ = (
 )
 
 
-# L8: code-mixed Latin script, the self-statements a fixed table of Hinglish (hi-Latn) and Manglish
+# Code-mixed Latin script, the self-statements a fixed table of Hinglish (hi-Latn) and Manglish
 # (ml-Latn) verb forms and postpositions can read ("main Kochi mein rehti hoon", "njan Kochi-il aanu
 # thamasikkunnathu"). Each rule is a whole clause; the line is built in English from the table
 # and the words the owner used for the thing (a place, a name, a food); no free text is translated
@@ -244,13 +247,12 @@ _MIXED = [
 def _mixed_line(m: re.Match, page: str, fmt: str) -> tuple[str, str] | None:
     """The vetted (page, line) one `_MIXED` rule's match states, or None when its object is not
     one the owner could mean (a function word, a relative, a place with a postposition)."""
-    g = {k: v for k, v in m.groupdict().items() if v is not None}
+    g = _groups(m)
     x = _object(g["x"], 4)
-    words = {w.casefold() for w in re.findall(r"[\w-]+", g["x"])}
     k = (g.get("k") or "").casefold()
     if (
         x is None
-        or words & _MX_FUNC
+        or _words(g["x"]) & _MX_FUNC
         or (k and (k in _MX_KIN or k in _MYK))
         or (fmt == "Is {a}{x}" and x.casefold().endswith(("il", "yil")))
     ):
@@ -275,7 +277,7 @@ def _mixed_part(part: str) -> tuple[str, str] | None:
 
 
 def _mixed(clause: str) -> list[tuple[str, str]]:
-    """L8: the (page, line)s a code-mixed clause states (`_MIXED`), else []. "X aur Y" is two
+    """The (page, line)s a code-mixed clause states (`_MIXED`), else []. "X aur Y" is two
     statements; the second one without its own subject gets "main"."""
     out = []
     for i, part in enumerate(

@@ -1,4 +1,8 @@
-"""The patterns Tier 0 reads a turn with: guards, templates, style orders, quit phrases."""
+"""The patterns Tier 0 reads a turn with: guards, templates, style orders, quit phrases.
+
+Data only: compiled expressions and word sets, grouped by the clause rule that uses them. A
+change here changes what the owner's chats are read for, so `keepfold eval harvest-facts` and
+tests/fixtures/harvest_*.json are the check."""
 
 from __future__ import annotations
 
@@ -142,7 +146,7 @@ _REL = r"elder|younger|older|big|little|baby|eldest|youngest|half|step|identical
 _MONTH = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*"
 _DATE = rf"\d{{1,2}}(?:st|nd|rd|th)? {_MONTH}|{_MONTH} \d{{1,2}}(?:st|nd|rd|th)?"
 _PLACE = r"(?-i:[A-Z])[\w.'-]*(?: (?-i:[A-Z])[\w.'-]*)*"  # capitalised words: a place's name
-# L8: a trait the owner can say of themself ("I'm pretty shy"); an adjective outside it ("I'm
+# A trait the owner can say of themself ("I'm pretty shy"); an adjective outside it ("I'm
 # tired", "I'm lost") is a passing state and gives nothing
 _TRAIT = (
     r"shy|introverted|extroverted|extraverted|ambitious|disciplined|organi[sz]ed|lazy|"
@@ -161,7 +165,7 @@ _HAVE_NOUN = (
     r"streaks?|projects?|internships?|certifications?|backlogs?|offers?|siblings?|"
     r"interviews?|exams?|papers?"
 )
-# L8: a verb that says what the owner does in their life; any other base verb needs a habit
+# A verb that says what the owner does in their life; any other base verb needs a habit
 # word in the clause (`_HABIT`), and `_STOPV` (the chat's own verbs) never counts
 _LIFE = frozenset(
     (
@@ -344,7 +348,7 @@ _TEMPLATES = [
         (rf"i {_ADV}study (?P<x>.+)", "profile", "Studies {x}"),
         (rf"i {_ADV}prefer (?P<x>.+)", "preferences", "Prefers {x}"),
         (rf"i {_ADV}use (?P<t>.+?) for (?P<x>.+)", "preferences", "Uses {t} for {x}"),
-        # L5/L7: a move or a switch is a line of its own; a place starts with a capital
+        # A move or a switch is a line of its own; a place starts with a capital
         (rf"{_IVE} {_ADV}moved to (?P<x>{_PLACE})", "profile", "Moved to {x}"),
         (
             rf"{_IVE} {_ADV}switched from (?P<o>[\w.+#-]+(?: [\w.+#-]+)?) to (?P<x>.+)",
@@ -430,7 +434,7 @@ _TEMPLATES = [
         (rf"i {_ADV}(?P<ov>[a-z]{{2,}}) (?P<x>.+)", "preferences", "{V} {x}"),
     )
 ]
-# L5: a standing style order (keep/no/always/never/don't + an answer-style noun), saved to
+# A standing style order (keep/no/always/never/don't + an answer-style noun), saved to
 # me/preferences under STYLE as the owner said it; "this", "the", "it" make it a one-off
 STYLE = "Communication"
 _NOUN = (
@@ -461,7 +465,7 @@ _ONE_TH = re.compile(
     r"query|step|message|line|table|column|row)s?\b",
     re.IGNORECASE,
 )
-# R7: a clause about someone else ("my friend …", "Ravi says …") is never the owner's
+# A clause about someone else ("my friend …", "Ravi says …") is never the owner's
 _OTHER = re.compile(
     r"(?:my|our) (?:best )?(?:friend|partner|brother|sister|dad|father|mom|mum|"
     r"mother|parents?|coworker|co-worker|colleague|neighbou?r|boss|manager|wife|"
@@ -476,7 +480,7 @@ _AND = re.compile(
     r"mera|meri|mere|mujhe|njan|ente|enikku)\b)",
     re.IGNORECASE,
 )
-# L2: decision and project phrases, kept for a later pass (`tier0`'s `proposals`), never saved
+# Decision and project phrases, kept for a later pass (`tier0`'s `proposals`), never saved
 _DECIDE_MORE = re.compile(
     r"\b(going with|go with|settled on|opted for|let's use|we'll use)\b", re.IGNORECASE
 )
@@ -508,7 +512,7 @@ PROJECT_WORDS = 12  # a project's name runs longer ("a small Chrome extension fo
 #                    streak"); only ever proposed, never saved
 _THAT = re.compile(
     r"\s+that\s.*", re.IGNORECASE | re.DOTALL
-)  # a project's "that ..." says what it does (g07)
+)  # a project's "that ..." says what it does
 # a reaction to the assistant's own output, not a fact ("I like the second option better"):
 # a word pointing at the chat anywhere, "the [word] <chat noun>" (lower case, so "the Design
 # Museum" stays), a labelled option ("option B") or a closing comparative
@@ -527,7 +531,7 @@ _REACTION = re.compile(
 )
 
 
-# B7 T3c, one page rule. About the person (identity, body, diet, health limits, handedness,
+# One page rule. About the person (identity, body, diet, health limits, handedness,
 # languages spoken, where they live) goes to `profile`; likes, dislikes and style go to
 # `preferences`. A template's own page is the default; the first row of _ROUTE that fits the fact
 # overrides it. ("Doesn't eat meat" is a dislike and stays in preferences; "Can't eat gluten" is
@@ -543,7 +547,7 @@ _ROUTE = [
 ]
 
 
-# B7 T3c: "I used to smoke, I quit two years ago" is one statement over two clauses: "Quit smoking
+# "I used to smoke, I quit two years ago" is one statement over two clauses: "Quit smoking
 # two years ago". Matched on the whole sentence, before it is split.
 _QUIT = re.compile(
     r"i used to (?P<v>[a-z]{2,})(?: (?P<o>[^,;.!]+?))?\s*[,;]?\s*(?:(?:but|and|then|so) )?(?:i )?"
@@ -554,7 +558,7 @@ _QUIT = re.compile(
 )
 
 
-# B7 T3c: only explicit markers of a joke or sarcasm skip a sentence; a plain statement stays.
+# Only explicit markers of a joke or sarcasm skip a sentence; a plain statement stays.
 _JOKE = re.compile(
     r"\bsarcas(?:m|tic)\b|\s/s\s*[.!]*$|\bjk\b|\blol[.!]*$|^\s*(?:ha)+,|"
     r"\bsuch a joy\b",

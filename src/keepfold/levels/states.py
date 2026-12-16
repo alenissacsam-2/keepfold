@@ -1,5 +1,8 @@
-"""The level states and their numbers: the constants every rule reads, and the states a fold
-returns."""
+"""The level states and the numbers every level rule reads.
+
+`ConceptState` and `MistakeState` are what a fold returns for each concept and mistake; the
+constants (retention targets, the Solid rule, the evidence kinds) are written once here so the
+modules that rate, fold and display a level agree. Nothing in this module reads events."""
 
 from __future__ import annotations
 
@@ -53,7 +56,7 @@ DEPTH = ("application", "transfer")
 # The planner's warm-up gap counts only these logs, not always-on ledger lines (touch, need...).
 EVIDENCE_LOG_KINDS = ("taught", "self_report", "problem_status")
 # Event kinds `_items` folds (`void` is applied earlier, by `placed`; `remap` through its map).
-# Only these count as evidence, so a kind a later Keepfold adds never does (D7 1.5).
+# Only these count as evidence, so a kind a later Keepfold adds never does.
 FOLD_KINDS = ("ask", "grade", "log", "taught")
 CONFIDENT_MISS_DAYS = 7  # a confident wrong stops counting this many days later
 LEECH_LAPSES = 5  # Anki's leech: forgotten this often after it was learned; rewrite, don't drill
@@ -61,6 +64,8 @@ LEECH_LAPSES = 5  # Anki's leech: forgotten this often after it was learned; rew
 
 @dataclass
 class ConceptState:
+    """What a fold says about one concept: its level, schedule and counters."""
+
     id: str
     state: str = "not_started"
     stability: float | None = None
@@ -84,6 +89,7 @@ class ConceptState:
 
 
 def is_leech(st) -> bool:
+    """Forgotten LEECH_LAPSES times after it was learned: rewrite the concept, do not drill it."""
     return getattr(st, "lapses", 0) >= LEECH_LAPSES
 
 
@@ -95,6 +101,8 @@ def gap_note(st) -> str:
 
 @dataclass
 class MistakeState:
+    """What a fold says about one mistake: open or resolved, how often, on which concepts."""
+
     id: str
     status: str = "open"
     count: int = 0

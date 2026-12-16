@@ -1,4 +1,8 @@
-"""The reference folds: replay events into states, and what the log said on an earlier day."""
+"""The reference folds: replay events into states, and read the log as of an earlier day.
+
+`fold` is the full fold the resumable one (`cached.replay`) must equal. `mistakes_as_of`,
+`predicted_p` and `calibration` read the same items for the planner and the evaluators. In: event
+lists and, for a vault, nothing else; out: states, never written anywhere."""
 
 from __future__ import annotations
 
@@ -9,7 +13,7 @@ from keepfold import events as _events
 
 from . import items, rating
 from .accumulator import _Acc
-from .items import _ASK_KEYS, _Item, _items, placed
+from .items import _ask_fields, _Item, _items, _remap_map, placed
 from .rating import _credit, _retrievability
 from .states import STATES, ConceptState, MistakeState
 
@@ -35,10 +39,10 @@ def fold(
     This is the full fold, the reference the resumable one (`replay`) must equal.
     """
     events = list(events)
-    evs, its, b = items._stream(events, problem_concepts)
+    evs, its, resolver = items._stream(events, problem_concepts)
     acc = _Acc(problem_concepts)
-    acc.b = b
-    # a voided grade still settles its ask (B1): a void or a flip must not reopen it for good
+    acc.resolver = resolver
+    # a voided grade still settles its ask: a void or a flip must not reopen it for good
     acc.grade_refs = {e.get("ref") for e in events if e.get("kind") == "grade"}
     for ev, it in zip(evs, its, strict=True):  # `apply`, with the items resolved already
         if ev.get("kind") == "grade":
@@ -60,29 +64,21 @@ def mistakes_as_of(
     stream; else `old` is resolved by itself."""
     events = events if isinstance(events, list) else list(events)
     old = [e for e in events if str(e.get("day", "")) <= day]
-    evs, its, b = items._stream(events, problem_concepts)
+    evs, its, resolver = items._stream(events, problem_concepts)
     evs_old = placed(old)
     k = len(evs_old)
     # the first k items are `old`'s own when the events are the same, and so are what an item
     # reads from the rest of the log: the remap map and the asks its grades name
-    asks_old = {
-        e["id"]: {key: e[key] for key in _ASK_KEYS if key in e}
-        for e in evs_old
-        if e.get("kind") == "ask"
-    }
-    remap_old = {
-        e["ref"]: e["object"]
-        for e in evs_old
-        if e.get("kind") == "remap" and e.get("ref") and e.get("object")
-    }
+    asks_old = {e["id"]: _ask_fields(e) for e in evs_old if e.get("kind") == "ask"}
+    remap_old = _remap_map(evs_old)
     if (
         k <= len(evs)
-        and remap_old == b.remap
+        and remap_old == resolver.remap
         and all(x is y or x == y for x, y in zip(evs_old, evs, strict=False))
         and all(
-            b.asks.get(r) == asks_old.get(r)
+            resolver.asks.get(r) == asks_old.get(r)
             for ev in evs_old
-            if ev.get("kind") == "grade" and (r := ev.get("ref")) in b.asks
+            if ev.get("kind") == "grade" and (r := ev.get("ref")) in resolver.asks
         )
     ):
         its_old = its[:k]

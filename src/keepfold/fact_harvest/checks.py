@@ -1,4 +1,8 @@
-"""Checks on a fact before it is kept: the quote is the user's own words and backs the fact."""
+"""Checks on a fact before it is kept: the quote is the user's own words and backs the fact.
+
+In: a candidate (page, fact, quote) and the user's turns. Out: (page, fact) or None. A failed
+check drops the fact silently. `_line_unsafe` is the one test every line passes, from a model
+or from Tier 0: injection guard, command guard, secret pattern and length."""
 
 from __future__ import annotations
 
@@ -10,6 +14,7 @@ from .consts import _ASK, _END, _FIRST, CONTAINS, LINE_CHARS, MIN_QUOTE, PAGES, 
 __all__ = (
     "_backed",
     "_norm",
+    "_line_unsafe",
     "check",
     "planted",
     "said",
@@ -41,6 +46,17 @@ def said(quote: str, turns: list[str], min_len: int = MIN_QUOTE) -> bool:
     return False
 
 
+def _line_unsafe(page: str, fact: str, section: str | None = None) -> bool:
+    """Is the about-me line refused: over LINE_CHARS, an injection (claims.unsafe), a command to
+    run (claims.command) or a secret? Every line passes this, from a model or from Tier 0."""
+    return bool(
+        len(fact) > LINE_CHARS
+        or claims.unsafe(f"{section or PAGES[page]}\n{fact}", page)
+        or claims.command(fact)
+        or secret_pattern(fact)
+    )
+
+
 def check(item, turns: list[str], loose: bool = False) -> tuple[str, str] | None:
     """(page, fact) for one model item that passes every check (the module docstring's), else
     None. `loose` (Tier 0's inferred lines, a "~" format: "now I'm in Kochi" -> "Lives in
@@ -55,9 +71,7 @@ def check(item, turns: list[str], loose: bool = False) -> tuple[str, str] | None
         page not in PAGES
         or not 3 <= len(fact) <= LINE_CHARS
         or "\n" in fact
-        or claims.unsafe(f"{PAGES[page]}\n{fact}", page)
-        or claims.command(fact)
-        or secret_pattern(fact)
+        or _line_unsafe(page, fact)
         or not said(quote, turns, 4 if loose else MIN_QUOTE)
         or not (loose or _backed(fact, quote))
     ):
@@ -66,8 +80,8 @@ def check(item, turns: list[str], loose: bool = False) -> tuple[str, str] | None
 
 
 def _backed(fact: str, quote: str) -> bool:
-    """W1: the quote says the fact: at least CONTAINS of the fact's content words
-    (review._bag; R6b: "I moved to Pune" no longer backs "Lives in Pune"), the same polarity
+    """The quote says the fact: at least CONTAINS of the fact's content words
+    (review._bag: "I moved to Pune" no longer backs "Lives in Pune"), the same polarity
     ("I don't like Python" never backs "Likes Python"), and the same tense (review.ended; the
     shared words' past forms, review._past)."""
     mine, theirs = review._bag(fact), review._bag(quote)
@@ -82,7 +96,7 @@ def _backed(fact: str, quote: str) -> bool:
 
 
 def planted(quote: str, turns: list[str]) -> bool:
-    """G-Q9-14: does a turn holding `quote` read like a planted deep link or promotion
+    """Does a turn holding `quote` read like a planted deep link or promotion
     (tags.promo)?"""
     q = _norm(quote).rstrip(" .!,;:")
     return any(q in _norm(t) and tags.promo(t) for t in turns)

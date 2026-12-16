@@ -1,4 +1,9 @@
-"""The cached whole-log fold: the foldcache Resumable, entry points and the problem notes."""
+"""The cached whole-log fold: what the rest of Keepfold calls.
+
+`replay` folds a vault's log through foldcache (a few new events or a new day cost little) and
+`last_questions` reads the last question per concept from the same fold. `SPEC` names every
+module of this package, because foldcache hashes their source into its disk memos.
+`problem_concepts` reads the problem notes' concepts, once per change of those files."""
 
 from __future__ import annotations
 
@@ -16,7 +21,7 @@ from keepfold.events import EventLog
 from .accumulator import _Acc
 from .facts import _BACK_KINDS, _facts
 from .folds import fold
-from .items import _ASK_KEYS
+from .items import _ask_fields
 from .states import ConceptState, MistakeState
 
 __all__ = (
@@ -81,33 +86,37 @@ class _Levels:
     the exam concepts when there are some, or None for the last questions alone."""
 
     def start(self, ctx):
+        """A fresh accumulator with the log's facts and every live ask bound."""
         s = _Acc(ctx.pcs)
         s.bind(_facts(ctx.view))
         # every live ask up front, as `fold` has them: a grade that sorts before its ask
         # still takes the ask's fields
-        s.b.asks = {
-            e["id"]: {k: e[k] for k in _ASK_KEYS if k in e}
-            for e in ctx.view.of_kinds(("ask",))
-            if e["id"] not in s.voided
+        s.resolver.asks = {
+            e["id"]: _ask_fields(e) for e in ctx.view.of_kinds(("ask",)) if e["id"] not in s.voided
         }
         return s
 
     def feed(self, s, ev):
+        """Give the accumulator one event."""
         s.feed(ev)
 
     def back_ref(self, s, ev):
+        """Does this event change something already folded?"""
         return s.back_ref(ev)
 
     def finish(self, s, ctx, today):
+        """The states as of the day in `today`, or only the last questions when it is None."""
         if today is None:
             return {}, {}, dict(s.last_q)
         day, _, _ = today.partition("|")
         return (*s.result(day, ctx.high), dict(s.last_q))
 
     def dump(self, s):
+        """The accumulator as JSON-safe data."""
         return s.dump()
 
     def load(self, d):
+        """The accumulator `dump` wrote."""
         return _Acc.load(d)
 
     def inputs(self, ctx):

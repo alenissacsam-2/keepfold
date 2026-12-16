@@ -1,4 +1,7 @@
-"""The numbers, names and patterns the topic modules share."""
+"""The numbers, names and patterns the topic modules share.
+
+The attach floors and margins (per embedding model), the split limits, and the page and heading
+names the generated parts of hub pages use. A number measured on the owner's pages says so."""
 
 from __future__ import annotations
 
@@ -36,17 +39,17 @@ __all__ = (
 )
 
 
-MARGIN = 0.02  # REVIEW-1005 §1.7: 72% attached at 0.93 precision
+MARGIN = 0.02  # leave-one-out: 72% of pages attached at 0.93 precision
 FLOOR = 0.80  # the top-1 cosine p50 is 0.87, min 0.68
 # (floor, margin) per model the head vectors were made with (`filing`); a model not listed
-# (a test's fake) gets FLOOR and MARGIN. CHAT-SORTING-3DEC §3, the LCA rule on the owner's
+# (a test's fake) gets FLOOR and MARGIN. The LCA rule on the owner's
 # backlog: EmbeddingGemma at 0.78/0.03 is ~0.955 path precision (reweighted); 0.80/0.02 is the
 # bge-small calibration above. Re-run `keepfold topics eval` when a model is added.
 FILING = {
     "BAAI/bge-small-en-v1.5": (FLOOR, MARGIN),
     "onnx-community/embeddinggemma-2-ONNX": (0.78, 0.03),
 }
-# CHAT-SORTING-3DEC §8.4-5: what a chat is, for the night's file pass and the brain's "Unsorted
+# What a chat is, for the night's file pass and the brain's "Unsorted
 # chats" ring alike: a resource whose `Source:` (page_source, lowercased) is a chat_import.LABELS
 # app other than a MEMORY_TOOLS one. CODING: chat_import.AGENTS' labels, coding sessions, never
 # filed under a topic.
