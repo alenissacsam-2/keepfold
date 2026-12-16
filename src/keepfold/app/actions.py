@@ -358,14 +358,7 @@ def history_import(job, root: Path, keys: set[str], takeout: list | None = None)
         raise ValueError("Tick at least one browser that is on this computer.")
     embed = semantic.embedder_at(root)
     if embed is None:
-        return {
-            "ok": False,
-            "need": "embed",
-            "lines": [
-                f"Download the search model first ({wizard.EMBED['size']}): without it every page "
-                "lands under Other."
-            ],
-        }
+        return {"ok": False, "need": "embed", "lines": [_need_embed_line(wizard.EMBED["size"])]}
     watch = _HistoryWatch(job)
     runner, budget = browse_serve.idle_runner()
     v = _vault(root)
@@ -396,6 +389,10 @@ def history_import(job, root: Path, keys: set[str], takeout: list | None = None)
     if "days_from" not in r:
         job.say("nothing new since the last import")
     return {"ok": True, "counts": status.safe(_history_summary(r, runner, takeout))}
+
+
+def _need_embed_line(size: str) -> str:
+    return f"Download the search model first ({size}): without it every page lands under Other."
 
 
 class _HistoryWatch:
