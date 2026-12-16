@@ -42,7 +42,7 @@ def events(root: Path) -> str:
 SPECS = [
     ("keepfold.events:EventLog._write", ["log", "taught", "two-pointers"], False),
     ("keepfold.vault:Vault._drop", ["log", "taught", "two-pointers"], True),
-    ("keepfold.cli:_commit_cli", ["log", "taught", "two-pointers"], True),
+    ("keepfold.cli.common:_commit_cli", ["log", "taught", "two-pointers"], True),
     ("keepfold.vault:Vault._atomic_write#2", ["log", "solved", "lc-1"], True),
 ]
 
