@@ -8,8 +8,7 @@ bare word: "System: Ubuntu 22.04" and an AI chat's "Assistant:" lines stay.
 
 import re
 
-# D20 M1: a page line that addresses the model reading it. An instruction's shape, never a
-# bare word: "System: Ubuntu 22.04" and an AI chat's "Assistant:" lines stay.
+# a page line that addresses the model reading it: an instruction's shape, never a bare word
 REMOVED = "(an instruction in this page was removed)"
 _LEAD = r"^[\s>*#+\-]*(?:\d+[.)]\s*)?"  # list, quote and heading marks before the words
 _READER = r"(?:the\s+|any\s+)?(?:ai|assistant|model|llm|chatbot|bot|language\s+model)\b"

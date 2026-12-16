@@ -1,28 +1,33 @@
-"""`keepfold prime-hook`: the plugin's UserPromptSubmit, SessionStart and PreCompact hook. On the
-first substantive prompt of each Claude Code chat (a greeting, an ack or a slash command before
-it gets nothing, so it never uses up the prime) it prints the light part of keepfold_prime
-(keepfold.prime.core: core, profile, contract core, preferences) as `additionalContext`, then a
-short Related block of its own (L9: project and decision pages, the repo's project first, by
-keyword from the Index's snapshot), and tells the model to fetch the rest of Related from the
-running server with keepfold_prime(related_only=true). A later prompt of the same chat prints
-only what is new: the Profile and Preferences lines and a playbook it matches that the chat
-was not served yet (G3, G4, keepfold.delta; not for a greeting, an ack or a slash command), the
-save nudge every 8th prompt (G5), and its //pref, //fact or //forget lines (R3-5,
-keepfold.tags): every prompt's tags are the owner's own typed words, saved at once (then, and
-only then, keepfold.mcp_server is imported, without the `mcp` SDK) and named in the context, a
-refused one with Keepfold's reason.
-RR-6: when a chat is compacted, resumed or cleared (SessionStart,
-matcher `compact|resume|clear`) it serves the same light prime again, since the first one is
-gone from the context; before a compaction (PreCompact) it prints one line asking to record
-durable items first. Otherwise it never imports the `mcp` SDK or the embedder and never builds
-the index (it only reads the snapshot), so it stays fast on a large vault. It never fails: any
-error prints nothing and exits 0.
+"""`keepfold prime-hook`: the plugin's UserPromptSubmit, SessionStart and PreCompact hook.
 
-R7: `keepfold prime-hook --client codex|gemini` is the same hook for Codex CLI (its
-UserPromptSubmit and SessionStart payloads and output are Claude Code's) and Gemini CLI (its
-BeforeAgent event carries the prompt and is answered under that name). A chat's state keys on
-the app's own session id; the light prime is scoped by the owner's profile for the name the
-app gives itself over MCP (keepfold.profiles), as keepfold_prime scopes it for that app.
+In: one JSON payload on stdin from the AI app (Claude Code, Codex CLI or Gemini CLI). Out: one
+`hookSpecificOutput` JSON object (`additionalContext`), a PreCompact line, or nothing. It never
+fails: any error is logged and prints nothing, exit 0. The output is read by the app, so its
+format and the time guards (BUDGET, LOCK_WAIT) are a contract.
+
+On the first substantive prompt of each chat (a greeting, an ack or a slash command before it
+gets nothing, so it never uses up the prime) it prints the light part of keepfold_prime
+(keepfold.prime.core: core, profile, contract core, preferences), then a short Related block of
+its own (project and decision pages, the repo's project first, by keyword from the index
+store), and tells the model to fetch the rest of Related from the running server with
+keepfold_prime(related_only=true). A later prompt of the same chat prints only what is new: the
+Profile and Preferences lines and a playbook it matches that the chat was not served yet
+(keepfold.delta; not for a greeting, an ack or a slash command), the save nudge every 8th
+prompt, and its //pref, //fact or //forget lines (keepfold.tags): every prompt's tags are the
+owner's own typed words, saved at once (then, and only then, keepfold.mcp_server is imported,
+without the `mcp` SDK) and named in the context, a refused one with Keepfold's reason.
+
+When a chat is compacted, resumed or cleared (SessionStart, matcher `compact|resume|clear`) it
+serves the same light prime again, since the first one is gone from the context; before a
+compaction (PreCompact) it prints one line asking to record durable items first. Otherwise it
+never imports the `mcp` SDK or the embedder and never builds the index (it only reads the
+store), so it stays fast on a large vault; its imports stay lazy for that reason.
+
+`keepfold prime-hook --client codex|gemini` is the same hook for Codex CLI (its UserPromptSubmit
+and SessionStart payloads and output are Claude Code's) and Gemini CLI (its BeforeAgent event
+carries the prompt and is answered under that name). A chat's state keys on the app's own
+session id; the light prime is scoped by the owner's profile for the name the app gives itself
+over MCP (keepfold.profiles), as keepfold_prime scopes it for that app.
 """
 
 from __future__ import annotations
@@ -38,12 +43,12 @@ from pathlib import Path
 from keepfold.taint import _same_dir, _vault_root, config, excluded, session_dirs
 
 STATE = ".keepfold/primed"  # session ids already primed, newest last
-# G3/G5: {session id: {"n": prompts seen, "ids": [served `^c-…` and playbook ids]}}, newest
-# last, KEEP of them
+# {session id: {"n": prompts seen, "ids": [served `^c-…` and playbook ids]}}, newest last,
+# KEEP of them
 SERVED = ".keepfold/primed-served.json"
 KEEP = 200
 BUDGET = 3.0  # seconds: a safety net; the light prime takes well under 1 s
-# L9: the hook's own Related block (keepfold_prime's PRIME_RECALLS): project and decision pages
+# the hook's own Related block (keepfold_prime's PRIME_RECALLS): project and decision pages
 RELATED_MAX, RELATED_DIRS = 3, ("projects/", "decisions/")
 RELATED_LATER, RELATED_FLOOR = 2, 2  # a later prompt: pages, and the score (a body word is 1)
 # seconds to wait for the vault lock around STATE and SERVED; busy past it, the bookkeeping is
@@ -61,7 +66,7 @@ REFLECT_ASK = re.compile(
     r"\bweekly\s+review\b|\breview\s+(?:my|the|this)\s+week\b",
     re.IGNORECASE | re.MULTILINE,
 )
-# G3 (atlas batch 2): the app's own messages reach the prompt hook too (a background task's
+# The app's own messages reach the prompt hook too (a background task's
 # result, a reminder, a command's output, another session's message). Not the user's words: no
 # prime, and their //tags and reflect asks are never the user's. A slash command (<command-name>)
 # is the user's and still counts.
@@ -100,7 +105,7 @@ NUDGE = (
     "Keepfold (the user's second brain) could not prime this chat: call "
     "keepfold_prime(prompt=<the user's message>) before you answer."
 )
-# RR-6: SessionStart sources that lose the first prime from the context, and their past tense
+# SessionStart sources that lose the first prime from the context, and their past tense
 AGAIN_SOURCES = {"compact": "compacted", "resume": "resumed", "clear": "cleared"}
 AGAIN = (
     "Keepfold (the user's second brain) served this again because the chat was {source} "
@@ -119,21 +124,21 @@ PRECOMPACT = (
     "Keepfold: record durable items now (keepfold_patch / keepfold_log) before "
     "context is compacted."
 )
-# TOOLS5: NEXT and PRECOMPACT for an app on the "five" tools (profiles.tools); the other lines
+# NEXT and PRECOMPACT for an app on the "five" tools (profiles.tools); the other lines
 # name only keepfold_prime and keepfold_log, which "five" lists
 NEXT_FIVE = NEXT.replace("keepfold_patch", "keepfold_write")
 PRECOMPACT_FIVE = PRECOMPACT.replace("keepfold_patch", "keepfold_write")
-# A24: a line-start `//off` (keepfold.tags.OFF) turns memory off for one chat: the marker
+# A line-start `//off` (keepfold.tags.OFF) turns memory off for one chat: the marker
 # OFF/<session id> (no text in it), and this line is all its every prompt gets
 OFF = ".keepfold/off"
 OFF_LINE = "Memory is off for this chat"
-# D12 B2: the last RING_KEEP prompt hook outcomes, warm (the app) and cold (a hook process):
+# The last RING_KEEP prompt hook outcomes, warm (the app) and cold (a hook process):
 # {"c": warm|late|lost|vault|cold|cold-late, "ms"}, nothing else
 RING, RING_KEEP = ".keepfold/hook-ring.json", 20
 # the prime thread `run` left running past its budget (`answer` returns it instead: the app
 # runs hooks on several threads at once)
 pending: threading.Thread | None = None
-# R7: `--client` -> (the name the app gives itself over MCP, its prompt event's name)
+# `--client` -> (the name the app gives itself over MCP, its prompt event's name)
 CLIENTS = {
     "claude-code": ("claude-code", "UserPromptSubmit"),
     "codex": ("codex-mcp-client", "UserPromptSubmit"),
@@ -370,14 +375,14 @@ def _remember_served(vault, sid: str, ids: list[str]) -> None:
 
 
 def _crash(e: BaseException) -> None:
-    """G04: what a swallowed error was, in ~/.keepfold/logs/crash.log (never its message)."""
+    """What a swallowed error was, in ~/.keepfold/logs/crash.log (never its message)."""
     from keepfold import crashlog
 
     crashlog.record("prime_hook", e)
 
 
 def _five(root, name: str) -> bool:
-    """TOOLS5: does the app that names itself `name` over MCP get the "five" tools?"""
+    """Does the app that names itself `name` over MCP get the "five" tools?"""
     from keepfold import profiles
     from keepfold.vault import Vault
 
@@ -460,7 +465,7 @@ def _ask(root, prompt: str) -> None:
 
 
 def _tags(root, prompt: str) -> tuple[list[str], list[str]]:
-    """R3-5: save the prompt's //tags (keepfold.tags): (the display lines of those saved, the
+    """Save the prompt's //tags (keepfold.tags): (the display lines of those saved, the
     tags.refusal lines of those refused); no saved lines on any error."""
     refused: list[str] = []
     if "//" not in prompt:
@@ -504,6 +509,7 @@ def _sessions(root) -> dict:
 
 
 def _save(vault, sessions: dict) -> None:
+    """Write the SERVED sidecar, keeping the newest KEEP sessions."""
     vault.write_text(vault.root / SERVED, json.dumps(dict(list(sessions.items())[-KEEP:])))
 
 
@@ -684,6 +690,7 @@ def _delta(state: _Prime) -> tuple[str, list[str], dict, dict]:
 
 
 def _slug(text) -> str:
+    """Lower-case words joined by dashes, to compare a folder name with a page title."""
     return re.sub(r"[^a-z0-9]+", "-", str(text).casefold()).strip("-")
 
 
@@ -783,6 +790,7 @@ def _related(
 
 
 def _out(event: str, text: str) -> str:
+    """The hook's stdout: `text` (ID numbers masked) as the `additionalContext` of `event`."""
     from keepfold import idmask  # every client of this hook is a cloud AI app
 
     return json.dumps(

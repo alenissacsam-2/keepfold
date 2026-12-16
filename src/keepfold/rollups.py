@@ -6,7 +6,7 @@ Each page counts, per source, what Keepfold holds for its days and lists the top
 saved AI chats written or changed (`chat._pages_in`, linked as [[id]]), journal lines, study
 events per concept with their verdicts (event counts, never levels), and the most visited sites
 by days visited (`chat_facts._visits`). Month and year pages also list their weeks or months.
-A week page (R3-6) fits WEEK_MAX characters in fixed sections (`render_week`): totals and
+A week page fits WEEK_MAX characters in fixed sections (`render_week`): totals and
 hubs; projects and decisions; themes and searches; people (person pages its pages link to) and
 calendar (the calendar import's events dated in the week); learning and journal.
 
@@ -38,7 +38,7 @@ from keepfold.vault import Vault, VaultError
 
 KIND = "rollup"
 STAMP = ".keepfold/rollups.json"
-FORMAT = 2  # part of the stamp (2: R3-6's weeks): a new page format rebuilds every page once
+FORMAT = 2  # part of the stamp (2: the week pages): a new page format rebuilds every page once
 TOP = 5  # items listed per section
 CUT = 60  # characters of a title or journal line
 SOURCES = ("notes", "chats", "journal", "study", "browsing")
@@ -69,7 +69,7 @@ _INPUT_KINDS = (
     "person",
 )  # the pages read, and the ones whose private flag hides
 # subjects; a person page's name links the week's people
-WEEK_MAX = 1600  # R3-6: a week page's characters; lists are cut, never padded
+WEEK_MAX = 1600  # a week page's characters; lists are cut, never padded
 WEEK_ROWS = 4  # rows per list on a week page before the cut
 _CALENDAR = re.compile(r"^Source: Calendar · Date: ", re.MULTILINE)  # sources' month page header
 _EVENT = re.compile(r"^- (\d{4}-\d\d-\d\d)\b.*$", re.MULTILINE)
@@ -218,6 +218,7 @@ def _title(id_: str, unit: str, lo: str, hi: str) -> str:
 
 
 def _esc(text: str) -> str:
+    """A title or journal line for a page: escaped and cut to CUT characters."""
     return render.esc(text, CUT)
 
 
@@ -527,10 +528,12 @@ def _listing(vault: Vault, inputs: bool) -> list:
 
 
 def _stamp(inputs: list, pages: list) -> str:
+    """A short hash of the input listing and the rollup pages listing."""
     return hashlib.sha256(repr([inputs, pages]).encode()).hexdigest()[:32]
 
 
 def _read_stamp(vault: Vault) -> dict:
+    """The saved stamp ({stamp, since}), or {} when it is absent or unreadable."""
     try:
         return json.loads((vault.root / STAMP).read_text(encoding="utf-8"))
     except OSError, ValueError:
@@ -608,6 +611,7 @@ def run(vault: Vault, since: str | None = None) -> dict | None:
 
 
 def _end(text: str) -> str:
+    """The `end:` day of a rollup page's front matter."""
     return next(ln[5:].strip() for ln in text.splitlines() if ln.startswith("end: "))
 
 

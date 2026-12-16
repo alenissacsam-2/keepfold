@@ -1,7 +1,16 @@
-"""Retrieval and answers for `keepfold ask` and the app's Chat: passages from the private browse
-search, the main recall and, only when the caller asks, a search of private notes
-(`_private_hits`), and answer with a local model only. Never cloudllm: the passages can include
-local-only browsing and private notes. Passages are untrusted page text, wrapped as data."""
+"""Retrieval and answers for `keepfold ask` and the app's Chat.
+
+In: a question (and the caller's source switches and date range). Out: passages (`_passages`:
+dicts with path, title, text, kind, day and span), a model prompt over them (`prompt`), the
+checks of the model's answer against them (`check_cites`, `unquoted`) and the answer itself
+(`ask`, or `results` when no local model runs).
+
+Passages come from the private browse search, the main recall and, only when the caller asks,
+a search of private notes (`_private_hits`). The answer is a local model's only: never
+cloudllm, because the passages can include local-only browsing and private notes. Passages are
+untrusted page text, wrapped as data (`<untrusted_note>`); `ask_orders` puts the lines that
+address the model as removed.
+"""
 
 from __future__ import annotations
 
@@ -26,7 +35,7 @@ from keepfold.topics import page_date
 from keepfold.vault import PRIVATE_BROWSE_DIR, Vault, VaultError
 
 BUDGET = 6000  # passage characters, so a 2B model's context is not overrun
-PASSAGE = 700  # owner B4 (v9): 4 to 6 short passages; Chat reads 5 by default
+PASSAGE = 700  # 4 to 6 short passages; Chat reads 5 by default
 TIMEOUT = 120  # a small model on a CPU reads 6,000 characters slowly
 NO_MODEL = "Start Ollama (recommended) or LM Studio: keepfold app → Setup."
 SYSTEM = (
@@ -344,7 +353,7 @@ def _past(p: dict, question: str, keep: bool = False) -> None:
         p["text"] = _PAST.sub("", p["text"]).rstrip()
 
 
-# R3b: a claim line's span: `(until DAY)` (claims.move_to_past's stamp, a line's own expiry)
+# a claim line's span: `(until DAY)` (claims.move_to_past's stamp, a line's own expiry)
 # and `(since DAY)` when a line has one
 _SPAN = re.compile(r"\((since|until) (\d{4}-\d\d-\d\d)")
 
@@ -416,16 +425,16 @@ def _held(idx: Index, paths: dict, lo: str, hi: str, spans: dict | None = None) 
     return out
 
 
-SEEDS, LINKS = 1, 2  # R3a: LINKS pages linked with the top SEEDS pages found (eval-tuned)
-LINK_AT, TIME_AT = 2, 0  # R3c: the rank the links and time arms start at (links: after 2)
-NEAR = 0.6  # R3e: share of 3-word runs two passages share to be near-copies (eval max: 0.47)
-# R3f: no answer from a search whose best passage is under semantic.min_cos() and holds under
+SEEDS, LINKS = 1, 2  # LINKS pages linked with the top SEEDS pages found (eval-tuned)
+LINK_AT, TIME_AT = 2, 0  # the rank the links and time arms start at (links: after 2)
+NEAR = 0.6  # share of 3-word runs two passages share to be near-copies (eval max: 0.47)
+# no answer from a search whose best passage is under semantic.min_cos() and holds under
 # this share of the question's terms (the eval's answerable questions: 0.20 and up)
 ABSTAIN_COVER = 0.2
 
 
 def _fuse(arms: list[list[dict]], start: tuple[int, ...] = ()) -> list[dict]:
-    """R3c: the arms' passages by reciprocal rank fusion (the sum of 1 / (RRF_K + rank) over
+    """The arms' passages by reciprocal rank fusion (the sum of 1 / (RRF_K + rank) over
     the arms a page is in; arm a's ranks start at start[a], else 0), one per path (its first
     arm's; a visit item one per `key`, as many cite one day page); ties by rank, then arm
     order, so pages found once are taken in turn as before and a page two arms found moves
@@ -457,6 +466,7 @@ def _matched(ex: dict, i: str) -> float:
 
 
 def _runs(text: str) -> set:
+    """The 3-word runs of a text, for the near-copy test."""
     w = semantic.WORD_RE.findall(text.lower())
     return {tuple(w[i : i + 3]) for i in range(max(1, len(w) - 2))}
 
@@ -802,8 +812,8 @@ def _about(lo: str, hi: str) -> str:
 def header(p: dict) -> str:
     """A passage's first line, `[<day or undated> | <status>]`: "superseded" for a page whose
     status says it no longer holds (a superseded decision); "current" for a me/ page (its live
-    lines), "current | superseded" when it keeps its `## Past` (replaced or retired lines, R3g);
-    other pages have no status. D20 M2, a page `_passages` stamped for a date range: a replaced
+    lines), "current | superseded" when it keeps its `## Past` (replaced or retired lines);
+    other pages have no status. A page `_passages` stamped for a date range: a replaced
     decision that held in it, "[held 5 Jul – 14 Oct 2026, in your dates]"; its replacement
     made after it, "[made 14 Oct 2026, after your dates]"."""
     if held := p.get("held"):
@@ -825,11 +835,11 @@ def header(p: dict) -> str:
 THEN = (
     "Answer with what held then; if it changed later, say Back then: X [n]. "
     "Now: Y [m]."
-)  # D20 M2, after a past range's question
+)  # after a past range's question
 
 
 def _tag(p: dict) -> str:
-    """R05: a passage's origin tag: its page's (`_note`), else by its kind (a browsing day,
+    """A passage's origin tag: its page's (`_note`), else by its kind (a browsing day,
     a file the user gave)."""
     return p.get("tag") or trust.KIND_TAG.get(p["kind"], trust.YOU)
 
@@ -843,8 +853,8 @@ def prompt(
 ) -> str:
     """The user message: each passage wrapped as untrusted data with its `header`, its From
     line (`origin`) and its day when it has one (after `dated`), then the question. A title or
-    text line that addresses the model is put as REMOVED (`unordered`, D20 M1). `between`, a
-    past range (first and last ISO day): "Question (about Sep 2026): ..." and THEN (D20 M2).
+    text line that addresses the model is put as REMOVED (`unordered`). `between`, a
+    past range (first and last ISO day): "Question (about Sep 2026): ..." and THEN.
     `today`: `today_line` before the question."""
     asked = (
         f"Question: {question.strip()}"
@@ -870,6 +880,7 @@ def prompt(
 
 
 def cites(answer: str) -> set[int]:
+    """The passage numbers an answer cites with [n] or [n, m] marks."""
     return {int(n) for m in _CITE.findall(answer) for n in m.split(",")}
 
 
