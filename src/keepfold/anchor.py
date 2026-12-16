@@ -1,11 +1,14 @@
-"""S10b: when an outside claim is served, the user's own statement on the same question is
-placed directly above it. Outside text is a hit tagged `AI`, `web` or `browse` (R05), or a page
-written in an exposed session. The user's own statement is a `you` page (not an imported
-document, not browsing) or a line of a "My turns only" chat page (no pasted web quote), judged
-from stored provenance only. Nothing is demoted, hidden or removed, and no score, weight or level
+"""When an outside claim is served, the user's own statement on the same question is placed
+directly above it. Outside text is a hit tagged `AI`, `web` or `browse`, or a page written in an
+exposed session. The user's own statement is a `you` page (not an imported document, not
+browsing) or a line of a "My turns only" chat page (no pasted web quote), judged from stored
+provenance only. Nothing is demoted, hidden or removed, and no score, weight or level
 changes: the anchor is moved up, or added with the claim's own score (at most ANCHOR_MAX rows a
 call), and a hit that was already above the claim stays where it is. The anchor line only says
-the words are the user's; it never says they are right."""
+the words are the user's; it never says they are right.
+
+`serve` is the entry point (find, recall and prime call it); `place` is the pure core, over plain
+dicts and callables, so it needs no vault."""
 
 from __future__ import annotations
 
@@ -162,6 +165,7 @@ def same_question(line: str, claim_text: str, words: set[str]) -> bool:
 
 
 def _is_outside(page_id: str, og: Callable[[str], str], outside: set[str]) -> bool:
+    """Is the page an outside claim: tagged AI, web or browse, or written in an exposed session?"""
     return og(page_id) in OUTSIDE or page_id in outside
 
 
@@ -195,6 +199,7 @@ class _Anchoring:
         self._lines: dict[str, str | None] = {}
 
     def is_outside(self, page_id: str) -> bool:
+        """Is the page an outside claim (see `_is_outside`)?"""
         return _is_outside(page_id, self.og, self.outside)
 
     def line_of(self, page_id: str) -> str | None:

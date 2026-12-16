@@ -1,4 +1,4 @@
-"""G15, two-device merge: resolve the conflict copies a sync tool (Syncthing, OneDrive, Dropbox)
+"""Two-device merge: resolve the conflict copies a sync tool (Syncthing, OneDrive, Dropbox)
 leaves beside a page two devices edited (`sync_copies` finds them, `plan` says what to do with
 each, `resolve` does it).
 
@@ -303,6 +303,8 @@ def _one(vault: Vault, tomb: tombstone.Tombstone, copy: str, orig: str) -> _Verd
 
 
 def _plan(vault: Vault, copies=None) -> list[dict]:
+    """Every visible conflict copy with its verdict; `merge` rows also carry the merged text and
+    the original's text it was made from. `plan` shows the rows without those two."""
     shown = sync_copies.find_visible(vault)[0] if copies is None else copies
     tomb = tombstone.read(vault) if shown else None
     return [

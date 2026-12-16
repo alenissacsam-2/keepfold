@@ -74,15 +74,17 @@ def links(text: str) -> list[str]:
 
 
 def has_link(text: str, target: str) -> bool:
-    t = target.lower()
+    """Does `text` link `target` by name or by path (case-insensitive, `.md` optional)?"""
+    wanted = target.lower()
     return any(
-        (x := _tgt(r).lower().removesuffix(".md")) == t or x.endswith("/" + t) for r in links(text)
+        (found := _tgt(raw).lower().removesuffix(".md")) == wanted or found.endswith("/" + wanted)
+        for raw in links(text)
     )
 
 
 def with_up(text: str, target: str, label: str = "Up") -> str:
-    """`text` with a `label: [[target]]` line under its H1 (or atop the body), unless it
-    already links `target`."""
+    """`text` with a `label: [[target]]` line under its first heading (or atop the body), unless
+    it already links `target`."""
     if has_link(text, target):
         return text
     head, body = _parts(text)
@@ -158,8 +160,9 @@ def with_row(text: str, heading: str, target: str, before=()) -> str:
     return head + "".join(lines)
 
 
-def _norm(s: str) -> str:
-    return re.sub(r"[\s_-]+", " ", str(s).lower().replace("&", " and ")).strip()
+def _norm(name: str) -> str:
+    """A name as it is compared: lower case, `&` as "and", space, `_` and `-` runs as one space."""
+    return re.sub(r"[\s_-]+", " ", str(name).lower().replace("&", " and ")).strip()
 
 
 def _names_of(fields: dict, page_id: str) -> set[str]:
@@ -282,22 +285,23 @@ def apply(vault: Vault, fixes: Fixes) -> Counter:
 _KIND_OF = {d: k for k, d in Vault.KIND_DIRS.items()}
 
 
-def _hidden(root: Path, p: Path, text: str) -> bool:
+def _hidden(root: Path, path: Path, text: str) -> bool:
     """A page whose links and path the report never names: browse/private/ and any page
     `is_private` calls private (people pages unless `private: false`)."""
-    parts = p.relative_to(root).parts
+    parts = path.relative_to(root).parts
     if parts[:2] == tuple(PRIVATE_BROWSE_DIR.split("/")):
         return True
     try:
-        sp = _split(text)
-        f = _load_fm(sp[1]) if sp else {}
+        split = _split(text)
+        fields = _load_fm(split[1]) if split else {}
     except Exception:  # YAML errors are not ValueErrors; broken frontmatter may say private
         return True
     kind = _KIND_OF.get(parts[0]) if len(parts) == 2 else None
-    return is_private(Note(p, kind, p.stem, f, ""))
+    return is_private(Note(path, kind, path.stem, fields, ""))
 
 
 def _pages(root: Path) -> list[Path]:
+    """Every file under `root` except those in dot folders (.keepfold, .git, .obsidian)."""
     return [
         p
         for p in root.rglob("*")
@@ -321,12 +325,13 @@ class _Names:
                 self.by_name.setdefault(k.rsplit("/", 1)[-1], rel)
 
     def resolve(self, target: str) -> str | None:
-        t = target.replace("\\", "/").lower()
-        if hit := self.by_path.get(t) or self.by_path.get(t + ".md"):
+        """The vault-relative path `target` names, as Obsidian resolves it, or None."""
+        wanted = target.replace("\\", "/").lower()
+        if hit := self.by_path.get(wanted) or self.by_path.get(wanted + ".md"):
             return hit
-        if "/" not in t:
-            return self.by_name.get(t)
-        return next((v for k, v in self.by_path.items() if k.endswith("/" + t)), None)
+        if "/" not in wanted:
+            return self.by_name.get(wanted)
+        return next((v for k, v in self.by_path.items() if k.endswith("/" + wanted)), None)
 
 
 def classify(target: str, ids: set[str]) -> tuple[str, str | None]:
@@ -347,35 +352,36 @@ def _rewrite(text: str, act: dict[str, tuple[str, str | None]], fixed: Counter) 
     head, body = _parts(text)
 
     def near(raw: str) -> str | None:
-        a = act.get(_tgt(raw))
+        """The link text with its target replaced by the right id, or None when not a near match."""
+        action = act.get(_tgt(raw))
         return (
-            a[1] + raw[len(raw.split("|")[0].split("#")[0].split("^")[0]) :]
-            if a and a[0] == "near"
+            action[1] + raw[len(raw.split("|")[0].split("#")[0].split("^")[0]) :]
+            if action and action[0] == "near"
             else None
         )
 
-    def fm(m: re.Match) -> str:
+    def fix_frontmatter_link(m: re.Match) -> str:
         new = near(m[1])
         if new is None:
             return m[0]
         fixed[_tgt(m[1])] += 1
         return f"[[{new}]]"
 
-    def bd(m: re.Match) -> str:
-        if m["t"] is None or not (a := act.get(_tgt(m["t"]))) or a[0] == "missing":
+    def fix_body_link(m: re.Match) -> str:
+        if m["t"] is None or not (action := act.get(_tgt(m["t"]))) or action[0] == "missing":
             return m[0]
         fixed[_tgt(m["t"])] += 1
-        return f"[[{near(m['t'])}]]" if a[0] == "near" else f"\\[\\[{m['t']}]]"
+        return f"[[{near(m['t'])}]]" if action[0] == "near" else f"\\[\\[{m['t']}]]"
 
-    return LINK_RE.sub(fm, head) + TOKEN_RE.sub(bd, body)
+    return LINK_RE.sub(fix_frontmatter_link, head) + TOKEN_RE.sub(fix_body_link, body)
 
 
-def _link_edge(x, exists: Callable[[str], bool]):
-    """`x` as a `[[link]]` when it is a plain id of a note that exists, else unchanged."""
-    if not isinstance(x, str) or x.strip().startswith("[["):
-        return x
-    t = _target(x)
-    return f"[[{t}]]" if t and exists(t) else x
+def _link_edge(item, exists: Callable[[str], bool]):
+    """`item` as a `[[link]]` when it is a plain id of a note that exists, else unchanged."""
+    if not isinstance(item, str) or item.strip().startswith("[["):
+        return item
+    target = _target(item)
+    return f"[[{target}]]" if target and exists(target) else item
 
 
 def _fm_links(text: str, exists: Callable[[str], bool]) -> str:
@@ -572,9 +578,13 @@ def run(vault: Vault, dry_run: bool = True) -> dict:
 
 
 def report_lines(out: dict) -> list[str]:
-    b, a = out["orphans_before"], out["orphans_after"]
-    lines = [f"orphans: {sum(b.values())} before, {sum(a.values())} after"]
-    lines += [f"  {k}: {b[k]} -> {a[k]}" for k in sorted(b | a, key=lambda k: -b[k])]
+    """The text of the `keepfold relink` report for a `run` result."""
+    before, after = out["orphans_before"], out["orphans_after"]
+    lines = [f"orphans: {sum(before.values())} before, {sum(after.values())} after"]
+    lines += [
+        f"  {k}: {before[k]} -> {after[k]}"
+        for k in sorted(before | after, key=lambda k: -before[k])
+    ]
     lines.append(
         "files changed: "
         + (", ".join(f"{k} {n}" for k, n in sorted(out["changed"].items())) or "none")

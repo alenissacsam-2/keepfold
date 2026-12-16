@@ -8,7 +8,7 @@ or changed since the last pass. STATE (JSON under
 (chat_import._hash) and what was done, so a pass with nothing new only stats files.
 
 A chat is skipped when:
-- memory was off for it (A24: a line-start `//off`, or its session marked off by the prime
+- memory was off for it (a line-start `//off`, or its session marked off by the prime
   hook before chat_import wrote the page);
 - it is private (`private: true`, or its category is not "cloud" in the browse privacy
   settings, as chat_import judges it); private chats never touch or create public pages;
@@ -105,6 +105,8 @@ SYSTEM = (
 
 @dataclass
 class Chat:
+    """A chat page as the pass reads it: the user's turns and when the chat ran."""
+
     id: str
     title: str
     turns: list[str]
@@ -114,9 +116,11 @@ class Chat:
 
     @property
     def text(self) -> str:
+        """The title and the user's turns: what names and the model are matched against."""
         return "\n".join([self.title, *self.turns])
 
     def last_day(self) -> str:
+        """The Keepfold day of the last turn, else of the page."""
         return local_day(self.end) if self.end else self.day
 
 
@@ -215,11 +219,13 @@ def skip_reason(note, chat: Chat, ctx, hidden: re.Pattern | None, now: datetime)
 
 
 def _usable(name: str, least: int = MIN_NAME) -> bool:
+    """Is `name` long enough and more than stop words and generic words?"""
     words = name.casefold().split()
     return len(name) >= least and not all(w in STOPWORDS or w in GENERIC for w in words)
 
 
 def _pattern(names) -> re.Pattern | None:
+    """One case-insensitive whole-word pattern for every usable name, or None when none is."""
     alts = sorted(
         {r"\s+".join(map(re.escape, n.split())) for n in names if _usable(n)}, key=len, reverse=True
     )
@@ -269,11 +275,12 @@ def ask_model(runner, chat: Chat) -> list[str]:
 
 
 def _load(vault: Vault, state: str = STATE) -> dict:
+    """The ledger (STATE), or {} when it is missing or unreadable."""
     try:
-        d = json.loads((vault.root / state).read_text(encoding="utf-8"))
+        ledger = json.loads((vault.root / state).read_text(encoding="utf-8"))
     except OSError, ValueError:
         return {}
-    return d if isinstance(d, dict) else {}
+    return ledger if isinstance(ledger, dict) else {}
 
 
 def _todo(vault: Vault, ledger: dict, model: bool) -> list:
@@ -417,6 +424,9 @@ class Linker:
 
 
 class _Pass:
+    """The state of one pass: the catalog, index and event log, what each chat model already
+    logged, the counts so far and the layer-1 and layer-2 work on one chat at a time."""
+
     def __init__(self, vault: Vault, runner, embed, dry_run: bool, now: datetime):
         self.vault, self.runner, self.embed, self.dry, self.now = vault, runner, embed, dry_run, now
         self.evlog = EventLog(vault)
@@ -470,9 +480,11 @@ class _Pass:
     # ---- one chat ----
 
     def skip(self, note, chat: Chat) -> str | None:
+        """Why this pass leaves the chat alone (see `skip_reason`), or None."""
         return skip_reason(note, chat, self.ctx, self.link.hidden, self.now)
 
     def layer1(self, chat: Chat) -> list[str]:
+        """The page ids named in the chat as whole words, plus the hub its text is nearest to."""
         ids = list(
             dict.fromkeys(
                 self.by_name[_fold(m[0])]
@@ -484,20 +496,22 @@ class _Pass:
         return ids
 
     def _append(self, kind: str, fields: dict, key: str) -> None:
+        """Write one event (nothing on a dry run) and count it against the pass's cap."""
         if not self.dry:
             self.evlog.append(
                 session="import", kind=kind, source=SOURCE, fields=fields, key=key, now=self.now
             )
         self.events += 1
 
-    def touch(self, chat: Chat, h: str, ids: list[str], rec: dict) -> None:
+    def touch(self, chat: Chat, digest: str, ids: list[str], rec: dict) -> None:
+        """Log one touch event for the ids this chat has not touched yet (at most TOUCHES)."""
         new = [i for i in ids if i not in rec["touched"]][:TOUCHES]
         if not new:
             return
         self._append(
             "log",
             {"payload": {"kind": "touch", "ids": new, "auto": SOURCE, "chat": chat.id}},
-            f"safety-net:{chat.id}:{h}:touch",
+            f"safety-net:{chat.id}:{digest}:touch",
         )
         rec["touched"] += new
         self.counts["touches"] += len(new)
@@ -540,6 +554,7 @@ class _Pass:
         return cid
 
     def _record_taught(self, chat: Chat, cid: str, matched: list[str], rec: dict) -> None:
+        """Log one `taught` event for concept `cid` and count it."""
         matched.append(cid)
         self._append(
             "taught",
@@ -554,7 +569,9 @@ class _Pass:
         self.taught_today += 1
         self.taught_ids.append(cid)
 
-    def one(self, note, chat: Chat, h: str, rec: dict) -> dict:
+    def one(self, note, chat: Chat, digest: str, rec: dict) -> dict:
+        """Look at one chat: skip it, or run layer 1 (and layer 2 with a runner). Returns the
+        chat's new ledger row."""
         if why := self.skip(note, chat):
             self.counts[f"skipped_{why}"] += 1
             return {**rec, "what": why, "l2": None}
@@ -562,7 +579,7 @@ class _Pass:
         self.counts["chats"] += 1
         done = recorded(chat, self.learning)
         ids = self.layer1(chat)
-        self.touch(chat, h, [i for i in ids if i not in done], rec)
+        self.touch(chat, digest, [i for i in ids if i not in done], rec)
         if self.runner is not None:
             self.layer2(
                 chat,
@@ -574,18 +591,19 @@ class _Pass:
         return rec
 
     def line(self) -> str:
+        """The journal line that says what the pass recorded."""
         n = self.counts
-        s = (
+        text = (
             f"Safety net: from {n['chats']} chat{'s' * (n['chats'] != 1)}, {n['new']} new "
             f"concept{'s' * (n['new'] != 1)}, {n['taught']} taught, {n['touches']} "
             f"touch{'es' * (n['touches'] != 1)}"
         )
         if self.new_ids:
-            s += " (new: " + ", ".join(f"[[{i}]]" for i in self.new_ids) + ")"
-        rest = [i for i in self.taught_ids if i not in self.new_ids]
-        if rest:
-            s += " (taught: " + ", ".join(f"[[{i}]]" for i in rest) + ")"
-        return s
+            text += " (new: " + ", ".join(f"[[{i}]]" for i in self.new_ids) + ")"
+        taught_only = [i for i in self.taught_ids if i not in self.new_ids]
+        if taught_only:
+            text += " (taught: " + ", ".join(f"[[{i}]]" for i in taught_only) + ")"
+        return text
 
 
 class _Work(NamedTuple):
@@ -703,9 +721,9 @@ def undo(vault: Vault, chat: str | None = None, now: datetime | None = None) -> 
 
 def background_tools():
     """(runner, embed) for the app: the runner only when the PC is idle and the model is
-    already loaded (browse.titles.may_run), the embedder only when already in memory (M1: not
+    already loaded (browse.titles.may_run), the embedder only when already in memory (not
     after its idle drop, which the next foreground call undoes), and then one whose use keeps
-    it no longer than a person's last use would (M3: `semantic.loaded_embedder`)."""
+    it no longer than a person's last use would (`semantic.loaded_embedder`)."""
     from keepfold import semantic
     from keepfold.browse import titles
 

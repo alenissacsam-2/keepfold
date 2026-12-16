@@ -1,5 +1,5 @@
 """The first-run move from Cortex (0.6.1 and older) to Keepfold (docs/INSTALL.md "Coming from
-Cortex"; docs/design/v11/RENAME-PLAN.md R3):
+Cortex"):
 
 - home: ~/.cortex becomes ~/.keepfold, one same-volume os.replace of the folder, only while
   ~/.keepfold is missing (never merged, never deleted);
@@ -58,6 +58,7 @@ def source_checkout() -> bool:
 
 
 def _version() -> str:
+    """The installed Keepfold version, written into the move's marker files."""
     from importlib.metadata import PackageNotFoundError, version
 
     try:
@@ -97,10 +98,12 @@ def _replace(old: Path, new: Path) -> str:
 
 
 def _blocked(what: Path) -> dict:
+    """The result when an old Cortex still holds files in `what`: nothing was changed."""
     return {"state": "blocked", "message": f"{what} is in use by an old Cortex. {CLOSE}"}
 
 
 def _both(old: Path, new: Path) -> dict:
+    """The result when the old and the new folder both exist: the new one is used."""
     return {
         "state": "both",
         "old": str(old),
@@ -356,6 +359,7 @@ def _finish(v) -> dict:
 
 
 def _same(a: Path, b: Path) -> bool:
+    """Do the two paths name the same folder?"""
     return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
 
 
@@ -430,6 +434,7 @@ def _move_old(v, old: Path, new: Path) -> dict | None:
 
 
 def _vault(v, old: Path, new: Path) -> dict:
+    """The result of moving one vault: the folder move, then the steps that follow it."""
     if old.is_dir():
         stop = _both_folders(v, old, new) if new.exists() else _move_old(v, old, new)
         if stop is not None:
@@ -494,6 +499,7 @@ def _apps() -> dict:
 
 
 def _overall(*states: str) -> str:
+    """The worst of the states (RANK), or `nothing` for none."""
     return max(states or ("nothing",), key=RANK.index)
 
 
