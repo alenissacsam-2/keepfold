@@ -653,24 +653,35 @@ def test_a_cut_off_build_resumes(tmp_path, mk, monkeypatch):
         page(root, f"notes/n{i:02}.md", f"body {i}", title=f"N{i}")
     monkeypatch.setattr(index_store, "BATCH", 10)
     _, st, cat = mk(root)
-    real = index_cols.derive
+    real, me = index_cols.derive, threading.get_ident()
     n = []
 
     def cut(note, entry=None):
-        n.append(1)
-        if len(n) == 25:
-            raise KeyboardInterrupt  # the process dies mid-build
+        if threading.get_ident() == me:  # this build's derives only, see below
+            n.append(1)
+            if len(n) == 25:
+                raise KeyboardInterrupt  # the process dies mid-build
         return real(note, entry)
 
     monkeypatch.setattr(index_cols, "derive", cut)
+    # a sync left running by an earlier test of this worker derives too (Linux CI): not this build
+    note = Vault(root).read("note", "n00")
+    other = threading.Thread(target=lambda: [index_cols.derive(note) for _ in range(10)])
+    other.start()
+    other.join()
     with pytest.raises(KeyboardInterrupt):
         st.sync(cat)
     st.release()
     got = rowcount(st, "SELECT count(*) FROM pages")
     assert got == 20 and complete(st) == 0
-    monkeypatch.setattr(index_cols, "derive", real)
     parsed = []
-    monkeypatch.setattr(index_cols, "derive", lambda *a: parsed.append(1) or real(*a))
+
+    def count(note, entry=None):
+        if threading.get_ident() == me:
+            parsed.append(1)
+        return real(note, entry)
+
+    monkeypatch.setattr(index_cols, "derive", count)
     st.release()
     st2 = IndexStore(Vault(root))
     try:
