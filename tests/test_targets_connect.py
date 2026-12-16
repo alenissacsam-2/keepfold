@@ -245,8 +245,7 @@ def test_every_config_write_follows_a_shown_plan():
         (rules, "Hooks._hook_write", "write"),
         (json_t, "Gemini.apply", "write"),
         (json_t, "Gemini.remove", "write"),
-        (text_t, "CodexToml._do", "write"),
-        (text_t, "HermesYaml._do", "write"),
+        (text_t, "_TextFileTarget._do", "write"),
         (json_t, "JsonTarget.plan", "edit_json"),
         (json_t, "JsonTarget.apply", "edit_json"),
         (json_t, "JsonTarget.remove", "edit_json"),
@@ -281,7 +280,11 @@ def test_every_config_write_follows_a_shown_plan():
         (old, "_mig_old_rule", "_rule_write"),
         (rules, "Hooks.apply", "_hook_write"),
         (rules, "Hooks.remove", "_hook_write"),
-        (claude, "ClaudeCode._team_hooks", "_hook_write"),  # C3: a joined team's hooks, via apply/remove
+        (
+            claude,
+            "ClaudeCode._team_hooks",
+            "_hook_write",
+        ),  # C3: a joined team's hooks, via apply/remove
         ("app/routes/setup.py", "SetupRoutes.connect_undo", "undo_last"),
     }
     assert (

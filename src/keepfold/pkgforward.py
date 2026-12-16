@@ -19,11 +19,17 @@ import types
 def _live_name(name: str, owner: types.ModuleType) -> property:
     """A property reading `owner.name` live. It has a setter and a deleter, so pytest's
     monkeypatch sees a data descriptor and restores the value by setting it back."""
-    return property(
-        lambda self: getattr(owner, name),
-        lambda self, value: setattr(owner, name, value),
-        lambda self: delattr(owner, name),
-    )
+
+    def read(_package):
+        return getattr(owner, name)
+
+    def write(_package, value):
+        setattr(owner, name, value)
+
+    def delete(_package):
+        delattr(owner, name)
+
+    return property(read, write, delete)
 
 
 def install(

@@ -19,6 +19,7 @@ __all__ = (
     "_TABLE",
     "_server_table",
     "_toml_value",
+    "_TextFileTarget",
     "codex_text",
     "CodexToml",
     "Codex",
@@ -108,7 +109,32 @@ def codex_text(old: str, entry: dict | None, name: str = NAME) -> str:
     return text
 
 
-class CodexToml:
+class _TextFileTarget:
+    """A target whose one config file is rewritten as text by `_change(entry)` (its subclass
+    gives `path()` and `_change`): Codex's TOML and Hermes's YAML plan, apply and remove the same
+    way around it."""
+
+    def plan(self, add: bool, base: dict | None = None) -> list[dict]:
+        try:
+            change = self._change(base if add else None)[0]
+        except (OSError, ValueError) as e:
+            return [_row(self.path(), "error", str(e))]
+        return [] if change == "none" else [_row(self.path(), change)]
+
+    def _do(self, entry: dict | None) -> list[dict]:
+        change, new = self._change(entry)
+        if new is not None:
+            write(self.path(), new)
+        return [_row(self.path(), change)]
+
+    def apply(self, base: dict) -> list[dict]:
+        return self._do(base)
+
+    def remove(self) -> list[dict]:
+        return self._do(None)
+
+
+class CodexToml(_TextFileTarget):
     """Codex CLI: `[mcp_servers.keepfold]` in `~/.codex/config.toml`, by an exact text writer."""
 
     id, label, note = "codex", "Codex CLI", ""
@@ -142,25 +168,6 @@ class CodexToml:
         if new == old or (entry is None and not self.connected()):
             return "none", None
         return ("remove" if entry is None else "update" if self.connected() else "add"), new
-
-    def plan(self, add: bool, base: dict | None = None) -> list[dict]:
-        try:
-            change = self._change(base if add else None)[0]
-        except (OSError, ValueError) as e:
-            return [_row(self.path(), "error", str(e))]
-        return [] if change == "none" else [_row(self.path(), change)]
-
-    def _do(self, entry: dict | None) -> list[dict]:
-        change, new = self._change(entry)
-        if new is not None:
-            write(self.path(), new)
-        return [_row(self.path(), change)]
-
-    def apply(self, base: dict) -> list[dict]:
-        return self._do(base)
-
-    def remove(self) -> list[dict]:
-        return self._do(None)
 
 
 class Codex(Hooks, Rules, CodexToml):
@@ -288,7 +295,7 @@ def hermes_text(old: str, entry: dict | None) -> str:
     return out.getvalue() if data else ""  # an empty map would dump as "{}"
 
 
-class HermesYaml:
+class HermesYaml(_TextFileTarget):
     """Hermes Agent: `mcp_servers.keepfold` in `<hermes home>/config.yaml` (clone:
     website/docs/user-guide/features/mcp.md, "mcp_servers" with command and args; the
     `hermes mcp add` command writes the same shape)."""
@@ -334,25 +341,6 @@ class HermesYaml:
         if self.path().is_file() and b"\r\n" in self.path().read_bytes():
             new = new.replace("\n", "\r\n")  # a Windows file keeps its line ends
         return ("remove" if entry is None else "update" if self.connected() else "add"), new
-
-    def plan(self, add: bool, base: dict | None = None) -> list[dict]:
-        try:
-            change = self._change(base if add else None)[0]
-        except (OSError, ValueError) as e:
-            return [_row(self.path(), "error", str(e))]
-        return [] if change == "none" else [_row(self.path(), change)]
-
-    def _do(self, entry: dict | None) -> list[dict]:
-        change, new = self._change(entry)
-        if new is not None:
-            write(self.path(), new)
-        return [_row(self.path(), change)]
-
-    def apply(self, base: dict) -> list[dict]:
-        return self._do(base)
-
-    def remove(self) -> list[dict]:
-        return self._do(None)
 
 
 class Hermes(Rules, HermesYaml):
