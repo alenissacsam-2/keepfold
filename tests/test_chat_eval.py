@@ -132,7 +132,7 @@ def test_every_question_has_a_query_kind_and_rivals_are_longer_pages():
     ],
 )
 def test_misses_are_classified_by_cause(gold, served, pool, indexed, status, answer, want):
-    assert chat_eval.miss(gold, served, pool, indexed, status, answer) == want
+    assert chat_eval.miss(gold, served, pool, indexed, status, answer=answer) == want
 
 
 def test_an_empty_or_errored_answer_fails_and_stays_in_the_denominator():
