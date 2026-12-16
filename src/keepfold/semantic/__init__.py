@@ -44,10 +44,7 @@ Without that, `monkeypatch.setattr(semantic, "RANK_K", 3)` would change a copy t
 reads, and the test would pass while testing nothing.
 """
 
-import sys
-import types
-
-from keepfold import _lazynp
+from keepfold import _lazynp, pkgforward
 from keepfold.index import STOPWORDS, _one_line  # noqa: F401  (callers read them through here)
 from keepfold.textnorm import WORD_RE, normalize_for_search  # noqa: F401  (same)
 
@@ -98,44 +95,4 @@ _MODULES = (
 # Names a module rebinds with `global`, so a copy here would go stale: read them live.
 _LIVE = {"_embedder": embedder, "_watching": model_memory, "_ROWS": vector_cache}
 
-_OWNER: dict[str, types.ModuleType] = {}
-for _m in _MODULES:
-    for _name in _m.__all__:
-        assert _name not in _OWNER, f"{_name} is defined in two semantic modules"
-        _OWNER[_name] = _m
-        if _name not in _LIVE:
-            globals()[_name] = getattr(_m, _name)
-# A submodule name that was also a public name would be hidden by the module itself.
-assert not _OWNER.keys() & {m.__name__.rpartition(".")[2] for m in _MODULES}
-
-
-class _Package(types.ModuleType):
-    """The package's module class: a write or delete of a public name goes to its owner too.
-    The names in `_LIVE` are properties that read and write the owner alone."""
-
-    def __setattr__(self, name: str, value) -> None:
-        owner = _OWNER.get(name)
-        if owner is not None and name not in _LIVE:
-            setattr(owner, name, value)
-        super().__setattr__(name, value)
-
-    def __delattr__(self, name: str) -> None:  # mock.patch's exit deletes, then sets the old value
-        owner = _OWNER.get(name)
-        if owner is not None and name not in _LIVE:
-            delattr(owner, name)
-        super().__delattr__(name)
-
-
-def _live_name(name: str, owner: types.ModuleType) -> property:
-    """A property reading `owner.name` live. It has a setter and a deleter, so pytest's
-    monkeypatch sees a data descriptor and restores the value by setting it back."""
-    return property(
-        lambda self: getattr(owner, name),
-        lambda self, value: setattr(owner, name, value),
-        lambda self: delattr(owner, name),
-    )
-
-
-for _name, _owner in _LIVE.items():
-    setattr(_Package, _name, _live_name(_name, _owner))
-sys.modules[__name__].__class__ = _Package
+pkgforward.install(__name__, _MODULES, live=_LIVE)
