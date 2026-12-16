@@ -1431,19 +1431,8 @@
   "src/keepfold/tools/limits.py": {
    "private_ids": 14
   },
-  "src/keepfold/tools/log.py": {
-   "cognitive": 6,
-   "cyclomatic": 2,
-   "long_functions": 3,
-   "private_ids": 11
-  },
-  "src/keepfold/tools/patch.py": {
-   "cognitive": 2,
-   "cyclomatic": 2,
-   "long_functions": 2,
-   "positional_args": 5,
-   "private_ids": 27,
-   "returns": 1
+  "src/keepfold/tools/patch/tool.py": {
+   "positional_args": 1
   },
   "src/keepfold/tools/prime.py": {
    "cognitive": 7,
@@ -1451,13 +1440,14 @@
    "long_functions": 3,
    "private_ids": 14
   },
-  "src/keepfold/tools/read.py": {
-   "cognitive": 9,
-   "cyclomatic": 3,
-   "long_functions": 5,
-   "long_module": 1,
-   "positional_args": 5,
-   "private_ids": 45
+  "src/keepfold/tools/read/find.py": {
+   "positional_args": 2
+  },
+  "src/keepfold/tools/read/past_chats.py": {
+   "positional_args": 1
+  },
+  "src/keepfold/tools/read/recall.py": {
+   "positional_args": 1
   },
   "src/keepfold/tools/served.py": {
    "cognitive": 3,

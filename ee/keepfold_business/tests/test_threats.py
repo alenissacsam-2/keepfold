@@ -256,7 +256,7 @@ CORE_HOME_CALLERS = {
     "keepfold.tools.engine:Engine._chat_log",
     "keepfold.tools.log:LogTools._chat_turns",
     "keepfold.tools.log:LogTools._turn_chat",
-    "keepfold.tools.patch:PatchTools._user_turns",
+    "keepfold.tools.patch.gates:PatchGates._user_turns",
     "keepfold.secret_rules:_tilde",
     "keepfold.semantic.presets:models_dir",
     "keepfold.session:extra_path",
