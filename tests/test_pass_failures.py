@@ -399,7 +399,7 @@ THREADS = {
         "app/server/lifecycle.py",
         "app.warm_home",
     ): "builds the first Home page before the window asks",
-    ("app/status.py", "_refresh"): "refreshes a stale kept Status probe in the background",
+    ("app/status/cache.py", "_refresh"): "refreshes a stale kept Status probe in the background",
     ("graph.py", "_run"): "fills the name keys of the graph at background priority, off a query "
     "(R60 G1); a failure is logged by type and the next query starts it again",
     ("tools/engine.py", "self._build_index"): "the search index build, off the handshake",

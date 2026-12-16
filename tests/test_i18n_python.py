@@ -406,7 +406,7 @@ IN_SCOPE = [
         f"desktop/{m}.py"
         for m in ("settings", "os_hooks", "hotkeys", "notifier", "window", "tray", "entry")
     ),
-    "status.py",
+    *(f"status/{p.name}" for p in sorted((SRC / "status").glob("*.py"))),
     "wizard.py",
     "routes/setup.py",
     "actions.py",
