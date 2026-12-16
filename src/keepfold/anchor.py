@@ -187,14 +187,12 @@ class _Anchoring:
         self.out = list(hits)
         # rows an earlier call added count against the cap, so a second pass changes nothing
         self.added = sum(h.get("match") == "anchor" for h in hits)
-        self.words, self.og, self.outside, self.note, self.ai_lines = (
-            words,
-            og,
-            outside,
-            note,
-            ai_lines,
-        )
+        self.words = words
+        self.og = og
+        self.outside = outside
         self.pooled = pooled
+        self.note = note
+        self.ai_lines = ai_lines
         self.top = sorted(pooled, key=lambda i: (-pooled[i], i))[:ANCHOR_POOL]
         self._lines: dict[str, str | None] = {}
 
