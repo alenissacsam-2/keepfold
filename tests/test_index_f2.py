@@ -122,12 +122,13 @@ def test_no_snapshot_readers():
     for name in (
         "prime_hook.py",
         "delta.py",
-        "dashboard.py",
         "loop_eval.py",
         "mcp_server.py",
         "brain_mcp.py",
     ):
         assert "snapshot_path" not in (SRC / name).read_text(encoding="utf-8")
+    for path in (SRC / "dashboard").glob("*.py"):
+        assert "snapshot_path" not in path.read_text(encoding="utf-8")
 
 
 def _forget_setup(root, monkeypatch):
