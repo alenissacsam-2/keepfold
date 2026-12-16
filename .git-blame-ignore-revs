@@ -115,3 +115,13 @@ f6db769324921af13398d626a00deedaa9b88600
 936eb4af0a6f325718bb399451b620ac63002dd2
 # refactor: Codex and Hermes connectors share one plan, apply and remove
 62b3b9fc8401976509aa31a6aed8b361b141f172
+# move: review becomes a package
+cf0fc469a8ca6b14ab05537fb6ba695ecf2c154a
+# move: forget becomes a package
+3c63773e28258b83b5eb1bfaf52fe542e19e14aa
+# refactor: review function splits
+6f6c9a5e2c0c9fb709cc02edc37574cb6953732e
+# refactor: forget function splits
+423fa2b3753d0b636bc3a5169601aa42153f6f93
+# refactor: review and forget plain comments, docstrings and names
+22972005b58702b980e9076d30462a66a8268973

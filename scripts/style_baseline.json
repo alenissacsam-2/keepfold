@@ -1,7 +1,7 @@
 {
  "files": {
   "(jscpd)": {
-   "dup_lines": 1030
+   "dup_lines": 996
   },
   "ee/keepfold_business/src/keepfold_business/access.py": {
    "private_ids": 2
@@ -878,15 +878,6 @@
    "private_ids": 9,
    "returns": 1
   },
-  "src/keepfold/forget.py": {
-   "cognitive": 6,
-   "cyclomatic": 4,
-   "long_functions": 1,
-   "long_module": 1,
-   "nested_blocks": 3,
-   "positional_args": 3,
-   "private_ids": 11
-  },
   "src/keepfold/gpu/__init__.py": {
    "private_ids": 1
   },
@@ -1303,13 +1294,8 @@
    "private_ids": 1,
    "returns": 1
   },
-  "src/keepfold/review.py": {
-   "cognitive": 12,
-   "cyclomatic": 6,
-   "long_functions": 2,
-   "long_module": 1,
-   "positional_args": 1,
-   "private_ids": 112
+  "src/keepfold/review/contra_flags.py": {
+   "positional_args": 1
   },
   "src/keepfold/rollups.py": {
    "cognitive": 5,
