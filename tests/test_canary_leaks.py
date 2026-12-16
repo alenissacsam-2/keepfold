@@ -559,7 +559,6 @@ def cli_outputs(root, monkeypatch) -> dict[str, str]:
         ("today",),
         ("brief",),
         ("reflect",),
-        ("lint",),
         ("recall", "pasta recipe"),
         ("recall", "pointers"),
         ("concept", "duplicates"),
@@ -569,6 +568,9 @@ def cli_outputs(root, monkeypatch) -> dict[str, str]:
         ("dashboard", "--no-open"),
     ):
         out["cli " + " ".join(args)] = cli(*args, "--vault", root)
+    # lint exits 1 when it lists findings, and this vault has some; only its text matters here
+    out["cli lint"] = cli("lint", "--vault", root, ok=False)
+    assert "findings" in out["cli lint"], out["cli lint"]  # it ran to its summary line
     out["cli export context"] = cli("export", "context", "--vault", root)
     runner = FakeRunner()
     monkeypatch.setattr(localllm, "find", lambda *a, **k: runner)
