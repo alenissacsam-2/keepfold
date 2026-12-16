@@ -479,7 +479,7 @@ def test_the_budget_and_a_new_turn_stop_the_pass_before_the_next_chat(piggy, mon
     for k in range(3):
         chat(app.root, f"c{k}", "I moved to Pune last month")
     clock = [0.0]
-    monkeypatch.setattr(fh, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    monkeypatch.setattr(fh.passes, "time", SimpleNamespace(monotonic=lambda: clock[0]))
     piggy.runner = Slow(clock, fh.PIGGY_S + 5)  # the first chat outlasts the budget; it ends
     out = fh.after_chat(app)
     assert out["chats"] == 1 and out["left"] == 2 and len(piggy.runner.calls) == 1
