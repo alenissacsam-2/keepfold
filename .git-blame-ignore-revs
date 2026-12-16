@@ -195,3 +195,18 @@ f46fdb7b3d63b37c5f272bfa81fdd30b41902e28
 d7a17aec3cc38ec9cbda7cdaf317ce226429320a
 # refactor: browse/sites functions inside the style limits (llm_pass)
 c8042371698524bdf2d561b9aacec9b315e6b3bf
+
+# refactor: levels.py becomes a package (move)
+9a145a824a8117d4d53f44d2ec0d1a591028dc3d
+# refactor: levels functions inside the style limits
+a693a069c7a878eec3d85edd594b3e438dc38754
+# refactor: topics.py becomes a package (move)
+2d8cc3536ba2cc70d8f561b970b34d7bc65c4926
+# refactor: topics functions inside the style limits
+c59c0aef1aeb7c36dc6ac3f0b3a2862841c7e03e
+# refactor: fact_harvest.py becomes a package (move)
+9ebb9cf4cb90018e4f8f543a44d942201ba904dd
+# refactor: fact_harvest functions inside the style limits
+dc96506cc7a3eaeb3940d356ef65533738aac639
+# refactor: levels, topics and fact_harvest docstrings, names and merged copies
+5d4979cc4933bdb5eb9a77539e585c4c39f8d29c

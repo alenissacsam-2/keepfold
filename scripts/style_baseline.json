@@ -823,14 +823,6 @@
    "cognitive": 1,
    "private_ids": 4
   },
-  "src/keepfold/fact_harvest.py": {
-   "cognitive": 5,
-   "cyclomatic": 3,
-   "long_functions": 1,
-   "long_module": 1,
-   "nested_blocks": 3,
-   "private_ids": 13
-  },
   "src/keepfold/fde.py": {
    "returns": 1
   },
@@ -931,13 +923,6 @@
   },
   "src/keepfold/lessons.py": {
    "private_ids": 3
-  },
-  "src/keepfold/levels.py": {
-   "cognitive": 6,
-   "cyclomatic": 3,
-   "long_functions": 1,
-   "long_module": 1,
-   "private_ids": 12
   },
   "src/keepfold/lint.py": {
    "cognitive": 1,
@@ -1340,13 +1325,8 @@
   "src/keepfold/tools5.py": {
    "private_ids": 2
   },
-  "src/keepfold/topics.py": {
-   "cognitive": 6,
-   "cyclomatic": 4,
-   "long_functions": 2,
-   "long_module": 1,
-   "positional_args": 4,
-   "private_ids": 12
+  "src/keepfold/topics/hub_split.py": {
+   "positional_args": 1
   },
   "src/keepfold/translit.py": {
    "cognitive": 1,

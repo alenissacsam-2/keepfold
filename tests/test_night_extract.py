@@ -17,7 +17,7 @@ from test_app import fakes as fakes
 from test_app import vault as vault
 from test_safety_net import AT, DAY, NOW, chat
 
-from keepfold import chat_import, claims, fact_harvest, review, undo
+from keepfold import chat_import, claims, fact_harvest, localllm, review, undo
 from keepfold import safety_net as sn
 from keepfold.events import EventLog, local_day
 from keepfold.night import extract, proposals
@@ -563,9 +563,9 @@ def test_with_app_night_on_the_fact_harvest_leaves_the_chats_to_the_night(vault,
     monkeypatch.setattr(fact_harvest, "run", lambda *a, **k: ran.append(1) or {})
     monkeypatch.setattr(fact_harvest, "pending", lambda v: True)
     monkeypatch.setattr(fact_harvest, "paused", lambda v: False)
-    monkeypatch.setattr(fact_harvest.localllm, "enabled", lambda: True)
+    monkeypatch.setattr(localllm, "enabled", lambda: True)
     monkeypatch.setattr(fact_harvest, "cli_runner", lambda: object())
-    monkeypatch.setattr(fact_harvest.sn, "background_tools", lambda: (None, None))
+    monkeypatch.setattr(sn, "background_tools", lambda: (None, None))
     monkeypatch.setattr(flags, "night", lambda: True)
     assert fact_harvest.auto(app_) is None and fact_harvest.after_chat(app_) is None
     assert ran == []
