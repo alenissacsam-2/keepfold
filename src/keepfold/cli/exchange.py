@@ -26,7 +26,7 @@ from keepfold.cli.common import (
     open_vault,
     refuse_if_excluded,
 )
-from keepfold.cli.connect import print_mcp_config
+from keepfold.cli.connect import print_mcp_config_snippet
 from keepfold.events import (
     EventLog,
 )
@@ -93,7 +93,7 @@ def export_context_cmd(
 
     refuse_if_excluded("export")
     if mcp_config:
-        return print_mcp_config(vault)
+        return print_mcp_config_snippet(vault)
     v = open_vault(vault)
     target = ec.check_target(out, v) if out else None
     text, skipped = ec.build(v, list(EventLog(v).iter_events()), datetime.now(UTC))

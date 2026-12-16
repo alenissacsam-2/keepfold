@@ -331,7 +331,9 @@ def setup(
     """Set up Keepfold step by step (safe to rerun): vault, sample, model, Claude Code, Claude
     desktop, checks."""
     if print_mcp_config:
-        print_mcp_config(vault or os.environ.get("KEEPFOLD_VAULT"))  # as VaultOpt resolves it
+        print_mcp_config_snippet(
+            vault or os.environ.get("KEEPFOLD_VAULT")
+        )  # as VaultOpt resolves it
         return
     ask = _make_ask(yes)
     _preflight()
@@ -459,7 +461,7 @@ def disconnect() -> None:
         raise typer.Exit(1)
 
 
-def print_mcp_config(vault: Path | None) -> None:
+def print_mcp_config_snippet(vault: Path | None) -> None:
     """The mcpServers JSON snippet for clients `setup` does not write (Cursor, Gemini CLI)."""
     from keepfold import clients
 

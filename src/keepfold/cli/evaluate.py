@@ -205,7 +205,7 @@ def eval_harvest_facts(
     vault and writes nothing."""
     from keepfold import fact_harvest as fh
 
-    p = file or Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "harvest_eval.json"
+    p = file or Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "harvest_eval.json"
     try:
         items = json.loads(p.read_text(encoding="utf-8"))["items"]
     except (OSError, ValueError, KeyError, TypeError) as e:
