@@ -87,6 +87,8 @@ def _embed_many(vs: list[np.ndarray], keys: list[str]) -> list[np.ndarray]:
             out[t] = np.eye(3)[: len(v)]
         else:
             blocks.append(_block(t, v, key))
+    if not blocks:
+        return out
     for block, y in zip(blocks, _relax(blocks), strict=True):
         out[block.t] = y
     return out
