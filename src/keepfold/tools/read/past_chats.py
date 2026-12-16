@@ -18,6 +18,17 @@ if TYPE_CHECKING:  # build_server puts the SDK's names in this module's globals
     from mcp.server.mcpserver import Context
 
 
+def _serve_bundle_titles(bundle: dict) -> None:
+    """Hub and concept titles and the path are note text: serve them wrapped, cut short."""
+    for h in bundle["hubs"]:
+        h["title"], h["path"] = (
+            served_title(h["id"], h["title"], 80),
+            served_title(h["id"], h["path"], 200),
+        )
+        for c in h["concepts"]:
+            c["title"] = served_title(c["id"], c["title"], 80)
+
+
 class ChatTools:
     """keepfold_chats and the harvest bundle."""
 
@@ -32,29 +43,39 @@ class ChatTools:
         who: Literal["all", "user"] = "all",
         ctx: Context | None = None,
     ) -> dict[str, Any]:
+        """The user's chats with other AI apps: `list` the ones not yet saved, `read` one part
+        of one, or `harvest` the next bundle of imported chats."""
         if action == "harvest":
             return self._harvest(id)
         if action == "list":
-            saved = {c for _, c in chats.saved_ids(self.log.iter_events())}
-            found = [
-                {
-                    **c,
-                    "first_user_line": served_title(
-                        c["id"], c["first_user_line"], shown=c["first_user_line"]
-                    ),
-                }
-                for c in chats.list_chats(saved, since, limit, self._learned(), unlearned)
-            ]
-            return {
-                "chats": found,
-                "next": "Pick a chat not yet saved and read it with action=read."
-                if found
-                else "No past chats found.",
-            }
+            return self._list_chats(since, limit, unlearned)
         if not id:
             raise invalid("read needs id from keepfold_chats list.")
+        return self._read_chat(id, part, who)
+
+    def _list_chats(self, since: str | None, limit: int, unlearned: bool) -> dict[str, Any]:
+        """The past chats, newest first, with a first line that is note text (wrapped)."""
+        saved = {c for _, c in chats.saved_ids(self.log.iter_events())}
+        found = [
+            {
+                **c,
+                "first_user_line": served_title(
+                    c["id"], c["first_user_line"], shown=c["first_user_line"]
+                ),
+            }
+            for c in chats.list_chats(saved, since, limit, self._learned(), unlearned)
+        ]
+        return {
+            "chats": found,
+            "next": "Pick a chat not yet saved and read it with action=read."
+            if found
+            else "No past chats found.",
+        }
+
+    def _read_chat(self, id: str, part: int, who: str) -> dict[str, Any]:
+        """Part `part` of chat `id`. `who="user"`: only the user's typed turns."""
         parts = chats.read_parts(id, who)
-        tomb = tombstone.read(self.vault)  # R17: a forgotten chat is not served, nor its phrases
+        tomb = tombstone.read(self.vault)  # a forgotten chat is not served, nor its phrases
         if tomb.chat(chats.source_of(chats.path_for(id)), id):
             raise VaultError("unknown_id", f"No chat '{id}'; use an id from keepfold_chats list.")
         parts = [tomb.redact(p, chat=True) for p in parts]
@@ -115,11 +136,9 @@ class ChatTools:
         if not self.sessions.harvesting:  # a new harvest: earlier proposals are not its
             self.proposed.clear()
         self.sessions.serve(i for c in b["chats"] for i in (c["id"], *c["dupes"]))
-        for h in b["hubs"]:  # hub and concept titles and the path are note text
-            h["title"], h["path"] = (
-                served_title(h["id"], h["title"], 80),
-                served_title(h["id"], h["path"], 200),
-            )
-            for c in h["concepts"]:
-                c["title"] = served_title(c["id"], c["title"], 80)
-        return {**b, "budget": {"about_me": self._about_me_budget()}, "next": HARVEST_NEXT}
+        _serve_bundle_titles(b)
+        return {
+            **b,
+            "budget": {"about_me": self._about_me_budget()},
+            "next": HARVEST_NEXT,
+        }

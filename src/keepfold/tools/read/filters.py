@@ -6,6 +6,7 @@ find, so both validate and read a filter alike."""
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
+from typing import Any
 
 from keepfold import supersede
 from keepfold import where as where_mod
@@ -19,6 +20,11 @@ from keepfold.tools.limits import MINE
 from keepfold.vault import check_day, invalid
 
 
+def page_paths(index) -> dict[str, Any]:
+    """{page id: its file path} for the pages of `index`."""
+    return {i: p for p, i in index._ids.items()}
+
+
 def page_day(index, id: str, n: dict, path) -> str:
     """A page's day as Chat dates it (ask._note_day): its page date, else for a note or
     resource its file's last change, read from `index`'s stat; "" when undated."""
@@ -30,14 +36,8 @@ def page_day(index, id: str, n: dict, path) -> str:
     return local_day(datetime.fromtimestamp(st[0] / 1e9, UTC)) if st else ""
 
 
-def build_keep(
-    index, since: str | None, until: str | None, source: str | None, where: str | None = None
-):
-    """RR-31: `keep(id)`, true for a page of `index` dated in [since, until] whose import label
-    is `source` (any case; MINE: no import wrote it) and whose frontmatter passes `where`
-    (FW, where.match), or None with no filter. An undated page never passes a date filter.
-    Bad input raises invalid_argument. The core find and the team server's federated find both
-    build their filter here, so they validate and read it alike."""
+def _check_filter(since: str | None, until: str | None, source: str | None) -> None:
+    """The since, until and source of a filter are well formed: days in order, a non-empty label."""
     for name, v in (("since", since), ("until", until)):
         if v is not None:
             check_day(name, v)
@@ -48,18 +48,39 @@ def build_keep(
             "source must be an import label such as Git, Notes or Highlights, "
             f"or '{MINE}' for pages no import wrote."
         )
+
+
+def _matches_page(n: dict, want: str | None, clauses) -> bool:
+    """Page `n` has the import label `want` (None: any) and passes the `where` clauses (None:
+    no clauses)."""
+    if want is not None and (page_label(n).casefold() or MINE) != want:
+        return False
+    return not clauses or where_mod.match(clauses, n["fields"])
+
+
+def build_keep(
+    index,
+    since: str | None,
+    until: str | None,
+    source: str | None,
+    where: str | None = None,
+):
+    """`keep(id)`, true for a page of `index` dated in [since, until] whose import label
+    is `source` (any case; MINE: no import wrote it) and whose frontmatter passes `where`
+    (FW, where.match), or None with no filter. An undated page never passes a date filter.
+    Bad input raises invalid_argument. The core find and the team server's federated find both
+    build their filter here, so they validate and read it alike."""
+    _check_filter(since, until, source)
     clauses = where_mod.parse(where) if where is not None else None
-    if since is None and until is None and source is None and clauses is None:
+    if all(x is None for x in (since, until, source, clauses)):
         return None
     lo, hi = since or "", until or "9999"
     want = source.strip().casefold() if source else None
-    notes, paths = index._notes, {i: p for p, i in index._ids.items()}
+    notes, paths = index._notes, page_paths(index)
 
     def keep(i: str) -> bool:
         n = notes.get(i)
-        if n is None or want is not None and (page_label(n).casefold() or MINE) != want:
-            return False
-        if clauses and not where_mod.match(clauses, n["fields"]):
+        if n is None or not _matches_page(n, want, clauses):
             return False
         if not (since or until):
             return True
@@ -76,7 +97,11 @@ class PageFilters:
         return page_day(self.index, id, n, path)
 
     def _keep(
-        self, since: str | None, until: str | None, source: str | None, where: str | None = None
+        self,
+        since: str | None,
+        until: str | None,
+        source: str | None,
+        where: str | None = None,
     ):
         return build_keep(self.index, since, until, source, where)
 
@@ -93,7 +118,7 @@ class PageFilters:
         the range out (the fill of `_q_hits`); the services stay."""
         if q is None or ((q.between is None or soft) and not q.sites):
             return keep
-        notes, paths = self.index._notes, {i: p for p, i in self.index._ids.items()}
+        notes, paths = self.index._notes, page_paths(self.index)
 
         def both(i: str) -> bool:
             n = notes.get(i)
@@ -120,37 +145,9 @@ class PageFilters:
         (`_held_first`), then the others in score order."""
         if keep is not None:
             hits = [h for h in hits if keep(h["id"])]
-        if (
-            q is not None
-            and keep is not None
-            and (len(hits) < cap or q.bare and q.sort)
-            and (q.between is not None or q.sites)
-        ):
-            have = {h["id"] for h in hits}
-            more = (
-                [{**h, "match": "dated"} for h in self._listing(q.kind, keep, cap, q)]
-                if q.bare
-                else self.index.find(q.topic, None, cap, keep=keep, any_word=True)
-            )
-            hits += [
-                {"summary": "", **h, "match": h.get("match", "keyword")}
-                for h in more
-                if h["id"] not in have
-            ]
+        hits = self._topped_up(q, hits, keep, cap)
         if q is not None and q.sort:
-            from keepfold.query import SORT_SURE  # keepfold.dates stays out of MCP start-up
-            from keepfold.semantic import STALE, STALE_WEIGHT
-
-            def score(h: dict) -> float:
-                """R07: "the earliest decision" is a superseded page: its demotion (a page that
-                no longer holds ranks under its successor) says nothing of how well it matches."""
-                n = self.index._notes.get(h["id"]) or {"kind": "", "fields": {}}
-                return (h.get("score") or 0) / (
-                    STALE_WEIGHT if (n["kind"], str(n["fields"].get("status"))) in STALE else 1
-                )
-
-            cut = 0 if q.bare else SORT_SURE * max(map(score, hits), default=0)
-            hits = q.order(hits, day=self._hit_day(), weak=lambda h: score(h) < cut)
+            hits = self._sorted_hits(q, hits)
         hits = self._watched_first(q, hits, lambda h: h["id"])[:cap]
         if fill and q is not None and not q.bare and q.between is not None and len(hits) < cap:
             have = {h["id"] for h in hits}
@@ -158,10 +155,49 @@ class PageFilters:
             hits += [{**h, "outside": True} for h in more if h["id"] not in have][: cap - len(hits)]
         return hits
 
+    def _topped_up(self, q, hits: list[dict], keep, cap: int) -> list[dict]:
+        """`hits` and, when a range or service cut them short of `cap`, what `_q_hits` tops them
+        up with: the keyword hits past `keep`, or for a bare question the pages that pass."""
+        if not (
+            q is not None
+            and keep is not None
+            and (len(hits) < cap or q.bare and q.sort)
+            and (q.between is not None or q.sites)
+        ):
+            return hits
+        have = {h["id"] for h in hits}
+        more = (
+            [{**h, "match": "dated"} for h in self._listing(q.kind, keep, cap, q)]
+            if q.bare
+            else self.index.find(q.topic, None, cap, keep=keep, any_word=True)
+        )
+        return hits + [
+            {"summary": "", **h, "match": h.get("match", "keyword")}
+            for h in more
+            if h["id"] not in have
+        ]
+
+    def _sorted_hits(self, q, hits: list[dict]) -> list[dict]:
+        """`hits` earliest or latest first as `q` asks, the hits scoring at least SORT_SURE of
+        the best before the rest."""
+        from keepfold.query import SORT_SURE  # keepfold.dates stays out of MCP start-up
+        from keepfold.semantic import STALE, STALE_WEIGHT
+
+        def score(h: dict) -> float:
+            """ "The earliest decision" is a superseded page: its demotion (a page that no longer
+            holds ranks under its successor) says nothing of how well it matches."""
+            n = self.index._notes.get(h["id"]) or {"kind": "", "fields": {}}
+            return (h.get("score") or 0) / (
+                STALE_WEIGHT if (n["kind"], str(n["fields"].get("status"))) in STALE else 1
+            )
+
+        cut = 0 if q.bare else SORT_SURE * max(map(score, hits), default=0)
+        return q.order(hits, day=self._hit_day(), weak=lambda h: score(h) < cut)
+
     def _held_first(self, q, rows: list[dict]) -> list[dict]:
         """The fill's `rows` (best first) with the pages that held on the day the question asks
         about first, newest first: the latest strong statement made by that day is the value it
-        had, as R07 `_as_of` folds me/ claims. Held: not a graph neighbour, scoring at least
+        had, as `_as_of` folds me/ claims. Held: not a graph neighbour, scoring at least
         HELD_SURE of the best, dated on or before the range's last day, or later but with a
         relative day ("last Tuesday") that lands in the range. The rest follow in score order."""
         from keepfold import reldates  # lazy, as `query` above
@@ -204,7 +240,7 @@ class PageFilters:
 
     def _hit_day(self):
         """A hit's day as `_day_of` dates its page ("" for none), for `Query.order`."""
-        notes, paths = self.index._notes, {i: p for p, i in self.index._ids.items()}
+        notes, paths = self.index._notes, page_paths(self.index)
         return lambda h: (
             self._day_of(h["id"], notes[h["id"]], paths.get(h["id"])) if h["id"] in notes else ""
         )
@@ -213,7 +249,7 @@ class PageFilters:
         """FW: with `where` and no query, the index pages (of `kind`) past `keep`, newest first
         by `_day_of` (undated last), then by id; `q`'s order, if it has one, before the cut."""
         idx = self.index
-        paths = {i: p for p, i in idx._ids.items()}
+        paths = page_paths(idx)
         rows = sorted(
             i
             for i, n in idx._notes.items()
@@ -231,7 +267,7 @@ class PageFilters:
         ]
 
     def _holding(self, want: set[str], hits: list[dict], keep, chats: bool) -> list[dict]:
-        """S3: the newest pages (up to supersede.SCAN, newest first, as search would hit them:
+        """The newest pages (up to supersede.SCAN, newest first, as search would hit them:
         past `keep` and the quiet weights, not in `hits`) that hold every word of `want`.
         shortcut: FTS matches the words as written, not the Indic 4-letter inflection rule of
         supersede._holds; extend if a Malayalam or Hindi vault shows a missed page."""
