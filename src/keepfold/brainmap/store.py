@@ -210,8 +210,8 @@ def _submodules() -> list:
 
 def _blob_key(inputs: tuple, pages: list[dict]) -> str:
     """The digest of what a blob is built from: `build`'s memo inputs, the pages' titles and
-    dates (group names, a new page's day), every public constant of the package (a test may change one)
-    and `_CODE`."""
+    dates (group names, a new page's day), every public constant of the package (a test may
+    change one) and `_CODE`."""
     consts = {
         k: v
         for module in _submodules()

@@ -135,7 +135,15 @@ def _bridges(state, memo, r10_of):
     links = np.array([(a, a + 1) for a in range(0, len(ids) - 1, 7)]).reshape(-1, 2)
     names = [ids[r] for r in rows]
     got = brainmap._bridges(
-        vec, rows, pl, links, len(ids), r10, memo, names, np.array([lobe_ids[pl[r]] for r in rows])
+        vec,
+        rows,
+        pl,
+        links,
+        len(ids),
+        r10=r10,
+        memo=memo,
+        names=names,
+        lobes=np.array([lobe_ids[pl[r]] for r in rows]),
     )
     return [(ids[a], ids[b], round(float(s), 5)) for a, b, s in zip(*got, strict=True)]
 

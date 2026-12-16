@@ -29,6 +29,7 @@ __all__ = [
     "_groups",
     "_words",
     "_labels",
+    "page_groups",
 ]
 
 # a non-ring lobe of GROUP_MIN+ embedded pages splits in two (spherical k-means, GROUP_ROUNDS at
@@ -155,3 +156,30 @@ def _labels(docs: list[list[str]]) -> list[str]:
     df = Counter(w for b in bags for w in b)
     idf = {w: math.log((1 + len(bags)) / (1 + c)) + 1 for w, c in df.items()}
     return [", ".join(sorted(b, key=lambda w: (-b[w] * idf[w], w))[:2]) for b in bags]
+
+
+def page_groups(t, ring: np.ndarray, memo: dict | None) -> np.ndarray:
+    """Each page's group inside its lobe (-1: none), by meaning; ring and small lobes get none.
+
+    A page with no vector joins the group of its most linked embedded neighbour in the lobe.
+    `memo` keeps each lobe's groups by its id and its rows' vectors: an embedding saved in one
+    lobe redoes only that lobe's seeded runs."""
+    pl, has, vec, lid = t.pl, t.has, t.vec, t.lid
+    grp = np.full(t.n, -1, np.int64)
+    was_g, by_g = (memo.get("groups", {}) if memo is not None else {}), {}
+    for k in range(t.nl):
+        rows = np.flatnonzero((pl == k) & has)
+        if ring[k] or len(rows) < GROUP_MIN:
+            continue
+        gk = (lid[k], hashlib.blake2b(vec[rows].tobytes(), digest_size=16).digest())
+        got = by_g[gk] = was_g[gk] if gk in was_g else _groups(vec[rows], lid[k])
+        if got is None:
+            continue
+        grp[rows] = got
+        for r in np.flatnonzero((pl == k) & ~has).tolist():
+            nb = [x for x in t.nbrs[r] if pl[x] == k and has[x]]
+            if nb:
+                grp[r] = grp[max(nb, key=lambda x: (t.deg[x], -x))]
+    if memo is not None:
+        memo["groups"] = by_g
+    return grp

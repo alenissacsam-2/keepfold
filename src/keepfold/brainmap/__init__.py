@@ -71,6 +71,7 @@ from keepfold import pkgforward, semantic  # noqa: F401  (tests read `brainmap.s
 
 from . import (
     blob_build,
+    blob_out,
     bridges,
     colours,
     inlobe,
@@ -81,9 +82,13 @@ from . import (
     nearest,
     neighbours,
     page_room,
+    page_table,
+    placement,
     seeded,
+    settling,
     stem,
     store,
+    stored_layout,
     vectors,
     volume,
 )
@@ -104,6 +109,11 @@ _MODULES = (
     store,
     lobe_geometry,
     blob_build,
+    page_table,
+    stored_layout,
+    placement,
+    settling,
+    blob_out,
     stem,
     layout_quality,
 )

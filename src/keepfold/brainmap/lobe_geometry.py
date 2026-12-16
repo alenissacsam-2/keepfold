@@ -13,7 +13,7 @@ import numpy as np
 
 from . import colours, lobe_regions, seeded, volume
 
-__all__ = ["_b64", "_r", "_mesh_b64", "_sited", "_geometry"]
+__all__ = ["_b64", "_r", "_mesh_b64", "_sited", "_geometry", "cached_geometry"]
 
 
 def _b64(a, dtype: str) -> str:
@@ -63,32 +63,44 @@ def _geometry(lobes: dict, lid: list[str], kind: list[str], memo: dict | None = 
     pool's sites and weights, interior samples), the lobes' centres, anchors, normals and areas,
     the mesh (each vertex takes the lobe of its region in its pool), the lobe colours and the
     volume a sample stands for."""
-    nl = len(lid)
     li = {c: k for k, c in enumerate(lid)}
     ring = np.array([lobes[i]["body"] == "ring" for i in lid], bool)
     at, geo, cells, touch, own_part = _sited(lobes, memo)
+    regions, centre, anchor, normal, area = _frames(lobes, lid, ring, geo, own_part)
+    mesh = _lobe_mesh(cells, geo, li)
+    adj = _touching(lobes, lid, li, touch, at)
+    order, stored = _slot_order(lobes, lid, kind, ring, geo)
+    slot = colours._slots(adj, order, stored)
+    color = _lobe_colours(lobes, lid, ring, slot)
+    return regions, centre, anchor, normal, area, mesh, color, volume._samples()[2]
 
-    def placed(i):  # a sited lobe's region, centre, anchor, normal and area, whatever the order
-        if i not in own_part:
-            e = lobes[i]
-            q, own, s, wt, cell, gap = geo[e["body"]]
-            j = own.index(e.get("host", i))
-            m = cell == j
-            inner = m & (gap >= lobe_regions.GAP)
-            q = q[inner if inner.any() else m]
-            q = q if len(q) else s[j : j + 1]
-            c = np.asarray(q.mean(0), float)
-            a = np.asarray(q[np.argmin(((q - c) ** 2).sum(1))], float)
-            own_part[i] = (
-                (e["body"], j, s, wt, q),
-                c,
-                a,
-                seeded._unit(a),
-                0 if "host" in e else (cell == j).sum() / volume.SAMPLES,
-            )
-        return own_part[i]
 
-    regions = {k: placed(lid[k])[0] for k in range(nl) if not ring[k]}
+def _placed(i: str, lobes: dict, geo: dict, own_part: dict):
+    """A sited lobe's region, centre, anchor, normal and area, whatever the order."""
+    if i not in own_part:
+        e = lobes[i]
+        q, own, s, wt, cell, gap = geo[e["body"]]
+        j = own.index(e.get("host", i))
+        m = cell == j
+        inner = m & (gap >= lobe_regions.GAP)
+        q = q[inner if inner.any() else m]
+        q = q if len(q) else s[j : j + 1]
+        c = np.asarray(q.mean(0), float)
+        a = np.asarray(q[np.argmin(((q - c) ** 2).sum(1))], float)
+        own_part[i] = (
+            (e["body"], j, s, wt, q),
+            c,
+            a,
+            seeded._unit(a),
+            0 if "host" in e else (cell == j).sum() / volume.SAMPLES,
+        )
+    return own_part[i]
+
+
+def _frames(lobes: dict, lid: list[str], ring: np.ndarray, geo: dict, own_part: dict):
+    """Each lobe's region (none on the ring), centre, anchor, normal and area."""
+    nl = len(lid)
+    regions = {k: _placed(lid[k], lobes, geo, own_part)[0] for k in range(nl) if not ring[k]}
     centre, anchor, normal, area = (
         np.zeros((nl, 3)),
         np.zeros((nl, 3)),
@@ -103,26 +115,39 @@ def _geometry(lobes: dict, lid: list[str], kind: list[str], memo: dict | None = 
                 (0, 0, 1),
             )
             continue
-        _, centre[k], anchor[k], normal[k], area[k] = placed(lid[k])
+        _, centre[k], anchor[k], normal[k], area[k] = _placed(lid[k], lobes, geo, own_part)
+    return regions, centre, anchor, normal, area
 
+
+def _lobe_mesh(cells: dict, geo: dict, li: dict[str, int]) -> list[dict]:
+    """The brain mesh; each vertex takes the lobe of its region in its pool (65535: none)."""
     vl = np.full(len(volume._mesh()[0]), 65535)
     for part, (m, cell) in cells.items():
         vl[m] = np.array([li.get(i, 65535) for i in geo[part][1]])[cell]
     pos, nrm, idx = _mesh_b64()
-    mesh = [{"name": "brain", "pos": pos, "nrm": nrm, "idx": idx, "lobe": _b64(vl, "<u2")}]
+    return [{"name": "brain", "pos": pos, "nrm": nrm, "idx": idx, "lobe": _b64(vl, "<u2")}]
 
-    # colours: a slot per tinted lobe, far apart where regions touch; the site's direction round
-    # the vertical axis is the first-pass preference
+
+def _touching(lobes: dict, lid: list[str], li: dict[str, int], touch: np.ndarray, at: dict):
+    """Which lobes' regions touch, in `lid` order; a guest touches its host and the host's
+    neighbours."""
+    nl = len(lid)
     perm = [at[i] for i in lid]  # touching is pairwise: the stored lobes' matrix, in lid order
     adj = touch[np.ix_(perm, perm)] if nl else np.zeros((0, 0), bool)
-    for k in range(nl):  # a guest touches its host and the host's neighbours
+    for k in range(nl):
         h = li.get(lobes[lid[k]].get("host"))
         if h is not None:
             adj[k] |= adj[h]
             adj[:, k] |= adj[:, h]
             adj[k, h] = adj[h, k] = True
             adj[k, k] = False
-    tinted = [k for k in range(nl) if not ring[k] and kind[k] in ("topic", "domain", "group")]
+    return adj
+
+
+def _slot_order(lobes: dict, lid: list[str], kind: list[str], ring: np.ndarray, geo: dict):
+    """The tinted lobes in the order of their site's direction round the vertical axis (the
+    first-pass preference for their colour slot), and the slots (0-7) the layout stored."""
+    tinted = [k for k in range(len(lid)) if not ring[k] and kind[k] in ("topic", "domain", "group")]
     angle, mid = {}, {}
     for k in tinted:
         e = lobes[lid[k]]
@@ -134,13 +159,30 @@ def _geometry(lobes: dict, lid: list[str], kind: list[str], memo: dict | None = 
         ) % 360
     order = sorted(tinted, key=lambda k: (angle[k], k))
     stored = {k: s - 1 for k in tinted if type(s := lobes[lid[k]].get("slot")) is int and 0 < s < 9}
-    slot = colours._slots(adj, order, stored)
+    return order, stored
+
+
+def _lobe_colours(lobes: dict, lid: list[str], ring: np.ndarray, slot: dict[int, int]) -> list[str]:
+    """A colour per lobe; the slot goes back into `lobes`, so the layout keeps it."""
     color: list[str] = []
-    for k in range(nl):
+    for k in range(len(lid)):
         if k in slot:
             lobes[lid[k]]["slot"] = slot[k] + 1  # the layout keeps it: a lobe's colour holds
             color.append(colours.DARK[slot[k]])
         else:
             lobes[lid[k]].pop("slot", None)
             color.append(colours._shade(0.55 if ring[k] else 0.70, 0, 0, color))
-    return regions, centre, anchor, normal, area, mesh, color, volume._samples()[2]
+    return color
+
+
+def cached_geometry(lobes: dict, lid: list[str], kind: list[str], memo: dict | None):
+    """`_geometry`'s result, kept in `memo` while the lobes, their order and kinds stay the same."""
+    key = json.dumps([lobes, lid, kind], sort_keys=True)
+    hit = memo.get("geometry") if memo is not None else None
+    if hit is None or hit[0] != key:
+        shown = _geometry(lobes, lid, kind, memo)
+        # keyed again: `_geometry` has put each lobe's colour slot into `lobes`
+        hit = (json.dumps([lobes, lid, kind], sort_keys=True), shown)
+        if memo is not None:
+            memo["geometry"] = hit
+    return hit[1]
