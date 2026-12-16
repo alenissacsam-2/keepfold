@@ -29,9 +29,9 @@ a first import into an empty store makes them after its rows (`bulk`).
 The code lives in the submodules: `database` (the file, schema, meta), `visits` (saving and reading
 visits), `marks` (dirty days, verdicts, hub days), `site_pages` and `site_days` (the site rows),
 `page_move` (the once-only move of the site Markdown pages into the store) and `erase` (a forget).
-Callers and tests keep using `keepfold.browse.store.X`: reading X gives the owner module's value,
-and setting or deleting X changes the owner module (`keepfold.pkgforward`), so a patch on the
-package reaches the code that reads the name.
+Every name the old single module had is still read from `keepfold.browse.store`. A patch set on
+the package (as the tests do) lands on the module that owns the name, so the code that reads it
+sees the patch (`keepfold.pkgforward`).
 """
 
 from keepfold import pkgforward

@@ -626,13 +626,6 @@
    "nested_blocks": 1,
    "private_ids": 4
   },
-  "src/keepfold/browse/forget.py": {
-   "cognitive": 6,
-   "cyclomatic": 2,
-   "nested_blocks": 4,
-   "positional_args": 1,
-   "private_ids": 1
-  },
   "src/keepfold/browse/items.py": {
    "cognitive": 2,
    "cyclomatic": 1,
@@ -651,28 +644,16 @@
   "src/keepfold/browse/selftest.py": {
    "long_functions": 1
   },
-  "src/keepfold/browse/sites.py": {
-   "cognitive": 7,
-   "cyclomatic": 7,
-   "long_functions": 3,
-   "long_module": 1,
-   "nested_blocks": 3,
-   "positional_args": 1,
-   "private_ids": 3
+  "src/keepfold/browse/sites/recording.py": {
+   "positional_args": 1
   },
   "src/keepfold/browse/sources.py": {
    "cognitive": 3,
    "nested_blocks": 1,
    "private_ids": 1
   },
-  "src/keepfold/browse/store.py": {
-   "cognitive": 8,
-   "cyclomatic": 3,
-   "long_functions": 1,
-   "long_module": 1,
-   "nested_blocks": 2,
-   "positional_args": 2,
-   "private_ids": 3
+  "src/keepfold/browse/store/visits.py": {
+   "positional_args": 1
   },
   "src/keepfold/browse/takeout.py": {
    "cognitive": 3
