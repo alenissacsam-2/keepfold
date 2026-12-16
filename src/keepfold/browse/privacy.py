@@ -15,6 +15,7 @@ import ipaddress
 import re
 import unicodedata
 from dataclasses import dataclass, replace
+from typing import NamedTuple
 from urllib.parse import parse_qsl, quote, unquote, urlsplit
 
 from keepfold.browse import lists
@@ -65,6 +66,51 @@ class Settings:
             )
 
 
+def _as_list(value) -> list | None:
+    """A config value as a list: a string is one item; None when it is neither."""
+    if isinstance(value, str):
+        return [value]
+    return value if isinstance(value, list) else None
+
+
+def _names(items) -> set[str]:
+    """The non-empty items as stripped lower-case strings."""
+    return {str(x).strip().lower() for x in items if str(x).strip()}
+
+
+def _domain_list(b: dict, key: str) -> tuple[str, ...]:
+    """A sorted tuple of the domains listed under `key` (hosts are stored as punycode)."""
+    domains = {n.lstrip(".") for n in _names(_as_list(b.get(key) or []) or [])}
+    return tuple(sorted({_ascii_host(d) or d for d in domains}))
+
+
+def _category_list(b: dict, key: str) -> tuple[str, ...] | None:
+    """The known categories listed under `key`, in the order of lists.CATEGORIES; None when the
+    key is absent or not a list."""
+    items = _as_list(b.get(key))
+    if items is None:
+        return None
+    listed = {str(x).strip().lower() for x in items}
+    return tuple(c for c in lists.CATEGORIES if c in listed)
+
+
+def _hidden_categories(b: dict) -> tuple[str, ...]:
+    """The categories kept out of Claude's sight. The cloud allowlist is stored, so a category
+    added later is local; a config from before it (`hidden_from_claude`) counts every category
+    it could not know of as hidden."""
+    cloud = _category_list(b, "cloud_categories")
+    if cloud is not None:
+        return tuple(c for c in lists.CATEGORIES if c not in cloud)
+    legacy = _category_list(b, "hidden_from_claude")
+    if legacy is None:
+        return lists.CATEGORIES
+    return tuple(c for c in lists.CATEGORIES if c in legacy or c not in lists.CATEGORIES_V1)
+
+
+def _choice(b: dict, key: str, allowed: tuple[str, ...], default: str) -> str:
+    return b[key] if b.get(key) in allowed else default
+
+
 def load_settings(config: dict | None = None) -> Settings:
     """Settings from a config dict (default: ~/.keepfold/config.yaml); bad values fall back."""
     if config is None:
@@ -73,62 +119,22 @@ def load_settings(config: dict | None = None) -> Settings:
         config = read()
     b = config.get("browse") if isinstance(config, dict) else None
     b = b if isinstance(b, dict) else {}
-
-    def domains(key):
-        v = b.get(key) or []
-        v = [v] if isinstance(v, str) else v if isinstance(v, list) else []
-        v = {str(d).strip().lower().lstrip(".") for d in v if str(d).strip()}
-        return tuple(sorted({_ascii_host(d) or d for d in v}))  # hosts are stored as punycode
-
-    def cats(key, default):
-        v = b.get(key)
-        v = [v] if isinstance(v, str) else v if isinstance(v, list) else None
-        return (
-            default
-            if v is None
-            else tuple(c for c in lists.CATEGORIES if c in {str(x).strip().lower() for x in v})
-        )
-
-    # C9: the cloud allowlist is stored, so a category added later is local; a config from
-    # before it (hidden_from_claude) counts every category it could not know of as hidden
-    cloud = cats("cloud_categories", None)
-    legacy = cats("hidden_from_claude", None)
-    hidden = (
-        tuple(c for c in lists.CATEGORIES if c not in cloud)
-        if cloud is not None
-        else lists.CATEGORIES
-        if legacy is None
-        else tuple(c for c in lists.CATEGORIES if c in legacy or c not in lists.CATEGORIES_V1)
-    )
+    profiles = b.get("skip_profiles")
     return Settings(
-        adult=b.get("adult") if b.get("adult") in ADULT else "skip",
-        hidden_from_claude=hidden,
-        skip_categories=cats("skip_categories", None),
+        adult=_choice(b, "adult", ADULT, "skip"),
+        hidden_from_claude=_hidden_categories(b),
+        skip_categories=_category_list(b, "skip_categories"),
         private_mcp=b.get("private_mcp") is True,
         cloud_processing=b.get("cloud_processing") is True,
-        sensitive=b.get("sensitive") if b.get("sensitive") in SENSITIVE else "private",
-        deny=domains("deny_domains"),
-        allow=domains("allow_domains"),
-        private=domains("private_domains"),
+        sensitive=_choice(b, "sensitive", SENSITIVE, "private"),
+        deny=_domain_list(b, "deny_domains"),
+        allow=_domain_list(b, "allow_domains"),
+        private=_domain_list(b, "private_domains"),
         visible_to_claude=b.get("visible_to_claude") is True,
-        skip_profiles=tuple(sorted({x for x in b["skip_profiles"] if isinstance(x, str)}))
-        if isinstance(b.get("skip_profiles"), list)
+        skip_profiles=tuple(sorted({x for x in profiles if isinstance(x, str)}))
+        if isinstance(profiles, list)
         else (),
-        browsers=tuple(
-            sorted(
-                {
-                    str(x).strip().lower()
-                    for x in (
-                        [b["browsers"]]
-                        if isinstance(b.get("browsers"), str)
-                        else b.get("browsers")
-                        if isinstance(b.get("browsers"), list)
-                        else []
-                    )
-                    if str(x).strip()
-                }
-            )
-        ),
+        browsers=tuple(sorted(_names(_as_list(b.get("browsers")) or []))),
     )
 
 
@@ -203,14 +209,9 @@ def _ascii_host(host: str) -> str | None:
         return None
 
 
-def drop_reason(url: str) -> str | None:
-    """§2.1: why `url` is dropped outright, or None."""
-    try:
-        u = urlsplit(url.strip())
-        host = _ascii_host((u.hostname or "").rstrip("."))
-        _ = u.port  # raises on a garbage port
-    except ValueError:
-        return "scheme"
+def _shape_reason(u, host: str | None) -> str | None:
+    """The hard drops that need no word lists: not http(s), no valid host, a password in the
+    URL, or a local host."""
     if u.scheme.lower() not in ("http", "https"):
         return "scheme"
     if not host or not HOST_RE.match(host):
@@ -219,6 +220,12 @@ def drop_reason(url: str) -> str | None:
         return "secret"
     if _local(host):
         return "local"
+    return None
+
+
+def _page_reason(u, host: str) -> str | None:
+    """The hard drops that read a host and its path words: sign-in, payment and bank pages, and
+    secrets carried in the query or fragment."""
     parts = [unquote(p) for p in u.path.split("/")] + host.split(".")
     words, heads = _all_words(parts), _heads(parts)  # heads also join "sign_in" -> signin
     if in_domains(host, lists.AUTH_HOSTS) or (words | heads) & lists.AUTH_WORDS:
@@ -236,26 +243,50 @@ def drop_reason(url: str) -> str | None:
     return None
 
 
+def drop_reason(url: str) -> str | None:
+    """§2.1: why `url` is dropped outright, or None."""
+    try:
+        u = urlsplit(url.strip())
+        host = _ascii_host((u.hostname or "").rstrip("."))
+        _ = u.port  # raises on a garbage port
+    except ValueError:
+        return "scheme"
+    return _shape_reason(u, host) or _page_reason(u, host)
+
+
+class _Engine(NamedTuple):
+    """A search page: its name, the query key that holds the term, and the path it lives at."""
+
+    name: str
+    key: str
+    path: str = ""
+    exact: bool = True  # False: any path that starts with `path`
+
+    def serves(self, path: str) -> bool:
+        return path == self.path if self.exact else path.startswith(self.path)
+
+
+_ENGINES = {  # host without "www." or "m."
+    "bing.com": _Engine("bing", "q", "/search"),
+    "duckduckgo.com": _Engine("duckduckgo", "q", exact=False),
+    "html.duckduckgo.com": _Engine("duckduckgo", "q", exact=False),
+    "search.brave.com": _Engine("brave", "q", "/search", exact=False),
+    "youtube.com": _Engine("youtube", "search_query", "/results"),
+    "perplexity.ai": _Engine("perplexity", "q", "/search", exact=False),
+    "github.com": _Engine("github", "q", "/search"),
+}
+# country domains: google.com, google.co.uk, amazon.in, amazon.co.uk ...
+_ENGINE_FAMILIES = (
+    (re.compile(r"google(\.[a-z]{2,3}){1,2}"), _Engine("google", "q", "/search")),
+    (re.compile(r"amazon(\.[a-z]{2,3}){1,2}"), _Engine("amazon", "k", "/s")),
+)
+
+
 def _engine(host: str, path: str) -> tuple[str, str] | None:
     """(engine, query key) of a known search page, or None."""
     h = host.removeprefix("www.").removeprefix("m.")
-    if re.fullmatch(r"google(\.[a-z]{2,3}){1,2}", h) and path == "/search":
-        return "google", "q"
-    if h == "bing.com" and path == "/search":
-        return "bing", "q"
-    if h in ("duckduckgo.com", "html.duckduckgo.com"):
-        return "duckduckgo", "q"
-    if h == "search.brave.com" and path.startswith("/search"):
-        return "brave", "q"
-    if h == "youtube.com" and path == "/results":
-        return "youtube", "search_query"
-    if h == "perplexity.ai" and path.startswith("/search"):
-        return "perplexity", "q"
-    if re.fullmatch(r"amazon(\.[a-z]{2,3}){1,2}", h) and path == "/s":
-        return "amazon", "k"
-    if h == "github.com" and path == "/search":
-        return "github", "q"
-    return None
+    engine = _ENGINES.get(h) or next((e for rx, e in _ENGINE_FAMILIES if rx.fullmatch(h)), None)
+    return (engine.name, engine.key) if engine and engine.serves(path) else None
 
 
 def scrub(url: str) -> tuple[str, str | None, str | None, str | None]:
@@ -323,30 +354,22 @@ def _words(*texts: str) -> set[str]:
     return _norm(*texts)[0]
 
 
-def category(
-    host: str, path: str, title: str, term: str | None = None, channel: str = ""
-) -> tuple[str | None, bool]:
-    """§2.4: (category or None, maybe). A built-in domain, an adult TLD, a host label starting
-    with an adult brand ("xvideos2.com"), a STRONG word or a word starting with a STRONG_STEMS
-    stem is sure; any other listed word, phrase or stem in the title, search term, channel or
-    URL words (normalised, see `_norm`) is a maybe."""
-    for c in lists.CATEGORIES:
-        if in_domains(host, lists.CATEGORY_HOSTS[c]):
-            return c, False
-    try:  # an IDN host is matched in its own script, not as punycode
-        host = host.encode("ascii").decode("idna") if "xn--" in host else host
-    except UnicodeError:
-        pass
+def _listed_host(host: str) -> str | None:
+    """The category whose built-in domain list holds `host`."""
+    return next((c for c in lists.CATEGORIES if in_domains(host, lists.CATEGORY_HOSTS[c])), None)
+
+
+def _is_adult_host(host: str) -> bool:
+    """An adult TLD, or a host label starting with an adult brand ("xvideos2.com")."""
     labels = host.split(".")
-    if labels[-1] in lists.ADULT_TLDS or any(
+    return labels[-1] in lists.ADULT_TLDS or any(
         label.startswith(lists.ADULT_BRANDS) for label in labels
-    ):
-        return "adult", False
-    words, text = _norm(
-        title, term or "", channel, host.replace(".", " "), unquote(path).replace("/", " ")
     )
-    if words & lists.STRONG or any(w.startswith(lists.STRONG_STEMS) for w in words):
-        return "adult", False
+
+
+def _soft_category(words: set[str], text: str) -> tuple[str | None, bool]:
+    """(category, True) for the first listed word, phrase or stem found in the normalised words
+    and text, else (None, False)."""
     for c in lists.CATEGORIES:
         if words & lists.CATEGORY_WORDS[c]:
             return c, True
@@ -357,6 +380,29 @@ def category(
         if any(w.startswith(lists.STEMS[c]) for w in words):
             return c, True
     return None, False
+
+
+def category(
+    host: str, path: str, title: str, term: str | None = None, channel: str = ""
+) -> tuple[str | None, bool]:
+    """§2.4: (category or None, maybe). A built-in domain, an adult TLD, a host label starting
+    with an adult brand ("xvideos2.com"), a STRONG word or a word starting with a STRONG_STEMS
+    stem is sure; any other listed word, phrase or stem in the title, search term, channel or
+    URL words (normalised, see `_norm`) is a maybe."""
+    if listed := _listed_host(host):
+        return listed, False
+    try:  # an IDN host is matched in its own script, not as punycode
+        host = host.encode("ascii").decode("idna") if "xn--" in host else host
+    except UnicodeError:
+        pass
+    if _is_adult_host(host):
+        return "adult", False
+    words, text = _norm(
+        title, term or "", channel, host.replace(".", " "), unquote(path).replace("/", " ")
+    )
+    if words & lists.STRONG or any(w.startswith(lists.STRONG_STEMS) for w in words):
+        return "adult", False
+    return _soft_category(words, text)
 
 
 def text_key(text: str) -> str:
