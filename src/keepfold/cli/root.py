@@ -104,12 +104,12 @@ class RootGroup(typer.core.TyperGroup):
         if self._plugins_loaded:
             return
         self._plugins_loaded = True
-        found = typer.Typer()
+        found = typer.Typer(add_completion=False)  # the root's completion options are enough
         mount_plugins(found)
-        for info in found.registered_groups:
-            command = typer.main.get_command(info.typer_instance)
-            command.name = info.name
-            self._place(info.name, command)
+        if not found.registered_groups:  # typer refuses to build an empty group
+            return
+        for name, command in typer.main.get_command(found).commands.items():
+            self._place(name, command)
             self.add_command(command)
 
     def invoke(self, ctx):
