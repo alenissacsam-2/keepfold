@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 
 from fsrs import Card
@@ -11,6 +12,7 @@ from .facts import _Facts, _matters
 from .items import _ASK_KEYS, _Item, _Items
 from .rating import _jitter, _new_scheduler, _retrievability
 from .states import (
+    CONFIDENT_MISS_DAYS,
     HIGH_RETENTION,
     RESOLVE_DAYS,
     RESOLVE_EXPOSURES,
@@ -23,7 +25,94 @@ from .states import (
     MistakeState,
 )
 
-__all__ = ("_Acc",)
+__all__ = ("_Acc", "_AsOf")
+
+
+@dataclass(frozen=True)
+class _AsOf:
+    """The day a fold is read as of: the date, and noon of it in UTC for the forgetting curve."""
+
+    day: date
+    noon: datetime
+
+    @classmethod
+    def at(cls, today: str) -> _AsOf:
+        day = date.fromisoformat(today)
+        return cls(day, datetime.combine(day, time(12)).astimezone(UTC))  # naive -> system zone
+
+
+def _seen(cell: _Cell, day: str | None) -> None:
+    cell.last_seen = max(filter(None, (cell.last_seen, day)), default=None)
+
+
+def _day_tuple(it: _Item, *, credit: bool) -> tuple:
+    """The reduced item a cell keeps for a day: an `also` credit carries no verdict."""
+    verdict = None if credit else it.verdict
+    return (credit, verdict, it.confidence, it.hints, it.item_type, it.warm, it.primed)
+
+
+def _open_by_concept(mistakes: dict[str, MistakeState]) -> dict[str, list[str]]:
+    out: dict[str, list[str]] = {}
+    for m, ms in sorted(mistakes.items()):
+        if ms.status == "open":
+            for c in ms.concepts:
+                out.setdefault(c, []).append(m)
+    return out
+
+
+def _faded(miss_day: str, asof: _AsOf) -> bool:
+    """A confident miss stops counting this many days on."""
+    return (asof.day - date.fromisoformat(miss_day)).days >= CONFIDENT_MISS_DAYS
+
+
+def _schedule_into(st: ConceptState, cell: _Cell, rec: dict, retention: float, asof: _AsOf) -> None:
+    """The due date, interval, stability and retrievability from the memo's FSRS card."""
+    scheduler, card, st.lapses, interval = rec["sched"][retention]
+    last = date.fromisoformat(rec["last"])  # due is _review_at(last) + interval
+    st.interval_days = interval + _jitter(st.id, len(cell.days), interval)
+    st.next_due = (last + timedelta(days=st.interval_days)).isoformat()
+    st.stability = round(card.stability, 2)
+    st.retrievability = round(_retrievability(scheduler, card, asof.noon), 3)  # unjittered
+    st.last_review = card.last_review
+
+
+def _label(st: ConceptState, rec: dict | None, asof: _AsOf, *, has_evidence: bool) -> None:
+    """The state name; `rec` is None for a concept with no graded day."""
+    if not has_evidence:
+        st.state = "not_started"
+    elif rec is None:
+        st.state = "unverified"
+    elif _could_be_solid(st, last_graded=rec["loop"][5]):
+        _solid_state(st, rec, asof)
+    else:
+        st.state = "learning"
+
+
+def _could_be_solid(st: ConceptState, *, last_graded: str | None) -> bool:
+    return bool(
+        st.stability >= SOLID_STABILITY
+        and st.pass_days >= SOLID_PASS_DAYS
+        and last_graded is not None
+        and st.last_pass_day == last_graded
+        and st.depth_pass
+    )
+
+
+def _solid_state(st: ConceptState, rec: dict, asof: _AsOf) -> None:
+    """Solid is shown after a real gap, not only predicted (LEARN-1); before it the label waits
+    for the check, and the check is due on `solid_after`."""
+    if st.gap_pass:
+        st.state = "solid" if asof.day <= date.fromisoformat(st.next_due) else "needs_refresh"
+        return
+    st.state = "learning"
+    last_graded, first_pass = rec["loop"][5], rec["loop"][6]
+    st.solid_after = max(
+        date.fromisoformat(first_pass) + timedelta(days=SOLID_GAP_DAYS),
+        date.fromisoformat(last_graded) + timedelta(days=SOLID_REST_DAYS),
+    ).isoformat()
+    if st.solid_after < st.next_due:  # one place, so every due view agrees
+        st.next_due = st.solid_after
+        st.interval_days = (date.fromisoformat(st.next_due) - date.fromisoformat(rec["last"])).days
 
 
 class _Acc:
@@ -98,44 +187,49 @@ class _Acc:
         if (it := self.b.item(ev)) is not None:
             self._take(it)
 
+    def _see(self, c: str, ev: dict, day: str | None) -> _Cell:
+        """The concept's cell, its last-seen day and last question brought up to this event."""
+        cell = self.cell(c)
+        _seen(cell, day)
+        q = ev.get("question")
+        if c and isinstance(q, str) and q.strip():  # ts order: last wins
+            self.last_q[c] = q
+        return cell
+
+    def _open_ask(self, ev: dict, c: str | None) -> None:
+        """An ask no grade has named yet is open on its concept."""
+        if c is not None and ev["id"] not in self.grade_refs:
+            self.open_asks[ev["id"]] = c
+            self.ask_cnt[c] = self.ask_cnt.get(c, 0) + 1
+
+    def _credit_also(self, it: _Item, day: str | None) -> None:
+        """A correct answer credits each secondary concept with one Hard day item."""
+        for a in it.also:
+            sa = self.cell(a)
+            _seen(sa, day)
+            self.evidence.add(a)
+            self._add(sa, day, _day_tuple(it, credit=True))
+
     def _take(self, it: _Item) -> None:
         n, self.n = self.n, self.n + 1
         ev, c = it.ev, it.concept
-        kind, day = ev.get("kind"), ev.get("day")
-        cell = None
-        if c is not None:
-            cell = self.cell(c)
-            cell.last_seen = max(filter(None, (cell.last_seen, day)), default=None)
-            q = ev.get("question")
-            if c and isinstance(q, str) and q.strip():  # ts order: last wins
-                self.last_q[c] = q
-        if kind == "ask":
-            if c is not None and ev["id"] not in self.grade_refs:
-                self.open_asks[ev["id"]] = c
-                self.ask_cnt[c] = self.ask_cnt.get(c, 0) + 1
+        day = ev.get("day")
+        cell = self._see(c, ev, day) if c is not None else None
+        if ev.get("kind") == "ask":
+            self._open_ask(ev, c)
             return
         if c is not None:
             self.evidence.add(c)
-        if it.taught and c is not None:
-            cell.taught_n, cell.last_taught_day = n, day
+            if it.taught:
+                cell.taught_n, cell.last_taught_day = n, day
         if it.verdict is None:
             return
         if cell is not None:
             cell.attempts += 1
             cell.verdict_n = n
-            self._add(
-                cell,
-                day,
-                (False, it.verdict, it.confidence, it.hints, it.item_type, it.warm, it.primed),
-            )
+            self._add(cell, day, _day_tuple(it, credit=False))
         if it.verdict == "correct":  # a wrong never touches the also-concepts
-            for a in it.also:
-                sa = self.cell(a)
-                sa.last_seen = max(filter(None, (sa.last_seen, day)), default=None)
-                self.evidence.add(a)
-                self._add(
-                    sa, day, (True, None, it.confidence, it.hints, it.item_type, it.warm, it.primed)
-                )
+            self._credit_also(it, day)
         self._mistaken(it)
 
     def _mistaken(self, it: _Item) -> None:
@@ -166,84 +260,50 @@ class _Acc:
     ) -> tuple[dict[str, ConceptState], dict[str, MistakeState]]:
         """The states as of local day `today`; the schedule of a concept whose items did not
         change comes from `_MEMO`. Never changes the accumulator."""
-        today_d = date.fromisoformat(today)
-        noon = datetime.combine(today_d, time(12)).astimezone(UTC)  # naive -> system zone
+        asof = _AsOf.at(today)
         mistakes = {
             m: MistakeState(
                 ms.id, ms.status, ms.count, ms.last_day, list(ms.concepts), list(ms.exposures)
             )
             for m, ms in self.mistakes.items()
         }
-        open_by_concept: dict[str, list[str]] = {}
-        for m, ms in sorted(mistakes.items()):
-            if ms.status == "open":
-                for c in ms.concepts:
-                    open_by_concept.setdefault(c, []).append(m)
-        concepts: dict[str, ConceptState] = {}
-        for c, cell in self.cells.items():
-            st = concepts[c] = ConceptState(
+        open_by_concept = _open_by_concept(mistakes)
+        concepts = {
+            c: self._concept_state(
                 c,
-                last_seen=cell.last_seen,
-                attempts=cell.attempts,
-                last_taught_day=cell.last_taught_day,
-                asked_not_graded=self.ask_cnt.get(c, 0),
+                cell,
+                asof,
+                open_by_concept.get(c, []),
+                HIGH_RETENTION if c in high else RETENTION,
             )
-            last_graded = first_pass = None
-            rec = None
-            if cell.days:
-                rec = _record(c, cell, HIGH_RETENTION if c in high else RETENTION)
-                (
-                    st.pass_days,
-                    st.last_pass_day,
-                    st.gap_pass,
-                    st.confident_miss,
-                    st.depth_pass,
-                    last_graded,
-                    first_pass,
-                ) = rec["loop"]
-            if st.confident_miss and (today_d - date.fromisoformat(st.confident_miss)).days >= 7:
-                st.confident_miss = None
-            if rec is not None:
-                scheduler, card, st.lapses, interval = rec["sched"][
-                    HIGH_RETENTION if c in high else RETENTION
-                ]
-                last = date.fromisoformat(rec["last"])  # due is _review_at(last) + interval
-                st.interval_days = interval + _jitter(c, len(cell.days), interval)
-                st.next_due = (last + timedelta(days=st.interval_days)).isoformat()
-                st.stability = round(card.stability, 2)
-                st.retrievability = round(_retrievability(scheduler, card, noon), 3)  # unjittered
-                st.last_review = card.last_review
-            st.unchecked = cell.taught_n is not None and cell.taught_n > cell.verdict_n
-            st.open_mistakes = open_by_concept.get(c, [])
-            if c not in self.evidence:
-                st.state = "not_started"
-            elif not cell.days:
-                st.state = "unverified"
-            elif (
-                st.stability >= SOLID_STABILITY
-                and st.pass_days >= SOLID_PASS_DAYS
-                and last_graded is not None
-                and st.last_pass_day == last_graded
-                and st.depth_pass
-            ):
-                if st.gap_pass:  # Solid is shown after a real gap, not only predicted (LEARN-1)
-                    st.state = (
-                        "solid" if today_d <= date.fromisoformat(st.next_due) else "needs_refresh"
-                    )
-                else:  # the label waits for the check, and the check is due on solid_after
-                    st.state = "learning"
-                    st.solid_after = max(
-                        date.fromisoformat(first_pass) + timedelta(days=SOLID_GAP_DAYS),
-                        date.fromisoformat(last_graded) + timedelta(days=SOLID_REST_DAYS),
-                    ).isoformat()
-                    if st.solid_after < st.next_due:  # one place, so every due view agrees
-                        st.next_due = st.solid_after
-                        st.interval_days = (
-                            date.fromisoformat(st.next_due) - date.fromisoformat(rec["last"])
-                        ).days
-            else:
-                st.state = "learning"
+            for c, cell in self.cells.items()
+        }
         return concepts, mistakes
+
+    def _concept_state(
+        self, c: str, cell: _Cell, asof: _AsOf, open_mistakes: list[str], retention: float
+    ) -> ConceptState:
+        """One concept's state as of a day, its schedule from the memo."""
+        st = ConceptState(
+            c,
+            last_seen=cell.last_seen,
+            attempts=cell.attempts,
+            last_taught_day=cell.last_taught_day,
+            asked_not_graded=self.ask_cnt.get(c, 0),
+        )
+        rec = _record(c, cell, retention) if cell.days else None
+        if rec is not None:
+            pass_days, last_pass_day, gap_pass, confident_miss, depth_pass, *_ = rec["loop"]
+            st.pass_days, st.last_pass_day, st.gap_pass = pass_days, last_pass_day, gap_pass
+            st.confident_miss, st.depth_pass = confident_miss, depth_pass
+        if st.confident_miss and _faded(st.confident_miss, asof):
+            st.confident_miss = None
+        if rec is not None:
+            _schedule_into(st, cell, rec, retention, asof)
+        st.unchecked = cell.taught_n is not None and cell.taught_n > cell.verdict_n
+        st.open_mistakes = open_mistakes
+        _label(st, rec, asof, has_evidence=c in self.evidence)
+        return st
 
     # -- disk and checkpoint form: JSON-safe --
 

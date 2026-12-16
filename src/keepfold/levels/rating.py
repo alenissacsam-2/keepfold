@@ -33,6 +33,8 @@ __all__ = (
     "_CURVE",
     "recall_at",
     "_summarise",
+    "_is_gap_pass",
+    "_scan_items",
     "_new_scheduler",
 )
 
@@ -80,6 +82,41 @@ def _cold_block(primary: list[_Item]) -> list[_Item]:
     return primary[:n]
 
 
+def _guarded(primary: list[_Item], card: Card) -> bool:
+    """A long gap since the last review, or a mature card: a lapse there stays Again."""
+    after_gap = (
+        card.last_review is not None
+        and (  # last_review is `_review_at` its day
+            date.fromisoformat(primary[0].ev["day"]) - card.last_review.date()
+        ).days
+        >= SOLID_GAP_DAYS
+    )
+    return after_gap or (card.stability or 0) >= REMEDIATION_MAX_STABILITY
+
+
+def _share_rating(batch: list[_Item]) -> Rating:
+    """The cold block's rating by its pass share: all Easy is Easy, then 0.8, then 0.5."""
+    if all(_rating(i) == Rating.Easy for i in batch):
+        return Rating.Easy
+    share = sum(map(_score, batch)) / len(batch)
+    if share >= 0.8:
+        return Rating.Good
+    return Rating.Hard if share >= 0.5 else Rating.Again
+
+
+def _batch_rating(primary: list[_Item], batch: list[_Item], guarded: bool) -> Rating:
+    """The day's rating before the remediation rule: by the cold block, else by the first item."""
+    if len(batch) >= 2:
+        rating = _share_rating(batch)
+        if rating == Rating.Hard and guarded and any(i.verdict == "wrong" for i in batch):
+            return Rating.Again  # a lapse in the block: the same guards as remediation
+        return rating
+    if primary[0].warm:
+        return min(map(_rating, primary))
+    rating = _rating(primary[0])
+    return Rating.Hard if rating > Rating.Hard and not _pass_day(primary) else rating
+
+
 def _day_rating(items: list[_Item], card: Card) -> Rating:
     """Rate the day by its cold retrieval (LEARN-2, G1): the cold block is every primary item
     before the first teaching that day (a `taught` or `also` credit on the concept), starting
@@ -102,34 +139,9 @@ def _day_rating(items: list[_Item], card: Card) -> Rating:
         return Rating.Hard
     if any(i.verdict == "wrong" and i.confidence == 4 for i in primary):
         return Rating.Again
-    after_gap = (
-        card.last_review is not None
-        and (  # last_review is `_review_at` its day
-            date.fromisoformat(primary[0].ev["day"]) - card.last_review.date()
-        ).days
-        >= SOLID_GAP_DAYS
-    )
-    guarded = after_gap or (card.stability or 0) >= REMEDIATION_MAX_STABILITY
+    guarded = _guarded(primary, card)
     batch = _cold_block(primary)
-    if len(batch) >= 2:
-        share = sum(map(_score, batch)) / len(batch)
-        rating = (
-            Rating.Easy
-            if all(_rating(i) == Rating.Easy for i in batch)
-            else Rating.Good
-            if share >= 0.8
-            else Rating.Hard
-            if share >= 0.5
-            else Rating.Again
-        )
-        if rating == Rating.Hard and guarded and any(i.verdict == "wrong" for i in batch):
-            rating = Rating.Again  # a lapse in the block: the same guards as remediation
-    elif primary[0].warm:
-        rating = min(map(_rating, primary))
-    else:
-        rating = _rating(primary[0])
-        if rating > Rating.Hard and not _pass_day(primary):
-            rating = Rating.Hard
+    rating = _batch_rating(primary, batch, guarded)
     if (
         rating == Rating.Again
         and len(primary) > len(batch)  # the fix came after the block
@@ -150,9 +162,7 @@ def _schedule(
     With no learning steps py-fsrs puts a card in Review after its first day whatever the
     rating, so the earlier non-Again day is what marks it learned (a miss while learning is not
     a lapse)."""
-    scheduler = Scheduler(
-        desired_retention=retention, learning_steps=(), relearning_steps=(), enable_fuzzing=False
-    )
+    scheduler = _new_scheduler(retention)
     card = Card(card_id=1)
     lapses, learned = 0, False
     for day in sorted(per_day):
@@ -199,6 +209,32 @@ def recall_at(st: ConceptState | None, when: datetime) -> float:
     return _retrievability(_CURVE, card, when.replace(tzinfo=UTC) if when.tzinfo is None else when)
 
 
+def _is_gap_pass(day: str, first_pass: str | None, last_graded: str | None) -> bool:
+    """A gap pass: >= 7 days after the first pass day and >= 3 days off before it (§15a.25)."""
+    if first_pass is None:
+        return False
+    d = date.fromisoformat(day)
+    return (d - date.fromisoformat(first_pass)).days >= SOLID_GAP_DAYS and (
+        d - date.fromisoformat(last_graded)
+    ).days >= SOLID_REST_DAYS
+
+
+def _scan_items(
+    items: list[_Item], day: str, confident_miss: str | None
+) -> tuple[str | None, bool]:
+    """A day's items: the confident miss after them (a correct on a later day clears one,
+    §15a.20) and whether one passed at a depth the learner applied or transferred."""
+    depth = False
+    for i in items:
+        if i.verdict == "wrong" and i.confidence == 4:
+            confident_miss = day
+        elif i.verdict == "correct" and i.hints <= 1 and confident_miss and day > confident_miss:
+            confident_miss = None
+        if i.verdict == "correct" and i.hints <= 1 and i.item_type in DEPTH:
+            depth = True
+    return confident_miss, depth
+
+
 def _summarise(per_day: dict[str, list[_Item]]) -> tuple:
     """The day loop of `fold`: (pass_days, last_pass_day, gap_pass, confident_miss, depth_pass,
     last_graded, first_pass). `last_graded` is the last day with primary items; `also` credit
@@ -209,22 +245,10 @@ def _summarise(per_day: dict[str, list[_Item]]) -> tuple:
         items = [i for i in per_day[day] if not i.credit]
         if not items:
             continue
-        d = date.fromisoformat(day)
-        # a gap pass: ≥ 7 days after the first pass day and ≥ 3 days off before it (§15a.25)
-        gap = first_pass is not None and (
-            (d - date.fromisoformat(first_pass)).days >= SOLID_GAP_DAYS
-            and (d - date.fromisoformat(last_graded)).days >= SOLID_REST_DAYS
-        )
+        gap = _is_gap_pass(day, first_pass, last_graded)
         last_graded = day
-        for i in items:  # a correct on a later day clears a confident miss (§15a.20)
-            if i.verdict == "wrong" and i.confidence == 4:
-                confident_miss = day
-            elif (
-                i.verdict == "correct" and i.hints <= 1 and confident_miss and day > confident_miss
-            ):
-                confident_miss = None
-            if i.verdict == "correct" and i.hints <= 1 and i.item_type in DEPTH:
-                depth_pass = True
+        confident_miss, depth = _scan_items(items, day, confident_miss)
+        depth_pass = depth_pass or depth
         if _pass_day(items):
             pass_days, last_pass_day = pass_days + 1, day
             gap_pass = gap_pass or gap

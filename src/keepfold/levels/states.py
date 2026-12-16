@@ -23,6 +23,7 @@ __all__ = (
     "DEPTH",
     "EVIDENCE_LOG_KINDS",
     "FOLD_KINDS",
+    "CONFIDENT_MISS_DAYS",
     "LEECH_LAPSES",
     "ConceptState",
     "is_leech",
@@ -54,6 +55,7 @@ EVIDENCE_LOG_KINDS = ("taught", "self_report", "problem_status")
 # Event kinds `_items` folds (`void` is applied earlier, by `placed`; `remap` through its map).
 # Only these count as evidence, so a kind a later Keepfold adds never does (D7 1.5).
 FOLD_KINDS = ("ask", "grade", "log", "taught")
+CONFIDENT_MISS_DAYS = 7  # a confident wrong stops counting this many days later
 LEECH_LAPSES = 5  # Anki's leech: forgotten this often after it was learned; rewrite, don't drill
 
 
