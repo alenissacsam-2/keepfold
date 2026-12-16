@@ -167,3 +167,31 @@ a15652a676324ee323644f6158ce7d12863c2f5b
 2fa031532ed446d38092f144dd978ddd448cec22
 # refactor: export_notes function splits
 fe9490e90f05b83e269f254881898c14c1b12d9a
+# refactor: browse/forget.py functions inside the style limits
+8e39d3e5e680e320f42eb5a9213fafec83ff0f88
+# refactor: browse/store.py becomes a package (move)
+f39606b8623de99177b1f91e67e9e4a9737df7d6
+# refactor: browse/store splits into modules by job (move)
+d843a61d9b2ab794e1dd6f868e891ec7e89f4031
+# refactor: browse/sites.py becomes a package (move)
+729ebddfc166651c1d71a12f5e39016da1c5136f
+# refactor: browse/sites splits into modules by job (move)
+7255a92639cb4fc0b30e3e470aa559fc44d7e42a
+# refactor: browse/store functions inside the style limits (visits)
+f46fdb7b3d63b37c5f272bfa81fdd30b41902e28
+# refactor: browse/store functions inside the style limits (site_pages)
+301c3c3b991dce0df3012b232bafb5d539da1a03
+# refactor: browse/store functions inside the style limits (page_move)
+0b748114f8a6451fc227e189acebb43f04605df8
+# refactor: browse/store functions inside the style limits (erase)
+27bcaa76695a951f4baf55922ffbf3f20729d556
+# refactor: browse/sites functions inside the style limits (page_model)
+8861cb74a7d439ec228dbf13885aef9bc6e4732a
+# refactor: browse/sites functions inside the style limits (page_text)
+5db1a22d89fedc032511f9b80389b0f8ebad730c
+# refactor: browse/sites functions inside the style limits (recording)
+3c5b9246e53d3b1aec3dedc0840f32d1f9662b72
+# refactor: browse/sites functions inside the style limits (page_write)
+d7a17aec3cc38ec9cbda7cdaf317ce226429320a
+# refactor: browse/sites functions inside the style limits (llm_pass)
+c8042371698524bdf2d561b9aacec9b315e6b3bf

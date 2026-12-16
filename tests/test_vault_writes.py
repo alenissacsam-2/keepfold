@@ -39,7 +39,9 @@ ALLOWED = {
     ".cortex/ folders, its own marker files and renamed backup zips; note "
     "pages go through Vault._mutate",
     "browse/sources.py": "temp copies of browser history databases, deleted after reading",
-    "browse/store.py": "browse page zips: temp + os.replace under the browse job lock",
+    "browse/store/page_move.py": "browse page zips: temp + os.replace under the browse job lock",
+    "browse/store/erase.py": "browse page zips rewritten without a forgotten page: temp + "
+    "os.replace under the browse job lock",
     "chats.py": "imported chat logs in the chats export folder (~/.keepfold), not vault pages",
     "cli/evaluate.py": "--out: the chat eval report at a path the owner names",
     "cli/exchange.py": "--out: the context export file at a path the owner names",
