@@ -162,15 +162,156 @@ def _unchecked_titles(today: list[dict]) -> list[str]:
     return [esc(i["title"]) for i in today if i.get("kind") == "unchecked"]
 
 
+def _more_tail(total: int, shown: int, more: str = " more") -> str:
+    """ " +N more" when `total` items are more than the `shown` ones, else nothing."""
+    return f" +{total - shown}{more}" if total > shown else ""
+
+
 def _few(items, sep: str = " · ", n: int = HOME_SHOWN, more: str = " more") -> str:
     """At most n items (escaped here) and "+N more"."""
     items = list(items)
-    tail = f" +{len(items) - n}{more}" if len(items) > n else ""
-    return sep.join(esc(x) for x in items[:n]) + tail
+    return sep.join(esc(x) for x in items[:n]) + _more_tail(len(items), n, more)
 
 
 def _when(days: int) -> str:
     return "today" if days == 0 else "tomorrow" if days == 1 else f"in {days} days"
+
+
+def _count(n: int, noun: str) -> str:
+    """`n` and its noun, in the plural unless n is 1: "1 test", "2 tests"."""
+    return f"{n} {noun}{'s' * (n != 1)}"
+
+
+def _need(n: int) -> str:
+    return "needs" if n == 1 else "need"
+
+
+def _ids(ids: list[str]) -> str:
+    """The first HOME_SHOWN ids as `[[id]]` links."""
+    return ", ".join(f"[[{esc(i)}]]" for i in ids[:HOME_SHOWN])
+
+
+def _forecast_text(a: Mapping) -> str | None:
+    """The recall forecast of a coming test, or why it has no number yet; None when neither
+    applies. It sits beside the Solid count, never instead of it."""
+    if a.get("forecast") is not None:
+        d = date.fromisoformat(str(a["date"])[:10])
+        return f"forecast recall on {d.day} {d:%b}: {round(100 * a['forecast'])}%"
+    if a.get("calibrating") and a.get("total"):
+        c = a["calibrating"]
+        if c["n"] < c["need"]:
+            return f"forecast after {c['need']} checked reviews ({c['n']} so far)"
+        return "forecast still calibrating"
+    return None
+
+
+def _coming_up_line(a: Mapping) -> str:
+    """The home card's Coming up line for the nearest test (see home_card's `coming_up`)."""
+    bits = [esc(_label(a)), _when(a["days"])]
+    if a.get("total"):
+        bits.append(f"{a['solid']} of {a['total']} tested topics solid")
+    forecast = _forecast_text(a)
+    if forecast is not None:
+        bits.append(forecast)
+    more = f" (+{a['more']} more)" if a.get("more") else ""
+    return "**Coming up:** " + " · ".join(bits) + more
+
+
+def _due_text(due: list[str]) -> str:
+    """The due concepts, three at most; a backlog above one slice is never listed in full."""
+    if not due:
+        return "nothing today"
+    shown = ", ".join(esc(t) for t in due[:HOME_SHOWN])
+    if len(due) > DUE_SLICE:
+        return shown + f" · a slice of {DUE_SLICE} is plenty today"
+    return shown + _more_tail(len(due), HOME_SHOWN, "")
+
+
+def _life_lines(projects: list[str], loops: list[str], ideas: list[str]) -> list[str]:
+    """One line each for the projects, open loops and note ideas that are not empty."""
+    groups = (("Projects", projects), ("Open loops", loops), ("From your notes", ideas))
+    return [f"**{head}:** " + _few(items) for head, items in groups if items]
+
+
+def _lately(solid: list[str], back: list[str], resolved: int) -> list[str]:
+    """What changed this week: concepts now Solid, back to Solid, and mistakes resolved."""
+    lately = []
+    if solid:
+        lately.append(f"now solid: {_few(solid, ', ')}")
+    if back:
+        lately.append(f"back to solid: {_few(back, ', ')}")
+    if resolved:
+        lately.append(f"{_count(resolved, 'mistake')} resolved")
+    return lately
+
+
+def _edit_line(edits: list[Mapping]) -> str:
+    """The latest edit made in another chat, with the command that undoes it."""
+    e = edits[0]
+    more = f" (+{len(edits) - 1} more)" if len(edits) > 1 else ""
+    return (
+        f"{' and '.join(e['pages'])} edited in another chat on {esc(e['day'])} · "
+        f"undo: `keepfold undo {e['session']}`" + more  # ids checked by the caller
+    )
+
+
+def _waiting(
+    *,
+    unconfirmed: int,
+    revisit: list[str],
+    undated: list[str],
+    overdue: list[str],
+    next_stage: list[str],
+    late_loops: int,
+    unlearned: int,
+    edits: list[Mapping],
+) -> list[str]:
+    """What waits for the person, one short clause per kind that is not empty."""
+    wait = []
+    if unconfirmed:
+        wait.append(f"{_count(unconfirmed, 'about-me line')} to confirm")
+    if revisit:
+        wait.append(f"decisions to revisit: {_few(revisit, ', ', n=FOLLOW_UPS_SHOWN)}")
+    if undated:
+        n = len(undated)
+        wait.append(f"{_count(n, 'test')} {_need(n)} a date (or a result): {_ids(undated)}")
+    if overdue:
+        n = len(overdue)
+        owner = "its" if n == 1 else "their"
+        wait.append(
+            f"{'plan' if n == 1 else 'plans'} past {owner} deadline: {_ids(overdue)} (done?)"
+        )
+    if next_stage:
+        n = len(next_stage)
+        wait.append(f"{_count(n, 'application')} {_need(n)} a next stage: {_ids(next_stage)}")
+    if late_loops:
+        wait.append(f"{_count(late_loops, 'loop')} past due: done?")
+    if unlearned:
+        wait.append(f"{_count(unlearned, 'past chat')} to learn from")
+    if edits:
+        wait.append(_edit_line(edits))
+    return wait
+
+
+def _study_lines(domains: list[tuple], due: list[str], open_mistakes: int) -> list[str]:
+    """The concept map and the Due line, which only people who study see."""
+    parts = [
+        f"{t} {GLYPH['learning']} {a} {GLYPH['solid']} {b} {GLYPH['not_started']} {c}"
+        for t, a, b, c in domains
+    ]
+    return [
+        "**Your map:** " + (_few(parts) or "no concepts yet"),
+        f"**Due:** {_due_text(due)} · **Open mistakes:** {open_mistakes}",
+    ]
+
+
+def _ask_line(studies: bool) -> str:
+    """The closing question; the study menu only for people who study."""
+    study = " · study: learn a topic, review what's due, a 10-question sweep" if studies else ""
+    return (
+        "**What would you like to do?** recall something · save this chat · a project · "
+        "open the graph · today's plan" + study
+    )
 
 
 def home_card(
@@ -195,153 +336,66 @@ def home_card(
     late_loops: int = 0,
     next_stage: list[str] = (),
 ) -> str:
-    """The lean /keepfold card, at most 10 lines (UX-7). `domains` are (title, in_progress, solid,
+    """The lean /keepfold card, at most 10 lines. `domains` are (title, in_progress, solid,
     not_started); `due` the due concept titles, most urgent first; `coming_up` an assessment
-    dict with `days`, `solid`, `total`, `more` and an optional `forecast` (recall on its
-    `date`, 0..1) or `calibrating` ({n, need} history pairs); `solid`/`back` concept titles
-    that reached
+    dict with `days`, `solid`, `total`, `more` and an optional `forecast` (recall on its `date`,
+    0..1) or `calibrating` ({n, need} history pairs); `solid`/`back` concept titles that reached
     Solid / came back from Needs refresh this week; `revisit` decision ids; `edits` ambient
-    contract/profile edits {session, day, pages}, latest first;
-    `undated` ids of tests that need a date or a result (planner.unsettled); `overdue` ids of
-    plans past their deadline; `late_loops` open loops long past due; `next_stage` ids of
-    applications missing their next stage (planner.applications' `why`); without `studies`
-    (dashboard.studies) no concept map, Due line or study menu.
-    Optional lines show only when non-empty; every item is raw text, escaped here."""
-    parts = [
-        f"{t} {GLYPH['learning']} {a} {GLYPH['solid']} {b} {GLYPH['not_started']} {c}"
-        for t, a, b, c in domains
-    ]
-    life = [
-        f"**{head}:** " + _few(items)
-        for head, items in (
-            ("Projects", projects),
-            ("Open loops", loops),
-            ("From your notes", ideas),
-        )
-        if items
-    ]
+    contract/profile edits {session, day, pages}, latest first; `undated` ids of tests that
+    need a date or a result (planner.unsettled); `overdue` ids of plans past their deadline;
+    `late_loops` open loops long past due; `next_stage` ids of applications missing their next
+    stage (planner.applications' `why`); without `studies` (dashboard.studies) no concept map,
+    Due line or study menu. Optional lines show only when non-empty; every item is raw text,
+    escaped here."""
     lines = ["### Keepfold"]
     if coming_up:
-        a = coming_up
-        bits = [esc(_label(a)), _when(a["days"])]
-        if a.get("total"):
-            bits.append(f"{a['solid']} of {a['total']} tested topics solid")
-        if a.get("forecast") is not None:  # beside the Solid count, never instead of it
-            d = date.fromisoformat(str(a["date"])[:10])
-            bits.append(f"forecast recall on {d.day} {d:%b}: {round(100 * a['forecast'])}%")
-        elif a.get("calibrating") and a.get("total"):  # why no number yet
-            c = a["calibrating"]
-            bits.append(
-                f"forecast after {c['need']} checked reviews ({c['n']} so far)"
-                if c["n"] < c["need"]
-                else "forecast still calibrating"
-            )  # B5: no skill
-        more = f" (+{a['more']} more)" if a.get("more") else ""
-        lines.append("**Coming up:** " + " · ".join(bits) + more)
-    if due:  # never the raw backlog above a slice (COACH-3)
-        tail = (
-            f" +{len(due) - HOME_SHOWN}"
-            if HOME_SHOWN < len(due) <= DUE_SLICE
-            else f" · a slice of {DUE_SLICE} is plenty today"
-            if len(due) > DUE_SLICE
-            else ""
-        )
-        due_s = ", ".join(esc(t) for t in due[:HOME_SHOWN]) + tail
-    else:
-        due_s = "nothing today"
-    lately = [
-        *([f"now solid: {_few(solid, ', ')}"] if solid else []),
-        *([f"back to solid: {_few(back, ', ')}"] if back else []),
-        *([f"{resolved} mistake{'s' * (resolved != 1)} resolved"] if resolved else []),
-    ]
-    wait = [
-        *(
-            [f"{unconfirmed} about-me line{'s' * (unconfirmed != 1)} to confirm"]
-            if unconfirmed
-            else []
-        ),
-        *([f"decisions to revisit: {_few(revisit, ', ', n=FOLLOW_UPS_SHOWN)}"] if revisit else []),
-        *(
-            [
-                f"{len(undated)} test{'s' * (len(undated) != 1)} "
-                f"need{'s' * (len(undated) == 1)} a date (or a result): "
-                + ", ".join(f"[[{esc(i)}]]" for i in undated[:HOME_SHOWN])
-            ]
-            if undated
-            else []
-        ),
-        *(
-            [
-                f"plan{'s' * (len(overdue) != 1)} past {'their' if len(overdue) != 1 else 'its'}"
-                " deadline: "
-                + ", ".join(f"[[{esc(i)}]]" for i in overdue[:HOME_SHOWN])
-                + " (done?)"
-            ]
-            if overdue
-            else []
-        ),
-        *(
-            [
-                f"{len(next_stage)} application{'s' * (len(next_stage) != 1)} "
-                f"need{'s' * (len(next_stage) == 1)} a next stage: "
-                + ", ".join(f"[[{esc(i)}]]" for i in next_stage[:HOME_SHOWN])
-            ]
-            if next_stage
-            else []
-        ),
-        *([f"{late_loops} loop{'s' * (late_loops != 1)} past due: done?"] if late_loops else []),
-        *([f"{unlearned} past chat{'s' * (unlearned != 1)} to learn from"] if unlearned else []),
-    ]
-    if edits:
-        e = edits[0]
-        wait.append(
-            f"{' and '.join(e['pages'])} edited in another chat on {esc(e['day'])} · "
-            f"undo: `keepfold undo {e['session']}`"  # ids checked by the caller
-            + (f" (+{len(edits) - 1} more)" if len(edits) > 1 else "")
-        )
-    return "\n".join(
-        [
-            *lines,
-            *life,
-            *(["**Your map:** " + (_few(parts) or "no concepts yet")] if studies else []),
-            *([f"**Due:** {due_s} · **Open mistakes:** {open_mistakes}"] if studies else []),
-            *(["**Lately:** " + " · ".join(lately)] if lately else []),
-            *(["**Waiting for you:** " + " · ".join(wait)] if wait else []),
-            "**What would you like to do?** recall something · save this chat · a project · "
-            "open the graph · today's plan"
-            + (
-                " · study: learn a topic, review what's due, a 10-question sweep" if studies else ""
-            ),
-        ]
+        lines.append(_coming_up_line(coming_up))
+    lines += _life_lines(projects, loops, ideas)
+    if studies:
+        lines += _study_lines(domains, due, open_mistakes)
+    if lately := _lately(solid, back, resolved):
+        lines.append("**Lately:** " + " · ".join(lately))
+    waiting = _waiting(
+        unconfirmed=unconfirmed,
+        revisit=revisit,
+        undated=undated,
+        overdue=overdue,
+        next_stage=next_stage,
+        late_loops=late_loops,
+        unlearned=unlearned,
+        edits=edits,
     )
+    if waiting:
+        lines.append("**Waiting for you:** " + " · ".join(waiting))
+    lines.append(_ask_line(studies))
+    return "\n".join(lines)
 
 
-def start_card(
-    *,
-    mode: str,
-    today: list[dict],
-    assessments: list[dict],
-    open_mistakes: list[tuple[str, int]],
-    date: str,
-    deadlines: list[dict] = (),
-    overdue: list[dict] = (),
-    applications: list[dict] = (),
-    next_q: dict | None = None,
-) -> str:
-    """`next_q` (planner.next_question, students only) is the Next question line.
-    Plan steps carry no day or date (v8: a plan is an ordered list per subject); only
-    assessments and plan deadlines (planner.deadlines) under Coming up have dates. Tests with
-    no date, a past one or no result yet, and `overdue` plans (planner.overdue_plans) are
-    one Needs a date or a result line. `applications` (planner.applications) are the
-    Applications line, and those missing a next stage one Needs a next stage line."""
-    head = ["Keepfold", MODE_LABEL.get(mode, esc(mode))]
-    if mode == "sweep" and today:  # dogfood r4 #7: the plan's length, not a promised 10
-        head[1] += f" ({len(today)} cold question{'s' if len(today) > 1 else ''})"
-    head.append(esc(date))
-    lines = ["### " + " · ".join(head)]
-    if mode in MODE_HINT:  # no quiz plan: the brief (returned beside the card) and one hint
-        return "\n".join([*lines, MODE_HINT[mode]])
+def _listed(rows: list[str]) -> str:
+    """The first COMING_UP rows joined, and "+N more" for the rest."""
+    return "; ".join(rows[:COMING_UP]) + _more_tail(len(rows), COMING_UP)
+
+
+def _application_rows(applications: list[dict]) -> list[tuple[str, list[str]]]:
+    """The two application groups of a card or Today.md: the pipeline, the missing next stages."""
+    return [
+        ("Applications", _applications(applications)),
+        ("Needs a next stage", _next_stage(applications)),
+    ]
+
+
+def _start_title(mode: str, today: list[dict], day: str) -> str:
+    """The first line's words: the product, the mode, and the day."""
+    label = MODE_LABEL.get(mode, esc(mode))
+    if mode == "sweep" and today:  # the plan's length, not a promised 10
+        label += f" ({_count(len(today), 'cold question')})"
+    return " · ".join(["Keepfold", label, esc(day)])
+
+
+def _plan_lines(mode: str, today: list[dict], next_q: dict | None) -> list[str]:
+    """The card's plan part: today's plan, the Next question and what was taught but not checked."""
     shown = today if mode == "sweep" else today[:PLAN_LINES]  # a sweep is not in Today.md
+    lines = []
     if today:
         lines.append(f"**Today's plan** ({len(shown)} of {len(today)})")
         lines += [
@@ -359,20 +413,53 @@ def start_card(
     unchecked = _unchecked_titles(today)  # the plan's lane: privacy-filtered, 7-day rule
     if unchecked:
         lines.append("**Taught, not yet checked:** " + ", ".join(unchecked))
-    coming = _coming(assessments, deadlines, date)[:COMING_UP]
+    return lines
+
+
+def _agenda_lines(
+    assessments: list[dict],
+    deadlines: list[dict],
+    overdue: list[dict],
+    applications: list[dict],
+    day: str,
+) -> list[str]:
+    """The card's dated part: Coming up, Needs a date or a result, and the application lines."""
+    lines = []
+    coming = _coming(assessments, deadlines, day)[:COMING_UP]
     if coming:
         lines.append("**Coming up:** " + "; ".join(coming))
-    ask = _unsettled(assessments, date, overdue)
+    ask = _unsettled(assessments, day, overdue)
     if ask:
-        more = f" +{len(ask) - COMING_UP} more" if len(ask) > COMING_UP else ""
-        lines.append("**Needs a date or a result:** " + "; ".join(ask[:COMING_UP]) + more)
-    for name, rows in (
-        ("Applications", _applications(applications)),
-        ("Needs a next stage", _next_stage(applications)),
-    ):
+        lines.append("**Needs a date or a result:** " + _listed(ask))
+    for name, rows in _application_rows(applications):
         if rows:
-            more = f" +{len(rows) - COMING_UP} more" if len(rows) > COMING_UP else ""
-            lines.append(f"**{name}:** " + "; ".join(rows[:COMING_UP]) + more)
+            lines.append(f"**{name}:** " + _listed(rows))
+    return lines
+
+
+def start_card(
+    *,
+    mode: str,
+    today: list[dict],
+    assessments: list[dict],
+    open_mistakes: list[tuple[str, int]],
+    date: str,
+    deadlines: list[dict] = (),
+    overdue: list[dict] = (),
+    applications: list[dict] = (),
+    next_q: dict | None = None,
+) -> str:
+    """`next_q` (planner.next_question, students only) is the Next question line.
+    Plan steps carry no day or date (a plan is an ordered list per subject); only
+    assessments and plan deadlines (planner.deadlines) under Coming up have dates. Tests with
+    no date, a past one or no result yet, and `overdue` plans (planner.overdue_plans) are
+    one Needs a date or a result line. `applications` (planner.applications) are the
+    Applications line, and those missing a next stage one Needs a next stage line."""
+    lines = ["### " + _start_title(mode, today, date)]
+    if mode in MODE_HINT:  # no quiz plan: the brief (returned beside the card) and one hint
+        return "\n".join([*lines, MODE_HINT[mode]])
+    lines += _plan_lines(mode, today, next_q)
+    lines += _agenda_lines(assessments, deadlines, overdue, applications, date)
     if open_mistakes:
         lines.append(
             "**Open mistakes:** "
@@ -381,27 +468,53 @@ def start_card(
     return "\n".join(lines)
 
 
+def _patch_change(c: Mapping, ref: str) -> str:
+    op, target = c.get("op"), c.get("target")
+    if op == "set_field":
+        return f"set {ref} {esc(target or '')}"
+    if op == "set_topics":
+        return f"set topics on {ref}"
+    verb = "checked an item in" if op == "check_item" else "patched"
+    tail = " (append)" if op == "append_to_section" else ""
+    return f"{verb} {ref} § {esc(target or '')}{tail}"
+
+
+def _split_change(c: Mapping, ref: str) -> str:
+    return f"split {ref} into sub-topics ({esc(str(c.get('target')))} pages moved)"
+
+
+def _void_change(c: Mapping, ref: str) -> str:
+    kind = c.get("kind") or ""
+    return f"voided {esc(kind)} {esc(c.get('id'))} ({esc((c.get('reason') or '')[:200])})"
+
+
+def _journal_change(c: Mapping, ref: str) -> str:
+    return "journal line added"
+
+
+def _add_change(c: Mapping, ref: str) -> str:
+    verb = "adopted" if c.get("op") == "adopt" else "added"
+    return f"{verb} {esc(c.get('kind') or '')} {esc(c.get('id'))}"
+
+
+# the tool that made a change -> the words for it; compared with `==`, so an odd value just misses
+_CHANGE_BY_TOOL = (
+    ("patch", _patch_change),
+    ("split", _split_change),
+    ("void", _void_change),
+    ("journal", _journal_change),
+    ("add", _add_change),
+)
+
+
 def _change(c: Mapping) -> str:
-    kind, op, target = c.get("kind") or "", c.get("op"), c.get("target")
-    if kind == "person":  # V4: session notes are indexed, so never name a private person
+    kind = c.get("kind") or ""
+    if kind == "person":  # session notes are indexed, so never name a private person
         return "changed a people page"
     ref = esc(f"{Vault.KIND_DIRS.get(kind, kind)}/{c.get('id')}")
-    if c.get("tool") == "patch":
-        if op == "set_field":
-            return f"set {ref} {esc(target or '')}"
-        if op == "set_topics":
-            return f"set topics on {ref}"
-        verb = "checked an item in" if op == "check_item" else "patched"
-        tail = " (append)" if op == "append_to_section" else ""
-        return f"{verb} {ref} § {esc(target or '')}{tail}"
-    if c.get("tool") == "split":
-        return f"split {ref} into sub-topics ({esc(str(target))} pages moved)"
-    if c.get("tool") == "void":
-        return f"voided {esc(kind)} {esc(c.get('id'))} ({esc((c.get('reason') or '')[:200])})"
-    if c.get("tool") == "journal":
-        return "journal line added"
-    if c.get("tool") == "add":
-        return f"{'adopted' if op == 'adopt' else 'added'} {esc(kind)} {esc(c.get('id'))}"
+    for tool, describe in _CHANGE_BY_TOOL:
+        if c.get("tool") == tool:
+            return describe(c, ref)
     return f"{esc(c.get('tool'))} {ref}"
 
 
@@ -415,6 +528,33 @@ def changed_lines(changes: list[dict]) -> list[str]:
     if len(lines) > CHANGED_SHOWN:
         lines = lines[:CHANGED_SHOWN] + [f"+{len(lines) - CHANGED_SHOWN} more"]
     return lines
+
+
+def _moved_line(moved: list[dict]) -> str:
+    """The Moved line: concepts whose state changed, as before → after."""
+    if not moved:
+        return "**Moved:** nothing changed this time"
+    parts = [
+        f"{esc(m['title'])} {GLYPH.get(m.get('before'), NO_CONCEPT)} → "
+        f"{GLYPH.get(m.get('after'), NO_CONCEPT)} {LABEL.get(m.get('after'), '')}".rstrip()
+        for m in moved[:MOVED_SHOWN]
+    ]
+    if len(moved) > MOVED_SHOWN:
+        parts.append(f"+{len(moved) - MOVED_SHOWN} more")
+    return "**Moved:** " + "; ".join(parts)
+
+
+def _new_notes_lines(changes: list[dict]) -> list[str]:
+    """The line counting the notes created this session by type; empty when there are none."""
+    types: dict[str, int] = {}
+    for c in changes:
+        if c.get("tool") == "add" and c.get("kind") == "note" and c.get("op") == "create":
+            t = str(c.get("note_type") or "untyped")
+            types[t] = types.get(t, 0) + 1
+    if not types:
+        return []
+    by_type = ", ".join(f"{n} {esc(t)}" for t, n in sorted(types.items()))
+    return [f"**New notes this session:** {sum(types.values())} ({by_type})"]
 
 
 def end_card(
@@ -433,19 +573,9 @@ def end_card(
     `not_committed` holds session close's "<path>: <pattern>" entries (files held back)."""
     lines = [
         f"### Session closed · {duration_min} min · {counts.get('graded', 0)} answers · "
-        f"{counts.get('logged', 0)} logged"
+        f"{counts.get('logged', 0)} logged",
+        _moved_line(moved),
     ]
-    if moved:
-        parts = [
-            f"{esc(m['title'])} {GLYPH.get(m.get('before'), NO_CONCEPT)} → "
-            f"{GLYPH.get(m.get('after'), NO_CONCEPT)} {LABEL.get(m.get('after'), '')}".rstrip()
-            for m in moved[:MOVED_SHOWN]
-        ]
-        if len(moved) > MOVED_SHOWN:
-            parts.append(f"+{len(moved) - MOVED_SHOWN} more")
-        lines.append("**Moved:** " + "; ".join(parts))
-    else:
-        lines.append("**Moved:** nothing changed this time")
     if new_mistakes:
         lines.append("**New mistakes:** " + "; ".join(f"⚑ {esc(t)}" for t in new_mistakes))
     if unchecked:
@@ -456,17 +586,7 @@ def end_card(
         )
     if changes:
         lines += ["**Changed:**", *changed_lines(changes)]
-    types: dict[str, int] = {}
-    for c in changes:
-        if c.get("tool") == "add" and c.get("kind") == "note" and c.get("op") == "create":
-            t = str(c.get("note_type") or "untyped")
-            types[t] = types.get(t, 0) + 1
-    if types:
-        lines.append(
-            f"**New notes this session:** {sum(types.values())} ("
-            + ", ".join(f"{n} {esc(t)}" for t, n in sorted(types.items()))
-            + ")"
-        )
+    lines += _new_notes_lines(changes)
     # the pattern holds no ": " (secret_rules.SECRET_RES), so the path is what precedes it
     lines += [
         f"Not committed: {esc(w.rpartition(': ')[0] or w)} (looks like a key)"
@@ -477,6 +597,31 @@ def end_card(
     if plan_cleared:
         lines.append("Done for today ✓")
     return "\n".join(lines)
+
+
+def _section(heading: str, rows: list[str]) -> list[str]:
+    """A Today.md section: a blank line, `## heading`, one bullet per row."""
+    return ["", f"## {heading}", *[f"- {row}" for row in rows]]
+
+
+def _plan_item_lines(item: Mapping, cues: Mapping[str, str]) -> list[str]:
+    """One plan step of Today.md, and under it a re-derive prompt or the past question."""
+    state = item.get("state")
+    mark = f"{GLYPH[state]} {LABEL[state]}" if state in GLYPH else NO_CONCEPT
+    why = esc(item.get("why") or "")
+    # the planner's "more steps" pointer links its track page (a vault id, ID_RE-safe)
+    title = f"More steps are in [[{esc(item['more'])}]]" if item.get("more") else esc(item["title"])
+    lines = [f"- {mark} · {title}" + (f" · {why}" if why else "")]
+    if item.get("model"):  # a vault id, ID_RE-safe like `more`
+        lines.append(
+            f"  - Re-derive [[{esc(item['model'])}]]: approach and complexity in 2 minutes, no code"
+        )
+    if item["kind"] in CUE_KINDS and cues.get(item["id"]):
+        lines.append(
+            "  - Past question (answer in your own words first): "
+            + esc(cues[item["id"]], CUE_CHARS)
+        )
+    return lines
 
 
 def today_md(
@@ -497,46 +642,23 @@ def today_md(
     do `applications` (planner.applications) and those missing a next stage."""
     cues = cues or {}
     lines = [TODAY_HEADER, f"# Today · {esc(as_of)}", "", "## Plan"]
-    for i in today:
-        state = i.get("state")
-        mark = f"{GLYPH[state]} {LABEL[state]}" if state in GLYPH else NO_CONCEPT
-        why = esc(i.get("why") or "")
-        # the planner's "more steps" pointer links its track page (a vault id, ID_RE-safe)
-        title = f"More steps are in [[{esc(i['more'])}]]" if i.get("more") else esc(i["title"])
-        lines.append(f"- {mark} · {title}" + (f" · {why}" if why else ""))
-        if i.get("model"):  # a vault id, ID_RE-safe like `more`
-            lines.append(
-                f"  - Re-derive [[{esc(i['model'])}]]: approach and complexity in "
-                "2 minutes, no code"
-            )
-        if i["kind"] in CUE_KINDS and cues.get(i["id"]):
-            lines.append(
-                "  - Past question (answer in your own words first): "
-                + esc(cues[i["id"]], CUE_CHARS)
-            )
+    for item in today:
+        lines += _plan_item_lines(item, cues)
     if not today:
         lines.append("Nothing planned yet.")
     if next_q:
-        lines += [
-            "",
-            "## Next question",
-            f"- {esc(next_q['title'])}: " + esc(next_q["question"], CUE_CHARS),
-        ]
-    unchecked = _unchecked_titles(today)
-    if unchecked:
-        lines += ["", "## Taught but not checked"] + [f"- {t}" for t in unchecked]
-    coming = _coming(assessments, deadlines, as_of)
-    if coming:
-        lines += ["", "## Coming up"] + [f"- {c}" for c in coming]
-    ask = _unsettled(assessments, as_of, overdue)
-    if ask:
-        lines += ["", "## Needs a date or a result"] + [f"- {c}" for c in ask]
-    for name, rows in (
-        ("Applications", _applications(applications)),
-        ("Needs a next stage", _next_stage(applications)),
-    ):
+        lines += _section(
+            "Next question", [f"{esc(next_q['title'])}: " + esc(next_q["question"], CUE_CHARS)]
+        )
+    sections = [
+        ("Taught but not checked", _unchecked_titles(today)),
+        ("Coming up", _coming(assessments, deadlines, as_of)),
+        ("Needs a date or a result", _unsettled(assessments, as_of, overdue)),
+        *_application_rows(applications),
+    ]
+    for heading, rows in sections:
         if rows:
-            lines += ["", f"## {name}"] + [f"- {c}" for c in rows]
+            lines += _section(heading, rows)
     lines += ["", "Refresh with /keepfold or `keepfold brief`", ""]
     return "\n".join(lines)
 
@@ -555,51 +677,65 @@ NOTE_SECTIONS = (("permanent", "Permanent notes"), ("structure", "Structure note
 INDEX_JOURNAL = 30  # latest journal pages listed, newest first
 
 
+def _of_kind(notes: list, kind: str, *, reverse: bool = False) -> list:
+    """The notes of one kind, by id."""
+    return sorted((n for n in notes if n.kind == kind), key=lambda n: n.id, reverse=reverse)
+
+
+def _index_line(note, glyph: str = "") -> str:
+    label = esc(note.fields.get("summary") or "") or esc(note.fields.get("title") or note.id)
+    return f"- {glyph}[[{note.id}]] — {label}"
+
+
+def _entry_title(entries: Mapping, entry_id: str) -> str:
+    return esc(entries[entry_id].title) if entry_id in entries else esc(entry_id)
+
+
+def _concept_tree(notes: list, entries: Mapping) -> dict[str, dict[str, list]]:
+    """The concept notes grouped domain > area (the area is the parent, unless it is the domain)."""
+    tree: dict[str, dict[str, list]] = {}
+    for n in _of_kind(notes, "concept"):
+        e = entries.get(n.id)
+        dom = e.domain if e else ""
+        area = e.parent if e and e.parent and e.parent != dom else ""
+        tree.setdefault(dom, {}).setdefault(area, []).append(n)
+    return tree
+
+
+def _concept_lines(notes: list, entries: Mapping, states: Mapping[str, str]) -> list[str]:
+    """The Concepts part of index.md: domains, their areas, a state glyph before each concept."""
+    tree = _concept_tree(notes, entries)
+    if not tree:
+        return []
+    out = ["", "## Concepts"]
+    for dom, areas in sorted(tree.items()):
+        out += ["", f"### {_entry_title(entries, dom) if dom else 'No domain'}"]
+        for area, concepts in sorted(areas.items()):
+            if area:
+                out += ["", f"#### {_entry_title(entries, area)}"]
+            out += [_index_line(n, GLYPH.get(states.get(n.id), NO_CONCEPT) + " ") for n in concepts]
+    return out
+
+
+def _note_sections(notes: list) -> list[tuple[str, list]]:
+    """The index.md sections after the concepts, in order: (heading, notes)."""
+    wiki = _of_kind(notes, "note")
+    typed = {t for t, _ in NOTE_SECTIONS}
+    sections = [(h, [n for n in wiki if n.fields.get("note_type") == t]) for t, h in NOTE_SECTIONS]
+    sections.append(("Other notes", [n for n in wiki if n.fields.get("note_type") not in typed]))
+    sections += [(h, _of_kind(notes, k)) for k, h in INDEX_KINDS]
+    sections.append(("About me", _of_kind(notes, "me")))
+    sections.append(("Journal", _of_kind(notes, "journal", reverse=True)[:INDEX_JOURNAL]))
+    return sections
+
+
 def index_md(notes: list, entries: Mapping, states: Mapping[str, str]) -> str:
     """index.md: non-private notes by kind, concepts domain > area.
 
     `entries` is Catalog.entries (for titles and grouping), `states` maps concept id to state.
     """
-
-    def line(n, glyph: str = "") -> str:
-        label = esc(n.fields.get("summary") or "") or esc(n.fields.get("title") or n.id)
-        return f"- {glyph}[[{n.id}]] — {label}"
-
-    def title(id: str) -> str:
-        return esc(entries[id].title) if id in entries else esc(id)
-
-    out = [INDEX_HEADER, "# Index"]
-    tree: dict[str, dict[str, list]] = {}
-    for n in sorted((n for n in notes if n.kind == "concept"), key=lambda n: n.id):
-        e = entries.get(n.id)
-        dom = e.domain if e else ""
-        area = e.parent if e and e.parent and e.parent != dom else ""
-        tree.setdefault(dom, {}).setdefault(area, []).append(n)
-    if tree:
-        out += ["", "## Concepts"]
-    for dom, areas in sorted(tree.items()):
-        out += ["", f"### {title(dom) if dom else 'No domain'}"]
-        for area, cs in sorted(areas.items()):
-            if area:
-                out += ["", f"#### {title(area)}"]
-            out += [line(n, GLYPH.get(states.get(n.id), NO_CONCEPT) + " ") for n in cs]
-    wiki = sorted((n for n in notes if n.kind == "note"), key=lambda n: n.id)
-    typed = {t for t, _ in NOTE_SECTIONS}
-    sections = [(h, [n for n in wiki if n.fields.get("note_type") == t]) for t, h in NOTE_SECTIONS]
-    sections.append(("Other notes", [n for n in wiki if n.fields.get("note_type") not in typed]))
-    sections += [
-        (h, sorted((n for n in notes if n.kind == k), key=lambda n: n.id)) for k, h in INDEX_KINDS
-    ]
-    sections.append(("About me", sorted((n for n in notes if n.kind == "me"), key=lambda n: n.id)))
-    sections.append(
-        (
-            "Journal",
-            sorted((n for n in notes if n.kind == "journal"), key=lambda n: n.id, reverse=True)[
-                :INDEX_JOURNAL
-            ],
-        )
-    )
-    for heading, items in sections:
+    out = [INDEX_HEADER, "# Index", *_concept_lines(notes, entries, states)]
+    for heading, items in _note_sections(notes):
         if items:
-            out += ["", f"## {heading}", *[line(n) for n in items]]
+            out += ["", f"## {heading}", *[_index_line(n) for n in items]]
     return "\n".join(out) + "\n"
