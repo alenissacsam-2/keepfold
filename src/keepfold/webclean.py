@@ -60,6 +60,17 @@ _P_CLOSERS = frozenset(
     "h1 h2 h3 h4 h5 h6 hr form fieldset figure details".split()
 )
 _DESCEND = frozenset(("div", "section", "article", "main", "body", "html", "center", "#doc"))
+_HEAD_TAGS = frozenset(("meta", "link", "img"))  # read for what they say, never part of the text
+# An opening tag ends open tags a lazy page left unclosed: tag -> (open tag to close, how many
+# ancestors to look through, tags it may not cross).
+_IMPLIED_ENDS = {
+    "li": (("li", 6, ("ul", "ol")),),
+    "dt": (("dt", 4, ("dl",)), ("dd", 4, ("dl",))),
+    "dd": (("dt", 4, ("dl",)), ("dd", 4, ("dl",))),
+    "tr": (("td", 3, ("table",)), ("th", 3, ("table",)), ("tr", 4, ("table",))),
+    "td": (("td", 2, ("tr", "table")), ("th", 2, ("tr", "table"))),
+    "th": (("td", 2, ("tr", "table")), ("th", 2, ("tr", "table"))),
+}
 
 # CSS that hides text from a reader. Comments are removed first; "max-height:0" is not matched.
 _HID = re.compile(
@@ -205,6 +216,20 @@ class _N:
             self.inart = parent.inart or parent.tag == "article"
 
 
+def _hide_by_attributes(n: _N, a: dict) -> None:
+    """Hide node `n` when its attributes or inline style hide it from a reader; otherwise note
+    the inline colour and background it sets (see `_camouflaged`)."""
+    s = a.get("style")
+    if (
+        "hidden" in a
+        or (a.get("aria-hidden") or "").strip().lower() == "true"
+        or (s and _HID.search(_CSSC.sub("", s)))
+    ):
+        n.skip = True
+    elif s and ("color" in (low := s.lower()) or "background" in low):
+        n.skip, n.bg = _camouflaged(s, n.bg)
+
+
 class _Parser(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -237,55 +262,45 @@ class _Parser(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs) if attrs else {}
-        if tag == "meta":
-            k = (a.get("property") or a.get("name") or a.get("itemprop") or "").strip().lower()
-            if k and a.get("content") and k not in self.meta:
-                self.meta[k] = a["content"]
-            return
-        if tag == "link":
-            if not self.canon and "canonical" in (a.get("rel") or "").lower().split():
-                self.canon = a.get("href") or ""
-            return
-        if tag == "img":
+        if tag in _HEAD_TAGS:
+            self._read_head_tag(tag, a)
             return
         if tag == "html":
             self.lang = self.lang or (a.get("lang") or "")
-        elif tag == "li":
-            self._up_to("li", 6, ("ul", "ol"))
-        elif tag in ("dt", "dd"):
-            self._up_to("dt", 4, ("dl",))
-            self._up_to("dd", 4, ("dl",))
-        elif tag == "tr":
-            self._up_to("td", 3, ("table",))
-            self._up_to("th", 3, ("table",))
-            self._up_to("tr", 4, ("table",))
-        elif tag in ("td", "th"):
-            self._up_to("td", 2, ("tr", "table"))
-            self._up_to("th", 2, ("tr", "table"))
+        for name, limit, stops in _IMPLIED_ENDS.get(tag, ()):
+            self._up_to(name, limit, stops)
         if tag in _P_CLOSERS and self.cur.tag == "p":
             self._pop()
         n = _N(tag, a or None, self.cur)
         if a and not n.skip:
-            s = a.get("style")
-            if (
-                "hidden" in a
-                or (a.get("aria-hidden") or "").strip().lower() == "true"
-                or (s and _HID.search(_CSSC.sub("", s)))
-            ):
-                n.skip = True
-            elif s and ("color" in (low := s.lower()) or "background" in low):
-                n.skip, n.bg = _camouflaged(s, n.bg)
+            _hide_by_attributes(n, a)
         self.cur.kids.append(n)
         self.nodes.append(n)
+        if tag in ("title", "time", "script"):
+            self._note_page_data(tag, n, a)
+        if tag not in _VOID:
+            self.cur = n
+            self.open[tag] = self.open.get(tag, 0) + 1
+
+    def _read_head_tag(self, tag, a):
+        """Keep what a `meta` or `link` tag says (first one wins); `img` says nothing we keep."""
+        if tag == "meta":
+            k = (a.get("property") or a.get("name") or a.get("itemprop") or "").strip().lower()
+            if k and a.get("content") and k not in self.meta:
+                self.meta[k] = a["content"]
+        elif (
+            tag == "link" and not self.canon and "canonical" in (a.get("rel") or "").lower().split()
+        ):
+            self.canon = a.get("href") or ""
+
+    def _note_page_data(self, tag, n, a):
+        """Remember the title node, the first `time` stamp and up to 5 JSON-LD scripts."""
         if tag == "title" and self.title_node is None:
             self.title_node = n
         elif tag == "time" and not self.time:
             self.time = a.get("datetime") or ""
         elif tag == "script" and len(self.ld) < 5 and "ld+json" in (a.get("type") or "").lower():
             self.ld.append(n)
-        if tag not in _VOID:
-            self.cur = n
-            self.open[tag] = self.open.get(tag, 0) + 1
 
     def handle_startendtag(self, tag, attrs):
         self.handle_starttag(tag, attrs)
@@ -371,6 +386,46 @@ class _Writer:
             lines = [_lead(x) if x[0] in _LEADCH else x for x in lines]
         self.emit(lines)
 
+    def emit_block(self, lines: list[str]):
+        """`emit` for a code block, rule or table: a blank line before it unless inside a list."""
+        if not self.nli:
+            self.want_blank = True
+        self.emit(lines)
+
+    def enter(self, x: _N, tag: str):
+        """Open the list, quote or list item `x`, unless it sits deeper than _MAX_CTX levels."""
+        if len(self.ctx) >= _MAX_CTX:
+            return
+        if tag == "li":
+            self._open_item(x)
+        else:
+            self._open_container(x, tag)
+
+    def _open_container(self, x: _N, tag: str):
+        if not self.nli:  # blank line now, in the outer prefix, before the new one exists
+            if self.out and not self.fresh:
+                self.out.append(self.prefix(False).rstrip())
+            self.fresh = True
+        self.ctx.append(["q"] if tag == "blockquote" else ["list", tag == "ol", 0])
+        x.pushed = True
+
+    def _open_item(self, x: _N):
+        top = self.ctx[-1] if self.ctx and self.ctx[-1][0] == "list" else None
+        numbered = bool(top and top[1])
+        if numbered:
+            top[2] += 1
+        self.ctx.append(["li", f"{top[2]}. " if numbered else "- ", False])
+        self.nli += 1
+        x.pushed = True
+
+    def leave(self):
+        """Close the list, quote or list item opened last."""
+        c = self.ctx.pop()
+        if c[0] == "li":
+            self.nli -= 1
+        elif not self.nli:
+            self.want_blank = True
+
 
 _TICK = object()
 
@@ -448,6 +503,70 @@ def _table(n: _N):
     return rows, cap, width
 
 
+def _code_block(w: _Writer, x: _N) -> bool:
+    """A `pre` as a fenced block, long enough a fence not to end inside the code."""
+    w.flush()
+    lang = _code_lang(x)
+    body = _clean(_raw(x)).strip("\n")
+    if body.strip():
+        fence = "`" * max(3, max((len(m) for m in re.findall("`+", body)), default=0) + 1)
+        w.emit_block([fence + lang, *body.split("\n"), fence])
+    return True
+
+
+def _rule(w: _Writer, x: _N) -> bool:
+    w.flush()
+    w.emit_block(["---"])
+    return True
+
+
+def _data_table(w: _Writer, x: _N) -> bool:
+    """A real data table as a Markdown table. False for a layout table: its cells are read
+    as ordinary blocks."""
+    w.flush()
+    tb = _table(x)
+    if not tb:
+        return False
+    rows, cap, width = tb
+    if cap is not None and (c := _inline(cap)):
+        w.emit([c])
+    grid = [[_inline(c).replace("|", "\\|") for c in r] + [""] * (width - len(r)) for r in rows]
+    lines = ["| " + " | ".join(g) + " |" for g in grid]
+    lines.insert(1, "|" + " --- |" * width)
+    w.emit_block(lines)
+    return True
+
+
+_SPECIAL_BLOCKS = {"pre": _code_block, "hr": _rule, "table": _data_table}
+_CONTEXT_TAGS = frozenset(("ul", "ol", "blockquote", "li"))  # these open an indent level
+
+
+def _enter(w: _Writer, x: _N, st: list) -> None:
+    """Start element `x`: write what it is itself, and push what is left of it on `st`."""
+    t = x.tag
+    if x.skip or t in _CHROME or (t == "header" and not x.hh):
+        return
+    if t == "br":
+        w.buf.append("\n")
+        return
+    special = _SPECIAL_BLOCKS.get(t)
+    if special and special(w, x):
+        return
+    if t in _BLOCK:
+        w.flush()
+        if t in _CONTEXT_TAGS:
+            w.enter(x, t)
+        st.append((x,))
+    st.extend(reversed(x.kids))
+
+
+def _leave(w: _Writer, x: _N) -> None:
+    """End element `x`: a heading becomes its line, a list or quote closes its indent."""
+    w.flush(_HEADS.get(x.tag, 0))
+    if x.pushed:
+        w.leave()
+
+
 def _render(roots: list[_N]) -> str:
     w = _Writer()
     st: list = list(reversed(roots))  # nodes enter, strings are text, a 1-tuple is a node leaving
@@ -456,81 +575,10 @@ def _render(roots: list[_N]) -> str:
         k = type(x)
         if k is str:
             w.buf.append(x.translate(_ESC))
-            continue
-        if k is tuple:
-            x = x[0]
-            t = x.tag
-            if t in _HEADS:
-                w.flush(_HEADS[t])
-            else:
-                w.flush()
-                if x.pushed:
-                    c = w.ctx.pop()
-                    if c[0] == "li":
-                        w.nli -= 1
-                    if c[0] != "li" and not w.nli:
-                        w.want_blank = True
-            continue
-        t = x.tag
-        if x.skip or t in _CHROME or (t == "header" and not x.hh):
-            continue
-        if t == "br":
-            w.buf.append("\n")
-            continue
-        if t == "pre":
-            w.flush()
-            lang = _code_lang(x)
-            body = _clean(_raw(x)).strip("\n")
-            if body.strip():
-                fence = "`" * max(3, max((len(m) for m in re.findall("`+", body)), default=0) + 1)
-                if not w.nli:
-                    w.want_blank = True
-                w.emit([fence + lang, *body.split("\n"), fence])
-            continue
-        if t == "hr":
-            w.flush()
-            if not w.nli:
-                w.want_blank = True
-            w.emit(["---"])
-            continue
-        if t == "table":
-            w.flush()
-            tb = _table(x)
-            if tb:
-                rows, cap, width = tb
-                if cap is not None and (c := _inline(cap)):
-                    w.emit([c])
-                grid = [
-                    [_inline(c).replace("|", "\\|") for c in r] + [""] * (width - len(r))
-                    for r in rows
-                ]
-                lines = ["| " + " | ".join(g) + " |" for g in grid]
-                lines.insert(1, "|" + " --- |" * width)
-                if not w.nli:
-                    w.want_blank = True
-                w.emit(lines)
-                continue
-        if t in _BLOCK or t in _HEADS:
-            w.flush()
-            if t in ("ul", "ol", "blockquote") and len(w.ctx) < _MAX_CTX:
-                if not w.nli:  # blank line now, in the outer prefix, before the new one exists
-                    if w.out and not w.fresh:
-                        w.out.append(w.prefix(False).rstrip())
-                    w.fresh = True
-                if t == "blockquote":
-                    w.ctx.append(["q"])
-                else:
-                    w.ctx.append(["list", t == "ol", 0])
-                x.pushed = True
-            elif t == "li" and len(w.ctx) < _MAX_CTX:
-                top = w.ctx[-1] if w.ctx and w.ctx[-1][0] == "list" else None
-                if top and top[1]:
-                    top[2] += 1
-                w.ctx.append(["li", f"{top[2]}. " if top and top[1] else "- ", False])
-                w.nli += 1
-                x.pushed = True
-            st.append((x,))
-        st.extend(reversed(x.kids))
+        elif k is tuple:
+            _leave(w, x[0])
+        else:
+            _enter(w, x, st)
     w.flush()  # trailing inline text with no block around it
     return _neutral("\n".join(w.out)).strip("\n") + "\n" if w.out else ""
 
@@ -595,6 +643,47 @@ def _pick_roots(p: _Parser) -> list[_N]:
         cur = nxt
 
 
+def _own_text(n: _N) -> str:
+    """The text directly inside element `n`, without its child elements."""
+    return "".join(k for k in n.kids if type(k) is str)
+
+
+def _title(p: _Parser) -> str:
+    title = _own_text(p.title_node) if p.title_node is not None else ""
+    return _line(title or p.meta.get("og:title", ""), 200)
+
+
+def _json_ld_date(scripts: list[_N]) -> str:
+    """The first valid `datePublished` in the JSON-LD scripts, else ''."""
+    for n in scripts:
+        raw = _own_text(n)
+        if len(raw) > _LD_CAP:
+            continue
+        try:
+            found = _find_date(json.loads(raw)).strip()
+        except ValueError:
+            continue
+        if _DATE.fullmatch(found):
+            return found
+    return ""
+
+
+def _published(p: _Parser) -> str:
+    """The publish date: a meta tag, else JSON-LD, else the first `time` tag, else nothing."""
+    for c in (p.meta.get("article:published_time"), p.meta.get("datepublished")):
+        if c and _DATE.fullmatch(c.strip()):
+            return c.strip()
+    if found := _json_ld_date(p.ld):
+        return found
+    return p.time.strip() if _DATE.fullmatch(p.time.strip()) else ""
+
+
+def _is_cookie_wall(md: str, words: int) -> bool:
+    """A short page that mostly talks about cookies and consent."""
+    low = md.lower()
+    return words < _COOKIE_MAX_WORDS and sum(k in low for k in _COOKIE) >= 3
+
+
 def clean(html: str, url: str) -> Clean:
     """One page to Markdown and metadata. Raises PageTooLarge over 5 MB of text."""
     if len(html) > MAX_CHARS:
@@ -605,41 +694,14 @@ def clean(html: str, url: str) -> Clean:
     p.finish()
     md = _render(_pick_roots(p))
     words = _count_words(md)
-    low = md.lower()
-    cookie = words < _COOKIE_MAX_WORDS and sum(k in low for k in _COOKIE) >= 3
-    meta = p.meta
-    title = ""
-    if p.title_node is not None:
-        title = "".join(k for k in p.title_node.kids if type(k) is str)
-    title = _line(title or meta.get("og:title", ""), 200)
-    published = ""
-    cands = [meta.get("article:published_time"), meta.get("datepublished")]
-    for c in cands:
-        if c and _DATE.fullmatch(c.strip()):
-            published = c.strip()
-            break
-    if not published:
-        for n in p.ld:
-            raw = "".join(k for k in n.kids if type(k) is str)
-            if len(raw) > _LD_CAP:
-                continue
-            try:
-                c = _find_date(json.loads(raw))
-            except ValueError:
-                continue
-            if _DATE.fullmatch(c.strip()):
-                published = c.strip()
-                break
-    if not published and _DATE.fullmatch(p.time.strip()):
-        published = p.time.strip()
     lang = p.lang.strip()
     return Clean(
         markdown=md,
-        title=title,
-        description=_line(meta.get("description") or meta.get("og:description", ""), 500),
+        title=_title(p),
+        description=_line(p.meta.get("description") or p.meta.get("og:description", ""), 500),
         canonical=_canonical(p.canon, url) if p.canon else "",
-        published=published,
+        published=_published(p),
         lang=lang if _LANG.match(lang) else "",
         words=words,
-        unreadable=words < _MIN_WORDS or cookie,
+        unreadable=words < _MIN_WORDS or _is_cookie_wall(md, words),
     )
