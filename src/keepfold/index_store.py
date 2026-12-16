@@ -64,6 +64,12 @@ SCAN_FLOOR_S = 0.05  # and never scans more often than this (tests set the serve
 CHECK_DELAY_S = 60  # quick_check starts this long after the file opened (F4: never in a first call)
 CHECK_EVERY_S = 86_400  # and at most once a day per store (the `checked` stamp)
 WAL_CAP = 64 << 20  # the scan thread's idle step truncates a WAL bigger than this
+# Older `index_cols.FOLDS` stamps whose `derive` made the very same rows as the code now: a change
+# to the source text (a formatter, a comment, `re.I` to `re.IGNORECASE`) moves the hash, not the
+# rows, and a store stamped by one of these is current, not re-derived (a 200k-page vault takes
+# minutes, and a find waits for each batch). Add the old hash here (not in index_cols, whose text
+# is hashed) in the commit that makes such an edit; a change that alters a row never goes here.
+FOLDS_SAME = frozenset({"b7778e345880df32"})  # main before the style pass
 LAZY_ABOVE = 200_000  # pages above which `rows()` holds no body (config index.lazy_bodies_above)
 BODY_MEMO_MAX = 32  # pages whose body the last find's winners left in `IndexStore.body`'s memo
 BODY_MEMO_BYTES = 2 << 20  # and the text they may hold together
@@ -759,7 +765,8 @@ class IndexStore:
         if self._meta("sqlite") != sqlite3.sqlite_version:
             self.rebuild("fts")
         have, want = self._meta("folds"), self._folds_key()
-        if have and have.partition(":")[0] == want:  # current (an old stamp's ledger part: extra)
+        # current: this code's stamp (an old one's ledger part: extra) or one that derived alike
+        if have and have.partition(":")[0] in {want, *FOLDS_SAME}:
             if (
                 have != want
                 or self._meta("folds_next") is not None
