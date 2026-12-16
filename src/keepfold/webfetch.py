@@ -97,18 +97,13 @@ def _agent() -> str:
 _HOST = re.compile(r"[a-z0-9_]([a-z0-9_.-]*[a-z0-9_])?")
 _META = re.compile(rb"<meta[^>]+?charset\s*=\s*[\"']?\s*([-\w.:]+)", re.IGNORECASE)
 _REFUSE = {"link_local", "loopback", "not_public", "multicast"}
+_TOO_LONG = "The page took too long, so Keepfold stopped."
 
 
 def check_url(url) -> str:
     """The URL cleaned for sending (no fragment, a host in ASCII), or WebFetchError. Only http
     and https, no user info, port 80 or 443, a host that is a name or an address literal."""
-    if not isinstance(url, str):
-        raise WebFetchError("That is not a web address.")
-    url = url.strip()
-    if not url or len(url) > MAX_URL or any(c <= " " or c in "\\\x7f" for c in url):
-        raise WebFetchError(
-            "That web address is empty, too long or has characters Keepfold will not send."
-        )
+    url = _sendable(url)
     try:
         parts = urlsplit(url)
         port = parts.port
@@ -125,26 +120,41 @@ def check_url(url) -> str:
         raise WebFetchError("Keepfold fetches only from port 80 or 443.")
     if not host:
         raise WebFetchError("That web address has no site name.")
-    try:
-        ipaddress.ip_address(host)
-        literal = True
-    except ValueError:
-        literal = False
-    if literal:
-        netloc = f"[{host}]" if ":" in host else host
-    else:
-        try:
-            host = host.encode("idna").decode("ascii")
-        except UnicodeError:
-            raise WebFetchError("That site name is not valid.") from None
-        if not _HOST.fullmatch(host):
-            raise WebFetchError("That site name is not valid.")
-        netloc = host
-    if port is not None:
-        netloc += f":{port}"
+    netloc = _ascii_host(host) + (f":{port}" if port is not None else "")
     path = quote(parts.path, safe=PATH_SAFE) or "/"
     query = quote(parts.query, safe=PATH_SAFE + "?")
     return urlunsplit((parts.scheme, netloc, path, query, ""))
+
+
+def _sendable(url) -> str:
+    """`url` stripped, or WebFetchError when it is not text, is empty, is too long or holds a
+    space, control character or backslash."""
+    if not isinstance(url, str):
+        raise WebFetchError("That is not a web address.")
+    url = url.strip()
+    if not url or len(url) > MAX_URL or any(c <= " " or c in "\\\x7f" for c in url):
+        raise WebFetchError(
+            "That web address is empty, too long or has characters Keepfold will not send."
+        )
+    return url
+
+
+def _ascii_host(host: str) -> str:
+    """The host as written into the address: an IP literal (a v6 one in brackets) or a name in
+    ASCII (IDNA); WebFetchError for a name that is not valid."""
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        pass
+    else:
+        return f"[{host}]" if ":" in host else host
+    try:
+        host = host.encode("idna").decode("ascii")
+    except UnicodeError:
+        raise WebFetchError("That site name is not valid.") from None
+    if not _HOST.fullmatch(host):
+        raise WebFetchError("That site name is not valid.")
+    return host
 
 
 # ---- one request per hop ---------------------------------------------------------------------
@@ -164,7 +174,7 @@ def _wait(host: str, deadline: float, gap: float = PER_HOST_SECONDS) -> None:
         _last[host] = at
     if at > now:
         if at >= deadline:
-            raise WebFetchError("The page took too long, so Keepfold stopped.")
+            raise WebFetchError(_TOO_LONG)
         _sleep(at - now)
 
 
@@ -180,24 +190,28 @@ def _cut(socks: list, expired: threading.Event) -> None:
 
 
 def _explain(e: BaseException, expired: bool) -> WebFetchError:
+    """The plain sentence for a failed request."""
     if expired:
-        return WebFetchError("The page took too long, so Keepfold stopped.")
-    r = e.reason if isinstance(e, urllib.error.URLError) else e
-    if isinstance(r, egress.EgressDenied):
-        if r.reason in _REFUSE:
-            return WebFetchError(
-                "That site is on a private or internal address, so Keepfold will not fetch it."
-            )
-        if r.reason == "unresolved":
-            return WebFetchError("Keepfold could not find that site.")
-        return WebFetchError("Keepfold will not fetch that address.")
-    if isinstance(r, TimeoutError):
+        return WebFetchError(_TOO_LONG)
+    cause = e.reason if isinstance(e, urllib.error.URLError) else e
+    if isinstance(cause, egress.EgressDenied):
+        return WebFetchError(_refusal(cause.reason))
+    if isinstance(cause, TimeoutError):
         return WebFetchError("The site took too long to answer.")
-    if isinstance(r, ssl.SSLError):
+    if isinstance(cause, ssl.SSLError):
         return WebFetchError("The site's certificate could not be checked, so Keepfold stopped.")
     if isinstance(e, http.client.HTTPException | zlib.error):
         return WebFetchError("The site sent a reply Keepfold could not read.")
     return WebFetchError("Keepfold could not reach the site.")
+
+
+def _refusal(reason: str) -> str:
+    """What egress's refusal `reason` means for the person."""
+    if reason in _REFUSE:
+        return "That site is on a private or internal address, so Keepfold will not fetch it."
+    if reason == "unresolved":
+        return "Keepfold could not find that site."
+    return "Keepfold will not fetch that address."
 
 
 def _charset(raw: bytes, header: str | None, html: bool) -> str:
@@ -216,42 +230,63 @@ def _charset(raw: bytes, header: str | None, html: bool) -> str:
 def _body(resp, deadline: float, limit: int = 0, cap: int = MAX_BYTES) -> bytes:
     """The body, at most `cap` on the wire and `cap` after gzip or deflate. With `limit`
     (robots.txt) the first `limit` bytes are returned and the rest is not read."""
-    mb = f"{cap // 2**20} MB"
-    enc = (resp.headers.get("Content-Encoding") or "identity").strip().lower()
-    if enc not in ENCODINGS:
-        raise WebFetchError("The site sent the page in a form Keepfold cannot read.")
-    size = resp.headers.get("Content-Length", "")
-    if size.isdigit() and int(size) > cap:
-        raise WebFetchError(f"That page is larger than {mb}, so Keepfold did not fetch it.")
+    enc = _encoding(resp, cap)
     inflate = None
     out = bytearray()
     wire = 0
     while chunk := resp.read(_CHUNK):
         wire += len(chunk)
         if wire > cap:
-            raise WebFetchError(f"That page is larger than {mb}, so Keepfold stopped.")
+            raise WebFetchError(f"That page is larger than {_megabytes(cap)}, so Keepfold stopped.")
         if _clock() > deadline:
-            raise WebFetchError("The page took too long, so Keepfold stopped.")
+            raise WebFetchError(_TOO_LONG)
         if enc == "identity":
             out += chunk
-            if limit and len(out) >= limit:
-                return bytes(out[:limit])
-            continue
-        if inflate is None:  # gzip has its own header; deflate is a zlib stream, or a bare one
-            head = chunk[0] * 256 + chunk[1] if len(chunk) > 1 else 0  # CMF and FLG
-            wrapped = head & 0x0F00 == 0x0800 and head % 31 == 0  # a zlib header, else bare deflate
-            inflate = zlib.decompressobj(31 if enc != "deflate" else 15 if wrapped else -15)
-        data = chunk
-        while data:  # `max_length` keeps a bomb from filling memory in one step
-            out += inflate.decompress(data, cap + 1 - len(out))
-            if len(out) > cap:
-                raise WebFetchError(
-                    f"That page is larger than {mb} once unpacked, so Keepfold stopped."
-                )
-            data = inflate.unconsumed_tail
+        else:
+            if inflate is None:
+                inflate = _inflater(enc, chunk)
+            _unpack(inflate, chunk, out, cap)
         if limit and len(out) >= limit:
             return bytes(out[:limit])
     return bytes(out)
+
+
+def _megabytes(cap: int) -> str:
+    return f"{cap // 2**20} MB"
+
+
+def _encoding(resp, cap: int) -> str:
+    """The Content-Encoding to undo, or WebFetchError for one Keepfold cannot read or a
+    Content-Length already over `cap`."""
+    enc = (resp.headers.get("Content-Encoding") or "identity").strip().lower()
+    if enc not in ENCODINGS:
+        raise WebFetchError("The site sent the page in a form Keepfold cannot read.")
+    size = resp.headers.get("Content-Length", "")
+    if size.isdigit() and int(size) > cap:
+        raise WebFetchError(
+            f"That page is larger than {_megabytes(cap)}, so Keepfold did not fetch it."
+        )
+    return enc
+
+
+def _inflater(enc: str, first_chunk: bytes):
+    """A decompressor for `enc`. gzip has its own header; deflate is a zlib stream, or a bare
+    one, which the first two bytes (CMF and FLG) tell apart."""
+    head = first_chunk[0] * 256 + first_chunk[1] if len(first_chunk) > 1 else 0
+    wrapped = head & 0x0F00 == 0x0800 and head % 31 == 0  # a zlib header, else bare deflate
+    return zlib.decompressobj(31 if enc != "deflate" else 15 if wrapped else -15)
+
+
+def _unpack(inflate, chunk: bytes, out: bytearray, cap: int) -> None:
+    """Add what `chunk` unpacks to into `out`; a result over `cap` is a bomb and fails."""
+    data = chunk
+    while data:  # `max_length` keeps a bomb from filling memory in one step
+        out += inflate.decompress(data, cap + 1 - len(out))
+        if len(out) > cap:
+            raise WebFetchError(
+                f"That page is larger than {_megabytes(cap)} once unpacked, so Keepfold stopped."
+            )
+        data = inflate.unconsumed_tail
 
 
 def _read(resp, url: str, deadline: float, robots: bool = False, pdf: bool = False) -> Page:
@@ -268,24 +303,11 @@ def _read(resp, url: str, deadline: float, robots: bool = False, pdf: bool = Fal
         resp, deadline, webrobots.MAX_BYTES if robots else 0, PDF_BYTES if is_pdf else MAX_BYTES
     )
     https = url.startswith("https:")
+    notice = None if https else "This page came over plain http, without encryption."
     if is_pdf:
-        return Page(
-            url,
-            resp.status,
-            ctype,
-            "",
-            https,
-            None if https else "This page came over plain http, without encryption.",
-            raw,
-        )
-    return Page(
-        url,
-        resp.status,
-        ctype,
-        _charset(raw, resp.headers.get_content_charset(), ctype != "text/plain"),
-        https,
-        None if https else "This page came over plain http, without encryption.",
-    )
+        return Page(url, resp.status, ctype, "", https, notice, raw)
+    text = _charset(raw, resp.headers.get_content_charset(), ctype != "text/plain")
+    return Page(url, resp.status, ctype, text, https, notice)
 
 
 def _origin(url: str) -> tuple[str, str]:
@@ -336,48 +358,68 @@ def _follow(
     cur = start
     seen = {cur}
     for hop in range(MAX_HOPS + 1):
-        gap = PER_HOST_SECONDS
-        if not robots and _ROBOTS:
-            gap = _gap(cur, deadline, socks, expired)
-        if not robots:
-            _wait(urlsplit(cur).hostname, deadline, gap)
-        req = urllib.request.Request(
-            cur,
-            headers={
-                "User-Agent": _agent(),
-                "Accept": ", ".join(TYPES + (PDF,) * pdf) + ";q=0.9, */*;q=0.1",
-                "Accept-Encoding": "gzip, deflate",
-            },
-        )
-        req.policy = egress.Policy(
-            public_only=True, allow_http=True, deadline=deadline, track=socks
-        )
-        try:
-            with _OPENER.open(req, timeout=CONNECT_SECONDS) as resp:
-                page = _read(resp, cur, deadline, robots, pdf)
-            if expired.is_set():  # the watchdog cut the socket: a short read is not a page
-                raise _explain(TimeoutError(), True)
-            return page
-        except urllib.error.HTTPError as e:
-            where = e.headers.get("Location") if e.code in REDIRECTS else None
-            code = e.code
-            e.close()
-            if robots and not where:
-                return Page(cur, code, "", "", cur.startswith("https:"), None)
-            if code in REDIRECTS and not where:
-                raise WebFetchError("The site sent a redirect with no address.") from None
-            if not where:
-                raise WebFetchError(f"The site answered with an error ({code}).") from None
+        _pace(cur, deadline, socks, expired, robots)
+        answer = _request(cur, deadline, socks, expired, robots=robots, pdf=pdf)
+        if isinstance(answer, Page):
+            return answer
         if hop == MAX_HOPS:
             raise WebFetchError("The page redirected more than 5 times, so Keepfold stopped.")
-        nxt = check_url(urljoin(cur, where.strip()) if len(where) <= MAX_URL else "")
-        if cur.startswith("https:") and nxt.startswith("http:"):
-            raise WebFetchError("A secure page sent Keepfold to plain http, so it stopped.")
-        if nxt in seen:
-            raise WebFetchError("The page redirects in a circle, so Keepfold stopped.")
-        seen.add(nxt)
-        cur = nxt
+        cur = _next_hop(cur, answer, seen)
     raise AssertionError("unreachable")
+
+
+def _pace(url: str, deadline: float, socks: list, expired, robots: bool) -> None:
+    """Before a page hop: ask robots.txt and take the host's next request slot. A robots.txt
+    hop does neither."""
+    if robots:
+        return
+    gap = _gap(url, deadline, socks, expired) if _ROBOTS else PER_HOST_SECONDS
+    _wait(urlsplit(url).hostname, deadline, gap)
+
+
+def _request(
+    url: str, deadline: float, socks: list, expired, *, robots: bool, pdf: bool
+) -> Page | str:
+    """One request through the pinned opener: the Page it answered, or the Location text when
+    it redirected. Any other error status is a WebFetchError (a robots hop returns it as a Page)."""
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": _agent(),
+            "Accept": ", ".join(TYPES + (PDF,) * pdf) + ";q=0.9, */*;q=0.1",
+            "Accept-Encoding": "gzip, deflate",
+        },
+    )
+    req.policy = egress.Policy(public_only=True, allow_http=True, deadline=deadline, track=socks)
+    try:
+        with _OPENER.open(req, timeout=CONNECT_SECONDS) as resp:
+            page = _read(resp, url, deadline, robots, pdf)
+        if expired.is_set():  # the watchdog cut the socket: a short read is not a page
+            raise _explain(TimeoutError(), True)
+        return page
+    except urllib.error.HTTPError as e:
+        where = e.headers.get("Location") if e.code in REDIRECTS else None
+        code = e.code
+        e.close()
+        if robots and not where:
+            return Page(url, code, "", "", url.startswith("https:"), None)
+        if code in REDIRECTS and not where:
+            raise WebFetchError("The site sent a redirect with no address.") from None
+        if not where:
+            raise WebFetchError(f"The site answered with an error ({code}).") from None
+        return where
+
+
+def _next_hop(cur: str, where: str, seen: set[str]) -> str:
+    """The checked address a redirect from `cur` to `where` leads to; WebFetchError for a step
+    from https down to http or back to an address already visited (`seen`, which grows)."""
+    nxt = check_url(urljoin(cur, where.strip()) if len(where) <= MAX_URL else "")
+    if cur.startswith("https:") and nxt.startswith("http:"):
+        raise WebFetchError("A secure page sent Keepfold to plain http, so it stopped.")
+    if nxt in seen:
+        raise WebFetchError("The page redirects in a circle, so Keepfold stopped.")
+    seen.add(nxt)
+    return nxt
 
 
 def fetch(url: str, pdf: bool = False) -> Page:
@@ -392,13 +434,11 @@ def fetch(url: str, pdf: bool = False) -> Page:
     try:
         page = _follow(check_url(url), deadline, socks, expired, pdf=pdf)
         if expired.is_set():  # the cut ended a read in time to look whole: it is not
-            raise WebFetchError("The page took too long, so Keepfold stopped.")
+            raise WebFetchError(_TOO_LONG)
         return page
     except WebFetchError:
         if expired.is_set():  # on POSIX the cut reads as a clean EOF, so a reply cut in its
-            raise WebFetchError(  # headers looks like one with no type
-                "The page took too long, so Keepfold stopped."
-            ) from None
+            raise WebFetchError(_TOO_LONG) from None  # headers looks like one with no type
         raise
     except (OSError, http.client.HTTPException, zlib.error, ValueError) as e:
         raise _explain(e, expired.is_set()) from None
