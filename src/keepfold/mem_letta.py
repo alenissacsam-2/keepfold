@@ -1,4 +1,4 @@
-"""Letta import adapter (R81 T11, research §4): an Agent File (`.af`, JSON) or a MemFS memory
+"""Letta import adapter: an Agent File (`.af`, JSON) or a MemFS memory
 repository (a folder of Markdown files) to interchange `Record`s.
 
 Pure: no vault, no network, no lock, no thread, no subprocess, no write. Never raises on content
@@ -32,9 +32,9 @@ The path of the layout (`system/` or top level) is not verified and does not mat
 
 from __future__ import annotations
 
-import json
 import os
 from collections.abc import Iterator
+from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -47,24 +47,12 @@ MAX_FILES = 5000
 MAX_DEPTH = 8
 MAX_LINES = 1000  # claim lines of one block
 _OWN = ("persona", "guardrail", "rules")
-Items = list[tuple[int, dict[str, Any] | str]]
-
-
-def _no_constant(name: str) -> Any:
-    raise ValueError(name)  # NaN and Infinity are not JSON
-
-
-def _s(x: Any) -> str:
-    if isinstance(x, int) and not isinstance(x, bool):
-        return str(x)
-    return x.strip() if isinstance(x, str) else ""
+Items = memrec.Items
 
 
 def _count(obj: Any, rep: memrec.Report, *, skip_id: bool = True) -> None:
-    for k in obj if isinstance(obj, dict) else ():
-        name = k.strip().lower() if isinstance(k, str) else ""
-        if name in memrec.FORBIDDEN and not (skip_id and name == "id"):
-            rep.forbidden[name] += 1
+    if isinstance(obj, dict):
+        memrec.count_forbidden(obj, rep, skip_id=skip_id)
 
 
 def _kind(label: str) -> str:
@@ -79,48 +67,46 @@ def _lines(value: str) -> list[str]:
     return [ln for ln in out if ln][:MAX_LINES]
 
 
+def _user_claims(base: dict[str, Any], value: str, sid: str, pos: int) -> Items:
+    """A block about the user: one profile claim per non-empty line."""
+    lines = _lines(value)
+    if not lines:
+        return [(pos, "no text")]
+    return [
+        (
+            pos,
+            dict(
+                base, kind="claim", kind_hint="profile", text=ln[:MAX_TEXT], source_id=f"{sid}#{i}"
+            ),
+        )
+        for i, ln in enumerate(lines, 1)
+    ]
+
+
 def _block(
     label: str,
     value: Any,
     sid: str,
     base: dict[str, Any],
     pos: int,
-    items: Items,
     *,
     desc: Any = None,
     extra: dict[str, Any] | None = None,
     links: list[dict[str, str]] | None = None,
-) -> None:
-    """One named text slot to its records, appended to `items`."""
+) -> Items:
+    """One named text slot to its records."""
     label = label or "unnamed"
     if not isinstance(value, str) or not value.strip():
-        items.append((pos, "no text"))
-        return
+        return [(pos, "no text")]
     base = dict(
         base, source_id=sid, category=label, origin="ai", **({"extra": extra} if extra else {})
     )
-    note = _s(desc)
+    note = memrec.scalar(desc)
     if note:
         base["note"] = note
     kind = _kind(label)
     if kind == "user":
-        lines = _lines(value)
-        if not lines:
-            items.append((pos, "no text"))
-        for i, ln in enumerate(lines, 1):
-            items.append(
-                (
-                    pos,
-                    dict(
-                        base,
-                        kind="claim",
-                        kind_hint="profile",
-                        text=ln[:MAX_TEXT],
-                        source_id=f"{sid}#{i}",
-                    ),
-                )
-            )
-        return
+        return _user_claims(base, value, sid, pos)
     rec = dict(
         base,
         kind="page",
@@ -132,7 +118,7 @@ def _block(
         rec["note"] = (rec.get("note", "") + " (text cut at 200000 characters)").strip()
     if links:
         rec["links"] = links
-    items.append((pos, rec))
+    return [(pos, rec)]
 
 
 def _content(c: Any) -> str:
@@ -147,24 +133,30 @@ def _content(c: Any) -> str:
     return ""
 
 
-def _chat(
-    agent: dict[str, Any], aid: str, scope: dict[str, str], pos: int, rep: memrec.Report
-) -> tuple[int, dict[str, Any]] | None:
-    msgs = agent.get("messages")
-    if not isinstance(msgs, list):
-        return None
+def _turns(msgs: list[Any], rep: memrec.Report) -> list[dict[str, str]]:
+    """The user and assistant text turns of an agent's messages; group runs are left out."""
     turns: list[dict[str, str]] = []
     for m in msgs:
         if not isinstance(m, dict):
             continue
         _count(m, rep)
-        role = _s(m.get("role")).lower()
+        role = memrec.scalar(m.get("role")).lower()
         text = _content(m.get("content"))
         if role in ("user", "assistant") and text.strip() and not m.get("group_id"):
             t = {"role": role, "text": text}
             if m.get("created_at") is not None:
                 t["time"] = m["created_at"]
             turns.append(t)
+    return turns
+
+
+def _chat(
+    agent: dict[str, Any], aid: str, scope: dict[str, str], pos: int, rep: memrec.Report
+) -> tuple[int, dict[str, Any]] | None:
+    msgs = agent.get("messages")
+    if not isinstance(msgs, list):
+        return None
+    turns = _turns(msgs, rep)
     rec: dict[str, Any] = {
         "kind": "chat",
         "source_tool": TOOL,
@@ -172,11 +164,68 @@ def _chat(
         "scope": scope,
         "turns": turns,
         "origin": "human",
-        "title": _s(agent.get("name")),
+        "title": memrec.scalar(agent.get("name")),
     }
     if turns and "time" in turns[0] and memrec._time(turns[0]["time"]) is not None:
         rec["source_time"], rec["time_source"] = turns[0]["time"], "created"
     return pos, rec
+
+
+def _dict_list(x: Any) -> list[dict[str, Any]]:
+    """The dict entries of a list; anything else gives an empty list."""
+    return [b for b in x if isinstance(b, dict)] if isinstance(x, list) else []
+
+
+@dataclass
+class _AgentFile:
+    """The items of an Agent File so far; `pos` numbers every unit it looked at."""
+
+    rep: memrec.Report
+    by_id: dict[str, dict[str, Any]]
+    items: Items = field(default_factory=list)
+    seen: set[str] = field(default_factory=set)
+    pos: int = 0
+
+    def block(self, b: dict[str, Any], scope: dict[str, str]) -> None:
+        """One block; an id met again (an agent's own list, then the top list) is skipped."""
+        self.pos += 1
+        _count(b, self.rep)
+        bid = memrec.scalar(b.get("id"))
+        if bid and bid in self.seen:
+            return
+        if bid:
+            self.seen.add(bid)
+        extra = {k: str(b[k]) for k in ("limit", "read_only") if isinstance(b.get(k), int | bool)}
+        base: dict[str, Any] = {"source_tool": TOOL, "scope": scope}
+        if memrec._time(b.get("created_at")) is not None:
+            base["source_time"], base["time_source"] = b["created_at"], "created"
+        label = memrec.scalar(b.get("label"))
+        self.items += _block(
+            label,
+            b.get("value"),
+            bid or label,
+            base,
+            self.pos,
+            desc=b.get("description"),
+            extra=extra,
+        )
+
+    def agent(self, n: int, a: Any) -> None:
+        """An agent's own blocks, the top-level blocks it points at, then its chat."""
+        if not isinstance(a, dict):
+            self.pos += 1
+            self.items.append((self.pos, "not an object"))
+            return
+        _count(a, self.rep)
+        aid = memrec.scalar(a.get("id")) or f"agent{n}"
+        scope = {"agent": aid[: memrec.MAX_FIELD]}
+        ids = a.get("block_ids") if isinstance(a.get("block_ids"), list) else []
+        refs = [self.by_id[i] for i in (memrec.scalar(x) for x in ids) if i in self.by_id]
+        for b in _dict_list(a.get("memory_blocks")) + refs:
+            self.block(b, scope)
+        self.pos += 1
+        if (c := _chat(a, aid, scope, self.pos, self.rep)) is not None:
+            self.items.append(c)
 
 
 def _scan_af(obj: Any, rep: memrec.Report) -> tuple[Items, str | None]:
@@ -187,73 +236,18 @@ def _scan_af(obj: Any, rep: memrec.Report) -> tuple[Items, str | None]:
     exported = memrec._time(obj.get("created_at"))
     for t in obj.get("tools") if isinstance(obj.get("tools"), list) else ():
         _count(t, rep, skip_id=False)
-    top = (
-        [b for b in obj.get("blocks", []) if isinstance(b, dict)]
-        if isinstance(obj.get("blocks"), list)
-        else []
-    )
-    by_id = {i: b for b in top if (i := _s(b.get("id")))}
-    items: Items = []
-    seen: set[str] = set()
-    pos = 0
-
-    def emit(b: dict[str, Any], scope: dict[str, str]) -> None:
-        nonlocal pos
-        pos += 1
-        _count(b, rep)
-        bid = _s(b.get("id"))
-        if bid and bid in seen:
-            return
-        if bid:
-            seen.add(bid)
-        extra = {
-            k: b[k]
-            for k in ("limit", "read_only")
-            if isinstance(b.get(k), int | bool) and b.get(k) is not None
-        }
-        base: dict[str, Any] = {"source_tool": TOOL, "scope": scope}
-        if memrec._time(b.get("created_at")) is not None:
-            base["source_time"], base["time_source"] = b["created_at"], "created"
-        _block(
-            _s(b.get("label")),
-            b.get("value"),
-            bid or _s(b.get("label")),
-            base,
-            pos,
-            items,
-            desc=b.get("description"),
-            extra={k: str(v) for k, v in extra.items()},
-        )
-
-    agents = obj.get("agents") if isinstance(obj.get("agents"), list) else []
-    for n, a in enumerate(agents, 1):
-        if not isinstance(a, dict):
-            pos += 1
-            items.append((pos, "not an object"))
-            continue
-        _count(a, rep)
-        aid = _s(a.get("id")) or f"agent{n}"
-        scope = {"agent": aid[: memrec.MAX_FIELD]}
-        own = (
-            [b for b in a.get("memory_blocks", []) if isinstance(b, dict)]
-            if isinstance(a.get("memory_blocks"), list)
-            else []
-        )
-        ids = a.get("block_ids") if isinstance(a.get("block_ids"), list) else []
-        refs = [by_id[i] for i in (_s(x) for x in ids) if i in by_id]
-        for b in own + refs:
-            emit(b, scope)
-        pos += 1
-        if (c := _chat(a, aid, scope, pos, rep)) is not None:
-            items.append(c)
+    top = _dict_list(obj.get("blocks"))
+    walk = _AgentFile(rep, {i: b for b in top if (i := memrec.scalar(b.get("id")))})
+    for n, a in enumerate(obj.get("agents") if isinstance(obj.get("agents"), list) else [], 1):
+        walk.agent(n, a)
     for b in top:
-        if _s(b.get("id")) not in seen or not _s(b.get("id")):
-            emit(b, {})
-    return items, exported
+        if memrec.scalar(b.get("id")) not in walk.seen or not memrec.scalar(b.get("id")):
+            walk.block(b, {})
+    return walk.items, exported
 
 
-def _walk(root: Path, rep: memrec.Report) -> tuple[Items, bool]:
-    """MemFS folder to items. Sorted, bounded, never follows a link or leaves the root."""
+def _md_files(root: Path) -> list[tuple[PurePosixPath, Path]]:
+    """The .md files under `root`, sorted, at most MAX_FILES, never through a link."""
     files: list[tuple[PurePosixPath, Path]] = []
     stack: list[tuple[Path, PurePosixPath, int]] = [(root, PurePosixPath(), 0)]
     while stack and len(files) < MAX_FILES:
@@ -264,18 +258,73 @@ def _walk(root: Path, rep: memrec.Report) -> tuple[Items, bool]:
         except OSError:
             continue
         for e in entries:
-            try:
-                if e.is_symlink() or e.is_junction():
-                    continue
-                if e.is_dir(follow_symlinks=False):
-                    if e.name != ".git" and depth < MAX_DEPTH:
-                        stack.append((Path(e.path), rel / e.name, depth + 1))
-                elif e.is_file(follow_symlinks=False) and e.name.lower().endswith(".md"):
-                    files.append((rel / e.name, Path(e.path)))
-            except OSError:
-                continue
+            _sort_entry(e, rel, depth, stack, files)
     files.sort(key=lambda f: f[0].as_posix())
-    files = files[:MAX_FILES]
+    return files[:MAX_FILES]
+
+
+def _sort_entry(
+    e: os.DirEntry[str],
+    rel: PurePosixPath,
+    depth: int,
+    stack: list[tuple[Path, PurePosixPath, int]],
+    files: list[tuple[PurePosixPath, Path]],
+) -> None:
+    """A folder goes on the stack (not `.git`, not too deep), a Markdown file on the list."""
+    try:
+        if e.is_symlink() or e.is_junction():
+            return
+        if e.is_dir(follow_symlinks=False):
+            if e.name != ".git" and depth < MAX_DEPTH:
+                stack.append((Path(e.path), rel / e.name, depth + 1))
+        elif e.is_file(follow_symlinks=False) and e.name.lower().endswith(".md"):
+            files.append((rel / e.name, Path(e.path)))
+    except OSError:
+        return
+
+
+def _skill_items(rel: PurePosixPath, meta: dict[str, str], body: str, pos: int) -> Items:
+    if not body.strip():
+        return [(pos, "no text")]
+    rec = {
+        "kind": "playbook",
+        "kind_hint": "procedure",
+        "origin": "ai",
+        "source_tool": TOOL,
+        "source_id": rel.as_posix(),
+        "title": meta.get("label") or rel.stem,
+        "text": body[:MAX_TEXT],
+        "note": meta.get("description", ""),
+    }
+    return [(pos, rec)]
+
+
+def _md_items(rel: PurePosixPath, raw: bytes, pos: int, indexes: set[PurePosixPath]) -> Items:
+    """The records of one Markdown file: a skill is a playbook, any other file a block."""
+    try:
+        text = raw.decode("utf-8").removeprefix("\ufeff")
+    except UnicodeDecodeError:
+        return [(pos, "not utf-8")]
+    meta, body = _frontmatter(text)
+    if rel.parts[0] == "skills":
+        return _skill_items(rel, meta, body, pos)
+    links = []
+    if rel.name != "MEMORY.md" and rel.parent in indexes:
+        links = [{"id": (rel.parent / "MEMORY.md").as_posix(), "rel": "parent"}]
+    return _block(
+        meta.get("label") or rel.stem,
+        body,
+        rel.as_posix(),
+        {"source_tool": TOOL},
+        pos,
+        desc=meta.get("description"),
+        links=links,
+    )
+
+
+def _walk(root: Path, rep: memrec.Report) -> tuple[Items, bool]:
+    """MemFS folder to items. Sorted, bounded, never follows a link or leaves the root."""
+    files = _md_files(root)
     indexes = {f[0].parent for f in files if f[0].name == "MEMORY.md"}
     items: Items = []
     total = 0
@@ -292,46 +341,7 @@ def _walk(root: Path, rep: memrec.Report) -> tuple[Items, bool]:
         except OSError:
             items.append((pos, "unreadable"))
             continue
-        try:
-            text = raw.decode("utf-8").removeprefix("﻿")
-        except UnicodeDecodeError:
-            items.append((pos, "not utf-8"))
-            continue
-        meta, body = _frontmatter(text)
-        sid = rel.as_posix()
-        if rel.parts[0] == "skills":
-            title = meta.get("label") or rel.stem
-            items.append(
-                (
-                    pos,
-                    {
-                        "kind": "playbook",
-                        "kind_hint": "procedure",
-                        "origin": "ai",
-                        "source_tool": TOOL,
-                        "source_id": sid,
-                        "title": title,
-                        "text": body[:MAX_TEXT],
-                        "note": meta.get("description", ""),
-                    },
-                )
-                if body.strip()
-                else (pos, "no text")
-            )
-            continue
-        links = []
-        if rel.name != "MEMORY.md" and rel.parent in indexes:
-            links = [{"id": (rel.parent / "MEMORY.md").as_posix(), "rel": "parent"}]
-        _block(
-            meta.get("label") or rel.stem,
-            body,
-            sid,
-            {"source_tool": TOOL},
-            pos,
-            items,
-            desc=meta.get("description"),
-            links=links,
-        )
+        items += _md_items(rel, raw, pos, indexes)
     return items, False
 
 
@@ -342,13 +352,17 @@ def _frontmatter(text: str) -> tuple[dict[str, str], str]:
     lines = text.split("\n")
     for end in range(1, min(len(lines), 50)):
         if lines[end].rstrip() == "---":
-            meta = {}
-            for ln in lines[1:end]:
-                k, sep, v = ln.partition(":")
-                if sep and k.strip() in ("label", "description"):
-                    meta[k.strip()] = v.strip().strip("\"'")
-            return meta, "\n".join(lines[end + 1 :])
+            return _meta_lines(lines[1:end]), "\n".join(lines[end + 1 :])
     return {}, text
+
+
+def _meta_lines(lines: list[str]) -> dict[str, str]:
+    meta = {}
+    for ln in lines:
+        k, sep, v = ln.partition(":")
+        if sep and k.strip() in ("label", "description"):
+            meta[k.strip()] = v.strip().strip("\"'")
+    return meta
 
 
 def _scan(path: str | Path, rep: memrec.Report) -> tuple[Items, str, str | None]:
@@ -357,14 +371,11 @@ def _scan(path: str | Path, rep: memrec.Report) -> tuple[Items, str, str | None]
         items, cut = _walk(p, rep)
         rep.truncated = rep.truncated or cut
         return items, "memfs", None
-    if p.stat().st_size > memrec.MAX_TOTAL:
-        rep.truncated = True
+    data = memrec.read_export_bytes(p, rep)
+    if data is None:
         return [], "af", None
     try:
-        obj = json.loads(
-            p.read_bytes().removeprefix(b"\xef\xbb\xbf").decode("utf-8"),
-            parse_constant=_no_constant,
-        )
+        obj = memrec.decode_json(data)
     except UnicodeDecodeError:
         return [(1, "not utf-8")], "af", None
     except ValueError, RecursionError:
@@ -380,6 +391,7 @@ def read(path: str | Path, report: memrec.Report | None = None) -> Iterator[memr
 
 
 def manifest(path: str | Path) -> dict[str, Any]:
+    """Counts per record kind, with the source shape (`af` or `memfs`) and export time."""
     rep = memrec.Report()
     items, version, exported = _scan(path, rep)
     counts: dict[str, int] = {}

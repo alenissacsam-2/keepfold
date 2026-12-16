@@ -1,7 +1,7 @@
 {
  "files": {
   "(jscpd)": {
-   "dup_lines": 996
+   "dup_lines": 863
   },
   "ee/keepfold_business/src/keepfold_business/access.py": {
    "private_ids": 2
@@ -1034,88 +1034,8 @@
    "private_ids": 1,
    "returns": 1
   },
-  "src/keepfold/mem_basicmem.py": {
-   "cognitive": 3,
-   "cyclomatic": 2,
-   "long_functions": 1,
-   "positional_args": 1,
-   "private_ids": 2
-  },
-  "src/keepfold/mem_cogx.py": {
-   "cognitive": 3,
-   "cyclomatic": 1,
-   "nested_blocks": 6,
-   "private_ids": 4
-  },
-  "src/keepfold/mem_langmem.py": {
-   "cognitive": 3,
-   "cyclomatic": 1,
-   "private_ids": 2
-  },
-  "src/keepfold/mem_letta.py": {
-   "cognitive": 2,
-   "cyclomatic": 2,
-   "long_functions": 1,
-   "nested_blocks": 1,
-   "positional_args": 1,
-   "private_ids": 2
-  },
-  "src/keepfold/mem_mem0.py": {
-   "cognitive": 3,
-   "cyclomatic": 2,
-   "long_functions": 1,
-   "positional_args": 1,
-   "private_ids": 3
-  },
-  "src/keepfold/mem_memobase.py": {
-   "cognitive": 2,
-   "cyclomatic": 1,
-   "long_functions": 1,
-   "private_ids": 2
-  },
-  "src/keepfold/mem_memos.py": {
-   "cognitive": 2,
-   "cyclomatic": 2,
-   "long_functions": 1,
-   "private_ids": 3
-  },
-  "src/keepfold/mem_mempalace.py": {
-   "cognitive": 7,
-   "cyclomatic": 4,
-   "long_functions": 1,
-   "nested_blocks": 1,
-   "private_ids": 1
-  },
-  "src/keepfold/mem_paste.py": {
-   "cognitive": 1,
-   "private_ids": 2
-  },
-  "src/keepfold/mem_redis.py": {
-   "cognitive": 1,
-   "cyclomatic": 1,
-   "private_ids": 3
-  },
-  "src/keepfold/mem_supermemory.py": {
-   "cognitive": 6,
-   "cyclomatic": 1,
-   "private_ids": 1,
-   "returns": 1
-  },
-  "src/keepfold/mem_zep.py": {
-   "cognitive": 3,
-   "private_ids": 1
-  },
-  "src/keepfold/memrec.py": {
-   "cognitive": 3,
-   "cyclomatic": 3,
-   "private_ids": 2,
-   "returns": 1
-  },
   "src/keepfold/memwrite.py": {
-   "cognitive": 3,
-   "cyclomatic": 1,
-   "positional_args": 5,
-   "private_ids": 2
+   "positional_args": 2
   },
   "src/keepfold/migrate.py": {
    "cognitive": 3,

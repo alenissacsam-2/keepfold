@@ -145,3 +145,15 @@ d827e99a337fc72e79a308e9769781a3be98606b
 783b0843ceba539c727879a2dcb88a5aef0bc098
 # refactor: prime and tools/prime functions inside the style limits
 85fd56a2cd39fe8c30d396fde63421202b5fb21e
+# refactor: memrec shared helpers; mem0, memobase and redis splits
+90de8fb265e84bc6c5b25de76311ca2e3db8c8df
+# refactor: letta, langmem, memos and paste function splits
+71c6544b756a0dc8ed1dca68fcf6744736160402
+# refactor: basicmem, cogx, supermemory and zep function splits
+944273f44f4376fc00d216b17e1a20e85587a7a6
+# refactor: mempalace function splits; time helpers move to memrec
+78ad6659e50ccb1888d6d74679936732e70d50af
+# refactor: memrec and memwrite function splits
+bef6c59615a082366b23f36a6d731e9f0614ba03
+# refactor: memory readers, memrec and memwrite docstrings and plain comments
+9a1eab4207743286f463aa897a8312468e82c505

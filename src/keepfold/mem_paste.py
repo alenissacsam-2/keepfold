@@ -1,6 +1,6 @@
-"""The paste adapter (R81 T9): memory lines a person copied out of a consumer AI app.
+"""The paste adapter: memory lines a person copied out of a consumer AI app.
 
-No consumer app exports its saved memories as a file (research §13), so the person pastes the list
+No consumer app exports its saved memories as a file, so the person pastes the list
 into a text file: dated lines, bullet or numbered lines, or a fenced block of them (the shape the
 Claude import prompt asks for). One line is one `claim`, written by the app (origin `ai`). A line
 carries a time only when it starts with a valid ISO date, and that date is when the app saved it
@@ -51,6 +51,32 @@ def _key(text: str) -> str:
     return "paste-" + hashlib.sha256(norm.encode("utf-8", "replace")).hexdigest()[:16]
 
 
+def _entry(s: str, in_fence: bool, tool: str, seen: set[str]) -> dict[str, Any] | str:
+    """One non-blank line as an interchange dict, or the reason it is no entry."""
+    bullet = _BULLET.match(s)
+    when, text = _split_date(s[bullet.end() :] if bullet else s)
+    if not (in_fence or bullet or when):
+        return "not an entry"
+    text = text.strip()
+    if not text:
+        return "no text"
+    sid = _key(text)
+    if sid in seen:
+        return "duplicate"
+    seen.add(sid)
+    item: dict[str, Any] = {
+        "kind": "claim",
+        "source_tool": tool,
+        "source_id": sid,
+        "text": text,
+        "origin": "ai",
+        "note": f"pasted from {tool}",
+    }
+    if when:
+        item["source_time"], item["time_source"] = when, "created"
+    return item
+
+
 def _items(lines: list[str], tool: str, rep: memrec.Report) -> Iterator[tuple[int, Any]]:
     seen: set[str] = set()
     in_fence = False
@@ -59,36 +85,11 @@ def _items(lines: list[str], tool: str, rep: memrec.Report) -> Iterator[tuple[in
         if not s.strip():
             rep.lines += 1  # from_items counts only the items it gets
             rep.blank += 1
-            continue
-        if s.startswith(("```", "~~~")):
+        elif s.startswith(("```", "~~~")):
             in_fence = not in_fence
             yield n, "fence"
-            continue
-        bullet = _BULLET.match(s)
-        when, text = _split_date(s[bullet.end() :] if bullet else s)
-        if not (in_fence or bullet or when):
-            yield n, "not an entry"
-            continue
-        text = text.strip()
-        if not text:
-            yield n, "no text"
-            continue
-        sid = _key(text)
-        if sid in seen:
-            yield n, "duplicate"
-            continue
-        seen.add(sid)
-        item: dict[str, Any] = {
-            "kind": "claim",
-            "source_tool": tool,
-            "source_id": sid,
-            "text": text,
-            "origin": "ai",
-            "note": f"pasted from {tool}",
-        }
-        if when:
-            item["source_time"], item["time_source"] = when, "created"
-        yield n, item
+        else:
+            yield n, _entry(s, in_fence, tool, seen)
 
 
 def read(
@@ -108,6 +109,7 @@ def read(
 
 
 def manifest(path: str | Path, *, tool: str = "paste") -> dict[str, Any]:
+    """Counts of the pasted claims, and how many of them carry a date."""
     recs = list(read(path, tool=tool))
     dated = sum(1 for r in recs if r.source_time)
     return memrec.Manifest(

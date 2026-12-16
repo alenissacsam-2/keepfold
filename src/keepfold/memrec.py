@@ -1,6 +1,6 @@
-"""The memory interchange record and its tolerant reader (R81 T1, research §14.1).
+"""The memory interchange record and its tolerant reader.
 
-An adapter reads one export from another memory tool and yields `Record`s; `memwrite` (T2)
+An adapter reads one export from another memory tool and yields `Record`s; `memwrite`
 lands them in a vault. This module is the frozen middle: the record, `time_source`, the
 `manifest.json`, `read` and `ADAPTERS`. It opens no vault, no network and no lock.
 
@@ -18,7 +18,7 @@ with no `time_source` is `none`.
 Unknown enum values fail safe: status becomes `held`, tier_hint `private`, the rest the
 neutral default. All times are normalised to `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM:SSZ` (UTC).
 
-For T2: `text` and `turns` are not the only untrusted text. `title`, `note`, `category`,
+For `memwrite`: `text` and `turns` are not the only untrusted text. `title`, `note`, `category`,
 `tags`, `scope` values and `extra` values reach the vault too, so the writer's masking
 (sources.scrub, idmask in ee) must cover every one of them.
 """
@@ -27,8 +27,9 @@ from __future__ import annotations
 
 import json
 import re
+from bisect import bisect_right
 from collections import Counter
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -84,7 +85,7 @@ FORBIDDEN = frozenset(
 )
 
 # One adapter per name: `keepfold.mem_<name>` holds `read(path)` and `manifest(path)`.
-# Add one line per adapter (like server.PARTS); a plain tuple so T2 and T21 can walk it.
+# Add one line per adapter; a plain tuple so the writer and the team import can walk it.
 ADAPTERS: tuple[str, ...] = (
     "mem0",
     "paste",
@@ -101,7 +102,9 @@ ADAPTERS: tuple[str, ...] = (
 )
 
 MAX_LINE = 8 * 1024 * 1024  # one JSON line; a longer one is skipped, never held whole
-MAX_TOTAL = 2 * 1024**3  # same as importers.MAX_STREAM; not imported (T2 imports this module)
+MAX_TOTAL = (
+    2 * 1024**3
+)  # same as importers.MAX_STREAM; not imported (`memwrite` imports this module)
 MAX_FIELD = 512  # a short string field: ids, titles, tags, scope values
 MAX_EXTRA_VALUE = 200
 MAX_EXTRA = 32
@@ -115,18 +118,24 @@ _BAD = re.compile("[\x00\ud800-\udfff]")  # NUL and lone surrogates (a vault fil
 
 
 class Turn(NamedTuple):
+    """One turn of a chat."""
+
     role: str
     text: str
     time: str | None = None
 
 
 class Link(NamedTuple):
+    """A link to another record of the same source."""
+
     id: str  # source id of the other record
     rel: str = ""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Record:
+    """One memory, page, chat, playbook, person or link read from another tool."""
+
     v: int = SCHEMA
     kind: str
     source_tool: str = ""
@@ -180,6 +189,8 @@ class Report:
 
 @dataclass(frozen=True, slots=True)
 class Manifest:
+    """What an export says about itself (`manifest.json`), plus the counts an adapter adds."""
+
     source_tool: str = ""
     tool_version: str = ""
     exported_at: str | None = None
@@ -291,37 +302,52 @@ def _extra(obj: dict[str, Any], report: Report) -> dict[str, str]:
 _KNOWN = frozenset(f for f in Record.__dataclass_fields__ if f != "extra") | {"extra"}
 
 
-def _record(obj: dict[str, Any], report: Report) -> Record | str:
-    """One decoded line to a Record, or the reason it is skipped."""
-    for k in obj:
-        if isinstance(k, str) and k.strip().lower() in FORBIDDEN:
-            report.forbidden[k.strip().lower()] += 1
-    v = obj.get("v", SCHEMA)
-    if isinstance(v, bool) or not isinstance(v, int) or v < 1:
-        return "bad v"
+def _read_kind(obj: dict[str, Any], report: Report) -> tuple[str | None, str]:
+    """(the record kind, "") of one line, or (None, why it is skipped)."""
     kind = obj.get("kind")
     if not isinstance(kind, str) or not kind.strip():
-        return "no kind"
+        return None, "no kind"
     kind = kind.strip().lower()
     if kind not in KINDS:
         report.unknown_kinds[_str(kind, 64)] += 1
-        return "unknown kind"
+        return None, "unknown kind"
+    return kind, ""
+
+
+def _missing_body(kind: str, text: str, turns: tuple[Turn, ...], links: tuple[Link, ...]) -> str:
+    """Why a record has nothing to keep (a chat needs turns, a link needs links), or ""."""
+    if kind == "chat":
+        return "" if turns else "no turns"
+    if kind == "link":
+        return "" if links else "no links"
+    return "" if text.strip() else "no text"
+
+
+def _times(obj: dict[str, Any], report: Report) -> dict[str, str | None]:
+    """The four time fields normalised; each one that is set but does not parse is counted."""
+    times = {f: obj.get(f) for f in ("valid_from", "valid_to", "source_time", "expires")}
+    clean = {f: _time(t) if t is not None else None for f, t in times.items()}
+    report.bad_times += sum(times[f] is not None and clean[f] is None for f in times)
+    return clean
+
+
+def _record(obj: dict[str, Any], report: Report) -> Record | str:
+    """One decoded line to a Record, or the reason it is skipped."""
+    count_forbidden(obj, report)
+    v = obj.get("v", SCHEMA)
+    if isinstance(v, bool) or not isinstance(v, int) or v < 1:
+        return "bad v"
+    kind, why = _read_kind(obj, report)
+    if kind is None:
+        return why
     text, turns, links = (
         _text(obj.get("text")),
         _turns(obj.get("turns"), report),
         _links(obj.get("links")),
     )
-    if kind == "chat":
-        if not turns:
-            return "no turns"
-    elif kind == "link":
-        if not links:
-            return "no links"
-    elif not text.strip():
-        return "no text"
-    times = {f: obj.get(f) for f in ("valid_from", "valid_to", "source_time", "expires")}
-    clean = {f: _time(t) if t is not None else None for f, t in times.items()}
-    report.bad_times += sum(times[f] is not None and clean[f] is None for f in times)
+    if why := _missing_body(kind, text, turns, links):
+        return why
+    clean = _times(obj, report)
     status = "live" if obj.get("status") is None else _pick(obj["status"], STATUSES, "held")
     report.newer_v += v > SCHEMA
     return Record(
@@ -352,8 +378,177 @@ def _record(obj: dict[str, Any], report: Report) -> Record | str:
     )
 
 
-def _no_constant(name: str) -> Any:
-    raise ValueError(name)  # NaN and Infinity are not JSON
+def no_constant(name: str) -> Any:
+    """`parse_constant` hook for `json.loads`: NaN and Infinity are not JSON, so reject them."""
+    raise ValueError(name)
+
+
+def decode_json(raw: bytes) -> Any:
+    """One JSON document from UTF-8 bytes, strict: raises on bad UTF-8, bad JSON, NaN, Infinity."""
+    return json.loads(raw.decode("utf-8"), parse_constant=no_constant)
+
+
+def stripped(x: Any) -> str:
+    """A string field stripped; anything that is not a string gives ''."""
+    return x.strip() if isinstance(x, str) else ""
+
+
+def scalar(x: Any) -> str:
+    """Like `stripped`, and an integer (not a bool) as its digits: a source id may be either."""
+    if isinstance(x, int) and not isinstance(x, bool):
+        return str(x)
+    return stripped(x)
+
+
+def short(x: Any, cap: int = MAX_FIELD) -> str:
+    """`scalar`, cut to `cap` characters."""
+    return scalar(x)[:cap]
+
+
+def as_dict(x: Any) -> dict[str, Any]:
+    """`x` when it is a dict, else an empty one."""
+    return x if isinstance(x, dict) else {}
+
+
+def count_forbidden(obj: dict[Any, Any], rep: Report, *, skip_id: bool = False) -> None:
+    """Count (in `rep.forbidden`, by lowercase name) each key of `obj` a record may never hold.
+    `skip_id` leaves `id` alone for a source whose own id field is read, not dropped."""
+    for k in obj:
+        name = k.strip().lower() if isinstance(k, str) else ""
+        if name in FORBIDDEN and not (skip_id and name == "id"):
+            rep.forbidden[name] += 1
+
+
+_BLANK = object()  # a blank JSONL line, between `decode_lines` and `from_items_with_blanks`
+_BOM = b"\xef\xbb\xbf"
+
+
+def read_export_bytes(path: str | Path, rep: Report) -> bytes | None:
+    """The bytes of a one-file export without a leading BOM; None (and `rep.truncated`) when the
+    file is over `MAX_TOTAL`. A missing file raises OSError, as any open does."""
+    p = Path(path)
+    if p.stat().st_size > MAX_TOTAL:
+        rep.truncated = True
+        return None
+    return p.read_bytes().removeprefix(_BOM)
+
+
+def decode_lines(
+    data: bytes, on_doc: Callable[[Any, int], list[tuple[int, Any]]]
+) -> list[tuple[int, Any]]:
+    """Items from JSON Lines for `from_items_with_blanks`: `on_doc(document, line number)` gives
+    the items of each good line; a blank, over-long, non-UTF-8 or bad line becomes one item that
+    keeps its line number."""
+    lines = data.split(b"\n")
+    if lines and not lines[-1]:
+        lines.pop()
+    out: list[tuple[int, Any]] = []
+    for n, raw in enumerate(lines, 1):
+        raw = raw.removesuffix(b"\r")
+        if not raw.strip():
+            out.append((n, _BLANK))
+        elif len(raw) > MAX_LINE:
+            out.append((n, "line too long"))
+        else:
+            out.extend(line_items(raw, n, on_doc))
+    return out
+
+
+def line_items(
+    raw: bytes, n: int, on_doc: Callable[[Any, int], list[tuple[int, Any]]]
+) -> list[tuple[int, Any]]:
+    """The items of one JSON line: `on_doc(document, n)`, or one item that says why it is bad."""
+    try:
+        doc = decode_json(raw)
+    except UnicodeDecodeError:
+        return [(n, "not utf-8")]
+    except ValueError, RecursionError:
+        return [(n, "bad json")]
+    return on_doc(doc, n)
+
+
+def object_item(doc: Any, n: int) -> list[tuple[int, Any]]:
+    """The `line_items` callback of a source whose lines are plain objects: the dict itself, or
+    the reason a line holding any other JSON value is skipped."""
+    return [(n, doc if isinstance(doc, dict) else "not an object")]
+
+
+def from_items_with_blanks(items: list[tuple[int, Any]], rep: Report) -> Iterator[Record]:
+    """`from_items`, plus the blank JSONL lines of `decode_lines`, which it has no word for."""
+    kept = [(n, x) for n, x in items if x is not _BLANK]
+    rep.lines += len(items) - len(kept)
+    rep.blank += len(items) - len(kept)
+    yield from from_items(kept, rep)
+
+
+Items = list[tuple[int, dict[str, Any] | str]]  # (position in the source, a dict or a skip reason)
+
+
+def time_key(x: Any) -> str | None:
+    """A time as a string that sorts and compares right (a bare date is midnight), or None."""
+    t = _time(x)
+    return t if t is None or len(t) > 10 else t + "T00:00:00Z"
+
+
+def time_field(x: Any) -> str | int | float | None:
+    """A time field that is set (a string, a number), else None."""
+    ok = isinstance(x, str | int | float) and not isinstance(x, bool)
+    return x if ok and x != "" else None
+
+
+def day_of(x: Any) -> str:
+    """The `YYYY-MM-DD` of a time, or '' when it does not parse."""
+    return (_time(x) or "")[:10]
+
+
+def supersede_by_time(chains: Iterable[list[int]], out: Items) -> None:
+    """Each chain lists the positions in `out` of records about the same thing. A newer record
+    that begins (world time) when an older one ended gets `supersedes`: that older record's
+    source id. One index per chain and a bisect, so 100k records stay linear."""
+    for members in chains:
+        if len(members) < 2:
+            continue
+        ends = sorted(
+            (k, i)
+            for i in members
+            if (k := time_key(as_dict(out[i][1]).get("valid_to"))) is not None
+        )
+        keys = [k for k, _ in ends]
+        for i in members:
+            d = as_dict(out[i][1])
+            at = _ended_before(i, d, keys, ends)
+            if at is not None and (old := as_dict(out[at][1]).get("source_id")):
+                d["supersedes"] = old
+
+
+def _ended_before(
+    i: int, d: dict[str, Any], keys: list[str], ends: list[tuple[str, int]]
+) -> int | None:
+    """The position of the record that ended last before record `i` began (not `i`), if any."""
+    start = time_key(d.get("valid_from")) if d.get("time_source") == "world" else None
+    at = bisect_right(keys, start) - 1 if start is not None else -1
+    if at >= 0 and ends[at][1] == i:
+        at -= 1
+    return ends[at][1] if at >= 0 else None
+
+
+def _line_result(raw: bytes | None, n: int, rep: Report, max_line: int) -> Record | str | None:
+    """One JSONL line: its Record, the reason it is skipped, or None for a blank line."""
+    if raw is not None:
+        raw = raw.removesuffix(b"\r")
+    if raw is None or len(raw) > max_line:
+        return "line too long"
+    if n == 1:
+        raw = raw.removeprefix(_BOM)
+    if not raw.strip():
+        return None
+    try:
+        obj = decode_json(raw)
+    except UnicodeDecodeError:
+        return "not utf-8"
+    except ValueError, RecursionError:  # a bad line, or nested past the parser's depth
+        return "bad json"
+    return _record(obj, rep) if isinstance(obj, dict) else "not an object"
 
 
 def read_lines(
@@ -373,33 +568,14 @@ def read_lines(
             rep.truncated = True
             return
         rep.lines += 1
-        if raw is not None:
-            raw = raw.removesuffix(b"\r")
-        if raw is None or len(raw) > max_line:
-            rep.skip(n, "line too long")
-            continue
-        if n == 1:
-            raw = raw.removeprefix(b"\xef\xbb\xbf")
-        if not raw.strip():
+        got = _line_result(raw, n, rep, max_line)
+        if got is None:
             rep.blank += 1
-            continue
-        try:
-            obj = json.loads(raw.decode("utf-8"), parse_constant=_no_constant)
-        except UnicodeDecodeError:
-            rep.skip(n, "not utf-8")
-            continue
-        except ValueError, RecursionError:  # a bad line, or nested past the parser's depth
-            rep.skip(n, "bad json")
-            continue
-        if not isinstance(obj, dict):
-            rep.skip(n, "not an object")
-            continue
-        rec = _record(obj, rep)
-        if isinstance(rec, str):
-            rep.skip(n, rec)
+        elif isinstance(got, str):
+            rep.skip(n, got)
         else:
             rep.yielded += 1
-            yield rec
+            yield got
 
 
 def from_items(
@@ -470,33 +646,31 @@ def read(path: str | Path, report: Report | None = None, **caps: int) -> Iterato
 # ---- writing, and the manifest ----
 
 
-def to_dict(rec: Record) -> dict[str, Any]:
-    """The JSON shape of a record: only what is set, so `read` of it gives the record back."""
-    d: dict[str, Any] = {"v": rec.v, "kind": rec.kind, "time_source": rec.time_source}
-    for f in (
-        "source_tool",
-        "source_id",
-        "source_version",
-        "text",
-        "title",
-        "category",
-        "supersedes",
-        "note",
-        "valid_from",
-        "valid_to",
-        "source_time",
-        "expires",
-    ):
-        if getattr(rec, f):
-            d[f] = getattr(rec, f)
-    for f, default in (
-        ("kind_hint", "other"),
-        ("status", "live"),
-        ("origin", "unknown"),
-        ("tier_hint", "normal"),
-    ):
-        if getattr(rec, f) != default:
-            d[f] = getattr(rec, f)
+_TEXT_FIELDS = (  # written when not empty
+    "source_tool",
+    "source_id",
+    "source_version",
+    "text",
+    "title",
+    "category",
+    "supersedes",
+    "note",
+    "valid_from",
+    "valid_to",
+    "source_time",
+    "expires",
+)
+_DEFAULTS = (
+    ("kind_hint", "other"),
+    ("status", "live"),
+    ("origin", "unknown"),
+    ("tier_hint", "normal"),
+)
+
+
+def _nested_fields(rec: Record) -> dict[str, Any]:
+    """The collection fields of a record that are set, as plain JSON values."""
+    d: dict[str, Any] = {}
     if rec.scope:
         d["scope"] = dict(rec.scope)
     if rec.turns:
@@ -515,7 +689,20 @@ def to_dict(rec: Record) -> dict[str, Any]:
     return d
 
 
+def to_dict(rec: Record) -> dict[str, Any]:
+    """The JSON shape of a record: only what is set, so `read` of it gives the record back."""
+    d: dict[str, Any] = {"v": rec.v, "kind": rec.kind, "time_source": rec.time_source}
+    for f in _TEXT_FIELDS:
+        if getattr(rec, f):
+            d[f] = getattr(rec, f)
+    for f, default in _DEFAULTS:
+        if getattr(rec, f) != default:
+            d[f] = getattr(rec, f)
+    return d | _nested_fields(rec)
+
+
 def dumps(rec: Record) -> str:
+    """One record as a compact JSON line."""
     return json.dumps(to_dict(rec), ensure_ascii=False, separators=(",", ":"))
 
 
@@ -527,7 +714,7 @@ def read_manifest(path: str | Path) -> Manifest:
     try:
         if p.stat().st_size > MAX_MANIFEST:
             return Manifest()
-        obj = json.loads(p.read_bytes().decode("utf-8"), parse_constant=_no_constant)
+        obj = decode_json(p.read_bytes())
     except OSError, ValueError, RecursionError:
         return Manifest()
     if not isinstance(obj, dict):

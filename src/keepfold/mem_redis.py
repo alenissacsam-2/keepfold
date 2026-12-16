@@ -1,4 +1,4 @@
-"""Redis Agent Memory import adapter (R81 T16, research §9.2 to §9.5).
+"""Redis Agent Memory import adapter.
 
 Reads one JSON export of the Redis Agent Memory Server (open source, `V0/agent_memory_server`,
 field names confirmed from `models.py` at 843d207) or of the managed Redis Agent Memory product:
@@ -21,7 +21,6 @@ content; a bad unit is skipped and counted.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -30,7 +29,6 @@ from keepfold import memrec
 
 TOOL = "redis"
 ADAPTER_VERSION = "1"
-_BLANK = object()  # a blank JSONL line
 _TYPES = ("semantic", "episodic", "message")
 _SCOPE = (
     ("user", ("user_id", "ownerId", "owner_id")),
@@ -39,40 +37,58 @@ _SCOPE = (
 )
 
 
-def _no_constant(name: str) -> Any:
-    raise ValueError(name)  # NaN and Infinity are not JSON
-
-
-def _g(m: dict[str, Any], *keys: str) -> Any:
+def _first_set(m: dict[str, Any], *keys: str) -> Any:
+    """The value of the first of `keys` that `m` sets (not None), else None."""
     return next((m[k] for k in keys if m.get(k) is not None), None)
 
 
-def _sid(x: Any) -> str:
-    if isinstance(x, int) and not isinstance(x, bool):
-        return str(x)
-    return x.strip() if isinstance(x, str) else ""
-
-
 def _scope(m: dict[str, Any]) -> dict[str, str]:
-    return {k: v for k, keys in _SCOPE if (v := _sid(_g(m, *keys)))}
-
-
-def _count_forbidden(obj: dict[Any, Any], rep: memrec.Report, *, skip_id: bool = False) -> None:
-    for k in obj:
-        name = k.strip().lower() if isinstance(k, str) else ""
-        if name in memrec.FORBIDDEN and not (skip_id and name == "id"):
-            rep.forbidden[name] += 1
+    return {k: v for k, keys in _SCOPE if (v := memrec.scalar(_first_set(m, *keys)))}
 
 
 def _names(x: Any) -> list[str]:
     return [s.strip() for s in x if isinstance(s, str) and s.strip()] if isinstance(x, list) else []
 
 
+def _set_times(rec: dict[str, Any], m: dict[str, Any]) -> None:
+    """The creation time, then the event date, which wins as the world time."""
+    created = _first_set(m, "created_at", "createdAt")
+    if memrec._time(created) is not None:
+        rec["source_time"], rec["time_source"] = created, "created"
+    if memrec._time(m.get("event_date")) is not None:
+        rec["valid_from"], rec["time_source"] = m["event_date"], "world"
+
+
+def _add_mapping(extra: dict[str, Any], d: Any, prefix: str, rep: memrec.Report) -> None:
+    """The scalar entries of a metadata or attributes map as `prefix.key`; forbidden keys are
+    counted and dropped."""
+    for k, v in d.items() if isinstance(d, dict) else ():
+        name = k.strip() if isinstance(k, str) else ""
+        if name.lower() in memrec.FORBIDDEN:
+            rep.forbidden[name.lower()] += 1
+        elif name and isinstance(v, str | int | float | bool):
+            extra[f"{prefix}.{name}"] = v
+
+
+def _add_extra_fields(extra: dict[str, Any], m: dict[str, Any], rep: memrec.Report) -> None:
+    for k, keys in (
+        ("updated_at", ("updated_at", "updatedAt")),
+        ("last_accessed", ("last_accessed",)),
+    ):
+        v = _first_set(m, *keys)
+        if isinstance(v, str | int | float) and not isinstance(v, bool):
+            extra[k] = v
+    if src := _names(m.get("extracted_from")):
+        extra["extracted_from"] = ",".join(src)
+    for field, prefix in (("metadata", "meta"), ("attributes", "attr")):
+        _add_mapping(extra, m.get(field), prefix, rep)
+
+
 def _memory(m: dict[str, Any], rep: memrec.Report) -> dict[str, Any] | str:
-    _count_forbidden(m, rep, skip_id=True)
-    if _g(m, "documentManaged", "document_managed") is True:
+    memrec.count_forbidden(m, rep, skip_id=True)
+    if _first_set(m, "documentManaged", "document_managed") is True:
         return "document managed"
-    raw = _g(m, "memory_type", "memoryType")
+    raw = _first_set(m, "memory_type", "memoryType")
     mtype = "semantic" if raw is None else raw.strip().lower() if isinstance(raw, str) else ""
     tags = _names(m.get("topics")) + [f"entity:{e}" for e in _names(m.get("entities"))]
     if m.get("pinned") is True:
@@ -82,7 +98,7 @@ def _memory(m: dict[str, Any], rep: memrec.Report) -> dict[str, Any] | str:
         "source_tool": TOOL,
         "text": m.get("text"),
         "scope": _scope(m),
-        "source_id": _sid(_g(m, "id", "memoryId", "memory_id")),
+        "source_id": memrec.scalar(_first_set(m, "id", "memoryId", "memory_id")),
         "tags": tags,
         "origin": "ai",
         "kind_hint": "episode" if mtype == "episodic" else "other",
@@ -93,28 +109,8 @@ def _memory(m: dict[str, Any], rep: memrec.Report) -> dict[str, Any] | str:
         extra["memory_type"] = raw if isinstance(raw, str | int | float | bool) else ""
     elif mtype == "message":
         rec["note"] = "message-type memory"
-    created = _g(m, "created_at", "createdAt")
-    if memrec._time(created) is not None:
-        rec["source_time"], rec["time_source"] = created, "created"
-    if memrec._time(m.get("event_date")) is not None:
-        rec["valid_from"], rec["time_source"] = m["event_date"], "world"
-    for k, keys in (
-        ("updated_at", ("updated_at", "updatedAt")),
-        ("last_accessed", ("last_accessed",)),
-    ):
-        v = _g(m, *keys)
-        if isinstance(v, str | int | float) and not isinstance(v, bool):
-            extra[k] = v
-    if src := _names(m.get("extracted_from")):
-        extra["extracted_from"] = ",".join(src)
-    for field, prefix in (("metadata", "meta"), ("attributes", "attr")):
-        d = m.get(field)
-        for k, v in d.items() if isinstance(d, dict) else ():
-            name = k.strip() if isinstance(k, str) else ""
-            if name.lower() in memrec.FORBIDDEN:
-                rep.forbidden[name.lower()] += 1
-            elif name and isinstance(v, str | int | float | bool):
-                extra[f"{prefix}.{name}"] = v
+    _set_times(rec, m)
+    _add_extra_fields(extra, m, rep)
     if extra:
         rec["extra"] = extra
     return rec
@@ -134,7 +130,7 @@ def _chat(d: dict[str, Any]) -> dict[str, Any]:
         "kind": "chat",
         "source_tool": TOOL,
         "scope": _scope(d),
-        "source_id": _sid(_g(d, "session_id", "sessionId")),
+        "source_id": memrec.scalar(_first_set(d, "session_id", "sessionId")),
         "turns": turns,
     }
     if memrec._time(d.get("created_at")) is not None:
@@ -159,23 +155,17 @@ def _doc(d: Any, pos: int, rep: memrec.Report, *, top: bool = True) -> list[tupl
             for m in d["memories"]
         ]
     if out:
-        _count_forbidden(d, rep)
+        memrec.count_forbidden(d, rep)
         return out
     return [(pos, _memory(d, rep) if isinstance(d.get("text"), str) else "unknown shape")]
 
 
-def _decode(raw: bytes) -> Any:
-    return json.loads(raw.decode("utf-8"), parse_constant=_no_constant)
-
-
 def _scan(path: str | Path, rep: memrec.Report) -> list[tuple[int, Any]]:
-    p = Path(path)
-    if p.stat().st_size > memrec.MAX_TOTAL:
-        rep.truncated = True
+    data = memrec.read_export_bytes(path, rep)
+    if data is None:
         return []
-    data = p.read_bytes().removeprefix(b"\xef\xbb\xbf")
     try:
-        obj: Any = _decode(data)
+        obj: Any = memrec.decode_json(data)
     except ValueError, RecursionError:  # includes UnicodeDecodeError: not one JSON value
         return _scan_lines(data, rep)
     if isinstance(obj, list):
@@ -184,43 +174,20 @@ def _scan(path: str | Path, rep: memrec.Report) -> list[tuple[int, Any]]:
 
 
 def _scan_lines(data: bytes, rep: memrec.Report) -> list[tuple[int, Any]]:
-    lines = data.split(b"\n")
-    if lines and not lines[-1]:
-        lines.pop()
-    out: list[tuple[int, Any]] = []
-    for n, raw in enumerate(lines, 1):
-        raw = raw.removesuffix(b"\r")
-        if not raw.strip():
-            out.append((n, _BLANK))
-        elif len(raw) > memrec.MAX_LINE:
-            out.append((n, "line too long"))
-        else:
-            try:
-                out.extend(_doc(_decode(raw), n, rep))
-            except UnicodeDecodeError:
-                out.append((n, "not utf-8"))
-            except ValueError, RecursionError:
-                out.append((n, "bad json"))
-    return out
-
-
-def _from_items(items: list[tuple[int, Any]], rep: memrec.Report) -> Iterator[memrec.Record]:
-    kept = [(n, x) for n, x in items if x is not _BLANK]
-    rep.lines += len(items) - len(kept)
-    rep.blank += len(items) - len(kept)
-    yield from memrec.from_items(kept, rep)
+    return memrec.decode_lines(data, lambda doc, n: _doc(doc, n, rep))
 
 
 def read(path: str | Path, report: memrec.Report | None = None) -> Iterator[memrec.Record]:
     """Records of one Redis Agent Memory export. A missing file raises OSError; content never."""
     rep = report if report is not None else memrec.Report()
-    yield from _from_items(_scan(path, rep), rep)
+    yield from memrec.from_items_with_blanks(_scan(path, rep), rep)
 
 
 def manifest(path: str | Path) -> dict[str, Any]:
+    """Counts per record kind of what `read` yields."""
     rep = memrec.Report()
     counts: dict[str, int] = {"claim": 0, "chat": 0}
-    for rec in _from_items(_scan(path, rep), rep):
+    for rec in memrec.from_items_with_blanks(_scan(path, rep), rep):
         counts[rec.kind] = counts.get(rec.kind, 0) + 1
     return memrec.Manifest(
         source_tool=TOOL, adapter_version=ADAPTER_VERSION, counts=counts
