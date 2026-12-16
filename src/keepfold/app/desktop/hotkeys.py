@@ -103,6 +103,7 @@ def hotkey_setting() -> str:
 
 
 def save_hotkey(body: dict) -> str:
+    """Save `app.hotkey` from the page's body ({"hotkey": a HOTKEYS key}); ValueError otherwise."""
     k = body.get("hotkey")
     if not isinstance(k, str) or k not in HOTKEYS:
         raise ValueError(f"hotkey must be one of {', '.join(HOTKEYS)}")

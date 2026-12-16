@@ -154,7 +154,7 @@ def _when_launched(fn):  # tests replace this
 def _place(w) -> dict:
     """The window's size and place, from its closing handler. GTK runs that handler on its own
     thread, where pywebview's w.width and w.x queue work for that same thread and wait for it
-    forever (trial build 4: Quit, or the X, froze the app), so there read the Gtk.Window."""
+    forever (Quit, or the X, froze the app), so there read the Gtk.Window."""
     native = getattr(w, "native", None)
     if sys.platform.startswith("linux") and hasattr(native, "get_size"):
         (width, height), (x, y) = native.get_size(), native.get_position()
@@ -176,7 +176,7 @@ def _app_terminating() -> bool:
 
 def _login_launch() -> bool:  # tests replace this
     """Mac: this start is a login item's, its launch Apple Event marked 'lgit'. False when that
-    cannot be told, so the window shows. Not yet seen across a real login (port P3)."""
+    cannot be told, so the window shows."""
     try:
         ev = _appkit().NSAppleEventManager.sharedAppleEventManager().currentAppleEvent()
         prop = ev.paramDescriptorForKeyword_(AE_PROP) if ev is not None else None

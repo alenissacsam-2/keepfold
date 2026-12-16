@@ -28,7 +28,7 @@ __all__ = (
 
 
 SLEEP_S = 60  # this long in the tray, the page sleeps (WebView2's TrySuspendAsync)
-SAVES = "Recent saves"  # the tray item opening Tonight's Saves board (memory receipts, RCPT)
+SAVES = "Recent saves"  # the tray item opening Tonight's Saves board (what each app saved today)
 BOX = (560, 120)  # the quick-capture box, CSS px
 BOX_MAX = 440  # its height with the `?` hits listed
 # `--smoke` (release-apps.yml): wait this long for the page to load, then keep the window up this
@@ -74,7 +74,7 @@ class Desktop:
 
     def watch_first_load(self, echo=print, wait: float = FIRST_LOAD_S) -> None:
         """Mac/Linux, a shown start: a window whose page never loads (GTK or Cocoa failing
-        quietly, as trial build 2's icon did) leaves the page in the browser, so the app is never
+        quietly, as a bad icon did) leaves the page in the browser, so the app is never
         a process with no window. The tray, or Quit on the page, still quits."""
         w = self.win
         if w is None or w.events.loaded.wait(wait) or self.app.stop.is_set():
@@ -175,7 +175,7 @@ class Desktop:
         return False
 
     def _mac_quit(self) -> bool:
-        """Mac (owner, 28 Nov): Cmd+Q, or Quit in the app or Dock menu, quits as Mac users
+        """Mac: Cmd+Q, or Quit in the app or Dock menu, quits as Mac users
         expect; only the red button hides. pywebview asks every window's closing handler inside
         its AppDelegate's applicationShouldTerminate_, the red button only that window's. The
         OS's terminate is cancelled and the menu-bar Quit's clean stop runs instead."""
@@ -185,7 +185,7 @@ class Desktop:
         return True
 
     def saves(self) -> bool:
-        """The tray's Recent saves (PLAN 4.1): the window on Tonight, whose Saves board lists
+        """The tray's Recent saves: the window on Tonight, whose Saves board lists
         what each app saved today, with Undo."""
         url = f"http://{server.HOST}:{self.app.port}/manage?t={self.app.token}#tonight"
         if self.win is None:
@@ -196,6 +196,7 @@ class Desktop:
         return self.show()
 
     def capture_label(self) -> str:
+        """The tray item's text, with the hotkey's name when there is one."""
         key = self.hotkey.label() if self.hotkey is not None else None
         return t("Quick capture ({key})", key=key) if key else t("Quick capture")
 
@@ -214,6 +215,7 @@ class Desktop:
         t.start()
 
     def minimized(self) -> None:
+        """The window was minimised: note it and relock the Private switch."""
         self.state = "minimized"
         self.app.lock()  # the Private switch relocks when the window is minimised
 
@@ -238,6 +240,7 @@ class Desktop:
         self.app.quit({})  # cancels a running job and sets app.stop
 
     def notify(self, text: str) -> None:
+        """Show a notification through the OS's own centre (the tray icon on Windows)."""
         if sys.platform == "darwin":
             notifier._notify_mac(text)
         elif sys.platform.startswith("linux"):
@@ -246,6 +249,7 @@ class Desktop:
             self.tray.notify(text, "Keepfold")
 
     def toggle_autostart(self) -> None:
+        """The tray item: flip Start at login, and tell the user what the OS asks next."""
         try:
             if note := settings.set_autostart(not autostart_state()["enabled"]).get("note"):
                 self.notify(note)  # a Mac login item the user must allow

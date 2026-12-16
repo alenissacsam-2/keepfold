@@ -50,7 +50,7 @@ SM_ENABLED, SM_APPROVAL = 1, 2  # SMAppServiceStatusEnabled, ...RequiresApproval
 APPROVE = "Allow Keepfold in System Settings > General > Login Items to start it at login."
 # app.notify in config.yaml: on by default, but OPT_IN ones only when explicitly true
 NOTIFY = ("reviews", "exams", "jobs", "updates", "letter")
-OPT_IN = ("letter",)  # D-6: the morning letter's notification is silent unless turned on
+OPT_IN = ("letter",)  # the morning letter's notification is silent unless turned on
 
 _lock = threading.Lock()
 
@@ -59,10 +59,12 @@ _lock = threading.Lock()
 
 
 def state_file() -> Path:
+    """The file holding the window's place and the notifications already sent."""
     return Path.home() / ".keepfold" / "desktop.json"
 
 
 def load_state() -> dict:
+    """desktop.json as a dict ({} when missing or unreadable)."""
     try:
         d = json.loads(state_file().read_text(encoding="utf-8"))
     except OSError, ValueError:
@@ -151,7 +153,7 @@ def _autostart_supported() -> bool:
 
 
 def _smapp():  # tests replace this: never the real login items in a test
-    """The frozen Mac app as its own login item (SMAppService, macOS 13+). Spike S4: a
+    """The frozen Mac app as its own login item (SMAppService, macOS 13+). A
     LaunchAgent shows as "Unknown Developer" and notifies again after every update."""
     from ServiceManagement import SMAppService
 
@@ -159,6 +161,8 @@ def _smapp():  # tests replace this: never the real login items in a test
 
 
 def autostart_state() -> dict:
+    """Whether Start at login is offered and on here, its label, and a note when the Mac asks
+    the user to allow it."""
     from keepfold import app_bundle
 
     if app_bundle._mac_app():
@@ -173,38 +177,52 @@ def autostart_state() -> dict:
     return {"supported": on, "enabled": enabled, "label": autostart_label()}
 
 
+def _set_mac_login_item(enabled: bool) -> None:
+    """Register or unregister the Mac app as its own login item (SMAppService)."""
+    svc = _smapp()
+    ok, err = (svc.registerAndReturnError_ if enabled else svc.unregisterAndReturnError_)(None)
+    # registered but waiting for approval counts as on; autostart_state says where
+    if not ok and (svc.status() in (SM_ENABLED, SM_APPROVAL)) != enabled:
+        why = err.localizedDescription() if err is not None else "no reason given"
+        raise ValueError(f"Start at login could not be turned {'on' if enabled else 'off'}: {why}")
+    autostart_file().unlink(missing_ok=True)  # the LaunchAgent this replaces
+
+
+def _set_windows_run_value(enabled: bool) -> None:
+    """Add or remove the Run value that starts Keepfold hidden in the tray at sign-in."""
+    if enabled:
+        status.run_set(autostart_command(), AUTOSTART)
+    else:
+        status.run_delete(AUTOSTART)
+
+
+def _set_login_file(enabled: bool) -> None:
+    """Write or delete the Linux XDG autostart entry (or the Mac LaunchAgent's file)."""
+    if (f := autostart_file()) is None:
+        raise ValueError("Start at login is not offered on this system.")
+    if not enabled:
+        f.unlink(missing_ok=True)
+        return
+    kind = f.suffix
+    text = status.render_login(
+        kind, AUTOSTART_ID if kind == ".plist" else "Keepfold", autostart_args()
+    )
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(text, encoding="utf-8", newline="\n")
+
+
 def set_autostart(enabled: bool) -> dict:
     """Start with Windows (Start at login on Mac and Linux) on or off, only on the user's click
-    (D-11: the first-run guide's ticked box, the tray, Settings). Either choice counts as made
+    (the first-run guide's ticked box, the tray, Settings). Either choice counts as made
     (`autostart_asked`), so the guide's box shows it next time instead of its default."""
     from keepfold import app_bundle
 
     if app_bundle._mac_app():
-        svc = _smapp()
-        ok, err = (svc.registerAndReturnError_ if enabled else svc.unregisterAndReturnError_)(None)
-        # registered but waiting for approval counts as on; autostart_state says where
-        if not ok and (svc.status() in (SM_ENABLED, SM_APPROVAL)) != enabled:
-            why = err.localizedDescription() if err is not None else "no reason given"
-            raise ValueError(
-                f"Start at login could not be turned {'on' if enabled else 'off'}: {why}"
-            )
-        autostart_file().unlink(missing_ok=True)  # the LaunchAgent this replaces
+        _set_mac_login_item(enabled)
     elif sys.platform == "win32":
-        if enabled:
-            status.run_set(autostart_command(), AUTOSTART)
-        else:
-            status.run_delete(AUTOSTART)
-    elif (f := autostart_file()) is None:
-        raise ValueError("Start at login is not offered on this system.")
-    elif enabled:
-        kind = f.suffix
-        text = status.render_login(
-            kind, AUTOSTART_ID if kind == ".plist" else "Keepfold", autostart_args()
-        )
-        f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_text(text, encoding="utf-8", newline="\n")
+        _set_windows_run_value(enabled)
     else:
-        f.unlink(missing_ok=True)
+        _set_login_file(enabled)
     _merge_app(lambda a: {**a, "autostart_asked": True})
     return autostart_state()
 
@@ -218,12 +236,14 @@ def update_check() -> bool:
 
 
 def notify_settings() -> dict:
+    """Which notifications are on: each of NOTIFY, with the OPT_IN ones off unless set to true."""
     n = _app_cfg().get("notify")
     n = n if isinstance(n, dict) else {}
     return {k: n.get(k) is True if k in OPT_IN else n.get(k) is not False for k in NOTIFY}
 
 
 def save_notify(body: dict) -> dict:
+    """Turn notifications on or off from the page's body ({name: bool}); ValueError otherwise."""
     if not body or set(body) - set(NOTIFY) or not all(isinstance(v, bool) for v in body.values()):
         raise ValueError(f"send true or false for any of {', '.join(NOTIFY)}")
 

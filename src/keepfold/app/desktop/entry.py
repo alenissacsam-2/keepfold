@@ -91,6 +91,124 @@ def _geometry(webview) -> dict:
     return out
 
 
+def _no_window_fallback(root, error, *, hidden: bool, port: int, echo, smoke: bool) -> None:
+    """No window is possible: say why, then run the browser app (nothing when hidden, at login)."""
+    echo(f"Keepfold app: no app window ({type(error).__name__}: {error}); using the browser")
+    if smoke:
+        raise SystemExit(1) from None
+    if not hidden:  # at login: no browser tab nobody asked for
+        server.run(root, port=port, echo=echo)
+
+
+def _add_tray_and_logout_watch(d: Desktop, echo) -> None:
+    """The tray icon and the logout watch; each is optional and its absence is noted."""
+    try:
+        d.tray = _tray(d)
+    except Exception as e:  # noqa: BLE001  (no tray: closing the window quits)
+        echo(f"Keepfold app: no tray icon ({type(e).__name__}: {e})")
+    try:
+        d.logout_watch = os_hooks._watch_logout(d.quit)
+    except Exception as e:  # noqa: BLE001  (no pyobjc or gi: the OS ends the app as before)
+        echo(f"Keepfold app: logout is not watched ({type(e).__name__}: {e})")
+
+
+def _create_windows(d: Desktop, webview, url: str, *, hidden: bool):
+    """The main window and the hidden quick-capture box, with the handlers that keep Keepfold in
+    the tray. Returns the main window's events."""
+    d.win = webview.create_window(
+        "Keepfold",
+        url,
+        hidden=hidden,
+        min_size=MIN_SIZE,
+        background_color=window_ground(),
+        **_geometry(webview),
+    )
+    ev = d.win.events
+    ev.closing += d.closing
+    ev.minimized += d.minimized
+    ev.maximized += lambda: setattr(d, "state", "maximized")
+    ev.restored += lambda: setattr(d, "state", "normal")
+    parts = urlsplit(url)  # quick capture's box: made now, hidden, shown by the hotkey
+    d.box = webview.create_window(
+        "Quick capture",
+        f"{parts.scheme}://{parts.netloc}/capture?t={d.app.token}",
+        hidden=True,
+        frameless=True,
+        on_top=True,
+        resizable=False,
+        width=BOX[0],
+        height=BOX[1],
+        background_color=window_ground(),
+    )
+    d.box.events.closing += d.box_closing
+    d.sleep_later(d.box)  # hidden until the first press: no awake renderer meanwhile
+    return ev
+
+
+def _start_hotkey(d: Desktop, echo) -> None:
+    """Quick capture's global hotkey; on a Mac it is registered here, on the main thread."""
+    try:
+        d.hotkey = _hotkey(d.capture)
+        if d.hotkey is not None:
+            d.hotkey.start()
+            d.refresh_tray()  # its Quick capture text names the key
+    except Exception as e:  # noqa: BLE001  (no Carbon: the tray's Quick capture still works)
+        d.hotkey = None
+        echo(f"Keepfold app: no quick capture key ({type(e).__name__}: {e})")
+
+
+def _watch_how_started(d: Desktop, hidden: bool, echo) -> None:
+    """A hidden start sleeps the page until the window is first opened; a Mac login item (which
+    passes no --hidden) is told apart from a launch by the user."""
+    if hidden:  # Start with Windows: the page sleeps until the window is first opened
+        d.sleep_later()
+        return
+    from keepfold import app_bundle
+
+    if app_bundle._mac_app():  # its login item passes no --hidden: tell from the launch
+        try:
+            d.launch_watch = os_hooks._when_launched(d.launched)
+        except Exception as e:  # noqa: BLE001  (no pyobjc: the window shows)
+            echo(f"Keepfold app: a login start is not told apart ({e})")
+
+
+def _start_window_threads(d: Desktop, hidden: bool, smoke: bool, echo) -> None:
+    """The thread that ends the window at Quit, and the smoke check or first-load watch."""
+    threading.Thread(target=d.end, daemon=True, name="keepfold-end").start()
+    if smoke:
+        threading.Thread(target=d.smoke, args=(echo,), daemon=True, name="keepfold-smoke").start()
+    elif not hidden and sys.platform != "win32":  # WebView2 failing raises below instead
+        threading.Thread(
+            target=d.watch_first_load, args=(echo,), daemon=True, name="keepfold-first-load"
+        ).start()
+
+
+def _serve_windows(d: Desktop, webview, url: str, *, hidden: bool, smoke: bool, echo) -> None:
+    """Build the windows and block this (main) thread in the toolkit's loop until they close."""
+    ev = _create_windows(d, webview, url, hidden=hidden)
+    _start_hotkey(d, echo)
+    _watch_how_started(d, hidden, echo)
+    menu = {}
+    if d.tray is None and sys.platform != "win32":
+        menu = {"menu": _window_menu(d, webview.menu)}
+        ev.closed += d.quit  # the hidden box would keep webview.start running
+    _start_window_threads(d, hidden, smoke, echo)
+    webview.start(icon=str(_window_icon()), **menu)
+
+
+def _stop_everything(d: Desktop, srv, app, *, smoke: bool) -> None:
+    """After the window loop: stop the hotkey, the server and the tray, and clean up."""
+    app.stop.set()
+    if d.hotkey is not None:
+        d.hotkey.stop()
+    srv.shutdown()
+    if d.tray is not None:
+        d.tray.stop()
+    server.finish(srv, app)
+    if smoke:
+        _smoke_deadline(False)
+
+
 def run(
     root: Path | None, *, hidden: bool = False, port: int = 0, echo=print, smoke: bool = False
 ) -> None:
@@ -100,11 +218,7 @@ def run(
     try:
         webview = _webview()
     except Exception as e:  # noqa: BLE001  (ImportError, pythonnet's errors, no WebView2)
-        echo(f"Keepfold app: no app window ({type(e).__name__}: {e}); using the browser")
-        if smoke:
-            raise SystemExit(1) from None
-        if not hidden:  # at login: no browser tab nobody asked for
-            server.run(root, port=port, echo=echo)
+        _no_window_fallback(root, e, hidden=hidden, port=port, echo=echo, smoke=smoke)
         return
     if smoke:
         _smoke_deadline(True)
@@ -123,80 +237,14 @@ def run(
         daemon=True,
         name="keepfold-app-http",
     ).start()
-    try:
-        d.tray = _tray(d)
-    except Exception as e:  # noqa: BLE001  (no tray: closing the window quits)
-        echo(f"Keepfold app: no tray icon ({type(e).__name__}: {e})")
-    try:
-        d.logout_watch = os_hooks._watch_logout(d.quit)
-    except Exception as e:  # noqa: BLE001  (no pyobjc or gi: the OS ends the app as before)
-        echo(f"Keepfold app: logout is not watched ({type(e).__name__}: {e})")
+    _add_tray_and_logout_watch(d, echo)
     notes = Notifier(app, d.notify)
     app.jobs.on_end = notes.job_ended
     threading.Thread(target=notes.loop, args=(echo,), daemon=True, name="keepfold-notify").start()
     echo(f"Keepfold app: {url.split('?')[0]}")  # never the key (?t=): stdout may be a shared log
     echo("Closing the window keeps Keepfold in the tray; Quit there stops it.")
     try:
-        d.win = webview.create_window(
-            "Keepfold",
-            url,
-            hidden=hidden,
-            min_size=MIN_SIZE,
-            background_color=window_ground(),
-            **_geometry(webview),
-        )
-        ev = d.win.events
-        ev.closing += d.closing
-        ev.minimized += d.minimized
-        ev.maximized += lambda: setattr(d, "state", "maximized")
-        ev.restored += lambda: setattr(d, "state", "normal")
-        parts = urlsplit(url)  # quick capture's box: made now, hidden, shown by the hotkey
-        d.box = webview.create_window(
-            "Quick capture",
-            f"{parts.scheme}://{parts.netloc}/capture?t={app.token}",
-            hidden=True,
-            frameless=True,
-            on_top=True,
-            resizable=False,
-            width=BOX[0],
-            height=BOX[1],
-            background_color=window_ground(),
-        )
-        d.box.events.closing += d.box_closing
-        d.sleep_later(d.box)  # hidden until the first press: no awake renderer meanwhile
-        try:
-            d.hotkey = _hotkey(d.capture)
-            if d.hotkey is not None:  # on a Mac: here, on the main thread
-                d.hotkey.start()
-                d.refresh_tray()  # its Quick capture text names the key
-        except Exception as e:  # noqa: BLE001  (no Carbon: the tray's Quick capture still works)
-            d.hotkey = None
-            echo(f"Keepfold app: no quick capture key ({type(e).__name__}: {e})")
-        if hidden:  # Start with Windows: the page sleeps until the window is first opened
-            d.sleep_later()
-        else:
-            from keepfold import app_bundle
-
-            if app_bundle._mac_app():  # its login item passes no --hidden: tell from the launch
-                try:
-                    d.launch_watch = os_hooks._when_launched(d.launched)
-                except Exception as e:  # noqa: BLE001  (no pyobjc: the window shows)
-                    echo(f"Keepfold app: a login start is not told apart ({e})")
-        menu = {}
-        if d.tray is None and sys.platform != "win32":
-            menu = {"menu": _window_menu(d, webview.menu)}
-            ev.closed += d.quit  # the hidden box would keep webview.start running
-        threading.Thread(target=d.end, daemon=True, name="keepfold-end").start()
-        if smoke:
-            threading.Thread(
-                target=d.smoke, args=(echo,), daemon=True, name="keepfold-smoke"
-            ).start()
-        elif not hidden and sys.platform != "win32":  # WebView2 failing raises below instead
-            threading.Thread(
-                target=d.watch_first_load, args=(echo,), daemon=True, name="keepfold-first-load"
-            ).start()
-        # blocks this (main) thread until the window is destroyed
-        webview.start(icon=str(_window_icon()), **menu)
+        _serve_windows(d, webview, url, hidden=hidden, smoke=smoke, echo=echo)
     except Exception as e:  # noqa: BLE001  (WebView2 failed to start: the page in the browser)
         echo(f"Keepfold app: the window failed ({type(e).__name__}: {e}); using the browser")
         d.win = None
@@ -204,15 +252,7 @@ def run(
             d.show()
         app.stop.wait()  # the tray's Open Keepfold now opens the browser
     finally:
-        app.stop.set()
-        if d.hotkey is not None:
-            d.hotkey.stop()
-        srv.shutdown()
-        if d.tray is not None:
-            d.tray.stop()
-        server.finish(srv, app)
-        if smoke:
-            _smoke_deadline(False)
+        _stop_everything(d, srv, app, smoke=smoke)
     if smoke and not d.smoke_ok:
         raise SystemExit(1)
 

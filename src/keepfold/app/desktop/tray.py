@@ -6,6 +6,7 @@ from __future__ import annotations
 import os
 import sys
 import threading
+from dataclasses import dataclass
 from pathlib import Path
 
 from keepfold.i18n import t
@@ -38,7 +39,7 @@ __all__ = (
 
 ICON = Path(__file__).resolve().parents[2] / "assets" / "keepfold.ico"  # scripts/make_icon.py
 # Linux's window icon: GTK's gdk-pixbuf cannot read the .ico's PNG-compressed sizes, and a
-# window whose icon fails to load is never made (trial build 2's blank, hung GUI smoke test)
+# window whose icon fails to load is never made (a blank, hung GUI smoke test)
 ICON_PNG = ICON.with_suffix(".png")
 
 
@@ -79,24 +80,26 @@ _LEGS = tuple(
 _HAIR = _pts("182 147 256 128 256 206 182 226")  # a crease round the ink face, for a dark tray
 
 
-def mark(size: int):
-    """The Keepfold logo at `size` px (Pillow, already a dependency): the mascot's box on a clear
-    ground. Legs from 48 px up; 17 to 47 px the box alone; at 16 px or less the lid and the crease
-    go and the eyes grow. The tray, the window, the shortcuts and Keepfold.exe all use it
-    (scripts/make_icon.py writes assets/keepfold.ico)."""
-    from PIL import Image, ImageDraw
+_SUPERSAMPLE = 4  # the logo is drawn at 4x and scaled down
 
-    k = 4  # drawn at 4x and scaled down
-    legs, tiny = size >= 48, size <= 16
-    x0, y0, w, h = (125, 101, 136, 130) if tiny else (124, 68, 140, 192 if legs else 162)
-    unit = size * k / max(w, h)
-    ox, oy = (size * k - w * unit) / 2, (size * k - h * unit) / 2
-    img = Image.new("RGBA", (size * k, size * k), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(img)
 
-    def p(pt):
-        return ((pt[0] - x0) * unit + ox, (pt[1] - y0) * unit + oy)
+@dataclass(frozen=True)
+class _Scale:
+    """Where the logo's art units land on the canvas: `p` maps one point of the art."""
 
+    x0: float
+    y0: float
+    unit: float
+    ox: float
+    oy: float
+
+    def p(self, pt):
+        return ((pt[0] - self.x0) * self.unit + self.ox, (pt[1] - self.y0) * self.unit + self.oy)
+
+
+def _draw_box(draw, scale: _Scale, size: int, *, legs: bool, tiny: bool) -> None:
+    """The legs (from 48 px up), the box's faces and the crease round its ink face."""
+    p = scale.p
     if legs:
         for leg in _LEGS:
             draw.polygon([p(q) for q in leg], fill=LEG)
@@ -105,11 +108,37 @@ def mark(size: int):
         if (size <= 32 and i == 1) or (tiny and i in (4, 5)):
             continue
         draw.polygon([p(q) for q in poly], fill=colour)
-    draw.line([p(q) for q in _HAIR], fill=CREASE, width=max(1, round(6.3 * unit)), joint="curve")
-    r = max((9 if tiny else 6.5 if size <= 32 else 5) * unit, k)  # an eye is 2 px across at least
+    draw.line(
+        [p(q) for q in _HAIR], fill=CREASE, width=max(1, round(6.3 * scale.unit)), joint="curve"
+    )
+
+
+def _draw_eyes(draw, scale: _Scale, size: int, *, tiny: bool) -> None:
+    """The two eyes, larger at 16 px and under."""
+    # an eye is 2 px across at least
+    r = max((9 if tiny else 6.5 if size <= 32 else 5) * scale.unit, _SUPERSAMPLE)
     for cx, cy in ((204, 178), (237, 169)) if tiny else ((203, 176), (238, 166)):
-        c = p((cx, cy))
+        c = scale.p((cx, cy))
         draw.ellipse((c[0] - r, c[1] - r, c[0] + r, c[1] + r), fill=EYE)
+
+
+def mark(size: int):
+    """The Keepfold logo at `size` px (Pillow, already a dependency): the mascot's box on a clear
+    ground. Legs from 48 px up; 17 to 47 px the box alone; at 16 px or less the lid and the crease
+    go and the eyes grow. The tray, the window, the shortcuts and Keepfold.exe all use it
+    (scripts/make_icon.py writes assets/keepfold.ico)."""
+    from PIL import Image, ImageDraw
+
+    k = _SUPERSAMPLE
+    legs, tiny = size >= 48, size <= 16
+    x0, y0, w, h = (125, 101, 136, 130) if tiny else (124, 68, 140, 192 if legs else 162)
+    unit = size * k / max(w, h)
+    ox, oy = (size * k - w * unit) / 2, (size * k - h * unit) / 2
+    scale = _Scale(x0, y0, unit, ox, oy)
+    img = Image.new("RGBA", (size * k, size * k), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    _draw_box(draw, scale, size, legs=legs, tiny=tiny)
+    _draw_eyes(draw, scale, size, tiny=tiny)
     return img.resize((size, size), Image.LANCZOS)
 
 

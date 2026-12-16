@@ -30,7 +30,7 @@ __all__ = (
 )
 
 
-LETTER_HOURS = (6, 12)  # D8 §7.3: after 06:00, while the letter's Morning card shows
+LETTER_HOURS = (6, 12)  # after 06:00, while the letter's Morning card shows
 EXAM_DAYS = (3, 1)
 FIRST_S, EVERY_S = 60, 30 * 60  # the first daily check after start, then every 30 minutes
 KEEP_DAYS = 40  # a sent notification's key is remembered this long
@@ -59,40 +59,62 @@ def _letter_note(lt: dict) -> str | None:
     return ", ".join(parts) or None
 
 
-def daily_notes(root: Path, now: datetime) -> list[tuple[str, str]]:
-    """Today's (key, text) notes: reviews due and exams in 3 days or tomorrow, counted and named
-    from non-private concepts and assessments only; the morning letter's counts (opt-in, D-6).
-    Each key is sent once (`Notifier.daily`)."""
+def _review_notes(vault, day: str) -> list[tuple[str, str]]:
+    """One note counting the reviews due today (non-private concepts only), or none."""
     from keepfold import planner
     from keepfold.catalog import Catalog
+
+    cat = Catalog.load(vault)
+    states, _ = planner.current_states(vault, day, cat)
+    hide = planner.hidden(vault, cat)
+    n = sum(1 for c, st in states.items() if c not in hide and planner.is_due(st, day))
+    if not n:
+        return []
+    return [(f"reviews:{day}", tn(n, "{n} review due today", "{n} reviews due today"))]
+
+
+def _exam_notes(vault, day: str) -> list[tuple[str, str]]:
+    """A note for each non-private assessment in 3 days or tomorrow."""
+    from keepfold import planner
+
+    out = []
+    for a in planner._upcoming(vault, date.fromisoformat(day)):
+        if not a["private"] and a["days"] in EXAM_DAYS:
+            name = (a["company"] or a["id"])[:60]
+            text = (
+                t("{name} test tomorrow", name=name)
+                if a["days"] == 1
+                else t("{name} test in {days} days", name=name, days=a["days"])
+            )
+            out.append((f"exam:{a['id']}:{a['date']}:{a['days']}", text))
+    return out
+
+
+def _letter_notes(vault, now: datetime, day: str) -> list[tuple[str, str]]:
+    """The morning letter's counts, once a letter; a full screen waits."""
+    from keepfold.browse import titles
+    from keepfold.night import letter
+
+    if not titles.full_screen() and (text := _letter_note(letter.build(vault, now))):
+        return [(f"letter:{day}", text)]
+    return []
+
+
+def daily_notes(root: Path, now: datetime) -> list[tuple[str, str]]:
+    """Today's (key, text) notes: reviews due and exams in 3 days or tomorrow, counted and named
+    from non-private concepts and assessments only; the morning letter's counts (opt-in).
+    Each key is sent once (`Notifier.daily`)."""
     from keepfold.events import local_day
     from keepfold.vault import Vault
 
     on, vault, day = notify_settings(), Vault(root), local_day(now)
     out = []
     if on["reviews"]:
-        cat = Catalog.load(vault)
-        states, _ = planner.current_states(vault, day, cat)
-        hide = planner.hidden(vault, cat)
-        n = sum(1 for c, st in states.items() if c not in hide and planner.is_due(st, day))
-        if n:
-            out.append((f"reviews:{day}", tn(n, "{n} review due today", "{n} reviews due today")))
+        out += _review_notes(vault, day)
     if on["exams"]:
-        for a in planner._upcoming(vault, date.fromisoformat(day)):
-            if not a["private"] and a["days"] in EXAM_DAYS:
-                name = (a["company"] or a["id"])[:60]
-                text = (
-                    t("{name} test tomorrow", name=name)
-                    if a["days"] == 1
-                    else t("{name} test in {days} days", name=name, days=a["days"])
-                )
-                out.append((f"exam:{a['id']}:{a['date']}:{a['days']}", text))
+        out += _exam_notes(vault, day)
     if on["letter"] and LETTER_HOURS[0] <= now.astimezone().hour < LETTER_HOURS[1]:
-        from keepfold.browse import titles
-        from keepfold.night import letter
-
-        if not titles.full_screen() and (text := _letter_note(letter.build(vault, now))):
-            out.append((f"letter:{day}", text))  # once a letter; a full screen waits
+        out += _letter_notes(vault, now, day)
     return out
 
 
@@ -103,6 +125,7 @@ class Notifier:
         self.app, self.send = app, send
 
     def daily(self, now: datetime | None = None) -> None:
+        """Send today's notes that were not sent yet, and remember their keys for KEEP_DAYS."""
         from keepfold.events import local_day
 
         if self.app.entry() is None:  # no vault yet
@@ -125,6 +148,7 @@ class Notifier:
             )
 
     def loop(self, echo=print) -> None:
+        """The daily check: first after FIRST_S, then every EVERY_S, until the app stops."""
         wait = FIRST_S
         while not self.app.stop.wait(wait):
             wait = EVERY_S
