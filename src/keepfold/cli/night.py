@@ -60,8 +60,8 @@ def _night_counts(c: dict) -> str:
     )
 
 
-def _night_pass_json(name: str, p: dict) -> dict:
-    """One pass of `night status --json`: the facts its text lines are made from."""
+def _night_pass_facts(name: str, p: dict) -> dict:
+    """One pass of `night status`, as the facts its text lines (and `--json`) are made from."""
     from keepfold.night import health
 
     last = p.get("last_run") or p.get("last_ok")
@@ -76,6 +76,17 @@ def _night_pass_json(name: str, p: dict) -> dict:
     }
 
 
+def _print_night_pass(f: dict, on: bool) -> None:
+    typer.echo(f"{f['label']} ({f['name']}): {'on' if on else 'off'}")
+    typer.echo("  last run: " + (f["last_run"] or "never"))
+    if f["counts"]:
+        typer.echo(f"  last result: {_night_counts(f['counts'])}")
+    if f["waiting"]:
+        typer.echo(f"  waiting for {NIGHT_WAIT.get(f['waiting'], f['waiting'])}")
+    if f["fails"]:
+        typer.echo(f"  failing: {f['fails']} in a row ({f['last_error']})")
+
+
 @night_app.command("status")
 @cli_command
 def night_status(json_out: JsonOpt = False, vault: VaultOpt = None) -> None:
@@ -88,24 +99,12 @@ def night_status(json_out: JsonOpt = False, vault: VaultOpt = None) -> None:
     v = open_vault(vault)
     on = flags.night()
     rows = {p["name"]: p for p in health.view(v.root)["passes"]}
+    facts = [_night_pass_facts(name, rows.get(name) or {}) for name in passes._passes]
     if json_out:
-        echo_json(
-            {"on": on, "passes": [_night_pass_json(n, rows.get(n) or {}) for n in passes._passes]}
-        )
+        echo_json({"on": on, "passes": facts})
         return
-    for name in passes._passes:
-        p = rows.get(name) or {}
-        typer.echo(f"{health.PASSES.get(name, name)} ({name}): {'on' if on else 'off'}")
-        last = p.get("last_run") or p.get("last_ok")
-        typer.echo(
-            "  last run: " + (f"{datetime.fromtimestamp(last):%Y-%m-%d %H:%M}" if last else "never")
-        )
-        if p.get("counts"):
-            typer.echo(f"  last result: {_night_counts(p['counts'])}")
-        if p.get("waiting"):
-            typer.echo(f"  waiting for {NIGHT_WAIT.get(p['waiting'], p['waiting'])}")
-        if p.get("fails"):
-            typer.echo(f"  failing: {p['fails']} in a row ({p.get('last_error')})")
+    for f in facts:
+        _print_night_pass(f, on)
     if not on:
         typer.echo(
             "The night passes are off; `keepfold night on` turns them on (they run "

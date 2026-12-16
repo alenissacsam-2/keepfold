@@ -40,6 +40,7 @@ def claims_cmd(
     summary: Annotated[
         bool, typer.Option("--summary", help="How well Keepfold knows you, per me/ page.")
     ] = False,
+    *,
     days: Annotated[int, typer.Option(help="With --unasked: days of me/ changes.")] = 14,
     json_out: JsonOpt = False,
     vault: VaultOpt = None,
