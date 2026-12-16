@@ -247,6 +247,25 @@ def test_llm_test_exits_1_when_the_runner_gives_no_valid_answer(monkeypatch, ans
     assert runner.invoke(app, ["llm", "test"]).exit_code == code
 
 
+@pytest.mark.parametrize("flag, code", [("--ann", 1), (None, 0)])
+def test_model_download_without_a_vault_says_so_on_stderr(monkeypatch, tmp_path, flag, code):
+    """`--ann` asked for an index that was not built (1); the model itself downloaded (0)."""
+    from keepfold.cli import model
+    from keepfold.vault import VaultError
+
+    def no_vault(*a, **k):
+        raise VaultError("no_vault", "no vault here")
+
+    monkeypatch.setattr(model, "_download_setup", lambda: None)
+    monkeypatch.setattr(model, "_fetch_search_model", lambda *a: None)
+    monkeypatch.setattr(model, "open_vault", no_vault)
+    monkeypatch.setattr("keepfold.ann_usearch.install", lambda say: None)
+    monkeypatch.setenv("KEEPFOLD_HOME", str(tmp_path))
+    result = runner.invoke(app, ["model", "download", *([flag] if flag else [])])
+    assert result.exit_code == code, result.output
+    assert "no vault indexed" in result.stderr and "no vault indexed" not in result.stdout
+
+
 # It was 3.4 s. The aim is 1.2 s, but on the maintainer's PC typer and rich alone import in 0.7 s,
 # building the 145 commands takes 0.2 s and finding the business plugin 0.2 s, so this holds 1.5 s.
 HELP_BUDGET_S = 1.5

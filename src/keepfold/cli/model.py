@@ -214,6 +214,10 @@ def _download_voice_model() -> None:
     typer.echo(f"speech model ready in {semantic.models_dir()}")
 
 
+class _NoVault(Exception):
+    """`--ann` found no vault to index: told apart from the install errors below."""
+
+
 def _download_ann_index(vault: Path | None) -> None:
     """`model download --ann`: the usearch package, then the fast index of every large store."""
     from keepfold import ann_usearch
@@ -225,8 +229,10 @@ def _download_ann_index(vault: Path | None) -> None:
         try:
             n = ann_usearch.build_all(open_vault(vault).root, typer.echo)
         except VaultError as e:
-            typer.echo(f"no vault indexed: {e}")
-            n = 0
+            typer.echo(f"no vault indexed: {e}", err=True)
+            raise _NoVault from None
+    except _NoVault:  # asked for an index that was not built
+        raise typer.Exit(1) from None
     except Exception as e:  # noqa: BLE001  (a plain sentence, never a traceback)
         typer.echo(
             f"The fast index install stopped ({e}). Try again later or on another network.",
@@ -307,7 +313,7 @@ def _download_search_model(vault: Path | None, preset: str | None) -> None:
     try:
         v = open_vault(vault)
     except VaultError as e:
-        typer.echo(f"no vault indexed: {e}")
+        typer.echo(f"no vault indexed: {e}", err=True)  # the download itself succeeded: exit 0
         return
     if p == semantic.DEFAULT:
         _build(v, embed)
