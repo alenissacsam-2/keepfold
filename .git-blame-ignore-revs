@@ -1,2 +1,11 @@
 # ruff format over every Python file: mechanical, no hand edits
 d42ce3daec214d21d8a721b5f12dbaae9c55a227
+# readability batch 1a: dashboard, planner, chat_import, browse/build split into modules and their functions cut down (no behaviour change)
+3c179b75a3c779e079f992730b6178125a06e973
+c3e548c750ef438664ede4687afaa21d045ba2de
+f11573ba915fc83c69747dfb3e98665096d46177
+d1669f0231dafd3e649391137f9ae09ae0de84f4
+aa2dbdb5203324e3c253c735afbea9cbeab1ead8
+7989251915f71459ec22c76189dee8ed6874b02f
+f5564e1a4818b613f9c1dfc052ebe97a7a2e2d59
+cbd763dbc4913dda12d650ba8fe656d7768bc721
