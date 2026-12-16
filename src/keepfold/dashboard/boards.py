@@ -1,15 +1,16 @@
-"""Home's signals: how much of the vault serves study, build and research; first steps."""
+"""Home's boards: how much of the vault serves study, build and research, and first steps.
+
+`signals` counts pages and events per Home group (study, build, research) so Home can order its
+boards by use; `get_started` says whether a vault is new enough for the Get started card. Both
+are folds over the page rows and events that `dashboard.data` has already built, never stored.
+"""
 
 from __future__ import annotations
 
 import operator
 from datetime import date, timedelta
 
-from keepfold import (
-    flags,
-    profiles,
-    taint,
-)
+from keepfold import flags, profiles, taint
 from keepfold.dashboard.rows import _IMPORTED, _imported, _is_ambient
 from keepfold.vault import Vault
 
@@ -30,7 +31,7 @@ def studies(vault: Vault, events: list[dict], notes: dict | None = None) -> bool
     return any(e.get("kind") == "grade" and e.get("id") not in voided for e in events)
 
 
-# UX-E: Home's boards by the signal they serve (web/src/dash/home/model.ts, HOME_GROUPS)
+# Home's boards, by the signal they serve (web/src/dash/home/model.ts has the same list)
 HOME_GROUPS = ("study", "build", "research")
 RECENT_DAYS = 30  # a page or event this recent counts twice
 BUILD_KINDS = ("project", "decision", "loop")  # the "Projects, decisions and loops" lobe
@@ -59,18 +60,18 @@ NEW_PAGES = 10  # Get started: a vault with fewer pages of its own is new
 # a body -> its import `Source:` label: a build reuses an unchanged page's row and body (the same
 # string), so `signals` scans each body once (the scan cost ~8 ms on 5k pages every build)
 class _ByBody(dict):
-    """`fn(body)` kept for each body: `memo[body]` computes it on the first look (no `.get` and
-    None check in the per-page loop)."""
+    """`compute(body)` kept for each body: `memo[body]` computes it on the first look (no `.get`
+    and None check in the per-page loop)."""
 
-    def __init__(self, fn):
+    def __init__(self, compute):
         super().__init__()
-        self.fn = fn
+        self.compute = compute
 
     def __missing__(self, body: str):
         if len(self) > 100_000:  # many vaults in one process (tests): start again
             self.clear()
-        v = self[body] = self.fn(body)
-        return v
+        value = self[body] = self.compute(body)
+        return value
 
 
 # a page's Home group by its kind, and by its `Source:` label (coding wins over research)
@@ -86,7 +87,100 @@ _BODY_GROUP = _ByBody(lambda body: _LABEL_GROUP.get(_LABELS[body]))  # a resourc
 
 
 def _label(p: dict) -> str:
+    """A page row's import `Source:` label (the empty string when it has none)."""
     return _LABELS[p["body"]]
+
+
+def _loose_page_group(page: dict, linking: list) -> str | None:
+    """The group of a page whose kind serves none: a coding app's chat or repo page is build; a
+    note that links something goes to `linking`, to be counted if it links research."""
+    if page["source"] in CODING_LABELS:
+        return "build"
+    if page["kind"] == "note" and page["links"]:
+        linking.append(page)
+    return None
+
+
+def _count_pages(pages: list[dict], cut: str, out: dict, new: dict) -> tuple[list, list]:
+    """Add each page to its group's count in `out` (and in `new`, when it is newer than `cut`).
+    Returns the research resources, and the notes that link something (a note is research when
+    it links one of those resources; the caller counts them after)."""
+    kind_of, label_of, body_group = _KIND_GROUP.get, _LABEL_GROUP.get, _BODY_GROUP
+    research, linking = [], []
+    for p in pages:  # one plain pass over every page on each build: keep it to few lookups
+        if (k := p["kind"]) == "resource":  # most pages; its `Source:` label: the row's or body's
+            g = label_of(x) if (x := p["source"]) else body_group[p["body"]]
+            if g == "research":
+                research.append(p)
+        elif (g := kind_of(k)) is None:
+            g = _loose_page_group(p, linking)
+        if g is None:
+            continue
+        out[g] += 1  # both dates are ISO day strings; a recent page counts twice (in the caller)
+        if (p["date"] or p["updated"]) > cut:
+            new[g] += 1
+    return research, linking
+
+
+def _count_research_notes(
+    research: list[dict], linking: list[dict], cut: str, out: dict, new: dict
+) -> None:
+    """Count the notes that link a research resource toward research."""
+    if not (linking and research):
+        return
+    # the research resources the notes link, found without a set of all of them
+    found = (
+        set()
+        .union(*[p["links"] for p in linking])
+        .intersection(map(operator.itemgetter("id"), research))
+    )
+    for p in linking:
+        if not found.isdisjoint(p["links"]):
+            out["research"] += 1
+            if (p["date"] or p["updated"]) > cut:
+                new["research"] += 1
+
+
+def _is_coding_client(name: str, asked: dict[str, bool]) -> bool:
+    """Whether an MCP client name is a coding app's, asked once per name (`asked` keeps it)."""
+    if name not in asked:
+        asked[name] = any(x in profiles.norm(name) for x in CODING_CLIENTS)
+    return asked[name]
+
+
+def _event_group(event: dict, kind, asked: dict[str, bool]) -> str | None:
+    """The group a log or open event counts toward: a self-report is study, a coding app's
+    session opening is build; None for any other."""
+    if kind not in ("log", "open") or not isinstance(payload := event.get("payload"), dict):
+        return None
+    if kind == "log" and payload.get("kind") == "self_report":
+        return "study"
+    if (
+        kind == "open"
+        and isinstance(client := payload.get("client"), str)
+        and _is_coding_client(client, asked)
+    ):
+        return "build"
+    return None
+
+
+def _count_events(events: list[dict], cut: str, out: dict, new: dict) -> None:
+    """Add each event to its group's count in `out` (and in `new`, when dated after `cut`)."""
+    asked: dict[str, bool] = {}  # client name -> a coding app's
+    taught = recent_taught = 0  # study events, the most of them: plain counters, not dict items
+    for e in events:
+        if (kind := e.get("kind")) in STUDY_EVENTS:
+            taught += 1
+            if str(e.get("day") or "") > cut:
+                recent_taught += 1
+            continue
+        if (group := _event_group(e, kind, asked)) is None:
+            continue
+        out[group] += 1
+        if str(e.get("day") or "") > cut:
+            new[group] += 1
+    out["study"] += taught
+    new["study"] += recent_taught
 
 
 def signals(
@@ -98,76 +192,27 @@ def signals(
     project, decision and loop pages, coding apps' chats and repo pages, chats opened from a
     coding app. Research: resources saved by hand or from a research source, and notes that
     link one. A fold over the page rows and events, never stored. `recent`, if given, receives
-    each group's count of last-RECENT_DAYS items (PLAN §13.1: Home's order by activity)."""
+    each group's count of last-RECENT_DAYS items (Home orders its boards by recent activity)."""
     cut = (date.fromisoformat(day) - timedelta(days=RECENT_DAYS)).isoformat()
     out = dict.fromkeys(HOME_GROUPS, 0)
     new = recent if recent is not None else {}
     new.update(out)
-    kind_of, label_of, body_group = _KIND_GROUP.get, _LABEL_GROUP.get, _BODY_GROUP
     if len(_LABELS) > 2 * len(pages) + 1000:  # edits leave old bodies behind: drop them
         _LABELS.clear()
         _BODY_GROUP.clear()
-    res, notes = [], []  # research resources; notes that may link one (counted after)
-    for p in pages:  # one plain pass over every page on each build: keep it to few lookups
-        if (k := p["kind"]) == "resource":  # most pages; its `Source:` label: the row's or body's
-            if (g := label_of(x) if (x := p["source"]) else body_group[p["body"]]) == "research":
-                res.append(p)
-        elif (g := kind_of(k)) is None:
-            if p["source"] in CODING_LABELS:  # a chat or repo page of a coding app
-                g = "build"
-            elif k == "note" and p["links"]:
-                notes.append(p)
-        if g is None:
-            continue
-        out[g] += 1  # both dates are ISO day strings; a recent page counts twice (below)
-        if (p["date"] or p["updated"]) > cut:
-            new[g] += 1
-    if notes and res:  # the research resources the notes link, found without a set of all of them
-        found = (
-            set()
-            .union(*[p["links"] for p in notes])
-            .intersection(map(operator.itemgetter("id"), res))
-        )
-        for p in notes:
-            if not found.isdisjoint(p["links"]):
-                out["research"] += 1
-                if (p["date"] or p["updated"]) > cut:
-                    new["research"] += 1
-    coding: dict[str, bool] = {}  # client name -> a coding app's, asked once per name
-    taught = recent_taught = 0  # study events, the most of them: plain counters, not dict items
-    for e in events:
-        if (k := e.get("kind")) in STUDY_EVENTS:
-            taught += 1
-            if str(e.get("day") or "") > cut:
-                recent_taught += 1
-            continue
-        if k in ("log", "open") and isinstance(pl := e.get("payload"), dict):
-            if k == "log" and pl.get("kind") == "self_report":
-                g = "study"
-            elif (
-                k == "open"
-                and isinstance(c := pl.get("client"), str)
-                and (
-                    coding[c]
-                    if c in coding
-                    else coding.setdefault(c, any(x in profiles.norm(c) for x in CODING_CLIENTS))
-                )
-            ):
-                g = "build"
-            else:
-                continue
-        else:
-            continue
-        out[g] += 1
-        if str(e.get("day") or "") > cut:
-            new[g] += 1
-    out["study"] += taught
-    new["study"] += recent_taught
-    for g in out:  # a recent page or event counts twice
-        out[g] += new[g]
+    research, linking = _count_pages(pages, cut, out, new)
+    _count_research_notes(research, linking, cut, out, new)
+    _count_events(events, cut, out, new)
+    for group in out:  # a recent page or event counts twice
+        out[group] += new[group]
     if not study:
         out["study"] = new["study"] = 0
     return out
+
+
+def _is_own_page(page: dict) -> bool:
+    """A page the person has: not a me/ page, a rollup or one of Keepfold's session receipts."""
+    return page["kind"] not in ("me", "rollup") and not _is_ambient(page["kind"], page["id"])
 
 
 def get_started(pages: list[dict], known: dict) -> dict | None:
@@ -176,10 +221,8 @@ def get_started(pages: list[dict], known: dict) -> dict | None:
     import or an AI app's chat import wrote. Derived on each build, never stored; the app adds
     whether an AI app is connected."""
     own = 0
-    for p in pages:  # stops at NEW_PAGES: a big vault costs nothing here
-        if p["kind"] not in ("me", "rollup") and not (
-            p["kind"] == "session" and _is_ambient(p["kind"], p["id"])
-        ):
+    for page in pages:  # stops at NEW_PAGES: a big vault costs nothing here
+        if _is_own_page(page):
             own += 1
             if own >= NEW_PAGES:
                 return None
@@ -188,7 +231,11 @@ def get_started(pages: list[dict], known: dict) -> dict | None:
 
 def home_layout(cfg: dict | None = None) -> list[str] | None:
     """`app.home_layout` in config.yaml: Home's pinned group order, or None (automatic)."""
-    a = (taint.config() if cfg is None else cfg).get("app")
-    v = a.get("home_layout") if isinstance(a, dict) else None
-    ok = isinstance(v, list) and 0 < len(v) == len(set(v)) and all(x in HOME_GROUPS for x in v)
-    return v if ok else None
+    app = (taint.config() if cfg is None else cfg).get("app")
+    layout = app.get("home_layout") if isinstance(app, dict) else None
+    valid = (
+        isinstance(layout, list)
+        and 0 < len(layout) == len(set(layout))
+        and all(x in HOME_GROUPS for x in layout)
+    )
+    return layout if valid else None

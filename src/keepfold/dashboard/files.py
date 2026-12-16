@@ -1,13 +1,16 @@
-"""Files the `keepfold dashboard` command writes into the vault: index.md and old-page backups."""
+"""Files the `keepfold dashboard` command writes into the vault.
+
+`write_index` regenerates `index.md`, the text map of every non-private page; `retire_old` moves
+the `dashboard.html` that old versions wrote into `.keepfold/backups/`. Both go through
+`vault.write_text`, so every write is atomic and under the vault lock.
+"""
 
 from __future__ import annotations
 
 from datetime import datetime
 from pathlib import Path
 
-from keepfold import (
-    planner,
-)
+from keepfold import planner
 from keepfold.catalog import Catalog
 from keepfold.dashboard.data import _snapshot_parses
 from keepfold.events import local_day
@@ -22,12 +25,12 @@ def retire_old(vault: Vault) -> Path | None:
     if not old.is_file():
         return None
     day = datetime.fromtimestamp(old.stat().st_mtime).strftime("%Y-%m-%d")
-    new = vault.write_text(
+    backup = vault.write_text(
         vault.root / ".keepfold" / "backups" / f"dashboard-{day}.html",
         old.read_bytes().decode("utf-8", "replace"),
     )
     vault.remove(old)
-    return new
+    return backup
 
 
 def write_index(vault: Vault, *, now: datetime) -> Path:
