@@ -276,7 +276,8 @@ class _ConnectionMixin:
         if self._meta("sqlite") != sqlite3.sqlite_version:
             self.rebuild("fts")
         have, want = self._meta("folds"), self._folds_key()
-        if have and have.partition(":")[0] == want:  # current (an old stamp's ledger part: extra)
+        # current: this code's stamp (an old one's ledger part: extra) or one that derived alike
+        if have and have.partition(":")[0] in {want, *consts.FOLDS_SAME}:
             if (
                 have != want
                 or self._meta("folds_next") is not None
