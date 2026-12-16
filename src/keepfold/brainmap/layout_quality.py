@@ -14,6 +14,7 @@ def preservation(
     vec: np.ndarray,
     has: np.ndarray,
     lobe: np.ndarray,
+    *,
     skip=(),
     sample: int = 50,
     k3: int = 5,

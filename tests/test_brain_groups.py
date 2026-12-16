@@ -228,7 +228,9 @@ def test_room_without_groups_is_unchanged_and_groups_keep_apart():
             brainmap._room(p, move, 0.05, keys, clip), _old_room(p, move, 0.05, keys, clip)
         )
     grp = np.where(np.arange(800) % 2 == 0, 0, 1)
-    out = brainmap._room(p, np.arange(800), 0.04, keys, lambda q, i: q, 60, grp, 1.5)
+    out = brainmap._room(
+        p, np.arange(800), 0.04, keys, lambda q, i: q, rounds=60, group=grp, gap=1.5
+    )
     d = np.linalg.norm(out[:, None] - out[None], axis=2)
     np.fill_diagonal(d, np.inf)
     apart = grp[:, None] != grp[None]

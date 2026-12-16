@@ -462,7 +462,7 @@ def refresh(root, until: float) -> dict:
     sig = (key, len(keys))
     held = _PART.get(str(root))
     part = held[1] if held and held[0] == sig else {}
-    got = neighbours._near(memo, keys, x, k, until, part)
+    got = neighbours._near(memo, keys, x, k, until=until, part=part)
     if got is None:
         _PART[str(root)] = (sig, part)
         return {"pages": len(keys), "left": 1, "saved": 0}

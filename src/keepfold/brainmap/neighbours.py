@@ -13,7 +13,13 @@ __all__ = ["_knn_rows", "CHUNK", "_best", "_knn", "_top", "_digests", "_patch", 
 
 
 def _knn_rows(
-    x: np.ndarray, rows: np.ndarray, k: int, block: int = 1024, until=None, part: dict | None = None
+    x: np.ndarray,
+    rows: np.ndarray,
+    k: int,
+    *,
+    block: int = 1024,
+    until=None,
+    part: dict | None = None,
 ) -> tuple[np.ndarray, np.ndarray] | None:
     """For each of `rows` (None: every row, read as slices of `x`, so the dot products are the
     ones a dense `x @ x.T` gives to the last bit), its k nearest other rows of `x` by dot
@@ -90,7 +96,7 @@ def _knn(
     k = max(0, min(k, n - 1))
     if not k:
         return np.zeros((n, 0), np.int64), np.zeros((n, 0), np.float32)
-    return _knn_rows(x, None, k, block, until, part)
+    return _knn_rows(x, None, k, block=block, until=until, part=part)
 
 
 def _top(a: np.ndarray, b: np.ndarray, k: int, block: int = 1024) -> tuple[np.ndarray, np.ndarray]:
@@ -152,7 +158,13 @@ def _patch(old: tuple, keys: list[str], x: np.ndarray, dig: np.ndarray, k: int):
 
 
 def _near(
-    memo: dict | None, keys: list[str], x: np.ndarray, k: int, until=None, part: dict | None = None
+    memo: dict | None,
+    keys: list[str],
+    x: np.ndarray,
+    k: int,
+    *,
+    until=None,
+    part: dict | None = None,
 ) -> tuple[np.ndarray, np.ndarray] | None:
     """_knn's indices and dot products for rows named `keys`. With `memo` (`memo["knn"]`: k,
     keys, each row's digest, indices, dot products), when only a few rows came, went or changed

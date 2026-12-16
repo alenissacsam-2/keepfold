@@ -67,13 +67,15 @@ def _push_room(placer, todo: list, *, full: bool) -> None:
         moves,
         (page_room.RELAX if full else page_room.ROOM) * np.array([item[3] for item in todo]),
         [ids[r] for r in all_rr],
-        keep_room,
-        page_room.RELAX_ROUNDS if full else page_room.ROOM_ROUNDS,
-        np.concatenate([g if g is not None else np.full(len(rr), -1) for _, rr, _, _, g in todo])
+        keep=keep_room,
+        rounds=page_room.RELAX_ROUNDS if full else page_room.ROOM_ROUNDS,
+        group=np.concatenate(
+            [g if g is not None else np.full(len(rr), -1) for _, rr, _, _, g in todo]
+        )
         if any(grouped)
         else None,
-        np.array(grouped),
-        lobe_groups.GROUP_GAP,
+        grouped=np.array(grouped),
+        gap=lobe_groups.GROUP_GAP,
     )
 
 
@@ -136,8 +138,8 @@ def _apart_regions(placer, rad: np.ndarray, moved: set) -> None:
         rad[rows],
         [t.ids[r] for r in rows],
         keep_regions,
-        ~fresh[rows],
-        page_room.ROOM * np.array([placer.spacing(k) for k in lobe]),
+        still=~fresh[rows],
+        h=page_room.ROOM * np.array([placer.spacing(k) for k in lobe]),
     )
     moved.update(rows[(pos[rows] != was_at).any(1) & ~fresh[rows]].tolist())
 
@@ -154,7 +156,7 @@ def _apart_ring(placer, rad: np.ndarray, moved: set) -> None:
         rad[rr],
         [t.ids[r] for r in rr],
         lambda pts, i: _ring_keep(placer, pts, i, rr),
-        ~fresh[rr],
+        still=~fresh[rr],
     )
     moved.update(rr[(pos[rr] != was_at).any(1) & ~fresh[rr]].tolist())
 
@@ -196,7 +198,8 @@ def _apart_drawn(placer, rad: np.ndarray, moved: set) -> None:
         return pos[rows] + shift[idx]
 
     was_at = pos[cer].copy()
-    page_room._apart(pos[cer] + shift, rad[cer], [t.ids[r] for r in cer], keep_all, ~fresh[cer])
+    ids = [t.ids[r] for r in cer]
+    page_room._apart(pos[cer] + shift, rad[cer], ids, keep_all, still=~fresh[cer])
     moved.update(cer[(pos[cer] != was_at).any(1) & ~fresh[cer]].tolist())
 
 

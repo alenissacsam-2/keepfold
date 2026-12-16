@@ -148,6 +148,15 @@ def _slots_once(
     return slot
 
 
+def _support(dom: int, comp: list[int]) -> int:
+    """The slots compatible with a slot in `dom` (both bit masks): `comp[t]` is those of slot t."""
+    sup = 0
+    for t in range(8):
+        if dom >> t & 1:
+            sup |= comp[t]
+    return sup
+
+
 class _Colouring:
     """One run of `_slots_once`: the touching lobes, the slots given so far, the search steps."""
 
@@ -205,10 +214,7 @@ class _Colouring:
         queue = [k]
         while queue:
             u = queue.pop()
-            sup = 0
-            for t in range(8):
-                if dom[u] >> t & 1:
-                    sup |= comp[t]
+            sup = _support(dom[u], comp)
             for v in self.near[u]:
                 if v not in self.slot and (new := dom[v] & sup) != dom[v]:
                     saved.setdefault(v, dom[v])

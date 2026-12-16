@@ -100,6 +100,7 @@ def _capacity(
     s: np.ndarray,
     target: np.ndarray,
     r2: np.ndarray,
+    *,
     wt: np.ndarray | None = None,
     rounds: int = 60,
 ) -> np.ndarray:
@@ -127,7 +128,7 @@ def _lloyd(
     i, j = np.repeat(np.arange(k), near.shape[1]), near.ravel()
     wt = None
     for _ in range(LLOYD):
-        wt = _capacity(sub, x, share * len(sub), r**2, wt, 20)
+        wt = _capacity(sub, x, share * len(sub), r**2, wt=wt, rounds=20)
         cell = np.argmin(nearest._near2(sub, x.T) - wt, axis=1)
         cnt = np.bincount(cell, minlength=k)
         cen = np.stack([np.bincount(cell, sub[:, c], k) for c in range(3)], 1)

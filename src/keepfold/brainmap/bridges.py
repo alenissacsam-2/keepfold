@@ -67,7 +67,7 @@ def _bridge_hits_kept(
     the changed rows are searched again, each against every row."""
     dig = neighbours._digests(x) if len(keys) else np.zeros((0, 16), np.uint8)
     old = memo.get("bhits") if memo is not None else None
-    got = _kept_hits(old, keys, dig, lobes, x, lab, d=d) if old is not None else None
+    got = _kept_hits(old, keys, dig, lobes, x, lab=lab, d=d) if old is not None else None
     if got is None:
         got = _bridge_hits(x, seg, ends, d)
     if memo is not None:
@@ -75,7 +75,7 @@ def _bridge_hits_kept(
     return got
 
 
-def _kept_hits(old: tuple, keys: list[str], dig, lobes, x, lab, *, d: float):
+def _kept_hits(old: tuple, keys: list[str], dig, lobes, x, *, lab, d: float):
     """The last call's pairs (`old`) brought up to date, or None when too many rows changed."""
     nr = len(keys)
     if old[0] == keys:
@@ -140,7 +140,7 @@ class _LobeRows:
         return len(self.seg)
 
 
-def _lobe_rows(vec, rows, pl, links, n, r10) -> _LobeRows:
+def _lobe_rows(vec, rows, pl, links, n, *, r10) -> _LobeRows:
     x, nr, rr = vec[rows], len(rows), r10[rows].astype(np.float32)
     new = np.r_[True, np.diff(pl[rows]) != 0] if nr else np.zeros(0, bool)
     seg, lab = np.flatnonzero(new), np.cumsum(new) - 1  # each lobe's first row; each row's lobe
@@ -170,7 +170,7 @@ def _bridges(
     of the later lobes' rows against each lobe's (the upper triangle in wide blocks: one dense
     matmul of 1024-row blocks and a CSLS matrix was 3-4x slower at 20k pages), only the entries
     near BRIDGE_MIN or above scored; the result is the dense one's to the bit."""
-    lr = _lobe_rows(vec, rows, pl, links, n, r10)
+    lr = _lobe_rows(vec, rows, pl, links, n, r10=r10)
     x = lr.x
     # a float32 cosine of unit rows moves by less than `d` with the matmul's shape (its sum order),
     # a CSLS by less than `big`: a lobe pair whose best row could move with it is settled by the

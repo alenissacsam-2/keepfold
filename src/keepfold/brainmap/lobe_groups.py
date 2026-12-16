@@ -176,10 +176,16 @@ def page_groups(t, ring: np.ndarray, memo: dict | None) -> np.ndarray:
         if got is None:
             continue
         grp[rows] = got
-        for r in np.flatnonzero((pl == k) & ~has).tolist():
-            nb = [x for x in t.nbrs[r] if pl[x] == k and has[x]]
-            if nb:
-                grp[r] = grp[max(nb, key=lambda x: (t.deg[x], -x))]
+        _join_neighbours(t, k, grp)
     if memo is not None:
         memo["groups"] = by_g
     return grp
+
+
+def _join_neighbours(t, k: int, grp: np.ndarray) -> None:
+    """Each page of lobe `k` with no vector takes the group of its most linked embedded
+    neighbour in the lobe (if it has one)."""
+    for r in np.flatnonzero((t.pl == k) & ~t.has).tolist():
+        nb = [x for x in t.nbrs[r] if t.pl[x] == k and t.has[x]]
+        if nb:
+            grp[r] = grp[max(nb, key=lambda x: (t.deg[x], -x))]
