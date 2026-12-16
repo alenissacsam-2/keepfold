@@ -111,6 +111,37 @@ def _tally_ledgers(root) -> tuple[list[dict], int]:
     return out, bad
 
 
+def _bill_rows(entry) -> list[tuple]:
+    """(name, kind, amount, credit days) of each bill allocation of a ledger entry."""
+    bills = []
+    for b in entry.findall("BILLALLOCATIONS.LIST"):
+        n = re.match(r"\d+", _t(b, "BILLCREDITPERIOD"))
+        if (ba := _dec(_t(b, "AMOUNT"))) is not None:
+            bills.append(
+                (
+                    _plain(_t(b, "NAME"), 80),
+                    _t(b, "BILLTYPE").lower(),
+                    abs(ba),
+                    int(n[0]) if n else 0,
+                )
+            )
+    return bills
+
+
+def _party_entries(voucher, party: str) -> tuple[Decimal | None, list[tuple]]:
+    """The party's amount in a voucher (None when it has none) and the party's bills."""
+    amt, bills = None, []
+    for ent in (
+        e for tag in ("ALLLEDGERENTRIES.LIST", "LEDGERENTRIES.LIST") for e in voucher.findall(tag)
+    ):
+        a = _dec(_t(ent, "AMOUNT"))
+        if _plain(_t(ent, "LEDGERNAME"), 120) != party or a is None:
+            continue
+        amt = abs(a) if amt is None else amt + abs(a)
+        bills += _bill_rows(ent)
+    return amt, bills
+
+
 def _tally_vouchers(root) -> list[dict]:
     """One dict per VOUCHER: day, type, party, the party's amount and its bills (name, kind,
     amount, credit days)."""
@@ -120,25 +151,7 @@ def _tally_vouchers(root) -> list[dict]:
         party = _plain(_t(el, "PARTYLEDGERNAME"), 120)
         if not (day and party):
             continue
-        amt, bills = None, []
-        for ent in (
-            e for tag in ("ALLLEDGERENTRIES.LIST", "LEDGERENTRIES.LIST") for e in el.findall(tag)
-        ):
-            a = _dec(_t(ent, "AMOUNT"))
-            if _plain(_t(ent, "LEDGERNAME"), 120) != party or a is None:
-                continue
-            amt = abs(a) if amt is None else amt + abs(a)
-            for b in ent.findall("BILLALLOCATIONS.LIST"):
-                n = re.match(r"\d+", _t(b, "BILLCREDITPERIOD"))
-                if (ba := _dec(_t(b, "AMOUNT"))) is not None:
-                    bills.append(
-                        (
-                            _plain(_t(b, "NAME"), 80),
-                            _t(b, "BILLTYPE").lower(),
-                            abs(ba),
-                            int(n[0]) if n else 0,
-                        )
-                    )
+        amt, bills = _party_entries(el, party)
         out.append(
             {
                 "day": day,
@@ -202,56 +215,64 @@ def tally_sources(
     return {slug: _tally_source(slug, rs) for slug, rs in runs.items()}
 
 
+def _ledger_items(
+    ledgers: list[dict], bills: dict, asof: str, *, slug: str, company: str, fname: str
+):
+    """One Item per ledger: its group, GSTIN, balances and open bills."""
+    for lg in ledgers:
+        n = lg["name"]
+        lines = [
+            f"Client: {company}",
+            f"Ledger: {n}",
+            f"Group: {lg['group'] or 'none'}",
+            f"GSTIN: {lg['gstin'] or 'none'}",
+            f"Opening balance: {_bal(lg['open'])}",
+            f"Closing balance: {_bal(lg['close'])}",
+        ]
+        for b, left, due, over in bills.get(n, []):
+            lines.append(
+                f"Open bill {b}: {_inr(left)} due {due}"
+                f"{' (overdue at ' + asof + ')' if over else ''}"
+            )
+        yield sources.Item(
+            f"Ledger {n}", asof, "\n".join(lines), fname, key=f"tally:{slug}:ledger:{n.lower()}"
+        )
+
+
+def _voucher_items(vouchers: list[dict], *, slug: str, company: str, fname: str):
+    """One Item per party and month: voucher counts and totals per voucher type."""
+    months: dict[tuple, list] = {}
+    for v in vouchers:
+        months.setdefault((v["party"], v["day"][:7]), []).append(v)
+    for (party, month), group in sorted(months.items()):
+        by: dict[str, list] = {}
+        for v in group:
+            by.setdefault(v["type"], []).append(v)
+        lines = [f"Client: {company}", f"Ledger: {party}", f"Month: {month}"] + [
+            f"{t}: {len(g)} voucher{'s' * (len(g) != 1)}, total "
+            f"{_inr(sum((v['amt'] or 0 for v in g), Decimal(0)))}"
+            for t, g in sorted(by.items())
+        ]
+        yield sources.Item(
+            f"Vouchers {party} {month}",
+            f"{month}-01",
+            "\n".join(lines),
+            fname,
+            key=f"tally:{slug}:vouchers:{party.lower()}:{month}",
+        )
+
+
 def _tally_source(slug: str, rs: list) -> sources.Source:
     def items():
         for company, fname, mtime, root in rs:
             ledgers, bad = _tally_ledgers(root)
             vs = _tally_vouchers(root)
             asof = max((v["day"] for v in vs), default=_day(mtime))
-            bills = _open_bills(vs, asof)
             for _ in range(bad):
                 yield "invalid GSTIN"
-            for lg in ledgers:
-                n = lg["name"]
-                lines = [
-                    f"Client: {company}",
-                    f"Ledger: {n}",
-                    f"Group: {lg['group'] or 'none'}",
-                    f"GSTIN: {lg['gstin'] or 'none'}",
-                    f"Opening balance: {_bal(lg['open'])}",
-                    f"Closing balance: {_bal(lg['close'])}",
-                ]
-                for b, left, due, over in bills.get(n, []):
-                    lines.append(
-                        f"Open bill {b}: {_inr(left)} due {due}"
-                        f"{' (overdue at ' + asof + ')' if over else ''}"
-                    )
-                yield sources.Item(
-                    f"Ledger {n}",
-                    asof,
-                    "\n".join(lines),
-                    fname,
-                    key=f"tally:{slug}:ledger:{n.lower()}",
-                )
-            months: dict[tuple, list] = {}
-            for v in vs:
-                months.setdefault((v["party"], v["day"][:7]), []).append(v)
-            for (party, month), group in sorted(months.items()):
-                by: dict[str, list] = {}
-                for v in group:
-                    by.setdefault(v["type"], []).append(v)
-                lines = [f"Client: {company}", f"Ledger: {party}", f"Month: {month}"] + [
-                    f"{t}: {len(g)} voucher{'s' * (len(g) != 1)}, total "
-                    f"{_inr(sum((v['amt'] or 0 for v in g), Decimal(0)))}"
-                    for t, g in sorted(by.items())
-                ]
-                yield sources.Item(
-                    f"Vouchers {party} {month}",
-                    f"{month}-01",
-                    "\n".join(lines),
-                    fname,
-                    key=f"tally:{slug}:vouchers:{party.lower()}:{month}",
-                )
+            where = {"slug": slug, "company": company, "fname": fname}
+            yield from _ledger_items(ledgers, _open_bills(vs, asof), asof, **where)
+            yield from _voucher_items(vs, **where)
 
     return sources.Source(
         "tally",

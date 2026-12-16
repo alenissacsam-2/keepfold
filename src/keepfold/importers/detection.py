@@ -23,23 +23,11 @@ __all__ = [
 _GEMINI_HEAD = re.compile(rb'(?:"header"\s*:\s*"|--title">)[^"<]*Gemini')
 
 
-def detect(path: Path) -> list[str]:
-    """The importers an export needs, in order: "chats" (claude.ai, ChatGPT, Gemini,
-    Perplexity), "takeout" (Search, YouTube, Chrome activity), "calendar", "notes", "anki"
-    (an .apkg/.colpkg export or Anki's profile collection) and the rest of SOURCES' kinds."""
-    from keepfold import anki, more_sources  # they import this module
-    from keepfold.browse import takeout  # takeout imports this module
-
-    if more_sources.holds_repos(path):  # before _files, which would walk every repo
-        return ["repos"]
-    if anki.holds(path):  # before _files, which would walk a profile's collection.media
-        return ["anki"]
-    files = _files(path)
-    names = [n.lower() for n, *_ in files]
+def _life_kind(names: list[str]) -> str | None:
+    """The first of mail, location and spotify whose file names are in the export."""
     from keepfold import life_sources
 
-    # Sources B decide only when nothing else does, so a full Takeout keeps its old kinds
-    life = next(
+    return next(
         (
             k
             for k, hit in (
@@ -51,6 +39,37 @@ def detect(path: Path) -> list[str]:
         ),
         None,
     )
+
+
+def _is_chat_export(names: list[str], files: list, gemini: list[str], has_life: bool) -> bool:
+    """Whether the export is a chat one: Gemini's, Perplexity's, one bare .json file, or any
+    file called conversations*.json."""
+    from keepfold.browse import takeout
+
+    # Perplexity's export starts with a logo
+    head = next((read(300).lstrip() for n, _, _, read in files if n.endswith(".md")), b"")
+    pplx = head.startswith(b"<img") and b"perplexity" in head
+    json1 = (
+        len(names) == 1
+        and names[0].endswith(".json")
+        and not takeout.activity_file(names[0])
+        and not has_life
+    )
+    return bool(
+        gemini
+        or pplx
+        or json1
+        or any(
+            n.rsplit("/", 1)[-1].startswith("conversations") and n.endswith(".json") for n in names
+        )
+    )
+
+
+def _activity(names: list[str], files: list) -> tuple[dict, list[str], list[str]]:
+    """(the head bytes of each HTML activity file, the activity files that hold rows, those of
+    them that are Gemini's)."""
+    from keepfold.browse import takeout
+
     # an HTML activity file counts only when its head holds a row (`html_rows` can read it)
     heads = {
         n: read(takeout.HEAD)
@@ -71,46 +90,56 @@ def detect(path: Path) -> list[str]:
             or ("/" not in n and _GEMINI_HEAD.search(heads[n] if n in heads else read(4096)))
         )
     ]
-    head = next((read(300).lstrip() for n, _, _, read in files if n.endswith(".md")), b"")
-    pplx = head.startswith(b"<img") and b"perplexity" in head  # its export starts with a logo
-    json1 = (
-        len(names) == 1
-        and names[0].endswith(".json")
-        and not takeout.activity_file(names[0])
-        and not life
-    )
-    kinds = (
-        ["chats"]
-        if gemini
-        or pplx
-        or json1
-        or any(
-            n.rsplit("/", 1)[-1].startswith("conversations") and n.endswith(".json") for n in names
+    return heads, acts, gemini
+
+
+def _kind_from_content(path: Path, files: list, names: list[str], has_html: bool) -> str | None:
+    """The importer for an export no chat, activity or calendar file names: highlights, notes,
+    documents or voice memos, read from the files (raises for HTML activity nothing in it reads)."""
+    from keepfold import more_sources, voice_memos
+    from keepfold.browse import takeout
+
+    if has_html:
+        raise VaultError(
+            "invalid_argument",
+            f"{Path(path).name} holds HTML activity but no "
+            "Search, YouTube, Chrome or Gemini Apps rows Keepfold can read. " + takeout.READ_HINT,
         )
-        else []
-    )
+    if any(more_sources.highlight_format(n, read) for n, _, _, read in files):
+        return "highlights"
+    if any(_is_note(n) for n in names):
+        return "notes"
+    if any(n.endswith(more_sources.DOC_SUFFIXES) for n in names):
+        return "docs"  # PDFs among notes (attachments) still mean notes
+    if any(n.endswith(voice_memos.AUDIO) for n in names):
+        return "voice-memos"  # last: a notes folder with a recording is still notes
+    return None
+
+
+def detect(path: Path) -> list[str]:
+    """The importers an export needs, in order: "chats" (claude.ai, ChatGPT, Gemini,
+    Perplexity), "takeout" (Search, YouTube, Chrome activity), "calendar", "notes", "anki"
+    (an .apkg/.colpkg export or Anki's profile collection) and the rest of SOURCES' kinds."""
+    from keepfold import anki, more_sources  # they import this package
+    from keepfold.browse import takeout  # takeout imports this package
+
+    if more_sources.holds_repos(path):  # before _files, which would walk every repo
+        return ["repos"]
+    if anki.holds(path):  # before _files, which would walk a profile's collection.media
+        return ["anki"]
+    files = _files(path)
+    names = [n.lower() for n, *_ in files]
+    life = _life_kind(names)  # Sources B decide only when nothing else does
+    heads, acts, gemini = _activity(names, files)
+    kinds = ["chats"] if _is_chat_export(names, files, gemini, bool(life)) else []
     if any(takeout.wanted(n) for n in acts if n not in gemini):
         kinds.append("takeout")
     if any(n.endswith(".ics") for n in names):
         kinds.append("calendar")
     if not kinds and life:
         kinds.append(life)
-    if not kinds and heads:
-        raise VaultError(
-            "invalid_argument",
-            f"{Path(path).name} holds HTML activity but no "
-            "Search, YouTube, Chrome or Gemini Apps rows Keepfold can read. " + takeout.READ_HINT,
-        )
-    if not kinds and any(more_sources.highlight_format(n, read) for n, _, _, read in files):
-        kinds.append("highlights")
-    if not kinds and any(_is_note(n) for n in names):
-        kinds.append("notes")
-    elif not kinds and any(n.endswith(more_sources.DOC_SUFFIXES) for n in names):
-        kinds.append("docs")  # PDFs among notes (attachments) still mean notes
-    from keepfold import voice_memos
-
-    if not kinds and any(n.endswith(voice_memos.AUDIO) for n in names):
-        kinds.append("voice-memos")  # last: a notes folder with a recording is still notes
+    if not kinds and (kind := _kind_from_content(path, files, names, bool(heads))):
+        kinds.append(kind)
     if anki.holds(path, top=True):  # .apkg/.colpkg files at a folder's top, beside the rest
         kinds.append("anki")
     return kinds

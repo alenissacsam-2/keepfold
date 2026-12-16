@@ -143,6 +143,7 @@ def _read(
     opener,
     left: list[int],
     n: int | None = None,
+    *,
     items: bool = False,
     cap: int | None = None,
 ):
@@ -164,59 +165,65 @@ def _read(
         return data
 
 
-def _items(name: str, size: int, opener, left: list[int]):
-    """C11: the elements of a file's top-level JSON array, decoded one at a time from chunked
-    reads, so an export up to MAX_STREAM never sits in memory whole: only one element (at
-    most MAX_ENTRY) and one chunk do. Malformed or truncated JSON raises ValueError."""
-    cap = min(MAX_STREAM, left[0])
-    if size > cap:
-        raise _too_big(name, MAX_STREAM)
-    dec, utf8 = json.JSONDecoder(), codecs.getincrementaldecoder("utf-8-sig")()
-    buf, pos, eof, got = "", 0, False, 0
-    with opener() as f:
+class _ListReader:
+    """Decodes the elements of a JSON array from chunked reads of `f`, holding the unread rest
+    of the text in `buf` (from `pos`). `left` is the whole import's remaining byte budget."""
 
-        def more(n: int = STREAM_CHUNK) -> None:  # keeps buf[pos:], appends the next chunk
-            nonlocal buf, pos, eof, got
-            chunk = f.read(n)
-            got += len(chunk)
-            if got > cap:  # a declared size that lies
-                raise _too_big(name, MAX_STREAM)
-            left[0] -= len(chunk)
-            eof = not chunk
-            buf, pos = buf[pos:] + utf8.decode(chunk, final=eof), 0
+    def __init__(self, name: str, cap: int, f, left: list[int]) -> None:
+        self.name, self.cap, self.f, self.left = name, cap, f, left
+        self.dec = json.JSONDecoder()
+        self.utf8 = codecs.getincrementaldecoder("utf-8-sig")()
+        self.buf, self.pos, self.eof, self.got = "", 0, False, 0
 
-        def peek() -> str:  # the next character that is not whitespace, "" at the end
-            nonlocal pos
-            while True:
-                while pos < len(buf) and buf[pos] in " \t\r\n":
-                    pos += 1
-                if pos < len(buf) or eof:
-                    return buf[pos : pos + 1]
-                more()
+    def more(self, n: int | None = None) -> None:
+        """Keep buf[pos:] and append the next chunk of `n` (a chunk) bytes."""
+        chunk = self.f.read(STREAM_CHUNK if n is None else n)
+        self.got += len(chunk)
+        if self.got > self.cap:  # a declared size that lies
+            raise _too_big(self.name, MAX_STREAM)
+        self.left[0] -= len(chunk)
+        self.eof = not chunk
+        self.buf, self.pos = self.buf[self.pos :] + self.utf8.decode(chunk, final=self.eof), 0
 
-        if peek() != "[":
-            raise ValueError("not a JSON list")
-        pos += 1
-        if peek() == "]":
-            return
+    def peek(self) -> str:
+        """The next character that is not whitespace, "" at the end."""
         while True:
-            peek()
+            while self.pos < len(self.buf) and self.buf[self.pos] in " \t\r\n":
+                self.pos += 1
+            if self.pos < len(self.buf) or self.eof:
+                return self.buf[self.pos : self.pos + 1]
+            self.more()
+
+    def next_item(self):
+        """Decode the value at `pos`, reading more chunks until it is whole, and move past it."""
+        while True:
+            self.peek()
             try:
-                item, end = dec.raw_decode(buf, pos)
+                item, end = self.dec.raw_decode(self.buf, self.pos)
             except json.JSONDecodeError:
-                if eof:
+                if self.eof:
                     raise
-                if len(buf) - pos > MAX_ENTRY:
+                if len(self.buf) - self.pos > MAX_ENTRY:
                     raise ValueError(
                         f"an item over {MAX_ENTRY // 2**20:,} MB, or malformed JSON"
                     ) from None
-                more(max(STREAM_CHUNK, len(buf) - pos))  # doubles: a big item parses O(n)
+                self.more(max(STREAM_CHUNK, len(self.buf) - self.pos))  # doubles: O(n) in all
                 continue
-            if end == len(buf) and not eof:  # a number may go on in the next chunk
-                more()
+            if end == len(self.buf) and not self.eof:  # a number may go on in the next chunk
+                self.more()
                 continue
-            pos = end
-            sep = peek()
+            self.pos = end
+            return item
+
+    def items(self):
+        if self.peek() != "[":
+            raise ValueError("not a JSON list")
+        self.pos += 1
+        if self.peek() == "]":
+            return
+        while True:
+            item = self.next_item()
+            sep = self.peek()
             if sep not in (",", "]"):
                 raise ValueError(
                     "expected , or ] after an item: the file is cut short or malformed"
@@ -224,7 +231,18 @@ def _items(name: str, size: int, opener, left: list[int]):
             yield item
             if sep == "]":
                 return
-            pos += 1
+            self.pos += 1
+
+
+def _items(name: str, size: int, opener, left: list[int]):
+    """The elements of a file's top-level JSON array, decoded one at a time from chunked
+    reads, so an export up to MAX_STREAM never sits in memory whole: only one element (at
+    most MAX_ENTRY) and one chunk do. Malformed or truncated JSON raises ValueError."""
+    cap = min(MAX_STREAM, left[0])
+    if size > cap:
+        raise _too_big(name, MAX_STREAM)
+    with opener() as f:
+        yield from _ListReader(name, cap, f, left).items()
 
 
 def json_value(read):

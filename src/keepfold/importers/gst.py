@@ -64,7 +64,9 @@ def _tax(d: dict) -> list[Decimal]:
     return [_num(d.get(k)) for k in ("iamt", "camt", "samt", "csamt")]
 
 
-def _gstr1(d: dict, gstin: str, per: str) -> str:
+def _b2b_counterparties(d: dict) -> tuple[int, Decimal, Decimal, Decimal, list[str]]:
+    """(invoices, taxable value, tax, invoice value, one line per counterparty) of the B2B
+    section."""
     inv, taxable, tax, val = 0, Decimal(0), Decimal(0), Decimal(0)
     cps = []
     for i, cp in enumerate(d.get("b2b") or []):
@@ -82,6 +84,23 @@ def _gstr1(d: dict, gstin: str, per: str) -> str:
         cps.append(
             f"{ctin} {name or '(name not in the return)'}: {n} invoice{'s' * (n != 1)}, {_inr(v)}"
         )
+    return inv, taxable, tax, val, cps
+
+
+def _hsn_lines(d: dict) -> list[str]:
+    hsn = [h for h in (d.get("hsn") or {}).get("data") or [] if isinstance(h, dict)]
+    if not hsn:
+        return ["", "HSN summary: none"]
+    return ["", "HSN summary:"] + [
+        f"- {_plain(h.get('hsn_sc'), 12)} {_plain(h.get('desc'), 60)}: qty "
+        f"{_num(h.get('qty'))}, "
+        f"taxable {_inr(_num(h.get('txval')))}, tax {_inr(sum(_tax(h), Decimal(0)))}"
+        for h in hsn[:MAX_ROWS]
+    ]
+
+
+def _gstr1(d: dict, gstin: str, per: str) -> str:
+    inv, taxable, tax, val, cps = _b2b_counterparties(d)
     lines = [
         f"Client GSTIN: {gstin}",
         f"Return: GSTR-1, period {per}",
@@ -93,19 +112,7 @@ def _gstr1(d: dict, gstin: str, per: str) -> str:
         "Counterparties:",
     ]
     lines += [f"- {c}" for c in cps[:MAX_ROWS]] or ["- none"]
-    hsn = [h for h in (d.get("hsn") or {}).get("data") or [] if isinstance(h, dict)]
-    lines += (
-        ["", "HSN summary:"]
-        + [
-            f"- {_plain(h.get('hsn_sc'), 12)} {_plain(h.get('desc'), 60)}: qty "
-            f"{_num(h.get('qty'))}, "
-            f"taxable {_inr(_num(h.get('txval')))}, tax {_inr(sum(_tax(h), Decimal(0)))}"
-            for h in hsn[:MAX_ROWS]
-        ]
-        if hsn
-        else ["", "HSN summary: none"]
-    )
-    return "\n".join(lines)
+    return "\n".join(lines + _hsn_lines(d))
 
 
 def _gstr3b(d: dict, gstin: str, per: str) -> str:
@@ -123,6 +130,24 @@ def _gstr3b(d: dict, gstin: str, per: str) -> str:
     return "\n".join(lines)
 
 
+def _return_item(d: dict, name: str, client: str | None) -> tuple[str, sources.Item] | None:
+    """(client slug, the return's Item) for a GST return JSON, or None when it is another file."""
+    if not ("b2b" in d or "hsn" in d or "sup_details" in d):
+        return None
+    gstin = _need_gstin(d.get("gstin"), "the return")
+    per = _period(d.get("ret_period") or d.get("fp"))
+    if per is None:
+        raise VaultError(
+            "invalid_argument", "The return has no period (fp or ret_period as MMYYYY)."
+        )
+    kind = "GSTR-3B" if "sup_details" in d else "GSTR-1"
+    text = (_gstr3b if kind == "GSTR-3B" else _gstr1)(d, gstin, per)
+    item = sources.Item(
+        f"{kind} {per} {gstin}", f"{per}-01", text, name, key=f"gst:{gstin}:{kind}:{per}"
+    )
+    return client_slug(client or gstin), item
+
+
 def gst_sources(
     path: Path, client: str | None = None, files: list | None = None
 ) -> dict[str, sources.Source]:
@@ -135,22 +160,8 @@ def gst_sources(
     for name, _, _, read in files:
         if not name.lower().endswith(".json"):
             continue
-        d = _gst_json(read)
-        if not ("b2b" in d or "hsn" in d or "sup_details" in d):
-            continue
-        gstin = _need_gstin(d.get("gstin"), "the return")
-        per = _period(d.get("ret_period") or d.get("fp"))
-        if per is None:
-            raise VaultError(
-                "invalid_argument", "The return has no period (fp or ret_period as MMYYYY)."
-            )
-        kind = "GSTR-3B" if "sup_details" in d else "GSTR-1"
-        text = (_gstr3b if kind == "GSTR-3B" else _gstr1)(d, gstin, per)
-        runs.setdefault(client_slug(client or gstin), []).append(
-            sources.Item(
-                f"{kind} {per} {gstin}", f"{per}-01", text, name, key=f"gst:{gstin}:{kind}:{per}"
-            )
-        )
+        if got := _return_item(_gst_json(read), name, client):
+            runs.setdefault(got[0], []).append(got[1])
     if not runs:
         raise VaultError(
             "invalid_argument", f"Found no GSTR-1 or GSTR-3B JSON in {Path(path).name}."
