@@ -93,7 +93,7 @@ def _person_pages(vault: Vault) -> tuple[dict[str, str], dict[str, re.Pattern]]:
 
 
 def _people_items(
-    day: str, id_: str, body: str, private: bool, people: dict, named: dict
+    day: str, id_: str, body: str, private: bool, *, people: dict, named: dict
 ) -> list[tuple]:
     """The person pages that `body` links to or names, as items of `day`, not the page itself."""
     met = {m[1].strip() for m in _LINK.finditer(body)} & people.keys()
@@ -111,7 +111,7 @@ def _page_items(page: tuple, lo: str, hi: str, people: dict, named: dict) -> lis
     if kind == "journal":
         lines = [ln for ln in body.splitlines() if chat._JOURNAL_LINE.match(ln)]
         own = [(day, "journal", ln[2:].strip(), "", 1, "", private) for ln in lines]
-        return own + _people_items(day, id_, "\n".join(lines), private, people, named)
+        return own + _people_items(day, id_, "\n".join(lines), private, people=people, named=named)
     calendar = _CALENDAR.search(body[:2000])  # extra: the kind, "calendar" for a calendar page
     source = "chats" if is_chat else "notes"
     own = [(day, source, id_, title, 1, "calendar" if calendar else kind, private)]
@@ -121,7 +121,7 @@ def _page_items(page: tuple, lo: str, hi: str, people: dict, named: dict) -> lis
             for m in _EVENT.finditer(body)
             if lo <= m[1] <= hi
         ]
-    return own + _people_items(day, id_, body, private, people, named)
+    return own + _people_items(day, id_, body, private, people=people, named=named)
 
 
 def _browsing_items(vault: Vault, lo: str, hi: str) -> list[tuple]:
@@ -325,8 +325,10 @@ def _rows(src: str, its: list, top: int) -> tuple[list[str], int]:
     return _ROW_BUILDERS.get(src, _site_rows)(src, its, top)
 
 
-def _head(id_: str, unit: str, lo: str, hi: str, private: bool, up: str | None) -> list[str]:
-    """The front matter, title and "Built by" line every rollup page starts with."""
+def _head(period: tuple[str, str, str, str], private: bool, *, up: str | None) -> list[str]:
+    """The front matter, title and "Built by" line every rollup page starts with; `period`:
+    (id, unit, first day, last day), as `_periods`."""
+    id_, unit, lo, hi = period
     title = _title(id_, unit, lo, hi) + (": private items" if private else "")
     fm = [
         f"title: {json.dumps(title)}",
@@ -404,7 +406,7 @@ def render_week(
     chats; people: person pages the week's pages link to; calendar: the events dated in it.
     Every row comes from the items: an empty list says "none", nothing is padded."""
     lists = _week_lists(its)
-    head = _head(id_, "week", lo, hi, private, up)
+    head = _head((id_, "week", lo, hi), private, up=up)
     days, totals = sorted({it[0] for it in its}), _say(_totals(its))
     page = _week_text(head, lists, totals, days)
     while len(page) > WEEK_MAX:
@@ -431,7 +433,7 @@ def render_page(
     id_, unit, lo, hi = period
     days = sorted({it[0] for it in its})
     lines = [
-        *_head(id_, unit, lo, hi, private, up),
+        *_head(period, private, up=up),
         f"- {_say(_totals(its))}",
         _active_line(days),
         "",
@@ -475,14 +477,15 @@ def _up_link(unit: str, lo: str, groups: dict) -> str | None:
     return up if (up, False) in groups else None
 
 
-def _month_or_year(pid: str, unit: str, lo: str, hi: str, its: list, private: bool, up) -> str:
+def _month_or_year(period: tuple, its: list, private: bool, up) -> str:
     """A month page (its weeks listed) or a year page (its months listed)."""
+    unit = period[1]
     sub = 0 if unit == "month" else 1
     its = [it for it in its if it[1] in SOURCES]
     kids: dict = defaultdict(list)
     for it in its:
         kids[_periods(it[0])[sub][0]].append(it)
-    return render_page((pid, unit, lo, hi), its, private, parts=sorted(kids.items()), up=up)
+    return render_page(period, its, private, parts=sorted(kids.items()), up=up)
 
 
 def build(items: list) -> dict[str, str]:
@@ -496,7 +499,7 @@ def build(items: list) -> dict[str, str]:
         if unit == "week":
             out[name] = render_week(pid, lo, hi, its, private, up=up)
         else:
-            out[name] = _month_or_year(pid, unit, lo, hi, its, private, up)
+            out[name] = _month_or_year((pid, unit, lo, hi), its, private, up)
     return out
 
 
