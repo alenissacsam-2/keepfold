@@ -115,3 +115,11 @@ f6db769324921af13398d626a00deedaa9b88600
 936eb4af0a6f325718bb399451b620ac63002dd2
 # refactor: Codex and Hermes connectors share one plan, apply and remove
 62b3b9fc8401976509aa31a6aed8b361b141f172
+# refactor: vault.py becomes a package (move)
+d827e99a337fc72e79a308e9769781a3be98606b
+# refactor: vault functions inside the style limits
+2a2bba8707168afc1432a2272d2c52fd89f46796
+# refactor: prime.py becomes a package (move)
+783b0843ceba539c727879a2dcb88a5aef0bc098
+# refactor: prime and tools/prime functions inside the style limits
+85fd56a2cd39fe8c30d396fde63421202b5fb21e
