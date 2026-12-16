@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from datetime import UTC, date, datetime
+from typing import NamedTuple
 
 from keepfold import chat_study
 from keepfold import query as qparse
@@ -102,6 +103,31 @@ _NOT_WATCHED, _TAIL = visit_items.NOT_WATCHED, visit_items.TAIL
 _watched_item = visit_items.watched_item
 
 
+def _own_watching(rest: str, named: list, said) -> bool:
+    """Whether `rest` is about the person's own watching: first person (or "dekha", "kandu"), not
+    advice, with a watch verb, a service plus a video word, or "saw" with either."""
+    if not (said or _WATCH_ME.search(rest) or qparse.ME_IN.search(rest)):
+        return False
+    if _WATCH_ADVICE.search(rest):
+        return False
+    return bool(
+        said
+        or _WATCH_VERB.search(rest)
+        or (named and _VIDEO_NOUN.search(rest))
+        or (_SAW.search(rest) and (named or _VIDEO_NOUN.search(rest)))
+    )
+
+
+def _topic_words(rest: str) -> set[str]:
+    """The words of `rest` that are no date, language or service name: the topic, if any."""
+    bare = rest
+    for _, rx, _ in _LANGS:  # a language named filters by the title, no topic either
+        bare = rx.sub(" ", bare)
+    for rx, _, _ in SERVICES:  # a service's name, with Malayalam's "on" (യൂട്യൂബിൽ), is no topic
+        bare = re.sub(rf"(?:{rx})(?:ി(?:ൽ|ലെ))?", " ", bare, flags=re.IGNORECASE)
+    return {w for w in follow_ups.topic(bare, (0, 0)).split() if not w.isdigit()}
+
+
 def asks_watch(text: str, today: date | None = None) -> dict | None:
     """What a question about the person's own watching asks ("what did I watch on JioHotstar
     last week?", "the latest video I watched", "how many YouTube videos did I watch?"):
@@ -111,26 +137,9 @@ def asks_watch(text: str, today: date | None = None) -> dict | None:
     rest = text[: dated[2][0]] + " " + text[dated[2][1] :] if dated else text
     named = [(name, ss) for rx, name, ss in SERVICES if re.search(rx, rest, re.IGNORECASE)]
     said = qparse.WATCHED_IN.search(rest)  # "dekha", "kandu": the person's own, "I" or not
-    if (
-        not (said or _WATCH_ME.search(rest) or qparse.ME_IN.search(rest))
-        or _WATCH_ADVICE.search(rest)
-        or not (
-            said
-            or _WATCH_VERB.search(rest)
-            or (named and _VIDEO_NOUN.search(rest))
-            or (_SAW.search(rest) and (named or _VIDEO_NOUN.search(rest)))
-        )
-    ):
+    if not _own_watching(rest, named, said) or _topic_words(rest) - _WATCH_WORDS:
         return None
     langs = [name for name, rx, _ in _LANGS if rx.search(rest)]
-    bare = rest
-    for _, rx, _ in _LANGS:  # a language named filters by the title, no topic either
-        bare = rx.sub(" ", bare)
-    for rx, _, _ in SERVICES:  # a service's name, with Malayalam's "on" (യൂട്യൂബിൽ), is no topic
-        bare = re.sub(rf"(?:{rx})(?:ി(?:ൽ|ലെ))?", " ", bare, flags=re.IGNORECASE)
-    words = {w for w in follow_ups.topic(bare, (0, 0)).split() if not w.isdigit()}
-    if words - _WATCH_WORDS:
-        return None
     old = bool(_EARLY.search(rest))
     return {
         "sites": {s for _, ss in named for s in ss} or None,
@@ -144,6 +153,68 @@ def asks_watch(text: str, today: date | None = None) -> dict | None:
     }
 
 
+class _Rules(NamedTuple):
+    """What decides whether a visit is shown, and how: the browsing settings, the model's
+    verdicts on titles, `sites._shown`, `sites._sides` and Chat's switches."""
+
+    settings: object
+    verdicts: dict
+    shown: object
+    side: object
+    sources: dict
+
+
+def _video_sites(llm: dict, category_of, want: set | None) -> list[str]:
+    """The video sites (the built-in list, plus those the local model judged video) that are
+    video under the settings, and among `want` when it is given."""
+    from keepfold.browse import lists
+
+    video = {s for s, c in lists.SITE_HOSTS.items() if c == "video"} | {
+        s for s, e in llm.items() if isinstance(e, dict) and e.get("category") == "video"
+    }
+    return sorted(s for s in video if category_of(s) == "video" and (want is None or s in want))
+
+
+def _video_rows(vault: Vault, lo: str, hi: str, video: list[str]) -> list:
+    """The visits to `video` sites in [lo, hi], oldest first."""
+    from contextlib import closing
+
+    from keepfold.browse import store
+
+    with closing(store.connect(vault)) as con:
+        return con.execute(
+            "SELECT source, ts, day, url, title, host, category, maybe, search, engine, video, "
+            f"channel, site FROM visits WHERE day BETWEEN ? AND ? AND site IN "
+            f"({', '.join('?' * len(video))}) ORDER BY ts",
+            [lo, hi, *video],
+        ).fetchall()
+
+
+def _watched_visit(r: tuple, rules: _Rules) -> tuple | None:
+    """One visit row as (day, ts, title, channel, service), or None when the settings drop it or
+    its Chat switch is off."""
+    from keepfold.browse import build, privacy, sites, store
+
+    day, channel, site = r[2], r[11], r[12]
+    k = store._kept(r[:11], rules.settings)
+    if k is None:
+        return None
+    it = build.Item(day, datetime.fromtimestamp(r[1], UTC), 0.0, k, "", channel or "")
+    if not (kept := build._apply([it], rules.verdicts, rules.settings, True, Counter())):
+        return None
+    k = kept[0].k
+    domain = privacy.in_domains(k.host, rules.settings.private) or k.local
+    h = rules.side(day, sites._key(site, k.category, domain))
+    if h is None:
+        return None
+    hidden = bool(h or k.private or not rules.shown(k.title, None))
+    if not rules.sources.get("private" if hidden else "browsing"):
+        return None
+    name = _SERVICE_OF.get(site, site)
+    title = " ".join(chat_study._title(_TAIL.sub("", k.title or "")).split()) or f"a {name} video"
+    return day, r[1], title, " ".join(chat_study._title(channel or "").split()), name
+
+
 def _watched(vault: Vault, lo: str, hi: str, sources: dict, want: set | None) -> list:
     """[(day, ts, title, channel, service)] of the video visits in [lo, hi] (`want`: these
     sites only), one per day and video (a browser visit, an extension record or a Takeout row
@@ -152,62 +223,24 @@ def _watched(vault: Vault, lo: str, hi: str, sources: dict, want: set | None) ->
     and a Don't-save category drop a visit (`store._kept`, `sites._sides`), a private domain,
     a hidden category or the local model's verdict on its title (`build._apply`, kept local
     when there is none; `sites._shown`) make it private."""
-    from collections import Counter as _C
-    from contextlib import closing
-
-    from keepfold.browse import build, lists, load_settings, privacy, sites, store
+    from keepfold.browse import load_settings, sites, store
 
     if not store.exists(vault):
         return []
     settings, llm = load_settings(), sites.load_cache(vault)["llm"]
     side, scat = sites._sides(settings, llm, sites.lean_days(vault))
     verdicts = sites.load_verdicts(vault)
-    shown = sites._shown(settings, verdicts)
-    video = {s for s, c in lists.SITE_HOSTS.items() if c == "video"} | {
-        s for s, e in llm.items() if isinstance(e, dict) and e.get("category") == "video"
-    }
-    video = sorted(s for s in video if scat(s) == "video" and (want is None or s in want))
+    video = _video_sites(llm, scat, want)
     if not video:
         return []
-    with closing(store.connect(vault)) as con:
-        rows = con.execute(
-            "SELECT source, ts, day, url, title, host, category, maybe, search, engine, video, "
-            f"channel, site FROM visits WHERE day BETWEEN ? AND ? AND site IN "
-            f"({', '.join('?' * len(video))}) ORDER BY ts",
-            [lo, hi, *video],
-        ).fetchall()
+    rules = _Rules(settings, verdicts, sites._shown(settings, verdicts), side, sources)
     out: dict = {}
-    for r in rows:
-        day, url, site, vid, channel = r[2], r[3], r[12], r[10], r[11]
+    for r in _video_rows(vault, lo, hi, video):
+        day, url, site, vid = r[2], r[3], r[12], r[10]
         if not _watched_item(site, url, vid) or (day, vid or url) in out:
             continue
-        k = store._kept(r[:11], settings)
-        if k is None:
-            continue
-        it = build.Item(day, datetime.fromtimestamp(r[1], UTC), 0.0, k, "", channel or "")
-        if not (kept := build._apply([it], verdicts, settings, True, _C())):
-            continue
-        k = kept[0].k
-        h = side(
-            day,
-            sites._key(site, k.category, privacy.in_domains(k.host, settings.private) or k.local),
-        )
-        if h is None:
-            continue
-        hidden = bool(h or k.private or not shown(k.title, None))
-        if not sources.get("private" if hidden else "browsing"):
-            continue
-        name = _SERVICE_OF.get(site, site)
-        title = (
-            " ".join(chat_study._title(_TAIL.sub("", k.title or "")).split()) or f"a {name} video"
-        )
-        out[day, vid or url] = (
-            day,
-            r[1],
-            title,
-            " ".join(chat_study._title(channel or "").split()),
-            name,
-        )
+        if (item := _watched_visit(r, rules)) is not None:
+            out[day, vid or url] = item
     return [*out.values()]
 
 
@@ -229,6 +262,7 @@ def watch_list(
     got,
     sources: dict,
     today: date | None = None,
+    *,
     cite: list | None = None,
     q: dict | None = None,
 ) -> str | None:
@@ -243,94 +277,133 @@ def watch_list(
         return None
     if not (sources.get("browsing") or sources.get("private")):
         return "Browsing is switched off in Chat settings, so I cannot list what you watched."
+    items = _watch_items(vault, got, sources, today, q)
+    tail = _stored_note(vault, got, items)
+    answer = _WatchAnswer(vault, sources, today=today, got=got, q=q, tail=tail)
+    answer.cite = cite if cite is not None else []
+    if not items:
+        return answer.nothing()
+    if q["one"]:
+        return answer.one(items[0])
+    return answer.listing(items)
+
+
+def _watch_items(vault: Vault, got, sources: dict, today: date, q: dict) -> list:
+    """The videos `q` asks for in `got`'s days, in the order it asks for, narrowed to its
+    languages (a script in the title, or the name in the title or channel)."""
     lo, hi = (
         (got[0].isoformat(), min(got[1], today).isoformat()) if got else ("", today.isoformat())
     )
     items = sorted(
         _watched(vault, lo, hi, sources, q["sites"]), key=lambda x: x[1], reverse=not q["old"]
     )
-    if q["langs"]:  # its script in the title, or its name in the title or channel
-        items = [
-            x
-            for x in items
-            if any(
-                name.search(f"{x[2]} {x[3]}") or script.search(x[2])
-                for n, name, script in _LANGS
-                if n in q["langs"]
-            )
-        ]
-    what = " ".join(" or ".join(q[k]) for k in ("langs", "names") if q[k])
-    what += " " if what else ""
-    a, b = (got[0], min(got[1], today)) if got else (None, None)
-    when = (
-        ("on " if a == b else "from ") + turn_context._span(a, b, today)
-        if got
-        else "in everything Keepfold has stored"
-    )
+    if not q["langs"]:
+        return items
+    return [
+        x
+        for x in items
+        if any(
+            name.search(f"{x[2]} {x[3]}") or script.search(x[2])
+            for n, name, script in _LANGS
+            if n in q["langs"]
+        )
+    ]
+
+
+def _stored_note(vault: Vault, got, items: list) -> list[str]:
+    """The line under an answer when the range starts before the browsing Keepfold has: only
+    when it explains a gap (the Don't-save categories are no video site)."""
     from keepfold.browse import sites
 
     days = sites.lean_days(vault)
     stored = min((d for d in days if isinstance(days[d], dict)), default=None)
-    # one note only when it explains a gap; the Don't-save categories are no video site
-    tail = (
-        [
+    lo = got[0].isoformat() if got else ""
+    if got and stored and lo < stored and not any(x[0] < stored for x in items):
+        return [
             "",
             f"Keepfold has browsing from {stored} on; browsers keep about 90 days of "
             "history, so older days are here only if they were imported then (or from a "
             "Google Takeout of your YouTube history).",
         ]
-        if got and stored and lo < stored and not any(x[0] < stored for x in items)
-        else []
-    )
-    if not items:
+    return []
+
+
+def _video_line(x: tuple) -> str:
+    """One video: title, channel and service."""
+    return f"**{x[2]}**" + (f" · {x[3]}" if x[3] else "") + f" · {x[4]}"
+
+
+class _WatchAnswer:
+    """The wording of a watch answer: the question `q`, the range, the pages cited and the note
+    under it."""
+
+    def __init__(self, vault: Vault, sources: dict, *, today: date, got, q: dict, tail: list):
+        self.vault, self.sources, self.today = vault, sources, today
+        self.got, self.q, self.tail = got, q, tail
+        self.cite: list = []
+        self.pages: dict = {}
+        self.what = " ".join(" or ".join(q[k]) for k in ("langs", "names") if q[k])
+        self.what += " " if self.what else ""
+        a, b = (got[0], min(got[1], today)) if got else (None, None)
+        self.when = (
+            ("on " if a == b else "from ") + turn_context._span(a, b, today)
+            if got
+            else "in everything Keepfold has stored"
+        )
+
+    def mark(self, day: str) -> str:
+        """ " [n]" for the browse page of `day` (added to the citations once), else nothing."""
+        if day not in self.pages:
+            p = _day_page(self.vault, day, self.sources)
+            self.pages[day] = p and (self.cite.append(p) or len(self.cite))
+        return f" [{self.pages[day]}]" if self.pages[day] else ""
+
+    def nothing(self) -> str:
+        """No video matched."""
+        q = self.q
         on = f" on {' or '.join(q['names'])}" if q["names"] else ""
         lang = " or ".join(q["langs"])
         return "\n".join(
             [
-                f"No {lang + ' ' if lang else ''}videos you watched{on} are stored {when}.",
+                f"No {lang + ' ' if lang else ''}videos you watched{on} are stored {self.when}.",
                 *(
                     [f"A video counts as {lang} by a title in its script or one that names it."]
                     if lang
                     else []
                 ),
-                *tail,
+                *self.tail,
             ]
         )
-    cite = cite if cite is not None else []
-    pages: dict = {}
 
-    def mark(day: str) -> str:
-        if day not in pages:
-            p = _day_page(vault, day, sources)
-            pages[day] = p and (cite.append(p) or len(cite))
-        return f" [{pages[day]}]" if pages[day] else ""
-
-    def line(x) -> str:
-        return f"**{x[2]}**" + (f" · {x[3]}" if x[3] else "") + f" · {x[4]}"
-
-    if q["one"]:
-        x = items[0]
+    def one(self, x: tuple) -> str:
+        """The earliest or latest video, in a sentence."""
         d = date.fromisoformat(x[0])
+        when = f"{self.when} " if self.got else ""
         return (
-            f"The {'earliest' if q['old'] else 'latest'} {what}video you watched "
-            + (f"{when} " if got else "")
-            + f"is {line(x)}, on {turn_context._span(d, d, today)}"
-            f"{mark(x[0])}." + ("\n".join(["", *tail]) if tail else "")
+            f"The {'earliest' if self.q['old'] else 'latest'} {self.what}video you watched {when}"
+            f"is {_video_line(x)}, on {turn_context._span(d, d, self.today)}"
+            f"{self.mark(x[0])}." + ("\n".join(["", *self.tail]) if self.tail else "")
         )
-    n = len(items)
-    noun = f"{what}video{'s' * (n != 1)}"
-    if q["count"]:
-        by = Counter(x[4] for x in items)
-        split = f" ({', '.join(f'{s} {c}' for s, c in by.most_common())})" if len(by) > 1 else ""
-        head = f"You watched **{n} {noun}** {when}{split}:"
-    else:
-        head = f"**{n} {noun}** you watched {when}, {'oldest' if q['old'] else 'newest'} first:"
-    out, last = [head], None
-    for x in items[:WATCH_SHOWN]:
-        if x[0] != last:
-            last, d = x[0], date.fromisoformat(x[0])
-            out += ["", f"**{turn_context._span(d, d, today)}**{mark(x[0])}"]
-        out.append(f"- {line(x)}")
-    if n > WATCH_SHOWN:
-        out.append(f"- and {n - WATCH_SHOWN} more")
-    return "\n".join(out + tail)
+
+    def listing(self, items: list) -> str:
+        """The count, or the videos grouped by day (at most WATCH_SHOWN)."""
+        q, n = self.q, len(items)
+        noun = f"{self.what}video{'s' * (n != 1)}"
+        if q["count"]:
+            by = Counter(x[4] for x in items)
+            split = (
+                f" ({', '.join(f'{s} {c}' for s, c in by.most_common())})" if len(by) > 1 else ""
+            )
+            head = f"You watched **{n} {noun}** {self.when}{split}:"
+        else:
+            order = "oldest" if q["old"] else "newest"
+            head = f"**{n} {noun}** you watched {self.when}, {order} first:"
+        out, last = [head], None
+        for x in items[:WATCH_SHOWN]:
+            if x[0] != last:
+                last, d = x[0], date.fromisoformat(x[0])
+                out += ["", f"**{turn_context._span(d, d, self.today)}**{self.mark(x[0])}"]
+            out.append(f"- {_video_line(x)}")
+        if n > WATCH_SHOWN:
+            out.append(f"- and {n - WATCH_SHOWN} more")
+        return "\n".join(out + self.tail)

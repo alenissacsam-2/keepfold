@@ -262,7 +262,7 @@ def _by_meaning(vault: Vault, text: str, own, today: date, s: dict) -> Route | N
         cite: list = []
         return Route(
             "Listing what you watched" + span,
-            lambda: watch_answers.watch_list(vault, text, own, s["sources"], today, cite, q),
+            lambda: watch_answers.watch_list(vault, text, own, s["sources"], today, cite=cite, q=q),
             pages=cite,
         )
     if want == "sites":
@@ -295,7 +295,7 @@ def _route(
         cite: list = []
         return Route(
             "Listing what you watched" + span,
-            lambda: watch_answers.watch_list(vault, text, own, s["sources"], today, cite),
+            lambda: watch_answers.watch_list(vault, text, own, s["sources"], today, cite=cite),
             pages=cite,
         )
     if liked_answers.asks_likes(text):
