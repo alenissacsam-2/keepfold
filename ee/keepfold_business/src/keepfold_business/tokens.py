@@ -1,4 +1,4 @@
-"""Per-user access tokens and the kill switch (design §6.2, §1.3 step 2).
+"""Per-user access tokens and the kill switch.
 
 A token is `kft_` + 43 base64url characters (32 random bytes), shown once; team.db keeps only its
 SHA-256. It carries no permissions: `policy.view_for` looks those up on every call. `verify`
@@ -8,8 +8,8 @@ pasted into a note.
 
 `Verifier` is what the server asks on each request: `verify` with a cache of TTL seconds that any
 policy change (policy_gen, read from team.db on each call) drops at once, so a revoke, disable or
-kill applies on the next call, from this process or another (the CLI), meeting G2.
-It is also the MCP SDK's `TokenVerifier`."""
+kill applies on the next call, from this process or another (the CLI). It is also the MCP
+SDK's `TokenVerifier`."""
 
 from __future__ import annotations
 
@@ -52,7 +52,7 @@ def _hash(raw: str) -> str:
 
 
 def audit(root: Path, action: str, actor: str, via: str, **meta) -> None:
-    """One audit record through kb/audit.py (B5), skipped while it is missing."""
+    """One audit record through audit.py, skipped while that module is missing."""
     try:
         chain = importlib.import_module("keepfold_business.audit")
     except ModuleNotFoundError as e:
@@ -74,6 +74,20 @@ def _fire(ids: list[str]) -> None:
             cb(ids)
         except Exception as e:  # noqa: BLE001  (one listener's failure never stops a revoke)
             log.warning("a revoke listener failed: %s", type(e).__name__)
+
+
+def note_use(row: dict, at: str, mark_used: Callable[[str], None]) -> None:
+    """Record a token's use with `mark_used(token id)` at most once per USED_EVERY seconds. "Last
+    used" is a hint: a busy database never refuses a valid token."""
+    last = row["last_used_at"]
+    if (
+        not last
+        or (datetime.fromisoformat(at) - datetime.fromisoformat(last)).total_seconds() >= USED_EVERY
+    ):
+        try:
+            mark_used(row["id"])
+        except sqlite3.Error:
+            pass
 
 
 def issue(
@@ -127,15 +141,7 @@ def verify(store: Store, raw: str, resource: str | None = None) -> Principal:
         raise Denied("disabled")
     if row["kill"] == "1":
         raise Denied("killed")
-    last = row["last_used_at"]
-    if (
-        not last
-        or (datetime.fromisoformat(t) - datetime.fromisoformat(last)).total_seconds() >= USED_EVERY
-    ):
-        try:
-            store.tokens_used(row["id"])
-        except sqlite3.Error:
-            pass  # "last used" is a hint; a busy database never refuses a valid token
+    note_use(row, t, store.tokens_used)
     return Principal(user_id=row["user_id"], via="mcp", token_id=row["id"], label=row["label"])
 
 
@@ -147,7 +153,7 @@ def revoke(
     all: bool = False,
     by: str,
     via: str = "cli",
-) -> list[str]:  # noqa: A002  (§9)
+) -> list[str]:  # noqa: A002  (`all` is the store's own keyword)
     """Revoke one token, every token of a user, or all of them; the ids revoked."""
     ids = store.tokens_revoke(by, token_id=token_id, user_id=user_id, all=all)
     audit(
@@ -244,6 +250,18 @@ def cli_user(store: Store, who: str) -> dict | None:
 
 
 def cli_token(args: list[str]) -> int:
+    """Run `keepfold business token ...`; the exit code."""
+    a = _token_parser().parse_args(args)
+    if (store := cli_store(getattr(a, "root", None))) is None:
+        return 2
+    if a.cmd == "issue":
+        return _cli_issue(store, a)
+    if a.cmd == "list":
+        return _cli_list(store, a)
+    return _cli_revoke(store, a)
+
+
+def _token_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         parents=[ROOT],
         prog="keepfold business token",
@@ -262,40 +280,51 @@ def cli_token(args: list[str]) -> int:
     g.add_argument("token_id", nargs="?", help="The token's id (t-...).")
     g.add_argument("--user", help="Every token of this user (id or email).")
     g.add_argument("--all", action="store_true", help="Every token of every user.")
-    a = ap.parse_args(args)
-    if (store := cli_store(getattr(a, "root", None))) is None:
-        return 2
-    if a.cmd == "issue":
-        if (u := cli_user(store, a.user)) is None:
-            return 1
-        try:
-            tid, raw = issue(store, u["id"], a.label, a.days, by="cli")
-        except (ValueError, Denied) as e:
-            print(f"Not issued: {e}.")
-            return 1
-        print(f"Token {tid} for {u['email']} ({a.label}), valid {a.days} days.")
-        print("It is shown this once; paste it into `keepfold business join` now:")
-        print(raw)
-        return 0
-    if a.cmd == "list":
-        uid = None
-        if a.user:
-            if (u := cli_user(store, a.user)) is None:
-                return 1
-            uid = u["id"]
-        t = storemod.now()
-        for r in store.tokens_list(uid, live=a.live):
-            state = "revoked" if r["revoked_at"] else "expired" if r["expires_at"] <= t else "live"
-            print(
-                f"{r['id']}  {r['user_id']}  {r['label']:<16} {state:<8} "
-                f"expires {r['expires_at'][:10]}  last used {(r['last_used_at'] or '-')[:16]}"
-            )
-        return 0
-    uid = None
-    if a.user:
-        if (u := cli_user(store, a.user)) is None:
-            return 1
-        uid = u["id"]
+    return ap
+
+
+def _filter_user(store: Store, who: str | None) -> tuple[bool, str | None]:
+    """(found, user id) of an optional `--user` filter: none given is found with no id; an
+    unknown one has already printed its message."""
+    if not who:
+        return True, None
+    if (u := cli_user(store, who)) is None:
+        return False, None
+    return True, u["id"]
+
+
+def _cli_issue(store: Store, a: argparse.Namespace) -> int:
+    if (u := cli_user(store, a.user)) is None:
+        return 1
+    try:
+        tid, raw = issue(store, u["id"], a.label, a.days, by="cli")
+    except (ValueError, Denied) as e:
+        print(f"Not issued: {e}.")
+        return 1
+    print(f"Token {tid} for {u['email']} ({a.label}), valid {a.days} days.")
+    print("It is shown this once; paste it into `keepfold business join` now:")
+    print(raw)
+    return 0
+
+
+def _cli_list(store: Store, a: argparse.Namespace) -> int:
+    found, uid = _filter_user(store, a.user)
+    if not found:
+        return 1
+    t = storemod.now()
+    for r in store.tokens_list(uid, live=a.live):
+        state = "revoked" if r["revoked_at"] else "expired" if r["expires_at"] <= t else "live"
+        print(
+            f"{r['id']}  {r['user_id']}  {r['label']:<16} {state:<8} "
+            f"expires {r['expires_at'][:10]}  last used {(r['last_used_at'] or '-')[:16]}"
+        )
+    return 0
+
+
+def _cli_revoke(store: Store, a: argparse.Namespace) -> int:
+    found, uid = _filter_user(store, a.user)
+    if not found:
+        return 1
     ids = revoke(store, token_id=a.token_id, user_id=uid, all=a.all, by="cli")
     print(f"Revoked {len(ids)} token(s)." + (f" {', '.join(ids)}" if ids else ""))
     return 0

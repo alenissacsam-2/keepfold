@@ -1,6 +1,5 @@
 """SCIM 2.0 provisioning (RFC 7643/7644) on the team server: `/scim/v2/*`, so a sign-in provider
-(Entra, Okta, ...) can add, update and deprovision people and keep groups in step (design review
-H4, H6).
+(Entra, Okta, ...) can add, update and deprovision people and keep groups in step.
 
 Only the subset below is served; everything else is refused with the SCIM error for it.
 - Users and Groups: list (filter, paging), create, read, replace (PUT), PATCH, delete. Bulk: 501.
@@ -19,7 +18,7 @@ What SCIM cannot do, by design:
   deprovisioned through SCIM.
 - **Touch local or sign-in-mapped groups.** A SCIM group is a group with `source = "scim"` and
   `external_id` = the IdP's `externalId` (or its own id). Only those are visible here; another
-  group's id answers 404. Changes go through the R73 group methods, so access follows at the next
+  group's id answers 404. Changes go through the group methods, so access follows at the next
   call.
 
 A SCIM token (`kfs_` + 43 characters, shown once, hashed in its own table `scim_tokens`) is valid
@@ -41,6 +40,7 @@ import re
 import secrets
 import sqlite3
 import time
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -53,7 +53,7 @@ from keepfold import seams
 from keepfold_business import audit, exports, local_auth, tokens
 from keepfold_business.policy import Caller, Denied, Principal, View
 from keepfold_business.store import GROUP_RE, USER_RE, Store, now
-from keepfold_business.tokens import LABEL_RE, MAX_DAYS, ROOT, USED_EVERY, cli_store
+from keepfold_business.tokens import LABEL_RE, MAX_DAYS, ROOT, cli_store
 
 log = logging.getLogger("keepfold_business.server")
 
@@ -99,6 +99,16 @@ class ScimError(Exception):
 
 def _respond(body: dict, status: int = 200, **headers) -> Response:
     return JSONResponse(body, status, headers=headers or None, media_type=MEDIA)
+
+
+def _base(request: Request) -> str:
+    """The scheme and host the request came to, for the `location` links."""
+    return str(request.base_url).rstrip("/")
+
+
+def _skips_members(request: Request) -> bool:
+    """Did the caller ask (`excludedAttributes=members`) for groups without their member lists?"""
+    return "members" in request.query_params.get("excludedAttributes", "").lower().split(",")
 
 
 def error_response(e: ScimError) -> Response:
@@ -263,7 +273,13 @@ def _set_user(w: dict, key: str, v, remove: bool) -> None:
         w["active"] = _active(v)
     elif key in ("username", "active", "emails.work"):
         raise ScimError(400, "mutability", "That attribute is required.")
-    elif key == "externalid":
+    else:
+        _set_optional_user(w, key, v, remove)
+
+
+def _set_optional_user(w: dict, key: str, v, remove: bool) -> None:
+    """The attributes of a user that may be cleared: externalId, displayName and the name parts."""
+    if key == "externalid":
         w["external_id"] = None if remove or v in (None, "") else _text(v, "externalId")
     elif key == "displayname":
         w["display"] = "" if remove else _text(v, "displayName", empty=True)
@@ -348,6 +364,71 @@ def _name_of(current: str, w: dict) -> str | None:
     return w.get("display")
 
 
+# ---- groups: PATCH operations -----------------------------------------------------------------
+
+GROUP_PATHS = {"displayname", "externalid", "members"}
+
+
+@dataclass
+class _GroupChange:
+    """What the PATCH operations so far ask of one group: a new name and external id (None: keep)
+    and the member set it will have. `seen` counts the member values given, against MAX_MEMBERS."""
+
+    group_id: str
+    members: set[str]
+    name: str | None = None
+    ext: str | None = None
+    seen: int = 0
+
+
+def _group_items(op: str, path: str | None, value) -> list[tuple[str, object]]:
+    """The (path, value) pairs of one operation; a path-less one carries them as an object."""
+    if path is None:
+        if op == "remove" or not isinstance(value, dict):
+            raise ScimError(400, "noTarget", "A path is needed.")
+        return list(value.items())
+    return [(path, value)]
+
+
+def _apply_group_op(change: _GroupChange, op: str, key: str, v) -> None:
+    """Fold one (path, value) of an operation into `change`; nothing is stored yet."""
+    if (m := MEMBER_RE.fullmatch(key.strip())) and op == "remove":
+        if not USER_RE.match(m.group(1)):
+            raise ScimError(400, "invalidPath", "The path is not valid.")
+        change.members.discard(m.group(1))
+        return
+    k = _canon(key, GROUP_PATHS, groups=True)
+    if k == "members":
+        _patch_members(change, op, v)
+    elif k == "displayname":
+        if op == "remove":
+            raise ScimError(400, "mutability", "displayName is required.")
+        change.name = _text(v, "displayName", n=GROUP_NAME)
+    else:
+        change.ext = (
+            change.group_id
+            if op == "remove"
+            else (_text(v, "externalId", empty=True) or change.group_id)
+        )
+
+
+def _patch_members(change: _GroupChange, op: str, v) -> None:
+    """Add, replace or remove members; a `remove` with no value empties the group."""
+    if op == "remove" and v is None:
+        change.members = set()
+        return
+    ids = _members(v, op)
+    change.seen += len(ids)
+    if change.seen > MAX_MEMBERS:
+        raise ScimError(400, "tooMany", f"At most {MAX_MEMBERS} members in one request.")
+    if op == "remove":
+        change.members = change.members - set(ids)
+    elif op == "replace":
+        change.members = set(ids)
+    else:
+        change.members = change.members | set(ids)
+
+
 # ---- the resources ----------------------------------------------------------------------------
 
 
@@ -395,7 +476,7 @@ def group_doc(g: dict, base: str, members: bool = True) -> dict:
     return doc
 
 
-def _attr(name, typ="string", mut="readWrite", req=False, multi=False, sub=None, unique="none"):
+def _attr(name, typ="string", *, mut="readWrite", req=False, multi=False, sub=None, unique="none"):
     a = {
         "name": name,
         "type": typ,
@@ -414,7 +495,26 @@ def _attr(name, typ="string", mut="readWrite", req=False, multi=False, sub=None,
 def static_docs(base: str) -> dict[str, dict]:
     """ServiceProviderConfig, ResourceTypes and Schemas: what is and is not supported."""
     loc = lambda p: f"{base}{BASE}{p}"  # noqa: E731
-    spc = {
+    return {
+        "ServiceProviderConfig": _service_provider_config(loc),
+        "ResourceTypes": _list_of(_resource_types(loc)),
+        "Schemas": _list_of(_schemas(loc)),
+    }
+
+
+def _list_of(items: list[dict]) -> dict:
+    """A static ListResponse holding all of `items`."""
+    return {
+        "schemas": [S_LIST],
+        "totalResults": len(items),
+        "startIndex": 1,
+        "itemsPerPage": len(items),
+        "Resources": items,
+    }
+
+
+def _service_provider_config(loc) -> dict:
+    return {
         "schemas": [S_SPC],
         "patch": {"supported": True},
         "bulk": {"supported": False, "maxOperations": 0, "maxPayloadSize": 0},
@@ -436,7 +536,10 @@ def static_docs(base: str) -> dict[str, dict]:
             "location": loc("/ServiceProviderConfig"),
         },
     }
-    rts = [
+
+
+def _resource_types(loc) -> list[dict]:
+    return [
         {
             "schemas": [S_RT],
             "id": n,
@@ -447,6 +550,9 @@ def static_docs(base: str) -> dict[str, dict]:
         }
         for n, s in (("User", S_USER), ("Group", S_GROUP))
     ]
+
+
+def _schemas(loc) -> list[dict]:
     user = {
         "id": S_USER,
         "name": "User",
@@ -482,7 +588,7 @@ def static_docs(base: str) -> dict[str, dict]:
             ),
         ],
     }
-    schemas = [
+    return [
         {
             "schemas": [S_SCHEMA],
             **s,
@@ -490,17 +596,6 @@ def static_docs(base: str) -> dict[str, dict]:
         }
         for s in (user, group)
     ]
-
-    def lst(items):
-        return {
-            "schemas": [S_LIST],
-            "totalResults": len(items),
-            "startIndex": 1,
-            "itemsPerPage": len(items),
-            "Resources": items,
-        }
-
-    return {"ServiceProviderConfig": spc, "ResourceTypes": lst(rts), "Schemas": lst(schemas)}
 
 
 # ---- tokens -----------------------------------------------------------------------------------
@@ -544,15 +639,7 @@ def verify(store: Store, raw: str) -> dict:
         raise Denied("auth")
     if row["kill"] == "1":
         raise Denied("killed")
-    last = row["last_used_at"]
-    if (
-        not last
-        or (datetime.fromisoformat(t) - datetime.fromisoformat(last)).total_seconds() >= USED_EVERY
-    ):
-        try:
-            store.scim_tokens_used(row["id"])
-        except sqlite3.Error:
-            pass  # "last used" is a hint; a busy database never refuses a valid token
+    tokens.note_use(row, t, store.scim_tokens_used)
     return row
 
 
@@ -645,54 +732,64 @@ class Scim:
                     "id": u["id"] == val,
                 }[attr]
             ]
-        base, (start, count) = str(request.base_url).rstrip("/"), _page(request)
+        base, (start, count) = _base(request), _page(request)
         return _listing([user_doc(u, base) for u in rows], start, count)
 
     def user_get(self, request, token, params, body):
-        return _respond(user_doc(self._user(params["id"]), str(request.base_url).rstrip("/")))
+        return _respond(user_doc(self._user(params["id"]), _base(request)))
 
     def user_create(self, request, token, params, body):
         w = _body_fields(_json(body))
         email = w.get("email") or w.get("email_work")
         if not email:
             raise ScimError(400, "invalidValue", "userName is required.")
-        st, base = self.store, str(request.base_url).rstrip("/")
+        st, base = self.store, _base(request)
         name = _name_of("", w) or ""
         active, ext = w.get("active", True), w.get("external_id")
         old = st.users_by_email(email)
         if old is not None and old["status"] != "disabled":
             raise ScimError(409, "uniqueness", "A user with that userName exists.")
         if old is not None:  # disabled earlier: only re-enable if SCIM itself deprovisioned them
-            if old["disabled_by"] != "scim":
-                if active:
-                    self._rec("scim.user.reactivate", token, result="refused", user=old["id"])
-                    raise ScimError(
-                        409, None, "user was disabled by an admin; re-enable in Keepfold"
-                    )
-                raise ScimError(409, "uniqueness", "A user with that userName exists.")
-            fields = {**({"external_id": ext} if ext else {}), **({"name": name} if name else {})}
-            if fields:
-                self._store(lambda: st.users_update(old["id"], **fields))
-            if active:
-                self._activate(old["id"])
-                self._rec("scim.user.reactivate", token, user=old["id"])
-            uid = old["id"]
+            uid = self._return_user(old, name, active, ext, token)
         else:
-            uid = self._store(
-                lambda: st.users_add(
-                    email,
-                    name,
-                    "member",
-                    "invited" if active else "disabled",
-                    disabled_by=None if active else "scim",
-                )
-            )
-            if ext:
-                st.users_update(uid, external_id=ext)
-            self._rec("scim.user.create", token, user=uid)
+            uid = self._add_user(email, name, active, ext, token)
         return _respond(
             user_doc(st.users_get(uid), base), 201, location=f"{base}{BASE}/Users/{uid}"
         )
+
+    def _return_user(self, old: dict, name: str, active: bool, ext, token: dict) -> str:
+        """A user SCIM deprovisioned earlier comes back: new details, and active again when asked.
+        One an admin disabled stays disabled (409)."""
+        st = self.store
+        if old["disabled_by"] != "scim":
+            if active:
+                self._rec("scim.user.reactivate", token, result="refused", user=old["id"])
+                raise ScimError(409, None, "user was disabled by an admin; re-enable in Keepfold")
+            raise ScimError(409, "uniqueness", "A user with that userName exists.")
+        fields = {**({"external_id": ext} if ext else {}), **({"name": name} if name else {})}
+        if fields:
+            self._store(lambda: st.users_update(old["id"], **fields))
+        if active:
+            self._activate(old["id"])
+            self._rec("scim.user.reactivate", token, user=old["id"])
+        return old["id"]
+
+    def _add_user(self, email: str, name: str, active: bool, ext, token: dict) -> str:
+        """A new user: invited, or disabled when the provider sends `active: false`."""
+        st = self.store
+        uid = self._store(
+            lambda: st.users_add(
+                email,
+                name,
+                "member",
+                "invited" if active else "disabled",
+                disabled_by=None if active else "scim",
+            )
+        )
+        if ext:
+            st.users_update(uid, external_id=ext)
+        self._rec("scim.user.create", token, user=uid)
+        return uid
 
     def user_put(self, request, token, params, body):
         doc = _json(body)
@@ -713,7 +810,7 @@ class Scim:
 
     def _update(self, request, token, u: dict, w: dict) -> Response:
         """Apply the working dict: fields first, then the active flag."""
-        st, base = self.store, str(request.base_url).rstrip("/")
+        st, base = self.store, _base(request)
         fields: dict = {}
         if (email := w.get("email") or w.get("email_work")) and email != u["email"]:
             fields["email"] = email
@@ -808,15 +905,13 @@ class Scim:
                     "id": g["id"] == val,
                 }[attr]
             ]
-        base, (start, count) = str(request.base_url).rstrip("/"), _page(request)
-        skip = "members" in request.query_params.get("excludedAttributes", "").lower().split(",")
+        base, (start, count) = _base(request), _page(request)
+        skip = _skips_members(request)
         return _listing([group_doc(g, base, not skip) for g in rows], start, count)
 
     def group_get(self, request, token, params, body):
-        skip = "members" in request.query_params.get("excludedAttributes", "").lower().split(",")
-        return _respond(
-            group_doc(self._group(params["id"]), str(request.base_url).rstrip("/"), not skip)
-        )
+        skip = _skips_members(request)
+        return _respond(group_doc(self._group(params["id"]), _base(request), not skip))
 
     def _check_ids(self, ids) -> None:
         for i in ids:
@@ -841,7 +936,7 @@ class Scim:
         for i in dict.fromkeys(ids):
             st.groups_member(gid, i, token["id"], True)
         self._rec("scim.group.create", token, group=gid, members=len(set(ids)))
-        base = str(request.base_url).rstrip("/")
+        base = _base(request)
         return _respond(
             group_doc(self._group(gid), base), 201, location=f"{base}{BASE}/Groups/{gid}"
         )
@@ -857,53 +952,19 @@ class Scim:
             else None
         )
         want = set(_members(doc.get("members") or [], "replace"))
-        return self._group_apply(request, token, g, name, ext, want)
+        return self._group_apply(request, token, g, name=name, ext=ext, want=want)
 
     def group_patch(self, request, token, params, body):
         doc, g = _json(body), self._group(params["id"])
-        name, ext, have, seen = None, None, set(g["member_ids"]), 0
+        change = _GroupChange(g["id"], set(g["member_ids"]))
         for op, path, value in _ops(doc.get("Operations")):
-            if path is None:
-                if op == "remove" or not isinstance(value, dict):
-                    raise ScimError(400, "noTarget", "A path is needed.")
-                items = [(k, v) for k, v in value.items()]
-            else:
-                items = [(path, value)]
-            for key, v in items:
-                if (m := MEMBER_RE.fullmatch(key.strip())) and op == "remove":
-                    if not USER_RE.match(m.group(1)):
-                        raise ScimError(400, "invalidPath", "The path is not valid.")
-                    have.discard(m.group(1))
-                    continue
-                k = _canon(key, {"displayname", "externalid", "members"}, groups=True)
-                if k == "members":
-                    if op == "remove" and v is None:
-                        have = set()
-                        continue
-                    ids = _members(v, op)
-                    seen += len(ids)
-                    if seen > MAX_MEMBERS:
-                        raise ScimError(
-                            400, "tooMany", f"At most {MAX_MEMBERS} members in one request."
-                        )
-                    have = (
-                        (have - set(ids))
-                        if op == "remove"
-                        else (set(ids) if op == "replace" else have | set(ids))
-                    )
-                elif k == "displayname":
-                    if op == "remove":
-                        raise ScimError(400, "mutability", "displayName is required.")
-                    name = _text(v, "displayName", n=GROUP_NAME)
-                else:
-                    ext = (
-                        g["id"]
-                        if op == "remove"
-                        else (_text(v, "externalId", empty=True) or g["id"])
-                    )
-        return self._group_apply(request, token, g, name, ext, have)
+            for key, v in _group_items(op, path, value):
+                _apply_group_op(change, op, key, v)
+        return self._group_apply(
+            request, token, g, name=change.name, ext=change.ext, want=change.members
+        )
 
-    def _group_apply(self, request, token, g, name, ext, want: set[str]) -> Response:
+    def _group_apply(self, request, token, g, *, name, ext, want: set[str]) -> Response:
         """Change a group to `name` (None: keep), `ext` (None: keep) and exactly `want` members.
         Every value is checked before anything changes."""
         st = self.store
@@ -935,7 +996,7 @@ class Scim:
                 removed=len(have - want),
                 renamed=changed["name"],
             )
-        return _respond(group_doc(self._group(g["id"]), str(request.base_url).rstrip("/")))
+        return _respond(group_doc(self._group(g["id"]), _base(request)))
 
     def group_delete(self, request, token, params, body):
         g = self._group(params["id"])
@@ -953,7 +1014,7 @@ class Scim:
 
     def static(self, name: str):
         def get(request, token, params, body):
-            return _respond(static_docs(str(request.base_url).rstrip("/"))[name])
+            return _respond(static_docs(_base(request))[name])
 
         return get
 
@@ -1016,6 +1077,18 @@ def team_parts(root, cfg) -> tuple[list, list]:
 
 
 def cli_scim(args: list[str]) -> int:
+    """Run `keepfold business scim ...`; the exit code."""
+    a = _scim_parser().parse_args(args)
+    if (store := cli_store(getattr(a, "root", None))) is None:
+        return 2
+    if a.cmd == "new":
+        return _cli_token_new(store, a)
+    if a.cmd == "list":
+        return _cli_token_list(store)
+    return _cli_token_revoke(store, a)
+
+
+def _scim_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         parents=[ROOT],
         prog="keepfold business scim",
@@ -1030,28 +1103,33 @@ def cli_scim(args: list[str]) -> int:
     sub.add_parser("list", help="List SCIM tokens (never the tokens themselves).", parents=[ROOT])
     p = sub.add_parser("revoke", help="Revoke a SCIM token.", parents=[ROOT])
     p.add_argument("token_id", help="The token's id (s-...).")
-    a = ap.parse_args(args)
-    if (store := cli_store(getattr(a, "root", None))) is None:
-        return 2
-    if a.cmd == "new":
-        try:
-            tid, raw = issue(store, a.label, a.days, by="cli")
-        except ValueError as e:
-            print(f"Not issued: {e}.")
-            return 1
-        print(f"SCIM token {tid} ({a.label}), valid {a.days} days. It works on /scim/v2 only.")
-        print("It is shown this once; paste it into your provider's SCIM settings now:")
-        print(raw)
-        return 0
-    if a.cmd == "list":
-        t = now()
-        for r in store.scim_tokens_list():
-            state = "revoked" if r["revoked_at"] else "expired" if r["expires_at"] <= t else "live"
-            print(
-                f"{r['id']}  {r['label']:<16} {state:<8} expires {r['expires_at'][:10]}  "
-                f"last used {(r['last_used_at'] or '-')[:16]}"
-            )
-        return 0
+    return ap
+
+
+def _cli_token_new(store: Store, a: argparse.Namespace) -> int:
+    try:
+        tid, raw = issue(store, a.label, a.days, by="cli")
+    except ValueError as e:
+        print(f"Not issued: {e}.")
+        return 1
+    print(f"SCIM token {tid} ({a.label}), valid {a.days} days. It works on /scim/v2 only.")
+    print("It is shown this once; paste it into your provider's SCIM settings now:")
+    print(raw)
+    return 0
+
+
+def _cli_token_list(store: Store) -> int:
+    t = now()
+    for r in store.scim_tokens_list():
+        state = "revoked" if r["revoked_at"] else "expired" if r["expires_at"] <= t else "live"
+        print(
+            f"{r['id']}  {r['label']:<16} {state:<8} expires {r['expires_at'][:10]}  "
+            f"last used {(r['last_used_at'] or '-')[:16]}"
+        )
+    return 0
+
+
+def _cli_token_revoke(store: Store, a: argparse.Namespace) -> int:
     if not revoke(store, a.token_id, by="cli"):
         print(f"No live SCIM token {a.token_id!r}.")
         return 1
