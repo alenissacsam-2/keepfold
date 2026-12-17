@@ -1,10 +1,10 @@
-"""`keepfold business hook`: the prompt hook of a member whose computer joined a team (design
-§1.5). The AI app runs it with the hook JSON on stdin; it checks the member's own `exclude:`
-folders (an excluded folder's prompts never leave the computer), POSTs the JSON to the team
-server's `/api/team/hook` with the bearer token over the pinned CA, and prints the answer. When the
-server does not answer in `BUDGET` seconds, refuses, or anything else fails, it prints the plain
-nudge the local prime hook prints when it cannot prime (`prime_hook.NUDGE`). It never fails (exit
-0) and never prints the token.
+"""`keepfold business hook`: the prompt hook of a member whose computer joined a team. The AI
+app runs it with the hook JSON on stdin; it checks the member's own `exclude:` folders (an
+excluded folder's prompts never leave the computer), POSTs the JSON to the team server's
+`/api/team/hook` with the bearer token over the pinned CA, and prints the answer. When the server
+does not answer in `BUDGET` seconds, refuses, or anything else fails, it prints the plain nudge
+the local prime hook prints when it cannot prime (`prime_hook.NUDGE`). It never fails (exit 0)
+and never prints the token.
 
 The nudge is said once per chat, as the local hook says it: `~/.keepfold/team-hook.json` holds the
 last `KEEP` chat ids, each "ok" (the server answered it) or "nudged" (the nudge was printed), and a
