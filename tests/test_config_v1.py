@@ -3,6 +3,7 @@ refused, the click-only restore, doctor's unknown-key WARN, and no broken line's
 
 import json
 import logging
+import re
 
 import pytest
 from test_app import app, call, fakes, vault  # noqa: F401  (fixtures: a served app, nothing real)
@@ -136,3 +137,14 @@ def test_broken_config_with_a_secret_never_logged(app, home, caplog, capsys):  #
     out = capsys.readouterr()
     assert "line 3" in seen[0] and "ScannerError" in seen[0]  # the place, never the text
     assert SECRET not in "\n".join(seen) + caplog.text + out.out + out.err
+
+
+def test_known_keys_skip_files_without_a_config_name(monkeypatch):
+    """The name filter only saves parses: parsing every file finds the same keys."""
+    filtered = taint._known_keys()
+    monkeypatch.setattr(taint, "_CONFIG_NAME", re.compile(""))
+    taint._known_keys.cache_clear()
+    try:
+        assert taint._known_keys() == filtered
+    finally:
+        taint._known_keys.cache_clear()

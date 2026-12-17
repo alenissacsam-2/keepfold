@@ -314,6 +314,10 @@ def unknown_keys() -> list[str]:
     return sorted(str(k)[:40] for k in config() if k not in known)
 
 
+# the names `_known_keys` looks for; a file without one holds no key, so it is never parsed
+_CONFIG_NAME = re.compile(r"\b(?:cfg|conf|config|write_config|_write_config)\b")
+
+
 @lru_cache(maxsize=1)
 def _known_keys() -> frozenset[str]:
     import ast
@@ -338,7 +342,10 @@ def _known_keys() -> frozenset[str]:
         return frozenset()
     for f in files:
         try:
-            tree = ast.parse(f.read_text(encoding="utf-8"))
+            text = f.read_text(encoding="utf-8")
+            if not _CONFIG_NAME.search(text):  # no such name, no key to find: skip the parse
+                continue
+            tree = ast.parse(text)
         except OSError, SyntaxError, ValueError:
             continue
         for n in ast.walk(tree):
