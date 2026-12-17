@@ -56,7 +56,7 @@ RECENT = (datetime.now(UTC) - timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def egress_rows(**kw) -> list[dict]:
-    rows = [
+    return [
         {
             "module": "update.py",
             "dest": "github.com",
@@ -98,7 +98,6 @@ def egress_rows(**kw) -> list[dict]:
             "last_run": None,
         },
     ]
-    return rows
 
 
 def eg_payload(rows=None, apps=2) -> dict:

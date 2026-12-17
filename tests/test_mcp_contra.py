@@ -28,8 +28,7 @@ def tick(root):
 def world(root):
     pair(root, a=A, b=B)
     assert tick(root)["flags"] == 1
-    k = Keepfold(Vault(root))
-    return k
+    return Keepfold(Vault(root))
 
 
 def call(k, name, **kw):

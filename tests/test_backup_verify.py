@@ -31,8 +31,7 @@ def _verify(root, *args):
 
 
 def _page(root):
-    p = next(root.glob("concepts/*.md"))
-    return p
+    return next(root.glob("concepts/*.md"))
 
 
 def test_match(made):

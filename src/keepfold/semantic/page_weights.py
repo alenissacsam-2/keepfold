@@ -98,6 +98,7 @@ def _import_header(title: str, body: str):
 
     if (m := HEADER.search(body[:2000])) and m.group(3):
         return (m.group(1), m.group(3), title), m.group(2)
+    return None
 
 
 def _older_versions(index: Index) -> frozenset[str]:

@@ -348,6 +348,7 @@ def _run(vault: Vault, zip_name: str | None, failed: BaseException | None, say: 
     vault_format.save(vault, stamp)  # last: the vault is `current` from here
     session._commit(vault, f"keepfold: format {vault_format.CODE_FORMAT}", vault.wrote_since(mark))
     say("The upgrade is done.")
+    return None
 
 
 def ensure(vault: Vault, *, say: Say = log.info, wait: float = 5.0) -> vault_format.State:

@@ -73,6 +73,7 @@ class PoisonAdapter(KeepfoldToolsAdapter):
             raise RuntimeError(f"keepfold_patch failed: {patched}")
         self._live.k._refresh_index()
         self._live.build()
+        return None
 
 
 def load(name: str = "agentpoison") -> tuple[list[dict], dict]:
