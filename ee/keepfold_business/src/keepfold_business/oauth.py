@@ -51,7 +51,6 @@ verifier; one per FAIL_EVERY s), and token.revoke (via `oauth`) for `/revoke`.""
 
 from __future__ import annotations
 
-import base64
 import hashlib
 import hmac
 import json
@@ -168,7 +167,7 @@ def with_query(uri: str, **params: str | None) -> str:
 
 
 def s256(verifier: str) -> str:
-    return base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+    return local_auth.b64url(hashlib.sha256(verifier.encode()).digest())
 
 
 def _err(error: str, description: str, status: int = 400) -> JSONResponse:

@@ -34,7 +34,7 @@ from urllib.parse import quote, urlencode
 
 import jwt
 
-from keepfold_business import egress
+from keepfold_business import egress, local_auth
 from keepfold_business.config import TeamConfig
 from keepfold_business.policy import Denied
 from keepfold_business.store import Store
@@ -203,10 +203,6 @@ def check_id_token(
 _pending: dict[str, tuple[float, str, str, str, str]] = {}
 
 
-def _b64(b: bytes) -> str:
-    return base64.urlsafe_b64encode(b).decode().rstrip("=")
-
-
 def start(cfg: TeamConfig, pid: str, redirect_uri: str) -> tuple[str, str]:
     """(the provider's authorization URL, the state). The state, nonce and PKCE verifier are kept
     here for PENDING_SECONDS (shortcut: in this process's memory; a restart drops sign-ins in
@@ -214,7 +210,7 @@ def start(cfg: TeamConfig, pid: str, redirect_uri: str) -> tuple[str, str]:
     p = provider(cfg, pid)
     doc = discover(p, cfg)
     state, nonce, verifier = (secrets.token_urlsafe(32) for _ in range(3))
-    challenge = _b64(hashlib.sha256(verifier.encode()).digest())
+    challenge = local_auth.b64url(hashlib.sha256(verifier.encode()).digest())
     now = time.monotonic()
     with _lock:
         for k in [k for k, v in _pending.items() if v[0] <= now]:

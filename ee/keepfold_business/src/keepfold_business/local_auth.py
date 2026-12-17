@@ -64,7 +64,8 @@ def _scrypt(password: str, salt: bytes, n: int, r: int, p: int) -> bytes:
     )
 
 
-def _b64(b: bytes) -> str:
+def b64url(b: bytes) -> str:
+    """URL-safe base64 without padding."""
     return base64.urlsafe_b64encode(b).decode().rstrip("=")
 
 
@@ -76,7 +77,7 @@ def hash_password(password: str) -> tuple[str, bytes]:
     """(the stored form, the sealing key) for a new password."""
     salt = secrets.token_bytes(16)
     out = _scrypt(password, salt, SCRYPT_N, SCRYPT_R, SCRYPT_P)
-    return f"scrypt${SCRYPT_N}${SCRYPT_R}${SCRYPT_P}${_b64(salt)}${_b64(out[:32])}", out[32:]
+    return f"scrypt${SCRYPT_N}${SCRYPT_R}${SCRYPT_P}${b64url(salt)}${b64url(out[:32])}", out[32:]
 
 
 def check_password(stored: str | None, password: str) -> bytes | None:
@@ -138,7 +139,7 @@ def otpauth(email: str, secret_b32: str) -> str:
 def _seal(key: bytes, user_id: str, secret_b32: str, last: int) -> str:
     nonce = secrets.token_bytes(12)
     ct = AESGCM(key).encrypt(nonce, f"{secret_b32}:{last}".encode(), user_id.encode())
-    return "v1$" + _b64(nonce + ct)
+    return "v1$" + b64url(nonce + ct)
 
 
 def _open(key: bytes, user_id: str, sealed: str | None) -> tuple[str, int] | None:
