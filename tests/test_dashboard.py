@@ -1408,7 +1408,9 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # Two budgets, each raised only with a reason in the commit that raises it: the dashboard's code
 # (dash.js and dash.css as embedded, fonts left out) and the whole snapshot of an empty home with
 # the two Latin Mona Sans files as base64. A failure names the sizes.
-CODE_CAP = 1_035_000  # strings +9,200 B (15 Dec); room for langOf and Indic type; the Galaxy view switch +9,800 B (1,027,217 measured)
+# CODE_CAP: strings +9,200 B (15 Dec); room for langOf and Indic type; the Galaxy view switch
+# +9,800 B (1,027,217 measured)
+CODE_CAP = 1_035_000
 SNAPSHOT_CAP = 1_350_000
 
 
