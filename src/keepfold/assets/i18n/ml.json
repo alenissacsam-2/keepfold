@@ -2033,6 +2033,8 @@
   "your study plans, learning states, the plan, readiness for tests, mistakes and weekly answers": "നിങ്ങളുടെ പഠന പ്ലാനുകൾ, പഠന നിലകൾ, പ്ലാൻ, ടെസ്റ്റുകൾക്കുള്ള തയ്യാറെടുപ്പ്, തെറ്റുകൾ, ആഴ്ചയിലെ ഉത്തരങ്ങൾ",
   "{answer}: {title}": "{answer}: {title}",
   "{app}, a new chat": "{app}, ഒരു പുതിയ ചാറ്റ്",
+  "{app} read {pages} about {topic}.": "{topic}-നെക്കുറിച്ചുള്ള {pages} {app} വായിച്ചു.",
+  "{app} read {pages}.": "{app} {pages} വായിച്ചു.",
   "{at} of {n}": "{n}-ൽ {at}",
   "{at}: {line}": "{at}: {line}",
   "{a} and {b}": "{a}, {b}",

@@ -18003,6 +18003,24 @@
     ],
     "plural": false
   },
+  "{app} read {pages} about {topic}.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/host.ts"
+    ],
+    "plural": false
+  },
+  "{app} read {pages}.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/host.ts"
+    ],
+    "plural": false
+  },
   "{app}, a new chat": {
     "where": [
       "app"

@@ -11,7 +11,10 @@ export const brainBus = {
   show(id: string): void { tell('kf:brain-show', id); },
   /** A Study state tile: the Brain tab, the 2D map, only that state's chips on. */
   showState(state: string): void { tell('kf:brain-state', state); },
+  /** The live poll's `reads`: pages an AI app read in the last 90 s. The brain rings each (id, ts) once. */
+  reads(rows: ReadRow[]): void { document.dispatchEvent(new CustomEvent('kf:brain-reads', { detail: rows })); },
 };
+export type ReadRow = { id: string; app: string; ts: string };
 
 // The Focus button of a row: one page at a time. D2 draws the lens; here only which page is chosen.
 export const lens = createStore({ id: null as string | null });
