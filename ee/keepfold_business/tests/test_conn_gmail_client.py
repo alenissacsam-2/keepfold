@@ -6,8 +6,7 @@ X2 hook, `auth=False`) with an injected clock. The unit tests drive the connecto
 the end-to-end tests run `conn_sync.sync_all` and the member surfaces (the store search, and
 `federate.find` and `federate.read` for paired askers)."""
 
-# ruff: noqa: F401, F811  (fixtures are taken as parameters: un)
-# ruff: noqa: F401, F811  (fixtures are taken as parameters: un)
+# ruff: noqa: F811  (pytest fixtures arrive as parameters that shadow their imports)
 from __future__ import annotations
 
 import base64
@@ -30,17 +29,18 @@ from _gmail_fakes import (
     THREADS_PATH,
     F,
     Unit,
-    _clean,
     b64,
     keys,
     make,
     raw_fx,
     tkey,
     u,
-    un,
 )
 from keepfold_business import conn, conn_google
 from keepfold_business.conn_sync import Denied, NotFound, RateLimited, SyncError, Transient
+
+# isort: split
+from _gmail_fakes import _clean, un  # noqa: F401  (fixtures)
 
 # ---- config and registration --------------------------------------------------------------------
 

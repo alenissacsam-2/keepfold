@@ -5,17 +5,14 @@ marker must come off (the adapter lines in gate_kit.py may need the real names t
 
 t2's allowlist half and t11 need nothing unbuilt, so they run now."""
 
-# ruff: noqa: F401, F811  (fixtures are taken as parameters: cscene)
-# ruff: noqa: F401, F811  (fixtures are taken as parameters: cscene)
+# ruff: noqa: F811  (pytest fixtures arrive as parameters that shadow their imports)
 from __future__ import annotations
 
-import json
 import re
-import zipfile
 
 import home_scan
 import pytest
-from _threats_fakes import SYSTEM_ALLOWED, cscene, ghost, world
+from _threats_fakes import SYSTEM_ALLOWED, ghost
 from gate_kit import (
     CANARIES,
     CID,
@@ -32,7 +29,9 @@ from gate_kit import (
     tree_text,
     tree_text_without,
 )
-from keepfold_business import federate
+
+# isort: split
+from _threats_fakes import cscene, world  # noqa: F401  (fixtures)
 
 pytestmark = pytest.mark.team_gate
 

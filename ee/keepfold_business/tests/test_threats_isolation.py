@@ -5,7 +5,7 @@ marker must come off (the adapter lines in gate_kit.py may need the real names t
 
 t2's allowlist half and t11 need nothing unbuilt, so they run now."""
 
-# ruff: noqa: F401, F811  (fixtures are taken as parameters: federate_world, web_world, world)
+# ruff: noqa: F811  (pytest fixtures arrive as parameters that shadow their imports)
 from __future__ import annotations
 
 import json
@@ -31,8 +31,6 @@ from _threats_fakes import (
     plant_home,
     refused_fast,
     tool_args,
-    web_world,
-    world,
 )
 from gate_kit import (
     A_PAGE,
@@ -55,13 +53,18 @@ from gate_kit import (
 )
 from keepfold_business import access, federate, spaces
 from test_federate import HR_CANARY, acting
-from test_federate import w as federate_world
 
 from keepfold import seams
 from keepfold._proc import NO_WINDOW
 from keepfold.catalog import Catalog
 from keepfold.index import Index
 from keepfold.vault import Vault, VaultError
+
+# isort: split
+from _threats_fakes import web_world, world  # noqa: F401  (fixtures)
+
+# isort: split
+from test_federate import w as federate_world  # noqa: F401  (fixtures)
 
 pytestmark = pytest.mark.team_gate
 

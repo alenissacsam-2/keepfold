@@ -7,8 +7,7 @@ and the ContentNote body. The connector runs under the real `conn_sync._Http` wi
 clock. The unit tests drive it through `Unit`; the end-to-end tests run `conn_sync.sync_all` and the
 member surfaces (the store search, and `federate.find` / `federate.read` for paired askers)."""
 
-# ruff: noqa: F401, F811  (fixtures are taken as parameters: un)
-# ruff: noqa: F401, F811  (fixtures are taken as parameters: un)
+# ruff: noqa: F811  (pytest fixtures arrive as parameters that shadow their imports)
 from __future__ import annotations
 
 import json
@@ -41,18 +40,18 @@ from _salesforce_fakes import (
     PS_C,
     SCOPES,
     Unit,
-    _clean,
     asked_users,
     der,
     i,
-    k,
     make,
     principals,
-    un,
 )
 from cryptography.hazmat.primitives.asymmetric import rsa
 from keepfold_business import conn
 from keepfold_business.conn_sync import Denied, NotFound, SyncError
+
+# isort: split
+from _salesforce_fakes import _clean, un  # noqa: F401  (fixtures)
 
 # ---- config and registration --------------------------------------------------------------------
 

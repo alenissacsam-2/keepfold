@@ -6,17 +6,19 @@ record of every call. The unit tests drive the connector through the real `conn_
 (status typing, `auth=False`); the end-to-end tests run `conn_sync.sync_all` on a fake clock and
 the member surfaces (`federate.find`, `federate.read`)."""
 
-# ruff: noqa: F401, F811  (fixtures are taken as parameters: gate)
-# ruff: noqa: F401, F811  (fixtures are taken as parameters: gate)
+# ruff: noqa: F811  (pytest fixtures arrive as parameters that shadow their imports)
 from __future__ import annotations
 
 import json
 
 import pytest
-from _confluence_fakes import ALICE, BASE, CID, P, _clean, gate, ref_of, run, titles, world
+from _confluence_fakes import ALICE, BASE, CID, P, ref_of, run, titles
 from keepfold_business import conn, federate
 
 from keepfold.vault import VaultError
+
+# isort: split
+from _confluence_fakes import _clean, gate, world  # noqa: F401  (fixtures)
 
 
 def test_a_restricted_page_is_found_and_read_by_its_readers_only(gate):

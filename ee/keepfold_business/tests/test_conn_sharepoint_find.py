@@ -5,8 +5,7 @@ tenant's SharePoint host (permissions with ETags and 304s, delta pages and links
 pre-authenticated download links). The unit tests drive the connector through a real
 `conn_sync._Http`; the end-to-end tests run `conn_sync.sync_all` and the member surfaces."""
 
-# ruff: noqa: F401, F811  (fixtures are taken as parameters: clock, gate)
-# ruff: noqa: F401, F811  (fixtures are taken as parameters: clock, gate)
+# ruff: noqa: F811  (pytest fixtures arrive as parameters that shadow their imports)
 from __future__ import annotations
 
 import json
@@ -29,10 +28,7 @@ from _sharepoint_fakes import (
     WORD,
     U,
     World,
-    _clean,
-    clock,
     docx,
-    gate,
     ident,
     meta,
     perm,
@@ -45,6 +41,9 @@ from gate_kit import build_world, sign_in_both
 from keepfold_business import conn, federate, local_auth, web_auth
 
 from keepfold.vault import VaultError
+
+# isort: split
+from _sharepoint_fakes import _clean, clock, gate  # noqa: F401  (fixtures)
 
 
 def test_each_person_sees_only_what_sharepoint_gives_them(gate):

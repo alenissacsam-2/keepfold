@@ -6,8 +6,7 @@ unit tests drive the connector through a real `conn_sync._Http`; the end-to-end 
 `conn_sync.sync_all` and the member surfaces (paired askers, revocation under the fake clock,
 deletion by changes and by reconcile)."""
 
-# ruff: noqa: F401, F811  (fixtures are taken as parameters: clock, env)
-# ruff: noqa: F401, F811  (fixtures are taken as parameters: clock, env)
+# ruff: noqa: F811  (pytest fixtures arrive as parameters that shadow their imports)
 from __future__ import annotations
 
 import json
@@ -40,10 +39,7 @@ from _teams_fakes import (
     T2,
     TENANT,
     U,
-    _clean,
-    clock,
     drain,
-    env,
     fresh,
     keyed,
     msg,
@@ -53,6 +49,9 @@ from _teams_fakes import (
 from keepfold_business import conn, conn_teams, egress
 from keepfold_business.conn_sync import Denied, NotFound, SyncError, Transient
 from keepfold_business.conn_teams import Teams, thread_key
+
+# isort: split
+from _teams_fakes import _clean, clock, env  # noqa: F401  (fixtures)
 
 # ---- config and registration ---------------------------------------------------------------------
 

@@ -6,8 +6,7 @@ X2 hook, `auth=False`) with an injected clock. The unit tests drive the connecto
 the end-to-end tests run `conn_sync.sync_all` and the member surfaces (the store search, and
 `federate.find` and `federate.read` for paired askers)."""
 
-# ruff: noqa: F401, F811  (fixtures are taken as parameters: un, world)
-# ruff: noqa: F401, F811  (fixtures are taken as parameters: un, world)
+# ruff: noqa: F811  (pytest fixtures arrive as parameters that shadow their imports)
 from __future__ import annotations
 
 import logging
@@ -30,18 +29,17 @@ from _gmail_fakes import (
     SETTINGS,
     THREADS_PATH,
     F,
-    _clean,
     make,
     raw_fx,
-    run,
     tkey,
     u,
-    un,
-    world,
 )
 from keepfold_business import conn, conn_google, conn_sync
 from keepfold_business.conn_store import ConnStore
 from keepfold_business.conn_sync import Denied, SyncError, Transient
+
+# isort: split
+from _gmail_fakes import _clean, un, world  # noqa: F401  (fixtures)
 
 
 def test_the_first_sync_shows_the_owner_the_delegate_and_nobody_else_their_mail(world):
