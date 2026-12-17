@@ -28,8 +28,10 @@ ALLOWED = {
     "app/server/application.py": "the owner's chosen snapshot file and ~/.keepfold app state, "
     "outside the vault",
     "ai_apps/files.py": "agent rule files in other tools' folders (backed up, temp + os.replace)",
-    "backup.py": "the backup zip at a path the owner names",
-    "seal.py": "SealedWriter: the sealed (age) backup zip at the path backup.py names, via "
+    "backup/writing.py": "the backup zip at a path the owner names",
+    "backup/restoring.py": "restore: a backup unpacked into a new or empty folder the owner names "
+    "(a .partial temp folder beside it, then os.replace)",
+    "seal.py": "SealedWriter: the sealed (age) backup zip at the path backup/writing.py names, via "
     "<path>.tmp, fsync and os.replace; never a vault file",
     "backupkeys.py": "rekey_header rewrites a sealed backup's header in the backup folder "
     "(mkstemp beside it, fsync, os.replace); never a vault file",

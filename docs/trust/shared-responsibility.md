@@ -29,7 +29,7 @@ Keepfold has no SOC 2 report and no ISO 27001 certificate. See the [trust centre
 | Area | What you do | Where |
 | --- | --- | --- |
 | Disk encryption | Turn on BitLocker, FileVault or LUKS. Keepfold does not encrypt the live vault or team root itself | [claim: docs/TEAM.md::Full-disk encryption; docs/TEAM.md::Disk encryption by Keepfold itself] |
-| Backups | Run `keepfold backup setup` (or `keepfold business backup-setup`) and keep the recovery key and passphrase offline. Without them a backup is a plain zip and needs an encrypted disk | [claim: src/keepfold/backup.py::_sealing; docs/TEAM.md::Backups of the team root are sealed once you set up a recovery key] |
+| Backups | Run `keepfold backup setup` (or `keepfold business backup-setup`) and keep the recovery key and passphrase offline. Without them a backup is a plain zip and needs an encrypted disk | [claim: src/keepfold/backup/sealed_files.py::_sealing; docs/TEAM.md::Backups of the team root are sealed once you set up a recovery key] |
 | Exports | Treat a downloaded team export, and the `--out` copy, as a plain zip | [claim: docs/TEAM.md::The downloads are plain] |
 | Key service | If you use your own key service, run it and keep its credential. Keepfold has no command yet to put that credential on the machine | [claim: docs/TEAM.md::Bring your own key (BYOK)] |
 | Restore on a new machine | Expect to restore the data but not the recovery key. No command moves the key into the new machine's credential store yet | [claim: docs/TEAM.md::Restoring on a new machine] |

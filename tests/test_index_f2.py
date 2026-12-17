@@ -114,7 +114,7 @@ def test_no_snapshot_readers():
         "index/view.py",
         "index_store/sync.py",
         "index_admin.py",
-        "backup.py",
+        "backup/planning.py",
         "forget/stores.py",
         "forget/sweep.py",
     }

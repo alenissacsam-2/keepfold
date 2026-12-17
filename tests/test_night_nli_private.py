@@ -132,9 +132,9 @@ def test_the_backup_without_private_leaves_the_store_out():
 
     from keepfold import backup
 
-    assert "private-contra.json" in inspect.getsource(backup) and nli.PRIVATE_FILE.endswith(
-        "private-contra.json"
-    )
+    assert "private-contra.json" in inspect.getsource(
+        backup.planning
+    ) and nli.PRIVATE_FILE.endswith("private-contra.json")
 
 
 def forged(pid, **over):

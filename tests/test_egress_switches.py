@@ -214,7 +214,7 @@ def click_cli(e, monkeypatch):
     from keepfold.cli import connect
 
     monkeypatch.setattr(shutil, "which", lambda cmd, *a, **k: cmd)
-    monkeypatch.setattr("keepfold.session.git_exe", lambda: "git")
+    monkeypatch.setattr("keepfold.session.git_run.git_exe", lambda: "git")
     with contextlib.suppress(OSError):  # `keepfold setup`: yes to the Claude Code plugin
         connect._setup_code(lambda q: True)
 
