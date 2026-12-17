@@ -87,7 +87,8 @@ DIGEST_ALGORITHMS = frozenset(
 )  # never SHA-1 (nor SHA-224)
 
 
-def _q(ns: str, name: str) -> str:
+def _qname(ns: str, name: str) -> str:
+    """The `{namespace}name` form lxml uses for a tag."""
     return f"{{{ns}}}{name}"
 
 
@@ -200,9 +201,9 @@ def start(
         "ProtocolBinding": POST_BINDING,
         "AssertionConsumerServiceURL": acs_url(host),
     }
-    root = etree.Element(_q(SAMLP, "AuthnRequest"), attrs, nsmap={"samlp": SAMLP, "saml": SAML})
-    etree.SubElement(root, _q(SAML, "Issuer")).text = sp_entity_id(host, p)
-    etree.SubElement(root, _q(SAMLP, "NameIDPolicy"), AllowCreate="false")
+    root = etree.Element(_qname(SAMLP, "AuthnRequest"), attrs, nsmap={"samlp": SAMLP, "saml": SAML})
+    etree.SubElement(root, _qname(SAML, "Issuer")).text = sp_entity_id(host, p)
+    etree.SubElement(root, _qname(SAMLP, "NameIDPolicy"), AllowCreate="false")
     z = zlib.compressobj(9, zlib.DEFLATED, -15)  # raw deflate, as the Redirect binding says
     packed = z.compress(etree.tostring(root, encoding="utf-8")) + z.flush()
     if not st.saml_pending_add(rid, p.id, next_, _h(browser), _stamp(t + PENDING_SECONDS)):
@@ -214,20 +215,20 @@ def start(
 def metadata(host: str, p: Provider) -> bytes:
     """Our SP metadata for one provider: entity id, ACS URL, NameID formats; no signing key."""
     root = etree.Element(
-        _q(MD, "EntityDescriptor"), nsmap={"md": MD}, entityID=sp_entity_id(host, p)
+        _qname(MD, "EntityDescriptor"), nsmap={"md": MD}, entityID=sp_entity_id(host, p)
     )
     sp = etree.SubElement(
         root,
-        _q(MD, "SPSSODescriptor"),
+        _qname(MD, "SPSSODescriptor"),
         AuthnRequestsSigned="false",
         WantAssertionsSigned="true",
         protocolSupportEnumeration=SAMLP,
     )
     for fmt in (PERSISTENT, UNSPECIFIED):
-        etree.SubElement(sp, _q(MD, "NameIDFormat")).text = fmt
+        etree.SubElement(sp, _qname(MD, "NameIDFormat")).text = fmt
     etree.SubElement(
         sp,
-        _q(MD, "AssertionConsumerService"),
+        _qname(MD, "AssertionConsumerService"),
         Binding=POST_BINDING,
         Location=acs_url(host),
         index="0",
@@ -271,12 +272,12 @@ def shape(root: etree._Element) -> etree._Element:
 
 def _only_assertion(root: etree._Element) -> etree._Element:
     """The Response's single plain Assertion, a direct child of the root."""
-    if root.tag != _q(SAMLP, "Response") or root.get("Version") != "2.0" or not root.get("ID"):
+    if root.tag != _qname(SAMLP, "Response") or root.get("Version") != "2.0" or not root.get("ID"):
         raise SamlError("not_a_response")
     # (`any()` over elements would miss an empty one: an element with no children is falsy)
-    if next(root.iter(_q(SAML, "EncryptedAssertion")), None) is not None:
+    if next(root.iter(_qname(SAML, "EncryptedAssertion")), None) is not None:
         raise SamlError("encrypted_assertion")  # not in 1.0
-    found = list(root.iter(_q(SAML, "Assertion")))
+    found = list(root.iter(_qname(SAML, "Assertion")))
     if len(found) != 1:
         raise SamlError("assertion_count")
     a = found[0]
@@ -304,7 +305,7 @@ def _check_unique_ids(root: etree._Element) -> None:
 
 def _check_signature_places(root: etree._Element, assertion: etree._Element) -> None:
     """The Assertion carries its own Signature; the only other one allowed is the Response's."""
-    sigs = list(root.iter(_q(DS, "Signature")))
+    sigs = list(root.iter(_qname(DS, "Signature")))
     own = [s for s in sigs if s.getparent() is assertion]
     top = [s for s in sigs if s.getparent() is root]
     if len(own) != 1:
@@ -370,16 +371,16 @@ def _time(value: str | None) -> float:
 
 
 def _one(parent: etree._Element, ns: str, name: str) -> etree._Element:
-    found = parent.findall(_q(ns, name))
+    found = parent.findall(_qname(ns, name))
     if len(found) != 1:
         raise SamlError(f"bad_{name.lower()}")
     return found[0]
 
 
 CONDITION_TAGS = (
-    _q(SAML, "AudienceRestriction"),
-    _q(SAML, "OneTimeUse"),
-    _q(SAML, "ProxyRestriction"),
+    _qname(SAML, "AudienceRestriction"),
+    _qname(SAML, "OneTimeUse"),
+    _qname(SAML, "ProxyRestriction"),
 )  # the Conditions an Assertion may carry; any other cannot be met
 
 
@@ -408,9 +409,9 @@ def _check_conditions(cond: etree._Element, sp_id: str, t: float) -> float:
         raise SamlError("not_yet")
     if t >= limit + SKEW:
         raise SamlError("expired")
-    restrictions = cond.findall(_q(SAML, "AudienceRestriction"))
+    restrictions = cond.findall(_qname(SAML, "AudienceRestriction"))
     if not restrictions or not all(
-        sp_id in [_text(a) for a in r.findall(_q(SAML, "Audience"))] for r in restrictions
+        sp_id in [_text(a) for a in r.findall(_qname(SAML, "Audience"))] for r in restrictions
     ):
         raise SamlError("bad_audience")
     return limit
@@ -435,8 +436,8 @@ def _name_id(name: etree._Element) -> str:
 def _bearer_expiry(subject: etree._Element, *, rid: str, acs: str, t: float) -> float:
     """The NotOnOrAfter of the first bearer confirmation made for our ACS URL and request id,
     still good at `t`; SamlError("bad_confirmation") when there is none."""
-    for sc in subject.findall(_q(SAML, "SubjectConfirmation")):
-        data = sc.findall(_q(SAML, "SubjectConfirmationData"))
+    for sc in subject.findall(_qname(SAML, "SubjectConfirmation")):
+        data = sc.findall(_qname(SAML, "SubjectConfirmationData"))
         if sc.get("Method") != BEARER or len(data) != 1:
             continue
         d = data[0]
@@ -458,7 +459,7 @@ def _attribute(signed: etree._Element, name: str) -> list[str] | None:
     for a in signed.iterfind(f"{{{SAML}}}AttributeStatement/{{{SAML}}}Attribute"):
         if a.get("Name") == name:
             out = (out or []) + [
-                v for v in (_text(x) for x in a.findall(_q(SAML, "AttributeValue"))) if v
+                v for v in (_text(x) for x in a.findall(_qname(SAML, "AttributeValue"))) if v
             ]
     return out
 
@@ -537,7 +538,7 @@ def _check_envelope(tree: etree._Element, p: Provider, acs: str) -> None:
     """The Response's own Destination, Issuer and Status (Success), before any signature work."""
     if tree.get("Destination") not in (None, acs):
         raise SamlError("bad_destination")
-    if [_text(i) for i in tree.findall(_q(SAML, "Issuer"))] not in ([], [p.entity_id]):
+    if [_text(i) for i in tree.findall(_qname(SAML, "Issuer"))] not in ([], [p.entity_id]):
         raise SamlError("bad_issuer")  # the Response's own Issuer, if it has one
     status = _one(tree, SAMLP, "Status")
     if _one(status, SAMLP, "StatusCode").get("Value") != SUCCESS:
@@ -549,10 +550,10 @@ def _verified_assertion(root: Path, tree: etree._Element, p: Provider) -> etree.
     signature if it has one, then the Assertion's own."""
     assertion = shape(tree)
     cert = _cert(root, p)
-    if tree.find(_q(DS, "Signature")) is not None:  # a direct child: shape allowed no other
-        _verify(tree, "./", cert, _q(SAMLP, "Response"), tree.get("ID"))
+    if tree.find(_qname(DS, "Signature")) is not None:  # a direct child: shape allowed no other
+        _verify(tree, "./", cert, _qname(SAMLP, "Response"), tree.get("ID"))
     return _verify(
-        tree, f"./{{{SAML}}}Assertion/", cert, _q(SAML, "Assertion"), assertion.get("ID")
+        tree, f"./{{{SAML}}}Assertion/", cert, _qname(SAML, "Assertion"), assertion.get("ID")
     )
 
 
