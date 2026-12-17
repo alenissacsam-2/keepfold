@@ -38,3 +38,33 @@
 {"id": "h-38", "q": "violin class fees ethra aanu", "lang": "ml", "script": "roman", "type": "adversarial", "rel": {}}
 {"id": "h-39", "q": "毕业设计的时间安排", "lang": "zh", "script": "hani", "type": "topic", "rel": {"n-zh-012": 2}}
 {"id": "h-40", "q": "面试里手写LRU", "lang": "zh", "script": "hani", "type": "topic", "rel": {"n-zh-011": 2}}
+{"id": "h-bn-01", "q": "বাবার ওষুধ কবে কিনতে হবে", "lang": "bn", "script": "beng", "type": "topic", "rel": {"n-bn-006": 2}}
+{"id": "h-bn-02", "q": "pujor kenakata budget koto", "lang": "bn", "script": "roman", "type": "topic", "rel": {"n-bn-007": 2}}
+{"id": "h-bn-03", "q": "বাসের লাইভ লোকেশন দেখার অ্যাপ", "lang": "bn", "script": "beng", "type": "topic", "rel": {"n-bn-012": 2, "n-bn-004": 1}}
+{"id": "h-bn-04", "q": "মেসে শুক্রবার কী খাবার দেয়", "lang": "bn", "script": "beng", "type": "topic", "rel": {"n-bn-016": 2}}
+{"id": "h-bn-05", "q": "প্রথম ভাষা হিসেবে জাভা না পাইথন", "lang": "bn", "script": "beng", "type": "topic", "rel": {"c-bn-003": 2}}
+{"id": "h-ur-01", "q": "امی کے آپریشن کی تاریخ", "lang": "ur", "script": "arab", "type": "topic", "rel": {"n-ur-006": 2}}
+{"id": "h-ur-02", "q": "data package ki qeemat kitni hai", "lang": "ur", "script": "roman", "type": "topic", "rel": {"n-ur-012": 2}}
+{"id": "h-ur-03", "q": "کرکٹ پریکٹس کس دن ہوتی ہے", "lang": "ur", "script": "arab", "type": "topic", "rel": {"n-ur-013": 2}}
+{"id": "h-ur-04", "q": "کمرے کی صفائی کی باری کس دن ہے", "lang": "ur", "script": "arab", "type": "topic", "rel": {"n-ur-016": 2}}
+{"id": "h-ur-05", "q": "اوہم کے قانون کا فارمولا", "lang": "ur", "script": "arab", "type": "topic", "rel": {"n-ur-005": 2}}
+{"id": "h-mr-01", "q": "म्हणींचे अर्थ पाठ करायचे आहेत", "lang": "mr", "script": "deva", "type": "topic", "rel": {"n-mr-009": 2}}
+{"id": "h-mr-02", "q": "kolhapur trip la kiti paise dyaiche", "lang": "mr", "script": "roman", "type": "topic", "rel": {"n-mr-015": 2}}
+{"id": "h-mr-03", "q": "बाबांच्या वाढदिवसाचे बजेट किती आहे", "lang": "mr", "script": "deva", "type": "topic", "rel": {"n-mr-013": 2}}
+{"id": "h-mr-04", "q": "ऑफलाइन वाचता येणारे अॅप", "lang": "mr", "script": "deva", "type": "topic", "rel": {"n-mr-012": 2}}
+{"id": "h-mr-05", "q": "ऑनलाइन वर्गात मन लागत नाही", "lang": "mr", "script": "deva", "type": "topic", "rel": {"c-mr-003": 2}}
+{"id": "h-te-01", "q": "నోట్స్ యాప్‌లో ఫోల్డర్లు ఎలా పెట్టుకున్నాను", "lang": "te", "script": "telu", "type": "topic", "rel": {"n-te-012": 2}}
+{"id": "h-te-02", "q": "chali kalam sweater ekkada chavaga dorukutundi", "lang": "te", "script": "roman", "type": "topic", "rel": {"n-te-016": 2}}
+{"id": "h-te-03", "q": "విజయవాడ ప్రయాణానికి రైలు సమయం", "lang": "te", "script": "telu", "type": "topic", "rel": {"n-te-015": 2}}
+{"id": "h-te-04", "q": "ER diagram lo entity ni ela geestaru", "lang": "te", "script": "roman", "type": "topic", "rel": {"n-te-014": 2}}
+{"id": "h-te-05", "q": "ప్రెజెంటేషన్ భయం తగ్గించుకోవడం ఎలా", "lang": "te", "script": "telu", "type": "topic", "rel": {"c-te-003": 2}}
+{"id": "h-ta-01", "q": "கல்லூரி வைஃபை கடவுச்சொல் எப்போது மாறும்", "lang": "ta", "script": "taml", "type": "topic", "rel": {"n-ta-016": 2}}
+{"id": "h-ta-02", "q": "mazhai kaalathukku bag vaanganum", "lang": "ta", "script": "roman", "type": "topic", "rel": {"n-ta-015": 2}}
+{"id": "h-ta-03", "q": "வகுப்பில் குரல் பதிவு செய்ய அனுமதி", "lang": "ta", "script": "taml", "type": "topic", "rel": {"n-ta-012": 2}}
+{"id": "h-ta-04", "q": "online coding contest ku epdi register panrathu", "lang": "ta", "script": "roman", "type": "topic", "rel": {"n-ta-007": 2}}
+{"id": "h-ta-05", "q": "தங்கை சீருடை தைக்க எப்போது போக வேண்டும்", "lang": "ta", "script": "taml", "type": "topic", "rel": {"n-ta-013": 2}}
+{"id": "h-ne-01", "q": "दालभातको मूल्य कति हो", "lang": "ne", "script": "deva", "type": "topic", "rel": {"n-ne-011": 2}}
+{"id": "h-ne-02", "q": "nibandha ma kati anuchhed lekhne", "lang": "ne", "script": "roman", "type": "topic", "rel": {"n-ne-006": 2}}
+{"id": "h-ne-03", "q": "ल्यापटपको चार्जर कहाँ किन्ने", "lang": "ne", "script": "deva", "type": "topic", "rel": {"n-ne-015": 2}}
+{"id": "h-ne-04", "q": "भाइटीकामा दिदीलाई के उपहार दिने", "lang": "ne", "script": "deva", "type": "topic", "rel": {"n-ne-009": 2}}
+{"id": "h-ne-05", "q": "फोटो ब्याकअप कसरी गर्ने", "lang": "ne", "script": "deva", "type": "topic", "rel": {"c-ne-004": 2}}

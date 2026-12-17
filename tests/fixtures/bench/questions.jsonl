@@ -137,3 +137,93 @@
 {"id": "q-zht-04", "q": "數據庫索引", "lang": "zh", "script": "hani", "type": "title", "rel": {"n-zh-003": 2, "n-zh-020": 1}}
 {"id": "q-zht-05", "q": "貓", "lang": "zh", "script": "hani", "type": "title", "rel": {"n-zh-007": 2, "n-zh-008": 1}}
 {"id": "q-zht-06", "q": "习惯", "lang": "zh", "script": "hani", "type": "title", "rel": {"n-zht-03": 2}}
+{"id": "q-bn-01", "q": "ilish macher jhol ranna", "lang": "bn", "script": "roman", "type": "topic", "rel": {"n-bn-003": 2}}
+{"id": "q-bn-02", "q": "hostel er bhara kobe dite hobe", "lang": "bn", "script": "roman", "type": "topic", "rel": {"n-bn-002": 2, "n-bn-016": 1}}
+{"id": "q-bn-03", "q": "college er samne fuska r jhal muri", "lang": "bn", "script": "roman", "type": "topic", "rel": {"n-bn-011": 2}}
+{"id": "q-bn-04", "q": "ফোনের ব্যাটারি তাড়াতাড়ি শেষ হয়ে যাচ্ছে কেন", "lang": "bn", "script": "beng", "type": "topic", "rel": {"c-bn-001": 2}}
+{"id": "q-bn-05", "q": "কলেজ ফেস্টে ভলান্টিয়ার হতে চাই কীভাবে বলব", "lang": "bn", "script": "beng", "type": "topic", "rel": {"c-bn-002": 2}}
+{"id": "q-bn-06", "q": "ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব", "lang": "bn", "script": "beng", "type": "cross", "rel": {"n-en-bn-01": 2}}
+{"id": "q-bn-07", "q": "how to cook hilsa curry with mustard", "lang": "en", "script": "latin", "type": "cross", "rel": {"n-bn-003": 2}}
+{"id": "q-bn-08", "q": "গত বছর মার্চে পরীক্ষার রুটিন নিয়ে কী লিখেছিলাম", "lang": "bn", "script": "beng", "type": "date", "path": true, "rel": {"n-bn-001": 2}}
+{"id": "q-bn-09", "q": "অক্টোবর ২০২৫-এ টিউশনি নিয়ে কী লিখেছিলাম", "lang": "bn", "script": "beng", "type": "date", "path": true, "rel": {"n-bn-008": 2}}
+{"id": "q-bn-10", "q": "library book return korar last date kobe", "lang": "bn", "script": "roman", "type": "topic", "rel": {"n-bn-009": 2}}
+{"id": "q-bn-11", "q": "কম্পিউটার নেটওয়ার্কের নোটস", "lang": "bn", "script": "beng", "type": "title", "rel": {"n-bn-014": 2}}
+{"id": "q-bn-12", "q": "স্কলারশিপের ফর্মে কী কী কাগজ লাগবে", "lang": "bn", "script": "beng", "type": "topic", "rel": {"n-bn-013": 2}}
+{"id": "q-bn-13", "q": "বহুব্রীহি সমাস কী", "lang": "bn", "script": "beng", "type": "topic", "rel": {"n-bn-010": 2}}
+{"id": "q-bn-14", "q": "দিদার বাড়ি যাওয়ার ট্রেন কটায়", "lang": "bn", "script": "beng", "type": "topic", "rel": {"n-bn-015": 2}}
+{"id": "q-bn-15", "q": "জৈব রসায়নের কোন বিক্রিয়াগুলো মুখস্থ করতে হবে", "lang": "bn", "script": "beng", "type": "topic", "rel": {"n-bn-005": 2}}
+{"id": "q-ur-01", "q": "nihari kaise banate hain", "lang": "ur", "script": "roman", "type": "topic", "rel": {"n-ur-003": 2}}
+{"id": "q-ur-02", "q": "bijli ka bill kab aata hai", "lang": "ur", "script": "roman", "type": "topic", "rel": {"n-ur-002": 2}}
+{"id": "q-ur-03", "q": "hailmet kitne ka milega", "lang": "ur", "script": "roman", "type": "topic", "rel": {"n-ur-004": 2}}
+{"id": "q-ur-04", "q": "لیپ ٹاپ بہت گرم کیوں ہو جاتا ہے", "lang": "ur", "script": "arab", "type": "topic", "rel": {"c-ur-001": 2}}
+{"id": "q-ur-05", "q": "انگریزی بولنے کی پریکٹس کیسے کروں", "lang": "ur", "script": "arab", "type": "topic", "rel": {"c-ur-002": 2}}
+{"id": "q-ur-06", "q": "کالج میں خون کے عطیے کا کیمپ کب ہے", "lang": "ur", "script": "arab", "type": "cross", "rel": {"n-en-ur-01": 2}}
+{"id": "q-ur-07", "q": "when is the physics lab viva", "lang": "en", "script": "latin", "type": "cross", "rel": {"n-ur-001": 2}}
+{"id": "q-ur-08", "q": "کتابوں کی الماری میں کتابیں کیسے ترتیب دوں", "lang": "ur", "script": "arab", "type": "cross", "rel": {"n-hi-ur-01": 2}}
+{"id": "q-ur-09", "q": "पुरानी किताबें सस्ते में कहाँ से खरीदें", "lang": "hi", "script": "deva", "type": "cross", "rel": {"n-ur-007": 2}}
+{"id": "q-ur-10", "q": "پچھلے سال مارچ میں لیب کے وائیوا کے بارے میں کیا لکھا تھا", "lang": "ur", "script": "arab", "type": "date", "path": true, "rel": {"n-ur-001": 2}}
+{"id": "q-ur-11", "q": "اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا", "lang": "ur", "script": "arab", "type": "date", "path": true, "rel": {"n-ur-008": 2}}
+{"id": "q-ur-12", "q": "semester fee ka challan kab tak jama karna hai", "lang": "ur", "script": "roman", "type": "topic", "rel": {"n-ur-009": 2}}
+{"id": "q-ur-13", "q": "اردو قواعد کے نوٹس", "lang": "ur", "script": "arab", "type": "title", "rel": {"n-ur-010": 2}}
+{"id": "q-ur-14", "q": "ڈھابے پر دودھ پتی کتنے کی ہے", "lang": "ur", "script": "arab", "type": "topic", "rel": {"n-ur-011": 2}}
+{"id": "q-ur-15", "q": "تھریڈ اور پروسیس میں کیا فرق ہے", "lang": "ur", "script": "arab", "type": "topic", "rel": {"n-ur-014": 2}}
+{"id": "q-mr-01", "q": "misal pav chi recipe sang", "lang": "mr", "script": "roman", "type": "topic", "rel": {"n-mr-003": 2}}
+{"id": "q-mr-02", "q": "ganpati la gavi jaycha ahe tikit", "lang": "mr", "script": "roman", "type": "topic", "rel": {"n-mr-006": 2}}
+{"id": "q-mr-03", "q": "wadapav wala kiti la deto", "lang": "mr", "script": "roman", "type": "topic", "rel": {"n-mr-011": 2}}
+{"id": "q-mr-04", "q": "परीक्षेची खूप भीती वाटते काय करू", "lang": "mr", "script": "deva", "type": "topic", "rel": {"c-mr-001": 2}}
+{"id": "q-mr-05", "q": "प्रोजेक्टसाठी टीम कशी निवडू", "lang": "mr", "script": "deva", "type": "topic", "rel": {"c-mr-002": 2}}
+{"id": "q-mr-06", "q": "कॉलेजच्या पार्किंगचा परवाना कसा मिळतो", "lang": "mr", "script": "deva", "type": "cross", "rel": {"n-en-mr-01": 2}}
+{"id": "q-mr-07", "q": "how to fix a loose bicycle chain and brake", "lang": "en", "script": "latin", "type": "cross", "rel": {"n-mr-016": 2}}
+{"id": "q-mr-08", "q": "गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते", "lang": "mr", "script": "deva", "type": "date", "path": true, "rel": {"n-mr-001": 2}}
+{"id": "q-mr-09", "q": "ऑक्टोबर २०२५ मध्ये किराणा दुकानातल्या कामाबद्दल काय लिहिले", "lang": "mr", "script": "deva", "type": "date", "path": true, "rel": {"n-mr-008": 2}}
+{"id": "q-mr-10", "q": "CET form last date kadhi ahe", "lang": "mr", "script": "roman", "type": "topic", "rel": {"n-mr-004": 2}}
+{"id": "q-mr-11", "q": "भूमितीतली सूत्रे", "lang": "mr", "script": "deva", "type": "title", "rel": {"n-mr-005": 2}}
+{"id": "q-mr-12", "q": "पीएमपी पासासाठी कोणती कागदपत्रे लागतात", "lang": "mr", "script": "deva", "type": "topic", "rel": {"n-mr-002": 2}}
+{"id": "q-mr-13", "q": "टिफिनचे पैसे दर महिन्याला किती", "lang": "mr", "script": "deva", "type": "topic", "rel": {"n-mr-007": 2}}
+{"id": "q-mr-14", "q": "सोलर कुकर प्रोजेक्ट कधी दाखवायचा आहे", "lang": "mr", "script": "deva", "type": "topic", "rel": {"n-mr-010": 2}}
+{"id": "q-mr-15", "q": "HTML मध्ये हेडिंग टॅग कोणते", "lang": "mr", "script": "deva", "type": "topic", "rel": {"n-mr-014": 2}}
+{"id": "q-te-01", "q": "pappu charu ela cheyali", "lang": "te", "script": "roman", "type": "topic", "rel": {"n-te-003": 2}}
+{"id": "q-te-02", "q": "gas cylinder booking ela chestaru", "lang": "te", "script": "roman", "type": "topic", "rel": {"n-te-006": 2}}
+{"id": "q-te-03", "q": "irani chaayi ki entha", "lang": "te", "script": "roman", "type": "topic", "rel": {"n-te-011": 2}}
+{"id": "q-te-04", "q": "ఉదయం త్వరగా చేసుకునే టిఫిన్ ఏమిటి", "lang": "te", "script": "telu", "type": "topic", "rel": {"c-te-001": 2}}
+{"id": "q-te-05", "q": "చదరంగం ఎలా నేర్చుకోవాలి", "lang": "te", "script": "telu", "type": "topic", "rel": {"c-te-002": 2}}
+{"id": "q-te-06", "q": "ఎన్‌సీసీ క్యాంప్ నమోదుకు ఏమి తీసుకెళ్లాలి", "lang": "te", "script": "telu", "type": "cross", "rel": {"n-en-te-01": 2}}
+{"id": "q-te-07", "q": "my earphones work on one side only, what should I do", "lang": "en", "script": "latin", "type": "cross", "rel": {"n-te-013": 2}}
+{"id": "q-te-08", "q": "గత సంవత్సరం మార్చిలో ఉగాది పచ్చడి గురించి ఏమి రాశాను", "lang": "te", "script": "telu", "type": "date", "path": true, "rel": {"n-te-001": 2}}
+{"id": "q-te-09", "q": "అక్టోబర్ 2025లో లోగో డిజైన్ పని గురించి ఏమి రాశాను", "lang": "te", "script": "telu", "type": "date", "path": true, "rel": {"n-te-008": 2}}
+{"id": "q-te-10", "q": "project report submit cheyadaniki last date enti", "lang": "te", "script": "roman", "type": "topic", "rel": {"n-te-009": 2}}
+{"id": "q-te-11", "q": "డయోడ్ నోట్స్", "lang": "te", "script": "telu", "type": "title", "rel": {"n-te-004": 2}}
+{"id": "q-te-12", "q": "తెలుగు సంధులు ఎన్ని రకాలు", "lang": "te", "script": "telu", "type": "topic", "rel": {"n-te-005": 2}}
+{"id": "q-te-13", "q": "ఫోటోగ్రఫీ క్లబ్ ఎప్పుడు కలుస్తుంది", "lang": "te", "script": "telu", "type": "topic", "rel": {"n-te-007": 2}}
+{"id": "q-te-14", "q": "కోచింగ్ ఫీజు మొదటి వాయిదా ఎంత", "lang": "te", "script": "telu", "type": "topic", "rel": {"n-te-002": 2}}
+{"id": "q-te-15", "q": "సి భాషలో పాయింటర్ అంటే ఏమిటి", "lang": "te", "script": "telu", "type": "topic", "rel": {"n-te-010": 2}}
+{"id": "q-ta-01", "q": "dosa maavu eppadi araikkanum", "lang": "ta", "script": "roman", "type": "topic", "rel": {"n-ta-002": 2}}
+{"id": "q-ta-02", "q": "marina beach ku saturday poga plan", "lang": "ta", "script": "roman", "type": "topic", "rel": {"n-ta-003": 2}}
+{"id": "q-ta-03", "q": "koththu barota oru thatu evvalavu", "lang": "ta", "script": "roman", "type": "topic", "rel": {"n-ta-011": 2}}
+{"id": "q-ta-04", "q": "எக்செல்லில் VLOOKUP எப்படிப் பயன்படுத்துவது", "lang": "ta", "script": "taml", "type": "topic", "rel": {"c-ta-001": 2}}
+{"id": "q-ta-05", "q": "கிட்டார் கற்றுக்கொள்ள எவ்வளவு நாள் ஆகும்", "lang": "ta", "script": "taml", "type": "topic", "rel": {"c-ta-002": 2}}
+{"id": "q-ta-06", "q": "ஆய்வகத்துக்கு லேப் கோட் எங்கே வாங்கலாம்", "lang": "ta", "script": "taml", "type": "cross", "rel": {"n-en-ta-01": 2}}
+{"id": "q-ta-07", "q": "when is the group dance rehearsal", "lang": "en", "script": "latin", "type": "cross", "rel": {"n-ta-001": 2}}
+{"id": "q-ta-08", "q": "கடந்த ஆண்டு மார்ச்சில் ஆண்டு விழா நடனம் பற்றி என்ன எழுதினேன்", "lang": "ta", "script": "taml", "type": "date", "path": true, "rel": {"n-ta-001": 2}}
+{"id": "q-ta-09", "q": "அக்டோபர் 2025ல் நூலகத்தில் பகுதி நேர வேலை பற்றி என்ன எழுதினேன்", "lang": "ta", "script": "taml", "type": "date", "path": true, "rel": {"n-ta-008": 2}}
+{"id": "q-ta-10", "q": "internship certificate mail la eppadi ketkanum", "lang": "ta", "script": "roman", "type": "topic", "rel": {"n-ta-009": 2}}
+{"id": "q-ta-11", "q": "ஒளி விலகல் குறிப்புகள்", "lang": "ta", "script": "taml", "type": "title", "rel": {"n-ta-010": 2}}
+{"id": "q-ta-12", "q": "ஆவர்த்தன அட்டவணையில் ஹாலஜன்கள் எந்தக் குழு", "lang": "ta", "script": "taml", "type": "topic", "rel": {"n-ta-004": 2}}
+{"id": "q-ta-13", "q": "தமிழ் இலக்கணத்தில் திணை பால் எண் இடம் என்றால் என்ன", "lang": "ta", "script": "taml", "type": "topic", "rel": {"n-ta-006": 2}}
+{"id": "q-ta-14", "q": "ஆதார் முகவரி மாற்ற என்ன ஆவணம் வேண்டும்", "lang": "ta", "script": "taml", "type": "topic", "rel": {"n-ta-005": 2}}
+{"id": "q-ta-15", "q": "ஜாவாவில் மரபுரிமை எப்படி எழுதுவது", "lang": "ta", "script": "taml", "type": "topic", "rel": {"n-ta-014": 2}}
+{"id": "q-ne-01", "q": "momo kasari banaune", "lang": "ne", "script": "roman", "type": "topic", "rel": {"n-ne-002": 2}}
+{"id": "q-ne-02", "q": "chandragiri trek ma ke ke lane", "lang": "ne", "script": "roman", "type": "topic", "rel": {"n-ne-003": 2}}
+{"id": "q-ne-03", "q": "dasaima ghar jana bus ko tikat", "lang": "ne", "script": "roman", "type": "topic", "rel": {"n-ne-005": 2}}
+{"id": "q-ne-04", "q": "मलाई पानी पिउन मन लाग्दैन के गर्ने", "lang": "ne", "script": "deva", "type": "topic", "rel": {"c-ne-001": 2}}
+{"id": "q-ne-05", "q": "कलेजमा रोबोटिक्स क्लब कसरी सुरु गर्ने", "lang": "ne", "script": "deva", "type": "topic", "rel": {"c-ne-002": 2}}
+{"id": "q-ne-06", "q": "कलेजको वाद विवाद समूहको छनोट कहिले हुन्छ", "lang": "ne", "script": "deva", "type": "cross", "rel": {"n-en-ne-01": 2}}
+{"id": "q-ne-07", "q": "how to prepare for the driving licence written test", "lang": "en", "script": "latin", "type": "cross", "rel": {"n-ne-013": 2}}
+{"id": "q-ne-08", "q": "गत वर्ष मार्चमा होलीको योजनाबारे के लेखेको थिएँ", "lang": "ne", "script": "deva", "type": "date", "path": true, "rel": {"n-ne-001": 2}}
+{"id": "q-ne-09", "q": "अक्टोबर २०२५ मा बिहान पेपर बाँड्ने कामबारे के लेखें", "lang": "ne", "script": "deva", "type": "date", "path": true, "rel": {"n-ne-008": 2}}
+{"id": "q-ne-10", "q": "focus timer app le kati ghanta padhe dekhaucha", "lang": "ne", "script": "roman", "type": "topic", "rel": {"n-ne-012": 2}}
+{"id": "q-ne-11", "q": "कम्प्युटरको संख्या प्रणाली", "lang": "ne", "script": "deva", "type": "title", "rel": {"n-ne-010": 2}}
+{"id": "q-ne-12", "q": "माइटोकन्ड्रियाको काम के हो", "lang": "ne", "script": "deva", "type": "topic", "rel": {"n-ne-004": 2}}
+{"id": "q-ne-13", "q": "कोठामा पानी कति बजे आउँछ", "lang": "ne", "script": "deva", "type": "topic", "rel": {"n-ne-007": 2}}
+{"id": "q-ne-14", "q": "माँगको नियम भनेको के हो", "lang": "ne", "script": "deva", "type": "topic", "rel": {"n-ne-014": 2}}
+{"id": "q-ne-15", "q": "ब्याडमिन्टन हल कुन दिन खाली हुन्छ", "lang": "ne", "script": "deva", "type": "topic", "rel": {"n-ne-016": 2}}
