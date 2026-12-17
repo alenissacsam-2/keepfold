@@ -1,8 +1,8 @@
 # ruff: noqa: E501, F811
-"""W3d-browse: R8 Browsing (web/src/screens/browse.tsx, web/src/HistoryRows.tsx) in the React build, in a real headless Chrome or
-Edge under the app's CSP. Ports INVENTORY R8's old tests (test_app_js.py :1523 the unticked profiles, :3311 no ID switch on
+"""W3d-browse: Browsing (web/src/screens/browse.tsx, web/src/HistoryRows.tsx) in the React build, in a real headless Chrome or
+Edge under the app's CSP. Ports INVENTORY's old tests (test_app_js.py :1523 the unticked profiles, :3311 no ID switch on
 Browsing, :1826 the every-control sweep for the browse section; test_egress_switches.py stays as it is and is run beside this) and
-adds the no-titles privacy test (S-5), the chats board's locked and unlocked states, the fields' checks and the accessibility
+adds the no-titles privacy test, the chats board's locked and unlocked states, the fields' checks and the accessibility
 harness over each state. Same driver and helpers as test_web_shell.py; skipped without node 22+ or a Chromium browser."""
 
 import json
@@ -934,7 +934,7 @@ def test_every_button_sends_once_shows_busy_and_a_failure_is_an_error_toast(tmp_
 def test_the_cloud_key_help_is_for_this_computers_platform_and_no_text_says_windows_only(
     tmp_path, url
 ):
-    """G8 (test_app_js.py::test_copy_hint_uses_cmd_on_mac): with navigator.userAgent stubbed, the help for setting the key variable names the
+    """(test_app_js.py::test_copy_hint_uses_cmd_on_mac): with navigator.userAgent stubbed, the help for setting the key variable names the
     Linux file (~/.profile), the Mac one, or the Windows command, and a computer it cannot name gets all three; with no receiver for this
     computer ({supported: false}) nothing says "Windows only"."""
     helps = "[...document.querySelectorAll('#b-cloud .bro-step')].map((s) => [s.querySelector('.bro-help').textContent, s.querySelector('pre').textContent])"
@@ -991,7 +991,7 @@ def test_the_cloud_key_help_is_for_this_computers_platform_and_no_text_says_wind
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_the_cloud_model_fields_show_their_example_placeholders(tmp_path, url):
-    """G4 (test_app.py::test_cloud_on_needs_provider_model_and_variable): the empty cloud fields hint at a model and a variable name."""
+    """(test_app.py::test_cloud_on_needs_provider_model_and_variable): the empty cloud fields hint at a model and a variable name."""
     out = page(
         tmp_path,
         url,
@@ -1006,7 +1006,7 @@ def test_the_cloud_model_fields_show_their_example_placeholders(tmp_path, url):
     assert out["v"][0] == [["", "e.g. gpt-4o-mini"], ["", "e.g. OPENAI_API_KEY"]]
 
 
-# ---- G1 (S-12 C1): the disk stop, from an action button (test_app_js.py::test_installs_offer_admin_override_and_licenses) ----
+# ---- the disk stop, from an action button (test_app_js.py::test_installs_offer_admin_override_and_licenses) ----
 
 DISK = "(o) => JSON.parse(o.body).override ? {job: true} : {disk: 'Only 1.1 GB is free on C:. This needs about 4 GB.'}"
 DISK_DIALOG = "(() => { const d = [...document.querySelectorAll('.dialog')]; return [d.length, d.length && d[0].querySelector('.dialog-title').textContent, d.length && d[0].querySelector('.dialog-body').textContent, d.length && [...d[0].querySelectorAll('button')].map((b) => b.textContent)]; })()"
@@ -1017,7 +1017,7 @@ DISK_DIALOG = "(() => { const d = [...document.querySelectorAll('.dialog')]; ret
 def test_a_start_refused_for_disk_space_asks_once_and_continue_anyway_posts_the_same_body_with_override_exactly_once(
     tmp_path, url
 ):
-    """G1, an action button: the app answers {disk}: one confirm "Not enough free space" with the app's words; Cancel posts nothing more;
+    """, an action button: the app answers {disk}: one confirm "Not enough free space" with the app's words; Cancel posts nothing more;
     Continue anyway re-posts the same path and body plus override: true, once."""
     init = setup(view(), LOCKED, fnstub("/api/browse/process", DISK))
     out = page(
@@ -1059,13 +1059,13 @@ def test_a_start_refused_for_disk_space_asks_once_and_continue_anyway_posts_the_
     ]  # once, the same path and body plus override
 
 
-# ---- G10 (S-12 C1): a start refused as busy shows the other job at once (test_app_js.py::test_a_job_the_page_did_not_start_shows_with_cancel) ----
+# ---- a start refused as busy shows the other job at once (test_app_js.py::test_a_job_the_page_did_not_start_shows_with_cancel) ----
 
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_a_start_refused_as_busy_shows_the_running_job_with_cancel_at_once(tmp_path, url):
-    """G10: the history import holds the one job slot by itself. A start answered 409 names that job in the toast, and the job line shows it
+    """The history import holds the one job slot by itself. A start answered 409 names that job in the toast, and the job line shows it
     with Cancel straight away: the page looks at /api/job because of the refusal, not at its next 15 s look."""
     running = {
         "job": {
@@ -1253,7 +1253,7 @@ def test_the_chat_table_stacks_under_720_px_and_keeps_its_table_roles(tmp_path, 
         )
 
 
-# ---- PRIVACY: the no-titles test (S-5) ----
+# ---- PRIVACY: the no-titles test ----
 
 TITLES = [
     "ZQX-TITLE secret page title",
@@ -1325,7 +1325,7 @@ LEAKS = """((marks) => {
 def test_no_title_url_or_search_reaches_the_page_locked_or_unlocked_except_chat_titles_while_unlocked(
     tmp_path, url
 ):
-    """S-5: the page is drawn from an answer full of titles, addresses and searches (extra fields on the answer, the settings, the profiles,
+    """The page is drawn from an answer full of titles, addresses and searches (extra fields on the answer, the settings, the profiles,
     the cloud runs, the login and every chat row). While locked, nothing of them is in the DOM text, any attribute, any field value, a toast, a
     live region, the title or the console, even when the server also sent rows with its locked answer. Unlocked, only the chat title cells show a
     title; everything else stays clean. A job, a save and a refused unlock add none."""

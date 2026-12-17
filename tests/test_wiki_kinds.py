@@ -1,4 +1,4 @@
-"""Phase 4 wiki kinds (docs/design/phase4-wiki.md §2, §2a): resource, note, project, decision."""
+"""Phase 4 wiki kinds (docs/design/phase4-wiki.md): resource, note, project, decision."""
 
 import subprocess
 from datetime import datetime

@@ -1,6 +1,6 @@
 # ruff: noqa: E501, F811
-"""W3c-setup: R5 Setup and R15 the welcome guide in the React build, in a real headless Chrome or Edge under the app's CSP.
-Ports INVENTORY R5 and R15's old tests (test_app_js.py :495 boot and upload progress, :669 installs, :814 numbered steps,
+"""W3c-setup: Setup and the welcome guide in the React build, in a real headless Chrome or Edge under the app's CSP.
+Ports INVENTORY and's old tests (test_app_js.py :495 boot and upload progress, :669 installs, :814 numbered steps,
 :902 the search model card, :1523 browser unticks, :488 the watch form, :2427 texts, :1826 the sweep, :1375 stepped job,
 :1106 and :1327 the welcome guide; Help.tsx is the Help link, unchanged). Same driver and helpers as
 test_web_shell.py; the answers of /api/setup are the server's own, changed per test."""
@@ -247,7 +247,7 @@ def test_setup_shows_numbered_steps_with_a_stepped_progress_bar_one_open_step_an
 def test_open_edit_skip_and_hide_move_steps_and_connect_keeps_its_skip_on_the_server(
     tmp_path, url, base
 ):
-    """R5: opening a collapsed step unfolds it; Skip posts /api/setup/skip only for Connect (the app then lands on Status) and Open un-skips it; Hide folds an open done step."""
+    """Opening a collapsed step unfolds it; Skip posts /api/setup/skip only for Connect (the app then lands on Status) and Open un-skips it; Hide folds an open done step."""
     p = variant(base, vault=1)
     OPEN = (
         "document.querySelector('#step-%s').hasAttribute('data-collapsed') ? 'collapsed' : 'open'"
@@ -317,7 +317,7 @@ def test_open_edit_skip_and_hide_move_steps_and_connect_keeps_its_skip_on_the_se
 def test_a_step_that_goes_done_on_a_redraw_folds_shut_the_next_unfolds_and_it_is_announced(
     tmp_path, url, base
 ):
-    """S-4: the fold. Connect done after the apply job: its body shuts, Search model unfolds, and the live region says "Connect AI apps done"."""
+    """The fold. Connect done after the apply job: its body shuts, Search model unfolds, and the live region says "Connect AI apps done"."""
     p = variant(base, vault=1)
     done = variant(base, vault=1, connect=1)
     plan = {"rows": [{"change": "add", "label": "X", "file": "C:\\x\\mcp.json"}]}
@@ -740,10 +740,10 @@ def test_history_cards_are_a_grid_one_guide_opens_under_its_row_and_walks_three_
         "anki",
         "browser",
     ]  # the 18 sources
-    assert v[1] == 2  # S1: two columns of rows at 1440
+    assert v[1] == 2  # Two columns of rows at 1440
     assert (
         v[2][0] == ["Claude (claude.ai)", "imported 12 on 2026-11-30"] and v[2][1][1] == "Not yet"
-    )  # S5: a chip
+    )  # A chip
     assert v[3] == [
         ["Start", "Start: Claude (claude.ai)", "false"],
         ["Start", "Start: ChatGPT", "false"],
@@ -766,7 +766,7 @@ def test_history_cards_are_a_grid_one_guide_opens_under_its_row_and_walks_three_
     )
     assert (
         v[7][0] == 1 and v[7][1] == "Start" and v[7][2] == "Close" and v[7][3] == "Get your export"
-    )  # S3: plain headings, the inner list is the only numbered one
+    )  # Plain headings, the inner list is the only numbered one
     assert [x[:2] for x in v[8]] == [["done", None], ["on", "step"], ["", None]]
     assert v[8][0][2] is True  # a done step carries the filled glyph
     assert (
@@ -886,7 +886,7 @@ def test_the_upload_sends_the_file_raw_with_the_key_and_shows_the_busy_state_unt
 def test_the_git_row_on_linux_shows_its_command_to_run_by_hand_and_no_install_button(
     tmp_path, url, base
 ):
-    """G8 (test_app_js.py::test_copy_hint_uses_cmd_on_mac, "Linux's Git row shows its command"): the app answers an install with no command of
+    """(test_app_js.py::test_copy_hint_uses_cmd_on_mac, "Linux's Git row shows its command"): the app answers an install with no command of
     its own and one to show; on a Linux user agent the row says "Run this yourself:" with that text and a Copy, and offers no Install."""
     p = variant(base)
     p["git"] = {
@@ -928,9 +928,9 @@ def test_the_git_row_on_linux_shows_its_command_to_run_by_hand_and_no_install_bu
 def test_every_history_card_starts_by_name_and_the_file_picker_takes_a_takeout_html(
     tmp_path, url, base
 ):
-    """G6 (test_app_js.py::test_app_js_boots_into_setup_and_upload_progress, "every history card's Start names its source") and G4
+    """(test_app_js.py::test_app_js_boots_into_setup_and_upload_progress, "every history card's Start names its source") and
     (test_app.py::test_html_my_activity_uploads_for_google_activity_and_gemini, the picker's accept): the cards past Claude, ChatGPT and
-    Gemini, Notes, Calendar, Browser history and Anki decks, say "Start" and name their source; the file picker accepts .html."""
+    Gemini, Notes, Calendar, Browser history and Anki decks, say "Start" and name their source; the file picker accepts.html."""
     p = variant(base, vault=1, connect=1, embed=1)
     out = hist_page(
         tmp_path,
@@ -1124,7 +1124,7 @@ WATCH = "[...document.querySelectorAll('#step-history .srow')].filter((r) => r.q
 def test_the_watch_form_offers_every_watched_source_resets_the_tier_per_kind_and_paths_are_text(
     tmp_path, url, base
 ):
-    """test_app_js.py :488 and the R18 watched folders: every source watch.py accepts, each source's last tier on a kind change, Stop watching, untrusted paths as text."""
+    """test_app_js.py :488 and the watched folders: every source watch.py accepts, each source's last tier on a kind change, Stop watching, untrusted paths as text."""
     from keepfold import watch
 
     kinds = re.search(
@@ -1213,7 +1213,7 @@ def test_the_watch_form_offers_every_watched_source_resets_the_tier_per_kind_and
 def test_connect_step_found_apps_reason_when_blocked_claude_desktop_steps_and_the_way_to_connect(
     tmp_path, url, base
 ):
-    """R5 Connect AI apps + test_app_js.py :2427: Connect <names> waits for the notes folder with its reason tied to it; No other AI app found offers Get Claude Desktop;
+    """Connect AI apps + test_app_js.py :2427: Connect <names> waits for the notes folder with its reason tied to it; No other AI app found offers Get Claude Desktop;
     Claude Desktop's two steps and the tip once it is connected."""
     p = variant(base)
     p["order"] = [
@@ -1672,7 +1672,7 @@ def test_a_stepped_job_reads_its_step_and_the_search_model_job_makes_setup_read_
 
 
 # =====================================================================================================================
-# R15 the welcome guide
+# The welcome guide
 # =====================================================================================================================
 LATER = "2099-01-01T10:02:00Z"  # an X-ray call after Try it opened (the page's clock)
 FIRST = {"welcome_done": False, "vault": True}
@@ -1954,7 +1954,7 @@ def test_screen_one_picks_choose_at_most_two_questions_the_edition_is_one_choice
 def test_screen_one_without_a_vault_runs_the_vault_job_first_enter_is_next_and_a_message_shows_inside_the_guide(
     tmp_path, url, base
 ):
-    """:1106 vault part and R16/S-4's toast over a modal: no vault: the field holds Setup's default and Next runs Setup's own vault job, then saves the picks;
+    """:1106 vault part and /'s toast over a modal: no vault: the field holds Setup's default and Next runs Setup's own vault job, then saves the picks;
     Enter in the field is Next; the toast shows inside the open guide, announced and focusable (the modal hides everything outside it)."""
     p = wg_variant(base)  # no vault yet
     ended = job_ended_(

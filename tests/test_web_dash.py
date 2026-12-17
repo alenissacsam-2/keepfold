@@ -1,5 +1,5 @@
 # ruff: noqa: E501, F811
-"""D0: the dashboard shell in the React build (web/src/dash: the 56 px header, tabs, chips, the live
+"""The dashboard shell in the React build (web/src/dash: the 56 px header, tabs, chips, the live
 data store, the command palette, the global keys, the Esc order, toasts) and its snapshot mode, in a
 real headless Chrome or Edge under the app's CSP (the page at /) or the snapshot's hash-only
 CSP (a file), driven by tests/shell_driver.cjs. Skipped without node 22+ or a Chromium browser."""
@@ -822,7 +822,7 @@ def test_esc_closes_the_palette_first_then_the_newest_layer_and_a_third_is_left_
         url,
         [
             READY,
-            # a page opened from the palette is the layer under test (D1's reader takes its place later)
+            # a page opened from the palette is the layer under test ('s reader takes its place later)
             *OPEN_PAL,
             *type_text("series", settle=False),
             key("Enter", "Enter", 13),
@@ -1789,7 +1789,7 @@ def test_the_loading_chip_state_passes_the_accessibility_harness(tmp_path, live,
     assert report["problems"] == [], report["problems"]
 
 
-# ---- 6. scroll-driven motion (R4): present with no preference, none under reduced motion ----
+# ---- 6. scroll-driven motion: present with no preference, none under reduced motion ----
 
 
 @pytest.mark.slow

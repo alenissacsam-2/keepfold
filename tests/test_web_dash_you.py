@@ -1,5 +1,5 @@
 # ruff: noqa: E501, F811
-"""D4: the dashboard's You (R22) and Timeline (R23) tabs in the React build (web/src/dash/you,
+"""The dashboard's You and Timeline tabs in the React build (web/src/dash/you,
 web/src/dash/timeline, scale.ts): the Mind Mirror (timeline lanes and a list), the guess chip, the knows
 bars, About you beside Profile, Patterns, the heat grid (an HTML role=grid), the day list and the Months,
 live (the page at /, under the app's CSP) and as a snapshot (a file under the hash-only CSP), in
@@ -538,7 +538,7 @@ def test_about_you_marks_the_page_beside_the_list_and_profile_shows_its_body_thr
             E("hover", "window.__bus"),
             click("#b-about button[aria-label='Show in brain']"),
             E("bus", "window.__bus.filter((b) => b[0] === 'show')"),
-            *YOU_TAB,  # Show in brain now opens the Brain tab (D2); come back to You
+            *YOU_TAB,  # Show in brain now opens the Brain tab; come back to You
             click("#b-about .brow-ttl"),
             E("reader", READER),
             # patterns
@@ -668,7 +668,7 @@ def test_the_heat_grid_is_a_grid_with_one_tab_stop_arrows_and_a_day_list_that_ta
             until("!document.querySelector('#reader')"),  # the reader covers the day list
             click(".tl-day button[aria-label='Show in brain']"),
             E("bus", "window.__bus.filter((b) => b[0] === 'show').length"),
-            *TL_TAB,  # Show in brain now opens the Brain tab (D2); come back to Timeline
+            *TL_TAB,  # Show in brain now opens the Brain tab; come back to Timeline
             # a focus ring on a cell (the old :587)
             focus("td[data-day='2026-12-09']"),
             ARROW["ArrowRight"],
@@ -756,7 +756,7 @@ def test_the_bin_sizes_hold_in_forced_colours_and_the_dots_use_the_ink_tokens(tm
             scheme,
             cols,
             toks,
-        )  # the four inks of S-10, in order
+        )  # the four inks of, in order
     assert v["light"][2][3] != v["dark"][2][3]
     assert (
         v["forced"][0] == [3, 8, 10, 12] and v["forced"][1] == 1

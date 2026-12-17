@@ -1,5 +1,5 @@
 # ruff: noqa: E501, F811
-"""R3c: Setup, Connect, Local model and Browsing in the card-catalogue look. Tests what R3c added (the circulation ledger, the
+"""Setup, Connect, Local model and Browsing in the card-catalogue look. Tests what added (the circulation ledger, the
 paste card and its first-call line, Setup's first call and the one sentence about what can leave, Browsing's import lifecycle, the
 skeletons) in a real headless Chrome or Edge under the app's CSP, and takes the screenshots (KEEPFOLD_SHOTS=<folder>: phone 390 x 844
 at 3x, light and dark, and one desktop 1440 x 900). The old tests of the four screens stay in test_web_setup, test_web_connect,

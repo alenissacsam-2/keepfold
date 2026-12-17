@@ -1,4 +1,4 @@
-"""W1: the guarded web fetcher. No test reaches a network. DNS is `egress.resolve`, replaced; the
+"""The guarded web fetcher. No test reaches a network. DNS is `egress.resolve`, replaced; the
 connect is `socket.create_connection`, replaced by a recorder that opens a loopback server in this
 process whatever address passed the check (the private test seam: nothing in src or config can do
 that). So each case sees where a request would really go (`net.connected`) and what was
@@ -724,7 +724,7 @@ def test_property_userinfo_or_a_bad_port_is_always_refused():
     prop()
 
 
-# ---- a PDF (W9) ----------------------------------------------------------------------------------
+# ---- a PDF ----------------------------------------------------------------------------------
 
 
 def refused_pdf(url):

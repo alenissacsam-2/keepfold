@@ -1,5 +1,5 @@
 # ruff: noqa: E501, F811
-"""G19 Q1 (done bar 4): the pseudo-language sweep. With KEEPFOLD_PSEUDO=1 and KEEPFOLD_LANG=qps every string
+"""(done bar 4): the pseudo-language sweep. With KEEPFOLD_PSEUDO=1 and KEEPFOLD_LANG=qps every string
 that goes through the table reads `[accented text~~~]`, 40% longer. One headless browser per page (the app, the
 dashboard, Quick capture) walks every section, tab, the palette and each dialog the harness can reach, and
 collects (a) every visible text node outside user content that is not bracketed, a string that missed the table,
@@ -276,7 +276,7 @@ def test_the_sweep_sees_a_bare_word_a_cut_off_button_and_skips_user_content(tmp_
 )
 @pytest.mark.parametrize("lang", ["hi", "ml"])
 def test_screenshots_of_every_section_tab_and_the_capture_window(tmp_path, live, monkeypatch, lang):
-    """The lead's eyes (G19 8.11): clipped matras, broken conjuncts, wrapping that hides meaning. 1280x800."""
+    """The lead's eyes: clipped matras, broken conjuncts, wrapping that hides meaning. 1280x800."""
     monkeypatch.setenv("KEEPFOLD_LANG", lang)
     d = Path(os.environ["KEEPFOLD_SHOTS"])
     d.mkdir(parents=True, exist_ok=True)

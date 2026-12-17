@@ -1,7 +1,7 @@
 # ruff: noqa: E501, F811
-"""W3d-you: R9 About you (web/src/screens/about.tsx) and R10 Business (web/src/screens/business.tsx) in the React build, in a real
-headless Chrome or Edge under the app's CSP. Ports INVENTORY R9's old test (test_app_js.py :3551, now with aria-checked on the edition
-chips and btn-primary for the old `btn lit`) and R10's (:760, the rail shows Business only for the business edition). test_edition.py and
+"""W3d-you: About you (web/src/screens/about.tsx) and Business (web/src/screens/business.tsx) in the React build, in a real
+headless Chrome or Edge under the app's CSP. Ports INVENTORY's old test (test_app_js.py :3551, now with aria-checked on the edition
+chips and btn-primary for the old `btn lit`) and's (:760, the rail shows Business only for the business edition). test_edition.py and
 test_home_picks.py cover the routes and stay as they are. Same driver and helpers as test_web_browse.py; skipped without node 22+ or a
 Chromium browser."""
 
@@ -95,7 +95,7 @@ def page(tmp_path, url, init, steps, section="about", **cfg) -> dict:
     return out
 
 
-# ---- R9: the saves are quiet until their board has edits (test_app_js :3551) ----
+# ---- the saves are quiet until their board has edits (test_app_js :3551) ----
 
 
 @pytest.mark.slow
@@ -327,7 +327,7 @@ def test_no_goals_and_note_text_is_only_text(tmp_path, url):
     assert out["v"][1] == [["One", "First summary."], [HOSTILE, "Second <b>summary</b>."]]
 
 
-# ---- R10: the Business screen ----
+# ---- the Business screen ----
 
 
 def biz(**kw) -> dict:

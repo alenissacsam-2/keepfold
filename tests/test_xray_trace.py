@@ -1,4 +1,4 @@
-"""R27b: X-ray's Trace a reply (C2), Compare two apps (G5b-7) and the broad-read flag over
+"""X-ray's Trace a reply (C2), Compare two apps (G5b-7) and the broad-read flag over
 keepfold_find, keepfold_recall and keepfold_read rows (G5b-5)."""
 
 import json

@@ -1,4 +1,4 @@
-"""Zotero (R18): finding the library, reading a temp copy of a made-up zotero.sqlite (the
+"""Zotero: finding the library, reading a temp copy of a made-up zotero.sqlite (the
 Zotero 5-7 tables keepfold.zotero reads, cut to the columns it uses plus their keys), one page per
 item, updates by item key, and a watched library that copies nothing while it is unchanged."""
 

@@ -1,4 +1,4 @@
-"""index.md, log.md and lint (docs/design/phase4-wiki.md §3, §4)."""
+"""index.md, log.md and lint (docs/design/phase4-wiki.md)."""
 
 import os
 from datetime import UTC, datetime, timedelta
@@ -184,7 +184,7 @@ def test_lint_cap_and_tool_and_cli(root):
     assert "] lint | 30 findings\n" in (root / "log.md").read_text(encoding="utf-8")
 
 
-# ---- §15.2 N7, N8, N9 ----------------------------------------------------------------------
+# ---- N7, N8, N9 ----------------------------------------------------------------------
 
 
 def test_index_hides_private_areas_and_lists_journal_and_me(root):

@@ -1,6 +1,6 @@
 # ruff: noqa: E501, F811
-"""G19 S3: the Language row on Status. A temp language dir holds a fully covered fake `hi`; picking it
-reloads the page in Hindi, and "Same as ..." clears `app.language`."""
+"""The Language row on Status. A temp language dir holds a fully covered fake `hi`; picking it
+reloads the page in Hindi, and "Same as..." clears `app.language`."""
 
 from __future__ import annotations
 

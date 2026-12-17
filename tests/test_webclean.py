@@ -1,4 +1,4 @@
-"""W4: webclean makes clean, safe Markdown from a page. The fixtures are synthetic."""
+"""Webclean makes clean, safe Markdown from a page. The fixtures are synthetic."""
 
 import re
 import time

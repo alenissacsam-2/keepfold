@@ -1,8 +1,8 @@
 # ruff: noqa: E501, F811
-"""C1 (S-12): the cut-over sweeps that cross sections, in a real headless Chrome or Edge under the app's CSP, on today's /manage routes.
-G2 is the once-only sweep of test_app_js.py::test_every_control_sends_once_shows_busy_and_says_what_happened for the screens that sweep
+"""C1: the cut-over sweeps that cross sections, in a real headless Chrome or Edge under the app's CSP, on today's /manage routes.
+ is the once-only sweep of test_app_js.py::test_every_control_sends_once_shows_busy_and_says_what_happened for the screens that sweep
 did not reach in the new build: Connect, About you, Business and What AI apps were told (Status, Browsing, Local model, Notes folder,
-Chat and Setup have theirs). G7 is test_app_js.py::test_no_old_words_in_visible_text over every section. Same driver and helpers as
+Chat and Setup have theirs). is test_app_js.py::test_no_old_words_in_visible_text over every section. Same driver and helpers as
 test_web_shell.py; skipped without node 22+ or a Chromium browser."""
 
 import json
@@ -32,7 +32,7 @@ from test_web_told import setup as told_setup
 
 pytestmark = pytest.mark.usefixtures("home", "fakes")
 
-# ---- G2: every write control of the screens, double clicked while the app holds the answer ----
+# ---- every write control of the screens, double clicked while the app holds the answer ----
 
 HELD = 250  # ms the stubbed app holds each answer
 
@@ -221,7 +221,7 @@ def told_controls():
 @pytest.mark.xdist_group("browser")
 @pytest.mark.parametrize("section", ["connect", "about", "business", "told"])
 def test_every_write_control_sends_once_shows_busy_and_is_never_disabled(tmp_path, url, section):
-    """G2: a double click on each write control of Connect (Apply, the Apply dialog, an app's box, What cloud AI apps see, each profile box),
+    """A double click on each write control of Connect (Apply, the Apply dialog, an app's box, What cloud AI apps see, each profile box),
     About you (each board's Save, Add goal, Retire), Business (Join, Solo, the team server) and What AI apps were told (Pin, Mute, Got it, a
     scope chip) sends one request, is aria-busy while the answer is held and is not disabled by it."""
     if section == "connect":
@@ -262,9 +262,9 @@ def test_every_write_control_sends_once_shows_busy_and_is_never_disabled(tmp_pat
     check(controls, out["v"])
 
 
-# ---- G7: no old product word in any section's rendered text ----
+# ---- no old product word in any section's rendered text ----
 
-# test_app_js.py's A28 (D-9) lists, copied so this file stands without it: the old names of places and things
+# test_app_js.py's A28 lists, copied so this file stands without it: the old names of places and things
 OLD_WORDS = re.compile(
     r"\bvaults?\b|\blobes?\b|\bclaims?\b|\bharvest\w*|\bleech\w*|X-ray", re.IGNORECASE
 )
@@ -322,7 +322,7 @@ WALK = """(async (ids) => {
 @pytest.mark.xdist_group("browser")
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_no_section_shows_an_old_product_word_in_its_rendered_text(tmp_path, url, scheme):
-    """G7 (test_app_js.py::test_no_old_words_in_visible_text): the rendered text of every section, walked through the rail, in both themes,
+    """(test_app_js.py::test_no_old_words_in_visible_text): the rendered text of every section, walked through the rail, in both themes,
     holds none of OLD_WORDS (vault, lobe, claim, harvest, leech, X-ray) or OLD_PLACES (Tonight, Review), and never says "Windows only".
     Connect, About you, Business, What AI apps were told, Browsing and Status are read with full answers; the other sections answer from
     the real app. Replaces the reach of the Local-only and Local model scan (which stays) to every screen."""

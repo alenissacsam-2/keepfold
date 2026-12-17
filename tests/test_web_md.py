@@ -1,4 +1,4 @@
-"""D1a: the shared `md()` of the new UI (web/src/dash/md.ts), the port of the old dashboard's
+"""The shared `md` of the new UI (web/src/dash/md.ts), the port of the old dashboard's
 markdown renderer. The page tests open the story page `#md` of the committed build under the
 app's real CSP in headless Chrome or Edge (a small CDP driver in node) and are skipped without node 22+
 or a Chromium browser. One browser run per test.

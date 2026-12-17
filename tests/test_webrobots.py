@@ -1,4 +1,4 @@
-"""W3: robots.txt for clips. The matcher cases follow RFC 9309; the fetch cases reuse
+"""Robots.txt for clips. The matcher cases follow RFC 9309; the fetch cases reuse
 test_webfetch's fake resolver and loopback server (no network). webrobots' clock is replaced, so a
 day passes at once."""
 

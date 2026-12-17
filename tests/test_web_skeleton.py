@@ -184,7 +184,7 @@ def test_the_build_is_fixed_names_plus_hashed_fonts_with_no_inline_code():
     assert len(re.findall(r"url\(", css)) == 4  # no other url, no data: font
     html = (WEB / "index.html").read_text(encoding="utf-8")
     assert re.findall(r"<script\b[^>]*>", html) == [
-        '<script type="application/json" id="strings">',  # G19: the language table, data not code
+        '<script type="application/json" id="strings">',  # The language table, data not code
         '<script type="module" crossorigin src="./next.js?t={{T}}">',
     ]
     assert "<style" not in html and 'style="' not in html
@@ -260,7 +260,7 @@ def test_the_bundle_has_no_eval_and_no_url_that_could_be_fetched():
     for p in sorted((ROOT / "web" / "src").glob("*.ts*")):
         assert "<style" not in p.read_text(encoding="utf-8"), p.name
     # the app's own call is api.ts (the key header, gone() on a refusal); Chat's two raw ones are
-    # the NDJSON answer stream and the file upload (INVENTORY R3: a body that is not JSON, a stream
+    # the NDJSON answer stream and the file upload (INVENTORY a body that is not JSON, a stream
     # that is read), both to /api; capture.ts and dash/api.ts fetch from their own bundles
     assert len(re.findall(r"\bfetch\(", js)) == 3
     src = ROOT / "web" / "src"

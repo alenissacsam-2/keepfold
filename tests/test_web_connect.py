@@ -1,6 +1,6 @@
 # ruff: noqa: E501, F811
-"""W3c-connect: R6 Connect AI apps (AI apps, What cloud AI apps see, Claude Desktop skill, Context packs, Agent profiles)
-in the React build, in a real headless Chrome or Edge under the app's CSP. Ports INVENTORY R6's old tests (test_app_js.py
+"""W3c-connect: Connect AI apps (AI apps, What cloud AI apps see, Claude Desktop skill, Context packs, Agent profiles)
+in the React build, in a real headless Chrome or Edge under the app's CSP. Ports INVENTORY's old tests (test_app_js.py
 :2427 texts, :3311 the ID switch lives on Connect, :3179 the stale row and the reconnect, :1826 sweep: one post per profile
 box, the Apply dialog, the copy key at :3300; test_targets_connect.py is the server's and unchanged). Same driver and
 helpers as test_web_shell.py; skipped without node 22+ or a Chromium browser."""
@@ -902,7 +902,7 @@ BOXES = "[...document.querySelectorAll('#connect-profiles [role=checkbox]')].map
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_the_copy_button_turns_to_a_check_and_copied_and_returns_after_1500_ms(tmp_path, url):
-    """G5 (test_motion.py::test_app_copy_button_draws_a_check_says_copied_and_returns_after_1500_ms): a click writes the text, shows the check and
+    """(test_motion.py::test_app_copy_button_draws_a_check_says_copied_and_returns_after_1500_ms): a click writes the text, shows the check and
     the word Copied (announced), and the label comes back when the 1500 ms timer fires. The clock is faked: the page keeps every 1-6 s timer
     and the test fires them in order of their delay until the label returns, and the delay of the one that did must be 1500."""
     clock = "window.__timers = []; const st = window.setTimeout.bind(window); window.setTimeout = (f, ms, ...a) => { if (ms >= 1000 && ms <= 6000) { window.__timers.push([f, ms]); return -1; } return st(f, ms, ...a); }; 0"

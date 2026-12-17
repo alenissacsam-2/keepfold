@@ -291,7 +291,7 @@ def test_the_font_faces_are_the_four_files_by_unicode_range_and_font_display_swa
 
 
 def test_indic_typography_is_keyed_on_the_page_script_and_english_rules_are_untouched():
-    """G19 L1: leading, heading leading, tracking reset and long-word wrapping hang on
+    """Leading, heading leading, tracking reset and long-word wrapping hang on
     html[data-script=indic]; no page-level :lang(hi)/:lang(ml) rule is left in theme.css."""
     theme = THEME.read_text(encoding="utf-8")
     root = _find(":root")

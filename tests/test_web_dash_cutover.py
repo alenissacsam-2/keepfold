@@ -1,8 +1,8 @@
 # ruff: noqa: E501, F811
-"""C3 (S-13): what the dashboard cut-over has to keep that no screen test pinned. The real `snapshot()` of
-a fixture vault opened in the new page (G1), the URLs and the owner data in the snapshot (G3, G4), every
-copy site (G5, G10), the old words in each tab's text (G7), the controls and the focus ring (G8, G9), and the
-dates the page trusts (G11, G12, G13). Skipped without node 22+ or a Chromium browser."""
+"""C3: what the dashboard cut-over has to keep that no screen test pinned. The real `snapshot` of
+a fixture vault opened in the new page, the URLs and the owner data in the snapshot, every
+copy site, the old words in each tab's text, the controls and the focus ring, and the
+dates the page trusts. Skipped without node 22+ or a Chromium browser."""
 
 import base64
 import json
@@ -58,7 +58,7 @@ def snapshot_file(tmp_path, root, name) -> str:
     return f.as_uri()
 
 
-# ---- G1: the real snapshot() in the new page ----
+# ---- the real snapshot in the new page ----
 
 
 def test_the_real_snapshot_holds_the_public_home_with_its_prefs_and_no_private_page_no_stem_and_no_live_key(
@@ -197,7 +197,7 @@ def test_the_real_snapshot_opens_in_the_new_page_with_its_home_rows_study_by_edi
         ), v["boards"]
 
 
-# ---- G3: no URL in the snapshot but the six inert ones ----
+# ---- no URL in the snapshot but the six inert ones ----
 
 # each is a string in the bundle that is never fetched: the CSP is default-src 'none', and the snapshot tests count zero requests
 INERT = {
@@ -232,7 +232,7 @@ def test_the_snapshot_holds_no_url_but_the_six_inert_strings_and_a_note_url_is_e
     )  # a note's URL is in the blob as text that never reads as a URL
 
 
-# ---- G4: no owner data in the dashboard's code ----
+# ---- no owner data in the dashboard's code ----
 
 
 def test_the_dashboard_script_holds_no_note_id_title_or_life_event_of_any_vault():
@@ -275,7 +275,7 @@ def app(home=None, extra: str = "") -> list:
     return [STUB, serve(home if home is not None else rich()) + APP + extra]
 
 
-# ---- G10: a refused clipboard falls back to execCommand, and when both fail the error is an alert ----
+# ---- a refused clipboard falls back to execCommand, and when both fail the error is an alert ----
 
 DENY = "navigator.clipboard.writeText = () => Promise.reject(new Error('denied')); window.__exec = []; document.execCommand = (c) => { window.__exec.push(c); return window.__execOk; };"
 ALERT = "document.querySelector('#alert').textContent"
@@ -316,7 +316,7 @@ def test_a_copy_the_clipboard_api_refuses_runs_the_exec_fallback_and_when_both_f
     assert out["errors"] == []
 
 
-# ---- G11 and G13: the growth scrubber ----
+# ---- and the growth scrubber ----
 
 
 BARS = "[...document.querySelectorAll('#scrub .sb i')].map((i) => i.offsetHeight)"
@@ -403,7 +403,7 @@ def test_a_page_dated_before_1990_or_after_the_latest_day_does_not_stretch_the_g
     )  # four pages out of range leave at most their own months out
 
 
-# ---- G12: the page's today is home.day ----
+# ---- the page's today is home.day ----
 
 FAKE_CLOCK = """(() => { const R = Date, off = new R('2026-12-13T00:05:00').getTime() - R.now();
   class F extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + off); } static now() { return R.now() + off; } }
@@ -488,7 +488,7 @@ def full(**over) -> dict:
     return d
 
 
-# ---- G7: the old product words in every tab's text, in both themes ----
+# ---- the old product words in every tab's text, in both themes ----
 
 
 TEXTS = """(() => { const out = [document.body.innerText];
@@ -543,7 +543,7 @@ def test_no_old_product_word_in_the_text_of_any_dashboard_tab_in_either_theme(
     assert out["errors"] == []
 
 
-# ---- G5: a copied prompt carries ids, never a title, company or kind ----
+# ---- a copied prompt carries ids, never a title, company or kind ----
 
 PROMPT = re.compile(
     r"/?keepfold [a-z-]+(?: [\w/.:-]+)?|File the chat \[\[[\w/.-]+\]\] under the topic \[\[[\w:.-]+\]\] in Keepfold\.|Let's work on the open loop \[\[[\w/.-]+\]\] from Keepfold\."
@@ -693,7 +693,7 @@ def test_every_copy_control_in_every_tab_the_reader_and_the_palette_copies_an_id
     assert out["errors"] == []
 
 
-# ---- G8: no dead control ----
+# ---- no dead control ----
 
 SWEEP = r"""(async (scope) => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (s) => document.querySelector(s);
@@ -776,7 +776,7 @@ def test_no_dead_control_in_the_timeline_study_help_reader_or_palette(tmp_path, 
     assert out["errors"] == []
 
 
-# ---- G9: Tab reaches every control, each with a visible focus ring ----
+# ---- Tab reaches every control, each with a visible focus ring ----
 
 FOCUSABLE = "button, a[href], input, select, textarea, summary, [tabindex]"
 # the elements of `scope` that Tab stops on (visible, tabIndex >= 0), as their position in the document; `after`: how many Tab stops the

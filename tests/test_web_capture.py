@@ -1,5 +1,5 @@
 # ruff: noqa: E501, F811, UP031
-"""W3a R17: Quick capture (web/capture.html + web/src/capture.ts, vanilla TypeScript) in a real headless
+"""Quick capture (web/capture.html + web/src/capture.ts, vanilla TypeScript) in a real headless
 Chrome or Edge under the app's CSP, driven by tests/shell_driver.cjs. Ports test_app_js.py's
 test_the_capture_box_says_what_enter_does_saves_and_hides and adds the new look: the eyes, the slip,
 the torn-edge glyph, reduced motion, the first paint. Skipped without node 22+ or a Chromium browser."""
@@ -456,7 +456,7 @@ def test_esc_and_losing_focus_hide_and_the_text_stays(tmp_path, url):
     assert by["kept"] == "kept"
 
 
-# ---- the ? line: search what was saved (G31) ----
+# ---- the ? line: search what was saved ----
 
 # the recall, size and open calls answered on the page; a hostile title and excerpt come back as text
 RECALL = r"""{
