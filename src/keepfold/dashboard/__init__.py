@@ -6,10 +6,10 @@ single-file module had is re-exported here, so `from keepfold import dashboard` 
 
 - `data`: the blob (`build_data`, `build`, `open_ids`) and its sections.
 - `rows`: each shown note as a page row, and the brain lobe it sits in.
-- `signals`: Home's boards (study, build, research) and a new vault's first steps.
+- `boards`: Home's boards (study, build, research) and a new vault's first steps.
 - `mirror`: the Mind Mirror's chains of replaced lines and decisions.
 - `guide`: the Help tab's text from the shipped files.
-- `snapshot`: the offline page, under a hash-only CSP.
+- `export`: the offline page (`render_dash_snapshot`), under a hash-only CSP.
 - `files`: `index.md` and the backup of an old `dashboard.html`.
 """
 

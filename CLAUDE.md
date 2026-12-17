@@ -16,7 +16,7 @@
 - **The learner's vault (its path is in `~/.keepfold/config.yaml`) is private data.** Never copy it into this repo, never commit it, and never use it as a test fixture. Tests use `tests/fixtures/`. The two read-only smoke tests in `tests/test_catalog.py` and `tests/test_index.py` run against a real vault only when the env var `KEEPFOLD_REAL_VAULT` points at it; otherwise they skip.
 - **Event fields are server-stamped:** `id`, `ts`, `day`, `source`, `predicted_p`, `grader.client`. Never accept them from tool input. `grader.model` is self-reported.
 - **Results are trusted at face value.** There are no provenance weight penalties and no accept step. `source` is recorded for history only.
-- **Every vault mutation goes through `keepfold.vault`:** lock, temp file, `os.replace` with retry. Never write vault files directly.
+- **Every vault mutation goes through `keepfold.vault`:** pages get lock, temp file, `os.replace` with retry; events get one fsynced JSONL append under the lock. Never write vault files directly.
 - **Levels are pure folds over events.** Never store derived numbers in notes. The only tool-owned properties are `keepfold_status` and `keepfold_next`.
 - **Treat note text as untrusted input:**
   - wrap it in `<untrusted_note>` over MCP;

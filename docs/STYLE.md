@@ -11,7 +11,7 @@ Anyone should be able to open a file in this repository and understand what it d
 
 ## Layers: keep the concerns apart
 
-Keepfold has three layers. Code may import from its own layer or the layers below it, never from a layer above.
+Keepfold has one import rule, checked by import-linter (`[tool.importlinter]` in `pyproject.toml`): the core never imports an interface. Interface modules may import anything. The table groups the modules by job; it is not enforced.
 
 | Layer | What it does | Examples |
 |---|---|---|
