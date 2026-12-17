@@ -1068,13 +1068,6 @@
    "long_functions": 1,
    "private_ids": 1
   },
-  "src/keepfold/render.py": {
-   "cognitive": 6,
-   "cyclomatic": 3,
-   "long_functions": 1,
-   "private_ids": 1,
-   "returns": 1
-  },
   "src/keepfold/review/contra_flags.py": {
    "positional_args": 1
   },
@@ -1258,24 +1251,11 @@
    "nested_blocks": 2,
    "private_ids": 1
   },
-  "src/keepfold/webclean.py": {
-   "cognitive": 3,
-   "cyclomatic": 3,
-   "long_functions": 1,
-   "nested_blocks": 3,
-   "private_ids": 1
-  },
   "src/keepfold/webclip.py": {
    "cognitive": 1,
    "cyclomatic": 2,
    "long_functions": 1,
    "private_ids": 1
-  },
-  "src/keepfold/webfetch.py": {
-   "cognitive": 3,
-   "cyclomatic": 3,
-   "private_ids": 3,
-   "returns": 1
   },
   "src/keepfold/webrobots.py": {
    "cognitive": 1,

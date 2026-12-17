@@ -257,3 +257,13 @@ c333a1127f92a55c2ae0e0e4f61e5ef504035ad3
 4db88f13b09bec6ea1268bcad73fba2184b73538
 # refactor: backup function splits
 6632c4b13571edd7003a97cd78adcc84675dd875
+# refactor: webfetch function splits
+677e8495c8a0c9f0e122213d660e0c47d89bd603
+# refactor: render function splits
+d4d5394a21c58de08619a25dcadfaaf66217ee07
+# refactor: webclean function splits
+975e44cad428e046ddc617d7d7fcd099ce88ba7b
+# refactor: webclean, webfetch and render renames and docstrings (no behaviour change)
+4ecdefe31166965f2130196f96bde090b4a55f00
+1b23bf618ee3a0d4c04f8334489034c257122fed
+0d5423ed808f515cadf05bda75fb5e2cf791c7c6
