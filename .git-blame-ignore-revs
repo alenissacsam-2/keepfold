@@ -328,3 +328,16 @@ e83adc1ac2884817157ddf582ad5ee1d01089026
 # refactor: readability batch 2p (backup and session become packages)
 da84ba464ab4211a9ad0aef03fc6e356cd2f4d1e
 a0018e6d455ff2bb94d0fec21a575a3d04e07299
+
+# readability S1: try/except/pass to contextlib.suppress (SIM105); no behaviour change
+ab15d4e887276f5c7645e9a05a0e701f391c8206
+# readability S1: open() in a with block, kept handles noqa (SIM115); no behaviour change
+a74d1bf070d6d5b374c8250685d4ad3d8d88ae77
+# readability S1: nested if and with merged, enumerate, dict.get (SIM102, SIM117, SIM113, SIM401, SIM201, PIE810); no behaviour change
+d8a93aec6ec4e04d38846ffeeed660a0462469ac
+# readability S1: explicit return None and inlined returns (RET503, RET504); no behaviour change
+0842d528837f6f846125f425e48cc05d9e8f4791
+# readability S1: dict and list calls to literals and comprehensions (C408, C416, C402); no behaviour change
+2138bc7c81853748f871c81bf039dbc556638693
+# readability S1: comment-only fix in profile.py
+4f7bea94c6be37812e15f95dfc8f425b1a0484a3
