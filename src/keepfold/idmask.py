@@ -1,6 +1,7 @@
-"""ID numbers hidden from cloud AI apps. Aadhaar, PAN, passport and card numbers in text that
-goes to Claude, ChatGPT, Gemini and the other cloud apps (MCP tool results, the prompt hook,
-rules files, context packs) are replaced with a short note. The vault keeps the full text, and
+"""ID numbers hidden from cloud AI apps. Aadhaar, PAN, passport, card, Pakistan CNIC, Indonesian
+NIK and Bangladesh NID numbers in text that goes to Claude, ChatGPT, Gemini and the other cloud
+apps (MCP tool results, the prompt hook, rules files, context packs) are replaced with a short
+note. The vault keeps the full text, and
 the app's Chat, `keepfold ask` and `keepfold mcp --private` (local models) never mask.
 
 The switch is `privacy.hide_ids` in ~/.keepfold/config.yaml (on unless false) and
@@ -10,7 +11,7 @@ from __future__ import annotations
 
 import re
 
-TYPES = ("aadhaar", "pan", "passport", "card")
+TYPES = ("aadhaar", "pan", "passport", "card", "cnic", "nik", "bd_nid")
 
 # a number starts after no letter, digit or "+" (a phone's country code), not after "digit and
 # one separator" (the middle of a longer grouped run) and not after a UUID's "xxxx-"
@@ -26,7 +27,31 @@ _PAN = re.compile(r"(?<![0-9A-Za-z])[A-Z]{3}[ABCFGHJLPT][A-Z][0-9]{4}[A-Z](?![0-
 _PASSPORT = re.compile(r"(?<![0-9A-Za-z])[A-PR-WYa-pr-wy][1-9][0-9]{5}[1-9](?![0-9A-Za-z])")
 # Malayalam's chillu ർ is typed as one letter or as ര + virama (+ ZWJ, removed before the check)
 PASSPORT_WORDS = ("passport", "पासपोर्ट", "പാസ്പോർട്ട്", "പാസ്പോര്ട്ട്")
-PASSPORT_NEAR = 40
+PASSPORT_NEAR = 40  # the keyword window, in characters before the number, of passport, nik, bd_nid
+
+# Pakistan CNIC: 5-7-1 digits with the dashes (no dashless form: 13 digits are too common), the
+# first digit a province code 1-7; the last digit is no checksum
+_CNIC = re.compile(r"(?=[1-7])" + _L + r"[1-7][0-9]{4}-[0-9]{7}-[0-9]" + _R)
+# Indonesia NIK: 16 digits = province 11-94, regency and district (01-99 each), birth day (women
+# add 40), month, year, serial 0001-9999. A card (Luhn and an issuer prefix) is masked as a card
+# first; a NIK also needs a keyword before it (`_NIK_WORDS`).
+_NIK = re.compile(r"(?=[1-9])" + _L + r"[0-9]{16}" + _R)
+_NIK_SHAPE = re.compile(
+    r"(?:1[1-9]|[2-8][0-9]|9[0-4])(?:0[1-9]|[1-9][0-9]){2}"
+    r"(?:0[1-9]|[12][0-9]|3[01]|4[1-9]|[56][0-9]|7[01])(?:0[1-9]|1[0-2])[0-9]{2}(?!0000)[0-9]{4}"
+)
+_NIK_WORDS = re.compile(r"(?<![a-z])(?:nik|ktp|nomor induk kependudukan)(?![a-z])")
+_NIK_HINT = ("nik", "ktp", "nomor induk kependudukan")  # a cheap test before the regex above
+# Bangladesh NID: 10, 13 or 17 digits (the 17-digit form starts with a birth year 19xx or 20xx),
+# only after a keyword. Bengali digits are not matched: no type here matches non-ASCII digits.
+_BD_NID = re.compile(r"(?=[0-9])" + _L + r"(?:[0-9]{10}(?:[0-9]{3})?|(?:19|20)[0-9]{15})" + _R)
+_YA = r"(?:\u09df|\u09af\u09bc)"  # য় is U+09DF or ya + nukta U+09AF U+09BC; NFC keeps both
+_BD_NID_WORDS = re.compile(
+    r"(?<![a-z])(?:nid|national\s+id)(?![a-z])"
+    rf"|জাতী{_YA}\s+পরিচ{_YA}\s?পত্র|এনআইডি"
+)
+# a cheap test before the regex above; the second জাতীয় is spelled with U+09DF
+_BD_NID_HINT = ("nid", "national", "জাতীয়", "\u099c\u09be\u09a4\u09c0\u09df", "এনআইডি")
 
 # Verhoeff: the multiplication and permutation tables (UIDAI's Aadhaar check digit)
 _D = (
@@ -113,6 +138,22 @@ def _card(m: re.Match, label=None, found=None) -> str:
     )
 
 
+# a note this module wrote (maybe cut in half by the window); its own "NIK" or "NID" is no keyword
+_NOTE = re.compile(r"\[?[^\[\]]*?(?:hidden from cloud apps|removed: [^\[\]]*)\]")
+
+
+def _keyword_before(text: str, m: re.Match, words: re.Pattern) -> bool:
+    """Is a keyword of `words` within PASSPORT_NEAR characters before the match? ZWNJ and ZWJ
+    (a Malayalam or Bengali conjunct may carry them) are removed first, and so are notes, so
+    that a second `mask` of masked text hides no more than the first."""
+    near = text[max(0, m.start() - PASSPORT_NEAR) : m.start()].casefold()
+    near = near.replace("\u200c", "").replace("\u200d", "")
+    # the strip runs only for a hit that may be a note's own word (this runs once per number)
+    return bool(words.search(near)) and (
+        "]" not in near or bool(words.search(_NOTE.sub(" ", near)))
+    )
+
+
 def _passport(text: str, label=None, found=None):
     def sub(m: re.Match) -> str:
         near = text[max(0, m.start() - PASSPORT_NEAR) : m.start()].casefold()
@@ -126,6 +167,28 @@ def _passport(text: str, label=None, found=None):
                 label,
                 found,
             )
+            if hit
+            else m.group(0)
+        )
+
+    return sub
+
+
+def _nik(text: str, label=None, found=None):
+    def sub(m: re.Match) -> str:
+        hit = _NIK_SHAPE.fullmatch(m.group(0)) and _keyword_before(text, m, _NIK_WORDS)
+        return (
+            _note("nik", "NIK", "[NIK hidden from cloud apps]", label, found) if hit else m.group(0)
+        )
+
+    return sub
+
+
+def _bd_nid(text: str, label=None, found=None):
+    def sub(m: re.Match) -> str:
+        hit = _keyword_before(text, m, _BD_NID_WORDS)
+        return (
+            _note("bd_nid", "NID", "[NID hidden from cloud apps]", label, found)
             if hit
             else m.group(0)
         )
@@ -149,6 +212,17 @@ def mask(text: str, types=TYPES, label: str | None = None, found: list | None = 
         )
     if "passport" in types:
         text = _PASSPORT.sub(_passport(text, label, found), text)
+    if "cnic" in types:
+        text = _CNIC.sub(
+            lambda m: _note("cnic", "CNIC", "[CNIC hidden from cloud apps]", label, found), text
+        )
+    if "nik" in types or "bd_nid" in types:
+        # these two need a keyword: no keyword anywhere in the text, no scan for numbers
+        low = text.casefold().replace("\u200c", "").replace("\u200d", "")
+        if "nik" in types and any(w in low for w in _NIK_HINT):
+            text = _NIK.sub(_nik(text, label, found), text)
+        if "bd_nid" in types and any(w in low for w in _BD_NID_HINT):
+            text = _BD_NID.sub(_bd_nid(text, label, found), text)
     return text
 
 
