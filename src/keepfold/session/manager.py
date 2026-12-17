@@ -1,0 +1,280 @@
+"""`SessionManager`: opens, resumes and closes the sessions of one vault (one per MCP server or CLI
+run), counts each write, and tracks whether the session has been shown outside text."""
+
+from __future__ import annotations
+
+import logging
+import os
+from datetime import UTC, datetime, timedelta
+
+from ulid import ULID
+
+from keepfold import planner
+from keepfold.events import MODES, EventLog, local_day
+from keepfold.taint import MARKER as TAINT_MARKER
+from keepfold.vault import Vault, VaultError
+
+from . import ending, ownership, session_model
+
+__all__ = ("SessionManager",)
+
+
+log = logging.getLogger("keepfold.session")
+
+
+class SessionManager:
+    """Opens, resumes and closes the sessions of one vault (one per MCP server or CLI run)."""
+
+    def __init__(self, vault: Vault, *, client: str | None = None, clock=datetime.now):
+        self.vault, self.client, self.clock = vault, client, clock
+        self.log = EventLog(vault)  # share this one so idempotency keys stay cached
+        self.current: session_model.Session | None = None
+        # The latest outside read. Exposure follows time, not the session: any session
+        # opening within IDLE_CLOSE of it starts exposed, so closing one never launders it.
+        # shortcut: in memory only, so a server restart forgets a Keepfold-side read (a hook
+        # marker still counts); persist it if restarts inside a chat turn out to matter.
+        self._exposed_at: datetime | None = None
+        self._taint_since = self._now()  # a taint marker older than this belongs to no chat here
+        # Imported chat ids a harvest bundle served and the session that served them: the
+        # harvest guards (`harvesting`) hold only while that session is current, and a new or
+        # closed session clears them. shortcut: process state, so a server restart lifts the
+        # guards; persist it if that bites.
+        self.served: set[str] = set()
+        self.served_sid: str | None = None
+        # Fields the Keepfold app's Review click adds to each change it writes ({card}),
+        # set by app/server.py around one click; never tool input
+        self.stamp: dict = {}
+        self._leased = -1  # vault.writes at the last lease
+
+    def lease(self) -> None:
+        """Lease the files the current session wrote so far to it (`lease`), after any
+        new write; the MCP server calls it after each tool call."""
+        s = self.current
+        if s is not None and self.vault.writes != self._leased:
+            try:  # it must never fail the call whose writes it leases
+                ownership.lease(self.vault, s.id, self.vault.wrote_since(s.mark))
+            except (VaultError, OSError) as e:
+                log.warning("session lease not written: %s", e)
+                return
+            self._leased = self.vault.writes
+
+    def serve(self, ids) -> None:
+        """A harvest bundle's chat ids, served in the current session (which must be open)."""
+        self.served.update(ids)
+        self.served_sid = self.current.id
+
+    @property
+    def harvesting(self) -> bool:
+        """True while the session that served a harvest bundle is current and not idle-closed
+        (the guards run before `require` would close an idle one)."""
+        s = self.current
+        return (
+            bool(self.served)
+            and s is not None
+            and s.id == self.served_sid
+            and self._now() - s.last_activity <= session_model.IDLE_CLOSE
+        )
+
+    def _now(self) -> datetime:
+        return session_model._utc(self.clock())
+
+    def expose(self, at: datetime | None = None) -> None:
+        """External text was served (at `at`, default now). It marks the open session
+        and every session that opens within IDLE_CLOSE after it."""
+        at = at or self._now()
+        self._exposed_at = max(self._exposed_at or at, at)
+        if self.current is not None:
+            self.current.exposed = True
+
+    def _check_taint(self) -> None:
+        """Hook exposure: `keepfold taint` (the plugin's PostToolUse hook) touches the marker when
+        Claude reads outside text with a non-Keepfold tool. A marker newer than this server's
+        start and under 2 h old exposes like a Keepfold read."""
+        if self.current is not None and self.current.exposed:
+            return
+        try:
+            mtime = (self.vault.root / TAINT_MARKER).stat().st_mtime
+        except OSError:
+            return
+        # shortcut: one marker per vault, so a web read in any concurrent Claude Code chat
+        # exposes this server's session too (the safe direction); key it by chat if that bites.
+        t = datetime.fromtimestamp(mtime, UTC)
+        if t > self._taint_since and self._now() - t < session_model.IDLE_CLOSE:
+            self.expose(t)
+
+    def start(
+        self, mode: str = "learn", topic: str | None = None, model: str | None = None
+    ) -> session_model.Session:
+        """Open a session in `mode` (closing the current one first). `topic` and `model` are
+        what the caller says it is about and which model runs it."""
+        if mode not in MODES:
+            raise VaultError("invalid_argument", f"mode must be one of {', '.join(sorted(MODES))}.")
+        if self.current is not None:
+            self.close(summary="auto-closed: new session started")
+        self.served.clear()  # a new session is never a harvest in progress
+        now = self._now()
+        before, _ = planner.current_states(self.vault, local_day(now))
+        recent = self._exposed_at is not None and now - self._exposed_at < session_model.IDLE_CLOSE
+        self.current = session_model.Session(
+            id=f"s_{ULID.from_datetime(now)}",
+            mode=mode,
+            topic=topic,
+            model=model,
+            started=now,
+            last_activity=now,
+            before=before,
+            mark=self.vault.writes,
+            exposed=mode == "capture" or recent,
+        )
+        # an event so a sweep can find (and close and commit) a session that wrote no others;
+        # the pid lets a sweep close it as soon as this server process has gone; `client` (the
+        # MCP handshake's name, never tool input) names the AI app for the app's Tonight tab
+        self.log.append(
+            session=self.current.id,
+            kind="open",
+            source="tutor",
+            mode=mode,
+            fields={
+                "payload": {
+                    "pid": os.getpid(),
+                    **({"client": self.client[:100]} if self.client else {}),
+                }
+            },
+            now=now,
+        )
+        return self.current
+
+    def require(self, tool: str, label: str | None = None) -> session_model.Session | None:
+        """The open session for `tool`. With none (or after an idle close), a read gets None
+        and a write opens an ambient session; anything else is `no_session`. `label` names
+        the call in the refusal message."""
+        s = self.current
+        now = self._now()
+        if s is not None and now - s.last_activity > session_model.IDLE_CLOSE:
+            # it ended at its last activity (+1 s: the close sorts after its last event)
+            self.close(
+                summary="auto-closed after 2 h idle", ended=s.last_activity + timedelta(seconds=1)
+            )
+            s = None
+        self._check_taint()
+        if (
+            s is not None
+            and tool in session_model.WRITES
+            and session_model._closed_in(self.log.iter_events(session=s.id))
+        ):
+            # another process closed it (a sweep, `keepfold session close`); a write there
+            # would miss its commit and `keepfold undo`, so it goes to a fresh session
+            self._closed()
+            new = self.start(s.mode, s.topic, s.model)
+            new.exposed = new.exposed or s.exposed  # a reopen never launders exposure
+            s = new
+        if s is None:
+            if tool in session_model.READS:
+                return None
+            if tool in session_model.WRITES:
+                return self.start("ambient")
+            raise session_model._no_session()
+        idle = now - s.last_activity
+        if idle > session_model.RESUME_AFTER:
+            self.log.append(
+                session=s.id, kind="resume", source="tutor", mode=s.mode, fields={}, now=now
+            )
+        if tool not in session_model.ALLOWED[s.mode]:
+            raise VaultError(
+                "read_only_mode",
+                f"{label or 'keepfold_' + tool} is not available "
+                f"in {s.mode} mode; call keepfold_end first, then retry.",
+            )
+        s.last_activity = now
+        return s
+
+    def note(
+        self,
+        kind: str,
+        concept: str | None = None,
+        change: dict | None = None,
+        *,
+        log_kind: str | None = None,
+    ) -> str:
+        """Count a write; `change` is its record for the end card; `log_kind` is a logged
+        write's keepfold_log kind. Returns a soft hint the call that first pushes patches/adds
+        over budget appends to its `next`, else ""."""
+        s = self.current
+        if s is None:
+            raise session_model._no_session()
+        if kind not in (*session_model.COUNT_KINDS, "voided", "journal"):
+            raise ValueError(f"kind must be one of {session_model.COUNT_KINDS}")
+        if kind in session_model.COUNT_KINDS:
+            s.counts[kind] += 1
+        if kind == "logged" and log_kind in session_model.LEDGER_LOG_KINDS:
+            s.ledger += 1
+        if concept:
+            s.touched.add(concept)
+        if change:
+            change = {**change, **self.stamp}
+            s.changes.append(change)
+        if change or kind in ("patched", "added"):
+            self._persist(s, kind, concept, change)
+        c = s.counts
+        events = c["asked"] + c["graded"] + c["logged"]
+        crossed_ev = not s.over_events and events > session_model.EVENT_BUDGET
+        s.over_events = s.over_events or crossed_ev
+        writes = c["patched"] + c["added"]
+        crossed = not s.over_patches and writes > session_model.PATCH_BUDGET
+        s.over_patches = s.over_patches or crossed
+        wrap = "; consider wrapping up with keepfold_end."
+        return (f" This session has made {writes} changes{wrap}" if crossed else "") + (
+            f" This session has recorded {events} events{wrap}" if crossed_ev else ""
+        )
+
+    def _persist(
+        self, s: session_model.Session, kind: str, concept: str | None, change: dict | None
+    ) -> None:
+        """A `change` event so a sweep-close rebuilds the counts and Changed list (levels and
+        the planner ignore it). It must never fail the write it records. `exposed` is stamped
+        from the session, never from tool input."""
+        payload = {
+            "note": kind,
+            **({"concept": concept} if concept else {}),
+            **({"change": change} if change else {}),
+            **({"exposed": True} if s.exposed else {}),
+        }
+        try:
+            self.log.append(
+                session=s.id,
+                kind="change",
+                source="tutor",
+                mode=s.mode,
+                fields={"payload": payload},
+                now=self._now(),
+            )
+        except VaultError as e:
+            log.warning("change event not recorded: %s", e)
+
+    def close(self, summary: str = "", ended: datetime | None = None) -> dict:
+        """Close the current session (the end pipeline) and return its end card as a dict.
+        `ended`: when the session really ended (an idle close: its last activity)."""
+        s = self.current
+        if s is None:
+            raise session_model._no_session()
+        return ending._end(
+            self.vault,
+            self.log,
+            sid=s.id,
+            mode=s.mode,
+            started=s.started,
+            ended=ended or self._now(),
+            now=self._now(),
+            counts=s.counts,
+            touched=s.touched,
+            before=s.before,
+            summary=summary,
+            changes=s.changes,
+            mark=s.mark,
+            ledger=s.ledger,
+            on_closed=self._closed,
+        )
+
+    def _closed(self) -> None:
+        self.current = None
+        self.served.clear()
