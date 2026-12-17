@@ -425,6 +425,8 @@ def exact_here() -> bool:
 
 # ---- the store's hot tables ----------------------------------------------------------------------
 
+# no FTS5 secure-delete on `recent` (contentless_delete: a no-op before SQLite 3.55, an error
+# from it); `purge_gone` runs `optimize` instead
 HOT_TABLES = f"""
 CREATE TABLE hot(word TEXT PRIMARY KEY, gen INTEGER NOT NULL, n INTEGER NOT NULL,
   r BLOB NOT NULL, f BLOB NOT NULL, used INTEGER NOT NULL DEFAULT 0);
@@ -434,7 +436,6 @@ CREATE INDEX hot_chg_gen ON hot_chg(gen);
 CREATE VIRTUAL TABLE recent USING fts5(id UNINDEXED, kind UNINDEXED, title, aliases, headings,
   body, hnames, hbody, summary, content='', contentless_delete=1,
   tokenize="{index_cols.FTS_TOKENIZE}");
-INSERT INTO recent(recent, rank) VALUES('secure-delete', 1);
 """
 
 
