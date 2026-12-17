@@ -81,7 +81,8 @@ class Client:
             f"http://127.0.0.1:{self.app.port}{path}", data=data, headers=h, method=method
         )
         try:
-            with urllib.request.urlopen(req, timeout=30) as r:
+            # /api/status/report builds the doctor bundle (~7 s solo); loaded CI took >30 s
+            with urllib.request.urlopen(req, timeout=90) as r:
                 code, text = r.status, r.read()
         except urllib.error.HTTPError as e:
             code, text = e.code, e.read()
