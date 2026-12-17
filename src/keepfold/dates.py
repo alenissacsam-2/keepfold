@@ -603,7 +603,8 @@ _RULES = [(re.compile(p, re.IGNORECASE), f) for p, f in _RULES]
 # built on the first text that holds one of them. They come after every rule above, so a text
 # those rules read is read as before. The boundaries are `_B` and `_E` over these scripts' blocks
 # too. shortcut: a count is digits (native ones too), not a number word; a month name takes no
-# case suffix (Tamil "ஜனவரியில்", Bengali "জানুয়ারিতে" are not read); add them when asked.
+# case suffix (Tamil "ஜனவரியில்", Bengali "জানুয়ারিতে" are not read) and a month with no year or
+# day is not read, as "last year March" would take this year's: add both when asked.
 _PIN = _IN + r"\u0980-\u09ff\u0b80-\u0bff\u0c00-\u0c7f\u0600-\u06ff"
 _PB, _PE = rf"(?<![{_PIN}])", rf"(?![{_PIN}])"
 _PACK_SKIP = frozenset({"मे"})  # Marathi May; Hindi "में" is often typed this way: never a month
@@ -613,16 +614,6 @@ def _alt(words) -> str:
     """The words as one alternation, longest first, a space matching any run of spaces."""
     ordered = sorted(set(words), key=len, reverse=True)
     return "|".join(r"\s+".join(map(re.escape, w.split())) for w in ordered)
-
-
-def _pack_weekday(weekday: dict):
-    def f(m, t: date) -> tuple[date, date]:
-        if m[2]:  # "next Monday" names no past day (ValueError: the next rule is tried)
-            raise ValueError(m[0])
-        back = (t.weekday() - weekday[m[3].casefold()]) % 7 or 7 * bool(m[1])
-        return (t - back * _D,) * 2
-
-    return f
 
 
 def _needles(words) -> set[str]:
@@ -675,16 +666,16 @@ def _pack() -> tuple[re.Pattern, tuple]:
         for i, w in enumerate(ws)
         if w not in _PACK_SKIP
     }
-    if month:
+    if month:  # a year may take a case suffix (Telugu "2025లో"); a month with no year is not read
         names = _alt(month)
         add(
-            rf"{_PB}(\d{{1,2}})\s+({names})(?:\s+(\d{{4}}))?{_PE}",
+            rf"{_PB}(\d{{1,2}})\s+({names})(?:\s+(\d{{4}})(?!\d)|{_PE})",
             lambda m, t: (_day_of(m, month, t),) * 2,
             month,
         )
         add(
-            rf"{_PB}(?:(\d{{4}})\s+)?({names})(?:\s+(\d{{4}}))?{_PE}",
-            lambda m, t: _month(_MONTHS[month[m[2].casefold()]], m[1] or m[3], t),
+            rf"{_PB}(?:(\d{{4}})\s+({names}){_PE}|({names})\s+(\d{{4}})(?!\d))",
+            lambda m, t: _month(_MONTHS[month[(m[2] or m[3]).casefold()]], m[1] or m[4], t),
             month,
         )
     weekday = {
@@ -692,11 +683,10 @@ def _pack() -> tuple[re.Pattern, tuple]:
         for ws in langpack.per_pack("dates", "weekdays").values()
         for i, w in enumerate(ws)
     }
-    if weekday:  # as `_iweekday`: the most recent such day, a week back with a "last" before it
-        last, nxt = _alt(words("last")) or "(?!)", _alt(words("next")) or "(?!)"
+    if weekday and (last := words("last")):  # "last Friday", as English: a bare weekday is no date
         add(
-            rf"{_PB}(?:(?:({last})|({nxt}))\s+)?({_alt(weekday)}){_PE}",
-            _pack_weekday(weekday),
+            rf"{_PB}(?:{_alt(last)})\s+({_alt(weekday)}){_PE}",
+            lambda m, t: (t - ((t.weekday() - weekday[m[1].casefold()]) % 7 or 7) * _D,) * 2,
             weekday,
         )
     gate = re.compile(_alt(needles) or "(?!)", re.IGNORECASE)

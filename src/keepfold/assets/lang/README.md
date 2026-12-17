@@ -8,7 +8,7 @@ English, Hindi, Malayalam and Chinese keep their rules in code, and a pack never
 
 | Field | Read by |
 |---|---|
-| `dates` | `dates.when` (every key, with `weekdays` and `months`), `reldates` (`yesterday`, `tomorrow`, `day_before_yesterday`, `day_after_tomorrow`, `next`, `last`, `weekdays`) |
+| `dates` | `dates.when` (every key; `weekdays` only after a `last` word, `months` only with a year or a day count: a bare "Friday" or "March" is no date), `reldates` (`yesterday`, `tomorrow`, `day_before_yesterday`, `day_after_tomorrow`, `next`, `last`, `weekdays`) |
 | `stopwords`, `frames` | `semantic.query_words` (stopwords, and each frame as a word run cut out of a question), `cascade` (stopwords: a name pair or content word never holds one), `implicit` (stopwords and one-word frames: never a subject word) |
 | `negators` | `night.nli` (a line that holds one says no) |
 | `markers` | `nli_model.form_of` (the form of a text that holds one, as `bn-roman`, `mr-deva`, `ta-taml`; not a form of `GATE`, so the model arm skips it) |

@@ -64,7 +64,7 @@ TOPIC = {
         ("kyunke optics tutorial", ["optics", "tutorial"]),
     ),
     "mr": (
-        ("माझा भौतिकशास्त्र वही कुठे आहे", ["भौतिकशास्त्र", "वही"]),
+        ("माझे भौतिकशास्त्र वही कुठे आहेत", ["भौतिकशास्त्र", "वही"]),
         ("maza optics tutorial kuthe ahe", ["optics", "tutorial"]),
     ),
     "te": (
@@ -178,17 +178,30 @@ def test_reldates_reads_tomorrow_and_yesterday_of_the_turn(code, text):
 
 def test_a_weekday_and_a_month_name_come_from_the_pack():
     bn = langpack.load("bn")["dates"]
-    monday = bn["weekdays"][0]
-    last = langpack.load("bn")["dates"]["last"][0]
-    assert dates.when(monday, TODAY) == span(date(2026, 12, 14))
+    monday, january = bn["weekdays"][0], bn["months"][0]
+    last, nxt = bn["last"][0], bn["next"][0]
     assert dates.when(f"{last} {monday}", TODAY) == span(date(2026, 12, 14))
-    assert dates.when(f"{bn['months'][0]} 2026", TODAY) == (date(2026, 1, 1), date(2026, 1, 31))
-    assert dates.when(f"15 {bn['months'][0]} 2026", TODAY) == span(date(2026, 1, 15))
-    assert dates.when("15 " + bn["months"][0], TODAY) == span(date(2026, 1, 15))
+    assert dates.when(f"{january} 2026", TODAY) == (date(2026, 1, 1), date(2026, 1, 31))
+    assert dates.when(f"2026 {january}", TODAY) == (date(2026, 1, 1), date(2026, 1, 31))
+    assert dates.when(f"15 {january} 2026", TODAY) == span(date(2026, 1, 15))
+    assert dates.when(f"15 {january}", TODAY) == span(date(2026, 1, 15))
     # "next Monday" names no past day, and the turn's day plus a week is what reldates reads
-    nxt = bn["next"][0]
     assert dates.when(f"{nxt} {monday}", TODAY) is None
     assert [f.days for f in reldates.resolve(f"{nxt} {monday}.", TODAY)] == [(date(2026, 12, 21),)]
+
+
+def test_a_bare_weekday_or_month_is_no_date():
+    """ "What does the mess serve on Friday" asks about every Friday, and "last year March" is
+    not this year's March: only a weekday after "last" and a month with a year or a day count."""
+    bn = langpack.load("bn")["dates"]
+    assert dates.when(bn["weekdays"][4], TODAY) is None
+    assert dates.when(bn["months"][2], TODAY) is None
+    assert dates.when("پچھلے سال مارچ میں", TODAY) is None
+
+
+def test_a_year_may_take_a_case_suffix():
+    telugu = langpack.load("te")["dates"]["months"][9]
+    assert dates.when(f"{telugu} 2025లో", TODAY) == (date(2025, 10, 1), date(2025, 10, 31))
 
 
 def test_a_text_the_old_rules_read_is_read_as_before():
