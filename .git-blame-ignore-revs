@@ -385,3 +385,6 @@ e12bb8102b7aa0d69f9b57429bf5d283823b2006
 
 # tests: test_chat, test_browse, test_mcp_server and test_index_store split by feature: code moved, not changed
 f2e0ff7b0a79eaf4a6a5f80401d1f70664b4d7dc
+
+# tests: test_app, test_desktop and test_installer split by feature (pure moves, imports aside)
+10a9449264724a6bde7ee7a29f9d2aa6775c7d00

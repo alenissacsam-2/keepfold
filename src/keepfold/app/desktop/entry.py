@@ -38,7 +38,7 @@ __all__ = (
 APP_ID = "Keepfold.Learner"
 SIZE, MIN_SIZE = (1200, 800), (640, 480)
 # the ground behind a window until the page paints: the page ground, --color-kraft in theme.css
-# (light, and the dark box); tests/test_desktop.py keeps the two in step
+# (light, and the dark box); tests/test_desktop_login_notify.py keeps the two in step
 LIGHT_GROUND, DARK_GROUND = "#ddd6c9", "#1b1917"
 SMOKE_DEADLINE_S = 180  # a check stuck past this dumps every thread's stack and exits 1
 
