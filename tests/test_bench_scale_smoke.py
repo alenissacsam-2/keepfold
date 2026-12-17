@@ -112,17 +112,19 @@ def test_brain_on_an_existing_vault_prints_a_number(tmp_path):
     assert "using the existing vault" in r.stdout or "not available" in line
 
 
-def test_a_vault_under_the_real_keepfold_is_refused(tmp_path):
-    bench = _bench()
+def test_a_vault_under_the_real_keepfold_is_refused(tmp_path, monkeypatch):
+    _bench()  # puts scripts/ on sys.path
+    import bench_scale_modes as modes
+
     home = tmp_path / "fakehome"
     (home / ".keepfold" / "vault").mkdir(parents=True)
     other = tmp_path / "learner"
     other.mkdir()
     (home / ".keepfold" / "config.yaml").write_text(f"vault: {other.as_posix()}\n", "utf-8")
-    bench.REAL_HOME = home  # the script's own lookup of the real home
+    monkeypatch.setattr(modes, "REAL_HOME", home)  # the script's own lookup of the real home
     for bad in (home / ".keepfold" / "vault", home / ".keepfold", other, other / "x"):
         with pytest.raises(SystemExit):
-            bench._existing(bad)
+            modes._existing(bad)
     fine = tmp_path / "ok"
     fine.mkdir()
-    assert bench._existing(fine) == fine.resolve()
+    assert modes._existing(fine) == fine.resolve()
