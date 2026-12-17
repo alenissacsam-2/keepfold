@@ -55,8 +55,57 @@ def _tls(ca: str | None) -> ssl.SSLContext:
     return ctx
 
 
+def _going_up(m, seen: dict):
+    """The app's message as it goes to the server: `initialize` starts a new negotiation, and once
+    the server has named a protocol version, every later message carries it."""
+    from mcp.shared.message import ClientMessageMetadata, SessionMessage
+    from mcp.types import JSONRPCRequest
+
+    msg = m.message
+    if isinstance(msg, JSONRPCRequest) and msg.method == "initialize":
+        seen["init"], seen["version"] = msg.id, None
+    elif seen["version"]:
+        return SessionMessage(
+            msg, metadata=ClientMessageMetadata(headers={VERSION_HEADER: seen["version"]})
+        )
+    return m
+
+
+def _note_version(msg, seen: dict) -> None:
+    """Remember the protocol version in the server's answer to `initialize`."""
+    from mcp.types import JSONRPCResponse
+
+    if isinstance(msg, JSONRPCResponse) and msg.id == seen["init"] and isinstance(msg.result, dict):
+        seen["version"] = msg.result.get("protocolVersion")
+
+
+async def _pump_up(app_read, srv_write, seen: dict, end_session) -> None:
+    """App to server, until the app closes its side; then `end_session` ends the whole relay."""
+    async for m in app_read:
+        if isinstance(m, Exception):  # a line the app sent that is not JSON-RPC
+            print(
+                f"keepfold bridge: bad message from the app ({type(m).__name__})",
+                file=sys.stderr,
+            )
+            continue
+        await srv_write.send(_going_up(m, seen))
+    end_session()  # the app closed stdin: end the session (DELETE)
+
+
+async def _pump_down(srv_read, app_write, seen: dict) -> None:
+    """Server to app, until the server's side ends."""
+    from mcp.shared.message import SessionMessage
+
+    async for m in srv_read:
+        if isinstance(m, Exception):
+            print(f"keepfold bridge: {type(m).__name__}: {m}", file=sys.stderr)
+            continue
+        _note_version(m.message, seen)
+        await app_write.send(SessionMessage(m.message))
+
+
 async def relay(
-    url: str, token: str, ca: str | None, app_read, app_write, instance: str | None = None
+    url: str, token: str, ca: str | None, app_read, app_write, *, instance: str | None = None
 ) -> None:
     """Pump messages between the app's streams (`app_read` yields SessionMessage or Exception,
     `app_write` takes SessionMessage) and the server, until the app's side ends."""
@@ -64,8 +113,6 @@ async def relay(
     # team server the member joined (pinned CA, TLS 1.3); docs/NETWORK.md names this exception
     import httpx2
     from mcp.client.streamable_http import streamable_http_client
-    from mcp.shared.message import ClientMessageMetadata, SessionMessage
-    from mcp.types import JSONRPCRequest, JSONRPCResponse
 
     headers = {
         "Authorization": f"Bearer {token}",
@@ -77,44 +124,10 @@ async def relay(
             headers=headers, verify=_tls(ca), timeout=httpx2.Timeout(30.0, read=300.0)
         ) as http,
         streamable_http_client(url, http_client=http) as (srv_read, srv_write),
+        anyio.create_task_group() as tg,
     ):
-
-        async def up() -> None:
-            async for m in app_read:
-                if isinstance(m, Exception):  # a line the app sent that is not JSON-RPC
-                    print(
-                        f"keepfold bridge: bad message from the app ({type(m).__name__})",
-                        file=sys.stderr,
-                    )
-                    continue
-                msg = m.message
-                if isinstance(msg, JSONRPCRequest) and msg.method == "initialize":
-                    seen["init"], seen["version"] = msg.id, None
-                elif seen["version"]:
-                    m = SessionMessage(
-                        msg,
-                        metadata=ClientMessageMetadata(headers={VERSION_HEADER: seen["version"]}),
-                    )
-                await srv_write.send(m)
-            tg.cancel_scope.cancel()  # the app closed stdin: end the session (DELETE)
-
-        async def down() -> None:
-            async for m in srv_read:
-                if isinstance(m, Exception):
-                    print(f"keepfold bridge: {type(m).__name__}: {m}", file=sys.stderr)
-                    continue
-                msg = m.message
-                if (
-                    isinstance(msg, JSONRPCResponse)
-                    and msg.id == seen["init"]
-                    and isinstance(msg.result, dict)
-                ):
-                    seen["version"] = msg.result.get("protocolVersion")
-                await app_write.send(SessionMessage(msg))
-
-        async with anyio.create_task_group() as tg:
-            tg.start_soon(up)
-            tg.start_soon(down)
+        tg.start_soon(_pump_up, app_read, srv_write, seen, tg.cancel_scope.cancel)
+        tg.start_soon(_pump_down, srv_read, app_write, seen)
 
 
 def run(url: str | None = None) -> int:
