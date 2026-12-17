@@ -300,3 +300,9 @@ ee57639c61ef8f8788ab2d6b67913f36ad0fe733
 6f1de9a5bb0a9b2e5502bfb951886c9600619bf8
 # refactor: browse privacy filter function splits
 beaddcd831ce2dd18dfce68968eb44f455c1b735
+# refactor: batch 2l, update, sources, chats, mcp_proxy and the setup route split into one-job helpers (no behaviour change)
+a8b34f5900640c82ef64ba4fae129baaf8e1d5e2
+02316b3e0be989489c0790208844ed20f796d678
+1c1e87f6d017425c056d4cdb093d35ccd831229a
+cde205f3c82dbd11c2902165d14ffa72e8b12e3a
+d072482835e4ed08786460557eb1d8fdb10f51a0

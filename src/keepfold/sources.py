@@ -1,4 +1,4 @@
-"""The one shape every `keepfold import` source plugs into (v9 item 13).
+"""The one shape every `keepfold import` source plugs into.
 
 A `Source` says what it is (id, label, what it reads, its default tier) and yields `Item`s, or a
 reason string for each entry it skips. `run` does the rest, the same for every source: the
@@ -49,6 +49,7 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
+from typing import NamedTuple
 
 from ruamel.yaml.comments import CommentedMap
 
@@ -63,7 +64,7 @@ CODE_LEFT_OUT = "[code left out]"
 
 _HASH = re.compile(r"· sha: ([0-9a-f]{16})$", re.MULTILINE)
 _DAY_LINE = re.compile(r"- (\d{4}-\d\d-\d\d): ")  # a month page's per-day summary line
-# an item page's header line: label, date, origin, and (RR-18, by_origin sources) a body sha
+# an item page's header line: label, date, origin, and (by_origin sources) a body sha
 HEADER = re.compile(
     r"^Source: (.+?) · Date: (\S+)(?: · From: (.*?))?"
     r"(?: · body: ([0-9a-f]{16}))? · sha: [0-9a-f]{16}$",
@@ -71,7 +72,8 @@ HEADER = re.compile(
 )
 SHOWN_EDITED = 5  # Review cards of hand-edited imported pages shown at a time
 EDITED = "you edited the page; it was left as it is"  # a `keeps_edits` source's skip reason
-FORGOTTEN = "you forgot it (tombstone)"  # R17: any source's skip reason for a forgotten item
+_LESS = "less than the page already has"  # an `updates` source's skip reason (`size`)
+FORGOTTEN = "you forgot it (tombstone)"  # any source's skip reason for a forgotten item
 _WIKI = re.compile(r"(!?)\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]")
 _FENCE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})")
 # "On Tue, 3 Nov 2026 at 09:30, Asha <her address> wrote:", which mail clients may wrap once
@@ -82,7 +84,7 @@ _FORWARDED = re.compile(
     re.MULTILINE | re.IGNORECASE,
 )
 # shortcut: only "lat, lon" pairs with 4+ decimals (about 10 m); a source that reads a location
-# history (item 14) reduces its own places to a city per day
+# history reduces its own places to a city per day
 _COORDS = re.compile(r"(?<![\d.])(-?\d{1,2}\.\d{4,})(\s*,\s*)(-?\d{1,3}\.\d{4,})(?![\d.])")
 # the quality gate (`unreadable`): an item under GATE_MIN characters is never judged
 GATE_MIN = 200
@@ -99,9 +101,9 @@ class Item:
     tags: list[str] = field(default_factory=list)
     private: bool = False  # the item itself asks to be private (a note's frontmatter)
     key: str = ""  # what dedupe hashes when it is not `text` (a note: with its frontmatter)
-    who: str = ""  # R3-6: the person the item is by or with, when the source knows (an author)
-    summary: str = ""  # R3-6: the item's own summary, when it has one (a note's frontmatter)
-    aliases: list[str] = field(default_factory=list)  # R13d-2: a note's checked `aliases:`
+    who: str = ""  # the person the item is by or with, when the source knows (an author)
+    summary: str = ""  # the item's own summary, when it has one (a note's frontmatter)
+    aliases: list[str] = field(default_factory=list)  # a note's checked `aliases:`
 
 
 @dataclass
@@ -123,17 +125,17 @@ class Source:
     # `updates`: a page's figure (Spotify hours, mail messages); a re-import with a smaller one
     # (a partial export) leaves the page as it is
     size: Callable[[str], float] | None = None
-    # R17 (docs) `updates`: a page is rewritten only while its body is as the import wrote it
-    # (`_edited`); an owner-edited page stays as it is, counted under EDITED. A page another
-    # source wrote, or whose body is the same, is a duplicate
+    # `updates` with `keeps_edits` (docs): a page is rewritten only while its body is as the
+    # import wrote it (`_edited`); an owner-edited page stays as it is, counted under EDITED.
+    # A page another source wrote, or whose body is the same, is a duplicate
     keeps_edits: bool = False
     not_summary: re.Pattern | None = None  # lines never taken as a page's summary (docs' headings)
-    # RR-18 (notes): a changed file at a known `From:` origin rewrites that page when its body
+    # `by_origin` (notes): a changed file at a known `From:` origin rewrites that page when its body
     # is as the import wrote it (the header's `body:` sha); `walk_errors` (folders the walk
     # could not read) keeps the report from counting pages as gone from the folder
     by_origin: bool = False
     walk_errors: list = field(default_factory=list)
-    # G5b-10 (notes: loops.from_notes): called (vault, item, page id, private, report) for each
+    # (notes: loops.from_notes): called (vault, item, page id, private, report) for each
     # item page written or rewritten, never in a dry run
     made: Callable[[Vault, Item, str, bool, dict], None] | None = None
     vault: Vault | None = None  # set by `run`, for items that need it (voice memos' prompt)
@@ -148,10 +150,12 @@ def tier(value: str | Audience) -> Audience:
 
 
 def word(t: Audience) -> str:
+    """The CLI's word (`private`, `normal`, `skip`) for an Audience."""
     return next(w for w, a in WORDS.items() if a is t)
 
 
 def remembered(vault: Vault) -> dict[str, Audience]:
+    """The last tier chosen per source id (empty when none was saved or the file is unreadable)."""
     try:
         d = json.loads((vault.root / TIERS_FILE).read_text("utf-8"))
     except OSError, ValueError:
@@ -166,6 +170,7 @@ def pick_tier(
     src: Source,
     given: str | None = None,
     ask: Callable[[Source], str] | None = None,
+    *,
     save: bool = True,
     said: Callable[[str], object] | None = None,
 ) -> tuple[Audience, str]:
@@ -225,7 +230,7 @@ def source_pages(vault: Vault, src: Source) -> list[Path]:
 
 
 def tighten(vault: Vault, src: Source, old: Audience, new: Audience) -> str | None:
-    """RR-29: a stricter tier reaches the pages already imported. To private: each of
+    """A stricter tier reaches the pages already imported. To private: each of
     `source_pages` not private yet gets `private: true` (through the vault). To skip: nothing
     is deleted; the line says how many pages are still there and how to forget them. A looser
     or the same tier changes nothing (never un-privates). The line to show, or None."""
@@ -269,12 +274,22 @@ def scrub(text: str, src: Source | None = None) -> str:
     Per `src`: `drops_code` turns fenced code blocks into CODE_LEFT_OUT, `strips_quotes` drops
     quoted mail (the `>` lines after an "On … wrote:" line, and everything from an "Original
     Message" or "Forwarded message" line on), `coarse_place` rounds coordinates to 0.1 degree."""
-    drops_code = bool(src and src.drops_code)
+    if src and src.drops_code:
+        text = _drop_code(text)
+    if src and src.strips_quotes:
+        text = _drop_quoted_mail(text)
+    if src and src.coarse_place:
+        text = _COORDS.sub(_coarse, text)
+    return chats.redact(text)
+
+
+def _drop_code(text: str) -> str:
+    """`text` with each fenced code block replaced by one CODE_LEFT_OUT line."""
     out, fence = [], ""
-    for line in text.splitlines(keepends=True) if drops_code else ():
+    for line in text.splitlines(keepends=True):
         if fence:
-            s = line.strip()
-            if s.startswith(fence) and not s.strip(fence[0]):
+            closing = line.strip()
+            if closing.startswith(fence) and not closing.strip(fence[0]):
                 fence = ""
             continue
         if m := _FENCE.match(line):
@@ -282,15 +297,17 @@ def scrub(text: str, src: Source | None = None) -> str:
             out.append(CODE_LEFT_OUT + ("\n" if line.endswith("\n") else ""))
             continue
         out.append(line)
-    text = "".join(out) if drops_code else text
-    if src and src.strips_quotes:
-        if m := _ATTRIBUTION.search(text):
-            text = text[: m.start()] + _QUOTED.sub("", text[m.end() :])
-        if m := _FORWARDED.search(text):
-            text = text[: m.start()]
-    if src and src.coarse_place:
-        text = _COORDS.sub(_coarse, text)
-    return chats.redact(text)
+    return "".join(out)
+
+
+def _drop_quoted_mail(text: str) -> str:
+    """`text` without the lines quoted after an "On … wrote:" line, and without everything from
+    a forwarded-message line on."""
+    if m := _ATTRIBUTION.search(text):
+        text = text[: m.start()] + _QUOTED.sub("", text[m.end() :])
+    if m := _FORWARDED.search(text):
+        text = text[: m.start()]
+    return text
 
 
 def link_lines(lines: list[str]) -> int:
@@ -374,7 +391,7 @@ def run(vault: Vault, src: Source, tier: Audience = Audience.CLOUD, dry_run: boo
 
 
 def _forgotten(it: Item, src: Source, tomb: tombstone.Tombstone) -> bool:
-    """R17: is this item one a forget took out (the tombstone: its sha, its file, its month line,
+    """Is this item one a forget took out (the tombstone: its sha, its file, its month line,
     a title that is wholly forgotten)? Else its text and names lose each forgotten phrase, the
     dedupe key staying the text as it was (a page left as the owner wrote it still matches)."""
     if (
@@ -412,7 +429,48 @@ def _read(src: Source, r: dict, walked: set[str] | None = None):
             yield it
 
 
+def _resource_fields(title: str, date: str, summary: str) -> dict:
+    """The frontmatter every imported page starts from."""
+    return {
+        "title": title,
+        "kind": "resource",
+        "resource_type": "other",
+        "status": "reference",
+        "covers": [],
+        "related": [],
+        "date": date,
+        "summary": summary,
+    }
+
+
+class _Todo(NamedTuple):
+    """One item page to write: its id, the item, its dedupe sha, whether it is private, and the
+    existing page it rewrites (None for a new page)."""
+
+    nid: str
+    item: Item
+    sha: str
+    hidden: bool
+    old: Path | None
+
+
 def _items(vault: Vault, src: Source, private: bool, dry_run: bool, r: dict) -> None:
+    todo = _plan_items(vault, src, private, r)
+    new = [t for t in todo if t.old is None]
+    r["imported"], r["pages"] = len(new), len(todo)
+    r["private"] = sum(t.hidden for t in new)
+    if dry_run and len(new) == len(todo):
+        return
+    # [[Title]] links between this import's public pages keep working; others become plain text
+    ids = {slugify(t.item.title): t.nid for t in todo if not t.hidden}
+    writer = _ItemWriter(vault, src, ids, dry_run, r)
+    for t in todo:
+        writer.write(t)
+
+
+def _plan_items(vault: Vault, src: Source, private: bool, r: dict) -> list[_Todo]:
+    """Read the source and decide each item's page: new, a rewrite of a known page, or nothing
+    (a duplicate, counted in `r`). A `by_origin` source also counts earlier pages `gone`."""
     known, seen, taken, todo = _known_hashes(vault), set(), set(), []
     origins, walked = (_by_origin(vault, src), set()) if src.by_origin else ({}, None)
     for it in _read(src, r, walked):
@@ -422,41 +480,71 @@ def _items(vault: Vault, src: Source, private: bool, dry_run: bool, r: dict) -> 
             r["duplicate"] += 1
             continue
         seen.add(h)
-        if old:  # `updates`: compared with its page below; a private page stays private
-            todo.append((old.stem, it, h, private or it.private or _was_private(vault, old), old))
-            continue
-        at = origins.get(scrub(it.origin, src)) if it.origin else None
-        if at and untouched(at[1]):  # RR-18: a hand-edited page keeps its text: a new page
-            todo.append(
-                (at[0].stem, it, h, private or it.private or _was_private(vault, at[0]), at[0])
-            )
-            continue
-        # the id comes from the filtered title, so a key in a title never reaches a file name
-        slug = slugify(scrub(it.title, src)) or "untitled"
-        nid = _free_id(vault, f"{src.prefix or src.id}-{slug}"[:81].rstrip("-."), taken)
-        todo.append((nid, it, h, private or it.private, None))
+        todo.append(
+            _plan_one(vault, src, it, sha=h, old=old, private=private, ids=(origins, taken))
+        )
     if walked is not None and not src.walk_errors:
         r["gone"] = sum(o not in walked for o in origins)
-    new = [t for t in todo if t[4] is None]
-    r["imported"], r["pages"] = len(new), len(todo)
-    r["private"] = sum(t[3] for t in new)
-    if dry_run and len(new) == len(todo):
-        return
-    # [[Title]] links between this import's public pages keep working; others become plain text
-    ids = {slugify(it.title): nid for nid, it, _, hidden, _ in todo if not hidden}
+    return todo
 
-    def link(m):
-        if m.group(1):  # an embedded image or file
-            return ""
-        to = ids.get(slugify(PurePosixPath(m.group(2)).stem))
-        text = m.group(3) or m.group(2)
-        return f"[[{to}|{text}]]" if to else text
 
-    def made(it, text):  # the body text (no facts) the import writes for `it` holding `text`
-        return scrub(_WIKI.sub(link, text), src).strip().removeprefix(f"# {it.title}\n")
+def _plan_one(vault, src: Source, it: Item, *, sha: str, old: Path | None, private: bool, ids):
+    """The page for one new item. `old` is the page that already carries its `sha`, if any;
+    `ids` is (earlier pages by origin, ids this import already took)."""
+    origins, taken = ids
+    if old:  # `updates`: compared with its page when written; a private page stays private
+        return _Todo(old.stem, it, sha, private or it.private or _was_private(vault, old), old)
+    at = origins.get(scrub(it.origin, src)) if it.origin else None
+    if at and untouched(at[1]):  # a hand-edited page keeps its text: a new page
+        hidden = private or it.private or _was_private(vault, at[0])
+        return _Todo(at[0].stem, it, sha, hidden, at[0])
+    # the id comes from the filtered title, so a key in a title never reaches a file name
+    slug = slugify(scrub(it.title, src)) or "untitled"
+    nid = _free_id(vault, f"{src.prefix or src.id}-{slug}"[:81].rstrip("-."), taken)
+    return _Todo(nid, it, sha, private or it.private, None)
 
-    for nid, it, h, hidden, old in todo:
-        body = made(it, it.text)
+
+class _ItemWriter:
+    """Writes or rewrites the pages of one item-source import (`_items`)."""
+
+    def __init__(self, vault: Vault, src: Source, ids: dict, dry_run: bool, report: dict):
+        self.vault, self.src, self.ids = vault, src, ids
+        self.dry_run, self.report = dry_run, report
+
+    def write(self, t: _Todo) -> None:
+        """Create the page, or rewrite the old one unless it must stay as it is."""
+        src, it = self.src, t.item
+        body = self._body(it, it.text)
+        fields = self._fields(it, body, t.hidden)
+        body = f"{facts(it, src)}\n\n{body}".strip()  # the facts are body too
+        origin = f" · From: {scrub(it.origin, src)}" if it.origin else ""
+        mark = f" · body: {_sha(body)}" if src.by_origin or src.updates else ""
+        page = (
+            f"# {fields['title']}\n\nSource: {src.label} · Date: {it.date}{origin}{mark}"
+            f" · sha: {t.sha}\n\n{body}\n"
+        )
+        if t.old is None:
+            if not self.dry_run:
+                self.vault.create_note("resource", t.nid, fields, page, cap=False)
+                self._made(t)
+            return
+        self._rewrite(t, fields, page, body)
+
+    def _body(self, it: Item, text: str) -> str:
+        """The body text (no facts) the import writes for `it` holding `text`."""
+
+        def link(m):
+            if m.group(1):  # an embedded image or file
+                return ""
+            to = self.ids.get(slugify(PurePosixPath(m.group(2)).stem))
+            shown = m.group(3) or m.group(2)
+            return f"[[{to}|{shown}]]" if to else shown
+
+        return scrub(_WIKI.sub(link, text), self.src).strip().removeprefix(f"# {it.title}\n")
+
+    def _fields(self, it: Item, body: str, hidden: bool) -> dict:
+        """The frontmatter of the item's page."""
+        src = self.src
         first = next(
             (
                 s.strip("# ").strip()
@@ -466,94 +554,92 @@ def _items(vault: Vault, src: Source, private: bool, dry_run: bool, r: dict) -> 
             ),
             it.title,
         )
-        fields = {
-            "title": scrub(it.title, src),
-            "kind": "resource",
-            "resource_type": "other",
-            "status": "reference",
-            "covers": [],
-            "related": [],
-            "date": it.date,
-            "summary": first[:160],
-        }
+        fields = _resource_fields(scrub(it.title, src), it.date, first[:160])
         if it.tags:
             fields["tags"] = list(it.tags)
         if it.aliases:
             fields["aliases"] = [scrub(a, src) for a in it.aliases]
         if hidden:
             fields["private"] = True
-        origin = f" · From: {scrub(it.origin, src)}" if it.origin else ""
-        body = f"{facts(it, src)}\n\n{body}".strip()
-        # the facts are body too
-        mark = f" · body: {_sha(body)}" if src.by_origin or src.updates else ""
-        page = (
-            f"# {fields['title']}\n\nSource: {src.label} · Date: {it.date}{origin}{mark}"
-            f" · sha: {h}\n\n{body}\n"
-        )
-        if old is None:
-            if not dry_run:
-                vault.create_note("resource", nid, fields, page, cap=False)
-                if src.made:
-                    src.made(vault, it, nid, hidden, r)
-            continue
-        cur = old.read_text("utf-8", errors="replace")
+        return fields
+
+    def _made(self, t: _Todo) -> None:
+        if self.src.made:
+            self.src.made(self.vault, t.item, t.nid, t.hidden, self.report)
+
+    def _rewrite(self, t: _Todo, fields: dict, page: str, body: str) -> None:
+        """Rewrite the page an `updates` or `by_origin` import already wrote, unless it is the
+        same, the owner edited it, or the new text holds less."""
+        r, it = self.report, t.item
+        cur = t.old.read_text("utf-8", errors="replace")
+        reason, was = self._skip_reason(it, cur, body)
+        if reason == "duplicate":
+            r["duplicate"] += 1
+            return
+        if reason:
+            r["reasons"][reason] = r["reasons"].get(reason, 0) + 1
+            return
+        # the owner's tags, links and status stay; the import's own keys move
+        fields = {
+            **(_fields(self.vault, t.old) or fields),
+            **{k: fields[k] for k in ("title", "date", "summary", "aliases") if k in fields},
+            **({"private": True} if t.hidden else {}),
+        }
+        text = _note_text(t.nid, fields, page)
+        if cur == text:
+            r["duplicate"] += 1
+            return
+        r["updated"] += 1
+        r["private"] += t.hidden
+        if not self.dry_run:
+            self.vault.update_text(t.old, self._keep_edit(text, was), cap=False)
+            self._made(t)
+
+    def _skip_reason(self, it: Item, cur: str, body: str) -> tuple[str | None, str]:
+        """(why the old page `cur` is left alone, the text its key's page holds): "duplicate", a
+        reason counted under `reasons`, or None to rewrite it."""
+        src = self.src
         if not src.by_origin and (m := HEADER.search(cur)) and m.group(4) == _sha(body):
-            r["duplicate"] += 1  # `updates`: the same text as last time; the owner's edits stay
-            continue
-        was = made(it, it.key or it.text) if src.keeps_edits else ""  # as its key's page holds
-        if (
-            src.keeps_edits
-            and (m := HEADER.search(cur))
-            and (
-                m.group(1) not in _labels(src)
-                or _rest(cur, m) == body
-                or (it.origin and m.group(3) and m.group(3) != scrub(it.origin, src))
-            )
+            return "duplicate", ""  # `updates`: the same text as last time; the owner's edits stay
+        was = self._body(it, it.key or it.text) if src.keeps_edits else ""  # as its key's page
+        if src.keeps_edits and (reason := self._edit_reason(it, cur, body, was)):
+            return reason, was
+        if src.size and src.size(body) < src.size(cur):
+            return _LESS, was
+        return None, was
+
+    def _edit_reason(self, it: Item, cur: str, body: str, was: str) -> str | None:
+        """For a `keeps_edits` source: "duplicate" when the page is another file's or source's,
+        EDITED when the owner changed it, else None."""
+        if (m := HEADER.search(cur)) and (
+            m.group(1) not in _labels(self.src)
+            or _rest(cur, m) == body
+            or (it.origin and m.group(3) and m.group(3) != scrub(it.origin, self.src))
         ):
             # another source's page, the same body (no mark yet), or another file that opens
             # with the same text (the key): never rewrite a page another file made
-            r["duplicate"] += 1
-            continue
-        if src.keeps_edits and _edited(cur, was):
-            r["reasons"][EDITED] = r["reasons"].get(EDITED, 0) + 1
-            continue
-        if src.size and src.size(body) < src.size(cur):
-            r["reasons"]["less than the page already has"] = (
-                r["reasons"].get("less than the page already has", 0) + 1
-            )
-            continue
-        # the owner's tags, links and status stay; the import's own keys move
-        fields = {
-            **(_fields(vault, old) or fields),
-            **{k: fields[k] for k in ("title", "date", "summary", "aliases") if k in fields},
-            **({"private": True} if hidden else {}),
-        }
-        text = _note_text(nid, fields, page)
-        if cur == text:
-            r["duplicate"] += 1
-            continue
-        r["updated"] += 1
-        r["private"] += hidden
-        if not dry_run:  # by_origin, keeps_edits: a page edited since the check keeps its edit
-            vault.update_text(
-                old,
-                lambda cur, t=text, was=was: (
-                    cur
-                    if (src.by_origin and untouched(cur) is False)
-                    or (src.keeps_edits and _edited(cur, was))
-                    else t
-                ),
-                cap=False,
-            )
-            if src.made:
-                src.made(vault, it, nid, hidden, r)
+            return "duplicate"
+        return EDITED if _edited(cur, was) else None
+
+    def _keep_edit(self, text: str, was: str):
+        """The update function: `text`, unless the page was edited since the check above."""
+        src = self.src
+
+        def apply(cur: str) -> str:
+            if (src.by_origin and untouched(cur) is False) or (
+                src.keeps_edits and _edited(cur, was)
+            ):
+                return cur
+            return text
+
+        return apply
 
 
 SUMMARY_CHARS = 200
 
 
 def facts(it: Item, src: Source) -> str:
-    """R3-6: the fact header an item page's body starts with, so the page's first passage
+    """The fact header an item page's body starts with, so the page's first passage
     answers alone: `When:` (the item's date), then `Who:` and `Summary:` only when the source
     knows them (a book's author; a note's own `summary:` or `description:`), cut at a word.
     Nothing is inferred. The `Source:` header line above it is unchanged."""
@@ -567,8 +653,9 @@ def facts(it: Item, src: Source) -> str:
 
 
 def untouched(text: str) -> bool | None:
-    """RR-18: whether an imported page's body is as its import wrote it (the header's `body:`
-    sha); None for a page with no body sha (imported before RR-18, or by another source)."""
+    """Whether an imported page's body is as its import wrote it (the header's `body:`
+    sha); None for a page with no body sha (imported before the sha was written, or by another
+    source)."""
     m = HEADER.search(text)
     if not m or not m.group(4):
         return None
@@ -581,8 +668,8 @@ def _rest(text: str, m: re.Match) -> str:
 
 
 def _edited(cur: str, was: str) -> bool:
-    """R17: whether the owner edited an imported page: its body no longer matches its `body:`
-    sha, or (a page written with no sha: the docs import before R17) its text under the fact
+    """Whether the owner edited an imported page: its body no longer matches its `body:`
+    sha, or (a page written with no sha: the docs import before it kept one) its text under the fact
     lines is no longer `was`, the text the import wrote; a page whose header is gone too."""
     m = HEADER.search(cur)
     if not m:
@@ -591,7 +678,7 @@ def _edited(cur: str, was: str) -> bool:
 
 
 def _by_origin(vault: Vault, src: Source) -> dict[str, tuple[Path, str]]:
-    """RR-18: origin -> (the newest page an earlier import of `src`'s labels wrote for it, its
+    """Origin -> (the newest page an earlier import of `src`'s labels wrote for it, its
     text); newest by header Date, then id length and id (`x-2` is newer than `x`)."""
     labels, best = _labels(src), {}
     for p in source_pages(vault, src):
@@ -612,7 +699,7 @@ def _fields(vault: Vault, page: Path) -> dict:
 
 
 def edited_pages(vault: Vault, events) -> list[dict]:
-    """RR-18's Review cards: an imported page edited by hand (its body no longer matches its
+    """The Review cards for an imported page edited by hand (its body no longer matches its
     `body:` sha) that a later import of the same file left alone, writing a newer page
     instead. {key, page, new, title, private}, at most SHOWN_EDITED; Dismiss (a `dismiss`
     change on id `imports` holding the key) closes one. Nothing is stored: a fold over the
@@ -662,71 +749,96 @@ def _note_text(nid: str, fields: dict, body: str) -> str:
     return "---\n" + _dump_fm(data, "\n") + "---\n" + body
 
 
+class _MonthPlan(NamedTuple):
+    """What one month page of one tier still needs: lines to add and per-day lines to swap."""
+
+    nid: str
+    page: Path
+    twin: Path  # the same month's page of the other tier
+    mine: set[str]  # lines already on `page`
+    theirs: set[str]  # lines on `twin` (emptied when a private import must not touch it)
+    add: list[str]
+    swap: dict[str, str]  # an old per-day line -> its replacement
+
+
 def _months(vault: Vault, src: Source, private: bool, dry_run: bool, r: dict) -> None:
     months = defaultdict(set)
     for it in _read(src, r):
         months[it.date[:7], private or it.private].add(f"- {scrub(it.text, src)}")
     r["pages"] = len(months)
     for (month, hidden), lines in sorted(months.items()):
-        prefix = src.prefix or src.id
-        nid = f"{prefix}-private-{month}" if hidden else f"{prefix}-{month}"
-        p = vault.path_for("resource", nid)
-        # the other tier's page of the month too: a tier made stricter (or looser) since then
-        # never writes the same line twice
-        twin = vault.path_for(
-            "resource", f"{prefix}-{month}" if hidden else f"{prefix}-private-{month}"
-        )
-        mine = set(p.read_text("utf-8").splitlines()) if p.is_file() else set()
-        theirs = set(twin.read_text("utf-8").splitlines()) if twin.is_file() else set()
-        add = sorted(lines - mine - theirs)
-        # a per-day summary line ("- YYYY-MM-DD: …", photos and location) replaces that day's,
-        # never in a public page from a private import
-        if hidden and theirs and not _was_private(vault, twin):
-            theirs = set()
-        old = {m.group(1): ln for ln in mine | theirs if (m := _DAY_LINE.match(ln))}
-        swap = {
-            old[m.group(1)]: ln for ln in add if (m := _DAY_LINE.match(ln)) and m.group(1) in old
-        }
-        add = [ln for ln in add if ln not in swap.values()]
-        r["imported"] += len(add)
-        r["updated"] += len(swap)
-        r["private"] += len(add) if hidden else 0
-        if dry_run or not (add or swap):
+        plan = _plan_month(vault, src, month, hidden, lines)
+        r["imported"] += len(plan.add)
+        r["updated"] += len(plan.swap)
+        r["private"] += len(plan.add) if hidden else 0
+        if dry_run or not (plan.add or plan.swap):
             continue
-        heading = src.noun.capitalize()
-        for q in (p, twin) if swap else ():  # in whichever page holds the day's line
-            if q.is_file() and (q == p or theirs):
-                vault.update_text(
-                    q,
-                    lambda t, s=swap: "".join(
-                        s.get(x.rstrip("\r\n"), x.rstrip("\r\n")) + x[len(x.rstrip("\r\n")) :]
-                        for x in t.splitlines(keepends=True)
-                    ),
-                    cap=False,
-                )
-        if mine or not add:
+        _swap_day_lines(vault, plan)
+        if plan.mine or not plan.add:
             # shortcut: later imports append, so a month is sorted within each import only
-            if add:
-                vault.append_to_section("resource", nid, heading, "\n".join(add), cap=False)
+            if plan.add:
+                heading = src.noun.capitalize()
+                vault.append_to_section(
+                    "resource", plan.nid, heading, "\n".join(plan.add), cap=False
+                )
             continue
-        fields = {
-            "title": f"{src.label} {month}",
-            "kind": "resource",
-            "resource_type": "other",
-            "status": "reference",
-            "covers": [],
-            "related": [],
-            "date": f"{month}-01",
-            "summary": f"{src.label} {src.noun} in {month}",
-        }
-        if hidden:
-            fields["private"] = True
-        vault.create_note(
-            "resource",
-            nid,
-            fields,
-            f"# {src.label} {month}\n\nSource: "
-            f"{src.label} · Date: {month}-01\n\n## {heading}\n" + "\n".join(add) + "\n",
-            cap=False,
-        )
+        _create_month_page(vault, src, month, hidden, plan)
     r["duplicate"] = r["items"] - r["imported"] - r["updated"]
+
+
+def _plan_month(vault: Vault, src: Source, month: str, hidden: bool, lines: set[str]):
+    """The lines a month page of this tier must gain and the per-day lines it must replace."""
+    prefix = src.prefix or src.id
+    nid = f"{prefix}-private-{month}" if hidden else f"{prefix}-{month}"
+    page = vault.path_for("resource", nid)
+    # the other tier's page of the month too: a tier made stricter (or looser) since then
+    # never writes the same line twice
+    twin = vault.path_for(
+        "resource", f"{prefix}-{month}" if hidden else f"{prefix}-private-{month}"
+    )
+    mine = set(page.read_text("utf-8").splitlines()) if page.is_file() else set()
+    theirs = set(twin.read_text("utf-8").splitlines()) if twin.is_file() else set()
+    add = sorted(lines - mine - theirs)
+    # a per-day summary line ("- YYYY-MM-DD: …", photos and location) replaces that day's,
+    # never in a public page from a private import
+    if hidden and theirs and not _was_private(vault, twin):
+        theirs = set()
+    old = {m.group(1): ln for ln in mine | theirs if (m := _DAY_LINE.match(ln))}
+    swap = {old[m.group(1)]: ln for ln in add if (m := _DAY_LINE.match(ln)) and m.group(1) in old}
+    add = [ln for ln in add if ln not in swap.values()]
+    return _MonthPlan(nid, page, twin, mine, theirs, add, swap)
+
+
+def _swap_day_lines(vault: Vault, plan: _MonthPlan) -> None:
+    """Replace the old per-day lines in whichever page holds them."""
+    if not plan.swap:
+        return
+    swap = plan.swap
+    for q in (plan.page, plan.twin):
+        if q.is_file() and (q == plan.page or plan.theirs):
+            vault.update_text(
+                q,
+                lambda t, s=swap: "".join(
+                    s.get(x.rstrip("\r\n"), x.rstrip("\r\n")) + x[len(x.rstrip("\r\n")) :]
+                    for x in t.splitlines(keepends=True)
+                ),
+                cap=False,
+            )
+
+
+def _create_month_page(vault: Vault, src: Source, month: str, hidden: bool, plan) -> None:
+    """The first page of a month: its frontmatter, a heading and the lines."""
+    title = f"{src.label} {month}"
+    fields = _resource_fields(title, f"{month}-01", f"{src.label} {src.noun} in {month}")
+    if hidden:
+        fields["private"] = True
+    vault.create_note(
+        "resource",
+        plan.nid,
+        fields,
+        f"# {src.label} {month}\n\nSource: "
+        f"{src.label} · Date: {month}-01\n\n## {src.noun.capitalize()}\n"
+        + "\n".join(plan.add)
+        + "\n",
+        cap=False,
+    )

@@ -40,7 +40,8 @@ _WRAPPER = re.compile(
 
 
 def root() -> Path:
-    # getenv: on a brain's connection the asking client's own KEEPFOLD_CHATS_DIR (R71 G)
+    """The folder of Claude Code transcripts."""
+    # getenv: on a brain's connection the asking client's own KEEPFOLD_CHATS_DIR
     return Path(getenv("KEEPFOLD_CHATS_DIR") or Path.home() / ".claude" / "projects")
 
 
@@ -164,20 +165,24 @@ class Got(tuple):
         }
 
 
+def _epoch(t) -> float:
+    """A time as seconds since 1970: a number as it is, else an ISO text. ValueError or
+    OverflowError when the text cannot be read."""
+    if isinstance(t, int | float):
+        return float(t)
+    return datetime.fromisoformat(str(t).replace("Z", "+00:00")).timestamp()
+
+
 def _stamp(t) -> float:
     """A conversation's update time as a number, for picking the latest copy (0 if unreadable)."""
     try:
-        return (
-            float(t)
-            if isinstance(t, int | float)
-            else datetime.fromisoformat(str(t).replace("Z", "+00:00")).timestamp()
-        )
+        return _epoch(t)
     except ValueError, OverflowError, TypeError:
         return 0.0
 
 
 def _latest(convs, got: Got) -> list:
-    """C6: one copy per conversation id (a split export may hold one twice): the most recently
+    """One copy per conversation id (a split export may hold one twice): the most recently
     updated, in first-seen order. Counts `read` and `duplicate` on `got`."""
     best: dict = {}
     for cid, updated, turns in convs:
@@ -196,33 +201,59 @@ def import_export(src: Path, source: str | None = None, dry_run: bool = False, v
     .zip, a folder or one file) into one redacted transcript per conversation under
     export_root()/<source folder>/; re-importing overwrites (dedupe on source and id).
     `source` forces the service when detection fails. Returns (source, conversations); with
-    `dry_run`, writes nothing and returns (source, new, already imported). R17: with the
-    `vault`, a chat the owner forgot is not written, and each forgotten phrase a chat names
-    is replaced by "[forgotten]" (keepfold.tombstone)."""
+    `dry_run`, writes nothing and returns (source, new, already imported). With the `vault`,
+    a chat the owner forgot is not written, and each forgotten phrase a chat names is replaced
+    by "[forgotten]" (keepfold.tombstone)."""
     src = Path(src)
     if source is not None and source not in EXPORT_DIRS:
         raise VaultError("invalid_argument", f"--source must be one of {', '.join(EXPORT_DIRS)}.")
-    from keepfold.browse import takeout
-    from keepfold.importers import _files, json_value  # importers imports this module
+    files = _export_files(src)
+    js = [f for f in files if not f[0].lower().endswith(".md")]
+    got = Got()
+    if not js or (source == "perplexity" and len(js) < len(files)):  # Markdown threads
+        return _import_markdown(files, src.name, dry_run, got, vault)
+    parts, skipped = _read_json_parts(js, got)
+    name = js[0][0] if len(js) == 1 else src.name
+    return _import_rows(parts, source, name, dry_run=dry_run, skipped=skipped, got=got, vault=vault)
+
+
+def _export_files(src: Path) -> list:
+    """The chat files of an export: a zip or folder keeps only the ones chats come from."""
+    from keepfold.importers import _files  # importers imports this module
 
     files = _files(src)
     if src.suffix.lower() == ".zip" or src.is_dir():
         files = [f for f in files if _wanted(f[0])]
     if not files:
         raise VaultError("invalid_argument", f"Found no chat export in {src.name}. {EXPECTED}")
-    js = [f for f in files if not f[0].lower().endswith(".md")]
-    pplx = not js or (source == "perplexity" and len(js) < len(files))  # Markdown threads
-    name = src.name if pplx or len(js) > 1 else js[0][0]
-    skipped, parts, got = 0, [], Got()
+    return files
+
+
+def _import_markdown(files: list, name: str, dry_run: bool, got: Got, vault) -> tuple:
+    """Save Perplexity threads exported as Markdown."""
     try:
-        if pplx:
-            mds = [
-                (n, read().decode("utf-8"), mtime)
-                for n, _, mtime, read in files
-                if n.lower().endswith(".md")
-            ]
-        # C6: every JSON (or Takeout HTML) file of the export, not only the first one
-        for name, _, _, read in [] if pplx else js:
+        mds = [
+            (n, read().decode("utf-8"), mtime)
+            for n, _, mtime, read in files
+            if n.lower().endswith(".md")
+        ]
+    except (OSError, ValueError, zipfile.BadZipFile) as e:
+        raise VaultError("invalid_argument", f"Cannot read {name}: {e}") from None
+    got.files = len(mds)
+    out = Got(_save("perplexity", _latest(_perplexity(mds), got), dry_run, got, vault))
+    out.__dict__.update(got.__dict__)
+    return out
+
+
+def _read_json_parts(js: list, got: Got) -> tuple[list, int]:
+    """The rows of every JSON (or Takeout HTML) file of the export, not only the first one, and
+    how many Takeout HTML rows had an unreadable date."""
+    from keepfold.browse import takeout
+    from keepfold.importers import json_value
+
+    parts, skipped = [], 0
+    for name, _, _, read in js:
+        try:
             html_file = name.lower().endswith((".html", ".htm"))  # Takeout's HTML Gemini rows
             part, n = takeout.html_rows(read(), name) if html_file else (json_value(read), 0)
             skipped += n
@@ -232,15 +263,16 @@ def import_export(src: Path, source: str | None = None, dry_run: bool = False, v
                 raise VaultError("invalid_argument", f"{name} should hold a list. {EXPECTED}")
             parts.append(part if isinstance(part, list) else _named(name, part))
             got.files += 1
-    except (OSError, ValueError, zipfile.BadZipFile) as e:
-        raise VaultError("invalid_argument", f"Cannot read {name}: {e}") from None
-    name = name if len(js) == 1 else src.name
-    if pplx:
-        got.files = len(mds)
-        out = Got(_save("perplexity", _latest(_perplexity(mds), got), dry_run, got, vault))
-        out.__dict__.update(got.__dict__)
-        return out
-    rows = chain.from_iterable(parts)  # C11: a big file's rows stream in as they convert
+        except (OSError, ValueError, zipfile.BadZipFile) as e:
+            raise VaultError("invalid_argument", f"Cannot read {name}: {e}") from None
+    return parts, skipped
+
+
+def _import_rows(
+    parts: list, source: str | None, name: str, *, dry_run: bool, skipped: int, got: Got, vault
+) -> tuple:
+    """Detect the service from the first row, convert every row to conversations and save."""
+    rows = chain.from_iterable(parts)  # a big file's rows stream in as they convert
     head = list(islice(rows, 1))
     data = chain(head, rows)
     source = source or _detect(head)
@@ -252,13 +284,13 @@ def import_export(src: Path, source: str | None = None, dry_run: bool = False, v
         )
     if source == "gemini":
         data = list(data)  # _gemini keeps each of its rows anyway
-    if source == "gemini" and data and not any(map(_is_gemini, data)):
-        raise VaultError(
-            "invalid_argument",
-            f"{name} holds no Gemini Apps activity (Search, "
-            "YouTube or Chrome rows are browsing, not chats); import it as "
-            "google-activity instead.",
-        )
+        if data and not any(map(_is_gemini, data)):
+            raise VaultError(
+                "invalid_argument",
+                f"{name} holds no Gemini Apps activity (Search, "
+                "YouTube or Chrome rows are browsing, not chats); import it as "
+                "google-activity instead.",
+            )
     convs = {
         "claude": _claude,
         "chatgpt": _chatgpt,
@@ -346,26 +378,26 @@ def _chatgpt(data):
         nodes = c.get("mapping") if isinstance(c, dict) else None
         if not isinstance(nodes, dict):
             continue
-        turns, seen = [], set()
-        nid = c.get("current_node") or next(reversed(nodes), None)
-        while isinstance(nid, str) and nid in nodes and nid not in seen:
-            seen.add(nid)
-            node = nodes[nid] if isinstance(nodes[nid], dict) else {}
-            m = node.get("message") or {}
-            role = (m.get("author") or {}).get("role")
-            if role in ("user", "assistant") and not (m.get("metadata") or {}).get(
-                "is_visually_hidden_from_conversation"
-            ):
-                parts = (m.get("content") or {}).get("parts") or []
-                turns.append(
-                    (
-                        role,
-                        _iso(m.get("create_time")),
-                        "\n".join(p for p in parts if isinstance(p, str)),
-                    )
-                )
-            nid = node.get("parent")
-        yield c.get("conversation_id") or c.get("id"), c.get("update_time"), turns[::-1]
+        turns = _chatgpt_branch(nodes, c.get("current_node") or next(reversed(nodes), None))
+        yield c.get("conversation_id") or c.get("id"), c.get("update_time"), turns
+
+
+def _chatgpt_branch(nodes: dict, node_id) -> list:
+    """The visible user and assistant turns from `node_id` up to the root, oldest first."""
+    turns, seen = [], set()
+    while isinstance(node_id, str) and node_id in nodes and node_id not in seen:
+        seen.add(node_id)
+        node = nodes[node_id] if isinstance(nodes[node_id], dict) else {}
+        m = node.get("message") or {}
+        role = (m.get("author") or {}).get("role")
+        if role in ("user", "assistant") and not (m.get("metadata") or {}).get(
+            "is_visually_hidden_from_conversation"
+        ):
+            parts = (m.get("content") or {}).get("parts") or []
+            text = "\n".join(p for p in parts if isinstance(p, str))
+            turns.append((role, _iso(m.get("create_time")), text))
+        node_id = node.get("parent")
+    return turns[::-1]
 
 
 # shortcut: unconfirmed wording for non-English prompt labels, verify with a real export: the
@@ -393,12 +425,26 @@ def _gemini(data):
             continue
         if chat := _GEMINI_CHAT.search(str(e.get("titleUrl") or "")):
             convs.setdefault(chat.group(1), []).extend(_gemini_turns(e, m))
-            continue
-        try:
-            t = datetime.fromisoformat(e["time"].replace("Z", "+00:00"))
-        except ValueError:
-            continue
-        loose.append((t if t.tzinfo else t.replace(tzinfo=UTC), e, m))
+        elif (t := _row_time(e)) is not None:
+            loose.append((t, e, m))
+    _group_into_sessions(convs, loose)
+    for cid, turns in convs.items():
+        turns.sort(key=lambda t: t[1])  # newest-first rows; stable, so a prompt stays first
+        yield cid, turns[-1][1], turns
+
+
+def _row_time(e: dict) -> datetime | None:
+    """A row's time as an aware datetime (UTC when it has no zone), None when unreadable."""
+    try:
+        t = datetime.fromisoformat(e["time"].replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return t if t.tzinfo else t.replace(tzinfo=UTC)
+
+
+def _group_into_sessions(convs: dict[str, list], loose: list) -> None:
+    """Add the rows without a chat id to `convs`, one chat per run of prompts less than
+    GEMINI_SESSION_GAP apart."""
     loose.sort(key=lambda x: x[0])
     cid = prev = None
     for t, e, m in loose:
@@ -406,9 +452,6 @@ def _gemini(data):
             cid = t.astimezone(UTC).strftime("%Y-%m-%d-%H%M")
         prev = t
         convs.setdefault(cid, []).extend(_gemini_turns(e, m))
-    for cid, turns in convs.items():
-        turns.sort(key=lambda t: t[1])  # newest-first rows; stable, so a prompt stays first
-        yield cid, turns[-1][1], turns
 
 
 def _gemini_turns(e, m) -> list:
@@ -483,62 +526,90 @@ def _pplx_key(turns) -> str | None:
 
 
 def _save(source: str, convs, dry_run: bool = False, got: Got | None = None, vault=None) -> tuple:
+    """Write one redacted transcript per conversation (`convs`: (id, updated, turns)) under
+    export_root()/<source folder>/. Returns (source, written), or with `dry_run` (source, new,
+    already there). Skips and counts on `got`: forgotten chats, empty ones, repeated ids."""
     folder, label = EXPORT_DIRS[source]
+    got = Got() if got is None else got
     tomb = tombstone.load(vault) if vault else tombstone.Tombstone()
     out = export_root() / folder
     if not dry_run:
         out.mkdir(parents=True, exist_ok=True)
     n = old = 0
     seen = set()  # a conversation twice in one export is written and counted once
-    known = {}  # Perplexity: a thread stored from the other export form (Markdown or JSON)
-    if source == "perplexity" and out.is_dir():
-        for p in out.glob("*.jsonl"):
-            known.setdefault(_pplx_key((r, t) for r, _, t in _turns(p)), p.stem)
-        known.pop(None, None)
+    known = _stored_perplexity(out) if source == "perplexity" else {}
     for cid, updated, turns in convs:
-        if isinstance(cid, str) and tomb.chat(label, f"{folder}/{cid}"):  # R17: forgotten whole
-            if got is not None:
-                got.forgotten += 1
+        if isinstance(cid, str) and tomb.chat(label, f"{folder}/{cid}"):  # forgotten whole
+            got.forgotten += 1
             continue
-        lines = [
-            json.dumps(
-                {
-                    "type": r,
-                    "message": {"content": tomb.redact(redact(t), chat=True)},
-                    "timestamp": ts,
-                }
-            )
-            for r, ts, t in turns
-            if isinstance(t, str) and t.strip()
-        ]
-        if known and isinstance(cid, str):
-            key = _pplx_key((r, redact(t)) for r, _, t in turns if isinstance(t, str) and t.strip())
-            had = known.get(key)
-            if had and (len(had) == 16) != (len(cid) == 16):  # Markdown ids are 16-hex hashes
-                cid = had
-                del known[key]  # a stored thread takes at most one incoming thread
-        if not isinstance(cid, str) or not _UUID.match(cid) or not lines or cid in seen:
-            if got is not None:
-                got.empty += not (isinstance(cid, str) and cid in seen)
+        lines = _transcript_lines(tomb, turns)
+        cid = _stored_id(known, cid, turns)
+        if not _is_new_chat(cid, lines, seen):
+            got.empty += not (isinstance(cid, str) and cid in seen)
             continue
         seen.add(cid)
         p = out / f"{cid}.jsonl"
         if dry_run:
             old += p.is_file()
             n += not p.is_file()
-            continue
-        atomic.replace(p, "\n".join(lines) + "\n", fsync=False, newline=None)  # one per chat: hot
-        try:  # list order follows file times, so give each file its conversation's time
-            t = (
-                updated
-                if isinstance(updated, int | float)
-                else datetime.fromisoformat(str(updated).replace("Z", "+00:00")).timestamp()
-            )
-            os.utime(p, (t, t))
-        except ValueError, OverflowError, OSError:
-            pass
-        n += 1
+        else:
+            # no fsync: one small file per chat, written in bulk
+            atomic.replace(p, "\n".join(lines) + "\n", fsync=False, newline=None)
+            _set_file_time(p, updated)
+            n += 1
     return (source, n, old) if dry_run else (source, n)
+
+
+def _is_new_chat(cid, lines: list[str], seen: set) -> bool:
+    """Whether a conversation has a safe file name, some text, and was not saved already."""
+    return isinstance(cid, str) and bool(_UUID.match(cid)) and bool(lines) and cid not in seen
+
+
+def _stored_perplexity(out: Path) -> dict:
+    """Perplexity: key -> id of each thread stored from the other export form (Markdown or
+    JSON), so the same thread imported in the other form keeps its first id."""
+    known: dict = {}
+    if out.is_dir():
+        for p in out.glob("*.jsonl"):
+            known.setdefault(_pplx_key((r, t) for r, _, t in _turns(p)), p.stem)
+    known.pop(None, None)
+    return known
+
+
+def _stored_id(known: dict, cid, turns):
+    """`cid`, or the id of the stored thread the same chat was saved under in the other form."""
+    if not known or not isinstance(cid, str):
+        return cid
+    key = _pplx_key((r, redact(t)) for r, _, t in turns if isinstance(t, str) and t.strip())
+    had = known.get(key)
+    if had and (len(had) == 16) != (len(cid) == 16):  # Markdown ids are 16-hex hashes
+        del known[key]  # a stored thread takes at most one incoming thread
+        return had
+    return cid
+
+
+def _transcript_lines(tomb: tombstone.Tombstone, turns) -> list[str]:
+    """One JSON transcript line per turn that has text, secrets and forgotten phrases removed."""
+    return [
+        json.dumps(
+            {
+                "type": r,
+                "message": {"content": tomb.redact(redact(t), chat=True)},
+                "timestamp": ts,
+            }
+        )
+        for r, ts, t in turns
+        if isinstance(t, str) and t.strip()
+    ]
+
+
+def _set_file_time(p: Path, updated) -> None:
+    """List order follows file times, so give each file its conversation's time."""
+    try:
+        t = _epoch(updated)
+        os.utime(p, (t, t))
+    except ValueError, OverflowError, OSError:
+        pass  # a date that cannot be read leaves the file's own time
 
 
 PRIVATE = "[private]"
@@ -623,6 +694,7 @@ def path_for(chat_id: str) -> Path:
 
 
 def source_of(p: Path) -> str:
+    """The source name (`claude-code`, `chatgpt`, ...) a transcript file belongs to."""
     if p.parent.parent.resolve() != export_root().resolve():
         return "claude-code"
     return next(
@@ -697,7 +769,7 @@ def copilot_files() -> Iterator[Path]:
 
 def _files() -> list[Path]:
     """Transcripts of both sources, newest mtime first, without the Claude Code one being
-    written right now (G3)."""
+    written right now (it is still growing)."""
     code = sorted(root().glob("*/*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)
     if code and time.time() - code[0].stat().st_mtime < LIVE_SECONDS:
         code = code[1:]
@@ -735,6 +807,9 @@ def list_chats(
     learned: set[str] = frozenset(),
     unlearned: bool = False,
 ) -> list[dict]:
+    """The listable chats (2+ user turns), newest update first: at most `limit`, updated since
+    the day `since`, and (`unlearned`) not yet in `learned`. Each carries its id, source, first
+    user line (redacted) and whether it is `saved` or `learned`."""
     if not 1 <= limit <= MAX_LIMIT:
         raise VaultError("invalid_argument", f"limit must be from 1 to {MAX_LIMIT}.")
     if since is not None:
