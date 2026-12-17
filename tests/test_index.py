@@ -323,7 +323,7 @@ def test_refresh_edit_and_delete(vault, idx):
 
 
 def test_a_broken_page_is_logged_without_its_text(vault, caplog):
-    """D1 §4.2: the log names the page, the error class and line, never the note's text."""
+    """the log names the page, the error class and line, never the note's text."""
     (vault.root / "concepts" / "leaky.md").write_text("---\nbad: [unclosed SECRETWORD\n---\n")
     idx = Index(vault, Catalog.load(vault))
     idx.refresh()
@@ -424,7 +424,7 @@ def test_read_pages_through_one_long_line(vault):
     assert idx.read("oneline", at=r["next_at"]).get("next_at", 10_000) > r["next_at"]
 
 
-# ---- R13d: any page's `aliases:` names find it -------------------------------------------------
+# ---- any page's `aliases:` names find it -------------------------------------------------
 
 
 def _page(vault, rel, front, body):
@@ -754,7 +754,7 @@ def test_traditional_and_simplified_find_each_other_and_full_width_finds_ascii(v
     assert ids(idx.find("2026")) == ids(idx.find("２０２６")) == ["p3"]
 
 
-# ---- R71a: ranked ties are by page id -----------------------------------------------------------
+# ---- ranked ties are by page id -----------------------------------------------------------
 
 
 def test_rank_ties_are_by_id(vault):
@@ -783,7 +783,7 @@ def test_a_tie_wider_than_the_spare_rows_is_still_by_id(vault, monkeypatch):
     assert ids(idx2.find("tied page")) == names[3:11]  # withheld pages never lead the tie
 
 
-# ---- R71 B1: find ranks by rowid first, then reads the winners (same hits as before) ----------
+# ---- find ranks by rowid first, then reads the winners (same hits as before) ----------
 
 GOLDEN = Path(__file__).parent / "fixtures" / "find_golden.json"
 _EXTRA = [  # (id, title, body): scripts, diacritics, markup, and tie blocks

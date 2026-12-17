@@ -1,4 +1,4 @@
-"""R64 T2: the GPU pack's install, seal and remove. A fake runner only: no GPU, no download."""
+"""T2: the GPU pack's install, seal and remove. A fake runner only: no GPU, no download."""
 
 from __future__ import annotations
 

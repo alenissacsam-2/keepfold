@@ -1,4 +1,4 @@
-"""R37 T3: sealed backups and restores (Done checks 2, 3, 4 and the core half of 5). Scrypt runs at
+"""T3: sealed backups and restores (Done checks 2, 3, 4 and the core half of 5). Scrypt runs at
 log2 N = 10 here; the credstore is always the file store under a test's temp home."""
 
 import json
@@ -547,7 +547,7 @@ def test_forget_left_counts_plain_portable_and_shreddable(root, monkeypatch):
     assert "keepfold backup shred --before" in left
 
 
-def _enc_rows(doctor, root):  # G12's "Last backup" and "Free space" rows have their own tests
+def _enc_rows(doctor, root):  # The "Last backup" and "Free space" rows have their own tests
     return [r for r in doctor.check_backups(root) if r[1] not in ("Last backup", "Free space")]
 
 

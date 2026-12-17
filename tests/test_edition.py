@@ -1,4 +1,4 @@
-"""W3 (PLAN §10, TEAM-SERVER-DESIGN C3): the edition switch. `edition: student | personal |
+"""(PLAN, TEAM-SERVER-DESIGN C3): the edition switch. `edition: student | personal |
 business` in config.yaml, unset reads as student (today's app); Personal and Business turn the
 study layer off, get their own Home and no study tools in tools/list; switching never touches a
 note or an event; the first run asks once, mapped from the picks; the Business screen offers its

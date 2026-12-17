@@ -1,4 +1,4 @@
-"""G13: `keepfold backup verify` restores the newest backup into a temp folder and compares it
+"""`keepfold backup verify` restores the newest backup into a temp folder and compares it
 with the vault; the doctor row "Last restore test"."""
 
 import os

@@ -1,7 +1,7 @@
-"""foldcache (R72 T2): the warm K memo and the resumable fold equal the full fold under late
+"""foldcache (T2): the warm K memo and the resumable fold equal the full fold under late
 events, new session files and ledger changes; the debug self-checks catch a planted mutation, a
 planted wrong `kinds` and a planted drift. Every test runs on the real events.View, built by
-EventLog.view() over session files in a tmp vault."""
+EventLog.view over session files in a tmp vault."""
 
 import json
 import re

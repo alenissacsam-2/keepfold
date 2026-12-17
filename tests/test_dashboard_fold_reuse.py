@@ -1,4 +1,4 @@
-"""R58 T8e: a dashboard rebuild resolves the event log once (`levels.sharing`): the shared item
+"""T8e: a dashboard rebuild resolves the event log once (`levels.sharing`): the shared item
 stream, the fold over it and the cut-day mistakes (`levels.mistakes_as_of`) equal the old ones
 (the oracle in test_levels_resume: `old_items`, `old_fold`) over generated histories with voids,
 regrades, remap chains and cycles, problem links, late events and skewed clocks, and over a

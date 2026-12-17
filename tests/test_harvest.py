@@ -820,7 +820,7 @@ def test_eval_harvest_numbers(vault, monkeypatch):
     text = run()
     assert (
         CliRunner()
-        .invoke(  # review r4 S3: the new home prints the same
+        .invoke(  # review r4 the new home prints the same
             app, ["harvest", "status", "--vault", str(vault)]
         )
         .output

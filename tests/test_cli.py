@@ -69,7 +69,7 @@ def test_init_is_idempotent_and_touches_no_notes(vault, home):
 
 
 def test_init_keeps_crash_leftover_temp_files_out_of_git(vault, tmp_path):
-    """D1 §2.2: vault._atomic_write's `.<name>.<random>.tmp` never enters a session commit."""
+    """vault._atomic_write's `.<name>.<random>.tmp` never enters a session commit."""
     fresh = tmp_path / "fresh"
     run("init", fresh)
     assert ".*.tmp" in (fresh / ".gitignore").read_text(encoding="utf-8").splitlines()
@@ -795,7 +795,7 @@ def test_claims_marks_sample_lines(vault):
     assert any(ln.endswith("Pass the OA.") for ln in lines)
 
 
-def test_help_lists_no_stray_why_command():  # §15.2 N1
+def test_help_lists_no_stray_why_command():  # N1
     out = run("--help").output
     assert "why" not in out and "replay" in out
 
@@ -852,7 +852,7 @@ def test_llm_start_starts_the_configured_runner(home, monkeypatch):
 
 
 def test_old_names_are_hidden_aliases():
-    """review r4 S1-S3, S8: the old names still run but no help lists them."""
+    """review r4 S1-S3, the old names still run but no help lists them."""
     import typer
 
     root = typer.main.get_command(app)
@@ -900,7 +900,7 @@ def test_ask_prints_the_answer_sources_and_model(vault, monkeypatch):
     monkeypatch.setattr(search, "is_terminal", lambda: True)
     from keepfold.app import hello
 
-    monkeypatch.setattr(hello, "verify", lambda *a: (True, None))  # D-16: the Hello pass
+    monkeypatch.setattr(hello, "verify", lambda *a: (True, None))  # the Hello pass
     run("ask", "x", "--private", "--vault", vault)
     assert seen == [False, True]  # private notes and browsing only with --private, at a TTY
     monkeypatch.setattr(

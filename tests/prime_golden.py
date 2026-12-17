@@ -1,4 +1,4 @@
-"""R72 T5: the prime and find output of a few worlds, as golden snapshots taken on the base commit
+"""T5: the prime and find output of a few worlds, as golden snapshots taken on the base commit
 (0be87b40, before the wiring through foldcache and the View). `run(name, root)` drives one world
 through a server core on a fixed clock, one process, so every cache is warm between the steps and
 every appended event, page edit and client switch must show in the next answer; it returns the

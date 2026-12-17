@@ -1,6 +1,6 @@
-"""FIRST (D11 §5, PLAN §13.1): the first run's screen 1 saves the picks to .keepfold/intent.json
+"""FIRST (PLAN): the first run's screen 1 saves the picks to .keepfold/intent.json
 (never served to an AI app) and the follow-up answers as user-confirmed me/ lines; nothing
-starts at login without a click (D-11)."""
+starts at login without a click."""
 
 import ast
 import inspect
@@ -106,7 +106,7 @@ def test_a_line_keepfold_refuses_is_not_saved(fresh):
 
 
 def test_picks_never_reach_prime_context_or_the_xray(fresh):
-    """PLAN §13.1: the picks are a UI hint; prime and context read the same with or without
+    """PLAN: the picks are a UI hint; prime and context read the same with or without
     them, the X-ray holds none, and only the app's Setup route and the home blob (its group order)
     read intent.json."""
     app = server.App(fresh)
@@ -162,7 +162,7 @@ def test_follow_up_lines_keep_prime_under_2000_characters(fresh):
 
 def test_setup_gives_the_last_screens_boxes_and_claudes_steps(fresh, monkeypatch):
     """Screen 4's two boxes start from the stored choices (Start with Windows: ticked until
-    chosen, D-11; the update check as set, D-20); WAVE-B 19's Claude Desktop steps."""
+    chosen; the update check as set); WAVE-B 19's Claude Desktop steps."""
     from keepfold import packs
     from keepfold.app.routes._common import skill_url
 
@@ -192,13 +192,13 @@ def test_setup_gives_the_last_screens_boxes_and_claudes_steps(fresh, monkeypatch
 
 
 def test_nothing_starts_at_login_without_a_click():
-    """D-11: the silent first-start switch is gone; the desktop run never sets Start with
+    """the silent first-start switch is gone; the desktop run never sets Start with
     Windows (the guide's ticked box does, on the user's click)."""
     assert not hasattr(desktop, "first_run")
     assert "set_autostart" not in inspect.getsource(desktop.run)
 
 
-# ---- screen 2's Restart helper (D11 §5): it closes an app only after the page asked ----------
+# ---- screen 2's Restart helper: it closes an app only after the page asked ----------
 
 
 class _Job:

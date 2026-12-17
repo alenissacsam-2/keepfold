@@ -1,4 +1,4 @@
-"""NOT run by the test suite. Layer 2 fixture maker (R81 T22): real mem0ai 2.2.1 OSS.
+"""NOT run by the test suite. Layer 2 fixture maker (T22): real mem0ai 2.2.1 OSS.
 
 Usage (own throwaway venv, never the repo's):
   uv venv m0 && uv pip install --only-binary :all: mem0ai==2.2.1

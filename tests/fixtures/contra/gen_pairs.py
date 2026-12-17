@@ -1,5 +1,5 @@
 # ruff: noqa: E501
-"""Writes pairs.jsonl: invented statement pairs for the R61 contradiction rules (no real data).
+"""Writes pairs.jsonl: invented statement pairs for the contradiction rules (no real data).
 
 Run: uv run python tests/fixtures/contra/gen_pairs.py
 Labels follow the meaning of the two lines (a real clash = both cannot be true of the same fact

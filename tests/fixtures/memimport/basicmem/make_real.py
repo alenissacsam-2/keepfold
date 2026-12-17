@@ -1,4 +1,4 @@
-"""NOT run by the test suite. Layer 2 fixture maker (R81 T22): real basic-memory 1.1.0.
+"""NOT run by the test suite. Layer 2 fixture maker (T22): real basic-memory 1.1.0.
 
 Usage (own throwaway venv, never the repo's):
   uv venv bm && uv pip install --only-binary :all: basic-memory==1.1.0

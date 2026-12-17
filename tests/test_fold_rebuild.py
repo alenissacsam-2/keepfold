@@ -1,4 +1,4 @@
-"""R71 B9: above LAZY_ABOVE pages a changed `index_cols.FOLDS` re-derives in batches from the scan
+"""above LAZY_ABOVE pages a changed `index_cols.FOLDS` re-derives in batches from the scan
 thread while the old tables serve; the new tables are swapped in by one short transaction. A change
 to `FOLDS_BLOCKING` (a privacy fix) and a small store keep the one-transaction rebuild."""
 

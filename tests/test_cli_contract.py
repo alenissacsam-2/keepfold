@@ -83,7 +83,7 @@ def test_a_summary_line_of_at_most_80_characters_leads_the_help(item):
     assert len(lines) == 1 or not lines[1].strip(), "the summary is its own paragraph"
 
 
-# a design-note id (R52, task B7, Tier 0, D6 fix 4) or a module path leaked into help text
+# a design-note id (task, Tier 0, fix 4) or a module path leaked into help text
 LEAK = re.compile(
     r"\b(?:R\d{1,3}[a-z]?|[A-Z]\d{1,2}[a-z]?|Tier \d|task [A-Z]\d+|fix \d)\b"
     r"|\bkeepfold\.[a-z_]+\b|\b[a-z_]+\.py\b|\b_[a-z]+[a-z_]*\(|\bSPEC\b|§"

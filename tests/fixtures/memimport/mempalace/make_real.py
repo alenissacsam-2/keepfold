@@ -1,4 +1,4 @@
-"""NOT run by the test suite. Layer 2 fixture maker (R81 T22 / EDGE B3 T1): real mempalace 3.12.0.
+"""NOT run by the test suite. Layer 2 fixture maker (T22 / EDGE T1): real mempalace 3.12.0.
 
 Usage (own throwaway venv, never the repo's):
   uv venv --python 3.12 mp && uv pip install --only-binary :all: mempalace==3.12.0

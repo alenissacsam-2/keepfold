@@ -1,4 +1,4 @@
-"""G04: crash.log, the local record of what the hooks and the stdio server swallow: one line per
+"""crash.log, the local record of what the hooks and the stdio server swallow: one line per
 error, its type and place, never its message; the hooks' and server's `except` blocks write
 it; doctor's "Hidden process errors" row reads it."""
 

@@ -1,4 +1,4 @@
-"""R60 G1: the name-key table `ment` in index.db: keys from cascade.names, an incremental fill
+"""the name-key table `ment` in index.db: keys from cascade.names, an incremental fill
 that follows page generations, drops done with the page, a table added to an old file, and
 neighbours with the df cap and the withheld filter."""
 
@@ -19,8 +19,8 @@ from keepfold.vault import Vault
 pytestmark = pytest.mark.usefixtures("home")
 
 # the sha256 of src/keepfold/cascade.py with LF endings: graph.RULE stands for its `names`
-# (R57b moved its claims and review imports into the functions: `names` is unchanged, no bump;
-# S4 B1 added the chat-page fold below it: `names` is unchanged, no bump; S17 perf let ChatFlags
+# (moved its claims and review imports into the functions: `names` is unchanged, no bump;
+# added the chat-page fold below it: `names` is unchanged, no bump; perf let ChatFlags
 # run another fold in its thread: `names` is unchanged, no bump; the 17 Dec readability split moved
 # its steps into helpers: `names` is unchanged, no bump)
 CASCADE_SHA = "801bf58190de2ff2852c9e26ffed7abe53bdb5657bf4465a1dffcda29fe55275"
@@ -293,7 +293,7 @@ def test_neighbours_exclude_seeds_and_withheld(tmp_path):
 
 
 def test_neighbours_weigh_a_bridge_by_its_own_strength_not_the_seeds_best(tmp_path):
-    # S18 q050: a seed whose only shared key is a hub (Claude, df 10 of 14) got p = 1.0, the same
+    # q050: a seed whose only shared key is a hub (Claude, df 10 of 14) got p = 1.0, the same
     # as a seed that shares one name between two pages, so hub pages took the bridge slots
     ix = view(
         tmp_path,

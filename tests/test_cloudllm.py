@@ -1,4 +1,4 @@
-"""cloudllm and the browse runner router (docs/design/data-access.md §2-3). One test per §3
+"""cloudllm and the browse runner router (docs/design/data-access.md). One test per
 guardrail. No network: a fake opener stands in for the HTTPS endpoint."""
 
 import io
@@ -252,7 +252,7 @@ def test_presets_and_the_key_never_shows(key):
 
 
 def test_api_key_env_names_a_secret_variable_only(monkeypatch):
-    """r1 S10: only a NAME such as OPENAI_API_KEY; PATH, HOME or a lower-case or unrelated
+    """r1 only a NAME such as OPENAI_API_KEY; PATH, HOME or a lower-case or unrelated
     variable is refused at save time, and `find` never sends one as the bearer token."""
     for ok in ("OPENAI_API_KEY", "TEST_CLOUD_KEY", "HF_TOKEN", "MY_LLM_API_KEY"):
         cloudllm.check_env_name(ok)

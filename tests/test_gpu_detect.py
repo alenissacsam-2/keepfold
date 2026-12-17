@@ -1,4 +1,4 @@
-"""R64 T1: GPU detection and doctor's GPU row. A fake runner only: no GPU, no download."""
+"""T1: GPU detection and doctor's GPU row. A fake runner only: no GPU, no download."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""R72 T6: `keepfold doctor`'s `folds` check: read-only, passes on a good vault and its slots,
+"""T6: `keepfold doctor`'s `folds` check: read-only, passes on a good vault and its slots,
 warns on a damaged file, fails when a slot resumes to something other than the full fold."""
 
 from __future__ import annotations

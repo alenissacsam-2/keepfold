@@ -1,4 +1,4 @@
-"""R31: Home's Add a date (POST /api/home/date, through keepfold_add's own code path) and the
+"""Home's Add a date (POST /api/home/date, through keepfold_add's own code path) and the
 board's calendar suggestions (dashboard.exam_suggestions, a fold over the calendar month pages
 and the assessment pages). Made-up vaults only."""
 

@@ -253,7 +253,7 @@ def test_related_lobes_lie_together(made):
     """By the 3-D distance between region centres, every lobe's nearest family is its own,
     its region touches a family member's, and a family lies together at under 0.7 of the mean
     distance of all pairs (equal regions packed in a volume: adjacent centres already sit at
-    about 0.55 of it, so §7's 0.5 for angles on a surface is out of reach here)."""
+    about 0.55 of it, so the 0.5 for angles on a surface is out of reach here)."""
     root, _ = made
     lobes = _brain(root)["lobes"]
     c = {x["id"]: np.array(x["centre"]) for x in lobes if x["kind"] == "topic"}
@@ -533,7 +533,7 @@ def _nn(xyz: np.ndarray) -> np.ndarray:
 
 
 def test_new_hub_and_near_copies_never_stack(made):
-    """Gate Q5: a new 40-page topic (a guest lobe) and 40 near-copies of one page, placed
+    """Gate a new 40-page topic (a guest lobe) and 40 near-copies of one page, placed
     without a relayout, keep every page at least 0.3 x its region's spacing from any other;
     nothing placed before moves; each copy stays within 3 spacings of its original."""
     root, vecs = made
@@ -721,7 +721,7 @@ def test_cli_relayout(made, monkeypatch):
     assert seen[0]["stats"]["relayout"] is True and seen[0]["nodes"] == plain["nodes"]
 
 
-# ---- G1: a page's true birth day ------------------------------------------------------------
+# ---- a page's true birth day ------------------------------------------------------------
 
 
 def _born(blob: dict) -> dict:
@@ -969,7 +969,7 @@ def test_slots_are_deterministic_and_a_stored_colouring_holds(g):
 
 @pytest.mark.parametrize("n, p, seed", [(20, 0.5, 3), (30, 0.3, 1), (40, 0.5, 0)])
 def test_a_dense_map_is_a_fixed_point_of_its_own_stored_slots(n, p, seed):
-    """R58: at 50k pages (60 lobes, 286 touching pairs) the restart's layout differed from the
+    """at 50k pages (60 lobes, 286 touching pairs) the restart's layout differed from the
     stored one: the greedy rounds moved lobes of a stored colouring and made the map worse, and
     the next rebuild moved them back. A colouring read back from the layout must come back."""
     a = np.triu(np.random.default_rng(seed).random((n, n)) < p, 1)

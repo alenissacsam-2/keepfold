@@ -158,7 +158,7 @@ def test_blob_schema_and_counts(root):
     assert a["id"] == "acme-oa-2026" and a["days_left"] == 7
     assert a["readiness"]["total"] == 2
     assert 0.0 <= a["readiness"]["share"] <= 1.0  # weighted planner.readiness
-    assert a["readiness"]["weighted"] == a["readiness"]["share"]  # D3
+    assert a["readiness"]["weighted"] == a["readiness"]["share"]
     assert d["mistakes"][0]["id"] == "dsa.off-by-one" and d["mistakes"][0]["count"] == 1
     weeks = d["history"]["weeks"]
     assert len(weeks) == 8 and sum(w["answers"] for w in weeks) == 3
@@ -673,7 +673,7 @@ def test_help_texts_from_the_checkout(root):
 
 
 def test_stage_is_a_keyboard_widget_with_help():
-    # D6: the stage takes keys, so it is an application described by a key help naming the rail
+    # the stage takes keys, so it is an application described by a key help naming the rail
     for part in (
         "'role', 'application'",
         "'aria-roledescription', '3D brain'",
@@ -685,7 +685,7 @@ def test_stage_is_a_keyboard_widget_with_help():
 
 
 def test_hover_picks_only_at_rest():
-    # D7: a hover pick (a synchronous readPixels) waits for the pointer to rest, never every move
+    # a hover pick (a synchronous readPixels) waits for the pointer to rest, never every move
     assert "if (!drag) { pendingPick = p;" not in BRAIN_JS
     assert "setTimeout(() => { pendingPick = p; invalidate(); }, PICK_REST_MS)" in BRAIN_JS
 
@@ -695,7 +695,7 @@ def test_forecast_waits_for_calibration(root):
     log = EventLog(Vault(root))
 
     def stamped(n, start=0):  # two-pointers already has graded history, so each one counts
-        for i in range(start, start + n):  # B5: one cold item a day, a forecast with skill
+        for i in range(start, start + n):  # one cold item a day, a forecast with skill
             ok = i % 4 != 3
             log.append(
                 session="cli",
@@ -752,7 +752,7 @@ def test_plan_title_comes_from_the_track(root):
 
 @pytest.mark.slow  # builds the wheel, about 7 s
 def test_help_files_ship_in_the_wheel(tmp_path, monkeypatch):
-    # D2: an installed Keepfold has no checkout, so the Help tab reads the wheel's copies
+    # an installed Keepfold has no checkout, so the Help tab reads the wheel's copies
     uv = shutil.which("uv")
     if uv is None:
         pytest.skip("needs uv")
@@ -796,7 +796,7 @@ def test_help_files_ship_in_the_wheel(tmp_path, monkeypatch):
 
 
 def test_readiness_carries_the_weighted_share_and_plain_counts(root, monkeypatch):
-    # D3: the weighted share under both names, beside the plain solid/total count
+    # the weighted share under both names, beside the plain solid/total count
     monkeypatch.setattr(planner, "readiness", lambda *a: 0.25)
     r = dashboard.build_data(Vault(root), now=NOW)["assessments"][0]["readiness"]
     assert r["share"] == r["weighted"] == 0.25
@@ -804,7 +804,7 @@ def test_readiness_carries_the_weighted_share_and_plain_counts(root, monkeypatch
 
 
 def test_empty_vault_is_a_first_run_not_done(tmp_path):
-    # D7: an empty plan on a fresh vault is not "Done for today"
+    # an empty plan on a fresh vault is not "Done for today"
     d = dashboard.build_data(Vault(_empty_vault(tmp_path)), now=NOW)
     assert d["today"] == [] and d["first_run"] is True and d["plan_cleared"] is False
 
@@ -885,7 +885,7 @@ def test_empty_plan_is_done_only_after_work_today(tmp_path):
 
 
 def test_day_is_the_keepfold_day_not_the_calendar_date(root):
-    # D8: at 01:30 local time it is still yesterday in Keepfold (04:00 rollover)
+    # at 01:30 local time it is still yesterday in Keepfold (04:00 rollover)
     late = datetime(2026, 11, 14, 1, 30).astimezone()
     d = dashboard.build_data(Vault(root), now=late)
     assert d["as_of"].startswith("2026-11-14") and d["day"] == "2026-11-13"
@@ -966,7 +966,7 @@ def test_me_pages_get_friendly_titles(root):
 
 
 def test_snapshot_parses_build_the_same_dashboard(root):
-    # D15: notes served from the index snapshot (no file read, no YAML) give the same blob
+    # notes served from the index snapshot (no file read, no YAML) give the same blob
     from keepfold import vault as vault_mod
     from keepfold.index import Index
 
@@ -1084,7 +1084,7 @@ def test_a_hand_edited_stamp_skips_its_gap_not_the_dashboard(root):
     assert det.get("answer_secs") == 20
 
 
-# R27a Mind Mirror: chains of replaced lines and decisions in you.changes
+# Mind Mirror: chains of replaced lines and decisions in you.changes
 MARKED_UP = (
     "Reads [the docs](https://example.com/x) ![shot](http://example.com/i.png) "
     "<b>first</b> (confirmed 2026-05-02) (until 2026-07-01) ^c-fffff"
@@ -1327,7 +1327,7 @@ def test_no_changes_on_a_vault_without_history(root):
     assert dashboard.build_data(Vault(root), now=NOW)["you"]["changes"] == []
 
 
-# ---- D0: the next dashboard's snapshot (render_dash_snapshot), under a hash-only CSP ----
+# ---- the next dashboard's snapshot (render_dash_snapshot), under a hash-only CSP ----
 
 
 def _dash_parts(html: str) -> tuple[str, str, str]:
@@ -1408,7 +1408,7 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # Two budgets, each raised only with a reason in the commit that raises it: the dashboard's code
 # (dash.js and dash.css as embedded, fonts left out) and the whole snapshot of an empty home with
 # the two Latin Mona Sans files as base64. A failure names the sizes.
-CODE_CAP = 1_025_000  # G19 strings +9,200 B (15 Dec); room for W4 langOf and Indic type
+CODE_CAP = 1_025_000  # strings +9,200 B (15 Dec); room for langOf and Indic type
 SNAPSHOT_CAP = 1_350_000
 
 
@@ -1421,10 +1421,10 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
     assert whole <= SNAPSHOT_CAP, f"the snapshot is {whole} bytes, over the {SNAPSHOT_CAP} budget"
 
 
-# G19: a Hindi snapshot of an empty home (the Devanagari face inlined, about 344 KB, plus the dash
+# a Hindi snapshot of an empty home (the Devanagari face inlined, about 344 KB, plus the dash
 # share of the string table: `@meta` only until the Hindi drafts land). Measured 1,525,058 bytes
-# at S1, +5%; the translation slice raises it once with the table's measured size.
-# Q1: +5,186 B of dash Hindi strings (1,607,186 measured).
+# at, +5%; the translation slice raises it once with the table's measured size.
+# +5,186 B of dash Hindi strings (1,607,186 measured).
 HI_SNAPSHOT_CAP = 1_610_000
 
 

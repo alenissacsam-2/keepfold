@@ -1,4 +1,4 @@
-"""G03: the bug-report bundle holds counts, reasons and masked log tails, nothing private."""
+"""the bug-report bundle holds counts, reasons and masked log tails, nothing private."""
 
 from __future__ import annotations
 

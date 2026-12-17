@@ -1,5 +1,5 @@
-"""Spec 1 (docs/design/v5-research/REVIEW-1005.md §4): bulk edits that leave no stale rows,
-a second start that parses nothing (the store, since R71) and serving before the index is
+"""Spec 1 (docs/design/v5-research/REVIEW-1005.md): bulk edits that leave no stale rows,
+a second start that parses nothing (the store, since) and serving before the index is
 built. Synthetic vaults only."""
 
 import shutil

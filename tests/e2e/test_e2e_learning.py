@@ -1,5 +1,5 @@
-"""E3 Learning loop (docs/design/v6/TEST-PLAN.md §4): start, ask, grade, a spot-check flip that
-keeps the ask's links (G1), end and undo, then the fold against `keepfold today` and `replay`.
+"""E3 Learning loop (docs/design/v6/TEST-PLAN.md): start, ask, grade, a spot-check flip that
+keeps the ask's links, end and undo, then the fold against `keepfold today` and `replay`.
 In-process: the MCP server over the SDK's memory connection, the CLI through CliRunner."""
 
 import json
@@ -89,7 +89,7 @@ def test_e3_learning_loop(root, tmp_path):
         )
         assert again["error"] == "invalid_argument" and "already graded" in again["message"]
 
-        # 3. reflect lists the grade to spot-check; a flip keeps the ask's links (G1)
+        # 3. reflect lists the grade to spot-check; a flip keeps the ask's links
         gid = next(e["id"] for e in events(root) if e["kind"] == "grade")
         rows = (await call("keepfold_reflect"))["spot_check"]
         assert [r["event_id"] for r in rows] == [gid]

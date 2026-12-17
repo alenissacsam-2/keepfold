@@ -1,4 +1,4 @@
-"""E1 New user (docs/design/v6/TEST-PLAN.md §4): init, doctor, the app's setup and a ChatGPT
+"""E1 New user (docs/design/v6/TEST-PLAN.md): init, doctor, the app's setup and a ChatGPT
 import, a Chrome history import, ask, the dashboard, the MCP tools over stdio, then Quit. Every
 process is a real `keepfold` subprocess on a fresh home; nothing private leaks to stdout or MCP."""
 

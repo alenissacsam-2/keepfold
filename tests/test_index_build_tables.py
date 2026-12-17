@@ -16,7 +16,7 @@ from keepfold.vault import Vault
 pytestmark = pytest.mark.usefixtures("home")
 
 WORDS = ["alpha", "beta", "gamma", "café", "naïve", "മലയാളം", "हिंदी", "Straße", "omega", "delta"]
-# sha256 of `dump()` over `make_vault(60)`, taken on the base commit (5ba87201) before B5
+# sha256 of `dump` over `make_vault(60)`, taken on the base commit (5ba87201) before
 BASE_DIGEST = "7c67974154719376abccd3775004dd51890c83d93adeb18566ffdca752d6275c"
 
 

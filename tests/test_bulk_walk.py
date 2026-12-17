@@ -1,4 +1,4 @@
-"""R58 T8d: the read-only walk reads the store in bulk (one query a kind, the stat from the
+"""T8d: the read-only walk reads the store in bulk (one query a kind, the stat from the
 directory listing). Over a small generated vault of fresh, edited-outside, private, unconfirmed,
 time-of-day, new and removed pages, the bulk walk gives the notes of the old per-page lookup
 (one point query a page) and, as plain values, of the file walk: ids, kinds, paths, fields,

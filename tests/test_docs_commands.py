@@ -1,4 +1,4 @@
-"""G18: the user docs name only commands, options and files that exist. Read from the code: the
+"""the user docs name only commands, options and files that exist. Read from the code: the
 typer command tree (no subprocess), every `keepfold <command>` phrase in an inline code span or a
 fenced code line, the `--flags` written after that phrase in the same span, and every relative
 `.md` link with its `#anchor` (GitHub's heading slug). `keepfold business` is argparse: skipped."""

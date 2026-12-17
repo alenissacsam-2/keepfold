@@ -1,7 +1,7 @@
 """GT2: the crash points in tests/e2e/_launch.py (KEEPFOLD_E2E_CRASH) and the vault invariant
 checker in tests/harness/invariants.py, on copies of vault_mini under a temp HOME only.
 
-Not gate-marked: these prove the harness, and a G18 gate counting them would go green without a
+Not gate-marked: these prove the harness, and a gate counting them would go green without a
 single recovery test."""
 
 import os

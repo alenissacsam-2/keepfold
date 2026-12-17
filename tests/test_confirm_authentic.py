@@ -136,7 +136,7 @@ def test_a_downgraded_goals_revise_says_it_is_saved_not_waiting(vault):
 
     out = serve(vault, body)
     assert out["changed"] is True and "waits" not in out["next"] and "(ask)" in out["next"]
-    goals = (vault / "me" / "goals.md").read_text("utf-8")  # R13a: a revise says since when
+    goals = (vault / "me" / "goals.md").read_text("utf-8")  # a revise says since when
     assert re.search(r"\n- Pass the Hyland OA \(since \d{4}-\d\d-\d\d\) \^c-", goals)
 
 

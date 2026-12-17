@@ -1,4 +1,4 @@
-"""scripts/gen_vault.py (R58 T3): the rich synthetic vault is deterministic, private-data free,
+"""scripts/gen_vault.py (T3): the rich synthetic vault is deterministic, private-data free,
 in the planned mix, and every page and event reads back through keepfold's own readers."""
 
 import hashlib

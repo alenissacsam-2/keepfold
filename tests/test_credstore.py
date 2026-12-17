@@ -1,4 +1,4 @@
-"""R74: the OS credential store. Each backend runs against a fake of the OS layer (no real
+"""the OS credential store. Each backend runs against a fake of the OS layer (no real
 keychain is touched), the redaction keys move into the store without ever being lost, and one
 real round trip runs only with KEEPFOLD_REAL_KEYCHAIN=1."""
 

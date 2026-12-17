@@ -1,4 +1,4 @@
-"""E4 Cloud opt-in (docs/design/v6/TEST-PLAN.md §4; data-access.md §2-3), in-process through
+"""E4 Cloud opt-in (docs/design/v6/TEST-PLAN.md; data-access.md), in-process through
 the CLI: `keepfold browse deepen` with a real config file, the real CloudRunner over a fake HTTPS
 opener and the fake Ollama as the local model. Off by default; when on, only cloud-audience
 site pages are sent, a secret is skipped and counted, one counts-only audit line is written,

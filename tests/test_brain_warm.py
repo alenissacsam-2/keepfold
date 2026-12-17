@@ -1,4 +1,4 @@
-"""R71 gate "brain warm init + first find": a core built beside another one on the same vault
+"""gate "brain warm init + first find": a core built beside another one on the same vault
 reuses the store's scan while it is fresh (and never past RESCAN_S), the proxy's start imports
 neither logging nor importlib.metadata, and the store's rowid map follows a write in place."""
 

@@ -1,4 +1,4 @@
-"""G14: a backup carries an allow-listed subset of the settings, `keepfold backup import-key` puts
+"""a backup carries an allow-listed subset of the settings, `keepfold backup import-key` puts
 the written recovery key into a new computer's credential store, and `--with-chats` adds the
 local chat history. Scrypt runs at log2 N = 10; the credstore is the file store under a temp
 home; nothing here touches the real ~/.keepfold."""

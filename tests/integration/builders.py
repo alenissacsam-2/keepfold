@@ -1,4 +1,4 @@
-"""Synthetic inputs shared by the integration and E2E tests (docs/design/v6/TEST-PLAN.md §3):
+"""Synthetic inputs shared by the integration and E2E tests (docs/design/v6/TEST-PLAN.md):
 a Chromium History file, a fake %LOCALAPPDATA% of browser profiles, a ChatGPT export zip, and
 the fake Ollama. Never a real profile or export."""
 

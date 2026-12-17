@@ -57,7 +57,7 @@ def test_runs_pair_only_on_the_same_day_and_index_across_commits(root, monkeypat
 
 
 def test_bare_eval_runs_all(root, monkeypatch):  # noqa: F811
-    """review r4 S2: `keepfold eval` alone is `keepfold eval all`, history row and all."""
+    """review r4 `keepfold eval` alone is `keepfold eval all`, history row and all."""
     monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
     Keepfold(Vault(root)).keepfold_recall("vehicle")
     first = run(root, "aaa", monkeypatch)

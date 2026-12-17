@@ -1,4 +1,4 @@
-"""SPEC-privacy-gate §5 Matrix: every viewer x audience x kind x switch/flag against may_see,
+"""SPEC-privacy-gate Matrix: every viewer x audience x kind x switch/flag against may_see,
 plus audience_of cases that check the helpers delegate to the existing rules."""
 
 from itertools import product
@@ -20,7 +20,7 @@ from keepfold.browse.privacy import Settings
 from keepfold.vault import Note
 
 S, L, C = Audience.SKIP, Audience.LOCAL, Audience.CLOUD
-# The spec's §2 table, written out. A cell is True/False, a condition, or {kind: condition}.
+# The spec's table, written out. A cell is True/False, a condition, or {kind: condition}.
 # Conditions: "private_flag", "private_flag+tty" (both), "cloud_opt_in", "sw:<switch>"
 # (Chat's switch on).
 MATRIX = {
@@ -157,7 +157,7 @@ def test_audience_of_study():
 
 
 def test_exams_and_job_applications_have_a_scope(tmp_path):
-    """R12: assessments sit under learning and applications under career, so a coding or
+    """assessments sit under learning and applications under career, so a coding or
     unknown profile is not served them (profiles.withheld) and `all` still is."""
     from keepfold import access, profiles
     from keepfold.vault import Vault

@@ -96,7 +96,7 @@ def test_only_confirmed_and_typed_live_lines_leave(root):
         "- Finish thesis",
     ):
         assert want in text, want
-    # S1/W1b: a web link on me/preferences is held (G6) until Keep it, so that line stays out
+    # a web link on me/preferences is held until Keep it, so that line stays out
     for leak in (
         "Typed by hand",
         "emoji",
@@ -214,4 +214,4 @@ def test_mcp_config_snippet(root):
     entry = json.loads(r.stdout)["mcpServers"]["keepfold"]
     assert entry["args"] == ["mcp", "--vault", str(root.resolve())]
     new = CliRunner().invoke(app, ["setup", "--print-mcp-config", "--vault", str(root)])
-    assert new.exit_code == 0 and new.output == r.output  # review r4 S8
+    assert new.exit_code == 0 and new.output == r.output  # review r4

@@ -1,4 +1,4 @@
-"""R37 T2 (keepfold.backupkeys): the passphrase rules, the recovery identity, the three custom
+"""T2 (keepfold.backupkeys): the passphrase rules, the recovery identity, the three custom
 stanzas, rekey, the keyring (add, shred, hold, crash) and the KMS lookup. Scrypt runs at log2 N =
 10 here (seal.SCRYPT_LOG2N); credstore is always the file store under the test's temp home."""
 

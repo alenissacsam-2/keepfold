@@ -1,4 +1,4 @@
-"""R6: the no-model fact harvest (fact_harvest.tier0) and its eval (tests/fixtures/
+"""the no-model fact harvest (fact_harvest.tier0) and its eval (tests/fixtures/
 harvest_eval.json, `keepfold eval harvest-facts`), promotions held for the Review (G-Q9-14, also
 for //pref and //fact), `exposed: true` on a page keepfold_add writes in an exposed session
 (G-Q9-15) and thinking traces stripped from imported turns. No model runs or loads."""
@@ -204,7 +204,7 @@ def test_a_promotion_tag_is_proposed_not_saved(root):
 
     from keepfold.events import local_day
 
-    # D-15: on a said path (the prime hook) a plain //fact saves, a promotion still waits
+    # on a said path (the prime hook) a plain //fact saves, a promotion still waits
     day = local_day(datetime.now(UTC))
     out = tags.apply_in(
         Vault(root),

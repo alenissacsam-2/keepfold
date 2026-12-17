@@ -1,4 +1,4 @@
-"""scripts/bench_scale.py's R71 modes: each runs at 200 pages and prints its `<mode>:` line, a
+"""scripts/bench_scale.py's modes: each runs at 200 pages and prints its `<mode>:` line, a
 number or "not available" (until the feature it measures exists); the 1M generator streams."""
 
 import importlib.util

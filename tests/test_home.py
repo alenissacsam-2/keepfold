@@ -136,7 +136,7 @@ def test_version_moves_with_events_and_notes_only(root):
 
 
 def test_version_follows_the_vectors_search_uses(root, monkeypatch):
-    """SEARCH4c: once search uses another model's store, that store's saves move the stamp and
+    """once search uses another model's store, that store's saves move the stamp and
     the fast store's no longer do; the switch itself moves it too."""
     from keepfold import semantic
 

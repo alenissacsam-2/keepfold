@@ -1,4 +1,4 @@
-"""S10b: what the anchor costs a keepfold_recall at 10,000 pages: the time inside
+"""what the anchor costs a keepfold_recall at 10,000 pages: the time inside
 `anchor.serve`, timed on each call, three rounds per question, the median per question.
 Bar: 0.5 ms or less on a question with no outside hit (a scan of tags that are already
 computed), 3 ms or less on one with an outside hit (one keyword lookup, at most ANCHOR_POOL

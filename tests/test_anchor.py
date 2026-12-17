@@ -1,4 +1,4 @@
-"""S10b: the user's own statement is placed directly above an outside claim on the same question.
+"""the user's own statement is placed directly above an outside claim on the same question.
 Pure core (`keepfold.anchor`): plain dicts and lambdas, no vault."""
 
 import pytest
@@ -365,7 +365,7 @@ def test_a_question_frame_is_no_slot_the_claim_must_share():
 
 def test_lazy_rows_anchor_like_resident_rows():
     """A LazyRow serves its body from __missing__, which `{**row}` never calls: the copy
-    anchor.place makes of it must still carry the body (S3 on a vault above the lazy threshold)."""
+    anchor.place makes of it must still carry the body (on a vault above the lazy threshold)."""
     from keepfold.index_store import LazyRow
 
     class Store:

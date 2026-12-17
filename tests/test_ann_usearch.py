@@ -1,4 +1,4 @@
-"""R58 T4u: the USearch tier. Skipped when the optional `ann` extra is not installed."""
+"""T4u: the USearch tier. Skipped when the optional `ann` extra is not installed."""
 
 import json
 import zlib

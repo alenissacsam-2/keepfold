@@ -1,4 +1,4 @@
-"""Builds the MemPalace fixtures (R81 T25): `uv run python tests/mempalace_fixture_build.py <dir>`.
+"""Builds the MemPalace fixtures (T25): `uv run python tests/mempalace_fixture_build.py <dir>`.
 
 Plain CREATE TABLE and INSERT statements for the tables and columns the adapter reads, in the
 shapes of a hands-on MemPalace run (Chroma backend and sqlite_exact backend). Every name and fact

@@ -1,4 +1,4 @@
-"""Date phrases in Hindi, Malayalam and Chinese (R13): each language's relative words, month
+"""Date phrases in Hindi, Malayalam and Chinese: each language's relative words, month
 names and numerals read to the same days the English words give, and English is unchanged."""
 
 import random

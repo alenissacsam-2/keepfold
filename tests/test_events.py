@@ -318,7 +318,7 @@ def void(ev, e, now=NOON + timedelta(days=1)):
 
 
 def test_void_checks_already_voided_under_the_lock(ev, monkeypatch):
-    """B11: the 'already voided' read ran outside the lock, so two voids could both pass it."""
+    """the 'already voided' read ran outside the lock, so two voids could both pass it."""
     e = problem_status(ev, "lc-167", "solved", NOON)
     real, depths = EventLog.iter_events, []
 
@@ -357,7 +357,7 @@ def test_void_solve_keeps_a_later_hand_edit(ev):
 
 @pytest.mark.parametrize("bad", [{"score": [90]}, {"score": True}, {"date": "soon"}])
 def test_a_bad_assessment_result_writes_nothing(ev, bad):
-    """B10: a bad score failed after the note was created, leaving a partial write."""
+    """a bad score failed after the note was created, leaving a partial write."""
     with pytest.raises(VaultError):
         events.log_assessment(
             ev, session="cli", source="self", assessment="new-oa", outcome="pass", now=NOON, **bad
@@ -702,7 +702,7 @@ def test_iter_events_second_call_at_50k(ev, capsys):
 @pytest.mark.slow
 @pytest.mark.perf
 def test_iter_events_cold_at_20k_with_a_ledger(ev, home, capsys):
-    """R17b: redacting on read, with words a forget made hot in nearly every event (S10)."""
+    """redacting on read, with words a forget made hot in nearly every event."""
     import random
     import time
 

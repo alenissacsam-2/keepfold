@@ -436,7 +436,7 @@ def test_cli_imports_and_source_overrides(root_plain):
 
 
 def test_cli_private_is_refused_for_chats_and_google_activity(root_plain):
-    """G5: chats and Google activity have no private mode; --private refuses, writing nothing."""
+    """chats and Google activity have no private mode; --private refuses, writing nothing."""
     for f in ("perplexity_thread.md", "takeout_MyActivity.json"):
         r = runner.invoke(
             app, ["import", str(EXPORTS / f), "--private", "--vault", str(root_plain)]

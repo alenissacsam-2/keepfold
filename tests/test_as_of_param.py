@@ -1,4 +1,4 @@
-"""B4 T2: `keepfold_recall(as_of=...)` names the R07 range itself (a day, or a month for the whole
+"""T2: `keepfold_recall(as_of=...)` names the range itself (a day, or a month for the whole
 month) instead of the question's words. It only adds or overrides the `as_of` block."""
 
 from __future__ import annotations

@@ -124,7 +124,7 @@ def test_event_budget_hint_once(root, monkeypatch):
 
 
 def test_open_event_lets_sweep_close_and_commit_a_patch_only_session(root, monkeypatch):
-    monkeypatch.setattr(session_mod, "_pid_alive", lambda pid: False)  # B2: its server is gone
+    monkeypatch.setattr(session_mod, "_pid_alive", lambda pid: False)  # its server is gone
     clock = SimpleNamespace(t=T0)
     mgr = session_mod.SessionManager(Vault(root), clock=lambda: clock.t)
     s = mgr.start("learn")
@@ -182,7 +182,7 @@ def test_init_appends_workspace_ignore_once(root):
         "browse/private/",  # C3
         "archive/chats/",
         ".*.tmp",
-    ]  # v9 C5, D1
+    ]  # v9 C5,
 
 
 def test_norm_answer():

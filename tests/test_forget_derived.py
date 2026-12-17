@@ -1,4 +1,4 @@
-"""EDGE B1 T3: after `keepfold forget`, `verify_forgotten.verify` finds no copy of the forgotten
+"""EDGE T3: after `keepfold forget`, `verify_forgotten.verify` finds no copy of the forgotten
 string in a store Keepfold DERIVES from the pages: the full-text index, the vectors, the chat
 import state, the recall log and X-ray, the index page, Today.md, the chat transcripts, the
 sessions and events. One fixture vault is built through the real paths, forgotten through the

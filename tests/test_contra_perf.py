@@ -1,7 +1,7 @@
-"""R61 F2 performance of the night pass `nli` (rules only), synthetic vaults only. Run alone:
+"""F2 performance of the night pass `nli` (rules only), synthetic vaults only. Run alone:
 uv run pytest -m perf -n 0 -p no:randomly tests/test_contra_perf.py -q -s
 
-Asserted bars (R61 section 5): (a) a tick with no changed page costs at most 1 s (median of 3
+Asserted bars (section 5): (a) a tick with no changed page costs at most 1 s (median of 3
 rounds of 3 runs, alternating with a floor: opening the index and the ledger, no pass; the
 first such tick fingerprints the vault and is reported apart); (b) every tick, backlog or not,
 returns within CAP_S + 1 s; (c) the full rules-only backlog (the per-day read/new-flag budgets

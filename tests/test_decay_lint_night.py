@@ -1,4 +1,4 @@
-"""R16: decay orders "worth a look again" prompts only (never search, levels or truth), and the
+"""decay orders "worth a look again" prompts only (never search, levels or truth), and the
 night lint pass hands orphans and recorded contradictions to the morning letter."""
 
 import os

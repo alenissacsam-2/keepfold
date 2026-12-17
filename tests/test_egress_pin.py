@@ -1,4 +1,4 @@
-"""R75 (H4): the address check, the pinned connection, NAT64, and sync clients only.
+""": the address check, the pinned connection, NAT64, and sync clients only.
 
 No test here reaches a network: resolvers are replaced, `socket.create_connection` is a recorder,
 and the asyncio test is refused before any connect."""
@@ -502,7 +502,7 @@ ASYNC_NAMES = {
     "create_connection_async",
 }
 ASYNC_MODULES = {"aiohttp", "httpx2", "httpx", "websockets"}
-# module: why an async client is there though outbound calls are sync (R75)
+# module: why an async client is there though outbound calls are sync
 ASYNC_ALLOWED = {
     "bridge.py": "member side: the MCP SDK's transport is async; it connects only to the team "
     "server the member joined (an address the member typed, over a pinned CA), "

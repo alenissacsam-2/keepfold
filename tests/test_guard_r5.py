@@ -1,7 +1,7 @@
-"""R5 (Gemini round 5): what agents trust most cannot be changed behind the owner's back.
-R5a: a line on me/core, me/setup or the teaching contract that Keepfold did not write and that
+"""(Gemini round 5): what agents trust most cannot be changed behind the owner's back.
+a line on me/core, me/setup or the teaching contract that Keepfold did not write and that
 was not there at the baseline is served nowhere until the Review card's Keep; Remove takes it
-out. R5d: an inferred about-me line one AI app wrote is not served to another app."""
+out. an inferred about-me line one AI app wrote is not served to another app."""
 
 import datetime as dt
 

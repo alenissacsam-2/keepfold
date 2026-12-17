@@ -1,1 +1,1 @@
-"""Shared test harnesses (D21 §2): the vault invariant checker in `invariants`."""
+"""Shared test harnesses: the vault invariant checker in `invariants`."""

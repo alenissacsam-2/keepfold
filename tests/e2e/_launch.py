@@ -3,7 +3,7 @@ embedder (no model download), no browser opened, browser history read from %LOCA
 every OS, and Ollama's fixed port 11434 redirected to the one the test picked
 (KEEPFOLD_E2E_OLLAMA, else refused). No src/ change is needed.
 
-KEEPFOLD_E2E_CRASH=<module:qualname>[#n] arms a crash point (D21 §2.2): the n-th call (default 1)
+KEEPFOLD_E2E_CRASH=<module:qualname>[#n] arms a crash point: the n-th call (default 1)
 of that function prints `CRASHPOINT <spec>` to stderr and ends the process with os._exit(86)
 before the function runs. A spec naming no function exits 1 at start, so a moved point fails
 loudly instead of never firing. Only lookups through the attribute see the wrap: a caller that

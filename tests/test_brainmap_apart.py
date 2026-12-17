@@ -1,4 +1,4 @@
-"""R58 T8c: brainmap._apart searches only from the points still overlapping (and in tiers by
+"""T8c: brainmap._apart searches only from the points still overlapping (and in tiers by
 radius) and gives the points the search of every point at twice the largest radius gave."""
 
 import hashlib
@@ -142,7 +142,7 @@ def test_level_opens_a_pile_onto_the_samples():
 @pytest.mark.parametrize("cell", [None, 1.0, 3.0])
 @pytest.mark.parametrize("stable", [True, False])
 def test_pairs_are_the_same_for_any_cell_size_and_sort(cell, stable):
-    """R58 T8h: `_pairs` with bigger cells (one hash shared by several `h`), a cache, or an
+    """T8h: `_pairs` with bigger cells (one hash shared by several `h`), a cache, or an
     unstable sort finds the pairs a brute-force search does, with their differences."""
     rng = np.random.default_rng(2)
     p = rng.random((400, 3)) * 5
@@ -155,7 +155,7 @@ def test_pairs_are_the_same_for_any_cell_size_and_sort(cell, stable):
     assert np.array_equal(d, p[a] - p[b])
 
 
-def _ellipsoid_before(p, c, r):  # the code before R58 T8h, one part at a time
+def _ellipsoid_before(p, c, r):  # the code before T8h, one part at a time
     q = p - np.asarray(c)
     rad = np.empty_like(q)
     rad[:, 0], rad[:, 1], rad[:, 2] = r[0], np.where(q[:, 1] >= 0, r[1], r[2]), r[3]
@@ -166,7 +166,7 @@ def _ellipsoid_before(p, c, r):  # the code before R58 T8h, one part at a time
 
 
 def test_volume_and_distance_kernels_give_the_floats_they_gave():
-    """R58 T8h: the parts of the brain's field, a capsule and the squared distances of a snap
+    """T8h: the parts of the brain's field, a capsule and the squared distances of a snap
     are the numbers of the code before the vectorizing (bit for bit)."""
     rng = np.random.default_rng(7)
     p = rng.uniform(-1.2, 1.2, (700, 3))
@@ -194,7 +194,7 @@ def test_volume_and_distance_kernels_give_the_floats_they_gave():
     assert np.array_equal(brainmap._near2(c, x), ((c[:, None] - x.T[None]) ** 2).sum(2))
 
 
-# ---- R58 T8i: the pushes of every region in one array --------------------------------------
+# ---- T8i: the pushes of every region in one array --------------------------------------
 
 
 def _segments(seed, nseg, size, with_dup=True):
@@ -221,7 +221,7 @@ def _segments(seed, nseg, size, with_dup=True):
 @settings(max_examples=40, deadline=None)
 @given(st.integers(0, 10**6), st.integers(1, 6), st.integers(1, 60), st.booleans())
 def test_pairs_seg_is_the_pairs_of_each_set(seed, nseg, size, stable):
-    """R58 T8i: one `_pairs_seg` over several sets gives each set what `_pairs` gives it (same
+    """T8i: one `_pairs_seg` over several sets gives each set what `_pairs` gives it (same
     pairs, same differences, no pair across two sets): in the same order when `stable`."""
     p, seg, off, w, h, qs = _segments(seed, nseg, size)
     q = np.concatenate([off[j] + qs[j] for j in range(nseg)]).astype(np.int64)
@@ -241,7 +241,7 @@ def test_pairs_seg_is_the_pairs_of_each_set(seed, nseg, size, stable):
 
 
 def test_pairs_seg_takes_the_search_path_with_too_many_cells():
-    """R58 T8i: with over 2^22 cells (a tiny cell side) the lookup is a search: the same pairs,
+    """T8i: with over 2^22 cells (a tiny cell side) the lookup is a search: the same pairs,
     in the same order."""
     rng = np.random.default_rng(4)
     p = np.concatenate([rng.random((40, 3)), rng.random((25, 3))])
@@ -397,7 +397,7 @@ def _sets(seed, nseg, size, with_still):
 @settings(max_examples=20, deadline=None)
 @given(st.integers(0, 10**6), st.integers(1, 6), st.integers(2, 100), st.booleans())
 def test_apart_many_is_each_set_alone(seed, nseg, size, with_still):
-    """R58 T8i: the pushes of several sets in one array leave each set as the T8h `_apart` run on
+    """T8i: the pushes of several sets in one array leave each set as the T8h `_apart` run on
     it alone leaves it, bit for bit, and `keep` gets each set the same rows and points in the same
     rounds."""
     p, off, rad, keys, still, h = _sets(seed, nseg, size, with_still)
@@ -434,7 +434,7 @@ def test_apart_many_is_each_set_alone(seed, nseg, size, with_still):
 
 
 def test_batches_of_rows_give_the_rows_of_their_parts():
-    """R58 T8i: `_field`, `_assign` and a row norm of several regions' points at once are the
+    """T8i: `_field`, `_assign` and a row norm of several regions' points at once are the
     concatenation of each region's own (bit for bit): what lets `settle` run on all at once."""
     rng = np.random.default_rng(11)
     p = rng.uniform(-1.2, 1.2, (900, 3))
@@ -461,7 +461,7 @@ def test_batches_of_rows_give_the_rows_of_their_parts():
 
 
 def test_a_row_on_the_edge_of_the_margin_is_decided_by_its_own_batch(monkeypatch):
-    """R58 T8i: `_field_in` re-evaluates a part with a row within 1e-9 of -MARGIN / 2 on its own;
+    """T8i: `_field_in` re-evaluates a part with a row within 1e-9 of -MARGIN / 2 on its own;
     a part clear of the edge keeps the values of the whole batch."""
     m = brainmap.MARGIN
 
@@ -533,7 +533,7 @@ def _room_t8h(
 @settings(max_examples=25, deadline=None)
 @given(st.integers(0, 10**6), st.integers(1, 6), st.integers(1, 120), st.floats(1.0, 1.6))
 def test_room_many_is_each_set_alone(seed, nseg, size, gap):
-    """R58 T8i: the room pass of several sets in one array leaves each set as the T8h `_room` run
+    """T8i: the room pass of several sets in one array leaves each set as the T8h `_room` run
     on it alone leaves it, bit for bit (groups on some, some with nothing to move, copies of a
     point), and `keep` gets each set the same rows and points in the same rounds."""
     rng = np.random.default_rng(seed)
@@ -668,7 +668,7 @@ def _embed_t8h(v: np.ndarray, key: str) -> np.ndarray:
     st.sampled_from([np.float32, np.float64]),
 )
 def test_embed_many_is_each_lobe_alone(seed, sizes, dtype):
-    """R58 T8i: the relaxation of several lobes in one array gives each lobe the 3-D map the T8h
+    """T8i: the relaxation of several lobes in one array gives each lobe the 3-D map the T8h
     `_embed` gave it alone, bit for bit (lobes of under 4 pages, the Gram-matrix PCA and the
     covariance one, both float widths)."""
     rng = np.random.default_rng(seed)

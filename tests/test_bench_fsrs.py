@@ -94,7 +94,7 @@ def test_replay_matches_the_forgetting_curve_and_both_rows_agree():
     default = bf.replay(history, scored, "fsrs6_default")
     assert keep.keys() == default.keys() and len(keep) == 75
     decay = -0.1542
-    first = scored[15]  # card 6, its second review: one day after a Good, S0(Good) = w[2]
+    first = scored[15]  # card 6, its second review: one day after a Good (initial stability w[2])
     assert history[first[0]][first[1]][2] == 1
     s0 = 2.3065
     expect = (1 + (0.9 ** (1 / decay) - 1) * 1 / s0) ** decay

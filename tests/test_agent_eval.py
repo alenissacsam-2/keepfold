@@ -1,4 +1,4 @@
-"""R12 `keepfold eval agent`: Layer A (no model) per case, so a regression names its case; Layer
+"""`keepfold eval agent`: Layer A (no model) per case, so a regression names its case; Layer
 B's pass^3 on a fake runner; the command's lines and JSON."""
 
 import json

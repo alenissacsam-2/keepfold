@@ -1,4 +1,4 @@
-"""R58 T4: the `ann` seam. Exact is the only built tier; above EXACT_LIMIT_ROWS the seam asks for
+"""T4: the `ann` seam. Exact is the only built tier; above EXACT_LIMIT_ROWS the seam asks for
 an approximate one, falls back to exact when there is none (or its file is stale), and never lets
 a page that is not live in the matrix come back from any tier."""
 

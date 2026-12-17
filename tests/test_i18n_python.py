@@ -1,8 +1,8 @@
-"""G19 slice S2: the app's Python strings go through keepfold.i18n at the moment they are shown.
+"""slice the app's Python strings go through keepfold.i18n at the moment they are shown.
 
 A tiny `hi` table in a temp language dir stands in for the real one (those entries arrive with
 the translation slices); with `en` every text is byte-identical to the English source. The
-literal check at the end is the Python half of the plan's done bar (§8 item 2)."""
+literal check at the end is the Python half of the plan's done bar (item 2)."""
 
 from __future__ import annotations
 
@@ -398,7 +398,7 @@ def test_english_is_byte_identical(vault, monkeypatch):
     )
 
 
-# ---- the Python literal check (G19 plan §8 item 2) -------------------------------------------
+# ---- the Python literal check (plan item 2) -------------------------------------------
 
 SRC = Path(desktop.__file__).parent.parent
 IN_SCOPE = [

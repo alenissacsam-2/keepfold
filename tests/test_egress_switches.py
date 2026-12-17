@@ -1,4 +1,4 @@
-"""G19 (PLAN 4.3, D21): every outside call in `egress.REGISTRY` has a switch. Per entry: with its
+"""(PLAN 4.3): every outside call in `egress.REGISTRY` has a switch. Per entry: with its
 switch off nothing is attempted, with it on the attempt is recorded (so no case passes
 vacuously). Attempts are counted by the `offline` socket guard (test_egress_runtime) and a
 `subprocess.Popen` recorder for the downloads that go through a child (winget, uv pip,
@@ -377,7 +377,7 @@ def test_the_real_app_answers_get_api_egress(env, root):
     assert env.attempts() == []
 
 
-# ---- D-20 / D22: the Windows quiet check only tells ------------------------------------------
+# ---- / the Windows quiet check only tells ------------------------------------------
 
 
 def _release(version=(9, 0, 0)):

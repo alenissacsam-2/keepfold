@@ -1,4 +1,4 @@
-"""R72 T1: the shared View of the merged log (events.View, EventLog.view, changed_from).
+"""T1: the shared View of the merged log (events.View, EventLog.view, changed_from).
 
 The oracle for the log's content is the old way (`_merged` + sort over every file); the oracles for
 the digests and the kind sub-sequences are plain recomputes."""
@@ -422,7 +422,7 @@ def counts(evs):
 @settings(max_examples=60, deadline=None, suppress_health_check=list(HealthCheck))
 @given(st.lists(st.lists(op, min_size=1, max_size=4), min_size=1, max_size=12))
 def test_an_incremental_fold_matches_the_full_fold(batches):
-    """R31's test_incremental_fold_matches_the_full_fold on the View: a counting fold resumed at
+    """'s test_incremental_fold_matches_the_full_fold on the View: a counting fold resumed at
     stable(token), from a state kept at the last token, equals the full fold after every batch."""
     with tempfile.TemporaryDirectory() as d:
         ev = EventLog(Vault(Path(d)))

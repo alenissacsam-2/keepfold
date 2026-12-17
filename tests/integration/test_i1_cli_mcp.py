@@ -1,4 +1,4 @@
-"""I1 CLI <-> vault <-> index <-> MCP (docs/design/v6/TEST-PLAN.md §3): what the CLI writes the
+"""I1 CLI <-> vault <-> index <-> MCP (docs/design/v6/TEST-PLAN.md): what the CLI writes the
 MCP server finds, a grade shows the same level on both sides, a void undoes it on both, and
 an event key written again after `keepfold undo` lands (board verdict #17)."""
 

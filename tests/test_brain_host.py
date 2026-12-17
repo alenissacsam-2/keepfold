@@ -1,4 +1,4 @@
-"""R71 D: the brain host. One brain per vault, elected by an OS lock; found through the files
+"""D: the brain host. One brain per vault, elected by an OS lock; found through the files
 under ~/.keepfold/brains/; ops `prime`, `ping` and `yield`; the app takes over by asking a
 running daemon to yield. The daemon runs here as a real `keepfold brain` process (killed in
 teardown), and in a thread where a test needs its internals."""
@@ -484,7 +484,7 @@ def test_cli_brain_command(vault, monkeypatch):
 
 
 def test_the_brain_writes_fold_checkpoints_and_flushes_them_at_shutdown(vault, monkeypatch):
-    """R72 T6: the brain turns the disk tier on at start and calls `foldcache.flush()` once when
+    """T6: the brain turns the disk tier on at start and calls `foldcache.flush` once when
     it stops; a flush that raises does not stop it from leaving cleanly."""
     from keepfold import foldcache
 

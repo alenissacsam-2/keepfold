@@ -1,4 +1,4 @@
-"""W6: `keepfold clip`. `webfetch.fetch` is replaced (no network); the write is the real one."""
+"""`keepfold clip`. `webfetch.fetch` is replaced (no network); the write is the real one."""
 
 import pytest
 from typer.testing import CliRunner

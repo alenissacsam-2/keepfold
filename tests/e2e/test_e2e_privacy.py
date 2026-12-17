@@ -1,4 +1,4 @@
-"""E2 Privacy (docs/design/v6/TEST-PLAN.md §4), in-process. The owner's rule: Claude may see
+"""E2 Privacy (docs/design/v6/TEST-PLAN.md), in-process. The owner's rule: Claude may see
 browsing except the hidden categories. A synthetic History with adult, health, money, bank,
 sign-in and secret-URL rows goes through `keepfold browse import` under three settings; then
 every surface that leaves the vault (public browse files, index rows, the MCP read tools,
@@ -259,7 +259,7 @@ def test_e2_privacy(world, home):
     outputs.append(cli("browse", "import", "--vault", root))
     everything = tree(root)  # .keepfold and .git included
     assert not hits(everything, DROPPED + ADULT), hits(everything, DROPPED + ADULT)
-    # private pages are committed to the vault's local git like any page (browse-brain.md §2,
+    # private pages are committed to the vault's local git like any page (browse-brain.md,
     # "known and accepted"); .keepfold/browse/ is the local archive's own cache
     outside = {
         k: v

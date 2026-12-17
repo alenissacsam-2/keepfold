@@ -1,4 +1,4 @@
-"""S07: implicit supersede. A newer line with the same subject and another value (amount, number,
+"""implicit supersede. A newer line with the same subject and another value (amount, number,
 time, date, count) and no update word holds back the older one and is served "was X, now Y?
 (ask)"; a line with another subject or qualifier is another attribute and both stay current. The
 cases are written for this file, in en, hi-roman, ml-roman, hi-deva, ml-script and zh; none comes

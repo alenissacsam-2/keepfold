@@ -1,4 +1,4 @@
-"""W4 PICKS (PLAN §13.1): Home follows the picks (pin, then the last 30 days' activity, then pick
+"""PICKS (PLAN): Home follows the picks (pin, then the last 30 days' activity, then pick
 order), Settings > About you changes the picks and the goal lines (through keepfold_patch), the
 starter playbooks copy as the user's own pages, and no pick reaches prime, context or the X-ray.
 Made-up vaults only."""

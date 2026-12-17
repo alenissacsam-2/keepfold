@@ -1,4 +1,4 @@
-"""G0 (TEAM-SERVER-DESIGN §5, gate 1): a vault marked as business (`.keepfold/business.json`)
+"""(TEAM-SERVER-DESIGN, gate 1): a vault marked as business (`.keepfold/business.json`)
 with no business package and no filter registered serves nothing on any read path, and takes
 no write. Canaries sit in a page's id, title, body and a field, in a playbook, a project, a
 concept, me/profile.md and two events. The vault was used first, then marked: its index

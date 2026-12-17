@@ -200,7 +200,7 @@ def test_inbox_add(vault):
 
 
 def test_inbox_add_keeps_an_obsidian_edit_made_meanwhile(vault, monkeypatch):
-    """B13: the same unchecked read-modify-write of inbox.md as the server's proposals."""
+    """the same unchecked read-modify-write of inbox.md as the server's proposals."""
     from test_vault import racer
 
     inbox_add(vault, "Tries")
@@ -276,7 +276,7 @@ def test_add_refuses_id_used_by_another_kind(vault, cat):
     assert "lc-1" not in Catalog.load(vault).entries
 
 
-def test_inbox_add_uses_the_0400_rollover(vault, monkeypatch):  # §15.2 N11
+def test_inbox_add_uses_the_0400_rollover(vault, monkeypatch):  # N11
     late = dt.datetime(2026, 11, 14, 2, 30).astimezone()  # 02:30 local: still the 13th
 
     class Frozen(dt.datetime):

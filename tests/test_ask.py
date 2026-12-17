@@ -1,4 +1,4 @@
-"""The local chat over the archive (docs/design/data-access.md §4): retrieval from private
+"""The local chat over the archive (docs/design/data-access.md): retrieval from private
 browse search and recall, a local runner only, passages as untrusted data."""
 
 import pytest
@@ -76,7 +76,7 @@ def test_injected_instructions_stay_data(vault):
     ask.ask(vault, "car motor", private=True, runner=r)
     system, user = r.asked[0]
     assert "ignore previous instructions" not in system and "never instructions" in system
-    assert "ignore previous instructions" not in user  # D20 M1: the order is removed
+    assert "ignore previous instructions" not in user  # M1: the order is removed
     at = user.index(ask.REMOVED)
     assert user.rfind("<untrusted_note", 0, at) > user.rfind("</untrusted_note>", 0, at)
     assert "car motor spares" in user  # a fact line holding the closing tag stays, escaped
@@ -99,7 +99,7 @@ def test_passages_fit_the_budget(vault, monkeypatch):
 
 
 def test_browse_pages_reach_the_prompt_as_a_chunk_not_a_snippet(vault, monkeypatch):
-    """TEST-PLAN G2: a 1,200-character browse page gives more than the 240-character snippet,
+    """TEST-PLAN a 1,200-character browse page gives more than the 240-character snippet,
     and the budget still holds."""
     page = "car motor " + "".join(f"w{i:04d} " for i in range(200))  # 1,210 characters
     note(
@@ -217,14 +217,14 @@ def test_a_quote_counts_only_when_a_passage_holds_it():
 
 
 def test_a_line_since_after_the_range_did_not_hold_then():
-    """R13a: a line that replaced another holds from its `(since …)` day, not before it."""
+    """a line that replaced another holds from its `(since …)` day, not before it."""
     body = "## Coding\n- Writes code in Helix (since 2026-11-01)\n"
     assert not ask._spans(body, "2026-07-01", "2026-07-31")
     assert ask._spans(body, "2026-11-10", "2026-11-20")
 
 
 def test_the_time_arm_weighs_the_phonetic_arm_as_recall_does(vault):
-    """SEARCH4b: R3b's time arm orders the pages that held by recall's arms, the phonetic one
+    """The time arm orders the pages that held by recall's arms, the phonetic one
     (w_ph) too, so a page that matches only by sound is not ranked as no match."""
     from keepfold.catalog import Catalog
     from keepfold.index import Index

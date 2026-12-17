@@ -1,8 +1,8 @@
-"""I3 browse build <-> privacy <-> sites <-> vectors (docs/design/v6/TEST-PLAN.md §3), on a
+"""I3 browse build <-> privacy <-> sites <-> vectors (docs/design/v6/TEST-PLAN.md), on a
 synthetic History only: across a settings matrix, no visible file holds a hidden host, title
 or search term; dropped rows are stored nowhere; the private vectors hold the private pages and
 the main vectors do not; a re-import changes no byte; turning visibility off removes the public
-day pages and voids the browse touches (Q12)."""
+day pages and voids the browse touches."""
 
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta

@@ -1,4 +1,4 @@
-"""W2: after a test result the reply asks for one plan line, saved as a track step; a student's
+"""after a test result the reply asks for one plan line, saved as a track step; a student's
 prime, Today.md and start card name one next retrieval question. Made-up vaults only."""
 
 from datetime import UTC, datetime

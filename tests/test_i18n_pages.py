@@ -1,5 +1,5 @@
 # ruff: noqa: F811  (the imported `live` fixture is a parameter below)
-"""G19 S1: the served pages carry the language (html lang, dir, data-script, the `#strings`
+"""the served pages carry the language (html lang, dir, data-script, the `#strings`
 block), `/api/app/language` reads and writes `app.language`, and a snapshot in Hindi inlines
 the Devanagari face. A temp language dir stands in for the real files."""
 
@@ -157,7 +157,7 @@ def test_language_post_keeps_the_other_app_settings_and_relabels_the_tray(live, 
     assert seen == [1] and (cfg["hotkey"], cfg["language"]) == ("Ctrl+Alt+K", "hi")
     live.desktop = type("D", (), {"refresh_tray": lambda self: 1 / 0})()  # a tray failure
     assert call(live, "POST", "/api/app/language", {"language": None})[0] == 200
-    live.desktop = object()  # no hook yet (S2 not merged): fine
+    live.desktop = object()  # no hook yet (not merged): fine
     assert call(live, "POST", "/api/app/language", {"language": "hi"})[0] == 200
     live.desktop = None
 
