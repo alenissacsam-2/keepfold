@@ -84,7 +84,14 @@ def ring(root, b=None) -> list[dict]:
     deadline = time.monotonic() + 10
     while b is not None and not (root / prime_hook.RING).is_file() and time.monotonic() < deadline:
         time.sleep(0.02)
-    return json.loads((root / prime_hook.RING).read_text(encoding="utf-8"))
+    while True:
+        try:
+            return json.loads((root / prime_hook.RING).read_text(encoding="utf-8"))
+        except PermissionError:
+            # Windows refuses a read while the writer's os.replace swaps the file in
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(0.02)
 
 
 def rows(b, n=1) -> list[str]:
