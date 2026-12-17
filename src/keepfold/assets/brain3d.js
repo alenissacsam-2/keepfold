@@ -1520,6 +1520,208 @@ void main() {
     },
   };
 
+  /* ---- the galaxy layout (pure: the numbers of the second view; nothing here draws) ---- */
+  // Every page is a body on a flat circle: `orbit` holds 6 floats a page (cx, cy, cz, radius, phase,
+  // speed), and GALAXY.at gives its place at time t. Systems are the lobes (one sun, the rest planets),
+  // You (me/*) is a small ring round the origin, unsorted chats (archive lobes) a belt outside it, and
+  // pages with no link or no lobe drift on a slow ring outside the outermost system.
+  const GALAXY = (() => {
+    const PHI2 = ((1 + Math.sqrt(5)) / 2) ** 2, DAY_NONE = -1e9;
+    // r0, a: system k sits at radius r0 + a*sqrt(k); c: system radius per sqrt(page); share: a system
+    // takes at most this share of the gap to its nearest neighbour (two shares stay under 1);
+    // kepler, cap: speed = kepler * orbit^-1.5, at most cap (rad/s); slow: the Kepler share of each ring;
+    // me, belt, drift: a ring's radius as [first, spread] times the system gap (me, belt) or the outer edge.
+    const K = { r0: 120, a: 60, c: 3.5, share: 0.45, kepler: 4, cap: 0.6, week: 7,
+      slow: { me: 0.5, belt: 0.3, drift: 0.1 }, me: [0.2, 0.1], belt: [0.42, 0.16], drift: [1.12, 0.12] };
+    const WHO = { member: 0, you: 1, belt: 2, drift: 3 };
+    const fnv = (s) => {  // FNV-1a, 32 bit, over UTF-16 units
+      let h = 0x811c9dc5;
+      for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+      return h >>> 0;
+    };
+    // 'YYYY-MM-DD...' as whole days since 1970 (civil-date arithmetic, no Date: this runs once a page);
+    // no or a bad date is DAY_NONE (the oldest)
+    const dayOf = (s) => {
+      if (typeof s !== 'string' || s.length < 10 || s.charCodeAt(4) !== 45 || s.charCodeAt(7) !== 45) return DAY_NONE;
+      const y0 = s.charCodeAt(0) * 1000 + s.charCodeAt(1) * 100 + s.charCodeAt(2) * 10 + s.charCodeAt(3) - 53328;
+      const m = s.charCodeAt(5) * 10 + s.charCodeAt(6) - 528, d = s.charCodeAt(8) * 10 + s.charCodeAt(9) - 528;
+      if (!(y0 >= 1 && m >= 1 && m <= 12 && d >= 1 && d <= 31)) return DAY_NONE;
+      const y = m <= 2 ? y0 - 1 : y0, era = Math.floor(y / 400), yoe = y - era * 400;
+      const doy = Math.floor((153 * (m > 2 ? m - 3 : m + 9) + 2) / 5) + d - 1;
+      return era * 146097 + yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy - 719468;
+    };
+    const spin = (r, share) => Math.min(K.cap, K.kepler / (r * Math.sqrt(r))) * share;  // r = 0: the cap
+
+    // Links as the brain counts them: undirected, once, between known pages. Targets are resolved once
+    // into a flat list (-1: unknown or itself); a pair that links both ways counts at its lower page,
+    // and a page's own list holds a target once (Python dedupes it).
+    function degrees(pages, ids) {
+      const N = pages.length, off = new Int32Array(N + 1), deg = new Int32Array(N), at = new Map();
+      for (let i = 0; i < N; i++) at.set(ids[i], i);
+      for (let i = 0; i < N; i++) off[i + 1] = off[i] + (Array.isArray(pages[i].links) ? pages[i].links.length : 0);
+      const tgt = new Int32Array(off[N]);
+      for (let i = 0, e = 0; i < N; i++) {
+        const ls = pages[i].links;
+        for (let end = off[i + 1]; e < end; e++) {
+          const t = ls[e - off[i]], j = at.get(typeof t === 'string' ? t : String(t));
+          tgt[e] = j === undefined || j === i ? -1 : j;
+        }
+      }
+      for (let i = 0; i < N; i++) {
+        for (let e = off[i]; e < off[i + 1]; e++) {
+          const j = tgt[e];
+          if (j < 0) continue;
+          if (j < i) {
+            let back = false;
+            for (let f = off[j]; f < off[j + 1] && !back; f++) back = tgt[f] === i;
+            if (back) continue;
+          }
+          deg[i]++; deg[j]++;
+        }
+      }
+      return deg;
+    }
+
+    // Who each page is, its lobe (-1 outside a system) and its day; the member count and the pages
+    // touched this week of every lobe.
+    function classify(pages, ids, lobes, deg, today) {
+      const N = pages.length, L = lobes.length, lobeAt = new Map();
+      for (let k = 0; k < L; k++) lobeAt.set(String(lobes[k].id), k);
+      const who = new Uint8Array(N), lob = new Int32Array(N).fill(-1), day = new Float64Array(N);
+      const size = new Int32Array(L + 1), touched = new Int32Array(L), recent = dayOf(today) - K.week;
+      let latest = DAY_NONE;
+      for (let i = 0; i < N; i++) {
+        const p = pages[i];
+        day[i] = dayOf(p.updated || p.date);
+        if (day[i] > latest) latest = day[i];
+        if (ids[i].startsWith('me/')) { who[i] = WHO.you; continue; }
+        const k = Number.isInteger(p.lobe) && p.lobe >= 0 && p.lobe < L ? p.lobe : lobeAt.get(String(p.cluster)) ?? -1;
+        if (k >= 0 && lobes[k].archive) { who[i] = WHO.belt; continue; }
+        if (k < 0 || deg[i] === 0) { who[i] = WHO.drift; continue; }
+        lob[i] = k; size[k + 1]++;
+        if (day[i] >= recent) touched[k]++;
+      }
+      for (let k = 0; k < L; k++) size[k + 1] += size[k];  // now each lobe's start; size[L] the members
+      return { who, lob, day, size, touched, latest };
+    }
+
+    // The systems: a lobe's centre on the spiral (archive lobes have none), its radius from its pages,
+    // cut to clear its nearest neighbour and the belt. Empty lobes keep their slot and get radius 0.
+    // Returns sys (5 floats a lobe: cx, cy, cz, radius, activity), the lobes with a system, the nearest
+    // centre to the origin (minD) and the outermost edge.
+    function systems(lobes, size, touched) {
+      const L = lobes.length, sys = new Float32Array(5 * L), live = [];
+      for (let k = 0, s = 0; k < L; k++) {
+        if (lobes[k].archive) continue;
+        const n = size[k + 1] - size[k], d = K.r0 + K.a * Math.sqrt(s), ang = s * 2 * Math.PI / PHI2;
+        s++;
+        if (!n) continue;
+        sys[5 * k] = d * Math.cos(ang); sys[5 * k + 2] = d * Math.sin(ang);
+        sys[5 * k + 3] = K.c * Math.sqrt(n); sys[5 * k + 4] = touched[k] / n;
+        live.push(k);
+      }
+      const dist = (a, b) => Math.hypot(sys[5 * a] - sys[5 * b], sys[5 * a + 2] - sys[5 * b + 2]);
+      let minD = Infinity, outer = K.r0;
+      for (const k of live) minD = Math.min(minD, Math.hypot(sys[5 * k], sys[5 * k + 2]));
+      if (minD === Infinity) minD = K.r0;
+      const cut = live.map((k) => {  // computed before any radius changes: they read centres only
+        let gap = Infinity;
+        for (const j of live) if (j !== k) gap = Math.min(gap, dist(k, j));
+        return Math.min(K.share * gap, Math.hypot(sys[5 * k], sys[5 * k + 2]) - 0.7 * minD);
+      });
+      live.forEach((k, q) => {
+        sys[5 * k + 3] = Math.min(sys[5 * k + 3], cut[q]);
+        outer = Math.max(outer, Math.hypot(sys[5 * k], sys[5 * k + 2]) + sys[5 * k + 3]);
+      });
+      return { sys, live, minD, outer };
+    }
+
+    // The page indexes of `own`, newest first, ties by id, with one numeric sort: a key packs the age in
+    // days (16 bits, older than 179 years or undated: the last), the top bits of the id's hash and the page
+    // index (which together fill 53 bits). Pages whose age and hash bits all match (rare) are settled by id.
+    function newestFirst(own, day, ids, hash, latest, N) {
+      const ib = Math.max(1, Math.ceil(Math.log2(N))), hb = Math.min(32, 37 - ib), m = own.length;
+      const ish = 2 ** ib, keys = new Float64Array(m), out = new Array(m);
+      for (let q = 0; q < m; q++) {
+        const i = own[q], age = day[i] === DAY_NONE ? 65535 : Math.min(65534, Math.max(0, latest - day[i]));
+        keys[q] = (age * 2 ** hb + (hash[i] >>> (32 - hb))) * ish + i;
+      }
+      keys.sort();
+      for (let q = 0; q < m; q++) out[q] = keys[q] % ish;
+      for (let q = 0; q < m - 1;) {
+        let e = q;
+        while (e + 1 < m && Math.floor(keys[e + 1] / ish) === Math.floor(keys[q] / ish)) e++;
+        if (e > q) {
+          const run = out.slice(q, e + 1).sort((a, b) => (ids[a] < ids[b] ? -1 : 1));
+          for (let r = 0; r < run.length; r++) out[q + r] = run[r];
+        }
+        q = e + 1;
+      }
+      return out;
+    }
+
+    return {
+      K,
+      // pages: {id, cluster (a lobe's id) or lobe (its index), updated, date, links}; lobes: B.lobes order
+      // (archive lobes are the unsorted chats); today: 'YYYY-MM-DD', the only clock. Place never depends
+      // on the order of `pages`. Returns { sys, orbit, drift, ids }: sys 5 floats a lobe (cx, cy, cz,
+      // radius, activity; radius 0 for an archive or empty lobe), drift 1 for a page on the outer ring.
+      // deg: the links of each page, as the brain counts them (an Int32Array in page order); the brain has
+      // them already; without them the layout counts them from `links`, which costs more time.
+      layout(pages, lobes, today, deg) {
+        const N = pages.length, ids = new Array(N), hash = new Uint32Array(N);
+        for (let i = 0; i < N; i++) { ids[i] = String(pages[i].id); hash[i] = fnv(ids[i]); }
+        if (!(deg instanceof Int32Array && deg.length === N)) deg = degrees(pages, ids);
+        const { who, lob, day, size, touched, latest } = classify(pages, ids, lobes, deg, today);
+        const { sys, live, minD, outer } = systems(lobes, size, touched);
+        const orbit = new Float32Array(6 * N), drift = new Uint8Array(N);
+        const put = (i, cx, cz, r, speed) => {
+          orbit[6 * i] = cx; orbit[6 * i + 2] = cz; orbit[6 * i + 3] = r;
+          orbit[6 * i + 4] = hash[i] / 4294967296 * 2 * Math.PI; orbit[6 * i + 5] = speed;
+        };
+        // a ring round the origin: the hash picks the radius within the ring's spread
+        const ring = (i, [r0, w], base, share) => {
+          const r = base * (r0 + w * (hash[i] & 255) / 255);
+          put(i, 0, 0, r, spin(r, share));
+        };
+        for (let i = 0; i < N; i++) {
+          if (who[i] === WHO.you) ring(i, K.me, minD, K.slow.me);
+          else if (who[i] === WHO.belt) ring(i, K.belt, minD, K.slow.belt);
+          else if (who[i] === WHO.drift) { ring(i, K.drift, outer, K.slow.drift); drift[i] = 1; }
+        }
+        // inside a system: the sun is the most linked page (lowest id on a tie), the planets ring it
+        // by days since update, newest innermost, ties by id
+        const members = new Array(size[lobes.length]), fill = size.slice(0, lobes.length);
+        for (let i = 0; i < N; i++) if (lob[i] >= 0) members[fill[lob[i]]++] = i;
+        for (const k of live) {
+          const cx = sys[5 * k], cz = sys[5 * k + 2], R = sys[5 * k + 3], act = Math.max(0, sys[5 * k + 4]);
+          const own = members.slice(size[k], size[k + 1]);
+          let sun = own[0];
+          for (let q = 1; q < own.length; q++) {
+            const i = own[q];
+            if (deg[i] > deg[sun] || (deg[i] === deg[sun] && ids[i] < ids[sun])) sun = i;
+          }
+          const sorted = newestFirst(own, day, ids, hash, latest, N), n = own.length - 1;
+          put(sun, cx, cz, 0, spin(0, act));
+          for (let q = 0, rank = 0; q < sorted.length; q++) {
+            const i = sorted[q];
+            if (i === sun) continue;
+            const r = R * (0.18 + 0.82 * Math.sqrt((rank++ + 0.5) / n));
+            put(i, cx, cz, r, spin(r, act));
+          }
+        }
+        return { sys, orbit, drift, ids };
+      },
+      // page i's place at t seconds, written to out (x, y, z); the one formula the shader and the tests share
+      at(orbit, i, t, out) {
+        const b = 6 * i, a = orbit[b + 4] + orbit[b + 5] * t;
+        out = out || [0, 0, 0];
+        out[0] = orbit[b] + Math.cos(a) * orbit[b + 3]; out[1] = orbit[b + 1]; out[2] = orbit[b + 2] + Math.sin(a) * orbit[b + 3];
+        return out;
+      },
+    };
+  })();
+
   function mount(container, opts) {
     opts = opts || {};
     const B = opts.brain || {}, ND = B.nodes || {};
@@ -4076,5 +4278,5 @@ void main() {
     };
   }
 
-  window.KeepfoldBrain = { mount, STYLE_SCHEMA, PRESETS, DEFAULT_STYLE, GROWTH, LENS };
+  window.KeepfoldBrain = { mount, STYLE_SCHEMA, PRESETS, DEFAULT_STYLE, GROWTH, GALAXY, LENS };
 })();
