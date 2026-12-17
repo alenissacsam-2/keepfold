@@ -121,7 +121,7 @@ def test_the_block_comes_out_of_the_history_budget(vault, stream):
     assert "x" * 1300 not in "".join(m["content"] for m in rest)  # the oldest turn made room
 
 
-# ---- trust: coverage, typed pills and the exact passage (v9 B3/B4) -------------------------
+# ---- trust: coverage, typed pills and the exact passage -------------------------
 
 
 def test_default_passages_are_five_short_ones(vault, stream):

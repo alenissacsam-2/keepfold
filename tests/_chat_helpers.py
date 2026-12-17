@@ -178,7 +178,7 @@ def _turn(vault, cid, text, runner, settings=None, cancel=None, on=None):
     return cid, events
 
 
-# ---- the "About the user" block (G1) ---------------------------------------------------------
+# ---- the "About the user" block ---------------------------------------------------------
 
 CORE = "# Core\n\n## Core\n- Call me Sam; my project is a graph planner. ^c-abcde\n"
 

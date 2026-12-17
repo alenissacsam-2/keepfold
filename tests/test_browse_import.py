@@ -211,10 +211,10 @@ def test_default_hides_browsing_from_claude(vault, browsers):
         ".keepfold/index.db",  # from the hubs only; the
         ".keepfold/index.db-wal",
         ".keepfold/index.db-shm",
-    }  # search index (R71)
+    }  # search index
     changed -= {p for p in changed if p.startswith(".keepfold/vectors/")}  # its mapped file
     changed.discard(".gitignore")  # C3: the run adds the private-pages ignore line once
-    changed.discard(".keepfold/writes")  # R56: 8 random bytes per page write, no content
+    changed.discard(".keepfold/writes")  # 8 random bytes per page write, no content
     assert changed and all(
         p.startswith(("browse/private/", ".keepfold/browse/")) for p in changed
     ), changed
@@ -243,7 +243,7 @@ def test_switching_visibility_off_removes_the_public_pages(vault, browsers):
 
 
 def test_a_far_cluster_goes_private_and_writes_no_inbox_line(vault, browsers):
-    """H1: pages under no topic hub are private, so no "New interest?" label carries them."""
+    """Pages under no topic hub are private, so no "New interest?" label carries them."""
     rep = run_import(vault, browsers)
     assert "new_interests" not in rep
     assert not (vault / "inbox.md").exists() or "New interest?" not in (
@@ -302,7 +302,7 @@ def test_other_clusters_match_the_one_by_one_greedy_join():
 
 
 def test_without_an_embedder_everything_is_private(vault, browsers):
-    """H1: with no embedder nothing is under a hub, so nothing is public."""
+    """With no embedder nothing is under a hub, so nothing is public."""
     rep = run_import(vault, browsers, embed=None)
     assert not (vault / "browse" / "browse-2026-11-09.md").exists()
     priv = (vault / "browse" / "private" / "browse-private-2026-11-09.md").read_text(
@@ -341,7 +341,7 @@ def test_a_broken_model_leaves_the_background_import_as_without_one(vault, brows
     assert semantic._main.model is None and semantic._embedder is None
 
 
-# ---- privacy review regressions (C1, H1, H2, M1, M5, L2, L3, L4) ----------------------------
+# ---- privacy review regressions ----------------------------
 
 
 class FarEmbed:
@@ -462,7 +462,7 @@ DROPPED = [
 
 
 def test_h1_none_of_the_reviewers_list_lands_on_a_public_page(tmp_path):
-    """H1: sensitive or not, a search or page under no topic hub is private; the hard drops
+    """Sensitive or not, a search or page under no topic hub is private; the hard drops
     of the same list are gone entirely."""
     titles = {
         "https://www.sbicard.com/en/personal/account-summary.page": "Account Summary | SBI Card"
@@ -502,7 +502,7 @@ class OtherRunner:
 
 
 def test_h2_the_local_llm_never_clears_a_category(vault, browsers):
-    """H2: a runner answering "other" for a maybe leaves it private."""
+    """A runner answering "other" for a maybe leaves it private."""
     r = OtherRunner()
     run_import(vault, browsers, runner=r)
     day = (vault / "browse" / "browse-2026-11-09.md").read_text(encoding="utf-8")
@@ -880,7 +880,7 @@ R2_TITLES = [  # the second reviewer's p1/p2 probes: sensitive by meaning, hub-l
 
 
 def test_r2_no_probe_title_reaches_a_public_page_even_under_a_hub(tmp_path, monkeypatch):
-    """H1/H2 moot: even when every title sits on a hub, the public page holds the hub, its
+    """Even when every title sits on a hub, the public page holds the hub, its
     time and counts, and the sensitive items add nothing to them."""
     monkeypatch.setattr(daypages, "SHOWN", 100)
     items = [it(f"https://example.org/{n}", t, 9, secs=60) for n, t in enumerate(R2_TITLES)]

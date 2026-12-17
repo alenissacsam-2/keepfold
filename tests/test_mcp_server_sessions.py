@@ -33,7 +33,7 @@ def test_end_card_lists_changes_and_budget_hint(root, monkeypatch):
         }
         first = await call("keepfold_patch", args)
         assert "consider wrapping up" not in first["next"]
-        await call("keepfold_patch", {**args, "text": "- Long walks."})  # D1: not a near-copy
+        await call("keepfold_patch", {**args, "text": "- Long walks."})  # not a near-copy
         added = await call("keepfold_add", {"kind": "problem", "title": "Three Sum"})
         assert added["next"].endswith(
             " This session has made 3 changes; consider wrapping up with keepfold_end."
@@ -432,7 +432,7 @@ def test_patch_personality_confirm_rule(root):
             "target": "Values",
             "text": "- Curious",
         }
-        out = await call("keepfold_patch", args)  # D3: an inference is saved now, as a guess
+        out = await call("keepfold_patch", args)  # an inference is saved now, as a guess
         assert out["changed"] is True and "queued" not in out
         assert "- Curious ^c-" in (root / "me/personality.md").read_text(encoding="utf-8")
         await call(
@@ -526,7 +526,7 @@ def test_close_adds_journal_line_only_when_something_happened(root):
     )
 
 
-# ---- §15.2 N3, N4, N6 ----------------------------------------------------------------------
+# ---- disconnects, personality scope and the contract cap --------------------------------
 
 
 def test_serve_closes_its_session_when_the_client_disconnects(root, monkeypatch):
@@ -781,7 +781,7 @@ def test_problem_status_hints_checked(root):
 
 
 def test_spot_check_flip_copies_the_asks_problem_also_and_targets(root):
-    """TEST-PLAN G1: the flip's self_report carries all six of the ask's fields, so the levels
+    """The flip's self_report carries all six of the ask's fields, so the levels
     fold credits it as it would the original ask graded with the flipped verdict."""
     from keepfold import levels
 

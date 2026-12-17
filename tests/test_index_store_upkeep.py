@@ -523,7 +523,7 @@ def test_the_registry_gives_one_store_per_folder(tmp_path):
         index_store._REGISTRY.clear()
 
 
-# ---- performance (python -m pytest -m perf tests/test_index_store.py) ----------------------
+# ---- performance (uv run pytest -m perf tests/test_index_store_upkeep.py) ----------------------
 
 N = int(os.environ.get("KEEPFOLD_STORE_N", 10_000))
 

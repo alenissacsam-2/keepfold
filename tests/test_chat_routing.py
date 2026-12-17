@@ -45,7 +45,7 @@ def test_a_future_date_does_not_narrow_the_search(vault, stream, monkeypatch):
     assert asked == [None, ("2026-11-17", "2026-11-17")]
 
 
-# ---- the router, follow-ups on the assistant's list, two-part questions (R4) -------------------
+# ---- the router, follow-ups on the assistant's list, two-part questions -------------------
 
 
 @pytest.mark.parametrize(
@@ -148,7 +148,7 @@ def _asked(monkeypatch):
             ],
             "And what does the second one test?",
             "Nimbus Tech Interview",
-        ),  # Q38
+        ),
         (
             [
                 ("user", "List my active Rust projects."),
@@ -156,7 +156,7 @@ def _asked(monkeypatch):
             ],
             "What does my git repo summary say about the second one?",
             "TinySQL",
-        ),  # Q39
+        ),
         (
             [("user", "my projects"), ("assistant", "- VeloxKV\n- TinySQL\n- notes-cli")],
             "and #2?",
@@ -219,7 +219,7 @@ Q37 = (
             "Who is Arjun Kulkarni and when do we sync?",
             ["Who is Arjun Kulkarni", "when do we sync?"],
         ),
-        # D20 D2: "and did I reverse it" asks about the first half's answer: one question
+        # "and did I reverse it" asks about the first half's answer: one question
         ("What storage engine did I choose for VeloxKV, and did I reverse it later?", []),
         ("What are the pros and cons of B-trees?", []),
         ("compare heaps and stacks", []),
@@ -276,7 +276,7 @@ def test_a_routed_half_goes_in_front_of_the_other_halfs_passages(vault, stream, 
     asked = _asked(monkeypatch)
     text = "what is a car motor and how many times did I visit github?"
     cid, events = _turn(vault, None, text, s.runner())
-    assert asked == ["what is a car motor"]  # Q37's shape: the other half searched alone
+    assert asked == ["what is a car motor"]  # the other half is searched alone
     kinds = [e["t"] for e in events]
     assert kinds.index("facts") < kinds.index("tok")
     user = s.bodies[0]["messages"][-1]["content"]
@@ -397,11 +397,11 @@ def _prefs(vault):
 @pytest.mark.parametrize(
     "q",
     [
-        "Which car motor tool do I prefer to use right now?",  # Q18
-        "How do I like car motor scripts?",  # Q17
+        "Which car motor tool do I prefer to use right now?",
+        "How do I like car motor scripts?",
         "What are my coding rules for car motor scripts?",
     ],
-)  # Q19
+)
 def test_the_past_of_a_me_page_never_reaches_the_model(vault, stream, q):
     _prefs(vault)
     s = stream("ollama", ["uv [1]."])
@@ -426,7 +426,7 @@ def test_a_question_about_the_past_keeps_it(vault, stream, q):
     _turn(vault, None, q, s.runner())
     user = s.bodies[0]["messages"][-1]["content"]
     assert "Use Pipenv for car motor scripts" in user
-    assert "[undated | current | superseded]\nMy preferences" in user  # R3g
+    assert "[undated | current | superseded]\nMy preferences" in user
 
 
 def test_every_passage_starts_with_its_day_and_status():
@@ -457,7 +457,7 @@ def test_a_superseded_decision_is_marked_stale(vault):
     assert old["stale"] and ask.header(old) == "[2026-07-05 | superseded]"
 
 
-# ---- R3: the links and time arms, fusion, near-copies, abstention ------------------------------
+# ---- the links and time arms, fusion, near-copies, abstention ------------------------------
 
 
 def _index(vault):
@@ -521,7 +521,7 @@ def _aliased(vault):
 
 
 def test_an_alias_names_a_page_for_the_links_arm(vault):
-    """R13d: a page saying an alias (a whole word, 2+ characters) links the page, and a page's
+    """A page saying an alias (a whole word, 2+ characters) links the page, and a page's
     aliases find the pages that say them; a private page's alias reveals nothing."""
     _aliased(vault)
     note(
@@ -630,7 +630,7 @@ def test_a_search_of_only_noise_serves_nothing(vault, monkeypatch, cos, n):
         "score": cos,
     }
     monkeypatch.setattr(ask.vectors, "search", lambda *a, **k: [hit])
-    # R3f: no note matches; the one browse page (no floor) is under semantic.MIN_COS at 0.3
+    # no note matches; the one browse page (no floor) is under semantic.MIN_COS at 0.3
     assert len(ask._passages(vault, "what is quantum foam?", 8, sources=ask.SOURCES)) == n
 
 
@@ -649,7 +649,7 @@ def test_a_page_with_no_vector_yet_is_not_noise(vault, monkeypatch):
     assert ("notes/engines.md", None) in [(p["path"], p.get("noise")) for p in got]
 
 
-# ---- R66: prefix caching ---------------------------------------------------------------------
+# ---- prefix caching ---------------------------------------------------------------------
 
 
 def test_the_system_message_is_byte_stable_across_turns(vault, stream):

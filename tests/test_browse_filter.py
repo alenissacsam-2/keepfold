@@ -25,7 +25,7 @@ from keepfold.browse import (
     sources,
 )
 
-# ---- §2.1 hard drop ---------------------------------------------------------------------
+# ---- hard drop ---------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -203,7 +203,7 @@ def test_m1_a_decoded_search_term_holding_a_secret_drops(q):
     assert kept("https://e.com/x", "password: hunter2222") is None
 
 
-# ---- §2.2 scrubbing -----------------------------------------------------------------------
+# ---- scrubbing -----------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -243,7 +243,7 @@ def test_youtube_keeps_only_the_video_id():
     assert kept("https://www.youtube.com/feed/history?x=1", "x").video is None
 
 
-# ---- §2.3 user lists ----------------------------------------------------------------------
+# ---- user lists ----------------------------------------------------------------------
 
 
 def test_deny_allow_and_private_domains():
@@ -284,7 +284,7 @@ def test_settings_from_config_and_defaults():
 
 
 def test_unicode_domain_in_lists_matches_the_punycode_host():
-    """G1: a list entry typed in Unicode must match the host the filter stores as punycode."""
+    """A list entry typed in Unicode must match the host the filter stores as punycode."""
     s = load_settings(
         {
             "browse": {
@@ -301,7 +301,7 @@ def test_unicode_domain_in_lists_matches_the_punycode_host():
     assert load_settings({"browse": {"allow_domains": [bad]}}).allow == (bad,)
 
 
-# ---- §2.4 sensitive categories --------------------------------------------------------------
+# ---- sensitive categories --------------------------------------------------------------
 
 
 def test_adult_follows_browse_adult_skip_by_default():

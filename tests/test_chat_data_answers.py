@@ -92,7 +92,7 @@ def test_study_answers_come_from_the_learner_model(vault):
     due = ask_("what's due?")
     assert "**2 concepts** in Keepfold" in progress
     for out in (plan, weak, day, progress, due):
-        assert "Private concept" not in out and "secret" not in out  # D1: hidden as planned
+        assert "Private concept" not in out and "secret" not in out  # hidden as planned
         assert "predicted" not in out and "interval" not in out
     assert ask_("What is Dijkstra's algorithm?") is None
     assert ask_("What did I study on 3 Nov?") == "Keepfold has no study recorded on 3 Nov."
@@ -241,7 +241,7 @@ def test_a_digest_lists_each_section_under_the_switches(vault):
     assert out.endswith("Not included: site categories set to Don't save (adult), never stored.")
     shut = chat.digest(vault, d, d, dict(ALL_ON, private=False), TODAY)
     assert "Diary entry" not in shut and "miruro" not in shut and "Rust ownership" in shut
-    assert "**2 concepts** studied on 17 Nov" in shut and "Private concept" not in shut  # D1
+    assert "**2 concepts** studied on 17 Nov" in shut and "Private concept" not in shut
     assert "private notes, subjects and browsing (switched off in Chat settings)" in shut
     only_private = chat.digest(vault, d, d, dict(ALL_ON, notes=False, chats=False), TODAY)
     assert "**1 private note** written or changed:\n\n- Diary entry" in only_private
@@ -277,7 +277,7 @@ def test_reply_answers_a_digest_without_a_runner_or_embedder(vault, monkeypatch)
 
 
 def test_a_digest_in_chat_cites_the_pages_it_lists(vault, monkeypatch):
-    """D20 D6 (the Chat test's Q10): a summary names its notes; each is cited [n] as a source."""
+    """A summary names its notes; each is cited [n] as a source."""
     _digest_vault(vault)
     monkeypatch.setattr(semantic, "load_embedder", lambda *a, **k: None)
     _, events = _turn(

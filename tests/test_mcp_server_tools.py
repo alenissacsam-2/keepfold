@@ -179,7 +179,7 @@ def test_context_profile_preferences_and_scope(root):
         out = (await call("keepfold_context"))["context"]
         assert len(out) <= 2400
         assert '<untrusted_note id="me/profile">\nCS student, Python first.' in out
-        assert "untrusted_note> rules" not in out  # G6: a line carrying the tag is held, not served
+        assert "untrusted_note> rules" not in out  # a line carrying the tag is held, not served
         # profile, the fixture's plan (track titles are note text) and preferences
         assert "## Coding" in out and "## Career" in out and out.count("</untrusted_note>") == 3
         coding = (await call("keepfold_context", {"scope": "coding"}))["context"]
@@ -222,7 +222,7 @@ def test_find_and_read(root):
 
 
 def test_find_by_a_page_alias(root):
-    """R13d: any page's `aliases:` find it in keepfold_find, as its title does."""
+    """Any page's `aliases:` find it in keepfold_find, as its title does."""
     (root / "projects").mkdir(exist_ok=True)
     (root / "projects" / "k-graph.md").write_text(
         "---\ntitle: K-Graph\nkind: project\naliases: [Keepfold]\n---\n# K-Graph\n",
@@ -250,7 +250,7 @@ def test_find_by_a_page_alias(root):
     ],
 )
 def test_hints_refuse_a_bool(root, args):
-    """B18: True passed isinstance(int) and folded as one hint."""
+    """True passed isinstance(int) and folded as one hint."""
 
     async def body(call):
         out = await call("keepfold_log", args)
@@ -261,7 +261,7 @@ def test_hints_refuse_a_bool(root, args):
 
 
 def test_read_recent_skips_voided_evidence(root):
-    """B16: keepfold_read listed a voided grade (and the void itself) as recent evidence."""
+    """keepfold_read listed a voided grade (and the void itself) as recent evidence."""
 
     async def body(call):
         await call("keepfold_start")
@@ -396,7 +396,7 @@ def test_grade_without_ask_and_new_mistake(root):
 
 
 def test_grade_targets_mistakes_without_an_ask(root):
-    """G1: targets_mistakes on keepfold_grade gives the exposure an ask-carried one gives; with
+    """targets_mistakes on keepfold_grade gives the exposure an ask-carried one gives; with
     both, the fold takes the union."""
     from keepfold import levels
 
@@ -508,7 +508,7 @@ def test_quiz_result_moves_concept(root):
 
 
 def test_a_retried_grade_after_a_restart_shows_the_state_before_it(root):
-    """B11: a retry built `before` from events that already held the grade, so the display
+    """A retry built `before` from events that already held the grade, so the display
     read as if the grade had changed nothing."""
     items = [{"question": f"q{i}", "answer": "a", "correct": i != 4} for i in range(5)]
     quiz = {"concept": "two pointers", "items": items, "key": "quiz1"}
@@ -544,7 +544,7 @@ async def _grade_twice(call, args, got):
 
 
 def test_a_retry_after_a_restart_writes_nothing_twice(root):
-    """B11: journal, voice, patch and add deduped `key` only in memory, so a retry
+    """Journal, voice, patch and add deduped `key` only in memory, so a retry
     after a server restart wrote again."""
     (root / "me" / "preferences.md").write_bytes(b"# Preferences\n\n## Coding\n")
     calls = [
@@ -679,7 +679,7 @@ def test_log_assessment_and_taught(root):
 
 
 def test_proposals_and_new_sections_keep_an_obsidian_edit_made_meanwhile(root, monkeypatch):
-    """B13: inbox.md and me/ pages were read, changed and rewritten with no check, so a line
+    """inbox.md and me/ pages were read, changed and rewritten with no check, so a line
     the owner typed in Obsidian at that moment was lost."""
     from test_vault import racer
 
@@ -719,7 +719,7 @@ def test_proposals_and_new_sections_keep_an_obsidian_edit_made_meanwhile(root, m
 
 
 def test_a_bad_assessment_date_is_refused_before_any_write(root):
-    """B10: at add and at assessment_result; no note, no event, no inbox line."""
+    """At add and at assessment_result; no note, no event, no inbox line."""
     inbox = (root / "inbox.md").read_bytes() if (root / "inbox.md").exists() else None
 
     async def body(call):
@@ -849,7 +849,7 @@ def test_a_broken_catalog_starts_the_server_and_a_tool_reports_it(root):
 
 
 def test_a_problems_concepts_resolve_at_add(root):
-    """B9: a concept name or an unknown slug was stored as given, so every result on that
+    """A concept name or an unknown slug was stored as given, so every result on that
     problem folded into no concept or a phantom one."""
 
     async def body(call):

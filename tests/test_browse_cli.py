@@ -69,12 +69,12 @@ def test_cli_import_status_and_llm_status(vault, machine, monkeypatch):
     def no_probe(config=None):
         raise AssertionError("import probed a runner without localllm.enabled")
 
-    monkeypatch.setattr(localllm, "find", no_probe)  # H3: not enabled, so never asked
+    monkeypatch.setattr(localllm, "find", no_probe)  # not enabled, so never asked
     out = cli("browse", "import", "--vault", str(vault))
     assert out.exit_code == 0, out.output
     assert "days written: 2 private pages" in out.output and "MARKER" not in out.output
     assert "visible to Claude: no — only private pages written" in out.output
-    # no embedder, so no hub: everything is private (H1)
+    # no embedder, so no hub: everything is private
     assert (vault / "browse" / "private" / "browse-private-2026-11-09.md").is_file()
     assert "keepfold: cli browse import" in git(vault, "log", "-1", "--format=%s")
     st = cli("browse", "status", "--vault", str(vault)).output
@@ -273,7 +273,7 @@ def test_cli_status_shows_mode_and_last_read(vault, machine):
 
 
 def test_q12_switching_visibility_off_voids_the_journal_lines_and_touches(vault, browsers):
-    """Q12: once browsing is hidden from Claude, its past journal lines and touches go too."""
+    """Once browsing is hidden from Claude, its past journal lines and touches go too."""
     assert run_import(vault, browsers)["signals"] == 1
     rep = run_import(vault, browsers, visible=False)
     assert rep["browse_voided"] == 1
@@ -465,8 +465,8 @@ def test_r2_8_takeout_is_cut_only_on_days_a_browser_holds(vault, tmp_path):
 
 
 def test_s2_a_takeout_import_reads_only_the_chosen_browsers(vault, browsers, tmp_path, monkeypatch):
-    """S2: without an explicit browser, the CLI and the app read only `browse.browsers`.
-    G7: an explicit --browser wins, with --takeout too: build.run reads what it is given."""
+    """Without an explicit browser, the CLI and the app read only `browse.browsers`.
+    An explicit --browser wins, with --takeout too: build.run reads what it is given."""
     from types import SimpleNamespace
 
     from keepfold import cli
