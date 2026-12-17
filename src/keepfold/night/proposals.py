@@ -1,9 +1,9 @@
-"""D8 §3.3 and §6.2 (cut by D30's N7): the night's proposals, the (b) changes that wait for the
+"""The night's proposals, the changes that wait for the
 owner's click. Today these are TIER0's decision and project phrases (fact_harvest.tier0's
 `proposals`) from chats the extract pass reads (night.extract), producer PRODUCER.
 
 `make` logs one `proposed` event (night.record.propose: source `night`, keyed by its pid) with
-D8 §3.2's fields plus `producer` and `date` (the chat's day). Its `pid` is sha1(type, sorted
+the fields of a proposal plus `producer` and `date` (the chat's day). Its `pid` is sha1(type, sorted
 sources, the normalised title)[:16], so a proposal is logged once and a dismissed one never
 comes back. A code check gates it first: each quote occurs verbatim (whitespace and case
 aside) in a user turn of every source, and no source is private; a title with an unsafe
@@ -14,11 +14,11 @@ dismiss click on their pid and their quotes still in their sources. `answer` is 
 click (POST /api/review/night): Create writes the page as keepfold_add does (a decision
 accepted, dated the chat's day; a project active; both linked to their chats), every change
 stamped with the pid (so "Undo last night" never takes it, undo._approved), then a `decide`
-change; Not now a `dismiss` change. Both clicks are RR-9's shape (more_sources:
-`tool` decide|dismiss, `confirm: clicked`) on id `night` with `hash: <pid>` and the producer,
-so review.ledger and night.extract.caps count them.
+change; Not now a `dismiss` change. Both clicks have the shape of a commit-decision click
+(more_sources: `tool` decide|dismiss, `confirm: clicked`) on id `night` with
+`hash: <pid>` and the producer, so review.ledger and night.extract.caps count them.
 
-G28: a syllabus (keepfold.syllabus) proposes through `make_syllabus` under its own producer
+A syllabus (keepfold.syllabus) proposes through `make_syllabus` under its own producer
 SYLLABUS_PRODUCER (its rejects never pause the night's, and its many cards never fill the
 night's caps): a `syllabus_topic` (Create adds a concept under the course's domain and a
 "Topics" area, made when missing) or a `syllabus_assessment` (Create adds a pending assessment
@@ -41,10 +41,10 @@ PASS = "propose"  # its ledger rows and event keys, apart from extract's: neithe
 EXT = "p0.1"  # re-offers the other's work
 PRODUCER = "night_pages"  # review.PRODUCERS
 TYPES = ("decision", "project")
-SYLLABUS = ("syllabus_topic", "syllabus_assessment")  # G28
+SYLLABUS = ("syllabus_topic", "syllabus_assessment")
 SYLLABUS_PRODUCER = "syllabus"  # review.PRODUCERS
 TITLE_CHARS = 120
-OPEN_DAYS = 30  # D8 §6.2: a card unanswered this long leaves the view; its key stays
+OPEN_DAYS = 30  # a card unanswered this long leaves the view; its key stays
 MIN_QUOTE = 8
 
 

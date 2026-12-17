@@ -278,7 +278,7 @@ class Ledger:
         and the fact harvest's JSON stores, which are only read, never rewritten. A page either
         read (`what: done`) gets a `done` row with its sig and body hash: tier TIER_R from the
         safety net alone, tier 0 from the fact harvest (tier 2 when its model read it too), ext
-        `legacy`. Rows already there are kept. Also `meta.legacy_rr10`: the fact harvest's RR-10
+        `legacy`. Rows already there are kept. Also `meta.legacy_rr10`: the fact harvest's
         counts (fact_harvest.ledger, today's rule over its `_passes`), which the night's guesses
         (LEGACY_TO) start from (`legacy`). Rows added."""
         if self.meta("seeded") is not None:
@@ -359,7 +359,7 @@ def _legacy_rows(vault: Vault, pass_: str) -> dict[str, tuple]:
 
 
 def _legacy_counts(vault: Vault) -> dict[str, int]:
-    """The fact harvest's RR-10 accept and reject counts, for `meta.legacy_rr10`."""
+    """The fact harvest's accept and reject counts, for `meta.legacy_rr10`."""
     from keepfold import fact_harvest
 
     old = fact_harvest.ledger(vault)

@@ -28,7 +28,7 @@ ever read (night.proposals.user_turns).
   each proposed (tags.SAID["import"]: every forget is a Review card), keyed by its
   turn's day as chat_import keys them, so a tag the import already proposed adds nothing.
 
-`caps(producer)` is the one fold for the night's daily limits (L1) and where a producer stands
+`caps(producer)` is the one fold for the night's daily limits and where a producer stands
 against them (guesses today, unconfirmed live, proposals today and waiting, and the pause rule over
 its decided cards); a later trust ladder replaces it. The ledger is seeded once from the safety
 net's and the fact harvest's stores (night.ledger.Ledger.seed), so a chat their tier 0 read
@@ -59,7 +59,7 @@ RECENT_DAYS = 14  # guesses only from chats this new; older ones give tags only
 RETRY_S = 3600  # a capped chat waits this long before it is read again
 LOCK, BUSY = ".keepfold/night-extract.lock", "A night extract pass is already running."
 FACTS, PAGES = "night_facts", proposals.PRODUCER  # the night's review producers
-# The daily limits (L1): guesses a Keepfold day and unconfirmed live; proposals a day (the low
+# The daily limits: guesses a Keepfold day and unconfirmed live; proposals a day (the low
 # end of 3-5) and waiting; the pause rule's numbers are review.ledger's
 L1 = {
     "guesses_day": 5,
@@ -80,7 +80,7 @@ _NO_AGE = datetime(1970, 1, 8, tzinfo=UTC)  # skip_reason's 7-day rule never fir
 def caps(
     producer: str, events, vault: Vault, now: datetime | None = None, legacy: dict | None = None
 ) -> dict:
-    """The daily limits (L1) for `producer`, and its standing as a fold over `events`:
+    """The daily limits for `producer`, and its standing as a fold over `events`:
     `guesses` saved today and `unconfirmed` still in effect (its guess changes, undo.Fold),
     `proposals` made today and `open` (its `proposed` events with no decide or dismiss click
     on their pid, made in the last proposals.OPEN_DAYS); `accept`, `reject` and `paused` are

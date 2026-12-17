@@ -1,4 +1,4 @@
-"""What can leave this PC (PLAN 4.3, G19): `GET /api/egress` lists every `egress.REGISTRY` entry
+"""What can leave this PC: `GET /api/egress` lists every `egress.REGISTRY` entry
 with its switch, whether it reaches outside by itself now and its last run on this machine, plus
 the number of connected AI apps (the count Status and Connect already know). Read-only."""
 

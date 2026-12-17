@@ -22,7 +22,7 @@ class NightRoutes:
         return health.view(self.root)
 
     def night_letter(self) -> dict:
-        """D8 §7: the morning letter, folded now (night.letter): counts and public hub titles."""
+        """The morning letter, folded now (night.letter): counts and public hub titles."""
         from keepfold.night import letter
 
         return letter.build(self._vault())

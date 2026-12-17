@@ -249,7 +249,7 @@ class ContextTools:
         ):
             out["searched"] = self._searched(
                 (), None, "keyword + meaning" if call.embed else "keyword", False
-            )  # RR-14
+            )
             lead = self._absent(out["searched"], bool(call.hits), "")
         out["next"] = self._next(
             lead

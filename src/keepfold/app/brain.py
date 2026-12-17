@@ -1,8 +1,8 @@
-"""The app's brain listener (D12 B1; R71 D: a shim over keepfold.brain_host and
+"""The app's brain listener: a shim over keepfold.brain_host and
 keepfold.brain_proto, where the handshake, the framing, the op table and the `prime` op live).
 
 Two modes, one class:
-- `Brain(token, root=...)`: the D12 listener of a window with no vault. Protocol 1, keyed by the
+- `Brain(token, root=...)`: the listener of a window with no vault. Protocol 1, keyed by the
   app's per-launch token (app.json), found through ~/.keepfold/brain.json {port, v, pid, hook}:
   discovery only, never the key; `hook` is true when this app can prime (a vault getter) and
   app.warm_hook is on.
@@ -11,10 +11,10 @@ Two modes, one class:
   10 s for the lock; OSError when it cannot) and speaks protocol 2 with the per-vault files of
   brain_proto. Hooks find it through them; the `prime` and `ping` ops are served.
 
-Ops (brain_host.prime_op): `prime` is D12 B2 (keepfold.brain_client sends it for `keepfold
+Ops (brain_host.prime_op): `prime` is the op keepfold.brain_client sends it for `keepfold
 prime-hook`), answered {"ok": true, "out": prime_hook.run's stdout, "ms", "late", "rank"} and run
 here on PRIME_LANES threads (so it gets this process's warm folds), the chat marked primed only
-once it is served. D12 B4: `rank` is "meaning" when `prime.rank` says so and this process's
+once it is served. `rank` is "meaning" when `prime.rank` says so and this process's
 embedder is loaded; else "words" (a cold hook's order, byte for byte), and a first "meaning" prompt
 starts the warm-up for the next one. Before anything runs it may be refused, and the hook then
 takes the cold path: {"ok": false, "why": "not_ready" (no vault getter), "hook" (app.warm_hook

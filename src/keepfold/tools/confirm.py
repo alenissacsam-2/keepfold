@@ -32,7 +32,7 @@ async def _ask_click(
     claim page is written, ask the user in a form-elicitation dialog if the client offers one.
     None: no dialog (no capability, or an error or timeout), so the model's relayed yes stands
     as before. Claude Code shows the dialog; Claude Desktop and Chat support is unverified.
-    SEC8 (D6 fix 8): the dialog shows the whole line, so nothing hides past a cut; a core line
+    The dialog shows the whole line, so nothing hides past a cut; a core line
     over patch.CORE_LINE gets no dialog, since keepfold_patch refuses it."""
     core = ctx.mcp_server.keepfold
     cap = getattr(ctx.client_capabilities, "elicitation", None)

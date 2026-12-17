@@ -1,4 +1,4 @@
-"""PLAN 5.7 / D8 §9 (cut by D30): the health of the app's background steps, so a failing one shows
+"""The health of the app's background steps, so a failing one shows
 on Status instead of only in a log line.
 
 `step(name, fn, app)` runs one step of a background loop (app/server.py's `start`) or the Chat

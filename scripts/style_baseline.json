@@ -510,12 +510,6 @@
   "src/keepfold/ann_usearch.py": {
    "private_ids": 1
   },
-  "src/keepfold/app/brain.py": {
-   "private_ids": 8
-  },
-  "src/keepfold/app/diagnostics.py": {
-   "private_ids": 3
-  },
   "src/keepfold/app/exports.py": {
    "cognitive": 1
   },
@@ -523,28 +517,9 @@
    "cyclomatic": 1,
    "returns": 1
   },
-  "src/keepfold/app/launch.py": {
-   "private_ids": 1
-  },
-  "src/keepfold/app/routes/chat.py": {
-   "private_ids": 1
-  },
-  "src/keepfold/app/routes/egress.py": {
-   "private_ids": 1
-  },
   "src/keepfold/app/routes/imports.py": {
    "cognitive": 1,
-   "private_ids": 2,
    "returns": 1
-  },
-  "src/keepfold/app/routes/lang.py": {
-   "private_ids": 3
-  },
-  "src/keepfold/app/routes/night.py": {
-   "private_ids": 2
-  },
-  "src/keepfold/app/routes/review.py": {
-   "private_ids": 38
   },
   "src/keepfold/app/routes/setup.py": {
    "cognitive": 3,
@@ -552,11 +527,7 @@
    "private_ids": 7
   },
   "src/keepfold/app/routes/system.py": {
-   "cognitive": 1,
-   "private_ids": 10
-  },
-  "src/keepfold/app/routes/xray.py": {
-   "private_ids": 3
+   "cognitive": 1
   },
   "src/keepfold/app_bundle.py": {
    "private_ids": 1
@@ -921,31 +892,21 @@
    "positional_args": 1
   },
   "src/keepfold/night/file.py": {
-   "cognitive": 1,
-   "private_ids": 13
+   "cognitive": 1
   },
   "src/keepfold/night/health.py": {
-   "nested_blocks": 1,
-   "private_ids": 3
+   "nested_blocks": 1
   },
   "src/keepfold/night/ledger.py": {
    "positional_args": 1
   },
   "src/keepfold/night/letter.py": {
    "cognitive": 1,
-   "positional_args": 1,
-   "private_ids": 18
-  },
-  "src/keepfold/night/lint.py": {
-   "private_ids": 1
-  },
-  "src/keepfold/night/passes.py": {
-   "private_ids": 12
+   "positional_args": 1
   },
   "src/keepfold/night/proposals.py": {
    "cognitive": 1,
    "positional_args": 1,
-   "private_ids": 10,
    "returns": 1
   },
   "src/keepfold/nli_model.py": {
@@ -1127,27 +1088,15 @@
    "private_ids": 7
   },
   "src/keepfold/tools/confirm.py": {
-   "private_ids": 1,
    "returns": 1
   },
   "src/keepfold/tools/engine.py": {
    "cognitive": 1,
    "cyclomatic": 1,
-   "private_ids": 18,
    "returns": 2
   },
   "src/keepfold/tools/framing.py": {
-   "cognitive": 1,
-   "private_ids": 2
-  },
-  "src/keepfold/tools/hints.py": {
-   "private_ids": 3
-  },
-  "src/keepfold/tools/keepfold.py": {
-   "private_ids": 1
-  },
-  "src/keepfold/tools/limits.py": {
-   "private_ids": 14
+   "cognitive": 1
   },
   "src/keepfold/tools/patch/tool.py": {
    "positional_args": 1
@@ -1163,17 +1112,14 @@
   },
   "src/keepfold/tools/served.py": {
    "cognitive": 3,
-   "positional_args": 1,
-   "private_ids": 12
+   "positional_args": 1
   },
   "src/keepfold/tools/tidy.py": {
    "cognitive": 2,
-   "positional_args": 1,
-   "private_ids": 13
+   "positional_args": 1
   },
   "src/keepfold/tools/write.py": {
    "positional_args": 1,
-   "private_ids": 1,
    "returns": 1
   },
   "src/keepfold/tools5.py": {

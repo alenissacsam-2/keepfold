@@ -27,7 +27,7 @@ from keepfold.tools.hints import OFFER
 from keepfold.tools.limits import CONTEXT_CAPS, HARVEST_CAP, HARVEST_WAIT, SCOPE_HEADINGS
 from keepfold.vault import VaultError
 
-# R72: the cascade fold (`Keepfold._cascade_fold`) as a K memo. It reads the change and void events
+# The cascade fold (`Keepfold._cascade_fold`) as a K memo. It reads the change and void events
 # (`cascade.pages`, `claims.recorded_pairs`) and, through `_held`, what prime.held and
 # prime.cross_app read; the index (its generation), the day, the client, the guard files and a model
 # in memory join the key through the ctx `_cascade` builds.
@@ -52,7 +52,7 @@ class Served:
     """What each answer serves: the cascade, claims, the about-me budget and resurfacing."""
 
     def _offer(self, ids: list[str]) -> str:
-        """L3: OFFER for the first of `ids` that is due or has a confident miss, else ""."""
+        """OFFER for the first of `ids` that is due or has a confident miss, else ""."""
         day = local_day(self._now())
         for cid in ids:
             st = self.index.states.get(cid)
@@ -72,7 +72,7 @@ class Served:
         """The Personality, Goals (scope all), Preferences and Setup (scope all, environment)
         blocks of keepfold_context (a Workflow section counts as coding); `nag`
         (only /keepfold home) says when the preferences are not recorded. `served`: a
-        `_served_claims()` result to reuse; `asks`: an (ask) line was served already (B3);
+        `_served_claims()` result to reuse; `asks`: an (ask) line was served already;
         `lines` gets each offered claim's (`^c-…`, line) for the X-ray. Muted claims are out."""
         heads = PERSONALITY_HEADINGS.get(scope, ())
         served = self._served_claims() if served is None else served
@@ -107,13 +107,13 @@ class Served:
                 f"the ## {want} section of " if want and prime.me(self.vault, "preferences") else ""
             )
             put("Preferences", f"{where}me/preferences.md: {NOT_RECORDED}")
-        if got["setup"][0]:  # G2: the hardware and software, for the environment scope
+        if got["setup"][0]:  # the hardware and software, for the environment scope
             put("Setup", got["setup"][0], "me/setup")
 
     def _held(self) -> set[str]:
-        """R3-3: the older lines of recorded pairs still waiting in Review, and every other
-        line prime.held holds; R5d: another AI app's guesses (prime.cross_app). K memos over the
-        log's View (R72): a touch or a chat turn leaves them valid."""
+        """The older lines of recorded pairs still waiting in Review, and every other
+        line prime.held holds; another AI app's guesses (prime.cross_app). K memos over the
+        log's View: a touch or a chat turn leaves them valid."""
         view, ctx = (
             self.log.view(),
             prime.fold_ctx(self.vault, local_day(self._now()), self.sessions.client),
@@ -124,7 +124,7 @@ class Served:
         self, evs: list[dict] | None = None, query: str | None = None
     ) -> dict[str, tuple[str, str]]:
         """cascade.pages over the index (refreshed by the caller) and the log: {page id: (why,
-        detail)} of the pages resting on a changed premise. One fold per change: a K memo (R72)
+        detail)} of the pages resting on a changed premise. One fold per change: a K memo
         of the kinds it reads, kept while the index generation, the day, the client and the
         pages it reads stay the same. `evs`: the caller's read of the log, no longer needed
         (the fold reads the View). `query`: the question being answered; with it a chat page is
@@ -151,7 +151,7 @@ class Served:
                 for j in re.findall(r"\[\[([^\]]+)\]\]", f[0])
             )
         }
-        # R61 D9: a page a night flag says may disagree with another page this client may get;
+        # A page a night flag says may disagree with another page this client may get;
         # a cascade flag on the same page wins (one mark per row)
         for i, f in review.contra_asks(
             self.vault,
@@ -200,14 +200,14 @@ class Served:
         return cascade.pages(self.index._notes, edges, rows, evs, held)
 
     def _origin(self, evs: list[dict] | None = None):
-        """R05: `origin(id)`, a page's origin tag (keepfold.origin.page) from the index and the
-        change events; the AI-written set is a K memo (R72) of the change and void events. A
+        """`origin(id)`, a page's origin tag (keepfold.origin.page) from the index and the
+        change events; the AI-written set is a K memo of the change and void events. A
         shown tag never changes a rank, weight or level. `evs`: no longer needed."""
         notes, ai = self.index._notes, origin.cached_ai_pages(self.log.view())
         return lambda i: origin.page(notes[i], i, ai) if i in notes else origin.YOU
 
     def _served_claims(self, events: list[dict] | None = None) -> dict:
-        """keepfold.prime.served_claims over the log: a K memo (R72) over its View. `events`: no
+        """keepfold.prime.served_claims over the log: a K memo over its View. `events`: no
         longer needed."""
         return prime_specs.cached_served_claims(
             self.log.view(),
@@ -220,7 +220,7 @@ class Served:
         """The non-empty `## ` sections of me/<page> whose lowercased heading passes `keep`,
         never `## Past` or `## Not me`, and whether any line got a label. List lines come
         after any other lines, labelled and ranked by `served` score (so a cap trims the
-        weakest; ties newest first), with claim ids stripped (v4 MEMSYS-1). `xr`: (claim ids,
+        weakest; ties newest first), with claim ids stripped. `xr`: (claim ids,
         muted ids, a list that gets each line's (`^c-…`, line)), see _personality_prefs."""
         ids, mute, lines = xr
         secs = prime.claim_items(self.vault, page, keep, served, local_day(self._now()), ids, mute)
@@ -256,7 +256,7 @@ class Served:
         ]
 
     def _served(self, cid: str) -> set[str]:
-        """G3: the claim ids chat `cid` was served (this process only; the last 200 chats)."""
+        """The claim ids chat `cid` was served (this process only; the last 200 chats)."""
         if cid not in self._chat_served:
             for old in list(self._chat_served)[:-199]:
                 del self._chat_served[old]

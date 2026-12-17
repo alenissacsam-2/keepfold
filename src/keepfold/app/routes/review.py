@@ -14,9 +14,9 @@ from keepfold.secret_rules import log_where
 
 
 class ReviewRoutes:
-    # ---- Review (plan 5a): what waits for the user's own click ----
+    # ---- Review: what waits for the user's own click ----
     def tidy_about_me(self) -> dict:
-        """D1-D3: Keepfold's own sweep of the about-me lines (Keepfold.tidy), at start
+        """Keepfold's own sweep of the about-me lines (Keepfold.tidy), at start
         and with each chat-import pass: waiting about-me lines move to their pages, near-copies
         and settled pairs are retired, in one session `keepfold undo` can take back. Not an app
         click, so nothing is stamped `clicked`."""
@@ -26,7 +26,7 @@ class ReviewRoutes:
         root = self.root
         if root is None or not (root / ".keepfold").is_dir():
             return {"moved": 0, "retired": 0}
-        with self.reviewing:  # never beside a Review click (R5a's baseline: format step 0006)
+        with self.reviewing:  # never beside a Review click (Review writes pages, tidy moves them)
             return Keepfold(Vault(root), build=False).tidy()  # tidy reads me/ pages only
 
     def review(self) -> dict:
@@ -38,14 +38,14 @@ class ReviewRoutes:
 
         v = self._vault()
         evs = list(EventLog(v).iter_events())
-        view = review.view(v, evs, self._today(), legacy(v), private=True)  # R61 Q3: the app only
+        view = review.view(v, evs, self._today(), legacy(v), private=True)  # the app only
         view["night"] = self._night_cards(v, evs, view)
         view["more"] += len(view["night"])
         return self._related(v, view, evs)
 
     def _night_cards(self, v, evs: list, view: dict) -> list[dict]:
-        """NUI: Review's "From your chats" (D8 §10): the night proposals that wait
-        (night.proposals.pending), none of a kind while RR-10 paused its producer (night_pages:
+        """Review's "From your chats" the night proposals that wait
+        (night.proposals.pending), none of a kind while its producer is paused (night_pages:
         decisions and projects; syllabus: syllabus topics and dates); shown text only, each
         source as its chat's plain title."""
         from keepfold import render
@@ -144,7 +144,7 @@ class ReviewRoutes:
         """One Review click, written by an tools.keepfold.Keepfold with `app_clicks` set through the
         tool's own code path (keepfold_patch, keepfold_log), in a session closed at once so it is
         committed and `keepfold undo` can take it back. Returns the fresh Review view. `card`
-        (R3-4) and `producer` (RR-10, review.ledger): stamped on each change the click
+        and `producer` (review.ledger): stamped on each change the click
         writes."""
         return self._clicks([(tool, method, kwargs, card, producer)])
 
@@ -170,8 +170,8 @@ class ReviewRoutes:
 
     def _clicks(self, calls: list[tuple]) -> dict:
         """One answer's writes, each a `_click` (tool, method, kwargs, card, producer), all in
-        one session, so one `keepfold undo` takes the whole answer back (D5: an answer that
-        covers near-copies). Stops at the first error; what was written before it is kept."""
+        one session, so one `keepfold undo` takes the whole answer back (an answer can
+        cover near-copies). Stops at the first error; what was written before it is kept."""
 
         def run(core) -> dict:
             out: dict = {}
@@ -190,7 +190,7 @@ class ReviewRoutes:
         out = self._with_core(run, "Needs you in the Keepfold app")
         if "error" in out:
             raise ValueError(out.get("message") or out["error"])
-        # R3-7: the rules-file block; R5a: a Keep or Remove on a line changed outside Keepfold
+        # the rules-file block; a Keep or Remove on a line changed outside Keepfold
         if any(
             c[2].get("id") == "me/core" or c[2].get("page") in ("outside", "core") for c in calls
         ):
@@ -233,7 +233,7 @@ class ReviewRoutes:
         return row
 
     def _waiting_group(self, p: dict) -> list[dict]:
-        """D5: the waiting lines of `p`'s page that say nearly what `p` says, `p` first."""
+        """The waiting lines of `p`'s page that say nearly what `p` says, `p` first."""
         from keepfold import review
 
         same = {
@@ -245,9 +245,9 @@ class ReviewRoutes:
 
     def review_approve(self, body: dict) -> dict:
         """Approve: the waiting line written as keepfold_patch writes a confirmed one, stamped
-        `confirm: clicked`; a teaching-contract rule applies only this way (E2). D5: its
+        `confirm: clicked`; a teaching-contract rule applies only this way. Its
         near-copies go with it: on a claim page each is approved too (keepfold_patch keeps one of
-        near-duplicates, D1), elsewhere they are dismissed. Only the first click is the card."""
+        near-duplicates), elsewhere they are dismissed. Only the first click is the card."""
         from keepfold import claims
 
         p = self._waiting(body)
@@ -286,7 +286,7 @@ class ReviewRoutes:
     def review_dismiss(self, body: dict) -> dict:
         """Dismiss: a claim page's line goes to its `## Not me` (keepfold_patch reject); another
         page's (the contract, the portrait) leaves a `dismiss` change. Never proposed again.
-        D5: it covers the line's near-copies too."""
+        It covers the line's near-copies too."""
         from keepfold import claims
 
         calls = []
@@ -319,7 +319,7 @@ class ReviewRoutes:
         return self._clicks(calls)
 
     def _line_group(self, cid: str) -> list[str]:
-        """D5: the live line `cid` and, when it is on the Still true? or the unsafe board, the
+        """The live line `cid` and, when it is on the Still true? or the unsafe board, the
         near-copies that card stands for (review.stale's `ids`, review.collapse)."""
         from keepfold import review
         from keepfold.events import EventLog
@@ -338,7 +338,7 @@ class ReviewRoutes:
 
     def review_still(self, body: dict) -> dict:
         """Still true: a reconfirm stamped `confirm: clicked` (claims.tiers: confirmed), for
-        the line and the near-copies its card stands for (D5). A log event takes no card
+        the line and the near-copies its card stands for. A log event takes no card
         stamp: on a `goals` line (the Still your goal? card) review.answered_today counts it."""
         return self._clicks(
             [
@@ -355,9 +355,9 @@ class ReviewRoutes:
 
     def review_retire(self, body: dict) -> dict:
         """Retire: keepfold_patch's retire op moves the line to `## Past`. A //forget card's
-        candidate is the forget producer's accept (RR-10); a crowded line's (G7) is stamped
+        candidate is the forget producer's accept; a crowded line's is stamped
         `crowded`, so it counts in that card's monthly cap; one on the Still your goal? card is
-        stamped `goal` (review.GOAL), so it counts in Today's 5. D5: on a Still true? or unsafe card
+        stamped `goal` (review.GOAL), so it counts in Today's 5. On a Still true? or unsafe card
         the near-copies it stands for are retired too."""
         from keepfold import claims, review, tags
         from keepfold.events import EventLog
@@ -379,7 +379,7 @@ class ReviewRoutes:
             )
             else None
         )
-        # PLAN §13.2 1b: No on the Still your goal? card counts in Today's 5
+        # No on the Still your goal? card counts in Today's 5
         goal = card is None and any(
             x.get("ask") and r["id"] in x["ids"]
             for x in review.stale(
@@ -410,7 +410,7 @@ class ReviewRoutes:
         )
         if not forget or r["id"] not in live:
             return view
-        # R10: a //forget card's line then goes from every store; the answer carries the receipt
+        # A //forget card's line then goes from every store; the answer carries the receipt
         from keepfold import forget as forget_
         from keepfold import session
 
@@ -420,7 +420,7 @@ class ReviewRoutes:
         return {**self.review(), "receipt": receipt, "receipt_lines": forget_.lines(receipt)}
 
     def review_crowded_keep(self, body: dict) -> dict:
-        """G7: Keep, on a line the X-ray shows cut for space in most primes: the X-ray's Pin
+        """Keep, on a line the X-ray shows cut for space in most primes: the X-ray's Pin
         (prime serves it first, within the Preferences cap) and a `dismiss` change on id
         `crowded` holding its id's hash, stamped `crowded` for the monthly cap."""
         from keepfold import review, xray
@@ -444,7 +444,7 @@ class ReviewRoutes:
         )
 
     def review_playbook_keep(self, body: dict) -> dict:
-        """G7: Keep, on a playbook no AI app was served lately: a `dismiss` change on id
+        """Keep, on a playbook no AI app was served lately: a `dismiss` change on id
         `playbooks` holding its id's hash, so it is not asked about for review.UNUSED_DAYS;
         stamped `unused` for the monthly cap. The page stays as it is."""
         from keepfold import review
@@ -464,7 +464,7 @@ class ReviewRoutes:
         )
 
     def _unhealthy(self, body: dict) -> dict:
-        """R82 L4: the `review.unhealthy` row whose id `body` names, else NotFound."""
+        """The `review.unhealthy` row whose id `body` names, else NotFound."""
         from keepfold import review
         from keepfold.events import EventLog
 
@@ -482,7 +482,7 @@ class ReviewRoutes:
         return x
 
     def review_lesson_keep(self, body: dict) -> dict:
-        """R82 L4: Keep, on a playbook prime stopped serving because hurt outweighed helped: a
+        """Keep, on a playbook prime stopped serving because hurt outweighed helped: a
         `dismiss` change on id `lessons-health` holding its id's hash, so the outcomes logged
         so far no longer count (lesson_health.withheld); stamped `unhealthy` for the monthly cap.
         Forgotten or undone evidence has no Keep (404): only Retire answers it."""
@@ -499,7 +499,7 @@ class ReviewRoutes:
         )
 
     def review_lesson_retire(self, body: dict) -> dict:
-        """R82 L4: Retire a playbook prime stopped serving (lesson_health.retire: the tag becomes
+        """Retire a playbook prime stopped serving (lesson_health.retire: the tag becomes
         `playbook-past`, a `Retired <day>: <reason>` line joins `## Past`), stamped `unhealthy`
         for the monthly cap, in one session so `keepfold undo` takes it back."""
         from keepfold import lesson_health
@@ -517,7 +517,7 @@ class ReviewRoutes:
         return self.review()
 
     def _promoted(self, body: dict) -> dict:
-        """R28a: the offered "Pin it to Core?" line (review.promote) whose id `body` names."""
+        """The offered "Pin it to Core?" line (review.promote) whose id `body` names."""
         from keepfold import review
         from keepfold.events import EventLog
 
@@ -538,7 +538,7 @@ class ReviewRoutes:
         return x
 
     def review_promote_pin(self, body: dict) -> dict:
-        """R28a: Pin to Core: the line written to me/core's `## Core` as Approve writes a
+        """Pin to Core: the line written to me/core's `## Core` as Approve writes a
         repeated correction there (`confirm: clicked`), stamped `promote_core` for the card's
         monthly cap."""
         from keepfold import claims, review
@@ -558,7 +558,7 @@ class ReviewRoutes:
         )
 
     def review_promote_later(self, body: dict) -> dict:
-        """R28a: Not now: a `dismiss` change on id `promote_core` holding the line id's hash,
+        """Not now: a `dismiss` change on id `promote_core` holding the line id's hash,
         so it is not offered for review.PROMOTE_QUIET days; stamped for the monthly cap."""
         from keepfold import review
 
@@ -571,7 +571,7 @@ class ReviewRoutes:
         )
 
     def _producer(self, p: dict) -> str:
-        """RR-10: the producer of a waiting line (review.producer_of)."""
+        """The producer of a waiting line (review.producer_of)."""
         from keepfold import review
         from keepfold.events import EventLog
 
@@ -581,7 +581,7 @@ class ReviewRoutes:
         )
 
     def review_resume(self, body: dict) -> dict:
-        """RR-10: Resume a paused Review producer (a `resume` change; Status names it), the
+        """Resume a paused Review producer (a `resume` change; Status names it), the
         night's too, whichever rule paused it (review.ledger)."""
         from keepfold import fact_harvest, review
         from keepfold.events import EventLog
@@ -595,7 +595,7 @@ class ReviewRoutes:
         return self._click("keepfold_patch", "_resume", {"producer": p})
 
     def review_conflict(self, body: dict) -> dict:
-        """A conflict pair (plan 5b, D2: two of the owner's lines or two inferred ones that
+        """A conflict pair (two of the owner's lines or two inferred ones that
         clash): `keep` both (a `keep_both` change, which also covers later near-copies of the
         pair, review.kept_cover), or `left` or `right`, which retires the other line and its
         near-copies (review.copies) through keepfold_patch's retire op."""
@@ -621,7 +621,7 @@ class ReviewRoutes:
                 {"page": pair["left"]["page"], "pair": pair["key"]},
                 card,
             )
-        # D5: the other line's near-copies go too, so the card does not come back
+        # The other line's near-copies go too, so the card does not come back
         return self._clicks(
             [
                 (
@@ -643,7 +643,7 @@ class ReviewRoutes:
         )
 
     def review_contra(self, body: dict) -> dict:
-        """R61 D10, a night disagreement flag (night.nli): `answer` "dismiss" (Not a clash) or
+        """A night disagreement flag (night.nli): `answer` "dismiss" (Not a clash) or
         "both" (Both hold) writes the one `change` night.nli.answered reads: `confirm: clicked`,
         the `night_contra` producer and the flag's pid as `hash`. Only this route writes it; no
         MCP tool does. Dismiss counts as a reject vote, Both as an accept (review.ledger)."""
@@ -702,7 +702,7 @@ class ReviewRoutes:
         return item
 
     def review_rule_approve(self, body: dict) -> dict:
-        """A repeated correction (plan 5b) approved: me/core's `## Core` (a standing rule) or
+        """A repeated correction approved: me/core's `## Core` (a standing rule) or
         me/preferences' `## Personal` gets it as the user's own line (`corrections.bound`),
         written as Approve writes a waiting one (`confirm: clicked`)."""
         x = self._rule(body)
@@ -721,7 +721,7 @@ class ReviewRoutes:
         )
 
     def review_rule_approve_all(self, body: dict) -> dict:
-        """R3-4: Approve all, only on repeated corrections (mined patterns, each seen in 2+
+        """Approve all, only on repeated corrections (mined patterns, each seen in 2+
         chats): every offered one of the shown `keys`, each written as its own Approve."""
         keys = body.get("keys")
         if not isinstance(keys, list):
@@ -776,7 +776,7 @@ class ReviewRoutes:
         return item
 
     def review_decision_approve(self, body: dict) -> dict:
-        """RR-9: a decision-like commit subject approved becomes a decision page (status
+        """A decision-like commit subject approved becomes a decision page (status
         accepted, the commit's day, linked to the repo page; private when that page is)."""
         x = self._decision(body)
         from datetime import date, timedelta
@@ -802,7 +802,7 @@ class ReviewRoutes:
         )
 
     def review_decision_dismiss(self, body: dict) -> dict:
-        """RR-9: a dismissed commit decision leaves a `dismiss` change on id `decisions` with its
+        """A dismissed commit decision leaves a `dismiss` change on id `decisions` with its
         key, so it is not offered again."""
         x = self._decision(body)
         return self._click(
@@ -825,7 +825,7 @@ class ReviewRoutes:
     }
 
     def review_chats(self, body: dict) -> dict:
-        """CHAT-SORTING-3DEC §7: {"pid", "answer": "yes" | "no", "name"?, "picks"?} on a card
+        """{"pid", "answer": "yes" | "no", "name"?, "picks"?} on a card
         the Review shows (night.cards.view): Yes files, creates the topic (`name`: a rename) or
         sets aside; No leaves the chats alone; a choose card's `picks` {chat: hub | "none"}.
         One session `keepfold undo` can take back."""
@@ -850,7 +850,7 @@ class ReviewRoutes:
         if name is not None:
             name = cards.check_name(name)
         v = self._vault()
-        shown = {c["pid"] for c in self.review().get("chats") or ()}  # RR-10: none while paused
+        shown = {c["pid"] for c in self.review().get("chats") or ()}  # none while paused
         item = next(
             (
                 c
@@ -872,7 +872,7 @@ class ReviewRoutes:
         return self.review()
 
     def review_night(self, body: dict) -> dict:
-        """D8 §6.2: {"pid", "answer": "create" | "dismiss"} on a waiting night proposal
+        """{"pid", "answer": "create" | "dismiss"} on a waiting night proposal
         (night.proposals.pending): Create writes its page, then a `decide` change; Not now a
         `dismiss` change; both in one session `keepfold undo` can take back."""
         from keepfold.events import EventLog
@@ -916,7 +916,7 @@ class ReviewRoutes:
                 (
                     "keepfold_patch",
                     "_dismiss",
-                    {  # D5: the card's near-copies too
+                    {  # the card's near-copies too
                         "page": "forget",
                         "section": "Forget",
                         "text": k,
@@ -930,7 +930,7 @@ class ReviewRoutes:
         )
 
     def review_import_dismiss(self, body: dict) -> dict:
-        """RR-18: a card for a hand-edited imported page dismissed: a `dismiss` change on id
+        """A card for a hand-edited imported page dismissed: a `dismiss` change on id
         `imports` holding its key; both pages stay as they are."""
         from keepfold import sources
         from keepfold.events import EventLog
@@ -945,7 +945,7 @@ class ReviewRoutes:
         )
 
     def review_unsafe_keep(self, body: dict) -> dict:
-        """G6: Keep it, on a line that reads as an instruction to an AI or holds invisible
+        """Keep it, on a line that reads as an instruction to an AI or holds invisible
         characters: a `dismiss` change on id `unsafe` holding its key, so it is served again
         (review.unsafe_lines); the line stays as it is. Keep it out is Retire."""
         from keepfold import review
@@ -967,10 +967,10 @@ class ReviewRoutes:
                 )
                 for k in review.group([x for x in lines if x["page"] not in hidden], key)
             ]
-        )  # D5
+        )
 
     def _outside(self, body: dict) -> dict:
-        """R5a: the card's line changed outside Keepfold (review.outside_lines), by its key."""
+        """The card's line changed outside Keepfold (review.outside_lines), by its key."""
         from keepfold import review
         from keepfold.events import EventLog
 
@@ -989,7 +989,7 @@ class ReviewRoutes:
         return x
 
     def review_outside_keep(self, body: dict) -> dict:
-        """R5a: Keep, on a line changed outside Keepfold: a `dismiss` change on id `outside`
+        """Keep, on a line changed outside Keepfold: a `dismiss` change on id `outside`
         holding its key, so AI apps are served it from now on; the line stays as it is."""
         x = self._outside(body)
         return self._click(
@@ -999,7 +999,7 @@ class ReviewRoutes:
         )
 
     def review_outside_remove(self, body: dict) -> dict:
-        """R5a: Remove, on a line changed outside Keepfold: a claim line is retired to `## Past`
+        """Remove, on a line changed outside Keepfold: a claim line is retired to `## Past`
         (keepfold_patch retire), any other line deleted (Keepfold._remove_outside); undoable."""
         x = self._outside(body)
         if x["id"] and x["page"] != "teaching-contract":

@@ -98,17 +98,17 @@ class Engine:
         self.role = role
         self.excluded: str | None = None  # build_server(): an `exclude:` folder; every tool refused
         self.private = False  # build_server(): `keepfold mcp --private` (local models only)
-        # plan 5a: set only by the Keepfold app (app/server.py), whose every write is the user's own
+        # set only by the Keepfold app (app/server.py), whose every write is the user's own
         # click (Approve, Dismiss, Still true, Retire); never set from tool input
         self.app_clicks = False
-        self.tagged = False  # R3-5: set by keepfold.tags while it writes a //tag the owner typed
+        self.tagged = False  # set by keepfold.tags while it writes a //tag the owner typed
         self.over_mcp = False  # a tool call came over MCP: the client's profile applies
         self._uid = next(_UIDS)  # keeps this core's K memo of the index-bound cascade its own
         self._lesson_memo: tuple | None = None  # _withheld_lessons: (store gen, log token), ids
         self.sessions = session_mod.SessionManager(vault)
         self.session: session_mod.Session | None = None
         self.log = self.sessions.log
-        # Spec 1 §4.3: build the index off the start-up path so the MCP handshake is not kept
+        # build the index off the start-up path so the MCP handshake is not kept
         # waiting; tools wait on _ready (build_server's wrapper, or the index property).
         self._index: Index | None = None
         self._index_error: BaseException | None = None
@@ -116,13 +116,13 @@ class Engine:
         self._start_lock = threading.Lock()
         self._scan_seen = -1  # the store's scan_gen this core's view has settled for
         self._build_later = build is None  # build_server's: see start_index
-        # build_server's hooks (C2): its threads run in a copy of `_ctx` (its builder's context,
+        # build_server's hooks: its threads run in a copy of `_ctx` (its builder's context,
         # so seams.caller), its tool bodies in a worker thread under `_lock`; `home_reads` False:
         # nothing from this computer's home (keepfold_chats, the live chat log, unlearned chats)
         self._ctx: contextvars.Context | None = None
         self._lock: threading.Lock | None = None
         self.home_reads = True
-        # R56: the brain's result cache (keepfold.prefetch.Cache); None outside a brain: every
+        # The brain's result cache (keepfold.prefetch.Cache); None outside a brain: every
         # call then computes, as before. `_prime_seen`: the last selection exposed this
         # session (visits served); `_prime_stored`: its result is in the cache now
         self.cache = None
@@ -134,7 +134,7 @@ class Engine:
         self._recalls: list[tuple[float, str, list[str]]] = []  # (monotonic, rid, ids) recent
         self._chat: tuple[str, float] | None = None  # the live chat log: (id, monotonic last)
         self._chat_last: dict[str, str] = {}  # live chat id -> its last user turn logged
-        self._chat_served: dict[str, set[str]] = {}  # G3: live chat id -> claim ids served
+        self._chat_served: dict[str, set[str]] = {}  # live chat id -> claim ids served
         self._reset()
 
     def _thread_ctx(self) -> contextvars.Context | None:
@@ -201,8 +201,8 @@ class Engine:
         """What the Index keeps out (find, recall, read and every prime block): `_withheld`,
         and for a profiled client every me/ page, since prime and context serve only its
         scopes' sections of them, and each playbook whose own `scope:` its profile lacks
-        (access.scope_own, the Playbooks block's rule; R12). A core-only client gets no page
-        at all (fail closed, profiles.DEFAULT's `unknown`). R82 L7b: and, for an MCP client, each
+        (access.scope_own, the Playbooks block's rule). A core-only client gets no page
+        at all (fail closed, profiles.DEFAULT's `unknown`). and, for an MCP client, each
         lesson lesson_health.withheld names. `index`: the one asking."""
         out = self._withheld()
         idx = index or self._index
@@ -218,7 +218,7 @@ class Engine:
         return out
 
     def _withheld_lessons(self, idx: Index) -> frozenset[str]:
-        """R82 L7b: the playbooks lesson_health.withheld names (hurt outweighs helped, evidence
+        """The playbooks lesson_health.withheld names (hurt outweighs helped, evidence
         forgotten or undone: the rule prime.playbooks serves by), kept out of find, recall, read
         and every prime block for an MCP client; the app's Review (app_clicks) still sees them to
         Keep or Retire. Nothing is deleted: the owner's page stays, and a Keep or an undo brings
@@ -240,7 +240,7 @@ class Engine:
         return got
 
     def _core_only(self) -> bool:
-        """R12: this client's profile holds no scope but `core` (an app no profile names)."""
+        """This client's profile holds no scope but `core` (an app no profile names)."""
         scopes = self._scopes()
         return scopes is not None and scopes <= {"core"}
 
@@ -277,7 +277,7 @@ class Engine:
     # ---- plumbing -------------------------------------------------------------
 
     def _call(self, name: str, fn, kwargs: dict) -> dict:
-        with callgate.running():  # R71 B8: the background loops rest while a call runs
+        with callgate.running():  # the background loops rest while a call runs
             return self._call_in(name, fn, kwargs)
 
     def _call_in(self, name: str, fn, kwargs: dict) -> dict:
@@ -313,7 +313,7 @@ class Engine:
             if marked and (done := self._keyed(key, label)) is not None:
                 return done
             out = fn(**kwargs)
-            if marked and "error" not in out:  # B11: the key outlives a restart
+            if marked and "error" not in out:  # the key outlives a restart
                 self._append(
                     "change",
                     {
@@ -328,7 +328,7 @@ class Engine:
             if (name, kwargs.get("kind")) == ("keepfold_log", "capture") or (
                 name == "keepfold_add" and kwargs.get("raw_text")
             ):
-                self.sessions.expose()  # v5 F3: a capture brought external text in
+                self.sessions.expose()  # a capture brought external text in
             self.sessions.lease()  # #53: another process's close leaves this session's files
         except VaultError as e:
             out = {"error": e.code, "message": str(e)}
@@ -345,7 +345,7 @@ class Engine:
         if (
             isinstance(out, dict)
             and (st := vault_format.state(self.vault.root)).status == "too_new"
-        ):  # D7 §2.6, before any notice of the tool's own
+        ):  # the too-new notice goes before any notice of the tool's own
             out["notice"] = " ".join(
                 filter(None, (st.detail, ERROR_NEXT["vault_too_new"], out.get("notice")))
             )
@@ -358,7 +358,7 @@ class Engine:
         return self.log.has_key(key) or self.log.has_key(f"{key}:1")
 
     def _keyed(self, key: str, label: str) -> dict | None:
-        """B11: the result of a file-writing call whose `key` an earlier process already logged
+        """The result of a file-writing call whose `key` an earlier process already logged
         (its `keyed` change event), else None. Checked under the vault lock; two processes
         sending the same key at the same moment can still both write (retries come in turn)."""
         with self.vault.lock():
@@ -381,7 +381,7 @@ class Engine:
         }
 
     def _gate(self, name: str, kwargs: dict) -> dict | None:
-        """V5 roles and the kill switch: a refusal result, or None to run the tool."""
+        """Roles and the kill switch: a refusal result, or None to run the tool."""
         perm, what = _action(name, kwargs)
         if self.excluded:  # an excluded folder gets nothing personal, reads included
             return {
@@ -460,7 +460,7 @@ class Engine:
         return None
 
     def _access(self, kind: str, task=None, audience=None) -> dict:
-        """V5 access log: one server-written `access` event per act-as-me read (`kind`
+        """Access log: one server-written `access` event per act-as-me read (`kind`
         as_me); never accepted as tool input."""
         s = self.session
         pl = {
@@ -653,7 +653,7 @@ class Engine:
     def _graded(
         self, fields: dict, answer: str, verdict: str | None, answer_key: str | None
     ) -> dict:
-        """Server grading (§15a.11, §0 U1): a normalised answer_key match counts as correct
+        """Server grading: a normalised answer_key match counts as correct
         (a differing model verdict is kept as model_verdict); a mismatch never overrides the
         model's verdict."""
         if answer_key is not None and _norm_answer(answer) == _norm_answer(answer_key):
@@ -691,12 +691,12 @@ class Engine:
         )
 
     def _refresh_index(self, scan: bool = True) -> None:
-        """Bring this core's view level with the store. `scan` False (a prefetched answer, R56):
+        """Bring this core's view level with the store. `scan` False (a prefetched answer):
         no stat scan of the page files, though one is due; the next call that scans finds what an
         outside editor changed."""
         self.index.catalog = self.catalog
         self.index.day = local_day(self._now())
-        # R71 B8: kept while nothing this process wrote moved and RESCAN_S has not passed
+        # Kept while nothing this process wrote moved and RESCAN_S has not passed
         self.index.states = planner.current_states(
             self.vault,
             self.index.day,
@@ -717,7 +717,7 @@ class Engine:
         self._settled = mark
 
     def _bg_scan(self, store: IndexStore) -> bool:
-        """F1: a store of IndexStore.BG_SCAN_PAGES open pages or more is scanned for outside
+        """A store of IndexStore.BG_SCAN_PAGES open pages or more is scanned for outside
         edits by a thread of its own (one per store, every RESCAN_S or ten times the last scan's
         time at least), never by a tool call, so an outside edit shows after the next scan, not
         within RESCAN_S. Starts the thread; True while it runs. A smaller store keeps the scan

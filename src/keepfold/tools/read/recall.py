@@ -299,7 +299,7 @@ class RecallTools:
                 row["dates"] = _wrap(h["id"], "\n".join(got))
 
     def _weak_verdict(self, call: _Recall) -> tuple[str, bool]:
-        """RR-14: (the question's word that no page has, whether the answer is weak). Weak when,
+        """(the question's word that no page has, whether the answer is weak). Weak when,
         with the model, no hit cleared the meaning floor (keyword or linked hits only); a
         range's own pages, listed for a question with no words, are not. When the cosine does
         not count (no model, or Fast on a Hindi question), every hit is a keyword one, so a word
@@ -453,7 +453,7 @@ class RecallTools:
         title), within `q`'s range and services, earliest or latest first when it asks, as
         plain lines (wrap them); [] for a client that gets no page (core only). Each line cites
         its public day page when one is on disk. A title served is outside text: with
-        `expose` (not a dry prime) the session is exposed, as by a browse page (SEC8)."""
+        `expose` (not a dry prime) the session is exposed, as by a browse page."""
         if not (text or "").strip() or self._core_only():
             return []
         from keepfold.browse import items

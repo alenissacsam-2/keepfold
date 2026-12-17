@@ -1,4 +1,4 @@
-"""The interface language (G19 plan §3): `GET /api/app/language` says what is shown, what the
+"""The interface language: `GET /api/app/language` says what is shown, what the
 OS would pick and what can be chosen; `POST` stores the choice as `app.language` (or clears it)
 through `desktop._merge_app`, then relabels the tray when the desktop shell can."""
 
@@ -38,7 +38,7 @@ class LangRoutes:
             desktop._merge_app(lambda a: {**a, "language": code})
         else:
             raise ValueError("that language is not available")
-        refresh = getattr(self.desktop, "refresh_tray", None)  # the tray's labels (slice S2)
+        refresh = getattr(self.desktop, "refresh_tray", None)  # the tray's labels
         if callable(refresh):
             try:
                 refresh()

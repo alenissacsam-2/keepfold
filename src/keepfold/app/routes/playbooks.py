@@ -1,4 +1,4 @@
-"""Starter playbooks (PLAN-1.0 13.2 idea 7): `GET /api/playbooks/gallery` lists the templates in
+"""Starter playbooks: `GET /api/playbooks/gallery` lists the templates in
 assets/playbooks (id, title, one-line summary); `POST /api/playbooks/copy {id}` writes one into the
 vault as the owner's own `note` page tagged `playbook`, through `vault.create_note`. A name
 clash gets a number; a copy never overwrites. The template text is Keepfold's own."""

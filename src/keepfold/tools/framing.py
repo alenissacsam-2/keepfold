@@ -61,7 +61,7 @@ def _same_company(a: dict, b: dict) -> bool:
 
 
 def _hit_ids(hits) -> list[str]:
-    """R27b: the string ids among a tool's hits, for its X-ray row; any other shape is skipped,
+    """The string ids among a tool's hits, for its X-ray row; any other shape is skipped,
     so the X-ray never breaks the tool."""
     return (
         [h["id"] for h in hits if isinstance(h, dict) and isinstance(h.get("id"), str)]
@@ -87,7 +87,7 @@ def _find_out(hits: list[dict], asks: dict | None = None, origins=None) -> dict:
     """keepfold_find's result: ids, kinds and states as data; titles, summaries, snippets and
     loop fields (note text) as one `<untrusted_note id="find">` block, one line per hit. A hit
     resting on a changed premise (`asks`: Keepfold._cascade) says why in its row (`ask`) and
-    line. `origins` (Keepfold._origin): R05, each hit's origin tag in its row and line."""
+    line. `origins` (Keepfold._origin): each hit's origin tag in its row and line."""
     lines, asks = [], asks or {}
     for h in hits:
         tag = ", ".join(

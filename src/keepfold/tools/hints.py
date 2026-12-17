@@ -21,7 +21,7 @@ ERROR_NEXT = {
     "harvesting": "Do not retry while harvesting: old chats are no learning evidence and "
     "harvest names no one. After keepfold_end it works again.",
     "restart_needed": RESTART_ERROR["next"],
-    # D7 §2.6: the vault format gate (keepfold.vault_format)
+    # The vault format gate (keepfold.vault_format)
     "vault_too_new": "Tell the user to update Keepfold (Keepfold app, then Update). Reading still "
     "works; do not retry writes.",
     "format_unreadable": "Tell the user to run `keepfold doctor`. Reading still works; do not "
@@ -89,7 +89,7 @@ HOME_WAITING = (
     "user_confirmed=true and reject each no (target=<the proposed line>)."
 )
 
-# review r4 M5: modes/mock.md's rubric and keys, for a mock the model starts where the skill
+# modes/mock.md's rubric and keys, for a mock the model starts where the skill
 # cannot load (Claude Code's plugin skill is user-invoked only); keep in step with mock.md
 MOCK_BRIEF = (
     "Mock rubric (correct / partial / wrong):\n"
@@ -141,7 +141,7 @@ MORE_NEXT = "Continue, or call keepfold_end with a short summary when done."
 HELD_NEXT = (
     "Saved, but AI apps don't get it until the owner keeps it in Keepfold's Needs you: it "
     "holds a command to run. "
-)  # G5b-6
+)
 
 COVERAGE_SAYS = "No result means not recorded, not that it never happened."
 CHECK_NEXT = (
@@ -161,7 +161,7 @@ CHAT_NEXT = (
     "'gist': <your last answer in one line>}}), unasked."
 )
 
-# v6 CONSENSUS L3: one optional cold question in `next` when a served concept is due or has a
+# One optional cold question in `next` when a served concept is due or has a
 # confident miss; never in INSTRUCTIONS (no room) and never a gate
 OFFER = (
     " If it fits the chat, offer one closed-book question on {id} before explaining (ask "
@@ -207,7 +207,7 @@ AS_ME_NEXT = (
 
 KILLED_NEXT = "Tell the user the kill switch is on; they turn it off with `keepfold kill --off`."
 
-# R12: an app whose profile holds no scope but core (profiles.DEFAULT's `unknown`) gets no page
+# An app whose profile holds no scope but core (profiles.DEFAULT's `unknown`) gets no page
 CORE_ONLY_NEXT = (
     "This app is not named in the user's Keepfold profiles, so it gets only their "
     "pinned core; they can give it more in the Keepfold app under Connect AI apps."

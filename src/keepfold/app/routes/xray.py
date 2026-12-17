@@ -124,7 +124,7 @@ class XrayRoutes:
         return c
 
     def xray_trace(self, body: dict) -> dict:
-        """R27b: which of what Keepfold gave one AI app lately a pasted reply echoes
+        """Which of what Keepfold gave one AI app lately a pasted reply echoes
         (xray.trace, local words only). The reply is never written or logged: not here, not in
         an X-ray row or event, and an error answers with its type or our own message only."""
         from keepfold import xray
@@ -135,7 +135,7 @@ class XrayRoutes:
         return xray.trace(self._vault(), client, text)
 
     def xray_compare(self, body: dict) -> dict:
-        """R27b: two AI apps' dry runs for one prompt and what each one's profile withholds
+        """Two AI apps' dry runs for one prompt and what each one's profile withholds
         (xray.compare). Nothing is written or logged, the prompt included."""
         from keepfold import xray
 
@@ -196,7 +196,7 @@ class XrayRoutes:
         }
 
     def xray_ack(self, body: dict) -> dict:
-        """R27b: Got it on an app's broad-read warning; like Pin and Mute, only this click sets
+        """Got it on an app's broad-read warning; like Pin and Mute, only this click sets
         it (xray.ack)."""
         from keepfold import xray
 
