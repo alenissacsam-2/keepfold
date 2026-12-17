@@ -30,6 +30,7 @@ import setup_names  # noqa: E402
 import setup_processes  # noqa: E402
 import setup_progress as sp  # noqa: E402
 import setup_registry  # noqa: E402
+import setup_theme  # noqa: E402
 import setup_uninstall  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("setup_app", ROOT / "installer" / "setup_app.py")
@@ -48,6 +49,7 @@ SETUP_MODULES = (
     setup_cortex,
     setup_uninstall,
     setup_install,
+    setup_theme,
 )
 
 
@@ -1342,10 +1344,10 @@ def test_the_window_icon_is_bundled_and_found(tmp_path, monkeypatch):
     assert f"{ICO}{os.pathsep}." in pairs and build.ICON == ICO and ICO.is_file()
     assert args[args.index("--icon") + 1] == str(ICO)  # KeepfoldSetup.exe's own icon too
     assert "*data(payload)" in (ROOT / "installer" / "build.py").read_text()  # in the command
-    assert setup_app.icon_path() == ICO  # from source
+    assert setup_theme.icon_path() == ICO  # from source
     (tmp_path / "keepfold.ico").write_bytes(ICO.read_bytes())
     monkeypatch.setattr(sys, "_MEIPASS", str(tmp_path), raising=False)
-    assert setup_app.icon_path() == tmp_path / "keepfold.ico"  # the one-file exe's copy
+    assert setup_theme.icon_path() == tmp_path / "keepfold.ico"  # the one-file exe's copy
 
 
 def test_the_install_window_asks_and_fails_inside_itself():
