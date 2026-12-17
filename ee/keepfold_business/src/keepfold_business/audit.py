@@ -1,6 +1,6 @@
-"""The audit chain (design §1.2, §5 G3): an append-only, hash-chained log of what the team server
-did, in `<root>/server/audit/`. server/ is server state, not a vault, so this file writes its own
-files (see DIRECT_WRITES below, for B1's write scan).
+"""The audit chain: an append-only, hash-chained log of what the team server did, in
+`<root>/server/audit/`. server/ is server state, not a vault, so this file writes its own files
+(see DIRECT_WRITES below, which the write scan in `tests/test_writes.py` allows this file for).
 
     YYYY-MM.jsonl   one canonical JSON record per line, `prev` = the hash of the line before it
     head.json       {seq, hash} of the last record: a cut-off tail shows up against it
@@ -41,7 +41,7 @@ from pathlib import Path
 
 from keepfold import atomic
 
-# The functions in this file that write directly (B1's kbt/test_writes.py ALLOWED list):
+# The functions in this file that write directly; tests/test_writes.py allows this file for them:
 DIRECT_WRITES = (
     "_key",
     "_repair",
@@ -487,79 +487,118 @@ def _fail(seg, line, seq, why, **more) -> dict:
     }
 
 
+def _edited(rec: dict, raw: str, body: dict) -> str | None:
+    """Why a line was edited (not the canonical text, or not its own hash), or None."""
+    if raw != _canon(rec):
+        return "the line was edited (not canonical)"
+    if hashlib.sha256(_canon(body).encode()).hexdigest() != rec["hash"]:
+        return "the record does not match its hash (edited)"
+    return None
+
+
+class _ChainWalk:
+    """The state of `verify` while it reads the records in order: what the next record's `seq` and
+    `prev` must be, the trim the first record follows, and the trims the chain itself records."""
+
+    def __init__(self, trims: list[dict]):
+        self.trims = trims
+        self.trim_marks: dict[
+            int, str
+        ] = {}  # through_seq -> through_hash, as recorded in the chain
+        self.expect_seq: int | None = None
+        self.start: dict | None = None  # the trim the first record on disk follows, if any
+        self.prev = GENESIS
+        self.n = 0
+        self.last = None
+
+    def step(self, seg, line_no: int, raw: str) -> dict | None:
+        """Check one line and move on; the failure `_fail` makes, or None when the line is good."""
+        try:
+            rec = json.loads(raw)
+            seq, got_hash, _prev = rec["seq"], rec["hash"], rec["prev"]  # all three, or no record
+            body = {k: v for k, v in rec.items() if k != "hash"}
+        except ValueError, KeyError, TypeError:
+            return _fail(seg, line_no, None, "not a valid record")
+        if why := self._flaw(seg, rec, raw, body):
+            return _fail(seg, line_no, seq, why)
+        if rec["action"] == "retention.trim" and "through_seq" in (rec["meta"] or {}):
+            self.trim_marks[rec["meta"]["through_seq"]] = rec["meta"].get("through_hash")
+        self.expect_seq, self.prev, self.last, self.n = seq + 1, got_hash, rec, self.n + 1
+        return None
+
+    def _flaw(self, seg, rec: dict, raw: str, body: dict) -> str | None:
+        """Why this record breaks the chain (a sentence for the failure), or None."""
+        if why := _edited(rec, raw, body):
+            return why
+        if self.expect_seq is None and (why := self._anchor(rec)):  # the first record on disk
+            return why
+        if rec["seq"] != self.expect_seq:
+            return f"expected record {self.expect_seq}: a line was deleted or moved"
+        if rec["prev"] != self.prev:
+            return "prev does not match the line before: lines were deleted, swapped or inserted"
+        if seg.name == f"{rec['ts'][:7]}.jsonl":
+            return None
+        return "the record is in the wrong month's segment"
+
+    def _anchor(self, rec: dict) -> str | None:
+        """Start the walk at the first record on disk: from record 0, or from a recorded trim. The
+        reason it cannot start there, or None."""
+        seq, got_prev = rec["seq"], rec["prev"]
+        if seq != 0:
+            anchor = next(
+                (t for t in self.trims if t["last_seq"] == seq - 1 and t["last_hash"] == got_prev),
+                None,
+            )
+            if anchor is None:
+                return "the chain starts mid-way, no recorded trim"
+            self.start = anchor
+        self.expect_seq, self.prev = seq, got_prev
+        return None
+
+    def finish(self, segs: list[Path], head: dict | None) -> dict:
+        """The answer of `verify` once every line passed: the end-of-chain checks."""
+        start = self.start
+        if start and self.trim_marks.get(start["last_seq"]) != start["last_hash"]:
+            # the trim the chain starts after must also be recorded inside the chain
+            return _fail(
+                segs[0],
+                1,
+                start["last_seq"] + 1,
+                "trimmed.json names a trim the chain does not record",
+            )
+        last = self.last
+        if head:
+            top = last["seq"] if last else max((t["last_seq"] for t in self.trims), default=-1)
+            if head.get("seq", -1) > top:
+                return _fail(
+                    segs[-1] if segs else "-",
+                    self.n,
+                    top,
+                    f"the end of the log was cut off (head.json says record {head['seq']})",
+                )
+        elif self.n:
+            return _fail("head.json", 0, None, "head.json is missing")
+        return {
+            "ok": True,
+            "records": self.n,
+            "segments": len(segs),
+            "error": None,
+            "head": last["seq"] if last else None,
+            "trimmed": sum(t["records"] for t in self.trims),
+        }
+
+
 def verify(root: Path) -> dict:
     """Walk the whole chain. {"ok": True, "records", "segments", "head", "trimmed"} or
     {"ok": False, "error": {"segment", "line", "seq", "why"}} naming the first bad line."""
     flush(root)
     segs, trims = _segments(root), _trims(root)
     head = _read_json(_dir(root) / "head.json")
-    trim_marks: dict[int, str] = {}  # through_seq -> through_hash, as recorded in the chain
-    expect_seq: int | None = None
-    start: dict | None = None  # the trim the first record on disk follows, if any
-    prev = GENESIS
-    n = 0
-    last = None
+    walk = _ChainWalk(trims)
     for seg, line_no, raw in _iter(root):
-        try:
-            rec = json.loads(raw)
-            seq, got_prev, got_hash = rec["seq"], rec["prev"], rec["hash"]
-            body = {k: v for k, v in rec.items() if k != "hash"}
-        except ValueError, KeyError, TypeError:
-            return _fail(seg, line_no, None, "not a valid record")
-        if raw != _canon(rec):
-            return _fail(seg, line_no, seq, "the line was edited (not canonical)")
-        if hashlib.sha256(_canon(body).encode()).hexdigest() != got_hash:
-            return _fail(seg, line_no, seq, "the record does not match its hash (edited)")
-        if expect_seq is None:  # the first record still on disk
-            if seq != 0:
-                anchor = next(
-                    (t for t in trims if t["last_seq"] == seq - 1 and t["last_hash"] == got_prev),
-                    None,
-                )
-                if anchor is None:
-                    return _fail(seg, line_no, seq, "the chain starts mid-way, no recorded trim")
-                start = anchor
-            expect_seq, prev = seq, got_prev
-        if seq != expect_seq:
-            return _fail(
-                seg, line_no, seq, f"expected record {expect_seq}: a line was deleted or moved"
-            )
-        if got_prev != prev:
-            return _fail(
-                seg,
-                line_no,
-                seq,
-                "prev does not match the line before: lines were deleted, swapped or inserted",
-            )
-        if seg.name != f"{rec['ts'][:7]}.jsonl":
-            return _fail(seg, line_no, seq, "the record is in the wrong month's segment")
-        if rec["action"] == "retention.trim" and "through_seq" in (rec["meta"] or {}):
-            trim_marks[rec["meta"]["through_seq"]] = rec["meta"].get("through_hash")
-        expect_seq, prev, last, n = seq + 1, got_hash, rec, n + 1
-    if start and trim_marks.get(start["last_seq"]) != start["last_hash"]:
-        # the trim the chain starts after must also be recorded inside the chain
-        return _fail(
-            segs[0], 1, start["last_seq"] + 1, "trimmed.json names a trim the chain does not record"
-        )
-    if head:
-        top = last["seq"] if last else max((t["last_seq"] for t in trims), default=-1)
-        if head.get("seq", -1) > top:
-            return _fail(
-                segs[-1] if segs else "-",
-                n,
-                top,
-                f"the end of the log was cut off (head.json says record {head['seq']})",
-            )
-    elif n:
-        return _fail("head.json", 0, None, "head.json is missing")
-    return {
-        "ok": True,
-        "records": n,
-        "segments": len(segs),
-        "error": None,
-        "head": last["seq"] if last else None,
-        "trimmed": sum(t["records"] for t in trims),
-    }
+        if failure := walk.step(seg, line_no, raw):
+            return failure
+    return walk.finish(segs, head)
 
 
 # ---- reading for admins --------------------------------------------------------------------------
@@ -690,6 +729,27 @@ def cli_audit(args: list[str]) -> int | None:
 
     import typer
 
+    try:
+        a = _audit_parser().parse_args(args)
+    except argparse.ArgumentError, SystemExit:
+        typer.echo(
+            "usage: keepfold business audit verify|list|trim ROOT [...] | export ROOT OUT", err=True
+        )
+        return 2
+    if not a.cmd:
+        typer.echo("usage: keepfold business audit verify|list|export|trim ROOT ...", err=True)
+        return 2
+    root = a.root.resolve()
+    if not (root / "server").is_dir():
+        typer.echo(f"{root} is not a team root.", err=True)
+        return 2
+    return _run_audit(a, root, typer)
+
+
+def _audit_parser():
+    """The arguments of `keepfold business audit`."""
+    import argparse
+
     p = argparse.ArgumentParser(prog="keepfold business audit", exit_on_error=False)
     sub = p.add_subparsers(dest="cmd")
     for name in ("verify", "list", "export", "trim"):
@@ -707,20 +767,11 @@ def cli_audit(args: list[str]) -> int | None:
             s.add_argument("--offset", type=int, default=0)
         if name == "trim":
             s.add_argument("--before", required=True, help="YYYY-MM")
-    try:
-        a = p.parse_args(args)
-    except argparse.ArgumentError, SystemExit:
-        typer.echo(
-            "usage: keepfold business audit verify|list|trim ROOT [...] | export ROOT OUT", err=True
-        )
-        return 2
-    if not a.cmd:
-        typer.echo("usage: keepfold business audit verify|list|export|trim ROOT ...", err=True)
-        return 2
-    root = a.root.resolve()
-    if not (root / "server").is_dir():
-        typer.echo(f"{root} is not a team root.", err=True)
-        return 2
+    return p
+
+
+def _run_audit(a, root: Path, typer) -> int:
+    """Run the parsed audit command `a` on the team root; returns the exit code."""
     if a.cmd == "verify":
         r = verify(root)
         if r["ok"]:
