@@ -746,34 +746,36 @@ def _held_lines(events: list, page_id: str) -> dict[str, dict]:
     held: dict[str, dict] = {}
     for e in events:
         p = e.get("payload") if isinstance(e.get("payload"), dict) else {}
-        if e["id"] not in voided:
+        if e["id"] in voided:
+            continue
+        # the kind tests stay in this loop: it runs once per event of the space (a helper call
+        # per event measured 25% slower); the helpers run only for the events that match
+        if (
+            e.get("kind") == "log"
+            and p.get("kind") == "queue_done"
+            and p.get("result") == "approved"
+        ):
             held.update(_approval_lines(e, p, by_id, page_id))
-            held.update(_change_lines(e, p, page_id, opened))
+        elif (
+            e.get("kind") == "change"
+            and isinstance(p.get("change"), dict)
+            and p["change"].get("id") == page_id
+            and p["change"].get("lines")
+        ):
+            held.update(_change_lines(e, p, opened))
     return held
 
 
-def _change_lines(e: dict, p: dict, page_id: str, opened: dict) -> dict[str, dict]:
-    """The lines a direct `change` event `e` (payload `p`) wrote on `page_id`, by the stamp of its
-    session's `open` event (or the event's own grader), approver None; empty for any other event."""
-    if not (
-        e.get("kind") == "change"
-        and isinstance(p.get("change"), dict)
-        and p["change"].get("id") == page_id
-        and p["change"].get("lines")
-    ):
-        return {}
+def _change_lines(e: dict, p: dict, opened: dict) -> dict[str, dict]:
+    """The lines a direct `change` event `e` (payload `p`) wrote, by the stamp of its session's
+    `open` event (or the event's own grader), approver None."""
     who = _uid((e.get("grader") or {}).get("client") or opened.get(e.get("session")))
     return {h: {"proposer": who, "approver": None, "day": e["day"]} for h in p["change"]["lines"]}
 
 
 def _approval_lines(e: dict, p: dict, by_id: dict, page_id: str) -> dict[str, dict]:
     """The lines a `queue_done` approval event `e` (payload `p`) wrote on `page_id`, each with its
-    proposer, approver and day; empty for any other event, or an approval that made no change to
-    that page."""
-    if not (
-        e.get("kind") == "log" and p.get("kind") == "queue_done" and p.get("result") == "approved"
-    ):
-        return {}
+    proposer, approver and day; empty when the approval made no change to that page."""
     made = [
         by_id[i].get("payload", {}).get("change", {}) for i in p.get("events") or () if i in by_id
     ]
