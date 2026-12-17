@@ -1,4 +1,4 @@
-"""SEC4 (D6 fix 4): a new vault folder opens for its owner only, an existing one changes only
+"""SEC4 (fix 4): a new vault folder opens for its owner only, an existing one changes only
 through `keepfold doctor --fix-permissions`, a folder that could lock the owner out is left as
 it is, and vault git runs no planted hook or fsmonitor. icacls and chmod run only on folders
 under tmp_path."""

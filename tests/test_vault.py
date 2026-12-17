@@ -71,7 +71,7 @@ def test_iter_notes_skips_unparsable(v, caplog):
 
 
 def test_parse_errors_never_quote_the_note(v, caplog):
-    """D1 §4.2: ruamel quotes the bad line; logs and MCP errors get the class and line only."""
+    """Ruamel quotes the bad line; logs and MCP errors get the class and line only."""
     (v.root / "concepts" / "leaky.md").write_text(
         "---\ntitle: ok\nbad: [unclosed SECRETWORD\n---\nx\n"
     )
@@ -96,7 +96,7 @@ def test_set_field_keeps_other_bytes(v):
 
 @pytest.mark.parametrize("bad", ["next friday", "20261130", "2026-11-31", "2026-11-30x"])
 def test_set_field_refuses_a_bad_assessment_date(v, bad):
-    """B10: an unreadable date silently dropped the test off the exam clock."""
+    """An unreadable date silently dropped the test off the exam clock."""
     before = v.path_for("assessment", "acme-oa-2026").read_bytes()
     with pytest.raises(VaultError, match="date"):
         v.set_field("assessment", "acme-oa-2026", "date", bad)
@@ -119,7 +119,7 @@ def racer(monkeypatch, name: str, line: bytes) -> None:
 
 
 def test_update_text_keeps_an_edit_made_meanwhile(v, monkeypatch):
-    """B13: read-modify-write of a page Obsidian may edit rereads instead of overwriting."""
+    """Read-modify-write of a page Obsidian may edit rereads instead of overwriting."""
     page = v.root / "inbox.md"
     page.write_bytes(b"# Inbox\n")
     racer(monkeypatch, "inbox.md", b"- typed in Obsidian\n")
@@ -350,7 +350,7 @@ def test_live_holders_lock_is_never_stolen(v, monkeypatch):
 
 
 def test_lock_of_a_reused_pid_is_stolen(v, monkeypatch):
-    """G4: after a reboot the lock's pid can belong to a live, newer process; a holder that
+    """After a reboot the lock's pid can belong to a live, newer process; a holder that
     started after the lock was written is not the holder, so the lock is stale."""
     lock = v.root / ".keepfold" / "lock"
     lock.parent.mkdir(exist_ok=True)

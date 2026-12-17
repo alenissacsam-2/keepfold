@@ -1,5 +1,5 @@
 """`import keepfold.semantic` stays light: numpy, the claims/review/reflect fold stack and the
-network stack load at first use, not at import (R57b). A fresh process, so no other test's
+network stack load at first use, not at import. A fresh process, so no other test's
 imports count."""
 
 import subprocess

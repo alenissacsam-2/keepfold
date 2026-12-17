@@ -1,4 +1,4 @@
-"""R71 C, R58 T1: the vector store's rows as a mapped float32 file (keepfold.vecmap)."""
+"""C, the vector store's rows as a mapped float32 file (keepfold.vecmap)."""
 
 import gc
 import subprocess
@@ -355,7 +355,7 @@ def test_an_old_float16_file_is_swept_and_the_store_built_again(db):
     mx.close()
     d = db.parent / "vectors"
     gc.collect()
-    # the layout before R58 T1: mat said mgen 1, and its file was vectors-1.f16
+    # the layout before mat said mgen 1, and its file was vectors-1.f16
     (d / "vectors-1.f32").replace(d / "vectors-1.f16")
     (d / "vectors-0.f16").write_bytes(b"\0" * 8)  # and an older generation
     assert [f.name for f in vecmap.Matrix(db, DIM).leftovers()] == [
@@ -415,7 +415,7 @@ def test_blas_threads_are_capped_for_a_scan_and_put_back():
 
 @pytest.mark.perf
 def test_vector_part_p95_at_100k_rows(tmp_path):
-    """R58 T1 gate: a scan of 100,000 mapped float32 rows (dim 384) takes 15 ms or less, p95."""
+    """T1 gate: a scan of 100,000 mapped float32 rows (dim 384) takes 15 ms or less, p95."""
     rng = np.random.default_rng(3)
     f = tmp_path / "rows.f32"
     with open(f, "wb") as fh:

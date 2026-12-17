@@ -191,8 +191,8 @@ def test_spot_check_leaves_out_private_concepts(root):
 
 
 def test_a_voided_or_flipped_grade_leaves_no_asked_item(root):
-    """B1: a flip (void + self_report) or a plain void of a grade used to reopen its ask as
-    "asked, not graded", every day, for good. B4: the flip's regrade names the ask and the
+    """A flip (void + self_report) or a plain void of a grade used to reopen its ask as
+    "asked, not graded", every day, for good. the flip's regrade names the ask and the
     voided grade."""
     from keepfold import levels, planner
     from keepfold.catalog import Catalog

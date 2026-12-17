@@ -1,4 +1,4 @@
-"""TEST-PLAN §2 items 8-9: one CliRunner smoke per `keepfold` command on vault_mini (exit 0, no
+"""TEST-PLAN items 8-9: one CliRunner smoke per `keepfold` command on vault_mini (exit 0, no
 traceback, no private text in the output), then the item-9 functions that matter most.
 Nothing here needs the network, a real model or a real browser profile."""
 

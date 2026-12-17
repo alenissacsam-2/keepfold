@@ -1,4 +1,4 @@
-"""Watched folders (R18): adding and removing one (CLI, app), the walk's rules (no links out, no
+"""Watched folders: adding and removing one (CLI, app), the walk's rules (no links out, no
 hidden or system folders, never the vault), a pass that reads only new and changed files and at
 most PER_PASS of them, a folder that is gone, and the cost of an unchanged 2,000-file folder.
 Every folder is made up in tmp_path."""

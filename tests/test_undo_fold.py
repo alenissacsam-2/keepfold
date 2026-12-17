@@ -1,4 +1,4 @@
-"""D8 §6.3 and §12.5, D19 §4.1 and §5 (N4): Undo as a fold over events. One item, one event and a
+"""And, and (N4): Undo as a fold over events. One item, one event and a
 whole night undo to the page's bytes; a hand edit in between is left and its row turns owner;
 a second Undo does nothing; guesses, retired copies and touches have their inverses; git is
 never needed; and 200 seeded interleavings of night items, MCP writes, hook tags, imports and

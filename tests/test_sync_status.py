@@ -1,4 +1,4 @@
-"""Status's "Sync" and "Unreadable files" rows (D15 §3.3): faked service, placeholder count and
+"""Status's "Sync" and "Unreadable files" rows: faked service, placeholder count and
 unreadable files; none on a clean vault; counts only, never a file name."""
 
 import pytest

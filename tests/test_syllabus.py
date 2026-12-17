@@ -1,5 +1,5 @@
-"""G28: a syllabus read for proposals (keepfold.syllabus, night.proposals.make_syllabus): topics
-from headings and dated assessments from dates, in .md, .ics, .pdf and .docx; nothing written
+"""A syllabus read for proposals (keepfold.syllabus, night.proposals.make_syllabus): topics
+from headings and dated assessments from dates, in.md,.ics,.pdf and.docx; nothing written
 as a concept or an assessment before Create; Create and Not now; a rerun adds nothing; hostile
 text inert; an ambiguous date kept raw; date resolution as properties."""
 

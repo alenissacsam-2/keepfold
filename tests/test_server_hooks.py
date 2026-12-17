@@ -1,4 +1,4 @@
-"""C2 (TEAM-SERVER-DESIGN §7.2 part 2): build_server's `hooks`, the seam a team server's
+"""C2 (TEAM-SERVER-DESIGN part 2): build_server's `hooks`, the seam a team server's
 TeamHooks plugs into. A fake hooks object refuses, diverts, merges and adds an argument; the
 server's threads run in its builder's context; tool bodies run in a worker thread, one call at a
 time per core. hooks=None is the personal server unchanged (test_mcp_split holds that)."""

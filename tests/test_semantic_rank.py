@@ -1,4 +1,4 @@
-"""R58 T2: `_rank` scores the cosines of a candidate set (the best RANK_K x limit pages, every
+"""`_rank` scores the cosines of a candidate set (the best RANK_K x limit pages, every
 keyword, phonetic and own-line hit) and widens it when a page outside could still rank. The
 result must be exactly the full pass's (`explain` and `rrf` read every page)."""
 
@@ -187,7 +187,7 @@ def settled(idx):
 
 
 def test_a_cold_first_call_serves_what_the_full_pass_serves(named, monkeypatch):
-    """R58 T2 review: the first top-k call on a cold Index (no stack row map, no vectors read
+    """T2 review: the first top-k call on a cold Index (no stack row map, no vectors read
     yet) is the full pass's answer, entity bridges included. The graph's own background fill
     (more than INLINE pending pages) changes the first calls of ANY pass, so it settles first."""
     settled(named)

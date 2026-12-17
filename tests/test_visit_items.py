@@ -1,4 +1,4 @@
-"""SEARCH3: visit items, one searchable row per video or page visited (`keepfold.browse.items`):
+"""Visit items, one searchable row per video or page visited (`keepfold.browse.items`):
 dedup, the embed text, the search's place in `ask._passages` and over MCP, recency, the date and
 service filters, every privacy rule, forget and prune, and Takeout's ads and posts. Fixture
 vaults only, a temp HOME, the fake embedder; no model, no network."""

@@ -1,4 +1,4 @@
-"""R29a: a sync tool's conflict copies (Syncthing, OneDrive, Dropbox) never double-count events
+"""A sync tool's conflict copies (Syncthing, OneDrive, Dropbox) never double-count events
 or vanish silently: the event log counts each event once, doctor and lint name the copies."""
 
 import json
@@ -227,7 +227,7 @@ def test_a_private_pages_copy_is_counted_never_named(root):
     ]
 
 
-# ---- D15 §3.3: one sync_service for doctor, init, the wizard and forget ----------------------
+# ----: one sync_service for doctor, init, the wizard and forget ----------------------
 
 
 @pytest.fixture

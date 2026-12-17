@@ -138,7 +138,7 @@ LOCAL_BASH = [
 
 @pytest.mark.gate("G8")
 def test_read_and_bash_of_outside_files_expose(tmp_path, monkeypatch):
-    """SEC8 (D6 fix 8): `Read` outside the session's project, a `Bash` command that can reach
+    """SEC8 (fix 8): `Read` outside the session's project, a `Bash` command that can reach
     the network, and any `Task` or `Agent` (its current name) mark the vault; a `Read` in the
     project and a local command do not, and Keepfold's own tools still never do."""
     vault, proj = tmp_path / "vault", tmp_path / "proj"
@@ -420,7 +420,7 @@ def test_fresh_marker_exposes(root, monkeypatch):
 
 
 def test_exposed_session_cannot_change_contract_or_profile(root, monkeypatch):
-    """B3: the profile guard checked a set_field no me/ page allows; an exposed append is
+    """The profile guard checked a set_field no me/ page allows; an exposed append is
     what reaches every prime, so that is refused."""
     monkeypatch.setenv("KEEPFOLD_VAULT", str(root))
     contract = {
@@ -447,7 +447,7 @@ def test_exposed_session_cannot_change_contract_or_profile(root, monkeypatch):
 
 
 def test_a_contract_rule_waits_for_the_users_yes(root):
-    """B6: Desktop and Chat have no taint hook, so pasted text could add a contract rule every
+    """Desktop and Chat have no taint hook, so pasted text could add a contract rule every
     later session obeys; a rule is proposed in inbox.md. E2 (plan 5a): even user_confirmed=true
     only proposes it; Approve in the Keepfold app applies it (test_review.py)."""
     rule = {
@@ -502,7 +502,7 @@ def test_exposed_change_stamped_and_labelled_in_recall(root):
 
 @pytest.mark.gate("G8")
 def test_an_outside_related_hit_in_prime_exposes(root, monkeypatch):
-    """SEC8 (D6 fix 8): a page from outside text (here a web resource) served in prime's Related
+    """SEC8 (fix 8): a page from outside text (here a web resource) served in prime's Related
     block exposes the session, as recall's passages do; a page of the user's own does not."""
     from conftest import FakeEmbed, note
 

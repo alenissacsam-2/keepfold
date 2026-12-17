@@ -1,5 +1,5 @@
-"""A5: the vault format stamp (.keepfold/format.json) and the write gate in Vault._take (D7 §1.3,
-§1.6, §2.1, §2.6). Synthetic vaults only (tests/fixtures/vault_mini copies)."""
+"""A5: the vault format stamp (.keepfold/format.json) and the write gate in Vault._take (,
+,,). Synthetic vaults only (tests/fixtures/vault_mini copies)."""
 
 import json
 import shutil
@@ -192,7 +192,7 @@ def test_app_start_stamps(v, monkeypatch):
     assert json.loads((v.root / vault_format.STAMP).read_text())["created_by"] == "pre-1.0"
 
 
-# ---- run 2: a vault this Keepfold must not change still reads (D7 §2.6) ------------------
+# ---- run 2: a vault this Keepfold must not change still reads ------------------
 
 
 def app_get(a, path):
@@ -304,7 +304,7 @@ def test_app_skips_background_passes_on_a_read_only_vault(root, monkeypatch):
 
 
 def test_format_flip_between_calls(root):
-    """WAVE-A §7, deterministic: one vault, an MCP server and the app in-process; `format`
+    """WAVE-A, deterministic: one vault, an MCP server and the app in-process; `format`
     flips to 99 and back between calls. Writes refused while 99, accepted after; the stamp is
     never rewritten and no partial file is left."""
     import anyio

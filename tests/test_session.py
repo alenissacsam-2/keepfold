@@ -408,7 +408,7 @@ def test_commit_refused_mid_revert(root):
 
 
 def test_commit_runs_git_add_and_commit_outside_the_vault_lock(root, monkeypatch):
-    """B12: other writers wait only for the status snapshot, never for git add/commit."""
+    """Other writers wait only for the status snapshot, never for git add/commit."""
     real, held = sm_mod._commit_paths, []
 
     def spy(top, paths, message):
@@ -426,7 +426,7 @@ def test_commit_runs_git_add_and_commit_outside_the_vault_lock(root, monkeypatch
 
 
 def test_a_file_rewritten_after_the_snapshot_stays_out_of_the_commit(root, monkeypatch):
-    """B12 race: session B rewrites a file between A's snapshot and A's add. Its text must not
+    """Race: session B rewrites a file between A's snapshot and A's add. Its text must not
     land in A's commit, or `undo A` would revert B's text."""
     real, calls = sm_mod._withhold_secrets, []
 
@@ -602,7 +602,7 @@ def test_exam_retention_agrees_across_start_close_and_replay(mgr, root, monkeypa
     assert note.read_text(encoding="utf-8") == stamped  # same keepfold_status / keepfold_next
 
 
-# ---- sweep keeps Changed: and closes sessions of exited servers (§15.2 N2, N3) ------------
+# ---- sweep keeps Changed: and closes sessions of exited servers ------------
 
 
 def test_sweep_close_rebuilds_changed_counts_and_journal(mgr, clock, root, monkeypatch):
@@ -683,7 +683,7 @@ def test_sweep_closes_a_session_at_once_when_its_server_has_exited(mgr, clock, r
 
 
 def test_a_live_servers_reading_session_survives_another_servers_sweep(root, clock):
-    """B2: Desktop reads for hours (reads write no events); a new server's start-up sweep
+    """Desktop reads for hours (reads write no events); a new server's start-up sweep
     used to close its session, and Desktop's next write landed in a closed session."""
     desk = SessionManager(Vault(root), clock=clock)
     s = desk.require("log")  # a write opens ambient; its `open` holds this live pid
@@ -699,7 +699,7 @@ def test_a_live_servers_reading_session_survives_another_servers_sweep(root, clo
 
 
 def test_a_write_after_another_process_closed_the_session_opens_a_fresh_one(root, clock):
-    """B2: `require` on a write sees a close written by another process and starts anew,
+    """`require` on a write sees a close written by another process and starts anew,
     so the write is not appended to (and lost from the commit of) a closed session."""
     desk = SessionManager(Vault(root), clock=clock)
     s = desk.start("learn", topic="graphs")
@@ -713,7 +713,7 @@ def test_a_write_after_another_process_closed_the_session_opens_a_fresh_one(root
 
 
 def test_a_sweep_dates_an_idle_close_at_the_last_event(root, clock):
-    """B15: an orphan swept days later closes at its last event: its journal line lands on
+    """An orphan swept days later closes at its last event: its journal line lands on
     its own day and its duration is real, while Today.md is as of now."""
     sid = _orphan(root, T0 - timedelta(days=3))
     assert sweep(Vault(root), clock) == [sid]

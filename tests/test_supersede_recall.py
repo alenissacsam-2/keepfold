@@ -1,4 +1,4 @@
-"""S3: when the user restates a fact, recall serves their newest own statement first. The reorder
+"""When the user restates a fact, recall serves their newest own statement first. The reorder
 only permutes the hits it was given (no page enters or leaves, no score moves), reads the user's
 own voice only, and is skipped for a dated, sorted, as_of or check recall."""
 
@@ -79,7 +79,7 @@ def test_a_reversion_serves_the_latest_value(root):
     assert order(recall(root, "What is my phone plan?")) == ["plan-a2", "plan-b", "plan-a"]
 
 
-FORMS = {  # the six S11 forms: a statement of the attribute and a question for it
+FORMS = {  # the six forms: a statement of the attribute and a question for it
     "en": ("My monthly phone bill is {} dollars.", "What is my monthly phone bill?"),
     "hi-deva": ("मेरा मासिक फ़ोन बिल {} रुपये है।", "मेरा मासिक फ़ोन बिल क्या है?"),
     "hi-roman": ("Mera mahine ka phone bill {} rupaye hai.", "Mera mahine ka phone bill kya hai?"),

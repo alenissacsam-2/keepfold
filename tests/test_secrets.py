@@ -1,4 +1,4 @@
-"""The shared secret rules (A13, D6 T30 and T31): every rule catches its own kind of key, prose
+"""The shared secret rules (A13, T30 and T31): every rule catches its own kind of key, prose
 does not hit, and a log line holds neither a secret nor a home path. Every key-shaped string is
 assembled from parts at run time, so none sits in the repo for GitHub push protection or our
 own privacy scan to flag."""

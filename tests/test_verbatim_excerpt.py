@@ -1,4 +1,4 @@
-"""R06: a recalled number, money amount, date or quote shows one verbatim source sentence, inside
+"""A recalled number, money amount, date or quote shows one verbatim source sentence, inside
 the recall frame, labelled with the page's origin; nothing numeric or quoted gets none."""
 
 import pytest

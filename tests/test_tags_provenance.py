@@ -1,4 +1,4 @@
-"""D-15 (D6 T10, T11): whose //tags are the owner's typing (tags.SAID). Over MCP and from an
+"""Whose //tags are the owner's typing (tags.SAID). Over MCP and from an
 import they only propose; the prime hook's stdin still saves. The Downloads pickup reads the
 zip's Mark of the Web (Windows) and never offers a zip from a site other than its service.
 Synthetic data only: tmp vaults, zips and Zone.Identifier streams made here."""

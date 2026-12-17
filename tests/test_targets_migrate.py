@@ -1,4 +1,4 @@
-"""R4: migrate_old_entries points what Keepfold wrote into other apps under its old name Cortex
+"""Migrate_old_entries points what Keepfold wrote into other apps under its old name Cortex
 (0.6.1 and older) at the new names. Temp home only, under a folder whose name has a space and
 a non-ASCII letter: HOME, USERPROFILE, APPDATA and LOCALAPPDATA all point there, and `claude`,
 the registry and the installed Keepfold are fakes. Nothing reads the real configs."""

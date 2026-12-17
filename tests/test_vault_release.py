@@ -1,4 +1,4 @@
-"""C2 (TEAM-SERVER-DESIGN §7.2 part 3, §7.4): `keepfold vault release <path>` turns a team vault
+"""C2 (TEAM-SERVER-DESIGN part 3): `keepfold vault release <path>` turns a team vault
 back into a plain one with no business package installed, after the path is typed again;
 `keepfold.cli` entry points mount as sub-apps; doctor shows the business rows."""
 

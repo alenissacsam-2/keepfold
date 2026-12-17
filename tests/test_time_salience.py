@@ -1,5 +1,5 @@
-"""R13: a line that replaced another says `(since DAY)` on its page and nowhere it is served
-(R13a); prime orders the lines of a section by use, a fold that stays the same all day
+"""A line that replaced another says `(since DAY)` on its page and nowhere it is served
+; prime orders the lines of a section by use, a fold that stays the same all day
 (G5b-4); an AI app's guess no app used in GUESS_DAYS retires itself once a day, undoably
 (G5b-2); Review's cards say how often chats said a line (G5b-4 `said`)."""
 
@@ -47,7 +47,7 @@ def _ring(root, *calls):
     )
 
 
-# ---- R13a: since ----
+# ---- since ----
 
 
 def test_a_since_stamp_keeps_the_id_and_goes_once():
