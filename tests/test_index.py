@@ -634,6 +634,26 @@ def test_vietnamese_and_hausa_letters_that_do_not_decompose_meet_their_plain_spe
         assert set(ids(idx.find(word))) == {"upper", "plain"}, word
 
 
+def test_persian_and_arabic_keyboards_meet_on_kaf_and_yeh(vault):
+    """Persian and Urdu keyboards type ک and ی where Arabic text holds ك and ي or ى."""
+    notes = {
+        "fa": "کتاب دانشجوی",
+        "ar": "كتاب طالبي",
+        "maksura": "مستشفى",
+        "digits-ar": "٣٤٥",
+        "digits-fa": "۳۴۵",
+    }
+    for name, body in notes.items():
+        vault.create_note("note", name, {"title": name}, f"# x\n{body}\n")
+    idx = Index(vault, Catalog.load(vault))
+    assert set(ids(idx.find("کتاب"))) == set(ids(idx.find("كتاب"))) == {"fa", "ar"}
+    assert ids(idx.find("دانشجوي")) == ["fa"] == ids(idx.find("دانشجوی"))
+    assert ids(idx.find("طالبی")) == ["ar"] == ids(idx.find("طالبي"))
+    assert ids(idx.find("مستشفی")) == ["maksura"] == ids(idx.find("مستشفى"))
+    # the two digit sets stay what they were: each finds its own note only
+    assert ids(idx.find("٣٤٥")) == ["digits-ar"] and ids(idx.find("۳۴۵")) == ["digits-fa"]
+
+
 def test_phonetic_rows_are_filled_at_the_write_and_a_dropped_page_loses_them(vault):
     """`phon` and `phw` rows are written with the page (the store has no lazy fill): a Latin
     word the full-text index lacks finds the same pages from a parse and from a start from the

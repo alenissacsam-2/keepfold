@@ -106,10 +106,14 @@ _POINTED = re.compile("[{}]".format("".join(map(chr, [*_POINT_CODES, *range(0xFB
 # Letters NFC leaves as they are that people type as another one, folded after NFC in one pass:
 # an alef with madda, hamza above or below, or wasla (آ أ إ ٱ) is the bare alef ا, so "احمد"
 # finds "أحمد" and back; the Latin letters with no accent to strip (Vietnamese đ, Hausa ɓ ɗ ƙ ƴ)
-# are their plain letter, so "duong" finds "đường" and "kasar" finds "ƙasar", the case kept.
+# are their plain letter, so "duong" finds "đường" and "kasar" finds "ƙasar", the case kept;
+# Arabic kaf ك and yeh ي or alef maksura ى are the Persian ک and ی, the letters Persian and Urdu
+# keyboards type, so "کتاب" and "كتاب" meet (for every user: search engines do the same).
 _FOLD = str.maketrans(
     {
         **dict.fromkeys(map(chr, (0x0622, 0x0623, 0x0625, 0x0671)), chr(0x0627)),
+        chr(0x0643): chr(0x06A9),
+        **dict.fromkeys(map(chr, (0x064A, 0x0649)), chr(0x06CC)),
         **{
             chr(a): b
             for a, b in zip(
@@ -133,7 +137,7 @@ _COMPOSE = (("\u0d46\u0d3e", "\u0d4a"), ("\u0d47\u0d3e", "\u0d4b"), ("\u0d46\u0d
 def normalize_for_search(text: str) -> str:
     """NFC; legacy Malayalam chillus -> atomic; both nta spellings -> one; the Devanagari nukta
     and ZWJ/ZWNJ dropped; Arabic and Hebrew points dropped; Arabic alef forms -> the bare alef;
-    đ and the Hausa hooked letters -> their plain letter.
+    Arabic kaf and yeh -> the Persian ones; đ and the Hausa hooked letters -> their plain letter.
     Pure and idempotent; ASCII text is returned unchanged."""
     if text.isascii():  # O(1) in CPython: the common case costs nothing
         return text

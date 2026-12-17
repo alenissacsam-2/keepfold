@@ -138,13 +138,16 @@ def test_mostly_non_latin():
 
 
 KTB = "\u0643\u062a\u0628"
+KTB_PERSIAN = "\u06a9\u062a\u0628"  # the same word with the Persian kaf: norm folds ك to ک
 SHALOM, SHALOM_POINTED = "\u05e9\u05dc\u05d5\u05dd", "\u05e9\u05c1\u05b8\u05dc\u05d5\u05b9\u05dd"
 
 
 def test_arabic_and_hebrew_points_dropped():
-    assert norm(KATABA) == norm(KTB) == KTB
-    assert norm("\u0643\u0640\u062a\u0640\u0628") == KTB  # tatweel
-    assert norm("\u0643\u0651\u064f\u062a\u0670\u0628\u06e1") == KTB  # shadda, dagger alef, sukun
+    assert norm(KATABA) == norm(KTB) == KTB_PERSIAN
+    assert norm("\u0643\u0640\u062a\u0640\u0628") == KTB_PERSIAN  # tatweel
+    assert (
+        norm("\u0643\u0651\u064f\u062a\u0670\u0628\u06e1") == KTB_PERSIAN
+    )  # shadda, dagger alef, sukun
     assert norm(SHALOM_POINTED) == norm(SHALOM) == SHALOM
     assert norm("\u05e9\u0591\u05dc\u05bf\u05d5\u05c4\u05dd\u05c7") == SHALOM  # cantillation
     assert norm("\ufb2a") == "\u05e9"  # a presentation form: NFC decomposes, the point drops
@@ -163,9 +166,24 @@ def test_arabic_alef_forms_fold_to_the_bare_alef(variant):
 
 
 def test_other_hamza_letters_stay():
-    # waw and yeh with hamza, alef maqsura, yeh and the lone hamza are letters of their own
-    for s in ("ؤ", "ئ", "ى", "ي", "ء"):
+    # waw and yeh with hamza and the lone hamza are letters of their own
+    for s in ("ؤ", "ئ", "ء"):
         assert norm(s) == s
+
+
+def test_arabic_kaf_and_yeh_fold_to_the_persian_ones():
+    """Persian and Urdu keyboards type ک and ی where Arabic text holds ك and ي or ى."""
+    assert norm("كتاب") == norm("کتاب") == "کتاب"
+    assert norm("ي") == norm("ى") == norm("ی") == "ی"
+    assert norm("دانشجوي") == norm("دانشجوی") == "دانشجوی"
+    assert norm(norm("كتابي مستشفى")) == norm("كتابي مستشفى") == "کتابی مستشفی"
+    assert norm(KATABA) == "کتب"  # with the points dropped first
+    assert norm("\u064a\u0654") == "\u0626"  # yeh + hamza composes to the hamza letter: stays
+
+
+def test_arabic_digits_are_not_folded():
+    arabic_indic, extended = "٠١٢٣٤٥٦٧٨٩", "۰۱۲۳۴۵۶۷۸۹"
+    assert norm(arabic_indic) == arabic_indic and norm(extended) == extended
 
 
 def test_han_text_is_bigrams_and_leaves_other_scripts_alone():
