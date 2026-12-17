@@ -22,6 +22,7 @@ connection."""
 
 from __future__ import annotations
 
+import contextlib
 import contextvars
 import os
 import threading
@@ -134,12 +135,11 @@ def _nodelay(conn: Conn) -> None:
 
     from anyio.abc import SocketAttribute
 
-    try:
+    # Nagle may add a few ms a line: nothing breaks
+    with contextlib.suppress(OSError, LookupError):
         conn.stream.extra(SocketAttribute.raw_socket).setsockopt(
             socket.IPPROTO_TCP, socket.TCP_NODELAY, 1
         )
-    except OSError, LookupError:
-        pass  # Nagle may add a few ms a line: nothing breaks
 
 
 async def serve(conn: Conn, req: dict, vault: Path) -> None:

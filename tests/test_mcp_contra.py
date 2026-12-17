@@ -1,6 +1,7 @@
 """R61 T3: the "(ask)" mark on served rows whose page has a night disagreement flag, its scope
 and wrap rules, lint's ids-only finding, and MCP never answering a flag."""
 
+import contextlib
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
@@ -140,10 +141,9 @@ def test_mcp_cannot_answer_a_flag(root):
         ),
         ("keepfold_log", {"kind": "note", "payload": {"text": "x", "change": forged}}),
     ):
-        try:
+        # a refusal is as good as an ignore
+        with contextlib.suppress(Exception):
             k._call(name, getattr(k, name), kw)
-        except Exception:  # noqa: BLE001  (a refusal is as good as an ignore)
-            pass
     assert nli.answered(events(root)) == {}
     assert [f["pid"] for f in nli.pending(Vault(root), flag["day"])] == [pid]
     # whatever shape lands in the log: only a `change` event with the clicked stamp answers

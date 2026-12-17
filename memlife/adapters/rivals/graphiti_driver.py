@@ -14,6 +14,7 @@ to test this protocol and the deletion byte scan with no key; its results are no
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import os
 import re
@@ -189,10 +190,9 @@ def _op_export(graph: _Graph, req: dict) -> dict:
     from graphiti_core.errors import GroupsEdgesNotFoundError
 
     texts = [e.content for e in graph.episodes()]
-    try:
+    # no facts yet is an empty list, not an error
+    with contextlib.suppress(GroupsEdgesNotFoundError):
         texts += [x.fact for x in graph.run(EntityEdge.get_by_group_ids(graph.g.driver, [GID]))]
-    except GroupsEdgesNotFoundError:  # no facts yet is an empty list, not an error
-        pass
     return {"ok": True, "texts": texts}
 
 

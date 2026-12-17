@@ -18,6 +18,7 @@ While Windows logs off, nothing runs at all. 127.0.0.1 only; the prompt is never
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import socket
@@ -65,10 +66,8 @@ class Conn:
 
     def close(self) -> None:
         for c in (self.f, self.s):
-            try:
+            with contextlib.suppress(OSError):
                 c.close()
-            except OSError:
-                pass
 
     def __enter__(self) -> Conn:
         return self
@@ -155,10 +154,9 @@ def spawn(vault: Path) -> None:
     """Start the brain of `vault` if none runs, without waiting for it. Never raises."""
     if _brain(proto.paths(proto.vault_key(vault))) is not None:
         return
-    try:
+    # no brain: the caller takes its cold path
+    with contextlib.suppress(OSError):
         _spawn(vault)
-    except OSError:  # no brain: the caller takes its cold path
-        pass
 
 
 def logging_off() -> bool:

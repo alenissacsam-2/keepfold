@@ -14,6 +14,7 @@ the only function that reads config.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import ipaddress
 import re
@@ -411,10 +412,9 @@ def category(
     URL words (normalised, see `_norm`) is a maybe."""
     if listed := _listed_host(host):
         return listed, False
-    try:  # an IDN host is matched in its own script, not as punycode
+    # an IDN host is matched in its own script, not as punycode
+    with contextlib.suppress(UnicodeError):
         host = host.encode("ascii").decode("idna") if "xn--" in host else host
-    except UnicodeError:
-        pass
     if _is_adult_host(host):
         return "adult", False
     words, text = _norm(

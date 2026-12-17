@@ -4,6 +4,7 @@ challenge limit keep a local program from tying it up."""
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import secrets
@@ -116,18 +117,14 @@ def test_a_bad_first_line_gets_a_silent_close(b, first):
 def test_an_oversize_frame_is_cut(b):
     s, hello = connect(b)
     with s:
-        try:
+        with contextlib.suppress(OSError):
             s.sendall(b"x" * (brain.HELLO_MAX + 10))
-        except OSError:
-            pass
         assert closed(s)
     s, hello = connect(b)  # after the challenge, an op line over 1 MB
     with s:
         answer(s, hello)
-        try:
+        with contextlib.suppress(OSError):
             s.sendall(b"x" * (brain.OP_MAX + 10))
-        except OSError:
-            pass
         assert closed(s)
 
 

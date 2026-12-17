@@ -26,6 +26,7 @@ triple, a group needs every chunk). The size is bounded by `memrec.MAX_TOTAL` an
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -375,10 +376,8 @@ def _scan(src: Path, budget: list[int]) -> Scan:
             out.reason = "bad database"
     finally:
         if con is not None:
-            try:
+            with contextlib.suppress(sqlite3.Error):
                 con.close()
-            except sqlite3.Error:
-                pass
         shutil.rmtree(d, ignore_errors=True)
     return out
 

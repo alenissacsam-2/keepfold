@@ -4,6 +4,8 @@ through `desktop._merge_app`, then relabels the tray when the desktop shell can.
 
 from __future__ import annotations
 
+import contextlib
+
 
 class LangRoutes:
     GET = {"/api/app/language": "language_get"}
@@ -40,8 +42,7 @@ class LangRoutes:
             raise ValueError("that language is not available")
         refresh = getattr(self.desktop, "refresh_tray", None)  # the tray's labels
         if callable(refresh):
-            try:
+            # a tray hiccup must not fail a saved choice
+            with contextlib.suppress(Exception):
                 refresh()
-            except Exception:  # noqa: BLE001  a tray hiccup must not fail a saved choice
-                pass
         return self.language_get()

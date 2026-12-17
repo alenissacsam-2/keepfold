@@ -50,7 +50,7 @@ def _remember(path: Path, hit: tuple) -> None:
     _PARSED.pop(path, None)
     _PARSED[path] = hit
     if len(_PARSED) > _PARSED_MAX:
-        try:
+        try:  # noqa: SIM105  # hot loop
             del _PARSED[next(iter(_PARSED))]
         except StopIteration, KeyError, RuntimeError:  # another thread changed it: next time
             pass
@@ -100,7 +100,7 @@ def _store_lookup(root: Path, con):
 
 
 def _touch(path: Path) -> None:
-    try:
+    try:  # noqa: SIM105  # hot loop
         path.read_bytes()
     except OSError:
         pass

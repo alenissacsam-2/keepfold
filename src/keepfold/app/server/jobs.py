@@ -3,6 +3,7 @@ starts them on a thread and reports Busy while one runs (`Jobs`)."""
 
 from __future__ import annotations
 
+import contextlib
 import threading
 import time
 
@@ -56,10 +57,8 @@ class Job:
         """Ask the job to stop, and end its child process if it has one."""
         self.cancelled.set()
         if self.proc is not None:
-            try:
+            with contextlib.suppress(OSError):
                 self.proc.terminate()
-            except OSError:
-                pass
 
     def view(self) -> dict:
         """The job as the page shows it, with its progress and a time estimate when stepped."""

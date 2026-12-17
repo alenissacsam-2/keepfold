@@ -3,6 +3,7 @@ letter), a finished job, and the Mac and Linux senders."""
 
 from __future__ import annotations
 
+import contextlib
 import os
 import threading
 from datetime import UTC, date, datetime, timedelta
@@ -188,7 +189,7 @@ def _notify_mac(text: str) -> None:
         un = os_hooks._unc()
         center = un.UNUserNotificationCenter.currentNotificationCenter()
     except Exception:  # noqa: BLE001  (no pyobjc framework, or no bundle: no center)
-        try:
+        with contextlib.suppress(OSError):
             launch._run_alert(
                 [
                     "osascript",
@@ -196,8 +197,6 @@ def _notify_mac(text: str) -> None:
                     f'display notification {launch._quote_applescript(text)} with title "Keepfold"',
                 ]
             )
-        except OSError:
-            pass
         return
 
     def post():
@@ -249,7 +248,6 @@ def _notify_linux(text: str) -> None:
         n.set_body(text)
         _GAPP[0].send_notification(None, n)
     except Exception:  # noqa: BLE001  (no gi, no session bus)
-        try:
+        # no notify-send either: dropped
+        with contextlib.suppress(OSError):
             launch._run_alert(["notify-send", "--app-name=Keepfold", "Keepfold", text])
-        except OSError:  # no notify-send either: dropped
-            pass

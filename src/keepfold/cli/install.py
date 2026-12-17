@@ -7,6 +7,7 @@ and the hidden `_parse-child`.
 
 from __future__ import annotations
 
+import contextlib
 import subprocess
 import sys
 import time
@@ -71,10 +72,9 @@ def _remove_ollama_unit(say) -> bool:
     except OSError as e:
         say(f"could not remove {unit}: {e}")
         return True
-    try:  # best effort: the reload only makes systemd forget the removed unit
+    # best effort: the reload only makes systemd forget the removed unit
+    with contextlib.suppress(OSError, subprocess.SubprocessError):
         _systemctl_user("daemon-reload")
-    except OSError, subprocess.SubprocessError:
-        pass
     return False
 
 

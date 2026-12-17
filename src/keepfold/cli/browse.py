@@ -7,6 +7,7 @@ leaves the machine. Private pages stay out of the index and out of git. The buil
 
 from __future__ import annotations
 
+import contextlib
 import re
 import time
 from collections import Counter
@@ -446,7 +447,5 @@ def browse_serve_cmd(
     typer.echo(
         "Keepfold browse receiver: imports new browser history in the background; Ctrl+C stops it."
     )
-    try:
+    with contextlib.suppress(KeyboardInterrupt):
         browse_serve.serve(v)
-    except KeyboardInterrupt:
-        pass

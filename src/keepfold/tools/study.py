@@ -8,6 +8,7 @@ them comes from tool input. Note text that reaches an answer goes through `serve
 
 from __future__ import annotations
 
+import contextlib
 from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -444,10 +445,8 @@ class StudyTools:
             return ""
         ids = [i["id"] for i in today[:5] if i.get("id")]
         if topic:
-            try:
+            with contextlib.suppress(VaultError):
                 ids.append(self.catalog.resolve(topic, ("concept", "area", "domain")))
-            except VaultError:
-                pass
         return prime.contract(
             self.vault, {self.catalog.entries[i].domain for i in ids if i in self.catalog.entries}
         )

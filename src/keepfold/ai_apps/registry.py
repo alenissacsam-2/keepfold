@@ -3,6 +3,7 @@ refresh of the Keepfold block in the rules files that already hold one."""
 
 from __future__ import annotations
 
+import contextlib
 from pathlib import Path
 
 from . import other_apps, rules
@@ -48,13 +49,12 @@ def refresh_rules(base: dict | None) -> list[dict]:
         return []
     out = []
     for t in have:
-        try:
+        # the next pass tries again
+        with contextlib.suppress(Exception):
             out += [
                 {"id": t.id, "label": t.label, **r}
                 for r in t._rule_write(True, rules.rule_block(base, t.CLIENT))
             ]
-        except Exception:  # noqa: BLE001  (the next pass tries again)
-            pass
     return out
 
 

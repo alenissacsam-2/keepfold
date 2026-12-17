@@ -6,6 +6,7 @@ The reader's own properties (300 examples) are tests/test_memrec_props.py."""
 
 from __future__ import annotations
 
+import contextlib
 import json
 import shutil
 import string
@@ -183,10 +184,8 @@ def test_a_crash_after_any_item_then_a_rerun_equals_one_clean_run(
 
     with monkeypatch.context() as m:
         m.setattr(getattr(memwrite, cls), name, crash)
-        try:
+        with contextlib.suppress(RuntimeError):
             go(root, recs)
-        except RuntimeError:
-            pass
     go(root, recs)  # the resumed run
     assert state(root) == state(clean)
     assert ledger(root) == ledger(clean)

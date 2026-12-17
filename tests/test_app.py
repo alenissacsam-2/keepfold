@@ -3,6 +3,7 @@ on a temp home (add, remove, other keys kept, backups, bad files refused), the s
 the Setup steps, and browsing answers that hold counts only. Nothing runs `claude`, installs or
 downloads: every subprocess, opener and runner probe is faked."""
 
+import contextlib
 import hashlib
 import http.client
 import io
@@ -4222,10 +4223,8 @@ def test_connections_over_the_cap_are_closed_at_once(home, monkeypatch):
         idle = [socket.create_connection(("127.0.0.1", port), timeout=5) for _ in range(4)]
         extra = [socket.create_connection(("127.0.0.1", port), timeout=5) for _ in range(3)]
         for x in extra:  # closed by the server without a byte sent
-            try:
+            with contextlib.suppress(ConnectionResetError, ConnectionAbortedError):
                 assert x.recv(1) == b""
-            except ConnectionResetError, ConnectionAbortedError:
-                pass
         idle[0].settimeout(0.3)
         with pytest.raises(TimeoutError):  # a connection under the cap stays open
             idle[0].recv(1)

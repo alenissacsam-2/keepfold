@@ -15,7 +15,7 @@ import re
 import sys
 import time
 from collections.abc import Callable
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path
@@ -254,10 +254,9 @@ def write_config(data: dict | Callable[[dict], dict]) -> Path:
                 "file was left as it is.",
             )
         if text.strip():  # it parsed: keep it as the last good copy before it is replaced
-            try:
+            # shortcut: no .bak this time (a settings change must not fail on it)
+            with suppress(OSError):
                 atomic.replace(_backup_path(), text, newline=None)
-            except OSError:
-                pass  # shortcut: no .bak this time (a settings change must not fail on it)
         buf = io.StringIO()
         YAML(typ="safe").dump(new, buf)
         atomic.replace(path, buf.getvalue(), newline=None)  # newline=None: as the text-mode open
@@ -597,7 +596,5 @@ def to_team(args: list[str]) -> int | None:
 
 def utf8_stdio() -> None:
     for stream in (sys.stdout, sys.stderr):
-        try:
+        with suppress(AttributeError, ValueError):
             stream.reconfigure(encoding="utf-8")  # state glyphs on a cp1252 console
-        except AttributeError, ValueError:
-            pass

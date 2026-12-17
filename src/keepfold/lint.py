@@ -7,6 +7,7 @@ never reported (they still count as link sources and targets).
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import re
 from collections import Counter
@@ -86,10 +87,8 @@ def _rule_text(body: str) -> str:
     def grab(headings) -> list[tuple[int, int]]:
         out = []
         for h in headings:
-            try:
+            with contextlib.suppress(VaultError):
                 out.append(_section(lines, h))
-            except VaultError:
-                pass
         return out
 
     spans = grab(RULE_HEADINGS)

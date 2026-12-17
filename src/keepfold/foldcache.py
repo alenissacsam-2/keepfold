@@ -562,7 +562,7 @@ def _load_raw(path: Path, spec: Spec, code: str, ledger: str, inputs: str):
 
 def _drop(path: Path, why: str) -> None:
     log.warning("foldcache: dropped %s (%s)", path.name, why)
-    try:
+    try:  # noqa: SIM105  # hot loop
         path.unlink()
     except OSError:
         pass
@@ -822,7 +822,7 @@ def _prune(d: Path, name: str) -> None:
         (p for p in d.glob(f"{name}-????-??.json.z")), key=lambda p: p.name, reverse=True
     )
     for p in months[MONTHS:]:
-        try:
+        try:  # noqa: SIM105  # hot loop
             p.unlink()
         except OSError:
             pass

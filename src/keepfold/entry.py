@@ -8,6 +8,7 @@ them there.
 
 from __future__ import annotations
 
+import contextlib
 import errno
 import functools
 import os
@@ -36,10 +37,9 @@ def _stdout_gone() -> bool:
 def reader_gone() -> None:
     """`keepfold ... | head`: exit 1 with no traceback. Stdout points at the null device first
     (the recipe of the Python docs), so the interpreter's final flush does not raise again."""
-    try:
+    # no stdout to point away: nothing is left to flush either
+    with contextlib.suppress(OSError, ValueError):
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
-    except OSError, ValueError:  # no stdout to point away: nothing is left to flush either
-        pass
     raise SystemExit(1)
 
 

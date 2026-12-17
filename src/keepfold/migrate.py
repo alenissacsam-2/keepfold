@@ -24,6 +24,7 @@ search."""
 
 from __future__ import annotations
 
+import contextlib
 import os
 import sys
 import threading
@@ -155,10 +156,9 @@ def home() -> dict:
     if got == "blocked":
         return {**out, **_blocked(old)}
     if got == "moved":
-        try:
+        # only doctor's "done" reads it
+        with contextlib.suppress(OSError):
             (new / MARKER).write_text(_version() + "\n", encoding="utf-8")
-        except OSError:
-            pass  # only doctor's "done" reads it
     return {**out, "state": "done"}
 
 
@@ -533,10 +533,9 @@ def _repoint_apps() -> dict:
     """`_apps`, then a marker in ~/.keepfold so the app's start does not repeat it."""
     result = _apps()
     if result["state"] != "error" and (Path.home() / NEW).is_dir():
-        try:
+        # the app's start repoints again next time; a second run finds nothing
+        with contextlib.suppress(OSError):
             (Path.home() / NEW / APPS).write_text(_version() + "\n", encoding="utf-8")
-        except OSError:
-            pass  # the app's start repoints again next time; a second run finds nothing
     return result
 
 

@@ -9,7 +9,7 @@ import sqlite3
 import tempfile
 import zipfile
 from collections.abc import Callable
-from contextlib import closing
+from contextlib import closing, suppress
 from datetime import datetime
 from functools import partial
 from pathlib import Path
@@ -75,10 +75,9 @@ def _add_chats(z: zipfile.ZipFile, root: Path) -> None:
     for p in sorted((root / paths.CHAT_DIR).glob("*.jsonl")):
         if not paths.CHAT_FILE.fullmatch(p.name):
             continue
-        try:
+        # deleted since the listing
+        with suppress(FileNotFoundError):
             z.write(p, paths.CHATS_PREFIX + p.name)
-        except FileNotFoundError:  # deleted since the listing
-            pass
 
 
 def _fill(z: zipfile.ZipFile, *, plan: planning._Plan, lock) -> None:

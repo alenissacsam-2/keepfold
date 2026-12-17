@@ -12,6 +12,7 @@ no env var and no argv, and no error text holds a key, passphrase or key path.
 from __future__ import annotations
 
 import base64
+import contextlib
 import hmac
 import io
 import os
@@ -538,10 +539,8 @@ class SealedWriter(io.RawIOBase):
             super().close()
 
     def _discard(self) -> None:
-        try:
+        with contextlib.suppress(OSError):
             self._f.close()
-        except OSError:
-            pass
         self._tmp.unlink(missing_ok=True)
 
     def abort(self) -> None:
@@ -553,10 +552,8 @@ class SealedWriter(io.RawIOBase):
         self.abort() if et else self.close()
 
     def __del__(self) -> None:  # never commit a half-written file from the garbage collector
-        try:
+        with contextlib.suppress(Exception):
             self.abort()
-        except Exception:  # noqa: BLE001
-            pass
 
 
 class SealedReader(io.RawIOBase):

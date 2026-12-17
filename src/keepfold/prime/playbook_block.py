@@ -6,6 +6,7 @@ delta (keepfold.delta.playbooks) select with `playbooks`. Part of `keepfold.prim
 
 from __future__ import annotations
 
+import contextlib
 from datetime import UTC, datetime
 
 from keepfold import access, claims, lesson_health, origin, render
@@ -64,10 +65,8 @@ def _cue_hits(vault: Vault, found: list[tuple], want: set[str]) -> dict:
     has none."""
     cues = {}
     for x in found:
-        try:
+        with contextlib.suppress(VaultError):
             cues[x[2]] = lesson_health.cue_hits(vault.read("note", x[2]).body, want)
-        except VaultError:
-            pass
     return cues
 
 

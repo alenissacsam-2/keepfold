@@ -4,6 +4,7 @@ Stale lines and prime's tie-break read them."""
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 from collections.abc import Iterator
 
@@ -31,7 +32,8 @@ def reinforce(log, session: str, page: str, claim: str, client: str | None = Non
     time): a `change` event {note: reinforce, page, claim, client} in `session`. `client` is
     the AI app as the server knows it (the MCP handshake), never tool input; id, day and
     session are stamped by the log. History only (`reinforced` folds it); best effort."""
-    try:
+    # a sighting is never worth failing the write it rides on
+    with contextlib.suppress(VaultError):
         log.append(
             session=session,
             kind="change",
@@ -45,8 +47,6 @@ def reinforce(log, session: str, page: str, claim: str, client: str | None = Non
                 }
             },
         )
-    except VaultError:
-        pass  # a sighting is never worth failing the write it rides on
 
 
 _FOLDED_KINDS = ("open", "change")  # the events `reinforced` reads: an app's open, a change

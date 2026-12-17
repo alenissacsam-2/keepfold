@@ -4,6 +4,7 @@ model and the GPU."""
 
 from __future__ import annotations
 
+import contextlib
 import json
 import shutil
 import sqlite3
@@ -193,12 +194,11 @@ def check_business(
         s = fde.status(root, **({"runner": runner} if runner else {}), system=system)
         return [] if s.state == "unknown" else [check_fde(root, "vault", status=s, system=system)]
     rows = [check_fde(root, "vault", strict=strict, runner=runner, system=system)]
-    try:
+    # backup.folder is inside the vault: the backup rows say so
+    with contextlib.suppress(VaultError):
         rows.append(
             check_fde(backup.folder(root), "backups", strict=strict, runner=runner, system=system)
         )
-    except VaultError:  # backup.folder is inside the vault: the backup rows say so
-        pass
     if strict:
         name = "Business package"
         found = entry_points(group="keepfold.business", name="filter")
