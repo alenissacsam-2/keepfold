@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import shutil
 import threading
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from types import SimpleNamespace
 
 import kit
@@ -421,10 +421,8 @@ def exercise(w, who):
             federate.context_block(v, w.ix, q, 700)
             federate.prime_block(v, w.ix, q)
         for ref in ("@hr/hr-merger-plan", "@eng/eng-api", "@hr/nope", "idea-one"):
-            try:
+            with suppress(VaultError):
                 federate.read(v, w.ix, ref)
-            except VaultError:
-                pass
 
 
 def test_a_space_read_writes_nothing(w, monkeypatch):

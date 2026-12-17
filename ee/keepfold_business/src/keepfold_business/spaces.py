@@ -24,6 +24,7 @@ import shutil
 import threading
 import time
 import weakref
+from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -108,10 +109,8 @@ def _make(path: Path, root: Path, kind: str) -> Path:
             v = Vault(path)
             for p in v.note_paths("me"):
                 v.remove(p)
-            try:
+            with suppress(OSError):
                 (path / "me").rmdir()
-            except OSError:
-                pass
         seams.mark(path, {"team": _team_id(root), "kind": kind})
     return path
 

@@ -506,7 +506,8 @@ def _acl_pass(run: _Run, c, r: int) -> None:
     st = run.st
     run.checked = True
     due = st.scopes_due(run.s.acl_every)
-    try:  # Y2: hints for a kind that reads them; a kind that cannot take them runs as before
+    # Y2: hints for a kind that reads them; a kind that cannot take them runs as before
+    try:  # noqa: SIM105  # hot loop (runs once per record)
         c.due, c.mapped = tuple(due), run.mapped
     except AttributeError:
         pass

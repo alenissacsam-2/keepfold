@@ -9,6 +9,7 @@ import json
 import os
 import subprocess
 import sys
+from contextlib import suppress
 from pathlib import Path
 
 import app_exe
@@ -153,10 +154,8 @@ def brain_pids() -> set[int]:
     read only); an unreadable or odd file is skipped, never an error."""
     out = set()
     for js in (Path.home() / ".keepfold" / "brains").glob("*.json"):
-        try:
+        with suppress(OSError, ValueError, KeyError, TypeError):
             out.add(int(json.loads(js.read_text(encoding="utf-8"))["pid"]))
-        except OSError, ValueError, KeyError, TypeError:
-            pass
     return out
 
 

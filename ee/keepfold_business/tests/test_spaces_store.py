@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import threading
 import time
+from contextlib import suppress
 
 import pytest
 from gate_kit import page, plant
@@ -37,10 +38,9 @@ def exercise(w, who, rounds=3):
                 federate.recall(v, w.ix, q)
                 federate.prime_block(v, w.ix, q)
             for ref in ("@hr/hr-merger-plan", "@eng/eng-api", "idea-one"):
-                try:
+                # a space the member lacks
+                with suppress(Exception):
                     federate.read(v, w.ix, ref)
-                except Exception:  # noqa: BLE001  (a space the member lacks)
-                    pass
 
 
 def spy(monkeypatch):

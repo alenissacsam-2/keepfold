@@ -28,6 +28,7 @@ import json
 import re
 import threading
 from collections import Counter
+from contextlib import suppress
 from pathlib import Path
 
 from keepfold import memwrite, origin, review, seams
@@ -252,7 +253,7 @@ def _append_confirms(root: Path, sid: str, p: dict, cid: str):
 def _record_failed(root: Path, view, via: str, sid: str, done: int) -> None:
     """Audit a confirm that stopped part way after `done` pages. Best effort: the undo hint in the
     error matters more than this record."""
-    try:
+    with suppress(OSError, ValueError):
         audit.record(
             root,
             "import.confirm",
@@ -262,8 +263,6 @@ def _record_failed(root: Path, view, via: str, sid: str, done: int) -> None:
             result="failed",
             meta={"confirmed": done},
         )
-    except OSError, ValueError:
-        pass
 
 
 def undo(root: Path, sid: str, view, cid: str, via: str = "cli") -> dict:
