@@ -51,9 +51,9 @@ def run(w, hits=None):
             lambda i: tags.get(i, origin.YOU),
             exposed,
             lambda: pool,
-            note.get,
-            lambda i: set(),
-            lambda h: h["id"],
+            note=note.get,
+            ai_lines=lambda i: set(),
+            chunk=lambda h: h["id"],
         )
     return out, tags, exposed
 

@@ -1,4 +1,4 @@
-"""G15, two-device merge: resolve the conflict copies a sync tool (Syncthing, OneDrive, Dropbox)
+"""Two-device merge: resolve the conflict copies a sync tool (Syncthing, OneDrive, Dropbox)
 leaves beside a page two devices edited (`sync_copies` finds them, `plan` says what to do with
 each, `resolve` does it).
 
@@ -44,6 +44,7 @@ import subprocess
 import tempfile
 from collections import Counter
 from pathlib import Path
+from typing import NamedTuple
 
 from keepfold import session, sync_copies, tombstone
 from keepfold.vault import Vault, VaultError, _load_fm, _split
@@ -55,6 +56,7 @@ TOP_KEY = re.compile(r"([A-Za-z_][\w-]*)[ \t]*:")
 MERGE_TIMEOUT_S = 30
 CONFLICT_HINT = "open both, keep what you want in the original, delete the copy"
 COMMIT_MESSAGE = "keepfold: sync resolve"
+APPLIED = ("same", "merge")  # the actions `resolve` carries out
 
 
 def _strip(text: str) -> str:
@@ -202,93 +204,113 @@ def _folders() -> tuple[str, ...]:
     return tuple(d + "/" for k in Vault.KIND_DIRS if k != "browse" for d in Vault.dirs(k))
 
 
-def _one(vault: Vault, tomb, copy: str, orig: str) -> tuple[str, str, str | None, str | None]:
-    """(action, why, the merged text, the original's text it was made from) of one copy; the
-    last two are None unless the action is `merge`."""
-    if copy.startswith("events/"):
-        return "skip", "an event file: Keepfold reads its copies itself, nothing to do", None, None
-    if not copy.endswith(".md") or not copy.startswith(_folders()):
-        return "skip", "not a page or a me/ file: Keepfold does not merge it", None, None
+class _Verdict(NamedTuple):
+    """What to do with one conflict copy; `merged` and `planned` are set only for `merge`."""
+
+    action: str
+    why: str
+    merged: str | None = None
+    planned: str | None = None
+
+
+class _Decided(Exception):
+    """A copy whose verdict is clear before any merge is tried (same, skip or conflict). It
+    lets the checks of `_judge` stop at the first one that applies."""
+
+    def __init__(self, action: str, why: str):
+        super().__init__(why)
+        self.verdict = _Verdict(action, why)
+
+
+def _read_text(vault: Vault, rel: str, what: str, *, missing_ok: bool = False) -> str | None:
+    """The UTF-8 text of `rel`. None when the file is gone and `missing_ok`; a skip when it
+    cannot be read or is not UTF-8 (`what` names it: "copy" or "original")."""
     try:
-        c_raw = (vault.root / copy).read_bytes()
-    except OSError:
-        return "skip", "the copy cannot be read", None, None
-    c_text = _decode(c_raw)
-    if c_text is None:
-        return "skip", "the copy is not UTF-8 text", None, None
-    try:
-        o_raw = (vault.root / orig).read_bytes()
-    except FileNotFoundError:
-        o_raw = None
-    except OSError:
-        return "skip", "the original cannot be read", None, None
-    if o_raw is not None:
-        o_text = _decode(o_raw)
-        if o_text is None:
-            return "skip", "the original is not UTF-8 text", None, None
-        if _strip(o_text) == _strip(c_text):
-            return "same", "the same text as the original", None, None
+        raw = (vault.root / rel).read_bytes()
+    except OSError as e:
+        if missing_ok and isinstance(e, FileNotFoundError):
+            return None
+        raise _Decided("skip", f"the {what} cannot be read") from None
+    text = _decode(raw)
+    if text is None:
+        raise _Decided("skip", f"the {what} is not UTF-8 text")
+    return text
+
+
+def _refuse_forgotten(tomb: tombstone.Tombstone, orig: str, copy_text: str) -> None:
+    """Skip a copy that may hold text the user forgot (see the module note)."""
     if tomb.missing:
-        return (
+        raise _Decided(
             "skip",
-            (
-                "this device lacks a key for something you forgot, so it cannot tell "
-                "whether the copy holds it"
-            ),
-            None,
-            None,
+            "this device lacks a key for something you forgot, so it cannot tell "
+            "whether the copy holds it",
         )
-    if _forgotten(tomb, orig, c_text):
-        return "skip", "holds text you forgot", None, None
-    if o_raw is None:
-        return (
-            "skip",
-            "the original is gone; rename the copy to the original's name to keep it",
-            None,
-            None,
-        )
+    if _forgotten(tomb, orig, copy_text):
+        raise _Decided("skip", "holds text you forgot")
+
+
+def _conflict(reason: str) -> _Verdict:
+    return _Verdict("conflict", f"{reason}; {CONFLICT_HINT}")
+
+
+def _merge_verdict(vault: Vault, orig: str, o_text: str, c_text: str) -> _Verdict:
+    """`merge` when the lines each device added combine cleanly, else a `conflict` saying why."""
     base, why = _base(vault, orig)
     if base is None:
-        return "conflict", f"{why}; {CONFLICT_HINT}", None, None
+        return _conflict(why)
     ours, theirs, root = _strip(o_text), _strip(c_text), _strip(base)
     if not (_insert_only(root, ours) and _insert_only(root, theirs)):
-        return (
-            "conflict",
-            (
-                "one side lacks or changes lines this device saved, so Keepfold "
-                f"cannot tell which is newer; {CONFLICT_HINT}"
-            ),
-            None,
-            None,
+        return _conflict(
+            "one side lacks or changes lines this device saved, so Keepfold "
+            "cannot tell which is newer"
         )
     merged = _merge(vault, ours, root, theirs)
     if merged is None:
-        return "conflict", f"both devices changed the same lines; {CONFLICT_HINT}", None, None
+        return _conflict("both devices changed the same lines")
     if not _keeps(merged, ours, theirs):
-        return "conflict", f"the merge would drop a line; {CONFLICT_HINT}", None, None
+        return _conflict("the merge would drop a line")
     merged = _with_props(merged, _props(o_text))
     if not _fm_ok(merged):
-        return "conflict", f"the merged front matter would not read; {CONFLICT_HINT}", None, None
-    return "merge", "added lines on both sides do not overlap", merged, o_text
+        return _conflict("the merged front matter would not read")
+    return _Verdict("merge", "added lines on both sides do not overlap", merged, o_text)
+
+
+def _judge(vault: Vault, tomb: tombstone.Tombstone, copy: str, orig: str) -> _Verdict:
+    """The checks in order: what the path allows, whether both files read, whether the copy
+    adds nothing, whether it holds forgotten text, and last whether a merge exists."""
+    if copy.startswith("events/"):
+        raise _Decided("skip", "an event file: Keepfold reads its copies itself, nothing to do")
+    if not copy.endswith(".md") or not copy.startswith(_folders()):
+        raise _Decided("skip", "not a page or a me/ file: Keepfold does not merge it")
+    c_text = _read_text(vault, copy, "copy")
+    o_text = _read_text(vault, orig, "original", missing_ok=True)
+    if o_text is not None and _strip(o_text) == _strip(c_text):
+        raise _Decided("same", "the same text as the original")
+    _refuse_forgotten(tomb, orig, c_text)
+    if o_text is None:
+        raise _Decided(
+            "skip", "the original is gone; rename the copy to the original's name to keep it"
+        )
+    return _merge_verdict(vault, orig, o_text, c_text)
+
+
+def _one(vault: Vault, tomb: tombstone.Tombstone, copy: str, orig: str) -> _Verdict:
+    """The verdict on one conflict copy `copy` of the page `orig`."""
+    try:
+        return _judge(vault, tomb, copy, orig)
+    except _Decided as decided:
+        return decided.verdict
 
 
 def _plan(vault: Vault, copies=None) -> list[dict]:
+    """Every visible conflict copy with its verdict; `merge` rows also carry the merged text and
+    the original's text it was made from. `plan` shows the rows without those two."""
     shown = sync_copies.find_visible(vault)[0] if copies is None else copies
     tomb = tombstone.read(vault) if shown else None
-    out = []
-    for copy, orig in shown:
-        action, why, merged, planned = _one(vault, tomb, copy, orig)
-        out.append(
-            {
-                "copy": copy,
-                "original": orig,
-                "action": action,
-                "why": why,
-                "merged": merged,
-                "planned": planned,
-            }
-        )
-    return out
+    return [
+        {"copy": copy, "original": orig, **_one(vault, tomb, copy, orig)._asdict()}
+        for copy, orig in shown
+    ]
 
 
 def plan(vault: Vault, copies=None) -> list[dict]:
@@ -310,17 +332,34 @@ def _restamp(vault: Vault) -> None:
         cli.today(vault=vault)
 
 
+def _refuse_busy_repo(vault: Vault, dry_run: bool) -> None:
+    """A repo in the middle of an operation (a merge, a rebase) takes no commit from us."""
+    if not dry_run and session.git_choice()[0] and (busy := session.git_busy(vault.root)):
+        raise VaultError(
+            "invalid_argument",
+            f"The vault repo is mid-operation ({busy}); finish or abort it in git first.",
+        )
+
+
+def _carry_out(vault: Vault, item: dict) -> str | None:
+    """Do a `same` or `merge` item: the merged text over the original, then the copy removed.
+    None when done, else why it was not applied."""
+    try:
+        if item["action"] == "merge":
+            _apply(vault, item["original"], item["planned"], item["merged"])
+        vault.remove(vault.root / item["copy"])
+    except VaultError as e:
+        return f"not applied ({e.code}); {CONFLICT_HINT}"
+    return None
+
+
 def resolve(vault: Vault, dry_run: bool = False) -> dict:
     """Apply `same` and `merge` under the vault lock, restamp, commit once (`keepfold: sync
     resolve`); leave `conflict` and `skip` untouched. `dry_run` writes nothing. {"applied":
     [{copy, original, action}], "left": [{copy, original, action, why}], "counts": {same,
     merge, conflict, skip, private}, "commit": sha or None, "dry_run"}. VaultError when the
     vault repo is mid-operation (finish or abort it in git first)."""
-    if not dry_run and session.git_choice()[0] and (busy := session.git_busy(vault.root)):
-        raise VaultError(
-            "invalid_argument",
-            f"The vault repo is mid-operation ({busy}); finish or abort it in git first.",
-        )
+    _refuse_busy_repo(vault, dry_run)
     counts = dict.fromkeys(("same", "merge", "conflict", "skip"), 0)
     applied, left, commit = [], [], None
     with vault.lock():
@@ -328,19 +367,16 @@ def resolve(vault: Vault, dry_run: bool = False) -> dict:
         items = _plan(vault, shown)
         mark = vault.writes
         for it in items:
-            action, copy, orig = it["action"], it["copy"], it["original"]
-            if action in ("same", "merge") and not dry_run:
-                try:
-                    if action == "merge":
-                        _apply(vault, orig, it["planned"], it["merged"])
-                    vault.remove(vault.root / copy)
-                except VaultError as e:
-                    action, it["why"] = "skip", f"not applied ({e.code}); {CONFLICT_HINT}"
+            action, why = it["action"], it["why"]
+            failure = None if dry_run or action not in APPLIED else _carry_out(vault, it)
+            if failure:
+                action, why = "skip", failure
             counts[action] += 1
-            if action in ("same", "merge"):
-                applied.append({"copy": copy, "original": orig, "action": action})
+            row = {"copy": it["copy"], "original": it["original"], "action": action}
+            if action in APPLIED:
+                applied.append(row)
             else:
-                left.append({"copy": copy, "original": orig, "action": action, "why": it["why"]})
+                left.append({**row, "why": why})
         if applied and not dry_run:
             _restamp(vault)
             commit = session._commit(vault, COMMIT_MESSAGE, vault.wrote_since(mark))

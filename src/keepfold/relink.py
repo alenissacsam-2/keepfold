@@ -15,6 +15,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 from ruamel.yaml import YAMLError
@@ -73,15 +74,17 @@ def links(text: str) -> list[str]:
 
 
 def has_link(text: str, target: str) -> bool:
-    t = target.lower()
+    """Does `text` link `target` by name or by path (case-insensitive, `.md` optional)?"""
+    wanted = target.lower()
     return any(
-        (x := _tgt(r).lower().removesuffix(".md")) == t or x.endswith("/" + t) for r in links(text)
+        (found := _tgt(raw).lower().removesuffix(".md")) == wanted or found.endswith("/" + wanted)
+        for raw in links(text)
     )
 
 
 def with_up(text: str, target: str, label: str = "Up") -> str:
-    """`text` with a `label: [[target]]` line under its H1 (or atop the body), unless it
-    already links `target`."""
+    """`text` with a `label: [[target]]` line under its first heading (or atop the body), unless
+    it already links `target`."""
     if has_link(text, target):
         return text
     head, body = _parts(text)
@@ -157,8 +160,54 @@ def with_row(text: str, heading: str, target: str, before=()) -> str:
     return head + "".join(lines)
 
 
-def _norm(s: str) -> str:
-    return re.sub(r"[\s_-]+", " ", str(s).lower().replace("&", " and ")).strip()
+def _norm(name: str) -> str:
+    """A name as it is compared: lower case, `&` as "and", space, `_` and `-` runs as one space."""
+    return re.sub(r"[\s_-]+", " ", str(name).lower().replace("&", " and ")).strip()
+
+
+def _names_of(fields: dict, page_id: str) -> set[str]:
+    """The normalised names a page answers to: its id, its title and its aliases."""
+    al = fields.get("aliases")
+    al = al if isinstance(al, list) else [al] if isinstance(al, str) else []
+    return {n for x in (page_id, fields.get("title") or "", *al) if (n := _norm(x))}
+
+
+def _hub_names(hubs: dict[str, dict]) -> dict[str, set[str]]:
+    """Per hub id: its own names plus the trailing runs of its id's segments after `topic-`."""
+    out = {}
+    for h, f in hubs.items():
+        segs = h.removeprefix("topic-").split("-")
+        # a lone short segment (data, apis, ml, os) is too ambiguous to name a hub
+        out[h] = _names_of(f, "") | {
+            _norm("-".join(segs[i:]))
+            for i in range(len(segs))
+            if i < len(segs) - 1 or len(segs[i]) >= 5
+        }
+    return out
+
+
+def _ancestry(hub: str | None, parent: dict[str, str | None]) -> set[str]:
+    """`hub` and the hubs above it."""
+    out: set[str] = set()
+    while hub is not None and hub not in out:
+        out.add(hub)
+        hub = parent[hub]
+    return out
+
+
+def _general_hubs(
+    names: set[str], hub_names: dict[str, set[str]], parent: dict[str, str | None]
+) -> list[str]:
+    """The hubs named like a domain, shortest id first, a hub and its sub-hubs counted once and
+    at most three."""
+    kept: list[str] = []
+    for h in sorted((h for h in hub_names if hub_names[h] & names), key=lambda h: (len(h), h)):
+        if len(kept) >= 3:
+            break
+        above = _ancestry(h, parent)
+        if not any(x in above or h in _ancestry(x, parent) for x in kept):
+            kept.append(h)
+    return kept
 
 
 def domain_hubs(fields: dict[str, dict]) -> list[tuple[str, str]]:
@@ -170,45 +219,17 @@ def domain_hubs(fields: dict[str, dict]) -> list[tuple[str, str]]:
     `data` for `topic-x-data`).
     Of a matched hub and its matched sub-hubs only the most general is kept, shortest id
     first, at most three per domain."""
-
-    def names(f: dict, id: str) -> set[str]:
-        al = f.get("aliases")
-        al = al if isinstance(al, list) else [al] if isinstance(al, str) else []
-        return {n for x in (id, f.get("title") or "", *al) if (n := _norm(x))}
-
     hubs = {k[4:]: f for k, f in fields.items() if k.startswith("hub:")}
-    hub_names = {}
-    for h, f in hubs.items():
-        segs = h.removeprefix("topic-").split("-")
-        # a lone short segment (data, apis, ml, os) is too ambiguous to name a hub
-        hub_names[h] = names(f, "") | {
-            _norm("-".join(segs[i:]))
-            for i in range(len(segs))
-            if i < len(segs) - 1 or len(segs[i]) >= 5
-        }
+    hub_names = _hub_names(hubs)
     parent = {
         h: next((t for t in _edge_targets(f.get("related") or []) if t in hubs and t != h), None)
         for h, f in hubs.items()
     }
-
-    def line(h: str) -> set[str]:  # h and its ancestors
-        out = set()
-        while h is not None and h not in out:
-            out.add(h)
-            h = parent[h]
-        return out
-
     pairs = []
     for k, f in sorted(fields.items()):
-        if not k.startswith("domain:"):
-            continue
-        d = k[7:]
-        mine = names(f, d)
-        kept: list[str] = []
-        for h in sorted((h for h in hubs if hub_names[h] & mine), key=lambda h: (len(h), h)):
-            if len(kept) < 3 and not any(x in line(h) or h in line(x) for x in kept):
-                kept.append(h)
-        pairs += [(d, h) for h in kept]
+        if k.startswith("domain:"):
+            domain = k[7:]
+            pairs += [(domain, h) for h in _general_hubs(_names_of(f, domain), hub_names, parent)]
     return pairs
 
 
@@ -232,6 +253,16 @@ def people_fixes(vault: Vault) -> Fixes:
     return out
 
 
+def _run_fixes(text: str, fns: list[tuple[str, Callable[[str], str]]], done: Counter) -> str:
+    """`text` through each fix in turn, counting per fix kind the ones that changed it."""
+    for kind, fn in fns:
+        new = fn(text)
+        if new != text:
+            done[kind] += 1
+        text = new
+    return text
+
+
 def apply(vault: Vault, fixes: Fixes) -> Counter:
     """Write each fixed file through the vault (rereading under the lock); count changed files
     per fix kind."""
@@ -240,12 +271,7 @@ def apply(vault: Vault, fixes: Fixes) -> Counter:
         for path, fns in fixes.items():
 
             def change(text: str, fns=fns) -> str:
-                for kind, fn in fns:
-                    new = fn(text)
-                    if new != text:
-                        done[kind] += 1
-                    text = new
-                return text
+                return _run_fixes(text, fns, done)
 
             if path.is_file():
                 vault._mutate(path, change)
@@ -259,22 +285,23 @@ def apply(vault: Vault, fixes: Fixes) -> Counter:
 _KIND_OF = {d: k for k, d in Vault.KIND_DIRS.items()}
 
 
-def _hidden(root: Path, p: Path, text: str) -> bool:
+def _hidden(root: Path, path: Path, text: str) -> bool:
     """A page whose links and path the report never names: browse/private/ and any page
     `is_private` calls private (people pages unless `private: false`)."""
-    parts = p.relative_to(root).parts
+    parts = path.relative_to(root).parts
     if parts[:2] == tuple(PRIVATE_BROWSE_DIR.split("/")):
         return True
     try:
-        sp = _split(text)
-        f = _load_fm(sp[1]) if sp else {}
+        split = _split(text)
+        fields = _load_fm(split[1]) if split else {}
     except Exception:  # YAML errors are not ValueErrors; broken frontmatter may say private
         return True
     kind = _KIND_OF.get(parts[0]) if len(parts) == 2 else None
-    return is_private(Note(p, kind, p.stem, f, ""))
+    return is_private(Note(path, kind, path.stem, fields, ""))
 
 
 def _pages(root: Path) -> list[Path]:
+    """Every file under `root` except those in dot folders (.keepfold, .git, .obsidian)."""
     return [
         p
         for p in root.rglob("*")
@@ -298,12 +325,13 @@ class _Names:
                 self.by_name.setdefault(k.rsplit("/", 1)[-1], rel)
 
     def resolve(self, target: str) -> str | None:
-        t = target.replace("\\", "/").lower()
-        if hit := self.by_path.get(t) or self.by_path.get(t + ".md"):
+        """The vault-relative path `target` names, as Obsidian resolves it, or None."""
+        wanted = target.replace("\\", "/").lower()
+        if hit := self.by_path.get(wanted) or self.by_path.get(wanted + ".md"):
             return hit
-        if "/" not in t:
-            return self.by_name.get(t)
-        return next((v for k, v in self.by_path.items() if k.endswith("/" + t)), None)
+        if "/" not in wanted:
+            return self.by_name.get(wanted)
+        return next((v for k, v in self.by_path.items() if k.endswith("/" + wanted)), None)
 
 
 def classify(target: str, ids: set[str]) -> tuple[str, str | None]:
@@ -324,27 +352,36 @@ def _rewrite(text: str, act: dict[str, tuple[str, str | None]], fixed: Counter) 
     head, body = _parts(text)
 
     def near(raw: str) -> str | None:
-        a = act.get(_tgt(raw))
+        """The link text with its target replaced by the right id, or None when not a near match."""
+        action = act.get(_tgt(raw))
         return (
-            a[1] + raw[len(raw.split("|")[0].split("#")[0].split("^")[0]) :]
-            if a and a[0] == "near"
+            action[1] + raw[len(raw.split("|")[0].split("#")[0].split("^")[0]) :]
+            if action and action[0] == "near"
             else None
         )
 
-    def fm(m: re.Match) -> str:
+    def fix_frontmatter_link(m: re.Match) -> str:
         new = near(m[1])
         if new is None:
             return m[0]
         fixed[_tgt(m[1])] += 1
         return f"[[{new}]]"
 
-    def bd(m: re.Match) -> str:
-        if m["t"] is None or not (a := act.get(_tgt(m["t"]))) or a[0] == "missing":
+    def fix_body_link(m: re.Match) -> str:
+        if m["t"] is None or not (action := act.get(_tgt(m["t"]))) or action[0] == "missing":
             return m[0]
         fixed[_tgt(m["t"])] += 1
-        return f"[[{near(m['t'])}]]" if a[0] == "near" else f"\\[\\[{m['t']}]]"
+        return f"[[{near(m['t'])}]]" if action[0] == "near" else f"\\[\\[{m['t']}]]"
 
-    return LINK_RE.sub(fm, head) + TOKEN_RE.sub(bd, body)
+    return LINK_RE.sub(fix_frontmatter_link, head) + TOKEN_RE.sub(fix_body_link, body)
+
+
+def _link_edge(item, exists: Callable[[str], bool]):
+    """`item` as a `[[link]]` when it is a plain id of a note that exists, else unchanged."""
+    if not isinstance(item, str) or item.strip().startswith("[["):
+        return item
+    target = _target(item)
+    return f"[[{target}]]" if target and exists(target) else item
 
 
 def _fm_links(text: str, exists: Callable[[str], bool]) -> str:
@@ -361,15 +398,7 @@ def _fm_links(text: str, exists: Callable[[str], bool]) -> str:
     for key in EDGES:
         v = data.get(key)
         items = list(v) if isinstance(v, list) else [v] if isinstance(v, str) else []
-        new = [
-            f"[[{t}]]"
-            if isinstance(x, str)
-            and not x.strip().startswith("[[")
-            and (t := _target(x))
-            and exists(t)
-            else x
-            for x in items
-        ]
+        new = [_link_edge(x, exists) for x in items]
         if new != items:
             data[key] = _to_yaml(new if isinstance(v, list) else new[0])
             changed = True
@@ -394,14 +423,28 @@ def orphans(texts: dict[str, str], names: _Names) -> Counter:
     )
 
 
-def run(vault: Vault, dry_run: bool = True) -> dict:
-    """Plan (and unless `dry_run`, write) every fix; returns orphans before and after, files
-    changed per fix kind, the unresolved-link rows and the frontmatter edges converted."""
+@dataclass
+class _Pages:
+    """What one `relink` pass reads from the vault: every file, the Markdown pages' text by
+    path, the note pages and their ids."""
+
+    root: Path
+    files: list[Path]
+    md: list[Path]
+    texts: dict[str, str]
+    names: _Names
+    notes: list[Path]
+    note_ids: set[str]
+
+    def rel(self, path: Path) -> str:
+        return path.relative_to(self.root).as_posix()
+
+
+def _read_pages(vault: Vault) -> _Pages:
     root = vault.root
     files = _pages(root)
     md = [p for p in files if p.suffix == ".md"]
     texts = {p.relative_to(root).as_posix(): p.read_bytes().decode("utf-8", "replace") for p in md}
-    names = _Names(root, files)
     kind_dirs = {d for k in vault.KIND_DIRS for d in vault.dirs(k)}
     notes = [
         p
@@ -409,55 +452,58 @@ def run(vault: Vault, dry_run: bool = True) -> dict:
         if p.parent.relative_to(root).as_posix() in kind_dirs and ID_RE.fullmatch(p.stem)
     ]
     note_ids = {p.stem for p in notes}  # ids are unique across kinds (Vault.create_note)
+    return _Pages(root, files, md, texts, _Names(root, files), notes, note_ids)
 
-    # unresolved links, by target; every page's links are fixed, but only public pages are
-    # reported, so a private page's targets and path never reach the output
+
+def _unresolved_links(pages: _Pages) -> tuple[dict[str, dict], set[str]]:
+    """The links no file answers to: (rows by target for the public pages, every target). Every
+    page's links are fixed, but only public pages are reported, so a private page's targets and
+    path never reach the output."""
     seen: dict[str, dict] = {}
     targets: set[str] = set()
-    for p in md:
-        rel = p.relative_to(root).as_posix()
-        text = texts[rel]
-        hide = None
-        for r in links(text):
-            t = _tgt(r)
-            if t and not names.resolve(t):
-                targets.add(t)
-                if hide is None:
-                    hide = _hidden(root, p, text)
-                if not hide:
-                    row = seen.setdefault(t, {"target": t, "count": 0, "example": rel})
-                    row["count"] += 1
-    act = {t: classify(t, note_ids) for t in targets}
+    for p in pages.md:
+        rel = pages.rel(p)
+        text = pages.texts[rel]
+        missing = [t for r in links(text) if (t := _tgt(r)) and not pages.names.resolve(t)]
+        if not missing:
+            continue
+        targets.update(missing)
+        if _hidden(pages.root, p, text):
+            continue
+        for t in missing:
+            row = seen.setdefault(t, {"target": t, "count": 0, "example": rel})
+            row["count"] += 1
+    return seen, targets
 
-    fixes: Fixes = {}
-    fixed = Counter()
 
-    def add(p: Path, kind: str, fn) -> None:
-        fixes.setdefault(p, []).append((kind, fn))
+def _note_fixes(
+    vault: Vault, p: Path, pages: _Pages, act: dict, fixed: Counter
+) -> list[tuple[str, Callable[[str], str]]]:
+    """The fixes one note page may get, in the order they are applied."""
+    out: list[tuple[str, Callable[[str], str]]] = []
+    kind_dir, day = p.parent.name, p.stem
+    if (
+        kind_dir == "sessions"
+        and DAY_RE.match(day)
+        and vault.path_for("journal", day[:10]).is_file()
+    ):
+        out.append(("session_up", lambda t, d=day[:10]: with_up(t, d)))
+    if kind_dir == "journal" and DAY_RE.fullmatch(day) and (up := journal_up(vault, day)):
+        out.append(("journal_up", lambda t, u=up: with_up(t, u)))
+    if act:
+        out.append(("links_fixed", lambda t: _rewrite(t, act, fixed)))
+    out.append(("frontmatter_links", lambda t: _fm_links(t, pages.note_ids.__contains__)))
+    return out
 
-    for p in notes:
-        kind_dir, day = p.parent.name, p.stem
-        if (
-            kind_dir == "sessions"
-            and DAY_RE.match(day)
-            and vault.path_for("journal", day[:10]).is_file()
-        ):
-            add(p, "session_up", lambda t, d=day[:10]: with_up(t, d))
-        if kind_dir == "journal" and DAY_RE.fullmatch(day) and (up := journal_up(vault, day)):
-            add(p, "journal_up", lambda t, u=up: with_up(t, u))
-        if act:
-            add(p, "links_fixed", lambda t: _rewrite(t, act, fixed))
-        add(p, "frontmatter_links", lambda t: _fm_links(t, note_ids.__contains__))
-    for p, fns in people_fixes(vault).items():
-        fixes.setdefault(p, []).extend(fns)
-    from keepfold.topics import CONV, WATCHED  # lazy: topics imports this module
 
+def _hub_fields(pages: _Pages) -> dict[str, dict]:
+    """The frontmatter of the public domain pages ('domain:<id>') and topic hubs ('hub:<id>')."""
     fields = {}
-    for p in notes:
+    for p in pages.notes:
         if p.parent.name not in ("domains", "notes") or p.stem == TOPIC_MAP:
             continue
         try:
-            sp = _split(texts[p.relative_to(root).as_posix()])
+            sp = _split(pages.texts[pages.rel(p)])
             f = _load_fm(sp[1]) if sp else None
         except ValueError, YAMLError:
             continue
@@ -467,29 +513,52 @@ def run(vault: Vault, dry_run: bool = True) -> dict:
             fields[f"domain:{p.stem}"] = f
         elif isinstance(f.get("tags"), list) and "topic" in f["tags"]:
             fields[f"hub:{p.stem}"] = f
-    pairs = domain_hubs(fields)
+    return fields
+
+
+def _plan_fixes(
+    vault: Vault, pages: _Pages, act: dict, fixed: Counter
+) -> tuple[Fixes, list[tuple[str, str]]]:
+    """Every fix to apply, by file, and the (domain, hub) pairs the domain fixes join."""
+    fixes: Fixes = {}
+    for p in pages.notes:
+        fixes.setdefault(p, []).extend(_note_fixes(vault, p, pages, act, fixed))
+    for p, fns in people_fixes(vault).items():
+        fixes.setdefault(p, []).extend(fns)
+    from keepfold.topics import CONV, WATCHED  # lazy: topics imports this module
+
+    pairs = domain_hubs(_hub_fields(pages))
     # the hub row sits outside the sections `topics.build` regenerates, so rebuilds keep it
     hub_heads = ("Sub-topics", "Subtopics", "Areas", *CONV, WATCHED)
     for d, h in pairs:
-        add(vault.path_for("domain", d), "domain_topics", lambda t, h=h: with_row(t, "Topics", h))
-        add(
-            vault.path_for("note", h),
-            "hub_domains",
-            lambda t, d=d: with_row(t, "Study domains", d, before=hub_heads),
-        )
+        domain_fix = ("domain_topics", lambda t, h=h: with_row(t, "Topics", h))
+        hub_fix = ("hub_domains", lambda t, d=d: with_row(t, "Study domains", d, before=hub_heads))
+        fixes.setdefault(vault.path_for("domain", d), []).append(domain_fix)
+        fixes.setdefault(vault.path_for("note", h), []).append(hub_fix)
+    return fixes, pairs
 
-    after = dict(texts)  # predicted: every fix applied to the text read above
-    counts = Counter()
+
+def _predict(fixes: Fixes, pages: _Pages) -> tuple[dict[str, str], Counter]:
+    """The texts after every fix, and the files changed per fix kind, without writing."""
+    after = dict(pages.texts)
+    counts: Counter = Counter()
     for p, fns in fixes.items():
-        rel = p.relative_to(root).as_posix()
-        text = texts.get(rel, "")
-        for kind, fn in fns:
-            new = fn(text)
-            if new != text:
-                counts[kind] += 1
-            text = new
+        rel = pages.rel(p)
+        text = _run_fixes(pages.texts.get(rel, ""), fns, counts)
         if text:
             after[rel] = text
+    return after, counts
+
+
+def run(vault: Vault, dry_run: bool = True) -> dict:
+    """Plan (and unless `dry_run`, write) every fix; returns orphans before and after, files
+    changed per fix kind, the unresolved-link rows and the frontmatter edges converted."""
+    pages = _read_pages(vault)
+    seen, targets = _unresolved_links(pages)
+    act = {t: classify(t, pages.note_ids) for t in targets}
+    fixed: Counter = Counter()
+    fixes, pairs = _plan_fixes(vault, pages, act, fixed)
+    after, counts = _predict(fixes, pages)  # predicted: every fix applied to the text read
     if not dry_run:
         fixed.clear()
         counts = apply(vault, fixes)  # rereads each file under the lock
@@ -498,10 +567,10 @@ def run(vault: Vault, dry_run: bool = True) -> dict:
         for t, row in sorted(seen.items(), key=lambda kv: (-kv[1]["count"], kv[0]))
     ]
     hub = vault.path_for("note", HUB)
-    new_files = files + [hub] if hub.relative_to(root).as_posix() in after else files
+    new_files = pages.files + [hub] if pages.rel(hub) in after else pages.files
     return {
-        "orphans_before": orphans(texts, names),
-        "orphans_after": orphans(after, _Names(root, new_files)),
+        "orphans_before": orphans(pages.texts, pages.names),
+        "orphans_after": orphans(after, _Names(pages.root, new_files)),
         "changed": counts,
         "unresolved": rows,
         "domain_hubs": pairs,
@@ -509,9 +578,13 @@ def run(vault: Vault, dry_run: bool = True) -> dict:
 
 
 def report_lines(out: dict) -> list[str]:
-    b, a = out["orphans_before"], out["orphans_after"]
-    lines = [f"orphans: {sum(b.values())} before, {sum(a.values())} after"]
-    lines += [f"  {k}: {b[k]} -> {a[k]}" for k in sorted(b | a, key=lambda k: -b[k])]
+    """The text of the `keepfold relink` report for a `run` result."""
+    before, after = out["orphans_before"], out["orphans_after"]
+    lines = [f"orphans: {sum(before.values())} before, {sum(after.values())} after"]
+    lines += [
+        f"  {k}: {before[k]} -> {after[k]}"
+        for k in sorted(before | after, key=lambda k: -before[k])
+    ]
     lines.append(
         "files changed: "
         + (", ".join(f"{k} {n}" for k, n in sorted(out["changed"].items())) or "none")

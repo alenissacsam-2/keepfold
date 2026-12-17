@@ -288,3 +288,15 @@ cb6f80b240cb49f3402ebb7b936ac605960eb175
 f24285ae678b15af1ddd9e5272b33105ae1dc229
 # refactor: rollups keyword-only tails
 301030b5a3e8d7e3786f7d5d3d1ffd7ca575a949
+# refactor: anchor function splits
+97790b38a591086f68db7126899c5f1823efc715
+# refactor: sync_resolve function splits
+a30fb9637d0d870e19f0d1d646ef5a290a9a7e8a
+# refactor: safety_net function splits
+ee57639c61ef8f8788ab2d6b67913f36ad0fe733
+# refactor: relink function splits
+075ea326df0a5135fce0e76110bf74e07c615cb1
+# refactor: migrate function splits
+6f1de9a5bb0a9b2e5502bfb951886c9600619bf8
+# refactor: browse privacy filter function splits
+beaddcd831ce2dd18dfce68968eb44f455c1b735

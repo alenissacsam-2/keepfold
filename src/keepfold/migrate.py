@@ -1,5 +1,5 @@
 """The first-run move from Cortex (0.6.1 and older) to Keepfold (docs/INSTALL.md "Coming from
-Cortex"; docs/design/v11/RENAME-PLAN.md R3):
+Cortex"):
 
 - home: ~/.cortex becomes ~/.keepfold, one same-volume os.replace of the folder, only while
   ~/.keepfold is missing (never merged, never deleted);
@@ -58,6 +58,7 @@ def source_checkout() -> bool:
 
 
 def _version() -> str:
+    """The installed Keepfold version, written into the move's marker files."""
     from importlib.metadata import PackageNotFoundError, version
 
     try:
@@ -97,10 +98,12 @@ def _replace(old: Path, new: Path) -> str:
 
 
 def _blocked(what: Path) -> dict:
+    """The result when an old Cortex still holds files in `what`: nothing was changed."""
     return {"state": "blocked", "message": f"{what} is in use by an old Cortex. {CLOSE}"}
 
 
 def _both(old: Path, new: Path) -> dict:
+    """The result when the old and the new folder both exist: the new one is used."""
     return {
         "state": "both",
         "old": str(old),
@@ -249,9 +252,14 @@ def _key_change(text: str) -> str:
     return head + fm + close + body
 
 
+def _mutate_if_old_keys(v, path: Path, change) -> bool:
+    """Run `change` over `path` through Vault._mutate when it mentions an old key (lock, temp
+    file, os.replace; an owner's edit meanwhile is reread). True when the file changed."""
+    return b"cortex_" in path.read_bytes() and bool(v._mutate(path, change))
+
+
 def _keys(v) -> tuple[int, int]:
-    """Every note with an old key rewritten through Vault._mutate (lock, temp file, os.replace,
-    and an owner's edit meanwhile is reread). (rewritten, skipped: unreadable front matter)."""
+    """Every note with an old key rewritten. (rewritten, skipped: unreadable front matter)."""
     from keepfold.vault import Vault, VaultError
 
     done = skipped = 0
@@ -260,22 +268,23 @@ def _keys(v) -> tuple[int, int]:
             continue
         for p in v.note_paths(kind):
             try:
-                if b"cortex_" in p.read_bytes() and v._mutate(p, _key_change):
+                if _mutate_if_old_keys(v, p, _key_change):
                     done += 1
             except OSError, ValueError, VaultError:
                 skipped += 1  # the page keeps its old key; nothing is lost
     return done, skipped
 
 
+def _rename_keys(text: str) -> str:
+    """`text` with each old key name replaced by the new one (views and Obsidian's JSON)."""
+    for old, new in KEYS.items():
+        text = text.replace(old, new)
+    return text
+
+
 def _views(v) -> None:
     """Keepfold's Obsidian views (views/*.base), graph colours and property types name the keys
     too."""
-
-    def change(text: str) -> str:
-        for old, new in KEYS.items():
-            text = text.replace(old, new)
-        return text
-
     from keepfold.vault import VaultError
 
     for p in [
@@ -284,8 +293,8 @@ def _views(v) -> None:
         v.root / ".obsidian" / "types.json",
     ]:
         try:
-            if p.is_file() and b"cortex_" in p.read_bytes():
-                v._mutate(p, change)
+            if p.is_file():
+                _mutate_if_old_keys(v, p, _rename_keys)
         except OSError, ValueError, VaultError:
             pass  # a view the owner broke stays as it is
 
@@ -350,6 +359,7 @@ def _finish(v) -> dict:
 
 
 def _same(a: Path, b: Path) -> bool:
+    """Do the two paths name the same folder?"""
     return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
 
 
@@ -385,34 +395,50 @@ def vault(root: Path) -> dict:
             roots.discard(str(root))
 
 
-def _vault(v, old: Path, new: Path) -> dict:
+def _both_folders(v, old: Path, new: Path) -> dict:
+    """The old and the new vault folder both exist: `both`, plus the steps that still apply
+    (keys, ignore lines, identity) unless the move already finished."""
+    if (new / MARKER).is_file():
+        return _both(old, new)
+    if _old_busy(old):
+        return _blocked(old)
+    return {**_both(old, new), **_finish(v)}
+
+
+def _move_locked(v, old: Path, new: Path, token: str) -> str:
+    """Move the old folder while holding its lock (`token`): what `_replace` says."""
     from keepfold.vault import Vault
 
+    got = "blocked"
+    try:
+        v._atomic_write(old / DOING, _version() + "\n")
+        _ignore(v, final=False)  # before .keepfold/ exists: it is ignored from the start
+        got = _replace(old, new)
+    finally:
+        for p in (old / "lock", new / "lock"):  # wherever our lock now is
+            Vault._drop(p, token)
+        if got != "moved" and old.is_dir():
+            (old / DOING).unlink(missing_ok=True)
+    return got
+
+
+def _move_old(v, old: Path, new: Path) -> dict | None:
+    """Move the old vault folder to the new name. The `blocked` result when something holds
+    it, else None (moved, or another process did it first)."""
+    if _old_busy(old):
+        return _blocked(old)
+    token = _take_old(v, old / "lock", PEER_WAIT)
+    if token is None:
+        return _blocked(old) if old.is_dir() else None
+    return _blocked(old) if _move_locked(v, old, new, token) == "blocked" else None
+
+
+def _vault(v, old: Path, new: Path) -> dict:
+    """The result of moving one vault: the folder move, then the steps that follow it."""
     if old.is_dir():
-        if new.exists():
-            if (new / MARKER).is_file():
-                return _both(old, new)
-            if _old_busy(old):
-                return _blocked(old)
-            return {**_both(old, new), **_finish(v)}  # keys, ignore lines, identity still apply
-        if _old_busy(old):
-            return _blocked(old)
-        token = _take_old(v, old / "lock", PEER_WAIT)
-        if token is None and old.is_dir():
-            return _blocked(old)
-        if token is not None:
-            got = "blocked"
-            try:
-                v._atomic_write(old / DOING, _version() + "\n")
-                _ignore(v, final=False)  # before .keepfold/ exists: it is ignored from the start
-                got = _replace(old, new)
-            finally:
-                for p in (old / "lock", new / "lock"):  # wherever our lock now is
-                    Vault._drop(p, token)
-                if got != "moved" and old.is_dir():
-                    (old / DOING).unlink(missing_ok=True)
-            if got == "blocked":
-                return _blocked(old)
+        stop = _both_folders(v, old, new) if new.exists() else _move_old(v, old, new)
+        if stop is not None:
+            return stop
     if (new / DOING).is_file():
         return {"state": "done", **_finish(v)}
     return {"state": "done" if (new / MARKER).is_file() else "nothing"}
@@ -473,6 +499,7 @@ def _apps() -> dict:
 
 
 def _overall(*states: str) -> str:
+    """The worst of the states (RANK), or `nothing` for none."""
     return max(states or ("nothing",), key=RANK.index)
 
 
@@ -487,6 +514,32 @@ def _summary(state: str, parts: list[dict]) -> str:
     }.get(state, "")
 
 
+def _move_vaults(roots: list[Path] | None) -> list[dict]:
+    """`vault` for each root (default: the configured vault); a root that is no folder is
+    reported as `nothing`."""
+    if roots is None:
+        from keepfold import taint
+
+        roots = [r] if (r := taint._vault_root()) else []
+    return [
+        vault(Path(r))
+        if Path(r).is_dir()
+        else {"path": str(r), "state": "nothing", "message": f"{r} does not exist."}
+        for r in roots
+    ]
+
+
+def _repoint_apps() -> dict:
+    """`_apps`, then a marker in ~/.keepfold so the app's start does not repeat it."""
+    result = _apps()
+    if result["state"] != "error" and (Path.home() / NEW).is_dir():
+        try:
+            (Path.home() / NEW / APPS).write_text(_version() + "\n", encoding="utf-8")
+        except OSError:
+            pass  # the app's start repoints again next time; a second run finds nothing
+    return result
+
+
 def everything(roots: list[Path] | None = None, apps: bool = True) -> dict:
     """`keepfold migrate` and the app's start: the home, then each vault (default: the
     configured one), then (with `apps`) the AI apps. `exit`: 0 done or nothing to do, 2
@@ -494,24 +547,9 @@ def everything(roots: list[Path] | None = None, apps: bool = True) -> dict:
     h = home()
     out = {"home": h, "vaults": [], "apps": None}
     if h["state"] not in ("blocked", "error"):
-        if roots is None:
-            from keepfold import taint
-
-            roots = [r] if (r := taint._vault_root()) else []
-        for r in roots:
-            if Path(r).is_dir():
-                out["vaults"].append(vault(Path(r)))
-            else:
-                out["vaults"].append(
-                    {"path": str(r), "state": "nothing", "message": f"{r} does not exist."}
-                )
+        out["vaults"] = _move_vaults(roots)
         if apps:
-            out["apps"] = _apps()
-            if out["apps"]["state"] != "error" and (Path.home() / NEW).is_dir():
-                try:
-                    (Path.home() / NEW / APPS).write_text(_version() + "\n", encoding="utf-8")
-                except OSError:
-                    pass  # the app's start repoints again next time; a second run finds nothing
+            out["apps"] = _repoint_apps()
     parts = [h, *out["vaults"], *([out["apps"]] if out["apps"] else [])]
     state = _overall(*(p["state"] for p in parts))
     return {
@@ -564,6 +602,21 @@ def launch() -> str | None:
 # ---- doctor and Status ----------------------------------------------------------------------
 
 
+def _part_state(
+    name: str, old: Path, new: Path, marker: Path, doing: Path | None
+) -> tuple[str, str]:
+    """(state, note) of one folder pair: pending, both, done or nothing; the note says what to do
+    and is empty for done and nothing."""
+    if doing is not None and doing.is_file():
+        return "pending", f"{name}: the move from {old} did not finish. {CLOSE}"
+    if old.is_dir() and new.exists():
+        return "both", f"{name}: {_both(old, new)['message']}"
+    if old.is_dir():
+        hint = " (From a source checkout: `keepfold migrate`.)" if source_checkout() else ""
+        return "pending", f"{name}: {old} is not moved yet. {CLOSE}{hint}"
+    return ("done" if marker.is_file() else "nothing"), ""
+
+
 def status(root: Path | None) -> tuple[str, str, str]:
     """(state ok|warn, value, what to do) for doctor's and the Status page's "Moved from Cortex"
     row, read-only: it never moves anything."""
@@ -571,26 +624,9 @@ def status(root: Path | None) -> tuple[str, str, str]:
     parts = [("Settings", h / OLD, h / NEW, h / NEW / MARKER, None)]
     if root is not None and not _same(root, h):
         parts.append(("Vault", root / OLD, root / NEW, root / NEW / MARKER, root / NEW / DOING))
-    states, notes = [], []
-    for name, old, new, marker, doing in parts:
-        if doing is not None and doing.is_file():
-            states.append("pending")
-            notes.append(f"{name}: the move from {old} did not finish. {CLOSE}")
-        elif old.is_dir() and new.exists():
-            states.append("both")
-            notes.append(f"{name}: {_both(old, new)['message']}")
-        elif old.is_dir():
-            states.append("pending")
-            notes.append(
-                f"{name}: {old} is not moved yet. {CLOSE}"
-                + (
-                    ""
-                    if not source_checkout()
-                    else " (From a source checkout: `keepfold migrate`.)"
-                )
-            )
-        else:
-            states.append("done" if marker.is_file() else "nothing")
+    results = [_part_state(*part) for part in parts]
+    states = [state for state, _ in results]
+    notes = [note for _, note in results if note]
     if "pending" in states:
         return "warn", "not moved yet", " ".join(notes)
     if "both" in states:
