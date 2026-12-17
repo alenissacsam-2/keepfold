@@ -28,6 +28,7 @@ __all__ = (
     "_write_plain",
     "backup",
     "_prune",
+    "sqlite_ro_uri",
 )
 
 
