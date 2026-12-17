@@ -2,7 +2,7 @@
 "what did I study yesterday?", "how am I doing?") answered from Keepfold's own learner model,
 never from a few retrieved passages and never by a model. Each answer reuses the planner and
 the levels fold, hides what the planner hides (private domains, areas, concepts, tracks and
-mistake notes: D1) unless Chat's `private` switch is on (the local model may read them; today's
+mistake notes) unless Chat's `private` switch is on (the local model may read them; today's
 plan still hides them, as planner.today does) and shows state words, never internal numbers.
 Anything else is None, so the passages and the local model answer it."""
 
@@ -11,6 +11,7 @@ from __future__ import annotations
 import calendar
 import re
 from collections import Counter
+from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
 from keepfold import levels, planner, render
@@ -91,7 +92,7 @@ _DIGEST = re.compile(
     r"|had done|was doing|have been doing|was up to)"
     r"|what (?:did|have|had) i (?:learn|learned|learnt)"  # studied and browsed: the digest
     r"|(?:can you |could you )?(?:summari[sz]e|recap|sum up)(?: for me)?"
-    r"(?: what i (?:worked on|did|studied|was doing))?"  # D20 D5
+    r"(?: what i (?:worked on|did|studied|was doing))?"
     r"|(?:give|show|tell)(?: me)? (?:a |my )?(?:quick |short |brief )?(?:summary|recap|rundown"
     r"|digest)|(?:a |my )?(?:quick |short |brief )?(?:summary|recap|digest))"
     r"(?: (?:of|in|on|over|during|for|from|across|with))?(?: (?:my|the))?(?: (?P<unit>day|week))?"
@@ -192,6 +193,26 @@ _BACK = re.compile(r"\b(?:last|past|previous|ago|yesterday|night|since)\b|\d{4}"
 _DAYNAME = re.compile(r"\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b", re.IGNORECASE)
 
 
+def _next_year_range(lo: date, hi: date) -> tuple[date, date] | None:
+    """The same day or month range a year on (29 Feb: the next 29 Feb), None when it has none."""
+    if lo == hi:  # a day: next year's; 29 Feb the next 29 Feb
+        for y in range(lo.year + 1, lo.year + 5):
+            if (lo.month, lo.day) != (2, 29) or calendar.isleap(y):
+                return lo.replace(year=y), lo.replace(year=y)
+        return None
+    y = lo.year + 1
+    if (
+        lo.day == 1
+        and (lo.year, lo.month) == (hi.year, hi.month)
+        and hi.day == calendar.monthrange(hi.year, hi.month)[1]
+    ):  # a whole month
+        return lo.replace(year=y), hi.replace(year=y, day=calendar.monthrange(y, hi.month)[1])
+    try:
+        return lo.replace(year=y), hi.replace(year=hi.year + 1)
+    except ValueError:  # a range ending 29 Feb into a common year
+        return None
+
+
 def _ahead(text: str, got, today: date):
     """A due question looks forward: a weekday, weekend, month or day with no year that chat's
     dates resolved to the past ("on Friday", "this weekend", "on 25 Nov", "in December") is the
@@ -208,26 +229,8 @@ def _ahead(text: str, got, today: date):
     if _DAYNAME.search(phrase):
         return lo + timedelta(7), hi + timedelta(7), got[2]
     # a day or month with no year: this year's, which _day/_month put a year back
-    if lo == hi:  # a day: next year's; 29 Feb the next 29 Feb
-        for y in range(lo.year + 1, lo.year + 5):
-            if (lo.month, lo.day) != (2, 29) or calendar.isleap(y):
-                return lo.replace(year=y), lo.replace(year=y), got[2]
-        return got
-    y = lo.year + 1
-    if (
-        lo.day == 1
-        and (lo.year, lo.month) == (hi.year, hi.month)
-        and hi.day == calendar.monthrange(hi.year, hi.month)[1]
-    ):  # a whole month
-        return (
-            lo.replace(year=y),
-            hi.replace(year=y, day=calendar.monthrange(y, hi.month)[1]),
-            got[2],
-        )
-    try:
-        return lo.replace(year=y), hi.replace(year=hi.year + 1), got[2]
-    except ValueError:  # a range ending 29 Feb into a common year
-        return got
+    moved = _next_year_range(lo, hi)
+    return (*moved, got[2]) if moved else got
 
 
 def kind(text: str, got=None, today: date | None = None, first: bool = True) -> str | None:
@@ -276,196 +279,242 @@ def study_answer(
     if k == "due" and got:
         got = _ahead(text, got, today)
         got = (got[0], _due_by(text, got), got[2])
-    return None if k in (None, "digest") else answer(vault, k, got, today, private, text)
+    return None if k in (None, "digest") else answer(vault, k, got, today, private, text=text)
 
 
-def answer(vault: Vault, k: str, got, today: date, private: bool = False, text: str = "") -> str:
-    """The answer for study question kind `k` (see `kind`) as of local day `today`. `private`
-    (Chat's switch, for the local model only) names private subjects and mistakes too. `text`:
-    the question, which names the state a "state" question asks about."""
-    day = today.isoformat()
-    catalog = Catalog.load(vault)
-    log = EventLog(vault)
-    stamps = []  # before the read: a change after it misses the memo next time
+@dataclass
+class _Day:
+    """What one study answer reads: the vault's catalog, events and folded states as of `today`,
+    the ids hidden from this reader (`hide`) and the question that came with them."""
+
+    vault: Vault
+    catalog: Catalog
+    events: list
+    pc: dict
+    states: dict
+    mistakes: dict
+    hide: set
+    private: bool
+    today: date
+    got: tuple | None
+    text: str
+
+
+def _event_file_stamps(log: EventLog) -> tuple:
+    """(path, mtime, size) of every event file, the key for the memoised fold."""
+    stamps = []
     for path in sorted(log._dir().glob("*/*/*.jsonl")):  # iter_events' files
         try:
             st = path.stat()
         except OSError:
             continue
         stamps.append((str(path), st.st_mtime_ns, st.st_size))
+    return tuple(stamps)
+
+
+def _fold_states(vault: Vault, catalog: Catalog, day: str) -> tuple[list, dict, dict, dict]:
+    """(events, problem concepts, states, mistakes) as of `day`."""
+    log = EventLog(vault)
+    stamps = _event_file_stamps(log)  # before the read: a change after it misses the memo
     events = list(log.iter_events())
     pc = levels.problem_concepts(vault)
     # planner.current_states, kept while its inputs are the same: the fold of a heavy user's
     # events took over a second of every answer
     high = planner.exam_concepts(vault, catalog, day)
-    key = (day, tuple(stamps), repr(sorted(pc.items())), tuple(sorted(high)))
+    key = (day, stamps, repr(sorted(pc.items())), tuple(sorted(high)))
     hit = _STATES.get(vault.root)
     if hit is None or hit[0] != key:
         hit = _STATES[vault.root] = (key, levels.fold(events, day, pc, high))
     states, mistakes = hit[1]
-    hide = set() if private else planner.hidden(vault, catalog)
+    return events, pc, states, mistakes
 
-    def name(cid: str) -> str:
-        e = catalog.entries.get(cid)
-        return _title(e.title if e else cid) or cid
 
-    if k == "plan":
-        now = datetime.combine(today, time(12)).astimezone()  # the planner's local `today`
-        items = [
-            i
-            for i in planner.today(vault, catalog, states, now=now, events=events)
-            if i["id"] not in hide
-        ]
-        if not items:
-            return "Nothing is planned for today: nothing is due and nothing new is ready."
-        lines = [f"**Today's plan** ({_plural(len(items), 'item')}):", ""]
-        for i in items[:SHOWN]:
-            head = f"{levels.GLYPH[i['state']]} " if i["state"] else ""
-            label = f" ({levels.LABEL[i['state']]})" if i["state"] else ""
-            why = _title(i["why"])
-            lines.append(f"- {head}**{_title(i['title'])}**{label}" + (f" · {why}" if why else ""))
-        if len(items) > SHOWN:
-            lines.append(f"- and {len(items) - SHOWN} more in Today.md")
-        return "\n".join(lines)
+def _name(d: _Day, concept_id: str) -> str:
+    entry = d.catalog.entries.get(concept_id)
+    return _title(entry.title if entry else concept_id) or concept_id
 
-    if k == "due":  # by today, or by the last day of `got` ("what is due this week?")
-        by = got[1] if got else today
-        when = "today" if by == today else f"by {_day(by, today)}"
-        due = sorted(
-            (
-                (c, st)
-                for c, st in states.items()
-                if c not in hide and planner.is_due(st, by.isoformat())
-            ),  # as home card
-            key=lambda kv: (kv[1].state != "needs_refresh", str(kv[1].next_due or ""), kv[0]),
-        )
-        if not due:
-            later = min(
-                (
-                    str(st.next_due)[:10]
-                    for c, st in states.items()
-                    if c not in hide and st.next_due
-                ),
-                default=None,
-            )
-            return f"Nothing is due for review {when}." + (
-                f" The next review is due on {later}." if later else ""
-            )
-        lines = [f"**{_plural(len(due), 'concept')} due for review** {when}:", ""]
-        lines += [f"- {_state(st)}: **{name(c)}**" for c, st in due[:SHOWN]]
-        if len(due) > SHOWN:
-            lines.append(f"- and {len(due) - SHOWN} more")
-        return "\n".join(lines)
 
-    if k == "state":
-        s = next(v for w, v in _STATE_WORD.items() if w in _norm(text))
-        names = sorted(
-            name(c)
-            for c in (
-                e.id for e in catalog.entries.values() if e.kind == "concept" and e.id not in hide
-            )
-            if (states[c].state if c in states else "not_started") == s
-        )
-        if not names:
-            return f"No concepts are {levels.LABEL[s]} right now."
-        return "\n".join(
-            [
-                f"**{_plural(len(names), 'concept')}** {levels.GLYPH[s]} {levels.LABEL[s]}:",
-                "",
-                *[f"- **{n}**" for n in names[:SHOWN]],
-                *([f"- and {len(names) - SHOWN} more"] if len(names) > SHOWN else []),
-            ]
-        )
+def _more(lines: list[str], total: int) -> list[str]:
+    """`lines` with the "and N more" line when `total` is over what is shown."""
+    return lines + [f"- and {total - SHOWN} more"] if total > SHOWN else lines
 
-    notes = list(vault.iter_notes("mistake"))
-    # D1 unless `private`: private mistakes and, OQ-22, those about a private subject
-    hush = set() if private else planner.hidden_mistakes(mistakes, hide)
-    open_m = sorted(
-        (m for m in mistakes.values() if m.status == "open" and m.id not in hush),
-        key=lambda m: (-m.count, m.id),
-    )  # as the start card
 
-    if k == "weak":
-        titles = {n.id: _title(n.fields.get("title") or n.id) for n in notes}
-        weak = []
-        for c, st in sorted(states.items()):
-            if c in hide:
-                continue
-            why = [f"a confident miss on {st.confident_miss}"] if st.confident_miss else []
-            if n := len([m for m in st.open_mistakes if m not in hush]):
-                why.append(_plural(n, "open mistake"))
-            if st.state == "needs_refresh":
-                why.append("needs a refresh")
-            if why:
-                weak.append((not st.confident_miss, -n, c, st, why))
-        if not weak and not open_m:
-            return "No weak spots yet: no confident misses, open mistakes or concepts to refresh."
-        lines = []
-        if weak:
-            lines += [f"**{_plural(len(weak), 'weak concept')}**, most urgent first:", ""]
-            lines += [
-                f"- {_state(st)}: **{name(c)}** · {', '.join(why)}"
-                for *_, c, st, why in sorted(weak, key=lambda w: w[:3])[:SHOWN]
-            ]
-        if open_m:
-            lines += [
-                *([""] if lines else []),
-                f"**{_plural(len(open_m), 'open mistake')}**, most often first:",
-                "",
-            ]
-            lines += [
-                f"- ⚑ {titles.get(m.id, _title(m.id))} · seen {m.count}×"
-                + (f", last on {m.last_day}" if m.last_day else "")
-                for m in open_m[:SHOWN]
-            ]
-        return "\n".join(lines)
+def _plan_answer(d: _Day) -> str:
+    now = datetime.combine(d.today, time(12)).astimezone()  # the planner's local `today`
+    items = [
+        i
+        for i in planner.today(d.vault, d.catalog, d.states, now=now, events=d.events)
+        if i["id"] not in d.hide
+    ]
+    if not items:
+        return "Nothing is planned for today: nothing is due and nothing new is ready."
+    lines = [f"**Today's plan** ({_plural(len(items), 'item')}):", ""]
+    for i in items[:SHOWN]:
+        head = f"{levels.GLYPH[i['state']]} " if i["state"] else ""
+        label = f" ({levels.LABEL[i['state']]})" if i["state"] else ""
+        why = _title(i["why"])
+        lines.append(f"- {head}**{_title(i['title'])}**{label}" + (f" · {why}" if why else ""))
+    if len(items) > SHOWN:
+        lines.append(f"- and {len(items) - SHOWN} more in Today.md")
+    return "\n".join(lines)
 
-    if k == "range":
-        lo, hi = got[0].isoformat(), got[1].isoformat()
-        when = (
-            f"on {_day(got[0], today)}"
-            if lo == hi
-            else f"from {_day(got[0], today)} to {_day(got[1], today)}"
-        )
-        did: dict[str, Counter] = {}
-        for it in levels._items(events, pc):  # void, regrade and remap applied, as the fold
-            c, d = it.concept, str(it.ev.get("day") or "")
-            if c is None or c in hide or not lo <= d <= hi:
-                continue
-            tally = did.setdefault(c, Counter())
-            if it.taught:
-                tally["taught"] += 1
-            if it.ev.get("kind") == "ask":
-                tally["asked"] += 1
-            if it.verdict is not None:
-                tally[it.verdict] += 1
-        if not did:
-            return f"{NO_STUDY} {when}."
-        lines = [f"**{_plural(len(did), 'concept')}** studied {when}:", ""]
-        for c in sorted(did, key=lambda c: (-sum(did[c].values()), c))[:SHOWN]:
-            t = did[c]
-            graded = t["correct"] + t["partial"] + t["wrong"]
-            parts = (["taught"] if t["taught"] else []) + (
-                [f"asked {_plural(t['asked'], 'question')}"] if t["asked"] else []
-            )
-            if graded:
-                parts.append(
-                    _plural(graded, "answer")
-                    + " graded ("
-                    + ", ".join(f"{t[v]} {v}" for v in ("correct", "partial", "wrong") if t[v])
-                    + ")"
-                )
-            lines.append(f"- {_state(states.get(c))}: **{name(c)}** · {'; '.join(parts)}")
-        if len(did) > SHOWN:
-            lines.append(f"- and {len(did) - SHOWN} more")
-        return "\n".join(lines)
 
-    # progress: the dashboard's counts over the concepts it shows
-    tally = Counter(
-        states[e.id].state if e.id in states else "not_started"
-        for e in catalog.entries.values()
-        if e.kind == "concept" and e.id not in hide
+def _due_answer(d: _Day) -> str:
+    """Concepts due by today, or by the last day of the question's range."""
+    by = d.got[1] if d.got else d.today
+    when = "today" if by == d.today else f"by {_day(by, d.today)}"
+    due = sorted(
+        (
+            (c, st)
+            for c, st in d.states.items()
+            if c not in d.hide and planner.is_due(st, by.isoformat())
+        ),  # as home card
+        key=lambda kv: (kv[1].state != "needs_refresh", str(kv[1].next_due or ""), kv[0]),
     )
+    if not due:
+        later = min(
+            (
+                str(st.next_due)[:10]
+                for c, st in d.states.items()
+                if c not in d.hide and st.next_due
+            ),
+            default=None,
+        )
+        return f"Nothing is due for review {when}." + (
+            f" The next review is due on {later}." if later else ""
+        )
+    lines = [f"**{_plural(len(due), 'concept')} due for review** {when}:", ""]
+    lines += [f"- {_state(st)}: **{_name(d, c)}**" for c, st in due[:SHOWN]]
+    return "\n".join(_more(lines, len(due)))
+
+
+def _concept_state(d: _Day, concept_id: str) -> str:
+    return d.states[concept_id].state if concept_id in d.states else "not_started"
+
+
+def _shown_concept_ids(d: _Day) -> list[str]:
+    """Ids of the concepts the answers count: every concept this reader may see."""
+    return [e.id for e in d.catalog.entries.values() if e.kind == "concept" and e.id not in d.hide]
+
+
+def _state_answer(d: _Day) -> str:
+    wanted = next(v for w, v in _STATE_WORD.items() if w in _norm(d.text))
+    names = sorted(_name(d, c) for c in _shown_concept_ids(d) if _concept_state(d, c) == wanted)
+    if not names:
+        return f"No concepts are {levels.LABEL[wanted]} right now."
+    head = f"**{_plural(len(names), 'concept')}** {levels.GLYPH[wanted]} {levels.LABEL[wanted]}:"
+    return "\n".join(_more([head, "", *[f"- **{n}**" for n in names[:SHOWN]]], len(names)))
+
+
+def _open_mistakes(d: _Day, hush: set) -> list:
+    """Open mistakes, most often first, as the start card lists them."""
+    return sorted(
+        (m for m in d.mistakes.values() if m.status == "open" and m.id not in hush),
+        key=lambda m: (-m.count, m.id),
+    )
+
+
+def _hushed_mistakes(d: _Day) -> set:
+    # private mistakes and those about a private subject, unless `private`
+    return set() if d.private else planner.hidden_mistakes(d.mistakes, d.hide)
+
+
+def _weak_concepts(d: _Day, hush: set) -> list:
+    """(no confident miss, -open mistakes, id, state, reasons) per weak concept."""
+    weak = []
+    for c, st in sorted(d.states.items()):
+        if c in d.hide:
+            continue
+        why = [f"a confident miss on {st.confident_miss}"] if st.confident_miss else []
+        n = len([m for m in st.open_mistakes if m not in hush])
+        if n:
+            why.append(_plural(n, "open mistake"))
+        if st.state == "needs_refresh":
+            why.append("needs a refresh")
+        if why:
+            weak.append((not st.confident_miss, -n, c, st, why))
+    return weak
+
+
+def _weak_answer(d: _Day) -> str:
+    hush = _hushed_mistakes(d)
+    open_m = _open_mistakes(d, hush)
+    weak = _weak_concepts(d, hush)
+    if not weak and not open_m:
+        return "No weak spots yet: no confident misses, open mistakes or concepts to refresh."
+    lines = []
+    if weak:
+        lines += [f"**{_plural(len(weak), 'weak concept')}**, most urgent first:", ""]
+        lines += [
+            f"- {_state(st)}: **{_name(d, c)}** · {', '.join(why)}"
+            for *_, c, st, why in sorted(weak, key=lambda w: w[:3])[:SHOWN]
+        ]
+    if open_m:
+        titles = {
+            n.id: _title(n.fields.get("title") or n.id) for n in d.vault.iter_notes("mistake")
+        }
+        lines += [
+            *([""] if lines else []),
+            f"**{_plural(len(open_m), 'open mistake')}**, most often first:",
+            "",
+        ]
+        lines += [
+            f"- ⚑ {titles.get(m.id, _title(m.id))} · seen {m.count}×"
+            + (f", last on {m.last_day}" if m.last_day else "")
+            for m in open_m[:SHOWN]
+        ]
+    return "\n".join(lines)
+
+
+def _studied_tally(d: _Day, lo: str, hi: str) -> dict[str, Counter]:
+    """Per concept, what was done between the days `lo` and `hi`."""
+    did: dict[str, Counter] = {}
+    for it in levels._items(d.events, d.pc):  # void, regrade and remap applied, as the fold
+        c, day = it.concept, str(it.ev.get("day") or "")
+        if c is None or c in d.hide or not lo <= day <= hi:
+            continue
+        tally = did.setdefault(c, Counter())
+        if it.taught:
+            tally["taught"] += 1
+        if it.ev.get("kind") == "ask":
+            tally["asked"] += 1
+        if it.verdict is not None:
+            tally[it.verdict] += 1
+    return did
+
+
+def _done_phrase(t: Counter) -> str:
+    """ "taught; asked 2 questions; 3 answers graded (2 correct, 1 wrong)" for one concept."""
+    graded = t["correct"] + t["partial"] + t["wrong"]
+    parts = (["taught"] if t["taught"] else []) + (
+        [f"asked {_plural(t['asked'], 'question')}"] if t["asked"] else []
+    )
+    if graded:
+        verdicts = ", ".join(f"{t[v]} {v}" for v in ("correct", "partial", "wrong") if t[v])
+        parts.append(_plural(graded, "answer") + " graded (" + verdicts + ")")
+    return "; ".join(parts)
+
+
+def _range_answer(d: _Day) -> str:
+    first, last = d.got[0], d.got[1]
+    lo, hi = first.isoformat(), last.isoformat()
+    when = (
+        f"on {_day(first, d.today)}"
+        if lo == hi
+        else f"from {_day(first, d.today)} to {_day(last, d.today)}"
+    )
+    did = _studied_tally(d, lo, hi)
+    if not did:
+        return f"{NO_STUDY} {when}."
+    lines = [f"**{_plural(len(did), 'concept')}** studied {when}:", ""]
+    for c in sorted(did, key=lambda c: (-sum(did[c].values()), c))[:SHOWN]:
+        lines.append(f"- {_state(d.states.get(c))}: **{_name(d, c)}** · {_done_phrase(did[c])}")
+    return "\n".join(_more(lines, len(did)))
+
+
+def _progress_answer(d: _Day) -> str:
+    """The dashboard's counts over the concepts it shows."""
+    tally = Counter(_concept_state(d, c) for c in _shown_concept_ids(d))
     if not tally:
         return "No concepts yet: add a subject or import your notes to start."
     lines = [f"**{_plural(sum(tally.values()), 'concept')}** in Keepfold:", ""]
@@ -474,9 +523,32 @@ def answer(vault: Vault, k: str, got, today: date, private: bool = False, text: 
         for s in ("solid", "learning", "needs_refresh", "unverified", "not_started")
         if tally[s]
     ]
-    due = sum(1 for c, st in states.items() if c not in hide and planner.is_due(st, day))
+    day = d.today.isoformat()
+    due = sum(1 for c, st in d.states.items() if c not in d.hide and planner.is_due(st, day))
+    open_m = _open_mistakes(d, _hushed_mistakes(d))
     lines += [
         "",
         f"{_plural(due, 'concept')} due for review today, {_plural(len(open_m), 'open mistake')}.",
     ]
     return "\n".join(lines)
+
+
+_ANSWERS = {
+    "plan": _plan_answer,
+    "due": _due_answer,
+    "state": _state_answer,
+    "weak": _weak_answer,
+    "range": _range_answer,
+}
+
+
+def answer(vault: Vault, k: str, got, today: date, private: bool = False, *, text: str = "") -> str:
+    """The answer for study question kind `k` (see `kind`) as of local day `today`. `private`
+    (Chat's switch, for the local model only) names private subjects and mistakes too. `text`:
+    the question, which names the state a "state" question asks about. Any other `k` gets the
+    progress answer."""
+    catalog = Catalog.load(vault)
+    events, pc, states, mistakes = _fold_states(vault, catalog, today.isoformat())
+    hide = set() if private else planner.hidden(vault, catalog)
+    day = _Day(vault, catalog, events, pc, states, mistakes, hide, private, today, got, text)
+    return _ANSWERS.get(k, _progress_answer)(day)

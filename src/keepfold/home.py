@@ -129,18 +129,26 @@ def _browse(root: str) -> list:
 
 def _events(root: str) -> list:
     """(year/month/name, mtime_ns, size) of events/*/*/*.jsonl, as EventLog globs them."""
-    out = []
     ev = os.path.join(root, "events")
-    for y in _names(ev, dirs=True):
-        for m in _names(os.path.join(ev, y), dirs=True):
-            try:
-                with os.scandir(os.path.join(ev, y, m)) as it:
-                    for e in it:
-                        if e.name.endswith(".jsonl") and not e.name.startswith("."):
-                            st = e.stat()
-                            out.append((f"{y}/{m}/{e.name}", st.st_mtime_ns, st.st_size))
-            except OSError:
-                continue
+    return [
+        row
+        for y in _names(ev, dirs=True)
+        for m in _names(os.path.join(ev, y), dirs=True)
+        for row in _month_files(os.path.join(ev, y, m), f"{y}/{m}")
+    ]
+
+
+def _month_files(folder: str, prefix: str) -> list:
+    """(prefix/name, mtime_ns, size) of the *.jsonl files in one month folder."""
+    out = []
+    try:
+        with os.scandir(folder) as it:
+            for e in it:
+                if e.name.endswith(".jsonl") and not e.name.startswith("."):
+                    st = e.stat()
+                    out.append((f"{prefix}/{e.name}", st.st_mtime_ns, st.st_size))
+    except OSError:
+        pass  # a folder that went away mid-listing: its files so far stay
     return out
 
 
@@ -169,7 +177,7 @@ def _scan(root: Path, day: str) -> dict:
         for kind in Vault.KIND_DIRS
     }
     db = os.path.join(r, *store.PATH.split("/"))
-    # the store of the model search uses (SEARCH4c: a switch moves to another file); saves
+    # the store of the model search uses (a switch moves to another file); saves
     # land in its -wal
     vec = os.path.join(
         r, *semantic.store_rel(semantic.CACHE, semantic.active_model(root)).split("/")
@@ -462,34 +470,44 @@ class HomeCache:
         return self._parse(listing)
 
     def _parse(self, listing: dict) -> dict[str, list]:
-        root, keep = self.vault.root, {}
+        keep = {}
         for kind, files in listing.items():
             had = self._notes.get(kind)
-            if had is not None and had[0] == files:
-                keep[kind] = had
-                continue
-            # _browse paths are browse/-relative, _kind_md ones vault-relative
-            d = Vault.KIND_DIRS[kind] if kind == "browse" else ""
-            ns, old, by = [], (had or (0, {}))[1], {}
-            for rel, mtime, size in sorted(
-                files, key=lambda f: os.path.normcase(f[0]).split(os.sep)
-            ):  # iter_notes' order
-                got = old.get(rel)
-                if got is None or got[0] != (mtime, size):
-                    if not ID_RE.fullmatch(os.path.basename(rel)[:-3]):
-                        continue
-                    try:
-                        n = self.vault._parse(root / d / rel, kind)
-                    except Exception as e:  # noqa: BLE001  as iter_notes: skip, never fail
-                        log.warning("skipping %s: %s", rel, parse_error(e))
-                        continue
-                    n.fields = dict(n.fields)  # only read here; a dict reads ~8x faster
-                    got = ((mtime, size), n)
-                by[rel] = got
-                ns.append(got[1])
-            keep[kind] = (files, by, ns)
+            keep[kind] = (
+                had if had is not None and had[0] == files else self._parse_kind(kind, files, had)
+            )
         self._notes = keep
         return {kind: k[2] for kind, k in keep.items()}
+
+    def _parse_kind(self, kind: str, files: list, had: tuple | None) -> tuple:
+        """(listing, {relpath: ((mtime_ns, size), Note)}, notes in order) of one kind, parsing
+        only the files whose (mtime, size) changed."""
+        # _browse paths are browse/-relative, _kind_md ones vault-relative
+        folder = self.vault.root / (Vault.KIND_DIRS[kind] if kind == "browse" else "")
+        ns, old, by = [], (had or (0, {}))[1], {}
+        for rel, mtime, size in sorted(
+            files, key=lambda f: os.path.normcase(f[0]).split(os.sep)
+        ):  # iter_notes' order
+            got = old.get(rel)
+            if got is None or got[0] != (mtime, size):
+                if (note := self._read_note(folder, rel, kind)) is None:
+                    continue
+                got = ((mtime, size), note)
+            by[rel] = got
+            ns.append(got[1])
+        return files, by, ns
+
+    def _read_note(self, folder: Path, rel: str, kind: str):
+        """The parsed note at `folder`/`rel`, None for a file that is no page or does not parse."""
+        if not ID_RE.fullmatch(os.path.basename(rel)[:-3]):
+            return None
+        try:
+            note = self.vault._parse(folder / rel, kind)
+        except Exception as e:  # noqa: BLE001  as iter_notes: skip, never fail
+            log.warning("skipping %s: %s", rel, parse_error(e))
+            return None
+        note.fields = dict(note.fields)  # only read here; a dict reads ~8x faster
+        return note
 
 
 def prefs(vault: Vault) -> dict:
@@ -504,10 +522,10 @@ def prefs(vault: Vault) -> dict:
     out = {
         "home_layout": dashboard.home_layout({"app": a}),
         "first_run_hidden": a.get("first_run_hidden") is True,
-        # PLAN §13.1: the picks order Home's boards and show Study from day one; they stay in
+        # the picks order Home's boards and show Study from day one; they stay in
         # this answer (the page's own), never in prime, context or the X-ray
         "pick_order": intent.group_order(picks),
-        # PLAN §10: Personal and Business get their own Home and no Study
+        # Personal and Business get their own Home and no Study
         "edition": edition,
     }
     if edition == "student" and ("student" in picks or "learning" in picks):
@@ -604,198 +622,288 @@ def _obj(e: dict) -> str | None:
     return o.split(":", 1)[1] if isinstance(o, str) and ":" in o else None
 
 
-def _feed(vault: Vault, data: dict, parts: dict, day: str) -> list[dict]:
-    """Every feed item of the last WEEK_DAYS days, newest first, each with its audience."""
-    look = _Lookup(data, parts)
-    start = (date.fromisoformat(day) - timedelta(days=WEEK_DAYS - 1)).isoformat()
-    evs = live(parts["events"])
-    items: list[dict] = []
+class _FeedBuilder:
+    """The feed items of the last WEEK_DAYS days: the events, the pages dated in them, the
+    journal lines and the recall log, each with its audience."""
 
-    def add(ts, d, kind, i, title, detail="", access="note", aud=None, timed=True, code=None):
+    def __init__(self, vault: Vault, data: dict, parts: dict, day: str):
+        self.vault, self.parts, self.day = vault, parts, day
+        self.look = _Lookup(data, parts)
+        self.start = (date.fromisoformat(day) - timedelta(days=WEEK_DAYS - 1)).isoformat()
+        self.items: list[dict] = []
+        self.graded: dict[str, str] = {}  # object id -> its last grade's ts
+        self.answered: set = set()
+        self.quiz: dict[tuple, dict] = {}  # (day, concept) -> its verdict counts
+        self.sessions: dict[str, dict] = {}  # session id -> its open and close events
+        self.added: set = set()  # pages an event already added
+
+    def build(self) -> list[dict]:
+        """Every item, newest first, at most PER_GROUP of one kind for one subject on one day."""
+        evs = live(self.parts["events"])
+        for e in evs:
+            if e.get("kind") == "grade" and (o := _obj(e)):
+                self.graded[o] = max(self.graded.get(o, ""), e["ts"])
+                self.answered.add(e.get("ref"))
+        for e in evs:
+            self._event(e)
+        self._quiz_items()
+        self._session_items()
+        self._recall_items()
+        self._journal_items()
+        self._dated_page_items()
+        self.items.sort(key=lambda i: i["ts"], reverse=True)
+        return _cap_per_group(self.items)
+
+    def _add(
+        self,
+        ts: str,
+        day: str,
+        kind: str,
+        page_id: str | None,
+        title: str,
+        *,
+        detail: str = "",
+        access: str = "note",
+        aud: Audience | None = None,
+        timed: bool = True,
+        code: dict | None = None,
+    ) -> None:
         # a `code` item carries data, not words: the page words it (title or detail stays empty)
-        items.append(
+        self.items.append(
             {
                 "ts": ts,
-                "day": d,
+                "day": day,
                 "timed": timed,
                 "kind": kind,
-                "subject": look.subject(i),
+                "subject": self.look.subject(page_id),
                 "title": plain(title, 200),
                 "detail": plain(detail, 300),
-                "id": i,
+                "id": page_id,
                 **({"code": code} if code else {}),
-                "_aud": aud or look.audience(i),
+                "_aud": aud or self.look.audience(page_id),
                 "_access": access,
             }
         )
 
-    graded: dict[str, str] = {}  # object id -> its last grade's ts
-    answered = set()
-    for e in evs:
-        if e.get("kind") == "grade" and (o := _obj(e)):
-            graded[o] = max(graded.get(o, ""), e["ts"])
-            answered.add(e.get("ref"))
-    quiz: dict[tuple, dict] = {}
-    sessions: dict[str, dict] = {}
-    added = set()
-    for e in evs:
-        d, kind, o = str(e.get("day", "")), e.get("kind"), _obj(e)
-        if d < start:
-            continue
+    def _audience_of_pages(self, ids: list[str]) -> Audience:
+        """Local when any of the pages is not cloud-visible, else cloud."""
+        return (
+            Audience.LOCAL
+            if any(self.look.audience(x) is not Audience.CLOUD for x in ids)
+            else Audience.CLOUD
+        )
+
+    # ---- one event ----
+
+    def _event(self, e: dict) -> None:
+        day = str(e.get("day", ""))
+        if day < self.start:
+            return
         p = e.get("payload") if isinstance(e.get("payload"), dict) else {}
-        pk = p.get("kind") if kind == "log" else None
-        if kind == "grade" or pk == "self_report":
-            o = o or p.get("concept")
-            verdict = e.get("verdict") if kind == "grade" else p.get("verdict")
-            if o and verdict in ("correct", "partial", "wrong"):
-                q = quiz.setdefault((d, o), {"ts": "", "correct": 0, "partial": 0, "wrong": 0})
-                q["ts"] = max(q["ts"], e["ts"])
-                q[verdict] += 1
-        elif kind == "ask" and o and e.get("id") not in answered:
-            add(e["ts"], d, "ask", o, look.title(o), str(e.get("question") or ""), "study")
-        elif kind == "taught" and o and graded.get(o, "") < e["ts"]:
+        if (handle := self._BY_KIND.get(e.get("kind"))) is not None:
+            handle(self, e, day, p)
+
+    def _tally_verdict(self, e: dict, day: str, p: dict, verdict) -> None:
+        o = _obj(e) or p.get("concept")
+        if o and verdict in ("correct", "partial", "wrong"):
+            q = self.quiz.setdefault((day, o), {"ts": "", "correct": 0, "partial": 0, "wrong": 0})
+            q["ts"] = max(q["ts"], e["ts"])
+            q[verdict] += 1
+
+    def _on_grade(self, e: dict, day: str, p: dict) -> None:
+        self._tally_verdict(e, day, p, e.get("verdict"))
+
+    def _on_self_report(self, e: dict, day: str, p: dict) -> None:
+        self._tally_verdict(e, day, p, p.get("verdict"))
+
+    def _on_ask(self, e: dict, day: str, p: dict) -> None:
+        if (o := _obj(e)) and e.get("id") not in self.answered:
+            title = self.look.title(o)
+            self._add(
+                e["ts"], day, "ask", o, title, detail=str(e.get("question") or ""), access="study"
+            )
+
+    def _on_taught(self, e: dict, day: str, p: dict) -> None:
+        if (o := _obj(e)) and self.graded.get(o, "") < e["ts"]:
             summary = str(p.get("summary") or "")
-            add(
+            self._add(
                 e["ts"],
-                d,
+                day,
                 "taught",
                 o,
-                look.title(o),
-                summary,
-                "study",
+                self.look.title(o),
+                detail=summary,
+                access="study",
                 code=None if summary else {"id": "taught_untested"},
             )
-        elif kind in ("open", "close") and e.get("session"):
-            sessions.setdefault(e["session"], {})[kind] = e
-        elif kind == "change" and p.get("note") == "added" and isinstance(p.get("change"), dict):
-            c = p["change"]
-            i = str(c.get("id") or "")
-            if i and i in look.notes and i not in added:
-                added.add(i)
-                src = topics.page_source(look.notes[i].body).lower()
-                add(
-                    e["ts"],
-                    d,
-                    "chat" if src in dashboard.CHATS else "added",
-                    i,
-                    look.title(i),
-                    str(c.get("kind") or ""),
-                    "chat" if src in dashboard.CHATS else "note",
-                )
-        elif pk == "problem_status" and (i := str(p.get("problem") or o or "")):
-            add(e["ts"], d, "problem", i, look.title(i), str(p.get("status") or ""), "study")
-        elif pk == "assessment_result" and (i := str(p.get("assessment") or o or "")):
-            add(
+
+    def _on_session_edge(self, e: dict, day: str, p: dict) -> None:
+        if e.get("session"):
+            self.sessions.setdefault(e["session"], {})[e["kind"]] = e
+
+    def _from_source(self, page_id: str) -> tuple[str, str]:
+        """("chat" or "added", its access) for a page by where it came from."""
+        src = topics.page_source(self.look.notes[page_id].body).lower()
+        return ("chat", "chat") if src in dashboard.CHATS else ("added", "note")
+
+    def _on_change(self, e: dict, day: str, p: dict) -> None:
+        if p.get("note") != "added" or not isinstance(p.get("change"), dict):
+            return
+        c = p["change"]
+        i = str(c.get("id") or "")
+        if i and i in self.look.notes and i not in self.added:
+            self.added.add(i)
+            kind, access = self._from_source(i)
+            self._add(
                 e["ts"],
-                d,
-                "result",
+                day,
+                kind,
                 i,
-                look.title(i),
-                " ".join(str(p[k]) for k in ("outcome", "score") if p.get(k) is not None),
-                "study",
+                self.look.title(i),
+                detail=str(c.get("kind") or ""),
+                access=access,
             )
-        elif pk == "chat_saved" and p.get("auto"):  # the automatic chat import: each page as
-            for i in p.get("pages") or []:  # an added one, on the day it came in, once
-                if isinstance(i, str) and i in look.notes and i not in added:
-                    added.add(i)
-                    add(e["ts"], d, "chat", i, look.title(i), str(p.get("source") or ""), "chat")
-        elif pk in ("chat_saved", "chat_learned") and not p.get("auto"):
-            pages = [x for x in p.get("pages") or [] if isinstance(x, str)]
-            i = pages[0] if pages else None
-            title = str(p.get("title") or "")
-            add(
-                e["ts"],
-                d,
-                "chat",
-                i,
-                title,
-                str(p.get("source") or ""),
-                "chat",
-                Audience.LOCAL
-                if any(look.audience(x) is not Audience.CLOUD for x in pages)
-                else Audience.CLOUD,
-                code=None if title else {"id": "chat_untitled"},
-            )
-    for (d, o), q in quiz.items():
-        n = q["correct"] + q["partial"] + q["wrong"]
-        add(
-            q["ts"],
-            d,
-            "quiz",
-            o,
-            look.title(o),
-            "",
-            "study",
-            code={"id": "quiz", "right": q["correct"], "of": n, "partial": q["partial"]},
-        )
-    for s in sessions.values():
-        e = s.get("close") or s["open"]
-        mode = e.get("mode") or (s.get("open") or {}).get("mode")
-        kind = "study" if mode in STUDY_MODES else mode if mode in ("tidy", "harvest") else "chat"
-        add(
+
+    def _on_log(self, e: dict, day: str, p: dict) -> None:
+        if (handle := self._BY_LOG.get(p.get("kind"))) is not None:
+            handle(self, e, day, p)
+
+    def _on_problem_status(self, e: dict, day: str, p: dict) -> None:
+        if i := str(p.get("problem") or _obj(e) or ""):
+            detail = str(p.get("status") or "")
+            self._add(e["ts"], day, "problem", i, self.look.title(i), detail=detail, access="study")
+
+    def _on_assessment_result(self, e: dict, day: str, p: dict) -> None:
+        if i := str(p.get("assessment") or _obj(e) or ""):
+            detail = " ".join(str(p[k]) for k in ("outcome", "score") if p.get(k) is not None)
+            self._add(e["ts"], day, "result", i, self.look.title(i), detail=detail, access="study")
+
+    def _on_chat_saved(self, e: dict, day: str, p: dict) -> None:
+        if not p.get("auto"):
+            self._on_chat_page(e, day, p)
+            return
+        for i in p.get("pages") or []:  # the automatic chat import: each page as an added one,
+            if isinstance(i, str) and i in self.look.notes and i not in self.added:  # once
+                self.added.add(i)
+                detail = str(p.get("source") or "")
+                self._add(e["ts"], day, "chat", i, self.look.title(i), detail=detail, access="chat")
+
+    def _on_chat_learned(self, e: dict, day: str, p: dict) -> None:
+        if not p.get("auto"):
+            self._on_chat_page(e, day, p)
+
+    def _on_chat_page(self, e: dict, day: str, p: dict) -> None:
+        pages = [x for x in p.get("pages") or [] if isinstance(x, str)]
+        title = str(p.get("title") or "")
+        self._add(
             e["ts"],
-            str(e["day"]),
-            "session",
-            None,
-            "",
-            str((s.get("close") or {}).get("summary") or ""),
-            "study",
-            Audience.CLOUD,
-            code={"id": "session", "mode": kind},
+            day,
+            "chat",
+            pages[0] if pages else None,
+            title,
+            detail=str(p.get("source") or ""),
+            access="chat",
+            aud=self._audience_of_pages(pages),
+            code=None if title else {"id": "chat_untitled"},
         )
-    try:
-        rows = recall_log.rows(vault)
-    except (OSError, UnicodeDecodeError) as e:  # usage stats: the feed goes on without them
-        log.warning("recall log not read: %s", e)
-        rows = []
-    for row in rows:
-        q = row.get("query") if isinstance(row, dict) else None
-        if not isinstance(q, str) or not isinstance(row.get("ts"), str):
-            continue
-        try:
-            d = local_day(datetime.fromisoformat(row["ts"].replace("Z", "+00:00")))
-        except ValueError:
-            continue
-        if d < start:
-            continue
-        ids = [x for x in row.get("ids") or [] if isinstance(x, str)]
-        add(
-            row["ts"],
-            d,
-            "research",
-            ids[0] if ids else None,
-            q,
-            "",
-            "note",
-            Audience.LOCAL
-            if any(look.audience(x) is not Audience.CLOUD for x in ids)
-            else Audience.CLOUD,
-            code={"id": "research", "n": len(ids)},
-        )
-    for n in parts["notes"]["journal"]:
-        if not start <= n.id <= day:
-            continue
-        for ln in n.body.splitlines():
-            if m := _JOURNAL.match(ln):
-                hhmm = m.group(1) if m.group(1) != "—" else None
-                add(_ts(n.id, hhmm), n.id, "journal", n.id, m.group(2), "", "note")
-    for i, n in look.notes.items():  # pages dated this week that no tool event added
-        if n.kind in _NOT_ADDED or i in added:
-            continue
-        d = topics.page_date(i, n.fields, n.body)
-        if start <= d <= day:
-            src = topics.page_source(n.body).lower()
-            add(
-                _ts(d, None),
-                d,
-                "chat" if src in dashboard.CHATS else "added",
-                i,
-                look.title(i),
-                n.kind,
-                "chat" if src in dashboard.CHATS else "note",
-                timed=False,
+
+    # kind -> handler; a `log` event goes on by its payload's kind
+    _BY_KIND = {
+        "grade": _on_grade,
+        "ask": _on_ask,
+        "taught": _on_taught,
+        "open": _on_session_edge,
+        "close": _on_session_edge,
+        "change": _on_change,
+        "log": _on_log,
+    }
+    _BY_LOG = {
+        "self_report": _on_self_report,
+        "problem_status": _on_problem_status,
+        "assessment_result": _on_assessment_result,
+        "chat_saved": _on_chat_saved,
+        "chat_learned": _on_chat_learned,
+    }
+
+    # ---- what the events gathered, and the other sources ----
+
+    def _quiz_items(self) -> None:
+        for (day, o), q in self.quiz.items():
+            n = q["correct"] + q["partial"] + q["wrong"]
+            code = {"id": "quiz", "right": q["correct"], "of": n, "partial": q["partial"]}
+            self._add(q["ts"], day, "quiz", o, self.look.title(o), access="study", code=code)
+
+    def _session_items(self) -> None:
+        for s in self.sessions.values():
+            e = s.get("close") or s["open"]
+            mode = e.get("mode") or (s.get("open") or {}).get("mode")
+            kind = (
+                "study" if mode in STUDY_MODES else mode if mode in ("tidy", "harvest") else "chat"
             )
-    items.sort(key=lambda i: i["ts"], reverse=True)
+            self._add(
+                e["ts"],
+                str(e["day"]),
+                "session",
+                None,
+                "",
+                detail=str((s.get("close") or {}).get("summary") or ""),
+                access="study",
+                aud=Audience.CLOUD,
+                code={"id": "session", "mode": kind},
+            )
+
+    def _recall_items(self) -> None:
+        try:
+            rows = recall_log.rows(self.vault)
+        except (OSError, UnicodeDecodeError) as e:  # usage stats: the feed goes on without them
+            log.warning("recall log not read: %s", e)
+            rows = []
+        for row in rows:
+            q = row.get("query") if isinstance(row, dict) else None
+            if not isinstance(q, str) or not isinstance(row.get("ts"), str):
+                continue
+            try:
+                day = local_day(datetime.fromisoformat(row["ts"].replace("Z", "+00:00")))
+            except ValueError:
+                continue
+            if day < self.start:
+                continue
+            ids = [x for x in row.get("ids") or [] if isinstance(x, str)]
+            self._add(
+                row["ts"],
+                day,
+                "research",
+                ids[0] if ids else None,
+                q,
+                aud=self._audience_of_pages(ids),
+                code={"id": "research", "n": len(ids)},
+            )
+
+    def _journal_items(self) -> None:
+        for n in self.parts["notes"]["journal"]:
+            if not self.start <= n.id <= self.day:
+                continue
+            for ln in n.body.splitlines():
+                if m := _JOURNAL.match(ln):
+                    hhmm = m.group(1) if m.group(1) != "—" else None
+                    self._add(_ts(n.id, hhmm), n.id, "journal", n.id, m.group(2))
+
+    def _dated_page_items(self) -> None:
+        """Pages dated this week that no tool event added."""
+        for i, n in self.look.notes.items():
+            if n.kind in _NOT_ADDED or i in self.added:
+                continue
+            day = topics.page_date(i, n.fields, n.body)
+            if self.start <= day <= self.day:
+                kind, access = self._from_source(i)
+                title = self.look.title(i)
+                self._add(
+                    _ts(day, None), day, kind, i, title, detail=n.kind, access=access, timed=False
+                )
+
+
+def _cap_per_group(items: list[dict]) -> list[dict]:
+    """`items` with at most PER_GROUP of one kind for one subject, audience and day."""
     count: dict[tuple, int] = {}
     out = []
     for i in items:
@@ -806,12 +914,13 @@ def _feed(vault: Vault, data: dict, parts: dict, day: str) -> list[dict]:
     return out
 
 
-def _next_up(data: dict, parts: dict, day: str) -> list[dict]:
-    """Subjects by their latest activity, each with its next steps: the plan's items, then
-    the due reviews the plan had no room for; no dates. Private subjects are left out. Each
-    subject's `keep` is its stays-sharp line (`_keep`) over its shown concepts."""
-    look = _Lookup(data, parts)
-    states, hidden = parts["states"], parts["hidden"]
+def _feed(vault: Vault, data: dict, parts: dict, day: str) -> list[dict]:
+    """Every feed item of the last WEEK_DAYS days, newest first, each with its audience."""
+    return _FeedBuilder(vault, data, parts, day).build()
+
+
+def _plan_steps(look: _Lookup, data: dict, states: dict, hidden: set, day: str) -> list[dict]:
+    """The plan's items, then the due reviews the plan had no room for."""
     steps = []
     for i in data["today"]:
         if i["kind"] == "refresh" and i["why"].startswith("due "):
@@ -837,8 +946,13 @@ def _next_up(data: dict, parts: dict, day: str) -> list[dict]:
                     "why_code": "due_review",
                 }
             )
-    last: dict = {}  # subject id -> its latest study event (taught, asked, graded, self-report)
-    for e in parts["events"]:
+    return steps
+
+
+def _latest_study(look: _Lookup, events: list[dict]) -> dict:
+    """Subject id -> its latest study event's ts (taught, asked, graded, self-report)."""
+    last: dict = {}
+    for e in events:
         p = e.get("payload") if isinstance(e.get("payload"), dict) else {}
         k = e.get("kind")
         # a page edit or an AI app saving a note is not study: it must not reorder Next up
@@ -848,7 +962,12 @@ def _next_up(data: dict, parts: dict, day: str) -> list[dict]:
         i = _obj(e) or (str(p["concept"]) if p.get("concept") else None)
         if i and (s := look.subject(i)):
             last[s["id"]] = max(last.get(s["id"], ""), e.get("ts", ""))
-    sharp: dict = {}  # subject id -> FSRS stabilities (days) of its shown concepts
+    return last
+
+
+def _stabilities_by_subject(look: _Lookup, states: dict, hidden: set) -> dict:
+    """Subject id -> FSRS stabilities (days) of its shown concepts."""
+    sharp: dict = {}
     for c, st in states.items():
         if (
             st.stability is not None
@@ -858,6 +977,18 @@ def _next_up(data: dict, parts: dict, day: str) -> list[dict]:
             and (subj := look.subject(c))
         ):
             sharp.setdefault(subj["id"], []).append(st.stability)
+    return sharp
+
+
+def _next_up(data: dict, parts: dict, day: str) -> list[dict]:
+    """Subjects by their latest activity, each with its next steps: the plan's items, then
+    the due reviews the plan had no room for; no dates. Private subjects are left out. Each
+    subject's `keep` is its stays-sharp line (`_keep`) over its shown concepts."""
+    look = _Lookup(data, parts)
+    states, hidden = parts["states"], parts["hidden"]
+    steps = _plan_steps(look, data, states, hidden, day)
+    last = _latest_study(look, parts["events"])
+    sharp = _stabilities_by_subject(look, states, hidden)
     groups: dict = {}
     for s in steps:
         subj = look.subject(s["id"])
