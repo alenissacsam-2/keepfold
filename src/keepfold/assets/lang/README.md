@@ -43,7 +43,7 @@ Every field except `@meta` is optional. A field that is missing means "this pack
 `scripts/lang_build.py` writes `@meta.name`, `@meta.sources.cldr`, `dates.weekdays`, `dates.months` and `digits` from a CLDR JSON release, and creates a pack that does not exist yet. It keeps every other field of an existing pack. It never downloads: unpack the release and pass the folder.
 
 ```
-uv run python scripts/lang_build.py --cldr D:/tmp/pt/cldr/x
+uv run python scripts/lang_build.py --cldr path/to/cldr-json
 ```
 
 The digits come from the native numbering system of the language in CLDR. The weekdays and months are the wide names of the Gregorian calendar.

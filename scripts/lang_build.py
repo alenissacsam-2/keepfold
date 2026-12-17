@@ -1,6 +1,6 @@
 """Write the CLDR-made fields of the language packs in src/keepfold/assets/lang/.
 
-    uv run python scripts/lang_build.py --cldr D:/tmp/pt/cldr/x
+    uv run python scripts/lang_build.py --cldr path/to/cldr-json
 
 `--cldr` is the folder a cldr-json release zip (cldr-<version>-json-full.zip, unicode-org/cldr-json)
 was unpacked into. Nothing is downloaded. For each language below it sets `@meta.name`,
