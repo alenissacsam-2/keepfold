@@ -330,3 +330,14 @@ def test_listed_loanwords_meet_in_both_scripts(loans, query, want):
 @pytest.mark.parametrize("query", ["radar", "rate", "rad"])
 def test_an_unlisted_short_word_matches_no_loanword_page(loans, query):
     assert not hit_ids(loans, query) & {"radio-hi", "radio-ml"}
+
+
+@pytest.mark.parametrize(
+    ("query", "want"),
+    [("bangla bhasha", "bhasha"), ("tamil mozhi", "mozhi"), ("kanapathi", "ganapathi")],
+)
+def test_romanised_query_finds_a_bengali_or_tamil_page(root, query, want):
+    note(root, "notes/bhasha.md", 'title: "বাংলা ভাষা"\n', "# বাংলা ভাষা\n\nবাংলা আমার ভাষা।")
+    note(root, "notes/mozhi.md", 'title: "தமிழ் மொழி"\n', "# தமிழ் மொழி\n\nதமிழ் என் மொழி.")
+    note(root, "notes/ganapathi.md", 'title: "கணபதி"\n', "# கணபதி\n\nகணபதி கோவில்.")
+    assert ids(semantic.recall(index(root), query, hops=0))[0] == want

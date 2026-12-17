@@ -16,7 +16,17 @@
   "script": {
     "ranges": [
       "0C00-0C7F"
-    ]
+    ],
+    "brahmic_base": "0C00",
+    "translit": {
+      "schwa": "a",
+      "overrides": {
+        "0C02": [
+          "n",
+          "m"
+        ]
+      }
+    }
   },
   "dates": {
     "weekdays": [

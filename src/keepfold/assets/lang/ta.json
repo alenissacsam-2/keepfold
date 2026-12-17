@@ -16,7 +16,28 @@
   "script": {
     "ranges": [
       "0B80-0BFF"
-    ]
+    ],
+    "brahmic_base": "0B80",
+    "translit": {
+      "schwa": "a",
+      "overrides": {
+        "0B95": [
+          "k",
+          "g",
+          "h"
+        ],
+        "0B9A": [
+          "ch",
+          "s",
+          "j"
+        ],
+        "0BAA": [
+          "p",
+          "b"
+        ],
+        "0BB4": "zh"
+      }
+    }
   },
   "dates": {
     "weekdays": [

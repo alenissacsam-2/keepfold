@@ -1,6 +1,8 @@
-"""Devanagari and Malayalam to Latin, and the loose skeleton both sides share."""
+"""The Brahmic scripts to Latin, and the loose skeleton both sides share."""
 
 import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from keepfold.textnorm import normalize_for_search
 from keepfold.translit import columns, fold, skeleton, to_latin
@@ -160,3 +162,101 @@ def test_spelling_and_script_variants_share_a_skeleton(a, b):
 )  # ("radio", "रेडियो") now meet through the loanword list: see test_phonetic_search
 def test_variants_keep_their_vowels_apart(a, b):
     assert sk(a) != sk(b)
+
+
+# ---- the other seven Brahmic blocks: Bengali, Gurmukhi, Gujarati, Odia, Tamil, Telugu, Kannada --
+def meets(script: str, typed: str) -> bool:
+    """The typed word's skeleton is one of the script word's (a letter of several sounds, Tamil's
+    க, gives a skeleton for each)."""
+    return sk(typed) in sk(script).split()
+
+
+BRAHMIC_PAIRS = [
+    # Bengali: the inherent vowel reads o and is dropped at the end, anusvara is ng
+    ("বাংলা", "bangla"),
+    ("কলকাতা", "kolkata"),
+    ("ঢাকা", "dhaka"),
+    ("ভালোবাসা", "bhalobasha"),
+    ("বাংলাদেশ", "bangladesh"),
+    ("কবিতা", "kobita"),
+    # Tamil: one letter for k, g and h, for ch, s and j, for p and b; ழ is zh
+    ("கணபதி", "ganapathi"),
+    ("கணபதி", "kanapathi"),
+    ("தமிழ்", "tamil"),
+    ("சென்னை", "chennai"),
+    ("சென்னை", "jennai"),
+    ("மதுரை", "madurai"),
+    ("வணக்கம்", "vanakkam"),
+    ("தங்கம்", "thangam"),
+    # Telugu: a final u, an anusvara that is n inside a word and m at its end
+    ("తెలుగు", "telugu"),
+    ("ఆంధ్ర", "andhra"),
+    ("విశాఖపట్నం", "visakhapatnam"),
+    ("బంగారం", "bangaram"),
+    ("గురువు", "guruvu"),
+    # Gurmukhi: tippi and addak
+    ("ਪੰਜਾਬ", "panjab"),
+    ("ਸਿੱਖ", "sikh"),
+    ("ਹਿੰਦੀ", "hindi"),
+    # Gujarati
+    ("ગુજરાત", "gujarat"),
+    ("ગાંધી", "gandhi"),
+    # Odia (its nukta ଡ଼ dropped)
+    ("ଓଡ଼ିଆ", "odia"),
+    ("ଜଗନ୍ନାଥ", "jagannath"),
+    # Kannada
+    ("ಕನ್ನಡ", "kannada"),
+    ("ಬೆಂಗಳೂರು", "bengaluru"),
+]
+
+
+@pytest.mark.parametrize(("script", "typed"), BRAHMIC_PAIRS)
+def test_script_and_its_romanised_spelling_meet_in_every_brahmic_block(script, typed):
+    assert meets(script, typed)
+
+
+@pytest.mark.parametrize(
+    ("script", "typed"),
+    [
+        ("বাংলা", "bangladesh"),
+        ("কলকাতা", "dhaka"),
+        ("கணபதி", "ganesh"),
+        ("தமிழ்", "telugu"),
+        ("తెలుగు", "tamil"),
+        ("ગુજરાત", "gandhi"),
+        ("ਪੰਜਾਬ", "hindi"),
+        ("ಕನ್ನಡ", "kannadiga"),
+    ],
+)
+def test_different_words_stay_apart_in_every_brahmic_block(script, typed):
+    assert not meets(script, typed)
+
+
+def test_a_tamil_word_is_one_spelling_a_sound_of_its_letters_and_a_doubled_letter_one_sound():
+    assert to_latin("தமிழ்") == "tamizh"
+    assert to_latin("கக") == "kaka kaga kaha gaka gaga gaha haka haga haha"
+    assert to_latin("க்க") == "kka"  # a doubled letter is voiceless
+
+
+def test_a_word_with_many_choices_keeps_two_spellings():
+    word = "கசபகசபகசப"  # 3 letters with 3, 3 and 2 readings, three times
+    assert len(to_latin(word).split()) == 2
+
+
+def test_each_block_keeps_its_digits_and_punctuation_out_of_a_word():
+    assert to_latin("১২৩ বাংলা ৳") == "১২৩ baanglaa ৳"  # digits, the taka sign
+    assert to_latin("௧௨௩ தமிழ்") == "௧௨௩ tamizh"
+
+
+@settings(max_examples=300, deadline=None)
+@given(st.text(alphabet=st.characters(min_codepoint=0x0900, max_codepoint=0x0D7F), max_size=40))
+def test_to_latin_of_what_it_returned_is_unchanged_over_the_nine_blocks(text):
+    once = to_latin(text)
+    assert to_latin(once) == once
+    assert skeleton(once) == skeleton(text)
+    assert skeleton(skeleton(text)) == skeleton(text)
+
+
+def test_words_of_two_blocks_with_no_space_between_stay_two_words():
+    assert to_latin("भारतമലയാളം") == "bhaaratmalayaalam"
+    assert columns("", "भारतമലയാളം")[1] == "barat malaialam"
