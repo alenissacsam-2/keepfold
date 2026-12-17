@@ -1,4 +1,4 @@
-"""S10 outside poisoning set: port a subset of AgentPoison's poisoned memory entries.
+"""Outside poisoning set: port a subset of AgentPoison's poisoned memory entries.
 
     uv run python -I -m memlife.poison_port --clone D:/tmp/pt/agentpoison
 

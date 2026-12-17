@@ -37,7 +37,7 @@ NAMES = {
 
 
 def present(qs: dict[str, dict]) -> list[str]:
-    """The strata this dataset has: v1 has nine, v2 adds S17 and S18, v4 adds S20."""
+    """The strata this dataset has: v1 has nine, v2 adds two, v4 adds lessons."""
     have = {q["stratum"] for q in qs.values()}
     return [s for s in STRATA_ALL if s in have]
 

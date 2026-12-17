@@ -1,4 +1,4 @@
-"""R09: would a stable-first block order in a prime make a host's prompt cache reuse more?
+"""Would a stable-first block order in a prime make a host's prompt cache reuse more?
 
 A prompt cache hits only on an exact byte prefix, so the measure is: for 30 consecutive new
 chats (10 prompts, a few events between some, one day change) how long is the common prefix of

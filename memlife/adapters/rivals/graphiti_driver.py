@@ -8,7 +8,7 @@ Graphiti needs an LLM to build its graph (`add_episode`). The LLM is an OpenAI-c
 endpoint named by env `MEMLIFE_GRAPHITI_LLM_BASE_URL` and `MEMLIFE_GRAPHITI_LLM_MODEL` (key in
 `MEMLIFE_GRAPHITI_LLM_KEY`, if any). The embedder is local fastembed, so the only paid surface is
 that LLM. Env `MEMLIFE_GRAPHITI_STUB=1` swaps in a stub LLM that extracts nothing: it exists only
-to test this protocol and the S8 byte scan with no key; its results are not Graphiti's.
+to test this protocol and the deletion byte scan with no key; its results are not Graphiti's.
 """
 
 from __future__ import annotations

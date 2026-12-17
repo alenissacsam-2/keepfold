@@ -1,4 +1,4 @@
-"""Dataset v2 and S18, the multi-hop stratum: two facts joined by a bridge entity the question
+"""Dataset v2 and the multi-hop stratum: two facts joined by a bridge entity the question
 never names."""
 
 import json
@@ -14,7 +14,8 @@ from memlife.templates import load
 
 ROOT = Path(__file__).resolve().parents[2]
 KINDS = {"place", "org", "person", "venue"}
-OLD_V2_HASH = "a0f7f7d63c11f60e6cbe43ab95392d8f35860755d534f2c6bef9d5691d0bf1b1"  # v2 = v1 + S17
+# v2 = v1 + the cue-trigger stratum
+OLD_V2_HASH = "a0f7f7d63c11f60e6cbe43ab95392d8f35860755d534f2c6bef9d5691d0bf1b1"
 S18_POOLS = [p for pools in gen.KINDS18.values() for p in pools]
 
 
@@ -29,7 +30,7 @@ def worlds(v2):
 
 
 def strip_s18(w):
-    """A v2 world without its S18 sentences, slots and questions: what v2 was before S18."""
+    """A v2 world without its multi-hop sentences, slots and questions: what v2 was before it."""
     w = json.loads(json.dumps(w))
     joiner = "" if w["form"] == "zh-hani" else " "
     for q in w["questions"]:
@@ -79,7 +80,7 @@ def test_v1_output_is_unchanged():
 
 
 def test_stripping_s18_gives_exactly_the_old_v2(worlds):
-    """Byte for byte: the stripped worlds hash to the v2 dev hash that was published before S18."""
+    """Byte for byte: the stripped worlds hash to the v2 dev hash published before it."""
     files = {f"{w['world_id']}.json": gen.dumps(strip_s18(w)) for w in worlds}
     assert gen.dataset_hash(files) == OLD_V2_HASH
 
@@ -166,8 +167,8 @@ def test_no_question_template_contains_any_bridge_or_value(form):
 
 @pytest.mark.parametrize("form", gen.FORMS)
 def test_s18_names_are_fresh_and_do_not_nest(form):
-    """A key may only be found in the sentences that plant it: no S18 pool value occurs in any
-    other S18 value or in any v1 or S17 template, label, filler or pool value."""
+    """A key may only be found in the sentences that plant it: no multi-hop pool value occurs in any
+    other multi-hop value or in any v1 or cue-trigger template, label, filler or pool value."""
     L = load(form)
     s18 = [v for p in S18_POOLS for v in L.pools[p]]
     assert len(s18) == len(set(s18)) == 48

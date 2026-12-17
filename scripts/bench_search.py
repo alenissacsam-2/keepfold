@@ -1,4 +1,4 @@
-"""Search benchmark (SEARCH4): the shipped hybrid recall over a trilingual fixture corpus.
+"""Search benchmark: the shipped hybrid recall over a trilingual fixture corpus.
 
 The corpus is made up: tests/fixtures/bench/docs.jsonl (312 notes, saved AI-chat excerpts and
 browsing visits, English, Hindi and Malayalam, script and romanised, two in Arabic, June 2025 to
@@ -43,7 +43,7 @@ results go to stdout and .bench/results/.
                                           [--modes weighted,rrf@0] [--questions 110]
                                           [--paths] [--fill 1,0.5,0.1] [--dump FILE]
 
-`--dump FILE` also writes the rank dump the R71 plan guards search with: one JSON line per
+`--dump FILE` also writes the rank dump that guards search ranking: one JSON line per
 question, mode and model, {mode, model, question, ids[:50], scores[:50]}, ids best first (a
 tie by page id), scores unrounded. The search runs go through semantic._rank at limit 50 (hops
 1, near, as `run`), each --paths surface through its own list (at most 10; prime has no scores).

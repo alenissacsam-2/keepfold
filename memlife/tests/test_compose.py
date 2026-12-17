@@ -1,4 +1,4 @@
-"""Docker rerun kit (S04): compose.yaml and Dockerfile agree with SUPPLY.md; no Docker needed."""
+"""Docker rerun kit: compose.yaml and Dockerfile agree with SUPPLY.md; no Docker needed."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""S8 byte-scan probe for rival adapters (S05): plant a canary, scan the data folder, forget it,
+"""Deletion byte-scan probe for rival adapters: plant a canary, scan the data folder, forget it,
 scan again. The probe only counts if the canary is FOUND BEFORE the forget; what is still there
 after is the finding.
 

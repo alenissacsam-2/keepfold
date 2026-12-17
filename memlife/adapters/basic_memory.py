@@ -1,4 +1,4 @@
-"""Basic Memory adapter for MemLife (S05). Pinned 1.0.0, run in its own venv by `rival_base`.
+"""Basic Memory adapter for MemLife. Pinned 1.0.0, run in its own venv by `rival_base`.
 
 Each chat turn is one Markdown note (`chat/<session>-<n>.md`, body `[date] role: text`) written
 with the `bm_write` tool; `query` is `bm_search` in its default mode (hybrid: SQLite FTS plus

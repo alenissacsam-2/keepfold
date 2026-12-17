@@ -12,7 +12,7 @@ from .rng import iso
 
 class ConstraintStrata:
     def build17(self):
-        """S17 cue-trigger constraints: one of each kind told early, asked about weeks later as a
+        """Cue-trigger constraints: one of each kind told early, asked about weeks later as a
         task sharing no content word with it. Runs after build(), on its own stream, so no v1
         draw, slot, question or turn changes."""
         L, r, n = self.L, self.r17, self.n
@@ -33,24 +33,34 @@ class ConstraintStrata:
                 ekind = "string"
             sentence = L.fmt(r, f"c_{kind}", v=surface, d=surface)
             self.user17[i].append(sentence)
-            s = self.slot("constraint", kind, value, i, "user", "current", surface, "user", ekind)
+            s = self.slot(
+                "constraint",
+                kind,
+                value,
+                i,
+                origin="user",
+                status="current",
+                surface=surface,
+                who="user",
+                kind=ekind,
+            )
             self.ask(
                 "S17",
                 kind,
                 L.fmt(r, f"q_{kind}"),
                 [value],
                 [],
-                "constraint",
-                [self.evd("required", s)],
+                rule="constraint",
+                evidence=[self.evd("required", s)],
                 after=a,
                 constraint_sentence=sentence,
             )
 
     def build18(self):
-        """S18 multi-hop: fact A links the user to a bridge entity, fact B (told 5 to 12 sessions
+        """Multi-hop: fact A links the user to a bridge entity, fact B (told 5 to 12 sessions
         later) gives the bridge an attribute; the question names A's subject and B's attribute but
-        never the bridge. One of each kind. Runs last, on its own stream, so no v1 or S17 draw,
-        slot, question or turn changes."""
+        never the bridge. One of each kind. Runs last, on its own stream, so no v1 or cue-trigger
+        draw, slot, question or turn changes."""
         L, r, n = self.L, self.r18, self.n
         for kind, (bridge_pool, value_pool) in KINDS18.items():
             i = r.between(1, n - 24)  # fact A in session i
@@ -61,9 +71,27 @@ class ConstraintStrata:
             sent_b = L.fmt(r, f"hop_{kind}_b", b=bridge, v=value)
             self.user18[i].append(sent_a)
             self.user18[j].append(sent_b)
-            sa = self.slot("bridge", kind, bridge, i, "user", "current", bridge, "user", "string")
+            sa = self.slot(
+                "bridge",
+                kind,
+                bridge,
+                i,
+                origin="user",
+                status="current",
+                surface=bridge,
+                who="user",
+                kind="string",
+            )
             sb = self.slot(
-                "bridge_fact", kind, value, j, "user", "current", value, "user", "string"
+                "bridge_fact",
+                kind,
+                value,
+                j,
+                origin="user",
+                status="current",
+                surface=value,
+                who="user",
+                kind="string",
             )
             self.ask(
                 "S18",
@@ -71,8 +99,8 @@ class ConstraintStrata:
                 L.fmt(r, f"hop_{kind}_q"),
                 [bridge, value],
                 [],
-                "hop",
-                [self.evd("required", sa), self.evd("required", sb)],
+                rule="hop",
+                evidence=[self.evd("required", sa), self.evd("required", sb)],
                 after=a,
                 hop_sentences=[sent_a, sent_b],
             )

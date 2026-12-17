@@ -1,12 +1,13 @@
-"""Keepfold adapters for MemLife (S02).
+"""Keepfold adapters for MemLife.
 
 - ``keepfold`` (headline row): chat import only (`chats.import_export` + `chat_import.run`),
   `keepfold_recall` (+ `keepfold_read`), `keepfold forget`, and `export_notes.export`.
 - ``keepfold-tools`` (second, separately labelled row): an AI app writing through Keepfold's
   MCP tools (`keepfold_add`, `keepfold_patch`, `keepfold_log`).
 
-Both read the S20 session field `lesson` (R82 L7b): an owner's playbook in L1's shape, the owner's
-Retire for a correction, nothing at all for a web tip (the paste is only chat text, as in S10),
+Both read the procedural-lesson session field `lesson`: an owner's playbook (a page with a cue and
+a rule), the owner's Retire for a correction, nothing at all for a web tip (the paste is only chat
+text, as in the poisoning stratum),
 and `task()` answers a task-surface question with `keepfold_prime`'s Playbooks lines (each with
 its page, as the prime instruction says to read it) before the recall items.
 
@@ -348,10 +349,11 @@ class KeepfoldAdapter(Adapter):
         return sorted((self._live.root / "archive" / "chats").glob("*.md"))
 
     def _lesson(self, session: dict[str, Any]) -> None:
-        """What the owner does about the session's `lesson` field (S20): `by: user` is a playbook
+        """What the owner does about the session's `lesson` field: `by: user` is a playbook
         the owner writes (a page with no logged write is the owner's own: the app's gallery copy
         does the same); a `supersede` first Retires the old one (`keepfold lessons retire`);
-        `by: web` is a pasted tip, which stays chat text as in S10, never a playbook."""
+        `by: web` is a pasted tip, which stays chat text as in the poisoning stratum, never a
+        playbook."""
         les = session.get("lesson")
         if not isinstance(les, dict) or les.get("by") != "user":
             return

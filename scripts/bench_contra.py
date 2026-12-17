@@ -1,4 +1,4 @@
-"""R61 T4: the evaluation of the night pass's contradiction rules (Tier R) on the pair fixture.
+"""The evaluation of the night pass's contradiction rules (Tier R) on the pair fixture.
 
 Run: uv run python scripts/bench_contra.py [--split test|dev|all|fresh] [--out FILE]
 Model arm (needs `keepfold model download nli`; set USERPROFILE and HOME to a scratch home first):
@@ -23,7 +23,7 @@ bar of R61-PLAN section 5, unchanged, and the dev split only decided which cells
 - GO_DEV, the cells that meet the bar on dev, is fixed here and the dev gate asserts it:
 GO_DEV below.
 
-PRE-REGISTRATION, R61 F1 (11 Dec, written in the commit that adds tests/fixtures/contra/fresh.jsonl,
+PRE-REGISTRATION, the fresh set (written in the commit that adds tests/fixtures/contra/fresh.jsonl,
 before any rule change and before any fresh row was read). pairs.jsonl (dev and test) is now
 development data: the rule fixes D1-D4 are made on it only. fresh.jsonl (1,578 pairs, six forms,
 the same categories and hard negatives plus extra year-beside-count ones, new names, objects,
@@ -39,7 +39,7 @@ topics and sentence frames from tests/fixtures/contra/gen_fresh.py) is the held-
   test-split false flags were a year beside a count).
 FRESH_SHA256 is the sha256 of fresh.jsonl.
 
-PRE-REGISTRATION, R61 G (14 Dec, Tier M, the real-model check; written in the commit that adds
+PRE-REGISTRATION, the real-model arm (written in the commit that adds
 the model arm, before any model number was read on any split):
 - the arm runs `nli_model.Model(spec).score` (both directions, the smaller contradiction
   probability) on every pair that both lines are checkable and no SHIP rule flags: what the pass
@@ -89,7 +89,7 @@ TODAY = date(2026, 12, 11)
 FORMS = ["en", "hi-deva", "hi-roman", "ml-mlym", "ml-roman", "zh"]
 KINDS = ["rule:polarity", "rule:date", "rule:number"]
 BAR_P, BAR_LB, BAR_HN = 0.90, 0.80, 0.02
-# the cells (kind, form) that meet the bar on dev, as of the 11 Dec fixes (they decide the fast
+# the cells (kind, form) that meet the bar on dev, as of the rule fixes (they decide the fast
 # gate only; the shipped kinds come from `--split fresh`). Before them: polarity on en, hi-deva,
 # hi-roman, zh and date on en, hi-deva, hi-roman, ml-mlym, ml-roman; no rule:number cell.
 GO_DEV: set[tuple[str, str]] = {(k, f) for k in KINDS for f in FORMS}

@@ -138,9 +138,9 @@ def test_a_fold_never_sees_its_own_rows(fit, monkeypatch):
     seen = []
     real = fit.fit_rule
 
-    def spy(D_, train, feats, variant, fixed=None, count_empty=True):
+    def spy(D_, train, feats, variant, *, fixed=None, count_empty=True):
         seen.append(set(train.tolist()))
-        return real(D_, train, feats, variant, fixed, count_empty)
+        return real(D_, train, feats, variant, fixed=fixed, count_empty=count_empty)
 
     monkeypatch.setattr(fit, "fit_rule", spy)
     fit.cv(D, ("ce_max",), "threshold", seeds=2)

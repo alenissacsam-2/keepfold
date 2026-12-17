@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# R58 T8i: the brain's first layout at 50k pages, the code before T8i (OLD_REV) against the
+# The brain's first layout at 50k pages, the code at OLD_REV against the
 # working tree, N builds each, alternating (old, new, old, new, ...), 4 BLAS threads, then the
 # digests of every run compared (they must all be the same) and the build times printed.
 # Run it from the repository root on a quiet machine:

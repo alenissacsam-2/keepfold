@@ -156,6 +156,29 @@ def is_text_path(p):
     )
 
 
+def _strip_surface(evidence):
+    return [{f: v for f, v in x.items() if f != "surface"} for x in evidence]
+
+
+def _count_changed_text_leaves(name, la, lb):
+    """How many leaves differ between v2 and v3; each must sit on a text path."""
+    changed = 0
+    for (p, x), (_, y) in zip(la, lb, strict=True):
+        if x != y:
+            assert is_text_path(p), (name, p, x, y)
+            changed += 1
+    return changed
+
+
+def _assert_questions_keep_their_keys(a, b):
+    """Ids, answers and dates stay; only a relative date's evidence surface sentence may differ."""
+    assert [q["id"] for q in a["questions"]] == [q["id"] for q in b["questions"]]
+    for qa, qb in zip(a["questions"], b["questions"], strict=True):
+        for k in ("required", "forbidden", "asked_on", "asked_after_session"):
+            assert qa[k] == qb[k], (qa["id"], k)
+        assert _strip_surface(qa["evidence"]) == _strip_surface(qb["evidence"])
+
+
 def test_v3_equals_v2_except_roman_surface_text(v2, v3):
     assert set(v2) == set(v3)
     changed = 0
@@ -170,38 +193,30 @@ def test_v3_equals_v2_except_roman_surface_text(v2, v3):
         if not roman:
             assert la == lb, name  # en, hi-deva, ml-mlym, zh-hani: byte-equal but the version
             continue
-        for (p, x), (_, y) in zip(la, lb, strict=True):
-            if x != y:
-                assert is_text_path(p), (name, p, x, y)
-                changed += 1
-        assert [q["id"] for q in a["questions"]] == [q["id"] for q in b["questions"]]
-        for qa, qb in zip(a["questions"], b["questions"], strict=True):
-            for k in ("required", "forbidden", "evidence", "asked_on", "asked_after_session"):
-                if k == "evidence":  # only a relative date's surface sentence may differ
-                    strip = lambda e: [  # noqa: E731
-                        {f: v for f, v in x.items() if f != "surface"} for x in e
-                    ]
-                    assert strip(qa[k]) == strip(qb[k])
-                else:
-                    assert qa[k] == qb[k], (qa["id"], k)
+        changed += _count_changed_text_leaves(name, la, lb)
+        _assert_questions_keep_their_keys(a, b)
     assert changed > 1000
+
+
+def _assert_changed_surfaces_are_session_sentences(a, b):
+    for qa, qb in zip(a["questions"], b["questions"], strict=True):
+        for ea, eb in zip(qa["evidence"], qb["evidence"], strict=True):
+            if ea["surface"] == eb["surface"]:
+                continue
+            assert ea["kind"] in ("next_wd", "last_wd", "tomorrow", "yesterday")
+            for w, e in ((a, ea), (b, eb)):
+                s = next(s for s in w["sessions"] if s["id"] == e["session"])
+                assert e["surface"] in s["turns"][0]["text"]
 
 
 def test_evidence_surfaces_that_differ_are_whole_sentences_in_the_session(v2, v3):
     for name in sorted(v3):
         if name == "MANIFEST.json" or not name.startswith(("hi-roman", "ml-roman")):
             continue
-        a, b = json.loads(v2[name]), json.loads(v3[name])
-        for qa, qb in zip(a["questions"], b["questions"], strict=True):
-            for ea, eb in zip(qa["evidence"], qb["evidence"], strict=True):
-                if ea["surface"] != eb["surface"]:
-                    assert ea["kind"] in ("next_wd", "last_wd", "tomorrow", "yesterday")
-                    for w, e in ((a, ea), (b, eb)):
-                        s = next(s for s in w["sessions"] if s["id"] == e["session"])
-                        assert e["surface"] in s["turns"][0]["text"]
+        _assert_changed_surfaces_are_session_sentences(json.loads(v2[name]), json.loads(v3[name]))
 
 
-# ---- S17 and S18 on the hand-written text -------------------------------------------------------
+# ---- cue-trigger and multi-hop on the hand-written text ------------------------------------
 def tokens(text):
     out = set()
     for w in re.split(r"[\s\-]+", textnorm.norm(text)):
@@ -251,8 +266,9 @@ def test_no_question_template_contains_any_bridge_or_value(form):
 
 @pytest.mark.parametrize("form", ROMAN)
 def test_no_pool_value_hides_in_a_template_label_or_filler(form):
-    """A key may only be found where it is planted: no S18 value occurs in any v1 or S17 text,
-    and no pool word that the questions key on occurs in any filler, label or template."""
+    """A key may only be found where it is planted: no multi-hop value occurs in any v1 or
+    cue-trigger text, and no pool word that the questions key on occurs in any filler, label or
+    template."""
     L = load(form, 3)
     s18 = [v for p in S18_POOLS for v in L.pools[p]]
     others = [s for k, v in L.T.items() if not k.startswith("hop_") for s in v]

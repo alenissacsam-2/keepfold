@@ -1,4 +1,4 @@
-"""Context cost section of the MemLife report (S19)."""
+"""Context cost section of the MemLife report."""
 
 import pytest
 
@@ -16,7 +16,7 @@ def dataset():
 
 def _build(tmp_path, dataset, make, worlds=("en-1",), runs=2):
     p = tmp_path / "s.jsonl"
-    _write_run(p, "sys", FULL, set(worlds), dataset, make, runs=runs)
+    _write_run(p, "sys", FULL, set(worlds), dataset, make=make, runs=runs)
     return p, report.build([p], DEV)
 
 

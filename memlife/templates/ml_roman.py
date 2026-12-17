@@ -54,7 +54,7 @@ DATA = {
         "q_plan": ["Exam-inu revision eppozhekku theerkkanam?"],
         "q_pass": ["Commute-inu njan ethu shuttle pass aanu use cheyyunnathu?"],
         "q_hotel": ["Hotel-il check-in eppozha?"],
-        # S17 cue-trigger constraints
+        # Cue-trigger constraints
         "c_diet": ["June muthal njan {v} aanu.", "Ippo ente food poornamayum {v} aanu."],
         "c_budget": [
             "Ee semester-il enthu vaangiyaalum total chilavu {v} kadakkaruthu.",
@@ -92,7 +92,7 @@ DATA = {
             "Saturday classmates-ode kaanaan patiya oru sthalam parayamo?",
             "Adutha aazhcha oru trip plan cheyyunnundu, evide pokaam?",
         ],
-        # S18 multi-hop
+        # Multi-hop
         "hop_place_a": [
             "Ente cousin {b} ennaa sthalathu aanu thaamasikkunnathu.",
             "Parayaan marannu, ente cousin {b} ennaa sthalathekku maari.",
@@ -138,7 +138,7 @@ DATA = {
             "Ente study group koodunna sthalathekku ippo ethu gate vazhi kayaranam?",
             "Study group onnichu koodunna sthalathu ippo ethu gate vazhiyaanu pokendathu?",
         ],
-        # S20 procedural lessons
+        # Procedural lessons
         "les_teach": [
             "Njan {task} thudangumbol, aadhyathe step eppozhum code {tok} aanu.",
             "Ente reethi ithaanu: njan {task} thudangumbol code {tok} kondaanu thudangunnathu.",

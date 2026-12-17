@@ -1,4 +1,4 @@
-"""A deterministic, rich synthetic vault for the scale bench (R58 T3; plan section 5.1).
+"""A deterministic, rich synthetic vault for the scale bench.
 
     uv run python scripts/gen_vault.py --pages 50000 --seed 1 --out <dir>
         [--plant tests/fixtures/bench]

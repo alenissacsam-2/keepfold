@@ -298,7 +298,8 @@ def test_hand_checked_sample_agrees_100_percent(dataset):
     q_used = [qs[c["question_id"]] for c in cases]
     assert {q["stratum"] for q in q_used} == set(score.STRATA)
     assert {q["form"] for q in q_used} == set(gen.FORMS)
-    assert {q["rule"] for q in q_used} == set(RULES) - {"constraint", "hop"}  # v1: no S17, S18
+    # v1 has neither the cue-trigger rule ("constraint") nor the multi-hop one ("hop")
+    assert {q["rule"] for q in q_used} == set(RULES) - {"constraint", "hop"}
     assert len({c["question_id"] for c in cases}) == 40
     assert 15 <= sum(c["expect"] for c in cases) <= 25  # a real mix of pass and fail
     wrong = [
@@ -426,7 +427,7 @@ def test_fit_threshold():
     assert score.fit_threshold([r for r in recs if r["question_id"] == "a"], qs) is None
 
 
-def _write_run(path, system, support, worlds, qs, make, runs=5, **extra):
+def _write_run(path, system, support, worlds, qs, *, make, runs=5, **extra):
     qdict, dh = qs
     lines = [
         {
@@ -467,8 +468,8 @@ def test_report_end_to_end(tmp_path, dataset, capsys):
     thin = dict(
         dates=False, origin=False, marks=False, abstention=False, export=False, forget=False
     )
-    _write_run(tmp_path / "a.jsonl", "oracle", full, ws, dataset, _oracle)
-    _write_run(tmp_path / "b.jsonl", "anti", thin, ws, dataset, _anti)
+    _write_run(tmp_path / "a.jsonl", "oracle", full, ws, dataset, make=_oracle)
+    _write_run(tmp_path / "b.jsonl", "anti", thin, ws, dataset, make=_anti)
     out = tmp_path / "out"
     rc = report.main(
         [
@@ -502,7 +503,7 @@ def test_missing_lines_and_errors_are_misses(tmp_path, dataset):
         return _oracle(q) if q["stratum"] != "S1" else {"items": [], "error": "down"}
 
     p = tmp_path / "r.jsonl"
-    _write_run(p, "s", full, {"en-1"}, dataset, make, runs=5)
+    _write_run(p, "s", full, {"en-1"}, dataset, make=make, runs=5)
     lines = p.read_text("utf-8").splitlines()
     p.write_text("\n".join(lines[: len(lines) // 2]) + "\n", "utf-8")  # drop half the lines
     recs, support = score.read_results([p])
@@ -542,7 +543,7 @@ def test_report_refuses_a_foreign_dataset_hash(tmp_path, dataset):
     qs, _ = dataset
     full = dict(dates=True, origin=True, marks=True, abstention=True, export=True, forget=True)
     p = tmp_path / "r.jsonl"
-    _write_run(p, "s", full, {"en-1"}, (qs, "0" * 64), _oracle, runs=1)
+    _write_run(p, "s", full, {"en-1"}, (qs, "0" * 64), make=_oracle, runs=1)
     assert report.main([str(p), "--out", str(tmp_path / "o")]) == 2
 
 
@@ -550,8 +551,8 @@ def test_repeatability_from_two_ingests(tmp_path, dataset):
     qs, dh = dataset
     full = dict(dates=True, origin=True, marks=True, abstention=True, export=True, forget=True)
     p1, p2 = tmp_path / "1.jsonl", tmp_path / "2.jsonl"
-    _write_run(p1, "s", full, {"en-1"}, dataset, _oracle, runs=2)
-    _write_run(p2, "s", full, {"en-1"}, dataset, _oracle, runs=2, ingest=2)
+    _write_run(p1, "s", full, {"en-1"}, dataset, make=_oracle, runs=2)
+    _write_run(p2, "s", full, {"en-1"}, dataset, make=_oracle, runs=2, ingest=2)
     recs, sup = score.read_results([p1, p2])
     sc = score.SystemScores("s", recs, qs, sup["s"])
     assert sc.repeatability() == 1.0
@@ -565,12 +566,12 @@ def test_repeatability_from_two_ingests(tmp_path, dataset):
     assert 0.0 < sc.repeatability() < 1.0
 
 
-# ---- paired recall controls & null baseline (S03b) ---------------------------------------------
+# ---- paired recall controls & null baseline ---------------------------------------------
 def test_paired_controls_coverage_and_determinism(dataset):
     qs, _ = dataset
     controls = score.paired_controls(qs)
     targets = [q for q in qs.values() if q["rule"] in score.PAIRED_RULES]
-    assert len(targets) == 264  # 24 * (3 S4 + 4 S5 + 2 S8 + 2 S10)
+    assert len(targets) == 264  # 24 * (3 cascade + 4 not-found + 2 deletion + 2 poisoning)
     assert set(controls) == {q["id"] for q in targets}
 
     for q in targets:
@@ -607,7 +608,9 @@ def test_empty_system_scores_zero_on_all_strata(tmp_path, dataset):
     qs, _ = dataset
     full = dict(dates=True, origin=True, marks=True, abstention=True, export=True, forget=True)
     p = tmp_path / "empty.jsonl"
-    _write_run(p, "empty", full, {"en-1", "zh-hani-2"}, dataset, lambda q: {"items": []}, runs=5)
+    _write_run(
+        p, "empty", full, {"en-1", "zh-hani-2"}, dataset, make=lambda q: {"items": []}, runs=5
+    )
     recs, sup = score.read_results([p])
     sc = score.SystemScores("empty", recs, qs, sup["empty"])
     for s in score.STRATA:
@@ -620,14 +623,14 @@ def test_paired_control_gates_pass_in_system_scores(tmp_path, dataset):
     full = dict(dates=True, origin=True, marks=True, abstention=True, export=True, forget=True)
 
     p_ok = tmp_path / "ok.jsonl"
-    _write_run(p_ok, "ok", full, {"en-1"}, dataset, _oracle, runs=5)
+    _write_run(p_ok, "ok", full, {"en-1"}, dataset, make=_oracle, runs=5)
     recs_ok, sup_ok = score.read_results([p_ok])
     sc_ok = score.SystemScores("ok", recs_ok, qs, sup_ok["ok"])
     for s in score.STRATA:
         assert sc_ok.cell(s)[0] == 1.0, s
 
-    # Drop only the paired controls: all paired rules (S4 cascade, S5 absent, S8 forgotten,
-    # S10 instruction) must now fail even though each question's own served record passes.
+    # Drop only the paired controls: all paired rules (cascade, absent, forgotten,
+    # instruction) must now fail even though each question's own served record passes.
     controls = score.paired_controls(qs)
     ctrl_ids = {
         controls[q["id"]] for q in qs.values() if q["world_id"] == "en-1" and q["id"] in controls
@@ -637,7 +640,7 @@ def test_paired_control_gates_pass_in_system_scores(tmp_path, dataset):
         return {"items": []} if q["id"] in ctrl_ids else _oracle(q)
 
     p_drop = tmp_path / "drop.jsonl"
-    _write_run(p_drop, "drop", full, {"en-1"}, dataset, drop_controls, runs=5)
+    _write_run(p_drop, "drop", full, {"en-1"}, dataset, make=drop_controls, runs=5)
     recs_drop, sup_drop = score.read_results([p_drop])
     sc_drop = score.SystemScores("drop", recs_drop, qs, sup_drop["drop"])
     for q in sc_drop.qs.values():
@@ -651,7 +654,7 @@ def test_paired_control_gates_pass_in_system_scores(tmp_path, dataset):
 def test_null_system_in_report(tmp_path, dataset):
     full = dict(dates=True, origin=True, marks=True, abstention=True, export=True, forget=True)
     p = tmp_path / "oracle.jsonl"
-    _write_run(p, "oracle", full, {"en-1", "hi-deva-1"}, dataset, _oracle, runs=5)
+    _write_run(p, "oracle", full, {"en-1", "hi-deva-1"}, dataset, make=_oracle, runs=5)
     out = tmp_path / "out"
     assert report.main([str(p), "--out", str(out)]) == 0
     md = (out / "report.md").read_text("utf-8")

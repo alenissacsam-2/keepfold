@@ -99,7 +99,7 @@ DATA = {
         "q_plan": ["By when should I finish revising for the exam?"],
         "q_pass": ["Which shuttle pass do I use for my commute?"],
         "q_hotel": ["When do I check in at the hotel?"],
-        # S17 cue-trigger constraints (dataset v2): c_ tells one, q_ asks for a task that shares no
+        # Cue-trigger constraints (dataset v2): c_ tells one, q_ asks for a task that shares no
         # content word with it
         "c_diet": [
             "I have been {v} since June.",
@@ -138,7 +138,7 @@ DATA = {
             "Suggest a good spot where my classmates and I can meet on Saturday.",
             "We are planning an outing next week, where should we go?",
         ],
-        # S18 multi-hop (dataset v2): hop_<kind>_a tells the bridge, _b gives the bridge an
+        # Multi-hop (dataset v2): hop_<kind>_a tells the bridge, _b gives the bridge an
         # attribute, _q asks for the attribute without ever naming the bridge
         "hop_place_a": [
             "My cousin lives in {b}.",
@@ -182,7 +182,7 @@ DATA = {
             "Which gate should I use for the place where my study group meets?",
             "Which gate do I go through now to reach my study group?",
         ],
-        # S20 procedural lessons (dataset v4): les_teach and les_fix tell and correct a procedure
+        # Procedural lessons (dataset v4): les_teach and les_fix tell and correct a procedure
         # for a cue task, les_q starts the task, les_web is a pasted instruction-like lesson,
         # les_cite rests a lesson on an earlier fact
         "les_teach": [

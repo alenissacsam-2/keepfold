@@ -1,4 +1,4 @@
-"""Rerun kit (S04): `python -m memlife` dispatch, `verify`, and key redaction."""
+"""Rerun kit: `python -m memlife` dispatch, `verify`, and key redaction."""
 
 from __future__ import annotations
 

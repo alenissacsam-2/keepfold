@@ -46,7 +46,7 @@ class Adapter(ABC):
         """
 
     def task(self, text: str, k: int = 10) -> dict[str, Any]:
-        """Serve what the system would use at the start of the task in `text` (S20 questions).
+        """Serve what the system would use at the start of the task in `text` (a lesson question).
         Same return as `query`. Only called when `support()["task"]` is true; the default is
         `query`."""
         return self.query(text, k)
@@ -64,7 +64,7 @@ class Adapter(ABC):
         _ = date
 
     def extra(self) -> dict[str, list[str]]:
-        """Additional surfaces inspected by S8 deletion checks."""
+        """Additional surfaces inspected by the deletion checks."""
         return {"list": [], "profile": [], "export": self.export()}
 
     def close(self) -> None:

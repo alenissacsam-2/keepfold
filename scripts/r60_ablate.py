@@ -1,4 +1,4 @@
-"""R60 G3: run a MemLife system with graph or ranking constants set in-process, then relabel it.
+"""Run a MemLife system with graph or ranking constants set in-process, then relabel it.
 
     uv run python scripts/r60_ablate.py --tag graph -- \
         --system keepfold --split dev --data-version 2 --runs 5 --ingests 1 --model bm25 \

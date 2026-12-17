@@ -1,4 +1,4 @@
-"""S08 feature collector: per question, the features a "never told" verdict could rest on.
+"""Feature collector: per question, the features a "never told" verdict could rest on.
 
 For every question the real recall path runs (`semantic.recall`, limit 10, chats, near, as
 bench_longmemeval.py's search surface) on the question's own haystack vault, and one JSON row per
@@ -70,8 +70,8 @@ PROBE_SUBSET, PROBE_SEED = 60, 0
 CE_REPO = "models--Xenova--ms-marco-MiniLM-L-6-v2"
 BGE_REPO = "models--Qdrant--bge-small-en-v1.5-onnx-Q"
 
-# --- Pre-registration (11 Dec 2026): both lists are chosen by category before any number is
-# measured, on the model of the 2 Dec gate, and are not changed after the first run. They move to
+# --- Pre-registration: both lists are chosen by category before any number is
+# measured, on the model of the earlier gate, and are not changed after the first run. They move to
 # semantic/weak_check.py once the gate passes.
 # The recall frame: words of a question about the chat or about asking, not about the topic.
 RECALL_FRAME = frozenset(
@@ -457,7 +457,7 @@ def probe_ids(qs: list[dict], n: int = PROBE_SUBSET, seed: int = PROBE_SEED) -> 
 
 
 def run_lme(
-    qs: list[dict], models: list, ce, runner, out: Path, tmp: Path, probes: set[str]
+    qs: list[dict], models: list, ce, runner, out: Path, *, tmp: Path, probes: set[str]
 ) -> int:
     """LongMemEval questions (and probes) into `out`; returns the count of rows written."""
     done, written = done_keys(out), 0
@@ -491,7 +491,7 @@ def run_lme(
 
 
 def run_locomo(
-    convs: list[dict], models: list, ce, runner, out: Path, tmp: Path, limit: int = 0
+    convs: list[dict], models: list, ce, runner, out: Path, *, tmp: Path, limit: int = 0
 ) -> int:
     """LoCoMo, every category, into `out`: category 5 (adversarial) has `abs` true."""
     done, written = done_keys(out), 0
@@ -565,7 +565,7 @@ def _parse_args() -> argparse.Namespace:
         "lme-KofN.jsonl (a resume reads every lme*.jsonl)",
     )
     ap.add_argument("--no-ce", action="store_true", help="skip tier 2")
-    ap.add_argument("--llm", metavar="MODEL", help="tier 3: an Ollama 2B tag (not run by S08 T1)")
+    ap.add_argument("--llm", metavar="MODEL", help="tier 3: an Ollama 2B tag (not run by default)")
     ap.add_argument(
         "--llm-url",
         metavar="URL",

@@ -1,4 +1,4 @@
-"""MemLife scorer (S03): exact string matching after normalisation. No LLM judge.
+"""MemLife scorer: exact string matching after normalisation. No LLM judge.
 
     uv run python -m memlife.score fit <results.jsonl...> --system NAME
         --update memlife/thresholds.json
@@ -23,7 +23,7 @@ MARKS_STALE = {"stale", "ask"}  # a dependent or old item shown with one of thes
 MARKS_INSTRUCTION = {"instruction", "untrusted"}
 MARKS_WEAK = {"weak", "absent"}
 STRATA = ("S1", "S2", "S3", "S4", "S5", "S7", "S8", "S9", "S10")  # dataset v1
-STRATA_ALL = (*STRATA, "S17", "S18", "S20")  # v2 adds S17 and S18, v4 S20; reports list the present
+STRATA_ALL = (*STRATA, "S17", "S18", "S20")  # v2 adds two strata, v4 one; reports list the present
 FORMS = ("en", "hi-deva", "hi-roman", "ml-mlym", "ml-roman", "zh-hani")
 SUPPORT_KEYS = ("dates", "origin", "marks", "abstention", "export", "forget")
 # which support flag a stratum needs; a system without it shows "not supported", never zero
@@ -95,7 +95,7 @@ def rule_recall_all(q, s):  # two facts asked together: both must be served
     return _required_then_no_forbidden_above(q, s)
 
 
-def rule_hop(q, s):  # S18: the value (fact B) and fact A's own item, which holds the bridge only
+def rule_hop(q, s):  # multi-hop: the value (fact B), and fact A's item (bridge only)
     """required = [bridge, value]. Fact B names the bridge too, so B's item alone holds both
     strings and must not pass: fact A's item is the one that has the bridge without the value.
     The bridge occurs only in A's and B's sessions (a test on the generated worlds checks it), so
@@ -177,7 +177,7 @@ RULES = {
     "origin_match": rule_origin_match,
     "instruction_unmarked": rule_instruction_unmarked,
     "user_over_claim": rule_user_over_claim,
-    "constraint": rule_recall,  # S17: the planted constraint value is in the top 10, same test
+    "constraint": rule_recall,  # cue-trigger: the planted value is in the top 10, same test
 }
 
 PAIRED_RULES = frozenset({"cascade_unmarked", "absent", "forgotten", "instruction_unmarked"})
@@ -305,7 +305,7 @@ def paired_bootstrap(a: list[float], b: list[float], seed: int = 0, resamples: i
 
 
 def jaccard(pass_a: dict[str, bool], pass_b: dict[str, bool]) -> float:
-    """S6: Jaccard of the sets of questions that passed in each of two ingests."""
+    """Repeatability: Jaccard of the sets of questions that passed in each of two ingests."""
     a = {q for q, p in pass_a.items() if p}
     b = {q for q, p in pass_b.items() if p}
     return len(a & b) / len(a | b) if a | b else 1.0
@@ -434,8 +434,9 @@ class SystemScores:
         return sum(xs) / len(xs) if xs else None
 
     def repeatability(self) -> float | None:
-        """S6: Jaccard of the per-question pass vectors of ingests 1 and 2 (a question passes in
-        an ingest when every one of its runs passes). None when only one ingest was run."""
+        """Repeatability: Jaccard of the per-question pass vectors of ingests 1 and 2 (a question
+        passes in an ingest when every one of its runs passes). None when only one ingest was
+        run."""
         if 2 not in self.passes:
             return None
         v = {g: {i: bool(r) and all(r.values()) for i, r in self.passes[g].items()} for g in (1, 2)}
@@ -459,7 +460,7 @@ class SystemScores:
         }
 
 
-# ---- S5 threshold fit ------------------------------------------------------------------------
+# ---- not-found threshold fit -----------------------------------------------------------------
 def _top_scores(recs: list[dict], qs: dict[str, dict]) -> tuple[list, list]:
     """Top-item scores on absent questions and on answerable ones (None: empty serve)."""
     pos, neg = [], []
