@@ -141,12 +141,38 @@ def _connect(
     """(Conn, the brain's ok frame) once the brain of the vault has accepted this client, else why
     not: "off" (this case never uses a brain), "refused" (it said no, or its version is not ours
     and stays) or "down" (no brain answered, or it was draining: worth asking again)."""
+    if (root := _brain_root(vault, role, private)) is None:
+        return "off"
+    conn = _dial(root, spawn)
+    if isinstance(conn, str):
+        return conn
+    got = _greet(conn, role)
+    if isinstance(got, str):
+        return got
+    ours = version("keepfold")
+    if (theirs := got.get("app")) != ours:
+        conn.close()
+        if again and _is_older(theirs, ours) and _replace(root):
+            # a newer proxy replaces an older brain, once
+            return _connect(vault, role, private, spawn=spawn, again=False)
+        return "refused"  # a newer brain stays: this older proxy serves in-process
+    conn.s.settimeout(None)
+    return conn, got
+
+
+def _brain_root(vault: Path | None, role: str, private: bool) -> Path | None:
+    """The vault folder whose brain this session would use, None for every case that never
+    uses a brain."""
     if not wanted(private) or role not in brain_mcp.ROLES:
-        return "off"
+        return None
     if vault is None and taint.joined_team():
-        return "off"
-    if (root := _vault(vault)) is None:
-        return "off"
+        return None
+    return _vault(vault)
+
+
+def _dial(root: Path, spawn: bool):
+    """A connection to the vault's brain (started when `spawn`), or why there is none: "off"
+    when the brain could not start, "down" when none answers."""
     try:
         conn = (
             brain_client.connect(root, spawn=True, wait_s=brain_client.SPAWN_WAIT_S)
@@ -160,25 +186,23 @@ def _connect(
     try:
         conn.s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
     except OSError:
-        pass
+        pass  # only a latency hint
+    return conn
+
+
+def _greet(conn, role: str):
+    """The brain's ok frame after the preamble, or "down" / "refused" (the connection is then
+    closed and the caller decides)."""
     got = conn.request(preamble(role), OK_S)
-    if not got or got.get("ok") is not True:
-        conn.close()  # refused, silent, or draining: the caller decides
-        return "down" if not got or got.get("why") == "draining" else "refused"
-    ours = version("keepfold")
-    if (theirs := got.get("app")) != ours:
-        conn.close()
-        if (
-            again
-            and isinstance(theirs, str)
-            and _vkey(theirs)
-            and _vkey(theirs) < _vkey(ours)
-            and _replace(root)
-        ):  # a newer proxy replaces an older brain, once
-            return _connect(vault, role, private, spawn=spawn, again=False)
-        return "refused"  # a newer brain stays: this older proxy serves in-process
-    conn.s.settimeout(None)
-    return conn, got
+    if got and got.get("ok") is True:
+        return got
+    conn.close()  # refused, silent, or draining
+    return "down" if not got or got.get("why") == "draining" else "refused"
+
+
+def _is_older(theirs, ours: str) -> bool:
+    """Whether the brain's version `theirs` reads as a version older than `ours`."""
+    return isinstance(theirs, str) and bool(_vkey(theirs)) and _vkey(theirs) < _vkey(ours)
 
 
 def connect(vault: Path | None, role: str = "owner", private: bool = False):
@@ -349,23 +373,9 @@ class _Relay:
     def up(self, line: bytes) -> None:
         """One client line to the server (the pump thread)."""
         m, k = _parse(line)
-        method = m.get("method") if m else None
         with self.lock:
-            if m is not None:
-                if isinstance(method, str) and k is not None:  # a request
-                    self.inflight[k] = m["id"]
-                    if method == "initialize":
-                        self.init = (line, k)
-                    elif method == "tools/list":
-                        self.lists.add(k)
-                elif method == "notifications/initialized":
-                    self.inited = line
-                elif method is None and k is not None:  # the reply to a request of the server's
-                    if k in self.stale:  # the dead brain asked; no live server knows this id.
-                        self.stale.discard(k)  # Checked first: if a new request reuses the id,
-                        return  # a wrong drop only times that one out; a wrong send would answer
-                        # the new question with the old dialog's yes
-                    self.srv.discard(k)
+            if m is not None and not self._note_client_line(m, k, line):
+                return
             conn = self.conn
         # sent outside the lock: a server that stops reading while it writes to us must not hold
         # down() (which needs the lock) and so the whole session. A failover that swaps `conn`
@@ -375,6 +385,26 @@ class _Relay:
             conn.s.sendall(line)
         except OSError, ValueError:  # ended (ValueError: the child's closed pipe): run() sees it
             pass
+
+    def _note_client_line(self, m: dict, k: str | None, line: bytes) -> bool:
+        """Remember what a client line changes (call with `lock` held). False for a reply to a
+        request of a dead server: it is dropped."""
+        method = m.get("method")
+        if isinstance(method, str) and k is not None:  # a request
+            self.inflight[k] = m["id"]
+            if method == "initialize":
+                self.init = (line, k)
+            elif method == "tools/list":
+                self.lists.add(k)
+        elif method == "notifications/initialized":
+            self.inited = line
+        elif method is None and k is not None:  # the reply to a request of the server's
+            if k in self.stale:  # the dead brain asked; no live server knows this id.
+                self.stale.discard(k)  # Checked first: if a new request reuses the id,
+                return False  # a wrong drop only times that one out; a wrong send would answer
+                # the new question with the old dialog's yes
+            self.srv.discard(k)
+        return True
 
     def down(self, line: bytes) -> None:
         """One server line to the client (the main thread)."""
@@ -395,23 +425,37 @@ class _Relay:
         """0 once the client's stdin ended and the server closed after it; 1 when the server
         ended first and no other could be had, or a line was over LINE_MAX."""
         while True:
-            try:
-                line = self.conn.f.readline(LINE_MAX + 1)
-            except OSError, ValueError:
-                line = b""
+            line = self._read_server_line()
             if len(line) > LINE_MAX:
                 return 1
             if line.endswith(b"\n"):
-                try:
-                    self.down(line)
-                except OSError, ValueError:  # the client's stdout is gone
-                    return 0 if self.client_done.is_set() else 1
+                if not self._forward(line):
+                    return self._exit_code()
                 continue
             # the stream ended; a half line is dropped, never forwarded
             if self.closed.is_set():
-                return 0 if self.client_done.is_set() else 1
+                return self._exit_code()
             if self.reopen is None or not self.failover():
                 return 1
+
+    def _read_server_line(self) -> bytes:
+        """The server's next line (b"" when its stream ended or failed)."""
+        try:
+            return self.conn.f.readline(LINE_MAX + 1)
+        except OSError, ValueError:
+            return b""
+
+    def _forward(self, line: bytes) -> bool:
+        """`line` to the client; False when the client's stdout is gone."""
+        try:
+            self.down(line)
+        except OSError, ValueError:
+            return False
+        return True
+
+    def _exit_code(self) -> int:
+        """0 when the client ended the session, else 1."""
+        return 0 if self.client_done.is_set() else 1
 
     def _error(self, key_id) -> None:
         self.out.write(
@@ -436,28 +480,37 @@ class _Relay:
                     self._error(i)
             except OSError, ValueError:
                 return False
-            if self.init is not None and self.init[1] in self.inflight:
-                self.init = self.inited = None  # its answer never came: the client starts over
-            self.inflight.clear()
-            self.lists.clear()
-            self.stale = (self.stale | self.srv) if len(self.stale) < STALE_MAX else set(self.srv)
-            self.srv.clear()
-            self.conn.close()
-            for no_brain in (False, True):
-                got = self.reopen(no_brain)
-                if got is None:
-                    return False
-                conn, in_process = got
-                if self._replay(conn):
-                    self.conn = conn
-                    log.warning(
-                        "session continues on %s", "a child server" if in_process else "a brain"
-                    )
-                    return True
-                conn.close()
-                if in_process:
-                    return False
-            return False
+            self._forget_dead_server()
+            return self._switch_server()
+
+    def _forget_dead_server(self) -> None:
+        """Drop what only the ended server knew (call with `lock` held)."""
+        if self.init is not None and self.init[1] in self.inflight:
+            self.init = self.inited = None  # its answer never came: the client starts over
+        self.inflight.clear()
+        self.lists.clear()
+        self.stale = (self.stale | self.srv) if len(self.stale) < STALE_MAX else set(self.srv)
+        self.srv.clear()
+        self.conn.close()
+
+    def _switch_server(self) -> bool:
+        """Replay the handshake on a brain, else on the child server; False when neither takes it
+        (call with `lock` held)."""
+        for no_brain in (False, True):
+            got = self.reopen(no_brain)
+            if got is None:
+                return False
+            conn, in_process = got
+            if self._replay(conn):
+                self.conn = conn
+                log.warning(
+                    "session continues on %s", "a child server" if in_process else "a brain"
+                )
+                return True
+            conn.close()
+            if in_process:
+                return False
+        return False
 
     def _await(self, conn, key: str, end: float):
         """The server's answer to request `key`, other lines dropped; None when the stream ends,
