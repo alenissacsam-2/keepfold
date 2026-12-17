@@ -54,9 +54,7 @@ PACK_STOP = frozenset(
     for part in ("script", "roman")
     for w in langpack.merged("stopwords", part)
 )
-_FRAMES: dict[
-    str, list[tuple[str, ...]]
-] = {}  # first word -> the word runs it opens, longest first
+_FRAMES: dict[str, list[tuple[str, ...]]] = {}  # first word: the word runs it opens
 for _frame in langpack.merged("frames", "script") | langpack.merged("frames", "roman"):
     _run = tuple(WORD_RE.findall(normalize_for_search(_frame.lower())))
     if _run:
