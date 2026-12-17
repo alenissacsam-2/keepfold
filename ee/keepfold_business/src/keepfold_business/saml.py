@@ -176,7 +176,7 @@ def _h(raw: str) -> str:
 
 
 def start(
-    st: Store, cfg: TeamConfig, pid: str, host: str, next_: str, now: float | None = None
+    st: Store, cfg: TeamConfig, pid: str, host: str, next_: str, *, now: float | None = None
 ) -> tuple[str, str]:
     """(the IdP's HTTP-Redirect URL with the AuthnRequest, the browser cookie value). The request
     id is kept for PENDING_SECONDS and used once. The request is not signed (no SP key in 1.0;
@@ -256,6 +256,14 @@ def shape(root: etree._Element) -> etree._Element:
     exactly one Assertion and it a direct child (so no moved, cloned or wrapped copy), no
     EncryptedAssertion, no comment or processing instruction inside the Assertion, no
     Signature but the Assertion's own and the Response's, no ID used twice."""
+    a = _only_assertion(root)
+    _check_unique_ids(root)
+    _check_signature_places(root, a)
+    return a
+
+
+def _only_assertion(root: etree._Element) -> etree._Element:
+    """The Response's single plain Assertion, a direct child of the root."""
     if root.tag != _q(SAMLP, "Response") or root.get("Version") != "2.0" or not root.get("ID"):
         raise SamlError("not_a_response")
     # (`any()` over elements would miss an empty one: an element with no children is falsy)
@@ -270,6 +278,11 @@ def shape(root: etree._Element) -> etree._Element:
     for el in a.iter():
         if not isinstance(el.tag, str):  # a comment or processing instruction
             raise SamlError("comment")
+    return a
+
+
+def _check_unique_ids(root: etree._Element) -> None:
+    """No `ID`, `Id` or `id` value is used twice in the document (an ID-confusion wrapping)."""
     seen: set[str] = set()
     for el in root.iter():
         if not isinstance(el.tag, str):
@@ -280,14 +293,17 @@ def shape(root: etree._Element) -> etree._Element:
                 if v in seen:
                     raise SamlError("duplicate_id")
                 seen.add(v)
+
+
+def _check_signature_places(root: etree._Element, assertion: etree._Element) -> None:
+    """The Assertion carries its own Signature; the only other one allowed is the Response's."""
     sigs = list(root.iter(_q(DS, "Signature")))
-    own = [s for s in sigs if s.getparent() is a]
+    own = [s for s in sigs if s.getparent() is assertion]
     top = [s for s in sigs if s.getparent() is root]
     if len(own) != 1:
         raise SamlError("unsigned_assertion")
     if len(own) + len(top) != len(sigs) or len(top) > 1:
         raise SamlError("stray_signature")
-    return a
 
 
 def _verify(
@@ -353,21 +369,32 @@ def _one(parent: etree._Element, ns: str, name: str) -> etree._Element:
     return found[0]
 
 
+CONDITION_TAGS = (
+    _q(SAML, "AudienceRestriction"),
+    _q(SAML, "OneTimeUse"),
+    _q(SAML, "ProxyRestriction"),
+)  # the Conditions an Assertion may carry; any other cannot be met
+
+
 def _identity(
-    signed: etree._Element, p: Provider, rid: str, acs: str, sp_id: str, t: float
+    signed: etree._Element, p: Provider, t: float, *, rid: str, acs: str, sp_id: str
 ) -> tuple[str, list[float]]:
     """(the NameID, the times the assertion stays good until), after every check on the signed
     Assertion: Issuer, Audience, Conditions, the bearer confirmation (Recipient, InResponseTo,
     NotOnOrAfter), and a NameID that is not transient."""
     if _text(_one(signed, SAML, "Issuer")) != p.entity_id:
         raise SamlError("bad_issuer")
-    cond = _one(signed, SAML, "Conditions")
+    limit = _check_conditions(_one(signed, SAML, "Conditions"), sp_id, t)
+    subject = _one(signed, SAML, "Subject")
+    name_id = _name_id(_one(subject, SAML, "NameID"))
+    good = _bearer_expiry(subject, rid=rid, acs=acs, t=t)
+    return name_id, [good, limit]
+
+
+def _check_conditions(cond: etree._Element, sp_id: str, t: float) -> float:
+    """Check the Conditions (known kinds only, time window, our Audience); the NotOnOrAfter."""
     for child in cond:
-        if child.tag not in (
-            _q(SAML, "AudienceRestriction"),
-            _q(SAML, "OneTimeUse"),
-            _q(SAML, "ProxyRestriction"),
-        ):
+        if child.tag not in CONDITION_TAGS:
             raise SamlError("bad_condition")  # an unknown condition cannot be met
     limit = _time(cond.get("NotOnOrAfter"))
     if cond.get("NotBefore") is not None and t < _time(cond.get("NotBefore")) - SKEW:
@@ -379,8 +406,12 @@ def _identity(
         sp_id in [_text(a) for a in r.findall(_q(SAML, "Audience"))] for r in restrictions
     ):
         raise SamlError("bad_audience")
-    subject = _one(signed, SAML, "Subject")
-    name = _one(subject, SAML, "NameID")
+    return limit
+
+
+def _name_id(name: etree._Element) -> str:
+    """The NameID text: not transient, not empty, no padding, at most 256 characters, no control
+    characters."""
     if name.get("Format") == TRANSIENT:
         raise SamlError("transient_nameid")
     name_id = _text(name)
@@ -391,7 +422,12 @@ def _identity(
         or any(ord(c) < 32 for c in name_id)
     ):
         raise SamlError("bad_nameid")
-    good = None
+    return name_id
+
+
+def _bearer_expiry(subject: etree._Element, *, rid: str, acs: str, t: float) -> float:
+    """The NotOnOrAfter of the first bearer confirmation made for our ACS URL and request id,
+    still good at `t`; SamlError("bad_confirmation") when there is none."""
     for sc in subject.findall(_q(SAML, "SubjectConfirmation")):
         data = sc.findall(_q(SAML, "SubjectConfirmationData"))
         if sc.get("Method") != BEARER or len(data) != 1:
@@ -403,11 +439,8 @@ def _identity(
             and d.get("NotBefore") is None
             and t < _time(d.get("NotOnOrAfter"))
         ):
-            good = _time(d.get("NotOnOrAfter"))
-            break
-    if good is None:
-        raise SamlError("bad_confirmation")
-    return name_id, [good, limit]
+            return _time(d.get("NotOnOrAfter"))
+    raise SamlError("bad_confirmation")
 
 
 def _attribute(signed: etree._Element, name: str) -> list[str] | None:
@@ -432,47 +465,21 @@ def finish(
     cfg: TeamConfig,
     saml_response: str,
     cookie: str | None,
+    *,
     host: str,
     now: float | None = None,
 ) -> Identity:
     """Check a posted `SAMLResponse` (base64) and return who it says; SamlError otherwise, and a
     request id is spent either way (it is used once, so a retry starts a new sign-in)."""
     t = time.time() if now is None else now
-    try:
-        xml = base64.b64decode(saml_response, validate=True)
-    except binascii.Error, ValueError, TypeError:
-        raise SamlError("bad_base64") from None
-    tree = parse(xml)
-    rid = tree.get("InResponseTo")
-    if not rid or len(rid) > 128:  # an IdP-initiated Response has none: refused
-        raise SamlError("unsolicited")
-    row = st.saml_pending_take(rid, _stamp(t))
-    if row is None:
-        raise SamlError("no_pending")  # unknown, expired, or already used: a replay
-    if not (
-        isinstance(cookie, str)
-        and cookie
-        and hmac.compare_digest(_h(cookie).encode(), row["browser"].encode())
-    ):
-        raise SamlError("bad_browser")
+    tree = _parse_response(saml_response)
+    rid, row = _take_pending(st, tree, cookie, t)
     p = provider(cfg, row["provider"])
     acs, sp_id = acs_url(host), sp_entity_id(host, p)
-    if tree.get("Destination") not in (None, acs):
-        raise SamlError("bad_destination")
-    if [_text(i) for i in tree.findall(_q(SAML, "Issuer"))] not in ([], [p.entity_id]):
-        raise SamlError("bad_issuer")  # the Response's own Issuer, if it has one
-    status = _one(tree, SAMLP, "Status")
-    if _one(status, SAMLP, "StatusCode").get("Value") != SUCCESS:
-        raise SamlError("not_success")
-    assertion = shape(tree)
-    cert = _cert(root, p)
-    if tree.find(_q(DS, "Signature")) is not None:  # a direct child: shape allowed no other
-        _verify(tree, "./", cert, _q(SAMLP, "Response"), tree.get("ID"))
-    signed = _verify(
-        tree, f"./{{{SAML}}}Assertion/", cert, _q(SAML, "Assertion"), assertion.get("ID")
-    )
+    _check_envelope(tree, p, acs)
+    signed = _verified_assertion(root, tree, p)
     # from here on only `signed` is read: it alone is what the IdP's key vouches for
-    name_id, until = _identity(signed, p, rid, acs, sp_id, t)
+    name_id, until = _identity(signed, p, t, rid=rid, acs=acs, sp_id=sp_id)
     mail = _attribute(signed, p.email_attribute)
     groups = _attribute(signed, p.groups_attribute)
     overage = bool(p.groups_attribute) and _attribute(signed, OVERAGE) is not None
@@ -487,6 +494,58 @@ def finish(
         overage,
         row["next"],
         signed.get("ID"),
+    )
+
+
+def _parse_response(saml_response: str) -> etree._Element:
+    """The Response's root element from its base64 text."""
+    try:
+        xml = base64.b64decode(saml_response, validate=True)
+    except binascii.Error, ValueError, TypeError:
+        raise SamlError("bad_base64") from None
+    return parse(xml)
+
+
+def _take_pending(
+    st: Store, tree: etree._Element, cookie: str | None, t: float
+) -> tuple[str, dict]:
+    """Spend the request the Response answers: (its id, the pending row). Refused when the
+    Response is unsolicited, the request is unknown, expired or used, or the browser differs."""
+    rid = tree.get("InResponseTo")
+    if not rid or len(rid) > 128:  # an IdP-initiated Response has none: refused
+        raise SamlError("unsolicited")
+    row = st.saml_pending_take(rid, _stamp(t))
+    if row is None:
+        raise SamlError("no_pending")  # unknown, expired, or already used: a replay
+    if not (
+        isinstance(cookie, str)
+        and cookie
+        and hmac.compare_digest(_h(cookie).encode(), row["browser"].encode())
+    ):
+        raise SamlError("bad_browser")
+    return rid, row
+
+
+def _check_envelope(tree: etree._Element, p: Provider, acs: str) -> None:
+    """The Response's own Destination, Issuer and Status (Success), before any signature work."""
+    if tree.get("Destination") not in (None, acs):
+        raise SamlError("bad_destination")
+    if [_text(i) for i in tree.findall(_q(SAML, "Issuer"))] not in ([], [p.entity_id]):
+        raise SamlError("bad_issuer")  # the Response's own Issuer, if it has one
+    status = _one(tree, SAMLP, "Status")
+    if _one(status, SAMLP, "StatusCode").get("Value") != SUCCESS:
+        raise SamlError("not_success")
+
+
+def _verified_assertion(root: Path, tree: etree._Element, p: Provider) -> etree._Element:
+    """The Assertion element the IdP's certificate vouches for: the shape checks, the Response's
+    signature if it has one, then the Assertion's own."""
+    assertion = shape(tree)
+    cert = _cert(root, p)
+    if tree.find(_q(DS, "Signature")) is not None:  # a direct child: shape allowed no other
+        _verify(tree, "./", cert, _q(SAMLP, "Response"), tree.get("ID"))
+    return _verify(
+        tree, f"./{{{SAML}}}Assertion/", cert, _q(SAML, "Assertion"), assertion.get("ID")
     )
 
 

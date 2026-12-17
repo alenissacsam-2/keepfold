@@ -57,7 +57,7 @@ class Rig:
 
     def finish(self, resp, browser, at=0.0):
         return saml.finish(
-            self.root, self.st, self.cfg, b64(resp), browser, sx.HOST, now=self.t0 + at
+            self.root, self.st, self.cfg, b64(resp), browser, host=sx.HOST, now=self.t0 + at
         )
 
     def go(self, at=0.0, **kw):
@@ -159,7 +159,7 @@ def test_a_huge_response_is_refused():
 def test_a_bad_form_value_is_refused(rig, raw):
     _, browser = rig.begin()
     with pytest.raises(saml.SamlError):
-        saml.finish(rig.root, rig.st, rig.cfg, raw, browser, sx.HOST, now=rig.t0)
+        saml.finish(rig.root, rig.st, rig.cfg, raw, browser, host=sx.HOST, now=rig.t0)
 
 
 # ---- signatures ----------------------------------------------------------------------------------

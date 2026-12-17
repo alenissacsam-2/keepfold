@@ -603,7 +603,7 @@ async def _saml_acs(request: Request) -> Response:
             _cfg(request),
             got[0],
             request.cookies.get(SAML_COOKIE),
-            request.headers.get("host", ""),
+            host=request.headers.get("host", ""),
         )
         uid = oidc.bind(
             st,
