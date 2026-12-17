@@ -88,10 +88,9 @@ from __future__ import annotations
 import json
 import re
 from datetime import datetime, timedelta
-from html.parser import HTMLParser
 from urllib.parse import parse_qsl, urlsplit
 
-from keepfold_business import conn, conn_atlassian
+from keepfold_business import conn, conn_atlassian, conn_text
 from keepfold_business.conn_answer import digest_of, iso_time, load_cursor, rows_of
 from keepfold_business.conn_atlassian import (
     PATH_RE,
@@ -180,10 +179,9 @@ def _next_cursor(d) -> str | None:
     return cur
 
 
-class _Text(HTMLParser):
-    """Storage XHTML to text. A macro (`ac:structured-macro`) is dropped with everything in it."""
-
-    BLOCK = {
+# Storage XHTML to text: a macro (`ac:structured-macro`) is dropped with everything in it.
+BLOCK_TAGS = frozenset(
+    {
         "p",
         "br",
         "div",
@@ -202,37 +200,14 @@ class _Text(HTMLParser):
         "h6",
         "hr",
     }
-
-    def __init__(self):
-        super().__init__(convert_charrefs=True)
-        self.out: list[str] = []
-        self.skip = 0
-
-    def handle_starttag(self, tag, attrs):
-        if tag in ("ac:structured-macro", "script", "style"):
-            self.skip += 1
-        elif tag in self.BLOCK:
-            self.out.append("\n")
-
-    def handle_endtag(self, tag):
-        if tag in ("ac:structured-macro", "script", "style"):
-            self.skip = max(0, self.skip - 1)
-        elif tag in self.BLOCK:
-            self.out.append("\n")
-
-    def handle_data(self, data):
-        if not self.skip:
-            self.out.append(data)
+)
+SKIPPED_TAGS = ("ac:structured-macro", "script", "style")
 
 
 def storage_text(xhtml) -> str:
     if not isinstance(xhtml, str):
         return ""
-    p = _Text()
-    p.feed(xhtml[:BODY_MAX])
-    p.close()
-    text = re.sub(r"[ \t\r\f\v]+", " ", "".join(p.out))
-    return re.sub(r"\n\s*\n+", "\n\n", text).strip()
+    return conn_text.markup_to_text(xhtml[:BODY_MAX], BLOCK_TAGS, SKIPPED_TAGS)
 
 
 def _cursor(raw) -> dict:
@@ -524,10 +499,7 @@ class Confluence(Atlassian):
                     break
                 users &= self._expand(http, n.users, n.groups)
             readers = {conn.principal(self.cid, "u", u) for u in users}
-        digest = digest_of(*sorted(readers))
-        if digest == etag:
-            raise conn.Unchanged
-        return conn.Acl(scope, frozenset(readers), False, digest)
+        return conn.acl_unless_unchanged(scope, readers, etag, digest_of(*sorted(readers)))
 
     # -- changes
 
