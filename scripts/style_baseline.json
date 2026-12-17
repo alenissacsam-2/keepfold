@@ -1,7 +1,7 @@
 {
  "files": {
   "(jscpd)": {
-   "dup_lines": 671
+   "dup_lines": 661
   },
   "ee/keepfold_business/src/keepfold_business/audit.py": {
    "cognitive": 2,
@@ -30,14 +30,6 @@
   "ee/keepfold_business/src/keepfold_business/federate.py": {
    "positional_args": 1
   },
-  "ee/keepfold_business/src/keepfold_business/groups.py": {
-   "cognitive": 1,
-   "cyclomatic": 1,
-   "long_functions": 1,
-   "positional_args": 1,
-   "private_ids": 1,
-   "returns": 1
-  },
   "ee/keepfold_business/src/keepfold_business/hook.py": {
    "positional_args": 1,
    "private_ids": 1
@@ -47,40 +39,9 @@
    "private_ids": 8,
    "returns": 1
   },
-  "ee/keepfold_business/src/keepfold_business/join.py": {
-   "cognitive": 2,
-   "cyclomatic": 2,
-   "long_functions": 1
-  },
-  "ee/keepfold_business/src/keepfold_business/license.py": {
-   "private_ids": 7
-  },
-  "ee/keepfold_business/src/keepfold_business/local_auth.py": {
-   "cognitive": 1,
-   "private_ids": 3
-  },
   "ee/keepfold_business/src/keepfold_business/mcp_mount.py": {
    "positional_args": 1,
    "private_ids": 5
-  },
-  "ee/keepfold_business/src/keepfold_business/oauth.py": {
-   "cognitive": 2,
-   "cyclomatic": 3,
-   "long_functions": 1,
-   "private_ids": 5,
-   "returns": 2
-  },
-  "ee/keepfold_business/src/keepfold_business/oidc.py": {
-   "cognitive": 1,
-   "positional_args": 1,
-   "private_ids": 4
-  },
-  "ee/keepfold_business/src/keepfold_business/onboarding.py": {
-   "cognitive": 2,
-   "private_ids": 1
-  },
-  "ee/keepfold_business/src/keepfold_business/policy.py": {
-   "private_ids": 3
   },
   "ee/keepfold_business/src/keepfold_business/queue.py": {
    "cognitive": 3,
@@ -95,18 +56,6 @@
    "cyclomatic": 1,
    "long_functions": 1,
    "private_ids": 2
-  },
-  "ee/keepfold_business/src/keepfold_business/saml.py": {
-   "cognitive": 2,
-   "cyclomatic": 2,
-   "positional_args": 3
-  },
-  "ee/keepfold_business/src/keepfold_business/scim.py": {
-   "cognitive": 4,
-   "cyclomatic": 1,
-   "long_functions": 1,
-   "positional_args": 2,
-   "private_ids": 3
   },
   "ee/keepfold_business/src/keepfold_business/server.py": {
    "cognitive": 1,
@@ -138,33 +87,6 @@
    "cognitive": 2,
    "cyclomatic": 1,
    "private_ids": 1
-  },
-  "ee/keepfold_business/src/keepfold_business/tokens.py": {
-   "cognitive": 1,
-   "cyclomatic": 1,
-   "private_ids": 4,
-   "returns": 1
-  },
-  "ee/keepfold_business/src/keepfold_business/users.py": {
-   "cognitive": 1,
-   "private_ids": 1,
-   "returns": 1
-  },
-  "ee/keepfold_business/src/keepfold_business/web_admin.py": {
-   "cognitive": 1,
-   "cyclomatic": 1,
-   "long_functions": 1,
-   "private_ids": 3
-  },
-  "ee/keepfold_business/src/keepfold_business/web_auth.py": {
-   "private_ids": 4
-  },
-  "ee/keepfold_business/src/keepfold_business/web_home.py": {
-   "cognitive": 1,
-   "private_ids": 1
-  },
-  "ee/keepfold_business/src/keepfold_business/web_member.py": {
-   "private_ids": 4
   },
   "ee/keepfold_business/src/keepfold_business/webhooks.py": {
    "cognitive": 2,

@@ -1,4 +1,4 @@
-"""The team web pages, admin side (design §3, §8 B9): `/api/team/admin/*`, every route
+"""The team web pages, admin side: `/api/team/admin/*`, every route
 `need="admin"`. It shows names, emails, roles, counts, dates and hashed ids, never page text, and
 it is not a vault read (the one reach into a vault, a forget, goes through `cascade`, which does
 its own role checks and returns counts).
@@ -26,7 +26,7 @@ import json
 import re
 import shutil
 import tempfile
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from starlette.responses import JSONResponse, Response
@@ -610,6 +610,57 @@ def _status(request, p, view, body):
     return status(request.app.state.root, request.app.state.cfg, store(request))
 
 
+# one audit action -> the usage column it counts under
+USAGE_COLUMNS = {
+    "mcp.read": "reads",
+    "web.read": "reads",
+    "mcp.write": "writes",
+    "queue.propose": "proposals",
+    "queue.approve": "approvals",
+}
+
+
+class _Usage:
+    """Counts per user, space and day, built one audit record at a time (`add`)."""
+
+    def __init__(self, st, first: date, days: int):
+        self.since = first.isoformat()
+        self.users = {
+            u["id"]: {"reads": 0, "writes": 0, "proposals": 0, "approvals": 0}
+            for u in st.users_list()
+            if u["status"] != "deleted"
+        }
+        self.spaces = {s["id"]: {"writes": 0, "proposals_open": 0} for s in st.spaces_list()}
+        self.last: dict[str, str] = {}
+        self.signin: dict[str, str] = {}
+        self.daily = {(first + timedelta(days=i)).isoformat(): [set(), 0, 0] for i in range(days)}
+
+    def add(self, r: dict) -> None:
+        """Count one audit record, if it is inside the window and is a use."""
+        ts, who, action = r["ts"], r["actor"], r["action"]
+        if ts[:10] < self.since or action in NOT_ACTIVE:
+            return
+        if who in self.users:
+            self.last[who] = max(self.last.get(who, ""), ts)
+            if action == "auth.signin" and r["result"] == "ok":
+                self.signin[who] = max(self.signin.get(who, ""), ts)
+        day = self.daily.get(ts[:10])
+        if day is None:
+            return
+        day[0].add(who)
+        column = USAGE_COLUMNS.get(action)
+        if column is not None and r["result"] == "ok":
+            self._count(who, column, day, r)
+
+    def _count(self, who: str, column: str, day: list, r: dict) -> None:
+        if who in self.users:
+            self.users[who][column] += 1
+        if column in ("reads", "writes"):
+            day[1 if column == "reads" else 2] += 1
+        if column == "writes" and r["space"] in self.spaces:
+            self.spaces[r["space"]]["writes"] += 1
+
+
 def _usage(request, p, view, body):
     """Counts per user, space and day from one pass over the audit records of the window (older
     month files are not opened, so `last_active` and `last_signin` look back only that far). A
@@ -620,57 +671,25 @@ def _usage(request, p, view, body):
     except ValueError:
         days = 30
     first = datetime.now(UTC).date() - timedelta(days=days - 1)
-    since = first.isoformat()
     audit.flush(root)
-    segs = [g for g in audit._segments(root) if g.stem >= since[:7]]
-    users = {
-        u["id"]: {"reads": 0, "writes": 0, "proposals": 0, "approvals": 0}
-        for u in st.users_list()
-        if u["status"] != "deleted"
-    }
-    sp = {s["id"]: {"writes": 0, "proposals_open": 0} for s in st.spaces_list()}
-    last: dict[str, str] = {}
-    signin: dict[str, str] = {}
-    daily = {(first + timedelta(days=i)).isoformat(): [set(), 0, 0] for i in range(days)}
-    col = {
-        "mcp.read": "reads",
-        "web.read": "reads",
-        "mcp.write": "writes",
-        "queue.propose": "proposals",
-        "queue.approve": "approvals",
-    }
+    segs = [g for g in audit._segments(root) if g.stem >= first.isoformat()[:7]]
+    usage = _Usage(st, first, days)
     for _seg, _n, raw in audit._iter(root, segs):
         try:
             r = json.loads(raw)
         except ValueError:
             continue
-        ts, who, action = r["ts"], r["actor"], r["action"]
-        if ts[:10] < since or action in NOT_ACTIVE:
-            continue
-        if who in users:
-            last[who] = max(last.get(who, ""), ts)
-            if action == "auth.signin" and r["result"] == "ok":
-                signin[who] = max(signin.get(who, ""), ts)
-        day = daily.get(ts[:10])
-        if day is None:
-            continue
-        day[0].add(who)
-        c = col.get(action)
-        if c is None or r["result"] != "ok":
-            continue
-        if who in users:
-            users[who][c] += 1
-        if c in ("reads", "writes"):
-            day[1 if c == "reads" else 2] += 1
-        if c == "writes" and r["space"] in sp:
-            sp[r["space"]]["writes"] += 1
+        usage.add(r)
     members: dict[str, int] = {}
     for g in st.grants_list():
         members[g["space_id"]] = members.get(g["space_id"], 0) + 1
-    for sid, row in sp.items():  # a count of queued files: no proposal is opened, so no SYSTEM
-        path = spaces.space_root(root, sid)
+    for sid, row in usage.spaces.items():  # a count of queued files: no proposal is opened
+        path = spaces.space_root(root, sid)  # (so no SYSTEM)
         row["proposals_open"] = len(queue._files(Vault(path))) if path.is_dir() else 0
-    lic = license.state(root)
+    return _usage_answer(st, usage, members, license.state(root))
+
+
+def _usage_answer(st, usage: _Usage, members: dict[str, int], lic: dict) -> dict:
     return {
         "seats": {"licensed": lic["seats"], "used": lic["used"], "mode": lic["mode"]},
         "users": [
@@ -680,25 +699,36 @@ def _usage(request, p, view, body):
                 "email": u["email"],
                 "role": u["role"],
                 "status": u["status"],
-                "last_signin": signin.get(u["id"]),
-                "last_active": last.get(u["id"]),
-                **users[u["id"]],
+                "last_signin": usage.signin.get(u["id"]),
+                "last_active": usage.last.get(u["id"]),
+                **usage.users[u["id"]],
             }
             for u in st.users_list()
-            if u["id"] in users
+            if u["id"] in usage.users
         ],
         "spaces": [
-            {"id": s["id"], "name": s["name"], "members": members.get(s["id"], 0), **sp[s["id"]]}
+            {
+                "id": s["id"],
+                "name": s["name"],
+                "members": members.get(s["id"], 0),
+                **usage.spaces[s["id"]],
+            }
             for s in st.spaces_list()
         ],
         "daily": [
-            {"day": d, "active_users": len(v[0] & users.keys()), "reads": v[1], "writes": v[2]}
-            for d, v in daily.items()
+            {
+                "day": d,
+                "active_users": len(v[0] & usage.users.keys()),
+                "reads": v[1],
+                "writes": v[2],
+            }
+            for d, v in usage.daily.items()
         ],
     }
 
 
 def routes() -> list:
+    """The admin routes (`/api/team/admin/*`), each needing the admin role."""
     g, po = ["GET"], ["POST"]
     table = [
         ("users", g, _users),
@@ -744,4 +774,5 @@ def routes() -> list:
 
 
 def team_parts(root, cfg) -> tuple[list, list]:
+    """The routes and jobs this module adds to the team server: (routes, jobs); no jobs."""
     return routes(), []

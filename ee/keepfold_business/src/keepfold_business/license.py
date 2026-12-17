@@ -1,4 +1,4 @@
-"""The offline license key and the evaluation (design §7.3, §7.4). Never a network call.
+"""The offline license key and the evaluation. Never a network call.
 
 Key: `KFB1.<b64url payload>.<b64url Ed25519 signature>`; the payload is canonical JSON
 (v, kid, firm, team, seats, issued, expires, plan) and the signature covers its exact bytes. The
@@ -8,7 +8,7 @@ root's `team_id`. The key lives in server/license.key.
 States (`state`): licensed, grace (14 days after a paid key lapses), evaluation (no valid key:
 30 days from `eval_started`, 5 users), expired (shared spaces off: `shared_allowed` is False).
 Expired never takes away sign-in, personal spaces, exports or `keepfold vault release`: those
-paths never ask this module, and `policy.view_for` (B2) only empties the *shared* sets.
+paths never ask this module, and `policy.view_for` only empties the *shared* sets.
 
 Clock: the latest time seen is kept in team.db's settings (`max_seen_time`); a clock more than a
 day behind it counts as expired until it is right."""
@@ -56,7 +56,7 @@ def _db(root: Path) -> sqlite3.Connection:
 
 
 def setting(root: Path, key: str) -> str | None:
-    """A row of server/team.db's settings table (the shape root.py and B2's store share).
+    """A row of server/team.db's settings table (the shape root.py and store.py share).
     shortcut: read here, not through root.py, so this module imports on its own while the skeleton
     waits for the core's fde; switch to root.setting once that lands."""
     con = _db(root)
@@ -68,6 +68,7 @@ def setting(root: Path, key: str) -> str | None:
 
 
 def set_setting(root: Path, key: str, value: str, *, replace: bool = True) -> None:
+    """Write a row of server/team.db's settings table (`replace=False` keeps an existing value)."""
     con = _db(root)
     try:
         con.execute(
@@ -80,7 +81,7 @@ def set_setting(root: Path, key: str, value: str, *, replace: bool = True) -> No
 
 
 def _audit(root: Path, action: str, **meta) -> None:
-    """One audit record, once B5's kb/audit.py exists."""
+    """One audit record, skipped while audit.py is missing."""
     try:
         audit = importlib.import_module("keepfold_business.audit")
     except ModuleNotFoundError as e:
@@ -170,7 +171,7 @@ def _active_count(root: Path) -> int:
     except ModuleNotFoundError as e:
         if e.name != "keepfold_business.store":
             raise
-        return 0  # shortcut: B2's Store is not built, so seats in use read 0; goes at the merge
+        return 0  # shortcut: without a store module the seats in use read 0
     return store.Store(root).active_count()
 
 
@@ -260,7 +261,7 @@ def state(root: Path, now: datetime | date | None = None, active: int | None = N
 
 
 def shared_allowed(root: Path, now: datetime | date | None = None) -> bool:
-    """May shared spaces be served? (B2's `view_for` empties the shared sets when not.)"""
+    """May shared spaces be served? (`policy.view_for` empties the shared sets when not.)"""
     return state(root, now)["mode"] != "expired"
 
 
@@ -313,6 +314,7 @@ def daily_check(root: Path) -> None:
 
 
 def team_parts(root: Path, cfg) -> tuple[list, list]:
+    """The routes and jobs this module adds to the team server: (routes, jobs); the daily check."""
     from keepfold_business.server import Job
 
     return [], [Job("license", lambda: daily_check(root), every=86400)]
@@ -345,6 +347,7 @@ def _show(root: Path) -> None:
 
 
 def cli_status(root: Path | None = None) -> int:
+    """Run `keepfold business license status`; the exit code."""
     if (root := _team_root(root)) is None:
         return 2
     _show(root)
@@ -369,6 +372,7 @@ def cli_install(key: str, root: Path | None = None) -> int:
 
 
 def cli_remove(root: Path | None = None) -> int:
+    """Run `keepfold business license remove`; the exit code."""
     if (root := _team_root(root)) is None:
         return 2
     (root / "server" / KEY_FILE).unlink(missing_ok=True)

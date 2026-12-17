@@ -1,4 +1,4 @@
-"""Local accounts (design §2.1 `local_creds`, §8 B4): a password and a TOTP code, both required.
+"""Local accounts (the `local_creds` table): a password and a TOTP code, both required.
 
 - **Passwords:** scrypt (stdlib), stored as `scrypt$N$r$p$salt$hash`. One scrypt call gives 64
   bytes: the first 32 are the stored verifier, the last 32 are never stored and are the key that
@@ -47,13 +47,14 @@ class SignInFailed(Exception):
 
 
 class WeakPassword(ValueError):
-    pass
+    """A password outside the length rules."""
 
 
 # ---- passwords -----------------------------------------------------------------------------------
 
 
 def check_policy(password: str) -> None:
+    """WeakPassword unless the password is MIN_PW to MAX_PW characters."""
     if not isinstance(password, str) or not MIN_PW <= len(password) <= MAX_PW:
         raise WeakPassword(f"a password is {MIN_PW} to {MAX_PW} characters")
 
@@ -64,7 +65,8 @@ def _scrypt(password: str, salt: bytes, n: int, r: int, p: int) -> bytes:
     )
 
 
-def _b64(b: bytes) -> str:
+def b64url(b: bytes) -> str:
+    """URL-safe base64 without padding."""
     return base64.urlsafe_b64encode(b).decode().rstrip("=")
 
 
@@ -76,7 +78,7 @@ def hash_password(password: str) -> tuple[str, bytes]:
     """(the stored form, the sealing key) for a new password."""
     salt = secrets.token_bytes(16)
     out = _scrypt(password, salt, SCRYPT_N, SCRYPT_R, SCRYPT_P)
-    return f"scrypt${SCRYPT_N}${SCRYPT_R}${SCRYPT_P}${_b64(salt)}${_b64(out[:32])}", out[32:]
+    return f"scrypt${SCRYPT_N}${SCRYPT_R}${SCRYPT_P}${b64url(salt)}${b64url(out[:32])}", out[32:]
 
 
 def check_password(stored: str | None, password: str) -> bytes | None:
@@ -101,10 +103,12 @@ def check_password(stored: str | None, password: str) -> bytes | None:
 
 
 def new_secret() -> str:
+    """A new random TOTP secret, as base32 text."""
     return base64.b32encode(secrets.token_bytes(20)).decode()  # 32 characters, no padding
 
 
 def totp(secret_b32: str, at: float, *, step: int = STEP, digits: int = DIGITS) -> str:
+    """The TOTP code for a secret at time `at` (seconds since the epoch)."""
     return _code(base64.b32decode(secret_b32), int(at // step), digits)
 
 
@@ -128,6 +132,7 @@ def match(secret_b32: str, code: str, last: int, now: float) -> int | None:
 
 
 def otpauth(email: str, secret_b32: str) -> str:
+    """The `otpauth://` link an authenticator app reads to add the account."""
     label = quote(f"{ISSUER}:{email}", safe="@:")
     return (
         f"otpauth://totp/{label}?secret={secret_b32}&issuer={ISSUER}"
@@ -138,7 +143,7 @@ def otpauth(email: str, secret_b32: str) -> str:
 def _seal(key: bytes, user_id: str, secret_b32: str, last: int) -> str:
     nonce = secrets.token_bytes(12)
     ct = AESGCM(key).encrypt(nonce, f"{secret_b32}:{last}".encode(), user_id.encode())
-    return "v1$" + _b64(nonce + ct)
+    return "v1$" + b64url(nonce + ct)
 
 
 def _open(key: bytes, user_id: str, sealed: str | None) -> tuple[str, int] | None:
@@ -197,45 +202,61 @@ def sign_in(
     u = st.users_by_email(email) if isinstance(email, str) and "@" in email else None
     c = st.creds_get(u["id"]) if u else None
     meta = {"method": "password", "ip": ip}
-
-    def fail(uid: str | None, why: str) -> SignInFailed:
-        audit(st.root, "auth.fail", uid or "unknown", "web", reason=why, **meta)
-        return SignInFailed()
-
     if not c or not c["pw"] or not c["totp_on"]:
         check_password(None, "")
-        raise fail(u["id"] if u else None, "no_local_account")
+        raise _failed(st, u["id"] if u else None, "no_local_account", meta)
     uid = u["id"]
     if c["locked_until"] and c["locked_until"] > _stamp(t):
         check_password(None, "")
-        raise fail(uid, "locked")
+        raise _failed(st, uid, "locked", meta)
     key = check_password(c["pw"], password)
     with _totp_lock:
-        c = st.creds_get(uid) or c  # fresh: another sign-in may have used a code meanwhile
-        opened = _open(key, uid, c["totp_secret"]) if key else None
-        step = match(opened[0], code, opened[1], now) if opened else None
-        if step is None:
-            failures = (c["failures"] or 0) + 1
-            if failures >= LOCK_AFTER:
-                st.creds_set(
-                    uid, failures=0, locked_until=_stamp(t + timedelta(minutes=LOCK_MINUTES))
-                )
-                audit(st.root, "auth.lockout", uid, "web", minutes=LOCK_MINUTES, ip=ip)
-            else:
-                st.creds_set(uid, failures=failures)
-            raise fail(uid, "password" if key is None else "totp")
-        st.creds_set(
-            uid, totp_secret=_seal(key, uid, opened[0], step), failures=0, locked_until=None
-        )
+        why = _spend_code(st, uid, c, key, code, now=now, t=t, ip=ip)
+        if why is not None:
+            raise _failed(st, uid, why, meta)
+    _require_usable(st, u, meta)
+    audit(st.root, "auth.signin", uid, "web", **meta)
+    return uid
+
+
+def _failed(st: Store, uid: str | None, why: str, meta: dict) -> SignInFailed:
+    """Audit a refused sign-in (auth.fail, with the real reason); the same SignInFailed always."""
+    audit(st.root, "auth.fail", uid or "unknown", "web", reason=why, **meta)
+    return SignInFailed()
+
+
+def _spend_code(
+    st: Store, uid: str, c: dict, key: bytes | None, code: str, *, now: float, t: datetime, ip
+) -> str | None:
+    """Inside `_totp_lock`: check `code` against the sealed secret and spend its time step.
+    None when it was right; else the audit reason ("password" or "totp"), after counting the
+    failure (LOCK_AFTER in a row lock the account)."""
+    c = st.creds_get(uid) or c  # fresh: another sign-in may have used a code meanwhile
+    opened = _open(key, uid, c["totp_secret"]) if key else None
+    step = match(opened[0], code, opened[1], now) if opened else None
+    if step is None:
+        failures = (c["failures"] or 0) + 1
+        if failures >= LOCK_AFTER:
+            st.creds_set(uid, failures=0, locked_until=_stamp(t + timedelta(minutes=LOCK_MINUTES)))
+            audit(st.root, "auth.lockout", uid, "web", minutes=LOCK_MINUTES, ip=ip)
+        else:
+            st.creds_set(uid, failures=failures)
+        return "password" if key is None else "totp"
+    st.creds_set(uid, totp_secret=_seal(key, uid, opened[0], step), failures=0, locked_until=None)
+    return None
+
+
+def _require_usable(st: Store, u: dict, meta: dict) -> None:
+    """After a right password and code: an invited user becomes active (no seat left is refused
+    like any other failure); a disabled one is refused."""
+    uid = u["id"]
     if u["status"] == "invited":
         try:
             st.users_set(uid, status="active")
         except Exception:  # noqa: BLE001  (no seat left: refused like any other failure)
-            raise fail(uid, "no_seat") from None
+            raise _failed(st, uid, "no_seat", meta) from None
     elif u["status"] != "active":
-        raise fail(uid, "disabled")
-    audit(st.root, "auth.signin", uid, "web", **meta)
-    return uid
+        raise _failed(st, uid, "disabled", meta)
 
 
 # ---- per-IP limits -------------------------------------------------------------------------------
@@ -251,6 +272,7 @@ class Limiter:
         self._lock = threading.Lock()
 
     def allow(self, ip: str | None, now: float | None = None) -> bool:
+        """Count an attempt from `ip`; False when it has used up its `limit` for the window."""
         now = time.monotonic() if now is None else now
         key = ip or "-"
         with self._lock:
