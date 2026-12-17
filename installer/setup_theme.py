@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from tkinter import ttk
 
 # the redesign's dark tokens (world/tokens.css): frame, field, card, text, rule. "lit" is paper on
 # dark (the primary button, the bar, the title); vermilion is the mascot's alone. ok and refresh are
@@ -85,8 +86,7 @@ def _chrome(root, title: str) -> None:
 
 
 def _style(root, c: dict, ui: tuple, px):
-    from tkinter import ttk
-
+    """The ttk styles of the window: clam, whose colours can all be set, in the night colours."""
     st = ttk.Style(root)
     st.theme_use("clam")  # the one built-in theme whose colours can all be set
     st.configure(
@@ -97,6 +97,14 @@ def _style(root, c: dict, ui: tuple, px):
         bordercolor=c["rule"],
         focuscolor=c["ink"],
     )
+    _button_styles(st, c, px)
+    _bar_styles(st, c, px)
+    _field_styles(st, c, px)
+    return st
+
+
+def _button_styles(st, c: dict, px) -> None:
+    """The primary (Lit), secondary (Quiet) and link buttons."""
     # the focus ring: a white border outside, the button's own text colour in the dotted inner box
     for name, bg, fg, hover, inner in (
         ("Lit", c["lit"], PAPER_INK, LIT_HOVER, PAPER_INK),
@@ -133,24 +141,24 @@ def _style(root, c: dict, ui: tuple, px):
         relief="flat",
     )
     st.map("Link.TButton", foreground=[("active", c["lit"])], background=[("active", c["ground"])])
-    st.configure(
-        "Lit.Horizontal.TProgressbar",
-        background=c["lit"],
-        troughcolor=c["panel"],
-        bordercolor=c["panel"],
-        lightcolor=c["lit"],
-        darkcolor=c["lit"],
-        arrowsize=px(6),
-    )  # clam's bar thickness
-    st.configure(
-        "Failed.Horizontal.TProgressbar",
-        background=c["refresh"],
-        troughcolor=c["panel"],
-        bordercolor=c["panel"],
-        lightcolor=c["refresh"],
-        darkcolor=c["refresh"],
-        arrowsize=px(6),
-    )
+
+
+def _bar_styles(st, c: dict, px) -> None:
+    """The progress bar: paper while it runs, rose once it failed."""
+    for name, colour in (("Lit", c["lit"]), ("Failed", c["refresh"])):
+        st.configure(
+            f"{name}.Horizontal.TProgressbar",
+            background=colour,
+            troughcolor=c["panel"],
+            bordercolor=c["panel"],
+            lightcolor=colour,
+            darkcolor=colour,
+            arrowsize=px(6),  # clam's bar thickness
+        )
+
+
+def _field_styles(st, c: dict, px) -> None:
+    """The folder field and the log's scrollbar."""
     st.configure(
         "TEntry",
         fieldbackground=c["panel"],
@@ -184,4 +192,3 @@ def _style(root, c: dict, ui: tuple, px):
         background=[("disabled", c["band"]), ("active", BAND_HOVER)],
         arrowcolor=[("disabled", c["ink3"])],
     )
-    return st
