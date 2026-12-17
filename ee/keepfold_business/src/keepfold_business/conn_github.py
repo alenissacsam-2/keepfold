@@ -236,9 +236,8 @@ class GitHub:
             secret_digest(secret),
             _utcnow(),
         )
-        hit = _TOKENS.get(ck)
-        if not (hit and hit[0] == fp and now < hit[2]):
-            _TOKENS.pop(ck, None)
+        token = conn.cached_token(_TOKENS, ck, fp, now)
+        if token is None:
             iat = int(now.timestamp())
             signed = jwt.encode(
                 {"iat": iat - JWT_SKEW, "exp": iat + JWT_LIFE, "iss": self.app_id},
@@ -257,8 +256,8 @@ class GitHub:
             until = now + TOKEN_LIFE
             if (exp := _time(data.get("expires_at"))) is not None:
                 until = min(until, exp - TOKEN_MARGIN)
-            _TOKENS[ck] = hit = (fp, token, until)
-        return {**HEADERS, "Authorization": f"Bearer {hit[1]}"}
+            _TOKENS[ck] = (fp, token, until)
+        return {**HEADERS, "Authorization": f"Bearer {token}"}
 
     def _req(self, http, url, **kw):
         try:
@@ -378,14 +377,12 @@ class GitHub:
                     ids.add(i)
             if info["vis"] == "internal":
                 ids |= self._members(http)
-        digest = digest_of(info["vis"], *sorted(ids))
-        if digest == etag:
-            raise conn.Unchanged
-        return conn.Acl(
+        return conn.acl_unless_unchanged(
             scope,
-            frozenset(conn.principal(self.cid, "u", str(i)) for i in ids),
-            info["vis"] == "public",
-            digest,
+            (conn.principal(self.cid, "u", str(i)) for i in ids),
+            etag,
+            digest_of(info["vis"], *sorted(ids)),
+            public=info["vis"] == "public",
         )
 
     # -- changes
