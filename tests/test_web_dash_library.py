@@ -958,6 +958,7 @@ def test_the_reader_opens_from_the_brain_inspector_which_hides_and_comes_back_an
             E("lq", "[document.querySelector('#lq').value, " + COUNT + "]"),
         ],
         init=[STUB, serve(demo) + BRAIN_APP],
+        limit=240,  # the watchdog spans the whole run: this 3D walk takes ~110 s on a loaded PC, more on CI's software GL
     )
     v = out["by"]
     assert (
