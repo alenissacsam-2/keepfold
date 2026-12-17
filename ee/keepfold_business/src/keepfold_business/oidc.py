@@ -369,7 +369,7 @@ def sync_groups(root: Path, st: Store, p: Provider, user_id: str, claims: dict) 
     if p.groups_claim:
         from keepfold_business import groups  # lazy: groups imports the store and audit only
 
-        groups.sync(root, st, p.issuer, p.groups_claim, user_id, claims)
+        groups.sync(root, st, p.issuer, p.groups_claim, user_id=user_id, claims=claims)
 
 
 def verified(claims: dict) -> bool:

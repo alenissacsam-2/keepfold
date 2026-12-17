@@ -564,4 +564,4 @@ def sync_groups(root: Path, st: Store, who: Identity, user_id: str) -> None:
             if who.groups is None
             else {p.groups_attribute: who.groups}
         )
-        groups.sync(root, st, p.entity_id, p.groups_attribute, user_id, claims)
+        groups.sync(root, st, p.entity_id, p.groups_attribute, user_id=user_id, claims=claims)

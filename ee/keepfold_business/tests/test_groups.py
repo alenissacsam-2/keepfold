@@ -229,20 +229,22 @@ def members(st, ann) -> set[str]:
 
 def test_sync_adds_and_removes_only_this_issuers_mapped_groups(team_root, mapped):
     st, ann, g = mapped
-    groups.sync(team_root, st, ISS, "groups", ann, {"groups": ["eng", "unknown", "theirs"]})
+    groups.sync(
+        team_root, st, ISS, "groups", user_id=ann, claims={"groups": ["eng", "unknown", "theirs"]}
+    )
     assert members(st, ann) == {g["eng"], g["mine"], g["theirs"]}  # unknown values do nothing
     assert len(st.groups_list()) == 5  # and create nothing
-    groups.sync(team_root, st, ISS, "groups", ann, {"groups": ["ops"]})
+    groups.sync(team_root, st, ISS, "groups", user_id=ann, claims={"groups": ["ops"]})
     assert members(st, ann) == {g["ops"], g["mine"], g["theirs"]}
-    groups.sync(team_root, st, ISS, "groups", ann, {"groups": []})
+    groups.sync(team_root, st, ISS, "groups", user_id=ann, claims={"groups": []})
     assert members(st, ann) == {g["mine"], g["theirs"]}
 
 
 def test_sync_bumps_the_generation_only_when_something_changed(team_root, mapped):
     st, ann, _ = mapped
-    groups.sync(team_root, st, ISS, "groups", ann, {"groups": ["eng"]})
+    groups.sync(team_root, st, ISS, "groups", user_id=ann, claims={"groups": ["eng"]})
     gen = st.gen()
-    groups.sync(team_root, st, ISS, "groups", ann, {"groups": ["eng"]})
+    groups.sync(team_root, st, ISS, "groups", user_id=ann, claims={"groups": ["eng"]})
     assert st.gen() == gen
 
 
@@ -267,7 +269,7 @@ def test_sync_skips_and_keeps_memberships_when_the_claim_cannot_be_used(
     st, ann, g = mapped
     st.groups_member(g["ops"], ann, "kit")
     before = members(st, ann)
-    groups.sync(team_root, st, ISS, "groups", ann, claims)
+    groups.sync(team_root, st, ISS, "groups", user_id=ann, claims=claims)
     assert members(st, ann) == before
     audit.flush(team_root)
     row = [r for r in audit.rows(team_root, {"action": "group.sync"}, 0, 5)][0]
@@ -277,7 +279,7 @@ def test_sync_skips_and_keeps_memberships_when_the_claim_cannot_be_used(
 def test_a_claim_at_the_cap_is_used(team_root, mapped):
     st, ann, g = mapped
     vals = ["x"] * (groups.MAX_VALUES - 1) + ["eng"]
-    groups.sync(team_root, st, ISS, "groups", ann, {"groups": vals})
+    groups.sync(team_root, st, ISS, "groups", user_id=ann, claims={"groups": vals})
     assert g["eng"] in members(st, ann)
 
 
@@ -285,13 +287,13 @@ def test_a_failing_sync_never_raises_and_leaves_memberships(team_root, mapped, m
     st, ann, g = mapped
     st.groups_member(g["eng"], ann, "kit")
     monkeypatch.setattr(Store, "groups_sync", lambda *a: 1 / 0)
-    groups.sync(team_root, st, ISS, "groups", ann, {"groups": []})
+    groups.sync(team_root, st, ISS, "groups", user_id=ann, claims={"groups": []})
     assert g["eng"] in members(st, ann)
 
 
 def test_a_local_issuer_word_never_syncs(team_root, mapped):
     st, ann, g = mapped
-    groups.sync(team_root, st, "local", "groups", ann, {"groups": []})
+    groups.sync(team_root, st, "local", "groups", user_id=ann, claims={"groups": []})
     assert g["mine"] in members(st, ann)
 
 
