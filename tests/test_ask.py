@@ -99,7 +99,7 @@ def test_passages_fit_the_budget(vault, monkeypatch):
 
 
 def test_browse_pages_reach_the_prompt_as_a_chunk_not_a_snippet(vault, monkeypatch):
-    """TEST-PLAN a 1,200-character browse page gives more than the 240-character snippet,
+    """A 1,200-character browse page gives more than the 240-character snippet,
     and the budget still holds."""
     page = "car motor " + "".join(f"w{i:04d} " for i in range(200))  # 1,210 characters
     note(

@@ -1,6 +1,6 @@
 # ruff: noqa: E501, F811
 """W3c-connect: Connect AI apps (AI apps, What cloud AI apps see, Claude Desktop skill, Context packs, Agent profiles)
-in the React build, in a real headless Chrome or Edge under the app's CSP. Ports INVENTORY's old tests (test_app_js.py
+in the React build, in a real headless Chrome or Edge under the app's CSP. Ports the old tests (test_app_js.py
 :2427 texts, :3311 the ID switch lives on Connect, :3179 the stale row and the reconnect, :1826 sweep: one post per profile
 box, the Apply dialog, the copy key at :3300; test_targets_connect.py is the server's and unchanged). Same driver and
 helpers as test_web_shell.py; skipped without node 22+ or a Chromium browser."""

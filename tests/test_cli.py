@@ -795,7 +795,7 @@ def test_claims_marks_sample_lines(vault):
     assert any(ln.endswith("Pass the OA.") for ln in lines)
 
 
-def test_help_lists_no_stray_why_command():  # N1
+def test_help_lists_no_stray_why_command():
     out = run("--help").output
     assert "why" not in out and "replay" in out
 

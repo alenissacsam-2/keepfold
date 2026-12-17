@@ -1,6 +1,6 @@
 # ruff: noqa: E501, F811
 """W3d-browse: Browsing (web/src/screens/browse.tsx, web/src/HistoryRows.tsx) in the React build, in a real headless Chrome or
-Edge under the app's CSP. Ports INVENTORY's old tests (test_app_js.py :1523 the unticked profiles, :3311 no ID switch on
+Edge under the app's CSP. Ports the old tests (test_app_js.py :1523 the unticked profiles, :3311 no ID switch on
 Browsing, :1826 the every-control sweep for the browse section; test_egress_switches.py stays as it is and is run beside this) and
 adds the no-titles privacy test, the chats board's locked and unlocked states, the fields' checks and the accessibility
 harness over each state. Same driver and helpers as test_web_shell.py; skipped without node 22+ or a Chromium browser."""

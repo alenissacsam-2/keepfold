@@ -182,7 +182,7 @@ def test_init_appends_workspace_ignore_once(root):
         "browse/private/",  # C3
         "archive/chats/",
         ".*.tmp",
-    ]  # v9 C5,
+    ]
 
 
 def test_norm_answer():

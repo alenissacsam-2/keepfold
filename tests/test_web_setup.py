@@ -1,6 +1,6 @@
 # ruff: noqa: E501, F811
 """W3c-setup: Setup and the welcome guide in the React build, in a real headless Chrome or Edge under the app's CSP.
-Ports INVENTORY and's old tests (test_app_js.py :495 boot and upload progress, :669 installs, :814 numbered steps,
+Ports the old tests (test_app_js.py :495 boot and upload progress, :669 installs, :814 numbered steps,
 :902 the search model card, :1523 browser unticks, :488 the watch form, :2427 texts, :1826 the sweep, :1375 stepped job,
 :1106 and :1327 the welcome guide; Help.tsx is the Help link, unchanged). Same driver and helpers as
 test_web_shell.py; the answers of /api/setup are the server's own, changed per test."""

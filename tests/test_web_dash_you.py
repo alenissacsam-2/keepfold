@@ -756,7 +756,7 @@ def test_the_bin_sizes_hold_in_forced_colours_and_the_dots_use_the_ink_tokens(tm
             scheme,
             cols,
             toks,
-        )  # the four inks of, in order
+        )  # the four inks, in order
     assert v["light"][2][3] != v["dark"][2][3]
     assert (
         v["forced"][0] == [3, 8, 10, 12] and v["forced"][1] == 1

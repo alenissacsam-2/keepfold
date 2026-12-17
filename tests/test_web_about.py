@@ -1,6 +1,6 @@
 # ruff: noqa: E501, F811
 """W3d-you: About you (web/src/screens/about.tsx) and Business (web/src/screens/business.tsx) in the React build, in a real
-headless Chrome or Edge under the app's CSP. Ports INVENTORY's old test (test_app_js.py :3551, now with aria-checked on the edition
+headless Chrome or Edge under the app's CSP. Ports the old test (test_app_js.py :3551, now with aria-checked on the edition
 chips and btn-primary for the old `btn lit`) and's (:760, the rail shows Business only for the business edition). test_edition.py and
 test_home_picks.py cover the routes and stay as they are. Same driver and helpers as test_web_browse.py; skipped without node 22+ or a
 Chromium browser."""
