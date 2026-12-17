@@ -2034,6 +2034,8 @@
   "your study plans, learning states, the plan, readiness for tests, mistakes and weekly answers": "आपके पढ़ाई के प्लान, सीखने की स्थिति, प्लान, टेस्ट की तैयारी, गलतियाँ और हफ़्ते के जवाब",
   "{answer}: {title}": "{answer}: {title}",
   "{app}, a new chat": "{app}, एक नई चैट",
+  "{app} read {pages} about {topic}.": "{app} ने {topic} के बारे में {pages} पढ़े।",
+  "{app} read {pages}.": "{app} ने {pages} पढ़े।",
   "{at} of {n}": "{n} में से {at}",
   "{at}: {line}": "{at}: {line}",
   "{a} and {b}": "{a} और {b}",

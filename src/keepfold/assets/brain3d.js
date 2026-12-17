@@ -42,6 +42,7 @@
   const MODES = ['activity', 'mastery', 'growth'];
   // the growth moment: dim in, hold, fade back (ms); a still highlight's time under reduced motion;
   // what the rest of the brain dims to while Today or the moment holds the stage
+  const READ_MS = 1300, READ_STILL = 2500, READ_CAP = 60;  // a read pulse: one expanding ring (ms), twice; a still ring's time
   const GROW_IN = 400, GROW_HOLD = 2500, GROW_OUT = 800, GROW_STILL = 4000, SPOT_DIM = 0.25;
   const STATE_PI = { solid: 2, learning: 3, needs_refresh: 4 };  // palette: node, grey, solid, learning, refresh
   const SVGNS = ['http:', '', 'www.w3.org', '2000', 'svg'].join('/');  // in parts: the page test bans URL text
@@ -557,7 +558,7 @@ void main() {
   // bloom: a big hub's disc would bloom by its area and wash its region out, so it blooms less
   float nk = uSprite == 1 ? 1.0 : uNodeK;
   if (uBloom > 0.5) { o = vec4(vCol.rgb * max(0.0, bcore + ring - uThr) / (1.0 - uThr) * a * nk * (uSprite == 1 ? 1.0 : uGlow * (1.0 - 0.7 * vBig) * (1.0 - 0.25 * vHub)), 0.0); return; }
-  vec3 hot = mix(vCol.rgb, vec3(1.0), uCoreW);
+  vec3 hot = mix(vCol.rgb, vec3(1.0), vFx.x > 0.1 && vFx.x < 0.3 ? 0.0 : uCoreW);  // fx.x 0.2: a read ring keeps its hue
   // v3: a dark moat around the core lifts each cell body off the fibres behind it
   float moat = uMoat * (1.0 - vBig) * exp(-pow((d - 0.75) / 0.3, 2.0)) * vCol.a;
   o = vec4((hot * (core + ring) + vCol.rgb * (corona + halo + cell)) * a * nk, min(1.0, (core + ring) * vCol.a + moat));
@@ -1345,6 +1346,11 @@ void main() {
         const q = F.proj(s.x, s.y, s.z);
         if (!q) continue;
         const r = s.size * (1 + s.e);
+        if (s.ring) {  // a ring sprite (a read pulse): a stroked circle, not a disc
+          ctx.globalAlpha = s.a; ctx.strokeStyle = `rgb(${s.c[0]},${s.c[1]},${s.c[2]})`; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, TAU); ctx.stroke();
+          continue;
+        }
         ctx.globalAlpha = s.a * 0.35;
         ctx.fillStyle = `rgb(${s.c[0]},${s.c[1]},${s.c[2]})`;
         ctx.beginPath(); ctx.arc(q[0], q[1], r * 1.2, 0, TAU); ctx.fill();
@@ -3058,7 +3064,7 @@ void main() {
        Effects are rebuilt into one small instance buffer each frame and drawn with the fibres; in the
        Canvas fallback comet heads become sprites. Nothing here runs under reduced motion: the selection
        is a still white page with white fibres. */
-    let fxs = [], sparks = [], blinks = [], trails = null, hello = null, nextFire = 0, nextWave = performance.now() + 6000;
+    let fxs = [], sparks = [], blinks = [], reads = [], trails = null, hello = null, nextFire = 0, nextWave = performance.now() + 6000;
     let fxBuf = new Float32Array(27 * 256);
     const WHITE = [255, 255, 255], WARM = [255, 243, 220];
     const trailC = () => (style.trailTint === 'warm' ? WARM : WHITE);
@@ -3160,7 +3166,8 @@ void main() {
       if (hello && t >= hello.t0 + 300) hello = null;
       if (sparks.length) sparks = sparks.filter((s) => t < s.t0 + s.dur);
       if (blinks.length) blinks = blinks.filter((b) => t < b.t0 + 780);
-      let busy = !!(lwave && !lwave.amb) || !!hello || blinks.length > 0 || trailsOn();
+      if (reads.length) reads = reads.filter((r) => t < r.t0 + (reduced ? READ_STILL : 2 * READ_MS));
+      let busy = !!(lwave && !lwave.amb) || !!hello || blinks.length > 0 || reads.length > 0 || trailsOn();
       if (fxBuf.length < fxs.length * 27) fxBuf = new Float32Array(fxs.length * 54);
       const I = fxBuf, spr = [], keep = [];
       let n = 0;
@@ -3203,6 +3210,7 @@ void main() {
         const d = t - b.t0, env = d < 180 ? Math.sin(d / 180 * Math.PI / 2) : Math.pow(Math.max(0, 1 - (d - 180) / 600), 2), i = b.i;
         spr.push({ x: at3(i, 0), y: at3(i, 1), z: at3(i, 2), size: sizeOf(i) * (1 + 90 / 255) * 1.35, c: whiten(lobeRGB(i), 0.4), a: 0.5 * env, e: 0 });
       }
+      for (const r of reads) readRing(spr, r, t);
       if (gl) {
         if (SV.nebula > 0.003) nebulae(spr);
         if (grow && !grow.still) growHalo(spr, t);
@@ -3212,6 +3220,15 @@ void main() {
       R.setPulses(I, n);
       R.setSprites(spr);
       return busy;
+    }
+    // A read pulse (an AI app read this page): a ring in the colour of `colors.read` that grows and fades
+    // over READ_MS, twice; reduced motion: one still ring for READ_STILL. Sprites, so Canvas draws it too.
+    function readRing(spr, r, t) {
+      const i = r.i;
+      if (!visible(i)) return;
+      const q = reduced ? 0 : ((t - r.t0) % READ_MS) / READ_MS, r0 = radiusOf(i);
+      spr.push({ x: at3(i, 0), y: at3(i, 1), z: at3(i, 2), size: 2 * r0 * (reduced ? 2 : 1 + 2.4 * q), ring: true, kind: 0.2,
+        c: rgb(colors.read || '#e2492b'), a: reduced ? 0.85 : 0.95 * Math.pow(1 - q, 1.3), e: 0 });
     }
     // world units a sprite px covers at a page (sprites scale with depth like the pages do)
     function pxWorld(x, y, z) {
@@ -4045,6 +4062,20 @@ void main() {
         restyle();
       },
       // Board -> brain sync: light a page and its links as if hovered (no onHover callback).
+      // An AI app read these pages: pulse each (a vermilion ring); an id the brain does not have is skipped
+      read(ids) {
+        const t = performance.now();
+        for (const id of ids || []) {
+          const i = idIndex.get(String(id));
+          if (i === undefined) continue;
+          reads = reads.filter((r) => r.i !== i);
+          reads.push({ i, t0: t });
+        }
+        if (reads.length > READ_CAP) reads = reads.slice(-READ_CAP);
+        invalidate();
+      },
+      // the pages now ringed, for tests
+      get reading() { return reads.map((r) => PG[r.i].id); },
       hoverId(id) {
         const i = id === null || id === undefined ? -1 : idIndex.get(String(id));
         clearTimeout(hoverTimer);

@@ -10,10 +10,10 @@ import json
 import re
 import sys
 import time
-from datetime import date
+from datetime import UTC, date, datetime
 from urllib.parse import urlsplit
 
-from keepfold import ai_apps
+from keepfold import ai_apps, xray
 from keepfold import home as home_mod
 from keepfold.app import status
 from keepfold.app.routes._common import CAPTURE_MAX, RECALL_MAX, URL_ONLY, NotFound
@@ -117,8 +117,16 @@ class HomeRoutes:
         that must relock gets the public home with `relock`."""
         private = self._private(query)
         home = home_mod.blob(self._vault(), self._home(), private=private is True)
-        home = {**home, **self._connected(home)}
+        home = {**home, **self._connected(home), "reads": self._reads(home)}
         return home if private is not None else {**home, "relock": True}
+
+    def _reads(self, home: dict) -> list[dict]:
+        """Pages an AI app read in the last 90 s (xray.recent_reads), only ones this response's
+        `pages` holds, so a locked Private switch never names a private id. Live only, never
+        in the export."""
+        shown = {p["id"] for p in home["pages"]}
+        got = xray.recent_reads(self._vault(), datetime.now(UTC))
+        return [r for r in got if r["id"] in shown]
 
     # ---- UX-E: Home's pinned layout and its Get started board (config.yaml `app:`) ----
     def _home_prefs(self, home: dict) -> dict:
@@ -289,9 +297,11 @@ class HomeRoutes:
         return {"saved": saved}
 
     def home_version(self) -> dict:
-        """The home's version, the Private switch and a prepared update (the page's 3 s poll)."""
+        """The home's version, the Private switch, a prepared update and the recent `reads`
+        (the page's 3 s poll; a read changes no version, so it rides here; public pages only)."""
         r = self.update_ready
         return {
+            "reads": self._reads(self._home().get(False)),
             "v": self._home().version(),
             "private": self.private_unlocked,
             "update": r and {"version": r["version"], "mode": r["mode"]},

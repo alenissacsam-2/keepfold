@@ -51,6 +51,7 @@ WIDE_PAGES = 50
 WIDE_MINUTES = 15
 WIDE_DAYS = 7  # the windows looked at: the last week's
 TS = "%Y-%m-%dT%H:%M:%SZ"
+_TS_AT = '{"ts":"'  # where a row line's stamp starts
 
 
 def claim(cid: str) -> str:
@@ -100,13 +101,16 @@ def _trim(lines: list[str]) -> list[str]:
     return out
 
 
-def rows(vault: Vault) -> list[dict]:
+def rows(vault: Vault, since: str = "") -> list[dict]:
+    """The ring's rows, oldest first; `since` (a TS stamp) skips older rows before parsing them."""
     if not seams.allowed(vault.root, "read"):  # the rows quote what was served
         return []
     logwriter.flush(vault)  # this process's queued rows first
     path = vault.root / RING
     out = []
     for line in atomic.read_text(path).splitlines():
+        if since and line.startswith(_TS_AT) and line[len(_TS_AT) : len(_TS_AT) + 20] < since:
+            continue  # record() writes the stamp first, so a stale row is skipped unparsed
         try:
             r = json.loads(line)
         except ValueError:
@@ -271,6 +275,32 @@ def present(vault: Vault, served: dict, trimmed: dict, chars: int) -> dict:
     """One call (the app's dry run) as `view` shows a call: titles, never text."""
     _, blocks, _ = _items(vault)
     return {"served": blocks(served), "trimmed": blocks(trimmed), "chars": chars}
+
+
+def recent_reads(vault: Vault, now: datetime, window: int = 90, cap: int = 50) -> list[dict]:
+    """The pages an AI app pulled lately, newest first: [{id, app, ts}], one per id (its newest
+    row), at most `cap`, from rows within `window` seconds of `now`. Muted ids are left out;
+    the caller drops any id the viewer may not see. Ids only, as the ring holds them."""
+    logwriter.flush(vault)
+    try:  # a ring untouched for the whole window holds no recent row: the idle home skips it
+        if now.timestamp() - (vault.root / RING).stat().st_mtime > window:
+            return []
+    except OSError:
+        return []
+    mute = settings(vault)["mute"]
+    cut = (now - timedelta(seconds=window)).strftime(TS)
+    out: dict[str, dict] = {}
+    for r in reversed(rows(vault, cut)):
+        served = r.get("served")
+        # TS stamps sort as text, so no per-row date parse (this runs on every live home)
+        if not isinstance(r.get("ts"), str) or r["ts"] < cut or not isinstance(served, dict):
+            continue
+        app = CLIENTS.get(c := str(r.get("client") or "unknown"), c)
+        for ids in served.values():
+            for i in ids if isinstance(ids, list) else ():
+                if isinstance(i, str) and i not in mute and not i.startswith("^"):
+                    out.setdefault(i, {"id": i, "app": app, "ts": r["ts"]})
+    return sorted(out.values(), key=lambda x: x["ts"], reverse=True)[:cap]
 
 
 def view(vault: Vault) -> dict:

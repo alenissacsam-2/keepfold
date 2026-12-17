@@ -2,7 +2,7 @@ import { announceLater, toast } from '../../feedback';
 import { createStore } from '../../store';
 import { t, tn } from '../../i18n';
 import { dapi } from '../api';
-import { clearLens, lens } from '../brainBus';
+import { clearLens, lens, type ReadRow } from '../brainBus';
 import { fmtDay, fmtMonth, isDay } from '../home/model';
 import { LIVE } from '../mode';
 import { route, show } from '../route';
@@ -22,7 +22,7 @@ export const engine = (): any => (window as any).KeepfoldBrain;
 // What the engine draws with (S-8): the stage, the eye on it and the states by lightness. The topics'
 // own colours come from the blob (D2e), each on one of the eight data slots.
 export const COLORS = {
-  stage: '#1b1917', node: '#f6f2ea', label: '#f6f2ea', grow: '#e2492b', grey: '#5e584e',
+  stage: '#1b1917', node: '#f6f2ea', label: '#f6f2ea', grow: '#e2492b', read: '#e2492b', grey: '#5e584e',
   state: { solid: '#f6f2ea', learning: '#b9b1a1', needs_refresh: '#8f8676' },
 };
 
@@ -462,6 +462,32 @@ document.addEventListener('kf:brain-state', (e) => {
   setView('2d');
   bf.set({ states: new Set([String((e as CustomEvent).detail)]) });
   applyFilter();
+});
+
+/* ---- an AI app read pages: the brain rings each (id, ts) once; one line to the live region per 10 s ---- */
+const READ_SAY_MS = 10000;
+const ringed = new Set<string>();
+let readsNew: ReadRow[] = [], readsAt = 0, readsTimer = 0;
+function sayReads() {
+  const m = model(), rows = readsNew;
+  readsNew = [];
+  readsAt = Date.now();
+  if (!m || !rows.length) return;
+  const n = new Map<string, number>();
+  for (const r of rows) { const c = m.pages.get(r.id)?.cluster; if (c) n.set(c, (n.get(c) ?? 0) + 1); }
+  const top = [...n].sort((a, b) => b[1] - a[1])[0]?.[0], topic = top ? m.clusters.get(top)?.title : '';
+  const pages = tn(rows.length, '{n} page', '{n} pages');
+  say(topic ? t('{app} read {pages} about {topic}.', { app: rows[0].app, pages, topic }) : t('{app} read {pages}.', { app: rows[0].app, pages }));
+}
+document.addEventListener('kf:brain-reads', (e) => {
+  const fresh = ((e as CustomEvent).detail as ReadRow[]).filter((r) => !ringed.has(r.id + '@' + r.ts));
+  if (!fresh.length) return;
+  if (ringed.size > 500) ringed.clear();
+  for (const r of fresh) ringed.add(r.id + '@' + r.ts);
+  brain?.read(fresh.map((r) => r.id));
+  readsNew.push(...fresh);
+  if (readsTimer) return;
+  readsTimer = window.setTimeout(() => { readsTimer = 0; sayReads(); }, Math.max(0, readsAt + READ_SAY_MS - Date.now()));
 });
 
 /* ---- Look (a popover on the Brain tab; L in the brain opens it) ---- */
