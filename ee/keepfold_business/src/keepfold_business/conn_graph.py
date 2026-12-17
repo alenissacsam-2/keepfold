@@ -224,10 +224,8 @@ class Graph:
         if self._key is None:
             raise Denied("no_credential")
         ck, now = self._ck(host), _utcnow()
-        hit = _TOKENS.get(ck)
-        if hit and hit[0] == self._fp and now < hit[2]:
-            return hit[1]
-        _TOKENS.pop(ck, None)
+        if (cached := conn.cached_token(_TOKENS, ck, self._fp, now)) is not None:
+            return cached
         endpoint = f"https://{self.authority}/{self.tenant}/oauth2/v2.0/token"
         body = urlencode(
             {
