@@ -79,6 +79,7 @@ mem.update(
 )
 dump_dir = os.path.join(work, "dump")
 mem.dump(dump_dir)
-text = open(os.path.join(dump_dir, cfg.memory_filename), encoding="utf-8").read()
+with open(os.path.join(dump_dir, cfg.memory_filename), encoding="utf-8") as f:
+    text = f.read()
 with open(os.path.join(out, "real_naive.json"), "w", encoding="utf-8", newline="\n") as f:
     f.write(text)  # LF line endings in the checked-in file

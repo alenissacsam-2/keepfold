@@ -487,7 +487,8 @@ class SealedWriter(io.RawIOBase):
         super().__init__()
         self._path = Path(path)
         self._tmp = self._path.with_name(self._path.name + ".tmp")
-        self._f = open(self._tmp, "wb", buffering=1 << 20)  # 1 MiB writes: about 2x the disk rate
+        # the writer keeps the file open until close() or abort()
+        self._f = open(self._tmp, "wb", buffering=1 << 20)  # noqa: SIM115  # 1 MiB writes: about 2x the disk rate
         try:
             self._enc = _Encoder(recipients, self._f.write)
         except BaseException:
@@ -561,7 +562,7 @@ class SealedReader(io.RawIOBase):
 
     def __init__(self, path: str | os.PathLike, identities: Sequence[Identity]):
         super().__init__()
-        self._f = open(path, "rb")
+        self._f = open(path, "rb")  # noqa: SIM115  # the reader streams from it until close()
         try:
             self._d = _Decoder(self._f, list(identities))
         except BaseException:

@@ -58,27 +58,24 @@ m.update(mid, "Asha is learning Rust and SQL for the data pipeline")
 b = m.add("Asha has a cat named Mochi", infer=False, **U)
 m.delete(b["results"][0]["id"])
 got = m.get_all(filters={"user_id": "asha"})
-json.dump(
-    m.get_all(filters={"user_id": "asha"}),
-    open(os.path.join(out, "raw_asha.json"), "w"),
-    indent=1,
-    default=str,
-)
-json.dump(
-    m.get_all(filters={"user_id": "ravi"}),
-    open(os.path.join(out, "raw_ravi.json"), "w"),
-    indent=1,
-    default=str,
-)
+asha = m.get_all(filters={"user_id": "asha"})
+with open(os.path.join(out, "raw_asha.json"), "w") as f:
+    json.dump(asha, f, indent=1, default=str)
+ravi = m.get_all(filters={"user_id": "ravi"})
+with open(os.path.join(out, "raw_ravi.json"), "w") as f:
+    json.dump(ravi, f, indent=1, default=str)
 hist = {r["id"]: m.history(r["id"]) for r in got["results"]}
 hist[b["results"][0]["id"]] = m.history(b["results"][0]["id"])
-json.dump(hist, open(os.path.join(out, "raw_history.json"), "w"), indent=1, default=str)
+with open(os.path.join(out, "raw_history.json"), "w") as f:
+    json.dump(hist, f, indent=1, default=str)
 
 # The two checked-in fixtures, from the raw dumps above.
 res = got["results"] + m.get_all(filters={"user_id": "ravi"})["results"]
-json.dump({"results": res}, open(os.path.join(out, "real_oss_list.json"), "w"), indent=1)
-json.dump(
-    {"results": res, "history": [h for rows in hist.values() for h in rows]},
-    open(os.path.join(out, "real_with_history.json"), "w"),
-    indent=1,
-)
+with open(os.path.join(out, "real_oss_list.json"), "w") as f:
+    json.dump({"results": res}, f, indent=1)
+with open(os.path.join(out, "real_with_history.json"), "w") as f:
+    json.dump(
+        {"results": res, "history": [h for rows in hist.values() for h in rows]},
+        f,
+        indent=1,
+    )
