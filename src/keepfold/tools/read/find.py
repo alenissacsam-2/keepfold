@@ -362,7 +362,7 @@ class FindTools:
 
     @staticmethod
     def _absent(s: dict, weak: bool, more: str) -> str:
-        """RR-14's `next`: not found (or only weakly) in N pages, never "no record exists"."""
+        """The `next` line: not found (or only weakly) in N pages, never "no record exists"."""
         return (
             ("Only weak matches" if weak else "Not found") + f" in the {s['pages']} pages "
             f"searched ({s['by']})"

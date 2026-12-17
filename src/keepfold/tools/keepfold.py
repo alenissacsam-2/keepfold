@@ -25,7 +25,7 @@ def dry_prime(
     selection (Keepfold._prime_select) under that client's profile, as {served, trimmed} ids by
     block and the context's `chars`. Nothing is written: no X-ray row, event, chat log, tag,
     session, index snapshot or vector cache, and the prompt is kept nowhere. `every`: with
-    every scope, as the owner's own view (the X-ray's compare, R27b). `index`: a read-only
+    every scope, as the owner's own view (the X-ray's compare). `index`: a read-only
     (save=False) Index to reuse across runs (the app's one for its dry runs and compares); its
     withhold becomes this client's, and the selection's refresh moves the pages that changes,
     from the rows it holds, as a privacy change does."""

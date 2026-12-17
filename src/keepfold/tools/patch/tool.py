@@ -409,8 +409,8 @@ class PatchTool:
             )
 
     def _find_collision(self, call: _Patch) -> None:
-        """Plan 5b: a line that may update a live one (the write goes ahead and the agent asks);
-        RR-4: an explicit `supersedes` names the pair, so the guess is not needed."""
+        """A line that may update a live one (the write goes ahead and the agent asks);
+        An explicit `supersedes` names the pair, so the guess is not needed."""
         call.day = local_day(self._now())
         if (
             call.sup is None
@@ -459,7 +459,7 @@ class PatchTool:
             f"- {call.target}: {call.text} (proposed {call.day}, me/{call.nid})", page=call.nid
         )  # Approve
         self.proposed.append(render.plain(f"{call.target}: {call.text}", 200))  # as unconfirmed()
-        hint = self.sessions.note(  # RR-10
+        hint = self.sessions.note(
             "patched",
             change={
                 "tool": "propose",

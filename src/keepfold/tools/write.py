@@ -1,4 +1,4 @@
-"""keepfold_write (TOOLS5, D-10): one tool for keepfold_add and keepfold_patch, plus `route`, which
+"""keepfold_write: one tool for keepfold_add and keepfold_patch, plus `route`, which
 turns a call of the "five" profile's tools into the old tool it stands for. A mixin of
 `keepfold.tools.keepfold.Keepfold`.
 

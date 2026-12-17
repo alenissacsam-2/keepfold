@@ -89,7 +89,7 @@ HOME_WAITING = (
     "user_confirmed=true and reject each no (target=<the proposed line>)."
 )
 
-# review r4 M5: modes/mock.md's rubric and keys, for a mock the model starts where the skill
+# modes/mock.md's rubric and keys, for a mock the model starts where the skill
 # cannot load (Claude Code's plugin skill is user-invoked only); keep in step with mock.md
 MOCK_BRIEF = (
     "Mock rubric (correct / partial / wrong):\n"
@@ -141,7 +141,7 @@ MORE_NEXT = "Continue, or call keepfold_end with a short summary when done."
 HELD_NEXT = (
     "Saved, but AI apps don't get it until the owner keeps it in Keepfold's Needs you: it "
     "holds a command to run. "
-)  # G5b-6
+)
 
 COVERAGE_SAYS = "No result means not recorded, not that it never happened."
 CHECK_NEXT = (
@@ -161,7 +161,7 @@ CHAT_NEXT = (
     "'gist': <your last answer in one line>}}), unasked."
 )
 
-# v6 CONSENSUS L3: one optional cold question in `next` when a served concept is due or has a
+# One optional cold question in `next` when a served concept is due or has a
 # confident miss; never in INSTRUCTIONS (no room) and never a gate
 OFFER = (
     " If it fits the chat, offer one closed-book question on {id} before explaining (ask "

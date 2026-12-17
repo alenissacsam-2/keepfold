@@ -453,7 +453,7 @@ class RecallTools:
         title), within `q`'s range and services, earliest or latest first when it asks, as
         plain lines (wrap them); [] for a client that gets no page (core only). Each line cites
         its public day page when one is on disk. A title served is outside text: with
-        `expose` (not a dry prime) the session is exposed, as by a browse page (SEC8)."""
+        `expose` (not a dry prime) the session is exposed, as by a browse page."""
         if not (text or "").strip() or self._core_only():
             return []
         from keepfold.browse import items

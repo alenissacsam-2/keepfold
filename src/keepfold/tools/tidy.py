@@ -186,7 +186,7 @@ class TidyTools:
         }
 
     def _split_pack(self) -> list[dict]:
-        """REVIEW-1005 §6.2: split proposals for at most SPLITS_MAX big hubs (none without the
+        """Split proposals for at most SPLITS_MAX big hubs (none without the
         embedder). Titles and terms are note text, so they are fenced."""
         from keepfold import semantic, topics
 
@@ -273,7 +273,7 @@ class TidyTools:
         return got if isinstance(got, dict) else {}
 
     def _tidy_done(self) -> set[str]:
-        """D1/D2: the pair keys and `page/id` lines Keepfold settled itself (TIDY_FILE), so a
+        """The pair keys and `page/id` lines Keepfold settled itself (TIDY_FILE), so a
         retire the user undid is never redone."""
         got = self._tidy_state().get("done")
         return {k for k in got if isinstance(k, str)} if isinstance(got, list) else set()
@@ -296,7 +296,7 @@ class TidyTools:
             if c.get("op") == "append_to_section":
                 where.update({(c.get("id"), i): c.get("target") for i in ids})
             if c.get("auto") is not True or c.get("op") != "retire":
-                continue  # a multi-line append's `claim` is a list: no dict key (§8.10)
+                continue  # a multi-line append's `claim` is a list: no dict key
             kept = c.get("kept") if isinstance(c.get("kept"), dict) else {}
             r, k = (
                 known.get((c.get("id"), str(c.get("claim")))),
@@ -346,10 +346,10 @@ class TidyTools:
         return restored
 
     def _auto_retire(self, r: dict, keep: dict | None, why: str, since: str | None = None) -> bool:
-        """D1/D2: retire live claim row `r` to `## Past` as keepfold_patch's retire does, for
-        `keep` ({page, id}; None for G5b-2's unused guess, which no line replaces), recorded as
+        """Retire live claim row `r` to `## Past` as keepfold_patch's retire does, for
+        `keep` ({page, id}; None for an unused guess, which no line replaces), recorded as
         a change (card `duplicate` or `conflict`, `auto`, `why`, `kept`) in the open session, so
-        `keepfold undo` takes it back; R13a: `keep` gets `(since SINCE)` (`_stamp_since`). Its
+        `keepfold undo` takes it back; `keep` gets `(since SINCE)` (`_stamp_since`). Its
         pair key and `page/id` go to TIDY_FILE so the sweep never redoes an undone retire.
         False when the line is no longer live."""
         day = local_day(self._now())
@@ -392,7 +392,7 @@ class TidyTools:
     def _stamp_since(self, keep: dict, since: str | None) -> dict:
         """`(since SINCE)` on the live claim line `keep` ({page, id}) that replaced a
         retired one, unless it has a since or until day already: {since, kept: {page, claim[,
-        line: its R5a hash on a review.GUARDED page]}} for the retire's change event; {} when
+        line: its review hash on a review.GUARDED page]}} for the retire's change event; {} when
         nothing was stamped."""
         got: dict = {}
 
@@ -409,18 +409,18 @@ class TidyTools:
         return {"since": since, "kept": {"page": keep["page"], "claim": keep["id"], **line}}
 
     def _old_guesses(self, events: list[dict], day: str) -> list[dict]:
-        """G5b-2, at most once a day (TIDY_FILE's `guesses` day): the live guesses (tier agent
+        """At most once a day (TIDY_FILE's `guesses` day): the live guesses (tier agent
         or exposed: no yes, no Approve) of the non-private claim pages but me/core, written over
         GUESS_DAYS days ago, that no X-ray call served and no one confirmed or said again
         (review.use), not X-ray pinned, and not a retire the owner undid. Only a guess the
-        X-ray saw all of: its oldest call is on or before the guess's day. A21: never a line
+        X-ray saw all of: its oldest call is on or before the guess's day. Never a line
         the fact harvest quoted from the user's own words (review.quoted); the Review asks
         Still true? about it instead (review.stale).
         shortcut: a busy owner's ring (xray.CAP calls) may never reach 30 days back, and then
         nothing retires; a per-day fold of served ids if that matters."""
         ring = [
             str(r.get("ts"))
-            for r in xray.rows(self.vault)  # R27b: find, recall and read
+            for r in xray.rows(self.vault)  # find, recall and read
             if r.get("tool") not in xray.READS
         ]  # rows reach further back (READ_CAP)
         if self._tidy_state().get("guesses") == day or not ring:
@@ -445,13 +445,13 @@ class TidyTools:
         ]
 
     def tidy(self) -> dict:
-        """D1-D3, the app's sweep (at start and with each chat-import pass): the about-me lines
+        """The app's sweep (at start and with each chat-import pass): the about-me lines
         waiting in inbox.md move to their claim pages as inferred lines (`_migrate_inbox`),
         then `review.settle` retires up to review.TIDY_MAX lines (near-copies, settled pairs)
         under the vault lock, in one session closed at once (one `keepfold undo`). Opens no
         session when there is nothing to do. First, once (0.4.1), `_repair_merges` puts back
-        the lines the 0.4.0 sweep retired for a different fact. R13a: a kept line that replaced
-        a retired one says `(since …)` (review.since_for). G5b-2: last, once a day, the old
+        the lines the 0.4.0 sweep retired for a different fact. A kept line that replaced
+        a retired one says `(since …)` (review.since_for). Last, once a day, the old
         guesses no app used (`_old_guesses`) retire the same way, and the receipt says how
         many. {moved, retired[, restored][, guesses]}."""
         guesses = 0
