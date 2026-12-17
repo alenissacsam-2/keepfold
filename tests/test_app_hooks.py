@@ -511,7 +511,11 @@ def test_hook_related_at_5k_pages_costs_under_100_ms(vault, tmp_path, monkeypatc
             t = time.perf_counter()
             assert (
                 prime_hook._light(
-                    vault, "Which database for topic t7?", None, "codex-mcp-client", str(tmp_path)
+                    vault,
+                    "Which database for topic t7?",
+                    None,
+                    "codex-mcp-client",
+                    cwd=str(tmp_path),
                 )
                 is not None
             )
@@ -521,7 +525,7 @@ def test_hook_related_at_5k_pages_costs_under_100_ms(vault, tmp_path, monkeypatc
     runs(2)  # warm the imports and the file cache
     new = runs()
     with monkeypatch.context() as m:
-        m.setattr(prime_hook, "_related", lambda *a: [])  # the hook before L9
+        m.setattr(prime_hook, "_related", lambda *a, **k: [])  # the hook before L9
         old = runs()
     print(
         f"hook light prime at 5k pages: {old * 1000:.0f} ms before, {new * 1000:.0f} ms "
