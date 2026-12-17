@@ -345,10 +345,7 @@ class Jira(Atlassian):
         for p in _rows(grants):
             if p.get("permission") == "BROWSE_PROJECTS":
                 readers |= self._holder_readers(http, pid, lead, _dict(p.get("holder")))
-        digest = digest_of(*sorted(readers))
-        if digest == etag:
-            raise conn.Unchanged
-        return conn.Acl(scope, frozenset(readers), False, digest)
+        return conn.acl_unless_unchanged(scope, readers, etag, digest_of(*sorted(readers)))
 
     # -- search
 
