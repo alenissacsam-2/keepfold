@@ -76,7 +76,7 @@ def app(vault):
 
 @pytest.fixture
 def unlocked(app):
-    """D-16: the Private switch open, so a backup or a Chat reply of the fixture vault (it has
+    """The Private switch open, so a backup or a Chat reply of the fixture vault (it has
     a private page) asks no Hello pass."""
     app.private_until = time.monotonic() + 3600
 

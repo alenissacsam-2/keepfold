@@ -539,7 +539,7 @@ def test_uploaded_my_activity_is_still_google_activity(app, vault):
 
 
 def test_html_my_activity_uploads_for_google_activity_and_gemini(app, vault):
-    """G6: Takeout's HTML is read, so the page takes .html and no hint asks for JSON."""
+    """Takeout's HTML is read, so the page takes .html and no hint asks for JSON."""
     from keepfold.browse import takeout
 
     html = EXPORTS / "takeout_html" / "Takeout" / "My Activity"
@@ -550,7 +550,7 @@ def test_html_my_activity_uploads_for_google_activity_and_gemini(app, vault):
         job = wait_job(app)
         assert job["error"] is None, job
     assert "English" in takeout.READ_HINT and "export again" not in takeout.READ_HINT
-    # the file input takes .html: test_web_setup (G4)
+    # the file input takes .html: test_web_setup
 
 
 def test_chat_preview_and_import_copy(app, home):
@@ -621,7 +621,7 @@ def test_voice_memos_ask_to_install_then_count_without_transcribing(
 
 
 def test_anki_card_uploads_an_export_previews_and_imports(app, vault, tmp_path):
-    """R22: the Anki card takes an uploaded .apkg (and .colpkg), asks the tier, and imports one
+    """The Anki card takes an uploaded .apkg (and .colpkg), asks the tier, and imports one
     page per deck, linked to its parent deck's, as `keepfold import` does."""
     from test_anki_import import _legacy_apkg
 
@@ -657,17 +657,17 @@ def test_cloud_on_needs_provider_model_and_variable(app, home):
         assert code == 400 and word in js["error"], gone
     code, js, _, _ = call(app, "POST", "/api/browse/cloud", {**full, "provider": "custom"})
     assert code == 400 and "Base URL" in js["error"]
-    for bad in ("PATH", "HOME", "USERPROFILE", "openai_api_key"):  # S10
+    for bad in ("PATH", "HOME", "USERPROFILE", "openai_api_key"):
         assert call(app, "POST", "/api/browse/cloud", {**full, "api_key_env": bad})[0] == 400
     assert "cloudllm" not in taint.config()
     assert call(app, "POST", "/api/browse/cloud", {"cloud_processing": False})[0] == 200
     assert call(app, "POST", "/api/browse/cloud", full)[0] == 200
-    # the fields' placeholders: test_web_browse (G4)
+    # the fields' placeholders: test_web_browse
 
 
 @pytest.mark.parametrize("systemd", [True, False])
 def test_login_entry_refuses_newlines_and_escapes_dollar(monkeypatch, home, systemd):
-    """r1 S5: a vault path cannot add a line to the unit or the .desktop entry; `$` is
+    """A vault path cannot add a line to the unit or the .desktop entry; `$` is
     literal in the systemd unit ($$)."""
     import sys
     from pathlib import PurePosixPath
@@ -686,7 +686,7 @@ def test_login_entry_refuses_newlines_and_escapes_dollar(monkeypatch, home, syst
 
 
 def test_uploads_are_private_and_old_ones_swept_at_start(app, home):
-    """r1 S7: an upload is 0600 (POSIX), and a start removes uploads a killed app left."""
+    """An upload is 0600 (POSIX), and a start removes uploads a killed app left."""
     import os
     import sys
 
@@ -739,7 +739,7 @@ def test_status_says_when_a_mac_has_keepfolds_notifications_off(vault):
 def test_connect_points_claude_desktop_at_the_installed_keepfold_and_repairs_a_stale_copy(
     app, home, vault
 ):
-    """D7: one Keepfold version. A `uv tool` copy in the Claude Desktop config is reported on
+    """One Keepfold version. A `uv tool` copy in the Claude Desktop config is reported on
     Status and Apply under Connect rewrites only its entry (backup first, other keys kept)."""
     exe = _install(home)
     cfg = home / "LOCALAPPDATA" / "Claude-Data" / "claude_p1" / "claude_desktop_config.json"

@@ -70,12 +70,12 @@ def test_window_tray_close_hides_second_launch_shows_and_quit_ends(
         (desktop.autostart_label(), False),
         ("Quit", False),
     ]
-    # D-11: nothing starts at login without a click (the guide's box), not even the first start
+    # nothing starts at login without a click (the guide's box), not even the first start
     assert FakeIcon.made[0].stopped.is_set() and _no_real_run_key == {}
     assert not server.state_file().exists() and server.running_url() is None
     assert desktop.load_state()["window"] == {"width": 1000, "height": 700, "x": 50, "y": 60}
     assert any("tray" in s for s in lines)
-    token = seen["url"].split("?t=")[1]  # D1 §4.3: the window opens with the key, the log has none
+    token = seen["url"].split("?t=")[1]  # the window opens with the key, the log has none
     assert token and not any(token in s for s in lines)
     for t in threading.enumerate():
         if t.name == "keepfold-end":
@@ -423,7 +423,7 @@ def test_a_window_that_fails_to_start_opens_the_browser(gui, vault, fakes, monke
 )
 def test_the_tray_starts_per_os_before_the_window(gui, vault, monkeypatch, platform):
     """Mac and Linux: pystray's run_detached() on the main thread before webview.start(), whose
-    GUI loop then drives the icon (spike S1, S2); Linux asks for the AppIndicator backend.
+    GUI loop then drives the icon; Linux asks for the AppIndicator backend.
     Windows: icon.run() on its own keepfold-tray thread, as before."""
     monkeypatch.setattr(sys, "platform", platform)
     main, seen = threading.current_thread().name, {}

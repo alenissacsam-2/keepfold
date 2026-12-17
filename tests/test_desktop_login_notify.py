@@ -26,7 +26,7 @@ pytestmark = pytest.mark.usefixtures("home")
 
 
 def test_start_with_windows_on_and_off_only_by_a_click(win32, _no_real_run_key):
-    """D-11: no first-start default; the guide's ticked box (or the tray) sets it."""
+    """No first-start default; the guide's ticked box (or the tray) sets it."""
     assert not hasattr(desktop, "first_run")
     assert desktop.autostart_state() == {
         "supported": True,
@@ -103,7 +103,7 @@ class FakeSMApp:
 
 
 def test_mac_app_autostart_uses_smappservice(monkeypatch):
-    """Spike S4: the frozen Mac app is its own login item (SMAppService.mainAppService), not a
+    """The frozen Mac app is its own login item (SMAppService.mainAppService), not a
     LaunchAgent; switching removes the plist Task 13 wrote."""
     _keepfold_app(monkeypatch, "darwin")
     svc = FakeSMApp()

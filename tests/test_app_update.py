@@ -123,7 +123,7 @@ def test_update_check_waiting_release_is_not_ready(app, github, monkeypatch):
 
 
 def test_update_quietly_app_mode_never_downloads(app, github, monkeypatch):
-    """D22: on Mac and Linux the background check only notifies; nothing downloads unasked."""
+    """On Mac and Linux the background check only notifies; nothing downloads unasked."""
     from types import SimpleNamespace
 
     monkeypatch.setattr(update, "mode", lambda: "app")

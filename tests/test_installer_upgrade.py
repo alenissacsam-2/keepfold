@@ -531,7 +531,7 @@ def test_enter_runs_the_focused_button_else_the_lit_one():
 def test_uninstall_remove_app_data_keeps_backups_and_vault_unless_asked(
     tmp_path, calls, monkeypatch
 ):
-    """G24: --remove-app-data deletes ~/.keepfold's folders, not backups/ or the vault."""
+    """--remove-app-data deletes ~/.keepfold's folders, not backups/ or the vault."""
     h = tmp_path / "home"
     k = h / ".keepfold"
     for n in ("models", "backups", "vault"):

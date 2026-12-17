@@ -52,7 +52,7 @@ def test_json_connector_add_remove_keep_backup(home, tid):
     assert data["theme"] == "dark" and data[key]["other"] == {"command": "x"}
     assert data[key]["keepfold"] == ({"type": "stdio", **ENTRY} if tid == "vscode" else ENTRY)
     assert t.connected() and t.plan(True, ENTRY) == []
-    writes = 2 if tid == "gemini-cli" else 1  # R7: Gemini's settings.json also gets the hooks
+    writes = 2 if tid == "gemini-cli" else 1  # Gemini's settings.json also gets the hooks
     baks = [b.read_bytes() for b in _baks(path)]
     assert original in baks and len(baks) == writes
     t.remove()

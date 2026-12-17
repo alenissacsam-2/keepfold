@@ -443,7 +443,7 @@ def test_start_lmstudio_runs_lms_server_start(monkeypatch, fakes):
     ],
 )
 def test_start_at_login_outside_windows(monkeypatch, home, fakes, plat, systemd, rel, on_cmds):
-    """G6: a LaunchAgent, a systemd user unit, or an XDG autostart entry; shown first, written
+    """A LaunchAgent, a systemd user unit, or an XDG autostart entry; shown first, written
     only by the click, and removed again."""
     import plistlib
     from pathlib import PurePosixPath
@@ -588,7 +588,7 @@ def test_setup_state_and_no_download_without_a_click(app, monkeypatch):
     assert started[1][1:3] == ["model", "build"]  # the index starts on its own
 
 
-# ---- G13: Test the newest backup (POST /api/backup/verify) -----------------------------------
+# ---- Test the newest backup (POST /api/backup/verify) -----------------------------------
 
 
 def _backed_up(vault):

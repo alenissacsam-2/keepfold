@@ -30,7 +30,7 @@ REAL_OBSIDIAN = server._obsidian  # before `fakes` replaces it
 
 
 def test_quiet_update_prepares_once_notifies_once_and_waits_for_the_click(app, github, monkeypatch):
-    """D-20/D22: on Windows too the background check only tells that a newer installer exists
+    """On Windows too the background check only tells that a newer installer exists
     (once per version), downloads nothing and never applies it; Update now downloads it."""
     from types import SimpleNamespace
 
@@ -237,7 +237,7 @@ REAL_RUN = (status.run_set, status.run_delete)  # before conftest fakes them for
 
 @pytest.mark.skipif(sys.platform != "win32", reason="the HKCU Run key and Task Scheduler")
 def test_a_test_copy_never_changes_windows_start_up_settings(monkeypatch):
-    """R1 (25 Nov): a Keepfold whose home folder was moved (tests, screenshots, demos) leaves the
+    """A Keepfold whose home folder was moved (tests, screenshots, demos) leaves the
     real install's Run values and Task Scheduler entry alone; the real install still may."""
     import winreg
 
@@ -734,7 +734,7 @@ def test_the_launcher_log_never_holds_the_key(monkeypatch, capsys):
 
 
 def test_the_browser_app_prints_no_key_when_it_opens_the_page(monkeypatch):
-    """D1 §4.3: the browser opens the link with its key; the printed line drops it."""
+    """The browser opens the link with its key; the printed line drops it."""
     import types
 
     url = "http://127.0.0.1:8790/?t=Abc-_123"

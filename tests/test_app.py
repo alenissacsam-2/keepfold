@@ -151,7 +151,7 @@ def test_get_never_changes_anything(app, vault, home, fakes):
     after = snapshot(home, vault)
     # /api/home lays the brain out once and keeps it there, and stores the blob it drew and
     # its build's memo for the next start: view caches, as the dashboard's
-    # and the search index (R71), a cache: index.db, its -wal and -shm
+    # and the search index, a cache: index.db, its -wal and -shm
     for name in (
         "brain-layout.json",
         "brain-blob.json",
@@ -173,7 +173,7 @@ def test_status_shapes(app, vault):
     _, js, _, _ = call(app, "GET", "/api/status")
     assert js["first_run"] is False and js["vault"] == str(vault.resolve())
     ids = [r["id"] for r in js["rows"]]
-    assert ids == ["vault", "backup", "git", "embed", "apps", "llm", "history"]  # "backup": G12
+    assert ids == ["vault", "backup", "git", "embed", "apps", "llm", "history"]
     for r in js["rows"]:
         assert r["state"] in ("ok", "warn", "off") and r["label"] and r["detail"]
     v = js["rows"][0]
@@ -279,7 +279,7 @@ def test_status_logs_only_unexpected_errors(monkeypatch, caplog):
 
 
 def test_lands_on_setup_until_the_vault_and_an_app_or_a_skipped_connect(app, monkeypatch):
-    """R5 F3 (decided): Status once the vault is set up and an AI app is connected, or Connect
+    """Status once the vault is set up and an AI app is connected, or Connect
     was skipped; the skip is kept in ~/.keepfold/config.yaml and un-skipping clears it."""
     from keepfold import taint
 
@@ -324,7 +324,7 @@ def test_the_welcome_guide_is_done_once_and_keeps_the_other_app_keys(app):
 
 
 def test_llm_board_shows_a_refused_config(app):
-    """R5 F4: the Local model page reads `localllm.status`, so a cloud model says why."""
+    """The Local model page reads `localllm.status`, so a cloud model says why."""
     from keepfold import taint
 
     taint.write_config({"localllm": {"enabled": True, "model": "gpt-oss:120b-cloud"}})
