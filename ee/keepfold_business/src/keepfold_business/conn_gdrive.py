@@ -75,14 +75,12 @@ API = "https://www.googleapis.com/drive/v3"
 HOSTS = (*conn_google.HOSTS, "www.googleapis.com")
 LIST_PAGE = 1000
 PERM_PAGE = 100
-MAX_PAGES = 200  # a list longer than this many pages is an error, never a silent cut
 MAX_CHAIN = 100  # folder levels walked up from a file
 PER = 50  # the framework's changes page
 
 DRIVE_RE = re.compile(r"[A-Za-z0-9_\-]{8,64}")
 FILE_RE = re.compile(r"[A-Za-z0-9_\-]{1,128}")
 SCOPE_RE = re.compile(r"file:([A-Za-z0-9_\-]{1,128})")
-TOKEN_RE = re.compile(r"[\x21-\x7e]{1,512}")
 TIME_RE = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z")
 
 FOLDER = "application/vnd.google-apps.folder"
@@ -136,12 +134,6 @@ def make(cfg: dict) -> Drive:
 
 
 # ---- small parsers -------------------------------------------------------------------------------
-
-
-def _tok(v) -> str:
-    if not isinstance(v, str) or not TOKEN_RE.fullmatch(v):
-        raise SyncError("bad_answer")
-    return v
 
 
 def _stamp(s) -> str:
@@ -204,9 +196,9 @@ def _folder_info(r: dict) -> tuple[str, bool] | None:
 def _drive_place(v: dict) -> dict | None:
     """One drive's saved place (a page token, or a start token and the last file), or None."""
     t, i, a = v.get("t"), v.get("i"), v.get("a")
-    if isinstance(t, str) and TOKEN_RE.fullmatch(t):
+    if isinstance(t, str) and conn_google.TOKEN_RE.fullmatch(t):
         return {"t": t}
-    if isinstance(i, str) and TOKEN_RE.fullmatch(i):
+    if isinstance(i, str) and conn_google.TOKEN_RE.fullmatch(i):
         return {"i": i, "a": a if isinstance(a, str) and FILE_RE.fullmatch(a) else ""}
     return None
 
@@ -251,22 +243,8 @@ class Drive(conn_google.GoogleGroupHooks):
         ]
 
     def _all(self, http, path: str, key: str, q: dict) -> list[dict]:
-        """Every row of a paged list or the call raises: a part is never returned (D6 rule 2)."""
-        out: list[dict] = []
-        token = None
-        for _ in range(MAX_PAGES):
-            d = json_object(
-                self._call(http, path, {**q, **({"pageToken": token} if token else {})})
-            )
-            rows = d.get(key, [])
-            if not isinstance(rows, list) or not all(isinstance(x, dict) for x in rows):
-                raise SyncError("bad_answer")
-            out += rows
-            token = d.get("nextPageToken")
-            if not token:
-                return out
-            _tok(token)
-        raise SyncError("too_many_pages")
+        """Every row of a paged list or the call raises: a part is never returned."""
+        return conn_google.page_all(lambda query: self._call(http, path, query), key, q)
 
     def _meta_of(self, http, fid: str) -> dict | None:
         return _row(
@@ -387,10 +365,7 @@ class Drive(conn_google.GoogleGroupHooks):
         ):
             if (who := self._reader(snap, p)) is not None:
                 readers.add(who)
-        digest = digest_of(*sorted(readers))
-        if digest == etag:
-            raise conn.Unchanged
-        return conn.Acl(scope, frozenset(readers), False, digest)
+        return conn.acl_unless_unchanged(scope, readers, etag, digest_of(*sorted(readers)))
 
     def _reader(self, snap, p: dict) -> str | None:
         """The principal one permission grants, or None (see the module docstring)."""
@@ -431,7 +406,7 @@ class Drive(conn_google.GoogleGroupHooks):
                     http, "changes/startPageToken", {"driveId": drive, "supportsAllDrives": "true"}
                 )
             ).get("startPageToken")
-            ds.update(i=_tok(tok), a="")
+            ds.update(i=conn_google.page_token(tok), a="")
             got, done = [], False
         pos += done
         more = pos < len(self.drives)
@@ -484,9 +459,9 @@ class Drive(conn_google.GoogleGroupHooks):
             raise SyncError("bad_answer")
         out = [ch for c in rows if (ch := self._change(http, c)) is not None]
         if d.get("nextPageToken"):
-            ds["t"] = _tok(d["nextPageToken"])
+            ds["t"] = conn_google.page_token(d["nextPageToken"])
             return out, False
-        ds["t"] = _tok(d.get("newStartPageToken"))
+        ds["t"] = conn_google.page_token(d.get("newStartPageToken"))
         return out, True
 
     def _change(self, http, c) -> conn.Change | None:
