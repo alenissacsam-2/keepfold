@@ -573,11 +573,11 @@ class Salesforce:
                 pr = idx[p]
                 ok = self._fls(http, pr.kind)
                 readers |= {u for u in users if u in ok and self._ura.get((u, pr.id))}
-        digest = digest_of(*sorted(readers))
-        if digest == etag:
-            raise conn.Unchanged
-        return conn.Acl(
-            scope, frozenset(conn.principal(self.cid, "u", u) for u in readers), False, digest
+        return conn.acl_unless_unchanged(
+            scope,
+            (conn.principal(self.cid, "u", u) for u in readers),
+            etag,
+            digest_of(*sorted(readers)),
         )
 
     # -- changes
