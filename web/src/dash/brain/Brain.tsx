@@ -17,6 +17,7 @@ import List from './List';
 import Map2D from './Map2D';
 import { KGROUPS, modelOf, STATES, stateWord } from './model';
 import Outline from './Outline';
+import Rails from './RailsView';
 import BrainSlot, { NoBrain } from './Slot';
 import BrainToolbar from './Toolbar';
 
@@ -56,6 +57,7 @@ function Rail() {
         <h2 className="rail-h">{t('Concept states')}</h2>
         <Chips id="bstates" kind="many" label={t('Concept states')} value={STATES.filter((s) => f.states.has(s))}
           options={STATES.map((s) => ({ value: s, label: <State s={STATE_SHAPE[s]} word={stateWord(s)} /> }))} onToggle={(s) => toggleState(s)} />
+        <Rails />
         <h2 className="rail-h">{t('Outline')}</h2>
         <Outline />
       </div>

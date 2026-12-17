@@ -4243,6 +4243,22 @@ void main() {
         select(i, true);
         return true;
       },
+      // Frame a set of pages together (the camera-fit of a topic, round their middle); ids it does not have are skipped, none known is a no-op.
+      frameIds(ids) {
+        const ks = [];
+        for (const id of ids || []) { const i = idIndex.get(String(id)); if (i !== undefined) ks.push(i); }
+        if (!ks.length) return false;
+        let x = 0, y = 0, z = 0;
+        for (const i of ks) { x += tp3(i, 0); y += tp3(i, 1); z += tp3(i, 2); }
+        x /= ks.length; y /= ks.length; z /= ks.length;
+        let sp = 0;
+        for (const i of ks) sp += Math.hypot(tp3(i, 0) - x, tp3(i, 1) - y, tp3(i, 2) - z);
+        sp /= ks.length;
+        focus = -1;
+        retint();
+        fly(viewToward(x, y, z, V3 ? 0.5 + sp * 4 : Math.max(0.3, Math.min(1.0, sp * 3))));
+        return true;
+      },
       // Fly to a page and show its neighbourhood: its fibres carry trails, the page glimmers.
       explore(id) {
         const i = idIndex.get(String(id));

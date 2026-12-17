@@ -407,13 +407,25 @@ export const focusLobe = (id: string | null) => {
   mapFrame.set({ lobe: id, n: mapFrame.get().n + 1 });
 };
 
-/** Pick a page and fly to it in the 3D view (the List's page button, "Show in brain"). */
-export async function showInBrain(id: string) {
+/** Show the Brain tab's 3D stage with the engine on it; false when there is no 3D (the 2D map shows instead). */
+async function toBrain(): Promise<boolean> {
   show('brain');
   setView(bs.get().failed ? '2d' : '3d');
   await frames(2); // the section shows first
-  if (bs.get().failed || !slots.brain) { choose(id); return; }
+  if (bs.get().failed || !slots.brain) return false;
   placeBrain(slots.brain, 'brain');
+  return true;
+}
+/** Frame all the pages of some topics together in the 3D view (the rail's "have no links between them"). */
+export async function frameTopics(lobeIds: string[]) {
+  const m = model();
+  if (!m || !(await toBrain())) return;
+  const want = new Set(lobeIds);
+  brain.frameIds(m.home.pages.filter((p) => want.has(p.cluster ?? '')).map((p) => p.id));
+}
+/** Pick a page and fly to it in the 3D view (the List's page button, "Show in brain"). */
+export async function showInBrain(id: string) {
+  if (!(await toBrain())) { choose(id); return; }
   if (!brain.flyTo(id)) { // filtered out: show everything, then fly
     resetFilters();
     brain.flyTo(id);
