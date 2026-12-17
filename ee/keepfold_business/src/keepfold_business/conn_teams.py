@@ -292,10 +292,7 @@ class Teams(conn_graph.GraphHooks):
         else:
             rows = self._pages(http, f"{self.g.base}/teams/{team}/channels/{chan}/allMembers")
             readers = {conn.principal(self.cid, "u", o) for o in self._readers_of(http, rows)}
-        digest = digest_of(kind, *sorted(readers))
-        if digest == etag:
-            raise conn.Unchanged
-        return conn.Acl(scope, frozenset(readers), False, digest)
+        return conn.acl_unless_unchanged(scope, readers, etag, digest_of(kind, *sorted(readers)))
 
     def members(self, http) -> list[tuple[str, str]]:
         """X1: `(team id, user id)` for each team that has a standard channel (the only channels
