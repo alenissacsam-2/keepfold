@@ -615,6 +615,25 @@ def test_a_yoruba_word_with_tone_marks_finds_its_own_note(vault):
     assert ids(idx.find(eko)) == ["ekola"] == ids(idx.find("eko")) == ids(idx.find("Ekọ"))
 
 
+def test_vietnamese_and_hausa_letters_that_do_not_decompose_meet_their_plain_spelling(vault):
+    """đ and the Hausa hooked letters have no accent to strip: typed plain they must still meet."""
+    notes = {
+        "hanoi": "đường học",
+        "kano": "ƙasar ɗalibi ɓarna ƴar",
+        "upper": "Đang Ƙofa Ɗan Ɓala Ƴuwa",
+        "plain": "dang kofa dan bala yuwa",  # the plain spelling, a note of its own
+    }
+    for name, body in notes.items():
+        vault.create_note("note", name, {"title": name}, f"# x\n{body}\n")
+    idx = Index(vault, Catalog.load(vault))
+    assert ids(idx.find("duong")) == ["hanoi"] == ids(idx.find("đường"))
+    for plain in ("kasar", "dalibi", "barna", "yar"):
+        assert ids(idx.find(plain)) == ["kano"], plain
+    assert ids(idx.find("ƙasar")) == ["kano"]  # the native spelling still finds it
+    for word in ("dang", "Ƙofa", "yuwa"):  # Đang and dang are one word
+        assert set(ids(idx.find(word))) == {"upper", "plain"}, word
+
+
 def test_phonetic_rows_are_filled_at_the_write_and_a_dropped_page_loses_them(vault):
     """`phon` and `phw` rows are written with the page (the store has no lazy fill): a Latin
     word the full-text index lacks finds the same pages from a parse and from a start from the

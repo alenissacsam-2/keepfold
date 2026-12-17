@@ -91,6 +91,13 @@ def test_latin_unchanged(s):
     assert norm(s) == s
 
 
+def test_latin_letters_that_do_not_decompose_fold_to_their_base():
+    """Vietnamese đ and the Hausa hooked letters have no accent to strip: a plain one folds."""
+    assert norm("đĐ ɗƊ ɓƁ ƙƘ ƴƳ") == "dD dD bB kK yY"
+    assert norm("đường") == "dường"  # the rest of the word is as before
+    assert norm(norm("Đƙ")) == norm("Đƙ") == "Dk"
+
+
 @pytest.mark.parametrize(
     "s",
     [
