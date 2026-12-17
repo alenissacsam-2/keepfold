@@ -7,7 +7,8 @@ them as a line of its own (`lines`), the person's words untouched. Chat pages ke
 under a `### YYYY-MM-DD HH:MM` heading and a `**Me:**` line (chat_import.build); `found` reads
 exactly that shape, so a journal, a note or a coding summary is never touched.
 
-Words: English, Hindi and Malayalam (script and roman), Chinese. Only what names one day:
+Words: English, Hindi and Malayalam (script and roman), Chinese; Bengali, Urdu, Marathi, Telugu,
+Tamil and Nepali from their language packs. Only what names one day:
 tomorrow, yesterday, the day after tomorrow and the day before yesterday (English, Chinese),
 "next" and "last" plus a weekday. A weekday said on its own, "this Friday", "next week", "kal"
 with no tense and "parson" are skipped: a wrong day is worse than none. Hindi "kal" is
@@ -19,11 +20,12 @@ two differ both days are given, earlier first.
 
 from __future__ import annotations
 
+import functools
 import re
 from datetime import date, timedelta
 from typing import NamedTuple
 
-from keepfold import dates
+from keepfold import dates, langpack
 from keepfold.textnorm import WORD_RE, han_text, normalize_for_search
 
 _D = timedelta(days=1)
@@ -110,14 +112,49 @@ _RULES = [
 ]
 
 
+@functools.cache
+def _pack() -> tuple[re.Pattern, tuple]:
+    """(a gate that matches any text a pack rule could read, those rules): the pack languages'
+    "yesterday", "tomorrow", the day before and after, and "next" or "last" before a weekday
+    (`dates.weekdays`). Tried after `_RULES`, so a text they read is read as before."""
+    rules, needles = [], set()
+
+    def add(pattern: str, f, ws) -> None:
+        rules.append((re.compile(pattern, re.IGNORECASE), f))
+        needles.update(dates._needles(ws))
+
+    for key, n in (
+        ("day_before_yesterday", -2),
+        ("day_after_tomorrow", 2),
+        ("yesterday", -1),
+        ("tomorrow", 1),
+    ):
+        if ws := langpack.merged("dates", key):
+            add(rf"{dates._PB}(?:{dates._alt(ws)}){dates._PE}", _rel(n), ws)
+    weekday = {
+        w.casefold(): i
+        for ws in langpack.per_pack("dates", "weekdays").values()
+        for i, w in enumerate(ws)
+    }
+    for key, f in (("next", _next), ("last", _last)):
+        if weekday and (ws := langpack.merged("dates", key)):
+            add(
+                rf"{dates._PB}(?:{dates._alt(ws)})\s+({dates._alt(weekday)}){dates._PE}",
+                lambda m, t, s, f=f: f(t, weekday[m[1].casefold()]),
+                ws | weekday.keys(),
+            )
+    return re.compile(dates._alt(needles) or "(?!)", re.IGNORECASE), tuple(rules)
+
+
 def resolve(text: str, said: date) -> list[Found]:
     """The relative days `text` names, said on `said`, in the order they sit in the text."""
     out: list[Found] = []
+    gate, pack_rules = _pack()
     for sentence in _SENTENCE.split(text):
         taken: list[tuple[int, int]] = []
         got: list[tuple[int, Found]] = []
         scan = sentence.replace("।", " ").replace("॥", " ")  # the danda sits in the word block
-        for rx, f in _RULES:
+        for rx, f in [*_RULES, *pack_rules] if gate.search(scan) else _RULES:
             for m in rx.finditer(scan):
                 if any(m.start() < b and a < m.end() for a, b in taken):
                     continue

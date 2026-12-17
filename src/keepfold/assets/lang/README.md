@@ -2,9 +2,17 @@
 
 One file per language: `<code>.json`, for example `bn.json`. A pack holds what Keepfold needs to search and understand a language besides its interface text. (Interface text lives in `../i18n/<code>.json`; see the translator guide there.) The files are UTF-8 JSON with LF line endings, written with `json.dumps(indent=2, ensure_ascii=False)`. They ship inside the app, so no pack is downloaded.
 
-`keepfold/langpack.py` reads them: `codes()` lists the shipped packs, `load(code)` returns one pack, and a file that is missing, is not JSON, has an unknown field, lacks a required `@meta` key or has the wrong `@meta.code` raises `PackError` naming the file. A pack is read again when the file changes.
+`keepfold/langpack.py` reads them: `codes()` lists the shipped packs, `load(code)` returns one pack, and a file that is missing, is not JSON, has an unknown field, lacks a required `@meta` key or has the wrong `@meta.code` raises `PackError` naming the file. A pack is read again when the file changes. A consumer reads a list field once, through `per_pack(field, part)` (`{code: strings}`) or `merged(field, part)` (all packs as one set); both cache for the life of the process.
 
-No part of the app uses a pack yet. English, Hindi, Malayalam and Chinese keep their rules in code.
+English, Hindi, Malayalam and Chinese keep their rules in code, and a pack never changes them: a pack word that one of those languages already uses (a Roman Hindi `ki`, `na`, `kal`, the Hindi `काल` that means "era") is left out of the pack, and the Marathi `मे` (May) is never read as a month because Hindi types `में` that way. The packs of Bengali, Urdu, Marathi, Telugu, Tamil and Nepali are read by:
+
+| Field | Read by |
+|---|---|
+| `dates` | `dates.when` (every key, with `weekdays` and `months`), `reldates` (`yesterday`, `tomorrow`, `day_before_yesterday`, `day_after_tomorrow`, `next`, `last`, `weekdays`) |
+| `stopwords`, `frames` | `semantic.query_words` (stopwords, and each frame as a word run cut out of a question), `cascade` (stopwords: a name pair or content word never holds one), `implicit` (stopwords and one-word frames: never a subject word) |
+| `negators` | `night.nli` (a line that holds one says no) |
+| `markers` | `nli_model.form_of` (the form of a text that holds one, as `bn-roman`, `mr-deva`, `ta-taml`; not a form of `GATE`, so the model arm skips it) |
+| `watch` | `chat.watch_answers` (a first-person "I watched" form: the question is about the person's own watching, and the form is no topic) |
 
 ## Fields
 
@@ -16,15 +24,16 @@ Every field except `@meta` is optional. A field that is missing means "this pack
 | `script` | `ranges`: the Unicode blocks of the language's own script, as `"0980-09FF"` (hex, both ends included). For a Brahmic script, `brahmic_base` (the block's first code point, as `"0980"`) and `translit`: how it is turned into Latin letters for phonetic search (see below) | `ranges` set when the pack is created; the rest by hand |
 | `fold` | Characters that must match as one when text is indexed and searched | by hand, one rule at a time |
 | `loanwords` | English words as the language writes them, for matching (`"phone": ["ফোন"]`) | model draft, then checked |
-| `markers` | Short Latin-letter words that show a question is in this language written in Latin letters | model draft |
+| `markers` | Short words that show a text is in this language: Latin-letter words for romanised text, and, for a language whose script another language shares (Marathi and Nepali with Hindi, Urdu with Arabic), distinctive words in that script. No word may be a marker of two packs | model draft |
 | `stopwords` | Function words dropped from a query: `script` and `roman` lists. Never a topic word | seeded from a public list, trimmed by hand |
-| `frames` | Phrases that wrap a question and say nothing about its topic ("tell me about ...") | model draft |
-| `dates` | `weekdays` (7 names, Monday first), `months` (12 names, January first), plus the words and templates for "today", "yesterday", "n days ago" and so on | `weekdays` and `months` generated; the rest model draft |
+| `frames` | `script` and `roman` lists of phrases that wrap a question and say nothing about its topic ("tell me about ..."); a phrase of one word is also a function word | model draft |
+| `dates` | `weekdays` (7 names, Monday first), `months` (12 names, January first), plus lists of words, script and roman together, for `today`, `yesterday`, `tomorrow`, `day_before_yesterday`, `day_after_tomorrow`, `last_week`, `this_week`, `last_month`, `this_month`, the words `next` and `last` before a weekday, and the templates `n_days_ago`, `n_weeks_ago`, `n_months_ago`, each of which starts with `{n} ` (the count, in digits) | `weekdays` and `months` generated; the rest model draft |
 | `digits` | The 10 digits of the language's own numbering system, 0 to 9 in order, as one string | generated |
 | `negators` | Words that turn a sentence into its opposite | model draft |
+| `watch` | First-person "I watched" forms (`dekhechi`, `দেখেছি`), for the question "what did I watch" | model draft |
 | `models` | For each search preset, the evidence that it works for the language and the benchmark score, once measured | copied from papers with their source; scores filled only by `scripts/bench_search.py` |
 
-`fold`, `script` and `loanwords` change what is stored in the search index. They are hashed into `index_cols.FOLDS`, so editing one makes the app re-derive old indexes. All other fields only change how a question is read, so they stay out of that hash and an edit costs no re-index.
+`fold`, `script` and `loanwords` change what is stored in the search index, and so do the `dates` keys `reldates` reads while a page is derived (`langpack.INDEX_DATES`: it adds the days a chat turn names to its search text). They are hashed into `index_cols.FOLDS`, so editing one makes the app re-derive old indexes. All other fields only change how a question is read, so they stay out of that hash and an edit costs no re-index. `stopwords` also decide the name keys of the graph (`cascade.names`); that table is stamped by `graph.RULE` and the stopwords themselves (`graph._rule`), not by `FOLDS`, so an edit refills the name keys.
 
 ### `script.translit`
 

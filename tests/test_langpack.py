@@ -132,7 +132,7 @@ def test_the_index_fields_change_folds_and_the_query_fields_do_not(lang_dir):
     for field, value in {
         "stopwords": {"script": ["এবং"], "roman": []},
         "markers": ["ami"],
-        "dates": {"weekdays": ["a"] * 7},
+        "dates": {"n_days_ago": ["{n} din age"], "today": ["aaj"]},
         "digits": "0123456789",
         "negators": ["na"],
     }.items():
@@ -140,6 +140,25 @@ def test_the_index_fields_change_folds_and_the_query_fields_do_not(lang_dir):
             lang_dir, fold={"chars": {}}, script={"ranges": ["0980-09FF"]}, **{field: value}
         )
         assert same == base, field
+
+
+@pytest.mark.parametrize("key", langpack.INDEX_DATES)
+def test_the_dates_keys_reldates_reads_change_folds(lang_dir, key):
+    """reldates adds the days a chat turn names to its search text, so the words it reads are
+    part of what an index holds."""
+    base = folds_with(lang_dir, fold={"chars": {}}, dates={key: ["a"]})
+    assert folds_with(lang_dir, fold={"chars": {}}, dates={key: ["b"]}) != base
+
+
+def test_per_pack_and_merged_read_a_list_field(lang_dir):
+    write_pack(lang_dir, "xx", stopwords={"script": ["a", "b"], "roman": ["c"]}, negators=["n"])
+    write_pack(lang_dir, "yy", stopwords={"script": ["b"]}, dates={"today": ["t"]})
+    assert langpack.per_pack("stopwords", "script") == {"xx": ("a", "b"), "yy": ("b",)}
+    assert langpack.merged("stopwords", "script") == {"a", "b"}
+    assert langpack.merged("stopwords", "roman") == {"c"}
+    assert langpack.per_pack("negators") == {"xx": ("n",)}
+    assert langpack.merged("dates", "today") == {"t"}
+    assert langpack.merged("watch") == frozenset()  # no pack says anything about it
 
 
 def test_loanwords_change_folds(lang_dir):

@@ -6,8 +6,11 @@ day they meant when it was written, so the line still says it a month later."""
 
 from __future__ import annotations
 
+import functools
 import re
 from datetime import date, timedelta
+
+from keepfold import langpack
 
 # whole month names or their short forms only: "market", "decisions" or "novel" are not months
 _M = (
@@ -595,11 +598,117 @@ _RULES = [  # first match wins. "last week" is the Monday-to-Sunday week before 
 _RULES = [(re.compile(p, re.IGNORECASE), f) for p, f in _RULES]
 
 
+# ---- Bengali, Urdu, Marathi, Telugu, Tamil, Nepali: read from their language packs --------------
+# The words are `dates.*` of assets/lang/<code>.json, merged over the packs, and the rules are
+# built on the first text that holds one of them. They come after every rule above, so a text
+# those rules read is read as before. The boundaries are `_B` and `_E` over these scripts' blocks
+# too. shortcut: a count is digits (native ones too), not a number word; a month name takes no
+# case suffix (Tamil "ஜனவரியில்", Bengali "জানুয়ারিতে" are not read); add them when asked.
+_PIN = _IN + r"\u0980-\u09ff\u0b80-\u0bff\u0c00-\u0c7f\u0600-\u06ff"
+_PB, _PE = rf"(?<![{_PIN}])", rf"(?![{_PIN}])"
+_PACK_SKIP = frozenset({"मे"})  # Marathi May; Hindi "में" is often typed this way: never a month
+
+
+def _alt(words) -> str:
+    """The words as one alternation, longest first, a space matching any run of spaces."""
+    ordered = sorted(set(words), key=len, reverse=True)
+    return "|".join(r"\s+".join(map(re.escape, w.split())) for w in ordered)
+
+
+def _pack_weekday(weekday: dict):
+    def f(m, t: date) -> tuple[date, date]:
+        if m[2]:  # "next Monday" names no past day (ValueError: the next rule is tried)
+            raise ValueError(m[0])
+        back = (t.weekday() - weekday[m[3].casefold()]) % 7 or 7 * bool(m[1])
+        return (t - back * _D,) * 2
+
+    return f
+
+
+def _needles(words) -> set[str]:
+    """The longest word of each phrase: a text holding none of them holds no phrase."""
+    return {max(w.replace("{n}", "").split(), key=len) for w in words}
+
+
+def _day_of(m, month: dict, t: date) -> date:
+    """ "15 জানুয়ারি 2026": the day, its year optional as `_ymd`'s."""
+    return _ymd(int(m[3]) if m[3] else None, month[m[2].casefold()] + 1, int(m[1]), t)
+
+
+@functools.cache
+def _pack() -> tuple[re.Pattern, tuple]:
+    """(a gate that matches any text one of the rules could read, the rules in order)."""
+
+    def words(key: str) -> frozenset:
+        return langpack.merged("dates", key) - _PACK_SKIP
+
+    rules, needles = [], set()
+
+    def add(pattern: str, f, ws) -> None:
+        rules.append((re.compile(pattern, re.IGNORECASE), f))
+        needles.update(_needles(ws))
+
+    for key, unit in (("n_days_ago", "day"), ("n_weeks_ago", "week"), ("n_months_ago", "month")):
+        if ws := words(key):  # "{n} din age": the count first, in every template
+            tails = {w.removeprefix("{n}").strip() for w in ws}
+            add(
+                rf"{_PB}(\d{{1,3}})\s+(?:{_alt(tails)}){_PE}",
+                lambda m, t, u=unit: _around(int(m[1]), u, t),
+                tails,
+            )
+    for key, f in (
+        ("day_before_yesterday", lambda m, t: (t - 2 * _D,) * 2),
+        ("day_after_tomorrow", lambda m, t: (t + 2 * _D,) * 2),
+        ("yesterday", lambda m, t: (t - _D,) * 2),
+        ("tomorrow", lambda m, t: (t + _D,) * 2),
+        ("today", lambda m, t: (t, t)),
+        ("last_week", lambda m, t: (_monday(t) - 7 * _D, _monday(t) - _D)),
+        ("this_week", lambda m, t: (_monday(t), t)),
+        ("last_month", _last_month),
+        ("this_month", lambda m, t: (t.replace(day=1), t)),
+    ):
+        if ws := words(key):
+            add(rf"{_PB}(?:{_alt(ws)}){_PE}", f, ws)
+    month = {
+        w.casefold(): i
+        for ws in langpack.per_pack("dates", "months").values()
+        for i, w in enumerate(ws)
+        if w not in _PACK_SKIP
+    }
+    if month:
+        names = _alt(month)
+        add(
+            rf"{_PB}(\d{{1,2}})\s+({names})(?:\s+(\d{{4}}))?{_PE}",
+            lambda m, t: (_day_of(m, month, t),) * 2,
+            month,
+        )
+        add(
+            rf"{_PB}(?:(\d{{4}})\s+)?({names})(?:\s+(\d{{4}}))?{_PE}",
+            lambda m, t: _month(_MONTHS[month[m[2].casefold()]], m[1] or m[3], t),
+            month,
+        )
+    weekday = {
+        w.casefold(): i
+        for ws in langpack.per_pack("dates", "weekdays").values()
+        for i, w in enumerate(ws)
+    }
+    if weekday:  # as `_iweekday`: the most recent such day, a week back with a "last" before it
+        last, nxt = _alt(words("last")) or "(?!)", _alt(words("next")) or "(?!)"
+        add(
+            rf"{_PB}(?:(?:({last})|({nxt}))\s+)?({_alt(weekday)}){_PE}",
+            _pack_weekday(weekday),
+            weekday,
+        )
+    gate = re.compile(_alt(needles) or "(?!)", re.IGNORECASE)
+    return gate, tuple(rules)
+
+
 def _when(
     text: str, today: date, first: date | None = None
 ) -> tuple[date, date, tuple[int, int]] | None:
     """As `when`, with the matched span."""
-    for rx, f in _RULES:
+    gate, pack_rules = _pack()
+    for rx, f in [*_RULES, *pack_rules] if gate.search(text or "") else _RULES:
         if m := rx.search(text or ""):
             try:
                 lo, hi = f(m, today)

@@ -18,6 +18,108 @@
       "0900-097F"
     ]
   },
+  "markers": [
+    "छ",
+    "छन्",
+    "छैन",
+    "थियो",
+    "भयो",
+    "मेरो",
+    "मलाई",
+    "हामी",
+    "हाम्रो",
+    "तपाईं",
+    "गरेको",
+    "भन्ने",
+    "हुन्छ",
+    "chha",
+    "chhan",
+    "chhaina",
+    "thiyo",
+    "bhayo",
+    "mero",
+    "malai",
+    "hamro",
+    "tapai",
+    "gareko",
+    "bhane",
+    "huncha",
+    "hoina"
+  ],
+  "stopwords": {
+    "script": [
+      "र",
+      "नै",
+      "पनि",
+      "लाई",
+      "देखि",
+      "सम्म",
+      "छ",
+      "छन्",
+      "थियो",
+      "थिए",
+      "भयो",
+      "हुन्छ",
+      "हुन्",
+      "म",
+      "मेरो",
+      "मलाई",
+      "हामी",
+      "हाम्रो",
+      "तपाईं",
+      "तिमी",
+      "तिम्रो",
+      "उनी",
+      "यो",
+      "त्यो",
+      "यी",
+      "कसरी",
+      "किन",
+      "कहिले",
+      "कति",
+      "कुन",
+      "भने",
+      "लागि",
+      "अनि",
+      "पछि"
+    ],
+    "roman": [
+      "lai",
+      "samma",
+      "thiyo",
+      "bhayo",
+      "huncha",
+      "mero",
+      "malai",
+      "hami",
+      "hamro",
+      "tapai",
+      "timi",
+      "timro",
+      "tyo",
+      "kasari",
+      "kina",
+      "kahile",
+      "kati",
+      "kun"
+    ]
+  },
+  "frames": {
+    "script": [
+      "मलाई भन्नुहोस्",
+      "मलाई भन",
+      "भन त",
+      "तपाईंलाई याद छ",
+      "कति पटक"
+    ],
+    "roman": [
+      "malai bhannus",
+      "malai bhana",
+      "bhana ta",
+      "tapailai yaad chha",
+      "kati patak"
+    ]
+  },
   "dates": {
     "weekdays": [
       "सोमबार",
@@ -41,7 +143,102 @@
       "अक्टोबर",
       "नोभेम्बर",
       "डिसेम्बर"
+    ],
+    "today": [
+      "आज",
+      "aaja"
+    ],
+    "yesterday": [
+      "हिजो",
+      "hijo"
+    ],
+    "tomorrow": [
+      "भोलि",
+      "bholi"
+    ],
+    "day_before_yesterday": [
+      "अस्ति",
+      "asti"
+    ],
+    "n_days_ago": [
+      "{n} दिन अघि",
+      "{n} दिन अगाडि",
+      "{n} दिन पहिले",
+      "{n} din aghi",
+      "{n} din agadi",
+      "{n} din pahile"
+    ],
+    "n_weeks_ago": [
+      "{n} हप्ता अघि",
+      "{n} हप्ता अगाडि",
+      "{n} हप्ता पहिले",
+      "{n} hapta aghi",
+      "{n} hapta agadi"
+    ],
+    "n_months_ago": [
+      "{n} महिना अघि",
+      "{n} महिना अगाडि",
+      "{n} महिना पहिले",
+      "{n} mahina aghi",
+      "{n} mahina agadi"
+    ],
+    "last_week": [
+      "गत हप्ता",
+      "गएको हप्ता",
+      "पछिल्लो हप्ता",
+      "अघिल्लो हप्ता",
+      "gat hapta",
+      "gayeko hapta",
+      "pachillo hapta"
+    ],
+    "this_week": [
+      "यो हप्ता",
+      "यस हप्ता",
+      "yo hapta"
+    ],
+    "last_month": [
+      "गत महिना",
+      "गएको महिना",
+      "अघिल्लो महिना",
+      "gat mahina",
+      "gayeko mahina"
+    ],
+    "this_month": [
+      "यो महिना",
+      "यस महिना",
+      "yo mahina"
+    ],
+    "next": [
+      "आउने",
+      "आगामी",
+      "अर्को"
+    ],
+    "last": [
+      "गत",
+      "गएको",
+      "अघिल्लो"
     ]
   },
-  "digits": "०१२३४५६७८९"
+  "digits": "०१२३४५६७८९",
+  "negators": [
+    "छैन",
+    "छैनन्",
+    "होइन",
+    "थिएन",
+    "भएन",
+    "chhaina",
+    "chaina",
+    "hoina",
+    "thiyena",
+    "bhayena"
+  ],
+  "watch": [
+    "हेरें",
+    "हेरेँ",
+    "देखेको",
+    "हेरेको",
+    "dekheko",
+    "hereko",
+    "heren"
+  ]
 }

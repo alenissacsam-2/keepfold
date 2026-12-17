@@ -28,6 +28,138 @@
       }
     }
   },
+  "markers": [
+    "నేను",
+    "నా",
+    "నాకు",
+    "మేము",
+    "నువ్వు",
+    "మీరు",
+    "లేదు",
+    "ఉంది",
+    "ఉన్నాయి",
+    "అది",
+    "ఇది",
+    "ఏమిటి",
+    "ఎందుకు",
+    "ఎలా",
+    "ఎక్కడ",
+    "ఎప్పుడు",
+    "ఎవరు",
+    "ఎంత",
+    "మరియు",
+    "కానీ",
+    "nenu",
+    "naaku",
+    "meeru",
+    "ledu",
+    "undi",
+    "unnayi",
+    "emiti",
+    "enduku",
+    "ekkada",
+    "eppudu",
+    "evaru",
+    "mariyu",
+    "chesanu",
+    "chusanu",
+    "vachanu",
+    "baagundi"
+  ],
+  "stopwords": {
+    "script": [
+      "మరియు",
+      "కానీ",
+      "లేదా",
+      "ఈ",
+      "ఆ",
+      "ఇది",
+      "అది",
+      "ఇవి",
+      "అవి",
+      "నేను",
+      "మేము",
+      "మనం",
+      "నువ్వు",
+      "మీరు",
+      "అతను",
+      "ఆమె",
+      "వారు",
+      "నా",
+      "నాకు",
+      "మా",
+      "నీ",
+      "మీ",
+      "అతని",
+      "ఏమిటి",
+      "ఎవరు",
+      "ఎక్కడ",
+      "ఎప్పుడు",
+      "ఎందుకు",
+      "ఎలా",
+      "ఎంత",
+      "ఏ",
+      "కూడా",
+      "ఉంది",
+      "ఉన్నాయి",
+      "ఉన్నారు",
+      "ఉన్నాను",
+      "లేదు",
+      "కాదు",
+      "అని",
+      "అనే",
+      "కోసం",
+      "నుండి",
+      "వరకు"
+    ],
+    "roman": [
+      "mariyu",
+      "leda",
+      "idi",
+      "avi",
+      "nenu",
+      "memu",
+      "manam",
+      "nuvvu",
+      "meeru",
+      "atanu",
+      "aame",
+      "vaaru",
+      "naaku",
+      "maa",
+      "emiti",
+      "evaru",
+      "ekkada",
+      "eppudu",
+      "enduku",
+      "kooda",
+      "undi",
+      "unnayi",
+      "unnaru",
+      "ledu",
+      "kaadu",
+      "ane",
+      "kosam",
+      "nundi",
+      "varaku"
+    ]
+  },
+  "frames": {
+    "script": [
+      "నాకు చెప్పు",
+      "నాకు చెప్పండి",
+      "చెప్పు చూద్దాం",
+      "గుర్తుందా",
+      "ఎన్ని సార్లు",
+      "ఎన్ని"
+    ],
+    "roman": [
+      "naaku cheppu",
+      "naaku cheppandi",
+      "cheppu chuddam",
+      "gurthunda"
+    ]
+  },
   "dates": {
     "weekdays": [
       "సోమవారం",
@@ -51,7 +183,108 @@
       "అక్టోబర్",
       "నవంబర్",
       "డిసెంబర్"
+    ],
+    "today": [
+      "ఈరోజు",
+      "ఈ రోజు",
+      "ఇవాళ",
+      "ee roju",
+      "eeroju",
+      "ivala",
+      "ivaala"
+    ],
+    "yesterday": [
+      "నిన్న",
+      "ninna"
+    ],
+    "tomorrow": [
+      "రేపు",
+      "repu"
+    ],
+    "day_before_yesterday": [
+      "మొన్న",
+      "monna"
+    ],
+    "day_after_tomorrow": [
+      "ఎల్లుండి",
+      "ellundi"
+    ],
+    "n_days_ago": [
+      "{n} రోజుల క్రితం",
+      "{n} రోజు క్రితం",
+      "{n} రోజుల ముందు",
+      "{n} rojula kritham",
+      "{n} roju kritham",
+      "{n} rojula mundu"
+    ],
+    "n_weeks_ago": [
+      "{n} వారాల క్రితం",
+      "{n} వారం క్రితం",
+      "{n} వారాల ముందు",
+      "{n} varala kritham",
+      "{n} vaaram kritham"
+    ],
+    "n_months_ago": [
+      "{n} నెలల క్రితం",
+      "{n} నెల క్రితం",
+      "{n} నెలల ముందు",
+      "{n} nelala kritham",
+      "{n} nela kritham"
+    ],
+    "last_week": [
+      "గత వారం",
+      "క్రితం వారం",
+      "పోయిన వారం",
+      "gata vaaram",
+      "poyina vaaram"
+    ],
+    "this_week": [
+      "ఈ వారం",
+      "ee vaaram"
+    ],
+    "last_month": [
+      "గత నెల",
+      "క్రితం నెల",
+      "పోయిన నెల",
+      "gata nela",
+      "poyina nela"
+    ],
+    "this_month": [
+      "ఈ నెల",
+      "ee nela"
+    ],
+    "next": [
+      "వచ్చే",
+      "తదుపరి"
+    ],
+    "last": [
+      "గత",
+      "పోయిన",
+      "క్రితం"
     ]
   },
-  "digits": "౦౧౨౩౪౫౬౭౮౯"
+  "digits": "౦౧౨౩౪౫౬౭౮౯",
+  "negators": [
+    "లేదు",
+    "కాదు",
+    "వద్దు",
+    "లేవు",
+    "కావు",
+    "ledu",
+    "kaadu",
+    "vaddu",
+    "levu",
+    "kaavu"
+  ],
+  "watch": [
+    "చూశాను",
+    "చూసాను",
+    "చూశాం",
+    "చూసాం",
+    "చూసా",
+    "chusanu",
+    "chushanu",
+    "chusaa",
+    "chusam"
+  ]
 }
