@@ -29,6 +29,7 @@ import setup_names  # noqa: E402
 import setup_processes  # noqa: E402
 import setup_progress as sp  # noqa: E402
 import setup_registry  # noqa: E402
+import setup_uninstall  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("setup_app", ROOT / "installer" / "setup_app.py")
 setup_app = importlib.util.module_from_spec(_spec)
@@ -44,6 +45,7 @@ SETUP_MODULES = (
     setup_acl,
     setup_delete,
     setup_cortex,
+    setup_uninstall,
 )
 
 
@@ -103,8 +105,8 @@ def test_merge_path_appends_once():
 
 
 def test_drop_path_keeps_the_rest():
-    assert setup_app.drop_path(rf"C:\a;{BIN}\;%X%\y;{BIN.lower()}", BIN) == r"C:\a;%X%\y"
-    assert setup_app.drop_path(BIN, BIN) == ""
+    assert setup_registry.drop_path(rf"C:\a;{BIN}\;%X%\y;{BIN.lower()}", BIN) == r"C:\a;%X%\y"
+    assert setup_registry.drop_path(BIN, BIN) == ""
 
 
 def test_uv_env_keeps_everything_in_the_folder(tmp_path):
@@ -787,7 +789,7 @@ def test_an_update_renames_this_installs_keepfold_shortcuts(tmp_path, monkeypatc
     d = tmp_path / "Keepfold"
     exe = app_exe.path(d)
     for lnk in (menu, desk):  # 0.6.1's shortcuts, one to the older launcher
-        lnk.with_name(setup_app.OLD_LNK).write_text(str(d / "bin" / "keepfold-app.exe"))
+        lnk.with_name(setup_names.OLD_LNK).write_text(str(d / "bin" / "keepfold-app.exe"))
     said = []
     REAL_MAKE_SHORTCUTS(d, said.append, existing_only=True)
     for lnk in (menu, desk):
@@ -799,20 +801,25 @@ def test_an_update_renames_this_installs_keepfold_shortcuts(tmp_path, monkeypatc
 def test_an_update_adds_no_shortcut_the_user_deleted(tmp_path, monkeypatch):
     menu, desk = _fake_links(monkeypatch, tmp_path)
     d = tmp_path / "Keepfold"
-    menu.with_name(setup_app.OLD_LNK).write_text(str(app_exe.path(d)))
-    other = desk.with_name(setup_app.OLD_LNK)  # another copy's (a sibling folder): not this one's
+    menu.with_name(setup_names.OLD_LNK).write_text(str(app_exe.path(d)))
+    other = desk.with_name(setup_names.OLD_LNK)  # another copy's (a sibling folder): not this one's
     other.write_text(str(tmp_path / "Keepfold2" / "bin" / "keepfold-app.exe"))
     REAL_MAKE_SHORTCUTS(d, lambda s: None, existing_only=True)
     assert sorted(p.name for p in menu.parent.iterdir()) == ["Keepfold.lnk"]
-    assert sorted(p.name for p in desk.parent.iterdir()) == [setup_app.OLD_LNK]  # no Desktop one
+    assert sorted(p.name for p in desk.parent.iterdir()) == [setup_names.OLD_LNK]  # no Desktop one
     # a fresh install makes both, and still leaves another copy's old shortcut alone
     REAL_MAKE_SHORTCUTS(d, lambda s: None)
-    assert sorted(p.name for p in desk.parent.iterdir()) == [setup_app.OLD_LNK, "Keepfold.lnk"]
+    assert sorted(p.name for p in desk.parent.iterdir()) == [setup_names.OLD_LNK, "Keepfold.lnk"]
 
 
 def test_uninstall_removes_both_shortcut_names(tmp_path, calls, monkeypatch):
     menu, desk = _fake_links(monkeypatch, tmp_path)
-    for lnk in (menu, desk, menu.with_name(setup_app.OLD_LNK), desk.with_name(setup_app.OLD_LNK)):
+    for lnk in (
+        menu,
+        desk,
+        menu.with_name(setup_names.OLD_LNK),
+        desk.with_name(setup_names.OLD_LNK),
+    ):
         lnk.write_text("x")
     d = tmp_path / "Keepfold"
     _install_tree(d)
@@ -951,8 +958,8 @@ def test_upgrade_from_the_default_folder(tmp_path, payload, calls, upgrade, monk
     )
     _patch(monkeypatch, "get_user_path", lambda: f"C:\\a;{old / 'bin'}")
     menu, desk = _fake_links(monkeypatch, tmp_path)
-    menu.with_name(setup_app.OLD_LNK).write_text(str(old_app))
-    desk.with_name(setup_app.OLD_LNK).write_text(r"C:\Elsewhere\Cortex.exe")  # not this one's
+    menu.with_name(setup_names.OLD_LNK).write_text(str(old_app))
+    desk.with_name(setup_names.OLD_LNK).write_text(r"C:\Elsewhere\Cortex.exe")  # not this one's
     opts = setup_app.parse_args([])
     d = opts.dir
     assert d == (old.parent / "Keepfold").resolve()
@@ -965,8 +972,8 @@ def test_upgrade_from_the_default_folder(tmp_path, payload, calls, upgrade, monk
         "Keepfold browse receiver": f'"{d / "bin" / "keepfold-receiver.exe"}" --vault "{vault}"',
     }
     assert upgrade.keys == {setup_names.UNINSTALL_KEY: d}  # the old entry is gone
-    assert not menu.with_name(setup_app.OLD_LNK).exists()
-    assert desk.with_name(setup_app.OLD_LNK).exists()
+    assert not menu.with_name(setup_names.OLD_LNK).exists()
+    assert desk.with_name(setup_names.OLD_LNK).exists()
     # migrate only after the new install, and the old install goes only after it answered
     assert [c[0] for c in calls] == ["run", "exe", "path", "lnk", "reg", "migrate", "path", "unreg"]
     assert calls[5][1] == [str(d / "bin" / "keepfold.exe"), "migrate", "--json"]
