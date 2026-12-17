@@ -21,7 +21,6 @@ __all__ = [
     "notes",
     "vault",
     "indexed",
-    "SEARCH_NAMES",
     "embedding",
     "cloud",
     "imports",
@@ -108,10 +107,6 @@ def indexed(root: Path) -> str | None:
     return max(
         filter(None, (when(p), when(Path(f"{p}-wal")) if p.is_file() else None)), default=None
     )
-
-
-# the search model presets (semantic.PRESETS) as the app names them
-SEARCH_NAMES = {"fast": "Fast", "meaning": "Best for meaning"}
 
 
 def embedding(root: Path | None = None) -> dict:

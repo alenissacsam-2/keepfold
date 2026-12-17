@@ -27,7 +27,12 @@ WAL_CAP = 64 << 20  # the scan thread's idle step truncates a WAL bigger than th
 # rows, and a store stamped by one of these is current, not re-derived (a 200k-page vault takes
 # minutes, and a find waits for each batch). Add the old hash here (not in index_cols, whose text
 # is hashed) in the commit that makes such an edit; a change that alters a row never goes here.
-FOLDS_SAME = frozenset({"b7778e345880df32"})  # main before the style pass
+FOLDS_SAME = frozenset(
+    {
+        "b7778e345880df32",  # main before the style pass
+        "86964b19082f0f91",  # main before batch 2o (comment edits only, same AST)
+    }
+)
 LAZY_ABOVE = 200_000  # pages above which `rows()` holds no body (config index.lazy_bodies_above)
 BODY_MEMO_MAX = 32  # pages whose body the last find's winners left in `IndexStore.body`'s memo
 BODY_MEMO_BYTES = 2 << 20  # and the text they may hold together

@@ -33,8 +33,12 @@ __all__ = [
     "moved_row",
     "archive_row",
     "git_row",
+    "SEARCH_NAMES",
 ]
 
+
+# the search model presets (semantic.PRESETS) as the app names them; t() translates them
+SEARCH_NAMES = {"fast": "Fast", "meaning": "Best for meaning"}
 
 TEMP_VAULT = (
     "This notes folder is in a temporary folder. Windows can empty it at any time. "
@@ -150,7 +154,7 @@ def _search_model_row(e: dict) -> dict:
         "embed",
         t("Search model"),
         "ok",
-        t("downloaded, {name} in use", name=t(facts.SEARCH_NAMES[e["active"]])),
+        t("downloaded, {name} in use", name=t(SEARCH_NAMES[e["active"]])),
         t("Finds notes by meaning, not just matching words.") + _building_note(e),
     )
 
@@ -159,7 +163,7 @@ def _building_note(e: dict) -> str:
     """The sentence about a chosen preset whose index is still being built, or nothing."""
     if not e["pending"]:
         return ""
-    return " " + t("{name} is building its index.", name=t(facts.SEARCH_NAMES[e["pending"]]))
+    return " " + t("{name} is building its index.", name=t(SEARCH_NAMES[e["pending"]]))
 
 
 def _apps_row(root: Path | None, has_vault: bool) -> dict:
