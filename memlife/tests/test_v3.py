@@ -201,7 +201,7 @@ def test_evidence_surfaces_that_differ_are_whole_sentences_in_the_session(v2, v3
                         assert e["surface"] in s["turns"][0]["text"]
 
 
-# ---- S17 and S18 on the hand-written text -------------------------------------------------------
+# ---- cue-trigger and multi-hop on the hand-written text ------------------------------------
 def tokens(text):
     out = set()
     for w in re.split(r"[\s\-]+", textnorm.norm(text)):
@@ -251,8 +251,9 @@ def test_no_question_template_contains_any_bridge_or_value(form):
 
 @pytest.mark.parametrize("form", ROMAN)
 def test_no_pool_value_hides_in_a_template_label_or_filler(form):
-    """A key may only be found where it is planted: no S18 value occurs in any v1 or S17 text,
-    and no pool word that the questions key on occurs in any filler, label or template."""
+    """A key may only be found where it is planted: no multi-hop value occurs in any v1 or
+    cue-trigger text, and no pool word that the questions key on occurs in any filler, label or
+    template."""
     L = load(form, 3)
     s18 = [v for p in S18_POOLS for v in L.pools[p]]
     others = [s for k, v in L.T.items() if not k.startswith("hop_") for s in v]

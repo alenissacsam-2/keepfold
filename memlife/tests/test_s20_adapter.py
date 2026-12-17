@@ -1,7 +1,7 @@
-"""R82 L7b: the Keepfold adapters on S20 (procedural lessons). The adapters read the session
-`lesson` field the way an owner and an AI app would through Keepfold: an owner playbook in L1's
-shape, the owner's Retire for a correction, nothing for a web tip; `task` serves prime's
-Playbooks lines first. One real v4 dev world, offline (bm25)."""
+"""The Keepfold adapters on the procedural-lesson stratum. The adapters read the session
+`lesson` field the way an owner and an AI app would through Keepfold: an owner playbook
+(a page with a cue and a rule), the owner's Retire for a correction, nothing for a web
+tip; `task` serves prime's Playbooks lines first. One real v4 dev world, offline (bm25)."""
 
 from __future__ import annotations
 

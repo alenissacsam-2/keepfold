@@ -25,9 +25,10 @@ def dataset_hash(files: dict) -> str:
 def generate(
     seed: str, worlds_per_form: int = WORLDS_PER_FORM, reveal: bool = False, version: int = 1
 ) -> dict:
-    """File name -> bytes, MANIFEST.json included. version 1 is the frozen dataset; 2 adds S17
-    and S18; 3 is 2 with hand-written code-mixed text in the two roman forms; 4 adds
-    S20; 5 is 4 with forget requests alone in their sessions."""
+    """File name -> bytes, MANIFEST.json included. version 1 is the frozen dataset;
+    2 adds the cue-trigger and multi-hop strata; 3 is 2 with hand-written code-mixed text
+    in the two roman forms; 4 adds procedural lessons; 5 is 4 with forget requests alone in
+    their sessions."""
     if version not in VERSIONS:
         raise ValueError(f"unknown dataset version {version}")
     files = {}

@@ -1,4 +1,4 @@
-"""Graphiti adapter for MemLife (S05). Pinned graphiti-core 0.31.2 (extra `kuzu`), run in its own
+"""Graphiti adapter for MemLife. Pinned graphiti-core 0.31.2 (extra `kuzu`), run in its own
 venv by `rival_base`.
 
 Graphiti builds a temporal knowledge graph and needs an LLM for every `add_episode`. This adapter

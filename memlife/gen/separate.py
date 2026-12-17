@@ -29,7 +29,8 @@ class ForgetSeparation:
         refs, dates, valid_from, valid_until and the filler text draws change."""
         busy = {int(s["session"][1:]) - 1 for s in self.slots}
         pairs = zip(self.forgets, self.fmeta, strict=True)
-        for forget, meta in sorted(pairs, key=lambda p: -p[1]["kind"]):  # S20 is the tighter
+        # lessons first: they have the tighter room to move
+        for forget, meta in sorted(pairs, key=lambda p: -p[1]["kind"]):
             if meta["kind"] == 8:
                 new_request = self._separate_canary_forget(meta, busy)
             else:

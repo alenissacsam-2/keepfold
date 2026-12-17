@@ -1,4 +1,4 @@
-"""MemLife benchmark runner (S02).
+"""MemLife benchmark runner.
 
 uv run python -m memlife.run --system keepfold --split dev [--worlds ...] [--runs 5] --out FILE
 """
@@ -53,7 +53,7 @@ def _support_line(adapter: Adapter, dataset_hash: str) -> dict[str, Any]:
         "adapter_version": adapter.adapter_version,
         "dataset_hash": dataset_hash,
         **{k: bool(sup.get(k, False)) for k in SUPPORT_KEYS},
-        "task": bool(sup.get("task", False)),  # S20 only; not a SUPPORT_KEYS column
+        "task": bool(sup.get("task", False)),  # procedural lessons only; not a SUPPORT_KEYS column
     }
 
 
@@ -69,7 +69,7 @@ def _ask_once(
     items: list[dict[str, Any]] = []
     abstained: bool | None = None
     try:
-        # S20 questions start a task: a system with a task surface answers there, else via query
+        # lesson questions start a task: a system with a task surface answers there, else via query
         on_task = q.get("surface") == "task" and adapter.support().get("task")
         ask = adapter.task if on_task else adapter.query
         res = ask(q["text"], k=K)

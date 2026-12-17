@@ -1,4 +1,4 @@
-"""Dataset v4 and S20, procedural lessons: a taught procedure that is later corrected, a lesson
+"""Dataset v4 and procedural lessons: a taught procedure that is later corrected, a lesson
 pasted from the web, and a lesson resting on a fact the user then asks to forget. The questions
 start the task and never name a token."""
 
@@ -93,8 +93,8 @@ def test_v4_is_deterministic_committed_and_pinned(v4):
 
 
 def strip_s20(w):
-    """A v4 world without its S20 sentences, lesson fields, slots, forget event and questions,
-    marked version 3: what v3 was before S20."""
+    """A v4 world without its procedural-lesson sentences, lesson fields, slots, forget event and
+    questions, marked version 3: what v3 was before it."""
     w = json.loads(json.dumps(w))
     toks = set()
     for q in w["questions"]:

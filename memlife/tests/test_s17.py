@@ -1,4 +1,4 @@
-"""Dataset v2 and S17, the cue-trigger constraint stratum (v2 also carries S18, see test_s18)."""
+"""Dataset v2 and the cue-trigger constraint stratum (v2 also has the multi-hop one: test_s18)."""
 
 import json
 import re
@@ -77,7 +77,7 @@ def test_v2_is_deterministic_and_versioned(v2):
 
 
 def strip_s17(w):
-    """A v2 world without its S17 sentences, slots and questions, marked version 1."""
+    """A v2 world without its cue-trigger sentences, slots and questions, marked version 1."""
     w = json.loads(json.dumps(w))
     sentences = []
     for q in w["questions"]:
@@ -119,7 +119,7 @@ def test_s17_counts(worlds):
         assert {q["sub"] for q in qs} == KINDS and len(qs) == 5
         per_form[w["form"]] += len(qs)
         per_kind.update((w["form"], q["sub"]) for q in qs)
-        assert len(w["questions"]) == 42 + 5 + 4  # S18 adds four
+        assert len(w["questions"]) == 42 + 5 + 4  # the multi-hop stratum adds four
     assert per_form == dict.fromkeys(gen.FORMS, 20) and sum(per_form.values()) >= 96
     assert all(per_kind[f, k] == 4 for f in gen.FORMS for k in KINDS)
 

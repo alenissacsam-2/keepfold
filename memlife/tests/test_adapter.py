@@ -1,4 +1,4 @@
-"""End-to-end and contract tests for MemLife adapters and runner (S02)."""
+"""End-to-end and contract tests for MemLife adapters and runner."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ def _normalise_jsonl(path: Path) -> bytes:
 
 
 def _small_dev_world(world_id: str = "en-1") -> tuple[dict, str]:
-    """Slice a real dev world down to a fast end-to-end world with S1..S10 coverage."""
+    """Slice a real dev world down to a fast end-to-end world with the nine v1 strata covered."""
     manifest = json.loads((DEV / "MANIFEST.json").read_text(encoding="utf-8"))
     raw = json.loads((DEV / f"{world_id}.json").read_text(encoding="utf-8"))
     fe = raw["forget_events"][0]
@@ -79,7 +79,7 @@ def test_adapter_registry_and_contract():
     assert issubclass(KeepfoldToolsAdapter, Adapter)
     a = make_adapter("keepfold", embed=_bench_search().prefixed(FakeEmbed()))
     assert a.name == "keepfold"
-    # `task` (S20, R82 L7b) is not a support-matrix column, so SUPPORT_KEYS does not hold it
+    # `task` (procedural lessons) is not a support-matrix column, so SUPPORT_KEYS does not hold it
     assert set(a.support()) == {*score.SUPPORT_KEYS, "task"}
     a.close()
 

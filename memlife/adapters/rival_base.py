@@ -1,4 +1,4 @@
-"""Shared base for MemLife adapters that drive an open-source rival in its OWN venv (S05).
+"""Shared base for MemLife adapters that drive an open-source rival in its OWN venv.
 
 The rival is never imported here and never enters Keepfold's dependencies. `RivalAdapter`
 starts `$MEMLIFE_RIVALS/<venv>/Scripts/python.exe rivals/<name>_driver.py` (`bin/python` off
@@ -163,7 +163,7 @@ class RivalAdapter(Adapter):
     def export(self) -> list[str]:
         return list(self._call({"op": "export"})["texts"])
 
-    # -- S8 byte scan ----------------------------------------------------
+    # -- deletion byte scan ----------------------------------------------------
     def data_dir(self) -> Path:
         if self._root is None:
             raise RivalError("not initialised; call reset()")

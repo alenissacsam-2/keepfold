@@ -1,4 +1,4 @@
-"""Rival adapters, part B (S05): Mem0 OSS and Graphiti. Everything but the `slow` tests runs
+"""Rival adapters, part B: Mem0 OSS and Graphiti. Everything but the `slow` tests runs
 without either rival installed."""
 
 from __future__ import annotations

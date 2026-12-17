@@ -1,4 +1,4 @@
-"""Mem0 OSS adapter for MemLife (S05). Pinned mem0ai 2.2.1, run in its own venv by `rival_base`.
+"""Mem0 OSS adapter for MemLife. Pinned mem0ai 2.2.1, run in its own venv by `rival_base`.
 
 WHAT RUNS: **Mem0 OSS, infer=False (no LLM fact extraction).** Each chat turn is stored raw as
 `[date] role: text` with `Memory.add(..., infer=False)` (its local embedding plus BM25 slot, no

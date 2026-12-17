@@ -1,4 +1,4 @@
-"""Context cost section of the MemLife report (S19)."""
+"""Context cost section of the MemLife report."""
 
 import pytest
 

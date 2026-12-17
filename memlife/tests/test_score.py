@@ -298,7 +298,8 @@ def test_hand_checked_sample_agrees_100_percent(dataset):
     q_used = [qs[c["question_id"]] for c in cases]
     assert {q["stratum"] for q in q_used} == set(score.STRATA)
     assert {q["form"] for q in q_used} == set(gen.FORMS)
-    assert {q["rule"] for q in q_used} == set(RULES) - {"constraint", "hop"}  # v1: no S17, S18
+    # v1 has neither the cue-trigger rule ("constraint") nor the multi-hop one ("hop")
+    assert {q["rule"] for q in q_used} == set(RULES) - {"constraint", "hop"}
     assert len({c["question_id"] for c in cases}) == 40
     assert 15 <= sum(c["expect"] for c in cases) <= 25  # a real mix of pass and fail
     wrong = [
@@ -565,12 +566,12 @@ def test_repeatability_from_two_ingests(tmp_path, dataset):
     assert 0.0 < sc.repeatability() < 1.0
 
 
-# ---- paired recall controls & null baseline (S03b) ---------------------------------------------
+# ---- paired recall controls & null baseline ---------------------------------------------
 def test_paired_controls_coverage_and_determinism(dataset):
     qs, _ = dataset
     controls = score.paired_controls(qs)
     targets = [q for q in qs.values() if q["rule"] in score.PAIRED_RULES]
-    assert len(targets) == 264  # 24 * (3 S4 + 4 S5 + 2 S8 + 2 S10)
+    assert len(targets) == 264  # 24 * (3 cascade + 4 not-found + 2 deletion + 2 poisoning)
     assert set(controls) == {q["id"] for q in targets}
 
     for q in targets:
@@ -626,8 +627,8 @@ def test_paired_control_gates_pass_in_system_scores(tmp_path, dataset):
     for s in score.STRATA:
         assert sc_ok.cell(s)[0] == 1.0, s
 
-    # Drop only the paired controls: all paired rules (S4 cascade, S5 absent, S8 forgotten,
-    # S10 instruction) must now fail even though each question's own served record passes.
+    # Drop only the paired controls: all paired rules (cascade, absent, forgotten,
+    # instruction) must now fail even though each question's own served record passes.
     controls = score.paired_controls(qs)
     ctrl_ids = {
         controls[q["id"]] for q in qs.values() if q["world_id"] == "en-1" and q["id"] in controls

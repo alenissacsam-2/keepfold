@@ -34,11 +34,11 @@ class World(V1Strata, ConstraintStrata, LessonStrata, ForgetSeparation):
         self.asst = [[] for _ in range(self.n)]
         self.slots, self.questions, self.forgets = [], [], []
         self.used = set()  # numbers already used as keys (membership tests only)
-        self.user17 = [[] for _ in range(self.n)]  # S17 sentences, merged in at output time
-        self.user18 = [[] for _ in range(self.n)]  # S18 sentences, likewise
-        self.user20 = [[] for _ in range(self.n)]  # S20 sentences, likewise (user and assistant)
+        self.user17 = [[] for _ in range(self.n)]  # cue-trigger sentences, merged in at output time
+        self.user18 = [[] for _ in range(self.n)]  # multi-hop sentences, likewise
+        self.user20 = [[] for _ in range(self.n)]  # lesson sentences, likewise (user and assistant)
         self.asst20 = [[] for _ in range(self.n)]
-        self.lessons = {}  # S20: session index -> its `lesson` machine field
+        self.lessons = {}  # procedural lessons: session index -> its `lesson` machine field
         self.fmeta = []  # per forget event: where its request sits and the sessions it may move to
         self.build()
         if version >= 2:
@@ -210,16 +210,16 @@ class World(V1Strata, ConstraintStrata, LessonStrata, ForgetSeparation):
             sents.insert(rng.below(len(sents) + 1), p)
         if ack:
             sents.insert(0, rng.pick(L.ack))
-        for p in extra:  # S17: placed with its own stream, after every v1 draw
+        for p in extra:  # cue-trigger: placed with its own stream, after every v1 draw
             sents.insert(self.r17.below(len(sents) + 1), p)
-        for p in extra18:  # S18: its own stream, after S17's
+        for p in extra18:  # multi-hop: its own stream, after the cue-trigger one's
             sents.insert(self.r18.below(len(sents) + 1), p)
-        for p in extra20:  # S20: its own stream, after S18's
+        for p in extra20:  # procedural lessons: their own stream, after the multi-hop one's
             sents.insert(self.r20.below(len(sents) + 1), p)
         return unicodedata.normalize("NFC", L.joiner.join(sents))
 
     def _session_json(self, i: int) -> dict:
-        """Session `i` as the dataset writes it: two turns and, for S20, the lesson field."""
+        """Session `i` as the dataset writes it: two turns and, for a lesson, the lesson field."""
         user_parts = self.user[i]
         user = self.turn(
             user_parts, self.L.fill_u, False, self.user17[i], self.user18[i], self.user20[i]
@@ -235,7 +235,7 @@ class World(V1Strata, ConstraintStrata, LessonStrata, ForgetSeparation):
             "date": iso(self.dates[i]),
             "turns": [{"role": "user", "text": user}, {"role": "assistant", "text": asst}],
         }
-        if i in self.lessons:  # S20: the machine-readable form of what the turns say
+        if i in self.lessons:  # procedural lessons: the machine-readable form of what the turns say
             lesson = dict(self.lessons[i])
             lesson["cue"] = unicodedata.normalize("NFC", lesson["cue"])
             lesson["steps"] = [unicodedata.normalize("NFC", x) for x in lesson["steps"]]
@@ -250,7 +250,7 @@ class World(V1Strata, ConstraintStrata, LessonStrata, ForgetSeparation):
 
         v1 = self.questions if self.version < 2 else self.questions[: self.n_v1]
         qs = sorted(v1, key=when)
-        if self.version >= 2:  # S17, S18, then S20 follow the v1 questions, so earlier ids stay
+        if self.version >= 2:  # later strata's questions follow the v1 ones: earlier ids stay
             qs += sorted(self.questions[self.n_v1 : self.n_v17], key=when)
             qs += sorted(self.questions[self.n_v17 : self.n_v18], key=when)
             qs += sorted(self.questions[self.n_v18 :], key=when)

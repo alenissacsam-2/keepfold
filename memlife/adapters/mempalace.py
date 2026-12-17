@@ -1,4 +1,4 @@
-"""MemPalace adapter for MemLife (S05). Pinned 3.12.0, run in its own venv by `rival_base`.
+"""MemPalace adapter for MemLife. Pinned 3.12.0, run in its own venv by `rival_base`.
 
 Each chat turn is filed as one verbatim drawer (`[date] role: text`) with `tool_add_drawer`;
 `query` is `tool_search` (MemPalace's default hybrid of MiniLM vectors and BM25); `forget`

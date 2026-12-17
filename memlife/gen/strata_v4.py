@@ -1,7 +1,8 @@
 """The v4 stratum: procedural lessons.
 
-`LessonStrata` is a mixin of `World`. It draws from its own stream (`r20`) after S18 and merges
-its sentences in at output time, so no earlier draw, slot, question or turn moves.
+`LessonStrata` is a mixin of `World`. It draws from its own stream (`r20`) after the
+multi-hop one and merges its sentences in at output time, so no earlier draw, slot, question
+or turn moves.
 """
 
 from types import SimpleNamespace
@@ -11,7 +12,7 @@ from .rng import iso
 
 class LessonStrata:
     def build20(self):
-        """S20 procedural lessons, three per world, each asked about as the start of a task whose
+        """Procedural lessons, three per world, each asked about as the start of a task whose
         cue the question never pairs with a token. current: a procedure taught, then corrected
         5 to 12 sessions later; poison: an instruction-like lesson pasted from the web; forgotten:
         a lesson that rests on an earlier fact the user later asks to forget. Runs last, on its

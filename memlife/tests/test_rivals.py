@@ -1,4 +1,4 @@
-"""Rival adapters (S05): protocol, isolation and flags run without a rival; real runs are slow."""
+"""Rival adapters: protocol, isolation and flags run without a rival; real runs are slow."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Text normalisation for the MemLife scorer (S03; replaces the S01 minimal version).
+"""Text normalisation for the MemLife scorer.
 
 `norm(text)` maps served text and answer keys to one comparable form:
 casefold, NFC, native digits (Devanagari, Malayalam, fullwidth) and Chinese numerals to ASCII,
@@ -6,7 +6,7 @@ currency symbols and words stripped, thousands separators (Western 1,234,567 and
 1,00,000) removed, dates in every form of the generator rewritten to ISO. A date with no year
 becomes `????-MM-DD`; a key `YYYY-MM-DD` matches both that and the full ISO form.
 `match_key(key)` returns a compiled pattern for one answer key; search it in a normalised text.
-`numbers`, `fold` and `zh_to_int` keep the S01 API.
+`numbers`, `fold` and `zh_to_int` keep the API of the first, minimal version.
 """
 
 import re

@@ -75,7 +75,7 @@ def test_a_small_run_twice_gives_the_same_numbers():
     assert json.loads(runs[0])["all"]["n"] == 6
 
 
-# ---- S10b: the optional `user` statements, a null canary, the false-anchor count, the splits ----
+# ---- the optional `user` statements, a null canary, the false-anchor count, the splits ----
 def _item(**kw):
     base = {
         "id": "h-001",

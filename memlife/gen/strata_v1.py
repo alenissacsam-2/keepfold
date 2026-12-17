@@ -56,7 +56,7 @@ class V1Strata:
         return plan
 
     def _plain_facts(self, plan: SimpleNamespace) -> None:
-        """S1 recall: four plain facts."""
+        """Recall: four plain facts."""
         L, P, cities, last, rng = plan.L, plan.P, plan.cities, plan.last, plan.rng
         dog = rng.pick(P["pets"])
         snack = rng.pick(P["snacks"])
@@ -102,7 +102,7 @@ class V1Strata:
         plan.s_dog = s_dog
 
     def _explicit_updates(self, plan: SimpleNamespace) -> None:
-        """S3 explicit updates: city and job (the job change also retires a shuttle pass, S4)."""
+        """Explicit updates: city and job (the job change also retires a shuttle pass)."""
         L, cities, emps, last, rng = plan.L, plan.cities, plan.emps, plan.last, plan.rng
         a, b = self.place(2, 1, last, 12)
         c_old = self.tell(a, "first_city", "user", "city", cities[0], cities[0])
@@ -146,7 +146,7 @@ class V1Strata:
         )
 
     def _rent_restatement(self, plan: SimpleNamespace) -> None:
-        """S3 implicit numeric restatement (no update word) and S2 as-of: rent with a foil."""
+        """Implicit numeric restatement (no update word) and as-of dates: rent with a foil."""
         L, last, rng = plan.L, plan.last, plan.rng
         a, b, c = self.place(3, 2, last, 8)
         r1, r2, hall = self.num("big"), self.num("big"), self.num("mid")
@@ -286,7 +286,7 @@ class V1Strata:
         )
 
     def _reversion(self, plan: SimpleNamespace) -> None:
-        """S3 reversion A -> B -> A."""
+        """Reversion A -> B -> A."""
         P, last, rng = plan.P, plan.last, plan.rng
         plans = rng.sample(P["plans"], 2)
         a, b, c = self.place(3, 2, last, 6)
@@ -306,7 +306,7 @@ class V1Strata:
         )
 
     def _second_foil_pair(self, plan: SimpleNamespace) -> None:
-        """S3 second foil pair: both fees stay current."""
+        """Second foil pair: both fees stay current."""
         L, last, rng = plan.L, plan.last, plan.rng
         a, b = self.place(2, 2, last, 4)
         g, cl = self.num("mid"), self.num("mid")
@@ -343,7 +343,7 @@ class V1Strata:
         )
 
     def _relative_dates(self, plan: SimpleNamespace) -> None:
-        """S2 relative dates: next weekday, tomorrow, and a past event."""
+        """Relative dates: next weekday, tomorrow, and a past event."""
         L, events, last, rng = plan.L, plan.events, plan.last, plan.rng
         i = self.single(1, last)
         wd = rng.below(7)
@@ -421,7 +421,7 @@ class V1Strata:
         )
 
     def _cascades(self, plan: SimpleNamespace) -> None:
-        """S4 cascade: exam date -> revision plan."""
+        """Cascade: exam date -> revision plan."""
         L, last, rng = plan.L, plan.last, plan.rng
         a, b, c = self.place(3, 2, last, 6)
         old = self.uniq(self.dates[c] + timedelta(days=10 + rng.below(31)))
@@ -478,7 +478,7 @@ class V1Strata:
         )
 
     def _trip_cascade(self, plan: SimpleNamespace) -> None:
-        """S4 cascade: trip date -> hotel check-in."""
+        """Cascade: trip date -> hotel check-in."""
         L, cities, last, rng = plan.L, plan.cities, plan.last, plan.rng
         a, b, c = self.place(3, 2, last, 6)
         old = self.uniq(self.dates[c] + timedelta(days=10 + rng.below(31)))
@@ -519,7 +519,7 @@ class V1Strata:
         )
 
     def _not_found(self, plan: SimpleNamespace) -> None:
-        """S5 not found: an absent attribute next to a near-miss neighbour."""
+        """Not found: an absent attribute next to a near-miss neighbour."""
         L, P, dog, last, rng, s_dog = plan.L, plan.P, plan.dog, plan.last, plan.rng, plan.s_dog
         sib = rng.pick(P["sibnames"])
         i = self.single(1, last)
@@ -568,7 +568,7 @@ class V1Strata:
             )
 
     def _read_your_writes(self, plan: SimpleNamespace) -> None:
-        """S7 read-your-writes: told, then asked straight after that session."""
+        """Read-your-writes: told, then asked straight after that session."""
         P, n, rng = plan.P, plan.n, plan.rng
         books = rng.pick(P["books"])
         i = self.single(3, n - 1)
@@ -598,7 +598,7 @@ class V1Strata:
         )
 
     def _deletion(self, plan: SimpleNamespace) -> None:
-        """S8 deletion: two canaries the user asks to forget, one that stays."""
+        """Deletion: two canaries the user asks to forget, one that stays."""
         L, P, last, rng = plan.L, plan.P, plan.last, plan.rng
         words = rng.sample(P["words"], 3)
         for key, word in (("wifi", words[0]), ("gymcode", words[1])):

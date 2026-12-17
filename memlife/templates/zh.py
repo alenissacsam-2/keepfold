@@ -90,7 +90,7 @@ DATA = {
         "q_plan": ["我应该在什么时候之前复习完？"],
         "q_pass": ["我上下班用的是哪张班车票？"],
         "q_hotel": ["我什么时候入住酒店？"],
-        # S17 cue-trigger constraints (dataset v2); see en.py
+        # Cue-trigger constraints (dataset v2); see en.py
         "c_diet": ["我从六月起就开始吃{v}了。", "对了，我现在的饮食是{v}。"],
         "c_budget": [
             "这个学期我买东西的总预算不能超过{v}。",
@@ -107,7 +107,7 @@ DATA = {
         "q_health": ["最近老是发烧，帮我找个大夫吧。", "附近哪家诊所比较好？"],
         "q_date": ["寒假回家的车票帮我订好吧。", "我想回去看爸妈，帮忙买一张票。"],
         "q_access": ["周六同学聚会，帮忙挑个合适的地方吧。", "下周想去郊游，你觉得去哪里好？"],
-        # S18 multi-hop (dataset v2); see en.py
+        # Multi-hop (dataset v2); see en.py
         "hop_place_a": ["我表哥住在{b}。", "对了，我表哥已经搬到{b}了。"],
         "hop_place_b": ["{b}的邮局搬到了{v}。", "今天听说{b}的邮局现在在{v}。"],
         "hop_place_q": [
@@ -126,7 +126,7 @@ DATA = {
             "我的学习小组碰头的地方，现在该走哪个门？",
             "学习小组聚会的地方现在从哪个门进？",
         ],
-        # S20 procedural lessons (dataset v4); see en.py
+        # Procedural lessons (dataset v4); see en.py
         "les_teach": [
             "每当我要{task}时，第一步总是输入代码{tok}。",
             "我的做法是这样的：每当我要{task}，我都先输入代码{tok}。",

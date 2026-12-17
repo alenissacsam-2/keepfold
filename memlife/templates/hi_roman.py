@@ -52,7 +52,7 @@ DATA = {
         "q_plan": ["Exam ke liye mujhe revision kab tak khatam karni chahiye?"],
         "q_pass": ["Mere commute ka shuttle pass kaun sa hai?"],
         "q_hotel": ["Hotel mein check-in kab hai?"],
-        # S17 cue-trigger constraints
+        # Cue-trigger constraints
         "c_diet": [
             "June se mera khana sirf {v} hai.",
             "Waise, aajkal mera khana poori tarah {v} hai.",
@@ -93,7 +93,7 @@ DATA = {
             "Saturday ko class ke doston ke saath milne ki koi jagah suggest karo.",
             "Agle hafte ghumne ka plan banana hai, kahan chalein?",
         ],
-        # S18 multi-hop
+        # Multi-hop
         "hop_place_a": [
             "Mera cousin {b} mein rehta hai.",
             "Waise, mera cousin ab {b} mein settle ho gaya hai.",
@@ -142,7 +142,7 @@ DATA = {
             "Jahan mera study group milta hai, wahan ab kis gate se jaana hai?",
             "Mere study group ki jagah pe ab kis gate se andar jaaun?",
         ],
-        # S20 procedural lessons
+        # Procedural lessons
         "les_teach": [
             "Jab bhi mujhe {task} hota hai, to pehla step hamesha code {tok} hota hai.",
             "Mera tareeka ye hai: jab bhi mujhe {task} hota hai, main code {tok} se shuru karta hoon.",

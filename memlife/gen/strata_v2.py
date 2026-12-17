@@ -12,7 +12,7 @@ from .rng import iso
 
 class ConstraintStrata:
     def build17(self):
-        """S17 cue-trigger constraints: one of each kind told early, asked about weeks later as a
+        """Cue-trigger constraints: one of each kind told early, asked about weeks later as a
         task sharing no content word with it. Runs after build(), on its own stream, so no v1
         draw, slot, question or turn changes."""
         L, r, n = self.L, self.r17, self.n
@@ -47,10 +47,10 @@ class ConstraintStrata:
             )
 
     def build18(self):
-        """S18 multi-hop: fact A links the user to a bridge entity, fact B (told 5 to 12 sessions
+        """Multi-hop: fact A links the user to a bridge entity, fact B (told 5 to 12 sessions
         later) gives the bridge an attribute; the question names A's subject and B's attribute but
-        never the bridge. One of each kind. Runs last, on its own stream, so no v1 or S17 draw,
-        slot, question or turn changes."""
+        never the bridge. One of each kind. Runs last, on its own stream, so no v1 or cue-trigger
+        draw, slot, question or turn changes."""
         L, r, n = self.L, self.r18, self.n
         for kind, (bridge_pool, value_pool) in KINDS18.items():
             i = r.between(1, n - 24)  # fact A in session i
