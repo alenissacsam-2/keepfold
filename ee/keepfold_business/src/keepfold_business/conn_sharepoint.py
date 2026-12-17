@@ -451,10 +451,7 @@ class SharePoint(conn_graph.GraphHooks):
         # resolved at every pass, 304 or not: a site group changes without the list changing
         readers, groups = self._readers(http, drive, claims)
         _PERMS[ck] = (tag, claims, groups)
-        digest = digest_of(*sorted(readers))
-        if digest == etag:
-            raise conn.Unchanged
-        return conn.Acl(scope, readers, False, digest)
+        return conn.acl_unless_unchanged(scope, readers, etag, digest_of(*sorted(readers)))
 
     def members(self, http) -> list[tuple[str, str]]:
         """X1: the flat closure of the groups the ACLs read so far name (whole or raise)."""
