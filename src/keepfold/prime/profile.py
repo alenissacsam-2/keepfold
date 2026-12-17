@@ -54,7 +54,7 @@ def _template_lines(vault: Vault, profile, labels: dict, held_ids: set[str], pro
     ]
     if prompt is not None:
         want = matching.terms(prompt)
-        # noqa on the sorted() line: reversed() keeps equal scores newest first (stable sort)
+        # reversed() stays: the stable sort then keeps equal scores newest first
         lines = sorted(  # noqa: C414
             reversed(lines),
             key=lambda x: -sum(t in f"{x[0]} {x[1][2:]}".lower() for t in want),
