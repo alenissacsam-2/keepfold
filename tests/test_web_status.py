@@ -1,7 +1,7 @@
 # ruff: noqa: E501, F811
 """W3b-status: the settings row and Status (This computer, Edition, Past AI chats, Quick capture,
 Updates, Where Keepfold connects, Something not working?) plus "Go back to the previous version",
-in the React build, in a real headless Chrome or Edge under the app's CSP. Ports INVENTORY's old
+in the React build, in a real headless Chrome or Edge under the app's CSP. Ports the old
 tests (test_app_js.py :2190 :2253 :2381 :2505 :2556 :1826 sweep) and adds the ones. Same driver
 and helpers as test_web_shell.py; skipped without node 22+ or a Chromium browser."""
 

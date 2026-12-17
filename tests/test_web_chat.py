@@ -1,5 +1,5 @@
 # ruff: noqa: E501, F811
-"""Chat (INVENTORY) in the React build (web/src/screens/chat.tsx, web/src/chat/), in a real
+"""Chat in the React build (web/src/screens/chat.tsx, web/src/chat/), in a real
 headless Chrome or Edge under the app's CSP, driven by tests/shell_driver.cjs. Ports every test of
 test_app_js.py (examples that need no model, attach and drop, the evidence line, the model-off line, the
 "#" picker in both themes, the every-control sweep, follow and Esc and Copy and focus, the double click

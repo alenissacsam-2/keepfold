@@ -291,7 +291,7 @@ def test_private_exam_is_hidden_from_claude_but_still_planned(v):
     catalog = cat(v, ("Heaps", []))
     states = {"heaps": due("heaps", 0.5), "other": due("other", 0.4)}
     items = plan(v, states, catalog)
-    # scheduling is unchanged (owner a); only the company leaves the reason
+    # scheduling is unchanged; only the company leaves the reason
     assert [(i["id"], i["why"]) for i in items if i["kind"] == "refresh"] == [
         ("heaps", "a private test in 5 days"),
         ("other", "Needs refresh"),

@@ -1,4 +1,4 @@
-"""Prime.core's memo. Its output equals the unmemoised fold's, and a change another
+"""The memo of `prime.assemble.core`. Its output equals the unmemoised fold's, and a change another
 process makes (an event, a me/ page edit) shows in the next call."""
 
 import json

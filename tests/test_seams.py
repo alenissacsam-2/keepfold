@@ -1,6 +1,6 @@
 """C1, the core read gate (TEAM-SERVER-DESIGN part 1): `keepfold.seams` and its call sites
 in the five stores. Filters are registered in process through fake entry points (MIT test
-code); no business package is installed.'s whole-surface sweep is test_failclosed.py."""
+code); no business package is installed; the whole-surface sweep is test_failclosed.py."""
 
 import json
 import os

@@ -410,7 +410,7 @@ def test_two_me_pages_are_left_to_the_review_conflicts(root_plain):
 
 
 def test_private_pages_are_read_but_their_flag_is_never_an_event(root_plain):
-    r = root_plain  # ; tests/test_night_nli_private.py holds the rest
+    r = root_plain  # the rest is in tests/test_night_nli_private.py
     page(r, "aa-one", "Priya works at Acme Corp in Berlin.")
     page(r, "bb-two", "Priya does not work at Acme Corp in Berlin.", extra="private: true\n")
     out = tick(r)

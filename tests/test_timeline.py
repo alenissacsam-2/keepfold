@@ -1,4 +1,4 @@
-"""Keepfold_find(kind="timeline"), the pages from the days around one page, in date order,
+"""`keepfold_find(kind="timeline")`, the pages from the days around one page, in date order,
 through find's own filters (private, browse-private, a client profile's withheld kinds)."""
 
 import re

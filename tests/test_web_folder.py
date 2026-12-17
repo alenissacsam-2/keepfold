@@ -1,6 +1,6 @@
 # ruff: noqa: E501, F811
 """W3b-folder: Dashboard and notes folder and "Test the newest backup" in the React build, in a
-real headless Chrome or Edge under the app's CSP. Ports INVENTORY's old tests (test_app_js.py :3179
+real headless Chrome or Edge under the app's CSP. Ports the old tests (test_app_js.py :3179
 reconnect, :3227 labels, :3248 backups line, :3273 change folder, :1826 sweep) and adds the row's
 states. The route and the CLI are tested in test_app.py. Same driver as test_web_shell.py; skipped
 without node 22+ or a Chromium browser."""
@@ -172,7 +172,7 @@ def test_no_notes_folder_is_one_row_with_open_setup_as_primary(tmp_path, url):
 def test_the_notes_folder_board_shows_its_rows_in_order_with_plain_labels_and_the_whole_path(
     tmp_path, url
 ):
-    """INVENTORY + old :3227: Folder (path whole, never truncated), Notes ("N notes" in words), Snapshot, Backups, Health, then History."""
+    """The old test at :3227: Folder (path whole, never truncated), Notes ("N notes" in words), Snapshot, Backups, Health, then History."""
     out = page(
         tmp_path,
         url,

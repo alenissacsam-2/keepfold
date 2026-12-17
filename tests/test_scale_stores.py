@@ -72,7 +72,7 @@ def test_upsert_delete_and_a_change_stamp_seen_by_another_connection(tmp_path):
 
 
 def _legacy_npz(root, cache: dict) -> bytes:
-    """The.npz cache as Keepfold wrote it before the store (the writer is gone)."""
+    """The .npz cache as Keepfold wrote it before the store (the writer is gone)."""
     ids = list(cache)
     rows = [cache[i] for i in ids]
     np.savez(

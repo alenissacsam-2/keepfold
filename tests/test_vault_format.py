@@ -1,5 +1,5 @@
-"""A5: the vault format stamp (.keepfold/format.json) and the write gate in Vault._take (,
-,,). Synthetic vaults only (tests/fixtures/vault_mini copies)."""
+"""A5: the vault format stamp (.keepfold/format.json) and the write gate in Vault._take.
+Synthetic vaults only (tests/fixtures/vault_mini copies)."""
 
 import json
 import shutil

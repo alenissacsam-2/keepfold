@@ -1,7 +1,7 @@
 # ruff: noqa: E501, F811
 """W3c-dialogs: the shared parts of wave 3c (code text, StepBar, choice chips, the dialog sheet, the toast inside a
 modal), the Local badge and "What can leave this PC", and Local model, in the React build, in a real headless
-Chrome or Edge under the app's CSP. Ports INVENTORY and's old tests (test_egress_switches.py's badge and rows,
+Chrome or Edge under the app's CSP. Ports the old tests (test_egress_switches.py's badge and rows,
 test_app_js.py :395-459 inert checks, :1826 sweep for llm, :3624 words). Same driver and helpers as test_web_shell.py."""
 
 import json

@@ -1,4 +1,4 @@
-"""-3.3 (N4): a night write is a keyed `log` event in session import with source night,
+"""A night write is a keyed `log` event in session import with source night,
 at most 50 items an event, then the vault write, then the ledger row; a crash between the
 steps redoes nothing twice, and a page changed meanwhile is left to its owner."""
 

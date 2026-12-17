@@ -832,7 +832,7 @@ def test_confirm_esc_cancels_ok_closes_then_runs_and_hold_needs_600_ms_with_canc
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
-# ---- the job line (INVENTORY) ----
+# ---- the job line ----
 
 # the page's own first look at /api/job (on open) is in flight for a moment: a "look now" sent
 # meanwhile is dropped by design (initial polls do not queue), so tests let it finish first
@@ -1090,7 +1090,7 @@ def test_a_job_that_was_cancelled_reads_cancelled_and_is_not_an_error(tmp_path, 
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
-# ---- gone (INVENTORY X1) ----
+# ---- gone (X1) ----
 
 EYES = "document.querySelector('[data-eyes] svg').dataset.state"
 INERT = "['.rail-slot', 'header', '#jobline', '.page'].map((s) => document.querySelector(s).inert)"

@@ -1,6 +1,6 @@
 # ruff: noqa: E501, F811
 """Needs you and Today's wrap-up in the React build, in a real headless Chrome or Edge
-under the app's CSP (same driver and helpers as test_web_shell.py). Ports the INVENTORY and tests
+under the app's CSP (same driver and helpers as test_web_shell.py). Ports the old tests
 of test_app_js.py and test_dashboard_js.py (the card kinds, the keys, the night shift) and adds the
 card's motion, its states and the accessibility harness. Skipped without node 22+ or a Chromium browser."""
 
@@ -1194,7 +1194,7 @@ def test_each_card_button_makes_its_call_says_its_toast_and_the_answer_draws_aga
     clean(out)
 
 
-# ---- the keys (INVENTORY 5.1) and the focus after an action ----
+# ---- the keys and the focus after an action ----
 
 
 def test_keys_move_between_cards_act_on_the_focused_one_skip_it_and_focus_returns_to_the_same_index(

@@ -1,6 +1,6 @@
 # ruff: noqa: E501, F811
 """W3b-told: "What AI apps were told" in the React build (web/src/screens/xray.tsx), in a real headless
-Chrome or Edge under the app's CSP. Ports INVENTORY's old tests (test_xray.py test_the_xray_page,
+Chrome or Edge under the app's CSP. Ports the old tests (test_xray.py test_the_xray_page,
 test_xray_trace.py test_the_trace_compare_and_warning_page and test_compare_columns_stack_on_a_narrow_window,
 test_app_js.py's /api/xray welcome tick stays the welcome guide's) and adds the kept state, the folding calls,
 the chips' tooltips, the sources and the accessibility harness over each state. Same driver and helpers as

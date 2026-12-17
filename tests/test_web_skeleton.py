@@ -260,7 +260,7 @@ def test_the_bundle_has_no_eval_and_no_url_that_could_be_fetched():
     for p in sorted((ROOT / "web" / "src").glob("*.ts*")):
         assert "<style" not in p.read_text(encoding="utf-8"), p.name
     # the app's own call is api.ts (the key header, gone() on a refusal); Chat's two raw ones are
-    # the NDJSON answer stream and the file upload (INVENTORY a body that is not JSON, a stream
+    # the NDJSON answer stream and the file upload (a body that is not JSON, a stream
     # that is read), both to /api; capture.ts and dash/api.ts fetch from their own bundles
     assert len(re.findall(r"\bfetch\(", js)) == 3
     src = ROOT / "web" / "src"

@@ -1,4 +1,4 @@
-"""Prime.core at 50k events with the memo warm, as the warm hook calls it (the log's view
+"""`prime.assemble.core` at 50k events with the memo warm, as the warm hook calls it (the log's view
 read afresh each call), against the same calls with the memo off."""
 
 import json
