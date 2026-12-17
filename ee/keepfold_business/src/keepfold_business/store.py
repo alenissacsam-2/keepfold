@@ -1,4 +1,4 @@
-"""Server state in `server/team.db` (design §2.1): users, identities, local credentials, web
+"""Server state in `server/team.db`: users, identities, local credentials, web
 sessions, tokens, spaces, grants, settings and the OAuth sign-ins of AI apps (oauth.py). Never
 a vault: nothing an AI app writes can change policy.
 
@@ -126,6 +126,47 @@ def reserved_space(sid: str) -> bool:
     return sid == "conn" or sid.startswith("conn-")
 
 
+# Columns added to a table after its first release: (table, columns). A team.db made before
+# them gets each one here, as TEXT. The columns are, in order: the audience of an app's token
+# (oauth.py); the identity provider's id for a user (SCIM); who disabled a user, 'scim' or
+# 'admin' (NULL on a disabled row fails closed as 'admin'); the legal hold of a space (off by
+# default).
+LATER_COLUMNS = (
+    ("tokens", ("resource",)),
+    ("users", ("external_id", "disabled_by")),
+    ("spaces", ("held_at", "hold_reason")),
+)
+
+
+def _add_later_columns(con: sqlite3.Connection) -> None:
+    """Add each of `LATER_COLUMNS` the table lacks."""
+    for table, columns in LATER_COLUMNS:
+        have = {r[1] for r in con.execute(f"PRAGMA table_info({table})")}
+        for column in columns:
+            if column not in have:
+                try:
+                    con.execute(f"ALTER TABLE {table} ADD COLUMN {column} TEXT")
+                except sqlite3.OperationalError:
+                    pass  # another process added it first
+
+
+def _check_disabled_by(disabled_by: str | None, status: str | None) -> None:
+    """Refuse (ValueError) a `disabled_by` that is unknown or goes with a status that is not off."""
+    if disabled_by is not None and (
+        disabled_by not in DISABLED_BY or status not in ("disabled", "deleted")
+    ):
+        raise ValueError("unknown disabled_by")
+
+
+def _check_user_change(old: dict, role: str | None, status: str | None, disabled_by) -> None:
+    """Refuse (ValueError) an unknown role, status or `disabled_by`, or a way back from deleted."""
+    if (role and role not in ROLES) or (status and status not in STATUSES):
+        raise ValueError("unknown role or status")
+    _check_disabled_by(disabled_by, status)
+    if old["status"] == "deleted" and status not in (None, "deleted"):
+        raise ValueError("a deleted user stays deleted; add them again for a new id")
+
+
 class Store:
     def __init__(self, root: Path):
         self.root = Path(root)
@@ -142,29 +183,7 @@ class Store:
             with _ready_lock:
                 con.execute("PRAGMA journal_mode=WAL")
                 con.executescript(SCHEMA)
-                if "resource" not in {r[1] for r in con.execute("PRAGMA table_info(tokens)")}:
-                    try:  # a team.db from before oauth.py: the audience of an app's token
-                        con.execute("ALTER TABLE tokens ADD COLUMN resource TEXT")
-                    except sqlite3.OperationalError:
-                        pass  # another process added it first
-                have_users = {r[1] for r in con.execute("PRAGMA table_info(users)")}
-                if "external_id" not in have_users:
-                    try:  # SCIM (scim.py): the identity provider's id for the user
-                        con.execute("ALTER TABLE users ADD COLUMN external_id TEXT")
-                    except sqlite3.OperationalError:
-                        pass  # another process added it first
-                if "disabled_by" not in have_users:
-                    try:  # 'scim' or 'admin'; NULL on a disabled row fails closed as 'admin'
-                        con.execute("ALTER TABLE users ADD COLUMN disabled_by TEXT")
-                    except sqlite3.OperationalError:
-                        pass  # another process added it first
-                have = {r[1] for r in con.execute("PRAGMA table_info(spaces)")}
-                for col in ("held_at", "hold_reason"):  # legal hold (R24): off by default
-                    if col not in have:
-                        try:
-                            con.execute(f"ALTER TABLE spaces ADD COLUMN {col} TEXT")
-                        except sqlite3.OperationalError:
-                            pass  # another process added it first
+                _add_later_columns(con)
                 _READY.add(self.path)
         return con
 
@@ -216,7 +235,7 @@ class Store:
     # ---- users ------------------------------------------------------------------------------
 
     def _seat(self) -> None:
-        """Refuse one more active user past the seats or the evaluation cap (design §7.3); no
+        """Refuse one more active user past the seats or the evaluation cap; no
         current user is cut off. shortcut: two activations at the same instant can both pass;
         it is a seat count, not an access boundary."""
         from keepfold_business import license
@@ -239,10 +258,7 @@ class Store:
         email = email.strip().lower()
         if "@" not in email or role not in ROLES or status not in STATUSES:
             raise ValueError("a user needs an email, a known role and a known status")
-        if disabled_by is not None and (
-            disabled_by not in DISABLED_BY or status not in ("disabled", "deleted")
-        ):
-            raise ValueError("unknown disabled_by")
+        _check_disabled_by(disabled_by, status)
         if status == "active":
             self._seat()
         uid = f"u-{str(ULID()).lower()}"
@@ -311,14 +327,7 @@ class Store:
         old = self.users_get(user_id)
         if old is None:
             return False
-        if (role and role not in ROLES) or (status and status not in STATUSES):
-            raise ValueError("unknown role or status")
-        if disabled_by is not None and (
-            disabled_by not in DISABLED_BY or status not in ("disabled", "deleted")
-        ):
-            raise ValueError("unknown disabled_by")
-        if old["status"] == "deleted" and status not in (None, "deleted"):
-            raise ValueError("a deleted user stays deleted; add them again for a new id")
+        _check_user_change(old, role, status, disabled_by)
         if status == "active" and old["status"] != "active":
             self._seat()
         with self.tx(bump=True) as con:
@@ -357,7 +366,7 @@ class Store:
         """Mark a user deleted: the row and id stay, so the id is never given out again."""
         return self.users_set(user_id, status="deleted")
 
-    # ---- identities, local credentials, web sessions (B4) ----------------------------------
+    # ---- identities, local credentials, web sessions ----------------------------------
 
     def identities_bind(self, issuer: str, subject: str, user_id: str, email: str) -> None:
         try:
@@ -429,7 +438,7 @@ class Store:
     # ---- SAML sign-in state (saml.py) -------------------------------------------------------
 
     def saml_pending_add(
-        self, rid: str, provider: str, next_: str, browser: str, expires: str, cap: int = 10_000
+        self, rid: str, provider: str, next_: str, browser: str, expires: str, *, cap: int = 10_000
     ) -> bool:
         """Keep an AuthnRequest id until `expires`; False when the table is full of live rows."""
         with self.tx() as con:
@@ -1082,7 +1091,7 @@ class Store:
         return {r["hash"] for r in self._all("SELECT hash FROM conn_suppress WHERE cid=?", cid)}
 
 
-CONN_HOW = ("admin", "idp", "email")  # a mapping's source, strongest first (D8)
+CONN_HOW = ("admin", "idp", "email")  # a mapping's source, strongest first
 
 
 def _conn_row(row: dict | None) -> dict | None:
