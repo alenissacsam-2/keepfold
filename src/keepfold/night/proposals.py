@@ -15,8 +15,8 @@ click (POST /api/review/night): Create writes the page as keepfold_add does (a d
 accepted, dated the chat's day; a project active; both linked to their chats), every change
 stamped with the pid (so "Undo last night" never takes it, undo._approved), then a `decide`
 change; Not now a `dismiss` change. Both clicks have the shape of a commit-decision click
-(more_sources: `tool` decide|dismiss, `confirm: clicked`) on id `night` with `hash: <pid>` and the producer,
-so review.ledger and night.extract.caps count them.
+(more_sources: `tool` decide|dismiss, `confirm: clicked`) on id `night` with
+`hash: <pid>` and the producer, so review.ledger and night.extract.caps count them.
 
 A syllabus (keepfold.syllabus) proposes through `make_syllabus` under its own producer
 SYLLABUS_PRODUCER (its rejects never pause the night's, and its many cards never fill the
