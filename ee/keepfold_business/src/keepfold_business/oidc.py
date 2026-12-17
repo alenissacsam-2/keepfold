@@ -1,5 +1,5 @@
-"""Sign-in through the firm's OIDC provider (design §4 threat 10, §8 B4): the authorization code
-flow with PKCE (S256), `state` and `nonce`; the `id_token` checked with pyjwt against the
+"""Sign-in through the firm's OIDC provider: the authorization code flow with PKCE (S256),
+`state` and `nonce`; the `id_token` checked with pyjwt against the
 provider's JWKS; the person bound on (issuer, sub), never on an email alone.
 
 A provider is one `oidc:` entry in team.yaml:
@@ -30,7 +30,7 @@ import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 import jwt
 
@@ -109,7 +109,7 @@ def discover(p: Provider, cfg: TeamConfig) -> dict:
     if hit and hit[0] > time.monotonic():
         return hit[1]
     doc = _get(p.issuer.rstrip("/") + "/.well-known/openid-configuration", cfg)
-    if doc.get("issuer") != p.issuer:  # OIDC Discovery §4.3: exactly the configured issuer
+    if doc.get("issuer") != p.issuer:  # OIDC Discovery section 4.3: exactly the configured issuer
         raise OidcError("issuer_mismatch")
     for k in ("authorization_endpoint", "token_endpoint", "jwks_uri"):
         if not isinstance(doc.get(k), str) or not doc[k].startswith("https://"):
@@ -249,16 +249,9 @@ def _secret(root: Path, p: Provider) -> str | None:
         raise OidcError("no_client_secret") from None
 
 
-def finish(
-    root: Path,
-    cfg: TeamConfig,
-    state: str,
-    cookie_state: str | None,
-    code: str,
-    now: float | None = None,
-) -> tuple[Provider, dict]:
-    """The provider and the checked id_token claims for a callback's `state` and `code`. The
-    state must match the browser's cookie and is used once."""
+def _take_pending(state: str, cookie_state: str | None, code: str) -> tuple[str, str, str, str]:
+    """Check a callback's `state` against the browser's cookie and take the pending sign-in it
+    names, once: (provider id, nonce, PKCE verifier, redirect_uri). OidcError("bad_state")."""
     if not (
         isinstance(state, str)
         and isinstance(cookie_state, str)
@@ -271,7 +264,30 @@ def finish(
         got = _pending.pop(state, None)
     if got is None or got[0] <= time.monotonic():
         raise OidcError("bad_state")
-    _, pid, nonce, verifier, redirect_uri = got
+    return got[1:]
+
+
+def _client_auth_headers(root: Path, p: Provider) -> dict[str, str]:
+    """The `Authorization: Basic` header of a provider that has a client secret, else none."""
+    secret = _secret(root, p)
+    if not secret:
+        return {}
+    pair = f"{quote(p.client_id, safe='')}:{quote(secret, safe='')}"
+    return {"Authorization": "Basic " + base64.b64encode(pair.encode()).decode()}
+
+
+def finish(
+    root: Path,
+    cfg: TeamConfig,
+    state: str,
+    cookie_state: str | None,
+    code: str,
+    *,
+    now: float | None = None,
+) -> tuple[Provider, dict]:
+    """The provider and the checked id_token claims for a callback's `state` and `code`. The
+    state must match the browser's cookie and is used once."""
+    pid, nonce, verifier, redirect_uri = _take_pending(state, cookie_state, code)
     p = provider(cfg, pid)
     doc = discover(p, cfg)
     form = {
@@ -281,12 +297,7 @@ def finish(
         "code_verifier": verifier,
         "client_id": p.client_id,
     }
-    headers = {}
-    if secret := _secret(root, p):
-        from urllib.parse import quote
-
-        pair = f"{quote(p.client_id, safe='')}:{quote(secret, safe='')}"
-        headers["Authorization"] = "Basic " + base64.b64encode(pair.encode()).decode()
+    headers = _client_auth_headers(root, p)
     tok = _get(doc["token_endpoint"], cfg, data=form, headers=headers)
     if not isinstance(tok.get("id_token"), str):
         raise OidcError("no_id_token")
@@ -303,6 +314,26 @@ def finish(
 
 
 # ---- binding -------------------------------------------------------------------------------------
+
+
+def _bind_first_sign_in(
+    st: Store, issuer: str, sub: str, email: str | None, *, email_verified: bool, domains
+) -> dict:
+    """Bind a new (issuer, sub) to the invited or active user who has that exact email and no
+    identity yet; Denied("auth") for anything else."""
+    email = (email or "").strip().lower()
+    if email_verified is not True or "@" not in email:
+        raise Denied("auth")
+    if domains and email.rsplit("@", 1)[1] not in domains:
+        raise Denied("auth")
+    u = st.users_by_email(email)
+    if u is None or u["status"] not in ("invited", "active") or st.identities_for(u["id"]):
+        raise Denied("auth")
+    try:
+        st.identities_bind(issuer, sub, u["id"], email)
+    except ValueError:  # bound by a sign-in running at the same moment
+        raise Denied("auth") from None
+    return u
 
 
 def bind(
@@ -322,18 +353,9 @@ def bind(
     if known:
         u = st.users_get(known["user_id"])
     else:
-        email = (email or "").strip().lower()
-        if email_verified is not True or "@" not in email:
-            raise Denied("auth")
-        if domains and email.rsplit("@", 1)[1] not in domains:
-            raise Denied("auth")
-        u = st.users_by_email(email)
-        if u is None or u["status"] not in ("invited", "active") or st.identities_for(u["id"]):
-            raise Denied("auth")
-        try:
-            st.identities_bind(issuer, sub, u["id"], email)
-        except ValueError:  # bound by a sign-in running at the same moment
-            raise Denied("auth") from None
+        u = _bind_first_sign_in(
+            st, issuer, sub, email, email_verified=email_verified, domains=domains
+        )
     if u is None or u["status"] not in ("invited", "active"):
         raise Denied("disabled")
     if u["status"] == "invited":
