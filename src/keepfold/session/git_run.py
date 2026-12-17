@@ -14,6 +14,7 @@ from pathlib import Path
 from keepfold._proc import NO_WINDOW
 
 __all__ = (
+    "log",
     "git_choice",
     "GIT_TIMEOUT_S",
     "_registry_path",
