@@ -389,11 +389,8 @@ class Slack:
             for u in self._all(http, "conversations.members", "members", channel=chan)
             if isinstance(u, str) and USER_RE.fullmatch(u)
         }  # a malformed id only narrows
-        digest = digest_of(*sorted(ids))
-        if digest == etag:
-            raise conn.Unchanged
-        return conn.Acl(
-            scope, frozenset(conn.principal(self.cid, "u", u) for u in ids), False, digest
+        return conn.acl_unless_unchanged(
+            scope, (conn.principal(self.cid, "u", u) for u in ids), etag, digest_of(*sorted(ids))
         )
 
     # -- history
