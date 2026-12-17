@@ -33,5 +33,6 @@
 - Install and setup: `docs/INSTALL.md`
 - Privacy: `docs/PRIVACY.md`
 - Tool schemas: `docs/tools.md`
+- Architecture tour: `docs/ARCHITECTURE.md`
 - Code style and its CI checks: `docs/STYLE.md`
 - Navigation: `filemap.md`
