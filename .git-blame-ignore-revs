@@ -371,3 +371,6 @@ ac6c5fafb7c0421b6e63414a5211c3b25915e057
 249e31a70f6f078bedbdd462cc66532dd904c5da
 70b168e17824f1aeb8ad91b2549c7edbb654a04e
 1a073efd2a1e474faf139a8cc2d851136cc4f54c
+
+# tests: test_app, test_desktop and test_installer split by feature (pure moves, imports aside)
+10a9449264724a6bde7ee7a29f9d2aa6775c7d00
