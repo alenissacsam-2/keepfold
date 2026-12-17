@@ -6,8 +6,7 @@ unit tests drive the connector through a real `conn_sync._Http`; the end-to-end 
 `conn_sync.sync_all` and the member surfaces (paired askers, revocation under the fake clock,
 deletion by changes and by reconcile)."""
 
-# ruff: noqa: F401, F811  (fixtures are taken as parameters: gate)
-# ruff: noqa: F401, F811  (fixtures are taken as parameters: gate)
+# ruff: noqa: F811  (pytest fixtures arrive as parameters that shadow their imports)
 from __future__ import annotations
 
 import json
@@ -39,9 +38,6 @@ from _teams_fakes import (
     T_SHARED,
     X1,
     U,
-    _clean,
-    clock,
-    gate,
     msg,
     prin,
     recent,
@@ -52,6 +48,9 @@ from _teams_fakes import (
 from keepfold_business import conn, federate
 
 from keepfold.vault import VaultError
+
+# isort: split
+from _teams_fakes import _clean, clock, gate  # noqa: F401  (fixtures)
 
 
 def test_each_person_sees_only_what_teams_gives_them(gate):

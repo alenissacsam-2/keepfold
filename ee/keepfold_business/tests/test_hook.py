@@ -1,4 +1,4 @@
-"""C3: `keepfold business hook` (design §1.5). The member's own `exclude:` folders are checked on
+"""C3: `keepfold business hook`. The member's own `exclude:` folders are checked on
 their computer first; then the hook JSON goes to the team server's /api/team/hook with the bearer
 token over the pinned CA, and its answer is printed. A server that is down, slow (3 s), refusing or
 missing falls back to the core hook's plain nudge. The token is never printed. Fake home only."""

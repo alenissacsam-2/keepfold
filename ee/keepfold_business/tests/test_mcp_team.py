@@ -1,4 +1,4 @@
-"""The MCP mount, TeamHooks and the hook relay (design §1.3, §1.5, §5, §8), over the
+"""The MCP mount, TeamHooks and the hook relay, over the
 test HTTPS app: two members, a shared space `hr` only `a` may write, pages planted as fixtures."""
 
 from __future__ import annotations

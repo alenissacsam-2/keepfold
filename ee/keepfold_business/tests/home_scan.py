@@ -1,4 +1,4 @@
-"""Test-only static scans for threat tests t2 and t11 (design §4). They read source with `ast`; the
+"""Test-only static scans for threat tests t2 and t11. They read source with `ast`; the
 code under test is never imported, so they run before the tasks they guard have landed.
 
 - `reachable(roots)`: the core and business modules a set of entry modules can import, following

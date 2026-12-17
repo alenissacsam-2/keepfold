@@ -1,4 +1,4 @@
-"""The View (design §2.2, §7.3): the role × grant table, who is refused, the license folded
+"""The View: the role × grant table, who is refused, the license folded
 in, and a change from anywhere applying on the next call."""
 
 from __future__ import annotations

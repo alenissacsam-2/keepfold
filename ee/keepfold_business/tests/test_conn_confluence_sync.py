@@ -6,8 +6,7 @@ record of every call. The unit tests drive the connector through the real `conn_
 (status typing, `auth=False`); the end-to-end tests run `conn_sync.sync_all` on a fake clock and
 the member surfaces (`federate.find`, `federate.read`)."""
 
-# ruff: noqa: F401, F811  (fixtures are taken as parameters: cf, clock, fake, world)
-# ruff: noqa: F401, F811  (fixtures are taken as parameters: cf, clock, fake, world)
+# ruff: noqa: F811  (pytest fixtures arrive as parameters that shadow their imports)
 from __future__ import annotations
 
 import json
@@ -32,24 +31,21 @@ from _confluence_fakes import (
     SECRET_V,
     P,
     U,
-    _clean,
-    cf,
     cfg,
-    clock,
-    fake,
     g,
     http_for,
     keys_of,
     round_,
-    run,
     started,
-    world,
 )
 from keepfold_business import conn, conn_atlassian, conn_store, conn_sync
 from keepfold_business.conn_atlassian import account_ext
 from keepfold_business.conn_confluence import Confluence
 from keepfold_business.conn_store import ConnStore
 from keepfold_business.conn_sync import SyncError
+
+# isort: split
+from _confluence_fakes import _clean, cf, clock, fake, world  # noqa: F401  (fixtures)
 
 # ---- changes -------------------------------------------------------------------------------------
 

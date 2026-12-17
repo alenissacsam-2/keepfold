@@ -227,7 +227,7 @@ BEARER = ("/mcp", "/api/team/hook")
 
 # ---- t11: the SYSTEM caller ------------------------------------------------------------------
 
-# Where the business package may use `access.SYSTEM` (design §3, §7.2): space creation and removal,
+# Where the business package may use `access.SYSTEM`: space creation and removal,
 # the spaces' store refresher thread and its two entry points (`refresh`, the job
 # `save_snapshots`), exports (after their role check) and the cascade jobs. None = any
 # function in the module. The core never learns of SYSTEM and uses none of this.

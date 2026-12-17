@@ -1,4 +1,4 @@
-"""Server/team.db (design §2.1): the schema, policy_gen, the seat cap and several processes."""
+"""Server/team.db: the schema, policy_gen, the seat cap and several processes."""
 
 from __future__ import annotations
 

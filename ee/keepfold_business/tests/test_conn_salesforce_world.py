@@ -7,8 +7,7 @@ and the ContentNote body. The connector runs under the real `conn_sync._Http` wi
 clock. The unit tests drive it through `Unit`; the end-to-end tests run `conn_sync.sync_all` and the
 member surfaces (the store search, and `federate.find` / `federate.read` for paired askers)."""
 
-# ruff: noqa: F401, F811  (fixtures are taken as parameters: gate, un, world)
-# ruff: noqa: F401, F811  (fixtures are taken as parameters: gate, un, world)
+# ruff: noqa: F811  (pytest fixtures arrive as parameters that shadow their imports)
 from __future__ import annotations
 
 import json
@@ -33,21 +32,19 @@ from _salesforce_fakes import (
     SCOPES,
     SECRET,
     World,
-    _clean,
     fx,
-    gate,
     k,
     ref_of,
-    rows,
     run,
-    un,
-    world,
 )
 from keepfold_business import conn, egress, federate
 from keepfold_business.conn_store import ConnStore
 from keepfold_business.conn_sync import SyncError
 
 from keepfold.vault import VaultError
+
+# isort: split
+from _salesforce_fakes import _clean, gate, un, world  # noqa: F401  (fixtures)
 
 
 def test_the_first_sync_shows_each_person_what_salesforce_shows_them_and_nothing_wider(world):

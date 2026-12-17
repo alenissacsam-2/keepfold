@@ -7,8 +7,7 @@ and the ContentNote body. The connector runs under the real `conn_sync._Http` wi
 clock. The unit tests drive it through `Unit`; the end-to-end tests run `conn_sync.sync_all` and the
 member surfaces (the store search, and `federate.find` / `federate.read` for paired askers)."""
 
-# ruff: noqa: F401, F811  (fixtures are taken as parameters: un)
-# ruff: noqa: F401, F811  (fixtures are taken as parameters: un)
+# ruff: noqa: F811  (pytest fixtures arrive as parameters that shadow their imports)
 from __future__ import annotations
 
 import json
@@ -32,13 +31,14 @@ from _salesforce_fakes import (
     OPP3,
     SCOPES,
     Unit,
-    _clean,
     fx,
     i,
     keys,
-    un,
 )
 from keepfold_business.conn_sync import Denied, RateLimited, SyncError
+
+# isort: split
+from _salesforce_fakes import _clean, un  # noqa: F401  (fixtures)
 
 
 def test_one_pass_asks_in_one_composite_for_every_due_record_for_every_mapped_user():

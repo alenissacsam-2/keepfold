@@ -6,8 +6,7 @@ X2 hook, `auth=False`) with an injected clock. The unit tests drive the connecto
 the end-to-end tests run `conn_sync.sync_all` and the member surfaces (the store search, and
 `federate.find` and `federate.read` for paired askers)."""
 
-# ruff: noqa: F401, F811  (fixtures are taken as parameters: gate)
-# ruff: noqa: F401, F811  (fixtures are taken as parameters: gate)
+# ruff: noqa: F811  (pytest fixtures arrive as parameters that shadow their imports)
 from __future__ import annotations
 
 import json
@@ -19,17 +18,17 @@ from _gmail_fakes import (
     DELEGATES_PATH,
     ID_A,
     F,
-    _clean,
-    gate,
     ref_of,
     run,
     titles,
     tkey,
-    world,
 )
 from keepfold_business import conn, federate
 
 from keepfold.vault import VaultError
+
+# isort: split
+from _gmail_fakes import _clean, gate, world  # noqa: F401  (fixtures)
 
 
 def test_a_thread_is_found_and_read_by_the_owner_and_the_delegate_and_nobody_else(gate):

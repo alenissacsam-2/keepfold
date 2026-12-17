@@ -1,4 +1,4 @@
-"""The access filter (design §3, §7.2) behind the real core read gate: one user never reads
+"""The access filter behind the real core read gate: one user never reads
 another's personal space or a space outside their View, and every unknown denies."""
 
 from __future__ import annotations

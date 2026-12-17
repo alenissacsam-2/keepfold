@@ -6,8 +6,7 @@ statuses and a record of every call. The unit tests drive the connector through 
 `conn_sync._Http` (status typing, `auth=False`); the end-to-end tests run `conn_sync.sync_all` on a
 fake clock and the member surfaces (`federate.find`, `federate.read`)."""
 
-# ruff: noqa: F401, F811  (fixtures are taken as parameters: world)
-# ruff: noqa: F401, F811  (fixtures are taken as parameters: world)
+# ruff: noqa: F811  (pytest fixtures arrive as parameters that shadow their imports)
 from __future__ import annotations
 
 import logging
@@ -26,15 +25,15 @@ from _jira_fakes import (
     SECRET_V,
     I,
     U,
-    _clean,
     g,
     keys_of,
-    run,
     stamp_of,
     u,
-    world,
 )
 from keepfold_business import conn_store
+
+# isort: split
+from _jira_fakes import _clean, world  # noqa: F401  (fixtures)
 
 
 def test_the_first_sync_shows_each_person_only_what_jira_lets_them_browse(world):

@@ -1,4 +1,4 @@
-"""C3: `keepfold business join` and `leave` (design §C3). A member's fake home with AI apps in it
+"""C3: `keepfold business join` and `leave`. A member's fake home with AI apps in it
 joins a live team server (TLS 1.3, the generated CA): the CA is pinned only after its fingerprint
 is confirmed, the token is checked, team.json is written owner-only, each installed app's Keepfold
 entry runs `keepfold business bridge` and its hook `keepfold business hook` (backups made), and

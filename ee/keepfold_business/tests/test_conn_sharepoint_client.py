@@ -5,8 +5,7 @@ tenant's SharePoint host (permissions with ETags and 304s, delta pages and links
 pre-authenticated download links). The unit tests drive the connector through a real
 `conn_sync._Http`; the end-to-end tests run `conn_sync.sync_all` and the member surfaces."""
 
-# ruff: noqa: F401, F811  (fixtures are taken as parameters: env)
-# ruff: noqa: F401, F811  (fixtures are taken as parameters: env)
+# ruff: noqa: F811  (pytest fixtures arrive as parameters that shadow their imports)
 from __future__ import annotations
 
 import pytest
@@ -29,9 +28,6 @@ from _sharepoint_fakes import (
     TITLES,
     WORD,
     U,
-    _clean,
-    clock,
-    env,
     fresh,
     ident,
     perm,
@@ -41,6 +37,9 @@ from _sharepoint_fakes import (
 from keepfold_business import conn, conn_sharepoint, egress
 from keepfold_business.conn_sharepoint import SharePoint, item_key
 from keepfold_business.conn_sync import NotFound, SyncError, Transient
+
+# isort: split
+from _sharepoint_fakes import _clean, clock, env  # noqa: F401  (fixtures)
 
 # ---- config and keys -----------------------------------------------------------------------------
 
