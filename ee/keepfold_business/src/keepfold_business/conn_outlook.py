@@ -240,10 +240,7 @@ class Outlook(conn_graph.GraphHooks):
             readers = {conn.principal(self.cid, "u", oid)}
         else:  # a guest, a disabled owner or a shape we do not know: nobody
             readers = set()
-        digest = digest_of(*sorted(readers))
-        if digest == etag:
-            raise conn.Unchanged
-        return conn.Acl(scope, frozenset(readers), False, digest)
+        return conn.acl_unless_unchanged(scope, readers, etag, digest_of(*sorted(readers)))
 
     def members(self, http) -> list[tuple[str, str]]:
         """X1: the flat closure of the readers groups of the shared mailboxes (whole or raise)."""
