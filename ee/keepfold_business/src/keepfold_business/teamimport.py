@@ -14,7 +14,7 @@ The steps, and what each one guards:
 2. With `--map FILE --yes` every target is validated before anything is written, then each record
    resolves by its `user` row, then project, namespace, org, agent, session, then its tags; the
    first target that is not `skip` wins. A row the map lacks gets its default.
-3. Every text field of every record is masked with `idmask` (Aadhaar, PAN, passport, card) before
+3. Every text field of every record is masked with `idmask` (every ID type it knows) before
    it reaches the team root, in a vault, the unclaimed area or a manifest, and in the map's samples.
 4. A record bound for a space never carries a private tier (a `tier_hint` private, a Mem0 health
    category, a held status) or a health, HR or family word near a name (`screen`). It is held back:

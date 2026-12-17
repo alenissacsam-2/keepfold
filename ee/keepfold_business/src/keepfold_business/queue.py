@@ -11,7 +11,7 @@ it).
 
 - `propose`: needs `write` on the space; refuses other tools and kinds, secrets, oversize and a
   proposer's 26th open proposal; says which existing pages the title looks like.
-- ID numbers: Aadhaar, PAN, passport and card numbers (`keepfold.idmask`, valid checksums only) are
+- ID numbers: Aadhaar, PAN, passport, card, CNIC, NIK and Bangladesh NID (`keepfold.idmask`) are
   replaced by a note ("[PAN removed: shared space]") before anything is stored: in a proposal's
   text, in a steward's edits and reason, and again at approval (a record queued before this rule).
   Every member of a space, and an admin's export, reads its files, so no number may reach them. The

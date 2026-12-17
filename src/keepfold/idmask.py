@@ -45,7 +45,7 @@ _NIK_HINT = ("nik", "ktp", "nomor induk kependudukan")  # a cheap test before th
 # Bangladesh NID: 10, 13 or 17 digits (the 17-digit form starts with a birth year 19xx or 20xx),
 # only after a keyword. Bengali digits are not matched: no type here matches non-ASCII digits.
 _BD_NID = re.compile(r"(?=[0-9])" + _L + r"(?:[0-9]{10}(?:[0-9]{3})?|(?:19|20)[0-9]{15})" + _R)
-_YA = r"(?:\u09df|\u09af\u09bc)"  # য় is U+09DF or ya + nukta U+09AF U+09BC; NFC keeps both
+_YA = r"(?:\u09df|\u09af\u09bc)"  # য় is U+09DF or ya + nukta; the text is not normalised, so both
 _BD_NID_WORDS = re.compile(
     r"(?<![a-z])(?:nid|national\s+id)(?![a-z])"
     rf"|জাতী{_YA}\s+পরিচ{_YA}\s?পত্র|এনআইডি"
