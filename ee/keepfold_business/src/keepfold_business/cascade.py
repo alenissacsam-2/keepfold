@@ -1,28 +1,12 @@
-"""Deleting across a team root (design §3, §5 G4, §8 B8): forget a page everywhere, remove a user,
-retention, and the periodic //forget sweep. Every function here runs the core's own
-`forget.forget` (one honest forget per vault) as the maintenance caller, after its own role check.
+"""Deleting across a team root: forget a page everywhere, remove a user, retention, legal hold and
+shredding the keys of old backups. The admin pages, the CLI (`forget`, `hold`, `backup-shred`) and
+the server's jobs (the `//forget` sweep, retention, the exports clean-up) call it.
 
-Who may forget where (a scope key is a space id, or a user id `u-…` for a personal space):
-- a shared space: an admin, or a steward of it (from the grants, so it works with the license
-  expired: deleting is never held hostage);
-- a personal space: its owner, or an admin for a disabled or deleted user only. An admin never
-  forgets from an active user's personal space, as they never read it.
-`scope="all"` means every vault the View's user may forget from; a list of keys must all be
-allowed, or `Denied("policy")` (the same for a space that does not exist).
-
-An admin also forgets a connector item by its `@conn/<cid>/<iid>` ref (R45 D13).
-
-Each vault forgotten from writes one `forget.page` audit record (hashed page id, never text), a
-connector item one `connector.forget`; `remove_user` writes `forget.user`, the retention pass
-`retention.pass`, the sweep `forget.due`.
-Backups (R37 T7): `remove_user` shreds the person's subject key, `shred_backups` (`keepfold business
-backup-shred --before DATE`) the keys of older sealed backups, after the legal-hold check; each
-writes a `backup.shred` record (key ids and counts only). Every keyring change is under
-`rootbackup.keylock(root, "backup")`. A forget's `left` names the backups that are unreadable and
-those that still hold the page.
-Callers must not write a second record. The merged receipt keeps the core's `left` lines, adds
-the team's own (the exports folder) and, for another user's personal space, drops the lines that
-quote text."""
+Every function runs the core's own `forget.forget` (one honest forget per vault) as the
+maintenance caller, after its own role check. Rules it keeps: deleting is never held hostage by
+the license; a space on legal hold is never deleted from; one audit record per vault (a hashed
+page id, never text) and callers write no second one; every keyring change is under
+`rootbackup.keylock(root, "backup")`."""
 
 from __future__ import annotations
 
@@ -88,7 +72,12 @@ def _allowed(root: Path, view, st: Store, key: str) -> Path | None:
 
 
 def _targets(root: Path, view, scope) -> dict[str, Path]:
-    """{key: vault} in `scope` that the View's user may forget from (see the module doc)."""
+    """{key: vault} in `scope` that the View's user may forget from. A key is a space id, or a user
+    id `u-…` for a personal space. A shared space: an admin, or a steward of it (from the grants,
+    so it works with the license expired). A personal space: its owner, or an admin for a disabled
+    or deleted user only; an admin never forgets from an active user's personal space, as they
+    never read it. `scope="all"` means every vault the user may forget from; a list of keys must
+    all be allowed, or `Denied("policy")` (the same for a space that does not exist)."""
     st = Store(root)
     if scope == "all":
         keys = [s["id"] for s in st.spaces_list()] + [
@@ -114,7 +103,7 @@ def _ref(page_ref) -> tuple[str | None, str]:
 
 def _conn_ref(view, page_ref) -> tuple[str, str] | None:
     """(cid, iid) of an `@conn/<cid>/<iid>` ref, else None. Only an admin forgets a connector
-    item (R45 D13): the upstream text is not a member's."""
+    item: the upstream text is not a member's."""
     got = conn.parse_ref(page_ref.strip()) if isinstance(page_ref, str) else None
     if got and view.role != "admin":
         raise Denied("policy")
@@ -285,8 +274,10 @@ def forget(root, view, scope, page_ref: str, reason: str | None = None) -> dict:
     each: page, events, caches, snapshot, vectors, compacted stores). Returns the merged receipt:
     {"what", "vaults" (where it was found), "removed" (summed counts), "notes", "left", "skipped"
     (vaults the page is not in)}; "error" when it was found nowhere. `left` lists what the team
-    cannot remove, the exports and backups among it (G4). `reason` is one of FORGET_REASONS and
-    goes into each audit record; None (the CLI) records none."""
+    cannot remove, the exports and backups among it; for another user's personal space the lines
+    that quote text are left out. `reason` is one of FORGET_REASONS and goes into each audit
+    record; None (the CLI) records none. A connector item (`@conn/<cid>/<iid>`) is forgotten by an
+    admin alone, one `connector.forget` record."""
     if reason is not None and reason not in FORGET_REASONS:
         raise ValueError("reason")
     root = Path(root).resolve()
@@ -336,29 +327,9 @@ def _forget_parser() -> argparse.ArgumentParser:
     return ap
 
 
-def _confirmed(ref: str, found: list[dict], assume_yes: bool) -> bool:
-    """Show where the page was found and, unless `assume_yes`, ask for the ref to be typed."""
-    import typer
-
-    typer.echo(f"Found {ref} in {len(found)} place(s):")
-    for f in found:
-        typer.echo(f"  {f['vault']} ({f['kind']}): {f['what']}")
-    if assume_yes:
-        return True
-    typed = typer.prompt(
-        "Forgetting cannot be undone. Type the page ref to confirm",
-        default="",
-        show_default=False,
-    )
-    if typed.strip() != ref:
-        typer.echo("Not confirmed: nothing was forgotten.", err=True)
-        return False
-    return True
-
-
 def _forget_interactive(root: Path, op, ref: str, assume_yes: bool) -> dict | None:
-    """Find the page, ask for confirmation and forget it as the operator `op`. The receipt, or
-    None after saying why nothing was forgotten."""
+    """Find the page, show where it is, ask for the ref to be typed (unless `assume_yes`) and
+    forget it as the operator `op`. The receipt, or None after saying why nothing was forgotten."""
     import typer
 
     try:
@@ -369,7 +340,15 @@ def _forget_interactive(root: Path, op, ref: str, assume_yes: bool) -> dict | No
                     "Nothing to forget: that page is in no space you may forget from.", err=True
                 )
                 return None
-            if not _confirmed(ref, found, assume_yes):
+            typer.echo(f"Found {ref} in {len(found)} place(s):")
+            for f in found:
+                typer.echo(f"  {f['vault']} ({f['kind']}): {f['what']}")
+            prompt = "Forgetting cannot be undone. Type the page ref to confirm"
+            if (
+                not assume_yes
+                and typer.prompt(prompt, default="", show_default=False).strip() != ref
+            ):
+                typer.echo("Not confirmed: nothing was forgotten.", err=True)
                 return None
             return forget(root, op.view, "all", ref)
     except Denied:
@@ -377,19 +356,6 @@ def _forget_interactive(root: Path, op, ref: str, assume_yes: bool) -> dict | No
     except typer.Abort:
         typer.echo("Not confirmed: nothing was forgotten.", err=True)
     return None
-
-
-def _print_forgotten(out: dict) -> None:
-    """What a forget did, one line each, as the CLI shows it."""
-    import typer
-
-    typer.echo(f"Forgotten from: {', '.join(out['vaults'])}")
-    typer.echo(
-        "Removed: "
-        + (", ".join(f"{n} {k}" for k, n in sorted(out["removed"].items())) or "nothing counted")
-    )
-    for line in [*out["notes"], *(x for x in out["left"] if not x.startswith(QUOTES))]:
-        typer.echo(f"  - {line}")
 
 
 def cli_forget(args: list[str]) -> int:
@@ -410,7 +376,11 @@ def cli_forget(args: list[str]) -> int:
     if "error" in out:
         typer.echo(f"Not forgotten: {out['message']}", err=True)
         return 1
-    _print_forgotten(out)
+    typer.echo(f"Forgotten from: {', '.join(out['vaults'])}")
+    removed = ", ".join(f"{n} {k}" for k, n in sorted(out["removed"].items()))
+    typer.echo("Removed: " + (removed or "nothing counted"))
+    for line in [*out["notes"], *(x for x in out["left"] if not x.startswith(QUOTES))]:
+        typer.echo(f"  - {line}")
     return 0
 
 
@@ -418,8 +388,8 @@ def cli_forget(args: list[str]) -> int:
 
 
 def set_hold(root, store, space_id, on: bool, reason: str | None, by: str) -> dict:
-    """Put a shared space on legal hold, or lift it (R24). The caller has checked `by` is an
-    admin. While held: retention and the //forget sweep skip the space, a forget of a page in it
+    """Put a shared space on legal hold, or lift it. The caller has checked `by` is an admin.
+    While held: retention and the //forget sweep skip the space, a forget of a page in it
     is refused, and `remove_user` keeps that person's proposals there. A personal space cannot be
     held. `reason` (needed to set, at most 200 characters) is kept on the space; the `hold.set` and
     `hold.clear` records carry it only as audit redacts free text (its length), never page text."""
@@ -481,7 +451,7 @@ def cli_hold(args: list[str]) -> int:
     return 0
 
 
-# ---- backup keys: shred, and what a forget leaves in backups (R37 T7, plan D5 and D6) ----------
+# ---- backup keys: shred, and what a forget leaves in backups ----------------------------------
 
 ESCROW = "keyring.age"
 
@@ -641,19 +611,18 @@ def _refuse_shred(root: Path, by: str, kids: dict, hit: set[str]) -> dict:
 
 def shred_backups(root, before: date, dirs=(), by: str = "cli") -> dict:
     """Shred the keys of every sealed team backup made before `before` (the manifest's date), so
-    those backups can no longer be opened, by anyone, wherever the files are (plan D5). The
-    backups are the ones in team.yaml's `backup_dir` and in `dirs` (see `_escrow_parents`); both
-    keyring copies change, live and escrow. Legal hold: if any such backup holds a space that is on
-    hold, nothing is shredded and nothing changes: {"error": "on_hold", "message": HOLD_REFUSAL,
-    "held": count, "held_spaces": ids}. A personal space's key is shared by all of that person's
-    backups, so it is left alone (`remove_user` shreds it): `subject_files` counts those files.
-    Returns {"shredded": key ids, "backups": names, "subject_files", "skipped" (files that did not
-    open under the keyring), "plain" (plain backups: delete them), "escrows" (copies reached)}.
-    One `backup.shred` record, ids and counts only, a refused one too. BackupError for a missing
-    recovery key (`backup_no_recovery`), no known backup folder (`backup_dir_unknown`), a keyring
-    that cannot be opened, or another backup running (`backup_busy`). Limits: a copy of
-    `keyring.age` made earlier, and an escrow copy in a folder not named here, still hold the
-    keys; a portable or plain backup carries its own key or none."""
+    those backups can no longer be opened, by anyone, wherever the files are. The backups are the
+    ones in team.yaml's `backup_dir` and in `dirs` (see `_escrow_parents`); both keyring copies
+    change, live and escrow. If any such backup holds a space on legal hold nothing is shredded:
+    {"error": "on_hold", "message": HOLD_REFUSAL, "held": count, "held_spaces": ids}. A personal
+    space's key is shared by all of that person's backups, so it is left alone (`remove_user`
+    shreds it): `subject_files` counts those files. Returns {"shredded": key ids, "backups":
+    names, "subject_files", "skipped" (files that did not open under the keyring), "plain" (plain
+    backups: delete them), "escrows" (copies reached)}; one `backup.shred` record, ids and counts
+    only, a refused one too. BackupError for a missing recovery key (`backup_no_recovery`), no
+    known backup folder (`backup_dir_unknown`), a keyring that cannot be opened or another backup
+    running (`backup_busy`). Copies of `keyring.age` made earlier or kept in other folders still
+    hold the keys."""
     root = Path(root).resolve()
     s = rootbackup.sealing(root, True)
     if not (parents := _escrow_parents(root, dirs)):
@@ -836,34 +805,6 @@ def _shred_parser() -> argparse.ArgumentParser:
     return ap
 
 
-def _say_shredded(out: dict, day: date) -> None:
-    """What a shred did, as the CLI shows it."""
-    import typer
-
-    n = len(out["shredded"])
-    typer.echo(
-        f"Shredded {n} backup key{'s' * (n != 1)}: {len(out['backups'])} backup(s) made "
-        f"before {day} can no longer be opened"
-        + (f" ({_names(out['backups'])})." if out["backups"] else ".")
-    )
-    if out["subject_files"]:
-        typer.echo(
-            f"{out['subject_files']} personal-space file(s) in them still open: a person's "
-            "key is shredded when that person is removed."
-        )
-    if out["skipped"]:
-        typer.echo(
-            f"Warning: {out['skipped']} file(s) do not open under this team's keyring "
-            "(damaged, forged, or another server's), so nothing was shredded for them.",
-            err=True,
-        )
-    if out["plain"]:
-        typer.echo(
-            f"{len(out['plain'])} plain backup(s) are not encrypted; delete them: "
-            f"{_names(out['plain'])}"
-        )
-
-
 def cli_backup_shred(args: list[str]) -> int:
     """`keepfold business backup-shred --before DATE [--dir FOLDER ...] [--root DIR]`: shred the
     keys of the team's sealed backups made before DATE, after checking legal hold."""
@@ -898,7 +839,28 @@ def cli_backup_shred(args: list[str]) -> int:
             err=True,
         )
         return 1
-    _say_shredded(out, day)
+    n = len(out["shredded"])
+    typer.echo(
+        f"Shredded {n} backup key{'s' * (n != 1)}: {len(out['backups'])} backup(s) made "
+        f"before {day} can no longer be opened"
+        + (f" ({_names(out['backups'])})." if out["backups"] else ".")
+    )
+    if out["subject_files"]:
+        typer.echo(
+            f"{out['subject_files']} personal-space file(s) in them still open: a person's "
+            "key is shredded when that person is removed."
+        )
+    if out["skipped"]:
+        typer.echo(
+            f"Warning: {out['skipped']} file(s) do not open under this team's keyring "
+            "(damaged, forged, or another server's), so nothing was shredded for them.",
+            err=True,
+        )
+    if out["plain"]:
+        typer.echo(
+            f"{len(out['plain'])} plain backup(s) are not encrypted; delete them: "
+            f"{_names(out['plain'])}"
+        )
     return 0
 
 
@@ -913,24 +875,20 @@ def _remove_proposal(vault: Vault, path: Path, result: str) -> None:
     )
 
 
-def _count_matching(vault: Vault, who) -> int:
-    """How many open proposals of the vault `who(record)` is true for (an unreadable one counts)."""
-    kept = 0
-    for p in queue._files(vault):
-        rec = queue._load(vault, p)
-        kept += rec is None or bool(who(rec))
-    return kept
-
-
-def _drop_matching(vault: Vault, who, result: str) -> int:
-    """Delete the open proposals of the vault `who(record)` is true for (an unreadable one goes
-    too), closing each with `result`; how many."""
-    n = 0
+def _matching(vault: Vault, who):
+    """The open proposals of the vault `who(record)` is true for (an unreadable one counts)."""
     for p in queue._files(vault):
         rec = queue._load(vault, p)
         if rec is None or who(rec):
-            _remove_proposal(vault, p, result)
-            n += 1
+            yield p
+
+
+def _drop_matching(vault: Vault, who, result: str) -> int:
+    """Delete the open proposals `_matching` finds, closing each with `result`; how many."""
+    n = 0
+    for p in _matching(vault, who):
+        _remove_proposal(vault, p, result)
+        n += 1
     return n
 
 
@@ -945,7 +903,7 @@ def _drop_proposals(root: Path, who, result: str) -> tuple[int, int]:
             continue
         vault = Vault(path)
         if sp["held_at"]:
-            kept += _count_matching(vault, who)
+            kept += sum(1 for _ in _matching(vault, who))
             continue
         n += _drop_matching(vault, who, result)
         if n:  # `n` runs over every space so far, so a later space is refreshed even when empty
@@ -986,7 +944,7 @@ def _erase_account(root: Path, store, user_id: str, by: str, status: str) -> tup
     for g in grants:
         store.grants_remove(g["space_id"], user_id)
     memberships = store.groups_drop_user(user_id)
-    mappings = store.conn_ids_drop_user(user_id)  # their connector identities (R45 D13)
+    mappings = store.conn_ids_drop_user(user_id)  # their connector identities
     store.tokens_revoke(by, user_id=user_id)
     spaces.delete_personal(root, user_id)
     if status != "deleted":
@@ -1033,23 +991,19 @@ def remove_user(
     (`export`: the path is returned), then removed with its SQLite stores compacted; their open
     proposals are deleted, their tokens revoked and grants removed, and the user is marked deleted
     (the row and id stay, so the id is never reused; their email, name and sign-in bindings are
-    erased). The caller has checked `by` is an admin.
-    Their pages and events in shared spaces stay: they belong to the space.
-    Legal hold: the account is removed and their lines are erased everywhere else, but their open
-    proposals in a space on legal hold are kept, and `forget.user` says how many (a count, never
-    text). That is the GDPR Art. 17(3)(e) exemption: erasure does not apply where the data is
-    needed for the establishment, exercise or defence of legal claims. An admin lifting the hold
-    does not erase them later by itself; the person's account is gone, so a steward closes them.
-    Backups (R37, plan D6): their subject key SK_uid is shredded last, after the export and the
-    deletions, in the live keyring and every escrow copy `shred_backups` reaches, so their personal
-    space in every older sealed backup becomes unreadable with no backup rewritten ("backup_key":
-    "shredded"; "none" when the team has no recovery key or no backup ever held a key for them).
-    Their name and email in older copies of team.db, and their pages in shared spaces, stay in
-    those backups. A key that cannot be shredded now ("failed", with "backup_key_code") does not
-    stop the removal: the live data goes whatever the backups do; run it again to retry.
-    `keep_backup_key` (with a `reason`, 200 characters, needed) keeps the key for the Art. 17(3)(e)
-    case: older backups stay readable on purpose, and `forget.user` and a `backup.shred` record
-    (result "kept") name the key id and the reason's length, never its text."""
+    erased). The caller has checked `by` is an admin. Their pages and events in shared spaces
+    stay: they belong to the space.
+
+    Legal hold: their open proposals in a space on legal hold are kept, and `forget.user` counts
+    them (never their text): the GDPR Art. 17(3)(e) exemption for data needed for legal claims.
+    Backups: their subject key is shredded last, in the live keyring and every escrow copy
+    `shred_backups` reaches, so their personal space in every older sealed backup becomes
+    unreadable ("backup_key": "shredded"; "none" when there is no recovery key or no backup held a
+    key for them); their name and email in older copies of team.db stay. A key that cannot be
+    shredded now ("failed", with "backup_key_code") does not stop the removal; run it again to
+    retry. `keep_backup_key` (with a `reason`, 200 characters, needed) keeps the key for the Art.
+    17(3)(e) case: a `backup.shred` record (result "kept") names the key id and the reason's
+    length, never its text."""
     root = Path(root).resolve()
     reason = (reason or "").strip()[:200]
     if keep_backup_key and not reason:
@@ -1146,12 +1100,7 @@ def _expire_proposals(vault: Vault, days: float) -> int:
     """Delete the open proposals of the vault older than `days` days (an unreadable one goes too);
     how many."""
     cut = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - days * 86400))
-    props = 0
-    for p in queue._files(vault):
-        rec = queue._load(vault, p)
-        if rec is None or rec["ts"] < cut:
-            _remove_proposal(vault, p, "expired")
-            props += 1
+    props = _drop_matching(vault, lambda rec: rec["ts"] < cut, "expired")
     if props:
         queue.refresh(vault)
     return props
