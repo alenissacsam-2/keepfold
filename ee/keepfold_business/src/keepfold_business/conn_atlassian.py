@@ -261,15 +261,17 @@ class Atlassian:
         cred = parse_credential(secret)
         self._client, self._org_key = cred.client_id, cred.org_key
         fp, now = secret_digest(secret), _utcnow()
-        hit = _TOKENS.get(cred.client_id)
-        if not (hit and hit[0] == fp and now < hit[2]):
-            _TOKENS.pop(cred.client_id, None)
+        token = conn.cached_token(_TOKENS, cred.client_id, fp, now)
+        if token is None:
             token, secs = _buy_token(http, cred)
             until = now + min(timedelta(seconds=secs), TOKEN_LIFE) - TOKEN_MARGIN
-            hit = (fp, token, until)
             if until > now:
-                _TOKENS[cred.client_id] = hit  # a token that short is used once, never kept
-        return {"Authorization": f"Bearer {hit[1]}"}
+                _TOKENS[cred.client_id] = (
+                    fp,
+                    token,
+                    until,
+                )  # shorter than that: used once, not kept
+        return {"Authorization": f"Bearer {token}"}
 
     def _call(self, http: Callable, url: str, *, org: bool = False):
         """One GET, parsed. A product answer of 401 or 403 drops the token (bought again next turn);
