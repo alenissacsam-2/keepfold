@@ -58,7 +58,7 @@ from urllib.parse import quote
 
 from keepfold_business import conn
 from keepfold_business.conn_answer import digest_of, json_object, load_cursor
-from keepfold_business.conn_sync import Denied, NotFound, Stop, SyncError
+from keepfold_business.conn_sync import NotFound, Stop, SyncError, bearer_token
 
 API_VERSION = "2026-03-11"  # the newest the fixtures were written against
 HOST = "api.notion.com"
@@ -325,12 +325,7 @@ class Notion:
     # -- auth
 
     def auth(self, secret: bytes, http) -> dict[str, str]:
-        try:
-            token = secret.decode("ascii").strip()
-        except UnicodeDecodeError:
-            raise Denied("bad_credential") from None
-        if not TOKEN_RE.fullmatch(token):
-            raise Denied("bad_credential")
+        token = bearer_token(secret, TOKEN_RE)
         return {"Authorization": f"Bearer {token}", "Notion-Version": API_VERSION}
 
     # -- calls
@@ -477,9 +472,7 @@ class Notion:
         else:
             readers = frozenset.intersection(*(self._expand(self.roots[r]) for r in chain))
         digest = digest_of(*chain, *sorted(readers))
-        if digest == etag:
-            raise conn.Unchanged
-        return conn.Acl(scope, readers, False, digest)
+        return conn.acl_unless_unchanged(scope, readers, etag, digest)
 
     def members(self, http) -> list[tuple[str, str]]:
         return [(g, u) for g, users in sorted(self.groups.items()) for u in users]
