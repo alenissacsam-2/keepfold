@@ -1,4 +1,4 @@
-"""The brain protocol (R71 D, was D12 B1): one handshake and one framing for the app, the
+"""The brain protocol: one handshake and one framing for the app, the
 `keepfold brain` daemon and every client. Loopback is shared by every user on the PC, so nothing
 is served before a mutual HMAC challenge keyed by the brain's per-start key. Stdlib only at
 import (the hook client imports this); the server half imports anyio when it runs.
@@ -13,7 +13,7 @@ Frames are one UTF-8 JSON object per line:
 4. client checks the mac, then sends one op line (at most OP_MAX bytes, within OP_S of the
    server's ok, or a silent close); the server's op table answers or refuses {"why": "op"}.
 
-V is 2: the per-vault daemon and the app's vault brain. V1 is the app's own listener of D12
+V is 2: the per-vault daemon and the app's vault brain. V1 is the app's own listener
 (token from app.json, ~/.keepfold/brain.json); keepfold.app.brain still serves it for a window
 that has no vault.
 

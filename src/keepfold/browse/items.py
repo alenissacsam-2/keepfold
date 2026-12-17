@@ -1,4 +1,4 @@
-"""Visit items (SEARCH3): one searchable row per distinct thing visited, so a question about one
+"""Visit items: one searchable row per distinct thing visited, so a question about one
 video or page ("that video about attention heads") finds that visit, not a whole day page.
 
 An item is a YouTube video id, else the visit's URL without fragment, tracking keys (utm_*, si,
@@ -13,12 +13,12 @@ a dirty day's pages (`put_days`, from the same `store.items` the pages are made 
 `items`, their rollup per item (first and last day, visits, seconds, the newest title, the embed
 text). `drop` takes a forget's visits out at once; `rebuild` fills a store made before items.
 Rows hold the filter's record as stored: who may see an item is decided when it is served, from
-the settings, verdicts and site sides of that moment, exactly as SEARCH1's `chat._watched`
+the settings, verdicts and site sides of that moment, exactly as `chat._watched`
 decides a video (`_Judge`), then `access.may_see`.
 
 Vectors: `.keepfold/browse/vectors-items.db` (`keepfold.vecstore`), a row per item key, its
 manifest the embed text's hash, the model name in the store's settings; each search model has
-its own store (SEARCH4c, `semantic.store_rel`). Embedded only by `update_vectors` (the browse
+its own store (`semantic.store_rel`). Embedded only by `update_vectors` (the browse
 vectors' background run and `semantic.build`, never a search); `prune` drops rows of items
 that went or changed from every model's store, with no model. The embed text never
 holds a day or a URL: "{title} — {channel} ({service})" for a video, "{title} — {site}"

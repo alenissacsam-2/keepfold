@@ -167,7 +167,7 @@ def _hub_sims(index, t, hv) -> tuple[list[str], list[str], np.ndarray]:
 
 
 def private_hub(vault, id: str, notes) -> bool:
-    """True for a topic hub on disk that the index leaves out: a private one (review r4 L3)."""
+    """True for a topic hub on disk that the index leaves out: a private one."""
     if (
         id in notes
         or not isinstance(id, str)

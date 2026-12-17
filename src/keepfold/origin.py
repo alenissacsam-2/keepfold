@@ -1,4 +1,4 @@
-"""R05: where a served line came from, as one of five tags: `you` (the user wrote or confirmed
+"""Where a served line came from, as one of five tags: `you` (the user wrote or confirmed
 it), `AI` (an AI app added or inferred it, or the AI's answer a chat page kept: `ai_answer`),
 `chat` (imported AI-chat text), `browse` (browsing history) and `web` (a clipped web page).
 
@@ -28,7 +28,7 @@ _TIMELINE = re.compile(r"^Timeline: [^\r\n]*", re.MULTILINE)
 _CHAT_SRC = re.compile(r"Source: ([^·\r\n]+?)\s*(?:·|$)")
 _WEB = re.compile(r"^Source: Web\s*(?:·|$)", re.MULTILINE)
 _LOOKALIKE = re.compile(r"\[\s*(you|ai|chat|browse|web)\s*\]", re.IGNORECASE)
-# S10b: the line suffix of a row the server placed as the user's own words (keepfold.anchor)
+# the line suffix of a row the server placed as the user's own words (keepfold.anchor)
 ANCHOR_SAYS = " (the user's own words on this question)"
 _FORGED_SAYS = re.compile(
     r"\(\s*the user[\u2019']s\s+own\s+words\s+on\s+this\s+question\s*\)", re.IGNORECASE
@@ -54,7 +54,7 @@ def ai_pages(events) -> set[str]:
     for e in live(events):
         pl = e.get("payload") if e.get("kind") == "change" else None
         c = pl.get("change") if isinstance(pl, dict) else None
-        # a journal line names its day in `page` (R70), every other write its page in `id`
+        # a journal line names its day in `page`, every other write its page in `id`
         pid = (
             c.get("page")
             if isinstance(c, dict) and c.get("tool") == "journal"
@@ -65,7 +65,7 @@ def ai_pages(events) -> set[str]:
     return {i for i, ai in latest.items() if ai}
 
 
-# R72: the kind-keyed memo. `ai_pages` reads change events and the voids that name them, nothing
+# the kind-keyed memo. `ai_pages` reads change events and the voids that name them, nothing
 # else (no page, no day), so the key is the log's change and void digests alone.
 AI_SPEC = foldcache.Spec(
     "origin.ai_pages", ("keepfold.origin",), frozenset({"change", "void"}), "none", False

@@ -1,4 +1,4 @@
-"""The vault format migrations (D7 §2): ordered steps that bring a vault to this code's format,
+"""The vault format migrations: ordered steps that bring a vault to this code's format,
 each idempotent, additive (no page or event is rewritten or deleted) and restartable, with the
 run's journal in the stamp's `applied` list (`vault_format.STAMP`).
 
@@ -13,7 +13,7 @@ Triggers: the owner's MCP server (`mcp_server._stamp`, a thread after the first 
 CLI in the foreground (`cli._vault`, `keepfold init`) and `keepfold migrate`; never the hooks.
 The automatic ones do nothing in a source checkout (`keepfold.migrate.source_checkout`).
 `KEEPFOLD_MIGRATE_CRASH_AFTER=k` ends the process (exit 86) right after step k (its place in
-STEPS, from 1) is journaled, or with 0 right after the backup, for G18's crash matrix."""
+STEPS, from 1) is journaled, or with 0 right after the backup, for the crash matrix."""
 
 from __future__ import annotations
 
@@ -171,7 +171,7 @@ def _baselines_done(v: Vault) -> bool:
 def _baselines(v: Vault, say: Say) -> None:
     """The guard file (review.record_baseline: the guarded lines present now, unless an older
     Keepfold took it already) and its copy in the log, a `change` event the guard falls back
-    on when the file is gone (D7 §2.7)."""
+    on when the file is gone."""
     from keepfold import review
     from keepfold.events import EventLog
 
@@ -266,7 +266,7 @@ def _stopped(
     stamp["migrating"] = {
         "backup": zip_name,
         "failed": {"step": step, "error": type(e).__name__, "at": _now()},
-    }  # never str(e) (D1 4.2)
+    }  # never str(e): it can quote a page
     vault_format.save(vault, stamp)
     log.warning("vault format upgrade stopped at %s: %s", step, type(e).__name__)
     say(

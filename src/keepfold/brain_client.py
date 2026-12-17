@@ -1,4 +1,4 @@
-"""The brain's client (D12 B2, R71 D v2): `keepfold prime-hook` asks a running brain to prime, so
+"""The brain's client: `keepfold prime-hook` asks a running brain to prime, so
 the prompt is served from its warm folds instead of a cold process. Stdlib only (and
 keepfold.pids and keepfold.brain_proto): it never imports ruamel or keepfold.vault, so the warm
 path pays none of the cold path's imports.
@@ -6,7 +6,7 @@ path pays none of the cold path's imports.
 Brains are found through the per-vault files of keepfold.brain_proto (~/.keepfold/brains/
 <key>.json and <key>.key): the daemon of `keepfold brain --vault P` and the app both write them.
 `prime` tries each live brain in turn; a `vault` refusal (the hook's vault is another brain's)
-moves it to the next. The app of a window with no vault still serves the D12 pair
+moves it to the next. The app of a window with no vault still serves the legacy pair
 (~/.keepfold/brain.json and app.json's token, protocol 1), tried last.
 
 The cold path runs instead only when that is safe, that is when no brain has done anything with
@@ -176,7 +176,7 @@ def _cold() -> str | None:
 
 
 def _candidates() -> list[tuple[int, bytes, int]]:
-    """(port, key, protocol) of every live brain: the per-vault ones, then the app's D12 pair."""
+    """(port, key, protocol) of every live brain: the per-vault ones, then the app's legacy pair."""
     out = []
     try:
         for js in sorted((_home() / "brains").glob("*.json")):
@@ -233,8 +233,8 @@ def prime(raw: str, client: str = "claude-code") -> str | None:
     )
     if len(op) > OP_MAX:
         return _cold()
-    # shortcut: the hook never starts a brain (R71 Q6): it cannot name the configured vault
-    # without ruamel, and KEEPFOLD_VAULT is a project's to set (RR-16); the app or a proxy does
+    # shortcut: the hook never starts a brain: it cannot name the configured vault
+    # without ruamel, and KEEPFOLD_VAULT is a project's to set; the app or a proxy does
     for port, key, v in _candidates():
         if (c := _open(port, key, v)) is None:
             continue  # another program on a stale port, or another brain's key

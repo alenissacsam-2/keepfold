@@ -1,7 +1,7 @@
-"""G3 and G5 (HERMES-GAPS): what a later turn of a primed chat adds. `lines` picks, from
+"""What a later turn of a primed chat adds. `lines` picks, from
 prime.core's blocks for the new prompt, the Profile and Preferences claim lines the chat was
 not served yet that share a word with the prompt (at most MAX chars, wrapped); `nudge` is the
-save reminder every EVERY-th turn; `playbooks` (G4, the prime hook only) the matching
+save reminder every EVERY-th turn; `playbooks` (the prime hook only) the matching
 playbooks the chat was not served yet. Pure functions: the prime hook and chat_turn keep the
 served ids and the turn count. Going through prime.core keeps scopes, mutes, withheld and
 private pages and held pairs out, as in every prime.
@@ -66,13 +66,13 @@ def nudge(turn: int) -> str:
     return SAVE.format(n=max(1, turn - EVERY)) if turn > 1 and turn % EVERY == 0 else ""
 
 
-def _key(text: str) -> str:  # a served line carries no `(since …)` stamp (R13a)
+def _key(text: str) -> str:  # a served line carries no `(since …)` stamp
     return " ".join(claims.strip_since(text).removesuffix(_ASK).split())
 
 
 def claim_lines(vault, parts: list[str]) -> list[tuple[str, str]]:
     """[(`^c-…` id, served line)] for the claim lines of prime.core's Profile, Preferences and
-    Learned lately (A21) blocks, in order; a line no claim matches (a free-text summary) is
+    Learned lately blocks, in order; a line no claim matches (a free-text summary) is
     left out. The callers remember these ids, so a slot line is never served twice in a chat."""
     prof, pref, learned = {}, {}, {}
     for (page, sec, text), cid in prime.claim_ids(vault).items():
@@ -123,7 +123,7 @@ def lines(vault, prompt: str, parts: list[str], seen) -> tuple[str, list[str]]:
 def playbooks(
     vault, prompt: str, seen, scopes, events: list[dict], client: str | None = None
 ) -> tuple[str, list[str]]:
-    """G4 in a later turn: the playbooks prime.playbooks (keepfold_prime's selection, with no
+    """In a later turn: the playbooks prime.playbooks (keepfold_prime's selection, with no
     recall hits) matches in `prompt` that the chat was not served (`seen`), at most
     PRIME_PLAYBOOKS whole lines within MAX chars, and their ids; ("", []) when none. `scopes`:
     the client's profile scopes (None: all); muted pages are out. `client`: the current app,
@@ -166,16 +166,16 @@ def letter_served(vault, now) -> bool:
 
 
 def related_line(i: str, text: str, ai=frozenset()) -> str:
-    """One Related line of the hook, with its R05 origin tag (project and decision pages are
+    """One Related line of the hook, with its origin tag (project and decision pages are
     the user's unless an AI app's change event wrote them last)."""
     src = origin.AI if i in ai else origin.YOU
-    return f"- [[{i}]] {origin.tag(src)} — {poison.frame(origin.neutral(text), src)}"  # R70
+    return f"- [[{i}]] {origin.tag(src)} — {poison.frame(origin.neutral(text), src)}"  # framed
 
 
 def related(pairs: list[tuple[str, str]], ai=frozenset()) -> tuple[str, list[str]]:
     """The project and decision pages (`prime_hook._related`'s (id, summary) pairs, not yet
     served in this chat) that fit whole lines within MAX chars, wrapped, and their ids;
-    ("", []) when none. `ai`: `origin.ai_pages`, for each line's R05 tag."""
+    ("", []) when none. `ai`: `origin.ai_pages`, for each line's origin tag."""
     keep, ids = [], []
     for i, t in pairs:
         ln = related_line(i, t, ai)

@@ -1,4 +1,4 @@
-"""v5 PHASE4 V4 people pages: `people/<slug>.md`, private by default, read by exact id.
+"""People pages: `people/<slug>.md`, private by default, read by exact id.
 
 `vault.is_private` treats a `person` note as private unless its frontmatter says
 `private: false`, so the index, recall, vectors, the dashboard, `index.md` and lint never see
@@ -76,8 +76,8 @@ def add(vault: Vault, title: str, fields: dict) -> str:
 
 def forget(vault: Vault, id: str) -> dict:
     """Delete the page and the voice samples and drafts addressed to it, and every copy of
-    its name and id Keepfold keeps (keepfold.forget). Git history keeps the old file (PHASE4
-    decision 5; the receipt says how to remove it). Returns the receipt."""
+    its name and id Keepfold keeps (keepfold.forget). Git history keeps the old
+    file (the receipt says how to remove it). Returns the receipt."""
     from keepfold import forget as forget_
 
     if get(vault, id) is None:

@@ -1,4 +1,4 @@
-"""The brain host (R71 D): the listener the app and the `keepfold brain --vault P` daemon share,
+"""The brain host: the listener the app and the `keepfold brain --vault P` daemon share,
 and the daemon itself: one brain per vault, elected by an OS lock, found through files under
 ~/.keepfold/brains/ (keepfold.brain_proto names them and holds the handshake).
 
@@ -10,9 +10,9 @@ and the daemon itself: one brain per vault, elected by an OS lock, found through
 - `Host`: the TCP listener (loopback, SO_EXCLUSIVEADDRUSE on Windows, mutual HMAC before any op,
   PRE_AUTH_MAX and CONN_MAX caps) with an op table: `{name: async handler(Conn, request)}`.
   `register_op` adds to the table every daemon uses.
-- `run(vault)`: the daemon. Ops `prime` (D12 B2's, the daemon's warm folds), `ping`, `yield`
+- `run(vault)`: the daemon. Ops `prime` (the daemon's warm folds), `ping`, `yield`
   (stop taking connections, drain, release the lock, exit), `mcp` (the MCP relay) and `compact`
-  (R71 F2: let go of the index store's connection and the vector maps, so a forget or a rebuild
+  (let go of the index store's connection and the vector maps, so a forget or a rebuild
   in another process finds no reader pinning a WAL frame or a mapped file). It exits on its own
   after IDLE_S with no connection, and when the package on disk is newer than the code it loaded.
 - `take_over(vault)`: the app's way in: ask a running daemon to `yield`, wait for the lock.
@@ -46,7 +46,7 @@ from keepfold import atomic, prefetch
 from keepfold import brain_proto as proto
 from keepfold.brain_proto import BrainPaths, paths, vault_key
 
-IDLE_S = 20 * 60  # no connection and no call this long: exit (R71 Q5)
+IDLE_S = 20 * 60  # no connection and no call this long: exit
 DRAIN_S = 5.0  # after the listener stops, how long calls in flight may finish
 CODE_SCAN_S = 30.0  # between two looks at the package's mtime
 PRIME_LANES = 2  # hook primes at once
@@ -385,7 +385,7 @@ def prime_op(
         )
         try:
             await conn.send(got)
-            prefetch.schedule(r, req, got)  # R56: only now the answer is out; off this lane
+            prefetch.schedule(r, req, got)  # only now the answer is out; off this lane
         finally:  # a hook gone by now still leaves its row
             if row is not None:
                 ring.append(row)
@@ -415,7 +415,7 @@ def prime(root: Path, req: dict) -> tuple[dict, dict | None]:
     if type(budget) is not int or not 0 < budget <= BUDGET_MAX_MS:
         budget = BUDGET_MAX_MS
     rank = flags.prime_rank()
-    if rank != "words" and not _warm(root):  # D12 B4: by words this once; the next by meaning
+    if rank != "words" and not _warm(root):  # by words this once; the next by meaning
         rank = "words"
     start = time.monotonic()
     out, late = prime_hook.answer(
@@ -439,7 +439,7 @@ _WARMING = threading.Lock()  # one warm-up thread at a time
 
 
 def _warm(root: Path) -> bool:
-    """D12 B4: has this process loaded the embedder (prime.warm)? If not, start loading the one
+    """Has this process loaded the embedder (prime.warm)? If not, start loading the one
     of the vault at `root` on a thread (never a download: semantic.load_embedder fetches
     nothing) and say no, so this prompt ranks by words and does not wait."""
     from keepfold import prime
@@ -487,7 +487,7 @@ def ping_op() -> OpHandler:
 
 
 def compact_op(root: Path) -> OpHandler:
-    """The `compact` op (R71 F2): a forget in another process asks the brain to let go of the
+    """The `compact` op: a forget in another process asks the brain to let go of the
     files it holds for `root`: the index store's connection (a reader would pin a WAL frame, so
     no checkpoint could truncate) and the vector maps (a mapped file cannot be replaced on
     Windows). Both open again at the next call, so a client never sees an error. The answer
@@ -571,7 +571,7 @@ async def _serve(host: Host, idle_s: float, mtime: float) -> None:
 
 
 def _fold_slots(log: logging.Logger, on: bool) -> None:
-    """R72 T6: at start the brain may write fold checkpoints (`foldcache.persist`); at shutdown
+    """At start the brain may write fold checkpoints (`foldcache.persist`); at shutdown
     it writes what is still dirty (`foldcache.flush`). A cache: a failure never stops the brain."""
     try:
         from keepfold import foldcache

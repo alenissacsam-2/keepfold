@@ -1,4 +1,4 @@
-"""`keepfold claims --summary` (v6 agenda 9): how well the user model knows the user, per page.
+"""`keepfold claims --summary`: how well the user model knows the user, per page.
 Live claims by authorship tier. A pure read: every number is folded from the
 claim pages and the event log on the spot, nothing is stored or written. Private me/ pages
 show only as `private`."""

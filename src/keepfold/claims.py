@@ -895,7 +895,7 @@ def _tiered(r: dict, wrote: dict, base: dict) -> dict:
 def tiers(vault, events, log=None, today: str | None = None, past: bool = False) -> list[dict]:
     """The live claims of every claim page (with `today`, none past its `(until …)` day; `past`: the
     `## Past` lines too, for their origin tag), each
-    with its `tier` (F3): the latest change event that wrote its id decides; else `legacy` if
+    with its `tier`: the latest change event that wrote its id decides; else `legacy` if
     the `claims_baseline` holds it, else `typed`.
     With no baseline yet, the current lines are the baseline; with `log` it is recorded once.
     A `confirmed` row's `confirm` is `clicked` when the user ticked yes in Keepfold's
@@ -1000,7 +1000,7 @@ def _recorded_in(c: dict):
 
 def recorded_pairs(events) -> tuple[dict, set]:
     """({key: (old (page, id), new (page, id), why, rule)}, kept keys): each pair a change event
-    recorded, unvoided and not kept both: keepfold_patch's `update_of` (why `update`) and RR-4's
+    recorded, unvoided and not kept both: keepfold_patch's `update_of` (why `update`) and
     `supersedes` (why `supersedes`), old first; `rule`: the version of review.collision's rule
     that guessed an `update` (None: one recorded before versions, or a `supersedes`); and the
     keys of the app's Keep both clicks.

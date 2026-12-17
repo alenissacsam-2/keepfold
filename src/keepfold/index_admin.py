@@ -1,5 +1,5 @@
-"""R71 F2: the commands that act on the search index store and its sidecar caches as files:
-`keepfold index rebuild` (the H2 rebuild command) and the `compact` request a forget or a
+"""The commands that act on the search index store and its sidecar caches as files:
+`keepfold index rebuild` and the `compact` request a forget or a
 rebuild sends to a brain running in another process.
 
 The store (`.keepfold/index.db`) and the vector files (`.keepfold/vectors/*.f32`) are disposable

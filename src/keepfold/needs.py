@@ -28,7 +28,7 @@ NEEDS_MAX = 5
 FAMILIES = ("safety", "diet", "access", "budget", "availability")  # served in this order
 SHOWN_CHARS = 240  # a sentence longer than this is cut
 
-# D19 §4.3, the always tier's words (prime.always_match): moved here unchanged
+# the always tier's words (prime.always_match): moved here unchanged
 SAFETY_EN = re.compile(
     r"\b(?:allerg\w*|anaphyla\w*|epipen|intoleran\w*|coeliac|celiac|gluten|lactose"
     r"|diet\w*|vegan|vegetarian|pescatarian|halal|kosher|accessibility|screen[- ]?reader"

@@ -70,7 +70,7 @@ def stop_on_ctrl_c(run):
 def main() -> None:
     """The `keepfold` console script."""
     raw = None
-    if sys.argv[1:2] == ["taint"]:  # SEC8: after every Read and Bash, so the no is decided first
+    if sys.argv[1:2] == ["taint"]:  # after every Read and Bash, so the no is decided first
         raw = taint.read_stdin()
         try:
             quiet = taint._exposing(raw) is None
@@ -83,19 +83,19 @@ def main() -> None:
 
     if (code := migrate.at_start(sys.argv)) is not None:
         raise SystemExit(code)
-    # R7: `--client codex|gemini` (keepfold.ai_apps writes it into those apps' hooks)
+    # `--client codex|gemini` (keepfold.ai_apps writes it into those apps' hooks)
     client = sys.argv[3] if sys.argv[2:3] == ["--client"] and len(sys.argv) > 3 else None
     if raw is not None:
         taint.run(raw)
         return  # exit 0, nothing on stdout
     if sys.argv[1:2] == ["prime-hook"]:  # fires on every prompt: skip the CLI import too
-        if taint.joined_team():  # C3: the plugin's hook primes from the team, as `business hook`
+        if taint.joined_team():  # the plugin's hook primes from the team, as `business hook`
             try:
                 taint.utf8_stdio()  # as the CLI's callback does for `keepfold business hook`
                 if taint.to_team(["hook", "--client", client or "claude-code"]) is None:
                     taint.read_stdin()  # no business package: nothing to prime from, and no split
             except Exception as e:  # noqa: BLE001  (a hook never fails the chat)
-                from keepfold import crashlog  # G04
+                from keepfold import crashlog  # a hook's stderr is unseen
 
                 crashlog.record("prime_hook", e)
             return
@@ -103,7 +103,7 @@ def main() -> None:
 
         raw, pending = taint.read_stdin(), None
         start = time.monotonic()
-        out = brain_client.prime(raw, client or "claude-code")  # D12 B2: the running app first
+        out = brain_client.prime(raw, client or "claude-code")  # the running app first
         cold = out is None  # no app to ask, or it refused before acting: the cold path
         if cold:
             from keepfold import logwriter, prime_hook
@@ -133,7 +133,7 @@ def main() -> None:
         return
     if sys.argv[1:2] == ["mcp"] and (opts := _mcp_options(sys.argv[2:])) is not None:
         taint.utf8_stdio()  # as the CLI's callback does
-        from keepfold import mcp_proxy  # R71 G: the proxy imports neither the SDK
+        from keepfold import mcp_proxy  # the proxy imports neither the SDK
 
         if mcp_proxy.wanted(opts.get("private", False)):  # nor keepfold.vault; falls to mcp_server
             try:

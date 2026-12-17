@@ -1,4 +1,4 @@
-"""The browse files from before the browsing store, read in once (F3).
+"""The browse files from before the browsing store, read in once.
 
 `.keepfold/browse/site-days.json` (the per-day site counts), `.keepfold/browse/verdicts.json` (the
 local model's verdicts by text hash) and `.keepfold/browse/vectors-private.npz` (the private
@@ -54,7 +54,7 @@ def migrate(vault: Vault) -> dict[str, str]:
 
 def _days(vault: Vault) -> str | None:
     """site-days.json into the store's site_days (`store.migrate_days`, once per store); the
-    name a torn file was set aside as (R2-7), else None."""
+    name a torn file was set aside as, else None."""
     with closing(store.connect(vault)) as con:
         if store.get_meta(con, "days_migrated"):  # read in by an earlier version
             return None

@@ -1,4 +1,4 @@
-"""Per-agent profiles (plan v9 item 8): which context scopes (keepfold.access.SCOPES) each MCP
+"""Per-agent profiles: which context scopes (keepfold.access.SCOPES) each MCP
 client may get. Owner settings in `.keepfold/profiles.json`, written only by the Keepfold app
 (`/api/profiles`), never from MCP input; tools.keepfold.Keepfold._scopes reads them and the gate in
 keepfold.access enforces them. A client matches the first profile whose `match` is in its name
@@ -30,7 +30,7 @@ DEFAULT = {
         {"match": "visualstudiocode", "scopes": CODING},  # VS Code (Copilot)'s client name
         {"match": "copilot", "scopes": CODING},
         {"match": "codex", "scopes": CODING},
-        # Gemini CLI names itself gemini-cli-mcp-client (prime_hook.CLIENTS); R12
+        # Gemini CLI names itself gemini-cli-mcp-client (prime_hook.CLIENTS)
         {"match": "gemini-cli", "scopes": CODING},
         # coding apps' MCP client names, from github.com/apify/mcp-client-capabilities (24 Nov):
         # windsurf-client or Windsurf, antigravity-client, Cline, opencode, JetBrains-*-intellij
@@ -46,7 +46,7 @@ DEFAULT = {
 # MCP clients that run a model on this PC (normed names): all that local-model-only mode serves
 LOCAL_CLIENTS = ("lmstudio", "ollama", "openwebui", "anythingllm")  # one with a profile keeps it
 MAX_PROFILES = 30
-TOOLS = ("all", "five")  # D-10: every tool, or keepfold_prime, _recall, _read, _write, _log
+TOOLS = ("all", "five")  # every tool, or keepfold_prime, _recall, _read, _write, _log
 
 
 def norm(name: str) -> str:
@@ -142,7 +142,7 @@ def tools_of(data: dict, client: str) -> str | None:
 
 
 def tools(vault: Vault, client: str) -> str:
-    """TOOLS5: "five" or "all", the MCP tools `client` gets: its profile's `tools`, else the
+    """Which MCP tools `client` gets, "five" or "all": its profile's `tools`, else the
     `mcp.tools` config (flags.mcp_tools; any value but "five" is "all")."""
     from keepfold import flags
 
@@ -153,7 +153,7 @@ STUDY_TOOLS = ("keepfold_start", "keepfold_ask", "keepfold_grade", "keepfold_end
 
 
 def unlisted() -> tuple[str, ...]:
-    """The tools tools/list leaves out for the edition (PLAN §10): the study tools in Personal
+    """The tools tools/list leaves out for the edition: the study tools in Personal
     and Business, none in Student. Only the list changes: a call by name still runs, and no
     note or event changes shape."""
     from keepfold import flags

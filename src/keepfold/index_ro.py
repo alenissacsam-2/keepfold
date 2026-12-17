@@ -1,4 +1,4 @@
-"""R71 F2: the processes that only read pages (the prime hook, the delta, the dashboard, the
+"""The processes that only read pages (the prime hook, the delta, the dashboard, the
 cold hidden walk) look at `.keepfold/index.db` through a read-only connection, never the old
 JSON snapshot of the pages, which no code reads any more.
 

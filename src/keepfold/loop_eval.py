@@ -1,12 +1,12 @@
 """`keepfold eval loop`: how much of what a student says in chats the core loop keeps, serves and
-keeps right, with no model. Ported from the D2 study (1.0 research). It builds a made-up corpus
+keeps right, with no model. It builds a made-up corpus
 (tests/fixtures/loop/: 21 chats holding 26 known durable items, a vault with 20 prompts) in a temp
 home and a temp vault, runs the real no-model code over it (chat import, safety net, fact harvest
 tier 0, prime, tidy, keyword search) and counts what survived. It never reads ~/.keepfold or any
 vault of yours, and it refuses to run if the temp home would be your real one.
 
-The numbers are today's baseline; Wave A's fixes (A21, A22) move them. No model is loaded or
-downloaded: the temp home has none, so search is keyword-only, as D2 measured. `run(embed=
+The numbers are today's baseline; later fixes move them. No model is loaded or
+downloaded: the temp home has none, so search is keyword-only. `run(embed=
 FakeEmbed())` swaps in the deterministic hashing embedder defined here (it changes the
 numbers, so it is not the baseline).
 """
@@ -142,7 +142,7 @@ def sandbox(home: Path | None = None, embed=None):
         Path.home = classmethod(lambda cls: home)  # a test run may have pinned it already
         if _norm(Path.home()) in real:  # the switch did not take: stop before anything runs
             raise LoopRefused("could not move the home folder; refusing to run.")
-        semantic._embedder = embed  # None: keyword-only, as D2 measured; never a real model
+        semantic._embedder = embed  # None: keyword-only; never a real model
         yield tmp
     finally:
         semantic._embedder = saved_embed
@@ -203,7 +203,7 @@ def _has(text: str, kws: list[str]) -> bool:
 
 
 def capture(root: Path, corpus: dict) -> dict:
-    """D2 (a): the chats through the automatic no-model paths, then where each of the 26
+    """The chats through the automatic no-model paths, then where each of the 26
     durable items ended up. `root` is the vault (a copy of vault_mini); returns the counts."""
     from ulid import ULID
 
@@ -318,7 +318,7 @@ def capture(root: Path, corpus: dict) -> dict:
 
 
 def recall_text(root: Path, corpus: dict) -> dict:
-    """D2 (a6): can keyword search find the chat that holds each question's answer?"""
+    """Can keyword search find the chat that holds each question's answer?"""
     from keepfold import semantic
     from keepfold.catalog import Catalog
     from keepfold.index import Index
@@ -342,7 +342,7 @@ def tier0(sentences: list[str]) -> dict:
 
 
 def retire(root: Path) -> dict:
-    """D2 (a4): 20 primes on the capture vault, then the tidy as of 31 days on. A harvested line
+    """20 primes on the capture vault, then the tidy as of 31 days on. A harvested line
     no app used retires; `silent` is how many went with the X-ray's ring older than the guess,
     the case an owner who used Keepfold before the harvest is in."""
     from keepfold import claims, logwriter
@@ -415,7 +415,7 @@ def _build_prime_vault(root: Path, spec: dict, grown: bool):
 
 
 def prime_scores(base: Path, spec: dict, name: str, grown: bool) -> dict:
-    """D2 (b): 20 prompts through the hook's light prime (`prime.core` and its keyword Related
+    """20 prompts through the hook's light prime (`prime.core` and its keyword Related
     block: what Claude Code, Codex and Gemini CLI get with no model's help) and the full
     keepfold_prime an AI model must call."""
     from keepfold import prime_hook
@@ -434,7 +434,7 @@ def prime_scores(base: Path, spec: dict, name: str, grown: bool) -> dict:
             c.over_mcp, c.sessions.client = True, CLIENT
         must = got = rel = relhit = fit = fit_served = 0
         for case in spec["cases"]:
-            if chan == "hook":  # A22: prime.core and the hook's own Related block
+            if chan == "hook":  # prime.core and the hook's own Related block
                 ctx = (prime_hook._light(v.root, case["prompt"], None, CLIENT) or ("",))[0]
             else:
                 ctx = c.keepfold_prime(case["prompt"])["context"]

@@ -67,7 +67,7 @@ def idle_runner(budget_s: float | None = None):
 
 
 def check_titles(v: Vault, runner, settings: Settings, budget) -> dict:
-    """C1's background pass: up to titles.CAP titles and search terms with no verdict yet,
+    """The background pass: up to titles.CAP titles and search terms with no verdict yet,
     newest visit first (`store.pending`), to the loaded local model in batches with a pause
     between them, while the PC stays idle. Each batch's labels are saved as it comes (their
     days are made again by the import that follows); a Don't-save verdict takes what it
@@ -105,7 +105,7 @@ def _budget(budget_s: float | None):
 
 
 def runner_for(audience: str, local, cloud, settings: Settings | None = None):
-    """The only place a runner is picked for browse work (docs/design/data-access.md §2): the
+    """The only place a runner is picked for browse work: the
     cloud runner for a "cloud" item with browse.cloud_processing on; else the local runner.
     "local" never gets the cloud runner, even with no local one (no fallback); "skip" gets
     none. `settings` default to a fresh read, so turning cloud processing off stops the next

@@ -99,7 +99,7 @@ _POINTS.update(
 )
 # a regex search finds whether to translate (~10 ns a char; translate costs ~60 on non-ASCII)
 _POINTED = re.compile("[{}]".format("".join(map(chr, [*_POINT_CODES, *range(0xFB1D, 0xFB50)]))))
-# SEARCH5: an alef with madda, hamza above or below, or wasla (آ أ إ ٱ) is the bare alef ا, as
+# an alef with madda, hamza above or below, or wasla (آ أ إ ٱ) is the bare alef ا, as
 # people type it, so "احمد" finds "أحمد" and back; after NFC, which composes alef + hamza
 _ALEFS = "".join(map(chr, (0x0622, 0x0623, 0x0625, 0x0671)))
 _ALEF, _ALEFED = str.maketrans(dict.fromkeys(_ALEFS, chr(0x0627))), re.compile(f"[{_ALEFS}]")

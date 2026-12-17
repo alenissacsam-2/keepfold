@@ -1,4 +1,4 @@
-"""S07: implicit supersede. Two live lines of one claim page that say the same thing about the
+"""Implicit supersede. Two live lines of one claim page that say the same thing about the
 same subject with a different number, amount, time, date or count, the later one with no update
 word ("now", "moved") in it, are one attribute that changed. Read time only: the older line stays
 in its file and in the log; `prime.held` keeps it out of what is served, and `prime.served_claims`

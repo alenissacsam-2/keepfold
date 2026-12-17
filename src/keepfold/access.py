@@ -1,5 +1,4 @@
-"""Who may see what: the single place Keepfold's privacy rules are stated
-(docs/design/v7-review/SPEC-privacy-gate.md §1-2).
+"""Who may see what: the single place Keepfold's privacy rules are stated.
 
 Every output asks one question, `may_see(viewer, audience, kind)`. A record's audience comes
 from the `audience_of_*` helpers, which delegate to the existing rules (`vault.is_private`,
@@ -118,12 +117,12 @@ def audience_of_study(
     return Audience.LOCAL if note_private or any(s in hidden for s in subjects) else Audience.CLOUD
 
 
-# ---- per-agent profiles (plan v9 item 8) ----------------------------------------------------
+# ---- per-agent profiles ----------------------------------------------------
 # A profile (keepfold.profiles) names the context scopes an MCP client may get; None or "all" is
 # everything. A me/ page sits under one scope whole, except preferences and personality, whose
 # `## ` sections each sit under one (the keepfold_context scopes: a preferences section is named
 # after its scope). Journal and people pages are personal; project pages are projects;
-# assessments are learning and job applications career (R12).
+# assessments are learning and job applications career.
 SCOPES = (
     "all",
     "core",

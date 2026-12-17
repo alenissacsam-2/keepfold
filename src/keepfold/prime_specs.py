@@ -1,5 +1,5 @@
-"""R72 K registrations for the folds that live in prime.py (`held`, `cross_app`, `served_claims`),
-kept here so prime.py stays untouched until the wiring task. Each cached_* wrapper equals its
+"""Memo registrations for the folds that live in prime.py (`held`, `cross_app`, `served_claims`).
+Each cached_* wrapper equals its
 reference function over the whole log (tests/test_fold_kinds.py) and returns one shared result:
 callers must not mutate it. `ctx` carries `vault`, `today`, `index.gen` and, for `cross_app`,
 `client` (claims.keyed adds what a fold reads beside the log and the indexed pages to the key)."""

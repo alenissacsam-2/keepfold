@@ -1,4 +1,4 @@
-"""Zotero (R18): one `sources.Source` page per item of the owner's Zotero library, read from a
+"""Zotero: one `sources.Source` page per item of the owner's Zotero library, read from a
 temp copy of its zotero.sqlite (Zotero holds the live file while it runs; its WAL file is copied
 with it), read-only. `keepfold import --source zotero`, and a watched source (keepfold.watch).
 

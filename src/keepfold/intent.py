@@ -1,4 +1,4 @@
-"""PLAN §13.1, first-run screen 1: "What brings you to Keepfold?".
+"""First-run screen 1: "What brings you to Keepfold?".
 
 The picks are a UI hint, never served: `<vault>/.keepfold/intent.json` (`{"picks": [...]}`),
 written through keepfold.vault like xray.json, and read only by the Keepfold app's own pages. No
@@ -15,7 +15,7 @@ from keepfold.vault import Vault
 
 FILE = ".keepfold/intent.json"
 PICKS = ("student", "learning", "working", "research", "goals", "remember")
-FOLLOW = ("goals", "student", "working", "learning", "research")  # §13.1's order of the boxes
+FOLLOW = ("goals", "student", "working", "learning", "research")  # the order of the boxes
 MAX_FOLLOW = 2
 MAX_CHARS = 300  # one line, as a //fact (tags.MAX_CHARS)
 # pick -> (me/ page, section, the line's lead); "remember" alone: Home's one line about you

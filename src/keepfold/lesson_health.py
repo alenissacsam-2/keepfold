@@ -1,6 +1,6 @@
-"""R82 L3: lesson health, a pure fold over the live `lesson_outcome` log events (nothing is
+"""Lesson health, a pure fold over the live `lesson_outcome` log events (nothing is
 stored), the order prime serves matching playbooks in, and the provenance suffix on a served
-line. CLAUDE.md wins over HARNESS2 §3: no weighting by `source`, every live outcome counts the
+line. No weighting by `source`: every live outcome counts the
 same whoever logged it. `grader.client` is server-stamped, `grader.model` self-reported, and both
 are untrusted text when shown (`suffix`: plain, clipped, at most 3 clients named)."""
 
@@ -73,7 +73,7 @@ foldcache.memo(SPEC, lambda evs, ctx: health(evs))
 
 
 def cached(view) -> dict[str, Health]:
-    """`health` over a log View: a K memo (R72) of the outcome and void events; a caller must
+    """`health` over a log View: a memo of the outcome and void events; a caller must
     not mutate the result."""
     return foldcache.get(view, SPEC, None)
 
@@ -145,7 +145,7 @@ def says() -> str:
     )
 
 
-# ---- R82 L4: retirement (what prime does not serve, and the owner's Retire) -----------------
+# ---- retirement (what prime does not serve, and the owner's Retire) -----------------
 
 KEEP = "lessons-health"  # id of the Review Keep's `dismiss` change (holds the playbook id's hash)
 LAST, HURT_MIN = 5, 2  # rule (a): the last LAST outcomes since a Keep hold HURT_MIN hurt or more

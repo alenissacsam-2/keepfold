@@ -1,4 +1,4 @@
-"""W5: a web page saved as a vault page. `clip(vault, urls)` fetches each address with
+"""A web page saved as a vault page. `clip(vault, urls)` fetches each address with
 `webfetch.fetch`, cleans it with `webclean.clean` and writes it through `sources.run` as a `web`
 source, so it gets the same secret redaction, quality gate, tombstone check, tier, dedupe and
 vault write as every other import. `keepfold clip` (cli) and the opt-in `keepfold_clip`

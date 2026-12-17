@@ -1,4 +1,4 @@
-"""R29b: a damaged SQLite store under `.keepfold/` (the vectors, the chat import's state) is moved
+"""A damaged SQLite store under `.keepfold/` (the vectors, the chat import's state) is moved
 aside, never deleted, and started again. A sync tool that copies a store and its -wal/-shm
 apart, or a crash mid-write, can leave a file SQLite reads as corrupt; before this a store
 like that was deleted and made again (the vectors) or failed on every query.

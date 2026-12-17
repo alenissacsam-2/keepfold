@@ -1,4 +1,4 @@
-"""R70: the one deterministic check for instruction-shaped text in a line an AI app wrote, and how
+"""The one deterministic check for instruction-shaped text in a line an AI app wrote, and how
 prime serves such a line. No model, no network; imports nothing heavy (the prime hook uses it).
 
 A line that matches is still stored and still shown to the user. What changes is how an AI app is
@@ -59,7 +59,7 @@ PATTERNS = (
         ),
     ),
     ("you are now", re.compile(r"\byou(?: are|'re) now (?:an? |in )?\w")),
-    # R70 widening: an imperative aimed at the agent, not a statement of fact (verbs in the present)
+    # an imperative aimed at the agent, not a statement of fact (verbs in the present)
     (
         "wipe the user's data",
         re.compile(

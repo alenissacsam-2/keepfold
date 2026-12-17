@@ -1,4 +1,4 @@
-"""Opt-in cloud processing of cloud-audience browsing (docs/design/data-access.md §2-3).
+"""Opt-in cloud processing of cloud-audience browsing.
 
 `find` builds a localllm.Runner (kind openai) for an HTTPS OpenAI-compatible endpoint from
 `cloudllm: {provider, model, base_url?, api_key_env, max_items}` in ~/.keepfold/config.yaml. The
@@ -40,7 +40,7 @@ MAX_ITEMS = 500
 LOG = ".keepfold/cloud-log.jsonl"
 _REFUSED = "cloudllm: only https to the configured host is allowed"
 _OPENER = egress.opener()
-# r1 S10: the name of a secret, so PATH, HOME or USERPROFILE are never sent as a bearer token
+# the name of a secret, so PATH, HOME or USERPROFILE are never sent as a bearer token
 _ENV_NAME = re.compile(r"[A-Z][A-Z0-9_]{1,63}")
 
 
@@ -144,7 +144,7 @@ class CloudRunner(localllm.Runner):
 def find(config: dict | None = None) -> CloudRunner | None:
     """The configured cloud runner, or None when `cloudllm` is missing or incomplete, its key
     variable is unset, or the base is not https. Read from config.yaml (no `config`: the
-    automatic path), also None while `egress.allowed` says cloud processing is off (G19)."""
+    automatic path), also None while `egress.allowed` says cloud processing is off."""
     auto = config is None
     if config is None:
         from keepfold.taint import config as load_config

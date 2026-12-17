@@ -1,5 +1,5 @@
 """What a page becomes in the search index: the pure derivation functions `Index._add` and
-`IndexStore` share (R71). Nothing here touches a database or a file, so `FOLDS`, the hash of the
+`IndexStore` share. Nothing here touches a database or a file, so `FOLDS`, the hash of the
 sources that decide these values, is a precise stamp: a change to any of them recomputes the
 stored search columns from the stored raw text, and an edit anywhere else (index.py) does not.
 
@@ -41,7 +41,7 @@ WIKILINK_RE = re.compile(r"^\[\[([^\]|#^]+)(?:[|#^][^\]]*)?\]\]$")
 LINK_RE = re.compile(r"\[\[([^\]]+)\]\]")  # a [[link]] anywhere in text
 FENCE_RE = re.compile(r"^(```|~~~).*?^\1[^\n]*$", re.MULTILINE | re.DOTALL)
 
-# SEARCH3a: every script's combining marks (vowel signs, viramas, harakat: textnorm.MARKS) are
+# every script's combining marks (vowel signs, viramas, harakat: textnorm.MARKS) are
 # word characters, not separators; remove_diacritics 2 still folds Latin accents (café -> cafe).
 FTS_TOKENIZE = f"unicode61 remove_diacritics 2 tokenchars '{MARKS}'"
 PHON_TOKENIZE = "unicode61 remove_diacritics 2"
@@ -71,7 +71,7 @@ def plain(v):
 
 def target(raw) -> str | None:
     """'[[x]]', 'x', 'concept:x', '[[x|label]]', '[[x#heading]]' or '[[x^block]]' to the id
-    'x'; None if it is not an id. The one link-target parser (audit F25)."""
+    'x'; None if it is not an id. The one link-target parser."""
     s = str(raw).strip()
     m = WIKILINK_RE.match(s)
     if m:
@@ -210,7 +210,7 @@ def _folds() -> str:
 
 
 FOLDS = _folds()
-# R71 B9: bump this when a change to `derive` or the folds stops indexing some text (a privacy
+# bump this when a change to `derive` or the folds stops indexing some text (a privacy
 # fix). A change to FOLDS alone re-derives in batches while the old tables serve (index_store);
 # a change to this stamp re-derives first, in one transaction, so the old text is never served.
 FOLDS_BLOCKING = "1"

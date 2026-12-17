@@ -1,4 +1,4 @@
-"""G29 page history: the vault's git log of one page, one old version of it, and putting that
+"""Page history: the vault's git log of one page, one old version of it, and putting that
 version back. Built on the vault's git, so it is off when git is off. A forget does not rewrite
 git history (verify_forgotten), so a forgotten page's old versions are never shown or restored.
 

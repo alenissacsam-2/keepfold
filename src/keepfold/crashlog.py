@@ -1,4 +1,4 @@
-"""G04: a local crash record for the two processes nobody watches, the hooks and the stdio MCP
+"""A local crash record for the two processes nobody watches, the hooks and the stdio MCP
 server. `record(where, e)` appends one line to ~/.keepfold/logs/crash.log: local time, `where`,
 and `secret_rules.log_where(e)` (the type and file:line, never the message, which can quote a
 note). `doctor` reads it back (`recent`). Imports nothing heavy: the prime hook calls it from its

@@ -1,7 +1,7 @@
-"""R82 L1: the shape of a lesson, a playbook page with `## Cue` (when it applies), `## Evidence`
+"""The shape of a lesson, a playbook page with `## Cue` (when it applies), `## Evidence`
 (the `[[page]]` links and event ids it rests on) and `## Confidence`. Pure functions over what
 they are given; keepfold_patch refuses to confirm an agent's playbook while `shape_problems`
-says it is not a lesson yet (HARNESS2 §3 L1, §4: a lesson resting on web text is the poisoning
+says it is not a lesson yet (a lesson resting on web text is the poisoning
 path)."""
 
 from __future__ import annotations

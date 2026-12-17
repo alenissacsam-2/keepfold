@@ -1,4 +1,4 @@
-"""The browsers' own history files (docs/design/browse-brain.md §1): Chromium (Chrome, Edge,
+"""The browsers' own history files: Chromium (Chrome, Edge,
 Brave, Comet, every profile) and Firefox. Each file is copied to a temp folder (it is locked
 while the browser runs), opened read-only and deleted again; a browser file is never written.
 `scan` is the counts-only dry run behind `keepfold browse scan`.
@@ -150,7 +150,7 @@ def _profiles(browser: str, folder: Path, name: str) -> list[Source]:
 
 
 def _discover_unix(home: Path, mac: bool) -> list[Source]:
-    """macOS and Linux (review C14): the same browsers under ~/Library/Application Support or
+    """macOS and Linux: the same browsers under ~/Library/Application Support or
     ~/.config, and Firefox under its own profile folder; on Linux also the snap, Flatpak and
     XDG folders (LINUX_MORE)."""
     base = home / "Library" / "Application Support" if mac else home / ".config"
@@ -287,8 +287,8 @@ def _sane(browser: str, raw, late: datetime) -> bool:
 def read(src: Source) -> tuple[list[Visit], int | None]:
     """Every page visit of `src`, oldest first, and the newest raw timestamp (the cursor).
     A visit lasts until the next one (at most GAP_CAP), or its recorded duration if shorter.
-    A row whose time is not an integer, negative or out of range is skipped (second review
-    L1), so one bad row never aborts the source or moves the cursor into the future."""
+    A row whose time is not an integer, negative or out of range is skipped, so one bad row
+    never aborts the source or moves the cursor into the future."""
     visits, top, _ = read_since(src)
     return visits, top
 

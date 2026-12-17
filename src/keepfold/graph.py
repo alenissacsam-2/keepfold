@@ -1,4 +1,4 @@
-"""R60 G1: the name graph. `ment(key, src)` in index.db holds one row per (name key, page): the
+"""The name graph. `ment(key, src)` in index.db holds one row per (name key, page): the
 names `cascade.names` finds in a page's title and body, folded. It is a cache like the rest of
 index.db: pages are the truth, `keepfold index rebuild` fills it whole, a forget or a private turn
 drops a page's rows in the same transaction as the page (`IndexStore._unindex`), and nothing
@@ -36,7 +36,7 @@ RULE = "2"
 DF_CAP = 50  # a key held by more visible pages than this is a hub and gives no neighbour
 INLINE = 64  # pending pages `ensure` fills before it returns (~300 ms); more go to a thread
 BATCH = 100  # pages per write transaction of a fill
-CASELESS_WORDS = False  # each Devanagari or Malayalam word of 5+ letters is a key too (G3 ablation)
+CASELESS_WORDS = False  # each Devanagari or Malayalam word of 5+ letters is a key too
 MAX_KEYS = 0  # keys kept per page, multi-word and longest first; 0: no cap
 FILL_LATER = True  # False: `ensure` always fills inline (tests)
 TOP = 20  # neighbours kept per seed
@@ -145,7 +145,7 @@ def _batch(store, only_open: bool = False) -> tuple[int, int]:
         ).fetchall()
     if not got:
         return 0, 0
-    # paced: the fill thread rests for a running tool call before each page's keys (R71 B8; a
+    # paced: the fill thread rests for a running tool call before each page's keys (a
     # fill called by a tool, `ensure`, is on no background thread: no rest)
     new = [
         (id, gen, keys(f"{title or ''}\n{body or ''}"))

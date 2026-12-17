@@ -1,4 +1,4 @@
-"""Voice (v5 PHASE4.md V1): the user's own messages (samples), one JSON row per line in
+"""Voice: the user's own messages (samples), one JSON row per line in
 `voice/samples.jsonl` (an old vault may also hold `voice/drafts.jsonl`; only `people.forget`
 still reads it). `voice/` is no kind folder, so the index, recall, vectors, the dashboard,
 `index.md` and lint never see it. Writes go through `keepfold.vault`; `id` and `day` are stamped
@@ -113,7 +113,7 @@ def exemplars(
     return [s for *_, s in sorted(scored, key=lambda x: x[:2])[:n]]
 
 
-# ---- the measured style (V1): counted numbers, no model, no network -------------------------
+# ---- the measured style: counted numbers, no model, no network -------------------------
 
 MIN_GROUP = 8  # samples an audience needs before its numbers say anything
 SHARED = 0.3  # an opener or sign-off counts when over this share of messages use it

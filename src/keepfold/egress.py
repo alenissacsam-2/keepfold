@@ -1,9 +1,9 @@
-"""Every way data can leave Keepfold, in one place (E1). tests/test_egress.py fails when code under
+"""Every way data can leave Keepfold, in one place. tests/test_egress.py fails when code under
 src/keepfold reaches the network from a module that has no entry here, and when an entry's module
 no longer does; `keepfold doctor --privacy` and the app's Status print `summary()`.
 
 `loopback` is True when nothing leaves this PC (127.0.0.1 only, or nothing sent at all).
-`switch` (G19) is the config key that turns an automatic call on, or "click" for calls made only
+`switch` is the config key that turns an automatic call on, or "click" for calls made only
 when the person clicks or says yes; a loopback entry has none. `allowed` gates every automatic
 call; its last run on this machine is kept in ~/.keepfold/egress-runs.json, never in the vault."""
 
@@ -156,7 +156,7 @@ _lock = threading.Lock()
 
 
 def allowed(module: str, *, stamp: bool = False) -> bool:
-    """May `module` reach outside by itself now (G19)? A loopback entry always may (nothing
+    """May `module` reach outside by itself now? A loopback entry always may (nothing
     leaves); a "click" entry never does by itself; a config switch is read each call through
     taint.config(), and a config.yaml that cannot be read turns every switch off (fail closed).
     `stamp`: when allowed, record now as its last run. An unregistered module is a KeyError."""
@@ -246,13 +246,13 @@ def summary() -> list[str]:
     ]
 
 
-# ---- the zero-egress guard (Business edition, design §1.7) ---------------------------------
+# ---- the zero-egress guard (Business edition) -------------------------------------------
 # A process that must never reach the internet (the team server) calls `guard()`: from then on a
 # connect to an address outside the private ranges raises EgressBlocked. It watches the
 # interpreter's `socket.connect` audit event, so it covers every library that connects through a
 # Python socket; DNS goes to the OS resolver untouched. shortcut: asyncio's Windows default loop
 # connects with ConnectEx, which raises no such event, so `_patch_asyncio` checks asyncio's
-# `sock_connect` too (tests/test_egress_pin.py); outbound calls use sync clients (R75).
+# `sock_connect` too (tests/test_egress_pin.py); outbound calls use sync clients.
 
 PRIVATE = tuple(
     ipaddress.ip_network(n)
@@ -355,7 +355,7 @@ def guard() -> _Guard:
     return _Guard()
 
 
-# ---- the address check and the pinned connection (R75, H4) ---------------------------------
+# ---- the address check and the pinned connection ----------------------------------------
 # A URL somebody else chose (an AI app's client id, a cloud base_url) can name a host whose DNS
 # answers an inside address, or answers a public one now and an inside one a moment later (DNS
 # rebinding). `opener()` closes both: its https handler resolves the name once, checks every

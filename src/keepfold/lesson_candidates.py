@@ -1,6 +1,6 @@
-"""R82 L5: lesson candidates for `keepfold_reflect(action="lessons")`. A pure fold over events:
-no I/O, no write, no model. The AI proposes each candidate as a playbook (the L1 shape) and the
-owner approves it in Review (R5b); nothing here confirms or serves a lesson.
+"""Lesson candidates for `keepfold_reflect(action="lessons")`. A pure fold over events:
+no I/O, no write, no model. The AI proposes each candidate as a playbook (the lessons.py shape)
+and the owner approves it in Review; nothing here confirms or serves a lesson.
 
 Three sources, in this order (the cap of 5 drops the last first):
 - an owner correction in this session: a `spot_check` log whose verdict flipped a model-graded
@@ -43,7 +43,7 @@ NEXT = (
 NONE_NEXT = "No lesson candidates in this session."
 _MISS = ("wrong", "partial")
 _AI_TIERS = ("agent", "exposed")
-HELPED, CONFOUNDED = LESSON_VERDICTS[0], LESSON_VERDICTS[3]  # L2's words, never retyped
+HELPED, CONFOUNDED = LESSON_VERDICTS[0], LESSON_VERDICTS[3]  # the verdict words, never retyped
 
 Label = Callable[[str], "tuple[str, list[str]] | None"]
 

@@ -1,4 +1,4 @@
-"""The read gate for Keepfold Business vaults (MIT; TEAM-SERVER-DESIGN §7.2 part 1).
+"""The read gate for Keepfold Business vaults (MIT).
 
 A vault holding MARKER belongs to a team. Every store a read path ends in (Vault, EventLog,
 Catalog, Index, semantic), the entries of backup and forget, and the readers that serve text
@@ -9,7 +9,7 @@ A marked vault asks the filter the business package registers through the entry 
 GROUP/"filter"; with no filter, a filter that fails to load, a filter of another API, or one
 that raises, everything is denied. The core never imports the business package.
 
-`release` is the owner's way back to a plain vault (§7.4), with no package or key needed."""
+`release` is the owner's way back to a plain vault, with no package or key needed."""
 
 from __future__ import annotations
 

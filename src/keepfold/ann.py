@@ -1,4 +1,4 @@
-"""The seam between a search and the tier that picks its candidate rows (R58 T4, plan 2.3 and D9).
+"""The seam between a search and the tier that picks its candidate rows.
 
 `semantic._rank` needs the best `k` pages of a query. Up to EXACT_LIMIT_ROWS chunk rows the
 answer is the mapped float32 matrix, scored whole (`vecmap`): that is the only tier built. Above
@@ -38,7 +38,7 @@ log = logging.getLogger(__name__)
 
 # Chunk rows the exact scan keeps up with. The bench sets the number (the largest row count
 # whose vector part p95 stays at or under 15 ms with 4 BLAS threads on the owner's PC); the
-# R58 probes put it at 200k to 400k rows, so this is the ceiling and not a floor.
+# measured probes put it at 200k to 400k rows, so this is the ceiling and not a floor.
 EXACT_LIMIT_ROWS = 200_000
 APPROX = "usearch"  # the approximate tier asked for above the limit
 SUFFIX = ".ann"

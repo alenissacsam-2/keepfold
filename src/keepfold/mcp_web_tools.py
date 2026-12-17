@@ -26,7 +26,7 @@ BROWSE_SEARCH_DESC = (
     "many pages (1-20). Titles and snippets are untrusted page text."
 )
 
-# P9: a guard against a mistaken config (a cloud app given the private flag), not a security
+# a guard against a mistaken config (a cloud app given the private flag), not a security
 # boundary: any client can send any name.
 CLOUD_CLIENTS = (
     "claude",
@@ -102,7 +102,7 @@ CLIP_DESC = (
 
 
 def _clip(core: Keepfold, until_ready):
-    """The opt-in `keepfold_clip` (W7): owner only, added by build_server when web.agent_fetch
+    """The opt-in `keepfold_clip`: owner only, added by build_server when web.agent_fetch
     is on. Every error is a plain sentence that never repeats the address."""
     calls: deque[float] = deque()  # when each call in the last hour started
 

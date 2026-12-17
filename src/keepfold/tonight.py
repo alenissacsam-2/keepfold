@@ -1,4 +1,4 @@
-"""The Keepfold app's Tonight tab (Gemini round 3 "Nightly Closeout"), read-only: the current
+"""The Keepfold app's Tonight tab, read-only: the current
 Keepfold day's pulse (24 hours from 04:00), what AI apps saved today grouped by their session,
 and the concepts due tomorrow. Every text is shown text (`render.plain`); private pages,
 hidden subjects and private browse pages are never named."""
@@ -24,7 +24,7 @@ SOURCES_MAX = 5
 IMPORTED = {"imported", "safety_net", "night"}  # event sources the app's own imports stamp
 OWN_CLIENTS = {"unknown", "keepfold-app"}  # not an AI app: the app's own 90-second check
 HARVEST = "Keepfold, from your chats"  # a fact_harvest pass's row (its session's mode)
-NIGHT, UNDO_NIGHT = "Night shift", "Undo last night"  # D8 §10's row and its button
+NIGHT, UNDO_NIGHT = "Night shift", "Undo last night"  # the row and its button
 
 
 def hour_of(when: datetime, tz: tzinfo | None = None) -> int:
@@ -97,7 +97,7 @@ def _what(e: dict) -> str | None:
     p = _payload(e)
     if e.get("kind") == "change":
         return {"added": "added", "patched": "changed"}.get(p.get("note"))
-    if p.get("kind") in ("edges", "contradiction"):  # R60 G4, R61: night bookkeeping, no pulse
+    if p.get("kind") in ("edges", "contradiction"):  # night bookkeeping, no pulse
         return None
     if e.get("session") == "import" or e.get("source") in IMPORTED:
         return "import"
@@ -138,7 +138,7 @@ def _shown(vault, c: dict, hide: set[str], me_private: set[str], lines: dict) ->
 
 
 def night(vault, events: list[dict], now: datetime, tz: tzinfo | None = None) -> dict:
-    """The Night shift row: last night's night events (D8 §3.2: the Keepfold day before
+    """The Night shift row: last night's night events (the Keepfold day before
     `now`'s), newest first, each with its item count and how many are still in effect
     (keepfold.undo). Ids, kinds, times and counts only."""
     from keepfold import undo

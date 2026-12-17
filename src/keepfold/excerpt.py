@@ -1,4 +1,4 @@
-"""R06: a served line that carries a number, money amount, date or quoted span gets one short
+"""A served line that carries a number, money amount, date or quoted span gets one short
 verbatim excerpt: the sentence of the source text that holds it. It is note text, so the caller
 serves it inside the same `<untrusted_note>` frame as the line, and it is made plain here: links,
 images and wikilinks become their text, a tag lookalike is rewritten (`origin.neutral`). It

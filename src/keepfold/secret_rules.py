@@ -73,7 +73,7 @@ SECRET_RES = [
         r"^[ \t]*(?:export[ \t]+)?[A-Z][A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD)" + _qv(12),
         re.MULTILINE,
     ),
-    re.compile(r"\bkft_[A-Za-z0-9_-]{43}"),  # a Keepfold Business team token (TEAM-SERVER §6.2)
+    re.compile(r"\bkft_[A-Za-z0-9_-]{43}"),  # a Keepfold Business team token
 ]
 
 
@@ -114,7 +114,7 @@ def log_safe(e: BaseException) -> str:
 
 def log_where(e: BaseException) -> str:
     """`log_safe` without the message: the type and the file:line that raised it. For background
-    passes, whose messages can quote a note or a page (the G21 gate keeps those out of logs)."""
+    passes, whose messages can quote a note or a page (keeping those out of logs)."""
     tb = e.__traceback__
     while tb is not None and tb.tb_next is not None:
         tb = tb.tb_next

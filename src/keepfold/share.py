@@ -1,4 +1,4 @@
-"""v5 PHASE4 V5 share tiers: which me/ pages may be disclosed to an audience; plus the kill
+"""Share tiers: which me/ pages may be disclosed to an audience; plus the kill
 switch and the access log of acting as the user (`keepfold_as_me`).
 
 A me/ page carries `share: self|close|work|public` in frontmatter; missing or unknown means

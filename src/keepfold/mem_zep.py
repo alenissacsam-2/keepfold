@@ -11,7 +11,7 @@ parsed for roles; the messages of one group become one held page. A thread is a 
 and scores are never read.
 
 Unverified: the user rule (label "User" or `user_node_uuid`) was written from Graphiti's classes
-and Zep's docs, not from a real export (T22 checks it).
+and Zep's docs, not from a real export, and has not been checked against one.
 
 Shortcut: the whole input is parsed and held before the first record (a fact edge needs its node,
 a contradiction needs all edges). The size is bounded by `memrec.MAX_TOTAL`.

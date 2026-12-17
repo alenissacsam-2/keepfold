@@ -1,8 +1,8 @@
-"""R64 T3: the parent's side of the GPU embedding child (`worker.py`). `open(preset)` applies every
-D7 check and starts the child, or returns None; `Embedder` wraps it as fastembed's `embed(texts)`
+"""The parent's side of the GPU embedding child (`worker.py`). `open(preset)` applies every
+check and starts the child, or returns None; `Embedder` wraps it as fastembed's `embed(texts)`
 and finishes a run on the CPU when the child is gone (crash, bad frame, a yield to a local LLM).
 Only bulk work uses it (`semantic._capped_load`). Note text is only ever written to the child's
-stdin: no log line, no file and no exception message in this module holds any (D9)."""
+stdin: no log line, no file and no exception message in this module holds any."""
 
 from __future__ import annotations
 
@@ -28,11 +28,11 @@ from keepfold.gpu import detect, worker
 
 log = logging.getLogger(__name__)
 
-HANDSHAKE = 120  # seconds the child gets to load the model and say hello (D9; 24 s on a busy box)
-POLL = 15  # seconds between asking whether a local LLM has loaded (D8)
-RECENT = 60  # a yield file touched this recently: an LLM is loading, so do not start (D8)
+HANDSHAKE = 120  # seconds the child gets to load the model and say hello (24 s on a busy box)
+POLL = 15  # seconds between asking whether a local LLM has loaded
+RECENT = 60  # a yield file touched this recently: an LLM is loading, so do not start
 MAX_DIM = 65536
-PRIORITY = NO_WINDOW  # D10: the child lowers itself after its hello (worker._lower)
+PRIORITY = NO_WINDOW  # the child lowers itself after its hello (worker._lower)
 
 
 class GpuGone(Exception):
@@ -44,7 +44,7 @@ def _yield_file():
 
 
 def yield_now() -> None:
-    """D8: tell any GPU embedding run, in this process or another, that a local LLM is about to
+    """Tell any GPU embedding run, in this process or another, that a local LLM is about to
     load: the run finishes on the CPU. Never raises (it sits in front of the LLM's own start)."""
     with contextlib.suppress(OSError):
         _yield_file().parent.mkdir(parents=True, exist_ok=True)
@@ -69,7 +69,7 @@ def _llm_loaded() -> bool:
 
 
 def _fail(why: str) -> None:
-    """D9: say why this run is on the CPU, for doctor (`last.json`); the type name only."""
+    """Say why this run is on the CPU, for doctor (`last.json`); the type name only."""
     log.warning("GPU embedding not used: %s", why)
     with contextlib.suppress(OSError):
         detect.gpu_dir().mkdir(parents=True, exist_ok=True)
@@ -104,7 +104,7 @@ class Client:
         self._fin()  # runs once
 
     def _watch(self) -> None:
-        """D8, before each batch: a touched yield file, or (every POLL s) a loaded LLM, is final."""
+        """Before each batch: a touched yield file, or (every POLL s) a loaded LLM, is final."""
         if _yield_mtime() != self.seen:
             raise GpuGone("Yield")
         if time.monotonic() - self.checked >= POLL:
@@ -197,8 +197,8 @@ def _hello(p: subprocess.Popen) -> dict:
 def open(preset: str, cmd: list[str] | None = None) -> Client | None:
     """Start the GPU child for `preset`, or None: no sealed pack, the preset is not allowed
     (`gpu`, `gpu_mb`), KEEPFOLD_GPU=0, no usable GPU or free VRAM below `gpu_mb`, a local LLM
-    loaded or loading, another process holds the machine lock (D7), or the child failed to start
-    or to say hello in HANDSHAKE seconds (D9: last.json). `cmd` replaces the worker's command."""
+    loaded or loading, another process holds the machine lock, or the child failed to start
+    or to say hello in HANDSHAKE seconds (last.json). `cmd` replaces the worker's command."""
     if os.environ.get("KEEPFOLD_GPU") == "0":
         return None
     from keepfold import brain_host, semantic

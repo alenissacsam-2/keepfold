@@ -1,9 +1,9 @@
-"""Plan 5b (N2): repeated corrections. The user's own short corrective turns in imported AI
+"""Repeated corrections. The user's own short corrective turns in imported AI
 chats ("don't …", "stop …", "always …", "never …", "no, I said …", "please use …", and a soft
 tier: "I prefer …", "from now on …", "too long", "not what I meant", "actually …"; at most
 MAX_CHARS, not a question), grouped by `review.scorer`, and offered in the app's Review
 ("You told 3 chats: …"). An always/never/from-now-on line is a standing rule bound for me/core
-(pinned to every chat), any other a me/preferences line. RR-25: a core line or a soft-tier
+(pinned to every chat), any other a me/preferences line. A core line or a soft-tier
 wording needs CORE_CHATS different chats, a preferences line MIN_CHATS.
 
 Read-only over the vault; reads no model and sends nothing anywhere. The scan is cached in
@@ -21,7 +21,7 @@ from keepfold import access, claims, harvest, review, topics
 from keepfold.vault import VaultError
 
 CACHE = ".keepfold/corrections.json"
-VERSION = 2  # 2: the soft tier (RR-25)
+VERSION = 2  # 2: the soft tier
 MAX_CHARS = 200
 MIN_CHATS, CORE_CHATS = 2, 3
 SHOWN = 5
@@ -138,7 +138,7 @@ def proposals(vault, events, rows: list[dict]) -> list[dict]:
     for g in groups:
         chats = {items[i][0] for i in g}
         texts = [items[i][1] for i in g]
-        # D5: a Dismiss covers the group it was on and any later one saying it in other words
+        # a Dismiss covers the group it was on and any later one saying it in other words
         if (
             len(chats) < MIN_CHATS
             or any(review.text_hash(t) in gone for t in texts)

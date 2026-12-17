@@ -255,7 +255,7 @@ class _Run:
                         self.index_terms.append(
                             {"place": place, "path": self.show(rel), "table": t, "words": n}
                         )
-                # the store's hot postings (R71 B3) name a frequent word in a plain table
+                # the store's hot postings name a frequent word in a plain table
                 if "hot" in {
                     n
                     for n, _ in con.execute(

@@ -1,6 +1,6 @@
-"""Fold caches over the shared event view (R72 §3.2): `memo` (K: a result kept under the
+"""Fold caches over the shared event view: `memo` (K: a result kept under the
 digest of the kinds a fold reads) and `Resumable` + `get` (C: a fold state that takes only the
-new events), warm in the process and, for a C fold, on disk (§3.3-3.4): slots under
+new events), warm in the process and, for a C fold, on disk: slots under
 `.keepfold/folds/` that a new process loads and feeds the tail, `cold` doing so without
 building the view. A cache is never a vault mutation and never a source of truth: a wrong
 answer is a bug the self-checks below catch, and a bad slot file is deleted and refolded.
@@ -109,7 +109,7 @@ def code_hash(modules: tuple[str, ...]) -> str:
     return h.hexdigest()
 
 
-# ---- the debug self-checks (R72 §5.4) ----
+# ---- the debug self-checks ----
 
 _lock = threading.RLock()
 _ticks = 0
@@ -338,7 +338,7 @@ def get(view, spec: Spec, ctx, today: str | None = None, vault=None):
     return out
 
 
-# ---- the disk tier (R72 §3.3, §3.4, §6) ----
+# ---- the disk tier ----
 #
 # A slot is one file, `.keepfold/folds/<fold>-<latest | YYYY-MM>.json.z`: zlib over
 #   <header json> "\n" <state json>

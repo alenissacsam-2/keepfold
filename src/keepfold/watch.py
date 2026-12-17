@@ -1,4 +1,4 @@
-"""Watched folders (R18): a folder the owner adds once (`keepfold watch add`, or the app's Import
+"""Watched folders: a folder the owner adds once (`keepfold watch add`, or the app's Import
 step) comes in by itself. The app's periodic pass (server.start's `auto` loop, after the live
 browse import: every browse_serve.AUTO_EVERY_S) calls `run`, which re-imports each watched
 folder through `sources.run` with its remembered source and tier: documents, notes, git

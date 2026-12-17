@@ -1,7 +1,7 @@
 """MCP server: builds and runs the MCP server around the `Keepfold` tool core (docs/tools.md).
 
 One server per process: `keepfold mcp --vault PATH` serves it over stdio. Reads need no session;
-the first write with none opens an ambient one (SPEC §0 U4).
+the first write with none opens an ambient one.
 Every tool returns a dict with a `next` line; a VaultError becomes {"error", "message", ...}.
 """
 
@@ -68,13 +68,13 @@ READY_WAIT = 120  # seconds a tool call waits for the start-up index build
 WARM_EMBEDDER = True  # load the embedding model after the handshake (tests: off, conftest)
 
 
-# A1: the tool groups live in keepfold.tools; they import the names above from this module
+# the tool groups live in keepfold.tools; they import the names above from this module
 from keepfold.tools.write import route  # noqa: E402
 
 
 class ServerHooks(Protocol):
-    """What a team server (the business package's TeamHooks) adds to build_server's tools
-    (TEAM-SERVER-DESIGN §7.2 part 2). `kwargs` are the tool's arguments as the SDK passes them:
+    """What a team server (the business package's TeamHooks) adds to build_server's tools.
+    `kwargs` are the tool's arguments as the SDK passes them:
     `ctx` (the SDK Context) and the `params` ones included."""
 
     home_reads: bool  # False: refuse keepfold_chats, no live chat log, 0 unlearned chats
@@ -122,7 +122,7 @@ def build_server(
     `hooks` (a team server's ServerHooks): its threads run in this call's context (seams.caller),
     each tool call runs in a worker thread under one lock per core, between `hooks.before` and
     `hooks.after`. None: exactly the personal server.
-    `call_lock` (the brain's, R71 G; `hooks` is None, so the personal server's tools and
+    `call_lock` (the brain's; `hooks` is None, so the personal server's tools and
     behaviour stay as they are): every tool call of this core runs in a worker thread under that
     one lock, shared by every client of the process, and its threads carry this call's context
     (the client's preamble, keepfold.brain_mcp)."""
@@ -141,7 +141,7 @@ def build_server(
         core.home_reads = hooks.home_reads
     elif call_lock is not None:
         core._ctx, core._lock = contextvars.copy_context(), call_lock
-        core.cache = prefetch.CACHE  # R56: the brain's selections, prefetched or kept
+        core.cache = prefetch.CACHE  # the brain's selections, prefetched or kept
     apps = Apps()  # MCP Apps: the recall card, one read-only ui:// page (assets/recall_card.html)
     apps.add_html_resource(
         mcp_resources.CARD_URI,
@@ -192,8 +192,8 @@ def build_server(
 
                 out = await _serial(core, body)
             study = _study_open(core)
-            # TOOLS5: under "five", Keepfold's lines naming a tool it does not list name the five
-            # call (tools5.result); option A: a study session opened or closed changes the list
+            # Under "five", Keepfold's lines naming a tool it does not list name the five
+            # call (tools5.result); a study session opened or closed changes the list
             if (
                 was != study or isinstance(out, dict) and tools5.needs(str(out), study)
             ) and profiles.tools(vault, client or core.sessions.client or "") == "five":
@@ -224,7 +224,7 @@ def build_server(
             description=BROWSE_SEARCH_DESC,
             annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
         )
-    # W7: web.agent_fetch on, owner only (not a reader, an excluded folder, a team server or a
+    # web.agent_fetch on, owner only (not a reader, an excluded folder, a team server or a
     # business vault). egress.allowed is webfetch.agent_fetch_on without importing webfetch
     # (0.5 s) into every server start.
     from keepfold import egress
@@ -263,7 +263,7 @@ def build_server(
             "protocol: show every `display` verbatim and obey the teaching contract."
         )
 
-    # dogfood r4 #14: load the embedding model before the first prime needs it, starting once
+    # load the embedding model before the first prime needs it, starting once
     # the first message other than `initialize` is handled (`notifications/initialized`, or a
     # newer client's first request). Started at build time, the fastembed import slowed the
     # `initialize` round trip by 2.5-4 s (scripts/bench_index.py).
@@ -282,7 +282,7 @@ def build_server(
                 context=core._thread_ctx(),
             )
             core.warming.start()
-        # D7 §1.3 and WB5: the owner's start-up work, off the handshake's path
+        # the owner's start-up work, off the handshake's path
         if role == "owner" and core.stamping is None and ctx.method != "initialize":
             core.stamping = threading.Thread(
                 target=_start_work,
@@ -329,7 +329,7 @@ def build_server(
                     t["description"] = f"{t.get('description', '')}\n\n{add}"
         return out
 
-    # A29 (PLAN-0.7 §4.6): the same core in the server instructions too (same profile, private,
+    # the same core in the server instructions too (same profile, private,
     # held and agent-line rules and ID masking), whole lines within CORE_INSTRUCTIONS_MAX, for
     # clients that defer tool definitions (tool search) and never read prime's description
     def core_instructions(client: str) -> str:
@@ -359,10 +359,10 @@ def build_server(
     if hooks is not None:
         add_instructions(server, hooks.instructions)
 
-    # TOOLS5: inside core_rules, so its rules land on the "five" prime description too
+    # inside core_rules, so its rules land on the "five" prime description too
     def shape(profile: str, out: dict) -> None:
         _shape(profile, out, _study_open(core))
-        # PLAN §10: no study tools listed in Personal and Business (a team server reads no
+        # no study tools listed in Personal and Business (a team server reads no
         # home folder, so only the local server asks)
         if hooks is None and "tools" in out and (off := profiles.unlisted()):
             out["tools"] = [t for t in out["tools"] if t.get("name") not in off]
@@ -373,7 +373,7 @@ def build_server(
         shape,
         lambda pick, name, args: route(name, args, lambda: pick() == "five"),
     )
-    add_contract(server)  # D7 §4.1: an unknown argument is refused, never dropped
+    add_contract(server)  # an unknown argument is refused, never dropped
     return server
 
 
@@ -433,8 +433,8 @@ class _Health:
 
 
 def _start_work(vault: Vault) -> None:
-    """WB5: the owner's start-up work, on a thread after `initialize`: the format stamp, then,
-    only on a `current` vault no migration holds (pending steps leave it writable, A5, as for
+    """The owner's start-up work, on a thread after `initialize`: the format stamp, then,
+    only on a `current` vault no migration holds (pending steps leave it writable, as for
     tool calls), the orphan sweep and the catalog sync (notes made or edited in Obsidian; a
     stat scan when nothing changed). It runs while the app runs too: the app does neither. A
     failure is recorded by type name in night.health (Status) and never reaches the client."""
@@ -465,7 +465,7 @@ def main(vault: Path | None, role: str = "owner", private: bool = False) -> None
     """`keepfold mcp`: the CLI command runs it, and so does the console script without importing
     the CLI (keepfold.entry.main). `vault`: --vault or KEEPFOLD_VAULT, else config.yaml's; with
     neither on a joined computer, `keepfold business bridge` serves the team instead.
-    By default (R71 K1; KEEPFOLD_NO_BRAIN=1 or KEEPFOLD_BRAIN=0 opts out) the proxy tries the
+    By default (KEEPFOLD_NO_BRAIN=1 or KEEPFOLD_BRAIN=0 opts out) the proxy tries the
     vault's brain first and falls back to `main_inproc`
     (all of the rest) when it cannot or must not use it."""
     from keepfold import mcp_proxy  # stdlib only
@@ -478,10 +478,10 @@ def main(vault: Path | None, role: str = "owner", private: bool = False) -> None
 
 
 def main_inproc(vault: Path | None, role: str = "owner", private: bool = False) -> None:
-    """`main` without the brain: this process serves the vault (what `main` was before R71 G)."""
+    """`main` without the brain: this process serves the vault, as `main` did before the brain."""
     from keepfold.vault import vault_dir
 
-    if vault is None and taint.joined_team():  # C3: the plugin's `keepfold mcp` serves the team
+    if vault is None and taint.joined_team():  # the plugin's `keepfold mcp` serves the team
         code = taint.to_team(["bridge"])
         if code is None:  # never the local vault instead: that splits the memory in two
             raise VaultError(
@@ -516,13 +516,13 @@ def serve(
 ) -> None:
     """`excluded`: the `exclude:` folder this server runs in; it then refuses every tool."""
     server = build_server(vault, role, excluded, private=private)
-    if role == "owner" and not excluded:  # R17b: a forget synced in is applied, in the background
+    if role == "owner" and not excluded:  # a forget synced in is applied, in the background
         from keepfold import forget
 
         forget.sweep_synced(vault, wait=False)
     try:
         server.run("stdio")
-    except Exception as e:  # G04: nobody sees this process's stderr
+    except Exception as e:  # nobody sees this process's stderr
         crashlog.record("mcp_server", e)
         raise
     finally:  # stdin closed: the client session ended, so close (and commit) ours now
