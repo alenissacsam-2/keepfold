@@ -110,7 +110,7 @@ packages = ["src/keepfold"]
 exclude = ["ee"]
 
 [tool.hatch.build.targets.wheel.force-include]
-# the dashboard's Help tab and glossary; the repo files stay the one source (dashboard._help)
+# the dashboard's Help tab and glossary; the repo files stay the one source (dashboard.guide)
 "skills/keepfold/modes/help.md" = "keepfold/assets/help/help.md"
 "docs/GUIDE.md" = "keepfold/assets/help/GUIDE.md"
 # the skill an installed Keepfold compares Claude's copies with (doctor.skill_copies)
