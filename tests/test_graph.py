@@ -2,14 +2,14 @@
 that follows page generations, drops done with the page, a table added to an old file, and
 neighbours with the df cap and the withheld filter."""
 
-# ruff: noqa: F811  (mk is a fixture, taken from test_index_store)
+# ruff: noqa: F811  (mk is a fixture, taken from _index_store_helpers)
 import hashlib
 import sqlite3
 import threading
 from pathlib import Path
 
 import pytest
-from test_index_store import mk, page  # noqa: F401
+from _index_store_helpers import mk, page  # noqa: F401
 
 from keepfold import cascade, graph, index_admin, index_store
 from keepfold.catalog import Catalog

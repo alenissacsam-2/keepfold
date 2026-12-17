@@ -10,8 +10,8 @@ from datetime import UTC, timedelta
 from pathlib import Path
 
 import pytest
+from _browse_helpers import LINK, Embed, chromium, hubbed, m
 from conftest import FakeEmbed, git
-from test_browse import LINK, Embed, chromium, hubbed, m
 from test_browse_sites import OWNER, days_text, hidden, visible
 from typer.testing import CliRunner
 

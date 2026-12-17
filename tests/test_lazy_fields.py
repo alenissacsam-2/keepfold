@@ -7,7 +7,7 @@ import json
 import shutil
 
 import pytest
-from test_index_store import mk, page  # noqa: F401  (mk is a fixture)
+from _index_store_helpers import mk, page  # noqa: F401  (mk is a fixture)
 from test_lazy_bodies import _gen, twins  # noqa: F401  (twins is a fixture)
 
 from keepfold import index_store

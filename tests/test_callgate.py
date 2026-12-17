@@ -3,12 +3,12 @@ rest between units of work, so the call does not wait for the GIL behind them. T
 counter; a loop rests a bounded number of times and goes on. No test here reads a clock: a
 patched sleep counts the rests."""
 
-# ruff: noqa: F811  (mk is a fixture, taken from test_index_store)
+# ruff: noqa: F811  (mk is a fixture, taken from _index_store_helpers)
 import threading
 
 import pytest
+from _index_store_helpers import mk, page  # noqa: F401
 from conftest import FakeEmbed, note
-from test_index_store import mk, page  # noqa: F401
 
 from keepfold import callgate, graph, index_store, mcp_server, semantic
 from keepfold.catalog import Catalog

@@ -6,7 +6,7 @@ from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 
 import pytest
-from test_index_store import complete, match, mk, page  # noqa: F401  (mk is a fixture)
+from _index_store_helpers import complete, match, mk, page  # noqa: F401  (mk is a fixture)
 
 from keepfold import index_store
 from keepfold.index_store import IndexStore

@@ -9,7 +9,7 @@ from dataclasses import replace
 from datetime import UTC, timedelta
 
 import pytest
-from test_browse import LINK, Embed, chromium, hubbed, m
+from _browse_helpers import LINK, Embed, chromium, hubbed, m
 
 from keepfold import browse_serve as bs
 from keepfold import localllm

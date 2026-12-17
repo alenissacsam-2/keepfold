@@ -15,7 +15,8 @@ import time
 import anyio
 import conftest
 import pytest
-import test_mcp_server
+import test_mcp_server_sessions
+import test_mcp_server_tools
 import test_tools5
 from brain_transport import BrainTransport, brain_up
 from conftest import FIXTURES, _vault, events
@@ -45,21 +46,22 @@ def info(name):
 
 
 def suite_tests():
-    """The test_mcp_server tests that take only `root` (and monkeypatch): the transport
+    """The test_mcp_server_* tests that take only `root` (and monkeypatch): the transport
     parametrization runs each as it is, with conftest.run pointed at the transport."""
     return [
         (n, f)
-        for n, f in inspect.getmembers(test_mcp_server, inspect.isfunction)
+        for part in (test_mcp_server_tools, test_mcp_server_sessions)
+        for n, f in inspect.getmembers(part, inspect.isfunction)
         if n.startswith("test_")
-        and f.__module__ == test_mcp_server.__name__
+        and f.__module__ == part.__name__
         and set(inspect.signature(f).parameters) <= {"root", "monkeypatch"}
     ]
 
 
 @pytest.mark.parametrize("transport", ["inproc", "brain"])
 def test_mcp_suite(transport, tmp_path, monkeypatch):
-    """Every root-only test of test_mcp_server.py, with `run` going in-process or through proxy
-    plus brain: the same assertions pass over both."""
+    """Every root-only test of the test_mcp_server_* files, with `run` going in-process or through
+    proxy plus brain: the same assertions pass over both."""
     monkeypatch.setattr(conftest, "TRANSPORT", [transport])
     tests = suite_tests()
     assert len(tests) > 40, "the suite lost its tests"

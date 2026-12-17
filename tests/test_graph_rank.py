@@ -3,7 +3,7 @@ the linked slots (`match == "linked"`, `via == "<seed> (entity)"`), under the sa
 explicit link. Keyword-only ranking (no embedder), pages made by hand."""
 
 import pytest
-from test_index_store import page
+from _index_store_helpers import page
 
 from keepfold import graph, semantic
 from keepfold.catalog import Catalog

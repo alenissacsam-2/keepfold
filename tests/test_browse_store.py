@@ -16,8 +16,8 @@ from dataclasses import replace
 from datetime import UTC
 
 import pytest
+from _browse_helpers import LINK, Embed, chrome_raw, chromium, hubbed, m
 from e2e.fake_ollama import FakeOllama
-from test_browse import LINK, Embed, chrome_raw, chromium, hubbed, m
 from test_browse_sites import OWNER, ROWS
 from test_browse_v7 import every_byte
 

@@ -11,9 +11,9 @@ import traceback
 from datetime import UTC, datetime
 
 import pytest
+from _chat_helpers import Stream
 from conftest import FakeEmbed, note
 from test_app import fakes  # noqa: F401  (autouse: nothing real runs, opens or answers)
-from test_chat import Stream
 
 from keepfold import chat, dashboard, importers, prime_hook, review, semantic
 from keepfold.catalog import Catalog

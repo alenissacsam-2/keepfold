@@ -292,7 +292,7 @@ def _ordinary(v: Vault, titles) -> None:
 
 @pytest.fixture
 def stream():
-    from test_chat import Stream
+    from _chat_helpers import Stream
 
     made = []
 

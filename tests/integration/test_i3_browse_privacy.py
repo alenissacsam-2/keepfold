@@ -8,8 +8,8 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from _browse_helpers import Embed, hubbed
 from conftest import events, run
-from test_browse import Embed, hubbed
 
 from integration.builders import fake_profile_root
 from keepfold import semantic

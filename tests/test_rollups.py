@@ -6,8 +6,8 @@ import random
 import time
 
 import pytest
+from _chat_helpers import _study_events
 from conftest import note
-from test_chat import _study_events
 from test_chat_facts import _visit
 from typer.testing import CliRunner
 

@@ -22,10 +22,10 @@ from datetime import UTC, date, datetime, timedelta
 
 import anyio
 import pytest
+from _chat_helpers import Stream
 from conftest import FakeEmbed, note
 from mcp import Client
 from mcp.shared.exceptions import MCPError
-from test_chat import Stream
 from test_seams import register
 from test_unit_gaps_cli import CASES
 from typer.testing import CliRunner
