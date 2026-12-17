@@ -1,4 +1,4 @@
-"""The business Home API (PLAN-1.0 §10): `GET /api/team/home`, one JSON answer for a signed-in
+"""The business Home API: `GET /api/team/home`, one JSON answer for a signed-in
 member: what changed, the review queue and, for an admin, health and the last audit records.
 
 Every read is the caller's: spaces come from their View, and the endpoint runs as them (the core
@@ -45,27 +45,36 @@ def _changed(root, st, view, since: str) -> list[dict]:
     are found."""
     cands: dict[tuple, tuple] = {}
     for s in st.spaces_list():
-        sid = s["id"]
-        if sid not in view.read:
+        if s["id"] in view.read:
+            _add_candidates(cands, root, s, since)
+    return _newest_rows(st, cands)
+
+
+def _add_candidates(cands: dict, root, s: dict, since: str) -> None:
+    """Add the latest write per page of one space (made since `since`) to `cands`."""
+    sid = s["id"]
+    vault = Vault(spaces.space_root(root, sid))
+    opened: dict = {}  # session -> the client that opened it, as queue.provenance reads it
+    # shortcut: full log scan per request (EventLog has no since/tail API); upgrade when a
+    # space's log passes ~50k events
+    for e in EventLog(vault).iter_events():
+        if e.get("kind") == "open":
+            opened[e["session"]] = (e.get("payload") or {}).get("client")
+        c = (e.get("payload") or {}).get("change") if e.get("kind") == "change" else None
+        if not (
+            isinstance(c, dict)
+            and e["ts"] >= since
+            and isinstance(c.get("id"), str)
+            and isinstance(c.get("kind"), str)
+            and c["kind"] != "me"
+        ):
             continue
-        vault = Vault(spaces.space_root(root, sid))
-        opened: dict = {}  # session -> the client that opened it, as queue.provenance reads it
-        # shortcut: full log scan per request (EventLog has no since/tail API); upgrade when a
-        # space's log passes ~50k events
-        for e in EventLog(vault).iter_events():
-            if e.get("kind") == "open":
-                opened[e["session"]] = (e.get("payload") or {}).get("client")
-            c = (e.get("payload") or {}).get("change") if e.get("kind") == "change" else None
-            if not (
-                isinstance(c, dict)
-                and e["ts"] >= since
-                and isinstance(c.get("id"), str)
-                and isinstance(c.get("kind"), str)
-                and c["kind"] != "me"
-            ):
-                continue
-            stamp = str((e.get("grader") or {}).get("client") or opened.get(e.get("session")) or "")
-            cands[sid, c["id"]] = (e["ts"], s["name"], c["kind"], stamp.partition("/")[0], vault)
+        stamp = str((e.get("grader") or {}).get("client") or opened.get(e.get("session")) or "")
+        cands[sid, c["id"]] = (e["ts"], s["name"], c["kind"], stamp.partition("/")[0], vault)
+
+
+def _newest_rows(st, cands: dict) -> list[dict]:
+    """The CHANGED newest candidates that still have a page, with their titles."""
     rows: list[dict] = []
     for (sid, pid), (when, sname, kind, who, vault) in sorted(
         cands.items(), key=lambda kv: kv[1][0], reverse=True
