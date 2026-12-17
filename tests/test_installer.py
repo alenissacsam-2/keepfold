@@ -33,6 +33,7 @@ import setup_progress as sp  # noqa: E402
 import setup_registry  # noqa: E402
 import setup_theme  # noqa: E402
 import setup_uninstall  # noqa: E402
+import setup_window  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("setup_app", ROOT / "installer" / "setup_app.py")
 setup_app = importlib.util.module_from_spec(_spec)
@@ -52,6 +53,7 @@ SETUP_MODULES = (
     setup_install,
     setup_theme,
     setup_dialogs,
+    setup_window,
 )
 
 
@@ -66,7 +68,7 @@ def _patch(monkeypatch, name, value):
 REAL_MAKE_SHORTCUTS = setup_registry.make_shortcuts
 REAL_REGISTER = setup_registry.register
 REAL_RUN = setup_processes.run
-REAL_TERMINATE = setup_app.terminate
+REAL_TERMINATE = setup_processes.terminate
 
 BIN = r"C:\Users\x\AppData\Local\Programs\Keepfold\bin"
 
@@ -213,7 +215,7 @@ def test_uninstall_values_point_at_the_copied_setup(tmp_path):
     exe = tmp_path / "KeepfoldSetup.exe"
     assert v["UninstallString"] == f'"{exe}" --uninstall --dir "{tmp_path}"'
     assert v["DisplayIcon"] == str(tmp_path / "tools" / "keepfold" / "app" / "Keepfold.exe")
-    assert setup_app.version_of(Path("keepfold-1.2.3-py3-none-any.whl")) == "1.2.3"
+    assert setup_install.version_of(Path("keepfold-1.2.3-py3-none-any.whl")) == "1.2.3"
 
 
 @pytest.fixture
@@ -1022,7 +1024,7 @@ def test_upgrade_asks_before_closing_a_running_cortex(
     busy = [(7, str(old / "tools" / "cortex-learner" / "app" / "Cortex.exe"))]
     _patch(monkeypatch, "in_use", lambda d, procs=None: busy if d == old else [])
     d = setup_app.parse_args([]).dir
-    assert setup_app.in_use_all(d) == busy and setup_app.folders(d) == [d, old]
+    assert setup_processes.in_use_all(d) == busy and setup_processes.folders(d) == [d, old]
     with pytest.raises(setup_app.SetupError, match=r"by 1 program .*Cortex\.exe \(process 7\)"):
         setup_app.install(d, setup_app.parse_args([]), lambda s: None, src=payload)
     assert calls == [] and (old / setup_names.OLD_MARKER).is_file() and not d.exists()
@@ -1187,7 +1189,7 @@ def test_a_test_copy_leaves_run_values_and_tasks_alone(
     upgrade.keys[OLD_KEY] = old
     upgrade.run.update({"Cortex": "a", "Cortex browse receiver": 'r --vault "V"'})
     upgrade.task = '--vault "V"'
-    assert setup_locations.old_install() is None and setup_app.folders(old) == [old]
+    assert setup_locations.old_install() is None and setup_processes.folders(old) == [old]
     said = []
     opts = setup_app.parse_args([])
     assert setup_app.install(opts.dir, opts, said.append, src=payload) is None  # no migrate
@@ -1393,12 +1395,12 @@ class _Widget:
 def test_enter_runs_the_focused_button_else_the_lit_one():
     lit = []
     back = _Widget("TButton")
-    setup_app.press_enter(back, lambda: lit.append(1))
+    setup_window.press_enter(back, lambda: lit.append(1))
     assert back.ran == 1 and lit == []  # Tab moved focus to Back: Enter means Back
     for focused in (_Widget("TEntry"), None):
-        setup_app.press_enter(focused, lambda: lit.append(1))
+        setup_window.press_enter(focused, lambda: lit.append(1))
     assert lit == [1, 1]
-    setup_app.press_enter(None, None)  # no lit button: nothing happens
+    setup_window.press_enter(None, None)  # no lit button: nothing happens
 
 
 def test_uninstall_remove_app_data_keeps_backups_and_vault_unless_asked(
@@ -1526,14 +1528,14 @@ def test_a_real_brain_process_is_ended_and_a_stranger_is_not(tmp_path, monkeypat
         _brain_file(brain.pid)
         busy = setup_app.in_use(d)
         assert {pid for pid, _ in busy} >= {brain.pid, other.pid}
-        assert setup_app.end_brains(busy, lambda: setup_app.in_use(d), d) == busy
+        assert setup_processes.end_brains(busy, lambda: setup_app.in_use(d), d) == busy
         assert brain.poll() is None and other.poll() is None
         other.kill()
         other.wait()
         time.sleep(0.3)
         busy = setup_app.in_use(d)
         assert [pid for pid, _ in busy] == [brain.pid]
-        assert setup_app.end_brains(busy, lambda: setup_app.in_use(d), d) == []
+        assert setup_processes.end_brains(busy, lambda: setup_app.in_use(d), d) == []
         assert brain.poll() is not None
     finally:
         for p in (brain, other):
@@ -1542,7 +1544,7 @@ def test_a_real_brain_process_is_ended_and_a_stranger_is_not(tmp_path, monkeypat
 
 
 def test_the_window_palette_is_the_dark_tokens_and_its_text_reads():
-    c = setup_app.NIGHT
+    c = setup_theme.NIGHT
     got = (c["ground"], c["panel"], c["band"], c["rule"])
     assert got == ("#0C0C0B", "#1B1917", "#2A2723", "#3D3833")
     assert c["lit"] == c["ink"] and c["lit"].upper() != "#E2492B"
@@ -1558,4 +1560,4 @@ def test_the_window_palette_is_the_dark_tokens_and_its_text_reads():
 
     for fg in ("ink", "ink2", "ink3", "ok", "refresh"):
         assert ratio(c[fg], c["panel"]) >= 4.5 and ratio(c[fg], c["ground"]) >= 4.5, fg
-    assert ratio(c["lit"], setup_app.PAPER_INK) >= 4.5  # the primary button's text
+    assert ratio(c["lit"], setup_theme.PAPER_INK) >= 4.5  # the primary button's text
