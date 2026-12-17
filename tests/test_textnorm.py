@@ -28,6 +28,16 @@ def test_marks_are_every_bmp_mark_but_the_latin_diacritics():
     assert WORD_RE.findall(f"தமிழ்நாடு বাংলাদেশ {KATABA}") == ["தமிழ்நாடு", "বাংলাদেশ", KATABA]
 
 
+def test_word_re_keeps_the_latin_combining_marks_inside_a_word():
+    """Yoruba "Ẹ̀kọ́" has no precomposed form: a mark must not split it."""
+    assert WORD_RE.findall("Ẹ̀kọ́ café ét᷀") == [
+        "Ẹ̀kọ́",
+        "café",
+        "ét᷀",
+    ]
+    assert not {"́", "᷀"} & set(MARKS)  # the tokenizer's own set is unchanged
+
+
 @pytest.mark.parametrize(
     "cons, chillu",
     [

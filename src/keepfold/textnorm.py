@@ -19,9 +19,10 @@ import unicodedata
 from pathlib import Path
 
 # The Combining Diacritical Marks (U+0300-036F) and their supplement (U+1DC0-1DFF) stay out:
-# remove_diacritics 2 already folds them for Latin (café -> cafe). CJK, Yi, Hangul syllables,
-# surrogates and private use (U+3400-A5FF, U+AC00-F8FF) hold no marks: skipping them makes
-# this import-time scan 4x faster (a test checks the set against the full BMP scan).
+# remove_diacritics 2 already folds them for Latin (café -> cafe); WORD_RE alone keeps them.
+# CJK, Yi, Hangul syllables, surrogates and private use (U+3400-A5FF, U+AC00-F8FF) hold no
+# marks: skipping them makes this import-time scan 4x faster (a test checks the set against
+# the full BMP scan).
 _SCAN = (range(0x0370, 0x3400), range(0xA600, 0xAC00), range(0xF900, 0x10000))
 MARKS = "".join(
     chr(c)
@@ -29,7 +30,10 @@ MARKS = "".join(
     for c in r
     if unicodedata.category(chr(c)) in ("Mn", "Mc") and not 0x1DC0 <= c <= 0x1DFF
 )
-WORD_RE = re.compile(f"[\\w{MARKS}]+")  # a query or name word, marks kept inside it
+# A query or name word, marks kept inside it. The Latin combining marks stay in too: the index
+# folds them away on its own side, so the query word must hold them for both to fold alike
+# (Yoruba and Igbo vowels have no precomposed form: a split leaves "E" and "ko" for "Eko").
+WORD_RE = re.compile(f"[\\w{MARKS}\u0300-\u036f\u1dc0-\u1dff]+")
 
 ZWJ, ZWNJ, NUKTA = "\u200d", "\u200c", "\u093c"
 # legacy chillu (consonant + virama + ZWJ) -> the atomic chillu (Unicode 5.1): ണ ന ര റ ല ള ക
