@@ -457,7 +457,7 @@ def probe_ids(qs: list[dict], n: int = PROBE_SUBSET, seed: int = PROBE_SEED) -> 
 
 
 def run_lme(
-    qs: list[dict], models: list, ce, runner, out: Path, tmp: Path, probes: set[str]
+    qs: list[dict], models: list, ce, runner, out: Path, *, tmp: Path, probes: set[str]
 ) -> int:
     """LongMemEval questions (and probes) into `out`; returns the count of rows written."""
     done, written = done_keys(out), 0
@@ -491,7 +491,7 @@ def run_lme(
 
 
 def run_locomo(
-    convs: list[dict], models: list, ce, runner, out: Path, tmp: Path, limit: int = 0
+    convs: list[dict], models: list, ce, runner, out: Path, *, tmp: Path, limit: int = 0
 ) -> int:
     """LoCoMo, every category, into `out`: category 5 (adversarial) has `abs` true."""
     done, written = done_keys(out), 0

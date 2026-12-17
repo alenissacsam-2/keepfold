@@ -213,6 +213,7 @@ def fit_rule(
     train: np.ndarray,
     feats: tuple[str, ...],
     variant: str,
+    *,
     fixed: str | None = None,
     count_empty: bool = True,
 ) -> dict | None:

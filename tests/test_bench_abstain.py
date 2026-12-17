@@ -67,7 +67,7 @@ def models():
 
 def test_rows_have_the_schema_and_the_features(b, tmp_path):
     out = tmp_path / "lme.jsonl"
-    n = b.run_lme(QS, models(), fake_ce, None, out, tmp_path / "t", {"q1"})
+    n = b.run_lme(QS, models(), fake_ce, None, out, tmp=tmp_path / "t", probes={"q1"})
     rows = [json.loads(x) for x in out.read_text("utf-8").splitlines()]
     assert n == len(rows) == 2 * (2 + len(b.PROBE_LIST))  # 2 questions + the probes of q1; 2 modes
     by = {(r["id"], r["mode"]): r for r in rows}
@@ -113,19 +113,19 @@ def test_rows_have_the_schema_and_the_features(b, tmp_path):
 
 def test_resume_skips_what_is_written(b, tmp_path):
     out = tmp_path / "lme.jsonl"
-    b.run_lme(QS, models(), fake_ce, None, out, tmp_path / "a", set())
+    b.run_lme(QS, models(), fake_ce, None, out, tmp=tmp_path / "a", probes=set())
     size = out.stat().st_size
     spy = FakeEmbed()
     from bench_longmemeval import Cached
 
     again = [("bm25", None, None), ("bge-small", semantic.MODEL, Cached(spy))]
-    assert b.run_lme(QS, again, fake_ce, None, out, tmp_path / "b", set()) == 0
+    assert b.run_lme(QS, again, fake_ce, None, out, tmp=tmp_path / "b", probes=set()) == 0
     assert out.stat().st_size == size and spy.texts == []  # not even imported or embedded
     # a half-written last line and a missing question: only that question is redone
     lines = out.read_text("utf-8").splitlines()
     kept = [x for x in lines if json.loads(x)["id"] != "q2_abs"]
     out.write_text("\n".join(kept) + '\n{"id": "q2_a', encoding="utf-8")
-    assert b.run_lme(QS, again, fake_ce, None, out, tmp_path / "c", set()) == 2
+    assert b.run_lme(QS, again, fake_ce, None, out, tmp=tmp_path / "c", probes=set()) == 2
     ids = [
         (json.loads(x)["id"], json.loads(x)["mode"])
         for x in out.read_text("utf-8").splitlines()
@@ -137,7 +137,7 @@ def test_resume_skips_what_is_written(b, tmp_path):
 def test_locomo_rows_go_in_their_own_file(b, tmp_path):
     convs = json.loads((Path(__file__).parent / "fixtures" / "locomo_tiny.json").read_text("utf-8"))
     out = tmp_path / "locomo.jsonl"
-    n = b.run_locomo(convs, models(), fake_ce, None, out, tmp_path / "t")
+    n = b.run_locomo(convs, models(), fake_ce, None, out, tmp=tmp_path / "t")
     rows = [json.loads(x) for x in out.read_text("utf-8").splitlines()]
     assert n == len(rows) and {r["dataset"] for r in rows} == {"locomo"}
     assert {r["mode"] for r in rows} == {"bm25", "bge-small"}
@@ -178,7 +178,7 @@ def test_frame_lists_are_the_pre_registered_ones(b):
 def test_a_frame_word_is_no_gap_but_a_content_word_is(b, tmp_path):
     q = _q("q3", "In our previous conversation on Monday, which hamster did I mention?", [])
     out = tmp_path / "o.jsonl"
-    b.run_lme([q], models()[:1], None, None, out, tmp_path / "t", set())
+    b.run_lme([q], models()[:1], None, None, out, tmp=tmp_path / "t", probes=set())
     r = json.loads(out.read_text("utf-8").splitlines()[0])
     assert r["gaps"] == ["hamster"]
     assert "previous" in r["gaps_base"]  # today's frame still counts it as missing
@@ -226,7 +226,7 @@ def test_the_llm_feature_reaches_the_row(b, tmp_path):
             return "yes"
 
     out = tmp_path / "o.jsonl"
-    b.run_lme(QS[:1], models()[:1], fake_ce, Yes(), out, tmp_path / "t", set())
+    b.run_lme(QS[:1], models()[:1], fake_ce, Yes(), out, tmp=tmp_path / "t", probes=set())
     assert json.loads(out.read_text("utf-8").splitlines()[0])["llm_yes"] is True
 
 
