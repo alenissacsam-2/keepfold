@@ -8,8 +8,8 @@ backup, a consistent snapshot, never the live file and its WAL. .git and .gitign
 under the vault lock, which commits take too, so a ref never precedes its objects. Left out: old
 backups, the old extension's pairing token (a leftover file), the local chat history
 (.keepfold/browse/chat), lock files, the rebuilt dashboard, the search caches (index.db with its
-WAL and quarantined copies, index-snapshot.json, .keepfold/vectors/: restore rebuilds them from
-the pages; .keepfold/folds/, the fold checkpoints: a refold makes them), stray *.tmp files and
+WAL and quarantined copies, the old index snapshot file, .keepfold/vectors/: restore rebuilds them
+from the pages; .keepfold/folds/, the fold checkpoints: a refold makes them), stray *.tmp files and
 damaged stores
 moved aside (`quarantine.found`: no use restored, and the chat import's holds raw chat turns,
 private ones too). A zip holds private

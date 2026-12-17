@@ -219,6 +219,12 @@ MODULES_ON_THE_REQUEST_PATH = (
     "keepfold.events",
     "keepfold.catalog",
     "keepfold.backup",
+    # the package's submodules, so a home-folder call added to any of them is scanned too
+    *(
+        f"keepfold.backup.{p.stem}"
+        for p in (home_scan.PACKAGES["keepfold"] / "backup").glob("*.py")
+        if p.stem != "__init__"
+    ),
     "keepfold.forget",
     # the package's submodules, so a home-folder call added to any of them is scanned too
     *(
@@ -227,6 +233,12 @@ MODULES_ON_THE_REQUEST_PATH = (
         if p.stem != "__init__"
     ),
     "keepfold.session",
+    # the package's submodules, so a home-folder call added to any of them is scanned too
+    *(
+        f"keepfold.session.{p.stem}"
+        for p in (home_scan.PACKAGES["keepfold"] / "session").glob("*.py")
+        if p.stem != "__init__"
+    ),
     "keepfold.secret_rules",
     "keepfold.prime",
     "keepfold.recall_log",
@@ -239,11 +251,11 @@ MODULES_ON_THE_REQUEST_PATH = (
 # in) and test_t2_home_canary proves it. A NEW entry here is a new way to leak between users: it
 # needs a review, not just an addition to this list.
 CORE_HOME_CALLERS = {
-    "keepfold.backup:folder",
-    # R37 T3: folder became base; snapshots wait in ~/.keepfold/tmp (backup, restore only)
-    "keepfold.backup:base",
-    "keepfold.backup:tmp_dir",
-    "keepfold.backup:sweep_snapshots",
+    "keepfold.backup.paths:folder",
+    # `folder` became `base`; SQLite snapshots wait in ~/.keepfold/tmp (backup, restore only)
+    "keepfold.backup.paths:base",
+    "keepfold.backup.paths:tmp_dir",
+    "keepfold.backup.paths:sweep_snapshots",
     "keepfold.chats:_files",
     "keepfold.chats:_save",
     "keepfold.chats:codex_files",
@@ -265,14 +277,14 @@ CORE_HOME_CALLERS = {
     "keepfold.tools.patch.gates:PatchGates._user_turns",
     "keepfold.secret_rules:_tilde",
     "keepfold.semantic.presets:models_dir",
-    "keepfold.session:extra_path",
-    "keepfold.session:no_hooks",
+    "keepfold.session.git_run:extra_path",
+    "keepfold.session.git_run:no_hooks",
     "keepfold.taint:_config_path",
     "keepfold.taint:_inside.norm",
     "keepfold.taint:_same_dir.norm",
     "keepfold.taint:excluded",
     "keepfold.taint:joined_team",
-}  # C3: the CLI's prime-hook goes quiet on a joined computer
+}  # the CLI's prime-hook goes quiet on a joined computer
 # forget.applied:_applied reads the per-device ledger of applied forgets (on purpose not in the
 # vault).
 # Callers: the CLI (forget, restore), the app's periodic pass and mcp_server.serve's start-up sweep,
