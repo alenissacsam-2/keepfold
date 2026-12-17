@@ -1,47 +1,10 @@
-"""`keepfold business backup <folder>`: a consistent copy of the whole team root while the server
-may be running (design §8 B8). Nothing here is a second backup engine for a vault's pages: the
-copy is a plain folder tree, the team root as it was, that a restore puts back by hand.
-
-How it stays consistent with the server writing:
-- SQLite files (server/team.db, a vault's .keepfold/*.sqlite and *.db) go through SQLite's own
-  online backup (`Connection.backup`), a snapshot, never the live file and its WAL.
-- The audit chain is copied under its own lock (`audit.copy_to`), then `audit.verify` runs on the
-  copy; a copy whose chain does not verify is thrown away and the command fails.
-- Each vault (spaces/*, users/*) is copied while holding that vault's lock, the lock every write
-  takes, so its events and pages are one moment. Different vaults are different moments.
-- Everything else (team.yaml, server/tls, exports, logs) is copied as it is.
-The copy is made beside its destination and renamed into place at the end, so a folder that is
-there is a whole backup. It is refused inside the team root, into a folder that is not empty,
-and onto a disk that is not encrypted (`--accept-unencrypted-disk`, audited, as `serve` has it).
-A manifest (backup-manifest.json: every file's size and SHA-256) is written last.
-`restore_root` checks it, then copies the backup into an empty root, verifies the audit chain
-there and applies the forget ledger again (R17b), so text forgotten after the backup does not come
-back. The search caches (index.db, vectors) are not restored: they rebuild on first use.
-
-Sealed backups (R37 T6, plan D5 and D6). Once team.yaml holds `backup_recovery` (the recovery
-public key, `age1...`; `setup_recovery` writes it) every backup is sealed, unless `--plain`; with
-`--seal` it is refused when there is none. The backup folder then holds only ciphertext:
-    backup-manifest.json    format 2: each file's size and SHA-256, no plaintext names but ids
-    root.zip.age            team.yaml, server/ (not audit's live copy, keys/, tmp/, exports/), and
-                            the verified audit chain
-    spaces/<space-id>.zip.age   one shared space
-    users/<user-id>.zip.age     one personal space, sealed under that user's subject key SK_uid
-Every file is a shreddable age file (core `seal`, `backupkeys`): `root` and each space under its
-own keyring key (`covers` = the space id), a personal space under `SK_uid`, whose key id is
-`subject_kid(uid)`. The keyring (`server/keys/backup-keyring.age`, escrow `keyring.age` in the
-folder that holds the backup folder) is sealed to the recovery key and, when team.yaml names
-`backup_kms`, to that key service (a `keepfold-kms` stanza). A copy of `recovery-identity.age`
-(the recovery private key under the passphrase) goes beside the escrow. Staging (SQLite snapshots,
-the audit chain copy that is verified before anything is sealed) is in `<root>/server/tmp/`, on
-the root's own disk, and removed in `finally`; the backup folder never holds plaintext, so its
-disk need not be encrypted (the restore target's still must). One backup at a time per root (a
-lock on server/keys). A personal space whose subject key was shredded is left out of new
-backups (a new key would undo the shred); `restore_root` opens what it can, skips the personal
-spaces whose key was shredded and lists them by id. Limits: a copy of `keyring.age` made before a
-shred still opens what it covered; the keyring is rewritten once per key (core's `Keyring.add`),
-so a root with thousands of spaces and people pays that many rewrites (and KMS calls).
-Refusals are `BackupError`s whose `code` is a reason word; no key, passphrase or token is ever in
-one."""
+"""Backing up and restoring the whole team root: `keepfold business backup` and `restore`.
+The CLI and the admin pages call `backup_root` and `restore_root`; the layout, the keys and the
+recovery steps are in docs/TEAM.md. Rules this module keeps: a copy is made beside its destination
+and renamed into place, so a folder that is there is a whole backup; its audit chain is verified
+before anything is kept; SQLite files go through the online backup, never the live file; once
+team.yaml holds `backup_recovery` every file is sealed and the folder never holds plaintext; and
+every refusal is a `BackupError` whose `code` is a reason word, never a key or a passphrase."""
 
 from __future__ import annotations
 
@@ -58,7 +21,7 @@ import sys
 import tempfile
 import zipfile
 from contextlib import ExitStack, closing, nullcontext
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import typer
@@ -119,31 +82,55 @@ def _skip(path: Path) -> bool:
     )
 
 
+def _snapshot(src: Path, dst: Path | str) -> None:
+    """SQLite's online backup of `src` into `dst`: a snapshot, never the live file and its WAL."""
+    with (
+        closing(sqlite3.connect(sqlite_ro_uri(src), uri=True)) as a,
+        closing(sqlite3.connect(dst)) as b,
+    ):
+        a.backup(b)
+
+
+def _copy_file(p: Path, dst: Path, counts: dict[str, int]) -> None:
+    """One file into `dst`; a file that vanished since the walk (a temp file's) is skipped."""
+    with contextlib.suppress(FileNotFoundError):
+        if p.suffix in DB_SUFFIXES:
+            _snapshot(p, dst)
+            counts["databases"] += 1
+        else:
+            shutil.copy2(p, dst)
+            counts["files"] += 1
+
+
 def _copy_tree(src: Path, dst: Path, skip_dirs: set[Path], counts: dict[str, int]) -> None:
-    """`src` into `dst`: SQLite files by the online backup, the rest copied; a file that vanished
-    since the walk (a temp file, a sync tool's) is skipped."""
+    """`src` into `dst`: SQLite files by the online backup, the rest copied; links, sidecars and
+    the folders in `skip_dirs` are left out."""
     for dirpath, dirnames, filenames in os.walk(src):
         d = Path(dirpath)
         dirnames[:] = [n for n in dirnames if d / n not in skip_dirs and not (d / n).is_symlink()]
         out = dst / d.relative_to(src)
         out.mkdir(parents=True, exist_ok=True)
         for name in filenames:
-            p = d / name
-            if _skip(p):
-                continue
-            try:
-                if p.suffix in DB_SUFFIXES:
-                    with (
-                        closing(sqlite3.connect(sqlite_ro_uri(p), uri=True)) as a,
-                        closing(sqlite3.connect(out / name)) as b,
-                    ):
-                        a.backup(b)
-                    counts["databases"] += 1
-                else:
-                    shutil.copy2(p, out / name)
-                    counts["files"] += 1
-            except FileNotFoundError:
-                continue
+            if not _skip(d / name):
+                _copy_file(d / name, out / name, counts)
+
+
+@contextlib.contextmanager
+def _partial_folder(dest: Path):
+    """A new folder beside `dest` to build the copy in; what is left of it is removed after."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix=f"{dest.name}.partial-", dir=dest.parent))
+    try:
+        yield work
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def _put_in_place(work: Path, dest: Path) -> None:
+    """Rename the finished copy `work` to `dest`, replacing an empty folder."""
+    if dest.exists():
+        dest.rmdir()
+    os.replace(work, dest)
 
 
 def _vaults(root: Path) -> list[Path]:
@@ -156,6 +143,25 @@ def _vaults(root: Path) -> list[Path]:
     ]
 
 
+def _chain_broken(chain: dict, what: str, outcome: str, code: str = "backup_refused"):
+    """The BackupError for an audit chain that did not verify on `what`."""
+    e = chain["error"]
+    return BackupError(
+        f"The audit chain does not verify on {what} ({e['segment']} line {e['line']}: {e['why']}), "
+        f"so {outcome}",
+        code,
+    )
+
+
+def _verified_chain(folder: Path, code: str = "backup_refused") -> dict:
+    """`audit.verify` on the copy in `folder`; a chain that does not verify is a BackupError."""
+    chain = audit.verify(folder)
+    if not chain["ok"]:
+        outcome = "no backup was kept. Run `keepfold business audit verify` on the team root."
+        raise _chain_broken(chain, "the copy", outcome, code)
+    return chain
+
+
 def backup_root(
     root: Path,
     dest: Path,
@@ -166,14 +172,13 @@ def backup_root(
     by: str = "cli",
     seal: bool | None = None,
 ) -> dict:
-    """Copy the team root `root` to the new or empty folder `dest`. Returns the counts
-    {"files", "databases", "vaults", "records"} and writes one `backup.create` record (counts,
-    never a path or a page). BackupError when `dest` is inside the root or not empty, the audit
-    chain does not verify on the copy, or a vault stays locked; DiskRefused when its disk is not
-    known to be encrypted and `accept_unencrypted_disk` is off. `seal` None: sealed when team.yaml
-    has a `backup_recovery` key (module doc), else the plain copy; True: sealed or refused
-    (`backup_no_recovery`); False: plain. A sealed backup adds "sealed" (files) and
-    "skipped_personal" (ids) to the counts and needs no encrypted disk."""
+    """Copy the team root `root` to the new or empty folder `dest`. Returns the counts {"files",
+    "databases", "vaults", "records"} and writes one `backup.create` record (counts, never a path
+    or a page). BackupError when `dest` is inside the root or not empty, the audit chain does not
+    verify or a vault stays locked; DiskRefused for a disk not known to be encrypted unless
+    `accept_unencrypted_disk`. `seal` None: sealed when team.yaml has a `backup_recovery` key, else
+    plain; True: sealed or refused (`backup_no_recovery`); False: plain. A sealed backup adds
+    "sealed" and "skipped_personal" (ids) to the counts and needs no encrypted disk."""
     root, dest = Path(root).resolve(), Path(dest).resolve()
     if dest.is_relative_to(root):
         raise BackupError(
@@ -187,13 +192,11 @@ def backup_root(
     problem = rootmod.disk_problem("backup folder", dest, runner or fde.run, system)
     if problem and not accept_unencrypted_disk:
         raise DiskRefused(problem + " Or pass --accept-unencrypted-disk (audited).")
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    work = Path(tempfile.mkdtemp(prefix=f"{dest.name}.partial-", dir=dest.parent))
     counts = {"files": 0, "databases": 0, "vaults": 0}
-    try:
+    with _partial_folder(dest) as work:
         vaults = _vaults(root)
         # connectors/ is a cache of upstream systems: a backup would widen what forget must
-        # reach, and a restore re-syncs anyway (R45)
+        # reach, and a restore re-syncs anyway
         skip = {root / "server" / "audit", root / "connectors", *vaults}
         _copy_tree(root, work, skip, counts)
         audit.copy_to(root, work / "server" / "audit")
@@ -201,22 +204,10 @@ def backup_root(
             with Vault(v).lock(timeout=30) if vault_format.writable(v) else nullcontext():
                 _copy_tree(v, work / v.relative_to(root), {v / ".keepfold" / "folds"}, counts)
             counts["vaults"] += 1
-        chain = audit.verify(work)
-        if not chain["ok"]:
-            e = chain["error"]
-            raise BackupError(
-                f"The audit chain does not verify on the copy ({e['segment']} line "
-                f"{e['line']}: {e['why']}), so no backup was kept. Run `keepfold "
-                "business audit verify` on the team root."
-            )
+        chain = _verified_chain(work)
         (work / "server" / "audit" / "lock").unlink(missing_ok=True)  # verify made it
         _write_manifest(work)
-        if dest.exists():
-            dest.rmdir()
-        os.replace(work, dest)
-    except BaseException:
-        shutil.rmtree(work, ignore_errors=True)
-        raise
+        _put_in_place(work, dest)
     counts["records"] = chain["records"]
     audit.record(
         root,
@@ -349,6 +340,84 @@ def _ledger(vault: Path, live: Path | None) -> list[str]:
         ) from None
 
 
+def _restore_preflight(backup: Path, target: Path, accept: bool, runner, system) -> dict:
+    """The manifest of a backup that may be restored into `target`: the folders are apart, the
+    target is new or empty, the manifest verifies and the disk is encrypted (or `accept`ed)."""
+    if not backup.is_dir():
+        raise BackupError(f"{backup} is not a folder.")
+    if target.is_relative_to(backup) or backup.is_relative_to(target):
+        raise BackupError("The target and the backup are inside each other. Pick another folder.")
+    if target.exists() and (not target.is_dir() or any(target.iterdir())):
+        raise BackupError(
+            f"{target} exists and is not an empty folder. A restore never writes "
+            "over a team root: move the old one aside and pick a new folder."
+        )
+    m = verify_backup(backup)
+    problem = rootmod.disk_problem("restore folder", target, runner or fde.run, system)
+    if problem and not accept:
+        raise DiskRefused(problem + " Or pass --accept-unencrypted-disk.")
+    return m
+
+
+def _restore_wrapper(live: Path | None):
+    """The live root's key-service adapter, or None (the passphrase may still open the backup)."""
+    try:
+        return _wrapper(live, cfgmod.load(live)) if live else None
+    except cfgmod.ConfigError, VaultError:
+        return None
+
+
+def _copy_plain_backup(backup: Path, work: Path, keep: list[str]) -> None:
+    """The files of a plain backup (`keep`) and its empty folders into `work`, and nowhere else."""
+    for rel in keep:
+        out = work.joinpath(*Path(rel).parts)
+        if not out.resolve().is_relative_to(work.resolve()):
+            raise BackupError("The backup names a path outside the target; not restored.")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(backup.joinpath(*Path(rel).parts), out)
+    for dirpath, _dirs, _ in os.walk(backup):  # empty folders too
+        d = Path(dirpath).relative_to(backup)
+        if not _cache(d.as_posix() + "/"):
+            (work / d).mkdir(parents=True, exist_ok=True)
+
+
+def _verify_restored(work: Path) -> dict:
+    """`audit.verify` on the restored copy in `work`; a chain that does not verify is an error."""
+    chain = audit.verify(work)  # read only; makes a lock file, removed below
+    (work / "server" / "audit" / "lock").unlink(missing_ok=True)
+    if not chain["ok"]:
+        raise _chain_broken(chain, "the restored copy", "nothing was restored.")
+    return chain
+
+
+def _record_restore(target: Path, counts: dict, by: str, shredded: list[str] | None) -> None:
+    """The `restore.create` record, chained onto the restored chain. The restore is done either
+    way, so a failed record is reported in `counts`, never turned into "Not restored"."""
+    try:
+        audit.record(
+            target,
+            "restore.create",
+            actor=by,
+            via="cli",
+            meta={**counts, **({"shredded": len(shredded)} if shredded is not None else {})},
+        )
+    except Exception as e:  # noqa: BLE001
+        counts["audit_error"] = type(e).__name__
+
+
+def _apply_ledgers(work: Path, live: Path | None) -> dict[Path, list[str]]:
+    """The forget ledger applied again to each vault of the restored root: {vault: ids}."""
+    vaults = [v.relative_to(work) for v in _vaults(work)]
+    return {v: _ledger(work / v, live / v if live else None) for v in vaults}
+
+
+def _mark_applied(target: Path, applied: dict[Path, list[str]]) -> None:
+    """Note in each restored vault which forgets were applied to it again."""
+    for v, ids in applied.items():
+        if ids:
+            forget.mark_applied(Vault(target / v), ids)
+
+
 def restore_root(
     backup: Path,
     target: Path,
@@ -362,142 +431,81 @@ def restore_root(
     passphrase: str | None = None,
     recovery_key: str | None = None,
 ) -> dict:
-    """Put `backup` (made by `backup_root`) into the new or empty folder `target`. Checks the
-    manifest first; copies into a folder beside `target` (no link followed, no path outside it),
-    verifies the audit chain there, applies the forget ledger again to every vault (R17b) and
-    renames it into place. `ledger_from`: the live team root, when there is one, whose forgets
-    are newer than the backup; this device's own record covers a root that is gone. The search
-    caches are left out. Returns {"files", "vaults", "records", "ledger"}; with `dry_run` the
-    backup is verified and nothing is written. BackupError when the target is not empty or the
-    two are inside each other, the backup does not verify, the chain breaks or the ledger cannot
-    be applied; DiskRefused for a disk not known to be encrypted. A sealed backup (format 2) is
-    opened with this server's recovery key, else `passphrase` or `recovery_key` (and the key
-    service named in the live root's team.yaml, when `ledger_from` is given); each file is
-    checked end to end before it is unpacked, the personal spaces whose subject key was shredded
-    are skipped and returned as "shredded" (ids), and the keyring is installed in the new root.
-    A file that cannot be opened is a BackupError whose `code` is the `sealed_*` word."""
+    """Put `backup` (made by `backup_root`) into the new or empty folder `target`: the manifest is
+    checked, the copy is made beside `target` (no link followed), its audit chain is verified, the
+    forget ledger is applied again and the folder is renamed into place. `ledger_from` is the live
+    team root, if any, whose forgets are newer than the backup. Returns {"files", "vaults",
+    "records", "ledger"}; `dry_run` writes nothing. BackupError when the backup, its chain or the
+    folders are wrong or the ledger cannot be applied; DiskRefused for a disk not known to be
+    encrypted. A sealed backup opens with this server's recovery key, else `passphrase` or
+    `recovery_key`; personal spaces whose key was shredded are skipped and returned ("shredded")."""
     backup, target = Path(backup).resolve(), Path(target).resolve()
-    if not backup.is_dir():
-        raise BackupError(f"{backup} is not a folder.")
-    if target.is_relative_to(backup) or backup.is_relative_to(target):
-        raise BackupError("The target and the backup are inside each other. Pick another folder.")
-    if target.exists() and (not target.is_dir() or any(target.iterdir())):
-        raise BackupError(
-            f"{target} exists and is not an empty folder. A restore never writes "
-            "over a team root: move the old one aside and pick a new folder."
-        )
-    m = verify_backup(backup)
+    m = _restore_preflight(backup, target, accept_unencrypted_disk, runner, system)
     sealed = m["format"] == SEALED_FORMAT
     keep = [rel for rel in m["files"] if not _cache(rel)]
-    problem = rootmod.disk_problem("restore folder", target, runner or fde.run, system)
-    if problem and not accept_unencrypted_disk:
-        raise DiskRefused(problem + " Or pass --accept-unencrypted-disk.")
     live = Path(ledger_from).resolve() if ledger_from else None
-    shredded: list[str] = []
-    if sealed:
-        try:
-            wrapper = _wrapper(live, cfgmod.load(live)) if live else None
-        except cfgmod.ConfigError, VaultError:
-            wrapper = None  # the passphrase path may still open it
+    opener = {
+        "passphrase": passphrase,
+        "recovery_key": recovery_key,
+        "wrapper": _restore_wrapper(live) if sealed else None,
+    }
+    shredded = None  # personal spaces left out, for a sealed backup
     if dry_run:
         if sealed:
-            shredded = _unpack_sealed(
-                backup, None, m, live, target, passphrase, recovery_key, wrapper
-            )
-            return {
-                "files": len(keep),
-                "vaults": len(keep) - 1 - len(shredded),
-                "records": None,
-                "ledger": 0,
-                "shredded": shredded,
-            }
-        return {"files": len(keep), "vaults": len(_vaults(backup)), "records": None, "ledger": 0}
-    target.parent.mkdir(parents=True, exist_ok=True)
-    work = Path(tempfile.mkdtemp(prefix=f"{target.name}.partial-", dir=target.parent))
-    try:
+            shredded = _unpack_sealed(backup, None, m, live or target, **opener)
+        return {
+            "files": len(keep),
+            "vaults": len(keep) - 1 - len(shredded) if sealed else len(_vaults(backup)),
+            "records": None,
+            "ledger": 0,
+            **({"shredded": shredded} if sealed else {}),
+        }
+    with _partial_folder(target) as work:
         if sealed:
-            shredded = _unpack_sealed(
-                backup, work, m, live, target, passphrase, recovery_key, wrapper
-            )
-        for rel in () if sealed else keep:
-            out = work.joinpath(*Path(rel).parts)
-            if not out.resolve().is_relative_to(work.resolve()):
-                raise BackupError("The backup names a path outside the target; not restored.")
-            out.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(backup.joinpath(*Path(rel).parts), out)
-        for dirpath, _dirs, _ in () if sealed else os.walk(backup):  # empty folders too
-            d = Path(dirpath).relative_to(backup)
-            if not _cache(d.as_posix() + "/"):
-                (work / d).mkdir(parents=True, exist_ok=True)
-        chain = audit.verify(work)  # read only; makes a lock file, removed below
-        (work / "server" / "audit" / "lock").unlink(missing_ok=True)
-        if not chain["ok"]:
-            e = chain["error"]
-            raise BackupError(
-                f"The audit chain does not verify on the restored copy "
-                f"({e['segment']} line {e['line']}: {e['why']}), so nothing was "
-                "restored."
-            )
-        vaults = [v.relative_to(work) for v in _vaults(work)]
-        applied = {v: _ledger(work / v, live / v if live else None) for v in vaults}
-        if target.exists():
-            target.rmdir()
-        os.replace(work, target)
-    except BaseException:
-        shutil.rmtree(work, ignore_errors=True)
-        raise
-    for v, ids in applied.items():
-        if ids:
-            forget.mark_applied(Vault(target / v), ids)
+            shredded = _unpack_sealed(backup, work, m, live or target, **opener)
+        else:
+            _copy_plain_backup(backup, work, keep)
+        chain = _verify_restored(work)
+        applied = _apply_ledgers(work, live)
+        _put_in_place(work, target)
+    _mark_applied(target, applied)
     counts = {
         "files": len(keep),
-        "vaults": len(vaults),
+        "vaults": len(applied),
         "records": chain["records"],
         "ledger": sum(map(len, applied.values())),
         **({"shredded": shredded} if sealed else {}),
     }
-    # after the restored chain is in place, so this record chains onto it; the restore is done
-    # either way, so a failed record is reported, never turned into "Not restored"
-    try:
-        audit.record(
-            target,
-            "restore.create",
-            actor=by,
-            via="cli",
-            meta={**counts, **({"shredded": len(shredded)} if sealed else {})},
-        )
-    except Exception as e:  # noqa: BLE001
-        counts["audit_error"] = type(e).__name__
+    _record_restore(target, counts, by, shredded)
     return counts
 
 
-# ---- sealed backups (R37 T6) -----------------------------------------------------------------
+# ---- sealed backups -----------------------------------------------------------------
 
 KEYRING_FILE = bk.KEYRING_FILE
 EXPORT_KEYRING_FILE = "export-keyring.age"
 
 
 def keys_dir(root) -> Path:
+    """The folder of the team's keys: the keyrings, the recovery identity and their locks."""
     return Path(root) / "server" / "keys"
 
 
 def subject_kid(uid: str) -> str:
-    """The keyring key id of user `uid`'s subject key SK_uid: derived, so a backup and a later
-    `remove_user` find the same key without a lookup table. Stable for the life of the root."""
+    """The keyring key id of user `uid`'s subject key, derived so a backup and a later
+    `remove_user` find the same key without a lookup table."""
     return hashlib.sha256(b"keepfold-subject:" + uid.encode("utf-8")).hexdigest()[:16]
 
 
 @contextlib.contextmanager
 def keylock(root, name: str):
-    """An OS lock (a byte-range lock on Windows, flock elsewhere) on `server/keys/.<name>.lock`,
-    held around every keyring read-modify-write: `backup` for the backup keyring (a whole
-    backup, and a shred), `export` for the export keyring. `Keyring` is not safe for two
-    processes. BackupError `backup_busy` when Windows gives up waiting."""
+    """An OS lock on `server/keys/.<name>.lock` around every keyring read-modify-write: `backup`
+    for the backup keyring (a whole backup, and a shred), `export` for the export keyring (`Keyring`
+    is not safe for two processes). BackupError `backup_busy` when Windows gives up waiting."""
     d = keys_dir(root)
     d.mkdir(mode=0o700, parents=True, exist_ok=True)
     with open(d / f".{name}.lock", "a+b") as f:
-        f.seek(0, os.SEEK_END)
-        if f.tell() == 0:  # msvcrt locks a byte range, so the file needs a byte
+        if f.seek(0, os.SEEK_END) == 0:  # msvcrt locks a byte range, so the file needs a byte
             f.write(b"0")
             f.flush()
         f.seek(0)
@@ -528,8 +536,8 @@ def keylock(root, name: str):
 
 
 class KmsRecipient:
-    """`-> keepfold-kms <provider> <b64 ref>`, body = the service's wrap of the file key. Only the
-    keyring file carries one: the files of a backup are shreddable and hold no portable key."""
+    """`-> keepfold-kms <provider> <b64 ref>`, body = the service's wrap of the file key; only the
+    keyring file carries one."""
 
     def __init__(self, wrapper):
         self.w = wrapper
@@ -540,9 +548,8 @@ class KmsRecipient:
 
 
 class KmsIdentity:
-    """Opens a `keepfold-kms` stanza through the adapter. Another provider or key is None (so the
-    passphrase path still works); a service that does not answer is `sealed_kms` with its reason
-    word, never its text."""
+    """Opens a `keepfold-kms` stanza through the adapter. Another provider or key is None (the
+    passphrase path still works); a service that does not answer is `sealed_kms`, never its text."""
 
     stanza_type = KMS_STANZA
 
@@ -566,8 +573,7 @@ class KmsIdentity:
 
 
 class _LazyRing:
-    """`keepfold-keyring` and `keepfold-subject` identities that open the keyring only when a
-    file has such a stanza."""
+    """The keyring and subject identities: the keyring is opened only when a file needs it."""
 
     def __init__(self, stanza_type: str, ring):
         self.stanza_type, self._ring = stanza_type, ring
@@ -652,13 +658,11 @@ def sealing(root, seal: bool | None = None) -> Sealing | None:
 
 
 def setup_recovery(root, passphrase: str) -> tuple[str, str]:
-    """Make the team's recovery identity: the private half to the credential store
-    (`backup-recovery-team`), `server/keys/recovery-identity.age` (the private half under the
-    passphrase: a standard scrypt age file) and the public half to team.yaml `backup_recovery`.
-    Returns (public key, recovery key `AGE-SECRET-KEY-1...`): the caller shows the second once.
-    Refused when a recovery key already exists here (replacing it orphans every backup sealed to
-    it). Limit: the passphrase rules are shape checks; a lost passphrase with no written recovery
-    key and no credential store cannot be recovered by anyone."""
+    """Make the team's recovery identity: the private half to the credential store and, under the
+    passphrase, to `server/keys/recovery-identity.age`; the public half to team.yaml. Returns
+    (public key, recovery key `AGE-SECRET-KEY-1...`): the caller shows the second once. Refused
+    when a recovery key exists (replacing it orphans every backup sealed to it). Limit: a lost
+    passphrase with no written recovery key and no credential store cannot be recovered."""
     pw = bk.validate_passphrase(passphrase)
     folder = keys_dir(root)
     if credstore.get(TEAM_CRED) is not None or (folder / bk.IDENTITY_FILE).exists():
@@ -703,8 +707,7 @@ def open_ring(root, s: Sealing, live: Path, escrow: Path | None = None) -> bk.Ke
 
 
 def _identity_copy(root: Path, parent: Path) -> None:
-    """Put `recovery-identity.age` beside the escrow keyring, so the passphrase opens a backup
-    on another computer. Refuses (never plain) when the server has none."""
+    """Put `recovery-identity.age` beside the escrow keyring; refuses (never plain) without one."""
     blob = None
     for d in (keys_dir(root), parent):
         try:
@@ -730,139 +733,150 @@ def _identity_copy(root: Path, parent: Path) -> None:
         )
 
 
+def _zip_file(z: zipfile.ZipFile, p: Path, arc: str, stage: Path, counts: dict) -> None:
+    """One file into `z` as `arc` (SQLite as a snapshot in `stage`); a vanished file is skipped."""
+    with contextlib.suppress(FileNotFoundError):
+        if p.suffix in DB_SUFFIXES:
+            fd, tmp = tempfile.mkstemp(dir=stage, prefix="snap-", suffix=".db")
+            os.close(fd)
+            try:
+                _snapshot(p, tmp)
+                z.write(tmp, arc)
+            finally:
+                Path(tmp).unlink(missing_ok=True)
+            counts["databases"] += 1
+        else:
+            z.write(p, arc)
+            counts["files"] += 1
+
+
+def _zip_dirs(d: Path, names: list[str], skip: set[Path], here: str) -> list[str]:
+    """The subfolders of `d` to walk into: not in `skip`, not a link, not a search cache."""
+    walk = (n for n in names if d / n not in skip and not (d / n).is_symlink())
+    return sorted(n for n in walk if not _cache(posixpath.join(here, n) + "/"))
+
+
 def _zip_tree(
-    z: zipfile.ZipFile, src: Path, prefix: str, skip: set[Path], stage: Path, counts: dict
+    z: zipfile.ZipFile, src: Path, *, prefix: str, skip: set[Path], stage: Path, counts: dict
 ) -> None:
-    """`src` into `z` under `prefix`: SQLite files as an online-backup snapshot (in `stage`, one
-    at a time), the rest as they are, folders as entries (a restore recreates empty ones), the
-    search caches, links and `skip` left out; a file that vanished since the walk is skipped."""
+    """`src` into `z` under `prefix`: SQLite files as snapshots made in `stage`, the rest as they
+    are, folders as entries; the search caches, links and `skip` are left out."""
     for dirpath, dirnames, filenames in os.walk(src):
         d = Path(dirpath)
         rel = d.relative_to(src).as_posix()
-        here = prefix if rel == "." else posixpath.join(prefix, rel) if prefix else rel
-        dirnames[:] = sorted(
-            n
-            for n in dirnames
-            if d / n not in skip
-            and not (d / n).is_symlink()
-            and not _cache(posixpath.join(here, n) + "/")
-        )
+        here = prefix if rel == "." else posixpath.join(prefix, rel)
+        dirnames[:] = _zip_dirs(d, dirnames, skip, here)
         if here:
             z.writestr(here + "/", b"")
         for name in sorted(filenames):
-            p, arc = d / name, posixpath.join(here, name) if here else name
-            if _skip(p) or _cache(arc):
-                continue
-            try:
-                if p.suffix in DB_SUFFIXES:
-                    fd, tmp = tempfile.mkstemp(dir=stage, prefix="snap-", suffix=".db")
-                    os.close(fd)
-                    try:
-                        with (
-                            closing(sqlite3.connect(sqlite_ro_uri(p), uri=True)) as a,
-                            closing(sqlite3.connect(tmp)) as b,
-                        ):
-                            a.backup(b)
-                        z.write(tmp, arc)
-                    finally:
-                        Path(tmp).unlink(missing_ok=True)
-                    counts["databases"] += 1
-                else:
-                    z.write(p, arc)
-                    counts["files"] += 1
-            except FileNotFoundError:
-                continue
+            p, arc = d / name, posixpath.join(here, name)
+            if not (_skip(p) or _cache(arc)):
+                _zip_file(z, p, arc, stage, counts)
+
+
+@dataclass
+class _SealedBackup:
+    """One sealed backup in progress: files sealed into `work`, then `work` renamed to `dest`.
+    `minted` are the keyring keys it made, shredded again if it fails."""
+
+    root: Path
+    dest: Path
+    work: Path
+    stage: Path
+    sealing: Sealing
+    counts: dict
+    skipped: list[str]
+    ring: bk.Keyring | None = None
+    minted: list[str] = field(default_factory=list)
+
+    def run(self) -> dict:
+        """Seal everything, write the manifest and rename `work` into place; the audit chain."""
+        try:
+            _identity_copy(self.root, self.dest.parent)
+            vaults = _vaults(self.root)
+            audit.copy_to(self.root, self.stage / "server" / "audit")
+            chain = _verified_chain(self.stage, "audit_chain_broken")
+            (self.stage / "server" / "audit" / "lock").unlink(missing_ok=True)
+            live = keys_dir(self.root) / KEYRING_FILE
+            self.ring = open_ring(self.root, self.sealing, live, self.dest.parent / "keyring.age")
+            self._seal_root(vaults)
+            for v in vaults:
+                if v.parent.name == "users" and subject_kid(v.name) in self.ring.shredded:
+                    self.skipped.append(v.name)  # its key was shredded: a new key would undo that
+                    continue
+                self._seal_vault(v)
+            _write_manifest(self.work, sealed=True)
+            _put_in_place(self.work, self.dest)
+        except BaseException:
+            if self.ring is not None and self.minted:  # no file uses these keys now
+                with contextlib.suppress(Exception):
+                    self.ring.shred(self.minted, lambda covers: False, "")
+            raise
+        return chain
+
+    def _seal_into(self, rel: str, covers: list[str], fill, subject: str | None = None) -> None:
+        """File `rel`: what `fill(zip)` writes, under a new key for `covers` or the subject's."""
+        ring = self.ring
+        if subject is None:
+            kid, key = ring.add(covers)
+            self.minted.append(kid)
+            rcp = bk.recipients_for(bk.Mode.SHREDDABLE, keyring_key=(kid, key))
+        else:
+            kid = subject_kid(subject)
+            if kid not in ring.kids():
+                ring.add(covers, kid=kid)
+                self.minted.append(kid)
+            rcp = bk.recipients_for(bk.Mode.SHREDDABLE, subject_key=(kid, ring.get(kid)))
+        out = self.work / rel
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with SealedWriter(out, rcp) as w, zipfile.ZipFile(w, "w", zipfile.ZIP_DEFLATED) as z:
+            fill(z)
+        self.counts["sealed"] += 1
+
+    def _zip(self, z: zipfile.ZipFile, src: Path, prefix: str, skip: set[Path]) -> None:
+        _zip_tree(z, src, prefix=prefix, skip=skip, stage=self.stage, counts=self.counts)
+
+    def _seal_root(self, vaults: list[Path]) -> None:
+        """`root.zip.age`: the team root without vaults, keys and caches, and the audit chain."""
+        root = self.root
+        # connectors/ is a cache (a restore re-syncs); exports are copies that carry their own
+        # keys, and keys/ is the keyring itself
+        skip = {root / "server" / n for n in ("audit", "keys", "tmp", "exports")}
+        skip |= {root / "connectors", *vaults}
+
+        def fill(z: zipfile.ZipFile) -> None:
+            self._zip(z, root, "", skip)
+            self._zip(z, self.stage / "server" / "audit", "server/audit", set())
+
+        self._seal_into("root.zip.age", [], fill)
+
+    def _seal_vault(self, v: Path) -> None:
+        """One vault, copied under its own lock."""
+        kind, name = v.parent.name, v.name
+        lock = Vault(v).lock(timeout=30) if vault_format.writable(v) else nullcontext()
+
+        def fill(z: zipfile.ZipFile) -> None:
+            with lock:
+                self._zip(z, v, "", {v / ".keepfold" / "folds"})
+
+        self._seal_into(
+            f"{kind}/{name}.zip.age", [name], fill, subject=name if kind == "users" else None
+        )
+        self.counts["vaults"] += 1
 
 
 def _backup_sealed(root: Path, dest: Path, s: Sealing, by: str) -> dict:
     """The sealed layout (module doc) into `dest`; see `backup_root`."""
-    parent = dest.parent
     tmp = root / "server" / "tmp"
     tmp.mkdir(mode=0o700, parents=True, exist_ok=True)
     stage = Path(tempfile.mkdtemp(prefix="backup-", dir=tmp))
-    parent.mkdir(parents=True, exist_ok=True)
-    work = Path(tempfile.mkdtemp(prefix=f"{dest.name}.partial-", dir=parent))
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix=f"{dest.name}.partial-", dir=dest.parent))
     counts = {"files": 0, "databases": 0, "vaults": 0, "sealed": 0}
     skipped: list[str] = []
     try:
         with keylock(root, "backup"):
-            minted: list[str] = []
-            ring = None
-            try:
-                _identity_copy(root, parent)
-                vaults = _vaults(root)
-                audit.copy_to(root, stage / "server" / "audit")
-                chain = audit.verify(stage)
-                if not chain["ok"]:
-                    e = chain["error"]
-                    raise BackupError(
-                        f"The audit chain does not verify on the copy ({e['segment']}"
-                        f" line {e['line']}: {e['why']}), so no backup was kept. Run "
-                        "`keepfold business audit verify` on the team root.",
-                        "audit_chain_broken",
-                    )
-                (stage / "server" / "audit" / "lock").unlink(missing_ok=True)
-                ring = open_ring(root, s, keys_dir(root) / KEYRING_FILE, parent / "keyring.age")
-
-                def seal_into(rel: str, covers: list[str], fill, subject: str | None = None):
-                    if subject is None:
-                        kid, key = ring.add(covers)
-                        minted.append(kid)
-                        rcp = bk.recipients_for(bk.Mode.SHREDDABLE, keyring_key=(kid, key))
-                    else:
-                        kid = subject_kid(subject)
-                        if kid not in ring.kids():
-                            ring.add(covers, kid=kid)
-                            minted.append(kid)
-                        rcp = bk.recipients_for(
-                            bk.Mode.SHREDDABLE, subject_key=(kid, ring.get(kid))
-                        )
-                    out = work / rel
-                    out.parent.mkdir(parents=True, exist_ok=True)
-                    with (
-                        SealedWriter(out, rcp) as w,
-                        zipfile.ZipFile(w, "w", zipfile.ZIP_DEFLATED) as z,
-                    ):
-                        fill(z)
-                    counts["sealed"] += 1
-
-                # connectors/ is a cache (a restore re-syncs, R45); exports are copies that carry
-                # their own keys, and keys/ is the keyring itself
-                skip = {root / "server" / n for n in ("audit", "keys", "tmp", "exports")}
-                skip |= {root / "connectors", *vaults}
-
-                def root_fill(z):
-                    _zip_tree(z, root, "", skip, stage, counts)
-                    _zip_tree(z, stage / "server" / "audit", "server/audit", set(), stage, counts)
-
-                seal_into("root.zip.age", [], root_fill)
-                for v in vaults:
-                    kind, name = v.parent.name, v.name
-                    if kind == "users" and subject_kid(name) in ring.shredded:
-                        skipped.append(name)  # its key was shredded: a new key would undo that
-                        continue
-                    lock = Vault(v).lock(timeout=30) if vault_format.writable(v) else nullcontext()
-
-                    def fill(z, v=v, lock=lock):
-                        with lock:
-                            _zip_tree(z, v, "", {v / ".keepfold" / "folds"}, stage, counts)
-
-                    seal_into(
-                        f"{kind}/{name}.zip.age",
-                        [name],
-                        fill,
-                        subject=name if kind == "users" else None,
-                    )
-                    counts["vaults"] += 1
-                _write_manifest(work, sealed=True)
-                if dest.exists():
-                    dest.rmdir()
-                os.replace(work, dest)
-            except BaseException:
-                if ring is not None and minted:  # no file uses these keys now
-                    with contextlib.suppress(Exception):
-                        ring.shred(minted, lambda covers: False, "")
-                raise
+            chain = _SealedBackup(root, dest, work, stage, s, counts, skipped).run()
     except VaultError as e:
         raise _vault_error(e) from None
     finally:
@@ -886,7 +900,7 @@ def _backup_sealed(root: Path, dest: Path, s: Sealing, by: str) -> dict:
 
 
 def _extract(z: zipfile.ZipFile, out: Path) -> None:
-    """Every member of `z` into `out`, after the core's own member checks (no path out of `out`, no
+    """Every member of `z` into `out`, after the core's member checks (no path out of `out`, no
     link, no zip bomb) and a name clash check."""
     infos = z.infolist()
     for i in infos:
@@ -907,20 +921,49 @@ def _extract(z: zipfile.ZipFile, out: Path) -> None:
             shutil.copyfileobj(src, f)
 
 
+def _unpack_file(backup: Path, rel: str, opener: list, work: Path | None) -> bool:
+    """Open sealed file `rel` (every chunk checked first) and unpack it into `work` (None: only
+    check). False for a personal space whose subject key was shredded."""
+    with ExitStack() as stack:
+        try:
+            r = stack.enter_context(SealedReader(backup.joinpath(*rel.split("/")), opener))
+        except VaultError as e:
+            if e.code == "sealed_shredded" and rel.startswith("users/"):
+                return False
+            raise
+        while r.read(1 << 22):
+            pass
+        r.seek(0)
+        z = stack.enter_context(zipfile.ZipFile(r))
+        if work is not None:
+            _extract(z, work / (rel.removesuffix(".zip.age") if rel != "root.zip.age" else "."))
+    return True
+
+
+def _install_keyring(work: Path, backup: Path, ring: bk.Keyring, live_ring: Path) -> None:
+    """Put the keyring (and the recovery identity beside the backup) into the restored root."""
+    keys = work / "server" / "keys"
+    keys.mkdir(mode=0o700, parents=True, exist_ok=True)
+    from_ring = live_ring if ring.source == "live" else backup.parent / "keyring.age"
+    shutil.copyfile(from_ring, keys / KEYRING_FILE)
+    if (backup.parent / bk.IDENTITY_FILE).is_file():
+        shutil.copyfile(backup.parent / bk.IDENTITY_FILE, keys / bk.IDENTITY_FILE)
+
+
 def _unpack_sealed(
     backup: Path,
     work: Path | None,
     m: dict,
-    live: Path | None,
-    target: Path,
+    keys_root: Path,
+    *,
     passphrase: str | None,
     recovery_key: str | None,
     wrapper,
 ) -> list[str]:
-    """Open every sealed file of `backup` (every chunk's tag is checked before a byte is used) and
-    unpack it into `work` (None: check only). Returns the ids of the personal spaces whose subject
-    key was shredded, which are skipped. Anything else that cannot be opened is a BackupError with
-    the `sealed_*` code. Installs the keyring in the restored root so it can go on sealing."""
+    """Open every sealed file of `backup` (every chunk is checked first) and unpack it into `work`
+    (None: check only). `keys_root`, the live root or else the target, holds the keyring that opens
+    the backup's own keys. Returns the ids of the personal spaces whose key was shredded, which
+    are skipped; anything else that cannot be opened is a `sealed_*` BackupError."""
     names = sorted(m["files"], key=lambda n: (n != "root.zip.age", n))
     if not names or names[0] != "root.zip.age" or not all(SEALED_NAME.fullmatch(n) for n in names):
         raise BackupError(
@@ -932,7 +975,7 @@ def _unpack_sealed(
     if wrapper is not None:
         ids.append(KmsIdentity(wrapper))
     box: list[bk.Keyring] = []
-    live_ring = (Path(live) if live else target) / "server" / "keys" / KEYRING_FILE
+    live_ring = Path(keys_root) / "server" / "keys" / KEYRING_FILE
 
     def ring() -> bk.Keyring:
         if not box:
@@ -947,31 +990,10 @@ def _unpack_sealed(
     shredded: list[str] = []
     try:
         for rel in names:
-            with ExitStack() as stack:
-                try:
-                    r = stack.enter_context(SealedReader(backup.joinpath(*rel.split("/")), opener))
-                except VaultError as e:
-                    if e.code == "sealed_shredded" and rel.startswith("users/"):
-                        shredded.append(rel[len("users/") : -len(".zip.age")])
-                        continue
-                    raise
-                while r.read(1 << 22):  # every chunk's tag, before one byte is used
-                    pass
-                r.seek(0)
-                z = stack.enter_context(zipfile.ZipFile(r))
-                if work is not None:
-                    _extract(
-                        z, work / (rel.removesuffix(".zip.age") if rel != "root.zip.age" else ".")
-                    )
+            if not _unpack_file(backup, rel, opener, work):
+                shredded.append(rel[len("users/") : -len(".zip.age")])
         if work is not None and box and box[0].source != "new":
-            keys = work / "server" / "keys"
-            keys.mkdir(mode=0o700, parents=True, exist_ok=True)
-            shutil.copyfile(
-                live_ring if box[0].source == "live" else backup.parent / "keyring.age",
-                keys / KEYRING_FILE,
-            )
-            if (backup.parent / bk.IDENTITY_FILE).is_file():
-                shutil.copyfile(backup.parent / bk.IDENTITY_FILE, keys / bk.IDENTITY_FILE)
+            _install_keyring(work, backup, box[0], live_ring)
     except VaultError as e:
         raise _vault_error(e) from None
     except zipfile.BadZipFile:
@@ -984,18 +1006,21 @@ def _fail(prefix: str, e: Exception) -> str:
     return f"{prefix} ({code}): {e}" if code and code != "backup_refused" else f"{prefix}: {e}"
 
 
+def _add_flags(ap: argparse.ArgumentParser, flags: dict[str, str]) -> None:
+    """Add the on/off flags `flags` (name: help text) to the parser."""
+    for name, text in flags.items():
+        ap.add_argument(name, action="store_true", help=text)
+
+
 def cli_backup_setup(args: list[str]) -> int:
+    """`keepfold business backup-setup`: make the recovery key once and show it once."""
     ap = argparse.ArgumentParser(
         parents=[ROOT],
         prog="keepfold business backup-setup",
         description="Make the team's backup recovery key. Once it exists, "
         "backups and exports are sealed (encrypted).",
     )
-    ap.add_argument(
-        "--passphrase-stdin",
-        action="store_true",
-        help="Read the passphrase as one line from standard input.",
-    )
+    _add_flags(ap, {"--passphrase-stdin": "Read the passphrase as one line from standard input."})
     a = ap.parse_args(args)
     if (store := cli_store(getattr(a, "root", None))) is None:
         return 2
@@ -1023,6 +1048,7 @@ def cli_backup_setup(args: list[str]) -> int:
 
 
 def cli_backup(args: list[str]) -> int:
+    """`keepfold business backup <folder>`: exit 0 done, 1 refused, 2 bad arguments, 3 disk."""
     ap = argparse.ArgumentParser(
         parents=[ROOT],
         prog="keepfold business backup",
@@ -1036,21 +1062,14 @@ def cli_backup(args: list[str]) -> int:
         help="A new or empty folder outside the team root. A plain "
         "copy needs an encrypted disk; a sealed one does not.",
     )
-    ap.add_argument(
-        "--accept-unencrypted-disk",
-        action="store_true",
-        help="Back up although the disk is not encrypted (audited).",
-    )
-    ap.add_argument(
-        "--seal",
-        action="store_true",
-        help="Seal the backup; refused when the team has no recovery key (the "
-        "default once it has one).",
-    )
-    ap.add_argument(
-        "--plain",
-        action="store_true",
-        help="Make a plain copy although the team has a recovery key (audited).",
+    _add_flags(
+        ap,
+        {
+            "--accept-unencrypted-disk": "Back up although the disk is not encrypted (audited).",
+            "--seal": "Seal the backup; refused when the team has no recovery key (the "
+            "default once it has one).",
+            "--plain": "Make a plain copy although the team has a recovery key (audited).",
+        },
     )
     a = ap.parse_args(args)
     if a.seal and a.plain:
@@ -1094,7 +1113,8 @@ def cli_backup(args: list[str]) -> int:
     return 0
 
 
-def cli_restore(args: list[str]) -> int:
+def _restore_parser() -> argparse.ArgumentParser:
+    """The arguments of `keepfold business restore`."""
     ap = argparse.ArgumentParser(
         parents=[ROOT],
         prog="keepfold business restore",
@@ -1105,25 +1125,23 @@ def cli_restore(args: list[str]) -> int:
     )
     ap.add_argument("backup", type=Path, help="A folder made by `keepfold business backup`.")
     ap.add_argument("target", type=Path, help="A new or empty folder for the restored team root.")
-    ap.add_argument(
-        "--dry-run", action="store_true", help="Check the backup and the target; write nothing."
+    _add_flags(
+        ap,
+        {
+            "--dry-run": "Check the backup and the target; write nothing.",
+            "--accept-unencrypted-disk": "Restore although the disk is not encrypted.",
+            "--passphrase-stdin": "Read the recovery passphrase of a sealed backup from one line "
+            "of stdin.",
+            "--recovery-key-stdin": "Read the written recovery key (AGE-SECRET-KEY-1...) from "
+            "stdin.",
+        },
     )
-    ap.add_argument(
-        "--accept-unencrypted-disk",
-        action="store_true",
-        help="Restore although the disk is not encrypted.",
-    )
-    ap.add_argument(
-        "--passphrase-stdin",
-        action="store_true",
-        help="Read the recovery passphrase of a sealed backup from one line of stdin.",
-    )
-    ap.add_argument(
-        "--recovery-key-stdin",
-        action="store_true",
-        help="Read the written recovery key (AGE-SECRET-KEY-1...) from stdin.",
-    )
-    a = ap.parse_args(args)
+    return ap
+
+
+def cli_restore(args: list[str]) -> int:
+    """`keepfold business restore <backup> <target>`: exit 0 done, 1 refused, 3 disk."""
+    a = _restore_parser().parse_args(args)
     live = getattr(a, "root", None)
     try:
         # one line each, in this order: the passphrase, then the recovery key
