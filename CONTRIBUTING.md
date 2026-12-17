@@ -27,7 +27,7 @@ Tests use only the made-up data in `tests/fixtures/`. Never copy a real vault in
 
 ## Docs
 
-[README.md](README.md) (start here), [docs/STYLE.md](docs/STYLE.md) (how the code is written and what CI checks), [docs/GUIDE.md](docs/GUIDE.md) (the user guide), [docs/INSTALL.md](docs/INSTALL.md), [docs/PRIVACY.md](docs/PRIVACY.md), [docs/tools.md](docs/tools.md) (tool schemas), and [filemap.md](filemap.md) (every file). The rules for contributors and AI agents are in [CLAUDE.md](CLAUDE.md).
+[README.md](README.md) (start here), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (a ten-minute tour of the code), [docs/STYLE.md](docs/STYLE.md) (how the code is written and what CI checks), [docs/GUIDE.md](docs/GUIDE.md) (the user guide), [docs/INSTALL.md](docs/INSTALL.md), [docs/PRIVACY.md](docs/PRIVACY.md), [docs/tools.md](docs/tools.md) (tool schemas), and [filemap.md](filemap.md) (every file). The rules for contributors and AI agents are in [CLAUDE.md](CLAUDE.md).
 
 ## Before a release
 
