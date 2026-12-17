@@ -25,9 +25,15 @@ def _full(x, k):
     return brainmap._knn(x, k)
 
 
-def _same(got, want):
-    assert np.array_equal(got[0], want[0])
+def _same(got, want, x=None):
+    """Equal tables. Given the vectors `x`, a neighbour may differ where float32 rounding ties
+    two pages (seed 117: 0.48596072 against 0.48596075), if its own score is the same."""
     assert np.allclose(got[1], want[1], atol=1e-6)
+    rows, cols = np.nonzero(got[0] != want[0])
+    assert x is not None or rows.size == 0, "neighbour ids differ"
+    for r, c in zip(rows, cols, strict=True):
+        assert abs(float(x[r] @ x[got[0][r, c]]) - float(want[1][r, c])) < 1e-6
+    assert all(len(set(row)) == len(row) for row in got[0].tolist())
 
 
 # ---- the nearest-page table ----------------------------------------------------------------
@@ -63,7 +69,7 @@ def test_patched_neighbours_equal_a_full_search_after_random_edits(seed, steps):
         x = np.array([pages[i] for i in keys])
         idx, sim = brainmap._near(memo, keys, x, K)
         want = _full(x, K)
-        _same((idx, sim), want)
+        _same((idx, sim), want, x)
         assert memo["knn"][1] == keys
 
 
