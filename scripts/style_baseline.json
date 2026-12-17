@@ -1,7 +1,7 @@
 {
  "files": {
   "(jscpd)": {
-   "dup_lines": 860
+   "dup_lines": 851
   },
   "ee/keepfold_business/src/keepfold_business/access.py": {
    "private_ids": 2
@@ -552,11 +552,6 @@
   "src/keepfold/app/routes/review.py": {
    "private_ids": 38
   },
-  "src/keepfold/app/routes/setup.py": {
-   "cognitive": 3,
-   "cyclomatic": 2,
-   "private_ids": 7
-  },
   "src/keepfold/app/routes/system.py": {
    "cognitive": 1,
    "private_ids": 10
@@ -681,11 +676,6 @@
    "positional_args": 2,
    "private_ids": 4,
    "returns": 2
-  },
-  "src/keepfold/chats.py": {
-   "cognitive": 4,
-   "cyclomatic": 2,
-   "private_ids": 4
   },
   "src/keepfold/claims.py": {
    "positional_args": 1
@@ -903,11 +893,6 @@
    "cognitive": 1,
    "private_ids": 3
   },
-  "src/keepfold/mcp_proxy.py": {
-   "cognitive": 4,
-   "private_ids": 4,
-   "returns": 1
-  },
   "src/keepfold/mcp_resources.py": {
    "private_ids": 2
   },
@@ -1108,13 +1093,6 @@
   "src/keepfold/session.py": {
    "long_module": 1
   },
-  "src/keepfold/sources.py": {
-   "cognitive": 3,
-   "cyclomatic": 1,
-   "long_functions": 1,
-   "positional_args": 1,
-   "private_ids": 5
-  },
   "src/keepfold/supersede.py": {
    "cognitive": 1,
    "positional_args": 1,
@@ -1216,12 +1194,6 @@
   },
   "src/keepfold/translit.py": {
    "cognitive": 1,
-   "private_ids": 2
-  },
-  "src/keepfold/update.py": {
-   "cognitive": 3,
-   "cyclomatic": 2,
-   "positional_args": 1,
    "private_ids": 2
   },
   "src/keepfold/vault_format.py": {
