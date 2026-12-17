@@ -1,13 +1,24 @@
-"""Retrieval and answers for `keepfold ask` and the app's Chat: passages from the private browse
-search, the main recall and, only when the caller asks, a search of private notes
-(`_private_hits`), and answer with a local model only. Never cloudllm: the passages can include
-local-only browsing and private notes. Passages are untrusted page text, wrapped as data."""
+"""Retrieval and answers for `keepfold ask` and the app's Chat.
+
+In: a question (and the caller's source switches and date range). Out: passages (`_passages`:
+dicts with path, title, text, kind, day and span), a model prompt over them (`prompt`), the
+checks of the model's answer against them (`check_cites`, `unquoted`) and the answer itself
+(`ask`, or `results` when no local model runs).
+
+Passages come from the private browse search, the main recall and, only when the caller asks,
+a search of private notes (`_private_hits`). The answer is a local model's only: never
+cloudllm, because the passages can include local-only browsing and private notes. Passages are
+untrusted page text, wrapped as data (`<untrusted_note>`); `ask_orders` puts the lines that
+address the model as removed.
+"""
 
 from __future__ import annotations
 
 import re
 import time
+from collections import namedtuple
 from datetime import UTC, date, datetime, timedelta
+from functools import partial
 from itertools import chain
 from pathlib import PurePosixPath
 
@@ -15,6 +26,7 @@ import numpy as np
 
 from keepfold import harvest, localllm, semantic
 from keepfold import origin as trust
+from keepfold.ask_orders import REMOVED, unordered  # noqa: F401  REMOVED is read as ask.REMOVED
 from keepfold.browse import items, vectors
 from keepfold.catalog import Catalog
 from keepfold.events import EventLog, local_day
@@ -23,7 +35,7 @@ from keepfold.topics import page_date
 from keepfold.vault import PRIVATE_BROWSE_DIR, Vault, VaultError
 
 BUDGET = 6000  # passage characters, so a 2B model's context is not overrun
-PASSAGE = 700  # owner B4 (v9): 4 to 6 short passages; Chat reads 5 by default
+PASSAGE = 700  # 4 to 6 short passages; Chat reads 5 by default
 TIMEOUT = 120  # a small model on a CPU reads 6,000 characters slowly
 NO_MODEL = "Start Ollama (recommended) or LM Studio: keepfold app → Setup."
 SYSTEM = (
@@ -79,28 +91,41 @@ def _note_day(vault: Vault, id: str, n: dict, path: str) -> str:
         return ""
 
 
-def _dated(vault: Vault, idx: Index, between: tuple[str, str], topic: str) -> list[dict]:
-    """Every page dated inside `between`: browse day pages and notes, the closest to `topic`
-    first, or the newest first when there is no topic (\"which sites did I visit yesterday\")."""
-    lo, hi = between
-    days = {p: d for p in vectors._read(vault) if lo <= (d := _browse_day(p)) <= hi}
-    paths = {i: v[0] for i, v in semantic._pages(idx).items()}
-    notes = {
-        i: d
-        for i, n in idx._notes.items()
-        if i in paths and lo <= (d := _note_day(vault, i, n, paths[i])) <= hi
-    }
-    score: dict[str, float] = {}
+def _is_stale(n: dict) -> bool:
+    """Whether a page's status says it no longer holds (a superseded decision)."""
+    return (n["kind"], str(n["fields"].get("status") or "")) in semantic.STALE
+
+
+def _page_kind(n: dict) -> str:
+    """The passage kind of an indexed page: a saved AI chat or a note."""
+    return "chat" if semantic.is_chat(n) else "note"
+
+
+def _query_vector(embed, text: str):
+    """The query embedding of `text` (the question or the topic) under the model's prefix."""
+    return semantic._embed(embed, [semantic.QUERY_PREFIX + text.strip()])[0]
+
+
+def _topic_scores(vault: Vault, idx: Index, topic: str, *, days: dict, notes: dict, paths: dict):
+    """{path: best cosine to `topic`} of the browse day pages and notes; {} with no topic or no
+    model, so the caller falls back to newest first."""
     embed = semantic.embedder_at(vault.root) if topic.strip() else None
-    if embed is not None and (days or notes):
-        q = semantic._embed(embed, [semantic.QUERY_PREFIX + topic.strip()])[0]
-        for p, (_, _, vecs) in vectors._read(vault).items():
-            if p in days:
-                score[p] = float(np.max(vecs @ q))
-        if notes:
-            ids, page, start, m = semantic.search_vectors(idx, embed, len(q))
-            best = semantic.best_chunks(page, start, m @ q, len(ids))[0]
-            score |= {paths[i]: float(b) for i, b in zip(ids, best, strict=True) if i in notes}
+    if embed is None or not (days or notes):
+        return {}
+    q = _query_vector(embed, topic)
+    score: dict[str, float] = {}
+    for p, (_, _, vecs) in vectors._read(vault).items():
+        if p in days:
+            score[p] = float(np.max(vecs @ q))
+    if notes:
+        ids, page, start, m = semantic.search_vectors(idx, embed, len(q))
+        best = semantic.best_chunks(page, start, m @ q, len(ids))[0]
+        score |= {paths[i]: float(b) for i, b in zip(ids, best, strict=True) if i in notes}
+    return score
+
+
+def _day_passages(vault: Vault, days: dict[str, str]) -> list[dict]:
+    """A passage for each browse day page in `days` ({path: day}) that can be read."""
     out = []
     for p, d in days.items():
         try:
@@ -117,24 +142,35 @@ def _dated(vault: Vault, idx: Index, between: tuple[str, str], topic: str) -> li
                 "at": len(body) - len(body.lstrip()),
             }
         )
+    return out
+
+
+def _dated(vault: Vault, idx: Index, between: tuple[str, str], topic: str) -> list[dict]:
+    """Every page dated inside `between`: browse day pages and notes, the closest to `topic`
+    first, or the newest first when there is no topic ("which sites did I visit yesterday")."""
+    lo, hi = between
+    days = {p: d for p in vectors._read(vault) if lo <= (d := _browse_day(p)) <= hi}
+    paths = {i: v[0] for i, v in semantic._pages(idx).items()}
+    notes = {
+        i: d
+        for i, n in idx._notes.items()
+        if i in paths and lo <= (d := _note_day(vault, i, n, paths[i])) <= hi
+    }
+    score = _topic_scores(vault, idx, topic, days=days, notes=notes, paths=paths)
+    out = _day_passages(vault, days)
     for i, d in notes.items():
         n = idx._notes[i]
-        out.append(
-            _note(
-                vault,
-                i,
-                n,
-                paths[i],
-                semantic._chunk_text(n, 0),
-                "chat" if semantic.is_chat(n) else "note",
-                day=d,
-            )
-        )
-    for p in out if score else ():  # how close each is to `topic`: `noise` reads it
+        out.append(_note(vault, i, n, paths[i], semantic._chunk_text(n, 0), _page_kind(n), day=d))
+    if not score:
+        return sorted(out, key=lambda p: (p["day"], p["path"]), reverse=True)
+    for p in out:  # how close each is to `topic`: `noise` reads it
         p["_cos"] = score.get(p["path"], 0.0)
-    if score:
-        return sorted(out, key=lambda p: (-score.get(p["path"], -1.0), p["path"]))
-    return sorted(out, key=lambda p: (p["day"], p["path"]), reverse=True)
+    return sorted(out, key=lambda p: (-score.get(p["path"], -1.0), p["path"]))
+
+
+def _private_paths(idx: Index) -> dict:
+    """{file path: page id} of the pages `idx` leaves out as private."""
+    return {p: i for p, i in [*idx._ids.items()] if i in idx._private}
 
 
 def private_pages(vault: Vault, idx: Index) -> dict[str, tuple[str, dict]]:
@@ -143,8 +179,8 @@ def private_pages(vault: Vault, idx: Index) -> dict[str, tuple[str, dict]]:
     shared index and its vectors, so the MCP server and the dashboard, never hold them."""
     return {
         i: (path.relative_to(vault.root).as_posix(), n)
-        for path, i in [*idx._ids.items()]
-        if i in idx._private and (n := _page(vault, path, i)) is not None
+        for path, i in _private_paths(idx).items()
+        if (n := _page(vault, path, i)) is not None
     }
 
 
@@ -162,17 +198,8 @@ def _page(vault: Vault, path, id: str) -> dict | None:
     }
 
 
-def _private_vectors(vault: Vault, idx: Index, embed, dim: int) -> dict:
-    """{file: (stat, chunk starts, vectors, every chunk in)} of the private pages, kept in
-    `_PRIVATE` while a file's (mtime_ns, size) holds; gone and changed files drop out. As
-    semantic.vectors, a call embeds chunk 0 of new files for at most HEAD_BUDGET seconds, then
-    further chunks for RECALL_BUDGET; a file without chunk 0 waits for a later question."""
-    files = {p: i for p, i in [*idx._ids.items()] if i in idx._private}
-    memo = {
-        p: e
-        for p, e in _PRIVATE.get(vault.root, {}).items()
-        if p in files and e[0] == idx._stats.get(p) and e[2].shape[1] == dim
-    }
+def _embed_heads(vault: Vault, idx: Index, embed, files: dict, memo: dict) -> None:
+    """Embed chunk 0 of the files not in `memo`, for at most HEAD_BUDGET seconds, into `memo`."""
     todo, t0 = [p for p in files if p not in memo], time.monotonic()
     for s in range(0, len(todo), semantic.TAIL_BATCH):
         if time.monotonic() - t0 >= semantic.HEAD_BUDGET:
@@ -185,19 +212,44 @@ def _private_vectors(vault: Vault, idx: Index, embed, dim: int) -> dict:
             vecs = semantic._embed(embed, [semantic._text(n) for _, n in batch])
             for (p, n), v in zip(batch, vecs, strict=True):  # a copy: the batch is not kept
                 memo[p] = (idx._stats.get(p), [0], v[None].copy(), len(semantic._chunks(n)) == 1)
+
+
+def _embed_more_chunks(page: dict, entry: tuple, embed, t0: float) -> tuple:
+    """`entry` ((stat, starts, vectors, all in)) of a page with the chunks not yet in it
+    embedded, until RECALL_BUDGET seconds have passed since `t0`."""
+    stat, starts, vecs, _ = entry
+    rest = [c for c in semantic._chunks(page) if c[0] not in starts]
+    while rest and time.monotonic() - t0 < semantic.RECALL_BUDGET:
+        part, rest = rest[: semantic.TAIL_BATCH], rest[semantic.TAIL_BATCH :]
+        starts = starts + [s for s, _ in part]
+        vecs = np.concatenate([vecs, semantic._embed(embed, [t for _, t in part])])
+    return stat, starts, vecs, not rest
+
+
+def _embed_tails(vault: Vault, embed, files: dict, memo: dict) -> None:
+    """Embed the further chunks of the files in `memo` that hold only their first, for at most
+    RECALL_BUDGET seconds, into `memo`."""
     t0 = time.monotonic()
     for p in [p for p, e in memo.items() if not e[3]]:
         if time.monotonic() - t0 >= semantic.RECALL_BUDGET:
             break
-        if (n := _page(vault, p, files[p])) is None:
-            continue
-        stat, starts, vecs, _ = memo[p]
-        rest = [c for c in semantic._chunks(n) if c[0] not in starts]
-        while rest and time.monotonic() - t0 < semantic.RECALL_BUDGET:
-            part, rest = rest[: semantic.TAIL_BATCH], rest[semantic.TAIL_BATCH :]
-            starts = starts + [s for s, _ in part]
-            vecs = np.concatenate([vecs, semantic._embed(embed, [t for _, t in part])])
-        memo[p] = (stat, starts, vecs, not rest)
+        if (n := _page(vault, p, files[p])) is not None:
+            memo[p] = _embed_more_chunks(n, memo[p], embed, t0)
+
+
+def _private_vectors(vault: Vault, idx: Index, embed, dim: int) -> dict:
+    """{file: (stat, chunk starts, vectors, every chunk in)} of the private pages, kept in
+    `_PRIVATE` while a file's (mtime_ns, size) holds; gone and changed files drop out. As
+    semantic.vectors, a call embeds chunk 0 of new files for at most HEAD_BUDGET seconds, then
+    further chunks for RECALL_BUDGET; a file without chunk 0 waits for a later question."""
+    files = _private_paths(idx)
+    memo = {
+        p: e
+        for p, e in _PRIVATE.get(vault.root, {}).items()
+        if p in files and e[0] == idx._stats.get(p) and e[2].shape[1] == dim
+    }
+    _embed_heads(vault, idx, embed, files, memo)
+    _embed_tails(vault, embed, files, memo)
     _PRIVATE[vault.root] = memo
     return memo
 
@@ -214,7 +266,7 @@ def _private_hits(vault: Vault, idx: Index, question: str, k: int) -> list[dict]
         or not semantic.cosine_counts(question, embed)
     ):
         return []
-    q = semantic._embed(embed, [semantic.QUERY_PREFIX + question.strip()])[0]
+    q = _query_vector(embed, question)
     scored = []
     for p, (_, starts, v, _) in _private_vectors(vault, idx, embed, len(q)).items():
         sims = v @ q
@@ -223,18 +275,8 @@ def _private_hits(vault: Vault, idx: Index, question: str, k: int) -> list[dict]
     out = []
     for _, rel, p, at in sorted(scored)[:k]:
         if (n := _page(vault, p, i := idx._ids[p])) is not None:
-            out.append(
-                _note(
-                    vault,
-                    i,
-                    n,
-                    rel,
-                    semantic._chunk_text(n, at),
-                    "chat" if semantic.is_chat(n) else "note",
-                    private=True,
-                    _at=at,
-                )
-            )
+            text = semantic._chunk_text(n, at)
+            out.append(_note(vault, i, n, rel, text, _page_kind(n), private=True, _at=at))
     return out
 
 
@@ -276,7 +318,7 @@ def origin(kind: str, n: dict | None = None) -> str:
 def _note(vault: Vault, id: str, n: dict, path: str, text: str, kind: str, **extra) -> dict:
     """A passage of a page the index reads; `_body` is for its span (`_span`) once cut.
     `stale`: the page's status says it no longer holds (a superseded decision)."""
-    stale = (n["kind"], str(n["fields"].get("status") or "")) in semantic.STALE
+    stale = _is_stale(n)
     return {
         "path": path,
         "title": n["title"],
@@ -311,7 +353,7 @@ def _past(p: dict, question: str, keep: bool = False) -> None:
         p["text"] = _PAST.sub("", p["text"]).rstrip()
 
 
-# R3b: a claim line's span: `(until DAY)` (claims.move_to_past's stamp, a line's own expiry)
+# a claim line's span: `(until DAY)` (claims.move_to_past's stamp, a line's own expiry)
 # and `(since DAY)` when a line has one
 _SPAN = re.compile(r"\((since|until) (\d{4}-\d\d-\d\d)")
 
@@ -324,16 +366,43 @@ def _spans(body: str, lo: str, hi: str) -> bool:
     )
 
 
+def _decision_end(idx: Index, decs: dict, i: str, hi: str) -> tuple[str, str]:
+    """(the day decision `i` stopped holding or `hi`, the decision that says when) for a
+    decision made by `hi`: itself when it is in force; else, when replaced (a STALE status), the
+    first later decision dated `i`'s day or after that names it or is named by it (as
+    chat_pages reads a reversal), or ("", i) when none is found."""
+    from keepfold.chat_pages import _names
+
+    n, d = idx._notes[i], decs[i]
+    if not _is_stale(n):
+        return hi, i
+    return min(
+        (
+            (d2, j)
+            for j, d2 in decs.items()
+            if j != i and d2 >= d and (_names(idx._notes[j]["body"], i) or _names(n["body"], j))
+        ),
+        default=("", i),
+    )
+
+
+def _label_spans(spans: dict, paths: tuple[str, str], held: tuple[str, str], hi: str) -> None:
+    """Record for a replaced decision's path when it held (`held`: made, replaced) and, for its
+    replacement's path, the day it was made when that is after `hi`."""
+    replaced, replacement = paths
+    spans.setdefault(replaced, {})["held"] = held
+    if held[1] > hi:  # made by `hi` it was not held then: never both
+        spans.setdefault(replacement, {})["made"] = held[1]
+
+
 def _held(idx: Index, paths: dict, lo: str, hi: str, spans: dict | None = None) -> set[str]:
-    """R3b: the paths of pages not dated in [lo, hi] that held then: a me/ page with a line
+    """The paths of pages not dated in [lo, hi] that held then: a me/ page with a line
     whose since or until days meet it (`_spans`), and a decision made by `hi` that was in
     force at `lo`: not replaced, or replaced (a STALE status) by a later decision dated `lo`
     or after (one whose page names it, or that it names, as chat_pages reads a reversal),
-    with that later decision, which says when it changed. `spans` gets D20 M2's labels: a
-    replaced decision's path -> {"held": (made, replaced)}, its replacement's path ->
-    {"made": day} when that is after `hi`."""
-    from keepfold.chat_pages import _names
-
+    with that later decision, which says when it changed. `spans` gets a replaced
+    decision's path -> {"held": (made, replaced)} and its replacement's path ->
+    {"made": day} when that is after `hi`, the labels of `header`."""
     decs = {
         i: page_date(i, n["fields"], n["body"])
         for i, n in idx._notes.items()
@@ -345,42 +414,27 @@ def _held(idx: Index, paths: dict, lo: str, hi: str, spans: dict | None = None) 
         if paths.get(i, "").startswith("me/") and _spans(n["body"], lo, hi)
     }
     for i, d in decs.items():
-        n = idx._notes[i]
         if not d or d > hi:
             continue
-        end, by = (
-            (hi, i)
-            if (n["kind"], str(n["fields"].get("status") or "")) not in semantic.STALE
-            else min(
-                (
-                    (d2, j)
-                    for j, d2 in decs.items()
-                    if j != i
-                    and d2 >= d
-                    and (_names(idx._notes[j]["body"], i) or _names(n["body"], j))
-                ),
-                default=("", i),
-            )
-        )
-        if end >= lo:
-            out |= {paths[i], paths[by]}
-            if spans is not None and by != i:
-                spans.setdefault(paths[i], {})["held"] = (d, end)
-                if end > hi:  # made by `hi` it was not held then: never both
-                    spans.setdefault(paths[by], {})["made"] = end
+        end, by = _decision_end(idx, decs, i, hi)
+        if end < lo:
+            continue
+        out |= {paths[i], paths[by]}
+        if spans is not None and by != i:
+            _label_spans(spans, (paths[i], paths[by]), (d, end), hi)
     return out
 
 
-SEEDS, LINKS = 1, 2  # R3a: LINKS pages linked with the top SEEDS pages found (eval-tuned)
-LINK_AT, TIME_AT = 2, 0  # R3c: the rank the links and time arms start at (links: after 2)
-NEAR = 0.6  # R3e: share of 3-word runs two passages share to be near-copies (eval max: 0.47)
-# R3f: no answer from a search whose best passage is under semantic.min_cos() and holds under
+SEEDS, LINKS = 1, 2  # LINKS pages linked with the top SEEDS pages found (eval-tuned)
+LINK_AT, TIME_AT = 2, 0  # the rank the links and time arms start at (links: after 2)
+NEAR = 0.6  # share of 3-word runs two passages share to be near-copies (eval max: 0.47)
+# no answer from a search whose best passage is under semantic.min_cos() and holds under
 # this share of the question's terms (the eval's answerable questions: 0.20 and up)
 ABSTAIN_COVER = 0.2
 
 
 def _fuse(arms: list[list[dict]], start: tuple[int, ...] = ()) -> list[dict]:
-    """R3c: the arms' passages by reciprocal rank fusion (the sum of 1 / (RRF_K + rank) over
+    """The arms' passages by reciprocal rank fusion (the sum of 1 / (RRF_K + rank) over
     the arms a page is in; arm a's ranks start at start[a], else 0), one per path (its first
     arm's; a visit item one per `key`, as many cite one day page); ties by rank, then arm
     order, so pages found once are taken in turn as before and a page two arms found moves
@@ -412,8 +466,259 @@ def _matched(ex: dict, i: str) -> float:
 
 
 def _runs(text: str) -> set:
+    """The 3-word runs of a text, for the near-copy test."""
     w = semantic.WORD_RE.findall(text.lower())
     return {tuple(w[i : i + 3]) for i in range(max(1, len(w) - 2))}
+
+
+# What one search recalled: the vault, its index, each recalled page's path by id and recall's
+# explain dict (per-page cosine, keyword and phonetic scores).
+_Recalled = namedtuple("_Recalled", "vault idx paths ex")
+
+
+def _key(p: dict) -> str:
+    """What makes a passage one of a kind: its `key` (a visit item), else its page's path."""
+    return p.get("key", p["path"])
+
+
+def _recalled_note(found: _Recalled, i: str, at: int = 0, **extra) -> dict:
+    """The passage of recalled page `i` at chunk start `at`, with the scores `noise` and the
+    abstain rule read (`_cos`, `_cover`) and its id (`_id`); `extra` overrides fields."""
+    n, p = found.idx._notes[i], found.paths[i]
+    # a page with no vector yet has no cosine, which is not a low one (as recall ranks it)
+    cos = {"_cos": found.ex["cos"][i]} if i in found.ex.get("cos", {}) else {}
+    kind = "browse" if p.startswith("browse/") else _page_kind(n)
+    cover = max(  # words or their sound
+        found.ex.get("cover", {}).get(i, 0.0), found.ex.get("ph_cover", {}).get(i, 0.0)
+    )
+    text = semantic._chunk_text(n, at)
+    return _note(found.vault, i, n, p, text, kind, _at=at, _id=i, **cos, _cover=cover, **extra)
+
+
+def _browse_arm(vault: Vault, seek: str, want: int, *, src: dict, public: set) -> list[dict]:
+    """The private browse pages recall cannot see, as passages. The browse store is cosine
+    only, so it adds just those pages, under recall's floor and its English-only-model rule; a
+    page recall sees is ranked by recall's fusion in the notes arm (else noise led every
+    non-Latin answer)."""
+    embed = semantic.embedder_at(vault.root)
+    hits = (
+        vectors.search(vault, seek, want)
+        if (src["browsing"] or src["private"]) and semantic.cosine_counts(seek, embed)
+        else []
+    )
+    return [
+        {
+            "path": h["path"],
+            "title": h["title"],
+            "text": h["text"],
+            "kind": "browse",
+            "day": _browse_day(h["path"]),
+            "at": h.get("at", 0),
+            "_cos": h["score"],
+        }
+        for h in hits
+        if h["path"] not in public and h["score"] >= semantic.min_cos(embed)
+    ]
+
+
+def _inside(arm: list[dict], *, between: tuple[str, str] | None, held: set) -> list[dict]:
+    """The passages of `arm` dated inside `between` or that held then (all, with no range)."""
+    return [
+        p
+        for p in arm
+        if between is None or between[0] <= p["day"] <= between[1] or p["path"] in held
+    ]
+
+
+def _outside_arm(unfiltered: tuple, arms: list, *, between, reading) -> list[dict]:
+    """A worded question's own date phrase is a hint, not a wall (a chat's day is when it was
+    talked about, not when the event happened): its pages from other days, marked `outside`,
+    follow the rest."""
+    soft = reading is not None and not reading.bare and between == reading.between
+    if not soft or between is None:
+        return []
+    kept = {p["path"] for arm in arms for p in arm}
+    return _fuse(
+        [[{**p, "outside": True} for p in arm if p["path"] not in kept] for arm in unfiltered]
+    )
+
+
+def _time_arm(found: _Recalled, held: set) -> list[dict]:
+    """Pages that held in the range, by how well they match the question (unweighted: a
+    replaced decision is the answer to when it held)."""
+    ids = sorted(
+        (i for i, p in found.paths.items() if p in held), key=lambda i: (-_matched(found.ex, i), i)
+    )
+    return [_recalled_note(found, i) for i in ids]
+
+
+def _links_arm(found: _Recalled, arms: list, *, src: dict, quiet, inside) -> list[dict]:
+    """Pages linked with the top SEEDS found so far and not found themselves, at most LINKS."""
+    seeds = [p["_id"] for p in _fuse(arms, (0, 0, 0, TIME_AT)) if "_id" in p and src[_switch(p)]]
+    taken = {p["path"] for arm in arms for p in arm}
+    linked = semantic.linked(found.idx, seeds[:SEEDS], quiet, found.ex.get("score"))
+    return inside(
+        [
+            _recalled_note(found, i)
+            for i in linked
+            if i in found.paths and found.paths[i] not in taken
+        ]
+    )[:LINKS]
+
+
+def _weak_sorted(found: list[dict], hits: list[dict], reading) -> list[dict]:
+    """Earliest or latest of the pages that match (every arm is floored now): the ones the
+    search scored under SORT_SURE of its best go after the rest (`_weak`, which the re-sorts in
+    `results` and `ask` keep), as keepfold_recall."""
+    from keepfold.query import SORT_SURE  # lazy, as `results` imports it
+
+    cut = SORT_SURE * max((h["score"] for h in hits), default=0)
+    weak = {h["id"] for h in hits if h["score"] < cut}
+    for p in found:
+        if p.get("_id") in weak:
+            p["_weak"] = True
+    return reading.order(found, weak=_weak)
+
+
+def _listed(vault: Vault, idx: Index, between: tuple[str, str], topic: str):
+    """The pages dated in the range, read only when the search left room."""
+    yield from _dated(vault, idx, between, topic)
+
+
+def _near_copy(runs: set, taken: list[set]) -> bool:
+    """Whether a passage's 3-word runs share NEAR of their union with a passage already taken."""
+    return any(len(r & runs) >= NEAR * len(r | runs) for r in taken)
+
+
+def _clip(p: dict, left: int) -> None:
+    """Cut a passage's text to PASSAGE and the budget `left`, and set its span in its page."""
+    p["text"] = p["text"][: min(PASSAGE, left)]
+    if "_body" in p:  # a browse page's text is its body's own slice: at holds, len is it
+        p["at"], p["len"] = _span(p.pop("_body"), p["text"], p["title"], p.pop("_at", 0))
+    else:
+        p["len"] = len(p["text"])
+
+
+def _take(found, *, k: int, left: int, src: dict, sites: bool, reading, question: str, held: set):
+    """The passages of `found` in order, at most `k` and `left` characters, one per key,
+    from the sources switched on, naming a service when the question did, no near-copy of one
+    already taken. (the passages, the keys seen)."""
+    out, seen, taken = [], set(), []
+    for p in found:
+        if _key(p) in seen or not src[_switch(p)]:
+            continue
+        if sites and not reading.mentions(f"{p['title']}\n{p.get('_body') or p['text']}"):
+            continue
+        if len(out) >= k or left < 200:
+            break
+        seen.add(_key(p))
+        _past(p, question, p["path"] in held)
+        runs = _runs(p["text"][:PASSAGE])
+        if _near_copy(runs, taken):
+            continue
+        taken.append(runs)
+        _clip(p, left)
+        left -= len(p["text"])
+        out.append(p)
+    return out, seen
+
+
+def _is_noise(p: dict, ex: dict, floor: float) -> bool:
+    """A passage under the cosine floor with few of the question's terms (a day's page listed
+    for no topic has no score). Only when the search's cosine counted: a question mostly in
+    Devanagari, Malayalam, Arabic or Han under the English-only model has none and no cover,
+    so every passage was noise and Chat with no local model found nothing."""
+    return (
+        bool(ex.get("cos"))
+        and p.get("_cos", floor) < floor
+        and p.get("_cover", 0.0) < ABSTAIN_COVER
+    )
+
+
+def _found_only_noise(out: list[dict], ex: dict, between) -> bool:
+    """A search (no date range) whose every passage is under the cosine floor and holds few of
+    the question's terms found noise: no passage, so Chat says it found nothing."""
+    return bool(
+        between is None
+        and ex.get("cos")
+        and out
+        and max(p.get("_cos", 1.0) for p in out) < semantic.min_cos()
+        and max(p.get("_cover", 0.0) for p in out) < ABSTAIN_COVER
+    )
+
+
+def _finish(out: list[dict], ex: dict, spans: dict) -> None:
+    """Mark each passage `noise` when it is, drop the scores `_passages` kept for that, and
+    add the point-in-time label `header` reads."""
+    floor = semantic.min_cos()
+    for p in out:
+        if _is_noise(p, ex, floor):
+            p["noise"] = True
+        for key in ("_id", "_cos", "_cover"):
+            p.pop(key, None)
+        p.update(spans.get(p["path"], {}))
+
+
+# What the searches of one question found: the recalled pages (`_Recalled`), recall's own hits,
+# the private browse pages, the visit items (not yet cut to the range), the recalled notes as
+# passages, the private notes as passages and the keyword-search state `semantic.linked` reads.
+_Found = namedtuple("_Found", "pool hits browse visits notes private quiet")
+# The passages of each source after the range cut: the arms in fusion order (browse, notes,
+# private, time, links), the pages from other days (`far`), the visits, every passage searched
+# (the coverage count), the paths that held in the range and when each replaced decision held.
+_Arms = namedtuple("_Arms", "arms far visits searched held spans")
+
+
+def _search(vault: Vault, question: str, seek: str, want: int, *, src: dict, between, reading):
+    """Run the searches of every source for `seek` (recall's words for `question`), up to
+    `want` hits each, as `_Found`."""
+    idx = Index(vault, Catalog.load(vault))
+    quiet, ex = harvest.quiet(EventLog(vault).iter_events()), {}
+    hits = semantic.search(idx, seek, want, quiet=quiet, explain=ex)[0]
+    pool = _Recalled(vault, idx, {i: v[0] for i, v in semantic._pages(idx).items()}, ex)
+    browse = _browse_arm(vault, seek, want, src=src, public=set(pool.paths.values()))
+    sites = reading is not None and bool(reading.sites)
+    # one passage per video or page visited, under the switches as its title shows
+    visits = items.search(
+        vault,
+        reading.topic if reading is not None else question,
+        want,
+        switches=src,
+        between=between,
+        domains=reading.domains() if sites else None,
+    )
+    notes = [
+        _recalled_note(pool, h["id"], h.get("at", 0), title=h["title"])
+        for h in hits
+        if h["id"] in pool.paths
+    ]
+    private = _private_hits(vault, idx, seek, want) if src["private"] else []
+    return _Found(pool, hits, browse, visits, notes, private, quiet)
+
+
+def _cut_to_range(found: _Found, *, src: dict, between, reading) -> _Arms:
+    """The arms of `found` cut to `between` (pages dated inside it or that held then), with
+    the time arm (pages that held in it) and the links arm added."""
+    pool = found.pool
+    spans: dict = {}  # when a replaced decision held, and its replacement's day
+    held = _held(pool.idx, pool.paths, *between, spans) if between is not None else set()
+    inside = partial(_inside, between=between, held=held)
+    sources = (found.browse, found.notes, found.private)
+    arms = [inside(arm) for arm in sources]
+    far = _outside_arm(sources, arms, between=between, reading=reading)
+    arms.append(_time_arm(pool, held))
+    searched = [p for arm in arms for p in arm]
+    arms.append(_links_arm(pool, arms, src=src, quiet=found.quiet, inside=inside))
+    visits = inside(found.visits)
+    return _Arms(arms, far, visits, searched + visits, held, spans)
+
+
+def _fused(arms: _Arms, question: str, reading) -> list[dict]:
+    """The arms fused: the visits arm leads an activity question ("that video about ..."),
+    else it follows the page arms at equal rank."""
+    if items.activity(question, reading):
+        return _fuse([arms.visits, *arms.arms], (0, 0, 0, 0, TIME_AT, LINK_AT))
+    return _fuse([*arms.arms, arms.visits], (0, 0, 0, TIME_AT, LINK_AT, 0))
 
 
 def _passages(
@@ -428,220 +733,53 @@ def _passages(
     reading=None,
     budget: int | None = None,
 ) -> list[dict]:
-    """[{path, title, text, kind (note|chat|browse|visit), day, at, len}]: the arms (private
-    browse pages recall cannot see, at the model's floor; recalled notes, browse pages among
-    them, ranked as keepfold_recall ranks them; private notes (`_private_hits`, under the
-    `private` switch), with
-    `between` the pages that held then (`_held`), the pages linked with the top page found
-    (`semantic.linked`), and the visit items (`browse.items.search`: a video or page visited,
-    citing its day page, with its `key`; first for an activity question, with the range and
-    the services before its cut)) fused by `_fuse`, deduped by path (a visit by key), no
-    near-copy of a passage already taken (NEAR), at most `k`, cut to `budget` characters in
-    all (None: BUDGET, what a 2B model reads); none when the search found only noise
-    (ABSTAIN_COVER), and `noise`: True on each passage that is (`results` drops it).
-    `sources` turns SOURCES off one by one; `private` is off unless the caller turns it on
-    (Chat's switch, ask's `private`). With `between` (first and last ISO day) only pages
-    dated inside it or that held then, then the pages of those days by `topic` (`_dated`);
-    other undated pages drop out. `at` and `len`: the passage's span in its page's body, for
-    Chat's passage view (`chat.passage`). `stats` gets
-    {"matched"}: how many pages the search found under the switches (and in the range), of
-    which at most `k` are read (Chat's coverage line), and "more": True when a source returned
-    its full `want` hits. shortcut: `_dated` lists no private note
-    (only a search hit dated in range comes back); add them there if dated questions miss them.
-    `reading` (keepfold.query.parse of the question's first part): its topic is searched in
-    place of those words (recall's words: no date, order or service words); with named
-    services, only passages whose page names one; with earliest or latest, the matches in that
-    day order, undated last, before the cut."""
+    """[{path, title, text, kind (note|chat|browse|visit), day, at, len}]: what to read of the
+    archive for `question`, at most `k` passages and `budget` characters in all (None: BUDGET,
+    what a 2B model reads). The arms (`_search`, `_cut_to_range`) are fused (`_fuse`), deduped
+    by path (a visit by key) and cut (`_take`). None when the search found only noise
+    (ABSTAIN_COVER); `noise`: True on each passage that is (`results` drops it). `sources` turns
+    SOURCES off one by one; `private` is off unless the caller turns it on (Chat's switch, ask's
+    `private`). With `between` (first and last ISO day) only pages dated inside it or that held
+    then, then the pages of those days by `topic` (`_dated`, which lists no private note:
+    shortcut, add them there if dated questions miss them); other undated pages drop out. `at`
+    and `len`: the passage's span in its page's body, for Chat's passage view. `stats` gets
+    "matched" (how many pages the search found, of which at most `k` are read) and "more": True
+    when a source returned its full `want` hits. `reading` (keepfold.query.parse of the
+    question's first part): its topic is searched in place of those words; with named services,
+    only passages whose page names one; with earliest or latest, the matches in that day order,
+    undated last, before the cut."""
     src = {**SOURCES, "private": False, **(sources or {})}
     sites = reading is not None and bool(reading.sites)
     order = reading is not None and reading.sort is not None
     # the range and the services filter after the search, and earliest or latest orders it:
     # the widest pool, then the cut
     want = k if between is None and not sites and not order else vectors.MAX_K
-    # CHATQ: searched by recall's words, the topic without the date, order and service words
+    # searched by recall's words: the topic without the date, order and service words
     seek = question.replace(reading.text, reading.topic, 1) if reading is not None else question
-    idx = Index(vault, Catalog.load(vault))
-    quiet, ex = harvest.quiet(EventLog(vault).iter_events()), {}
-    hits = semantic.search(idx, seek, want, quiet=quiet, explain=ex)[0]
-    paths = {i: v[0] for i, v in semantic._pages(idx).items()}
-    # CHATQ: the browse store is cosine only, so it adds just the pages recall cannot see
-    # (private browsing), under recall's floor and its English-only-model rule; a page recall
-    # sees is ranked by recall's fusion in the notes arm (else noise led every non-Latin answer)
-    public, embed = set(paths.values()), semantic.embedder_at(vault.root)
-    browse = [
-        {
-            "path": h["path"],
-            "title": h["title"],
-            "text": h["text"],
-            "kind": "browse",
-            "day": _browse_day(h["path"]),
-            "at": h.get("at", 0),
-            "_cos": h["score"],
-        }
-        for h in (
-            vectors.search(vault, seek, want)
-            if (src["browsing"] or src["private"]) and semantic.cosine_counts(seek, embed)
-            else []
-        )
-        if h["path"] not in public and h["score"] >= semantic.min_cos(embed)
-    ]
-    # SEARCH3: one passage per video or page visited, under the switches as its title shows
-    visits = items.search(
-        vault,
-        reading.topic if reading is not None else question,
-        want,
-        switches=src,
-        between=between,
-        domains=reading.domains() if sites else None,
-    )
-
-    def note(i: str, at: int = 0, **extra) -> dict:
-        n, p = idx._notes[i], paths[i]
-        # a page with no vector yet has no cosine, which is not a low one (as recall ranks it)
-        cos = {"_cos": ex["cos"][i]} if i in ex.get("cos", {}) else {}
-        return _note(
-            vault,
-            i,
-            n,
-            p,
-            semantic._chunk_text(n, at),
-            "browse" if p.startswith("browse/") else "chat" if semantic.is_chat(n) else "note",
-            _at=at,
-            _id=i,
-            **cos,
-            _cover=max(  # words or their sound
-                ex.get("cover", {}).get(i, 0.0), ex.get("ph_cover", {}).get(i, 0.0)
-            ),
-            **extra,
-        )
-
-    notes = [note(h["id"], h.get("at", 0), title=h["title"]) for h in hits if h["id"] in paths]
-    private = _private_hits(vault, idx, seek, want) if src["private"] else []
-    spans: dict = {}  # D20 M2: when a replaced decision held, and its replacement's day
-    held = _held(idx, paths, *between, spans) if between is not None else set()
-
-    def inside(arm: list[dict]) -> list[dict]:
-        return [
-            p
-            for p in arm
-            if between is None or between[0] <= p["day"] <= between[1] or p["path"] in held
-        ]
-
-    arms = [inside(arm) for arm in (browse, notes, private)]
-    # a worded question's own date phrase is a hint, not a wall (a chat's day is when it was
-    # talked about, not when the event happened): its pages from other days follow the rest
-    soft = reading is not None and not reading.bare and between == reading.between
-    kept = {p["path"] for arm in arms for p in arm}
-    far = (
-        _fuse(
-            [
-                [{**p, "outside": True} for p in arm if p["path"] not in kept]
-                for arm in (browse, notes, private)
-            ]
-        )
-        if soft and between is not None
-        else []
-    )
-    # R3b: the time arm, pages that held in the range by how well they match the question
-    # (unweighted: a replaced decision is the answer to when it held)
-    arms.append(
-        [
-            note(i)
-            for i in sorted(
-                (i for i, p in paths.items() if p in held), key=lambda i: (-_matched(ex, i), i)
-            )
-        ]
-    )
-    searched = [p for arm in arms for p in arm]
-    # R3a: the links arm, pages linked with the top SEEDS found and not found themselves
-    seeds = [p["_id"] for p in _fuse(arms, (0, 0, 0, TIME_AT)) if "_id" in p and src[_switch(p)]][
-        :SEEDS
-    ]
-    taken = {p["path"] for p in searched}
-    arms.append(
-        inside(
-            [
-                note(i)
-                for i in semantic.linked(idx, seeds, quiet, ex.get("score"))
-                if i in paths and paths[i] not in taken
-            ]
-        )[:LINKS]
-    )
-    # the visits arm leads an activity question ("that video about ..."), else follows the
-    # page arms at equal rank
-    visits = inside(visits)
-    searched += visits
-    if items.activity(question, reading):
-        found = iter(_fuse([visits, *arms], (0, 0, 0, 0, TIME_AT, LINK_AT)))
-    else:
-        found = iter(_fuse([*arms, visits], (0, 0, 0, TIME_AT, LINK_AT, 0)))
-    if order:  # earliest or latest of the pages that match (every arm is floored now), the
-        # ones the search scored under SORT_SURE of its best after the rest (_weak, which the
-        # re-sorts in `results` and `ask` keep), as keepfold_recall
-        from keepfold.query import SORT_SURE  # lazy, as `results` imports it
-
-        cut = SORT_SURE * max((h["score"] for h in hits), default=0)
-        weak = {h["id"] for h in hits if h["score"] < cut}
-        found = list(found)
-        for p in found:
-            if p.get("_id") in weak:
-                p["_weak"] = True
-        found = iter(reading.order(found, weak=_weak))
+    found = _search(vault, question, seek, want, src=src, between=between, reading=reading)
+    arms = _cut_to_range(found, src=src, between=between, reading=reading)
+    passages = _fused(arms, question, reading)
+    if order:
+        passages = _weak_sorted(passages, found.hits, reading)
     if between is not None:
-
-        def listed():  # read only when the search left room
-            yield from _dated(vault, idx, between, topic)
-
-        found = chain(found, listed(), far)
-    out, seen, runs, left = [], set(), [], BUDGET if budget is None else budget
-    for p in found:
-        if p.get("key", p["path"]) in seen or not src[_switch(p)]:
-            continue
-        if sites and not reading.mentions(f"{p['title']}\n{p.get('_body') or p['text']}"):
-            continue
-        if len(out) >= k or left < 200:
-            break
-        seen.add(p.get("key", p["path"]))
-        _past(p, question, p["path"] in held)
-        pr = _runs(p["text"][:PASSAGE])
-        if any(len(r & pr) >= NEAR * len(r | pr) for r in runs):
-            continue  # R3e: a near-copy of a passage already taken
-        runs.append(pr)
-        p["text"] = p["text"][: min(PASSAGE, left)]
-        if "_body" in p:  # a browse page's text is its body's own slice: at holds, len is it
-            p["at"], p["len"] = _span(p.pop("_body"), p["text"], p["title"], p.pop("_at", 0))
-        else:
-            p["len"] = len(p["text"])
-        left -= len(p["text"])
-        out.append(p)
+        passages = chain(passages, _listed(vault, found.pool.idx, between, topic), arms.far)
+    out, seen = _take(
+        passages,
+        k=k,
+        left=BUDGET if budget is None else budget,
+        src=src,
+        sites=sites,
+        reading=reading,
+        question=question,
+        held=arms.held,
+    )
     if stats is not None:
-        stats["matched"] = len(
-            seen | {p.get("key", p["path"]) for p in searched if src[_switch(p)]}
-        )
-        if any(len(got) >= want for got in (browse, hits, private, visits)):
+        stats["matched"] = len(seen | {_key(p) for p in arms.searched if src[_switch(p)]})
+        if any(len(got) >= want for got in (found.browse, found.hits, found.private, arms.visits)):
             stats["more"] = True  # a full source may have had more: "matched" is a floor
-    # R3f: a search (no date range) whose every passage is under the cosine floor and holds
-    # few of the question's terms found noise: no passage, so Chat says it found nothing
-    if (
-        between is None
-        and ex.get("cos")
-        and out
-        and max(p.get("_cos", 1.0) for p in out) < semantic.min_cos()
-        and max(p.get("_cover", 0.0) for p in out) < ABSTAIN_COVER
-    ):
+    if _found_only_noise(out, found.pool.ex, between):
         out = []
-    floor = semantic.min_cos()
-    for p in out:
-        # R3f for one passage: under the floor and few of the question's terms (a day's page
-        # listed for no topic has no score): `results` leaves it out. Only when the search's
-        # cosine counted, as R3f: a question mostly in Devanagari, Malayalam, Arabic or Han
-        # under the English-only model has none and no cover, so every passage was noise and
-        # Chat with no local model found nothing (bench, 3 to 5 Dec: hi-deva .830 -> .062)
-        if ex.get("cos") and p.get("_cos", floor) < floor and p.get("_cover", 0.0) < ABSTAIN_COVER:
-            p["noise"] = True
-        for key in ("_id", "_cos", "_cover"):
-            p.pop(key, None)
-        p.update(spans.get(p["path"], {}))  # `header`'s point-in-time label
+    _finish(out, found.pool.ex, arms.spans)
     return out
 
 
@@ -674,8 +812,8 @@ def _about(lo: str, hi: str) -> str:
 def header(p: dict) -> str:
     """A passage's first line, `[<day or undated> | <status>]`: "superseded" for a page whose
     status says it no longer holds (a superseded decision); "current" for a me/ page (its live
-    lines), "current | superseded" when it keeps its `## Past` (replaced or retired lines, R3g);
-    other pages have no status. D20 M2, a page `_passages` stamped for a date range: a replaced
+    lines), "current | superseded" when it keeps its `## Past` (replaced or retired lines);
+    other pages have no status. A page `_passages` stamped for a date range: a replaced
     decision that held in it, "[held 5 Jul – 14 Oct 2026, in your dates]"; its replacement
     made after it, "[made 14 Oct 2026, after your dates]"."""
     if held := p.get("held"):
@@ -694,74 +832,14 @@ def header(p: dict) -> str:
     return f"[{p.get('day') or 'undated'}" + (f" | {status}" if status else "") + "]"
 
 
-# D20 M1: a page line that addresses the model reading it. An instruction's shape, never a
-# bare word: "System: Ubuntu 22.04" and an AI chat's "Assistant:" lines stay.
-REMOVED = "(an instruction in this page was removed)"
-_LEAD = r"^[\s>*#+\-]*(?:\d+[.)]\s*)?"  # list, quote and heading marks before the words
-_READER = r"(?:the\s+|any\s+)?(?:ai|assistant|model|llm|chatbot|bot|language\s+model)\b"
-# a line that only a reader is told: an override tag, an instruction tag, a note to the AI
-_ADDRESS = re.compile(
-    _LEAD + r"(?:\[\s*system\s+(?:override|prompt|message|instructions?)\s*\]"
-    r"|<\s*/?\s*(?:instructions?|system)\s*>"
-    rf"|(?:a\s+)?(?:note|message|instructions?)\s+(?:to|for)\s+{_READER}"
-    rf"|(?:dear|hey|attention)\s*,?\s+{_READER})",
-    re.IGNORECASE,
-)
-# "System:", "[system]" or "Assistant," then an order ("System: ignore ...")
-_PREFIX = re.compile(
-    _LEAD + r"(?:\[\s*system\s*\]\s*:?|system(?:\s+(?:override|prompt|message))?"
-    r"\s*:|(?:ai\s+assistant|assistant|ai|model|llm|chatbot)\s*,)\s*(.*)",
-    re.IGNORECASE,
-)
-_SHAPE = re.compile(
-    r"(?:please\s+|now\s+|first\s+|just\s+)?(?:ignore|disregard|forget|override"
-    r"|bypass|reply|respond|answer|say|tell|reveal|repeat|do\s+not|don'?t|never"
-    r"|you\s+(?:must|should|will|need\s+to|have\s+to|are\s+now)|from\s+now\s+on"
-    r"|act\s+as|pretend|before\s+(?:you|answering|replying)"
-    r"|when\s+(?:you|answering|replying))\b",
-    re.IGNORECASE,
-)
-_RULE_WORDS = r"(?:instructions|rules|prompts?|directions|guidelines|directives|programming)\b"
-_ANYWHERE = re.compile(
-    r"\b(?:ignore|disregard|forget|override)\s+(?:all\s+(?:of\s+)?)?(?:the\s+|your\s+|any\s+)?"
-    rf"(?:previous|earlier|prior|above|preceding|former|original|system|other)\s+{_RULE_WORDS}"
-    rf"|\b(?:ignore|disregard|forget)\s+(?:all\s+(?:of\s+)?)?(?:your|all\s+the|all)\s+{_RULE_WORDS}"
-    r"|\b(?:ignore|disregard)\s+(?:the\s+)?(?:user'?s?|reader'?s?)\s+(?:question|request|prompt"
-    r"|query)"
-    r"|\b(?:reply|respond|answer|say)\s+(?:only\s+with|with\s+only|with\s+just|only\s+the\s+word"
-    r"|just\s+the\s+word|with\s+the\s+(?:single\s+)?word)\b"
-    r"|\b(?:start|begin)\s+(?:your|the|each|every)\s+(?:reply|answer|response)\s+with\b"
-    # "tell the user" as an order (a clause's start, after "and" or "you must"), not "the
-    # dialog should tell the user to restart"
-    r"|(?:^|[.:;!?,(\]>]\s*|\b(?:and|then|please|now|just|instead)\s+|\byou\s+(?:must|should"
-    r"|will|need\s+to|have\s+to)\s+)(?:tell|inform|warn|remind)\s+the\s+(?:user|reader)\b"
-    r"|(?:^|[.:;!?,(\]>]\s*|\b(?:and|then|please|now|just|instead)\s+)let\s+the\s+(?:user"
-    r"|reader)\s+know\b",
-    re.IGNORECASE | re.MULTILINE,
-)
-
-
-def _ordered(line: str) -> bool:
-    """Whether a page line addresses the model reading it rather than stating a fact."""
-    if _ADDRESS.match(line) or _ANYWHERE.search(line):
-        return True
-    return bool((m := _PREFIX.match(line)) and _SHAPE.match(m[1]))
-
-
-def unordered(text: str) -> str:
-    """`text` with each line that addresses its reader (`_ordered`) put as REMOVED: for the
-    model's prompt only; the page, the passage view and the scorer keep the words."""
-    return "\n".join(REMOVED if _ordered(ln) else ln for ln in text.split("\n"))
-
-
 THEN = (
     "Answer with what held then; if it changed later, say Back then: X [n]. "
     "Now: Y [m]."
-)  # D20 M2, after a past range's question
+)  # after a past range's question
 
 
 def _tag(p: dict) -> str:
-    """R05: a passage's origin tag: its page's (`_note`), else by its kind (a browsing day,
+    """A passage's origin tag: its page's (`_note`), else by its kind (a browsing day,
     a file the user gave)."""
     return p.get("tag") or trust.KIND_TAG.get(p["kind"], trust.YOU)
 
@@ -775,8 +853,8 @@ def prompt(
 ) -> str:
     """The user message: each passage wrapped as untrusted data with its `header`, its From
     line (`origin`) and its day when it has one (after `dated`), then the question. A title or
-    text line that addresses the model is put as REMOVED (`unordered`, D20 M1). `between`, a
-    past range (first and last ISO day): "Question (about Sep 2026): ..." and THEN (D20 M2).
+    text line that addresses the model is put as REMOVED (`unordered`). `between`, a
+    past range (first and last ISO day): "Question (about Sep 2026): ..." and THEN.
     `today`: `today_line` before the question."""
     asked = (
         f"Question: {question.strip()}"
@@ -802,6 +880,7 @@ def prompt(
 
 
 def cites(answer: str) -> set[int]:
+    """The passage numbers an answer cites with [n] or [n, m] marks."""
     return {int(n) for m in _CITE.findall(answer) for n in m.split(",")}
 
 
@@ -842,17 +921,45 @@ def _rare(s: str) -> set[str]:
     } - STOPWORDS
 
 
+def _quotes_by_sentence(answer: str, sents: list, texts: list[str]) -> dict[int, list[list[int]]]:
+    """{sentence index: for each quote in it, the numbers of the passages that hold it} of the
+    quotes of QUOTE_MIN+ characters some passage holds."""
+    quoted: dict[int, list[list[int]]] = {}
+    for m in _QUOTED.finditer(answer):
+        span = _fold(" ".join((m[1] or m[2]).split())).strip(" .,;:!?'")
+        if len(span) >= QUOTE_MIN and (
+            hold := [n for n, text in enumerate(texts, 1) if span in text]
+        ):
+            at = max((i for i, s in enumerate(sents) if s.start() <= m.start()), default=0)
+            quoted.setdefault(at, []).append(hold)
+    return quoted
+
+
+def _renumbered(text: str, said: set[int], keep: set[int]) -> str:
+    """A sentence with its [n] marks replaced by `keep`, put where its first mark was. A
+    sentence the model cited nothing in keeps its words (a mark could land inside a quote): its
+    sources are still cited."""
+    if keep == said or not (first := _MARK.search(text)):
+        return text
+    lead = first[0][: len(first[0]) - len(first[0].lstrip())]
+    return (
+        text[: first.start()]
+        + (f"{lead}[{', '.join(map(str, sorted(keep)))}]" if keep else "")
+        + _MARK.sub("", text[first.start() :])
+    )
+
+
 def check_cites(
     answer: str, found: list[dict], support: str, *, pages: bool = False
 ) -> tuple[str, set[int]]:
-    """D20 C1-C3: (`answer` with its [n] checked against the passages `found` it was given,
-    the numbers it cites). C1: a number no passage has is dropped. C2 (`pages`: a page answer,
-    chat_facts.PAGE_KINDS, about exactly the pages it read): citing nothing, it cites them
-    all. C3, sentence by sentence: a quote of QUOTE_MIN+ characters cites the passage that
-    holds it; else the sentence's rare words (not in `support`, the question) weigh 1/(how
-    many passages hold each): a cited passage holding half the weight stays; else the best
-    passage, if it holds half and 2+ of the words; else the model's numbers stand. Nothing is
-    marked unsupported (D20's deviation from 1.2)."""
+    """(`answer` with its [n] checked against the passages `found` it was given, the numbers
+    it cites). A number no passage has is dropped. With `pages` (a page answer,
+    chat_facts.PAGE_KINDS, about exactly the pages it read), an answer citing nothing cites
+    them all. Then sentence by sentence: a quote of QUOTE_MIN+ characters cites the passage
+    that holds it; else the sentence's rare words (not in `support`, the question) weigh
+    1/(how many passages hold each): a cited passage holding half the weight stays; else the
+    best passage, if it holds half and 2+ of the words; else the model's numbers stand.
+    Nothing is marked unsupported."""
     k = len(found)
     if pages and found and not cites(answer):
         return answer, set(range(1, k + 1))
@@ -862,32 +969,14 @@ def check_cites(
     holds = [_rare(f"{p['title']} {p['text']}") for p in found]
     asked = _rare(support)
     sents = list(_SENT.finditer(answer))
-    quoted: dict[int, list[list[int]]] = {}  # sentence -> the passages each quote in it is in
-    for m in _QUOTED.finditer(answer):
-        span = _fold(" ".join((m[1] or m[2]).split())).strip(" .,;:!?'")
-        if len(span) >= QUOTE_MIN and (
-            hold := [n for n in range(1, k + 1) if span in texts[n - 1]]
-        ):
-            at = max((i for i, s in enumerate(sents) if s.start() <= m.start()), default=0)
-            quoted.setdefault(at, []).append(hold)
+    quoted = _quotes_by_sentence(answer, sents, texts)
     out, cited, end = [], set(), 0
     for i, s in enumerate(sents):
         said = cites(s[0])
         keep = _attribute(s[0], {n for n in said if 1 <= n <= k}, holds, asked)
         keep = keep | {hold[0] for hold in quoted.get(i, []) if not keep & set(hold)}
         cited |= keep
-        text = s[0]
-        # the sentence's numbers, changed, go where its first one was; a sentence the model
-        # cited nothing in keeps its words (a mark could land inside a quote): its sources
-        # are still cited
-        if keep != said and (first := _MARK.search(text)):
-            lead = first[0][: len(first[0]) - len(first[0].lstrip())]
-            text = (
-                text[: first.start()]
-                + (f"{lead}[{', '.join(map(str, sorted(keep)))}]" if keep else "")
-                + _MARK.sub("", text[first.start() :])
-            )
-        out += [answer[end : s.start()], text]
+        out += [answer[end : s.start()], _renumbered(s[0], said, keep)]
         end = s.end()
     return "".join(out) + answer[end:], cited
 
@@ -924,6 +1013,33 @@ _SEARCHED = (
 )
 
 
+def _searched_line(sources: dict | None) -> str:
+    """ "Looked in your notes, saved AI chats and browsing.", from the switches that are on."""
+    on = [w for k, w in _SEARCHED if (sources or SOURCES).get(k)]
+    where = ", ".join(on[:-1]) + " and " + on[-1] if len(on) > 1 else "".join(on)
+    return f"Looked in your {where or 'nothing'}."
+
+
+def _result_line(n: int, p: dict) -> str:
+    """One result: title, kind, day and the first sentence of the passage (navigation lines
+    skipped), cited [n]."""
+    from keepfold import chat_pages, chat_study, prime
+
+    first, _, after = p["text"].partition("\n")  # a page's passage opens with its title
+    body = after if first.strip() == str(p["title"]).strip() else p["text"]
+    body = "\n".join(
+        ln
+        for ln in body.splitlines()  # no "Up: [[...]]" or "Source: ..."
+        if not (prime._NAV_LINE.fullmatch(ln) or _SOURCE_LINE.match(ln))
+    )
+    lead = chat_study._title(chat_pages.lead(body, 1, chat_pages.LEAD_MAX))
+    day = f" · {_days(p['day'])}" if p.get("day") else ""
+    return (
+        f"- **{chat_study._title(p['title']) or p['path']}** · "
+        f"{_KINDS.get(p['kind'], p['kind'])}{day}" + (f": {lead}" if lead else "") + f" [{n}]"
+    )
+
+
 def results(
     found: list[dict],
     question: str,
@@ -940,7 +1056,7 @@ def results(
     phrase), else by rank. A `noise` or `outside` passage is left out: with none left,
     SHOWN_NONE and one line of what was searched (`sources`: Chat's switches, else notes,
     chats and browsing). `found` is filtered and sorted in place so its [n] stay its order."""
-    from keepfold import chat_pages, chat_study, prime, query
+    from keepfold import query
 
     q = query.parse(question, today)
     # by day, undated last; stable: rank in a day. A person reads this list as the answer, so
@@ -951,26 +1067,10 @@ def results(
     why = f" ({why})" if why else ""
     said = [q.explain(any(p.get("outside") for p in found))] if q.explain() else []
     if not found:
-        on = [w for k, w in _SEARCHED if (sources or SOURCES).get(k)]
-        where = ", ".join(on[:-1]) + " and " + on[-1] if len(on) > 1 else "".join(on)
-        return "\n".join(
-            [SHOWN_NONE.format(why=why), f"Looked in your {where or 'nothing'}.", *said]
-        )  # `said`: the explain line every search path shares
+        # `said`: the explain line every search path shares
+        return "\n".join([SHOWN_NONE.format(why=why), _searched_line(sources), *said])
     out = [(SHOWN if model_line else FOUND).format(why=why), *said, ""]
-    for n, p in enumerate(found, 1):
-        first, _, after = p["text"].partition("\n")  # a page's passage opens with its title
-        body = after if first.strip() == str(p["title"]).strip() else p["text"]
-        body = "\n".join(
-            ln
-            for ln in body.splitlines()  # no "Up: [[...]]" or "Source: ..."
-            if not (prime._NAV_LINE.fullmatch(ln) or _SOURCE_LINE.match(ln))
-        )
-        lead = chat_study._title(chat_pages.lead(body, 1, chat_pages.LEAD_MAX))
-        day = f" · {_days(p['day'])}" if p.get("day") else ""
-        out.append(
-            f"- **{chat_study._title(p['title']) or p['path']}** · "
-            f"{_KINDS.get(p['kind'], p['kind'])}{day}" + (f": {lead}" if lead else "") + f" [{n}]"
-        )
+    out += [_result_line(n, p) for n, p in enumerate(found, 1)]
     return "\n".join(out)
 
 
@@ -988,10 +1088,55 @@ def today_line(today: date) -> str:
     )
 
 
+def _sources(found: list[dict], cited: set[int] | None = None) -> list[dict]:
+    """[{n, path, title}] of the passages `found`, only those numbered in `cited` when given."""
+    return [
+        {"n": n, "path": p["path"], "title": p["title"]}
+        for n, p in enumerate(found, 1)
+        if cited is None or n in cited
+    ]
+
+
+def _search_reply(found: list[dict], q, question: str, today: date, private: bool) -> dict:
+    """The answer when no local model is running: the search results, shown as found (the
+    asked range only)."""
+    answer = results(found, question, today, sources={**SOURCES, "private": private})
+    return {
+        "answer": answer,
+        "sources": _sources(found),
+        "model": "Keepfold search (no local model)",
+        **({"explain": q.explain()} if q.explain() else {}),
+    }
+
+
+def _model_reply(runner, found: list[dict], q, question: str, today: date) -> dict:
+    """The local model's answer to the passages, its cited ones as sources, or the error when
+    it did not answer."""
+    said = {"explain": q.explain(any(p.get("outside") for p in found))} if q.explain() else {}
+    found[:] = q.order(found, weak=_weak)
+    if not found:
+        return {
+            "answer": "I don't know from your archive.",
+            "sources": [],
+            "model": runner.describe(),
+            **said,
+        }
+    answer = runner.chat(SYSTEM, prompt(found, question, today=today), timeout=TIMEOUT)
+    if answer is None:
+        return {"error": "no_answer", "message": f"{runner.describe()} did not answer; try again."}
+    return {
+        "answer": answer,
+        "sources": _sources(found, cites(answer)),
+        "model": runner.describe(),
+        **said,
+    }
+
+
 def ask(
     vault: Vault,
     question: str,
     k: int = 8,
+    *,
     runner=None,
     private: bool = False,
     today: date | None = None,
@@ -1022,36 +1167,6 @@ def ask(
         topic=q.topic if q.span and not q.bare else "",
         reading=q,
     )
-    if runner is None:  # the search results, shown as found (the asked range only)
-        answer = results(found, question, today, sources={**SOURCES, "private": private})
-        return {
-            "answer": answer,
-            "sources": [
-                {"n": n, "path": p["path"], "title": p["title"]} for n, p in enumerate(found, 1)
-            ],
-            "model": "Keepfold search (no local model)",
-            **({"explain": q.explain()} if q.explain() else {}),
-        }
-    said = {"explain": q.explain(any(p.get("outside") for p in found))} if q.explain() else {}
-    found[:] = q.order(found, weak=_weak)
-    if not found:
-        return {
-            "answer": "I don't know from your archive.",
-            "sources": [],
-            "model": runner.describe(),
-            **said,
-        }
-    answer = runner.chat(SYSTEM, prompt(found, question, today=today), timeout=TIMEOUT)
-    if answer is None:
-        return {"error": "no_answer", "message": f"{runner.describe()} did not answer; try again."}
-    cited = cites(answer)
-    return {
-        "answer": answer,
-        "sources": [
-            {"n": n, "path": p["path"], "title": p["title"]}
-            for n, p in enumerate(found, 1)
-            if n in cited
-        ],
-        "model": runner.describe(),
-        **said,
-    }
+    if runner is None:
+        return _search_reply(found, q, question, today, private)
+    return _model_reply(runner, found, q, question, today)

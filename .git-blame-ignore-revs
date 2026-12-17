@@ -276,3 +276,15 @@ b470d526e54420d64f3a04650291f19813ba75e1
 09b4e05222e138587649582e3f3a398d5ca69992
 0f31c8fd48ff28dd44ae95c8eaf7724882675289
 2562938ab4c05b6977f2a81fcc95add27fbdf54e
+# refactor: rollups function splits
+eb70c637a920f7e25a676057ba379d204c4f95eb
+# refactor: prime_hook function splits
+ba6e3977dce771f654b52b694f3f7d7b8b656d6e
+# move: ask page-line filter to ask_orders.py
+cb6f80b240cb49f3402ebb7b936ac605960eb175
+# refactor: ask function splits
+3f38940cacd2259d469fa3ace4443ceadc148f91
+# refactor: ask, prime_hook, rollups docstrings and plain comments
+f24285ae678b15af1ddd9e5272b33105ae1dc229
+# refactor: rollups keyword-only tails
+301030b5a3e8d7e3786f7d5d3d1ffd7ca575a949
