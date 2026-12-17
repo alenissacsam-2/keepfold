@@ -1,4 +1,4 @@
-"""S08 T2: fit "never told" gates on the rows of scripts/bench_abstain.py, and report them.
+"""Fit "never told" gates on the rows of scripts/bench_abstain.py, and report them.
 
 Dev set: the LongMemEval-S question rows (30 `_abs`, 470 answerable) of lme.jsonl, per mode. A
 gate fires "absent" for a question; with no hit at all the answer is absent already ("Empty").
@@ -289,7 +289,7 @@ def interval(v: np.ndarray, ix: np.ndarray) -> tuple[float, float, float]:
 
 
 def metrics(P: np.ndarray, D: Data, d: tuple, prior: np.ndarray | None = None) -> dict:
-    """Every §5 metric of the absent shares `P` (1 = fired in every repeat), each as (point, low,
+    """Every metric of the absent shares `P` (1 = fired in every repeat), each as (point, low,
     high) over the draws `d`; with `prior` (another P) the paired deltas of the `_abs` absent
     rate and of the false-absent rate."""
     a, n = D.abs, ~D.abs

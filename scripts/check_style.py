@@ -56,8 +56,9 @@ RUFF_METRICS = {
     "PLR1702": "nested_blocks",
 }
 
-# Ids from private design notes: R71, S17, G-5-5, B10, SPEC section marks, SEARCH4c.
-# Capital letter plus digits only, so ordinary words and hex colours do not match.
+# Ids from private design notes: one capital letter and one or two digits, dashed letter-digit
+# ids, SEARCH plus a number, and section marks. Letters plus digits only, so ordinary words and
+# hex colours do not match.
 PRIVATE_ID = re.compile(
     r"(?<![-\w])"
     r"(?:[RSGBWHDQ]\d{1,2}[a-z]?|[A-Z]-\d+(?:-\d+)*|SEARCH\d+[a-z]?)"

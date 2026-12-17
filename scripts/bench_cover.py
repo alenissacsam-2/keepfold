@@ -1,4 +1,4 @@
-"""S12: the keyword cover of `semantic._rank`, count share against IDF share (11 Dec 2026).
+"""The keyword cover of `semantic._rank`, count share against IDF share.
 
 Under the cosine floor `_rank` admits a keyword hit only when the page matches at least
 MIN_KW_COVER of the query's terms, counted equally. A long question's common words ("days",

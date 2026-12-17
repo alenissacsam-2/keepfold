@@ -1,4 +1,4 @@
-"""R57: the embedder's cold start in fresh processes (docs/benchmarks/search.md).
+"""The embedder's cold start in fresh processes (docs/benchmarks/search.md).
 
 Each run is a new Python process that imports keepfold.semantic, loads the fast preset's model
 (`semantic.embedder_for`: what a first search or the MCP warm-up does) and embeds one text.
@@ -7,7 +7,7 @@ falls on all of them alike. Per variant it prints the median and p95 of: `import
 the model load, the first embed, their sum, and the process's peak working set; and the box's
 busy share over the run (Windows `GetSystemTimes`).
 
-  fastembed  the loader before R57: `fastembed.TextEmbedding`, onnxruntime's ENABLE_ALL
+  fastembed  the older loader: `fastembed.TextEmbedding`, onnxruntime's ENABLE_ALL
   light      `semantic._Light` (no fastembed), ENABLE_ALL: today's default, the same vectors
   light-ext  `semantic._Light`, ENABLE_EXTENDED: a quicker session, a slower first embed
 

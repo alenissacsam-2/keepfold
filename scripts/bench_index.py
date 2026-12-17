@@ -1,6 +1,6 @@
-"""Spec 1 benchmark (docs/design/v5-research/REVIEW-1005.md §4.5) on a synthetic vault.
+"""Index and MCP start-up benchmark on a synthetic vault.
 
-Generates N notes with the real vault's kind and size mix (§1.1) in a temp directory, then
+Generates N notes with the real vault's kind and size mix in a temp directory, then
 times a cold index build, a build from the snapshot, and the MCP `initialize` round trip of
 `keepfold mcp` over stdio. Never touches a real vault.
 

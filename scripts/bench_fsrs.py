@@ -1,4 +1,4 @@
-"""S13: how well Keepfold's FSRS retrievability (`predicted_p`) forecasts public review logs,
+"""How well Keepfold's FSRS retrievability (`predicted_p`) forecasts public review logs,
 by the open srs-benchmark's method.
 
 Method, taken from github.com/open-spaced-repetition/srs-benchmark at commit

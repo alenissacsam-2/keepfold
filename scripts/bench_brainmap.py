@@ -1,4 +1,4 @@
-"""Brain map bench (R58 T6): the layout and the nearest-page search at 10k to 50k pages, and the
+"""Brain map bench: the layout and the nearest-page search at 10k to 50k pages, and the
 cost of one changed page. Synthetic data only: pages and lobes are made here (no notes are
 written), vectors go through a fake-model vector store in a temp vault. No private data, no
 network, no model.

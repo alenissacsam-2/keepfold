@@ -1,4 +1,4 @@
-"""R72 T6 bench gate: the levels fold's disk slot at a million events.
+"""Bench gate: the levels fold's disk slot at a million events.
 
     uv run python scripts/bench_folds.py [--events 1000000] [--tmp DIR] [--keep]
 

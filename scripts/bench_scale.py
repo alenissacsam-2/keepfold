@@ -19,7 +19,7 @@
     uv run python scripts/bench_scale.py baseline --pages 20000 --rich   (a ", rich" row)
     uv run python scripts/bench_scale.py recall --pages 2000 [--plant DIR]
 
-  baseline (R53) a vault of --pages synthetic pages (`scale_vault`: a Zipf vocabulary, so a
+  baseline a vault of --pages synthetic pages (`scale_vault`: a Zipf vocabulary, so a
            query matches some pages, not all), then two fresh processes: the index build (its
            time and peak memory), then a cold start (import + open + first find), the warm
            p50/p95 of find, prime and recall's vector part (fake embedder) and peak memory.
@@ -31,7 +31,7 @@
           `forget` is not available with it). --plant [DIR] adds the search fixture corpus.
   recall  recall@50 and nDCG@10 with bge-small over a rich vault with the corpus planted
           (offline: the model must be in .bench/models or KEEPFOLD_BENCH_MODELS).
-  R71 modes (each prints one `<mode>: ...` line: a number, or "not available" until the feature
+  Further modes (each prints one `<mode>: ...` line: a number, or "not available" until the feature
   it measures exists, detected by import):
     reopen       process start to first find on an existing store (keepfold.index_store)
     incremental  edit one page through the vault, then refresh and the next find
@@ -44,7 +44,7 @@
                  (`forget_loop_s`; --no-loop skips it), and the leftover bytes in .keepfold
     failover     kill the brain under a live proxy session: seconds to the next find that answers
                  (keepfold.mcp_proxy)
-    prefetch     R56: `keepfold_prime(related_only=true)` as an MCP tool call in the brain
+    prefetch     `keepfold_prime(related_only=true)` as an MCP tool call in the brain
                  (build_server with the brain's call lock, the SDK's in-memory client): request in
                  to result out, p50 / p75 / p95 when keepfold.prefetch had computed it (a hit) and
                  when it had not (a miss), over --queries prompts; the first prefetch's time too
@@ -935,10 +935,10 @@ def bench_baseline(
 # ---- the rest at 50k -------------------------------------------------------------
 
 REST_GATES = {  # seconds at 50,000 pages (docs/benchmarks/scale.md, "The rest at 50k")
-    # about 1.5x the 11 Dec run on a loaded box; the plan's were 30, 10, 60, 2, 30, 40, 40. The
+    # about 1.5x a run on a loaded box. The
     # dashboard's is the first layout of the brain (98 s measured since the layout change, a
     # rebuild 53 s): see the doc.
-    # lint_s and night_lint_s: 1.5x the T8d runs (39 s and 42 s)
+    # lint_s and night_lint_s: 1.5x their measured runs (39 s and 42 s)
     "dashboard_s": 150.0,
     "today_s": 8.0,
     "rollups_s": 35.0,
@@ -1373,7 +1373,7 @@ def _kill_tree(pid: int) -> None:
 
 
 def bench_failover(tmp: Path, pages: int, tmp_root: str | None) -> None:
-    """R71 G2: kill the brain under a live proxy session; seconds from the kill to the next
+    """Kill the brain under a live proxy session; seconds from the kill to the next
     keepfold_find that answers (the proxy starts a cold brain on the same store)."""
     if not _need("failover", "brain_host", "mcp_proxy"):
         return
@@ -1475,7 +1475,7 @@ def _latency_stats(xs: list[float]) -> dict:
 
 
 def prefetch_lat(root: Path, n: int) -> dict:
-    """R56, in this process: `keepfold_prime(prompt, related_only=true)` through the brain's
+    """In this process: `keepfold_prime(prompt, related_only=true)` through the brain's
     server (`build_server(..., call_lock=...)`, so its cache) with the SDK's in-memory client,
     for `n` prompts, each timed as a miss (cache empty) and as a hit (`prefetch._run` first, as
     the brain does after the hook's answer). Asserts every timed hit computed no selection and

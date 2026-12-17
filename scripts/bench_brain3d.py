@@ -1,4 +1,4 @@
-"""Brain 3D engine bench (R58 T7): brain3d.js at 10k, 20k and 50k pages in a real headless
+"""Brain 3D engine bench: brain3d.js at 10k, 20k and 50k pages in a real headless
 Chromium (Chrome or Edge, node 22+ for the DevTools socket), the same way the brain tests
 (tests/test_web_dash_brain.py) drive it. Synthetic data only: the pages and lobes come from
 `bench_brainmap.make`, the blob from `brainmap.build` (its time is the Python `layout`), nothing

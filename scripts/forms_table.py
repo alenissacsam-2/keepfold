@@ -8,7 +8,7 @@ from pathlib import Path
 
 RIV = Path(__file__).resolve().parent.parent / "docs" / "benchmarks" / "rivals"
 FORMS = ["en", "hi-deva", "hi-roman", "ml-mlym", "ml-roman", "zh-hani"]
-# S9 needs origin, which the rivals lack, so it is left out of every pooled number.
+# The provenance stratum needs origin, which the rivals lack: left out of every pooled number.
 STRATA = [1, 2, 3, 4, 5, 7, 8, 10, 17, 18, 20]
 
 

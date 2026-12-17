@@ -2,7 +2,7 @@
 
 LoCoMo (snap-research/locomo, locomo10.json, CC BY-NC 4.0): 10 long two-person conversations,
 19 to 32 dated sessions each, about 2,000 questions whose `evidence` names the dialogue turns
-("D3:7" is session 3, turn 7) that hold the answer. The data is read from `--dir` (default
+(a session number and a turn number) that hold the answer. The data is read from `--dir` (default
 .bench/locomo, git-ignored) and fetched there only with `--download`; it is never committed.
 
 Per conversation one throwaway vault gets every session the way bench_longmemeval.py imports a
