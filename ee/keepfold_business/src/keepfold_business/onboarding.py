@@ -216,6 +216,7 @@ def _space_entry(root, st, names: dict, sp: dict, *, view, cutoff: str) -> dict 
 
 
 def team_parts(root, cfg) -> tuple[list, list]:
+    """The routes and jobs this module adds to the team server: (routes, jobs); no jobs."""
     return [
         Route("/api/team/who", endpoint(_who), methods=["GET"]),
         Route("/api/team/onboarding", endpoint(_pack), methods=["GET"]),

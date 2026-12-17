@@ -22,6 +22,9 @@ LICENSE_TTL = 60.0  # seconds a license answer is reused; it changes by the day,
 
 @dataclass(frozen=True)
 class Principal:
+    """Who is asking: a user, how (`mcp` for a bearer token, `web` for a session) and the
+    token's id and label."""
+
     user_id: str
     via: str  # "mcp" (a bearer token) | "web" (a session)
     token_id: str | None
@@ -30,6 +33,9 @@ class Principal:
 
 @dataclass(frozen=True)
 class View:
+    """What a user may see right now: the spaces they may read, write and steward, their
+    personal space, and the policy generation it was computed at."""
+
     user_id: str
     role: str
     personal: Path
@@ -41,6 +47,8 @@ class View:
 
 @dataclass(frozen=True)
 class Caller:
+    """A Principal with its View: what `seams.acting_as` carries."""
+
     principal: Principal
     view: View
 

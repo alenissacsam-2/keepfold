@@ -29,12 +29,16 @@ CA_YEARS, SERVER_DAYS, RENEW_DAYS = 10, 825, 30
 
 
 class Material(NamedTuple):
+    """The files the server is served with: the certificate chain, its key, and the CA members
+    pin (None with the firm's own files)."""
+
     cert: Path  # the server certificate (chain)
     key: Path
     ca: Path | None  # the CA members pin; None with the firm's own files
 
 
 def folder(root: Path) -> Path:
+    """The folder of the generated TLS files in a team root."""
     return Path(root) / "server" / "tls"
 
 
@@ -155,6 +159,7 @@ def names(cert: x509.Certificate) -> set[str]:
 
 
 def load_cert(path: Path) -> x509.Certificate:
+    """A PEM certificate file, parsed."""
     return x509.load_pem_x509_certificate(Path(path).read_bytes())
 
 

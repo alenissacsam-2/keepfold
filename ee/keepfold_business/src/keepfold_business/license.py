@@ -68,6 +68,7 @@ def setting(root: Path, key: str) -> str | None:
 
 
 def set_setting(root: Path, key: str, value: str, *, replace: bool = True) -> None:
+    """Write a row of server/team.db's settings table (`replace=False` keeps an existing value)."""
     con = _db(root)
     try:
         con.execute(
@@ -313,6 +314,7 @@ def daily_check(root: Path) -> None:
 
 
 def team_parts(root: Path, cfg) -> tuple[list, list]:
+    """The routes and jobs this module adds to the team server: (routes, jobs); the daily check."""
     from keepfold_business.server import Job
 
     return [], [Job("license", lambda: daily_check(root), every=86400)]
@@ -345,6 +347,7 @@ def _show(root: Path) -> None:
 
 
 def cli_status(root: Path | None = None) -> int:
+    """Run `keepfold business license status`; the exit code."""
     if (root := _team_root(root)) is None:
         return 2
     _show(root)
@@ -369,6 +372,7 @@ def cli_install(key: str, root: Path | None = None) -> int:
 
 
 def cli_remove(root: Path | None = None) -> int:
+    """Run `keepfold business license remove`; the exit code."""
     if (root := _team_root(root)) is None:
         return 2
     (root / "server" / KEY_FILE).unlink(missing_ok=True)

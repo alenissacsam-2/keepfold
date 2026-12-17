@@ -112,6 +112,7 @@ def _skips_members(request: Request) -> bool:
 
 
 def error_response(e: ScimError) -> Response:
+    """The SCIM error answer for a `ScimError`."""
     body = {"schemas": [S_ERROR], "status": str(e.status), "detail": e.detail}
     if e.scim_type:
         body["scimType"] = e.scim_type
@@ -442,6 +443,7 @@ def _meta(kind: str, created: str, modified: str, location: str) -> dict:
 
 
 def user_doc(u: dict, base: str) -> dict:
+    """A user as the SCIM User resource; `base` is the scheme and host of its `location` link."""
     first, _, rest = (u["name"] or "").partition(" ")
     doc = {
         "schemas": [S_USER],
@@ -464,6 +466,7 @@ def user_doc(u: dict, base: str) -> dict:
 
 
 def group_doc(g: dict, base: str, members: bool = True) -> dict:
+    """A group as the SCIM Group resource, with its member list unless `members` is False."""
     doc = {
         "schemas": [S_GROUP],
         "id": g["id"],
@@ -616,6 +619,7 @@ def issue(
 
 
 def revoke(store: Store, token_id: str, *, by: str, via: str = "cli") -> bool:
+    """Revoke a SCIM token; True when there was a live one."""
     ok = store.scim_tokens_revoke(token_id, by)
     if ok:
         audit.record(store.root, "scim.token.revoke", actor=by, via=via, meta={"token": token_id})
@@ -661,6 +665,8 @@ def _operator(root: Path) -> Caller:
 
 
 class Scim:
+    """The SCIM service of one team root: the token gate and one handler per route."""
+
     def __init__(self, root: Path, store: Store):
         self.root, self.store = Path(root).resolve(), store
         self.rate = local_auth.Limiter(limit=RATE_PER_MIN, window=60.0)
@@ -718,6 +724,8 @@ class Scim:
         return u
 
     def users_list(self, request, token, params, body):
+        """GET /Users: the users, filtered by `userName`, `externalId`, `displayName` or `id`,
+        paged."""
         st, text = self.store, request.query_params.get("filter")
         rows = [u for u in st.users_list() if u["status"] != "deleted"]
         if text:
@@ -736,9 +744,11 @@ class Scim:
         return _listing([user_doc(u, base) for u in rows], start, count)
 
     def user_get(self, request, token, params, body):
+        """GET /Users/{id}."""
         return _respond(user_doc(self._user(params["id"]), _base(request)))
 
     def user_create(self, request, token, params, body):
+        """POST /Users: a new invited user, or a user SCIM deprovisioned earlier, back."""
         w = _body_fields(_json(body))
         email = w.get("email") or w.get("email_work")
         if not email:
@@ -792,6 +802,7 @@ class Scim:
         return uid
 
     def user_put(self, request, token, params, body):
+        """PUT /Users/{id}: replace the user's writable attributes."""
         doc = _json(body)
         u = self._user(params["id"])
         if "id" in doc and doc["id"] != u["id"]:
@@ -802,6 +813,7 @@ class Scim:
         return self._update(request, token, u, w)
 
     def user_patch(self, request, token, params, body):
+        """PATCH /Users/{id}: add, replace or remove attributes."""
         doc = _json(body)
         u = self._user(params["id"])
         w: dict = {}
@@ -836,6 +848,7 @@ class Scim:
         return _respond(user_doc(st.users_get(u["id"]), base))
 
     def user_delete(self, request, token, params, body):
+        """DELETE /Users/{id}: deprovision (disable, revoke tokens, export); never an erase."""
         u = self._user(params["id"])
         if u["status"] != "disabled":
             self._guard_admin(u)
@@ -893,6 +906,8 @@ class Scim:
         return next(x for x in self.store.groups_list() if x["id"] == gid)
 
     def groups_list(self, request, token, params, body):
+        """GET /Groups: the SCIM groups, filtered and paged; `excludedAttributes=members` leaves
+        the member lists out."""
         rows = [g for g in self.store.groups_list() if g["source"] == "scim"]
         if text := request.query_params.get("filter"):
             attr, val = parse_filter(text, GROUP_ATTRS)
@@ -910,6 +925,7 @@ class Scim:
         return _listing([group_doc(g, base, not skip) for g in rows], start, count)
 
     def group_get(self, request, token, params, body):
+        """GET /Groups/{id}."""
         skip = _skips_members(request)
         return _respond(group_doc(self._group(params["id"]), _base(request), not skip))
 
@@ -920,6 +936,7 @@ class Scim:
                 raise ScimError(400, "invalidValue", "A member is not a known user.")
 
     def group_create(self, request, token, params, body):
+        """POST /Groups."""
         doc, st = _json(body), self.store
         name = _text(doc.get("displayName"), "displayName", n=GROUP_NAME)
         ext = _text(doc.get("externalId"), "externalId", empty=True) or None
@@ -942,6 +959,7 @@ class Scim:
         )
 
     def group_put(self, request, token, params, body):
+        """PUT /Groups/{id}: replace the name, external id and members."""
         doc, g = _json(body), self._group(params["id"])
         if "id" in doc and doc["id"] != g["id"]:
             raise ScimError(400, "mutability", "id cannot change.")
@@ -955,6 +973,7 @@ class Scim:
         return self._group_apply(request, token, g, name=name, ext=ext, want=want)
 
     def group_patch(self, request, token, params, body):
+        """PATCH /Groups/{id}: add, replace or remove the name, external id and members."""
         doc, g = _json(body), self._group(params["id"])
         change = _GroupChange(g["id"], set(g["member_ids"]))
         for op, path, value in _ops(doc.get("Operations")):
@@ -999,6 +1018,7 @@ class Scim:
         return _respond(group_doc(self._group(g["id"]), _base(request)))
 
     def group_delete(self, request, token, params, body):
+        """DELETE /Groups/{id}: delete the group with its grants and memberships."""
         g = self._group(params["id"])
         gone = self.store.groups_delete(g["id"])
         self._rec(
@@ -1013,17 +1033,23 @@ class Scim:
     # -- the rest ----------------------------------------------------------------------------
 
     def static(self, name: str):
+        """The handler that answers one of the static discovery documents."""
+
         def get(request, token, params, body):
             return _respond(static_docs(_base(request))[name])
 
         return get
 
     def bulk(self, request, token, params, body):
+        """Bulk operations are not supported: 501."""
         raise ScimError(501, None, "Bulk operations are not supported.")
 
     # -- one request: gate, body, work in a thread, SCIM errors ------------------------------
 
     def endpoint(self, work):
+        """A route handler around `work`: the token gate first, then the body, then the work in a
+        thread; a ScimError becomes its SCIM answer."""
+
         async def handler(request: Request) -> Response:
             # the token is checked before the body is read or parsed
             got = await run_in_threadpool(self.gate, request)
@@ -1046,6 +1072,7 @@ class Scim:
 
 
 def routes(root, store: Store) -> list:
+    """The /scim/v2 routes of one team root."""
     s = Scim(root, store)
     g, po = ["GET"], ["POST"]
     table = [
@@ -1070,6 +1097,7 @@ def routes(root, store: Store) -> list:
 
 
 def team_parts(root, cfg) -> tuple[list, list]:
+    """The routes and jobs this module adds to the team server: (routes, jobs); no jobs."""
     return routes(root, Store(Path(root))), []
 
 

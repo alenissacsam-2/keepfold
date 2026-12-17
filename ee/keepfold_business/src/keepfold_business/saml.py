@@ -108,6 +108,8 @@ class SamlError(Exception):
 
 @dataclass(frozen=True)
 class Provider:
+    """One `saml:` entry of team.yaml."""
+
     id: str
     name: str
     entity_id: str  # the IdP's: the Issuer, and the `issuer` of the identity this binds
@@ -133,6 +135,7 @@ class Identity:
 
 
 def providers(cfg: TeamConfig) -> list[Provider]:
+    """The SAML providers of team.yaml."""
     return [
         Provider(
             e["id"],
@@ -150,6 +153,7 @@ def providers(cfg: TeamConfig) -> list[Provider]:
 
 
 def provider(cfg: TeamConfig, pid: str) -> Provider:
+    """The provider with id `pid`; SamlError("unknown_provider") when there is none."""
     for p in providers(cfg):
         if p.id == pid:
             return p
@@ -157,10 +161,13 @@ def provider(cfg: TeamConfig, pid: str) -> Provider:
 
 
 def sp_entity_id(host: str, p: Provider) -> str:
+    """Our service provider entity id for a provider on this host: the Audience the IdP must
+    name."""
     return f"https://{host}/auth/saml/metadata?p={quote(p.id, safe='')}"
 
 
 def acs_url(host: str) -> str:
+    """Our assertion consumer service URL: where the IdP posts the Response."""
     return f"https://{host}/auth/saml/acs"
 
 

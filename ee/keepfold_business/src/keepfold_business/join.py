@@ -38,7 +38,7 @@ CODE_RE = re.compile(r"kft_[\w-]{8,200}")
 
 
 class JoinError(Exception):
-    pass
+    """Joining or leaving a team cannot go on; the text is shown to the person."""
 
 
 def _file(parts) -> Path:
@@ -60,6 +60,7 @@ def show(h: str) -> str:
 
 
 def sha(der: bytes) -> str:
+    """The SHA-256 of a DER certificate, as lower-case hex."""
     return hashlib.sha256(der).hexdigest()
 
 
@@ -399,6 +400,7 @@ def cli_join(url: str, fingerprint: str | None) -> int:
 
 
 def cli_leave() -> int:
+    """Run `keepfold business leave`; the exit code."""
     import typer
 
     res = leave()

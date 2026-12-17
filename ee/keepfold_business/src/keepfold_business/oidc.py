@@ -54,6 +54,8 @@ class OidcError(Exception):
 
 @dataclass(frozen=True)
 class Provider:
+    """One `oidc:` entry of team.yaml."""
+
     id: str
     issuer: str
     client_id: str
@@ -64,6 +66,7 @@ class Provider:
 
 
 def providers(cfg: TeamConfig) -> list[Provider]:
+    """The usable providers of team.yaml (an entry needs an issuer and a client_id)."""
     out = []
     for i, p in enumerate(cfg.oidc):
         if not isinstance(p, dict) or not p.get("issuer") or not p.get("client_id"):
@@ -83,6 +86,7 @@ def providers(cfg: TeamConfig) -> list[Provider]:
 
 
 def provider(cfg: TeamConfig, pid: str) -> Provider:
+    """The provider with id `pid`; OidcError("unknown_provider") when there is none."""
     for p in providers(cfg):
         if p.id == pid:
             return p
@@ -104,6 +108,8 @@ def _get(url: str, cfg: TeamConfig, **kw) -> dict:
 
 
 def discover(p: Provider, cfg: TeamConfig) -> dict:
+    """The provider's OpenID configuration, kept for DISCOVERY_TTL; OidcError unless its issuer
+    is exactly the configured one and its endpoints are https."""
     with _lock:
         hit = _docs.get(p.issuer)
     if hit and hit[0] > time.monotonic():

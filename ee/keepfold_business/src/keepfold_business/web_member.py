@@ -71,6 +71,7 @@ class Refuse(Exception):
 
 
 def fail(status: int, code: str = "bad_request") -> JSONResponse:
+    """A JSON refusal with the fixed message of its code, never the caller's input."""
     return JSONResponse(
         {"error": code, "message": MESSAGES.get(code, MESSAGES.get(status, "No."))}, status
     )
@@ -113,10 +114,12 @@ def done(out: dict, **keep) -> dict:
 
 
 def store(request: Request) -> Store:
+    """The team Store of the request's root."""
     return Store(request.app.state.root)
 
 
 def arg(request: Request, name: str, n: int = 200) -> str:
+    """A query parameter as text, cut at `n` characters ("" when absent)."""
     return str(request.query_params.get(name, ""))[:n]
 
 
@@ -147,6 +150,7 @@ _indexes: dict[Path, spaces.Indexes] = {}
 
 
 def indexes(root) -> spaces.Indexes:
+    """The page indexes of a team root: one set per root in this process."""
     root = Path(root).resolve()
     return _indexes.setdefault(root, spaces.Indexes(root))
 
@@ -155,6 +159,7 @@ def indexes(root) -> spaces.Indexes:
 
 
 def license_line(root) -> dict:
+    """The license summary the member pages show: mode, firm, seats, used, days left, end date."""
     s = license.state(root)
     until = None
     if s["mode"] in ("licensed", "grace", "evaluation"):
@@ -349,6 +354,7 @@ def _receipts(request, p, view, body):
 
 
 def token_row(r: dict) -> dict:
+    """A token row as the pages show it: no hash, and a `state` of live or revoked."""
     return {
         **{
             k: r[k]
@@ -425,6 +431,7 @@ def _asset(name: str, media: str, public: Path | None = None):
 
 
 def routes() -> list:
+    """The page shell and the member `/api/team/*` routes."""
     g, js, css = ["GET"], "text/javascript; charset=utf-8", "text/css; charset=utf-8"
     page = [
         ("/team/", "index.html", "text/html; charset=utf-8"),
@@ -475,4 +482,5 @@ def routes() -> list:
 
 
 def team_parts(root, cfg) -> tuple[list, list]:
+    """The routes and jobs this module adds to the team server: (routes, jobs); no jobs."""
     return routes(), []

@@ -170,4 +170,5 @@ def _home(request, p, view, body):
 
 
 def team_parts(root, cfg) -> tuple[list, list]:
+    """The routes and jobs this module adds to the team server: (routes, jobs); no jobs."""
     return [Route("/api/team/home", endpoint(_home), methods=["GET"])], []

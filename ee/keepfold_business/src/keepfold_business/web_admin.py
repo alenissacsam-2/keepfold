@@ -728,6 +728,7 @@ def _usage_answer(st, usage: _Usage, members: dict[str, int], lic: dict) -> dict
 
 
 def routes() -> list:
+    """The admin routes (`/api/team/admin/*`), each needing the admin role."""
     g, po = ["GET"], ["POST"]
     table = [
         ("users", g, _users),
@@ -773,4 +774,5 @@ def routes() -> list:
 
 
 def team_parts(root, cfg) -> tuple[list, list]:
+    """The routes and jobs this module adds to the team server: (routes, jobs); no jobs."""
     return routes(), []

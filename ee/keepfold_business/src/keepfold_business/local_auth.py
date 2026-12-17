@@ -47,13 +47,14 @@ class SignInFailed(Exception):
 
 
 class WeakPassword(ValueError):
-    pass
+    """A password outside the length rules."""
 
 
 # ---- passwords -----------------------------------------------------------------------------------
 
 
 def check_policy(password: str) -> None:
+    """WeakPassword unless the password is MIN_PW to MAX_PW characters."""
     if not isinstance(password, str) or not MIN_PW <= len(password) <= MAX_PW:
         raise WeakPassword(f"a password is {MIN_PW} to {MAX_PW} characters")
 
@@ -102,10 +103,12 @@ def check_password(stored: str | None, password: str) -> bytes | None:
 
 
 def new_secret() -> str:
+    """A new random TOTP secret, as base32 text."""
     return base64.b32encode(secrets.token_bytes(20)).decode()  # 32 characters, no padding
 
 
 def totp(secret_b32: str, at: float, *, step: int = STEP, digits: int = DIGITS) -> str:
+    """The TOTP code for a secret at time `at` (seconds since the epoch)."""
     return _code(base64.b32decode(secret_b32), int(at // step), digits)
 
 
@@ -129,6 +132,7 @@ def match(secret_b32: str, code: str, last: int, now: float) -> int | None:
 
 
 def otpauth(email: str, secret_b32: str) -> str:
+    """The `otpauth://` link an authenticator app reads to add the account."""
     label = quote(f"{ISSUER}:{email}", safe="@:")
     return (
         f"otpauth://totp/{label}?secret={secret_b32}&issuer={ISSUER}"
@@ -268,6 +272,7 @@ class Limiter:
         self._lock = threading.Lock()
 
     def allow(self, ip: str | None, now: float | None = None) -> bool:
+        """Count an attempt from `ip`; False when it has used up its `limit` for the window."""
         now = time.monotonic() if now is None else now
         key = ip or "-"
         with self._lock:

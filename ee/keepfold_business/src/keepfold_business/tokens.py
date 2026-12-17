@@ -180,6 +180,7 @@ def kill(store: Store, on: bool, by: str, via: str = "cli") -> None:
 
 
 def killed(store: Store) -> bool:
+    """Is the kill switch on?"""
     return store.get("kill") == "1"
 
 
@@ -194,6 +195,7 @@ class Verifier:
         self._hits: dict[str, tuple[float, int, Principal]] = {}
 
     def principal(self, raw: str, resource: str | None = None) -> Principal:
+        """The Principal of a raw token (`verify`, through the cache); Denied otherwise."""
         key = (_hash(raw) if isinstance(raw, str) else "", resource)
         # policy_gen is read from team.db on every call (one row): a revoke, disable or kill made
         # by ANOTHER process (the CLI) bumps it, so a cached token is never trusted past it.
@@ -236,6 +238,8 @@ ROOT.add_argument(
 
 
 def cli_store(root: str | None) -> Store | None:
+    """The team Store for `--root` (or the default team root); None, after a message, when there
+    is no team root."""
     from keepfold_business.license import _team_root
 
     found = _team_root(Path(root) if root else None)
@@ -243,6 +247,7 @@ def cli_store(root: str | None) -> Store | None:
 
 
 def cli_user(store: Store, who: str) -> dict | None:
+    """A user by id (u-...) or email; prints a message and returns None when there is none."""
     u = store.users_get(who) if who.startswith("u-") else store.users_by_email(who)
     if u is None:
         print(f"No user {who!r}.")
@@ -331,6 +336,7 @@ def _cli_revoke(store: Store, a: argparse.Namespace) -> int:
 
 
 def cli_kill(args: list[str]) -> int:
+    """Run `keepfold business kill on|off|status`; the exit code."""
     ap = argparse.ArgumentParser(
         parents=[ROOT],
         prog="keepfold business kill",

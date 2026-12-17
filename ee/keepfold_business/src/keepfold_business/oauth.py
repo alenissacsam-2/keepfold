@@ -113,6 +113,7 @@ def redirect_ok(uri: str) -> bool:
 
 
 def uris_ok(uris) -> bool:
+    """Is `uris` a non-empty list of at most MAX_URIS acceptable redirect URIs?"""
     return (
         isinstance(uris, list) and 0 < len(uris) <= MAX_URIS and all(redirect_ok(u) for u in uris)
     )
@@ -161,12 +162,14 @@ def fail(root: Path, why: str, ip: str, client: str | None = None) -> None:
 
 
 def with_query(uri: str, **params: str | None) -> str:
+    """`uri` with `params` added to its query string; a parameter that is None is left out."""
     p = urlsplit(uri)
     q = parse_qsl(p.query) + [(k, v) for k, v in params.items() if v is not None]
     return urlunsplit(p._replace(query=urlencode(q)))
 
 
 def s256(verifier: str) -> str:
+    """The PKCE S256 challenge of a code verifier."""
     return local_auth.b64url(hashlib.sha256(verifier.encode()).digest())
 
 
@@ -294,6 +297,8 @@ class Server:
         token_id: str | None = None,
         con=None,
     ) -> None:
+        """Store the hash of a request, code or refresh token (`raw`) with its data and
+        lifetime; inside the transaction `con` when one is given."""
         sql = (
             "INSERT INTO oauth_codes (hash, kind, client_id, user_id, token_id, data, "
             "expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
@@ -314,6 +319,8 @@ class Server:
             c.execute(sql, args)
 
     def row(self, kind: str, raw) -> dict | None:
+        """The oauth_codes row of a raw request id, code or refresh token of this `kind`; None
+        when the value is malformed or unknown."""
         if not isinstance(raw, str) or not 16 <= len(raw) <= 128:
             return None
         return self.st._one(
@@ -493,6 +500,7 @@ class _Endpoints:
         self.slots: list = []  # the fetch limiter, made in the app's own event loop on first use
 
     def as_metadata(self, request: Request) -> Response:
+        """RFC 8414 authorization server metadata, built from the Host header."""
         iss = _issuer(request)
         m = OAuthMetadata(
             issuer=iss,
@@ -511,6 +519,7 @@ class _Endpoints:
         return JSONResponse(m.model_dump(mode="json", exclude_none=True))
 
     def resource_metadata(self, request: Request) -> Response:
+        """RFC 9728 protected resource metadata for this server's /mcp."""
         iss = _issuer(request)
         m = ProtectedResourceMetadata(
             resource=iss + MCP_PATH,
@@ -584,6 +593,8 @@ class _Endpoints:
         return None
 
     def pending(self, request: Request) -> Response:
+        """What the consent view shows about a live request: the app's name, the redirect host,
+        a warning for a localhost one, and the CSRF token. Signed-in people only."""
         web_auth.require(request)
         row = self.srv.row("request", request.query_params.get("id"))
         if row is None or row["used_at"] or row["expires_at"] <= now():
@@ -602,6 +613,8 @@ class _Endpoints:
         )
 
     async def approve(self, request: Request) -> Response:
+        """Allow or deny a request (a signed-in JSON post); the answer holds the redirect URI the
+        browser goes to."""
         p, _ = web_auth.require(request)
         b = await web_auth._json(request)
         row = self.srv.take_request(b.get("id"))
@@ -626,6 +639,8 @@ class _Endpoints:
         )
 
     async def token(self, request: Request) -> Response:
+        """The /token endpoint: swap an authorization code and its PKCE verifier, or a refresh
+        token, for a new access and refresh token."""
         f, ip = await _form(request), _ip(request)
         cid = f.get("client_id")
         if not cid:
@@ -711,6 +726,7 @@ class _Endpoints:
         return Response(status_code=200)
 
     async def register(self, request: Request) -> Response:
+        """The /register endpoint (RFC 7591 dynamic registration), limited per address."""
         if not registers.allow(ip := _ip(request)):  # per address: one outsider blocks only itself
             return _err("temporarily_unavailable", "Too many new apps from here this hour.", 429)
         try:
@@ -765,6 +781,7 @@ def purge(root: Path) -> None:
 
 
 def team_parts(root, cfg) -> tuple[list, list]:
+    """The routes and jobs this module adds to the team server: (routes, jobs); one purge job."""
     from keepfold_business.server import Job
 
     return routes(Path(root), cfg), [Job("oauth.purge", lambda: purge(Path(root)), every=600)]

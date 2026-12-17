@@ -636,6 +636,7 @@ def _saml_metadata(request: Request) -> Response:
 
 
 def routes() -> list:
+    """The sign-in, sign-out and session routes."""
     return [
         Route("/login", _page, methods=["GET"]),
         Route("/auth/bootstrap", _page, methods=["GET"]),
@@ -666,6 +667,8 @@ def purge(root: Path, cfg: TeamConfig) -> int:
 
 
 def team_parts(root: Path, cfg: TeamConfig) -> tuple[list, list]:
+    """The routes and jobs this module adds to the team server: (routes, jobs); the session
+    purge."""
     from keepfold_business.server import Job
 
     return routes(), [Job("auth.sessions", lambda: purge(root, cfg), every=600)]
