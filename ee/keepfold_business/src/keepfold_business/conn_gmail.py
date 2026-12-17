@@ -62,10 +62,9 @@ import json
 import re
 from datetime import UTC, datetime
 from email.utils import parseaddr
-from html.parser import HTMLParser
 from urllib.parse import quote, urlencode
 
-from keepfold_business import conn, conn_google
+from keepfold_business import conn, conn_google, conn_text
 from keepfold_business.conn_answer import digest_of, json_object, load_cursor
 from keepfold_business.conn_google import Google
 from keepfold_business.conn_sync import Denied, NotFound, SyncError
@@ -84,7 +83,6 @@ BOX_RE = re.compile(r"mbox:([A-Za-z0-9._@+=\-]{1,128})")
 KEY_RE = re.compile(r"thread:([A-Za-z0-9._@+=\-]{1,128}):([A-Za-z0-9_\-]{1,64})")
 THREAD_RE = re.compile(r"[A-Za-z0-9_\-]{1,64}")
 HID_RE = re.compile(r"\d{1,20}")
-TOKEN_RE = re.compile(r"[\x21-\x7e]{1,512}")
 CHARSET_RE = re.compile(r"charset=\"?([A-Za-z0-9_.:\-]{1,40})", re.IGNORECASE)
 
 
@@ -137,7 +135,7 @@ def _mailbox_place(v: dict) -> dict | None:
     """One mailbox's saved place (a history id and page token, or the id taken before a listing
     with the page token and the count so far), or None when it is not one."""
     h, i, t, n = v.get("h"), v.get("i"), v.get("t"), v.get("n")
-    t = t if isinstance(t, str) and TOKEN_RE.fullmatch(t) else ""
+    t = t if isinstance(t, str) and conn_google.TOKEN_RE.fullmatch(t) else ""
     if isinstance(h, str) and HID_RE.fullmatch(h):
         return {"h": h, "t": t}
     if isinstance(i, str) and HID_RE.fullmatch(i):
@@ -164,41 +162,14 @@ def _cursor(raw, boxes) -> dict:
     }
 
 
-class _Html(HTMLParser):
-    """An HTML-only part reduced to its text: no script or style, a line break at a block."""
-
-    BLOCK = frozenset(
-        {"p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "table"}
-    )
-
-    def __init__(self):
-        super().__init__(convert_charrefs=True)
-        self.out: list[str] = []
-        self.skip = 0
-
-    def handle_starttag(self, tag, attrs):
-        if tag in ("script", "style"):
-            self.skip += 1
-        elif tag in self.BLOCK:
-            self.out.append("\n")
-
-    def handle_endtag(self, tag):
-        if tag in ("script", "style"):
-            self.skip = max(0, self.skip - 1)
-        elif tag in self.BLOCK:
-            self.out.append("\n")
-
-    def handle_data(self, data):
-        if not self.skip:
-            self.out.append(data)
+# An HTML-only part reduced to its text: no script or style, a line break at a block.
+BLOCK_TAGS = frozenset(
+    {"p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "table"}
+)
 
 
 def _html_text(s: str) -> str:
-    p = _Html()
-    p.feed(s[: MSG_CAP * 2])
-    p.close()
-    text = re.sub(r"[ \t\r\f\v]+", " ", "".join(p.out))
-    return re.sub(r"\n\s*\n+", "\n\n", text).strip()
+    return conn_text.markup_to_text(s[: MSG_CAP * 2], BLOCK_TAGS, ("script", "style"))
 
 
 def _header(part: dict, name: str) -> str:
@@ -343,7 +314,7 @@ class Gmail(conn_google.GoogleHooks):  # no `members`: a Gmail ACL has no group 
         if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
             raise SyncError("bad_answer")
         nxt = d.get("nextPageToken") or ""
-        if nxt and not (isinstance(nxt, str) and TOKEN_RE.fullmatch(nxt)):
+        if nxt and not (isinstance(nxt, str) and conn_google.TOKEN_RE.fullmatch(nxt)):
             raise SyncError("bad_answer")
         return [_tid(r.get("id")) for r in rows], nxt
 
@@ -385,10 +356,7 @@ class Gmail(conn_google.GoogleHooks):  # no `members`: a Gmail ACL has no group 
                 and (uid := snap.user_id(r.get("delegateEmail")))
             ):
                 readers.add(conn.principal(self.cid, "u", uid))
-        digest = digest_of(*sorted(readers))
-        if digest == etag:
-            raise conn.Unchanged
-        return conn.Acl(scope, frozenset(readers), False, digest)
+        return conn.acl_unless_unchanged(scope, readers, etag, digest_of(*sorted(readers)))
 
     def _delegates(self, http, email: str) -> list:
         """The mailbox's delegates, or the call raises. `gmail.readonly` first; Gmail's refusal of
@@ -472,7 +440,7 @@ class Gmail(conn_google.GoogleHooks):  # no `members`: a Gmail ACL has no group 
             return [], False
         nxt = d.get("nextPageToken")
         if nxt:
-            if not (isinstance(nxt, str) and TOKEN_RE.fullmatch(nxt)):
+            if not (isinstance(nxt, str) and conn_google.TOKEN_RE.fullmatch(nxt)):
                 raise SyncError("bad_answer")
             ms["t"] = nxt
             done = False
