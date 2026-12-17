@@ -531,9 +531,6 @@
    "cognitive": 1,
    "cyclomatic": 1
   },
-  "src/keepfold/backup.py": {
-   "long_module": 1
-  },
   "src/keepfold/brain_mcp.py": {
    "cognitive": 1
   },
@@ -888,9 +885,6 @@
   },
   "src/keepfold/semantic/weak_check.py": {
    "positional_args": 1
-  },
-  "src/keepfold/session.py": {
-   "long_module": 1
   },
   "src/keepfold/sources.py": {
    "cognitive": 3,
