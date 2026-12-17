@@ -1,4 +1,4 @@
-"""The one shape every `keepfold import` source plugs into (v9 item 13).
+"""The one shape every `keepfold import` source plugs into.
 
 A `Source` says what it is (id, label, what it reads, its default tier) and yields `Item`s, or a
 reason string for each entry it skips. `run` does the rest, the same for every source: the
@@ -64,7 +64,7 @@ CODE_LEFT_OUT = "[code left out]"
 
 _HASH = re.compile(r"· sha: ([0-9a-f]{16})$", re.MULTILINE)
 _DAY_LINE = re.compile(r"- (\d{4}-\d\d-\d\d): ")  # a month page's per-day summary line
-# an item page's header line: label, date, origin, and (RR-18, by_origin sources) a body sha
+# an item page's header line: label, date, origin, and (by_origin sources) a body sha
 HEADER = re.compile(
     r"^Source: (.+?) · Date: (\S+)(?: · From: (.*?))?"
     r"(?: · body: ([0-9a-f]{16}))? · sha: [0-9a-f]{16}$",
@@ -73,7 +73,7 @@ HEADER = re.compile(
 SHOWN_EDITED = 5  # Review cards of hand-edited imported pages shown at a time
 EDITED = "you edited the page; it was left as it is"  # a `keeps_edits` source's skip reason
 _LESS = "less than the page already has"  # an `updates` source's skip reason (`size`)
-FORGOTTEN = "you forgot it (tombstone)"  # R17: any source's skip reason for a forgotten item
+FORGOTTEN = "you forgot it (tombstone)"  # any source's skip reason for a forgotten item
 _WIKI = re.compile(r"(!?)\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]")
 _FENCE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})")
 # "On Tue, 3 Nov 2026 at 09:30, Asha <her address> wrote:", which mail clients may wrap once
@@ -84,7 +84,7 @@ _FORWARDED = re.compile(
     re.MULTILINE | re.IGNORECASE,
 )
 # shortcut: only "lat, lon" pairs with 4+ decimals (about 10 m); a source that reads a location
-# history (item 14) reduces its own places to a city per day
+# history reduces its own places to a city per day
 _COORDS = re.compile(r"(?<![\d.])(-?\d{1,2}\.\d{4,})(\s*,\s*)(-?\d{1,3}\.\d{4,})(?![\d.])")
 # the quality gate (`unreadable`): an item under GATE_MIN characters is never judged
 GATE_MIN = 200
@@ -101,9 +101,9 @@ class Item:
     tags: list[str] = field(default_factory=list)
     private: bool = False  # the item itself asks to be private (a note's frontmatter)
     key: str = ""  # what dedupe hashes when it is not `text` (a note: with its frontmatter)
-    who: str = ""  # R3-6: the person the item is by or with, when the source knows (an author)
-    summary: str = ""  # R3-6: the item's own summary, when it has one (a note's frontmatter)
-    aliases: list[str] = field(default_factory=list)  # R13d-2: a note's checked `aliases:`
+    who: str = ""  # the person the item is by or with, when the source knows (an author)
+    summary: str = ""  # the item's own summary, when it has one (a note's frontmatter)
+    aliases: list[str] = field(default_factory=list)  # a note's checked `aliases:`
 
 
 @dataclass
@@ -125,17 +125,17 @@ class Source:
     # `updates`: a page's figure (Spotify hours, mail messages); a re-import with a smaller one
     # (a partial export) leaves the page as it is
     size: Callable[[str], float] | None = None
-    # R17 (docs) `updates`: a page is rewritten only while its body is as the import wrote it
-    # (`_edited`); an owner-edited page stays as it is, counted under EDITED. A page another
-    # source wrote, or whose body is the same, is a duplicate
+    # `updates` with `keeps_edits` (docs): a page is rewritten only while its body is as the
+    # import wrote it (`_edited`); an owner-edited page stays as it is, counted under EDITED.
+    # A page another source wrote, or whose body is the same, is a duplicate
     keeps_edits: bool = False
     not_summary: re.Pattern | None = None  # lines never taken as a page's summary (docs' headings)
-    # RR-18 (notes): a changed file at a known `From:` origin rewrites that page when its body
+    # `by_origin` (notes): a changed file at a known `From:` origin rewrites that page when its body
     # is as the import wrote it (the header's `body:` sha); `walk_errors` (folders the walk
     # could not read) keeps the report from counting pages as gone from the folder
     by_origin: bool = False
     walk_errors: list = field(default_factory=list)
-    # G5b-10 (notes: loops.from_notes): called (vault, item, page id, private, report) for each
+    # (notes: loops.from_notes): called (vault, item, page id, private, report) for each
     # item page written or rewritten, never in a dry run
     made: Callable[[Vault, Item, str, bool, dict], None] | None = None
     vault: Vault | None = None  # set by `run`, for items that need it (voice memos' prompt)
@@ -150,10 +150,12 @@ def tier(value: str | Audience) -> Audience:
 
 
 def word(t: Audience) -> str:
+    """The CLI's word (`private`, `normal`, `skip`) for an Audience."""
     return next(w for w, a in WORDS.items() if a is t)
 
 
 def remembered(vault: Vault) -> dict[str, Audience]:
+    """The last tier chosen per source id (empty when none was saved or the file is unreadable)."""
     try:
         d = json.loads((vault.root / TIERS_FILE).read_text("utf-8"))
     except OSError, ValueError:
@@ -228,7 +230,7 @@ def source_pages(vault: Vault, src: Source) -> list[Path]:
 
 
 def tighten(vault: Vault, src: Source, old: Audience, new: Audience) -> str | None:
-    """RR-29: a stricter tier reaches the pages already imported. To private: each of
+    """A stricter tier reaches the pages already imported. To private: each of
     `source_pages` not private yet gets `private: true` (through the vault). To skip: nothing
     is deleted; the line says how many pages are still there and how to forget them. A looser
     or the same tier changes nothing (never un-privates). The line to show, or None."""
@@ -389,7 +391,7 @@ def run(vault: Vault, src: Source, tier: Audience = Audience.CLOUD, dry_run: boo
 
 
 def _forgotten(it: Item, src: Source, tomb: tombstone.Tombstone) -> bool:
-    """R17: is this item one a forget took out (the tombstone: its sha, its file, its month line,
+    """Is this item one a forget took out (the tombstone: its sha, its file, its month line,
     a title that is wholly forgotten)? Else its text and names lose each forgotten phrase, the
     dedupe key staying the text as it was (a page left as the owner wrote it still matches)."""
     if (
@@ -632,7 +634,7 @@ SUMMARY_CHARS = 200
 
 
 def facts(it: Item, src: Source) -> str:
-    """R3-6: the fact header an item page's body starts with, so the page's first passage
+    """The fact header an item page's body starts with, so the page's first passage
     answers alone: `When:` (the item's date), then `Who:` and `Summary:` only when the source
     knows them (a book's author; a note's own `summary:` or `description:`), cut at a word.
     Nothing is inferred. The `Source:` header line above it is unchanged."""
@@ -646,8 +648,9 @@ def facts(it: Item, src: Source) -> str:
 
 
 def untouched(text: str) -> bool | None:
-    """RR-18: whether an imported page's body is as its import wrote it (the header's `body:`
-    sha); None for a page with no body sha (imported before RR-18, or by another source)."""
+    """Whether an imported page's body is as its import wrote it (the header's `body:`
+    sha); None for a page with no body sha (imported before the sha was written, or by another
+    source)."""
     m = HEADER.search(text)
     if not m or not m.group(4):
         return None
@@ -660,8 +663,8 @@ def _rest(text: str, m: re.Match) -> str:
 
 
 def _edited(cur: str, was: str) -> bool:
-    """R17: whether the owner edited an imported page: its body no longer matches its `body:`
-    sha, or (a page written with no sha: the docs import before R17) its text under the fact
+    """Whether the owner edited an imported page: its body no longer matches its `body:`
+    sha, or (a page written with no sha: the docs import before it kept one) its text under the fact
     lines is no longer `was`, the text the import wrote; a page whose header is gone too."""
     m = HEADER.search(cur)
     if not m:
@@ -670,7 +673,7 @@ def _edited(cur: str, was: str) -> bool:
 
 
 def _by_origin(vault: Vault, src: Source) -> dict[str, tuple[Path, str]]:
-    """RR-18: origin -> (the newest page an earlier import of `src`'s labels wrote for it, its
+    """Origin -> (the newest page an earlier import of `src`'s labels wrote for it, its
     text); newest by header Date, then id length and id (`x-2` is newer than `x`)."""
     labels, best = _labels(src), {}
     for p in source_pages(vault, src):
@@ -691,7 +694,7 @@ def _fields(vault: Vault, page: Path) -> dict:
 
 
 def edited_pages(vault: Vault, events) -> list[dict]:
-    """RR-18's Review cards: an imported page edited by hand (its body no longer matches its
+    """The Review cards for an imported page edited by hand (its body no longer matches its
     `body:` sha) that a later import of the same file left alone, writing a newer page
     instead. {key, page, new, title, private}, at most SHOWN_EDITED; Dismiss (a `dismiss`
     change on id `imports` holding the key) closes one. Nothing is stored: a fold over the

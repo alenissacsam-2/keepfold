@@ -1,7 +1,8 @@
 """Setup: the wizard's steps, Connect, the Local model, and the browsing settings and jobs.
 
-Pure moves out of `App` (server.py): the methods keep their bodies; `App` inherits this
-mixin and its get/post tables still bind `self.<name>`."""
+`SetupRoutes` is a mixin that `App` inherits; the get/post tables in server/routing.py bind
+`self.<name>` to these methods. A body is checked here before anything runs; config changes go
+through `taint.write_config`, jobs through `self.jobs`, and vault writes through the core."""
 
 from __future__ import annotations
 
@@ -356,7 +357,7 @@ class SetupRoutes:
                 "suggest": intent.edition_for(picks),
                 "asked": taint.config().get("edition") in flags.EDITIONS,
             },
-            # the guide's last screen: its two boxes (D-11, D-20), applied on Finish only
+            # the guide's last screen: its two boxes, applied on Finish only
             "switches": {
                 "autostart": {
                     **desktop.autostart_state(),
@@ -364,7 +365,7 @@ class SetupRoutes:
                 },
                 "update_check": desktop.update_check(),
             },
-            # WAVE-B 19: Claude Desktop's two steps Keepfold cannot do itself
+            # Claude Desktop's two steps Keepfold cannot do itself
             "claude": {
                 "instructions": packs.use_text(),
                 "paste": ai_apps.PASTE_DESKTOP,
@@ -392,7 +393,7 @@ class SetupRoutes:
 
     def connect(self) -> dict:
         """Connect: the AI apps, plus (with a vault) the context packs for web chats and the
-        per-agent profiles (plan v9 item 8)."""
+        per-agent profiles."""
         from keepfold import access, doctor, idmask, packs, profiles
         from keepfold.events import EventLog
 
@@ -402,7 +403,7 @@ class SetupRoutes:
             events = list(EventLog(v).iter_events())  # read once for every pack
             last = packs.copied(events)
 
-            def size(n, s, text):  # R32a: changed only when copied before and now different
+            def size(n, s, text):  # changed only when copied before and now different
                 h = packs.digest(text)
                 return {
                     "chars": s,
@@ -438,7 +439,7 @@ class SetupRoutes:
         }
 
     def pack_copied(self, body: dict) -> dict:
-        """R32a: the owner pressed Copy on a context pack; one log event, so Connect can say
+        """The owner pressed Copy on a context pack; one log event, so Connect can say
         when the pack changed since. Only pack, chars and hash come from the app."""
         from keepfold import packs
         from keepfold.events import EventLog
@@ -581,12 +582,14 @@ class SetupRoutes:
         }  # the larger ones go under More sizes
 
     def llm_settings(self, body: dict) -> dict:
+        """Save `localllm:` (enabled, model, runner, background model), its other keys kept."""
         from keepfold import taint
 
         taint.write_config(lambda cfg: _merge_llm_settings(cfg, body))
         return {"ok": True}
 
     def llm_load(self, body: dict) -> dict:
+        """Start a job that loads the chosen model in its runner."""
         m = body.get("model")
         if not isinstance(m, str) or not m:
             raise ValueError("choose a model first")
@@ -604,6 +607,7 @@ class SetupRoutes:
         }
 
     def llm_pull(self, body: dict) -> dict:
+        """Start a cancellable download of an Ollama model, unless the disk is too full."""
         from keepfold import localllm
 
         name = wizard.ollama_name(body.get("name"))
@@ -619,6 +623,7 @@ class SetupRoutes:
         )
 
     def llm_test(self, body: dict) -> dict:
+        """Start a job that tests the local model."""
         # a test may start LM Studio and load the chosen model, as `enabled: true` would
         return self.jobs.start(
             "Testing the local model",
@@ -627,6 +632,7 @@ class SetupRoutes:
         )
 
     def browse(self) -> dict:
+        """The browsing page: its settings, past history and cloud model state."""
         b = status.browse(self.root if self.entry() else None)
         return {
             **b,
@@ -697,6 +703,7 @@ class SetupRoutes:
         return {"ok": True}
 
     def login(self, body: dict) -> dict:
+        """Start a job that turns the browse receiver's start at login on or off."""
         on, root = _bool(body, "on"), self.need_root()
         return self.jobs.start(
             "Start at login" if on else "Removing start at login",
@@ -705,6 +712,7 @@ class SetupRoutes:
         )
 
     def process(self, body: dict) -> dict:
+        """Start a job that processes the browsing received so far."""
         root = self.need_root()
         return self.jobs.start(
             "Processing browsing",
@@ -722,6 +730,8 @@ class SetupRoutes:
         return "setup" if body.get("from") == "setup" else "browse"
 
     def scan(self, body: dict) -> dict:
+        """Start a job that counts the history each browser holds."""
+
         def run(job):
             out = actions.browse_scan(job)
             self.scanned = {r["source"]: r for r in out["rows"]}
@@ -783,7 +793,7 @@ class SetupRoutes:
         return {"ok": True}
 
     def setup_intent(self, body: dict) -> dict:
-        """First-run screen 1 (PLAN §13.1): the picks to .keepfold/intent.json, and each answered
+        """First-run screen 1: the picks to .keepfold/intent.json, and each answered
         follow-up as a user-confirmed me/ line in the user's own words, through the app's shared
         core (`keepfold undo` takes them back). Nothing is written when a line is refused."""
         from keepfold import flags, intent
@@ -822,6 +832,7 @@ class SetupRoutes:
         return {"picks": picks, "saved": len(todo)}
 
     def setup_vault(self, body: dict) -> dict:
+        """Start a job that sets up the vault at the chosen folder and moves the app to it."""
         path = body.get("path")
         wizard.vault_path(path)  # a refused folder: one plain message (400), no failed job
 
@@ -831,11 +842,11 @@ class SetupRoutes:
             self.root = root
             if old is None or Path(old).resolve() == root:
                 return out
-            from keepfold import index_store, semantic  # R71: the old folder's open files go, so
+            from keepfold import index_store, semantic  # the old folder's open files go, so
 
             index_store.release_root(Path(old))  # the owner can move or delete it (an open
             semantic.release(Path(old).resolve())  # or mapped file blocks that on Windows)
-            # FX1 6: the vault moved. Start at login is Keepfold's own: it follows at once, but
+            # The vault moved. Start at login is Keepfold's own: it follows at once, but
             # only the entry this Keepfold made for the old folder (never another install's).
             # AI apps' configs are the owner's: Connect re-points them after a confirm.
             if status.login_is_for(Path(old)):
@@ -852,7 +863,7 @@ class SetupRoutes:
 
     def setup_embed(self, body: dict) -> dict:
         root = self.entry() and self.root
-        if (preset := body.get("preset")) is not None:  # Setup's Use this model (SEARCH4d)
+        if (preset := body.get("preset")) is not None:  # Setup's Use this model
             from keepfold import semantic
 
             if not isinstance(preset, str) or preset not in semantic.PRESETS:
@@ -877,17 +888,20 @@ class SetupRoutes:
         return self.jobs.start("Downloading the search model", "setup", run, cancellable=True)
 
     def setup_voice(self, body: dict) -> dict:
+        """Start a cancellable job that installs the speech model."""
         return self.jobs.start(
             "Installing the speech model", "setup", wizard.voice, cancellable=True
         )
 
     def setup_index(self, body: dict) -> dict:
+        """Start a cancellable job that indexes the notes."""
         root = self.need_root()
         return self.jobs.start(
             "Indexing your notes", "setup", lambda job: wizard.index(job, root), cancellable=True
         )
 
     def setup_install(self, body: dict) -> dict:
+        """Start a cancellable Ollama install, unless the disk is too full."""
         if stop := _disk(body, wizard.install_dir(), wizard.OLLAMA_BYTES):
             return stop
         return self.jobs.start(

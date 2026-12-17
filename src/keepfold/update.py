@@ -10,7 +10,7 @@ redirects only to GitHub's download hosts, caps the size and checks the SHA-256 
 publishes. `launch` starts the new KeepfoldSetup.exe with `--update`; it waits for the app to exit.
 
 The frozen Mac and Linux app downloads only on the Update now click (`download_asset`), then
-`install` swaps the new version in and restarts it (port DESIGN.md 5.1, 5.2).
+`install` swaps the new version in and restarts it.
 """
 
 from __future__ import annotations
@@ -86,6 +86,7 @@ _opener = _https_opener()
 
 
 def parse_version(tag) -> tuple[int, ...]:
+    """A release tag such as "v0.2.0" as (0, 2, 0); UpdateError for anything else."""
     m = _VERSION.fullmatch(tag.strip()) if isinstance(tag, str) else None
     if not m:  # pre-releases (v1.0.0-rc1) and odd tags are not offered
         raise UpdateError(f"{tag!r} is not a release version Keepfold can update to.")
@@ -98,6 +99,7 @@ def newer(a: tuple[int, ...], b: tuple[int, ...]) -> bool:
 
 
 def current() -> str:
+    """The installed Keepfold version."""
     return _dist_version("keepfold")
 
 
@@ -305,6 +307,7 @@ def _latest_from_page(opener, reset=None) -> dict:
 
 
 def dest_dir(info: dict) -> Path:
+    """The folder release `info` is downloaded to: ~/.keepfold/tmp/update-<version>."""
     return Path.home() / ".keepfold" / "tmp" / f"update-{'.'.join(map(str, info['version']))}"
 
 
@@ -436,8 +439,7 @@ def download_asset(
 
 
 def verify(path: Path, sha: str) -> None:
-    """The one check right before a swap: the file is the release's (SHA-256 now; PLAN-1.0 G7's
-    Ed25519 signature goes here too)."""
+    """The one check right before a swap: the file's SHA-256 is the release's published one."""
     try:
         ok = bool(sha.strip()) and _sha256(path) == sha.strip().lower()
     except OSError:
@@ -503,6 +505,7 @@ STAMP = "previous.json"
 
 
 def previous_dir() -> Path:
+    """The folder that holds the one go-back copy of the installer."""
     return Path.home() / ".keepfold" / "previous"
 
 
@@ -537,7 +540,7 @@ def keep_previous(install: Path | None, backup: Path | None) -> None:
 
 
 def previous() -> str | None:
-    """G09: the version `keep_previous` kept, or None when the stamp or the kept exe is missing or
+    """The version `keep_previous` kept, or None when the stamp or the kept exe is missing or
     unreadable. Not hashed here (`go_back` hashes at click time)."""
     try:
         v = json.loads((previous_dir() / STAMP).read_text(encoding="utf-8"))["version"]
@@ -573,7 +576,7 @@ def go_back(app_pid: int | None = None) -> dict:
     return {"launched": True, "version": stamp.get("version"), "backup": bk, "note": note}
 
 
-# ---- Mac and Linux: Update now swaps in the new version (port DESIGN.md 5.1, 5.2) ------------
+# ---- Mac and Linux: Update now swaps in the new version ----------------------------------
 
 LAUNCHER = Path("/usr/bin/keepfold-app")  # the .deb's: runs the newest copy (tests replace this)
 _BUSY = (
@@ -613,7 +616,7 @@ def install(archive: Path, info: dict, close=()) -> dict:
 
 
 def _install_mac(archive: Path, info: dict, close: set[int]) -> dict:
-    """DESIGN.md 5.1: unpack beside the app (the same volume), check the signature, wait for the
+    """Unpack beside the app (the same volume), check the signature, wait for the
     Programs in use consent, swap the two in one step, keep the old copy for going back."""
     from keepfold import app_bundle
 
@@ -659,7 +662,7 @@ def _install_mac(archive: Path, info: dict, close: set[int]) -> dict:
 
 
 def _install_linux(archive: Path, v: str) -> dict:
-    """DESIGN.md 5.2: unpack into ~/.local/share/keepfold/app/<v>/ (the launcher reads $HOME,
+    """Unpack into ~/.local/share/keepfold/app/<v>/ (the launcher reads $HOME,
     not XDG_DATA_HOME) through a dot-folder it ignores, keep the version before, restart through
     the launcher. Old processes run on from their own folders, so none is ended."""
     root = Path.home() / ".local" / "share" / "keepfold" / "app"
@@ -816,7 +819,7 @@ def _relaunch(cmd: list[str], pid: int) -> None:
     )
 
 
-# ---- Uninstall Keepfold… in Settings (port Task 25): after cli.uninstall_steps ----
+# ---- Uninstall Keepfold… in Settings: after cli.uninstall_steps --------------------
 
 
 def remove_app(say) -> dict:

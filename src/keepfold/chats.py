@@ -40,7 +40,8 @@ _WRAPPER = re.compile(
 
 
 def root() -> Path:
-    # getenv: on a brain's connection the asking client's own KEEPFOLD_CHATS_DIR (R71 G)
+    """The folder of Claude Code transcripts."""
+    # getenv: on a brain's connection the asking client's own KEEPFOLD_CHATS_DIR
     return Path(getenv("KEEPFOLD_CHATS_DIR") or Path.home() / ".claude" / "projects")
 
 
@@ -177,7 +178,7 @@ def _stamp(t) -> float:
 
 
 def _latest(convs, got: Got) -> list:
-    """C6: one copy per conversation id (a split export may hold one twice): the most recently
+    """One copy per conversation id (a split export may hold one twice): the most recently
     updated, in first-seen order. Counts `read` and `duplicate` on `got`."""
     best: dict = {}
     for cid, updated, turns in convs:
@@ -693,6 +694,7 @@ def path_for(chat_id: str) -> Path:
 
 
 def source_of(p: Path) -> str:
+    """The source name (`claude-code`, `chatgpt`, ...) a transcript file belongs to."""
     if p.parent.parent.resolve() != export_root().resolve():
         return "claude-code"
     return next(
@@ -767,7 +769,7 @@ def copilot_files() -> Iterator[Path]:
 
 def _files() -> list[Path]:
     """Transcripts of both sources, newest mtime first, without the Claude Code one being
-    written right now (G3)."""
+    written right now (it is still growing)."""
     code = sorted(root().glob("*/*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)
     if code and time.time() - code[0].stat().st_mtime < LIVE_SECONDS:
         code = code[1:]
@@ -805,6 +807,9 @@ def list_chats(
     learned: set[str] = frozenset(),
     unlearned: bool = False,
 ) -> list[dict]:
+    """The listable chats (2+ user turns), newest update first: at most `limit`, updated since
+    the day `since`, and (`unlearned`) not yet in `learned`. Each carries its id, source, first
+    user line (redacted) and whether it is `saved` or `learned`."""
     if not 1 <= limit <= MAX_LIMIT:
         raise VaultError("invalid_argument", f"limit must be from 1 to {MAX_LIMIT}.")
     if since is not None:

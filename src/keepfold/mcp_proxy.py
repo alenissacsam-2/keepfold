@@ -1,4 +1,4 @@
-"""`keepfold mcp` as a thin proxy (R71 G, G2): it connects to the vault's
+"""`keepfold mcp` as a thin proxy: it connects to the vault's
 brain (starting one if none runs), sends the preamble (cwd, CLAUDE_PROJECT_DIR, the KEEPFOLD_* names
 brain_mcp.ENV_ALLOW lists, the role) and then copies MCP JSON lines between stdin/stdout and the
 brain's socket. Stdlib only (keepfold.brain_client, keepfold.brain_proto, keepfold.taint and
@@ -14,7 +14,7 @@ of stdin, when any of these holds:
   cannot be replaced: a brain OLDER than this proxy is sent `yield` and a fresh one started; a
   brain NEWER than this proxy stays, and this proxy serves in-process.
 
-Failover (G2). Once the brain has said ok, the session survives the brain: when its stream ends (a
+Failover. Once the brain has said ok, the session survives the brain: when its stream ends (a
 crash, `yield`, an upgrade drain) the proxy
 1. answers every request still in flight with one JSON-RPC error ("Keepfold restarted, please
    retry"), at once, before it looks for a new brain;
@@ -64,7 +64,7 @@ log = LazyLog("keepfold.mcp_proxy")
 
 
 def wanted(private: bool = False) -> bool:
-    """On by default (R71 K1). Off for --private, KEEPFOLD_NO_BRAIN=1 and KEEPFOLD_BRAIN=0;
+    """On by default. Off for --private, KEEPFOLD_NO_BRAIN=1 and KEEPFOLD_BRAIN=0;
     KEEPFOLD_BRAIN=1 is accepted and means the default."""
     return (
         os.environ.get("KEEPFOLD_BRAIN") != "0"
@@ -83,6 +83,7 @@ def _code() -> str:
 
 
 def preamble(role: str) -> dict:
+    """The first frame a proxy sends the brain: who it is, from where, and which version."""
     try:
         cwd = os.getcwd()
     except OSError:  # the folder was removed under the AI app
