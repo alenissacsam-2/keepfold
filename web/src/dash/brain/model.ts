@@ -116,7 +116,7 @@ export function decode(b64: string, kind: 'f32' | 'u16'): Float32Array | Uint16A
 // The map's vocabulary: shape = kind, border = the page's time state. The words are the legend's.
 export const SHAPES: [string, string][] = [['concept', 'circle'], ['note', 'square'], ['project', 'hexagon'], ['decision', 'diamond'], ['chat', 'triangle']];
 export const shapeOf = (p: Page): string => SHAPES.find((x) => x[0] === kindGroup(p))?.[1] ?? 'circle';
-const dayNum = (d: unknown) => (typeof d === 'string' && /^\d{4}-\d\d-\d\d/.test(d) ? Date.parse(d.slice(0, 10) + 'T00:00:00Z') / 864e5 : NaN);
+export const dayNum = (d: unknown) => (typeof d === 'string' && /^\d{4}-\d\d-\d\d/.test(d) ? Date.parse(d.slice(0, 10) + 'T00:00:00Z') / 864e5 : NaN);
 /** recent (touched in the last 7 days), superseded (a page says it was replaced) or expiring (a review or expiry date within 14 days, or past); else null. */
 export function borderOf(p: Page, today: string): 'recent' | 'superseded' | 'expiring' | null {
   const pr = (p.props ?? {}) as Record<string, unknown>, now = dayNum(today);

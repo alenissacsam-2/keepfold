@@ -193,3 +193,8 @@
   .lg-chev { transition: none; }
 }
 .brain-list .linkbtn { overflow-wrap: normal; } /* page names wrap at spaces; the list scrolls sideways at 320 */
+
+/* the rail's "Needs you" lists: plain, no bullets */
+.rail-list { margin: 0; padding: 0; list-style: none; }
+.rail-list li { margin: 0 0 4px; }
+.rail-list .rail-note { min-height: 0; margin: 0; }
