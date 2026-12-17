@@ -187,28 +187,38 @@ def _narrow(root, cur: View, sid: str) -> Caller:
     )
 
 
-def _open_page(root, token: str) -> Response:
-    st = Store(root)
+def _live_link(st: Store, token: str) -> dict | None:
+    """The row of the link `token` names while it is live; None for anything else."""
     if not TOKEN_RE.match(token):
-        return _gone()
+        return None
     row = st.shares_by_hash(_h(token))
     if row is None or not hmac.compare_digest(row["hash"], _h(token)) or state(row) != "live":
-        return _gone()
+        return None
+    return row
+
+
+def _creator_view(root, st: Store, row: dict) -> View | None:
+    """The creator's current View when the policy is on and it still reads the link's space."""
     if not policy.share_policy(st)[0]:
-        return _gone()
+        return None
     try:
         cur = policy.view_for(root, Principal(row["creator"], "web", None, "share"))
     except Denied:
-        return _gone()
-    if row["space"] not in cur.read:
-        return _gone()
-    caller = _narrow(root, cur, row["space"])
+        return None
+    return cur if row["space"] in cur.read else None
+
+
+def _read_linked_page(root, caller: Caller, row: dict) -> dict | None:
+    """The one page the link holds, read as `caller` through the core's gate; None if it is gone."""
     try:
         with seams.acting_as(caller):
-            out = federate.read(caller.view, indexes(root), f"@{row['space']}/{row['page']}")
+            return federate.read(caller.view, indexes(root), f"@{row['space']}/{row['page']}")
     except VaultError, ValueError:
-        return _gone()
-    _note(root, "share.open", row["creator"], "share", row)
+        return None
+
+
+def _page_html(out: dict) -> HTMLResponse:
+    """The page as a tiny HTML document: text only, every line escaped."""
     lines = [render_plain(ln, LINE_MAX) for ln in plain(out["text"]).splitlines()]
     body = "".join(f"<p>{html.escape(ln)}</p>" for ln in lines if ln)
     title = html.escape(render_plain(out["title"], 200))
@@ -217,6 +227,20 @@ def _open_page(root, token: str) -> Response:
         f"<title>{title}</title><h1>{title}</h1>{body}",
         headers=NO_STORE,
     )
+
+
+def _open_page(root, token: str) -> Response:
+    st = Store(root)
+    row = _live_link(st, token)
+    cur = _creator_view(root, st, row) if row else None
+    if cur is None:
+        return _gone()
+    caller = _narrow(root, cur, row["space"])
+    out = _read_linked_page(root, caller, row)
+    if out is None:
+        return _gone()
+    _note(root, "share.open", row["creator"], "share", row)
+    return _page_html(out)
 
 
 async def _open(request: Request) -> Response:
