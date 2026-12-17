@@ -2493,5 +2493,18 @@
     "other": "आज {n} रिवीज़न ड्यू"
   },
   "{on} of the last {total} on time (p95 {p95} s)": "पिछले {total} में से {on} समय पर (p95 {p95} सेकंड)",
-  "{where}, {files}": "{where}, {files}"
+  "{where}, {files}": "{where}, {files}",
+  "By topic, then last touched": "विषय के हिसाब से, फिर हाल में छुए गए पहले",
+  "Galaxy": "गैलेक्सी",
+  "In the Brain tab": "ब्रेन टैब में",
+  "Nothing needs you right now.": "अभी आपके लिए कुछ नहीं है।",
+  "Pages with no links": "बिना लिंक वाले पेज",
+  "Topics not linked": "बिना लिंक वाले विषय",
+  "V cycles the views: 3D brain, Galaxy, 2D map, List": "V से व्यू बदलें: 3D ब्रेन, गैलेक्सी, 2D मैप, लिस्ट",
+  "View: {view}": "व्यू: {view}",
+  "{a} and {b} have no links between them": "{a} और {b} के बीच कोई लिंक नहीं है",
+  "{n} page this week | {n} pages this week": {
+    "one": "इस हफ़्ते {n} पेज",
+    "other": "इस हफ़्ते {n} पेज"
+  }
 }

@@ -2492,5 +2492,18 @@
     "other": "ഇന്ന് {n} റിവിഷനുകൾ വേണം"
   },
   "{on} of the last {total} on time (p95 {p95} s)": "അവസാന {total}-ൽ {on} കൃത്യസമയത്ത് (p95 {p95} സെ.)",
-  "{where}, {files}": "{where}, {files}"
+  "{where}, {files}": "{where}, {files}",
+  "By topic, then last touched": "വിഷയം അനുസരിച്ച്, പിന്നെ അവസാനം തൊട്ടത് ആദ്യം",
+  "Galaxy": "ഗാലക്സി",
+  "In the Brain tab": "ബ്രെയിൻ ടാബിൽ",
+  "Nothing needs you right now.": "ഇപ്പോൾ നിങ്ങൾക്കായി ഒന്നുമില്ല.",
+  "Pages with no links": "ലിങ്കുകളില്ലാത്ത പേജുകൾ",
+  "Topics not linked": "ലിങ്ക് ചെയ്യാത്ത വിഷയങ്ങൾ",
+  "V cycles the views: 3D brain, Galaxy, 2D map, List": "V കാഴ്ചകൾ മാറ്റും: 3D ബ്രെയിൻ, ഗാലക്സി, 2D മാപ്പ്, ലിസ്റ്റ്",
+  "View: {view}": "കാഴ്ച: {view}",
+  "{a} and {b} have no links between them": "{a}, {b} എന്നിവയ്ക്കിടയിൽ ലിങ്കുകളൊന്നുമില്ല",
+  "{n} page this week | {n} pages this week": {
+    "one": "ഈ ആഴ്ച {n} പേജ്",
+    "other": "ഈ ആഴ്ച {n} പേജുകൾ"
+  }
 }
