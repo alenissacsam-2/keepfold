@@ -1,4 +1,4 @@
-"""R24: legal hold on a shared space. Held: retention, the //forget sweep and forget do not delete;
+"""Legal hold on a shared space. Held: retention, the //forget sweep and forget do not delete;
 remove_user keeps its proposals there (Art. 17(3)(e)); only an admin sets or lifts it."""
 
 from __future__ import annotations
@@ -219,7 +219,7 @@ def test_a_dry_or_refused_call_changes_no_file(web):
     assert os.path.isdir(root / "spaces" / "hr")
 
 
-# ---- legal hold blocks a backup shred (R37 T7, plan D5) --------------------------------------
+# ---- legal hold blocks a backup shred (T7, plan) --------------------------------------
 
 
 @pytest.fixture

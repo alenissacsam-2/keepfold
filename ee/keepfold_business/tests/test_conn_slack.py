@@ -1,4 +1,4 @@
-"""R48: the Slack connector, on hand-written fixtures (`tests/fixtures/slack/*.json`, shapes taken
+"""The Slack connector, on hand-written fixtures (`tests/fixtures/slack/*.json`, shapes taken
 from Slack's Web API docs, no recorded data). No network, no real credential store, no sleep:
 `FakeSlack` is `egress.fetch_raw` for slack.com, with cursor paging, `ok: false` answers, HTTP
 statuses and a record of every call with the fake clock's time. The unit tests drive the connector

@@ -1,4 +1,4 @@
-"""R23: an admin turns a tool off for an AI app; that app's call is refused and audited, its
+"""An admin turns a tool off for an AI app; that app's call is refused and audited, its
 tools/list leaves the tool out, and the app is the one the server recorded (the OAuth client_id of
 the token's sign-in), never the `clientInfo` name the app sends."""
 

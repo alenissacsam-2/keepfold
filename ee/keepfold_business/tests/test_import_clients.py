@@ -1,4 +1,4 @@
-"""R52: Tally and GST imports into one space per client (`spaces.import_clients`): a member of
+"""Tally and GST imports into one space per client (`spaces.import_clients`): a member of
 client A's space cannot find, recall or read client B's pages, and the same askers find their
 own (paired askers, as the leak gate does)."""
 

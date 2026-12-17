@@ -1,4 +1,4 @@
-"""R45 C3, plan §3 crash test: a full sync is failed at every call number k (the fake upstream
+"""Plan §3 crash test: a full sync is failed at every call number k (the fake upstream
 raising an error, the fake upstream killing the process, and the store's own write calls killing
 it), then a clean sync runs. After every crash:
 

@@ -1,4 +1,4 @@
-"""OIDC sign-in (B4, G8, threat 10) against the in-suite provider: code + PKCE + state + nonce,
+"""OIDC sign-in (threat 10) against the in-suite provider: code + PKCE + state + nonce,
 every id_token check, and binding on (issuer, sub). No sockets: the provider is a fake opener
 behind kb/egress.py."""
 

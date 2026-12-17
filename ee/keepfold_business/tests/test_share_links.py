@@ -1,4 +1,4 @@
-"""Share links (R25): off by default, one page read-only, every dead link the same plain 404 as an
+"""Share links: off by default, one page read-only, every dead link the same plain 404 as an
 unknown token, the token never stored, and the audit never holding a token or page text."""
 
 from __future__ import annotations

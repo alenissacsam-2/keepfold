@@ -1,4 +1,4 @@
-"""The in-suite SAML identity provider (R21): a self-signed certificate made with `cryptography`,
+"""The in-suite SAML identity provider: a self-signed certificate made with `cryptography`,
 assertions signed with signxml's `XMLSigner`, and every attack shape a Response can take. No
 socket: the "browser" is the test, and it carries the AuthnRequest and the Response by hand.
 

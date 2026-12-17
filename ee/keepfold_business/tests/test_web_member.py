@@ -1,4 +1,4 @@
-"""The team web pages, member side (B9): the need check of every route, the happy path, what the
+"""The team web pages, member side: the need check of every route, the happy path, what the
 read gate lets through, and that no error body repeats the caller's input."""
 
 from __future__ import annotations

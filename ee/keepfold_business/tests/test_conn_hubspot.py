@@ -1,4 +1,4 @@
-"""R51 B1: the HubSpot connector, on a hand-written portal (`tests/fixtures/hubspot/world.json`,
+"""The HubSpot connector, on a hand-written portal (`tests/fixtures/hubspot/world.json`,
 shapes from HubSpot's CRM, owners, settings and properties references; no recorded data). No
 network, no sleep: `FakeHubSpot` is `egress.fetch_raw` for api.hubapi.com, with `after` paging,
 CRM search (time and pipeline filters, ascending, a row cap), per-path forced statuses and a

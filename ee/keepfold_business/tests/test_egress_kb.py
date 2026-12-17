@@ -1,4 +1,4 @@
-"""Zero egress for the business package (design §1.7, G5): the only outbound call kb/ may make is
+"""Zero egress for the business package (design §1.7): the only outbound call kb/ may make is
 to the firm's OIDC provider, through `keepfold_business.egress.fetch`. A scan of kb/ fails for any
 other module that imports a network library or calls one, and `fetch` itself refuses what it must
 before any request is made."""
@@ -46,7 +46,7 @@ ALLOWED = {
     "server.py": "socket.getaddrinfo() asks the OS resolver whether an OIDC issuer is private "
     "(the one lookup zero egress allows); no connection",
     "tls.py": "ssl builds the server's own TLS 1.3 listening context; it connects nowhere",
-    # B7: not the server's egress at all. The bridge runs on a member's PC and connects only to
+    # Not the server's egress at all. The bridge runs on a member's PC and connects only to
     # the team server URL in ~/.keepfold/team.json (MCP JSON-RPC with the member's token, TLS
     # 1.3, the pinned CA), while an AI app runs `keepfold business bridge`.
     "bridge.py": "member-side: MCP to the firm's own team server only, while an app runs it",
@@ -271,7 +271,7 @@ def test_no_proxy_and_no_redirects():
     assert not [h for h in handlers if isinstance(h, urllib.request.ProxyHandler) and h.proxies]
 
 
-# ---- R75: the address is pinned, NAT64 counts as the IPv4 inside, and the guard stays on -------
+# ---- the address is pinned, NAT64 counts as the IPv4 inside, and the guard stays on -------
 @pytest.mark.parametrize(
     "addr, why",
     [
@@ -319,7 +319,7 @@ def test_nat64_of_a_public_address_is_still_public(monkeypatch):
 
 
 def test_the_client_metadata_fetch_is_pinned_against_a_rebind(monkeypatch):
-    """R20: the AI app's client id is its own choice. The name answers a public address, then the
+    """The AI app's client id is its own choice. The name answers a public address, then the
     metadata address on a second lookup. There is one lookup, and the connection goes to its
     answer, so the second answer never matters."""
     wire = _Wire(monkeypatch, ["93.184.216.34"], ["169.254.169.254"])

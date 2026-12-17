@@ -1,4 +1,4 @@
-"""R27: audit records and the daily chain head go, signed, to the firm's SIEM or webhook; a down or
+"""Audit records and the daily chain head go, signed, to the firm's SIEM or webhook; a down or
 outside host never blocks the audit write and never gets a direct request. `egress.fetch` is
 replaced by a recorder (no network in these tests); the zero_egress test uses the real one."""
 

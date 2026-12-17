@@ -1,4 +1,4 @@
-"""R49 C4: the Outlook mail connector, on hand-written fixtures (`tests/fixtures/outlook/*.json`,
+"""The Outlook mail connector, on hand-written fixtures (`tests/fixtures/outlook/*.json`,
 shapes from Microsoft's Graph docs, no recorded data). No network, no real credential store, no
 sleep: `FakeMS` is `egress.fetch_raw` for the token endpoint and Graph (users, domains, group
 members, messages, and a message delta that keeps a change log, so a test edits a mailbox and the

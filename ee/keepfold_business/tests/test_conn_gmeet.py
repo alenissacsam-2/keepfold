@@ -1,10 +1,11 @@
-"""R51 half A: the Google Meet connector (`conn_gmeet`), on hand-written fixtures
+"""The Google Meet connector (`conn_gmeet`), on hand-written fixtures
 (`tests/fixtures/gmeet/*.json`, shapes taken from Google's docs, no recorded data, no real names,
 emails or ids). No network, no real credential store, no sleep: `FakeMeet` is `egress.fetch_raw` for
 the token endpoint, the Directory, the Meet API and Drive, and the connector runs under the real
 `conn_sync._Http` with an injected clock. The unit tests drive the connector through `Unit`; the
 end-to-end tests run `conn_sync.sync_all` and the member surfaces (the store search, and
-`federate.find` for paired askers). Threat tests T36 and T37 live here, not in test_threats.py."""
+`federate.find` for paired askers). Threat tests T36 and T37 live here, not in
+test_threats_* files."""
 
 from __future__ import annotations
 

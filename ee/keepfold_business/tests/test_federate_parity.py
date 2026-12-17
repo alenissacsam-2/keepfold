@@ -1,4 +1,4 @@
-"""R71 brief H: federated find, recall and read answer from the spaces' stores exactly as they did
+"""Federated find, recall and read answer from the spaces' stores exactly as they did
 from the per-request in-memory indexes.
 
 `tests/fixtures/federate_parity/*.json` were recorded on the code before `Indexes.get` became a

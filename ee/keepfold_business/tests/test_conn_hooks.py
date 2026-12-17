@@ -1,4 +1,4 @@
-"""R47 F1: the connector framework hooks (plan R47-R50 X1, X2, X3, X6 and the ACL-pass resume).
+"""The connector framework hooks (plan X1, X2, X3, X6 and the ACL-pass resume).
 
 - X1 `members`: a kind's flat group closure grants through `g:` readers; a failed, partial or
   oversize call never widens it; one nothing has confirmed for `stale_after` is emptied; a kind

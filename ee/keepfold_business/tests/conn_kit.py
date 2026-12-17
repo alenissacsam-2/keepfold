@@ -1,5 +1,5 @@
-"""Test-only kit for the connector tests (R45 §3): an in-memory upstream, a fake connector that
-implements `conn.Connector` over it, a fake credential store (the R74 seam), a scripted transport
+"""Test-only kit for the connector tests (§3): an in-memory upstream, a fake connector that
+implements `conn.Connector` over it, a fake credential store (the seam), a scripted transport
 for `egress.fetch_raw`, and a fake clock. No network, no model, no real credstore.
 
 - `Upstream`: scopes (each public or with readers), items, ETags, deletions, and `fail_at`, a set

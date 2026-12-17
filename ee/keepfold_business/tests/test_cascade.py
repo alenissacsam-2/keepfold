@@ -1,4 +1,4 @@
-"""kb/cascade.py (B8): forget everywhere (G4), offboarding, retention and the //forget sweep."""
+"""kb/cascade.py: forget everywhere, offboarding, retention and the //forget sweep."""
 
 from __future__ import annotations
 
@@ -306,7 +306,7 @@ def test_the_jobs_are_offered_and_none_runs_at_start(w, team_cfg):
     assert {j.name for j in server.collect(w.root, team_cfg)[1]} >= {j.name for j in jobs}
 
 
-# ---- backup keys: shred, remove_user, what a forget leaves (R37 T7) ---------------------------
+# ---- backup keys: shred, remove_user, what a forget leaves ---------------------------
 
 PW = "correct horse battery staple"
 OFF = {

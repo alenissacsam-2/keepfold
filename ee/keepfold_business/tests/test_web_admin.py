@@ -1,5 +1,5 @@
-"""The team web pages, admin side (B9): every route needs the admin role, what each page does, the
-kill switch from the page (G2), and that nothing here shows page text or repeats the input."""
+"""The team web pages, admin side: every route needs the admin role, what each page does, the
+kill switch from the page, and that nothing here shows page text or repeats the input."""
 
 from __future__ import annotations
 
@@ -261,7 +261,7 @@ def test_the_kill_switch_ends_mcp_and_every_web_session_and_resumes(w):
     r = call(w, "admin", "POST", A + "kill", {"confirm": "STOP"})
     assert r.status_code == 200 and tokens.killed(st)
     assert 'kf_session=""' in r.headers["set-cookie"] or "kf_session=;" in r.headers["set-cookie"]
-    # the next MCP call, on the open session, is refused at once (G2)
+    # the next MCP call, on the open session, is refused at once
     assert w.mcp("a").post("tools/list").status == 401
     # every web session is gone: the admin's and a member's
     assert call(w, "admin", "GET", "/api/team/me").status_code == 401

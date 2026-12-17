@@ -1,4 +1,4 @@
-"""The operator's commands on the server machine: `backup`, `export` and `forget` (B8's CLI twins
+"""The operator's commands on the server machine: `backup`, `export` and `forget` (the CLI twins
 of the pages). They run the engines the pages run, as the admin named `cli`."""
 
 from __future__ import annotations

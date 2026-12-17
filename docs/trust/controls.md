@@ -29,7 +29,7 @@ Each line has one of three statuses:
 | CC6.7 Data in transit | Met in code | The team server serves TLS with a certificate it makes [claim: ee/keepfold_business/src/keepfold_business/tls.py::ensure] |
 | CC6.7 Data at rest | Met in code | The team server requires an encrypted disk. Keepfold does not encrypt the live vault or team root itself. Backups and server exports are sealed (see 8.24) [claim: ee/keepfold_business/src/keepfold_business/root.py::disk_problem; docs/TEAM.md::Disk encryption by Keepfold itself] |
 | CC6.8 Malicious software | Not applicable | Keepfold does not manage endpoints. The user or firm runs malware protection [claim: n/a] |
-| CC7.1 Vulnerability detection | Met in code | A leak scan and threat tests run in the suites [claim: tests/test_privacy_scan.py; ee/keepfold_business/tests/test_threats.py] |
+| CC7.1 Vulnerability detection | Met in code | A leak scan and threat tests run in the suites [claim: tests/test_privacy_scan.py; ee/keepfold_business/tests/test_threats_isolation.py; ee/keepfold_business/tests/test_threats_connectors.py] |
 | CC7.2 Monitoring for anomalies | Met in code | The audit trail records sign-ins, failed sign-ins, token and grant changes. Alerting on it is the organisation's job, since there is no SIEM feed in 1.0 [claim: ee/keepfold_business/src/keepfold_business/audit.py::record; docs/TEAM.md::What is not in 1.0] |
 | CC7.3 Incident evaluation | Organisation | The deploying organisation runs its own response. The project takes private reports [claim: SECURITY.md] |
 | CC7.4 Incident response | Organisation | The deploying organisation owns response and notification [claim: org] |
@@ -108,7 +108,7 @@ Each line has one of three statuses:
 | 8.5 Secure authentication | Met in code | Authenticator codes, OpenID Connect, OAuth with PKCE, and an attempt limiter [claim: ee/keepfold_business/src/keepfold_business/local_auth.py::Limiter; ee/keepfold_business/src/keepfold_business/oauth.py::s256] |
 | 8.6 Capacity management | Organisation | [claim: org] |
 | 8.7 Protection against malware | Organisation | [claim: org] |
-| 8.8 Technical vulnerabilities | Met in code | Private reporting and security tests [claim: SECURITY.md; ee/keepfold_business/tests/test_threats.py] |
+| 8.8 Technical vulnerabilities | Met in code | Private reporting and security tests [claim: SECURITY.md; ee/keepfold_business/tests/test_threats_isolation.py; ee/keepfold_business/tests/test_threats_connectors.py] |
 | 8.9 Configuration management | Met in code | Settings in one file per user, and the team config in `team.yaml` [claim: ee/keepfold_business/src/keepfold_business/config.py::zero_egress] |
 | 8.10 Information deletion | Met in code | Forget, with the limits stated in its receipt [claim: src/keepfold/forget/entry.py::forget] |
 | 8.11 Data masking | Met in code | ID numbers are hidden from cloud AI apps and secrets are masked in logs [claim: src/keepfold/idmask.py::mask; src/keepfold/secret_rules.py::mask] |
@@ -121,7 +121,7 @@ Each line has one of three statuses:
 | 8.20 to 8.22 Network security and segregation | Met in code | Loopback only for the local app, private network only for the team server by default, TLS [claim: src/keepfold/egress.py::EgressBlocked; ee/keepfold_business/src/keepfold_business/tls.py::ensure] |
 | 8.23 Web filtering | Not applicable | [claim: n/a] |
 | 8.24 Use of cryptography | Met in code | TLS, scrypt, SHA-256, Ed25519 licence signatures, and the age format for sealed backups and exports. The keyring can be wrapped by a key service (BYOK), and a shred destroys keys, which is not erasure under the GDPR. The live vault and team root are not encrypted by Keepfold [claim: ee/keepfold_business/src/keepfold_business/license.py::Ed25519PrivateKey; src/keepfold/seal.py; ee/keepfold_business/src/keepfold_business/kms.py::Azure; docs/TEAM.md::A shred is not erasure under the GDPR; docs/TEAM.md::Disk encryption by Keepfold itself] |
-| 8.25 to 8.29 Secure development and testing | Met in code | Lint and tests in CI, security tests for the team server [claim: .github/workflows/ci.yml; ee/keepfold_business/tests/test_threats.py] |
+| 8.25 to 8.29 Secure development and testing | Met in code | Lint and tests in CI, security tests for the team server [claim: .github/workflows/ci.yml; ee/keepfold_business/tests/test_threats_isolation.py; ee/keepfold_business/tests/test_threats_connectors.py] |
 | 8.30 Outsourced development | Not applicable | [claim: n/a] |
 | 8.31 Separation of environments | Organisation | [claim: org] |
 | 8.32 Change management | Met in code | CI on every change, and a vault backup before an update [claim: .github/workflows/ci.yml; docs/STABILITY.md::Update backs up first] |

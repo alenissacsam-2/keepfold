@@ -379,3 +379,6 @@ ac6c5fafb7c0421b6e63414a5211c3b25915e057
 068d0d84c5e936fecd93a77e830fa4b84b08734f
 # Batch S2: C408/C416
 b47ed8d757915883d4368232338c041b51712b82
+
+# the seven ee connector and threat test files split into parts: the code moved, only imports changed
+e12bb8102b7aa0d69f9b57429bf5d283823b2006

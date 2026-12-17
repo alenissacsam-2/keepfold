@@ -1,4 +1,4 @@
-"""R50: the Notion connector, on hand-written fixtures (`tests/fixtures/notion/*.json`, shapes from
+"""The Notion connector, on hand-written fixtures (`tests/fixtures/notion/*.json`, shapes from
 developers.notion.com/reference, no recorded data). No network, no real credential store, no sleep:
 `FakeNotion` is `egress.fetch_raw` for api.notion.com and expands a compact tree (pages, blocks,
 databases, data sources) into Notion's objects, with cursor paging, statuses and a record of every

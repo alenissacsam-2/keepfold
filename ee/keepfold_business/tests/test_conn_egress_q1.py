@@ -1,4 +1,4 @@
-"""R45 Q1: a connector that team.yaml lists is the one zero-egress exception; a private host needs
+"""A connector that team.yaml lists is the one zero-egress exception; a private host needs
 none; every other connector stays refused; doctor and Status name each exception."""
 
 from __future__ import annotations

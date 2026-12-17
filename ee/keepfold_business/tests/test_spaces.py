@@ -1,5 +1,5 @@
-"""kb/spaces.py (B6): making and removing spaces, `@space/page` refs, one index per space, and the
-SYSTEM snapshot job. Built on B2's real Store, View, Caller and access filter (kit.py)."""
+"""kb/spaces.py: making and removing spaces, `@space/page` refs, one index per space, and the
+SYSTEM snapshot job. Built on the real Store, View, Caller and access filter (kit.py)."""
 
 from __future__ import annotations
 

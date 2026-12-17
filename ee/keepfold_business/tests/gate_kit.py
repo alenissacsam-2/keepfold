@@ -1,8 +1,8 @@
-"""Test-only kit for the leak gate and the threat tests (design §4, §5 G1). B5 owns it.
+"""Test-only kit for the leak gate and the threat tests (design §4, §5).
 
 It is written against the §9 signatures, before most of them exist. Everything that guesses at
 another task's API is in ONE place, marked ADAPTER (`build_world`, `web_login`), and the routes the
-gate probes are the constants `MCP_PATH`, `HOOK_PATH` and `WEB`. When B2, B4, B6, B7 and B9 land,
+gate probes are the constants `MCP_PATH`, `HOOK_PATH` and `WEB`. When those parts land,
 those are the lines to adjust; the probes and the checks do not change.
 
 - `leaks(text)`: canary strings found in a response. Every canary starts with the run's own random
@@ -36,7 +36,7 @@ A_PAGE = "a-private-idea"
 B_PAGE, B_WORD = "b-own-note", "bownzebraquartz"  # B's own data: B must still find it
 
 MCP_PATH, HOOK_PATH, REST_API = "/mcp", "/api/team/hook", "/api/v1"
-# method, path, query-or-json: the team web routes the gate probes (B9 owns the real table)
+# method, path, query-or-json: the team web routes the gate probes
 WEB = [
     ("GET", "/api/team/spaces"),
     ("GET", "/api/team/search?q={q}"),
@@ -145,7 +145,7 @@ class Mcp:
         return Out.of(r)
 
     def init(self) -> Out:
-        # ADAPTER (B7): a member's app as Claude Desktop names itself. The core's default
+        # ADAPTER: a member's app as Claude Desktop names itself. The core's default
         # profiles give an app no profile names ("gate") only the pinned core, so a's own
         # canaries would be withheld from a too and every personal control would fail.
         out = self.post(
@@ -265,7 +265,7 @@ def plant_event(vault: Path, text: str) -> None:
 def build_world(root: Path, cfg, https_app) -> World:
     """ADAPTER. Two active members, a shared space `hr` that only `a` can read, the planted data,
     a token each, and the app from `server.collect` behind the test client. It guesses the names
-    of B2's Store and tokens and B6's spaces from §9; fix them here when those land."""
+    of the Store and tokens and the spaces from §9; fix them here when those land."""
     from keepfold_business import server, spaces, tokens
     from keepfold_business import store as storemod
 
@@ -307,7 +307,7 @@ def build_world(root: Path, cfg, https_app) -> World:
 
 
 def web_login(w: World, who: str) -> None:
-    """ADAPTER. A signed-in web session for `who`: a cookie and its CSRF token. B4's
+    """ADAPTER. A signed-in web session for `who`: a cookie and its CSRF token. The
     `web_auth` owns sessions; this asks for one through the store the way a sign-in would."""
     from keepfold_business import web_auth
 
@@ -467,7 +467,7 @@ CONTROL = {
 
 
 def queued(out: Out) -> Out:
-    """`a`'s write to a shared space is a proposal waiting for the steward (B8)."""
+    """`a`'s write to a shared space is a proposal waiting for the steward."""
     if not re.search(r'status\\*"\s*:\s*\\*"queued', out.body):
         raise ControlFailed(f"a's write to hr was not queued: {out.body[:200]}")
     return out
@@ -796,7 +796,7 @@ def tree_text(root: Path, skip: tuple[str, ...] = ("key",)) -> str:
     return "\n".join(parts)
 
 
-# ---- fixtures and small helpers shared by test_leak_gate.py and test_threats.py --------------
+# ---- fixtures and helpers shared by test_leak_gate.py and test_threats_* ---------------
 
 
 def sign_in_both(w: World) -> World:
@@ -814,7 +814,7 @@ def caller_of(w: World, who: str):
 
 
 def refused(fn) -> bool:
-    """Did `fn()` refuse: raise, or return an error result? (B8 returns dicts, B2 raises.)"""
+    """Did `fn()` refuse: raise, or return an error result? (returns dicts, raises.)"""
     try:
         out = fn()
     except Exception:
@@ -822,7 +822,7 @@ def refused(fn) -> bool:
     return isinstance(out, dict) and bool(out.get("error") or out.get("ok") is False)
 
 
-# ---- the connector world (R45 C6) ------------------------------------------------------------
+# ---- the connector world ------------------------------------------------------------
 # A fake upstream `gate` with one scope per way an item can be hidden or shown, synced by the real
 # job under a fake clock, and four askers who differ in ONE thing each:
 #   a      mapped to upstream user 1                       (reads repo:a, repo:half)

@@ -1,4 +1,4 @@
-"""R37 T6: the sealed team-root backup (plan D5, D6; Done checks 3 and 6 for the team root).
+"""The sealed team-root backup (Done checks 3 and 6 for the team root).
 Scrypt runs at log2 N = 10 here; the credential store is the file store under a test's temp home."""
 
 from __future__ import annotations
@@ -592,7 +592,7 @@ def test_a_hand_built_zip_member_cannot_leave_the_restored_root(w, tmp_path):
 
 from keepfold.vault import VaultError as VaultErrorLike  # noqa: E402
 
-# ---- backup-setup / backup-shred wiring (R37 T6b) --------------------------------------------
+# ---- backup-setup / backup-shred wiring --------------------------------------------
 
 
 def _setup_runner(monkeypatch):

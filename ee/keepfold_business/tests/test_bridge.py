@@ -1,4 +1,4 @@
-"""B7: `keepfold business bridge` (design §6.2): a stdio MCP client talks to the bridge process,
+"""`keepfold business bridge` (design §6.2): a stdio MCP client talks to the bridge process,
 which relays to the real team server over HTTPS (TLS 1.3, the generated CA pinned)."""
 
 from __future__ import annotations

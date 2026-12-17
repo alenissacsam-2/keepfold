@@ -1,4 +1,4 @@
-"""R47 F2: conn_text.office over Office files built in memory (no real document anywhere)."""
+"""Conn_text.office over Office files built in memory (no real document anywhere)."""
 
 import io
 import zipfile

@@ -1,4 +1,4 @@
-"""The connector framework core (R45 C1): admin routes and CLI, the config checks, the credential
+"""The connector framework core: admin routes and CLI, the config checks, the credential
 that never leaves the credential store, `fetch_raw`, the three team.db tables and their upgrade, the
 principal vocabulary and the reserved space ids."""
 
@@ -331,7 +331,7 @@ def test_the_cli_is_mounted_as_keepfold_business_connector():
     assert "connector" in CliRunner().invoke(cli.app, ["--help"]).output
 
 
-# ---- config checks (D6 rule 3, D11) --------------------------------------------------------------
+# ---- config checks (rule 3) --------------------------------------------------------------
 
 GOOD = {
     "stale_after_minutes": 90,
@@ -457,7 +457,7 @@ def test_an_audience_of_a_deleted_user_or_group_is_refused(w):
     assert conn.check_audience(st, ["*", "*", w.ids["a"]]) == sorted(["*", w.ids["a"]])
 
 
-# ---- fetch_raw (D10) -----------------------------------------------------------------------------
+# ---- fetch_raw -----------------------------------------------------------------------------
 
 HOSTS = ("api.fake.test",)
 URL = "https://api.fake.test/repos"
@@ -734,7 +734,7 @@ def test_the_tables_hold_what_the_methods_say_and_every_change_bumps_the_generat
             st.connectors_set("eng", **bad)
     assert st.connectors_set("nope", enabled=True) is False
     with pytest.raises(ValueError):
-        st.conn_ids_set("eng", "1", v, "self", "t")  # no member self-link (D8)
+        st.conn_ids_set("eng", "1", v, "self", "t")  # no member self-link
     with pytest.raises(ValueError):
         st.conn_ids_set("nope", "1", v, "admin", "t")
     with pytest.raises(ValueError):

@@ -1,4 +1,4 @@
-"""R81 T3: team import (`teamimport.py`): the scope map, landing in people, spaces and the sealed
+"""Team import (`teamimport.py`): the scope map, landing in people, spaces and the sealed
 unclaimed area, the personal-info screen, masking, undo, claim, drop and expiry."""
 
 from __future__ import annotations

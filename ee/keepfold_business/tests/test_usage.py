@@ -1,4 +1,4 @@
-"""R80: the admin usage API. Counts per user, space and day come from one pass over the audit log;
+"""The admin usage API. Counts per user, space and day come from one pass over the audit log;
 nothing in the body is page text, a path, an IP or audit meta."""
 
 from __future__ import annotations

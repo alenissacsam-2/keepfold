@@ -1,4 +1,4 @@
-"""SAML 2.0 sign-in (R21) against the in-suite IdP (saml_idp.py): the sign-in end to end through
+"""SAML 2.0 sign-in against the in-suite IdP (saml_idp.py): the sign-in end to end through
 the Starlette test client, and one test per attack in the verification list, each of which must
 be refused: XML bombs and XXE, wrong or missing signatures, SHA-1, the XSW1 to XSW8 wrapping
 shapes, every claim check, replay, comment injection in a NameID, an IdP-initiated Response.

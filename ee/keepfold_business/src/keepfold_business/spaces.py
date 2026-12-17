@@ -12,7 +12,7 @@ stat scan every SCAN_S for edits made outside Keepfold. A request that wrote wai
 most SETTLE_S) until the refresher has applied it. The vectors, when a model is installed, are
 written by one SYSTEM job, `save_snapshots`, which `team_parts` offers to the server (add
 "spaces" to `server.PARTS`): it refreshes each store, then embeds. SYSTEM is used only in the
-functions `SYSTEM_ALLOWED` in ee/keepfold_business/tests/test_threats.py names: create,
+functions `SYSTEM_ALLOWED` in ee/keepfold_business/tests/test_threats_isolation.py names: create,
 ensure_personal, delete, delete_personal, Indexes, save_snapshots, refresh and the _Refresher."""
 
 from __future__ import annotations

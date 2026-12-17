@@ -1,4 +1,4 @@
-"""R71 brief H: team spaces on the persistent store. A request path never scans and never writes
+"""Team spaces on the persistent store. A request path never scans and never writes
 the store; the `_Refresher` thread is its one writer; a request that wrote waits for the refresher
 to apply it; the 300 s job refreshes the stores and embeds without building an `Index`."""
 

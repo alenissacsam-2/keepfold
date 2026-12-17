@@ -1,4 +1,4 @@
-"""R33: the REST API on the team server (`/api/v1/*`, rest.py) over the gate world (two members, a
+"""The REST API on the team server (`/api/v1/*`, rest.py) over the gate world (two members, a
 shared space `hr` only `a` reads, planted canaries): the same gate as `/mcp`, so the same answer."""
 
 from __future__ import annotations

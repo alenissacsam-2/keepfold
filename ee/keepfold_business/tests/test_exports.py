@@ -1,4 +1,4 @@
-"""kb/exports.py (B8): one-vault exports after a role check, in every license state."""
+"""kb/exports.py: one-vault exports after a role check, in every license state."""
 
 from __future__ import annotations
 
@@ -147,7 +147,7 @@ def test_exports_expire_after_seven_days(w):
     assert exports.listing(w.root) == [new] and not old.exists()
 
 
-# ---- sealed exports (R37 T6) -----------------------------------------------------------------
+# ---- sealed exports -----------------------------------------------------------------
 
 PW = "correct horse battery staple"
 MAGIC = (

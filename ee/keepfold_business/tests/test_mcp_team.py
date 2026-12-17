@@ -1,4 +1,4 @@
-"""B7: the MCP mount, TeamHooks and the hook relay (design §1.3, §1.5, §5 G2, §8 B7), over the
+"""The MCP mount, TeamHooks and the hook relay (design §1.3, §1.5, §5, §8), over the
 test HTTPS app: two members, a shared space `hr` only `a` may write, pages planted as fixtures."""
 
 from __future__ import annotations
@@ -244,7 +244,7 @@ def test_shared_writes_go_to_the_queue_and_refusals_are_alike(team):
     p2 = result(b.call("keepfold_patch", id="@hr/none", op="set_field", target="summary", text="x"))
     assert p1["error"] == p2["error"] == "unknown_id"
     assert p1 == p2
-    # a may write hr: the call goes to the steward queue (B8), never straight into the space
+    # a may write hr: the call goes to the steward queue, never straight into the space
     before = sorted(p.name for p in (team.root / "spaces" / "hr" / "notes").iterdir())
     out = result(a.call("keepfold_add", kind="note", title="A new plan", space="hr"))
     assert "error" not in out or out["error"] == "not_available", out
@@ -293,7 +293,7 @@ def test_at_most_8_servers_per_token_and_idle_ones_close(team):
     assert len(team.reg) == 0
 
 
-# ---- G2: revoke and the kill switch --------------------------------------------------------------
+# ---- revoke and the kill switch --------------------------------------------------------------
 
 
 def test_revoke_ends_the_token_s_servers_at_once(team):
