@@ -56,6 +56,13 @@ def iso_time(text) -> datetime | None:
     return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
+def utc_stamp(text) -> str:
+    """A fixed-width UTC stamp (`2026-12-01T10:00:00.000000Z`), so strings compare as times; ""
+    for anything that is not an ISO 8601 time."""
+    moment = iso_time(text)
+    return "" if moment is None else moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+
+
 def digest_of(*parts) -> str:
     """A 128-bit hex digest of the parts, for an ACL etag or a change fingerprint."""
     joined = "\0".join(map(str, parts))

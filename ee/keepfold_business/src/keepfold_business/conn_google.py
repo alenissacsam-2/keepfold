@@ -47,7 +47,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from urllib.parse import quote, urlencode
@@ -56,7 +56,7 @@ import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from keepfold_business import conn
-from keepfold_business.conn_answer import json_value
+from keepfold_business.conn_answer import json_object, json_value
 from keepfold_business.conn_sync import (
     Denied,
     NotFound,
@@ -88,6 +88,7 @@ TOKEN_MARGIN = timedelta(minutes=5)  # never use a token within 5 minutes of its
 JWT_LIFE, JWT_SKEW = 300, 60  # seconds: a short assertion, back-dated for clock drift
 SNAP_LIFE = timedelta(minutes=10)  # T27: a Directory snapshot is never older than this
 MAX_PAGES = 200  # a list longer than this many pages is an error, never a silent cut
+TOKEN_RE = re.compile(r"[\x21-\x7e]{1,512}")  # a page or start token: printable ASCII, no space
 USER_PAGE, GROUP_PAGE = 500, 200  # the Directory's page sizes (members and groups: 200 at most)
 
 EMAIL_RE = re.compile(r"[a-z0-9._%+\-']{1,64}@[a-z0-9](?:[a-z0-9.\-]{0,253}[a-z0-9])?")
@@ -107,6 +108,31 @@ RATE_REASONS = frozenset(
 _TOKENS: dict[tuple, tuple[bytes, str, datetime]] = {}
 # (cid, customer) -> the snapshot; memory only, never older than SNAP_LIFE
 _SNAPS: dict[tuple, Directory] = {}
+
+
+def page_token(value) -> str:
+    """A page or start token from an answer, or `bad_answer`: it goes into the next request."""
+    if not isinstance(value, str) or not TOKEN_RE.fullmatch(value):
+        raise SyncError("bad_answer")
+    return value
+
+
+def page_all(fetch: Callable[[dict], bytes], key: str, params: dict) -> list[dict]:
+    """Every row of a `nextPageToken` list, or the call raises: a part is never returned.
+    `fetch(query)` makes one call with the page token added to `params` and returns the answer."""
+    out: list[dict] = []
+    token = None
+    for _ in range(MAX_PAGES):
+        d = json_object(fetch({**params, **({"pageToken": token} if token else {})}))
+        rows = d.get(key, [])
+        if not isinstance(rows, list) or not all(isinstance(x, dict) for x in rows):
+            raise SyncError("bad_answer")
+        out += rows
+        token = d.get("nextPageToken")
+        if not token:
+            return out
+        page_token(token)
+    raise SyncError("too_many_pages")
 
 
 def _utcnow() -> datetime:
@@ -252,10 +278,8 @@ class Google:
             raise Denied("no_credential")
         subject, scopes = self._norm(subject, scopes)
         ck, now = self._ck(subject, scopes), _utcnow()
-        hit = _TOKENS.get(ck)
-        if hit and hit[0] == self._fp and now < hit[2]:
-            return hit[1]
-        _TOKENS.pop(ck, None)
+        if (cached := conn.cached_token(_TOKENS, ck, self._fp, now)) is not None:
+            return cached
         iat = int(now.timestamp())
         signed = jwt.encode(
             {

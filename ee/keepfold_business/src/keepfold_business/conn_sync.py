@@ -37,8 +37,10 @@ A run row with `finished` NULL (a crash) forces its pass to run again from the s
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import random
+import re
 import sqlite3
 import time
 from collections.abc import Callable
@@ -303,6 +305,41 @@ def credential_der(secret: bytes) -> bytes:
     return load_rsa_key(secret).private_bytes(
         serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
     )
+
+
+def bearer_token(secret: bytes, shape: re.Pattern[str]) -> str:
+    """The credential as one bearer token: ASCII, trimmed, matching `shape`; else `bad_credential`
+    (a reason word, never any of the secret)."""
+    try:
+        token = secret.decode("ascii").strip()
+    except UnicodeDecodeError:
+        raise Denied("bad_credential") from None
+    if not shape.fullmatch(token):
+        raise Denied("bad_credential")
+    return token
+
+
+def client_pair(secret: bytes, *, strict: bool = False) -> tuple[str, str]:
+    """`(client id, client secret)` of an OAuth app's JSON credential: an object with exactly those
+    two keys. `strict` also wants printable characters and no `:` in the id (it goes into a Basic
+    header). Anything else is `bad_credential`, before any request."""
+    try:
+        cred = json.loads(secret)
+        cid, sec = cred["client_id"], cred["client_secret"]
+        if not (
+            isinstance(cid, str)
+            and isinstance(sec, str)
+            and cid
+            and sec
+            and cid.isascii()
+            and sec.isascii()
+            and (not strict or (cid.isprintable() and sec.isprintable() and ":" not in cid))
+            and set(cred) <= {"client_id", "client_secret"}
+        ):
+            raise ValueError
+    except ValueError, KeyError, TypeError:
+        raise Denied("bad_credential") from None
+    return cid, sec
 
 
 # ---- state kept in the store: pass times, the pause, the backoff ---------------------------------

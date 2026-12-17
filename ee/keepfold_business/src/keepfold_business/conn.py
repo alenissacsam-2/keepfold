@@ -23,9 +23,9 @@ import re
 import shutil
 import sys
 import unicodedata
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from types import MappingProxyType
 from typing import NamedTuple, Protocol
@@ -166,6 +166,27 @@ def reader_ok(cid: str, p: str, public: bool) -> bool:
 def in_audience(audience: list[str], mine: frozenset[str]) -> bool:
     """Is the caller (`groups.principals`) inside a connector's audience? Never widens (D7)."""
     return bool(set(audience) & mine)
+
+
+def acl_unless_unchanged(
+    scope: str, readers: Iterable[str], etag: str | None, digest: str, *, public: bool = False
+) -> Acl:
+    """The whole ACL of `scope`, or `Unchanged` when `digest` is the `etag` the caller holds.
+    `readers` is only consumed after that check, so an unchanged ACL builds no principals."""
+    if digest == etag:
+        raise Unchanged
+    return Acl(scope, frozenset(readers), public, digest)
+
+
+def cached_token(cache: dict, key, fingerprint: bytes, now: datetime) -> str | None:
+    """The token cached under `key` while it was bought for this credential (`fingerprint`) and
+    has not run out; a stale or foreign entry is dropped so the caller buys a new token. Entries
+    are `(fingerprint, token, valid_until)`."""
+    hit = cache.get(key)
+    if hit and hit[0] == fingerprint and now < hit[2]:
+        return hit[1]
+    cache.pop(key, None)
+    return None
 
 
 def clean(s, cap: int) -> str:
