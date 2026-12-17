@@ -1,4 +1,4 @@
-"""I6 MCP private search <-> settings (docs/design/v6/TEST-PLAN.md §3), on the I3 vault: the
+"""I6 MCP private search <-> settings (docs/design/v6/TEST-PLAN.md), on the I3 vault: the
 private server refuses cloud clients by name and answers a local one; the normal server has no
 private search at all. In-process only."""
 

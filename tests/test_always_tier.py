@@ -1,4 +1,4 @@
-"""WB4 (D12 B4, D19 §4.3): the always tier, the owner's own safety lines right after Core in
+"""The always tier, the owner's own safety lines right after Core in
 every prime, and the warm hook's rank (words by default, byte for byte the cold hook's)."""
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""I4 import-chats <-> index <-> recall (docs/design/v6/TEST-PLAN.md §3): each of the four chat
+"""I4 import-chats <-> index <-> recall (docs/design/v6/TEST-PLAN.md): each of the four chat
 exports (claude.ai, ChatGPT, Gemini, Perplexity) goes through `chats.import_export`; its
 redacted turns become an imported chat page in the vault; then `Index`, `semantic.search` and
 the MCP tools. A secret never gets past the import, a re-import dedupes on (source, id), the

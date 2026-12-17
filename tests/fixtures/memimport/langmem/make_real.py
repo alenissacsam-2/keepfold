@@ -1,11 +1,11 @@
-"""NOT run by the test suite. Layer 2 fixture maker (R81 T22 / EDGE B3 T1): real langmem 0.0.30.
+"""NOT run by the test suite. Layer 2 fixture maker (T22 / EDGE T1): real langmem 0.0.30.
 
 Usage (own throwaway venv, never the repo's):
   uv venv --python 3.12 lm && uv pip install --only-binary :all: langmem==0.0.30
   python make_real.py <out dir>
 Real langgraph InMemoryStore and the real langmem MemoryStoreManager. No LLM is called: the
 items are written by manager.put and by store.put in the exact shape langmem's extractor uses
-(`{"kind": schema.__repr_name__(), "content": schema.model_dump(mode="json")}`, extraction.py).
+(`{"kind": schema.__repr_name__, "content": schema.model_dump(mode="json")}`, extraction.py).
 The dump is the three-line loop of the adapter's docstring. Synthetic data only (Asha).
 """
 

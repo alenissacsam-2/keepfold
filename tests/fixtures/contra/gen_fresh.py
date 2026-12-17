@@ -1,5 +1,5 @@
 # ruff: noqa: E501
-"""Writes fresh.jsonl: the held-out pairs for the R61 F1 contradiction-rule fixes (no real data).
+"""Writes fresh.jsonl: the held-out pairs for the F1 contradiction-rule fixes (no real data).
 
 Run: uv run python tests/fixtures/contra/gen_fresh.py
 A second, independent generator: new names, objects, places, topics and NEW sentence frames

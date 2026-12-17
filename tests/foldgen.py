@@ -1,6 +1,6 @@
-"""Hypothesis generator of real-shaped event histories for the fold-cache tests (R72 §5.1).
+"""Hypothesis generator of real-shaped event histories for the fold-cache tests.
 
-`histories()` draws a list of events in ARRIVAL order: ask, grade (with a ref or standalone),
+`histories` draws a list of events in ARRIVAL order: ask, grade (with a ref or standalone),
 taught, self_report (some regrading a voided grade via `regrade_of`), problem_status, void (of
 an earlier grade, ask or remap), remap (chains and cycles happen), touch, chat_saved, change
 (plain, and one that writes a claim tier), reconfirm. A skewed clock makes some events older

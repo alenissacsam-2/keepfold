@@ -1,4 +1,4 @@
-"""S10b: keepfold_recall (MCP and CLI), keepfold_find and prime Related serve the user's own
+"""keepfold_recall (MCP and CLI), keepfold_find and prime Related serve the user's own
 statement directly above an outside claim on the same question."""
 
 import pytest

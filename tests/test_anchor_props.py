@@ -1,4 +1,4 @@
-"""S10b: placement properties of `anchor.place`. `own_line` and `same_question` are replaced by a
+"""placement properties of `anchor.place`. `own_line` and `same_question` are replaced by a
 random fixed relation, so these test where rows go, not what the lexical rule accepts."""
 
 import pytest

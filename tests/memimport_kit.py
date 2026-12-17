@@ -1,4 +1,4 @@
-"""Shared helpers for the memory-import adapter property suite (R81 T21)."""
+"""Shared helpers for the memory-import adapter property suite (T21)."""
 
 from __future__ import annotations
 

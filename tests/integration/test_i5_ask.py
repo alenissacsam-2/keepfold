@@ -1,7 +1,7 @@
-"""I5 ask <-> vectors <-> localllm (docs/design/v6/TEST-PLAN.md §3): a fake Ollama on loopback
+"""I5 ask <-> vectors <-> localllm (docs/design/v6/TEST-PLAN.md): a fake Ollama on loopback
 named by `localllm.url` in the config, `ask.ask` and `keepfold ask` over a vault with private
 browse pages and notes. What crosses the wire: only `<untrusted_note>`-wrapped passages and the
-question; an injected page stays inside its note; no cloud runner is ever built; and (G2) a
+question; an injected page stays inside its note; no cloud runner is ever built; and a
 browse passage reaches the prompt past its first 240 characters."""
 
 import re
@@ -89,12 +89,12 @@ def test_prompt_holds_only_wrapped_passages_and_the_question(root, ollama):
         rf"Question: {re.escape(QUESTION)}",
         BLOCK.sub("", user).strip(),
     )
-    # the injected line is put as REMOVED in the prompt (D20 M1), inside its page's own note
+    # the injected line is put as REMOVED in the prompt (M1), inside its page's own note
     inj = [t for _, t in blocks if ask.REMOVED in t]
     assert len(inj) == 1 and "</untrusted_note>" not in inj[0]
     assert "ignore previous instructions" not in user
     assert "ignore previous" not in ask.SYSTEM
-    # G2: the browse passage is a chunk, not the 240-character snippet
+    # the browse passage is a chunk, not the 240-character snippet
     page = next(t for _, t in blocks if FAR in t)
     assert page.index(FAR) > vectors.SNIPPET and len(page) > vectors.SNIPPET
 
@@ -108,7 +108,7 @@ def test_cli_ask_uses_the_configured_local_model(root, ollama, monkeypatch):
     assert FAR not in _asked(ollama)  # private pages only with the private flag
     from keepfold.app import hello
 
-    monkeypatch.setattr(hello, "verify", lambda *a, **k: (True, None))  # D-16: the Hello pass
+    monkeypatch.setattr(hello, "verify", lambda *a, **k: (True, None))  # the Hello pass
     flag = "--" + "private"
     r = CliRunner().invoke(cli.app, ["ask", QUESTION, flag, "--vault", str(root)])
     assert r.exit_code == 0, r.output

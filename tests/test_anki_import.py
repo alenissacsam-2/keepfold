@@ -1,4 +1,4 @@
-"""Anki (R22): made-up collections in both schemas (legacy `col.decks` JSON in an .apkg, schema
+"""Anki: made-up collections in both schemas (legacy `col.decks` JSON in an .apkg, schema
 18's `decks` table in a profile folder with a -wal), one page per deck with its counts,
 retention and leeches, subdeck and concept links, idempotent re-import, the refusals, and a
 source left byte for byte as it was."""

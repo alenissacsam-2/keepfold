@@ -1,4 +1,4 @@
-"""R71 G: MCP through the brain, in this process. `brain_up` runs the vault's brain on a thread
+"""MCP through the brain, in this process. `brain_up` runs the vault's brain on a thread
 (the test's monkeypatches and fake embedder apply to it); `BrainTransport` is an MCP client
 transport whose other end is the real proxy: `mcp_proxy.connect` and `mcp_proxy.relay` over OS
 pipes standing in for the proxy's stdin and stdout. conftest.run uses both when

@@ -129,7 +129,7 @@ def test_codex_agents_md_block_add_refresh_remove(home, vroot):
 
 
 def test_a_passing_error_never_strips_the_core_from_rules_files(home, vroot, monkeypatch):
-    """D1 §2.4: when the block cannot be built (a busy vault, a bad profiles.json), the
+    """when the block cannot be built (a busy vault, a bad profiles.json), the
     periodic refresh leaves the file as it is and Connect shows an error, never a bare block."""
     from keepfold.vault import VaultError
 
@@ -320,7 +320,7 @@ def test_packs_core_first_scoped_and_capped(vroot):
     # long pages: whole lines up to the cap, never a cut line
     many = "".join(f"- Coding rule {k} " + "x" * 200 + "\n" for k in range(40))
     note(vroot, "me/preferences.md", "id: preferences\n", "# P\n\n## Coding\n" + many)
-    for size in packs.SIZES:  # R32a: both sizes cut whole lines and never exceed the size
+    for size in packs.SIZES:  # both sizes cut whole lines and never exceed the size
         big = packs.pack(v, "coding", size)
         assert size - 300 < len(big) <= size
         served = [
@@ -336,7 +336,7 @@ ROLE_PREFS = PREFS + (
     "- CANARY-CASK-4Q maybe likes startups. ^c-ccccc\n"
     "\n## Projects\n- CANARY-PRJS-4Q ships small apps.\n"
 )
-# R32a: every canary line and the packs it may reach (by the pack's scopes)
+# every canary line and the packs it may reach (by the pack's scopes)
 ROLE_LINES = {
     "Python first": {"review"},
     "Short answers": {"interview", "research", "review"},
@@ -475,7 +475,7 @@ def test_profiles_scope_what_a_client_gets(vroot, client, seen):
     assert ("does not share personal pages" in out) == (client != "claude-ai")
 
 
-# G2: an old-format setup page (no claim ids, no Past / Not me tail) and a Workflow section
+# an old-format setup page (no claim ids, no Past / Not me tail) and a Workflow section
 SETUP = (
     "# My setup\n\n## Hardware\n- CANARY-HARD-4Q laptop with an RTX 4060.\n\n"
     "## Software\n- Windows 11 with VS Code.\n"
@@ -623,7 +623,7 @@ def test_scope_rules():
     assert not access.scope_section(s, "personality", "How I think")
     assert not access.scope_kind(s, "journal") and access.scope_kind(s, "concept")
     assert access.scope_section(None, "personality", "x") and access.scope_kind({"all"}, "person")
-    # G2: Workflow sits under coding; me/setup under environment
+    # Workflow sits under coding; me/setup under environment
     assert access.scope_section(s, "preferences", "Workflow")
     assert not access.scope_section({"communication"}, "preferences", "Workflow")
     assert not access.scope_page(s, "setup") and not access.scope_section(s, "setup", "Hardware")
@@ -656,7 +656,7 @@ def test_app_shows_packs_and_saves_profiles(vroot):
 
 
 def test_changed_since_your_last_copy(vroot):
-    """R32a: Copy records one log event (pack, chars, hash only; the log stamps the rest);
+    """Copy records one log event (pack, chars, hash only; the log stamps the rest);
     Connect says a pack changed only when it was copied before and its text differs now."""
     from test_app import _serve, call
 
@@ -718,7 +718,7 @@ def test_changed_since_your_last_copy(vroot):
 
 
 def test_connect_reads_the_event_log_once(vroot, monkeypatch):
-    """R32a review: six packs at two sizes and the copy fold share one read of the log."""
+    """review: six packs at two sizes and the copy fold share one read of the log."""
     from test_app import _serve, call
 
     from keepfold.events import EventLog
@@ -737,7 +737,7 @@ def test_connect_reads_the_event_log_once(vroot, monkeypatch):
 
 
 def test_copied_takes_the_latest_copy_by_time():
-    """R32a review: copies from several session files resolve to the newest by (ts, id)."""
+    """review: copies from several session files resolve to the newest by (ts, id)."""
 
     def ev(i, ts, h):
         return {

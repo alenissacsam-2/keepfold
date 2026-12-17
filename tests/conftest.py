@@ -22,7 +22,7 @@ import pytest
 for _name in ("GITHUB_ACTIONS", "FORCE_COLOR", "PY_COLORS"):
     os.environ.pop(_name, None)
 
-# the brain is on by default (R71 K1); tests serve in-process unless they ask for the brain
+# the brain is on by default (K1); tests serve in-process unless they ask for the brain
 # (test_mcp_brain.py, test_mcp_failover.py and brain_transport.py clear this)
 os.environ["KEEPFOLD_NO_BRAIN"] = "1"
 
@@ -86,7 +86,7 @@ JOB_FREE = (
     "keepfold-app-warm-status",
     "keepfold-app-http",
 )
-# the brain's threads after a prime answer (R56 prefetch, the embedder warm-up): each one ends
+# the brain's threads after a prime answer (prefetch, the embedder warm-up): each one ends
 AFTER_ANSWER = ("keepfold-prefetch", "keepfold-brain-warm")
 
 
@@ -514,7 +514,7 @@ def _no_real_embedder(monkeypatch):
     from keepfold import graph, mcp_server, semantic
     from keepfold.tools import engine, restart
 
-    monkeypatch.setattr(graph, "FILL_LATER", False)  # R60: name keys fill inline, on no thread
+    monkeypatch.setattr(graph, "FILL_LATER", False)  # name keys fill inline, on no thread
     monkeypatch.setattr(mcp_server, "WARM_EMBEDDER", False)
     monkeypatch.setattr(engine, "RESCAN_S", 0.0)
     monkeypatch.setattr(semantic, "FILL_LATER", False)
@@ -612,7 +612,7 @@ def root_plain(tmp_path):
     return _vault(tmp_path, commit=False)
 
 
-# R71 G: how `run` reaches the server: "inproc" (the SDK's in-memory connection) or "brain"
+# how `run` reaches the server: "inproc" (the SDK's in-memory connection) or "brain"
 # (the proxy and the vault's brain, on a thread: tests/brain_transport.py). test_mcp_brain's
 # parametrized suite sets it; KEEPFOLD_TEST_TRANSPORT=brain runs any MCP test file that way.
 TRANSPORT = [os.environ.get("KEEPFOLD_TEST_TRANSPORT", "inproc")]

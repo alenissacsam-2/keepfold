@@ -1,4 +1,4 @@
-"""E2E infra (docs/design/v6/TEST-PLAN.md §4): every process runs `keepfold` through `_launch.py`
+"""E2E infra (docs/design/v6/TEST-PLAN.md): every process runs `keepfold` through `_launch.py`
 under the uv venv's Python, with a fresh home and no real vault, browser profile or port."""
 
 import os

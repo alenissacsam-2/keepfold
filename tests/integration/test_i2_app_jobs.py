@@ -1,4 +1,4 @@
-"""I2 app API <-> jobs <-> vault (docs/design/v6/TEST-PLAN.md §3): the real server on a free
+"""I2 app API <-> jobs <-> vault (docs/design/v6/TEST-PLAN.md): the real server on a free
 loopback port, a urllib client with the token header, synthetic exports and a temp home. Auth,
 GET changes nothing, the upload lifecycle (upload, preview counts only, run, upload deleted),
 one job at a time, cancel and Quit leave no upload, and no response carries a title or URL."""
@@ -144,7 +144,7 @@ def test_auth_and_get_changes_nothing(app, vault, home):
         "index.db",
         "index.db-wal",
         "index.db-shm",
-    ):  # and the search index, a cache (R71)
+    ):  # the search index, a cache
         after.pop(str(vault / ".keepfold" / name), None)
     # Copy details runs the doctor, whose child processes (powershell, whoami, git) let Windows
     # make its own empty profile folders; a file there would still count as a change

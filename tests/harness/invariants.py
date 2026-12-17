@@ -1,4 +1,4 @@
-"""The vault invariant checker (D21 §2.3): what must hold after any run, a crashed one included.
+"""The vault invariant checker: what must hold after any run, a crashed one included.
 Only `keepfold` and the stdlib, so the soak and VM evidence scripts can reuse it.
 
 check(root, receipts, since) -> a list of problems, empty when the vault is sound:

@@ -1,10 +1,10 @@
-"""NOT run by the test suite. Layer 2 fixture maker (R81 T22 / EDGE B3 T1): real MemoryOS 2.0.33.
+"""NOT run by the test suite. Layer 2 fixture maker (T22 / EDGE T1): real MemoryOS 2.0.33.
 
 Usage (own throwaway venv, never the repo's):
   uv venv --python 3.12 mo && uv pip install --only-binary :all: MemoryOS==2.0.33
   python make_real.py <work dir> <out dir>
 Real `NaiveTextMemory` and real `TextualMemoryItem` models: add, update, dump (the dump is the
-list of `item.model_dump()` the adapter calls a bare list). The extractor LLM is never used, so
+list of `item.model_dump` the adapter calls a bare list). The extractor LLM is never used, so
 its factory is replaced by a stub (no key, no network, no server). The tree and general memories
 need Neo4j or a vector store and an embedder, so they are not covered. Synthetic data only.
 Writes <out dir>/real_naive.json.
