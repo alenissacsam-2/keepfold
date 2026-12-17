@@ -31,19 +31,20 @@ PASSPORT_NEAR = 40  # the keyword window, in characters before the number, of pa
 
 # Pakistan CNIC: 5-7-1 digits with the dashes (no dashless form: 13 digits are too common), the
 # first digit a province code 1-7; the last digit is no checksum
-_CNIC = re.compile(_L + r"[1-7][0-9]{4}-[0-9]{7}-[0-9]" + _R)
+_CNIC = re.compile(r"(?=[1-7])" + _L + r"[1-7][0-9]{4}-[0-9]{7}-[0-9]" + _R)
 # Indonesia NIK: 16 digits = province 11-94, regency and district (01-99 each), birth day (women
 # add 40), month, year, serial 0001-9999. A card (Luhn and an issuer prefix) is masked as a card
 # first; a NIK also needs a keyword before it (`_NIK_WORDS`).
-_NIK = re.compile(_L + r"[0-9]{16}" + _R)
+_NIK = re.compile(r"(?=[1-9])" + _L + r"[0-9]{16}" + _R)
 _NIK_SHAPE = re.compile(
     r"(?:1[1-9]|[2-8][0-9]|9[0-4])(?:0[1-9]|[1-9][0-9]){2}"
     r"(?:0[1-9]|[12][0-9]|3[01]|4[1-9]|[56][0-9]|7[01])(?:0[1-9]|1[0-2])[0-9]{2}(?!0000)[0-9]{4}"
 )
 _NIK_WORDS = re.compile(r"(?<![a-z])(?:nik|ktp|nomor induk kependudukan)(?![a-z])")
+_NIK_HINT = ("nik", "ktp", "nomor induk kependudukan")  # a cheap test before the regex above
 # Bangladesh NID: 10, 13 or 17 digits (the 17-digit form starts with a birth year 19xx or 20xx),
 # only after a keyword. Bengali digits are not matched: no type here matches non-ASCII digits.
-_BD_NID = re.compile(_L + r"(?:[0-9]{10}(?:[0-9]{3})?|(?:19|20)[0-9]{15})" + _R)
+_BD_NID = re.compile(r"(?=[0-9])" + _L + r"(?:[0-9]{10}(?:[0-9]{3})?|(?:19|20)[0-9]{15})" + _R)
 _BD_NID_WORDS = re.compile(r"(?<![a-z])(?:nid|national\s+id)(?![a-z])|জাতীয়\s+পরিচয়\s?পত্র|এনআইডি")
 
 # Verhoeff: the multiplication and permutation tables (UIDAI's Aadhaar check digit)
@@ -59,6 +60,7 @@ _D = (
     "8765932104",
     "9876543210",
 )
+_BD_NID_HINT = ("nid", "national", "জাতীয়", "এনআইডি")
 _P = (
     "0123456789",
     "1576283094",
@@ -140,8 +142,11 @@ def _keyword_before(text: str, m: re.Match, words: re.Pattern) -> bool:
     (a Malayalam or Bengali conjunct may carry them) are removed first, and so are notes, so
     that a second `mask` of masked text hides no more than the first."""
     near = text[max(0, m.start() - PASSPORT_NEAR) : m.start()].casefold()
-    near = _NOTE.sub(" ", near.replace("\u200c", "").replace("\u200d", ""))
-    return bool(words.search(near))
+    near = near.replace("\u200c", "").replace("\u200d", "")
+    # the strip runs only for a hit that may be a note's own word (this runs once per number)
+    return bool(words.search(near)) and (
+        "]" not in near or bool(words.search(_NOTE.sub(" ", near)))
+    )
 
 
 def _passport(text: str, label=None, found=None):
@@ -206,10 +211,13 @@ def mask(text: str, types=TYPES, label: str | None = None, found: list | None = 
         text = _CNIC.sub(
             lambda m: _note("cnic", "CNIC", "[CNIC hidden from cloud apps]", label, found), text
         )
-    if "nik" in types:
-        text = _NIK.sub(_nik(text, label, found), text)
-    if "bd_nid" in types:
-        text = _BD_NID.sub(_bd_nid(text, label, found), text)
+    if "nik" in types or "bd_nid" in types:
+        # these two need a keyword: no keyword anywhere in the text, no scan for numbers
+        low = text.casefold().replace("\u200c", "").replace("\u200d", "")
+        if "nik" in types and any(w in low for w in _NIK_HINT):
+            text = _NIK.sub(_nik(text, label, found), text)
+        if "bd_nid" in types and any(w in low for w in _BD_NID_HINT):
+            text = _BD_NID.sub(_bd_nid(text, label, found), text)
     return text
 
 
