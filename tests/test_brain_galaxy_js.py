@@ -1,0 +1,259 @@
+"""The galaxy layout's rules in brain3d.js (`KeepfoldBrain.GALAXY`), run under node: the same input
+gives the same bytes, a page's place never depends on the order of the pages, the sun is the most
+linked page, recent pages orbit inside old ones, only a busy lobe turns, systems never overlap and
+the orphans sit outside them, You and the chat belt sit inside them. Skipped without node. The 50k
+timing is a perf test: run it alone with `uv run pytest -m perf tests/test_brain_galaxy_js.py`."""
+
+import json
+import shutil
+import subprocess
+
+import pytest
+
+from keepfold import dashboard
+
+BRAIN_JS = dashboard.ASSETS / "brain3d.js"
+
+PRELUDE = r"""
+globalThis.window = globalThis;
+require(process.argv[2]);
+const G = window.KeepfoldBrain.GALAXY;
+const TODAY = '2026-12-17';
+const page = (id, cluster, updated, links) =>
+  ({ id, cluster, updated, date: updated, links: links || [] });
+// where page `id` is at time t, and its 6 floats, from the arrays the layout returned
+const where = (o, id, t) => G.at(o.orbit, o.ids.indexOf(id), t || 0, [0, 0, 0]);
+const row = (o, id) => {
+  const b = 6 * o.ids.indexOf(id);
+  return Array.from(o.orbit.subarray(b, b + 6));
+};
+const radius = (o, id) => row(o, id)[3], speed = (o, id) => row(o, id)[5];
+const same = (x, y) => Buffer.compare(Buffer.from(x.buffer), Buffer.from(y.buffer)) === 0;
+// the links of each page as the engine counts them: undirected, once, between known pages
+function degreesOf(pages) {
+  const n = pages.length, at = new Map(pages.map((p, i) => [p.id, i])), seen = new Set();
+  const deg = new Int32Array(n);
+  pages.forEach((p, i) => {
+    for (const t of p.links) {
+      const j = at.get(t), key = Math.min(i, j) * n + Math.max(i, j);
+      if (j === undefined || j === i || seen.has(key)) continue;
+      seen.add(key);
+      deg[i]++; deg[j]++;
+    }
+  });
+  return deg;
+}
+// a small galaxy: lobes a, b (busy), c (quiet), chats (archive); You; orphans; a page with no lobe
+function small() {
+  const lobes = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'chats', archive: true }];
+  const pages = [
+    page('a/hub', 'a', '2026-12-01', ['a/new', 'a/mid', 'a/old', 'a/none']),
+    page('a/new', 'a', '2026-12-16'), page('a/mid', 'a', '2026-11-01'),
+    page('a/old', 'a', '2025-01-01'), page('a/none', 'a', '', ['a/hub']),
+    page('b/x', 'b', '2026-12-17', ['b/y']), page('b/y', 'b', '2026-12-15', ['b/x']),
+    page('b/z', 'b', '2026-12-10', ['b/x']),
+    page('c/x', 'c', '2026-01-01', ['c/y']), page('c/y', 'c', '2025-05-05', ['c/x']),
+    page('chat/1', 'chats', '2026-12-17'), page('chat/2', 'chats', '2026-12-16'),
+    page('me/profile', 'a', '2026-12-17'), page('me/goals', 'b', '2026-12-17'),
+    page('lone/1', 'a', '2026-12-17'), page('lone/2', 'b', '2026-12-17'),
+    page('free/1', null, '2026-12-17', ['a/hub']),
+  ];
+  return { pages, lobes };
+}
+// a big synthetic galaxy: n pages over k lobes (the last is the chats), two links each (a tenth
+// have none)
+function big(n, k) {
+  let s = 12345;
+  const rnd = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const lobes = Array.from({ length: k }, (_, j) => ({ id: 'L' + j, archive: j === k - 1 }));
+  const ids = Array.from({ length: n }, (_, i) => 'p' + i);
+  const pages = ids.map((id, i) => {
+    const ago = Math.floor(rnd() * rnd() * 400);
+    const d = new Date(Date.UTC(2026, 11, 17) - ago * 864e5).toISOString().slice(0, 10);
+    // a vault's links are mostly to neighbours (the same part of the vault), not to random pages
+    const near = () => ids[Math.min(n - 1, Math.max(0, i + Math.floor(rnd() * 200) - 100))];
+    return page(id, 'L' + (i % k), d, rnd() < 0.1 ? [] : [near(), near()]);
+  });
+  return { pages, lobes };
+}
+"""
+
+
+def run(body: str, tmp_path):
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("needs node")
+    script = tmp_path / "h.cjs"
+    script.write_text(PRELUDE + body, encoding="utf-8")
+    r = subprocess.run(
+        [node, str(script), str(BRAIN_JS)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=120,
+    )
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
+
+
+def test_same_input_same_bytes_and_order_free(tmp_path):
+    o = run(
+        r"""
+const { pages, lobes } = small();
+const a = G.layout(pages, lobes, TODAY), b = G.layout(pages, lobes, TODAY);
+// the pages arrive in another order (5 is coprime to 17: a permutation): every page is still in
+// the same place, now and later
+const other = pages.map((p, i) => pages[(i * 5) % pages.length]);
+const c = G.layout(other, lobes, TODAY);
+const moved = pages.filter((p) => [0, 90].some((t) =>
+  where(a, p.id, t).some((v, q) => v !== where(c, p.id, t)[q])));
+console.log(JSON.stringify({ orbit: same(a.orbit, b.orbit), sys: same(a.sys, b.sys),
+  ids: JSON.stringify(a.ids) === JSON.stringify(b.ids), n: new Set(other).size,
+  reordered: c.ids[1] !== a.ids[1], moved: moved.map((p) => p.id) }));
+""",
+        tmp_path,
+    )
+    assert o["orbit"] and o["sys"] and o["ids"]
+    assert o["n"] == 17 and o["reordered"]  # the test really did reorder
+    assert o["moved"] == []
+
+
+def test_sun_and_orbit_ranks(tmp_path):
+    o = run(
+        r"""
+const { pages, lobes } = small();
+const lay = G.layout(pages, lobes, TODAY);
+// t/a and t/b have one link each, t/c none: the sun is the lowest id of the tie
+const tie = G.layout([page('t/b', 't', '2026-12-01', ['t/a']),
+  page('t/a', 't', '2026-12-02', ['t/b']), page('t/c', 't', '2026-12-02')], [{ id: 't' }], TODAY);
+const sysA = lay.sys.slice(0, 5), e = where(lay, 'a/hub');
+console.log(JSON.stringify({ sunR: radius(lay, 'a/hub'), sunAt: [e[0], e[2]],
+  centre: [sysA[0], sysA[2]],
+  days: ['a/new', 'a/mid', 'a/old', 'a/none'].map((id) => radius(lay, id)),
+  tieSun: radius(tie, 't/a'), tieOther: radius(tie, 't/b'), R: sysA[3],
+  b: ['b/x', 'b/y', 'b/z'].map((id) => radius(lay, id)) }));
+""",
+        tmp_path,
+    )
+    assert o["sunR"] == 0  # a/hub has four links
+    assert o["sunAt"] == pytest.approx(o["centre"], abs=1e-3)
+    new, mid, old, none = o["days"]
+    assert 0 < new < mid < old < none <= o["R"] + 1e-3  # newest innermost, no date outermost
+    assert o["tieSun"] == 0 and o["tieOther"] > 0
+    b_x, b_y, b_z = o["b"]
+    assert b_x == 0 and 0 < b_y < b_z  # b/x has two links; b/y is newer than b/z
+
+
+def test_only_a_busy_lobe_turns(tmp_path):
+    o = run(
+        r"""
+const { pages, lobes } = small();
+const lay = G.layout(pages, lobes, TODAY);
+const of = (ids) => ids.map((id) => speed(lay, id));
+console.log(JSON.stringify({
+  quiet: of(['c/x', 'c/y']),  // nothing touched in 7 days
+  busy: of(['b/x', 'b/y', 'b/z']),  // all touched within 7 days
+  partlyBusy: of(['a/hub', 'a/new', 'a/mid', 'a/old', 'a/none']),
+  act: [lay.sys[4], lay.sys[9], lay.sys[14]],
+  inner: speed(lay, 'a/new') > speed(lay, 'a/mid') }));
+""",
+        tmp_path,
+    )
+    assert o["quiet"] == [0, 0]
+    assert all(s > 0 for s in o["busy"])
+    assert all(s > 0 for s in o["partlyBusy"])
+    assert o["act"] == pytest.approx([1 / 5, 1, 0])  # a: 1 of 5 pages; b: 3 of 3; c: none
+    assert o["inner"]  # Kepler: a nearer orbit is faster
+
+
+def test_systems_clear_orphans_outside_you_and_chats_inside(tmp_path):
+    o = run(
+        r"""
+const { pages, lobes } = big(3000, 41);
+pages.push(page('me/a', 'L0', '2026-12-17'), page('me/b', 'L1', '2026-12-17'),
+  page('nolobe', 'zzz', '2026-12-17', ['p1']));
+const lay = G.layout(pages, lobes, TODAY);
+const S = [];
+for (let k = 0; k < lobes.length; k++) {
+  const R = lay.sys[5 * k + 3];
+  if (R > 0) S.push({ x: lay.sys[5 * k], z: lay.sys[5 * k + 2], R });
+}
+const far = (s) => Math.hypot(s.x, s.z);
+let gap = Infinity;
+for (let i = 0; i < S.length; i++) {
+  for (let j = i + 1; j < S.length; j++) {
+    gap = Math.min(gap, Math.hypot(S[i].x - S[j].x, S[i].z - S[j].z) - S[i].R - S[j].R);
+  }
+}
+const edge = Math.max(...S.map((s) => far(s) + s.R));
+const inner = Math.min(...S.map((s) => far(s) - s.R));
+const drift = lay.ids.filter((_, i) => lay.drift[i]);
+const driftIn = drift.filter((id) => {
+  const p = where(lay, id, 123);
+  return Math.hypot(p[0], p[2]) <= edge;
+});
+// each page's lobe, to tell the chats and You from the planets
+const lobeOf = (i) => lobes.find((l) => l.id === pages[i].cluster);
+const radii = (f) => lay.ids.filter((id, i) => f(id, lobeOf(i))).map((id) => radius(lay, id));
+// a planet never leaves its system, whatever the time
+let out = 0;
+lay.ids.forEach((id, i) => {
+  const k = lobes.indexOf(lobeOf(i));
+  if (lay.drift[i] || id.startsWith('me/') || lobes[k].archive) return;
+  const q = where(lay, id, 5000);
+  const away = Math.hypot(q[0] - lay.sys[5 * k], q[2] - lay.sys[5 * k + 2]);
+  if (away > lay.sys[5 * k + 3] + 1e-2) out++;
+});
+console.log(JSON.stringify({ systems: S.length, gap, inner, near: Math.min(...S.map(far)),
+  me: radii((id) => id.startsWith('me/')),
+  chats: radii((id, l) => l && l.archive && !id.startsWith('me/')),
+  drift: drift.length, driftIn: driftIn.length, noLobeDrifts: drift.includes('nolobe'), out }));
+""",
+        tmp_path,
+    )
+    assert o["systems"] >= 35
+    assert o["gap"] > 0  # centre distance > Ri + Rj for every pair
+    assert o["drift"] > 20 and o["driftIn"] == 0 and o["noLobeDrifts"]
+    assert o["out"] == 0
+    me, chats = o["me"], o["chats"]
+    assert len(me) == 2 and len(chats) > 50
+    assert all(0.2 * o["near"] - 1e-3 <= r <= 0.3 * o["near"] + 1e-3 for r in me)
+    assert max(me) < min(chats) and max(chats) < o["inner"]  # You, then the belt, then the systems
+
+
+def test_link_count_matches_the_engines(tmp_path):
+    o = run(
+        r"""
+const { pages, lobes } = big(3000, 9);
+// two-way links, a link to nobody, a link to itself: none may change the count
+pages[5].links.push('p6', 'nobody', 'p5'); pages[6].links.push('p5');
+const a = G.layout(pages, lobes, TODAY), b = G.layout(pages, lobes, TODAY, degreesOf(pages));
+console.log(JSON.stringify({ same: same(a.orbit, b.orbit),
+  drift: a.drift.reduce((n, v) => n + v, 0) }));
+""",
+        tmp_path,
+    )
+    assert o["same"] and o["drift"] > 10
+
+
+@pytest.mark.perf
+def test_layout_50k_pages_40_lobes_under_50_ms(tmp_path):
+    # with the links already counted (the brain has them, and passes them), and from `links` alone
+    o = run(
+        r"""
+const { pages, lobes } = big(50000, 40);
+const deg = degreesOf(pages), median = (d) => {
+  const ms = [];
+  for (let r = 0; r < 5; r++) {
+    const t = performance.now();
+    G.layout(pages, lobes, TODAY, d);
+    ms.push(performance.now() - t);
+  }
+  return ms.sort((a, b) => a - b)[2];
+};
+console.log(JSON.stringify({ counted: median(deg), alone: median(undefined) }));
+""",
+        tmp_path,
+    )
+    assert o["counted"] < 50, o
+    assert o["alone"] < 100, o
