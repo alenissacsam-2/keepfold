@@ -21,6 +21,7 @@ if sys.platform != "win32":  # installer/app_exe.py needs Windows' ctypes (HRESU
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "installer"))  # setup_app imports app_exe from beside it
 import app_exe  # noqa: E402
+import setup_acl  # noqa: E402
 import setup_locations  # noqa: E402
 import setup_names  # noqa: E402
 import setup_processes  # noqa: E402
@@ -32,7 +33,14 @@ setup_app = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(setup_app)
 
 # every installer module a test may patch (grows as setup_app splits)
-SETUP_MODULES = (setup_app, setup_names, setup_locations, setup_registry, setup_processes)
+SETUP_MODULES = (
+    setup_app,
+    setup_names,
+    setup_locations,
+    setup_registry,
+    setup_processes,
+    setup_acl,
+)
 
 
 def _patch(monkeypatch, name, value):

@@ -167,22 +167,20 @@ def test_owner_only_reads_the_dacl():
 @win_only
 def test_installer_locks_a_new_install_folder_only(tmp_path, monkeypatch):
     """KeepfoldSetup.exe's twin; LOCALAPPDATA is the test home's (conftest)."""
-    import importlib.util
     from pathlib import Path
 
     root = Path(__file__).resolve().parent.parent
     monkeypatch.syspath_prepend(str(root / "installer"))
-    spec = importlib.util.spec_from_file_location("setup_app", root / "installer" / "setup_app.py")
-    setup_app = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(setup_app)
+    import setup_acl
+
     d = tmp_path / "Programs" / "Keepfold"
     d.mkdir(parents=True)
-    assert setup_app.lock_down(d).startswith("only you")
+    assert setup_acl.lock_down(d).startswith("only you")
     assert owner_only(d)
-    monkeypatch.setattr(setup_app, "_local", lambda: Path("Q:\\AppData\\Local"))
+    monkeypatch.setattr(setup_acl, "_local", lambda: Path("Q:\\AppData\\Local"))
     other = tmp_path / "other"
     other.mkdir()
-    assert "another drive" in setup_app.lock_down(other) and not owner_only(other)
+    assert "another drive" in setup_acl.lock_down(other) and not owner_only(other)
 
 
 # ---- vault git runs no hooks -----------------------------------------------------------------
