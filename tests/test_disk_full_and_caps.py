@@ -1,4 +1,4 @@
-"""G05 a full disk and G23 size caps: a failed write changes nothing and says disk_full; an
+"""a full disk and size caps: a failed write changes nothing and says disk_full; an
 oversized event or page is refused with the limit; importers cut a page instead of failing."""
 
 import errno

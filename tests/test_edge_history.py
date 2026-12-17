@@ -1,4 +1,4 @@
-"""R60 G4: the night pass `edges` logs the typed frontmatter edges as events (an add or a drop,
+"""the night pass `edges` logs the typed frontmatter edges as events (an add or a drop,
 50 an event), and `edges_as_of` folds those events back to the links Keepfold knew on a day.
 Nothing here is stored beside the events; body [[links]] and private pages stay out."""
 

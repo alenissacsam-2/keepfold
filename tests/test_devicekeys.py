@@ -1,4 +1,4 @@
-"""R77 (R37 T8): device keys, the signed device list and the sync envelope. Two simulated devices
+"""(T8): device keys, the signed device list and the sync envelope. Two simulated devices
 are two temp HOMEs with credstore's file store, one shared temp vault. No real credential store,
 no real ~/.keepfold."""
 

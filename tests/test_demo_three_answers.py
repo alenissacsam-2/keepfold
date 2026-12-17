@@ -1,4 +1,4 @@
-"""B4 T3: the "three honest answers" demo (docs/demo-three-answers.md): what is my rent now, what
+"""T3: the "three honest answers" demo (docs/demo-three-answers.md): what is my rent now, what
 was it in March, did I ever tell you my blood group. The facts go in through the tools an AI app
 uses; set KEEPFOLD_DEMO_PRINT=1 and run with -s to print the three answers as the doc shows them."""
 

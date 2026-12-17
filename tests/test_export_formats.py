@@ -1,4 +1,4 @@
-"""R26: `keepfold export notes --format okf|mem`. Both validate; a private page and a forgotten
+"""`keepfold export notes --format okf|mem`. Both validate; a private page and a forgotten
 phrase never reach either; the tombstone shows in audit/tombstones.jsonl without its text; an
 unknown frontmatter key survives; an unchanged vault exports the same items and checksums."""
 

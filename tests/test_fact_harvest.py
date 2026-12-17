@@ -302,7 +302,7 @@ def test_tonight_lists_a_pass_with_its_undo_and_the_receipt_names_it(root):
     assert fh.ledger(Vault(root))["reject"] == 1  # the undo is the owner's reject
 
 
-# ---- R6a Tier 0 and G-Q9-14 in a pass -----------------------------------------------------
+# ---- Tier 0 and G-Q9-14 in a pass -----------------------------------------------------
 
 
 def test_tier0_saves_with_no_model_and_a_later_model_pass_adds_only_its_own(root):

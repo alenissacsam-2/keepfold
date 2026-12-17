@@ -1,4 +1,4 @@
-"""R37 T4: `keepfold export notes --encrypt` and `keepfold export open`. Round trip, every format;
+"""T4: `keepfold export notes --encrypt` and `keepfold export open`. Round trip, every format;
 the private-page and forgotten-text rules hold inside the sealed file; no redaction key goes in; no
 plaintext is left (Done check 3, for exports, also after a failure and a Ctrl-C); a wrong passphrase
 gives `sealed_wrong_key`; a hostile archive is refused by `export open`; an existing DEST is never

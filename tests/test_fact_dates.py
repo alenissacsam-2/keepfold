@@ -1,4 +1,4 @@
-"""R07: a replaced claim closes on the day its replacement starts, and a question that names a
+"""a replaced claim closes on the day its replacement starts, and a question that names a
 past range ("where did I live in July 2026") is answered by the claim lines that held then: a
 fold of the pages and the log at query time, with nothing stored."""
 

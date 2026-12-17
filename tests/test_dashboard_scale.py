@@ -1,4 +1,4 @@
-"""R58 T8b: the dashboard's data blob over a synthetic vault is byte for byte what the code before
+"""T8b: the dashboard's data blob over a synthetic vault is byte for byte what the code before
 the 50k speed-up (brainmap's snap to the nearest sample) built. Change BLOB_SHA256 only for a
 change of the blob itself. (Until the dashboard cut-over it pinned the whole old page; the page is
 now a built bundle with its own tests, so the blob, which the scale work cares about, is pinned.

@@ -1,4 +1,4 @@
-"""G32: the exam-day cram sheet: nearest or named test, weakest first, the 25 cap, hostile note
+"""the exam-day cram sheet: nearest or named test, weakest first, the 25 cap, hostile note
 text inert, --out inside and outside the vault, --json, and a stdout run that changes nothing."""
 
 import hashlib

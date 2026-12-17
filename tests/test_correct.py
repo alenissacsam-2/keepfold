@@ -1,4 +1,4 @@
-"""B5 T1: `keepfold correct` finds every place one wrong claim lives and proposes one fix per
+"""T1: `keepfold correct` finds every place one wrong claim lives and proposes one fix per
 place; it never writes a page. Only about-me lines can wait in the Review, so only those are
 proposed; the other places are listed with their new line to type in by hand."""
 

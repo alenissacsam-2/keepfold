@@ -122,10 +122,10 @@ def instructions(root, client, **kw):
 
 
 def test_core_in_instructions_per_client(vroot, monkeypatch):
-    """A29 (PLAN-0.7 §4.6): the client's core also rides in the server instructions, for apps
+    """A29 (PLAN-0.7): the client's core also rides in the server instructions, for apps
     that defer tool definitions (tool search) and so never read keepfold_prime's description.
     The same lines and scopes as tools/list, at most 500 characters; INSTRUCTIONS unchanged
-    above it. Relayed, agent, exposed, held and private lines never appear (D6 T6)."""
+    above it. Relayed, agent, exposed, held and private lines never appear (T6)."""
     from keepfold import claims, review
     from keepfold.events import EventLog
 

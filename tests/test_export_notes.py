@@ -1,4 +1,4 @@
-"""D15 §1.3 and §5: `keepfold export notes DEST`, the vault as a folder other tools read. A
+"""and: `keepfold export notes DEST`, the vault as a folder other tools read. A
 canary in every kind of private page never reaches DEST; guesses get (ask), the user's own lines
 don't; levels.csv matches replay; DEST must be new or empty and outside the vault; every
 --plain-links link resolves; --include-private needs a real terminal and the OS check."""

@@ -1,4 +1,4 @@
-"""R57: the embedder's cold start. No model, no network: a stub stands in for the session."""
+"""the embedder's cold start. No model, no network: a stub stands in for the session."""
 
 import json
 import subprocess
@@ -160,7 +160,7 @@ def test_a_light_failure_falls_back_to_fastembed(pinned_dir, monkeypatch):
 
 
 def test_default_providers_are_the_cpu_list_and_fastembed_gets_no_kwarg(monkeypatch, tmp_path):
-    """R64 T4: with the default PROVIDERS today's fastembed call is unchanged, for both models."""
+    """T4: with the default PROVIDERS today's fastembed call is unchanged, for both models."""
     assert semantic.PROVIDERS == ["CPUExecutionProvider"]
     monkeypatch.setattr(semantic, "models_dir", lambda: tmp_path)
     got = []

@@ -1,4 +1,4 @@
-"""R78: the Helm chart and Dockerfile for the team server. No helm, cluster or download needed;
+"""the Helm chart and Dockerfile for the team server. No helm, cluster or download needed;
 `helm lint` and `helm template` run only when `helm` is on PATH."""
 
 import re

@@ -1,6 +1,6 @@
-"""R72 T6: the fold checkpoints on disk. A slot (`.keepfold/folds/levels-latest.json.z`) plus the
+"""T6: the fold checkpoints on disk. A slot (`.keepfold/folds/levels-latest.json.z`) plus the
 event files' tails gives the same answer as a full fold, through every invalidation row of the
-plan (§4): a ledger change, a late older event, a conflict copy, a shrunk file, an mtime change
+plan: a ledger change, a late older event, a conflict copy, a shrunk file, an mtime change
 with the same bytes, a torn temp file, corrupt JSON, a wrong sum, a code change, an inputs change,
 a read-only folder. A slot is untrusted on load. Made-up vaults only."""
 

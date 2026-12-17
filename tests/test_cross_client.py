@@ -1,4 +1,4 @@
-"""EDGE B7 T1: one learner model for every AI app. App A fails a question; app B sees it in its
+"""EDGE T1: one learner model for every AI app. App A fails a question; app B sees it in its
 prime and in tonight's plan (Today.md); B's grade folds into the same concept level as A's."""
 
 from datetime import UTC, datetime

@@ -1,5 +1,5 @@
-"""R72 T4: the K registrations of the claim, review, origin, harvest and prime folds equal the
-reference function over the whole log (the §5.2 declaration test), hit after an unrelated
+"""T4: the K registrations of the claim, review, origin, harvest and prime folds equal the
+reference function over the whole log (the declaration test), hit after an unrelated
 event (a touch) and miss after a relevant one, on every shape of history foldgen and the
 claim shapes below can draw, on the fixture vault and event fixtures, and with the page
 generation, the day, the client and the file inputs in the key. A kind missing from a Spec fails

@@ -218,7 +218,7 @@ SKILL_ONLY = {
     "keepfold_context",
     "keepfold_as_me",
 }
-OPT_IN = {"keepfold_clip"}  # listed under either profile while web.agent_fetch is on (W7)
+OPT_IN = {"keepfold_clip"}  # listed under either profile while web.agent_fetch is on
 
 
 def test_five_skill_calls_match_the_five(tools, five_tools):
