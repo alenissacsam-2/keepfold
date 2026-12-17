@@ -472,6 +472,7 @@ class SetupWindow:
             self.root.after(3000, self.root.destroy)
         else:
             self.offer_open()
+        return None
 
     def moved_note(self, moved: tuple) -> None:
         """Installed, but the Cortex data did not move: 2 (an old Cortex holds files) can be
@@ -499,6 +500,7 @@ class SetupWindow:
         self.progress = self.progress._replace(status=f"Keepfold is {self.verb}.")
         self.paint()
         self.offer_open()
+        return None
 
     def open_app(self) -> None:
         start_app(self.opts.dir)

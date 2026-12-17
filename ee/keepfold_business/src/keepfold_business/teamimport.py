@@ -567,6 +567,7 @@ class Router:
             if form == "unclaimed":
                 return self.add(("u", _hid(self.root, val)), held, "held_to_unclaimed")
         self.n["held_dropped"] += 1
+        return None
 
     def role(self, rec: memrec.Record) -> None:
         """Note a person record's role as a grant on its mapped space, else count it listed."""
