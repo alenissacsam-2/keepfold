@@ -24,6 +24,7 @@ import app_exe  # noqa: E402
 import setup_acl  # noqa: E402
 import setup_cortex  # noqa: E402
 import setup_delete  # noqa: E402
+import setup_dialogs  # noqa: E402
 import setup_install  # noqa: E402
 import setup_locations  # noqa: E402
 import setup_names  # noqa: E402
@@ -50,6 +51,7 @@ SETUP_MODULES = (
     setup_uninstall,
     setup_install,
     setup_theme,
+    setup_dialogs,
 )
 
 
@@ -537,7 +539,7 @@ def test_in_use_lists_only_programs_inside_the_folder(tmp_path):
     got = setup_app.in_use(d, procs)
     assert [pid for pid, _ in got] == ([101, 102] if os.name == "nt" else [101])
     assert setup_app.in_use(d, []) == []
-    assert setup_app.in_use_text(got[:1]).startswith("Keepfold is in use by 1 program (")
+    assert setup_processes.in_use_text(got[:1]).startswith("Keepfold is in use by 1 program (")
 
 
 def test_install_refuses_while_keepfold_runs_and_kills_nothing(
