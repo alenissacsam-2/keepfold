@@ -35,6 +35,8 @@ from collections.abc import Iterator
 from itertools import groupby
 from typing import NamedTuple
 
+from keepfold import langpack
+
 # the version of `guess`'s rule, recorded with each guess (change.rests.rule); `pages` trusts
 # only guesses of this version
 RULE = 1
@@ -67,6 +69,12 @@ _STOP = frozenset(
         "नहीं अब एक इस उस कर करना करता रहता "
         "ഞാൻ എന്റെ ഒരു ആണ് ആയി ഉണ്ട് ഇല്ല അത് ഇത് ഈ ആ ഉം എന്ന പോലെ ഇപ്പോൾ ആകണം"
     ).split()
+)
+# the function words no name pair or content word holds: _STOP and the language packs' stopwords
+# (Bengali, Urdu, Marathi, Telugu, Tamil, Nepali, in script and romanised). Not the sound keys'
+# `_stop_skels`: those stay _STOP's.
+_NOT_NAME = _STOP | frozenset(
+    w.casefold() for part in ("script", "roman") for w in langpack.merged("stopwords", part)
 )
 _MONTHS = frozenset(
     "January February March April May June July August September October "
@@ -111,7 +119,7 @@ def _word_pairs(text: str, tokens: list) -> set[str]:
         if plain and text[plain[-1].end() : m.start()].strip():
             plain = []
         w = m.group().casefold()
-        if strong or num or _HAN.search(w) or w in _STOP or len(w) < 2:
+        if strong or num or _HAN.search(w) or w in _NOT_NAME or len(w) < 2:
             plain = []
             continue
         if plain:
@@ -165,7 +173,7 @@ def _words(text: str) -> set[str]:
         w
         for m in _TOKEN.finditer(text)
         if len(w := m.group().casefold()) >= 4
-        and w not in _STOP
+        and w not in _NOT_NAME
         and not w.isdigit()
         and not _HAN.search(w)
     }
