@@ -57,12 +57,11 @@ import html
 import json
 import re
 import time
-from datetime import UTC, datetime
 from urllib.parse import urlencode
 
 from keepfold_business import conn
-from keepfold_business.conn_answer import digest_of, json_object, load_cursor
-from keepfold_business.conn_sync import Denied, NotFound, Stop, SyncError
+from keepfold_business.conn_answer import digest_of, iso_time, json_object, load_cursor
+from keepfold_business.conn_sync import NotFound, Stop, SyncError, bearer_token
 
 HOST = "api.hubapi.com"
 BASE = f"https://{HOST}"
@@ -197,11 +196,8 @@ def _ms(v) -> int:
         return 0
     if v.isdigit():
         return int(v)
-    try:
-        t = datetime.fromisoformat(v)
-    except ValueError:
-        return 0
-    return int((t if t.tzinfo else t.replace(tzinfo=UTC)).timestamp() * 1000)
+    t = iso_time(v)
+    return 0 if t is None else int(t.timestamp() * 1000)
 
 
 def _plain(s: str) -> str:
@@ -311,12 +307,7 @@ class HubSpot:
     # -- auth
 
     def auth(self, secret: bytes, http) -> dict[str, str]:
-        try:
-            token = secret.decode("ascii").strip()
-        except UnicodeDecodeError:
-            raise Denied("bad_credential") from None
-        if not TOKEN_RE.fullmatch(token):
-            raise Denied("bad_credential")
+        token = bearer_token(secret, TOKEN_RE)
         return {"Authorization": f"Bearer {token}"}
 
     # -- calls
@@ -542,10 +533,7 @@ class HubSpot:
             else [p for x in r["parents"] if self._mirrored(http, p := self._light(http, x))]
         )
         readers = frozenset().union(*(self._readers(http, h) for h in homes))  # type: ignore[arg-type]
-        digest = digest_of(*sorted(readers))
-        if digest == etag:
-            raise conn.Unchanged
-        return conn.Acl(scope, readers, False, digest)
+        return conn.acl_unless_unchanged(scope, readers, etag, digest_of(*sorted(readers)))
 
     # -- changes
 
