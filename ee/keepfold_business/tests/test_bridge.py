@@ -8,6 +8,7 @@ import os
 import sys
 import threading
 import time
+from functools import partial
 
 import anyio
 import pytest
@@ -118,7 +119,15 @@ def test_a_bad_token_is_an_error_not_a_hang(live, tmp_path):
         app_write, from_bridge = anyio.create_memory_object_stream(10)
         async with anyio.create_task_group() as tg:
             tg.start_soon(
-                bridge.relay, url + "/mcp", "kft_" + "z" * 43, str(ca), app_read, app_write, "t"
+                partial(
+                    bridge.relay,
+                    url + "/mcp",
+                    "kft_" + "z" * 43,
+                    str(ca),
+                    app_read,
+                    app_write,
+                    instance="t",
+                )
             )
             await to_bridge.send(
                 SessionMessage(

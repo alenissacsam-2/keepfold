@@ -1,10 +1,7 @@
 {
  "files": {
   "(jscpd)": {
-   "dup_lines": 803
-  },
-  "ee/keepfold_business/src/keepfold_business/access.py": {
-   "private_ids": 2
+   "dup_lines": 793
   },
   "ee/keepfold_business/src/keepfold_business/audit.py": {
    "cognitive": 2,
@@ -12,19 +9,8 @@
    "private_ids": 5,
    "returns": 2
   },
-  "ee/keepfold_business/src/keepfold_business/bridge.py": {
-   "cognitive": 1,
-   "positional_args": 1,
-   "private_ids": 2
-  },
   "ee/keepfold_business/src/keepfold_business/cascade.py": {
-   "cognitive": 6,
-   "cyclomatic": 4,
-   "long_functions": 2,
-   "nested_blocks": 9,
-   "positional_args": 2,
-   "private_ids": 20,
-   "returns": 1
+   "positional_args": 1
   },
   "ee/keepfold_business/src/keepfold_business/cli.py": {
    "private_ids": 2
@@ -111,16 +97,8 @@
    "cognitive": 2,
    "private_ids": 2
   },
-  "ee/keepfold_business/src/keepfold_business/exports.py": {
-   "long_functions": 1,
-   "nested_blocks": 1,
-   "private_ids": 7
-  },
   "ee/keepfold_business/src/keepfold_business/federate.py": {
-   "cognitive": 1,
-   "cyclomatic": 1,
-   "positional_args": 3,
-   "private_ids": 13
+   "positional_args": 1
   },
   "ee/keepfold_business/src/keepfold_business/groups.py": {
    "cognitive": 1,
@@ -143,9 +121,6 @@
    "cognitive": 2,
    "cyclomatic": 2,
    "long_functions": 1
-  },
-  "ee/keepfold_business/src/keepfold_business/kms.py": {
-   "private_ids": 2
   },
   "ee/keepfold_business/src/keepfold_business/license.py": {
    "private_ids": 7
@@ -191,18 +166,6 @@
    "long_functions": 1,
    "private_ids": 2
   },
-  "ee/keepfold_business/src/keepfold_business/root.py": {
-   "cognitive": 1,
-   "private_ids": 8
-  },
-  "ee/keepfold_business/src/keepfold_business/rootbackup.py": {
-   "cognitive": 4,
-   "cyclomatic": 3,
-   "long_functions": 3,
-   "nested_blocks": 7,
-   "positional_args": 2,
-   "private_ids": 10
-  },
   "ee/keepfold_business/src/keepfold_business/saml.py": {
    "cognitive": 2,
    "cyclomatic": 2,
@@ -220,16 +183,6 @@
    "cyclomatic": 2,
    "private_ids": 2,
    "returns": 1
-  },
-  "ee/keepfold_business/src/keepfold_business/share.py": {
-   "private_ids": 3,
-   "returns": 1
-  },
-  "ee/keepfold_business/src/keepfold_business/spaces.py": {
-   "cognitive": 1,
-   "nested_blocks": 1,
-   "positional_args": 1,
-   "private_ids": 6
   },
   "ee/keepfold_business/src/keepfold_business/store.py": {
    "cognitive": 2,

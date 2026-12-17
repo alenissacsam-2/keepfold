@@ -1,4 +1,4 @@
-"""R37 D4/T5a, T5b: key-service adapters for sealed backups (BYOK). Four classes implement core's
+"""Key-service adapters for sealed backups (BYOK). Four classes implement core's
 `keepfold.backupkeys.KeyWrapper`, and `pyproject.toml` lists them under the entry-point group
 `keepfold.kms`, so the core finds them without importing this package:
 

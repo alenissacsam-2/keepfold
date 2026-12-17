@@ -23,18 +23,19 @@ from keepfold_business import config as cfgmod
 from keepfold_business import tls
 
 DIRS = ("server", "server/audit", "server/tls", "server/logs", "server/exports", "users", "spaces")
-EVAL_DAYS = 30  # the evaluation length (design §7.3); license.py (B3) owns the rules
+EVAL_DAYS = 30  # the evaluation length; license.py owns the rules
 BOOTSTRAP_HOURS = 72
 
 
 def db_path(root: Path) -> Path:
+    """`server/team.db` of the team root."""
     return Path(root) / "server" / "team.db"
 
 
 def _db(root: Path) -> sqlite3.Connection:
-    """`server/team.db` with the settings table. shortcut: the table is created here as the
-    design's `settings(key, value)` until kb/store.py (B2) owns the schema; B2 must keep that
-    shape and use CREATE TABLE IF NOT EXISTS."""
+    """`server/team.db` with the settings table. shortcut: `init` runs before store.py has made
+    the rest of the schema, so the table is made here too; both must keep this shape and use
+    CREATE TABLE IF NOT EXISTS."""
     con = sqlite3.connect(db_path(root))
     con.execute("PRAGMA journal_mode=WAL")
     con.execute("PRAGMA secure_delete=ON")
@@ -43,21 +44,23 @@ def _db(root: Path) -> sqlite3.Connection:
 
 
 def setting(root: Path, key: str) -> str | None:
+    """The value of settings row `key`, or None."""
     with _db(root) as con:
         row = con.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
     return row[0] if row else None
 
 
 def set_setting(root: Path, key: str, value: str, *, replace: bool = True) -> None:
+    """Write settings row `key`; with `replace` False an existing row stays."""
     verb = "INSERT OR REPLACE" if replace else "INSERT OR IGNORE"
     with _db(root) as con:  # `with` commits
         con.execute(f"{verb} INTO settings (key, value) VALUES (?, ?)", (key, value))
 
 
 def audit(root: Path, action: str, **meta) -> None:
-    """One audit record by the server itself. shortcut: kb/audit.py is B5's; until it lands the
-    server log (written by the caller) is the only trace. Its closed action list must hold
-    `server.start` (meta `unencrypted_disk`) and `server.stop`."""
+    """One audit record by the server itself; without the audit module the server log (written by
+    the caller) is the only trace. Its closed action list must hold `server.start` (meta
+    `unencrypted_disk`) and `server.stop`."""
     try:
         from keepfold_business import audit as chain
     except ModuleNotFoundError as e:
@@ -68,6 +71,7 @@ def audit(root: Path, action: str, **meta) -> None:
 
 
 def base_url(cfg: cfgmod.TeamConfig) -> str:
+    """The https address of the team server, without the port when it is 443."""
     port = "" if cfg.port == 443 else f":{cfg.port}"
     return f"https://{cfg.hosts[0]}{port}"
 
@@ -112,7 +116,7 @@ def disks(
     root: Path, cfg: cfgmod.TeamConfig, runner: Callable = fde.run, system: str | None = None
 ) -> list[str]:
     """Why each volume that must be encrypted is not (empty: all good). The team root's volume and
-    the backup folder's (design §6.1); unknown counts as off."""
+    the backup folder's; unknown counts as off."""
     targets = [("team root", Path(root))] + (
         [("backup folder", Path(cfg.backup_dir))] if cfg.backup_dir else []
     )
@@ -161,6 +165,38 @@ def service_unit(root: Path) -> str:
 Row = tuple[str, str, str, str]
 
 
+def _disk_rows(
+    root: Path, cfg: cfgmod.TeamConfig, runner: Callable, system: str | None
+) -> list[Row]:
+    """One FAIL row per volume that is not known to be encrypted, else one PASS row."""
+    problems = disks(root, cfg, runner, system)
+    if not problems:
+        return [("PASS", "Disk encryption", "the team root and backup folder are encrypted", "")]
+    return [
+        (
+            "FAIL",
+            "Disk encryption",
+            p,
+            "Or start with --accept-unencrypted-disk (audited, shown as a banner).",
+        )
+        for p in problems
+    ]
+
+
+def _tls_row(root: Path, cfg: cfgmod.TeamConfig) -> Row:
+    """PASS with the CA fingerprint when the server's TLS material is in order, else FAIL."""
+    try:
+        m = tls.ensure(root, cfg) if (root / "server").is_dir() else None
+        return (
+            "PASS",
+            "TLS",
+            "TLS 1.3 only" + (f"; CA fingerprint {tls.fingerprint(m.ca)}" if m and m.ca else ""),
+            "",
+        )
+    except (OSError, ValueError, cfgmod.ConfigError) as e:
+        return ("FAIL", "TLS", f"{type(e).__name__}", "Check team.yaml's tls settings.")
+
+
 def doctor_rows(root: Path, runner: Callable = fde.run, system: str | None = None) -> list[Row]:
     """(status, name, detail, fix) rows for a team root, like the core doctor's."""
     root = Path(root).resolve()
@@ -178,33 +214,8 @@ def doctor_rows(root: Path, runner: Callable = fde.run, system: str | None = Non
                 f"Run `keepfold business init {root}`.",
             )
         )
-    problems = disks(root, cfg, runner, system)
-    rows += [
-        (
-            "FAIL",
-            "Disk encryption",
-            p,
-            "Or start with --accept-unencrypted-disk (audited, shown as a banner).",
-        )
-        for p in problems
-    ]
-    if not problems:
-        rows.append(
-            ("PASS", "Disk encryption", "the team root and backup folder are encrypted", "")
-        )
-    try:
-        m = tls.ensure(root, cfg) if (root / "server").is_dir() else None
-        rows.append(
-            (
-                "PASS",
-                "TLS",
-                "TLS 1.3 only"
-                + (f"; CA fingerprint {tls.fingerprint(m.ca)}" if m and m.ca else ""),
-                "",
-            )
-        )
-    except (OSError, ValueError, cfgmod.ConfigError) as e:
-        rows.append(("FAIL", "TLS", f"{type(e).__name__}", "Check team.yaml's tls settings."))
+    rows += _disk_rows(root, cfg, runner, system)
+    rows.append(_tls_row(root, cfg))
     rows.append(
         (
             "PASS" if cfg.zero_egress else "WARN",
@@ -223,8 +234,6 @@ def _connectors(root: Path) -> list[Row]:
     """A space with a reserved id (`conn`, `conn-…`: connector refs use them) fails, and the sync
     job stays off; each connector shows its scopes (a stale one hides its items) and last error
     word. Nothing is made: no team.db yet means no rows."""
-    from keepfold_business import conn
-    from keepfold_business.conn_store import ConnStore
     from keepfold_business.store import Store, db_path, reserved_space
 
     if not db_path(root).is_file():
@@ -247,49 +256,43 @@ def _connectors(root: Path) -> list[Row]:
         if bad
         else []
     )
-    for c in cons:
-        rd = ConnStore.reader(root, c["id"], c["kind"])
-        if rd is None:
-            rows.append(
-                (
-                    "PASS",
-                    f"Connector {c['id']}",
-                    "not synced yet" if c["enabled"] else "turned off",
-                    "",
-                )
-            )
-            continue
-        try:
-            n, err = rd.counts(conn.settings(c["config"]).stale_after), rd.get_cursor("sync:err")
-        except (sqlite3.Error, ValueError) as e:  # one bad store or config: a row, not a crash
-            rows.append(
-                (
-                    "WARN",
-                    f"Connector {c['id']}",
-                    f"cannot be read ({type(e).__name__})",
-                    "The next sync sets a damaged store aside and fills a new one.",
-                )
-            )
-            continue
-        finally:
-            rd.close()
-        rows.append(
-            (
-                "WARN" if n["stale"] or err else "PASS",
-                f"Connector {c['id']}",
-                f"{n['items']} items; scopes: {n['ok']} fresh, {n['stale']} stale (hidden), "
-                f"{n['unknown']} waiting for their access list"
-                + (f"; last sync error: {err}" if err else "")
-                + ("" if c["enabled"] else "; turned off"),
-                "",
-            )
+    return rows + [_connector_row(root, c) for c in cons]
+
+
+def _connector_row(root: Path, c: dict) -> Row:
+    """The doctor row of one connector: its item and scope counts and its last sync error word."""
+    from keepfold_business import conn
+    from keepfold_business.conn_store import ConnStore
+
+    name = f"Connector {c['id']}"
+    rd = ConnStore.reader(root, c["id"], c["kind"])
+    if rd is None:
+        return ("PASS", name, "not synced yet" if c["enabled"] else "turned off", "")
+    try:
+        n, err = rd.counts(conn.settings(c["config"]).stale_after), rd.get_cursor("sync:err")
+    except (sqlite3.Error, ValueError) as e:  # one bad store or config: a row, not a crash
+        return (
+            "WARN",
+            name,
+            f"cannot be read ({type(e).__name__})",
+            "The next sync sets a damaged store aside and fills a new one.",
         )
-    return rows
+    finally:
+        rd.close()
+    return (
+        "WARN" if n["stale"] or err else "PASS",
+        name,
+        f"{n['items']} items; scopes: {n['ok']} fresh, {n['stale']} stale (hidden), "
+        f"{n['unknown']} waiting for their access list"
+        + (f"; last sync error: {err}" if err else "")
+        + ("" if c["enabled"] else "; turned off"),
+        "",
+    )
 
 
 def _exceptions(root: Path, cfg) -> list[Row]:
-    """Q1: every connector team.yaml lists as the zero-egress exception, by host. A listing that
-    names no connector fails: a typo must not look like a safe setting."""
+    """Every connector team.yaml lists as a zero-egress exception, by host. A listing that names
+    no connector fails: a typo must not look like a safe setting."""
     from keepfold_business import conn_sync
     from keepfold_business.store import Store, db_path
 
@@ -320,7 +323,7 @@ def _exceptions(root: Path, cfg) -> list[Row]:
 
 
 def _last_fetch(root: Path) -> Row:
-    """The last `import fetch` (R81 T5): tool, host, date, item count; none yet before the first."""
+    """The last `import fetch`: tool, host, date, item count; none yet before the first."""
     try:
         s = json.loads((root / "server" / "imports" / "last-fetch.json").read_text("utf-8"))
         return (
@@ -336,6 +339,7 @@ def _last_fetch(root: Path) -> Row:
 
 
 def doctor(root: Path) -> int:
+    """Print the doctor rows of a team root; 1 when any row failed."""
     rows = doctor_rows(root)
     for status, name, detail, fix in rows:
         typer.echo(f"{status:<4}  {name}: {detail}")

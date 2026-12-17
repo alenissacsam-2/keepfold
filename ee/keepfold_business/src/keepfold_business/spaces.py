@@ -1,4 +1,4 @@
-"""Spaces on disk and their indexes (design §1.2, §2.4, §8 B6).
+"""Spaces on disk and their indexes.
 
 A space is a whole Keepfold vault, marked as a team vault: `users/<user-id>/` is one person's
 personal space, `spaces/<space-id>/` one shared space (no me/ pages). This module makes and removes
@@ -12,8 +12,8 @@ stat scan every SCAN_S for edits made outside Keepfold. A request that wrote wai
 most SETTLE_S) until the refresher has applied it. The vectors, when a model is installed, are
 written by one SYSTEM job, `save_snapshots`, which `team_parts` offers to the server (add
 "spaces" to `server.PARTS`): it refreshes each store, then embeds. SYSTEM is used only in the
-functions kbt/test_threats.py::SYSTEM_ALLOWED names: create, ensure_personal, delete,
-delete_personal, Indexes, save_snapshots, refresh and the _Refresher."""
+functions `SYSTEM_ALLOWED` in ee/keepfold_business/tests/test_threats.py names: create,
+ensure_personal, delete, delete_personal, Indexes, save_snapshots, refresh and the _Refresher."""
 
 from __future__ import annotations
 
@@ -48,6 +48,7 @@ PERSONAL = None  # `Indexes.get(view, PERSONAL)`: the View's own personal space
 
 
 def _root(root) -> Path:
+    """The resolved team root."""
     return Path(root).resolve()  # View.personal is resolved, and the filter compares paths
 
 
@@ -59,6 +60,7 @@ def personal_root(root, user_id: str) -> Path:
 
 
 def _check_sid(sid) -> str:
+    """`sid` when it is a lowercase slug that is not reserved, else a ValueError."""
     if (
         not (isinstance(sid, str) and ID_RE.fullmatch(sid))
         or sid in RESERVED
@@ -146,7 +148,7 @@ def create(root, store, sid: str, name: str, by: str) -> Path:
 
 def mark_team_root(root) -> None:
     """Mark the team root itself, so a `Vault(team_root)` cannot read a member's vault through
-    `read_path` (the root contains them all). B1's `init` calls it once; a marked root is left
+    `read_path` (the root contains them all). `init` calls it once; a marked root is left
     alone, and no SYSTEM is needed because an unmarked root is open."""
     root = _root(root)
     if not seams.business_mode(root):
@@ -201,60 +203,71 @@ def delete_personal(root, user_id: str) -> None:
 CLIENT_PREFIX = "client-"
 
 
+def _import_client(
+    root, store, slug: str, src, tier, *, actor: str, dry_run: bool, via: str
+) -> dict:
+    """One client's Source into that client's own space, made when missing (`import_clients`)."""
+    import tempfile
+
+    from keepfold import sources
+    from keepfold_business import audit, teamimport
+
+    sid, path = CLIENT_PREFIX + slug, space_root(root, CLIENT_PREFIX + slug)
+    row = store.spaces_get(sid)
+    if row is not None and row["deleted_at"] is not None:
+        raise ValueError("that client's space was deleted (ids are never reused)")
+    if row is not None and not (path / seams.MARKER).is_file():
+        raise ValueError("that client's space has no vault")
+    if row is None and dry_run:  # nothing to compare with: an empty scratch vault
+        with tempfile.TemporaryDirectory() as scratch:
+            return sources.run(Vault(Path(scratch)), src, tier, True)
+    if row is None:
+        create(root, store, sid, slug, actor)
+        audit.record(root, "space.create", actor=actor, via=via, space=sid)
+    with teamimport._system(root):
+        r = sources.run(Vault(path), src, tier, dry_run)
+    if not dry_run:
+        audit.record(
+            root,
+            "import.run",
+            actor=actor,
+            via=via,
+            space=sid,
+            meta={
+                "tool": src.id,
+                "read": r["read"],
+                "imported": r["imported"],
+                "updated": r["updated"],
+                "duplicate": r["duplicate"],
+            },
+        )
+    return r
+
+
 def import_clients(
     root,
     store,
     srcs: dict,
     actor: str,
+    *,
     dry_run: bool = False,
     via: str = "cli",
     tier: str = "normal",
 ) -> dict[str, dict]:
-    """R52: each client's Source (`keepfold.importers.tally_sources` / `gst_sources`: slug ->
+    """Each client's Source (`keepfold.importers.tally_sources` / `gst_sources`: slug ->
     Source) runs into that client's own space `client-<slug>`, made when missing. A client's
     pages go nowhere else: not into another client's space, not into a personal space. Who may
     read them is the space's grants (none until an admin adds some); `tier` "normal" because
     the grants, not the page flag, are the wall (a private page is a marker to every reader).
     A dry run writes nothing, not even the space. Audit: one `import.run` per client, counts
     only."""
-    import tempfile
-
     from keepfold import sources
-    from keepfold_business import audit, teamimport
 
-    t, out = sources.tier(tier), {}
-    for slug, src in srcs.items():
-        sid, path = CLIENT_PREFIX + slug, space_root(root, CLIENT_PREFIX + slug)
-        row = store.spaces_get(sid)
-        if row is not None and row["deleted_at"] is not None:
-            raise ValueError("that client's space was deleted (ids are never reused)")
-        if row is not None and not (path / seams.MARKER).is_file():
-            raise ValueError("that client's space has no vault")
-        if row is None and dry_run:  # nothing to compare with: an empty scratch vault
-            with tempfile.TemporaryDirectory() as scratch:
-                out[slug] = sources.run(Vault(Path(scratch)), src, t, True)
-            continue
-        if row is None:
-            create(root, store, sid, slug, actor)
-            audit.record(root, "space.create", actor=actor, via=via, space=sid)
-        with teamimport._system(root):
-            out[slug] = r = sources.run(Vault(path), src, t, dry_run)
-        if not dry_run:
-            audit.record(
-                root,
-                "import.run",
-                actor=actor,
-                via=via,
-                space=sid,
-                meta={
-                    "tool": src.id,
-                    "read": r["read"],
-                    "imported": r["imported"],
-                    "updated": r["updated"],
-                    "duplicate": r["duplicate"],
-                },
-            )
-    return out
+    t = sources.tier(tier)
+    return {
+        slug: _import_client(root, store, slug, src, t, actor=actor, dry_run=dry_run, via=via)
+        for slug, src in srcs.items()
+    }
 
 
 # ---- one store per space, one view per request path ---------------------------------------------
@@ -292,6 +305,22 @@ class _Watch:
         A stat of one file and a set test: no scan. Call with the store's lock held."""
         return self.store.pending() or self._stamp() != self.stamp
 
+    def _reload_catalog(self, stamp: tuple[int, int] | None) -> None:
+        """Read catalog.yaml again; a catalog that does not parse keeps the last good one, and is
+        not parsed again until the file moves."""
+        try:
+            self.cat = Catalog.load(self.vault)
+        except VaultError as e:
+            log.warning("catalog not read in a space: %s", e.code)
+            self.cat = self.cat or Catalog(self.vault)
+        self.stamp = stamp
+
+    def _refresh_withheld(self) -> None:
+        """The ids of the personal pages that stay out of this space's views."""
+        from keepfold import profiles
+
+        self.withheld = frozenset(profiles.withheld(self.vault, None))
+
     def step(self, now: float, scan: bool = False) -> int:
         """Bring the store level with the files (SYSTEM only: the caller sets it). A scan when
         `scan`, on the first build, after a catalog change or SCAN_S after the last one; else
@@ -306,21 +335,14 @@ class _Watch:
             if not scan and not st.pending():
                 return 0
             if moved:
-                try:
-                    self.cat = Catalog.load(self.vault)
-                except VaultError as e:  # keep the last good one; do not parse again until it moves
-                    log.warning("catalog not read in a space: %s", e.code)
-                    self.cat = self.cat or Catalog(self.vault)
-                self.stamp = stamp
+                self._reload_catalog(stamp)
             st.catalog = self.cat
             n = len(st.sync(self.cat, None if scan else ()))
             st.poll()
             if scan:
                 self.scanned = time.monotonic()
             if self.want_withhold and (n or not self.built):
-                from keepfold import profiles
-
-                self.withheld = frozenset(profiles.withheld(self.vault, None))
+                self._refresh_withheld()
             # shortcut: a store another process holds busy for 5 s makes `sync` return empty and
             # this mark the first build done; the next scan finds the pages. Check when it bites.
             self.built = True
@@ -418,6 +440,19 @@ class _Refresher:
             with w.store.lock:
                 w.gone = True
 
+    def _tick(self, w: _Watch, now: float) -> None:
+        """Step one watch; a failure is logged by type only (a page's text can be in the message)
+        and retried later. A watch nobody uses, or whose folder is gone, is dropped."""
+        try:
+            w.step(now)
+        except Exception as e:  # noqa: BLE001
+            log.error("space refresh failed: %s", type(e).__name__)
+            w.retry_at = now + RETRY_S
+        if not w.users or not w.path.is_dir():
+            with self._lock:
+                if self._watches.get(w.path) is w:
+                    del self._watches[w.path]
+
     def _run(self) -> None:
         from keepfold_business import access
 
@@ -429,15 +464,7 @@ class _Refresher:
                     watches = list(self._watches.values())
                 now = time.monotonic()
                 for w in watches:
-                    try:
-                        w.step(now)
-                    except Exception as e:  # noqa: BLE001  (a page's text can be in the message)
-                        log.error("space refresh failed: %s", type(e).__name__)
-                        w.retry_at = now + RETRY_S
-                    if not w.users or not w.path.is_dir():  # nobody uses it, or it is gone
-                        with self._lock:
-                            if self._watches.get(w.path) is w:
-                                del self._watches[w.path]
+                    self._tick(w, now)
 
 
 _REFRESHER = _Refresher()

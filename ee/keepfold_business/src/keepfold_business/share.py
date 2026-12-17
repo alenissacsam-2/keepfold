@@ -1,4 +1,4 @@
-"""Share links (R25): a member shares one page of a shared space with someone who has no account.
+"""Share links: a member shares one page of a shared space with someone who has no account.
 
 Off by default; an admin turns it on in the team policy (`policy.share_policy`) with the longest a
 link may live (default 7 days, at most 30). A link is `/s/<token>`: `secrets.token_urlsafe(32)`,
@@ -71,6 +71,7 @@ def _note(root, action: str, actor: str, via: str, row: dict | None = None, **me
 
 
 def state(row: dict) -> str:
+    """ "revoked", "expired" or "live" for a link row."""
     if row["revoked_at"]:
         return "revoked"
     return "expired" if row["expires"] <= storemod.now() else "live"
@@ -86,7 +87,7 @@ def _create(request, p, view, body):
         raise Refuse(403, "forbidden")
     ref = text(body, "ref")
     found = spaces.parse_ref(ref)  # a bare id is a personal page: never shared
-    if ref.startswith("@conn/"):  # a connector item (R45 D12): a link opens outside its ACL
+    if ref.startswith("@conn/"):  # a connector item: a link would open it outside its ACL
         raise Refuse(404, "unknown_id")
     if found is None or found[0] not in view.read:
         raise Refuse(404, "unknown_id")
@@ -187,28 +188,38 @@ def _narrow(root, cur: View, sid: str) -> Caller:
     )
 
 
-def _open_page(root, token: str) -> Response:
-    st = Store(root)
+def _live_link(st: Store, token: str) -> dict | None:
+    """The row of the link `token` names while it is live; None for anything else."""
     if not TOKEN_RE.match(token):
-        return _gone()
+        return None
     row = st.shares_by_hash(_h(token))
     if row is None or not hmac.compare_digest(row["hash"], _h(token)) or state(row) != "live":
-        return _gone()
+        return None
+    return row
+
+
+def _creator_view(root, st: Store, row: dict) -> View | None:
+    """The creator's current View when the policy is on and it still reads the link's space."""
     if not policy.share_policy(st)[0]:
-        return _gone()
+        return None
     try:
         cur = policy.view_for(root, Principal(row["creator"], "web", None, "share"))
     except Denied:
-        return _gone()
-    if row["space"] not in cur.read:
-        return _gone()
-    caller = _narrow(root, cur, row["space"])
+        return None
+    return cur if row["space"] in cur.read else None
+
+
+def _read_linked_page(root, caller: Caller, row: dict) -> dict | None:
+    """The one page the link holds, read as `caller` through the core's gate; None if it is gone."""
     try:
         with seams.acting_as(caller):
-            out = federate.read(caller.view, indexes(root), f"@{row['space']}/{row['page']}")
+            return federate.read(caller.view, indexes(root), f"@{row['space']}/{row['page']}")
     except VaultError, ValueError:
-        return _gone()
-    _note(root, "share.open", row["creator"], "share", row)
+        return None
+
+
+def _page_html(out: dict) -> HTMLResponse:
+    """The page as a tiny HTML document: text only, every line escaped."""
     lines = [render_plain(ln, LINE_MAX) for ln in plain(out["text"]).splitlines()]
     body = "".join(f"<p>{html.escape(ln)}</p>" for ln in lines if ln)
     title = html.escape(render_plain(out["title"], 200))
@@ -219,6 +230,20 @@ def _open_page(root, token: str) -> Response:
     )
 
 
+def _open_page(root, token: str) -> Response:
+    st = Store(root)
+    row = _live_link(st, token)
+    cur = _creator_view(root, st, row) if row else None
+    if cur is None:
+        return _gone()
+    caller = _narrow(root, cur, row["space"])
+    out = _read_linked_page(root, caller, row)
+    if out is None:
+        return _gone()
+    _note(root, "share.open", row["creator"], "share", row)
+    return _page_html(out)
+
+
 async def _open(request: Request) -> Response:
     # its own key per address: opens never use up the sign-in budget, nor sign-ins the opens'
     if not web_auth.limiter.allow("share:" + (web_auth._ip(request) or "-")):
@@ -227,6 +252,7 @@ async def _open(request: Request) -> Response:
 
 
 def routes() -> list:
+    """The open page (no sign-in) and the member and admin endpoints."""
     g, post = ["GET"], ["POST"]
     return [
         Route("/s/{token}", _open, methods=g),
@@ -244,4 +270,5 @@ def prune(root) -> int:
 
 
 def team_parts(root, cfg) -> tuple[list, list]:
+    """The routes and the job that prunes long-dead links."""
     return routes(), [Job("share.prune", lambda: prune(root), every=3600)]
