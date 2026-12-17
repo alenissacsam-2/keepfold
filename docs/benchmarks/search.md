@@ -6,9 +6,10 @@ Everything here is in the repo: the documents and questions are in [`tests/fixtu
 
 ## The data
 
-- **343 documents:** made-up notes, saved AI chat excerpts and YouTube or web visits, in English, Hindi, Malayalam and Simplified Chinese (each Indian language in its own script and in English letters).
+- **470 documents:** made-up notes, saved AI chat excerpts and YouTube or web visits, in English, Hindi, Malayalam, Chinese, Bengali, Urdu, Marathi, Telugu, Tamil and Nepali (each Indian language in its own script and in English letters). Of the 229 questions and 70 held-out ones, 56 have no answer at all.
 - **116 questions** with graded answers (2 = the answer, 1 = related): topics, titles, questions across languages, dates ("last week", "in May"), the first or latest time, "what did I watch", a few with two spellings, and some with no answer at all. 0.8.0's search settings were tuned on these.
 - **38 held-out questions** over the same documents, written on 30 Nov 2026 after 0.8.0's tuning (see the fixture's [README](../../tests/fixtures/bench/README.md)). They were not used to choose a setting until 0.9.0's Hindi and Malayalam word list (see below).
+- **Six languages added on 17 Dec 2026:** 127 documents, 90 questions (15 a language), 30 held-out questions and 24 no-answer ones in Bengali, Urdu, Marathi, Telugu, Tamil and Nepali. They add questions typed in the native script and in romanised letters, questions that cross script (romanised to script, script to romanised, Urdu with Hindi) or language (with English notes), dates, watch questions and near-miss questions with no answer. An AI agent wrote them, and no native speaker has checked them.
 
 The score is nDCG@10: 1 means the right pages are at the top of the first 10 results, 0 means none of them is there.
 
@@ -153,10 +154,44 @@ The CPU ran at 100% from four other builds during this run, so the CPU numbers a
 
 The real build check is not run yet: a synthetic 2,000-page vault built end to end with and without the GPU, with wall time and VRAM. Until it is, these numbers are per-chunk throughput only, not build time.
 
+## Six more languages (18 Dec 2026)
+
+The fixture gained Bengali, Urdu, Marathi, Telugu, Tamil and Nepali (see the fixture's [README](../../tests/fixtures/bench/README.md)), and nothing else changed: the search code is the same. This is a measurement and tunes nothing. Two runs of `bench_search.py --models bm25,bge-small,gemma2 --paths`, on the same laptop and the same models: `search-20261218-004651` on the commit before the fixture grew (343 documents, 139 questions, 40 held-out, 32 no-answer; 6 min 6 s) and `search-20261218-005301` after it (470 documents, 229 questions, 70 held-out, 56 no-answer; 11 min 43 s). The corpus is 37% larger and the questions 65% more.
+
+**The six new languages**, nDCG@10 over all their questions (words only / Fast / Best for meaning), search alone and `keepfold_recall`. "Words only" is BM25 with no model, Fast is bge-small and Best is EmbeddingGemma.
+
+| Language | n | Search alone | `keepfold_recall` |
+|---|---|---|---|
+| Bengali | 14 | 0.500 / 0.527 / 0.887 | 0.500 / 0.527 / 0.887 |
+| Urdu | 13 | 0.385 / 0.385 / 0.702 | 0.385 / 0.385 / 0.696 |
+| Marathi | 14 | 0.585 / 0.566 / 0.938 | 0.585 / 0.566 / 0.897 |
+| Telugu | 14 | 0.500 / 0.500 / 0.851 | 0.500 / 0.500 / 0.823 |
+| Tamil | 14 | 0.571 / 0.571 / 0.852 | 0.571 / 0.571 / 0.852 |
+| Nepali | 14 | 0.640 / 0.665 / 0.964 | 0.640 / 0.665 / 0.938 |
+| The six together | 83 | 0.532 / 0.538 / 0.868 | 0.532 / 0.538 / 0.851 |
+| Native script only | 59 | 0.699 / 0.699 / 0.919 | 0.699 / 0.699 / 0.912 |
+| Romanised only | 24 | 0.121 / 0.141 / 0.743 | 0.121 / 0.141 / 0.700 |
+
+Each language has 15 questions, but the fixture tags 7 of them by the language they are typed in: one English question a language (`q-<code>-07`) and Urdu's Hindi one (`q-ur-09`) count under English and Hindi, so the rows above hold 14 (Urdu 13). Those 7 cross-language questions score 0.000 with words only and Fast and 0.673 with Best for meaning (search alone), 0.726 in `keepfold_recall`. The 30 held-out ones (5 a language) score 0.730 / 0.713 / 0.944 together with search alone. Words only and Fast read the same on native script because Fast reads only English: a question in Bengali script gets no meaning score from bge-small, so Fast ranks it by its words, as it does in Hindi and Malayalam. A question typed in romanised letters against a note in script shares no word with it, so words only and Fast score 0.121 and 0.141 there (words only 0.000 in Bengali, Urdu, Telugu and Tamil, 0.315 in Marathi and 0.411 in Nepali), and Best for meaning is the only setting that reaches the note (0.549 in Urdu to 1.000 in Marathi and Nepali, with 4 questions each). The no-answer set (24 new questions, 4 a language): an empty list is the right answer, and words only gave one in none of the new languages, Fast gave one for 2 of 4 in Marathi and Telugu and 1 of 4 in Tamil and Urdu, and Best for meaning for none (it did for 1 of 8 in English and 2 of 8 in Chinese). So every setting lists pages for a question that has no answer, Best for meaning almost always.
+
+**English, Hindi, Malayalam and Chinese, before and after.** These questions did not change; only the other pages in the index did, so any move is the corpus growth alone (the new pages lengthen the average page for BM25 and add neighbours). nDCG@10, search alone, the questions that have an answer in both runs; difference and the 95% paired bootstrap interval from `bench_compare.py`'s method (10,000 draws, seed 0), per language:
+
+| Language | n | Words only | Fast | Best for meaning |
+|---|---|---|---|---|
+| English | 51 | 0.741 to 0.737, -0.004 [-0.010, -0.000] | 0.794 to 0.794, -0.001 [-0.002, +0.000] | 0.871 to 0.870, -0.000 [-0.001, +0.000] |
+| Hindi | 29 | 0.755 to 0.750, -0.005 [-0.011, -0.000] | 0.787 to 0.785, -0.002 [-0.005, +0.000] | 0.872 to 0.870, -0.002 [-0.006, +0.000] |
+| Malayalam | 30 | 0.784 to 0.783, -0.001 [-0.005, +0.003] | 0.770 to 0.768, -0.002 [-0.006, +0.000] | 0.862 to 0.861, -0.001 [-0.008, +0.005] |
+| Chinese | 22 | 0.952 to 0.952, 0 | 0.947 to 0.947, 0 | 0.975 to 0.975, 0 |
+| These four and Arabic | 134 | 0.792 to 0.789, -0.003 [-0.006, -0.001] | 0.815 to 0.814, -0.001 [-0.002, -0.000] | 0.888 to 0.887, -0.001 [-0.003, +0.001] |
+
+`keepfold_recall` moved the same way: -0.002 (words only, [-0.005, -0.000]), -0.001 (Fast, [-0.002, -0.000]) and -0.001 (Best for meaning, [-0.003, +0.001]) over the 134. Split by script, Hindi and Malayalam in script moved by -0.004 to -0.006 with Words only, Fast and Best for meaning (every interval reaches 0 or touches it), and the romanised ones by -0.005 to +0.003. On the held-out questions the 37 that have an answer moved by -0.000 (words only, [-0.003, +0.003]), +0.001 (Fast, [-0.004, +0.010]) and -0.004 (Best for meaning, [-0.015, +0.003]), all with intervals that hold 0. The largest single drops are small: `q-en-33` in prime's Related with Fast (0.752 to 0.532, one question) and, with Best for meaning, Hindi romanised held-out in search alone (0.998 to 0.953, 4 questions).
+
+**What these numbers do not show.** The six languages' items were written by an AI agent, with no native check and before any score was read, and this is the first measurement of them, so a label can be wrong in a way no score flags. There are 14 questions a language (5 held-out), so one question moves a language by about 0.07 and every per-language figure above is a rough size, not a ranking of the languages; Urdu's low score may be a harder fixture as much as a weaker search. Fast reads only English, so its figures for these languages are the words-only ones plus noise and say nothing about what a multilingual small model would do. Nothing was tuned on these questions, so they could later guide a fix, and then they would no longer be held out. The en, hi, ml and zh differences are below 0.01, mostly inside their intervals; a few intervals just exclude 0 (English and Hindi words only), and the code did not change, so the likely cause is the longer average page in BM25 (the Chinese change of 3 Dec had the same effect); this run does not test that.
+
 ## What this does not show
 
 - The developer wrote the 116 questions and an AI agent wrote the 38 held-out ones. Neither set comes from real users.
-- 343 documents is small. A real vault has thousands of pages, and more pages make ranking harder.
+- 470 documents is small. A real vault has thousands of pages, and more pages make ranking harder.
 - One machine. The times per question in the script's report change with the CPU and with what else is running.
 - The browsing history Chat reads here is the fixture's 130 visits, with every title marked as fine to show. A real history has thousands of visits, and Keepfold keeps some titles private.
 
