@@ -21,116 +21,62 @@ import shutil
 import stat
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 import traceback
 import urllib.request
 from pathlib import Path
 
-import app_exe  # beside this file; PyInstaller bundles it
-
-try:  # keepfold/appdata.py, stdlib only: build.py bundles it beside this file
-    import appdata
-except ImportError:  # from a checkout (tests, `python installer/setup_app.py`)
-    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src" / "keepfold"))
-    import appdata
-import setup_progress as sp  # the window's pure parts, beside this file too
-
-EXE = "KeepfoldSetup.exe"
-OLD_EXE = "CortexSetup.exe"  # 0.6.1 and older; install() replaces it with EXE
-MARKER = "keepfold-install.txt"  # uninstall deletes only a folder that holds this file
-PYTHON = "cpython-3.14-windows-x86_64-none"  # the uv-managed Python install() asks for
-UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Keepfold"
-LOG = Path(tempfile.gettempdir()) / "keepfold-setup.log"
-NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-DETACHED = getattr(subprocess, "DETACHED_PROCESS", 0)
-KEPT = (
-    "Your vault (your notes) and your settings in ~/.keepfold were kept. Delete them "
-    "yourself only if you want them gone."
+import app_exe
+import setup_progress as sp
+from setup_appdata import appdata
+from setup_locations import (
+    _local,
+    installed_dir,
+    old_default_dir,
+    old_install,
+    payload_dir,
+    suggested_dir,
+    test_copy,
 )
-ABOUT = (
-    "Keepfold is your local second brain: notes, learning and a "
-    "memory your AI apps can use, all on this computer. This installs it for you only, "
-    "without admin rights. It needs an internet connection once, to download Python and "
-    "Keepfold's parts."
-)
-
-
-class SetupError(Exception):
-    """A failure the window shows in plain words."""
-
-
-# What Cortex (0.6.1 and older) made; an upgrade over it carries it over or removes it
-# (docs/INSTALL.md "Coming from Cortex")
-OLD_MARKER = "cortex-install.txt"
-OLD_UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Cortex"
-OLD_AUTOSTART, OLD_LOGIN = "Cortex", "Cortex browse receiver"  # Run values (and the old task)
-OLD_WHEELS = "cortex_learner-*.whl"
-# an old install in another folder: everything its setup made (as its uninstall deletes);
-# in the same folder: only what has an old name (bin, python... are Keepfold's now)
-OLD_INSTALLED = ("bin", "tools", "python", "cache", "uv.exe", "constraints.txt", OLD_EXE)
-OLD_IN_PLACE = (
-    "tools/cortex-learner",
-    "bin/cortex.exe",
-    "bin/cortex-app.exe",
-    "bin/cortex-receiver.exe",
+from setup_names import (
+    ABOUT,
+    AUTOSTART_NAME,
+    DETACHED,
+    EXE,
+    KEPT,
+    LNK,
+    LOG,
+    LOGIN_NAME,
+    MARKER,
+    NO_WINDOW,
+    OLD_AUTOSTART,
     OLD_EXE,
+    OLD_IN_PLACE,
+    OLD_INSTALLED,
+    OLD_LNK,
+    OLD_LOGIN,
+    OLD_MARKER,
+    OLD_UNINSTALL_KEY,
+    OLD_WHEELS,
+    PYTHON,
+    RUN_KEY,
+    UNINSTALL_KEY,
+    SetupError,
 )
 
+"""KeepfoldSetup.exe: installs Keepfold for the current user, no admin rights (docs/INSTALL.md).
 
-def _local() -> Path:
-    return Path(os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local"))
-
-
-def default_dir() -> Path:
-    return _local() / "Programs" / "Keepfold"
-
-
-def old_default_dir() -> Path:
-    return _local() / "Programs" / "Cortex"
-
-
-def _location(key: str) -> Path | None:
-    """The InstallLocation of an Apps & Features entry (tests replace this)."""
-    try:
-        import winreg
-
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as k:
-            return Path(winreg.QueryValueEx(k, "InstallLocation")[0])
-    except ImportError, OSError:
-        return None
-
-
-def installed_dir() -> Path:
-    """Where Keepfold is installed: the Apps & Features entry, else the default folder."""
-    p = _location(UNINSTALL_KEY)
-    return p if p is not None and (p / MARKER).is_file() else default_dir()
-
-
-def old_install() -> Path | None:
-    """A Cortex install (0.6.1 and older): its Apps & Features entry, else its default folder;
-    only a folder that holds its marker. A test copy skips the entry: it is the signed-in
-    user's real install, never to be closed or removed by a test (its default folder is under
-    the test home)."""
-    entry = None if test_copy() else _location(OLD_UNINSTALL_KEY)
-    for p in (entry, old_default_dir()):
-        if p is not None and (p / OLD_MARKER).is_file():
-            return p.resolve()
-    return None
-
-
-def suggested_dir() -> Path:
-    """A new install's folder: an old Cortex install's own folder when the user chose it (never
-    renamed), else where Keepfold is (a rerun after a crash), else the default."""
-    old = old_install()
-    if old is not None and old != old_default_dir().resolve():
-        return old
-    return installed_dir()
-
-
-def payload_dir() -> Path:
-    return Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "payload"
+Stdlib only. The exe bundles `payload/uv.exe` and `payload/keepfold-*.whl`
+(installer/build.py); `uv tool install` then fetches Python 3.14 and the dependencies into the
+install folder (pinned to uv.lock by `payload/constraints.txt`). `--uninstall` first takes
+Keepfold out of the AI apps (`keepfold disconnect`, unless --keep-ai-apps), then deletes only what
+install made, then the shortcuts, PATH entry, Start at login and registry key; never the vault
+or ~/.keepfold. `--update` (the app's Update now) updates the existing
+install without questions, after `--wait-pid` (the app) exits, then reopens the app. Over a
+Cortex install (0.6.1 and older) it also runs `keepfold migrate` and retires the old install
+(`retire_old`).
+"""
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -284,9 +230,6 @@ def unregister(key: str = UNINSTALL_KEY) -> None:
         winreg.DeleteKey(winreg.HKEY_CURRENT_USER, key)
     except FileNotFoundError:
         pass
-
-
-LNK, OLD_LNK = "Keepfold.lnk", "Cortex.lnk"  # OLD_LNK: what 0.6.1 and older made
 
 
 def shortcut_paths() -> list[Path]:
@@ -808,11 +751,6 @@ def _force(func, path, _exc):  # uv's Python ships read-only files
     func(path)
 
 
-LOGIN_NAME = "Keepfold browse receiver"  # the Run value (and the older scheduled task) the app adds
-AUTOSTART_NAME = "Keepfold"  # the desktop app's Start with Windows (keepfold.app.desktop.AUTOSTART)
-RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
-
-
 def drop_login() -> None:
     """Remove Start at login and Start with Windows: the app's HKCU Run values and the
     scheduled task older versions made (they would fail at every login once the files are
@@ -883,24 +821,6 @@ def moved_text(code: int, text: str) -> str:
             "keepfold doctor in a terminal to see what is left."
         )
     return text
-
-
-# twin: src/keepfold/app/status.py test_copy; a fix belongs in both
-def test_copy() -> bool:
-    """Whether this runs with a home folder that is not the signed-in user's profile (a test
-    copy): such a copy never changes the Run values or Task Scheduler."""
-    if sys.platform != "win32":
-        return False
-    try:
-        import winreg
-
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Volatile Environment") as k:
-            real = winreg.QueryValueEx(k, "USERPROFILE")[0]
-    except ImportError, OSError:
-        return False
-    return os.path.normcase(os.path.realpath(real)) != os.path.normcase(
-        os.path.realpath(Path.home())
-    )
 
 
 def run_get(name: str) -> str | None:

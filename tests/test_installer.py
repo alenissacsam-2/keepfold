@@ -21,13 +21,16 @@ if sys.platform != "win32":  # installer/app_exe.py needs Windows' ctypes (HRESU
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "installer"))  # setup_app imports app_exe from beside it
 import app_exe  # noqa: E402
+import setup_locations  # noqa: E402
+import setup_names  # noqa: E402
 import setup_progress as sp  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("setup_app", ROOT / "installer" / "setup_app.py")
 setup_app = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(setup_app)
 
-SETUP_MODULES = (setup_app,)  # every installer module a test may patch (grows as setup_app splits)
+# every installer module a test may patch (grows as setup_app splits)
+SETUP_MODULES = (setup_app, setup_names, setup_locations)
 
 
 def _patch(monkeypatch, name, value):
@@ -1123,7 +1126,7 @@ def test_moved_text_and_the_quiet_setup_say_what_to_do(tmp_path, monkeypatch):
         assert setup_app.main(["--quiet", "--dir", str(tmp_path / "K")]) == 0  # installed
         assert words in (tmp_path / "setup.log").read_text(encoding="utf-8")
     assert setup_app.LOG.name == "setup.log"  # the patched one; the real one:
-    assert "cortex-setup.log" not in (ROOT / "installer" / "setup_app.py").read_text("utf-8")
+    assert "cortex-setup.log" not in (ROOT / "installer" / "setup_names.py").read_text("utf-8")
 
 
 def test_an_old_folder_is_removed_only_with_its_marker(
@@ -1168,7 +1171,7 @@ def test_a_test_copy_leaves_run_values_and_tasks_alone(
 
 def test_a_fresh_install_with_no_cortex_is_unchanged(tmp_path, payload, calls, upgrade):
     opts = setup_app.parse_args([])
-    assert opts.dir == setup_app.default_dir().resolve()
+    assert opts.dir == setup_locations.default_dir().resolve()
     said = []
     assert setup_app.install(opts.dir, opts, said.append, src=payload) is None
     assert [c[0] for c in calls] == ["run", "exe", "path", "lnk", "reg"]
