@@ -32,7 +32,7 @@ def _kernel32():
     return k
 
 
-def wait_pid(pid: int, timeout: float = 60) -> None:
+def wait_pid(pid: int, *, timeout: float = 60) -> None:
     """Wait for process `pid` to exit; one that is already gone is fine."""
     k = _kernel32()
     h = k.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE

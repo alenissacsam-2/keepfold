@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 import app_exe
-from setup_delete import _delete
+from setup_delete import delete
 from setup_locations import old_default_dir, test_copy
 from setup_names import (
     AUTOSTART_NAME,
@@ -31,9 +31,9 @@ from setup_names import (
 )
 from setup_processes import child_env
 from setup_registry import (
-    _old_shortcut_here,
     drop_path,
     get_user_path,
+    old_shortcut_here,
     run_delete,
     run_get,
     run_set,
@@ -122,7 +122,8 @@ def receiver_command(d: Path, old: str) -> str:
 
 def carry_over(d: Path, say) -> None:
     """Start with Windows and Start at login, if the user had them on in Cortex, now start
-    Keepfold; the old Run values and task go. A test copy changes neither (FX5)."""
+    Keepfold; the old Run values and task go. A test copy changes neither: a test must never
+    change the real ones."""
     if test_copy():
         say("a test copy: Start with Windows and Start at login were left alone")
         return
@@ -152,7 +153,7 @@ def _remove_old_program(old: Path, d: Path, say) -> bool:
         for p in [*items, *old.glob(OLD_WHEELS)]:
             if p == me or not p.exists() or d.is_relative_to(p):  # never the new install
                 continue
-            _delete(p)
+            delete(p)
     except OSError as e:
         say(
             f"warning: the old Cortex file {e.filename} is in use, so the old program stays; "
@@ -171,7 +172,7 @@ def retire_old(old: Path, d: Path, opts: argparse.Namespace, say) -> None:
         carry_over(d, say)
     if not opts.no_shortcuts:
         for lnk in shortcut_paths():
-            if _old_shortcut_here(lnk, old):
+            if old_shortcut_here(lnk, old):
                 lnk.with_name(OLD_LNK).unlink(missing_ok=True)
                 say(f"removed the old shortcut {lnk.with_name(OLD_LNK)}")
     if not _remove_old_program(old, d, say):
@@ -186,5 +187,5 @@ def retire_old(old: Path, d: Path, opts: argparse.Namespace, say) -> None:
         except OSError:  # files Cortex did not make stay where they are
             say(f"{old} still holds files Cortex did not make; they were kept.")
     if not opts.no_registry:
-        unregister(OLD_UNINSTALL_KEY)
+        unregister(key=OLD_UNINSTALL_KEY)
         say("removed Cortex from Apps & Features")

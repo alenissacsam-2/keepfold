@@ -35,11 +35,11 @@ from setup_theme import (
     NIGHT,
     PAPER_INK,
     SIZE,
-    _chrome,
-    _dark_title,
-    _dpi_aware,
-    _place,
-    _style,
+    apply_style,
+    make_dpi_aware,
+    place_centred,
+    set_chrome,
+    use_dark_title,
 )
 
 UI_FONT, SMALL_FONT = ("Segoe UI", 10), ("Segoe UI", 9)
@@ -80,7 +80,7 @@ def payload_version() -> str:
 def window(opts: argparse.Namespace, say_file) -> int:
     """Install and update in one dark window: the steps, a progress bar with the time, plain
     status words, the log under Show details, and the in-use question and errors inside it."""
-    _dpi_aware()
+    make_dpi_aware()
     root = tk.Tk()
     if opts.uninstall:
         return uninstall_window(root, opts, say_file)
@@ -96,14 +96,14 @@ class SetupWindow:
         self.mode = "update" if opts.update else "install"
         self.verb = "updated" if opts.update else "installed"
         self.version = payload_version()
-        _chrome(root, "Updating Keepfold" if opts.update else "Keepfold setup")
+        set_chrome(root, "Updating Keepfold" if opts.update else "Keepfold setup")
         self.scale = root.winfo_fpixels("1i") / 96
         width, height = SIZE[self.mode]
         self.w, self.h, self.wrap = self.px(width), self.px(height), self.px(width - 48)
         root.configure(bg=NIGHT["ground"])
         root.resizable(False, False)
-        _place(root, self.w, self.h)
-        _style(root, NIGHT, UI_FONT, self.px)
+        place_centred(root, self.w, self.h)
+        apply_style(root, NIGHT, UI_FONT, self.px)
         self.progress = sp.start(self.mode, self.version)  # the steps' state, from the log lines
         self.failed = False
         self.t0 = self.t1 = None  # the clock's start and stop (time.monotonic)
@@ -220,7 +220,7 @@ class SetupWindow:
         if key == "folder":
             self.entry.pack(fill="x", padx=(self.px(26), 0), pady=(self.px(2), self.px(6)))
 
-    def show_details(self, open_: bool | None = None) -> None:
+    def show_details(self, *, open_: bool | None = None) -> None:
         """Open or close the log (the Show details button toggles)."""
         open_ = not self.details.winfo_ismapped() if open_ is None else open_
         if open_:
@@ -242,7 +242,7 @@ class SetupWindow:
         panel.pack(fill="both" if expand else "x", expand=expand, anchor="n")
         self.shown = panel
 
-    def buttons(self, items: list, esc=None) -> dict:
+    def buttons(self, items: list, *, esc=None) -> dict:
         """(text, command, lit) in order; Enter: the focused button, else the lit one."""
         for b in self.actions.winfo_children():
             b.destroy()
@@ -348,7 +348,7 @@ class SetupWindow:
             )
             self.entry.focus_set()
             self.entry.icursor("end")
-        _dark_title(self.root)
+        use_dark_title(self.root)
         self.pump()
         self.tick()
         self.root.mainloop()

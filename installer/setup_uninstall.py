@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 from setup_appdata import appdata
-from setup_delete import _delete
+from setup_delete import delete
 from setup_names import EXE, KEPT, MARKER, OLD_EXE, OLD_LNK, SetupError
 from setup_processes import child_env, end_brains, in_use, in_use_text, run
 from setup_registry import (
@@ -52,7 +52,7 @@ def _remove_installed_files(d: Path, me: Path, retry: str) -> None:
     try:
         for p in installed_items(d):
             if p != me:
-                _delete(p)
+                delete(p)
     except OSError as e:
         raise SetupError(
             f"Could not remove {e.filename}: a program still uses it. Close it, " + retry

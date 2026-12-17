@@ -12,16 +12,16 @@ from pathlib import Path
 from setup_names import MARKER, OLD_MARKER, OLD_UNINSTALL_KEY, UNINSTALL_KEY
 
 
-def _local() -> Path:
+def local_appdata() -> Path:
     return Path(os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local"))
 
 
 def default_dir() -> Path:
-    return _local() / "Programs" / "Keepfold"
+    return local_appdata() / "Programs" / "Keepfold"
 
 
 def old_default_dir() -> Path:
-    return _local() / "Programs" / "Cortex"
+    return local_appdata() / "Programs" / "Cortex"
 
 
 def _location(key: str) -> Path | None:

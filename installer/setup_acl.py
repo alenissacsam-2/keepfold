@@ -9,7 +9,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from setup_locations import _local
+from setup_locations import local_appdata
 from setup_names import NO_WINDOW
 
 
@@ -21,7 +21,7 @@ def _no_lock_reason(d: Path) -> str | None:
     drive = os.path.splitdrive(str(d))[0]
     if drive.startswith("\\\\"):
         return "it is on a network drive"
-    if drive.casefold() != os.path.splitdrive(os.path.realpath(_local()))[0].casefold():
+    if drive.casefold() != os.path.splitdrive(os.path.realpath(local_appdata()))[0].casefold():
         return "it is on another drive than your user folder"
     fs = ctypes.create_unicode_buffer(64)
     has_volume = ctypes.windll.kernel32.GetVolumeInformationW(

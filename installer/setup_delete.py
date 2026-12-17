@@ -13,15 +13,15 @@ from pathlib import Path
 from setup_names import DETACHED, EXE, NO_WINDOW, OLD_EXE
 
 
-def _force(func, path, _exc):  # uv's Python ships read-only files
+def force_writable(func, path, _exc):  # uv's Python ships read-only files
     os.chmod(path, stat.S_IWRITE)
     func(path)
 
 
-def _delete(path: Path) -> None:
+def delete(path: Path) -> None:
     """Delete a file, or a folder with everything in it (uv's Python ships read-only files)."""
     if path.is_dir():
-        shutil.rmtree(path, onexc=_force)
+        shutil.rmtree(path, onexc=force_writable)
     else:
         path.unlink()
 

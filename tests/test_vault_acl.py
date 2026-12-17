@@ -177,7 +177,7 @@ def test_installer_locks_a_new_install_folder_only(tmp_path, monkeypatch):
     d.mkdir(parents=True)
     assert setup_acl.lock_down(d).startswith("only you")
     assert owner_only(d)
-    monkeypatch.setattr(setup_acl, "_local", lambda: Path("Q:\\AppData\\Local"))
+    monkeypatch.setattr(setup_acl, "local_appdata", lambda: Path("Q:\\AppData\\Local"))
     other = tmp_path / "other"
     other.mkdir()
     assert "another drive" in setup_acl.lock_down(other) and not owner_only(other)

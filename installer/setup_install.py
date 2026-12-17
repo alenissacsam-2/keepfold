@@ -15,7 +15,7 @@ from pathlib import Path
 import app_exe
 from setup_acl import lock_down
 from setup_cortex import migrate, retire_old
-from setup_delete import _force
+from setup_delete import force_writable
 from setup_locations import old_install, payload_dir
 from setup_names import EXE, MARKER, OLD_EXE, OLD_MARKER, PYTHON, SetupError
 from setup_processes import end_brains, folders, in_use_all, in_use_text, run
@@ -194,7 +194,7 @@ def install(
     return moved
 
 
-def drop_old_files(d: Path, me: Path, say, setup: bool) -> None:
+def drop_old_files(d: Path, me: Path, say, *, setup: bool) -> None:
     """What 0.6.1 and older named otherwise: app\\Cortex.exe (the shortcuts now run
     Keepfold.exe) and, with `setup` (the uninstall entry now names EXE), CortexSetup.exe. A
     locked one stays (uninstall deletes it later), and never the running setup."""
@@ -223,7 +223,7 @@ def drop_old_pythons(d: Path, say) -> None:
             elif p.is_symlink() or not p.is_dir():
                 p.unlink()
             else:
-                shutil.rmtree(p, onexc=_force)
+                shutil.rmtree(p, onexc=force_writable)
             say(f"removed the old Python {p.name}")
         except OSError as e:
             say(

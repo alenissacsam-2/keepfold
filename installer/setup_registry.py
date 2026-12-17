@@ -87,7 +87,7 @@ def register(d: Path, version: str) -> None:
             winreg.SetValueEx(k, name, 0, winreg.REG_DWORD, 1)
 
 
-def unregister(key: str = UNINSTALL_KEY) -> None:
+def unregister(*, key: str = UNINSTALL_KEY) -> None:
     import winreg
 
     try:
@@ -109,7 +109,7 @@ def shortcut_paths() -> list[Path]:
     return out
 
 
-def _old_shortcut_here(lnk: Path, d: Path) -> bool:
+def old_shortcut_here(lnk: Path, d: Path) -> bool:
     """An OLD_LNK beside `lnk` that runs a program from inside `d` (never another copy's)."""
     old = lnk.with_name(OLD_LNK)
     if not old.is_file():
@@ -122,13 +122,13 @@ def _old_shortcut_here(lnk: Path, d: Path) -> bool:
     return os.path.normcase(target).startswith(root)
 
 
-def make_shortcuts(d: Path, say, existing_only: bool = False) -> None:
+def make_shortcuts(d: Path, say, *, existing_only: bool = False) -> None:
     """The shortcuts run Keepfold.exe; `existing_only` (an update) rewrites only those still
     there, so older ones that ran keepfold-app.exe pin as Keepfold too. An OLD_LNK of this
     install counts as one still there and gives way to the new name."""
     exe = app_exe.path(d)
     for lnk in shortcut_paths():
-        old = _old_shortcut_here(lnk, d)
+        old = old_shortcut_here(lnk, d)
         if existing_only and not (lnk.is_file() or old):
             continue
         lnk.parent.mkdir(parents=True, exist_ok=True)

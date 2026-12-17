@@ -13,7 +13,7 @@ from setup_appdata import appdata
 from setup_delete import remove_later
 from setup_names import KEPT, LOG
 from setup_processes import end_brains, in_use, in_use_text, terminate
-from setup_theme import _chrome
+from setup_theme import set_chrome
 from setup_uninstall import uninstall
 
 
@@ -89,7 +89,7 @@ def uninstall_window(root, opts: argparse.Namespace, say_file) -> int:
     from tkinter import messagebox
 
     root.withdraw()
-    _chrome(root, "Uninstall Keepfold")
+    set_chrome(root, "Uninstall Keepfold")
     t = "Uninstall Keepfold"
     if not messagebox.askyesno(
         t,

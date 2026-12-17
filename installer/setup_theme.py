@@ -41,7 +41,7 @@ def icon_path() -> Path | None:
     return None
 
 
-def _dpi_aware() -> None:
+def make_dpi_aware() -> None:
     """Per-monitor DPI awareness before the Tk root, so text is sharp; older Windows falls
     back to system awareness, anything else to none."""
     import ctypes
@@ -55,7 +55,7 @@ def _dpi_aware() -> None:
             pass
 
 
-def _dark_title(root) -> None:
+def use_dark_title(root) -> None:
     """A dark title bar (DWMWA_USE_IMMERSIVE_DARK_MODE: 20, 19 on early Windows 10)."""
     import ctypes
 
@@ -70,13 +70,13 @@ def _dark_title(root) -> None:
         pass
 
 
-def _place(root, w: int, h: int) -> None:
+def place_centred(root, w: int, h: int) -> None:
     """Centred, a little above the middle."""
     x, y = (root.winfo_screenwidth() - w) // 2, (root.winfo_screenheight() - h) // 3
     root.geometry(f"{w}x{h}+{x}+{y}")
 
 
-def _chrome(root, title: str) -> None:
+def set_chrome(root, title: str) -> None:
     root.title(title)
     if ico := icon_path():
         try:
@@ -85,7 +85,7 @@ def _chrome(root, title: str) -> None:
             pass
 
 
-def _style(root, c: dict, ui: tuple, px):
+def apply_style(root, c: dict, ui: tuple, px):
     """The ttk styles of the window: clam, whose colours can all be set, in the night colours."""
     st = ttk.Style(root)
     st.theme_use("clam")  # the one built-in theme whose colours can all be set

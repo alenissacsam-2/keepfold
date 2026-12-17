@@ -9,6 +9,12 @@ or ~/.keepfold. `--update` (the app's Update now) updates the existing
 install without questions, after `--wait-pid` (the app) exits, then reopens the app. Over a
 Cortex install (0.6.1 and older) it also runs `keepfold migrate` and retires the old install
 (`retire_old`).
+
+This file is the command line and the entry point build.py packs. The work is in the modules
+beside it, one job each (`setup_names`, `setup_locations`, `setup_registry`, `setup_processes`,
+`setup_acl`, `setup_delete`, `setup_install`, `setup_cortex`, `setup_uninstall`, and for the
+window `setup_theme`, `setup_dialogs`, `setup_window`, `setup_progress`, `app_exe`). PyInstaller
+bundles each module by its import, so build.py lists none of them.
 """
 
 from __future__ import annotations
