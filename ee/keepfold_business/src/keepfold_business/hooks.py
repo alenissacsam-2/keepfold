@@ -1,21 +1,21 @@
-"""TeamHooks: what the team server adds to each member's core MCP server (design §1.3 step 6,
-§3, §8 B7), through the core's `build_server(..., hooks=...)` seam.
+"""TeamHooks: what the team server adds to each member's core MCP server, through the core's
+`build_server(..., hooks=...)` seam.
 
 One TeamHooks belongs to one (token, instance) server, so it knows one Principal. Around every
 tool call:
 - `before` re-reads the token row, the kill switch and the View (a revoke or a grant change applies
   to this very call), answers `keepfold_read("@space/id")` from `federate.read` alone, and diverts
   shared-space writes (`keepfold_add(space=…)`, `keepfold_patch(id="@space/…")`, `keepfold_write`
-  with either) to the steward queue (kb/queue.py, B8). A space the caller may not write and a
+  with either) to the steward queue (queue.py). A space the caller may not write and a
   missing one get the same refusal, so a write is no read oracle.
 - `after` adds the readable spaces' hits to find, recall, context and prime, ids as
   `@<space>/<page-id>`, each passage wrapped in `<untrusted_note>` by federate. Connector items
-  (R45: `@conn/<cid>/<iid>`, space `conn-<cid>`) ride the same calls: find and recall get them
+  (`@conn/<cid>/<iid>`, space `conn-<cid>`) ride the same calls: find and recall get them
   from federate, `keepfold_read` of such a ref goes to `federate.read`, and context and prime carry
   them only for a connector with `in_prime`.
 - a tool the admin turned off for the caller's app (policy.tools_off, by the token's OAuth
   client_id) is refused with `app_policy` and audited, and left out of tools/list; an unreadable
-  policy refuses (R23).
+  policy refuses.
 - every call writes one audit record (hashed page ids, never a query or text).
 Federated reads run as `Caller(principal, fresh View)`, so the core gate under them answers to the
 View of this call, not the one the server was built with. `home_reads` is False: the core refuses
@@ -86,7 +86,7 @@ TOPIC_LINE = re.compile(r"^## Topic: .*$", re.MULTILINE)
 
 
 def unecho(name: str, kwargs: dict, out):
-    """`out` without the caller's own input quoted back (design §4: a reply that repeats the
+    """`out` without the caller's own input quoted back (a reply that repeats the
     query would make every leak probe find what it sent). The arguments' text, whole and word by
     word, is replaced in an error result, in the lines where the core quotes input (ECHO_KEYS)
     and in keepfold_context's `## Topic:` line; page text and ids are left as they are."""
@@ -127,12 +127,41 @@ def unecho(name: str, kwargs: dict, out):
     return out
 
 
+FIND_KEYS = ("id", "kind", "state", "glyph", "space", "origin", "updated", "url")
+RECALL_KEYS = (
+    "id",
+    "kind",
+    "score",
+    "match",
+    "via",
+    "space",
+    "at",
+    "passage",
+    "origin",
+    "updated",
+    "url",
+)  # what a shared hit carries into find and recall
+
+
+def _with_hits(out: dict, hits: list[dict], keys: tuple[str, ...]) -> tuple[dict, int]:
+    """`out` with the shared `hits` (only their `keys`) and their texts added, and the count."""
+    if not hits:
+        return out, 0
+    return {
+        **out,
+        "hits": [*out.get("hits", []), *({k: h[k] for k in keys if k in h} for h in hits)],
+        "spaces": "\n".join(h["text"] for h in hits),
+    }, len(hits)
+
+
 def _missing(ref: str) -> dict:
     e = federate._missing(ref)  # the one answer for missing and forbidden, as reads give it
     return _error(e.code, str(e))
 
 
 class TeamHooks:
+    """The seam the core MCP server calls around each tool call, for one token's server."""
+
     home_reads = False
     VIA = "mcp"  # the audit records' `via` (rest.py's subclass says "rest")
 
@@ -144,6 +173,7 @@ class TeamHooks:
     # ---- who, now ----------------------------------------------------------------------------
 
     def caller(self) -> Caller:
+        """The caller (this token's principal and its current View) for the core gate."""
         return Caller(self.principal, self.view)
 
     def refresh(self) -> View:
@@ -161,6 +191,7 @@ class TeamHooks:
     # ---- the ServerHooks seam ----------------------------------------------------------------
 
     def before(self, name: str, kwargs: dict) -> dict | None:
+        """Before a tool call: a refusal, the shared answer to a shared read or write, or None."""
         try:
             self.refresh()
         except Exception as e:  # noqa: BLE001  (Denied, or team.db unreadable: fail closed)
@@ -181,6 +212,7 @@ class TeamHooks:
         return None if out is None else unecho(name, kwargs, out)
 
     def after(self, name: str, kwargs: dict, out: dict) -> dict:
+        """After a tool call: add the readable spaces' results to `out` and audit the call."""
         n = 0
         one = name == "keepfold_find" and kwargs.get("space") is not None  # drops personal hits
         if (
@@ -197,6 +229,7 @@ class TeamHooks:
         return unecho(name, kwargs, out)
 
     def params(self, name: str) -> dict[str, tuple[object, object, str]]:
+        """The extra `space` parameter this server adds to a tool."""
         if name == "keepfold_find":
             return {
                 "space": (
@@ -208,6 +241,7 @@ class TeamHooks:
         return {"space": (str | None, None, self.space_help())} if name in WRITE_TOOLS else {}
 
     def instructions(self, client: str) -> str:
+        """The server instructions the team server gives every client."""
         return INSTRUCTIONS
 
     async def tools_list(self, ctx, call_next):
@@ -232,6 +266,7 @@ class TeamHooks:
         return out
 
     def space_help(self) -> str:
+        """The text of the `space` parameter: the spaces the caller may write now."""
         mine = ", ".join(sorted(self.view.write)) or "none"
         return (
             "A shared space to save into instead of the user's own Keepfold; a steward "
@@ -247,9 +282,9 @@ class TeamHooks:
                     self.view,
                     self.idx,
                     ref,
-                    kwargs.get("sections"),
-                    kwargs.get("at"),
-                    kwargs.get("window"),
+                    sections=kwargs.get("sections"),
+                    at=kwargs.get("at"),
+                    window=kwargs.get("window"),
                 )
         except VaultError as e:
             out = _error(e.code, str(e))
@@ -287,71 +322,60 @@ class TeamHooks:
 
     def _merge(self, name: str, kw: dict, out: dict) -> tuple[dict, int]:
         """`out` with the readable spaces' part added, and how many shared hits that was."""
-        v, idx = self.view, self.idx
         if name == "keepfold_find":
-            q, kind = str(kw.get("query") or ""), kw.get("kind")
-            space = kw.get("space")
-            if space is not None:  # one space: the personal answer stands, or is dropped
-                if space == "personal":
-                    return out, 0
-                out = {k: x for k, x in out.items() if k != "visits"} | {"hits": [], "text": ""}
-            if not q.strip() or kind in NO_SHARED_FIND:
+            return self._merge_find(kw, out)
+        if name == "keepfold_recall":
+            return self._merge_recall(kw, out)
+        if name in ("keepfold_context", "keepfold_prime"):
+            return self._merge_context(name, kw, out)
+        return out, 0
+
+    def _merge_find(self, kw: dict, out: dict) -> tuple[dict, int]:
+        """keepfold_find: add the shared hits; with `space` set, the personal answer stands (for
+        'personal') or is dropped."""
+        q, kind = str(kw.get("query") or ""), kw.get("kind")
+        space = kw.get("space")
+        if space is not None:
+            if space == "personal":
                 return out, 0
-            hits = federate.find(
-                v,
-                idx,
-                q,
-                kind,
-                kw.get("limit") or MAX_HITS,
-                personal=False,
-                since=kw.get("since"),
-                until=kw.get("until"),
-                source=kw.get("source"),
-                where=kw.get("where"),
-                only=None if space is None else str(space),
-            )
-            keys = ("id", "kind", "state", "glyph", "space", "origin", "updated", "url")
-        elif name == "keepfold_recall":
-            q = str(kw.get("query") or "")
-            if not q.strip() or kw.get("check") or kw.get("chats"):
-                return out, 0
-            hits = federate.recall(v, idx, q, kw.get("limit") or 8, personal=False)
-            keys = (
-                "id",
-                "kind",
-                "score",
-                "match",
-                "via",
-                "space",
-                "at",
-                "passage",
-                "origin",
-                "updated",
-                "url",
-            )
-        elif name in ("keepfold_context", "keepfold_prime"):
-            q = str(kw.get("topic" if name == "keepfold_context" else "prompt") or "")
-            block = (
-                (
-                    federate.context_block(v, idx, q, CONTEXT_CAP)
-                    if name == "keepfold_context"
-                    else federate.prime_block(v, idx, q)
-                )
-                if q.strip()
-                else ""
-            )
-            if not block:
-                return out, 0
-            return {**out, "context": "\n\n".join(filter(None, (out.get("context"), block)))}, 1
-        else:
+            out = {k: x for k, x in out.items() if k != "visits"} | {"hits": [], "text": ""}
+        if not q.strip() or kind in NO_SHARED_FIND:
             return out, 0
-        if not hits:
+        hits = federate.find(
+            self.view,
+            self.idx,
+            q,
+            kind,
+            kw.get("limit") or MAX_HITS,
+            personal=False,
+            since=kw.get("since"),
+            until=kw.get("until"),
+            source=kw.get("source"),
+            where=kw.get("where"),
+            only=None if space is None else str(space),
+        )
+        return _with_hits(out, hits, FIND_KEYS)
+
+    def _merge_recall(self, kw: dict, out: dict) -> tuple[dict, int]:
+        """keepfold_recall: add the shared passages (not for a check or a chat search)."""
+        q = str(kw.get("query") or "")
+        if not q.strip() or kw.get("check") or kw.get("chats"):
             return out, 0
-        return {
-            **out,
-            "hits": [*out.get("hits", []), *({k: h[k] for k in keys if k in h} for h in hits)],
-            "spaces": "\n".join(h["text"] for h in hits),
-        }, len(hits)
+        hits = federate.recall(self.view, self.idx, q, kw.get("limit") or 8, personal=False)
+        return _with_hits(out, hits, RECALL_KEYS)
+
+    def _merge_context(self, name: str, kw: dict, out: dict) -> tuple[dict, int]:
+        """keepfold_context and keepfold_prime: append the shared block to `context`."""
+        q = str(kw.get("topic" if name == "keepfold_context" else "prompt") or "")
+        block = ""
+        if q.strip():
+            if name == "keepfold_context":
+                block = federate.context_block(self.view, self.idx, q, CONTEXT_CAP)
+            else:
+                block = federate.prime_block(self.view, self.idx, q)
+        if not block:
+            return out, 0
+        return {**out, "context": "\n\n".join(filter(None, (out.get("context"), block)))}, 1
 
     def _audit(
         self,

@@ -1,4 +1,4 @@
-"""The team server process (design §1): `build_app` makes the Starlette app every other task plugs
+"""The team server process: `build_app` makes the Starlette app every other task plugs
 its routes and jobs into, and `serve` runs it under uvicorn with TLS 1.3 only.
 
 `build_app(root, cfg, routers, jobs)`:
@@ -58,7 +58,7 @@ class Job:
 
 
 def pinned_config(root: Path, cfg: TeamConfig) -> dict:
-    """The config every request and job runs under (design §1.2): git off, imports and the night
+    """The config every request and job runs under: git off, imports and the night
     pass off, a `vault:` key naming the team root so `cli._init` never moves the service
     account's `~/.keepfold` pointer. ID masking for serving has no switch: it stays on
     (intake masking of shared-space writes follows team.yaml `privacy`, see `queue._hide`)."""
@@ -81,6 +81,31 @@ def _too_large(scope) -> Response:
     return PlainTextResponse("Request too large.", 413)
 
 
+def _with_guard_headers(msg: dict) -> dict:
+    """An `http.response.start` message with the guard headers added. ASGI names are bytes:
+    compare bytes to bytes. A route may set its own cache-control or referrer-policy; the other
+    guard headers always win."""
+    h = [(k, v) for k, v in msg.get("headers", []) if k.lower() not in PINNED]
+    have = {k.lower() for k, _ in h}
+    return {
+        **msg,
+        "headers": h
+        + [(k.encode(), v.encode()) for k, v in HEADERS.items() if k.encode() not in have],
+    }
+
+
+def _log_access(scope, status: int, t0: float) -> None:
+    """One access line: method, path (never the query), status, user id (a handler sets
+    request.state.user_id), and the time taken."""
+    uid = (scope.get("state") or {}).get("user_id", "-")
+    path = scope["path"]
+    if path.startswith(PAGES_PATH):  # the segment is a page id: never in a log
+        path = PAGES_PATH + "*"
+    access.info(
+        "%s %s %s %s %dms", scope["method"], path, status, uid, (time.monotonic() - t0) * 1000
+    )
+
+
 class _Guard:
     """Pure ASGI middleware: the pinned config, the body cap and the security headers. Pure ASGI
     (not BaseHTTPMiddleware) so the ContextVar set here reaches the handler's own context."""
@@ -97,19 +122,7 @@ class _Guard:
             nonlocal started, status
             if msg["type"] == "http.response.start":
                 started, status = True, msg["status"]
-                # ASGI names are bytes: compare bytes to bytes. A route may set its own
-                # cache-control or referrer-policy; the other guard headers always win.
-                h = [(k, v) for k, v in msg.get("headers", []) if k.lower() not in PINNED]
-                have = {k.lower() for k, _ in h}
-                msg = {
-                    **msg,
-                    "headers": h
-                    + [
-                        (k.encode(), v.encode())
-                        for k, v in HEADERS.items()
-                        if k.encode() not in have
-                    ],
-                }
+                msg = _with_guard_headers(msg)
             await send(msg)
 
         declared = next((v for k, v in scope["headers"] if k == b"content-length"), b"0")
@@ -133,19 +146,7 @@ class _Guard:
             if not started:
                 await _too_large(scope)(scope, receive, send_h)
         finally:
-            # method, path (never the query), status, user id (a handler sets request.state.user_id)
-            uid = (scope.get("state") or {}).get("user_id", "-")
-            path = scope["path"]
-            if path.startswith(PAGES_PATH):  # the segment is a page id: never in a log
-                path = PAGES_PATH + "*"
-            access.info(
-                "%s %s %s %s %dms",
-                scope["method"],
-                path,
-                status,
-                uid,
-                (time.monotonic() - t0) * 1000,
-            )
+            _log_access(scope, status, t0)
 
 
 def _flatten(routers: Iterable) -> list[BaseRoute]:
@@ -176,6 +177,7 @@ async def _run_job(job: Job, pin: dict) -> None:
 def build_app(
     root: Path, cfg: TeamConfig, routers: Iterable = (), jobs: Iterable[Job] = ()
 ) -> Starlette:
+    """The Starlette app: the routes of `routers`, the guard, and `jobs` run in its lifespan."""
     root, jobs = Path(root), list(jobs)
     pin = pinned_config(root, cfg)
 
@@ -311,7 +313,6 @@ def serve(
     model or an outside OIDC issuer under zero egress). `runner`/`system` fake the disk probe;
     `run=False` does every check and builds the app without listening (tests)."""
     import typer
-    import uvicorn
 
     from keepfold import egress, fde
     from keepfold_business import config as cfgmod
@@ -329,21 +330,8 @@ def serve(
         return 2
     _log_to_file(root)
     problems = rootmod.disks(root, cfg, runner or fde.run, system)
-    if problems and not accept_unencrypted_disk:
-        typer.echo(
-            "Refusing to start:\n  "
-            + "\n  ".join(problems)
-            + "\nFix that, or pass --accept-unencrypted-disk (audited).",
-            err=True,
-        )
+    if problems and not _disk_accepted(problems, accept_unencrypted_disk):
         return 3
-    if problems:
-        typer.echo(
-            "WARNING: running on an UNENCRYPTED disk (--accept-unencrypted-disk). "
-            "Anyone with the disk or a backup can read every space.",
-            err=True,
-        )
-        log.warning("server started with an unencrypted disk accepted")
     try:  # after the disk check: a private key is never made on a disk that is refused
         material = tls.ensure(root, cfg)
     except (cfgmod.ConfigError, OSError, ValueError) as e:
@@ -351,32 +339,67 @@ def serve(
         return 2
     guard = None
     if cfg.zero_egress:
-        if cfg.cloud_model:
-            typer.echo(
-                "Refusing to start: zero_egress is on and team.yaml names a cloud model.", err=True
-            )
+        if refusal := _zero_egress_refusal(cfg):
+            typer.echo(refusal, err=True)
             return 3
-        for p in cfg.oidc:
-            issuer = p.get("issuer", "") if isinstance(p, dict) else ""
-            if not issuer_is_private(issuer):
-                typer.echo(
-                    "Refusing to start: zero_egress is on and an OIDC issuer is outside "
-                    "the private network.",
-                    err=True,
-                )
-                return 3
         guard = egress.guard()
     try:
-        routes, jobs = collect(root, cfg)
-        app = build_app(root, cfg, routes, jobs)
-        if not run:
-            return 0
-        rootmod.audit(root, "server.start", unencrypted_disk=bool(problems))
-        try:
-            uvicorn.Server(uvicorn_config(app, cfg, material)).run()
-        finally:
-            rootmod.audit(root, "server.stop")
-        return 0
+        return _run(root, cfg, material, unencrypted_disk=bool(problems), run=run)
     finally:
         if guard:
             guard.release()
+
+
+def _disk_accepted(problems: list[str], accept: bool) -> bool:
+    """May the server start despite these disk `problems`? Says why not, or warns that it runs
+    on an unencrypted disk because the operator passed the flag."""
+    import typer
+
+    if not accept:
+        typer.echo(
+            "Refusing to start:\n  "
+            + "\n  ".join(problems)
+            + "\nFix that, or pass --accept-unencrypted-disk (audited).",
+            err=True,
+        )
+        return False
+    typer.echo(
+        "WARNING: running on an UNENCRYPTED disk (--accept-unencrypted-disk). "
+        "Anyone with the disk or a backup can read every space.",
+        err=True,
+    )
+    log.warning("server started with an unencrypted disk accepted")
+    return True
+
+
+def _zero_egress_refusal(cfg: TeamConfig) -> str | None:
+    """Why the server must not start under zero egress (a cloud model, or an OIDC issuer outside
+    the private network), or None."""
+    if cfg.cloud_model:
+        return "Refusing to start: zero_egress is on and team.yaml names a cloud model."
+    for p in cfg.oidc:
+        issuer = p.get("issuer", "") if isinstance(p, dict) else ""
+        if not issuer_is_private(issuer):
+            return (
+                "Refusing to start: zero_egress is on and an OIDC issuer is outside "
+                "the private network."
+            )
+    return None
+
+
+def _run(root: Path, cfg: TeamConfig, material, *, unencrypted_disk: bool, run: bool) -> int:
+    """Build the app and, unless `run` is False, serve it under uvicorn, auditing start and stop."""
+    import uvicorn
+
+    from keepfold_business import root as rootmod
+
+    routes, jobs = collect(root, cfg)
+    app = build_app(root, cfg, routes, jobs)
+    if not run:
+        return 0
+    rootmod.audit(root, "server.start", unencrypted_disk=unencrypted_disk)
+    try:
+        uvicorn.Server(uvicorn_config(app, cfg, material)).run()
+    finally:
+        rootmod.audit(root, "server.stop")
+    return 0

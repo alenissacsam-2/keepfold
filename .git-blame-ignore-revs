@@ -328,3 +328,11 @@ e83adc1ac2884817157ddf582ad5ee1d01089026
 # refactor: readability batch 2p (backup and session become packages)
 da84ba464ab4211a9ad0aef03fc6e356cd2f4d1e
 a0018e6d455ff2bb94d0fec21a575a3d04e07299
+
+
+
+
+
+
+# business edition: docstrings only (the syntax tree without docstrings is unchanged)
+09c09cd05a1b1d63eb7692a969b746d82a15a4f7

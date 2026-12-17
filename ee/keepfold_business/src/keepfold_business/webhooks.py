@@ -1,4 +1,4 @@
-"""SIEM push and webhooks (R27): each audit record is POSTed, signed, to the endpoints an admin
+"""SIEM push and webhooks: each audit record is POSTed, signed, to the endpoints an admin
 listed under `webhooks:` in team.yaml, and once a day the chain head ({seq, hash}) goes too, so a
 SIEM holds a copy that a rewritten log cannot match (the chain is tamper-evident, not immutable).
 
@@ -63,38 +63,47 @@ def _dir(root: Path) -> Path:
 def validate(entries) -> None:
     """Static checks at load (no DNS): https, no credentials in the URL, a unique name, the name
     of an environment variable for the secret, known-shaped event filters."""
-    seen = set()
+    seen: set[str] = set()
     for e in entries:
-        if not isinstance(e, dict):
-            raise ConfigError("team.yaml: a webhook must be a name/url/secret_env block")
-        name, url = e.get("name"), e.get("url")
-        if not isinstance(name, str) or not _NAME.match(name) or name in seen:
-            raise ConfigError("team.yaml: each webhook needs a unique name (a-z, 0-9, _ -)")
-        seen.add(name)
-        try:
-            parts = urlsplit(url) if isinstance(url, str) else None
-            ok = bool(
-                parts
-                and parts.scheme == "https"
-                and parts.hostname
-                and not (parts.username or parts.password)
-            )
-        except ValueError:
-            ok = False
-        if not ok:
-            raise ConfigError(f"team.yaml: webhook {name}: url must be https with no credentials")
-        if not isinstance(e.get("secret_env"), str) or not _ENV.match(e["secret_env"]):
-            raise ConfigError(
-                f"team.yaml: webhook {name}: secret_env must name an environment "
-                "variable (the secret itself is never put in team.yaml)"
-            )
-        ev = e.get("events", [])
-        if not isinstance(ev, list | tuple) or not all(
-            isinstance(x, str) and _EVENT.match(x) for x in ev
-        ):
-            raise ConfigError(f"team.yaml: webhook {name}: events must be a list of audit actions")
-        if set(e) - {"name", "url", "secret_env", "events"}:
-            raise ConfigError(f"team.yaml: webhook {name}: unknown key")
+        _check_entry(e, seen)
+
+
+def _check_entry(e, seen: set[str]) -> None:
+    """Refuse (ConfigError) one webhook block that is malformed; adds its name to `seen`."""
+    if not isinstance(e, dict):
+        raise ConfigError("team.yaml: a webhook must be a name/url/secret_env block")
+    name = e.get("name")
+    if not isinstance(name, str) or not _NAME.match(name) or name in seen:
+        raise ConfigError("team.yaml: each webhook needs a unique name (a-z, 0-9, _ -)")
+    seen.add(name)
+    if not _https_without_credentials(e.get("url")):
+        raise ConfigError(f"team.yaml: webhook {name}: url must be https with no credentials")
+    if not isinstance(e.get("secret_env"), str) or not _ENV.match(e["secret_env"]):
+        raise ConfigError(
+            f"team.yaml: webhook {name}: secret_env must name an environment "
+            "variable (the secret itself is never put in team.yaml)"
+        )
+    ev = e.get("events", [])
+    if not isinstance(ev, list | tuple) or not all(
+        isinstance(x, str) and _EVENT.match(x) for x in ev
+    ):
+        raise ConfigError(f"team.yaml: webhook {name}: events must be a list of audit actions")
+    if set(e) - {"name", "url", "secret_env", "events"}:
+        raise ConfigError(f"team.yaml: webhook {name}: unknown key")
+
+
+def _https_without_credentials(url) -> bool:
+    """Is `url` an https URL with a host and no user name or password in it?"""
+    try:
+        parts = urlsplit(url) if isinstance(url, str) else None
+        return bool(
+            parts
+            and parts.scheme == "https"
+            and parts.hostname
+            and not (parts.username or parts.password)
+        )
+    except ValueError:
+        return False
 
 
 def _wants(ep: dict, action: str) -> bool:
@@ -106,6 +115,7 @@ def _wants(ep: dict, action: str) -> bool:
 
 
 def sign(secret: str, timestamp: int | str, body: bytes) -> str:
+    """The `v1=<hex>` HMAC-SHA256 signature of `<timestamp>.<body>` under `secret`."""
     mac = hmac.new(secret.encode(), f"{timestamp}.".encode() + body, hashlib.sha256)
     return "v1=" + mac.hexdigest()
 
@@ -213,61 +223,71 @@ def pump(root: Path, cfg, now: float | None = None) -> int:
     eps = {e["name"]: e for e in cfg.webhooks}
     if not eps or not _pass.acquire(blocking=False):
         return 0
-    sent, skip = 0, set()
+    sent, tried, skip = 0, 0, set()
     try:
         _head(root, tuple(eps.values()))
         now = time.time() if now is None else now
-        tried = 0
         for f in sorted((_dir(root) / "outbox").glob("*.json")):
             if tried >= PASS_MAX:
                 break
-            # {seq}-{ep}-{tag}.json: a held endpoint's files are skipped unread, so a down
-            # endpoint with a long queue cannot starve a healthy one
-            name = f.stem.partition("-")[2].rpartition("-")[0]  # "" for a stray name: read below
-            if name in skip:
-                continue
-            try:
-                item = json.loads(f.read_text("utf-8"))
-            except OSError, ValueError:
-                with contextlib.suppress(OSError):
-                    f.rename(f.with_suffix(".bad"))
-                continue
-            ep = eps.get(item["ep"])
-            if ep is None:
-                _dead(root, f, "endpoint_gone")
-                continue
-            if item["next_at"] > now:  # in order: a backing-off event holds its endpoint
-                skip.add(item["ep"])
-                continue
-            tried += 1
-            try:
-                _send(ep, item, cfg.zero_egress)
-            except (egress.EgressError, OSError) as e:
-                why = str(e) or type(e).__name__
-                blocked = why in ("zero_egress", "link_local", "https_only")
-                stats["blocked" if blocked else "failed"] += 1
-                item["tries"] += 1
-                log.info(
-                    "webhook %s event %s failed: %s (try %d)",
-                    ep["name"],
-                    item["id"][:16],
-                    why,
-                    item["tries"],
-                )
-                skip.add(item["ep"])
-                if item["tries"] >= MAX_TRIES:
-                    atomic.replace(f, json.dumps(item))
-                    _dead(root, f, why)
-                else:
-                    item["next_at"] = now + min(BACKOFF_CAP, BACKOFF_BASE * 2 ** item["tries"])
-                    atomic.replace(f, json.dumps(item))
-                continue
-            f.unlink()
-            stats["delivered"] += 1
-            sent += 1
+            result = _pump_one(root, f, eps, skip, now=now, zero_egress=cfg.zero_egress)
+            tried += result is not None
+            sent += result == "sent"
     finally:
         _pass.release()
     return sent
+
+
+def _pump_one(
+    root: Path, f: Path, eps: dict, skip: set[str], *, now: float, zero_egress: bool
+) -> str | None:
+    """Send the outbox file `f` if it is due. None: not tried (held, unreadable, its endpoint is
+    gone, or backing off); else "sent" or "failed". A failed endpoint is added to `skip`."""
+    # {seq}-{ep}-{tag}.json: a held endpoint's files are skipped unread, so a down
+    # endpoint with a long queue cannot starve a healthy one
+    name = f.stem.partition("-")[2].rpartition("-")[0]  # "" for a stray name: read below
+    if name in skip:
+        return None
+    try:
+        item = json.loads(f.read_text("utf-8"))
+    except OSError, ValueError:
+        with contextlib.suppress(OSError):
+            f.rename(f.with_suffix(".bad"))
+        return None
+    ep = eps.get(item["ep"])
+    if ep is None:
+        _dead(root, f, "endpoint_gone")
+        return None
+    if item["next_at"] > now:  # in order: a backing-off event holds its endpoint
+        skip.add(item["ep"])
+        return None
+    try:
+        _send(ep, item, zero_egress)
+    except (egress.EgressError, OSError) as e:
+        _failed(root, f, item, e, ep=ep, now=now)
+        skip.add(item["ep"])
+        return "failed"
+    f.unlink()
+    stats["delivered"] += 1
+    return "sent"
+
+
+def _failed(root: Path, f: Path, item: dict, e: Exception, *, ep: dict, now: float) -> None:
+    """Count a failed send, log its reason, and either back the event off or, after MAX_TRIES,
+    move it to dead/."""
+    why = str(e) or type(e).__name__
+    blocked = why in ("zero_egress", "link_local", "https_only")
+    stats["blocked" if blocked else "failed"] += 1
+    item["tries"] += 1
+    log.info(
+        "webhook %s event %s failed: %s (try %d)", ep["name"], item["id"][:16], why, item["tries"]
+    )
+    if item["tries"] >= MAX_TRIES:
+        atomic.replace(f, json.dumps(item))
+        _dead(root, f, why)
+    else:
+        item["next_at"] = now + min(BACKOFF_CAP, BACKOFF_BASE * 2 ** item["tries"])
+        atomic.replace(f, json.dumps(item))
 
 
 # ---- server ------------------------------------------------------------------------------------

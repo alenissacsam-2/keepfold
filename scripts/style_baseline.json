@@ -3,94 +3,23 @@
   "(jscpd)": {
    "dup_lines": 661
   },
-  "ee/keepfold_business/src/keepfold_business/audit.py": {
-   "cognitive": 2,
-   "cyclomatic": 2,
-   "private_ids": 5,
-   "returns": 2
-  },
   "ee/keepfold_business/src/keepfold_business/cascade.py": {
    "positional_args": 1
   },
-  "ee/keepfold_business/src/keepfold_business/cli.py": {
-   "private_ids": 2
-  },
-  "ee/keepfold_business/src/keepfold_business/config.py": {
-   "cognitive": 2,
-   "cyclomatic": 2,
-   "private_ids": 2
-  },
   "ee/keepfold_business/src/keepfold_business/conn_ids.py": {
    "positional_args": 1
-  },
-  "ee/keepfold_business/src/keepfold_business/egress.py": {
-   "cognitive": 2,
-   "private_ids": 2
   },
   "ee/keepfold_business/src/keepfold_business/federate.py": {
    "positional_args": 1
   },
   "ee/keepfold_business/src/keepfold_business/hook.py": {
-   "positional_args": 1,
-   "private_ids": 1
-  },
-  "ee/keepfold_business/src/keepfold_business/hooks.py": {
-   "cognitive": 1,
-   "private_ids": 8,
-   "returns": 1
-  },
-  "ee/keepfold_business/src/keepfold_business/mcp_mount.py": {
-   "positional_args": 1,
-   "private_ids": 5
+   "positional_args": 1
   },
   "ee/keepfold_business/src/keepfold_business/queue.py": {
-   "cognitive": 3,
-   "cyclomatic": 2,
-   "nested_blocks": 1,
-   "positional_args": 4,
-   "private_ids": 6,
-   "returns": 1
-  },
-  "ee/keepfold_business/src/keepfold_business/rest.py": {
-   "cognitive": 1,
-   "cyclomatic": 1,
-   "long_functions": 1,
-   "private_ids": 2
-  },
-  "ee/keepfold_business/src/keepfold_business/server.py": {
-   "cognitive": 1,
-   "cyclomatic": 2,
-   "private_ids": 2,
-   "returns": 1
+   "positional_args": 2
   },
   "ee/keepfold_business/src/keepfold_business/store.py": {
-   "cognitive": 2,
-   "cyclomatic": 1,
-   "nested_blocks": 1,
-   "positional_args": 3,
-   "private_ids": 5
-  },
-  "ee/keepfold_business/src/keepfold_business/teamimport.py": {
-   "cognitive": 4,
-   "cyclomatic": 3,
-   "long_functions": 2,
-   "positional_args": 2,
-   "private_ids": 3,
-   "returns": 1
-  },
-  "ee/keepfold_business/src/keepfold_business/teamimport_confirm.py": {
-   "cognitive": 2,
-   "cyclomatic": 2,
-   "private_ids": 2
-  },
-  "ee/keepfold_business/src/keepfold_business/teamimport_fetch.py": {
-   "cognitive": 2,
-   "cyclomatic": 1,
-   "private_ids": 1
-  },
-  "ee/keepfold_business/src/keepfold_business/webhooks.py": {
-   "cognitive": 2,
-   "private_ids": 1
+   "positional_args": 2
   },
   "installer/setup_app.py": {
    "cognitive": 1,

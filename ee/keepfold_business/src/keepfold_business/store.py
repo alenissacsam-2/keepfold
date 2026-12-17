@@ -1,4 +1,4 @@
-"""Server state in `server/team.db` (design §2.1): users, identities, local credentials, web
+"""Server state in `server/team.db`: users, identities, local credentials, web
 sessions, tokens, spaces, grants, settings and the OAuth sign-ins of AI apps (oauth.py). Never
 a vault: nothing an AI app writes can change policy.
 
@@ -114,10 +114,12 @@ _ready_lock = threading.Lock()
 
 
 def now() -> str:
+    """The current UTC time as the text every stored time uses."""
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def db_path(root: Path) -> Path:
+    """Where the team database of the team root `root` lives."""
     return Path(root) / "server" / "team.db"
 
 
@@ -126,7 +128,50 @@ def reserved_space(sid: str) -> bool:
     return sid == "conn" or sid.startswith("conn-")
 
 
+# Columns added to a table after its first release: (table, columns). A team.db made before
+# them gets each one here, as TEXT. The columns are, in order: the audience of an app's token
+# (oauth.py); the identity provider's id for a user (SCIM); who disabled a user, 'scim' or
+# 'admin' (NULL on a disabled row fails closed as 'admin'); the legal hold of a space (off by
+# default).
+LATER_COLUMNS = (
+    ("tokens", ("resource",)),
+    ("users", ("external_id", "disabled_by")),
+    ("spaces", ("held_at", "hold_reason")),
+)
+
+
+def _add_later_columns(con: sqlite3.Connection) -> None:
+    """Add each of `LATER_COLUMNS` the table lacks."""
+    for table, columns in LATER_COLUMNS:
+        have = {r[1] for r in con.execute(f"PRAGMA table_info({table})")}
+        for column in columns:
+            if column not in have:
+                try:
+                    con.execute(f"ALTER TABLE {table} ADD COLUMN {column} TEXT")
+                except sqlite3.OperationalError:
+                    pass  # another process added it first
+
+
+def _check_disabled_by(disabled_by: str | None, status: str | None) -> None:
+    """Refuse (ValueError) a `disabled_by` that is unknown or goes with a status that is not off."""
+    if disabled_by is not None and (
+        disabled_by not in DISABLED_BY or status not in ("disabled", "deleted")
+    ):
+        raise ValueError("unknown disabled_by")
+
+
+def _check_user_change(old: dict, role: str | None, status: str | None, disabled_by) -> None:
+    """Refuse (ValueError) an unknown role, status or `disabled_by`, or a way back from deleted."""
+    if (role and role not in ROLES) or (status and status not in STATUSES):
+        raise ValueError("unknown role or status")
+    _check_disabled_by(disabled_by, status)
+    if old["status"] == "deleted" and status not in (None, "deleted"):
+        raise ValueError("a deleted user stays deleted; add them again for a new id")
+
+
 class Store:
+    """The team database (`server/team.db`): every call opens its own connection."""
+
     def __init__(self, root: Path):
         self.root = Path(root)
         self.path = db_path(root)
@@ -142,29 +187,7 @@ class Store:
             with _ready_lock:
                 con.execute("PRAGMA journal_mode=WAL")
                 con.executescript(SCHEMA)
-                if "resource" not in {r[1] for r in con.execute("PRAGMA table_info(tokens)")}:
-                    try:  # a team.db from before oauth.py: the audience of an app's token
-                        con.execute("ALTER TABLE tokens ADD COLUMN resource TEXT")
-                    except sqlite3.OperationalError:
-                        pass  # another process added it first
-                have_users = {r[1] for r in con.execute("PRAGMA table_info(users)")}
-                if "external_id" not in have_users:
-                    try:  # SCIM (scim.py): the identity provider's id for the user
-                        con.execute("ALTER TABLE users ADD COLUMN external_id TEXT")
-                    except sqlite3.OperationalError:
-                        pass  # another process added it first
-                if "disabled_by" not in have_users:
-                    try:  # 'scim' or 'admin'; NULL on a disabled row fails closed as 'admin'
-                        con.execute("ALTER TABLE users ADD COLUMN disabled_by TEXT")
-                    except sqlite3.OperationalError:
-                        pass  # another process added it first
-                have = {r[1] for r in con.execute("PRAGMA table_info(spaces)")}
-                for col in ("held_at", "hold_reason"):  # legal hold (R24): off by default
-                    if col not in have:
-                        try:
-                            con.execute(f"ALTER TABLE spaces ADD COLUMN {col} TEXT")
-                        except sqlite3.OperationalError:
-                            pass  # another process added it first
+                _add_later_columns(con)
                 _READY.add(self.path)
         return con
 
@@ -195,28 +218,33 @@ class Store:
     # ---- settings, policy_gen ---------------------------------------------------------------
 
     def get(self, key: str, default: str | None = None) -> str | None:
+        """The value of setting `key`, or `default` when it is not set."""
         row = self._one("SELECT value FROM settings WHERE key=?", key)
         return row["value"] if row else default
 
     def set(self, key: str, value: str, bump: bool = False) -> None:
+        """Set `key` to `value`; `bump` also raises policy_gen in the same transaction."""
         with self.tx(bump=bump) as con:
             con.execute("INSERT OR REPLACE INTO settings VALUES (?, ?)", (key, str(value)))
 
     def gen(self) -> int:
+        """The current policy generation."""
         return int(self.get("policy_gen", "0"))
 
     def bump(self) -> int:
+        """Raise the policy generation and return the new one."""
         with self.tx(bump=True):
             pass
         return self.gen()
 
     def active_count(self) -> int:
+        """How many users are active (the seats in use)."""
         return self._one("SELECT count(*) AS n FROM users WHERE status='active'")["n"]
 
     # ---- users ------------------------------------------------------------------------------
 
     def _seat(self) -> None:
-        """Refuse one more active user past the seats or the evaluation cap (design §7.3); no
+        """Refuse one more active user past the seats or the evaluation cap; no
         current user is cut off. shortcut: two activations at the same instant can both pass;
         it is a seat count, not an access boundary."""
         from keepfold_business import license
@@ -239,10 +267,7 @@ class Store:
         email = email.strip().lower()
         if "@" not in email or role not in ROLES or status not in STATUSES:
             raise ValueError("a user needs an email, a known role and a known status")
-        if disabled_by is not None and (
-            disabled_by not in DISABLED_BY or status not in ("disabled", "deleted")
-        ):
-            raise ValueError("unknown disabled_by")
+        _check_disabled_by(disabled_by, status)
         if status == "active":
             self._seat()
         uid = f"u-{str(ULID()).lower()}"
@@ -284,14 +309,17 @@ class Store:
         return True
 
     def users_get(self, user_id: str) -> dict | None:
+        """The user with this id, or None."""
         return self._one("SELECT * FROM users WHERE id=?", user_id)
 
     def users_by_email(self, email: str) -> dict | None:
+        """The live (not deleted) user with this email, or None."""
         return self._one(
             "SELECT * FROM users WHERE email=? AND status != 'deleted'", email.strip().lower()
         )
 
     def users_list(self, status: str | None = None) -> list[dict]:
+        """The users, oldest first; only those with `status` when it is given."""
         if status:
             return self._all("SELECT * FROM users WHERE status=? ORDER BY created_at", status)
         return self._all("SELECT * FROM users ORDER BY created_at")
@@ -311,14 +339,7 @@ class Store:
         old = self.users_get(user_id)
         if old is None:
             return False
-        if (role and role not in ROLES) or (status and status not in STATUSES):
-            raise ValueError("unknown role or status")
-        if disabled_by is not None and (
-            disabled_by not in DISABLED_BY or status not in ("disabled", "deleted")
-        ):
-            raise ValueError("unknown disabled_by")
-        if old["status"] == "deleted" and status not in (None, "deleted"):
-            raise ValueError("a deleted user stays deleted; add them again for a new id")
+        _check_user_change(old, role, status, disabled_by)
         if status == "active" and old["status"] != "active":
             self._seat()
         with self.tx(bump=True) as con:
@@ -357,9 +378,10 @@ class Store:
         """Mark a user deleted: the row and id stay, so the id is never given out again."""
         return self.users_set(user_id, status="deleted")
 
-    # ---- identities, local credentials, web sessions (B4) ----------------------------------
+    # ---- identities, local credentials, web sessions ----------------------------------
 
     def identities_bind(self, issuer: str, subject: str, user_id: str, email: str) -> None:
+        """Bind a sign-in identity to a user; ValueError when it is taken or the user is unknown."""
         try:
             with self.tx() as con:
                 con.execute(
@@ -370,12 +392,15 @@ class Store:
             raise ValueError("that identity is bound already, or the user is unknown") from e
 
     def identities_get(self, issuer: str, subject: str) -> dict | None:
+        """The identity row for (`issuer`, `subject`), or None."""
         return self._one("SELECT * FROM identities WHERE issuer=? AND subject=?", issuer, subject)
 
     def identities_for(self, user_id: str) -> list[dict]:
+        """Every sign-in identity bound to the user."""
         return self._all("SELECT * FROM identities WHERE user_id=?", user_id)
 
     def identities_remove(self, issuer: str, subject: str) -> bool:
+        """Unbind an identity; False when there was none."""
         with self.tx() as con:
             return (
                 con.execute(
@@ -387,6 +412,7 @@ class Store:
     CRED_FIELDS = ("pw", "totp_secret", "totp_on", "failures", "locked_until")
 
     def creds_get(self, user_id: str) -> dict | None:
+        """The user's local credential row (password, TOTP, lockout), or None."""
         return self._one("SELECT * FROM local_creds WHERE user_id=?", user_id)
 
     def creds_set(self, user_id: str, **fields) -> None:
@@ -405,6 +431,7 @@ class Store:
     def sessions_add(
         self, id_hash: str, user_id: str, csrf: str, expires: str, ip: str | None = None
     ) -> None:
+        """Store a web session, keyed by the hash of its cookie, with its CSRF token and expiry."""
         t = now()
         with self.tx() as con:
             con.execute(
@@ -413,13 +440,16 @@ class Store:
             )
 
     def sessions_get(self, id_hash: str) -> dict | None:
+        """The web session with this cookie hash, or None."""
         return self._one("SELECT * FROM web_sessions WHERE id_hash=?", id_hash)
 
     def sessions_touch(self, id_hash: str) -> None:
+        """Note that the session was used just now."""
         with self.tx() as con:
             con.execute("UPDATE web_sessions SET last_seen=? WHERE id_hash=?", (now(), id_hash))
 
     def sessions_remove(self, *, id_hash: str | None = None, user_id: str | None = None) -> int:
+        """End the session with this cookie hash, or every session of the user; how many went."""
         if (id_hash is None) == (user_id is None):
             raise ValueError("give one of id_hash or user_id")
         col, val = ("id_hash", id_hash) if id_hash else ("user_id", user_id)
@@ -429,7 +459,7 @@ class Store:
     # ---- SAML sign-in state (saml.py) -------------------------------------------------------
 
     def saml_pending_add(
-        self, rid: str, provider: str, next_: str, browser: str, expires: str, cap: int = 10_000
+        self, rid: str, provider: str, next_: str, browser: str, expires: str, *, cap: int = 10_000
     ) -> bool:
         """Keep an AuthnRequest id until `expires`; False when the table is full of live rows."""
         with self.tx() as con:
@@ -471,6 +501,7 @@ class Store:
     def tokens_add(
         self, token_id: str, hash_: str, user_id: str, label: str, created_by: str, expires_at: str
     ) -> None:
+        """Store a team token by the hash of its secret, never the secret."""
         with self.tx() as con:
             con.execute(
                 "INSERT INTO tokens (id, hash, user_id, label, created_at, created_by, "
@@ -488,6 +519,7 @@ class Store:
         )
 
     def tokens_used(self, token_id: str) -> None:
+        """Note that the token was used just now."""
         with self.tx() as con:
             con.execute("UPDATE tokens SET last_used_at=? WHERE id=?", (now(), token_id))
 
@@ -507,6 +539,7 @@ class Store:
     def tokens_revoke(
         self, by: str, *, token_id: str | None = None, user_id: str | None = None, all: bool = False
     ) -> list[str]:  # noqa: A002
+        """Revoke the live tokens of one `token_id`, one `user_id` or `all`; returns their ids."""
         if sum((token_id is not None, user_id is not None, bool(all))) != 1:
             raise ValueError("give exactly one of token_id, user_id or all")
         where, args = (
@@ -534,6 +567,7 @@ class Store:
     def scim_tokens_add(
         self, token_id: str, hash_: str, label: str, created_by: str, expires_at: str
     ) -> None:
+        """Store a SCIM token by the hash of its secret, never the secret."""
         with self.tx() as con:
             con.execute(
                 "INSERT INTO scim_tokens (id, hash, label, created_at, created_by, "
@@ -550,6 +584,7 @@ class Store:
         )
 
     def scim_tokens_used(self, token_id: str) -> None:
+        """Note that the SCIM token was used just now."""
         with self.tx() as con:
             con.execute("UPDATE scim_tokens SET last_used_at=? WHERE id=?", (now(), token_id))
 
@@ -562,6 +597,7 @@ class Store:
         )
 
     def scim_tokens_revoke(self, token_id: str, by: str) -> bool:
+        """Revoke a SCIM token; False when it is unknown or already revoked."""
         with self.tx() as con:
             return (
                 con.execute(
@@ -577,6 +613,7 @@ class Store:
     def shares_add(
         self, share_id: str, hash_: str, space: str, page: str, creator: str, expires: str
     ) -> None:
+        """Store a share link by the hash of its token, never the token."""
         with self.tx() as con:
             con.execute(
                 "INSERT INTO shares (id, hash, space, page, creator, created, expires) "
@@ -585,9 +622,11 @@ class Store:
             )
 
     def shares_by_hash(self, hash_: str) -> dict | None:
+        """The share link with this token hash, or None."""
         return self._one("SELECT * FROM shares WHERE hash=?", hash_)
 
     def shares_get(self, share_id: str) -> dict | None:
+        """The share link with this id, or None."""
         return self._one("SELECT * FROM shares WHERE id=?", share_id)
 
     def shares_list(self, creator: str) -> list[dict]:
@@ -599,6 +638,7 @@ class Store:
         )
 
     def shares_revoke(self, share_id: str, by: str) -> bool:
+        """Revoke a share link; False when it is unknown or already revoked."""
         with self.tx() as con:
             return (
                 con.execute(
@@ -641,6 +681,7 @@ class Store:
         return row["client_id"] if row else None
 
     def app_policy_all(self) -> dict[str, list[str]]:
+        """Every app's list of turned-off tools, by app."""
         return {
             r["app"]: json.loads(r["disabled"])
             for r in self._all("SELECT app, disabled FROM app_policy ORDER BY app")
@@ -661,6 +702,7 @@ class Store:
     # ---- spaces and grants ------------------------------------------------------------------
 
     def spaces_add(self, sid: str, name: str, retention_days: int | None = None) -> None:
+        """Add a shared space `sid`, optionally with a retention period in days."""
         if (
             not SPACE_RE.match(sid)
             or sid in RESERVED
@@ -680,9 +722,11 @@ class Store:
             raise ValueError("that space id is taken (ids are never reused)") from e
 
     def spaces_get(self, sid: str) -> dict | None:
+        """The space with this id, or None."""
         return self._one("SELECT * FROM spaces WHERE id=?", sid)
 
     def spaces_list(self, include_deleted: bool = False) -> list[dict]:
+        """The spaces by id, without the deleted ones unless `include_deleted`."""
         where = "" if include_deleted else " WHERE deleted_at IS NULL"
         return self._all(f"SELECT * FROM spaces{where} ORDER BY id")
 
@@ -736,6 +780,7 @@ class Store:
             raise ValueError("no such space") from e
 
     def grants_remove(self, sid: str, principal: str) -> bool:
+        """Remove the principal's grant on the space; False when there was none."""
         with self.tx(bump=True) as con:
             return (
                 con.execute(
@@ -745,6 +790,7 @@ class Store:
             )
 
     def grants_list(self, sid: str | None = None) -> list[dict]:
+        """The grants of one space, or of every space, by principal."""
         if sid:
             return self._all("SELECT * FROM grants WHERE space_id=? ORDER BY principal", sid)
         return self._all("SELECT * FROM grants ORDER BY space_id, principal")
@@ -795,6 +841,7 @@ class Store:
         return self._one("SELECT * FROM groups WHERE id=? AND deleted_at IS NULL", gid)
 
     def groups_by_name(self, name: str) -> dict | None:
+        """The live group with this name, or None."""
         return self._one("SELECT * FROM groups WHERE name=? AND deleted_at IS NULL", name)
 
     def groups_list(self) -> list[dict]:
@@ -994,6 +1041,7 @@ class Store:
         )
 
     def connectors_list(self) -> list[dict]:
+        """The connectors that are not deleted, by id."""
         return [
             _conn_row(r)
             for r in self._all("SELECT * FROM connectors WHERE deleted_at IS NULL ORDER BY id")
@@ -1056,12 +1104,14 @@ class Store:
             return True
 
     def conn_ids_remove(self, cid: str, ext: str) -> bool:
+        """Remove one connector identity mapping; False when there was none."""
         with self.tx(bump=True) as con:
             return (
                 con.execute("DELETE FROM conn_ids WHERE cid=? AND ext=?", (cid, ext)).rowcount > 0
             )
 
     def conn_ids_list(self, cid: str | None = None, user_id: str | None = None) -> list[dict]:
+        """The connector identity mappings, filtered by connector and/or user."""
         where = " AND ".join(f"{k}=?" for k, v in (("cid", cid), ("user_id", user_id)) if v)
         return self._all(
             "SELECT * FROM conn_ids" + (f" WHERE {where}" if where else "") + " ORDER BY cid, ext",
@@ -1079,10 +1129,11 @@ class Store:
             con.execute("INSERT OR IGNORE INTO conn_suppress VALUES (?, ?, ?)", (cid, hash_, now()))
 
     def conn_suppress_list(self, cid: str) -> set[str]:
+        """The hashes of the items a connector must not bring back."""
         return {r["hash"] for r in self._all("SELECT hash FROM conn_suppress WHERE cid=?", cid)}
 
 
-CONN_HOW = ("admin", "idp", "email")  # a mapping's source, strongest first (D8)
+CONN_HOW = ("admin", "idp", "email")  # a mapping's source, strongest first
 
 
 def _conn_row(row: dict | None) -> dict | None:

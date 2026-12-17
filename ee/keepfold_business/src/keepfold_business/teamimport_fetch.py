@@ -1,4 +1,4 @@
-"""R81 T5: `keepfold business import fetch --from <tool> --namespace <ns> --out <folder>` saves
+"""`keepfold business import fetch --from <tool> --namespace <ns> --out <folder>` saves
 another memory tool's export into a folder that the tool's core reader (`keepfold.mem_supermemory`)
 reads; the admin then runs the normal `keepfold business import <folder> --source <tool>`.
 
@@ -33,6 +33,8 @@ _WORD = re.compile(r"^[a-z_]{1,32}$")
 
 @dataclass(frozen=True)
 class Route:
+    """One read-only list route of a vendor: its path, what it POSTs, and whether it pages."""
+
     name: str  # the output file is <name>.jsonl, and the answer's list is under this key
     path: str  # `{ns}` is the quoted namespace
     body: dict | None  # POSTed as JSON; None for a GET
@@ -42,6 +44,8 @@ class Route:
 
 @dataclass(frozen=True)
 class Vendor:
+    """A memory tool whose export can be fetched: its one host and its routes."""
+
     host: str
     routes: tuple[Route, ...]
 
@@ -75,6 +79,12 @@ def _page(vendor: Vendor, route: Route, ns: str, cursor: str | None, key: str):
     url = f"https://{vendor.host}" + route.path.format(ns=quote(ns, safe=""))
     if cursor:
         url += ("&" if "?" in url else "?") + "cursor=" + quote(cursor, safe="")
+    return _parse_page(route, _request(vendor, route, url, key))
+
+
+def _request(vendor: Vendor, route: Route, url: str, key: str) -> bytes:
+    """The body of the vendor's 200 answer to `route`, through the egress checks; any other
+    outcome is a FetchError with a reason word (never the key)."""
     body = None if route.body is None else json.dumps(route.body).encode()
     headers = {"Authorization": f"Bearer {key}"}
     if body is not None:
@@ -95,6 +105,12 @@ def _page(vendor: Vendor, route: Route, ns: str, cursor: str | None, key: str):
         raise FetchError(type(e).__name__) from None
     if status != 200:
         raise FetchError(_STATUS.get(status) or ("server_error" if status >= 500 else "http_error"))
+    return raw
+
+
+def _parse_page(route: Route, raw: bytes):
+    """`(items, next cursor or None)` from an answer body; FetchError("bad_answer") if it is not
+    a list of objects (and, for a paged route, a text cursor)."""
     try:
         got = json.loads(raw)
         items = got[route.name]
@@ -178,34 +194,51 @@ def fetch(root: Path, source: str, ns: str, out: Path, ask_key, *, allow_host: s
     route, cursor = _state(cur, ns, out, vendor)
     key = ask_key()
     out.mkdir(parents=True, exist_ok=True)
-    pages = 0
-
-    def save(r: str, c: str | None) -> None:
-        atomic.replace(cur, json.dumps({"route": r, "cursor": c, "namespace": ns}))
-
+    run = _Run(vendor, ns, out, cur)
     for r in vendor.routes[[x.name for x in vendor.routes].index(route) :]:
-        path = out / f"{r.name}.jsonl"
-        if r.name != route:
-            cursor = None
-        save(r.name, cursor)
-        seen = _keys(path) if cursor else set()
-        if not cursor:
-            atomic.replace(path, "")  # a first page starts the file over
-        while True:
-            items, nxt = _page(vendor, r, ns, cursor, key)
-            pages += 1
-            new = [i for i in items if _key(i) not in seen]
-            seen |= {_key(i) for i in new}
-            if new:  # atomic replace, so a stop never leaves half a line
-                atomic.replace(path, atomic.read_text(path) + _jsonl(new))
-            if nxt is None or not r.paged:
-                break
-            if nxt == cursor or pages > MAX_PAGES:
-                raise FetchError("bad_answer")
-            cursor = nxt
-            save(r.name, cursor)
+        _fetch_route(run, r, cursor if r.name == route else None, key)
     cur.unlink(missing_ok=True)
-    return _counts(vendor, out, pages)
+    return _counts(vendor, out, run.pages)
+
+
+@dataclass
+class _Run:
+    """One fetch run: where it saves, and how many pages it has fetched so far (the cap counts
+    all routes). The key is never kept here."""
+
+    vendor: Vendor
+    ns: str
+    out: Path
+    cur: Path
+    pages: int = 0
+
+    def save(self, route: str, cursor: str | None) -> None:
+        """Write the cursor file, so a stop can be resumed."""
+        atomic.replace(
+            self.cur, json.dumps({"route": route, "cursor": cursor, "namespace": self.ns})
+        )
+
+
+def _fetch_route(run: _Run, r: Route, cursor: str | None, key: str) -> None:
+    """Fetch every page of route `r` from `cursor` into its file, saving the cursor as it goes."""
+    path = run.out / f"{r.name}.jsonl"
+    run.save(r.name, cursor)
+    seen = _keys(path) if cursor else set()
+    if not cursor:
+        atomic.replace(path, "")  # a first page starts the file over
+    while True:
+        items, nxt = _page(run.vendor, r, run.ns, cursor, key)
+        run.pages += 1
+        new = [i for i in items if _key(i) not in seen]
+        seen |= {_key(i) for i in new}
+        if new:  # atomic replace, so a stop never leaves half a line
+            atomic.replace(path, atomic.read_text(path) + _jsonl(new))
+        if nxt is None or not r.paged:
+            return
+        if nxt == cursor or run.pages > MAX_PAGES:
+            raise FetchError("bad_answer")
+        cursor = nxt
+        run.save(r.name, cursor)
 
 
 def _counts(vendor: Vendor, out: Path, pages: int | None = None) -> dict:
@@ -220,8 +253,36 @@ def cli(args: list[str]) -> int:
 
     from keepfold_business.tokens import ROOT, cli_store
 
+    a = _parse(args, ROOT)
+    if (store := cli_store(getattr(a, "root", None))) is None:
+        return 2
+    root, out, vendor = store.root.resolve(), a.out.resolve(), VENDORS[a.source]
+    who = {"actor": (op := exports.operator(root)).view.user_id, "via": op.principal.via}
+    try:
+        counts = fetch(root, a.source, a.namespace, out, _ask_key, allow_host=a.allow_host)
+    except FetchError as e:
+        why = str(e)
+    except (OSError, ValueError, cfgmod.ConfigError) as e:
+        why = type(e).__name__
+    else:
+        return _saved(root, typer, counts, source=a.source, vendor=vendor, out=out, who=who)
+    try:
+        audit.record(root, "import.fetch", result="failed", meta=_counts(vendor, out), **who)
+    except OSError, ValueError:
+        why += "; its audit record failed too"
+    resume = (
+        " Run it again to carry on from where it stopped."
+        if out.with_name(out.name + ".cursor.json").exists()
+        else ""
+    )
+    typer.echo(f"Not fetched: {why}.{resume}", err=True)
+    return 1
+
+
+def _parse(args: list[str], root_parent) -> argparse.Namespace:
+    """The arguments of `import fetch`."""
     ap = argparse.ArgumentParser(
-        parents=[ROOT],
+        parents=[root_parent],
         prog="keepfold business import fetch",
         description="Save a memory tool's export into a folder with the "
         "admin's API key (typed at a prompt, never kept).",
@@ -237,55 +298,38 @@ def cli(args: list[str]) -> int:
         help="Needed while zero_egress is on: the "
         "tool's host, spelled exactly (the call goes to the public internet).",
     )
-    a = ap.parse_args(args)
-    if (store := cli_store(getattr(a, "root", None))) is None:
-        return 2
-    root, out, vendor = store.root.resolve(), a.out.resolve(), VENDORS[a.source]
-    who = {"actor": (op := exports.operator(root)).view.user_id, "via": op.principal.via}
-    try:
-        counts = fetch(root, a.source, a.namespace, out, _ask_key, allow_host=a.allow_host)
-    except FetchError as e:
-        why = str(e)
-    except (OSError, ValueError, cfgmod.ConfigError) as e:
-        why = type(e).__name__
-    else:
-        items = sum(v for k, v in counts.items() if k != "pages")
-        typer.echo(
-            f"Saved {items} items to {out}. Next: keepfold business import {out} "
-            f"--source {a.source}"
-        )
-        try:
-            audit.record(root, "import.fetch", meta=counts, **who)
-            d = root / "server" / "imports"
-            d.mkdir(parents=True, exist_ok=True)
-            atomic.replace(
-                d / LAST,
-                json.dumps(
-                    {
-                        "tool": a.source,
-                        "host": vendor.host,
-                        "date": datetime.now(UTC).date().isoformat(),
-                        "items": items,
-                    }
-                ),
-            )
-        except (OSError, ValueError) as e:  # AuditError is a ValueError
-            typer.echo(
-                f"The export is saved, but its audit record failed: {type(e).__name__}.", err=True
-            )
-            return 1
-        return 0
-    try:
-        audit.record(root, "import.fetch", result="failed", meta=_counts(vendor, out), **who)
-    except OSError, ValueError:
-        why += "; its audit record failed too"
-    resume = (
-        " Run it again to carry on from where it stopped."
-        if out.with_name(out.name + ".cursor.json").exists()
-        else ""
+    return ap.parse_args(args)
+
+
+def _saved(
+    root: Path, typer, counts: dict, *, source: str, vendor: Vendor, out: Path, who: dict
+) -> int:
+    """Say the export is saved, audit it and note it as the last fetch; the exit code."""
+    items = sum(v for k, v in counts.items() if k != "pages")
+    typer.echo(
+        f"Saved {items} items to {out}. Next: keepfold business import {out} --source {source}"
     )
-    typer.echo(f"Not fetched: {why}.{resume}", err=True)
-    return 1
+    try:
+        audit.record(root, "import.fetch", meta=counts, **who)
+        d = root / "server" / "imports"
+        d.mkdir(parents=True, exist_ok=True)
+        atomic.replace(
+            d / LAST,
+            json.dumps(
+                {
+                    "tool": source,
+                    "host": vendor.host,
+                    "date": datetime.now(UTC).date().isoformat(),
+                    "items": items,
+                }
+            ),
+        )
+    except (OSError, ValueError) as e:  # AuditError is a ValueError
+        typer.echo(
+            f"The export is saved, but its audit record failed: {type(e).__name__}.", err=True
+        )
+        return 1
+    return 0
 
 
 def _ask_key() -> str:
