@@ -16,7 +16,22 @@
   "script": {
     "ranges": [
       "0980-09FF"
-    ]
+    ],
+    "brahmic_base": "0980",
+    "translit": {
+      "schwa": "o-drop",
+      "overrides": {
+        "0982": "ng",
+        "0985": "o",
+        "0990": "oi",
+        "0994": "ou",
+        "0999": "ng",
+        "09AF": "j",
+        "09C8": "oi",
+        "09CC": "ou",
+        "09CE": "t"
+      }
+    }
   },
   "dates": {
     "weekdays": [

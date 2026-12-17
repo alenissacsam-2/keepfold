@@ -1,19 +1,27 @@
-"""Romanised Hindi and Malayalam matching: Devanagari and Malayalam to Latin letters, then a
-loose Latin "skeleton" both sides share, so "bharat ka itihas" meets "भारत का इतिहास" and
-"biriyani" meets "ബിരിയാണി" (the index's phonetic arm, `index.PHON`). No dependency: a small
-Brahmic-to-Latin table. Text should be `textnorm.normalize_for_search`ed first (NFC, atomic
-chillus, one nta form, no nukta). Code points, not literals: marks are hard to tell apart.
+"""Romanised matching for the Brahmic scripts: Devanagari, Bengali, Gurmukhi, Gujarati, Odia,
+Tamil, Telugu, Kannada and Malayalam to Latin letters, then a loose Latin "skeleton" both sides
+share, so "bharat ka itihas" meets "भारत का इतिहास" and "biriyani" meets "ബിരിയാണി" (the
+index's phonetic arm, `index.PHON`). No dependency: one Brahmic-to-Latin table, as the nine
+blocks share the ISCII layout (a letter sits at the same offset from its block's start), with a
+few per-script overrides: Malayalam's and Gurmukhi's here, Bengali's, Tamil's and Telugu's in
+their language packs (`script.translit`, read through `langpack`). Text should be
+`textnorm.normalize_for_search`ed first (NFC, atomic chillus, one nta form, no nukta). Code
+points, not literals: marks are hard to tell apart.
 """
 
 from __future__ import annotations
 
 import functools
+import itertools
+import math
 import re
+from typing import NamedTuple
 
+from keepfold import langpack
 from keepfold.loanwords import LOAN
 
 _DEVA, _MLYM = 0x0900, 0x0D00
-# consonants by their offset in the block (the two blocks share the Brahmic layout), each
+# consonants by their offset in the block (the blocks share the Brahmic layout), each
 # with an inherent a. Malayalam's own: ഴ zh (U+0D34), റ r (U+0D31), ഺ tt (U+0D3A).
 _CONS = dict(
     zip(
@@ -81,41 +89,117 @@ _CHILLU = {
 }
 _MCLUSTER = {(0x28, 0x31): "nt", (0x31, 0x31): "tt", (0x19, 0x19): "ng", (0x1E, 0x1E): "nj"}
 VIRAMA, SCHWA = 0x4D, "@"
-INDIC = re.compile("[ऀ-ॿഀ-ൿ]")
-_WORD = re.compile("[ऀ-ॣॱ-ॿ]+|[ഀ-ൣ൰-ൿ]+")
+INDIC = re.compile("[\u0900-\u0d7f]")  # Devanagari to Malayalam: nine whole blocks
+# each block's letters and signs, less its digits and punctuation (the danda U+0964-0970 too)
+_LETTERS = (
+    "\u0900-\u0963\u0971-\u097f",
+    "\u0980-\u09e3",
+    "\u0a00-\u0a65\u0a70-\u0a7f",
+    "\u0a80-\u0ae3\u0af9-\u0aff",
+    "\u0b00-\u0b63",
+    "\u0b80-\u0be5",
+    "\u0c00-\u0c63",
+    "\u0c80-\u0ce3",
+    "\u0d00-\u0d63\u0d70-\u0d7f",
+)
+_WORD = re.compile("|".join(f"[{r}]+" for r in _LETTERS))
 
 
-def _units(word: str, base: int) -> list[str]:
-    """One word as units: a consonant, a vowel, or SCHWA (an inherent a)."""
-    mal = base == _MLYM
-    cons, out, k = _MCONS if mal else _CONS, [], 0
+class _Block(NamedTuple):
+    """How one script reads, its tables keyed by offset from the block's start."""
+
+    cons: dict[int, str]
+    vowels: dict[int, str]
+    signs: dict[int, str]
+    marks: dict[int, str]
+    standalone: dict[int, str]  # letters that take no vowel sign (Malayalam's chillus)
+    cluster: dict[tuple[int, int], str]  # consonant, virama, consonant read as one sound
+    schwa: str  # what an inherent vowel reads
+    drop: bool  # drop it as Hindi does (see `_hindi_schwa`)
+    nukta: str  # the nukta of this block, taken out ("" where textnorm already does)
+
+
+_DEVA_BLOCK = _Block(_CONS, _VOWELS, _SIGNS, _MARKS, {}, {}, "a", True, "")
+_MLYM_BLOCK = _Block(
+    _MCONS, _VOWELS, _SIGNS, {**_MARKS, 0x02: "m"}, _CHILLU, _MCLUSTER, "a", False, ""
+)
+# Gurmukhi's tippi (a nasal) and addak (doubles the next consonant, which `fold` does anyway)
+_OWN = {0x0A00: {0x70: "n", 0x71: ""}}
+
+
+def _kind(off: int) -> int:
+    """The table of `_Block` (as an index into its fields) a letter at this offset belongs to."""
+    if off < 4:
+        return 3  # marks
+    if off < 0x15 or off in (0x60, 0x61):
+        return 1  # vowels
+    if off <= 0x3A or 0x58 <= off <= 0x5F:
+        return 0  # consonants
+    if off <= 0x4C or off in (0x57, 0x62, 0x63):
+        return 2  # vowel signs
+    return 4
+
+
+def _pack_translit(base: int) -> dict:
+    """The `script.translit` of the pack whose `script.brahmic_base` is this block, or {}."""
+    for code in langpack.codes():
+        script = langpack.load(code).get("script", {})
+        if "brahmic_base" in script and int(script["brahmic_base"], 16) == base:
+            return script.get("translit", {})
+    return {}
+
+
+@functools.cache
+def _block(base: int) -> _Block:
+    """The reading of the block at `base`: the shared tables, then the block's own overrides
+    and its pack's (code point -> a reading, or a list of readings that all spell the letter:
+    Tamil's one க is k, g or h)."""
+    if base in (_DEVA, _MLYM):
+        return _DEVA_BLOCK if base == _DEVA else _MLYM_BLOCK
+    tables = [dict(_CONS), dict(_VOWELS), dict(_SIGNS), dict(_MARKS), {}]
+    pack = _pack_translit(base)
+    own = {
+        **_OWN.get(base, {}),
+        **{int(k, 16) - base: v for k, v in pack.get("overrides", {}).items()},
+    }
+    for off, reading in own.items():
+        tables[_kind(off)][off] = reading if isinstance(reading, str) else "|".join(reading)
+    vowel, _, rule = pack.get("schwa", "a").partition("-")
+    return _Block(*tables, {}, vowel, rule == "drop", chr(base + 0x3C))
+
+
+def _units(word: str, base: int, blk: _Block) -> list[str]:
+    """One word as units: a consonant, a vowel, or SCHWA (an inherent a); a unit of several
+    readings is `a|b`."""
+    cons, vowels, signs, marks, standalone, cluster, *_ = blk
+    out, k = [], 0
     while k < len(word):
         c = ord(word[k]) - base
         nxt = ord(word[k + 2]) - base if k + 2 < len(word) else -1
         if (
-            mal
+            cluster
             and k + 1 < len(word)
             and ord(word[k + 1]) - base == VIRAMA
-            and (c, nxt) in _MCLUSTER
+            and (c, nxt) in cluster
         ):  # ന്റ nt, റ്റ tt, ങ്ങ ng, ഞ്ഞ nj
-            out.append(_MCLUSTER[c, nxt])
+            out.append(cluster[c, nxt])
             k += 2
             c = nxt
         elif c in cons:
             out.append(cons[c])
         else:
-            if c in _VOWELS:
-                out.append(_VOWELS[c])
-            elif c in _MARKS:
-                out.append("m" if mal and c == 0x02 else _MARKS[c])
-            elif mal and c in _CHILLU:
-                out.append(_CHILLU[c])
+            if c in vowels:
+                out.append(vowels[c])
+            elif c in marks:
+                out.append(marks[c])
+            elif c in standalone:
+                out.append(standalone[c])
             k += 1
             continue
         k += 1
         s = ord(word[k]) - base if k < len(word) else -1
-        if s in _SIGNS:
-            out.append(_SIGNS[s])
+        if s in signs:
+            out.append(signs[s])
             k += 1
         elif s == VIRAMA:
             k += 1
@@ -147,12 +231,33 @@ def _hindi_schwa(units: list[str]) -> list[str]:
     return u
 
 
+_MAX_SPELLINGS = 12
+
+
+def _spellings(units: list[str]) -> list[str]:
+    """Every spelling of units some of which are `a|b|c` choices. A doubled letter (Tamil க்க) is
+    the first reading twice. Past _MAX_SPELLINGS, only the first and the second reading of every
+    choice. shortcut: a long word with many choices keeps two spellings, so "ganapathi" meets
+    கணபதி but a spelling mixing voiced and voiceless letters in a long word may not."""
+    pools = [u.split("|") for u in units]
+    for i in range(1, len(pools)):
+        if units[i] == units[i - 1] and len(pools[i]) > 1:
+            pools[i - 1] = pools[i] = pools[i][:1]
+    if math.prod(map(len, pools)) <= _MAX_SPELLINGS:
+        return list(map("".join, itertools.product(*pools)))
+    return ["".join(p[min(j, len(p) - 1)] for p in pools) for j in (0, 1)]
+
+
 @functools.lru_cache(maxsize=1 << 16)  # ~1 us a character; a vault repeats its words
 def _latin(w: str) -> str:
-    base = _MLYM if ord(w[0]) >= _MLYM else _DEVA
-    u = _units(w, base)
-    u = _hindi_schwa(u) if base == _DEVA else u
-    latin = "".join(u).replace(SCHWA, "a") or " "
+    base = ord(w[0]) & ~0x7F  # a block is 128 code points
+    blk = _block(base)
+    u = _units(w.replace(blk.nukta, "") if blk.nukta else w, base, blk)
+    u = _hindi_schwa(u) if blk.drop else u
+    latin = "".join(u)
+    if "|" in latin:  # a letter with several readings: each spelling is a word of its own
+        latin = " ".join(_spellings(u))
+    latin = latin.replace(SCHWA, blk.schwa) or " "
     # a listed loanword also gets its English word (the sound alone says "retio" for radio)
     return f"{LOAN[w]} {latin}" if w in LOAN and fold(LOAN[w]) != fold(latin) else latin
 
@@ -163,8 +268,9 @@ def _skeleton(w: str) -> str:
 
 
 def to_latin(text: str) -> str:
-    """Devanagari and Malayalam words in Latin letters (ā as aa, retroflex and dental alike);
-    other text is left as it is. Danda and other signs become spaces."""
+    """Words of the nine Brahmic blocks in Latin letters (ā as aa, retroflex and dental alike;
+    a letter of several sounds, as Tamil's க, gives one word per sound); other text is left as it
+    is. Danda and other signs become spaces."""
     return _WORD.sub(lambda m: _latin(m[0]), text).translate({0x0964: " ", 0x0965: " "})
 
 

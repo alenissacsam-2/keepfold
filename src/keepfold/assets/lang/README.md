@@ -13,7 +13,7 @@ Every field except `@meta` is optional. A field that is missing means "this pack
 | Field | What it is for | Made by |
 |---|---|---|
 | `@meta` | Who the pack is (see below) | `code`, `english`, `scripts`, `status`, `reviewed` by hand; `name` and `sources.cldr` generated |
-| `script` | `ranges`: the Unicode blocks of the language's own script, as `"0980-09FF"` (hex, both ends included). Later: how the script is turned into Latin letters for phonetic search | `ranges` set when the pack is created; the rest by hand |
+| `script` | `ranges`: the Unicode blocks of the language's own script, as `"0980-09FF"` (hex, both ends included). For a Brahmic script, `brahmic_base` (the block's first code point, as `"0980"`) and `translit`: how it is turned into Latin letters for phonetic search (see below) | `ranges` set when the pack is created; the rest by hand |
 | `fold` | Characters that must match as one when text is indexed and searched | by hand, one rule at a time |
 | `loanwords` | English words as the language writes them, for matching (`"phone": ["ফোন"]`) | model draft, then checked |
 | `markers` | Short Latin-letter words that show a question is in this language written in Latin letters | model draft |
@@ -25,6 +25,17 @@ Every field except `@meta` is optional. A field that is missing means "this pack
 | `models` | For each search preset, the evidence that it works for the language and the benchmark score, once measured | copied from papers with their source; scores filled only by `scripts/bench_search.py` |
 
 `fold`, `script` and `loanwords` change what is stored in the search index. They are hashed into `index_cols.FOLDS`, so editing one makes the app re-derive old indexes. All other fields only change how a question is read, so they stay out of that hash and an edit costs no re-index.
+
+### `script.translit`
+
+`translit.py` reads every Brahmic letter at its offset from the start of its block, and the pack of that block (the one whose `brahmic_base` is its first code point) changes what it reads. Blocks without a pack, and Devanagari and Malayalam, read from the tables in `translit.py`.
+
+| Key | Meaning |
+|---|---|
+| `schwa` | What a consonant's inherent vowel reads, and whether it is dropped as in Hindi (at the end of a word and between a vowel plus consonant and a consonant plus vowel): `"a"` keeps it, `"o-drop"` reads it o and drops it. Missing: `"a"` |
+| `overrides` | Code point (hex, as `"0982"`) to the Latin letters it reads. A list gives every sound the letter has, and the word gets one spelling for each (Tamil `"0B95": ["k", "g", "h"]`); a word with many such letters keeps only two spellings |
+
+Both change what is stored in the index, so an edit re-derives old indexes like the other `script` fields.
 
 ### `@meta`
 
