@@ -165,14 +165,18 @@ class Got(tuple):
         }
 
 
+def _epoch(t) -> float:
+    """A time as seconds since 1970: a number as it is, else an ISO text. ValueError or
+    OverflowError when the text cannot be read."""
+    if isinstance(t, int | float):
+        return float(t)
+    return datetime.fromisoformat(str(t).replace("Z", "+00:00")).timestamp()
+
+
 def _stamp(t) -> float:
     """A conversation's update time as a number, for picking the latest copy (0 if unreadable)."""
     try:
-        return (
-            float(t)
-            if isinstance(t, int | float)
-            else datetime.fromisoformat(str(t).replace("Z", "+00:00")).timestamp()
-        )
+        return _epoch(t)
     except ValueError, OverflowError, TypeError:
         return 0.0
 
@@ -602,11 +606,7 @@ def _transcript_lines(tomb: tombstone.Tombstone, turns) -> list[str]:
 def _set_file_time(p: Path, updated) -> None:
     """List order follows file times, so give each file its conversation's time."""
     try:
-        t = (
-            updated
-            if isinstance(updated, int | float)
-            else datetime.fromisoformat(str(updated).replace("Z", "+00:00")).timestamp()
-        )
+        t = _epoch(updated)
         os.utime(p, (t, t))
     except ValueError, OverflowError, OSError:
         pass  # a date that cannot be read leaves the file's own time

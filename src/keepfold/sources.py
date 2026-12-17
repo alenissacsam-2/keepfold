@@ -429,6 +429,20 @@ def _read(src: Source, r: dict, walked: set[str] | None = None):
             yield it
 
 
+def _resource_fields(title: str, date: str, summary: str) -> dict:
+    """The frontmatter every imported page starts from."""
+    return {
+        "title": title,
+        "kind": "resource",
+        "resource_type": "other",
+        "status": "reference",
+        "covers": [],
+        "related": [],
+        "date": date,
+        "summary": summary,
+    }
+
+
 class _Todo(NamedTuple):
     """One item page to write: its id, the item, its dedupe sha, whether it is private, and the
     existing page it rewrites (None for a new page)."""
@@ -540,16 +554,7 @@ class _ItemWriter:
             ),
             it.title,
         )
-        fields = {
-            "title": scrub(it.title, src),
-            "kind": "resource",
-            "resource_type": "other",
-            "status": "reference",
-            "covers": [],
-            "related": [],
-            "date": it.date,
-            "summary": first[:160],
-        }
+        fields = _resource_fields(scrub(it.title, src), it.date, first[:160])
         if it.tags:
             fields["tags"] = list(it.tags)
         if it.aliases:
@@ -823,16 +828,8 @@ def _swap_day_lines(vault: Vault, plan: _MonthPlan) -> None:
 
 def _create_month_page(vault: Vault, src: Source, month: str, hidden: bool, plan) -> None:
     """The first page of a month: its frontmatter, a heading and the lines."""
-    fields = {
-        "title": f"{src.label} {month}",
-        "kind": "resource",
-        "resource_type": "other",
-        "status": "reference",
-        "covers": [],
-        "related": [],
-        "date": f"{month}-01",
-        "summary": f"{src.label} {src.noun} in {month}",
-    }
+    title = f"{src.label} {month}"
+    fields = _resource_fields(title, f"{month}-01", f"{src.label} {src.noun} in {month}")
     if hidden:
         fields["private"] = True
     vault.create_note(

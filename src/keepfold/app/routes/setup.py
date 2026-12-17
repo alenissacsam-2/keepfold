@@ -79,6 +79,12 @@ def _model_chars_ok(name: str) -> bool:
     return all(c.isalnum() or c in _MODEL_CHARS for c in name)
 
 
+def _check_runner(runner) -> None:
+    """Refuse a runner other than Ollama or LM Studio."""
+    if runner not in ("ollama", "lmstudio"):
+        raise ValueError("runner must be ollama or lmstudio")
+
+
 def _check_model_name(name) -> None:
     """Refuse a model name that is not text of up to 200 allowed characters."""
     if not isinstance(name, str) or len(name) > 200 or not _model_chars_ok(name):
@@ -925,8 +931,7 @@ class SetupRoutes:
     def _model_runner(self, body: dict) -> tuple[str, str]:
         m, r = body.get("model"), body.get("runner")
         wizard.model(m if isinstance(m, str) else "")
-        if r not in ("ollama", "lmstudio"):
-            raise ValueError("runner must be ollama or lmstudio")
+        _check_runner(r)
         return m, r
 
     @staticmethod
@@ -958,8 +963,7 @@ class SetupRoutes:
 
     def setup_start(self, body: dict) -> dict:
         r = body.get("runner")
-        if r not in ("ollama", "lmstudio"):
-            raise ValueError("runner must be ollama or lmstudio")
+        _check_runner(r)
         name = "Ollama" if r == "ollama" else "LM Studio"
         return self.jobs.start(f"Starting {name}", "setup", lambda job: wizard.start(r))
 

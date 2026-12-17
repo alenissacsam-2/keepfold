@@ -452,11 +452,8 @@ def verify(path: Path, sha: str) -> None:
 
 
 def _sha256(p: Path) -> str:
-    h = hashlib.sha256()
     with open(p, "rb") as f:
-        while chunk := f.read(1 << 20):
-            h.update(chunk)
-    return h.hexdigest()
+        return hashlib.file_digest(f, "sha256").hexdigest()
 
 
 def prepared() -> Path | None:
@@ -720,19 +717,24 @@ def _in_use(app: Path) -> list[tuple[int, str]]:
 # The OS calls below are replaced in tests: no real ditto, codesign, ps, process, /proc or open.
 
 
+def _run_text(args: list[str], timeout: float) -> subprocess.CompletedProcess:
+    """Run `args` with no console window and no stdin, capturing its output as text."""
+    return subprocess.run(
+        args,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        stdin=subprocess.DEVNULL,
+        timeout=timeout,
+        creationflags=NO_WINDOW,
+    )
+
+
 def _run(args: list[str], timeout: float = 300) -> tuple[bool, str]:
     """(ok, output): stdout when it succeeded, else the error text, trimmed."""
     try:
-        r = subprocess.run(
-            args,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            stdin=subprocess.DEVNULL,
-            timeout=timeout,
-            creationflags=NO_WINDOW,
-        )
+        r = _run_text(args, timeout)
     except (OSError, subprocess.SubprocessError) as e:
         return False, str(e)
     if r.returncode == 0:
@@ -874,16 +876,7 @@ def _trash(path: Path) -> None:  # tests replace this
 def _apt_remove() -> tuple[bool, str]:  # tests replace this
     """`pkexec apt-get remove -y keepfold`: polkit asks for the password; (ok, output)."""
     try:
-        r = subprocess.run(
-            ["pkexec", "apt-get", "remove", "-y", "keepfold"],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            stdin=subprocess.DEVNULL,
-            timeout=900,
-            creationflags=NO_WINDOW,
-        )
+        r = _run_text(["pkexec", "apt-get", "remove", "-y", "keepfold"], 900)
     except (OSError, subprocess.SubprocessError) as e:
         return False, str(e)
     return r.returncode == 0, (r.stdout + r.stderr).strip()[-500:]
