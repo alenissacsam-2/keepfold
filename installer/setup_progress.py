@@ -1,4 +1,4 @@
-"""The setup window's pure parts (KeepfoldSetup.exe, installer/setup_app.py): the step lists,
+"""The setup window's pure parts (KeepfoldSetup.exe, installer/setup_window.py): the step lists,
 progress from the log lines install() says and uv prints, and the in-use list in plain words.
 Stdlib only, no Tk, so tests run them without a window."""
 

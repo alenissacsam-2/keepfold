@@ -1,4 +1,4 @@
-"""installer/setup_app.py (KeepfoldSetup.exe) logic, with uv, the registry and shortcuts mocked,
+"""installer/setup_*.py (KeepfoldSetup.exe) logic, with uv, the registry and shortcuts mocked,
 and the `keepfold-app` launcher."""
 
 import importlib.util

@@ -287,12 +287,6 @@
    "cognitive": 2,
    "private_ids": 1
   },
-  "installer/setup_app.py": {
-   "cognitive": 1,
-   "cyclomatic": 1,
-   "long_functions": 2,
-   "long_module": 1
-  },
   "memlife/adapters/base.py": {
    "private_ids": 2
   },

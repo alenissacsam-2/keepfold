@@ -22,7 +22,7 @@ from ctypes import wintypes as w
 from pathlib import Path
 
 NAME = "Keepfold.exe"  # keepfold.app.launch.APP_EXE
-OLD_NAME = "Cortex.exe"  # 0.6.1 and older; setup_app deletes it once NAME is made
+OLD_NAME = "Cortex.exe"  # 0.6.1 and older; setup_install deletes it once NAME is made
 APP_ID = "Keepfold.Learner"  # keepfold.app.desktop.APP_ID
 ENTRY = ["-m", "keepfold.app.launch"]
 DLLS = ("python3*.dll", "vcruntime140*.dll")
