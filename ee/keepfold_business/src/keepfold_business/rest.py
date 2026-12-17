@@ -1,5 +1,5 @@
 """The team server's REST API (`/api/v1/*`): the member tools over plain JSON, for scripts and the
-SDKs in `sdk/` (design review H4, H5).
+SDKs in `sdk/`.
 
 One code path. A REST call runs the same tool as an MCP call by the same token: `Registry.get` gives
 the token's own core `MCPServer` (built as `Registry._build` builds it, `TeamHooks` and all), and
@@ -39,6 +39,7 @@ import json
 import logging
 import re
 import time
+from functools import partial
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from types import SimpleNamespace
@@ -279,15 +280,53 @@ def unknown_text(name: str, unknown: list[str], props: dict) -> str:
 
 
 def _openapi(tools: dict[str, dict]) -> dict:
+    """The OpenAPI 3.1 document for `tools` (the tool routes, then find, pages and me)."""
     try:
         ver = version("keepfold")
     except PackageNotFoundError:
         ver = "0"
+    responses = _responses()
+    paths = {
+        f"{API}/tools/{n}": {
+            "post": {
+                "operationId": n,
+                "summary": f"Run {n}",
+                "security": [{"bearer": []}],
+                "requestBody": {"required": True, "content": {"application/json": {"schema": s}}},
+                "responses": responses,
+            }
+        }
+        for n, s in tools.items()
+    }
+    get = {"security": [{"bearer": []}], "responses": responses}
+    if "keepfold_find" in tools:
+        paths[f"{API}/find"] = {"get": {**get, "operationId": "find", "parameters": _FIND_PARAMS}}
+    if "keepfold_read" in tools:
+        paths[f"{API}/pages/{{ref}}"] = {
+            "get": {**get, "operationId": "page", "parameters": [_REF_PARAM]}
+        }
+    paths[f"{API}/me"] = {"get": {**get, "operationId": "me"}}
+    return {
+        "openapi": "3.1.0",
+        "info": {
+            "title": "Keepfold team REST API",
+            "version": ver,
+            "description": "The member tools over JSON. Bearer token only.",
+        },
+        "paths": paths,
+        "components": {
+            "securitySchemes": {"bearer": {"type": "http", "scheme": "bearer"}},
+            "schemas": {"Error": _ERROR_SCHEMA},
+        },
+    }
+
+
+def _responses() -> dict:
+    """The responses every operation lists: 200 with the tool's result, and the error statuses."""
     err = {
         "description": "An error",
         "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}},
     }
-    bad = {"400": err, "401": err, "403": err, "404": err, "429": err}
     ok = {
         "200": {
             "description": "The tool's result",
@@ -302,168 +341,149 @@ def _openapi(tools: dict[str, dict]) -> dict:
             },
         }
     }
-    paths = {
-        f"{API}/tools/{n}": {
-            "post": {
-                "operationId": n,
-                "summary": f"Run {n}",
-                "security": [{"bearer": []}],
-                "requestBody": {"required": True, "content": {"application/json": {"schema": s}}},
-                "responses": {**ok, **bad},
-            }
-        }
-        for n, s in tools.items()
-    }
-    q = lambda n, d: {  # noqa: E731
-        "name": n,
+    return {**ok, **dict.fromkeys(("400", "401", "403", "404", "429"), err)}
+
+
+def _query_param(name: str, description: str) -> dict:
+    return {
+        "name": name,
         "in": "query",
         "required": False,
         "schema": {"type": "string"},
-        "description": d,
+        "description": description,
     }
-    get = {"security": [{"bearer": []}], "responses": {**ok, **bad}}
-    if "keepfold_find" in tools:
-        paths[f"{API}/find"] = {
-            "get": {
-                **get,
-                "operationId": "find",
-                "parameters": [
-                    q("q", "The search text."),
-                    {**q("limit", "At most this many hits."), "schema": {"type": "integer"}},
-                    q("where", "A field filter."),
-                    q("since", "From this day."),
-                    q("until", "To this day."),
-                    q("source", "Only this source."),
-                    q("space", "One shared space, or 'personal'."),
-                ],
-            }
-        }
-    if "keepfold_read" in tools:
-        paths[f"{API}/pages/{{ref}}"] = {
-            "get": {
-                **get,
-                "operationId": "page",
-                "parameters": [
-                    {
-                        "name": "ref",
-                        "in": "path",
-                        "required": True,
-                        "schema": {"type": "string"},
-                        "description": "A page id, or @space/id.",
-                    }
-                ],
-            }
-        }
-    paths[f"{API}/me"] = {"get": {**get, "operationId": "me"}}
-    return {
-        "openapi": "3.1.0",
-        "info": {
-            "title": "Keepfold team REST API",
-            "version": ver,
-            "description": "The member tools over JSON. Bearer token only.",
-        },
-        "paths": paths,
-        "components": {
-            "securitySchemes": {"bearer": {"type": "http", "scheme": "bearer"}},
-            "schemas": {
-                "Error": {
-                    "type": "object",
-                    "required": ["error"],
-                    "properties": {
-                        "error": {
-                            "type": "object",
-                            "required": ["code", "message"],
-                            "properties": {
-                                "code": {"type": "string"},
-                                "message": {"type": "string"},
-                                "next": {"type": "string"},
-                            },
-                        }
-                    },
-                }
+
+
+_FIND_PARAMS = [
+    _query_param("q", "The search text."),
+    {**_query_param("limit", "At most this many hits."), "schema": {"type": "integer"}},
+    _query_param("where", "A field filter."),
+    _query_param("since", "From this day."),
+    _query_param("until", "To this day."),
+    _query_param("source", "Only this source."),
+    _query_param("space", "One shared space, or 'personal'."),
+]
+_REF_PARAM = {
+    "name": "ref",
+    "in": "path",
+    "required": True,
+    "schema": {"type": "string"},
+    "description": "A page id, or @space/id.",
+}
+_ERROR_SCHEMA = {
+    "type": "object",
+    "required": ["error"],
+    "properties": {
+        "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+                "code": {"type": "string"},
+                "message": {"type": "string"},
+                "next": {"type": "string"},
             },
-        },
-    }
+        }
+    },
+}
 
 
 # ---- routes --------------------------------------------------------------------------------------
 
 
-def routes(registry: Registry) -> list:
-    rest = Rest(registry.root, registry.store, registry)
+async def _tool(rest: Rest, request: Request) -> Response:
+    """POST /tools/{name}: the JSON body is the tool's arguments."""
+    got = await rest.gate(request)  # before any parsing: no work for a caller with no token
+    if isinstance(got, Response):
+        return got
+    try:
+        args = json.loads((await request.body()) or b"{}")
+    except ValueError, RecursionError:  # a body nested too deep is no object either
+        args = None
+    if not isinstance(args, dict):
+        return _err("invalid_argument", "Send a JSON object: the tool's arguments.", 400)
+    return await rest.call(request, request.path_params["name"], args, got)
 
-    async def tool(request: Request) -> Response:
-        got = await rest.gate(request)  # before any parsing: no work for a caller with no token
-        if isinstance(got, Response):
-            return got
+
+async def _find(rest: Rest, request: Request) -> Response:
+    """GET /find: keepfold_find with the query string as its arguments."""
+    got = await rest.gate(request)
+    if isinstance(got, Response):
+        return got
+    q = request.query_params
+    args = {k: q[k] for k in ("where", "since", "until", "source", "space") if k in q}
+    if "q" in q:
+        args["query"] = q["q"]
+    if "limit" in q:
+        if not (q["limit"].isascii() and q["limit"].isdigit()):  # "²".isdigit() is True
+            return _err("invalid_argument", "limit is a whole number.", 400)
+        args["limit"] = int(q["limit"])
+    return await rest.call(request, "keepfold_find", args, got)
+
+
+async def _page(rest: Rest, request: Request) -> Response:
+    """GET /pages/{ref}: keepfold_read of a bare id or @space/id."""
+    return await rest.call(request, "keepfold_read", {"id": request.path_params["ref"]})
+
+
+async def _me(rest: Rest, request: Request) -> Response:
+    """GET /me: who the token is and which spaces it reads and writes."""
+    got = await rest.gate(request)
+    if isinstance(got, Response):
+        return got
+    p, v = got
+    return JSONResponse(
+        {"user_id": p.user_id, "role": v.role, "read": sorted(v.read), "write": sorted(v.write)}
+    )
+
+
+async def _openapi_route(rest: Rest, request: Request) -> Response:
+    """GET /openapi.json: the document for the tools this caller's app may use."""
+    got = await rest.gate(request)
+    if isinstance(got, Response):
+        return got
+    p, view = got
+    with seams.acting_as(Caller(p, view)):
+        e = await rest.entry(request, p, view)
+        if isinstance(e, Response):
+            return e
         try:
-            args = json.loads((await request.body()) or b"{}")
-        except ValueError, RecursionError:  # a body nested too deep is no object either
-            args = None
-        if not isinstance(args, dict):
-            return _err("invalid_argument", "Send a JSON object: the tool's arguments.", 400)
-        return await rest.call(request, request.path_params["name"], args, got)
-
-    tool.registry = registry  # as the MCP Dispatcher's: tests reach the servers through it
-
-    async def find(request: Request) -> Response:
-        got = await rest.gate(request)
-        if isinstance(got, Response):
-            return got
-        q = request.query_params
-        args = {k: q[k] for k in ("where", "since", "until", "source", "space") if k in q}
-        if "q" in q:
-            args["query"] = q["q"]
-        if "limit" in q:
-            if not (q["limit"].isascii() and q["limit"].isdigit()):  # "²".isdigit() is True
-                return _err("invalid_argument", "limit is a whole number.", 400)
-            args["limit"] = int(q["limit"])
-        return await rest.call(request, "keepfold_find", args, got)
-
-    async def page(request: Request) -> Response:
-        return await rest.call(request, "keepfold_read", {"id": request.path_params["ref"]})
-
-    async def me(request: Request) -> Response:
-        got = await rest.gate(request)
-        if isinstance(got, Response):
-            return got
-        p, v = got
-        return JSONResponse(
-            {"user_id": p.user_id, "role": v.role, "read": sorted(v.read), "write": sorted(v.write)}
-        )
-
-    async def openapi(request: Request) -> Response:
-        got = await rest.gate(request)
-        if isinstance(got, Response):
-            return got
-        p, view = got
-        with seams.acting_as(Caller(p, view)):
-            e = await rest.entry(request, p, view)
-            if isinstance(e, Response):
-                return e
-            try:
-                await anyio.to_thread.run_sync(e.hooks.refresh)
-            except Denied:
-                return rest._shaped(
-                    await anyio.to_thread.run_sync(
-                        _unauthorized, rest.root, "auth", True, _host(request.scope), "rest"
-                    )
+            await anyio.to_thread.run_sync(e.hooks.refresh)
+        except Denied:
+            return rest._shaped(
+                await anyio.to_thread.run_sync(
+                    _unauthorized, rest.root, "auth", True, _host(request.scope), "rest"
                 )
-            except Exception:  # noqa: BLE001  (an unreadable policy lists nothing: fail closed)
-                return JSONResponse(_openapi({}))
-            return JSONResponse(rest.openapi(e.server, e.hooks.off))
+            )
+        except Exception:  # noqa: BLE001  (an unreadable policy lists nothing: fail closed)
+            return JSONResponse(_openapi({}))
+        return JSONResponse(rest.openapi(e.server, e.hooks.off))
 
-    async def unknown(request: Request) -> Response:
-        got = await rest.gate(request)
-        return got if isinstance(got, Response) else _not_found()
 
+async def _unknown(rest: Rest, request: Request) -> Response:
+    """Any other /api/v1 path: 401 without a token, else the same 404 as a missing page."""
+    got = await rest.gate(request)
+    return got if isinstance(got, Response) else _not_found()
+
+
+def routes(registry: Registry) -> list:
+    """The REST routes, one `Rest` over `registry` behind all of them."""
+    rest = Rest(registry.root, registry.store, registry)
+    tool = partial(_tool, rest)
+    tool.registry = registry  # as the MCP Dispatcher's: tests reach the servers through it
     return [
-        Route(f"{API}/tools/{{name}}", tool, methods=["POST"]),
-        Route(f"{API}/find", find, methods=["GET"]),
-        Route(f"{API}/pages/{{ref:path}}", page, methods=["GET"]),
-        Route(f"{API}/me", me, methods=["GET"]),
-        Route(f"{API}/openapi.json", openapi, methods=["GET"]),
-        Route(f"{API}/{{rest:path}}", unknown, methods=["GET", "POST", "PUT", "PATCH", "DELETE"]),
+        Route(f"{API}/tools/{{name}}", tool, methods=["POST"], name="tool"),
+        Route(f"{API}/find", partial(_find, rest), methods=["GET"], name="find"),
+        Route(f"{API}/pages/{{ref:path}}", partial(_page, rest), methods=["GET"], name="page"),
+        Route(f"{API}/me", partial(_me, rest), methods=["GET"], name="me"),
+        Route(
+            f"{API}/openapi.json", partial(_openapi_route, rest), methods=["GET"], name="openapi"
+        ),
+        Route(
+            f"{API}/{{rest:path}}",
+            partial(_unknown, rest),
+            methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+            name="unknown",
+        ),
     ]
 
 
