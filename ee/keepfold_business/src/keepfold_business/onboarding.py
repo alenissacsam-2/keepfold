@@ -61,7 +61,7 @@ def _who(request, p, view, body):
     note(root, "web.read", p.user_id, op="who")
     hits = _who_hits(view, root, q)
     st, names, tally = store(request), {}, _Tally()
-    logs: dict[str, list] = {}  # space -> its event log, read once per request
+    logs: dict[str, tuple] = {}  # space -> (its vault, its event log), read once per request
     for h in hits:
         _tally_hit(root, st, names, tally, h, logs=logs)
     top = sorted(
@@ -94,10 +94,11 @@ def _who_hits(view, root, q: str) -> list[dict]:
 def _tally_hit(root, st, names: dict, tally: _Tally, h: dict, *, logs: dict) -> None:
     """Count, per live user, the lines on one hit that they proposed or approved."""
     sid, pid = spaces.parse_ref(h["id"])
-    vault = Vault(spaces.space_root(root, sid))
     if sid not in logs:
-        logs[sid] = list(EventLog(vault).iter_events())
-    for r in queue.attribution(vault, pid, logs[sid]):
+        vault = Vault(spaces.space_root(root, sid))
+        logs[sid] = (vault, list(EventLog(vault).iter_events()))
+    vault, log = logs[sid]
+    for r in queue.attribution(vault, pid, log):
         if r["proposer"] is None:
             continue
         for uid, tally_by_user in ((r["proposer"], tally.lines), (r["approver"], tally.approved)):
