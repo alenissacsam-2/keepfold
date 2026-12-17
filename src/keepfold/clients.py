@@ -59,7 +59,7 @@ UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Keepfold" 
 
 
 def _registry_install() -> Path | None:  # tests replace this: never the real registry
-    """The install folder Apps & Features names (installer/setup_app.py), else None."""
+    """The install folder Apps & Features names (installer/setup_registry.py), else None."""
     try:
         import winreg
 

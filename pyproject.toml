@@ -148,7 +148,7 @@ ignore = ["SIM112", "SIM905"]
 "memlife/templates/*.py" = ["E501"]  # one template sentence per line, in three scripts
 # Batch S2 (readability, ee/ and installer/) removes these entries once the hits are fixed by hand.
 "ee/**" = ["SIM102", "SIM105", "SIM117", "SIM118", "C408", "C416", "PIE810", "RET503"]
-"installer/setup_app.py" = ["SIM105", "RET503"]
+"installer/setup_*.py" = ["SIM105", "RET503"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]  # ee/keepfold_business/tests run separately (they need that package)

@@ -44,7 +44,7 @@ CHECKOUT = HERE.parents[2]  # the source checkout of an editable install
 API = "https://api.github.com"
 EXE = "KeepfoldSetup.exe"
 SHA = EXE + ".sha256"  # the release checksum, saved beside a downloaded installer
-MARKER = "keepfold-install.txt"  # installer/setup_app.py drops it in the install folder
+MARKER = "keepfold-install.txt"  # installer/setup_install.py drops it in the install folder
 MAX_BYTES = 200 * 2**20
 # Mac and Linux: twice the update zip's and tarball's baselines in packaging/sizes.json
 # (108,220,797 and 183,196,692 bytes), rounded up to whole MiB
@@ -517,7 +517,7 @@ def _put(dest: Path, write) -> None:
 
 
 def keep_previous(install: Path | None, backup: Path | None) -> None:
-    """Windows, before an update installs: keep this install's KeepfoldSetup.exe (setup_app copies
+    """Windows, before an update installs: keep this install's KeepfoldSetup.exe (setup copies
     itself there) as the one go-back copy in ~/.keepfold/previous, with a stamp naming its version,
     its checksum and the backup made before the update (`backup`, None when there was none). A
     copy that cannot be made only costs the go-back; the update goes on."""

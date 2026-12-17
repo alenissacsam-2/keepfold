@@ -1,7 +1,7 @@
 {
  "files": {
   "(jscpd)": {
-   "dup_lines": 661
+   "dup_lines": 658
   },
   "ee/keepfold_business/src/keepfold_business/cascade.py": {
    "positional_args": 1
@@ -20,12 +20,6 @@
   },
   "ee/keepfold_business/src/keepfold_business/store.py": {
    "positional_args": 2
-  },
-  "installer/setup_app.py": {
-   "cognitive": 1,
-   "cyclomatic": 1,
-   "long_functions": 2,
-   "long_module": 1
   },
   "src/keepfold/agent_eval.py": {
    "cognitive": 1

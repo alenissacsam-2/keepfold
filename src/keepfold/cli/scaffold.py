@@ -87,7 +87,7 @@ def print_init_report(did: list[str], skipped: list[str], warned: list[str] = ()
         typer.echo(f"warning  {line}")
 
 
-INSTALL_MARKER = "keepfold-install.txt"  # installer/setup_app.py drops it in the install folder
+INSTALL_MARKER = "keepfold-install.txt"  # installer/setup_install.py drops it in the install folder
 
 
 def install_folder(p: Path) -> Path | None:

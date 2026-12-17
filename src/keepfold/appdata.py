@@ -1,5 +1,5 @@
 """Remove Keepfold's own data (`~/.keepfold` folders) for `keepfold uninstall --remove-app-data`
-and the Windows uninstaller. Stdlib only: installer/setup_app.py loads this file too.
+and the Windows uninstaller. Stdlib only: installer/setup_appdata.py loads this file too.
 Never touches the learner's vault: a folder that is, holds or sits inside it is skipped."""
 
 from __future__ import annotations

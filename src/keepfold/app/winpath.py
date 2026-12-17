@@ -1,6 +1,6 @@
 """The Windows PATH in the registry: the system PATH (read only) and the user PATH
 (HKCU\\Environment `Path`), which Status's Claude Code Fix rewrites with the installed Keepfold's
-bin folder first. Twin of installer/setup_app.py's `_same`/`get_user_path`/`set_user_path`
+bin folder first. Twin of installer/setup_registry.py's `_same`/`get_user_path`/`set_user_path`
 (the installer does not import keepfold code); a fix to one belongs in both."""
 
 from __future__ import annotations

@@ -23,7 +23,7 @@ ICON = ROOT / "src" / "keepfold" / "assets" / "keepfold.ico"
 
 def data(payload: Path) -> list[str]:
     """PyInstaller's payload and icon options: the payload, Keepfold's icon beside it for the
-    window (setup_app.icon_path), and the same icon on KeepfoldSetup.exe itself (Explorer)."""
+    window (setup_theme.icon_path), and the same icon on KeepfoldSetup.exe itself (Explorer)."""
     return [
         "--add-data",
         f"{payload}{os.pathsep}payload",

@@ -18,7 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SETUP = ROOT / "dist" / "KeepfoldSetup.exe"
 INSTALL_DIR = Path(r"C:\ci") / "Keepfold Tést"
-LOG = Path(tempfile.gettempdir()) / "keepfold-setup.log"  # installer/setup_app.py LOG
+LOG = Path(tempfile.gettempdir()) / "keepfold-setup.log"  # installer/setup_names.py LOG
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Keepfold"
 RUN_VALUES = ("Keepfold", "Keepfold browse receiver")

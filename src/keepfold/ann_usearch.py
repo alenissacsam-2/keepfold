@@ -211,7 +211,7 @@ def install(say=print) -> None:
     cmd = [uv, "pip", "install", "--python", sys.executable, PIN]
     env = dict(os.environ)
     cwd = None
-    if d:  # the installer's pins and cache folder (installer/setup_app.py)
+    if d:  # the installer's pins and cache folder (installer/setup_install.py)
         if (d / "constraints.txt").is_file():
             cmd += ["-c", "constraints.txt"]  # relative, run in `d`: uv splits a -c path on spaces
             cwd = str(d)
