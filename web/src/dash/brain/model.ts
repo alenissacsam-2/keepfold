@@ -74,6 +74,12 @@ export const stateOf = (m: Model, id: string): string | null => m.gn.get(id)?.st
 export const topPagesOf = (m: Model, lobeId: string, n: number): Page[] =>
   m.home.pages.filter((p) => p.cluster === lobeId).sort((a, b) => (m.deg.get(b.id) || 0) - (m.deg.get(a.id) || 0) || String(a.title).localeCompare(String(b.title))).slice(0, n);
 
+/** When a page was last touched, as the Galaxy orders and rings it (its update, else its date). */
+export const touchedOf = (p: Page): string => String(p.updated || p.date || '');
+/** The Galaxy's order for the pages of a topic: newest touched first, ties by title. */
+export const recentPagesOf = (m: Model, lobeId: string, n: number): Page[] =>
+  m.home.pages.filter((p) => p.cluster === lobeId).sort((a, b) => (touchedOf(a) < touchedOf(b) ? 1 : touchedOf(a) > touchedOf(b) ? -1 : String(a.title).localeCompare(String(b.title)))).slice(0, n);
+
 /** The pages as the engine takes them. */
 export const enginePages = (m: Model) => m.home.pages.map((p) => ({
   id: p.id, title: p.title, kind: p.kind, cluster: p.cluster, links: p.links, date: p.date, updated: p.updated,

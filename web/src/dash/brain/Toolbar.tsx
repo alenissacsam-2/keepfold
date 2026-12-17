@@ -6,25 +6,25 @@ import { useReduced } from '../../hooks';
 import { t } from '../../i18n';
 import { useStore } from '../../store';
 import { dash } from '../store';
-import { bs, hasStyle, setAlive, setArchive, setMode, setSpin, setSpread, setView, toggleStem, toggleToday, todayStep, type View } from './host';
+import { bs, choiceOf, chooseView, choices, hasStyle, setAlive, setArchive, setMode, setSpin, setSpread, toggleStem, toggleToday, todayStep, type Choice } from './host';
 import LookButton from './Look';
 import { ringWords } from './model';
 
-const VIEWS: [View, string][] = [['3d', t('3D brain')], ['2d', t('2D map')], ['list', t('List')]];
 const MODES: [string, string, string][] = [['activity', t('Activity'), 'A'], ['mastery', t('Mastery'), 'M'], ['growth', t('Growth'), 'G']];
 
 // One row at 1440 (a toolbar, with roving focus), wrapping to two under 1100. The 3D controls are
-// absent in the 2D map and the List, which they would not act on.
+// absent in the 2D map and the List, which they would not act on; the topic spread and the websites
+// belong to the brain's shape and are absent in the galaxy.
 export default function BrainToolbar() {
   const s = useStore(bs);
   const { home } = useStore(dash);
   const reduced = useReduced();
-  const three = s.view === '3d' && !s.failed;
+  const three = s.view === '3d' && !s.failed, brainShape = three && s.engineView === 'brain';
   const td = s.today;
   return (
     <Toolbar.Root className="brain-tools" id="brain-tools" aria-label={t('Brain controls')}>
-      <ToggleGroup className="tb-group" aria-label={t('View')} value={[s.view]} onValueChange={(v) => { if (v[0]) setView(v[0] as View); }}>
-        {VIEWS.filter(([v]) => !s.failed || v !== '3d').map(([v, word]) => <Toolbar.Button key={v} render={<Toggle value={v} />} className="tb-btn" data-view={v}>{word}</Toolbar.Button>)}
+      <ToggleGroup className="tb-group" aria-label={t('View')} value={[choiceOf(s)]} onValueChange={(v) => { if (v[0]) chooseView(v[0] as Choice); }}>
+        {choices(s).map(([v, word]) => <Toolbar.Button key={v} render={<Toggle value={v} />} className="tb-btn" data-view={v}>{word}</Toolbar.Button>)}
       </ToggleGroup>
       {three && (
         <>
@@ -50,17 +50,19 @@ export default function BrainToolbar() {
             title={reduced ? t('Off while reduced motion is on') : t('Turn the brain slowly when idle (S in the brain)')}>{t('Spin')}</Toolbar.Button>
           <Toolbar.Button render={<Toggle pressed={s.alive} onPressedChange={setAlive} />} className="tb-btn"
             title={t('Neurons fire now and then and waves drift through the topics; sleeps after 2 minutes idle')}>{t('Alive')}</Toolbar.Button>
-          {s.hasStem && (
+          {brainShape && s.hasStem && (
             <Toolbar.Button render={<Toggle pressed={s.atStem} onPressedChange={toggleStem} />} className="tb-btn" title={t('Fly to the websites in the brain stem; press again for the whole brain')}>{t('Websites')}</Toolbar.Button>
           )}
           <Toolbar.Button render={<Toggle pressed={s.archive} onPressedChange={setArchive} />} className="tb-btn"
             title={`${t('Show the unsorted chats as a faint ring under the brain.')} ${home ? ringWords(home) : ''}`.trim()}>{t('Unsorted chats')}</Toolbar.Button>
           {hasStyle() && <LookButton />}
-          <label className="tb-spread" htmlFor="spread">
-            {t('Spread')}
-            <input id="spread" type="range" min={0} max={100} step={5} value={s.spread} aria-label={t('Spread topics')} aria-valuetext={`${s.spread}%`} onChange={(e) => setSpread(+e.target.value)} />
-            <output htmlFor="spread" className="tabular">{s.spread}%</output>
-          </label>
+          {brainShape && (
+            <label className="tb-spread" htmlFor="spread">
+              {t('Spread')}
+              <input id="spread" type="range" min={0} max={100} step={5} value={s.spread} aria-label={t('Spread topics')} aria-valuetext={`${s.spread}%`} onChange={(e) => setSpread(+e.target.value)} />
+              <output htmlFor="spread" className="tabular">{s.spread}%</output>
+            </label>
+          )}
         </>
       )}
     </Toolbar.Root>

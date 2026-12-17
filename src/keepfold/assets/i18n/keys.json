@@ -162,7 +162,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Toolbar.tsx"
+      "src/dash/brain/host.ts"
     ],
     "plural": false
   },
@@ -180,7 +180,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Toolbar.tsx"
+      "src/dash/brain/host.ts"
     ],
     "plural": false
   },
@@ -1529,6 +1529,15 @@
     ],
     "files": [
       "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
+  "By topic, then last touched": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/List.tsx"
     ],
     "plural": false
   },
@@ -4600,6 +4609,15 @@
     ],
     "plural": false
   },
+  "Galaxy": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/host.ts"
+    ],
+    "plural": false
+  },
   "General": {
     "where": [
       "app"
@@ -5321,6 +5339,15 @@
     "plural": false
   },
   "In the 2D map": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/keys.ts"
+    ],
+    "plural": false
+  },
+  "In the Brain tab": {
     "where": [
       "dash"
     ],
@@ -6930,7 +6957,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Toolbar.tsx"
+      "src/dash/brain/host.ts"
     ],
     "plural": false
   },
@@ -15141,12 +15168,30 @@
     ],
     "plural": false
   },
+  "V cycles the views: 3D brain, Galaxy, 2D map, List": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/keys.ts"
+    ],
+    "plural": false
+  },
   "View": {
     "where": [
       "dash"
     ],
     "files": [
       "src/dash/brain/Toolbar.tsx"
+    ],
+    "plural": false
+  },
+  "View: {view}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/host.ts"
     ],
     "plural": false
   },

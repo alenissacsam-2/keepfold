@@ -1,7 +1,8 @@
 import { BRAIN_KEYS } from './brain/keys';
 import { t } from '../i18n';
+import { cycleView } from './brain/host';
 import { escapeLayer, openPalette, palette } from './layers';
-import { show } from './route';
+import { route, show } from './route';
 import type { Section } from './sections';
 
 const typing = (t: EventTarget | null) => {
@@ -25,6 +26,11 @@ export function installKeys(sections: () => Section[]): () => void {
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target) || palette.get().open) return;
+    if ((e.key === 'v' || e.key === 'V') && route.get().current === 'brain') { // V cycles the Brain tab's views, from any of them
+      e.preventDefault();
+      cycleView();
+      return;
+    }
     // the brain and the 2D map use + - 0, arrows and A M G S; the outline uses arrows (the selector is split so Tailwind does not make a utility of the word)
     if ((e.target as Element | null)?.closest?.('.brain-host, .brain-map, .out' + 'line')) return;
     const list = sections(), n = +e.key;
