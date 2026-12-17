@@ -26,6 +26,7 @@ import logging
 import math
 import re
 from collections import Counter
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 
 from keepfold import atomic, logwriter, seams
@@ -296,11 +297,17 @@ def recent_reads(vault: Vault, now: datetime, window: int = 90, cap: int = 50) -
         if not isinstance(r.get("ts"), str) or r["ts"] < cut or not isinstance(served, dict):
             continue
         app = CLIENTS.get(c := str(r.get("client") or "unknown"), c)
-        for ids in served.values():
-            for i in ids if isinstance(ids, list) else ():
-                if isinstance(i, str) and i not in mute and not i.startswith("^"):
-                    out.setdefault(i, {"id": i, "app": app, "ts": r["ts"]})
+        for i in _served_ids(served, mute):
+            out.setdefault(i, {"id": i, "app": app, "ts": r["ts"]})
     return sorted(out.values(), key=lambda x: x["ts"], reverse=True)[:cap]
+
+
+def _served_ids(served: dict, mute) -> Iterator[str]:
+    """The page ids one ring row served, without muted ids and the ^-marked ones."""
+    for ids in served.values():
+        for i in ids if isinstance(ids, list) else ():
+            if isinstance(i, str) and i not in mute and not i.startswith("^"):
+                yield i
 
 
 def view(vault: Vault) -> dict:
