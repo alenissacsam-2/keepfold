@@ -1,4 +1,4 @@
-"""The team server's MCP mount and prime-hook relay (design §1.3, §1.5, §6.2, §8 B7).
+"""The team server's MCP mount and prime-hook relay.
 
 `/mcp` (streamable HTTP) and `/api/team/hook` take `Authorization: Bearer kft_…`. Each request:
 1. the token is checked (`tokens.Verifier`: team.db, a 1 s cache that any policy change, from
@@ -33,6 +33,7 @@ import time
 import weakref
 from collections import OrderedDict
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 
 import anyio
@@ -313,13 +314,12 @@ class Dispatcher(_Auth):
 # ---- the prime hook ------------------------------------------------------------------------------
 
 
-def _hook_answer(root: Path, indexes, p: Principal, view: View, raw: str, client: str) -> str:
+def _hook_answer(root: Path, indexes, p: Principal, view: View, *, raw: str, client: str) -> str:
     """The core prime hook on the member's personal space, plus the shared spaces' prime block
     for a real prompt (the client's prompt event, a valid session id, not a machine line, the
     chat not turned off). Runs as the caller, under the pinned config with `vault:` naming the
     personal space (so the hook's root is that space, never the team root)."""
-    from keepfold import idmask, prime_hook
-    from keepfold_business import federate
+    from keepfold import prime_hook
 
     with (
         seams.acting_as(Caller(p, view)),
@@ -329,33 +329,7 @@ def _hook_answer(root: Path, indexes, p: Principal, view: View, raw: str, client
         out, _late = prime_hook.answer(raw, client, vault_env=str(view.personal))
         n = 0
         try:
-            hook = json.loads(raw)
-            ask = prime_hook.CLIENTS[client][1]
-            prompt = hook.get("prompt") if isinstance(hook, dict) else None
-            real = (
-                isinstance(prompt, str)
-                and prompt.strip()
-                and hook.get("hook_event_name") == ask
-                and isinstance(sid := hook.get("session_id"), str)
-                and prime_hook.SID_RE.fullmatch(sid)
-                and not prime_hook.MACHINE.match(prompt)
-                and prime_hook.OFF_LINE not in out
-            )
-            got = (
-                json.loads(out)
-                if out.startswith("{")
-                else {"hookSpecificOutput": {"hookEventName": ask, "additionalContext": ""}}
-            )
-            spec = got.get("hookSpecificOutput")
-            if real and (view.read or federate.has_conns(root)) and isinstance(spec, dict):
-                if block := federate.prime_block(view, indexes, prompt):
-                    spec["additionalContext"] = "\n\n".join(
-                        filter(
-                            None,
-                            (spec.get("additionalContext"), idmask.mask(block, idmask.active())),
-                        )
-                    )
-                    out, n = json.dumps(got), 1
+            out, n = _add_shared_prime(root, indexes, view, out, raw=raw, client=client)
         except Exception as e:  # noqa: BLE001  (the personal answer stands; the type only)
             log.error("shared prime for the hook failed: %s", type(e).__name__)
     try:
@@ -370,6 +344,49 @@ def _hook_answer(root: Path, indexes, p: Principal, view: View, raw: str, client
     except Exception as e:  # noqa: BLE001
         log.error("audit record failed: %s", type(e).__name__)
     return out
+
+
+def _add_shared_prime(root: Path, indexes, view: View, out: str, *, raw: str, client: str):
+    """(the hook output `out` with the shared prime block appended, 1) when this is a real prompt
+    and a readable space or connector has a block for it; else (`out`, 0)."""
+    from keepfold import idmask, prime_hook
+    from keepfold_business import federate
+
+    hook = json.loads(raw)
+    ask = prime_hook.CLIENTS[client][1]
+    prompt = hook.get("prompt") if isinstance(hook, dict) else None
+    got = (
+        json.loads(out)
+        if out.startswith("{")
+        else {"hookSpecificOutput": {"hookEventName": ask, "additionalContext": ""}}
+    )
+    spec = got.get("hookSpecificOutput")
+    if not (_is_real_prompt(hook, prompt, ask, out) and isinstance(spec, dict)):
+        return out, 0
+    if not (view.read or federate.has_conns(root)):
+        return out, 0
+    if block := federate.prime_block(view, indexes, prompt):
+        spec["additionalContext"] = "\n\n".join(
+            filter(None, (spec.get("additionalContext"), idmask.mask(block, idmask.active())))
+        )
+        return json.dumps(got), 1
+    return out, 0
+
+
+def _is_real_prompt(hook, prompt, ask: str, out: str) -> bool:
+    """Is `hook` the client's prompt event for a real prompt: a valid session id, not a machine
+    line, and the chat not turned off (`out` is the core hook's answer)?"""
+    from keepfold import prime_hook
+
+    return bool(
+        isinstance(prompt, str)
+        and prompt.strip()
+        and hook.get("hook_event_name") == ask
+        and isinstance(sid := hook.get("session_id"), str)
+        and prime_hook.SID_RE.fullmatch(sid)
+        and not prime_hook.MACHINE.match(prompt)
+        and prime_hook.OFF_LINE not in out
+    )
 
 
 def routes(root: Path, store: Store, cfg, indexes) -> list:
@@ -389,7 +406,8 @@ def routes(root: Path, store: Store, cfg, indexes) -> list:
         if client not in prime_hook.CLIENTS:
             return PlainTextResponse("Unknown client.", 400)
         raw = (await request.body()).decode("utf-8", "replace")
-        out = await anyio.to_thread.run_sync(_hook_answer, auth.root, indexes, *got, raw, client)
+        answer = partial(_hook_answer, auth.root, indexes, *got, raw=raw, client=client)
+        out = await anyio.to_thread.run_sync(answer)
         return PlainTextResponse(out)
 
     return [

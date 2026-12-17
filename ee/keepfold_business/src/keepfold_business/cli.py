@@ -1,6 +1,6 @@
 """`keepfold business ...`: mounted into the core's CLI through the `keepfold.cli` entry point.
-Each command delegates lazily to the module of the task that owns it (design §8, §9), so importing
-this file loads nothing heavy and a command whose task has not landed says so and exits 2.
+Each command delegates lazily to the module that owns it, so importing this file loads nothing
+heavy and a command whose module is missing says so and exits 2.
 
 A later task's module exposes `cli_<command>(args: list[str]) -> int | None` for a pass-through
 command (it parses its own arguments), or the named functions below for `license`, `bridge`,

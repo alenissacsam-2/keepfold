@@ -1,8 +1,8 @@
-"""Every way the business package reaches out (design §1.7), in one place. The team server makes
+"""Every way the business package reaches out, in one place. The team server makes
 two kinds of outbound call: to the firm's own OIDC provider, at a web sign-in, and, with zero
 egress off, to an AI app's client metadata document when it signs in by browser. Every such
-request goes through `fetch` here; `kbt/test_egress_kb.py` fails when another module under kb/
-reaches the network.
+request goes through `fetch` here; `tests/test_egress_kb.py` fails when another module of this
+package reaches the network.
 
 `fetch` sends https only, never through a proxy, never follows a redirect, caps the answer at
 1 MB and, under zero egress (the default), refuses a host that does not resolve to private
@@ -318,11 +318,8 @@ def fetch(
     link-local (cloud metadata) is refused for every fetch, public_only or not. `body` (bytes) is
     POSTed as is instead of `data`; `expect_json=False` (webhooks) takes any 2xx answer and
     returns {} (a non-2xx answer raises)."""
-    parts = urlsplit(url)
-    if parts.scheme != "https" or not parts.hostname or parts.username or parts.password:
-        raise EgressError("https_only")
-    if zero_egress and not (private or _private)(url):
-        raise EgressError("zero_egress")
+    _require_https(url)
+    _require_private(url, zero_egress, private)
     if body is None and data is not None:
         body = urlencode(data).encode()
     req = urllib.request.Request(
@@ -336,13 +333,35 @@ def fetch(
         with _OPENER.open(req, timeout=TIMEOUT) as r:
             raw = _drain(r, max_bytes, deadline)
     except (urllib.error.URLError, OSError, ValueError) as e:
-        # a refused address names its reason word (not_public, link_local ...)
-        why = e if isinstance(e, core.EgressDenied) else getattr(e, "reason", None)
-        raise EgressError(
-            why.reason if isinstance(why, core.EgressDenied) else type(e).__name__
-        ) from None
-    if not expect_json:
-        return {}
+        raise _denial(e) from None
+    return {} if not expect_json else _json_object(raw)
+
+
+def _require_https(url: str):
+    """The split `url`, or EgressError("https_only") unless it is https with a host and no
+    credentials."""
+    parts = urlsplit(url)
+    if parts.scheme != "https" or not parts.hostname or parts.username or parts.password:
+        raise EgressError("https_only")
+    return parts
+
+
+def _require_private(url: str, zero_egress: bool, private: Callable[[str], bool] | None) -> None:
+    """Under zero egress the host must be on the private network (`private`, else the OS-resolver
+    check); EgressError("zero_egress") when it is not."""
+    if zero_egress and not (private or _private)(url):
+        raise EgressError("zero_egress")
+
+
+def _denial(e: Exception) -> EgressError:
+    """The EgressError for a failed request: a refused address names its reason word (not_public,
+    link_local ...), anything else the exception's type."""
+    why = e if isinstance(e, core.EgressDenied) else getattr(e, "reason", None)
+    return EgressError(why.reason if isinstance(why, core.EgressDenied) else type(e).__name__)
+
+
+def _json_object(raw: bytes) -> dict:
+    """`raw` as a JSON object; EgressError("not_json") for anything else."""
     try:
         out = json.loads(raw)
     except ValueError:
@@ -352,7 +371,7 @@ def fetch(
     return out
 
 
-# ---- connectors (conn.py, D10) -------------------------------------------------------------------
+# ---- connectors (conn.py) -------------------------------------------------------------------
 
 KEEP_HEADERS = (
     "etag",
@@ -382,32 +401,32 @@ def fetch_raw(
     default) the host must be private (`private`, else the OS-resolver check `fetch` uses) and its
     addresses may then be private; otherwise every address must be public. Link-local is refused
     always. Errors name a reason word, never the URL, a header or the answer."""
-    parts = urlsplit(url)
-    if parts.scheme != "https" or not parts.hostname or parts.username or parts.password:
-        raise EgressError("https_only")
+    parts = _require_https(url)
     if method not in ("GET", "POST") or (body is not None and method != "POST"):
         raise EgressError("method")
     if not core.host_allowed(parts.hostname, tuple(hosts)):
         raise EgressError("host_not_allowed")
-    if zero_egress and not (private or _private)(url):
-        raise EgressError("zero_egress")
+    _require_private(url, zero_egress, private)
     req = urllib.request.Request(
         url, data=body, method=method, headers={"Accept": "application/json", **(headers or {})}
     )
     req.policy = core.Policy(public_only=not zero_egress, hosts=tuple(hosts))
     deadline = time.monotonic() + TIMEOUT
     try:
-        try:
-            with _OPENER.open(req, timeout=TIMEOUT) as r:
-                status, got, raw = r.status, r.headers, _drain(r, max_bytes, deadline)
-        except urllib.error.HTTPError as e:  # an answer with a status: 304, 403, 429, 502 ...
-            if 300 <= e.code < 400 and e.code != 304:
-                raise EgressError("redirect") from None
-            with e:
-                status, got, raw = e.code, e.headers, _drain(e, max_bytes, deadline)
+        status, got, raw = _open_raw(req, max_bytes, deadline)
     except (urllib.error.URLError, OSError, ValueError) as e:
-        why = e if isinstance(e, core.EgressDenied) else getattr(e, "reason", None)
-        raise EgressError(
-            why.reason if isinstance(why, core.EgressDenied) else type(e).__name__
-        ) from None
+        raise _denial(e) from None
     return status, {k: v for k in KEEP_HEADERS if (v := got.get(k)) is not None}, raw
+
+
+def _open_raw(req, max_bytes: int, deadline: float):
+    """Send `req`: (status, all headers, body). A 4xx or 5xx is an answer, not an error; a
+    redirect (3xx other than 304) is EgressError("redirect")."""
+    try:
+        with _OPENER.open(req, timeout=TIMEOUT) as r:
+            return r.status, r.headers, _drain(r, max_bytes, deadline)
+    except urllib.error.HTTPError as e:  # an answer with a status: 304, 403, 429, 502 ...
+        if 300 <= e.code < 400 and e.code != 304:
+            raise EgressError("redirect") from None
+        with e:
+            return e.code, e.headers, _drain(e, max_bytes, deadline)
