@@ -1,4 +1,4 @@
-"""Team import of another memory tool's export (R81 T3, decision D5): `keepfold business import`.
+"""Team import of another memory tool's export: `keepfold business import`.
 
 A core adapter (`keepfold.mem_<tool>.read`) reads the file; this module decides where each record
 goes and lands it through the core writer (`memwrite.run`), one vault at a time:
@@ -393,13 +393,48 @@ def load_map(path: Path, tool: str, sids: set[str]) -> dict[tuple[str, str], str
     return out
 
 
+class _MapRows:
+    """The scope map's rows while the records are read: one per distinct (key, value), with its
+    count, its masked samples and its default target. A key keeps at most MAX_ROWS rows; a value
+    past that is only counted in `extra`."""
+
+    def __init__(self, live: dict[str, str]):
+        self.live = live
+        self.rows: dict[tuple[str, str], dict] = {}
+        self.per_key: Counter = Counter()
+        self.extra: set[tuple[str, str]] = set()
+
+    def add(self, key: str, value: str, sample: str) -> None:
+        """Count one record under (key, value), with its `sample` line (empty: none)."""
+        row = self.rows.get((key, value))
+        if row is None:
+            if self.per_key[key] >= MAX_ROWS:
+                self.extra.add((key, value))
+                return
+            self.per_key[key] += 1
+            row = self.rows[(key, value)] = {
+                "key": key,
+                "value": value,
+                "count": 0,
+                "samples": [],
+                "target": default_target(key, value, self.live),
+            }
+        row["count"] += 1
+        if sample and len(row["samples"]) < SAMPLES:
+            row["samples"].append(sample)
+
+    def sorted(self) -> list[dict]:
+        """The rows by key order, then busiest first."""
+        return sorted(self.rows.values(), key=_row_order)
+
+
+def _row_order(row: dict) -> tuple[int, int, str]:
+    return KEYS.index(row["key"]), -row["count"], row["value"]
+
+
 def write_map(path: Path, tool: str, records, live: dict[str, str]) -> tuple[list[dict], int, int]:
     """Read `records`; write the map. Returns (its rows, records read, rows past the cap)."""
-    from ruamel.yaml import YAML
-
-    rows: dict[tuple[str, str], dict] = {}
-    per_key: Counter = Counter()
-    n, extra = 0, set()
+    rows, n = _MapRows(live), 0
     for rec in records:
         n += 1
         if (rec := mask(rec)) is None:
@@ -407,24 +442,17 @@ def write_map(path: Path, tool: str, records, live: dict[str, str]) -> tuple[lis
         sample = _sample(rec)
         pairs = [(k, rec.scope[k]) for k in memrec.SCOPE_KEYS if k in rec.scope]
         for k, v in [*pairs, *(("tags", t) for t in rec.tags)]:
-            row = rows.get((k, v))
-            if row is None:
-                if per_key[k] >= MAX_ROWS:
-                    extra.add((k, v))
-                    continue
-                per_key[k] += 1
-                row = rows[(k, v)] = {
-                    "key": k,
-                    "value": v,
-                    "count": 0,
-                    "samples": [],
-                    "target": default_target(k, v, live),
-                }
-            row["count"] += 1
-            if sample and len(row["samples"]) < SAMPLES:
-                row["samples"].append(sample)
-    out = sorted(rows.values(), key=lambda r: (KEYS.index(r["key"]), -r["count"], r["value"]))
+            rows.add(k, v, sample)
+    out = rows.sorted()
+    _dump_map(path, tool, out)
+    return out, n, len(rows.extra)
+
+
+def _dump_map(path: Path, tool: str, rows: list[dict]) -> None:
+    """Write the scope map file for the admin to edit."""
     import io
+
+    from ruamel.yaml import YAML
 
     buf = io.StringIO(
         "# Edit each target: person:<email>, space:<space id>, "
@@ -434,9 +462,8 @@ def write_map(path: Path, tool: str, records, live: dict[str, str]) -> tuple[lis
     y = YAML(typ="safe")
     y.allow_unicode = True
     y.default_flow_style = False
-    y.dump({"source": tool, "rows": out}, buf)
+    y.dump({"source": tool, "rows": rows}, buf)
     atomic.replace(path, buf.getvalue())
-    return out, n, len(extra)
 
 
 # ---- routing ------------------------------------------------------------------------------------
@@ -660,7 +687,7 @@ def _save_manifest(root: Path, m: dict) -> None:
     atomic.replace(p, json.dumps(m, separators=(",", ":")))
 
 
-def _grant(st: Store, root: Path, sid: str, uid: str, perm: str, by: str, via: str) -> None:
+def _grant(st: Store, root: Path, sid: str, uid: str, perm: str, *, by: str, via: str) -> None:
     st.grants_add(sid, uid, perm, by)
     audit.record(root, "grant.add", actor=by, via=via, space=sid, meta={"user": uid, "perm": perm})
 
@@ -691,6 +718,7 @@ def run_import(
     file: Path,
     map_path: Path | None,
     yes: bool,
+    *,
     actor: str = "cli",
     via: str = "cli",
 ) -> dict:
@@ -701,40 +729,13 @@ def run_import(
     if yes and map_path is None:
         raise ImportRefused("--yes needs --map: run without --yes first to make the scope map")
     st = Store(root)
-    sids = {
-        s["id"]
-        for s in st.spaces_list()
-        if (spaces.space_root(root, s["id"]) / seams.MARKER).is_file()
-    }
+    sids = _space_ids(root, st)
     rep = memrec.Report()
     records = importlib.import_module(f"keepfold.mem_{tool}").read(file, rep)
     live = {u["email"].lower(): u["id"] for u in st.users_list(status="active")}
     if map_path is None:
-        target = file.resolve().parent / MAP_NAME
-        if target.exists():
-            raise ImportRefused(f"{target} exists: edit it and run with --map, or delete it first")
-        rows, n, over = write_map(target, tool, records, live)
-        audit.record(
-            root,
-            "import.dryrun",
-            actor=actor,
-            via=via,
-            meta={"tool": tool, "read": n, "rows": len(rows), "over_rows": over},
-        )
-        return {
-            "mode": "map",
-            "path": target,
-            "rows": rows,
-            "read": n,
-            "over_rows": over,
-            "reader_skipped": rep.skipped,
-        }
-    rt = Router(root, st, load_map(map_path, tool, sids))
-    for rec in records:
-        if (m := mask(rec)) is not None:
-            rt.place(m)
-        else:
-            rt.n["unreadable"] += 1
+        return _write_scope_map(root, tool, file, records, live=live, rep=rep, actor=actor, via=via)
+    rt = _route(Router(root, st, load_map(map_path, tool, sids)), records)
     n = rt.records
     out = {
         "mode": "plan" if not yes else "run",
@@ -754,6 +755,67 @@ def run_import(
             meta={"tool": tool, "read": n, **rt.n, "grants": len(rt.grants)},
         )
         return out
+    batch, done = _land(root, st, rt, tool, actor=actor, via=via)
+    out.update(batch=batch, done=done)
+    audit.record(
+        root,
+        "import.run",
+        actor=actor,
+        via=via,
+        meta={"tool": tool, "batch": batch, "read": n, **rt.n, **done},
+    )
+    return out
+
+
+def _space_ids(root: Path, st: Store) -> set[str]:
+    """The ids of the spaces that exist as vaults; an import maps to these only."""
+    return {
+        s["id"]
+        for s in st.spaces_list()
+        if (spaces.space_root(root, s["id"]) / seams.MARKER).is_file()
+    }
+
+
+def _route(rt: Router, records) -> Router:
+    """Mask each record and place it with the router `rt`; one that cannot be read is counted."""
+    for rec in records:
+        if (m := mask(rec)) is not None:
+            rt.place(m)
+        else:
+            rt.n["unreadable"] += 1
+    return rt
+
+
+def _write_scope_map(
+    root: Path, tool: str, file: Path, records, *, live: dict[str, str], rep, actor: str, via: str
+) -> dict:
+    """The dry run of `run_import`: write `scope-map.yaml` next to `file`, never over a map."""
+    target = file.resolve().parent / MAP_NAME
+    if target.exists():
+        raise ImportRefused(f"{target} exists: edit it and run with --map, or delete it first")
+    rows, n, over = write_map(target, tool, records, live)
+    audit.record(
+        root,
+        "import.dryrun",
+        actor=actor,
+        via=via,
+        meta={"tool": tool, "read": n, "rows": len(rows), "over_rows": over},
+    )
+    return {
+        "mode": "map",
+        "path": target,
+        "rows": rows,
+        "read": n,
+        "over_rows": over,
+        "reader_skipped": rep.skipped,
+    }
+
+
+def _land(
+    root: Path, st: Store, rt: Router, tool: str, *, actor: str, via: str
+) -> tuple[str, Counter]:
+    """Write every bucket of the routed records and every grant, saving the batch manifest as it
+    goes. Returns (the batch id, the counts of what landed)."""
     batch = memwrite.mint_batch()
     m = {
         "batch": batch,
@@ -766,23 +828,7 @@ def run_import(
     done: Counter = Counter()
     with _lock, _stopped(root, batch, actor, via):
         for key in list(rt.buckets):
-            kind, ident = key
-            recs = rt.buckets.pop(key)
-            if kind == "u":
-                done["unclaimed"] += _put_unclaimed(root, ident, tool, batch, recs)
-                m["unclaimed"].append(ident)
-            else:
-                path = (
-                    spaces.ensure_personal(root, ident)
-                    if kind == "p"
-                    else spaces.space_root(root, ident)
-                )
-                with _system(root):
-                    res = memwrite.run(
-                        Vault(path), tool, records=iter(recs), report=memrec.Report(), yes=True
-                    )
-                m["vaults"].append({"vault": ident, "batch": res.batch})
-                _tally(res, done)
+            _land_bucket(root, key, rt.buckets.pop(key), m, done, tool=tool)
             _save_manifest(root, m)
         for (sid, uid), perm in rt.grants.items():
             prev = next((g["perm"] for g in st.grants_list(sid) if g["principal"] == uid), None)
@@ -790,20 +836,29 @@ def run_import(
                 # in the manifest before the store: undo skips a grant that never landed
                 m["grants"].append({"space": sid, "user": uid, "perm": perm, "prev": prev})
                 _save_manifest(root, m)
-                _grant(st, root, sid, uid, perm, actor, via)
+                _grant(st, root, sid, uid, perm, by=actor, via=via)
                 done["grants"] += 1
-    out.update(batch=batch, done=done)
-    audit.record(
-        root,
-        "import.run",
-        actor=actor,
-        via=via,
-        meta={"tool": tool, "batch": batch, "read": n, **rt.n, **done},
-    )
-    return out
+    return batch, done
+
+
+def _land_bucket(
+    root: Path, key: tuple[str, str], recs: list, m: dict, done: Counter, *, tool: str
+) -> None:
+    """Land one destination's records, and note it in the manifest `m` and the counts `done`."""
+    kind, ident = key
+    if kind == "u":
+        done["unclaimed"] += _put_unclaimed(root, ident, tool, m["batch"], recs)
+        m["unclaimed"].append(ident)
+        return
+    path = spaces.ensure_personal(root, ident) if kind == "p" else spaces.space_root(root, ident)
+    with _system(root):
+        res = memwrite.run(Vault(path), tool, records=iter(recs), report=memrec.Report(), yes=True)
+    m["vaults"].append({"vault": ident, "batch": res.batch})
+    _tally(res, done)
 
 
 def undo(root: Path, batch: str, actor: str = "cli", via: str = "cli") -> dict:
+    """Take back one import batch: its vault writes, unclaimed lines and grants. Returns counts."""
     p = _manifest_path(root, batch)
     try:
         m = json.loads(p.read_text("utf-8"))
@@ -813,52 +868,67 @@ def undo(root: Path, batch: str, actor: str = "cli", via: str = "cli") -> dict:
         ) from None
     st, got = Store(root), Counter()
     with _lock:
-        for v in m.get("vaults", ()):
-            key = v["vault"]
-            path = (
-                spaces.personal_root(root, key)
-                if key.startswith("u-")
-                else spaces.space_root(root, key)
-            )
-            if not (path / seams.MARKER).is_file():
-                got["vaults_gone"] += 1  # the person or space was removed since
-                continue
-            try:
-                with _system(root):
-                    memwrite.undo_batch(Vault(path), v["batch"])
-                got["vaults"] += 1
-            except VaultError as e:
-                if e.code != "unknown_id":  # nothing of that run was written there
-                    raise
-        for h in m.get("unclaimed", ()):
-            d = _area(root, h)
-            keep = [r for r in _lines(d) if r.get("batch") != batch]
-            if len(keep) == len(_lines(d)):
-                continue
-            got["unclaimed"] += len(_lines(d)) - len(keep)
-            _keep_only(d, keep)
-        for g in m.get("grants", ()):
-            now = next(
-                (x["perm"] for x in st.grants_list(g["space"]) if x["principal"] == g["user"]), None
-            )
-            if now != g["perm"]:  # changed by someone since: leave it
-                continue
-            if g["prev"] is None:
-                st.grants_remove(g["space"], g["user"])
-                audit.record(
-                    root,
-                    "grant.remove",
-                    actor=actor,
-                    via=via,
-                    space=g["space"],
-                    meta={"user": g["user"]},
-                )
-            else:
-                _grant(st, root, g["space"], g["user"], g["prev"], actor, via)
-            got["grants"] += 1
+        _undo_vaults(root, m, got)
+        _undo_unclaimed(root, m, batch, got)
+        _undo_grants(root, st, m, got, actor=actor, via=via)
         p.unlink(missing_ok=True)
     audit.record(root, "import.undo", actor=actor, via=via, meta={"batch": batch, **got})
     return dict(got)
+
+
+def _undo_vaults(root: Path, m: dict, got: Counter) -> None:
+    """Undo the writer batch in each vault the manifest `m` lists."""
+    for v in m.get("vaults", ()):
+        key = v["vault"]
+        path = (
+            spaces.personal_root(root, key)
+            if key.startswith("u-")
+            else spaces.space_root(root, key)
+        )
+        if not (path / seams.MARKER).is_file():
+            got["vaults_gone"] += 1  # the person or space was removed since
+            continue
+        try:
+            with _system(root):
+                memwrite.undo_batch(Vault(path), v["batch"])
+            got["vaults"] += 1
+        except VaultError as e:
+            if e.code != "unknown_id":  # nothing of that run was written there
+                raise
+
+
+def _undo_unclaimed(root: Path, m: dict, batch: str, got: Counter) -> None:
+    """Drop this batch's lines from each unclaimed area the manifest lists."""
+    for h in m.get("unclaimed", ()):
+        d = _area(root, h)
+        keep = [r for r in _lines(d) if r.get("batch") != batch]
+        if len(keep) == len(_lines(d)):
+            continue
+        got["unclaimed"] += len(_lines(d)) - len(keep)
+        _keep_only(d, keep)
+
+
+def _undo_grants(root: Path, st: Store, m: dict, got: Counter, *, actor: str, via: str) -> None:
+    """Put each grant the batch made back to what it was, unless someone changed it since."""
+    for g in m.get("grants", ()):
+        now = next(
+            (x["perm"] for x in st.grants_list(g["space"]) if x["principal"] == g["user"]), None
+        )
+        if now != g["perm"]:  # changed by someone since: leave it
+            continue
+        if g["prev"] is None:
+            st.grants_remove(g["space"], g["user"])
+            audit.record(
+                root,
+                "grant.remove",
+                actor=actor,
+                via=via,
+                space=g["space"],
+                meta={"user": g["user"]},
+            )
+        else:
+            _grant(st, root, g["space"], g["user"], g["prev"], by=actor, via=via)
+        got["grants"] += 1
 
 
 def claim(root: Path, email: str, source_user: str, actor: str = "cli", via: str = "cli") -> dict:
@@ -988,44 +1058,10 @@ def cli_import(args: list[str]) -> int:
 
         return teamimport_fetch.cli(args[1:])
     if first in ("undo", "claim", "unclaimed"):
-        ap = argparse.ArgumentParser(parents=[ROOT], prog=f"keepfold business import {first}")
-        if first == "undo":
-            ap.add_argument("batch", help="The batch id the import printed.")
-        elif first == "claim":
-            ap.add_argument("email", help="The person's email (a live user).")
-            ap.add_argument("--source-user", required=True, help="The user id in the export.")
-        else:
-            ap.add_argument("what", choices=("drop",))
-            ap.add_argument("source_user", help="The user id in the export.")
-        a = ap.parse_args(args[1:])
+        a = _subcommand_parser(first, ROOT).parse_args(args[1:])
         a.cmd = first
     else:
-        ap = argparse.ArgumentParser(
-            parents=[ROOT],
-            prog="keepfold business import",
-            description=(
-                "Land another memory tool's export in the team. Without --yes it only writes "
-                f"{MAP_NAME} next to the file for you to edit. Also: import undo <batch>, "
-                "import claim <email> --source-user <id>, import unclaimed drop <source user id>, "
-                "import confirm --space <id> (confirm a space's imported pages), "
-                "import fetch --from <tool> --namespace <ns> --out <folder>."
-            ),
-        )
-        ap.add_argument("file", type=Path)
-        ap.add_argument("--source", required=True, help=f"The tool: {', '.join(memrec.ADAPTERS)}.")
-        ap.add_argument("--map", type=Path, help="The edited scope map.")
-        ap.add_argument("--yes", action="store_true", help="Land the records (needs --map).")
-        ap.add_argument(
-            "--client",
-            help="With --source tally or gst: name the client's space "
-            "(default: Tally's company, a return's GSTIN).",
-        )
-        ap.add_argument(
-            "--dry-run",
-            action="store_true",
-            help="With --source tally or gst: count, write nothing.",
-        )
-        a = ap.parse_args(args)
+        a = _import_parser(ROOT).parse_args(args)
         a.cmd = None
     if (store := cli_store(getattr(a, "root", None))) is None:
         return 2
@@ -1033,39 +1069,88 @@ def cli_import(args: list[str]) -> int:
     op = exports.operator(root)
     who = {"actor": op.view.user_id, "via": op.principal.via}
     try:
-        if a.cmd == "undo":
-            got = undo(root, a.batch, **who)
-            typer.echo(
-                f"Undid batch {a.batch}: "
-                + (
-                    ", ".join(f"{n} {k.replace('_', ' ')}" for k, n in sorted(got.items()))
-                    or "nothing left"
-                )
-            )
-        elif a.cmd == "claim":
-            got = claim(root, a.email, a.source_user, **who)
-            typer.echo(
-                "Gave the waiting lines to that person: "
-                + ", ".join(f"{n} {k.replace('_', ' ')}" for k, n in sorted(got.items()))
-            )
-            return int(bool(got.get("failed")))
-        elif a.cmd == "unclaimed":
-            typer.echo(f"Dropped {drop(root, a.source_user, **who)} waiting lines.")
-        elif a.source in ("tally", "gst"):
-            return _clients(root, store, a, typer, who)
-        else:
-            return _report(run_import(root, a.source, a.file, a.map, a.yes, **who), a, typer)
+        return _run_command(root, store, a, typer, who)
     except ImportRefused as e:
         typer.echo(f"Not imported: {e}.", err=True)
         return 1
     except (OSError, VaultError, ValueError, KeyError, TypeError) as e:  # a damaged manifest too
         typer.echo(f"Not imported: {getattr(e, 'code', None) or type(e).__name__}.", err=True)
         return 1
+
+
+def _subcommand_parser(name: str, root_parent) -> argparse.ArgumentParser:
+    """The arguments of `import undo`, `import claim` and `import unclaimed`."""
+    ap = argparse.ArgumentParser(parents=[root_parent], prog=f"keepfold business import {name}")
+    if name == "undo":
+        ap.add_argument("batch", help="The batch id the import printed.")
+    elif name == "claim":
+        ap.add_argument("email", help="The person's email (a live user).")
+        ap.add_argument("--source-user", required=True, help="The user id in the export.")
+    else:
+        ap.add_argument("what", choices=("drop",))
+        ap.add_argument("source_user", help="The user id in the export.")
+    return ap
+
+
+def _import_parser(root_parent) -> argparse.ArgumentParser:
+    """The arguments of `import <file> --source <tool>`."""
+    ap = argparse.ArgumentParser(
+        parents=[root_parent],
+        prog="keepfold business import",
+        description=(
+            "Land another memory tool's export in the team. Without --yes it only writes "
+            f"{MAP_NAME} next to the file for you to edit. Also: import undo <batch>, "
+            "import claim <email> --source-user <id>, import unclaimed drop <source user id>, "
+            "import confirm --space <id> (confirm a space's imported pages), "
+            "import fetch --from <tool> --namespace <ns> --out <folder>."
+        ),
+    )
+    ap.add_argument("file", type=Path)
+    ap.add_argument("--source", required=True, help=f"The tool: {', '.join(memrec.ADAPTERS)}.")
+    ap.add_argument("--map", type=Path, help="The edited scope map.")
+    ap.add_argument("--yes", action="store_true", help="Land the records (needs --map).")
+    ap.add_argument(
+        "--client",
+        help="With --source tally or gst: name the client's space "
+        "(default: Tally's company, a return's GSTIN).",
+    )
+    ap.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="With --source tally or gst: count, write nothing.",
+    )
+    return ap
+
+
+def _run_command(root: Path, store, a, typer, who: dict) -> int:
+    """Run the parsed import command `a`; returns the exit code."""
+    if a.cmd == "undo":
+        got = undo(root, a.batch, **who)
+        typer.echo(
+            f"Undid batch {a.batch}: "
+            + (
+                ", ".join(f"{n} {k.replace('_', ' ')}" for k, n in sorted(got.items()))
+                or "nothing left"
+            )
+        )
+    elif a.cmd == "claim":
+        got = claim(root, a.email, a.source_user, **who)
+        typer.echo(
+            "Gave the waiting lines to that person: "
+            + ", ".join(f"{n} {k.replace('_', ' ')}" for k, n in sorted(got.items()))
+        )
+        return int(bool(got.get("failed")))
+    elif a.cmd == "unclaimed":
+        typer.echo(f"Dropped {drop(root, a.source_user, **who)} waiting lines.")
+    elif a.source in ("tally", "gst"):
+        return _clients(root, store, a, typer, who)
+    else:
+        return _report(run_import(root, a.source, a.file, a.map, a.yes, **who), a, typer)
     return 0
 
 
 def _clients(root: Path, store, a, typer, who: dict) -> int:
-    """R52: `--source tally|gst`: one space per client (spaces.import_clients), no scope map."""
+    """`--source tally|gst`: one space per client (spaces.import_clients), no scope map."""
     from keepfold import importers
 
     srcs = (importers.tally_sources if a.source == "tally" else importers.gst_sources)(
