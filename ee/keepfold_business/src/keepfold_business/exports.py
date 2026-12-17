@@ -1,4 +1,4 @@
-"""Exports (design §3, §7.4, §8 B8): one vault, zipped by the core's `backup.backup`, into
+"""Exports: one vault, zipped by the core's `backup.backup`, into
 `server/exports/<label>-<time>-<random>/` (the folder keeps backup's own pruning and name apart from
 any other export; `expire` removes folders after 7 days).
 
@@ -12,7 +12,7 @@ We never hold data hostage: the role check below reads team.db directly, not the
 Each zips exactly one vault root, run as the maintenance caller after the check. Refusals raise
 `Denied("policy")`, the same for a space that does not exist and one the caller may not export.
 
-Sealed exports (R37 T6, plan D5). Once team.yaml has a `backup_recovery` key (see rootbackup) an
+Sealed exports. Once team.yaml has a `backup_recovery` key (see rootbackup) an
 export is a shreddable age file, `keepfold-<time>-<kind>.zip.age`: its key is minted per export
 in the export keyring `server/keys/export-keyring.age` (sealed to the recovery key, and to the
 key service when `backup_kms` is set; one lock, `rootbackup.keylock(root, "export")`), `covers`
@@ -46,14 +46,14 @@ from keepfold_business.policy import Caller, Denied, Principal, View
 from keepfold_business.store import Store
 
 KEEP_DAYS = 7
-# zip: the vault as it is; okf and mem (R26): its pages in those formats
+# zip: the vault as it is; okf and mem: its pages in those formats
 FORMATS = ("zip", "okf", "mem")  # not memrec: that one is the personal export
 GONE = ("disabled", "deleted")
 
 
 def caller_via() -> str:
-    """How the current caller reached the server (its principal's `via`), `system` when there is none;
-    the audit records name it."""
+    """How the current caller reached the server (its principal's `via`; `system` when there is
+    none), as the audit records name it."""
     c = seams.caller()
     return getattr(getattr(c, "principal", None), "via", None) or "system"
 

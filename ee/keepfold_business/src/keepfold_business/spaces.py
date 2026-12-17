@@ -1,4 +1,4 @@
-"""Spaces on disk and their indexes (design §1.2, §2.4, §8 B6).
+"""Spaces on disk and their indexes.
 
 A space is a whole Keepfold vault, marked as a team vault: `users/<user-id>/` is one person's
 personal space, `spaces/<space-id>/` one shared space (no me/ pages). This module makes and removes
@@ -12,8 +12,8 @@ stat scan every SCAN_S for edits made outside Keepfold. A request that wrote wai
 most SETTLE_S) until the refresher has applied it. The vectors, when a model is installed, are
 written by one SYSTEM job, `save_snapshots`, which `team_parts` offers to the server (add
 "spaces" to `server.PARTS`): it refreshes each store, then embeds. SYSTEM is used only in the
-functions kbt/test_threats.py::SYSTEM_ALLOWED names: create, ensure_personal, delete,
-delete_personal, Indexes, save_snapshots, refresh and the _Refresher."""
+functions `SYSTEM_ALLOWED` in ee/keepfold_business/tests/test_threats.py names: create,
+ensure_personal, delete, delete_personal, Indexes, save_snapshots, refresh and the _Refresher."""
 
 from __future__ import annotations
 
@@ -48,6 +48,7 @@ PERSONAL = None  # `Indexes.get(view, PERSONAL)`: the View's own personal space
 
 
 def _root(root) -> Path:
+    """The resolved team root."""
     return Path(root).resolve()  # View.personal is resolved, and the filter compares paths
 
 
@@ -59,6 +60,7 @@ def personal_root(root, user_id: str) -> Path:
 
 
 def _check_sid(sid) -> str:
+    """`sid` when it is a lowercase slug that is not reserved, else a ValueError."""
     if (
         not (isinstance(sid, str) and ID_RE.fullmatch(sid))
         or sid in RESERVED
@@ -146,7 +148,7 @@ def create(root, store, sid: str, name: str, by: str) -> Path:
 
 def mark_team_root(root) -> None:
     """Mark the team root itself, so a `Vault(team_root)` cannot read a member's vault through
-    `read_path` (the root contains them all). B1's `init` calls it once; a marked root is left
+    `read_path` (the root contains them all). `init` calls it once; a marked root is left
     alone, and no SYSTEM is needed because an unmarked root is open."""
     root = _root(root)
     if not seams.business_mode(root):
@@ -252,7 +254,7 @@ def import_clients(
     via: str = "cli",
     tier: str = "normal",
 ) -> dict[str, dict]:
-    """R52: each client's Source (`keepfold.importers.tally_sources` / `gst_sources`: slug ->
+    """Each client's Source (`keepfold.importers.tally_sources` / `gst_sources`: slug ->
     Source) runs into that client's own space `client-<slug>`, made when missing. A client's
     pages go nowhere else: not into another client's space, not into a personal space. Who may
     read them is the space's grants (none until an admin adds some); `tier` "normal" because

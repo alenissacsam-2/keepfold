@@ -1,5 +1,5 @@
-"""The business filter the core's read gate asks for every store of a marked vault (design §3,
-§7.2): registered as the `keepfold.business`/`filter` entry point, so `seams.filter()` loads it.
+"""The business filter the core's read gate asks for every store of a marked vault: registered as
+the `keepfold.business`/`filter` entry point, so `seams.filter()` loads it.
 
 `allows(root, mode, caller)` decides from the Caller's View alone, with no I/O: a vault root is
 allowed only if it is the caller's personal space, or `spaces/<sid>` beside it with `sid` in the
@@ -8,7 +8,8 @@ Caller, an unknown root (the team root, server/, another user's space), an unkno
 
 `SYSTEM` is the maintenance caller (space creation, snapshot jobs, exports after their role
 check, the cascade). It passes every check, so it may only be used where the allowlist in
-kbt/test_threats.py::test_t11_system_caller_allowlist permits; that test scans every module."""
+ee/keepfold_business/tests/test_threats.py::test_t11_system_caller_allowlist permits; that test
+scans every module."""
 
 from __future__ import annotations
 
@@ -21,6 +22,8 @@ __all__ = ["SYSTEM", "Caller", "Filter"]
 
 
 class _System:
+    """The type of `SYSTEM`; it has no state and no other instance."""
+
     def __repr__(self) -> str:
         return "SYSTEM"
 
@@ -42,9 +45,12 @@ def _spaces(v, mode: str) -> tuple[frozenset[str], frozenset[Path]]:
 
 
 class Filter:
+    """The read gate's filter: which vault roots a caller may open."""
+
     api = seams.API
 
     def allows(self, root: Path, mode: str, caller: object | None) -> bool:
+        """May `caller` open the vault at `root` for `mode` ("read" or "write")?"""
         if caller is SYSTEM:
             return True
         if not isinstance(caller, Caller) or mode not in ("read", "write"):

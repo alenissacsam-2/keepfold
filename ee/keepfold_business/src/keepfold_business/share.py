@@ -1,4 +1,4 @@
-"""Share links (R25): a member shares one page of a shared space with someone who has no account.
+"""Share links: a member shares one page of a shared space with someone who has no account.
 
 Off by default; an admin turns it on in the team policy (`policy.share_policy`) with the longest a
 link may live (default 7 days, at most 30). A link is `/s/<token>`: `secrets.token_urlsafe(32)`,
@@ -71,6 +71,7 @@ def _note(root, action: str, actor: str, via: str, row: dict | None = None, **me
 
 
 def state(row: dict) -> str:
+    """ "revoked", "expired" or "live" for a link row."""
     if row["revoked_at"]:
         return "revoked"
     return "expired" if row["expires"] <= storemod.now() else "live"
@@ -86,7 +87,7 @@ def _create(request, p, view, body):
         raise Refuse(403, "forbidden")
     ref = text(body, "ref")
     found = spaces.parse_ref(ref)  # a bare id is a personal page: never shared
-    if ref.startswith("@conn/"):  # a connector item (R45 D12): a link opens outside its ACL
+    if ref.startswith("@conn/"):  # a connector item: a link would open it outside its ACL
         raise Refuse(404, "unknown_id")
     if found is None or found[0] not in view.read:
         raise Refuse(404, "unknown_id")
@@ -251,6 +252,7 @@ async def _open(request: Request) -> Response:
 
 
 def routes() -> list:
+    """The open page (no sign-in) and the member and admin endpoints."""
     g, post = ["GET"], ["POST"]
     return [
         Route("/s/{token}", _open, methods=g),
@@ -268,4 +270,5 @@ def prune(root) -> int:
 
 
 def team_parts(root, cfg) -> tuple[list, list]:
+    """The routes and the job that prunes long-dead links."""
     return routes(), [Job("share.prune", lambda: prune(root), every=3600)]

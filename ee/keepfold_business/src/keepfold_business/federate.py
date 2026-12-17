@@ -1,4 +1,4 @@
-"""Federated reads over a member's spaces (design §3, §8 B6): the one place that searches and
+"""Federated reads over a member's spaces: the one place that searches and
 reads more than one vault for a request.
 
 `idx` is the server's `spaces.Indexes`. Every function asks it for the spaces of the caller's
@@ -14,12 +14,12 @@ caller adds it to a tool result as it is. `find` and `recall` put the personal s
 view (private me/ pages withheld, no per-client profile, no harvested-chat weights): the core
 server stays the authority on bare ids.
 
-Connectors (R45, D5, D12): a readable connector is one more ranked list in `find` and `recall`, a
+Connectors: a readable connector is one more ranked list in `find` and `recall`, a
 `@conn/<cid>/<iid>` ref reads through `ConnStore.read`, and a connector with `in_prime` joins the
 blocks. The caller's principals join the stored ACLs inside the store's one SQL statement; this
 module only decides WHICH connectors may be asked (license, enabled, a known kind, the caller in
 its audience, a store that opens) and fails closed on any doubt: no hits, never an error. Connector
-text is untrusted: it is wrapped as page text is, tag lookalikes are rewritten (R05), and a hit
+text is untrusted: it is wrapped as page text is, tag lookalikes are rewritten, and a hit
 carries no score. Nothing here calls upstream."""
 
 from __future__ import annotations
@@ -72,7 +72,7 @@ def _line(ref: str, h: dict) -> str:
     return f"- [[{ref}]] {h['title']}" + (f" — {h['summary']}" if h.get("summary") else "")
 
 
-# ---- connectors (R45 C5) -------------------------------------------------------------------------
+# ---- connectors -------------------------------------------------------------------------
 
 CONN_SPACE = "conn-"  # the `space` of a connector hit: `conn-<cid>` (a space id cannot start so)
 URL_RE = re.compile(r"https://[^\s<>\"'`]{1,2000}")
@@ -107,8 +107,8 @@ def has_conns(root) -> bool:
 
 
 def _fill(view, idx, out: list, cid: str | None) -> None:
-    """The connectors this caller may ask now, opened read-only. Any doubt skips that connector
-    (D6 rule 9): no license for shared spaces, disabled, an unknown kind, the caller outside the
+    """The connectors this caller may ask now, opened read-only. Any doubt skips that connector:
+    no license for shared spaces, disabled, an unknown kind, the caller outside the
     audience, a store that is missing, damaged or of another format."""
     from keepfold_business import conn, conn_ids, conn_store, groups
 
@@ -165,14 +165,14 @@ def _url(u) -> str:
 
 
 def _tidy(text: str, n: int) -> str:
-    """Connector text as one plain line: links, images and tags stripped, tag lookalikes (R05)
+    """Connector text as one plain line: links, images and tags stripped, tag lookalikes
     rewritten so upstream text cannot raise its own trust."""
     return origin.neutral(plain(text, n))
 
 
 def _entry(c: _Conn, h: dict) -> dict:
     """One connector hit as a find or recall row, text wrapped like any page text. External text
-    carries R05's `[web]` tag. No score: ranks of different stores do not compare (T-13)."""
+    carries the `[web]` tag. No score: ranks of different stores do not compare."""
     ref, title = h["id"], _tidy(h["title"], 120) or "(untitled)"
     ext = h["origin"] == "external"
     snip = _tidy(h["preview"], SNIPPET)
@@ -423,7 +423,7 @@ def recall(view, idx, query: str, limit: int = 8, personal: bool = True) -> list
     `kind`, `score`, `match`, `via` (a link inside the same space), `space` and `text`; the top
     EVIDENCE also `at` and `passage`, the best passage of the page. A connector the caller may
     ask adds its own hits (meaning and words fused by rank inside it) with no `score`: the lists
-    fuse by rank, not by score, because scores of different stores do not compare (D12). With no
+    fuse by rank, not by score, because scores of different stores do not compare. With no
     connector this is the spaces' list exactly."""
     limit = _limit(limit, semantic.MAX_LIMIT)
     with _open(view, idx) as cs:

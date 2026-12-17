@@ -1,9 +1,9 @@
 """`keepfold business bridge`: a member's AI app speaks MCP over stdio to this process, which
-relays every message to the team server's `/mcp` over streamable HTTP (design §1.1, §6.2), through
-the SDK's own transports (`stdio_server`, `streamable_http_client`).
+relays every message to the team server's `/mcp` over streamable HTTP, through the SDK's own
+transports (`stdio_server`, `streamable_http_client`).
 
 It runs on the member's computer, never on the server. It reads `~/.keepfold/team.json`
-(written by `keepfold business join`, C3; owner-only): `url` (the team server, e.g.
+(written by `keepfold business join`; owner-only): `url` (the team server, e.g.
 `https://team.firm:8443`), `token` (`kft_…`) and `ca` (the pinned CA: a PEM file's path or the
 PEM text; none: the system's trust store). Each process sends one random `X-Keepfold-Instance`,
 so two apps on one token get two servers. After `initialize` it stamps the negotiated
@@ -24,7 +24,7 @@ VERSION_HEADER = "mcp-protocol-version"
 
 
 class BridgeError(Exception):
-    pass
+    """The bridge cannot start: no usable team.json."""
 
 
 def settings(url: str | None = None, path: Path | None = None) -> tuple[str, str, str | None]:
@@ -45,6 +45,7 @@ def settings(url: str | None = None, path: Path | None = None) -> tuple[str, str
 
 
 def _tls(ca: str | None) -> ssl.SSLContext:
+    """TLS 1.3 only, trusting the pinned CA (a PEM file's path or PEM text), else the system's."""
     if ca is None:
         return ssl.create_default_context()
     if ca.lstrip().startswith("-----BEGIN"):

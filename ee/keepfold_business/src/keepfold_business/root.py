@@ -23,18 +23,19 @@ from keepfold_business import config as cfgmod
 from keepfold_business import tls
 
 DIRS = ("server", "server/audit", "server/tls", "server/logs", "server/exports", "users", "spaces")
-EVAL_DAYS = 30  # the evaluation length (design §7.3); license.py (B3) owns the rules
+EVAL_DAYS = 30  # the evaluation length; license.py owns the rules
 BOOTSTRAP_HOURS = 72
 
 
 def db_path(root: Path) -> Path:
+    """`server/team.db` of the team root."""
     return Path(root) / "server" / "team.db"
 
 
 def _db(root: Path) -> sqlite3.Connection:
-    """`server/team.db` with the settings table. shortcut: the table is created here as the
-    design's `settings(key, value)` until kb/store.py (B2) owns the schema; B2 must keep that
-    shape and use CREATE TABLE IF NOT EXISTS."""
+    """`server/team.db` with the settings table. shortcut: `init` runs before store.py has made
+    the rest of the schema, so the table is made here too; both must keep this shape and use
+    CREATE TABLE IF NOT EXISTS."""
     con = sqlite3.connect(db_path(root))
     con.execute("PRAGMA journal_mode=WAL")
     con.execute("PRAGMA secure_delete=ON")
@@ -43,21 +44,23 @@ def _db(root: Path) -> sqlite3.Connection:
 
 
 def setting(root: Path, key: str) -> str | None:
+    """The value of settings row `key`, or None."""
     with _db(root) as con:
         row = con.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
     return row[0] if row else None
 
 
 def set_setting(root: Path, key: str, value: str, *, replace: bool = True) -> None:
+    """Write settings row `key`; with `replace` False an existing row stays."""
     verb = "INSERT OR REPLACE" if replace else "INSERT OR IGNORE"
     with _db(root) as con:  # `with` commits
         con.execute(f"{verb} INTO settings (key, value) VALUES (?, ?)", (key, value))
 
 
 def audit(root: Path, action: str, **meta) -> None:
-    """One audit record by the server itself. shortcut: kb/audit.py is B5's; until it lands the
-    server log (written by the caller) is the only trace. Its closed action list must hold
-    `server.start` (meta `unencrypted_disk`) and `server.stop`."""
+    """One audit record by the server itself; without the audit module the server log (written by
+    the caller) is the only trace. Its closed action list must hold `server.start` (meta
+    `unencrypted_disk`) and `server.stop`."""
     try:
         from keepfold_business import audit as chain
     except ModuleNotFoundError as e:
@@ -68,6 +71,7 @@ def audit(root: Path, action: str, **meta) -> None:
 
 
 def base_url(cfg: cfgmod.TeamConfig) -> str:
+    """The https address of the team server, without the port when it is 443."""
     port = "" if cfg.port == 443 else f":{cfg.port}"
     return f"https://{cfg.hosts[0]}{port}"
 
@@ -112,7 +116,7 @@ def disks(
     root: Path, cfg: cfgmod.TeamConfig, runner: Callable = fde.run, system: str | None = None
 ) -> list[str]:
     """Why each volume that must be encrypted is not (empty: all good). The team root's volume and
-    the backup folder's (design §6.1); unknown counts as off."""
+    the backup folder's; unknown counts as off."""
     targets = [("team root", Path(root))] + (
         [("backup folder", Path(cfg.backup_dir))] if cfg.backup_dir else []
     )
@@ -287,8 +291,8 @@ def _connector_row(root: Path, c: dict) -> Row:
 
 
 def _exceptions(root: Path, cfg) -> list[Row]:
-    """Q1: every connector team.yaml lists as the zero-egress exception, by host. A listing that
-    names no connector fails: a typo must not look like a safe setting."""
+    """Every connector team.yaml lists as a zero-egress exception, by host. A listing that names
+    no connector fails: a typo must not look like a safe setting."""
     from keepfold_business import conn_sync
     from keepfold_business.store import Store, db_path
 
@@ -319,7 +323,7 @@ def _exceptions(root: Path, cfg) -> list[Row]:
 
 
 def _last_fetch(root: Path) -> Row:
-    """The last `import fetch` (R81 T5): tool, host, date, item count; none yet before the first."""
+    """The last `import fetch`: tool, host, date, item count; none yet before the first."""
     try:
         s = json.loads((root / "server" / "imports" / "last-fetch.json").read_text("utf-8"))
         return (
@@ -335,6 +339,7 @@ def _last_fetch(root: Path) -> Row:
 
 
 def doctor(root: Path) -> int:
+    """Print the doctor rows of a team root; 1 when any row failed."""
     rows = doctor_rows(root)
     for status, name, detail, fix in rows:
         typer.echo(f"{status:<4}  {name}: {detail}")
