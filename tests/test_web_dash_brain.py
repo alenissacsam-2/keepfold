@@ -2128,6 +2128,7 @@ def shots(
     schemes=("light", "dark", "forced"),
     sizes=((1440, 900), (320, 700)),
     target=None,
+    pause=500,
 ):
     SHOTS.mkdir(parents=True, exist_ok=True)
     steps = list(pre)
@@ -2137,7 +2138,7 @@ def shots(
             steps += [
                 {"op": "media", "features": [{"name": n, "value": v} for n, v in SCHEMES[scheme]]},
                 {"op": "viewport", "w": w, "h": h},
-                wait(500),
+                wait(pause),
                 {"op": "eval", "js": scroll},
                 wait(150),
                 {"op": "shot", "path": str(SHOTS / f"{name}-{scheme}-{w}.png")},
@@ -2278,6 +2279,12 @@ def test_screenshots(tmp_path, url, demo, demo_stem):
     shots(tmp_path, url, demo, "no3d", [READY, tab("home"), wait(800)], extra=NO3D)
     shots(tmp_path, url, demo, "no3d-brain", [READY, tab("brain"), wait(800)], extra=NO3D)
     shots(tmp_path, url, demo, "home", [READY, U("b", BRAIN), wait(1500)], target="#b-brain")
+    # G3: the galaxy's look: in flight (the morph and the new pages' streaks), then settled, in both themes
+    galaxy = to3d + [click("[data-view='galaxy']")]
+    one = {"schemes": ("dark",), "sizes": ((1440, 900),)}
+    shots(tmp_path, url, demo_stem, "galaxy-morph", galaxy, pause=60, **one)
+    shots(tmp_path, url, demo_stem, "galaxy-comets", galaxy + [wait(500)], pause=300, **one)
+    shots(tmp_path, url, demo_stem, "galaxy", galaxy + [wait(4200)], schemes=("light", "dark"))
 
 
 # ---- G2: the view switch (Brain, Galaxy, Map, List) and the morph; its formula and plan are test_brain_morph_js.py's ----
@@ -2394,3 +2401,82 @@ def test_the_galaxy_switch_under_reduced_motion_jumps_and_fades_back(tmp_path, u
         and out["by"]["fade"] == ["", ""]
         and out["by"]["busy"] is False
     )
+
+
+# ---- G3: the galaxy's look (haze and rings, suns, comets, belt, drift, halo); its numbers are test_brain_galaxy_js.py's ----
+
+LOOK = f"{CTL}.galaxyLook"
+SUN_LABELS = "[...document.querySelectorAll('.brain-host svg text')].filter((e) => e.parentElement.style.display !== 'none' && e.parentElement.getAttribute('opacity') === '1.00').map((e) => e.textContent)"
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_galaxy_draws_haze_rings_suns_and_comets_and_the_brain_none(tmp_path, url, demo_stem):
+    out = run(
+        tmp_path,
+        url,
+        [
+            READY,
+            U("b", BRAIN),
+            tab("brain"),
+            wait(900),
+            E("before", LOOK),
+            E("sites", f"{CTL}.hasStem"),
+            click("[data-view='galaxy']"),
+            U("morphed", f"{CTL}.morph === 1", 4000),
+            U("drawn", f"{LOOK} && {LOOK}.drawn.sys > 0", 4000),
+            wait(300),
+            E("look", LOOK),
+            E("labels", SUN_LABELS),
+            U("comets_end", f"{LOOK}.drawn.comets === 0", 8000),
+            E("after_comets", LOOK),
+            click("[data-view='3d']"),
+            U("brain", f"{CTL}.view() === 'brain' && {CTL}.morph === 0", 4000),
+            U(
+                "none",
+                f"{LOOK}.drawn.sys === 0 && {LOOK}.drawn.suns === 0 && {LOOK}.drawn.comets === 0",
+                4000,
+            ),
+        ],
+        init=app(demo_stem),
+    )
+    assert out["errors"] == [], out["errors"]
+    v = out["by"]
+    assert v["before"] is None  # the brain never builds the look
+    look = v["look"]
+    assert look["systems"] >= 1 and look["suns"] == look["systems"]
+    assert look["drawn"]["sys"] == look["systems"] and look["drawn"]["suns"] == look["suns"]
+    assert look["belt"] >= 0 and look["drift"] >= 0 and look["halo"] == 42  # the demo's 42 websites
+    assert v["after_comets"]["comets"] == 0  # the streaks fly once, for about 3 s
+    # a sun carries its topic's name as plain text: one label a sun at most (the brain's margin names are the same plates)
+    assert 1 <= len(v["labels"]) <= look["suns"]
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_galaxy_under_reduced_motion_has_no_streaks_and_keeps_its_look(
+    tmp_path, url, demo_stem
+):
+    out = run(
+        tmp_path,
+        url,
+        [
+            READY,
+            U("b", BRAIN),
+            tab("brain"),
+            wait(900),
+            click("[data-view='galaxy']"),
+            U("morph", f"{CTL}.morph === 1", 1500),
+            U("drawn", f"{LOOK} && {LOOK}.drawn.sys > 0", 3000),
+            wait(300),
+            E("look", LOOK),
+            E("busy", f"{CTL}.busy"),
+        ],
+        init=app(demo_stem),
+        reduced=True,
+    )
+    assert out["errors"] == [], out["errors"]
+    look = out["by"]["look"]
+    assert look["comets"] == 0 and look["drawn"]["comets"] == 0  # the page is just there
+    assert look["drawn"]["sys"] == look["systems"] >= 1 and look["drawn"]["suns"] == look["suns"]
+    assert out["by"]["busy"] is False

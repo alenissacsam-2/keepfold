@@ -1409,8 +1409,9 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # (dash.js and dash.css as embedded, fonts left out) and the whole snapshot of an empty home with
 # the two Latin Mona Sans files as base64. A failure names the sizes.
 # CODE_CAP: strings +9,200 B (15 Dec); room for langOf and Indic type; the Galaxy view switch
-# +9,800 B (1,027,217 measured)
-CODE_CAP = 1_035_000
+# +9,800 B (1,027,217 measured); the Galaxy's look (haze and rings, suns, comets, belt, halo)
+# +6,400 B (1,038,839 measured)
+CODE_CAP = 1_042_000
 SNAPSHOT_CAP = 1_350_000
 
 
@@ -1427,7 +1428,9 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # share of the string table: `@meta` only until the Hindi drafts land). Measured 1,525,058 bytes
 # at, +5%; the translation slice raises it once with the table's measured size.
 # +5,186 B of dash Hindi strings (1,607,186 measured).
-HI_SNAPSHOT_CAP = 1_625_000  # the Galaxy view switch: +9,800 B of dash code (1,616,989 measured)
+# The Galaxy view switch: +9,800 B of dash code (1,616,989 measured); the Galaxy's look +6,400 B
+# (1,629,794).
+HI_SNAPSHOT_CAP = 1_635_000
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):
