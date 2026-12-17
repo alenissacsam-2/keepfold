@@ -1,5 +1,5 @@
-"""R71 B3 (F6b): find, `fts_top` and prime's OR arm score the hot words from stored postings with
-numpy, exactly as FTS5's `bm25()` does (bit for bit, ties by (score, id)), and answer through FTS5
+"""(F6b): find, `fts_top` and prime's OR arm score the hot words from stored postings with
+numpy, exactly as FTS5's `bm25` does (bit for bit, ties by (score, id)), and answer through FTS5
 for everything else. The property test builds random small vaults (a low `hot_df` makes entries
 exist), builds entries at random points, then writes, changes, forgets and privatises pages, folds
 the log in and compares every AND / OR query with FTS5 `ORDER BY bm25, id`."""

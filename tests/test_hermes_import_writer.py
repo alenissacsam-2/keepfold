@@ -1,4 +1,4 @@
-"""`keepfold import hermes` lands through memwrite (R81 T20): a batch id, the ledger, one-batch
+"""`keepfold import hermes` lands through memwrite (T20): a batch id, the ledger, one-batch
 undo, and a rerun that says nothing new. The Hermes home is the one tests/test_hermes_import.py
 builds in a temp folder; nothing real is read."""
 

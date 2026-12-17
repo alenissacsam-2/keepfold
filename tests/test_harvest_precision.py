@@ -80,7 +80,7 @@ def test_kind_ignored_floors():
 
 
 def test_blind_set_floors():
-    """The blind set was written before the B7 T3c fixes (docs/benchmarks/harvest.md)."""
+    """The blind set was written before the T3c fixes (docs/benchmarks/harvest.md)."""
     assert len(BLIND_ROWS) >= 30
     p, r = rates(score(BLIND_ROWS)["tally"]["ALL"])
     lp, lr = rates(score(BLIND_ROWS, strict=False)["tally"]["ALL"])

@@ -1,4 +1,4 @@
-"""R52: GSTR-1 and GSTR-3B return JSON as client pages (`importers.gst_sources`)."""
+"""GSTR-1 and GSTR-3B return JSON as client pages (`importers.gst_sources`)."""
 
 import json
 import shutil

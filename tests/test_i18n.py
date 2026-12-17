@@ -1,4 +1,4 @@
-"""keepfold.i18n: the core, the language files and the completeness rules (G19 plan §6.4)."""
+"""keepfold.i18n: the core, the language files and the completeness rules (plan)."""
 
 from __future__ import annotations
 
@@ -57,7 +57,7 @@ def lang_dir(tmp_path, monkeypatch):
     return tmp_path
 
 
-# ---- the real files: §6.4 rules ----
+# ---- the real files: rules ----
 
 
 def real_langs() -> list[str]:
@@ -69,7 +69,7 @@ def load(code: str) -> dict:
 
 
 def web_keys() -> dict:
-    p = REAL / "keys.json"  # written by slice S0a; absent until it lands
+    p = REAL / "keys.json"  # written by slice; absent until it lands
     if not p.exists():
         return {}
     d = json.loads(p.read_text(encoding="utf-8"))
@@ -148,7 +148,7 @@ def stem(word: str) -> str:
 
 
 def check_table(code: str, table: dict, known: set[str], gloss: list[dict]) -> list[str]:
-    """Every §6.4 rule for one language table; returns the problems."""
+    """Every rule for one language table; returns the problems."""
     bad: list[str] = []
     meta = table.get("@meta", {})
     if set(meta) != META_FIELDS:
@@ -227,12 +227,12 @@ def test_real_language_files_pass_the_rules(code):
 
 
 def test_real_files_metadata():
-    """English is the keys, so en.json stays metadata only; hi and ml grow to full drafts (W4)."""
+    """English is the keys, so en.json stays metadata only; hi and ml grow to full drafts."""
     assert real_langs() == ["en", "hi", "ml"]
     assert list(load("en")) == ["@meta"] and load("en")["@meta"]["coverage"] == "partial"
     for code in ("hi", "ml"):
         t = load(code)
-        assert t["@meta"]["coverage"] == "full" and len(t) > 1  # G19 done bar 3
+        assert t["@meta"]["coverage"] == "full" and len(t) > 1  # done bar 3
     assert load("hi")["@meta"]["plural_one"] == [0, 1]
     assert load("ml")["@meta"]["plural_one"] == [1]
 

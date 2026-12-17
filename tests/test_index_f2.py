@@ -1,4 +1,4 @@
-"""R71 F2: the snapshot's readers read the index store (read-only), forget scrubs the store and the
+"""F2: the snapshot's readers read the index store (read-only), forget scrubs the store and the
 vector files in place, `keepfold index rebuild` brings a deleted store back, doctor reports the
 store's mode."""
 
@@ -209,7 +209,7 @@ def test_forget_scrubs_store_and_vectors_with_live_brain(root, monkeypatch):
 
 
 def test_forget_scrubs_a_restored_page_through_the_ledger(root, monkeypatch):
-    """R17b: the ledger drops a page that comes back (a restore, another device's sync); the
+    """the ledger drops a page that comes back (a restore, another device's sync); the
     store is level with the files again and holds none of it."""
     v, idx = _forget_setup(root, monkeypatch)
     page = root / "notes" / "phrase-page.md"

@@ -1,4 +1,4 @@
-"""R71 brief F1: `Index` answers from the persistent store exactly as the in-memory index did.
+"""brief F1: `Index` answers from the persistent store exactly as the in-memory index did.
 
 `tests/fixtures/index_parity/*.json` were recorded with the in-memory `Index` before the change
 (`KEEPFOLD_WRITE_PARITY=1 uv run pytest tests/test_index_parity.py` writes them again). Each
@@ -646,7 +646,7 @@ def test_no_raw_table_sql_outside_index():
     """Only index.py and index_store.py touch the store's tables: every other module asks an
     Index method, which applies the view's withhold set (Review Focus 1). index_ro.py is the one
     other reader: the hook's read-only open (F2), which sees owner pages through no view and is
-    never used by a server. graph.py (R60) is the third: its fill reads page text and gens as the
+    never used by a server. graph.py is the third: its fill reads page text and gens as the
     store's own consumer, and `neighbours` goes through `Index._q`, so the withhold set applies."""
     import re
 
@@ -658,10 +658,10 @@ def test_no_raw_table_sql_outside_index():
     own = {
         root / "src" / "keepfold" / "index_ro.py",
         root / "src" / "keepfold" / "graph.py",
-        # verify-forgotten (B1 T1) reads fts5vocab in a temp COPY of any database to report
+        # verify-forgotten (T1) reads fts5vocab in a temp COPY of any database to report
         # counts of a forgotten string; it serves no client, so no withhold set applies
         root / "src" / "keepfold" / "verify_forgotten.py",
-        # the hot postings (R71 B3) are the store's own: rowids and counts of fts, handed to
+        # the hot postings are the store's own: rowids and counts of fts, handed to
         # Index, which maps them to ids and drops the withheld ones after scoring
         root / "src" / "keepfold" / "hot.py",
         # a connector's own database (its own fts table, principals joined in SQL), not the index
@@ -700,7 +700,7 @@ def test_a_view_that_never_writes_leaves_the_folder_alone(tmp_path):
 def test_a_client_that_withholds_pages_gets_rank_order_without_scores(tmp_path):
     """The shared index scores with every page's statistics (section 1.4), so a client with a
     withhold set (here a reader: the me/ pages not shared with work) never gets a number out of
-    keepfold_recall, only the order; the owner, who withholds nothing, still does (A3, Q2)."""
+    keepfold_recall, only the order; the owner, who withholds nothing, still does (A3)."""
     from keepfold.mcp_server import Keepfold
 
     v = _vault(tmp_path)

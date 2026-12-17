@@ -1,4 +1,4 @@
-"""G22 (`~/.keepfold` owner-only on POSIX, doctor row) and G07 (clock-skew doctor row, and what
+"""(`~/.keepfold` owner-only on POSIX, doctor row) and (clock-skew doctor row, and what
 the level fold does with a far-future event)."""
 
 from __future__ import annotations

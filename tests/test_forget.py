@@ -1,4 +1,4 @@
-"""R10: a forget takes the text out of every store Keepfold owns, and its receipt names the rest."""
+"""a forget takes the text out of every store Keepfold owns, and its receipt names the rest."""
 
 import json
 import threading
@@ -391,7 +391,7 @@ def test_a_forget_tag_of_one_word_takes_only_its_line(root):
         "# Preferences\n\n## Coding\n- Python is it for me\n- Uses tabs for indentation\n",
         encoding="utf-8",
     )
-    # D-15: a said path (the prime hook) retires at once; over MCP a forget only proposes
+    # a said path (the prime hook) retires at once; over MCP a forget only proposes
     from keepfold import review
     from keepfold.events import local_day
 
@@ -679,7 +679,7 @@ def test_the_cache_registry_covers_the_mapped_vector_files(root):
 
 
 def test_a_forget_deletes_the_fold_checkpoints_and_none_holds_the_phrase(root):
-    """R72 T6: `folds/*` is in the cache registry and a forget deletes the slots (they hold
+    """T6: `folds/*` is in the cache registry and a forget deletes the slots (they hold
     question text, and a refold makes them again). A slot is zlib, so the check reads its
     decompressed bytes too, after proving the phrase was in them."""
     import zlib
@@ -718,7 +718,7 @@ def test_a_sweep_with_no_finish_deletes_the_fold_slots(root):
 
 
 def test_a_forget_clears_and_compacts_every_search_models_store(root, monkeypatch):
-    """SEARCH4c: a page's rows in another search model's store (vectors-embeddinggemma-2.db)
+    """a page's rows in another search model's store (vectors-embeddinggemma-2.db)
     go with the fast store's, and that store is compacted too, so no copy keeps its id."""
     meaning = semantic.PRESETS["meaning"]["model"]
     pid = f"{CANARY}-note"
@@ -807,7 +807,7 @@ def test_a_recall_row_that_found_a_forgotten_page_loses_its_query_too(root):
 
 
 def test_lowercase_and_caseless_names_the_vault_knows_are_forgotten_from_chats(root):
-    """R18: a name written in lowercase ("farah siddiqui") or in Devanagari, which has no capitals,
+    """a name written in lowercase ("farah siddiqui") or in Devanagari, which has no capitals,
     leaves the chats when a people page already holds that name; a longer word that merely starts
     with it stays, and the receipt warns that the match was loose."""
     from keepfold import people

@@ -1,4 +1,4 @@
-"""v5 PHASE2.md G1: the Honest Double check on keepfold_recall."""
+"""v5 PHASE2.md the Honest Double check on keepfold_recall."""
 
 import re
 

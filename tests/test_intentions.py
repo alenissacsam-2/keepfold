@@ -1,4 +1,4 @@
-"""R08: a pending intention is an open loop with cue fields (trigger, blocker, expires,
+"""a pending intention is an open loop with cue fields (trigger, blocker, expires,
 evidence). Prime serves only the active ones: not done, not expired, blocker cleared, and the
 cue matches now (the day reached, a topic phrase in the prompt, or the calling app). At most
 INTENTION_MAX lines, each tagged with its origin; one that does not match costs nothing."""

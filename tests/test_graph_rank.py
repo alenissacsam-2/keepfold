@@ -1,4 +1,4 @@
-"""R60 G2: entity bridges in recall. A page that shares a rare name with a ranked page takes one of
+"""entity bridges in recall. A page that shares a rare name with a ranked page takes one of
 the linked slots (`match == "linked"`, `via == "<seed> (entity)"`), under the same filters as an
 explicit link. Keyword-only ranking (no embedder), pages made by hand."""
 
@@ -150,7 +150,7 @@ def test_minus_word_drops_linked_and_entity_pages(tmp_path):
 
 
 def test_hub_key_seed_does_not_crowd_out_a_name_bridge(tmp_path):
-    # S18 q050: the best-matching page shared only the hub name "Claude" with a dozen pages and
+    # q050: the best-matching page shared only the hub name "Claude" with a dozen pages and
     # its bridges (p was 1.0, the seed's best) outscored the second hop of a lower-ranked seed
     hubs = {f"h{i}": f"Chat {i} with Claude about gadgets." for i in range(12)}
     pages = (

@@ -1,4 +1,4 @@
-"""F1 (R71 1M profile): above index_store.BG_SCAN_PAGES a thread, not a tool call, scans the page
+"""F1 (1M profile): above index_store.BG_SCAN_PAGES a thread, not a tool call, scans the page
 files for outside edits; below it the call scans as before. Own writes stay visible at once."""
 
 import shutil

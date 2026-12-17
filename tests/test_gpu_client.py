@@ -1,4 +1,4 @@
-"""R64 T3: the GPU embedding child and its client. CPU fakes only: the child is a Python process
+"""T3: the GPU embedding child and its client. CPU fakes only: the child is a Python process
 running `worker.serve` with a numpy fake embedder. No GPU, no pack, no model, no download."""
 
 from __future__ import annotations
@@ -154,7 +154,7 @@ def test_main_reports_a_failed_start_as_a_type_name_only(monkeypatch):
     assert json.loads(out.getvalue()) == {"ok": False, "why": "RuntimeError"}
 
 
-# ---- open: the D7 checks ---------------------------------------------------------------------
+# ---- open: the checks ---------------------------------------------------------------------
 
 
 def test_open_applies_every_check_and_starts_nothing(monkeypatch):

@@ -1,4 +1,4 @@
-"""R52: Tally XML exports as client pages (`importers.tally_sources`, `import_clients`)."""
+"""Tally XML exports as client pages (`importers.tally_sources`, `import_clients`)."""
 
 import shutil
 from pathlib import Path

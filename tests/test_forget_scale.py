@@ -1,4 +1,4 @@
-"""R71 F2 follow-up: a forget at scale. Another process's open after a forget (or any move of the
+"""F2 follow-up: a forget at scale. Another process's open after a forget (or any move of the
 redaction ledger) derives no page again; a mention in any front-matter field is swept at any vault
 size; `forget.batch` forgets many pages with one scrub and leaves no byte."""
 

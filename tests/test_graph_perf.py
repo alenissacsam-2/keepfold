@@ -1,4 +1,4 @@
-"""R60 G1 timing: `graph.neighbours` stays inside its latency budget with a seed that holds 300
+"""timing: `graph.neighbours` stays inside its latency budget with a seed that holds 300
 keys, and the inline fill of INLINE pages stays inside 300 ms. Run alone: uv run pytest -m perf."""
 
 import random
@@ -17,8 +17,8 @@ pytestmark = [pytest.mark.perf, pytest.mark.usefixtures("home")]
 
 PAGES = 10_000
 IDLE_LOOP_MS = 40.0  # 1M iterations of a bare Python loop on an idle machine of this class
-# 10k pages. A regression bound: the R60 target is 3 ms, but on the owner's PC the p95 measures
-# ~3.3 ms against this loop (median ~2.6), so reaching 3 ms (and 5 ms at 50k) is bench_scale's (G3)
+# 10k pages. A regression bound: the target is 3 ms, but on the owner's PC the p95 measures
+# ~3.3 ms against this loop (median ~2.6), so reaching 3 ms (and 5 ms at 50k) is bench_scale's
 NEIGHBOURS_P95_MS = 4.0
 INLINE_BUDGET_MS = 300.0
 

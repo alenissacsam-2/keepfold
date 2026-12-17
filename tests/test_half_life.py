@@ -1,4 +1,4 @@
-"""R04: half-life classes for me/ claim lines. A line whose last confirmation, edit or creation is
+"""half-life classes for me/ claim lines. A line whose last confirmation, edit or creation is
 older than its page's half-life is served (ask), like a guess; nothing is stored and its status
 never changes."""
 
