@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import json
 import re
 import secrets
 from collections.abc import Mapping
@@ -188,9 +189,9 @@ def derive(note: Note, catalog_entry: Any = None) -> Derived:
 
 def _folds() -> str:
     """A hash of the sources that decide `derive`: this module, dates, reldates, textnorm,
-    translit and the Han table. Random when one cannot be read, so such a build never trusts its
-    rows."""
-    from keepfold import textnorm
+    translit, the Han table and the index fields of every language pack. Random when one cannot
+    be read, so such a build never trusts its rows."""
+    from keepfold import langpack, textnorm
 
     h = hashlib.sha256()
     try:
@@ -204,7 +205,9 @@ def _folds() -> str:
             Path(textnorm.__file__).parent / "assets" / "han_t2s.txt",
         ):
             h.update(Path(f).read_bytes())
-    except OSError, TypeError:
+        packs = json.dumps(langpack.index_fields(), sort_keys=True, ensure_ascii=False)
+        h.update(packs.encode("utf-8"))
+    except OSError, TypeError, langpack.PackError:
         return secrets.token_hex(8)
     return h.hexdigest()[:16]
 

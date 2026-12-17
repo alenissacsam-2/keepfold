@@ -1,0 +1,74 @@
+# Language packs
+
+One file per language: `<code>.json`, for example `bn.json`. A pack holds what Keepfold needs to search and understand a language besides its interface text. (Interface text lives in `../i18n/<code>.json`; see the translator guide there.) The files are UTF-8 JSON with LF line endings, written with `json.dumps(indent=2, ensure_ascii=False)`. They ship inside the app, so no pack is downloaded.
+
+`keepfold/langpack.py` reads them: `codes()` lists the shipped packs, `load(code)` returns one pack, and a file that is missing, is not JSON, has an unknown field, lacks a required `@meta` key or has the wrong `@meta.code` raises `PackError` naming the file. A pack is read again when the file changes.
+
+No part of the app uses a pack yet. English, Hindi, Malayalam and Chinese keep their rules in code.
+
+## Fields
+
+Every field except `@meta` is optional. A field that is missing means "this pack says nothing about it".
+
+| Field | What it is for | Made by |
+|---|---|---|
+| `@meta` | Who the pack is (see below) | `code`, `english`, `scripts`, `status`, `reviewed` by hand; `name` and `sources.cldr` generated |
+| `script` | `ranges`: the Unicode blocks of the language's own script, as `"0980-09FF"` (hex, both ends included). Later: how the script is turned into Latin letters for phonetic search | `ranges` set when the pack is created; the rest by hand |
+| `fold` | Characters that must match as one when text is indexed and searched | by hand, one rule at a time |
+| `loanwords` | English words as the language writes them, for matching (`"phone": ["ফোন"]`) | model draft, then checked |
+| `markers` | Short Latin-letter words that show a question is in this language written in Latin letters | model draft |
+| `stopwords` | Function words dropped from a query: `script` and `roman` lists. Never a topic word | seeded from a public list, trimmed by hand |
+| `frames` | Phrases that wrap a question and say nothing about its topic ("tell me about ...") | model draft |
+| `dates` | `weekdays` (7 names, Monday first), `months` (12 names, January first), plus the words and templates for "today", "yesterday", "n days ago" and so on | `weekdays` and `months` generated; the rest model draft |
+| `digits` | The 10 digits of the language's own numbering system, 0 to 9 in order, as one string | generated |
+| `negators` | Words that turn a sentence into its opposite | model draft |
+| `models` | For each search preset, the evidence that it works for the language and the benchmark score, once measured | copied from papers with their source; scores filled only by `scripts/bench_search.py` |
+
+`fold`, `script` and `loanwords` change what is stored in the search index. They are hashed into `index_cols.FOLDS`, so editing one makes the app re-derive old indexes. All other fields only change how a question is read, so they stay out of that hash and an edit costs no re-index.
+
+### `@meta`
+
+| Key | Meaning |
+|---|---|
+| `code` | The language code. Must equal the file name |
+| `english` | The language's English name |
+| `name` | The language's own name (from CLDR) |
+| `scripts` | Unicode script codes in use, as in ISO 15924 (`Beng`, `Arab`, `Deva`, `Telu`, `Taml`, `Latn`) |
+| `status` | `machine draft`: written by a model and not checked by a native speaker. A native review would change it and fill `reviewed` |
+| `reviewed` | Who checked the pack, and when. Empty while it is a machine draft |
+| `sources` | Where the data came from: `cldr` is the CLDR release (`"49.0.0"`); other keys name other sources |
+
+## Generated fields
+
+`scripts/lang_build.py` writes `@meta.name`, `@meta.sources.cldr`, `dates.weekdays`, `dates.months` and `digits` from a CLDR JSON release, and creates a pack that does not exist yet. It keeps every other field of an existing pack. It never downloads: unpack the release and pass the folder.
+
+```
+uv run python scripts/lang_build.py --cldr D:/tmp/pt/cldr/x
+```
+
+The digits come from the native numbering system of the language in CLDR. The weekdays and months are the wide names of the Gregorian calendar.
+
+`tests/test_langpack.py` runs the script again and compares the output byte for byte with the committed files, when the environment variable `KEEPFOLD_CLDR_DIR` points at the unpacked release.
+
+### Pinned release
+
+| | |
+|---|---|
+| Source | unicode-org/cldr-json, release `49.0.0` (CLDR 49), the newest stable release when the packs were made |
+| File | `cldr-49.0.0-json-full.zip`, 76248823 bytes |
+| URL | https://github.com/unicode-org/cldr-json/releases/download/49.0.0/cldr-49.0.0-json-full.zip |
+| SHA-256 | `3b1f5d684d29c541d3acf91fe834b3fe36ae0f34775e3ee50e93558bf14ca174` |
+
+The same hash is the digest GitHub shows for the release asset. The archive is kept outside the repository.
+
+### Licence of the CLDR data
+
+The names, months, weekdays and digits come from Unicode CLDR data. Copyright © 2001–2026 Unicode, Inc. Distributed under the Unicode License v3 (https://www.unicode.org/license.txt), whose permission notice follows.
+
+> Permission is hereby granted, free of charge, to any person obtaining a copy of data files and any associated documentation (the "Data Files") or software and any associated documentation (the "Software") to deal in the Data Files or Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, and/or sell copies of the Data Files or Software, and to permit persons to whom the Data Files or Software are furnished to do so, provided that either (a) this copyright and permission notice appear with all copies of the Data Files or Software, or (b) this copyright and permission notice appear in associated Documentation.
+>
+> THE DATA FILES AND SOFTWARE ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF THIRD PARTY RIGHTS.
+>
+> IN NO EVENT SHALL THE COPYRIGHT HOLDER OR HOLDERS INCLUDED IN THIS NOTICE BE LIABLE FOR ANY CLAIM, OR ANY SPECIAL INDIRECT OR CONSEQUENTIAL DAMAGES, OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THE DATA FILES OR SOFTWARE.
+>
+> Except as contained in this notice, the name of a copyright holder shall not be used in advertising or otherwise to promote the sale, use or other dealings in these Data Files or Software without prior written authorization of the copyright holder.
