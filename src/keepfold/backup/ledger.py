@@ -24,7 +24,7 @@ __all__ = (
 )
 
 
-log = logging.getLogger("keepfold.backup")
+log = logging.getLogger("keepfold.backup")  # one name for the whole package, as before the split
 
 
 def _mirror(v: Vault) -> None:

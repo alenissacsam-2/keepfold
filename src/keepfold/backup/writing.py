@@ -31,7 +31,7 @@ __all__ = (
 )
 
 
-log = logging.getLogger("keepfold.backup")
+log = logging.getLogger("keepfold.backup")  # one name for the whole package, as before the split
 
 # the newest zips kept per reason; manual's 10 is the owner's choice
 KEEP = {
@@ -117,10 +117,10 @@ def backup(
     with_chats: bool = False,
 ) -> Path:
     """Zip `root` into dest_dir (default `folder(root)`); returns the backup's path: a zip, or,
-    once `keepfold backup setup` has run, a sealed `.zip.age` (module docstring). An unstamped
+    once `keepfold backup setup` has run, a sealed `.zip.age` (see `keepfold.backup`). An unstamped
     vault is stamped first (its vault_id names the folder). Refused when dest_dir is inside the
     vault or has less free space than twice the vault's size. `private` False leaves out the
-    private pages and stores (module docstring). `with_chats` adds the local chat history
+    private pages and stores (see `keepfold.backup`). `with_chats` adds the local chat history
     (refused with `private=False`: it is private browsing's neighbour and a shared copy must not
     carry it)."""
     from keepfold import tombstone
