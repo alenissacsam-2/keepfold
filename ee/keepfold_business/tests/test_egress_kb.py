@@ -1,4 +1,4 @@
-"""Zero egress for the business package (design §1.7): the only outbound call kb/ may make is
+"""Zero egress for the business package: the only outbound call kb/ may make is
 to the firm's OIDC provider, through `keepfold_business.egress.fetch`. A scan of kb/ fails for any
 other module that imports a network library or calls one, and `fetch` itself refuses what it must
 before any request is made."""

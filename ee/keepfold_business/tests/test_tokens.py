@@ -1,4 +1,4 @@
-"""Tokens and the kill switch (design §6.2): stored only as hashes, refused when revoked,
+"""Tokens and the kill switch: stored only as hashes, refused when revoked,
 expired, disabled or killed, a change from another process seen on the next call, and the kill
 switch from the CLI in another process refused in under 10 s (target 1 s)."""
 

@@ -1,4 +1,4 @@
-"""Test-only kit for the leak gate and the threat tests (design §4, §5).
+"""Test-only kit for the leak gate and the threat tests.
 
 It is written against the §9 signatures, before most of them exist. Everything that guesses at
 another task's API is in ONE place, marked ADAPTER (`build_world`, `web_login`), and the routes the

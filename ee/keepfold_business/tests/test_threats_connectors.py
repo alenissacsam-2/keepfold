@@ -1,4 +1,4 @@
-"""One proof test per threat of design §4, plus t11. They are written by the task that does
+"""One proof test per threat, plus t11. They are written by the task that does
 not write the access code, against the §9 signatures. A test whose subject has not landed is
 `xfail(strict=True)` naming the task: the day it lands the test fails with XPASS(strict) and the
 marker must come off (the adapter lines in gate_kit.py may need the real names then).

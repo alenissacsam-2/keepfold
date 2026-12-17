@@ -1,6 +1,6 @@
 """kb/federate.py: searches and reads across a member's personal space and the shared spaces
-they may read, on the real Store, View, Caller and access filter. The four "done when" items of
-design §8 each have their own tests: personal results equal the core's, space hits need `read`,
+they may read, on the real Store, View, Caller and access filter. The four "done when" items
+each have their own tests: personal results equal the core's, space hits need `read`,
 a space read writes nothing, and a forbidden space answers nothing even when reached by a bug."""
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""The in-suite OIDC provider (design §9): discovery, JWKS and a token endpoint behind a fake
+"""The in-suite OIDC provider: discovery, JWKS and a token endpoint behind a fake
 urllib opener, so sign-in runs with no socket at all.
 
     p = idp.Idp()                                   # issuer https://idp.test

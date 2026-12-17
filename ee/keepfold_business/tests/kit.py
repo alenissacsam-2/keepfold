@@ -1,4 +1,4 @@
-"""Test kit (design §9): users, spaces with grants, tokens and Callers on a team root.
+"""Test kit: users, spaces with grants, tokens and Callers on a team root.
 
 st = kit.store(team_root)
 a = kit.user(st, "ann")                       # active member ann@firm.test

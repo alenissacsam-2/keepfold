@@ -1,4 +1,4 @@
-"""Web sessions (design §1.4, threat 8): the session cookie and its flags, rotation at
+"""Web sessions (threat 8): the session cookie and its flags, rotation at
 sign-in, CSRF on every state-changing request, `require(request, need)`, disabling a user ends
 their sessions, the single-use bootstrap page, per-IP limits, and the page's own code."""
 

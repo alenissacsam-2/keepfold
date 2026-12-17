@@ -1,4 +1,4 @@
-"""The leak gate (design §5): two users, planted canaries in each one's personal space and in a
+"""The leak gate: two users, planted canaries in each one's personal space and in a
 space only `a` reads, then every read path of §3 probed by `b`. 0 canaries may come back, and the
 same probes run by `a` must find them (paired askers), or the probes prove nothing.
 

@@ -1,4 +1,4 @@
-"""On its own (design §5): the audit chain verifies, every kind of tampering is caught with the
+"""On its own: the audit chain verifies, every kind of tampering is caught with the
 line named, a trimmed log still verifies, writers (threads and processes) keep the chain, security
 actions are fsynced before `record` returns, and no page id or note text is ever in clear."""
 
