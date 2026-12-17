@@ -29,11 +29,11 @@ import datetime as dt
 import json
 import logging
 import re
+from dataclasses import dataclass
 from datetime import UTC
 from typing import NamedTuple
 
-from keepfold import origin as r05
-from keepfold import planner, seams, semantic
+from keepfold import origin, planner, seams, semantic
 from keepfold.events import local_day
 from keepfold.index import MAX_HITS, STATE_KINDS, _one_line, _wrap
 from keepfold.render import plain
@@ -167,7 +167,7 @@ def _url(u) -> str:
 def _tidy(text: str, n: int) -> str:
     """Connector text as one plain line: links, images and tags stripped, tag lookalikes (R05)
     rewritten so upstream text cannot raise its own trust."""
-    return r05.neutral(plain(text, n))
+    return origin.neutral(plain(text, n))
 
 
 def _entry(c: _Conn, h: dict) -> dict:
@@ -176,7 +176,7 @@ def _entry(c: _Conn, h: dict) -> dict:
     ref, title = h["id"], _tidy(h["title"], 120) or "(untitled)"
     ext = h["origin"] == "external"
     snip = _tidy(h["preview"], SNIPPET)
-    line = f"- [[{ref}]] {title}" + (f" {r05.tag(r05.WEB)}" if ext else "")
+    line = f"- [[{ref}]] {title}" + (f" {origin.tag(origin.WEB)}" if ext else "")
     return {
         "id": ref,
         "kind": h["kind"],
@@ -241,12 +241,24 @@ def _qvec(idx, query: str):
 # ---- find ----------------------------------------------------------------------------------------
 
 
+def _wanted(cs: list[_Conn], only: str | None, source: str | None) -> list[_Conn]:
+    """The connectors a find may ask: the one `only` names and the one `source` names."""
+    want = (source or "").strip().casefold()
+    return [
+        c
+        for c in cs
+        if (only is None or only == CONN_SPACE + c.cid)
+        and (source is None or want == f"conn:{c.cid}")
+    ]
+
+
 def find(
     view,
     idx,
     query: str,
     kind: str | None = None,
     limit: int = MAX_HITS,
+    *,
     personal: bool = True,
     since: str | None = None,
     until: str | None = None,
@@ -277,100 +289,115 @@ def find(
         and (only is None or only.startswith(CONN_SPACE))
     )
     with _open(view, idx, on=on) as cs:
-        want = (source or "").strip().casefold()
-        cs = [
-            c
-            for c in cs
-            if (only is None or only == CONN_SPACE + c.cid)
-            and (source is None or want == f"conn:{c.cid}")
-        ]
+        req = _Find(query, kind, since, until, source, where)
         return _find(
             view,
             idx,
-            cs,
-            query,
-            kind,
-            _limit(limit, MAX_HITS),
-            personal,
-            since,
-            until,
-            source,
-            where,
-            only,
+            _wanted(cs, only, source),
+            req,
+            limit=_limit(limit, MAX_HITS),
+            personal=personal,
+            only=only,
         )
 
 
-def _find(view, idx, cs, query, kind, limit, personal, since, until, source, where, only):
-    rows = []
-    lo, hi = _stamps(since, until) if cs else (None, None)
+@dataclass(frozen=True)
+class _Find:
+    """One find request: the words, the kind and the core find's filters."""
+
+    query: str
+    kind: str | None
+    since: str | None
+    until: str | None
+    source: str | None
+    where: str | None
+
+    @property
+    def is_state_list(self) -> bool:
+        """A state kind (due, weak, ready) comes with its snippets; the personal space only."""
+        return self.kind in STATE_KINDS
+
+
+def _ask_space(req: _Find, ask: tuple, keep, n: int) -> list[dict]:
+    """The best `n` keyword hits of one space `ask` = (sid, index, lock), under its lock. A word
+    list cuts its snippets in SQL for every match, most of the cost of a find, so the spaces rank
+    without them and only the final hits are cut (`Index.snippets_for`)."""
+    sid, index, lock = ask
+    with lock:
+        if sid is PERSONAL and req.is_state_list:
+            index.day = local_day(dt.datetime.now(dt.UTC))
+            index.states = planner.current_states(index.vault, index.day, index.catalog)[0]
+        return index.find(
+            req.query, req.kind, n, syntax=True, snippets=req.is_state_list, keep=keep
+        )
+
+
+def _ask_conn(c: _Conn, req: _Find, stamps: tuple, n: int) -> list[dict]:
+    """The best `n` hits of one connector, inside the day bounds `stamps`."""
+    return c.store.search(
+        c.mine, req.query, stale_after=c.stale, limit=n, since=stamps[0], until=stamps[1]
+    )
+
+
+def _hit_lists(got: list, keeps: list, cs: list[_Conn], req: _Find, *, stamps, limit: int):
+    """(the hits of each space, the hits of each connector). The fusion is by rank, so the best
+    `limit` hits lie in the first ceil(limit / lists) ranks of each list unless a list has fewer:
+    ask for that many first, and for more only when the lists returned fewer than `limit` between
+    them and one may have more."""
+    n = limit if len(got) + len(cs) < 2 else -(-limit // (len(got) + len(cs)))
+    while True:
+        found = [_ask_space(req, g, k, n) for g, k in zip(got, keeps, strict=True)]
+        cfound = [_ask_conn(c, req, stamps, n) for c in cs]
+        lists = found + cfound
+        if n >= limit or sum(map(len, lists)) >= limit or all(len(h) < n for h in lists):
+            return found, cfound
+        n = min(limit, n * 2)
+
+
+def _space_hit(sid, h: dict, snippet: str | None) -> dict:
+    """One space's hit as a find row, its text wrapped like any page text."""
+    ref = _ref(sid, h["id"])
+    line = _line(ref, h) + (f"\n  {snippet}" if snippet else "")
+    return {
+        "id": ref,
+        **{k: h[k] for k in ("kind", "state", "glyph") if k in h},
+        "space": sid,
+        "text": _wrap(ref, line),
+    }
+
+
+def _find(view, idx, cs: list[_Conn], req: _Find, *, limit: int, personal: bool, only):
+    stamps = _stamps(req.since, req.until) if cs else (None, None)
     got = [
         (sid, *idx.get(view, sid))
-        for sid in _sources(view, personal, kind not in STATE_KINDS)
+        for sid in _sources(view, personal, not req.is_state_list)
         if only is None or sid == only
     ]
     keeps = []
     for _, index, lock in got:  # bad input raises here, once, before any search
         with lock:
-            keeps.append(build_keep(index, since, until, source, where))
-
-    # A word list cuts its snippets in SQL for every match, most of the cost of a find, so the
-    # spaces rank without them and only the final hits are cut (`Index.snippets_for`).
-    # A state list (personal only) comes with its snippets.
-    cut = kind not in STATE_KINDS
-
-    def ask(sid, index, lock, keep, n):
-        with lock:
-            if sid is PERSONAL and kind in STATE_KINDS:
-                index.day = local_day(dt.datetime.now(dt.UTC))
-                index.states = planner.current_states(index.vault, index.day, index.catalog)[0]
-            return index.find(query, kind, n, syntax=True, snippets=not cut, keep=keep)
-
-    def ask_conn(c, n):
-        return c.store.search(c.mine, query, stale_after=c.stale, limit=n, since=lo, until=hi)
-
-    # The fusion is by rank, so the best `limit` hits lie in the first ceil(limit / lists) ranks
-    # of each list (a space or a connector) unless a list has fewer: ask for that many first, and
-    # for more only when the lists returned fewer than `limit` between them and one may have more.
-    n = limit if len(got) + len(cs) < 2 else -(-limit // (len(got) + len(cs)))
-    while True:
-        found = [ask(*g, k, n) for g, k in zip(got, keeps, strict=True)]
-        cfound = [ask_conn(c, n) for c in cs]
-        lists = found + cfound
-        if n >= limit or sum(map(len, lists)) >= limit or all(len(h) < n for h in lists):
-            break
-        n = min(limit, n * 2)
-    for order, ((sid, _, _), hits) in enumerate(zip(got, found, strict=True)):
-        rows += [(-1 / (RRF_K + rank + 1), order, rank, sid, h) for rank, h in enumerate(hits)]
-    for order, (c, hits) in enumerate(zip(cs, cfound, strict=True), start=len(got)):
-        rows += [
-            (-1 / (RRF_K + rank + 1), order, rank, CONN_SPACE + c.cid, _entry(c, h))
-            for rank, h in enumerate(hits)
-        ]
-    rows.sort(key=lambda r: r[:3])
-    rows = rows[:limit]
+            keeps.append(build_keep(index, req.since, req.until, req.source, req.where))
+    found, cfound = _hit_lists(got, keeps, cs, req, stamps=stamps, limit=limit)
+    spaces_hits = [[(sid, h) for h in hits] for (sid, _, _), hits in zip(got, found, strict=True)]
+    conn_hits = [
+        [(CONN_SPACE + c.cid, _entry(c, h)) for h in hits]
+        for c, hits in zip(cs, cfound, strict=True)
+    ]
+    rows = _fuse(spaces_hits + conn_hits, limit)
     snips: dict = {}
-    if cut:  # one cut per winner, in its own space, under that space's lock
+    if not req.is_state_list:  # one cut per winner, in its own space, under that space's lock
         for sid, index, lock in got:
-            ids = [r[4]["id"] for r in rows if r[3] == sid]
+            ids = [h["id"] for s, h in rows if s == sid]
             if ids:
                 with lock:
-                    snips[sid] = index.snippets_for(ids, query, syntax=True)
+                    snips[sid] = index.snippets_for(ids, req.query, syntax=True)
     out = []
-    for *_, sid, h in rows:
+    for sid, h in rows:
         if isinstance(sid, str) and sid.startswith(CONN_SPACE):  # a connector row is complete
             out.append(h)
             continue
-        ref = _ref(sid, h["id"])
-        snip = snips[sid].get(h["id"], "") if cut else h.get("snippet")
-        line = _line(ref, h) + (f"\n  {snip}" if snip else "")
-        out.append(
-            {
-                "id": ref,
-                **{k: h[k] for k in ("kind", "state", "glyph") if k in h},
-                "space": sid,
-                "text": _wrap(ref, line),
-            }
-        )
+        snip = h.get("snippet") if req.is_state_list else snips[sid].get(h["id"], "")
+        out.append(_space_hit(sid, h, snip))
     return out
 
 
@@ -529,7 +556,7 @@ def _read_conn(view, idx, ref: str) -> dict:
         "space": CONN_SPACE + cid,
         "kind": got["kind"],
         "title": _tidy(got["title"], 120) or "(untitled)",
-        "text": _wrap(ref, r05.neutral(got["text"])),
+        "text": _wrap(ref, origin.neutral(got["text"])),
         "url": url,
         "updated": got["updated"],
         "origin": got["origin"],
@@ -563,7 +590,7 @@ def _block(view, idx, query: str, hits: int, cap: int) -> str:
                 + [
                     [
                         f"- [[{e['id']}]] — {e['title']}"
-                        + (f" {r05.tag(r05.WEB)}" if h["origin"] == "external" else "")
+                        + (f" {origin.tag(origin.WEB)}" if h["origin"] == "external" else "")
                         for h, _ in _conn_recall(c, query, qv, hits)
                         for e in [_entry(c, h)]
                     ]
