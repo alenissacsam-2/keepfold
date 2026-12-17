@@ -184,10 +184,7 @@ def tree(root: Path) -> dict[str, bytes]:
     return {
         k: v
         for k, v in files(root).items()
-        if not k.startswith(skip)
-        and ".keepfold/" not in k
-        or k.endswith(".md")
-        or k.endswith(".jsonl")
+        if not k.startswith(skip) and ".keepfold/" not in k or k.endswith((".md", ".jsonl"))
     }
 
 

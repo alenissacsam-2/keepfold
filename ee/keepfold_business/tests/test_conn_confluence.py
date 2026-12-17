@@ -924,7 +924,7 @@ def test_the_first_sync_shows_each_person_only_what_confluence_lets_them_read(wo
 
 def test_a_page_the_service_account_cannot_see_is_never_mirrored(world):
     world.sync()
-    assert P[110] not in world.keys()
+    assert P[110] not in world.keys()  # noqa: SIM118  # World.keys() is a set method, not a mapping
     s = world.reader()
     assert not s._q("SELECT 1 FROM scopes WHERE ext = 'page:110'")
     s.close()
@@ -935,7 +935,7 @@ def test_the_readers_of_every_page_are_the_acls_of_the_unit_tests_and_never_publ
     assert world.readers_of(P[101]) == OPEN_READERS
     assert world.readers_of(P[104]) == {U["alice"]}
     assert world.readers_of(P[106]) == set() == world.readers_of(P[111])
-    assert all("*" not in world.readers_of(k) for k in world.keys())
+    assert all("*" not in world.readers_of(k) for k in world.keys())  # noqa: SIM118  # World.keys() is a set method, not a mapping
 
 
 def test_t32_a_restriction_added_upstream_without_a_modified_change_hides_the_page_in_one_pass(
@@ -994,7 +994,7 @@ def test_a_page_trashed_upstream_leaves_by_the_changes_pass_before_any_acl_pass(
     f.pages["102"].update(status="trashed")
     world.clock.advance(minutes=6)  # the changes pass is due (5 min), the scopes pass is not (10)
     r = world.sync()
-    assert r["deleted"] == 1 and P[102] not in world.keys()
+    assert r["deleted"] == 1 and P[102] not in world.keys()  # noqa: SIM118  # World.keys() is a set method, not a mapping
     assert P[102] not in world.visible("dave") and P[101] in world.visible("dave")
 
 
@@ -1004,7 +1004,7 @@ def test_a_purged_page_is_removed_by_the_scopes_pass_and_by_the_reconcile_alone(
     del world.fake.pages["101"]  # purged: no trash feed has it, the listing lacks it
     world.clock.advance(minutes=11)
     world.sync()
-    assert P[101] not in world.keys() and P[102] in world.keys()
+    assert P[101] not in world.keys() and P[102] in world.keys()  # noqa: SIM118  # World.keys() is a set method, not a mapping
     # the reconcile on its own: the scope is still known, the listing no longer has the page
     del world.fake.pages["102"]
     st = ConnStore.writer(world.root, CID, "confluence", world.clock)

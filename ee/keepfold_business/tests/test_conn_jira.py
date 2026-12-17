@@ -991,19 +991,19 @@ def test_an_issue_with_a_security_level_is_never_mirrored_and_one_that_gains_a_l
     world,
 ):
     world.sync()
-    assert I[303] not in world.keys() and I[306] not in world.keys()
+    assert I[303] not in world.keys() and I[306] not in world.keys()  # noqa: SIM118  # World.keys() is a set method, not a mapping
     assert I[302] in world.visible("alice")
     world.fake.issues["302"].update(
         updated=stamp_of("17:36"), security={"id": "1", "name": "Staff"}
     )
     world.clock.advance(minutes=6)  # the changes pass is due (5 min), the scopes pass is not (10)
     r = world.sync()
-    assert r["deleted"] == 1 and I[302] not in world.keys() and I[301] in world.keys()
+    assert r["deleted"] == 1 and I[302] not in world.keys() and I[301] in world.keys()  # noqa: SIM118  # World.keys() is a set method, not a mapping
     assert I[302] not in world.visible("alice")
     world.fake.issues["302"].update(updated=stamp_of("17:50"), security=None)  # the level is lifted
     world.clock.advance(minutes=6)
     world.sync()
-    assert I[302] in world.keys() and I[302] in world.visible("alice")
+    assert I[302] in world.keys() and I[302] in world.visible("alice")  # noqa: SIM118  # World.keys() is a set method, not a mapping
 
 
 def test_a_level_added_with_no_change_of_the_updated_time_is_found_by_the_reconcile(world):
@@ -1035,10 +1035,10 @@ def test_a_deleted_issue_is_removed_by_the_reconcile_alone(world):
     del world.fake.issues["302"]  # there is no deletion feed: only the listing shows it
     world.clock.advance(minutes=6)
     world.sync()
-    assert I[302] in world.keys()  # the changes pass cannot know
+    assert I[302] in world.keys()  # the changes pass cannot know  # noqa: SIM118  # World.keys() is a set method, not a mapping
     run, left = world.reconcile("project:10000")
     assert I[302] not in left and I[301] in left and run.n["deleted"] == 1
-    assert I[302] not in world.keys()
+    assert I[302] not in world.keys()  # noqa: SIM118  # World.keys() is a set method, not a mapping
 
 
 def test_the_job_reconciles_hourly_by_default_and_removes_a_deleted_issue(world):
@@ -1049,13 +1049,13 @@ def test_the_job_reconciles_hourly_by_default_and_removes_a_deleted_issue(world)
     del world.fake.issues["302"]
     world.clock.advance(minutes=59)
     world.sync()
-    assert I[302] in world.keys()
+    assert I[302] in world.keys()  # noqa: SIM118  # World.keys() is a set method, not a mapping
     world.clock.advance(minutes=2)
     world.sync()
     s = world.reader()
     t1 = s.get_cursor("rec:project:10000")
     s.close()
-    assert t1 != t0 and I[302] not in world.keys() and I[301] in world.keys()
+    assert t1 != t0 and I[302] not in world.keys() and I[301] in world.keys()  # noqa: SIM118  # World.keys() is a set method, not a mapping
 
 
 def test_a_reconcile_that_cannot_finish_deletes_nothing(world):
@@ -1129,7 +1129,7 @@ def test_a_429_pauses_the_job_from_retry_after(world):
 
 def test_t23_anyone_grants_nobody_so_an_open_project_stays_invisible_to_everyone(world):
     world.sync()
-    assert I[305] in world.keys()  # mirrored, but with no reader
+    assert I[305] in world.keys()  # mirrored, but with no reader  # noqa: SIM118  # World.keys() is a set method, not a mapping
     assert all(I[305] not in world.visible(w) for w in ("alice", "bob", "carol", "dave", "gus"))
     s = world.reader()
     assert not s._q("SELECT 1 FROM readers WHERE principal = '*'")

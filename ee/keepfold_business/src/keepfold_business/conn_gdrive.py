@@ -210,9 +210,13 @@ def _cursor(raw) -> dict:
     d = load_cursor(raw)
     out: dict = {}
     for k, v in (d["d"] if isinstance(d.get("d"), dict) else {}).items():
-        if isinstance(k, str) and DRIVE_RE.fullmatch(k) and isinstance(v, dict):
-            if (place := _drive_place(v)) is not None:
-                out[k] = place
+        if (
+            isinstance(k, str)
+            and DRIVE_RE.fullmatch(k)
+            and isinstance(v, dict)
+            and (place := _drive_place(v)) is not None
+        ):
+            out[k] = place
     return {
         "p": d["p"] if isinstance(d.get("p"), int) and not isinstance(d["p"], bool) else 0,
         "d": out,

@@ -639,7 +639,7 @@ def test_sign_in_end_to_end_binds_the_invited_person_and_starts_a_session(
     rows = audit.rows(team_root, {}, 0, 50)
     assert [x["meta"]["method"] for x in rows if x["action"] == "auth.signin"] == ["saml"]
     # the cookie is spent: a second sign-in needs a new request
-    assert "kf_saml" not in client.cookies.keys() or client.cookies.get("kf_saml") in ("", None)
+    assert "kf_saml" not in client.cookies or client.cookies.get("kf_saml") in ("", None)
 
 
 def test_the_next_page_survives_and_only_an_oauth_consent_view_does(client, idp, ann):

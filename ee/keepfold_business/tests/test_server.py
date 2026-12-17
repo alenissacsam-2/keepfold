@@ -168,13 +168,15 @@ def _client_ctx(ca, version):
 
 
 def _get(port, ctx):
-    with socket.create_connection(("127.0.0.1", port), timeout=5) as raw:
-        with ctx.wrap_socket(raw, server_hostname="localhost") as s:
-            s.sendall(b"GET /p HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
-            data = b""
-            while chunk := s.recv(4096):
-                data += chunk
-            return s.version(), data
+    with (
+        socket.create_connection(("127.0.0.1", port), timeout=5) as raw,
+        ctx.wrap_socket(raw, server_hostname="localhost") as s,
+    ):
+        s.sendall(b"GET /p HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+        data = b""
+        while chunk := s.recv(4096):
+            data += chunk
+        return s.version(), data
 
 
 def test_tls13_works_tls12_is_refused_hsts_set(live):
@@ -189,9 +191,11 @@ def test_tls13_works_tls12_is_refused_hsts_set(live):
 def test_a_certificate_for_other_names_fails_verification(live):
     port, ca = live
     ctx = _client_ctx(ca, ssl.TLSVersion.TLSv1_3)
-    with pytest.raises(ssl.SSLCertVerificationError):
-        with socket.create_connection(("127.0.0.1", port), timeout=5) as raw:
-            ctx.wrap_socket(raw, server_hostname="not-in-the-cert.example")
+    with (
+        pytest.raises(ssl.SSLCertVerificationError),
+        socket.create_connection(("127.0.0.1", port), timeout=5) as raw,
+    ):
+        ctx.wrap_socket(raw, server_hostname="not-in-the-cert.example")
 
 
 # ---- serve's refusals ----------------------------------------------------------------------------
