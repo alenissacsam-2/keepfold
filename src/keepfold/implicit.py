@@ -22,7 +22,7 @@ import re
 import unicodedata
 from fractions import Fraction
 
-from keepfold import claims, review, translit
+from keepfold import claims, langpack, review, translit
 from keepfold.textnorm import HAN_RE
 
 ASK = " (ask)"
@@ -106,6 +106,20 @@ def _skels() -> tuple[frozenset, frozenset]:
     return (
         frozenset(translit.skeleton(w) for w in _STOP),
         frozenset(translit.skeleton(w) for w in _PART if w.isascii()),
+    )
+
+
+@functools.cache
+def _pack_stop() -> frozenset:
+    """The language packs' function words and one-word question frames (Bengali, Urdu, Marathi,
+    Telugu, Tamil, Nepali; script and romanised), compared as written: a sound skeleton would
+    join them to unrelated English, Hindi and Malayalam words. Kept apart from `_STOP` and
+    `_skels`, which `supersede` reads for English, Hindi and Malayalam."""
+    return frozenset(
+        w.casefold()
+        for part in ("script", "roman")
+        for w in langpack.merged("stopwords", part)
+        | {f for f in langpack.merged("frames", part) if " " not in f}
     )
 
 
@@ -436,14 +450,15 @@ def subject(text: str) -> tuple[frozenset, frozenset]:
     rest = values(text)[1].lower()
     han = frozenset("".join(_HAN_STOP.sub(" ", " ".join(HAN_RE.findall(rest)))).replace(" ", ""))
     words, rest = [], HAN_RE.sub(" ", rest)
+    pack = _pack_stop()
     for w in review._word().findall(unicodedata.normalize("NFC", rest)):
         w = w.strip("'")
         if w.isascii():
-            if w in _STOP or w in _PART or len(w) < 2 or w.isdigit():
+            if w in _STOP or w in _PART or w in pack or len(w) < 2 or w.isdigit():
                 continue
         else:
             sk = translit.skeleton(w)
-            if sk in _skels()[0] or sk in _skels()[1] or w in _PART or len(sk) < 2:
+            if sk in _skels()[0] or sk in _skels()[1] or w in pack or w in _PART or len(sk) < 2:
                 continue
         if k := _key(w):
             words.append(k)

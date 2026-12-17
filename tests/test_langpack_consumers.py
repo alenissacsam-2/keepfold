@@ -1,0 +1,388 @@
+"""What reads the language packs: Bengali, Urdu, Marathi, Telugu, Tamil and Nepali, in script and
+romanised. Each language is run through every consumer with made-up sentences and a fixed today
+(a Friday, 2026-12-18): dates, reldates, query words and frames, a negated line, a watch question
+and the form the markers name. The pack lists themselves are checked for hygiene, and against the
+words English, Hindi and Malayalam already use, so a pack never changes those languages."""
+
+import unicodedata
+from datetime import date, timedelta
+
+import pytest
+
+from keepfold import cascade, dates, implicit, langpack, nli_model, reldates
+from keepfold.chat import watch_answers
+from keepfold.index import STOPWORDS
+from keepfold.night import nli
+from keepfold.semantic import query_words
+
+TODAY = date(2026, 12, 18)  # a Friday
+_D = timedelta(days=1)
+CODES = ("bn", "ur", "mr", "te", "ta", "ne")
+
+# per language and kind: (script text, roman text or None); a roman half the pack has no words
+# for is None. Every sentence is made up for this test.
+YESTERDAY = {
+    "bn": ("গতকাল", "gotokal"),
+    "ur": ("گزشتہ کل", "guzishta kal"),
+    "mr": (None, None),  # Marathi "काल" is Hindi for "era": left out of the pack
+    "te": ("నిన్న", "ninna"),
+    "ta": ("நேற்று", "netru"),
+    "ne": ("हिजो", "hijo"),
+}
+TOMORROW = {
+    "bn": ("আগামীকাল", "agamikal"),
+    "ur": ("آنے والا کل", "aainda kal"),
+    "mr": ("उद्या", "udya"),
+    "te": ("రేపు", "repu"),
+    "ta": ("நாளை", "naalai"),
+    "ne": ("भोलि", "bholi"),
+}
+THIS_WEEK = {
+    "bn": ("এই সপ্তাহে", "ei soptahe"),
+    "ur": ("اس ہفتے", None),
+    "mr": ("या आठवड्यात", "ya athvadyat"),
+    "te": ("ఈ వారం", "ee vaaram"),
+    "ta": ("இந்த வாரம்", "intha vaaram"),
+    "ne": ("यो हप्ता", "yo hapta"),
+}
+THREE_DAYS_AGO = {
+    "bn": ("3 দিন আগে", "3 din age"),
+    "ur": ("3 دن پہلے", None),
+    "mr": ("3 दिवसांपूर्वी", "3 divsanpurvi"),
+    "te": ("3 రోజుల క్రితం", "3 rojula kritham"),
+    "ta": ("3 நாட்களுக்கு முன்", "3 naatkalukku munbu"),
+    "ne": ("3 दिन अघि", "3 din aghi"),
+}
+# (question: pack stopwords round one topic, the topic words it leaves)
+TOPIC = {
+    "bn": (
+        ("আমার ফিজিক্স নোট কোথায়", ["ফিজিক্স", "নোট"]),
+        ("amar optics tutorial kothay", ["optics", "tutorial"]),
+    ),
+    "ur": (
+        ("میرا فزکس نوٹ کہاں ہے", ["فزکس", "نوٹ"]),
+        ("kyunke optics tutorial", ["optics", "tutorial"]),
+    ),
+    "mr": (
+        ("माझे भौतिकशास्त्र वही कुठे आहेत", ["भौतिकशास्त्र", "वही"]),
+        ("maza optics tutorial kuthe ahe", ["optics", "tutorial"]),
+    ),
+    "te": (
+        ("నా ఫిజిక్స్ నోట్ ఎక్కడ ఉంది", ["ఫిజిక్స్", "నోట్"]),
+        ("naaku optics tutorial ekkada undi", ["optics", "tutorial"]),
+    ),
+    "ta": (
+        ("என் இயற்பியல் குறிப்பு எங்கே", ["இயற்பியல்", "குறிப்பு"]),
+        ("intha optics tutorial irukku", ["optics", "tutorial"]),
+    ),
+    "ne": (
+        ("मेरो भौतिक नोट कहिले छ", ["भौतिक", "नोट"]),
+        ("mero optics tutorial kahile thiyo", ["optics", "tutorial"]),
+    ),
+}
+FRAME = {
+    "bn": (
+        ("আমাকে বলো ফিজিক্স নোট", ["ফিজিক্স", "নোট"]),
+        ("amake bolo optics tutorial", ["optics", "tutorial"]),
+    ),
+    "ur": (("مجھے بتاؤ فزکس نوٹ", ["فزکس", "نوٹ"]), None),
+    "mr": (
+        ("मला सांगा भौतिकशास्त्र वही", ["भौतिकशास्त्र", "वही"]),
+        ("mala sanga optics tutorial", ["optics", "tutorial"]),
+    ),
+    "te": (
+        ("నాకు చెప్పు ఫిజిక్స్ నోట్", ["ఫిజిక్స్", "నోట్"]),
+        ("naaku cheppu optics tutorial", ["optics", "tutorial"]),
+    ),
+    "ta": (
+        ("எனக்கு சொல் இயற்பியல் குறிப்பு", ["இயற்பியல்", "குறிப்பு"]),
+        ("enakku sollu optics tutorial", ["optics", "tutorial"]),
+    ),
+    "ne": (
+        ("मलाई भन्नुहोस् भौतिक नोट", ["भौतिक", "नोट"]),
+        ("malai bhannus optics tutorial", ["optics", "tutorial"]),
+    ),
+}
+# (a line, the negator the pack gives for it): the line with the negator added says the opposite
+NEGATED = {
+    "bn": (("আমি রোজ চা খাই", "না"), ("ami roj cha khai", "noy")),
+    "ur": (("میں روز چائے پیتا ہوں", "نہیں"), None),
+    "mr": (("मी रोज चहा पीत", "नाही"), ("mi roj chaha pit", "nahit")),
+    "te": (("నేను రోజూ టీ తాగుతాను", "లేదు"), ("nenu roju tea taagutanu", "ledu")),
+    "ta": (("நான் தினமும் தேநீர் குடிக்கிறேன்", "இல்லை"), ("naan dhinamum tea kudikkiren", "illai")),
+    "ne": (("म दिनहुँ चिया पिउँछु", "छैन"), ("ma dinhun chiya piunchhu", "chhaina")),
+}
+# a question about the person's own watching: a date, stopwords, a watch form and no topic
+WATCH = {
+    "bn": ("গতকাল আমি কী দেখেছি", "gotokal ami kon video dekhechi"),
+    "ur": ("پچھلے ہفتے میں نے کیا دیکھا", None),
+    "mr": ("या आठवड्यात मी काय पाहिलं", "ya athvadyat amhi kon video pahile"),
+    "te": ("నిన్న నేను ఏమిటి చూశాను", "ninna nenu emiti chusanu"),
+    "ta": ("நேற்று நான் என்ன பார்த்தேன்", "netru neenga enna paarthen"),
+    "ne": ("हिजो म कुन हेरें", "hijo timi kun video heren"),
+}
+FORM = {
+    "bn": (("আমি আজ স্কুলে গিয়েছি", "bn-beng"), ("ami ajke school gechi", "bn-roman")),
+    "ur": (("میں نے کتاب پڑھی", "ur-arab"), ("kyunke ghar", "ur-roman")),
+    "mr": (("माझा फोन घरी आहे", "mr-deva"), ("maza phone ghari ahe", "mr-roman")),
+    "te": (("నేను ఇంటికి వెళ్ళాను", "te-telu"), ("nenu intiki vellanu", "te-roman")),
+    "ta": (("நான் வீட்டுக்கு போனேன்", "ta-taml"), ("enna romba nalla irukku", "ta-roman")),
+    "ne": (("मेरो फोन घरमा छैन", "ne-deva"), ("mero phone gharma chhaina", "ne-roman")),
+}
+
+
+def halves(table: dict) -> list:
+    """[(code, case)] for every language's script and roman case that the table has."""
+    return [(c, half) for c in CODES for half in table[c] if half]
+
+
+def texts(table: dict) -> list:
+    """[(code, text)] for every language's script and roman text that the table has."""
+    return halves(table)
+
+
+def span(d: date) -> tuple[date, date]:
+    return d, d
+
+
+def week_so_far() -> tuple[date, date]:
+    return TODAY - TODAY.weekday() * _D, TODAY
+
+
+# ---- dates.when and reldates --------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("code", "text"), texts(YESTERDAY))
+def test_yesterday_reads_as_the_day_before(code, text):
+    assert dates.when(text, TODAY) == span(TODAY - _D)
+    assert dates.when(f"what I did {text}", TODAY) == span(TODAY - _D)
+
+
+@pytest.mark.parametrize(("code", "text"), texts(THIS_WEEK))
+def test_this_week_runs_from_monday_to_today(code, text):
+    assert dates.when(f"notes of {text}", TODAY) == week_so_far()
+
+
+@pytest.mark.parametrize(("code", "text"), texts(THREE_DAYS_AGO))
+def test_n_days_ago_is_a_padded_window(code, text):
+    mid = TODAY - 3 * _D
+    assert dates.when(f"the call {text}", TODAY) == (mid - _D, mid + _D)
+
+
+@pytest.mark.parametrize(("code", "text"), texts(TOMORROW))
+def test_reldates_reads_tomorrow_and_yesterday_of_the_turn(code, text):
+    assert [f.days for f in reldates.resolve(f"{text}.", TODAY)] == [(TODAY + _D,)]
+    for yesterday in filter(None, YESTERDAY[code]):
+        assert [f.days for f in reldates.resolve(f"{yesterday}.", TODAY)] == [(TODAY - _D,)]
+
+
+def test_a_weekday_and_a_month_name_come_from_the_pack():
+    bn = langpack.load("bn")["dates"]
+    monday, january = bn["weekdays"][0], bn["months"][0]
+    last, nxt = bn["last"][0], bn["next"][0]
+    assert dates.when(f"{last} {monday}", TODAY) == span(date(2026, 12, 14))
+    assert dates.when(f"{january} 2026", TODAY) == (date(2026, 1, 1), date(2026, 1, 31))
+    assert dates.when(f"2026 {january}", TODAY) == (date(2026, 1, 1), date(2026, 1, 31))
+    assert dates.when(f"15 {january} 2026", TODAY) == span(date(2026, 1, 15))
+    assert dates.when(f"15 {january}", TODAY) == span(date(2026, 1, 15))
+    # "next Monday" names no past day, and the turn's day plus a week is what reldates reads
+    assert dates.when(f"{nxt} {monday}", TODAY) is None
+    assert [f.days for f in reldates.resolve(f"{nxt} {monday}.", TODAY)] == [(date(2026, 12, 21),)]
+
+
+def test_a_bare_weekday_or_month_is_no_date():
+    """ "What does the mess serve on Friday" asks about every Friday, and "last year March" is
+    not this year's March: only a weekday after "last" and a month with a year or a day count."""
+    bn = langpack.load("bn")["dates"]
+    assert dates.when(bn["weekdays"][4], TODAY) is None
+    assert dates.when(bn["months"][2], TODAY) is None
+    assert dates.when("پچھلے سال مارچ میں", TODAY) is None
+
+
+def test_a_year_may_take_a_case_suffix():
+    telugu = langpack.load("te")["dates"]["months"][9]
+    assert dates.when(f"{telugu} 2025లో", TODAY) == (date(2025, 10, 1), date(2025, 10, 31))
+
+
+def test_a_text_the_old_rules_read_is_read_as_before():
+    assert dates.when("आज", TODAY) == span(TODAY)  # Marathi, Nepali and Hindi say it alike
+    assert dates.when("yesterday", TODAY) == span(TODAY - _D)
+    assert dates.when("ajke gotokal", TODAY) == span(TODAY - _D)  # the first rule that reads wins
+
+
+def test_marathi_may_is_no_month_because_hindi_types_men_that_way():
+    assert dates.when("मे", TODAY) is None
+
+
+# ---- query words, frames ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("code", "case"), halves(TOPIC))
+def test_stopwords_leave_the_topic_words(code, case):
+    question, topic = case
+    assert query_words._words(question) == topic
+
+
+@pytest.mark.parametrize("code", CODES)
+def test_a_question_of_stopwords_only_keeps_its_words(code):
+    words = [w for w in langpack.per_pack("stopwords", "script")[code] if len(w) > 2][:3]
+    want = [query_words.normalize_for_search(w.lower()) for w in words]
+    assert query_words._words(" ".join(words)) == want  # nothing else is left, so they stay
+
+
+@pytest.mark.parametrize(("code", "case"), halves(FRAME))
+def test_a_frame_leaves_the_question(code, case):
+    question, topic = case
+    assert query_words._words(question) == topic
+
+
+def test_a_frame_in_the_middle_of_a_question_is_cut_whole():
+    assert query_words._words("optics bolo to tutorial") == ["optics", "tutorial"]
+    # but the same words apart are no frame
+    assert "bolo" in query_words._words("bolo optics to tutorial")
+
+
+# ---- cascade and implicit -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("code", CODES)
+def test_cascade_takes_no_name_from_a_stopword(code):
+    script = langpack.per_pack("stopwords", "script")[code]
+    word = next(w for w in script if len(w) > 3)
+    assert word not in cascade._words(f"{word} शब्द")
+    assert not any(word in n for n in cascade.names(f"{word} {word}"))
+
+
+@pytest.mark.parametrize(("code", "case"), halves(TOPIC))
+def test_implicit_subject_ignores_the_function_words(code, case):
+    question, topic = case
+    plain = implicit.subject(" ".join(topic))
+    assert implicit.subject(question) == plain
+
+
+# ---- negators and the form ----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("code", "case"), halves(NEGATED))
+def test_a_negated_line_reads_as_negated(code, case):
+    yes, negator = case
+    no = f"{yes} {negator}"
+    assert nli._core(no, True)[1] and not nli._core(yes, True)[1]
+    assert nli.clash(yes, no) == "rule:polarity"
+
+
+@pytest.mark.parametrize(("code", "text"), texts(WATCH))
+def test_a_watch_question_names_the_own_watching(code, text):
+    got = watch_answers.asks_watch(text, TODAY)
+    assert got is not None and got["count"] is False
+
+
+@pytest.mark.parametrize(("code", "text"), texts(WATCH))
+def test_a_topic_in_a_watch_question_sends_it_to_the_passages(code, text):
+    assert watch_answers.asks_watch(text + " cricketzzz", TODAY) is None
+
+
+@pytest.mark.parametrize(("code", "case"), halves(FORM))
+def test_the_markers_name_the_language(code, case):
+    text, form = case
+    assert nli_model.form_of(text) == form
+
+
+def test_english_hindi_and_malayalam_keep_their_forms():
+    assert nli_model.form_of("the phone is at home") == "en"
+    assert nli_model.form_of("mera phone ghar par hai") == "hi-roman"
+    assert nli_model.form_of("मेरा फोन घर पर है") == "hi-deva"
+    assert nli_model.form_of("എന്റെ ഫോൺ വീട്ടിൽ ഉണ്ട്") == "ml-mlym"
+
+
+def test_a_marker_two_packs_share_names_neither():
+    marks, words = nli_model._marker_forms()
+    assert set(marks) == words
+    every = [w.casefold() for ws in langpack.per_pack("markers").values() for w in ws]
+    assert len(every) == len(set(every))
+
+
+# ---- pack hygiene -------------------------------------------------------------------------
+
+
+def lists(pack: dict):
+    """(field path, list) for every list of words a pack holds besides @meta, script and digits."""
+    for field, value in pack.items():
+        if field in ("@meta", "script", "digits"):
+            continue
+        if isinstance(value, list):
+            yield field, value
+        elif isinstance(value, dict):
+            for part, ws in value.items():
+                if isinstance(ws, list):
+                    yield f"{field}.{part}", ws
+
+
+@pytest.mark.parametrize("code", CODES)
+def test_pack_lists_are_non_empty_nfc_strings_without_duplicates(code):
+    seen = 0
+    for path, ws in lists(langpack.load(code)):
+        seen += 1
+        assert ws, path
+        assert all(isinstance(w, str) and w and w == w.strip() for w in ws), path
+        assert all(unicodedata.is_normalized("NFC", w) for w in ws), path
+        assert len(ws) == len({w.casefold() for w in ws}), path
+    assert seen >= 8
+
+
+@pytest.mark.parametrize("code", CODES)
+def test_every_pack_has_the_consumers_fields(code):
+    pack = langpack.load(code)
+    for field in ("markers", "stopwords", "frames", "negators", "watch"):
+        assert pack[field], field
+    assert pack["stopwords"]["script"] and pack["frames"]["script"]
+    for part in ("script", "roman"):
+        assert len(pack["stopwords"].get(part, [])) <= 70
+    assert pack["@meta"]["status"] == "machine draft"
+
+
+@pytest.mark.parametrize("code", CODES)
+def test_n_templates_start_with_the_count_and_weekdays_are_seven(code):
+    d = langpack.load(code)["dates"]
+    for key in ("n_days_ago", "n_weeks_ago", "n_months_ago"):
+        assert all(w.startswith("{n} ") and w.count("{n}") == 1 for w in d[key]), key
+    assert len(d["weekdays"]) == 7 and len(d["months"]) == 12
+
+
+def old_words() -> set[str]:
+    """What English, Hindi and Malayalam already use, in code: a pack word that is one of these
+    would change how those languages read."""
+    return {
+        w.casefold()
+        for ws in (
+            STOPWORDS,
+            query_words.QUESTION_WORDS,
+            implicit._STOP,
+            implicit.UPDATE_WORDS,
+            cascade._STOP,
+            nli._INDIC_NEG - langpack.merged("negators"),
+            nli_model._HI_ROMAN,
+            nli_model._ML_ROMAN,
+        )
+        for w in ws
+    }
+
+
+@pytest.mark.parametrize("code", CODES)
+def test_no_pack_word_is_one_english_hindi_or_malayalam_already_use(code):
+    old = old_words()
+    pack = langpack.load(code)
+    clash = {
+        w
+        for path, ws in lists(pack)
+        if path.split(".")[0] in ("markers", "stopwords", "negators", "watch")
+        for w in ws
+        if w.casefold() in old
+    }
+    assert not clash
+
+
+def test_the_dates_keys_reldates_reads_are_the_ones_folds_hashes():
+    fields = langpack.index_fields()["bn"]
+    assert set(fields["dates"]) == set(langpack.INDEX_DATES)
+    assert "n_days_ago" not in fields["dates"] and "today" not in fields["dates"]

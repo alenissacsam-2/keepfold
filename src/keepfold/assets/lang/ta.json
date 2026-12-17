@@ -39,6 +39,133 @@
       }
     }
   },
+  "markers": [
+    "நான்",
+    "என்",
+    "எனக்கு",
+    "நாம்",
+    "நீ",
+    "நீங்கள்",
+    "இல்லை",
+    "இருக்கிறது",
+    "இருந்தது",
+    "என்ன",
+    "ஏன்",
+    "எப்படி",
+    "எங்கே",
+    "எப்போது",
+    "யார்",
+    "எத்தனை",
+    "மற்றும்",
+    "ஆனால்",
+    "enna",
+    "eppadi",
+    "epdi",
+    "enakku",
+    "irukku",
+    "iruku",
+    "illai",
+    "romba",
+    "panren",
+    "pannunga",
+    "sollunga",
+    "paarthen",
+    "vanthen",
+    "ennoda",
+    "unnoda"
+  ],
+  "stopwords": {
+    "script": [
+      "ஒரு",
+      "இந்த",
+      "அந்த",
+      "இது",
+      "அது",
+      "இவை",
+      "அவை",
+      "நான்",
+      "நாம்",
+      "நாங்கள்",
+      "நீ",
+      "நீங்கள்",
+      "அவர்",
+      "அவள்",
+      "அவர்கள்",
+      "என்",
+      "எனது",
+      "எங்கள்",
+      "உன்",
+      "உங்கள்",
+      "அவன்",
+      "என்ன",
+      "ஏன்",
+      "எப்படி",
+      "எங்கே",
+      "எப்போது",
+      "யார்",
+      "எவ்வளவு",
+      "எத்தனை",
+      "எந்த",
+      "மற்றும்",
+      "ஆனால்",
+      "அல்லது",
+      "என்று",
+      "தான்",
+      "தானே",
+      "கூட",
+      "இல்லை",
+      "உள்ளது",
+      "இருக்கிறது",
+      "இருந்தது",
+      "ஆகும்",
+      "மட்டும்"
+    ],
+    "roman": [
+      "intha",
+      "antha",
+      "idhu",
+      "adhu",
+      "neenga",
+      "neengal",
+      "avanga",
+      "enna",
+      "yaen",
+      "eppadi",
+      "enge",
+      "eppo",
+      "evvalavu",
+      "ethana",
+      "matrum",
+      "aanaal",
+      "allathu",
+      "endru",
+      "thaan",
+      "kooda",
+      "illai",
+      "irukku",
+      "irundhathu",
+      "aagum",
+      "mattum"
+    ]
+  },
+  "frames": {
+    "script": [
+      "எனக்கு சொல்",
+      "எனக்கு சொல்லுங்கள்",
+      "சொல்லு பார்க்கலாம்",
+      "நினைவிருக்கிறதா",
+      "எத்தனை முறை",
+      "எத்தனை"
+    ],
+    "roman": [
+      "enakku sollu",
+      "enakku sollunga",
+      "sollu paarkalam",
+      "ninaivirukkaa",
+      "ethanai murai",
+      "ethanai"
+    ]
+  },
   "dates": {
     "weekdays": [
       "திங்கள்",
@@ -62,7 +189,106 @@
       "அக்டோபர்",
       "நவம்பர்",
       "டிசம்பர்"
+    ],
+    "today": [
+      "இன்று",
+      "இன்னைக்கு",
+      "indru",
+      "inniku",
+      "innaiku"
+    ],
+    "yesterday": [
+      "நேற்று",
+      "நேத்து",
+      "netru",
+      "nethu",
+      "nettru"
+    ],
+    "tomorrow": [
+      "நாளை",
+      "நாளைக்கு",
+      "naalai",
+      "naalaiku"
+    ],
+    "day_before_yesterday": [
+      "நேற்று முன்தினம்",
+      "முந்தாநாள்",
+      "munthanaal",
+      "munthanal"
+    ],
+    "day_after_tomorrow": [
+      "நாளை மறுநாள்",
+      "நாளைமறுநாள்",
+      "naalai marunaal"
+    ],
+    "n_days_ago": [
+      "{n} நாட்களுக்கு முன்",
+      "{n} நாட்களுக்கு முன்பு",
+      "{n} நாள் முன்",
+      "{n} naatkalukku munbu",
+      "{n} naal munbu"
+    ],
+    "n_weeks_ago": [
+      "{n} வாரங்களுக்கு முன்",
+      "{n} வாரம் முன்",
+      "{n} vaarangalukku munbu",
+      "{n} vaaram munbu"
+    ],
+    "n_months_ago": [
+      "{n} மாதங்களுக்கு முன்",
+      "{n} மாதம் முன்",
+      "{n} maadhangalukku munbu",
+      "{n} maadham munbu"
+    ],
+    "last_week": [
+      "கடந்த வாரம்",
+      "சென்ற வாரம்",
+      "போன வாரம்",
+      "kadantha vaaram",
+      "senra vaaram",
+      "pona vaaram"
+    ],
+    "this_week": [
+      "இந்த வாரம்",
+      "intha vaaram"
+    ],
+    "last_month": [
+      "கடந்த மாதம்",
+      "சென்ற மாதம்",
+      "போன மாதம்",
+      "kadantha maadham",
+      "pona maadham"
+    ],
+    "this_month": [
+      "இந்த மாதம்",
+      "intha maadham"
+    ],
+    "next": [
+      "அடுத்த",
+      "வரும்"
+    ],
+    "last": [
+      "கடந்த",
+      "சென்ற",
+      "போன"
     ]
   },
-  "digits": "௦௧௨௩௪௫௬௭௮௯"
+  "digits": "௦௧௨௩௪௫௬௭௮௯",
+  "negators": [
+    "இல்லை",
+    "அல்ல",
+    "வேண்டாம்",
+    "illai",
+    "vendam",
+    "vendaam"
+  ],
+  "watch": [
+    "பார்த்தேன்",
+    "பார்த்தோம்",
+    "பார்த்திருக்கிறேன்",
+    "பார்க்கிறேன்",
+    "paarthen",
+    "paarthaen",
+    "paathen"
+  ]
 }

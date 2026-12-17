@@ -33,6 +33,166 @@
       }
     }
   },
+  "markers": [
+    "আমি",
+    "আমার",
+    "তুমি",
+    "আপনি",
+    "কেন",
+    "কোথায়",
+    "কখন",
+    "কীভাবে",
+    "হয়েছে",
+    "আছে",
+    "নেই",
+    "এবং",
+    "কিন্তু",
+    "থেকে",
+    "জন্য",
+    "করেছি",
+    "ami",
+    "amar",
+    "tumi",
+    "apni",
+    "keno",
+    "kothay",
+    "kokhon",
+    "kemon",
+    "korbo",
+    "korechi",
+    "hoyeche",
+    "hobe",
+    "achhe",
+    "theke",
+    "jonno",
+    "ebong",
+    "kintu",
+    "bhalo",
+    "dekhechi",
+    "dekhlam",
+    "noy",
+    "nei",
+    "ekhon",
+    "kichu"
+  ],
+  "stopwords": {
+    "script": [
+      "এবং",
+      "ও",
+      "কিন্তু",
+      "বা",
+      "যে",
+      "যা",
+      "এই",
+      "ওই",
+      "সেই",
+      "এটি",
+      "এটা",
+      "ওটা",
+      "তা",
+      "আমি",
+      "আমার",
+      "আমাকে",
+      "আমরা",
+      "আমাদের",
+      "তুমি",
+      "তোমার",
+      "আপনি",
+      "আপনার",
+      "সে",
+      "তারা",
+      "তার",
+      "তাকে",
+      "তাদের",
+      "কি",
+      "কী",
+      "কেন",
+      "কোথায়",
+      "কখন",
+      "কে",
+      "কোন",
+      "কত",
+      "কিভাবে",
+      "কীভাবে",
+      "কয়টি",
+      "হয়",
+      "হয়েছে",
+      "হল",
+      "হলো",
+      "হবে",
+      "ছিল",
+      "আছে",
+      "নেই",
+      "থেকে",
+      "জন্য",
+      "সাথে",
+      "সঙ্গে",
+      "মধ্যে",
+      "উপর",
+      "এখন",
+      "না",
+      "নি",
+      "তো",
+      "টা",
+      "টি"
+    ],
+    "roman": [
+      "ami",
+      "amar",
+      "amake",
+      "amra",
+      "tumi",
+      "apni",
+      "tomar",
+      "apnar",
+      "tara",
+      "tader",
+      "ota",
+      "ebong",
+      "kintu",
+      "keno",
+      "kothay",
+      "kokhon",
+      "kemon",
+      "koto",
+      "kon",
+      "hoyeche",
+      "hobe",
+      "chilo",
+      "achhe",
+      "theke",
+      "jonno",
+      "sathe",
+      "moddhe",
+      "ekhon",
+      "kono",
+      "kichu",
+      "ekta",
+      "ekti"
+    ]
+  },
+  "frames": {
+    "script": [
+      "আমাকে বলো",
+      "আমাকে বলুন",
+      "বলো তো",
+      "বলুন তো",
+      "মনে আছে",
+      "আমার কি মনে আছে",
+      "কতবার",
+      "কতগুলো"
+    ],
+    "roman": [
+      "amake bolo",
+      "amake bolun",
+      "bolo to",
+      "bolun to",
+      "mone achhe",
+      "amar ki mone achhe",
+      "kotobar",
+      "kotogulo"
+    ]
+  },
   "dates": {
     "weekdays": [
       "সোমবার",
@@ -56,7 +216,93 @@
       "অক্টোবর",
       "নভেম্বর",
       "ডিসেম্বর"
+    ],
+    "today": [
+      "আজ",
+      "আজকে",
+      "ajke",
+      "aajke"
+    ],
+    "yesterday": [
+      "গতকাল",
+      "gotokal",
+      "gatokal"
+    ],
+    "tomorrow": [
+      "আগামীকাল",
+      "agamikal",
+      "agami kal"
+    ],
+    "day_before_yesterday": [
+      "গত পরশু",
+      "goto porshu"
+    ],
+    "day_after_tomorrow": [
+      "আগামী পরশু",
+      "agami porshu"
+    ],
+    "n_days_ago": [
+      "{n} দিন আগে",
+      "{n} din age",
+      "{n} din aage"
+    ],
+    "n_weeks_ago": [
+      "{n} সপ্তাহ আগে",
+      "{n} soptaho age",
+      "{n} soptah age"
+    ],
+    "n_months_ago": [
+      "{n} মাস আগে",
+      "{n} mas age",
+      "{n} mash age"
+    ],
+    "last_week": [
+      "গত সপ্তাহে",
+      "গত সপ্তাহ",
+      "goto soptahe",
+      "goto soptaho"
+    ],
+    "this_week": [
+      "এই সপ্তাহে",
+      "এ সপ্তাহে",
+      "ei soptahe"
+    ],
+    "last_month": [
+      "গত মাসে",
+      "গত মাস",
+      "goto mashe",
+      "goto mase"
+    ],
+    "this_month": [
+      "এই মাসে",
+      "এ মাসে",
+      "ei mashe"
+    ],
+    "next": [
+      "আগামী",
+      "আসছে"
+    ],
+    "last": [
+      "গত"
     ]
   },
-  "digits": "০১২৩৪৫৬৭৮৯"
+  "digits": "০১২৩৪৫৬৭৮৯",
+  "negators": [
+    "না",
+    "নয়",
+    "নেই",
+    "নাই",
+    "noy",
+    "nei"
+  ],
+  "watch": [
+    "দেখেছি",
+    "দেখলাম",
+    "দেখছি",
+    "দেখেছিলাম",
+    "dekhechi",
+    "dekhlam",
+    "dekhechilam",
+    "dekhchi"
+  ]
 }

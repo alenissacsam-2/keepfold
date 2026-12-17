@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 
+from keepfold import langpack
 from keepfold.index import STOPWORDS, han_terms
 from keepfold.textnorm import HAN_RE, WORD_RE, normalize_for_search
 
@@ -45,6 +46,24 @@ QUESTION_WORDS |= frozenset(
     ).split()
 )
 
+# Bengali, Urdu, Marathi, Telugu, Tamil and Nepali: the pack stopwords (script and romanised), and
+# the pack question frames as word runs ("bolo to"), each frame cut out of a query where it stands
+# whole. Read once; a query with none of them takes no extra step.
+PACK_STOP = frozenset(
+    normalize_for_search(w.lower())
+    for part in ("script", "roman")
+    for w in langpack.merged("stopwords", part)
+)
+_FRAMES: dict[str, list[tuple[str, ...]]] = {}  # first word: the word runs it opens
+for _frame in langpack.merged("frames", "script") | langpack.merged("frames", "roman"):
+    _run = tuple(WORD_RE.findall(normalize_for_search(_frame.lower())))
+    if _run:
+        _FRAMES.setdefault(_run[0], []).append(_run)
+for _runs in _FRAMES.values():
+    _runs.sort(key=len, reverse=True)
+_FRAME_HEADS = frozenset(_FRAMES)
+_DROP = QUESTION_WORDS | PACK_STOP  # the words a query leaves (unless nothing else is left)
+
 # Chinese question words and sentence-final particles (Simplified and Traditional), glued to
 # the content in a Han run; idea from textfold. Longest first; a particle only at the run's
 # end, so 吗啡 (morphine) and 呢子 (woollen cloth) stay whole.
@@ -54,15 +73,27 @@ ZH_QUESTION = re.compile(
 )
 
 
+def _unframed(tokens: list[str]) -> list[str]:
+    """`tokens` less the pack frames that stand whole in them."""
+    out, i = [], 0
+    while i < len(tokens):
+        run = next(
+            (r for r in _FRAMES.get(tokens[i], ()) if tuple(tokens[i : i + len(r)]) == r), ()
+        )
+        out += [] if run else [tokens[i]]
+        i += len(run) or 1
+    return out
+
+
 def _words(query: str) -> list[str]:
-    """The query's words without stopwords and, unless nothing else is left, QUESTION_WORDS
-    (and the Chinese question words inside a Han word, ZH_QUESTION)."""
-    words = [
-        t
-        for t in WORD_RE.findall(normalize_for_search((query or "").lower()))
-        if t not in STOPWORDS
-    ]
-    kept = [t for t in words if t not in QUESTION_WORDS]
+    """The query's words without stopwords and, unless nothing else is left, QUESTION_WORDS,
+    the pack stopwords and frames (and the Chinese question words inside a Han word,
+    ZH_QUESTION)."""
+    tokens = WORD_RE.findall(normalize_for_search((query or "").lower()))
+    words = [t for t in tokens if t not in STOPWORDS]
+    kept = [t for t in words if t not in _DROP]
+    if not _FRAME_HEADS.isdisjoint(tokens):
+        kept = [t for t in _unframed(tokens) if t not in STOPWORDS and t not in _DROP]
     kept = [s for t in kept if (s := ZH_QUESTION.sub("", t) if HAN_RE.search(t) else t)]
     return kept or words
 

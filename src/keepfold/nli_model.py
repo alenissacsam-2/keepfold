@@ -17,13 +17,15 @@ pair and `close` drops it.
 
 from __future__ import annotations
 
+import functools
 import json
 import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
 
-from keepfold import flags, semantic
+from keepfold import flags, langpack, semantic
+from keepfold.textnorm import WORD_RE
 from keepfold.vault import VaultError
 
 MARKER = ".complete-nli"
@@ -153,13 +155,52 @@ _HI_ROMAN = frozenset("hai hain nahi nahin mein hota hoti karta karti kya bhi au
 _ML_ROMAN = frozenset("aanu und undu illa alla ente njan".split())
 
 
+@functools.cache
+def _marker_forms() -> tuple[dict[str, str], frozenset[str]]:
+    """({marker: form}, the markers) of the language packs (Bengali, Urdu, Marathi, Telugu, Tamil,
+    Nepali): "bn-roman" for a marker in Latin letters, "bn-beng" for one in script. A marker that
+    two packs hold names neither (it would be a guess)."""
+    forms: dict[str, str | None] = {}
+    for code, words in langpack.per_pack("markers").items():
+        script = langpack.load(code)["@meta"]["scripts"][0].lower()
+        for w in words:
+            form = f"{code}-{'roman' if w.isascii() else script}"
+            w = w.casefold()
+            forms[w] = form if forms.get(w, form) == form else None
+    named = {w: f for w, f in forms.items() if f}
+    return named, frozenset(named)
+
+
+def _marked(text: str, latin: set[str]) -> str | None:
+    """The pack form whose markers `text` holds most of (the first found on a tie), else None.
+    `latin`: the lower-case Latin words of `text`."""
+    marks, words = _marker_forms()
+    if not text.isascii():
+        latin = latin | set(WORD_RE.findall(text.casefold()))
+    if latin.isdisjoint(words):
+        return None
+    found = [marks[w] for w in latin if w in marks]
+    return max(found, key=found.count)
+
+
 def form_of(text: str) -> str:
-    """One of FORMS: the first script present (Devanagari, Malayalam, Han), else Latin."""
+    """One of FORMS: the first script present (Devanagari, Malayalam, Han), else Latin. A text in
+    Devanagari, in Latin letters that are neither Roman Hindi nor Roman Malayalam, or in another
+    script, that holds a marker of a language pack reads as that language ("bn-roman", "mr-deva",
+    "ta-taml"): not a form of `GATE`, so the model arm skips it."""
     for rx, form in ((_DEVA, "hi-deva"), (_MLYM, "ml-mlym"), (_HAN, "zh")):
         if rx.search(text):
-            return form
+            return (_marked(text, set()) or form) if form == "hi-deva" else form
     words = set(re.findall(r"[a-z]+", text.casefold()))
-    return "hi-roman" if words & _HI_ROMAN else "ml-roman" if words & _ML_ROMAN else "en"
+    if words & _HI_ROMAN:
+        return "hi-roman"
+    if words & _ML_ROMAN:
+        return "ml-roman"
+    return (
+        "en"
+        if text.isascii() and words.isdisjoint(_marker_forms()[1])
+        else _marked(text, words) or "en"
+    )
 
 
 # ---- scoring ------------------------------------------------------------------------------
