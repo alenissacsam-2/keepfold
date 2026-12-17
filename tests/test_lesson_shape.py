@@ -1,4 +1,4 @@
-"""R82 L1: a playbook's lesson shape. The template gains ## Cue, ## Evidence and ## Confidence;
+"""A playbook's lesson shape. The template gains ## Cue, ## Evidence and ## Confidence;
 a write that would confirm an agent's playbook is refused while Cue or Evidence is empty, cites
 nothing that resolves, or rests only on web or browse text. Owner-written playbooks stay free."""
 

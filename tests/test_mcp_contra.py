@@ -1,4 +1,4 @@
-"""R61 T3: the "(ask)" mark on served rows whose page has a night disagreement flag, its scope
+"""The "(ask)" mark on served rows whose page has a night disagreement flag, its scope
 and wrap rules, lint's ids-only finding, and MCP never answering a flag."""
 
 import contextlib

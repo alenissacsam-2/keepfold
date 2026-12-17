@@ -1,4 +1,4 @@
-"""R82 L2: keepfold_log(kind="lesson_outcome"), and `keepfold lessons outcome` for the owner's own
+"""Keepfold_log(kind="lesson_outcome"), and `keepfold lessons outcome` for the owner's own
 verdict. The event is a `log` event with payload {kind, playbook, verdict, evidence?}; the server
 stamps id, ts, day, source and grader.client, so the MCP path (source tutor) and the CLI path
 (source external) are told apart by `source`, never by a payload field."""

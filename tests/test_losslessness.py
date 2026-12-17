@@ -1,4 +1,4 @@
-"""W1: the automatic tidy never loses a fact. `review.settle` retires a line by itself only when
+"""The automatic tidy never loses a fact. `review.settle` retires a line by itself only when
 the kept line says the same facts (`review.same_facts`: equal bags, polarity, tense, numbers,
 the `(until …)` stamp, comparative order), or the two say opposite things (`review.opposed`)
 and the owner's beats an inferred one. Pairs only a model could merge stay two lines. Both
@@ -13,7 +13,7 @@ import pytest
 from keepfold import fact_harvest as fh
 from keepfold import review, semantic
 
-# the lead's table and the outside review's Q1 (pairs only): each side holds a fact the other
+# the lead's table and the outside review's (pairs only): each side holds a fact the other
 # does not, or a model would be needed to know they agree: never one line
 LOSSY = [
     ("Allergic to peanuts and shellfish", "Allergic to peanuts"),
@@ -160,7 +160,7 @@ def test_settle_never_retires_a_lossy_pair(warm, a, b, tiers, newer_first):
     for x, y in ((a, b), (b, a)):
         rows = rows_of(x, y, tiers, newer_first)
         got = review.settle(rows, [])
-        # W1b: a pair where only one says no ("Uses tabs" / "Refuses tabs") may clash: a card
+        # A pair where only one says no ("Uses tabs" / "Refuses tabs") may clash: a card
         assert got["retire"] == [] and {c["why"] for c in got["cards"]} <= {"maybe_opposite"}
         for old, new in (rows, rows[::-1]):  # a guessed update either way is left alone
             assert review.settle(rows, update(old, new))["retire"] == [], (x, y)
@@ -250,7 +250,7 @@ def test_keep_both_covers_only_lines_saying_the_same_facts(warm):
         ("Worked at Acme", "I work at Acme"),
         ("Works on the payments team at Acme in Pune", "I'm on the payments team"),  # low overlap
         ("Uses Vim", "I stopped using Vim"),
-        ("Lives in Pune", "I moved to Pune last month"),  # R6b: half its words, under 60%
+        ("Lives in Pune", "I moved to Pune last month"),  # Half its words, under 60%
     ],
 )
 def test_harvest_drops_a_fact_its_quote_does_not_back(fact, quote):

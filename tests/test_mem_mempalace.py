@@ -1,4 +1,4 @@
-"""R81 T25: the MemPalace import adapter. Goldens for every input, one example test per mapping
+"""The MemPalace import adapter. Goldens for every input, one example test per mapping
 rule, the hostile-file tests, a row-mutation property over SQLite files, and the purity checks.
 Fixtures and their sources: tests/fixtures/memimport/mempalace/README.md. The binary fixtures are
 built by tests/mempalace_fixture_build.py and compared with it here."""
@@ -29,7 +29,7 @@ from keepfold.memrec import Record, Report
 from keepfold.vault import Vault
 
 FIX = Path(__file__).parent / "fixtures" / "memimport" / "mempalace"
-# real_palace: mempalace 3.12.0, R81 T22
+# real_palace: mempalace 3.12.0, T22
 CASES = ["chroma_palace", "exact_palace", "kg.sqlite3", "poisoned_palace", "real_palace"]
 CHROMA = FIX / "chroma_palace"
 TEA = "/exports/tea-talk.jsonl"

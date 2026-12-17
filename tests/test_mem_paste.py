@@ -1,4 +1,4 @@
-"""mem_paste (R81 T9): the paste adapter, one test per mapping rule, goldens and a mutation test."""
+"""mem_paste: the paste adapter, one test per mapping rule, goldens and a mutation test."""
 
 from __future__ import annotations
 

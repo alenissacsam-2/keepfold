@@ -133,7 +133,7 @@ def test_a_romanised_hindi_or_malayalam_frame_is_no_missing_word(vault):
 
 
 def test_a_name_in_no_page_ends_the_title_escape(vault, monkeypatch):
-    """R12: a "did I ever" question names what no page has. A capitalised word in no page
+    """A "did I ever" question names what no page has. A capitalised word in no page
     ("Tesla") makes the hits weak though a top hit's title shares another word ("Car note"),
     with words alone and with a model whose cosine clears the floor. In lower case the title
     escape stands, and a name some page has ("Engines") is no gap."""
@@ -158,7 +158,7 @@ def _padded(vault, pages, n=30):
 
 
 def test_a_possessed_head_in_no_page_is_weak_whatever_the_cover(vault):
-    """S5 P: "my mother's name" is about the mother. No page holds "mother", so the sister page,
+    """ "my mother's name" is about the mother. No page holds "mother", so the sister page,
     which holds "name" and the possessive s (cover above WEAK_COVER), is a neighbour, not an
     answer. "my sister's name" is answered."""
     c = _padded(vault, {"family": "My sister's name is Asha."})
@@ -229,7 +229,7 @@ def test_a_stopword_after_my_is_not_a_head(vault):
 
 
 def test_a_chinese_question_can_miss_a_word(vault):
-    """R12: an unspaced Chinese question is weighed by its bigrams (whole, some page always
+    """An unspaced Chinese question is weighed by its bigrams (whole, some page always
     held one of them), and a title must share 3 characters of it in a row: "阿里" in "阿里云"
     (Aliyun) is not "阿里巴巴" (Alibaba)."""
     note(vault, "notes/tencent.md", "title: 腾讯面试\n", "# 腾讯面试\n\n腾讯面试准备")
@@ -365,7 +365,7 @@ def test_a_romanised_can_you_is_a_frame_word(vault):
 
 
 def test_a_parent_pair_is_not_a_page_about_the_mother(vault):
-    """S5 q028: "mom and dad" (a call to the parents) holds the word "mom" without saying
+    """ "mom and dad" (a call to the parents) holds the word "mom" without saying
     anything about her, so "my mom's name" is about a mother no page describes. A page that
     says something about the mom on her own still answers."""
     c = _padded(

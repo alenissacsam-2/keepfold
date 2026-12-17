@@ -159,7 +159,7 @@ def test_cold_and_prior_splits():
     log = [
         grade(0, "correct", 0.5, "x"),
         grade(0, "correct", 0.6, "x", sec=1),  # one batch
-        grade(1, "wrong", 0.6, "x"),  # no teaching yet: still the cold block (G1)
+        grade(1, "wrong", 0.6, "x"),  # no teaching yet: still the cold block
         ev(2, kind="taught", object="concept:y"),
         grade(3, "correct", 0.5, "y"),
         grade(4, "correct", 0.5, "w", also=["concept:z"]),
@@ -191,7 +191,7 @@ def _days(n, flip=False):
 
 
 def test_forecast_gate_counts_cold_pairs_and_needs_skill():
-    """B5: only the first item of a day per concept counts (warm re-tests pass almost
+    """Only the first item of a day per concept counts (warm re-tests pass almost
     surely), and 30 of them open the gate only when they beat the base rate."""
     assert learning_eval.calibrated(_days(29)) == (29, False)
     assert learning_eval.calibrated(_days(30)) == (30, True)

@@ -1,4 +1,4 @@
-"""A7 (D7 §4.1, §5): the MCP contract frozen at 1.0, guarded by tests/fixtures/contract/.
+"""A7: the MCP contract frozen at 1.0, guarded by tests/fixtures/contract/.
 
 `mcp-1.json` holds each tool's inputSchema and annotations as tools/list serves them to an
 owner, a reader and a `--private` server, and to an owner's client under the "five" profile

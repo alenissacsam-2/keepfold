@@ -1,4 +1,4 @@
-"""R39: `privacy.local_model_only: true` in config.yaml. Only a local model gets context over
+"""`privacy.local_model_only: true` in config.yaml. Only a local model gets context over
 MCP, no cloud model path runs, and nothing but loopback entries may reach outside. Temp HOME and
 vault only."""
 

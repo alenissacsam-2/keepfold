@@ -1,4 +1,4 @@
-"""R82 L5: keepfold_reflect(action="lessons"). The pure fold (keepfold.lesson_candidates) over
+"""Keepfold_reflect(action="lessons"). The pure fold (keepfold.lesson_candidates) over
 synthetic events, then the MCP action over a vault: read-only, framed cues, private pages out."""
 
 import json

@@ -1,4 +1,4 @@
-"""R29a: `keepfold mcp` (stdio) exits when its client goes away (stdin EOF), within seconds, even
+"""`keepfold mcp` (stdio) exits when its client goes away (stdin EOF), within seconds, even
 while the warm-up loads a model or a tool call waits for the start-up index build. Each test
 starts its own server process on a temp copy of vault_mini, with the isolated home conftest
 sets in the environment."""

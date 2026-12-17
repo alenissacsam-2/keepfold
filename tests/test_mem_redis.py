@@ -1,4 +1,4 @@
-"""Redis Agent Memory adapter (R81 T16): goldens, one test per mapping rule, poison."""
+"""Redis Agent Memory adapter: goldens, one test per mapping rule, poison."""
 
 from __future__ import annotations
 

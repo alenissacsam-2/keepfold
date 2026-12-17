@@ -459,7 +459,7 @@ def test_a_redirect_to_another_host_is_refused():
         srv.shutdown()
 
 
-# ---------- privacy review H3: cloud models and the enabled switch ----------
+# ---------- privacy review cloud models and the enabled switch ----------
 
 
 def test_cloud_models_are_skipped(serve, monkeypatch):
@@ -653,7 +653,7 @@ def test_lmstudio_load_touches_the_gpu_yield_file_only_when_it_loads(lms, monkey
     from pathlib import Path
 
     monkeypatch.setattr(localllm, "_free_ram", lambda: 5 * 2**30)
-    flag = Path.home() / ".keepfold" / "gpu" / "yield"  # R64 D8: a GPU embedding run yields
+    flag = Path.home() / ".keepfold" / "gpu" / "yield"  # A GPU embedding run yields
     cfg, _ = lms(loaded=[{"identifier": QWEN, "deviceIdentifier": None}], disk=DISK)
     assert localllm.ensure_lmstudio(QWEN, config=cfg) == "http://127.0.0.1:1235"
     assert not flag.exists()  # nothing loads
@@ -756,7 +756,7 @@ def test_cli_llm_status_never_starts_or_loads_lmstudio(serve, lms, monkeypatch):
 
 
 def test_doctor_never_starts_or_loads_lmstudio(serve, lms, monkeypatch):
-    """G3: doctor uses the read-only path of `llm status`: a stopped LM Studio is a WARN that
+    """Doctor uses the read-only path of `llm status`: a stopped LM Studio is a WARN that
     names `keepfold llm start`, and no `server start` or `load` runs."""
     from keepfold import doctor
 
@@ -795,7 +795,7 @@ def test_status_is_the_one_read_only_lookup(serve, lms, monkeypatch):
 
 
 def test_status_asks_lms_only_for_lmstudio(serve, lms, monkeypatch):
-    """R5 F2: an Ollama or auto user is never made to wait on `lms`; LM Studio is asked when it
+    """An Ollama or auto user is never made to wait on `lms`; LM Studio is asked when it
     is the runner, or when the runner found is an OpenAI-compatible server (maybe LM Studio)."""
     o = serve({("GET", "/api/tags"): tags("qwen3.5:4b")})
     monkeypatch.setattr(localllm, "_PROBES", [("ollama", o.base, "/api/tags")])

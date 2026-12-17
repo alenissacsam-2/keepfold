@@ -1,4 +1,4 @@
-"""R82 L3: lesson health (a pure fold over the live `lesson_outcome` events), the order and the
+"""Lesson health (a pure fold over the live `lesson_outcome` events), the order and the
 provenance suffix prime serves playbooks with, and delta's identical selection. No weighting by
 `source`: every live outcome counts the same."""
 

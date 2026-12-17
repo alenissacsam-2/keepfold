@@ -1,4 +1,4 @@
-"""`keepfold eval loop` (A20): D2's core-loop study as a command. The made-up corpus is
+"""`keepfold eval loop` (A20):'s core-loop study as a command. The made-up corpus is
 tests/fixtures/loop/; the run happens in a temp home and a temp vault."""
 
 import os
@@ -14,7 +14,7 @@ from keepfold.cli import app
 
 @pytest.mark.slow
 def test_wave_a_bars():
-    """The whole run (about 40 s). Today's numbers (D2 §2, raised by A21) as floors: A22 raises
+    """The whole run (about 40 s). Today's numbers (raised by A21) as floors: A22 raises
     them (Related 7 of 9 in the hook, A22), a later change may not lower them."""
     n = loop_eval.run()
     out = loop_eval.summary(n)
@@ -33,7 +33,7 @@ def test_wave_a_bars():
         9,
         37,
     )
-    # me_line 6 -> 5 with A11 (D-15): a //tag in an imported chat only proposes (Review), so it
+    # me_line 6 -> 5 with A11: a //tag in an imported chat only proposes (Review), so it
     # is no saved line about you; it is not lost either. Wave B's KEEP and TIER0 (29 Nov): lost
     # 4 -> 1 (g20, the Chat-tab turn), me_line 5 -> 12. The layers are exclusive, so an item
     # promoted to a line about you leaves "chat text only": the floor is on the two together.

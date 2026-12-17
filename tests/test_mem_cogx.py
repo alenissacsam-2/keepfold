@@ -1,4 +1,4 @@
-"""COGX adapter (R81 T10): goldens, one example per mapping rule, archive safety."""
+"""COGX adapter: goldens, one example per mapping rule, archive safety."""
 
 from __future__ import annotations
 

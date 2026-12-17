@@ -1,4 +1,4 @@
-"""R71 G2: the proxy outlives its brain. The relay's own logic runs against scripted servers on
+"""The proxy outlives its brain. The relay's own logic runs against scripted servers on
 socket pairs (what is in flight, what is replayed, what is dropped, what is never sent twice);
 the brain's end to end behaviour (a code change drains it, the version rule, a killed process)
 runs against real brains: on a thread, and as a subprocess."""

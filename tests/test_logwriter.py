@@ -200,7 +200,7 @@ def test_a_row_rewritten_while_the_writer_waits_for_the_lock_lands_rewritten(tmp
 
 def test_rows_are_written_as_the_caller_that_queued_them(tmp_path, monkeypatch):
     """On a business vault the read gate asks who writes. The writer thread runs each vault's
-    rows as the caller that queued them, so a team member's own log rows land (B7)."""
+    rows as the caller that queued them, so a team member's own log rows land."""
     from test_seams import Allow, register
 
     from keepfold import seams

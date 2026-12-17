@@ -1,4 +1,4 @@
-"""LETTERP (PLAN §13.2 idea 2): the morning letter's lines (night.letter: counts and public hub
+"""LETTERP (PLAN idea 2): the morning letter's lines (night.letter: counts and public hub
 titles) in the day's first prime, inside Learned lately and their own untrusted_note, within
 PRIME_MAX; the X-ray row of the prime that served them marks them served, so later primes that
 day have none; a later turn, a reader and an //off chat never get them."""

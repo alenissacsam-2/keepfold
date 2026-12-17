@@ -1,4 +1,4 @@
-"""Basic Memory adapter (R81 T12): goldens, one test per mapping rule, a poisoned folder."""
+"""Basic Memory adapter: goldens, one test per mapping rule, a poisoned folder."""
 
 from __future__ import annotations
 
