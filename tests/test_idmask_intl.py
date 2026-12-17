@@ -111,6 +111,18 @@ def test_bd_nid_with_a_keyword(pre, n):
     assert idmask.mask(f"{pre}{n}.") == f"{pre}{NOTE_NID}."
 
 
+# য় is U+09DF or ya + nukta (U+09AF U+09BC); NFC keeps both, so text may carry either
+YA = {"precomposed": "\u09df", "nukta": "\u09af\u09bc"}
+
+
+@pytest.mark.parametrize("ya", YA.values(), ids=YA.keys())
+@pytest.mark.parametrize("n", [NID10, NID13, NID17])
+def test_bd_nid_keyword_with_either_spelling_of_ya(ya, n):
+    word = f"\u099c\u09be\u09a4\u09c0{ya} \u09aa\u09b0\u09bf\u099a{ya}\u09aa\u09a4\u09cd\u09b0"
+    assert idmask.mask(f"{word} {n}") == f"{word} {NOTE_NID}"
+    assert idmask.mask(f"{word[:7]} {n}") == f"{word[:7]} {n}"  # জাতীয় alone is no keyword
+
+
 def test_bd_nid_in_bengali_text_with_zero_width_joiners():
     nid = "এন\u200cআইডি"  # a ZWNJ inside the keyword is ignored
     assert idmask.mask(f"আমার {nid} {NID10} আছে") == f"আমার {nid} {NOTE_NID} আছে"
