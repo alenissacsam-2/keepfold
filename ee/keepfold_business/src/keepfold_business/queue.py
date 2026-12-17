@@ -62,7 +62,7 @@ from keepfold import forget as core_forget
 from keepfold import idmask, receipts, review, seams, taint, undo
 from keepfold.events import EventLog
 from keepfold.vault import Vault, VaultError, scan_secrets
-from keepfold_business import audit, policy, spaces
+from keepfold_business import audit, exports, policy, spaces
 from keepfold_business import config as cfgmod
 from keepfold_business.policy import Caller, Denied, Principal
 
@@ -90,11 +90,6 @@ def _err(code: str, message: str) -> dict:
 
 
 NOT_FOUND = _err("unknown_id", "No such proposal.")
-
-
-def _via(view) -> str:
-    c = seams.caller()
-    return getattr(getattr(c, "principal", None), "via", None) or "system"
 
 
 def _caller(view) -> Caller:
@@ -414,7 +409,7 @@ def propose(root, view, sid: str, tool: str, args: dict, client: str) -> dict:
         root,
         "queue.propose",
         actor=view.user_id,
-        via=_via(view),
+        via=exports.caller_via(),
         space=sid,
         meta={"tool": tool, **_meta(found)},
     )
@@ -554,7 +549,7 @@ def reject(root, view, sid: str, qid: str, reason: str | None = None) -> dict:
         root,
         "queue.reject",
         actor=view.user_id,
-        via=_via(view),
+        via=exports.caller_via(),
         space=sid,
         meta=_meta(found) or None,
     )
@@ -622,7 +617,7 @@ def approve(
         root,
         "queue.approve",
         actor=view.user_id,
-        via=_via(view),
+        via=exports.caller_via(),
         space=sid,
         ids=[i for i in (out.get("id"),) if isinstance(i, str)],
         meta={"tool": rec["tool"], "edited": bool(edits), **_meta(found)},

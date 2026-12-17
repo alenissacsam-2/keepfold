@@ -511,9 +511,10 @@ class Router:
         self.records += 1
         if self.records > MAX_RECORDS:
             self.n["over_cap"] += 1
-            return None
+            return
         if rec.kind == "person":
-            return self.role(rec)
+            self.role(rec)
+            return
         form, _, val = self.dest(rec).partition(":")
         if form == "person":
             if (uid := self.live.get(val)) is None:
