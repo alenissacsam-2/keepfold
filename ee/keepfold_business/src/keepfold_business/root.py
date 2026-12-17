@@ -161,6 +161,38 @@ def service_unit(root: Path) -> str:
 Row = tuple[str, str, str, str]
 
 
+def _disk_rows(
+    root: Path, cfg: cfgmod.TeamConfig, runner: Callable, system: str | None
+) -> list[Row]:
+    """One FAIL row per volume that is not known to be encrypted, else one PASS row."""
+    problems = disks(root, cfg, runner, system)
+    if not problems:
+        return [("PASS", "Disk encryption", "the team root and backup folder are encrypted", "")]
+    return [
+        (
+            "FAIL",
+            "Disk encryption",
+            p,
+            "Or start with --accept-unencrypted-disk (audited, shown as a banner).",
+        )
+        for p in problems
+    ]
+
+
+def _tls_row(root: Path, cfg: cfgmod.TeamConfig) -> Row:
+    """PASS with the CA fingerprint when the server's TLS material is in order, else FAIL."""
+    try:
+        m = tls.ensure(root, cfg) if (root / "server").is_dir() else None
+        return (
+            "PASS",
+            "TLS",
+            "TLS 1.3 only" + (f"; CA fingerprint {tls.fingerprint(m.ca)}" if m and m.ca else ""),
+            "",
+        )
+    except (OSError, ValueError, cfgmod.ConfigError) as e:
+        return ("FAIL", "TLS", f"{type(e).__name__}", "Check team.yaml's tls settings.")
+
+
 def doctor_rows(root: Path, runner: Callable = fde.run, system: str | None = None) -> list[Row]:
     """(status, name, detail, fix) rows for a team root, like the core doctor's."""
     root = Path(root).resolve()
@@ -178,33 +210,8 @@ def doctor_rows(root: Path, runner: Callable = fde.run, system: str | None = Non
                 f"Run `keepfold business init {root}`.",
             )
         )
-    problems = disks(root, cfg, runner, system)
-    rows += [
-        (
-            "FAIL",
-            "Disk encryption",
-            p,
-            "Or start with --accept-unencrypted-disk (audited, shown as a banner).",
-        )
-        for p in problems
-    ]
-    if not problems:
-        rows.append(
-            ("PASS", "Disk encryption", "the team root and backup folder are encrypted", "")
-        )
-    try:
-        m = tls.ensure(root, cfg) if (root / "server").is_dir() else None
-        rows.append(
-            (
-                "PASS",
-                "TLS",
-                "TLS 1.3 only"
-                + (f"; CA fingerprint {tls.fingerprint(m.ca)}" if m and m.ca else ""),
-                "",
-            )
-        )
-    except (OSError, ValueError, cfgmod.ConfigError) as e:
-        rows.append(("FAIL", "TLS", f"{type(e).__name__}", "Check team.yaml's tls settings."))
+    rows += _disk_rows(root, cfg, runner, system)
+    rows.append(_tls_row(root, cfg))
     rows.append(
         (
             "PASS" if cfg.zero_egress else "WARN",
@@ -223,8 +230,6 @@ def _connectors(root: Path) -> list[Row]:
     """A space with a reserved id (`conn`, `conn-…`: connector refs use them) fails, and the sync
     job stays off; each connector shows its scopes (a stale one hides its items) and last error
     word. Nothing is made: no team.db yet means no rows."""
-    from keepfold_business import conn
-    from keepfold_business.conn_store import ConnStore
     from keepfold_business.store import Store, db_path, reserved_space
 
     if not db_path(root).is_file():
@@ -247,44 +252,38 @@ def _connectors(root: Path) -> list[Row]:
         if bad
         else []
     )
-    for c in cons:
-        rd = ConnStore.reader(root, c["id"], c["kind"])
-        if rd is None:
-            rows.append(
-                (
-                    "PASS",
-                    f"Connector {c['id']}",
-                    "not synced yet" if c["enabled"] else "turned off",
-                    "",
-                )
-            )
-            continue
-        try:
-            n, err = rd.counts(conn.settings(c["config"]).stale_after), rd.get_cursor("sync:err")
-        except (sqlite3.Error, ValueError) as e:  # one bad store or config: a row, not a crash
-            rows.append(
-                (
-                    "WARN",
-                    f"Connector {c['id']}",
-                    f"cannot be read ({type(e).__name__})",
-                    "The next sync sets a damaged store aside and fills a new one.",
-                )
-            )
-            continue
-        finally:
-            rd.close()
-        rows.append(
-            (
-                "WARN" if n["stale"] or err else "PASS",
-                f"Connector {c['id']}",
-                f"{n['items']} items; scopes: {n['ok']} fresh, {n['stale']} stale (hidden), "
-                f"{n['unknown']} waiting for their access list"
-                + (f"; last sync error: {err}" if err else "")
-                + ("" if c["enabled"] else "; turned off"),
-                "",
-            )
+    return rows + [_connector_row(root, c) for c in cons]
+
+
+def _connector_row(root: Path, c: dict) -> Row:
+    """The doctor row of one connector: its item and scope counts and its last sync error word."""
+    from keepfold_business import conn
+    from keepfold_business.conn_store import ConnStore
+
+    name = f"Connector {c['id']}"
+    rd = ConnStore.reader(root, c["id"], c["kind"])
+    if rd is None:
+        return ("PASS", name, "not synced yet" if c["enabled"] else "turned off", "")
+    try:
+        n, err = rd.counts(conn.settings(c["config"]).stale_after), rd.get_cursor("sync:err")
+    except (sqlite3.Error, ValueError) as e:  # one bad store or config: a row, not a crash
+        return (
+            "WARN",
+            name,
+            f"cannot be read ({type(e).__name__})",
+            "The next sync sets a damaged store aside and fills a new one.",
         )
-    return rows
+    finally:
+        rd.close()
+    return (
+        "WARN" if n["stale"] or err else "PASS",
+        name,
+        f"{n['items']} items; scopes: {n['ok']} fresh, {n['stale']} stale (hidden), "
+        f"{n['unknown']} waiting for their access list"
+        + (f"; last sync error: {err}" if err else "")
+        + ("" if c["enabled"] else "; turned off"),
+        "",
+    )
 
 
 def _exceptions(root: Path, cfg) -> list[Row]:
