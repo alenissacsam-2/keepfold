@@ -10,8 +10,8 @@ import time
 from datetime import UTC, date, datetime
 
 import pytest
+from _chat_helpers import ALL_ON, Stream, _study_events
 from conftest import FakeEmbed, note
-from test_chat import ALL_ON, Stream, _study_events
 
 from keepfold import chat, chat_facts, semantic
 from keepfold.browse import store

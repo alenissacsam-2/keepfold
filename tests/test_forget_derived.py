@@ -13,8 +13,8 @@ import time
 from datetime import UTC, datetime
 
 import pytest
+from _browse_helpers import hubbed
 from conftest import FakeEmbed, git
-from test_browse import hubbed
 from test_chat_log import serve
 from test_forget import cli
 from test_lesson_retire import lesson

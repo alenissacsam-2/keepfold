@@ -3,7 +3,7 @@
 past range with nothing in it (no search model, no runner) and its equivalence with the dated
 search, and the `conflicts` block for a recorded update_of pair. Made-up data; loopback fakes
 only, no model."""
-# ruff: noqa: F811  (test_chat's `vault` and `stream` fixtures, taken as arguments)
+# ruff: noqa: F811  (_chat_helpers `vault` and `stream` fixtures, taken as arguments)
 
 import json
 import os
@@ -12,8 +12,8 @@ import time
 from datetime import date, datetime
 
 import pytest
+from _chat_helpers import ALL_ON, TODAY, _turn, stream, vault  # noqa: F401  (fixtures)
 from conftest import note
-from test_chat import ALL_ON, TODAY, _turn, stream, vault  # noqa: F401  (fixtures)
 
 from keepfold import ask, chat, semantic
 from keepfold.vault import Vault

@@ -32,11 +32,11 @@ from datetime import UTC, datetime, timedelta
 
 import anyio
 import pytest
+from _chat_helpers import Stream
 from conftest import FakeEmbed, git, note, windows_browsers
 from integration.builders import fake_profile_root
 from mcp import Client
 from ruamel.yaml import YAML
-from test_chat import Stream
 from typer.testing import CliRunner
 
 from keepfold import (

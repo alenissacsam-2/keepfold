@@ -5,14 +5,14 @@ Chat running it (the corrected words sent as a text event; M3: only [n] is asked
 import json
 from pathlib import Path
 
+import _chat_helpers
 import pytest
-import test_chat
-from test_chat import Silent, Stream, _turn
+from _chat_helpers import Silent, Stream, _turn
 
 from keepfold import ask, chat, chat_eval
 
 pytestmark = pytest.mark.usefixtures("home")
-vault = test_chat.vault  # its fixture
+vault = _chat_helpers.vault  # its fixture
 REPLAY = Path(__file__).parent / "fixtures" / "chat_replay"
 
 

@@ -4,9 +4,9 @@ private search at all. In-process only."""
 
 import anyio
 import pytest
+from _browse_helpers import Embed
 from mcp import Client
 from mcp.types import Implementation
-from test_browse import Embed
 
 from integration.test_i3_browse_privacy import PLAN, imp
 from integration.test_i3_browse_privacy import local as local

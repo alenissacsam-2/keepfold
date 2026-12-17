@@ -487,14 +487,14 @@ def test_site_days_json_is_migrated_once_and_renamed(root):
 
 @pytest.fixture
 def bvault(root):
-    from test_browse import hubbed
+    from _browse_helpers import hubbed
 
     return hubbed(root)
 
 
 @pytest.fixture
 def hist(tmp_path):
-    from test_browse import chromium
+    from _browse_helpers import chromium
 
     local = tmp_path / "local"
     chromium(local / "Google" / "Chrome" / "User Data" / "Default" / "History", ROWS)

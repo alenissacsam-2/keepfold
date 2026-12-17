@@ -8,8 +8,8 @@ import zipfile
 from datetime import UTC
 
 import pytest
+from _browse_helpers import chromium, m
 from conftest import FakeEmbed
-from test_browse import chromium, m
 from test_browse_sites import OWNER
 
 from keepfold import chat_import, chats, forget, importers, semantic, sources, tombstone

@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from test_chat import Stream
+from _chat_helpers import Stream
 
 from keepfold import chat, chat_eval, chat_facts, chat_study, levels, semantic, taint
 from keepfold.events import EventLog

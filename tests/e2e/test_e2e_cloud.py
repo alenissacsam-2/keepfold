@@ -12,11 +12,11 @@ import urllib.request
 from datetime import timedelta
 
 import pytest
+from _browse_helpers import Embed, hubbed
 from conftest import windows_browsers
 from integration.builders import fake_profile_root
 from integration.test_i3_browse_privacy import D0, DROPPED, MARKERS, history_rows
 from ruamel.yaml import YAML
-from test_browse import Embed, hubbed
 from typer.testing import CliRunner
 
 from e2e.fake_ollama import FakeOllama

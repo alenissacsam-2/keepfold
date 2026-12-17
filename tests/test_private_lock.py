@@ -154,7 +154,7 @@ def _reply(app, runner, emit):
 def test_a_reply_in_a_locked_session_asks_once_and_a_refusal_hides_private_pages(
     vault_app, prompts
 ):
-    from test_chat import Stream
+    from _chat_helpers import Stream
 
     app, events = vault_app, []
     assert chat.get_settings()["sources"]["private"] is True  # saved from an earlier session
@@ -177,7 +177,7 @@ def test_a_reply_in_a_locked_session_asks_once_and_a_refusal_hides_private_pages
 
 
 def test_a_reply_in_a_vault_with_nothing_private_never_asks(root, prompts, monkeypatch):
-    from test_chat import Stream
+    from _chat_helpers import Stream
 
     monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
     (root / "concepts" / "secret-diary.md").unlink()  # vault_mini's one private page

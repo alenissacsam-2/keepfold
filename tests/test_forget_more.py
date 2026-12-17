@@ -12,8 +12,8 @@ from datetime import UTC
 from pathlib import Path
 
 import pytest
+from _browse_helpers import LINK, Embed, chromium, hubbed, m
 from conftest import git
-from test_browse import LINK, Embed, chromium, hubbed, m
 from test_browse_sites import OWNER
 from typer.testing import CliRunner
 

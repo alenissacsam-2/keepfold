@@ -2106,7 +2106,7 @@ def embed(monkeypatch):
 @pytest.fixture
 def llm(monkeypatch):
     """A fake Ollama streaming an answer that cites passage 1; `localllm.find` returns it."""
-    from test_chat import Stream
+    from _chat_helpers import Stream
 
     from keepfold import cloudllm, localllm
 

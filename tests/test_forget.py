@@ -6,8 +6,8 @@ import time
 from datetime import UTC, datetime
 
 import pytest
+from _browse_helpers import chromium, hubbed, m
 from conftest import FakeEmbed, git, note
-from test_browse import chromium, hubbed, m
 from test_browse_sites import OWNER
 from test_chat_log import serve
 from typer.testing import CliRunner

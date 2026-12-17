@@ -8,11 +8,11 @@ from datetime import UTC
 from pathlib import Path
 
 import pytest
+from _browse_helpers import Embed, chromium, hubbed, m
 from conftest import git
 from test_app import app as app
 from test_app import call
 from test_app import vault as vault
-from test_browse import Embed, chromium, hubbed, m
 from test_browse_sites import OWNER
 from test_forget_more import ROWS, priv
 from typer.testing import CliRunner

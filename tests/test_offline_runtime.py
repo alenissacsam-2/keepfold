@@ -11,11 +11,11 @@ from pathlib import Path
 
 import anyio
 import pytest
+from _chat_helpers import TODAY
 from conftest import FakeEmbed
 from mcp import Client
 from mcp.client.stdio import StdioServerParameters
 from test_app import _serve, call, fakes  # noqa: F401  (autouse: nothing real runs or opens)
-from test_chat import TODAY
 from test_egress_runtime import offline  # noqa: F401
 
 from keepfold import chat, semantic

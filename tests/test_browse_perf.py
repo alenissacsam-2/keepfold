@@ -15,7 +15,7 @@ from datetime import UTC, datetime, timedelta
 
 import numpy as np
 import pytest
-from test_browse import hubbed
+from _browse_helpers import hubbed
 
 from keepfold import localllm
 from keepfold.browse import Settings, build, forget, sites, sources, store, titles
