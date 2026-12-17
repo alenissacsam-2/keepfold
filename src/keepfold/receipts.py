@@ -15,6 +15,7 @@ lasts `UNDO_FOR`."""
 
 from __future__ import annotations
 
+import contextlib
 from datetime import UTC, datetime, timedelta, tzinfo
 
 from keepfold import undo
@@ -75,16 +76,12 @@ def pages(vault, e: dict) -> list[str]:
     p, out = _payload(e), []
 
     def add(kind, nid):
-        try:
+        with contextlib.suppress(VaultError, ValueError):
             out.append(_rel(vault, vault.path_for(kind, nid)))
-        except VaultError, ValueError:
-            pass
 
     def page(nid):
-        try:
+        with contextlib.suppress(VaultError, ValueError):
             out.append(_rel(vault, record.page_path(vault, nid)))
-        except VaultError, ValueError:
-            pass
 
     c = p.get("change") if e.get("kind") == "change" else None
     if isinstance(c, dict):

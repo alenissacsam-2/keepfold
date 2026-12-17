@@ -13,6 +13,7 @@ the snapshot, X-ray rows and recall log; the desktop app's GET routes; backup an
 which refuse. Positive control: an allow-all filter registered in process (a fake entry point;
 MIT test code) and the same core finds the canaries."""
 
+import contextlib
 import json
 import threading
 import time
@@ -530,7 +531,6 @@ def test_a_fresh_cached_chat_index_is_not_served_once_marked(marked):
     chat._REFRESHED[v.root] = time.monotonic()
     sources = chat.get_settings()["sources"]
     for q in ("", "pasta"):
-        try:
+        # refusing is as closed as serving nothing
+        with contextlib.suppress(VaultError):
             assert chat.pick_list(v, q, sources) == []
-        except VaultError:
-            pass  # refusing is as closed as serving nothing

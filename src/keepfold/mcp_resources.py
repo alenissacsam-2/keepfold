@@ -146,10 +146,9 @@ def _add_resources(server: MCPServer, core: Keepfold, private: bool, serial) -> 
         )
 
     async def resources(ctx, call_next):
-        if ctx.method in ("resources/list", "resources/read"):
-            if name := client_name(ctx):
-                core.sessions.client = name
-                core._seen(core.sessions.client)
+        if ctx.method in ("resources/list", "resources/read") and (name := client_name(ctx)):
+            core.sessions.client = name
+            core._seen(core.sessions.client)
         out = await call_next(ctx)
         if ctx.method == "resources/list" and isinstance(out, dict):  # the wire dict
             ok = {*_resource_uris(core), CARD_URI}

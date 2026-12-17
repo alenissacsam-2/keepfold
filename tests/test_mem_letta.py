@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import importlib
 import json
 import os
@@ -186,10 +187,9 @@ def test_memfs_skips_links_git_and_other_files(tmp_path: Path) -> None:
     outside = tmp_path / "outside"
     outside.mkdir()
     (outside / "secret.md").write_text("outside", encoding="utf-8")
-    try:
+    # no symlink right on this machine
+    with contextlib.suppress(OSError):
         os.symlink(outside, root / "link", target_is_directory=True)
-    except OSError:
-        pass  # no symlink right on this machine
     assert [r.text for r in mem_letta.read(root)] == ["fine"]
 
 

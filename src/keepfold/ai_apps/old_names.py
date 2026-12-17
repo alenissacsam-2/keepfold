@@ -4,6 +4,7 @@ them to what a fresh connect writes now, and `keepfold doctor` lists what is lef
 
 from __future__ import annotations
 
+import contextlib
 import re
 import tomllib
 from pathlib import Path
@@ -98,17 +99,13 @@ def _old_args(t) -> list | None:
     """The args (they name the vault) of the app's old Keepfold MCP entry, else None."""
     found = []
     for p, key in _mcp_files(t):
-        try:
+        with contextlib.suppress(OSError, ValueError):
             found.append(_servers(load_json(p), key, p).get(OLD_KEY))
-        except OSError, ValueError:
-            pass
     if isinstance(t, CodexToml):
-        try:
+        with contextlib.suppress(OSError, ValueError, AttributeError):
             found.append(
                 (tomllib.loads(_read(t.path()) or "").get("mcp_servers") or {}).get(OLD_KEY)
             )
-        except OSError, ValueError, AttributeError:
-            pass
     return next((e["args"] for e in found if _old_ours(e)), None)
 
 
@@ -381,10 +378,9 @@ def _mig_plugin(t: ClaudeCode, base, dry_run: bool) -> list[dict]:
     bak = backup(settings)
     t.apply(base())  # keepfold@keepfold first: a failed install leaves the old plugin working
     t._claude(["plugin", "uninstall", OLD_PLUGIN])
-    try:
+    # a marketplace that is gone already, or held by another plugin
+    with contextlib.suppress(ValueError):
         t._claude(["plugin", "marketplace", "remove", OLD_MARKET])
-    except ValueError:
-        pass  # a marketplace that is gone already, or held by another plugin
     return rows + [_mrow(t, settings, "moved", bak, note)]
 
 

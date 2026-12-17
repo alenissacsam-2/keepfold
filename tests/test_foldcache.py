@@ -196,11 +196,11 @@ def batches(hist, cuts):
     return [hist[a:b] for a, b in zip([0, *marks], marks, strict=False)]
 
 
-PROPS = dict(
-    max_examples=60,
-    deadline=None,
-    suppress_health_check=[HealthCheck.too_slow, HealthCheck.function_scoped_fixture],
-)
+PROPS = {
+    "max_examples": 60,
+    "deadline": None,
+    "suppress_health_check": [HealthCheck.too_slow, HealthCheck.function_scoped_fixture],
+}
 
 
 def drive(hist, cuts, ledger_at, check):

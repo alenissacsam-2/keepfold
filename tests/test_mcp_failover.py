@@ -3,6 +3,7 @@ socket pairs (what is in flight, what is replayed, what is dropped, what is neve
 the brain's end to end behaviour (a code change drains it, the version rule, a killed process)
 runs against real brains: on a thread, and as a subprocess."""
 
+import contextlib
 import json
 import os
 import queue
@@ -146,12 +147,11 @@ class Scripted:
         name = m["params"]["name"]
         if name == "slow":
             self.release.wait(60)
-        try:
+        # the server died while it worked
+        with contextlib.suppress(OSError):
             self.reply(
                 m["id"], {"structuredContent": {"tool": name, "args": m["params"]["arguments"]}}
             )
-        except OSError:  # the server died while it worked
-            pass
 
     def send(self, msg):
         with self.lock:
@@ -171,10 +171,8 @@ class Scripted:
             time.sleep(0.01)
 
     def die(self):
-        try:
+        with contextlib.suppress(OSError):
             self.b.shutdown(socket.SHUT_RDWR)
-        except OSError:
-            pass
         self.b.close()
 
     def die_half(self):
@@ -569,15 +567,14 @@ def test_older_proxy_falls_back_inproc(root, brains, monkeypatch):
 
 def _kill_tree(pid):
     if os.name == "nt":
-        try:  # a cleanup must never hang a worker: taskkill can stall under load
+        # a cleanup must never hang a worker: taskkill can stall under load
+        with contextlib.suppress(subprocess.TimeoutExpired):
             subprocess.run(
                 ["taskkill", "/F", "/T", "/PID", str(pid)],
                 capture_output=True,
                 creationflags=NO_WINDOW,
                 timeout=30,
             )
-        except subprocess.TimeoutExpired:
-            pass
     else:
         os.kill(pid, signal.SIGKILL)
 

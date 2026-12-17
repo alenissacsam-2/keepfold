@@ -98,6 +98,7 @@ def _import_header(title: str, body: str):
 
     if (m := HEADER.search(body[:2000])) and m.group(3):
         return (m.group(1), m.group(3), title), m.group(2)
+    return None
 
 
 def _older_versions(index: Index) -> frozenset[str]:
@@ -145,9 +146,12 @@ def _factors(
         f["status"] = STALE_WEIGHT
     if id in older:
         f["older_version"] = STALE_WEIGHT
-    if (current or chat or n["kind"] == "journal") and (d := page_date(id, n["fields"], n["body"])):
-        if (recency := _recency(d, current)) is not None:
-            f["recency"] = recency
+    if (
+        (current or chat or n["kind"] == "journal")
+        and (d := page_date(id, n["fields"], n["body"]))
+        and (recency := _recency(d, current)) is not None
+    ):
+        f["recency"] = recency
     return f
 
 

@@ -104,7 +104,7 @@ def test_a_link_is_saved_once(app):
     code, out, _, _ = cap(app, "  https://example.com/notes/graphs/  ")
     assert code == 200 and out == {"kind": "link", "said": "Link saved"}
     v = Vault(app.root)
-    (page,) = [n for n in v.iter_notes("resource")]
+    (page,) = list(v.iter_notes("resource"))
     assert page.fields["title"] == "example.com/notes/graphs"
     assert page.fields["url"] == "https://example.com/notes/graphs/"
     # the same URL, without its trailing slash: found in the index, not added twice

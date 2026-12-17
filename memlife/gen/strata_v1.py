@@ -665,7 +665,16 @@ class V1Strata:
             self.asst[b].append(ack)
             self.user[b].append(req)
             self.fmeta.append(
-                dict(kind=8, a=a, b=b, last=last, tell=self.user[a][-1], req=req, ack=ack, s=s)
+                {
+                    "kind": 8,
+                    "a": a,
+                    "b": b,
+                    "last": last,
+                    "tell": self.user[a][-1],
+                    "req": req,
+                    "ack": ack,
+                    "s": s,
+                }
             )
             self.retire(s, b, "forgotten")
             self.forgets.append(

@@ -9,7 +9,7 @@ import re
 import sqlite3
 import time
 import zipfile
-from contextlib import closing
+from contextlib import closing, suppress
 from datetime import date
 
 from keepfold.browse import sites
@@ -194,11 +194,7 @@ def _prune_dirs(root) -> None:
     if not root.is_dir():
         return
     for d in sorted((p for p in root.rglob("*") if p.is_dir()), key=lambda p: -len(p.parts)):
-        try:
+        with suppress(OSError):
             d.rmdir()
-        except OSError:
-            pass
-    try:
+    with suppress(OSError):
         root.rmdir()
-    except OSError:
-        pass

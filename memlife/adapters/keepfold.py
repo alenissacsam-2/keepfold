@@ -23,7 +23,7 @@ import re
 import shutil
 import tempfile
 import time
-from contextlib import ExitStack
+from contextlib import ExitStack, suppress
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -283,18 +283,12 @@ class KeepfoldAdapter(Adapter):
 
     def close(self) -> None:
         if self._live is not None:
-            try:
+            with suppress(Exception):
                 logwriter.flush(Vault(self._live.root))
-            except Exception:
-                pass
-            try:
+            with suppress(Exception):
                 semantic.release(self._live.root)
-            except Exception:
-                pass
-            try:
+            with suppress(Exception):
                 index_store.release_root(self._live.root)
-            except Exception:
-                pass
             self._live = None
         if self._stack is not None:
             self._stack.close()

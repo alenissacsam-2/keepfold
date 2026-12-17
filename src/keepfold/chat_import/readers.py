@@ -9,6 +9,7 @@ no tool input or output beyond the paths written and the commit subjects.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -477,10 +478,9 @@ def _gemini(path: Path, pace: Callable[[], None]) -> Chat:
     c = Chat()
     if session.meta.get("kind") == "subagent":
         return c
-    try:  # the project folder Gemini CLI records beside its chats (config/projectRegistry.ts)
+    # the project folder Gemini CLI records beside its chats (config/projectRegistry.ts)
+    with contextlib.suppress(OSError, UnicodeError):
         c.cwd = (path.parent.parent / ".project_root").read_text(encoding="utf-8").strip()[:1000]
-    except OSError, UnicodeError:
-        pass
     for kind, ts, text, calls in session.msgs.values():
         if kind == "user" and text.strip():
             c.turn(ts, text)

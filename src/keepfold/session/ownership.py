@@ -4,6 +4,7 @@ commit and a sweep close use these so each session's commit holds only its own f
 
 from __future__ import annotations
 
+import contextlib
 import json
 import re
 from pathlib import Path
@@ -41,10 +42,8 @@ def _owned(vault: Vault, events) -> dict[str, set[Path]]:
         p = e.get("payload") if e.get("kind") == "change" else None
         ch = p.get("change") if isinstance(p, dict) else None
         if isinstance(ch, dict):
-            try:
+            with contextlib.suppress(VaultError, TypeError):
                 paths.add(vault.path_for(ch.get("kind"), ch.get("id")))
-            except VaultError, TypeError:
-                pass
     return out
 
 

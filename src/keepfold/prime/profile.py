@@ -54,8 +54,10 @@ def _template_lines(vault: Vault, profile, labels: dict, held_ids: set[str], pro
     ]
     if prompt is not None:
         want = matching.terms(prompt)
-        lines = sorted(
-            reversed(lines), key=lambda x: -sum(t in f"{x[0]} {x[1][2:]}".lower() for t in want)
+        # reversed() stays: the stable sort then keeps equal scores newest first
+        lines = sorted(  # noqa: C414
+            reversed(lines),
+            key=lambda x: -sum(t in f"{x[0]} {x[1][2:]}".lower() for t in want),
         )  # stable: newest first
         lines = matching.owner_first(lines, lambda x: x[0], lambda x: x[1][2:].strip() in labels)
     return "\n".join(ln for _, ln in lines)

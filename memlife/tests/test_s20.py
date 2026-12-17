@@ -122,7 +122,7 @@ def strip_s20(w):
 def test_stripping_s20_gives_exactly_v3(worlds, v3):
     """Byte for byte: every world, and so the dataset hash, equals v3's."""
     files = {f"{w['world_id']}.json": gen.dumps(strip_s20(w)) for w in worlds}
-    assert {n: b for n, b in files.items()} == {n: b for n, b in v3.items() if n != "MANIFEST.json"}
+    assert dict(files.items()) == {n: b for n, b in v3.items() if n != "MANIFEST.json"}
     assert gen.dataset_hash(files) == PINS[3]
 
 

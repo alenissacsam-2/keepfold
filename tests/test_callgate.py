@@ -281,5 +281,5 @@ def test_the_embedding_fill_gives_the_same_vectors_with_a_call_running(
     plain = embedded(tmp_path, held=False)
     assert plain[0] and rests == []
     held = embedded(tmp_path, held=True)
-    assert [t for t in held[0]] == [t for t in plain[0]]
+    assert list(held[0]) == list(plain[0])
     assert rests

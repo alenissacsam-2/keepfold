@@ -21,6 +21,7 @@ Frames, payloads and the key are never logged: errors log their type name only."
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import logging
@@ -183,10 +184,9 @@ class Host:
         """Stop listening, cut every connection (a thread started by `start_thread`)."""
         t = self._thread
         if self._scope is not None and t is not None and t.is_alive():
-            try:
+            # the loop ended between the check and the call
+            with contextlib.suppress(RuntimeError):
                 anyio.from_thread.run_sync(self._scope.cancel, token=self._token)
-            except RuntimeError:  # the loop ended between the check and the call
-                pass
         if t is not None:
             t.join(5)
         self._sock.close()
@@ -307,10 +307,9 @@ class Election:
         """Remove the files while the lock is still held (so the next winner's files are never
         ours to delete), then let the lock go."""
         for p in (self.paths.json, self.paths.key):
-            try:
+            # a client has it open (Windows): the next winner overwrites it
+            with contextlib.suppress(OSError):
                 p.unlink(missing_ok=True)
-            except OSError:  # a client has it open (Windows): the next winner overwrites it
-                pass
         os.close(self.fd)
 
 

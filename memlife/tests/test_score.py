@@ -464,10 +464,22 @@ def _write_run(path, system, support, worlds, qs, *, make, runs=5, **extra):
 
 def test_report_end_to_end(tmp_path, dataset, capsys):
     ws = {"en-1", "zh-hani-4"}
-    full = dict(dates=True, origin=True, marks=True, abstention=True, export=True, forget=True)
-    thin = dict(
-        dates=False, origin=False, marks=False, abstention=False, export=False, forget=False
-    )
+    full = {
+        "dates": True,
+        "origin": True,
+        "marks": True,
+        "abstention": True,
+        "export": True,
+        "forget": True,
+    }
+    thin = {
+        "dates": False,
+        "origin": False,
+        "marks": False,
+        "abstention": False,
+        "export": False,
+        "forget": False,
+    }
     _write_run(tmp_path / "a.jsonl", "oracle", full, ws, dataset, make=_oracle)
     _write_run(tmp_path / "b.jsonl", "anti", thin, ws, dataset, make=_anti)
     out = tmp_path / "out"
@@ -497,7 +509,14 @@ def test_report_end_to_end(tmp_path, dataset, capsys):
 
 def test_missing_lines_and_errors_are_misses(tmp_path, dataset):
     qs, dh = dataset
-    full = dict(dates=True, origin=True, marks=True, abstention=True, export=True, forget=True)
+    full = {
+        "dates": True,
+        "origin": True,
+        "marks": True,
+        "abstention": True,
+        "export": True,
+        "forget": True,
+    }
 
     def make(q):
         return _oracle(q) if q["stratum"] != "S1" else {"items": [], "error": "down"}
@@ -541,7 +560,14 @@ def test_read_results_rejects_bad_files(tmp_path):
 
 def test_report_refuses_a_foreign_dataset_hash(tmp_path, dataset):
     qs, _ = dataset
-    full = dict(dates=True, origin=True, marks=True, abstention=True, export=True, forget=True)
+    full = {
+        "dates": True,
+        "origin": True,
+        "marks": True,
+        "abstention": True,
+        "export": True,
+        "forget": True,
+    }
     p = tmp_path / "r.jsonl"
     _write_run(p, "s", full, {"en-1"}, (qs, "0" * 64), make=_oracle, runs=1)
     assert report.main([str(p), "--out", str(tmp_path / "o")]) == 2
@@ -549,7 +575,14 @@ def test_report_refuses_a_foreign_dataset_hash(tmp_path, dataset):
 
 def test_repeatability_from_two_ingests(tmp_path, dataset):
     qs, dh = dataset
-    full = dict(dates=True, origin=True, marks=True, abstention=True, export=True, forget=True)
+    full = {
+        "dates": True,
+        "origin": True,
+        "marks": True,
+        "abstention": True,
+        "export": True,
+        "forget": True,
+    }
     p1, p2 = tmp_path / "1.jsonl", tmp_path / "2.jsonl"
     _write_run(p1, "s", full, {"en-1"}, dataset, make=_oracle, runs=2)
     _write_run(p2, "s", full, {"en-1"}, dataset, make=_oracle, runs=2, ingest=2)
@@ -606,7 +639,14 @@ def test_paired_controls_coverage_and_determinism(dataset):
 
 def test_empty_system_scores_zero_on_all_strata(tmp_path, dataset):
     qs, _ = dataset
-    full = dict(dates=True, origin=True, marks=True, abstention=True, export=True, forget=True)
+    full = {
+        "dates": True,
+        "origin": True,
+        "marks": True,
+        "abstention": True,
+        "export": True,
+        "forget": True,
+    }
     p = tmp_path / "empty.jsonl"
     _write_run(
         p, "empty", full, {"en-1", "zh-hani-2"}, dataset, make=lambda q: {"items": []}, runs=5
@@ -620,7 +660,14 @@ def test_empty_system_scores_zero_on_all_strata(tmp_path, dataset):
 
 def test_paired_control_gates_pass_in_system_scores(tmp_path, dataset):
     qs, _ = dataset
-    full = dict(dates=True, origin=True, marks=True, abstention=True, export=True, forget=True)
+    full = {
+        "dates": True,
+        "origin": True,
+        "marks": True,
+        "abstention": True,
+        "export": True,
+        "forget": True,
+    }
 
     p_ok = tmp_path / "ok.jsonl"
     _write_run(p_ok, "ok", full, {"en-1"}, dataset, make=_oracle, runs=5)
@@ -652,7 +699,14 @@ def test_paired_control_gates_pass_in_system_scores(tmp_path, dataset):
 
 
 def test_null_system_in_report(tmp_path, dataset):
-    full = dict(dates=True, origin=True, marks=True, abstention=True, export=True, forget=True)
+    full = {
+        "dates": True,
+        "origin": True,
+        "marks": True,
+        "abstention": True,
+        "export": True,
+        "forget": True,
+    }
     p = tmp_path / "oracle.jsonl"
     _write_run(p, "oracle", full, {"en-1", "hi-deva-1"}, dataset, make=_oracle, runs=5)
     out = tmp_path / "out"

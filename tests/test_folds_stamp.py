@@ -22,14 +22,15 @@ def _ast_hash() -> str:
     for mod in SOURCES:
         tree = ast.parse(Path(mod.__file__).read_text(encoding="utf-8"))
         for n in ast.walk(tree):
-            if isinstance(n, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
-                if (
-                    n.body
-                    and isinstance(n.body[0], ast.Expr)
-                    and isinstance(n.body[0].value, ast.Constant)
-                    and isinstance(n.body[0].value.value, str)
-                ):
-                    n.body = n.body[1:] or [ast.Pass()]
+            if isinstance(
+                n, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef
+            ) and (
+                n.body
+                and isinstance(n.body[0], ast.Expr)
+                and isinstance(n.body[0].value, ast.Constant)
+                and isinstance(n.body[0].value.value, str)
+            ):
+                n.body = n.body[1:] or [ast.Pass()]
         h.update(ast.dump(tree).encode())
     h.update((Path(textnorm.__file__).parent / "assets" / "han_t2s.txt").read_bytes())
     return h.hexdigest()[:16]

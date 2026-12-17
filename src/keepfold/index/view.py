@@ -144,7 +144,7 @@ class _ViewMixin:
 
     @property
     def _notes(self) -> Mapping[str, dict]:
-        return self._over["_notes"] if "_notes" in self._over else self._view
+        return self._over.get("_notes", self._view)
 
     @_notes.setter
     def _notes(self, value) -> None:  # semantic.fill_later gives its copy page tables of its own

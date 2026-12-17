@@ -17,6 +17,7 @@ minute is one receipt), then asserts:
 Housekeeping (no receipt needed): `.keepfold/`, `events/`, a session's record (`sessions/`,
 `journal/`, `Today.md`, `log.md`) and session bookkeeping events (open, close, a `keyed` mark)."""
 
+import contextlib
 import json
 import os
 import re
@@ -101,10 +102,9 @@ def recorder(monkeypatch):
     w, rm, ap = Vault._atomic_write, Vault.remove, EventLog.append
 
     def rel(self, path):
-        try:
+        # outside the vault (an export folder)
+        with contextlib.suppress(ValueError):
             paths.append(Path(path).resolve().relative_to(self.root).as_posix())
-        except ValueError:
-            pass  # outside the vault (an export folder)
 
     def write(self, path, text, expect=None):
         rel(self, path)

@@ -126,7 +126,7 @@ def read_page(root, pid):
 
 
 def saved(root):
-    return [p for p in (root / "resources").glob("web-*.md")]
+    return list((root / "resources").glob("web-*.md"))
 
 
 def no_canary_sent(net):

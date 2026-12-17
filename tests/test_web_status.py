@@ -1618,7 +1618,7 @@ def test_the_overlays_and_open_states_pass_axe_in_light_and_dark(tmp_path, url):
                 steps += open_steps
             steps += [mode, wait(150), ev(AXE_RUN)]
         steps += [LIGHT] + close_steps
-    steps = [s for s in steps]
+    steps = list(steps)
     out = page(tmp_path, url, setup(p, stub("/api/app/chat-import", {})), steps)
     clean(out)
     found = [v for v in out["v"] if isinstance(v, list)]

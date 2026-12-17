@@ -23,6 +23,7 @@ Every error is a `WebFetchError` whose text is a plain sentence and never holds 
 from __future__ import annotations
 
 import codecs
+import contextlib
 import http.client
 import ipaddress
 import re
@@ -187,10 +188,9 @@ def _cut(sockets: list, expired: threading.Event) -> None:
     slow server then fails at once)."""
     expired.set()
     for sock in list(sockets):
-        try:
+        # touch the TLS state mid-read
+        with contextlib.suppress(OSError):
             socket.socket.shutdown(sock, socket.SHUT_RDWR)  # not SSLSocket's own: it must not
-        except OSError:  # touch the TLS state mid-read
-            pass
 
 
 def _explain(e: BaseException, expired: bool) -> WebFetchError:

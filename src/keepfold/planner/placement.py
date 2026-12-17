@@ -301,10 +301,13 @@ def _missing_next_stage(stage: str | None, linked: list) -> str | None:
         return None
     latest = dated[-1]
     kind, result = str(latest.fields.get("kind") or "").lower(), latest.fields.get("outcome")
-    if kind in ("oa", "interview") and result in ("pass", "fail"):
-        if _stage_rank(stage) <= STAGES.index(kind) + 1:
-            word = "passed" if result == "pass" else "failed"
-            return f"{label({**latest.fields, 'id': latest.id})} {word}, stage not updated"
+    if (
+        kind in ("oa", "interview")
+        and result in ("pass", "fail")
+        and _stage_rank(stage) <= STAGES.index(kind) + 1
+    ):
+        word = "passed" if result == "pass" else "failed"
+        return f"{label({**latest.fields, 'id': latest.id})} {word}, stage not updated"
     return None
 
 

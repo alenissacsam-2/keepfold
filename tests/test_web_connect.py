@@ -987,7 +987,7 @@ def test_agent_profiles_are_a_table_with_row_and_column_headers_and_every_box_po
         and region == "Agent profiles table"
         and fs == 0
     )
-    boxes = dict((a, b) for a, b in v[1])
+    boxes = dict(v[1])
     assert len(v[1]) == 4 * len(access.SCOPES) and len(boxes) == len(
         v[1]
     )  # a box per rule and scope, each named "<title>: <scope>"

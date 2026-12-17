@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import zipfile
 from collections.abc import Callable
-from contextlib import nullcontext
+from contextlib import nullcontext, suppress
 from datetime import date, datetime
 from pathlib import Path
 
@@ -71,10 +71,9 @@ def _sealing(root: Path, dest_dir: Path) -> tuple[X25519Recipient, bytes] | None
         return None
     places: list[Path] = []
     for where in (lambda: paths.base(root), lambda: dest_dir, lambda: paths.folder(root)):
-        try:
+        # backup.folder inside the vault: a --to folder still works
+        with suppress(VaultError):
             places.append(where())
-        except VaultError:  # backup.folder inside the vault: a --to folder still works
-            pass
     for d in dict.fromkeys(places):
         try:
             return rec, (d / bk.IDENTITY_FILE).read_bytes()

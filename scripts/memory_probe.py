@@ -664,7 +664,7 @@ def launch_probe(
         f"{'min':>4}{'ws MB':>8}{'priv MB':>9}{'WebView2 ws':>13}{'priv':>7}  jobs, "
         "models loaded (seconds unused)"
     )
-    drive_args = dict(minutes=minutes, scale=scale, busy=busy, state=(held, uses, stop))
+    drive_args = {"minutes": minutes, "scale": scale, "busy": busy, "state": (held, uses, stop)}
     threading.Thread(
         target=lambda: _launch_drive(semantic, apps, **drive_args), daemon=True, name="probe-drive"
     ).start()

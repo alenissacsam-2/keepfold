@@ -308,6 +308,7 @@ class _Writer(memwrite.Writer):
             self.ledger.flush()
         self.res.landed += 1
         self.playbooks += 1
+        return None
 
     def chat(self, rec, pos, sid, sha, changed) -> None:
         turns = [(t.time, t.text) for t in rec.turns]
@@ -346,6 +347,7 @@ class _Writer(memwrite.Writer):
         if not self.dry:
             self.done(rec, sid, sha, ev)
             self.ledger.flush()
+        return None
 
 
 def run(

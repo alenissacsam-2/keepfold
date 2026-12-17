@@ -208,7 +208,7 @@ def planted(pages: int, tmp: Path, out: Path | None) -> None:
     t = time.perf_counter()
     semantic.vectors(idx, embed, dim)
     embed_s = time.perf_counter() - t
-    (db,) = [p for p in semantic.stores(root)]
+    (db,) = list(semantic.stores(root))
     mx = vecmap.Matrix.open(db, dim)
     mx.sync()
     rows_n = mx.rows

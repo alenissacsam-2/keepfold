@@ -2,6 +2,7 @@
 only in the app-local store and shows only in the app's Review. Fixtures: tests/fixtures/contra/
 private_pages.json (invented pages); no test reads a real vault."""
 
+import contextlib
 import json
 from datetime import UTC, datetime
 from pathlib import Path
@@ -170,10 +171,9 @@ def test_mcp_cannot_answer_a_private_flag(root):
         ),
         ("keepfold_log", {"kind": "note", "payload": {"text": "x", "change": forged(pid)}}),
     ):
-        try:
+        # a refusal is as good as an ignore
+        with contextlib.suppress(Exception):
             k._call(name, getattr(k, name), kw)
-        except Exception:  # noqa: BLE001  (a refusal is as good as an ignore)
-            pass
     assert pid not in json.dumps(events(root))  # the pid is salted: MCP cannot even name it
     log = EventLog(Vault(root))  # whatever shape lands in the log without the click's stamp
     log.append(

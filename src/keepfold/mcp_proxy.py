@@ -35,6 +35,7 @@ the client ended the session, 1 when no server could be had."""
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import queue
@@ -184,10 +185,9 @@ def _dial(root: Path, spawn: bool):
         return "off"
     if conn is None:
         return "down"
-    try:
+    # only a latency hint
+    with contextlib.suppress(OSError):
         conn.s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-    except OSError:
-        pass  # only a latency hint
     return conn
 
 
@@ -240,10 +240,8 @@ class _Child:
         except OSError, ValueError:
             pass
         self.q.put(b"")
-        try:
+        with contextlib.suppress(OSError):
             self.p.stdout.close()  # here, not in close(): this thread holds the buffer's lock
-        except OSError:
-            pass
 
     def readline(self, n: int = -1) -> bytes:
         try:
@@ -262,18 +260,14 @@ class _Child:
         self.timeout = t
 
     def shutdown(self, how) -> None:
-        try:
+        with contextlib.suppress(OSError):
             self.p.stdin.close()  # EOF: the server ends its session cleanly
-        except OSError:
-            pass
 
     def close(self) -> None:
         import subprocess
 
-        try:
+        with contextlib.suppress(OSError):
             self.p.stdin.close()
-        except OSError:
-            pass
         try:
             self.p.wait(3)
         except subprocess.TimeoutExpired:
@@ -382,10 +376,9 @@ class _Relay:
         # down() (which needs the lock) and so the whole session. A failover that swaps `conn`
         # meanwhile has already answered this request with its error; this send then fails on
         # the closed old server, never reaching the new one.
-        try:
+        # ended (ValueError: the child's closed pipe): run() sees it
+        with contextlib.suppress(OSError, ValueError):
             conn.s.sendall(line)
-        except OSError, ValueError:  # ended (ValueError: the child's closed pipe): run() sees it
-            pass
 
     def _note_client_line(self, m: dict, k: str | None, line: bytes) -> bool:
         """Remember what a client line changes (call with `lock` held). False for a reply to a
@@ -578,11 +571,8 @@ def relay(conn, stdin, stdout, reopen=None) -> int:
             pass
         finally:
             r.closed.set()
-            with r.lock:
-                try:
-                    r.conn.s.shutdown(socket.SHUT_WR)  # the server's EOF: its session ends cleanly
-                except OSError:
-                    pass
+            with r.lock, contextlib.suppress(OSError):
+                r.conn.s.shutdown(socket.SHUT_WR)  # the server's EOF: its session ends cleanly
 
     threading.Thread(target=pump, daemon=True, name="keepfold-mcp-pump").start()
     try:

@@ -504,10 +504,13 @@ def test_perf_256mb_through_zip(tmp_path):
     mb = 256
     raw_enc, raw_dec = _raw_chacha_mb_s()
     t0 = time.perf_counter()
-    with SealedWriter(p, [rec]) as w, zipfile.ZipFile(w, "w", zipfile.ZIP_STORED) as z:
-        with z.open("big", "w", force_zip64=True) as f:
-            for _ in range(mb):
-                f.write(block)
+    with (
+        SealedWriter(p, [rec]) as w,
+        zipfile.ZipFile(w, "w", zipfile.ZIP_STORED) as z,
+        z.open("big", "w", force_zip64=True) as f,
+    ):
+        for _ in range(mb):
+            f.write(block)
     t1 = time.perf_counter()
     got = 0
     with SealedReader(p, [ident]) as r, zipfile.ZipFile(r) as z, z.open("big") as f:

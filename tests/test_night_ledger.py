@@ -52,7 +52,7 @@ def test_schema_is_meta_items_runs_in_wal(root):
     assert (
         ledger.PATH in backup.DBS
         and forget.NIGHT == ledger.PATH
-        and ledger.PATH in [d for d in forget.DBS]
+        and ledger.PATH in list(forget.DBS)
     )
 
 
@@ -98,7 +98,16 @@ def test_items_round_trip_and_states(root):
 
 def test_a_canary_through_every_column_never_reaches_the_file(root):
     """Each write path given the canary either refuses it or keeps no text of it."""
-    item = dict(sig=None, hash=None, tier=None, ext=None, why=None, tries=0, retry_at=None, at=None)
+    item = {
+        "sig": None,
+        "hash": None,
+        "tier": None,
+        "ext": None,
+        "why": None,
+        "tries": 0,
+        "retry_at": None,
+        "at": None,
+    }
     with opened(root) as led:
         led.put("extract", CANARY, "done")  # a free string as an item: hashed
         assert led.get("extract", CANARY)["item"].startswith("k:")
@@ -109,15 +118,15 @@ def test_a_canary_through_every_column_never_reaches_the_file(root):
             led.put(CANARY, "lc-1", "done")  # the pass
         with pytest.raises(ValueError):
             led.put("extract", "lc-1", CANARY)  # the state
-        run = dict(
-            pass_="extract",
-            day="2026-11-29",
-            started=1.0,
-            ended=2.0,
-            outcome="ok",
-            counts={"read": 3},
-            device="cpu",
-        )
+        run = {
+            "pass_": "extract",
+            "day": "2026-11-29",
+            "started": 1.0,
+            "ended": 2.0,
+            "outcome": "ok",
+            "counts": {"read": 3},
+            "device": "cpu",
+        }
         for col in run:
             with pytest.raises(ValueError):
                 led.run(**{**run, col: CANARY})

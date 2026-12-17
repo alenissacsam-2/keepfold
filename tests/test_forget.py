@@ -636,7 +636,7 @@ def test_a_forgotten_page_from_a_watched_folder_stays_forgotten(root, tmp_path):
     v = Vault(root)
     watch.add(v, d, "docs", "normal")
     assert watch.run(v)[0]["read"] == 1
-    (page,) = [p for p in (root / "resources").glob("docs-*.md")]
+    (page,) = list((root / "resources").glob("docs-*.md"))
     r = forget.forget(v, page.stem)
     assert any(x.startswith("Watched folders") for x in r["left"]) and not page.exists()
     assert watch.run(v)[0]["read"] == 0 and not page.exists()  # its file is unchanged

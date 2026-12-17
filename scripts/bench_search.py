@@ -678,15 +678,15 @@ def _mode_run(
     fuse, _, floor = mode.partition("@")
     label = mode if fill >= 1 else f"{mode} fill {fill:g}"
     with partial(fill):
-        kw = dict(
-            floor=float(floor) if floor else None,
-            fuse=fuse,
-            chats=chats,
-            name=name,
-            dump=dump,
-            key=key,
-            mode=label,
-        )
+        kw = {
+            "floor": float(floor) if floor else None,
+            "fuse": fuse,
+            "chats": chats,
+            "name": name,
+            "dump": dump,
+            "key": key,
+            "mode": label,
+        }
         rows = run(idx, questions, embed, **kw)
         h = run(idx, held, embed, **kw)
         n = run(idx, negs, embed, **kw)

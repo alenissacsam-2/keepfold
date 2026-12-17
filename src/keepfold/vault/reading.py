@@ -50,7 +50,7 @@ def _remember(path: Path, hit: tuple) -> None:
     _PARSED.pop(path, None)
     _PARSED[path] = hit
     if len(_PARSED) > _PARSED_MAX:
-        try:
+        try:  # noqa: SIM105  # hot loop
             del _PARSED[next(iter(_PARSED))]
         except StopIteration, KeyError, RuntimeError:  # another thread changed it: next time
             pass
@@ -100,7 +100,7 @@ def _store_lookup(root: Path, con):
 
 
 def _touch(path: Path) -> None:
-    try:
+    try:  # noqa: SIM105  # hot loop
         path.read_bytes()
     except OSError:
         pass
@@ -134,9 +134,12 @@ class ReadMixin:
         `entry`: the walk's directory entry, which gives the stat for free."""
         seams.check(self.root, "read")  # before the cache: it may hold a page from before the mark
         hit = _PARSED.get(path)
-        if entry is not None and (hit is None or len(hit[0]) == 2):
-            if note := self._parse_by_listing(path, kind, snap, entry, hit):
-                return note
+        if (
+            entry is not None
+            and (hit is None or len(hit[0]) == 2)
+            and (note := self._parse_by_listing(path, kind, snap, entry, hit))
+        ):
+            return note
         st = path.stat()  # before the read: a change after it misses the cache next time
         key = (st.st_ino, st.st_mtime_ns, st.st_size)  # an atomic replace gets a new file id
         hit = _PARSED.get(path)  # again: another thread may have changed it

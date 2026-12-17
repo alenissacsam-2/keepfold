@@ -54,13 +54,15 @@ def build(vault, preset: str | None = None, say=None) -> dict:
         items.update_vectors(vault, say, embed=embed)
         done = len(ids) >= len(vector_cache._pages(idx))
         if done:
-            with closing(
-                vector_cache._connect(
-                    vault.root, dim, vault=vault, model=presets.model_of(embed, dim)
-                )
-            ) as conn:
-                with vecstore.tx(conn):
-                    vecstore.set_meta(conn, "complete", True)
+            with (
+                closing(
+                    vector_cache._connect(
+                        vault.root, dim, vault=vault, model=presets.model_of(embed, dim)
+                    )
+                ) as conn,
+                vecstore.tx(conn),
+            ):
+                vecstore.set_meta(conn, "complete", True)
             say(f"{p}: complete; search uses it from now on")
         say(f"{p}: the notes' other chunks")
         rows = vector_fill.vectors(idx, embed, dim, save_every=60.0)[1]

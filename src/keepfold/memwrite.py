@@ -429,6 +429,7 @@ class Writer:
         self.recs[ik] = rec
         if len(self.pending) >= CHUNK:
             self.flush()
+        return None
 
     def _known(self, rec, sid, sha, fact: str) -> bool:
         """True when the line is already in the vault (a duplicate) or was rejected as `## Not
@@ -482,6 +483,7 @@ class Writer:
             self.count(c)
             self.done(rec, c.sid, c.sha, ids)
         self.ledger.flush()
+        return None
 
     def _events(self, session: str | None, by_ik: dict) -> dict[str, tuple[list[str], str | None]]:
         out: dict[str, tuple[list[str], str | None]] = {}
@@ -554,6 +556,7 @@ class Writer:
         self.res.updated += changed
         self.done(rec, sid, sha, [ev["id"]])
         self.ledger.flush()
+        return None
 
     def existing_page(self, rec, sid, sha, spec: _PageSpec, mark) -> None:
         """The page is already in the vault: ours from an earlier run whose event was lost (its
@@ -660,6 +663,7 @@ class Writer:
                 else []
             )
         self._count_chat(rec, sid, sha, what, ev, changed=changed)
+        return None
 
     def _turns_of_yours(self, rec: memrec.Record) -> list[tuple[str, str]]:
         """(time, text) of each turn of yours. An untimed turn takes the time of the turn before

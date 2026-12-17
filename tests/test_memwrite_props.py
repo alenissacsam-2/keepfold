@@ -6,6 +6,7 @@ The reader's own properties (300 examples) are tests/test_memrec_props.py."""
 
 from __future__ import annotations
 
+import contextlib
 import json
 import shutil
 import string
@@ -24,11 +25,11 @@ from keepfold.vault import Vault
 pytestmark = pytest.mark.usefixtures("home")
 
 # no shrinking: an example costs seconds, and the printed failing case is already small
-SLOW = dict(
-    deadline=None,
-    suppress_health_check=list(HealthCheck),
-    phases=(Phase.explicit, Phase.reuse, Phase.generate),
-)
+SLOW = {
+    "deadline": None,
+    "suppress_health_check": list(HealthCheck),
+    "phases": (Phase.explicit, Phase.reuse, Phase.generate),
+}
 PROP = settings(max_examples=12, **SLOW)
 SEED = (
     "\n## Past\n- Asha ate fish (until 2026-01-01) ^c-aaaaa\n\n"
@@ -183,10 +184,8 @@ def test_a_crash_after_any_item_then_a_rerun_equals_one_clean_run(
 
     with monkeypatch.context() as m:
         m.setattr(getattr(memwrite, cls), name, crash)
-        try:
+        with contextlib.suppress(RuntimeError):
             go(root, recs)
-        except RuntimeError:
-            pass
     go(root, recs)  # the resumed run
     assert state(root) == state(clean)
     assert ledger(root) == ledger(clean)

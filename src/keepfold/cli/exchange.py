@@ -59,6 +59,7 @@ def sync_resolve_cmd(
     )
     if r["commit"]:
         typer.echo(f"commit {r['commit'][:10]}")
+    return None
 
 
 export_app = typer.Typer(no_args_is_help=True, help="Snapshots for other assistants.")
@@ -105,6 +106,7 @@ def export_context_cmd(
             "/keepfold reflect to export them.",
             err=True,
         )
+    return None
 
 
 def _check_export_target(v, dest: Path, *, encrypt: bool, passphrase_stdin: bool) -> None:

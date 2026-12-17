@@ -367,9 +367,11 @@ def test_lock_of_a_reused_pid_is_stolen(v, monkeypatch):
         pass
     monkeypatch.setattr(vault_mod, "_pid_started", lambda pid: None)  # unknown: age decides
     lock.write_text(f"4242 {time.time() - 600:.3f}")
-    with pytest.raises(VaultError):  # ten minutes is within the bound
-        with v.lock(timeout=0.3):
-            pass
+    with (
+        pytest.raises(VaultError),  # ten minutes is within the bound
+        v.lock(timeout=0.3),
+    ):
+        pass
     lock.write_text(f"4242 {time.time() - 11 * vault_mod.LOCK_STALE_S:.3f}")
     with v.lock(timeout=0.3):
         pass
@@ -401,10 +403,12 @@ def test_a_lock_this_process_failed_to_delete_is_taken_back(v, monkeypatch):
         pass
     assert not lock.exists()
     other = Vault(v.root)
-    with other.lock(timeout=0.3):
-        with pytest.raises(VaultError):  # a live holder in this very process
-            with v.lock(timeout=0.3):
-                pass
+    with (
+        other.lock(timeout=0.3),
+        pytest.raises(VaultError),  # a live holder in this very process
+        v.lock(timeout=0.3),
+    ):
+        pass
     assert not lock.exists()
 
 
@@ -717,9 +721,11 @@ def test_a_non_ascii_hostname_takes_and_releases_the_lock(v, monkeypatch):
     lock = v.root / ".keepfold" / "lock"
     with v.lock(timeout=0.3):
         assert lock.read_bytes().decode("utf-8").split()[2] == "Иван-ПК"
-        with pytest.raises(VaultError):  # a live holder in this very process: wait, not steal
-            with Vault(v.root).lock(timeout=0.3):
-                pass
+        with (
+            pytest.raises(VaultError),  # a live holder in this very process: wait, not steal
+            Vault(v.root).lock(timeout=0.3),
+        ):
+            pass
     assert not lock.exists()
 
 

@@ -296,21 +296,21 @@ def test_mixed_modes_refused_before_any_byte(made, tmp_path):
     rec = X25519Recipient.parse(pub)
     key = (bk.new_kid(), os.urandom(32))
     bad = [
-        dict(mode=Mode.SHREDDABLE, keyring_key=key, recovery=rec),
-        dict(mode=Mode.SHREDDABLE, keyring_key=key, sealed_identity=sealed),
-        dict(mode=Mode.SHREDDABLE, keyring_key=key, extra=[rec]),
-        dict(mode=Mode.SHREDDABLE, keyring_key=key, subject_key=key),
-        dict(mode=Mode.SHREDDABLE),
-        dict(mode=Mode.PORTABLE, recovery=rec, sealed_identity=sealed, keyring_key=key),
-        dict(mode=Mode.PORTABLE, recovery=rec, sealed_identity=sealed, subject_key=key),
-        dict(mode=Mode.PORTABLE),
-        dict(
-            mode=Mode.PORTABLE | Mode.SHREDDABLE,
-            recovery=rec,
-            sealed_identity=sealed,
-            keyring_key=key,
-        ),
-        dict(mode=Mode(0)),
+        {"mode": Mode.SHREDDABLE, "keyring_key": key, "recovery": rec},
+        {"mode": Mode.SHREDDABLE, "keyring_key": key, "sealed_identity": sealed},
+        {"mode": Mode.SHREDDABLE, "keyring_key": key, "extra": [rec]},
+        {"mode": Mode.SHREDDABLE, "keyring_key": key, "subject_key": key},
+        {"mode": Mode.SHREDDABLE},
+        {"mode": Mode.PORTABLE, "recovery": rec, "sealed_identity": sealed, "keyring_key": key},
+        {"mode": Mode.PORTABLE, "recovery": rec, "sealed_identity": sealed, "subject_key": key},
+        {"mode": Mode.PORTABLE},
+        {
+            "mode": Mode.PORTABLE | Mode.SHREDDABLE,
+            "recovery": rec,
+            "sealed_identity": sealed,
+            "keyring_key": key,
+        },
+        {"mode": Mode(0)},
     ]
     out = tmp_path / "f.zip.age"
     for kw in bad:
@@ -336,12 +336,12 @@ def test_recipients_validate_keys():
 @pytest.fixture
 def ring_parts(tmp_path):
     ident = X25519Identity.generate()
-    return dict(
-        live=tmp_path / "keys" / "live.age",
-        escrow=tmp_path / "bak" / "keyring.age",
-        identities=[ident],
-        recipients=[ident.recipient()],
-    )
+    return {
+        "live": tmp_path / "keys" / "live.age",
+        "escrow": tmp_path / "bak" / "keyring.age",
+        "identities": [ident],
+        "recipients": [ident.recipient()],
+    }
 
 
 def load(parts, **over):
@@ -579,9 +579,12 @@ def test_prop_keyring_model(ops):
     ident = X25519Identity.generate()
     with tempfile.TemporaryDirectory(dir=os.environ.get("TMP")) as d:
         d = Path(d)
-        parts = dict(
-            live=d / "l.age", escrow=d / "e.age", identities=[ident], recipients=[ident.recipient()]
-        )
+        parts = {
+            "live": d / "l.age",
+            "escrow": d / "e.age",
+            "identities": [ident],
+            "recipients": [ident.recipient()],
+        }
         r = Keyring.load(**parts)
         live: dict[str, bytes] = {}
         gone: set[str] = set()
@@ -594,7 +597,7 @@ def test_prop_keyring_model(ops):
                 r.shred([kid], lambda c: False, "x")
                 gone.add(kid)
                 del live[kid]
-        for p in (dict(escrow=None), dict(live=d / "none.age")):
+        for p in ({"escrow": None}, {"live": d / "none.age"}):
             if not ops:
                 break
             back = Keyring.load(**{**parts, **p})

@@ -4,6 +4,7 @@ Never touches the learner's vault: a folder that is, holds or sits inside it is 
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import shutil
@@ -18,14 +19,12 @@ def size(p: Path) -> int:
     try:
         with os.scandir(p) as it:
             for e in it:
-                try:
+                with contextlib.suppress(OSError):
                     n += (
                         size(Path(e.path))
                         if e.is_dir(follow_symlinks=False)
                         else e.stat(follow_symlinks=False).st_size
                     )
-                except OSError:
-                    pass
     except OSError:
         pass
     return n

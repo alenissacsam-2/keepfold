@@ -5,6 +5,7 @@ teardown), and in a thread where a test needs its internals."""
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import signal
@@ -39,10 +40,9 @@ def procs():
     made: list[subprocess.Popen] = []
     yield made
     for js in (proto.home() / "brains").glob("*.json"):  # the real brains: a venv's python.exe
-        try:  # on Windows is a launcher, and killing it leaves its child running
+        # on Windows is a launcher, and killing it leaves its child running
+        with contextlib.suppress(OSError, ValueError, KeyError):
             hard_kill(json.loads(js.read_text(encoding="utf-8"))["pid"])
-        except OSError, ValueError, KeyError:
-            pass
     for p in made:
         if p.poll() is None:
             p.kill()
@@ -51,10 +51,8 @@ def procs():
 
 def hard_kill(pid: int) -> None:
     """TerminateProcess on Windows, SIGKILL elsewhere: no cleanup runs in the brain."""
-    try:
+    with contextlib.suppress(OSError):
         os.kill(pid, getattr(signal, "SIGKILL", signal.SIGTERM))
-    except OSError:
-        pass
 
 
 def start(procs, vault) -> subprocess.Popen:
@@ -208,10 +206,9 @@ def test_hmac_refuses_bad_mac():
             )
             assert json.loads(s.makefile("rb").readline()) == {"ok": False, "why": "auth"}
             assert closed(s)
-            try:  # the op sent on anyway must never run (Windows may reset the dead socket)
+            # the op sent on anyway must never run (Windows may reset the dead socket)
+            with contextlib.suppress(OSError):
                 s.sendall(proto.line({"op": "count"}))
-            except OSError:
-                pass
         time.sleep(0.2)
         assert ran == []  # refused before any op
         s, f = login(h, key)  # the right key runs the same op

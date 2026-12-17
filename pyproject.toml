@@ -135,15 +135,10 @@ select = ["E", "F", "I", "B", "UP", "SIM", "RET", "C4", "PIE", "FURB167", "RUF10
 preview = true
 explicit-preview-rules = true
 # Codes from other linters stay in noqa comments; RUF100 would drop them with their reason text.
-external = ["BLE", "SLF", "N", "A002", "SIM115"]
-# Rules with hits left after the safe fixes; a later batch fixes them by hand, then drops each.
-# SIM905 stays out too: its fix spreads .split() word lists into one word per line.
-ignore = [
-    "SIM105", "SIM118", "SIM115", "SIM102", "SIM117", "SIM112", "SIM905", "SIM113", "SIM401", "SIM201",
-    "RET503", "RET504",
-    "C408", "C416", "C402", "C419", "C414",
-    "PIE810",
-]
+external = ["BLE", "SLF", "N", "A002"]
+# Smell rules kept off on purpose: SIM905 (its fix spreads .split() word lists one per line);
+# SIM112 (Windows spells its own variables SystemRoot and ProgramFiles, and os.environ ignores case there).
+ignore = ["SIM112", "SIM905"]
 
 [tool.ruff.lint.per-file-ignores]
 "ee/**/cli.py" = ["B008"]  # typer's option defaults are calls by design
@@ -151,6 +146,9 @@ ignore = [
 "ee/**/test_team_js.py" = ["E501"]
 "ee/**/webkit.py" = ["E501"]
 "memlife/templates/*.py" = ["E501"]  # one template sentence per line, in three scripts
+# Batch S2 (readability, ee/ and installer/) removes these entries once the hits are fixed by hand.
+"ee/**" = ["SIM102", "SIM105", "SIM117", "SIM118", "C408", "C416", "PIE810", "RET503"]
+"installer/setup_app.py" = ["SIM105", "RET503"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]  # ee/keepfold_business/tests run separately (they need that package)

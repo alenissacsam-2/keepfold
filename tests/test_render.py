@@ -66,7 +66,13 @@ def _items(n, kind="refresh"):
 
 
 def _start(**kw):
-    args = dict(mode="learn", today=[], assessments=[], open_mistakes=[], date="2026-11-13")
+    args = {
+        "mode": "learn",
+        "today": [],
+        "assessments": [],
+        "open_mistakes": [],
+        "date": "2026-11-13",
+    }
     return start_card(**{**args, **kw})
 
 
@@ -165,14 +171,14 @@ def test_home_card_shows_the_forecast_beside_the_solid_count():
 
 def _full_home(**kw):
     """A home card with plenty of everything (UX-7 budget)."""
-    args = dict(
-        domains=[(f"Domain {i}", 1, 2, 3) for i in range(9)],
-        due=["Dijkstra", "Sliding window", "Heaps", *(f"C{i}" for i in range(9))],
-        open_mistakes=4,
-        projects=[f"Project {i}" for i in range(6)],
-        loops=[f"Loop {i}" for i in range(7)],
-        ideas=["Idea one — why", "Idea two"],
-        coming_up={
+    args = {
+        "domains": [(f"Domain {i}", 1, 2, 3) for i in range(9)],
+        "due": ["Dijkstra", "Sliding window", "Heaps", *(f"C{i}" for i in range(9))],
+        "open_mistakes": 4,
+        "projects": [f"Project {i}" for i in range(6)],
+        "loops": [f"Loop {i}" for i in range(7)],
+        "ideas": ["Idea one — why", "Idea two"],
+        "coming_up": {
             "company": "Google",
             "kind": "OA",
             "id": "g",
@@ -181,16 +187,16 @@ def _full_home(**kw):
             "total": 14,
             "more": 1,
         },
-        solid=["Tries", "Graphs", "BFS", "DFS"],
-        back=["Heaps"],
-        resolved=2,
-        unconfirmed=3,
-        revisit=["d-a", "d-b", "d-c"],
-        edits=[
+        "solid": ["Tries", "Graphs", "BFS", "DFS"],
+        "back": ["Heaps"],
+        "resolved": 2,
+        "unconfirmed": 3,
+        "revisit": ["d-a", "d-b", "d-c"],
+        "edits": [
             {"session": "s_01ABC", "day": "2026-11-12", "pages": ["contract", "profile"]},
             {"session": "s_01XYZ", "day": "2026-11-10", "pages": ["profile"]},
         ],
-    )
+    }
     return home_card(**{**args, **kw})
 
 
@@ -279,15 +285,15 @@ def test_home_card_escapes_every_item(text):
 
 
 def _end(**kw):
-    args = dict(
-        counts={"graded": 4, "logged": 1},
-        moved=[],
-        unchecked=[],
-        new_mistakes=[],
-        next_items=[],
-        plan_cleared=False,
-        duration_min=30,
-    )
+    args = {
+        "counts": {"graded": 4, "logged": 1},
+        "moved": [],
+        "unchecked": [],
+        "new_mistakes": [],
+        "next_items": [],
+        "plan_cleared": False,
+        "duration_min": 30,
+    }
     return end_card(**{**args, **kw})
 
 
@@ -417,10 +423,10 @@ def test_confident_miss_item_renders():
 
 
 # realistic fake data for the snapshots
-START_ARGS = dict(
-    mode="learn",
-    date="2026-11-13",
-    today=[
+START_ARGS = {
+    "mode": "learn",
+    "date": "2026-11-13",
+    "today": [
         {
             "kind": "unchecked",
             "id": "bfs",
@@ -457,29 +463,29 @@ START_ARGS = dict(
             "why": "due 2026-11-12",
         },
     ],
-    assessments=[
+    "assessments": [
         {"company": "Acme", "kind": "oa", "date": "2026-11-20", "outcome": "pending"},
         {"id": "globex-interview", "company": "Globex", "kind": "interview", "outcome": "pending"},
     ],
-    open_mistakes=[("Off-by-one in loop bounds", 2)],
-)
-END_ARGS = dict(
-    counts={"graded": 6, "logged": 2},
-    duration_min=42,
-    plan_cleared=True,
-    moved=[
+    "open_mistakes": [("Off-by-one in loop bounds", 2)],
+}
+END_ARGS = {
+    "counts": {"graded": 6, "logged": 2},
+    "duration_min": 42,
+    "plan_cleared": True,
+    "moved": [
         {"title": "Two pointers", "before": "unverified", "after": "learning"},
         {"title": "Binary search", "before": "needs_refresh", "after": "solid"},
     ],
-    unchecked=["Dijkstra's algorithm"],
-    new_mistakes=["Forgot visited set in BFS"],
-    next_items=[
+    "unchecked": ["Dijkstra's algorithm"],
+    "new_mistakes": ["Forgot visited set in BFS"],
+    "next_items": [
         {"title": "Dijkstra's algorithm"},
         {"title": "SQL joins"},
         {"title": "Sliding window"},
         {"title": "Heaps"},
     ],
-)
+}
 
 
 @pytest.mark.parametrize(

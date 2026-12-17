@@ -37,14 +37,14 @@ def hit(i, score=0.5, **kw):
 
 def setup(tags, notes=None, ai=frozenset()):
     notes = notes or {}
-    return dict(
-        words=WORDS,
-        og=lambda i: tags.get(i, origin.YOU),
-        outside=set(),
-        note=lambda i: notes.get(i),
-        ai_lines=lambda i: ai,
-        chunk=lambda h: ENTRY,
-    )
+    return {
+        "words": WORDS,
+        "og": lambda i: tags.get(i, origin.YOU),
+        "outside": set(),
+        "note": lambda i: notes.get(i),
+        "ai_lines": lambda i: ai,
+        "chunk": lambda h: ENTRY,
+    }
 
 
 def ids(rows):

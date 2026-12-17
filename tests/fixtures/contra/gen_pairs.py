@@ -544,7 +544,7 @@ def build(form):
         n, o, _ = slots(form)
         c = rng.randrange(6)
         t = rng.choice(DATE[form])
-        kw = dict(N=NAMES[form][n], C=CITIES[form][c], o=OBJS[form][o])
+        kw = {"N": NAMES[form][n], "C": CITIES[form][c], "o": OBJS[form][o]}
         return add(
             form,
             "date_same",
@@ -562,7 +562,7 @@ def build(form):
         n2 = (n + rng.randrange(1, 10)) % 10
         c = rng.randrange(6)
         t = rng.choice(DATE[form])
-        kw = dict(C=CITIES[form][c], o=OBJS[form][o])
+        kw = {"C": CITIES[form][c], "o": OBJS[form][o]}
         return add(
             form,
             "date_diff_subject",
@@ -579,7 +579,7 @@ def build(form):
         n, o, _ = slots(form)
         c = rng.randrange(6)
         t1, t2 = rng.sample(DATE[form], 2)
-        kw = dict(N=NAMES[form][n], C=CITIES[form][c], o=OBJS[form][o])
+        kw = {"N": NAMES[form][n], "C": CITIES[form][c], "o": OBJS[form][o]}
         return add(
             form,
             "date_diff_event",

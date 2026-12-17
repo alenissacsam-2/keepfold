@@ -58,9 +58,12 @@ def _dismisses(live: Iterable[tuple[dict, dict]], card: str, since: str | None) 
     """The `dismiss` changes among `live` (`live_changes`) on id `card`; with `since` (an ISO day),
     only those after that day."""
     for e, c in live:
-        if c.get("tool") == "dismiss" and c.get("id") == card:
-            if since is None or str(e.get("day") or "") > since:
-                yield c
+        if (
+            c.get("tool") == "dismiss"
+            and c.get("id") == card
+            and (since is None or str(e.get("day") or "") > since)
+        ):
+            yield c
 
 
 def dismissal_hashes(live: Iterable[tuple[dict, dict]], card: str, since: str | None = None) -> set:

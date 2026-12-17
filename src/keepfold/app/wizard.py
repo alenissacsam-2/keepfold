@@ -6,6 +6,7 @@ its source; each download runs as a cancellable process. `keepfold.localllm` nev
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import platform
@@ -603,10 +604,9 @@ def _building_line(root, preset: str, keeps: str) -> str:
     from keepfold.vault import Vault
 
     pages = None
-    try:  # read while the build writes: a busy store gives no counts, never an error
+    # read while the build writes: a busy store gives no counts, never an error
+    with contextlib.suppress(Exception):
         pages = semantic.progress(Vault(root), preset)["pages"] if root else None
-    except Exception:  # noqa: BLE001
-        pass
     if pages:
         return t(
             "Building its index: {done} of {total} pages. {keeps} until it is done.",

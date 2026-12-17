@@ -81,6 +81,7 @@ def claims_cmd(
             f"{render.esc(r['section'], 40)}  {render.esc(r['text'], 80)}"
             + ("  (sample)" if r["page"] in sample else "")
         )
+    return None
 
 
 @app.command("saved", hidden=True)  # now `claims --unasked`

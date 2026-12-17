@@ -22,19 +22,21 @@ env = dict(
     os.environ, HOME=home, USERPROFILE=home, MEMPALACE_CONFIG_DIR=cfg, MEMPALACE_PALACE_PATH=palace
 )
 os.environ.update(env)
-open(os.path.join(src, "study_notes.md"), "w", encoding="utf-8").write(
-    "# Study notes\n\nAsha prefers evening study sessions after dinner. She is preparing for the "
-    "GATE exam\nand finds worked examples on Laplace transforms the quickest way to learn.\n"
-)
-open(os.path.join(src, "mock_chat.txt"), "w", encoding="utf-8").write(
-    "> What should I study this week?\nStart with signals and systems, then do two worked "
-    "Laplace transform problems.\n\n> I stalled on the inverse transform.\nTry partial "
-    "fractions first, then match each term to the table.\n"
-)
+with open(os.path.join(src, "study_notes.md"), "w", encoding="utf-8") as f:
+    f.write(
+        "# Study notes\n\nAsha prefers evening study sessions after dinner. "
+        "She is preparing for the "
+        "GATE exam\nand finds worked examples on Laplace transforms the quickest way to learn.\n"
+    )
+with open(os.path.join(src, "mock_chat.txt"), "w", encoding="utf-8") as f:
+    f.write(
+        "> What should I study this week?\nStart with signals and systems, then do two worked "
+        "Laplace transform problems.\n\n> I stalled on the inverse transform.\nTry partial "
+        "fractions first, then match each term to the table.\n"
+    )
 # `init` needs no run here: a mempalace.yaml next to the files is all `mine` reads.
-open(os.path.join(src, "mempalace.yaml"), "w", encoding="utf-8").write(
-    "wing: asha\nrooms:\n- name: general\n  description: All project files\n"
-)
+with open(os.path.join(src, "mempalace.yaml"), "w", encoding="utf-8") as f:
+    f.write("wing: asha\nrooms:\n- name: general\n  description: All project files\n")
 subprocess.run(
     [
         sys.executable,

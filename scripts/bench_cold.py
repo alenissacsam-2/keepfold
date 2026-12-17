@@ -164,6 +164,7 @@ def main() -> None:
             xs = [r["import"] + r["load"] + r["first"] if k == "total" else r[k] for r in rows[n]]
             cells.append(f"{statistics.median(xs):.0f} / {q(xs, 0.95):.0f}")
         print(f"{n:10s} " + " ".join(f"{c:>14s}" for c in cells))
+    return None
 
 
 if __name__ == "__main__":
