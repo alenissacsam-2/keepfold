@@ -51,6 +51,7 @@ from keepfold_business.conn_sync import (
     NotFound,
     Stop,
     SyncError,
+    client_pair,
     http_now,
     secret_digest,
 )
@@ -204,7 +205,7 @@ class Linear:
     def auth(self, secret: bytes, http) -> dict[str, str]:
         """An app token for this turn. The credential must be the OAuth app's JSON: a personal API
         key (or anything else) is refused before any request."""
-        cid, sec = _read_credential(secret)
+        cid, sec = client_pair(secret)
         fp, now = secret_digest(secret), _now(http)
         hit = _TOKENS.get(fp)
         if not (hit and now < hit[1]):
@@ -284,9 +285,7 @@ class Linear:
         if vis == "public":
             readers.add(conn.principal(self.cid, "g", WORKSPACE))
         digest = digest_of("public" if vis == "public" else "private")
-        if digest == etag:
-            raise conn.Unchanged
-        return conn.Acl(scope, frozenset(readers), False, digest)
+        return conn.acl_unless_unchanged(scope, readers, etag, digest)
 
     def members(self, http) -> list[tuple[str, str]]:
         """X1: `workspace` is every active, non-guest user; a team is its active members."""
@@ -420,27 +419,6 @@ def _connection(node, path: tuple) -> tuple[list[dict], dict]:
     ):
         raise SyncError("bad_answer")
     return nodes, info
-
-
-def _read_credential(secret: bytes) -> tuple[str, str]:
-    """`(client id, client secret)` of the OAuth app's JSON credential. A personal API key (or
-    anything else) is `bad_credential`, before any request."""
-    try:
-        cred = json.loads(secret)
-        cid, sec = cred["client_id"], cred["client_secret"]
-        if not (
-            isinstance(cid, str)
-            and isinstance(sec, str)
-            and cid
-            and sec
-            and cid.isascii()
-            and sec.isascii()
-            and set(cred) <= {"client_id", "client_secret"}
-        ):
-            raise ValueError
-    except ValueError, KeyError, TypeError:
-        raise Denied("bad_credential") from None
-    return cid, sec
 
 
 def _buy_token(http, cid: str, sec: str, now: datetime) -> tuple[str, datetime]:
