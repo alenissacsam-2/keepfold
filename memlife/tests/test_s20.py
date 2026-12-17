@@ -170,6 +170,17 @@ def test_questions_start_the_task_and_name_no_token(worlds):
             assert len(asked) == 1, (w["world_id"], les["cue"])  # three different cue tasks
 
 
+def _assert_each_key_is_in_one_session(w, planted):
+    for key, sid in planted.items():
+        pat = textnorm.match_key(key)
+        where = [
+            s["id"]
+            for s in w["sessions"]
+            if any(pat.search(textnorm.norm(x["text"])) for x in s["turns"])
+        ]
+        assert where == [sid], (w["world_id"], key, where, sid)
+
+
 def test_every_key_is_in_its_planted_session_and_only_there(worlds):
     """Tokens are unique per world: each occurs in exactly the one session that plants it."""
     for w in worlds:
@@ -179,18 +190,9 @@ def test_every_key_is_in_its_planted_session_and_only_there(worlds):
             if s["value"] in t.values():
                 planted[s["value"]] = s["session"]
         assert set(planted) == set(t.values()) and len(set(t.values())) == 5
-        for key, sid in planted.items():
-            pat = textnorm.match_key(key)
-            where = [
-                s["id"]
-                for s in w["sessions"]
-                if any(pat.search(textnorm.norm(x["text"])) for x in s["turns"])
-            ]
-            assert where == [sid], (w["world_id"], key, where, sid)
-        for q in w["questions"]:
-            if q["stratum"] != "S20":
-                for e in q["evidence"]:
-                    assert e["string"] not in t.values()
+        _assert_each_key_is_in_one_session(w, planted)
+        other_evidence = (e for q in w["questions"] if q["stratum"] != "S20" for e in q["evidence"])
+        assert all(e["string"] not in t.values() for e in other_evidence)
 
 
 def test_a_token_is_not_reused_in_another_world(worlds):

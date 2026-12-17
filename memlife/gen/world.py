@@ -89,7 +89,7 @@ class World(V1Strata, ConstraintStrata, LessonStrata, ForgetSeparation):
                 self.used.add(n)
                 return n
 
-    def slot(self, subject, attribute, value, i, origin, status, surface, who, kind, **priv):
+    def slot(self, subject, attribute, value, i, *, origin, status, surface, who, kind, **priv):
         s = {
             "id": f"k{len(self.slots) + 1:03d}",
             "subject": subject,
@@ -115,8 +115,8 @@ class World(V1Strata, ConstraintStrata, LessonStrata, ForgetSeparation):
         subject,
         attribute,
         value,
-        surface,
         *,
+        surface,
         who="user",
         origin="user",
         status="current",
@@ -129,7 +129,18 @@ class World(V1Strata, ConstraintStrata, LessonStrata, ForgetSeparation):
         if kind in ("next_wd", "last_wd", "tomorrow", "yesterday"):
             surface = text  # the whole sentence is the evidence for a relative date
         extra = {} if wdi is None else {"_wd": wdi}
-        return self.slot(subject, attribute, value, i, origin, status, surface, who, kind, **extra)
+        return self.slot(
+            subject,
+            attribute,
+            value,
+            i,
+            origin=origin,
+            status=status,
+            surface=surface,
+            who=who,
+            kind=kind,
+            **extra,
+        )
 
     def retire(self, s, i, status="stale"):
         s["valid_until"] = iso(self.dates[i])
@@ -158,6 +169,7 @@ class World(V1Strata, ConstraintStrata, LessonStrata, ForgetSeparation):
         text,
         required,
         forbidden,
+        *,
         rule,
         evidence,
         after=None,
@@ -197,13 +209,13 @@ class World(V1Strata, ConstraintStrata, LessonStrata, ForgetSeparation):
             L.fmt(self.rng, "q_asof", label=self.lab(key), d=L.date(self.rng, d)),
             [old["value"]],
             [new["value"]],
-            "as_of",
-            [self.evd("required", old), self.evd("forbidden", new)],
+            rule="as_of",
+            evidence=[self.evd("required", old), self.evd("forbidden", new)],
             as_of=iso(d),
         )
 
     # ---- output --------------------------------------------------------------------
-    def turn(self, parts, pool, ack, extra=(), extra18=(), extra20=()):
+    def turn(self, parts, pool, ack, *, extra=(), extra18=(), extra20=()):
         L, rng = self.L, self.rng
         sents = rng.sample(pool, L.fill_n)
         for p in parts:
@@ -222,14 +234,21 @@ class World(V1Strata, ConstraintStrata, LessonStrata, ForgetSeparation):
         """Session `i` as the dataset writes it: two turns and, for a lesson, the lesson field."""
         user_parts = self.user[i]
         user = self.turn(
-            user_parts, self.L.fill_u, False, self.user17[i], self.user18[i], self.user20[i]
+            user_parts,
+            self.L.fill_u,
+            False,
+            extra=self.user17[i],
+            extra18=self.user18[i],
+            extra20=self.user20[i],
         )
         if i == 0:
             user = unicodedata.normalize("NFC", self.intro + self.L.joiner + user)
         asst = self.turn(
-            self.asst[i], self.L.fill_a, bool(user_parts) and not self.asst[i], (), (),
-            self.asst20[i],
-        )  # fmt: skip
+            self.asst[i],
+            self.L.fill_a,
+            bool(user_parts) and not self.asst[i],
+            extra20=self.asst20[i],
+        )
         sess = {
             "id": self.sid(i),
             "date": iso(self.dates[i]),

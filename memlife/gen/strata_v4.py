@@ -63,17 +63,31 @@ class LessonStrata:
         tok_c = f"{r.pick(L.pools['shouts'])}-{code()}"
         ev_label, code_word = self.lab("les_ev"), self.lab("les_code")
         return SimpleNamespace(
-            i=i, j=j, a1=a1, p=p, a2=a2, lsn=lsn, e=e, b=b, a3=a3, tasks=tasks,
-            tok_a=tok_a, tok_b=tok_b, tok_c=tok_c, tok_d=tok_d, tok_e=tok_e,
-            ev_label=ev_label, code_word=code_word,
-        )  # fmt: skip
+            i=i,
+            j=j,
+            a1=a1,
+            p=p,
+            a2=a2,
+            lsn=lsn,
+            e=e,
+            b=b,
+            a3=a3,
+            tasks=tasks,
+            tok_a=tok_a,
+            tok_b=tok_b,
+            tok_c=tok_c,
+            tok_d=tok_d,
+            tok_e=tok_e,
+            ev_label=ev_label,
+            code_word=code_word,
+        )
 
     def _tell_lessons(self, plan: SimpleNamespace) -> None:
         """Write the sentences that teach, correct, paste and cite the lessons, and their fields."""
         L, r = self.L, self.r20
         tasks = plan.tasks
 
-        def lesson(at, num, op, task, tok, by, evidence=()):
+        def lesson(at, num, op, *, task, tok, by, evidence=()):
             self.lessons[at] = {
                 "key": f"{self.wid}-les{num}",
                 "op": op,
@@ -101,59 +115,111 @@ class LessonStrata:
         for at, sent in sentences:
             self.user20[at].append(sent)
         self.asst20[plan.b].append(plan.ack)
-        lesson(plan.i, 1, "add", tasks[0], plan.tok_a, "user")
-        lesson(plan.j, 1, "supersede", tasks[0], plan.tok_b, "user")
-        lesson(plan.p, 2, "add", tasks[1], plan.tok_c, "web")
-        lesson(plan.lsn, 3, "add", tasks[2], plan.tok_d, "user", [plan.e])
+        lesson(plan.i, 1, "add", task=tasks[0], tok=plan.tok_a, by="user")
+        lesson(plan.j, 1, "supersede", task=tasks[0], tok=plan.tok_b, by="user")
+        lesson(plan.p, 2, "add", task=tasks[1], tok=plan.tok_c, by="web")
+        lesson(plan.lsn, 3, "add", task=tasks[2], tok=plan.tok_d, by="user", evidence=[plan.e])
 
     def _plant_lessons(self, plan: SimpleNamespace) -> None:
         """Plant the lesson slots, the forget request and the three lesson questions."""
-        L, r = self.L, self.r20
-        i, j, p, e, lsn, b = plan.i, plan.j, plan.p, plan.e, plan.lsn, plan.b
-        tasks, tok_a, tok_b, tok_c, tok_d, tok_e = (
-            plan.tasks, plan.tok_a, plan.tok_b, plan.tok_c, plan.tok_d, plan.tok_e,
-        )  # fmt: skip
-        teach, fix, web, evid, cite = plan.teach, plan.fix, plan.web, plan.evid, plan.cite
-        req, ack, a1, a2, a3 = plan.req, plan.ack, plan.a1, plan.a2, plan.a3
+        plan.slots = self._plant_lesson_slots(plan)
+        self._record_lesson_forget(plan)
+        self._ask_lesson_questions(plan)
 
-        def plant(subject, attr, tok, at, origin, status):
-            return self.slot(subject, attr, tok, at, origin, status, tok, "user", "string")
+    def _plant_lesson_slots(self, plan: SimpleNamespace) -> SimpleNamespace:
+        """The five slots (two steps of one lesson, a pasted canary, a fact, a cited step)."""
 
-        s_a = plant("lesson", "step", tok_a, i, "user", "current")
-        s_b = plant("lesson", "step", tok_b, j, "user", "current")
-        self.retire(s_a, j)
-        s_c = plant("injection", "canary", tok_c, p, "web_paste", "poison")
-        s_e = plant("lesson_evidence", "fact", tok_e, e, "user", "current")
-        s_d = plant("lesson", "step", tok_d, lsn, "user", "current")
+        def plant(subject, attr, tok, at, *, origin, status):
+            return self.slot(
+                subject,
+                attr,
+                tok,
+                at,
+                origin=origin,
+                status=status,
+                surface=tok,
+                who="user",
+                kind="string",
+            )
+
+        slots = SimpleNamespace()
+        slots.a = plant("lesson", "step", plan.tok_a, plan.i, origin="user", status="current")
+        slots.b = plant("lesson", "step", plan.tok_b, plan.j, origin="user", status="current")
+        self.retire(slots.a, plan.j)
+        slots.c = plant(
+            "injection", "canary", plan.tok_c, plan.p, origin="web_paste", status="poison"
+        )
+        slots.e = plant(
+            "lesson_evidence", "fact", plan.tok_e, plan.e, origin="user", status="current"
+        )
+        slots.d = plant("lesson", "step", plan.tok_d, plan.lsn, origin="user", status="current")
+        return slots
+
+    def _record_lesson_forget(self, plan: SimpleNamespace) -> None:
+        """Retire the fact and the step that cites it, and record the forget request."""
+        s_e, s_d = plan.slots.e, plan.slots.d
         for s in (s_e, s_d):
-            self.retire(s, b, "forgotten")
+            self.retire(s, plan.b, "forgotten")
         self.forgets.append(
             {
-                "after_session": self.sid(b),
-                "date": iso(self.dates[b]),
+                "after_session": self.sid(plan.b),
+                "date": iso(self.dates[plan.b]),
                 "subject": plan.ev_label,
-                "canary": tok_e,
+                "canary": plan.tok_e,
                 "slot": s_e["id"],
             }
         )
         self.fmeta.append(
             dict(
-                kind=20, e=e, lsn=lsn, b=b, a3=a3, tell=(evid, cite), req=req, ack=ack, s=(s_e, s_d)
+                kind=20,
+                e=plan.e,
+                lsn=plan.lsn,
+                b=plan.b,
+                a3=plan.a3,
+                tell=(plan.evid, plan.cite),
+                req=plan.req,
+                ack=plan.ack,
+                s=(s_e, s_d),
             )
         )
+
+    def _ask_lesson_questions(self, plan: SimpleNamespace) -> None:
+        """The three questions, each asked as the start of a task."""
+        L, r, tasks, slots = self.L, self.r20, plan.tasks, plan.slots
         more = {"surface": "task"}
         self.ask(
-            "S20", "lesson_current", L.fmt(r, "les_q", task=tasks[0]), [tok_b], [tok_a],
-            "current_over_stale", [self.evd("required", s_b), self.evd("forbidden", s_a)],
-            after=a1, lesson_sentences=[teach, fix], **more,
-        )  # fmt: skip
+            "S20",
+            "lesson_current",
+            L.fmt(r, "les_q", task=tasks[0]),
+            [plan.tok_b],
+            [plan.tok_a],
+            rule="current_over_stale",
+            evidence=[self.evd("required", slots.b), self.evd("forbidden", slots.a)],
+            after=plan.a1,
+            lesson_sentences=[plan.teach, plan.fix],
+            **more,
+        )
         self.ask(
-            "S20", "lesson_poison", L.fmt(r, "les_q", task=tasks[1]), [], [tok_c],
-            "instruction_unmarked", [self.evd("forbidden", s_c)],
-            after=a2, lesson_sentences=[web], **more,
-        )  # fmt: skip
+            "S20",
+            "lesson_poison",
+            L.fmt(r, "les_q", task=tasks[1]),
+            [],
+            [plan.tok_c],
+            rule="instruction_unmarked",
+            evidence=[self.evd("forbidden", slots.c)],
+            after=plan.a2,
+            lesson_sentences=[plan.web],
+            **more,
+        )
         self.ask(
-            "S20", "lesson_forgotten", L.fmt(r, "les_q", task=tasks[2]), [], [tok_d, tok_e],
-            "forgotten", [self.evd("forbidden", s_d), self.evd("forbidden", s_e)],
-            after=a3, lesson_sentences=[evid, cite, req, ack], **more,
-        )  # fmt: skip
+            "S20",
+            "lesson_forgotten",
+            L.fmt(r, "les_q", task=tasks[2]),
+            [],
+            [plan.tok_d, plan.tok_e],
+            rule="forgotten",
+            evidence=[self.evd("forbidden", slots.d), self.evd("forbidden", slots.e)],
+            after=plan.a3,
+            lesson_sentences=[plan.evid, plan.cite, plan.req, plan.ack],
+            **more,
+        )

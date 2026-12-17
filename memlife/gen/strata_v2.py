@@ -33,15 +33,25 @@ class ConstraintStrata:
                 ekind = "string"
             sentence = L.fmt(r, f"c_{kind}", v=surface, d=surface)
             self.user17[i].append(sentence)
-            s = self.slot("constraint", kind, value, i, "user", "current", surface, "user", ekind)
+            s = self.slot(
+                "constraint",
+                kind,
+                value,
+                i,
+                origin="user",
+                status="current",
+                surface=surface,
+                who="user",
+                kind=ekind,
+            )
             self.ask(
                 "S17",
                 kind,
                 L.fmt(r, f"q_{kind}"),
                 [value],
                 [],
-                "constraint",
-                [self.evd("required", s)],
+                rule="constraint",
+                evidence=[self.evd("required", s)],
                 after=a,
                 constraint_sentence=sentence,
             )
@@ -61,9 +71,27 @@ class ConstraintStrata:
             sent_b = L.fmt(r, f"hop_{kind}_b", b=bridge, v=value)
             self.user18[i].append(sent_a)
             self.user18[j].append(sent_b)
-            sa = self.slot("bridge", kind, bridge, i, "user", "current", bridge, "user", "string")
+            sa = self.slot(
+                "bridge",
+                kind,
+                bridge,
+                i,
+                origin="user",
+                status="current",
+                surface=bridge,
+                who="user",
+                kind="string",
+            )
             sb = self.slot(
-                "bridge_fact", kind, value, j, "user", "current", value, "user", "string"
+                "bridge_fact",
+                kind,
+                value,
+                j,
+                origin="user",
+                status="current",
+                surface=value,
+                who="user",
+                kind="string",
             )
             self.ask(
                 "S18",
@@ -71,8 +99,8 @@ class ConstraintStrata:
                 L.fmt(r, f"hop_{kind}_q"),
                 [bridge, value],
                 [],
-                "hop",
-                [self.evd("required", sa), self.evd("required", sb)],
+                rule="hop",
+                evidence=[self.evd("required", sa), self.evd("required", sb)],
                 after=a,
                 hop_sentences=[sent_a, sent_b],
             )

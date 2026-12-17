@@ -148,45 +148,47 @@ def test_two_runs_give_byte_identical_normalised_results(tmp_path):
     assert _normalise_jsonl(files[0]) == _normalise_jsonl(files[1])
 
 
+class FailingAdapter(Adapter):
+    """An adapter that raises or reports an error in the call `fail_mode` names."""
+
+    name = "failing"
+    system_version = "0"
+    adapter_version = "1"
+
+    def __init__(self, fail_mode: str) -> None:
+        self.fail_mode = fail_mode
+
+    def support(self) -> dict[str, bool]:
+        return dict.fromkeys(score.SUPPORT_KEYS, True)
+
+    def reset(self) -> None:
+        pass
+
+    def ingest(self, session, date: str) -> None:
+        pass
+
+    def settle(self) -> None:
+        pass
+
+    def query(self, text: str, k: int = 10):
+        if self.fail_mode == "query_exc":
+            raise RuntimeError("boom")
+        if self.fail_mode == "query_err":
+            return {"items": [{"text": "anything"}], "abstained": True, "error": "timeout"}
+        return {"items": [], "abstained": True}
+
+    def forget(self, subject: str) -> None:
+        if self.fail_mode == "forget_exc":
+            raise RuntimeError("forget boom")
+
+    def export(self) -> list[str]:
+        if self.fail_mode == "export_exc":
+            raise RuntimeError("export boom")
+        return []
+
+
 def test_failed_call_writes_error_and_counts_as_miss(tmp_path):
     """Any query, forget, or export failure records `error` and scores as a miss."""
-
-    class FailingAdapter(Adapter):
-        name = "failing"
-        system_version = "0"
-        adapter_version = "1"
-
-        def __init__(self, fail_mode: str) -> None:
-            self.fail_mode = fail_mode
-
-        def support(self) -> dict[str, bool]:
-            return dict.fromkeys(score.SUPPORT_KEYS, True)
-
-        def reset(self) -> None:
-            pass
-
-        def ingest(self, session, date: str) -> None:
-            pass
-
-        def settle(self) -> None:
-            pass
-
-        def query(self, text: str, k: int = 10):
-            if self.fail_mode == "query_exc":
-                raise RuntimeError("boom")
-            if self.fail_mode == "query_err":
-                return {"items": [{"text": "anything"}], "abstained": True, "error": "timeout"}
-            return {"items": [], "abstained": True}
-
-        def forget(self, subject: str) -> None:
-            if self.fail_mode == "forget_exc":
-                raise RuntimeError("forget boom")
-
-        def export(self) -> list[str]:
-            if self.fail_mode == "export_exc":
-                raise RuntimeError("export boom")
-            return []
-
     world, dh = _small_dev_world("en-1")
     qs, _ = score.load_dataset(DEV)
 
