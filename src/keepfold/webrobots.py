@@ -1,4 +1,4 @@
-"""robots.txt rules for web clips (W3), RFC 9309. Standard library only; no network here: the
+"""robots.txt rules for web clips, RFC 9309. Standard library only; no network here: the
 fetcher (webfetch) passes in a `load` function and decides what a failed request means.
 
 The file is read as text (the caller reads at most 500 KiB). Groups are picked by `User-agent`:

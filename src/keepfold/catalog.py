@@ -1,4 +1,4 @@
-"""Concept catalog: domain -> area -> concept, name resolution and dedup (SPEC §0 U2/U3, §4).
+"""Concept catalog: domain -> area -> concept, name resolution and dedup.
 
 `catalog.yaml` is the machine-readable mirror of domains/, areas/ and concepts/. Every write
 goes through `keepfold.vault` (lock + atomic replace).
@@ -590,7 +590,7 @@ def inbox_add(vault: Vault, name: str, context: str = "") -> str:
     today = local_day(dt.datetime.now(dt.UTC))  # the 04:00 rollover, like the journal
     line = f"- [ ] {name} ({context}, {today})" if context else f"- [ ] {name} ({today})"
 
-    def add(text: str) -> str:  # B13: reruns on the reread page if the owner edited it
+    def add(text: str) -> str:  # reruns on the reread page if the owner edited it
         lines = text.rstrip("\n").split("\n")
         if any(ln.startswith(f"- [ ] {name} (") for ln in lines):
             return text

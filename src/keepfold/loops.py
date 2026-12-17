@@ -1,5 +1,5 @@
-"""Open loops, decision follow-ups and idea resurfacing (SPEC §0 U7). Passive, read-only,
-except `from_notes`: an imported note's TODO: and Action: lines become open loops (G5b-10)."""
+"""Open loops, decision follow-ups and idea resurfacing. Passive, read-only,
+except `from_notes`: an imported note's TODO: and Action: lines become open loops."""
 
 from __future__ import annotations
 
@@ -180,7 +180,7 @@ def resurface(vault: Vault, today: str, limit: int = 3, events=None, created_of=
     return out[: max(1, int(limit))]
 
 
-# ---- G5b-10: TODO: and Action: lines in imported notes become open loops ---------------------
+# ---- TODO: and Action: lines in imported notes become open loops ---------------------
 
 LOOP_DAYS = 30  # only a note changed this recently makes loops: an old folder's first import
 MAX_LOOPS = 25  # new loops per import run or watch pass, so one folder never floods the home map
@@ -330,7 +330,7 @@ def _origin(vault: Vault, pid: str, labels: set[str]) -> str:
 def _known(vault: Vault) -> dict:
     """("p", page id, folded title) and ("o", that page's origin, folded title) -> {id,
     status} of every loop, by its `related` pages: a to-do matches a loop from the same page,
-    or (RR-18's second page of a hand-edited note) from a page of the same note file."""
+    or (the second page of a hand-edited note) from a page of the same note file."""
     from keepfold import importers
     from keepfold.index import _edge_targets
 
@@ -456,7 +456,7 @@ def from_notes():
     return made
 
 
-# ---- R08: pending intentions (an open loop with a cue), served by keepfold_prime -------------
+# ---- pending intentions (an open loop with a cue), served by keepfold_prime -------------
 # An intention is a loop with a `trigger` (a day, a topic phrase or an app name) and optionally a
 # `blocker` ([[page]] to finish first, or free text), `expires` (the last day it may show) and
 # `evidence` (pages, recorded only). Once by default: done, dropped or expired ends it.

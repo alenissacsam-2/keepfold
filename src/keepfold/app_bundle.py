@@ -1,6 +1,6 @@
 """Where the frozen Mac or Linux app lives: its `.app`, the `keepfold` CLI AI apps start, and
 Move to Applications for a Mac app run from Downloads or the DMG (translocated), whose path is
-temporary (port DESIGN.md §4.1)."""
+temporary."""
 
 from __future__ import annotations
 

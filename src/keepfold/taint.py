@@ -1,6 +1,6 @@
 """`keepfold taint`: the plugin's PostToolUse hook records that Claude read outside text with a
 tool that is not Keepfold (web, browser, mail, other MCP servers). The MCP server treats a fresh
-marker as exposure (session.SessionManager._check_taint), so claim tiers see it. R7: Codex
+marker as exposure (session.SessionManager._check_taint), so claim tiers see it. Codex
 CLI's PostToolUse and Gemini CLI's AfterTool hooks (keepfold.ai_apps) run it the same way.
 
 This module is also the `keepfold` console entry: `keepfold taint` runs here without importing
@@ -23,14 +23,14 @@ from pathlib import Path
 MARKER = ".keepfold/taint"
 # Keepfold's own servers, the Claude desktop app's one-word `ccd_*` servers (not ccd_session_mgmt:
 # it returns other chats' text), widgets, schedules and the savvy-progress bar, whose tools
-# return no outside text (review r4 M4).
+# return no outside text.
 # Desktop Commander, Windows-MCP, browsers and connectors still count. plugin/hooks/hooks.json's
 # matcher skips the same names (tests/test_taint.py checks they agree); this is the backstop.
 EXCLUDED = re.compile(
     r"^mcp__(keepfold|plugin_keepfold_keepfold|ccd_[^_]*|visualize|scheduled-tasks|"
     r"savvy-progress)__"
 )
-# R7: Keepfold's own tools as Gemini CLI names them (`mcp_<server>_<tool>`); its AfterTool hook's
+# Keepfold's own tools as Gemini CLI names them (`mcp_<server>_<tool>`); its AfterTool hook's
 # matcher skips them too. Codex CLI names MCP tools as Claude Code does (EXCLUDED covers it).
 GEMINI_OWN = re.compile(r"^mcp_keepfold_")
 
@@ -185,7 +185,7 @@ def _config_lock():
                     lock.unlink()
                     continue
             except OSError:
-                pass  # gone, or never creatable (R2-5): wait out the deadline, never spin
+                pass  # gone, or never creatable: wait out the deadline, never spin
             if time.monotonic() >= deadline:
                 why = (
                     "is held by another Keepfold process"
@@ -222,7 +222,7 @@ def write_config(data: dict | Callable[[dict], dict]) -> Path:
     path = _config_path()
     fresh = not path.parent.exists()
     path.parent.mkdir(parents=True, exist_ok=True)
-    if fresh and sys.platform != "win32":  # G22: only a new folder; an old one stays as it is
+    if fresh and sys.platform != "win32":  # only a new folder; an old one stays as it is
         os.chmod(path.parent, 0o700)
     with _config_lock():
         try:
@@ -378,7 +378,7 @@ def _same_dir(a, b) -> bool:
 def _vault_root() -> Path | None:
     """The vault the hooks write to: the configured one. KEEPFOLD_VAULT counts only when it names
     that vault or none is configured, so a project's env cannot point the hooks at its own
-    folder (review RR-16)."""
+    folder."""
     v = config().get("vault")
     env = os.environ.get("KEEPFOLD_VAULT")
     if env and (not v or _same_dir(env, v)):
@@ -415,7 +415,7 @@ def session_dirs(cwd=None) -> tuple:
     return cwd or os.getcwd(), os.environ.get("CLAUDE_PROJECT_DIR")
 
 
-# SEC8 (D6 fix 8): a Bash command that can reach the network, judged from its text alone.
+# A Bash command that can reach the network, judged from its text alone.
 # shortcut: a word list, not a shell parser. It misses a script or program that fetches by itself
 # (`uv run x.py`, `python -c` without these words, `make`), aliases, functions and commands built
 # from variables or encodings, and UNC paths; it also fires on these words inside quoted text
@@ -444,7 +444,7 @@ def _inside(path: str, dirs: tuple) -> bool:
 
 
 def _exposes(tool: str, hook: dict) -> bool:
-    """SEC8: whether this tool call brought outside text in. A `Read` outside the session's
+    """Whether this tool call brought outside text in. A `Read` outside the session's
     project and a `Bash` command that can reach the network do; so does anything else the
     matcher let through (`Task`, web tools, other MCP servers). Unreadable input counts."""
     args = hook.get("tool_input") if isinstance(hook.get("tool_input"), dict) else {}
@@ -479,7 +479,7 @@ def _exposing(raw: str) -> tuple[str, dict] | None:
     return tool, hook
 
 
-REFRESH_S = 300  # an exposed session rewrites its marker at most this often (SEC8 round 2)
+REFRESH_S = 300  # an exposed session rewrites its marker at most this often
 # config.yaml's top-level `vault:` value, block (`vault: X:/V`) or flow (`{exclude: [], vault:
 # X:/V}`, which write_config's dump gives a config of scalars and lists), plain or quoted
 VAULT_LINE = re.compile(
@@ -539,7 +539,7 @@ def run(raw: str) -> bool:
         )
         return True
     except Exception as e:  # noqa: BLE001  (garbage stdin, a busy lock, a secret-scan refusal)
-        from keepfold import crashlog  # G04
+        from keepfold import crashlog  # a hook's stderr is unseen
 
         crashlog.record("taint", e)
         return False

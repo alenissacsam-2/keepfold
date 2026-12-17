@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from mcp.server.mcpserver import MCPServer
 
 
-# R32b: read-only MCP resources the person attaches to a chat by hand (an app's + or @ menu):
+# read-only MCP resources the person attaches to a chat by hand (an app's + or @ menu):
 # the pinned core and each pack (packs.PACKS) at both sizes. Static resources, not a URI
 # template: apps put resources/list in their attach menu, while a template's size would have to
 # be typed in. Nothing else (notes, pages, search stay tools that record what they serve).
@@ -55,7 +55,7 @@ RESOURCE_EMPTY = "Nothing is recorded for this in Keepfold yet."
 
 
 def _resource_uris(core: Keepfold) -> list[str]:
-    """The resources this MCP client may read, by its tools' rules (R12): the core unless
+    """The resources this MCP client may read, by its tools' rules: the core unless
     Keepfold._withheld holds me/core (private, outside the client's profile, or a reader's page
     not shared with work), and a pack only when the client's profile scopes hold all of the
     pack's (packs.PACKS; `general` needs every scope), so an app no profile names gets the core

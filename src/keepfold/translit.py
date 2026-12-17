@@ -153,7 +153,7 @@ def _latin(w: str) -> str:
     u = _units(w, base)
     u = _hindi_schwa(u) if base == _DEVA else u
     latin = "".join(u).replace(SCHWA, "a") or " "
-    # SQ3: a listed loanword also gets its English word (the sound alone says "retio" for radio)
+    # a listed loanword also gets its English word (the sound alone says "retio" for radio)
     return f"{LOAN[w]} {latin}" if w in LOAN and fold(LOAN[w]) != fold(latin) else latin
 
 
@@ -171,7 +171,7 @@ def to_latin(text: str) -> str:
 _H = re.compile("(?<=[b-df-gj-np-tv-z])h+")  # h after a consonant (kh, bh, th, sh, ch...)
 _TWICE = re.compile(r"([a-z])\1+")
 _TAIL = re.compile(r"(?<=[a-z])[aeu]+\b")  # Hindi's lost schwa, Malayalam's final u and e
-# SEARCH5: in a word of 5+ letters once repeats are one, a y between letters and an e before a
+# in a word of 5+ letters once repeats are one, a y between letters and an e before a
 # vowel (or such a y) are an i: biryani, biriyani and ബിരിയാണി meet as "biriani", video and
 # वीडियो as "vitio". Not in shorter ones: क्या (kya), किया (kiya) and की (ki) would meet
 _I = re.compile("(?<=[a-z])y(?=[a-z])|e(?=[aeiou]|y[a-z])")
@@ -218,7 +218,7 @@ def _word_key(w: bytes) -> str:
 def columns(names: str, body: str) -> tuple[str, str, str, str]:
     """A page's phonetic row (`index.PHON`) from its normalised names (title, aliases) and
     body (headings, text): the skeletons of its Devanagari and Malayalam words in the names
-    and in the body, of its Latin names, and (SEARCH5, for `index.phw`) each distinct skeleton
+    and in the body, of its Latin names, and (for `index.phw`) each distinct skeleton
     of VARIANT_MIN+ letters of its body's ASCII words. The last two meet a query in script, and
     a Latin word only when the keyword arm finds no page for it (`semantic._phon_terms`)."""
     names_s, body_s = (

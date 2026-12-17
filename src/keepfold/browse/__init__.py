@@ -1,4 +1,4 @@
-"""The browse brain (docs/design/browse-brain.md): the owner's browser history, read on this
+"""The browse brain: the owner's browser history, read on this
 machine only, filtered (`privacy`) and turned into Keepfold pages (`build`). `sources` finds and
 reads the browsers' own SQLite files; `lists` holds the built-in domain and word lists.
 

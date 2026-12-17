@@ -1,4 +1,4 @@
-"""G28: a syllabus (PDF, .docx, .ics, .md or .txt) read for PROPOSALS, never for pages. `read`
+"""A syllabus (PDF, .docx, .ics, .md or .txt) read for PROPOSALS, never for pages. `read`
 gives the file's cleaned text, `extract` finds topics (headings) and dated assessments (a line
 with an assessment word and a date), `propose` saves the text as one resource page (the source
 every quote is checked against) and logs one `proposed` event per finding

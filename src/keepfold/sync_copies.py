@@ -1,7 +1,7 @@
 """Conflict copies a sync tool leaves beside a file two devices changed (Syncthing, OneDrive,
 Dropbox): `original` names the file a copy stands for, `find` lists a vault's copies for
 `keepfold doctor` and `keepfold lint`. The event log reads its copies itself (events._merged).
-`sync_service` (D15 §3.3) names the sync service a vault folder sits in, and `offline` counts
+`sync_service` names the sync service a vault folder sits in, and `offline` counts
 its cloud placeholders (Windows; "not checked" elsewhere)."""
 
 from __future__ import annotations

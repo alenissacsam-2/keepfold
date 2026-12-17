@@ -1,4 +1,4 @@
-"""R56: the brain's prefetch and its result cache.
+"""The brain's prefetch and its result cache.
 
 The AI app's first MCP call after a hook prime is known in advance. `prime_hook.NEXT` tells it to
 call `keepfold_prime(prompt=<the message>, related_only=true)`, and `prime_hook.NUDGE` (the hook

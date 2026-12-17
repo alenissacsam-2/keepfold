@@ -1,4 +1,4 @@
-"""R3-5: `//pref: <text>`, `//fact: <text>` and `//forget: <text>`, typed by the owner in any
+"""`//pref: <text>`, `//fact: <text>` and `//forget: <text>`, typed by the owner in any
 chat and caught by code, never by the model. Callers pass user turns only, never assistant
 text, tool output or note text: the prime prompt (keepfold_prime and the plugin's prime hook,
 keepfold.prime_hook), a chat_turn's `user` and an imported chat's user turns (chat_import).
@@ -10,7 +10,7 @@ keepfold.prime_hook), a chat_turn's `user` and an imported chat's user turns (ch
   retired to `## Past` (history kept, `keepfold undo` takes it back); none or several, and
   nothing changes: a `tag_forget` event holds the candidates for the app's Review.
 
-Whose typing a tag is decides what it does (`SAID`, D-15): the prime hook's stdin and the app
+Whose typing a tag is decides what it does (`SAID`): the prime hook's stdin and the app
 save at once; a model's text over MCP and an import only propose, as does any tag in a chat
 that read outside text (an exposed session): a pref or fact waits in inbox.md for Approve, a
 forget becomes the Review card. So does a pref or fact whose text reads
@@ -32,13 +32,13 @@ from keepfold.render import plain
 from keepfold.vault import VaultError, scan_secrets
 
 TAG = re.compile(r"(?<![\w:/])//(pref|fact|forget):[ \t]*([^\r\n]*)", re.IGNORECASE)
-# A24: `//off` at the start of a line, outside code, turns memory off for its chat
+# `//off` at the start of a line, outside code, turns memory off for its chat
 OFF = re.compile(r"^[ \t]*//off(?!\w)", re.IGNORECASE | re.MULTILINE)
 MAX_CHARS = 300  # a tag's text
 PAGES = {"pref": ("preferences", "Personal"), "fact": ("profile", "Background")}
 STRONG = 0.6  # of a claim line's content words the forget text must hold
 SHOWN = 5  # candidates on a forget card
-# D-15 (D6 T10, T11): whose //tags are the owner's own typing. The prime hook's stdin (the host
+# whose //tags are the owner's own typing. The prime hook's stdin (the host
 # app's real prompt) and the Keepfold app save at once. Text a model passes over MCP
 # (keepfold_prime, keepfold_log chat_turn), an import and a transcript read later (chat_import)
 # only propose: a pref or fact waits in Review for Approve, a forget is a Review card and
@@ -64,7 +64,7 @@ def promo(text: str) -> bool:
 def find(text: str) -> list[tuple[str, str]]:
     """(tag, text) of each `//pref:`, `//fact:` or `//forget:` in a user turn, in order; the
     text runs to the end of its line, whitespace collapsed; an empty one is skipped. A
-    `<private>` span is dropped first, so a tag inside one is never saved. A24: ("off", "")
+    `<private>` span is dropped first, so a tag inside one is never saved. ("off", "")
     comes first when a line starts with `//off` outside a code span or fence."""
     text = drop_private(text or "")
     out: list[tuple[str, str]] = [("off", "")] if OFF.search(_CODE.sub("", text)) else []
@@ -76,7 +76,7 @@ def find(text: str) -> list[tuple[str, str]]:
 
 
 def off(text: str) -> bool:
-    """A24: does `text` turn memory off for its chat (a line-start `//off`, `find`)?"""
+    """Does `text` turn memory off for its chat (a line-start `//off`, `find`)?"""
     return ("off", "") in find(text)
 
 
@@ -95,7 +95,7 @@ def apply(
     Returns a line per tag acted on; `refused` gets a `refusal` line per tag Keepfold refused."""
     lines = []
     for tag, text, day in items:
-        if tag == "off":  # A24: it saves nothing; its callers turn memory off themselves
+        if tag == "off":  # it saves nothing; its callers turn memory off themselves
             continue
         k = key(tag, text, day)
         if core.log.has_key(k):  # before _call, which would open a session for nothing
@@ -173,8 +173,8 @@ def act(core, tag: str, text: str, said: bool) -> dict:
     if tag == "forget":
         return _forget(core, text, day, said)
     page, section = PAGES[tag]
-    claims.check(text, page)  # G6: before _ensure_section writes the heading
-    if not said or promo(text):  # G-Q9-14: a promotion waits for Approve too
+    claims.check(text, page)  # before _ensure_section writes the heading
+    if not said or promo(text):  # a promotion waits for Approve too
         why = (
             "it reads like a promotion"
             if said
@@ -245,7 +245,7 @@ def _forget(core, text: str, day: str, said: bool) -> dict:
             core.tagged = False
         if "error" in out:
             return out
-        # R10: the sweep from every store can take a minute, longer than a prompt hook may run,
+        # the sweep from every store can take a minute, longer than a prompt hook may run,
         # so the app's periodic pass runs it (forget.run_due); `text` is swept with the line
         core._append(
             "log",

@@ -1,4 +1,4 @@
-"""R71 B3 (F6b): exact BM25 for hot words, from stored postings, with FTS5 as the fallback.
+"""Exact BM25 for hot words, from stored postings, with FTS5 as the fallback.
 
 Above `hot_df` pages a word's FTS5 phrase costs a walk of every posting (the IDF) before any score,
 so `Index.find`, `fts_top` and prime's OR arm score the words that are *hot* (an entry in the
@@ -787,7 +787,7 @@ class Hot:
                 if stop is not None and stop.is_set():
                     return "skip"
                 time.sleep(0.001)  # the GIL goes to a tool call between chunks
-                callgate.yield_now()  # and stays with it while one runs (R71 B8)
+                callgate.yield_now()  # and stays with it while one runs
             r = np.concatenate(rows) if rows else np.zeros(0, np.int64)
             s = np.concatenate(scores) if scores else np.zeros(0)
             o = np.argsort(r, kind="stable")
@@ -824,7 +824,7 @@ class Hot:
         d = np.zeros(top + 1, np.uint32)
         cur = con.execute("SELECT id, sz FROM fts_docsize ORDER BY id")
         while chunk := cur.fetchmany(20000):
-            for rid, sz in callgate.paced(chunk, 500):  # R71 B8: rests for a running call
+            for rid, sz in callgate.paced(chunk, 500):  # rests for a running call
                 d[rid] = varint_sums(sz)
             if stop is not None and stop.is_set():
                 return None

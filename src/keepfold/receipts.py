@@ -1,4 +1,4 @@
-"""RCPT (PLAN 4.1, D19 §4.1, gate G20): memory receipts, a fold over the event log.
+"""Memory receipts, a fold over the event log.
 
 Every write event joins one receipt: an about-me line, a page or an edit an AI app, a //tag
 or the app saved, a chat an import saved, a Night shift entry, and every logged answer or note.
@@ -23,12 +23,12 @@ from keepfold.render import plain
 from keepfold.vault import VaultError
 
 WINDOW = timedelta(minutes=1)
-UNDO_FOR = 3600  # seconds: the toast's Undo (PLAN 4.1); the feed's has no limit
+UNDO_FOR = 3600  # seconds: the toast's Undo; the feed's has no limit
 LINES_MAX = 5  # shown lines per receipt; the counts hold the rest
 NOTES = ("added", "patched")  # a change event that wrote (`keyed`, `format`: bookkeeping)
 READS = ("access",)  # log kinds that record a read (keepfold_as_me's audit), never a write
 PROPOSED = ("proposed", "queued", "queue_done", "edges", "contradiction")  # no page written:
-# night proposals, team queue, the night's typed-link history (R60 G4), disagreement flags (R61)
+# night proposals, team queue, the night's typed-link history, disagreement flags
 
 
 def _payload(e: dict) -> dict:

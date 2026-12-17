@@ -1,4 +1,4 @@
-"""Recall usage log and the offline ranking eval (NEXT.md item 1).
+"""Recall usage log and the offline ranking eval.
 
 `.keepfold/recall-log.jsonl` (tool-private, gitignored, never an event): one row per
 keepfold_recall / keepfold_context(topic) call `{ts, rid, tool, query, ids}` and one per page read

@@ -1,4 +1,4 @@
-"""Anki (R22): one `sources.Source` page per deck, so an agent sees what the owner studies in
+"""Anki: one `sources.Source` page per deck, so an agent sees what the owner studies in
 Anki and how well it is sticking, without a page per card or a second scheduler. Anki's reviews
 never become Keepfold grades (levels.py is untouched).
 

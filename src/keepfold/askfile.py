@@ -1,4 +1,4 @@
-"""Ask this file (C1): a PDF, .docx, .txt or .md the person attaches in the app's Chat.
+"""Ask this file: a PDF, .docx, .txt or .md the person attaches in the app's Chat.
 
 The file lives only in the app server's memory (`Store`): a random id per file, at most
 MAX_FILES at once (the oldest drops), gone on Remove, when the chat is cleared or after IDLE_S
@@ -79,7 +79,7 @@ class File:
     mtime: float
     data: bytes  # .txt and .md: the bytes the notes import reads; else b""
     parsed: tuple | None  # PDF and .docx: the child's parse, as the documents import takes it
-    scan: bool = False  # C2: a PDF read with Windows OCR; its line says "(read from a scan)"
+    scan: bool = False  # a PDF read with Windows OCR; its line says "(read from a scan)"
     id: str = ""
     used: float = 0.0
     vecs: np.ndarray | None = None
@@ -167,7 +167,7 @@ def read(path: Path, name: str) -> File:
         else:
             pages = [got[2]]
         if not "".join(pages).strip():
-            # C2: ocr None is a PDF with no text and no OCR in the child (as before C2); a number
+            # ocr None is a PDF with no text and no OCR in the child; a number
             # means Windows OCR ran and read nothing
             raise ValueError(
                 SCAN

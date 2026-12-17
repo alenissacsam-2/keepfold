@@ -1,4 +1,4 @@
-"""RR-36: every fixed string an agent can see, with its size, and the total per app profile
+"""Every fixed string an agent can see, with its size, and the total per app profile
 (`keepfold agent-text`), so a prompt-budget change shows up in one place. Only what the code and
 the skill ship: server instructions, tool descriptions, `next` hints, SKILL.md, the prime hook's
 templates and the rule-file block; vault text (claims, pages) is never part of it.

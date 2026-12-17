@@ -1,4 +1,4 @@
-"""Reflect pack (docs/design/phase4-wiki.md §7.4): what to review with the learner. Read-only."""
+"""Reflect pack: what to review with the learner. Read-only."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ PORTRAIT_DAYS = 30
 PORTRAIT_SAMPLE = 10
 PORTRAIT_MIN_LINES = 5  # journal lines in the window not written by a session close
 _CONFIRMED = re.compile(r"\(confirmed (\d{4}-\d{2}-\d{2})\)")
-# `(proposed DAY)`, since plan 5a `(proposed DAY, me/<page>)`: the page the app's Approve writes
+# `(proposed DAY)`, later `(proposed DAY, me/<page>)`: the page the app's Approve writes
 _PROPOSED = re.compile(r"\s*\(proposed (\d{4}-\d{2}-\d{2})(?:, me/([a-z-]+))?\)\s*$")
 UNCONFIRMED_DAYS = 60
 
@@ -32,7 +32,7 @@ UNCONFIRMED_DAYS = 60
 def portrait(vault: Vault, catalog, now: dt.datetime) -> dict:
     """me/portrait.md is due when it has no `## YYYY-MM` section in the last 30 days and the
     window holds PORTRAIT_MIN_LINES journal lines besides session-close ones; `pack` is
-    the data to draft the next one from (SPEC §0 U7). Read-only."""
+    the data to draft the next one from. Read-only."""
     today = dt.date.fromisoformat(local_day(now))
     start = today - dt.timedelta(days=PORTRAIT_DAYS)
 
@@ -185,7 +185,7 @@ def reflect(vault: Vault, catalog, now: dt.datetime) -> dict:
     local = now.astimezone().replace(tzinfo=None)
     rows, dropped = unconfirmed(vault, local_day(now))
     events = list(EventLog(vault).iter_events())
-    saved = claims.saved(vault, events, local_day(now))  # v6 T4 + U3
+    saved = claims.saved(vault, events, local_day(now))
     return {
         "unconfirmed": rows,
         "unconfirmed_dropped": dropped,

@@ -1,10 +1,10 @@
-"""The vector store's rows as one flat float32 file, memory-mapped (R71 brief C, R58 T1).
+"""The vector store's rows as one flat float32 file, memory-mapped.
 
 `vecstore.stack` copied every row into a float32 matrix per process (154 MB at 100k chunks).
 Here the rows live in `.keepfold/vectors/<store>-<mgen>.f32` (raw row-major float32, nothing
 else) and each process maps it: the pages are shared through the OS cache and are not private
 bytes. `vectors.db` keeps the rows as float16; the file holds those same values widened, so a
-score is the one the float16 file gave (R58 D1: the float16 to float32 conversion was the whole
+score is the one the float16 file gave (the float16 to float32 conversion was the whole
 cost of a scan, 68 ms at 100k rows against 5 to 10 ms for the product on mapped float32). The
 file is twice the size of the float16 one it replaced; an old `.f16` file is swept at the next
 open or compact.

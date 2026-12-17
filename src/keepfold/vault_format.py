@@ -1,4 +1,4 @@
-"""The vault format stamp, `<vault>/.keepfold/format.json` (D7 §1.3, §2.1, §2.6), and the write
+"""The vault format stamp, `<vault>/.keepfold/format.json`, and the write
 gate every vault lock passes (`Vault._take`). Stdlib only at import: `vault` imports this, and
 the hook loads every `Vault`.
 
@@ -7,7 +7,7 @@ writable, the stamp comes from `keepfold init`, the app or `keepfold.migrations`
 (another thread or process runs `migrations.ensure` on it now: read-only until it ends),
 `too_new` (a newer Keepfold's format: read-only here) and `unreadable` (a stamp that will not
 parse: read-only, run doctor). `pending` lists the `migrations.STEPS` the stamp's `applied`
-does not hold yet; a vault with pending steps stays writable (A5: only the three states above
+does not hold yet; a vault with pending steps stays writable (only the three states above
 refuse), and `migrations.ensure` runs them."""
 
 from __future__ import annotations
@@ -43,7 +43,7 @@ _CACHE: dict[str, tuple[tuple | None, State]] = {}
 _CACHE_LOCK = threading.Lock()
 # vault root (normcased) -> the thread running migrations.ensure on it in this process
 _MIGRATING: dict[str, int] = {}
-# G08: `keepfold app --safe` sets this for the process: every vault lock refuses (read_only)
+# `keepfold app --safe` sets this for the process: every vault lock refuses (read_only)
 SAFE = False
 SAFE_TEXT = "Safe mode: Keepfold is not changing your notes. Restart without --safe to edit."
 UPGRADING = (
@@ -240,7 +240,7 @@ def declared_dirs(root) -> list[str]:
 
 def write_stamp(vault, *, created: bool = False) -> bool:
     """Stamp a vault that has no format.json: a `change` event with payload note "format" in the
-    log first, then the file (D7 §1.3). When the file is gone but such an event exists, the file
+    log first, then the file. When the file is gone but such an event exists, the file
     is rebuilt from the newest one (same vault_id, no new event). `created`: `keepfold init`
     made this vault, so it records this version; else "pre-1.0". False when a stamp exists.
     The vault lock runs check_writable, so a too_new or unreadable vault raises VaultError."""

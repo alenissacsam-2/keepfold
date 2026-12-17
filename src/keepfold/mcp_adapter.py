@@ -1,4 +1,4 @@
-"""Every use of the mcp SDK's internals and provisional APIs, in one file (D7 §4.1), so an SDK
+"""Every use of the mcp SDK's internals and provisional APIs, in one file, so an SDK
 bump (pinned exactly in pyproject.toml) touches only this module: the tool manager, the
 session's `client_params`, the middleware list (provisional: "the signature may change in a 2.x
 minor") and the names the tools' string annotations resolve to. The rest of the package uses
@@ -117,7 +117,7 @@ def add_instructions(server: Any, extra) -> None:
 
 
 def add_profile(server: Any, pick, shape, route) -> None:
-    """TOOLS5 (D-10) tool profiles. `pick(client name)` names the client's profile;
+    """Tool profiles. `pick(client name)` names the client's profile;
     `shape(profile, out)` edits the wire dict of `initialize` or 2026-07-28's `server/discover`
     (the instructions) and `tools/list` in place; `route(pick, name, args)` gives the (name,
     args) a `tools/call` runs, calling `pick` only when it needs the profile. Add it before

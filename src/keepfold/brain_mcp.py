@@ -1,4 +1,4 @@
-"""The brain's `mcp` op (R71 G): one real MCPServer per proxy connection, over the brain's loopback
+"""The brain's `mcp` op: one real MCPServer per proxy connection, over the brain's loopback
 socket. The proxy (keepfold.mcp_proxy) sends one op line, the preamble; the brain answers one ok
 line; from then on both sides carry raw MCP JSON lines (what stdio carries), at most LINE_MAX
 bytes each. The SDK's `stdio_server` is the model for the stream adapter (keepfold.mcp_adapter
@@ -41,7 +41,7 @@ FIELD_MAX = 4096  # one preamble string
 LINE_MAX = 64 << 20  # one MCP line, either way
 CALL_LOCK = threading.Lock()  # one tool call at a time across every client of this brain
 # shortcut: one call at a time across clients (as each process did); upgrade to per-vault
-# read/write locks when R55 measures queueing
+# read/write locks when queueing is measured
 LOCK_WAIT_S = 30.0
 log = LazyLog("keepfold.brain.mcp")
 
@@ -180,7 +180,7 @@ async def serve(conn: Conn, req: dict, vault: Path) -> None:
         )
         if not excluded:  # the index build (a scan when none is fresh) runs while the client's
             server.keepfold.start_index()  # `initialize` is on its way: it is not left to wait
-        if not excluded and pre.role == "owner":  # R17b, as serve() does at start
+        if not excluded and pre.role == "owner":  # as serve() does at start
             from keepfold import forget
 
             forget.sweep_synced(mcp_server.Vault(vault), wait=False)

@@ -1,10 +1,10 @@
-"""R37 T2: the recovery identity, the passphrase rules and the keyring behind sealed backups.
+"""The recovery identity, the passphrase rules and the keyring behind sealed backups.
 
 Everything here plugs into `keepfold.seal` (age v1) through its recipient and identity objects;
 `seal.py` is not changed. A "stanza type" is a recipient class (`wrap`) plus an identity class
 (`stanza_type`, `unwrap`) defined here.
 
-Keys (R37-PLAN D3, D5):
+Keys:
 - The recovery identity is one age X25519 key pair. The private half (`AGE-SECRET-KEY-1...`) lives
   in `credstore` under `backup-recovery`; the public half (`age1...`) is written to config.yaml
   `backup.recovery`. The passphrase-sealed copy of the private half is `recovery-identity.age`, a
@@ -669,7 +669,7 @@ def _parse_state(raw: bytes) -> dict:
     return {"gen": d["gen"], "keys": keys, "shredded": shredded}
 
 
-# ---- KMS adapters (D4) -----------------------------------------------------------------------
+# ---- KMS adapters -----------------------------------------------------------------------------
 
 
 class KeyWrapper(Protocol):

@@ -1,4 +1,4 @@
-"""Teaching-contract helpers: scope `## Domain overrides` to the domains in play (wiki spec §2)."""
+"""Teaching-contract helpers: scope `## Domain overrides` to the domains in play."""
 
 from __future__ import annotations
 

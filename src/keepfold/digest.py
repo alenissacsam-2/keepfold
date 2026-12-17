@@ -1,6 +1,6 @@
-"""`keepfold digest` (council item 9): an on-demand review of chats imported since the last digest.
+"""`keepfold digest`: an on-demand review of chats imported since the last digest.
 
-Never scheduled and no model call (KEEPFOLD-DESIGN.md:48). Each imported chat (claude.ai,
+Never scheduled and no model call. Each imported chat (claude.ai,
 ChatGPT, Gemini, Perplexity: not Claude Code transcripts, whose chats log touches live) that no
 earlier digest listed is mapped to at most MAX_CONCEPTS catalog concepts by the local search
 (`semantic.recall`: the embedder when it is downloaded, keywords otherwise). The index already
@@ -43,8 +43,8 @@ def new_chats(
     since: str | None = None,
     tomb: tombstone.Tombstone | None = None,
 ) -> list[dict]:
-    """Imported chats not in `seen`, newest first: {id, source, updated, title, query}. R17:
-    with `tomb` (keepfold.tombstone), a forgotten chat is left out and a forgotten phrase cut."""
+    """Imported chats not in `seen`, newest first: {id, source, updated, title, query}.
+    With `tomb` (keepfold.tombstone), a forgotten chat is left out and a forgotten phrase cut."""
     tomb = tomb or tombstone.Tombstone()
     out = []
     for p in chats._files():

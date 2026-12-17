@@ -1,4 +1,4 @@
-"""R64 T2: the optional GPU pack, onnxruntime-gpu plus NVIDIA's CUDA 13 and cuDNN wheels, installed
+"""The optional GPU pack, onnxruntime-gpu plus NVIDIA's CUDA 13 and cuDNN wheels, installed
 into its own folder under ~/.keepfold/gpu (never into Keepfold's env: the CPU wheel and the GPU
 wheel are the same module). Only `keepfold model download --gpu` calls `install`."""
 

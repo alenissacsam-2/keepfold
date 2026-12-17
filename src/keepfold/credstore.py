@@ -1,5 +1,5 @@
-"""R74: where the secrets Keepfold holds live. Today the redaction keys (name `redaction-keys`);
-later device keys (R31 M6) and connector credentials.
+"""Where the secrets Keepfold holds live. Today the redaction keys (name `redaction-keys`);
+later device keys and connector credentials.
 
 `get`, `put`, `delete` and `backend` front one store, chosen once per process:
 
@@ -41,7 +41,7 @@ from keepfold.vault import VaultError
 
 SERVICE = "keepfold"
 CODE = "credstore_error"
-FILES = {"redaction-keys": "redaction.key"}  # a name's file where it had one before R74
+FILES = {"redaction-keys": "redaction.key"}  # a name's file where it had one before this store
 _NAME = re.compile(r"[A-Za-z0-9._-]{1,64}")  # also what the macOS command line takes unquoted
 TOOL_TIMEOUT_S = 30
 WIN_MAX_BLOB = 2560  # CRED_MAX_CREDENTIAL_BLOB_SIZE: the stored (base64) blob

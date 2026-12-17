@@ -10,7 +10,7 @@ line-aligned chunks and scores by its best one; pages are re-embedded only when 
 hash changes, and removed pages drop out. An update saves every GROUP chunks, so one stopped by
 its budget (the background runs) goes on where it stopped. The older
 `.keepfold/browse/vectors-private.npz` is read into the store once by `keepfold.browse.legacy`.
-Each search model has its own store (SEARCH4c, `semantic.store_rel`: the fast one's is CACHE).
+Each search model has its own store (`semantic.store_rel`: the fast one's is CACHE).
 """
 
 from __future__ import annotations
@@ -88,8 +88,7 @@ def _files(vault: Vault, say=None) -> dict[str, tuple[str, str]]:
 
 def signature(vault: Vault) -> str:
     """A cheap fingerprint of the browse pages (path, size and mtime of each; no read, no
-    hash), stored with the vectors so a search re-reads the pages only when it changed
-    (review C12)."""
+    hash), stored with the vectors so a search re-reads the pages only when it changed."""
     top = vault.root / "browse"
     rows = []
     for p in sorted(top.rglob("*.md")) if top.is_dir() else []:

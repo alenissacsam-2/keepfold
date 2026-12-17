@@ -1,11 +1,11 @@
-"""Agent X-ray (v9 plan item 6, D5): what keepfold_prime and keepfold_context served each AI app,
-and the owner's Pin and Mute. R27b: also what keepfold_find, keepfold_recall and keepfold_read
+"""Agent X-ray: what keepfold_prime and keepfold_context served each AI app,
+and the owner's Pin and Mute. Also what keepfold_find, keepfold_recall and keepfold_read
 returned, a broad-read flag, a pasted reply traced to the served items, two apps compared.
 
 `.keepfold/xray.jsonl` (tool-private, gitignored, never an event): the last CAP calls, and apart
 the last READ_CAP find, recall and read calls, one row each `{ts, tool, client, served:
 {block: [ids]}, trimmed: {block: [ids]}, chars}` (a prime hook's row adds `rank`, "meaning" or
-"words"; `served.always` is D19 §4.3's tier). Ids and counts only, never text, the prompt,
+"words"; `served.always` is the always tier). Ids and counts only, never text, the prompt,
 the query or a pasted reply. A page is its bare id (`me/profile` for a me/ page), a me/ claim
 is `^c-…`.
 
@@ -38,7 +38,7 @@ _CLAIM = re.compile(r"\^c-[a-z2-7]{5}")
 RING = ".keepfold/xray.jsonl"
 SETTINGS = ".keepfold/xray.json"
 CAP = 500  # calls kept, find, recall and read apart (READ_CAP)
-# R27b: what an app pulls itself, kept apart up to READ_CAP so a busy agent's searches never
+# what an app pulls itself, kept apart up to READ_CAP so a busy agent's searches never
 # push the prime, context, chat-turn, hook and resource rows (review's crowded, unused and use
 # folds read them) out of the ring
 READS = ("keepfold_find", "keepfold_recall", "keepfold_read")
@@ -68,7 +68,7 @@ def record(
     extra: dict | None = None,
 ) -> None:
     """Queue one call row for keepfold.logwriter, which writes it after the tool answers; any
-    error is logged and swallowed. `rank` (D12 B4): how prime ranked Preferences, "meaning" or
+    error is logged and swallowed. `rank`: how prime ranked Preferences, "meaning" or
     "words", kept when given."""
     try:
         row = {
@@ -281,7 +281,7 @@ def view(vault: Vault) -> dict:
     often (`often`, with a `count`; me/ pages, which no one pins or mutes, and READS rows'
     hits left out). Also the
     owner's `profiles`, their cap and `all_scopes` (access.SCOPES), for the scope bar's own
-    save through /api/profiles. R27b: `wide`, the app's broad-read window (`wide`) not yet
+    save through /api/profiles. `wide`, the app's broad-read window (`wide`) not yet
     said Got it to, else None."""
     from keepfold import profiles
     from keepfold.access import SCOPES
@@ -344,7 +344,7 @@ def view(vault: Vault) -> dict:
     }
 
 
-# ---- R27b (G5b-5): the broad-read flag --------------------------------------------------------
+# ---- the broad-read flag --------------------------------------------------------
 def _when(r: dict) -> datetime | None:
     try:
         return datetime.strptime(str(r.get("ts")), TS).replace(tzinfo=UTC)
@@ -446,13 +446,13 @@ def ack(vault: Vault, client: str, end: str) -> None:
         )
 
 
-# ---- R27b (C2): trace a reply -----------------------------------------------------------------
+# ---- trace a reply -----------------------------------------------------------------
 TRACE_CALLS = 10  # an app's latest calls a pasted reply is matched against
 TRACE_HITS = 5
 TRACE_WORDS = 8  # shared words shown per item
 TRACE_BODY = 1500  # characters of a page's body matched, after its title and summary
 TRACE_MAX = 4000  # characters of a pasted reply
-_WORD = re.compile(rf"(?:[^\W_]|[{MARKS}])+")  # the index's words (SEARCH3a)
+_WORD = re.compile(rf"(?:[^\W_]|[{MARKS}])+")  # the index's words
 
 
 def _fold(w: str) -> str:
@@ -566,7 +566,7 @@ def trace(vault: Vault, client: str, text: str) -> dict:
     return {"calls": len(rs), "hits": hits}
 
 
-# ---- R27b (G5b-7): compare two apps -----------------------------------------------------------
+# ---- compare two apps -----------------------------------------------------------
 def _gives(vault: Vault, scopes, id: str, lines: dict[str, dict]) -> bool:
     """May an MCP client with `scopes` be served `id`, by the rules the tools use: a claim by its
     section (access.scope_section), a me/ page whole (scope_page), a vault page by its kind

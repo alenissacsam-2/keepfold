@@ -16,7 +16,7 @@ Facts, read in the MIT hermes-agent clone (formats only, no code taken):
   INTERNAL_LISTING_SOURCES), when `model_config` carries `_delegate_from` (a delegated
   worker), or when the owner hid it (`hidden`).
 
-What each becomes (R81 T20): a memory entry is a `claim`, a skill a `playbook`, a session a
+What each becomes: a memory entry is a `claim`, a skill a `playbook`, a session a
 `chat` (the owner's turns only). They are memrec records landed by `memwrite.Writer`, so a run
 has a batch id, a dry run, a ledger (`.keepfold/imports/hermes.jsonl`) and one-batch undo
 (`keepfold import undo <batch>`); every item passes the secret mask and the tombstone, a claim

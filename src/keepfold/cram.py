@@ -1,4 +1,4 @@
-"""G32 exam-day cram sheet: one printable Markdown page for one dated test, built the night
+"""Exam-day cram sheet: one printable Markdown page for one dated test, built the night
 before from what the vault already holds. A fold, never stored: levels and retrievability come
 from the events now, the gist from the concept's note, the missed answers from its grade events,
 the self-test prompt from a question already asked (never made up). Nothing is written but the

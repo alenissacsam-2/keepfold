@@ -1,4 +1,4 @@
-"""`keepfold concept duplicates` (v6 agenda 8): candidate pairs of catalog concepts that probably
+"""`keepfold concept duplicates`: candidate pairs of catalog concepts that probably
 mean the same thing, each with its evidence and the `keepfold concept merge SRC DST` command to
 run. Read-only: it never merges, writes or downloads. Private concepts (and everything under a
 private domain or area, `planner.hidden`) are left out; concept text is untrusted and printed

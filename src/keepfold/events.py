@@ -1,7 +1,7 @@
 """Append-only evidence log: events/YYYY/MM/<session>.jsonl (docs/tools.md "Event").
 
 Server-stamped fields never come from `fields`; reads skip torn or invalid lines. Every read
-honours the redaction ledger (R17b, keepfold.tombstone: the `redact` events of session
+honours the redaction ledger (keepfold.tombstone: the `redact` events of session
 "redact"): text a forget took is served as "[forgotten]", also in events another device or a
 restored backup brought in before that device saw the forget.
 """
@@ -138,7 +138,7 @@ _BIG_O = re.compile(r"o\(([^)]*)\)")
 
 def norm_answer(s: str) -> str:
     """Lowercase, no backticks or `$`, collapsed whitespace, Big-O spaces removed: the
-    server's answer_key match (§15a.11)."""
+    server's answer_key match."""
     s = " ".join(s.lower().replace("`", "").replace("$", "").split())
     return _BIG_O.sub(lambda m: "o(" + re.sub(r"\s+", "", m.group(1)) + ")", s)
 
@@ -442,7 +442,7 @@ def _scan(path) -> list[os.DirEntry]:
         return []
 
 
-# ---- the shared view (R72 V, R31 M3) ----------------------------------------------------------
+# ---- the shared view ----------------------------------------------------------------------------
 
 _STEP = 256  # the chained id digest is stored at every _STEP-th position
 _H0 = bytes(16)
@@ -741,7 +741,7 @@ class EventLog:
             return view
 
     def changed_from(self, token: Token) -> tuple[str, str] | None:
-        """R31 M3: the smallest (ts, id) of anything that changed among the events of the view
+        """The smallest (ts, id) of anything that changed among the events of the view
         `token` came from, other than events added after its end (a late older event, a rewritten
         or removed file, a conflict copy); ("", "") for a ledger change or an unknown token; None
         when the log only grew."""
@@ -1014,12 +1014,12 @@ def log_assessment(
     error_type: str | None = None,
     **stamp,
 ) -> dict:
-    """assessment_result (§15a.5): create the note if missing, set outcome/score, log the event.
+    """assessment_result: create the note if missing, set outcome/score, log the event.
     `error_type` (planner.ERROR_TYPES, checked by the caller) stays in the event only.
 
     `stamp` (mode, grader, now) passes through to EventLog.append.
     """
-    check_assessment_result(score, date)  # B10: before the note exists
+    check_assessment_result(score, date)  # before the note exists
     if company is not None and not isinstance(company, str):
         raise invalid("company must be text.")
     payload = {"kind": "assessment_result", "assessment": assessment, "outcome": outcome}
@@ -1062,7 +1062,7 @@ def void_event(
     Returns (void event, target event); `stamp` (mode, grader, now) goes to EventLog.append."""
     if not isinstance(reason, str) or not reason.strip():
         raise invalid("reason is required.")
-    with log.vault.lock():  # B11: two voids of one event must not both pass the check
+    with log.vault.lock():  # two voids of one event must not both pass the check
         events = list(log.iter_events())
         target = next((e for e in events if e["id"] == event_id), None)
         if target is None:
@@ -1130,7 +1130,7 @@ _LESSON_KEYS = ("playbook", "verdict", "evidence")
 
 
 def lesson_outcome_payload(vault: Vault, p, hidden=frozenset()) -> dict:
-    """R82 L2: the checked payload of a `lesson_outcome` log event, shared by `keepfold_log` and
+    """The checked payload of a `lesson_outcome` log event, shared by `keepfold_log` and
     `keepfold lessons outcome`. Only playbook, verdict and evidence are read; every other key,
     each server-stamped name included, is refused. An unknown id, a page that is no playbook (a
     `note` tagged `playbook`) and a private page all get one message, so a reply never says a

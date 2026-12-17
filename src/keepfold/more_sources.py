@@ -1,4 +1,4 @@
-"""Three `keepfold import` sources on `sources.Source` (v9 item 14): documents, the owner's git
+"""Three `keepfold import` sources on `sources.Source`: documents, the owner's git
 repos and reading highlights. Each page is short, dated and says what it is in its first line,
 so the local Chat (a small model reading a few ~700-character passages) can answer from it.
 
@@ -10,7 +10,7 @@ so the local Chat (a small model reading a few ~700-character passages) can answ
   (`keeps_edits`).
   .md/.txt go through importers.note_item, keyed as notes are, so a
   note imported before is a duplicate here. Encrypted, scanned (no text) and oversized files are
-  skipped with the reason. C2: a scanned PDF's pages are read with the OS's own offline OCR
+  skipped with the reason. A scanned PDF's pages are read with the OS's own offline OCR
   (Windows OCR, macOS Vision, Tesseract on Linux) in the parse child (`_pdf_pages`), and the
   page ends with `ocr_line` (OCR_LINE on Windows).
 - repos: one page per git repo one or two folders down (or the folder itself): the README's
@@ -60,7 +60,7 @@ KEPT = "Keepfold kept the first {} of {} pages."  # a PDF page past DOC_FULL_CHA
 NOT_SUMMARY = re.compile(r"## Page \d+|(?:Keepfold|Keepfold) kept the first \d+ of \d+ pages\.")
 MINED, SHOWN_DECISIONS = 200, 5  # subjects mined per repo; decision cards shown at a time
 DECISIONS = "Decisions in my commits"  # the repo page's section of decision-like subjects
-# RR-9's narrow set: bare remove, drop and rename are left out (too noisy)
+# a narrow set: bare remove, drop and rename are left out (too noisy)
 _DECIDES = re.compile(
     r"\b(decided|decide|decision|chose|choose|switch(?:ed)? to|migrated? to|adopt(?:ed)?|"
     r"deprecated?|replaced? .{1,60}? with|instead of|in favou?r of|default to|moved? to|ADR)\b",
@@ -82,13 +82,13 @@ DOC_SKIPS = (
     "a shortcut, not the file",
     "parse timed out",
 )
-# RR-37: folders never walked (any hidden folder too), and shortcut files that only point at a
+# folders never walked (any hidden folder too), and shortcut files that only point at a
 # document somewhere else (a cloud doc, a link) and hold none of its text
 SKIP_DIRS = frozenset({"node_modules", ".git", ".venv", "__pycache__"})
 POINTERS = (".url", ".lnk", ".gdoc", ".gsheet", ".gslides")
 FOLD_CASE = os.name == "nt"  # Windows folder names ignore case (tests patch it)
 PARSE_TIMEOUT = 30.0  # seconds one PDF or .docx may take in the child before it is a skip
-# C2 limits on Windows OCR of scanned pages (`_pdf_pages`): at most OCR_PAGES pages per file, and
+# Limits on Windows OCR of scanned pages (`_pdf_pages`): at most OCR_PAGES pages per file, and
 # no page started past OCR_BUDGET seconds into the file, so a long scan returns the pages read
 # so far well inside PARSE_TIMEOUT (unchanged) instead of being killed with nothing
 OCR_PAGES, OCR_BUDGET = 100, 20.0
@@ -168,7 +168,7 @@ def _paged(pages: list[str], total: int) -> tuple[str, str]:
 
 @functools.cache
 def _ocr_engine():
-    """C2: this computer's offline OCR as (kind, what it needs), or None: ("windows", Windows'
+    """This computer's offline OCR as (kind, what it needs), or None: ("windows", Windows'
     OcrEngine in the person's own languages), ("vision", None) on macOS when pyobjc's Vision
     imports, ("tesseract", "eng+hin") on Linux (`_tesseract_langs`). The parse child OCRs; the
     server asks only after a page was OCR'd, to name the engine (`ocr_line`). Nothing leaves
@@ -178,7 +178,7 @@ def _ocr_engine():
             from winrt.windows.media.ocr import OcrEngine
 
             engine = OcrEngine.try_create_from_user_profile_languages()
-        except Exception:  # noqa: BLE001 - an import or WinRT failure: no OCR, as before C2
+        except Exception:  # noqa: BLE001 - an import or WinRT failure: no OCR
             return None
         return None if engine is None else ("windows", engine)
     if sys.platform == "darwin":
@@ -222,7 +222,7 @@ def ocr_line(kind: str) -> str:
 
 
 def _ocr(engine, page) -> str:
-    """C2: the text OCR reads in `page`'s images, a line per line read, in reading order; ""
+    """The text OCR reads in `page`'s images, a line per line read, in reading order; ""
     when the page fails, so that one page is skipped, not the file. `engine` is
     `_ocr_engine`'s (kind, what it needs); Windows is the kind otherwise."""
     import asyncio
@@ -256,7 +256,7 @@ def _tesseract_text(images, langs: str) -> str:
 
 def _vision_text(images) -> str:
     """macOS Vision's text in each image, a line per observation, the language found by
-    itself. Checked on a Mac (P3), not in the tests."""
+    itself. Checked on a Mac, not in the tests."""
     import Vision
     from Foundation import NSData
 
@@ -372,7 +372,7 @@ def _pdf_pages(data: bytes, limit: int) -> tuple[str, str, list[str], int, int |
 def _has_images(page) -> bool:
     try:
         return len(page.images) > 0
-    except Exception:  # noqa: BLE001 - a damaged resource: no OCR, the page as before C2
+    except Exception:  # noqa: BLE001 - a damaged resource: no OCR, the page unchanged
         return False
 
 
@@ -434,7 +434,7 @@ def _child_argv() -> list[str]:
 
 
 class _Parser:
-    """RR-37: PDF and .docx parsing in a child process (`_child_argv`), so a hostile file that
+    """PDF and .docx parsing in a child process (`_child_argv`), so a hostile file that
     hangs or crashes pypdf is one "parse timed out" (or "unreadable") skip after
     PARSE_TIMEOUT, not a hung import. One child serves the whole walk; a timeout kills it and
     the next document starts a new one."""

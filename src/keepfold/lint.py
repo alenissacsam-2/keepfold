@@ -1,4 +1,4 @@
-"""Vault lint (docs/design/phase4-wiki.md §3): candidate problems for the model to fix.
+"""Vault lint: candidate problems for the model to fix.
 
 Read-only; returns at most MAX_FINDINGS findings `{kind, id, detail}`, most severe kinds first
 (SEVERITY), noisy kinds capped (KIND_CAP), plus per-kind totals before the cut. Private notes are
@@ -44,8 +44,8 @@ SEVERITY = (
     "unlinked_mention",
 )
 KIND_CAP = {"unlinked_mention": 10, "weak_summary": 10, "too_specific": 10, "stale_lesson": 10}
-STALE_LESSON_DAYS = 90  # R82 L4: a playbook unused this long, whose cue or evidence page moved on
-# RR-26: a summary is what search and prime show; one that only restates the title, or is a
+STALE_LESSON_DAYS = 90  # a playbook unused this long, whose cue or evidence page moved on
+# a summary is what search and prime show; one that only restates the title, or is a
 # few words, adds no words to be found by
 SUMMARY_MIN_CHARS, SUMMARY_TITLE_OVERLAP = 30, 0.7
 # `keepfold lint --findability`: words of a page's second chunk that must find it in the top N
@@ -63,7 +63,7 @@ _BARE_LINK_RE = re.compile(r"^[-*+]\s*\[\[[^\]]*\]\]\s*$")  # a ## Links bullet 
 # topic, not by concept, and its text is not the user's to link: no covers or mention findings
 _IMPORTED_RE = re.compile(r"^(?:Timeline: .*?· )?Source: [^\n·]+", re.MULTILINE)
 
-# R82 L6: a lesson that names one file, person, answer or prompt will not fire again (or leaks);
+# a lesson that names one file, person, answer or prompt will not fire again (or leaks);
 # Evidence and Confidence are meant to be specific, so they are never read
 RULE_HEADINGS = ("Cue", "Steps", "Pitfalls", "Done when")
 EXEMPT_HEADINGS = ("Evidence", "Confidence")
@@ -115,7 +115,7 @@ def too_specific(body: str, person_titles=()) -> list[str]:
 
 
 def stale_lesson(n, by_id: dict[str, list], used: dict, now: dt.datetime) -> str:
-    """R82 L4: why playbook `n` may be stale, else "". No live `lesson_outcome` in
+    """Why playbook `n` may be stale, else "". No live `lesson_outcome` in
     STALE_LESSON_DAYS days (none ever, with its file that old: `used` is lesson_health.health),
     and a page its Cue or Evidence links changed after its last use (after its own file date when
     never used), or its Evidence links a page that no longer exists. A private page's name is
@@ -213,7 +213,7 @@ def lint_report(
     scan = _mention_scanner(mention) if mention else None
     from keepfold import lesson_health
 
-    used = lesson_health.health(EventLog(vault).iter_events())  # R82 L4: last use of a playbook
+    used = lesson_health.health(EventLog(vault).iter_events())  # last use of a playbook
     people = [
         t
         for n in notes
@@ -315,7 +315,7 @@ def lint_report(
             )
     from keepfold.night import nli
 
-    for f in nli.pending(vault, today):  # R61 D9: the night's waiting flags, ids only (no text)
+    for f in nli.pending(vault, today):  # the night's waiting flags, ids only (no text)
         ids = [f["a"]["page"], f["b"]["page"]]
         if not set(ids) & (withheld | private_ids):
             add(
@@ -355,7 +355,7 @@ def weak_summary(fields: Mapping) -> str:
 
 
 def findability(vault: Vault, embed=None) -> list[dict]:
-    """RR-26, report only: `{kind: not_findable, id, detail}` per page (not private or hidden;
+    """Report only: `{kind: not_findable, id, detail}` per page (not private or hidden;
     an imported chat ranks as any page here) with a second chunk whose first PROBE_WORDS
     words, as a recall query, do not put it in the top FINDABLE_TOP. No graph
     hops; keyword only when `embed` is None. Never writes a page."""

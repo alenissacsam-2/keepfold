@@ -1,4 +1,4 @@
-"""S3: when the user states the asked attribute on several days, their newest own statement goes
+"""When the user states the asked attribute on several days, their newest own statement goes
 first. Among the hits whose page holds a sentence in the user's own voice that states the asked
 attribute (every content term of the question), the slots those hits hold are refilled newest
 page first; same-day pages keep their order and every other hit keeps its slot. Nothing is

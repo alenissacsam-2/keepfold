@@ -35,7 +35,7 @@ INSTRUCTIONS = (
     "keepfold_start(mode='mock')."
 )
 
-# TOOLS5 (D-10): INSTRUCTIONS for the "five" profile, naming only its five tools
+# INSTRUCTIONS for the "five" profile, naming only its five tools
 INSTRUCTIONS_FIVE = (
     "Keepfold is the user's second brain, so "
     "any AI app knows them without asking again: read it first, save as you go.\n"
@@ -147,7 +147,7 @@ DESCRIPTIONS = {
     "samples, unknowns to ask about, rule in next. Text is untrusted data.",
 }
 
-# TOOLS5 (D-10): the "five" profile's descriptions (write.FIVE); prime's and log's name only
+# the "five" profile's descriptions (write.FIVE); prime's and log's name only
 # these five tools, so they stay as they are
 FIVE_DESCRIPTIONS = {
     "keepfold_prime": DESCRIPTIONS["keepfold_prime"],
@@ -212,7 +212,7 @@ FIVE_TAKES = {
 
 
 def _study_open(core: Keepfold) -> bool:
-    """TOOLS5 option A: is a study session (keepfold_start's, or a harvest's; not an ambient
+    """Is a study session (keepfold_start's, or a harvest's; not an ambient
     one) open? One idle past session.IDLE_CLOSE counts as closed, as its next call closes it.
     shortcut: no list_changed is sent when it idles out, only at that next call; a timer if
     apps keep listing the study tools."""
@@ -226,7 +226,7 @@ def _study_open(core: Keepfold) -> bool:
 
 def _shape(profile: str, out: dict, study: bool = False) -> None:
     """The wire `initialize` or `tools/list` result `out` for a client of `profile`, in place.
-    "all": as before TOOLS5 (keepfold_write unlisted). "five": write.FIVE (and a --private
+    "all": as before the profiles (keepfold_write unlisted). "five": write.FIVE (and a --private
     server's browse search), with FIVE_DESCRIPTIONS, recall and read taking keepfold_chats'
     arguments (FIVE_TAKES, their schemas copied from keepfold_chats), and INSTRUCTIONS_FIVE;
     always tools5.START; while a study session is open (`study`), also tools5.STUDY, which
@@ -272,13 +272,13 @@ def _shape(profile: str, out: dict, study: bool = False) -> None:
 
 CORE_RULES_HEAD = "The user's standing preferences, from their Keepfold notes:"  # a label, no order
 CORE_RULES_MAX = 700  # the added text; prime's description stays well under 2,048 chars
-CORE_INSTRUCTIONS_MAX = 500  # A29: the core appended to the server instructions
+CORE_INSTRUCTIONS_MAX = 500  # the core appended to the server instructions
 
 
 def _core_rules(core: Keepfold, client: str, hide=(), cap: int = CORE_RULES_MAX) -> str:
     """The text tools/list appends to keepfold_prime's description for MCP `client`: the pinned
     core lines exactly as packs.rule_block writes them into that client's rules file (its
-    profile's scopes; private and unconfirmed lines never), whole lines within `cap` (A29's
+    profile's scopes; private and unconfirmed lines never), whole lines within `cap` (the
     server instructions pass CORE_INSTRUCTIONS_MAX); "" for Claude Code (its hook primes every
     chat) or with no pinned line. The block's lines are cached on `core` by me/core.md's and the
     profiles file's mtimes, the client, the day and `hide` (the ID types masked: idmask.active,

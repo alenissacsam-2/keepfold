@@ -1,4 +1,4 @@
-"""TOOLS5 (D-10): text naming an old tool, rewritten for a client of the "five" profile. Plain
+"""Text naming an old tool, rewritten for a client of the "five" profile. Plain
 `re` only, so the Claude Code prime hook can import it without the MCP server
 (keepfold.tools.write imports the whole tool core, about 1.5 s on a cold hook)."""
 
@@ -6,10 +6,10 @@ from __future__ import annotations
 
 import re
 
-# TOOLS5 option A: what "five" also lists while a study session (keepfold_start's) is open
+# what "five" also lists while a study session (keepfold_start's) is open
 STUDY = ("keepfold_start", "keepfold_ask", "keepfold_grade", "keepfold_end", "keepfold_reflect")
-# listed by "five" at all times (owner, 30 Nov): an app that refuses unlisted tools (Claude Code)
-# could not start a session otherwise (G24 item 12)
+# listed by "five" at all times: an app that refuses unlisted tools (Claude Code)
+# could not start a session otherwise
 START = "keepfold_start"
 
 # Text naming an old tool, rewritten for the "five" profile (in order): the skill's five variant

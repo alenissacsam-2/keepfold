@@ -18,7 +18,7 @@ Project-file drawers never land. A triple about the user is an `ai` claim, any o
 into one summary page per entity. Revisions are never read into a record.
 
 Unverified: the user rule (entity type "user" or "self", or the name "user", "me", "i",
-"myself") was written from the brief, not from a real palace (T22 checks it).
+"myself") was written from the brief, not from a real palace, and has not been checked against one.
 
 Shortcut: all rows are read and held before the first record (a contradiction needs every
 triple, a group needs every chunk). The size is bounded by `memrec.MAX_TOTAL` and 1,000,000 rows.

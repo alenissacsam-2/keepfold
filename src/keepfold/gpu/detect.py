@@ -1,4 +1,4 @@
-"""R64 T1: what NVIDIA GPU this machine has, read from `nvidia-smi`. Only `state` starts a process,
+"""What NVIDIA GPU this machine has, read from `nvidia-smi`. Only `state` starts a process,
 never an import; any failure reads as "no NVIDIA GPU found"."""
 
 from __future__ import annotations

@@ -1,5 +1,5 @@
-"""R64 T3: the GPU embedding child, `python -m keepfold.gpu.worker PRESET PACK GPU_MB`. It loads the
-preset's model on the CUDA provider from the GPU pack and answers one batch per stdin line (D11):
+"""The GPU embedding child, `python -m keepfold.gpu.worker PRESET PACK GPU_MB`. It loads the
+preset's model on the CUDA provider from the GPU pack and answers one batch per stdin line:
 stdin, a JSON line `{"texts": [...]}` (already prefixed by the parent); stdout, an 8-byte header
 (uint32 n, uint32 d, little-endian) then n*d float32 rows. The first stdout line is the hello,
 `{"ok": true, "providers", "ort"}` or `{"ok": false, "why": <exception type name>}`. EOF on stdin
@@ -17,7 +17,7 @@ from typing import BinaryIO
 
 import numpy as np
 
-BATCH = 32  # the GPU batch for both presets (G0); the CPU fallback keeps the preset's own
+BATCH = 32  # the GPU batch for both presets; the CPU fallback keeps the preset's own
 
 
 def serve(
@@ -80,8 +80,8 @@ def start(preset: str, pack: str, gpu_mb: int) -> tuple[Callable[..., np.ndarray
 
 
 def _lower() -> None:
-    """D10, only after the hello: started below normal, a busy box starved the model load past the
-    handshake (14 Dec, all cores busy: hello in 1125 s below normal, 24 s at normal)."""
+    """Only after the hello: started below normal, a busy box starved the model load past the
+    handshake (all cores busy: hello in 1125 s below normal, 24 s at normal)."""
     if hasattr(os, "nice"):
         os.nice(10)
     elif sys.platform == "win32":

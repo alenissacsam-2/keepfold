@@ -1,10 +1,10 @@
-"""Built-in lists for the browse privacy filter (docs/design/browse-brain.md §2). Modest on
+"""Built-in lists for the browse privacy filter. Modest on
 purpose: a domain here matches itself and its subdomains; the user's own lists live under
 `browse:` in ~/.keepfold/config.yaml. Nothing is downloaded."""
 
 from __future__ import annotations
 
-# §2.1 hard drop: sign-in and account hosts; AUTH_WORDS match any word of a decoded path
+# hard drop: sign-in and account hosts; AUTH_WORDS match any word of a decoded path
 # segment or host label ("/wp-login.php", "/%6Cogin", "/customer_login")
 AUTH_HOSTS = frozenset(
     {
@@ -50,7 +50,7 @@ AUTH_WORDS = frozenset(
     }
 )
 
-# §2.1 payment, checkout and bank pages: PAY_WORDS match a part's first word (or first two
+# payment, checkout and bank pages: PAY_WORDS match a part's first word (or first two
 # joined), BANK_WORDS any word; a host label containing BANK_LABEL drops too, and so does a title
 # holding one of BANK_TITLES
 PAY_HOSTS = frozenset(
@@ -121,7 +121,7 @@ BANK_HOSTS = frozenset(
     }
 )
 
-# §2.1 webmail: kept as the site name only, never the subject
+# webmail: kept as the site name only, never the subject
 WEBMAIL_HOSTS = frozenset(
     {
         "mail.google.com",
@@ -138,7 +138,7 @@ WEBMAIL_HOSTS = frozenset(
     }
 )
 
-# §2.1 query keys that carry secrets (a key containing one of SECRET_PARTS counts too)
+# query keys that carry secrets (a key containing one of SECRET_PARTS counts too)
 SECRET_KEYS = frozenset(
     {
         "token",
@@ -164,7 +164,7 @@ SECRET_PARTS = (
     "signature",
 )
 
-# §2.4 sensitive categories: domains (sure) and words (title, search, channel or URL words,
+# sensitive categories: domains (sure) and words (title, search, channel or URL words,
 # casefolded, any script). A word in STRONG or a host label starting with an ADULT_BRANDS name
 # is sure; any other word hit is a "maybe", which is private just the same. Since the second
 # review a hit only keeps an item's time off the public page (no title is ever public), so the
@@ -388,7 +388,7 @@ CATEGORY_WORDS = {
             "insomnia",
             "concussion",
             "disability",
-            # C1 (v7 review): wider, but never a plain study word
+            # wider, but never a plain study word
             "pcos",
             "pcod",
             "endometriosis",
@@ -580,7 +580,7 @@ PHRASES = {
         "cut myself",
         "cutting myself",
         "hurt myself",
-        # C1: the review's "ways to stop existing" and its kind
+        # "ways to stop existing" and its kind
         "stop existing",
         "don t want to live",
         "dont want to live",
@@ -672,7 +672,7 @@ ADULT_BRANDS = (
 )
 CATEGORIES = tuple(CATEGORY_HOSTS)  # adult first: it wins a tie
 # the categories of v0.1.0, when configs stored `hidden_from_claude`: any category added since
-# is local for such a config (C9: the cloud allowlist `cloud_categories` replaced it)
+# is local for such a config (the cloud allowlist `cloud_categories` replaced it)
 CATEGORIES_V1 = ("adult", "health", "money", "betting", "dating", "sexuality", "drugs", "selfharm")
 STRONG_STEMS = ("porn", "onlyfans", "xvideo", "xhamster")  # a word starting so is a sure adult hit
 # Normalisation for matching only: look-alike letters and common leetspeak
@@ -687,7 +687,7 @@ CONFUSABLES = str.maketrans(
 )
 LEET = str.maketrans("013457@$", "oieastas")
 
-# §3a site pages: a non-sensitive site taxonomy. A sensitive category (`privacy.category` on the
+# site pages: a non-sensitive site taxonomy. A sensitive category (`privacy.category` on the
 # host) always wins over it; the local LLM may only name one of these or a sensitive category.
 SITE_CATEGORIES = (
     "programming",

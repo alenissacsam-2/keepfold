@@ -1,9 +1,9 @@
-"""`keepfold eval all`: one eval report and its paired history (v6 CONSENSUS "one eval history").
+"""`keepfold eval all`: one eval report and its paired history.
 
 `.keepfold/eval-history.jsonl` (tool-private, gitignored): one row per metric per run,
 `{date, git_sha, index, metric, variant, value, n, baseline_value}`. Numbers only, never a
 query or page text. The recall eval replays old queries on today's index, which grows, so
-absolute numbers from different days are not comparable (panel X4). A run therefore pairs
+absolute numbers from different days are not comparable. A run therefore pairs
 only with rows of the same local `date` and `index` (a hash of the indexed files' size and
 mtime, and whether vectors were used): `baseline_value` is `current` for each recall variant
 (the constant base-rate Brier for learning), and the printer shows each metric's delta against

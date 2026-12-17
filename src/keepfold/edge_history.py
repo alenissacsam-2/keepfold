@@ -1,11 +1,11 @@
-"""R60 D8: the history of the typed frontmatter edges (parent, related, covers ...; never the body
+"""The history of the typed frontmatter edges (parent, related, covers ...; never the body
 `mentions`), as events. The night pass `edges` diffs the index's current typed edges of open pages
 against the fold of the edges events already logged, and logs the difference as `log` events of
 payload kind `edges`, `BATCH` items an event: {"op": "add" | "drop", "src", "dst", "type"}.
 
 `edges_as_of(events, day)` is the pure fold over those events: the links Keepfold knew on `day`.
 It answers for edges the night saw, never for edges older than the first run (its first events
-carry `baseline: True`: "known since this day, start unknown", as R07 reads an unstamped line),
+carry `baseline: True`: "known since this day, start unknown", like an unstamped line),
 and never while the night flag is off. Ranking does not use it. Nothing here is stored beside the
 events, and no id, day, ts or source is stamped here (EventLog and night.record do that).
 

@@ -1,4 +1,4 @@
-"""The local model's checks of titles and search terms (C1), in batches, and when they may run.
+"""The local model's checks of titles and search terms, in batches, and when they may run.
 
 `check` asks about BATCH texts per call (`localllm.Runner.classify_many`, a numbered JSON
 reply); a reply that leaves lines out is asked again in halves, down to one text per call

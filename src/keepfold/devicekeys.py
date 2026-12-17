@@ -1,11 +1,11 @@
-"""R77 (R37 T8): device keys, the signed device list and the sync envelope. No transport: the bundle
+"""Device keys, the signed device list and the sync envelope. No transport: the bundle
 and its signature are bytes for a later transport to carry.
 
-Keys (R37-PLAN D7). Each device holds two key pairs that are never derived from each other: an
+Keys: each device holds two key pairs that are never derived from each other: an
 Ed25519 `device-sign` key and an X25519 `device-seal` key (an age recipient, through `seal.py`).
 The private halves live in `credstore` under those two names and leave it only as a signing or an
 opening call here. `kid`, a device's id, is the first 16 hex characters of SHA-256 of the raw
-Ed25519 public key (the `dev` R31 M6 puts in events).
+Ed25519 public key (the `dev` field of events).
 
 The device list `<vault>/.keepfold/devices.json` holds public halves only:
 

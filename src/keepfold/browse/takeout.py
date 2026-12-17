@@ -170,7 +170,7 @@ def records(path: Path) -> Rows:
             out.skipped += skipped
             if not isinstance(data, list | Iterator):
                 raise VaultError("invalid_argument", f"{name} should hold a list of activity rows.")
-            out += [v for e in data if (v := _visit(e, de))]  # C11: a big file streams here
+            out += [v for e in data if (v := _visit(e, de))]  # a big file streams here
         except (OSError, ValueError, zipfile.BadZipFile) as e:
             raise VaultError("invalid_argument", f"Cannot read {name}: {e}") from None
     out.sort(key=lambda v: v.start)

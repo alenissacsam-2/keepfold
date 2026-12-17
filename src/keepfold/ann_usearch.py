@@ -1,4 +1,4 @@
-"""R58 T4u: the USearch tier behind the `ann` seam. Above `ann.EXACT_LIMIT_ROWS` chunk rows it picks
+"""The USearch tier behind the `ann` seam. Above `ann.EXACT_LIMIT_ROWS` chunk rows it picks
 the candidate pages of a query from an HNSW index; the caller rescores them with exact cosines
 (`ann.top_rows`), so this tier never decides a score.
 

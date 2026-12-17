@@ -1,4 +1,4 @@
-"""R61 T2: the optional NLI model of the night pass `nli` (Tier M, plan D1 and D2).
+"""The optional NLI model of the night pass `nli` (Tier M).
 
 Two pinned specs, picked by the edition (`spec`): A, mDeBERTa-v3-base-xnli (student and personal;
 MIT, partly trained on ANLI) and B, multilingual-MiniLMv2-L6-mnli-xnli (business; MIT, MNLI and
@@ -28,9 +28,9 @@ from keepfold.vault import VaultError
 
 MARKER = ".complete-nli"
 THREADS, MAX_LEN, BATCH = 2, 256, 16  # statements are at most 300 characters
-THRESHOLD = 0.9  # R61 G: no dev threshold met the bar for either spec, so it stays (contra.md)
+THRESHOLD = 0.9  # no dev threshold met the bar for either spec, so it stays
 FORMS = ("en", "hi-deva", "hi-roman", "ml-mlym", "ml-roman", "zh")
-# a form is on only when the model arm met the bar on it; R61 G (14 Dec 2026): none did, A or B
+# a form is on only when the model arm met the bar on it; none did, A or B
 GATE: dict[str, bool] = dict.fromkeys(FORMS, False)
 
 MISMATCH = (
@@ -42,7 +42,7 @@ MISMATCH = (
 class Spec(NamedTuple):
     tag: str
     repo: str
-    revision: str  # the commit read from the Hugging Face API at build time (G11)
+    revision: str  # the commit read from the Hugging Face API at build time
     sha256: dict[str, str]  # every file to fetch: path in the repo -> sha256
     model: str  # onnx file, tokenizer file: keys of `sha256`
     tokenizer: str
@@ -148,7 +148,7 @@ def seal(s: Spec) -> None:
 
 _DEVA, _MLYM, _HAN = (re.compile(p) for p in ("[ऀ-ॿ]", "[ഀ-ൿ]", "[一-鿿]"))
 # shortcut: a Latin line is Roman Hindi or Malayalam only when it holds one of these words;
-# the gate is off for every form until T4 measures it, upgrade with a real language id then
+# the gate is off for every form until it is measured, upgrade with a real language id then
 _HI_ROMAN = frozenset("hai hain nahi nahin mein hota hoti karta karti kya bhi aur yeh woh".split())
 _ML_ROMAN = frozenset("aanu und undu illa alla ente njan".split())
 

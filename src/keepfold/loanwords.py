@@ -1,4 +1,4 @@
-"""SEARCH5/SQ3: a small HAND-MADE list of English loanwords students write in Hindi or Malayalam
+"""A small HAND-MADE list of English loanwords students write in Hindi or Malayalam
 script, so "radio" finds "रेडियो" and "റേഡിയോ" (and back) though the sound rules alone put them
 apart ("ratio" and "retio"). `translit._latin` gives each listed script word its English word's
 skeleton as well as its own, so both sides meet in the phonetic arm.

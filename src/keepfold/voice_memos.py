@@ -1,4 +1,4 @@
-"""Sources B, voice memos (RR-30, v9 item 14 part B): a folder of audio files (a phone's voice
+"""Voice memos: a folder of audio files (a phone's voice
 recorder, WhatsApp voice notes copied out) into one private page per memo, transcribed on this
 computer by faster-whisper (CPU, int8, model `MODEL`). Never sent anywhere; the audio is never
 copied into the vault.
@@ -16,7 +16,7 @@ PROMPT_TERMS concept titles and people names, never note text.
 A page is `voice-YYYY-MM-DD-<first words>`: the fact header (When: the date in the file name,
 else the file's date; Summary: the first sentence), then a paragraph per ~PARA_SECONDS of
 speech with [mm:ss] at its start. Keyed by the audio's sha, so an unchanged file is not
-transcribed again; a changed file rewrites its page unless the page was edited (RR-18).
+transcribed again; a changed file rewrites its page unless the page was edited.
 """
 
 from __future__ import annotations

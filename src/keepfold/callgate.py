@@ -1,4 +1,4 @@
-"""R71 B8: tool calls first. A call holds the gate while it runs (`running`); a background loop (the
+"""Tool calls first. A call holds the gate while it runs (`running`); a background loop (the
 index scan, the graph fill, the embedding fill) marks its thread (`background`) and calls
 `paced` or `yield_now` between units of work, outside any lock. While a call runs, the loop
 sleeps a few ms there, so the call does not wait for the GIL behind it. The wait is bounded:

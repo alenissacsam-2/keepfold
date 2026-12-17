@@ -1,10 +1,10 @@
-"""`keepfold export context` (v6 agenda 7): the prime core as a plain Markdown snapshot that the
+"""`keepfold export context`: the prime core as a plain Markdown snapshot that the
 user can paste into other assistants (Gemini, Codex, Cursor). It reuses prime's selection
 (keepfold.prime) with as_me's act-grade rule: only live claims of tier typed or confirmed and not
 labelled (ask), so never `## Past`, `## Not me`, inbox proposals, agent or exposed lines, or a
 yes the model relayed from claims.RELAYED_FROM; lines carry no label. Profile is me/profile's
 `summary:` field, else its act-grade claim lines. Private me/ pages and any line matching a
-secret pattern are left out, as is a line review.unsafe_lines flags (G6) and a profile summary
+secret pattern are left out, as is a line review.unsafe_lines flags and a profile summary
 claims.unsafe flags. It writes nothing in the vault.
 """
 
@@ -54,9 +54,9 @@ def build(vault: Vault, events: list[dict], now: datetime) -> tuple[str, int]:
     }
     rows: dict[str, list] = {"preferences": [], "goals": [], "profile": []}
     skipped = 0
-    unsafe = {(x["page"], x["id"]) for x in review.unsafe_lines(vault, events)}  # G6
+    unsafe = {(x["page"], x["id"]) for x in review.unsafe_lines(vault, events)}
     every = claims.tiers(vault, events)  # live claims only
-    replaced = prime.implicit_fold(vault, events, every)[0]  # S07: a value a newer one replaced
+    replaced = prime.implicit_fold(vault, events, every)[0]  # a value a newer one replaced
     for i, r in enumerate(every):
         keep = keeps.get(r["page"])
         if (
@@ -87,10 +87,7 @@ def build(vault: Vault, events: list[dict], now: datetime) -> tuple[str, int]:
         summary = "" if summary.strip() == prime.PROFILE_TEMPLATE else summary  # no fact in it
         summary = (
             ""
-            if claims.expired(summary, local_day(now))
-            or claims.unsafe(  # G6
-                summary, "profile"
-            )
+            if claims.expired(summary, local_day(now)) or claims.unsafe(summary, "profile")
             else _clean(claims._ANY_ID.sub("", summary), 600)
         )
         sections.append(("Profile", [summary] if summary else rows["profile"]))

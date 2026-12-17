@@ -1,4 +1,4 @@
-"""G27 pocket review file: the due cards as one Markdown file to answer on a phone, then the
+"""Pocket review file: the due cards as one Markdown file to answer on a phone, then the
 answers back in as ordinary grade events. A `When:` line is the learner's claim, kept raw in the
 payload as `claimed_at`; the event's ts is stamped at import."""
 

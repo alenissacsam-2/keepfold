@@ -1,4 +1,4 @@
-"""B5 T1, correct once, fixed everywhere: `find` lists every place one wrong claim lives in the
+"""Correct once, fixed everywhere: `find` lists every place one wrong claim lives in the
 vault and the new line each could get; `propose` sends the fixes Review can hold to Review.
 Nothing here writes a page. Review holds about-me lines only (review.PAGES), so a line on any
 other page is listed with its new line to type in by hand, never queued."""

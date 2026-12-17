@@ -1,4 +1,4 @@
-"""C5: imported AI chat pages live in archive/chats/ (vault.CHAT_ARCHIVE), a folder the vault's
+"""Imported AI chat pages live in archive/chats/ (vault.CHAT_ARCHIVE), a folder the vault's
 .gitignore keeps out of git, so they are in no new commit and no push. They stay `resource`
 pages (Vault.EXTRA_DIRS): iter_notes, the index, find, recall, Chat and the brain map read them
 as before, a private one stays private, and ids (so `[[id]]` links) never change.
@@ -104,7 +104,7 @@ def move(vault: Vault, *, undo: bool = False, dry_run: bool = False) -> dict:
         git = _git(vault, moved, undo)
         if undo:
             vault.remove(vault.root / MARKER)
-        else:  # when, and how many moved (R3-10: the app's Status line reads it)
+        else:  # when, and how many moved (the app's Status line reads it)
             vault.write_text(
                 vault.root / MARKER,
                 f"{datetime.now(UTC).isoformat(timespec='seconds')} {len(moved)}\n",
@@ -124,8 +124,8 @@ UNDO_HOW = "keepfold chats archive --undo"
 
 
 def last_move(vault: Vault) -> dict | None:
-    """R3-10: the archive move's record from MARKER: {day, count, folder, undo}, or None when it
-    never ran, was undone, or moved nothing. A marker from before R3-10 holds only its time: the
+    """The archive move's record from MARKER: {day, count, folder, undo}, or None when it
+    never ran, was undone, or moved nothing. An older marker holds only its time: the
     count is then the pages in the archive now."""
     try:
         parts = (vault.root / MARKER).read_text(encoding="utf-8").split()

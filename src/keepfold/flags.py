@@ -1,4 +1,4 @@
-"""Config switches for Wave B work. Each reads `taint.config().get("<top>")` with a literal key
+"""Config switches. Each reads `taint.config().get("<top>")` with a literal key
 (so doctor's unknown-key scan finds it); a missing, odd-typed or unreadable config gives the
 default."""
 

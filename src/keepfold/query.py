@@ -157,7 +157,7 @@ _KINDS = frozenset(
 )
 _SAW = re.compile(rf"\b(?:watch(?:ed|ing)?|seen|saw|viewed)\b|{WATCHED_IN.pattern}", re.IGNORECASE)
 EPOCH = date(1900, 1, 1)  # "before 3 Nov" starts here: everything before it
-# R07: a decision page's text holds the word "decision" (its `## Decision` heading) and no form
+# a decision page's text holds the word "decision" (its `## Decision` heading) and no form
 # of the verb, so "what did I decide", "फैसला", "theerumanam" and "തീരുമാനിച്ചു" read as that word.
 # The Hindi and Malayalam words always; English "decide" only in a question that also holds a
 # Hindi or Malayalam word ("rehne ke baare mein kya decide kiya tha"), so an English note that
@@ -172,7 +172,7 @@ _DECIDE_IN = re.compile(
 _DECIDE_ALL = re.compile(
     _DECIDE_IN.pattern + r"|\b(?:tay|tai|decid(?:e|es|ed|ing))\b", re.IGNORECASE
 )
-# R07: a word that names a kind of page, not what it is about: "which test do I have in
+# a word that names a kind of page, not what it is about: "which test do I have in
 # December" lists the assessments dated in December (a Wipro page holds no word "test")
 _ASSESSMENT = re.compile(
     rf"\b(?:tests?|exams?|interviews?|oa|assessments?|quiz(?:zes)?)\b"
@@ -211,8 +211,8 @@ class Query(NamedTuple):
     future: bool = False
     bare: bool = False
     span: tuple[int, int] | None = None
-    end: str | None = None  # R07: the range's last day as named, which `hi` cuts at today
-    kind: str | None = None  # R07: the kind of page a bare question names ("which test ...")
+    end: str | None = None  # the range's last day as named, which `hi` cuts at today
+    kind: str | None = None  # the kind of page a bare question names ("which test ...")
 
     @property
     def between(self) -> tuple[str, str] | None:
@@ -333,7 +333,7 @@ def parse(text: str, today: date, first: date | None = None) -> Query:
     if got:
         future = got[0] > today
         lo, hi = got[0].isoformat(), (got[1] if future else min(got[1], today)).isoformat()
-        end = got[1].isoformat()  # R07: "in December" holds a test dated later in the month
+        end = got[1].isoformat()  # "in December" holds a test dated later in the month
         if m := _LOCATIVE.match(text, span[1]):  # "2026-il": no word to search
             span = (span[0], m.end())
     rest = text[: span[0]] + " " + text[span[1] :] if got else text

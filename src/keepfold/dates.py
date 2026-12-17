@@ -554,7 +554,7 @@ _RULES = [  # first match wins. "last week" is the Monday-to-Sunday week before 
     (rf"\bsince\s+(?:in\s+)?({_M})(?:\s+(\d{{4}}))?(?![\w-])", _since_month),
     (rf"\bafter\s+({_DATE})", _after_day),
     (rf"\bbefore\s+({_DATE})", lambda m, t: (None, _day(m[1], t) - _D)),
-    # D20 T1: before or after a month, its year optional as "in July"'s
+    # before or after a month, its year optional as "in July"'s
     (rf"\bbefore\s+(?:in\s+)?({_M})(?:\s+(\d{{4}}))?(?![\w-])", _before),
     (rf"\bafter\s+(?:in\s+)?({_M})(?:\s+(\d{{4}}))?(?![\w-])", _after),
     (r"\b(?:the\s+)?day\s+before\s+yesterday\b", lambda m, t: (t - 2 * _D, t - 2 * _D)),
@@ -620,7 +620,7 @@ def _when(
 def when(text: str, today: date, first: date | None = None) -> tuple[date, date] | None:
     """(first day, last day) named in `text` (today, yesterday, 3 days ago, last week, this
     month, on 12 Nov, in October, since 2026-11-01, after July 2026, ...), or None. `first`:
-    the vault's first day, where "before July 2026" starts (D20 T1); without it that phrase
+    the vault's first day, where "before July 2026" starts; without it that phrase
     is read as the rules after it read it."""
     got = _when(text, today, first)
     return got[:2] if got else None

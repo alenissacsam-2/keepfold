@@ -1,4 +1,4 @@
-"""`keepfold eval learning`: how well the logged `predicted_p` forecasts graded items (v6 item 7).
+"""`keepfold eval learning`: how well the logged `predicted_p` forecasts graded items.
 
 Read-only. Each graded primary item the fold sees (`levels._items`: voids and remaps applied)
 is paired with the `predicted_p` the server stamped on its own event, the FSRS retrievability
@@ -56,7 +56,7 @@ def _spot(e: dict) -> bool:
 def spot_checks(
     events: Iterable[dict], limit: int | None = SPOT_SHOWN, hide: set[str] = frozenset()
 ) -> list[dict]:
-    """v6 idea 10: the `limit` (None: all) newest live tutor grades on a concept whose verdict
+    """The `limit` (None: all) newest live tutor grades on a concept whose verdict
     the model gave (no answer_key match) and no spot_check names yet, as {event_id, concept,
     question, answer, verdict}; concepts in `hide` (planner.hidden) are left out. Question and
     answer are untrusted text."""
@@ -151,7 +151,7 @@ def cold_pairs(
     events: Iterable[dict],
     problem_concepts: dict | None = None,
 ) -> list[tuple[float, int, float]]:
-    """The pairs that check the exam-day forecast (B5): stamped graded items on a concept
+    """The pairs that check the exam-day forecast: stamped graded items on a concept
     already graded or credited, cold (the first on the concept that local day; a warm re-test
     after teaching passes almost surely, so it says nothing about recall across a gap)."""
     pairs, seen = [], set()
@@ -239,7 +239,7 @@ def report(
 def confidence_mirror(
     events: Iterable[dict], problem_concepts: dict | None = None, hide: set[str] = frozenset()
 ) -> list[dict]:
-    """Council item 6, display-only (never scheduling): per confidence 1-4 the graded primary
+    """Display-only (never scheduling): per confidence 1-4 the graded primary
     answers that carried it, as [{confidence, label, n, right, share}]; right = the fold's pass
     rule (correct at hints <= 1; partial is not right). `share` is None below MIN_BAND answers.
     Concepts in `hide` (planner.hidden) are left out."""
