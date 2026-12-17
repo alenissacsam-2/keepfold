@@ -1,4 +1,4 @@
-"""The steward queue (design §2.3, §3, §4 threat 7, §8 B8): an AI app's write to a shared space is
+"""The steward queue: an AI app's write to a shared space is
 a proposal kept in that space's vault until a steward approves or rejects it.
 
 On disk, in the space's vault: `.keepfold/queue/<queue id>.json` (the call, who proposed it, a
@@ -68,7 +68,7 @@ from keepfold_business.policy import Caller, Denied, Principal
 
 DIR = ".keepfold/queue"
 QID = re.compile(r"[0-9A-HJKMNP-TV-Z]{26}")
-KINDS = ("note", "resource", "project", "decision", "loop")  # what a shared space accepts (§2.3)
+KINDS = ("note", "resource", "project", "decision", "loop")  # what a shared space accepts
 OPS = ("append_to_section", "set_field", "check_item")  # a patch's page edits; no me/ claim ops
 ARGS = {
     "keepfold_add": ("kind", "title", "fields", "raw_text"),
@@ -129,15 +129,15 @@ def _strings(v):
             yield from _strings(x)
 
 
-def _clean(tool: str, args) -> tuple[dict | None, dict | None]:
-    """(the call to store, None) or (None, an error dict): only the tool's own few arguments, a
-    shared space's kinds, no secrets, a bounded size."""
+def _refused(tool: str, args) -> dict | None:
+    """The error dict for a tool this space does not queue, arguments that are no object, or an
+    argument the tool does not take; None when the call may go on."""
     if tool not in ARGS:
-        return None, _err(
+        return _err(
             "invalid_argument", "A shared space takes keepfold_add and keepfold_patch writes."
         )
     if not isinstance(args, dict):
-        return None, _err("invalid_argument", "The call's arguments must be an object.")
+        return _err("invalid_argument", "The call's arguments must be an object.")
     # an argument left at its default (None, False, "") is dropped; one that matters but is not
     # accepted here is refused, never silently ignored. `click` is no caller argument: the SDK
     # fills it with Keepfold's own dialog answer (me/ pages only; a shared page has none)
@@ -149,31 +149,49 @@ def _clean(tool: str, args) -> tuple[dict | None, dict | None]:
         and k not in ("ctx", "key", "click")
     ]
     if bad:
-        return None, _err(
-            "invalid_argument", f"A queued {tool} cannot take {', '.join(sorted(bad))}."
-        )
+        return _err("invalid_argument", f"A queued {tool} cannot take {', '.join(sorted(bad))}.")
+    return None
+
+
+def _add_error(out: dict) -> dict | None:
+    """The error dict for a keepfold_add call with a bad kind, title or fields."""
+    if out.get("kind") not in KINDS:
+        return _err("invalid_argument", "A shared space holds only " + ", ".join(KINDS) + " pages.")
+    if not isinstance(out.get("title"), str) or not out["title"].strip():
+        return _err("invalid_argument", "A proposal needs a title.")
+    if len(out["title"]) > TITLE_MAX:
+        return _err("invalid_argument", f"The title is over {TITLE_MAX} characters.")
+    if not isinstance(out.get("fields", {}), dict):
+        return _err("invalid_argument", "fields must be an object.")
+    return None
+
+
+def _patch_error(out: dict) -> dict | None:
+    """The error dict for a keepfold_patch call with a bad op, page id or text."""
+    if out.get("op") not in OPS:
+        return _err("invalid_argument", "A queued patch is one of " + ", ".join(OPS) + ".")
+    if not isinstance(out.get("id"), str) or not isinstance(out.get("text", ""), str):
+        return _err("invalid_argument", "A patch needs a page id and text.")
+    return None
+
+
+def _shape_error(tool: str, out: dict) -> dict | None:
+    """The error dict for a call whose arguments are the wrong shape or too large."""
+    err = _add_error(out) if tool == "keepfold_add" else _patch_error(out)
+    if err is None and len(json.dumps(out)) > ARGS_MAX:
+        return _err("invalid_argument", "The proposal is too large.")
+    return err
+
+
+def _clean(tool: str, args) -> tuple[dict | None, dict | None]:
+    """(the call to store, None) or (None, an error dict): only the tool's own few arguments, a
+    shared space's kinds, no secrets, a bounded size."""
+    if err := _refused(tool, args):
+        return None, err
     out = {k: args[k] for k in ARGS[tool] if k in args and args[k] is not None}
     try:
-        if tool == "keepfold_add":
-            if out.get("kind") not in KINDS:
-                return None, _err(
-                    "invalid_argument", "A shared space holds only " + ", ".join(KINDS) + " pages."
-                )
-            if not isinstance(out.get("title"), str) or not out["title"].strip():
-                return None, _err("invalid_argument", "A proposal needs a title.")
-            if len(out["title"]) > TITLE_MAX:
-                return None, _err("invalid_argument", f"The title is over {TITLE_MAX} characters.")
-            if not isinstance(out.get("fields", {}), dict):
-                return None, _err("invalid_argument", "fields must be an object.")
-        else:
-            if out.get("op") not in OPS:
-                return None, _err(
-                    "invalid_argument", "A queued patch is one of " + ", ".join(OPS) + "."
-                )
-            if not isinstance(out.get("id"), str) or not isinstance(out.get("text", ""), str):
-                return None, _err("invalid_argument", "A patch needs a page id and text.")
-        if len(json.dumps(out)) > ARGS_MAX:
-            return None, _err("invalid_argument", "The proposal is too large.")
+        if err := _shape_error(tool, out):
+            return None, err
         for s in _strings(out):
             scan_secrets(s)
     except TypeError, ValueError:
@@ -334,6 +352,26 @@ def _like(root, view, sid: str, tool: str, args: dict) -> list[str]:
 # ---- the entry points ------------------------------------------------------------------------
 
 
+def _file_proposal(vault: Vault, rec: dict, open_: list[dict]) -> None:
+    """Write the new proposal `rec` (with its conflict refs) and link the open proposals `open_`
+    it clashes with, one write each. Runs under the vault lock."""
+    hits = [{"with": c["with"]} for c in conflicts_for(vault, rec, open_)]
+    path = vault.root / DIR / f"{rec['id']}.json"
+    vault.write_text(
+        path, json.dumps({**rec, **({"conflicts": hits} if hits else {})}, ensure_ascii=False)
+    )
+    _raw.pop(str(path), None)
+    for r in open_:
+        if any(h["with"] == r["id"] for h in hits) and (
+            cur := _load(vault, vault.root / DIR / f"{r['id']}.json")
+        ):
+            # the record as it is now, not as the snapshot had it: a propose that
+            # landed between the two has linked it too
+            refs = cur.get("conflicts") or []
+            if all(c["with"] != rec["id"] for c in refs):
+                _store(vault, cur, [*refs, {"with": rec["id"]}])
+
+
 def propose(root, view, sid: str, tool: str, args: dict, client: str) -> dict:
     """Queue `tool(**args)` for space `sid`. `client` is the app's label (the token's); the
     stored stamp is `<user-id>/<label>`, never taken from the call. Returns {"id", "status":
@@ -371,21 +409,7 @@ def propose(root, view, sid: str, tool: str, args: dict, client: str) -> dict:
                 "ts": ev["ts"],
                 "looks_like": like,
             }
-            hits = [{"with": c["with"]} for c in conflicts_for(vault, rec, open_)]
-            vault.write_text(
-                vault.root / DIR / f"{ev['id']}.json",
-                json.dumps({**rec, **({"conflicts": hits} if hits else {})}, ensure_ascii=False),
-            )
-            _raw.pop(str(vault.root / DIR / f"{ev['id']}.json"), None)
-            for r in open_:  # the proposals it clashes with learn of it: one write each
-                if any(h["with"] == r["id"] for h in hits) and (
-                    cur := _load(vault, vault.root / DIR / f"{r['id']}.json")
-                ):
-                    # the record as it is now, not as the snapshot had it: a propose that
-                    # landed between the two has linked it too
-                    refs = cur.get("conflicts") or []
-                    if all(c["with"] != rec["id"] for c in refs):
-                        _store(vault, cur, [*refs, {"with": rec["id"]}])
+            _file_proposal(vault, rec, open_)
     audit.record(
         root,
         "queue.propose",
@@ -443,10 +467,11 @@ def _open(root, view, sid: str, qid) -> tuple[Vault, Path, dict] | None:
 def _close(
     vault: Vault,
     p: Path,
+    rec: dict,
+    *,
     qid: str,
     result: str,
     view,
-    rec: dict,
     wrote: list[str] | None = None,
     page: str | None = None,
     **more,
@@ -471,20 +496,37 @@ def _close(
     wrote_ix = _index(wrote or [])
     with vault.lock():  # a propose linking the same record waits: no lost ref
         for q in _files(vault) if wrote else named:
-            if (r := _load(vault, q)) is None:
-                continue
-            refs, like = [c for c in r.get("conflicts") or () if c["with"] != qid], None
-            if (
-                wrote
-                and _group(r) == _group(rec)
-                and all(c["with"] != "page" for c in refs)
-                and _first(_texts(r), wrote_ix)
-            ):
-                refs.append({"with": "page"})
-                if page and _page_of(r) is None and page not in (r.get("looks_like") or ()):
-                    like = [*(r.get("looks_like") or ()), page]  # an add: the new page, so it shows
-            if like or refs != (r.get("conflicts") or []):
-                _store(vault, {**r, "looks_like": like} if like else r, refs)
+            if (r := _load(vault, q)) is not None:
+                _unlink(vault, r, rec, qid, written_ix=wrote_ix, page=page)
+
+
+def _unlink(vault: Vault, r: dict, closed: dict, qid: str, *, written_ix: dict, page) -> None:
+    """Drop `qid` from open proposal `r`'s refs; when the closed proposal wrote lines
+    (`written_ix`) that `r` clashes with, flag `r` as clashing with the page. Rewrites `r` only
+    when it changes."""
+    refs, like = [c for c in r.get("conflicts") or () if c["with"] != qid], None
+    if written_ix and _flags_page(r, closed, refs, written_ix):
+        refs.append({"with": "page"})
+        like = _with_page(r, page)  # an add: the new page, so it shows
+    if like or refs != (r.get("conflicts") or []):
+        _store(vault, {**r, "looks_like": like} if like else r, refs)
+
+
+def _flags_page(r: dict, closed: dict, refs: list[dict], written_ix: dict) -> bool:
+    """Does open proposal `r` clash with the lines just written (`written_ix`, an `_index`) and
+    not yet say so? Only a proposal of the closed one's group can."""
+    return (
+        _group(r) == _group(closed)
+        and all(c["with"] != "page" for c in refs)
+        and _first(_texts(r), written_ix) is not None
+    )
+
+
+def _with_page(r: dict, page: str | None) -> list[str] | None:
+    """`r`'s `looks_like` with the new `page` added, when `r` is an add that lacks it; else None."""
+    if page and _page_of(r) is None and page not in (r.get("looks_like") or ()):
+        return [*(r.get("looks_like") or ()), page]
+    return None
 
 
 def reject(root, view, sid: str, qid: str, reason: str | None = None) -> dict:
@@ -503,9 +545,11 @@ def reject(root, view, sid: str, qid: str, reason: str | None = None) -> dict:
             return NOT_FOUND
         vault, p, rec = got
         hits = conflicts_for(vault, rec, _rows(sid, vault))
-        _close(vault, p, qid, "rejected", view, rec)
+        _close(vault, p, rec, qid=qid, result="rejected", view=view)
         if hits and (reason or not _lost(vault, qid)):
-            _decide(vault, view, rec, "rejected", hits, _page_of(rec), reason)
+            _decide(
+                vault, view, rec, outcome="rejected", hits=hits, page=_page_of(rec), reason=reason
+            )
     audit.record(
         root,
         "queue.reject",
@@ -536,8 +580,6 @@ def approve(
     stays queued: edit it, or reject it. Returns {"ok": True, "id", "result" (the tool's answer),
     "events" (the write events, for `undo_approval`)}. `reason` is optional, like `reject`'s; a
     proposal that has conflicts leaves a decision record."""
-    from keepfold.mcp_server import Keepfold
-
     root = Path(root).resolve()
     reason, err = _reason(reason)
     if err:
@@ -555,44 +597,27 @@ def approve(
         # whose edited title looks like a page is refused by the core, so `looks_like` stays
         final_rec = {**rec, "args": args}
         hits = conflicts_for(vault, final_rec, _rows(sid, vault))
-        core = Keepfold(vault, "owner", build=None)
-        core._ctx = contextvars.copy_context()  # the index thread acts as the same caller
-        core.sessions.client = rec["client"]  # the proposer's stamp: receipts name them
-        with taint.pinned(spaces._pinned(root)):
-            out = core._call(rec["tool"], getattr(core, rec["tool"]), dict(args))
-            made = []
-            if (s := core.sessions.current) is not None:
-                made = [
-                    e["id"] for e in EventLog(vault).iter_events(session=s.id) if receipts.writes(e)
-                ]
-                with contextlib.suppress(VaultError):
-                    core.sessions.close(summary="Approved from the steward queue.")
+        out, made = _run_approved(root, vault, rec, args)
         if "error" in out:
             return {k: v for k, v in out.items() if k in ("error", "message", "did_you_mean")}
         page = out.get("id") or args.get("id")
-        final, orig = _written(rec["tool"], args), _written(rec["tool"], rec["args"])
-        marks = (
-            (lambda ns: sorted(_hash(vault, page, n) for n in ns))
-            if isinstance(page, str)
-            else (lambda ns: [])
-        )
+        page = page if isinstance(page, str) else None
+        lines, steward_lines = _approved_marks(vault, page, rec["tool"], args, rec["args"])
         _close(
             vault,
             p,
-            qid,
-            "approved",
-            view,
             rec,
-            _texts(final_rec),
-            page=page if isinstance(page, str) else None,
+            qid=qid,
+            result="approved",
+            view=view,
+            wrote=_texts(final_rec),
+            page=page,
             events=made,
-            lines=marks(final),
-            steward_lines=marks(final - orig),
+            lines=lines,
+            steward_lines=steward_lines,
         )
         if hits:
-            _decide(
-                vault, view, rec, "approved", hits, page if isinstance(page, str) else None, reason
-            )
+            _decide(vault, view, rec, outcome="approved", hits=hits, page=page, reason=reason)
     audit.record(
         root,
         "queue.approve",
@@ -603,6 +628,40 @@ def approve(
         meta={"tool": rec["tool"], "edited": bool(edits), **_meta(found)},
     )
     return {"ok": True, "id": qid, "result": out, "events": made, **_said(found)}
+
+
+def _run_approved(root, vault: Vault, rec: dict, args: dict) -> tuple[dict, list[str]]:
+    """Run the stored call (with `args`) through a core on the space vault as the proposer's app:
+    (the tool's answer, the ids of the write events it made)."""
+    from keepfold.mcp_server import Keepfold
+
+    core = Keepfold(vault, "owner", build=None)
+    core._ctx = contextvars.copy_context()  # the index thread acts as the same caller
+    core.sessions.client = rec["client"]  # the proposer's stamp: receipts name them
+    with taint.pinned(spaces._pinned(root)):
+        out = core._call(rec["tool"], getattr(core, rec["tool"]), dict(args))
+        made = []
+        if (s := core.sessions.current) is not None:
+            made = [
+                e["id"] for e in EventLog(vault).iter_events(session=s.id) if receipts.writes(e)
+            ]
+            with contextlib.suppress(VaultError):
+                core.sessions.close(summary="Approved from the steward queue.")
+    return out, made
+
+
+def _approved_marks(
+    vault: Vault, page: str | None, tool: str, args: dict, orig_args: dict
+) -> tuple[list[str], list[str]]:
+    """The keyed marks of the lines an approval wrote on `page`, and of those the steward's edit
+    added (`args` against the proposer's `orig_args`); both empty when the call made no page."""
+    final, orig = _written(tool, args), _written(tool, orig_args)
+    if page is None:
+        return [], []
+    return (
+        sorted(_hash(vault, page, n) for n in final),
+        sorted(_hash(vault, page, n) for n in final - orig),
+    )
 
 
 def _norm(line: str) -> str:
@@ -666,6 +725,17 @@ def attribution(vault: Vault, page_id: str, events: list | None = None) -> list[
         return []
     if events is None:
         events = list(EventLog(vault).iter_events())
+    held = _held_lines(events, page_id)
+    none = {"proposer": None, "approver": None, "day": None}
+    return [
+        {"line": ln, **held.get(_hash(vault, page_id, ln), none)}
+        for ln in body.splitlines()
+        if _norm(ln)
+    ]
+
+
+def _held_lines(events: list, page_id: str) -> dict[str, dict]:
+    """Line hash -> the newest entry holding it, folded over `events` (see `attribution`)."""
     by_id = {e["id"]: e for e in events}
     voided = {e.get("ref") for e in events if e.get("kind") == "void"}
     opened = {
@@ -673,44 +743,50 @@ def attribution(vault: Vault, page_id: str, events: list | None = None) -> list[
         for e in events
         if e.get("kind") == "open"
     }
-    held: dict[str, dict] = {}  # line hash -> the newest entry holding it
+    held: dict[str, dict] = {}
     for e in events:
         p = e.get("payload") if isinstance(e.get("payload"), dict) else {}
-        if e["id"] in voided:
-            continue
-        if (
-            e.get("kind") == "log"
-            and p.get("kind") == "queue_done"
-            and p.get("result") == "approved"
-        ):
-            made = [
-                by_id[i].get("payload", {}).get("change", {})
-                for i in p.get("events") or ()
-                if i in by_id
-            ]
-            if not any(isinstance(c, dict) and c.get("id") == page_id for c in made):
-                continue
-            q = by_id.get(p.get("ref"))
-            who = _uid(((q or {}).get("grader") or {}).get("client"))
-            for h in p.get("lines") or ():
-                held[h] = {"proposer": who, "approver": p.get("by"), "day": e["day"]}
-            for h in p.get("steward_lines") or ():
-                held[h] = {"proposer": p.get("by"), "approver": p.get("by"), "day": e["day"]}
-        elif (
-            e.get("kind") == "change"
-            and isinstance(p.get("change"), dict)
-            and p["change"].get("id") == page_id
-            and p["change"].get("lines")
-        ):
-            who = _uid((e.get("grader") or {}).get("client") or opened.get(e.get("session")))
-            for h in p["change"]["lines"]:
-                held[h] = {"proposer": who, "approver": None, "day": e["day"]}
-    none = {"proposer": None, "approver": None, "day": None}
-    return [
-        {"line": ln, **held.get(_hash(vault, page_id, ln), none)}
-        for ln in body.splitlines()
-        if _norm(ln)
+        if e["id"] not in voided:
+            held.update(_approval_lines(e, p, by_id, page_id))
+            held.update(_change_lines(e, p, page_id, opened))
+    return held
+
+
+def _change_lines(e: dict, p: dict, page_id: str, opened: dict) -> dict[str, dict]:
+    """The lines a direct `change` event `e` (payload `p`) wrote on `page_id`, by the stamp of its
+    session's `open` event (or the event's own grader), approver None; empty for any other event."""
+    if not (
+        e.get("kind") == "change"
+        and isinstance(p.get("change"), dict)
+        and p["change"].get("id") == page_id
+        and p["change"].get("lines")
+    ):
+        return {}
+    who = _uid((e.get("grader") or {}).get("client") or opened.get(e.get("session")))
+    return {h: {"proposer": who, "approver": None, "day": e["day"]} for h in p["change"]["lines"]}
+
+
+def _approval_lines(e: dict, p: dict, by_id: dict, page_id: str) -> dict[str, dict]:
+    """The lines a `queue_done` approval event `e` (payload `p`) wrote on `page_id`, each with its
+    proposer, approver and day; empty for any other event, or an approval that made no change to
+    that page."""
+    if not (
+        e.get("kind") == "log" and p.get("kind") == "queue_done" and p.get("result") == "approved"
+    ):
+        return {}
+    made = [
+        by_id[i].get("payload", {}).get("change", {}) for i in p.get("events") or () if i in by_id
     ]
+    if not any(isinstance(c, dict) and c.get("id") == page_id for c in made):
+        return {}
+    q = by_id.get(p.get("ref"))
+    who = _uid(((q or {}).get("grader") or {}).get("client"))
+    held = {
+        h: {"proposer": who, "approver": p.get("by"), "day": e["day"]} for h in p.get("lines") or ()
+    }
+    for h in p.get("steward_lines") or ():
+        held[h] = {"proposer": p.get("by"), "approver": p.get("by"), "day": e["day"]}
+    return held
 
 
 # ---- conflicts and decisions -----------------------------------------------------------------
@@ -866,14 +942,19 @@ def _reason(reason) -> tuple[str | None, dict | None]:
     return one or None, None
 
 
-def _decision_events(vault: Vault) -> list[dict]:
-    return [
+def _log_events(vault: Vault, kind: str):
+    """The `log` events of the space whose payload has this `kind`, oldest first."""
+    return (
         e
         for e in EventLog(vault).iter_events()
         if e.get("kind") == "log"
         and isinstance(e.get("payload"), dict)
-        and e["payload"].get("kind") == DECISION
-    ]
+        and e["payload"].get("kind") == kind
+    )
+
+
+def _decision_events(vault: Vault) -> list[dict]:
+    return list(_log_events(vault, DECISION))
 
 
 def _lost(vault: Vault, qid: str) -> bool:
@@ -888,6 +969,7 @@ def _decide(
     vault: Vault,
     view,
     rec: dict,
+    *,
     outcome: str,
     hits: list[dict],
     page: str | None,
@@ -958,12 +1040,8 @@ def undo_approval(root, view, sid: str, qid: str) -> dict:
         done = next(
             (
                 e["payload"]
-                for e in EventLog(vault).iter_events()
-                if e.get("kind") == "log"
-                and isinstance(e.get("payload"), dict)
-                and e["payload"].get("kind") == "queue_done"
-                and e["payload"].get("ref") == qid
-                and e["payload"].get("result") == "approved"
+                for e in _log_events(vault, "queue_done")
+                if e["payload"].get("ref") == qid and e["payload"].get("result") == "approved"
             ),
             None,
         )
