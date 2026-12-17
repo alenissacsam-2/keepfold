@@ -163,15 +163,40 @@ def _get(url: str, opener, accept: str):
     return (opener or _opener)(req, timeout=TIMEOUT)
 
 
+_UNREADABLE = "GitHub sent an answer Keepfold could not read. Try again later."
+
+
+class _RateLimited(Exception):
+    """The API refused this network for now; `reset` is its X-RateLimit-Reset header or None."""
+
+    def __init__(self, reset):
+        super().__init__("rate limited")
+        self.reset = reset
+
+
 def latest(opener=None, api: str = API) -> dict:
+    """The newest full release: its tag, version, notes link and this computer's installer links.
+
+    Asks the GitHub API, or the release page when the API turns this network away. The download
+    links are built from the tag, never taken from the answer, and must match the answer's.
+    """
+    try:
+        data = _api_release(opener, api)
+    except _RateLimited as limited:
+        return _latest_from_page(opener, limited.reset)
+    return _release_info(data)
+
+
+def _api_release(opener, api: str):
+    """The decoded `releases/latest` answer; a refusal becomes UpdateError (or _RateLimited)."""
     try:
         with _get(
             f"{api}/repos/{REPO}/releases/latest", opener, "application/vnd.github+json"
         ) as r:
-            data = json.loads(r.read(2**20))
+            return json.loads(r.read(2**20))
     except HTTPError as e:
         if e.code in (403, 429):  # 60 API calls an hour per address: a campus network runs out
-            return _latest_from_page(opener, (e.headers or {}).get("X-RateLimit-Reset"))
+            raise _RateLimited((e.headers or {}).get("X-RateLimit-Reset")) from None
         if e.code == 404:
             raise UpdateError(
                 "GitHub found no Keepfold release just now (the project page may be "
@@ -184,11 +209,13 @@ def latest(opener=None, api: str = API) -> dict:
             f"again ({getattr(e, 'reason', e)})."
         ) from None
     except ValueError:
-        raise UpdateError(
-            "GitHub sent an answer Keepfold could not read. Try again later."
-        ) from None
+        raise UpdateError(_UNREADABLE) from None
+
+
+def _release_info(data) -> dict:
+    """The update info for one decoded release answer (see `latest`)."""
     if not isinstance(data, dict):
-        raise UpdateError("GitHub sent an answer Keepfold could not read. Try again later.")
+        raise UpdateError(_UNREADABLE)
     tag = data.get("tag_name")
     if data.get("prerelease") or data.get("draft"):
         raise UpdateError(
@@ -200,22 +227,7 @@ def latest(opener=None, api: str = API) -> dict:
     name = asset_name(ver)
     exe, sha = (assets.get(name), assets.get(name + ".sha256")) if name else (None, None)
     if not exe or not sha:
-        if sys.platform == "win32":
-            raise UpdateError(
-                f"Keepfold {tag} has no {EXE} with its .sha256 on GitHub, so it "
-                f"cannot be installed from here. See {notes}"
-            )
-        # Mac/Linux: CI attaches this computer's file 20-30 minutes after the release (the app
-        # waits for it); a dev install updates with uv and needs none
-        return {
-            "tag": tag,
-            "version": ver,
-            "notes_url": notes,
-            "exe_url": None,
-            "sha_url": None,
-            "exe_size": 0,
-            **({"waiting": True} if mode() == "app" else {}),
-        }
+        return _info_without_installer(tag, ver, notes)
     want = f"{DOWNLOADS}{tag}/{name}"  # exactly this release's files, no `..` tricks
     links = (exe.get("browser_download_url"), sha.get("browser_download_url"))
     if links != (want, want + ".sha256"):
@@ -229,6 +241,26 @@ def latest(opener=None, api: str = API) -> dict:
         "exe_url": want,
         "sha_url": want + ".sha256",
         "exe_size": int(exe.get("size") or 0),
+    }
+
+
+def _info_without_installer(tag: str, ver: tuple[int, ...], notes: str) -> dict:
+    """The info for a release that has no file for this computer (yet)."""
+    if sys.platform == "win32":
+        raise UpdateError(
+            f"Keepfold {tag} has no {EXE} with its .sha256 on GitHub, so it "
+            f"cannot be installed from here. See {notes}"
+        )
+    # Mac/Linux: CI attaches this computer's file 20-30 minutes after the release (the app
+    # waits for it); a dev install updates with uv and needs none
+    return {
+        "tag": tag,
+        "version": ver,
+        "notes_url": notes,
+        "exe_url": None,
+        "sha_url": None,
+        "exe_size": 0,
+        **({"waiting": True} if mode() == "app" else {}),
     }
 
 
@@ -284,14 +316,7 @@ def _fetch(url: str, opener):
         try:
             return _get(url, opener, "application/octet-stream")
         except HTTPError as e:
-            if e.code not in _REDIRECTS:
-                raise UpdateError(f"GitHub answered {e.code} for {url}. Try again later.") from None
-            url = urljoin(url, e.headers.get("Location") or "")
-            p = urlsplit(url)
-            if p.scheme != "https" or (p.hostname or "") not in _CDN:
-                raise UpdateError(
-                    f"The download was sent to {p.hostname or url}, which is not GitHub; stopped."
-                ) from None
+            url = _redirect_target(url, e)
         except (URLError, OSError) as e:
             raise UpdateError(
                 "The download stopped. Check your internet connection and try "
@@ -300,60 +325,105 @@ def _fetch(url: str, opener):
     raise UpdateError("The download was redirected too many times; stopped.")
 
 
+def _redirect_target(url: str, error: HTTPError) -> str:
+    """Where a 3xx answer sends the download; anything but a GitHub download host is refused."""
+    if error.code not in _REDIRECTS:
+        raise UpdateError(f"GitHub answered {error.code} for {url}. Try again later.") from None
+    target = urljoin(url, error.headers.get("Location") or "")
+    parts = urlsplit(target)
+    if parts.scheme != "https" or (parts.hostname or "") not in _CDN:
+        raise UpdateError(
+            f"The download was sent to {parts.hostname or target}, which is not GitHub; stopped."
+        ) from None
+    return target
+
+
 def download(
-    info: dict, dest: Path, on_progress=None, cancel=None, opener=None, cap: int | None = None
+    info: dict,
+    dest: Path,
+    on_progress=None,
+    cancel=None,
+    *,
+    opener=None,
+    cap: int | None = None,
 ) -> Path | None:
     """`dest`/KeepfoldSetup.exe (or the file `exe_url` names), checked against the release's
     .sha256 and at most `cap` bytes (MAX_BYTES); None when `cancel` (an Event) is set. A partial
     or mismatched file is deleted."""
     cap = cap or MAX_BYTES
     if info["exe_size"] > cap:
-        raise UpdateError(f"The update is larger than {cap // 2**20} MB; stopped.")
-    with _fetch(info["sha_url"], opener) as r:
-        m = re.match(rb"\s*([0-9a-fA-F]{64})\b", r.read(4096))
-    if not m:
-        raise UpdateError("The release's checksum file is not readable; stopped.")
-    want = m[1].decode().lower()
+        raise _too_big(cap)
+    want = _release_checksum(info, opener)
     dest.mkdir(parents=True, exist_ok=True)
     name = str(info["exe_url"]).rsplit("/", 1)[-1]  # _fetch refuses any url not this release's
     out = dest / name
     if out.is_file() and _sha256(out) == want:  # prepared before a restart: not fetched again
-        (dest / (name + ".sha256")).write_text(want, encoding="ascii")
+        _save_checksum(dest, name, want)
         return out
     part = out.with_name(name + ".part")
-    h, got, said = hashlib.sha256(), 0, -1
-    try:
-        with _fetch(info["exe_url"], opener) as r, open(part, "wb") as f:
-            total = int(r.headers.get("Content-Length") or info["exe_size"] or 0)
-            if total > cap:
-                raise UpdateError(f"The update is larger than {cap // 2**20} MB; stopped.")
-            while chunk := r.read(1 << 16):
-                if cancel is not None and cancel.is_set():
-                    break
-                got += len(chunk)
-                if got > cap:
-                    raise UpdateError(f"The update is larger than {cap // 2**20} MB; stopped.")
-                h.update(chunk)
-                f.write(chunk)
-                if on_progress and got >> 20 != said:  # once per MB
-                    said = got >> 20
-                    on_progress(got, total)
-    except BaseException:
-        part.unlink(missing_ok=True)
-        raise
+    got = _download_part(info, part, opener=opener, cap=cap, on_progress=on_progress, cancel=cancel)
     if cancel is not None and cancel.is_set():
         part.unlink(missing_ok=True)
         return None
-    if h.hexdigest() != want:
+    if got != want:
         part.unlink(missing_ok=True)
         raise UpdateError(
             "The download does not match the release's checksum, so it was "
             "deleted. Try again later."
         )
     os.replace(part, out)
-    # what `prepared` (Windows) or `install` (Mac, Linux) checks before using it
-    (dest / (name + ".sha256")).write_text(want, encoding="ascii")
+    _save_checksum(dest, name, want)
     return out
+
+
+def _too_big(cap: int) -> UpdateError:
+    return UpdateError(f"The update is larger than {cap // 2**20} MB; stopped.")
+
+
+def _release_checksum(info: dict, opener) -> str:
+    """The SHA-256 the release publishes beside its file, lower-case hex."""
+    with _fetch(info["sha_url"], opener) as r:
+        m = re.match(rb"\s*([0-9a-fA-F]{64})\b", r.read(4096))
+    if not m:
+        raise UpdateError("The release's checksum file is not readable; stopped.")
+    return m[1].decode().lower()
+
+
+def _save_checksum(dest: Path, name: str, want: str) -> None:
+    """What `prepared` (Windows) or `install` (Mac, Linux) checks before using the file."""
+    (dest / (name + ".sha256")).write_text(want, encoding="ascii")
+
+
+def _download_part(info: dict, part: Path, *, opener, cap: int, on_progress, cancel) -> str:
+    """Stream the release file into `part` under the size cap; its SHA-256 (hex). A failure
+    deletes the partial file."""
+    try:
+        with _fetch(info["exe_url"], opener) as r, open(part, "wb") as f:
+            total = int(r.headers.get("Content-Length") or info["exe_size"] or 0)
+            if total > cap:
+                raise _too_big(cap)
+            return _copy_capped(r, f, total, cap=cap, on_progress=on_progress, cancel=cancel)
+    except BaseException:
+        part.unlink(missing_ok=True)
+        raise
+
+
+def _copy_capped(resp, out, total: int, *, cap: int, on_progress, cancel) -> str:
+    """Copy `resp` to `out` in 64 KiB chunks and return the SHA-256 of what was copied; stops
+    early when `cancel` is set (the caller checks it) and refuses to pass `cap` bytes."""
+    digest, got, said = hashlib.sha256(), 0, -1
+    while chunk := resp.read(1 << 16):
+        if cancel is not None and cancel.is_set():
+            break
+        got += len(chunk)
+        if got > cap:
+            raise _too_big(cap)
+        digest.update(chunk)
+        out.write(chunk)
+        if on_progress and got >> 20 != said:  # once per MB
+            said = got >> 20
+            on_progress(got, total)
+    return digest.hexdigest()
 
 
 def download_asset(
@@ -361,9 +431,8 @@ def download_asset(
 ) -> Path | None:
     """This computer's update file (the Mac zip, the Linux tarball), fetched and checked as
     `download` fetches the installer, under this OS's size cap."""
-    return download(
-        info, dest_dir, on_progress, cancel, opener, MAX_BYTES_BY_OS.get(sys.platform, MAX_BYTES)
-    )
+    cap = MAX_BYTES_BY_OS.get(sys.platform, MAX_BYTES)
+    return download(info, dest_dir, on_progress, cancel, opener=opener, cap=cap)
 
 
 def verify(path: Path, sha: str) -> None:
