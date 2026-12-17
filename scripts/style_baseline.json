@@ -1,7 +1,7 @@
 {
  "files": {
   "(jscpd)": {
-   "dup_lines": 793
+   "dup_lines": 671
   },
   "ee/keepfold_business/src/keepfold_business/audit.py": {
    "cognitive": 2,
@@ -20,78 +20,8 @@
    "cyclomatic": 2,
    "private_ids": 2
   },
-  "ee/keepfold_business/src/keepfold_business/conn.py": {
-   "cognitive": 2,
-   "cyclomatic": 2,
-   "positional_args": 2,
-   "private_ids": 14
-  },
-  "ee/keepfold_business/src/keepfold_business/conn_atlassian.py": {
-   "private_ids": 1
-  },
-  "ee/keepfold_business/src/keepfold_business/conn_confluence.py": {
-   "private_ids": 2
-  },
-  "ee/keepfold_business/src/keepfold_business/conn_gdrive.py": {
-   "private_ids": 2
-  },
-  "ee/keepfold_business/src/keepfold_business/conn_github.py": {
-   "private_ids": 6
-  },
-  "ee/keepfold_business/src/keepfold_business/conn_gmail.py": {
-   "private_ids": 1
-  },
-  "ee/keepfold_business/src/keepfold_business/conn_gmeet.py": {
-   "private_ids": 2
-  },
-  "ee/keepfold_business/src/keepfold_business/conn_google.py": {
-   "private_ids": 4
-  },
-  "ee/keepfold_business/src/keepfold_business/conn_graph.py": {
-   "private_ids": 1
-  },
-  "ee/keepfold_business/src/keepfold_business/conn_hubspot.py": {
-   "private_ids": 3
-  },
   "ee/keepfold_business/src/keepfold_business/conn_ids.py": {
-   "positional_args": 1,
-   "private_ids": 6
-  },
-  "ee/keepfold_business/src/keepfold_business/conn_jira.py": {
-   "private_ids": 1
-  },
-  "ee/keepfold_business/src/keepfold_business/conn_linear.py": {
-   "private_ids": 1
-  },
-  "ee/keepfold_business/src/keepfold_business/conn_notion.py": {
-   "private_ids": 2
-  },
-  "ee/keepfold_business/src/keepfold_business/conn_outlook.py": {
-   "private_ids": 1
-  },
-  "ee/keepfold_business/src/keepfold_business/conn_salesforce.py": {
-   "private_ids": 6
-  },
-  "ee/keepfold_business/src/keepfold_business/conn_sharepoint.py": {
-   "private_ids": 1
-  },
-  "ee/keepfold_business/src/keepfold_business/conn_slack.py": {
-   "private_ids": 4
-  },
-  "ee/keepfold_business/src/keepfold_business/conn_store.py": {
-   "private_ids": 9
-  },
-  "ee/keepfold_business/src/keepfold_business/conn_sync.py": {
-   "private_ids": 9
-  },
-  "ee/keepfold_business/src/keepfold_business/conn_teams.py": {
-   "private_ids": 1
-  },
-  "ee/keepfold_business/src/keepfold_business/conn_text.py": {
-   "private_ids": 1
-  },
-  "ee/keepfold_business/src/keepfold_business/conn_zoom.py": {
-   "private_ids": 2
+   "positional_args": 1
   },
   "ee/keepfold_business/src/keepfold_business/egress.py": {
    "cognitive": 2,

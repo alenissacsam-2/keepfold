@@ -1,4 +1,4 @@
-"""Connector sync and scheduler (R45 C3, plan D6 to D11): the one writer of every connector store.
+"""Connector sync and scheduler: the one writer of every connector store.
 
 One server job, `conn.sync`, ticks every 30 s and visits each enabled connector with a 20 s budget,
 so a slow one never starves the rest. A connector's turn runs the passes that are due:
@@ -8,10 +8,10 @@ so a slow one never starves the rest. A connector's turn runs the passes that ar
   confirmed for `stale_after` is emptied (`members:verified_at`), so every group grant hides;
 - ACL (default every 10 min): list every scope (a complete listing or an error: scopes that are
   missing go, and their items with them), then re-verify each scope whose `verified_at` is older
-  than the interval, oldest first. An ACL is replaced whole or not at all (D6 rule 2);
+  than the interval, oldest first. An ACL is replaced whole or not at all;
 - changes (every 5 min): pages of upstream changes, each page's items and the cursor that covers
   them in one transaction; deletions delete at once;
-- identities (every 60 min): the D8 sources, through `conn_ids.apply_identities`;
+- identities (every 60 min): the idp and email sources, through `conn_ids.apply_identities`;
 - reconcile (every 24 h per scope): list every key of the scope, then in ONE transaction delete the
   stored items that are no longer listed. A listing that does not finish deletes nothing.
 
@@ -20,8 +20,8 @@ Time is state, never a sleep. A rate-limit answer sets `sync:next_at` for the wh
 with full jitter (at most 30 min). Both end the turn, are kept in the store's `cursors` table and
 are checked against the injected clock, so a restart keeps them. At most `max_requests` requests
 per turn (default 600) and 4 MB per answer: when a budget runs out the turn ends, the scopes age,
-and the stale bound (D6 rule 3) hides them. An error never touches a stored ACL (rule 4: the last
-good one stands until the bound), except a 404 or 410 on a scope, which deletes it (rule 5).
+and the stale bound hides them. An error never touches a stored ACL (the last good one stands
+until the bound), except a 404 or 410 on a scope, which deletes it.
 
 A connector never sees a network library: `_Http` binds `egress.fetch_raw` to its hosts, its
 credential (read from the credential store for this turn only) and the run budget, and turns every
@@ -37,8 +37,10 @@ A run row with `finished` NULL (a crash) forces its pass to run again from the s
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import random
+import re
 import sqlite3
 import time
 from collections.abc import Callable
@@ -80,26 +82,34 @@ _WAKE: dict[tuple[str, str], tuple[str, datetime]] = {}
 
 
 class SyncError(Exception):
+    """A failed sync step. `reason` is one clean word; no upstream text is ever kept."""
+
     def __init__(self, reason: str):
         self.reason = reason if REASON_RE.fullmatch(reason) else "error"
         super().__init__(self.reason)  # the exception's text is the clean word: no upstream text
 
 
 class NotFound(SyncError):  # 404 or 410: gone upstream
+    """Gone upstream (404 or 410)."""
+
     def __init__(self):
         super().__init__("not_found")
 
 
 class Denied(SyncError):  # 401 or 403 that is not a rate limit: our credential, not the readers
+    """Our credential was refused (401 or 403 that is not a rate limit)."""
+
     def __init__(self, reason: str = "denied"):
         super().__init__(reason)
 
 
 class Transient(SyncError):  # 5xx, timeout, network, a refused host
-    pass
+    """A failure that may pass: a 5xx, a timeout, a network error or a refused host."""
 
 
 class RateLimited(SyncError):
+    """The upstream asked us to wait until `until`."""
+
     def __init__(self, until: datetime):
         super().__init__("rate_limited")
         self.until = until
@@ -305,6 +315,41 @@ def credential_der(secret: bytes) -> bytes:
     )
 
 
+def bearer_token(secret: bytes, shape: re.Pattern[str]) -> str:
+    """The credential as one bearer token: ASCII, trimmed, matching `shape`; else `bad_credential`
+    (a reason word, never any of the secret)."""
+    try:
+        token = secret.decode("ascii").strip()
+    except UnicodeDecodeError:
+        raise Denied("bad_credential") from None
+    if not shape.fullmatch(token):
+        raise Denied("bad_credential")
+    return token
+
+
+def client_pair(secret: bytes, *, strict: bool = False) -> tuple[str, str]:
+    """`(client id, client secret)` of an OAuth app's JSON credential: an object with exactly those
+    two keys. `strict` also wants printable characters and no `:` in the id (it goes into a Basic
+    header). Anything else is `bad_credential`, before any request."""
+    try:
+        cred = json.loads(secret)
+        cid, sec = cred["client_id"], cred["client_secret"]
+        if not (
+            isinstance(cid, str)
+            and isinstance(sec, str)
+            and cid
+            and sec
+            and cid.isascii()
+            and sec.isascii()
+            and (not strict or (cid.isprintable() and sec.isprintable() and ":" not in cid))
+            and set(cred) <= {"client_id", "client_secret"}
+        ):
+            raise ValueError
+    except ValueError, KeyError, TypeError:
+        raise Denied("bad_credential") from None
+    return cid, sec
+
+
 # ---- state kept in the store: pass times, the pause, the backoff ---------------------------------
 
 
@@ -485,7 +530,7 @@ def _acl_scope(run: _Run, c, scope: str) -> None:
         _gone(run, scope)
     except Stop, RateLimited:  # the turn ends; the resume cursor picks up next turn
         raise
-    except Exception as e:  # rule 4 for a Denied, a Transient or a bug in this scope's
+    except Exception as e:  # a Denied, a Transient or a bug in this scope's
         _scope_failed(run, scope, e)  # acl(): its last good ACL stands, the others still run
 
 
@@ -494,7 +539,7 @@ def _store_acl(run: _Run, scope: str, a) -> None:
     try:
         if a.scope != scope:
             raise ValueError("scope")
-        # a public scope is `*` (D6 rule 6: only the connector's own flag writes it)
+        # a public scope is `*`: only the connector's own flag writes it
         run.st.set_acl(scope, {*a.readers, *(["*"] if a.public else [])}, a.public, a.etag)
     except ValueError, TypeError, AttributeError:  # a bad reader: nothing was written
         _scope_failed(run, scope, SyncError("bad_acl"))
@@ -910,7 +955,7 @@ def _audit_sync(root, run: _Run, counts: dict, word: str) -> None:
 
 
 def egress_exceptions(cfg, rows: list[dict]) -> tuple[list[tuple[str, str]], list[str]]:
-    """Q1: the connectors team.yaml lists as the zero-egress exception: `([(cid, host)], unknown
+    """The connectors team.yaml lists as the zero-egress exception: `([(cid, host)], unknown
     cids)`. Meaningful only while zero egress is on. A kind that cannot say its host shows `?`."""
     by = {r["id"]: r for r in rows}
     out = []
@@ -930,8 +975,8 @@ def sync_all(
 ) -> dict[str, dict]:
     """One tick: every enabled connector once. One that fails never stops the next. A space with a
     reserved id (`conn`, `conn-…`, made before they were reserved) keeps them all off; doctor
-    names it. A connector in `zero_egress_except` may reach its own public host under zero egress
-    (Q1); every other one stays refused. A private host needs no listing."""
+    names it. A connector in `zero_egress_except` may reach its own public host under zero egress;
+    every other one stays refused. A private host needs no listing."""
     tst = Store(root)
     if any(reserved_space(s["id"]) for s in tst.spaces_list()):
         log.error("connectors stay off: a space has a reserved id (see doctor)")
@@ -957,6 +1002,7 @@ def sync_all(
 
 
 def job(root, cfg):
+    """The server job that runs `sync_all` every tick; ConfigError for an unknown exception."""
     from keepfold_business.config import ConfigError
     from keepfold_business.server import Job
 

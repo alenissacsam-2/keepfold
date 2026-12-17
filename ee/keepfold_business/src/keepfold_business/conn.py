@@ -1,11 +1,12 @@
-"""Connectors (R45): the framework core. A connector mirrors an upstream system (GitHub first) so
+"""Connectors: the framework core. A connector mirrors an upstream system (GitHub first) so
 members find its items through the same five tools as vault pages, under the upstream's own access
 rules, failing closed. This module holds what every other conn module shares:
 
-- the protocol a connector kind implements and its types (D9), the principal vocabulary (D4) and
-  the ref and id shapes (D1);
-- the kind registry and the config checks (D6, D7, D11): every value is range-checked, an unknown
-  key is refused, a zero or a typo never means "off" or "never";
+- the protocol a connector kind implements and its types, the principal vocabulary and the ref and
+  id shapes;
+- the helpers kinds share: the ACL answer that confirms an unchanged etag, and the token cache;
+- the kind registry and the config checks: every value is range-checked, an unknown key is
+  refused, a zero or a typo never means "off" or "never";
 - admin control: `/api/team/admin/connectors*` and `keepfold business connector ...`. Definitions
   live in team.db (store.connectors_*); the credential lives in the credential store under
   `conn-<id>` and nowhere else: not team.db, not the audit chain, not a log line, an error or argv.
@@ -23,9 +24,9 @@ import re
 import shutil
 import sys
 import unicodedata
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from types import MappingProxyType
 from typing import NamedTuple, Protocol
@@ -52,11 +53,14 @@ SECRET_MAX = 8192
 _BIDI = dict.fromkeys([*range(0x202A, 0x202F), *range(0x2066, 0x206A)])  # bidi overrides, isolates
 
 
-# ---- the protocol (D9) -------------------------------------------------------------------------
+# ---- the protocol --------------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
 class Change:
+    """One entry of a changes page: an item `key` in `scope` that was added, edited or (when
+    `deleted`) removed upstream, with its upstream `updated` time when the page says it."""
+
     key: str
     scope: str
     deleted: bool = False
@@ -65,6 +69,9 @@ class Change:
 
 @dataclass(frozen=True)
 class ItemText:
+    """The text of one item as the store keeps it. Every field is untrusted upstream text until
+    the framework cleans and caps it."""
+
     key: str
     scope: str
     kind: str
@@ -78,8 +85,11 @@ class ItemText:
 
 @dataclass(frozen=True)
 class Acl:
+    """Who may read every item of `scope`: its `readers`, or everyone when `public`. `etag` is the
+    upstream's own version of the answer, so the next pass can ask whether it changed."""
+
     scope: str
-    readers: frozenset[str]  # `*` (only when `public`) or principals of this connector (D4)
+    readers: frozenset[str]  # `*` (only when `public`) or principals of this connector
     public: bool
     etag: str | None = None
 
@@ -107,17 +117,40 @@ class Http(Protocol):
 
 
 class Connector(Protocol):
+    """What a connector kind implements. Every method either answers whole or raises: a part of an
+    answer is never returned."""
+
     kind: str
 
-    def hosts(self) -> tuple[str, ...]: ...  # the egress allowlist for this config
-    def scopes(self, http: Http) -> list[tuple[str, bool]]: ...  # every scope now, with public
+    def hosts(self) -> tuple[str, ...]:
+        """The egress allowlist for this config."""
+        ...
+
+    def scopes(self, http: Http) -> list[tuple[str, bool]]:
+        """Every scope (one ACL unit) now, each with whether it is public."""
+        ...
+
     def changes(
         self, http: Http, cursor: str | None, limit: int
-    ) -> tuple[list[Change], str | None, bool]: ...
-    def text(self, http: Http, key: str) -> ItemText | None: ...  # None: gone upstream
-    def acl(self, http: Http, scope: str, etag: str | None) -> Acl: ...  # whole, or raise
-    def keys(self, http: Http, scope: str) -> list[str]: ...  # the reconcile listing
-    def identities(self, http: Http) -> list[tuple[str, str, str]]: ...  # (ext id, how, value)
+    ) -> tuple[list[Change], str | None, bool]:
+        """One page of changes after `cursor`: (changes, next cursor, more pages)."""
+        ...
+
+    def text(self, http: Http, key: str) -> ItemText | None:
+        """The item's text, or None when it is gone upstream."""
+        ...
+
+    def acl(self, http: Http, scope: str, etag: str | None) -> Acl:
+        """The whole ACL of `scope`, or `Unchanged` when it still has `etag`."""
+        ...
+
+    def keys(self, http: Http, scope: str) -> list[str]:
+        """Every item key of `scope`: the reconcile listing."""
+        ...
+
+    def identities(self, http: Http) -> list[tuple[str, str, str]]:
+        """Upstream identities as (ext id, how, value), for the identity mapping."""
+        ...
 
     # Optional hooks (a kind without one behaves as before; conn_sync looks them up with getattr):
     #   auth(secret, http) -> {header: value}   a token exchange; default `Authorization: Bearer`
@@ -132,10 +165,12 @@ class Connector(Protocol):
 
 
 def new_iid() -> str:
+    """A fresh local item id: `i-` and a lowercase ULID, never derived from the upstream key."""
     return f"i-{str(ULID()).lower()}"
 
 
 def make_ref(cid: str, iid: str) -> str:
+    """The member-facing reference to an item: `@conn/<cid>/<iid>`."""
     return f"@conn/{cid}/{iid}"
 
 
@@ -156,7 +191,8 @@ def principal(cid: str, tag: str, ext: str) -> str:
 
 def reader_ok(cid: str, p: str, public: bool) -> bool:
     """May the item store write reader `p` for connector `cid`? `*` only for a scope the
-    connector marked public, else only this connector's own principals (D6 rule 6)."""
+    connector marked public, else only this connector's own principals, so a reader id can never
+    collide with another connector's or with a Keepfold user."""
     if p == "*":
         return public
     m = PRINCIPAL_RE.fullmatch(p) if isinstance(p, str) else None
@@ -164,7 +200,8 @@ def reader_ok(cid: str, p: str, public: bool) -> bool:
 
 
 def in_audience(audience: list[str], mine: frozenset[str]) -> bool:
-    """Is the caller (`groups.principals`) inside a connector's audience? Never widens (D7)."""
+    """Is the caller (`groups.principals`) inside a connector's audience? The audience only
+    narrows: it never grants what the upstream ACL does not."""
     return bool(set(audience) & mine)
 
 
@@ -177,7 +214,31 @@ def clean(s, cap: int) -> str:
     return unicodedata.normalize("NFC", s.translate(_BIDI))[:cap]  # stripped first: idempotent
 
 
-# ---- config checks (D6 rule 3, D7, D11) ---------------------------------------------------------
+# ---- what the kinds share ------------------------------------------------------------------------
+
+
+def acl_unless_unchanged(
+    scope: str, readers: Iterable[str], etag: str | None, digest: str, *, public: bool = False
+) -> Acl:
+    """The whole ACL of `scope`, or `Unchanged` when `digest` is the `etag` the caller holds.
+    `readers` is only consumed after that check, so an unchanged ACL builds no principals."""
+    if digest == etag:
+        raise Unchanged
+    return Acl(scope, frozenset(readers), public, digest)
+
+
+def cached_token(cache: dict, key, fingerprint: bytes, now: datetime) -> str | None:
+    """The token cached under `key` while it was bought for this credential (`fingerprint`) and
+    has not run out; a stale or foreign entry is dropped so the caller buys a new token. Entries
+    are `(fingerprint, token, valid_until)`."""
+    hit = cache.get(key)
+    if hit and hit[0] == fingerprint and now < hit[2]:
+        return hit[1]
+    cache.pop(key, None)
+    return None
+
+
+# ---- config checks -------------------------------------------------------------------------------
 
 # key: (default, lowest, highest); an int, never a bool, never outside the range
 COMMON = {
@@ -195,6 +256,8 @@ FLAGS = {"in_prime": False}  # connector text reaches prime and context only whe
 
 @dataclass(frozen=True)
 class Settings:
+    """The common settings of one connector, read from its stored config by `settings`."""
+
     stale_after: timedelta
     changes_every: timedelta
     acl_every: timedelta
@@ -232,14 +295,9 @@ def check_host(h) -> str:
     return h
 
 
-def check_config(kind: str, config) -> dict:
-    """The cleaned config of connector kind `kind`, or ValueError (never quoting a value). Unknown
-    keys are refused (a typo must not be silently ignored) unless the kind takes them."""
-    k = find_kind(kind)
-    if k is None:
-        raise ValueError("unknown connector kind")
-    if not isinstance(config, dict) or not all(isinstance(x, str) for x in config):
-        raise ValueError("config must be an object")
+def _common_values(config: dict) -> dict:
+    """The common keys of `config`, each checked: a whole number in its range, a flag true or
+    false. Keys this module does not own are left for the kind."""
     out: dict = {}
     for key, (_, lo, hi) in COMMON.items():
         if key in config:
@@ -249,11 +307,29 @@ def check_config(kind: str, config) -> dict:
             if not isinstance(config[key], bool):
                 raise ValueError(f"{key} must be true or false")
             out[key] = config[key]
-    for key, v in k.defaults.items():  # stored, so sync and the read side see one value (X6)
-        out.setdefault(key, v)
-    s = settings(out)
-    if s.acl_every >= s.stale_after:  # else every item would hide between two ACL passes
+    return out
+
+
+def _require_acl_pass_before_stale(config: dict) -> None:
+    """The ACL pass must run more often than items go stale, else every item would hide between
+    two ACL passes."""
+    s = settings(config)
+    if s.acl_every >= s.stale_after:
         raise ValueError("acl_every_minutes must be less than stale_after_minutes")
+
+
+def check_config(kind: str, config) -> dict:
+    """The cleaned config of connector kind `kind`, or ValueError (never quoting a value). Unknown
+    keys are refused (a typo must not be silently ignored) unless the kind takes them."""
+    k = find_kind(kind)
+    if k is None:
+        raise ValueError("unknown connector kind")
+    if not isinstance(config, dict) or not all(isinstance(x, str) for x in config):
+        raise ValueError("config must be an object")
+    out = _common_values(config)
+    for key, v in k.defaults.items():  # stored, so sync and the read side see one value
+        out.setdefault(key, v)
+    _require_acl_pass_before_stale(out)
     rest = {x: v for x, v in config.items() if x not in COMMON and x not in FLAGS}
     own = k.check(rest)
     if set(own) & (COMMON.keys() | FLAGS.keys()):
@@ -304,6 +380,8 @@ def check_audience(st: Store, raw) -> list[str]:
 
 
 class Kind(NamedTuple):
+    """A registered connector kind: how to check its own config and how to build its connector."""
+
     check: Callable[[dict], dict]  # the kind's own non-secret keys: cleaned, or ValueError
     make: Callable[[dict], Connector]  # a connector from a checked config
     defaults: Mapping[str, int] = MappingProxyType({})  # X6: COMMON keys this kind defaults
@@ -349,8 +427,7 @@ def register(
         if key not in COMMON:
             raise ValueError("defaults name a common setting")
         _int(key, v, COMMON[key][1], COMMON[key][2])
-    if (s := settings(d)).acl_every >= s.stale_after:
-        raise ValueError("acl_every_minutes must be less than stale_after_minutes")
+    _require_acl_pass_before_stale(d)
     if not isinstance(email_verified, bool):
         raise ValueError("email_verified is true or false")
     KINDS[name] = Kind(check, make, MappingProxyType(d), email_verified)
@@ -372,6 +449,7 @@ def find_kind(name) -> Kind | None:
 
 
 def cred_name(cid: str) -> str:
+    """The credential store name of connector `cid`; its secret lives under this name only."""
     return f"conn-{cid}"
 
 
@@ -386,7 +464,7 @@ def _note(root, action: str, actor: str, via: str, **meta) -> None:
     audit.record(root, action, actor=actor, via=via, meta=meta)
 
 
-def add(root, st: Store, actor: str, via: str, cid, kind, audience, config) -> None:
+def add(root, st: Store, actor: str, via: str, cid, *, kind, audience, config) -> None:
     """A new enabled connector. It has no credential yet, so it syncs nothing until one is set."""
     if not isinstance(cid, str) or not CID_RE.fullmatch(cid) or not isinstance(kind, str):
         raise ValueError("id")
@@ -426,7 +504,7 @@ def remove(root, st: Store, actor: str, via: str, cid) -> None:
         shutil.rmtree(folder)
 
 
-def set_credential(root, st: Store, actor: str, via: str, cid, secret: bytes) -> None:
+def set_credential(root, st: Store, actor: str, via: str, cid, *, secret: bytes) -> None:
     """Store (or rotate) the credential. The audit record holds the backend name only."""
     c = _live(st, cid)
     if not isinstance(secret, bytes) or not 0 < len(secret) <= SECRET_MAX:
@@ -445,6 +523,7 @@ def set_credential(root, st: Store, actor: str, via: str, cid, secret: bytes) ->
 
 
 def clear_credential(root, st: Store, actor: str, via: str, cid) -> bool:
+    """Delete the credential; True when there was one. The audit record holds the backend only."""
     c = _live(st, cid)
     gone = credstore.delete(cred_name(c["id"]))
     _note(
@@ -460,6 +539,7 @@ def clear_credential(root, st: Store, actor: str, via: str, cid) -> bool:
 
 
 def has_credential(cid: str) -> bool:
+    """Is a credential stored for connector `cid`?"""
     try:
         return credstore.get(cred_name(cid)) is not None
     except VaultError:
@@ -493,9 +573,9 @@ def _add(request, p, view, body):
         p.user_id,
         "web",
         body.get("id"),
-        body.get("kind"),
-        body.get("audience"),
-        body.get("config", {}),
+        kind=body.get("kind"),
+        audience=body.get("audience"),
+        config=body.get("config", {}),
     )
     return {"ok": True}
 
@@ -528,7 +608,7 @@ def _credential(request, p, view, body):
         p.user_id,
         "web",
         body.get("id"),
-        text(body, "secret", SECRET_MAX).encode(),
+        secret=text(body, "secret", SECRET_MAX).encode(),
     )
     return {"ok": True}
 
@@ -539,6 +619,7 @@ def _credential_remove(request, p, view, body):
 
 
 def routes() -> list:
+    """The admin routes under `/api/team/admin/connectors*`."""
     g, po = ["GET"], ["POST"]
     table = [
         ("connectors", g, _list),
@@ -555,6 +636,7 @@ def routes() -> list:
 
 
 def team_parts(root, cfg) -> tuple[list, list]:
+    """The routes and the sync job the team server mounts for connectors."""
     from keepfold_business import conn_ids, conn_sync
 
     return [*routes(), *conn_ids.routes()], [conn_sync.job(root, cfg)]
@@ -563,11 +645,8 @@ def team_parts(root, cfg) -> tuple[list, list]:
 # ---- command line --------------------------------------------------------------------------------
 
 
-def cli_connector(args: list[str]) -> int:
-    if args[:1] == ["map"]:  # identity mapping lives in conn_ids
-        from keepfold_business import conn_ids
-
-        return conn_ids.cli_map(args[1:])
+def _cli_parser() -> argparse.ArgumentParser:
+    """The `keepfold business connector` command line."""
     ap = argparse.ArgumentParser(
         parents=[ROOT],
         prog="keepfold business connector",
@@ -599,36 +678,56 @@ def cli_connector(args: list[str]) -> int:
     )
     p.add_argument("id")
     p.add_argument("--remove", action="store_true", help="Delete the credential instead.")
-    a = ap.parse_args(args)
+    return ap
+
+
+def _cli_list(st: Store, a) -> None:
+    for c in st.connectors_list():
+        print(
+            f"{c['id']}  {c['kind']}  {'on' if c['enabled'] else 'off'}  "
+            f"credential {'set' if has_credential(c['id']) else 'missing'}  "
+            f"for {', '.join(c['audience'])}"
+        )
+
+
+def _cli_add(st: Store, a) -> None:
+    try:
+        cfg = json.loads(a.config)
+    except ValueError:
+        raise ValueError("config is not JSON") from None
+    add(st.root, st, "cli", "cli", a.id, kind=a.kind, audience=a.audience, config=cfg)
+    print(f"Added {a.id}. Set its credential: keepfold business connector credential {a.id}")
+
+
+def _cli_credential(st: Store, a) -> None:
+    if a.remove:
+        clear_credential(st.root, st, "cli", "cli", a.id)
+        return
+    raw = getpass.getpass("Credential: ") if sys.stdin.isatty() else sys.stdin.read()
+    set_credential(st.root, st, "cli", "cli", a.id, secret=raw.rstrip("\r\n").encode())
+
+
+_CLI_COMMANDS = {
+    "list": _cli_list,
+    "add": _cli_add,
+    "enable": lambda st, a: update(st.root, st, "cli", "cli", a.id, enabled=True),
+    "disable": lambda st, a: update(st.root, st, "cli", "cli", a.id, enabled=False),
+    "rm": lambda st, a: remove(st.root, st, "cli", "cli", a.id),
+    "credential": _cli_credential,
+}
+
+
+def cli_connector(args: list[str]) -> int:
+    """`keepfold business connector ...`: the exit code (0 done, 1 refused, 2 no team store)."""
+    if args[:1] == ["map"]:  # identity mapping lives in conn_ids
+        from keepfold_business import conn_ids
+
+        return conn_ids.cli_map(args[1:])
+    a = _cli_parser().parse_args(args)
     if (st := cli_store(getattr(a, "root", None))) is None:
         return 2
-    root = st.root
     try:
-        if a.cmd == "list":
-            for c in st.connectors_list():
-                print(
-                    f"{c['id']}  {c['kind']}  {'on' if c['enabled'] else 'off'}  "
-                    f"credential {'set' if has_credential(c['id']) else 'missing'}  "
-                    f"for {', '.join(c['audience'])}"
-                )
-        elif a.cmd == "add":
-            try:
-                cfg = json.loads(a.config)
-            except ValueError:
-                raise ValueError("config is not JSON") from None
-            add(root, st, "cli", "cli", a.id, a.kind, a.audience, cfg)
-            print(
-                f"Added {a.id}. Set its credential: keepfold business connector credential {a.id}"
-            )
-        elif a.cmd in ("enable", "disable"):
-            update(root, st, "cli", "cli", a.id, enabled=a.cmd == "enable")
-        elif a.cmd == "rm":
-            remove(root, st, "cli", "cli", a.id)
-        elif a.remove:
-            clear_credential(root, st, "cli", "cli", a.id)
-        else:
-            raw = getpass.getpass("Credential: ") if sys.stdin.isatty() else sys.stdin.read()
-            set_credential(root, st, "cli", "cli", a.id, raw.rstrip("\r\n").encode())
+        _CLI_COMMANDS[a.cmd](st, a)
     except Refuse:
         print(f"No connector {a.id!r}.")
         return 1

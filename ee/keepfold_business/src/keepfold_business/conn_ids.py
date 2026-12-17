@@ -1,6 +1,6 @@
-"""Connector identity mapping (R45 C4, plan D8): who a Keepfold user is upstream.
+"""Connector identity mapping: who a Keepfold user is upstream.
 
-A connector item is readable by upstream principals (`*`, `c:<cid>:u|g|d:<id>`, D4). This module
+A connector item is readable by upstream principals (`*`, `c:<cid>:u|g|d:<id>`). This module
 turns a Keepfold user into the set of those principals they hold, from `conn_ids` rows (team.db),
 and keeps the rows. Sources, strongest first: `admin`, `idp`, `email`; a weaker one never replaces
 a stronger one (the store enforces it). Missing grants nobody; ambiguous writes nothing and is
@@ -26,7 +26,7 @@ from keepfold_business.web_member import Refuse, arg, endpoint
 
 LOGIN_RE = re.compile(r"[a-z0-9][a-z0-9._@\-]{0,99}")
 PENDING = "login:"  # the ext prefix of an admin mapping by login, not yet resolved
-GOOGLE = "https://accounts.google.com"  # its OIDC `sub` is the Directory user id (D8)
+GOOGLE = "https://accounts.google.com"  # its OIDC `sub` is the Directory user id
 VALUE_MAX = 320
 
 
@@ -54,7 +54,7 @@ def _note(
     conn._note(root, "connector.map", actor, via, **meta)
 
 
-# ---- the caller's principals (D5) ----------------------------------------------------------------
+# ---- the caller's principals ----------------------------------------------------------------
 
 
 def caller_principals(st: Store, cid: str, user_id: str) -> frozenset[str]:
@@ -78,7 +78,7 @@ def caller_principals(st: Store, cid: str, user_id: str) -> frozenset[str]:
     return frozenset(out)
 
 
-# ---- the identities pass (D8 sources idp and email, and resolving admin logins) ------------------
+# ---- the identities pass (the idp and email sources, resolving admin logins) ---------------------
 
 
 def team_domains(cfg) -> frozenset[str]:
@@ -262,6 +262,7 @@ def admin_map(root, st: Store, actor: str, via: str, cid, user, *, ext=None, log
 
 
 def admin_unmap(root, st: Store, actor: str, via: str, cid, *, ext=None, login=None) -> bool:
+    """Remove an admin mapping of an upstream id (or login); False when there was none."""
     c, key = conn._live(st, cid), _key(ext, login)
     held = next((r for r in st.conn_ids_list(cid=c["id"]) if r["ext"] == key), None)
     if held is None or not st.conn_ids_remove(c["id"], key):
@@ -322,6 +323,7 @@ def _unmap(request, p, view, body):
 
 
 def routes() -> list:
+    """The admin routes under `/api/team/admin/connectors/map`."""
     table = [
         ("connectors/map", ["GET"], _list),
         ("connectors/map", ["POST"], _map),
@@ -337,6 +339,7 @@ def routes() -> list:
 
 
 def cli_map(args: list[str]) -> int:
+    """`keepfold business connector map ...`: the exit code."""
     ap = argparse.ArgumentParser(
         parents=[ROOT],
         prog="keepfold business connector map",

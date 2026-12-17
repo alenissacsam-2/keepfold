@@ -1,5 +1,5 @@
-"""The Slack connector (R48): the public and private channels of one workspace, read with a bot
-token, mirrored so that only the members of a channel find its threads (R45 plan D4 to D12).
+"""The Slack connector: the public and private channels of one workspace, read with a bot
+token, mirrored so that only the members of a channel find its threads.
 
 What it mirrors, per channel (scope `chan:<channel id>`): threads. An item is a root message with
 all its replies (key `<channel id>:<root ts>`); a message without replies is its own item. Direct
@@ -196,6 +196,7 @@ def check(rest: dict) -> dict:
 
 
 def make(cfg: dict) -> Slack:
+    """The connector for a checked config."""
     return Slack(cfg)
 
 
@@ -261,6 +262,8 @@ def _cursor_in(raw) -> dict:
 
 
 class Slack:
+    """The Slack connector: one scope per channel the bot can see, one item per thread."""
+
     kind = "slack"
 
     def __init__(self, cfg: dict):
@@ -278,6 +281,7 @@ class Slack:
         self._used = 0  # upstream calls this connector made in this turn
 
     def hosts(self) -> tuple[str, ...]:
+        """The egress allowlist: the Slack API host."""
         return (HOST,)
 
     def auth(self, secret: bytes, http) -> dict[str, str]:
@@ -372,6 +376,7 @@ class Slack:
         return self._chans
 
     def scopes(self, http) -> list[tuple[str, bool]]:
+        """One scope per channel, never public."""
         return [(f"chan:{c}", False) for c in sorted(self.channels(http))]  # never public: no `*`
 
     def _chan(self, http, scope: str) -> str:
@@ -383,17 +388,15 @@ class Slack:
     # -- who may read
 
     def acl(self, http, scope: str, etag: str | None) -> conn.Acl:
+        """The channel's members."""
         chan = self._chan(http, scope)
         ids = {
             u
             for u in self._all(http, "conversations.members", "members", channel=chan)
             if isinstance(u, str) and USER_RE.fullmatch(u)
         }  # a malformed id only narrows
-        digest = digest_of(*sorted(ids))
-        if digest == etag:
-            raise conn.Unchanged
-        return conn.Acl(
-            scope, frozenset(conn.principal(self.cid, "u", u) for u in ids), False, digest
+        return conn.acl_unless_unchanged(
+            scope, (conn.principal(self.cid, "u", u) for u in ids), etag, digest_of(*sorted(ids))
         )
 
     # -- history
@@ -629,6 +632,7 @@ class Slack:
     # -- one item
 
     def text(self, http, key: str) -> conn.ItemText | None:
+        """The thread's text, or None when it is gone or not in a mirrored channel."""
         if (it := self._texts.pop(key, None)) is not None:
             return it
         m = KEY_RE.fullmatch(key)

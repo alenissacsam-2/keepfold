@@ -1,4 +1,4 @@
-"""The Google Meet connector (R51 half A, plan 2.2): the transcripts and Gemini notes of the
+"""The Google Meet connector: the transcripts and Gemini notes of the
 meetings the listed organizers held, which Meet saves as Google Docs in the organizer's Drive.
 Read through a service account with domain-wide delegation (`conn_google.Google`), one delegated
 token per organizer, mirrored under the Doc's own Drive permissions, failing closed.
@@ -9,7 +9,7 @@ mirrored: recordings (MP4), transcript entries (the API deletes them after 30 da
 participant lists. `organizers` lists 1 to 500 Directory emails; an organizer the Directory does
 not know as an active user is skipped (nothing of it is mirrored, and its items go), and so is one
 whose Meet or Drive access is refused (`Denied` when its records are listed). `notes` (default
-false) also mirrors Gemini notes: plan 6 leaves open whether `smartNotes` is generally available in
+false) also mirrors Gemini notes: it is open whether `smartNotes` is generally available in
 v2, so the fail-closed reading is that it is off until an admin turns it on; a 404 on its list is
 "no notes".
 
@@ -64,12 +64,11 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from urllib.parse import quote, urlencode
 
 from keepfold_business import conn, conn_gdrive, conn_google
-from keepfold_business.conn_answer import digest_of, json_object, load_cursor
+from keepfold_business.conn_answer import digest_of, json_object, load_cursor, utc_stamp
 from keepfold_business.conn_google import Google
 from keepfold_business.conn_sync import Denied, NotFound, SyncError, Transient, http_now
 
@@ -78,7 +77,6 @@ DRIVE_API = "https://www.googleapis.com/drive/v3"
 HOSTS = (*conn_google.HOSTS, "meet.googleapis.com", "www.googleapis.com")
 LIST_PAGE = 100  # conferenceRecords.list: at most 100 a page
 PERM_PAGE = 100
-MAX_PAGES = 200  # a list longer than this many pages is an error, never a silent cut
 HORIZON_DAYS = 365
 PENDING_DAYS = 7  # a record with an unfinished artifact is asked again this long
 GRACE = timedelta(hours=2)  # a record with no artifact yet may still get one this long
@@ -93,7 +91,6 @@ SPACE_RE = re.compile(r"spaces/[A-Za-z0-9_\-]{1,64}")
 DOC_RE = re.compile(r"[A-Za-z0-9_\-]{1,128}")
 SCOPE_RE = re.compile(r"doc:([A-Za-z0-9_\-]{1,128})")
 CODE_RE = re.compile(r"[a-z0-9\-]{1,32}")
-TOKEN_RE = re.compile(r"[\x21-\x7e]{1,512}")
 
 # (cid, Directory user id, notes) -> record name -> finished entry; memory only
 _FINAL: dict[tuple[str, str, bool], dict[str, dict]] = {}
@@ -131,6 +128,7 @@ def check(rest: dict) -> dict:
 
 
 def make(cfg: dict) -> Meet:
+    """The connector for a checked config."""
     return Meet(cfg)
 
 
@@ -139,23 +137,6 @@ def make(cfg: dict) -> Meet:
 
 def _str(v) -> str:
     return v if isinstance(v, str) else ""
-
-
-def _tok(v) -> str:
-    if not isinstance(v, str) or not TOKEN_RE.fullmatch(v):
-        raise SyncError("bad_answer")
-    return v
-
-
-def _stamp(s) -> str:
-    """A fixed-width UTC stamp, so strings compare as times; "" for anything that is not one."""
-    try:
-        t = datetime.fromisoformat(s)
-    except ValueError, TypeError:
-        return ""
-    return (
-        (t if t.tzinfo else t.replace(tzinfo=UTC)).astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
-    )
 
 
 def _when(stamp: str) -> datetime:
@@ -173,7 +154,7 @@ def _pending_ok(val) -> bool:
         isinstance(val, list)
         and len(val) == 2
         and isinstance(val[0], str)
-        and _stamp(val[0]) == val[0]
+        and utc_stamp(val[0]) == val[0]
         and isinstance(val[1], list)
         and all(isinstance(i, str) and DOC_RE.fullmatch(i) for i in val[1])
     )
@@ -184,7 +165,7 @@ def _organizer_place(v: dict) -> dict:
     e, n, p, t = v.get("e"), v.get("n"), v.get("p"), v.get("d")
     ok = (
         isinstance(e, str)
-        and (e == "" or _stamp(e) == e)
+        and (e == "" or utc_stamp(e) == e)
         and isinstance(n, str)
         and (n == "" or REC_RE.fullmatch(n))
     )
@@ -197,7 +178,7 @@ def _organizer_place(v: dict) -> dict:
         "e": e if ok else "",
         "n": n if ok else "",
         "p": dict(list(pend.items())[:MAX_PENDING]),
-        **({"d": t} if isinstance(t, str) and TOKEN_RE.fullmatch(t) else {}),
+        **({"d": t} if isinstance(t, str) and conn_google.TOKEN_RE.fullmatch(t) else {}),
     }
 
 
@@ -217,6 +198,8 @@ def _cursor(raw) -> dict:
 
 
 class Meet(conn_google.GoogleGroupHooks):
+    """The Google Meet connector: one item per transcript or notes Doc of the organizers."""
+
     kind = "gmeet"
 
     def __init__(self, cfg: dict):
@@ -230,6 +213,7 @@ class Meet(conn_google.GoogleGroupHooks):
         self._docs_memo: dict[str, dict] | None = None
 
     def hosts(self) -> tuple[str, ...]:
+        """The egress allowlist: the Google token, Directory, Meet and Drive hosts."""
         return HOSTS
 
     # -- calls (each as the organizer, with the one scope that call needs)
@@ -241,23 +225,6 @@ class Meet(conn_google.GoogleGroupHooks):
     def _drive(self, http, email: str, path: str, q: dict | None = None) -> bytes:
         url = f"{DRIVE_API}/{path}" + (f"?{urlencode(q)}" if q else "")
         return self.g.request(http, url, scopes=conn_google.DRIVE_READ, subject=email)[2]
-
-    @staticmethod
-    def _all(fetch: Callable[[dict], bytes], key: str, q: dict) -> list[dict]:
-        """Every row of a paged list or the call raises: a part is never returned (D6 rule 2)."""
-        out: list[dict] = []
-        token = None
-        for _ in range(MAX_PAGES):
-            d = json_object(fetch({**q, **({"pageToken": token} if token else {})}))
-            rows = d.get(key, [])
-            if not isinstance(rows, list) or not all(isinstance(x, dict) for x in rows):
-                raise SyncError("bad_answer")
-            out += rows
-            token = d.get("nextPageToken")
-            if not token:
-                return out
-            _tok(token)
-        raise SyncError("too_many_pages")
 
     # -- the organizers, their records and their Docs
 
@@ -271,19 +238,19 @@ class Meet(conn_google.GoogleGroupHooks):
         """The organizer's records that ended within the horizon, by (end, name)."""
         oid, email = org
         if oid not in self._rec_memo:
-            since = _stamp((http_now(http) - self.horizon).isoformat())
+            since = utc_stamp((http_now(http) - self.horizon).isoformat())
             rows: dict[str, dict] = {}
-            for d in self._all(
+            for d in conn_google.page_all(
                 lambda q: self._meet(http, email, "conferenceRecords", q),
                 "conferenceRecords",
                 {"filter": f'end_time>="{since}"', "pageSize": LIST_PAGE},
             ):
-                name, end, space = d.get("name"), _stamp(d.get("endTime")), d.get("space")
+                name, end, space = d.get("name"), utc_stamp(d.get("endTime")), d.get("space")
                 if isinstance(name, str) and REC_RE.fullmatch(name) and end:
                     rows[name] = {
                         "name": name,
                         "end": end,
-                        "start": _stamp(d.get("startTime")),
+                        "start": utc_stamp(d.get("startTime")),
                         "space": space
                         if isinstance(space, str) and SPACE_RE.fullmatch(space)
                         else "",
@@ -323,14 +290,14 @@ class Meet(conn_google.GoogleGroupHooks):
         link = _str(d.get("webViewLink"))
         return {
             "name": _str(d.get("name")),
-            "modified": _stamp(d.get("modifiedTime")),
+            "modified": utc_stamp(d.get("modifiedTime")),
             "link": link if link.startswith("https://") else "",
         }
 
     def _artifacts(self, http, email: str, record: str, *, path: str, key: str, kind: str):
         """`(ready Doc ids, any artifact seen, any still open)` of one artifact list."""
         try:
-            rows = self._all(
+            rows = conn_google.page_all(
                 lambda q: self._meet(http, email, f"{record}/{path}", q),
                 key,
                 {"pageSize": LIST_PAGE},
@@ -429,15 +396,18 @@ class Meet(conn_google.GoogleGroupHooks):
     # -- scopes, keys, ACL
 
     def scopes(self, http) -> list[tuple[str, bool]]:
+        """One scope per mirrored Doc, never public."""
         return [(f"doc:{d}", False) for d in sorted(self._docs(http))]
 
     def keys(self, http, scope: str) -> list[str]:
+        """The Doc's own key while the Doc is still mirrored, else nothing."""
         fid = _fid(scope)
         if fid is None:
             raise NotFound
         return [scope] if fid in self._docs(http) else []
 
     def acl(self, http, scope: str, etag: str | None) -> conn.Acl:
+        """The Doc's readers from its Drive permissions."""
         fid = _fid(scope)
         info = self._docs(http).get(fid) if fid else None
         if info is None:
@@ -447,7 +417,7 @@ class Meet(conn_google.GoogleGroupHooks):
             raise NotFound
         snap = self.g.snapshot(http)
         readers: set[str] = set()
-        for p in self._all(
+        for p in conn_google.page_all(
             lambda q: self._drive(
                 http, info["email"], f"files/{quote(fid, safe='')}/permissions", q
             ),
@@ -462,10 +432,7 @@ class Meet(conn_google.GoogleGroupHooks):
         ):
             if (who := conn_gdrive.Drive._reader(self, snap, p)) is not None:  # noqa: SLF001
                 readers.add(who)
-        digest = digest_of(*sorted(readers))
-        if digest == etag:
-            raise conn.Unchanged
-        return conn.Acl(scope, frozenset(readers), False, digest)
+        return conn.acl_unless_unchanged(scope, readers, etag, digest_of(*sorted(readers)))
 
     # -- changes
 
@@ -504,7 +471,7 @@ class Meet(conn_google.GoogleGroupHooks):
     def _start_token(self, http, email: str) -> str:
         """The Drive changes token for "now" (the next call lists what changes after it)."""
         answer = self._drive(http, email, "changes/startPageToken", {"supportsAllDrives": "true"})
-        return _tok(json_object(answer).get("startPageToken"))
+        return conn_google.page_token(json_object(answer).get("startPageToken"))
 
     def _records_step(self, http, org, ost: dict, limit: int, out: list) -> bool:
         """Pending records again, then the records after the keyset, in (end, name) order, while a
@@ -583,9 +550,9 @@ class Meet(conn_google.GoogleGroupHooks):
             raise SyncError("bad_answer")
         self._mirrored_changes(rows, mirrored, out)
         if d.get("nextPageToken"):
-            ost["d"] = _tok(d["nextPageToken"])
+            ost["d"] = conn_google.page_token(d["nextPageToken"])
             return False
-        ost["d"] = _tok(d.get("newStartPageToken"))
+        ost["d"] = conn_google.page_token(d.get("newStartPageToken"))
         return True
 
     def _mirrored_changes(self, rows: list, mirrored: set[str], out: list) -> None:
@@ -600,11 +567,12 @@ class Meet(conn_google.GoogleGroupHooks):
                 out.append(self._change(fid, deleted=True))
             else:
                 _DEAD.discard((self.cid, fid))
-                out.append(self._change(fid, updated=_stamp(f.get("modifiedTime"))))
+                out.append(self._change(fid, updated=utc_stamp(f.get("modifiedTime"))))
 
     # -- one item
 
     def text(self, http, key: str) -> conn.ItemText | None:
+        """The Doc's text, or None when it is gone or no longer the organizer's."""
         fid = _fid(key)
         info = self._docs(http).get(fid) if fid else None
         if info is None or key != f"doc:{fid}":

@@ -1,4 +1,4 @@
-"""The Jira Cloud connector (R50, plan 2.8): one site's issues, mirrored under the browse rules of
+"""The Jira Cloud connector: one site's issues, mirrored under the browse rules of
 each project's permission scheme. Built on `conn_atlassian.Atlassian` (service account OAuth 2.0
 client credentials, `api.atlassian.com/ex/jira/<cloud id>`, offset paging, the group closure,
 identities).
@@ -129,12 +129,14 @@ ATTR_TEXT = {"mention", "emoji", "status"}  # nodes whose words sit in `attrs.te
 
 
 def check(rest: dict) -> dict:
+    """The kind's own config keys, cleaned, or ValueError."""
     if set(rest) - OWN:
         raise ValueError("unknown setting")
     return conn_atlassian.check_site(rest)
 
 
 def make(cfg: dict) -> Jira:
+    """The connector for a checked config."""
     return Jira(cfg)
 
 
@@ -230,6 +232,8 @@ def _dump(st: dict) -> str:
 
 
 class Jira(Atlassian):
+    """The Jira Cloud connector: one scope per project, one item per issue."""
+
     kind = "jira"
     product = "jira"
 
@@ -277,6 +281,7 @@ class Jira(Atlassian):
         return self._projects
 
     def scopes(self, http) -> list[tuple[str, bool]]:
+        """One scope per live, browsable project, never public."""
         # never public
         return [(f"project:{p}", False) for p in sorted(self.projects(http), key=int)]
 
@@ -323,6 +328,7 @@ class Jira(Atlassian):
         return {conn.principal(self.cid, kind, ext)} if ext else set()
 
     def acl(self, http, scope: str, etag: str | None) -> conn.Acl:
+        """The project's readers from its permission scheme's browse grants."""
         m = SCOPE_RE.fullmatch(scope)
         if not m:
             raise NotFound
@@ -345,10 +351,7 @@ class Jira(Atlassian):
         for p in _rows(grants):
             if p.get("permission") == "BROWSE_PROJECTS":
                 readers |= self._holder_readers(http, pid, lead, _dict(p.get("holder")))
-        digest = digest_of(*sorted(readers))
-        if digest == etag:
-            raise conn.Unchanged
-        return conn.Acl(scope, frozenset(readers), False, digest)
+        return conn.acl_unless_unchanged(scope, readers, etag, digest_of(*sorted(readers)))
 
     # -- search
 
@@ -494,6 +497,7 @@ class Jira(Atlassian):
         return ""
 
     def text(self, http, key: str) -> conn.ItemText | None:
+        """The issue's text, or None when it has a security level."""
         if (it := self._texts.pop(key, None)) is not None:
             return it
         m = KEY_RE.fullmatch(key)

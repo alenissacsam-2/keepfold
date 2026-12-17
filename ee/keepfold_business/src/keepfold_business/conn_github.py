@@ -1,5 +1,5 @@
-"""The GitHub connector (R46): one organisation's repositories, read through a GitHub App
-installation, mirrored under GitHub's own access rules (R45 plan D4 to D12).
+"""The GitHub connector: one organisation's repositories, read through a GitHub App
+installation, mirrored under GitHub's own access rules.
 
 What it mirrors, per repository (scope `repo:<numeric repo id>`): issues and pull requests (`issue:`
 and `pull:` keys, from one `/issues` list), issue and PR conversation comments (`comment:`), and
@@ -76,7 +76,7 @@ SCOPE_RE = re.compile(r"repo:([0-9]{1,18})")
 KEY_RE = re.compile(r"(issue|pull|comment|file):([0-9]{1,18}):([A-Za-z0-9_=-]{1,230})")
 TIME_RE = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
 SKIP_DIRS = {"node_modules", "vendor", ".git"}
-MEMBER = {"OWNER", "MEMBER", "COLLABORATOR"}  # author_association values that mean "ours" (D12)
+MEMBER = {"OWNER", "MEMBER", "COLLABORATOR"}  # author_association values that mean "ours"
 
 # an installation token and the parsed pages that ETags make cheap, both in memory only
 # (api, installation) -> (hash of the key, token, valid until)
@@ -120,6 +120,7 @@ def check(rest: dict) -> dict:
 
 
 def make(cfg: dict) -> GitHub:
+    """The connector for a checked config."""
     return GitHub(cfg)
 
 
@@ -206,6 +207,8 @@ def _path_of(b64: str) -> str | None:
 
 
 class GitHub:
+    """The GitHub connector: one scope per repository of the App installation."""
+
     kind = "github"
 
     def __init__(self, cfg: dict):
@@ -224,6 +227,7 @@ class GitHub:
         self._todo: dict[tuple, list] = {}
 
     def hosts(self) -> tuple[str, ...]:
+        """The egress allowlist: the GitHub API host."""
         return (self.host,)
 
     # -- auth
@@ -236,9 +240,8 @@ class GitHub:
             secret_digest(secret),
             _utcnow(),
         )
-        hit = _TOKENS.get(ck)
-        if not (hit and hit[0] == fp and now < hit[2]):
-            _TOKENS.pop(ck, None)
+        token = conn.cached_token(_TOKENS, ck, fp, now)
+        if token is None:
             iat = int(now.timestamp())
             signed = jwt.encode(
                 {"iat": iat - JWT_SKEW, "exp": iat + JWT_LIFE, "iss": self.app_id},
@@ -257,8 +260,8 @@ class GitHub:
             until = now + TOKEN_LIFE
             if (exp := _time(data.get("expires_at"))) is not None:
                 until = min(until, exp - TOKEN_MARGIN)
-            _TOKENS[ck] = hit = (fp, token, until)
-        return {**HEADERS, "Authorization": f"Bearer {hit[1]}"}
+            _TOKENS[ck] = (fp, token, until)
+        return {**HEADERS, "Authorization": f"Bearer {token}"}
 
     def _req(self, http, url, **kw):
         try:
@@ -294,7 +297,7 @@ class GitHub:
         return items, more
 
     def _all(self, http, url: str, mode: str = "all", key: str | None = None) -> list[dict]:
-        """Every item of a list or the call raises: a part is never returned (D6 rule 2)."""
+        """Every item of a list or the call raises: a part is never returned."""
         out: list[dict] = []
         sep = "&" if "?" in url else "?"
         page_url = f"{url}{sep}per_page={LIST_PER}&page=1"
@@ -309,6 +312,7 @@ class GitHub:
     # -- the repositories of the installation
 
     def repos(self, http) -> dict[int, dict]:
+        """The installation's repositories by numeric id, read once per turn."""
         if self._repos is None:
             out = {}
             for r in self._all(http, f"{self.base}/installation/repositories", key="repositories"):
@@ -344,6 +348,7 @@ class GitHub:
         return info
 
     def scopes(self, http) -> list[tuple[str, bool]]:
+        """One scope per repository, public only when GitHub says it is."""
         return [
             (f"repo:{rid}", r["vis"] == "public") for rid, r in sorted(self.repos(http).items())
         ]
@@ -360,6 +365,7 @@ class GitHub:
         return self._members_ids
 
     def acl(self, http, scope: str, etag: str | None) -> conn.Acl:
+        """The repository's readers: collaborators with pull access, and members if internal."""
         m = SCOPE_RE.fullmatch(scope)
         if not m:
             raise NotFound
@@ -378,14 +384,12 @@ class GitHub:
                     ids.add(i)
             if info["vis"] == "internal":
                 ids |= self._members(http)
-        digest = digest_of(info["vis"], *sorted(ids))
-        if digest == etag:
-            raise conn.Unchanged
-        return conn.Acl(
+        return conn.acl_unless_unchanged(
             scope,
-            frozenset(conn.principal(self.cid, "u", str(i)) for i in ids),
-            info["vis"] == "public",
-            digest,
+            (conn.principal(self.cid, "u", str(i)) for i in ids),
+            etag,
+            digest_of(info["vis"], *sorted(ids)),
+            public=info["vis"] == "public",
         )
 
     # -- changes
@@ -593,6 +597,7 @@ class GitHub:
     # -- one item
 
     def text(self, http, key: str) -> conn.ItemText | None:
+        """The text of an issue, pull request, comment or file, or None when it is gone."""
         if (it := self._texts.pop(key, None)) is not None:
             return it
         m = KEY_RE.fullmatch(key)
@@ -696,6 +701,7 @@ class GitHub:
     # -- identities
 
     def identities(self, http) -> list[tuple[str, str, str]]:
+        """Upstream identities: member logins, verified emails and SAML name ids."""
         out: list[tuple[str, str, str]] = []
         for who in ("members", "outside_collaborators"):
             for u in self._all(http, f"{self.base}/orgs/{self.org}/{who}"):

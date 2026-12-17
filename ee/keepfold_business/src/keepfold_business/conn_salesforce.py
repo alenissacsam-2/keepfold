@@ -1,5 +1,5 @@
-"""The Salesforce connector (R51 B2): Opportunities and Cases of one org with their notes, case
-comments and case emails, mirrored under Salesforce's own record access (R51 plan 2.4, D4 to D12).
+"""The Salesforce connector: Opportunities and Cases of one org with their notes, case
+comments and case emails, mirrored under Salesforce's own record access.
 
 What it mirrors (scope and item key are one: `opp:<id>`, `case:<id>`, `note:<id>`, `cnote:<id>`,
 `email:<id>`, always the 18-character id):
@@ -164,6 +164,7 @@ def check(rest: dict) -> dict:
 
 
 def make(cfg: dict) -> Salesforce:
+    """The connector for a checked config."""
     return Salesforce(cfg)
 
 
@@ -213,6 +214,8 @@ def _html(raw: bytes) -> str:
 
 
 class Rec(NamedTuple):
+    """One mirrored record: its kind, id, modification time and parents."""
+
     kind: str
     id: str
     ts: datetime
@@ -232,6 +235,8 @@ def _cursor(raw) -> dict:
 
 
 class Salesforce:
+    """The Salesforce connector: opportunities and cases with their activities."""
+
     kind = "salesforce"
 
     def __init__(self, cfg: dict):
@@ -259,6 +264,7 @@ class Salesforce:
         self._texts: dict[str, conn.ItemText] = {}
 
     def hosts(self) -> tuple[str, ...]:
+        """The egress allowlist: the login host and the org host."""
         return (self.login_host, self.host)
 
     # -- auth
@@ -315,7 +321,7 @@ class Salesforce:
     # -- queries
 
     def _soql(self, http, q: str, tooling: bool = False) -> list[dict]:
-        """Every row of a query or the call raises: a part is never returned (D6 rule 2)."""
+        """Every row of a query or the call raises: a part is never returned."""
         url = f"{self.base}/{'tooling/' if tooling else ''}query?q={quote(q, safe='')}"
         out: list[dict] = []
         for _ in range(MAX_PAGES):
@@ -431,9 +437,11 @@ class Salesforce:
                 idx[f"{kind}:{i}"] = Rec(kind, i, t, tuple(ps))
 
     def scopes(self, http) -> list[tuple[str, bool]]:
+        """One scope per opportunity, case or activity, never public."""
         return [(k, False) for k in sorted(self._index(http))]  # never public
 
     def keys(self, http, scope: str) -> list[str]:
+        """The record's own key; NotFound when it is no longer mirrored."""
         if scope not in self._index(http):
             raise NotFound
         return [scope]
@@ -559,6 +567,7 @@ class Salesforce:
         return got, failed
 
     def acl(self, http, scope: str, etag: str | None) -> conn.Acl:
+        """The mapped users who may see the record, or all its parents, under record access."""
         m = KEY_RE.fullmatch(scope)
         rec = self._index(http).get(scope) if m else None
         if rec is None:
@@ -573,11 +582,11 @@ class Salesforce:
                 pr = idx[p]
                 ok = self._fls(http, pr.kind)
                 readers |= {u for u in users if u in ok and self._ura.get((u, pr.id))}
-        digest = digest_of(*sorted(readers))
-        if digest == etag:
-            raise conn.Unchanged
-        return conn.Acl(
-            scope, frozenset(conn.principal(self.cid, "u", u) for u in readers), False, digest
+        return conn.acl_unless_unchanged(
+            scope,
+            (conn.principal(self.cid, "u", u) for u in readers),
+            etag,
+            digest_of(*sorted(readers)),
         )
 
     # -- changes
@@ -734,6 +743,7 @@ class Salesforce:
     # -- one item
 
     def text(self, http, key: str) -> conn.ItemText | None:
+        """The record's text, or None when it is gone or not mirrored."""
         if (it := self._texts.pop(key, None)) is not None:
             return it
         m = KEY_RE.fullmatch(key)
@@ -770,6 +780,7 @@ class Salesforce:
     # -- identities
 
     def identities(self, http) -> list[tuple[str, str, str]]:
+        """Active users by username and email, for the identity mapping."""
         out: list[tuple[str, str, str]] = []
         for i, r in sorted(self._active(http).items()):
             for how, field in (

@@ -1,4 +1,4 @@
-"""R47 X4: text out of docx, xlsx and pptx files, stdlib only, for the gdrive and sharepoint kinds.
+"""Text out of docx, xlsx and pptx files, stdlib only, for the gdrive and sharepoint kinds.
 The module also turns an HTML body into plain text (`html_to_text`), for the Microsoft kinds.
 
 An Office file is hostile input. This module never writes to disk, never evaluates a formula,
@@ -66,6 +66,44 @@ def html_to_text(html: str, blocks: frozenset[str]) -> str:
     except Exception:  # noqa: BLE001  hostile markup: no text, never a crash
         return ""
     return re.sub(r"\n\s*\n+", "\n", re.sub(r"[ \t]+", " ", "".join(parser.bits))).strip()
+
+
+class _SpacedText(HTMLParser):
+    """The text of markup with a line break at the start and the end of each block tag. Everything
+    between a `skip_tags` start and its end tag is dropped (nesting is counted)."""
+
+    def __init__(self, blocks: frozenset[str], skip_tags: tuple[str, ...]):
+        super().__init__(convert_charrefs=True)
+        self.out: list[str] = []
+        self._blocks = blocks
+        self._skip_tags = skip_tags
+        self._skip = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self._skip_tags:
+            self._skip += 1
+        elif tag in self._blocks:
+            self.out.append("\n")
+
+    def handle_endtag(self, tag):
+        if tag in self._skip_tags:
+            self._skip = max(0, self._skip - 1)
+        elif tag in self._blocks:
+            self.out.append("\n")
+
+    def handle_data(self, data):
+        if not self._skip:
+            self.out.append(data)
+
+
+def markup_to_text(markup: str, blocks: frozenset[str], skip_tags: tuple[str, ...]) -> str:
+    """The plain text of an HTML or XHTML body: blank-space runs squeezed, at most one empty line
+    between paragraphs. Unlike `html_to_text` a parse error is raised, not turned into ""."""
+    parser = _SpacedText(blocks, skip_tags)
+    parser.feed(markup)
+    parser.close()
+    text = re.sub(r"[ \t\r\f\v]+", " ", "".join(parser.out))
+    return re.sub(r"\n\s*\n+", "\n\n", text).strip()
 
 
 class _Refuse(Exception):

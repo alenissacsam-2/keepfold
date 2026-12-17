@@ -1,4 +1,4 @@
-"""Connector item store (R45 C2, plan D4 to D6): the mirror of one upstream system, one SQLite file
+"""Connector item store: the mirror of one upstream system, one SQLite file
 per connector under `<root>/connectors/<cid>/` (`store.db`, `vectors.db`), folder mode 0o700.
 
 - One writer (the sync job's `ConnStore.writer`) and read-only connections for requests
@@ -7,12 +7,12 @@ per connector under `<root>/connectors/<cid>/` (`store.db`, `vectors.db`), folde
   or connector, or that fails `quick_check` is set aside (`store.db.bad-<ts>`) and made again empty:
   the store is a cache of the upstream, the next sync refills it. A reader that meets damage
   returns nothing (fail closed) and says `damaged`.
-- Visibility is decided inside ONE SQL statement, before ranking (D5): the caller's principals
+- Visibility is decided inside ONE SQL statement, before ranking: the caller's principals
   join `readers` and `ext_members`, and `scopes.state = 'ok'`, `verified_at` inside the stale bound
   and the ACL join are in the WHERE clause of `search` and `read`. No Python path filters after
   the fact, so no path can forget a rule. `recall` asks the same join for the allowed scope ids,
   masks the vector rows by scope BEFORE scoring, then fetches the hits through the same join again.
-- Fail closed (D6): a scope starts `unknown` (ACL NULL, invisible); an ACL is replaced whole or not
+- Fail closed: a scope starts `unknown` (ACL NULL, invisible); an ACL is replaced whole or not
   at all (validated before any write); an item whose scope is not `ok`, or whose ACL was last
   confirmed before `now - stale_after`, is never returned; `*` is written only for a scope the
   connector marked public, and only this connector's own `c:<cid>:...` principals are written.
@@ -91,7 +91,7 @@ CREATE VIRTUAL TABLE fts USING fts5(title, body, content='items', content_rowid=
 INSERT INTO fts(fts, rank) VALUES('secure-delete', 1);
 """
 
-# the principal join (D5): `:mine` is one JSON parameter, never formatted into the SQL. The group
+# the principal join: `:mine` is one JSON parameter, never formatted into the SQL. The group
 # closure counts only while its `members:verified_at` stamp is inside the stale bound (X1 at read
 # time, so a dead sync job cannot keep a group grant alive; an emptied closure clears the stamp)
 _ME = """WITH me(p) AS (SELECT value FROM json_each(:mine)
@@ -177,6 +177,7 @@ def _norm_time(s, fallback: str) -> str:
 
 
 def ext_hash(ext: str) -> bytes:
+    """A 128-bit digest of an upstream key, so a deletion is remembered without the key."""
     return hashlib.blake2b(ext.encode(), digest_size=16).digest()
 
 
@@ -233,7 +234,7 @@ def _check_key(s, what: str) -> str:
 def match_query(q, any_word: bool = False) -> str:
     """User text to a safe MATCH string: each word a quoted prefix term, ANDed, each once.
     `any_word`: stopwords dropped, the rest ORed (the vault's fallback for a question).
-    '' when there is no word. shortcut: no Han segmentation (the D4 table has plain title and
+    '' when there is no word. shortcut: no Han segmentation (the items table has plain title and
     body columns), so a Han run matches as one token; upgrade with a derived column if needed."""
     words, seen = [], set()
     for w in WORD_RE.findall(normalize_for_search(q if isinstance(q, str) else "")):
@@ -365,6 +366,7 @@ class ConnStore:
             self._vcache, self._vstamp, self._vkey, self._vmat = {}, None, None, None
 
     def close(self) -> None:
+        """Close the database."""
         self._close_db()
 
     def quarantine(self, reason: str) -> None:
@@ -423,7 +425,7 @@ class ConnStore:
     def _q(self, sql: str, args=()) -> list:
         return self._db.execute(sql, args).fetchall()
 
-    # ---- scopes and ACLs (D6 rules 1, 2, 4, 5, 6) ---------------------------------------------
+    # ---- scopes and ACLs ----------------------------------------------------------------------
 
     def ensure_scope(self, ext: str) -> int:
         """The scope's id; a new scope is `unknown` with no ACL, so its items stay hidden."""
@@ -446,7 +448,7 @@ class ConnStore:
     ) -> None:
         """Replace the scope's whole ACL and stamp `verified_at` (one transaction). Every reader
         is checked first and a bad one raises ValueError with nothing written: `*` only when
-        `public`, else only this connector's own principals (rule 6)."""
+        `public`, else only this connector's own principals."""
         rs = set(readers)
         if not all(conn.reader_ok(self.cid, p, bool(public)) for p in rs):
             raise ValueError("reader")
@@ -479,6 +481,7 @@ class ConnStore:
             self._db.execute("DELETE FROM acls WHERE acl = ?", (acl,))
 
     def get_etag(self, scope: str) -> str | None:
+        """The ETag kept for a scope's ACL, or None."""
         r = self._q("SELECT value FROM cursors WHERE name = ?", (f"etag:{scope}",))
         return r[0][0] if r else None
 
@@ -496,7 +499,7 @@ class ConnStore:
             )
 
     def fail_scope(self, scope: str, reason: str) -> bool:
-        """An ACL pass failed (rule 4): the last good ACL stays, `verified_at` does not move, so
+        """An ACL pass failed: the last good ACL stays, `verified_at` does not move, so
         the scope hides itself when the stale bound passes. `reason`: a word."""
         if not REASON_RE.fullmatch(reason or ""):
             reason = "error"
@@ -549,6 +552,7 @@ class ConnStore:
             return len(now - set(have)) + len(back), len(gone)
 
     def scopes(self) -> list[dict]:
+        """Every scope with its state, last verification, failures and reason word."""
         return [
             dict(zip(("ext", "state", "verified_at", "fails", "err"), r, strict=True))
             for r in self._q("SELECT ext, state, verified_at, fails, err FROM scopes ORDER BY ext")
@@ -745,6 +749,7 @@ class ConnStore:
             return self._db.execute("DELETE FROM gone WHERE at < ?", (cut,)).rowcount
 
     def key_of(self, iid: str) -> str | None:
+        """The upstream key of a local item id, or None."""
         r = self._q("SELECT ext FROM items WHERE iid = ?", (iid,))
         return r[0][0] if r else None
 
@@ -759,21 +764,25 @@ class ConnStore:
         }
 
     def item_count(self) -> int:
+        """How many items the store holds."""
         return self._q("SELECT count(*) FROM items")[0][0]
 
     # ---- cursors and runs ----------------------------------------------------------------------
 
     def set_cursor(self, name: str, value: str, run: int) -> None:
+        """Keep a named cursor value, with the run that wrote it."""
         if not isinstance(name, str) or not 0 < len(name) <= 300 or not isinstance(value, str):
             raise ValueError("cursor")
         with self.batch():
             self._db.execute("INSERT OR REPLACE INTO cursors VALUES (?, ?, ?)", (name, value, run))
 
     def get_cursor(self, name: str) -> str | None:
+        """A named cursor value, or None."""
         r = self._q("SELECT value FROM cursors WHERE name = ?", (name,))
         return r[0][0] if r else None
 
     def begin_run(self, kind: str) -> int:
+        """Open a run row of the given kind and return its id."""
         if not REASON_RE.fullmatch(kind or ""):
             raise ValueError("run kind")
         with self.batch():
@@ -848,8 +857,9 @@ class ConnStore:
         until: str | None = None,
     ) -> list[dict]:
         """Ranked hits the caller may see, best first (BM25, then iid). No score is returned
-        (T-13). `mine`: the caller's principals for this connector (`conn_ids`); `*` is always
-        added. `since` and `until`: `stamp`-format bounds on `updated`."""
+        (scores of different stores do not compare). `mine`: the caller's principals for this
+        connector (`conn_ids`); `*` is always added. `since` and `until`: `stamp`-format bounds on
+        `updated`."""
         match = match_query(q)
         if not match or limit < 1:
             return []

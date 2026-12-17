@@ -1,4 +1,4 @@
-"""The HubSpot connector (R51, plan 2.3): deals and tickets of the pipelines an admin lists, with
+"""The HubSpot connector: deals and tickets of the pipelines an admin lists, with
 their notes (and, when asked, calls and meetings), read through a private app token and mirrored
 under what HubSpot lets each owner see, failing closed. Contacts, companies and logged emails are
 never read.
@@ -15,7 +15,7 @@ the narrowest set the API can prove, plus what the admin declares in config:
   or wider), the owner's PRIMARY team as `g:<team id>`. Its members are the team's primary
   `userIds` (X1, `members`); secondary members and parent teams grant nobody. An owner's team that
   the teams answer lacks is an error, never a grant;
-- `deny_users` (Q2): those users get nothing, on records they own, as Super Admin, as an
+- `deny_users`: those users get nothing, on records they own, as Super Admin, as an
   `all_viewers` entry and through a team. An id in `deny_users` or `all_viewers` that the users
   answer lacks is a config error (`config_user`), and so is a listed pipeline HubSpot does not know
   (`unknown_pipeline`).
@@ -57,12 +57,11 @@ import html
 import json
 import re
 import time
-from datetime import UTC, datetime
 from urllib.parse import urlencode
 
 from keepfold_business import conn
-from keepfold_business.conn_answer import digest_of, json_object, load_cursor
-from keepfold_business.conn_sync import Denied, NotFound, Stop, SyncError
+from keepfold_business.conn_answer import digest_of, iso_time, json_object, load_cursor
+from keepfold_business.conn_sync import NotFound, Stop, SyncError, bearer_token
 
 HOST = "api.hubapi.com"
 BASE = f"https://{HOST}"
@@ -185,6 +184,7 @@ def check(rest: dict) -> dict:
 
 
 def make(cfg: dict) -> HubSpot:
+    """The connector for a checked config."""
     return HubSpot(cfg)
 
 
@@ -197,11 +197,8 @@ def _ms(v) -> int:
         return 0
     if v.isdigit():
         return int(v)
-    try:
-        t = datetime.fromisoformat(v)
-    except ValueError:
-        return 0
-    return int((t if t.tzinfo else t.replace(tzinfo=UTC)).timestamp() * 1000)
+    t = iso_time(v)
+    return 0 if t is None else int(t.timestamp() * 1000)
 
 
 def _plain(s: str) -> str:
@@ -285,6 +282,8 @@ def _cursor(raw, objects: tuple[str, ...]) -> dict:
 
 
 class HubSpot:
+    """The HubSpot connector: one scope and one item per mirrored record."""
+
     kind = "hubspot"
 
     def __init__(self, cfg: dict):
@@ -306,17 +305,14 @@ class HubSpot:
         self._searched: list[float] = []
 
     def hosts(self) -> tuple[str, ...]:
+        """The egress allowlist: the HubSpot API host."""
         return (HOST,)
 
     # -- auth
 
     def auth(self, secret: bytes, http) -> dict[str, str]:
-        try:
-            token = secret.decode("ascii").strip()
-        except UnicodeDecodeError:
-            raise Denied("bad_credential") from None
-        if not TOKEN_RE.fullmatch(token):
-            raise Denied("bad_credential")
+        """The private app token, checked before any request."""
+        token = bearer_token(secret, TOKEN_RE)
         return {"Authorization": f"Bearer {token}"}
 
     # -- calls
@@ -326,7 +322,7 @@ class HubSpot:
         return json_object(http(f"{BASE}{path}" + (f"?{urlencode(q)}" if q else ""))[2])
 
     def _page(self, http, path: str, q: dict) -> list[dict]:
-        """Every row of a paged list, or the call raises: a part is never returned (D6 rule 2)."""
+        """Every row of a paged list, or the call raises: a part is never returned."""
         rows: list[dict] = []
         after = None
         for _ in range(MAX_PAGES):
@@ -403,6 +399,7 @@ class HubSpot:
         return self._teams_memo
 
     def members(self, http) -> list[tuple[str, str]]:
+        """The team closure: each team's primary members, when `team_view` is on."""
         if not self.team_view:
             return []
         known = self._users(http)[0]
@@ -414,6 +411,7 @@ class HubSpot:
         )
 
     def identities(self, http) -> list[tuple[str, str, str]]:
+        """Users by email, for the identity mapping."""
         return [(i, "email", m) for i, m in self._users(http)[2]]
 
     # -- properties: what may be read, and whether the listed pipelines exist
@@ -504,6 +502,7 @@ class HubSpot:
         return PLURAL[m[1]], m[2]
 
     def scopes(self, http) -> list[tuple[str, bool]]:
+        """One scope per mirrored record, never public."""
         self._listing(http)
         return sorted(
             (f"{SINGULAR[o]}:{i}", False)
@@ -512,6 +511,7 @@ class HubSpot:
         )
 
     def keys(self, http, scope: str) -> list[str]:
+        """The record's own key while it is still mirrored, else nothing."""
         obj, i = self._split(scope)
         self._listing(http)
         return [scope] if self._mirrored(http, self._recs.get((obj, i))) else []
@@ -530,6 +530,7 @@ class HubSpot:
         return frozenset(out)
 
     def acl(self, http, scope: str, etag: str | None) -> conn.Acl:
+        """The record's readers: its owner and the wide readers, or its parents' readers."""
         obj, i = self._split(scope)
         self._listing(http)
         r = self._recs.get((obj, i))
@@ -542,10 +543,7 @@ class HubSpot:
             else [p for x in r["parents"] if self._mirrored(http, p := self._light(http, x))]
         )
         readers = frozenset().union(*(self._readers(http, h) for h in homes))  # type: ignore[arg-type]
-        digest = digest_of(*sorted(readers))
-        if digest == etag:
-            raise conn.Unchanged
-        return conn.Acl(scope, readers, False, digest)
+        return conn.acl_unless_unchanged(scope, readers, etag, digest_of(*sorted(readers)))
 
     # -- changes
 
@@ -656,6 +654,7 @@ class HubSpot:
     # -- one item
 
     def text(self, http, key: str) -> conn.ItemText | None:
+        """The record's text, or None when it is gone or not mirrored."""
         m = KEY_RE.fullmatch(key)
         if not m:
             return None

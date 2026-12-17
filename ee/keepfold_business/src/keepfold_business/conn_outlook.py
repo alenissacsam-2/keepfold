@@ -1,6 +1,6 @@
-"""The Outlook mail connector (R49 C4): the Inbox and Sent Items of the mailboxes an admin lists,
+"""The Outlook mail connector: the Inbox and Sent Items of the mailboxes an admin lists,
 read as an Entra app with a certificate through the Graph helper (`conn_graph.Graph`), mirrored
-under the narrow rules of the R47-R50 plan section 2.4 and failing closed.
+under narrow rules and failing closed.
 
 Vendor docs this follows (read 10 Dec 2026, read only):
 - message delta (`@removed` is a delete or a move out of the folder; the delta link is the cursor):
@@ -128,6 +128,7 @@ def _check_mailboxes(boxes) -> list:
 
 
 def make(cfg: dict) -> Outlook:
+    """The connector for a checked config."""
     return Outlook(cfg)
 
 
@@ -135,6 +136,7 @@ def make(cfg: dict) -> Outlook:
 
 
 def scope_of(oid: str) -> str:
+    """The scope of a mailbox, by its Entra object id."""
     return f"mbox:{oid}"
 
 
@@ -182,6 +184,8 @@ def _dump(st: dict) -> str:
 
 
 class Outlook(conn_graph.GraphHooks):
+    """The Outlook connector: one scope per listed mailbox, one item per message."""
+
     kind = "outlook"
 
     def __init__(self, cfg: dict):
@@ -229,6 +233,7 @@ class Outlook(conn_graph.GraphHooks):
     # -- who may read
 
     def acl(self, http, scope: str, etag: str | None) -> conn.Acl:
+        """The mailbox's owner (an enabled member), or the group that owns it."""
         m = SCOPE_RE.fullmatch(scope) if isinstance(scope, str) else None
         if m is None or m[1] not in self.boxes:
             raise NotFound  # not a mailbox of this config: gone, its items are deleted
@@ -240,10 +245,7 @@ class Outlook(conn_graph.GraphHooks):
             readers = {conn.principal(self.cid, "u", oid)}
         else:  # a guest, a disabled owner or a shape we do not know: nobody
             readers = set()
-        digest = digest_of(*sorted(readers))
-        if digest == etag:
-            raise conn.Unchanged
-        return conn.Acl(scope, frozenset(readers), False, digest)
+        return conn.acl_unless_unchanged(scope, readers, etag, digest_of(*sorted(readers)))
 
     def members(self, http) -> list[tuple[str, str]]:
         """X1: the flat closure of the readers groups of the shared mailboxes (whole or raise)."""
@@ -373,6 +375,7 @@ class Outlook(conn_graph.GraphHooks):
     # -- one message
 
     def text(self, http, key: str) -> conn.ItemText | None:
+        """The message's text, or None when it is gone or not in a listed mailbox."""
         parsed = _parse(key)
         if parsed is None or parsed[0] not in self.boxes:
             return None

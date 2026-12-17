@@ -1,4 +1,4 @@
-"""The Zoom connector (R51 half A, plan 2.1): the AI Companion meeting summaries of one Zoom
+"""The Zoom connector: the AI Companion meeting summaries of one Zoom
 account, read through a Server-to-Server OAuth app, mirrored for the meeting host only, failing
 closed.
 
@@ -22,7 +22,7 @@ bought again once per turn after a refusal; a second refusal fails the run. Ever
 own `Authorization` (`auth=False`), so no header of the framework's is ever sent to `zoom.us`.
 Granular scopes: `meeting:read:list_summaries:admin`, `meeting:read:summary:admin` and
 `user:read:list_users:admin`. The exact name of the last one is to be checked in Zoom's scope page
-before an admin sets the app up (plan 6, unclear).
+before an admin sets the app up.
 
 Sync: the listing asks `meeting_summaries` in windows of at most 30 days with `next_page_token`
 paging. It runs once per turn and serves the scopes pass, the ACL pass (the host id is in each
@@ -57,12 +57,13 @@ from datetime import UTC, date, datetime, timedelta
 from urllib.parse import quote, urlencode
 
 from keepfold_business import conn
-from keepfold_business.conn_answer import digest_of, json_object, load_cursor
+from keepfold_business.conn_answer import digest_of, json_object, load_cursor, utc_stamp
 from keepfold_business.conn_sync import (
     Denied,
     NotFound,
     SyncError,
     Transient,
+    client_pair,
     http_now,
     secret_digest,
 )
@@ -126,6 +127,7 @@ def check(rest: dict) -> dict:
 
 
 def make(cfg: dict) -> Zoom:
+    """The connector for a checked config."""
     return Zoom(cfg)
 
 
@@ -134,17 +136,6 @@ def make(cfg: dict) -> Zoom:
 
 def _str(v) -> str:
     return v if isinstance(v, str) else ""
-
-
-def _stamp(s) -> str:
-    """A fixed-width UTC stamp, so strings compare as times; "" for anything that is not one."""
-    try:
-        t = datetime.fromisoformat(s)
-    except ValueError, TypeError:
-        return ""
-    return (
-        (t if t.tzinfo else t.replace(tzinfo=UTC)).astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
-    )
 
 
 def _uid(key) -> str | None:
@@ -168,7 +159,7 @@ def _row(d) -> dict | None:
         "uuid": uuid,
         "host": host if isinstance(host, str) and conn.EXT_RE.fullmatch(host) else "",
         "email": _str(d.get("meeting_host_email")).lower(),
-        "stamp": _stamp(d.get("summary_last_modified_time")),
+        "stamp": utc_stamp(d.get("summary_last_modified_time")),
     }
 
 
@@ -178,7 +169,7 @@ def _cursor(raw) -> tuple[str, list[str]]:
     s, ids = d.get("s"), d.get("i")
     if not (
         isinstance(s, str)
-        and (s == "" or _stamp(s) == s)
+        and (s == "" or utc_stamp(s) == s)
         and isinstance(ids, list)
         and all(isinstance(i, str) and UUID_RE.fullmatch(i) for i in ids)
     ):
@@ -214,6 +205,8 @@ def _text(d: dict) -> tuple[str, str]:
 
 
 class Zoom:
+    """The Zoom connector: one scope per AI Companion meeting summary, for the host only."""
+
     kind = "zoom"
 
     def __init__(self, cfg: dict):
@@ -226,6 +219,7 @@ class Zoom:
         self._rows_memo: dict[date, dict[str, dict]] = {}
 
     def hosts(self) -> tuple[str, ...]:
+        """The egress allowlist: the Zoom OAuth and API hosts."""
         return HOSTS
 
     # -- auth
@@ -233,24 +227,7 @@ class Zoom:
     def auth(self, secret: bytes, http) -> dict[str, str]:
         """Checks the credential for this turn (`bad_credential` at once, before any request) and
         returns no header: every call carries its own token."""
-        try:
-            cred = json.loads(secret)
-            cid, sec = cred["client_id"], cred["client_secret"]
-            if not (
-                isinstance(cid, str)
-                and isinstance(sec, str)
-                and cid
-                and sec
-                and cid.isascii()
-                and sec.isascii()
-                and cid.isprintable()
-                and sec.isprintable()
-                and ":" not in cid
-                and set(cred) <= {"client_id", "client_secret"}
-            ):
-                raise ValueError
-        except ValueError, KeyError, TypeError:
-            raise Denied("bad_credential") from None
+        cid, sec = client_pair(secret, strict=True)
         self._basic = base64.b64encode(f"{cid}:{sec}".encode("ascii")).decode("ascii")
         self._fp = secret_digest(secret)
         return {}
@@ -382,15 +359,18 @@ class Zoom:
     # -- scopes, keys, ACL
 
     def scopes(self, http) -> list[tuple[str, bool]]:
+        """One scope per summary, never public."""
         return [(f"sum:{u}", False) for u in sorted(self._all(http))]
 
     def keys(self, http, scope: str) -> list[str]:
+        """The summary's own key while it is still listed, else nothing."""
         uuid = _uid(scope)
         if uuid is None:
             raise NotFound
         return [scope] if uuid in self._all(http) else []
 
     def acl(self, http, scope: str, etag: str | None) -> conn.Acl:
+        """The meeting host, when the host is an active user."""
         uuid = _uid(scope)
         if uuid is None:
             raise NotFound
@@ -403,14 +383,12 @@ class Zoom:
             h = d.get("meeting_host_id") if d else None
             host = h if isinstance(h, str) else ""
         readers = {conn.principal(self.cid, "u", host)} if host in self._active(http) else set()
-        digest = digest_of(*sorted(readers))
-        if digest == etag:
-            raise conn.Unchanged
-        return conn.Acl(scope, frozenset(readers), False, digest)
+        return conn.acl_unless_unchanged(scope, readers, etag, digest_of(*sorted(readers)))
 
     # -- changes
 
     def changes(self, http, cursor: str | None, limit: int):
+        """Summaries modified since the cursor, in windows of at most 30 days."""
         s, ids = _cursor(cursor)
         since = (_now(http) - self.horizon).date()
         if s:
@@ -438,6 +416,7 @@ class Zoom:
     # -- one item
 
     def text(self, http, key: str) -> conn.ItemText | None:
+        """The summary's text, or None when it is gone."""
         uuid = _uid(key)
         if uuid is None:
             return None
@@ -454,11 +433,11 @@ class Zoom:
             "",
             "",
             "external",
-            _stamp(d.get("summary_last_modified_time")),
+            utc_stamp(d.get("summary_last_modified_time")),
         )
 
     def identities(self, http) -> list[tuple[str, str, str]]:
-        """D8: `(Zoom user id, "email", email)` for each active user. Zoom does not say an email is
+        """`(Zoom user id, "email", email)` for each active user. Zoom does not say an email is
         verified, so the kind registers with `email_verified=False` (L4, Y6). An email two users
         share maps to nobody."""
         active = self._active(http)

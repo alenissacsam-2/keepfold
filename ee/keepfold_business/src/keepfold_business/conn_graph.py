@@ -1,4 +1,4 @@
-"""The Microsoft Graph helper (R47 X5, F3m): the token, paging, directory and group code that the
+"""The Microsoft Graph helper: the token, paging, directory and group code that the
 SharePoint, Teams and Outlook connector kinds share, written and reviewed once. It registers no
 kind. A kind builds a `Graph` from its config, delegates `hosts()` and `auth()` to it, and calls
 `get`, `pages`, `directory`, `identities`, `members` and `download`.
@@ -140,6 +140,8 @@ def _ok_id(v) -> str | None:
 
 
 class User(NamedTuple):
+    """One Entra user as the directory snapshot keeps it."""
+
     mail: str  # lower-case, "" when none
     upn: str
     member: bool  # userType is exactly Member
@@ -195,6 +197,8 @@ def _read_token(d, now: datetime) -> tuple[str, datetime]:
 
 
 class Graph:
+    """One Entra app with a certificate: tokens, Graph and SharePoint calls, the directory."""
+
     def __init__(self, cfg: dict):
         self.cid = cfg["cid"]
         self.tenant, self.client_id, self.thumb = cfg["tenant"], cfg["client_id"], cfg["thumbprint"]
@@ -206,6 +210,7 @@ class Graph:
         self._fp = b""
 
     def hosts(self) -> tuple[str, ...]:
+        """The egress allowlist: Graph, the login authority and the SharePoint host."""
         return tuple(h for h in (self.graph_host, self.authority, self.sp_host) if h)
 
     # -- tokens
@@ -224,10 +229,8 @@ class Graph:
         if self._key is None:
             raise Denied("no_credential")
         ck, now = self._ck(host), _utcnow()
-        hit = _TOKENS.get(ck)
-        if hit and hit[0] == self._fp and now < hit[2]:
-            return hit[1]
-        _TOKENS.pop(ck, None)
+        if (cached := conn.cached_token(_TOKENS, ck, self._fp, now)) is not None:
+            return cached
         endpoint = f"https://{self.authority}/{self.tenant}/oauth2/v2.0/token"
         body = urlencode(
             {
@@ -349,6 +352,7 @@ class Graph:
     # -- directory snapshot, identities, groups
 
     def directory(self, http) -> Directory:
+        """The tenant's users and verified domains, never older than `SNAPSHOT_LIFE`."""
         ck, now = (self.graph_host, self.tenant, self.client_id), _utcnow()
         hit = _SNAPSHOTS.get(ck)
         if hit and now - hit[0] < SNAPSHOT_LIFE:
@@ -373,6 +377,7 @@ class Graph:
         return snap
 
     def identities(self, http) -> list[tuple[str, str, str]]:
+        """Enabled member users whose mail is in a verified domain."""
         return self.directory(http).identities()
 
     def group_members(self, http, gid: str) -> frozenset[str]:
@@ -401,6 +406,7 @@ def _low(v) -> str:
 
 
 def make(cfg: dict) -> Graph:
+    """The Graph helper for a checked config."""
     return Graph(cfg)
 
 
@@ -411,10 +417,13 @@ class GraphHooks:
     g: Graph
 
     def hosts(self) -> tuple[str, ...]:
+        """The egress allowlist of the Graph helper."""
         return self.g.hosts()
 
     def auth(self, secret: bytes, http) -> dict[str, str]:
+        """The `auth` hook: the Graph token for this turn."""
         return self.g.auth(secret, http)
 
     def identities(self, http) -> list[tuple[str, str, str]]:
+        """Upstream identities from the Graph directory."""
         return self.g.identities(http)
