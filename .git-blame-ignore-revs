@@ -371,3 +371,6 @@ ac6c5fafb7c0421b6e63414a5211c3b25915e057
 249e31a70f6f078bedbdd462cc66532dd904c5da
 70b168e17824f1aeb8ad91b2549c7edbb654a04e
 1a073efd2a1e474faf139a8cc2d851136cc4f54c
+
+# the seven ee connector and threat test files split into parts: the code moved, only imports changed
+e12bb8102b7aa0d69f9b57429bf5d283823b2006
