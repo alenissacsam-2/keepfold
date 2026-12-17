@@ -441,6 +441,8 @@ def test_look_is_a_popover_from_the_schema_that_keeps_only_what_differs_and_esc_
             U("open2", "!!document.querySelector('.look')"),
             click("#brain-tools button[aria-keyshortcuts=L]"),
             U("closed2", "!document.querySelector('.look')"),
+            # the closing transition may still run on a slow runner; a leaked endless animation never settles
+            U("settled", ANIMS + " === 0", 3000),
             E("anims", ANIMS),
         ],
         init=app(demo),
