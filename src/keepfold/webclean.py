@@ -729,7 +729,7 @@ def _json_ld_date(scripts: list[_Node]) -> str:
             continue
         try:
             found = _find_date(json.loads(raw)).strip()
-        except ValueError:
+        except ValueError, RecursionError:  # bad JSON, or nested too deep to parse
             continue
         if _DATE.fullmatch(found):
             return found

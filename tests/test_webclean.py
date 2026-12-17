@@ -154,6 +154,20 @@ def test_time_element_date():
     assert c.published == "2025-12-24"
 
 
+def test_too_deep_json_ld_is_skipped_not_a_crash():
+    # json.loads raises RecursionError, not ValueError, on nesting this deep
+    deep = "[" * 100_000 + "]" * 100_000
+    c = clean(
+        "<html><body><script type='application/ld+json'>"
+        + deep
+        + "</script><main><time datetime='2025-12-24'>x</time><p>"
+        + "word " * 40
+        + "</p></main></body></html>",
+        URL,
+    )
+    assert c.published == "2025-12-24"
+
+
 def test_canonical_credentials_refused():
     c = clean(
         '<link rel="canonical" href="https://u:p@example.test/x"><p>' + "w " * 30 + "</p>", URL
