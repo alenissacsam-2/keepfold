@@ -26,6 +26,7 @@ and mem folders) is in `<root>/server/tmp/` and removed in `finally`; no plain z
 
 from __future__ import annotations
 
+import argparse
 import contextlib
 import secrets
 import shutil
@@ -50,7 +51,9 @@ FORMATS = ("zip", "okf", "mem")  # not memrec: that one is the personal export
 GONE = ("disabled", "deleted")
 
 
-def _via() -> str:
+def caller_via() -> str:
+    """How the current caller reached the server (its principal's `via`), `system` when there is none;
+    the audit records name it."""
     c = seams.caller()
     return getattr(getattr(c, "principal", None), "via", None) or "system"
 
@@ -91,6 +94,34 @@ def _plain(src: Path):
     return SealedReader(src, bk.identities()) if src.suffix == ".age" else open(src, "rb")
 
 
+def _export_pages(path: Path, folder: Path, now: datetime, fmt: str) -> None:
+    """The core's okf or mem export of the vault at `path` into `folder`, private pages included
+    (the caller is role-checked and an eDiscovery export is complete)."""
+    v = Vault(path)
+    export_notes.export(
+        v, folder, list(EventLog(v).iter_events()), now, fmt=fmt, include_private=True
+    )
+
+
+def _zip_folder(z: zipfile.ZipFile, folder: Path) -> None:
+    """Every file under `folder` into `z`, by its path relative to the folder."""
+    for f in sorted(folder.rglob("*")):
+        if f.is_file():
+            z.write(f, f.relative_to(folder).as_posix())
+
+
+def _write_plain_zip(w, path: Path, stage: Path, fmt: str, now: datetime) -> None:
+    """The plain zip bytes of the vault at `path` into the sealed writer `w`: the core's own zip
+    as it is, or the pages of an okf or mem export, zipped."""
+    if fmt == "zip":
+        with _plain(backup.backup(path, stage, private=True)) as f:
+            shutil.copyfileobj(f, w)
+        return
+    _export_pages(path, stage / "export", now, fmt)
+    with zipfile.ZipFile(w, "w", zipfile.ZIP_DEFLATED) as z:
+        _zip_folder(z, stage / "export")
+
+
 def _archive_sealed(root, path: Path, dest: Path, fmt: str, s) -> Path:
     now = datetime.now(UTC)
     tmp = Path(root) / "server" / "tmp"
@@ -103,23 +134,7 @@ def _archive_sealed(root, path: Path, dest: Path, fmt: str, s) -> Path:
         kid, key = _ring_op(root, s, lambda ring: ring.add([path.name]))
         rcp = bk.recipients_for(bk.Mode.SHREDDABLE, keyring_key=(kid, key))
         with SealedWriter(out, rcp) as w:
-            if fmt == "zip":
-                with _plain(backup.backup(path, stage, private=True)) as f:
-                    shutil.copyfileobj(f, w)
-            else:
-                v = Vault(path)
-                export_notes.export(
-                    v,
-                    stage / "export",
-                    list(EventLog(v).iter_events()),
-                    now,
-                    fmt=fmt,
-                    include_private=True,
-                )
-                with zipfile.ZipFile(w, "w", zipfile.ZIP_DEFLATED) as z:
-                    for f in sorted((stage / "export").rglob("*")):
-                        if f.is_file():
-                            z.write(f, f.relative_to(stage / "export").as_posix())
+            _write_plain_zip(w, path, stage, fmt, now)
     except BaseException:
         shutil.rmtree(dest, ignore_errors=True)
         if kid is not None:  # no file uses the key now
@@ -150,14 +165,11 @@ def archive(root, path: Path, label: str, fmt: str = "zip", *, seal: bool | None
     if fmt == "zip":
         return backup.backup(path, dest, private=True)
     now = datetime.now(UTC)
-    v = Vault(path)
     out = dest / "export"
-    export_notes.export(v, out, list(EventLog(v).iter_events()), now, fmt=fmt, include_private=True)
+    _export_pages(path, out, now, fmt)
     zp = dest / f"keepfold-{now:%Y%m%d-%H%M%S}-{fmt}.zip"
     with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED) as z:
-        for f in sorted(out.rglob("*")):
-            if f.is_file():
-                z.write(f, f.relative_to(out).as_posix())
+        _zip_folder(z, out)
     shutil.rmtree(out, ignore_errors=True)
     return zp
 
@@ -217,7 +229,7 @@ def space(root, view, sid: str, by: str = "", fmt: str = "zip") -> Path:
         root,
         "export.space",
         actor=view.user_id,
-        via=_via(),
+        via=caller_via(),
         space=sid,
         meta={"admin": admin, **({} if fmt == "zip" else {"format": fmt})},
     )
@@ -247,7 +259,7 @@ def personal(root, view, user_id: str, reason: str = "", fmt: str = "zip") -> Pa
         root,
         "export.personal",
         actor=view.user_id,
-        via=_via(),
+        via=caller_via(),
         meta={"owner": own, **({} if fmt == "zip" else {"format": fmt})},
     )
     return out
@@ -280,15 +292,9 @@ def operator(root) -> Caller:
     return Caller(Principal("cli", "cli", None, "cli"), view)
 
 
-def cli_export(args: list[str]) -> int:
-    """`keepfold business export <space-id | email> [--reason TEXT] [--format F] [--out FILE]
-    [--root DIR]`: the twin of the pages' exports, with the same engines and rules (`space`,
-    `personal`)."""
-    import argparse
-
-    import typer
-
-    from keepfold_business.tokens import ROOT, cli_store, cli_user
+def _export_parser() -> argparse.ArgumentParser:
+    """The arguments of `keepfold business export`."""
+    from keepfold_business.tokens import ROOT
 
     ap = argparse.ArgumentParser(
         parents=[ROOT],
@@ -312,7 +318,58 @@ def cli_export(args: list[str]) -> int:
         help="Also write the zip to this new file, as a plain "
         "unencrypted zip (a sealed export is decrypted for it).",
     )
-    a = ap.parse_args(args)
+    return ap
+
+
+def _say_where(zp: Path) -> None:
+    """Tell the operator where the export is and what that file is (sealed or plain)."""
+    import typer
+
+    typer.echo(f"Exported to {zp}")
+    if zp.name.endswith(".age"):
+        typer.echo(
+            f"It stays in server/exports for {KEEP_DAYS} days. It is encrypted with a key "
+            "only this server holds, destroyed when the export expires: a copy cannot be "
+            "opened after that, or elsewhere."
+        )
+    else:
+        typer.echo(
+            f"It stays in server/exports for {KEEP_DAYS} days. It is a plain zip, not "
+            "encrypted: take it where it should go, then delete it."
+        )
+
+
+def _copy_out(root, zp: Path, out: Path) -> int:
+    """`--out`: write the plain zip bytes of the export to the new file `out`. The exit code."""
+    import typer
+
+    try:
+        with open_plain(root, zp) as src, open(out, "xb") as dst:
+            shutil.copyfileobj(src, dst)
+    except (rootbackup.BackupError, OSError) as e:
+        out.unlink(missing_ok=True)
+        typer.echo(f"Exported, but the copy to {out} failed: {e}", err=True)
+        return 1
+    typer.echo(
+        f"Wrote {out.resolve()}: a plain, unencrypted zip. Protect it as you would "
+        "the vault itself."
+    )
+    if zp.name.endswith(".age"):
+        typer.echo(
+            "The sealed original in server/exports is destroyed at expiry; this copy is not."
+        )
+    return 0
+
+
+def cli_export(args: list[str]) -> int:
+    """`keepfold business export <space-id | email> [--reason TEXT] [--format F] [--out FILE]
+    [--root DIR]`: the twin of the pages' exports, with the same engines and rules (`space`,
+    `personal`)."""
+    import typer
+
+    from keepfold_business.tokens import cli_store, cli_user
+
+    a = _export_parser().parse_args(args)
     if (store := cli_store(getattr(a, "root", None))) is None:
         return 2
     root, who = store.root.resolve(), a.what.strip()
@@ -338,35 +395,8 @@ def cli_export(args: list[str]) -> int:
             err=True,
         )
         return 1
-    typer.echo(f"Exported to {zp}")
-    if zp.name.endswith(".age"):
-        typer.echo(
-            f"It stays in server/exports for {KEEP_DAYS} days. It is encrypted with a key "
-            "only this server holds, destroyed when the export expires: a copy cannot be "
-            "opened after that, or elsewhere."
-        )
-    else:
-        typer.echo(
-            f"It stays in server/exports for {KEEP_DAYS} days. It is a plain zip, not "
-            "encrypted: take it where it should go, then delete it."
-        )
-    if a.out:
-        try:
-            with open_plain(root, zp) as src, open(a.out, "xb") as dst:
-                shutil.copyfileobj(src, dst)
-        except (rootbackup.BackupError, OSError) as e:
-            a.out.unlink(missing_ok=True)
-            typer.echo(f"Exported, but the copy to {a.out} failed: {e}", err=True)
-            return 1
-        typer.echo(
-            f"Wrote {a.out.resolve()}: a plain, unencrypted zip. Protect it as you would "
-            "the vault itself."
-        )
-        if zp.name.endswith(".age"):
-            typer.echo(
-                "The sealed original in server/exports is destroyed at expiry; this copy is not."
-            )
-    return 0
+    _say_where(zp)
+    return _copy_out(root, zp, a.out) if a.out else 0
 
 
 def _shred_expired(root, folder: Path) -> bool:
