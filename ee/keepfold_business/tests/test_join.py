@@ -236,7 +236,7 @@ def test_leaving_without_a_record_only_deletes_team_json(apps):
     before = _snapshot(apps)
     res = join.leave()
     assert not team.exists() and any("No record" in w for w in res["warnings"])
-    assert {k: v for k, v in _snapshot(apps).items()} == {
+    assert dict(_snapshot(apps).items()) == {
         k: v for k, v in before.items() if k != ".keepfold/team.json"
     }
 

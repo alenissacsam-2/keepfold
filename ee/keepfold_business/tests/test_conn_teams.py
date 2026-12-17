@@ -666,7 +666,7 @@ def test_one_round_reads_each_team_and_each_shared_channel(env, clock):
         if (m := conn_teams.KEY_RE.fullmatch(c.key))
     )
     assert not any("0050" in c.key or "0070" in c.key or "0040" in c.key for c in got)
-    firsts = [c for c in fake.calls_to("/getAllMessages")]
+    firsts = list(fake.calls_to("/getAllMessages"))
     flt = firsts[0][3]["$filter"]
     assert "lastModifiedDateTime gt 2026-09-09T12:00:00.000Z" in flt
     assert "lastModifiedDateTime lt 2026-12-08T12:00:00.000Z" in flt
@@ -697,7 +697,7 @@ def test_the_next_window_starts_two_minutes_before_the_last_one_ended(env, clock
     fake.msgs.append(msg("1700000000091", GEN, "before the edge", mod="2026-12-08T11:57:00.000Z"))
     got, cur2 = drain(fake, clock, cur)
     assert set(keyed(got)) == {thread_key(T1, GEN, "1700000000090")}  # read twice, never missed
-    flt = [c for c in fake.calls_to("/getAllMessages")][-1][3]["$filter"]
+    flt = list(fake.calls_to("/getAllMessages"))[-1][3]["$filter"]
     assert "gt 2026-12-08T11:58:00.000Z" in flt and "lt 2026-12-08T12:05:00.000Z" in flt
     assert json.loads(cur2)["s"][T1] == "2026-12-08T12:03:00.000Z"
 

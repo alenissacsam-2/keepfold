@@ -126,14 +126,16 @@ def test_exports_work_with_the_license_expired(w, monkeypatch):
 def test_the_gate_still_closes_the_vault_to_a_plain_view(w):
     # the export reads under the maintenance caller only: outside it the same vault is closed
     v = w.view(w.w)
-    with seams.acting_as(policy.Caller(kit.principal(w.w), v)):
-        with pytest.raises(Exception, match="not open to this caller"):
-            from keepfold.vault import Vault
+    with (
+        seams.acting_as(policy.Caller(kit.principal(w.w), v)),
+        pytest.raises(Exception, match="not open to this caller"),
+    ):
+        from keepfold.vault import Vault
 
-            Vault(w.root / "spaces" / "ops").note_paths("note")
-            from keepfold import backup
+        Vault(w.root / "spaces" / "ops").note_paths("note")
+        from keepfold import backup
 
-            backup.backup(w.root / "spaces" / "ops", w.root / "x")
+        backup.backup(w.root / "spaces" / "ops", w.root / "x")
 
 
 def test_exports_expire_after_seven_days(w):

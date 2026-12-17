@@ -16,7 +16,7 @@ import re
 import sqlite3
 import threading
 from collections.abc import Iterator
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -146,10 +146,9 @@ def _add_later_columns(con: sqlite3.Connection) -> None:
         have = {r[1] for r in con.execute(f"PRAGMA table_info({table})")}
         for column in columns:
             if column not in have:
-                try:
+                # another process may add the column first
+                with suppress(sqlite3.OperationalError):
                     con.execute(f"ALTER TABLE {table} ADD COLUMN {column} TEXT")
-                except sqlite3.OperationalError:
-                    pass  # another process added it first
 
 
 def _check_disabled_by(disabled_by: str | None, status: str | None) -> None:

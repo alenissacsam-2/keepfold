@@ -6,6 +6,7 @@ no install step.
 from __future__ import annotations
 
 import sys
+from contextlib import suppress
 from pathlib import Path
 from tkinter import ttk
 
@@ -49,10 +50,8 @@ def make_dpi_aware() -> None:
     try:
         ctypes.windll.shcore.SetProcessDpiAwareness(2)
     except AttributeError, OSError:
-        try:
+        with suppress(AttributeError, OSError):
             ctypes.windll.user32.SetProcessDPIAware()
-        except AttributeError, OSError:
-            pass
 
 
 def use_dark_title(root) -> None:
@@ -79,10 +78,9 @@ def place_centred(root, w: int, h: int) -> None:
 def set_chrome(root, title: str) -> None:
     root.title(title)
     if ico := icon_path():
-        try:
-            root.iconbitmap(default=str(ico))  # never Tk's feather; dialogs get it too
-        except Exception:  # noqa: BLE001 - a broken icon must not stop setup
-            pass
+        # never Tk's feather; dialogs get it too. A broken icon must not stop setup.
+        with suppress(Exception):
+            root.iconbitmap(default=str(ico))
 
 
 def apply_style(root, c: dict, ui: tuple, px):

@@ -718,9 +718,12 @@ class Slack:
             _REFRESH.pop(next(iter(_REFRESH)))
         q = _REFRESH.setdefault((self.cid, chan), {})
         for r in roots:
-            if r["us"] < part["bound"] and max(r["latest"], r["edited"]) > part["ref"]:
-                if len(q) < REFRESH_CAP:
-                    q[r["ts"]] = None
+            if (
+                r["us"] < part["bound"]
+                and max(r["latest"], r["edited"]) > part["ref"]
+                and len(q) < REFRESH_CAP
+            ):
+                q[r["ts"]] = None
         if not q:
             _REFRESH.pop((self.cid, chan), None)
 

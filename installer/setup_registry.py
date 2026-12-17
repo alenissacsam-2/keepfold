@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+from contextlib import suppress
 from pathlib import Path
 
 import app_exe
@@ -90,10 +91,8 @@ def register(d: Path, version: str) -> None:
 def unregister(*, key: str = UNINSTALL_KEY) -> None:
     import winreg
 
-    try:
+    with suppress(FileNotFoundError):
         winreg.DeleteKey(winreg.HKEY_CURRENT_USER, key)
-    except FileNotFoundError:
-        pass
 
 
 def shortcut_paths() -> list[Path]:

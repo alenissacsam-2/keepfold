@@ -793,7 +793,7 @@ def test_t44_a_restriction_rule_query_that_is_denied_stops_the_sync_with_a_reaso
     with pytest.raises(Denied) as e:
         un.c.scopes(un.http)
     assert e.value.reason == "rules_unreadable"
-    assert [p for p in un.fake.paths("/services/data/v62.0/query")] == []  # nothing mirrored read
+    assert list(un.fake.paths("/services/data/v62.0/query")) == []  # nothing mirrored read
 
 
 def test_t45_less_than_a_fifth_of_the_daily_requests_left_pauses_for_an_hour_before_any_read(un):

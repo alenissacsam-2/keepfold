@@ -84,7 +84,7 @@ def _outcome(w):
         }
     finally:
         s.close()
-    return ({k: v for k, v in r.items()}, rows, w.keys(U1), w.keys(U2), w.stored())
+    return (dict(r.items()), rows, w.keys(U1), w.keys(U2), w.stored())
 
 
 def test_a_kind_that_ignores_the_hints_behaves_exactly_as_before(team_root, tmp_path):

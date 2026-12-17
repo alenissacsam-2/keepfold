@@ -84,7 +84,7 @@ def note_use(row: dict, at: str, mark_used: Callable[[str], None]) -> None:
         not last
         or (datetime.fromisoformat(at) - datetime.fromisoformat(last)).total_seconds() >= USED_EVERY
     ):
-        try:
+        try:  # noqa: SIM105  # hot loop (runs once per authenticated request)
             mark_used(row["id"])
         except sqlite3.Error:
             pass

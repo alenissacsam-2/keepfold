@@ -32,6 +32,7 @@ import threading
 import time
 import weakref
 from collections import OrderedDict
+from contextlib import suppress
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
@@ -167,10 +168,9 @@ class Registry:
         for e in entries:
             e.closed = True
             if e.loop is not None and e.stop is not None:
-                try:
-                    e.loop.call_soon_threadsafe(e.stop.set)  # any thread: a revoke can be one
-                except RuntimeError:  # the loop is gone: nothing runs any more
-                    pass
+                # any thread: a revoke can be one; a gone loop means nothing runs any more
+                with suppress(RuntimeError):
+                    e.loop.call_soon_threadsafe(e.stop.set)
 
     def close(self, token_ids) -> None:
         """End every server (and its sessions and streams) of these tokens now."""

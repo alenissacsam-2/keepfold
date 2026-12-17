@@ -445,7 +445,7 @@ def test_scopes_are_the_mirrorable_files_of_the_listed_drives_and_never_public(u
     # not mirrored: a folder, a pdf, a file over 4 MB, a trashed file, another drive's file, a file
     # under a limited-access folder, and a file whose folder chain cannot be read
     assert all(not s.startswith("file:fold") for s, _ in got)
-    assert {f for f in un.fake.files} - MIRRORED == {
+    assert set(un.fake.files) - MIRRORED == {
         "fold-open",
         "fold-limited",
         "pdf-spec",
@@ -459,7 +459,7 @@ def test_scopes_are_the_mirrorable_files_of_the_listed_drives_and_never_public(u
 
 def test_a_chain_gap_is_filled_by_files_get_and_a_missing_folder_hides_the_file(un):
     un.c.scopes(un.http)
-    asked = [p for p in un.fake.paths("/drive/v3/files/")]
+    asked = list(un.fake.paths("/drive/v3/files/"))
     assert "/drive/v3/files/fold-missing" in asked  # the orphan's parent: asked, answered 404
     assert "doc-orphan" not in {r["id"] for r in un.c._list}
 

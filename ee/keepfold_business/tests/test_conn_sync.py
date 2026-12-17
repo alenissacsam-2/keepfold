@@ -650,7 +650,7 @@ def test_one_connector_that_fails_never_stops_the_next(team_root):
 
 def sync_records(root):
     audit.flush(root)
-    return [r for r in audit.rows(root, {"action": "connector.sync"}, limit=1000)][::-1]
+    return list(audit.rows(root, {"action": "connector.sync"}, limit=1000))[::-1]
 
 
 def test_the_sync_record_holds_counts_and_a_word_only(w):

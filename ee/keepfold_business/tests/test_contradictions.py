@@ -133,7 +133,7 @@ def test_a_rejected_loser_is_only_its_queue_id_in_the_record(w):
     assert d["ref"] == b and d["outcome"] == "rejected" and d["others"] == [a]
     assert d["reason"] == "Superseded by the lead's call"
     assert "not moving off" not in tree_text(w.ops)  # the rejected text is gone everywhere
-    assert [c for c in rows(w)[a]["conflicts"]] == []  # b closed: a no longer clashes with it
+    assert list(rows(w)[a]["conflicts"]) == []  # b closed: a no longer clashes with it
     assert "conflicts" not in stored(w, a)
 
 

@@ -309,7 +309,10 @@ def test_the_jobs_are_offered_and_none_runs_at_start(w, team_cfg):
 # ---- backup keys: shred, remove_user, what a forget leaves (R37 T7) ---------------------------
 
 PW = "correct horse battery staple"
-OFF = dict(runner=lambda args: (0, "0\n") if args[0] == "powershell" else (1, ""), system="Windows")
+OFF = {
+    "runner": lambda args: (0, "0\n") if args[0] == "powershell" else (1, ""),
+    "system": "Windows",
+}
 
 
 def sealed_world(tmp_path, monkeypatch):

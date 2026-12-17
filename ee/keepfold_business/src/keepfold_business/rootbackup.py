@@ -1147,11 +1147,11 @@ def cli_restore(args: list[str]) -> int:
         # one line each, in this order: the passphrase, then the recovery key
         pw = sys.stdin.readline().rstrip("\r\n") if a.passphrase_stdin else None
         key = sys.stdin.readline().strip() if a.recovery_key_stdin else None
-        kw = dict(
-            ledger_from=Path(live) if live and Path(live).is_dir() else None,
-            dry_run=a.dry_run,
-            accept_unencrypted_disk=a.accept_unencrypted_disk,
-        )
+        kw = {
+            "ledger_from": Path(live) if live and Path(live).is_dir() else None,
+            "dry_run": a.dry_run,
+            "accept_unencrypted_disk": a.accept_unencrypted_disk,
+        }
         try:
             n = restore_root(a.backup, a.target, passphrase=pw, recovery_key=key, **kw)
         except BackupError as e:

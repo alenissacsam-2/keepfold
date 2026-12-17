@@ -799,7 +799,7 @@ def test_an_edit_and_a_pipeline_move_are_followed(world):
     assert "edited" in body
     world.clock.advance(minutes=11)  # the next scopes pass lists again
     world.sync()
-    assert "deal:1002" not in world.keys() and "note:3001" in world.keys()  # a parent is left
+    assert "deal:1002" not in world.keys() and "note:3001" in world.keys()  # a parent is left  # noqa: SIM118  # World.keys() is a set method, not a mapping
     assert world.visible(CAROL) == set()
 
 
@@ -808,7 +808,7 @@ def test_a_deleted_record_goes_at_the_next_scopes_pass(world):
     world.fake.recs["deals"] = [r for r in world.fake.recs["deals"] if r["id"] != "1007"]
     world.clock.advance(minutes=11)
     world.sync()
-    assert "deal:1007" not in world.keys() and "deal:1001" in world.keys()
+    assert "deal:1007" not in world.keys() and "deal:1001" in world.keys()  # noqa: SIM118  # World.keys() is a set method, not a mapping
 
 
 def test_a_failing_owner_list_keeps_the_last_acl_until_the_stale_bound(world):
