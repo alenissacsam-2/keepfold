@@ -1,4 +1,4 @@
-"""`keepfold restore ZIP [DEST]` (D7 §6, A8): a backup comes back into a new folder with its own
+"""`keepfold restore ZIP [DEST]`: a backup comes back into a new folder with its own
 vault_id; a zip that could write outside DEST, unpack into a bomb, or comes from a newer
 Keepfold is refused, and a non-empty DEST is never written."""
 

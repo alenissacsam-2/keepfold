@@ -1,4 +1,4 @@
-"""R32b: read-only MCP resources (keepfold://core, keepfold://pack/<name>[/5000]) an app attaches
+"""Read-only MCP resources (keepfold://core, keepfold://pack/<name>[/5000]) an app attaches
 by hand, under the same per-app limits as the tools: an unnamed app gets the core only, a
 profiled app the packs its scopes hold, never a private me/ line, nothing in an excluded
 folder, and every read lands in the X-ray."""

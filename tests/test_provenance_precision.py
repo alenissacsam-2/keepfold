@@ -1,4 +1,4 @@
-"""S11: Keepfold never serves an AI-origin line as the user's own ([you]), across every R81
+"""Keepfold never serves an AI-origin line as the user's own ([you]), across every
 memory-import adapter, through the tools an AI app calls (prime, recall, find, read, context).
 The converse guard keeps a line the user confirmed as [you]. A read-your-writes check: a page
 written through a tool is served by the first recall after the write returns."""

@@ -1,4 +1,4 @@
-"""keepfold.query.parse: one reading of a search question for every path (SEARCH2), and the
+"""keepfold.query.parse: one reading of a search question for every path, and the
 Hindi and Malayalam date words it reads through keepfold.dates."""
 
 import re

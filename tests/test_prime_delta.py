@@ -1,4 +1,4 @@
-"""G3 and G5 (HERMES-GAPS): a later prompt of a primed chat gets only the Profile and
+"""And (HERMES-GAPS): a later prompt of a primed chat gets only the Profile and
 Preferences lines it brings that the chat was not served (the prime hook, chat_turn's
 `context`), within 400 chars, never a muted, private or out-of-scope line; every 8th turn a
 save nudge."""

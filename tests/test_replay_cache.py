@@ -1,4 +1,4 @@
-"""F1: levels.replay folds the whole log through foldcache (R72), and problem_concepts keeps its
+"""F1: levels.replay folds the whole log through foldcache, and problem_concepts keeps its
 last parse, in memory; both must give exactly the uncached answers after our own writes, edits
 made outside Keepfold and a day change. A warm keepfold_find stays quick on the 5k-note vault.
 Made-up vaults only."""

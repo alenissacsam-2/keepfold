@@ -1,4 +1,4 @@
-"""R56 gate: a prefetched `keepfold_prime(related_only=true)`, as an MCP tool call in the brain
+"""Gate: a prefetched `keepfold_prime(related_only=true)`, as an MCP tool call in the brain
 (request in to result out, scripts/bench_scale.py `prefetch_lat`), has a p75 under 15 ms on a
 modest synthetic vault. The 10k-page numbers are in docs/benchmarks/scale.md. Run alone:
 `uv run pytest -m perf tests/test_prefetch_perf.py`."""

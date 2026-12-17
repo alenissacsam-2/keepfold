@@ -50,7 +50,7 @@ def test_todays_five_order_sightings_and_the_daily_cap(root, app):  # noqa: F811
         ("rule", view["rules"][0]["key"]),
         ("pending", by["Likes short answers"]["key"]),
     ]  # never the single inference
-    assert view["today_left"] == 5 and view["count"] == 4  # D4: the badge is Today's 5
+    assert view["today_left"] == 5 and view["count"] == 4  # The badge is Today's 5
     view = app.review_approve({"key": by["Quiz me before you explain"]["key"]})
     assert view["today_left"] == 4 and len(view["today"]) == 3
     view = app.review_conflict({"key": view["conflicts"][0]["key"], "keep": "both"})

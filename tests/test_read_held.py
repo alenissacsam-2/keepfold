@@ -1,5 +1,5 @@
 """keepfold_read serves a me/ page as every other path does: without the lines held while a
-Review card waits (R5a outside edits, G6 commands) and without another AI app's guesses (R5d)."""
+Review card waits (outside edits, commands) and without another AI app's guesses."""
 
 import pytest
 

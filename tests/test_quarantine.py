@@ -1,4 +1,4 @@
-"""R29b: a damaged SQLite store is moved aside (never deleted) and started again; doctor names
+"""A damaged SQLite store is moved aside (never deleted) and started again; doctor names
 the copy, backup leaves it out and forget deletes it (keepfold.quarantine)."""
 
 import logging

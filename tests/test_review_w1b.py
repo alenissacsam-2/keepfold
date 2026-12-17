@@ -1,8 +1,8 @@
-"""W1b: what the tidy must not decide comes back as a Review card. Two lines on one page that
+"""What the tidy must not decide comes back as a Review card. Two lines on one page that
 may clash (close, exactly one negated, not `opposed`) are a `maybe_opposite` card whoever
 wrote them; a guessed update pair `settle` leaves alone is a `maybe_update` card, and each of
 its Keep answers ends prime.held's hold on the older line. The page reaches claims.unsafe
-(S1: a web link is refused on the pages AI apps take as orders)."""
+ (a web link is refused on the pages AI apps take as orders)."""
 
 import pytest
 from conftest import run
@@ -106,7 +106,7 @@ def test_each_keep_on_an_update_card_ends_the_hold(root, app, keep):  # noqa: F8
     assert ids == {"both": {old, new}, "left": {old}, "right": {new}}[keep]
 
 
-# ---- S1: the page reaches claims.unsafe ----
+# ---- the page reaches claims.unsafe ----
 
 
 def test_unsafe_lines_flags_a_link_on_preferences_not_on_profile(root, app):  # noqa: F811
@@ -118,7 +118,7 @@ def test_unsafe_lines_flags_a_link_on_preferences_not_on_profile(root, app):  # 
     v = Vault(root)
     got = review.unsafe_lines(v, list(EventLog(v).iter_events()))
     assert [(x["page"], x["text"]) for x in got] == [("preferences", link)]
-    assert f"^{got[0]['id']}" in _held(root)  # G6: not served until Keep it
+    assert f"^{got[0]['id']}" in _held(root)  # Not served until Keep it
     app.review_unsafe_keep({"key": got[0]["key"]})
     assert review.unsafe_lines(v, list(EventLog(v).iter_events())) == []
     assert f"^{got[0]['id']}" not in _held(root)

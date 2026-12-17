@@ -68,7 +68,7 @@ def waiting(app, page):
 
 
 def wait_line(root, text, page="preferences", section="Coding"):
-    """A line an older Keepfold queued under `## About me (unconfirmed)` (D3: no longer queued)."""
+    """A line an older Keepfold queued under `## About me (unconfirmed)` (no longer queued)."""
     (root / "inbox.md").write_text(
         f"# Inbox\n\n## About me (unconfirmed)\n- {section}: {text} "
         f"(proposed {today()}, me/{page})\n",
@@ -226,7 +226,7 @@ def test_expired_and_stale_lines_three_a_month(root, app):
 
 
 def test_old_now_line_gets_one_card(root, app):
-    """PLAN §13.2 1b: a `## Now` goal whose last change event is GOAL days old is one "Still
+    """PLAN 1b: a `## Now` goal whose last change event is GOAL days old is one "Still
     your goal?" card at a time (oldest first, outside the 3-a-month cap); No (Retire) moves it
     to `## Past`, Still true makes it fresh. Ages are folds over events: nothing is stored."""
     goals = root / "me" / "goals.md"
@@ -337,7 +337,7 @@ def test_api_counts_and_escapes_note_text(root, app):
         assert call(a, "GET", "/api/review/approve")[0] == 405  # writes are POST only
         assert call(a, "POST", "/api/review/approve", {"key": "nope"})[0] == 404
         code, js, _, _ = call(a, "POST", "/api/review/approve", {"key": js["pending"][0]["key"]})
-        assert code == 400 and "an image" in js["error"]  # S1: never written to a page
+        assert code == 400 and "an image" in js["error"]  # Never written to a page
         wait_line(root, "<script>alert(1)</script>Vim")
         key = call(a, "GET", "/api/review")[1]["pending"][0]["key"]
         code, js, _, _ = call(a, "POST", "/api/review/approve", {"key": key})

@@ -1,4 +1,4 @@
-"""D-16: the Hello lock also covers Chat's private switch, a cited passage from a private page,
+"""The Hello lock also covers Chat's private switch, a cited passage from a private page,
 a backup that holds private notes and `keepfold ask --private`. hello.verify is faked: no test
 shows a real prompt."""
 

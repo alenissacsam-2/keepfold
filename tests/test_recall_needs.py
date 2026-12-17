@@ -1,4 +1,4 @@
-"""S17 B2: `keepfold_recall` serves the user's standing needs (keepfold.needs) beside the hits
+"""`keepfold_recall` serves the user's standing needs (keepfold.needs) beside the hits
 when the query asks the assistant to act or choose; a lookup and check mode get none."""
 
 from datetime import UTC, datetime

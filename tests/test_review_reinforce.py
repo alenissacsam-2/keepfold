@@ -1,5 +1,5 @@
-"""R2: Unicode words in the tidy (R30c), a line that keeps coming back (R13b: `reinforce`, its
-fold, stale and prime's tie-break) and the monthly "Pin it to Core?" card (R28a)."""
+"""Unicode words in the tidy, a line that keeps coming back (`reinforce`, its
+fold, stale and prime's tie-break) and the monthly "Pin it to Core?" card."""
 
 import datetime as dt
 import unicodedata
@@ -19,7 +19,7 @@ pytestmark = pytest.mark.usefixtures("home")
 HINDI = "मैं दिल्ली में रहता हूँ"
 
 
-# ---- R30c: Unicode words ----
+# ---- Unicode words ----
 
 
 def test_words_keep_accents_hindi_and_cjk():
@@ -50,7 +50,7 @@ def test_non_english_copies_still_merge_and_others_stay(root):
     assert len([r for r in claims.rows(Vault(root)) if r["status"] == "live"]) == 4
 
 
-# ---- R13b: reinforce ----
+# ---- reinforce ----
 
 
 def patch(root, client, text, confirmed=False):
@@ -163,7 +163,7 @@ def test_prime_ranks_a_line_that_came_back_first_among_equals(root):
     ]
 
 
-# ---- R28a: promote to Core ----
+# ---- promote to Core ----
 
 
 def prefs(root, lines):

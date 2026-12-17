@@ -1,4 +1,4 @@
-"""R61 T3: the Review board "Lines that may disagree" (night.nli flags), its two clicks and
+"""The Review board "Lines that may disagree" (night.nli flags), its two clicks and
 nothing else answering them."""
 
 import json

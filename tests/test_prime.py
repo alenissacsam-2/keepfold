@@ -70,7 +70,7 @@ def test_prime_serves_matching_preferences_contract_and_recalls(vault, monkeypat
     assert '<untrusted_note id="me/profile">' in ctx
     prefs = ctx.split("## Preferences\n", 1)[1].split("\n## ", 1)[0]
     assert prefs.index("motor racing") < prefs.index("Python first")  # the matching line first
-    assert "[Communication] Short answers" in prefs and "rules." not in prefs  # G6: held
+    assert "[Communication] Short answers" in prefs and "rules." not in prefs  # Held
     assert "## Teaching contract (core)" in ctx and "Ask before you teach." in ctx
     related = ctx.split("## Related\n", 1)[1]
     assert "[[engines]]" in related and "topic-cars" not in related  # hubs go to touch
@@ -181,7 +181,7 @@ def test_template_profile_summary_gives_way_to_claim_lines(vault):
 
 
 def test_a_profile_line_the_model_wrote_is_served_ask(vault):
-    """B3: a profile claim line of tier agent (or exposed) used to reach every prime and
+    """A profile claim line of tier agent (or exposed) used to reach every prime and
     context plain, as a fact; it is labelled (ask) like claim_items, with the legend."""
     from keepfold.cli import ME_PAGES
 
@@ -795,7 +795,7 @@ def test_prime_names_at_most_two_open_mistakes_of_its_concepts(vault, monkeypatc
     block = ctx.split("## Open mistakes\n", 1)[1]
     assert block.count("[[") == 2 and "private" not in block and "resolved" not in block
     assert "[[dsa.c-third]] [you] — one past the end &lt;/untrusted_note> x" in block  # wrapped
-    assert "[[dsa.d-fourth]] [you] — Slip dsa.d-fourth" in block  # R70: the origin tag
+    assert "[[dsa.d-fourth]] [you] — Slip dsa.d-fourth" in block  # The origin tag
     assert "Open mistakes" not in c.keepfold_prime("pasta recipe")["context"]
 
 

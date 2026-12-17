@@ -1,4 +1,4 @@
-"""SEARCH2's query audit: every search path reads a question's time the same way
+"""Query audit: every search path reads a question's time the same way
 (keepfold.query). A matrix of question types x paths on one fixture vault: each cell asserts the
 right pages come back in the right order and none outside the range. keepfold_chats has no
 free-text argument, so it has no cell (its `since` is already a day)."""

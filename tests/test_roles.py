@@ -115,7 +115,7 @@ def test_access_log(root):
     assert share.access_rows(events(root), "2999-01-01") == []
 
 
-# Round 2 (outside review §6 items 6, 7): a non-owner server serves only me/ pages shared with
+# Round 2 (outside review items 6, 7): a non-owner server serves only me/ pages shared with
 # work, through every read tool, and writes nothing at start-up.
 SECRETS = ("Zorblat", "Quuxify", "glimmerfrost")  # in pages not shared with work (profile,
 # contract: self; personality: close); "plonkwise" is in me/preferences.md, share: work

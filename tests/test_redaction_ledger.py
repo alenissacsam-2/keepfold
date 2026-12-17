@@ -1,4 +1,4 @@
-"""R17b: a forget survives a restore, another device's sync and a new device. The forget ledger
+"""A forget survives a restore, another device's sync and a new device. The forget ledger
 (`redact` events of keyed fingerprints, keepfold.tombstone) is honoured by every event read,
 applied again by restore and by the periodic pass, and needs the user's key, kept outside the
 vault, to be read at all."""
@@ -164,7 +164,7 @@ def test_another_devices_events_with_the_canary_are_redacted_then_swept(
         ]
     )
 
-    # the R31 seam: a merge applies the ledger again, and the files go clean
+    # the seam: a merge applies the ledger again, and the files go clean
     swept = forget.reapply(v)
     assert swept["events"] == 3 and _holding(root) == []
     assert forget.reapply(v).get("events") is None  # idempotent
@@ -184,7 +184,7 @@ def test_a_guessed_short_phrase_cannot_be_confirmed_without_the_key(root):
     raw = _ledger_text(root)
     (fp,) = [f for f in json.loads(raw)["payload"]["fp"] if f.startswith("a1:")]
     d = hashlib.sha256(b"farah").digest()
-    # R17's plain hash, or a hash of it, is not there to compare a guess with
+    # Plain hash, or a hash of it, is not there to compare a guess with
     for plain in (d.hex(), hashlib.sha256(d).hexdigest()):
         assert plain[:24] not in raw
     # a guessed key gives another fingerprint; only the user's key gives this one
