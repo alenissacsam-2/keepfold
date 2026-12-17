@@ -134,9 +134,12 @@ class ReadMixin:
         `entry`: the walk's directory entry, which gives the stat for free."""
         seams.check(self.root, "read")  # before the cache: it may hold a page from before the mark
         hit = _PARSED.get(path)
-        if entry is not None and (hit is None or len(hit[0]) == 2):
-            if note := self._parse_by_listing(path, kind, snap, entry, hit):
-                return note
+        if (
+            entry is not None
+            and (hit is None or len(hit[0]) == 2)
+            and (note := self._parse_by_listing(path, kind, snap, entry, hit))
+        ):
+            return note
         st = path.stat()  # before the read: a change after it misses the cache next time
         key = (st.st_ino, st.st_mtime_ns, st.st_size)  # an atomic replace gets a new file id
         hit = _PARSED.get(path)  # again: another thread may have changed it

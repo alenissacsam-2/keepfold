@@ -118,9 +118,13 @@ def load_config(home: Path | None) -> dict[str, str]:
 
 def _last(messages: Any, role: str) -> str:
     for m in reversed(messages if isinstance(messages, list) else []):
-        if isinstance(m, dict) and m.get("role") == role and isinstance(m.get("content"), str):
-            if text := _clean(m["content"], QUERY_CHARS):
-                return text
+        if (
+            isinstance(m, dict)
+            and m.get("role") == role
+            and isinstance(m.get("content"), str)
+            and (text := _clean(m["content"], QUERY_CHARS))
+        ):
+            return text
     return ""
 
 

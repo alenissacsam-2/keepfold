@@ -281,7 +281,7 @@ def test_undo_restores_the_vault_and_the_card(app, vault, monkeypatch):
     w = waiting(vault)
     files = snap(vault)
     click(app, w[("new_topic", "area-a")], answer="yes")
-    assert not (vault / "notes/kafka.md").read_text(encoding="utf-8") == ""
+    assert (vault / "notes/kafka.md").read_text(encoding="utf-8") != ""
     sid = answer_change(vault)["session"]
     monkeypatch.chdir(vault)
     r = CliRunner().invoke(cli_app, ["undo", sid, "--vault", str(vault)])

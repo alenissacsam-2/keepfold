@@ -26,9 +26,10 @@ def _spawns(path: Path):
             f = node.func
             name = f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", "")
             via = getattr(f.value, "id", "") if isinstance(f, ast.Attribute) else ""
-            if (via == "subprocess" and name in SPAWN) or name == "_popen":
-                if not any(k.arg == "creationflags" or k.arg is None for k in node.keywords):
-                    yield fn.name, node.lineno
+            if ((via == "subprocess" and name in SPAWN) or name == "_popen") and not any(
+                k.arg == "creationflags" or k.arg is None for k in node.keywords
+            ):
+                yield fn.name, node.lineno
 
 
 def test_every_subprocess_passes_creationflags():

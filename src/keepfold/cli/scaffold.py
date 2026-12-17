@@ -203,10 +203,9 @@ def _git_defaults(root: Path, vault: Vault, log: _InitLog) -> None:
     if not _git(root, "config", "core.fsync").stdout.strip():
         _git(root, "config", "core.fsync", "committed")
         log.did.append("git core.fsync committed")
-    if vault.writes:
-        # the starter pages get a first version, so `keepfold undo` has one to go back to
-        if session_mod._commit(vault, "keepfold: init", vault.wrote_since(0)):
-            log.did.append("git commit keepfold: init")
+    # the starter pages get a first version, so `keepfold undo` has one to go back to
+    if vault.writes and session_mod._commit(vault, "keepfold: init", vault.wrote_since(0)):
+        log.did.append("git commit keepfold: init")
 
 
 def init_vault(root: Path, default: bool = False) -> tuple[list[str], list[str], list[str]]:

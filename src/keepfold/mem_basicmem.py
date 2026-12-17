@@ -154,9 +154,12 @@ def _walk_entry(e: os.DirEntry[str], r: str, depth: int, st: _State) -> Iterator
             yield r, None, "too deep"
         else:
             yield from _walk_dir(Path(e.path), r + "/", depth + 1, st)
-    elif e.is_file(follow_symlinks=False) and e.name.lower().endswith(".md"):
-        if x := _admit(Path(e.path), r, e.stat(follow_symlinks=False).st_size, st):
-            yield x
+    elif (
+        e.is_file(follow_symlinks=False)
+        and e.name.lower().endswith(".md")
+        and (x := _admit(Path(e.path), r, e.stat(follow_symlinks=False).st_size, st))
+    ):
+        yield x
 
 
 def _walk(path: Path, st: _State) -> Iterator[Found]:
@@ -204,9 +207,7 @@ def _items(path: Path, rep: memrec.Report) -> Iterator[tuple[int, Any]]:
     project = path.name if path.is_dir() else ""
     ids, names = _index(path, _State())
     st = _State()
-    n = 0
-    for rel, p, why in _walk(path, st):
-        n += 1
+    for n, (rel, p, why) in enumerate(_walk(path, st), 1):
         if p is None:
             yield n, why
         elif isinstance(note := _load(p), str):

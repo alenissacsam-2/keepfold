@@ -558,7 +558,7 @@ def test_every_prompt_the_source_builds_interpolates_ids_only():
     found = []
     for p in sorted(DASH_SRC.rglob("*.ts*")):
         for lit in re.findall(r"`([^`]*)`", p.read_text(encoding="utf-8")):
-            if lit.startswith("/keepfold ") or "[[${" in lit or lit.startswith("Let's work on"):
+            if lit.startswith(("/keepfold ", "Let's work on")) or "[[${" in lit:
                 found.append((p.name, lit))
                 for expr in re.findall(r"\$\{([^}]*)\}", lit):
                     assert ID_EXPR.fullmatch(expr), (p.name, lit)

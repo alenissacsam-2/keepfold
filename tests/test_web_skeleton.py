@@ -310,9 +310,9 @@ def test_the_page_mounts_under_the_app_csp_and_renders_the_status_field(tmp_path
     keys = [h["x-keepfold-token"] for h in heads]
     assert keys and set(keys) == {live.token}  # every call carries the key
     # nothing was asked of any origin but this one
-    assert all(
-        u.startswith(f"http://127.0.0.1:{live.port}/") or u.startswith("data:") for u in out["urls"]
-    ), out["urls"]
+    assert all(u.startswith((f"http://127.0.0.1:{live.port}/", "data:")) for u in out["urls"]), out[
+        "urls"
+    ]
     assert not any("t=" in u and live.token in u for u in out["urls"] if "/api/" in u)
 
 

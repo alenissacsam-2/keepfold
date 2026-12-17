@@ -571,9 +571,8 @@ def relay(conn, stdin, stdout, reopen=None) -> int:
             pass
         finally:
             r.closed.set()
-            with r.lock:
-                with contextlib.suppress(OSError):
-                    r.conn.s.shutdown(socket.SHUT_WR)  # the server's EOF: its session ends cleanly
+            with r.lock, contextlib.suppress(OSError):
+                r.conn.s.shutdown(socket.SHUT_WR)  # the server's EOF: its session ends cleanly
 
     threading.Thread(target=pump, daemon=True, name="keepfold-mcp-pump").start()
     try:
