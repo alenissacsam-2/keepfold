@@ -189,9 +189,6 @@
   "ee/keepfold_business/src/keepfold_business/store.py": {
    "positional_args": 2
   },
-  "ee/keepfold_business/src/keepfold_business/teamimport.py": {
-   "long_module": 1
-  },
   "ee/keepfold_business/src/keepfold_business/tokens.py": {
    "cognitive": 1,
    "cyclomatic": 1,

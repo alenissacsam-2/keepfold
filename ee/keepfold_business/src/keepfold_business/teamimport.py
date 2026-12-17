@@ -425,14 +425,6 @@ class _MapRows:
         if sample and len(row["samples"]) < SAMPLES:
             row["samples"].append(sample)
 
-    def sorted(self) -> list[dict]:
-        """The rows by key order, then busiest first."""
-        return sorted(self.rows.values(), key=_row_order)
-
-
-def _row_order(row: dict) -> tuple[int, int, str]:
-    return KEYS.index(row["key"]), -row["count"], row["value"]
-
 
 def write_map(path: Path, tool: str, records, live: dict[str, str]) -> tuple[list[dict], int, int]:
     """Read `records`; write the map. Returns (its rows, records read, rows past the cap)."""
@@ -445,7 +437,7 @@ def write_map(path: Path, tool: str, records, live: dict[str, str]) -> tuple[lis
         pairs = [(k, rec.scope[k]) for k in memrec.SCOPE_KEYS if k in rec.scope]
         for k, v in [*pairs, *(("tags", t) for t in rec.tags)]:
             rows.add(k, v, sample)
-    out = rows.sorted()
+    out = sorted(rows.rows.values(), key=lambda r: (KEYS.index(r["key"]), -r["count"], r["value"]))
     _dump_map(path, tool, out)
     return out, n, len(rows.extra)
 
