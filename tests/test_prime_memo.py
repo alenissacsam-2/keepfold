@@ -52,10 +52,10 @@ def test_memo_on_and_off_are_byte_identical(tmp_path, monkeypatch, grown):
     v = _vault(tmp_path, grown)
     ids = sorted({xray.claim(r["id"]) for r in claims.rows(v)})
     calls = [
-        dict(client=CLIENT),
-        dict(client=None),
-        dict(client="codex-mcp-client"),
-        dict(client=CLIENT, withheld={"teaching-contract", "profile"}),
+        {"client": CLIENT},
+        {"client": None},
+        {"client": "codex-mcp-client"},
+        {"client": CLIENT, "withheld": {"teaching-contract", "profile"}},
     ]
     for n, prompt in enumerate(dict.fromkeys(loop_eval.PRIME_PROMPTS)):
         if n % 3 == 0:  # the ring grows between primes, as each prime adds a row

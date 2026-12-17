@@ -388,7 +388,7 @@ def test_model_prune_lists_then_deletes_only_what_is_not_chosen_or_in_use(root, 
     r = CliRunner().invoke(app, ["model", "prune", "--yes"])
     assert r.exit_code == 0 and "freed 1 MB" in r.output, r.output
     assert not gemma.exists() and not semantic.downloaded("meaning")
-    assert not [p for p in root.rglob("*embeddinggemma-2.db*")]
+    assert not list(root.rglob("*embeddinggemma-2.db*"))
     assert (root / semantic.CACHE).is_file() and semantic.downloaded("fast")
     assert taint.config()["search_model"] == "fast"
     old = semantic.models_dir() / "models--Xenova--ms-marco-MiniLM-L-6-v2"  # the removed reranker

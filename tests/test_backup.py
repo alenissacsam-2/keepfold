@@ -93,7 +93,7 @@ def test_search_caches_never_go_into_a_zip(tmp_path):
     backup.restore(zp, out)
     assert {p.relative_to(out).as_posix() for p in out.rglob("*.md")} == pages
     assert not (out / ".keepfold" / "vectors").exists()
-    assert not [p for p in (out / ".keepfold").glob("index*")]
+    assert not list((out / ".keepfold").glob("index*"))
 
 
 def test_the_fold_checkpoints_never_go_into_a_zip(tmp_path):

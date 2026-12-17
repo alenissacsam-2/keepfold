@@ -103,20 +103,20 @@ HIST = [
 
 
 def ready(over=None, **kw) -> dict:
-    base = dict(
-        pages=PAGES,
-        day=TODAY,
-        as_of="2026-12-12T14:05:00+05:30",
-        edition="student",
-        studies=True,
-        clusters=[{"id": "c1", "title": "Maths"}],
-        graph={"nodes": [{"id": p["id"], "title": p["title"]} for p in PAGES], "links": []},
-        brain={"nodes": {"ids": ["notes/limits", "loops/ship"]}},
-        loops=LOOPS,
-        follow_ups=[
+    base = {
+        "pages": PAGES,
+        "day": TODAY,
+        "as_of": "2026-12-12T14:05:00+05:30",
+        "edition": "student",
+        "studies": True,
+        "clusters": [{"id": "c1", "title": "Maths"}],
+        "graph": {"nodes": [{"id": p["id"], "title": p["title"]} for p in PAGES], "links": []},
+        "brain": {"nodes": {"ids": ["notes/limits", "loops/ship"]}},
+        "loops": LOOPS,
+        "follow_ups": [
             {"id": "notes/limits", "title": "Limits and continuity", "review_on": "2026-12-20"}
         ],
-        resurface=[
+        "resurface": [
             {
                 "id": "notes/old-idea",
                 "title": "An old idea",
@@ -124,7 +124,7 @@ def ready(over=None, **kw) -> dict:
                 "summary": "Worth another look.",
             }
         ],
-        plans=[
+        "plans": [
             {
                 "id": "tracks/sprint",
                 "title": "Sprint",
@@ -134,8 +134,14 @@ def ready(over=None, **kw) -> dict:
             },
             {"id": "tracks/done", "title": "All done plan", "next": [], "done": 4, "left": 0},
         ],
-        counts={"solid": 4, "learning": 3, "needs_refresh": 2, "unverified": 1, "not_started": 6},
-        today=[
+        "counts": {
+            "solid": 4,
+            "learning": 3,
+            "needs_refresh": 2,
+            "unverified": 1,
+            "not_started": 6,
+        },
+        "today": [
             {
                 "id": "notes/limits",
                 "title": "Limits and continuity",
@@ -151,11 +157,11 @@ def ready(over=None, **kw) -> dict:
                 "why": "Due for refresh",
             },
         ],
-        leeches=[
+        "leeches": [
             {"id": "notes/limits", "title": "Limits and continuity", "lapses": 5},
             {"id": "notes/old-idea", "title": "An old idea", "lapses": 4},
         ],
-        unsettled=[
+        "unsettled": [
             {
                 "id": "assess/old",
                 "title": "Old test",
@@ -164,7 +170,7 @@ def ready(over=None, **kw) -> dict:
                 "kind": "test",
             }
         ],
-        assessments=[
+        "assessments": [
             {
                 "id": "assess/dsa",
                 "company": "DSA",
@@ -230,7 +236,7 @@ def ready(over=None, **kw) -> dict:
                 },
             },
         ],
-        applications=[
+        "applications": [
             {
                 "id": "apps/acme",
                 "title": "Acme",
@@ -239,8 +245,8 @@ def ready(over=None, **kw) -> dict:
                 "eligibility": {"verdict": "unknown", "why": "no CGPA"},
             }
         ],
-        oa_errors=[{"label": "Timeouts", "n": 2}, {"label": "Off by one", "n": 1}],
-        mistakes=[
+        "oa_errors": [{"label": "Timeouts", "n": 2}, {"label": "Off by one", "n": 1}],
+        "mistakes": [
             {
                 "id": "mistakes/m1",
                 "title": "Sign of the limit",
@@ -256,14 +262,14 @@ def ready(over=None, **kw) -> dict:
                 "status": "resolved",
             },
         ],
-        history={"weeks": WEEKS, "assessments": HIST, "mistakes": {"opened": 7, "resolved": 5}},
-        confidence=[
+        "history": {"weeks": WEEKS, "assessments": HIST, "mistakes": {"opened": 7, "resolved": 5}},
+        "confidence": [
             {"label": "1", "n": 3, "right": 1, "share": 0.33},
             {"label": "4", "n": 2, "right": 2, "share": None},
         ],
-        first_run=False,
-        plan_cleared=False,
-    )
+        "first_run": False,
+        "plan_cleared": False,
+    }
     return home_data(**{**base, **(over or {}), **kw})
 
 

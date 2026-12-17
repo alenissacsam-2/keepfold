@@ -1907,7 +1907,7 @@ def test_ctrl_c_leaves_whole_pages_no_state_and_no_temp_copy(vault, machine, mon
     assert out.exit_code == 130 and "run the import again" in out.output
     assert not (vault / build.STATE).exists()
     assert list((tmp_path / "tmp").iterdir()) == []
-    assert not [p for p in vault.rglob("*.tmp")]
+    assert not list(vault.rglob("*.tmp"))
     page = vault / "browse" / "private" / "browse-private-2026-11-10.md"  # the newest first
     assert page.read_text(encoding="utf-8").startswith("---")
     # what was read is saved: the next run reads nothing again and makes the day left

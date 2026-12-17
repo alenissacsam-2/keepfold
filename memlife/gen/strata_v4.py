@@ -170,17 +170,17 @@ class LessonStrata:
             }
         )
         self.fmeta.append(
-            dict(
-                kind=20,
-                e=plan.e,
-                lsn=plan.lsn,
-                b=plan.b,
-                a3=plan.a3,
-                tell=(plan.evid, plan.cite),
-                req=plan.req,
-                ack=plan.ack,
-                s=(s_e, s_d),
-            )
+            {
+                "kind": 20,
+                "e": plan.e,
+                "lsn": plan.lsn,
+                "b": plan.b,
+                "a3": plan.a3,
+                "tell": (plan.evid, plan.cite),
+                "req": plan.req,
+                "ack": plan.ack,
+                "s": (s_e, s_d),
+            }
         )
 
     def _ask_lesson_questions(self, plan: SimpleNamespace) -> None:

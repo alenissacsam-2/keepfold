@@ -264,7 +264,7 @@ def test_prefix_text_is_the_same_bytes_across_a_day_with_no_edits(vroot, monkeyp
         _prefix(vroot, "claude-ai", monkeypatch, day1),
         _prefix(vroot, "claude-ai", monkeypatch, day2),
     )
-    assert a == b and "short sentences" in dict((n, d) for n, d, _ in a[1])["keepfold_prime"]
+    assert a == b and "short sentences" in {n: d for n, d, _ in a[1]}["keepfold_prime"]
     assert packs.rule_block(v, day1).encode() == packs.rule_block(v, day2).encode()
     assert packs.rule_block(v, day1) == packs.rule_block(v, day1 + timedelta(days=30))
 
@@ -277,7 +277,7 @@ def test_prefix_text_is_the_same_bytes_across_a_day_with_no_edits(vroot, monkeyp
     assert [t for t in a[1] if t[0] != "keepfold_prime"] == [
         t for t in b[1] if t[0] != "keepfold_prime"
     ]
-    prime_a, prime_b = (dict((n, d) for n, d, _ in x[1])["keepfold_prime"] for x in (a, b))
+    prime_a, prime_b = ({n: d for n, d, _ in x[1]}["keepfold_prime"] for x in (a, b))
     assert "Exam week" in prime_a and prime_b == prime_a.replace("\n" + until, "")
     assert "Exam week" in a[0] and b[0] == a[0].replace("\n" + until, "")  # A29: core in both
     assert "Exam week" in packs.rule_block(v, day1)

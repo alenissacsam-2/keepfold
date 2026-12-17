@@ -411,7 +411,7 @@ def _scan_dirs(root: Path) -> list[Path]:
 
 
 def _before(root: Path) -> set[Path]:
-    return {p for p in (root / ".keepfold").rglob("*")}
+    return set((root / ".keepfold").rglob("*"))
 
 
 def test_no_plaintext_left_after_a_sealed_backup_and_restore(root, tmp_path):
@@ -424,7 +424,7 @@ def test_no_plaintext_left_after_a_sealed_backup_and_restore(root, tmp_path):
     assert not [
         p for p in _before(root) - before if p.is_file() and has_plain_magic(p.read_bytes(), *TEXTS)
     ]
-    assert [p for p in (Path.home() / ".keepfold" / "tmp").glob("backup-snap-*")] == []
+    assert list((Path.home() / ".keepfold" / "tmp").glob("backup-snap-*")) == []
     assert _bad_files(backup.folder(root)) == [] and zp.stat().st_size > 0
 
 

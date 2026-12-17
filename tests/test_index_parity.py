@@ -281,7 +281,7 @@ def snapshot(idx: Index, queries: list[str], ids: list[str], full: bool) -> Rec:
     r.put("notes", sorted(notes))
     r.put("private", sorted(idx._private))
     r.put("flagged", sorted(idx._flagged))
-    r.put("playbooks", {i: s for i, s in sorted(idx.playbook_scopes.items())})
+    r.put("playbooks", dict(sorted(idx.playbook_scopes.items())))
     r.put("files", sorted((idx._rel(p), i) for p, i in idx._ids.items()))
     r.put("stats", len(idx._stats))
     for q in queries:

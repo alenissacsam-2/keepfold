@@ -6,7 +6,14 @@ from memlife import report, score
 
 from .test_score import DEV, _oracle, _write_run
 
-FULL = dict(dates=True, origin=True, marks=True, abstention=True, export=True, forget=True)
+FULL = {
+    "dates": True,
+    "origin": True,
+    "marks": True,
+    "abstention": True,
+    "export": True,
+    "forget": True,
+}
 
 
 @pytest.fixture(scope="module")

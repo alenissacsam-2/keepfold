@@ -176,7 +176,8 @@ def background():
         yield
     finally:
         _bg.on = False
-        if any([h.drop(math.inf) for h in (_capped, *(c for _, c in list(_OTHER.values())))]):
+        # drop() closes the model: every element must run, so no early stop
+        if any([h.drop(math.inf) for h in (_capped, *(c for _, c in list(_OTHER.values())))]):  # noqa: C419
             _trim_if_none()
         if old is not None:
             win_threads._priority(old)

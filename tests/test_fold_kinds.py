@@ -482,9 +482,10 @@ def claim_histories(draw, max_size: int = 40) -> list[dict]:
     return out
 
 
-PROPS = dict(
-    deadline=None, suppress_health_check=[HealthCheck.too_slow, HealthCheck.function_scoped_fixture]
-)
+PROPS = {
+    "deadline": None,
+    "suppress_health_check": [HealthCheck.too_slow, HealthCheck.function_scoped_fixture],
+}
 
 
 def drive(hist, today, client, debug=True) -> None:

@@ -25,11 +25,11 @@ from keepfold.vault import Vault
 pytestmark = pytest.mark.usefixtures("home")
 
 # no shrinking: an example costs seconds, and the printed failing case is already small
-SLOW = dict(
-    deadline=None,
-    suppress_health_check=list(HealthCheck),
-    phases=(Phase.explicit, Phase.reuse, Phase.generate),
-)
+SLOW = {
+    "deadline": None,
+    "suppress_health_check": list(HealthCheck),
+    "phases": (Phase.explicit, Phase.reuse, Phase.generate),
+}
 PROP = settings(max_examples=12, **SLOW)
 SEED = (
     "\n## Past\n- Asha ate fish (until 2026-01-01) ^c-aaaaa\n\n"
