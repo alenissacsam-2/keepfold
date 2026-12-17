@@ -1,0 +1,179 @@
+"""Writing a backup: fill the zip (files, SQLite snapshots, `.git` under the vault lock, settings,
+chats), write it plain or sealed, and delete the backups beyond the newest few of its reason."""
+
+from __future__ import annotations
+
+import logging
+import os
+import sqlite3
+import tempfile
+import zipfile
+from collections.abc import Callable
+from contextlib import closing
+from datetime import datetime
+from functools import partial
+from pathlib import Path
+
+from keepfold import seams, taint, vault_format
+from keepfold.vault import Vault, VaultError, sqlite_ro_uri
+
+from . import ledger, paths, planning, sealed_files, settings_carry
+
+__all__ = (
+    "KEEP",
+    "_add",
+    "_add_db_snapshot",
+    "_add_chats",
+    "_fill",
+    "_write_plain",
+    "backup",
+    "_prune",
+)
+
+
+log = logging.getLogger("keepfold.backup")
+
+# the newest zips kept per reason; manual's 10 is the owner's choice
+KEEP = {
+    "manual": 10,
+    "update": 3,
+    "migrate": 3,  # migrate: keepfold.migrations, before a run
+    "auto": 4,
+}  # auto: the app's weekly backup, only once backups are encrypted
+
+
+def _add(z: zipfile.ZipFile, p: Path, root: Path) -> bool:
+    """Zip `p`; False when it vanished since the walk (a lock, a -journal, a sync tool's temp
+    file). Any other error, a file that exists but cannot be read, still fails the backup."""
+    try:
+        z.write(p, p.relative_to(root).as_posix())  # stat and open come before any zip entry
+    except FileNotFoundError:
+        return False
+    return True
+
+
+def _add_db_snapshot(z: zipfile.ZipFile, db: Path, root: Path) -> None:
+    """Zip a consistent SQLite snapshot of `db` (SQLite's own backup, through a temp file in
+    ~/.keepfold/tmp), never the live file and its WAL."""
+    fd, name = tempfile.mkstemp(dir=paths.tmp_dir(), prefix=paths.SNAP_PREFIX, suffix=".db")
+    os.close(fd)
+    snap = Path(name)
+    try:
+        with (
+            closing(sqlite3.connect(sqlite_ro_uri(db), uri=True)) as src,
+            closing(sqlite3.connect(snap)) as dst,
+        ):
+            src.backup(dst)
+        z.write(snap, db.relative_to(root).as_posix())
+    finally:
+        snap.unlink(missing_ok=True)
+
+
+def _add_chats(z: zipfile.ZipFile, root: Path) -> None:
+    """Zip the local chat history under `.keepfold-extra/chats/`."""
+    for p in sorted((root / paths.CHAT_DIR).glob("*.jsonl")):
+        if not paths.CHAT_FILE.fullmatch(p.name):
+            continue
+        try:
+            z.write(p, paths.CHATS_PREFIX + p.name)
+        except FileNotFoundError:  # deleted since the listing
+            pass
+
+
+def _fill(z: zipfile.ZipFile, *, plan: planning._Plan, lock) -> None:
+    """Put everything of `plan` into the open zip `z`; `.git` and `.gitignore` go in under `lock`,
+    which commits take too, so a ref never precedes its objects."""
+    root = plan.root
+    gone = sum(not _add(z, p, root) for p in plan.files)
+    for db in [db for db in plan.dbs if db.is_file()]:
+        _add_db_snapshot(z, db, root)
+    with lock:
+        later = [*plan.git_files()] if plan.private else []
+        gitignore = [plan.gitignore] if plan.gitignore.is_file() else []
+        gone += sum(not _add(z, p, root) for p in gitignore + later)
+    # a --no-private zip is the one meant to be shared: browse.private_domains and
+    # deny_domains name sites the user keeps private, so it carries no settings
+    if plan.private and (text := settings_carry._settings_text(taint.config())):
+        z.writestr(paths.SETTINGS_MEMBER, text)
+    if plan.with_chats:
+        _add_chats(z, root)
+    if gone:
+        log.debug("backup %s: skipped %d file(s) that vanished while zipping", plan.dest.name, gone)
+
+
+def _write_plain(tmp: Path, dest: Path, fill: Callable[[zipfile.ZipFile], None]) -> None:
+    """Write the zip to `tmp` and move it to `dest`."""
+    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+        fill(z)
+    os.replace(tmp, dest)
+
+
+def backup(
+    root: Path,
+    dest_dir: Path | None = None,
+    private: bool = True,
+    reason: str = "manual",
+    *,
+    with_chats: bool = False,
+) -> Path:
+    """Zip `root` into dest_dir (default `folder(root)`); returns the backup's path: a zip, or,
+    once `keepfold backup setup` has run, a sealed `.zip.age` (module docstring). An unstamped
+    vault is stamped first (its vault_id names the folder). Refused when dest_dir is inside the
+    vault or has less free space than twice the vault's size. `private` False leaves out the
+    private pages and stores (module docstring). `with_chats` adds the local chat history
+    (refused with `private=False`: it is private browsing's neighbour and a shared copy must not
+    carry it)."""
+    from keepfold import tombstone
+
+    root = Path(root).resolve()
+    seams.check(root, "read")
+    if with_chats and not private:
+        raise paths._refuse(
+            "--with-chats cannot go with --no-private: chat history is private data."
+        )
+    keep = KEEP[reason]
+    v = Vault(root)
+    if not (root / vault_format.STAMP).exists() and vault_format.writable(root):  # not in safe mode
+        vault_format.write_stamp(v)
+    ledger._mirror(v)  # this device's record of the forgets, for a restore after the vault is lost
+    dest_dir = Path(dest_dir).resolve() if dest_dir else paths.folder(root)
+    if dest_dir.is_relative_to(root):
+        raise paths._refuse(f"{dest_dir} is inside the vault; back up to a folder outside it.")
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    sealing = sealed_files._sealing(root, dest_dir)
+    ext = ".zip.age" if sealing else ".zip"
+    dest = dest_dir / f"keepfold-{datetime.now():%Y%m%d-%H%M%S}-{reason}{ext}"
+    tmp = dest.with_name(dest.name + ".tmp")  # a sealed file's own temp has this name too
+    plan = planning._plan(root, private, with_chats, dest, tmp)
+    planning._check_space(dest_dir, plan)
+    fill = partial(_fill, plan=plan, lock=sealed_files._lock(v, root))
+    try:
+        if sealing is None:
+            _write_plain(tmp, dest, fill)
+        else:
+            # a --no-private backup leaves the redaction keys out too: a copy shared as "public"
+            # must not carry what unlocks the forget ledger
+            keys = tombstone.export_keys() if private else b""
+            sealed_files._write_sealed(v, root, dest, dest_dir, sealing, fill=fill, keys=keys)
+    finally:
+        tmp.unlink(missing_ok=True)
+    _prune(v, root, dest_dir, reason, keep=keep, sealing=sealing)
+    return dest
+
+
+def _prune(v: Vault, root: Path, dest_dir: Path, reason: str, *, keep: int, sealing) -> None:
+    """Delete all but the newest `keep` backups of `reason`; the key of a deleted shreddable one
+    is shredded too (only a key that opens the file under the keyring: `_authentic`), so a copy of
+    it that left the folder dies with it. A failed shred is logged, never fails the backup."""
+    old = paths.zips(dest_dir, reason)[:-keep]
+    if sealing is not None and any(p.name.endswith(".age") and sealed_files._kid(p) for p in old):
+        try:
+            with sealed_files._lock(v, root):
+                ring = sealed_files._ring(sealing[0], dest_dir)
+                kids = sealed_files._authentic(old, ring)[0]
+                if kids:
+                    sealed_files._shred(ring, kids)
+        except (OSError, VaultError) as e:
+            log.warning("old backups were deleted but their keys were not shredded (%s)", e)
+    for p in old:
+        p.unlink(missing_ok=True)
