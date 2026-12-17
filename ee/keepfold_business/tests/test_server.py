@@ -267,7 +267,7 @@ def test_zero_egress_refuses_a_cloud_model_and_an_outside_issuer(made):
         }
         config.save(made, config.from_dict({**d, **kw}))
 
-    ok = dict(runner=_fde(True), system="Windows", run=False)
+    ok = {"runner": _fde(True), "system": "Windows", "run": False}
     put(cloud_model="gpt-x")
     assert server.serve(made, **ok) == 3
     put(cloud_model="", oidc=[{"issuer": "https://8.8.8.8/"}])

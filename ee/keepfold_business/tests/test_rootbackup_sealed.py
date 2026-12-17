@@ -22,7 +22,10 @@ from keepfold import credstore, seal
 from keepfold.seal import SealedReader, X25519Identity
 
 PW = "correct horse battery staple"
-OFF = dict(runner=lambda args: (0, "0\n") if args[0] == "powershell" else (1, ""), system="Windows")
+OFF = {
+    "runner": lambda args: (0, "0\n") if args[0] == "powershell" else (1, ""),
+    "system": "Windows",
+}
 MAGIC = (b"PK\x03\x04", b"PK\x05\x06", b"SQLite format 3\0", C.encode())
 
 

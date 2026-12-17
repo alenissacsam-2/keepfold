@@ -584,7 +584,7 @@ def test_lists_longer_than_one_page_are_read_whole(cf):
     fake.pages["103"]["users"] = [ALICE] + [f"7:u{i}" for i in range(5)]  # five restricted users
     got = acl_of(c, h, 103).readers
     assert got == {U["alice"], *(u(f"7:u{i}") for i in range(5))}
-    assert {x for x in fake.paths("/restriction/byOperation/read")} == {
+    assert set(fake.paths("/restriction/byOperation/read")) == {
         f"/ex/confluence/{CLOUD}/wiki/rest/api/content/103/restriction/byOperation/read"
     }
     # 6 users, two to a page: v1 gives no total, so a full last page costs one empty page more

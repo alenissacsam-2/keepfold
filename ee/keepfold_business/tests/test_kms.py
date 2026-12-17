@@ -762,4 +762,4 @@ def test_no_azure_or_gcp_credential_appears_in_any_error_or_log(caplog):
         assert secret not in blob
     k = gcp()
     k.wrap(KEY, CTX)
-    assert not [r for r in caplog.records]
+    assert not list(caplog.records)

@@ -538,7 +538,7 @@ class ConnStore:
         Never call it with a partial listing. (added or back, gone)."""
         now = {_check_key(s, "scope") for s in listing}
         with self.batch():
-            have = {e: st for e, st in self._q("SELECT ext, state FROM scopes")}
+            have = dict(self._q("SELECT ext, state FROM scopes"))
             for e in sorted(now - set(have)):
                 self.ensure_scope(e)
             back = sorted(e for e in now & set(have) if have[e] == "gone")

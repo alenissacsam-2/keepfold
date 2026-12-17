@@ -170,7 +170,7 @@ def test_days_clamps_and_a_bad_value_falls_back(w):
 
 def test_it_builds_no_index_and_writes_no_audit_record(w):
     approve(w, propose(w))
-    idx = lambda: {p for p in w.root.rglob("index.db")}  # noqa: E731
+    idx = lambda: set(w.root.rglob("index.db"))  # noqa: E731
     before_idx, before = idx(), len(audit.rows(w.root, None, 0, 100000))
     call(w, "a", "GET", H)
     call(w, "admin", "GET", H)

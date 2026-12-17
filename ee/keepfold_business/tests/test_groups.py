@@ -272,7 +272,7 @@ def test_sync_skips_and_keeps_memberships_when_the_claim_cannot_be_used(
     groups.sync(team_root, st, ISS, "groups", user_id=ann, claims=claims)
     assert members(st, ann) == before
     audit.flush(team_root)
-    row = [r for r in audit.rows(team_root, {"action": "group.sync"}, 0, 5)][0]
+    row = list(audit.rows(team_root, {"action": "group.sync"}, 0, 5))[0]
     assert row["meta"] == {"skipped": True, "reason": reason}
 
 

@@ -31,7 +31,7 @@ def fde(on: bool):
     return lambda args: (0, "1\n" if on else "0\n") if args[0] == "powershell" else (1, "")
 
 
-ENC = dict(runner=fde(True), system="Windows")
+ENC = {"runner": fde(True), "system": "Windows"}
 
 
 def plant(vault: Path, pid=PID, text=C):
@@ -127,7 +127,7 @@ def test_a_backup_taken_while_the_server_writes_is_whole(w, tmp_path):
     t.join()
     assert not errors, errors
     assert made["n"] > 5 and counts["vaults"] == 4  # hr, ops, mia's and gus's
-    assert not [p for p in dest.rglob("lock")]  # no lock file is carried over
+    assert not list(dest.rglob("lock"))  # no lock file is carried over
     # the audit chain verifies on the copy, and the team.db opens whole
     assert audit.verify(dest)["ok"]
     with closing(sqlite3.connect(dest / "server" / "team.db")) as con:
@@ -171,11 +171,11 @@ def test_a_backup_is_refused_inside_the_root_or_into_a_full_folder(w, tmp_path):
 
 def test_a_backup_needs_an_encrypted_disk_unless_accepted_and_audited(w, tmp_path):
     dest = tmp_path / "bk"
-    off = dict(runner=fde(False), system="Windows")
+    off = {"runner": fde(False), "system": "Windows"}
     with pytest.raises(rootbackup.DiskRefused, match="not on an encrypted disk"):
         rootbackup.backup_root(w.root, dest, **off)
     assert not dest.exists() and not w.rows("backup.create")
-    unknown = dict(runner=lambda a: (127, ""), system="Windows")  # unknown counts as off
+    unknown = {"runner": lambda a: (127, ""), "system": "Windows"}  # unknown counts as off
     with pytest.raises(rootbackup.DiskRefused):
         rootbackup.backup_root(w.root, dest, **unknown)
     rootbackup.backup_root(w.root, dest, accept_unencrypted_disk=True, **off)
