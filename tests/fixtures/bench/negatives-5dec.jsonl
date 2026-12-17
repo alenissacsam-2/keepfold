@@ -30,3 +30,27 @@
 {"id": "neg-30", "q": "TCP拥塞控制慢启动", "lang": "zh", "script": "hani", "type": "adversarial", "rel": {}}
 {"id": "neg-31", "q": "React Native打包安卓应用", "lang": "zh", "script": "hani", "type": "adversarial", "rel": {}}
 {"id": "neg-32", "q": "毕业旅行去云南的路线", "lang": "zh", "script": "hani", "type": "adversarial", "rel": {}}
+{"id": "neg-bn-01", "q": "হোস্টেলের গেট কটায় বন্ধ হয়", "lang": "bn", "script": "beng", "type": "adversarial", "rel": {}}
+{"id": "neg-bn-02", "q": "ইলিশ মাছ কত দিন ফ্রিজে রাখা যায়", "lang": "bn", "script": "beng", "type": "adversarial", "rel": {}}
+{"id": "neg-bn-03", "q": "metro card er refund kibhabe pabo", "lang": "bn", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-bn-04", "q": "tuition fee er rasid haraye gele ki korbo", "lang": "bn", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-ur-01", "q": "ہیلمٹ کیسے دھوتے ہیں", "lang": "ur", "script": "arab", "type": "adversarial", "rel": {}}
+{"id": "neg-ur-02", "q": "نہاری کے لیے کون سا گوشت بہتر رہتا ہے", "lang": "ur", "script": "arab", "type": "adversarial", "rel": {}}
+{"id": "neg-ur-03", "q": "fee challan ki rasid kho jaye to kya karen", "lang": "ur", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-ur-04", "q": "cricket team mein selection kaise hota hai", "lang": "ur", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-mr-01", "q": "वडापावमध्ये किती कॅलरी असतात", "lang": "mr", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-mr-02", "q": "सीईटीचा निकाल कधी लागतो", "lang": "mr", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-mr-03", "q": "pmp bus pass haravla tar kay karaycha", "lang": "mr", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-mr-04", "q": "puranpoli madhe kiti gul ghalaycha", "lang": "mr", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-te-01", "q": "ఉగాది రోజు ఏ ముహూర్తంలో పూజ చేయాలి", "lang": "te", "script": "telu", "type": "adversarial", "rel": {}}
+{"id": "neg-te-02", "q": "కోచింగ్ సెంటర్‌లో హాస్టల్ సౌకర్యం ఉందా", "lang": "te", "script": "telu", "type": "adversarial", "rel": {}}
+{"id": "neg-te-03", "q": "osmania biscuit ela chestaru", "lang": "te", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-te-04", "q": "gas subsidy ela vastundi", "lang": "te", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-ta-01", "q": "கொத்து பரோட்டா எப்படிச் செய்வது", "lang": "ta", "script": "taml", "type": "adversarial", "rel": {}}
+{"id": "neg-ta-02", "q": "ஆதார் அட்டை தொலைந்தால் என்ன செய்வது", "lang": "ta", "script": "taml", "type": "adversarial", "rel": {}}
+{"id": "neg-ta-03", "q": "dosa maavu fridge la evlo naal irukkum", "lang": "ta", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-ta-04", "q": "marina beach la sundal evlo", "lang": "ta", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-ne-01", "q": "मोमोको झोल कसरी बनाउने", "lang": "ne", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-ne-02", "q": "चन्द्रागिरिको केबल कारको टिकट कति पर्छ", "lang": "ne", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-ne-03", "q": "driving licence ko fee kati ho", "lang": "ne", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-ne-04", "q": "dashain ma pokhara ko bus kati baje chhutchha", "lang": "ne", "script": "roman", "type": "adversarial", "rel": {}}
