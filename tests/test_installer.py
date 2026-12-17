@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "installer"))  # setup_app imports app_exe from beside it
 import app_exe  # noqa: E402
 import setup_acl  # noqa: E402
+import setup_cortex  # noqa: E402
 import setup_delete  # noqa: E402
 import setup_locations  # noqa: E402
 import setup_names  # noqa: E402
@@ -42,6 +43,7 @@ SETUP_MODULES = (
     setup_processes,
     setup_acl,
     setup_delete,
+    setup_cortex,
 )
 
 
@@ -866,7 +868,7 @@ def test_make_shortcuts_on_update_rewrites_only_those_still_there(tmp_path, monk
 
 # ---- an upgrade over Cortex (0.6.1 and older) -------------------------------------------------
 
-OLD_KEY = setup_app.OLD_UNINSTALL_KEY
+OLD_KEY = setup_names.OLD_UNINSTALL_KEY
 
 
 @pytest.fixture
@@ -1031,7 +1033,7 @@ def test_upgrade_without_start_with_windows_creates_none(tmp_path, payload, call
     upgrade.run["OneDrive"] = "o"
     opts = setup_app.parse_args([])
     setup_app.install(opts.dir, opts, lambda s: None, src=payload)
-    assert upgrade.run == {"OneDrive": "o"} and ("task", setup_app.OLD_LOGIN) not in calls
+    assert upgrade.run == {"OneDrive": "o"} and ("task", setup_names.OLD_LOGIN) not in calls
 
 
 def test_upgrade_carries_the_old_scheduled_task_over(tmp_path, payload, calls, upgrade):
@@ -1050,10 +1052,10 @@ def test_receiver_command_keeps_the_vault():
     d = Path(r"C:\K")
     recv = r'"C:\K\bin\keepfold-receiver.exe"'
     assert (
-        setup_app.receiver_command(d, r'"C:\C\bin\cortex.exe" browse serve --vault "V"')
+        setup_cortex.receiver_command(d, r'"C:\C\bin\cortex.exe" browse serve --vault "V"')
         == recv + ' --vault "V"'
     )
-    assert setup_app.receiver_command(d, "") == recv
+    assert setup_cortex.receiver_command(d, "") == recv
 
 
 def test_a_crash_midway_then_a_rerun_finishes(tmp_path, payload, calls, upgrade, monkeypatch):
