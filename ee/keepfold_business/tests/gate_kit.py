@@ -796,7 +796,7 @@ def tree_text(root: Path, skip: tuple[str, ...] = ("key",)) -> str:
     return "\n".join(parts)
 
 
-# ---- fixtures and small helpers shared by test_leak_gate.py and test_threats.py --------------
+# ---- fixtures and helpers shared by test_leak_gate.py and test_threats_* ---------------
 
 
 def sign_in_both(w: World) -> World:

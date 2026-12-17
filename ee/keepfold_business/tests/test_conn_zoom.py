@@ -5,7 +5,7 @@ emails or ids). No network, no real credential store, no sleep: `FakeZoom` is
 `conn_sync._Http` (status typing, `auth=False`) with an injected clock. The unit tests drive the
 connector through `Unit`; the end-to-end tests run `conn_sync.sync_all` and the member surfaces
 (the store search, and `federate.find` for paired askers). Threat tests T34 and T35 live here,
-not in test_threats.py."""
+not in the test_threats_* files."""
 
 from __future__ import annotations
 

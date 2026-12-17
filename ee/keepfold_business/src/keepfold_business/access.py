@@ -8,8 +8,8 @@ Caller, an unknown root (the team root, server/, another user's space), an unkno
 
 `SYSTEM` is the maintenance caller (space creation, snapshot jobs, exports after their role
 check, the cascade). It passes every check, so it may only be used where the allowlist in
-ee/keepfold_business/tests/test_threats.py::test_t11_system_caller_allowlist permits; that test
-scans every module."""
+ee/keepfold_business/tests/test_threats_isolation.py::test_t11_system_caller_allowlist
+permits; that test scans every module."""
 
 from __future__ import annotations
 

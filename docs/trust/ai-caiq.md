@@ -144,7 +144,7 @@ Answer key: **Yes** means the code or a document does it. **No** means Keepfold 
 | --- | --- | --- |
 | Is there a test that checks data does not leak into shipped files? | Yes. A scan fails on private paths and email addresses in shipped files | [claim: tests/test_privacy_scan.py] |
 | Are prompt injection risks handled? | Yes, as design rules: untrusted note wrapping, a private subject gate, and refusing private people pages after outside text was read | [claim: docs/PRIVACY.md::Prompt injection; src/keepfold/taint.py] |
-| Are there leak and threat tests for the team server? | Yes | [claim: ee/keepfold_business/tests/test_leak_gate.py; ee/keepfold_business/tests/test_threats.py] |
+| Are there leak and threat tests for the team server? | Yes | [claim: ee/keepfold_business/tests/test_leak_gate.py; ee/keepfold_business/tests/test_threats_isolation.py; ee/keepfold_business/tests/test_threats_connectors.py] |
 
 ## Universal endpoint management
 
