@@ -70,6 +70,163 @@ def _preset_text(presets: list[dict]) -> list[dict]:
     ]
 
 
+_MODEL_CHARS = "._:@/-"  # besides letters and digits, what a model name may hold
+
+
+def _model_chars_ok(name: str) -> bool:
+    """Whether `name` holds only letters, digits and _MODEL_CHARS."""
+    return all(c.isalnum() or c in _MODEL_CHARS for c in name)
+
+
+def _check_model_name(name) -> None:
+    """Refuse a model name that is not text of up to 200 allowed characters."""
+    if not isinstance(name, str) or len(name) > 200 or not _model_chars_ok(name):
+        raise ValueError("not a model name")
+
+
+def _merge_llm_settings(cfg: dict, body: dict) -> dict:
+    """The `localllm:` block with the page's changes applied (called under the config lock)."""
+    old = cfg.get("localllm")
+    new = dict(old) if isinstance(old, dict) else {}
+    if "enabled" in body:
+        new["enabled"] = _bool(body, "enabled")
+    if "model" in body:
+        m = body["model"]
+        if not isinstance(m, str) or not m:  # never write `model: null`
+            raise ValueError("Choose a model first.")
+        _check_model_name(m)
+        r = body.get("runner", "lmstudio")  # no runner: an LM Studio choice, as before
+        if r not in wizard.RUNNERS:
+            raise ValueError("runner must be ollama or lmstudio")
+        new["model"], new["runner"] = m, r
+    if "background_model" in body:  # "" or null: the main model does background work too
+        b = body["background_model"] or ""
+        _check_model_name(b)
+        if b:
+            new["background_model"] = b
+        else:
+            new.pop("background_model", None)
+    return {"localllm": new}
+
+
+def _browse_body_with_lists(body: dict) -> dict:
+    """The browse settings body, checked; a per-category `audience` is turned into the
+    `skip_categories` and `hidden_from_claude` lists."""
+    from keepfold.browse import lists
+
+    for key, ok in (("adult", ("skip", "private")), ("sensitive", ("private", "skip"))):
+        if key in body and body[key] not in ok:
+            raise ValueError(f"{key} must be {' or '.join(ok)}")
+    if "audience" not in body:
+        return body
+    aud = body["audience"]  # one three-way choice per category, as the two lists
+    if (
+        not isinstance(aud, dict)
+        or set(aud) != set(lists.CATEGORIES)
+        or not all(v in ("skip", "local", "cloud") for v in aud.values())
+    ):
+        raise ValueError("audience must give every category skip, local or cloud")
+    return {
+        **body,
+        "skip_categories": [c for c, v in aud.items() if v == "skip"],
+        "hidden_from_claude": [c for c, v in aud.items() if v == "local"],
+    }
+
+
+def _merge_browse_settings(cfg: dict, body: dict) -> dict:
+    """The `browse:` block with the page's changes applied, its other keys kept (called under
+    the config lock)."""
+    from keepfold.browse import lists
+
+    old = cfg.get("browse")
+    new = {
+        **(old if isinstance(old, dict) else {}),
+        **{k: body[k] for k in ("adult", "sensitive") if k in body},
+        "visible_to_claude": _bool(body, "visible_to_claude"),
+        "deny_domains": _domains(body.get("deny", []), "deny"),
+        "allow_domains": _domains(body.get("allow", []), "allow"),
+        "private_domains": _domains(body.get("private", []), "private"),
+    }
+    for key in ("hidden_from_claude", "skip_categories"):
+        if key in body:
+            new[key] = _categories(body[key], key)
+    if "skip_categories" in body:
+        skip = new["skip_categories"]
+        new["adult"] = "skip" if "adult" in skip else "private"
+        rest = (c for c in lists.CATEGORIES if c != "adult")
+        new["sensitive"] = "skip" if all(c in skip for c in rest) else "private"
+    if "private_mcp" in body:
+        new["private_mcp"] = _bool(body, "private_mcp")
+    if "hidden_from_claude" in body:  # stored as the cloud allowlist; new categories stay local
+        hidden = new.pop("hidden_from_claude")
+        new["cloud_categories"] = [c for c in lists.CATEGORIES if c not in hidden]
+    return {"browse": new}
+
+
+def _categories(value, key: str) -> list[str]:
+    """`value` as a list of browse categories, in the canonical order."""
+    from keepfold.browse import lists
+
+    if not isinstance(value, list) or not all(c in lists.CATEGORIES for c in value):
+        raise ValueError(f"{key} must list categories from {', '.join(lists.CATEGORIES)}")
+    return [c for c in lists.CATEGORIES if c in value]
+
+
+def _checked_cloud_fields(body: dict) -> dict:
+    """The cloud model's text fields from the page (empty ones as None), checked. The caller has
+    refused any other field."""
+    from keepfold import cloudllm
+
+    got = {k: body.get(k) or None for k in CLOUD_FIELDS[1:]}
+    if not all(v is None or (isinstance(v, str) and len(v) <= 300) for v in got.values()):
+        raise ValueError("provider, model, base_url and api_key_env must be text")
+    if got["provider"] is not None and got["provider"] not in (*cloudllm.PRESETS, "custom"):
+        raise ValueError(f"provider must be one of {', '.join(cloudllm.PRESETS)} or custom")
+    if got["model"] is not None and not _model_chars_ok(got["model"]):
+        raise ValueError("not a model name")
+    if got["provider"] != "custom":
+        got["base_url"] = None  # a preset's base is its own
+    elif got["base_url"] is not None:
+        cloudllm._check(got["base_url"])  # https with a host, or ValueError
+    _check_key_variable(got["api_key_env"])
+    return got
+
+
+def _check_key_variable(env: str | None) -> None:
+    """The key's variable name must be a name, never the key itself."""
+    from keepfold import cloudllm
+    from keepfold.vault import secret_pattern
+
+    if env is None:
+        return
+    cloudllm.check_env_name(env)
+    if secret_pattern(env):
+        raise ValueError(
+            "api_key_env is the NAME of an environment variable, such as "
+            "OPENAI_API_KEY; never paste the key here"
+        )
+
+
+def _check_cloud_complete(got: dict) -> None:
+    """Turning the cloud model on needs every field its provider uses."""
+    need = {"provider": "a provider", "model": "a model", "api_key_env": "the variable name"}
+    if got["provider"] == "custom":
+        need["base_url"] = "the Base URL"
+    if gap := [w for k, w in need.items() if got[k] is None]:
+        raise ValueError(f"To turn the cloud model on, fill in {' and '.join(gap)} first.")
+
+
+def _merge_cloud(old: dict, got: dict, on: bool) -> dict:
+    """The `cloudllm:` and `browse:` blocks with the cloud fields applied (under the lock)."""
+    c = old.get("cloudllm") if isinstance(old.get("cloudllm"), dict) else {}
+    c = {k: v for k, v in c.items() if k not in CLOUD_FIELDS}
+    b = old.get("browse") if isinstance(old.get("browse"), dict) else {}
+    return {
+        "cloudllm": {**c, **{k: v for k, v in got.items() if v is not None}},
+        "browse": {**b, "cloud_processing": on},
+    }
+
+
 class SetupRoutes:
     GET = {"/api/business": "business"}
     POST = {
@@ -426,36 +583,7 @@ class SetupRoutes:
     def llm_settings(self, body: dict) -> dict:
         from keepfold import taint
 
-        def merge(cfg: dict) -> dict:  # under the config lock
-            old = cfg.get("localllm")
-            new = dict(old) if isinstance(old, dict) else {}
-            if "enabled" in body:
-                new["enabled"] = _bool(body, "enabled")
-            if "model" in body:
-                m = body["model"]
-                if not isinstance(m, str) or not m:  # never write `model: null`
-                    raise ValueError("Choose a model first.")
-                if len(m) > 200 or not all(c.isalnum() or c in "._:@/-" for c in m):
-                    raise ValueError("not a model name")
-                r = body.get("runner", "lmstudio")  # no runner: an LM Studio choice, as before
-                if r not in wizard.RUNNERS:
-                    raise ValueError("runner must be ollama or lmstudio")
-                new["model"], new["runner"] = m, r
-            if "background_model" in body:  # "" or null: the main model does background work too
-                b = body["background_model"] or ""
-                if (
-                    not isinstance(b, str)
-                    or len(b) > 200
-                    or not all(c.isalnum() or c in "._:@/-" for c in b)
-                ):
-                    raise ValueError("not a model name")
-                if b:
-                    new["background_model"] = b
-                else:
-                    new.pop("background_model", None)
-            return {"localllm": new}
-
-        taint.write_config(merge)
+        taint.write_config(lambda cfg: _merge_llm_settings(cfg, body))
         return {"ok": True}
 
     def llm_load(self, body: dict) -> dict:
@@ -510,59 +638,9 @@ class SetupRoutes:
         """Save `browse:`, keeping its other keys and the rest of the config. The page sends
         per-category lists; the legacy adult/sensitive pair is then written to match them."""
         from keepfold import taint
-        from keepfold.browse import lists
 
-        for key, ok in (("adult", ("skip", "private")), ("sensitive", ("private", "skip"))):
-            if key in body and body[key] not in ok:
-                raise ValueError(f"{key} must be {' or '.join(ok)}")
-        if "audience" in body:  # one three-way choice per category, as the two lists
-            aud = body["audience"]
-            if (
-                not isinstance(aud, dict)
-                or set(aud) != set(lists.CATEGORIES)
-                or not all(v in ("skip", "local", "cloud") for v in aud.values())
-            ):
-                raise ValueError("audience must give every category skip, local or cloud")
-            body = {
-                **body,
-                "skip_categories": [c for c, v in aud.items() if v == "skip"],
-                "hidden_from_claude": [c for c, v in aud.items() if v == "local"],
-            }
-
-        def merge(cfg: dict) -> dict:  # under the config lock
-            old = cfg.get("browse")
-            new = {
-                **(old if isinstance(old, dict) else {}),
-                **{k: body[k] for k in ("adult", "sensitive") if k in body},
-                "visible_to_claude": _bool(body, "visible_to_claude"),
-                "deny_domains": _domains(body.get("deny", []), "deny"),
-                "allow_domains": _domains(body.get("allow", []), "allow"),
-                "private_domains": _domains(body.get("private", []), "private"),
-            }
-            for key in ("hidden_from_claude", "skip_categories"):
-                if key in body:
-                    v = body[key]
-                    if not isinstance(v, list) or not all(c in lists.CATEGORIES for c in v):
-                        raise ValueError(
-                            f"{key} must list categories from {', '.join(lists.CATEGORIES)}"
-                        )
-                    new[key] = [c for c in lists.CATEGORIES if c in v]
-            if "skip_categories" in body:
-                skip = new["skip_categories"]
-                new["adult"] = "skip" if "adult" in skip else "private"
-                new["sensitive"] = (
-                    "skip"
-                    if all(c in skip for c in lists.CATEGORIES if c != "adult")
-                    else "private"
-                )
-            if "private_mcp" in body:
-                new["private_mcp"] = _bool(body, "private_mcp")
-            if "hidden_from_claude" in body:  # C9: stored as the cloud allowlist; new stay local
-                hidden = new.pop("hidden_from_claude")
-                new["cloud_categories"] = [c for c in lists.CATEGORIES if c not in hidden]
-            return {"browse": new}
-
-        taint.write_config(merge)
+        body = _browse_body_with_lists(body)
+        taint.write_config(lambda cfg: _merge_browse_settings(cfg, body))
         return {"ok": True}
 
     def privacy(self, body: dict) -> dict:
@@ -587,8 +665,7 @@ class SetupRoutes:
     def cloud(self, body: dict) -> dict:
         """Save the cloud model: `browse.cloud_processing` and `cloudllm` (other keys kept).
         Never a key: only the name of the variable that holds it. Empty fields are removed."""
-        from keepfold import cloudllm, taint
-        from keepfold.vault import secret_pattern
+        from keepfold import taint
 
         if extra := set(body) - set(CLOUD_FIELDS):
             raise ValueError(
@@ -596,42 +673,10 @@ class SetupRoutes:
                 "sent here, only the name of the variable that holds it"
             )
         on = _bool(body, "cloud_processing")
-        got = {k: body.get(k) or None for k in CLOUD_FIELDS[1:]}
-        if not all(v is None or (isinstance(v, str) and len(v) <= 300) for v in got.values()):
-            raise ValueError("provider, model, base_url and api_key_env must be text")
-        if got["provider"] is not None and got["provider"] not in (*cloudllm.PRESETS, "custom"):
-            raise ValueError(f"provider must be one of {', '.join(cloudllm.PRESETS)} or custom")
-        m = got["model"]
-        if m is not None and not all(c.isalnum() or c in "._:@/-" for c in m):
-            raise ValueError("not a model name")
-        if got["provider"] != "custom":
-            got["base_url"] = None  # a preset's base is its own
-        elif got["base_url"] is not None:
-            cloudllm._check(got["base_url"])  # https with a host, or ValueError
-        env = got["api_key_env"]
-        if env is not None:
-            cloudllm.check_env_name(env)
-            if secret_pattern(env):
-                raise ValueError(
-                    "api_key_env is the NAME of an environment variable, such as "
-                    "OPENAI_API_KEY; never paste the key here"
-                )
-        need = {"provider": "a provider", "model": "a model", "api_key_env": "the variable name"}
-        if got["provider"] == "custom":
-            need["base_url"] = "the Base URL"
-        if on and (gap := [w for k, w in need.items() if got[k] is None]):
-            raise ValueError(f"To turn the cloud model on, fill in {' and '.join(gap)} first.")
-
-        def merge(old: dict) -> dict:  # under the config lock
-            c = old.get("cloudllm") if isinstance(old.get("cloudllm"), dict) else {}
-            c = {k: v for k, v in c.items() if k not in CLOUD_FIELDS}
-            b = old.get("browse") if isinstance(old.get("browse"), dict) else {}
-            return {
-                "cloudllm": {**c, **{k: v for k, v in got.items() if v is not None}},
-                "browse": {**b, "cloud_processing": on},
-            }
-
-        taint.write_config(merge)
+        got = _checked_cloud_fields(body)
+        if on:
+            _check_cloud_complete(got)
+        taint.write_config(lambda old: _merge_cloud(old, got, on))
         return {"ok": True}
 
     def auto_settings(self, body: dict) -> dict:
