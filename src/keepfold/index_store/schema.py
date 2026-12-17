@@ -62,7 +62,9 @@ CREATE INDEX IF NOT EXISTS ment_src ON ment(src);
 
 def _fts_tables(s: str = "") -> str:
     """The three search tables under the suffix `s` (`content=` always names the served view
-    `fts_v`, which a rebuild's new tables take over at the swap)."""
+    `fts_v`, which a rebuild's new tables take over at the swap). No FTS5 secure-delete on the
+    contentless_delete tables: SQLite never applied it there and 3.55 rejects it; `scrub`'s
+    `optimize` clears their deleted rows."""
     return f"""
 CREATE VIRTUAL TABLE fts{s} USING fts5(id UNINDEXED, kind UNINDEXED, title, aliases, headings,
   body, hnames, hbody, summary, content='fts_v', content_rowid='rowid',
@@ -70,10 +72,8 @@ CREATE VIRTUAL TABLE fts{s} USING fts5(id UNINDEXED, kind UNINDEXED, title, alia
 INSERT INTO fts{s}(fts{s}, rank) VALUES('secure-delete', 1);
 CREATE VIRTUAL TABLE phon{s} USING fts5(id UNINDEXED, names, body, latin,
   content='', contentless_delete=1, tokenize="{index_cols.PHON_TOKENIZE}");
-INSERT INTO phon{s}(phon{s}, rank) VALUES('secure-delete', 1);
 CREATE VIRTUAL TABLE phw{s} USING fts5(id UNINDEXED, words,
   content='', contentless_delete=1, tokenize="{index_cols.PHW_TOKENIZE}");
-INSERT INTO phw{s}(phw{s}, rank) VALUES('secure-delete', 1);
 """
 
 
