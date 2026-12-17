@@ -1,4 +1,4 @@
-"""Web sign-in and sessions (design §1.4, §8 B4): the `/login` and `/auth/*` routes, the session
+"""Web sign-in and sessions: the `/login` and `/auth/*` routes, the session
 cookie, CSRF, and `require(request, need)`, which every team web handler calls first.
 
 - **Session:** cookie `kf_session` (Secure, HttpOnly, SameSite=Strict, Path=/), 256 random bits;
@@ -56,7 +56,7 @@ SAML_COOKIE = "kf_saml"  # SameSite=None: it must come back on the IdP's cross-s
 NEXT_COOKIE = "kf_next"  # an AI app's consent view to come back to after an OIDC sign-in
 NEXT_RE = re.compile(r"^/oauth/consent\?id=[A-Za-z0-9_-]{16,128}$")
 CSRF_HEADER = "x-keepfold-csrf"
-HOME = "/team/"  # where a sign-in lands: the team web pages (B9)
+HOME = "/team/"  # where a sign-in lands: the team web pages
 SAFE = frozenset({"GET", "HEAD", "OPTIONS"})
 TOUCH_EVERY = 60  # seconds between last_seen writes for one session
 BOOTSTRAP_HOURS = 72

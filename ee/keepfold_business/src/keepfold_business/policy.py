@@ -1,10 +1,10 @@
-"""Who may see what (design §2.2, §9): `Principal` (who), `View` (what, recomputed for every
+"""Who may see what: `Principal` (who), `View` (what, recomputed for every
 call), `Caller` (what `seams.acting_as` carries) and `Denied`.
 
 The View: `read` = live spaces granted to the user or to `*`; `write` ⊆ `read`; `steward` ⊆
 `write`. Admin is not a read grant. A viewer is capped at read in shared spaces; their personal
 space stays theirs. With the license expired the three shared sets are empty and the personal
-space is kept (§7.3)."""
+space is kept (see license.py)."""
 
 from __future__ import annotations
 

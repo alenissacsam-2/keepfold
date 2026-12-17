@@ -1,4 +1,4 @@
-"""The team web pages, member side (design §8 B9): the page shell and the `/api/team/*` routes a
+"""The team web pages, member side: the page shell and the `/api/team/*` routes a
 signed-in member uses. `web_admin.py` adds the admin routes on the same helpers.
 
 Every handler goes through `endpoint`: `web_auth.require(request, need)` first (session, CSRF,
@@ -198,7 +198,7 @@ def plain(wrapped: str) -> str:
 def _hit(h: dict) -> dict:
     head, *rest = plain(h["text"]).splitlines() or [""]
     title = head.split("]] ", 1)[1] if head.startswith("- [[") and "]] " in head else head
-    # a connector hit (R45) also shows where it came from: `origin` (member or external) and the
+    # a connector hit also shows where it came from: `origin` (member or external) and the
     # upstream `url`, a citation shown as text and never a link; its title is already plain
     extra = {"origin": h["origin"], "url": h["url"]} if "url" in h else {}
     return {
@@ -225,7 +225,7 @@ def _read(request, p, view, body):
     except VaultError:
         raise Refuse(404, "unknown_id") from None  # missing, forbidden and malformed read alike
     ref = out["id"]
-    if cfound := federate.conn_ref(ref):  # a connector item (R45): audited as space conn-<cid>
+    if cfound := federate.conn_ref(ref):  # a connector item: audited as space conn-<cid>
         note(root, "web.read", p.user_id, space=out["space"], ids=[cfound[1]], op="read")
         lines = (render_plain(ln, LINE_MAX) for ln in plain(out["text"]).splitlines())
         return {
