@@ -771,10 +771,10 @@ def test_reading_twice_gives_the_same_records(case: str) -> None:
 
 
 def test_read_starts_no_thread() -> None:
-    before = threading.active_count()
+    before = set(threading.enumerate())  # by identity: an earlier test's thread may end meanwhile
     for case in CASES:
         load(case)
-    assert threading.active_count() == before
+    assert not set(threading.enumerate()) - before
 
 
 def test_the_adapter_is_registered_and_importable() -> None:

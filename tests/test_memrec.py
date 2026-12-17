@@ -450,7 +450,7 @@ def test_caps_match_importers() -> None:
 
 
 def test_reader_starts_nothing(tmp_path) -> None:
-    before = threading.active_count()
+    before = set(threading.enumerate())  # by identity: an earlier test's thread may end meanwhile
     (tmp_path / "records.jsonl").write_bytes(memrec.dumps(Record(kind="claim", text="a")).encode())
     assert len(list(memrec.read(tmp_path))) == 1
-    assert threading.active_count() == before
+    assert not set(threading.enumerate()) - before

@@ -186,9 +186,9 @@ def test_nul_and_surrogate_text_is_cleaned(tmp_path: Path) -> None:
 
 
 def test_reader_starts_nothing(tmp_path: Path) -> None:
-    before = threading.active_count()
+    before = set(threading.enumerate())  # by identity: an earlier test's thread may end meanwhile
     recs, _ = run(tmp_path, "- a\n")
-    assert len(recs) == 1 and threading.active_count() == before
+    assert len(recs) == 1 and not set(threading.enumerate()) - before
 
 
 def test_registered() -> None:

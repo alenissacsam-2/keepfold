@@ -384,11 +384,11 @@ def test_registered() -> None:
 
 
 def test_reader_starts_nothing() -> None:
-    before = threading.active_count()
+    before = set(threading.enumerate())  # by identity: an earlier test's thread may end meanwhile
     for case in CASES:
         fixture(case)
         mem_mem0.manifest(FIX / case)
-    assert threading.active_count() == before
+    assert not set(threading.enumerate()) - before
 
 
 # ---- mutation property ----
