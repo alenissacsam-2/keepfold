@@ -1,4 +1,4 @@
-"""Letta adapter (R81 T11): goldens, one example per mapping rule, poisoned input, import."""
+"""Letta adapter: goldens, one example per mapping rule, poisoned input, import."""
 
 from __future__ import annotations
 

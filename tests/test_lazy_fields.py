@@ -1,4 +1,4 @@
-"""R71 B4 (F5): above `lazy_above()` pages a row keeps its raw `fields` JSON when the store opens
+"""(F5): above `lazy_above` pages a row keeps its raw `fields` JSON when the store opens
 and decodes it on first use, so a reopen does not decode every page. A lazy row must answer
 every read and every copy as the eager row does."""
 

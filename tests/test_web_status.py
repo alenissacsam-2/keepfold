@@ -1,8 +1,8 @@
 # ruff: noqa: E501, F811
-"""W3b-status: the settings row and R11 Status (This computer, Edition, Past AI chats, Quick capture,
-Updates, Where Keepfold connects, Something not working?) plus G09 "Go back to the previous version",
-in the React build, in a real headless Chrome or Edge under the app's CSP. Ports INVENTORY R11's old
-tests (test_app_js.py :2190 :2253 :2381 :2505 :2556 :1826 sweep) and adds the G09 ones. Same driver
+"""W3b-status: the settings row and Status (This computer, Edition, Past AI chats, Quick capture,
+Updates, Where Keepfold connects, Something not working?) plus "Go back to the previous version",
+in the React build, in a real headless Chrome or Edge under the app's CSP. Ports INVENTORY's old
+tests (test_app_js.py :2190 :2253 :2381 :2505 :2556 :1826 sweep) and adds the ones. Same driver
 and helpers as test_web_shell.py; skipped without node 22+ or a Chromium browser."""
 
 import json
@@ -828,7 +828,7 @@ def test_rows_show_counts_fixes_resume_install_links_and_jumps_and_the_board_has
 def test_a_git_install_that_needs_admin_offers_the_machine_install_whose_body_differs_only_in_scope(
     tmp_path, url
 ):
-    """G1 (test_app_js.py::test_installs_offer_admin_override_and_licenses): the per-user install posts {from}; when it stops for admin rights
+    """(test_app_js.py::test_installs_offer_admin_override_and_licenses): the per-user install posts {from}; when it stops for admin rights
     the Last action board offers "Install Git for all users (Windows will ask for admin permission)", which posts the same body plus
     scope: 'machine', and a License link sits beside it."""
     git = {
@@ -906,7 +906,7 @@ def test_the_notes_count_reads_in_words(tmp_path, url):
 @pytest.mark.xdist_group("browser")
 @pytest.mark.parametrize(("tz", "hour"), TIMEZONES)
 def test_the_import_age_counts_local_calendar_days_far_from_utc(tmp_path, url, tz, hour):
-    """G3 (test_app_js.py::test_an_old_date_is_the_local_day_far_from_utc), the hours form that Status and the Local-only dialog share: an
+    """(test_app_js.py::test_an_old_date_is_the_local_day_far_from_utc), the hours form that Status and the Local-only dialog share: an
     import 10 UTC days ago reads the days between local dates under America/Los_Angeles and Pacific/Auckland; one from local yesterday reads
     "yesterday"."""
     patch = "window.__stub['/api/status'].rows[0].at = window.__days.old; window.__stub['/api/status'].rows[1].at = window.__days.yday; 0"
@@ -1048,7 +1048,7 @@ def test_copy_details_writes_the_clipboard_and_a_blocked_copy_shows_the_text_sel
 @pytest.mark.xdist_group("browser")
 @pytest.mark.parametrize(("platform", "keys"), [("MacIntel", "Cmd+C"), ("Linux x86_64", "Ctrl+C")])
 def test_a_blocked_copy_names_cmd_c_on_a_mac_and_ctrl_c_elsewhere(tmp_path, url, platform, keys):
-    """G8 (test_app_js.py::test_copy_hint_uses_cmd_on_mac): with navigator.platform stubbed, the hint under the selected report text names the
+    """(test_app_js.py::test_copy_hint_uses_cmd_on_mac): with navigator.platform stubbed, the hint under the selected report text names the
     platform's own copy key."""
     out = page(
         tmp_path,
@@ -1325,7 +1325,7 @@ def test_a_prepared_update_offers_restart_and_programs_in_use_ask_first(tmp_path
     assert out["v"][-1].startswith("Keepfold is closing to install the update.")
 
 
-# ---- G09: Go back to the previous version ----
+# ---- Go back to the previous version ----
 
 BACK_NOTE = "Notes changed by the newer version open read-only until you restore the backup made before the update: C:\\Users\\x\\.keepfold\\backups\\keepfold-update.zip."
 BACK_SUB = "Reinstalls the version you had before the last update. Notes the newer version changed open read-only until you restore the backup made before it."
@@ -1335,7 +1335,7 @@ GO_BACK = "#go-back .srow-acts button"
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_go_back_row_dialog_post_and_the_returned_note_in_the_gone_banner(tmp_path, url):
-    """G09: with a kept previous version the Updates board has one row, "Go back to Keepfold <v>", its sub text and "Go back…"; the dialog
+    """With a kept previous version the Updates board has one row, "Go back to Keepfold <v>", its sub text and "Go back…"; the dialog
     names the version, repeats the sub text, Cancel takes focus first and sends nothing; Go back posts and the returned note goes in the
     gone banner (the app quits); no hold, because no data is deleted."""
     init = setup(

@@ -1,4 +1,4 @@
-"""R54b: the keyword-only rank stops weighing hits once none can reach the top (semantic._PRUNE).
+"""The keyword-only rank stops weighing hits once none can reach the top (semantic._PRUNE).
 It must return what the full pass returns: ids, order, scores, match labels and via, on a vault of
 2,000 pages with quiet weights, STALE pages, recent journals, chats, links and own pages."""
 

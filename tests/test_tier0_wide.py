@@ -1,4 +1,4 @@
-"""2.0 d, D2 L5: the wider tier 0 of fact_harvest. Every statement of a clause, style orders
+"""2.0 d, the wider tier 0 of fact_harvest. Every statement of a clause, style orders
 into me/preferences ## Communication, moves and switches, and decision and project phrases
 handed back as proposals (never saved). No model runs or loads."""
 
@@ -25,7 +25,7 @@ def facts(*turns, proposals=None):
 
 
 def test_tier0_gives_a_line_for_at_least_55_percent_of_the_d2_sentences():
-    # D2 measured 9 of these 25 (36%); proposals do not count here, only saved lines
+    # Measured 9 of these 25 (36%); proposals do not count here, only saved lines
     lines = sum(bool(fh.tier0([s])) for s in SENTENCES)
     assert lines / len(SENTENCES) >= 0.55, lines
 
@@ -73,7 +73,7 @@ def test_tier0_reads_the_wider_templates(turn, want):
 @pytest.mark.parametrize(
     "turn",
     [
-        # R7: someone else, hypotheticals, one-off requests
+        # Someone else, hypotheticals, one-off requests
         "My friend Ravi lives in Pune and works at Infosys.",
         "Jonas thinks I'm a perfectionist.",
         "My colleague switched to Rust from Go.",

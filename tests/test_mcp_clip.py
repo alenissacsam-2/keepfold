@@ -1,4 +1,4 @@
-"""W7: the opt-in `keepfold_clip` tool. `webfetch.fetch` is replaced (no network, no sockets); the
+"""The opt-in `keepfold_clip` tool. `webfetch.fetch` is replaced (no network, no sockets); the
 HTML goes through the real webclean and a save through the real webclip and sources.run."""
 
 import anyio

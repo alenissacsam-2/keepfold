@@ -1,4 +1,4 @@
-"""PLAN 5.7 / G21: a failing background step shows on Status (night.health), by its error's type
+"""PLAN 5.7 / a failing background step shows on Status (night.health), by its error's type
 name only; the night-pass hook (night.passes); every thread `src/` starts is a known one."""
 
 import ast
@@ -286,7 +286,7 @@ def test_view_reads_no_ledger_into_being(vault):
 
 
 def test_a_waiting_tick_is_not_ok_and_keeps_the_last_result(vault):
-    """CHAT-SORTING-3DEC §8.3: the file pass's waiting tick used to read as a healthy run."""
+    """CHAT-SORTING-3DEC: the file pass's waiting tick used to read as a healthy run."""
     from collections import Counter
 
     app = _app(vault)

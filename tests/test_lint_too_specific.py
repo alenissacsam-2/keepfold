@@ -1,4 +1,4 @@
-"""R82 L6: the `too_specific` lint on playbook pages (deterministic, no model)."""
+"""The `too_specific` lint on playbook pages (deterministic, no model)."""
 
 import pytest
 

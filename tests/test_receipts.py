@@ -1,4 +1,4 @@
-"""RCPT (PLAN 4.1, D19 §4.1) and gate G20 (D21): every write path's writes land on one memory
+"""RCPT (PLAN 4.1) and gate every write path's writes land on one memory
 receipt, and the receipt's Undo restores the tree and the fold; a second Undo is a no-op.
 
 The cases come from the registries, so a new write path without a case fails
@@ -11,8 +11,8 @@ minute is one receipt), then asserts:
   the receipt names (anything else is a silent write);
 - its Undo restores the tree (housekeeping and the tool-owned `keepfold_status`/`keepfold_next`
   props aside) and the fold: the live write events and the live about-me lines. About-me pages
-  are compared by that fold, not by bytes: an undone line goes to `## Not me` on purpose (D19
-  §4.1's reject), so it is never learned again;
+  are compared by that fold, not by bytes: an undone line goes to `## Not me` on purpose (
+  's reject), so it is never learned again;
 - a second Undo writes nothing.
 Housekeeping (no receipt needed): `.keepfold/`, `events/`, a session's record (`sessions/`,
 `journal/`, `Today.md`, `log.md`) and session bookkeeping events (open, close, a `keyed` mark)."""
@@ -126,7 +126,7 @@ def recorder(monkeypatch):
 
 
 def check(root, act, monkeypatch, *, write=True):
-    """Run `act` and prove G20 on its writes (module docstring). `write=False`: a path that
+    """Run `act` and prove on its writes (module docstring). `write=False`: a path that
     only keeps house; it must not write anything else. Returns the receipt."""
     t0, f0 = tree(root), fold(root)
     with monkeypatch.context() as m:
@@ -387,12 +387,12 @@ def _night_extract(request, monkeypatch):
 
 
 def _night_lint(request, monkeypatch):
-    r = request.getfixturevalue("root")  # R16: keeps house only (ledger rows), writes no event
+    r = request.getfixturevalue("root")  # Keeps house only (ledger rows), writes no event
     return check(r, lambda: night_lint.run(SimpleNamespace(root=r), 0.0), monkeypatch, write=False)
 
 
 def _night_edges(request, monkeypatch):
-    r = request.getfixturevalue("root")  # R60 G4: logs edges events, which no receipt covers
+    r = request.getfixturevalue("root")  # Logs edges events, which no receipt covers
     return check(
         r,
         lambda: edge_history.run(SimpleNamespace(root=r), time.monotonic() + 60),
@@ -402,7 +402,7 @@ def _night_edges(request, monkeypatch):
 
 
 def _night_nli(request, monkeypatch):
-    r = request.getfixturevalue("root")  # R61: logs a disagreement flag, which no receipt covers
+    r = request.getfixturevalue("root")  # Logs a disagreement flag, which no receipt covers
     for i, w in (("nli-a", "works"), ("nli-b", "does not work")):
         (r / "notes").mkdir(exist_ok=True)
         (r / "notes" / f"{i}.md").write_text(
@@ -418,14 +418,14 @@ def _night_nli(request, monkeypatch):
 
 
 def _night_brain(request, monkeypatch):
-    r = request.getfixturevalue("root")  # R58 T6: keeps the brain's view cache only
+    r = request.getfixturevalue("root")  # Keeps the brain's view cache only
     from keepfold import brainmap
 
     return check(r, lambda: brainmap.refresh(r, time.monotonic() + 60), monkeypatch, write=False)
 
 
 def _night_ann(request, monkeypatch):
-    r = request.getfixturevalue("root")  # R58 T4u: rebuilds the add-on's index files only
+    r = request.getfixturevalue("root")  # T4u: rebuilds the add-on's index files only
     from keepfold import ann_usearch
 
     return check(

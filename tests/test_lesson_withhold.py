@@ -1,4 +1,4 @@
-"""R82 L7b: a lesson lesson_health.withheld names (hurt outweighs helped, evidence forgotten or
+"""L7b: a lesson lesson_health.withheld names (hurt outweighs helped, evidence forgotten or
 undone) stays out of every MCP serving path, not only the Playbooks block: find, recall, read and
 every prime block (Related too). The app's own core (app_clicks) still sees it, to Keep or Retire
 it. Nothing is deleted: a Keep, or an owner's edit of the page, brings it back."""

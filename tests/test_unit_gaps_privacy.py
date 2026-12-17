@@ -1,4 +1,4 @@
-"""TEST-PLAN §2 items 1-5 (privacy first): app imports and uploads, connector writers, the
+"""TEST-PLAN items 1-5 (privacy first): app imports and uploads, connector writers, the
 browse filters and page bodies, site keys, and the small privacy gates in harvest, topics,
 relink, claims, voice and export_context. Every subprocess, runner and browser is faked."""
 

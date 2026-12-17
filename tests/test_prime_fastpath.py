@@ -1,4 +1,4 @@
-"""R54: the cuts that keep a broad keepfold_prime fast change no answer. A page with no score factor
+"""The cuts that keep a broad keepfold_prime fast change no answer. A page with no score factor
 of its own weighs 1.0 without `_factors` (semantic._plain), and the playbook scan reads the
 playbook ids the store keeps (Index.playbook_scopes); both must give what the full pass gives.
 (tests/test_prime_golden.py holds the byte-for-byte snapshots of whole worlds.)"""

@@ -1,4 +1,4 @@
-"""memwrite (R81 T2): the writer, one test per point of D4. Every vault is a temp copy of
+"""memwrite: the writer, one test per point. Every vault is a temp copy of
 vault_mini; the records are written here or read from tests/fixtures/memimport/ (nothing real)."""
 
 from __future__ import annotations

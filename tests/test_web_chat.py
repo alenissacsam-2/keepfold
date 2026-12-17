@@ -1,6 +1,6 @@
 # ruff: noqa: E501, F811
-"""W3a: Chat (INVENTORY R3) in the React build (web/src/screens/chat.tsx, web/src/chat/), in a real
-headless Chrome or Edge under the app's CSP, driven by tests/shell_driver.cjs. Ports every R3 test of
+"""Chat (INVENTORY) in the React build (web/src/screens/chat.tsx, web/src/chat/), in a real
+headless Chrome or Edge under the app's CSP, driven by tests/shell_driver.cjs. Ports every test of
 test_app_js.py (examples that need no model, attach and drop, the evidence line, the model-off line, the
 "#" picker in both themes, the every-control sweep, follow and Esc and Copy and focus, the double click
 on Send, focus after redraws) and adds a test per state the design names. The page's fetch is stubbed
@@ -185,7 +185,7 @@ DATA_EXAMPLES = [
 
 
 def test_data_examples_need_no_model():
-    """D14: each example shown while the search or local model is missing is one that chat.reply
+    """Each example shown while the search or local model is missing is one that chat.reply
     answers from Keepfold's own data (a site list or a study question)."""
     from keepfold import chat, chat_study
 
@@ -1461,7 +1461,7 @@ def test_the_settings_popover_is_remembered_open_across_sections_and_the_chat_te
 def test_a_chat_job_refused_for_disk_space_asks_once_and_continue_anyway_posts_the_same_body_with_override_exactly_once(
     tmp_path, url
 ):
-    """G1, a chat job (Run Chat test): {disk} opens one confirm with the app's words; Cancel posts nothing more; Continue anyway re-posts
+    """, a chat job (Run Chat test): {disk} opens one confirm with the app's words; Cancel posts nothing more; Continue anyway re-posts
     the same body plus override: true, once."""
     posts = LOGCALLS % "/api/chat/eval"
     dialog = "(() => { const d = [...document.querySelectorAll('.dialog')]; return [d.length, d.length && d[0].querySelector('.dialog-title').textContent, d.length && d[0].querySelector('.dialog-body').textContent]; })()"
@@ -1502,7 +1502,7 @@ def test_a_chat_job_refused_for_disk_space_asks_once_and_continue_anyway_posts_t
 def test_the_past_chats_show_the_local_day_far_from_utc_and_yesterday_by_local_time(
     tmp_path, url, tz, hour
 ):
-    """G3 (test_app_js.py::test_an_old_date_is_the_local_day_far_from_utc): under America/Los_Angeles and Pacific/Auckland a chat from 10 UTC days
+    """(test_app_js.py::test_an_old_date_is_the_local_day_far_from_utc): under America/Los_Angeles and Pacific/Auckland a chat from 10 UTC days
     ago, whose UTC date is not its local date, shows the local date; one from local yesterday says "yesterday"."""
     patch = (
         "window.__r['/api/chat'].chats = window.__r['/api/chat/list'].chats = [{id: 'c1', title: 'Old', updated: window.__days.old, count: 2}, "

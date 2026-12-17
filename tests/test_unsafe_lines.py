@@ -1,4 +1,4 @@
-"""G6 (HERMES-GAPS): a me/ line that reads as an instruction to an AI, or hides characters, is
+"""(HERMES-GAPS): a me/ line that reads as an instruction to an AI, or hides characters, is
 refused on every write path (keepfold_patch append, revise and proposal, //pref and //fact tags,
 Approve) and, already on a page, is served nowhere (prime, the delta, packs and the rules-file
 block, Chat's About block, the export) until the Review card's Keep it."""
@@ -396,7 +396,7 @@ def _tool(c, name, **kw):
 
 
 def _app_sees(root) -> str:
-    """What the writing app itself gets from prime and keepfold_context (R5d hides an app's guess
+    """What the writing app itself gets from prime and keepfold_context (hides an app's guess
     from every other app, so only this one shows the hold)."""
     v = Vault(root)
     now = dt.datetime.now(dt.UTC)

@@ -1,4 +1,4 @@
-"""R81 T8: the Zep and Graphiti import adapter. Goldens for every input shape, one example test per
+"""The Zep and Graphiti import adapter. Goldens for every input shape, one example test per
 mapping rule, a mutation property over any input, and the purity checks (no thread, a registered
 adapter). Fixtures and their sources: tests/fixtures/memimport/zep/README.md."""
 

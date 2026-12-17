@@ -1,5 +1,5 @@
 # ruff: noqa: E501
-"""G19 S0a: the web string runtime (`web/src/i18n.ts`) and the extractor (`web/scripts/strings.mjs`).
+"""The web string runtime (`web/src/i18n.ts`) and the extractor (`web/scripts/strings.mjs`).
 
 The runtime runs under node with type stripping against fake `#strings` blocks (react is stubbed, so no
 node_modules is needed). The extractor runs on the fixture trees in tests/fixtures/i18n and needs
@@ -328,7 +328,7 @@ def test_keys_json_matches_the_web_source():
 @needs_node
 @needs_vite
 def test_no_text_literal_is_left_in_the_web_source():
-    """G19 done bar 1: `npm run strings -- --strict` exits 0 with the committed allow list, and that list
+    """Done bar 1: `npm run strings -- --strict` exits 0 with the committed allow list, and that list
     stays short (ids, class names and codes are not text; real text is a handful of names and samples)."""
     r = subprocess.run(
         [NODE, str(EXTRACTOR), "--strict"],

@@ -1,4 +1,4 @@
-"""R61 T1: the night pass `nli`, the contradiction flags. Rules only (the model tier is a seam
+"""The night pass `nli`, the contradiction flags. Rules only (the model tier is a seam
 with a fake here); every note is hashed before and after a tick, and no test reads a real vault."""
 
 import hashlib
@@ -166,7 +166,7 @@ def test_a_relative_date_resolves_against_its_own_page():
     assert nli.clash(a, c, date(2026, 3, 5), date(2026, 3, 9), D) is None
 
 
-# R61 F1: the four defects the contra bench found (docs/benchmarks/contra.md), one test each
+# The four defects the contra bench found (docs/benchmarks/contra.md), one test each
 
 
 def test_d1_a_year_beside_a_count_is_no_count():
@@ -373,7 +373,7 @@ def test_a_clash_between_two_pages_is_one_flag_with_ids_and_hashes_only(root_pla
 
 def test_number_and_date_clashes_are_flags_too(root_plain):
     r = root_plain
-    assert {"rule:polarity", "rule:date", "rule:number"} == nli.SHIP  # R61 F1: go on every form
+    assert {"rule:polarity", "rule:date", "rule:number"} == nli.SHIP  # Go on every form
     page(r, "aa-pay", "I paid 450 rupees for the Kindle.")
     page(r, "bb-pay", "I paid 500 rupees for the Kindle.")
     page(r, "cc-exam", "The Acme Corp exam is on 12 March 2027.")
@@ -410,7 +410,7 @@ def test_two_me_pages_are_left_to_the_review_conflicts(root_plain):
 
 
 def test_private_pages_are_read_but_their_flag_is_never_an_event(root_plain):
-    r = root_plain  # R61 Q3; tests/test_night_nli_private.py holds the rest
+    r = root_plain  # ; tests/test_night_nli_private.py holds the rest
     page(r, "aa-one", "Priya works at Acme Corp in Berlin.")
     page(r, "bb-two", "Priya does not work at Acme Corp in Berlin.", extra="private: true\n")
     out = tick(r)

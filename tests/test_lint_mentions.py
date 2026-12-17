@@ -1,4 +1,4 @@
-"""R58 T8f: `lint._mention_scanner` (the text lowercased once, one regex without IGNORECASE)
+"""T8f: `lint._mention_scanner` (the text lowercased once, one regex without IGNORECASE)
 finds, in every text, the same mentions as the old `_mention_re` regex's findall: the same
 lowercased keys and the same matched text, over titles and texts with Unicode letters, case
 partners (dotless i, long s, Kelvin, sharp s, Greek variants), Indic marks, digits, underscores,

@@ -1,4 +1,4 @@
-"""W5: a clipped web page as a vault page. `webfetch.fetch` is replaced (no network, no sockets);
+"""A clipped web page as a vault page. `webfetch.fetch` is replaced (no network, no sockets);
 the HTML goes through the real webclean and the write through the real sources.run."""
 
 from urllib.parse import parse_qsl
@@ -427,7 +427,7 @@ def test_each_bad_address_is_its_own_skip(v, net):
     assert r["reasons"]["That is not a web page address."] == 2
 
 
-# ---- a PDF from a URL (W9) -----------------------------------------------------------------------
+# ---- a PDF from a URL -----------------------------------------------------------------------
 
 PDF_URL = "https://www.example.org/files/My%20Paper.pdf"
 

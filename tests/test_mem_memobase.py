@@ -1,4 +1,4 @@
-"""Memobase adapter (R81 T14): goldens, one test per mapping rule, a poisoned fixture."""
+"""Memobase adapter: goldens, one test per mapping rule, a poisoned fixture."""
 
 from __future__ import annotations
 

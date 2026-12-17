@@ -1,9 +1,9 @@
 # ruff: noqa: E501, F811
-"""D2: the dashboard's Brain tab in the React build (web/src/dash/brain): the 3D brain moved between Home's slot and the
+"""The dashboard's Brain tab in the React build (web/src/dash/brain): the 3D brain moved between Home's slot and the
 tab's stage (one engine instance), the toolbar, the Growth row, Today, Look, Save picture, the Filters rail with its
 outline tree, the inspector, the 2D map and the List, live (the page at /, under the app's CSP) and as a snapshot
 (a file under the hash-only CSP), in a real headless Chrome or Edge driven by tests/shell_driver.cjs. They port the old
-dashboard's Brain tests (INVENTORY R20, X6b, X7, X8: test_dashboard_js.py :547 :587 :600 :620 :700 :704 :724 :750 :1241
+dashboard's Brain tests (INVENTORY, X6b, X7, X8: test_dashboard_js.py :547 :587 :600 :620 :700 :704 :724 :750 :1241
 :1540, test_motion.py :88 :199 :210). Skipped without node 22+ or a Chromium browser. The data is a real build of the demo
 vault (the real layout, the real blob); the app's answers are stubbed in the page (window.__stub)."""
 
@@ -606,7 +606,7 @@ def test_today_selects_every_page_of_the_day(tmp_path, url, demo):
     clean(out)
 
 
-# ---- 4. the Growth row: months, 1 year, All, Play (INVENTORY R20) ----
+# ---- 4. the Growth row: months, 1 year, All, Play (INVENTORY) ----
 
 
 @pytest.mark.slow
@@ -682,7 +682,7 @@ def test_growth_row_follows_the_months_plays_and_esc_stops_it(tmp_path, url, dem
     clean(out)
 
 
-# ---- 5. the Filters rail: Find, Kinds, Concept states (R20; X7's folded controls) ----
+# ---- 5. the Filters rail: Find, Kinds, Concept states (X7's folded controls) ----
 
 
 @pytest.mark.slow

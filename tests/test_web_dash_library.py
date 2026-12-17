@@ -1,8 +1,8 @@
 # ruff: noqa: E501, F811
-"""D3: the dashboard's Library (R21), the reader and the rest of the brain inspector (X6) in the React build
+"""The dashboard's Library, the reader and the rest of the brain inspector (X6) in the React build
 (web/src/dash/library, web/src/dash/reader), live (the page at /, under the app's CSP) and as a snapshot (a file under
 the hash-only CSP), in a real headless Chrome or Edge driven by tests/shell_driver.cjs. They port the old dashboard's Library and
-reader tests (INVENTORY R21 and X6: test_dashboard_js.py :547 :587 :750 :1241 :1306 :1660, test_dashboard.py) and add the S-9 list.
+reader tests (INVENTORY and X6: test_dashboard_js.py:547:587:750:1241:1306:1660, test_dashboard.py) and add the list.
 Skipped without node 22+ or a Chromium browser. The app's answers are stubbed in the page (window.__stub)."""
 
 import json
@@ -2085,7 +2085,7 @@ def test_dl3_the_reader_drops_a_leading_h1_equal_to_the_title_only(tmp_path, url
     assert (
         res["Series"]["h1s"] == ["Series"] and "Body text." in res["Series"]["body"]
     )  # the leading one went, the later equal one stays
-    assert res["Sequences"]["h1s"] == ["Series"]  # a different H1 stays
+    assert res["Sequences"]["h1s"] == ["Series"]  # a different stays
     assert res["Maths"]["h1s"] == ["Maths"]  # only the first block
     assert (
         res["<b>x</b>"]["h1s"] == []
@@ -2245,7 +2245,7 @@ def test_dl2_the_library_chip_and_the_reader_chip_draw_the_same_dot_and_an_unfil
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_the_quick_capture_boxs_hit_opens_the_reader_from_the_address(tmp_path, url):
-    # G31: the desktop app loads /?t=…#read=<id>; the reader opens once the pages are in, the address goes back to a section
+    # The desktop app loads /?t=…#read=<id>; the reader opens once the pages are in, the address goes back to a section
     out = run(
         tmp_path,
         url + "#read=notes%2Fseries",

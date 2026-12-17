@@ -1,5 +1,5 @@
 # ruff: noqa: E501, F811
-"""G19 Q1 (done bar 7): the accessibility harness (axe, forced colours, more contrast, dark, reflow at 320 and
+"""(done bar 7): the accessibility harness (axe, forced colours, more contrast, dark, reflow at 320 and
 200 %, text spacing) on every app section and on the dashboard with the UI in Hindi. English passes the same
 checks in test_web_shell.py and test_web_dash.py, so a problem here is the translation's: longer words, the
 Indic line height, a label that lost its accessible name."""

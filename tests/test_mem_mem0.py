@@ -1,4 +1,4 @@
-"""mem0 adapter (R81 T7): goldens, one example per mapping rule, and a mutation property."""
+"""mem0 adapter: goldens, one example per mapping rule, and a mutation property."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ CASES = (
     "with_history.json",
     "real_oss_list.json",
     "real_with_history.json",
-)  # real_*: mem0ai 2.2.1, R81 T22
+)  # real_*: mem0ai 2.2.1, T22
 
 
 def run(obj: Any, tmp_path: Path, name: str = "x.json") -> tuple[list[Record], Report]:

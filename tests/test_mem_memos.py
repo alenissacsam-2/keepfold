@@ -1,4 +1,4 @@
-"""MemOS adapter (R81 T15): goldens, one example per mapping rule, poisoned input."""
+"""MemOS adapter: goldens, one example per mapping rule, poisoned input."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import pytest
 from keepfold import mem_memos, memrec
 
 FIX = Path(__file__).parent / "fixtures" / "memimport" / "memos"
-# real_naive: MemoryOS 2.0.33, R81 T22
+# real_naive: MemoryOS 2.0.33, T22
 CASES = ("graph_dump", "bare_list", "poisoned", "real_naive")
 
 

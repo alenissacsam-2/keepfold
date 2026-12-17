@@ -26,7 +26,7 @@ def test_triggers_jobs_and_permissions():
     assert flow["on"]["release"] == {"types": ["published"]}
     assert flow["on"]["workflow_dispatch"]["inputs"]["tag"]["required"] is True
     assert flow["permissions"] == {"contents": "write"}
-    attest = flow["jobs"].pop("attest")  # R41: signing rights live in their own job, not the builds
+    attest = flow["jobs"].pop("attest")  # Signing rights live in their own job, not the builds
     assert attest["permissions"] == {
         "contents": "write",
         "id-token": "write",

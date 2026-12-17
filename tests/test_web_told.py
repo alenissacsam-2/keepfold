@@ -1,6 +1,6 @@
 # ruff: noqa: E501, F811
-"""W3b-told: R12 "What AI apps were told" in the React build (web/src/screens/xray.tsx), in a real headless
-Chrome or Edge under the app's CSP. Ports INVENTORY R12's old tests (test_xray.py test_the_xray_page,
+"""W3b-told: "What AI apps were told" in the React build (web/src/screens/xray.tsx), in a real headless
+Chrome or Edge under the app's CSP. Ports INVENTORY's old tests (test_xray.py test_the_xray_page,
 test_xray_trace.py test_the_trace_compare_and_warning_page and test_compare_columns_stack_on_a_narrow_window,
 test_app_js.py's /api/xray welcome tick stays the welcome guide's) and adds the kept state, the folding calls,
 the chips' tooltips, the sources and the accessibility harness over each state. Same driver and helpers as
@@ -737,7 +737,7 @@ def test_a_call_is_a_folding_row_whose_open_state_is_kept(tmp_path, url):
 def test_the_wide_read_warning_names_the_local_day_far_from_utc_and_yesterday_by_local_time(
     tmp_path, url, tz, hour
 ):
-    """G3 (test_app_js.py::test_an_old_date_is_the_local_day_far_from_utc): the warning's day is the local one under America/Los_Angeles and
+    """(test_app_js.py::test_an_old_date_is_the_local_day_far_from_utc): the warning's day is the local one under America/Los_Angeles and
     Pacific/Auckland, not the UTC one; a read from local yesterday says "yesterday"."""
     patch = (
         "window.__stub['/api/xray'].clients[0].wide.end = window.__days.old; "

@@ -1,4 +1,4 @@
-"""v5 PHASE3 H3: served claims are plain or labelled (ask) and ranked by tier: a plain line
+"""v5 PHASE3 served claims are plain or labelled (ask) and ranked by tier: a plain line
 scores 0.5, an (ask) line 0.5 × 0.3 (bets and surprisal were removed on 20 Nov 2026)."""
 
 import pytest

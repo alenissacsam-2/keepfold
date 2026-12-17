@@ -1,5 +1,5 @@
 # ruff: noqa: E501, F811
-"""R3d: Status, What AI apps were told, the notes folder, About you, Business, Updates and What's new in the card-catalogue look, in a real
+"""Status, What AI apps were told, the notes folder, About you, Business, Updates and What's new in the card-catalogue look, in a real
 headless Chrome or Edge under the app's CSP: the one problem line, the lifecycle chips, the Test recall tab, the missing-folder banner, the
 spaces of a team, the three empty lines of a list, and a skeleton shaped like the final layout. Same driver and helpers as the screens' own
 test files; skipped without node 22+ or a Chromium browser. KEEPFOLD_SHOTS=<folder> also writes the shots."""

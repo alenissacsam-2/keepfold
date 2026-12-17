@@ -1,5 +1,5 @@
 # ruff: noqa: E501, F811
-"""D1: the dashboard's Home and Help in the React build (web/src/dash/home): the departures stack (Get
+"""The dashboard's Home and Help in the React build (web/src/dash/home): the departures stack (Get
 started, the morning card, the pickup card, the 90-second check), Next up as a real table, the boards,
 Quick chat, Pin layout and Help, live (the page at /, under the app's CSP) and as a snapshot (a
 file under the hash-only CSP), in a real headless Chrome or Edge, driven by tests/shell_driver.cjs. They
@@ -1766,7 +1766,7 @@ def test_help_renders_the_commands_table_with_a_copy_button_and_a_cell_keeps_its
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_the_keyboard_list_in_help_is_the_one_keymap_the_shell_keeps(tmp_path, url):
-    # the four global lines here, and the Brain section (D2) in brain/keys.ts: the one list
+    # the four global lines here, and the Brain section in brain/keys.ts: the one list
     keys = (ROOT / "web" / "src" / "dash" / "keys.ts").read_text(encoding="utf-8") + (
         ROOT / "web" / "src" / "dash" / "brain" / "keys.ts"
     ).read_text(encoding="utf-8")

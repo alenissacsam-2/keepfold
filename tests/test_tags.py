@@ -44,7 +44,7 @@ def test_find_reads_only_tags():
 
 
 def test_pref_and_fact_through_prime_and_chat_turn_are_proposed_once(root):
-    """D-15 (was ..._are_saved_once): over MCP the model writes the prompt and the turn, so
+    """(was..._are_saved_once): over MCP the model writes the prompt and the turn, so
     their //tags only propose (tags.SAID["mcp"]): each waits in inbox.md once, never on me/."""
 
     async def body(call):
@@ -116,7 +116,7 @@ def local_day_now():
 
 def test_forget_with_one_two_and_no_matches(root):
     (root / "me/preferences.md").write_text(PREFS, encoding="utf-8")
-    # D-15: only the hook (or the app) retires at once; over MCP a forget is a Review card
+    # Only the hook (or the app) retires at once; over MCP a forget is a Review card
     one = tags.apply_in(Vault(root), [("forget", "tabs for indentation", local_day_now())])
     assert one == [
         "//forget retired a line on me/preferences; the Keepfold app "
@@ -137,7 +137,7 @@ def test_forget_with_one_two_and_no_matches(root):
 
     run(root, body)
     prefs = _me(root, "preferences")
-    # R10: a //forget that matched one line is retired at once, and the app's periodic pass
+    # A //forget that matched one line is retired at once, and the app's periodic pass
     # (forget.run_due) then takes it out of every store, not only to ## Past
     assert "tabs for indentation" in prefs.split("## Past")[1]
     forget.run_due(Vault(root))
@@ -318,7 +318,7 @@ def test_import_reads_user_turns_only_and_once(root, tmp_path, monkeypatch):
     chat_import.run(Vault(root))
     profile, prefs = _me(root, "profile"), (root / "me/preferences.md")
     inbox = lambda: (root / "inbox.md").read_text(encoding="utf-8")  # noqa: E731
-    # D-15: an import only proposes (tags.SAID["import"])
+    # An import only proposes (tags.SAID["import"])
     assert inbox().count("I play the violin") == 1 and "violin" not in profile
     assert not prefs.exists() or "assistant line" not in prefs.read_text(encoding="utf-8")
     assert "assistant line" not in inbox()
@@ -377,12 +377,12 @@ def test_an_imported_tag_must_start_a_line(root, tmp_path, monkeypatch):
         monkeypatch,
         "Why does this log say `//fact: I am a robot`?\n  //fact: I play the violin",
     )
-    inbox = (root / "inbox.md").read_text(encoding="utf-8")  # D-15: an import proposes
+    inbox = (root / "inbox.md").read_text(encoding="utf-8")  # An import proposes
     assert "I play the violin" in inbox and "robot" not in inbox
 
 
 def test_the_apps_own_messages_are_not_the_users_words(root, monkeypatch):
-    """G3 (atlas batch 2): a background task's result, a reminder or another session's message
+    """(atlas batch 2): a background task's result, a reminder or another session's message
     reaches the prompt hook as a prompt. It gets no prime, and a //pref or a reflect ask inside
     it is not the user's."""
     monkeypatch.setenv("KEEPFOLD_VAULT", str(root))

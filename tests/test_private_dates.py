@@ -100,7 +100,7 @@ def test_the_chat_log_and_tags_never_keep_a_private_span(root):
     _serve(root, body)
     log = (chats.export_root() / chats.LIVE / f"{got['chat']}.jsonl").read_text("utf-8")
     assert SECRET not in log and "[private]" in log and "Kochi" in log
-    # D-15: over MCP the tags only propose; the proposal keeps no private span either
+    # Over MCP the tags only propose; the proposal keeps no private span either
     inbox = (root / "inbox.md").read_text(encoding="utf-8")
     assert "I rent a flat in Kochi" in inbox and "I owe" not in inbox
     assert SECRET not in inbox

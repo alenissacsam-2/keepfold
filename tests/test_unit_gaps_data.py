@@ -1,4 +1,4 @@
-"""TEST-PLAN §2 items 6-7 (data loss): event time and answer parsing, the git guards before a
+"""TEST-PLAN items 6-7 (data loss): event time and answer parsing, the git guards before a
 session commit, the backup drive check, the recall log, unknown concepts parked in the inbox,
 the session folders, the app's one-job-at-a-time runner and the local-model setup steps. No
 process starts and nothing is downloaded."""

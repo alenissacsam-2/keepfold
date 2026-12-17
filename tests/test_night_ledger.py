@@ -1,4 +1,4 @@
-"""D8 §3.1 / §12.2 (cut by D-27): the night ledger. Its schema, no text in any column, a damaged
+"""/ (cut by): the night ledger. Its schema, no text in any column, a damaged
 file moved aside and rebuilt from the events, the runs cap, forget and backup."""
 
 import sqlite3
@@ -43,7 +43,7 @@ def test_schema_is_meta_items_runs_in_wal(root):
         tables = {
             r[0] for r in led.db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
         }
-        assert tables == {"meta", "items", "runs"}  # no passes or days: 1.1 (D-27)
+        assert tables == {"meta", "items", "runs"}  # no passes or days: 1.1
         for t, cols in ledger.COLS.items():
             assert [r[1] for r in led.db.execute(f"PRAGMA table_info({t})")] == cols
         assert led.db.execute("PRAGMA journal_mode").fetchone()[0] == "wal"

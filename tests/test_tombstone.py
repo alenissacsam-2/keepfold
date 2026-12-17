@@ -1,4 +1,4 @@
-"""R17: a forget leaves fingerprints, and every import path asks them first, so importing the
+"""A forget leaves fingerprints, and every import path asks them first, so importing the
 same chat export, notes, calendar or browsing history again never brings the text back."""
 
 import json

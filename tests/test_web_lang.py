@@ -1,5 +1,5 @@
 # ruff: noqa: E501, F811
-"""G19 A1: user text carries its own lang (WCAG 3.1.2): a Hindi page on the English dashboard reads lang=hi in the Library
+"""User text carries its own lang (WCAG 3.1.2): a Hindi page on the English dashboard reads lang=hi in the Library
 and the reader, an English one lang=en, and the accessibility harness stays clean. Fixture pages are built here."""
 
 import pytest

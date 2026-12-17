@@ -1,4 +1,4 @@
-"""D8 §5.2 / §12.3 (N5): the night's file pass, sure band only, on test_topics' synthetic tree.
+"""/ (N5): the night's file pass, sure band only, on test_topics' synthetic tree.
 A sure chat is filed under one hub through a keyed `filed` event holding `prev`; unsure and
 below-floor chats only count; a chat the owner unfiled or undid is never filed again; private
 pages are refused; coding sessions go under the Projects hub; no embedder in memory, no work."""
@@ -315,7 +315,7 @@ def test_without_an_embedder_in_memory_the_pass_waits(chats, monkeypatch):
 
 
 def test_idle_and_plugged_in_the_pass_loads_the_model_itself(chats, monkeypatch):
-    """CHAT-SORTING-3DEC §8.2 / D8 §5.2's gate: with no model in memory, an idle PC on mains
+    """CHAT-SORTING-3DEC /'s gate: with no model in memory, an idle PC on mains
     power lets the pass load one as background work (never a download); on battery it waits."""
     from keepfold.browse import titles
 
@@ -400,7 +400,7 @@ def test_mass_filed_chats_never_stack_in_the_brain(vault):
     assert (nn[near] >= 0.3 * sp[near]).all(), (nn[near] / sp[near]).min()
 
 
-# ---- CHAT-SORTING-3DEC §8.4-7 ---------------------------------------------------------------
+# ---- CHAT-SORTING-3DEC -7 ---------------------------------------------------------------
 
 
 def _from(r, id, source, words=f"{BASE} d0"):
@@ -413,7 +413,7 @@ def _from(r, id, source, words=f"{BASE} d0"):
 
 
 def test_a_coding_agent_session_is_known_by_its_source_not_its_text(vault):
-    """§8.4: a Gemini CLI or Codex session whose body has no coding summary is never filed
+    """A Gemini CLI or Codex session whose body has no coding summary is never filed
     under a topic; it waits for the Projects hub like a Claude Code one."""
     _from(vault, "cli-1", "Gemini CLI")
     _from(vault, "cli-2", "Codex")
@@ -424,8 +424,8 @@ def test_a_coding_agent_session_is_known_by_its_source_not_its_text(vault):
 
 
 def test_the_ring_and_the_pass_share_one_chat_rule(vault):
-    """§8.5: a page is an unsorted chat on the brain's ring exactly when the file pass reads it
-    as a chat app's chat; a coding session sits with projects (CHAT-SORTING §7), never on the
+    """A page is an unsorted chat on the brain's ring exactly when the file pass reads it
+    as a chat app's chat; a coding session sits with projects (CHAT-SORTING), never on the
     ring; the rule names every chat_import app and no other source."""
     assert {
         x.lower() for k, x in chat_import.LABELS.items() if k not in chat_import.MEMORY_TOOLS
@@ -453,7 +453,7 @@ def test_the_ring_and_the_pass_share_one_chat_rule(vault):
 
 
 def test_close_sibling_hubs_file_the_chat_under_their_parent(vault):
-    """§8.6: the LCA back-off (D8 §5.2): tied leaves under one subtopic file it there."""
+    """The LCA back-off: tied leaves under one subtopic file it there."""
     page(vault, "loose-sib", f"{BASE} d0 d1")
     run(vault)
     assert hubs(vault, "loose-sib") == ["a-x"]
@@ -461,7 +461,7 @@ def test_close_sibling_hubs_file_the_chat_under_their_parent(vault):
 
 
 def test_the_floor_and_margin_follow_the_embedding_model(vault, monkeypatch):
-    """§8.7: (floor, margin) per model id; a model not listed keeps FLOOR and MARGIN."""
+    """(floor, margin) per model id; a model not listed keeps FLOOR and MARGIN."""
     assert topics.filing(Dims()) == (topics.FLOOR, topics.MARGIN) == (0.80, 0.02)
     gemma = types.SimpleNamespace(model="onnx-community/embeddinggemma-2-ONNX")
     assert topics.filing(gemma) == (0.78, 0.03)
@@ -473,7 +473,7 @@ def test_the_floor_and_margin_follow_the_embedding_model(vault, monkeypatch):
 
 
 def test_the_night_cli_turns_on_runs_and_reports(vault, monkeypatch):
-    """§8.1: `keepfold night status|on|off|run` (the app.night switch never had a setter)."""
+    """`keepfold night status|on|off|run` (the app.night switch never had a setter)."""
     from typer.testing import CliRunner
 
     from keepfold import flags

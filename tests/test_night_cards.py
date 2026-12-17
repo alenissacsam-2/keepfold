@@ -1,4 +1,4 @@
-"""CHAT-SORTING-3DEC §7 steps 0, 1, 3 and 4 (keepfold.night.cards): the night's file pass
+"""CHAT-SORTING-3DEC steps 0, 1, 3 and 4 (keepfold.night.cards): the night's file pass
 proposes Review cards for the chats it cannot file, on test_topics' synthetic tree with chat
 pages in archive/chats/. Nothing in the vault changes until a click; each answer files or sets
 aside exactly its chats; Not now and None leave them alone for good; Undo puts it all back."""

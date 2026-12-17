@@ -1,4 +1,4 @@
-"""D8 §7 and §12.6 (N9): the morning letter, a fold over D−1's in-effect night events plus the
+"""And (N9): the morning letter, a fold over D−1's in-effect night events plus the
 ledger's backlog; counts and public hub titles only; its notification off unless turned on."""
 
 import json
@@ -309,7 +309,7 @@ def test_the_route(app, vault):
     assert set(js) == {"day", "title", "lines", "week", "morning"}
 
 
-# ---- the notification (D-6) -----------------------------------------------------------------
+# ---- the notification -----------------------------------------------------------------
 
 
 def test_the_notification_is_off_unless_explicitly_true(tmp_path):

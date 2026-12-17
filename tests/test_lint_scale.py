@@ -1,4 +1,4 @@
-"""R58 T8b: `lint_report` over a synthetic vault gives, uncapped and capped, exactly what the
+"""T8b: `lint_report` over a synthetic vault gives, uncapped and capped, exactly what the
 golden file holds (written by the code before the 50k speed-up). Regenerate it only for a change
 of lint's rules: KEEPFOLD_REGEN_GOLDEN=1."""
 

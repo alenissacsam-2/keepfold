@@ -97,7 +97,7 @@ def test_golden_scenario(log, name):
 
 
 def test_a_regrade_folds_on_the_original_grades_day(log):
-    """B4: a spot-check flip (void + self_report with regrade_of) a week later rates the
+    """A spot-check flip (void + self_report with regrade_of) a week later rates the
     grade's own day, as if the verdict had been right all along; it adds no review today."""
     from keepfold.levels import calibration
 
@@ -193,7 +193,7 @@ def test_confidence_four_wrong_is_not_a_pass_day(log):
     assert st.open_mistakes == ["dsa.off-by-one"] and mistakes["dsa.off-by-one"].count == 1
 
 
-# ---- engine v2 states (§15a.21) ------------------------------------------------------------
+# ---- engine v2 states ------------------------------------------------------------
 
 
 def test_solid_needs_a_depth_pass(log):
@@ -244,7 +244,7 @@ def test_needs_refresh_only_when_solid_was_met(log):
     assert after["shallow"].state == "learning"  # past due but never met Solid
 
 
-# ---- FSRS scheduling (§15a.16, §15a.21) ----------------------------------------------------
+# ---- FSRS scheduling ----------------------------------------------------
 
 
 def test_item_rating():
@@ -269,7 +269,7 @@ def test_item_rating():
 
 
 def test_remediation_hard_on_new_card_not_on_mature_lapse(log):
-    # each fix follows teaching, so the cold block is the wrong alone (G1)
+    # each fix follows teaching, so the cold block is the wrong alone
     for c in ("fixed-new", "fixed-hinted", "lapse-fixed"):
         taught(log, c, 6 if c == "lapse-fixed" else 1)
     grades(log, "fixed-new", 1, ["wrong", "correct"])
@@ -388,7 +388,7 @@ def test_day_is_rated_by_its_first_cold_item(log):
 
 
 def test_the_cold_block_runs_until_teaching_and_is_rated_by_share(log):
-    """G1: every primary item before the first teaching that day is cold (later questions are
+    """Every primary item before the first teaching that day is cold (later questions are
     different questions, not retries), so the block is rated by its pass share."""
     grades(log, "one-of-three", 1, ["correct", "wrong", "wrong"])  # 1/3 -> Again
     grades(log, "two-of-three", 1, ["correct", "correct", "wrong"])  # 2/3 -> Hard
@@ -436,7 +436,7 @@ def test_a_miss_after_a_long_gap_never_lengthens_the_interval(log):
     concepts, _ = states(log, "2026-11-14")
     for c in ("confident", "unsure"):
         assert concepts[c].next_due <= "2026-11-16", c  # old engine: 11-15; bug: 2027-01-01
-    # SPEC §15a.20: only a correct on a later day clears a confident miss
+    # Only a correct on a later day clears a confident miss
     assert concepts["confident"].confident_miss == "2026-11-14"
     assert concepts["unsure"].confident_miss is None
 
@@ -721,7 +721,7 @@ def test_solved_after_a_graded_code_phase_is_plain_evidence(log):
     )
     st = fold(log.iter_events(), "2026-11-01", {"p1": "two-pointers"})[0]["two-pointers"]
     assert (st.depth_pass, st.attempts) == (False, 1)
-    # with no grade that day, solved is still a correct item (SPEC §15a.5)
+    # with no grade that day, solved is still a correct item
     add(
         log,
         2,
@@ -795,7 +795,7 @@ def test_answer_time_never_changes_the_fold():
     assert run(3)["c"]["lapses"] == 1
 
 
-# ---- a future event kind or field is not evidence (D7 1.5) ----------------------------------
+# ---- a future event kind or field is not evidence ----------------------------------
 
 
 def _snapshot(root, today):

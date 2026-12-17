@@ -1,4 +1,4 @@
-"""SPEC §0 U7: open loops, decision follow-ups, idea resurfacing, the portrait, the home card."""
+"""U7: open loops, decision follow-ups, idea resurfacing, the portrait, the home card."""
 
 import datetime as dt
 import shutil
@@ -474,7 +474,7 @@ def test_home_card_names_pending_tests_without_a_future_date(root):
 
 
 def test_home_card_forecast_waits_for_30_history_pairs(root):
-    """v6 item 8, B5: the recall forecast joins the Solid count once calibration has 30 cold
+    """v6 item 8, the recall forecast joins the Solid count once calibration has 30 cold
     pairs whose forecasts beat the base rate."""
     (root / "assessments" / "acme-oa-2026.md").unlink()
     page(

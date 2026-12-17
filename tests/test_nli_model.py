@@ -1,4 +1,4 @@
-"""R61 T2: the optional NLI model tier. Nothing is downloaded and no socket opens: tiny fake
+"""The optional NLI model tier. Nothing is downloaded and no socket opens: tiny fake
 files stand in for the pinned ones, and a fake backend stands in for onnxruntime."""
 
 import hashlib

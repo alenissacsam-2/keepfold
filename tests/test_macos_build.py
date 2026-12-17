@@ -75,7 +75,7 @@ def test_spec_builds_two_executables_in_one_app(monkeypatch):
     }
     assert {k: plist.get(k) for k in want} == want
     assert plist["NSDownloadsFolderUsageDescription"]
-    assert "LSFileQuarantineEnabled" not in plist  # DESIGN §4.1
+    assert "LSFileQuarantineEnabled" not in plist  # DESIGN
 
 
 @pytest.mark.skipif(

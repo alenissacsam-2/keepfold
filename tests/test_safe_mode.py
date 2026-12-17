@@ -1,4 +1,4 @@
-"""G08: `keepfold app --safe`: no background thread, no brain, a vault that refuses every write
+"""`keepfold app --safe`: no background thread, no brain, a vault that refuses every write
 (`read_only`), a Status row, and backup and export that still work."""
 
 import os

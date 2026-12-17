@@ -1,4 +1,4 @@
-"""memwrite (R81 T2): properties of the writer over generated record lists, on a temp vault.
+"""memwrite: properties of the writer over generated record lists, on a temp vault.
 
 A write goes through a session and a git commit, so an example costs seconds, not milliseconds:
 each vault here is a plain copy of vault_mini (no git) and each property draws 10 to 15 examples.

@@ -1,4 +1,4 @@
-"""W8: the web red team. A hostile page (or server) goes through the real chain: webfetch over a
+"""The web red team. A hostile page (or server) goes through the real chain: webfetch over a
 loopback server (the seam of tests/test_webfetch.py: DNS and the connect are replaced, so no
 test reaches a network), webclean, webclip and sources.run, and the opt-in `keepfold_clip` tool
 (preview and save). Style of redteam.py and test_canary_leaks.py: a canary is planted in the vault

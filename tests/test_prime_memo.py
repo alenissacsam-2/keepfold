@@ -1,4 +1,4 @@
-"""D12 B3: prime.core's memo. Its output equals the unmemoised fold's, and a change another
+"""Prime.core's memo. Its output equals the unmemoised fold's, and a change another
 process makes (an event, a me/ page edit) shows in the next call."""
 
 import json
@@ -119,7 +119,7 @@ def test_another_process_appending_an_event_shows_next_call(tmp_path):
 def test_another_process_editing_preferences_shows_next_call(tmp_path):
     v = _vault(tmp_path)
     prompt, line = "zebra stripes", "Zebra stripes on every diagram"
-    link = "Zebra notes at https://example.com/zebra"  # G6: held until Keep (a folded `held`)
+    link = "Zebra notes at https://example.com/zebra"  # Held until Keep (a folded `held`)
     assert line not in "\n\n".join(_core(v, prompt, client=CLIENT)[0])
     _core(v, prompt, client=CLIENT)
     assert str(v.root) in prime._MEMO

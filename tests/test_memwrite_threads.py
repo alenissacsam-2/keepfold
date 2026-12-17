@@ -1,4 +1,4 @@
-"""memwrite (R81 T2, D4 "one writer"): nothing in the import path starts a thread, a process or a
+"""memwrite (T2, "one writer"): nothing in the import path starts a thread, a process or a
 hook that outlives the command. MemPalace's hooks start a second long-lived miner; this must not."""
 
 from __future__ import annotations

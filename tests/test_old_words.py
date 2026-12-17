@@ -1,4 +1,4 @@
-"""A28 (D-9): plain words in the text a learner reads that is not React: the brain engine's strings
+"""A28: plain words in the text a learner reads that is not React: the brain engine's strings
 and the Python strings of the Status rows and the setup helper (the new build's own screens are
 scanned in test_web_sweeps and test_web_egress, the dashboard's rendered tabs in
 test_web_dash_cutover). Moved out of the retired test_app_js.py."""

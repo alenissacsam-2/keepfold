@@ -1,4 +1,4 @@
-"""R9: Zed, Cline, GitHub Copilot CLI and JetBrains Junie as Connect targets, on a temp home
+"""Zed, Cline, GitHub Copilot CLI and JetBrains Junie as Connect targets, on a temp home
 (the `home` fixture sets HOME, APPDATA and LOCALAPPDATA; nothing reads the real configs)."""
 
 from __future__ import annotations

@@ -1,7 +1,7 @@
 # ruff: noqa: E501, F811
 """W3c-dialogs: the shared parts of wave 3c (code text, StepBar, choice chips, the dialog sheet, the toast inside a
-modal), R16 the Local badge and "What can leave this PC", and R7 Local model, in the React build, in a real headless
-Chrome or Edge under the app's CSP. Ports INVENTORY R16 and R7's old tests (test_egress_switches.py's badge and rows,
+modal), the Local badge and "What can leave this PC", and Local model, in the React build, in a real headless
+Chrome or Edge under the app's CSP. Ports INVENTORY and's old tests (test_egress_switches.py's badge and rows,
 test_app_js.py :395-459 inert checks, :1826 sweep for llm, :3624 words). Same driver and helpers as test_web_shell.py."""
 
 import json
@@ -171,7 +171,7 @@ def registry(on_update=True, on_cloud=False) -> list[dict]:
     return rows
 
 
-# ---- R16 the badge: words, glyph, amber border, hidden without the route (test_egress_switches' page test, ported) ----
+# ---- the badge: words, glyph, amber border, hidden without the route (test_egress_switches' page test, ported) ----
 
 
 @pytest.mark.slow
@@ -228,7 +228,7 @@ def test_the_badge_says_local_only_or_names_what_is_on_counts_the_apps_and_hides
         assert out["v"][-1] is None
 
 
-# ---- R16 the dialog: rows, words, time, first focus, Esc, scroll reset, the GETs, busy ----
+# ---- the dialog: rows, words, time, first focus, Esc, scroll reset, the GETs, busy ----
 
 
 @pytest.mark.slow
@@ -478,7 +478,7 @@ def test_the_dialog_against_the_real_server(tmp_path, url, live):
     assert out["vals"][-1] == len(egress_mod.REGISTRY) and out["vals"][2][0] == "BUTTON"
 
 
-# ---- the toast inside a modal (S-4 "Toast over a modal"): announced, visible, focusable with the dialog open ----
+# ---- the toast inside a modal ("Toast over a modal"): announced, visible, focusable with the dialog open ----
 
 
 @pytest.mark.slow
@@ -826,7 +826,7 @@ def test_the_sheet_sizes_scrolls_unfolds_from_the_top_folds_up_and_is_a_full_scr
         and d["bodyScroll"]
         and d["bodyOverflow"] == "auto"
     )
-    # the vellum glass (R2): a 26 % ink scrim with a 3 px frost, the sheet 84 % paper under blur(24px) saturate(1.2)
+    # the vellum glass: a 26 % ink scrim with a 3 px frost, the sheet 84 % paper under blur(24px) saturate(1.2)
     assert (
         d["scrim"] == "rgba(27, 25, 23, 0.26)"
         and d["frost"] == "blur(3px)"
@@ -1059,7 +1059,7 @@ def test_the_new_words_are_not_old_words():
     assert "Choose a model first." in (SRC / "screens" / "llm.tsx").read_text(encoding="utf-8")
 
 
-# ---- R7 Local model ----
+# ---- Local model ----
 
 SIZES = json.loads(json.dumps(wizard.MODELS))
 HW = {"kind": "gpu", "gb": 8.0, "label": "8 GB of graphics memory (NVIDIA)"}
@@ -1552,7 +1552,7 @@ def test_llm_pull_confirm_names_the_model_size_and_source_and_download_starts_th
     ]
 
 
-# ---- accessibility, motion, screenshots for R7 ----
+# ---- accessibility, motion, screenshots for ----
 
 LLM_STATES = {
     "full": llm_payload(

@@ -631,7 +631,7 @@ def test_recall_cli_explain_writes_no_recall_log(root, monkeypatch):
 
 
 def test_recall_cli_ranks_the_topic_within_the_parsed_range(root, monkeypatch):
-    """SEARCH4b: as keepfold_recall, the parsed topic ranked among the pages of the range."""
+    """As keepfold_recall, the parsed topic ranked among the pages of the range."""
     from typer.testing import CliRunner
 
     from keepfold.cli import app
@@ -799,7 +799,7 @@ def test_explain_shows_the_weight_factors(root, monkeypatch):
 
 
 def test_models_load_from_keepfold_models_never_fastembeds_temp_cache(home, monkeypatch):
-    """R29a: fastembed's default cache is under %TEMP%, which Windows cleans; the model is
+    """Fastembed's default cache is under %TEMP%, which Windows cleans; the model is
     read from (and downloaded into) ~/.keepfold/models."""
     import fastembed
 
@@ -816,7 +816,7 @@ def test_models_load_from_keepfold_models_never_fastembeds_temp_cache(home, monk
 
 
 def test_fusion_is_the_active_models_entry_or_the_default(monkeypatch):
-    """SEARCH4b: each model's cosine scale gets its own floor and weights; any other model the
+    """Each model's cosine scale gets its own floor and weights; any other model the
     default."""
     assert semantic.fusion() == semantic.FUSION[semantic.MODEL]  # bge-small, the shipped one
     for name, fu in semantic.FUSION.items():
@@ -828,7 +828,7 @@ def test_fusion_is_the_active_models_entry_or_the_default(monkeypatch):
 
 
 def test_fusion_follows_the_model_that_embeds(idx):
-    """SEARCH4c merge: a real embedder carries its `model`, so recall over the meaning preset
+    """Merge: a real embedder carries its `model`, so recall over the meaning preset
     uses that model's floor and keeps its cosine for another script, whatever MODEL says."""
     gemma = FakeEmbed()
     gemma.model = "onnx-community/embeddinggemma-2-ONNX"
@@ -895,7 +895,7 @@ def test_a_chats_search_with_a_hit_fills_its_list_with_near_pages(idx):
 
 
 def test_an_english_model_ranks_a_question_in_another_script_by_its_words(idx, monkeypatch):
-    """SEARCH4b: bge-small's cosine for a Devanagari or Malayalam question is noise, so recall
+    """Bge-small's cosine for a Devanagari or Malayalam question is noise, so recall
     ranks it by the keyword and phonetic arms alone; a multilingual model keeps its cosine."""
     assert semantic.cosine_counts("vehicle") and semantic.cosine_counts("bharat yatra")
     assert not semantic.cosine_counts("भारत यात्रा") and not semantic.cosine_counts("ഭാരതം")
@@ -927,7 +927,7 @@ def test_chinese_question_words_leave_the_query_terms():
     assert semantic._words("吗啡副作用") == ["吗啡副作用"]  # a particle only at the end
 
 
-# ---- R64 T4: the GPU sidecar behind the capped copy ------------------------------------------
+# ---- the GPU sidecar behind the capped copy ------------------------------------------
 
 
 class _GpuEmbedder:

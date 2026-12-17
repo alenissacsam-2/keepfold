@@ -1,4 +1,4 @@
-"""R61 F2: the night pass `nli` tick's speed seams: the no-change fingerprint, the deadline in
+"""The night pass `nli` tick's speed seams: the no-change fingerprint, the deadline in
 every long loop, and the FTS partner search. The pass itself is tested in test_night_nli.py."""
 
 import time

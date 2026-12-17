@@ -1,4 +1,4 @@
-"""R72 T3: the levels fold as a resumable fold on foldcache. The old implementation of `fold`
+"""The levels fold as a resumable fold on foldcache. The old implementation of `fold`
 (and `_items`) is copied below as the oracle: the new `levels.fold` equals it on every fixture
 and prefix, and the cached fold (a tail on the warm state, a checkpoint restart, a refold, the
 cache off) equals it at random positions over generated histories with voids, regrades, remap
@@ -64,7 +64,7 @@ def lab(tmp_path, home):
     return Lab(root)
 
 
-# ---- the oracle: levels.py before R72 ------------------------------------------------------
+# ---- the oracle: levels.py before ------------------------------------------------------
 
 
 def old_items(
@@ -201,7 +201,7 @@ def old_fold(
     evidence: set[str] = set()
     last_taught: dict[str, int] = {}
     last_verdict: dict[str, int] = {}
-    # a voided grade still settles its ask (B1): a void or a flip must not reopen it for good
+    # a voided grade still settles its ask: a void or a flip must not reopen it for good
     graded_asks = {e.get("ref") for e in events if e.get("kind") == "grade"}
     asks: list[_Item] = []
 
@@ -266,13 +266,13 @@ def old_fold(
             if not items:
                 continue
             d = date.fromisoformat(day)
-            # a gap pass: ≥ 7 days after the first pass day and ≥ 3 days off before it (§15a.25)
+            # a gap pass: ≥ 7 days after the first pass day and ≥ 3 days off before it
             gap = first_pass is not None and (
                 (d - date.fromisoformat(first_pass)).days >= SOLID_GAP_DAYS
                 and (d - date.fromisoformat(last_graded)).days >= SOLID_REST_DAYS
             )
             last_graded = day
-            for i in items:  # a correct on a later day clears a confident miss (§15a.20)
+            for i in items:  # a correct on a later day clears a confident miss
                 if i.verdict == "wrong" and i.confidence == 4:
                     st.confident_miss = day
                 elif (

@@ -1,4 +1,4 @@
-"""RR-4 and R3-3: keepfold_patch's explicit `supersedes` pair (validated ids) and, 22 Nov (D2),
+"""RR-4 and R3-3: keepfold_patch's explicit `supersedes` pair (validated ids) and, 22 Nov,
 settled at once: the newer line stays and the older is retired, unless the older is the user's
 own and the newer a guess (then the guess is not saved). Prime, keepfold_context and the hook
 serve only the line that stays."""
@@ -134,7 +134,7 @@ def test_a_guessed_update_pair_and_a_profile_line_are_settled_too(root):
     vim = cid(root, "preferences", "Uses Vim")
 
     async def body(call):
-        # W1: the newer line says more ("at work"), so the guessed pair is not the same
+        # The newer line says more ("at work"), so the guessed pair is not the same
         # facts: both stay on the page (retiring the older would narrow its scope)
         out = await call("keepfold_patch", {**NEW, "text": "- Uses Vim for editing code at work"})
         assert vim and not out.get("replaced")

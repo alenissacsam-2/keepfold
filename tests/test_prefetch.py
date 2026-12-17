@@ -1,4 +1,4 @@
-"""R56: the brain's prefetch and result cache (keepfold.prefetch). A cached selection is the same
+"""The brain's prefetch and result cache (keepfold.prefetch). A cached selection is the same
 bytes a miss gives, is served only while nothing it read has changed (a write by another Vault or
 another process, a forget), never crosses callers, keeps every side effect of a miss, and a
 prefetch never delays the hook's answer or breaks anything."""

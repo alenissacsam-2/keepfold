@@ -1,4 +1,4 @@
-"""W6: the night on the owner's real vault, read-only. Skipped unless KEEPFOLD_REAL_VAULT points
+"""The night on the owner's real vault, read-only. Skipped unless KEEPFOLD_REAL_VAULT points
 at it; the owner runs it. It works on a copy of the vault's event log and chat pages in a temp
 folder, so the real vault is never written, and a pass that calls the local model fails it."""
 

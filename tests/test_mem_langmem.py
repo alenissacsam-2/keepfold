@@ -1,4 +1,4 @@
-"""langmem adapter (R81 T13): goldens, one example per mapping rule, the poisoned fixture."""
+"""langmem adapter: goldens, one example per mapping rule, the poisoned fixture."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from keepfold import mem_langmem, memrec
 from keepfold.memrec import Record, Report
 
 FIX = Path(__file__).parent / "fixtures" / "memimport" / "langmem"
-# real_*: langmem 0.0.30, R81 T22
+# real_*: langmem 0.0.30, T22
 CASES = ("store_items.jsonl", "poisoned.jsonl", "real_store_items.jsonl")
 
 

@@ -1,5 +1,5 @@
 # ruff: noqa: E501
-"""Phase 4 critique pass: static pins (no browser) for C4 and the CSS the lead's S1, S2, A1, N3 and G1 items ask for."""
+"""Phase 4 critique pass: static pins (no browser) for C4 and the CSS the lead's,, A1, N3 and items ask for."""
 
 import re
 from pathlib import Path

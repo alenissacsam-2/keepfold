@@ -1,4 +1,4 @@
-"""R05: every served line names its origin (you, AI, chat, browse, web) from stored provenance
+"""Every served line names its origin (you, AI, chat, browse, web) from stored provenance
 only: page kind, change events, the importer's `Source:` header and a claim's tier. Note text
 cannot raise it; a label changes no rank, weight or level."""
 

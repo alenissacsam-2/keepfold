@@ -1,4 +1,4 @@
-"""TOOLS5 (D-10): the "five" tool profile behind `mcp.tools` and a profile's `tools` field.
+"""TOOLS5: the "five" tool profile behind `mcp.tools` and a profile's `tools` field.
 "all" lists what it listed before (test_mcp_split pins the bytes); "five" lists keepfold_prime,
 _recall, _read, _write and _log; every old name stays callable; keepfold_write runs keepfold_add
 or keepfold_patch with the arguments unchanged; recall and read take over keepfold_chats."""

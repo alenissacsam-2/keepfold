@@ -1,4 +1,4 @@
-"""R58 T5: read-only walks served from the search store (`vault.read_notes`).
+"""Read-only walks served from the search store (`vault.read_notes`).
 
 Each caller that only reads the notes it walks gives the same output with the walk fed by the
 store as with the YAML parse (the golden tests: one vault, two copies, one run with the store

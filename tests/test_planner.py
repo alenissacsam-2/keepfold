@@ -291,7 +291,7 @@ def test_private_exam_is_hidden_from_claude_but_still_planned(v):
     catalog = cat(v, ("Heaps", []))
     states = {"heaps": due("heaps", 0.5), "other": due("other", 0.4)}
     items = plan(v, states, catalog)
-    # scheduling is unchanged (owner Q2 a); only the company leaves the reason
+    # scheduling is unchanged (owner a); only the company leaves the reason
     assert [(i["id"], i["why"]) for i in items if i["kind"] == "refresh"] == [
         ("heaps", "a private test in 5 days"),
         ("other", "Needs refresh"),
@@ -419,7 +419,7 @@ def test_confident_miss_cleared_by_a_later_day_correct_or_after_7_days(v):
     assert replay(v, today="2026-11-15")[0]["arrays-basics"].confident_miss is None
     _grades(v, (14, "wrong", 4), (14, "partial", 3))
     assert replay(v, today="2026-11-15")[0]["arrays-basics"].confident_miss == "2026-11-14"
-    _grades(v, (14, "correct", 4))  # a same-day retest does not clear it (§15a.20)
+    _grades(v, (14, "correct", 4))  # a same-day retest does not clear it
     states, _ = replay(v, today="2026-11-15")
     assert states["arrays-basics"].confident_miss == "2026-11-14"
     assert ("confident_miss", "arrays-basics") in [
@@ -544,7 +544,7 @@ def test_a_named_topic_ranks_its_due_items_first(v, mode):
 def test_readiness(v):
     catalog = Catalog.load(v)
     states = {"two-pointers": ConceptState("two-pointers", "solid")}
-    # weights: arrays-basics 0.6, two-pointers 0.6 + 0.4; D3: private secret-diary 0.6 is out
+    # weights: arrays-basics 0.6, two-pointers 0.6 + 0.4; private secret-diary 0.6 is out
     assert readiness(v, catalog, states, "acme-oa-2026") == pytest.approx(1.0 / 1.6)
     assert planner.readiness_parts(v, catalog, states, "acme-oa-2026") == {
         "solid": 1,
@@ -660,7 +660,7 @@ def test_week_summary_counts(v):
 
 
 def test_week_summary_skips_voids_and_counts_a_flip_once(v):
-    """B8: a voided grade no longer counts, and a spot-check flip (void + regrade) is one
+    """A voided grade no longer counts, and a spot-check flip (void + regrade) is one
     grade with its new verdict."""
     log = EventLog(v)
     one = {"object": "concept:two-pointers"}
@@ -744,7 +744,7 @@ def test_last_night_failure_outranks_older_due(tmp_path):
     assert refresh == ["prefix-sums", "arrays-basics"]
 
 
-# ---- privacy and the shared "due" (KEEPFOLD-DESIGN §15.2 N5, N8) --------------------------
+# ---- privacy and the shared "due" (KEEPFOLD-DESIGN N5, N8) --------------------------
 
 
 def _lanes(c):
@@ -907,7 +907,7 @@ def test_past_question_cue_is_escaped(v):
 
 
 def test_a_private_track_and_mistake_stay_out_of_every_plan_view(root, home):
-    """D1: a `private: true` track (title, unlinked items, its pointer) and a private open
+    """A `private: true` track (title, unlinked items, its pointer) and a private open
     mistake never reach the plan, next_up, `keepfold today`, Today.md, the start card or the
     dashboard blob."""
     from conftest import run

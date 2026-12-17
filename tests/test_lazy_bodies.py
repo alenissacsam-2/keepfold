@@ -1,4 +1,4 @@
-"""R71 J: above `index.lazy_bodies_above` pages the store's rows hold no body and read it on
+"""Above `index.lazy_bodies_above` pages the store's rows hold no body and read it on
 demand; below it nothing changes. Every tool answers the same either way, and the passes over
 many pages (night jobs, harvest, coverage) stream bodies from `IndexStore.iter_bodies`."""
 
@@ -215,7 +215,7 @@ def _body_reads(store) -> list[str]:
 
 def test_a_find_reads_its_winners_bodies_once(twins):
     """`_cut` reads the winners' text; the origin tags and anchors that follow in the same find take
-    it from there, not one query per hit (R71 fp50)."""
+    it from there, not one query per hit."""
     _, lazy = twins
     store = lazy.index._store
     for q in ("car motor", "Source: ChatGPT", "page"):
@@ -277,7 +277,7 @@ def test_a_memoised_body_never_outlives_a_write(twins, writer):
 
 def test_a_memoised_body_does_not_wait_for_the_store_lock(twins):
     """The scan thread holds the store lock in steps of milliseconds; a find's origin tags read
-    memoised bodies and must not queue behind it (R71 fp50: 5-9 ms per memo hit, probed)."""
+    memoised bodies and must not queue behind it (fp50: 5-9 ms per memo hit, probed)."""
     _, lazy = twins
     store = lazy.index._store
     rid = next(iter(store.rowid_ids()))

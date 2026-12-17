@@ -132,7 +132,7 @@ def test_a_paused_producer_leaves_review_and_status_offers_resume(root, app):  #
 
 
 def test_clicks_stamp_their_producer(root, app):  # noqa: F811
-    wait_line(root, "Tabs over spaces")  # D3: only an older Keepfold queued about-me lines
+    wait_line(root, "Tabs over spaces")  # Only an older Keepfold queued about-me lines
     (p,) = app.review()["pending"]
     app.review_dismiss({"key": p["key"]})
     (c,) = [c for c in changes(root, "preferences") if c.get("op") == "reject"]

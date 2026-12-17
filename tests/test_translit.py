@@ -1,4 +1,4 @@
-"""SEARCH3b: Devanagari and Malayalam to Latin, and the loose skeleton both sides share."""
+"""Devanagari and Malayalam to Latin, and the loose skeleton both sides share."""
 
 import pytest
 
@@ -117,7 +117,7 @@ def test_columns_hold_script_skeletons_and_latin_names():
 
 
 def test_words_column_keeps_each_long_latin_skeleton_once():
-    """SEARCH5: the Latin words' skeletons, each once, of VARIANT_MIN+ letters, ASCII only
+    """The Latin words' skeletons, each once, of VARIANT_MIN+ letters, ASCII only
     (no numbers, no Arabic or accented words, no Hindi or Malayalam: those have their own)."""
     words = columns("", "Biryani and biriyani, the BIRYANI! 2026 cafés كتاب वीडियो video")[3]
     assert words == "biriani vitio"

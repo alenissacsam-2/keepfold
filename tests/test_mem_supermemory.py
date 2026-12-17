@@ -1,4 +1,4 @@
-"""R81 T6a: the Supermemory import adapter. Goldens for every input shape, one example test per
+"""T6a: the Supermemory import adapter. Goldens for every input shape, one example test per
 mapping rule, a mutation property over any input, and the purity checks (no thread, a registered
 adapter). Fixtures and their sources: tests/fixtures/memimport/supermemory/README.md."""
 

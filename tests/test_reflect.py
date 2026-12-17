@@ -1,4 +1,4 @@
-"""Context related pages (phase4-wiki §7.1) and the reflect pack (§7.4)."""
+"""Context related pages (phase4-wiki) and the reflect pack."""
 
 import datetime as dt
 import os

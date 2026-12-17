@@ -1,4 +1,4 @@
-"""G29: `keepfold history` lists the commits that changed a page, shows an old version and puts it
+"""`keepfold history` lists the commits that changed a page, shows an old version and puts it
 back; it is off when git is off, and it never shows or restores a forgotten page."""
 
 import json

@@ -1,4 +1,4 @@
-"""D12 B3: prime.core at 50k events with the memo warm, as the warm hook calls it (the log's view
+"""Prime.core at 50k events with the memo warm, as the warm hook calls it (the log's view
 read afresh each call), against the same calls with the memo off."""
 
 import json
@@ -122,7 +122,7 @@ def test_core_on_a_vault_the_night_has_loaded(tmp_path, capsys):
     assert on < 250
 
 
-# ---- R72 T5 gates: keepfold_prime and keepfold_find after an append -----------------------
+# ---- T5 gates: keepfold_prime and keepfold_find after an append -----------------------
 
 
 def _synthetic(root, total: int, seed: int = 7):
@@ -224,7 +224,7 @@ def _after_an_append(v, call, rounds: int = 20) -> list[float]:
 @pytest.mark.slow
 @pytest.mark.perf
 def test_full_prime_after_an_append_at_10k(tmp_path, capsys):
-    """R72 T5 gate: a full keepfold_prime after an append at 10k events, p95 under 250 ms (R54
+    """T5 gate: a full keepfold_prime after an append at 10k events, p95 under 250 ms (
     takes it to 200). Not under -n: the box's load is in the number."""
     from keepfold.mcp_server import Keepfold
 
@@ -246,7 +246,7 @@ def test_full_prime_after_an_append_at_10k(tmp_path, capsys):
 @pytest.mark.perf
 @pytest.mark.parametrize("total, bound", [(10_000, 60), (50_000, 150)])
 def test_find_after_an_append(tmp_path, capsys, total, bound):
-    """R72 T5 gate: keepfold_find after an append, median under 60 ms at 10k events and under
+    """T5 gate: keepfold_find after an append, median under 60 ms at 10k events and under
     150 ms at 50k."""
     from keepfold.mcp_server import Keepfold
 

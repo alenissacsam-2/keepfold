@@ -1,4 +1,4 @@
-"""W1, the placement pipeline (PLAN-1.0 §9): eligibility rules on an application, checked
+""", the placement pipeline (PLAN-1.0): eligibility rules on an application, checked
 against me/profile; an `error_type` on each assessment result; offer stages on an application,
 shown in Today.md, the start card and the dashboard with an ask for a missing next stage."""
 

@@ -1,4 +1,4 @@
-"""keepfold topics (REVIEW-1005 §5): the vault-backed hub tree, automatic attach with LCA
+"""keepfold topics (REVIEW-1005): the vault-backed hub tree, automatic attach with LCA
 back-off, place / set_topics, in-place rebuilds, keepfold_add filing and the CLI. A synthetic
 vault of 12 hubs over 3 levels; a fake embedder gives each leaf hub's pages one direction."""
 
@@ -404,7 +404,7 @@ def test_cli_status_attach_build_and_eval(vault, monkeypatch):
 
 
 def test_cli_attach_logs_a_filed_event_the_undo_and_the_night_see(vault, monkeypatch):
-    """CHAT-SORTING-3DEC §8.9: `topics attach` files through night.record, so the fold's Undo
+    """CHAT-SORTING-3DEC: `topics attach` files through night.record, so the fold's Undo
     puts the page back byte for byte and the night pass leaves it alone afterwards."""
     from conftest import events
 
@@ -432,7 +432,7 @@ def test_cli_attach_logs_a_filed_event_the_undo_and_the_night_see(vault, monkeyp
         led.close()
 
 
-# ---- spec 3: split proposals (REVIEW-1005 §6) -----------------------------------------------
+# ---- spec 3: split proposals (REVIEW-1005) -----------------------------------------------
 
 GROUPS = (("graph-bfs-dfs", 6), ("the-sql-join-index", 8), ("tree-heap-trie", 7))
 

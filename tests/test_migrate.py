@@ -1,4 +1,4 @@
-"""R3: the first-run move from Cortex (keepfold.migrate). Temp homes (conftest's autouse
+"""The first-run move from Cortex (keepfold.migrate). Temp homes (conftest's autouse
 `_no_real_home`, or a home of the test's own) and temp vaults only."""
 
 import json
@@ -468,7 +468,7 @@ def test_cli_exit_codes_and_json(auto, tmp_path, monkeypatch):
     from keepfold.cli import app
 
     none = {"state": "nothing", "rows": [], "message": ""}
-    monkeypatch.setattr(migrate, "_apps", lambda: none)  # R4's part, tested on its own
+    monkeypatch.setattr(migrate, "_apps", lambda: none)  # Part, tested on its own
     runner = CliRunner()
     r = runner.invoke(app, ["migrate", "--json"])
     assert r.exit_code == 0

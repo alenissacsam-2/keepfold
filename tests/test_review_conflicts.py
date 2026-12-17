@@ -453,9 +453,9 @@ def test_conflict_pairs_and_the_three_buttons(root, app):  # noqa: F811
 
 
 def test_a_recorded_update_pair_is_settled_never_shown(root, app):  # noqa: F811
-    """22 Nov (D2): a recorded pair Keepfold can settle makes no Review card. W1: a guessed pair
+    """22 Nov: a recorded pair Keepfold can settle makes no Review card. a guessed pair
     whose newer line says more ("… at work") is left alone, both live: retiring the older would
-    narrow its scope (a guessed pair of the same facts is settled: test_losslessness). W1b: it
+    narrow its scope (a guessed pair of the same facts is settled: test_losslessness). it
     is a `maybe_update` card instead, so prime.held's hold on the older line can end."""
     prefs(root, "Uses Vim for editing code")
     old = cid(root, "preferences", "Uses Vim")

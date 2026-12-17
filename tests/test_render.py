@@ -106,7 +106,7 @@ def test_start_card_lists_the_whole_sweep():
 
 
 def test_mock_card_has_no_plan_line_but_keeps_assessments_and_mistakes():
-    """Review r4 D4: a mock has no plan, so no 'nothing planned yet'; mock.md step 1."""
+    """Review r4 a mock has no plan, so no 'nothing planned yet'; mock.md step 1."""
     card = _start(
         mode="mock",
         open_mistakes=[("Off by one", 2)],

@@ -88,7 +88,7 @@ def key(k: str, code: str | None = None, vk: int = 0) -> dict:
     return {"op": "key", "key": k, "code": code or k, "vk": vk}
 
 
-# G3 (S-12 C1): the days a page shows, far from UTC. Run the page with timezone=<zone> (CDP Emulation.setTimezoneOverride); this init script
+# The days a page shows, far from UTC. Run the page with timezone=<zone> (CDP Emulation.setTimezoneOverride); this init script
 # then puts window.__days in it: an item 10 UTC days old at hour `h` (its UTC date and its local date differ), one from local yesterday, and
 # the local date and the local calendar distance of the old one, read with Intl (independent of the page's own Date arithmetic).
 TIMEZONES = [("America/Los_Angeles", 3), ("Pacific/Auckland", 20)]
@@ -832,7 +832,7 @@ def test_confirm_esc_cancels_ok_closes_then_runs_and_hold_needs_600_ms_with_canc
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
-# ---- the job line (INVENTORY R18) ----
+# ---- the job line (INVENTORY) ----
 
 # the page's own first look at /api/job (on open) is in flight for a moment: a "look now" sent
 # meanwhile is dropped by design (initial polls do not queue), so tests let it finish first
@@ -985,7 +985,7 @@ def test_the_job_line_shows_running_stepped_ended_and_failed_jobs_from_the_job_r
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_the_stepped_job_fill_moves_by_scalex_of_its_fraction(tmp_path, url):
-    """G11 (test_motion.py::test_a_progress_fill_moves_with_scalex; the press and toast-slide tests are dropped, the design owns motion now): a
+    """(test_motion.py::test_a_progress_fill_moves_with_scalex; the press and toast-slide tests are dropped, the design owns motion now): a
     stepped job's bar is scaleX(--f), read as the computed matrix: the fraction on its x scale, nothing on y, no move."""
     look = "document.dispatchEvent(new Event('visibilitychange'))"
     fill = "(() => { const l = document.querySelector('#jobline'); const m = new DOMMatrix(getComputedStyle(l.querySelector('.job-bar'), '::after').transform); return [getComputedStyle(l.querySelector('.job-bar'), '::after').transform, m.a, m.d, m.e, l.style.getPropertyValue('--f')]; })()"
@@ -1045,7 +1045,7 @@ def test_the_stepped_job_fill_moves_by_scalex_of_its_fraction(tmp_path, url):
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_a_job_that_was_cancelled_reads_cancelled_and_is_not_an_error(tmp_path, url):
-    """G9 (test_app_js.py::test_a_command_that_failed_shows_as_failed): a result {ok: false, cancelled: true} reads "<job>: cancelled": the
+    """(test_app_js.py::test_a_command_that_failed_shows_as_failed): a result {ok: false, cancelled: true} reads "<job>: cancelled": the
     line is ended, not failed, and no error toast says otherwise."""
     look = "document.dispatchEvent(new Event('visibilitychange'))"
 
@@ -1376,7 +1376,7 @@ def test_the_three_libraries_are_pinned_exactly_and_nothing_else_was_added():
     assert pkg["dependencies"] == {
         "@base-ui/react": "1.9.0",
         "cmdk": "1.1.1",
-        "lucide-react": "1.89.0",  # cmdk: D0's palette
+        "lucide-react": "1.89.0",  # cmdk:'s palette
         "motion": "15.0.2",
         "react": "19.3.1",
         "react-dom": "19.3.1",
@@ -1707,7 +1707,7 @@ def test_axe_finds_nothing_serious_in_the_folded_rail_the_job_line_a_toast_and_a
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
-# ---- R2: the paper primitives, the drawer fronts and the glass on floating layers ----
+# ---- the paper primitives, the drawer fronts and the glass on floating layers ----
 
 PAPER = """(() => {
   const q = (s) => document.querySelector(s), cs = (e, p) => getComputedStyle(e, p);
@@ -1843,12 +1843,12 @@ def test_axe_finds_nothing_serious_in_the_tab_bar_and_the_open_more_sheet(tmp_pa
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
-# ---- R2 addendum: the owner's UI rules (13 Dec) ----
+# ---- addendum: the owner's UI rules (13 Dec) ----
 
 
 def test_the_theme_color_metas_the_motion_durations_and_the_text_wrap_are_in_the_sources():
     web = ROOT / "web"
-    for f in ("index.html", "capture.html", "dash.html"):  # R4 gave the dashboard the same ink bar
+    for f in ("index.html", "capture.html", "dash.html"):  # Gave the dashboard the same ink bar
         t = (web / f).read_text(encoding="utf-8")
         assert (
             '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#141414">' in t
@@ -1925,7 +1925,7 @@ def test_the_theme_is_three_way_and_a_flip_turns_transitions_off_for_one_frame(t
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
-# ---- R2 round 2: the acting palette, the space slot, the shared indicators, the warm-up tooltip, the condensing bar ----
+# ---- round 2: the acting palette, the space slot, the shared indicators, the warm-up tooltip, the condensing bar ----
 
 CTRL_K = {"op": "key", "key": "k", "code": "KeyK", "vk": 75, "mod": 2}
 TYPE = "(() => { const i = document.querySelector('.apal-input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, %s); i.dispatchEvent(new Event('input', {bubbles: true})); return i.value; })()"

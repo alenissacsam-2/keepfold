@@ -1,5 +1,5 @@
 # ruff: noqa: E501, F811
-"""D5: the dashboard's Ideas (R24) and Study (R25) tabs in the React build (web/src/dash/ideas, web/src/dash/study),
+"""The dashboard's Ideas and Study tabs in the React build (web/src/dash/ideas, web/src/dash/study),
 live (the page at /, under the app's CSP) and as a snapshot (a file under the hash-only CSP), in a real
 headless Chrome or Edge driven by tests/shell_driver.cjs. They port the old dashboard's tests (test_dashboard_js.py
 :547 :750 :955 :1341). Skipped without node 22+ or a Chromium browser. The app's answers are stubbed in the page

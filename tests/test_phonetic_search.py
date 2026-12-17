@@ -1,4 +1,4 @@
-"""SEARCH3b: the phonetic arm (index `phon`, semantic._phonetic) finds Hindi and Malayalam
+"""The phonetic arm (index `phon`, semantic._phonetic) finds Hindi and Malayalam
 typed in the other script, leaves English rankings alone, and `recall --explain` traces it."""
 
 import shutil
@@ -87,19 +87,19 @@ def test_romanised_query_finds_the_script_page(mixed, query, want, embed):
 
 def test_a_latin_word_the_vault_has_never_meets_latin_text_through_the_arm(mixed):
     assert semantic._phonetic(index(mixed), "bharat") == {"itihas": 1.0}
-    # SEARCH5: a spelling no page has ("bhaarat") meets the Latin name by its skeleton too
+    # A spelling no page has ("bhaarat") meets the Latin name by its skeleton too
     assert set(semantic._phonetic(index(mixed), "bhaarat")) == {"itihas", "bharat-trip"}
 
 
 def test_script_query_finds_the_romanised_name_after_the_exact_page(mixed):
     hits = semantic.recall(index(mixed), "भारत", hops=0)
     assert ids(hits)[:2] == ["itihas", "bharat-trip"]
-    assert ids(semantic.recall(index(mixed), "बिरयानी", hops=0)) == ["biriyani"]  # SEARCH5
+    assert ids(semantic.recall(index(mixed), "बिरयानी", hops=0)) == ["biriyani"]
 
 
 @pytest.fixture
 def variants(root):
-    """SEARCH5's known misses (an English loanword in script, Arabic alef forms) and pages
+    """Known misses (an English loanword in script, Arabic alef forms) and pages
     that must not match them."""
     for name, title, body in (
         ("video-hi", "वीडियो", "शाम को एक वीडियो देखा।"),
@@ -163,7 +163,7 @@ def test_variants_match_by_sound_never_as_keywords(variants):
 
 def test_a_page_meets_each_skeleton_once(variants):
     """ "Biryani" in a page's title (phon) and its body (phw) counts once, so a script question
-    ranks it as before SEARCH5; a page with the word in its body alone is found by phw."""
+    ranks it as before; a page with the word in its body alone is found by phw."""
     note(variants, "notes/dinner.md", 'title: "Dinner"\n', "# Dinner\n\nKozhikode biryani.")
     idx = index(variants)
     [(p, w)] = semantic._phon_terms(idx, "बिरयानी")
@@ -280,7 +280,7 @@ def test_recall_explain_traces_the_reading_and_the_phonetic_arm(mixed, monkeypat
     monkeypatch.setattr(semantic, "_embedder", FakeEmbed())
     run = CliRunner().invoke(app, ["recall", "bharat", "--explain", "--vault", str(mixed)])
     assert "cosine x0.7, BM25 x0.3, phonetic BM25 x0.18\n" in run.output
-    # SEARCH4b: bge-small is English-only, so a question in script ranks by its words alone
+    # Bge-small is English-only, so a question in script ranks by its words alone
     run = CliRunner().invoke(app, ["recall", "भारत", "--explain", "--vault", str(mixed)])
     assert (
         "cosine x0 (an English model; the question is not in Latin script), BM25 x1, "

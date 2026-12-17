@@ -1,4 +1,4 @@
-"""G15, two-device merge: `sync_resolve.plan` says what to do with each sync conflict copy and
+""", two-device merge: `sync_resolve.plan` says what to do with each sync conflict copy and
 `resolve` does it: the same text (but for Keepfold's own status lines) goes, a clean three-way
 merge over the original's committed text is written to the original, a real conflict stays
 untouched and is listed, and forgotten text never comes back. No conflict marker is ever written."""

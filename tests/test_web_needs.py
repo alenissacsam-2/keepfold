@@ -1,6 +1,6 @@
 # ruff: noqa: E501, F811
-"""W3a: Needs you (R4) and Today's wrap-up (R2) in the React build, in a real headless Chrome or Edge
-under the app's CSP (same driver and helpers as test_web_shell.py). Ports the INVENTORY R2 and R4 tests
+"""Needs you and Today's wrap-up in the React build, in a real headless Chrome or Edge
+under the app's CSP (same driver and helpers as test_web_shell.py). Ports the INVENTORY and tests
 of test_app_js.py and test_dashboard_js.py (the card kinds, the keys, the night shift) and adds the
 card's motion, its states and the accessibility harness. Skipped without node 22+ or a Chromium browser."""
 
@@ -126,12 +126,12 @@ def pending(n, **kw):
     }
 
 
-# ---- R4: the card kinds (ports of the test_app_js tests) ----
+# ---- the card kinds (ports of the test_app_js tests) ----
 
 
 @pytest.mark.parametrize(("theme", "cfg"), SCHEMES)
 def test_a_command_line_card_says_an_ai_app_wrote_it_in_both_themes(tmp_path, url, theme, cfg):
-    """G5b-6: the card for a line an AI app wrote that holds a command to run, beside a G6 card; text
+    """G5b-6: the card for a line an AI app wrote that holds a command to run, beside a card; text
     only (the markup in the line stays text), a TerminalSquare for the command, the same buttons."""
     unsafe = [
         {
@@ -574,7 +574,7 @@ def test_guess_chip_on_inferred_lines_and_the_header_counts_them(tmp_path, url):
 
 
 def test_night_proposals_are_diff_cards_with_why_and_sources_as_text(tmp_path, url):
-    """NUI part 1 (D8 10): "From your chats" draws each night proposal as a diff card (before struck,
+    """NUI part 1: "From your chats" draws each night proposal as a diff card (before struck,
     after on an ink bar), its Why and its chats' titles, every text as text even when hostile; Create
     posts {pid, answer: create} and the board draws again from the answer, its empty state saying what
     will show and when."""
@@ -662,8 +662,8 @@ def test_night_proposals_are_diff_cards_with_why_and_sources_as_text(tmp_path, u
 
 
 def test_syllabus_proposals_are_asked_and_explained_as_a_syllabus_not_a_chat(tmp_path, url):
-    """G28: a syllabus topic and a syllabus date draw as cards that say "from your syllabus", with the
-    Why as the proposal states it and no "you wrote ... in a chat"."""
+    """A syllabus topic and a syllabus date draw as cards that say "from your syllabus", with the
+    Why as the proposal states it and no "you wrote... in a chat"."""
     night = [
         {
             "pid": "s1",
@@ -822,7 +822,7 @@ def test_every_board_of_needs_you_says_when_it_is_empty_and_the_fold_is_remember
 
 
 def test_the_other_card_boards_make_their_cards_with_today_s_words_and_calls(tmp_path, url):
-    """Every card kind of the fold (R4 Elements): its kind line, text, buttons, the call a click makes and
+    """Every card kind of the fold (Elements): its kind line, text, buttons, the call a click makes and
     the toast it says; skipped crowded cards leave; the Approve all button; the playbook cards' Open."""
     pairs = [
         {
@@ -1194,7 +1194,7 @@ def test_each_card_button_makes_its_call_says_its_toast_and_the_answer_draws_aga
     clean(out)
 
 
-# ---- R4: the keys (INVENTORY 5.1) and the focus after an action ----
+# ---- the keys (INVENTORY 5.1) and the focus after an action ----
 
 
 def test_keys_move_between_cards_act_on_the_focused_one_skip_it_and_focus_returns_to_the_same_index(
@@ -1501,7 +1501,7 @@ def test_under_reduced_motion_a_card_leaves_at_once_and_nothing_is_left_animatin
     clean(out)
 
 
-# ---- R2: Today's wrap-up ----
+# ---- Today's wrap-up ----
 
 
 def pulse(**levels):
@@ -1681,7 +1681,7 @@ NIGHT_READ = """(() => { const boards = [...document.querySelectorAll('#s-tonigh
 
 
 def test_tonight_shows_the_night_shift_with_undo_its_steps_and_the_sunday_card(tmp_path, url):
-    """NUI part 2 (D8 10): last night's events with their counts, each step's health (done, failing with
+    """NUI part 2: last night's events with their counts, each step's health (done, failing with
     its error's type name, waiting, not run) and no Run now or Retry; Undo last night asks first, posts {}
     to /api/night/undo, says what it did and the rows draw again from the fresh view. On a Sunday the
     week's line shows as text even with a hostile hub title in it."""
@@ -1957,7 +1957,7 @@ def test_tonight_boards_learned_saves_tomorrow_and_the_way_into_needs_you(tmp_pa
 def test_tonight_undo_refused_for_disk_space_asks_once_and_continue_anyway_posts_the_same_body_with_override_exactly_once(
     tmp_path, url
 ):
-    """G1, Tonight: Undo everything Claude saved confirms, then the app answers {disk}: one more confirm with the app's words; Cancel posts
+    """, Tonight: Undo everything Claude saved confirms, then the app answers {disk}: one more confirm with the app's words; Cancel posts
     nothing more; Continue anyway re-posts {session} plus override: true, once."""
     learned = [
         {
@@ -2251,7 +2251,7 @@ def test_review_and_tonight_draw_the_night_cards_as_text_in_both_themes(
         and n["els"] == 0
     )
     assert n["night"][:2] == ["Filed 140 chats", "Linked 12 chats to pages"]
-    # the Night shift card is an IndexCard (R3a, d/tonight.png): paper is --color-sheet in each theme (R2 moved the page's boards from --color-slip to it)
+    # the Night shift card is an IndexCard (d/tonight.png): paper is --color-sheet in each theme (moved the page's boards from --color-slip to it)
     assert n["bg"] == ("rgb(42, 39, 35)" if theme == "dark" else "rgb(246, 242, 234)")
     clean(out)
 

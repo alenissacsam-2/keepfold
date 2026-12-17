@@ -1,5 +1,5 @@
 # ruff: noqa: E501, F811
-"""P2-3 return round 1: the one section lifecycle (S-1 line 47: placeholder sheets, a dimmed refresh,
+"""P2-3 return round 1: the one section lifecycle (line 47: placeholder sheets, a dimmed refresh,
 the Not available board with Try again, a stale reply dropped, focus kept across a redraw), Board and
 Row, a screen for every section, the 1 s a held toast keeps, every toast said
 through a live region (read from the accessibility tree), the bare activation of a hold-to-confirm

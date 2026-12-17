@@ -1,6 +1,6 @@
-"""C1, the core read gate (TEAM-SERVER-DESIGN §7.2 part 1): `keepfold.seams` and its call sites
+"""C1, the core read gate (TEAM-SERVER-DESIGN part 1): `keepfold.seams` and its call sites
 in the five stores. Filters are registered in process through fake entry points (MIT test
-code); no business package is installed. G0's whole-surface sweep is test_failclosed.py."""
+code); no business package is installed.'s whole-surface sweep is test_failclosed.py."""
 
 import json
 import os
@@ -317,7 +317,7 @@ def test_plugins_loads_a_group_and_skips_a_broken_entry(monkeypatch):
     assert seams.plugins("keepfold.other") == []
 
 
-# ---- G9: the cost on an unmarked vault -----------------------------------------------------
+# ---- the cost on an unmarked vault -----------------------------------------------------
 
 
 def _best(fn, reps: int = 7) -> float:

@@ -1,7 +1,7 @@
-"""G7: Review cards for lines the
+"""Review cards for lines the
 X-ray shows cut for space in most primes (Keep pins, Retire, Skip) and playbooks no AI app was
 served lately (Keep for 60 days, Open); crowded and unused share 3 cards a month, near-duplicates
-are never a card (D1), and a private page never shows."""
+are never a card, and a private page never shows."""
 
 import datetime as dt
 import os
@@ -67,7 +67,7 @@ def cards(root, events_=None, day=None):
 
 
 def test_near_duplicates_are_never_a_card(root, app):  # noqa: F811
-    """22 Nov (D1): Keepfold keeps one of near-copies itself (test_review_auto); Review never
+    """22 Nov: Keepfold keeps one of near-copies itself (test_review_auto); Review never
     asks about them, and a clash among them is still a conflict card."""
     page(
         root,

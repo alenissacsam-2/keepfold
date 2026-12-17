@@ -1,4 +1,4 @@
-"""R71 G: `keepfold mcp` through the vault's brain. The in-process transport (the brain on a thread,
+"""`keepfold mcp` through the vault's brain. The in-process transport (the brain on a thread,
 mcp_proxy's own connect and relay over pipes: tests/brain_transport.py) runs the existing MCP tests
 unchanged; raw wire frames pin the preamble; real subprocesses cover the spawn, the fallbacks and
 the console script."""
@@ -169,7 +169,7 @@ def test_every_fallback_runs_in_process(root, brain_env, monkeypatch, home, why)
 @pytest.mark.parametrize(
     "env,private,on",
     [
-        ({}, False, True),  # the default (R71 K1)
+        ({}, False, True),  # the default
         ({"KEEPFOLD_BRAIN": "1"}, False, True),  # still accepted
         ({"KEEPFOLD_NO_BRAIN": "1"}, False, False),
         ({"KEEPFOLD_BRAIN": "0"}, False, False),

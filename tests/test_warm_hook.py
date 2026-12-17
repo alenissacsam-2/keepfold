@@ -1,4 +1,4 @@
-"""D12 B2: the warm prime hook. `keepfold prime-hook` asks the running app's brain port first
+"""The warm prime hook. `keepfold prime-hook` asks the running app's brain port first
 (keepfold.brain_client) and prints its answer byte for byte; it takes today's cold path only
 when the app did nothing with the prompt, and prints nothing once the op was sent and the answer
 never came. Real listeners on OS-chosen ports, a temp home, vault_mini copies."""
@@ -218,7 +218,7 @@ def test_a_refusal_before_anything_runs_goes_cold(two, home, up, calls, monkeypa
 
 
 def test_a_bare_brain_is_not_ready(home):
-    """B1's Brain without a vault getter: hook false in brain.json, and `prime` not ready."""
+    """Brain without a vault getter: hook false in brain.json, and `prime` not ready."""
     b = brain.Brain(TOKEN)
     try:
         assert json.loads(brain.brain_file().read_text(encoding="utf-8"))["hook"] is False

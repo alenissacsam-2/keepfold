@@ -1,4 +1,4 @@
-"""SEARCH4c: search model presets (fast, meaning), one store per model, the active model and the
+"""Search model presets (fast, meaning), one store per model, the active model and the
 background build of a chosen one. Nothing is downloaded: the model loader is a fake that records
 each load; the HOME is the temp `home` fixture."""
 
@@ -63,7 +63,7 @@ def fake_models(monkeypatch):
         semantic, "_text_embedding", lambda download=False, threads=None: Model("fast", download)
     )
     monkeypatch.setattr(semantic, "load_embedder", REAL_LOAD)
-    monkeypatch.setattr(semantic, "prefetch", lambda preset: None)  # G11: no network, no files
+    monkeypatch.setattr(semantic, "prefetch", lambda preset: None)  # No network, no files
     monkeypatch.setattr(semantic, "verify", lambda preset: None)
     semantic.models_dir().mkdir(parents=True)
     return Model
@@ -424,7 +424,7 @@ def test_a_served_vault_uses_its_own_complete_model_not_the_configs(root, tmp_pa
     assert semantic.embedder_at(root).preset == "meaning"
 
 
-# ---- the app's Setup card (SEARCH4d) -----------------------------------------------------------
+# ---- the app's Setup card -----------------------------------------------------------
 
 
 class CliProc:

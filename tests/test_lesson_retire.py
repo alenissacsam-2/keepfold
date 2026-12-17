@@ -1,4 +1,4 @@
-"""R82 L4: lessons that stop being served (a pure fold over the live events, computed at serve
+"""Lessons that stop being served (a pure fold over the live events, computed at serve
 time; nothing stored), the owner's Retire (CLI and Review), the Review `unhealthy` card, the
 `stale_lesson` lint and `keepfold lessons list`. Nothing is ever deleted."""
 

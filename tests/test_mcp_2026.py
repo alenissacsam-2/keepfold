@@ -1,4 +1,4 @@
-"""A29 (PLAN-0.7 §4.5): a client speaking MCP 2026-07-28 sends no `initialize`; its name and
+"""A29 (PLAN-0.7): a client speaking MCP 2026-07-28 sends no `initialize`; its name and
 capabilities ride in each request's `_meta`, which the SDK turns into `client_params` per
 request. The per-client parts still work for it: the core in the server instructions (from
 `server/discover`) and in keepfold_prime's description, the profile's scopes in a prime, and

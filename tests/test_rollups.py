@@ -291,7 +291,7 @@ def test_speed_on_5k_pages(root, home):
 
 
 def test_a_date_like_id_that_is_no_date_does_not_stop_the_pass(vault):
-    """CHAT-SORTING-3DEC §8.10: an id holding a digit run shaped like a day ("1234-56-78") gave
+    """CHAT-SORTING-3DEC: an id holding a digit run shaped like a day ("1234-56-78") gave
     page_date a day date.fromisoformat refuses, and rollups.run failed (ValueError) every run."""
     note(vault.root, "notes/ticket-1234-56-78.md", "title: Ticket\n", "# Ticket\n\nA ticket.")
     assert rollups.run(vault)["written"] > 0

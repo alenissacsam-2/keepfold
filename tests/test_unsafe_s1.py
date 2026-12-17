@@ -1,4 +1,4 @@
-"""S1: what agents are served carries no image, no exfiltration link on the pages they take as
+"""What agents are served carries no image, no exfiltration link on the pages they take as
 orders, no order to skip checks or to hand over credentials, and no chat template token of
 Gemma, DeepSeek or Anthropic-style XML tags; look-alikes are folded first (claims.unsafe)."""
 

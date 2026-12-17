@@ -258,7 +258,7 @@ def test_review_lists_waiting_proposals_as_shown_text(app, vault):
     assert status == 200 and after["night"] == []
 
 
-# ---- G28: a paused producer hides only its own kind of card --------------------------------
+# ---- a paused producer hides only its own kind of card --------------------------------
 
 
 @pytest.mark.parametrize(

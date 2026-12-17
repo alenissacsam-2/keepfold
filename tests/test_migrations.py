@@ -1,4 +1,4 @@
-"""MIG: the vault format migrations (keepfold.migrations, D7 §2.1-2.5): each step's done(), the
+"""MIG: the vault format migrations (keepfold.migrations, -2.5): each step's done, the
 engine's journal in the stamp's `applied`, a rerun after a kill at every step, the old-release
 zips (tests/fixtures/vaults), the triggers and their source-checkout guard. Synthetic vaults
 under a temp HOME only."""
@@ -305,7 +305,7 @@ def test_a_crashed_run_resumes_in_process(old, monkeypatch):
 @pytest.mark.gate("G18")
 @pytest.mark.parametrize("k", range(len(IDS) + 1))
 def test_a_kill_after_every_step_then_a_rerun_finishes(old, k):
-    """G18 crash consistency: KEEPFOLD_MIGRATE_CRASH_AFTER=k kills `keepfold migrate` right
+    """Crash consistency: KEEPFOLD_MIGRATE_CRASH_AFTER=k kills `keepfold migrate` right
     after step k is journaled (0: after the backup); the rerun finishes, the vault is sound."""
     env = {n: x for n, x in os.environ.items() if not n.upper().startswith("KEEPFOLD_")}
 

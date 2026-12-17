@@ -39,7 +39,7 @@ def test_demo_vault(tmp_path, monkeypatch):
 
 
 def test_demo_refuses_a_real_vault(tmp_path, monkeypatch):
-    # D17: made-up grades are permanent history in a real learner model
+    # Made-up grades are permanent history in a real learner model
     import pytest
 
     from keepfold import taint
