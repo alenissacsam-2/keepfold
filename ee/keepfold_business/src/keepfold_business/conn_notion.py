@@ -1,4 +1,4 @@
-"""The Notion connector (R50, plan §2.6): pages under the roots an admin declares, mirrored for the
+"""The Notion connector: pages under the roots an admin declares, mirrored for the
 readers the admin declares. Keepfold cannot see Notion sharing.
 
 Why declared readers: the Notion API has no per-page reader list (a page shows only `public_url`),
@@ -210,6 +210,7 @@ def check(rest: dict) -> dict:
 
 
 def make(cfg: dict) -> Notion:
+    """The connector for a checked config."""
     return Notion(cfg)
 
 
@@ -303,6 +304,8 @@ class _BlockWalk:
 
 
 class Notion:
+    """The Notion connector: one scope per declared root, readers declared by the admin."""
+
     kind = "notion"
 
     def __init__(self, cfg: dict):
@@ -320,11 +323,13 @@ class Notion:
         self._lines: dict[str, str] = {}  # key -> body text a walk read already
 
     def hosts(self) -> tuple[str, ...]:
+        """The egress allowlist: the Notion API host."""
         return (HOST,)
 
     # -- auth
 
     def auth(self, secret: bytes, http) -> dict[str, str]:
+        """The integration token and the API version header."""
         token = bearer_token(secret, TOKEN_RE)
         return {"Authorization": f"Bearer {token}", "Notion-Version": API_VERSION}
 
@@ -428,6 +433,7 @@ class Notion:
     # -- scopes and who may read
 
     def scopes(self, http) -> list[tuple[str, bool]]:
+        """One scope per declared root, never public."""
         return [(f"root:{r}", False) for r in sorted(self.roots)]  # never public; no call needed
 
     def _ancestors(self, http, obj: dict) -> Iterator[str]:
@@ -460,6 +466,7 @@ class Notion:
         return frozenset(out)
 
     def acl(self, http, scope: str, etag: str | None) -> conn.Acl:
+        """The readers declared for the root, intersected with those of any root above it."""
         m = SCOPE_RE.fullmatch(scope)
         if not m or m[1] not in self.roots:
             raise NotFound
@@ -475,6 +482,7 @@ class Notion:
         return conn.acl_unless_unchanged(scope, readers, etag, digest)
 
     def members(self, http) -> list[tuple[str, str]]:
+        """The groups the admin declared, flat: (group, user) pairs."""
         return [(g, u) for g, users in sorted(self.groups.items()) for u in users]
 
     # -- changes
@@ -538,6 +546,7 @@ class Notion:
         return next((a for a in self._ancestors(http, obj) if a in self.roots), None)
 
     def text(self, http, key: str) -> conn.ItemText | None:
+        """The page's text, or None when it is gone or trashed."""
         m = KEY_RE.fullmatch(key)
         if not m:
             return None
@@ -607,6 +616,7 @@ class Notion:
     # -- identities
 
     def identities(self, http) -> list[tuple[str, str, str]]:
+        """Person users with an email, for the identity mapping."""
         out = []
         for u in self._list(http, "/users"):
             person = u.get("person")

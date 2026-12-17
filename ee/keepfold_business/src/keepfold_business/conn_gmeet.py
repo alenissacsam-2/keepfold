@@ -1,4 +1,4 @@
-"""The Google Meet connector (R51 half A, plan 2.2): the transcripts and Gemini notes of the
+"""The Google Meet connector: the transcripts and Gemini notes of the
 meetings the listed organizers held, which Meet saves as Google Docs in the organizer's Drive.
 Read through a service account with domain-wide delegation (`conn_google.Google`), one delegated
 token per organizer, mirrored under the Doc's own Drive permissions, failing closed.
@@ -9,7 +9,7 @@ mirrored: recordings (MP4), transcript entries (the API deletes them after 30 da
 participant lists. `organizers` lists 1 to 500 Directory emails; an organizer the Directory does
 not know as an active user is skipped (nothing of it is mirrored, and its items go), and so is one
 whose Meet or Drive access is refused (`Denied` when its records are listed). `notes` (default
-false) also mirrors Gemini notes: plan 6 leaves open whether `smartNotes` is generally available in
+false) also mirrors Gemini notes: it is open whether `smartNotes` is generally available in
 v2, so the fail-closed reading is that it is off until an admin turns it on; a 404 on its list is
 "no notes".
 
@@ -128,6 +128,7 @@ def check(rest: dict) -> dict:
 
 
 def make(cfg: dict) -> Meet:
+    """The connector for a checked config."""
     return Meet(cfg)
 
 
@@ -197,6 +198,8 @@ def _cursor(raw) -> dict:
 
 
 class Meet(conn_google.GoogleGroupHooks):
+    """The Google Meet connector: one item per transcript or notes Doc of the organizers."""
+
     kind = "gmeet"
 
     def __init__(self, cfg: dict):
@@ -210,6 +213,7 @@ class Meet(conn_google.GoogleGroupHooks):
         self._docs_memo: dict[str, dict] | None = None
 
     def hosts(self) -> tuple[str, ...]:
+        """The egress allowlist: the Google token, Directory, Meet and Drive hosts."""
         return HOSTS
 
     # -- calls (each as the organizer, with the one scope that call needs)
@@ -392,15 +396,18 @@ class Meet(conn_google.GoogleGroupHooks):
     # -- scopes, keys, ACL
 
     def scopes(self, http) -> list[tuple[str, bool]]:
+        """One scope per mirrored Doc, never public."""
         return [(f"doc:{d}", False) for d in sorted(self._docs(http))]
 
     def keys(self, http, scope: str) -> list[str]:
+        """The Doc's own key while the Doc is still mirrored, else nothing."""
         fid = _fid(scope)
         if fid is None:
             raise NotFound
         return [scope] if fid in self._docs(http) else []
 
     def acl(self, http, scope: str, etag: str | None) -> conn.Acl:
+        """The Doc's readers from its Drive permissions."""
         fid = _fid(scope)
         info = self._docs(http).get(fid) if fid else None
         if info is None:
@@ -565,6 +572,7 @@ class Meet(conn_google.GoogleGroupHooks):
     # -- one item
 
     def text(self, http, key: str) -> conn.ItemText | None:
+        """The Doc's text, or None when it is gone or no longer the organizer's."""
         fid = _fid(key)
         info = self._docs(http).get(fid) if fid else None
         if info is None or key != f"doc:{fid}":

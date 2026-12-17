@@ -1,4 +1,4 @@
-"""The Gmail connector (R49, plan 2.5): the mailboxes an admin lists, read through a service account
+"""The Gmail connector: the mailboxes an admin lists, read through a service account
 with domain-wide delegation (`conn_google.Google`), mirrored under the mailbox's own sharing (its
 owner and the delegates the owner accepted), failing closed.
 
@@ -113,6 +113,7 @@ def check(rest: dict) -> dict:
 
 
 def make(cfg: dict) -> Gmail:
+    """The connector for a checked config."""
     return Gmail(cfg)
 
 
@@ -277,6 +278,8 @@ def _when(ms) -> str:
 
 
 class Gmail(conn_google.GoogleHooks):  # no `members`: a Gmail ACL has no group grant
+    """The Gmail connector: one scope per listed mailbox, one item per thread."""
+
     kind = "gmail"
 
     def __init__(self, cfg: dict):
@@ -285,6 +288,7 @@ class Gmail(conn_google.GoogleHooks):  # no `members`: a Gmail ACL has no group 
         self.max_threads = cfg.get("max_threads", 2000)
 
     def hosts(self) -> tuple[str, ...]:
+        """The egress allowlist: the Google token, Directory and Gmail hosts."""
         return HOSTS
 
     # -- calls
@@ -321,6 +325,7 @@ class Gmail(conn_google.GoogleHooks):  # no `members`: a Gmail ACL has no group 
     # -- the mailboxes
 
     def scopes(self, http) -> list[tuple[str, bool]]:
+        """One scope per listed mailbox that the Directory knows, never public."""
         return [(f"mbox:{i}", False) for i in sorted(self._boxes(http)[1])]
 
     def _box(self, http, scope: str) -> tuple[str, str]:
@@ -332,6 +337,7 @@ class Gmail(conn_google.GoogleHooks):  # no `members`: a Gmail ACL has no group 
         return m[1], email
 
     def keys(self, http, scope: str) -> list[str]:
+        """The newest thread keys of the mailbox, at most `max_threads`."""
         dirid, email = self._box(http, scope)
         out: list[str] = []
         token = ""
@@ -345,6 +351,7 @@ class Gmail(conn_google.GoogleHooks):  # no `members`: a Gmail ACL has no group 
     # -- who may read
 
     def acl(self, http, scope: str, etag: str | None) -> conn.Acl:
+        """The mailbox owner and the delegates the owner accepted."""
         dirid, email = self._box(http, scope)
         snap = self._boxes(http)[0]
         readers = {conn.principal(self.cid, "u", dirid)}
@@ -466,6 +473,7 @@ class Gmail(conn_google.GoogleHooks):  # no `members`: a Gmail ACL has no group 
     # -- one item
 
     def text(self, http, key: str) -> conn.ItemText | None:
+        """The thread's text, or None when it is gone or not in a listed mailbox."""
         m = KEY_RE.fullmatch(key) if isinstance(key, str) else None
         email = self._boxes(http)[1].get(m[1]) if m else None
         if email is None:

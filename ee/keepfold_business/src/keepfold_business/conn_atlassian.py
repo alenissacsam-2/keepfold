@@ -1,4 +1,4 @@
-"""The Atlassian helper (R50 X5): the token grant, paging, group closure and identities that the
+"""The Atlassian helper: the token grant, paging, group closure and identities that the
 Confluence and Jira kinds share. It registers no kind. A kind subclasses `Atlassian`, sets `product`
 (`confluence` or `jira`) and keeps its own scopes, changes, text and ACL.
 
@@ -41,7 +41,7 @@ holds each colon as a dot (`account_ext`) and `account_id` maps it back. That is
 accountId never holds a dot; one that does, or whose ext would not pass `conn.EXT_RE`, is refused
 (`ValueError`): such a user is left out of the closure and of the identities (only less is granted).
 
-Group closure (`members`, the X1 hook): Atlassian cloud groups do not nest (R47-R50 plan, 2.7), so
+Group closure (`members`, the X1 hook): Atlassian cloud groups do not nest, so
 "flat" is every group's direct members, listed page by page, each user once per group, never a
 customer (service desk) or an inactive user. A listing that does not finish raises: a part of a
 closure is never returned.
@@ -127,6 +127,8 @@ def check_site(rest: dict) -> dict:
 
 
 class Cred(NamedTuple):
+    """The parsed credential: client id, client secret and the optional admin API key."""
+
     client_id: str
     client_secret: str
     org_key: str | None
@@ -239,6 +241,8 @@ def _link(d: dict):
 
 
 class Atlassian:
+    """What the Confluence and Jira kinds share: auth, paging, the group closure."""
+
     product = ""  # "confluence" or "jira": the kind sets it
 
     def __init__(self, cfg: dict):
@@ -251,6 +255,7 @@ class Atlassian:
         self._org_key: str | None = None  # in this object only, for the length of one turn
 
     def hosts(self) -> tuple[str, ...]:
+        """The egress allowlist: the Atlassian API and token hosts."""
         return (API_HOST, AUTH_HOST)
 
     # -- auth

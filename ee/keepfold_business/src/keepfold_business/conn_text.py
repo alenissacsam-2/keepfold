@@ -1,4 +1,4 @@
-"""R47 X4: text out of docx, xlsx and pptx files, stdlib only, for the gdrive and sharepoint kinds.
+"""Text out of docx, xlsx and pptx files, stdlib only, for the gdrive and sharepoint kinds.
 The module also turns an HTML body into plain text (`html_to_text`), for the Microsoft kinds.
 
 An Office file is hostile input. This module never writes to disk, never evaluates a formula,

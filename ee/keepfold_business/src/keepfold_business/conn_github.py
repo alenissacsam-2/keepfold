@@ -1,5 +1,5 @@
-"""The GitHub connector (R46): one organisation's repositories, read through a GitHub App
-installation, mirrored under GitHub's own access rules (R45 plan D4 to D12).
+"""The GitHub connector: one organisation's repositories, read through a GitHub App
+installation, mirrored under GitHub's own access rules.
 
 What it mirrors, per repository (scope `repo:<numeric repo id>`): issues and pull requests (`issue:`
 and `pull:` keys, from one `/issues` list), issue and PR conversation comments (`comment:`), and
@@ -76,7 +76,7 @@ SCOPE_RE = re.compile(r"repo:([0-9]{1,18})")
 KEY_RE = re.compile(r"(issue|pull|comment|file):([0-9]{1,18}):([A-Za-z0-9_=-]{1,230})")
 TIME_RE = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
 SKIP_DIRS = {"node_modules", "vendor", ".git"}
-MEMBER = {"OWNER", "MEMBER", "COLLABORATOR"}  # author_association values that mean "ours" (D12)
+MEMBER = {"OWNER", "MEMBER", "COLLABORATOR"}  # author_association values that mean "ours"
 
 # an installation token and the parsed pages that ETags make cheap, both in memory only
 # (api, installation) -> (hash of the key, token, valid until)
@@ -120,6 +120,7 @@ def check(rest: dict) -> dict:
 
 
 def make(cfg: dict) -> GitHub:
+    """The connector for a checked config."""
     return GitHub(cfg)
 
 
@@ -206,6 +207,8 @@ def _path_of(b64: str) -> str | None:
 
 
 class GitHub:
+    """The GitHub connector: one scope per repository of the App installation."""
+
     kind = "github"
 
     def __init__(self, cfg: dict):
@@ -224,6 +227,7 @@ class GitHub:
         self._todo: dict[tuple, list] = {}
 
     def hosts(self) -> tuple[str, ...]:
+        """The egress allowlist: the GitHub API host."""
         return (self.host,)
 
     # -- auth
@@ -293,7 +297,7 @@ class GitHub:
         return items, more
 
     def _all(self, http, url: str, mode: str = "all", key: str | None = None) -> list[dict]:
-        """Every item of a list or the call raises: a part is never returned (D6 rule 2)."""
+        """Every item of a list or the call raises: a part is never returned."""
         out: list[dict] = []
         sep = "&" if "?" in url else "?"
         page_url = f"{url}{sep}per_page={LIST_PER}&page=1"
@@ -308,6 +312,7 @@ class GitHub:
     # -- the repositories of the installation
 
     def repos(self, http) -> dict[int, dict]:
+        """The installation's repositories by numeric id, read once per turn."""
         if self._repos is None:
             out = {}
             for r in self._all(http, f"{self.base}/installation/repositories", key="repositories"):
@@ -343,6 +348,7 @@ class GitHub:
         return info
 
     def scopes(self, http) -> list[tuple[str, bool]]:
+        """One scope per repository, public only when GitHub says it is."""
         return [
             (f"repo:{rid}", r["vis"] == "public") for rid, r in sorted(self.repos(http).items())
         ]
@@ -359,6 +365,7 @@ class GitHub:
         return self._members_ids
 
     def acl(self, http, scope: str, etag: str | None) -> conn.Acl:
+        """The repository's readers: collaborators with pull access, and members if internal."""
         m = SCOPE_RE.fullmatch(scope)
         if not m:
             raise NotFound
@@ -590,6 +597,7 @@ class GitHub:
     # -- one item
 
     def text(self, http, key: str) -> conn.ItemText | None:
+        """The text of an issue, pull request, comment or file, or None when it is gone."""
         if (it := self._texts.pop(key, None)) is not None:
             return it
         m = KEY_RE.fullmatch(key)
@@ -693,6 +701,7 @@ class GitHub:
     # -- identities
 
     def identities(self, http) -> list[tuple[str, str, str]]:
+        """Upstream identities: member logins, verified emails and SAML name ids."""
         out: list[tuple[str, str, str]] = []
         for who in ("members", "outside_collaborators"):
             for u in self._all(http, f"{self.base}/orgs/{self.org}/{who}"):

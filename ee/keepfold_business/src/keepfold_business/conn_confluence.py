@@ -1,4 +1,4 @@
-"""The Confluence Cloud connector (R50, plan 2.7): one site's current pages, mirrored under
+"""The Confluence Cloud connector: one site's current pages, mirrored under
 Confluence's own page restrictions. Built on `conn_atlassian.Atlassian` (service account OAuth 2.0
 client credentials, `api.atlassian.com/ex/confluence/<cloud id>`, cursor paging, the group closure).
 
@@ -38,7 +38,7 @@ when its
   `membersByGroupId` no longer finds, and app and customer accounts. The scope is never public
   (`*`).
 - Guests and external collaborators are not special here: they map to a team user only through the
-  identity mapping (D8), which they normally fail.
+  identity mapping, which they normally fail.
 - Ancestors are asked fresh for every ACL (a move is seen at the next pass); the restriction of an
   ancestor and the space readers are cached 5 minutes in memory, so the pages of one tree share
   calls. The plan says 10 minutes for space ACLs; 5 is kept on purpose: `acl_every_minutes`
@@ -131,6 +131,7 @@ _CACHE: dict[tuple, tuple[datetime, object]] = {}
 
 
 def check(rest: dict) -> dict:
+    """The kind's own config keys, cleaned, or ValueError."""
     if set(rest) - OWN:
         raise ValueError("unknown setting")
     out = conn_atlassian.check_site(rest)
@@ -139,6 +140,7 @@ def check(rest: dict) -> dict:
 
 
 def make(cfg: dict) -> Confluence:
+    """The connector for a checked config."""
     return Confluence(cfg)
 
 
@@ -205,6 +207,7 @@ SKIPPED_TAGS = ("ac:structured-macro", "script", "style")
 
 
 def storage_text(xhtml) -> str:
+    """The plain text of a page's storage XHTML; a macro is dropped with its content."""
     if not isinstance(xhtml, str):
         return ""
     return conn_text.markup_to_text(xhtml[:BODY_MAX], BLOCK_TAGS, SKIPPED_TAGS)
@@ -237,6 +240,8 @@ class _Restr:
 
 
 class Confluence(Atlassian):
+    """The Confluence Cloud connector: one scope and one item per current page."""
+
     kind = "confluence"
     product = "confluence"
 
@@ -299,6 +304,7 @@ class Confluence(Atlassian):
         return dict(list(rows.items())[: self.max_pages])
 
     def scopes(self, http) -> list[tuple[str, bool]]:
+        """One scope per current page, never public."""
         return [(f"page:{p}", False) for p in sorted(self.listing(http), key=int)]  # never public
 
     def keys(self, http, scope: str) -> list[str]:
@@ -474,6 +480,7 @@ class Confluence(Atlassian):
         return out
 
     def acl(self, http, scope: str, etag: str | None) -> conn.Acl:
+        """The page's readers: the space readers cut down by every ancestor's restriction."""
         m = KEY_RE.fullmatch(scope)
         if not m:
             raise NotFound
@@ -592,6 +599,7 @@ class Confluence(Atlassian):
         return ""
 
     def text(self, http, key: str) -> conn.ItemText | None:
+        """The page's text, or None when it is gone or not a current page."""
         if (it := self._texts.pop(key, None)) is not None:
             return it
         m = KEY_RE.fullmatch(key)

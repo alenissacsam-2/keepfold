@@ -1,11 +1,12 @@
-"""Connectors (R45): the framework core. A connector mirrors an upstream system (GitHub first) so
+"""Connectors: the framework core. A connector mirrors an upstream system (GitHub first) so
 members find its items through the same five tools as vault pages, under the upstream's own access
 rules, failing closed. This module holds what every other conn module shares:
 
-- the protocol a connector kind implements and its types (D9), the principal vocabulary (D4) and
-  the ref and id shapes (D1);
-- the kind registry and the config checks (D6, D7, D11): every value is range-checked, an unknown
-  key is refused, a zero or a typo never means "off" or "never";
+- the protocol a connector kind implements and its types, the principal vocabulary and the ref and
+  id shapes;
+- the helpers kinds share: the ACL answer that confirms an unchanged etag, and the token cache;
+- the kind registry and the config checks: every value is range-checked, an unknown key is
+  refused, a zero or a typo never means "off" or "never";
 - admin control: `/api/team/admin/connectors*` and `keepfold business connector ...`. Definitions
   live in team.db (store.connectors_*); the credential lives in the credential store under
   `conn-<id>` and nowhere else: not team.db, not the audit chain, not a log line, an error or argv.
@@ -52,11 +53,14 @@ SECRET_MAX = 8192
 _BIDI = dict.fromkeys([*range(0x202A, 0x202F), *range(0x2066, 0x206A)])  # bidi overrides, isolates
 
 
-# ---- the protocol (D9) -------------------------------------------------------------------------
+# ---- the protocol --------------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
 class Change:
+    """One entry of a changes page: an item `key` in `scope` that was added, edited or (when
+    `deleted`) removed upstream, with its upstream `updated` time when the page says it."""
+
     key: str
     scope: str
     deleted: bool = False
@@ -65,6 +69,9 @@ class Change:
 
 @dataclass(frozen=True)
 class ItemText:
+    """The text of one item as the store keeps it. Every field is untrusted upstream text until
+    the framework cleans and caps it."""
+
     key: str
     scope: str
     kind: str
@@ -78,8 +85,11 @@ class ItemText:
 
 @dataclass(frozen=True)
 class Acl:
+    """Who may read every item of `scope`: its `readers`, or everyone when `public`. `etag` is the
+    upstream's own version of the answer, so the next pass can ask whether it changed."""
+
     scope: str
-    readers: frozenset[str]  # `*` (only when `public`) or principals of this connector (D4)
+    readers: frozenset[str]  # `*` (only when `public`) or principals of this connector
     public: bool
     etag: str | None = None
 
@@ -107,17 +117,40 @@ class Http(Protocol):
 
 
 class Connector(Protocol):
+    """What a connector kind implements. Every method either answers whole or raises: a part of an
+    answer is never returned."""
+
     kind: str
 
-    def hosts(self) -> tuple[str, ...]: ...  # the egress allowlist for this config
-    def scopes(self, http: Http) -> list[tuple[str, bool]]: ...  # every scope now, with public
+    def hosts(self) -> tuple[str, ...]:
+        """The egress allowlist for this config."""
+        ...
+
+    def scopes(self, http: Http) -> list[tuple[str, bool]]:
+        """Every scope (one ACL unit) now, each with whether it is public."""
+        ...
+
     def changes(
         self, http: Http, cursor: str | None, limit: int
-    ) -> tuple[list[Change], str | None, bool]: ...
-    def text(self, http: Http, key: str) -> ItemText | None: ...  # None: gone upstream
-    def acl(self, http: Http, scope: str, etag: str | None) -> Acl: ...  # whole, or raise
-    def keys(self, http: Http, scope: str) -> list[str]: ...  # the reconcile listing
-    def identities(self, http: Http) -> list[tuple[str, str, str]]: ...  # (ext id, how, value)
+    ) -> tuple[list[Change], str | None, bool]:
+        """One page of changes after `cursor`: (changes, next cursor, more pages)."""
+        ...
+
+    def text(self, http: Http, key: str) -> ItemText | None:
+        """The item's text, or None when it is gone upstream."""
+        ...
+
+    def acl(self, http: Http, scope: str, etag: str | None) -> Acl:
+        """The whole ACL of `scope`, or `Unchanged` when it still has `etag`."""
+        ...
+
+    def keys(self, http: Http, scope: str) -> list[str]:
+        """Every item key of `scope`: the reconcile listing."""
+        ...
+
+    def identities(self, http: Http) -> list[tuple[str, str, str]]:
+        """Upstream identities as (ext id, how, value), for the identity mapping."""
+        ...
 
     # Optional hooks (a kind without one behaves as before; conn_sync looks them up with getattr):
     #   auth(secret, http) -> {header: value}   a token exchange; default `Authorization: Bearer`
@@ -132,10 +165,12 @@ class Connector(Protocol):
 
 
 def new_iid() -> str:
+    """A fresh local item id: `i-` and a lowercase ULID, never derived from the upstream key."""
     return f"i-{str(ULID()).lower()}"
 
 
 def make_ref(cid: str, iid: str) -> str:
+    """The member-facing reference to an item: `@conn/<cid>/<iid>`."""
     return f"@conn/{cid}/{iid}"
 
 
@@ -156,7 +191,8 @@ def principal(cid: str, tag: str, ext: str) -> str:
 
 def reader_ok(cid: str, p: str, public: bool) -> bool:
     """May the item store write reader `p` for connector `cid`? `*` only for a scope the
-    connector marked public, else only this connector's own principals (D6 rule 6)."""
+    connector marked public, else only this connector's own principals, so a reader id can never
+    collide with another connector's or with a Keepfold user."""
     if p == "*":
         return public
     m = PRINCIPAL_RE.fullmatch(p) if isinstance(p, str) else None
@@ -164,7 +200,8 @@ def reader_ok(cid: str, p: str, public: bool) -> bool:
 
 
 def in_audience(audience: list[str], mine: frozenset[str]) -> bool:
-    """Is the caller (`groups.principals`) inside a connector's audience? Never widens (D7)."""
+    """Is the caller (`groups.principals`) inside a connector's audience? The audience only
+    narrows: it never grants what the upstream ACL does not."""
     return bool(set(audience) & mine)
 
 
@@ -201,7 +238,7 @@ def cached_token(cache: dict, key, fingerprint: bytes, now: datetime) -> str | N
     return None
 
 
-# ---- config checks (D6 rule 3, D7, D11) ---------------------------------------------------------
+# ---- config checks -------------------------------------------------------------------------------
 
 # key: (default, lowest, highest); an int, never a bool, never outside the range
 COMMON = {
@@ -219,6 +256,8 @@ FLAGS = {"in_prime": False}  # connector text reaches prime and context only whe
 
 @dataclass(frozen=True)
 class Settings:
+    """The common settings of one connector, read from its stored config by `settings`."""
+
     stale_after: timedelta
     changes_every: timedelta
     acl_every: timedelta
@@ -341,6 +380,8 @@ def check_audience(st: Store, raw) -> list[str]:
 
 
 class Kind(NamedTuple):
+    """A registered connector kind: how to check its own config and how to build its connector."""
+
     check: Callable[[dict], dict]  # the kind's own non-secret keys: cleaned, or ValueError
     make: Callable[[dict], Connector]  # a connector from a checked config
     defaults: Mapping[str, int] = MappingProxyType({})  # X6: COMMON keys this kind defaults
@@ -408,6 +449,7 @@ def find_kind(name) -> Kind | None:
 
 
 def cred_name(cid: str) -> str:
+    """The credential store name of connector `cid`; its secret lives under this name only."""
     return f"conn-{cid}"
 
 
@@ -481,6 +523,7 @@ def set_credential(root, st: Store, actor: str, via: str, cid, *, secret: bytes)
 
 
 def clear_credential(root, st: Store, actor: str, via: str, cid) -> bool:
+    """Delete the credential; True when there was one. The audit record holds the backend only."""
     c = _live(st, cid)
     gone = credstore.delete(cred_name(c["id"]))
     _note(
@@ -496,6 +539,7 @@ def clear_credential(root, st: Store, actor: str, via: str, cid) -> bool:
 
 
 def has_credential(cid: str) -> bool:
+    """Is a credential stored for connector `cid`?"""
     try:
         return credstore.get(cred_name(cid)) is not None
     except VaultError:
@@ -575,6 +619,7 @@ def _credential_remove(request, p, view, body):
 
 
 def routes() -> list:
+    """The admin routes under `/api/team/admin/connectors*`."""
     g, po = ["GET"], ["POST"]
     table = [
         ("connectors", g, _list),
@@ -591,6 +636,7 @@ def routes() -> list:
 
 
 def team_parts(root, cfg) -> tuple[list, list]:
+    """The routes and the sync job the team server mounts for connectors."""
     from keepfold_business import conn_ids, conn_sync
 
     return [*routes(), *conn_ids.routes()], [conn_sync.job(root, cfg)]

@@ -1,4 +1,4 @@
-"""The Google helper (R47 and R49, X5): what the `gdrive` and `gmail` kinds share. It registers no
+"""The Google helper: what the `gdrive`, `gmail` and `gmeet` kinds share. It registers no
 kind. A kind builds one `Google` per turn (`make` runs every turn) and delegates to it:
 
 - `auth(secret, http)`: loads the service-account key for this turn and returns no header. Every
@@ -6,10 +6,10 @@ kind. A kind builds one `Google` per turn (`make` runs every turn) and delegates
   Gmail uses one subject per mailbox. The kind's hosts are `HOSTS` plus its own API host;
 - `request(http, url, subject=, scopes=)`: one call with a delegated token (never the kind's
   default header: `auth=False`), the token dropped when the answer is `Denied`;
-- `snapshot(http)`: the Directory's users, groups and verified domains, never older than 10 min
-  (plan T27), whole or not at all;
+- `snapshot(http)`: the Directory's users, groups and verified domains, never older than 10 min,
+  whole or not at all;
 - `members(http)`: the X1 hook's answer, every (group id, user id) pair flat, nested groups
-  expanded, cycles ended; `identities(http)`: D8 `(Directory user id, "email", primaryEmail)`;
+  expanded, cycles ended; `identities(http)`: `(Directory user id, "email", primaryEmail)`;
 - `limited(status, body)`: the X2 hook, which tells Google's rate-limit 403 from a real one.
 
 Authentication (service account with domain-wide delegation, the JWT bearer grant): an RS256 JWT
@@ -19,7 +19,7 @@ within the one hour Google allows; `kid` the key id) is POSTed form-encoded with
 process only, at most 50 minutes and less when `expires_in` says so, and dropped at the first
 `Denied`. A super admin must authorize the client id and scopes for delegation (it can take up to
 24 hours). Every scope this module will request is read-only except Gmail's `settings.basic`
-(delegates, plan 2.5), which the plan allows only for the delegate listing: nothing else can be
+(delegates), which is used only for the delegate listing: nothing else can be
 asked for, and nothing is ever written upstream.
 
 Identities and groups: only an active user (not suspended, not archived) is mapped, and only a
@@ -79,7 +79,7 @@ DIR_DOMAINS = _AUTH + "admin.directory.domain.readonly"
 DIRECTORY_SCOPES = (DIR_USERS, DIR_GROUPS, DIR_MEMBERS, DIR_DOMAINS)
 DRIVE_READ = _AUTH + "drive.readonly"
 GMAIL_READ = _AUTH + "gmail.readonly"
-GMAIL_SETTINGS = _AUTH + "gmail.settings.basic"  # not read-only: delegates.list only (plan 2.5)
+GMAIL_SETTINGS = _AUTH + "gmail.settings.basic"  # not read-only: delegates.list only
 MEET_READ = _AUTH + "meetings.space.readonly"
 ALLOWED_SCOPES = frozenset((*DIRECTORY_SCOPES, DRIVE_READ, GMAIL_READ, GMAIL_SETTINGS, MEET_READ))
 
@@ -197,6 +197,8 @@ def limited(status: int, body: bytes) -> bool:
 
 @dataclass(frozen=True)
 class Directory:
+    """A snapshot of the Workspace Directory: active users, groups and verified domains."""
+
     at: datetime  # when the fetch began: the snapshot is at least this old
     users: Mapping[str, str]  # Directory user id -> primary email (lower case); active users only
     by_email: Mapping[str, str]  # primary email -> user id
@@ -205,12 +207,15 @@ class Directory:
     domains: frozenset[str]  # verified domains of the customer
 
     def user_id(self, email) -> str | None:
+        """The Directory user id of an email, or None."""
         return self.by_email.get(email.lower()) if isinstance(email, str) else None
 
     def group_id(self, email) -> str | None:
+        """The Directory group id of a group email, or None."""
         return self.by_group_email.get(email.lower()) if isinstance(email, str) else None
 
     def verified(self, domain) -> bool:
+        """Is `domain` one of the account's verified domains?"""
         return isinstance(domain, str) and domain.lower() in self.domains
 
 
@@ -241,6 +246,8 @@ def flatten(direct: Mapping[str, Iterable[tuple]], users: Iterable[str]) -> list
 
 
 class Google:
+    """One service account with domain-wide delegation: tokens, requests and the Directory."""
+
     def __init__(self, cfg: dict):
         """`cfg` is the kind's checked config plus `cid` (from `make`)."""
         self.cid = cfg["cid"]
@@ -498,7 +505,7 @@ class Google:
         return flatten(direct, snap.users)
 
     def identities(self, http) -> list[tuple[str, str, str]]:
-        """D8: `(Directory user id, "email", primaryEmail)` for an active user whose primary email
+        """`(Directory user id, "email", primaryEmail)` for an active user whose primary email
         is in a verified domain. Only the Directory says which domains are verified."""
         snap = self.snapshot(http)
         return [
@@ -516,12 +523,15 @@ class GoogleHooks:
     g: Google
 
     def auth(self, secret: bytes, http) -> dict[str, str]:
+        """The `auth` hook: load the service-account key for this turn."""
         return self.g.auth(secret, http)
 
     def limited(self, status: int, body: bytes) -> bool:
+        """The `limited` hook: is this answer a Google rate limit?"""
         return limited(status, body)
 
     def identities(self, http) -> list[tuple[str, str, str]]:
+        """Active Directory users whose primary email is in a verified domain."""
         return self.g.identities(http)
 
 
@@ -529,4 +539,5 @@ class GoogleGroupHooks(GoogleHooks):
     """`GoogleHooks` and the group closure, for a kind whose ACLs name Google groups."""
 
     def members(self, http) -> list[tuple[str, str]]:
+        """The flat group closure: every (group id, user id) pair."""
         return self.g.members(http)

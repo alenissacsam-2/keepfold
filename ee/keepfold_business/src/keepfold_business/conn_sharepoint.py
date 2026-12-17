@@ -1,6 +1,6 @@
-"""The SharePoint connector (R47 C2): the document libraries of the sites an admin lists, read as an
+"""The SharePoint connector: the document libraries of the sites an admin lists, read as an
 Entra app with a certificate through the Graph helper (`conn_graph.Graph`), mirrored under
-SharePoint's own sharing rules, failing closed (R47-R50 plan section 2.2).
+SharePoint's own sharing rules, failing closed.
 
 What it mirrors: one item per file in a library (`.docx`, `.xlsx`, `.pptx` through `conn_text`,
 `.txt`, `.md`, `.markdown`, `.csv`) and per site page (`.aspx`, its text web parts). A PDF, an image
@@ -54,7 +54,7 @@ MAX_PAGES = 1000  # a delta listing longer than this is an error, never a silent
 MAX_FILE = 4_000_000  # bytes: under the framework's 4 MB answer cap
 MAX_SITES = 20
 MAX_REST_PAGES = 100
-ITEM_DEFAULT_MAX = 3000  # plan 2.2: a permission read costs 5 SharePoint units
+ITEM_DEFAULT_MAX = 3000  # a permission read costs 5 SharePoint units
 SITE_RE = re.compile(r"([A-Za-z0-9.-]{1,253}):/sites/([A-Za-z0-9._~-]{1,128})")
 SITE_ID_RE = re.compile(r"[A-Za-z0-9.-]{1,253},[0-9A-Fa-f-]{36},[0-9A-Fa-f-]{36}")
 DRIVE_RE = re.compile(r"b![A-Za-z0-9_-]{1,200}")
@@ -113,6 +113,7 @@ def check(rest: dict) -> dict:
 
 
 def make(cfg: dict) -> SharePoint:
+    """The connector for a checked config."""
     return SharePoint(cfg)
 
 
@@ -237,6 +238,8 @@ def _cursor(raw) -> dict:
 
 
 class SharePoint(conn_graph.GraphHooks):
+    """The SharePoint connector: one scope per file of the listed document libraries."""
+
     kind = "sharepoint"
 
     def __init__(self, cfg: dict):
@@ -314,6 +317,7 @@ class SharePoint(conn_graph.GraphHooks):
         return item_key(drive, iid) if isinstance(iid, str) else None
 
     def scopes(self, http) -> list[tuple[str, bool]]:
+        """One scope per mirrorable file, never public."""
         lay, out = self._layout(http), set()
         for d in sorted(lay):
             try:
@@ -426,6 +430,7 @@ class SharePoint(conn_graph.GraphHooks):
         )
 
     def acl(self, http, scope: str, etag: str | None) -> conn.Acl:
+        """The file's readers from its sharing permissions, resolved through the directory."""
         parsed = _parse(scope)
         if parsed is None:
             raise NotFound
@@ -545,6 +550,7 @@ class SharePoint(conn_graph.GraphHooks):
         )
 
     def text(self, http, key: str) -> conn.ItemText | None:
+        """The file's text, or None when it is gone or has no text."""
         parsed = _parse(key)
         if parsed is None:
             return None

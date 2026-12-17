@@ -1,6 +1,6 @@
-"""The Microsoft Teams connector (R49 C3): the channels of the teams an admin lists (or `all`),
+"""The Microsoft Teams connector: the channels of the teams an admin lists (or `all`),
 read as an Entra app with a certificate through the Graph helper (`conn_graph.Graph`), mirrored
-under Teams' own membership rules, failing closed (R47-R50 plan section 2.3).
+under Teams' own membership rules, failing closed.
 
 What it mirrors: one item per thread (a root message plus its replies) of every standard, private
 and shared channel. Chats (1:1 and group) are never requested (no `/chats` path exists in this
@@ -96,6 +96,7 @@ def check(rest: dict) -> dict:
 
 
 def make(cfg: dict) -> Teams:
+    """The connector for a checked config."""
     return Teams(cfg)
 
 
@@ -115,11 +116,13 @@ def _iso(t: datetime) -> str:
 
 
 def thread_key(team: str, chan: str, root: str) -> str | None:
+    """The key of a channel thread, or None when it breaks the key pattern."""
     k = f"thread:{team}:{chan}:{root}"
     return k if conn.KEY_RE.fullmatch(k) and KEY_RE.fullmatch(k) else None
 
 
 def scope_of(team: str, chan: str) -> str:
+    """The scope of a channel."""
     return f"chan:{team}:{chan}"
 
 
@@ -198,6 +201,8 @@ def _dump(st: dict) -> str:
 
 
 class Teams(conn_graph.GraphHooks):
+    """The Microsoft Teams connector: one scope per channel, one item per thread."""
+
     kind = "teams"
 
     def __init__(self, cfg: dict):
@@ -253,6 +258,7 @@ class Teams(conn_graph.GraphHooks):
         return kind
 
     def scopes(self, http) -> list[tuple[str, bool]]:
+        """One scope per listed channel, never public."""
         return [(scope_of(t, c), False) for t, c in sorted(self._layout(http))]
 
     # -- who may read
@@ -282,6 +288,7 @@ class Teams(conn_graph.GraphHooks):
         return out
 
     def acl(self, http, scope: str, etag: str | None) -> conn.Acl:
+        """The channel's readers: the team for a standard channel, else its members."""
         m = SCOPE_RE.fullmatch(scope) if isinstance(scope, str) else None
         if not m:
             raise NotFound
@@ -375,6 +382,7 @@ class Teams(conn_graph.GraphHooks):
     # -- one item
 
     def text(self, http, key: str) -> conn.ItemText | None:
+        """The thread's text, or None when it is gone or not in a listed channel."""
         m = KEY_RE.fullmatch(key) if isinstance(key, str) else None
         if not m or (m[1], m[2]) not in self._layout(http):
             return None

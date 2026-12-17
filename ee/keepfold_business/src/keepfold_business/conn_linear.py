@@ -1,4 +1,4 @@
-"""The Linear connector (R50, plan 2.9): one workspace's issues, read through an OAuth app that acts
+"""The Linear connector: one workspace's issues, read through an OAuth app that acts
 as itself (client credentials, `read` scope), mirrored under the teams' visibility.
 
 Scope = a team, `team:<team id>`; item = an issue, `issue:<issue id>` (title, description and the
@@ -96,6 +96,7 @@ def check(rest: dict) -> dict:
 
 
 def make(cfg: dict) -> Linear:
+    """The connector for a checked config."""
     return Linear(cfg)
 
 
@@ -186,6 +187,8 @@ def _q_issues(since: str) -> str:
 
 
 class Linear:
+    """The Linear connector: one scope per team, one item per issue."""
+
     kind = "linear"
 
     def __init__(self, cfg: dict):
@@ -198,6 +201,7 @@ class Linear:
     limited = staticmethod(limited)  # the X2 hook, found by the framework with getattr
 
     def hosts(self) -> tuple[str, ...]:
+        """The egress allowlist: the Linear API host."""
         return (HOST,)
 
     # -- auth
@@ -268,14 +272,17 @@ class Linear:
         return self._teams
 
     def users(self, http) -> list[dict]:
+        """The workspace's users, read once per turn."""
         if self._users is None:
             self._users = self._pages(http, _Q_USERS, ("users",))
         return self._users
 
     def scopes(self, http) -> list[tuple[str, bool]]:
+        """One scope per live team, never public."""
         return [(f"team:{t}", False) for t in sorted(self.teams(http))]
 
     def acl(self, http, scope: str, etag: str | None) -> conn.Acl:
+        """The team's readers: the team, and the whole workspace when it is public."""
         m = SCOPE_RE.fullmatch(scope)
         vis = self.teams(http).get(m[1].lower()) if m else None
         if vis is None:
@@ -365,6 +372,7 @@ class Linear:
     # -- one item
 
     def text(self, http, key: str) -> conn.ItemText | None:
+        """The issue's text, or None when it is gone."""
         if (it := self._texts.pop(key, None)) is not None:
             return it
         m = KEY_RE.fullmatch(key)

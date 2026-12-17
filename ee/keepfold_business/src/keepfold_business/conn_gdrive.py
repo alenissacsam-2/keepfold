@@ -1,4 +1,4 @@
-"""The Google Drive connector (R47, plan 2.1): the files of the shared drives an admin lists, read
+"""The Google Drive connector: the files of the shared drives an admin lists, read
 through a service account with domain-wide delegation (`conn_google.Google`), mirrored under
 Drive's own sharing rules, failing closed. My Drive is out of 1.0 (L1).
 
@@ -43,7 +43,7 @@ skips that file when its metadata still reads; if the metadata is refused too, i
 `Denied`.
 
 shortcut: the ACL pass costs one request per file per `acl_every_minutes`; 5000 files take about
-nine 600-request turns, during which the changes pass waits (plan 2.1). The oversize and unsupported
+nine 600-request turns, during which the changes pass waits. The oversize and unsupported
 files are fetched again at each reconcile heal; no memo is kept.
 
 Drive's docs read for this module (10 Dec 2026):
@@ -130,6 +130,7 @@ def check(rest: dict) -> dict:
 
 
 def make(cfg: dict) -> Drive:
+    """The connector for a checked config."""
     return Drive(cfg)
 
 
@@ -222,6 +223,8 @@ def _cursor(raw) -> dict:
 
 
 class Drive(conn_google.GoogleGroupHooks):
+    """The Google Drive connector: one scope and one item per file of the listed drives."""
+
     kind = "gdrive"
 
     def __init__(self, cfg: dict):
@@ -233,6 +236,7 @@ class Drive(conn_google.GoogleGroupHooks):
         self._meta: dict[str, dict] = {}  # items a changes page already carried
 
     def hosts(self) -> tuple[str, ...]:
+        """The egress allowlist: the Google token, Directory and Drive hosts."""
         return HOSTS
 
     # -- calls
@@ -335,9 +339,11 @@ class Drive(conn_google.GoogleGroupHooks):
         return rows
 
     def scopes(self, http) -> list[tuple[str, bool]]:
+        """One scope per mirrorable file, never public."""
         return [(f"file:{r['id']}", False) for r in self._listing(http)]
 
     def keys(self, http, scope: str) -> list[str]:
+        """The file's own key while it is still listed, else nothing."""
         fid = _fid(scope)
         if fid is None:
             raise NotFound
@@ -346,6 +352,7 @@ class Drive(conn_google.GoogleGroupHooks):
     # -- who may read
 
     def acl(self, http, scope: str, etag: str | None) -> conn.Acl:
+        """The file's readers from its Drive permissions; anyone-with-the-link grants nobody."""
         fid = _fid(scope)
         if fid is None:
             raise NotFound
@@ -481,6 +488,7 @@ class Drive(conn_google.GoogleGroupHooks):
     # -- one item
 
     def text(self, http, key: str) -> conn.ItemText | None:
+        """The file's text, or None when it is gone, not mirrorable or has no text."""
         fid = _fid(key)
         if fid is None or key != f"file:{fid}":
             return None
