@@ -1,4 +1,4 @@
-"""D12 B1: the brain listener. Loopback is shared with every user on the PC, so nothing is
+"""the brain listener. Loopback is shared with every user on the PC, so nothing is
 answered before the mutual HMAC challenge; bad first lines get a silent close; caps and the 2 s
 challenge limit keep a local program from tying it up."""
 
@@ -260,7 +260,7 @@ def test_the_app_runs_the_brain_while_it_serves(monkeypatch):
 
 
 def test_running_url_checks_the_pid():
-    """D6: app.json naming a dead pid never sends the key to whoever holds that port now."""
+    """app.json naming a dead pid never sends the key to whoever holds that port now."""
     squatter = socket.create_server(("127.0.0.1", 0))
     seen: list[bytes] = []
 

@@ -1,4 +1,4 @@
-"""The canary harness (SPEC-privacy-gate §5): a temp vault with a unique token planted in every
+"""The canary harness (SPEC-privacy-gate): a temp vault with a unique token planted in every
 kind of record Claude and cloud models must never see, then every outward surface is run and
 grepped for the tokens.
 
@@ -20,7 +20,7 @@ The owner also studies the private subjects outside MCP (a terminal session, as 
 Chat can): the session page that close writes, and so the app home and the export snapshot,
 must leave them out with one neutral line. Every surface must be clean.
 
-Not swept, by documented design (docs/PRIVACY.md, SPEC-privacy-gate §1): `keepfold_read` of a
+Not swept, by documented design (docs/PRIVACY.md, SPEC-privacy-gate): `keepfold_read` of a
 people page by its exact id, and `keepfold_as_me` for the voice sample's own recipient. The sweep
 calls `keepfold_as_me` for another recipient, and must not see the sample there."""
 

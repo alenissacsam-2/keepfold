@@ -113,7 +113,7 @@ def _busy_replace(monkeypatch, fails: int | None):
     return calls
 
 
-def test_write_retries_a_busy_file(tmp_path, monkeypatch):  # S1: an editor or Defender holds it
+def test_write_retries_a_busy_file(tmp_path, monkeypatch):  # an editor or Defender holds it
     path = tmp_path / "rules.md"
     path.write_text("old", encoding="utf-8")
     calls = _busy_replace(monkeypatch, 2)

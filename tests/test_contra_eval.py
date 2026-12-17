@@ -1,4 +1,4 @@
-"""R61 T4 fast gate: on the DEV split of the contradiction fixture, every (rule kind, form) cell
+"""T4 fast gate: on the DEV split of the contradiction fixture, every (rule kind, form) cell
 that scripts/bench_contra.py pre-registered as go (GO_DEV) still meets the section 5 bar:
 precision >= 0.90, Wilson 95% lower bound >= 0.80, hard-negative false-flag rate <= 2%. The test
 split is never read here; its numbers are in docs/benchmarks/contra.md."""
@@ -35,7 +35,7 @@ def test_split_is_stable(bench):
 
 
 def test_fresh_set_is_frozen(bench):
-    """The held-out file is read once, at the end (R61 F1): its bytes never change."""
+    """The held-out file is read once, at the end (F1): its bytes never change."""
     import hashlib
 
     assert hashlib.sha256(bench.FRESH.read_bytes()).hexdigest() == bench.FRESH_SHA256

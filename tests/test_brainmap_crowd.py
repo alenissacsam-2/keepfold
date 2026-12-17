@@ -1,4 +1,4 @@
-"""R58 T8g: the first layout of a crowd (CROWD_MIN pages in a region): snapped pages take their
+"""T8g: the first layout of a crowd (CROWD_MIN pages in a region): snapped pages take their
 spots together, from a grid of the region's samples; the pair search is the old one with lookups
 for searches; below CROWD_MIN the layout is the old one."""
 
@@ -56,7 +56,7 @@ def test_spots_are_the_nearest_samples():
 
 
 def test_spots_of_a_few_rows_are_the_nearest_samples_too():
-    """R58 T8h: a few rows scan every sample (no grid walk); samples on one spot tie by index."""
+    """T8h: a few rows scan every sample (no grid walk); samples on one spot tie by index."""
     rng = np.random.default_rng(5)
     for m, s in ((500, 1), (2000, 6), (30, 3), (25, 2)):
         q = np.round(rng.random((m, 3)), 1)  # many equal samples

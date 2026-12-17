@@ -1,4 +1,4 @@
-"""R58 T8b: brainmap._nearest (a per-point scan or a grid) gives the nearest sample the dense
+"""T8b: brainmap._nearest (a per-point scan or a grid) gives the nearest sample the dense
 distance matrix gave."""
 
 import numpy as np
@@ -37,7 +37,7 @@ def test_pairs_in_blocks_match_brute_force():
 @settings(max_examples=25, deadline=None)
 @given(st.integers(0, 10**6), st.integers(1, 9), st.integers(0, 500), st.booleans())
 def test_best_matches_k_argmax_passes_with_ties_and_a_short_last_chunk(seed, k, extra, ties):
-    """R58: `_best` searches a wide row in the chunks with the k largest maxima; the k best,
+    """`_best` searches a wide row in the chunks with the k largest maxima; the k best,
     ties by the lower column, are the ones k argmax passes give."""
     m = np.random.default_rng(seed).normal(size=(6, 8 * k * brainmap.CHUNK + extra))
     m = np.round(m, 1 if ties else 6).astype(np.float32)

@@ -1,4 +1,4 @@
-"""G12: the weekly automatic backup: `backup.due`, the app's check, the doctor and Status rows,
+"""the weekly automatic backup: `backup.due`, the app's check, the doctor and Status rows,
 and the rotation of `auto` zips. Zips are empty stand-ins aged by mtime; nothing sleeps."""
 
 import os

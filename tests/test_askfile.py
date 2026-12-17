@@ -436,7 +436,7 @@ def test_save_makes_one_page_through_the_documents_import_and_is_undoable(root, 
 
 
 def test_save_keeps_the_whole_file_with_its_pages(root, tmp_path):
-    """R17: Save to your brain keeps every page, not the first 1,500 characters."""
+    """Save to your brain keeps every page, not the first 1,500 characters."""
     pages = [f"Chapter {i} " + "heaps keep the smallest key on top " * 30 for i in (1, 2, 3)]
     f = askfile.read(_write(tmp_path, "up.pdf", _pdf(pages)), "book.pdf")
     page = (root / askfile.save(Vault(root), f)["path"]).read_text("utf-8")

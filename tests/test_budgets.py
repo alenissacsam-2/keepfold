@@ -67,7 +67,7 @@ def root(root_committed):
 
 
 def test_mcp_start_import_budget(root):
-    """0.9.0 speed gate (PLAN-0.9 §5): AI apps wait on `keepfold mcp`'s `initialize` reply. Up
+    """0.9.0 speed gate (PLAN-0.9): AI apps wait on `keepfold mcp`'s `initialize` reply. Up
     to it the server skips the CLI (typer and every command's modules), loads no model stack
     and no date rules, has not started the index build, whose Python work would share the
     GIL with the reply (Keepfold.start_index), and has not parsed catalog.yaml (ruamel's

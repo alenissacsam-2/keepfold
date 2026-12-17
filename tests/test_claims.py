@@ -190,7 +190,7 @@ def test_revise_retire_reject_and_not_me(root):
             "inbox.md",
             "# Inbox\n\n## About me (unconfirmed)\n- Personal: Night owl "
             f"(proposed {d}, me/preferences)\n",
-        )  # as an older Keepfold queued it (D3)
+        )  # as an older Keepfold queued it
         rej = await call(
             "keepfold_patch",
             {"id": "me/preferences", "op": "reject", "target": "Personal: Night owl"},
@@ -200,12 +200,12 @@ def test_revise_retire_reject_and_not_me(root):
         assert again["queued"] is False and "Not me" in again["summary"]
         ctx = (await call("keepfold_context"))["context"]
         assert "Neovim" in ctx and "Vim (" not in ctx and "Tabs" not in ctx
-        assert "Night owl" not in ctx and "^c-" not in ctx and "(since" not in ctx  # R13a
+        assert "Night owl" not in ctx and "^c-" not in ctx and "(since" not in ctx
 
     run(root, body)
     prefs = read(root, "me/preferences.md")
     new = claims.parse("preferences", prefs)[0]
-    # R13a: a line that replaced another says since when it holds
+    # a line that replaced another says since when it holds
     assert new["section"] == "Coding" and new["text"] == f"Neovim (confirmed {d}) (since {d})"
     assert prefs.startswith("---\nsummary: x\n---\n")
     assert (
@@ -350,7 +350,7 @@ def test_confirming_an_inferred_line_replaces_it(root):
     }
 
     async def body(call):
-        guess = await call("keepfold_patch", p)  # D3: saved at once, as a guess
+        guess = await call("keepfold_patch", p)  # saved at once, as a guess
         assert guess["changed"] is True and "queued" not in guess
         assert (await call("keepfold_reflect"))["unconfirmed"] == []
         out = await call("keepfold_patch", {**p, "user_confirmed": True})
@@ -407,7 +407,7 @@ def test_saved_list_and_reflect_yes_promotes_only_when_clean(root):
     assert [p.get("promote") for p in rec] == [None, True, None, None]
     out = CliRunner().invoke(app, ["saved", "--vault", str(root)])
     assert out.exit_code == 0 and "<b>" not in out.output
-    new = CliRunner().invoke(app, ["claims", "--unasked", "--vault", str(root)])  # review r4 S1
+    new = CliRunner().invoke(app, ["claims", "--unasked", "--vault", str(root)])  # review r4
     assert new.exit_code == 0 and new.output == out.output
     lines = out.output.splitlines()
     assert lines[0] == "Claim lines saved unasked: 2"
@@ -536,7 +536,7 @@ def test_act_grade():
 
 
 def test_an_old_setup_page_becomes_a_claim_page_and_keeps_every_line(root):
-    """G2: me/setup.md from before it was a claim page (no ids, no `## Past` / `## Not me`)
+    """me/setup.md from before it was a claim page (no ids, no `## Past` / `## Not me`)
     loads as is: every line gets a distinct id and is served, and a retire adds the tail."""
     old = (
         "---\nsummary: My setup\n---\n\n# My setup\n\n## Hardware\n- Laptop with an RTX 4060\n"

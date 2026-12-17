@@ -1,5 +1,5 @@
 # ruff: noqa: E501
-"""G31: the quick-capture box's `?` line. POST /api/capture/recall {q} returns up to five pages
+"""the quick-capture box's `?` line. POST /api/capture/recall {q} returns up to five pages
 in keepfold_find's own order, as plain text; private pages never; the box's size and open-page
 routes. Made-up vaults (tests/fixtures/vault_mini copies) and a temp home only."""
 

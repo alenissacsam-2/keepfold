@@ -1,4 +1,4 @@
-"""scripts/bench_cover.py (S12) on a made-up vault: the count cover is `semantic._cover` as it is,
+"""scripts/bench_cover.py on a made-up vault: the count cover is `semantic._cover` as it is,
 the IDF cover weighs a term by its rarity, a variant patches `semantic` and puts it back, the
 backfill fills only an empty hybrid, and the split is a fixed partition."""
 

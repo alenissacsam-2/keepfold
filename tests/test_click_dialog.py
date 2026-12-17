@@ -1,4 +1,4 @@
-"""SEC8 (D6 fix 8): Keepfold's click dialog shows the whole line it asks about, so nothing can
+"""SEC8 (fix 8): Keepfold's click dialog shows the whole line it asks about, so nothing can
 hide past a cut, and a core line over 300 characters is refused."""
 
 import anyio

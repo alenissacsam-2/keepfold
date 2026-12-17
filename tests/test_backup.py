@@ -1,4 +1,4 @@
-"""`keepfold backup` (verdict item 30, D7 §6): a round trip restores the vault; rebuilt and temp
+"""`keepfold backup` (verdict item 30): a round trip restores the vault; rebuilt and temp
 files stay out; zips go outside the vault; the newest of each reason are kept."""
 
 import os
@@ -97,7 +97,7 @@ def test_search_caches_never_go_into_a_zip(tmp_path):
 
 
 def test_the_fold_checkpoints_never_go_into_a_zip(tmp_path):
-    """R72 T6: .keepfold/folds holds question text and a refold makes it again."""
+    """T6: .keepfold/folds holds question text and a refold makes it again."""
     root = tmp_path / "vault"
     shutil.copytree(FIXTURE, root)
     d = root / ".keepfold" / "folds"
@@ -186,7 +186,7 @@ def test_keeps_durable_browse_stores_and_leaves_out_secrets(tmp_path):
 
 
 def test_every_search_models_stores_are_snapshots_and_follow_no_private(tmp_path, home):
-    """SEARCH4c: another search model's vector stores (`semantic.store_rel`) are copied as the
+    """another search model's vector stores (`semantic.store_rel`) are copied as the
     fast ones are: SQLite's consistent snapshot (rows in the WAL kept, no -wal or -shm), and
     the browse one left out with --no-private."""
     root = tmp_path / "vault"
@@ -305,7 +305,7 @@ def test_no_private_leaves_out_private_pages_and_stores(tmp_path, home):
     assert not [n for n in names if n.startswith((".git/", ".keepfold/browse/", "browse/private/"))]
 
 
-# ---- D7 §6: outside the vault, kept per reason (A8) -------------------------------------------
+# ---- outside the vault, kept per reason (A8) -------------------------------------------
 
 
 def _vault(tmp_path, home) -> Path:

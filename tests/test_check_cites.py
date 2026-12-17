@@ -1,5 +1,5 @@
-"""D20 C1-C3 (ask.check_cites): a model's [n] checked in code against the passages it read,
-on R9's recorded answers (tests/fixtures/chat_replay, made-up vault) and small cases; and
+"""C1-C3 (ask.check_cites): a model's [n] checked in code against the passages it read,
+the recorded answers (tests/fixtures/chat_replay, made-up vault) and small cases; and
 Chat running it (the corrected words sent as a text event; M3: only [n] is asked again)."""
 
 import json
@@ -17,7 +17,7 @@ REPLAY = Path(__file__).parent / "fixtures" / "chat_replay"
 
 
 def _row(report: str, qid: str) -> tuple[str, list[dict], str, bool]:
-    """(answer, the passages read, the question, a page answer) of R9's `qid` in `report`."""
+    """(answer, the passages read, the question, a page answer) of the `qid` in `report`."""
     table = json.loads((REPLAY / "passages.json").read_text(encoding="utf-8"))
     row = next(
         q
@@ -150,7 +150,7 @@ def test_chat_sends_the_corrected_words_and_saves_them(vault):
     assert chat.load(vault, cid)[-1]["text"] == "Pistons drive the crankshaft."
 
 
-def test_an_answer_of_only_citations_is_asked_once_more(vault):  # D20 M3 (Q47's "[3]")
+def test_an_answer_of_only_citations_is_asked_once_more(vault):  # an answer of only "[3]"
     s = Silent(["[1]"], ["Pistons [1]."])
     try:
         cid, ev = _turn(vault, None, "car motor", s.runner())

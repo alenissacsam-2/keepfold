@@ -1,4 +1,4 @@
-"""R71 B8: while a tool call runs, the background loops (index scan, graph fill, embedding fill)
+"""while a tool call runs, the background loops (index scan, graph fill, embedding fill)
 rest between units of work, so the call does not wait for the GIL behind them. The gate is a
 counter; a loop rests a bounded number of times and goes on. No test here reads a clock: a
 patched sleep counts the rests."""

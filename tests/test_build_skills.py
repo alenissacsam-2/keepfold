@@ -41,7 +41,7 @@ def test_build_writes_both_variants(tmp_path):
 
 
 def test_no_gate_left(tmp_path):
-    """SPEC §0 U4: Keepfold is always on, so nothing shipped may gate it behind /keepfold."""
+    """U4: Keepfold is always on, so nothing shipped may gate it behind /keepfold."""
     code, zpath = bs.build(ROOT / "skills" / "keepfold" / "SKILL.md", tmp_path)
     with zipfile.ZipFile(zpath) as z:
         bodies = [code.read_text(encoding="utf-8"), z.read("keepfold/SKILL.md").decode("utf-8")]

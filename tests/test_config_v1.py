@@ -1,4 +1,4 @@
-"""Gate G17, the settings file: config.yaml.bak is the last copy that parsed, a version above 1 is
+"""Gate, the settings file: config.yaml.bak is the last copy that parsed, a version above 1 is
 refused, the click-only restore, doctor's unknown-key WARN, and no broken line's text anywhere."""
 
 import json

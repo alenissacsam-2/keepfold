@@ -1,4 +1,4 @@
-"""R58 T6: the brain's nearest-page table and bridge pairs after a few changed pages equal a full
+"""T6: the brain's nearest-page table and bridge pairs after a few changed pages equal a full
 search's; MEMO keeps the table across a restart; the night pass `brain` refreshes it; the first
 rows come from the mapped float32 file. Fixture vaults and synthetic vectors only."""
 
