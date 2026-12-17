@@ -23,7 +23,7 @@ __all__ = (
 )
 
 
-log = logging.getLogger("keepfold.session")
+log = logging.getLogger("keepfold.session")  # one name for the whole package, as before the split
 
 TMP_EVERY_S = 3600  # sweep_tmp runs at most this often per vault in a process
 INDEX_LOCK_AGE_S = 600  # a younger .git/index.lock may be a commit running now

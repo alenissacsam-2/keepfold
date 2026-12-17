@@ -19,7 +19,7 @@ from . import ending, ownership, session_model
 __all__ = ("SessionManager",)
 
 
-log = logging.getLogger("keepfold.session")
+log = logging.getLogger("keepfold.session")  # one name for the whole package, as before the split
 
 
 class SessionManager:

@@ -31,7 +31,7 @@ __all__ = (
 )
 
 
-log = logging.getLogger("keepfold.session")
+log = logging.getLogger("keepfold.session")  # one name for the whole package, as before the split
 
 
 def git_busy(root: Path) -> str | None:
@@ -247,9 +247,8 @@ def _commit_session(
     sessions own are left for those sessions' own commits."""
     events = list(evlog.iter_events())
     owned = ownership._owned(vault, events)
-    for s, ps in ownership.leases(
-        vault
-    ).items():  # #53: what their processes wrote with no change event
+    # what each open session's process wrote with no change event naming it (its lease)
+    for s, ps in ownership.leases(vault).items():
         owned.setdefault(s, set()).update(vault.root / p for p in ps)
     closed = {e.get("session") for e in events if e.get("kind") == "close"}
     others = set().union(*(ps for s, ps in owned.items() if s != sid and s not in closed))

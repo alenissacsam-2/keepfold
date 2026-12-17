@@ -23,7 +23,7 @@ __all__ = (
 )
 
 
-log = logging.getLogger("keepfold.session")
+log = logging.getLogger("keepfold.session")  # one name for the whole package, as before the split
 
 
 def _state_word(state: str | None) -> str:
