@@ -57,12 +57,13 @@ from datetime import UTC, date, datetime, timedelta
 from urllib.parse import quote, urlencode
 
 from keepfold_business import conn
-from keepfold_business.conn_answer import digest_of, json_object, load_cursor
+from keepfold_business.conn_answer import digest_of, json_object, load_cursor, utc_stamp
 from keepfold_business.conn_sync import (
     Denied,
     NotFound,
     SyncError,
     Transient,
+    client_pair,
     http_now,
     secret_digest,
 )
@@ -136,17 +137,6 @@ def _str(v) -> str:
     return v if isinstance(v, str) else ""
 
 
-def _stamp(s) -> str:
-    """A fixed-width UTC stamp, so strings compare as times; "" for anything that is not one."""
-    try:
-        t = datetime.fromisoformat(s)
-    except ValueError, TypeError:
-        return ""
-    return (
-        (t if t.tzinfo else t.replace(tzinfo=UTC)).astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
-    )
-
-
 def _uid(key) -> str | None:
     m = SCOPE_RE.fullmatch(key) if isinstance(key, str) else None
     return m[1] if m else None
@@ -168,7 +158,7 @@ def _row(d) -> dict | None:
         "uuid": uuid,
         "host": host if isinstance(host, str) and conn.EXT_RE.fullmatch(host) else "",
         "email": _str(d.get("meeting_host_email")).lower(),
-        "stamp": _stamp(d.get("summary_last_modified_time")),
+        "stamp": utc_stamp(d.get("summary_last_modified_time")),
     }
 
 
@@ -178,7 +168,7 @@ def _cursor(raw) -> tuple[str, list[str]]:
     s, ids = d.get("s"), d.get("i")
     if not (
         isinstance(s, str)
-        and (s == "" or _stamp(s) == s)
+        and (s == "" or utc_stamp(s) == s)
         and isinstance(ids, list)
         and all(isinstance(i, str) and UUID_RE.fullmatch(i) for i in ids)
     ):
@@ -233,24 +223,7 @@ class Zoom:
     def auth(self, secret: bytes, http) -> dict[str, str]:
         """Checks the credential for this turn (`bad_credential` at once, before any request) and
         returns no header: every call carries its own token."""
-        try:
-            cred = json.loads(secret)
-            cid, sec = cred["client_id"], cred["client_secret"]
-            if not (
-                isinstance(cid, str)
-                and isinstance(sec, str)
-                and cid
-                and sec
-                and cid.isascii()
-                and sec.isascii()
-                and cid.isprintable()
-                and sec.isprintable()
-                and ":" not in cid
-                and set(cred) <= {"client_id", "client_secret"}
-            ):
-                raise ValueError
-        except ValueError, KeyError, TypeError:
-            raise Denied("bad_credential") from None
+        cid, sec = client_pair(secret, strict=True)
         self._basic = base64.b64encode(f"{cid}:{sec}".encode("ascii")).decode("ascii")
         self._fp = secret_digest(secret)
         return {}
@@ -403,10 +376,7 @@ class Zoom:
             h = d.get("meeting_host_id") if d else None
             host = h if isinstance(h, str) else ""
         readers = {conn.principal(self.cid, "u", host)} if host in self._active(http) else set()
-        digest = digest_of(*sorted(readers))
-        if digest == etag:
-            raise conn.Unchanged
-        return conn.Acl(scope, frozenset(readers), False, digest)
+        return conn.acl_unless_unchanged(scope, readers, etag, digest_of(*sorted(readers)))
 
     # -- changes
 
@@ -454,7 +424,7 @@ class Zoom:
             "",
             "",
             "external",
-            _stamp(d.get("summary_last_modified_time")),
+            utc_stamp(d.get("summary_last_modified_time")),
         )
 
     def identities(self, http) -> list[tuple[str, str, str]]:
