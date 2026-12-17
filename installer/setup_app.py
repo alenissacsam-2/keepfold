@@ -18,7 +18,6 @@ import json
 import os
 import queue
 import shutil
-import stat
 import subprocess
 import sys
 import threading
@@ -31,6 +30,7 @@ import app_exe
 import setup_progress as sp
 from setup_acl import lock_down
 from setup_appdata import appdata
+from setup_delete import _delete, _force, remove_later
 from setup_locations import (
     installed_dir,
     old_default_dir,
@@ -42,7 +42,6 @@ from setup_locations import (
 from setup_names import (
     ABOUT,
     AUTOSTART_NAME,
-    DETACHED,
     EXE,
     KEPT,
     LOG,
@@ -377,11 +376,6 @@ def drop_old_pythons(d: Path, say) -> None:
             )
 
 
-def _force(func, path, _exc):  # uv's Python ships read-only files
-    os.chmod(path, stat.S_IWRITE)
-    func(path)
-
-
 # ---- an upgrade over Cortex (0.6.1 and older) -----------------------------------------------
 
 
@@ -483,14 +477,6 @@ def carry_over(d: Path, say) -> None:
             say("Start at login now starts Keepfold's browse receiver")
         drop_task(OLD_LOGIN)
         say("removed the old Task Scheduler entry")
-
-
-def _delete(path: Path) -> None:
-    """Delete a file, or a folder with everything in it (uv's Python ships read-only files)."""
-    if path.is_dir():
-        shutil.rmtree(path, onexc=_force)
-    else:
-        path.unlink()
 
 
 def _remove_old_program(old: Path, d: Path, say) -> bool:
@@ -617,18 +603,6 @@ def uninstall(d: Path, opts: argparse.Namespace, say) -> bool:
             say(f"{d} still holds files Keepfold did not make; they were kept.")
     say(f"Keepfold was removed from {d}. {KEPT}")
     return later
-
-
-def remove_later(d: Path) -> None:
-    """A running exe cannot delete itself: cmd retries for 30 s after we exit, deleting only
-    the setup (either name) and then the folder if it is empty (never anything else in it)."""
-    new, old = d / EXE, d / OLD_EXE
-    subprocess.Popen(
-        f"cmd /c for /l %i in (1,1,30) do @(ping -n 2 127.0.0.1 >nul & "
-        f'del /f /q "{new}" 2>nul & del /f /q "{old}" 2>nul & '
-        f'if not exist "{new}" if not exist "{old}" (rmdir "{d}" 2>nul & exit))',
-        creationflags=DETACHED | NO_WINDOW,
-    )
 
 
 # ---- the window -----------------------------------------------------------------------------

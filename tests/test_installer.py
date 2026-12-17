@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "installer"))  # setup_app imports app_exe from beside it
 import app_exe  # noqa: E402
 import setup_acl  # noqa: E402
+import setup_delete  # noqa: E402
 import setup_locations  # noqa: E402
 import setup_names  # noqa: E402
 import setup_processes  # noqa: E402
@@ -40,6 +41,7 @@ SETUP_MODULES = (
     setup_registry,
     setup_processes,
     setup_acl,
+    setup_delete,
 )
 
 
