@@ -160,6 +160,8 @@ def _missing(ref: str) -> dict:
 
 
 class TeamHooks:
+    """The seam the core MCP server calls around each tool call, for one token's server."""
+
     home_reads = False
     VIA = "mcp"  # the audit records' `via` (rest.py's subclass says "rest")
 
@@ -171,6 +173,7 @@ class TeamHooks:
     # ---- who, now ----------------------------------------------------------------------------
 
     def caller(self) -> Caller:
+        """The caller (this token's principal and its current View) for the core gate."""
         return Caller(self.principal, self.view)
 
     def refresh(self) -> View:
@@ -188,6 +191,7 @@ class TeamHooks:
     # ---- the ServerHooks seam ----------------------------------------------------------------
 
     def before(self, name: str, kwargs: dict) -> dict | None:
+        """Before a tool call: a refusal, the shared answer to a shared read or write, or None."""
         try:
             self.refresh()
         except Exception as e:  # noqa: BLE001  (Denied, or team.db unreadable: fail closed)
@@ -208,6 +212,7 @@ class TeamHooks:
         return None if out is None else unecho(name, kwargs, out)
 
     def after(self, name: str, kwargs: dict, out: dict) -> dict:
+        """After a tool call: add the readable spaces' results to `out` and audit the call."""
         n = 0
         one = name == "keepfold_find" and kwargs.get("space") is not None  # drops personal hits
         if (
@@ -224,6 +229,7 @@ class TeamHooks:
         return unecho(name, kwargs, out)
 
     def params(self, name: str) -> dict[str, tuple[object, object, str]]:
+        """The extra `space` parameter this server adds to a tool."""
         if name == "keepfold_find":
             return {
                 "space": (
@@ -235,6 +241,7 @@ class TeamHooks:
         return {"space": (str | None, None, self.space_help())} if name in WRITE_TOOLS else {}
 
     def instructions(self, client: str) -> str:
+        """The server instructions the team server gives every client."""
         return INSTRUCTIONS
 
     async def tools_list(self, ctx, call_next):
@@ -259,6 +266,7 @@ class TeamHooks:
         return out
 
     def space_help(self) -> str:
+        """The text of the `space` parameter: the spaces the caller may write now."""
         mine = ", ".join(sorted(self.view.write)) or "none"
         return (
             "A shared space to save into instead of the user's own Keepfold; a steward "

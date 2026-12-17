@@ -141,6 +141,7 @@ class Registry:
                     await anyio.to_thread.run_sync(_finish, e)
 
     async def get(self, tg, p: Principal, view: View, instance: str) -> _Entry:
+        """The server entry of this token and instance, built and started on first use."""
         key = (p.token_id or "", instance)
         with self._lock:
             if (e := self._entries.get(key)) is not None:

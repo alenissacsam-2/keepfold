@@ -342,6 +342,7 @@ class ImportRefused(ValueError):
 
 
 def default_target(key: str, value: str, live: dict[str, str]) -> str:
+    """Where a scope value goes when the map names none: a person, an unclaimed area or skip."""
     if key != "user":
         return "skip"
     if value.lower() in live:
@@ -369,6 +370,7 @@ def check_target(target, sids: set[str]) -> str:
 
 
 def load_map(path: Path, tool: str, sids: set[str]) -> dict[tuple[str, str], str]:
+    """The edited scope map as {(key, value): target}; ImportRefused if it is not this tool's."""
     from ruamel.yaml import YAML, YAMLError
 
     try:
@@ -491,9 +493,11 @@ class Router:
         self.records = 0
 
     def target(self, key: str, value: str) -> str:
+        """The map's target for (key, value), else its default."""
         return self.rows.get((key, value)) or default_target(key, value, self.live)
 
     def dest(self, rec: memrec.Record) -> str:
+        """The first target of a record that is not skip: its scope keys in ORDER, then its tags."""
         for k in ORDER:
             if (v := rec.scope.get(k)) and (t := self.target(k, v)) != "skip":
                 return t
@@ -503,6 +507,7 @@ class Router:
         return "skip"
 
     def add(self, key: tuple[str, str], rec: memrec.Record, counter: str) -> None:
+        """Put `rec` in bucket `key`, counted under `counter` (a full area counts `over_cap`)."""
         if key[0] == "u" and len(self.buckets[key]) >= MAX_AREA_RECORDS:
             self.n["over_cap"] += 1
             return
@@ -510,6 +515,7 @@ class Router:
         self.n[counter] += 1
 
     def place(self, rec: memrec.Record) -> None:
+        """Route one masked record to a person, an unclaimed area or a space, or count why not."""
         self.records += 1
         if self.records > MAX_RECORDS:
             self.n["over_cap"] += 1
@@ -531,6 +537,7 @@ class Router:
             self.n["no_target"] += 1
 
     def to_space(self, sid: str, rec: memrec.Record) -> None:
+        """Route a record for space `sid`: no chat, a held one held back, a claim as a page."""
         if rec.kind == "chat":
             self.n["chat_to_space"] += 1
         elif self.held(rec):
@@ -541,6 +548,7 @@ class Router:
             self.add(("s", sid), rec, "to_space")
 
     def held(self, rec: memrec.Record) -> bool:
+        """Is `rec` private or caught by the personal-info screen? Counts why."""
         if rec.tier_hint == "private" or rec.status == "held" or rec.category.lower() == "health":
             self.n["held_private"] += 1
             return True
@@ -568,6 +576,7 @@ class Router:
         self.n["held_dropped"] += 1
 
     def role(self, rec: memrec.Record) -> None:
+        """Note a person record's role as a grant on its mapped space, else count it listed."""
         form, _, sid = self.dest(rec).partition(":")
         uid = self.live.get(rec.extra.get("email", "").strip().lower())
         role = rec.extra.get("role", "").strip().lower()
@@ -973,6 +982,7 @@ def claim(root: Path, email: str, source_user: str, actor: str = "cli", via: str
 
 
 def drop(root: Path, source_user: str, actor: str = "cli", via: str = "cli") -> int:
+    """Delete a source user's waiting unclaimed area; returns the lines dropped."""
     if not _source_user_ok(source_user):
         raise ImportRefused("not a source user id")
     d = _area(root, _hid(root, source_user))

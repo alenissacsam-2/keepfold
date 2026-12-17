@@ -21,6 +21,8 @@ class ConfigError(ValueError):
 
 @dataclass(frozen=True)
 class TeamConfig:
+    """Every team.yaml setting; `extra` keeps the keys this version does not know."""
+
     hosts: tuple[str, ...] = ("localhost", "127.0.0.1")  # the Host header allowlist, and cert SANs
     bind: str = "0.0.0.0"
     port: int = DEFAULT_PORT
@@ -45,6 +47,7 @@ class TeamConfig:
 
 
 def path(root: Path) -> Path:
+    """Where team.yaml of the team root lives."""
     return Path(root) / FILE
 
 
@@ -211,6 +214,7 @@ def unclaimed_days(c: TeamConfig) -> int:
 
 
 def from_dict(data: dict) -> TeamConfig:
+    """A checked TeamConfig from parsed team.yaml; ConfigError for a value it cannot run with."""
     known = {f.name for f in fields(TeamConfig)} - {"extra"}
     kw = {k: v for k, v in data.items() if k in known}
     for k in ("hosts", "oidc", "saml", "webhooks", "zero_egress_except_connectors"):
@@ -241,6 +245,7 @@ def load(root: Path) -> TeamConfig:
 
 
 def save(root: Path, cfg: TeamConfig) -> None:
+    """Write the settings (and the unknown keys) back to team.yaml."""
     import io
 
     from ruamel.yaml import YAML

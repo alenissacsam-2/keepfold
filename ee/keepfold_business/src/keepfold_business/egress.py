@@ -26,6 +26,8 @@ from keepfold import egress as core
 
 
 class Egress(NamedTuple):
+    """One entry of the egress registry: what the package sends, where, and when."""
+
     module: str  # path under kb/
     dest: str
     what: str

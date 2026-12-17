@@ -177,6 +177,7 @@ async def _run_job(job: Job, pin: dict) -> None:
 def build_app(
     root: Path, cfg: TeamConfig, routers: Iterable = (), jobs: Iterable[Job] = ()
 ) -> Starlette:
+    """The Starlette app: the routes of `routers`, the guard, and `jobs` run in its lifespan."""
     root, jobs = Path(root), list(jobs)
     pin = pinned_config(root, cfg)
 

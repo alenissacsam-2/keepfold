@@ -33,6 +33,8 @@ _WORD = re.compile(r"^[a-z_]{1,32}$")
 
 @dataclass(frozen=True)
 class Route:
+    """One read-only list route of a vendor: its path, what it POSTs, and whether it pages."""
+
     name: str  # the output file is <name>.jsonl, and the answer's list is under this key
     path: str  # `{ns}` is the quoted namespace
     body: dict | None  # POSTed as JSON; None for a GET
@@ -42,6 +44,8 @@ class Route:
 
 @dataclass(frozen=True)
 class Vendor:
+    """A memory tool whose export can be fetched: its one host and its routes."""
+
     host: str
     routes: tuple[Route, ...]
 

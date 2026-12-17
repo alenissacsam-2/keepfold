@@ -101,6 +101,7 @@ class RestContext(Context):
 
     @property
     def session(self):
+        """A stand-in session: it names the client and cannot send a request to the user."""
         return SimpleNamespace(
             client_params=SimpleNamespace(client_info=SimpleNamespace(name=self._client)),
             can_send_request=False,
@@ -109,6 +110,7 @@ class RestContext(Context):
 
     @property
     def client_capabilities(self):
+        """None: a REST call has no client capabilities."""
         return None
 
 
@@ -158,6 +160,8 @@ def exposed(server) -> dict[str, dict]:
 
 
 class Rest(_Auth):
+    """The REST API's gate and tool calls: the MCP mount's token check plus a rate limit."""
+
     def __init__(self, root: Path, store, registry: Registry):
         super().__init__(root, store, via="rest")
         self.registry = registry
@@ -198,6 +202,7 @@ class Rest(_Auth):
         return r
 
     async def entry(self, request: Request, p: Principal, view: View):
+        """The token's own core server (a registry entry), or the 401 for a token just revoked."""
         e = await self.registry.get(request.app.state.task_group, p, view, INSTANCE)
         if e.closed:  # revoked between the check and here
             return self._shaped(
@@ -210,6 +215,7 @@ class Rest(_Auth):
     # ---- one tool call ---------------------------------------------------------------------------
 
     async def call(self, request: Request, name: str, args: dict, got=None) -> Response:
+        """Run tool `name` with `args` as the token's user (`got`: the gate's result, if run)."""
         got = got or await self.gate(request)  # `got`: the caller already ran the gate
         if isinstance(got, Response):
             return got
@@ -257,6 +263,7 @@ class Rest(_Auth):
     # ---- openapi ---------------------------------------------------------------------------------
 
     def openapi(self, server, off: frozenset[str]) -> dict:
+        """The OpenAPI document for the tools the caller's app has not had turned off (`off`)."""
         if self._schemas is None:
             schemas = copy.deepcopy(exposed(server))
             for s in schemas.values():  # the live text names the first caller's spaces

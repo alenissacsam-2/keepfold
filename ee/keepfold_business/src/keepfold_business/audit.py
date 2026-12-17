@@ -156,7 +156,7 @@ _KEY = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
 
 
 class AuditError(ValueError):
-    pass
+    """An audit record or the chain was refused; the text never holds a value."""
 
 
 def _dir(root: Path) -> Path:

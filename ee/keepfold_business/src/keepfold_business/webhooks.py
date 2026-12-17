@@ -115,6 +115,7 @@ def _wants(ep: dict, action: str) -> bool:
 
 
 def sign(secret: str, timestamp: int | str, body: bytes) -> str:
+    """The `v1=<hex>` HMAC-SHA256 signature of `<timestamp>.<body>` under `secret`."""
     mac = hmac.new(secret.encode(), f"{timestamp}.".encode() + body, hashlib.sha256)
     return "v1=" + mac.hexdigest()
 
