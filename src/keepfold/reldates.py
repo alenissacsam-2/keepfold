@@ -113,8 +113,8 @@ _RULES = [
 
 
 @functools.cache
-def _pack() -> tuple[re.Pattern, tuple]:
-    """(a gate that matches any text a pack rule could read, those rules): the pack languages'
+def _pack() -> tuple[frozenset, tuple]:
+    """(the gate's words, those rules): the pack languages'
     "yesterday", "tomorrow", the day before and after, and "next" or "last" before a weekday
     (`dates.weekdays`). Tried after `_RULES`, so a text they read is read as before."""
     rules, needles = [], set()
@@ -143,18 +143,19 @@ def _pack() -> tuple[re.Pattern, tuple]:
                 lambda m, t, s, f=f: f(t, weekday[m[1].casefold()]),
                 ws | weekday.keys(),
             )
-    return re.compile(dates._alt(needles) or "(?!)", re.IGNORECASE), tuple(rules)
+    return frozenset(needles), tuple(rules)
 
 
 def resolve(text: str, said: date) -> list[Found]:
     """The relative days `text` names, said on `said`, in the order they sit in the text."""
     out: list[Found] = []
-    gate, pack_rules = _pack()
+    needles, pack_rules = _pack()
+    rules = [*_RULES, *pack_rules] if dates._holds(needles, text) else _RULES
     for sentence in _SENTENCE.split(text):
         taken: list[tuple[int, int]] = []
         got: list[tuple[int, Found]] = []
         scan = sentence.replace("।", " ").replace("॥", " ")  # the danda sits in the word block
-        for rx, f in [*_RULES, *pack_rules] if gate.search(scan) else _RULES:
+        for rx, f in rules:
             for m in rx.finditer(scan):
                 if any(m.start() < b and a < m.end() for a, b in taken):
                     continue

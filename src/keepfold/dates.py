@@ -11,6 +11,7 @@ import re
 from datetime import date, timedelta
 
 from keepfold import langpack
+from keepfold.textnorm import WORD_RE
 
 # whole month names or their short forms only: "market", "decisions" or "novel" are not months
 _M = (
@@ -617,8 +618,13 @@ def _alt(words) -> str:
 
 
 def _needles(words) -> set[str]:
-    """The longest word of each phrase: a text holding none of them holds no phrase."""
-    return {max(w.replace("{n}", "").split(), key=len) for w in words}
+    """The longest word of each phrase, lower-cased: a text with none of them as a word holds no
+    phrase. A token set is the gate because a regex of 250 words costs 20 times as much."""
+    return {max(w.replace("{n}", "").split(), key=len).lower() for w in words}
+
+
+def _holds(needles: frozenset, text: str) -> bool:
+    return not needles.isdisjoint(WORD_RE.findall(text.lower()))
 
 
 def _day_of(m, month: dict, t: date) -> date:
@@ -627,8 +633,9 @@ def _day_of(m, month: dict, t: date) -> date:
 
 
 @functools.cache
-def _pack() -> tuple[re.Pattern, tuple]:
-    """(a gate that matches any text one of the rules could read, the rules in order)."""
+def _pack() -> tuple[frozenset, tuple]:
+    """(the gate's words: a text holding none of them as a word is read by no rule, the rules in
+    order)."""
 
     def words(key: str) -> frozenset:
         return langpack.merged("dates", key) - _PACK_SKIP
@@ -689,16 +696,15 @@ def _pack() -> tuple[re.Pattern, tuple]:
             lambda m, t: (t - ((t.weekday() - weekday[m[1].casefold()]) % 7 or 7) * _D,) * 2,
             weekday,
         )
-    gate = re.compile(_alt(needles) or "(?!)", re.IGNORECASE)
-    return gate, tuple(rules)
+    return frozenset(needles), tuple(rules)
 
 
 def _when(
     text: str, today: date, first: date | None = None
 ) -> tuple[date, date, tuple[int, int]] | None:
     """As `when`, with the matched span."""
-    gate, pack_rules = _pack()
-    for rx, f in [*_RULES, *pack_rules] if gate.search(text or "") else _RULES:
+    needles, pack_rules = _pack()
+    for rx, f in [*_RULES, *pack_rules] if _holds(needles, text or "") else _RULES:
         if m := rx.search(text or ""):
             try:
                 lo, hi = f(m, today)

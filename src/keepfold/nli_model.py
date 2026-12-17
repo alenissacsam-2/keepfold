@@ -156,10 +156,10 @@ _ML_ROMAN = frozenset("aanu und undu illa alla ente njan".split())
 
 
 @functools.cache
-def _marker_forms() -> dict[str, str]:
-    """{marker: form} of the language packs (Bengali, Urdu, Marathi, Telugu, Tamil, Nepali):
-    "bn-roman" for a marker in Latin letters, "bn-beng" for one in script. A marker that two packs
-    hold names neither (it would be a guess)."""
+def _marker_forms() -> tuple[dict[str, str], frozenset[str]]:
+    """({marker: form}, the markers) of the language packs (Bengali, Urdu, Marathi, Telugu, Tamil,
+    Nepali): "bn-roman" for a marker in Latin letters, "bn-beng" for one in script. A marker that
+    two packs hold names neither (it would be a guess)."""
     forms: dict[str, str | None] = {}
     for code, words in langpack.per_pack("markers").items():
         script = langpack.load(code)["@meta"]["scripts"][0].lower()
@@ -167,17 +167,20 @@ def _marker_forms() -> dict[str, str]:
             form = f"{code}-{'roman' if w.isascii() else script}"
             w = w.casefold()
             forms[w] = form if forms.get(w, form) == form else None
-    return {w: f for w, f in forms.items() if f}
+    named = {w: f for w, f in forms.items() if f}
+    return named, frozenset(named)
 
 
 def _marked(text: str, latin: set[str]) -> str | None:
     """The pack form whose markers `text` holds most of (the first found on a tie), else None.
     `latin`: the lower-case Latin words of `text`."""
-    marks = _marker_forms()
-    found = [marks[w] for w in latin if w in marks]
+    marks, words = _marker_forms()
     if not text.isascii():
-        found += [marks[w] for w in WORD_RE.findall(text.casefold()) if w in marks]
-    return max(found, key=found.count) if found else None
+        latin = latin | set(WORD_RE.findall(text.casefold()))
+    if latin.isdisjoint(words):
+        return None
+    found = [marks[w] for w in latin if w in marks]
+    return max(found, key=found.count)
 
 
 def form_of(text: str) -> str:
@@ -191,7 +194,13 @@ def form_of(text: str) -> str:
     words = set(re.findall(r"[a-z]+", text.casefold()))
     if words & _HI_ROMAN:
         return "hi-roman"
-    return "ml-roman" if words & _ML_ROMAN else _marked(text, words) or "en"
+    if words & _ML_ROMAN:
+        return "ml-roman"
+    return (
+        "en"
+        if text.isascii() and words.isdisjoint(_marker_forms()[1])
+        else _marked(text, words) or "en"
+    )
 
 
 # ---- scoring ------------------------------------------------------------------------------

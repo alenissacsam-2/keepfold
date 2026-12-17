@@ -61,6 +61,8 @@ for _frame in langpack.merged("frames", "script") | langpack.merged("frames", "r
         _FRAMES.setdefault(_run[0], []).append(_run)
 for _runs in _FRAMES.values():
     _runs.sort(key=len, reverse=True)
+_FRAME_HEADS = frozenset(_FRAMES)
+_DROP = QUESTION_WORDS | PACK_STOP  # the words a query leaves (unless nothing else is left)
 
 # Chinese question words and sentence-final particles (Simplified and Traditional), glued to
 # the content in a Han run; idea from textfold. Longest first; a particle only at the run's
@@ -89,11 +91,9 @@ def _words(query: str) -> list[str]:
     ZH_QUESTION)."""
     tokens = WORD_RE.findall(normalize_for_search((query or "").lower()))
     words = [t for t in tokens if t not in STOPWORDS]
-    if _FRAMES.keys() & set(tokens):
-        tokens = _unframed(tokens)
-    kept = [
-        t for t in tokens if t not in STOPWORDS and t not in QUESTION_WORDS and t not in PACK_STOP
-    ]
+    kept = [t for t in words if t not in _DROP]
+    if not _FRAME_HEADS.isdisjoint(tokens):
+        kept = [t for t in _unframed(tokens) if t not in STOPWORDS and t not in _DROP]
     kept = [s for t in kept if (s := ZH_QUESTION.sub("", t) if HAN_RE.search(t) else t)]
     return kept or words
 
