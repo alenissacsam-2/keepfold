@@ -1,19 +1,19 @@
-"""Sure band only (D30's N5): the night's `file` pass, embeddings first.
+"""Sure band only: the night's `file` pass, embeddings first.
 
 An unfiled, non-private chat page (`topics.chat_app`, the rule the brain's "Unsorted chats"
 ring uses too) is filed when its chunk-0 vector sits at the model's floor or above to a hub's
 member centroid (`topics.filing`: per embedding model): under the lowest common ancestor of
 every hub within the model's margin of the best (`topics.attach`'s LCA back-off), never the
 root. A coding-agent session (its `Source:` is a coding agent) goes under the Projects topic
-(D8 Q5) when the vault has a hub titled Projects, or the hub a Projects card made; the pass never
-creates one (a new hub is a (b) card). Each filing goes through `night.record.file`: a keyed
+when the vault has a hub titled Projects, or the hub a Projects card made; the pass never
+creates one (a new hub needs a card). Each filing goes through `night.record.file`: a keyed
 `filed` event holding `prev`, then topics.place's writes, then the ledger row.
 
 Left out: the unsure band (UNSURE up to the floor, or an LCA at the root) and the chats below it
 stay in the ring and become Review cards (night.cards), which change nothing until the owner
 answers; a page the owner unfiled or undid, or a card set aside or left alone, is never filed
 again (`left_alone`). Private pages are not in the index, and record refuses them. The gate
-(D8 §5.2): an embedder already in memory, or the PC idle for titles.IDLE_S and plugged in, when
+an embedder already in memory, or the PC idle for titles.IDLE_S and plugged in, when
 the pass loads one itself as background work (`semantic.background`), never a download; else
 the tick waits and says why (WAIT_IDLE, WAIT_MODEL). A tick files at most CAP chats and stops
 between batches at its deadline."""
@@ -32,8 +32,8 @@ from keepfold.night.ledger import Ledger
 from keepfold.vault import Vault
 
 PASS = "file"
-LABEL = "File into topics"  # D8 §10's Status row
-UNSURE = 0.71  # D8 §5.2: the unsure band runs from here to the model's floor
+LABEL = "File into topics"  # the Status row
+UNSURE = 0.71  # the unsure band runs from here to the model's floor
 CAP = 200  # chats filed per tick
 # A failed filing: record.settle keeps a VaultError from the write as its type name only, and a
 # missing hub or page records "VaultError" as do the vault lock's timeout and _mutate's "keeps
@@ -56,7 +56,7 @@ def band(a: topics.Attach) -> tuple[str, str | None]:
 
 
 def left_alone(events, ledger: Ledger, hubs, now: float | None = None) -> set[str]:
-    """Pages the night does not file now (D8 §6.3 rule 4): the latest live `filed` entry is by
+    """Pages the night does not file now the latest live `filed` entry is by
     hand or an Undo, a filing of it was voided, or its ledger row is past todo (done: filed
     once, so an unfiled page now was unfiled by the owner), save a failed row `retry` allows;
     and chats a Review card set aside or left alone (night.cards.answers). `hubs`: the hub ids

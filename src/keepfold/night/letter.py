@@ -1,12 +1,12 @@
-"""D8 §7 (PLAN §13.2 idea 2): the morning letter, a fold over events built when it is asked for.
-Nothing is stored (I3): every count is a fold over day D−1's live, in-effect night events
+"""The morning letter, a fold over events built when it is asked for.
+Nothing is stored: every count is a fold over day D−1's live, in-effect night events
 (keepfold.undo) plus the night ledger's backlog, read at call time.
 
-Lines, in D8 §7.1's order, each left out at zero (so at most MAX_LINES):
+Lines, in this order, each left out at zero (so at most MAX_LINES):
 - filed: the night `filed` items still in effect, as chats and the hubs they went under;
 - found: the night's guesses still in effect (night.extract's FACTS producer) plus its lines
   still waiting in Review (its `propose` changes), the latter "to confirm";
-- stale: open `still_true` proposals (D8 §5.4's age pass; none on main yet);
+- stale: open `still_true` proposals (no age pass exists yet);
 - pages: open decision and project proposals (night.proposals);
 - backlog: chats the extract pass has not settled, or "You're all caught up." at none; only
   when something happened, and only once the ledger exists (the night has run);
@@ -15,10 +15,10 @@ No line, no card (`lines` empty). Left out: "grew" (no pass makes a hub yet, and
 topic's label is not a public hub title), the ETA (the ledger keeps no rates yet) and "Since
 <weekday>" (no dismissal is kept).
 
-On a Sunday `week` holds D8 §7.2's weekly line over D−7..D−1, with the id of that week's
+On a Sunday `week` holds the weekly line over D−7..D−1, with the id of that week's
 rollup page (rollups.render_week builds it) for its link.
 
-Privacy (I4): counts and public hub titles only (`render.plain`, HUB_CHARS); never fact text,
+Privacy: counts and public hub titles only (`render.plain`, HUB_CHARS); never fact text,
 chat titles or proposal titles. `note` is the notification: counts only, no title at all."""
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ FACTS, PASS = "night_facts", "extract"  # night.extract's FACTS and PASS (its im
 READ_EXT = ("t0.1", "tags.1")  # night.extract's EXT and EXT_TAGS: a chat the night read
 SETTLED = ("done", "skip", "owner")  # status.capture_row's settled extract rows
 PAGES, STALE = ("decision", "project"), ("still_true",)
-SLEPT = 0.8  # D8 §7.1: "While you slept" when this share of events falls 22:00-07:00 local
+SLEPT = 0.8  # "While you slept" when this share of events falls 22:00-07:00 local
 MORNING = (4, 12)  # the Morning card: from the 04:00 rollover to noon
 STOPPED = {"file": "Filing", "extract": "Reading chats"}
 
@@ -152,7 +152,7 @@ def _title(evs: list[dict], tz) -> str:
 
 
 def build(vault, now: datetime | None = None, tz=None, events=None) -> dict:
-    """The letter for the Keepfold day of `now` (D8 §7): {day (D−1), title, lines: [{id, text,
+    """The letter for the Keepfold day of `now` {day (D−1), title, lines: [{id, text,
     n}], week, morning}. `morning`: whether the Morning card shows now."""
     now = now or datetime.now(UTC)
     today, day = local_day(now, tz), undo.last_night(now, tz)
@@ -218,7 +218,7 @@ def build(vault, now: datetime | None = None, tz=None, events=None) -> dict:
 
 
 def _week(vault, fold: undo.Fold, events, rows, now: datetime, tz) -> dict | None:
-    """Sunday's weekly line (D8 §7.2) over the seven Keepfold days before `now`'s; else None."""
+    """Sunday's weekly line over the seven Keepfold days before `now`'s; else None."""
     today = date.fromisoformat(local_day(now, tz))
     if today.weekday() != 6:
         return None
@@ -256,7 +256,7 @@ def _week(vault, fold: undo.Fold, events, rows, now: datetime, tz) -> dict | Non
 
 
 def note(letter: dict) -> str | None:
-    """The notification (D8 §7.3): the letter's counts only, since a toast shows on the lock
+    """The notification: the letter's counts only, since a toast shows on the lock
     screen; None when it has none."""
     say = {
         "filed": lambda n: f"{_n(n, 'chat')} filed",

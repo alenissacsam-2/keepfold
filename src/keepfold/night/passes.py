@@ -1,4 +1,4 @@
-"""The hook for the night passes still to come (D8 cut by D30: no scheduler). A pass registers
+"""The hook for the night passes still to come (no scheduler). A pass registers
 with `register(name, fn, label)`; `run_new(app)` runs each registered pass once at the end of the
 app's chat-import step, through `health.step`, only while `app.night` is on, the vault takes
 writes and no Job runs. A pass is called as `fn(app, until)` and must return by `until` (a
@@ -52,7 +52,7 @@ def _extract(app, until):
     return extract.tick(app, until)
 
 
-register("extract", _extract, "Read chats")  # D8 §10's row name
+register("extract", _extract, "Read chats")
 
 
 def _lint(app, until):
@@ -61,7 +61,7 @@ def _lint(app, until):
     return lint.run(app, until)
 
 
-register("lint", _lint, "Tidy check")  # R16
+register("lint", _lint, "Tidy check")
 
 
 def _file(app, until):
@@ -70,7 +70,7 @@ def _file(app, until):
     return file.run(app, until)
 
 
-register("file", _file, "File into topics")  # N5; D8 §10's row name
+register("file", _file, "File into topics")
 
 
 def _edges(app, until):
@@ -79,7 +79,7 @@ def _edges(app, until):
     return edge_history.run(app, until)
 
 
-register("edges", _edges, "Link history")  # R60 G4: the typed edges' history as events
+register("edges", _edges, "Link history")  # the typed edges' history as events
 
 
 def _brain(app, until):
@@ -88,7 +88,7 @@ def _brain(app, until):
     return brainmap.refresh(app.root, until)
 
 
-register("brain", _brain, "Brain map")  # R58 T6: the brain's nearest-page table, kept current
+register("brain", _brain, "Brain map")  # the brain's nearest-page table, kept current
 
 
 def _ann(app, until):
@@ -97,7 +97,7 @@ def _ann(app, until):
     return ann_usearch.night(app, until)
 
 
-register("ann", _ann, "Fast search index")  # R58 T4u: rebuild a stale usearch index (add-on only)
+register("ann", _ann, "Fast search index")  # rebuild a stale usearch index (add-on only)
 
 
 def _nli(app, until):
@@ -112,4 +112,4 @@ def _nli(app, until):
             model.close()  # the session lives for this tick only
 
 
-register("nli", _nli, "Disagreement check")  # R61: flags statements that disagree (lead copy)
+register("nli", _nli, "Disagreement check")  # flags statements that disagree (lead copy)
