@@ -1,4 +1,4 @@
-"""`keepfold business join` and `leave`: a member's computer joins a team (design §C3).
+"""`keepfold business join` and `leave`: a member's computer joins a team.
 
 `connect` takes the join code (the raw `kft_…` token the team web page shows once; there is no
 other format), fetches the TLS certificates the server presents, and pins the one whose SHA-256
@@ -138,20 +138,58 @@ def connect(
     typed; else `ask(shown fingerprint) -> bool` must say yes; with neither, nothing is trusted.
     `apps`: AI app ids to point at the team (default: every one installed). Returns {url,
     fingerprint, rows (what changed in each app), warnings}. Raises JoinError."""
-    from keepfold import ai_apps, clients
-    from keepfold_business import hook
+    u = _team_url(url)
+    code = _join_code(code)
+    base = f"https://{u.netloc}"
+    ders = chain(u.hostname, u.port or 443)
+    pick = _pinned_certificate(ders, fingerprint, ask)
+    ca = ssl.DER_cert_to_PEM_cert(pick)
+    _check_token(base, code, ca)
+    warnings = [
+        w
+        for w in [
+            _private(
+                _file(TEAM_FILE),
+                json.dumps({"url": base, "token": code, "ca": ca}, indent=2) + "\n",
+            )
+        ]
+        if w
+    ]
+    rows, chosen, warning = _point_apps(base, apps)
+    if warning:
+        warnings.append(warning)
+    return {
+        "url": base,
+        "fingerprint": show(sha(pick)),
+        "rows": rows,
+        "warnings": warnings,
+        "notes": _notes(chosen),
+    }
 
+
+def _team_url(url: str):
+    """The team address, split; JoinError unless it is a plain https URL with a host."""
     u = urlsplit(str(url).strip())
     if u.scheme != "https" or not u.hostname or u.username or u.password:
         raise JoinError("The team address starts with https://.")
+    return u
+
+
+def _join_code(code: str) -> str:
     code = str(code).strip()
     if not CODE_RE.fullmatch(code):
         raise JoinError(
             "That is not a join code: it starts with kft_ (the team page shows it once "
             "when a token is created)."
         )
-    base = f"https://{u.netloc}"
-    ders = chain(u.hostname, u.port or 443)
+    return code
+
+
+def _pinned_certificate(
+    ders: list[bytes], fingerprint: str | None, ask: Callable[[str], bool] | None
+) -> bytes:
+    """The certificate (DER) to pin: the one the typed `fingerprint` names, else the CA the person
+    confirms through `ask`. JoinError when neither is given, or it does not match."""
     if fingerprint is not None:
         want = normalize(fingerprint)
         pick = next((d for d in ders if sha(d) == want), None)
@@ -160,13 +198,19 @@ def connect(
                 f"The server's fingerprint is {show(sha(ders[-1]))}, not the one you "
                 "gave. Nothing was changed; ask the team admin which one is right."
             )
-    elif ask is not None:
-        pick = ders[-1]  # the CA when the server sends one, else its own certificate
-        if not ask(show(sha(pick))):
-            raise JoinError("Not trusted; nothing was changed.")
-    else:
+        return pick
+    if ask is None:
         raise JoinError("Give the server's fingerprint (from the team admin's Settings page).")
-    ca = ssl.DER_cert_to_PEM_cert(pick)
+    pick = ders[-1]  # the CA when the server sends one, else its own certificate
+    if not ask(show(sha(pick))):
+        raise JoinError("Not trusted; nothing was changed.")
+    return pick
+
+
+def _check_token(base: str, code: str, ca: str) -> None:
+    """Ask the server whether it accepts the join code, over the pinned certificate."""
+    from keepfold_business import hook
+
     try:
         status, _ = hook.post(base, code, ca, f"{hook.HOOK_PATH}?client=claude-code", "{}", 8.0)
     except (OSError, http.client.HTTPException) as e:
@@ -178,52 +222,50 @@ def connect(
     if status != 200:
         raise JoinError(f"The server answered {status} to the token check.")
 
-    warnings = [
-        w
-        for w in [
-            _private(
-                _file(TEAM_FILE),
-                json.dumps({"url": base, "token": code, "ca": ca}, indent=2) + "\n",
-            )
-        ]
-        if w
-    ]
+
+def _point_apps(base: str, apps: list[str] | None) -> tuple[list, list, str | None]:
+    """Point each chosen AI app at the team and record what changed, for `leave`: (the rows, the
+    apps chosen, a warning when the record could not be made owner-only)."""
+    from keepfold import ai_apps, clients
+
     override = ai_apps.Override(clients.mcp_command(), ["business", "bridge"], "business hook")
     chosen = [t for t in ai_apps.targets() if apps is None or t.id in apps]
     files = {f: _sha_file(f) for t in chosen for f in ai_apps._app_files(t)}
     start = datetime.now().strftime(ai_apps._STAMP)
     rows = ai_apps.apply_all({t.id: True for t in chosen}, override)
-    try:  # a second join keeps the first one's backups: they hold the personal setup
-        old = {r["file"]: r for r in json.loads(_file(RECORD_FILE).read_text("utf-8"))["files"]}
+    old = _earlier_record()
+    _add_changed_files(old, chosen, files, start)
+    warning = _private(
+        _file(RECORD_FILE), json.dumps({"url": base, "files": list(old.values())}, indent=2)
+    )
+    return rows, chosen, warning or None
+
+
+def _earlier_record() -> dict[str, dict]:
+    """The files an earlier join changed, by path: a second join keeps the first one's backups,
+    which hold the personal setup."""
+    try:
+        return {r["file"]: r for r in json.loads(_file(RECORD_FILE).read_text("utf-8"))["files"]}
     except OSError, ValueError, KeyError, TypeError:
-        old = {}
+        return {}
+
+
+def _add_changed_files(old: dict, chosen: list, before: dict, start: str) -> None:
+    """Add to `old` each file of the chosen apps that the join changed (its hash now differs from
+    `before`), with the backup the join made of it."""
+    from keepfold import ai_apps
+
     for t in chosen:
         for f in ai_apps._app_files(t):
-            if (now := _sha_file(f)) != files[f] and now is not None:
-                old[str(f)] = {
-                    **old.get(
-                        str(f),
-                        {
-                            "app": t.id,
-                            "file": str(f),
-                            "backup": str(ai_apps.first_backup_since(f, start) or "")
-                            if files[f] is not None
-                            else "",
-                        },
-                    ),
-                    "sha": now,
+            if (now := _sha_file(f)) != before[f] and now is not None:
+                first = {
+                    "app": t.id,
+                    "file": str(f),
+                    "backup": str(ai_apps.first_backup_since(f, start) or "")
+                    if before[f] is not None
+                    else "",
                 }
-    if w := _private(
-        _file(RECORD_FILE), json.dumps({"url": base, "files": list(old.values())}, indent=2)
-    ):
-        warnings.append(w)
-    return {
-        "url": base,
-        "fingerprint": show(sha(pick)),
-        "rows": rows,
-        "warnings": warnings,
-        "notes": _notes(chosen),
-    }
+                old[str(f)] = {**old.get(str(f), first), "sha": now}
 
 
 def _notes(chosen: list) -> list[str]:
@@ -251,8 +293,6 @@ def leave() -> dict:
     """Undo `connect`: each file it changed goes back to the backup it made (the file as it was
     before the join), a file the join created goes, and team.json is deleted. A file changed since
     is not overwritten: Keepfold's entries are taken out of it instead. Returns {rows, warnings}."""
-    from keepfold import ai_apps
-
     rec_path, team = _file(RECORD_FILE), _file(TEAM_FILE)
     try:
         rec = json.loads(rec_path.read_text("utf-8")) if rec_path.is_file() else None
@@ -263,31 +303,13 @@ def leave() -> dict:
         f, app = Path(r["file"]), r["app"]
         now = _sha_file(f)
         try:
-            if now is None:
-                continue  # already gone
-            bak = Path(r["backup"]) if r["backup"] else None
-            if now == r["sha"] and bak is None:  # the join made it
-                ai_apps.backup(f)
-                f.unlink()
-                rows.append({"app": app, "file": str(f), "change": "removed"})
-            elif now == r["sha"] and bak.is_file():
-                ai_apps.backup(f)  # a leave can itself be undone
-                atomic.replace(f, bak.read_bytes())
-                rows.append({"app": app, "file": str(f), "change": "restored"})
-            elif app not in removed:  # changed since (or its backup is gone): only Keepfold's go
-                removed.add(app)
-                t = ai_apps.by_id()[app]  # Claude Code's plugin is never uninstalled here
-                rows += [
-                    {"app": app, **x}
-                    for x in (t.remove_team() if hasattr(t, "remove_team") else t.remove())
-                    if x["change"] != "none"
-                ]
-                warnings.append(
-                    f"{f.name} changed since you joined, so Keepfold took its own "
-                    "entries out instead of restoring the old file."
-                )
+            undone, warning = _undo_file(r, f, app, now, removed)
         except (OSError, ValueError, KeyError) as e:
             warnings.append(f"{f}: {e}")
+            continue
+        rows += undone
+        if warning:
+            warnings.append(warning)
     if rec is None:
         warnings.append(
             "No record of the apps' changes was found, so they were not touched: "
@@ -299,6 +321,40 @@ def leave() -> dict:
         except OSError as e:
             warnings.append(f"{p.name} could not be deleted: {e}")
     return {"rows": rows, "warnings": warnings}
+
+
+def _undo_file(
+    r: dict, f: Path, app: str, now: str | None, removed: set[str]
+) -> tuple[list[dict], str | None]:
+    """Undo the join for one recorded file (`now` is its hash): (the rows, a warning). `removed`
+    holds the apps whose Keepfold entries were already taken out."""
+    from keepfold import ai_apps
+
+    if now is None:
+        return [], None  # already gone
+    bak = Path(r["backup"]) if r["backup"] else None
+    if now == r["sha"] and bak is None:  # the join made it
+        ai_apps.backup(f)
+        f.unlink()
+        return [{"app": app, "file": str(f), "change": "removed"}], None
+    if now == r["sha"] and bak.is_file():
+        ai_apps.backup(f)  # a leave can itself be undone
+        atomic.replace(f, bak.read_bytes())
+        return [{"app": app, "file": str(f), "change": "restored"}], None
+    if app in removed:  # changed since (or its backup is gone): only Keepfold's go
+        return [], None
+    removed.add(app)
+    t = ai_apps.by_id()[app]  # Claude Code's plugin is never uninstalled here
+    rows = [
+        {"app": app, **x}
+        for x in (t.remove_team() if hasattr(t, "remove_team") else t.remove())
+        if x["change"] != "none"
+    ]
+    warning = (
+        f"{f.name} changed since you joined, so Keepfold took its own "
+        "entries out instead of restoring the old file."
+    )
+    return rows, warning
 
 
 def _say(res: dict) -> None:
