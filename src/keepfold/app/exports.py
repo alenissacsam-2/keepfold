@@ -1,4 +1,4 @@
-"""B2-b: a chat export the owner downloaded, noticed in Downloads and offered on Home.
+"""A chat export the owner downloaded, noticed in Downloads and offered on Home.
 
 Claude Desktop and claude.ai chats have no transcript on disk; the account's data export is
 the complete copy. The app looks at the .zip files directly in Downloads (a stat, then the
@@ -7,7 +7,7 @@ a minute, and only while `app.chat_import` is on. What was offered and answered 
 ~/.keepfold/desktop.json (`desktop.save_state`), keyed by path, mtime and size, so a zip
 downloaded again under the same name counts as new.
 
-T11: the card shows the site the zip came from (its Mark of the Web, `where_from`), and a zip
+The card shows the site the zip came from (its Mark of the Web, `where_from`), and a zip
 whose mark names a site other than the service its member names claim is never offered.
 """
 
@@ -36,7 +36,7 @@ NAMES = {
     "gemini": "Google",
     "google-activity": "Google",
 }
-# T11: the sites (or their subdomains) each service's export downloads from. Not
+# The sites (or their subdomains) each service's export downloads from. Not
 # googleusercontent.com or googleapis.com: anyone can host a file there.
 HOSTS = {
     "claude": ("claude.ai", "anthropic.com"),

@@ -177,7 +177,7 @@ def main() -> None:
         d = update.install_dir()
         here = str(d / "bin") if d else str(Path(sys.argv[0]).resolve().parent)
         os.environ["PATH"] = here + os.pathsep + os.environ.get("PATH", "")
-        if "--safe" in sys.argv[1:]:  # G08: the browser app, read-only, no tray or hotkey threads
+        if "--safe" in sys.argv[1:]:  # the browser app, read-only, no tray or hotkey threads
             server.run(taint._vault_root(), echo=lambda s: print(stamp(_KEY.sub("", s))), safe=True)
             return
         from keepfold.app import desktop

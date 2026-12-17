@@ -155,7 +155,7 @@ class ImportsRoutes:
         return self._import(body, "Checking the file", actions.import_preview, keep=True)
 
     def import_run(self, body: dict) -> dict:
-        # C2: the tier the page's choice sent; only the notes and calendar cards send one
+        # The tier the page's choice sent; only the notes and calendar cards send one
         if body.get("tier") not in (None, "skip", "local", "cloud"):  # before the job: the
             raise ValueError("tier must be one of skip, local, cloud")  # upload is kept
         fn = (
@@ -165,7 +165,7 @@ class ImportsRoutes:
         )
         return self._import(body, "Importing", fn, keep=False)
 
-    # B2-b: an export in Downloads, offered on Home (keepfold.app.exports)
+    # An export in Downloads, offered on Home (keepfold.app.exports)
     def pickup(self) -> dict:
         return exports.offer()
 
@@ -186,7 +186,7 @@ class ImportsRoutes:
         exports.later()
         return {"ok": True}
 
-    # R18: watched folders (keepfold.watch), re-imported by the periodic pass (`watch_auto`)
+    # Watched folders (keepfold.watch), re-imported by the periodic pass (`watch_auto`)
     def _watched(self) -> dict | None:
         from keepfold import watch
 
@@ -234,7 +234,7 @@ class ImportsRoutes:
             actions._commit(v, "watched folders")
 
     def forget_due(self) -> list | None:
-        """R10: the //forget lines a prompt hook or keepfold_prime retired and queued, swept from
+        """The //forget lines a prompt hook or keepfold_prime retired and queued, swept from
         every store (keepfold.forget.run_due), in the periodic pass's thread when a vault is set
         up and no job runs; committed. The receipts, or None when it did not run."""
         from keepfold import forget, session

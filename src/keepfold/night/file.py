@@ -1,4 +1,4 @@
-"""D8 §5.2, sure band only (D30's N5): the night's `file` pass, embeddings first.
+"""Sure band only (D30's N5): the night's `file` pass, embeddings first.
 
 An unfiled, non-private chat page (`topics.chat_app`, the rule the brain's "Unsorted chats"
 ring uses too) is filed when its chunk-0 vector sits at the model's floor or above to a hub's

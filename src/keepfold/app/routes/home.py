@@ -531,7 +531,7 @@ class HomeRoutes:
         if len(text) > CAPTURE_MAX:
             raise ValueError(f"Keep it to {CAPTURE_MAX:,} characters.")
         clean = _capturable(text)
-        if (found := tags.find(text)) == [("off", "")]:  # A24: a chat's switch, not a capture
+        if (found := tags.find(text)) == [("off", "")]:  # a chat's switch, not a capture
             raise ValueError("Nothing saved: //off only works in a chat.")
         if found:
             return self._capture_tags(found)
@@ -587,7 +587,7 @@ class HomeRoutes:
 
         def journal(core) -> dict:
             now = core._now()
-            # typed just now, so its relative dates get today's day (L1); _log_journal pins
+            # typed just now, so its relative dates get today's day; _log_journal pins
             # nothing itself under app_clicks (tools.framing._pin_day), so this is the one pin
             line = dates.pin(clean, date.fromisoformat(local_day(now)))
             out = core._call(

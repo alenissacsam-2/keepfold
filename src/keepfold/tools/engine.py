@@ -122,7 +122,7 @@ class Engine:
         self._ctx: contextvars.Context | None = None
         self._lock: threading.Lock | None = None
         self.home_reads = True
-        # R56: the brain's result cache (keepfold.prefetch.Cache); None outside a brain: every
+        # The brain's result cache (keepfold.prefetch.Cache); None outside a brain: every
         # call then computes, as before. `_prime_seen`: the last selection exposed this
         # session (visits served); `_prime_stored`: its result is in the cache now
         self.cache = None
@@ -240,7 +240,7 @@ class Engine:
         return got
 
     def _core_only(self) -> bool:
-        """R12: this client's profile holds no scope but `core` (an app no profile names)."""
+        """This client's profile holds no scope but `core` (an app no profile names)."""
         scopes = self._scopes()
         return scopes is not None and scopes <= {"core"}
 
@@ -358,7 +358,7 @@ class Engine:
         return self.log.has_key(key) or self.log.has_key(f"{key}:1")
 
     def _keyed(self, key: str, label: str) -> dict | None:
-        """B11: the result of a file-writing call whose `key` an earlier process already logged
+        """The result of a file-writing call whose `key` an earlier process already logged
         (its `keyed` change event), else None. Checked under the vault lock; two processes
         sending the same key at the same moment can still both write (retries come in turn)."""
         with self.vault.lock():
@@ -696,7 +696,7 @@ class Engine:
         outside editor changed."""
         self.index.catalog = self.catalog
         self.index.day = local_day(self._now())
-        # R71 B8: kept while nothing this process wrote moved and RESCAN_S has not passed
+        # Kept while nothing this process wrote moved and RESCAN_S has not passed
         self.index.states = planner.current_states(
             self.vault,
             self.index.day,

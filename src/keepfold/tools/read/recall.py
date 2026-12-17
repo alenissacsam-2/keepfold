@@ -299,7 +299,7 @@ class RecallTools:
                 row["dates"] = _wrap(h["id"], "\n".join(got))
 
     def _weak_verdict(self, call: _Recall) -> tuple[str, bool]:
-        """RR-14: (the question's word that no page has, whether the answer is weak). Weak when,
+        """(the question's word that no page has, whether the answer is weak). Weak when,
         with the model, no hit cleared the meaning floor (keyword or linked hits only); a
         range's own pages, listed for a question with no words, are not. When the cosine does
         not count (no model, or Fast on a Hindi question), every hit is a keyword one, so a word

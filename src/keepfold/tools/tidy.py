@@ -136,7 +136,7 @@ class TidyTools:
         }
 
     def _lessons(self) -> dict[str, Any]:
-        """R82 L5: lesson candidates from this MCP session's events and the last 30 days of the log
+        """Lesson candidates from this MCP session's events and the last 30 days of the log
         (`keepfold.lesson_candidates`). Read-only: no event, no write. Each cue is built from page
         titles and tags only and framed as note text."""
         s, today = self.session, local_day(self._now())
@@ -390,7 +390,7 @@ class TidyTools:
         return True
 
     def _stamp_since(self, keep: dict, since: str | None) -> dict:
-        """R13a: `(since SINCE)` on the live claim line `keep` ({page, id}) that replaced a
+        """`(since SINCE)` on the live claim line `keep` ({page, id}) that replaced a
         retired one, unless it has a since or until day already: {since, kept: {page, claim[,
         line: its R5a hash on a review.GUARDED page]}} for the retire's change event; {} when
         nothing was stamped."""
@@ -522,7 +522,7 @@ class TidyTools:
         }
 
     def _migrate_inbox(self, waiting: list[dict]) -> int:
-        """D3, once per waiting line: an about-me line under `## About me (unconfirmed)` (claim
+        """Once per waiting line: an about-me line under `## About me (unconfirmed)` (claim
         pages but me/core and me/setup; teaching rules and portrait lines still wait) is
         written to its page as keepfold_patch writes an inferred line, then leaves inbox.md. A
         line claims.check refuses stays where it is; one under the page's `## Not me`, or a

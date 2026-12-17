@@ -1,4 +1,4 @@
-"""Memory receipts (RCPT, PLAN 4.1): GET /api/receipts?since=<ts>, the receipts of the writes
+"""Memory receipts: GET /api/receipts?since=<ts>, the receipts of the writes
 since then (keepfold.receipts: shown text, event ids and vault paths only), by default those of
 the current Keepfold day; POST /api/receipts/undo {"events": [id, ...]}, one receipt's Undo
 (keepfold.undo.undo_receipt), which counts what it undid and what it kept."""

@@ -46,7 +46,7 @@ class ChatRoutes:
         }
 
     def need_private(self) -> None:
-        """D-16: what only the Private switch may show or save needs the unlock (one Hello
+        """What only the Private switch may show or save needs the unlock (one Hello
         prompt per session, `PRIVATE_S`); ValueError says why when it is not given."""
         if not self.private_unlocked and not (r := self.unlock({}))["unlocked"]:
             raise ValueError(r["message"] or "Private items stay hidden.")
@@ -215,7 +215,7 @@ class ChatRoutes:
             self.need_private()  # turning private notes on for Chat
         return chat.save_settings(body)
 
-    # ---- C1: a file attached in Chat, kept in memory only (keepfold.askfile) ----
+    # ---- A file attached in Chat, kept in memory only (keepfold.askfile) ----
     def chat_attach(self, body: dict) -> dict:
         """Read the file an upload brought (`body.upload`, named `body.name` by the page) into
         the attached files: parsed in the child, chunked and embedded in memory. The uploaded

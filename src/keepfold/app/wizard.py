@@ -1,4 +1,4 @@
-"""The Setup wizard (docs/design/keepfold-app.md section 2.6): vault, search model, local AI
+"""The Setup wizard: vault, search model, local AI
 runner, a model sized to this computer, a test, then the optional sections.
 
 Nothing downloads or installs unless the owner clicks a button naming the item, its size and

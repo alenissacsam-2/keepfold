@@ -202,7 +202,7 @@ def build(vault, now: datetime | None = None, tz=None, events=None) -> dict:
         )
     if problem := _problem(vault, tz):
         lines.append({"id": "problem", "n": 1, "text": problem})
-    # R16: the night's lint pass, last so a full letter drops it first
+    # The night's lint pass, last so a full letter drops it first
     tidy = Counter(r["why"] for r in night_lint.rows(vault))
     tidy_n, again = sum(v for k, v in tidy.items() if k != "revisit"), tidy["revisit"]
     line("tidy", tidy_n, f"{_n(tidy_n, 'page')} could use tidying.")

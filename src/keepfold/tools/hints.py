@@ -21,7 +21,7 @@ ERROR_NEXT = {
     "harvesting": "Do not retry while harvesting: old chats are no learning evidence and "
     "harvest names no one. After keepfold_end it works again.",
     "restart_needed": RESTART_ERROR["next"],
-    # D7 §2.6: the vault format gate (keepfold.vault_format)
+    # The vault format gate (keepfold.vault_format)
     "vault_too_new": "Tell the user to update Keepfold (Keepfold app, then Update). Reading still "
     "works; do not retry writes.",
     "format_unreadable": "Tell the user to run `keepfold doctor`. Reading still works; do not "
@@ -207,7 +207,7 @@ AS_ME_NEXT = (
 
 KILLED_NEXT = "Tell the user the kill switch is on; they turn it off with `keepfold kill --off`."
 
-# R12: an app whose profile holds no scope but core (profiles.DEFAULT's `unknown`) gets no page
+# An app whose profile holds no scope but core (profiles.DEFAULT's `unknown`) gets no page
 CORE_ONLY_NEXT = (
     "This app is not named in the user's Keepfold profiles, so it gets only their "
     "pinned core; they can give it more in the Keepfold app under Connect AI apps."

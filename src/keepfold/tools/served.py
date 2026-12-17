@@ -27,7 +27,7 @@ from keepfold.tools.hints import OFFER
 from keepfold.tools.limits import CONTEXT_CAPS, HARVEST_CAP, HARVEST_WAIT, SCOPE_HEADINGS
 from keepfold.vault import VaultError
 
-# R72: the cascade fold (`Keepfold._cascade_fold`) as a K memo. It reads the change and void events
+# The cascade fold (`Keepfold._cascade_fold`) as a K memo. It reads the change and void events
 # (`cascade.pages`, `claims.recorded_pairs`) and, through `_held`, what prime.held and
 # prime.cross_app read; the index (its generation), the day, the client, the guard files and a model
 # in memory join the key through the ctx `_cascade` builds.
@@ -151,7 +151,7 @@ class Served:
                 for j in re.findall(r"\[\[([^\]]+)\]\]", f[0])
             )
         }
-        # R61 D9: a page a night flag says may disagree with another page this client may get;
+        # A page a night flag says may disagree with another page this client may get;
         # a cascade flag on the same page wins (one mark per row)
         for i, f in review.contra_asks(
             self.vault,
@@ -200,7 +200,7 @@ class Served:
         return cascade.pages(self.index._notes, edges, rows, evs, held)
 
     def _origin(self, evs: list[dict] | None = None):
-        """R05: `origin(id)`, a page's origin tag (keepfold.origin.page) from the index and the
+        """`origin(id)`, a page's origin tag (keepfold.origin.page) from the index and the
         change events; the AI-written set is a K memo (R72) of the change and void events. A
         shown tag never changes a rank, weight or level. `evs`: no longer needed."""
         notes, ai = self.index._notes, origin.cached_ai_pages(self.log.view())
@@ -256,7 +256,7 @@ class Served:
         ]
 
     def _served(self, cid: str) -> set[str]:
-        """G3: the claim ids chat `cid` was served (this process only; the last 200 chats)."""
+        """The claim ids chat `cid` was served (this process only; the last 200 chats)."""
         if cid not in self._chat_served:
             for old in list(self._chat_served)[:-199]:
                 del self._chat_served[old]

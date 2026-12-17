@@ -81,7 +81,7 @@ class SystemRoutes:
         return {"text": diagnostics.bundle(self.root)}
 
     def _paused_rows(self) -> list[dict]:
-        """RR-10: one Status row per paused Review producer, with its Resume; "imports" also
+        """One Status row per paused Review producer, with its Resume; "imports" also
         when the owner undid most of the lines fact_harvest saved (fact_harvest.ledger)."""
         from keepfold import fact_harvest, review
         from keepfold.events import EventLog
@@ -166,7 +166,7 @@ class SystemRoutes:
 
     def update_quietly(self) -> None:
         """The background check (UPDATE_FIRST_S after start, then every UPDATE_EVERY_S): a newer
-        release is only notified (installer and app: nothing downloads unasked, D22 and D-20;
+        release is only notified (installer and app: nothing downloads unasked;
         Update now downloads it), or its command noted and shown (dev), once per version. Never
         applied here. Skipped while `egress.allowed("update.py")` says no (`app.update_check`
         off, read each pass); the buttons work either way. Each pass stamps its last run."""
@@ -181,7 +181,7 @@ class SystemRoutes:
         if self.update_ready and self.update_ready["version"] == version:
             return
         ready = {"version": version, "mode": update.mode(), "notes_url": info["notes_url"]}
-        if ready["mode"] != "dev":  # D22, D-20: only tell; the download waits for Update now
+        if ready["mode"] != "dev":  # only tell; the download waits for Update now
             self._notify_update(version, f"Keepfold {version} is available")
             return
         ready["command"] = update.command(info["tag"])
@@ -279,7 +279,7 @@ class SystemRoutes:
         return r
 
     def _backup_first(self, job) -> Path | None:
-        """D7 §6: an `update` backup before a new version runs, unless the last backup is under a
+        """An `update` backup before a new version runs, unless the last backup is under a
         day old. A refusal (no free space) stops the update with its reason. Returns the backup
         that guards this update, None when there is no vault."""
         import time
@@ -295,7 +295,7 @@ class SystemRoutes:
         return backup.backup(self.root, reason="update")
 
     def _swap(self, job, info: dict, out: dict, said, close: list[int]) -> dict:
-        """Mac/Linux Update now (D22: only on this click): download this computer's file, swap
+        """Mac/Linux Update now (only on this click): download this computer's file, swap
         it in and quit; the new copy starts once this app has exited."""
         if not update.can_replace():  # a standard Mac user cannot change /Applications
             return {
@@ -347,7 +347,7 @@ class SystemRoutes:
         return {"welcome_done": True}
 
     def auto_backup(self) -> bool:
-        """G12: the weekly backup (reason `auto`), on the job path, only when `backup.due`
+        """The weekly backup (reason `auto`), on the job path, only when `backup.due`
         (backups encrypted, newest zip 7+ days old). Skipped while another job runs, and, with a
         log line, when the vault is busy, the disk full or the backup refused (VaultError); the
         next check (every 6 hours) tries again. True when it started."""
@@ -379,7 +379,7 @@ class SystemRoutes:
         from keepfold.vault import PRIVATE_BROWSE_DIR
 
         root = self.need_root()
-        # D-16: a copy that holds private notes or private browsing
+        # A copy that holds private notes or private browsing
         if backup_mod.private_files(root) or any((root / PRIVATE_BROWSE_DIR).rglob("*.md")):
             self.need_private()
         return self.jobs.start(
@@ -387,7 +387,7 @@ class SystemRoutes:
         )
 
     def backup_verify(self, body: dict) -> dict:
-        """G13: restore the newest backup into a temp folder and compare it with the notes. Never
+        """Restore the newest backup into a temp folder and compare it with the notes. Never
         asks for a passphrase (a sealed one is tested in a terminal); read-only, so it also runs
         while the vault refuses writes. Only a finished test leaves the doctor's stamp."""
         from keepfold import backup as backup_mod

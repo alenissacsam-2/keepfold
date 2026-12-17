@@ -118,10 +118,10 @@ WATCHED_PAGES = {"teaching-contract": "contract", "profile": "profile"}
 
 ASK_TRAPS = 2  # linked mistake notes an ask names: a stale note re-tests a fixed weakness
 
-# RR-20: a long or two-part question tests several things, so a miss cannot name the gap
+# A long or two-part question tests several things, so a miss cannot name the gap
 ASK_LONG = 280
 
-# B11: keepfold_log kinds that write files, not keyed events; their key goes on a `keyed` marker
+# Keepfold_log kinds that write files, not keyed events; their key goes on a `keyed` marker
 FILE_LOG_KINDS = frozenset({"journal", "capture", "voice_sample"})
 
 SPLITS_MAX = 2  # REVIEW-1005 §6.2: split proposals per keepfold_reflect, to bound CPU
@@ -129,7 +129,7 @@ CHECK_SENTENCES, CHECK_CHARS = 20, 4000  # PHASE2.md G1: one recall per sentence
 CHECK_MIN = 0.5  # a weaker or keyword-only hit ("I like hiking" -> SQL LIKE) is no claim
 EVIDENCE = 3  # RR-12: the top recall hits that carry `at` and their best passage
 
-# RR-5: prime's coverage line: at most this many sources, most pages first, then "+N more"
+# Prime's coverage line: at most this many sources, most pages first, then "+N more"
 COVERAGE_MAX = 6
 
 COVERAGE_KINDS = ("note", "resource", "decision", "project", "loop", "journal", "browse")
@@ -148,7 +148,7 @@ PRIME_POOL, PRIME_RECALLS, PRIME_MISTAKES = 8, 3, 2
 
 READ_SIMILAR = 3  # RR-23: meaning-neighbours keepfold_read lists, from head vectors in memory
 
-# RR-21: pages changed or touched in the last LATELY_DAYS, a hint at what the user is up to
+# Pages changed or touched in the last LATELY_DAYS, a hint at what the user is up to
 PRIME_LATELY, LATELY_DAYS = 3, 7
 
 # the live chat log (Engine._chat_log): a call this long after the last one starts a new chat,
@@ -222,12 +222,12 @@ PERSONAL_TOOLS = ("keepfold_chats", "keepfold_as_me", "keepfold_reflect")
 Verdict = Literal["correct", "partial", "wrong"]
 ItemType = Literal["recall", "application", "transfer"]
 
-# R26: keepfold_find(kind="timeline") lists these kinds (and its anchor, of any kind)
+# Keepfold_find(kind="timeline") lists these kinds (and its anchor, of any kind)
 TIMELINE_KINDS = ("journal", "note", "resource", "decision", "project", "loop", "concept")
 
 TIMELINE_DAYS, TIMELINE_MAX = 3, 12
 
-# RR-31: an imported page's `Source: <label>` line near its top (sources.py, chat_import)
+# An imported page's `Source: <label>` line near its top (sources.py, chat_import)
 SOURCE_LINE = re.compile(r"^(?:Timeline: .*?· )?Source: ([^\n·]+?)[ \t]*(?:·|$)", re.MULTILINE)
 
 MINE = "mine"  # the `source` filter value for pages no import wrote

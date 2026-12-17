@@ -1,4 +1,4 @@
-"""G03: the bug-report bundle. `bundle(root)` is `status.report` plus the reason behind each
+"""The bug-report bundle. `bundle(root)` is `status.report` plus the reason behind each
 check that is not fine, counts (never titles or text), free disk space, the time zone, recent
 crash records and masked log tails. Shown to the user before they copy it; written nowhere,
 never uploaded. Every section survives a missing vault, a missing logs folder and an unreadable
@@ -96,7 +96,7 @@ def _tail(name: str, root: Path | None) -> list[str]:
 
 
 def bundle(root: Path | None, logs: bool = True) -> str:
-    """The text for a bug report, in English whatever the UI language (G19 S2: Status rows are
+    """The text for a bug report, in English whatever the UI language (Status rows are
     translated, the maintainers read English). `logs` False leaves the log tails out."""
     with i18n.english():
         return _bundle(root, logs)

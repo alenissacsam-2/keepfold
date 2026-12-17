@@ -61,7 +61,7 @@ def _same_company(a: dict, b: dict) -> bool:
 
 
 def _hit_ids(hits) -> list[str]:
-    """R27b: the string ids among a tool's hits, for its X-ray row; any other shape is skipped,
+    """The string ids among a tool's hits, for its X-ray row; any other shape is skipped,
     so the X-ray never breaks the tool."""
     return (
         [h["id"] for h in hits if isinstance(h, dict) and isinstance(h.get("id"), str)]

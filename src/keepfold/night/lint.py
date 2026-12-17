@@ -1,4 +1,4 @@
-"""R16: the night's lint pass. It runs keepfold.lint and the decay ordering over the vault and
+"""The night's lint pass. It runs keepfold.lint and the decay ordering over the vault and
 leaves ledger rows the morning letter counts; each night replaces the last night's rows. A row
 is a hash of kind and page id plus the kind as `why`, so the ledger holds no page text and no
 private page (lint never reports one). It writes no event and no page."""
