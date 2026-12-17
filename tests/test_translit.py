@@ -255,3 +255,8 @@ def test_to_latin_of_what_it_returned_is_unchanged_over_the_nine_blocks(text):
     assert to_latin(once) == once
     assert skeleton(once) == skeleton(text)
     assert skeleton(skeleton(text)) == skeleton(text)
+
+
+def test_words_of_two_blocks_with_no_space_between_stay_two_words():
+    assert to_latin("भारतമലയാളം") == "bhaaratmalayaalam"
+    assert columns("", "भारतമലയാളം")[1] == "barat malaialam"
