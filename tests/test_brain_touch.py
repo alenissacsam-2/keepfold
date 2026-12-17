@@ -16,6 +16,7 @@ PROBE = r"""
   await __T.go('brain');
   const b = __L.brain(), o = __L.opts(), out = {};
   b.setAlive(false);  // no ambient comets: the loop may idle
+  out.renderer = b.renderer;
   const box = document.querySelector('.brain-host [role=application]');
   const until = async (f) => { for (let i = 0; i < 100 && !f(); i++) await sleep(50); };
   const ph = () => b.physics, cam = () => JSON.stringify(b.camera);
@@ -100,6 +101,7 @@ def test_touch_physics_leans_drags_and_returns_to_rest(tmp_path, demo_page, redu
     out = engine_run(tmp_path, demo_page, PROBE, reduced=reduced)
     assert out["errors"] == []
     p = out["probe"]
+    assert p["renderer"] == "webgl2", f"no WebGL in this browser: renderer is {p['renderer']}"
     for k in (
         "hover",
         "unhover",

@@ -1182,7 +1182,10 @@ def test_save_picture_draws_shape_and_light_only(tmp_path, url, demo, canvas2d):
         init=app(data, PIC_STUB + (NO_WEBGL if canvas2d else "")),
     )
     p = out["by"]["probe"]
-    assert p["renderer"] == ("canvas" if canvas2d else "webgl2"), p["renderer"]
+    want = "canvas" if canvas2d else "webgl2"
+    assert p["renderer"] == want, f"wanted the {want} renderer, got {p['renderer']}" + (
+        "" if canvas2d else " (no WebGL in this browser)"
+    )
     day = data["day"]
     mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
@@ -2047,7 +2050,9 @@ def test_tab_reaches_every_brain_control_with_a_focus_ring_and_digits_stay_in_th
     assert [
         s for s in seen if s[0] != "BODY" and (not s[2] or not s[3])
     ] == []  # a focus ring on every stop (the end of the page is the browser's)
-    assert out["by"]["roving"] == "Activity"  # the toolbar is one Tab stop; arrows move inside it (4 on from 3D brain)
+    assert (
+        out["by"]["roving"] == "Activity"
+    )  # the toolbar is one Tab stop; arrows move inside it (4 on from 3D brain)
     assert (
         out["by"]["digit_brain"] == out["by"]["digit_outline"] == out["by"]["digit_map"] == "Brain"
     )
@@ -2312,14 +2317,23 @@ def test_the_view_switch_takes_the_brain_to_the_galaxy_and_the_v_key_cycles(tmp_
             U("back_view", f"{CTL}.view() === 'galaxy'"),
             key("v", "KeyV", 86),
             U("map", "!!document.querySelector('.brain-map')"),
-            E("pressed_map", "document.querySelector('[data-view=\"2d\"]').getAttribute('aria-pressed')"),
+            E(
+                "pressed_map",
+                "document.querySelector('[data-view=\"2d\"]').getAttribute('aria-pressed')",
+            ),
             key("v", "KeyV", 86),
             U("list", "!!document.querySelector('.brain-list')"),
             E("list_caption", "document.querySelector('.brain-list caption').textContent"),
             key("v", "KeyV", 86),
-            U("again", f"{CTL}.view() === 'brain' && !!document.querySelector('.brain-host [role=application]')"),
+            U(
+                "again",
+                f"{CTL}.view() === 'brain' && !!document.querySelector('.brain-host [role=application]')",
+            ),
             E("group2", VIEW_GROUP),
-            E("typing", "(() => { const q = document.querySelector('#bq'); q.focus(); return 1; })()"),
+            E(
+                "typing",
+                "(() => { const q = document.querySelector('#bq'); q.focus(); return 1; })()",
+            ),
             key("v", "KeyV", 86),
             wait(200),
             E("kept", f"{CTL}.view()"),
@@ -2331,14 +2345,18 @@ def test_the_view_switch_takes_the_brain_to_the_galaxy_and_the_v_key_cycles(tmp_
     names = [["3d", "3D brain"], ["galaxy", "Galaxy"], ["2d", "2D map"], ["list", "List"]]
     assert v["group"][0] == "View"
     assert [x[:2] for x in v["group"][1]] == names
-    assert [x[2] for x in v["group"][1]] == ["true", "false", "false", "false"] and v["v0"] == "brain"
+    assert [x[2] for x in v["group"][1]] == ["true", "false", "false", "false"] and v[
+        "v0"
+    ] == "brain"
     assert [x[2] for x in v["group1"][1]] == ["false", "true", "false", "false"]
     assert v["morphed"] is True and v["live"] == "View: Galaxy"
     # the outline's pages of a topic: by links in the brain, by last touched (newest first) in the galaxy
     day = {p["id"]: str(p.get("updated") or p.get("date") or "") for p in demo["pages"]}
     assert v["order0"] != v["order1"] and len(v["order1"]) > 2
     assert [day[i] for i in v["order1"]] == sorted((day[i] for i in v["order1"]), reverse=True)
-    assert v["home_view"] is True and v["back_view"] is True  # Home's brain is the brain; the tab's keeps the galaxy
+    assert (
+        v["home_view"] is True and v["back_view"] is True
+    )  # Home's brain is the brain; the tab's keeps the galaxy
     assert v["pressed_map"] == "true" and v["list_caption"] == "By topic, then last touched"
     assert [x[2] for x in v["group2"][1]] == ["true", "false", "false", "false"]
     assert v["kept"] == "brain"  # V in the Find box is a letter
@@ -2359,7 +2377,10 @@ def test_the_galaxy_switch_under_reduced_motion_jumps_and_fades_back(tmp_path, u
             U("morph", f"{CTL}.morph === 1", 1500),
             wait(300),
             E("view", f"{CTL}.view()"),
-            E("fade", "[...document.querySelectorAll('.brain-host canvas, .brain-host svg')].map((e) => e.style.opacity)"),
+            E(
+                "fade",
+                "[...document.querySelectorAll('.brain-host canvas, .brain-host svg')].map((e) => e.style.opacity)",
+            ),
             E("busy", f"{CTL}.busy"),
             click("[data-view='3d']"),
             U("brain", f"{CTL}.view() === 'brain' && {CTL}.morph === 0", 1500),
@@ -2368,4 +2389,8 @@ def test_the_galaxy_switch_under_reduced_motion_jumps_and_fades_back(tmp_path, u
         reduced=True,
     )
     assert out["errors"] == [], out["errors"]
-    assert out["by"]["view"] == "galaxy" and out["by"]["fade"] == ["", ""] and out["by"]["busy"] is False
+    assert (
+        out["by"]["view"] == "galaxy"
+        and out["by"]["fade"] == ["", ""]
+        and out["by"]["busy"] is False
+    )

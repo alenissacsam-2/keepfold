@@ -17,6 +17,7 @@ PROBE = r"""
   await sleep(500);
   const b = __L.brain(), o = __L.opts(), out = {};
   b.setAlive(false);  // no ambient comets: the loop may idle
+  out.renderer = b.renderer;
   const box = document.querySelector('.brain-host [role=application]');
   const until = async (f) => { for (let i = 0; i < 100 && !f(); i++) await sleep(50); };
   const lb = () => b.lobes;
@@ -141,6 +142,7 @@ def test_peel_spread_and_click_pulses(tmp_path, demo_page, reduced):  # noqa: F8
     out = engine_run(tmp_path, demo_page, PROBE, reduced=reduced)
     assert out["errors"] == []
     p = out["probe"]
+    assert p["renderer"] == "webgl2", f"no WebGL in this browser: renderer is {p['renderer']}"
     s = p["slider"]
     assert s and s["min"] == "0" and s["max"] == "100" and s["value"] == "0", s
     assert "Spread" in s["text"]
