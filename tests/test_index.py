@@ -604,6 +604,56 @@ def test_pointed_and_unpointed_arabic_and_hebrew_find_each_other(vault):
         assert set(ids(idx.find("".join(map(chr, pointed[word]))))) == both
 
 
+def test_a_yoruba_word_with_tone_marks_finds_its_own_note(vault):
+    """Yoruba and Igbo write a vowel with a dot below and a tone mark: NFC leaves them as two
+    combining marks, which the query must keep inside the word as the index does."""
+    eko = "Ẹ̀kọ́"  # E-dot-below + grave, k, o-dot-below + acute
+    vault.create_note("note", "ekola", {"title": "Ekola"}, f"# x\n{eko} Adunni\n")
+    vault.create_note("note", "other", {"title": "Other"}, "# x\nElo kolo\n")
+    idx = Index(vault, Catalog.load(vault))
+    assert fts_query(eko) == f'"{eko}"*'  # one term, not "E"* "ko"*
+    assert ids(idx.find(eko)) == ["ekola"] == ids(idx.find("eko")) == ids(idx.find("Ekọ"))
+
+
+def test_vietnamese_and_hausa_letters_that_do_not_decompose_meet_their_plain_spelling(vault):
+    """đ and the Hausa hooked letters have no accent to strip: typed plain they must still meet."""
+    notes = {
+        "hanoi": "đường học",
+        "kano": "ƙasar ɗalibi ɓarna ƴar",
+        "upper": "Đang Ƙofa Ɗan Ɓala Ƴuwa",
+        "plain": "dang kofa dan bala yuwa",  # the plain spelling, a note of its own
+    }
+    for name, body in notes.items():
+        vault.create_note("note", name, {"title": name}, f"# x\n{body}\n")
+    idx = Index(vault, Catalog.load(vault))
+    assert ids(idx.find("duong")) == ["hanoi"] == ids(idx.find("đường"))
+    for plain in ("kasar", "dalibi", "barna", "yar"):
+        assert ids(idx.find(plain)) == ["kano"], plain
+    assert ids(idx.find("ƙasar")) == ["kano"]  # the native spelling still finds it
+    for word in ("dang", "Ƙofa", "yuwa"):  # Đang and dang are one word
+        assert set(ids(idx.find(word))) == {"upper", "plain"}, word
+
+
+def test_persian_and_arabic_keyboards_meet_on_kaf_and_yeh(vault):
+    """Persian and Urdu keyboards type ک and ی where Arabic text holds ك and ي or ى."""
+    notes = {
+        "fa": "کتاب دانشجوی",
+        "ar": "كتاب طالبي",
+        "maksura": "مستشفى",
+        "digits-ar": "٣٤٥",
+        "digits-fa": "۳۴۵",
+    }
+    for name, body in notes.items():
+        vault.create_note("note", name, {"title": name}, f"# x\n{body}\n")
+    idx = Index(vault, Catalog.load(vault))
+    assert set(ids(idx.find("کتاب"))) == set(ids(idx.find("كتاب"))) == {"fa", "ar"}
+    assert ids(idx.find("دانشجوي")) == ["fa"] == ids(idx.find("دانشجوی"))
+    assert ids(idx.find("طالبی")) == ["ar"] == ids(idx.find("طالبي"))
+    assert ids(idx.find("مستشفی")) == ["maksura"] == ids(idx.find("مستشفى"))
+    # the two digit sets stay what they were: each finds its own note only
+    assert ids(idx.find("٣٤٥")) == ["digits-ar"] and ids(idx.find("۳۴۵")) == ["digits-fa"]
+
+
 def test_phonetic_rows_are_filled_at_the_write_and_a_dropped_page_loses_them(vault):
     """`phon` and `phw` rows are written with the page (the store has no lazy fill): a Latin
     word the full-text index lacks finds the same pages from a parse and from a start from the

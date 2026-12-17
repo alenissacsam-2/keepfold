@@ -19,9 +19,10 @@ import unicodedata
 from pathlib import Path
 
 # The Combining Diacritical Marks (U+0300-036F) and their supplement (U+1DC0-1DFF) stay out:
-# remove_diacritics 2 already folds them for Latin (café -> cafe). CJK, Yi, Hangul syllables,
-# surrogates and private use (U+3400-A5FF, U+AC00-F8FF) hold no marks: skipping them makes
-# this import-time scan 4x faster (a test checks the set against the full BMP scan).
+# remove_diacritics 2 already folds them for Latin (café -> cafe); WORD_RE alone keeps them.
+# CJK, Yi, Hangul syllables, surrogates and private use (U+3400-A5FF, U+AC00-F8FF) hold no
+# marks: skipping them makes this import-time scan 4x faster (a test checks the set against
+# the full BMP scan).
 _SCAN = (range(0x0370, 0x3400), range(0xA600, 0xAC00), range(0xF900, 0x10000))
 MARKS = "".join(
     chr(c)
@@ -29,7 +30,10 @@ MARKS = "".join(
     for c in r
     if unicodedata.category(chr(c)) in ("Mn", "Mc") and not 0x1DC0 <= c <= 0x1DFF
 )
-WORD_RE = re.compile(f"[\\w{MARKS}]+")  # a query or name word, marks kept inside it
+# A query or name word, marks kept inside it. The Latin combining marks stay in too: the index
+# folds them away on its own side, so the query word must hold them for both to fold alike
+# (Yoruba and Igbo vowels have no precomposed form: a split leaves "E" and "ko" for "Eko").
+WORD_RE = re.compile(f"[\\w{MARKS}\u0300-\u036f\u1dc0-\u1dff]+")
 
 ZWJ, ZWNJ, NUKTA = "\u200d", "\u200c", "\u093c"
 # legacy chillu (consonant + virama + ZWJ) -> the atomic chillu (Unicode 5.1): ണ ന ര റ ല ള ക
@@ -99,10 +103,28 @@ _POINTS.update(
 )
 # a regex search finds whether to translate (~10 ns a char; translate costs ~60 on non-ASCII)
 _POINTED = re.compile("[{}]".format("".join(map(chr, [*_POINT_CODES, *range(0xFB1D, 0xFB50)]))))
-# an alef with madda, hamza above or below, or wasla (آ أ إ ٱ) is the bare alef ا, as
-# people type it, so "احمد" finds "أحمد" and back; after NFC, which composes alef + hamza
-_ALEFS = "".join(map(chr, (0x0622, 0x0623, 0x0625, 0x0671)))
-_ALEF, _ALEFED = str.maketrans(dict.fromkeys(_ALEFS, chr(0x0627))), re.compile(f"[{_ALEFS}]")
+# Letters NFC leaves as they are that people type as another one, folded after NFC in one pass:
+# an alef with madda, hamza above or below, or wasla (آ أ إ ٱ) is the bare alef ا, so "احمد"
+# finds "أحمد" and back; the Latin letters with no accent to strip (Vietnamese đ, Hausa ɓ ɗ ƙ ƴ)
+# are their plain letter, so "duong" finds "đường" and "kasar" finds "ƙasar", the case kept;
+# Arabic kaf ك and yeh ي or alef maksura ى are the Persian ک and ی, the letters Persian and Urdu
+# keyboards type, so "کتاب" and "كتاب" meet (for every user: search engines do the same).
+_FOLD = str.maketrans(
+    {
+        **dict.fromkeys(map(chr, (0x0622, 0x0623, 0x0625, 0x0671)), chr(0x0627)),
+        chr(0x0643): chr(0x06A9),
+        **dict.fromkeys(map(chr, (0x064A, 0x0649)), chr(0x06CC)),
+        **{
+            chr(a): b
+            for a, b in zip(
+                (0x0111, 0x0110, 0x0257, 0x018A, 0x0253, 0x0181, 0x0199, 0x0198, 0x01B4, 0x01B3),
+                "dDdDbBkKyY",
+                strict=True,
+            )
+        },
+    }
+)
+_FOLDED = re.compile("[{}]".format("".join(map(chr, _FOLD))))
 # Full-width digits and Latin letters (U+FF10-FF19, FF21-FF3A, FF41-FF5A) are their ASCII
 # twins, so "API" finds "ＡＰＩ" and back; the offset to ASCII is 0xFEE0 for all three runs
 _FW_CODES = [*range(0xFF10, 0xFF1A), *range(0xFF21, 0xFF3B), *range(0xFF41, 0xFF5B)]
@@ -114,7 +136,8 @@ _COMPOSE = (("\u0d46\u0d3e", "\u0d4a"), ("\u0d47\u0d3e", "\u0d4b"), ("\u0d46\u0d
 
 def normalize_for_search(text: str) -> str:
     """NFC; legacy Malayalam chillus -> atomic; both nta spellings -> one; the Devanagari nukta
-    and ZWJ/ZWNJ dropped; Arabic and Hebrew points dropped; Arabic alef forms -> the bare alef.
+    and ZWJ/ZWNJ dropped; Arabic and Hebrew points dropped; Arabic alef forms -> the bare alef;
+    Arabic kaf and yeh -> the Persian ones; đ and the Hausa hooked letters -> their plain letter.
     Pure and idempotent; ASCII text is returned unchanged."""
     if text.isascii():  # O(1) in CPython: the common case costs nothing
         return text
@@ -125,8 +148,8 @@ def normalize_for_search(text: str) -> str:
         text = unicodedata.normalize("NFC", text)
         if pointed and any(h in text for h in _HAMZA):  # NFC left unjoined (alef+hamza: U+0623)
             text = text.translate(dict.fromkeys(map(ord, _HAMZA)))
-        if _ALEFED.search(text):
-            text = text.translate(_ALEF)
+        if _FOLDED.search(text):
+            text = text.translate(_FOLD)
         if _FULLWIDTH.search(text):  # never NFC-free, so ASCII and the common scripts skip this
             text = text.translate(_FULLWIDTH_TO_ASCII)
     if ZWJ in text:
