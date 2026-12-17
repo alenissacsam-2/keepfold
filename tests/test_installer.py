@@ -23,14 +23,16 @@ sys.path.insert(0, str(ROOT / "installer"))  # setup_app imports app_exe from be
 import app_exe  # noqa: E402
 import setup_locations  # noqa: E402
 import setup_names  # noqa: E402
+import setup_processes  # noqa: E402
 import setup_progress as sp  # noqa: E402
+import setup_registry  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("setup_app", ROOT / "installer" / "setup_app.py")
 setup_app = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(setup_app)
 
 # every installer module a test may patch (grows as setup_app splits)
-SETUP_MODULES = (setup_app, setup_names, setup_locations)
+SETUP_MODULES = (setup_app, setup_names, setup_locations, setup_registry, setup_processes)
 
 
 def _patch(monkeypatch, name, value):
@@ -186,7 +188,7 @@ def test_parse_args(tmp_path, monkeypatch):
 
 
 def test_uninstall_values_point_at_the_copied_setup(tmp_path):
-    v = setup_app.uninstall_values(tmp_path, "0.1.0")
+    v = setup_registry.uninstall_values(tmp_path, "0.1.0")
     assert v["DisplayVersion"] == "0.1.0" and v["InstallLocation"] == str(tmp_path)
     exe = tmp_path / "KeepfoldSetup.exe"
     assert v["UninstallString"] == f'"{exe}" --uninstall --dir "{tmp_path}"'
@@ -867,12 +869,12 @@ def upgrade(calls, monkeypatch):
     _patch(
         monkeypatch,
         "register",
-        lambda d, v: (calls.append(("reg", v)), w.keys.__setitem__(setup_app.UNINSTALL_KEY, d)),
+        lambda d, v: (calls.append(("reg", v)), w.keys.__setitem__(setup_names.UNINSTALL_KEY, d)),
     )
     _patch(
         monkeypatch,
         "unregister",
-        lambda key=setup_app.UNINSTALL_KEY: (calls.append(("unreg", key)), w.keys.pop(key, None)),
+        lambda key=setup_names.UNINSTALL_KEY: (calls.append(("unreg", key)), w.keys.pop(key, None)),
     )
     _patch(monkeypatch, "test_copy", lambda: False)
     _patch(monkeypatch, "run_get", lambda name: w.run.get(name))
@@ -950,7 +952,7 @@ def test_upgrade_from_the_default_folder(tmp_path, payload, calls, upgrade, monk
         "Keepfold": f'"{app_exe.path(d)}" -m keepfold.app.launch --hidden',
         "Keepfold browse receiver": f'"{d / "bin" / "keepfold-receiver.exe"}" --vault "{vault}"',
     }
-    assert upgrade.keys == {setup_app.UNINSTALL_KEY: d}  # the old entry is gone
+    assert upgrade.keys == {setup_names.UNINSTALL_KEY: d}  # the old entry is gone
     assert not menu.with_name(setup_app.OLD_LNK).exists()
     assert desk.with_name(setup_app.OLD_LNK).exists()
     # migrate only after the new install, and the old install goes only after it answered
@@ -982,7 +984,7 @@ def test_upgrade_in_a_custom_folder_keeps_the_folder(tmp_path, payload, calls, u
     ]
     assert list((d / "bin").iterdir()) == list((d / "tools").iterdir()) == []
     assert (d / "notes.txt").read_text() == "mine"
-    assert upgrade.keys == {setup_app.UNINSTALL_KEY: d}
+    assert upgrade.keys == {setup_names.UNINSTALL_KEY: d}
     # one PATH entry, the same folder's bin: nothing to drop
     assert [c[0] for c in calls] == ["run", "exe", "path", "lnk", "reg", "migrate", "unreg"]
 
@@ -1081,7 +1083,7 @@ def test_a_crash_midway_then_a_rerun_finishes(tmp_path, payload, calls, upgrade,
 
     monkeypatch.setattr(shutil, "rmtree", real_rmtree)
     setup_app.install(d, setup_app.parse_args([]), lambda s: None, src=payload)
-    assert not old.exists() and upgrade.keys == {setup_app.UNINSTALL_KEY: d}
+    assert not old.exists() and upgrade.keys == {setup_names.UNINSTALL_KEY: d}
 
 
 @pytest.mark.parametrize(
@@ -1453,14 +1455,14 @@ def test_the_spawner_of_a_brain_is_not_a_brain(brainy):
 def test_a_discovery_file_that_is_not_a_brain_is_ignored(brainy, text):
     _brain_file(0, text=text)
     _brain_file(77, "other.json")  # a pid that is not busy
-    assert setup_app.brain_pids() == {77}
+    assert setup_processes.brain_pids() == {77}
     with pytest.raises(setup_app.SetupError, match="by 2 programs"):
         setup_app.uninstall(brainy.d, brainy.opts, lambda s: None)
     assert brainy.ended == []
 
 
 def test_no_brains_folder_is_fine(brainy):
-    assert setup_app.brain_pids() == set()
+    assert setup_processes.brain_pids() == set()
 
 
 def test_a_brain_that_survives_refuses_as_before(brainy):

@@ -45,7 +45,6 @@ from setup_names import (
     DETACHED,
     EXE,
     KEPT,
-    LNK,
     LOG,
     LOGIN_NAME,
     MARKER,
@@ -60,9 +59,35 @@ from setup_names import (
     OLD_UNINSTALL_KEY,
     OLD_WHEELS,
     PYTHON,
-    RUN_KEY,
-    UNINSTALL_KEY,
     SetupError,
+)
+from setup_processes import (
+    child_env,
+    end_brains,
+    folders,
+    in_use,
+    in_use_all,
+    in_use_text,
+    parents,
+    run,
+    start_app,
+    terminate,
+    wait_pid,
+)
+from setup_registry import (
+    _old_shortcut_here,
+    drop_login,
+    drop_path,
+    get_user_path,
+    make_shortcuts,
+    merge_path,
+    register,
+    run_delete,
+    run_get,
+    run_set,
+    set_user_path,
+    shortcut_paths,
+    unregister,
 )
 
 """KeepfoldSetup.exe: installs Keepfold for the current user, no admin rights (docs/INSTALL.md).
@@ -155,328 +180,13 @@ def uv_env(d: Path, base: dict | None = None) -> dict:
     return env
 
 
-def _same(a: str, b: str) -> bool:
-    def norm(s):
-        return os.path.normcase(os.path.expandvars(s.strip().strip('"')).rstrip("\\/"))
-
-    return norm(a) == norm(b)
-
-
-def merge_path(current: str, entry: str) -> str:
-    """The user PATH with `entry` appended, unchanged when it is already there."""
-    if any(_same(p, entry) for p in current.split(";") if p.strip()):
-        return current
-    return f"{current.rstrip(';')};{entry}" if current.strip(";") else entry
-
-
-def drop_path(current: str, entry: str) -> str:
-    return ";".join(p for p in current.split(";") if p.strip() and not _same(p, entry))
-
-
-def uninstall_values(d: Path, version: str) -> dict:
-    exe = d / EXE
-    return {
-        "DisplayName": "Keepfold",
-        "DisplayVersion": version,
-        "Publisher": "Keepfold",
-        "InstallLocation": str(d),
-        "DisplayIcon": str(app_exe.path(d)),
-        "UninstallString": f'"{exe}" --uninstall --dir "{d}"',
-        "QuietUninstallString": f'"{exe}" --uninstall --quiet --dir "{d}"',
-    }
-
-
 # ---- Windows: registry, PATH broadcast, shortcuts -------------------------------------------
-
-
-# twin: src/keepfold/app/winpath.py (the app's Fix puts Keepfold first); a fix belongs in both
-def get_user_path() -> str:
-    import winreg
-
-    try:
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as k:
-            return winreg.QueryValueEx(k, "Path")[0]
-    except FileNotFoundError:
-        return ""
-
-
-def set_user_path(value: str) -> None:
-    import ctypes
-    import winreg
-
-    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment", 0, winreg.KEY_SET_VALUE) as k:
-        if value:
-            winreg.SetValueEx(k, "Path", 0, winreg.REG_EXPAND_SZ, value)
-        else:
-            winreg.DeleteValue(k, "Path")
-    # WM_SETTINGCHANGE to every window, so new terminals see the new PATH
-    ctypes.windll.user32.SendMessageTimeoutW(0xFFFF, 0x1A, 0, "Environment", 2, 5000, None)
-
-
-def register(d: Path, version: str) -> None:
-    import winreg
-
-    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY) as k:
-        for name, value in uninstall_values(d, version).items():
-            winreg.SetValueEx(k, name, 0, winreg.REG_SZ, value)
-        for name in ("NoModify", "NoRepair"):
-            winreg.SetValueEx(k, name, 0, winreg.REG_DWORD, 1)
-
-
-def unregister(key: str = UNINSTALL_KEY) -> None:
-    import winreg
-
-    try:
-        winreg.DeleteKey(winreg.HKEY_CURRENT_USER, key)
-    except FileNotFoundError:
-        pass
-
-
-def shortcut_paths() -> list[Path]:
-    """Start menu Programs\\Keepfold.lnk and Desktop\\Keepfold.lnk (wherever those folders
-    are)."""
-    import ctypes
-
-    out = []
-    for csidl in (0x02, 0x10):  # CSIDL_PROGRAMS, CSIDL_DESKTOPDIRECTORY
-        buf = ctypes.create_unicode_buffer(260)
-        if ctypes.windll.shell32.SHGetFolderPathW(None, csidl, None, 0, buf) == 0:
-            out.append(Path(buf.value) / LNK)
-    return out
-
-
-def _old_shortcut_here(lnk: Path, d: Path) -> bool:
-    """An OLD_LNK beside `lnk` that runs a program from inside `d` (never another copy's)."""
-    old = lnk.with_name(OLD_LNK)
-    if not old.is_file():
-        return False
-    try:
-        target = app_exe.shortcut_target(old)
-    except OSError:  # unreadable: left alone
-        return False
-    root = os.path.join(os.path.normcase(str(d.resolve())), "")
-    return os.path.normcase(target).startswith(root)
-
-
-def make_shortcuts(d: Path, say, existing_only: bool = False) -> None:
-    """The shortcuts run Keepfold.exe; `existing_only` (an update) rewrites only those still
-    there, so older ones that ran keepfold-app.exe pin as Keepfold too. An OLD_LNK of this
-    install counts as one still there and gives way to the new name."""
-    exe = app_exe.path(d)
-    for lnk in shortcut_paths():
-        old = _old_shortcut_here(lnk, d)
-        if existing_only and not (lnk.is_file() or old):
-            continue
-        lnk.parent.mkdir(parents=True, exist_ok=True)
-        app_exe.shortcut(lnk, exe, subprocess.list2cmdline(app_exe.ENTRY), exe)
-        say(f"shortcut: {lnk}")
-        if old:  # only once the new one is made
-            lnk.with_name(OLD_LNK).unlink(missing_ok=True)
 
 
 # ---- Windows: the programs that hold files in the install folder ----------------------------
 
 
-def _kernel32():
-    import ctypes
-    from ctypes import wintypes as w
-
-    k = ctypes.WinDLL("kernel32", use_last_error=True)
-    k.OpenProcess.restype = w.HANDLE
-    k.OpenProcess.argtypes = (w.DWORD, w.BOOL, w.DWORD)
-    k.CreateToolhelp32Snapshot.restype = w.HANDLE
-    k.CreateToolhelp32Snapshot.argtypes = (w.DWORD, w.DWORD)
-    k.WaitForSingleObject.argtypes = (w.HANDLE, w.DWORD)
-    k.TerminateProcess.argtypes = (w.HANDLE, ctypes.c_uint)
-    k.CloseHandle.argtypes = (w.HANDLE,)
-    k.QueryFullProcessImageNameW.argtypes = (w.HANDLE, w.DWORD, w.LPWSTR, w.PDWORD)
-    return k
-
-
-def wait_pid(pid: int, timeout: float = 60) -> None:
-    """Wait for process `pid` to exit; one that is already gone is fine."""
-    k = _kernel32()
-    h = k.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
-    if h:
-        k.WaitForSingleObject(h, int(timeout * 1000))
-        k.CloseHandle(h)
-
-
-def _snapshot() -> list[tuple[int, int]]:
-    """(pid, parent pid) of every process."""
-    import ctypes
-    from ctypes import wintypes as w
-
-    class Entry(ctypes.Structure):  # PROCESSENTRY32W
-        _fields_ = [
-            ("dwSize", w.DWORD),
-            ("cntUsage", w.DWORD),
-            ("th32ProcessID", w.DWORD),
-            ("th32DefaultHeapID", ctypes.c_size_t),
-            ("th32ModuleID", w.DWORD),
-            ("cntThreads", w.DWORD),
-            ("th32ParentProcessID", w.DWORD),
-            ("pcPriClassBase", w.LONG),
-            ("dwFlags", w.DWORD),
-            ("szExeFile", w.WCHAR * 260),
-        ]
-
-    k = _kernel32()
-    snap = k.CreateToolhelp32Snapshot(2, 0)  # TH32CS_SNAPPROCESS
-    if not snap or snap == w.HANDLE(-1).value:
-        return []
-    pids, e = [], Entry()
-    e.dwSize = ctypes.sizeof(Entry)
-    ok = k.Process32FirstW(snap, ctypes.byref(e))
-    while ok:
-        pids.append((e.th32ProcessID, e.th32ParentProcessID))
-        ok = k.Process32NextW(snap, ctypes.byref(e))
-    k.CloseHandle(snap)
-    return pids
-
-
-def parents() -> dict[int, int]:
-    """pid -> parent pid (the window counts keepfold.exe's python.exe with it)."""
-    return dict(_snapshot()) if sys.platform == "win32" else {}
-
-
-def processes() -> list[tuple[int, str]]:
-    """(pid, image path) of every process whose path this user may read."""
-    import ctypes
-    from ctypes import wintypes as w
-
-    k = _kernel32()
-    out = []
-    for pid, _ in _snapshot():
-        h = k.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
-        if not h:
-            continue
-        buf, n = ctypes.create_unicode_buffer(32768), w.DWORD(32768)
-        if k.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(n)):
-            out.append((pid, buf.value))
-        k.CloseHandle(h)
-    return out
-
-
-def in_use(d: Path, procs: list[tuple[int, str]] | None = None) -> list[tuple[int, str]]:
-    """Running programs from inside `d` (they lock its files), never this setup itself: a
-    one-file exe runs as two processes, the second a child of the first."""
-    if procs is None:
-        procs = processes() if sys.platform == "win32" else []
-    root = os.path.join(os.path.normcase(str(d.resolve())), "")
-    me = {os.getpid(), os.getppid()}
-    return [
-        (pid, path)
-        for pid, path in procs
-        if pid not in me and os.path.normcase(path).startswith(root)
-    ]
-
-
-def in_use_all(d: Path) -> list[tuple[int, str]]:
-    """`in_use` of `d` and of an old Cortex install in another folder (it is replaced too)."""
-    old = old_install()
-    return in_use(d) + (in_use(old) if old is not None and old != d else [])
-
-
-def folders(d: Path) -> list[Path]:
-    """`d` and an old Cortex install's folder: where `terminate` may end a program."""
-    old = old_install()
-    return [d] + ([old] if old is not None and old != d else [])
-
-
-def terminate(pids: list[int], *dirs: Path) -> None:
-    """End `pids`; with `dirs`, only a process still running from inside one of them: the list
-    is from before the Close dialog, and a pid freed meanwhile may now belong to another
-    program."""
-    import ctypes
-    from ctypes import wintypes as w
-
-    k = _kernel32()
-    roots = tuple(os.path.join(os.path.normcase(str(d.resolve())), "") for d in dirs)
-    for pid in pids:
-        # SYNCHRONIZE | PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION
-        h = k.OpenProcess(0x00101001, False, pid)
-        if not h:
-            continue
-        buf, n = ctypes.create_unicode_buffer(32768), w.DWORD(32768)
-        same = not roots or (
-            k.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(n))
-            and os.path.normcase(buf.value).startswith(roots)
-        )
-        if same:
-            k.TerminateProcess(h, 1)
-            k.WaitForSingleObject(h, 5000)
-        k.CloseHandle(h)
-
-
-def brain_pids() -> set[int]:
-    """pids in the discovery files of Keepfold's own brain daemons (~/.keepfold/brains/*.json,
-    read only); an unreadable or odd file is skipped, never an error."""
-    out = set()
-    for js in (Path.home() / ".keepfold" / "brains").glob("*.json"):
-        try:
-            out.add(int(json.loads(js.read_text(encoding="utf-8"))["pid"]))
-        except OSError, ValueError, KeyError, TypeError:
-            pass
-    return out
-
-
-def end_brains(busy: list[tuple[int, str]], again, *dirs: Path) -> list[tuple[int, str]]:
-    """When every busy program is a brain daemon (it idles 20 minutes after any AI use and is
-    ours), end them and return `again()`, what still runs; else return `busy` untouched: a
-    connected AI app would just start another brain. A brain's venv python.exe launcher (its
-    parent, another image) goes with it; the spawner, the same image, does not. Safe: Windows
-    drops the brain's lock with it, vault writes are temp file + os.replace, the fold cache is
-    only a cache."""
-    brains = brain_pids() & {pid for pid, _ in busy}
-    if not brains:
-        return busy
-    path, parent, mine = dict(busy), parents(), set(brains)
-    for pid in brains:
-        up = parent.get(pid)
-        if up in path and os.path.normcase(path[up]) != os.path.normcase(path[pid]):
-            mine.add(up)
-    if mine != set(path):
-        return busy
-    terminate(sorted(mine), *dirs)
-    return again()
-
-
-def in_use_text(procs: list[tuple[int, str]]) -> str:
-    n = len(procs)
-    return (
-        f"Keepfold is in use by {n} program{'s' * (n != 1)} (the Keepfold connection of AI "
-        "apps such as Claude, or the browsing receiver)."
-    )
-
-
 # ---- install and uninstall ------------------------------------------------------------------
-
-
-def run(args: list, env: dict, say, cwd: Path | None = None) -> None:
-    say("running: " + subprocess.list2cmdline([str(a) for a in args]))
-    p = subprocess.Popen(
-        [str(a) for a in args],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        stdin=subprocess.DEVNULL,
-        env=env,
-        cwd=cwd,
-        creationflags=NO_WINDOW,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
-    error = ""  # the tool's own reason, shown before any advice
-    for line in p.stdout:
-        say(line.rstrip())
-        if line.lower().startswith("error:"):
-            error = line.strip()
-    if p.wait():
-        raise SetupError(
-            f"{error + ' ' if error else ''}{Path(str(args[0])).name} stopped "
-            f"with exit code {p.returncode}."
-        )
 
 
 def check_dir(d: Path) -> None:
@@ -751,26 +461,6 @@ def _force(func, path, _exc):  # uv's Python ships read-only files
     func(path)
 
 
-def drop_login() -> None:
-    """Remove Start at login and Start with Windows: the app's HKCU Run values and the
-    scheduled task older versions made (they would fail at every login once the files are
-    gone)."""
-    import winreg
-
-    for name in (LOGIN_NAME, AUTOSTART_NAME):
-        try:
-            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
-                winreg.DeleteValue(k, name)
-        except FileNotFoundError:
-            pass
-    subprocess.run(
-        ["schtasks", "/Delete", "/F", "/TN", LOGIN_NAME],
-        capture_output=True,
-        stdin=subprocess.DEVNULL,
-        creationflags=NO_WINDOW,
-    )
-
-
 # ---- an upgrade over Cortex (0.6.1 and older) -----------------------------------------------
 
 
@@ -821,33 +511,6 @@ def moved_text(code: int, text: str) -> str:
             "keepfold doctor in a terminal to see what is left."
         )
     return text
-
-
-def run_get(name: str) -> str | None:
-    import winreg
-
-    try:
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
-            return winreg.QueryValueEx(k, name)[0]
-    except OSError:
-        return None
-
-
-def run_set(name: str, value: str) -> None:
-    import winreg
-
-    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
-        winreg.SetValueEx(k, name, 0, winreg.REG_SZ, value)
-
-
-def run_delete(name: str) -> None:
-    import winreg
-
-    try:
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
-            winreg.DeleteValue(k, name)
-    except FileNotFoundError:
-        pass
 
 
 def old_task() -> str | None:
@@ -1048,17 +711,6 @@ def remove_later(d: Path) -> None:
 
 
 # ---- the window -----------------------------------------------------------------------------
-
-
-def child_env() -> dict:
-    # the app must not inherit PyInstaller's temp-folder variables (they vanish when we exit)
-    return {**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"}
-
-
-def start_app(d: Path) -> None:
-    subprocess.Popen(
-        [str(app_exe.path(d)), *app_exe.ENTRY], env=child_env(), creationflags=DETACHED
-    )
 
 
 def ask_close(root, title: str, busy: list, verb: str, d: Path) -> bool:
