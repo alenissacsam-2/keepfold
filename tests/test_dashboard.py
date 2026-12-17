@@ -1408,7 +1408,7 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # Two budgets, each raised only with a reason in the commit that raises it: the dashboard's code
 # (dash.js and dash.css as embedded, fonts left out) and the whole snapshot of an empty home with
 # the two Latin Mona Sans files as base64. A failure names the sizes.
-CODE_CAP = 1_025_000  # strings +9,200 B (15 Dec); room for langOf and Indic type
+CODE_CAP = 1_035_000  # strings +9,200 B (15 Dec); room for langOf and Indic type; the Galaxy view switch +9,800 B (1,027,217 measured)
 SNAPSHOT_CAP = 1_350_000
 
 
@@ -1425,7 +1425,7 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # share of the string table: `@meta` only until the Hindi drafts land). Measured 1,525,058 bytes
 # at, +5%; the translation slice raises it once with the table's measured size.
 # +5,186 B of dash Hindi strings (1,607,186 measured).
-HI_SNAPSHOT_CAP = 1_610_000
+HI_SNAPSHOT_CAP = 1_625_000  # the Galaxy view switch: +9,800 B of dash code (1,616,989 measured)
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):

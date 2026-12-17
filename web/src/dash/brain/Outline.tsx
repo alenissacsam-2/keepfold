@@ -5,16 +5,17 @@ import { t, tn } from '../../i18n';
 import { regionColor } from '../home/model';
 import { dash } from '../store';
 import { bs, choose, chooseSite, focusLobe } from './host';
-import { modelOf, REGIONS, regionOf, topPagesOf } from './model';
+import { modelOf, recentPagesOf, REGIONS, regionOf, topPagesOf } from './model';
 
 // The outline: topic > page as a WAI tree, an equal route to the canvas (X6b). Roving tabindex; Up, Down, Home,
 // End, Right, Left, Enter and Space (ignored with Ctrl, Meta or Alt). Pages are built on first open (the top 20 by
-// links). Open state is kept by key, so a live refill leaves open topics open.
+// links; in the Galaxy the 20 last touched, newest first). Open state is kept by key, so a live refill leaves open topics open.
 type Node = { key: string; level: number; cls: string; label: string; aria: string; n: number; kids: Node[]; swatch?: string | null; selected?: boolean };
 
 export default function Outline() {
   const { home } = useStore(dash);
-  const { lobe, pick } = useStore(bs);
+  const { lobe, pick, engineView } = useStore(bs);
+  const galaxy = engineView === 'galaxy';
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const built = useRef(new Set<string>());
   const [tab, setTab] = useState('');
@@ -28,7 +29,7 @@ export default function Outline() {
       if (!ls.length) continue;
       out.push({ key: `region:${r}`, level: 1, cls: 'region', label: word, aria: '', n: ls.reduce((a, l) => a + l.count, 0), kids: ls.map((l) => ({
         key: l.id, level: 2, cls: 'lobe', label: l.title, aria: `${l.title}, ${tn(l.count, '{n} page', '{n} pages')}`, n: l.count, swatch: regionColor(m.home, l.id) ?? 'var(--color-ink-soft)',
-        kids: (built.current.has(l.id) ? topPagesOf(m, l.id, 20) : []).map((p) => ({ key: p.id, level: 3, cls: 'page', label: p.title, aria: '', n: 0, kids: [] })),
+        kids: (built.current.has(l.id) ? (galaxy ? recentPagesOf : topPagesOf)(m, l.id, 20) : []).map((p) => ({ key: p.id, level: 3, cls: 'page', label: p.title, aria: '', n: 0, kids: [] })),
       })) });
     }
     const st = m.blob.stem;
@@ -40,7 +41,7 @@ export default function Outline() {
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [m, open]);
+  }, [m, open, galaxy]);
   const isOpen = (n: Node) => (n.key in open ? open[n.key] : n.cls === 'region' && n.key !== 'region:browsing');
   const expandable = (n: Node) => n.cls === 'region' || n.cls === 'lobe';
   // the visible items in order, for the keys

@@ -355,6 +355,7 @@ def test_the_toolbar_has_every_control_and_each_does_what_it_says(tmp_path, url,
     assert v["role"] == ["toolbar", "Brain controls"]
     assert v["names"] == [
         "3D brain",
+        "Galaxy",
         "2D map",
         "List",
         "Activity",
@@ -1435,7 +1436,7 @@ def test_the_2d_map_draws_the_brain_from_above_with_names_zoom_pan_hover_and_pic
     )
     assert re.fullmatch(r"Map of [\d,]+ pages in \d+ topics, seen from above\.", m["label"]) and m[
         "tools"
-    ] == ["3D brain", "2D map", "List"]
+    ] == ["3D brain", "Galaxy", "2D map", "List"]
     assert (
         "Bigger means more linked" in v["legend"]
         and "Use the outline or the list to reach each page by keyboard." in v["legend"]
@@ -1875,7 +1876,7 @@ def test_the_live_engine_announces_the_keys_help_lists(tmp_path, url, demo):
             "A, M and G switch Activity, Mastery and Growth" in x and "L opens Look" in x
             for x in v["lines"]
         )
-        and len(v["lines"]) == 11
+        and len(v["lines"]) == 12
     )
     assert not any("region" in x.lower() for x in v["lines"] if "brain" in x.lower())
 
@@ -2046,7 +2047,7 @@ def test_tab_reaches_every_brain_control_with_a_focus_ring_and_digits_stay_in_th
     assert [
         s for s in seen if s[0] != "BODY" and (not s[2] or not s[3])
     ] == []  # a focus ring on every stop (the end of the page is the browser's)
-    assert out["by"]["roving"] == "Mastery"  # the toolbar is one Tab stop; arrows move inside it
+    assert out["by"]["roving"] == "Activity"  # the toolbar is one Tab stop; arrows move inside it (4 on from 3D brain)
     assert (
         out["by"]["digit_brain"] == out["by"]["digit_outline"] == out["by"]["digit_map"] == "Brain"
     )
@@ -2272,3 +2273,99 @@ def test_screenshots(tmp_path, url, demo, demo_stem):
     shots(tmp_path, url, demo, "no3d", [READY, tab("home"), wait(800)], extra=NO3D)
     shots(tmp_path, url, demo, "no3d-brain", [READY, tab("brain"), wait(800)], extra=NO3D)
     shots(tmp_path, url, demo, "home", [READY, U("b", BRAIN), wait(1500)], target="#b-brain")
+
+
+# ---- G2: the view switch (Brain, Galaxy, Map, List) and the morph; its formula and plan are test_brain_morph_js.py's ----
+
+VIEW_GROUP = "(() => { const g = document.querySelector('#brain-tools [data-view]').parentElement; return [g.getAttribute('aria-label'), [...g.querySelectorAll('[data-view]')].map((b) => [b.dataset.view, b.textContent.trim(), b.getAttribute('aria-pressed')])]; })()"
+FIRST_TOPIC_PAGES = "[...document.querySelector('#outline li.lobe').querySelectorAll('li.page')].map((p) => p.dataset.k)"
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_view_switch_takes_the_brain_to_the_galaxy_and_the_v_key_cycles(tmp_path, url, demo):
+    out = run(
+        tmp_path,
+        url,
+        [
+            READY,
+            U("b", BRAIN),
+            tab("brain"),
+            wait(900),
+            E("group", VIEW_GROUP),
+            E("v0", f"{CTL}.view()"),
+            click("#outline li.lobe > .ti"),
+            wait(300),
+            E("lobe", "document.querySelector('#outline li.lobe').dataset.k"),
+            E("order0", FIRST_TOPIC_PAGES),
+            click("[data-view='galaxy']"),
+            U("v1", f"{CTL}.view() === 'galaxy'"),
+            U("morphed", f"{CTL}.morph === 1", 4000),
+            wait(300),
+            E("group1", VIEW_GROUP),
+            E("order1", FIRST_TOPIC_PAGES),
+            E("live", "document.querySelector('#brain-live').textContent"),
+            E("moved", f"{CTL}.camera.dist"),
+            tab("home"),
+            U("home_view", f"{CTL}.view() === 'brain'"),
+            tab("brain"),
+            U("back_view", f"{CTL}.view() === 'galaxy'"),
+            key("v", "KeyV", 86),
+            U("map", "!!document.querySelector('.brain-map')"),
+            E("pressed_map", "document.querySelector('[data-view=\"2d\"]').getAttribute('aria-pressed')"),
+            key("v", "KeyV", 86),
+            U("list", "!!document.querySelector('.brain-list')"),
+            E("list_caption", "document.querySelector('.brain-list caption').textContent"),
+            key("v", "KeyV", 86),
+            U("again", f"{CTL}.view() === 'brain' && !!document.querySelector('.brain-host [role=application]')"),
+            E("group2", VIEW_GROUP),
+            E("typing", "(() => { const q = document.querySelector('#bq'); q.focus(); return 1; })()"),
+            key("v", "KeyV", 86),
+            wait(200),
+            E("kept", f"{CTL}.view()"),
+        ],
+        init=app(demo),
+    )
+    v = out["by"]
+    assert out["errors"] == [], out["errors"]
+    names = [["3d", "3D brain"], ["galaxy", "Galaxy"], ["2d", "2D map"], ["list", "List"]]
+    assert v["group"][0] == "View"
+    assert [x[:2] for x in v["group"][1]] == names
+    assert [x[2] for x in v["group"][1]] == ["true", "false", "false", "false"] and v["v0"] == "brain"
+    assert [x[2] for x in v["group1"][1]] == ["false", "true", "false", "false"]
+    assert v["morphed"] is True and v["live"] == "View: Galaxy"
+    # the outline's pages of a topic: by links in the brain, by last touched (newest first) in the galaxy
+    day = {p["id"]: str(p.get("updated") or p.get("date") or "") for p in demo["pages"]}
+    assert v["order0"] != v["order1"] and len(v["order1"]) > 2
+    assert [day[i] for i in v["order1"]] == sorted((day[i] for i in v["order1"]), reverse=True)
+    assert v["home_view"] is True and v["back_view"] is True  # Home's brain is the brain; the tab's keeps the galaxy
+    assert v["pressed_map"] == "true" and v["list_caption"] == "By topic, then last touched"
+    assert [x[2] for x in v["group2"][1]] == ["true", "false", "false", "false"]
+    assert v["kept"] == "brain"  # V in the Find box is a letter
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_galaxy_switch_under_reduced_motion_jumps_and_fades_back(tmp_path, url, demo):
+    out = run(
+        tmp_path,
+        url,
+        [
+            READY,
+            U("b", BRAIN),
+            tab("brain"),
+            wait(900),
+            click("[data-view='galaxy']"),
+            U("morph", f"{CTL}.morph === 1", 1500),
+            wait(300),
+            E("view", f"{CTL}.view()"),
+            E("fade", "[...document.querySelectorAll('.brain-host canvas, .brain-host svg')].map((e) => e.style.opacity)"),
+            E("busy", f"{CTL}.busy"),
+            click("[data-view='3d']"),
+            U("brain", f"{CTL}.view() === 'brain' && {CTL}.morph === 0", 1500),
+        ],
+        init=app(demo),
+        reduced=True,
+    )
+    assert out["errors"] == [], out["errors"]
+    assert out["by"]["view"] == "galaxy" and out["by"]["fade"] == ["", ""] and out["by"]["busy"] is False

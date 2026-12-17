@@ -106,7 +106,7 @@
 
 /* ---- the Brain: toolbar on the field, a stage in the box, cards for the legend, the rail and the inspector ---- */
 .dash .brain-tools { padding: 0; background: none; border: 0; border-radius: 0; }
-.dash .tb-btn { border-radius: 3px; min-height: 34px; padding: 0 9px; font-weight: 560; }
+.dash .tb-btn { border-radius: 3px; min-height: 34px; padding: 0 8px; font-weight: 560; }
 .dash .brain-tools { gap: 8px; }
 .dash .tb-spread input { width: 96px; }
 /* the phone: the Spread slider has its own row */

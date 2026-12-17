@@ -34,6 +34,13 @@
   // share), springs (k /s², damping ratio 0.8), at most PMAX pages moving; OFW: offset texture width
   const LEAN_N = 24, LEAN_K = 0.2, LEAN_MAX = 0.03, HOLD_MS = 300, DRAG_MAX = 0.12, NET_K = 0.5;
   const SPRING_K = 60, SPRING_C = 2 * 0.8 * Math.sqrt(60), PMAX = 300, OFW = 2048;
+  // The morph between the brain and the galaxy: GAL_PHASE and GAL_AT are the galaxy's one position
+  // formula in GLSL (c: the orbit's centre; r: radius, phase, speed; t: seconds), the same as GALAXY.at
+  // (the tests run both); ORW: pages a row of the orbit texture (2 texels a page); GAL_SPAN: the galaxy's
+  // radius in brain radii; GAL_FIB: the share of a fibre's light kept in the galaxy; MORPH_MS: the morph
+  // and the flight; FADE_MS: the crossfade of reduced motion.
+  const GAL_PHASE = 'r.y + r.z * t', GAL_AT = 'vec3(c.x + cos(a) * r.x, c.y, c.z + sin(a) * r.x)';
+  const ORW = 1024, GAL_SPAN = 2.2, GAL_FIB = 0.5, MORPH_MS = 900, FADE_MS = 200;
   // peel and spread: a lobe slides out from the brain's centre by up to PEEL of its radius, on a spring
   // (k /s², damping ratio 0.8: settled in ~0.5 s, 1.5 % overshoot); a click sends one comet along each of
   // at most CLICK_N fibres (ms each), or under reduced motion brightens them for CLICK_STILL ms
@@ -261,7 +268,14 @@
       return 3 * y1 * t * u * u + 3 * y2 * t * t * u + t * t * t;
     };
   }
-  const EASE = bezier(0.22, 1, 0.36, 1);
+  const EASE = bezier(0.22, 1, 0.36, 1), EASE_IO = bezier(0.65, 0, 0.35, 1);
+  // The morph's rules, pure (the tests run them): how a view switch plays, and the shader's position formula.
+  // Reduced motion: no flight, the stage fades out and in over `ms`, the pages jump at the middle.
+  const MORPH = {
+    plan: (reduced) => (reduced ? { ms: FADE_MS, fly: false, fade: true } : { ms: MORPH_MS, fly: true, fade: false }),
+    ease: EASE_IO,
+    glsl: { phase: GAL_PHASE, at: GAL_AT, fibre: GAL_FIB },
+  };
   const isoDay = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 
   /* ---------------- WebGL2 renderer ---------------- */
@@ -353,6 +367,17 @@ uniform highp sampler2D uOff; uniform int uMoved;
 vec3 offOf(float i) {  // page i's touch-physics offset from its rest spot (i < 0: none)
   int k = int(i + 0.5);
   return uMoved == 0 || i < -0.5 ? vec3(0.0) : texelFetch(uOff, ivec2(k % ${OFW}, k / ${OFW}), 0).xyz;
+}
+uniform highp sampler2D uOrb; uniform float uMorph, uGT;
+vec3 galaxyAt(float i, float t) {  // page i's place in the galaxy at t seconds: GALAXY.at, 2 texels a page
+  int k = int(i + 0.5);
+  ivec2 q = ivec2(2 * (k % ${ORW}), k / ${ORW});
+  vec3 c = texelFetch(uOrb, q, 0).xyz, r = texelFetch(uOrb, q + ivec2(1, 0), 0).xyz;
+  float a = ${GAL_PHASE};
+  return ${GAL_AT};
+}
+vec3 morphed(vec3 p, float i) {  // where a page is drawn: its brain place p, uMorph of the way to its galaxy place
+  return uMorph > 0.0 && i > -0.5 ? mix(p, galaxyAt(i, uGT), uMorph) : p;
 }`;
   const MESH_VS = `#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in float aLobe;
@@ -412,9 +437,14 @@ void main() {
   vec4 ta = lobeT(aX.y), tb = lobeT(aX.z);
   vec3 da = offOf(aI.x), db = offOf(aI.y);  // a moved end page carries its fibre's end and half its bend
   A = aA * ta.w + ta.xyz + da; B = aB * tb.w + tb.xyz + db;
+  vec3 A0 = A, B0 = B;
   // the chosen page's fibres (and their comets) stay softly curved like v3's, whatever the bundling is
   float bun = min(distance(aA, uSelP), distance(aB, uSelP)) < 1e-5 ? max(uBundle, 0.85) : uBundle;
   C = mix((A + B) * 0.5, aC.xyz * (ta.w + tb.w) * 0.5 + (ta.xyz + tb.xyz) * 0.5 + (da + db) * 0.5, bun);
+  if (uMorph > 0.0) {  // the ends follow their pages; the curve straightens to the midpoint as the galaxy takes over
+    A = morphed(A0, aI.x); B = morphed(B0, aI.y);
+    C = mix(C, (A + B) * 0.5, uMorph);
+  }
   bool fx = aPulse.y > 0.0;  // aPulse: head t, tail length, unused, comet (1) or flat (0)
   float t = fx ? clamp(aPulse.x - aPulse.y * (1.0 - aTS.x), 0.0, 1.0) : aTS.x, a0 = aColA.a;
   vec3 wp = bez(t);
@@ -439,7 +469,7 @@ void main() {
     vCol = mix(aColA.rgb, aColB.rgb, t);
     vCol = max(mix(vec3(dot(vCol, vec3(0.2126, 0.7152, 0.0722))), vCol, uFibSat), 0.0);
   }
-  vA = base * (1.0 + 2.5 * wave) * min(w, 1.0) * exp(-uFogK * (fx ? 1.0 : 1.6) * max(0.0, p.w - uFogNear));
+  vA = base * (1.0 + 2.5 * wave) * min(w, 1.0) * exp(-uFogK * (fx ? 1.0 : 1.6) * max(0.0, p.w - uFogNear)) * mix(1.0, ${GAL_FIB.toFixed(2)}, uMorph);
   vSide = aTS.y; vCore = max(w, 1.0) * 0.5 / hw;
 }`;
   const FIB_FS = `#version 300 es
@@ -488,6 +518,7 @@ out vec2 vUV; out vec4 vCol, vFx; out float vHub, vPulse, vFl, vCoc, vHalf, vBig
 void main() {
   vec4 lt = uSprite == 1 ? vec4(0.0, 0.0, 0.0, 1.0) : lobeT(aLobe);
   vec3 wp = aPos * lt.w + lt.xyz + (uSprite == 1 ? vec3(0.0) : offOf(float(gl_InstanceID)));
+  if (uSprite == 0) wp = morphed(wp, float(gl_InstanceID));
   vec4 c = uVP * vec4(wp, 1.0);
   if (aCol.a < 0.002 || c.w < 0.02) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vHub = uSprite == 0 && aSize < 0.0 ? uSize.w : 0.0;
@@ -511,7 +542,7 @@ void main() {
   vUV = aCorner * ext; vHalf = s * 0.5 * ext * uDpr; vCoc = coc;
   vBig = clamp((s - 7.0) / 10.0, 0.0, 1.0);  // a big hub drops the moat and the halo ring: a filled dot
   // a page right at the eye fades rather than filling the view
-  vCol = vec4(aCol.rgb, aCol.a * exp(-uFogK * max(0.0, c.w - uFogNear)) * smoothstep(0.04, 0.2, c.w) / (ck * ck));
+  vCol = vec4(aCol.rgb, aCol.a * exp(-uFogK * max(0.0, c.w - uFogNear)) * smoothstep(0.04, 0.2, c.w) / (ck * ck) * (uSprite == 1 ? 1.0 - uMorph : 1.0));  // glimmers and blinks are the brain's
   vFx = aFx; vId = gl_InstanceID;
   vPulse = uPulse > 0.5 ? 0.55 + 0.45 * sin(uTime * 2.4 + float(gl_InstanceID) * 2.399) : 1.0;
 }`;
@@ -634,6 +665,14 @@ void main() {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, OFW, Math.max(1, Math.ceil(S.N / OFW)), 0, gl.RGBA, gl.FLOAT, null);
+    // the galaxy's orbits on unit 4 (setOrbit, once per layout; a blank texel until then): two RGB texels a
+    // page, its centre, then its radius, phase and speed; read by the point, pick and fibre shaders
+    const orbTex = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D, orbTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB32F, 2, 1, 0, gl.RGB, gl.FLOAT, new Float32Array(6));
     gl.activeTexture(gl.TEXTURE0);
 
     // Points: static position and importance, per-instance colour and effects rewritten on restyle.
@@ -764,6 +803,9 @@ void main() {
       gl.uniform2f(u.uArr, F.arr[0], F.arr[1]);
       gl.uniform1i(u.uOff, 3);
       gl.uniform1i(u.uMoved, F.moved ? 1 : 0);
+      gl.uniform1i(u.uOrb, 4);
+      gl.uniform1f(u.uMorph, F.morph);
+      gl.uniform1f(u.uGT, F.gt);
     }
     function pointUniforms(F, pick, bloom) {
       const u = pointP.u, K = F.look;
@@ -915,7 +957,7 @@ void main() {
         drawPulses();
       }
       // 2b. ribbons (hover links, tracts), additive
-      if (nLineVerts) {
+      if (nLineVerts && !F.morph) {  // (they are the brain's: they leave with the first step of the morph)
         gl.blendFunc(gl.ONE, gl.ONE);
         gl.useProgram(lineP.p);
         const lu = lineP.u;
@@ -1033,6 +1075,13 @@ void main() {
         gl.activeTexture(gl.TEXTURE2);
         gl.bindTexture(gl.TEXTURE_2D, lobeTex);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, S.L, 2, 0, gl.RGBA, gl.FLOAT, S.lobeC);
+        gl.activeTexture(gl.TEXTURE0);
+      },
+      setOrbit(O) {  // the galaxy's orbits, 6 floats a page (cx, cy, cz, radius, phase, speed)
+        const rows = Math.max(1, Math.ceil(S.N / ORW)), T = new Float32Array(rows * ORW * 6);
+        T.set(O);
+        gl.activeTexture(gl.TEXTURE4);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB32F, 2 * ORW, rows, 0, gl.RGB, gl.FLOAT, T);
         gl.activeTexture(gl.TEXTURE0);
       },
       setOffset(i, D) {  // page i's offset (D: 4 floats a page)
@@ -2081,7 +2130,20 @@ void main() {
     const DX = new Float32Array(N * 4), PSLOT = new Int16Array(N).fill(-1);
     const ACT = new Int32Array(PMAX), PV = new Float32Array(PMAX * 3), PT = new Float32Array(PMAX * 3);
     let nAct = 0, grab = null, lineN = 0;
-    const at3 = (i, d) => TP[i * 3 + d] + DX[i * 4 + d];  // page i where it is drawn, axis d
+    // The two views: morph 0 draws the brain, 1 the galaxy (one uniform in the shaders lerps each page between
+    // its two places). gT is the galaxy's clock in seconds: it runs while the galaxy shows and motion is
+    // not reduced. ORB holds the orbits (GALAXY.layout, in the brain's units), made at the first switch to the galaxy.
+    let viewName = opts.view === 'galaxy' ? 'galaxy' : 'brain', morph = viewName === 'galaxy' ? 1 : 0;
+    let gT = 0, ORB = null, morphAnim = null, fadeTimer = 0, fadeSwap = null;
+    const GA = [0, 0, 0];
+    let gaI = -1, gaT = NaN;  // the galaxy place GA is page gaI's at time gaT
+    const at3 = (i, d) => {  // page i where it is drawn, axis d
+      const rest = TP[i * 3 + d] + DX[i * 4 + d];
+      if (!morph || !ORB) return rest;
+      if (i !== gaI || gT !== gaT) { GALAXY.at(ORB, i, gT, GA); gaI = i; gaT = gT; }
+      return rest + (GA[d] - rest) * morph;
+    };
+    const tp3 = (i, d) => (morph ? at3(i, d) : TP[i * 3 + d]);  // the arranged spot (no touch offset) in the brain
 
     /* ---- DOM: a focusable box holding the canvas, the SVG label overlay and the breadcrumb ---- */
     const box = document.createElement('div');
@@ -2551,6 +2613,9 @@ void main() {
     /* ---- camera ---- */
     const home = { yaw: 0.9, pitch: 0.55, dist: 3, tx: ctr[0], ty: ctr[1], tz: ctr[2] };
     const cam = Object.assign({}, home);
+    // the two views' overview frames: the brain's (HB) and the galaxy's (HG); `home` is the one of the view shown
+    const HB = Object.assign({}, home), HG = Object.assign({}, home);
+    const inGalaxy = () => viewName === 'galaxy' && R.kind === 'webgl2';  // the Canvas path draws only the brain
     let W = 0, H = 0, dpr = 1, focal = 1, camSet = false, maxDist = DIST_MAX, goal = null;
     const CAM = ['yaw', 'pitch', 'dist', 'tx', 'ty', 'tz'];
     // opts.camera (a remount): start where the old brain's camera was, not at the overview
@@ -2628,6 +2693,9 @@ void main() {
         }
         Object.assign(home, { yaw, pitch, dist: d, tx: t[0], ty: t[1], tz: t[2] });
       }
+      Object.assign(HB, home);
+      Object.assign(HG, { yaw: 0.9, pitch: 0.75, dist: Math.max(DIST_MIN, GAL_SPAN * Rb / Math.sin(half) * 1.02), tx: ctr[0], ty: ctr[1], tz: ctr[2] });
+      if (inGalaxy()) Object.assign(home, HG);
       maxDist = Math.max(DIST_MAX, home.dist * 1.3);
     }
     // The stem's sites from the overview's side, a little below the brain: the column fills ~80 % of
@@ -2676,7 +2744,7 @@ void main() {
         }
       }
       const so = V3 ? (ARCH[i] ? 2.4 : close ? 0.5 : 0.9) : ARCH[i] ? 1.6 : 0.45;
-      return viewToward(TP[i * 3], TP[i * 3 + 1], TP[i * 3 + 2], so, side);
+      return viewToward(tp3(i, 0), tp3(i, 1), tp3(i, 2), so, side);
     }
     function regionView(k, close) {
       const a = anchorT(k);
@@ -2727,6 +2795,13 @@ void main() {
       if (sAnim) busy = stepStyle(t) || busy;
       if (lobeMoving && stepLobes(dt)) busy = true;
       arrange();
+      if (morphAnim) {
+        const p = Math.min(1, (t - morphAnim.t0) / MORPH_MS);
+        morph = p >= 1 ? morphAnim.to : morphAnim.from + (morphAnim.to - morphAnim.from) * EASE_IO(p);
+        if (p >= 1) morphAnim = null;
+        busy = true;
+      }
+      if (morph > 0 && ORB && awake()) { gT += dt; busy = true; }  // the orbits turn (not under reduced motion; after 2 idle minutes they rest)
       if (anim) {
         const p = Math.max(0, Math.min(1, (t - anim.t0) / anim.ms)), e = EASE(p);
         for (const k in anim.to) cam[k] = anim.from[k] + (anim.to[k] - anim.from[k]) * e;
@@ -2735,7 +2810,7 @@ void main() {
           anim = null;
           if (selected >= 0) {  // guard: a selection flight never ends with its page behind the eye or off screen
             basis();
-            const q = proj(TP[selected * 3], TP[selected * 3 + 1], TP[selected * 3 + 2]);
+            const q = proj(tp3(selected, 0), tp3(selected, 1), tp3(selected, 2));
             if (!q || q[0] < 0 || q[1] < 0 || q[0] > W || q[1] > H) Object.assign(cam, pageView(selected));
           }
         }
@@ -2786,19 +2861,19 @@ void main() {
     const selP = () => { const s = hover >= 0 ? hover : selected; return s >= 0 ? P.subarray(s * 3, s * 3 + 3) : FAR; };
     function frameParams(t) {
       const dc = Math.hypot(eye[0] - ctr[0], eye[1] - ctr[1], eye[2] - ctr[2]), wv = waveAt(t);
-      const sq = selected >= 0 ? proj(TP[selected * 3], TP[selected * 3 + 1], TP[selected * 3 + 2]) : null;
+      const sq = selected >= 0 ? proj(tp3(selected, 0), tp3(selected, 1), tp3(selected, 2)) : null;
       // v3 fog starts a little before the orbit target, so a focused lobe inside the brain stays lit
-      return { VP, eye, v: V, proj, pal, palCore, colors: C3, refZ: home.dist,
+      return { VP, eye, v: V, proj, pal, palCore, colors: C3, refZ: refZ(), morph, gt: gT,
         // with a page chosen the fog halves, so the rest of the brain stays a dim context rather than fog
         fogNear: V3 ? Math.max(dc - Rb, cam.dist - 0.5) : dc - Rb,
-        fogK: V3 ? SV.fog * Math.log(5) / Rb * (selected >= 0 ? 0.5 : 1) : Math.log(4) / (2 * Rb),
+        fogK: (V3 ? SV.fog * Math.log(5) / Rb * (selected >= 0 ? 0.5 : 1) : Math.log(4) / (2 * Rb)) * (1 - 0.8 * morph),
         // v3 glass: gone with the camera inside it, receding to a quarter as the camera closes in
         shell: V3 ? 0.12 : small ? 0.45 : 0.28, shellK: (1 - (1 - SPOT_DIM) * growK(t))
-          * (V3 ? outside(eye) * (0.25 + 0.75 * Math.max(0, Math.min(1, (cam.dist - 1) / 1.6))) : 1),
+          * (V3 ? outside(eye) * (0.25 + 0.75 * Math.max(0, Math.min(1, (cam.dist - 1) / 1.6))) : 1) * (1 - morph),
         glassK: V3 ? SV.glass : 1, rimK: V3 ? SV.rim * 0.9 : 0, conK: V3 ? SV.contour * 0.5 : 0, dustK: V3 ? SV.dust : 0,
         tint: [SV.t0 / 255, SV.t1 / 255, SV.t2 / 255], deep: V3 ? SV.deep : 0, bloom: V3 ? SV.bloom : 1, vig: V3 ? SV.vig : 0,
         contours: small && !V3, look: V3 ? LOOK3 : LOOK2,
-        sizeU: sizeU(), hubK: V3 ? SV.hubK : 1, nodeK: V3 ? SV.nodeK : 1, dof: [sq ? sq[2] : cam.dist, Rb * 0.9, V3 ? SV.dof : 0], glow: V3 ? SV.glow : 1,
+        sizeU: sizeU(), hubK: V3 ? SV.hubK : 1, nodeK: V3 ? SV.nodeK : 1, dof: [sq ? sq[2] : cam.dist, Rb * 0.9, V3 ? SV.dof * (1 - morph) : 0], glow: V3 ? SV.glow : 1,
         fibK: SV.fibK, fibW: SV.fibW, bundle: SV.bundle, dendK: SV.dend, selP: selP(), fibSat: V3 ? SV.fibSat : 1, arr: [SV.spread, 1 - SV.tightness],
         // fibre exposure: fainter while the brain is small on screen (more overlap), brighter zoomed in
         expo: Math.max(0.5, Math.min(1.6, focal * Rb / cam.dist / 350)),
@@ -2857,12 +2932,13 @@ void main() {
         Object.assign(F, {
           pal: night, palCore: V3 ? night.map((p) => p.map((v) => Math.round(v + (255 - v) * 0.15))) : night,
           colors: { stage, body: V3 ? shellC : f3(rgb(DEFAULTS.body)), rim: shellC, node: f3(rgb(DEFAULTS.node)), glow: true },
-          fogK: V3 ? SV.fog * Math.log(5) / Rb : F.fogK, dof: [cam.dist, Rb * 0.9, V3 ? SV.dof : 0], selP: FAR,
+          fogK: (V3 ? SV.fog * Math.log(5) / Rb : F.fogK) * (1 - 0.8 * morph), dof: [cam.dist, Rb * 0.9, V3 ? SV.dof * (1 - morph) : 0], selP: FAR,
           shellK: F.shellK / (1 - (1 - SPOT_DIM) * g), shimmer: 0, pulse: 0, flash: 0, breath: 0, pop: 0, wave: WAVE0, waveK: 0 });
         const c2 = R.kind === 'webgl2' ? document.createElement('canvas') : out;
         if (c2 !== out) { try { R2 = glRenderer(c2, S2); } catch (err) { R2 = null; } }
         if (!R2) R2 = canvasRenderer(out, S2);
         R2.resize(w, h, 1);
+        if (ORB && R2.setOrbit) R2.setOrbit(ORB);
         R2.setTint(new Uint8Array(4), 0);
         R2.setFibres();
         R2.draw(F);
@@ -2908,6 +2984,67 @@ void main() {
       invalidate();
     }
 
+    /* ---- the two views: Brain and Galaxy (see `viewName` above) ---- */
+    const refZ = () => HB.dist + (HG.dist - HB.dist) * morph;  // the depth a page keeps its size at, between the two overviews
+    // The galaxy's orbits, once: GALAXY.layout over the pages and the links the brain counted, its units
+    // fitted to GAL_SPAN brain radii round the brain's centre. A stem site keeps its place (radius 0).
+    function orbits() {
+      if (ORB) return;
+      const pg = new Array(SF), dg = new Int32Array(SF);
+      for (let i = 0; i < SF; i++) {
+        pg[i] = { id: PG[i].id, lobe: LOBE[i] < L ? LOBE[i] : -1, updated: PG[i].updated, date: PG[i].date };
+        dg[i] = deg(i);
+      }
+      const o = GALAXY.layout(pg, lobes, todayIso, dg).orbit;
+      let far = 1e-9;
+      for (let i = 0; i < SF; i++) far = Math.max(far, Math.hypot(o[6 * i], o[6 * i + 2]) + o[6 * i + 3]);
+      const k = GAL_SPAN * Rb / far;
+      ORB = new Float32Array(6 * N);
+      for (let i = 0; i < SF; i++) {
+        for (let d = 0; d < 3; d++) ORB[6 * i + d] = ctr[d] + o[6 * i + d] * k;
+        ORB[6 * i + 3] = o[6 * i + 3] * k;
+        ORB[6 * i + 4] = o[6 * i + 4];
+        ORB[6 * i + 5] = o[6 * i + 5];
+      }
+      for (let i = SF; i < N; i++) ORB.set(P.subarray(i * 3, i * 3 + 3), 6 * i);
+      R.setOrbit(ORB);
+      gaI = -1;
+    }
+    // Reduced motion: the stage fades out, `swap` runs at the middle, it fades back in.
+    function crossfade(ms, swap) {
+      const els = [canvas, svg], half = ms / 2;
+      const set = (o, tr) => { for (const e of els) { e.style.transition = tr; e.style.opacity = o; } };
+      clearTimeout(fadeTimer);
+      if (fadeSwap) fadeSwap();
+      fadeSwap = () => {
+        fadeSwap = null;
+        swap();
+        invalidate();
+        set('', `opacity ${half}ms linear`);
+        fadeTimer = setTimeout(() => set('', ''), half);
+      };
+      set('0', `opacity ${half}ms linear`);
+      fadeTimer = setTimeout(fadeSwap, half);
+    }
+    function setView(v, still) {
+      if (v !== 'brain' && v !== 'galaxy') return viewName;
+      if (v === viewName || R.kind !== 'webgl2') return viewName;
+      viewName = v;
+      const to = v === 'galaxy' ? 1 : 0;
+      if (to) orbits();
+      box.setAttribute('aria-roledescription', to ? '3D galaxy' : '3D brain');
+      rehome();  // `home` is now the new view's overview
+      if (still) { morph = to; morphAnim = null; anim = null; goal = null; Object.assign(cam, home); invalidate(); return viewName; }
+      const plan = MORPH.plan(reduced);
+      morphAnim = null;
+      if (plan.fly) {
+        morphAnim = { t0: performance.now(), from: morph, to };
+        fly(home, plan.ms);
+      } else crossfade(plan.ms, () => { morph = to; anim = null; goal = null; Object.assign(cam, home); });
+      invalidate();
+      return viewName;
+    }
+
     /* ---- the SVG overlay: atlas labels, page titles, rings ---- */
     let selLabels = null;  // the chosen page's neighbours worth a label (up to 8, most important first)
     function neighbourLabels(i) {
@@ -2933,7 +3070,7 @@ void main() {
       // Exterior lobe labels: facing the camera, largest first, in margin columns.
       const cols = [[], []];
       let used = 0;
-      if (!narrow && minX < maxX) {
+      if (!narrow && minX < maxX && !morph) {
         // a peeled lobe keeps its name, first
         for (const k of peeled >= 0 ? [peeled].concat(labelOrder.filter((x) => x !== peeled)) : labelOrder) {
           if (used >= LABELS) break;
@@ -3040,7 +3177,7 @@ void main() {
       // group names: the picked or chosen page's lobe's, then (zoomed in) those near the orbit target;
       // dimmed as the region labels dim
       let gj = 0;
-      if (lm !== 'none' && GROUPS.length) {
+      if (lm !== 'none' && GROUPS.length && !morph) {
         const lk = focus >= 0 ? focus : selected >= 0 && LOBE[selected] < L ? LOBE[selected] : -1;
         const spot = (g) => { const o = g.k * 4, s = LOFF[o + 3]; return [0, 1, 2].map((d) => g.c[d] * s + LOFF[o + d]); };  // arranged
         const near = (g) => { const a = spot(g); return Math.hypot(a[0] - cam.tx, a[1] - cam.ty, a[2] - cam.tz) < GROUP_NEAR; };
@@ -3077,7 +3214,7 @@ void main() {
       if (rq) { reticleG.setAttribute('transform', `translate(${rq[0].toFixed(1)} ${rq[1].toFixed(1)})`); reticleG.style.display = ''; }
       else reticleG.style.display = 'none';
       beaconRings.forEach((c, k) => {
-        const l = beaconLobes[k], a = l !== undefined ? anchorT(l) : null, q = a && proj(a[0], a[1], a[2]);
+        const l = beaconLobes[k], a = l !== undefined && !morph ? anchorT(l) : null, q = a && proj(a[0], a[1], a[2]);
         if (!q) { c.style.display = 'none'; return; }
         const ph = reduced || t - beaconT0 >= BEACON_MS ? 0.4 : ((t - beaconT0) / 1400 + k * 0.33) % 1;
         ring(c, q, 8 + 16 * ph);
@@ -3435,7 +3572,7 @@ void main() {
     // world units a sprite px covers at a page (sprites scale with depth like the pages do)
     function pxWorld(x, y, z) {
       const q = proj(x, y, z);
-      return q ? Math.min(1.6, Math.max(0.75, home.dist / q[2])) * q[2] / focal : 0;
+      return q ? Math.min(1.6, Math.max(0.75, refZ() / q[2])) * q[2] / focal : 0;
     }
     // the chosen page's visible radius, px at the reference depth (it draws 1.6x its size)
     const radiusOf = (i) => Math.max(3.5, sizeOf(i) * 1.6 * 0.35);
@@ -3568,7 +3705,7 @@ void main() {
       }
       if (!notify || !opts.onHover) return;
       if (i < 0) { opts.onHover(null, null, null); return; }
-      const q = proj(TP[i * 3], TP[i * 3 + 1], TP[i * 3 + 2]), lk = linksOf(i);
+      const q = proj(tp3(i, 0), tp3(i, 1), tp3(i, 2)), lk = linksOf(i);
       opts.onHover(PG[i], q ? { x: q[0], y: q[1] } : null, { links: lk.shown.length, hiddenLinks: lk.hidden });
     }
     function focusOn(k, close) {
@@ -4018,6 +4155,10 @@ void main() {
       if (canvas) canvas.remove();
       canvas = makeCanvas();
       R = canvasRenderer(canvas, S);
+      if (viewName === 'galaxy') {  // only WebGL2 draws the galaxy: the brain it is
+        viewName = 'brain'; morph = 0; morphAnim = null;
+        if (opts.onView) opts.onView(viewName);
+      }
       W = H = 0;
       arrKey = sizeKey = '';  // the Canvas path reads the arranged control points too
     }
@@ -4047,6 +4188,10 @@ void main() {
 
     LC = paletteOf(style.palette, LC0, style.saturation, CENTRES);
     LABC = LC.map(labOf);
+    if (morph && R.kind === 'webgl2') {  // a remount in the galaxy (a Canvas path went back to the brain in useCanvas2D)
+      orbits();
+      box.setAttribute('aria-roledescription', '3D galaxy');
+    }
     arrange();
     setTheme(opts.colors);
     resize();
@@ -4060,6 +4205,11 @@ void main() {
       // for a remount: the view, the selected page, spin and the Growth month, and whether a
       // pointer is down or the camera still moving (a flight, a zoom, a flick: a remount waits)
       get camera() { const o = {}; for (const k of CAM) o[k] = cam[k]; return o; },
+      // the view shown ('brain' or 'galaxy'; only WebGL2 draws the galaxy) and the switch: the pages morph
+      // and the camera flies over 900 ms (a 200 ms crossfade under reduced motion); `still` jumps, camera too
+      view: () => viewName,
+      setView,
+      get morph() { return morph; },
       get selected() { return selected >= 0 ? PG[selected].id : null; },
       // a node's record by id (a page, or a stem site's {site, category, visits, private, ...})
       node(id) { const i = idIndex.get(String(id)); return i === undefined ? null : PG[i]; },
@@ -4299,7 +4449,7 @@ void main() {
       destroy() {
         dead = true;
         cancelAnimationFrame(raf);
-        clearTimeout(spinTimer); clearTimeout(hoverTimer); clearTimeout(pickTimer);
+        clearTimeout(spinTimer); clearTimeout(hoverTimer); clearTimeout(pickTimer); clearTimeout(fadeTimer);
         ro.disconnect(); io.disconnect();
         document.removeEventListener('visibilitychange', onVis);
         if (mq && mq.removeEventListener) mq.removeEventListener('change', onMotion);
@@ -4309,5 +4459,5 @@ void main() {
     };
   }
 
-  window.KeepfoldBrain = { mount, STYLE_SCHEMA, PRESETS, DEFAULT_STYLE, GROWTH, GALAXY, LENS };
+  window.KeepfoldBrain = { mount, STYLE_SCHEMA, PRESETS, DEFAULT_STYLE, GROWTH, GALAXY, LENS, MORPH };
 })();

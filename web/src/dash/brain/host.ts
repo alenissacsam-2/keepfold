@@ -29,6 +29,9 @@ export const COLORS = {
 export type Info = { linked: string[]; similar: string[]; hiddenLinks: number; beacons: string[] };
 export type Pick = { id: string; site: boolean; info: Info; node?: any };
 export type View = '3d' | '2d' | 'list';
+/** What the view switch offers, in its order: the 3D stage twice (the brain, the galaxy: two looks of one engine), then the map and the List. */
+export type Choice = View | 'galaxy';
+export const VIEW_WORDS: [Choice, string][] = [['3d', t('3D brain')], ['galaxy', t('Galaxy')], ['2d', t('2D map')], ['list', t('List')]];
 
 export const bs = createStore({
   failed: false, // no 3D: no blob, no engine, or the mount threw
@@ -40,6 +43,8 @@ export const bs = createStore({
   lobePick: null as string | null, // a topic picked (outline, or its name on the stage): the topic inspector
   archive: true, spread: 0, growth: null as string | null,
   view: '3d' as View, where: null as null | 'home' | 'brain',
+  engineView: 'brain' as 'brain' | 'galaxy', // the 3D stage's look on the Brain tab (Home's brain is always the brain)
+  galaxy: false, // the engine can draw the galaxy (WebGL2)
   live: '',
 });
 // the Find box's text and the filter chips (filters apply to all three views; websites are never filtered)
@@ -90,7 +95,7 @@ export function setStyle(partial: Record<string, any>) {
 }
 
 /* ---- mounting ---- */
-type Keep = { camera?: any; mode?: string; style?: any } | undefined;
+type Keep = { camera?: any; mode?: string; style?: any; view?: string } | undefined;
 let growClicked = new Set<string>();
 const GROWTH = () => engine()?.GROWTH;
 const SEEN_KEY = 'keepfold.brain.seenAt';
@@ -98,7 +103,9 @@ const store = () => { try { return window.localStorage; } catch { return null; }
 
 function syncFromBrain() {
   if (!brain) return;
-  bs.set({ hasStem: !!brain.hasStem, atStem: !!brain.atStem, spin: !!brain.spin, alive: !!brain.alive, mode: brain.mode, lobe: brain.focused ?? null });
+  const galaxy = brain.renderer === 'webgl2';
+  bs.set({ hasStem: !!brain.hasStem, atStem: !!brain.atStem, spin: !!brain.spin, alive: !!brain.alive, mode: brain.mode, lobe: brain.focused ?? null,
+    galaxy, engineView: galaxy ? bs.get().engineView : 'brain' });
 }
 
 function mount(keep?: Keep): Ctl | null {
@@ -107,7 +114,7 @@ function mount(keep?: Keep): Ctl | null {
   const t0 = performance.now();
   try {
     brain = eng.mount(host, {
-      brain: m.blob, pages: enginePages(m), today: m.day, camera: keep?.camera, mode: keep?.mode, colors: COLORS,
+      brain: m.blob, pages: enginePages(m), today: m.day, camera: keep?.camera, mode: keep?.mode, colors: COLORS, view: keep?.view,
       style: hasStyle() ? keep?.style || savedStyle() : undefined, keyHelp: hasStyle() ? t('L opens Look.') : '',
       onHover(n: any, pos: any) {
         if (!n || !pos) { if (bs.get().tip) bs.set({ tip: null }); return; }
@@ -133,6 +140,7 @@ function mount(keep?: Keep): Ctl | null {
       onCluster(c: any) { bs.set({ lobe: c ? c.id : null }); },
       onLobe(c: any) { if (c) { bs.set({ lobePick: c.id, pick: null }); say(t('{title}: {pages}.', { title: c.title, pages: tn(c.count, '{n} page', '{n} pages') })); } },
       onMode(mode: string) { bs.set({ mode }); },
+      onView(v: 'brain' | 'galaxy') { bs.set({ engineView: v }); }, // the engine fell back to the brain (no WebGL2 any more)
       onSpin(on: boolean) { bs.set({ spin: !!on }); },
       onAlive(on: boolean) { bs.set({ alive: !!on }); },
       onStyle(s: any) { saveStyle(s); bs.set({ style: s }); },
@@ -193,6 +201,7 @@ export function placeBrain(slot: HTMLElement, where: 'home' | 'brain') {
   if (!ensure(slot)) return;
   if (host!.parentNode !== slot) slot.append(host!);
   bs.set({ where });
+  brain.setView(where === 'brain' ? bs.get().engineView : 'brain', true); // Home's brain is the brain, the tab's has the look the switch chose
   brain.setArchive(where === 'brain' && bs.get().archive); // the unsorted-chat ring stays off on Home
   brain.resize();
   if (where === 'home') growCheck();
@@ -242,7 +251,7 @@ function remountBrain(added?: string[]) {
   remountAt = Date.now();
   const ids = remountIds, old = brain;
   remountIds = null;
-  const keep = { camera: old.camera, mode: old.mode, style: old.style, selected: old.selected, spin: old.spin, growth: old.growth,
+  const keep = { camera: old.camera, mode: old.mode, style: old.style, view: old.view(), selected: old.selected, spin: old.spin, growth: old.growth,
     focused: old.focused, atStem: old.atStem, today: old.todayIds, lensCam: old.lensCam };
   bs.set({ tip: null });
   old.destroy();
@@ -411,10 +420,30 @@ export async function showInBrain(id: string) {
   }
   choose(id); // the same flight, lighting its neighbourhood, and the inspector
 }
-export function setView(v: View) {
-  const next = v === '3d' && bs.get().failed ? '2d' : v;
+/** Switch the Brain tab's view. 'brain' and 'galaxy' are the 3D stage in that look; '3d' is the stage as it was left (Explore, Show in brain). */
+export function setView(v: Choice | 'brain') {
+  const stage: View = v === 'brain' || v === 'galaxy' ? '3d' : v;
+  const next = stage === '3d' && bs.get().failed ? '2d' : stage;
   if (next !== bs.get().view) bs.set({ view: next });
+  if (next === '3d' && (v === 'brain' || (v === 'galaxy' && bs.get().galaxy))) {
+    bs.set({ engineView: v });
+    if (bs.get().where === 'brain') brain?.setView(v);
+  }
   if (next !== '3d' && look.get().open) closeLook();
+}
+/** The choice the switch shows now. */
+export const choiceOf = (s: { view: View; engineView: string } = bs.get()): Choice => (s.view === '3d' && s.engineView === 'galaxy' ? 'galaxy' : s.view);
+/** The choices this computer can show: no 3D without the engine, no galaxy without WebGL2. */
+export const choices = (s = bs.get()) => VIEW_WORDS.filter(([c]) => (c !== '3d' || !s.failed) && (c !== 'galaxy' || (s.galaxy && !s.failed)));
+/** The switch from the toolbar or the V key: the new view, said once through the tab's live region. */
+export function chooseView(c: Choice) {
+  setView(c === '3d' ? 'brain' : c);
+  say(t('View: {view}', { view: VIEW_WORDS.find(([k]) => k === c)![1] }));
+}
+/** V: the next choice in the switch's order. */
+export function cycleView() {
+  const list = choices(), at = list.findIndex(([c]) => c === choiceOf());
+  chooseView(list[(at + 1) % list.length][0]);
 }
 
 /* ---- the Focus Lens: a Home row's page and the pages linked with it stay lit, the rest dims ---- */
