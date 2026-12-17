@@ -1,4 +1,4 @@
-"""R81 T5: `keepfold business import fetch` (`teamimport_fetch.py`): a Supermemory export saved with
+"""`keepfold business import fetch` (`teamimport_fetch.py`): a Supermemory export saved with
 the admin's key, typed at a prompt, through `egress.fetch_raw` only. No network: `fetch_raw` and
 `getpass.getpass` are faked."""
 

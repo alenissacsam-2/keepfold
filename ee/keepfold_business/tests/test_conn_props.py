@@ -1,6 +1,6 @@
-"""R45 C2 property tests (Hypothesis, 500 examples each): the store against a plain Python oracle
-of D5 and D6. A world is random scopes (ok, stale, unknown, gone), reader sets (`*` only on public
-scopes), group closures and items; each property builds it through the store's API."""
+"""Property tests (Hypothesis, 500 examples each): the store against a plain Python oracle. A world
+is random scopes (ok, stale, unknown, gone), reader sets (`*` only on public scopes), group
+closures and items; each property builds it through the store's API."""
 
 from __future__ import annotations
 

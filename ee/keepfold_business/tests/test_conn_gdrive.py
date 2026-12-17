@@ -1,4 +1,4 @@
-"""R47 C1: the Google Drive connector (`conn_gdrive`), on hand-written fixtures
+"""The Google Drive connector (`conn_gdrive`), on hand-written fixtures
 (`tests/fixtures/gdrive/*.json`, shapes taken from Google's docs, no recorded data). No network, no
 real credential store, no sleep: `FakeDrive` is `egress.fetch_raw` for the token endpoint, the Drive
 API and the Directory, and the connector runs under the real `conn_sync._Http` (status typing, the

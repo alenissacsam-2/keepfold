@@ -38,7 +38,7 @@ pytestmark = pytest.mark.team_gate
 
 
 def test_t12_a_guessed_id_or_a_ref_trick_reads_nothing_and_asks_nobody(cscene, monkeypatch):
-    """T-2, the confused deputy: a member names an item they may not read, with every spelling of
+    """The confused deputy: a member names an item they may not read, with every spelling of
     its ref, over every door. The answer is the one a missing id gets; the server never goes out to
     the upstream to check (no name lookup, no fetch seam)."""
     import socket
@@ -98,7 +98,7 @@ def test_t12_a_guessed_id_or_a_ref_trick_reads_nothing_and_asks_nobody(cscene, m
 
 
 def test_t13_no_member_route_maps_adds_or_configures_a_connector(cscene):
-    """T-3: a member claims another person's upstream login. There is no route for it: every
+    """A member claims another person's upstream login. There is no route for it: every
     connector route is the admin's, and a member's try changes nothing."""
     from keepfold_business import server
     from webkit import call
@@ -147,7 +147,7 @@ def test_t13_no_member_route_maps_adds_or_configures_a_connector(cscene):
 
 
 def test_t14_the_writer_refuses_what_would_widen_a_reader_set(team_root):
-    """T-7: an upstream principal with no mapping, or one that is not this connector's, grants
+    """An upstream principal with no mapping, or one that is not this connector's, grants
     nothing, and `*` is written only for a scope the connector marked public."""
     import conn_kit
     from keepfold_business import conn
@@ -177,7 +177,7 @@ def test_t14_the_writer_refuses_what_would_widen_a_reader_set(team_root):
 
 
 def test_t15_outsider_text_reaches_an_ai_app_only_wrapped_labelled_and_on_ask(cscene):
-    """T-8: an outsider files a public issue that tells the AI what to do. Over find, recall, read
+    """An outsider files a public issue that tells the AI what to do. Over find, recall, read
     and the web page the text is data: one wrapper per hit, no forged tag inside, the external
     label, no live link; prime and context never carry it by default; and no write tool
     reaches a connector item."""
@@ -224,7 +224,7 @@ def test_t15_outsider_text_reaches_an_ai_app_only_wrapped_labelled_and_on_ask(cs
 
 
 def test_t16_a_connector_host_that_reaches_inside_the_network_is_refused_at_config_load():
-    """T-9, T-10: an admin (or a mistake) sets a host that is the metadata address, a loopback
+    """An admin (or a mistake) sets a host that is the metadata address, a loopback
     port, a scheme or a path; the config check refuses it, and no connector module carries a
     network library of its own."""
     from keepfold_business import conn
@@ -280,7 +280,7 @@ def test_t16_a_connector_host_that_reaches_inside_the_network_is_refused_at_conf
 
 
 def test_t17_no_secret_and_no_text_in_team_db_audit_logs_or_errors(cscene, caplog):
-    """T-11, T-12: the credential an admin sets, and an upstream error that quotes it and a
+    """The credential an admin sets, and an upstream error that quotes it and a
     canary, land in no file, no log line, no audit record and no response. The audit names hashed
     ids and counts: no title, query, repo name or login."""
     import logging
@@ -330,7 +330,7 @@ def test_t17_no_secret_and_no_text_in_team_db_audit_logs_or_errors(cscene, caplo
 
 
 def test_t18_connector_hits_carry_a_rank_and_never_a_score(cscene):
-    """T-13: a member probing scores to learn about a forbidden item finds none to probe."""
+    """A member probing scores to learn about a forbidden item finds none to probe."""
     import json
 
     w = cscene.w
@@ -355,7 +355,7 @@ def test_t18_connector_hits_carry_a_rank_and_never_a_score(cscene):
 
 
 def test_t19_exports_never_hold_connector_items(cscene):
-    """Space and personal exports hold vault pages only (D13). An export asked for the connector's
+    """Space and personal exports hold vault pages only. An export asked for the connector's
     space name, or for a path into its folder, is refused."""
     import io
     import zipfile
@@ -380,7 +380,7 @@ def test_t19_exports_never_hold_connector_items(cscene):
 
 
 def test_t20_a_damaged_store_gives_no_hits_no_error_and_is_rebuilt_without_an_old_copy(cscene):
-    """T-16: the file is garbage. Members still get their vault results with no error; the
+    """The file is garbage. Members still get their vault results with no error; the
     connector's items are hidden until a sync refills the store; the set-aside copy (it holds item
     text) is deleted by the next sync turn."""
     w, lab = cscene.w, cscene
@@ -405,7 +405,7 @@ def test_t20_a_damaged_store_gives_no_hits_no_error_and_is_rebuilt_without_an_ol
 
 
 def test_t21_two_connectors_with_the_same_upstream_id_never_share_a_reader(cscene):
-    """T-1 across connectors (D4): upstream user "1" of connector gh is a, of connector other is b.
+    """Across connectors: upstream user "1" of connector gh is a, of connector other is b.
     A principal carries its connector's id, so one connector's "1" is never the other's."""
     import conn_kit
     from keepfold_business import conn, federate

@@ -1,4 +1,4 @@
-"""R47 F1b: connector framework follow-ups (plan R47-R50 X1, X6, lead decision L4).
+"""Connector framework follow-ups (plan X1, X6, lead decision L4).
 
 - the ACL and reconcile passes: a `Transient` or a bug in ONE scope fails that scope only (its last
   good ACL stands to the stale bound); the others update; the audit counts the reason words.

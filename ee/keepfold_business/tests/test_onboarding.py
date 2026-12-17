@@ -1,4 +1,4 @@
-"""R30: `GET /api/team/who` and `GET /api/team/onboarding`, on a team with approved writes seeded
+"""`GET /api/team/who` and `GET /api/team/onboarding`, on a team with approved writes seeded
 through the real queue (propose, approve), under a clock the tests move."""
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""Local accounts (B4, G8): scrypt passwords, RFC 6238 TOTP shown once and sealed at rest, codes
+"""Local accounts: scrypt passwords, RFC 6238 TOTP shown once and sealed at rest, codes
 used once, lockout, per-IP limits, and one refusal for every failure."""
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""R28: per-line attribution in shared spaces. `queue.attribution` is a pure fold over a space's
+"""Per-line attribution in shared spaces. `queue.attribution` is a pure fold over a space's
 events (nothing stored); the member page JSON carries it as `attribution`, behind the read gate."""
 
 from __future__ import annotations

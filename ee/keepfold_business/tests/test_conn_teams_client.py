@@ -1,4 +1,4 @@
-"""R49 C3: the Teams connector, on hand-written fixtures (`tests/fixtures/teams/*.json`, shapes from
+"""The Teams connector, on hand-written fixtures (`tests/fixtures/teams/*.json`, shapes from
 Microsoft's Graph docs, no recorded data). No network, no real credential store, no sleep:
 `FakeTeams` is `egress.fetch_raw` for the token endpoint and Graph (teams, channels, member lists
 with paging, `getAllMessages` with its time filter, channel messages with `$expand=replies`). The

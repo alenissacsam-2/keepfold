@@ -1,4 +1,4 @@
-"""R81 T4: a steward confirms imported team knowledge in bulk (`teamimport_confirm.py`): preview,
+"""A steward confirms imported team knowledge in bulk (`teamimport_confirm.py`): preview,
 confirm, undo, who may, what is never confirmed, counts-only audit. Synthetic pages only."""
 
 from __future__ import annotations

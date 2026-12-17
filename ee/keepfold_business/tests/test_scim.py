@@ -1,4 +1,4 @@
-"""R22: SCIM 2.0 provisioning (`/scim/v2/*`, scim.py) over the gate world (members a and b, an
+"""SCIM 2.0 provisioning (`/scim/v2/*`, scim.py) over the gate world (members a and b, an
 admin, an `hr` space), with the request shapes Entra ID and Okta send."""
 
 from __future__ import annotations

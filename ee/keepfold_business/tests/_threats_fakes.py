@@ -252,7 +252,7 @@ SYSTEM_ALLOWED: dict[str, set[str] | None] = {
 }
 
 
-# ---- t11b: the spaces' SYSTEM functions (R71 H) ---------------------------------------
+# ---- t11b: the spaces' SYSTEM functions ---------------------------------------
 
 
 def _spaces_system_tops() -> set[str]:
@@ -260,11 +260,11 @@ def _spaces_system_tops() -> set[str]:
     return {e.partition(":")[2].split(".")[0] for e in found}
 
 
-# ---- t12 to t22: connectors (R45 §2 threat model, T-1 to T-16) -------------------------------
+# ---- t12 to t22: connectors (§2 threat model) -------------------------------
 # One proof per threat the plan lists. The scene and the askers are gate_kit's (a, b, admin, d: see
-# its header). T-1, T-4 to T-7 and the corrupt store (T-16) also have their own tests in
+# its header). and the corrupt store also have their own tests in
 # test_leak_gate.py, test_conn_revoke.py and test_conn_store.py; here each threat is tried as the
-# attacker would try it. T-15 (caps, budgets) is test_conn_sync.py's and test_conn_store.py's.
+# attacker would try it. (caps, budgets) is test_conn_sync.py's and test_conn_store.py's.
 
 
 @pytest.fixture

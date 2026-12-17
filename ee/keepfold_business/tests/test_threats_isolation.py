@@ -285,7 +285,7 @@ def test_t5_no_cross_space_neighbours(world):
 
 
 def test_t6_write_no_oracle(world):
-    # control: the allowed a writes to hr with the same tools and gets a queued proposal (B8)
+    # control: the allowed a writes to hr with the same tools and gets a queued proposal
     a = world.mcp("a")
     check_control(
         "a adds to hr",
@@ -528,7 +528,7 @@ def test_t11_system_caller_allowlist():
 
 
 def test_t11_scim_never_holds_system_nor_builds_queries():
-    """SCIM (R22) reaches a vault only through `exports.personal` (its own role check, its own
+    """SCIM reaches a vault only through `exports.personal` (its own role check, its own
     SYSTEM), so scim.py is on no SYSTEM allowlist; it never touches SQL or evaluates a filter."""
     assert "keepfold_business.scim" not in SYSTEM_ALLOWED
     assert home_scan.system_users({"keepfold_business.scim"}) == set()

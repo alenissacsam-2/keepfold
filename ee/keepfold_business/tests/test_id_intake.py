@@ -1,4 +1,4 @@
-"""R40: an ID number never reaches a shared space. A proposal's text, a steward's edit and a
+"""An ID number never reaches a shared space. A proposal's text, a steward's edit and a
 steward's reason are masked (keepfold.idmask, label "shared space") before anything is stored, so
 the space's pages, events, queue files and the audit say no number. A personal space keeps its
 text, and a team turns the rule off with `privacy: {hide_ids: false}` in team.yaml.

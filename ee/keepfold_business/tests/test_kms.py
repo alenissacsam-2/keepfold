@@ -1,4 +1,4 @@
-"""R37 T5a: the Vault Transit and AWS KMS adapters (kms.py). `fetch_raw` is faked everywhere: no
+"""The Vault Transit and AWS KMS adapters (kms.py). `fetch_raw` is faked everywhere: no
 request leaves the test."""
 
 from __future__ import annotations

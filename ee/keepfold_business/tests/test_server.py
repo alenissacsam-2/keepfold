@@ -1,4 +1,4 @@
-"""B1: the app (Host allowlist, headers, pinned config, body caps, jobs), TLS 1.3 only, the disk
+"""The app (Host allowlist, headers, pinned config, body caps, jobs), TLS 1.3 only, the disk
 check, zero egress, `init` and `doctor`. No network beyond 127.0.0.1."""
 
 from __future__ import annotations

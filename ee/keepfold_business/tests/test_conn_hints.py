@@ -1,4 +1,4 @@
-"""R51 Y2: the two hints `conn_sync` sets on a connector before its ACL pass.
+"""The two hints `conn_sync` sets on a connector before its ACL pass.
 
 - `c.due`: the scope keys the pass is about to walk, in walk order (`scopes_due`).
 - `c.mapped`: the upstream ids mapped to an active Keepfold user for this connector (never a pending

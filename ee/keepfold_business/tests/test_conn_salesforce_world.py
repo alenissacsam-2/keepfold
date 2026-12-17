@@ -1,4 +1,4 @@
-"""R51 B2: the Salesforce connector (`conn_salesforce`), on hand-written fixtures
+"""The Salesforce connector (`conn_salesforce`), on hand-written fixtures
 (`tests/fixtures/salesforce/*.json`, shapes taken from Salesforce's docs, no recorded data). No
 network, no real credential store, no sleep: `FakeSF` is `egress.fetch_raw` for the login host and
 the org's My Domain host. It answers the SOQL the connector sends (a small evaluator over the

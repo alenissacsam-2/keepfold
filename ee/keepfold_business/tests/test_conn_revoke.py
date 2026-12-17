@@ -1,9 +1,9 @@
-"""R45 C6: revocation and fail-closed visibility of connector items under a fake clock (D6, T-4 to
-T-7, T-16). A person removed upstream loses access at the next ACL pass, and at the latest
-`stale_after` after the last time their access list was confirmed, whatever else is broken (a
-refused scope, a 5xx, a rate limit, a bug in the connector, a dead sync job, a lost credential).
-An access list that cannot be had whole, an unknown scope and a principal nobody maps grant nobody.
-Every bound is read off the injected clock: no test sleeps.
+"""Revocation and fail-closed visibility of connector items under a fake clock. A person removed
+upstream loses access at the next ACL pass, and at the latest `stale_after` after the last time
+their access list was confirmed, whatever else is broken (a refused scope, a 5xx, a rate limit, a
+bug in the connector, a dead sync job, a lost credential). An access list that cannot be had whole,
+an unknown scope and a principal nobody maps grant nobody. Every bound is read off the injected
+clock: no test sleeps.
 
 Askers (gate_kit.Lab): `a` is upstream user 1, `b` user 2, `admin` nobody, `d` user 4 outside the
 connector's audience. The scene here is small: repo:a {1}, repo:ab {1, 2}, repo:pub (public)."""

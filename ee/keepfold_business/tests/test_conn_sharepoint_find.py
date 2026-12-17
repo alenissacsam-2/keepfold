@@ -1,4 +1,4 @@
-"""R47 C2: the SharePoint connector, on hand-written fixtures (`tests/fixtures/sharepoint/*.json`,
+"""The SharePoint connector, on hand-written fixtures (`tests/fixtures/sharepoint/*.json`,
 shapes from Microsoft's Graph and SharePoint REST docs, no recorded data). No network, no real
 credential store, no sleep: `FakeMS` is `egress.fetch_raw` for the token endpoint, Graph and the
 tenant's SharePoint host (permissions with ETags and 304s, delta pages and links, site groups, the
@@ -92,7 +92,7 @@ def test_a_person_removed_from_an_entra_group_loses_read_when_the_closure_refres
     world.clock.advance(minutes=11)
     r = world.sync()
     assert r["error"] == "none"
-    assert titles(w, "b") == {"Plan.docx"}  # notes.txt (G1 only) is gone for Frank; the Plan: G2
+    assert titles(w, "b") == {"Plan.docx"}  # notes.txt is gone for Frank.
     world.fake.groups[G2]["value"] = [
         v for v in world.fake.groups[G2]["value"] if v["id"] != U["6"]
     ]

@@ -1,4 +1,4 @@
-"""R49 C5: the Gmail connector (`conn_gmail`), on hand-written fixtures
+"""The Gmail connector (`conn_gmail`), on hand-written fixtures
 (`tests/fixtures/gmail/*.json`, shapes taken from Google's docs, no recorded data). No network, no
 real credential store, no sleep: `FakeGmail` is `egress.fetch_raw` for the token endpoint, the Gmail
 API and the Directory, and the connector runs under the real `conn_sync._Http` (status typing, the

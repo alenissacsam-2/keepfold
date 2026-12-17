@@ -1,4 +1,4 @@
-"""R47 C2: the SharePoint connector, on hand-written fixtures (`tests/fixtures/sharepoint/*.json`,
+"""The SharePoint connector, on hand-written fixtures (`tests/fixtures/sharepoint/*.json`,
 shapes from Microsoft's Graph and SharePoint REST docs, no recorded data). No network, no real
 credential store, no sleep: `FakeMS` is `egress.fetch_raw` for the token endpoint, Graph and the
 tenant's SharePoint host (permissions with ETags and 304s, delta pages and links, site groups, the

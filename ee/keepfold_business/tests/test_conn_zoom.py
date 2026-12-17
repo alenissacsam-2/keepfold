@@ -1,4 +1,4 @@
-"""R51 half A: the Zoom connector (`conn_zoom`), on hand-written fixtures
+"""The Zoom connector (`conn_zoom`), on hand-written fixtures
 (`tests/fixtures/zoom/*.json`, shapes taken from Zoom's docs, no recorded data, no real names,
 emails or ids). No network, no real credential store, no sleep: `FakeZoom` is
 `egress.fetch_raw` for the token host and the API, and the connector runs under the real

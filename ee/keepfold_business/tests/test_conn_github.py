@@ -1,4 +1,4 @@
-"""R46: the GitHub connector, on hand-written fixtures (`tests/fixtures/github/*.json`, shapes taken
+"""The GitHub connector, on hand-written fixtures (`tests/fixtures/github/*.json`, shapes taken
 from GitHub's REST and GraphQL docs, no recorded data). No network, no real credential store, no
 sleep: `FakeGH` is `egress.fetch_raw` for api.github.com, with pages, ETags, 304s and injected
 statuses. The unit tests drive the connector through `Direct` (the status mapping of
@@ -308,7 +308,7 @@ def test_the_key_loads_from_pem_pkcs8_and_der_and_der_is_small():
     )
     der = conn_github.credential_der(KEY)
     assert conn_github.credential_der(pkcs8) == der == conn_github.credential_der(der)
-    assert len(der) < 1400 and len(base64.b64encode(der)) < 1900  # R45 D3: well under 2560
+    assert len(der) < 1400 and len(base64.b64encode(der)) < 1900  # Well under 2560
     for form in (KEY, pkcs8, der):
         assert isinstance(conn_sync.load_rsa_key(form), rsa.RSAPrivateKey)
 
@@ -549,7 +549,7 @@ def test_a_failure_on_page_two_returns_no_acl(gh):
 def test_acl_errors_are_typed_for_the_framework(gh):
     c, fake, http = gh
     with pytest.raises(NotFound):
-        c.acl(http, "repo:4242", None)  # not in the installation: gone (D6 rule 5)
+        c.acl(http, "repo:4242", None)  # not in the installation: gone (rule 5)
     with pytest.raises(NotFound):
         c.acl(http, "team:3", None)
     fake.status["/repos/acme/priv/collaborators"] = 404

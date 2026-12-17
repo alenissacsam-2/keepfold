@@ -1,4 +1,4 @@
-"""R35: `where`, `since`, `until`, `source` and `space` on the team server's find. The filters cut
+"""`where`, `since`, `until`, `source` and `space` on the team server's find. The filters cut
 inside each space before fusion, with the core find's validation; `space` limits the search to one
 space and answers the same for a space the caller cannot read as for one that does not exist."""
 

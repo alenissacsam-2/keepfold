@@ -1,4 +1,4 @@
-"""The team pages' code (B9) under node, with a small stub DOM (the approach of the core's
+"""The team pages' code under node, with a small stub DOM (the approach of the core's
 tests/test_app_js.py): the real index.html ids, a scripted fetch, team.js and admin.js loaded as the
 page loads them. Covers: the nav shows Admin only to admins, the join code shows once, page text and
 titles render as text (an `<img onerror>` stays literal), the two-click confirm, the typed-STOP kill

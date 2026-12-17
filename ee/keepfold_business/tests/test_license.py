@@ -1,4 +1,4 @@
-"""G11: the license key and every state, with an Ed25519 pair made in the test (no real key, no
+"""The license key and every state, with an Ed25519 pair made in the test (no real key, no
 network). Dates come from an injected clock."""
 
 from __future__ import annotations

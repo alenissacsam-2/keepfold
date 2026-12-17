@@ -1,4 +1,4 @@
-"""R45 C2: the connector item store (D4 to D6). Unit tests; the property tests are in
+"""The connector item store. Unit tests; the property tests are in
 test_conn_props.py. No network, no model (vectors are made up), a fake clock."""
 
 from __future__ import annotations
@@ -119,7 +119,7 @@ def test_reader_refuses_another_connectors_file(tmp_path):
     assert ConnStore.reader(tmp_path, "other") is None  # its meta says gh
 
 
-# ---- visibility (D5, D6) -----------------------------------------------------------------------
+# ---- visibility -----------------------------------------------------------------------
 
 
 def test_unknown_scope_is_invisible_until_an_acl_lands(tmp_path):
@@ -296,7 +296,7 @@ def test_star_is_accepted_only_for_a_public_scope(tmp_path):
     assert seen(s, []) == {a}
 
 
-# ---- one statement, the join inside (D5) --------------------------------------------------------
+# ---- one statement, the join inside --------------------------------------------------------
 
 
 class _Log(list):

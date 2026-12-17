@@ -1,4 +1,4 @@
-"""R45 C5: connector items in the member surfaces (D5, D12). A fake connector's store is written
+"""Connector items in the member surfaces. A fake connector's store is written
 directly (what the sync job would leave), then find, recall, read, context and prime, the web
 routes, REST and share links are asked as three callers: `a` (mapped to upstream user 1), `b` (user
 2) and `admin` (mapped to nobody). The fake clock drives every stale bound; no network, no model
@@ -344,7 +344,7 @@ def test_over_mcp_a_caller_with_no_space_still_gets_connector_hits_and_prime_fol
 
 
 def test_over_mcp_read_works_for_the_reader_and_is_audited_as_the_connector_space(w):
-    out = body(w.rest("a").get(f"/pages/{ref(w, 'a-only')}"))  # R33: the ref holds two slashes
+    out = body(w.rest("a").get(f"/pages/{ref(w, 'a-only')}"))  # The ref holds two slashes
     assert out["id"] == ref(w, "a-only") and CAN["aonly"] in out["text"]
     got = w.mcp("a").call("keepfold_read", id=ref(w, "a-only"))
     assert CAN["aonly"] in got.body

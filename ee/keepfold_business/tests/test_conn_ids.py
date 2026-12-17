@@ -1,4 +1,4 @@
-"""Connector identity mapping (R45 C4, D8): the caller's principal set, every source and its
+"""Connector identity mapping: the caller's principal set, every source and its
 ambiguity rule, the admin route and the CLI, and the audit and policy_gen on every change."""
 
 from __future__ import annotations

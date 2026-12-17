@@ -1,4 +1,4 @@
-"""R50 C7: the Jira Cloud connector, on a hand-written site (`tests/fixtures/jira/world.json`,
+"""The Jira Cloud connector, on a hand-written site (`tests/fixtures/jira/world.json`,
 shapes from Atlassian's v3 OpenAPI file, no recorded data). No network, no sleep: `FakeJira` is
 `egress.fetch_raw` for auth.atlassian.com and api.atlassian.com, with offset paging, JQL search with
 page tokens (the account's time zone is +0530, as Jira reads JQL minutes in it), per-path forced

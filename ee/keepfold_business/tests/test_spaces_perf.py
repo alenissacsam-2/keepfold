@@ -1,4 +1,4 @@
-"""R71 brief H bench gate: a federated find across 5 spaces of 2k realistic pages (600 words each)
+"""Bench gate: a federated find across 5 spaces of 2k realistic pages (600 words each)
 costs at most 40 ms (p95). The ratio to a find in one such space is printed, not gated: each space
 needs its own FTS query, so it stays near 2.5-3x. Run alone:
 `uv run pytest -m perf tests/test_spaces_perf.py -s`."""

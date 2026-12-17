@@ -1,4 +1,4 @@
-"""R79: `GET /api/team/home`. A member sees only what their View reads; a steward sees the queue;
+"""`GET /api/team/home`. A member sees only what their View reads; a steward sees the queue;
 only an admin gets health and the audit tail; one request builds no vault index."""
 
 from __future__ import annotations

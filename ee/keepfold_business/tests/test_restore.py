@@ -1,4 +1,4 @@
-"""R32: `restore` puts a backup into an empty root, checks it first, applies the forget ledger again
+"""`restore` puts a backup into an empty root, checks it first, applies the forget ledger again
 (nothing forgotten after the backup comes back), and the admin Status page shows the server's
 health."""
 
@@ -83,7 +83,7 @@ def test_restore_leaves_the_caches_to_rebuild(w, tmp_path):
 
 
 def test_a_backup_never_holds_the_fold_checkpoints(w, tmp_path):
-    """R72 T6: `.keepfold/folds` holds question text and is never backed up (the privacy page)."""
+    """`.keepfold/folds` holds question text and is never backed up (the privacy page)."""
     plant(w.vault("hr"))
     d = w.vault("hr") / ".keepfold" / "folds"
     d.mkdir(parents=True, exist_ok=True)

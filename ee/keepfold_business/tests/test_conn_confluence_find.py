@@ -1,4 +1,4 @@
-"""R50 C6: the Confluence Cloud connector, on a hand-written site
+"""The Confluence Cloud connector, on a hand-written site
 (`tests/fixtures/confluence/*.json`, shapes from Atlassian's v2 and v1 docs, no recorded data).
 No network, no sleep: `FakeConf` is `egress.fetch_raw` for auth.atlassian.com and
 api.atlassian.com, with cursor paging, the v1 restriction paging, per-path forced statuses and a

@@ -1,4 +1,4 @@
-"""R45 C3: connector sync and scheduler (D6 to D11) under a fake clock. No network, no model, no
+"""Connector sync and scheduler under a fake clock. No network, no model, no
 sleep (`time.sleep` fails the test). The crash tests are in test_conn_crash.py and reuse `World`."""
 
 from __future__ import annotations

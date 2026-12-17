@@ -1,4 +1,4 @@
-"""R47 F3m: the Microsoft Graph helper (`conn_graph.py`), on hand-written fixtures
+"""The Microsoft Graph helper (`conn_graph.py`), on hand-written fixtures
 (`tests/fixtures/graph/*.json`, shapes from Microsoft's docs, no recorded data). No network, no
 sleep: `FakeMS` is the `fetch` under a real `conn_sync._Http`, so the status typing and the rule
 that the kind's auth header beats a per-call header are the framework's own. The fake token endpoint

@@ -1,4 +1,4 @@
-"""R45 C7: an admin forgets a connector item by its `@conn/<cid>/<iid>` ref (D13) and no later sync
+"""An admin forgets a connector item by its `@conn/<cid>/<iid>` ref and no later sync
 brings it back, even one running at the time; `remove_user` drops the person's connector
 identities; a root backup holds no `connectors/`; doctor's connector rows; the `conn` and `conn-…`
 space ids stay reserved, and the sync job stays off while a space holds one."""

@@ -1,4 +1,4 @@
-"""Helpers for the team web page tests (B9): a signed-in request as a user of the gate world."""
+"""Helpers for the team web page tests: a signed-in request as a user of the gate world."""
 
 from __future__ import annotations
 

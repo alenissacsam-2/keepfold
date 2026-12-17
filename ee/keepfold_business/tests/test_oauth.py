@@ -1,4 +1,4 @@
-"""R20: AI apps sign in to the team server by browser (OAuth 2.1 with PKCE, RFC 9728 and 8414
+"""AI apps sign in to the team server by browser (OAuth 2.1 with PKCE, RFC 9728 and 8414
 discovery, RFC 8707 resource binding, RFC 9207 `iss`, client metadata documents, and the optional
 deprecated dynamic registration), over the test HTTPS app with a fake browser. The token an app
 gets is an ordinary team token: the same /mcp check and access filter, ended by revoke and the

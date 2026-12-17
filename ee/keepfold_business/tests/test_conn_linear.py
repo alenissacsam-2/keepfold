@@ -1,4 +1,4 @@
-"""R50 C9: the Linear connector, on hand-written fixtures (`tests/fixtures/linear/*.json`, shapes
+"""The Linear connector, on hand-written fixtures (`tests/fixtures/linear/*.json`, shapes
 taken from Linear's GraphQL docs, no recorded data). No network, no real credential store, no
 sleep: `FakeLinear` is `egress.fetch_raw` for api.linear.app (the token endpoint and `/graphql`,
 answered by operation name, with cursor paging, `errors` answers, statuses and a call record).

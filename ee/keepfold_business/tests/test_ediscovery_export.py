@@ -1,4 +1,4 @@
-"""R26: the exports in .mem and OKF. A steward exports a space as either; anyone else is refused
+"""The exports in .mem and OKF. A steward exports a space as either; anyone else is refused
 exactly as for zip; the audit record carries the format; zip stays what it was."""
 
 from __future__ import annotations

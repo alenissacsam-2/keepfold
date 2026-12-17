@@ -1,5 +1,5 @@
 """Shared fixtures for the business tests (design §9): `team_root`, `team_cfg`, `https_app`.
-The kits other tasks add sit beside this file: `kit.py` (B2), `idp.py` (B4)."""
+The kits other tasks add sit beside this file: `kit.py`, `idp.py`."""
 
 from __future__ import annotations
 

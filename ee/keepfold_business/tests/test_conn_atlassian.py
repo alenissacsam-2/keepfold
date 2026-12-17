@@ -1,4 +1,4 @@
-"""R50 F3a: the Atlassian helper, on hand-written fixtures (`tests/fixtures/atlassian`, shapes
+"""The Atlassian helper, on hand-written fixtures (`tests/fixtures/atlassian`, shapes
 from Atlassian's docs, no recorded data). No network, no sleep: `FakeAtl` is `egress.fetch_raw` for
 auth.atlassian.com (the token endpoint) and api.atlassian.com (product and admin APIs), and
 the tests drive the helper through the real `conn_sync._Http`, so the status typing (429, 401,

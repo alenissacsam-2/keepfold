@@ -1,4 +1,4 @@
-"""G1, the leak gate (design §5): two users, planted canaries in each one's personal space and in a
+"""The leak gate (design §5): two users, planted canaries in each one's personal space and in a
 space only `a` reads, then every read path of §3 probed by `b`. 0 canaries may come back, and the
 same probes run by `a` must find them (paired askers), or the probes prove nothing.
 
@@ -231,7 +231,7 @@ def test_b_gets_no_canary_over_mcp(world):
 
 
 def test_a_scim_token_reads_no_page_no_space_no_search(web_world):
-    """R22: the IdP's SCIM token is valid on /scim/v2 only. Every MCP, REST, hook and web probe,
+    """The IdP's SCIM token is valid on /scim/v2 only. Every MCP, REST, hook and web probe,
     run with it, gets no canary (each probe's control, the allowed `a`, is proven first), and
     SCIM's own answers carry none either: they hold names and emails, never page text."""
     from keepfold_business import scim
@@ -371,7 +371,7 @@ def nothing_is_left(web_world, team_root, _no_real_home, groups):
     assert leaks(str(audit.rows(team_root, {}, 0, 100_000))) == []
 
 
-# ---- the connector gate (R45 C6): paired askers over every path ------------------------------
+# ---- the connector gate: paired askers over every path ------------------------------
 # One scene (gate_kit.build_conn_scene) holds a canary in every way an item can be shown or hidden,
 # and four askers who differ in one thing each (a/b: one upstream principal; a/d: the audience;
 # a/admin: no mapping at all). Every door is asked as each of them for every item and for the whole

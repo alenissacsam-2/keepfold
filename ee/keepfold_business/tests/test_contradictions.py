@@ -1,4 +1,4 @@
-"""R29: contradictions between proposals in a shared space are flagged for the steward, and what a
+"""Contradictions between proposals in a shared space are flagged for the steward, and what a
 steward decides about them is recorded (kb/queue.py conflicts and decisions, kb/cascade.py)."""
 
 from __future__ import annotations

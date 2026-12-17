@@ -1,4 +1,4 @@
-"""Groups (R73): a grant may name a group; the View expands the user's groups in one snapshot;
+"""Groups: a grant may name a group; the View expands the user's groups in one snapshot;
 `principals`; IdP group sync at OIDC sign-in; the admin routes, the CLI, remove_user, and a team.db
 made before groups existed."""
 
