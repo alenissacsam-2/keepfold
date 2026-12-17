@@ -1182,7 +1182,8 @@ def test_save_picture_draws_shape_and_light_only(tmp_path, url, demo, canvas2d):
         init=app(data, PIC_STUB + (NO_WEBGL if canvas2d else "")),
     )
     p = out["by"]["probe"]
-    assert p["renderer"] == ("canvas" if canvas2d else "webgl2"), p["renderer"]
+    want = "canvas" if canvas2d else "webgl2"
+    assert p["renderer"] == want, f"wanted the {want} renderer, got {p['renderer']}" + ("" if canvas2d else " (no WebGL in this browser)")
     day = data["day"]
     mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 

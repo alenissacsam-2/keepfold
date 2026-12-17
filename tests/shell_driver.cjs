@@ -11,7 +11,8 @@ const cfg = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const launch = () => spawn(cfg.browser, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + cfg.profile,
   '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync',
-  '--disable-background-networking', '--mute-audio', '--window-size=1440,900', 'about:blank'], { stdio: 'ignore' });
+  // CI has no GPU and recent Chrome no longer falls back to software WebGL by itself (local test pages only)
+  '--disable-background-networking', '--mute-audio', '--enable-unsafe-swiftshader', '--window-size=1440,900', 'about:blank'], { stdio: 'ignore' });
 let proc = launch();
 process.on('exit', () => { try { proc.kill(); } catch (e) { /* gone */ } });  // every exit path, the fatal ones too: a POSIX browser outlives its parent
 // timeouts: the `until` steps that gave up (a test goes on after one, so a later assertion fails with a stale read; this names the wait)
