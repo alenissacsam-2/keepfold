@@ -1,4 +1,4 @@
-"""R71 B8: `planner.current_states(..., keep=(gen, ttl))` keeps its answer while the caller's
+"""`planner.current_states(..., keep=(gen, ttl))` keeps its answer while the caller's
 generation (this process's writes and event appends) and the day are the same and `ttl` seconds
 have not passed; the answer is the uncached fold's every time the generation moves. Without
 `keep`, or with `events`, nothing is kept."""

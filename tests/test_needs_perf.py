@@ -1,4 +1,4 @@
-"""S17 perf: the needs scan (needs.standing) keeps each page's rows, so one changed page costs one
+"""Perf: the needs scan (needs.standing) keeps each page's rows, so one changed page costs one
 page, and a big vault's cold scan runs in a thread instead of inside a recall. Made-up text only."""
 
 import threading

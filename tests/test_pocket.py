@@ -1,4 +1,4 @@
-"""G27: the pocket review file: export the due cards, grade them on a phone, import."""
+"""The pocket review file: export the due cards, grade them on a phone, import."""
 
 import re
 import shutil

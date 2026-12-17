@@ -1,4 +1,4 @@
-"""S17 B1: `keepfold.needs`, the standing-need detector, the request detector and the fold that
+"""`keepfold.needs`, the standing-need detector, the request detector and the fold that
 serves a user's own standing needs (nothing stored). Sentences are written fresh for this file."""
 
 from __future__ import annotations

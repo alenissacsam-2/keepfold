@@ -1,4 +1,4 @@
-"""memrec (R81 T1): the interchange record, its tolerant reader, the manifest and ADAPTERS.
+"""memrec: the interchange record, its tolerant reader, the manifest and ADAPTERS.
 
 Examples only; the properties over any input are in test_memrec_props.py."""
 

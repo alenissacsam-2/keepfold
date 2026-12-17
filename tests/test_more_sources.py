@@ -371,7 +371,7 @@ def test_docs_reuse_an_earlier_notes_import(root_plain, tmp_path):
 
 
 def test_long_documents_are_whole(root_plain, tmp_path):
-    """R17: a .docx keeps every paragraph, as it is; its key is the 1,500 characters it kept
+    """A.docx keeps every paragraph, as it is; its key is the 1,500 characters it kept
     before."""
     d = tmp_path / "long"
     d.mkdir()
@@ -476,8 +476,8 @@ def test_a_long_scan_says_how_many_pages_ocr_read(root_plain, ocr, monkeypatch):
 
 
 def _old_import(v: Vault, data: bytes, name: str) -> None:
-    """The documents import as it was before R17: the first DOC_CHARS characters on one line
-    (a .docx: its paragraphs), no page headings and no `body:` mark."""
+    """The documents import as it was before the first DOC_CHARS characters on one line
+    (a.docx: its paragraphs), no page headings and no `body:` mark."""
     got = more_sources._pdf(data) if name.endswith(".pdf") else more_sources._docx(data)
     text = " ".join(" ".join(got[2]).split()) if name.endswith(".pdf") else got[2]
     it = sources.Item(
@@ -520,7 +520,7 @@ def test_a_page_imported_clipped_is_refilled_once(root_plain):
 
 def test_another_file_with_the_same_opening_never_rewrites_the_page(root_plain):
     """Two files whose first DOC_CHARS characters match share a key: the second is a duplicate,
-    as before R17, and the first file's page keeps its own text."""
+    as before, and the first file's page keeps its own text."""
     v = Vault(root_plain)
     assert _doc_run(v, _pdfs(_book(4)), "book.pdf")["imported"] == 1
     before = _page(v, "docs-book")
@@ -580,7 +580,7 @@ def test_other_updating_sources_still_rewrite_and_summarise_as_before(root_plain
 
 @pytest.mark.perf
 def test_a_250_page_pdf_parses_well_inside_the_timeout():
-    """R17: the docs import reads up to DOC_FULL_CHARS (about 250 dense pages) in the child,
+    """The docs import reads up to DOC_FULL_CHARS (about 250 dense pages) in the child,
     measured at about 5 s, well inside PARSE_TIMEOUT."""
     import time
 

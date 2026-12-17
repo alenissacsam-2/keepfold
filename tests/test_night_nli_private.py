@@ -1,4 +1,4 @@
-"""R61 Q3: the night disagreement pass also flags clashes on private pages, but such a flag lives
+"""The night disagreement pass also flags clashes on private pages, but such a flag lives
 only in the app-local store and shows only in the app's Review. Fixtures: tests/fixtures/contra/
 private_pages.json (invented pages); no test reads a real vault."""
 

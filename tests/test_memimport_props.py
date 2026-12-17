@@ -1,4 +1,4 @@
-"""R81 T21: one Hypothesis property suite for every memory-import adapter in memrec.ADAPTERS."""
+"""One Hypothesis property suite for every memory-import adapter in memrec.ADAPTERS."""
 
 from __future__ import annotations
 

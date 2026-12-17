@@ -1,4 +1,4 @@
-"""G23: the app, the MCP server and Chat's own answers run with every non-loopback connection
+"""The app, the MCP server and Chat's own answers run with every non-loopback connection
 refused. In this process `offline` (test_egress_runtime) records any attempt; the MCP server is
 a child, so it starts through a wrapper that installs the same guard and logs to a file. Temp
 HOME and a copy of vault_mini only; no model, no search model, no network."""

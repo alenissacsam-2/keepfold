@@ -1,5 +1,5 @@
-"""G4 playbooks: `note` pages tagged `playbook` that keepfold_prime serves when the prompt
-matches them, not while an agent wrote them and the owner has not confirmed them (R5b), never
+"""Playbooks: `note` pages tagged `playbook` that keepfold_prime serves when the prompt
+matches them, not while an agent wrote them and the owner has not confirmed them, never
 private and filtered by the client's profile scopes."""
 
 import os
@@ -62,7 +62,7 @@ def test_a_recall_hit_matches_and_an_unrelated_prompt_gets_none(root, monkeypatc
 
 
 def test_agent_written_playbook_is_withheld_until_confirmed(root):
-    """R5b: an AI app follows a playbook's steps even marked (ask), so an agent's playbook is
+    """An AI app follows a playbook's steps even marked (ask), so an agent's playbook is
     not served at all until the owner confirms it (or edits the file themselves)."""
 
     async def add(call):
@@ -123,7 +123,7 @@ def test_agent_written_playbook_is_withheld_until_confirmed(root):
     got = block(prime(root, "Write the commit messages for this change"))
     assert "[[commit-messages]]" in got and "(ask)" not in got
 
-    async def unsafe(call):  # R5b: an order to skip checks keeps it out, confirmed or not
+    async def unsafe(call):  # An order to skip checks keeps it out, confirmed or not
         await call(
             "keepfold_patch",
             {
@@ -177,7 +177,7 @@ def test_add_makes_the_sections_and_refuses_an_unknown_scope(root):
 
 
 def test_an_out_of_scope_playbook_reaches_the_app_through_no_tool(root):
-    """R12: a playbook whose `scope:` the app's profile lacks is kept out of the index, so
+    """A playbook whose `scope:` the app's profile lacks is kept out of the index, so
     no prime block (Related, Lately), find, recall, read or context topic serves it."""
     from keepfold.vault import VaultError
 
@@ -198,7 +198,7 @@ def test_an_out_of_scope_playbook_reaches_the_app_through_no_tool(root):
 
 
 def test_an_app_no_profile_names_gets_no_page_from_any_tool(root):
-    """R12: an unknown app (scopes: core only) gets the pinned core and no vault page from any
+    """An unknown app (scopes: core only) gets the pinned core and no vault page from any
     tool; each tool's `next` says why and where the owner can give it more."""
     from keepfold.tools.hints import CORE_ONLY_NEXT
 

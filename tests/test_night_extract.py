@@ -1,6 +1,6 @@
 """The night's extract pass (keepfold.night.extract, N7 run 1): tier 0 over the chat backlog on
-vault_mini with synthetic chat pages. D8 §12.3's extract list without tier 2: tier 0, no touch
-for old chats, PLAN §11's 14-day rule, the caps, the attended skip and a private canary that is
+vault_mini with synthetic chat pages.'s extract list without tier 2: tier 0, no touch
+for old chats, PLAN's 14-day rule, the caps, the attended skip and a private canary that is
 never read; a second run adds nothing; the ledger seed; the per-tick batch; perf. Run 3:
 RR-10 as one fold (review.ledger) with the night's pause, Resume and meta.legacy_rr10; the
 fact harvest's hand-over while app.night is on."""

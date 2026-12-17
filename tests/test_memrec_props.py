@@ -1,4 +1,4 @@
-"""memrec (R81 T1): properties of the reader over any input, 300 examples each."""
+"""memrec: properties of the reader over any input, 300 examples each."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""G11: the search model download is pinned by revision and sha256; no network, tiny files."""
+"""The search model download is pinned by revision and sha256; no network, tiny files."""
 
 import hashlib
 import json

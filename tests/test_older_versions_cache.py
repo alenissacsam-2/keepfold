@@ -1,4 +1,4 @@
-"""R71 B8: `semantic.older_versions` keeps its answer per page across store generations
+"""`semantic.older_versions` keeps its answer per page across store generations
 (`IndexStore.folded`): a page added, replaced or forgotten costs one parse, not a walk over every
 resource body, and the answer is the uncached walk's every time (resident and lazy stores)."""
 

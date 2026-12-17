@@ -1,4 +1,4 @@
-"""G12 (TEAM-SERVER-DESIGN §5): the MIT core never imports the business package. It reaches
+"""(TEAM-SERVER-DESIGN): the MIT core never imports the business package. It reaches
 it only through entry points (`keepfold.seams`); an import, or a dynamic import of a literal
 name, anywhere under src/keepfold fails here."""
 

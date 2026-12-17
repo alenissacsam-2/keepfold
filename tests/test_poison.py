@@ -1,4 +1,4 @@
-"""R70: memory poisoning, deterministic rules. A claim about the user that an AI app inferred is
+"""Memory poisoning, deterministic rules. A claim about the user that an AI app inferred is
 served as a guess until the user confirms it; text an AI app wrote keeps its origin label; an AI
 line that reads as an instruction is served as quoted AI text. Results (grades, levels) are
 untouched: M4, DESIGN-REVIEW-6DEC. vault_mini, no model."""

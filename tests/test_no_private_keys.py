@@ -1,4 +1,4 @@
-"""No tracked file holds private key material (design §7.3): the Business license private key
+"""No tracked file holds private key material (design): the Business license private key
 stays on the owner's machine (ee/tools/issue_key.py keygen writes it outside the repo). The
 patterns are assembled from parts so this file does not match itself."""
 

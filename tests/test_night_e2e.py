@@ -1,4 +1,4 @@
-"""W6: the night end to end on a seeded synthetic vault of 300 chats. Repeated `run_new` ticks
+"""The night end to end on a seeded synthetic vault of 300 chats. Repeated `run_new` ticks
 with a fake embedder and a local-model runner that fails the test if it is ever called: the
 morning letter equals the folds over the events and the ledger, a canary planted in a chat is in
 no event, a second run writes nothing, and Undo leaves every page byte for byte as it was."""

@@ -1,4 +1,4 @@
-"""S12: memory leaves Keepfold as easily as it comes in. `keepfold export notes --format memrec`
+"""Memory leaves Keepfold as easily as it comes in. `keepfold export notes --format memrec`
 writes memrec.jsonl; this file proves the round trip:
 
 1. fixed point: fixture F -> vault V1 -> export E1 -> fresh vault V2 -> export E2, and E1 == E2
