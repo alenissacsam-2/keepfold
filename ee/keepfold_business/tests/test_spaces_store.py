@@ -21,6 +21,7 @@ from keepfold.index import Index
 from keepfold.vault import Vault
 
 REFRESHER = "keepfold-spaces"
+CHECK = "keepfold-index-check"  # the store's daily quick_check (60 s after open), not a request
 
 
 @pytest.fixture
@@ -51,7 +52,8 @@ def spy(monkeypatch):
         real = getattr(owner, name)
 
         def inner(*a, **k):
-            seen.append((threading.current_thread().name, label))
+            if threading.current_thread().name != CHECK:
+                seen.append((threading.current_thread().name, label))
             return real(*a, **k)
 
         monkeypatch.setattr(owner, name, inner)
