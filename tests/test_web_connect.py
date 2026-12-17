@@ -547,6 +547,8 @@ def test_apply_with_nothing_to_change_a_failed_plan_cancel_and_the_move_screen_s
 # ---- Undo the last change: a plain confirm that opens on Cancel ----
 
 UNDO_BTN = "#connect-apps .cn-t[data-id=claude-code] > .srow .srow-acts button"
+# the last dialog has finished closing: a click on Undo while it closes opens nothing (macOS CI)
+GONE = "!document.querySelector('.dialog')"
 
 
 @pytest.mark.slow
@@ -576,6 +578,7 @@ def test_undo_opens_on_cancel_lists_the_files_to_restore_sends_only_the_id_and_s
             click("#confirm-no"),
             wait(500),
             ev("window.__posts.length"),
+            until_skip(GONE),
             click(UNDO_BTN),
             until("!!document.querySelector('.dialog')"),
             wait(300),
@@ -589,6 +592,7 @@ def test_undo_opens_on_cancel_lists_the_files_to_restore_sends_only_the_id_and_s
                 "js": "window.__stub['/api/connect/undo'] = {ok: true, rows: [{change: 'update', file: 'x'}]}; 0",
                 "skip": True,
             },
+            until_skip(GONE),
             click(UNDO_BTN),
             until("!!document.querySelector('.dialog')"),
             wait(300),
