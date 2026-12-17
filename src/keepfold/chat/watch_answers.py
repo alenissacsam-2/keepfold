@@ -7,10 +7,10 @@ from collections import Counter
 from datetime import UTC, date, datetime
 from typing import NamedTuple
 
-from keepfold import chat_study
+from keepfold import chat_study, langpack
 from keepfold import query as qparse
 from keepfold.browse import items as visit_items
-from keepfold.dates import _when
+from keepfold.dates import _PB, _PE, _alt, _when
 from keepfold.vault import PRIVATE_BROWSE_DIR, Vault
 
 from . import follow_ups, turn_context
@@ -87,6 +87,28 @@ _WATCH_WORDS = frozenset(
     "എപ്പിസോഡുകൾ സീരീസ്".split()
 )
 
+# Bengali, Urdu, Marathi, Telugu, Tamil, Nepali: the language packs' "I watched" forms say the
+# person's own watching, as `qparse.WATCHED_IN` does for "dekha" and "kandu"; they, the packs'
+# stopwords and the words of their question frames are no topic. A video noun in these
+# languages is a topic: such a question goes to the passages, not the watch list.
+_PACK_WATCHED = (
+    re.compile(rf"{_PB}(?:{_alt(langpack.merged('watch'))}){_PE}", re.IGNORECASE)
+    if langpack.merged("watch")
+    else re.compile("(?!)")
+)
+_PACK_WORDS = frozenset(
+    w.casefold()
+    for words in (
+        langpack.merged("watch"),
+        langpack.merged("stopwords", "script"),
+        langpack.merged("stopwords", "roman"),
+        langpack.merged("frames", "script"),
+        langpack.merged("frames", "roman"),
+    )
+    for phrase in words
+    for w in phrase.split()
+)
+
 # a language the question names filters what was watched by its title, in that script or
 # naming it ("Malayalam series I watched last week"). shortcut: a Devanagari title counts as
 # Hindi, and a Hindi song titled in English letters does not; tell more apart if users ask
@@ -136,8 +158,9 @@ def asks_watch(text: str, today: date | None = None) -> dict | None:
     dated = _when(text, today or turn_context._today())
     rest = text[: dated[2][0]] + " " + text[dated[2][1] :] if dated else text
     named = [(name, ss) for rx, name, ss in SERVICES if re.search(rx, rest, re.IGNORECASE)]
-    said = qparse.WATCHED_IN.search(rest)  # "dekha", "kandu": the person's own, "I" or not
-    if not _own_watching(rest, named, said) or _topic_words(rest) - _WATCH_WORDS:
+    # "dekha", "kandu", "dekhechi": the person's own, "I" or not
+    said = qparse.WATCHED_IN.search(rest) or _PACK_WATCHED.search(rest)
+    if not _own_watching(rest, named, said) or _topic_words(rest) - _WATCH_WORDS - _PACK_WORDS:
         return None
     langs = [name for name, rx, _ in _LANGS if rx.search(rest)]
     old = bool(_EARLY.search(rest))

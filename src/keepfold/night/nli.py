@@ -61,6 +61,7 @@ from keepfold import (
     excerpt,
     graph,
     harvest,
+    langpack,
     origin,
     review,
     topics,
@@ -89,7 +90,10 @@ Model = Callable[[list[tuple[str, str]]], list[bool]]
 
 # ---- Tier R -------------------------------------------------------------------------------
 
-_INDIC_NEG = frozenset("नहीं नही नहि मत nahi nahin nhi ഇല്ല അല്ല illa alla".split())
+# and the language packs' negators (Bengali, Urdu, Marathi, Telugu, Tamil, Nepali)
+_INDIC_NEG = frozenset("नहीं नही नहि मत nahi nahin nhi ഇല്ല അല്ല illa alla".split()) | langpack.merged(
+    "negators"
+)
 # the word a Malayalam illa/alla answers: it replaces the verb, so the pair is one slot
 _INDIC_POS = frozenset("ഉണ്ട് ആണ് und undu aanu".split())
 _INDIC_SLOT = _INDIC_NEG | _INDIC_POS
