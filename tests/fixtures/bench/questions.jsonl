@@ -272,3 +272,11 @@
 {"id": "q-vi-13", "q": "thuc hanh co2 voi nuoc voi trong la gi", "lang": "vi", "script": "notone", "type": "topic", "rel": {"n-vi-011": 2}}
 {"id": "q-vi-14", "q": "xe đạp công cộng của trường tính phí thế nào", "lang": "vi", "script": "latn", "type": "cross", "rel": {"n-en-vi-01": 2}}
 {"id": "q-vi-15", "q": "how much is the bus ticket from the Hoa Sua stop to campus", "lang": "en", "script": "latin", "type": "cross", "rel": {"n-vi-004": 2}}
+{"id": "q-id-aff-01", "q": "belajar mesin minggu ini bahas apa", "lang": "id", "script": "latn", "type": "topic", "rel": {"n-id-aff-001": 2}}
+{"id": "q-id-aff-02", "q": "baca apa untuk kuliah sosiologi minggu depan", "lang": "id", "script": "latn", "type": "topic", "rel": {"n-id-aff-002": 2}}
+{"id": "q-id-aff-03", "q": "uang yang sudah ditabung buat beli laptop berapa", "lang": "id", "script": "latn", "type": "topic", "rel": {"n-id-aff-003": 2}}
+{"id": "q-id-aff-04", "q": "kirim berkas skripsi lewat apa", "lang": "id", "script": "latn", "type": "topic", "rel": {"n-id-aff-004": 2}}
+{"id": "q-id-aff-05", "q": "kapan tenggat tulis artikel majalah fakultas", "lang": "id", "script": "latn", "type": "topic", "rel": {"n-id-aff-005": 2}}
+{"id": "q-id-aff-06", "q": "cara masak sayur bening supaya tetap hijau", "lang": "id", "script": "latn", "type": "topic", "rel": {"n-id-aff-006": 2}}
+{"id": "q-id-aff-07", "q": "siapa yang sapu halaman hari Senin", "lang": "id", "script": "latn", "type": "topic", "rel": {"n-id-aff-007": 2}}
+{"id": "q-id-aff-08", "q": "dompet hilang lapor ke mana", "lang": "id", "script": "latn", "type": "topic", "rel": {"n-id-aff-010": 2}}

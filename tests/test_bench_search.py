@@ -25,7 +25,7 @@ def test_the_fixture_is_whole():
     docs = [json.loads(x) for x in (FIXTURE / "docs.jsonl").read_text("utf-8").splitlines()]
     qs = [json.loads(x) for x in (FIXTURE / "questions.jsonl").read_text("utf-8").splitlines()]
     ids = {d["id"] for d in docs}
-    assert len(ids) == len(docs) == 533 and len({q["id"] for q in qs}) == len(qs) == 274
+    assert len(ids) == len(docs) == 543 and len({q["id"] for q in qs}) == len(qs) == 282
     assert all(r in ids and g in (1, 2) for q in qs for r, g in q["rel"].items())
     # every question has an answer, but the zero-hit ones
     assert sum(2 not in q["rel"].values() for q in qs) == sum(not q["rel"] for q in qs) == 5
@@ -42,7 +42,7 @@ def test_the_harness_runs_ten_questions_end_to_end(tmp_path):
         q for q in b.load("questions.jsonl") if q["id"] == "q-adv-04"
     ]  # quantum embroidery
     idx = b.make_vault(tmp_path / "vault", b.load("docs.jsonl"))
-    assert len(idx._notes) == 533
+    assert len(idx._notes) == 543
     assert semantic.is_chat(idx._notes["c-en-001"]) and idx._notes["v-hs-001"]["kind"] == "browse"
     before = dict(semantic.FUSION)
     with b.patched("test/other-model", 0.3):  # a model's fusion, its floor under test
@@ -82,7 +82,7 @@ def test_the_heldout_split_is_whole_and_apart():
     b = _bench()
     ids = {d["id"] for d in b.load("docs.jsonl")}
     held, qs = b.load("heldout.jsonl"), b.load("questions.jsonl")
-    assert 30 <= len(held) <= 85 and len({q["id"] for q in held}) == len(held)
+    assert 30 <= len(held) <= 87 and len({q["id"] for q in held}) == len(held)
     assert all(q["id"].startswith(b.HELD) for q in held)
     assert not {q["id"] for q in held} & {q["id"] for q in qs}  # never mixed into the 116
     assert not {q["q"].lower() for q in held} & {q["q"].lower() for q in qs}
@@ -109,7 +109,7 @@ def test_the_no_answer_set_is_whole_and_apart():
         b.load("negatives-5dec.jsonl"),
         b.load("questions.jsonl") + b.load("heldout.jsonl"),
     )
-    assert len({q["id"] for q in negs}) == len(negs) == 68
+    assert len({q["id"] for q in negs}) == len(negs) == 70
     assert all(q["id"].startswith(b.NEG) and q["rel"] == {} for q in negs)
     assert {lang: sum(q["lang"] == lang for q in negs) for lang in ("en", "hi", "ml", "zh")} == {
         "en": 8,
@@ -119,7 +119,7 @@ def test_the_no_answer_set_is_whole_and_apart():
     }
     assert not {q["q"].lower() for q in negs} & {q["q"].lower() for q in others}
     s = b.summarise([{"id": q["id"], "got": [], "ms": 1.0} for q in negs], negs)
-    assert s["all"] == {"n": 68, "Empty": 1.0}  # scored only in Empty, in no fit half
+    assert s["all"] == {"n": 70, "Empty": 1.0}  # scored only in Empty, in no fit half
     assert not any(g.startswith(("fit", "held out")) for g in s)
     md = b.report(
         [
@@ -136,9 +136,9 @@ def test_the_no_answer_set_is_whole_and_apart():
                 "runs": [{"mode": "weighted", "summary": s, "negatives": {"summary": s}}],
             }
         ],
-        68,
+        70,
     )
-    assert "## No-answer set (68 questions): Empty per slice, weighted" in md
+    assert "## No-answer set (70 questions): Empty per slice, weighted" in md
     assert "| lang zh | 8 | 1.000 |" in md
 
 

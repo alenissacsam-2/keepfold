@@ -83,3 +83,5 @@
 {"id": "h-vi-03", "q": "tàu về quê bà chạy mấy giờ", "lang": "vi", "script": "latn", "type": "topic", "rel": {"n-vi-014": 2}}
 {"id": "h-vi-04", "q": "viết CV xin thực tập khi chưa có kinh nghiệm", "lang": "vi", "script": "latn", "type": "topic", "rel": {"c-vi-004": 2}}
 {"id": "h-vi-05", "q": "làm thu ngân ở hiệu sách lương bao nhiêu một giờ", "lang": "vi", "script": "latn", "type": "topic", "rel": {"n-vi-008": 2}}
+{"id": "h-id-aff-01", "q": "nenek suka jalan ke mana waktu kecil", "lang": "id", "script": "latn", "type": "topic", "rel": {"n-id-aff-008": 2}}
+{"id": "h-id-aff-02", "q": "meneliti air sumur dilakukan di mana", "lang": "id", "script": "latn", "type": "topic", "rel": {"n-id-aff-009": 2}}
