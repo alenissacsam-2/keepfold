@@ -194,14 +194,20 @@ _UNSPACED = (
 
 def _chars(*categories: str) -> str:
     """A regex class body of the code points of `_UNSPACED` in one of `categories` (a general
-    category, or its first letter)."""
-    return "".join(
-        f"\\u{c:04x}"
+    category, or its first letter), as ranges: a class of single code points compiles slowly."""
+    found = [
+        c
         for lo, hi in _UNSPACED
         for c in range(lo, hi + 1)
         if unicodedata.category(chr(c)) in categories
         or unicodedata.category(chr(c))[0] in categories
-    )
+    ]
+    ranges, start = [], 0
+    for k, c in enumerate(found):
+        if k + 1 == len(found) or found[k + 1] != c + 1:  # the range ends here
+            ranges.append(f"\\u{found[start]:04x}-\\u{c:04x}")
+            start = k + 1
+    return "".join(ranges)
 
 
 _ULETTERS, _UMARKS, _UDIGITS = _chars("L"), _chars("Mn", "Mc"), _chars("Nd")
@@ -215,9 +221,18 @@ _HAN_OR_GLUED = re.compile(f"{HAN}+|(?<={HAN})[A-Za-z0-9_]+|[A-Za-z0-9_]+(?={HAN
 # glued to a run, Latin and digits are tokens of their own (a Han run takes ASCII only, as it
 # always did; these scripts' own digits glue to their runs: Burmese writes "၂၅ရက်")
 _A, _U = "[A-Za-z0-9_]", f"[A-Za-z0-9_{_UDIGITS}]"
-_RUN_OR_GLUED = re.compile(
-    f"{HAN}+|{UNSPACED_RE.pattern}|(?<={HAN}){_A}+|{_A}+(?={HAN})|(?<={_UCHAR}){_U}+|{_U}+(?={_UCHAR})"
-)
+
+
+@functools.cache
+def _run_or_glued() -> re.Pattern[str]:
+    """The pattern of the general path of `han_text`, compiled on the first text with a Thai,
+    Lao, Khmer or Myanmar run (it costs ~14 ms, and Han and plain text never need it)."""
+    return re.compile(
+        f"{HAN}+|{UNSPACED_RE.pattern}|(?<={HAN}){_A}+|{_A}+(?={HAN})"
+        f"|(?<={_UCHAR}){_U}+|{_U}+(?={_UCHAR})"
+    )
+
+
 # a unit: a base character, its marks, and after a virama or coeng the consonant it stacks on
 _UNIT_RE = re.compile(f"[^{_UMARKS}](?:[{_UMARKS}]|(?<=[\\u1039\\u17d2])[^{_UMARKS}])*")
 
@@ -259,7 +274,7 @@ def run_bigrams(run: str) -> list[str]:
 
 
 def _run_tokens(m: str) -> list[str]:
-    """The tokens of one match of `_RUN_OR_GLUED`: a Latin word or digits glued to a run as they
+    """The tokens of one match of `_run_or_glued()` or `_HAN_OR_GLUED`: a Latin word or digits glued to a run as they
     are; a Han run as bigrams of characters and its last character; an unspaced-script run as
     bigrams of units and its last unit."""
     if m[0].isascii() or m[0].isdigit():
@@ -286,6 +301,6 @@ def han_text(text: str) -> str:
         )
     return " ".join(
         t
-        for m in _RUN_OR_GLUED.findall(han_fold(text) if HAN_RE.search(text) else text)
+        for m in _run_or_glued().findall(han_fold(text) if HAN_RE.search(text) else text)
         for t in _run_tokens(m)
     )
