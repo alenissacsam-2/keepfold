@@ -1,6 +1,6 @@
-import { BRAIN_KEYS } from './brain/keys';
+import { BRAIN_KEYS, FULL_KEY } from './brain/keys';
 import { t } from '../i18n';
-import { cycleView } from './brain/host';
+import { bs, cycleView, toggleFull } from './brain/host';
 import { escapeLayer, openPalette, palette } from './layers';
 import { route, show } from './route';
 import type { Section } from './sections';
@@ -30,6 +30,10 @@ export function installKeys(sections: () => Section[]): () => void {
       e.preventDefault();
       cycleView();
       return;
+    }
+    if (route.get().current === 'brain' && bs.get().view === '3d') { // E opens and leaves the full view; / is its search
+      if (e.key.toUpperCase() === FULL_KEY) { e.preventDefault(); toggleFull(); return; }
+      if (e.key === '/' && bs.get().full) { e.preventDefault(); document.getElementById('bq-full')?.focus(); return; }
     }
     // the brain and the 2D map use + - 0, arrows and A M G S; the outline uses arrows (the selector is split so Tailwind does not make a utility of the word)
     if ((e.target as Element | null)?.closest?.('.brain-host, .brain-map, .out' + 'line')) return;

@@ -3547,6 +3547,15 @@
     ],
     "plural": false
   },
+  "E opens the full view; there, / goes to the search, and Esc leaves once the brain has gone back as far as it can": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/keys.ts"
+    ],
+    "plural": false
+  },
   "Each app restarts once so it can see Keepfold.": {
     "where": [
       "app"
@@ -4165,6 +4174,15 @@
     ],
     "plural": false
   },
+  "Fill the window with the stage ({key} in the Brain tab)": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Toolbar.tsx"
+    ],
+    "plural": false
+  },
   "Filter by topic: {topic}": {
     "where": [
       "dash"
@@ -4188,7 +4206,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Brain.tsx"
+      "src/dash/brain/Brain.tsx",
+      "src/dash/brain/FullChrome.tsx"
     ],
     "plural": false
   },
@@ -4197,7 +4216,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Brain.tsx"
+      "src/dash/brain/Brain.tsx",
+      "src/dash/brain/FullChrome.tsx"
     ],
     "plural": false
   },
@@ -4634,6 +4654,24 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "Full view": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Toolbar.tsx"
+    ],
+    "plural": false
+  },
+  "Full view. Esc leaves.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/host.ts"
     ],
     "plural": false
   },
@@ -5367,6 +5405,15 @@
     "plural": false
   },
   "In the 2D map": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/keys.ts"
+    ],
+    "plural": false
+  },
+  "In the 3D views": {
     "where": [
       "dash"
     ],
@@ -6472,6 +6519,15 @@
     ],
     "plural": false
   },
+  "Keys in the full view": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/FullChrome.tsx"
+    ],
+    "plural": false
+  },
   "Keys: {j} and {k} move between cards, {y} approve, {n} dismiss, {r} retire, {s} skip.": {
     "where": [
       "app"
@@ -6719,6 +6775,24 @@
     ],
     "plural": false
   },
+  "Leave full view": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/FullChrome.tsx"
+    ],
+    "plural": false
+  },
+  "Leave full view ({key})": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/FullChrome.tsx"
+    ],
+    "plural": false
+  },
   "Left Today.": {
     "where": [
       "dash"
@@ -6734,6 +6808,15 @@
     ],
     "files": [
       "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Left the full view.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/host.ts"
     ],
     "plural": false
   },
@@ -17124,6 +17207,87 @@
     ],
     "files": [
       "src/dash/you/MindMirror.tsx"
+    ],
+    "plural": false
+  },
+  "hint::Click": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/keys.ts"
+    ],
+    "plural": false
+  },
+  "hint::Drag": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/keys.ts"
+    ],
+    "plural": false
+  },
+  "hint::Scroll": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/keys.ts"
+    ],
+    "plural": false
+  },
+  "hint::leave": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/keys.ts"
+    ],
+    "plural": false
+  },
+  "hint::open": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/keys.ts"
+    ],
+    "plural": false
+  },
+  "hint::search": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/keys.ts"
+    ],
+    "plural": false
+  },
+  "hint::switch view": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/keys.ts"
+    ],
+    "plural": false
+  },
+  "hint::turn": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/keys.ts"
+    ],
+    "plural": false
+  },
+  "hint::zoom": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/keys.ts"
     ],
     "plural": false
   },

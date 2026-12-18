@@ -2071,6 +2071,8 @@ A11Y_STATES = {
     "map": "await sleep(800); document.querySelector('[data-view=\"2d\"]').click(); await sleep(800);",
     "list": "await sleep(800); document.querySelector('[data-view=\"list\"]').click(); await sleep(800);",
     "look": "await sleep(1200); [...document.querySelectorAll('#brain-tools button')].find((b) => b.textContent.trim() === 'Look').click(); await sleep(600);",
+    "full": "await sleep(1200); document.querySelector('#brain-full').click(); await sleep(600);",
+    "full-drawer": "await sleep(1200); document.querySelector('#brain-full').click(); await sleep(400); document.querySelector('#full-filters').click(); await sleep(600);",
 }
 
 
@@ -2607,3 +2609,181 @@ def test_the_hover_card_is_a_compact_dark_tag_of_a_title_and_one_meta_line(tmp_p
     assert re.fullmatch(r"Concept, \d+ links?, touched 3 days ago", c["lines"][1]), c["lines"]
     assert c["glyph"] and len(c["lines"]) == 3  # the concept's state line stays
     assert (c["bg"], c["border"], c["radius"]) == ("rgba(14, 14, 14, 0.92)", ["1px", "rgb(42, 42, 42)"], "6px")
+
+
+# ---- the full view: the stage as an overlay, a search at the top, the filters in a drawer, the keys at the bottom ----
+
+FULL = "document.querySelector('#brain-tab').hasAttribute('data-full')"
+FOCUS_ID = "(document.activeElement.id || document.activeElement.tagName)"
+OVERLAY = "(() => { const r = document.querySelector('.brain-stagewrap').getBoundingClientRect(), s = getComputedStyle(document.querySelector('.brain-stagewrap')); return { rect: [r.left, r.top, r.width, r.height, innerWidth, innerHeight], pos: s.position, pressed: document.querySelector('#brain-full').getAttribute('aria-pressed') }; })()"
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_full_view_opens_by_button_and_key_covers_the_window_and_gives_focus_back(
+    tmp_path, url, demo
+):
+    out = run(
+        tmp_path,
+        url,
+        [
+            READY,
+            U("b", BRAIN),
+            tab("brain"),
+            wait(900),
+            E("before", OVERLAY),
+            E("named", "[document.querySelector('#brain-full').textContent.trim(), document.querySelector('#brain-full').getAttribute('aria-keyshortcuts')]"),
+            click("#brain-full"),
+            U("on", FULL),
+            wait(300),
+            E("on", OVERLAY),
+            E("focus_in", "document.activeElement.matches('.brain-host [role=application]')"),
+            E("live", "document.querySelector('#brain-live').textContent"),
+            key("e", "KeyE", 69),
+            U("off", f"!({FULL})"),
+            E("off", OVERLAY),
+            E("focus_out", FOCUS_ID),
+            key("e", "KeyE", 69),
+            U("on_again", FULL),
+            click("#full-leave"),
+            U("off_again", f"!({FULL})"),
+            E("focus_leave", FOCUS_ID),
+            key("e", "KeyE", 69),
+            U("on3", FULL),
+            key("v", "KeyV", 86),  # the galaxy is a 3D view too
+            wait(300),
+            E("still", FULL),
+            key("v", "KeyV", 86),
+            U("left_by_view", f"!({FULL})"),
+        ],
+        init=app(demo),
+    )
+    assert out["errors"] == [], out["errors"]
+    v = out["by"]
+    assert v["named"] == ["Full view", "E"] and v["before"]["pressed"] == "false"
+    assert v["before"]["pos"] == "relative" and v["before"]["rect"][2] < v["before"]["rect"][4]
+    assert v["on"]["pos"] == "fixed" and v["on"]["pressed"] == "true"
+    assert v["on"]["rect"][:4] == [0, 0, *v["on"]["rect"][4:]]  # the whole window
+    assert v["focus_in"] is True and v["still"] is True  # focus on the stage, which takes the keys; the galaxy keeps the full view
+    assert v["off"]["pos"] == "relative" and v["off"]["pressed"] == "false"
+    assert v["focus_out"] == "brain-full" and v["focus_leave"] == "brain-full"  # back on the button
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_esc_in_the_full_view_goes_back_in_the_brain_first_then_closes_the_drawer_then_leaves(
+    tmp_path, url, demo
+):
+    page = demo["brain"]["nodes"]["ids"][3]
+    out = run(
+        tmp_path,
+        url,
+        [
+            READY,
+            U("b", BRAIN),
+            tab("brain"),
+            wait(900),
+            key("e", "KeyE", 69),
+            U("on", FULL),
+            E("pick", f"!!{CTL}.explore({json.dumps(page)})"),
+            wait(900),
+            E("selected", f"{CTL}.selected"),
+            key("Escape", "Escape", 27),
+            wait(600),
+            E("after_one", f"[{FULL}, {CTL}.selected, {CTL}.focused]"),
+            key("Escape", "Escape", 27),
+            wait(600),
+            E("after_two", f"[{FULL}, {CTL}.selected, {CTL}.focused]"),
+            click("#full-filters"),
+            U("drawer", "getComputedStyle(document.querySelector('#rail')).display !== 'none'"),
+            E("drawer", "[document.querySelector('#rail').getBoundingClientRect().width, getComputedStyle(document.querySelector('#rail')).position, document.querySelector('#full-filters').getAttribute('aria-expanded'), document.activeElement.id]"),
+            key("Escape", "Escape", 27),
+            wait(300),
+            E("after_drawer", f"[{FULL}, getComputedStyle(document.querySelector('#rail')).display, document.querySelector('#full-filters').getAttribute('aria-expanded'), {FOCUS_ID}]"),
+            key("Escape", "Escape", 27),
+            U("left", f"!({FULL})"),
+            E("focus", FOCUS_ID),
+        ],
+        init=app(demo),
+    )
+    assert out["errors"] == [], out["errors"]
+    v = out["by"]
+    assert v["pick"] is True and v["selected"] is not None
+    # the engine's own levels first (page, topic, overview); the view stays until it has none left
+    assert v["after_one"][0] is True and v["after_one"][1] is None and v["after_one"][2] is not None
+    assert v["after_two"] == [True, None, None]
+    assert v["drawer"][1:] == ["fixed", "true", "bq"] and 300 <= v["drawer"][0] <= 340
+    assert v["after_drawer"] == [True, "none", "false", "full-filters"]  # the drawer closed first, focus on its button
+    assert v["focus"] == "brain-full"
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_full_view_search_drives_the_find_box_and_tab_reaches_it_and_the_drawer_button(
+    tmp_path, url, demo
+):
+    steps = [
+        READY, U("b", BRAIN), tab("brain"), wait(900), key("e", "KeyE", 69), U("on", FULL),
+        E("tools_inert", "document.querySelector('#brain-tools').inert"),
+        E("slash", "document.activeElement.blur(); 1"),
+        key("/", "Slash", 191),
+        E("slash_focus", FOCUS_ID),
+        E("type", SETV + " setv('#bq-full', 'loop'); 1"),
+        wait(500),
+        E("found", "[document.querySelector('#bq-full').value, document.querySelector('#bq').value, document.querySelector('.full-note').textContent, document.querySelector('#brain-live').textContent]"),
+        key("Escape", "Escape", 27),
+        wait(200),
+        E("cleared", f"[{FULL}, document.querySelector('#bq-full').value, document.querySelector('#bq').value]"),
+        E("to_box", "document.querySelector('.brain-host [role=application]').focus(); 1"),
+    ]
+    for i in range(8):
+        steps += [key("Tab", "Tab", 9), E(f"t{i}", f"[{FOCUS_ID}, !!document.activeElement.closest('#brain-tools, .brain-under, #view-brain .dhead, .dhead')]")]
+    out = run(tmp_path, url, steps, init=app(demo))
+    assert out["errors"] == [], out["errors"]
+    v = out["by"]
+    assert v["tools_inert"] is True  # nothing behind the overlay takes a Tab
+    assert v["slash_focus"] == "bq-full"
+    assert v["found"][0] == v["found"][1] == "loop" and "lit" in v["found"][3] and v["found"][2] == v["found"][3]
+    assert v["cleared"] == [True, "", ""]  # Esc in the box clears it and stays in the view
+    seen = [v[f"t{i}"] for i in range(8)]
+    ids = [x[0] for x in seen]
+    assert "bq-full" in ids and "full-filters" in ids and not any(x[1] for x in seen), seen
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_full_view_hint_strip_is_built_from_keys_ts(tmp_path, url, demo):
+    src = (SRC / "keys.ts").read_text(encoding="utf-8")
+    full_key = re.search(r"FULL_KEY = '(\w)'", src)[1]
+    want = [
+        [m[0] or m[1] or full_key, m[2]]
+        for m in re.findall(r"\{ k: (?:tc\('hint', '([^']+)'\)|'([^']+)'|FULL_KEY), t: tc\('hint', '([^']+)'\) \}", src)
+    ]
+    assert len(want) == 6 and want[-1] == [full_key, "leave"]
+    out = run(
+        tmp_path,
+        url,
+        [READY, U("b", BRAIN), tab("brain"), wait(900), key(full_key.lower(), "Key" + full_key, ord(full_key)), U("on", FULL),
+         E("hints", "[...document.querySelectorAll('.full-hints li')].map((li) => [li.querySelector('kbd').textContent, li.textContent.replace(li.querySelector('kbd').textContent, '').trim()])")],
+        init=app(demo),
+    )
+    assert out["errors"] == [], out["errors"]
+    assert out["by"]["hints"] == want
+    assert f"{full_key} opens the full view" in src  # Help says it too
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_full_view_has_no_transition_to_animate_under_reduced_motion(tmp_path, url, demo):
+    anim = "(() => ['.brain-stagewrap', '#rail', '.brain-slot-tab'].map((q) => { const s = getComputedStyle(document.querySelector(q)); return [s.transitionDuration, s.animationName]; }))()"
+    out = run(
+        tmp_path,
+        url,
+        [READY, U("b", BRAIN), tab("brain"), wait(900), E("off", anim), key("e", "KeyE", 69), U("on", FULL), E("on", anim),
+         click("#full-filters"), wait(100), E("drawer", anim)],
+        init=app(demo),
+        reduced=True,
+    )
+    assert out["errors"] == [], out["errors"]
+    for k in ("off", "on", "drawer"):
+        assert all(d == "0s" and a == "none" for d, a in out["by"][k]), (k, out["by"][k])

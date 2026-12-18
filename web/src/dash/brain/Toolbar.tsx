@@ -1,12 +1,13 @@
 import { Toggle } from '@base-ui/react/toggle';
 import { ToggleGroup } from '@base-ui/react/toggle-group';
 import { Toolbar } from '@base-ui/react/toolbar';
-import { ChevronLeft, ChevronRight, Target } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Maximize2, Target } from 'lucide-react';
 import { useReduced } from '../../hooks';
 import { t } from '../../i18n';
 import { useStore } from '../../store';
 import { dash } from '../store';
-import { bs, choiceOf, chooseView, choices, hasStyle, setAlive, setArchive, setMode, setSpin, setSpread, toggleStem, toggleToday, todayStep, type Choice } from './host';
+import { bs, choiceOf, chooseView, choices, hasStyle, setAlive, setArchive, setFull, setMode, setSpin, setSpread, toggleStem, toggleToday, todayStep, type Choice } from './host';
+import { FULL_KEY } from './keys';
 import LookButton from './Look';
 import { ringWords } from './model';
 
@@ -56,6 +57,8 @@ export default function BrainToolbar() {
           <Toolbar.Button render={<Toggle pressed={s.archive} onPressedChange={setArchive} />} className="tb-btn"
             title={`${t('Show the unsorted chats as a faint ring under the brain.')} ${home ? ringWords(home) : ''}`.trim()}>{t('Unsorted chats')}</Toolbar.Button>
           {hasStyle() && <LookButton />}
+          <Toolbar.Button render={<Toggle pressed={s.full} onPressedChange={(on) => setFull(on)} />} className="tb-btn" id="brain-full" aria-keyshortcuts={FULL_KEY}
+            title={t('Fill the window with the stage ({key} in the Brain tab)', { key: FULL_KEY })}><Maximize2 size={16} strokeWidth={1.75} aria-hidden="true" />{t('Full view')}</Toolbar.Button>
           {brainShape && (
             <label className="tb-spread" htmlFor="spread">
               {t('Spread')}

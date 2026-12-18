@@ -3,6 +3,7 @@ import { createStore } from '../../store';
 import { t, tn } from '../../i18n';
 import { dapi } from '../api';
 import { clearLens, lens, type ReadRow } from '../brainBus';
+import { palette, pushLayer } from '../layers';
 import { fmtDay, fmtMonth, isDay } from '../home/model';
 import { LIVE } from '../mode';
 import { route, show } from '../route';
@@ -45,10 +46,12 @@ export const bs = createStore({
   view: '3d' as View, where: null as null | 'home' | 'brain',
   engineView: 'brain' as 'brain' | 'galaxy', // the 3D stage's look on the Brain tab (Home's brain is always the brain)
   galaxy: false, // the engine can draw the galaxy (WebGL2)
+  full: false, drawer: false, // the full view of the 3D stage, and its filter drawer
   live: '',
 });
 // the Find box's text and the filter chips (filters apply to all three views; websites are never filtered)
-export const bf = createStore({ kinds: new Set<string>(KGROUPS.map(([k]) => k)), states: new Set<string>(STATES), q: '', hits: null as Set<string> | null });
+// `text` is what the Find boxes show (typed now), `q` what the brain looks for (a moment later), `note` what the search found
+export const bf = createStore({ kinds: new Set<string>(KGROUPS.map(([k]) => k)), states: new Set<string>(STATES), q: '', text: '', note: '', hits: null as Set<string> | null });
 
 let brain: Ctl | null = null;
 let host: HTMLElement | null = null;
@@ -323,8 +326,17 @@ export function applyFind(): string {
   return hits.length ? tn(hits.length, '{n} page lit', '{n} pages lit') : t('No pages match "{q}".', { q });
 }
 export function setFind(q: string): string {
-  bf.set({ q });
-  return applyFind();
+  bf.set({ q, text: q });
+  const note = applyFind();
+  bf.set({ note });
+  return note;
+}
+/** Typing in a Find box (the rail's or the full view's): the box follows at once, the search a moment later. */
+let findTimer = 0;
+export function typeFind(v: string) {
+  bf.set({ text: v });
+  clearTimeout(findTimer);
+  findTimer = window.setTimeout(() => { const msg = setFind(v); if (msg) say(msg); }, 160);
 }
 export const setMode = (m: string) => { brain?.setMode(m); };
 export const setSpin = (on: boolean) => { brain?.setSpin(on); };
@@ -442,6 +454,7 @@ export function setView(v: Choice | 'brain') {
     if (bs.get().where === 'brain') brain?.setView(v);
   }
   if (next !== '3d' && look.get().open) closeLook();
+  if (next !== '3d') setFull(false);
 }
 /** The choice the switch shows now. */
 export const choiceOf = (s: { view: View; engineView: string } = bs.get()): Choice => (s.view === '3d' && s.engineView === 'galaxy' ? 'galaxy' : s.view);
@@ -535,6 +548,7 @@ document.addEventListener('kf:brain-reads', (e) => {
 export const look = createStore({ open: false, from: null as HTMLElement | null });
 export function openLook(fromBrain = false) {
   if (!hasStyle() || !brain) return;
+  setFull(false); // Look is the toolbar's popover: the full view gives way to it
   const a = document.activeElement;
   look.set({ open: true, from: a instanceof HTMLElement ? a : null });
   if (fromBrain) bs.set({ tip: null });
@@ -542,6 +556,53 @@ export function openLook(fromBrain = false) {
 export const closeLook = () => look.set({ open: false });
 // Look belongs to the 3D view of the Brain tab: leaving either lets it go
 route.sub(() => { if (route.get().current !== 'brain' && look.get().open) closeLook(); });
+
+/* ---- Full view: the 3D stage as a fixed overlay over the page, with a search at the top, the filters in a drawer and the keys at the bottom ---- */
+// What is behind the overlay is inert while it is open, so Tab does not walk into hidden controls; the live regions stay readable.
+const KEEP = '[aria-live], [role=status], [role=alert], [data-full-keep]';
+let behind: HTMLElement[] = [];
+function inertBehind(on: boolean) {
+  for (const e of behind) e.inert = false;
+  behind = [];
+  const stage = document.querySelector('.brain-stagewrap');
+  if (!on || !stage) return;
+  for (let n: Element | null = stage; n && n !== document.body; n = n.parentElement) {
+    for (const e of n.parentElement?.children ?? []) {
+      if (e !== n && e instanceof HTMLElement && !e.inert && !e.matches(KEEP) && !e.querySelector(KEEP)) { e.inert = true; behind.push(e); }
+    }
+  }
+}
+const focusEl = (sel: string) => document.querySelector<HTMLElement>(sel)?.focus();
+/** Enter or leave the full view. Entering puts focus on the stage; leaving (`back`) puts it on the toolbar's button. */
+export function setFull(on: boolean, back = true) {
+  const s = bs.get();
+  if (on === s.full || (on && (s.view !== '3d' || s.failed || !brain || route.get().current !== 'brain'))) return;
+  if (!on) setDrawer(false);
+  bs.set({ full: on });
+  inertBehind(on);
+  bs.set({ tip: null });
+  if (on) focusEl('.brain-host [role=application]');
+  else if (back) focusEl('#brain-full');
+  say(on ? t('Full view. Esc leaves.') : t('Left the full view.'));
+}
+export const toggleFull = () => setFull(!bs.get().full);
+let dropDrawer: (() => void) | null = null;
+/** The filter drawer of the full view: Esc closes it first and focus goes back to its button. */
+export function setDrawer(on: boolean, back = false) {
+  if (on === bs.get().drawer) return;
+  bs.set({ drawer: on });
+  dropDrawer?.();
+  dropDrawer = on ? pushLayer(() => setDrawer(false, true)) : null;
+  if (on) requestAnimationFrame(() => focusEl('#bq')); // the drawer shows after this frame's render
+  else if (back) focusEl('#full-filters');
+}
+// Esc, after the engine has gone back a level (it marks a key it used); the search box takes its own Esc first
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !e.defaultPrevented && bs.get().full && !palette.get().open) { e.preventDefault(); setFull(false); }
+});
+// leaving the Brain tab, or the 3D stage failing, ends it
+route.sub(() => { if (route.get().current !== 'brain') setFull(false, false); });
+bs.sub(() => { const s = bs.get(); if (s.full && (s.view !== '3d' || s.failed)) setFull(false, false); });
 
 /* ---- the Growth scrubber's months: a bar per month of new pages ---- */
 let growthFor: Model | null = null, growthData: { months: string[]; counts: Record<string, number> } | null = null;
