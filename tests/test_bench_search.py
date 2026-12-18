@@ -29,7 +29,23 @@ def test_the_fixture_is_whole():
     assert all(r in ids and g in (1, 2) for q in qs for r, g in q["rel"].items())
     # every question has an answer, but the zero-hit ones
     assert sum(2 not in q["rel"].values() for q in qs) == sum(not q["rel"] for q in qs) == 5
-    langs = {"en", "hi", "ml", "ar", "zh", "bn", "ur", "mr", "te", "ta", "ne", "sw", "id", "vi", "fa"}
+    langs = {
+        "en",
+        "hi",
+        "ml",
+        "ar",
+        "zh",
+        "bn",
+        "ur",
+        "mr",
+        "te",
+        "ta",
+        "ne",
+        "sw",
+        "id",
+        "vi",
+        "fa",
+    }
     assert {q["lang"] for q in qs} == langs
     scripts = {"latin", "deva", "roman", "mlym", "arab", "hani", "beng", "telu", "taml"}
     scripts |= {"latn", "notone", "abbr", "zwnj", "arabkb"}

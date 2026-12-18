@@ -25,7 +25,7 @@ pytestmark = pytest.mark.usefixtures("home")
 # its steps into helpers: `names` is unchanged, no bump; the language packs' stopwords join the
 # words `names` skips (Bengali, Urdu, Marathi, Telugu, Tamil, Nepali): RULE 3; the Latin packs'
 # (Swahili, Indonesian, Vietnamese) join them for a line in their language: RULE 4)
-CASCADE_SHA = "02fed1583fd3c709d00f3e4e5711a94c91ff831bf1464e404eedff0049a71978"
+CASCADE_SHA = "990c77224073602d5e6a53e0a1f712a9620b5482a9ad048b47318db00092baa9"
 
 
 @pytest.fixture(autouse=True)
