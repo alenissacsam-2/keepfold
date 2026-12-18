@@ -24,6 +24,10 @@
   const FOV = 38 * Math.PI / 180, ZN = 0.02, ZF = 40;
   const DIST_MIN = 0.65, DIST_MAX = 3.2, PITCH_MAX = 0.35 * Math.PI;  // polar angle kept in [.15π, .85π]
   const DAMP = 0.88, FLY_MS = 600, SEL_FLY_MS = 900, IDLE_MS = 3000, HOVER_MS = 120, PICK_REST_MS = 40, BEACON_MS = 8000;
+  // hover rays: a page's links as straight lines (RAY_W: a ribbon's width, 0.4 is 1.4 px at dpr 1; RAY_FAR: the share of
+  // light left at the far end); LEAVE_MS: how long after the pointer leaves a page the view is restored (PICK_REST_MS
+  // comes first, so 90 ms in all)
+  const RAY_W = 0.4, RAY_FAR = 0.1, LEAVE_MS = 50;
   const LINK_CAP = 60, LABELS = 16, PAGE_LABELS = 12, LABEL_GAP = 22, PHONE = 640, ZOOMED = 1.15;
   // bridges (fibre kind 2): warm white; a group's pages step lighter or darker by up to GROUP_SHADE;
   // at most GROUP_LABELS group names, near ones within GROUP_NEAR of the orbit target once zoomed in
@@ -502,7 +506,7 @@ void main() {
   o = vec4(vCol * vA * (1.0 - smoothstep(vCore * 0.5, 1.0, s) + 0.6 * (1.0 - smoothstep(0.0, vCore * 0.35, s))), 0.0);
 }`;
   const LINE_VS = `#version 300 es
-layout(location=0) in vec3 aA; layout(location=1) in vec3 aB; layout(location=2) in vec4 aM; layout(location=3) in vec4 aCol;
+layout(location=0) in vec3 aA; layout(location=1) in vec3 aB; layout(location=2) in vec4 aM; layout(location=3) in vec4 aCol; layout(location=4) in float aFar;
 uniform mat4 uVP; uniform vec2 uView; uniform float uDpr, uFogNear, uFogK;
 out vec4 vCol; out float vSide, vU, vDash;
 void main() {
@@ -514,7 +518,7 @@ void main() {
   vec2 n = l > 1e-5 ? vec2(-d.y, d.x) / l : vec2(0.0, 1.0);
   c.xy += n * aM.y * (abs(aM.w) * 0.5 + 0.5) * uDpr * 2.0 / uView * c.w;
   gl_Position = c;
-  vCol = vec4(aCol.rgb, aCol.a * exp(-uFogK * max(0.0, c.w - uFogNear)));
+  vCol = vec4(aCol.rgb, aCol.a * mix(1.0, aFar, aM.x) * exp(-uFogK * max(0.0, c.w - uFogNear)));
   vSide = aM.y; vU = aM.z; vDash = aM.w < 0.0 ? 1.0 : 0.0;
 }`;
   const LINE_FS = `#version 300 es
@@ -843,13 +847,13 @@ void main() {
       dustBuf = buf(gl.ARRAY_BUFFER, S.dust);
       attr(0, 3, gl.FLOAT, false, 28, 0); attr(1, 3, gl.FLOAT, false, 28, 12); attr(2, 1, gl.FLOAT, false, 28, 24);
     }
-    // Ribbons: links, tracts; 6 vertices per segment of 14 floats (a, b, t side u width, rgba).
+    // Ribbons: links, tracts; 6 vertices per segment of 15 floats (a, b, t side u width, rgba, the share of alpha at b).
     const lineVao = gl.createVertexArray(), lineBuf = gl.createBuffer();
     let nLineVerts = 0;
     gl.bindVertexArray(lineVao);
     gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf);
-    attr(0, 3, gl.FLOAT, false, 56, 0); attr(1, 3, gl.FLOAT, false, 56, 12);
-    attr(2, 4, gl.FLOAT, false, 56, 24); attr(3, 4, gl.FLOAT, false, 56, 40);
+    attr(0, 3, gl.FLOAT, false, 60, 0); attr(1, 3, gl.FLOAT, false, 60, 12);
+    attr(2, 4, gl.FLOAT, false, 60, 24); attr(3, 4, gl.FLOAT, false, 60, 40); attr(4, 1, gl.FLOAT, false, 60, 56);
     const quadVao = gl.createVertexArray();
     gl.bindVertexArray(null);
     // The galaxy's look (setGalaxy, once the galaxy is first asked for): its program, one buffer and VAO a kind
@@ -1247,7 +1251,7 @@ void main() {
       setLines(lines) {
         let segs = 0;
         for (const l of lines) segs += l.n - 1;
-        const V = new Float32Array(segs * 6 * 14);
+        const V = new Float32Array(segs * 6 * 15);
         let o = 0;
         for (const l of lines) {
           const p = l.p, w = l.dash ? -l.w : l.w;
@@ -1259,7 +1263,7 @@ void main() {
               V[o++] = p[a]; V[o++] = p[a + 1]; V[o++] = p[a + 2];
               V[o++] = p[b]; V[o++] = p[b + 1]; V[o++] = p[b + 2];
               V[o++] = t; V[o++] = side; V[o++] = u + t * len; V[o++] = w;
-              V[o++] = l.c[0] / 255; V[o++] = l.c[1] / 255; V[o++] = l.c[2] / 255; V[o++] = l.a;
+              V[o++] = l.c[0] / 255; V[o++] = l.c[1] / 255; V[o++] = l.c[2] / 255; V[o++] = l.a; V[o++] = l.far ?? 1;
             }
             u += len;
           }
@@ -2746,9 +2750,19 @@ void main() {
     }
     // Overlay ribbons. v3 fibres already carry the page's links and similar pages; the overlay adds
     // only a link that has no fibre, in the page's colour. (v4: no dashed guides for similar pages.)
+    let rayIds = [];  // the pages the rays show: the page, then its links
     function relines() {
       const out = [], src = hover >= 0 ? hover : selected;
       const link = V3 && src >= 0 && LOBE[src] < L ? LC[LOBE[src]] : rgb(colors.link);
+      rayIds = [];
+      if (V3 && src >= 0) {  // a pointed-at (or, on a touch screen, tapped) page: its links as crisp straight rays, fading outward
+        const c = whiten(link, 0.4);
+        rayIds.push(PG[src].id);
+        for (const j of linksOf(src).shown) {
+          out.push({ p: arcPts(src, j, 2), n: 2, c, a: 1, w: RAY_W, far: RAY_FAR, dash: false });
+          rayIds.push(PG[j].id);
+        }
+      }
       if (src >= 0) {
         const ls = linksOf(src).shown, linked = new Set(ls);
         for (const j of ls) if (!V3 || fibreOf(src, j) < 0) out.push({ p: arcPts(src, j, 16), n: 16, c: link, a: 0.5, w: 1.2, dash: false });
@@ -3931,7 +3945,7 @@ void main() {
       hoverCand = i;
       box.style.cursor = i >= 0 ? 'pointer' : '';
       clearTimeout(hoverTimer);
-      hoverTimer = setTimeout(() => setHover(hoverCand, true), HOVER_MS);
+      hoverTimer = setTimeout(() => setHover(hoverCand, true), i >= 0 ? HOVER_MS : LEAVE_MS);  // leaving restores the view sooner
     }
     function setHover(i, notify) {
       if (i === hover) return;
@@ -4460,6 +4474,8 @@ void main() {
       },
       // the Quality tier, the dust points on the shell and the pixel ratio drawn, for tests
       get quality() { return { tier: style.quality, dust: S.dust.length / 7, dpr }; },
+      // the pages the hover rays show (the page pointed at or chosen, then the pages its rays reach), for tests
+      get rays() { return rayIds.slice(); },
       get selected() { return selected >= 0 ? PG[selected].id : null; },
       // a node's record by id (a page, or a stem site's {site, category, visits, private, ...})
       node(id) { const i = idIndex.get(String(id)); return i === undefined ? null : PG[i]; },

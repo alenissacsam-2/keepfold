@@ -2,6 +2,7 @@
 """The Brain view's sharpened look in a real browser: dust gyri and Quality, hover rays, hub callouts, the shared hover
 card, the Memory lens. The harness and the demo data are test_web_dash_brain.py's."""
 
+import json
 import os
 
 import pytest
@@ -31,15 +32,10 @@ SHOTS_ON = pytest.mark.skipif(
 @pytest.mark.xdist_group("browser")
 @SHOTS_ON
 def test_screenshots_g5(tmp_path, url, demo, demo_stem):
-    shots(
-        tmp_path,
-        url,
-        demo,
-        "g5-brain",
-        TO3D + [wait(1200)],
-        schemes=("light", "dark"),
-        sizes=((1440, 900),),
-    )
+    both = {"schemes": ("light", "dark"), "sizes": ((1440, 900),)}
+    shots(tmp_path, url, demo, "g5-brain", TO3D + [wait(1200)], **both)
+    hover = [E("hover", f"{CTL}.hoverId({json.dumps(_hub(demo)['id'])}); 1"), wait(600)]
+    shots(tmp_path, url, demo, "g5-rays", TO3D + hover, **both)
 
 
 @pytest.mark.slow
@@ -76,4 +72,58 @@ def test_quality_sets_the_dust_and_the_pixel_ratio_and_never_the_frame_rate(tmp_
     assert v["set_high"] == ["high", 14000, True]
     assert v["bad"] == "high"  # an unknown tier is ignored
     assert v["schema"] == ["choice", ["Low", "Balanced", "High"], "balanced"]
+    clean(out)
+
+
+def _linked(demo, page_id: str) -> list[str]:
+    """The brain's pages a page links to or is linked from, sorted (a link is undirected on the map)."""
+    ids = set(demo["brain"]["nodes"]["ids"])
+    out = {x for p in demo["pages"] if p["id"] == page_id for x in p["links"]}
+    out |= {p["id"] for p in demo["pages"] if page_id in p["links"]}
+    return sorted((out & ids) - {page_id})
+
+
+def _hub(demo) -> dict:
+    """The demo page with the most linked pages the brain has."""
+    ids = set(demo["brain"]["nodes"]["ids"])
+    return max(
+        (p for p in demo["pages"] if p["id"] in ids), key=lambda p: len(_linked(demo, p["id"]))
+    )
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_hover_rays_name_the_page_and_its_links_and_let_go_fast(tmp_path, url, demo):
+    """Pointing at a page draws its links as rays: the engine reports the page, then its links (and only known pages);
+    leaving restores the view (no rays) within 150 ms of the pointer's last move."""
+    hub = _hub(demo)
+    want = _linked(demo, hub["id"])
+    assert want
+    pointer = (
+        "(async () => { const b = document.querySelector('.brain-host').kfBrain, box = document.querySelector('.brain-host [role=application]');"
+        "  const r = box.getBoundingClientRect(), s = b.screenOf(%s);"
+        "  const mv = (x, y) => box.dispatchEvent(new PointerEvent('pointermove', { pointerId: 3, clientX: r.left + x, clientY: r.top + y, bubbles: true, pointerType: 'mouse' }));"
+        "  const wait = async (f, ms) => { const t0 = performance.now(); while (!f() && performance.now() - t0 < ms) await new Promise((q) => setTimeout(q, 5)); return performance.now() - t0; };"
+        "  mv(s.x, s.y); const inMs = await wait(() => b.rays.length > 0, 3000); const on = b.rays.slice();"
+        "  mv(2, 2); const outMs = await wait(() => b.rays.length === 0, 3000);"
+        "  return { on, inMs, outMs, off: b.rays.slice() }; })()"
+    ) % json.dumps(hub["id"])
+    out = run(
+        tmp_path,
+        url,
+        TO3D
+        + [
+            E("none", f"{CTL}.rays"),
+            E("hover", f"{CTL}.hoverId({json.dumps(hub['id'])}); {CTL}.rays"),
+            E("clear", f"{CTL}.hoverId(null); {CTL}.rays"),
+            E("pointer", pointer),
+        ],
+        init=app(demo),
+    )
+    v = out["by"]
+    assert v["none"] == [] and v["clear"] == []
+    assert v["hover"][0] == hub["id"] and sorted(v["hover"][1:]) == want
+    p = v["pointer"]
+    assert p["on"][0] == hub["id"] and p["off"] == []
+    assert p["outMs"] <= 150, p
     clean(out)
