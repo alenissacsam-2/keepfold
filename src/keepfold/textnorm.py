@@ -206,10 +206,14 @@ def _chars(*categories: str) -> str:
 
 _ULETTERS, _UMARKS, _UDIGITS = _chars("L"), _chars("Mn", "Mc"), _chars("Nd")
 _UCHAR = f"[{_ULETTERS}{_UMARKS}]"
-# a run starts at a letter; the digits of these scripts glue to one like Latin does (see `_U`)
+# a run starts at a letter, and ends where a digit, punctuation or a space does
 UNSPACED_RE = re.compile(f"[{_ULETTERS}]{_UCHAR}*")
 # a Han run or an unspaced-script run: what `han_text` writes bigrams of
 RUN_RE = re.compile(f"{HAN}+|{UNSPACED_RE.pattern}")
+_ANY_RUN = re.compile(f"[{HAN[1:-1]}{_ULETTERS}]")  # one scan tells text with a run from the rest
+_HAN_OR_GLUED = re.compile(f"{HAN}+|(?<={HAN})[A-Za-z0-9_]+|[A-Za-z0-9_]+(?={HAN})")
+# glued to a run, Latin and digits are tokens of their own (a Han run takes ASCII only, as it
+# always did; these scripts' own digits glue to their runs: Burmese writes "၂၅ရက်")
 _A, _U = "[A-Za-z0-9_]", f"[A-Za-z0-9_{_UDIGITS}]"
 _RUN_OR_GLUED = re.compile(
     f"{HAN}+|{UNSPACED_RE.pattern}|(?<={HAN}){_A}+|{_A}+(?={HAN})|(?<={_UCHAR}){_U}+|{_U}+(?={_UCHAR})"
@@ -272,8 +276,14 @@ def han_text(text: str) -> str:
     one-character query finds it), plus any Latin word glued to a run. '' for text without
     either: English, Hindi and Malayalam rows add nothing. The name and the `hnames`/`hbody`
     columns date from Han alone."""
-    if text.isascii() or not RUN_RE.search(text):
+    if text.isascii() or not (first := _ANY_RUN.search(text)):
         return ""
+    if HAN_RE.match(first[0]) and not UNSPACED_RE.search(text):  # Han alone: the common path
+        return " ".join(
+            t
+            for m in _HAN_OR_GLUED.findall(han_fold(text))
+            for t in ([*han_bigrams(m), m[-1]] if HAN_RE.match(m) and len(m) > 1 else [m])
+        )
     return " ".join(
         t
         for m in _RUN_OR_GLUED.findall(han_fold(text) if HAN_RE.search(text) else text)
