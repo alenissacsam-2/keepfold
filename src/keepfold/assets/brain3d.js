@@ -66,6 +66,8 @@
   // look's draws holds; SUN_PX: a sun's glow, half-extent in px from its smallest to its biggest system;
   // COMET_MS: how long the new pages' streaks fly after the galaxy first shows; COMET_CAP: at most this many;
   // WARM_MS: how long after the mount the look's shader program is compiled ahead.
+  // The night look's galaxy camera: the pitch (rad) of a grazing view and the share of the plain distance it stands at.
+  const GAL_PITCH = 0.3, GAL_FILL = 0.8;
   const GAL_RINGS = 4, GAL_HAZE = 1.4, GAL_UNIT = 12, SUN_PX = [10, 26], COMET_MS = 3000, COMET_CAP = 96, WARM_MS = 1500;
   // peel and spread: a lobe slides out from the brain's centre by up to PEEL of its radius, on a spring
   // (k /s², damping ratio 0.8: settled in ~0.5 s, 1.5 % overshoot); a click sends one comet along each of
@@ -2706,7 +2708,7 @@ void main() {
 
     /* ---- state ---- */
     let mode = MODES.includes(opts.mode) ? opts.mode : 'activity';
-    let growthMonth = null, flashT0 = -1e9, archiveOn = !!opts.archive, spin = false;
+    let growthMonth = null, flashT0 = -1e9, archiveOn = !!opts.archive, spin = crisp(style) && opts.spin !== false;  // the night look turns when idle
     let hl = null, focus = -1, hover = -1, selected = -1, reticle = -1, todaySet = null, replay = null;
     // Today: its pages in order (the stepping list); the growth moment: its new pages, whether their
     // dim holds the stage, the timeline and labels; the pages that keep a faint glow until midnight
@@ -3029,7 +3031,7 @@ void main() {
           let a = 0.3, b = 30;
           for (let it = 0; it < 40; it++) {
             const m = (a + b) / 2, bx = boxAt(m, t);
-            if (!bx || bx[3] - bx[2] > cs.fill * H || bx[1] - bx[0] > 0.92 * W) a = m; else b = m;
+            if (!bx || bx[3] - bx[2] > cs.fill * H || bx[1] - bx[0] > (cs.fillW || 0.92) * W) a = m; else b = m;
           }
           d = b;
           const bx = boxAt(d, t), k = d / focal, ox = (bx[0] + bx[1]) / 2 - (cs.nudge || 0) * W, oy = (bx[2] + bx[3]) / 2;
@@ -3038,7 +3040,8 @@ void main() {
         Object.assign(home, { yaw, pitch, dist: d, tx: t[0], ty: t[1], tz: t[2] });
       }
       Object.assign(HB, home);
-      Object.assign(HG, { yaw: 0.9, pitch: 0.75, dist: Math.max(DIST_MIN, GAL_SPAN * Rb / Math.sin(half) * 1.02), tx: ctr[0], ty: ctr[1], tz: ctr[2] });
+      const night = crisp(style);  // the night look sees the disk at a grazing angle, a little closer
+      Object.assign(HG, { yaw: 0.9, pitch: night ? GAL_PITCH : 0.75, dist: Math.max(DIST_MIN, GAL_SPAN * Rb / Math.sin(half) * (night ? GAL_FILL : 1.02)), tx: ctr[0], ty: ctr[1], tz: ctr[2] });
       if (inGalaxy()) Object.assign(home, HG);
       maxDist = Math.max(DIST_MAX, home.dist * 1.3);
     }
@@ -4630,6 +4633,7 @@ void main() {
     resize();
     basis();
     restyle(); retint(); relines();
+    poke();  // a spinning look starts turning after the idle delay
 
     return {
       get renderer() { return R.kind; },
