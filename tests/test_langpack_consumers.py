@@ -106,7 +106,7 @@ TOPIC = {
     ),
     "or": (
         ("ମୋର ପଦାର୍ଥ ବିଜ୍ଞାନ ନୋଟ କେଉଁଠି ଅଛି", ["ପଦାର୍ଥ", "ବିଜ୍ଞାନ", "ନୋଟ"]),
-        ("mora optics tutorial kebe achhi", ["optics", "tutorial"]),
+        ("mora optics tutorial kebe", ["optics", "tutorial"]),
     ),
     "pa": (
         ("ਮੇਰਾ ਭੌਤਿਕੀ ਨੋਟ ਕਿੱਥੇ ਹੈ", ["ਭੌਤਿਕੀ", "ਨੋਟ"]),
@@ -187,7 +187,7 @@ FORM = {
     "ne": (("मेरो फोन घरमा छैन", "ne-deva"), ("mero phone gharma chhaina", "ne-roman")),
     "gu": (("હું આજે શાળાએ ગયો", "gu-gujr"), ("mane aaje school javu chhe", "gu-roman")),
     "kn": (("ನಾನು ಮನೆಗೆ ಹೋದೆ", "kn-knda"), ("nanna phone mane alli ide", "kn-roman")),
-    "or": (("ମୁଁ ଘରକୁ ଯାଉଛି", "or-orya"), ("mora phone achhi kebe", "or-roman")),
+    "or": (("ମୁଁ ଘରକୁ ଯାଉଛି", "or-orya"), ("mora phone kebe thila", "or-roman")),
     "pa": (("ਮੈਂ ਘਰ ਜਾ ਰਿਹਾ ਹਾਂ", "pa-guru"), ("tusi kithe ho phone haiga", "pa-roman")),
 }
 
@@ -449,6 +449,24 @@ def test_no_pack_word_is_one_english_hindi_or_malayalam_already_use(code):
         if w.casefold() in old
     }
     assert not clash
+
+
+# words an earlier draft of Gujarati, Kannada and Odia had, that Hindi, Malayalam or English
+# text already holds: "pan" (the PAN card), "mate", "pain", Hindi "kiye", "mele", "achhi",
+# Malayalam "idu", "ittu". Found by running every fixture line through the readers, base and head.
+EVERYDAY = {"pan", "mate", "pain", "kiye", "mele", "achhi", "idu", "ittu"}
+
+
+@pytest.mark.parametrize("code", CODES)
+def test_no_pack_word_is_one_everyday_hindi_malayalam_or_english_word_found_in_the_fixtures(code):
+    pack = langpack.load(code)
+    words = {
+        w.casefold()
+        for path, ws in lists(pack)
+        if path.split(".")[0] in ("markers", "stopwords", "negators", "watch", "frames")
+        for w in ws
+    }
+    assert not words & EVERYDAY
 
 
 def test_the_dates_keys_reldates_reads_are_the_ones_folds_hashes():
