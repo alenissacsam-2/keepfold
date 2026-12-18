@@ -103,14 +103,18 @@
     range('spinSpeed', 'Spin speed', 'Motion', 0.02, 0.3, 0.01, 'How fast the brain turns while spin is on (radians a second).'),
     choice('labels', 'Labels', 'Labels', [['atlas', 'Atlas'], ['hover', 'Hover'], ['none', 'None']],
       'Region labels around the brain, only what you point at, or none.'),
+    choice('quality', 'Quality', 'Quality', [['low', 'Low'], ['balanced', 'Balanced'], ['high', 'High']],
+      'Sharpness and how much dust outlines the brain; the frame rate does not change.'),
   ];
+  // the Quality tiers: dust points on the brain's shell, and the sharpest pixel ratio drawn
+  const QUALITY = { low: { dust: 4500, dpr: 1 }, balanced: { dust: 9000, dpr: 1.5 }, high: { dust: 14000, dpr: 2 } };
   // Overview cameras: azimuth in degrees from the brain's left side toward its face, elevation in
   // degrees, fill = the brain's share of the stage height, nudge = its shift right as a share of the
   // stage width. fill 0 is v3's camera (yaw 0.9, pitch 0.55, the whole bounding sphere in view).
   const CAM_DEFAULT = { azimuth: 35, elevation: 18, fill: 0.7, nudge: 0 };
   // round 2 keys default to the round-1 look; a preset lists only what it sets
   const BASE2 = { hubScale: 1, nodeBrightness: 1, saturation: 1, trailTint: 'white', linkBrightness: 1, linkWidth: 1,
-    fibreSaturation: 1, shellTint: 'palette', bridges: true };
+    fibreSaturation: 1, shellTint: 'palette', bridges: true, quality: 'balanced' };
   const preset = (id, label, style, camera) => ({ id, label, style: Object.assign({}, BASE2, style), camera: camera || CAM_DEFAULT });
   const NEBULA = { shell: 'none', shellStrength: 0.5, nodeScale: 1, sizeContrast: 1.7, hubBodies: true,
     nodeGlow: 1.4, dof: 0.25, links: true, similar: true, fibreBrightness: 1.2, fibreWidth: 1.1, bundling: 0.9, shimmer: true,
@@ -343,13 +347,23 @@ void main() {
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in float aSeed;
 uniform mat4 uVP; uniform vec3 uEye; uniform float uTime, uDpr, uK;
 out float vA;
+// gyri: the contour lines of a two-octave value noise wind like the brain's folds; the dust dims along them
+float hash3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+float vnoise(vec3 p) {
+  vec3 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash3(i), hash3(i + vec3(1, 0, 0)), u.x), mix(hash3(i + vec3(0, 1, 0)), hash3(i + vec3(1, 1, 0)), u.x), u.y),
+    mix(mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), u.x), mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), u.x), u.y), u.z);
+}
 void main() {
   vec4 c = uVP * vec4(aPos, 1.0);
   gl_Position = c;
-  float g = 1.0 - abs(dot(normalize(aNrm), normalize(uEye - aPos)));
+  float fc = dot(normalize(aNrm), normalize(uEye - aPos)), g = 1.0 - abs(fc);
   float tw = 0.55 + 0.45 * sin(uTime * (0.6 + aSeed * 1.7) + aSeed * 40.0);
-  vA = c.w < 0.05 ? 0.0 : 3.0 * uK * smoothstep(0.3, 1.6, length(uEye - aPos)) * (0.04 + pow(g, 4.0)) * tw;
-  gl_PointSize = (1.4 + 1.4 * aSeed) * uDpr;
+  float n = 0.7 * vnoise(aPos * 6.0) + 0.3 * vnoise(aPos * 13.0 + 7.3);
+  float fold = 0.04 + 0.96 * smoothstep(0.04, 0.17, abs(n - 0.5));
+  float far = smoothstep(1.2, 3.2, length(uEye - aPos));
+  vA = c.w < 0.05 ? 0.0 : min(0.25, 3.0 * uK * smoothstep(0.3, 1.6, length(uEye - aPos)) * (0.9 * fold * smoothstep(0.0, 0.4, fc) + pow(g, 4.0) * (0.4 + 0.6 * fold)) * tw);
+  gl_PointSize = (1.4 + 1.4 * aSeed) * (1.0 + 0.4 * far) * uDpr;
 }`;
   const DUST_FS = `#version 300 es
 precision highp float;
@@ -822,11 +836,11 @@ void main() {
     attr(2, 4, gl.UNSIGNED_BYTE, true, 24, 16, 1); attr(3, 4, gl.UNSIGNED_BYTE, true, 24, 20, 1);
     gl.bindBuffer(gl.ARRAY_BUFFER, corner); attr(4, 2, gl.FLOAT, false, 0, 0);
     // Dust: points on the shell (x y z, normal, seed)
-    let dustVao = null;
+    let dustVao = null, dustBuf = null;
     if (dustP) {
       dustVao = gl.createVertexArray();
       gl.bindVertexArray(dustVao);
-      buf(gl.ARRAY_BUFFER, S.dust);
+      dustBuf = buf(gl.ARRAY_BUFFER, S.dust);
       attr(0, 3, gl.FLOAT, false, 28, 0); attr(1, 3, gl.FLOAT, false, 28, 12); attr(2, 1, gl.FLOAT, false, 28, 24);
     }
     // Ribbons: links, tracts; 6 vertices per segment of 14 floats (a, b, t side u width, rgba).
@@ -1223,6 +1237,13 @@ void main() {
         gl.texSubImage2D(gl.TEXTURE_2D, 0, i % OFW, i / OFW | 0, 1, 1, gl.RGBA, gl.FLOAT, D, i * 4);
         gl.activeTexture(gl.TEXTURE0);
       },
+      // a new dust (a Quality change): the shell has dust whenever the program was made
+      setDust(d) {
+        if (!dustBuf) return;
+        S.dust = d;
+        gl.bindBuffer(gl.ARRAY_BUFFER, dustBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW);
+      },
       setLines(lines) {
         let segs = 0;
         for (const l of lines) segs += l.n - 1;
@@ -1580,7 +1601,7 @@ void main() {
     }
     return {
       kind: 'canvas', resize, draw, pick, setFibres, setPulses() {},  // pulses reach the canvas as sprites
-      setPoints() { grid = null; }, setTint() {}, setLines(l) { lines = l; }, setSprites(s) { sprites = s; },
+      setPoints() { grid = null; }, setTint() {}, setDust(d) { S.dust = d; }, setLines(l) { lines = l; }, setSprites(s) { sprites = s; },
       destroy() {},
     };
   }
@@ -2260,13 +2281,18 @@ void main() {
     for (let k = 0; k < L; k++) { const c = centreOf(k); if (c) lobeC.set([c[0], c[1], c[2], 1], k * 4); }
     // the shell's dust, and a sparse sprinkle on the stem's tube (the same look, fainter)
     const tube = mesh.filter((m) => m.name === 'stem');
-    let dust = V3 && shell.length ? dustOf(shell, 9000) : new Float32Array(0);
-    if (V3 && tube.length) {
-      const td = dustOf(tube, Math.round(STEM_DUST * 9000)), both = new Float32Array(dust.length + td.length);
-      both.set(dust);
-      both.set(td, dust.length);
-      dust = both;
-    }
+    const dustFor = (q) => {
+      const n = QUALITY[q].dust;
+      let d = V3 && shell.length ? dustOf(shell, n) : new Float32Array(0);
+      if (V3 && tube.length) {
+        const td = dustOf(tube, Math.round(STEM_DUST * n)), both = new Float32Array(d.length + td.length);
+        both.set(d);
+        both.set(td, d.length);
+        d = both;
+      }
+      return d;
+    };
+    const dust = dustFor(mergeStyle(DEFAULT_STYLE, opts.style).quality);
 
     // Shared scene for the renderers. TP and TFC are the arranged positions and control points.
     const COL = new Uint8Array(N * 4), FX = new Uint8Array(N * 4), PI = new Uint16Array(N);
@@ -4058,6 +4084,7 @@ void main() {
       if (fibres || prev.palette !== style.palette) crossFade(() => restyle(), STYLE_MS);
       else if (recol || prev.linkBrightness !== style.linkBrightness || prev.linkWidth !== style.linkWidth) restyle();
       if (fibres && selected >= 0) startTrails(selected);
+      if (prev.quality !== style.quality) { R.setDust(dustFor(style.quality)); resize(); }
       if (opts.onStyle) opts.onStyle(Object.assign({}, style));
       invalidate();
     }
@@ -4343,7 +4370,7 @@ void main() {
     box.addEventListener('contextmenu', noMenu);
 
     function resize() {
-      const w = box.clientWidth, h = box.clientHeight, r = Math.min(1.5, window.devicePixelRatio || 1);
+      const w = box.clientWidth, h = box.clientHeight, r = Math.min(QUALITY[style.quality].dpr, window.devicePixelRatio || 1);
       if (w === W && h === H && r === dpr) return;
       // at the overview the camera re-frames for the new size; elsewhere it stays put
       const atHome = camSet && !anim && CAM.every((k) => Math.abs(cam[k] - home[k]) < 1e-3);
@@ -4431,6 +4458,8 @@ void main() {
       get galaxyLook() {
         return GX ? { systems: GX.nSys, suns: GX.nSuns, comets: GX.nComets, ...GX.count, drawn: { ...R.drawn } } : null;
       },
+      // the Quality tier, the dust points on the shell and the pixel ratio drawn, for tests
+      get quality() { return { tier: style.quality, dust: S.dust.length / 7, dpr }; },
       get selected() { return selected >= 0 ? PG[selected].id : null; },
       // a node's record by id (a page, or a stem site's {site, category, visits, private, ...})
       node(id) { const i = idIndex.get(String(id)); return i === undefined ? null : PG[i]; },
