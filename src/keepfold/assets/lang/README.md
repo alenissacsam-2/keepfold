@@ -41,7 +41,7 @@ Every field except `@meta` is optional. A field that is missing means "this pack
 
 | Key | Meaning |
 |---|---|
-| `schwa` | What a consonant's inherent vowel reads, and whether it is dropped as in Hindi (at the end of a word and between a vowel plus consonant and a consonant plus vowel): `"a"` keeps it, `"o-drop"` reads it o and drops it. Missing: `"a"` |
+| `schwa` | What a consonant's inherent vowel reads, and whether it is dropped as in Hindi (at the end of a word and between a vowel plus consonant and a consonant plus vowel): `"a"` keeps it, `"o-drop"` reads it o and drops it, `"a-both"` gives both the dropped and the full reading (Gujarati and Gurmukhi are typed either way). Missing: `"a"` |
 | `overrides` | Code point (hex, as `"0982"`) to the Latin letters it reads. A list gives every sound the letter has, and the word gets one spelling for each (Tamil `"0B95": ["k", "g", "h"]`); a word with many such letters keeps only two spellings |
 
 Both change what is stored in the index, so an edit re-derives old indexes like the other `script` fields.

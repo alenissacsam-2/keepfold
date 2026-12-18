@@ -282,7 +282,7 @@ def test_different_words_stay_apart_in_every_brahmic_block(script, typed):
 )
 def test_punjabi_in_gurmukhi_and_hindi_in_devanagari_share_a_skeleton(gurmukhi, devanagari):
     """Punjabi and Hindi share many words: one note in either script answers the other."""
-    assert sk(gurmukhi) == sk(devanagari)
+    assert sk(devanagari) in sk(gurmukhi).split()
 
 
 def test_a_tamil_word_is_one_spelling_a_sound_of_its_letters_and_a_doubled_letter_one_sound():
@@ -313,3 +313,66 @@ def test_to_latin_of_what_it_returned_is_unchanged_over_the_nine_blocks(text):
 def test_words_of_two_blocks_with_no_space_between_stay_two_words():
     assert to_latin("भारतമലയാളം") == "bhaaratmalayaalam"
     assert columns("", "भारतമലയാളം")[1] == "barat malaialam"
+
+
+# ---- Gujarati and Gurmukhi speakers drop the inherent a as Hindi's do; Odia's ୱ ----------------
+SCHWA_PAIRS = [
+    # Gujarati: a medial and a final a dropped, or kept where the word is typed in full
+    ("અમદાવાદ", "amdavad"),
+    ("અમદાવાદ", "amdawad"),
+    ("અમદાવાદ", "amadavad"),
+    ("વડોદરા", "vadodra"),
+    ("વડોદરા", "vadodara"),
+    ("ગુજરાતી", "gujrati"),
+    ("ગુજરાતી", "gujarati"),
+    ("રાજકોટ", "rajkot"),
+    ("ગાંધીનગર", "gandhinagar"),
+    # Gurmukhi: the same, and a short a (a tippi after a letter) typed a or u
+    ("ਇਮਤਿਹਾਨ", "imtihan"),
+    ("ਇਮਤਿਹਾਨ", "imatihan"),
+    ("ਮਤਲਬ", "matlab"),
+    ("ਮਤਲਬ", "matalab"),
+    ("ਕਮਰਾ", "kamra"),
+    ("ਕਮਰਾ", "kamara"),
+    ("ਸਕੂਲ", "sakool"),
+    ("ਸਕੂਲ", "sakul"),
+    ("ਸੰਗਰੂਰ", "sangrur"),
+    ("ਜਲੰਧਰ", "jalandhar"),
+    ("ਜਲੰਧਰ", "jalandar"),
+    ("ਪੰਜਾਬੀ", "punjabi"),
+    ("ਪੰਜਾਬੀ", "panjabi"),
+    ("ਪੰਜਾਬ", "punjab"),
+    # Odia: ୱ is a v, in a conjunct (ଶ୍ୱ, ଦ୍ୱ, ସ୍ୱ) and with a vowel sign
+    ("ଭୁବନେଶ୍ୱର", "bhubaneswar"),
+    ("ଭୁବନେଶ୍ୱର", "bhubaneshwar"),
+    ("ଦ୍ୱାର", "dwar"),
+    ("ସ୍ୱାଗତ", "swagat"),
+    ("ସ୍ୱାଧୀନ", "swadhin"),
+    ("ବିଶ୍ୱ", "biswa"),
+]
+
+
+@pytest.mark.parametrize(("script", "typed"), SCHWA_PAIRS)
+def test_gujarati_gurmukhi_and_odia_words_meet_how_their_speakers_type_them(script, typed):
+    assert meets(script, typed)
+
+
+@pytest.mark.parametrize(
+    ("script", "typed"),
+    [("અમદાવાદ", "amdavid"), ("ਪੰਜਾਬੀ", "pinjabi"), ("ਮਤਲਬ", "matlib"), ("ଦ୍ୱାର", "dar")],
+)
+def test_the_dropped_a_does_not_join_different_words(script, typed):
+    assert not meets(script, typed)
+
+
+@pytest.mark.parametrize(
+    ("script", "devanagari"),
+    [("ਇਮਤਿਹਾਨ", "इम्तिहान"), ("અમદાવાદ", "अमदावाद"), ("ਕਮਰਾ", "कमरा"), ("ਮਤਲਬ", "मतलब")],
+)
+def test_a_word_hindi_shares_has_hindis_skeleton_among_its_own(script, devanagari):
+    assert sk(devanagari) in sk(script).split()
+
+
+def test_a_word_with_one_reading_has_one_skeleton_as_before():
+    assert sk("ਕਿਤਾਬ") == "kitab"  # no medial a to drop or keep
+    assert sk("ਲੁਧਿਆਣਾ") == sk("लुधियाना")

@@ -16,7 +16,13 @@
   "script": {
     "ranges": [
       "0B00-0B7F"
-    ]
+    ],
+    "brahmic_base": "0B00",
+    "translit": {
+      "overrides": {
+        "0B71": "v"
+      }
+    }
   },
   "markers": [
     "ମୁଁ",

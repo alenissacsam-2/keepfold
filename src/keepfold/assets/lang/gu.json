@@ -16,7 +16,11 @@
   "script": {
     "ranges": [
       "0A80-0AFF"
-    ]
+    ],
+    "brahmic_base": "0A80",
+    "translit": {
+      "schwa": "a-both"
+    }
   },
   "markers": [
     "હું",
