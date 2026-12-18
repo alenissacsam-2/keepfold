@@ -79,7 +79,9 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-macos
-          path: dist/Keepfold-${{ env.V }}-macos-arm64.{dmg,zip}
+          path: | # one file a line: the artifact glob has no {a,b} braces
+            dist/Keepfold-${{ env.V }}-macos-arm64.dmg
+            dist/Keepfold-${{ env.V }}-macos-arm64.zip
           if-no-files-found: error
 
 

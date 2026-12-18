@@ -85,3 +85,14 @@ def test_size_budget(tmp_path):
     out = check_sizes.check("1.2.3", [f("a-1.2.3.zip", 126), f("c-1.2.3.tar.gz", 1)], sizes)
     assert out[0].startswith("FAIL") and "+26%" in out[0]
     assert out[1].startswith("FAIL") and "c-<v>.tar.gz" in out[1]  # a file with no key
+
+
+def test_artifact_paths_use_no_shell_braces():
+    """upload-artifact's glob does not expand {a,b} (0.10.0's Mac job failed on it), so every
+    workflow lists such files one a line."""
+    for f in WORKFLOWS.glob("*.yml"):
+        jobs = YAML(typ="safe").load(f.read_text(encoding="utf-8")).get("jobs") or {}
+        for job in jobs.values():
+            for step in job.get("steps", []):
+                if "upload-artifact" in step.get("uses", ""):
+                    assert "{" not in str(step["with"]["path"]).replace("${{", ""), f.name
