@@ -287,3 +287,18 @@
 {"id": "q-pa-13", "q": "ਪੱਗ ਬੰਨ੍ਹਣ ਲਈ ਕਿੰਨੇ ਮੀਟਰ ਦਾ ਕੱਪੜਾ ਚਾਹੀਦਾ ਹੈ", "lang": "pa", "script": "guru", "type": "topic", "rel": {"n-pa-012": 2}}
 {"id": "q-pa-14", "q": "ਸਿੱਖਿਆ ਕਰਜ਼ੇ ਲਈ ਕਿਹੜੇ ਕਾਗਜ਼ ਚਾਹੀਦੇ ਹਨ", "lang": "pa", "script": "guru", "type": "topic", "rel": {"c-pa-003": 2}}
 {"id": "q-pa-15", "q": "ਹੋਸਟਲ ਦੀ ਛੱਤ ਉੱਤੇ ਕੱਪੜੇ ਸੁਕਾਉਣ ਦੇ ਨਿਯਮ ਕੀ ਹਨ", "lang": "pa", "script": "guru", "type": "cross", "rel": {"n-hi-pa-01": 2}}
+{"id": "q-si-01", "q": "widuli bila gewanna anthima dinaya kawadda", "lang": "si", "script": "roman", "type": "topic", "rel": {"n-si-008": 2}}
+{"id": "q-si-02", "q": "kottu hadaddi bittara kiyak kadala dammada", "lang": "si", "script": "roman", "type": "topic", "rel": {"n-si-006": 2}}
+{"id": "q-si-03", "q": "mahanuwara idan kolomba yana bus eke ticket eka kiyada", "lang": "si", "script": "roman", "type": "topic", "rel": {"n-si-005": 2}}
+{"id": "q-si-04", "q": "පොල් සම්බෝල හදන්නේ කොහොමද", "lang": "si", "script": "sinh", "type": "topic", "rel": {"c-si-001": 2}}
+{"id": "q-si-05", "q": "සම්මුඛ පරීක්ෂණයකට සූදානම් වෙන්නේ කොහොමද", "lang": "si", "script": "sinh", "type": "topic", "rel": {"c-si-002": 2}}
+{"id": "q-si-06", "q": "විභාග සති වල පුස්තකාලය විවෘත වන වේලාවන් මොනවාද", "lang": "si", "script": "sinh", "type": "cross", "rel": {"n-en-si-01": 2}}
+{"id": "q-si-07", "q": "which days is cricket practice at the university ground", "lang": "en", "script": "latin", "type": "cross", "rel": {"n-si-009": 2}}
+{"id": "q-si-08", "q": "2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද", "lang": "si", "script": "sinh", "type": "date", "path": true, "rel": {"n-si-003": 2}}
+{"id": "q-si-09", "q": "2025 ඔක්තෝබර් මාසයේ සංගීත සන්ධ්‍යාව ගැන මම ලියුවේ මොනවාද", "lang": "si", "script": "sinh", "type": "date", "path": true, "rel": {"n-si-012": 2}}
+{"id": "q-si-10", "q": "scholarship form ekata PDF eka upload karanna one size eka kiyada", "lang": "si", "script": "roman", "type": "topic", "rel": {"n-si-010": 2}}
+{"id": "q-si-11", "q": "මගේ ගම ගැන රචනය", "lang": "si", "script": "sinh", "type": "title", "rel": {"n-si-016": 2}}
+{"id": "q-si-12", "q": "කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද", "lang": "si", "script": "sinh", "type": "topic", "rel": {"n-si-007": 2}}
+{"id": "q-si-13", "q": "අවුරුද්දට ගෙදර යද්දී අම්මා හදන කැවිලි මොනවාද", "lang": "si", "script": "sinh", "type": "topic", "rel": {"n-si-004": 2}}
+{"id": "q-si-14", "q": "දත්ත පැකේජය රුපියල් කීයද", "lang": "si", "script": "sinh", "type": "topic", "rel": {"n-si-014": 2}}
+{"id": "q-si-15", "q": "ella train ticket eka online book karanna puluwanda", "lang": "si", "script": "roman", "type": "topic", "rel": {"n-si-013": 2}}
