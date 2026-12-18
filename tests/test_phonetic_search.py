@@ -389,3 +389,8 @@ def test_an_arabic_query_ranks_an_arabic_page_as_before(urdu):
 )
 def test_a_key_adds_no_term_to_the_phonetic_arm(urdu, query, count):
     assert len(semantic._phon_terms(index(urdu), query)) == count
+
+
+def test_an_urdu_query_finds_the_hindi_page_of_the_same_word(urdu):
+    note(urdu, "notes/kitabon-hi.md", 'title: "किताबों की अलमारी"\n', "# किताबों की अलमारी\n\nमेरी।")
+    assert ids(semantic.recall(index(urdu), "کتابوں", hops=0))[0] == "kitabon-hi"

@@ -29,7 +29,8 @@ def _phon_terms(index: Index, query: str) -> list[tuple[str, str]]:
     no page for it ("biriyani" meets "biryani"), so English never counts twice. A skeleton
     under VARIANT_MIN letters never meets Latin words. A Latin word and a Devanagari one also
     meet an Urdu page by its consonant key, inside the same phon match (a Latin word's 3-letter
-    key only when no page has the word). shortcut: so with "biryani" and
+    key only when no page has the word). An Arabic-script word's keys meet a Hindi page's, in
+    phw. shortcut: so with "biryani" and
     "biriyani" both in a vault, each finds only its own spelling by sound (the other by
     meaning); matching per page (phw rowid NOT IN the word's fts match) would, at the cost of
     English sound-alikes (card and cart, sleep and slip)."""
@@ -50,10 +51,20 @@ def _key(word: str, skeleton: str, script) -> str:
     return translit.latin_key(word) if word.isascii() else ""
 
 
+def _phw_match(word: str, skeleton: str, variant: bool) -> str:
+    """The phw match of a word: its skeleton when it may meet Latin words, and an Arabic-script
+    word's keys, which meet a Hindi page's."""
+    terms = [f'"{skeleton}"'] if variant else []
+    if translit.ARABIC_WORD.fullmatch(word):
+        terms += [f'"{translit.KEY_MARK}{k}"' for k in translit.arabic_keys(word)]
+    return " OR ".join(terms)
+
+
 def _phon_term(index: Index, word: str, skeleton: str, script) -> tuple[str, str]:
     """The (phon match, phw match) of one skeleton `skeleton` of `word`; `script` is set for a
     word in Devanagari or Malayalam. The consonant key (`translit.cons_key`) is ORed into the
-    phon match, so it meets an Urdu page's key and adds no term of its own."""
+    phon match, so it meets an Urdu page's key and adds no term of its own; an Arabic-script word's
+    keys go into the phw match, where a Hindi page's are."""
     t = f"{'{names body latin}' if script else PHON_SCRIPT} : {query_words._quoted([skeleton])[0]}"
     key = _key(word, skeleton, script)
     # whether the keyword arm has no page for the word: asked once, and only when it decides
@@ -68,7 +79,7 @@ def _phon_term(index: Index, word: str, skeleton: str, script) -> tuple[str, str
         terms.append(f'latin : "{skeleton}"')
     if len(key) >= translit.KEY_SURE or len(key) == translit.KEY_MIN and unseen:
         terms.append(f'{PHON_SCRIPT} : "{translit.KEY_MARK}{key}"')
-    return f"({' OR '.join(terms)})", f'"{skeleton}"' if variant else ""
+    return f"({' OR '.join(terms)})", _phw_match(word, skeleton, variant)
 
 
 def _cover(index: Index, query: str, phon: bool = False) -> dict[str, float]:

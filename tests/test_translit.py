@@ -118,7 +118,8 @@ def test_idempotent(s):
 def test_columns_hold_script_skeletons_and_latin_names():
     names, body, latin, words = columns("भारत notes", "## इतिहास\nEnglish text here")
     assert (names, body) == ("barat", "itihas") and latin == fold("  notes")
-    assert words == "englis text" and fold("here") == "her"  # "her": under VARIANT_MIN
+    # "her": under VARIANT_MIN; then the keys of the Devanagari words
+    assert words == "englis text 0brt 0ths" and fold("here") == "her"
     assert columns("Two Pointers", "plain English body") == (
         "",
         "",
@@ -362,3 +363,21 @@ UNCHANGED = [
 @pytest.mark.parametrize("page, want", UNCHANGED)
 def test_pages_without_urdu_letters_keep_their_columns(page, want):
     assert columns(*map(normalize_for_search, page)) == want
+
+
+def test_a_hindi_pages_phw_holds_its_words_keys():
+    _, _, _, words = columns("किताबें", "मेरी किताबों की अलमारी")
+    assert words.split() == ["0ktbn", "0lmr"]  # keys of 3+ letters, once each
+    assert columns("", "plain English text here")[3] == "plain englis text"
+    assert columns("", "बिजली")[3] == "0bjl"  # no ASCII word: phw holds just the key
+
+
+def test_only_a_key_starts_with_a_digit_in_phw():
+    words = columns("किताब", "Books about किताबें and cricket क्रिकेट")[3].split()
+    assert [w for w in words if w[0].isdigit()] == ["0ktb", "0ktbn", "0crckt", "0krkt"]
+    assert not any(w[0].isdigit() for w in columns("", "Books 2026 and 0abc")[3].split())
+
+
+def test_a_bengali_page_with_a_danda_gets_no_key():
+    assert columns("", "বাংলা ভাষা।")[3] == ""  # the danda sits in the Devanagari block
+    assert "0ktb" in columns("", "বাংলা ভাষা। किताब")[3].split()

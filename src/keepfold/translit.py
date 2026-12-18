@@ -445,14 +445,36 @@ def _urdu_keys(s: str) -> str:
     return " ".join(KEY_MARK + k for w in ARABIC_WORD.findall(s) for k in arabic_keys(w))
 
 
-def _column(s: str) -> str:
+_DEVANAGARI = re.compile(f"[{_BLOCK_LETTERS[0]}]")  # not the danda, which Bengali text uses too
+
+
+@functools.lru_cache(maxsize=1 << 16)
+def _mark(skeleton: str) -> str:
+    """The stored key of one skeleton word, `0` first, or "" when shorter than KEY_MIN."""
+    key = cons_key(skeleton)
+    return KEY_MARK + key if len(key) >= KEY_MIN else ""
+
+
+def _deva_keys(skeletons: str) -> list[str]:
+    """The distinct keys of a Devanagari text's skeletons. They come from the joined skeletons,
+    in C-level passes: a scan of the words as well costs 30-60% more. shortcut: a page with
+    Devanagari and Malayalam gets the Malayalam words' keys too (harmless, they meet only an
+    Arabic or Latin word's key); split them if it matters."""
+    keys = dict.fromkeys(map(_mark, skeletons.split()))
+    keys.pop("", None)
+    return list(keys)
+
+
+def _column(s: str) -> tuple[str, list[str]]:
     """The Brahmic skeletons of one normalised text, then (if it has an Urdu-only letter) the
-    keys of its Arabic-script words."""
+    keys of its Arabic-script words; and a Devanagari text's keys (for `phw`)."""
     if s.isascii():
-        return ""
+        return "", []
     skeletons = " ".join(map(_skeleton, _words(s))) if INDIC.search(s) else ""
-    keys = _urdu_keys(s) if _URDU.search(s) else ""
-    return " ".join(filter(None, (skeletons, keys)))
+    keys = _deva_keys(skeletons) if skeletons and _DEVANAGARI.search(s) else []
+    if _URDU.search(s):
+        skeletons = " ".join(filter(None, (skeletons, _urdu_keys(s))))
+    return skeletons, keys
 
 
 def columns(names: str, body: str) -> tuple[str, str, str, str]:
@@ -460,11 +482,13 @@ def columns(names: str, body: str) -> tuple[str, str, str, str]:
     body (headings, text): the skeletons of its Devanagari and Malayalam words in the names
     and in the body, and the keys of an Urdu page's words (`0` and the key), of its Latin
     names, and (for `index.phw`) each distinct skeleton of VARIANT_MIN+ letters of its body's
-    ASCII words. The last two meet a query in script, and a Latin word only when the keyword
-    arm finds no page for it (`semantic._phon_terms`)."""
-    names_s, body_s = _column(names), _column(body)
+    ASCII words, then the keys of its Devanagari words, so an Urdu query finds a Hindi page.
+    The last two meet a query in script, and a Latin word only when the keyword arm finds no
+    page for it (`semantic._phon_terms`)."""
+    (names_s, name_keys), (body_s, body_keys) = _column(names), _column(body)
     words = dict.fromkeys(
         map(_word_key, dict.fromkeys(body.encode("ascii", "replace").translate(_LETTERS).split()))
     )
     words.pop("", None)
+    words.update(dict.fromkeys(name_keys + body_keys))
     return names_s, body_s, fold(_sub_words(" ", names)), " ".join(words)

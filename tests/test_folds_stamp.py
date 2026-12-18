@@ -9,8 +9,8 @@ from pathlib import Path
 
 from keepfold import dates, index_cols, reldates, textnorm, translit
 
-RECORDED = "a548f6b3f81c1f55"  # index_cols.FOLDS
-RECORDED_AST = "38c09f14927c7365"  # `_ast_hash()`: what `derive` runs, with no text layout
+RECORDED = "966f36703c5b15d1"  # index_cols.FOLDS
+RECORDED_AST = "8d8e760b29a735d5"  # `_ast_hash()`: what `derive` runs, with no text layout
 
 SOURCES = (index_cols, dates, reldates, textnorm, translit)
 

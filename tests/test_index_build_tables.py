@@ -16,8 +16,9 @@ from keepfold.vault import Vault
 pytestmark = pytest.mark.usefixtures("home")
 
 WORDS = ["alpha", "beta", "gamma", "café", "naïve", "മലയാളം", "हिंदी", "Straße", "omega", "delta"]
-# sha256 of `dump` over `make_vault(60)`, taken on the base commit (5ba87201) before
-BASE_DIGEST = "7c67974154719376abccd3775004dd51890c83d93adeb18566ffdca752d6275c"
+# sha256 of `dump` over `make_vault(60)`, taken on the base commit (5ba87201), then moved once:
+# a Devanagari word adds its consonant key to the phw row, so phw_docsize grew
+BASE_DIGEST = "a7d3f90231e2d52d88d161f028f67896d89c66cef509f44d90c32927eed2acfc"
 
 
 def make_vault(root: Path, n: int) -> None:
