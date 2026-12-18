@@ -23,6 +23,12 @@
   const INK = [246, 242, 234], HOT = [226, 73, 43], RAY_CREAM = [243, 239, 230], GLINT = [232, 178, 106];
   const HAZES = { warm: [185, 177, 161], violet: [107, 95, 134] };
   const DUST_CAP_CRISP = 0.85, DUST_CAP_SOFT = 0.25, SOFT_DENS = 0.4;
+  // Square pages (px at the reference depth, times Node size): SQ_MIN for the least important, SQ_MAX for a hub and the most
+  // important; SQ_RECENT: a recent page or a search match draws this much larger; SQ_LIFT: how far a topic's colour is
+  // pulled toward INK, so the topic is a hint of hue on a white square (a lens colour is not pulled)
+  // SQ_CURVE: the exponent of importance in the size (most pages stay near the least size); SQ_FLOOR: the least size a
+  // crowded vault shrinks to (the least size is SQ_MIN up to SQ_CROWD pages, then falls with their square root).
+  const SQ_MIN = 3, SQ_MAX = 6, SQ_RECENT = 1.25, SQ_LIFT = 0.8, SQ_CURVE = 4, SQ_FLOOR = 1.8, SQ_CROWD = 1000;
   // Per-version look: shell rim, point sizes (px), core whitening, corona, bloom threshold and gain.
   const LOOK2 = { rimPow: 3, rimK: 1.8, rimA: 1, back: 1, minS: 2, maxS: 7.5, coreW: 0, corona: 0.35, thr: 0, bloomK: 0.9, moat: 0, halo: 0.6 };
   const LOOK3 = { rimPow: 2.5, rimK: 0.6, rimA: 0.22, back: 0.5, minS: 1.5, maxS: 36, coreW: 0.55, corona: 0.14, thr: 0.6, bloomK: 0.9, moat: 0.55, halo: 0.28 };
@@ -579,10 +585,10 @@ void main() {
 layout(location=0) in vec3 aPos; layout(location=1) in float aSize; layout(location=2) in vec4 aCol;
 layout(location=3) in vec4 aFx; layout(location=4) in vec2 aCorner; layout(location=5) in float aLobe; layout(location=6) in float aGal;
 uniform mat4 uVP; uniform vec2 uView; uniform vec4 uWave, uSize; uniform vec3 uDof; uniform float uHubK;
-uniform float uDpr, uRefZ, uFogNear, uFogK, uFlash, uMinS, uMaxS, uTime, uPulse, uBreath, uPop, uWaveK;
+uniform float uDpr, uRefZ, uFogNear, uFogK, uFlash, uMinS, uMaxS, uTime, uPulse, uBreath, uPop, uWaveK, uSq; uniform vec2 uSqS;
 uniform int uPick, uSprite;
 ${ARR}
-out vec2 vUV; out vec4 vCol, vFx; out float vHub, vPulse, vFl, vCoc, vHalf, vBig, vSun; flat out int vId;
+out vec2 vUV; out vec4 vCol, vFx; out float vHub, vPulse, vFl, vCoc, vHalf, vBig, vSun, vExt; flat out int vId;
 void main() {
   vec4 lt = uSprite == 1 ? vec4(0.0, 0.0, 0.0, 1.0) : lobeT(aLobe);
   vec3 wp = aPos * lt.w + lt.xyz + (uSprite == 1 ? vec3(0.0) : offOf(float(gl_InstanceID)));
@@ -600,9 +606,11 @@ void main() {
     float q = max(0.0, abs(aSize) - 1.0), b = uSize.x * (uSize.y + uSize.z * pow(q, 20.0));
     if (aSize < 0.0) b = max(b, uSize.x * uSize.y * (1.6 + 0.4 * q)) * uHubK;  // a hub: a cell body, scaled by importance
     s = clamp(b * zk, uMinS, uMaxS);
+    // squares (uSq 1): uSqS.x to uSqS.y px by importance (SQ_CURVE), a hub uSqS.y; a recent page or a search match larger
+    if (uSq > 0.5) s = clamp((aSize < 0.0 ? uSqS.y : uSqS.x + (uSqS.y - uSqS.x) * pow(q, ${SQ_CURVE.toFixed(1)})) * uSize.x * zk * (aFx.x > 0.0 ? ${SQ_RECENT.toFixed(2)} : 1.0), 1.0, uSqS.y * 2.0);
   }
   float coc = uSprite == 1 ? 0.0 : clamp(abs(c.w - uDof.x) / uDof.y, 0.0, 1.0) * uDof.z, ck = 1.0 + 1.5 * coc;
-  s *= (1.0 + aFx.w + fl + 0.35 * wave) * ck;
+  s *= (1.0 + aFx.w * (uSprite == 0 && uSq > 0.5 ? 0.5 : 1.0) + fl + 0.35 * wave) * ck;  // a hovered square grows 1.5 times, not 2
   float galA = 1.0;
   vSun = uSprite == 0 && aGal > 0.5 && aGal < 1.5 ? uMorph : 0.0;  // a sun's body: the galaxy takes its cell ring away
   if (uSprite == 0 && uMorph > 0.0 && aGal > 0.5) {
@@ -611,6 +619,8 @@ void main() {
     galA = mix(1.0, g.y, uMorph);
   }
   float ext = uSprite == 1 && aFx.x > 0.8 ? 1.0 : (aFx.x > 0.0 || aFx.y > 0.0) ? 2.6 : vHub > 0.0 ? 2.2 : 1.8;
+  if (uSprite == 0 && uSq > 0.5) ext = 1.0 + 2.0 / (s * uDpr);  // the quad holds the square and a 1 px outline
+  vExt = ext;
   if (uPick == 1) { s = max(s * 1.2, 10.0); ext = 1.0; }
   c.xy += aCorner * s * 0.5 * ext * uDpr * 2.0 / uView * c.w;
   gl_Position = c;
@@ -623,8 +633,8 @@ void main() {
 }`;
   const POINT_FS = `#version 300 es
 precision highp float; precision highp int;
-in vec2 vUV; in vec4 vCol, vFx; in float vHub, vPulse, vFl, vCoc, vHalf, vBig, vSun; flat in int vId;
-uniform int uPick, uSprite; uniform float uBloom, uCoreW, uCorona, uThr, uMoat, uHalo, uGlow, uTime, uDpr, uNodeK; out vec4 o;
+in vec2 vUV; in vec4 vCol, vFx; in float vHub, vPulse, vFl, vCoc, vHalf, vBig, vSun, vExt; flat in int vId;
+uniform int uPick, uSprite; uniform float uBloom, uCoreW, uCorona, uThr, uMoat, uHalo, uGlow, uTime, uDpr, uNodeK, uSq, uMorph; out vec4 o;
 float arm(vec2 p, float len, float sg) { return exp(-p.y * p.y / (2.0 * sg * sg)) * pow(max(0.0, 1.0 - abs(p.x) / len), 1.5); }
 void main() {
   float d = length(vUV);
@@ -644,6 +654,14 @@ void main() {
       if (uBloom > 0.5) k *= 0.4;
     } else k = uBloom > 0.5 ? 0.0 : exp(-d * d * 3.0);
     o = vec4(vCol.rgb * k * vCol.a, 0.0);
+    return;
+  }
+  if (uSq > 0.5 && uSprite == 0) {  // a crisp square (a round star once the galaxy takes over) and a dark 1 px outline
+    float sq = max(abs(vUV.x), abs(vUV.y)), sh = mix(sq, length(vUV), uMorph), fw = fwidth(sh) * 0.8;
+    float fill = 1.0 - smoothstep(1.0 - fw, 1.0 + fw, sh), a = min(1.0, vCol.a * (1.0 + vFl) * uNodeK);
+    if (uBloom > 0.5) { o = vec4(vCol.rgb * fill * a * 0.4 * uGlow, 0.0); return; }
+    float ring = (1.0 - fill) * (1.0 - uMorph) * 0.9 * min(1.0, vCol.a * 2.0);  // faint pages leave no dark square
+    o = vec4(vCol.rgb * fill * a, min(1.0, fill * a + ring));
     return;
   }
   bool hollow = vFx.y > 0.0;
@@ -974,6 +992,8 @@ void main() {
       gl.uniform4fv(u.uSize, F.sizeU);
       gl.uniform1f(u.uHubK, F.hubK);
       gl.uniform1f(u.uNodeK, F.nodeK);
+      gl.uniform1f(u.uSq, F.squares);
+      gl.uniform2fv(u.uSqS, F.sqSize);
       gl.uniform3fv(u.uDof, F.dof);
       gl.uniform1f(u.uGlow, F.glow);
       gl.uniform1i(u.uPick, pick ? 1 : 0);
@@ -2716,8 +2736,10 @@ void main() {
       && !(mode === 'growth' && growthMonth && MONTH[i] && MONTH[i] > growthMonth));
     // the pages that hold the stage (the rest dims): Today's, or the growth moment's (not under reduced motion)
     const spotSet = () => (growOn ? (grow && !grow.still ? growSet : null) : todaySet);
+    const SQSIZE = new Float32Array([Math.max(SQ_FLOOR, Math.min(SQ_MIN, SQ_MIN * Math.sqrt(SQ_CROWD / Math.max(N, 1)))), SQ_MAX]);
+    const towardInk = (c) => c.map((v, d) => v + (INK[d] - v) * SQ_LIFT);
     function restyle() {
-      const nb = hood(), spot = spotSet(), lit = growOn ? growSet : todaySet;
+      const nb = hood(), spot = spotSet(), lit = growOn ? growSet : todaySet, sq = crisp(style);
       fade = null;
       const g0 = gKey;
       growScales(); arrange();
@@ -2744,7 +2766,9 @@ void main() {
         const a = !v ? 0 : (on ? 1 : spot ? SPOT_DIM : DIM) * (ARCH[i] && !sel ? 0.25 : 1)
           * (V3 && (pi === 1 || site) && (mode === 'mastery' || mode === 'memory') ? 0.45 : 1) * (rem >= 0 ? MEMORY.alpha(rem) : 1) * (sel ? 1 : GLOW[i]);
         const c0 = rem >= 0 ? MEMORY.colour(rem) : GSH[i] && pi === 5 + LOBE[i] ? shade(pal[pi], GSH[i]) : pal[pi];  // its group's patch
-        const c = V3 && sel ? whiten(c0, 0.6) : c0;  // v4: the chosen page is white-hot
+        let c = V3 && sel ? whiten(c0, 0.6) : c0;  // v4: the chosen page is white-hot
+        if (sq && pi >= 5 && (mode === 'activity' || mode === 'growth')) c = towardInk(c);  // a topic: a hint of hue on a white square
+        if (sq && i === hover && viewName === 'brain') c = HOT;  // the pointed-at square turns vermilion
         COL[o] = c[0]; COL[o + 1] = c[1]; COL[o + 2] = c[2]; COL[o + 3] = Math.round(a * 255);
         // v3: search matches keep a soft halo and pop once; the hovered page's neighbours breathe once
         FX[o] = (mode === 'activity' && RECENT[i]) || (V3 && hl && hl[i]) || (faintSet && faintSet[i]) || (growOn && growSet[i]) ? 255 : 0;
@@ -3197,7 +3221,7 @@ void main() {
         shell: V3 ? 0.12 : small ? 0.45 : 0.28, shellK: (1 - (1 - SPOT_DIM) * growK(t))
           * (V3 ? outside(eye) * (0.25 + 0.75 * Math.max(0, Math.min(1, (cam.dist - 1) / 1.6))) : 1) * (1 - morph),
         glassK: V3 ? SV.glass : 1, rimK: V3 ? SV.rim * 0.9 : 0, conK: V3 ? SV.contour * 0.5 : 0, dustK: V3 ? SV.dust : 0,
-        night: SV.night, dustCap: SV.cap, lift: 1 - SV.night, twinkle: reduced ? 0 : 1,
+        squares: crisp(style) ? 1 : 0, sqSize: SQSIZE, night: SV.night, dustCap: SV.cap, lift: 1 - SV.night, twinkle: reduced ? 0 : 1,
         tint: [SV.t0 / 255, SV.t1 / 255, SV.t2 / 255], deep: V3 ? SV.deep : 0, bloom: V3 ? SV.bloom : 1, vig: V3 ? SV.vig : 0,
         contours: small && !V3, look: V3 ? LOOK3 : LOOK2,
         sizeU: sizeU(), hubK: V3 ? SV.hubK : 1, nodeK: V3 ? SV.nodeK : 1, dof: [sq ? sq[2] : cam.dist, Rb * 0.9, V3 ? SV.dof * (1 - morph) : 0], glow: V3 ? SV.glow : 1,
