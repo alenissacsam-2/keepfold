@@ -39,11 +39,13 @@
 "cover-phon:running plan for a complete beginner": [],
 "cover-phon:semester padikkan ulla timetable": [],
 "cover-phon:siapa Ada Lovelace dalam tugas sejarah komputer": [],
+"cover-phon:siapa yang sapu halaman hari Senin": [],
 "cover-phon:teaching amma to video call": [],
 "cover-phon:the latest biryani video I watched": [],
 "cover-phon:things to check before signing a rental agreement": [],
 "cover-phon:tiền trọ đóng khi nào và đóng cho ai": [],
 "cover-phon:two pointers": [],
+"cover-phon:uang yang sudah ditabung buat beli laptop berapa": [],
 "cover-phon:what may cause memory leaks": [],
 "cover-phon:when is the physics lab viva": [],
 "cover-phon:xe đạp công cộng của trường tính phí thế nào": [],
@@ -118,11 +120,13 @@
 "cover:running plan for a complete beginner": [],
 "cover:semester padikkan ulla timetable": [],
 "cover:siapa Ada Lovelace dalam tugas sejarah komputer": [],
+"cover:siapa yang sapu halaman hari Senin": [],
 "cover:teaching amma to video call": [],
 "cover:the latest biryani video I watched": [],
 "cover:things to check before signing a rental agreement": [],
 "cover:tiền trọ đóng khi nào và đóng cho ai": [],
 "cover:two pointers": [],
+"cover:uang yang sudah ditabung buat beli laptop berapa": [],
 "cover:what may cause memory leaks": [],
 "cover:when is the physics lab viva": [],
 "cover:xe đạp công cộng của trường tính phí thế nào": [],
@@ -200,30 +204,32 @@
 "edges:n-hi-028": [],
 "edges:n-id-004": [],
 "edges:n-id-011": [],
-"edges:n-ml-002": [],
-"edges:n-ml-009": [],
-"edges:n-ml-016": [],
-"edges:n-ml-023": [],
-"edges:n-ml-030": [],
-"edges:n-mr-007": [],
-"edges:n-mr-014": [],
-"edges:n-ne-005": [],
-"edges:n-ne-012": [],
-"edges:n-sw-003": [],
-"edges:n-sw-010": [],
-"edges:n-ta-001": [],
-"edges:n-ta-008": [],
-"edges:n-ta-015": [],
-"edges:n-te-006": [],
-"edges:n-te-013": [],
-"edges:n-ur-004": [],
-"edges:n-ur-011": [],
-"edges:n-vi-002": [],
-"edges:n-vi-009": [],
-"edges:n-vi-016": [],
-"edges:n-zh-007": [],
-"edges:n-zh-014": [],
-"edges:n-zht-01": [],
+"edges:n-id-aff-002": [],
+"edges:n-id-aff-009": [],
+"edges:n-ml-006": [],
+"edges:n-ml-013": [],
+"edges:n-ml-020": [],
+"edges:n-ml-027": [],
+"edges:n-mr-004": [],
+"edges:n-mr-011": [],
+"edges:n-ne-002": [],
+"edges:n-ne-009": [],
+"edges:n-ne-016": [],
+"edges:n-sw-007": [],
+"edges:n-sw-014": [],
+"edges:n-ta-005": [],
+"edges:n-ta-012": [],
+"edges:n-te-003": [],
+"edges:n-te-010": [],
+"edges:n-ur-001": [],
+"edges:n-ur-008": [],
+"edges:n-ur-015": [],
+"edges:n-vi-006": [],
+"edges:n-vi-013": [],
+"edges:n-zh-004": [],
+"edges:n-zh-011": [],
+"edges:n-zh-018": [],
+"edges:n-zht-05": [],
 "edges:nope-not-a-page": [],
 "edges:playbook-all": [],
 "edges:playbook-learn": [],
@@ -232,24 +238,25 @@
 "edges:profile": [],
 "edges:secret-diary": [],
 "edges:two-pointers": [],
-"edges:v-hs-006": [],
-"edges:v-hs-013": [],
-"edges:v-hs-020": [],
-"edges:v-hs-027": [],
-"edges:v-web-004": [],
-"edges:v-web-011": [],
-"edges:v-web-018": [],
-"edges:v-yt-005": [],
-"edges:v-yt-012": [],
-"edges:v-yt-019": [],
-"edges:v-yt-026": [],
-"edges:v-yt-033": [],
-"edges:v-yt-040": [],
-"edges:v-yt-047": [],
-"edges:v-yt-054": [],
-"edges:v-yt-061": [],
-"edges:v-yt-068": [],
-"edges:v-yt-075": [],
+"edges:v-hs-003": [],
+"edges:v-hs-010": [],
+"edges:v-hs-017": [],
+"edges:v-hs-024": [],
+"edges:v-web-001": [],
+"edges:v-web-008": [],
+"edges:v-web-015": [],
+"edges:v-yt-002": [],
+"edges:v-yt-009": [],
+"edges:v-yt-016": [],
+"edges:v-yt-023": [],
+"edges:v-yt-030": [],
+"edges:v-yt-037": [],
+"edges:v-yt-044": [],
+"edges:v-yt-051": [],
+"edges:v-yt-058": [],
+"edges:v-yt-065": [],
+"edges:v-yt-072": [],
+"edges:v-yt-079": [],
 "edges:wiki-live": [],
 "files": [
 [
@@ -1335,6 +1342,46 @@
 [
 "notes/n-id-016.md",
 "n-id-016"
+],
+[
+"notes/n-id-aff-001.md",
+"n-id-aff-001"
+],
+[
+"notes/n-id-aff-002.md",
+"n-id-aff-002"
+],
+[
+"notes/n-id-aff-003.md",
+"n-id-aff-003"
+],
+[
+"notes/n-id-aff-004.md",
+"n-id-aff-004"
+],
+[
+"notes/n-id-aff-005.md",
+"n-id-aff-005"
+],
+[
+"notes/n-id-aff-006.md",
+"n-id-aff-006"
+],
+[
+"notes/n-id-aff-007.md",
+"n-id-aff-007"
+],
+[
+"notes/n-id-aff-008.md",
+"n-id-aff-008"
+],
+[
+"notes/n-id-aff-009.md",
+"n-id-aff-009"
+],
+[
+"notes/n-id-aff-010.md",
+"n-id-aff-010"
 ],
 [
 "notes/n-ml-001.md",
@@ -2475,11 +2522,13 @@
 "find::running plan for a complete beginner": [],
 "find::semester padikkan ulla timetable": [],
 "find::siapa Ada Lovelace dalam tugas sejarah komputer": [],
+"find::siapa yang sapu halaman hari Senin": [],
 "find::teaching amma to video call": [],
 "find::the latest biryani video I watched": [],
 "find::things to check before signing a rental agreement": [],
 "find::tiền trọ đóng khi nào và đóng cho ai": [],
 "find::two pointers": [],
+"find::uang yang sudah ditabung buat beli laptop berapa": [],
 "find::what may cause memory leaks": [],
 "find::when is the physics lab viva": [],
 "find::xe đạp công cộng của trường tính phí thế nào": [],
@@ -2554,11 +2603,13 @@
 "find:any:running plan for a complete beginner": [],
 "find:any:semester padikkan ulla timetable": [],
 "find:any:siapa Ada Lovelace dalam tugas sejarah komputer": [],
+"find:any:siapa yang sapu halaman hari Senin": [],
 "find:any:teaching amma to video call": [],
 "find:any:the latest biryani video I watched": [],
 "find:any:things to check before signing a rental agreement": [],
 "find:any:tiền trọ đóng khi nào và đóng cho ai": [],
 "find:any:two pointers": [],
+"find:any:uang yang sudah ditabung buat beli laptop berapa": [],
 "find:any:what may cause memory leaks": [],
 "find:any:when is the physics lab viva": [],
 "find:any:xe đạp công cộng của trường tính phí thế nào": [],
@@ -2633,11 +2684,13 @@
 "find:concept:running plan for a complete beginner": [],
 "find:concept:semester padikkan ulla timetable": [],
 "find:concept:siapa Ada Lovelace dalam tugas sejarah komputer": [],
+"find:concept:siapa yang sapu halaman hari Senin": [],
 "find:concept:teaching amma to video call": [],
 "find:concept:the latest biryani video I watched": [],
 "find:concept:things to check before signing a rental agreement": [],
 "find:concept:tiền trọ đóng khi nào và đóng cho ai": [],
 "find:concept:two pointers": [],
+"find:concept:uang yang sudah ditabung buat beli laptop berapa": [],
 "find:concept:what may cause memory leaks": [],
 "find:concept:when is the physics lab viva": [],
 "find:concept:xe đạp công cộng của trường tính phí thế nào": [],
@@ -2712,11 +2765,13 @@
 "find:note:running plan for a complete beginner": [],
 "find:note:semester padikkan ulla timetable": [],
 "find:note:siapa Ada Lovelace dalam tugas sejarah komputer": [],
+"find:note:siapa yang sapu halaman hari Senin": [],
 "find:note:teaching amma to video call": [],
 "find:note:the latest biryani video I watched": [],
 "find:note:things to check before signing a rental agreement": [],
 "find:note:tiền trọ đóng khi nào và đóng cho ai": [],
 "find:note:two pointers": [],
+"find:note:uang yang sudah ditabung buat beli laptop berapa": [],
 "find:note:what may cause memory leaks": [],
 "find:note:when is the physics lab viva": [],
 "find:note:xe đạp công cộng của trường tính phí thế nào": [],
@@ -2791,11 +2846,13 @@
 "find:syntax:running plan for a complete beginner": [],
 "find:syntax:semester padikkan ulla timetable": [],
 "find:syntax:siapa Ada Lovelace dalam tugas sejarah komputer": [],
+"find:syntax:siapa yang sapu halaman hari Senin": [],
 "find:syntax:teaching amma to video call": [],
 "find:syntax:the latest biryani video I watched": [],
 "find:syntax:things to check before signing a rental agreement": [],
 "find:syntax:tiền trọ đóng khi nào và đóng cho ai": [],
 "find:syntax:two pointers": [],
+"find:syntax:uang yang sudah ditabung buat beli laptop berapa": [],
 "find:syntax:what may cause memory leaks": [],
 "find:syntax:when is the physics lab viva": [],
 "find:syntax:xe đạp công cộng của trường tính phí thế nào": [],
@@ -2874,11 +2931,13 @@
 "kw:running plan for a complete beginner": [],
 "kw:semester padikkan ulla timetable": [],
 "kw:siapa Ada Lovelace dalam tugas sejarah komputer": [],
+"kw:siapa yang sapu halaman hari Senin": [],
 "kw:teaching amma to video call": [],
 "kw:the latest biryani video I watched": [],
 "kw:things to check before signing a rental agreement": [],
 "kw:tiền trọ đóng khi nào và đóng cho ai": [],
 "kw:two pointers": [],
+"kw:uang yang sudah ditabung buat beli laptop berapa": [],
 "kw:what may cause memory leaks": [],
 "kw:when is the physics lab viva": [],
 "kw:xe đạp công cộng của trường tính phí thế nào": [],
@@ -2956,30 +3015,32 @@
 "mistakes:n-hi-028": [],
 "mistakes:n-id-004": [],
 "mistakes:n-id-011": [],
-"mistakes:n-ml-002": [],
-"mistakes:n-ml-009": [],
-"mistakes:n-ml-016": [],
-"mistakes:n-ml-023": [],
-"mistakes:n-ml-030": [],
-"mistakes:n-mr-007": [],
-"mistakes:n-mr-014": [],
-"mistakes:n-ne-005": [],
-"mistakes:n-ne-012": [],
-"mistakes:n-sw-003": [],
-"mistakes:n-sw-010": [],
-"mistakes:n-ta-001": [],
-"mistakes:n-ta-008": [],
-"mistakes:n-ta-015": [],
-"mistakes:n-te-006": [],
-"mistakes:n-te-013": [],
-"mistakes:n-ur-004": [],
-"mistakes:n-ur-011": [],
-"mistakes:n-vi-002": [],
-"mistakes:n-vi-009": [],
-"mistakes:n-vi-016": [],
-"mistakes:n-zh-007": [],
-"mistakes:n-zh-014": [],
-"mistakes:n-zht-01": [],
+"mistakes:n-id-aff-002": [],
+"mistakes:n-id-aff-009": [],
+"mistakes:n-ml-006": [],
+"mistakes:n-ml-013": [],
+"mistakes:n-ml-020": [],
+"mistakes:n-ml-027": [],
+"mistakes:n-mr-004": [],
+"mistakes:n-mr-011": [],
+"mistakes:n-ne-002": [],
+"mistakes:n-ne-009": [],
+"mistakes:n-ne-016": [],
+"mistakes:n-sw-007": [],
+"mistakes:n-sw-014": [],
+"mistakes:n-ta-005": [],
+"mistakes:n-ta-012": [],
+"mistakes:n-te-003": [],
+"mistakes:n-te-010": [],
+"mistakes:n-ur-001": [],
+"mistakes:n-ur-008": [],
+"mistakes:n-ur-015": [],
+"mistakes:n-vi-006": [],
+"mistakes:n-vi-013": [],
+"mistakes:n-zh-004": [],
+"mistakes:n-zh-011": [],
+"mistakes:n-zh-018": [],
+"mistakes:n-zht-05": [],
 "mistakes:nope-not-a-page": [],
 "mistakes:playbook-all": [],
 "mistakes:playbook-learn": [],
@@ -2988,24 +3049,25 @@
 "mistakes:profile": [],
 "mistakes:secret-diary": [],
 "mistakes:two-pointers": [],
-"mistakes:v-hs-006": [],
-"mistakes:v-hs-013": [],
-"mistakes:v-hs-020": [],
-"mistakes:v-hs-027": [],
-"mistakes:v-web-004": [],
-"mistakes:v-web-011": [],
-"mistakes:v-web-018": [],
-"mistakes:v-yt-005": [],
-"mistakes:v-yt-012": [],
-"mistakes:v-yt-019": [],
-"mistakes:v-yt-026": [],
-"mistakes:v-yt-033": [],
-"mistakes:v-yt-040": [],
-"mistakes:v-yt-047": [],
-"mistakes:v-yt-054": [],
-"mistakes:v-yt-061": [],
-"mistakes:v-yt-068": [],
-"mistakes:v-yt-075": [],
+"mistakes:v-hs-003": [],
+"mistakes:v-hs-010": [],
+"mistakes:v-hs-017": [],
+"mistakes:v-hs-024": [],
+"mistakes:v-web-001": [],
+"mistakes:v-web-008": [],
+"mistakes:v-web-015": [],
+"mistakes:v-yt-002": [],
+"mistakes:v-yt-009": [],
+"mistakes:v-yt-016": [],
+"mistakes:v-yt-023": [],
+"mistakes:v-yt-030": [],
+"mistakes:v-yt-037": [],
+"mistakes:v-yt-044": [],
+"mistakes:v-yt-051": [],
+"mistakes:v-yt-058": [],
+"mistakes:v-yt-065": [],
+"mistakes:v-yt-072": [],
+"mistakes:v-yt-079": [],
 "mistakes:wiki-live": [],
 "neighbours:about": [],
 "neighbours:c-en-003": [],
@@ -3086,11 +3148,13 @@
 "ph:running plan for a complete beginner": [],
 "ph:semester padikkan ulla timetable": [],
 "ph:siapa Ada Lovelace dalam tugas sejarah komputer": [],
+"ph:siapa yang sapu halaman hari Senin": [],
 "ph:teaching amma to video call": [],
 "ph:the latest biryani video I watched": [],
 "ph:things to check before signing a rental agreement": [],
 "ph:tiền trọ đóng khi nào và đóng cho ai": [],
 "ph:two pointers": [],
+"ph:uang yang sudah ditabung buat beli laptop berapa": [],
 "ph:what may cause memory leaks": [],
 "ph:when is the physics lab viva": [],
 "ph:xe đạp công cộng của trường tính phí thế nào": [],
@@ -3302,6 +3366,10 @@
 "phon:siapa Ada Lovelace dalam tugas sejarah komputer:1": [],
 "phon:siapa Ada Lovelace dalam tugas sejarah komputer:2": [],
 "phon:siapa Ada Lovelace dalam tugas sejarah komputer:3": [],
+"phon:siapa yang sapu halaman hari Senin:0": [],
+"phon:siapa yang sapu halaman hari Senin:1": [],
+"phon:siapa yang sapu halaman hari Senin:2": [],
+"phon:siapa yang sapu halaman hari Senin:3": [],
 "phon:teaching amma to video call:0": [],
 "phon:teaching amma to video call:1": [],
 "phon:teaching amma to video call:2": [],
@@ -3320,6 +3388,11 @@
 "phon:tiền trọ đóng khi nào và đóng cho ai:1": [],
 "phon:tiền trọ đóng khi nào và đóng cho ai:2": [],
 "phon:two pointers:0": [],
+"phon:uang yang sudah ditabung buat beli laptop berapa:0": [],
+"phon:uang yang sudah ditabung buat beli laptop berapa:1": [],
+"phon:uang yang sudah ditabung buat beli laptop berapa:2": [],
+"phon:uang yang sudah ditabung buat beli laptop berapa:3": [],
+"phon:uang yang sudah ditabung buat beli laptop berapa:4": [],
 "phon:what may cause memory leaks:0": [],
 "phon:what may cause memory leaks:1": [],
 "phon:what may cause memory leaks:2": [],
@@ -3574,6 +3647,9 @@
 "phw:siapa Ada Lovelace dalam tugas sejarah komputer:1": [],
 "phw:siapa Ada Lovelace dalam tugas sejarah komputer:2": [],
 "phw:siapa Ada Lovelace dalam tugas sejarah komputer:3": [],
+"phw:siapa yang sapu halaman hari Senin:1": [],
+"phw:siapa yang sapu halaman hari Senin:2": [],
+"phw:siapa yang sapu halaman hari Senin:3": [],
 "phw:teaching amma to video call:0": [],
 "phw:teaching amma to video call:2": [],
 "phw:the latest biryani video I watched:0": [],
@@ -3589,6 +3665,11 @@
 "phw:tiền trọ đóng khi nào và đóng cho ai:0": [],
 "phw:tiền trọ đóng khi nào và đóng cho ai:2": [],
 "phw:two pointers:0": [],
+"phw:uang yang sudah ditabung buat beli laptop berapa:0": [],
+"phw:uang yang sudah ditabung buat beli laptop berapa:1": [],
+"phw:uang yang sudah ditabung buat beli laptop berapa:2": [],
+"phw:uang yang sudah ditabung buat beli laptop berapa:3": [],
+"phw:uang yang sudah ditabung buat beli laptop berapa:4": [],
 "phw:what may cause memory leaks:1": [],
 "phw:what may cause memory leaks:2": [],
 "phw:what may cause memory leaks:3": [],
@@ -3941,6 +4022,16 @@
 "n-id-014",
 "n-id-015",
 "n-id-016",
+"n-id-aff-001",
+"n-id-aff-002",
+"n-id-aff-003",
+"n-id-aff-004",
+"n-id-aff-005",
+"n-id-aff-006",
+"n-id-aff-007",
+"n-id-aff-008",
+"n-id-aff-009",
+"n-id-aff-010",
 "n-ml-001",
 "n-ml-002",
 "n-ml-003",
@@ -4283,11 +4374,13 @@
 "problems:running plan for a complete beginner": [],
 "problems:semester padikkan ulla timetable": [],
 "problems:siapa Ada Lovelace dalam tugas sejarah komputer": [],
+"problems:siapa yang sapu halaman hari Senin": [],
 "problems:teaching amma to video call": [],
 "problems:the latest biryani video I watched": [],
 "problems:things to check before signing a rental agreement": [],
 "problems:tiền trọ đóng khi nào và đóng cho ai": [],
 "problems:two pointers": [],
+"problems:uang yang sudah ditabung buat beli laptop berapa": [],
 "problems:what may cause memory leaks": [],
 "problems:when is the physics lab viva": [],
 "problems:xe đạp công cộng của trường tính phí thế nào": [],
@@ -4488,99 +4581,107 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-002": {
+"read:n-id-aff-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-009": {
+"read:n-id-aff-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-016": {
+"read:n-ml-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-023": {
+"read:n-ml-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-030": {
+"read:n-ml-020": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mr-007": {
+"read:n-ml-027": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mr-014": {
+"read:n-mr-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ne-005": {
+"read:n-mr-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ne-012": {
+"read:n-ne-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-sw-003": {
+"read:n-ne-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-sw-010": {
+"read:n-ne-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ta-001": {
+"read:n-sw-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ta-008": {
+"read:n-sw-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ta-015": {
+"read:n-ta-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-te-006": {
+"read:n-ta-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-te-013": {
+"read:n-te-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ur-004": {
+"read:n-te-010": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ur-011": {
+"read:n-ur-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-vi-002": {
+"read:n-ur-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-vi-009": {
+"read:n-ur-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-vi-016": {
+"read:n-vi-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zh-007": {
+"read:n-vi-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zh-014": {
+"read:n-zh-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zht-01": {
+"read:n-zh-011": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-zh-018": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-zht-05": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -4616,75 +4717,79 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-006": {
+"read:v-hs-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-013": {
+"read:v-hs-010": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-020": {
+"read:v-hs-017": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-027": {
+"read:v-hs-024": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-web-004": {
+"read:v-web-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-web-011": {
+"read:v-web-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-web-018": {
+"read:v-web-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-005": {
+"read:v-yt-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-012": {
+"read:v-yt-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-019": {
+"read:v-yt-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-026": {
+"read:v-yt-023": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-033": {
+"read:v-yt-030": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-040": {
+"read:v-yt-037": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-047": {
+"read:v-yt-044": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-054": {
+"read:v-yt-051": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-061": {
+"read:v-yt-058": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-068": {
+"read:v-yt-065": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-075": {
+"read:v-yt-072": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:v-yt-079": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -4778,11 +4883,13 @@
 "related:running plan for a complete beginner": [],
 "related:semester padikkan ulla timetable": [],
 "related:siapa Ada Lovelace dalam tugas sejarah komputer": [],
+"related:siapa yang sapu halaman hari Senin": [],
 "related:teaching amma to video call": [],
 "related:the latest biryani video I watched": [],
 "related:things to check before signing a rental agreement": [],
 "related:tiền trọ đóng khi nào và đóng cho ai": [],
 "related:two pointers": [],
+"related:uang yang sudah ditabung buat beli laptop berapa": [],
 "related:what may cause memory leaks": [],
 "related:when is the physics lab viva": [],
 "related:xe đạp công cộng của trường tính phí thế nào": [],
@@ -4831,7 +4938,7 @@
 [],
 []
 ],
-"stats": 546,
+"stats": 556,
 "title:KSRTC ticket cancel cheythal refund kittumo": [
 [],
 []
@@ -4984,6 +5091,10 @@
 [],
 []
 ],
+"title:siapa yang sapu halaman hari Senin": [
+[],
+[]
+],
 "title:teaching amma to video call": [
 [],
 []
@@ -5001,6 +5112,10 @@
 []
 ],
 "title:two pointers": [
+[],
+[]
+],
+"title:uang yang sudah ditabung buat beli laptop berapa": [
 [],
 []
 ],
@@ -5230,6 +5345,14 @@
 0.6931471805599453
 ],
 [
+"beli",
+0.6931471805599453
+],
+[
+"berapa",
+0.6931471805599453
+],
+[
 "berka",
 0.6931471805599453
 ],
@@ -5255,6 +5378,10 @@
 ],
 [
 "book",
+0.6931471805599453
+],
+[
+"buat",
 0.6931471805599453
 ],
 [
@@ -5382,6 +5509,10 @@
 0.6931471805599453
 ],
 [
+"ditabung",
+0.6931471805599453
+],
+[
 "dite",
 0.6931471805599453
 ],
@@ -5463,6 +5594,14 @@
 ],
 [
 "hailmet",
+0.6931471805599453
+],
+[
+"halaman",
+0.6931471805599453
+],
+[
+"hari",
 0.6931471805599453
 ],
 [
@@ -5571,6 +5710,10 @@
 ],
 [
 "lab",
+0.6931471805599453
+],
+[
+"laptop",
 0.6931471805599453
 ],
 [
@@ -5822,6 +5965,10 @@
 0.6931471805599453
 ],
 [
+"sapu",
+0.6931471805599453
+],
+[
 "saturday",
 0.6931471805599453
 ],
@@ -5842,6 +5989,10 @@
 0.6931471805599453
 ],
 [
+"senin",
+0.6931471805599453
+],
+[
 "siapa",
 0.6931471805599453
 ],
@@ -5851,6 +6002,10 @@
 ],
 [
 "stuck",
+0.6931471805599453
+],
+[
+"sudah",
 0.6931471805599453
 ],
 [
@@ -5943,6 +6098,10 @@
 ],
 [
 "tính",
+0.6931471805599453
+],
+[
+"uang",
 0.6931471805599453
 ],
 [
@@ -6574,11 +6733,13 @@
 "kw:running plan for a complete beginner": [],
 "kw:semester padikkan ulla timetable": [],
 "kw:siapa Ada Lovelace dalam tugas sejarah komputer": [],
+"kw:siapa yang sapu halaman hari Senin": [],
 "kw:teaching amma to video call": [],
 "kw:the latest biryani video I watched": [],
 "kw:things to check before signing a rental agreement": [],
 "kw:tiền trọ đóng khi nào và đóng cho ai": [],
 "kw:two pointers": [],
+"kw:uang yang sudah ditabung buat beli laptop berapa": [],
 "kw:what may cause memory leaks": [],
 "kw:when is the physics lab viva": [],
 "kw:xe đạp công cộng của trường tính phí thế nào": [],
@@ -6653,11 +6814,13 @@
 "ph:running plan for a complete beginner": [],
 "ph:semester padikkan ulla timetable": [],
 "ph:siapa Ada Lovelace dalam tugas sejarah komputer": [],
+"ph:siapa yang sapu halaman hari Senin": [],
 "ph:teaching amma to video call": [],
 "ph:the latest biryani video I watched": [],
 "ph:things to check before signing a rental agreement": [],
 "ph:tiền trọ đóng khi nào và đóng cho ai": [],
 "ph:two pointers": [],
+"ph:uang yang sudah ditabung buat beli laptop berapa": [],
 "ph:what may cause memory leaks": [],
 "ph:when is the physics lab viva": [],
 "ph:xe đạp công cộng của trường tính phí thế nào": [],
@@ -6869,6 +7032,10 @@
 "phon:siapa Ada Lovelace dalam tugas sejarah komputer:1": [],
 "phon:siapa Ada Lovelace dalam tugas sejarah komputer:2": [],
 "phon:siapa Ada Lovelace dalam tugas sejarah komputer:3": [],
+"phon:siapa yang sapu halaman hari Senin:0": [],
+"phon:siapa yang sapu halaman hari Senin:1": [],
+"phon:siapa yang sapu halaman hari Senin:2": [],
+"phon:siapa yang sapu halaman hari Senin:3": [],
 "phon:teaching amma to video call:0": [],
 "phon:teaching amma to video call:1": [],
 "phon:teaching amma to video call:2": [],
@@ -6887,6 +7054,11 @@
 "phon:tiền trọ đóng khi nào và đóng cho ai:1": [],
 "phon:tiền trọ đóng khi nào và đóng cho ai:2": [],
 "phon:two pointers:0": [],
+"phon:uang yang sudah ditabung buat beli laptop berapa:0": [],
+"phon:uang yang sudah ditabung buat beli laptop berapa:1": [],
+"phon:uang yang sudah ditabung buat beli laptop berapa:2": [],
+"phon:uang yang sudah ditabung buat beli laptop berapa:3": [],
+"phon:uang yang sudah ditabung buat beli laptop berapa:4": [],
 "phon:what may cause memory leaks:0": [],
 "phon:what may cause memory leaks:1": [],
 "phon:what may cause memory leaks:2": [],
@@ -7141,6 +7313,9 @@
 "phw:siapa Ada Lovelace dalam tugas sejarah komputer:1": [],
 "phw:siapa Ada Lovelace dalam tugas sejarah komputer:2": [],
 "phw:siapa Ada Lovelace dalam tugas sejarah komputer:3": [],
+"phw:siapa yang sapu halaman hari Senin:1": [],
+"phw:siapa yang sapu halaman hari Senin:2": [],
+"phw:siapa yang sapu halaman hari Senin:3": [],
 "phw:teaching amma to video call:0": [],
 "phw:teaching amma to video call:2": [],
 "phw:the latest biryani video I watched:0": [],
@@ -7156,6 +7331,11 @@
 "phw:tiền trọ đóng khi nào và đóng cho ai:0": [],
 "phw:tiền trọ đóng khi nào và đóng cho ai:2": [],
 "phw:two pointers:0": [],
+"phw:uang yang sudah ditabung buat beli laptop berapa:0": [],
+"phw:uang yang sudah ditabung buat beli laptop berapa:1": [],
+"phw:uang yang sudah ditabung buat beli laptop berapa:2": [],
+"phw:uang yang sudah ditabung buat beli laptop berapa:3": [],
+"phw:uang yang sudah ditabung buat beli laptop berapa:4": [],
 "phw:what may cause memory leaks:1": [],
 "phw:what may cause memory leaks:2": [],
 "phw:what may cause memory leaks:3": [],
