@@ -126,7 +126,7 @@ console.log(JSON.stringify({ same, n: a.length / 7, plainN: plain.length / 7, lo
     )
     assert o["same"] and o["n"] == 4000 and o["plainN"] == 4000  # the same seed, the same dust
     assert o["low"] == 0  # no point sits near a fold's zero line
-    assert 0.35 < o["rejected"] < 0.65  # about half of the surface is a gap at the chosen threshold
+    assert 0.5 < o["rejected"] < 0.75  # about two thirds of the surface is a gap at the chosen threshold
     assert o["cellsGyri"] < o["cellsPlain"]  # and the gaps are empty cells, not dim points
 
 

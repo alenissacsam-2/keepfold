@@ -1846,7 +1846,7 @@ void main() {
   // streams with real dark gaps along the field's zero lines (k: stream count, thr: gap width; kept share about
   // 1 - 2 asin(thr) / pi). The cerebellum (low and behind: below `cbY` and `cbZ` of the shell's box) has parallel folia,
   // `folia` half-periods a unit of height, a little wavy; the stem stub (below `stemY`) keeps only a `stem` share of its points.
-  const GYRI = { k: 8, freq: 3.6, warp: 0.35, thr: 0.8, folia: 50, cbY: 0.44, cbZ: 0.39, stemY: 0.17, stem: 0.3, tries: 12 };
+  const GYRI = { k: 8, freq: 3.6, warp: 0.35, thr: 0.86, folia: 50, cbY: 0.44, cbZ: 0.39, stemY: 0.17, stem: 0.3, tries: 12 };
   const lat = (x, y, z) => {  // a hash of one lattice point, 0 to 1
     let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1274126177);
     h = Math.imul(h ^ (h >>> 13), 1103515245);
