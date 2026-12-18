@@ -56,6 +56,7 @@ Everything since 0.9.0 (released 4 December 2026). [Release page](https://github
 - Search resolves a relative date in a chat (next Tuesday, kal hai, 明天) against the day of that chat, and a recall hit that holds such a date carries it.
 - Typing Bengali, Tamil or Telugu in Latin letters also finds notes written in that script. The same works for Gurmukhi, Gujarati, Odia and Kannada. Romanised Hindi and Malayalam work as before.
 - Search handles Chinese final particles, and Hindi and Malayalam words stay whole in Chat and the prompt hook.
+- Roman Urdu and Hindi queries find Urdu notes; Urdu queries find Hindi notes.
 - Keepfold writes its own `crash.log` for what hooks and the stdio server swallowed, and rotates its logs.
 - `keepfold doctor` adds rows for home-folder permissions, clock skew and the GPU pack.
 - AI apps see shorter tool descriptions, so each chat costs fewer tokens.

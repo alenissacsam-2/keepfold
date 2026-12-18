@@ -5,13 +5,14 @@ import shutil
 from pathlib import Path
 
 import pytest
-from conftest import FakeEmbed, note
+from conftest import FakeEmbed, note, run
 from typer.testing import CliRunner
 
 from keepfold import semantic
 from keepfold.catalog import Catalog
 from keepfold.cli import app
 from keepfold.index import Index
+from keepfold.mcp_server import Keepfold
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -209,7 +210,7 @@ def test_a_refresh_replaces_the_page_words(variants):
 
 
 def test_without_the_arm_the_romanised_query_finds_nothing(mixed, monkeypatch):
-    monkeypatch.setattr(semantic, "_phonetic", lambda index, query: {})
+    monkeypatch.setattr(semantic, "_phonetic", lambda index, query, roman=None: {})
     assert "itihas" not in ids(semantic.recall(index(mixed), "bharat ka itihas", hops=0))
 
 
@@ -223,7 +224,7 @@ def test_english_rankings_are_unchanged(root, mixed, monkeypatch, embed):
         ).fetchone()[0]
         == 2
     )  # the arm has script pages
-    monkeypatch.setattr(semantic, "_phonetic", lambda index, query: {})
+    monkeypatch.setattr(semantic, "_phonetic", lambda index, query, roman=None: {})
     assert got == {q: semantic.recall(idx, q, embed and embed()) for q in ENGLISH}
 
 
@@ -341,3 +342,114 @@ def test_romanised_query_finds_a_bengali_or_tamil_page(root, query, want):
     note(root, "notes/mozhi.md", 'title: "தமிழ் மொழி"\n', "# தமிழ் மொழி\n\nதமிழ் என் மொழி.")
     note(root, "notes/ganapathi.md", 'title: "கணபதி"\n', "# கணபதி\n\nகணபதி கோவில்.")
     assert ids(semantic.recall(index(root), query, hops=0))[0] == want
+
+
+@pytest.fixture
+def urdu(root):
+    """Urdu pages (each holds an Urdu-only letter, so it has consonant keys) and an Arabic one."""
+    for name, title, body in (
+        ("kitab", "کتاب", "یہ میری کتاب ہے۔"),
+        ("nihari", "نہاری", "نہاری کیسے بناتے ہیں۔"),
+        ("kitabein", "کتابیں", "میری کتابیں الماری میں ہیں۔"),
+        ("fees", "فیس", "سکول کی فیس ہے۔"),
+        ("class-ur", "کلاس", "آج کلاس ہے۔"),
+        ("arabic", "الاكلات", "اسماء الاكلات في المطعم"),
+    ):
+        note(root, f"notes/{name}.md", f'title: "{title}"\n', f"# {title}\n\n{body}")
+    note(root, "notes/class-en.md", "title: Class\n", "# Class\n\nThe class starts at nine.")
+    return root
+
+
+@pytest.mark.parametrize(
+    "query, want",
+    [
+        ("kitab kahan hai", "kitab"),  # Roman Urdu (two function words), a word the vault lacks
+        ("nihari kaise banate hain", "nihari"),
+        ("किताबें", "kitabein"),  # Hindi finds the Urdu page of the same word
+    ],
+)
+def test_roman_urdu_and_hindi_find_the_urdu_page(urdu, query, want):
+    assert ids(semantic.recall(index(urdu), query, hops=0))[0] == want
+
+
+def test_a_two_letter_key_never_reaches_an_urdu_page(urdu):
+    assert "fees" not in hit_ids(urdu, "fee")
+
+
+def test_an_english_word_the_vault_has_keeps_its_english_page_first(urdu):
+    assert ids(semantic.recall(index(urdu), "class", hops=0))[0] == "class-en"
+
+
+def test_an_arabic_query_ranks_an_arabic_page_as_before(urdu):
+    assert ids(semantic.recall(index(urdu), "الاكلات", hops=0)) == ["arabic"]
+
+
+@pytest.mark.parametrize(
+    "query, count",
+    [("bharat ka itihas", 3), ("kitab nihari", 2), ("किताबें", 1)],
+)
+def test_a_key_adds_no_term_to_the_phonetic_arm(urdu, query, count):
+    assert len(semantic._phon_terms(index(urdu), query)) == count
+
+
+def test_an_urdu_query_finds_the_hindi_page_of_the_same_word(urdu):
+    note(urdu, "notes/kitabon-hi.md", 'title: "किताबों की अलमारी"\n', "# किताबों की अलमारी\n\nमेरी।")
+    assert ids(semantic.recall(index(urdu), "کتابوں", hops=0))[0] == "kitabon-hi"
+
+
+def key_terms(index_, query):
+    """The `0<key>` terms in the phon matches of a query."""
+    return [p for p, _ in semantic._phon_terms(index_, query) if '"0' in p]
+
+
+@pytest.mark.parametrize(
+    "query, keyed",
+    [
+        ("nihari kaise banate hain", True),  # two Hindustani function words: Roman Urdu
+        ("bijli ka bill kab aata hai", True),
+        ("cache that throws out the least recently used entry", False),  # English
+        ("ente resume onnu nokkamo", False),  # roman Malayalam
+        ("nihari ka", False),  # one marker only
+        ("nihari banate", False),  # no marker; "banate hain" would be two
+        ("nihari", False),
+    ],
+)
+def test_a_latin_query_gets_keys_only_when_it_reads_as_roman_urdu(urdu, query, keyed):
+    assert bool(key_terms(index(urdu), query)) is keyed
+
+
+def test_a_devanagari_query_keeps_its_key_whatever_its_other_words(urdu):
+    assert key_terms(index(urdu), "किताबें")
+
+
+# "nihari kitne ka milega hai": the query parser keeps "nihari milega" as the topic (one Hindustani
+# word), so recall and context must decide Roman Urdu from the question the user typed
+ROMAN = "nihari kitne ka milega hai"
+
+
+def test_recall_finds_the_urdu_page_of_a_question_the_parser_shortens(urdu):
+    got = {}
+
+    async def body(call):
+        got["r"] = await call("keepfold_recall", {"query": ROMAN})
+
+    run(urdu, body)
+    assert [h["id"] for h in got["r"]["hits"]][:1] == ["nihari"]
+
+
+def test_context_finds_the_urdu_page_of_a_topic_the_parser_shortens(urdu, monkeypatch):
+    monkeypatch.setattr(
+        semantic, "_embedder", FakeEmbed()
+    )  # without a model context asks `related`
+    assert "[[nihari]]" in Keepfold(Vault(urdu)).keepfold_context(topic=ROMAN)["context"]
+
+
+def test_search_finds_the_urdu_page_of_the_same_question(urdu):
+    assert ids(semantic.search(index(urdu), ROMAN, hops=0)[0])[:1] == ["nihari"]
+
+
+def test_a_typed_text_decides_the_gate_of_a_shortened_query(urdu):
+    short = "nihari milega"
+    assert not key_terms(index(urdu), short)
+    got = semantic.recall(index(urdu), short, hops=0, typed=ROMAN)
+    assert ids(got)[:1] == ["nihari"]

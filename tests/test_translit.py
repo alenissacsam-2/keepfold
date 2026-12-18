@@ -5,7 +5,16 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from keepfold.textnorm import normalize_for_search
-from keepfold.translit import columns, fold, skeleton, to_latin
+from keepfold.translit import (
+    _arabic_readings,
+    arabic_keys,
+    columns,
+    cons_key,
+    fold,
+    latin_key,
+    skeleton,
+    to_latin,
+)
 
 
 def sk(s: str) -> str:
@@ -109,7 +118,8 @@ def test_idempotent(s):
 def test_columns_hold_script_skeletons_and_latin_names():
     names, body, latin, words = columns("भारत notes", "## इतिहास\nEnglish text here")
     assert (names, body) == ("barat", "itihas") and latin == fold("  notes")
-    assert words == "englis text" and fold("here") == "her"  # "her": under VARIANT_MIN
+    # "her": under VARIANT_MIN; then the keys of the Devanagari words
+    assert words == "englis text 0brt 0ths" and fold("here") == "her"
     assert columns("Two Pointers", "plain English body") == (
         "",
         "",
@@ -260,3 +270,114 @@ def test_to_latin_of_what_it_returned_is_unchanged_over_the_nine_blocks(text):
 def test_words_of_two_blocks_with_no_space_between_stay_two_words():
     assert to_latin("भारतമലയാളം") == "bhaaratmalayaalam"
     assert columns("", "भारतമലയാളം")[1] == "barat malaialam"
+
+
+# the consonant key: Urdu, Hindi and Roman spellings of one word meet in one key
+TRIPLES = [  # Urdu, Hindi, a Roman spelling, the key
+    ("کتاب", "किताब", "kitab", "ktb"),
+    ("نہاری", "निहारी", "nihari", "nhr"),
+    ("بجلی", "बिजली", "bijli", "bjl"),
+    ("ہیلمٹ", "हेलमेट", "helmet", "hlmt"),
+    ("الماری", "अलमारी", "almari", "lmr"),
+    ("بہت", "बहुत", "bahut", "bht"),
+    ("کمرہ", "कमरा", "kamra", "kmr"),
+    ("کھانا", "खाना", "khana", "kn"),
+    ("دودھ", "दूध", "doodh", "t"),
+    ("محبت", "मोहब्बत", "mohabbat", "mhbt"),
+    ("وقت", "वक़्त", "waqt", "vkt"),
+    ("اسکول", "स्कूल", "school", "skl"),
+    ("پیکج", "पैकेज", "package", "pkj"),
+    ("آپریشن", "ऑपरेशन", "operation", "prsn"),
+    ("کرکٹ", "क्रिकेट", "cricket", "krkt"),
+    ("کتابیں", "किताबें", "kitaben", "ktbn"),
+]
+
+
+def urdu_keys(w):
+    return {cons_key(fold(r)) for r in _arabic_readings(normalize_for_search(w))}
+
+
+@pytest.mark.parametrize("urdu, hindi, roman, key", TRIPLES)
+def test_urdu_hindi_and_roman_spellings_share_a_key(urdu, hindi, roman, key):
+    assert key in urdu_keys(urdu)
+    assert key in {cons_key(s) for s in sk(hindi).split()}
+    assert latin_key(roman) == key
+
+
+def test_a_letter_of_two_sounds_gives_two_keys():
+    assert urdu_keys("پڑھائی") == {"pr", "pt"}  # parhai and padhai
+    assert latin_key("parhai") == "pr" and latin_key("padhai") == "pt"
+    assert arabic_keys(normalize_for_search("لڑکا")) == ("lrk", "ltk")
+
+
+def test_arabic_keys_keep_three_letters_or_more():
+    assert arabic_keys("کتاب") == ("ktb",)
+    assert arabic_keys("کھانا") == ()  # kn: too common to match by key
+
+
+def test_a_key_keeps_a_leading_v_and_y_and_drops_other_vowels():
+    assert [cons_key(fold(w)) for w in ("urdu", "yaad", "waqt", "qanun")] == [
+        "rt",
+        "yt",
+        "vkt",
+        "kn",
+    ]
+
+
+def test_columns_of_an_urdu_page_hold_its_keys():
+    names, body, latin, words = columns("کتاب ہے", "یہ کتاب میری ہے")
+    assert names == "0ktb" and "0ktb" in body.split() and latin == "کتاب ہے" and words == ""
+    assert columns("Notes", "یہ کتاب ہے")[0] == ""
+    assert columns("کتاب ہے", "")[1] == ""
+    assert columns("کتاب", "")[0] == ""  # no Urdu-only letter: not gated
+
+
+def test_a_page_in_urdu_and_hindi_keeps_both():
+    assert columns("किताब کتابیں", "")[0].split() == ["kitab", "0ktbn"]
+
+
+# pinned from the code before the key: a page without the Urdu-only letters changes in no byte
+UNCHANGED = [
+    (  # Arabic
+        ("عبارات للسفر", "عبارات للسفر إلى دبي أنا آسف، أتكلم الإنجليزية فقط"),
+        ("", "", "عبارات للسفر", ""),
+    ),
+    (  # Persian
+        ("کتابخانه دانشگاه تهران", "کتابخانه دانشگاه تهران در خیابان انقلاب است"),
+        ("", "", "کتابخانه دانشگاه تهران", ""),
+    ),
+    (
+        ("Two Pointers", "plain English body about cricket and school"),
+        ("", "", "tvo pointers", "plain englis boty about cricket scul"),
+    ),
+    (
+        ("ബിരിയാണി", "കോഴിക്കോട് ബിരിയാണി, എന്റെ കുറിപ്പുകൾ."),
+        ("biriani", "kolikot biriani ent kuripukal", " ", ""),
+    ),
+    (("বাংলা ভাষা", "আমি বাংলায় কথা বলি"), ("bangl bas", "ami banglaj kot boli", "   ", "")),
+    (("தமிழ்", "நான் தமிழ் பேசுகிறேன்"), ("tamil", "nan tamil pecukiren besugiren", " ", "")),
+    (("తెలుగు", "నేను తెలుగు మాట్లాడతాను"), ("telug", "nen telug matlatatan", " ", "")),
+]
+
+
+@pytest.mark.parametrize("page, want", UNCHANGED)
+def test_pages_without_urdu_letters_keep_their_columns(page, want):
+    assert columns(*map(normalize_for_search, page)) == want
+
+
+def test_a_hindi_pages_phw_holds_its_words_keys():
+    _, _, _, words = columns("किताबें", "मेरी किताबों की अलमारी")
+    assert words.split() == ["0ktbn", "0lmr"]  # keys of 3+ letters, once each
+    assert columns("", "plain English text here")[3] == "plain englis text"
+    assert columns("", "बिजली")[3] == "0bjl"  # no ASCII word: phw holds just the key
+
+
+def test_only_a_key_starts_with_a_digit_in_phw():
+    words = columns("किताब", "Books about किताबें and cricket क्रिकेट")[3].split()
+    assert [w for w in words if w[0].isdigit()] == ["0ktb", "0ktbn", "0crckt", "0krkt"]
+    assert not any(w[0].isdigit() for w in columns("", "Books 2026 and 0abc")[3].split())
+
+
+def test_a_bengali_page_with_a_danda_gets_no_key():
+    assert columns("", "বাংলা ভাষা।")[3] == ""  # the danda sits in the Devanagari block
+    assert "0ktb" in columns("", "বাংলা ভাষা। किताब")[3].split()

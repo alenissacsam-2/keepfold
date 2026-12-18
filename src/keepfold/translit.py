@@ -332,6 +332,102 @@ def skeleton(text: str) -> str:
     return fold(to_latin(text))
 
 
+# The consonant key: Urdu, Hindi and Roman spellings of one word share it (کتاب, किताब and kitab
+# are "ktb"), as Urdu leaves short vowels out and every script spells the long ones its own way.
+KEY_MARK = "0"  # no skeleton or phw word holds a digit, so a stored key never meets one
+KEY_MIN = 3  # a shorter key meets too many words
+# Latin words of 4+ letters in the bench vocabulary merge 12 true and 6 false, 3 letters ~1/3 true
+KEY_SURE = 4
+_URDU = re.compile("[ٹڈڑںھہےۃ]")  # letters Arabic and Persian never write: the page gate
+ARABIC_WORD = re.compile("[ء-غف-يٱ-ۓ]+")
+_ARABIC = {
+    c: reading
+    for letters, reading in (
+        ("ا", "a"),
+        ("ب", "b"),
+        ("پ", "p"),
+        ("تٹط", "t"),
+        ("ثسص", "s"),
+        ("ج", "j"),
+        ("چ", "ch"),
+        ("ح", "h"),
+        ("خ", "kh"),
+        ("دڈ", "d"),
+        ("ذزضظژ", "z"),
+        ("ر", "r"),
+        ("ڑ", "r|d"),  # larka and ladka
+        ("ش", "sh"),
+        ("غ", "gh"),
+        ("ف", "f"),
+        ("قک", "k"),
+        ("گ", "g"),
+        ("ل", "l"),
+        ("م", "m"),
+        ("نں", "n"),
+        ("ھ", "h"),
+        ("ؤ", "o"),
+        ("ۓے", "e"),
+        ("ۃة", "t"),
+        ("ۂ", "a"),
+        ("ہه", "h"),
+    )
+    for c in letters
+}  # any other letter (ain, hamza, Sindhi and Pashto letters) reads as nothing
+_VOWELS_AFTER_FIRST = str.maketrans("", "", "aeiouyv")
+
+
+def _reading(c: str, i: int, last: bool) -> str:
+    """One Urdu letter's reading, `i` letters into its word. و and ی are a consonant first and a
+    vowel after; ہ and ح after the first letter read "ah", a final ہ "a": a plain "h" after a
+    consonant would be dropped by `fold` (نہاری is nhr, not nr)."""
+    if c == "و":
+        return "o" if i else "v"
+    if c == "ی":
+        return "i" if i else "y"
+    if i and c in "ہهح":
+        return "a" if last and c != "ح" else "ah"
+    return _ARABIC.get(c, "")
+
+
+def _arabic_readings(w: str) -> list[str]:
+    """The Latin readings of an Urdu word (several when a letter has two sounds)."""
+    out = [""]
+    for i, c in enumerate(w):
+        out = [o + r for o in out for r in _reading(c, i, i == len(w) - 1).split("|")]
+    return out
+
+
+@functools.lru_cache(maxsize=1 << 16)
+def cons_key(skel: str) -> str:
+    """The consonant key of one folded skeleton word: q is k, a leading vowel and every vowel
+    (and y, v) after the first letter dropped, repeats once."""
+    s = skel.replace("q", "k").lstrip("aeiou")
+    return _TWICE.sub(r"\1", s[:1] + s[1:].translate(_VOWELS_AFTER_FIRST))
+
+
+@functools.lru_cache(maxsize=1 << 16)
+def arabic_keys(w: str) -> tuple[str, ...]:
+    """The distinct keys of KEY_MIN+ letters of an Urdu word (one per reading)."""
+    keys = dict.fromkeys(cons_key(fold(r)) for r in _arabic_readings(w))
+    return tuple(k for k in keys if len(k) >= KEY_MIN)
+
+
+# English spellings Roman Urdu borrows whole: school, operation, package, cricket (the steps
+# touch only the key, never a skeleton)
+_ENGLISH = tuple(
+    (re.compile(pattern), sub)
+    for pattern, sub in (("^sch", "sk"), ("tion$", "shan"), ("d?ge$", "j"), ("c(?!h)", "k"))
+)
+
+
+def latin_key(word: str) -> str:
+    """The consonant key of a Latin word."""
+    w = word.lower()
+    for pattern, sub in _ENGLISH:
+        w = pattern.sub(sub, w)
+    return cons_key(fold(w))
+
+
 # an ASCII letter run is a word, any other character a space: as bytes, translated and split,
 # each word folded once (a vault repeats its words), ~0.03 us a character, 1/14 of folding the
 # whole text. shortcut: an accented word splits ("Ångström": "ngstr"); harmless, as a stray
@@ -345,18 +441,54 @@ def _word_key(w: bytes) -> str:
     return s if len(s) >= VARIANT_MIN else ""
 
 
+def _urdu_keys(s: str) -> str:
+    return " ".join(KEY_MARK + k for w in ARABIC_WORD.findall(s) for k in arabic_keys(w))
+
+
+_DEVANAGARI = re.compile(f"[{_BLOCK_LETTERS[0]}]")  # not the danda, which Bengali text uses too
+
+
+@functools.lru_cache(maxsize=1 << 16)
+def _mark(skeleton: str) -> str:
+    """The stored key of one skeleton word, `0` first, or "" when shorter than KEY_MIN."""
+    key = cons_key(skeleton)
+    return KEY_MARK + key if len(key) >= KEY_MIN else ""
+
+
+def _deva_keys(skeletons: str) -> list[str]:
+    """The distinct keys of a Devanagari text's skeletons. They come from the joined skeletons,
+    in C-level passes: a scan of the words as well costs 30-60% more. shortcut: a page with
+    Devanagari and Malayalam gets the Malayalam words' keys too (harmless, they meet only an
+    Arabic or Latin word's key); split them if it matters."""
+    keys = dict.fromkeys(map(_mark, skeletons.split()))
+    keys.pop("", None)
+    return list(keys)
+
+
+def _column(s: str) -> tuple[str, list[str]]:
+    """The Brahmic skeletons of one normalised text, then (if it has an Urdu-only letter) the
+    keys of its Arabic-script words; and a Devanagari text's keys (for `phw`)."""
+    if s.isascii():
+        return "", []
+    skeletons = " ".join(map(_skeleton, _words(s))) if INDIC.search(s) else ""
+    keys = _deva_keys(skeletons) if skeletons and _DEVANAGARI.search(s) else []
+    if _URDU.search(s):
+        skeletons = " ".join(filter(None, (skeletons, _urdu_keys(s))))
+    return skeletons, keys
+
+
 def columns(names: str, body: str) -> tuple[str, str, str, str]:
     """A page's phonetic row (`index.PHON`) from its normalised names (title, aliases) and
     body (headings, text): the skeletons of its Devanagari and Malayalam words in the names
-    and in the body, of its Latin names, and (for `index.phw`) each distinct skeleton
-    of VARIANT_MIN+ letters of its body's ASCII words. The last two meet a query in script, and
-    a Latin word only when the keyword arm finds no page for it (`semantic._phon_terms`)."""
-    names_s, body_s = (
-        " ".join(map(_skeleton, _words(s))) if not s.isascii() and INDIC.search(s) else ""
-        for s in (names, body)
-    )
+    and in the body, and the keys of an Urdu page's words (`0` and the key), of its Latin
+    names, and (for `index.phw`) each distinct skeleton of VARIANT_MIN+ letters of its body's
+    ASCII words, then the keys of its Devanagari words, so an Urdu query finds a Hindi page.
+    The last two meet a query in script, and a Latin word only when the keyword arm finds no
+    page for it (`semantic._phon_terms`)."""
+    (names_s, name_keys), (body_s, body_keys) = _column(names), _column(body)
     words = dict.fromkeys(
         map(_word_key, dict.fromkeys(body.encode("ascii", "replace").translate(_LETTERS).split()))
     )
     words.pop("", None)
+    words.update(dict.fromkeys(name_keys + body_keys))
     return names_s, body_s, fold(_sub_words(" ", names)), " ".join(words)
