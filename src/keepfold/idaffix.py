@@ -77,8 +77,9 @@ def terms(
     for word in words:
         base = quote([word])
         found = roots(word) if len(word) >= MIN_WORD and _is_plain(word) else frozenset()
-        if not engaged:
-            found = frozenset(r for r in found if r in ROOTS and r != word)
+        listed = frozenset(r for r in found if r in ROOTS and r != word)
+        if listed or not engaged:  # a listed root beats its unlisted look-alikes (tulis, not nulis)
+            found = listed
         extra = [f'"{f}"' for r in sorted(found) for f in (r, *forms(r))]
         group = list(dict.fromkeys(base + extra))
         out += [f"({' OR '.join(group)})"] if len(group) > len(base) else base
