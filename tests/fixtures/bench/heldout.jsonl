@@ -68,3 +68,18 @@
 {"id": "h-ne-03", "q": "ल्यापटपको चार्जर कहाँ किन्ने", "lang": "ne", "script": "deva", "type": "topic", "rel": {"n-ne-015": 2}}
 {"id": "h-ne-04", "q": "भाइटीकामा दिदीलाई के उपहार दिने", "lang": "ne", "script": "deva", "type": "topic", "rel": {"n-ne-009": 2}}
 {"id": "h-ne-05", "q": "फोटो ब्याकअप कसरी गर्ने", "lang": "ne", "script": "deva", "type": "topic", "rel": {"c-ne-004": 2}}
+{"id": "h-th-01", "q": "แม่ฝากซื้ออะไรที่ตลาด", "lang": "th", "script": "thai", "type": "topic", "rel": {"n-th-006": 2}}
+{"id": "h-th-02", "q": "ติดตามรถรับส่งในแอปยังไง", "lang": "th", "script": "thai", "type": "topic", "rel": {"n-th-012": 2}}
+{"id": "h-th-03", "q": "ตารางยิมวันศุกร์เล่นอะไร", "lang": "th", "script": "thai", "type": "topic", "rel": {"n-th-015": 2}}
+{"id": "h-th-04", "q": "ซื้อตั๋วรถทัวร์กลับบ้านราคาเท่าไร", "lang": "th", "script": "thai", "type": "topic", "rel": {"n-th-014": 2}}
+{"id": "h-th-05", "q": "ซื้อโน้ตบุ๊กมือสองต้องเช็คอะไรบ้าง", "lang": "th", "script": "thai", "type": "topic", "rel": {"c-th-004": 2}}
+{"id": "h-my-01", "q": "အမေက ဈေးမှာ ဘာဝယ်ခိုင်းလဲ", "lang": "my", "script": "mymr", "type": "topic", "rel": {"n-my-006": 2}}
+{"id": "h-my-02", "q": "ကျောင်းကားခြေရာခံအက်ပ်ကို ဘယ်လိုသုံးလဲ", "lang": "my", "script": "mymr", "type": "topic", "rel": {"n-my-012": 2}}
+{"id": "h-my-03", "q": "ဂျင်မ်မှာ သောကြာနေ့ ဘာလေ့ကျင့်လဲ", "lang": "my", "script": "mymr", "type": "topic", "rel": {"n-my-015": 2}}
+{"id": "h-my-04", "q": "အိမ်ပြန်ကားလက်မှတ် ဈေးဘယ်လောက်လဲ", "lang": "my", "script": "mymr", "type": "topic", "rel": {"n-my-014": 2}}
+{"id": "h-my-05", "q": "တစ်ဆင့်ခံလက်ပ်တော့ ဝယ်ရင် ဘာစစ်ရမလဲ", "lang": "my", "script": "mymr", "type": "topic", "rel": {"c-my-004": 2}}
+{"id": "h-km-01", "q": "ម្តាយបានផ្តាំឱ្យទិញអ្វីនៅផ្សារ", "lang": "km", "script": "khmr", "type": "topic", "rel": {"n-km-006": 2}}
+{"id": "h-km-02", "q": "តាមដានឡានសាលាក្នុងកម្មវិធីយ៉ាងម៉េច", "lang": "km", "script": "khmr", "type": "topic", "rel": {"n-km-012": 2}}
+{"id": "h-km-03", "q": "ថ្ងៃសុក្រហាត់អ្វីនៅជីម", "lang": "km", "script": "khmr", "type": "topic", "rel": {"n-km-015": 2}}
+{"id": "h-km-04", "q": "សំបុត្រឡានទៅផ្ទះតម្លៃប៉ុន្មាន", "lang": "km", "script": "khmr", "type": "topic", "rel": {"n-km-014": 2}}
+{"id": "h-km-05", "q": "ទិញកុំព្យូទ័រយួរដៃមួយទឹកត្រូវពិនិត្យអ្វីខ្លះ", "lang": "km", "script": "khmr", "type": "topic", "rel": {"c-km-004": 2}}
