@@ -201,3 +201,38 @@ def test_callouts_are_two_lines_on_a_short_leader_and_at_most_eight(tmp_path, ur
         assert 24 - 0.1 <= (lx**2 + ly**2) ** 0.5 <= 40 + 0.1  # the radial run
         assert abs(abs(hx - lx) - 12) < 0.1 and (sx**2 + sy**2) ** 0.5 < 8  # the shoulder; it starts by the mark
     clean(out)
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_galaxy_has_orbit_motes_by_tier_for_the_night_look_only(tmp_path, url, demo):
+    """The night look's galaxy holds pages x steps motes (the tier's budget over the pages, 8 to 160 steps, only while a look
+    that draws them is set); another look holds none; no error from the new shaders."""
+    n = len(demo["brain"]["nodes"]["ids"])
+
+    def steps_of(budget: int) -> int:
+        return max(8, min(160, budget // n))
+
+    out = run(
+        tmp_path,
+        url,
+        TO3D
+        + [
+            E("go", f"{CTL}.setView('galaxy', true); 1"),
+            wait(1200),
+            E("balanced", f"{CTL}.motes"),
+            E("low", f"{CTL}.setStyle({{ quality: 'low' }}); {CTL}.motes"),
+            E("high", f"{CTL}.setStyle({{ quality: 'high' }}); {CTL}.motes"),
+            E("golgi", f"{CTL}.applyPreset('golgi'); {CTL}.motes"),
+            E("dusk", f"{CTL}.applyPreset('dusk'); [{CTL}.motes, {CTL}.style.haze, {CTL}.style.quality]"),
+            wait(600),
+        ],
+        init=app(demo),
+    )
+    v = out["by"]
+    assert v["balanced"] == n * steps_of(20000)
+    assert v["low"] == n * steps_of(6000) and v["high"] == n * steps_of(40000)
+    assert v["golgi"] == 0
+    budget = {"low": 6000, "balanced": 20000, "high": 40000}[v["dusk"][2]]
+    assert v["dusk"][1] == "violet" and v["dusk"][0] == n * steps_of(budget)  # back to a night look: motes again
+    clean(out)

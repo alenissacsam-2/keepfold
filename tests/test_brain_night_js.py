@@ -156,3 +156,23 @@ console.log(JSON.stringify({ q: Object.fromEntries(Object.entries(B.QUALITY).map
     assert o["q"] == {"low": 8000, "balanced": 22000, "high": 40000}
     for pid, (crisp, cap) in o["P"].items():
         assert (crisp, cap) == ((True, 0.85) if pid in ("night", "dusk") else (False, 0.25)), pid
+
+
+def test_orbit_motes_are_a_tier_budget_spread_over_the_pages_within_8_and_160(tmp_path):
+    o = run(
+        r"""
+const G = B.GAL_MOTES, f = G.perPage;
+console.log(JSON.stringify({
+  budget: G.budget, min: G.min, max: G.max,
+  few: f(G.budget.balanced, 38), mid: f(G.budget.balanced, 1000), many: f(G.budget.balanced, 6000), huge: f(G.budget.low, 50000),
+  none: f(G.budget.high, 0), one: f(G.budget.low, 1),
+  ladder: [38, 400, 2500, 6000, 20000, 50000].map((n) => f(G.budget.balanced, n)),
+}));
+""",
+        tmp_path,
+    )
+    assert o["budget"] == {"low": 6000, "balanced": 20000, "high": 40000}
+    assert (o["min"], o["max"]) == (8, 160)
+    assert o["few"] == 160 and o["one"] == 160 and o["none"] == 160  # a small vault: the most steps
+    assert o["mid"] == 20 and o["many"] == 8 and o["huge"] == 8  # budget / pages, never under 8
+    assert o["ladder"] == sorted(o["ladder"], reverse=True)  # more pages, fewer steps each

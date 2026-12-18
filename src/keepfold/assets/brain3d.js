@@ -21,7 +21,9 @@
   // HAZES the galaxy haze (crease grey, violet). DUST_CAP_*: the most alpha one dust point may reach; SOFT_DENS: the
   // soft looks' dust keeps the light it had with 9000 points when the tiers hold more.
   const INK = [246, 242, 234], HOT = [226, 73, 43], RAY_CREAM = [243, 239, 230], GLINT = [232, 178, 106];
+  // GLINT_Q: the importance (a percentile) from which a galaxy star is a warm glint: the top 2 %
   const HAZES = { warm: [185, 177, 161], violet: [107, 95, 134] };
+  const GLINT_Q = 0.98;
   const DUST_CAP_CRISP = 0.85, DUST_CAP_SOFT = 0.25, SOFT_DENS = 0.4;
   // Square pages (px at the reference depth, times Node size): SQ_MIN for the least important, SQ_MAX for a hub and the most
   // important; SQ_RECENT: a recent page or a search match draws this much larger; SQ_LIFT: how far a topic's colour is
@@ -45,6 +47,7 @@
   // pointed-at page falling to RAY_A_FAR at the far end, drawn in over RAY_MS (at once under reduced motion); a page's
   // similar-meaning pages get faint rays of RAY_SIMILAR. LINE_UNIT: floats a ribbon vertex holds.
   const BOX_SPIN = 0.05;  // the galaxy's centre box turns this many radians a second (it stands still under reduced motion)
+  const HAZE_RGB = { off: [0, 0, 0], warm: HAZES.warm.map((v) => v / 255), violet: HAZES.violet.map((v) => v / 255) };
   const RAY_A = 0.85, RAY_A_FAR = 0.35, RAY_SIMILAR = 0.25, RAY_MS = 180, LINE_UNIT = 17;
   const LINK_CAP = 60, LABELS = 16, PAGE_LABELS = 12, LABEL_GAP = 22, PHONE = 640, ZOOMED = 1.15;
   // hub callouts (a name beside a topic's top hubs): HUBS_PER_LOBE: the hubs of a topic that may carry one; CALLOUT_CELL: one
@@ -76,6 +79,16 @@
   // WARM_MS: how long after the mount the look's shader program is compiled ahead.
   // The night look's galaxy camera: the pitch (rad) of a grazing view and the share of the plain distance it stands at.
   const GAL_PITCH = 0.3, GAL_FILL = 0.8;
+  // The night look's galaxy extras: GAL_MOTES (orbit motes: points a few steps behind each page on its own orbit, so rings and
+  // belts show in the turning; budget by Quality tier, perPage steps = budget over pages within min and max, arc: the angle
+  // (rad) the steps of one page cover behind it (each step is a time of arc / (steps x its speed) ago, so every orbit fills),
+  // radial and vertical scatter as shares of the orbit radius, size in px, alpha at the first step); GAL_HAZE_NIGHT: the haze
+  // quad's size in system radii (wider, so the clouds overlap), HAZE_A: the most alpha a haze reaches; BOX_HALF: the centre
+  // box's half edge as a share of the inner ring's radius, BOX_SPIN rad a second, BOX_FLAP the open flap's angle (deg)
+  const GAL_MOTES = { budget: { low: 6000, balanced: 20000, high: 40000 }, min: 8, max: 160, arc: 2.4, radial: 0.03, vertical: 0.01,
+    size: 1.4, alpha: 0.5, perPage: (budget, n) => Math.max(GAL_MOTES.min, Math.min(GAL_MOTES.max, Math.floor(budget / Math.max(1, n)))) };
+  const GAL_STAR = 0.55;  // a night-look star is this share of a square's size
+  const GAL_HAZE_NIGHT = 3, HAZE_A = 0.08, BOX_HALF = 0.5, BOX_FLAP = 110;
   const GAL_RINGS = 4, GAL_HAZE = 1.4, GAL_UNIT = 12, SUN_PX = [10, 26], COMET_MS = 3000, COMET_CAP = 96, WARM_MS = 1500;
   // peel and spread: a lobe slides out from the brain's centre by up to PEEL of its radius, on a spring
   // (k /s², damping ratio 0.8: settled in ~0.5 s, 1.5 % overshoot); a click sends one comet along each of
@@ -606,7 +619,7 @@ uniform mat4 uVP; uniform vec2 uView; uniform vec4 uWave, uSize; uniform vec3 uD
 uniform float uDpr, uRefZ, uFogNear, uFogK, uFlash, uMinS, uMaxS, uTime, uPulse, uBreath, uPop, uWaveK, uSq; uniform vec2 uSqS;
 uniform int uPick, uSprite;
 ${ARR}
-out vec2 vUV; out vec4 vCol, vFx; out float vHub, vPulse, vFl, vCoc, vHalf, vBig, vSun, vExt; flat out int vId;
+out vec2 vUV; out vec4 vCol, vFx; out float vHub, vPulse, vFl, vCoc, vHalf, vBig, vSun, vExt, vQ; flat out int vId;
 void main() {
   vec4 lt = uSprite == 1 ? vec4(0.0, 0.0, 0.0, 1.0) : lobeT(aLobe);
   vec3 wp = aPos * lt.w + lt.xyz + (uSprite == 1 ? vec3(0.0) : offOf(float(gl_InstanceID)));
@@ -614,6 +627,7 @@ void main() {
   vec4 c = uVP * vec4(wp, 1.0);
   if (aCol.a < 0.002 || c.w < 0.02) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vHub = uSprite == 0 && aSize < 0.0 ? uSize.w : 0.0;
+  vQ = uSprite == 0 ? max(0.0, abs(aSize) - 1.0) : 0.0;
   // aFx.z picks a one-shot: 255 the Growth flash, 160 a hover breath, 96 the search pop
   float fl = aFx.z > 0.8 ? uFlash : aFx.z > 0.5 ? uBreath : aFx.z > 0.2 ? uPop : 0.0;
   float wave = uWaveK * exp(-pow(distance(wp, uWave.xyz) / uWave.w, 2.0));
@@ -625,7 +639,7 @@ void main() {
     if (aSize < 0.0) b = max(b, uSize.x * uSize.y * (1.6 + 0.4 * q)) * uHubK;  // a hub: a cell body, scaled by importance
     s = clamp(b * zk, uMinS, uMaxS);
     // squares (uSq 1): uSqS.x to uSqS.y px by importance (SQ_CURVE), a hub uSqS.y; a recent page or a search match larger
-    if (uSq > 0.5) s = clamp((aSize < 0.0 ? uSqS.y : uSqS.x + (uSqS.y - uSqS.x) * pow(q, ${SQ_CURVE.toFixed(1)})) * uSize.x * zk * (aFx.x > 0.0 ? ${SQ_RECENT.toFixed(2)} : 1.0), 1.0, uSqS.y * 2.0);
+    if (uSq > 0.5) s = clamp((aSize < 0.0 ? uSqS.y : uSqS.x + (uSqS.y - uSqS.x) * pow(q, ${SQ_CURVE.toFixed(1)})) * uSize.x * zk * (aFx.x > 0.0 ? ${SQ_RECENT.toFixed(2)} : 1.0) * mix(1.0, ${GAL_STAR.toFixed(2)}, uMorph), 1.0, uSqS.y * 2.0);
   }
   float coc = uSprite == 1 ? 0.0 : clamp(abs(c.w - uDof.x) / uDof.y, 0.0, 1.0) * uDof.z, ck = 1.0 + 1.5 * coc;
   s *= (1.0 + aFx.w * (uSprite == 0 && uSq > 0.5 ? 0.5 : 1.0) + fl + 0.35 * wave) * ck;  // a hovered square grows 1.5 times, not 2
@@ -638,6 +652,7 @@ void main() {
   }
   float ext = uSprite == 1 && aFx.x > 0.8 ? 1.0 : (aFx.x > 0.0 || aFx.y > 0.0) ? 2.6 : vHub > 0.0 ? 2.2 : 1.8;
   if (uSprite == 0 && uSq > 0.5) ext = 1.0 + 2.0 / (s * uDpr);  // the quad holds the square and a 1 px outline
+  if (uSprite == 0 && uSq > 0.5 && vQ >= ${GLINT_Q.toFixed(2)}) ext = mix(ext, 3.0, uMorph);  // a warm glint's glow needs room
   vExt = ext;
   if (uPick == 1) { s = max(s * 1.2, 10.0); ext = 1.0; }
   c.xy += aCorner * s * 0.5 * ext * uDpr * 2.0 / uView * c.w;
@@ -651,7 +666,7 @@ void main() {
 }`;
   const POINT_FS = `#version 300 es
 precision highp float; precision highp int;
-in vec2 vUV; in vec4 vCol, vFx; in float vHub, vPulse, vFl, vCoc, vHalf, vBig, vSun, vExt; flat in int vId;
+in vec2 vUV; in vec4 vCol, vFx; in float vHub, vPulse, vFl, vCoc, vHalf, vBig, vSun, vExt, vQ; flat in int vId;
 uniform int uPick, uSprite; uniform float uBloom, uCoreW, uCorona, uThr, uMoat, uHalo, uGlow, uTime, uDpr, uNodeK, uSq, uMorph; out vec4 o;
 float arm(vec2 p, float len, float sg) { return exp(-p.y * p.y / (2.0 * sg * sg)) * pow(max(0.0, 1.0 - abs(p.x) / len), 1.5); }
 void main() {
@@ -675,11 +690,15 @@ void main() {
     return;
   }
   if (uSq > 0.5 && uSprite == 0) {  // a crisp square (a round star once the galaxy takes over) and a dark 1 px outline
-    float sq = max(abs(vUV.x), abs(vUV.y)), sh = mix(sq, length(vUV), uMorph), fw = fwidth(sh) * 0.8;
+    float ds = length(vUV), sq = max(abs(vUV.x), abs(vUV.y)), sh = mix(sq, ds, uMorph), fw = fwidth(sh) * 0.8;
     float fill = 1.0 - smoothstep(1.0 - fw, 1.0 + fw, sh), a = min(1.0, vCol.a * (1.0 + vFl) * uNodeK);
-    if (uBloom > 0.5) { o = vec4(vCol.rgb * fill * a * 0.4 * uGlow, 0.0); return; }
+    // the galaxy's few warmest stars (the most linked) lean warm and carry a glow
+    float gl = step(${GLINT_Q.toFixed(2)}, vQ) * uMorph;
+    vec3 ink = mix(vCol.rgb, vec3(${GLINT.map((v) => (v / 255).toFixed(3)).join(', ')}), 0.6 * gl);
+    if (uBloom > 0.5) { o = vec4(ink * fill * a * 0.4 * uGlow, 0.0); return; }
     float ring = (1.0 - fill) * (1.0 - uMorph) * 0.9 * min(1.0, vCol.a * 2.0);  // faint pages leave no dark square
-    o = vec4(vCol.rgb * fill * a, min(1.0, fill * a + ring));
+    float glow = exp(-ds * ds * 1.6) * 0.6 * gl * vCol.a * (1.0 - fill);
+    o = vec4(ink * (fill * a + glow), min(1.0, fill * a + ring + 0.35 * glow));
     return;
   }
   bool hollow = vFx.y > 0.0;
@@ -715,15 +734,16 @@ void main() {
   // becomes (the rings' scale in quad units, rings, haze alpha, ring alpha).
   const GAL_VS = `#version 300 es
 layout(location=0) in vec2 aCorner; layout(location=1) in vec4 aS; layout(location=2) in vec4 aI; layout(location=3) in vec4 aCol;
-uniform mat4 uVP; uniform vec2 uView; uniform float uDpr, uRefZ, uComet; uniform int uKind;
+uniform mat4 uVP; uniform vec2 uView; uniform float uDpr, uRefZ, uComet, uHazeK; uniform int uKind;
 ${GAL_FN}
-out vec2 vUV; out vec4 vCol, vI;
+out vec2 vUV; out vec4 vCol, vI; out float vSeed;
 void main() {
   vCol = aCol; vUV = aCorner; vI = aI;
+  vSeed = dot(aS.xyz, vec3(0.173, 0.291, 0.447));  // a haze's own place in the noise
   vec4 c;
   if (uKind == 0) {
-    c = uVP * vec4(aS.xyz + vec3(aCorner.x, 0.0, aCorner.y) * aS.w * ${GAL_HAZE.toFixed(2)}, 1.0);
-    vI = vec4(1.0 / ${GAL_HAZE.toFixed(2)}, aI.xyz);
+    c = uVP * vec4(aS.xyz + vec3(aCorner.x, 0.0, aCorner.y) * aS.w * uHazeK, 1.0);
+    vI = vec4(1.0 / uHazeK, aI.xyz);
     vCol.a = 1.0;
   } else if (uKind == 1) {
     c = uVP * vec4(aS.xyz, 1.0);
@@ -747,12 +767,20 @@ void main() {
 }`;
   const GAL_FS = `#version 300 es
 precision highp float; precision highp int;
-in vec2 vUV; in vec4 vCol, vI; uniform int uKind; uniform vec3 uInk, uHaze; out vec4 o;
+in vec2 vUV; in vec4 vCol, vI; in float vSeed; uniform int uKind; uniform vec3 uInk, uHaze; uniform float uLanes, uHazeA; out vec4 o;
+float h2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float n2(vec2 p) {
+  vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), u.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), u.x), u.y);
+}
 void main() {
   if (uKind == 0) {
     float r = length(vUV);
     if (r > 1.0) discard;
-    vec3 col = uHaze * exp(-r * r * 4.0) * (1.0 - smoothstep(0.7, 1.0, r)) * vI.z;
+    // the night look (uLanes 1): a haze of at most uHazeA alpha, thicker where the system is busy, with dark lanes of two octaves of noise
+    vec2 q = vUV * 2.4 + vSeed;
+    float lane = 0.65 * n2(q) + 0.35 * n2(q * 2.1 + 7.3), hz = mix(vI.z, uHazeA * (0.35 + 0.65 * clamp(vI.z / 0.22, 0.0, 1.0)) * smoothstep(0.34, 0.52, lane), uLanes);
+    vec3 col = uHaze * exp(-r * r * 4.0) * (1.0 - smoothstep(0.7, 1.0, r)) * hz;
     float fw = fwidth(r) * 1.2, ring = 0.0;
     for (int b = 1; b <= ${GAL_RINGS}; b++) {
       if (float(b) > vI.y + 0.5) break;
@@ -766,6 +794,33 @@ void main() {
   } else {
     o = vec4(vCol.rgb * pow(vUV.x, 1.6) * (1.0 - smoothstep(0.2, 1.0, abs(vUV.y))) * vCol.a, 0.0);
   }
+}`;
+  // The orbit motes (night look, galaxy): aM = (page, steps behind, seed); the point sits on its page's orbit where the page was
+  // aM.y / uM of uArc behind it, a little off it, and fades with the steps. A sun (no orbit) has none.
+  const MOTE_VS = `#version 300 es
+layout(location=0) in vec3 aM;
+uniform mat4 uVP; uniform float uDpr, uGT, uMorph, uArc, uM, uSize, uAlpha, uRad, uVert;
+uniform highp sampler2D uOrb;
+out float vA;
+float hs(float x) { return fract(sin(x * 12.9898) * 43758.5453); }
+void main() {
+  int k = int(aM.x + 0.5);
+  ivec2 q = ivec2(2 * (k % ${ORW}), k / ${ORW});
+  vec3 c = texelFetch(uOrb, q, 0).xyz, r = texelFetch(uOrb, q + ivec2(1, 0), 0).xyz;
+  if (r.x < 1e-4) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  float a = r.y + r.z * uGT - aM.y * uArc / uM, j1 = hs(aM.z * 91.7) * 2.0 - 1.0, j2 = hs(aM.z * 53.3 + 1.7) * 2.0 - 1.0, rad = r.x * (1.0 + uRad * j1);
+  vec4 p = uVP * vec4(c.x + cos(a) * rad, c.y + uVert * r.x * j2, c.z + sin(a) * rad, 1.0);
+  gl_Position = p;
+  gl_PointSize = uSize * uDpr;
+  vA = p.w < 0.05 ? 0.0 : uMorph * uAlpha * pow(1.0 - aM.y / (uM + 1.0), 1.5);
+}`;
+  const MOTE_FS = `#version 300 es
+precision highp float;
+in float vA; out vec4 o;
+void main() {
+  vec2 d = gl_PointCoord * 2.0 - 1.0;
+  if (dot(d, d) > 1.0) discard;
+  o = vec4(vec3(${INK.map((v) => (v / 255).toFixed(3)).join(', ')}) * vA, 0.0);
 }`;
 
   function glRenderer(canvas, S) {
@@ -944,6 +999,8 @@ void main() {
     // (0 systems, 1 suns, 2 comets) and each kind's instance count; `drawn` counts what the last frame drew.
     let galP = null, clsBuf = null;
     const gal = [0, 1, 2].map(() => ({ vao: null, buf: null, n: 0 })), drawn = { sys: 0, suns: 0, comets: 0 };
+    // the orbit motes (setMotes, night look only): their program, buffer and VAO, how many, and the steps behind a page
+    let moteP = null, moteVao = null, moteBuf = null, nMotes = 0, moteM = 1;
 
     // Bloom targets at half resolution, and the 1x1 pick target with its own depth.
     function target(w, h, depth, half) {
@@ -1176,7 +1233,25 @@ void main() {
           gl.drawArrays(gl.TRIANGLES, 0, boxL.n);
         }
       }
-      // 2c. the galaxy's look: system haze and rings, suns, comets, additive, under the points
+      // 2c. the orbit motes (night look), additive; then the galaxy's look: system haze and rings, suns, comets, under the points
+      if (nMotes && F.morph > 0 && F.squares) {
+        const mu = moteP.u;
+        gl.blendFunc(gl.ONE, gl.ONE);
+        gl.useProgram(moteP.p);
+        gl.uniformMatrix4fv(mu.uVP, false, F.VP);
+        gl.uniform1f(mu.uDpr, dpr);
+        gl.uniform1f(mu.uGT, F.gt);
+        gl.uniform1f(mu.uMorph, F.morph);
+        gl.uniform1f(mu.uArc, GAL_MOTES.arc);
+        gl.uniform1f(mu.uM, moteM);
+        gl.uniform1f(mu.uSize, GAL_MOTES.size);
+        gl.uniform1f(mu.uAlpha, GAL_MOTES.alpha);
+        gl.uniform1f(mu.uRad, GAL_MOTES.radial);
+        gl.uniform1f(mu.uVert, GAL_MOTES.vertical);
+        gl.uniform1i(mu.uOrb, 4);
+        gl.bindVertexArray(moteVao);
+        gl.drawArrays(gl.POINTS, 0, nMotes);
+      }
       drawn.sys = drawn.suns = drawn.comets = 0;
       if (galP && F.morph > 0) {
         const gu = galP.u;
@@ -1191,7 +1266,10 @@ void main() {
         gl.uniform1f(gu.uComet, F.comet);
         gl.uniform1i(gu.uOrb, 4);
         gl.uniform3fv(gu.uInk, C.label || C.node);
-        gl.uniform3fv(gu.uHaze, C.node);
+        gl.uniform3fv(gu.uHaze, F.haze || C.node);
+        gl.uniform1f(gu.uHazeK, F.hazeK);
+        gl.uniform1f(gu.uHazeA, F.hazeA);
+        gl.uniform1f(gu.uLanes, F.squares);
         gal.forEach((g, kind) => {
           if (!g.n || (kind === 2 && !(F.comet < 1))) return;
           gl.uniform1i(gu.uKind, kind);
@@ -1375,6 +1453,23 @@ void main() {
         gl.bindVertexArray(null);
       },
       drawn,
+      // the orbit motes: data holds 3 floats a mote (page, steps behind, seed), m steps behind a page at most; null: none
+      setMotes(data, m) {
+        if (!data) { nMotes = 0; return; }
+        moteP = moteP || program(MOTE_VS, MOTE_FS);
+        if (!moteVao) {
+          moteVao = gl.createVertexArray();
+          gl.bindVertexArray(moteVao);
+          moteBuf = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, moteBuf);
+          attr(0, 3, gl.FLOAT, false, 12, 0);
+          gl.bindVertexArray(null);
+        }
+        gl.bindBuffer(gl.ARRAY_BUFFER, moteBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+        nMotes = data.length / 3; moteM = m;
+      },
+      get motes() { return nMotes; },
       setOrbit(O) {  // the galaxy's orbits, 6 floats a page (cx, cy, cz, radius, phase, speed)
         const rows = Math.max(1, Math.ceil(S.N / ORW)), T = new Float32Array(rows * ORW * 6);
         T.set(O);
@@ -1734,6 +1829,15 @@ void main() {
     };
   }
 
+  // a seeded random stream (mulberry32): the same seed, the same numbers, 0 to 1
+  function seeded(seed) {
+    return () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
   // The gyri of the crisp look, as a field over the surface that dustOf samples by rejection: a point stays where
   // |sin(pi k s)| >= thr, s a warped three-octave value noise at `freq` (the cerebrum), so the kept points form winding
   // streams with real dark gaps along the field's zero lines (k: stream count, thr: gap width; kept share about
@@ -1766,13 +1870,7 @@ void main() {
   // only where GYRI.field allows (rejection sampling: the same seed always gives the same dust; a field that rejects
   // too much still gives n points, the last ones unfiltered after GYRI.tries n draws)
   function dustOf(mesh, n, gyri) {
-    let seed = 0x2545f491;
-    const rnd = () => {
-      seed = (seed + 0x6d2b79f5) | 0;
-      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
+    const rnd = seeded(0x2545f491);
     const cum = [], ref = [], box = { lo: [Infinity, Infinity, Infinity], hi: [-Infinity, -Infinity, -Infinity] };
     let total = 0;
     for (const m of mesh) {
@@ -3344,7 +3442,7 @@ void main() {
         shell: V3 ? 0.12 : small ? 0.45 : 0.28, shellK: (1 - (1 - SPOT_DIM) * growK(t))
           * (V3 ? outside(eye) * (0.25 + 0.75 * Math.max(0, Math.min(1, (cam.dist - 1) / 1.6))) : 1) * (1 - morph),
         glassK: V3 ? SV.glass : 1, rimK: V3 ? SV.rim * 0.9 : 0, conK: V3 ? SV.contour * 0.5 : 0, dustK: V3 ? SV.dust : 0,
-        squares: crisp(style) ? 1 : 0, sqSize: SQSIZE, draw: reduced ? 1 : Math.min(1, Math.max(0, (t - rayT0) / RAY_MS)), box: boxAt(), night: SV.night, dustCap: SV.cap, lift: 1 - SV.night, twinkle: reduced ? 0 : 1,
+        squares: crisp(style) ? 1 : 0, sqSize: SQSIZE, haze: crisp(style) ? HAZE_RGB[style.haze] : null, hazeK: crisp(style) ? GAL_HAZE_NIGHT : GAL_HAZE, hazeA: HAZE_A, draw: reduced ? 1 : Math.min(1, Math.max(0, (t - rayT0) / RAY_MS)), box: boxAt(), night: SV.night, dustCap: SV.cap, lift: 1 - SV.night, twinkle: reduced ? 0 : 1,
         tint: [SV.t0 / 255, SV.t1 / 255, SV.t2 / 255], deep: V3 ? SV.deep : 0, bloom: V3 ? SV.bloom : 1, vig: V3 ? SV.vig : 0,
         contours: small && !V3, look: V3 ? LOOK3 : LOOK2,
         sizeU: sizeU(), hubK: V3 ? SV.hubK : 1, nodeK: V3 ? SV.nodeK : 1, dof: [sq ? sq[2] : cam.dist, Rb * 0.9, V3 ? SV.dof * (1 - morph) : 0], glow: V3 ? SV.glow : 1,
@@ -3463,6 +3561,33 @@ void main() {
     const refZ = () => HB.dist + (HG.dist - HB.dist) * morph;  // the depth a page keeps its size at, between the two overviews
     // The galaxy's orbits, once: GALAXY.layout over the pages, the stem's websites (its halo) and the links the brain
     // counted, its units fitted to GAL_SPAN brain radii round the brain's centre (the halo included).
+    let boxHalf = 0, nightKey = '';
+    // The night look's galaxy extras, built once the orbits exist and again when the tier or the look changes: the orbit motes
+    // (page, steps behind, seed; seeded) and the centre box; none for the other looks.
+    function syncNight() {
+      if (!ORB || R.kind !== 'webgl2') return;
+      const on = crisp(style), key = on ? style.quality + '|' + N : '';
+      if (key === nightKey) return;
+      nightKey = key;
+      if (!on) { R.setMotes(null, 0); R.setBox([]); return; }
+      const M = GAL_MOTES.perPage(GAL_MOTES.budget[style.quality], N), data = new Float32Array(N * M * 3), rnd = seeded(0x51ed270b);
+      for (let i = 0, o = 0; i < N; i++) for (let m = 1; m <= M; m++) { data[o++] = i; data[o++] = m; data[o++] = rnd(); }
+      R.setMotes(data, M);
+      R.setBox(boxLines(boxHalf));
+    }
+    // an open box in crease grey: the cube's twelve edges but the top face, whose back edge is the hinge of a flap swung open
+    // BOX_FLAP degrees; its centre at the origin (the draw moves and turns it)
+    function boxLines(h) {
+      const c = HAZES.warm, f = BOX_FLAP * Math.PI / 180, e = [];
+      const add = (a, b) => e.push({ p: new Float32Array([a[0], a[1], a[2], b[0], b[1], b[2]]), n: 2, c, a: 0.5, w: 0, far: 1, dash: false });
+      const v = (x, y, z) => [x * h, y * h, z * h];
+      for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) add(v(x, -1, z), v(x, 1, z));  // the posts
+      for (const [[x0, z0], [x1, z1]] of [[[-1, -1], [1, -1]], [[1, -1], [1, 1]], [[1, 1], [-1, 1]], [[-1, 1], [-1, -1]]]) add(v(x0, -1, z0), v(x1, -1, z1));  // the floor
+      add(v(-1, 1, -1), v(1, 1, -1));  // the hinge
+      const tip = (x) => [x * h, h + 2 * h * Math.sin(f), -h + 2 * h * Math.cos(f)];  // the flap's free corners
+      add(v(-1, 1, -1), tip(-1)); add(v(1, 1, -1), tip(1)); add(tip(-1), tip(1));
+      return e;
+    }
     function orbits(still) {
       if (ORB) return;
       const pg = new Array(N), dg = new Int32Array(N);
@@ -3484,6 +3609,11 @@ void main() {
       }
       R.setOrbit(ORB);
       GX = lookOf(lay, k, still);
+      let me = Infinity;  // the centre box stands inside the inner ring (You), else at a small share of the galaxy
+      for (let i = 0; i < N; i++) if (lay.who[i] === 1) me = Math.min(me, ORB[6 * i + 3]);
+      boxHalf = BOX_HALF * (Number.isFinite(me) ? me : 0.1 * GAL_SPAN * Rb);
+      nightKey = '';
+      syncNight();
       paintGalaxy();
       gaI = -1;
     }
@@ -3517,7 +3647,10 @@ void main() {
     function paintGalaxy() {
       if (!GX || !R || !R.setGalaxy || !pal) return;
       const v = rgb(colors.read || '#e2492b').map((x) => x / 255);
-      GX.sunLobe.forEach((k, q) => { const c = pal[5 + k] || pal[0]; GX.suns.set([c[0] / 255, c[1] / 255, c[2] / 255, 0.8], GAL_UNIT * q + 8); });
+      GX.sunLobe.forEach((k, q) => {  // a sun's glow in its topic's colour; the night look's are warm white and fainter
+        const c = crisp(style) ? INK : pal[5 + k] || pal[0];
+        GX.suns.set([c[0] / 255, c[1] / 255, c[2] / 255, crisp(style) ? 0.45 : 0.8], GAL_UNIT * q + 8);
+      });
       for (let q = 0; q < GX.nComets; q++) GX.comets.set([v[0], v[1], v[2], 1], GAL_UNIT * q + 8);
       R.setGalaxy(GX);
       invalidate();
@@ -4422,7 +4555,7 @@ void main() {
       if (fibres || prev.palette !== style.palette) crossFade(() => restyle(), STYLE_MS);
       else if (recol || prev.linkBrightness !== style.linkBrightness || prev.linkWidth !== style.linkWidth) restyle();
       if (fibres && selected >= 0) startTrails(selected);
-      if (prev.quality !== style.quality || crisp(prev) !== crisp(style)) { R.setDust(dustFor(style)); resize(); }
+      if (prev.quality !== style.quality || crisp(prev) !== crisp(style)) { R.setDust(dustFor(style)); resize(); syncNight(); }
       if (opts.onStyle) opts.onStyle(Object.assign({}, style));
       invalidate();
     }
@@ -4806,6 +4939,8 @@ void main() {
       get faintRays() { return faintIds.slice(); },
       // the pages the last frame named with a hub callout, for tests
       get callouts() { return calloutIds.slice(); },
+      // the orbit motes built for the galaxy (night look), for tests
+      get motes() { return R.motes || 0; },
       // the text of the title plate beside the pointed-at page (null when none shows: the host's card names it), for tests
       get plate() { return hoverPl.g.style.display === 'none' ? null : hoverPl.text; },
       get selected() { return selected >= 0 ? PG[selected].id : null; },
@@ -5079,5 +5214,5 @@ void main() {
   }
 
   window.KeepfoldBrain = { mount, STYLE_SCHEMA, PRESETS, DEFAULT_STYLE, GROWTH, GALAXY, LENS, MORPH, CALLOUT, MEMORY,
-    mergeStyle, QUALITY, LOOK: { crisp, dustCap: dustCapOf }, GYRI, dustOf };
+    mergeStyle, QUALITY, LOOK: { crisp, dustCap: dustCapOf }, GYRI, GAL_MOTES, dustOf };
 })();
