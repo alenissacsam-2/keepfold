@@ -16,6 +16,13 @@
   };
   // v3: a black stage, a cool glass shell, and a neutral for Mastery fibres and lobes without a colour.
   const V3C = { stage: '#050505', glass: '#9aa4b2', neutral: '#8b93a1' };
+  // The night look's colours (bytes): INK the warm white of dust, stars and pages (the mascot's eye colour); HOT the
+  // vermilion of the brain's hover rays and the hovered square; RAY_CREAM the galaxy's rays; GLINT the few warm stars;
+  // HAZES the galaxy haze (crease grey, violet). DUST_CAP_*: the most alpha one dust point may reach; SOFT_DENS: the
+  // soft looks' dust keeps the light it had with 9000 points when the tiers hold more.
+  const INK = [246, 242, 234], HOT = [226, 73, 43], RAY_CREAM = [243, 239, 230], GLINT = [232, 178, 106];
+  const HAZES = { warm: [185, 177, 161], violet: [107, 95, 134] };
+  const DUST_CAP_CRISP = 0.85, DUST_CAP_SOFT = 0.25, SOFT_DENS = 0.4;
   // Per-version look: shell rim, point sizes (px), core whitening, corona, bloom threshold and gain.
   const LOOK2 = { rimPow: 3, rimK: 1.8, rimA: 1, back: 1, minS: 2, maxS: 7.5, coreW: 0, corona: 0.35, thr: 0, bloomK: 0.9, moat: 0, halo: 0.6 };
   const LOOK3 = { rimPow: 2.5, rimK: 0.6, rimA: 0.22, back: 0.5, minS: 1.5, maxS: 36, coreW: 0.55, corona: 0.14, thr: 0.6, bloomK: 0.9, moat: 0.55, halo: 0.28 };
@@ -76,6 +83,8 @@
       'The outline of the brain: none, a thin glowing edge, twinkling dust, slice lines, or the v3 glass.'),
     range('shellStrength', 'Shell strength', 'Shell', 0, 1, 0.05, 'How strongly the outline shows.'),
     choice('shellTint', 'Shell colour', 'Shell', [['palette', 'From the palette'], ['violet', 'Blue-violet']], 'The colour of the outline.'),
+    choice('marks', 'Marks', 'Nodes', [['square', 'Squares'], ['dot', 'Dots']],
+      'How pages draw: crisp squares with a dark outline, or round points. Squares also give the night look: warm white dust on true black.'),
     range('nodeScale', 'Node size', 'Nodes', 0.5, 3, 0.05, 'The size of every page.'),
     range('sizeContrast', 'Hub contrast', 'Nodes', 0, 2, 0.05, 'How much bigger the important pages get: 0 makes all pages equal.'),
     onOff('hubBodies', 'Hub bodies', 'Nodes', 'Hubs drawn as crisp cell bodies with a ring and a soft corona.'),
@@ -99,7 +108,9 @@
     range('spread', 'Spread', 'Arrangement', 0.8, 1.4, 0.05, 'Moves the regions apart from the brain centre.'),
     choice('palette', 'Palette', 'Colour', [['topic', 'Topic'], ['spectrum', 'Spectrum'], ['vivid', 'Vivid'], ['cool', 'Cool'], ['ember', 'Ember']],
       'The region colours: topic keeps touching regions far apart in hue; spectrum shades neighbouring regions alike.'),
-    range('saturation', 'Saturation', 'Colour', 0.6, 1.2, 0.05, 'How saturated the region colours are.'),
+    range('saturation', 'Saturation', 'Colour', 0, 1.2, 0.05, 'How saturated the region colours are.'),
+    choice('haze', 'Haze', 'Colour', [['off', 'Off'], ['warm', 'Warm'], ['violet', 'Violet']],
+      'A faint haze with dark lanes over the galaxy.'),
     range('bloom', 'Bloom', 'Colour', 0, 2, 0.05, 'The soft light around bright points.'),
     range('fog', 'Depth fog', 'Colour', 0, 1, 0.05, 'How much the far side of the brain fades.'),
     choice('background', 'Background', 'Colour', [['black', 'Black'], ['deep', 'Deep']], 'Plain black, or a deep vignette with faint star dust.'),
@@ -121,7 +132,7 @@
   const CAM_DEFAULT = { azimuth: 35, elevation: 18, fill: 0.7, nudge: 0 };
   // round 2 keys default to the round-1 look; a preset lists only what it sets
   const BASE2 = { hubScale: 1, nodeBrightness: 1, saturation: 1, trailTint: 'white', linkBrightness: 1, linkWidth: 1,
-    fibreSaturation: 1, shellTint: 'palette', bridges: true, quality: 'balanced' };
+    fibreSaturation: 1, shellTint: 'palette', bridges: true, quality: 'balanced', marks: 'dot', haze: 'off' };
   const preset = (id, label, style, camera) => ({ id, label, style: Object.assign({}, BASE2, style), camera: camera || CAM_DEFAULT });
   const NEBULA = { shell: 'none', shellStrength: 0.5, nodeScale: 1, sizeContrast: 1.7, hubBodies: true,
     nodeGlow: 1.4, dof: 0.25, links: true, similar: true, fibreBrightness: 1.2, fibreWidth: 1.1, bundling: 0.9, shimmer: true,
@@ -133,10 +144,22 @@
     vignette: 0.6, alive: true, aliveRate: 0.5, spinSpeed: 0.04, labels: 'hover' };
   const CAM_TRACTO = { azimuth: 35, elevation: 16, fill: 0.7, nudge: 0.04 };
   const NEBULA2 = Object.assign({}, NEBULA, { shell: 'dust', shellStrength: 0.25, tightness: 0.29, saturation: 0.85 });
+  // Night: warm white dust on true black, pages as crisp squares, a hint of the topic's hue (saturation 0.15), almost no
+  // bloom or fog, resting fibres kept faint so the hover rays carry the links; it turns slowly when idle (spinSpeed 0.1
+  // is about 6 degrees a second). Dusk is Night with the violet haze.
+  const NIGHT = { shell: 'dust', shellStrength: 0.9, nodeScale: 1, sizeContrast: 1.3, hubBodies: false, nodeGlow: 0.3, dof: 0,
+    links: true, similar: true, fibreBrightness: 0.35, fibreWidth: 0.6, bundling: 0.5, shimmer: false, dendrites: false,
+    tightness: 0.1, spread: 1, palette: 'topic', saturation: 0.15, bloom: 0.35, fog: 0.35, background: 'black', nebula: 0,
+    vignette: 0.35, alive: true, aliveRate: 0.4, spinSpeed: 0.1, labels: 'atlas', marks: 'square', haze: 'warm' };
+  // the Night overview cameras: a lateral view a little above the brain's side (pitch about 0.18 rad), the brain
+  // filling `fillW` of the stage width; the galaxy seen at a grazing pitch of about 0.3 rad (GAL_PITCH)
+  const CAM_NIGHT = { azimuth: 8, elevation: 10.3, fill: 0.85, fillW: 0.7, nudge: 0 };
   const PRESETS = [
+    preset('night', 'Night', NIGHT, CAM_NIGHT),
+    preset('dusk', 'Dusk', Object.assign({}, NIGHT, { haze: 'violet' }), CAM_NIGHT),
     // the arena's winner (round 2), with the judge's tweaks: links x1.5 opacity and x1.25 width, a dim
     // blue-violet dust rim at 60 % of tractogram's strength, fibre colours 10 % more saturated
-    preset('tractogram2', 'Keepfold (default)', Object.assign({}, TRACTO, { nodeBrightness: 1.2, fibreBrightness: 0.98, hubScale: 1.5,
+    preset('tractogram2', 'Keepfold (tractogram)', Object.assign({}, TRACTO, { nodeBrightness: 1.2, fibreBrightness: 0.98, hubScale: 1.5,
       palette: 'topic', linkBrightness: 1.5, linkWidth: 1.25, shellTint: 'violet', shellStrength: 0.27, fibreSaturation: 1.1 }), CAM_TRACTO),
     preset('nebula2t', 'Nebula Topic', Object.assign({}, NEBULA2, { palette: 'topic' })),
     preset('tractogram', 'Tractogram', TRACTO, CAM_TRACTO),
@@ -175,9 +198,14 @@
       vignette: 0, alive: true, aliveRate: 1, spinSpeed: 0.1, labels: 'atlas' },
     { azimuth: 141.6, elevation: 31.5, fill: 0, nudge: 0 }),
   ];
-  const DEFAULT_PRESET = 'tractogram2';  // the arena's winner, shown as 'Keepfold (default)'
+  const DEFAULT_PRESET = 'night';  // the night look; the arena's old winner stays selectable as 'Keepfold (tractogram)'
   const DEFAULT_STYLE = Object.freeze(Object.assign({}, PRESETS.find((p) => p.id === DEFAULT_PRESET).style));
   for (const p of PRESETS) { Object.freeze(p.style); Object.freeze(p.camera); Object.freeze(p); }
+  // What the night look changes in the drawing, from one style key: `marks: 'square'` turns on the crisp dust and
+  // disc, the warm white ink, the square pages and the stage's true black. dustCap: the most alpha one dust point
+  // may reach (the soft looks keep 0.25; the crisp one reads as dots, not fog).
+  const crisp = (s) => s.marks === 'square';
+  const dustCapOf = (s) => (crisp(s) ? DUST_CAP_CRISP : DUST_CAP_SOFT);
   // A partial style merged onto `base`: unknown keys and bad values are ignored, numbers clamped.
   function mergeStyle(base, part) {
     const out = Object.assign({}, base);
@@ -4821,5 +4849,6 @@ void main() {
     };
   }
 
-  window.KeepfoldBrain = { mount, STYLE_SCHEMA, PRESETS, DEFAULT_STYLE, GROWTH, GALAXY, LENS, MORPH, CALLOUT, MEMORY };
+  window.KeepfoldBrain = { mount, STYLE_SCHEMA, PRESETS, DEFAULT_STYLE, GROWTH, GALAXY, LENS, MORPH, CALLOUT, MEMORY,
+    mergeStyle, QUALITY, LOOK: { crisp, dustCap: dustCapOf } };
 })();
