@@ -1406,10 +1406,10 @@ def test_the_dash_snapshot_names_its_script_and_style_by_hash_and_allows_nothing
 
 def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
     face = lambda data: _fonts_in(_dash_parts(dashboard.render_dash_snapshot(data))[2])  # noqa: E731
-    latin = ["Mona Sans|data", "Mona Sans|data"]
+    latin = ["Mona Sans|data", "Mona Sans|data", "Instrument Serif|data"]
     assert (
         face({"pages": [{"title": "Plain English"}]}) == latin
-    )  # both Latin files always, nothing else
+    )  # the Latin files always, nothing else
     assert face({"pages": [{"title": "संख्या सिद्धांत"}]}) == [*latin, "Anek Devanagari|data"]
     assert face({"pages": [{"title": "ഗണിതം"}]}) == [*latin, "Anek Malayalam|data"]
     assert face({"pages": [{"title": "संख्या"}, {"title": "ഗണിതം"}]}) == [

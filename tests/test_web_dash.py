@@ -214,7 +214,7 @@ def test_the_dash_build_is_one_self_contained_script_with_no_inline_code_and_no_
         if re.search(r"\bfetch\(", p.read_text(encoding="utf-8"))
     ] == ["api.ts"]
     css = (WEB / "dash.css").read_text(encoding="utf-8")
-    assert re.findall(r"url\(\./fonts/[^)]+\)", css) and len(re.findall(r"url\(", css)) == 4
+    assert re.findall(r"url\(\./fonts/[^)]+\)", css) and len(re.findall(r"url\(", css)) == 5
 
 
 def test_no_html_sink_anywhere_in_the_dashboard_source():
@@ -1587,7 +1587,7 @@ def test_the_snapshot_loads_the_indic_fonts_only_when_the_text_has_them(tmp_path
     out = run(
         tmp_path, _snap(tmp_path, home_data(), "en.html"), [READY, E("faces", faces)], init=[STUB]
     )
-    assert out["by"]["faces"] == ["Mona Sans", "Mona Sans"]
+    assert out["by"]["faces"] == ["Mona Sans", "Mona Sans", "Instrument Serif"]
     hi = home_data(owner={"name": "आशा"}, pages=[{**PAGES[0], "title": "संख्या"}])
     out = run(
         tmp_path,
@@ -1603,7 +1603,7 @@ def test_the_snapshot_loads_the_indic_fonts_only_when_the_text_has_them(tmp_path
         init=[STUB],
     )
     assert (
-        out["by"]["faces"] == ["Mona Sans", "Mona Sans", "Anek Devanagari"]
+        out["by"]["faces"] == ["Mona Sans", "Mona Sans", "Instrument Serif", "Anek Devanagari"]
         and out["errors"] == []
         and out["csp"] == []
     )
@@ -1621,7 +1621,7 @@ def test_the_snapshot_loads_the_indic_fonts_only_when_the_text_has_them(tmp_path
         ],
         init=[STUB],
     )
-    assert out["by"]["faces"] == ["Mona Sans", "Mona Sans", "Anek Malayalam"]
+    assert out["by"]["faces"] == ["Mona Sans", "Mona Sans", "Instrument Serif", "Anek Malayalam"]
 
 
 @pytest.mark.slow
