@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from keepfold import translit
 from keepfold.index import PHON_SCRIPT, Index
-from keepfold.textnorm import HAN_RE, WORD_RE
+from keepfold.textnorm import HAN_RE, WORD_RE, normalize_for_search
 
 from . import query_words
 
@@ -21,34 +21,54 @@ __all__ = [
 ]
 
 
+# Roman Hindi and Urdu function words and verb forms that English and romanised Malayalam have
+# none of. A Latin query word gets a consonant key only in a query with two of them: else an
+# English question's unseen words (throws, entry) key-matched Urdu pages. The verb forms are there
+# because `keepfold_recall` hands over the topic, less words like "ka", "hai" and "kitne"
+# (query.py): "hailmet ka milega" must still count. No language pack holds these (ur.json's
+# romanised stopwords are two words); kept here, not in translit, so the FOLDS stamp stays.
+_HINDUSTANI = frozenset(
+    """
+hai hain tha thi hota hoti hote ka ki ke ko se mein aur nahi nahin kya kab kaun kaunsa kahan kaise
+kyun kitna kitne kitni tak mera meri mere
+aata aati aate milega milegi milenge hoga hogi honge karta karti karte karna karen karein batao
+bataiye kijiye chahiye sakta sakti sakte raha rahi rahe gaya gayi gaye jata jati jate banate
+banana lagta lagti
+""".split()
+)
+
+
 def _phon_terms(index: Index, query: str) -> list[tuple[str, str]]:
     """The phonetic arm's terms: per skeleton of `_words`, its `phon` match and its `phw`
     match ("" for none). A word in script searches every phon column, and phw (the other Latin
     words' skeletons) exactly; a Latin word the Devanagari and Malayalam words'
     (index.PHON_SCRIPT), and the Latin names' and phw exactly only when the keyword arm finds
     no page for it ("biriyani" meets "biryani"), so English never counts twice. A skeleton
-    under VARIANT_MIN letters never meets Latin words. A Latin word and a Devanagari one also
-    meet an Urdu page by its consonant key, inside the same phon match (a Latin word's 3-letter
-    key only when no page has the word). An Arabic-script word's keys meet a Hindi page's, in
-    phw. shortcut: so with "biryani" and
-    "biriyani" both in a vault, each finds only its own spelling by sound (the other by
-    meaning); matching per page (phw rowid NOT IN the word's fts match) would, at the cost of
-    English sound-alikes (card and cart, sleep and slip)."""
+    under VARIANT_MIN letters never meets Latin words. A Devanagari word, and a Latin word of a
+    query with two Hindustani function words (`_HINDUSTANI`), also meet an Urdu page by
+    its consonant key, inside the same phon match (a Latin word's 3-letter key only when no page
+    has the word). An Arabic-script word's keys meet a Hindi page's, in phw. shortcut: so with
+    "biryani" and "biriyani" both in a vault, each finds only its own spelling by sound (the
+    other by meaning); matching per page (phw rowid NOT IN the word's fts match) would, at the
+    cost of English sound-alikes (card and cart, sleep and slip)."""
     out = []
+    tokens = WORD_RE.findall(normalize_for_search((query or "").lower()))
+    roman = len(_HINDUSTANI.intersection(tokens)) >= 2
     for w in query_words._words(query):
         script = translit.INDIC.search(w)
         for s in WORD_RE.findall(translit.skeleton(w)):
             if HAN_RE.search(s):  # Han has no sound skeleton: the han columns cover it
                 continue
-            out.append(_phon_term(index, w, s, script))
+            out.append(_phon_term(index, w, s, script, roman))
     return list(dict.fromkeys(out))
 
 
-def _key(word: str, skeleton: str, script) -> str:
-    """The consonant key a Latin or Devanagari word meets Urdu pages by ("" for any other)."""
+def _key(word: str, skeleton: str, script, roman: bool) -> str:
+    """The consonant key a Devanagari word, or a Latin word of a Roman Urdu query (`roman`: two
+    Hindustani function words), meets Urdu pages by ("" for any other)."""
     if script:
         return translit.cons_key(skeleton) if "\u0900" <= word[0] <= "\u097f" else ""
-    return translit.latin_key(word) if word.isascii() else ""
+    return translit.latin_key(word) if roman and word.isascii() else ""
 
 
 def _phw_match(word: str, skeleton: str, variant: bool) -> str:
@@ -60,13 +80,14 @@ def _phw_match(word: str, skeleton: str, variant: bool) -> str:
     return " OR ".join(terms)
 
 
-def _phon_term(index: Index, word: str, skeleton: str, script) -> tuple[str, str]:
+def _phon_term(index: Index, word: str, skeleton: str, script, roman: bool) -> tuple[str, str]:
     """The (phon match, phw match) of one skeleton `skeleton` of `word`; `script` is set for a
-    word in Devanagari or Malayalam. The consonant key (`translit.cons_key`) is ORed into the
-    phon match, so it meets an Urdu page's key and adds no term of its own; an Arabic-script word's
-    keys go into the phw match, where a Hindi page's are."""
+    word in Devanagari or Malayalam, `roman` for a Roman Urdu query. The consonant key
+    (`translit.cons_key`) is ORed into the phon match, so it meets an Urdu page's key and adds no
+    term of its own; an Arabic-script word's keys go into the phw match, where a Hindi page's
+    are."""
     t = f"{'{names body latin}' if script else PHON_SCRIPT} : {query_words._quoted([skeleton])[0]}"
-    key = _key(word, skeleton, script)
+    key = _key(word, skeleton, script, roman)
     # whether the keyword arm has no page for the word: asked once, and only when it decides
     unseen = (
         not script

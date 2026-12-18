@@ -150,16 +150,7 @@
 ]
 ],
 "cover-phon:bonsai pruning schedule": [],
-"cover-phon:cache that throws out the least recently used entry": [
-[
-"n-ur-007",
-0.2857142857142857
-],
-[
-"n-ur-014",
-0.14285714285714285
-]
-],
+"cover-phon:cache that throws out the least recently used entry": [],
 "cover-phon:conditions for processes getting stuck waiting on each other forever": [],
 "cover-phon:dasaima ghar jana bus ko tikat": [
 [
@@ -228,10 +219,6 @@
 ],
 [
 "n-ta-006",
-0.16666666666666666
-],
-[
-"n-ur-015",
 0.16666666666666666
 ]
 ],
@@ -717,10 +704,6 @@
 ],
 [
 "n-ml-012",
-0.25
-],
-[
-"n-ur-009",
 0.25
 ]
 ],
@@ -12637,14 +12620,10 @@
 "v-yt-013"
 ],
 "ph:bonsai pruning schedule": [],
-"ph:cache that throws out the least recently used entry": [
-"n-ur-007",
-"n-ur-014"
-],
+"ph:cache that throws out the least recently used entry": [],
 "ph:conditions for processes getting stuck waiting on each other forever": [],
 "ph:dasaima ghar jana bus ko tikat": [
 "n-ne-005",
-"n-ur-015",
 "n-hi-010",
 "n-mr-002",
 "n-ne-003",
@@ -12808,7 +12787,6 @@
 "ph:running plan for a complete beginner": [],
 "ph:semester padikkan ulla timetable": [
 "c-ml-006",
-"n-ur-009",
 "n-ml-012",
 "c-ml-014"
 ],
@@ -13138,17 +13116,12 @@
 "phon:bonsai pruning schedule:1": [],
 "phon:bonsai pruning schedule:2": [],
 "phon:cache that throws out the least recently used entry:0": [],
-"phon:cache that throws out the least recently used entry:1": [
-"n-ur-007"
-],
+"phon:cache that throws out the least recently used entry:1": [],
 "phon:cache that throws out the least recently used entry:2": [],
 "phon:cache that throws out the least recently used entry:3": [],
 "phon:cache that throws out the least recently used entry:4": [],
 "phon:cache that throws out the least recently used entry:5": [],
-"phon:cache that throws out the least recently used entry:6": [
-"n-ur-007",
-"n-ur-014"
-],
+"phon:cache that throws out the least recently used entry:6": [],
 "phon:conditions for processes getting stuck waiting on each other forever:0": [],
 "phon:conditions for processes getting stuck waiting on each other forever:1": [],
 "phon:conditions for processes getting stuck waiting on each other forever:2": [],
@@ -13188,8 +13161,7 @@
 "n-hi-010",
 "n-ml-009",
 "n-ml-013",
-"n-ne-005",
-"n-ur-015"
+"n-ne-005"
 ],
 "phon:git rebase 冲突:0": [],
 "phon:git rebase 冲突:1": [],
@@ -13415,8 +13387,7 @@
 "phon:running plan for a complete beginner:2": [],
 "phon:running plan for a complete beginner:3": [],
 "phon:semester padikkan ulla timetable:0": [
-"n-ml-012",
-"n-ur-009"
+"n-ml-012"
 ],
 "phon:semester padikkan ulla timetable:1": [
 "c-ml-006"
@@ -18729,14 +18700,10 @@
 1.0
 ],
 "ph:bonsai pruning schedule": [],
-"ph:cache that throws out the least recently used entry": [
-1.0,
-0.48693345454151926
-],
+"ph:cache that throws out the least recently used entry": [],
 "ph:conditions for processes getting stuck waiting on each other forever": [],
 "ph:dasaima ghar jana bus ko tikat": [
 1.0,
-0.38870555850657074,
 0.35010150686638863,
 0.31983711684662003,
 0.28671452230174815,
@@ -18900,7 +18867,6 @@
 "ph:running plan for a complete beginner": [],
 "ph:semester padikkan ulla timetable": [
 1.0,
-0.5163552905055588,
 0.40448391006421125,
 0.3494256536434327
 ],
@@ -19230,17 +19196,12 @@
 "phon:bonsai pruning schedule:1": [],
 "phon:bonsai pruning schedule:2": [],
 "phon:cache that throws out the least recently used entry:0": [],
-"phon:cache that throws out the least recently used entry:1": [
--4.654066677054273
-],
+"phon:cache that throws out the least recently used entry:1": [],
 "phon:cache that throws out the least recently used entry:2": [],
 "phon:cache that throws out the least recently used entry:3": [],
 "phon:cache that throws out the least recently used entry:4": [],
 "phon:cache that throws out the least recently used entry:5": [],
-"phon:cache that throws out the least recently used entry:6": [
--4.240309932490538,
--4.33096952847894
-],
+"phon:cache that throws out the least recently used entry:6": [],
 "phon:conditions for processes getting stuck waiting on each other forever:0": [],
 "phon:conditions for processes getting stuck waiting on each other forever:1": [],
 "phon:conditions for processes getting stuck waiting on each other forever:2": [],
@@ -19280,8 +19241,7 @@
 -2.576322725807491,
 -3.1114607657454654,
 -3.472058132912486,
--8.529351494002253,
--11.257795590143601
+-8.529351494002253
 ],
 "phon:git rebase 冲突:0": [],
 "phon:git rebase 冲突:1": [],
@@ -19507,8 +19467,7 @@
 "phon:running plan for a complete beginner:2": [],
 "phon:running plan for a complete beginner:3": [],
 "phon:semester padikkan ulla timetable:0": [
--4.379067409864516,
--5.590221436014753
+-4.379067409864516
 ],
 "phon:semester padikkan ulla timetable:1": [
 -10.826308045650926

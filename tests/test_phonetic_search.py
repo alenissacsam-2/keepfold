@@ -362,8 +362,8 @@ def urdu(root):
 @pytest.mark.parametrize(
     "query, want",
     [
-        ("kitab", "kitab"),  # Roman Urdu, a word the vault has never seen
-        ("nihari kaise banate", "nihari"),
+        ("kitab kahan hai", "kitab"),  # Roman Urdu (two function words), a word the vault lacks
+        ("nihari kaise banate hain", "nihari"),
         ("किताबें", "kitabein"),  # Hindi finds the Urdu page of the same word
     ],
 )
@@ -394,3 +394,28 @@ def test_a_key_adds_no_term_to_the_phonetic_arm(urdu, query, count):
 def test_an_urdu_query_finds_the_hindi_page_of_the_same_word(urdu):
     note(urdu, "notes/kitabon-hi.md", 'title: "किताबों की अलमारी"\n', "# किताबों की अलमारी\n\nमेरी।")
     assert ids(semantic.recall(index(urdu), "کتابوں", hops=0))[0] == "kitabon-hi"
+
+
+def key_terms(index_, query):
+    """The `0<key>` terms in the phon matches of a query."""
+    return [p for p, _ in semantic._phon_terms(index_, query) if '"0' in p]
+
+
+@pytest.mark.parametrize(
+    "query, keyed",
+    [
+        ("nihari kaise banate hain", True),  # two Hindustani function words: Roman Urdu
+        ("bijli ka bill kab aata hai", True),
+        ("cache that throws out the least recently used entry", False),  # English
+        ("ente resume onnu nokkamo", False),  # roman Malayalam
+        ("nihari ka", False),  # one marker only
+        ("nihari banate", False),  # no marker; "banate hain" would be two
+        ("nihari", False),
+    ],
+)
+def test_a_latin_query_gets_keys_only_when_it_reads_as_roman_urdu(urdu, query, keyed):
+    assert bool(key_terms(index(urdu), query)) is keyed
+
+
+def test_a_devanagari_query_keeps_its_key_whatever_its_other_words(urdu):
+    assert key_terms(index(urdu), "किताबें")
