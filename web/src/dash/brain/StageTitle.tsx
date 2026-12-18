@@ -9,10 +9,10 @@ import { modelOf, stageCounts } from './model';
 export default function StageTitle() {
   const { home } = useStore(dash);
   if (!home) return null;
-  const c = stageCounts(modelOf(home));
+  const c = stageCounts(modelOf(home)), name = typeof home.owner?.name === 'string' ? home.owner.name.trim() : '';  // a blank name is no name
   return (
     <div className="stage-title">
-      <p className="stage-name">{home.owner?.name || t('Your Keepfold')}</p>
+      <p className="stage-name">{name || t('Your Keepfold')}</p>
       <p className="stage-sub tabular">{t('{pages}, {topics}, {links}', { pages: tn(c.pages, '{n} page', '{n} pages'), topics: tn(c.topics, '{n} topic', '{n} topics'), links: tn(c.links, '{n} link', '{n} links') })}</p>
     </div>
   );

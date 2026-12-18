@@ -2531,12 +2531,13 @@ def test_the_stage_title_is_the_name_as_text_with_real_counts_in_both_views(tmp_
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_stage_title_says_your_keepfold_when_the_home_has_no_name(tmp_path, url, demo):
+@pytest.mark.parametrize("owner", [None, {}, {"name": ""}, {"name": "  \t "}], ids=["none", "no-name", "empty", "blank"])
+def test_the_stage_title_says_your_keepfold_when_the_home_has_no_name(tmp_path, url, demo, owner):
     out = run(
         tmp_path,
         url,
         [READY, U("b", BRAIN), tab("brain"), until("!!document.querySelector('.stage-title')"), E("t", TITLE)],
-        init=app({**demo, "owner": None}),
+        init=app({**demo, "owner": owner}),
     )
     assert out["errors"] == [], out["errors"]
     assert out["by"]["t"]["name"] == "Your Keepfold"
