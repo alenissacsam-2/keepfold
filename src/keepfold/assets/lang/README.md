@@ -37,7 +37,7 @@ Every field except `@meta` is optional. A field that is missing means "this pack
 
 ### `script.translit`
 
-`translit.py` reads every Brahmic letter at its offset from the start of its block, and the pack of that block (the one whose `brahmic_base` is its first code point) changes what it reads. Blocks without a pack, and Devanagari and Malayalam, read from the tables in `translit.py`.
+`translit.py` reads every Brahmic letter at its offset from the start of its block, and the pack of that block (the one whose `brahmic_base` is its first code point) changes what it reads. Blocks without a pack, and Devanagari and Malayalam, read from the tables in `translit.py`. Sinhala (U+0D80) is laid out its own way, so its table is in `translit.py` too and its pack has no `brahmic_base`: the al-lakuna is its virama, the inherent a is kept, `ඟ ඬ ඳ ඹ` read ng, nd, nd, mb, and a ZWJ conjunct reads like the same letters without it.
 
 | Key | Meaning |
 |---|---|
@@ -53,7 +53,7 @@ Both change what is stored in the index, so an edit re-derives old indexes like 
 | `code` | The language code. Must equal the file name |
 | `english` | The language's English name |
 | `name` | The language's own name (from CLDR) |
-| `scripts` | Unicode script codes in use, as in ISO 15924 (`Beng`, `Arab`, `Deva`, `Telu`, `Taml`, `Gujr`, `Knda`, `Orya`, `Guru`, `Latn`) |
+| `scripts` | Unicode script codes in use, as in ISO 15924 (`Beng`, `Arab`, `Deva`, `Telu`, `Taml`, `Gujr`, `Knda`, `Orya`, `Guru`, `Sinh`, `Latn`) |
 | `status` | `machine draft`: written by a model and not checked by a native speaker. A native review would change it and fill `reviewed` |
 | `reviewed` | Who checked the pack, and when. Empty while it is a machine draft |
 | `sources` | Where the data came from: `cldr` is the CLDR release (`"49.0.0"`); other keys name other sources |

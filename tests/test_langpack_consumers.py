@@ -1,5 +1,5 @@
 """What reads the language packs: Bengali, Urdu, Marathi, Telugu, Tamil, Nepali, Gujarati, Kannada,
-Odia and Punjabi (Gurmukhi), in script and
+Odia, Punjabi (Gurmukhi) and Sinhala, in script and
 romanised. Each language is run through every consumer with made-up sentences and a fixed today
 (a Friday, 2026-12-18): dates, reldates, query words and frames, a negated line, a watch question
 and the form the markers name. The pack lists themselves are checked for hygiene, and against the
@@ -18,7 +18,7 @@ from keepfold.semantic import query_words
 
 TODAY = date(2026, 12, 18)  # a Friday
 _D = timedelta(days=1)
-CODES = ("bn", "ur", "mr", "te", "ta", "ne", "gu", "kn", "or", "pa")
+CODES = ("bn", "ur", "mr", "te", "ta", "ne", "gu", "kn", "or", "pa", "si")
 
 # per language and kind: (script text, roman text or None); a roman half the pack has no words
 # for is None. Every sentence is made up for this test.
@@ -33,6 +33,7 @@ YESTERDAY = {
     "kn": ("ನಿನ್ನೆ", "ninne"),
     "or": ("ଗତକାଲି", "gatakali"),
     "pa": ("ਬੀਤੇ ਕੱਲ੍ਹ", None),
+    "si": ("ඊයේ", "iye"),
 }
 TOMORROW = {
     "bn": ("আগামীকাল", "agamikal"),
@@ -45,6 +46,7 @@ TOMORROW = {
     "kn": ("ನಾಳೆ", "nale"),
     "or": ("ଆସନ୍ତାକାଲି", "asantakali"),
     "pa": ("ਭਲਕੇ", "bhalke"),
+    "si": ("හෙට", "heta"),
 }
 THIS_WEEK = {
     "bn": ("এই সপ্তাহে", "ei soptahe"),
@@ -57,6 +59,7 @@ THIS_WEEK = {
     "kn": ("ಈ ವಾರ", "ee vara"),
     "or": ("ଏହି ସପ୍ତାହରେ", "ei saptahare"),
     "pa": ("ਇਸ ਹਫ਼ਤੇ", "is hafte"),
+    "si": ("මේ සතියේ", "me sathiye"),
 }
 THREE_DAYS_AGO = {
     "bn": ("3 দিন আগে", "3 din age"),
@@ -69,6 +72,7 @@ THREE_DAYS_AGO = {
     "kn": ("3 ದಿನಗಳ ಹಿಂದೆ", "3 dinagala hinde"),
     "or": ("3 ଦିନ ପୂର୍ବେ", "3 dina purbe"),
     "pa": ("3 ਦਿਨ ਪਹਿਲਾਂ", "3 din pehlan"),
+    "si": ("3 දවසකට කලින්", "3 dawasakata kalin"),
 }
 # (question: pack stopwords round one topic, the topic words it leaves)
 TOPIC = {
@@ -112,6 +116,10 @@ TOPIC = {
         ("ਮੇਰਾ ਭੌਤਿਕੀ ਨੋਟ ਕਿੱਥੇ ਹੈ", ["ਭੌਤਿਕੀ", "ਨੋਟ"]),
         ("tuhada optics tutorial kithe haiga", ["optics", "tutorial"]),
     ),
+    "si": (
+        ("මගේ භෞතික සටහන කොහෙද තියෙනවා", ["භෞතික", "සටහන"]),
+        ("mage optics tutorial koheda thiyenawa", ["optics", "tutorial"]),
+    ),
 }
 FRAME = {
     "bn": (
@@ -151,6 +159,10 @@ FRAME = {
         ("ਮੈਨੂੰ ਦੱਸੋ ਭੌਤਿਕੀ ਨੋਟ", ["ਭੌਤਿਕੀ", "ਨੋਟ"]),
         ("menu dasso optics tutorial", ["optics", "tutorial"]),
     ),
+    "si": (
+        ("මට කියන්න භෞතික සටහන", ["භෞතික", "සටහන"]),
+        ("mata kiyanna optics tutorial", ["optics", "tutorial"]),
+    ),
 }
 # (a line, the negator the pack gives for it): the line with the negator added says the opposite
 NEGATED = {
@@ -164,6 +176,7 @@ NEGATED = {
     "kn": (("ನಾನು ದಿನಾ ಚಹಾ ಕುಡಿಯುತ್ತೇನೆ", "ಇಲ್ಲ"), ("naanu dina chaha kudiyuttene", "beda")),
     "or": (("ମୁଁ ପ୍ରତିଦିନ ଚା ପିଏ", "ନାହିଁ"), ("mu pratidina cha pie", "nuhen")),
     "pa": (("ਮੈਂ ਰੋਜ਼ ਚਾਹ ਪੀਂਦਾ ਹਾਂ", "ਨਹੀਂ"), None),
+    "si": (("මම දිනපතා තේ බොනවා", "නැහැ"), ("mama dinapatha tea bonawa", "nehe")),
 }
 # a question about the person's own watching: a date, stopwords, a watch form and no topic
 WATCH = {
@@ -177,6 +190,7 @@ WATCH = {
     "kn": ("ನಿನ್ನೆ ನಾನು ಏನು ನೋಡಿದೆ", "ninne nanu enu nodide"),
     "or": ("ଗତକାଲି ମୁଁ କଣ ଦେଖିଲି", "gatakali mu kana dekhili"),
     "pa": ("ਬੀਤੇ ਕੱਲ੍ਹ ਮੈਂ ਕੀ ਦੇਖਿਆ", "pichhle hafte tusi kihda dekhya"),
+    "si": ("ඊයේ මම මොනවද දැක්කා", "iye mama monawada dakka"),
 }
 FORM = {
     "bn": (("আমি আজ স্কুলে গিয়েছি", "bn-beng"), ("ami ajke school gechi", "bn-roman")),
@@ -189,6 +203,7 @@ FORM = {
     "kn": (("ನಾನು ಮನೆಗೆ ಹೋದೆ", "kn-knda"), ("nanna phone mane alli ide", "kn-roman")),
     "or": (("ମୁଁ ଘରକୁ ଯାଉଛି", "or-orya"), ("mora phone kebe thila", "or-roman")),
     "pa": (("ਮੈਂ ਘਰ ਜਾ ਰਿਹਾ ਹਾਂ", "pa-guru"), ("tusi kithe ho phone haiga", "pa-roman")),
+    "si": (("මම ගෙදර යනවා", "si-sinh"), ("mama gedara yanawa", "si-roman")),
 }
 
 
@@ -257,6 +272,16 @@ def test_gujarati_kannada_odia_and_punjabi_read_a_last_weekday_and_a_month_with_
     assert dates.when(f"{d['last'][0]} {d['weekdays'][0]}", TODAY) == span(date(2026, 12, 14))
     assert dates.when(f"{d['months'][2]} 2026", TODAY) == (date(2026, 3, 1), date(2026, 3, 31))
     assert dates.when(d["weekdays"][4], TODAY) is None  # a bare weekday is no date
+
+
+def test_sinhala_reads_a_last_weekday_and_a_month_with_a_year():
+    """CLDR 49 gives the traditional Poya month names (the third is Madin), not "March"."""
+    d = langpack.load("si")["dates"]
+    assert dates.when(f"{d['last'][0]} {d['weekdays'][0]}", TODAY) == span(date(2026, 12, 14))
+    assert dates.when(f"{d['months'][2]} 2026", TODAY) == (date(2026, 3, 1), date(2026, 3, 31))
+    assert dates.when(d["weekdays"][4], TODAY) is None  # a bare weekday is no date
+    assert dates.when("ada dawase", TODAY) == span(TODAY)
+    assert dates.when("ada", TODAY) is None  # Ada, and Malayalam's ada: no roman "today"
 
 
 def test_a_bare_weekday_or_month_is_no_date():

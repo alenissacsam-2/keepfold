@@ -4,7 +4,8 @@ share, so "bharat ka itihas" meets "भारत का इतिहास" and 
 index's phonetic arm, `index.PHON`). No dependency: one Brahmic-to-Latin table, as the nine
 blocks share the ISCII layout (a letter sits at the same offset from its block's start), with a
 few per-script overrides: Malayalam's and Gurmukhi's here, Bengali's, Tamil's and Telugu's in
-their language packs (`script.translit`, read through `langpack`). Text should be
+their language packs (`script.translit`, read through `langpack`); Sinhala, whose block is
+laid out its own way, has a table of its own. Text should be
 `textnorm.normalize_for_search`ed first (NFC, atomic chillus, one nta form, no nukta). Code
 points, not literals: marks are hard to tell apart.
 """
@@ -89,7 +90,7 @@ _CHILLU = {
 }
 _MCLUSTER = {(0x28, 0x31): "nt", (0x31, 0x31): "tt", (0x19, 0x19): "ng", (0x1E, 0x1E): "nj"}
 VIRAMA, SCHWA = 0x4D, "@"
-INDIC = re.compile("[\u0900-\u0d7f]")  # Devanagari to Malayalam: nine whole blocks
+INDIC = re.compile("[\u0900-\u0dff]")  # Devanagari to Sinhala: ten whole blocks
 # each block's letters and signs, less its digits and punctuation (the danda U+0964-0970 too)
 _BLOCK_LETTERS = (
     "\u0900-\u0963\u0971-\u097f",
@@ -101,9 +102,10 @@ _BLOCK_LETTERS = (
     "\u0c00-\u0c63",
     "\u0c80-\u0ce3",
     "\u0d00-\u0d63\u0d70-\u0d7f",
+    "\u0d80-\u0de5\u0df2\u0df3",  # Sinhala: its own layout, see `_SINH_BLOCK`
 )
 _WORD = re.compile("|".join(f"[{r}]+" for r in _BLOCK_LETTERS))
-# `_WORD` tries nine branches at every character, 3x the time on Latin text: `_RUN` finds the
+# `_WORD` tries ten branches at every character, 3x the time on Latin text: `_RUN` finds the
 # Indic runs first (one character class), `_WORD` then cuts each into words, a word a block
 _RUN = re.compile(INDIC.pattern + "+")
 
@@ -129,6 +131,7 @@ class _Block(NamedTuple):
     drop: bool  # drop it as Hindi does (see `_hindi_schwa`)
     nukta: str  # the nukta of this block, taken out ("" where textnorm already does)
     choices: bool  # some letter has several readings
+    virama: int = VIRAMA  # offset of the sign that kills the inherent vowel (Sinhala's al-lakuna)
 
 
 _DEVA_BLOCK = _Block(_CONS, _VOWELS, _SIGNS, _MARKS, {}, {}, "a", True, "", False)
@@ -137,6 +140,46 @@ _MLYM_BLOCK = _Block(
 )
 # Gurmukhi's tippi (a nasal) and addak (doubles the next consonant, which `fold` does anyway)
 _OWN = {0x0A00: {0x70: "n", 0x71: ""}}
+# Sinhala (U+0D80) is laid out its own way: vowels from 0x05, consonants from 0x1A with gaps,
+# al-lakuna at 0x4A, signs from 0x4F. Its inherent a stays (Sinhala drops none), the anusvara is
+# n as in Hindi, the prenasalised ඟ ඬ ඳ ඹ read ng nd nd mb, and ZWJ (dropped by textnorm, and
+# skipped here) joins a conjunct without changing its sound. A long ē and ō read e and o, as in
+# the base map, so Singlish "ee" (folded to i) does not meet them.
+_SINH = 0x0D80
+_SINH_BLOCK = _Block(
+    dict(
+        zip(
+            [*range(0x1A, 0x32), *range(0x33, 0x3C), 0x3D, *range(0x40, 0x47)],
+            (
+                "k kh g gh ng ng ch chh j jh ny gn nj t th d dh n nd th th d dh n "
+                "nd p ph b bh m mb y r l v sh sh s h l f"
+            ).split(),
+            strict=True,
+        )
+    ),
+    dict(
+        zip(
+            range(0x05, 0x17),
+            "a aa ae ae i ii u uu ri rii li lii e e ai o o au".split(),
+            strict=True,
+        )
+    ),
+    dict(
+        zip(
+            [*range(0x4F, 0x55), 0x56, *range(0x58, 0x60), 0x72, 0x73],
+            "aa ae ae i ii u uu ri e e ai o o au li rii lii".split(),
+            strict=True,
+        )
+    ),
+    {0x01: "n", 0x02: "n", 0x03: "h"},
+    {},  # no standalone letters
+    {},  # no cluster read as one sound
+    "a",  # the inherent vowel
+    False,  # none dropped
+    "",  # no nukta
+    False,  # one reading a letter
+    0x4A,  # al-lakuna
+)
 
 
 def _kind(off: int) -> int:
@@ -161,7 +204,7 @@ def _pack_translit(base: int) -> dict:
     return {}
 
 
-_BLOCKS = {_DEVA: _DEVA_BLOCK, _MLYM: _MLYM_BLOCK}  # the others are read on first use
+_BLOCKS = {_DEVA: _DEVA_BLOCK, _MLYM: _MLYM_BLOCK, _SINH: _SINH_BLOCK}  # the others on first use
 
 
 def _block(base: int) -> _Block:
@@ -193,7 +236,7 @@ def _block(base: int) -> _Block:
 def _units(word: str, base: int, blk: _Block) -> list[str]:
     """One word as units: a consonant, a vowel, or SCHWA (an inherent a); a unit of several
     readings is `a|b`."""
-    cons, vowels, signs, marks, standalone, cluster, _schwa, _drop, _nukta, _choices = blk
+    cons, vowels, signs, marks, standalone, cluster, _schwa, _drop, _nukta, _choices, virama = blk
     out, k = [], 0
     while k < len(word):
         c = ord(word[k]) - base
@@ -201,7 +244,7 @@ def _units(word: str, base: int, blk: _Block) -> list[str]:
         if (
             cluster
             and k + 1 < len(word)
-            and ord(word[k + 1]) - base == VIRAMA
+            and ord(word[k + 1]) - base == virama
             and (c, nxt) in cluster
         ):  # ന്റ nt, റ്റ tt, ങ്ങ ng, ഞ്ഞ nj
             out.append(cluster[c, nxt])
@@ -223,7 +266,7 @@ def _units(word: str, base: int, blk: _Block) -> list[str]:
         if s in signs:
             out.append(signs[s])
             k += 1
-        elif s == VIRAMA:
+        elif s == virama:
             k += 1
         else:
             out.append(SCHWA)

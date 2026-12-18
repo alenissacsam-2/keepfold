@@ -1,0 +1,286 @@
+{
+  "@meta": {
+    "code": "si",
+    "english": "Sinhala",
+    "name": "සිංහල",
+    "scripts": [
+      "Sinh",
+      "Latn"
+    ],
+    "status": "machine draft",
+    "reviewed": [],
+    "sources": {
+      "cldr": "49.0.0"
+    }
+  },
+  "script": {
+    "ranges": [
+      "0D80-0DFF"
+    ]
+  },
+  "markers": [
+    "මම",
+    "මගේ",
+    "ඔබ",
+    "ඔයා",
+    "ඔයාගේ",
+    "අපි",
+    "ඇයි",
+    "කොහොමද",
+    "කොහෙද",
+    "කවදාද",
+    "මොකද්ද",
+    "තියෙනවා",
+    "නැහැ",
+    "නෑ",
+    "නමුත්",
+    "කළා",
+    "ගියා",
+    "ආවා",
+    "ඕන",
+    "ඉතින්",
+    "mama",
+    "mage",
+    "oya",
+    "oyage",
+    "kohomada",
+    "mokakda",
+    "monawada",
+    "kawadda",
+    "koheda",
+    "thiyenawa",
+    "tiyenawa",
+    "yanawa",
+    "gihin",
+    "karanna",
+    "dakka",
+    "baluwa",
+    "nehe",
+    "ekka",
+    "ithin",
+    "onima",
+    "oyata",
+    "mata"
+  ],
+  "stopwords": {
+    "script": [
+      "සහ",
+      "හා",
+      "නමුත්",
+      "හෝ",
+      "ද",
+      "ඒ",
+      "මේ",
+      "එම",
+      "මෙම",
+      "මම",
+      "මගේ",
+      "මට",
+      "මාව",
+      "අපි",
+      "අපේ",
+      "අපිට",
+      "ඔබ",
+      "ඔබේ",
+      "ඔයා",
+      "ඔයාගේ",
+      "ඔයාට",
+      "ඔහු",
+      "ඇය",
+      "ඔවුන්",
+      "එයා",
+      "ඇයි",
+      "කවුද",
+      "කොහෙද",
+      "කවදාද",
+      "කොහොමද",
+      "කීයද",
+      "මොකද්ද",
+      "මොනවද",
+      "තියෙනවා",
+      "තිබුණා",
+      "තිබේ",
+      "නැහැ",
+      "නෑ",
+      "නැත",
+      "වෙලා",
+      "වගේ",
+      "සමග",
+      "එක්ක",
+      "සඳහා",
+      "වෙත",
+      "මත",
+      "තුළ",
+      "දැන්",
+      "ඒක",
+      "මේක",
+      "ඕන",
+      "ඉතින්"
+    ],
+    "roman": [
+      "mama",
+      "mage",
+      "mata",
+      "mawa",
+      "api",
+      "ape",
+      "apita",
+      "oya",
+      "oyage",
+      "oyata",
+      "eyaa",
+      "eyage",
+      "eka",
+      "meka",
+      "ekak",
+      "ekata",
+      "kawadda",
+      "koheda",
+      "kohomada",
+      "kiyada",
+      "mokakda",
+      "monawada",
+      "thiyenawa",
+      "tiyenawa",
+      "ithin",
+      "onima"
+    ]
+  },
+  "frames": {
+    "script": [
+      "මට කියන්න",
+      "කියන්න බලන්න",
+      "මට මතකද",
+      "මතකද",
+      "කී වතාවක්",
+      "කීවතාවක්",
+      "මොන වගේද"
+    ],
+    "roman": [
+      "mata kiyanna",
+      "kiyanna balanna",
+      "mata mathakada",
+      "mathakada",
+      "ki wathawak"
+    ]
+  },
+  "dates": {
+    "weekdays": [
+      "සඳුදා",
+      "අඟහරුවාදා",
+      "බදාදා",
+      "බ්‍රහස්පතින්දා",
+      "සිකුරාදා",
+      "සෙනසුරාදා",
+      "ඉරිදා"
+    ],
+    "months": [
+      "දුරුතු",
+      "නවම්",
+      "මැදින්",
+      "බක්",
+      "වෙසක්",
+      "පොසොන්",
+      "ඇසළ",
+      "නිකිණි",
+      "බිනර",
+      "වප්",
+      "ඉල්",
+      "උඳුවප්"
+    ],
+    "today": [
+      "අද",
+      "ada dawase"
+    ],
+    "yesterday": [
+      "ඊයේ",
+      "ඊයෙ",
+      "iye",
+      "iyey"
+    ],
+    "tomorrow": [
+      "හෙට",
+      "heta",
+      "hetta"
+    ],
+    "day_before_yesterday": [
+      "පෙරේදා",
+      "pereda",
+      "peredha"
+    ],
+    "day_after_tomorrow": [
+      "අනිද්දා",
+      "anidda",
+      "aniddha"
+    ],
+    "n_days_ago": [
+      "{n} දවසකට කලින්",
+      "{n} දිනකට පෙර",
+      "{n} dawasakata kalin",
+      "{n} dinakata pera"
+    ],
+    "n_weeks_ago": [
+      "{n} සතියකට කලින්",
+      "{n} සතියකට පෙර",
+      "{n} sathiyakata kalin",
+      "{n} sathiyakata pera"
+    ],
+    "n_months_ago": [
+      "{n} මාසයකට කලින්",
+      "{n} මාසයකට පෙර",
+      "{n} masayakata kalin",
+      "{n} masayakata pera"
+    ],
+    "last_week": [
+      "පසුගිය සතියේ",
+      "ගිය සතියේ",
+      "pasugiya sathiye",
+      "giya sathiye"
+    ],
+    "this_week": [
+      "මේ සතියේ",
+      "මෙම සතියේ",
+      "me sathiye"
+    ],
+    "last_month": [
+      "පසුගිය මාසයේ",
+      "ගිය මාසේ",
+      "pasugiya masaye",
+      "giya mase"
+    ],
+    "this_month": [
+      "මේ මාසයේ",
+      "මෙම මාසයේ",
+      "me masaye",
+      "me mase"
+    ],
+    "next": [
+      "ඊළඟ",
+      "ලබන"
+    ],
+    "last": [
+      "පසුගිය",
+      "ගිය"
+    ]
+  },
+  "digits": "0123456789",
+  "negators": [
+    "නැහැ",
+    "නෑ",
+    "නැත",
+    "නොවේ",
+    "nehe",
+    "nae",
+    "nowe"
+  ],
+  "watch": [
+    "දැක්කා",
+    "බැලුවා",
+    "දැක්කෙමි",
+    "බැලුවෙමි",
+    "dakka",
+    "baluwa",
+    "dakkaa",
+    "baluwe"
+  ]
+}

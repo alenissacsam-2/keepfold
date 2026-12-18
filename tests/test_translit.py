@@ -1,5 +1,7 @@
 """The Brahmic scripts to Latin, and the loose skeleton both sides share."""
 
+import unicodedata
+
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
@@ -285,6 +287,76 @@ def test_punjabi_in_gurmukhi_and_hindi_in_devanagari_share_a_skeleton(gurmukhi, 
     assert sk(gurmukhi) == sk(devanagari)
 
 
+# ---- Sinhala: its block is laid out its own way, so it has its own table ----------------------
+# (script word, the Singlish spelling, a common variant of it): w/v, aa/a, th/t, dh/d, ee/ii, sh/s
+SINHALA_PAIRS = [
+    ("කොහොමද", "kohomada", "kohomadha"),
+    ("ගෙදර", "gedara", "gedhara"),
+    ("යනවා", "yanawa", "yanava"),
+    ("පාසල", "paasala", "pasala"),
+    ("විභාගය", "vibhagaya", "wibhagaya"),
+    ("පොත", "potha", "pota"),
+    ("පරීක්ෂණය", "pareekshanaya", "parikshanaya"),
+    ("හෙට", "heta", "hetta"),
+    ("දුරකථනය", "durakathanaya", "durakatanaya"),
+    ("ගණිතය", "ganithaya", "ganitaya"),
+    ("උදේ", "ude", "udhe"),
+    ("ලංකා", "lanka", "lankaa"),
+    ("ශ්\u200dරී", "sri", "shri"),
+    ("ඇත", "aetha", "aeta"),
+    ("අඹ", "amba", "ambaa"),
+    ("කඳ", "kanda", "kandha"),
+    ("අඟහරුවාදා", "angaharuwadha", "angaharuwada"),
+    ("විශ්වවිද්\u200dයාලය", "viswavidyalaya", "vishwavidyalaya"),
+]
+
+
+@pytest.mark.parametrize(("script", "typed", "variant"), SINHALA_PAIRS)
+def test_sinhala_and_its_singlish_spellings_share_a_skeleton(script, typed, variant):
+    assert sk(script) == sk(typed) == sk(variant)
+
+
+def test_sinhala_words_in_latin():
+    assert to_latin(normalize_for_search("ශ්\u200dරී ලංකා")) == "shrii lankaa"
+    assert to_latin("ගෙදර") == "gedara"
+    assert to_latin("ඟ ඬ ඳ ඹ") == "nga nda nda mba"  # the prenasalised letters, an inherent a each
+    assert to_latin("ඇ ඈ ඥ") == "ae ae gna"
+    assert to_latin("සිංහල") == "sinhala"  # anusvara n; no inherent a dropped
+
+
+@pytest.mark.parametrize(
+    ("with_zwj", "without"),
+    [("ශ්\u200dරී", "ශ්රී"), ("ක්\u200dරම", "ක්රම"), ("ක්\u200dෂ", "ක්ෂ")],
+)
+def test_a_sinhala_conjunct_reads_the_same_with_and_without_the_zwj(with_zwj, without):
+    assert sk(with_zwj) == sk(without)
+    assert sk("ක්\u200dරම") == sk("krama")
+
+
+def test_sinhala_meets_the_hindi_and_marathi_spelling_of_a_shared_word():
+    assert sk("ලංකා") == sk("लंका")
+    assert sk("ශ්\u200dරී") == sk("श्री")
+    assert sk("විද්\u200dයා") == sk("विद्या")
+    assert sk("සභා") == sk("सभा")
+
+
+def test_every_assigned_sinhala_letter_and_sign_reads_as_latin():
+    for cp in range(0x0D80, 0x0DCA):  # the letters, then the signs, which follow a consonant
+        if unicodedata.category(chr(cp)) in ("Lo", "Mc", "Mn"):
+            assert to_latin(chr(cp)).strip(), hex(cp)
+    for cp in [*range(0x0DCF, 0x0DE0), 0x0DF2, 0x0DF3]:
+        if unicodedata.category(chr(cp)) in ("Mc", "Mn"):
+            assert to_latin("ක" + chr(cp)) not in ("ka", " "), hex(cp)
+    assert to_latin("ක්") == "k"  # al-lakuna kills the inherent a
+
+
+def test_sinhala_words_stay_apart_and_stay_words_of_the_block():
+    assert not meets("පොත", "pasala")
+    assert columns("", "ගෙදර යනවා")[1] == f"{sk('ගෙදර')} {sk('යනවා')}"
+    assert not columns("ගෙදර යනවා", "")[2].strip()  # the latin column drops Sinhala words
+    assert to_latin("മലയാളം ගෙදර") == "malayaalam gedara"  # two blocks, two words
+
+
 def test_a_tamil_word_is_one_spelling_a_sound_of_its_letters_and_a_doubled_letter_one_sound():
     assert to_latin("தமிழ்") == "tamizh"
     assert to_latin("கக") == "kaka kaga kaha gaka gaga gaha haka haga haha"
@@ -308,6 +380,14 @@ def test_to_latin_of_what_it_returned_is_unchanged_over_the_nine_blocks(text):
     assert to_latin(once) == once
     assert skeleton(once) == skeleton(text)
     assert skeleton(skeleton(text)) == skeleton(text)
+
+
+@settings(max_examples=300, deadline=None)
+@given(st.text(alphabet=st.characters(min_codepoint=0x0D80, max_codepoint=0x0DFF), max_size=40))
+def test_to_latin_of_what_it_returned_is_unchanged_over_the_sinhala_block(text):
+    once = to_latin(text)
+    assert to_latin(once) == once
+    assert skeleton(once) == skeleton(text)
 
 
 def test_words_of_two_blocks_with_no_space_between_stay_two_words():
