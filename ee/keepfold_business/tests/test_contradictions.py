@@ -222,9 +222,14 @@ def test_a_propose_costs_about_the_same_with_200_open_appends(w, monkeypatch):
     import time
 
     monkeypatch.setattr(queue, "PER_PROPOSER", 10_000)
-    took = []
+    parsed = []
+    real_loads = queue.json.loads
+    monkeypatch.setattr(
+        queue.json, "loads", lambda *a, **k: parsed.append(1) or real_loads(*a, **k)
+    )
+    reads = []  # json parses per propose (the new record, the event, the audit row...)
     for i in range(200):
-        t = time.perf_counter()
+        parsed.clear()
         got = w.propose(
             w.b,
             tool="keepfold_patch",
@@ -233,12 +238,12 @@ def test_a_propose_costs_about_the_same_with_200_open_appends(w, monkeypatch):
                 f"{i}"
             ),
         )
-        took.append(time.perf_counter() - t)
+        reads.append(len(parsed))
         assert got.get("id"), got
-    first, last = sorted(took[:10])[5], sorted(took[-10:])[5]  # medians: a busy PC spikes
-    # what is left of the growth is the queue's own read of every open record (one file open
-    # each, to count the caps), not the conflict check: that is timed alone below
-    assert last < 2.5 * first, (first, last)
+    # a clock ratio of two proposes is no test: the queue stats every open record (linear by
+    # design) while a propose is mostly fsync, so the ratio moves with the disk (4.1 ms to 17.1 ms
+    # on a macOS runner). What must not grow is the parsing: a record is read once, not per propose.
+    assert max(reads[-10:]) <= max(reads[:10]), reads
     with seams.acting_as(access.SYSTEM):
         rows_, vault = queue._rows("ops", w.vault()), w.vault()
         t = time.perf_counter()

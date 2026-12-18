@@ -217,9 +217,14 @@ def test_the_check_waits_a_minute_and_runs_once_a_day(mk, monkeypatch):
     st.sync(cat)
     st.release()
     calls: list[int] = []
-    monkeypatch.setattr(
-        IndexStore, "_run_check", lambda self, con: calls.append(1) or False
-    )  # False: no damage
+
+    def count_mine(self, con):
+        # the patch is on the class: a store a test of this worker left open may run its own check here
+        if self.vault.root == v.root:
+            calls.append(1)
+        return False  # no damage
+
+    monkeypatch.setattr(IndexStore, "_run_check", count_mine)
     st.db  # noqa: B018  (the default delay: 60 s)
     time.sleep(0.3)
     assert not calls
@@ -258,7 +263,14 @@ def test_a_check_that_finds_the_lock_held_stamps_once_it_is_free(mk, monkeypatch
     st.sync(cat)
     st.release()
     ran = threading.Event()
-    monkeypatch.setattr(IndexStore, "_run_check", lambda self, con: ran.set() or False)
+
+    def ran_mine(self, con):
+        # the patch is on the class: a store a test of this worker left open may run its own check here
+        if self.vault.root == v.root:
+            ran.set()
+        return False
+
+    monkeypatch.setattr(IndexStore, "_run_check", ran_mine)
     monkeypatch.setattr(index_store, "CHECK_DELAY_S", 0)
     with st.lock:  # the opener's hold, made long
         st.db  # noqa: B018
