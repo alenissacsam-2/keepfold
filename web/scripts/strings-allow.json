@@ -288,9 +288,12 @@
     "B C"
   ],
   "src/dash/brain/keys.ts": [
-    "ArrowLeft ArrowRight ArrowUp ArrowDown + - 0 Escape Backspace [ ] F A M G S",
+    "ArrowLeft ArrowRight ArrowUp ArrowDown + - 0 Escape Backspace [ ] F A M G R S",
     "ArrowLeft ArrowRight ArrowUp ArrowDown + - 0",
-    "A M G S"
+    "A M G R S"
+  ],
+  "src/dash/brain/HoverCard.tsx": [
+    "off"
   ],
   "src/dash/home/model.ts": [
     "Let's work on the open loop [[{}]] from Keepfold."
