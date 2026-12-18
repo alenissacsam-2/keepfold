@@ -544,7 +544,7 @@ uniform mat4 uVP; uniform vec2 uView; uniform vec4 uWave, uSize; uniform vec3 uD
 uniform float uDpr, uRefZ, uFogNear, uFogK, uFlash, uMinS, uMaxS, uTime, uPulse, uBreath, uPop, uWaveK;
 uniform int uPick, uSprite;
 ${ARR}
-out vec2 vUV; out vec4 vCol, vFx; out float vHub, vPulse, vFl, vCoc, vHalf, vBig; flat out int vId;
+out vec2 vUV; out vec4 vCol, vFx; out float vHub, vPulse, vFl, vCoc, vHalf, vBig, vSun; flat out int vId;
 void main() {
   vec4 lt = uSprite == 1 ? vec4(0.0, 0.0, 0.0, 1.0) : lobeT(aLobe);
   vec3 wp = aPos * lt.w + lt.xyz + (uSprite == 1 ? vec3(0.0) : offOf(float(gl_InstanceID)));
@@ -566,6 +566,7 @@ void main() {
   float coc = uSprite == 1 ? 0.0 : clamp(abs(c.w - uDof.x) / uDof.y, 0.0, 1.0) * uDof.z, ck = 1.0 + 1.5 * coc;
   s *= (1.0 + aFx.w + fl + 0.35 * wave) * ck;
   float galA = 1.0;
+  vSun = uSprite == 0 && aGal > 0.5 && aGal < 1.5 ? uMorph : 0.0;  // a sun's body: the galaxy takes its cell ring away
   if (uSprite == 0 && uMorph > 0.0 && aGal > 0.5) {
     vec2 g = aGal < 1.5 ? vec2(1.7, 1.0) : aGal < 2.5 ? vec2(0.6, 0.6) : aGal < 3.5 ? vec2(0.8, 0.4) : vec2(0.8, 0.65);
     s *= mix(1.0, g.x, uMorph);
@@ -584,7 +585,7 @@ void main() {
 }`;
   const POINT_FS = `#version 300 es
 precision highp float; precision highp int;
-in vec2 vUV; in vec4 vCol, vFx; in float vHub, vPulse, vFl, vCoc, vHalf, vBig; flat in int vId;
+in vec2 vUV; in vec4 vCol, vFx; in float vHub, vPulse, vFl, vCoc, vHalf, vBig, vSun; flat in int vId;
 uniform int uPick, uSprite; uniform float uBloom, uCoreW, uCorona, uThr, uMoat, uHalo, uGlow, uTime, uDpr, uNodeK; out vec4 o;
 float arm(vec2 p, float len, float sg) { return exp(-p.y * p.y / (2.0 * sg * sg)) * pow(max(0.0, 1.0 - abs(p.x) / len), 1.5); }
 void main() {
@@ -620,7 +621,7 @@ void main() {
   // overview); v2 keeps the ring
   float halo = vFx.x <= 0.0 ? 0.0 : uCoreW > 0.4 ? exp(-d * 1.6) * uHalo * 0.6 * vPulse * (1.0 - vCoc)
     : exp(-pow((d - 2.1) / 0.3, 2.0)) * uHalo * vPulse;
-  float cell = vHub * exp(-pow((d - 1.7) / 0.16, 2.0)) * 0.3 * (1.0 - 0.7 * vBig);
+  float cell = vHub * exp(-pow((d - 1.7) / 0.16, 2.0)) * 0.3 * (1.0 - 0.7 * vBig) * (1.0 - vSun);
   float a = vCol.a * (1.0 + vFl);
   // bloom: a big hub's disc would bloom by its area and wash its region out, so it blooms less
   float nk = uSprite == 1 ? 1.0 : uNodeK;
