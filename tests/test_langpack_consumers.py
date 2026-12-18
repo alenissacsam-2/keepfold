@@ -1,5 +1,5 @@
 """What reads the language packs: Bengali, Urdu, Marathi, Telugu, Tamil, Nepali, Gujarati, Kannada,
-Odia, Punjabi (Gurmukhi) and Sinhala, in script and
+Odia, Punjabi (Gurmukhi), Sinhala and Assamese, in script and
 romanised. Each language is run through every consumer with made-up sentences and a fixed today
 (a Friday, 2026-12-18): dates, reldates, query words and frames, a negated line, a watch question
 and the form the markers name. The pack lists themselves are checked for hygiene, and against the
@@ -18,7 +18,7 @@ from keepfold.semantic import query_words
 
 TODAY = date(2026, 12, 18)  # a Friday
 _D = timedelta(days=1)
-CODES = ("bn", "ur", "mr", "te", "ta", "ne", "gu", "kn", "or", "pa", "si")
+CODES = ("bn", "ur", "mr", "te", "ta", "ne", "gu", "kn", "or", "pa", "si", "as")
 
 # per language and kind: (script text, roman text or None); a roman half the pack has no words
 # for is None. Every sentence is made up for this test.
@@ -34,6 +34,7 @@ YESTERDAY = {
     "or": ("ଗତକାଲି", "gatakali"),
     "pa": ("ਬੀਤੇ ਕੱਲ੍ਹ", None),
     "si": ("ඊයේ", "iye"),
+    "as": ("যোৱাকালি", "jowakali"),
 }
 TOMORROW = {
     "bn": ("আগামীকাল", "agamikal"),
@@ -47,6 +48,7 @@ TOMORROW = {
     "or": ("ଆସନ୍ତାକାଲି", "asantakali"),
     "pa": ("ਭਲਕੇ", "bhalke"),
     "si": ("හෙට", "heta"),
+    "as": ("কাইলৈ", "kailoi"),
 }
 THIS_WEEK = {
     "bn": ("এই সপ্তাহে", "ei soptahe"),
@@ -60,6 +62,7 @@ THIS_WEEK = {
     "or": ("ଏହି ସପ୍ତାହରେ", "ei saptahare"),
     "pa": ("ਇਸ ਹਫ਼ਤੇ", "is hafte"),
     "si": ("මේ සතියේ", "me sathiye"),
+    "as": ("এই সপ্তাহত", "ei soptahot"),
 }
 THREE_DAYS_AGO = {
     "bn": ("3 দিন আগে", "3 din age"),
@@ -73,6 +76,7 @@ THREE_DAYS_AGO = {
     "or": ("3 ଦିନ ପୂର୍ବେ", "3 dina purbe"),
     "pa": ("3 ਦਿਨ ਪਹਿਲਾਂ", "3 din pehlan"),
     "si": ("3 දවසකට කලින්", "3 dawasakata kalin"),
+    "as": ("3 দিন আগতে", "3 din agote"),
 }
 # (question: pack stopwords round one topic, the topic words it leaves)
 TOPIC = {
@@ -120,6 +124,10 @@ TOPIC = {
         ("මගේ භෞතික සටහන කොහෙද තියෙනවා", ["භෞතික", "සටහන"]),
         ("mage optics tutorial koheda thiyenawa", ["optics", "tutorial"]),
     ),
+    "as": (
+        ("মোৰ ফিজিক্স নোট কেতিয়া আছে", ["ফিজিক্স", "নোট"]),
+        ("mor optics tutorial kitia ase", ["optics", "tutorial"]),
+    ),
 }
 FRAME = {
     "bn": (
@@ -163,6 +171,10 @@ FRAME = {
         ("මට කියන්න භෞතික සටහන", ["භෞතික", "සටහන"]),
         ("mata kiyanna optics tutorial", ["optics", "tutorial"]),
     ),
+    "as": (
+        ("মোক কোৱা ফিজিক্স নোট", ["ফিজিক্স", "নোট"]),
+        ("moak kua optics tutorial", ["optics", "tutorial"]),
+    ),
 }
 # (a line, the negator the pack gives for it): the line with the negator added says the opposite
 NEGATED = {
@@ -177,6 +189,7 @@ NEGATED = {
     "or": (("ମୁଁ ପ୍ରତିଦିନ ଚା ପିଏ", "ନାହିଁ"), ("mu pratidina cha pie", "nuhen")),
     "pa": (("ਮੈਂ ਰੋਜ਼ ਚਾਹ ਪੀਂਦਾ ਹਾਂ", "ਨਹੀਂ"), None),
     "si": (("මම දිනපතා තේ බොනවා", "නැහැ"), ("mama dinapatha tea bonawa", "nehe")),
+    "as": (("মই ৰোজ চাহ খাওঁ", "নহয়"), ("moi roj sah khau", "nohoy")),
 }
 # a question about the person's own watching: a date, stopwords, a watch form and no topic
 WATCH = {
@@ -191,6 +204,7 @@ WATCH = {
     "or": ("ଗତକାଲି ମୁଁ କଣ ଦେଖିଲି", "gatakali mu kana dekhili"),
     "pa": ("ਬੀਤੇ ਕੱਲ੍ਹ ਮੈਂ ਕੀ ਦੇਖਿਆ", "pichhle hafte tusi kihda dekhya"),
     "si": ("ඊයේ මම මොනවද දැක්කා", "iye mama monawada dakka"),
+    "as": ("যোৱাকালি মই কি দেখিলোঁ", "jowakali moi kon video dekhilu"),
 }
 FORM = {
     "bn": (("আমি আজ স্কুলে গিয়েছি", "bn-beng"), ("ami ajke school gechi", "bn-roman")),
@@ -204,6 +218,7 @@ FORM = {
     "or": (("ମୁଁ ଘରକୁ ଯାଉଛି", "or-orya"), ("mora phone kebe thila", "or-roman")),
     "pa": (("ਮੈਂ ਘਰ ਜਾ ਰਿਹਾ ਹਾਂ", "pa-guru"), ("tusi kithe ho phone haiga", "pa-roman")),
     "si": (("මම ගෙදර යනවා", "si-sinh"), ("mama gedara yanawa", "si-roman")),
+    "as": (("মই ঘৰলৈ গৈছোঁ", "as-beng"), ("moi ghorot nohoy", "as-roman")),
 }
 
 

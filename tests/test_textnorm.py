@@ -226,3 +226,12 @@ def test_full_width_latin_and_digits_fold_to_ascii():
     assert norm("ＡＰＩ数据") == "API数据"
     assert norm(norm("Ｚａ０")) == "Za0"
     assert norm("＠＿") == "＠＿"  # only letters and digits fold
+
+
+def test_assamese_ra_and_wa_fold_to_the_bengali_letters():
+    """Assamese ৰ and ৱ are typed as Bengali র and ব on a Bengali keyboard, and back."""
+    assert norm("অসমৰ") == norm("অসমর") == "অসমর"
+    assert norm("গুৱাহাটী") == norm("গুবাহাটী") == "গুবাহাটী"
+    assert norm(norm("ৰৱ")) == norm("ৰৱ") == "রব"
+    assert WORD_RE.findall(norm("অসমৰ ৱাইফাই")) == ["অসমর", "বাইফাই"]  # whole words, not cut at ৰ or ৱ
+    assert norm("বাংলা রবীন্দ্রনাথ") == "বাংলা রবীন্দ্রনাথ"  # Bengali text is left as it is

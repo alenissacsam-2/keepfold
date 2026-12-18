@@ -130,9 +130,10 @@ def search_cols(names: tuple[str, str, str], heads: list[str], body: str) -> tup
     return cols, rest
 
 
-def phonetic(cols: list[str], rest: str) -> tuple[list[str], str]:
-    """([phon names, body, latin], the `phw` words) of a page whose search columns are `cols`."""
-    *phon, words = translit.columns(f"{cols[0]} {cols[1]}", rest)
+def phonetic(cols: list[str], rest: str, assamese: bool = False) -> tuple[list[str], str]:
+    """([phon names, body, latin], the `phw` words) of a page whose search columns are `cols`;
+    `assamese`: it holds ৰ or ৱ, so its Bengali-script words read as Assamese."""
+    *phon, words = translit.columns(f"{cols[0]} {cols[1]}", rest, assamese)
     return phon, words
 
 
@@ -181,7 +182,7 @@ def derive(note: Note, catalog_entry: Any = None) -> Derived:
 
     days = reldates.tail(note.body)
     cols, rest = search_cols(names, heads, f"{note.body}\n{days}" if days else note.body)
-    phon, words = phonetic(cols, rest)
+    phon, words = phonetic(cols, rest, translit.assamese(title, names[1], names[2], note.body))
     return Derived(
         (title, names[1], " ".join(heads), names[2]), cols, phon, words, edges(note), parent, domain
     )

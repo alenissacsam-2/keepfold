@@ -112,10 +112,13 @@ _POINTED = re.compile("[{}]".format("".join(map(chr, [*_POINT_CODES, *range(0xFB
 # are their plain letter, so "duong" finds "đường" and "kasar" finds "ƙasar", the case kept;
 # Arabic kaf ك and yeh ي or alef maksura ى are the Persian ک and ی, the letters Persian and Urdu
 # keyboards type, so "کتاب" and "كتاب" meet (for every user: search engines do the same).
+# Assamese ৰ and ৱ (U+09F0, 09F1) are Bengali র and ব (U+09B0, 09AC): "অসমৰ" and "অসমর" meet.
 _FOLD = str.maketrans(
     {
         **dict.fromkeys(map(chr, (0x0622, 0x0623, 0x0625, 0x0671)), chr(0x0627)),
         chr(0x0643): chr(0x06A9),
+        chr(0x09F0): chr(0x09B0),
+        chr(0x09F1): chr(0x09AC),
         **dict.fromkeys(map(chr, (0x064A, 0x0649)), chr(0x06CC)),
         **{
             chr(a): b
@@ -157,7 +160,7 @@ def normalize_for_search(text: str) -> str:
     """NFC; legacy Malayalam chillus -> atomic; both nta spellings -> one; the Devanagari nukta
     and ZWJ/ZWNJ dropped; every decimal digit (Nd) -> its ASCII digit; Arabic and Hebrew points
     dropped; Arabic alef forms -> the bare alef; Arabic kaf and yeh -> the Persian ones; đ and
-    the Hausa hooked letters -> their plain letter.
+    the Hausa hooked letters -> their plain letter; Assamese ৰ ৱ -> Bengali র ব.
     Pure and idempotent; ASCII text is returned unchanged."""
     if text.isascii():  # O(1) in CPython: the common case costs nothing
         return text

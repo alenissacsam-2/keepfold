@@ -582,3 +582,61 @@ def test_a_word_with_one_reading_has_one_skeleton_as_before():
 def test_a_gurmukhi_addak_is_no_unit_for_the_dropped_a():
     assert to_latin("ਕੱਮਲਾ").startswith("kamla")  # an addak ("") once reached the drop rule
     assert meets("ਸਿੱਖ", "sikh")
+
+
+# ---- Assamese: Bengali script read as Assamese, Latin typed with x and w -----------------------
+# (script word, the Latin spelling, a variant of it)
+ASSAMESE_PAIRS = [
+    ("অসমীয়া", "asomiya", "oxomiya"),
+    ("অসম", "axom", "oxom"),
+    ("ভাষা", "bhaxa", "bhasa"),
+    ("গুৱাহাটী", "guwahati", "guwahaati"),
+    ("মই", "moi", "mai"),
+    ("তুমি", "tumi", "tumee"),
+    ("বিদ্যালয়", "bidyalay", "bidyaloy"),
+    ("পৰীক্ষা", "pariksha", "porixa"),
+    ("সাহিত্য", "xahitya", "sahitya"),
+    ("ৰাতিপুৱা", "ratipuwa", "raatipuwa"),
+    ("বজাৰ", "bajar", "wajar"),
+    ("শিক্ষক", "xikhyok", "sikhok"),
+]
+
+
+def as_sk(s: str) -> set[str]:
+    """The skeletons Assamese script gives a word: one for each way it is typed."""
+    return set(skeleton(normalize_for_search(s), assamese=True).split())
+
+
+@pytest.mark.parametrize(("script", "typed", "variant"), ASSAMESE_PAIRS)
+def test_assamese_and_its_latin_spellings_meet(script, typed, variant):
+    assert {sk(typed), sk(variant)} <= as_sk(script)
+
+
+def test_assamese_ra_and_wa_are_the_bengali_letters_and_are_not_lost_unnormalised():
+    assert as_sk("অসমৰ") == as_sk("অসমর") and sk("axomor") in as_sk("অসমৰ")
+    assert as_sk("গুৱাহাটী") == as_sk("গুবাহাটী") and sk("guwahati") in as_sk("গুবাহাটী")
+    assert to_latin("ৰ ৱ") == "r w" and to_latin("ৰাতি ৱাই") == "raati waai"
+
+
+def test_the_assamese_reading_is_only_for_a_page_that_holds_ra_or_wa():
+    from keepfold.translit import assamese
+
+    assert assamese("অসমৰ ভাষা") and assamese("ইংৰাজী") and assamese("x", "গুৱাহাটী")
+    assert not assamese("অসমর ভাষা") and not assamese("English text", "বাংলা ভাষা", "")
+
+
+def test_a_bengali_page_has_no_x_and_keeps_its_skeletons():
+    assert sk("axom") not in sk("অসম").split() and sk("bhaxa") != sk("ভাষা")
+    assert columns("অসম", "ভাষা") == columns("অসম", "ভাষা", False)
+    names, body, *_ = columns("অসম", "ভাষা", True)
+    assert sk("axom") in names.split() and sk("bhaxa") in body.split()
+
+
+def test_an_assamese_page_reads_its_other_scripts_as_before():
+    page = "অসম भारत"
+    assert columns(page, page, True)[1].split()[-1] == columns(page, page)[1].split()[-1]
+
+
+def test_an_assamese_word_gives_a_spelling_for_each_choice():
+    spelled = to_latin(normalize_for_search("অসমীয়া"), True).split()
+    assert len(spelled) == 12 and {"oxomiiyaa", "asamiiyaa", "asmiiyaa"} <= set(spelled)

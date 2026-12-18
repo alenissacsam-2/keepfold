@@ -33,6 +33,7 @@ LANGUAGES = {
     "or": ("Odia", ["Orya", "Latn"], ["0B00-0B7F"]),
     "pa": ("Punjabi", ["Guru", "Latn"], ["0A00-0A7F"]),
     "si": ("Sinhala", ["Sinh", "Latn"], ["0D80-0DFF"]),
+    "as": ("Assamese", ["Beng"], ["0980-09FF"]),
 }
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")  # Monday first, like date.weekday()
 OUT = Path(__file__).resolve().parent.parent / "src" / "keepfold" / "assets" / "lang"
