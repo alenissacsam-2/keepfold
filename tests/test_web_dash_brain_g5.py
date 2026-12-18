@@ -53,7 +53,7 @@ def test_screenshots_g5(tmp_path, url, demo, demo_stem):
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_quality_sets_the_dust_and_the_pixel_ratio_and_never_the_frame_rate(tmp_path, url, demo):
-    """Low, Balanced and High draw 4.5k, 9k and 14k dust points (the stem has none in the demo); Balanced is the default
+    """Low, Balanced and High draw 8k, 22k and 40k dust points (the stem has none in the demo); Balanced is the default
     and keeps the 1.5 ratio the engine always used; the Look form has a Quality choice with those three words."""
     q = f"{CTL}.quality"
     out = run(
@@ -79,9 +79,9 @@ def test_quality_sets_the_dust_and_the_pixel_ratio_and_never_the_frame_rate(tmp_
         init=app(demo),
     )
     v = out["by"]
-    assert v["tier0"] == ["balanced", 9000]
-    assert v["set_low"] == ["low", 4500, True]
-    assert v["set_high"] == ["high", 14000, True]
+    assert v["tier0"] == ["balanced", 22000]
+    assert v["set_low"] == ["low", 8000, True]
+    assert v["set_high"] == ["high", 40000, True]
     assert v["bad"] == "high"  # an unknown tier is ignored
     assert v["schema"] == ["choice", ["Low", "Balanced", "High"], "balanced"]
     clean(out)

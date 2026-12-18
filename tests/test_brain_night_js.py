@@ -84,3 +84,75 @@ console.log(JSON.stringify({
     # a style saved before marks and haze existed fills them from the preset it merges onto
     assert o["legacy"]["marks"] == d["marks"] and o["legacy"]["haze"] == d["haze"]
     assert o["legacy"]["shell"] == o["golgi"]["shell"]
+
+
+# a UV sphere of unit radius with outward normals: enough surface for the dust to land on
+SPHERE = r"""
+const mk = (nu, nv) => {
+  const pos = [], idx = [];
+  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+    const th = Math.PI * j / nv, ph = 2 * Math.PI * i / nu;
+    pos.push(Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph));
+  }
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+    const a = j * (nu + 1) + i, b = a + nu + 1;
+    idx.push(a, b, a + 1, a + 1, b, b + 1);
+  }
+  return [{ pos: new Float32Array(pos), nrm: new Float32Array(pos), idx: new Uint32Array(idx) }];
+};
+const sphere = mk(48, 32), box = { lo: [-1, -1, -1], hi: [1, 1, 1] };
+const pts = (d) => { const o = []; for (let i = 0; i < d.length; i += 7) o.push([d[i], d[i + 1], d[i + 2]]); return o; };
+"""
+
+
+def test_the_gyri_dust_is_seeded_and_leaves_real_gaps(tmp_path):
+    o = run(
+        SPHERE
+        + r"""
+const a = B.dustOf(sphere, 4000, true), b = B.dustOf(sphere, 4000, true), plain = B.dustOf(sphere, 4000, false);
+const same = a.length === b.length && a.every((v, i) => v === b[i]);
+const G = B.GYRI, cere = (p) => (p[1] - box.lo[1]) / 2 < G.stemY || ((p[1] - box.lo[1]) / 2 < G.cbY && (p[2] - box.lo[2]) / 2 < G.cbZ);
+const cortex = pts(a).filter((p) => !cere(p));
+// the field at every kept point of the cortex is at the threshold or above (float32 rounding aside)
+const low = cortex.filter((p) => G.field(p[0], p[1], p[2], box) < G.thr - 0.03).length;
+// the share of a plain (uniform) sample that the field would have rejected: the gaps
+const plainCortex = pts(plain).filter((p) => !cere(p));
+const rejected = plainCortex.filter((p) => G.field(p[0], p[1], p[2], box) < G.thr).length / plainCortex.length;
+// a gap is real: the kept points leave the cells of a coarse grid empty where the plain sample fills them
+const cells = (ps) => new Set(ps.map((p) => Math.floor(p[0] * 12) + ',' + Math.floor(p[1] * 12) + ',' + Math.floor(p[2] * 12))).size;
+console.log(JSON.stringify({ same, n: a.length / 7, plainN: plain.length / 7, low, rejected, kept: cortex.length, cellsGyri: cells(cortex), cellsPlain: cells(plainCortex), thr: G.thr }));
+""",
+        tmp_path,
+    )
+    assert o["same"] and o["n"] == 4000 and o["plainN"] == 4000  # the same seed, the same dust
+    assert o["low"] == 0  # no point sits near a fold's zero line
+    assert 0.35 < o["rejected"] < 0.65  # about half of the surface is a gap at the chosen threshold
+    assert o["cellsGyri"] < o["cellsPlain"]  # and the gaps are empty cells, not dim points
+
+
+def test_a_too_strict_field_still_gives_every_point(tmp_path):
+    o = run(
+        SPHERE
+        + r"""
+B.GYRI.thr = 1.1;  // nothing passes
+const d = B.dustOf(sphere, 500, true);
+let zero = 0;
+for (let i = 0; i < d.length; i += 7) if (!d[i] && !d[i + 1] && !d[i + 2]) zero++;
+console.log(JSON.stringify({ n: d.length / 7, zero }));
+""",
+        tmp_path,
+    )
+    assert o["n"] == 500 and o["zero"] == 0  # the tries run out and the last points are unfiltered
+
+
+def test_the_tiers_hold_8k_22k_and_40k_dust_and_the_alpha_cap_follows_the_look(tmp_path):
+    o = run(
+        r"""
+const P = Object.fromEntries(B.PRESETS.map((p) => [p.id, [B.LOOK.crisp(p.style), B.LOOK.dustCap(p.style)]]));
+console.log(JSON.stringify({ q: Object.fromEntries(Object.entries(B.QUALITY).map(([k, v]) => [k, v.dust])), P }));
+""",
+        tmp_path,
+    )
+    assert o["q"] == {"low": 8000, "balanced": 22000, "high": 40000}
+    for pid, (crisp, cap) in o["P"].items():
+        assert (crisp, cap) == ((True, 0.85) if pid in ("night", "dusk") else (False, 0.25)), pid

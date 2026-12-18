@@ -125,7 +125,8 @@
       'Sharpness and how much dust outlines the brain; the frame rate does not change.'),
   ];
   // the Quality tiers: dust points on the brain's shell, and the sharpest pixel ratio drawn
-  const QUALITY = { low: { dust: 4500, dpr: 1 }, balanced: { dust: 9000, dpr: 1.5 }, high: { dust: 14000, dpr: 2 } };
+  // (dense enough that the folds read as streams of points)
+  const QUALITY = { low: { dust: 8000, dpr: 1 }, balanced: { dust: 22000, dpr: 1.5 }, high: { dust: 40000, dpr: 2 } };
   // Overview cameras: azimuth in degrees from the brain's left side toward its face, elevation in
   // degrees, fill = the brain's share of the stage height, nudge = its shift right as a share of the
   // stage width. fill 0 is v3's camera (yaw 0.9, pitch 0.55, the whole bounding sphere in view).
@@ -350,7 +351,7 @@ void main() { o = vec4(texture(uTex, vT).rgb * uK, 0.0); }`;
   // and a 4x4 ordered dither of half a level, which keeps soft glows from banding
   const TONE_FS = `#version 300 es
 precision highp float;
-in vec2 vT; uniform sampler2D uScene, uBloom; uniform float uK, uVig; out vec4 o;
+in vec2 vT; uniform sampler2D uScene, uBloom; uniform float uK, uVig, uLift; out vec4 o;
 const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
 void main() {
   vec3 c = texture(uScene, vT).rgb + texture(uBloom, vT).rgb * uK;
@@ -358,7 +359,7 @@ void main() {
   c = m > 0.0 ? c * (t / m) : c;
   float luma = dot(c, vec3(0.2126, 0.7152, 0.0722)), sat = max(max(c.r, c.g), c.b) - min(min(c.r, c.g), c.b);
   c = max(mix(vec3(luma), c, 1.0 + 0.15 * (1.0 - clamp(sat * 2.0, 0.0, 1.0))), 0.0);
-  c += vec3(0.0157, 0.0235, 0.047) * (1.0 - smoothstep(0.0, 0.12, luma));
+  c += vec3(0.0157, 0.0235, 0.047) * (1.0 - smoothstep(0.0, 0.12, luma)) * uLift;  // uLift 0 in the night look: true black stays black
   vec2 q = vT - 0.5;
   c *= 1.0 - 0.25 * uVig * dot(q, q) * 2.0;
   ivec2 ip = ivec2(gl_FragCoord.xy) & 3;
@@ -376,13 +377,15 @@ void main() {
   float star = step(0.9965, h(cell)) * step(f.x, 1.0) * step(f.y, 1.0) * (0.05 + 0.17 * h(cell + 7.31));
   o = vec4(c + star * uDeep, 1.0);
 }`;
-  // v4 dust shell: points on the surface that twinkle; almost only the silhouette shows (round 2), so the
-  // brain's outline reads from any angle
+  // v4 dust shell: points on the surface. The soft looks twinkle and show almost only the silhouette (round 2); the
+  // crisp (night) look draws hard-edged discs: the front of the brain bright, the back faint, the rim a little brighter
+  // (the gyri are in the points' places, not in their light: see dustOf). uCrisp 0 to 1 blends the two; uCap is the
+  // most alpha a point reaches, uDens the soft looks' share of light, uTwinkle 0 under reduced motion.
   const DUST_VS = `#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in float aSeed;
-uniform mat4 uVP; uniform vec3 uEye; uniform float uTime, uDpr, uK;
+uniform mat4 uVP; uniform vec3 uEye; uniform float uTime, uDpr, uK, uCap, uCrisp, uDens, uTwinkle;
 out float vA;
-// gyri: the contour lines of a two-octave value noise wind like the brain's folds; the dust dims along them
+// soft looks, gyri: the contour lines of a two-octave value noise wind like the brain's folds; the dust dims along them
 float hash3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 float vnoise(vec3 p) {
   vec3 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
@@ -392,18 +395,25 @@ float vnoise(vec3 p) {
 void main() {
   vec4 c = uVP * vec4(aPos, 1.0);
   gl_Position = c;
-  float fc = dot(normalize(aNrm), normalize(uEye - aPos)), g = 1.0 - abs(fc);
-  float tw = 0.55 + 0.45 * sin(uTime * (0.6 + aSeed * 1.7) + aSeed * 40.0);
+  float fc = dot(normalize(aNrm), normalize(uEye - aPos)), g = 1.0 - abs(fc), ph = uTime * (0.6 + aSeed * 1.7) + aSeed * 40.0;
+  float eye = length(uEye - aPos), near = smoothstep(0.3, 1.6, eye);
   float n = 0.7 * vnoise(aPos * 6.0) + 0.3 * vnoise(aPos * 13.0 + 7.3);
   float fold = 0.04 + 0.96 * smoothstep(0.04, 0.17, abs(n - 0.5));
-  float far = smoothstep(1.2, 3.2, length(uEye - aPos));
-  vA = c.w < 0.05 ? 0.0 : min(0.25, 3.0 * uK * smoothstep(0.3, 1.6, length(uEye - aPos)) * (0.9 * fold * smoothstep(0.0, 0.4, fc) + pow(g, 4.0) * (0.4 + 0.6 * fold)) * tw);
-  gl_PointSize = (1.4 + 1.4 * aSeed) * (1.0 + 0.4 * far) * uDpr;
+  float soft = 3.0 * uK * near * (0.9 * fold * smoothstep(0.0, 0.4, fc) + pow(g, 4.0) * (0.4 + 0.6 * fold)) * mix(0.8, 0.55 + 0.45 * sin(ph), uTwinkle) * uDens;
+  float lit = 0.12 + 0.88 * smoothstep(-0.05, 0.45, fc), hard = uK * near * (lit + 0.25 * pow(g, 4.0)) * mix(1.0, 0.8 + 0.2 * sin(ph), uTwinkle);
+  vA = c.w < 0.05 ? 0.0 : min(uCap, mix(soft, hard, uCrisp));
+  float far = smoothstep(1.2, 3.2, eye);
+  gl_PointSize = mix((1.4 + 1.4 * aSeed) * (1.0 + 0.4 * far), 1.2 + 1.2 * aSeed, uCrisp) * uDpr;
 }`;
   const DUST_FS = `#version 300 es
 precision highp float;
-in float vA; uniform vec3 uTintC; out vec4 o;
-void main() { vec2 d = gl_PointCoord * 2.0 - 1.0; float r = dot(d, d); if (r > 1.0) discard; o = vec4(uTintC * vA * (1.0 - r), 0.0); }`;
+in float vA; uniform vec3 uTintC; uniform float uCrisp; out vec4 o;
+void main() {
+  vec2 d = gl_PointCoord * 2.0 - 1.0;
+  float r = dot(d, d);
+  if (r > 1.0) discard;
+  o = vec4(uTintC * vA * mix(1.0 - r, 1.0 - smoothstep(0.85, 1.0, sqrt(r)), uCrisp), 0.0);
+}`;
   // Arrangement on the GPU: a page moves with its lobe, p' = p·s + o, where the lobe's
   // centre goes out by `spread` from the brain centre and s = 1 - tightness pulls pages toward it.
   // uLobeC holds each lobe's centre (w = 0 without one, else the lobe's Growth scale g, 1 outside Growth,
@@ -1048,6 +1058,10 @@ void main() {
         gl.uniform1f(dustP.u.uTime, F.time);
         gl.uniform1f(dustP.u.uDpr, dpr);
         gl.uniform1f(dustP.u.uK, F.shellK * F.dustK);
+        gl.uniform1f(dustP.u.uCap, F.dustCap);
+        gl.uniform1f(dustP.u.uCrisp, F.night);
+        gl.uniform1f(dustP.u.uDens, F.night + (1 - F.night) * SOFT_DENS);
+        gl.uniform1f(dustP.u.uTwinkle, F.twinkle);
         gl.bindVertexArray(dustVao);
         gl.drawArrays(gl.POINTS, 0, S.dust.length / 7);
       }
@@ -1176,6 +1190,7 @@ void main() {
         gl.uniform1i(toneP.u.uBloom, 1);
         gl.uniform1f(toneP.u.uK, C.glow ? K.bloomK * F.bloom : 0);
         gl.uniform1f(toneP.u.uVig, F.vig);
+        gl.uniform1f(toneP.u.uLift, F.lift);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
       gl.disable(gl.BLEND);
@@ -1642,8 +1657,38 @@ void main() {
     };
   }
 
-  // v4 dust shell: n points on the meshes, area-weighted, from a fixed seed (x y z, normal, seed)
-  function dustOf(mesh, n) {
+  // The gyri of the crisp look, as a field over the surface that dustOf samples by rejection: a point stays where
+  // |sin(pi k s)| >= thr, s a warped three-octave value noise at `freq` (the cerebrum), so the kept points form winding
+  // streams with real dark gaps along the field's zero lines (k: stream count, thr: gap width; kept share about
+  // 1 - 2 asin(thr) / pi). The cerebellum (low and behind: below `cbY` and `cbZ` of the shell's box) has parallel folia,
+  // `folia` half-periods a unit of height, a little wavy; the stem stub (below `stemY`) keeps only a `stem` share of its points.
+  const GYRI = { k: 8, freq: 3.6, warp: 0.35, thr: 0.7, folia: 50, cbY: 0.44, cbZ: 0.39, stemY: 0.17, stem: 0.3, tries: 12 };
+  const lat = (x, y, z) => {  // a hash of one lattice point, 0 to 1
+    let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1274126177);
+    h = Math.imul(h ^ (h >>> 13), 1103515245);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+  function vnoise3(x, y, z) {
+    const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z), fx = x - ix, fy = y - iy, fz = z - iz;
+    const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), w = fz * fz * (3 - 2 * fz);
+    const l = (a, b, c) => lat(ix + a, iy + b, iz + c), m = (a, b, t) => a + (b - a) * t;
+    return m(m(m(l(0, 0, 0), l(1, 0, 0), u), m(l(0, 1, 0), l(1, 1, 0), u), v), m(m(l(0, 0, 1), l(1, 0, 1), u), m(l(0, 1, 1), l(1, 1, 1), u), v), w);
+  }
+  const fbm3 = (x, y, z) => 0.57 * vnoise3(x, y, z) + 0.29 * vnoise3(2 * x, 2 * y, 2 * z) + 0.14 * vnoise3(4 * x, 4 * y, 4 * z);
+  // the field at (x, y, z): 0 to 1, kept where it is at least GYRI.thr; `box` is the shell's {lo, hi}
+  GYRI.field = (x, y, z, box) => {
+    const uy = (y - box.lo[1]) / (box.hi[1] - box.lo[1] || 1), uz = (z - box.lo[2]) / (box.hi[2] - box.lo[2] || 1);
+    if (uy < GYRI.stemY) return lat(Math.round(x * 997), Math.round(y * 997), Math.round(z * 997)) < GYRI.stem ? 1 : 0;
+    if (uy < GYRI.cbY && uz < GYRI.cbZ) return Math.abs(Math.sin(Math.PI * GYRI.folia * (y + 0.03 * fbm3(x * 6, y * 6, z * 6))));
+    const f = GYRI.freq, w = GYRI.warp;
+    const qx = x * f + w * (fbm3(x * f + 11.7, y * f, z * f) - 0.5), qy = y * f + w * (fbm3(x * f, y * f + 5.3, z * f) - 0.5),
+      qz = z * f + w * (fbm3(x * f, y * f, z * f + 2.9) - 0.5);
+    return Math.abs(Math.sin(Math.PI * GYRI.k * fbm3(qx, qy, qz)));
+  };
+  // v4 dust shell: n points on the meshes, area-weighted, from a fixed seed (x y z, normal, seed). `gyri`: keep a point
+  // only where GYRI.field allows (rejection sampling: the same seed always gives the same dust; a field that rejects
+  // too much still gives n points, the last ones unfiltered after GYRI.tries n draws)
+  function dustOf(mesh, n, gyri) {
     let seed = 0x2545f491;
     const rnd = () => {
       seed = (seed + 0x6d2b79f5) | 0;
@@ -1651,10 +1696,11 @@ void main() {
       t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
-    const cum = [], ref = [];
+    const cum = [], ref = [], box = { lo: [Infinity, Infinity, Infinity], hi: [-Infinity, -Infinity, -Infinity] };
     let total = 0;
     for (const m of mesh) {
       const p = m.pos, idx = m.idx;
+      if (gyri) for (let k = 0; k < p.length; k++) { const d = k % 3; box.lo[d] = Math.min(box.lo[d], p[k]); box.hi[d] = Math.max(box.hi[d], p[k]); }
       for (let t = 0; t < idx.length; t += 3) {
         const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
         const ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2];
@@ -1664,19 +1710,22 @@ void main() {
       }
     }
     const out = new Float32Array(cum.length ? n * 7 : 0);
-    for (let s = 0; s < n && cum.length; s++) {
+    for (let s = 0, draws = 0; s < n && cum.length;) {
       const x = rnd() * total;
       let lo = 0, hi = cum.length - 1;
       while (lo < hi) { const md = (lo + hi) >> 1; if (cum[md] < x) lo = md + 1; else hi = md; }
       const m = ref[lo * 2], t = ref[lo * 2 + 1], p = m.pos, nr = m.nrm;
       let r1 = rnd(), r2 = rnd();
       if (r1 + r2 > 1) { r1 = 1 - r1; r2 = 1 - r2; }
-      const w = [1 - r1 - r2, r1, r2], o = s * 7;
+      const w = [1 - r1 - r2, r1, r2], o = s * 7, at = [0, 0, 0], nn = [0, 0, 0];
       for (let k = 0; k < 3; k++) {
         const v = m.idx[t + k] * 3;
-        for (let d = 0; d < 3; d++) { out[o + d] += w[k] * p[v + d]; out[o + 3 + d] += w[k] * nr[v + d]; }
+        for (let d = 0; d < 3; d++) { at[d] += w[k] * p[v + d]; nn[d] += w[k] * nr[v + d]; }
       }
+      if (gyri && ++draws <= GYRI.tries * n && GYRI.field(at[0], at[1], at[2], box) < GYRI.thr) continue;
+      for (let d = 0; d < 3; d++) { out[o + d] = at[d]; out[o + 3 + d] = nn[d]; }
       out[o + 6] = rnd();
+      s++;
     }
     return out;
   }
@@ -2351,9 +2400,9 @@ void main() {
     for (let k = 0; k < L; k++) { const c = centreOf(k); if (c) lobeC.set([c[0], c[1], c[2], 1], k * 4); }
     // the shell's dust, and a sparse sprinkle on the stem's tube (the same look, fainter)
     const tube = mesh.filter((m) => m.name === 'stem');
-    const dustFor = (q) => {
-      const n = QUALITY[q].dust;
-      let d = V3 && shell.length ? dustOf(shell, n) : new Float32Array(0);
+    const dustFor = (s) => {  // the dust of a style: its tier's count, in gyri streams for the crisp look
+      const n = QUALITY[s.quality].dust;
+      let d = V3 && shell.length ? dustOf(shell, n, crisp(s)) : new Float32Array(0);
       if (V3 && tube.length) {
         const td = dustOf(tube, Math.round(STEM_DUST * n)), both = new Float32Array(d.length + td.length);
         both.set(d);
@@ -2362,7 +2411,7 @@ void main() {
       }
       return d;
     };
-    const dust = dustFor(mergeStyle(DEFAULT_STYLE, opts.style).quality);
+    const dust = dustFor(mergeStyle(DEFAULT_STYLE, opts.style));
 
     // Shared scene for the renderers. TP and TFC are the arranged positions and control points.
     const COL = new Uint8Array(N * 4), FX = new Uint8Array(N * 4), PI = new Uint16Array(N);
@@ -2537,7 +2586,8 @@ void main() {
       pal = [rgb(colors.node), rgb(colors.grey), rgb(st.solid), rgb(st.learning), rgb(st.needs_refresh)]
         .concat(V3 ? LC : [], V3 ? SCATS.map((c) => rgb(STEM.colors[c], V3C.neutral)) : []);
       palCore = V3 ? pal.map((p) => p.map((v) => Math.round(v + (255 - v) * 0.15))) : pal;
-      C3 = { stage: f3(rgb(colors.stage)), body: f3(rgb(colors.body)), rim: f3(rgb(colors.rim)),
+      C3 = { stage: f3(rgb(crisp(style) ? V3C.stage : colors.stage)),  // the night look's stage is true black in both themes
+        body: f3(rgb(colors.body)), rim: f3(rgb(colors.rim)),
         node: f3(rgb(colors.node)), label: f3(rgb(colors.label)), glow: colors.glow !== false };
       for (const l of leads) l.lk = -1;
       paintGalaxy();
@@ -2550,13 +2600,13 @@ void main() {
     if (opts.alive === false) style.alive = false;  // the older option still works
     let camSpec = (presetOf(style) || {}).camera || CAM_DEFAULT;
     function styleTarget(s) {
-      const k = s.shellStrength, tint = s.shellTint === 'violet' ? SHELL_TINT.vivid : SHELL_TINT[s.palette] || SHELL_TINT.topic;
+      const k = s.shellStrength, tint = crisp(s) ? INK : s.shellTint === 'violet' ? SHELL_TINT.vivid : SHELL_TINT[s.palette] || SHELL_TINT.topic;
       return { nodeScale: s.nodeScale, contrast: s.sizeContrast, hub: s.hubBodies ? 1 : 0, glow: s.nodeGlow, dof: s.dof,
         fibK: s.fibreBrightness, fibW: s.fibreWidth, bundle: s.bundling, shimmer: s.shimmer ? 1 : 0, dend: s.dendrites ? 1 : 0,
         tightness: s.tightness, spread: s.spread, bloom: s.bloom, fog: s.fog, deep: s.background === 'deep' ? 1 : 0,
         nebula: s.nebula, vig: s.vignette, glass: s.shell === 'glass' ? k : 0, rim: s.shell === 'rim' ? k : 0,
         dust: s.shell === 'dust' ? k : 0, contour: s.shell === 'contour' ? k : 0, t0: tint[0], t1: tint[1], t2: tint[2],
-        hubK: s.hubScale, nodeK: s.nodeBrightness, fibSat: s.fibreSaturation };
+        hubK: s.hubScale, nodeK: s.nodeBrightness, fibSat: s.fibreSaturation, night: crisp(s) ? 1 : 0, cap: dustCapOf(s) };
     }
     const SV = styleTarget(style);
     let sAnim = null;
@@ -3147,6 +3197,7 @@ void main() {
         shell: V3 ? 0.12 : small ? 0.45 : 0.28, shellK: (1 - (1 - SPOT_DIM) * growK(t))
           * (V3 ? outside(eye) * (0.25 + 0.75 * Math.max(0, Math.min(1, (cam.dist - 1) / 1.6))) : 1) * (1 - morph),
         glassK: V3 ? SV.glass : 1, rimK: V3 ? SV.rim * 0.9 : 0, conK: V3 ? SV.contour * 0.5 : 0, dustK: V3 ? SV.dust : 0,
+        night: SV.night, dustCap: SV.cap, lift: 1 - SV.night, twinkle: reduced ? 0 : 1,
         tint: [SV.t0 / 255, SV.t1 / 255, SV.t2 / 255], deep: V3 ? SV.deep : 0, bloom: V3 ? SV.bloom : 1, vig: V3 ? SV.vig : 0,
         contours: small && !V3, look: V3 ? LOOK3 : LOOK2,
         sizeU: sizeU(), hubK: V3 ? SV.hubK : 1, nodeK: V3 ? SV.nodeK : 1, dof: [sq ? sq[2] : cam.dist, Rb * 0.9, V3 ? SV.dof * (1 - morph) : 0], glow: V3 ? SV.glow : 1,
@@ -4190,7 +4241,7 @@ void main() {
       const pc = presetOf(style);
       if (pc) setCamera(pc.camera);
       else if (prev.tightness !== style.tightness || prev.spread !== style.spread) rehome();
-      const recol = prev.palette !== style.palette || prev.saturation !== style.saturation;
+      const recol = prev.palette !== style.palette || prev.saturation !== style.saturation || crisp(prev) !== crisp(style);
       if (recol) { LC = paletteOf(style.palette, LC0, style.saturation, CENTRES); LABC = LC.map(labOf); recolor(); }
       // discrete changes cross-fade; a slider is its own continuity, so a drag restyles without copying
       // the colour buffers, and the trails restart only when the set of fibres changes
@@ -4198,7 +4249,7 @@ void main() {
       if (fibres || prev.palette !== style.palette) crossFade(() => restyle(), STYLE_MS);
       else if (recol || prev.linkBrightness !== style.linkBrightness || prev.linkWidth !== style.linkWidth) restyle();
       if (fibres && selected >= 0) startTrails(selected);
-      if (prev.quality !== style.quality) { R.setDust(dustFor(style.quality)); resize(); }
+      if (prev.quality !== style.quality || crisp(prev) !== crisp(style)) { R.setDust(dustFor(style)); resize(); }
       if (opts.onStyle) opts.onStyle(Object.assign({}, style));
       invalidate();
     }
@@ -4850,5 +4901,5 @@ void main() {
   }
 
   window.KeepfoldBrain = { mount, STYLE_SCHEMA, PRESETS, DEFAULT_STYLE, GROWTH, GALAXY, LENS, MORPH, CALLOUT, MEMORY,
-    mergeStyle, QUALITY, LOOK: { crisp, dustCap: dustCapOf } };
+    mergeStyle, QUALITY, LOOK: { crisp, dustCap: dustCapOf }, GYRI, dustOf };
 })();
