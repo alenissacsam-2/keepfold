@@ -341,3 +341,51 @@ def test_romanised_query_finds_a_bengali_or_tamil_page(root, query, want):
     note(root, "notes/mozhi.md", 'title: "தமிழ் மொழி"\n', "# தமிழ் மொழி\n\nதமிழ் என் மொழி.")
     note(root, "notes/ganapathi.md", 'title: "கணபதி"\n', "# கணபதி\n\nகணபதி கோவில்.")
     assert ids(semantic.recall(index(root), query, hops=0))[0] == want
+
+
+@pytest.fixture
+def urdu(root):
+    """Urdu pages (each holds an Urdu-only letter, so it has consonant keys) and an Arabic one."""
+    for name, title, body in (
+        ("kitab", "کتاب", "یہ میری کتاب ہے۔"),
+        ("nihari", "نہاری", "نہاری کیسے بناتے ہیں۔"),
+        ("kitabein", "کتابیں", "میری کتابیں الماری میں ہیں۔"),
+        ("fees", "فیس", "سکول کی فیس ہے۔"),
+        ("class-ur", "کلاس", "آج کلاس ہے۔"),
+        ("arabic", "الاكلات", "اسماء الاكلات في المطعم"),
+    ):
+        note(root, f"notes/{name}.md", f'title: "{title}"\n', f"# {title}\n\n{body}")
+    note(root, "notes/class-en.md", "title: Class\n", "# Class\n\nThe class starts at nine.")
+    return root
+
+
+@pytest.mark.parametrize(
+    "query, want",
+    [
+        ("kitab", "kitab"),  # Roman Urdu, a word the vault has never seen
+        ("nihari kaise banate", "nihari"),
+        ("किताबें", "kitabein"),  # Hindi finds the Urdu page of the same word
+    ],
+)
+def test_roman_urdu_and_hindi_find_the_urdu_page(urdu, query, want):
+    assert ids(semantic.recall(index(urdu), query, hops=0))[0] == want
+
+
+def test_a_two_letter_key_never_reaches_an_urdu_page(urdu):
+    assert "fees" not in hit_ids(urdu, "fee")
+
+
+def test_an_english_word_the_vault_has_keeps_its_english_page_first(urdu):
+    assert ids(semantic.recall(index(urdu), "class", hops=0))[0] == "class-en"
+
+
+def test_an_arabic_query_ranks_an_arabic_page_as_before(urdu):
+    assert ids(semantic.recall(index(urdu), "الاكلات", hops=0)) == ["arabic"]
+
+
+@pytest.mark.parametrize(
+    "query, count",
+    [("bharat ka itihas", 3), ("kitab nihari", 2), ("किताबें", 1)],
+)
+def test_a_key_adds_no_term_to_the_phonetic_arm(urdu, query, count):
+    assert len(semantic._phon_terms(index(urdu), query)) == count
