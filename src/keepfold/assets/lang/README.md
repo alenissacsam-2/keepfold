@@ -43,7 +43,7 @@ Every field except `@meta` is optional. A field that is missing means "this pack
 
 | Key | Meaning |
 |---|---|
-| `schwa` | What a consonant's inherent vowel reads, and whether it is dropped as in Hindi (at the end of a word and between a vowel plus consonant and a consonant plus vowel): `"a"` keeps it, `"o-drop"` reads it o and drops it. Missing: `"a"` |
+| `schwa` | What a consonant's inherent vowel reads, and whether it is dropped as in Hindi (at the end of a word and between a vowel plus consonant and a consonant plus vowel): `"a"` keeps it, `"o-drop"` reads it o and drops it, `"a-both"` gives both the dropped and the full reading (Gujarati and Gurmukhi are typed either way). Missing: `"a"` |
 | `overrides` | Code point (hex, as `"0982"`) to the Latin letters it reads. A list gives every sound the letter has, and the word gets one spelling for each (Tamil `"0B95": ["k", "g", "h"]`); a word with many such letters keeps only two spellings |
 
 Both change what is stored in the index, so an edit re-derives old indexes like the other `script` fields.
@@ -55,7 +55,7 @@ Both change what is stored in the index, so an edit re-derives old indexes like 
 | `code` | The language code. Must equal the file name |
 | `english` | The language's English name |
 | `name` | The language's own name (from CLDR) |
-| `scripts` | Unicode script codes in use, as in ISO 15924 (`Beng`, `Arab`, `Deva`, `Telu`, `Taml`, `Latn`) |
+| `scripts` | Unicode script codes in use, as in ISO 15924 (`Beng`, `Arab`, `Deva`, `Telu`, `Taml`, `Gujr`, `Knda`, `Orya`, `Guru`, `Latn`) |
 | `status` | `machine draft`: written by a model and not checked by a native speaker. A native review would change it and fill `reviewed` |
 | `reviewed` | Who checked the pack, and when. Empty while it is a machine draft |
 | `sources` | Where the data came from: `cldr` is the CLDR release (`"49.0.0"`); other keys name other sources |

@@ -78,3 +78,19 @@
 {"id": "neg-km-02", "q": "ឡានក្រុងលេខ ៣៨ ទៅផ្សារធំទេ", "lang": "km", "script": "khmr", "type": "adversarial", "rel": {}}
 {"id": "neg-km-03", "q": "krou rupvityea chhmuoh ey", "lang": "km", "script": "roman", "type": "adversarial", "rel": {}}
 {"id": "neg-km-04", "q": "lot akaharupakar prakas lik phal nov pel na", "lang": "km", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-gu-01", "q": "ખમણ ઢોકળાનું ખીરું ફ્રીજમાં કેટલા દિવસ રહે", "lang": "gu", "script": "gujr", "type": "adversarial", "rel": {}}
+{"id": "neg-gu-02", "q": "ટ્રેનની ટિકિટ ખોવાઈ જાય તો શું કરવું", "lang": "gu", "script": "gujr", "type": "adversarial", "rel": {}}
+{"id": "neg-gu-03", "q": "sabarmati riverfront ma cycle bhade kya male", "lang": "gu", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-gu-04", "q": "dandiya raas na kapda no bhav ketlo", "lang": "gu", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-kn-01", "q": "ಬಿಸಿಬೇಳೆ ಬಾತ್ ಪುಡಿ ಮನೆಯಲ್ಲಿ ಹೇಗೆ ತಯಾರಿಸುವುದು", "lang": "kn", "script": "knda", "type": "adversarial", "rel": {}}
+{"id": "neg-kn-02", "q": "ಎಟಿಎಂ ಕಾರ್ಡ್ ಕಳೆದುಹೋದರೆ ಏನು ಮಾಡಬೇಕು", "lang": "kn", "script": "knda", "type": "adversarial", "rel": {}}
+{"id": "neg-kn-03", "q": "mysuru dasara jamboo savari ge ticket booking hege", "lang": "kn", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-kn-04", "q": "nandi betta ge bus timing yaavaga", "lang": "kn", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-or-01", "q": "ଛେନା ପୋଡ଼ା ଓଭେନ ନ ଥିଲେ କେମିତି ତିଆରି କରିବି", "lang": "or", "script": "orya", "type": "adversarial", "rel": {}}
+{"id": "neg-or-02", "q": "ରଥଯାତ୍ରା ଦିନ ପୁରୀରେ ହୋଟେଲ ଭଡ଼ା କେତେ", "lang": "or", "script": "orya", "type": "adversarial", "rel": {}}
+{"id": "neg-or-03", "q": "chilika re boat ticket online kemiti kinibi", "lang": "or", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-or-04", "q": "nss camp re mobile charge karibaku bijuli milibaki", "lang": "or", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-pa-01", "q": "ਮੱਕੀ ਦੀ ਰੋਟੀ ਤਵੇ ਉੱਤੇ ਕਿਵੇਂ ਪਕਾਈਏ", "lang": "pa", "script": "guru", "type": "adversarial", "rel": {}}
+{"id": "neg-pa-02", "q": "ਦਰਬਾਰ ਸਾਹਿਬ ਵਿੱਚ ਠਹਿਰਨ ਲਈ ਕਮਰਾ ਕਿਵੇਂ ਬੁੱਕ ਕਰੀਏ", "lang": "pa", "script": "guru", "type": "adversarial", "rel": {}}
+{"id": "neg-pa-03", "q": "night bus di ticket cancel kive karni", "lang": "pa", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-pa-04", "q": "kabaddi ch points kive milde ne", "lang": "pa", "script": "roman", "type": "adversarial", "rel": {}}

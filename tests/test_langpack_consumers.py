@@ -1,4 +1,5 @@
-"""What reads the language packs: Bengali, Urdu, Marathi, Telugu, Tamil and Nepali, in script and
+"""What reads the language packs: Bengali, Urdu, Marathi, Telugu, Tamil, Nepali, Gujarati, Kannada,
+Odia and Punjabi (Gurmukhi), in script and
 romanised. Each language is run through every consumer with made-up sentences and a fixed today
 (a Friday, 2026-12-18): dates, reldates, query words and frames, a negated line, a watch question
 and the form the markers name. The pack lists themselves are checked for hygiene, and against the
@@ -17,7 +18,7 @@ from keepfold.semantic import query_words
 
 TODAY = date(2026, 12, 18)  # a Friday
 _D = timedelta(days=1)
-CODES = ("bn", "ur", "mr", "te", "ta", "ne")
+CODES = ("bn", "ur", "mr", "te", "ta", "ne", "gu", "kn", "or", "pa")
 
 # per language and kind: (script text, roman text or None); a roman half the pack has no words
 # for is None. Every sentence is made up for this test.
@@ -28,6 +29,10 @@ YESTERDAY = {
     "te": ("నిన్న", "ninna"),
     "ta": ("நேற்று", "netru"),
     "ne": ("हिजो", "hijo"),
+    "gu": ("ગઈકાલે", "gaikale"),
+    "kn": ("ನಿನ್ನೆ", "ninne"),
+    "or": ("ଗତକାଲି", "gatakali"),
+    "pa": ("ਬੀਤੇ ਕੱਲ੍ਹ", None),
 }
 TOMORROW = {
     "bn": ("আগামীকাল", "agamikal"),
@@ -36,6 +41,10 @@ TOMORROW = {
     "te": ("రేపు", "repu"),
     "ta": ("நாளை", "naalai"),
     "ne": ("भोलि", "bholi"),
+    "gu": ("આવતીકાલે", "avtikale"),
+    "kn": ("ನಾಳೆ", "nale"),
+    "or": ("ଆସନ୍ତାକାଲି", "asantakali"),
+    "pa": ("ਭਲਕੇ", "bhalke"),
 }
 THIS_WEEK = {
     "bn": ("এই সপ্তাহে", "ei soptahe"),
@@ -44,6 +53,10 @@ THIS_WEEK = {
     "te": ("ఈ వారం", "ee vaaram"),
     "ta": ("இந்த வாரம்", "intha vaaram"),
     "ne": ("यो हप्ता", "yo hapta"),
+    "gu": ("આ અઠવાડિયે", "aa athvadiye"),
+    "kn": ("ಈ ವಾರ", "ee vara"),
+    "or": ("ଏହି ସପ୍ତାହରେ", "ei saptahare"),
+    "pa": ("ਇਸ ਹਫ਼ਤੇ", "is hafte"),
 }
 THREE_DAYS_AGO = {
     "bn": ("3 দিন আগে", "3 din age"),
@@ -52,6 +65,10 @@ THREE_DAYS_AGO = {
     "te": ("3 రోజుల క్రితం", "3 rojula kritham"),
     "ta": ("3 நாட்களுக்கு முன்", "3 naatkalukku munbu"),
     "ne": ("3 दिन अघि", "3 din aghi"),
+    "gu": ("3 દિવસ પહેલાં", "3 divas pahela"),
+    "kn": ("3 ದಿನಗಳ ಹಿಂದೆ", "3 dinagala hinde"),
+    "or": ("3 ଦିନ ପୂର୍ବେ", "3 dina purbe"),
+    "pa": ("3 ਦਿਨ ਪਹਿਲਾਂ", "3 din pehlan"),
 }
 # (question: pack stopwords round one topic, the topic words it leaves)
 TOPIC = {
@@ -79,6 +96,22 @@ TOPIC = {
         ("मेरो भौतिक नोट कहिले छ", ["भौतिक", "नोट"]),
         ("mero optics tutorial kahile thiyo", ["optics", "tutorial"]),
     ),
+    "gu": (
+        ("મારા ફિઝિક્સ નોટ ક્યાં છે", ["ફિઝિક્સ", "નોટ"]),
+        ("mara optics tutorial kyan chhe", ["optics", "tutorial"]),
+    ),
+    "kn": (
+        ("ನನ್ನ ಭೌತಶಾಸ್ತ್ರ ಟಿಪ್ಪಣಿ ಎಲ್ಲಿ ಇದೆ", ["ಭೌತಶಾಸ್ತ್ರ", "ಟಿಪ್ಪಣಿ"]),
+        ("nanna optics tutorial elli ide", ["optics", "tutorial"]),
+    ),
+    "or": (
+        ("ମୋର ପଦାର୍ଥ ବିଜ୍ଞାନ ନୋଟ କେଉଁଠି ଅଛି", ["ପଦାର୍ଥ", "ବିଜ୍ଞାନ", "ନୋଟ"]),
+        ("mora optics tutorial kebe", ["optics", "tutorial"]),
+    ),
+    "pa": (
+        ("ਮੇਰਾ ਭੌਤਿਕੀ ਨੋਟ ਕਿੱਥੇ ਹੈ", ["ਭੌਤਿਕੀ", "ਨੋਟ"]),
+        ("tuhada optics tutorial kithe haiga", ["optics", "tutorial"]),
+    ),
 }
 FRAME = {
     "bn": (
@@ -102,6 +135,22 @@ FRAME = {
         ("मलाई भन्नुहोस् भौतिक नोट", ["भौतिक", "नोट"]),
         ("malai bhannus optics tutorial", ["optics", "tutorial"]),
     ),
+    "gu": (
+        ("મને કહો ફિઝિક્સ નોટ", ["ફિઝિક્સ", "નોટ"]),
+        ("mane kaho optics tutorial", ["optics", "tutorial"]),
+    ),
+    "kn": (
+        ("ನನಗೆ ಹೇಳು ಭೌತಶಾಸ್ತ್ರ ಟಿಪ್ಪಣಿ", ["ಭೌತಶಾಸ್ತ್ರ", "ಟಿಪ್ಪಣಿ"]),
+        ("nanage helu optics tutorial", ["optics", "tutorial"]),
+    ),
+    "or": (
+        ("ମୋତେ କୁହ ପଦାର୍ଥ ବିଜ୍ଞାନ ନୋଟ", ["ପଦାର୍ଥ", "ବିଜ୍ଞାନ", "ନୋଟ"]),
+        ("mote kaha optics tutorial", ["optics", "tutorial"]),
+    ),
+    "pa": (
+        ("ਮੈਨੂੰ ਦੱਸੋ ਭੌਤਿਕੀ ਨੋਟ", ["ਭੌਤਿਕੀ", "ਨੋਟ"]),
+        ("menu dasso optics tutorial", ["optics", "tutorial"]),
+    ),
 }
 # (a line, the negator the pack gives for it): the line with the negator added says the opposite
 NEGATED = {
@@ -111,6 +160,10 @@ NEGATED = {
     "te": (("నేను రోజూ టీ తాగుతాను", "లేదు"), ("nenu roju tea taagutanu", "ledu")),
     "ta": (("நான் தினமும் தேநீர் குடிக்கிறேன்", "இல்லை"), ("naan dhinamum tea kudikkiren", "illai")),
     "ne": (("म दिनहुँ चिया पिउँछु", "छैन"), ("ma dinhun chiya piunchhu", "chhaina")),
+    "gu": (("હું રોજ ચા પીઉં છું", "નથી"), ("hu roj chai piu chhu", "nathi")),
+    "kn": (("ನಾನು ದಿನಾ ಚಹಾ ಕುಡಿಯುತ್ತೇನೆ", "ಇಲ್ಲ"), ("naanu dina chaha kudiyuttene", "beda")),
+    "or": (("ମୁଁ ପ୍ରତିଦିନ ଚା ପିଏ", "ନାହିଁ"), ("mu pratidina cha pie", "nuhen")),
+    "pa": (("ਮੈਂ ਰੋਜ਼ ਚਾਹ ਪੀਂਦਾ ਹਾਂ", "ਨਹੀਂ"), None),
 }
 # a question about the person's own watching: a date, stopwords, a watch form and no topic
 WATCH = {
@@ -120,6 +173,10 @@ WATCH = {
     "te": ("నిన్న నేను ఏమిటి చూశాను", "ninna nenu emiti chusanu"),
     "ta": ("நேற்று நான் என்ன பார்த்தேன்", "netru neenga enna paarthen"),
     "ne": ("हिजो म कुन हेरें", "hijo timi kun video heren"),
+    "gu": ("ગઈકાલે મેં શું જોયું", "gaikale tame shu joyu"),
+    "kn": ("ನಿನ್ನೆ ನಾನು ಏನು ನೋಡಿದೆ", "ninne nanu enu nodide"),
+    "or": ("ଗତକାଲି ମୁଁ କଣ ଦେଖିଲି", "gatakali mu kana dekhili"),
+    "pa": ("ਬੀਤੇ ਕੱਲ੍ਹ ਮੈਂ ਕੀ ਦੇਖਿਆ", "pichhle hafte tusi kihda dekhya"),
 }
 FORM = {
     "bn": (("আমি আজ স্কুলে গিয়েছি", "bn-beng"), ("ami ajke school gechi", "bn-roman")),
@@ -128,6 +185,10 @@ FORM = {
     "te": (("నేను ఇంటికి వెళ్ళాను", "te-telu"), ("nenu intiki vellanu", "te-roman")),
     "ta": (("நான் வீட்டுக்கு போனேன்", "ta-taml"), ("enna romba nalla irukku", "ta-roman")),
     "ne": (("मेरो फोन घरमा छैन", "ne-deva"), ("mero phone gharma chhaina", "ne-roman")),
+    "gu": (("હું આજે શાળાએ ગયો", "gu-gujr"), ("mane aaje school javu chhe", "gu-roman")),
+    "kn": (("ನಾನು ಮನೆಗೆ ಹೋದೆ", "kn-knda"), ("nanna phone mane alli ide", "kn-roman")),
+    "or": (("ମୁଁ ଘରକୁ ଯାଉଛି", "or-orya"), ("mora phone kebe thila", "or-roman")),
+    "pa": (("ਮੈਂ ਘਰ ਜਾ ਰਿਹਾ ਹਾਂ", "pa-guru"), ("tusi kithe ho phone haiga", "pa-roman")),
 }
 
 
@@ -188,6 +249,14 @@ def test_a_weekday_and_a_month_name_come_from_the_pack():
     # "next Monday" names no past day, and the turn's day plus a week is what reldates reads
     assert dates.when(f"{nxt} {monday}", TODAY) is None
     assert [f.days for f in reldates.resolve(f"{nxt} {monday}.", TODAY)] == [(date(2026, 12, 21),)]
+
+
+@pytest.mark.parametrize("code", ("gu", "kn", "or", "pa"))
+def test_gujarati_kannada_odia_and_punjabi_read_a_last_weekday_and_a_month_with_a_year(code):
+    d = langpack.load(code)["dates"]
+    assert dates.when(f"{d['last'][0]} {d['weekdays'][0]}", TODAY) == span(date(2026, 12, 14))
+    assert dates.when(f"{d['months'][2]} 2026", TODAY) == (date(2026, 3, 1), date(2026, 3, 31))
+    assert dates.when(d["weekdays"][4], TODAY) is None  # a bare weekday is no date
 
 
 def test_a_bare_weekday_or_month_is_no_date():
@@ -380,6 +449,24 @@ def test_no_pack_word_is_one_english_hindi_or_malayalam_already_use(code):
         if w.casefold() in old
     }
     assert not clash
+
+
+# words an earlier draft of Gujarati, Kannada and Odia had, that Hindi, Malayalam or English
+# text already holds: "pan" (the PAN card), "mate", "pain", Hindi "kiye", "mele", "achhi",
+# Malayalam "idu", "ittu". Found by running every fixture line through the readers, base and head.
+EVERYDAY = {"pan", "mate", "pain", "kiye", "mele", "achhi", "idu", "ittu"}
+
+
+@pytest.mark.parametrize("code", CODES)
+def test_no_pack_word_is_one_everyday_hindi_malayalam_or_english_word_found_in_the_fixtures(code):
+    pack = langpack.load(code)
+    words = {
+        w.casefold()
+        for path, ws in lists(pack)
+        if path.split(".")[0] in ("markers", "stopwords", "negators", "watch", "frames")
+        for w in ws
+    }
+    assert not words & EVERYDAY
 
 
 def test_the_dates_keys_reldates_reads_are_the_ones_folds_hashes():

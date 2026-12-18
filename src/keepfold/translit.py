@@ -20,7 +20,7 @@ from typing import NamedTuple
 from keepfold import langpack
 from keepfold.loanwords import LOAN
 
-_DEVA, _MLYM = 0x0900, 0x0D00
+_DEVA, _GURM, _ODIA, _MLYM = 0x0900, 0x0A00, 0x0B00, 0x0D00
 # consonants by their offset in the block (the blocks share the Brahmic layout), each
 # with an inherent a. Malayalam's own: ഴ zh (U+0D34), റ r (U+0D31), ഺ tt (U+0D3A).
 _CONS = dict(
@@ -96,7 +96,7 @@ _BLOCK_LETTERS = (
     "\u0980-\u09e3",
     "\u0a00-\u0a65\u0a70-\u0a7f",
     "\u0a80-\u0ae3\u0af9-\u0aff",
-    "\u0b00-\u0b63",
+    "\u0b00-\u0b63\u0b71",  # and ୱ, which Odia writes after a virama (ଶ୍ୱ)
     "\u0b80-\u0be5",
     "\u0c00-\u0c63",
     "\u0c80-\u0ce3",
@@ -127,26 +127,29 @@ class _Block(NamedTuple):
     cluster: dict[tuple[int, int], str]  # consonant, virama, consonant read as one sound
     schwa: str  # what an inherent vowel reads
     drop: bool  # drop it as Hindi does (see `_hindi_schwa`)
+    both: bool  # and also read it in full, as Gujarati and Gurmukhi are typed both ways
     nukta: str  # the nukta of this block, taken out ("" where textnorm already does)
     choices: bool  # some letter has several readings
 
 
-_DEVA_BLOCK = _Block(_CONS, _VOWELS, _SIGNS, _MARKS, {}, {}, "a", True, "", False)
+_DEVA_BLOCK = _Block(_CONS, _VOWELS, _SIGNS, _MARKS, {}, {}, "a", True, False, "", False)
 _MLYM_BLOCK = _Block(
-    _MCONS, _VOWELS, _SIGNS, {**_MARKS, 0x02: "m"}, _CHILLU, _MCLUSTER, "a", False, "", False
+    _MCONS, _VOWELS, _SIGNS, {**_MARKS, 0x02: "m"}, _CHILLU, _MCLUSTER, "a", False, False, "", False
 )
 # Gurmukhi's tippi (a nasal) and addak (doubles the next consonant, which `fold` does anyway)
-_OWN = {0x0A00: {0x70: "n", 0x71: ""}}
+_OWN = {_GURM: {0x70: "n", 0x71: ""}}
+# a tippi straight after a letter: Punjab's short a, typed a or u (ਪੰਜਾਬੀ "punjabi", "panjabi")
+_OWN_SIGNS = {_GURM: {0x70: "an|un"}}
 
 
-def _kind(off: int) -> int:
+def _kind(off: int, base: int) -> int:
     """The table of `_Block` (as an index into its fields) a letter at this offset belongs to."""
     if off < 4:
         return 3  # marks
     if off < 0x15 or off in (0x60, 0x61):
         return 1  # vowels
-    if off <= 0x3A or 0x58 <= off <= 0x5F:
-        return 0  # consonants
+    if off <= 0x3A or 0x58 <= off <= 0x5F or (base, off) == (_ODIA, 0x71):
+        return 0  # consonants (Odia's ୱ too)
     if off <= 0x4C or off in (0x57, 0x62, 0x63):
         return 2  # vowel signs
     return 4
@@ -175,7 +178,8 @@ def _block(base: int) -> _Block:
         **{int(k, 16) - base: v for k, v in pack.get("overrides", {}).items()},
     }
     for off, reading in own.items():
-        tables[_kind(off)][off] = reading if isinstance(reading, str) else "|".join(reading)
+        tables[_kind(off, base)][off] = reading if isinstance(reading, str) else "|".join(reading)
+    tables[2].update(_OWN_SIGNS.get(base, {}))
     vowel, _, rule = pack.get("schwa", "a").partition("-")
     return _BLOCKS.setdefault(
         base,
@@ -183,7 +187,8 @@ def _block(base: int) -> _Block:
             *tables,
             {},
             vowel,
-            rule == "drop",
+            rule in ("drop", "both"),
+            rule == "both",
             chr(base + 0x3C),
             any("|" in r for t in tables for r in t.values()),
         ),
@@ -193,7 +198,7 @@ def _block(base: int) -> _Block:
 def _units(word: str, base: int, blk: _Block) -> list[str]:
     """One word as units: a consonant, a vowel, or SCHWA (an inherent a); a unit of several
     readings is `a|b`."""
-    cons, vowels, signs, marks, standalone, cluster, _schwa, _drop, _nukta, _choices = blk
+    cons, vowels, signs, marks, standalone, cluster, _schwa, _drop, _both, _nukta, _choices = blk
     out, k = [], 0
     while k < len(word):
         c = ord(word[k]) - base
@@ -214,7 +219,7 @@ def _units(word: str, base: int, blk: _Block) -> list[str]:
                 out.append(vowels[c])
             elif c in marks:
                 out.append(marks[c])
-            elif c in standalone:
+            elif standalone.get(c):  # not the addak (""), which `fold` doubles anyway
                 out.append(standalone[c])
             k += 1
             continue
@@ -270,6 +275,12 @@ def _spellings(units: list[str]) -> list[str]:
     return ["".join(p[min(j, len(p) - 1)] for p in pools) for j in (0, 1)]
 
 
+def _spell(units: list[str], blk: _Block) -> str:
+    """The units as Latin letters: a letter with several readings makes a word of each spelling."""
+    latin = " ".join(_spellings(units)) if blk.choices else "".join(units)
+    return latin.replace(SCHWA, blk.schwa) or " "
+
+
 @functools.lru_cache(maxsize=1 << 16)  # ~1 us a character; a vault repeats its words
 def _latin(w: str) -> str:
     base = ord(w[0]) & ~0x7F  # a block is 128 code points
@@ -278,10 +289,13 @@ def _latin(w: str) -> str:
     except KeyError:
         blk = _block(base)
     u = _units(w.replace(blk.nukta, "") if blk.nukta else w, base, blk)
-    u = _hindi_schwa(u) if blk.drop else u
-    # a letter with several readings: each spelling is a word of its own
-    latin = " ".join(_spellings(u)) if blk.choices else "".join(u)
-    latin = latin.replace(SCHWA, blk.schwa) or " "
+    latin = _spell(_hindi_schwa(u) if blk.drop else u, blk)
+    if blk.both:  # a speaker drops the a or says it: "amdavad" and "vadodara" both meet
+        more = {}
+        for x in _spell(u, blk).split():
+            more.setdefault(fold(x), x)
+        have = {fold(x) for x in latin.split()}
+        latin = " ".join([latin, *(x for f, x in more.items() if f not in have)])
     # a listed loanword also gets its English word (the sound alone says "retio" for radio)
     return f"{LOAN[w]} {latin}" if w in LOAN and fold(LOAN[w]) != fold(latin) else latin
 

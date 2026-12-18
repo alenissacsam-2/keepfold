@@ -1,0 +1,275 @@
+{
+  "@meta": {
+    "code": "gu",
+    "english": "Gujarati",
+    "name": "ગુજરાતી",
+    "scripts": [
+      "Gujr",
+      "Latn"
+    ],
+    "status": "machine draft",
+    "reviewed": [],
+    "sources": {
+      "cldr": "49.0.0"
+    }
+  },
+  "script": {
+    "ranges": [
+      "0A80-0AFF"
+    ],
+    "brahmic_base": "0A80",
+    "translit": {
+      "schwa": "a-both"
+    }
+  },
+  "markers": [
+    "હું",
+    "મારું",
+    "મારા",
+    "મને",
+    "તમે",
+    "તમારું",
+    "આપણે",
+    "શું",
+    "કેમ",
+    "ક્યાં",
+    "ક્યારે",
+    "કેવી",
+    "છે",
+    "છું",
+    "નથી",
+    "અને",
+    "પણ",
+    "માટે",
+    "કર્યું",
+    "હતું",
+    "chhe",
+    "chhu",
+    "nathi",
+    "mane",
+    "maru",
+    "tamne",
+    "tame",
+    "shu",
+    "kem",
+    "kyare",
+    "kyan",
+    "ane",
+    "hatu",
+    "karyu",
+    "joyu",
+    "kevi",
+    "aaje",
+    "kari"
+  ],
+  "stopwords": {
+    "script": [
+      "અને",
+      "કે",
+      "પણ",
+      "અથવા",
+      "જે",
+      "આ",
+      "એ",
+      "તે",
+      "તેને",
+      "હું",
+      "મારું",
+      "મારા",
+      "મને",
+      "મેં",
+      "અમે",
+      "આપણે",
+      "તમે",
+      "તમારું",
+      "તમને",
+      "તેઓ",
+      "શું",
+      "કેમ",
+      "ક્યાં",
+      "ક્યારે",
+      "કોણ",
+      "કયો",
+      "કેટલું",
+      "કેવી",
+      "છે",
+      "છું",
+      "છીએ",
+      "હતું",
+      "હતા",
+      "હશે",
+      "થી",
+      "માં",
+      "ને",
+      "નો",
+      "ની",
+      "નું",
+      "ના",
+      "માટે",
+      "સાથે",
+      "પર",
+      "હવે",
+      "નથી"
+    ],
+    "roman": [
+      "ane",
+      "athava",
+      "tamne",
+      "tamaru",
+      "mane",
+      "maru",
+      "mara",
+      "ame",
+      "tame",
+      "shu",
+      "kem",
+      "kyan",
+      "kyare",
+      "ketlu",
+      "kevi",
+      "chhe",
+      "chhu",
+      "chhiye",
+      "hatu",
+      "hase",
+      "sathe",
+      "nathi",
+      "tenu",
+      "teo"
+    ]
+  },
+  "frames": {
+    "script": [
+      "મને કહો",
+      "મને કહેજો",
+      "મને યાદ છે",
+      "શું મને યાદ છે",
+      "કેટલી વાર",
+      "કેટલા"
+    ],
+    "roman": [
+      "mane kaho",
+      "mane kahejo",
+      "mane yaad chhe",
+      "ketli var",
+      "ketla"
+    ]
+  },
+  "dates": {
+    "weekdays": [
+      "સોમવાર",
+      "મંગળવાર",
+      "બુધવાર",
+      "ગુરુવાર",
+      "શુક્રવાર",
+      "શનિવાર",
+      "રવિવાર"
+    ],
+    "months": [
+      "જાન્યુઆરી",
+      "ફેબ્રુઆરી",
+      "માર્ચ",
+      "એપ્રિલ",
+      "મે",
+      "જૂન",
+      "જુલાઈ",
+      "ઑગસ્ટ",
+      "સપ્ટેમ્બર",
+      "ઑક્ટોબર",
+      "નવેમ્બર",
+      "ડિસેમ્બર"
+    ],
+    "today": [
+      "આજે",
+      "આજ",
+      "aaje",
+      "aje"
+    ],
+    "yesterday": [
+      "ગઈકાલે",
+      "ગઈ કાલે",
+      "ગઈકાલ",
+      "gaikale",
+      "gai kale"
+    ],
+    "tomorrow": [
+      "આવતીકાલે",
+      "આવતી કાલે",
+      "avtikale",
+      "avti kale"
+    ],
+    "day_before_yesterday": [
+      "ગયા પરમ દિવસે",
+      "gaya param divase"
+    ],
+    "day_after_tomorrow": [
+      "આવતા પરમ દિવસે",
+      "avta param divase"
+    ],
+    "n_days_ago": [
+      "{n} દિવસ પહેલાં",
+      "{n} દિવસ પહેલા",
+      "{n} divas pahela",
+      "{n} divas pehla"
+    ],
+    "n_weeks_ago": [
+      "{n} અઠવાડિયા પહેલાં",
+      "{n} અઠવાડિયા પહેલા",
+      "{n} athvadiya pahela",
+      "{n} athwadiya pehla"
+    ],
+    "n_months_ago": [
+      "{n} મહિના પહેલાં",
+      "{n} મહિના પહેલા",
+      "{n} mahina pahela",
+      "{n} mahina pehla"
+    ],
+    "last_week": [
+      "ગયા અઠવાડિયે",
+      "ગયા અઠવાડિયામાં",
+      "gaya athvadiye",
+      "gaya athvadiyama"
+    ],
+    "this_week": [
+      "આ અઠવાડિયે",
+      "આ અઠવાડિયામાં",
+      "aa athvadiye"
+    ],
+    "last_month": [
+      "ગયા મહિને",
+      "ગયા મહિનામાં",
+      "gaya mahine"
+    ],
+    "this_month": [
+      "આ મહિને",
+      "આ મહિનામાં",
+      "aa mahine"
+    ],
+    "next": [
+      "આવતા",
+      "આવતી",
+      "આગામી"
+    ],
+    "last": [
+      "ગયા",
+      "ગત"
+    ]
+  },
+  "digits": "૦૧૨૩૪૫૬૭૮૯",
+  "negators": [
+    "નથી",
+    "નહીં",
+    "નહિ",
+    "nathi"
+  ],
+  "watch": [
+    "જોયું",
+    "જોયો",
+    "જોતો",
+    "જોતી",
+    "joyu",
+    "joyo",
+    "joto",
+    "joti"
+  ]
+}

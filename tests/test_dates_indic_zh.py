@@ -6,7 +6,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from keepfold import dates, query
+from keepfold import dates, langpack, query
 
 TODAY = date(2026, 12, 5)  # a Saturday
 D = timedelta(days=1)
@@ -220,3 +220,23 @@ def test_query_reads_chinese_questions():
 def test_query_reads_hindi_day_question():
     q = query.parse("5 अगस्त 2026 को क्या लिखा था", TODAY)
     assert (q.lo, q.bare) == ("2026-08-05", True)
+
+
+@pytest.mark.parametrize(
+    ("code", "sign"),
+    [
+        ("bn", "\u09be"),
+        ("pa", "\u0a3e"),
+        ("gu", "\u0abe"),
+        ("or", "\u0b3e"),
+        ("ta", "\u0bbe"),
+        ("te", "\u0c3e"),
+        ("kn", "\u0cbe"),
+    ],
+)
+def test_a_count_after_a_vowel_sign_of_the_script_is_not_a_date_as_after_a_space(code, sign):
+    """A sign (Mc) is not `\\w`, so a script's own block is what keeps "5 days ago" from reading
+    in the tail of a word."""
+    count = langpack.load(code)["dates"]["n_days_ago"][0].replace("{n}", "5")
+    assert dates.when(f"x {count}", TODAY) == (date(2026, 11, 29), date(2026, 12, 1))
+    assert dates.when(f"{sign}{count}", TODAY) is None
