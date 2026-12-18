@@ -23,8 +23,9 @@ pytestmark = pytest.mark.usefixtures("home")
 # added the chat-page fold below it: `names` is unchanged, no bump; perf let ChatFlags
 # run another fold in its thread: `names` is unchanged, no bump; the 17 Dec readability split moved
 # its steps into helpers: `names` is unchanged, no bump; the language packs' stopwords join the
-# words `names` skips (Bengali, Urdu, Marathi, Telugu, Tamil, Nepali): RULE 3)
-CASCADE_SHA = "d18e455ff982ee405f2f7c4e8aff0a1597a6d8f2c509e44c74e14eb3a3f5ac38"
+# words `names` skips (Bengali, Urdu, Marathi, Telugu, Tamil, Nepali): RULE 3; the chat fold
+# thread rests for a running tool call: `names` is unchanged, no bump)
+CASCADE_SHA = "7a5c1abf5e3904fec5b1e18d3d9f0ec9f003384f38c2cd1fc75ae6df34ffd9b0"
 
 
 @pytest.fixture(autouse=True)
