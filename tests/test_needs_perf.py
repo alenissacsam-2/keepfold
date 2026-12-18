@@ -39,8 +39,6 @@ def test_a_big_vaults_needs_scan_runs_in_the_background_and_a_change_costs_one_p
         return real(id, *a)
 
     monkeypatch.setattr(needs, "_page_rows", held)
-    # the chat fold is not under test and its thread would take the GIL from the recall: no-op
-    monkeypatch.setattr(cascade, "chat_pages", lambda pages, stop=None: {})
     k = Keepfold(Vault(root))
 
     def recall() -> dict:
