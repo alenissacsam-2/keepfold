@@ -5,6 +5,7 @@ unless nothing else is left, because they are in almost no answer page."""
 
 from __future__ import annotations
 
+import functools
 import re
 
 from keepfold import langpack
@@ -48,21 +49,45 @@ QUESTION_WORDS |= frozenset(
 
 # Bengali, Urdu, Marathi, Telugu, Tamil and Nepali: the pack stopwords (script and romanised), and
 # the pack question frames as word runs ("bolo to"), each frame cut out of a query where it stands
-# whole. Read once; a query with none of them takes no extra step.
+# whole. Read once; a query with none of them takes no extra step. The Latin packs (Swahili,
+# Indonesian, Vietnamese) add theirs only to a query in their language (`_latin`).
 PACK_STOP = frozenset(
     normalize_for_search(w.lower())
     for part in ("script", "roman")
     for w in langpack.merged("stopwords", part)
 )
-_FRAMES: dict[str, list[tuple[str, ...]]] = {}  # first word: the word runs it opens
-for _frame in langpack.merged("frames", "script") | langpack.merged("frames", "roman"):
-    _run = tuple(WORD_RE.findall(normalize_for_search(_frame.lower())))
-    if _run:
-        _FRAMES.setdefault(_run[0], []).append(_run)
-for _runs in _FRAMES.values():
-    _runs.sort(key=len, reverse=True)
+
+
+def _frame_table(frames) -> dict[str, list[tuple[str, ...]]]:
+    """{first word: the word runs it opens, longest first} of the frames."""
+    table: dict[str, list[tuple[str, ...]]] = {}
+    for frame in frames:
+        if run := tuple(WORD_RE.findall(normalize_for_search(frame.lower()))):
+            table.setdefault(run[0], []).append(run)
+    for runs in table.values():
+        runs.sort(key=len, reverse=True)
+    return table
+
+
+_PACK_FRAMES = langpack.merged("frames", "script") | langpack.merged("frames", "roman")
+_FRAMES = _frame_table(_PACK_FRAMES)
 _FRAME_HEADS = frozenset(_FRAMES)
 _DROP = QUESTION_WORDS | PACK_STOP  # the words a query leaves (unless nothing else is left)
+
+
+@functools.cache
+def _latin(codes: frozenset[str]) -> tuple[frozenset[str], dict, frozenset[str]]:
+    """(the words to drop, the frame table, its first words) of a query in the Latin packs
+    `codes`: the above and theirs."""
+    stop = {
+        normalize_for_search(w.lower())
+        for part in ("script", "roman")
+        for w in langpack.latin_words(codes, "stopwords", part)
+    }
+    frames = _PACK_FRAMES | langpack.latin_words(codes, "frames", "script")
+    table = _frame_table(frames | langpack.latin_words(codes, "frames", "roman"))
+    return _DROP | stop, table, frozenset(table)
+
 
 # Chinese question words and sentence-final particles (Simplified and Traditional), glued to
 # the content in a Han run; idea from textfold. Longest first; a particle only at the run's
@@ -73,13 +98,11 @@ ZH_QUESTION = re.compile(
 )
 
 
-def _unframed(tokens: list[str]) -> list[str]:
+def _unframed(tokens: list[str], frames: dict[str, list[tuple[str, ...]]]) -> list[str]:
     """`tokens` less the pack frames that stand whole in them."""
     out, i = [], 0
     while i < len(tokens):
-        run = next(
-            (r for r in _FRAMES.get(tokens[i], ()) if tuple(tokens[i : i + len(r)]) == r), ()
-        )
+        run = next((r for r in frames.get(tokens[i], ()) if tuple(tokens[i : i + len(r)]) == r), ())
         out += [] if run else [tokens[i]]
         i += len(run) or 1
     return out
@@ -88,12 +111,15 @@ def _unframed(tokens: list[str]) -> list[str]:
 def _words(query: str) -> list[str]:
     """The query's words without stopwords and, unless nothing else is left, QUESTION_WORDS,
     the pack stopwords and frames (and the Chinese question words inside a Han word,
-    ZH_QUESTION)."""
+    ZH_QUESTION). A query in a Latin pack's language also loses that pack's."""
     tokens = WORD_RE.findall(normalize_for_search((query or "").lower()))
     words = [t for t in tokens if t not in STOPWORDS]
-    kept = [t for t in words if t not in _DROP]
-    if not _FRAME_HEADS.isdisjoint(tokens):
-        kept = [t for t in _unframed(tokens) if t not in STOPWORDS and t not in _DROP]
+    drop, frames, heads = _DROP, _FRAMES, _FRAME_HEADS
+    if codes := langpack.engaged(tokens):
+        drop, frames, heads = _latin(codes)
+    kept = [t for t in words if t not in drop]
+    if not heads.isdisjoint(tokens):
+        kept = [t for t in _unframed(tokens, frames) if t not in STOPWORDS and t not in drop]
     kept = [s for t in kept if (s := ZH_QUESTION.sub("", t) if HAN_RE.search(t) else t)]
     return kept or words
 

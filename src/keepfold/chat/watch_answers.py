@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import re
 from collections import Counter
 from datetime import UTC, date, datetime
@@ -10,7 +11,8 @@ from typing import NamedTuple
 from keepfold import chat_study, langpack
 from keepfold import query as qparse
 from keepfold.browse import items as visit_items
-from keepfold.dates import _PB, _PE, _alt, _when
+from keepfold.dates import _LB, _LE, _PB, _PE, _alt, _when
+from keepfold.textnorm import WORD_RE
 from keepfold.vault import PRIVATE_BROWSE_DIR, Vault
 
 from . import follow_ups, turn_context
@@ -96,18 +98,38 @@ _PACK_WATCHED = (
     if langpack.merged("watch")
     else re.compile("(?!)")
 )
+_PACK_LISTS = (
+    ("watch", None),
+    ("stopwords", "script"),
+    ("stopwords", "roman"),
+    ("frames", "script"),
+    ("frames", "roman"),
+)
 _PACK_WORDS = frozenset(
     w.casefold()
-    for words in (
-        langpack.merged("watch"),
-        langpack.merged("stopwords", "script"),
-        langpack.merged("stopwords", "roman"),
-        langpack.merged("frames", "script"),
-        langpack.merged("frames", "roman"),
-    )
-    for phrase in words
+    for field, part in _PACK_LISTS
+    for phrase in langpack.merged(field, part)
     for w in phrase.split()
 )
+
+_NO_LATIN = (re.compile("(?!)"), frozenset[str]())
+
+
+@functools.cache
+def _latin(codes: frozenset[str]) -> tuple[re.Pattern, frozenset[str]]:
+    """(the "I watched" forms, the function and frame words) of the Latin packs (Swahili,
+    Indonesian, Vietnamese) in `codes`, used for a question in their language only: their words
+    are English words too."""
+    watch = langpack.latin_words(codes, "watch")
+    rx = re.compile(rf"{_LB}(?:{_alt(watch)}){_LE}", re.IGNORECASE) if watch else _NO_LATIN[0]
+    words = frozenset(
+        w.casefold()
+        for field, part in _PACK_LISTS
+        for phrase in langpack.latin_words(codes, field, part)
+        for w in phrase.split()
+    )
+    return rx, words
+
 
 # a language the question names filters what was watched by its title, in that script or
 # naming it ("Malayalam series I watched last week"). shortcut: a Devanagari title counts as
@@ -159,8 +181,15 @@ def asks_watch(text: str, today: date | None = None) -> dict | None:
     rest = text[: dated[2][0]] + " " + text[dated[2][1] :] if dated else text
     named = [(name, ss) for rx, name, ss in SERVICES if re.search(rx, rest, re.IGNORECASE)]
     # "dekha", "kandu", "dekhechi": the person's own, "I" or not
-    said = qparse.WATCHED_IN.search(rest) or _PACK_WATCHED.search(rest)
-    if not _own_watching(rest, named, said) or _topic_words(rest) - _WATCH_WORDS - _PACK_WORDS:
+    codes = langpack.engaged(WORD_RE.findall(text.lower()))
+    latin_watched, latin_words = _latin(codes) if codes else _NO_LATIN
+    said = (
+        qparse.WATCHED_IN.search(rest) or _PACK_WATCHED.search(rest) or latin_watched.search(rest)
+    )
+    if (
+        not _own_watching(rest, named, said)
+        or _topic_words(rest) - _WATCH_WORDS - _PACK_WORDS - latin_words
+    ):
         return None
     langs = [name for name, rx, _ in _LANGS if rx.search(rest)]
     old = bool(_EARLY.search(rest))

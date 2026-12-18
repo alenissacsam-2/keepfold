@@ -296,7 +296,7 @@ def test_english_hindi_and_malayalam_keep_their_forms():
 
 
 def test_a_marker_two_packs_share_names_neither():
-    marks, words = nli_model._marker_forms()
+    marks, words = langpack.marker_forms()
     assert set(marks) == words
     every = [w.casefold() for ws in langpack.per_pack("markers").values() for w in ws]
     assert len(every) == len(set(every))
@@ -384,5 +384,5 @@ def test_no_pack_word_is_one_english_hindi_or_malayalam_already_use(code):
 
 def test_the_dates_keys_reldates_reads_are_the_ones_folds_hashes():
     fields = langpack.index_fields()["bn"]
-    assert set(fields["dates"]) == set(langpack.INDEX_DATES)
+    assert set(fields["dates"]) == set(langpack.INDEX_DATES) - {"not_after"}  # no pack has it
     assert "n_days_ago" not in fields["dates"] and "today" not in fields["dates"]

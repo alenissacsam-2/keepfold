@@ -68,3 +68,18 @@
 {"id": "h-ne-03", "q": "ल्यापटपको चार्जर कहाँ किन्ने", "lang": "ne", "script": "deva", "type": "topic", "rel": {"n-ne-015": 2}}
 {"id": "h-ne-04", "q": "भाइटीकामा दिदीलाई के उपहार दिने", "lang": "ne", "script": "deva", "type": "topic", "rel": {"n-ne-009": 2}}
 {"id": "h-ne-05", "q": "फोटो ब्याकअप कसरी गर्ने", "lang": "ne", "script": "deva", "type": "topic", "rel": {"c-ne-004": 2}}
+{"id": "h-id-01", "q": "reaksi adisi alkena aturan Markovnikov itu bagaimana", "lang": "id", "script": "latn", "type": "topic", "rel": {"n-id-005": 2}}
+{"id": "h-id-02", "q": "contoh kata ulang yang berubah bunyi", "lang": "id", "script": "latn", "type": "topic", "rel": {"n-id-010": 2}}
+{"id": "h-id-03", "q": "berapa total uang yang harus disiapkan buat pulang kampung", "lang": "id", "script": "latn", "type": "topic", "rel": {"n-id-007": 2}}
+{"id": "h-id-04", "q": "bagaimana menulis CV untuk magang kalau belum berpengalaman", "lang": "id", "script": "latn", "type": "topic", "rel": {"c-id-004": 2}}
+{"id": "h-id-05", "q": "kereta ke rumah nenek berangkat jam berapa", "lang": "id", "script": "latn", "type": "topic", "rel": {"n-id-014": 2}}
+{"id": "h-sw-01", "q": "usanisinuru hutokea wapi kwenye mmea", "lang": "sw", "script": "latn", "type": "topic", "rel": {"n-sw-005": 2}}
+{"id": "h-sw-02", "q": "treni ya Bonde inaondoka saa ngapi", "lang": "sw", "script": "latn", "type": "topic", "rel": {"n-sw-015": 2}}
+{"id": "h-sw-03", "q": "nitaandikaje CV bila uzoefu wa kazi", "lang": "sw", "script": "latn", "type": "topic", "rel": {"c-sw-004": 2}}
+{"id": "h-sw-04", "q": "keshia wa duka la vitabu analipwa kiasi gani kwa saa", "lang": "sw", "script": "latn", "type": "topic", "rel": {"n-sw-008": 2}}
+{"id": "h-sw-05", "q": "ninawezaje kupanga muda wa kusoma nikiwa nafanya kazi", "lang": "sw", "script": "latn", "type": "topic", "rel": {"c-sw-003": 2}}
+{"id": "h-vi-01", "q": "quy tắc Markovnikov là gì", "lang": "vi", "script": "latn", "type": "topic", "rel": {"n-vi-005": 2}}
+{"id": "h-vi-02", "q": "từ láy bộ phận khác từ láy hoàn toàn thế nào", "lang": "vi", "script": "latn", "type": "topic", "rel": {"n-vi-010": 2}}
+{"id": "h-vi-03", "q": "tàu về quê bà chạy mấy giờ", "lang": "vi", "script": "latn", "type": "topic", "rel": {"n-vi-014": 2}}
+{"id": "h-vi-04", "q": "viết CV xin thực tập khi chưa có kinh nghiệm", "lang": "vi", "script": "latn", "type": "topic", "rel": {"c-vi-004": 2}}
+{"id": "h-vi-05", "q": "làm thu ngân ở hiệu sách lương bao nhiêu một giờ", "lang": "vi", "script": "latn", "type": "topic", "rel": {"n-vi-008": 2}}

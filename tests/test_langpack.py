@@ -23,13 +23,13 @@ RANGE = re.compile(r"[0-9A-F]{4,6}-[0-9A-F]{4,6}")
 _CLOCK = itertools.count(10**18, 10**9)
 
 
-def write_pack(folder: Path, code: str = "xx", **fields) -> Path:
+def write_pack(folder: Path, code: str = "xx", scripts=("Beng", "Latn"), **fields) -> Path:
     pack = {
         "@meta": {
             "code": code,
             "english": "Test",
             "name": "Test",
-            "scripts": ["Latn"],
+            "scripts": list(scripts),
             "status": "machine draft",
             "reviewed": [],
             "sources": {},
@@ -61,7 +61,7 @@ def test_a_shipped_pack_follows_the_schema(code):
     assert meta["status"] == "machine draft"
     assert meta["reviewed"] == []
     assert isinstance(meta["sources"]["cldr"], str)
-    assert all(RANGE.fullmatch(r) for r in pack["script"]["ranges"])
+    assert all(RANGE.fullmatch(r) for r in pack.get("script", {}).get("ranges", []))
     assert len(pack["dates"]["weekdays"]) == 7
     assert len(pack["dates"]["months"]) == 12
     assert len(set(pack["dates"]["weekdays"])) == 7
@@ -140,6 +140,12 @@ def test_the_index_fields_change_folds_and_the_query_fields_do_not(lang_dir):
             lang_dir, fold={"chars": {}}, script={"ranges": ["0980-09FF"]}, **{field: value}
         )
         assert same == base, field
+
+
+def test_a_latin_packs_markers_change_folds(lang_dir):
+    """The gate that decides which texts `reldates` reads is part of what an index holds."""
+    folds = [folds_with(lang_dir, scripts=["Latn"], markers=m) for m in (["yang"], ["aku"])]
+    assert folds[0] != folds[1]
 
 
 @pytest.mark.parametrize("key", langpack.INDEX_DATES)

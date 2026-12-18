@@ -25,7 +25,7 @@ import re
 from datetime import date, timedelta
 from typing import NamedTuple
 
-from keepfold import dates, langpack
+from keepfold import dates
 from keepfold.textnorm import WORD_RE, han_text, normalize_for_search
 
 _D = timedelta(days=1)
@@ -113,10 +113,13 @@ _RULES = [
 
 
 @functools.cache
-def _pack() -> tuple[frozenset, tuple]:
+def _pack(code: str = "") -> tuple[frozenset, tuple]:
     """(the gate's words, those rules): the pack languages'
     "yesterday", "tomorrow", the day before and after, and "next" or "last" before a weekday
-    (`dates.weekdays`). Tried after `_RULES`, so a text they read is read as before."""
+    (`dates.weekdays`). Tried after `_RULES`, so a text they read is read as before. `code`: the
+    one Latin pack (Swahili, Indonesian, Vietnamese) whose rules these are, for a text in its
+    language (`dates._pack_rules`); "" the other packs together."""
+    src = dates.PackWords(code)
     rules, needles = [], set()
 
     def add(pattern: str, f, ws) -> None:
@@ -129,17 +132,13 @@ def _pack() -> tuple[frozenset, tuple]:
         ("yesterday", -1),
         ("tomorrow", 1),
     ):
-        if ws := langpack.merged("dates", key):
-            add(rf"{dates._PB}(?:{dates._alt(ws)}){dates._PE}", _rel(n), ws)
-    weekday = {
-        w.casefold(): i
-        for ws in langpack.per_pack("dates", "weekdays").values()
-        for i, w in enumerate(ws)
-    }
+        if ws := src.words(key):
+            add(rf"{src.before}{src.guard}(?:{dates._alt(ws)}){src.after}", _rel(n), ws)
+    weekday = {w.casefold(): i for ws in src.lists("weekdays") for i, w in enumerate(ws)}
     for key, f in (("next", _next), ("last", _last)):
-        if weekday and (ws := langpack.merged("dates", key)):
+        if weekday and (ws := src.words(key)):
             add(
-                rf"{dates._PB}(?:{dates._alt(ws)})\s+({dates._alt(weekday)}){dates._PE}",
+                rf"{src.before}(?:{dates._alt(ws)})\s+({dates._alt(weekday)}){src.after}",
                 lambda m, t, s, f=f: f(t, weekday[m[1].casefold()]),
                 ws | weekday.keys(),
             )
@@ -149,8 +148,8 @@ def _pack() -> tuple[frozenset, tuple]:
 def resolve(text: str, said: date) -> list[Found]:
     """The relative days `text` names, said on `said`, in the order they sit in the text."""
     out: list[Found] = []
-    needles, pack_rules = _pack()
-    rules = [*_RULES, *pack_rules] if dates._holds(needles, text) else _RULES
+    pack_rules = dates._pack_rules(text, _pack)
+    rules = [*_RULES, *pack_rules] if pack_rules else _RULES
     for sentence in _SENTENCE.split(text):
         taken: list[tuple[int, int]] = []
         got: list[tuple[int, Found]] = []

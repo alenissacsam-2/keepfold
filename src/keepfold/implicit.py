@@ -123,6 +123,19 @@ def _pack_stop() -> frozenset:
     )
 
 
+@functools.cache
+def _latin_stop(codes: frozenset[str]) -> frozenset:
+    """`_pack_stop` and the same words of the Latin packs (Swahili, Indonesian, Vietnamese) in
+    `codes`: their function words are English words too, so only a line in their language
+    loses them."""
+    return _pack_stop() | frozenset(
+        w.casefold()
+        for part in ("script", "roman")
+        for w in langpack.latin_words(codes, "stopwords", part)
+        | {f for f in langpack.latin_words(codes, "frames", part) if " " not in f}
+    )
+
+
 # Chinese has no spaces: stop strings are cut out of the text, longest first
 _HAN_STOP = re.compile(
     "|".join(
@@ -450,8 +463,9 @@ def subject(text: str) -> tuple[frozenset, frozenset]:
     rest = values(text)[1].lower()
     han = frozenset("".join(_HAN_STOP.sub(" ", " ".join(HAN_RE.findall(rest)))).replace(" ", ""))
     words, rest = [], HAN_RE.sub(" ", rest)
-    pack = _pack_stop()
-    for w in review._word().findall(unicodedata.normalize("NFC", rest)):
+    found = review._word().findall(unicodedata.normalize("NFC", rest))
+    pack = _latin_stop(codes) if (codes := langpack.engaged(found)) else _pack_stop()
+    for w in found:
         w = w.strip("'")
         if w.isascii():
             if w in _STOP or w in _PART or w in pack or len(w) < 2 or w.isdigit():

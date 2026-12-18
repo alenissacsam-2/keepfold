@@ -608,6 +608,7 @@ _RULES = [(re.compile(p, re.IGNORECASE), f) for p, f in _RULES]
 # day is not read, as "last year March" would take this year's: add both when asked.
 _PIN = _IN + r"\u0980-\u09ff\u0b80-\u0bff\u0c00-\u0c7f\u0600-\u06ff"
 _PB, _PE = rf"(?<![{_PIN}])", rf"(?![{_PIN}])"
+_LB, _LE = r"(?<!\w)", r"(?!\w)"  # the same for a word in Latin letters
 _PACK_SKIP = frozenset({"मे"})  # Marathi May; Hindi "में" is often typed this way: never a month
 
 
@@ -632,79 +633,141 @@ def _day_of(m, month: dict, t: date) -> date:
     return _ymd(int(m[3]) if m[3] else None, month[m[2].casefold()] + 1, int(m[1]), t)
 
 
-@functools.cache
-def _pack() -> tuple[frozenset, tuple]:
-    """(the gate's words: a text holding none of them as a word is read by no rule, the rules in
-    order)."""
+class PackWords:
+    """Where one rule set reads its words: the script packs together (`code` ""), or the one Latin
+    pack `code` (Swahili, Indonesian, Vietnamese), whose rules read a text only when
+    `langpack.engaged` says it is in that language. `before` and `after` bound a word."""
 
-    def words(key: str) -> frozenset:
+    def __init__(self, code: str = "") -> None:
+        self.code = code
+        self.before, self.after = (_LB, _LE) if code else (_PB, _PE)
+
+    def words(self, key: str) -> frozenset:
+        """The `dates.<key>` words."""
+        if self.code:
+            return langpack.latin_words([self.code], "dates", key)
         return langpack.merged("dates", key) - _PACK_SKIP
 
-    rules, needles = [], set()
+    @property
+    def guard(self) -> str:
+        """A lookbehind for the words (`dates.not_after`) that make a day word part of another
+        phrase: Swahili "mwaka jana" is last year, not yesterday, Indonesian "tahun kemarin" the
+        same."""
+        return "".join(rf"(?<!{re.escape(w)}\s)" for w in sorted(self.words("not_after")))
 
-    def add(pattern: str, f, ws) -> None:
-        rules.append((re.compile(pattern, re.IGNORECASE), f))
-        needles.update(_needles(ws))
+    def lists(self, key: str) -> list[tuple[str, ...]]:
+        """The `dates.<key>` list of each pack of this set (`weekdays`, `months`)."""
+        got = langpack.per_pack("dates", key, latin=bool(self.code))
+        return [ws for c, ws in got.items() if c == self.code or not self.code]
 
+
+def _count_rules(src: PackWords, add) -> None:
+    """ "{n} din age": the count first, in every template."""
     for key, unit in (("n_days_ago", "day"), ("n_weeks_ago", "week"), ("n_months_ago", "month")):
-        if ws := words(key):  # "{n} din age": the count first, in every template
+        if ws := src.words(key):
             tails = {w.removeprefix("{n}").strip() for w in ws}
             add(
-                rf"{_PB}(\d{{1,3}})\s+(?:{_alt(tails)}){_PE}",
+                rf"{src.before}(\d{{1,3}})\s+(?:{_alt(tails)}){src.after}",
                 lambda m, t, u=unit: _around(int(m[1]), u, t),
                 tails,
             )
+
+
+def _day_rules(src: PackWords, add) -> None:
+    """One day, then a week or a month: a day word that stands after a `not_after` word is no
+    day."""
     for key, f in (
         ("day_before_yesterday", lambda m, t: (t - 2 * _D,) * 2),
         ("day_after_tomorrow", lambda m, t: (t + 2 * _D,) * 2),
         ("yesterday", lambda m, t: (t - _D,) * 2),
         ("tomorrow", lambda m, t: (t + _D,) * 2),
         ("today", lambda m, t: (t, t)),
+    ):
+        if ws := src.words(key):
+            add(rf"{src.before}{src.guard}(?:{_alt(ws)}){src.after}", f, ws)
+    for key, f in (
         ("last_week", lambda m, t: (_monday(t) - 7 * _D, _monday(t) - _D)),
         ("this_week", lambda m, t: (_monday(t), t)),
         ("last_month", _last_month),
         ("this_month", lambda m, t: (t.replace(day=1), t)),
     ):
-        if ws := words(key):
-            add(rf"{_PB}(?:{_alt(ws)}){_PE}", f, ws)
+        if ws := src.words(key):
+            add(rf"{src.before}(?:{_alt(ws)}){src.after}", f, ws)
+
+
+def _month_rules(src: PackWords, add) -> None:
     month = {
         w.casefold(): i
-        for ws in langpack.per_pack("dates", "months").values()
+        for ws in src.lists("months")
         for i, w in enumerate(ws)
         if w not in _PACK_SKIP
     }
-    if month:  # a year may take a case suffix (Telugu "2025లో"); a month with no year is not read
-        names = _alt(month)
+    if (
+        not month
+    ):  # a year may take a case suffix (Telugu "2025లో"); a month with no year is not read
+        return
+    names, (before, after) = _alt(month), (src.before, src.after)
+    year = rf"(?:(?:{_alt(ys)})\s+)?" if (ys := src.words("year")) else ""  # Vietnamese "năm"
+    add(
+        rf"{before}(\d{{1,2}})\s+({names})(?:\s+{year}(\d{{4}})(?!\d)|{after})",
+        lambda m, t: (_day_of(m, month, t),) * 2,
+        month,
+    )
+    add(
+        rf"{before}(?:(\d{{4}})\s+({names}){after}|({names})\s+{year}(\d{{4}})(?!\d))",
+        lambda m, t: _month(_MONTHS[month[(m[2] or m[3]).casefold()]], m[1] or m[4], t),
+        month,
+    )
+
+
+def _weekday_rule(src: PackWords, add) -> None:
+    """ "last Friday", as English: a bare weekday is no date."""
+    weekday = {w.casefold(): i for ws in src.lists("weekdays") for i, w in enumerate(ws)}
+    if weekday and (last := src.words("last")):
         add(
-            rf"{_PB}(\d{{1,2}})\s+({names})(?:\s+(\d{{4}})(?!\d)|{_PE})",
-            lambda m, t: (_day_of(m, month, t),) * 2,
-            month,
-        )
-        add(
-            rf"{_PB}(?:(\d{{4}})\s+({names}){_PE}|({names})\s+(\d{{4}})(?!\d))",
-            lambda m, t: _month(_MONTHS[month[(m[2] or m[3]).casefold()]], m[1] or m[4], t),
-            month,
-        )
-    weekday = {
-        w.casefold(): i
-        for ws in langpack.per_pack("dates", "weekdays").values()
-        for i, w in enumerate(ws)
-    }
-    if weekday and (last := words("last")):  # "last Friday", as English: a bare weekday is no date
-        add(
-            rf"{_PB}(?:{_alt(last)})\s+({_alt(weekday)}){_PE}",
+            rf"{src.before}(?:{_alt(last)})\s+({_alt(weekday)}){src.after}",
             lambda m, t: (t - ((t.weekday() - weekday[m[1].casefold()]) % 7 or 7) * _D,) * 2,
             weekday,
         )
+
+
+@functools.cache
+def _pack(code: str = "") -> tuple[frozenset, tuple]:
+    """(the gate's words: a text holding none of them as a word is read by no rule, the rules in
+    order) of the script packs together (`code` ""), or of the one Latin pack `code`."""
+    rules, needles = [], set()
+
+    def add(pattern: str, f, ws) -> None:
+        rules.append((re.compile(pattern, re.IGNORECASE), f))
+        needles.update(_needles(ws))
+
+    src = PackWords(code)
+    for build in (_count_rules, _day_rules, _month_rules, _weekday_rule):
+        build(src, add)
     return frozenset(needles), tuple(rules)
+
+
+def _pack_rules(text: str, pack=None) -> tuple:
+    """The rules of `pack` (`_pack`, or `reldates._pack`) that read `text`: the script packs'
+    when it holds one of their words, and each Latin pack's when it is in that language
+    (`langpack.engaged`: their words are English words too, so a text with fewer than two markers
+    of a pack takes none of its rules)."""
+    pack = pack or _pack
+    words = WORD_RE.findall(text.lower())
+    needles, rules = pack()
+    out = rules if not needles.isdisjoint(words) else ()
+    if codes := langpack.engaged(words):
+        for code in sorted(codes):
+            out += pack(code)[1]
+    return out
 
 
 def _when(
     text: str, today: date, first: date | None = None
 ) -> tuple[date, date, tuple[int, int]] | None:
     """As `when`, with the matched span."""
-    needles, pack_rules = _pack()
-    for rx, f in [*_RULES, *pack_rules] if _holds(needles, text or "") else _RULES:
+    pack_rules = _pack_rules(text or "")
+    for rx, f in [*_RULES, *pack_rules] if pack_rules else _RULES:
         if m := rx.search(text or ""):
             try:
                 lo, hi = f(m, today)

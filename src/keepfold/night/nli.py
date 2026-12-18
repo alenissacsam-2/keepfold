@@ -42,6 +42,7 @@ events with the pages' current text; `answered` reads the owner's clicks (`chang
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import re
@@ -162,12 +163,23 @@ def _aux_classes(words: list[str]) -> tuple[list[str], set[str]]:
     return keep, classes
 
 
+@functools.cache
+def _latin_negators(codes: frozenset[str]) -> tuple[frozenset, frozenset]:
+    """(the negation words, the slot words) of a line in the Latin packs `codes`: the above and
+    their negators (Indonesian "tidak", "gak", Vietnamese "không")."""
+    extra = frozenset(w.casefold() for w in langpack.latin_words(codes, "negators"))
+    return _INDIC_NEG | extra, _INDIC_SLOT | extra
+
+
 def _core(text: str, aux: bool = False, ml: bool = False) -> tuple[frozenset, bool]:
     """(the content words without negation words, whether the line says no). `aux`: the
     auxiliaries stay as classes ("§have"), so "has" and "doesn't have" agree. `ml`: the last word
     of a Malayalam line loses its negation or tense suffix (the verb ending carries the "no")."""
     words = review._words(text)
-    neg = review.negated(text) or any(w in _INDIC_NEG for w in words) or bool(_HAN_NEG.search(text))
+    negators, slot = _INDIC_NEG, _INDIC_SLOT
+    if codes := langpack.engaged(words):  # a Latin pack's negators count in its language only
+        negators, slot = _latin_negators(codes)
+    neg = review.negated(text) or any(w in negators for w in words) or bool(_HAN_NEG.search(text))
     if ml and words:
         neg = _ml_trim(words) or neg
     classes: set[str] = set()
@@ -175,7 +187,7 @@ def _core(text: str, aux: bool = False, ml: bool = False) -> tuple[frozenset, bo
         words, classes = _aux_classes(words)
     rest = _HAN_NEG.sub(
         lambda m: "有" if m[0] == "没有" else "",  # 没有 is the negated 有
-        " ".join(w for w in words if w and w not in _INDIC_SLOT),
+        " ".join(w for w in words if w and w not in slot),
     )
     return (review._bag(rest) - review._POLE - _AUX) | classes, neg
 

@@ -24,8 +24,9 @@ pytestmark = pytest.mark.usefixtures("home")
 # run another fold in its thread: `names` is unchanged, no bump; the 17 Dec readability split moved
 # its steps into helpers: `names` is unchanged, no bump; the language packs' stopwords join the
 # words `names` skips (Bengali, Urdu, Marathi, Telugu, Tamil, Nepali): RULE 3; the chat fold
-# thread rests for a running tool call: `names` is unchanged, no bump)
-CASCADE_SHA = "7a5c1abf5e3904fec5b1e18d3d9f0ec9f003384f38c2cd1fc75ae6df34ffd9b0"
+# thread rests for a running tool call: `names` is unchanged, no bump; the Latin packs'
+# (Swahili, Indonesian, Vietnamese) join them for a line in their language: RULE 4)
+CASCADE_SHA = "02fed1583fd3c709d00f3e4e5711a94c91ff831bf1464e404eedff0049a71978"
 
 
 @pytest.fixture(autouse=True)
