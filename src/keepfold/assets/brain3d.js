@@ -2448,6 +2448,14 @@ void main() {
     topSites.sort((a, b) => PG[b].visits - PG[a].visits || a - b).splice(SITE_LABELS);
     const sitePl = topSites.map(() => plate(gPage, 11, false));
     const hoverPl = plate(gPage, 12.5, false);
+    // the hub callouts' plates: each keeps its text and box, and a frame only moves it (one transform), so a turning
+    // brain costs the page's SVG one write a callout (and none while it turns: see settled)
+    const calloutPl = Array.from({ length: PAGE_LABELS }, () => plate(gPage, 12.5, false));
+    let calloutN = 0;
+    function tag(pl, text, x, y, fill) {
+      if (pl.text !== text || pl.fill !== fill || !pl.on) { setPlate(pl, text, 0, 0, false, 12.5, 0.9, fill); pl.on = true; }
+      pl.g.setAttribute('transform', `translate(${(x + 9).toFixed(1)} ${y.toFixed(1)})`);
+    }
     const growPl = [0, 1, 2].map(() => plate(gMark, 13, false));
     const selRing = svgEl('circle', { r: '9', 'stroke-width': '1.2' }, gMark);
     const beaconRings = [0, 1, 2].map(() => svgEl('circle', { 'stroke-width': '1.5' }, gMark));
@@ -2479,7 +2487,7 @@ void main() {
       if (V3) { colors.body = colors.rim = V3C.glass; colors.grey = V3C.neutral; }
       recolor();
       gLead.setAttribute('stroke', colors.label);
-      for (const pl of lobePl.concat(pagePl, groupPl, [hoverPl], growPl)) {
+      for (const pl of lobePl.concat(pagePl, groupPl, calloutPl, [hoverPl], growPl)) {
         pl.r.setAttribute('fill', colors.stage); pl.r.setAttribute('fill-opacity', V3 ? '0.9' : '0.82');
         pl.t.setAttribute('fill', colors.label);
         pl.fill = null;
@@ -3471,7 +3479,10 @@ void main() {
       // hub callouts, when no other page is named: the top hubs of each topic, one a screen cell, the most important first;
       // on a phone only near the page pointed at
       calloutIds = [];
-      if (V3 && lm !== 'none' && !morph && pj === 0 && (narrow ? hover >= 0 : hover < 0 && selected < 0 && !todaySet)) {
+      // (not while the view turns or flies: twelve moving names would cost a turning brain a third more per frame)
+      const settled = !drag && !anim && !vel[0] && !vel[1];
+      const calloutOn = V3 && lm !== 'none' && !morph && settled && pj === 0 && (narrow ? hover >= 0 : hover < 0 && selected < 0 && !todaySet);
+      if (calloutOn) {
         const cand = [];
         for (const i of calloutPool) {
           const q = COL[i * 4 + 3] ? at(i) : null;
@@ -3482,10 +3493,12 @@ void main() {
           const text = trunc(PG[h.i].title, CALLOUT_CHARS), w = textW(text, 12.5), r = [h.x + 3, h.y - 10, h.x + w + 18, h.y + 10];
           if (r[2] > W || !fits(r)) continue;
           boxes.push(r);
-          setPlate(pagePl[pj++], text, h.x + 9, h.y, false, 12.5, 0.9, pageFill(h.i));
+          tag(calloutPl[calloutIds.length], text, h.x, h.y, pageFill(h.i));
           calloutIds.push(PG[h.i].id);
         }
       }
+      for (let k = calloutIds.length; k < calloutN; k++) { calloutPl[k].g.style.display = 'none'; calloutPl[k].on = false; }
+      calloutN = calloutIds.length;
       for (; pj < PAGE_LABELS; pj++) pagePl[pj].g.style.display = 'none';
       // group names: the picked or chosen page's lobe's, then (zoomed in) those near the orbit target;
       // dimmed as the region labels dim

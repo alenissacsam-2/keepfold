@@ -143,6 +143,13 @@ def test_hover_rays_name_the_page_and_its_links_and_let_go_fast(tmp_path, url, d
     clean(out)
 
 
+PRESS = (
+    "(() => { const box = document.querySelector('.brain-host [role=application]'), r = box.getBoundingClientRect();"
+    " const x = r.left + r.width / 2 + (('TYPE' === 'pointermove') ? 8 : 0), y = r.top + r.height / 2;"
+    " box.dispatchEvent(new PointerEvent('TYPE', { pointerId: 5, clientX: x, clientY: y, button: 0, bubbles: true, pointerType: 'mouse' })); return 1; })()"
+)
+
+
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_hub_callouts_name_the_top_hubs_as_text_within_the_cap(tmp_path, url, demo):
@@ -169,10 +176,22 @@ def test_hub_callouts_name_the_top_hubs_as_text_within_the_cap(tmp_path, url, de
             wait(300),
             E("while_hover", f"{CTL}.callouts"),
             E("clear", f"{CTL}.hoverId(null); 1"),
+            wait(300),
+            E("again", f"{CTL}.callouts.length"),
+            E("press", PRESS.replace("TYPE", "pointerdown")),
+            E("drag", PRESS.replace("TYPE", "pointermove")),
+            wait(300),
+            E("turning", f"{CTL}.callouts"),
+            E("release", PRESS.replace("TYPE", "pointerup")),
+            wait(900),
+            E("settled", f"{CTL}.callouts.length"),
         ],
         init=app(data),
     )
     v = out["by"]
+    assert (
+        v["again"] > 0 and v["turning"] == [] and v["settled"] > 0
+    )  # they step aside while the view turns
     assert 1 <= len(v["callouts"]) <= 12
     assert v["plates"] and all(len(t) <= 40 and t.startswith("<b>x</b> ") for t in v["plates"])
     assert v["markup"] is False and v["while_hover"] == []
