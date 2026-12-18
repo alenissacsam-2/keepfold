@@ -44,8 +44,9 @@
   // The galaxy's look (drawn while uMorph > 0): GAL_RINGS: the most orbit rings of a system (one per quartile of
   // its planets); GAL_HAZE: a system's haze radius as a multiple of its own; GAL_UNIT: floats an instance of the
   // look's draws holds; SUN_PX: a sun's glow, half-extent in px from its smallest to its biggest system;
-  // COMET_MS: how long the new pages' streaks fly after the galaxy first shows; COMET_CAP: at most this many.
-  const GAL_RINGS = 4, GAL_HAZE = 1.4, GAL_UNIT = 12, SUN_PX = [10, 26], COMET_MS = 3000, COMET_CAP = 96;
+  // COMET_MS: how long the new pages' streaks fly after the galaxy first shows; COMET_CAP: at most this many;
+  // WARM_MS: how long after the mount the look's shader program is compiled ahead.
+  const GAL_RINGS = 4, GAL_HAZE = 1.4, GAL_UNIT = 12, SUN_PX = [10, 26], COMET_MS = 3000, COMET_CAP = 96, WARM_MS = 1500;
   // peel and spread: a lobe slides out from the brain's centre by up to PEEL of its radius, on a spring
   // (k /s², damping ratio 0.8: settled in ~0.5 s, 1.5 % overshoot); a click sends one comet along each of
   // at most CLICK_N fibres (ms each), or under reduced motion brightens them for CLICK_STILL ms
@@ -1183,6 +1184,8 @@ void main() {
       },
       // the galaxy's look: G.sys, G.suns, G.comets (GAL_UNIT floats an instance; G.nSys, G.nSuns, G.nComets of them) and
       // G.cls, a float a page (0 an ordinary page, 1 a sun, 2 the belt, 3 the drift, 4 the halo; the point shader's aGal)
+      // compile the look's program (a lazy first call costs ~70 ms, over the first galaxy frame's 50 ms budget)
+      warm() { galP = galP || program(GAL_VS, GAL_FS); },
       setGalaxy(G) {
         galP = galP || program(GAL_VS, GAL_FS);
         [[G.sys, G.nSys], [G.suns, G.nSuns], [G.comets, G.nComets]].forEach(([data, n], k) => {
@@ -4390,6 +4393,8 @@ void main() {
     }
     if (!R) useCanvas2D();
 
+    // the galaxy's program compiles once the brain has settled, never in the first frames or the switch
+    const warmTimer = setTimeout(() => { if (!dead && R.warm) R.warm(); }, WARM_MS);
     const ro = new ResizeObserver(resize);
     ro.observe(box);
     const io = new IntersectionObserver((es) => { inView = es[es.length - 1].isIntersecting; invalidate(); });
@@ -4681,7 +4686,7 @@ void main() {
       destroy() {
         dead = true;
         cancelAnimationFrame(raf);
-        clearTimeout(spinTimer); clearTimeout(hoverTimer); clearTimeout(pickTimer); clearTimeout(fadeTimer);
+        clearTimeout(spinTimer); clearTimeout(hoverTimer); clearTimeout(pickTimer); clearTimeout(fadeTimer); clearTimeout(warmTimer);
         ro.disconnect(); io.disconnect();
         document.removeEventListener('visibilitychange', onVis);
         if (mq && mq.removeEventListener) mq.removeEventListener('change', onMotion);
