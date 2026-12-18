@@ -13,10 +13,10 @@
 .brain-none .linkbtn { color: inherit; }
 .brain-tip {
   position: absolute; z-index: 3; box-sizing: border-box; max-width: 280px; padding: 6px 10px; font-size: 13px; line-height: 1.35; pointer-events: none;
-  color: var(--color-ink); background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-card); box-shadow: var(--shadow-float);
+  color: #f6f2ea; background: rgb(14 14 14 / 0.92); border: 1px solid #2a2a2a; border-radius: 6px; /* a dark tag on the stage, in both themes */
 }
-.brain-tip b { display: block; font-weight: 500; overflow-wrap: anywhere; }
-.brain-tip .k { display: flex; flex-wrap: wrap; gap: 0 12px; color: var(--color-ink-soft); }
+.brain-tip b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.brain-tip .k { display: flex; flex-wrap: wrap; gap: 0 12px; color: rgb(246 242 234 / 0.6); }
 
 /* the title over the Brain tab's stage (both 3D views); the stage is near-black in both themes, so its ink is fixed */
 .stage-title { position: absolute; z-index: 1; left: 24px; right: 24px; bottom: 20px; pointer-events: none; color: rgb(246 242 234 / 0.92); }

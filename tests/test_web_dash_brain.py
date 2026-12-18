@@ -2569,3 +2569,41 @@ def test_the_stage_is_near_black_in_both_themes_and_the_chrome_keeps_the_theme(t
     assert light[0] == dark[0] == "rgb(5, 5, 5)"  # a window into the scene, whatever the theme
     assert light[1] != dark[1]  # the page around it follows the theme
     assert light[2] == dark[2] and light[2].startswith("rgba(246, 242, 234")  # the title ink sits on the stage, not the page
+
+
+def _point_over(page_id: str) -> str:
+    """JS that moves the pointer over a page in the brain's box (a real pointermove), then waits for the card."""
+    return (
+        "(async () => { const b = document.querySelector('.brain-host').kfBrain, box = document.querySelector('.brain-host [role=application]');"
+        f"  const r = box.getBoundingClientRect(), s = b.screenOf({json.dumps(page_id)});"
+        "  box.dispatchEvent(new PointerEvent('pointermove', { pointerId: 3, clientX: r.left + s.x, clientY: r.top + s.y, bubbles: true, pointerType: 'mouse' }));"
+        "  for (const t0 = performance.now(); !document.querySelector('.brain-tip') && performance.now() - t0 < 3000;) await new Promise((q) => setTimeout(q, 20));"
+        "  return 1; })()"
+    )
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_hover_card_is_a_compact_dark_tag_of_a_title_and_one_meta_line(tmp_path, url, demo):
+    data = json.loads(json.dumps(demo))
+    ids = set(data["brain"]["nodes"]["ids"])
+    node = next(
+        n for n in data["graph"]["nodes"] if n["kind"] == "concept" and n["id"] in ids and n["state"]
+    )
+    page = next(p for p in data["pages"] if p["id"] == node["id"])
+    page["updated"] = page["date"] = "2026-12-15"
+    data["day"] = "2026-12-18"
+    card = (
+        "(() => { const c = document.querySelector('.brain-tip'), s = getComputedStyle(c); return { lines: [...c.children].map((e) => e.textContent),"
+        " title: [c.querySelector('b').textContent, getComputedStyle(c.querySelector('b')).fontWeight], bg: s.backgroundColor, border: [s.borderTopWidth, s.borderTopColor], radius: s.borderTopLeftRadius,"
+        " glyph: !!c.querySelector('.state svg'), hidden: c.getAttribute('aria-hidden') }; })()"
+    )
+    steps = [READY, U("b", BRAIN), tab("brain"), wait(800)]
+    out = run(tmp_path, url, steps + [E("point", _point_over(page["id"])), wait(200), E("card", card)], init=app(data))
+    assert out["errors"] == [], out["errors"]
+    c = out["by"]["card"]
+    assert c["title"] == [page["title"], "600"] and c["hidden"] == "true"
+    assert c["lines"][0] == page["title"]  # the title once
+    assert re.fullmatch(r"Concept, \d+ links?, touched 3 days ago", c["lines"][1]), c["lines"]
+    assert c["glyph"] and len(c["lines"]) == 3  # the concept's state line stays
+    assert (c["bg"], c["border"], c["radius"]) == ("rgba(14, 14, 14, 0.92)", ["1px", "rgb(42, 42, 42)"], "6px")

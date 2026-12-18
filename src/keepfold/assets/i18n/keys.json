@@ -6673,15 +6673,6 @@
     ],
     "plural": false
   },
-  "Last touched {when}": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/HoverCard.tsx"
-    ],
-    "plural": false
-  },
   "Last {day}": {
     "where": [
       "dash"
@@ -18016,6 +18007,15 @@
     ],
     "files": [
       "src/screens/r3a.tsx"
+    ],
+    "plural": false
+  },
+  "touched {when}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/HoverCard.tsx"
     ],
     "plural": false
   },
