@@ -66,3 +66,15 @@
 {"id": "neg-vi-02", "q": "xe buýt số 20 đi qua những đâu", "lang": "vi", "script": "latn", "type": "adversarial", "rel": {}}
 {"id": "neg-vi-03", "q": "bac si Tuan kham o benh vien nao", "lang": "vi", "script": "notone", "type": "adversarial", "rel": {}}
 {"id": "neg-vi-04", "q": "phi gia han sach thu vien la bao nhieu", "lang": "vi", "script": "notone", "type": "adversarial", "rel": {}}
+{"id": "neg-th-01", "q": "ค่าอินเทอร์เน็ตหอพักเดือนละเท่าไร", "lang": "th", "script": "thai", "type": "adversarial", "rel": {}}
+{"id": "neg-th-02", "q": "รถเมล์สาย 38 ไปห้างสรรพสินค้าไหม", "lang": "th", "script": "thai", "type": "adversarial", "rel": {}}
+{"id": "neg-th-03", "q": "khrai pen arjan son wicha fisik", "lang": "th", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-th-04", "q": "thun kan suksa prakat phon wan nai", "lang": "th", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-my-01", "q": "အဆောင်ရဲ့ အင်တာနက်ခ တစ်လကို ဘယ်လောက်လဲ", "lang": "my", "script": "mymr", "type": "adversarial", "rel": {}}
+{"id": "neg-my-02", "q": "၃၈ လိုင်းကား ဈေးကြီးဆီ သွားသလား", "lang": "my", "script": "mymr", "type": "adversarial", "rel": {}}
+{"id": "neg-my-03", "q": "physics sayar yay nay ma ba lel", "lang": "my", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-my-04", "q": "scholarship yay twet toe lar ya mal ne ba yet lel", "lang": "my", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-km-01", "q": "ថ្លៃអ៊ីនធឺណិតនៅអន្តេវាសិកដ្ឋានប៉ុន្មានមួយខែ", "lang": "km", "script": "khmr", "type": "adversarial", "rel": {}}
+{"id": "neg-km-02", "q": "ឡានក្រុងលេខ ៣៨ ទៅផ្សារធំទេ", "lang": "km", "script": "khmr", "type": "adversarial", "rel": {}}
+{"id": "neg-km-03", "q": "krou rupvityea chhmuoh ey", "lang": "km", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-km-04", "q": "lot akaharupakar prakas lik phal nov pel na", "lang": "km", "script": "roman", "type": "adversarial", "rel": {}}

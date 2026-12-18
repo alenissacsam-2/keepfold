@@ -272,3 +272,48 @@
 {"id": "q-vi-13", "q": "thuc hanh co2 voi nuoc voi trong la gi", "lang": "vi", "script": "notone", "type": "topic", "rel": {"n-vi-011": 2}}
 {"id": "q-vi-14", "q": "xe đạp công cộng của trường tính phí thế nào", "lang": "vi", "script": "latn", "type": "cross", "rel": {"n-en-vi-01": 2}}
 {"id": "q-vi-15", "q": "how much is the bus ticket from the Hoa Sua stop to campus", "lang": "en", "script": "latin", "type": "cross", "rel": {"n-vi-004": 2}}
+{"id": "q-th-01", "q": "karn ban kanitsat song wan jan", "lang": "th", "script": "roman", "type": "topic", "rel": {"n-th-001": 2}}
+{"id": "q-th-02", "q": "kha hor phak duean la thao rai", "lang": "th", "script": "roman", "type": "topic", "rel": {"n-th-002": 2}}
+{"id": "q-th-03", "q": "rot me sai 38 ork gi mong", "lang": "th", "script": "roman", "type": "topic", "rel": {"n-th-004": 2}}
+{"id": "q-th-04", "q": "อยากสมัครชมรมถ่ายรูปควรพูดกับรุ่นพี่ยังไง", "lang": "th", "script": "thai", "type": "topic", "rel": {"c-th-001": 2}}
+{"id": "q-th-05", "q": "ฝึกพูดภาษาอังกฤษให้คล่องทำยังไง", "lang": "th", "script": "thai", "type": "topic", "rel": {"c-th-002": 2, "n-th-010": 1}}
+{"id": "q-th-06", "q": "ต่อบัตรโดยสารนักศึกษาต้องเอาอะไรไปบ้าง", "lang": "th", "script": "thai", "type": "cross", "rel": {"n-en-th-01": 2}}
+{"id": "q-th-07", "q": "how to make basil pork stir fry", "lang": "en", "script": "latin", "type": "cross", "rel": {"n-th-003": 2}}
+{"id": "q-th-08", "q": "ปีที่แล้วเดือนมีนาคมฉันจดอะไรไว้เรื่องการบ้านคณิตศาสตร์", "lang": "th", "script": "thai", "type": "date", "path": true, "rel": {"n-th-001": 2}}
+{"id": "q-th-09", "q": "เดือนตุลาคม 2025 ฉันจดอะไรเรื่องทุนการศึกษา", "lang": "th", "script": "thai", "type": "date", "path": true, "rel": {"n-th-008": 2}}
+{"id": "q-th-10", "q": "โปรเจกต์ database ต้องส่งเมื่อไหร่ ใครทำส่วนไหน", "lang": "th", "script": "thai", "type": "topic", "rel": {"n-th-013": 2}}
+{"id": "q-th-11", "q": "เครื่องซักผ้าหยอดเหรียญในหอพัก", "lang": "th", "script": "thai", "type": "title", "rel": {"n-th-016": 2}}
+{"id": "q-th-12", "q": "สอบฟิสิกส์ ออกเรื่องอะไรบ้าง", "lang": "th", "script": "thai", "type": "topic", "rel": {"n-th-005": 2}}
+{"id": "q-th-13", "q": "ข้าวเหนียวมะม่วงร้านหน้ามหาวิทยาลัยปิดกี่โมง", "lang": "th", "script": "thai", "type": "topic", "rel": {"n-th-011": 2}}
+{"id": "q-th-14", "q": "งานร้านกาแฟได้ชั่วโมงละเท่าไร", "lang": "th", "script": "thai", "type": "topic", "rel": {"n-th-007": 2}}
+{"id": "q-th-15", "q": "ยืมหนังสือห้องสมุดเกินกำหนดโดนปรับเท่าไร", "lang": "th", "script": "thai", "type": "topic", "rel": {"n-th-009": 2}}
+{"id": "q-my-01", "q": "thinjar einsar tanin la ne apt ya mal", "lang": "my", "script": "roman", "type": "topic", "rel": {"n-my-001": 2}}
+{"id": "q-my-02", "q": "awsaung la ka be lout pay ya lel", "lang": "my", "script": "roman", "type": "topic", "rel": {"n-my-002": 2}}
+{"id": "q-my-03", "q": "kyaung ko thwar ma bus ka lain 38 ka be ne yar htwet lel", "lang": "my", "script": "roman", "type": "topic", "rel": {"n-my-004": 2}}
+{"id": "q-my-04", "q": "ဓာတ်ပုံကလပ်ဝင်ချင်ရင် အကြီးတန်းတွေကို ဘယ်လိုပြောရမလဲ", "lang": "my", "script": "mymr", "type": "topic", "rel": {"c-my-001": 2}}
+{"id": "q-my-05", "q": "အင်္ဂလိပ်စကားပြောကို ကျွမ်းကျင်အောင် ဘယ်လိုလေ့ကျင့်မလဲ", "lang": "my", "script": "mymr", "type": "topic", "rel": {"c-my-002": 2, "n-my-010": 1}}
+{"id": "q-my-06", "q": "ကျောင်းသားကတ်ပျောက်ရင် ဘာလုပ်ရမလဲ", "lang": "my", "script": "mymr", "type": "cross", "rel": {"n-en-my-01": 2}}
+{"id": "q-my-07", "q": "how to make tea leaf salad", "lang": "en", "script": "latin", "type": "cross", "rel": {"n-my-003": 2}}
+{"id": "q-my-08", "q": "ပြီးခဲ့တဲ့နှစ် မတ်လမှာ သင်္ချာအိမ်စာအကြောင်း ဘာရေးထားလဲ", "lang": "my", "script": "mymr", "type": "date", "path": true, "rel": {"n-my-001": 2}}
+{"id": "q-my-09", "q": "၂၀၂၅ အောက်တိုဘာမှာ ပညာသင်ဆုအကြောင်း ဘာရေးခဲ့လဲ", "lang": "my", "script": "mymr", "type": "date", "path": true, "rel": {"n-my-008": 2}}
+{"id": "q-my-10", "q": "database project ကို ဘယ်တော့ အပ်ရမလဲ ဘယ်သူ ဘာလုပ်မလဲ", "lang": "my", "script": "mymr", "type": "topic", "rel": {"n-my-013": 2}}
+{"id": "q-my-11", "q": "အဆောင်က အဝတ်လျှော်စက်", "lang": "my", "script": "mymr", "type": "title", "rel": {"n-my-016": 2}}
+{"id": "q-my-12", "q": "ရူပဗေဒစာမေးပွဲမှာ ဘာတွေပါမလဲ", "lang": "my", "script": "mymr", "type": "topic", "rel": {"n-my-005": 2}}
+{"id": "q-my-13", "q": "ကျောင်းရှေ့ မုန့်ဟင်းခါးဆိုင် ဘယ်နှနာရီပိတ်လဲ", "lang": "my", "script": "mymr", "type": "topic", "rel": {"n-my-011": 2}}
+{"id": "q-my-14", "q": "ကော်ဖီဆိုင်အလုပ်မှာ တစ်နာရီကို ဘယ်လောက်ရလဲ", "lang": "my", "script": "mymr", "type": "topic", "rel": {"n-my-007": 2}}
+{"id": "q-my-15", "q": "စာကြည့်တိုက်စာအုပ် နောက်ကျရင် ဒဏ်ကြေးဘယ်လောက်လဲ", "lang": "my", "script": "mymr", "type": "topic", "rel": {"n-my-009": 2}}
+{"id": "q-km-01", "q": "kit chakar phteas kanit vithyea chun thngai chan", "lang": "km", "script": "roman", "type": "topic", "rel": {"n-km-001": 2}}
+{"id": "q-km-02", "q": "thlai snak nov ontevasik mouy khae pon man", "lang": "km", "script": "roman", "type": "topic", "rel": {"n-km-002": 2}}
+{"id": "q-km-03", "q": "lan krong lek 38 chenh pel na", "lang": "km", "script": "roman", "type": "topic", "rel": {"n-km-004": 2}}
+{"id": "q-km-04", "q": "ចង់ចូលក្លឹបថតរូបត្រូវនិយាយជាមួយបងៗយ៉ាងម៉េច", "lang": "km", "script": "khmr", "type": "topic", "rel": {"c-km-001": 2}}
+{"id": "q-km-05", "q": "ហាត់និយាយអង់គ្លេសឱ្យចេះដោយរបៀបណា", "lang": "km", "script": "khmr", "type": "topic", "rel": {"c-km-002": 2, "n-km-010": 1}}
+{"id": "q-km-06", "q": "ពិនិត្យសុខភាពនៅគ្លីនិកសាលាត្រូវយកអ្វីទៅ", "lang": "km", "script": "khmr", "type": "cross", "rel": {"n-en-km-01": 2}}
+{"id": "q-km-07", "q": "how to make fish amok steamed in banana leaf", "lang": "en", "script": "latin", "type": "cross", "rel": {"n-km-003": 2}}
+{"id": "q-km-08", "q": "កាលពីខែមីនាឆ្នាំមុនខ្ញុំបានកត់អ្វីអំពីកិច្ចការផ្ទះគណិតវិទ្យា", "lang": "km", "script": "khmr", "type": "date", "path": true, "rel": {"n-km-001": 2}}
+{"id": "q-km-09", "q": "ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍", "lang": "km", "script": "khmr", "type": "date", "path": true, "rel": {"n-km-008": 2}}
+{"id": "q-km-10", "q": "project database ត្រូវដាក់ពេលណា ហើយអ្នកណាធ្វើផ្នែកអ្វី", "lang": "km", "script": "khmr", "type": "topic", "rel": {"n-km-013": 2}}
+{"id": "q-km-11", "q": "ម៉ាស៊ីនបោកខោអាវក្នុងអន្តេវាសិកដ្ឋាន", "lang": "km", "script": "khmr", "type": "title", "rel": {"n-km-016": 2}}
+{"id": "q-km-12", "q": "ប្រឡងរូបវិទ្យា ចេញអំពីអ្វីខ្លះ", "lang": "km", "script": "khmr", "type": "topic", "rel": {"n-km-005": 2}}
+{"id": "q-km-13", "q": "ហាងនំបញ្ចុកមុខសាលាបិទម៉ោងប៉ុន្មាន", "lang": "km", "script": "khmr", "type": "topic", "rel": {"n-km-011": 2}}
+{"id": "q-km-14", "q": "ការងារហាងកាហ្វេបានប៉ុន្មានមួយម៉ោង", "lang": "km", "script": "khmr", "type": "topic", "rel": {"n-km-007": 2}}
+{"id": "q-km-15", "q": "សៀវភៅបណ្ណាល័យហួសកំណត់ត្រូវផាកប៉ុន្មាន", "lang": "km", "script": "khmr", "type": "topic", "rel": {"n-km-009": 2}}

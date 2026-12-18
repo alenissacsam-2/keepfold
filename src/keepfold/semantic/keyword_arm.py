@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from keepfold import translit
 from keepfold.index import PHON_SCRIPT, Index
-from keepfold.textnorm import HAN_RE, WORD_RE, normalize_for_search
+from keepfold.textnorm import RUN_RE, WORD_RE, normalize_for_search
 
 from . import query_words
 
@@ -66,7 +66,7 @@ def _phon_terms(index: Index, query: str, roman: bool | None = None) -> list[tup
     for w in query_words._words(query):
         script = translit.INDIC.search(w)
         for s in WORD_RE.findall(translit.skeleton(w)):
-            if HAN_RE.search(s):  # Han has no sound skeleton: the han columns cover it
+            if RUN_RE.search(s):  # Han and Thai have no sound skeleton: the han columns cover them
                 continue
             out.append(_phon_term(index, w, s, script, roman))
     return list(dict.fromkeys(out))

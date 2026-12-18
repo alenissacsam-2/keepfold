@@ -10,7 +10,7 @@ import re
 
 from keepfold import langpack
 from keepfold.index import STOPWORDS, han_terms
-from keepfold.textnorm import HAN_RE, WORD_RE, normalize_for_search
+from keepfold.textnorm import HAN_RE, RUN_RE, WORD_RE, normalize_for_search
 
 __all__ = [
     "QUESTION_WORDS",
@@ -132,7 +132,7 @@ def _quoted(words) -> list[str]:
             x
             for t in words
             for x in (
-                han_terms(t) if HAN_RE.search(t) else [f'"{t}"' + ("*" if len(t) > 3 else "")]
+                han_terms(t) if RUN_RE.search(t) else [f'"{t}"' + ("*" if len(t) > 3 else "")]
             )
         )
     )

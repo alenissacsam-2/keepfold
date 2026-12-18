@@ -8,10 +8,12 @@ import sqlite3
 
 from keepfold.textnorm import (
     HAN_RE,
+    RUN_RE,
     WORD_RE,
-    han_bigrams,
     han_fold,
     normalize_for_search,
+    run_bigrams,
+    run_units,
 )
 
 STOPWORDS = frozenset(
@@ -25,25 +27,30 @@ _SYNTAX = re.compile(rf'"([^"]*)"|(?<!\S)-({_W})|({_W})')
 
 
 def han_terms(word: str, phrase: bool = False) -> list[str]:
-    """MATCH terms for a word that holds Han (textnorm.han_text): its Latin bits as prefixes,
-    each Han run as one phrase of its bigrams (`phrase`: an exact substring) or as an OR of
-    them (BM25 grades a partial overlap), a one-character run as a prefix of the bigrams."""
+    """MATCH terms for a word that holds Han or a Thai, Lao, Khmer or Myanmar run
+    (textnorm.han_text): its Latin bits as prefixes, each run as one phrase of its bigrams
+    (`phrase`: an exact substring) or as an OR of them (BM25 grades a partial overlap), a
+    one-unit run as a prefix of the bigrams."""
     out = []
-    for i, p in enumerate(re.split(f"({HAN_RE.pattern})", word)):
-        p = han_fold(p) if i % 2 else p  # the index folds Han to Simplified too
-        if i % 2 == 0 and p:
+    for i, p in enumerate(re.split(f"({RUN_RE.pattern})", word)):
+        if not p:
+            continue
+        if i % 2 == 0:
             out.append(f'"{p}"*')
-        elif len(p) == 1:
+            continue
+        if HAN_RE.match(p):
+            p = han_fold(p)  # the index folds Han to Simplified too
+        if len(run_units(p)) == 1:
             out.append(f'{{hnames hbody}} : "{p}"*')
-        elif p and phrase:
-            out.append(f'{{hnames hbody}} : "{" ".join(han_bigrams(p))}"')
-        elif p:
-            out += [f'{{hnames hbody}} : "{b}"' for b in han_bigrams(p)]
+        elif phrase:
+            out.append(f'{{hnames hbody}} : "{" ".join(run_bigrams(p))}"')
+        else:
+            out += [f'{{hnames hbody}} : "{b}"' for b in run_bigrams(p)]
     return out
 
 
 def _word(t: str, any_word: bool) -> str:
-    if not HAN_RE.search(t):
+    if not RUN_RE.search(t):
         return f'"{t}"*'
     return (" OR " if any_word else " ").join(han_terms(t, not any_word))
 

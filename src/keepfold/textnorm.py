@@ -5,10 +5,10 @@ fold a word the same way. English passes through as is.
 (Unicode Mn/Mc in the BMP): FTS5's unicode61 and Python's `\\w` treat them as separators,
 which shreds "भारत" into "भ", "रत" and "தமிழ்" into "த", "ம", "ழ". The index's `tokenchars`
 and `WORD_RE` keep them inside words. `normalize_for_search` adds Hindi and Malayalam
-spelling folds, drops Arabic and Hebrew points and folds Arabic's alef forms. shortcut: Thai,
-Lao, Khmer and Myanmar put no spaces between words, so a token is a whole space-separated run
-and a prefix search finds only its start; ICU word breaking would fix it. Code points, not
-literals, below: joiners and marks are invisible or hard to tell apart in source.
+spelling folds, drops Arabic and Hebrew points and folds Arabic's alef forms. Han, Thai, Lao,
+Khmer and Myanmar put no spaces between words, so a token would be a whole run: `han_text` below
+keeps a bigram copy of each run for the index and a query turns its word into the same bigrams.
+Code points, not literals, below: joiners and marks are invisible or hard to tell apart in source.
 """
 
 from __future__ import annotations
@@ -177,7 +177,64 @@ def mostly_non_latin(text: str) -> bool:
 # word segmentation, so "学习机器" shares bigrams with "机器学习"; ranking, not the AND, absorbs it.
 HAN = "[㐀-䶿一-鿿豈-﫿\U00020000-\U0002ebef]"
 HAN_RE = re.compile(f"{HAN}+")
+
+
+# Thai and Lao, Myanmar (and its two extended blocks), Khmer (and its symbols): the letters and
+# the Mn/Mc marks after them make a run; the digits (Nd), punctuation and symbols of these blocks
+# stay out of it. Built from the Unicode table, as MARKS is.
+_UNSPACED = (
+    (0x0E00, 0x0EFF),
+    (0x1000, 0x109F),
+    (0x1780, 0x17FF),
+    (0x19E0, 0x19FF),
+    (0xA9E0, 0xA9FF),
+    (0xAA60, 0xAA7F),
+)
+
+
+def _chars(*categories: str) -> str:
+    """A regex class body of the code points of `_UNSPACED` in one of `categories` (a general
+    category, or its first letter), as ranges: a class of single code points compiles slowly."""
+    found = [
+        c
+        for lo, hi in _UNSPACED
+        for c in range(lo, hi + 1)
+        if unicodedata.category(chr(c)) in categories
+        or unicodedata.category(chr(c))[0] in categories
+    ]
+    ranges, start = [], 0
+    for k, c in enumerate(found):
+        if k + 1 == len(found) or found[k + 1] != c + 1:  # the range ends here
+            ranges.append(f"\\u{found[start]:04x}-\\u{c:04x}")
+            start = k + 1
+    return "".join(ranges)
+
+
+_ULETTERS, _UMARKS, _UDIGITS = _chars("L"), _chars("Mn", "Mc"), _chars("Nd")
+_UCHAR = f"[{_ULETTERS}{_UMARKS}]"
+# a run starts at a letter, and ends where a digit, punctuation or a space does
+UNSPACED_RE = re.compile(f"[{_ULETTERS}]{_UCHAR}*")
+# a Han run or an unspaced-script run: what `han_text` writes bigrams of
+RUN_RE = re.compile(f"{HAN}+|{UNSPACED_RE.pattern}")
+_ANY_RUN = re.compile(f"[{HAN[1:-1]}{_ULETTERS}]")  # one scan tells text with a run from the rest
 _HAN_OR_GLUED = re.compile(f"{HAN}+|(?<={HAN})[A-Za-z0-9_]+|[A-Za-z0-9_]+(?={HAN})")
+# glued to a run, Latin and digits are tokens of their own (a Han run takes ASCII only, as it
+# always did; these scripts' own digits glue to their runs: Burmese writes "၂၅ရက်")
+_A, _U = "[A-Za-z0-9_]", f"[A-Za-z0-9_{_UDIGITS}]"
+
+
+@functools.cache
+def _run_or_glued() -> re.Pattern[str]:
+    """The pattern of the general path of `han_text`, compiled on the first text with a Thai,
+    Lao, Khmer or Myanmar run (it costs ~14 ms, and Han and plain text never need it)."""
+    return re.compile(
+        f"{HAN}+|{UNSPACED_RE.pattern}|(?<={HAN}){_A}+|{_A}+(?={HAN})"
+        f"|(?<={_UCHAR}){_U}+|{_U}+(?={_UCHAR})"
+    )
+
+
+# a unit: a base character, its marks, and after a virama or coeng the consonant it stacks on
+_UNIT_RE = re.compile(f"[^{_UMARKS}](?:[{_UMARKS}]|(?<=[\\u1039\\u17d2])[^{_UMARKS}])*")
 
 
 @functools.cache
@@ -199,14 +256,51 @@ def han_bigrams(run: str) -> list[str]:
     return [run[i : i + 2] for i in range(len(run) - 1)] or [run]
 
 
+def run_units(run: str) -> list[str]:
+    """The units of an unspaced-script run (UNSPACED_RE): a base character with every mark after
+    it, and a consonant stacked under a virama or coeng joins the unit it stacks on, so no
+    cluster is split. A Han run's units are its characters."""
+    return list(run) if HAN_RE.match(run) else _UNIT_RE.findall(run)
+
+
+def _pairs(units: list[str]) -> list[str]:
+    return ["".join(units[i : i + 2]) for i in range(len(units) - 1)] or units
+
+
+def run_bigrams(run: str) -> list[str]:
+    """A run's overlapping bigrams of units; a one-unit run is its unit. For Han it is
+    `han_bigrams`."""
+    return han_bigrams(run) if HAN_RE.match(run) else _pairs(_UNIT_RE.findall(run))
+
+
+def _run_tokens(m: str) -> list[str]:
+    """The tokens of one match of `_run_or_glued()`: a Latin word or digits glued to a run as
+    they are; a Han run as bigrams of characters and its last character; an unspaced-script run
+    as bigrams of units and its last unit."""
+    if m[0].isascii() or m[0].isdigit():
+        return [m]
+    if HAN_RE.match(m):
+        return [*han_bigrams(m), m[-1]] if len(m) > 1 else [m]
+    units = _UNIT_RE.findall(m)
+    return [*_pairs(units), units[-1]] if len(units) > 1 else units
+
+
 def han_text(text: str) -> str:
-    """The space-joined bigrams of every Han run in `text` (and the final character of each run
-    as its own token, so a one-character query finds it), plus any Latin word glued to Han.
-    '' for text without Han: English, Hindi and Malayalam rows add nothing."""
-    if text.isascii() or not HAN_RE.search(text):
+    """The space-joined bigrams of every Han run in `text` and of the units of every Thai, Lao,
+    Khmer and Myanmar run (and the final character or unit of each run as its own token, so a
+    one-character query finds it), plus any Latin word glued to a run. '' for text without
+    either: English, Hindi and Malayalam rows add nothing. The name and the `hnames`/`hbody`
+    columns date from Han alone."""
+    if text.isascii() or not (first := _ANY_RUN.search(text)):
         return ""
+    if HAN_RE.match(first[0]) and not UNSPACED_RE.search(text):  # Han alone: the common path
+        return " ".join(
+            t
+            for m in _HAN_OR_GLUED.findall(han_fold(text))
+            for t in ([*han_bigrams(m), m[-1]] if HAN_RE.match(m) and len(m) > 1 else [m])
+        )
     return " ".join(
         t
-        for m in _HAN_OR_GLUED.findall(han_fold(text))
-        for t in ([*han_bigrams(m), m[-1]] if HAN_RE.match(m) and len(m) > 1 else [m])
+        for m in _run_or_glued().findall(han_fold(text) if HAN_RE.search(text) else text)
+        for t in _run_tokens(m)
     )
