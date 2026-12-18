@@ -1881,6 +1881,13 @@ def test_the_theme_is_three_way_and_a_flip_turns_transitions_off_for_one_frame(t
         + key
         + ", document.documentElement.classList.contains('theme-flip')]"
     )
+    # Look two frames on, not after a fixed wait: the flip class goes in the next frame, and a frame on a
+    # slow CI runner can outlast 100 ms.
+    look_after_frames = ev(
+        "new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r("
+        + look
+        + "))))"
+    )
     out = run_page(
         tmp_path,
         url + "#status",
@@ -1889,14 +1896,9 @@ def test_the_theme_is_three_way_and_a_flip_turns_transitions_off_for_one_frame(t
             until("!!document.querySelector('.rail-btn[aria-label*=theme]')"),
             ev(look),
             click(".rail-btn[aria-label^='Switch to the night']"),
-            ev(
-                "new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r("
-                + look
-                + "))))"
-            ),
+            look_after_frames,
             click(".rail-btn[aria-label='Follow the system theme']"),
-            wait(100),
-            ev(look),
+            look_after_frames,
             ev("!!document.querySelector('.rail-btn[aria-label=\"Follow the system theme\"]')"),
             {"op": "viewport", "w": 390, "h": 844},
             until("!!document.querySelector('.tabbar')"),
@@ -1904,14 +1906,12 @@ def test_the_theme_is_three_way_and_a_flip_turns_transitions_off_for_one_frame(t
             until("!!document.querySelector('#more-sheet')"),
             wait(400),
             click(".theme-opt:nth-child(3)"),
-            wait(100),
-            ev(look),
+            look_after_frames,
             ev(
                 "[...document.querySelectorAll('.theme-opt')].map((b) => b.textContent + ':' + b.getAttribute('aria-checked'))"
             ),
             click(".theme-opt:nth-child(1)"),
-            wait(100),
-            ev(look),
+            look_after_frames,
         ],
         init=[STUB],
         scheme="light",
