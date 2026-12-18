@@ -296,7 +296,7 @@ def test_english_hindi_and_malayalam_keep_their_forms():
 
 
 def test_a_marker_two_packs_share_names_neither():
-    marks, words = nli_model._marker_forms()
+    marks, words = langpack.marker_forms()
     assert set(marks) == words
     every = [w.casefold() for ws in langpack.per_pack("markers").values() for w in ws]
     assert len(every) == len(set(every))

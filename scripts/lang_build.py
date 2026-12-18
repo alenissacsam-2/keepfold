@@ -15,7 +15,8 @@ from pathlib import Path
 
 from keepfold import langpack
 
-# code -> English name, scripts, Unicode blocks of the native script (first one is the main block)
+# code -> English name, scripts, Unicode blocks of the native script (first one is the main block;
+# none for a language written in Latin letters only)
 LANGUAGES = {
     "bn": ("Bengali", ["Beng", "Latn"], ["0980-09FF"]),
     "ur": ("Urdu", ["Arab", "Latn"], ["0600-06FF"]),
@@ -23,6 +24,10 @@ LANGUAGES = {
     "te": ("Telugu", ["Telu", "Latn"], ["0C00-0C7F"]),
     "ta": ("Tamil", ["Taml", "Latn"], ["0B80-0BFF"]),
     "ne": ("Nepali", ["Deva", "Latn"], ["0900-097F"]),
+    # Latin-script languages: no `script.ranges` (they would claim the English letters too)
+    "sw": ("Swahili", ["Latn"], []),
+    "id": ("Indonesian", ["Latn"], []),
+    "vi": ("Vietnamese", ["Latn"], []),
 }
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")  # Monday first, like date.weekday()
 OUT = Path(__file__).resolve().parent.parent / "src" / "keepfold" / "assets" / "lang"
@@ -73,10 +78,11 @@ def merge(pack: dict, code: str, cldr: dict) -> dict:
         "months": cldr["months"],
         **{k: v for k, v in dates.items() if k not in ("weekdays", "months")},
     }
+    script = {**({"ranges": ranges} if ranges else {}), **pack.get("script", {})}
     merged = {
         **pack,
         "@meta": meta,
-        "script": {"ranges": ranges, **pack.get("script", {})},
+        **({"script": script} if script else {}),
         "dates": dates,
         "digits": cldr["digits"],
     }
