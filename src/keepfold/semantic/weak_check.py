@@ -11,7 +11,14 @@ import os
 import re
 
 from keepfold.index import Index
-from keepfold.textnorm import HAN_RE, WORD_RE, han_bigrams, han_fold, normalize_for_search
+from keepfold.textnorm import (
+    HAN_RE,
+    RUN_RE,
+    WORD_RE,
+    han_fold,
+    normalize_for_search,
+    run_bigrams,
+)
 
 from . import fusion_table, keyword_arm, query_words
 
@@ -143,16 +150,17 @@ nu inu ine ode yude ude ile yil ilaanu
 
 
 def _units(word: str) -> list[str]:
-    """`word` as weak_word weighs it: a word with Han as its Latin bits and its Han runs'
-    bigrams, the terms the index matches (`han_terms`). Whole, an unspaced Chinese question is
-    one word, and some page always holds one of its bigrams, so it could never be missing."""
-    if not HAN_RE.search(word):
+    """`word` as weak_word weighs it: a word with Han or a Thai, Lao, Khmer or Myanmar run as its
+    Latin bits and its runs' bigrams, the terms the index matches (`han_terms`). Whole, an
+    unspaced Chinese question is one word, and some page always holds one of its bigrams, so it
+    could never be missing."""
+    if not RUN_RE.search(word):
         return [word]
     return [
         u
-        for i, p in enumerate(re.split(f"({HAN_RE.pattern})", word))
+        for i, p in enumerate(re.split(f"({RUN_RE.pattern})", word))
         if p
-        for u in (han_bigrams(han_fold(p)) if i % 2 else [p])
+        for u in (run_bigrams(han_fold(p) if HAN_RE.match(p) else p) if i % 2 else [p])
     ]
 
 
@@ -295,7 +303,7 @@ def weak_word(index: Index, query: str, hits: list[dict], embed=None) -> str:
         return ""
     # a frame word no page holds is no evidence: it weighs top IDF and could be the missing word
     words = [w for w in words if has[w] or not _frame(w)]
-    gaps = [w for w in words if not has[w] and len(w) * (1 + bool(HAN_RE.match(w))) >= 4]
+    gaps = [w for w in words if not has[w] and len(w) * (1 + bool(RUN_RE.match(w))) >= 4]
     name = next((w for w in gaps if w in names), "")
     if not gaps or counting and not name:
         return ""
