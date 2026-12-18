@@ -23,6 +23,10 @@ LANGUAGES = {
     "te": ("Telugu", ["Telu", "Latn"], ["0C00-0C7F"]),
     "ta": ("Tamil", ["Taml", "Latn"], ["0B80-0BFF"]),
     "ne": ("Nepali", ["Deva", "Latn"], ["0900-097F"]),
+    "gu": ("Gujarati", ["Gujr", "Latn"], ["0A80-0AFF"]),
+    "kn": ("Kannada", ["Knda", "Latn"], ["0C80-0CFF"]),
+    "or": ("Odia", ["Orya", "Latn"], ["0B00-0B7F"]),
+    "pa": ("Punjabi", ["Guru", "Latn"], ["0A00-0A7F"]),
 }
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")  # Monday first, like date.weekday()
 OUT = Path(__file__).resolve().parent.parent / "src" / "keepfold" / "assets" / "lang"

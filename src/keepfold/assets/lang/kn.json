@@ -1,0 +1,256 @@
+{
+  "@meta": {
+    "code": "kn",
+    "english": "Kannada",
+    "name": "ಕನ್ನಡ",
+    "scripts": [
+      "Knda",
+      "Latn"
+    ],
+    "status": "machine draft",
+    "reviewed": [],
+    "sources": {
+      "cldr": "49.0.0"
+    }
+  },
+  "script": {
+    "ranges": [
+      "0C80-0CFF"
+    ]
+  },
+  "markers": [
+    "ನಾನು",
+    "ನನ್ನ",
+    "ನನಗೆ",
+    "ನೀವು",
+    "ನೀನು",
+    "ಇಲ್ಲ",
+    "ಇದೆ",
+    "ಇತ್ತು",
+    "ಏನು",
+    "ಯಾಕೆ",
+    "ಹೇಗೆ",
+    "ಎಲ್ಲಿ",
+    "ಯಾವಾಗ",
+    "ಯಾರು",
+    "ಎಷ್ಟು",
+    "ಮತ್ತು",
+    "ಆದರೆ",
+    "ಆಗಿದೆ",
+    "nanu",
+    "nanna",
+    "nanage",
+    "neevu",
+    "ide",
+    "itthu",
+    "yake",
+    "hege",
+    "elli",
+    "yavaga",
+    "yaaru",
+    "eshtu",
+    "mattu",
+    "aadare",
+    "aagide",
+    "maadide",
+    "noddide"
+  ],
+  "stopwords": {
+    "script": [
+      "ಮತ್ತು",
+      "ಆದರೆ",
+      "ಅಥವಾ",
+      "ಈ",
+      "ಆ",
+      "ಇದು",
+      "ಅದು",
+      "ನಾನು",
+      "ನನ್ನ",
+      "ನನಗೆ",
+      "ನಾವು",
+      "ನಮ್ಮ",
+      "ನೀವು",
+      "ನಿಮ್ಮ",
+      "ಅವನು",
+      "ಅವಳು",
+      "ಅವರು",
+      "ಏನು",
+      "ಯಾಕೆ",
+      "ಎಲ್ಲಿ",
+      "ಯಾವಾಗ",
+      "ಯಾರು",
+      "ಯಾವ",
+      "ಎಷ್ಟು",
+      "ಹೇಗೆ",
+      "ಇದೆ",
+      "ಇಲ್ಲ",
+      "ಆಗಿದೆ",
+      "ಇತ್ತು",
+      "ಆಗಿತ್ತು",
+      "ಇರುತ್ತದೆ",
+      "ಇಂದ",
+      "ಜೊತೆ",
+      "ಮೇಲೆ",
+      "ಈಗ",
+      "ಒಂದು"
+    ],
+    "roman": [
+      "mattu",
+      "athava",
+      "idu",
+      "adu",
+      "nanu",
+      "nanna",
+      "nanage",
+      "naavu",
+      "namma",
+      "neevu",
+      "nimma",
+      "avanu",
+      "avalu",
+      "avaru",
+      "enu",
+      "yake",
+      "elli",
+      "yavaga",
+      "yaaru",
+      "yava",
+      "eshtu",
+      "hege",
+      "ide",
+      "aagide",
+      "ittu",
+      "inda",
+      "jothe",
+      "mele",
+      "eega",
+      "ondu"
+    ]
+  },
+  "frames": {
+    "script": [
+      "ನನಗೆ ಹೇಳು",
+      "ನನಗೆ ಹೇಳಿ",
+      "ನೆನಪಿದೆಯಾ",
+      "ನನಗೆ ನೆನಪಿದೆಯಾ",
+      "ಎಷ್ಟು ಬಾರಿ"
+    ],
+    "roman": [
+      "nanage helu",
+      "nanage heli",
+      "nenapideya",
+      "nanage nenapideya",
+      "eshtu bari"
+    ]
+  },
+  "dates": {
+    "weekdays": [
+      "ಸೋಮವಾರ",
+      "ಮಂಗಳವಾರ",
+      "ಬುಧವಾರ",
+      "ಗುರುವಾರ",
+      "ಶುಕ್ರವಾರ",
+      "ಶನಿವಾರ",
+      "ಭಾನುವಾರ"
+    ],
+    "months": [
+      "ಜನವರಿ",
+      "ಫೆಬ್ರವರಿ",
+      "ಮಾರ್ಚ್",
+      "ಏಪ್ರಿಲ್",
+      "ಮೇ",
+      "ಜೂನ್",
+      "ಜುಲೈ",
+      "ಆಗಸ್ಟ್",
+      "ಸೆಪ್ಟೆಂಬರ್",
+      "ಅಕ್ಟೋಬರ್",
+      "ನವೆಂಬರ್",
+      "ಡಿಸೆಂಬರ್"
+    ],
+    "today": [
+      "ಇಂದು",
+      "ಇವತ್ತು",
+      "indu",
+      "ivattu"
+    ],
+    "yesterday": [
+      "ನಿನ್ನೆ",
+      "ninne"
+    ],
+    "tomorrow": [
+      "ನಾಳೆ",
+      "nale"
+    ],
+    "day_before_yesterday": [
+      "ಮೊನ್ನೆ",
+      "monne"
+    ],
+    "day_after_tomorrow": [
+      "ನಾಡಿದ್ದು",
+      "nadiddu"
+    ],
+    "n_days_ago": [
+      "{n} ದಿನಗಳ ಹಿಂದೆ",
+      "{n} ದಿನ ಹಿಂದೆ",
+      "{n} dinagala hinde",
+      "{n} dina hinde"
+    ],
+    "n_weeks_ago": [
+      "{n} ವಾರಗಳ ಹಿಂದೆ",
+      "{n} ವಾರ ಹಿಂದೆ",
+      "{n} varagala hinde",
+      "{n} vara hinde"
+    ],
+    "n_months_ago": [
+      "{n} ತಿಂಗಳ ಹಿಂದೆ",
+      "{n} ತಿಂಗಳು ಹಿಂದೆ",
+      "{n} tingala hinde",
+      "{n} tingalu hinde"
+    ],
+    "last_week": [
+      "ಕಳೆದ ವಾರ",
+      "ಹಿಂದಿನ ವಾರ",
+      "kaleda vara",
+      "hindina vara"
+    ],
+    "this_week": [
+      "ಈ ವಾರ",
+      "ee vara"
+    ],
+    "last_month": [
+      "ಕಳೆದ ತಿಂಗಳು",
+      "ಹಿಂದಿನ ತಿಂಗಳು",
+      "kaleda tingalu",
+      "hindina tingalu"
+    ],
+    "this_month": [
+      "ಈ ತಿಂಗಳು",
+      "ee tingalu"
+    ],
+    "next": [
+      "ಮುಂದಿನ",
+      "ಬರುವ"
+    ],
+    "last": [
+      "ಕಳೆದ",
+      "ಹಿಂದಿನ"
+    ]
+  },
+  "digits": "೦೧೨೩೪೫೬೭೮೯",
+  "negators": [
+    "ಇಲ್ಲ",
+    "ಅಲ್ಲ",
+    "ಬೇಡ",
+    "beda"
+  ],
+  "watch": [
+    "ನೋಡಿದೆ",
+    "ನೋಡಿದೆವು",
+    "ನೋಡಿದ್ದೆ",
+    "ನೋಡುತ್ತಿದ್ದೆ",
+    "nodide",
+    "nodidevu",
+    "nodidde",
+    "nodtidde"
+  ]
+}

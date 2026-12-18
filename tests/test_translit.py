@@ -198,15 +198,49 @@ BRAHMIC_PAIRS = [
     ("ਪੰਜਾਬ", "panjab"),
     ("ਸਿੱਖ", "sikh"),
     ("ਹਿੰਦੀ", "hindi"),
+    ("ਪੰਜਾਬੀ", "panjabi"),
+    ("ਕਿਤਾਬ", "kitab"),
+    ("ਕਿਤਾਬ", "kitaab"),
+    ("ਲੁਧਿਆਣਾ", "ludhiana"),
+    ("ਰੋਟੀ", "roti"),
+    ("ਜਮਾਤ", "jamat"),
+    ("ਚਾਹ", "chah"),
     # Gujarati
     ("ગુજરાત", "gujarat"),
     ("ગાંધી", "gandhi"),
+    ("ગુજરાતી", "gujarati"),
+    ("પુસ્તક", "pustak"),
+    ("પરીક્ષા", "pariksha"),
+    ("પરીક્ષા", "parixa"),  # x for ksh, as it is typed
+    ("શાળા", "shala"),
+    ("શાળા", "shaala"),
+    ("વિદ્યાર્થી", "vidyarthi"),
+    ("સુરત", "surat"),
+    ("નાસ્તો", "nasto"),
+    ("હોસ્ટેલ", "hostel"),
     # Odia (its nukta ଡ଼ dropped)
     ("ଓଡ଼ିଆ", "odia"),
     ("ଜଗନ୍ନାଥ", "jagannath"),
+    ("ପରୀକ୍ଷା", "pariksha"),
+    ("ପୁସ୍ତକ", "pustaka"),
+    ("ପୁସ୍ତକ", "pustak"),
+    ("କଟକ", "katak"),
+    ("ଛାତ୍ର", "chhatra"),
+    ("ଛାତ୍ର", "chatra"),  # one h less
+    ("ବହି", "bahi"),
+    ("ରସଗୋଲା", "rasagola"),
+    ("ପୁରୀ", "puri"),
     # Kannada
     ("ಕನ್ನಡ", "kannada"),
     ("ಬೆಂಗಳೂರು", "bengaluru"),
+    ("ಪುಸ್ತಕ", "pustaka"),
+    ("ಪುಸ್ತಕ", "pustak"),
+    ("ಪರೀಕ್ಷೆ", "pareekshe"),
+    ("ಪರೀಕ್ಷೆ", "parikshe"),
+    ("ವಿದ್ಯಾರ್ಥಿ", "vidyarthi"),
+    ("ನಿಲ್ದಾಣ", "nildana"),
+    ("ದೋಸೆ", "dose"),
+    ("ಶಾಲೆ", "shale"),
 ]
 
 
@@ -226,10 +260,29 @@ def test_script_and_its_romanised_spelling_meet_in_every_brahmic_block(script, t
         ("ગુજરાત", "gandhi"),
         ("ਪੰਜਾਬ", "hindi"),
         ("ಕನ್ನಡ", "kannadiga"),
+        ("ગુજરાતી", "gandhinagar"),
+        ("ಪುಸ್ತಕ", "pareekshe"),
+        ("ପରୀକ୍ଷା", "pustaka"),
+        ("ਕਿਤਾਬ", "roti"),
     ],
 )
 def test_different_words_stay_apart_in_every_brahmic_block(script, typed):
     assert not meets(script, typed)
+
+
+@pytest.mark.parametrize(
+    ("gurmukhi", "devanagari"),
+    [
+        ("ਕਿਤਾਬ", "किताब"),
+        ("ਪੰਜਾਬ", "पंजाब"),
+        ("ਰੋਟੀ", "रोटी"),
+        ("ਲੁਧਿਆਣਾ", "लुधियाना"),
+        ("ਹਿੰਦੀ", "हिंदी"),
+    ],
+)
+def test_punjabi_in_gurmukhi_and_hindi_in_devanagari_share_a_skeleton(gurmukhi, devanagari):
+    """Punjabi and Hindi share many words: one note in either script answers the other."""
+    assert sk(gurmukhi) == sk(devanagari)
 
 
 def test_a_tamil_word_is_one_spelling_a_sound_of_its_letters_and_a_doubled_letter_one_sound():

@@ -1,0 +1,240 @@
+{
+  "@meta": {
+    "code": "or",
+    "english": "Odia",
+    "name": "ଓଡ଼ିଆ",
+    "scripts": [
+      "Orya",
+      "Latn"
+    ],
+    "status": "machine draft",
+    "reviewed": [],
+    "sources": {
+      "cldr": "49.0.0"
+    }
+  },
+  "script": {
+    "ranges": [
+      "0B00-0B7F"
+    ]
+  },
+  "markers": [
+    "ମୁଁ",
+    "ମୋର",
+    "ମୋତେ",
+    "ଆପଣ",
+    "ତୁମେ",
+    "ନାହିଁ",
+    "ଅଛି",
+    "ଥିଲା",
+    "କଣ",
+    "କାହିଁକି",
+    "କିପରି",
+    "କେଉଁଠି",
+    "କେବେ",
+    "କିଏ",
+    "କେତେ",
+    "ଏବଂ",
+    "କିନ୍ତୁ",
+    "ହୋଇଛି",
+    "mora",
+    "mote",
+    "apana",
+    "tume",
+    "achhi",
+    "thila",
+    "kahinki",
+    "kemiti",
+    "kebe",
+    "kete",
+    "ebang",
+    "hoichhi",
+    "dekhili",
+    "kiye",
+    "nuhe",
+    "nuhen"
+  ],
+  "stopwords": {
+    "script": [
+      "ଏବଂ",
+      "କିନ୍ତୁ",
+      "ବା",
+      "ଏହି",
+      "ସେହି",
+      "ଏହା",
+      "ସେ",
+      "ମୁଁ",
+      "ମୋର",
+      "ମୋତେ",
+      "ଆମେ",
+      "ଆମର",
+      "ତୁମେ",
+      "ତୁମର",
+      "ଆପଣ",
+      "ଆପଣଙ୍କ",
+      "ସେମାନେ",
+      "କଣ",
+      "କାହିଁକି",
+      "କେଉଁଠି",
+      "କେବେ",
+      "କିଏ",
+      "କେଉଁ",
+      "କେତେ",
+      "କିପରି",
+      "ଅଛି",
+      "ଥିଲା",
+      "ହେବ",
+      "ନାହିଁ",
+      "ପାଇଁ",
+      "ସହିତ",
+      "ଉପରେ",
+      "ବର୍ତ୍ତମାନ",
+      "ଏକ",
+      "ଠାରୁ"
+    ],
+    "roman": [
+      "ebang",
+      "mu",
+      "kana",
+      "mora",
+      "mote",
+      "ame",
+      "amara",
+      "tume",
+      "tumara",
+      "apana",
+      "apanaanka",
+      "semane",
+      "kahinki",
+      "kebe",
+      "kiye",
+      "kete",
+      "kemiti",
+      "achhi",
+      "thila",
+      "hebe",
+      "pain",
+      "sahita",
+      "upare",
+      "barttamana"
+    ]
+  },
+  "frames": {
+    "script": [
+      "ମୋତେ କୁହ",
+      "ମୋତେ କୁହନ୍ତୁ",
+      "ମନେ ଅଛି",
+      "ମୋର ମନେ ଅଛି କି",
+      "କେତେଥର"
+    ],
+    "roman": [
+      "mote kaha",
+      "mote kahantu",
+      "mane achhi",
+      "kete thara"
+    ]
+  },
+  "dates": {
+    "weekdays": [
+      "ସୋମବାର",
+      "ମଙ୍ଗଳବାର",
+      "ବୁଧବାର",
+      "ଗୁରୁବାର",
+      "ଶୁକ୍ରବାର",
+      "ଶନିବାର",
+      "ରବିବାର"
+    ],
+    "months": [
+      "ଜାନୁଆରୀ",
+      "ଫେବୃଆରୀ",
+      "ମାର୍ଚ୍ଚ",
+      "ଅପ୍ରେଲ",
+      "ମଇ",
+      "ଜୁନ",
+      "ଜୁଲାଇ",
+      "ଅଗଷ୍ଟ",
+      "ସେପ୍ଟେମ୍ବର",
+      "ଅକ୍ଟୋବର",
+      "ନଭେମ୍ବର",
+      "ଡିସେମ୍ବର"
+    ],
+    "today": [
+      "ଆଜି",
+      "aji"
+    ],
+    "yesterday": [
+      "ଗତକାଲି",
+      "gatakali"
+    ],
+    "tomorrow": [
+      "ଆସନ୍ତାକାଲି",
+      "asantakali"
+    ],
+    "day_before_yesterday": [
+      "ଗତ ପରଶି",
+      "gata parasi"
+    ],
+    "day_after_tomorrow": [
+      "ଆସନ୍ତା ପରଶି",
+      "asanta parasi"
+    ],
+    "n_days_ago": [
+      "{n} ଦିନ ପୂର୍ବେ",
+      "{n} ଦିନ ଆଗରୁ",
+      "{n} dina purbe",
+      "{n} dina agaru"
+    ],
+    "n_weeks_ago": [
+      "{n} ସପ୍ତାହ ପୂର୍ବେ",
+      "{n} saptaha purbe"
+    ],
+    "n_months_ago": [
+      "{n} ମାସ ପୂର୍ବେ",
+      "{n} masa purbe"
+    ],
+    "last_week": [
+      "ଗତ ସପ୍ତାହରେ",
+      "ଗତ ସପ୍ତାହ",
+      "gata saptahare"
+    ],
+    "this_week": [
+      "ଏହି ସପ୍ତାହରେ",
+      "ଏହି ସପ୍ତାହ",
+      "ei saptahare"
+    ],
+    "last_month": [
+      "ଗତ ମାସରେ",
+      "ଗତ ମାସ",
+      "gata masare"
+    ],
+    "this_month": [
+      "ଏହି ମାସରେ",
+      "ଏହି ମାସ",
+      "ei masare"
+    ],
+    "next": [
+      "ଆସନ୍ତା"
+    ],
+    "last": [
+      "ଗତ"
+    ]
+  },
+  "digits": "୦୧୨୩୪୫୬୭୮୯",
+  "negators": [
+    "ନାହିଁ",
+    "ନୁହେଁ",
+    "ନୁହେ",
+    "nuhen",
+    "nuhe"
+  ],
+  "watch": [
+    "ଦେଖିଲି",
+    "ଦେଖିଛି",
+    "ଦେଖୁଛି",
+    "ଦେଖିଥିଲି",
+    "dekhili",
+    "dekhichhi",
+    "dekhuchhi",
+    "dekhithili"
+  ]
+}

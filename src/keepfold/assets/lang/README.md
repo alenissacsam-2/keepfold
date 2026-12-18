@@ -53,7 +53,7 @@ Both change what is stored in the index, so an edit re-derives old indexes like 
 | `code` | The language code. Must equal the file name |
 | `english` | The language's English name |
 | `name` | The language's own name (from CLDR) |
-| `scripts` | Unicode script codes in use, as in ISO 15924 (`Beng`, `Arab`, `Deva`, `Telu`, `Taml`, `Latn`) |
+| `scripts` | Unicode script codes in use, as in ISO 15924 (`Beng`, `Arab`, `Deva`, `Telu`, `Taml`, `Gujr`, `Knda`, `Orya`, `Guru`, `Latn`) |
 | `status` | `machine draft`: written by a model and not checked by a native speaker. A native review would change it and fill `reviewed` |
 | `reviewed` | Who checked the pack, and when. Empty while it is a machine draft |
 | `sources` | Where the data came from: `cldr` is the CLDR release (`"49.0.0"`); other keys name other sources |
