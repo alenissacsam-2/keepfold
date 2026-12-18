@@ -83,3 +83,8 @@
 {"id": "h-vi-03", "q": "tàu về quê bà chạy mấy giờ", "lang": "vi", "script": "latn", "type": "topic", "rel": {"n-vi-014": 2}}
 {"id": "h-vi-04", "q": "viết CV xin thực tập khi chưa có kinh nghiệm", "lang": "vi", "script": "latn", "type": "topic", "rel": {"c-vi-004": 2}}
 {"id": "h-vi-05", "q": "làm thu ngân ở hiệu sách lương bao nhiêu một giờ", "lang": "vi", "script": "latn", "type": "topic", "rel": {"n-vi-008": 2}}
+{"id": "h-fa-01", "q": "اتوبوس تعطیلات چه ساعتی حرکت می‌کند", "lang": "fa", "script": "arab", "type": "topic", "rel": {"n-fa-010": 2}}
+{"id": "h-fa-02", "q": "برای کلاس شنا چه وسایلی باید با خودم ببرم", "lang": "fa", "script": "arab", "type": "topic", "rel": {"n-fa-012": 2}}
+{"id": "h-fa-03", "q": "داروی فشار خون مادربزرگ را از کجا بگیرم", "lang": "fa", "script": "arab", "type": "topic", "rel": {"n-fa-015": 2}}
+{"id": "h-fa-04", "q": "خطای اندازه‌گیری را در گزارش شیمی چه کنم", "lang": "fa", "script": "arab", "type": "topic", "rel": {"n-fa-014": 2}}
+{"id": "h-fa-05", "q": "رزومه برای کارآموزی را در چند صفحه بنویسم", "lang": "fa", "script": "arab", "type": "topic", "rel": {"c-fa-004": 2}}

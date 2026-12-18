@@ -177,7 +177,7 @@ def test_bm25_identical_to_memory_index(src, tmp_path, mk):
 
 def test_the_golden_rank_questions_rank_the_same(tmp_path, mk):
     """Brief A's goldens: every bm25-mode question, through today's recall SQL, ranks the same
-    ids in the store as in the in-memory Index it was built from (all 533 pages of the bench)."""
+    ids in the store as in the in-memory Index it was built from (all 554 pages of the bench)."""
     root = bench_vault(tmp_path)
     aged(root)
     v = Vault(root)

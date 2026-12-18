@@ -272,3 +272,18 @@
 {"id": "q-vi-13", "q": "thuc hanh co2 voi nuoc voi trong la gi", "lang": "vi", "script": "notone", "type": "topic", "rel": {"n-vi-011": 2}}
 {"id": "q-vi-14", "q": "xe đạp công cộng của trường tính phí thế nào", "lang": "vi", "script": "latn", "type": "cross", "rel": {"n-en-vi-01": 2}}
 {"id": "q-vi-15", "q": "how much is the bus ticket from the Hoa Sua stop to campus", "lang": "en", "script": "latin", "type": "cross", "rel": {"n-vi-004": 2}}
+{"id": "q-fa-01", "q": "برای رفتن به دانشگاه با مترو کجا باید خط عوض کنم", "lang": "fa", "script": "arab", "type": "topic", "rel": {"n-fa-003": 2}}
+{"id": "q-fa-02", "q": "جمعه خواهرم کجا آزمون آزمایشی کنکور دارد", "lang": "fa", "script": "arab", "type": "topic", "rel": {"n-fa-004": 2}}
+{"id": "q-fa-03", "q": "اپلیکیشن pomodoro چند تا timer رایگان دارد", "lang": "fa", "script": "arab", "type": "topic", "rel": {"n-fa-007": 2}}
+{"id": "q-fa-04", "q": "تا کی باید تکلیف پیادهسازی درخت دودویی را بفرستم", "lang": "fa", "script": "zwnj", "type": "topic", "rel": {"n-fa-009": 2}}
+{"id": "q-fa-05", "q": "امتحان آمار چه ساعتی میشود و در کدام سالن", "lang": "fa", "script": "zwnj", "type": "topic", "rel": {"n-fa-001": 2}}
+{"id": "q-fa-06", "q": "حقوق ساعتی کار پارهوقت در کافه چقدر است", "lang": "fa", "script": "zwnj", "type": "topic", "rel": {"n-fa-005": 2}}
+{"id": "q-fa-07", "q": "قورمهسبزی را چطور سرخ کنم", "lang": "fa", "script": "zwnj", "type": "topic", "rel": {"n-fa-006": 2}}
+{"id": "q-fa-08", "q": "مهلت ثبت نام وام دانشجويي كي تمام ميشود", "lang": "fa", "script": "arabkb", "type": "topic", "rel": {"n-fa-011": 2}}
+{"id": "q-fa-09", "q": "كلاس آيلتس هر هفته چند جلسه دارد", "lang": "fa", "script": "arabkb", "type": "topic", "rel": {"n-fa-013": 2}}
+{"id": "q-fa-10", "q": "باتري گوشي چرا زود تمام ميشود", "lang": "fa", "script": "arabkb", "type": "topic", "rel": {"c-fa-001": 2}}
+{"id": "q-fa-11", "q": "در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم", "lang": "fa", "script": "arab", "type": "date", "path": true, "rel": {"n-fa-002": 2}}
+{"id": "q-fa-12", "q": "اکتبر ۲۰۲۵ دربارهٔ جریمهٔ کتاب‌خانه چه نوشتم", "lang": "fa", "script": "arab", "type": "date", "path": true, "rel": {"n-fa-008": 2}}
+{"id": "q-fa-13", "q": "یادداشت‌های درس شبکه‌های کامپیوتری", "lang": "fa", "script": "arab", "type": "title", "rel": {"n-fa-016": 2}}
+{"id": "q-fa-14", "q": "گروه مطالعهٔ آمار روزهای سه‌شنبه کجا جمع می‌شود", "lang": "fa", "script": "arab", "type": "cross", "rel": {"n-en-fa-01": 2}}
+{"id": "q-fa-15", "q": "how much do I earn per hour at the cafe job", "lang": "en", "script": "latin", "type": "cross", "rel": {"n-fa-005": 2}}

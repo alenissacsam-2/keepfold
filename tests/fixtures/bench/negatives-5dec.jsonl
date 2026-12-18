@@ -66,3 +66,7 @@
 {"id": "neg-vi-02", "q": "xe buýt số 20 đi qua những đâu", "lang": "vi", "script": "latn", "type": "adversarial", "rel": {}}
 {"id": "neg-vi-03", "q": "bac si Tuan kham o benh vien nao", "lang": "vi", "script": "notone", "type": "adversarial", "rel": {}}
 {"id": "neg-vi-04", "q": "phi gia han sach thu vien la bao nhieu", "lang": "vi", "script": "notone", "type": "adversarial", "rel": {}}
+{"id": "neg-fa-01", "q": "قیمت بلیت اتوبوس به ترمینال چقدر است", "lang": "fa", "script": "arab", "type": "adversarial", "rel": {}}
+{"id": "neg-fa-02", "q": "طرز تهیهٔ آش رشته", "lang": "fa", "script": "arab", "type": "adversarial", "rel": {}}
+{"id": "neg-fa-03", "q": "نمرهٔ امتحان فیزیک میان‌ترم چند شد", "lang": "fa", "script": "arab", "type": "adversarial", "rel": {}}
+{"id": "neg-fa-04", "q": "شهریهٔ کلاس شنا چقدر است", "lang": "fa", "script": "arab", "type": "adversarial", "rel": {}}
