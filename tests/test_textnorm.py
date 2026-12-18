@@ -181,9 +181,9 @@ def test_arabic_kaf_and_yeh_fold_to_the_persian_ones():
     assert norm("\u064a\u0654") == "\u0626"  # yeh + hamza composes to the hamza letter: stays
 
 
-def test_arabic_digits_are_not_folded():
+def test_arabic_digits_fold_to_ascii():
     arabic_indic, extended = "٠١٢٣٤٥٦٧٨٩", "۰۱۲۳۴۵۶۷۸۹"
-    assert norm(arabic_indic) == arabic_indic and norm(extended) == extended
+    assert norm(arabic_indic) == norm(extended) == "0123456789"  # all of Nd: test_digit_fold.py
 
 
 def test_han_text_is_bigrams_and_leaves_other_scripts_alone():

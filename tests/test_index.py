@@ -650,8 +650,9 @@ def test_persian_and_arabic_keyboards_meet_on_kaf_and_yeh(vault):
     assert ids(idx.find("دانشجوي")) == ["fa"] == ids(idx.find("دانشجوی"))
     assert ids(idx.find("طالبی")) == ["ar"] == ids(idx.find("طالبي"))
     assert ids(idx.find("مستشفی")) == ["maksura"] == ids(idx.find("مستشفى"))
-    # the two digit sets stay what they were: each finds its own note only
-    assert ids(idx.find("٣٤٥")) == ["digits-ar"] and ids(idx.find("۳۴۵")) == ["digits-fa"]
+    # the two digit sets fold to the same ASCII 345 (test_digit_fold.py): each finds both notes
+    both = ["digits-ar", "digits-fa"]
+    assert ids(idx.find("٣٤٥")) == ids(idx.find("۳۴۵")) == ids(idx.find("345")) == both
 
 
 def test_phonetic_rows_are_filled_at_the_write_and_a_dropped_page_loses_them(vault):

@@ -49,12 +49,15 @@ _CHILLU = {
 _CHILLU_RE = re.compile(f"([{''.join(_CHILLU)}])\u0d4d{ZWJ}")
 NTA = "\u0d28\u0d4d\u0d31"  # the form both nta spellings fold to
 # Text of only these needs no NFC pass: ASCII, the two scripts (their few canonical forms are
-# done by hand below), Latin-1 punctuation, general punctuation, currency, arrows, maths,
+# done by hand below) but not their digits (U+0966-096F, U+0D66-0D6F: a text holding one takes
+# the slow path, where the digit fold runs, so Hindi and Malayalam text with none pays nothing
+# for it), Latin-1 punctuation, general punctuation, currency, arrows, maths,
 # symbols and emoji, less the few there that NFC changes (U+2000-2001, U+2329-232A, U+2ADC).
 # CPython's NFC over Malayalam (its vowel signs are NFC "maybe" characters) costs ~0.25 us a
 # character, 25x Hindi; a regex fullmatch over these ranges costs ~1 ns.
 _NFC_FREE = re.compile(
-    "[\\x00-\\x7f\\xa0-\\xbf\\u0900-\\u097f\\u0d00-\\u0d7f\\u200c\\u200d"
+    "[\\x00-\\x7f\\xa0-\\xbf\\u0900-\\u0965\\u0970-\\u097f\\u0d00-\\u0d65\\u0d70-\\u0d7f"
+    "\\u200c\\u200d"
     "\\u2002-\\u206f\\u20a0-\\u20cf\\u2190-\\u2328\\u232b-\\u2adb\\u2add-\\u2bff"
     "\\U0001f000-\\U0001faff]*"
 )
@@ -130,18 +133,37 @@ _FOLDED = re.compile("[{}]".format("".join(map(chr, _FOLD))))
 _FW_CODES = [*range(0xFF10, 0xFF1A), *range(0xFF21, 0xFF3B), *range(0xFF41, 0xFF5B)]
 _FULLWIDTH_TO_ASCII = {c: c - 0xFEE0 for c in _FW_CODES}
 _FULLWIDTH = re.compile("[０-９Ａ-Ｚａ-ｚ]")
+# Every decimal digit outside ASCII (Unicode Nd: Devanagari, Bengali, Tamil, Arabic-Indic,
+# Persian, Thai, Khmer, Myanmar, full-width...) is its ASCII digit, so "2025" finds "२०२५" and
+# "1403" finds "۱۴۰۳" however each was typed. Each script's ten digits are consecutive and in
+# order, so one start per script gives the table and the regex that finds them (~15 ns a
+# character; `\d` is 5x slower). A test checks the starts against every Nd of the BMP.
+# Superscripts and circled numbers (No) stay as they are. shortcut: the astral digit sets (the
+# mathematical digits, Adlam, Brahmi...) stay, as a regex over them costs 10x more; add
+# them if a user types one.
+_DIGIT_STARTS = (
+    *(0x0660, 0x06F0, 0x07C0, 0x0966, 0x09E6, 0x0A66, 0x0AE6, 0x0B66, 0x0BE6, 0x0C66, 0x0CE6),
+    *(0x0D66, 0x0DE6, 0x0E50, 0x0ED0, 0x0F20, 0x1040, 0x1090, 0x17E0, 0x1810, 0x1946, 0x19D0),
+    *(0x1A80, 0x1A90, 0x1B50, 0x1BB0, 0x1C40, 0x1C50, 0xA620, 0xA8D0, 0xA900, 0xA9D0, 0xA9F0),
+    *(0xAA50, 0xABF0, 0xFF10),
+)
+_NATIVE_DIGIT = re.compile("[{}]".format("".join(f"{chr(c)}-{chr(c + 9)}" for c in _DIGIT_STARTS)))
+_DIGITS = {c + i: 0x30 + i for c in _DIGIT_STARTS for i in range(10)}
 # Malayalam's NFC compositions: the two-part vowel signs
 _COMPOSE = (("\u0d46\u0d3e", "\u0d4a"), ("\u0d47\u0d3e", "\u0d4b"), ("\u0d46\u0d57", "\u0d4c"))
 
 
 def normalize_for_search(text: str) -> str:
     """NFC; legacy Malayalam chillus -> atomic; both nta spellings -> one; the Devanagari nukta
-    and ZWJ/ZWNJ dropped; Arabic and Hebrew points dropped; Arabic alef forms -> the bare alef;
-    Arabic kaf and yeh -> the Persian ones; đ and the Hausa hooked letters -> their plain letter.
+    and ZWJ/ZWNJ dropped; every decimal digit (Nd) -> its ASCII digit; Arabic and Hebrew points
+    dropped; Arabic alef forms -> the bare alef; Arabic kaf and yeh -> the Persian ones; đ and
+    the Hausa hooked letters -> their plain letter.
     Pure and idempotent; ASCII text is returned unchanged."""
     if text.isascii():  # O(1) in CPython: the common case costs nothing
         return text
     if not _NFC_FREE.fullmatch(text):  # Arabic and Hebrew are never NFC-free: checked only here
+        if _NATIVE_DIGIT.search(text):
+            text = text.translate(_DIGITS)
         pointed = _POINTED.search(text)
         if pointed:  # before NFC: pointed text costs it ~6x more
             text = text.translate(_POINTS)
