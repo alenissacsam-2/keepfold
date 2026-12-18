@@ -227,3 +227,63 @@
 {"id": "q-ne-13", "q": "कोठामा पानी कति बजे आउँछ", "lang": "ne", "script": "deva", "type": "topic", "rel": {"n-ne-007": 2}}
 {"id": "q-ne-14", "q": "माँगको नियम भनेको के हो", "lang": "ne", "script": "deva", "type": "topic", "rel": {"n-ne-014": 2}}
 {"id": "q-ne-15", "q": "ब्याडमिन्टन हल कुन दिन खाली हुन्छ", "lang": "ne", "script": "deva", "type": "topic", "rel": {"n-ne-016": 2}}
+{"id": "q-gu-01", "q": "khaman dhokla ma ino kyare nakhvo", "lang": "gu", "script": "roman", "type": "topic", "rel": {"n-gu-002": 2}}
+{"id": "q-gu-02", "q": "sabarmati riverfront par sunday e kyare doudva jaiye chhie", "lang": "gu", "script": "roman", "type": "topic", "rel": {"n-gu-007": 2}}
+{"id": "q-gu-03", "q": "surat kapad bajar ma sadi mate budget ketlu", "lang": "gu", "script": "roman", "type": "topic", "rel": {"n-gu-013": 2}}
+{"id": "q-gu-04", "q": "સ્કૂટીની પેટ્રોલ એવરેજ ઓછી થઈ ગઈ હોય તો શું કરવું", "lang": "gu", "script": "gujr", "type": "topic", "rel": {"c-gu-001": 2}}
+{"id": "q-gu-05", "q": "પીપીટી માટે સારું ટેમ્પલેટ ક્યાંથી મળે", "lang": "gu", "script": "gujr", "type": "topic", "rel": {"c-gu-002": 2}}
+{"id": "q-gu-06", "q": "લાઇબ્રેરીમાં લેપટોપ રાખવા માટે લૉકરની ચાવી ક્યાંથી મળે", "lang": "gu", "script": "gujr", "type": "cross", "rel": {"n-en-gu-01": 2}}
+{"id": "q-gu-07", "q": "how much will the kites and manja for Uttarayan cost", "lang": "en", "script": "latin", "type": "cross", "rel": {"n-gu-001": 2}}
+{"id": "q-gu-08", "q": "માર્ચ 2025માં સરેરાશ અને મધ્યક વિશે મેં શું લખ્યું", "lang": "gu", "script": "gujr", "type": "date", "path": true, "rel": {"n-gu-003": 2}}
+{"id": "q-gu-09", "q": "ઓક્ટોબર 2025માં ગરબા પ્રેક્ટિસ વિશે મેં શું લખ્યું", "lang": "gu", "script": "gujr", "type": "date", "path": true, "rel": {"n-gu-012": 2}}
+{"id": "q-gu-10", "q": "mobile shop ma part time job nu timing ane salary", "lang": "gu", "script": "roman", "type": "topic", "rel": {"n-gu-008": 2}}
+{"id": "q-gu-11", "q": "પાયથનમાં લિસ્ટ અને ટપલ", "lang": "gu", "script": "gujr", "type": "title", "rel": {"n-gu-010": 2}}
+{"id": "q-gu-12", "q": "ચેસ સ્પર્ધામાં પહેલો રાઉન્ડ કેટલા વાગ્યે છે", "lang": "gu", "script": "gujr", "type": "topic", "rel": {"n-gu-011": 2}}
+{"id": "q-gu-13", "q": "સિલાઈ મશીનનો દોરો વારંવાર તૂટે તો શું કરવું", "lang": "gu", "script": "gujr", "type": "topic", "rel": {"n-gu-014": 2}}
+{"id": "q-gu-14", "q": "રાજ્ય સેવા પરીક્ષાના ફોર્મમાં ફોટોનું કદ કેટલું જોઈએ", "lang": "gu", "script": "gujr", "type": "topic", "rel": {"n-gu-009": 2}}
+{"id": "q-gu-15", "q": "ટ્રેનની ટિકિટ રદ કરવા પર કેટલી રકમ કપાય", "lang": "gu", "script": "gujr", "type": "topic", "rel": {"c-gu-003": 2}}
+{"id": "q-kn-01", "q": "bisibele bath maadoke hunase rasa mattu pudi haaki eshtu nimisha kudisabeku", "lang": "kn", "script": "roman", "type": "topic", "rel": {"n-kn-002": 2}}
+{"id": "q-kn-02", "q": "nandi betta sooryodaya nodoke yaavaga horadabeku", "lang": "kn", "script": "roman", "type": "topic", "rel": {"n-kn-011": 2}}
+{"id": "q-kn-03", "q": "atm card block aadre bank shakhege hogbeka", "lang": "kn", "script": "roman", "type": "topic", "rel": {"n-kn-012": 2}}
+{"id": "q-kn-04", "q": "ರಾಗಿ ಮುದ್ದೆ ಮಾಡುವುದು ಹೇಗೆ", "lang": "kn", "script": "knda", "type": "topic", "rel": {"c-kn-001": 2}}
+{"id": "q-kn-05", "q": "ಲ್ಯಾಪ್ಟಾಪ್ನಲ್ಲಿ ಲಿನಕ್ಸ್ ಇನ್ಸ್ಟಾಲ್ ಮಾಡುವುದು ಹೇಗೆ", "lang": "kn", "script": "knda", "type": "topic", "rel": {"c-kn-002": 2}}
+{"id": "q-kn-06", "q": "ಕಾಲೇಜು ಗುರುತಿನ ಚೀಟಿ ಕಳೆದುಹೋದರೆ ಹೊಸದಕ್ಕೆ ಎಷ್ಟು ಶುಲ್ಕ", "lang": "kn", "script": "knda", "type": "cross", "rel": {"n-en-kn-01": 2}}
+{"id": "q-kn-07", "q": "what is the entry fee for the Lalbagh flower show", "lang": "en", "script": "latin", "type": "cross", "rel": {"n-kn-015": 2}}
+{"id": "q-kn-08", "q": "ಮಾರ್ಚ್ 2025ರಲ್ಲಿ ಆಮ್ಲ ಮತ್ತು ಪ್ರತ್ಯಾಮ್ಲ ಬಗ್ಗೆ ಏನು ಬರೆದಿದ್ದೆ", "lang": "kn", "script": "knda", "type": "date", "path": true, "rel": {"n-kn-003": 2}}
+{"id": "q-kn-09", "q": "ಅಕ್ಟೋಬರ್ 2025ರಲ್ಲಿ ಮೈಸೂರು ದಸರಾ ಪ್ರವಾಸದ ಬಗ್ಗೆ ಏನು ಬರೆದಿದ್ದೆ", "lang": "kn", "script": "knda", "type": "date", "path": true, "rel": {"n-kn-010": 2}}
+{"id": "q-kn-10", "q": "college hall ticket download maadodu hege university website nalli", "lang": "kn", "script": "roman", "type": "topic", "rel": {"n-kn-013": 2}}
+{"id": "q-kn-11", "q": "ಜಾವಾ ವಿನಾಯಿತಿ ನಿರ್ವಹಣೆ ಟಿಪ್ಪಣಿ", "lang": "kn", "script": "knda", "type": "title", "rel": {"n-kn-009": 2}}
+{"id": "q-kn-12", "q": "ಹೊಯ್ಸಳ ದೇವಾಲಯಗಳು ಯಾವ ಕಲ್ಲಿನಲ್ಲಿ ಕಟ್ಟಿವೆ", "lang": "kn", "script": "knda", "type": "topic", "rel": {"n-kn-001": 2}}
+{"id": "q-kn-13", "q": "ಕೆಲಸ ಮತ್ತು ಸಮಯದ ಲೆಕ್ಕ ಇಬ್ಬರು ಸೇರಿ ಮುಗಿಸಲು ಎಷ್ಟು ದಿನ", "lang": "kn", "script": "knda", "type": "topic", "rel": {"n-kn-007": 2}}
+{"id": "q-kn-14", "q": "ಸಂದರ್ಶನದಲ್ಲಿ ಸಂಬಳ ಕೇಳಿದರೆ ಏನು ಹೇಳಬೇಕು", "lang": "kn", "script": "knda", "type": "topic", "rel": {"c-kn-003": 2}}
+{"id": "q-kn-15", "q": "ಕಣ್ಣು ಸುಸ್ತಾಗದಂತೆ ಪರದೆ ನೋಡುವ ನಿಯಮ", "lang": "kn", "script": "knda", "type": "topic", "rel": {"c-kn-004": 2}}
+{"id": "q-or-01", "q": "chhena poda ku kete minute bake karibaku hue", "lang": "or", "script": "roman", "type": "topic", "rel": {"n-or-001": 2}}
+{"id": "q-or-02", "q": "pakhala bhata sathire kana kana khaiba bhala", "lang": "or", "script": "roman", "type": "topic", "rel": {"n-or-005": 2}}
+{"id": "q-or-03", "q": "chilika re dolphin dekhibaku dongaa bhada kete", "lang": "or", "script": "roman", "type": "topic", "rel": {"n-or-014": 2}}
+{"id": "q-or-04", "q": "ଡାଲମା କେମିତି ରାନ୍ଧିବି", "lang": "or", "script": "orya", "type": "topic", "rel": {"c-or-001": 2}}
+{"id": "q-or-05", "q": "ଇଣ୍ଟରଭ୍ୟୁ ପାଇଁ କେଉଁ ପୋଷାକ ପିନ୍ଧିବି", "lang": "or", "script": "orya", "type": "topic", "rel": {"c-or-002": 2}}
+{"id": "q-or-06", "q": "ବିଦାୟ ଉତ୍ସବ ପାଇଁ ସେମିନାର ହଲ କେମିତି ବୁକ କରିବି", "lang": "or", "script": "orya", "type": "cross", "rel": {"n-en-or-01": 2}}
+{"id": "q-or-07", "q": "what time does the hostel gate close on Sundays", "lang": "en", "script": "latin", "type": "cross", "rel": {"n-or-004": 2}}
+{"id": "q-or-08", "q": "ମାର୍ଚ୍ଚ 2025ରେ ନ୍ୟୁଟନଙ୍କ ଗତି ନିୟମ ବିଷୟରେ ମୁଁ କଣ ଲେଖିଥିଲି", "lang": "or", "script": "orya", "type": "date", "path": true, "rel": {"n-or-003": 2}}
+{"id": "q-or-09", "q": "ଅକ୍ଟୋବର 2025ରେ ସରକାରୀ ଚାକିରି ପରୀକ୍ଷା ସମୟସୂଚୀ ବିଷୟରେ ମୁଁ କଣ ଲେଖିଥିଲି", "lang": "or", "script": "orya", "type": "date", "path": true, "rel": {"n-or-011": 2}}
+{"id": "q-or-10", "q": "voter ID card ku online form 6 re ki documents upload karibaku hue", "lang": "or", "script": "roman", "type": "topic", "rel": {"n-or-007": 2}}
+{"id": "q-or-11", "q": "ରଜ ପର୍ବ ରଚନା", "lang": "or", "script": "orya", "type": "title", "rel": {"n-or-009": 2}}
+{"id": "q-or-12", "q": "ଛଅଟି ଫଳାଫଳ ଥିବା ପଶା ଗଡ଼ାଇଲେ ଯୁଗ୍ମ ସଂଖ୍ୟାର ସମ୍ଭାବ୍ୟତା କେତେ", "lang": "or", "script": "orya", "type": "topic", "rel": {"n-or-010": 2}}
+{"id": "q-or-13", "q": "ବାଲିଯାତ୍ରାକୁ କଟକ ଟ୍ରେନରେ ଯିବା କାହିଁକି ଭଲ", "lang": "or", "script": "orya", "type": "topic", "rel": {"n-or-012": 2}}
+{"id": "q-or-14", "q": "ନୂଆ ଚଷମା ପିନ୍ଧିଲେ ମୁଣ୍ଡବିନ୍ଧା ହେଲେ କଣ କରିବି", "lang": "or", "script": "orya", "type": "topic", "rel": {"c-or-003": 2}}
+{"id": "q-or-15", "q": "ଦିନକୁ କେତେ ଲିଟର ପାଣି ପିଇବା ଦରକାର", "lang": "or", "script": "orya", "type": "topic", "rel": {"c-or-004": 2}}
+{"id": "q-pa-01", "q": "sarson da saag nu kinni der pakauna chahida hai", "lang": "pa", "script": "roman", "type": "topic", "rel": {"n-pa-002": 2}}
+{"id": "q-pa-02", "q": "wheat di vadhi layi combine wale nu ki paise dene ne", "lang": "pa", "script": "roman", "type": "topic", "rel": {"n-pa-004": 2}}
+{"id": "q-pa-03", "q": "darbar sahib langar hall ch seva layi ki leke jana hai", "lang": "pa", "script": "roman", "type": "topic", "rel": {"n-pa-005": 2}}
+{"id": "q-pa-04", "q": "ਘਰ ਵਿੱਚ ਛੋਲੇ ਭਠੂਰੇ ਕਿਵੇਂ ਬਣਾਈਏ", "lang": "pa", "script": "guru", "type": "topic", "rel": {"c-pa-001": 2}}
+{"id": "q-pa-05", "q": "ਆਈਲਟਸ ਦੀ ਤਿਆਰੀ ਕਿਵੇਂ ਕਰੀਏ", "lang": "pa", "script": "guru", "type": "topic", "rel": {"c-pa-002": 2}}
+{"id": "q-pa-06", "q": "ਕੈਂਪਸ ਸ਼ਟਲ ਬੱਸ ਐਤਵਾਰ ਨੂੰ ਚੱਲਦੀ ਹੈ ਕਿ ਨਹੀਂ", "lang": "pa", "script": "guru", "type": "cross", "rel": {"n-en-pa-01": 2}}
+{"id": "q-pa-07", "q": "what time does the night bus to Delhi leave Amritsar", "lang": "en", "script": "latin", "type": "cross", "rel": {"n-pa-007": 2}}
+{"id": "q-pa-08", "q": "ਮਾਰਚ 2025 ਵਿੱਚ ਦੋ-ਘਾਤੀ ਸਮੀਕਰਨ ਬਾਰੇ ਮੈਂ ਕੀ ਲਿਖਿਆ ਸੀ", "lang": "pa", "script": "guru", "type": "date", "path": true, "rel": {"n-pa-003": 2}}
+{"id": "q-pa-09", "q": "ਅਕਤੂਬਰ 2025 ਵਿੱਚ ਭੰਗੜੇ ਦੀ ਪ੍ਰੈਕਟਿਸ ਬਾਰੇ ਮੈਂ ਕੀ ਲਿਖਿਆ ਸੀ", "lang": "pa", "script": "guru", "type": "date", "path": true, "rel": {"n-pa-011": 2}}
+{"id": "q-pa-10", "q": "javascript array ch map te filter da difference", "lang": "pa", "script": "roman", "type": "topic", "rel": {"n-pa-009": 2}}
+{"id": "q-pa-11", "q": "ਪੰਜਾਬ ਦੇ ਦਰਿਆਵਾਂ ਬਾਰੇ ਕਵਿਤਾ", "lang": "pa", "script": "guru", "type": "title", "rel": {"n-pa-014": 2}}
+{"id": "q-pa-12", "q": "ਕਬੱਡੀ ਦੇ ਟਰਾਇਲ ਲਈ ਕੋਚ ਨੇ ਕੀ ਖਾਣ ਲਈ ਕਿਹਾ", "lang": "pa", "script": "guru", "type": "topic", "rel": {"n-pa-008": 2}}
+{"id": "q-pa-13", "q": "ਪੱਗ ਬੰਨ੍ਹਣ ਲਈ ਕਿੰਨੇ ਮੀਟਰ ਦਾ ਕੱਪੜਾ ਚਾਹੀਦਾ ਹੈ", "lang": "pa", "script": "guru", "type": "topic", "rel": {"n-pa-012": 2}}
+{"id": "q-pa-14", "q": "ਸਿੱਖਿਆ ਕਰਜ਼ੇ ਲਈ ਕਿਹੜੇ ਕਾਗਜ਼ ਚਾਹੀਦੇ ਹਨ", "lang": "pa", "script": "guru", "type": "topic", "rel": {"c-pa-003": 2}}
+{"id": "q-pa-15", "q": "ਹੋਸਟਲ ਦੀ ਛੱਤ ਉੱਤੇ ਕੱਪੜੇ ਸੁਕਾਉਣ ਦੇ ਨਿਯਮ ਕੀ ਹਨ", "lang": "pa", "script": "guru", "type": "cross", "rel": {"n-hi-pa-01": 2}}

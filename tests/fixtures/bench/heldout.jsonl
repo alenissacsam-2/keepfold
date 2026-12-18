@@ -68,3 +68,23 @@
 {"id": "h-ne-03", "q": "ल्यापटपको चार्जर कहाँ किन्ने", "lang": "ne", "script": "deva", "type": "topic", "rel": {"n-ne-015": 2}}
 {"id": "h-ne-04", "q": "भाइटीकामा दिदीलाई के उपहार दिने", "lang": "ne", "script": "deva", "type": "topic", "rel": {"n-ne-009": 2}}
 {"id": "h-ne-05", "q": "फोटो ब्याकअप कसरी गर्ने", "lang": "ne", "script": "deva", "type": "topic", "rel": {"c-ne-004": 2}}
+{"id": "h-gu-01", "q": "થેપલા ટ્રેનમાં કેટલા દિવસ સુધી ચાલે", "lang": "gu", "script": "gujr", "type": "topic", "rel": {"n-gu-005": 2}}
+{"id": "h-gu-02", "q": "keri nu athanu kevi rite banavvu", "lang": "gu", "script": "roman", "type": "topic", "rel": {"n-gu-015": 2}}
+{"id": "h-gu-03", "q": "રસાયણશાસ્ત્ર જર્નલ ક્યારે જમા કરાવવાની છે", "lang": "gu", "script": "gujr", "type": "topic", "rel": {"n-gu-006": 2}}
+{"id": "h-gu-04", "q": "power bank 10000 mah budget 800", "lang": "gu", "script": "roman", "type": "topic", "rel": {"n-gu-016": 2}}
+{"id": "h-gu-05", "q": "રિક્ષાનું ભાડું ત્રણ મિત્રોમાં કેટલું થાય", "lang": "gu", "script": "gujr", "type": "topic", "rel": {"n-gu-004": 2}}
+{"id": "h-kn-01", "q": "ರೂಮ್ಮೇಟ್ ಜೊತೆ ದಿನಸಿ ಖರ್ಚಿನಲ್ಲಿ ನನ್ನ ಪಾಲು ಎಷ್ಟು", "lang": "kn", "script": "knda", "type": "topic", "rel": {"n-kn-006": 2}}
+{"id": "h-kn-02", "q": "washing machine sari pustaka alli hesaru yaavaga baribeku", "lang": "kn", "script": "roman", "type": "topic", "rel": {"n-kn-004": 2}}
+{"id": "h-kn-03", "q": "ತಾತನ ಕನ್ನಡಕದ ಗಾಜು ಬದಲಿಸಲು ಎಷ್ಟು ಖರ್ಚು", "lang": "kn", "script": "knda", "type": "topic", "rel": {"n-kn-014": 2}}
+{"id": "h-kn-04", "q": "darshini yalli masale dose bele eshtu", "lang": "kn", "script": "roman", "type": "topic", "rel": {"n-kn-008": 2}}
+{"id": "h-kn-05", "q": "ನೀರು ಶುದ್ಧೀಕರಣ ಮಾದರಿಗೆ ಯಾವ ವಸ್ತುಗಳು ಬೇಕು", "lang": "kn", "script": "knda", "type": "topic", "rel": {"n-kn-016": 2}}
+{"id": "h-or-01", "q": "ଏନଏସଏସ ଶିବିରକୁ କଣ କଣ ନେବାକୁ ହେବ", "lang": "or", "script": "orya", "type": "topic", "rel": {"n-or-013": 2}}
+{"id": "h-or-02", "q": "sakala re saibar cafe re typing kama re dina ku kete taka", "lang": "or", "script": "roman", "type": "topic", "rel": {"n-or-008": 2}}
+{"id": "h-or-03", "q": "ଭଉଣୀର ଟିଉସନ ଫି କେବେ ଦେବାକୁ ହେବ", "lang": "or", "script": "orya", "type": "topic", "rel": {"n-or-015": 2}}
+{"id": "h-or-04", "q": "dahi bara aloo dum ra plate price", "lang": "or", "script": "roman", "type": "topic", "rel": {"n-or-016": 2}}
+{"id": "h-or-05", "q": "ଶ୍ରେଣୀରେ ମୋବାଇଲ ବ୍ୟବହାର ବିତର୍କ କେବେ", "lang": "or", "script": "orya", "type": "topic", "rel": {"n-or-002": 2}}
+{"id": "h-pa-01", "q": "ਲੋਹੜੀ ਲਈ ਹਰ ਕਮਰੇ ਤੋਂ ਕਿੰਨੇ ਰੁਪਏ ਇਕੱਠੇ ਕਰਨੇ ਹਨ", "lang": "pa", "script": "guru", "type": "topic", "rel": {"n-pa-001": 2}}
+{"id": "h-pa-02", "q": "tractor di service te kinna kharcha dasya mechanic ne", "lang": "pa", "script": "roman", "type": "topic", "rel": {"n-pa-006": 2}}
+{"id": "h-pa-03", "q": "ਲੱਸੀ ਦੀ ਦੁਕਾਨ ਉੱਤੇ ਦਿਹਾੜੀ ਕਿੰਨੀ ਮਿਲੇਗੀ", "lang": "pa", "script": "guru", "type": "topic", "rel": {"n-pa-010": 2}}
+{"id": "h-pa-04", "q": "ludhiane ton kambal kinne da milda hai", "lang": "pa", "script": "roman", "type": "topic", "rel": {"n-pa-013": 2}}
+{"id": "h-pa-05", "q": "ਰੋਲ ਨੰਬਰ ਸਲਿੱਪ ਕਿੱਥੋਂ ਮਿਲੇਗੀ", "lang": "pa", "script": "guru", "type": "topic", "rel": {"n-pa-015": 2}}
