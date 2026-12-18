@@ -5,6 +5,7 @@ verified-source path exists, and the parser is checked on tiny inline examples."
 from __future__ import annotations
 
 import re
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -235,3 +236,16 @@ def test_inline_parser_examples():
         '| C004 | "95% pass" | `README.md:1` | `95%` | — | — | — | — | `unsourced` |\n'
     )
     assert check_ledger(sample_doc, covered_ledger, enforced=("README.md",)) == []
+
+
+def test_ledger_line_references_hold_their_quote():
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import claims_lines
+
+    wrong = claims_lines.wrong_refs(
+        claims_lines.check_refs(CLAIMS_PATH.read_text(encoding="utf-8"))
+    )
+    assert not wrong, (
+        "\n".join(f"{p.claim_id} {p.location}: {p.message}" for p in wrong)
+        + "\nfix with: uv run python scripts/claims_lines.py --fix"
+    )
