@@ -5,13 +5,14 @@ import shutil
 from pathlib import Path
 
 import pytest
-from conftest import FakeEmbed, note
+from conftest import FakeEmbed, note, run
 from typer.testing import CliRunner
 
 from keepfold import semantic
 from keepfold.catalog import Catalog
 from keepfold.cli import app
 from keepfold.index import Index
+from keepfold.mcp_server import Keepfold
 from keepfold.vault import Vault
 
 pytestmark = pytest.mark.usefixtures("home")
@@ -209,7 +210,7 @@ def test_a_refresh_replaces_the_page_words(variants):
 
 
 def test_without_the_arm_the_romanised_query_finds_nothing(mixed, monkeypatch):
-    monkeypatch.setattr(semantic, "_phonetic", lambda index, query: {})
+    monkeypatch.setattr(semantic, "_phonetic", lambda index, query, roman=None: {})
     assert "itihas" not in ids(semantic.recall(index(mixed), "bharat ka itihas", hops=0))
 
 
@@ -223,7 +224,7 @@ def test_english_rankings_are_unchanged(root, mixed, monkeypatch, embed):
         ).fetchone()[0]
         == 2
     )  # the arm has script pages
-    monkeypatch.setattr(semantic, "_phonetic", lambda index, query: {})
+    monkeypatch.setattr(semantic, "_phonetic", lambda index, query, roman=None: {})
     assert got == {q: semantic.recall(idx, q, embed and embed()) for q in ENGLISH}
 
 
@@ -419,3 +420,36 @@ def test_a_latin_query_gets_keys_only_when_it_reads_as_roman_urdu(urdu, query, k
 
 def test_a_devanagari_query_keeps_its_key_whatever_its_other_words(urdu):
     assert key_terms(index(urdu), "किताबें")
+
+
+# "nihari kitne ka milega hai": the query parser keeps "nihari milega" as the topic (one Hindustani
+# word), so recall and context must decide Roman Urdu from the question the user typed
+ROMAN = "nihari kitne ka milega hai"
+
+
+def test_recall_finds_the_urdu_page_of_a_question_the_parser_shortens(urdu):
+    got = {}
+
+    async def body(call):
+        got["r"] = await call("keepfold_recall", {"query": ROMAN})
+
+    run(urdu, body)
+    assert [h["id"] for h in got["r"]["hits"]][:1] == ["nihari"]
+
+
+def test_context_finds_the_urdu_page_of_a_topic_the_parser_shortens(urdu, monkeypatch):
+    monkeypatch.setattr(
+        semantic, "_embedder", FakeEmbed()
+    )  # without a model context asks `related`
+    assert "[[nihari]]" in Keepfold(Vault(urdu)).keepfold_context(topic=ROMAN)["context"]
+
+
+def test_search_finds_the_urdu_page_of_the_same_question(urdu):
+    assert ids(semantic.search(index(urdu), ROMAN, hops=0)[0])[:1] == ["nihari"]
+
+
+def test_a_typed_text_decides_the_gate_of_a_shortened_query(urdu):
+    short = "nihari milega"
+    assert not key_terms(index(urdu), short)
+    got = semantic.recall(index(urdu), short, hops=0, typed=ROMAN)
+    assert ids(got)[:1] == ["nihari"]

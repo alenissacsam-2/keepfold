@@ -12,6 +12,7 @@ from keepfold.textnorm import HAN_RE, WORD_RE, normalize_for_search
 from . import query_words
 
 __all__ = [
+    "_is_roman",
     "_phon_terms",
     "_cover",
     "_keyword",
@@ -38,7 +39,13 @@ banana lagta lagti
 )
 
 
-def _phon_terms(index: Index, query: str) -> list[tuple[str, str]]:
+def _is_roman(text: str) -> bool:
+    """Whether `text` reads as Roman Urdu: two Hindustani function words (`_HINDUSTANI`)."""
+    tokens = WORD_RE.findall(normalize_for_search((text or "").lower()))
+    return len(_HINDUSTANI.intersection(tokens)) >= 2
+
+
+def _phon_terms(index: Index, query: str, roman: bool | None = None) -> list[tuple[str, str]]:
     """The phonetic arm's terms: per skeleton of `_words`, its `phon` match and its `phw`
     match ("" for none). A word in script searches every phon column, and phw (the other Latin
     words' skeletons) exactly; a Latin word the Devanagari and Malayalam words'
@@ -50,10 +57,12 @@ def _phon_terms(index: Index, query: str) -> list[tuple[str, str]]:
     has the word). An Arabic-script word's keys meet a Hindi page's, in phw. shortcut: so with
     "biryani" and "biriyani" both in a vault, each finds only its own spelling by sound (the
     other by meaning); matching per page (phw rowid NOT IN the word's fts match) would, at the
-    cost of English sound-alikes (card and cart, sleep and slip)."""
+    cost of English sound-alikes (card and cart, sleep and slip). `roman`: the gate, decided by
+    the caller from the text the user typed (a parsed topic has lost its function words); None:
+    decided from `query`."""
     out = []
-    tokens = WORD_RE.findall(normalize_for_search((query or "").lower()))
-    roman = len(_HINDUSTANI.intersection(tokens)) >= 2
+    if roman is None:
+        roman = _is_roman(query)
     for w in query_words._words(query):
         script = translit.INDIC.search(w)
         for s in WORD_RE.findall(translit.skeleton(w)):
@@ -103,9 +112,11 @@ def _phon_term(index: Index, word: str, skeleton: str, script, roman: bool) -> t
     return f"({' OR '.join(terms)})", _phw_match(word, skeleton, variant)
 
 
-def _cover(index: Index, query: str, phon: bool = False) -> dict[str, float]:
+def _cover(
+    index: Index, query: str, phon: bool = False, roman: bool | None = None
+) -> dict[str, float]:
     """Page id -> share of the query's terms it matches (pages matching none are absent);
-    `phon`: of its phonetic terms, in the phonetic arm."""
+    `phon`: of its phonetic terms, in the phonetic arm; `roman` as in `_phon_terms`."""
 
     def ids(table: str, match: str) -> set[str]:
         if not match:
@@ -117,7 +128,7 @@ def _cover(index: Index, query: str, phon: bool = False) -> dict[str, float]:
         return {i for i, _ in index.phon_match(match)}
 
     hits = (
-        [ids("phon", p) | ids("phw", w) for p, w in _phon_terms(index, query)]
+        [ids("phon", p) | ids("phw", w) for p, w in _phon_terms(index, query, roman)]
         if phon
         else [ids("fts", t) for t in query_words._terms(query)]
     )
@@ -140,14 +151,15 @@ def _keyword(index: Index, query: str) -> dict[str, float]:
     return hit[1]
 
 
-def _phonetic(index: Index, query: str) -> dict[str, float]:
+def _phonetic(index: Index, query: str, roman: bool | None = None) -> dict[str, float]:
     """The phonetic arm: `_keyword` over the phonetic shadow (index.PHON_BM25), so "bharat" finds
     "भारत" and "भारत" finds a page named "Bharat". For transliterated names: a page meets each
     skeleton once,
     by phon or else by its Latin words (phw, index.PHW_BM25), so a name a page has in its title
-    and body does not count twice. (Summing each term's BM25 is the ORed query's BM25.)"""
+    and body does not count twice. (Summing each term's BM25 is the ORed query's BM25.)
+    `roman` as in `_phon_terms`."""
     s: dict[str, float] = {}
-    for p, w in _phon_terms(index, query):
+    for p, w in _phon_terms(index, query, roman):
         hit = dict(index.phon_match(p))
         for i, b in index.phw(w) if w else ():
             hit.setdefault(i, b)

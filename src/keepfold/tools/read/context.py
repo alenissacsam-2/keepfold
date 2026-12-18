@@ -171,7 +171,7 @@ class ContextTools:
         keep = self._q_keep(q, None)
         pool = 5 if keep is None and not q.sort else semantic.MAX_LIMIT
         hits = (
-            semantic.recall(self.index, q.topic, embed, pool, 1, quiet=self._quiet())
+            semantic.recall(self.index, q.topic, embed, pool, 1, quiet=self._quiet(), typed=topic)
             if embed
             else self.index.related(q.topic, pool)
         )

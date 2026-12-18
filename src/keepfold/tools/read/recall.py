@@ -180,6 +180,7 @@ class RecallTools:
             quiet=self._quiet(),
             near=not picks,
             keep=keep,
+            typed=call.query,
         )
         if keep is not None or q is not None and q.sort:
 
@@ -195,6 +196,7 @@ class RecallTools:
                     keep=self._q_keep(
                         q, self._keep(call.since, call.until, call.source), soft=True
                     ),
+                    typed=call.query,
                 )[0]
 
             cap = max(1, min(semantic.MAX_LIMIT, int(call.limit)))

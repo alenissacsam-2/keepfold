@@ -55,6 +55,7 @@ def recall(
     save: bool = True,
     near: bool = False,
     keep=None,
+    typed: str | None = None,
 ) -> list[dict]:
     """Hybrid hits (the model's `fusion()`: w_cos x cosine + w_kw x BM25 + W_PHON x w_kw x
     phonetic BM25 (`_phonetic`); keyword only when `embed` is None or the cosine does not
@@ -79,10 +80,14 @@ def recall(
     `explain` (a dict) is filled with the score parts for `explained`. With `save` False (the
     app's dry run) the vector cache is read, never written (`vectors`). With `keep` (page id ->
     bool) only pages it accepts are scored or linked in, so a filter picks from every match,
-    not from the top `limit` overall."""
+    not from the top `limit` overall. `typed`: the text the user typed when `query` is a part of it
+    (a parsed topic); whether the query reads as Roman Urdu (`keyword_arm._is_roman`) is decided
+    from `typed`, else from `query`."""
     limit = max(1, min(MAX_LIMIT, int(limit)))
     hops = max(0, min(2, int(hops)))
-    return _rank(index, query, embed, limit, hops, fuse, chats, quiet, explain, save, near, keep)
+    return _rank(
+        index, query, embed, limit, hops, fuse, chats, quiet, explain, save, near, keep, typed
+    )
 
 
 RANK_K = 4  # `_rank` scores this many x limit pages by cosine first, and doubles on a doubt
@@ -198,6 +203,7 @@ def _rank(
     save: bool = True,
     near: bool = False,
     keep=None,
+    typed: str | None = None,
 ) -> list[dict]:
     """Score the pages for `query`, give the graph its slots, and return the hit rows.
     `recall` documents the arguments."""
@@ -216,6 +222,7 @@ def _rank(
         save=save,
         near=near,
         keep=keep,
+        roman=keyword_arm._is_roman(query if typed is None else typed),
     )
     scored = _score_candidates(scoring)
     score = scored.score
@@ -269,11 +276,12 @@ def _start_scoring(
     save: bool,
     near: bool,
     keep,
+    roman: bool,
 ) -> _Scoring:
     """Read everything the scoring of `query` needs: the arms, the cosines, the weights."""
     model_fusion = fusion_table.fusion(embed)
     keyword_raw = keyword_arm._keyword(index, query)
-    phonetic_raw = keyword_arm._phonetic(index, query)
+    phonetic_raw = keyword_arm._phonetic(index, query, roman)
     use_cos = (
         embed is not None
         and bool((query or "").strip())
@@ -286,7 +294,7 @@ def _start_scoring(
         arm = _cosine_arm(index, query, embed, save)
         unread = _unread_ids(keyword_raw, phonetic_raw, arm)
         floor = _floor_for(model_fusion, arm, near)
-        cover, phonetic_cover = _covers(index, query, keyword_raw, phonetic_raw)
+        cover, phonetic_cover = _covers(index, query, keyword_raw, phonetic_raw, roman)
     w_cos, w_kw = (model_fusion.w_cos, model_fusion.w_kw) if use_cos else (0.0, 1.0)
     asks_current, older_ids = page_weights.is_current(query), page_weights.older_versions(index)
     weight_of = _make_weigher(index, chats, quiet, asks_current, older_ids)
@@ -358,12 +366,18 @@ def _floor_for(model_fusion: fusion_table.Fusion, arm: _CosineArm, near: bool) -
 
 
 def _covers(
-    index: Index, query: str, keyword_raw: dict[str, float], phonetic_raw: dict[str, float]
+    index: Index,
+    query: str,
+    keyword_raw: dict[str, float],
+    phonetic_raw: dict[str, float],
+    roman: bool,
 ) -> tuple[dict[str, float], dict[str, float]]:
     """The share of the query's terms each page matches, by keyword and by sound (each only
     when its arm found a page)."""
     cover = keyword_arm._cover(index, query) if keyword_raw else {}
-    phonetic_cover = keyword_arm._cover(index, query, phon=True) if phonetic_raw else {}
+    phonetic_cover = (
+        keyword_arm._cover(index, query, phon=True, roman=roman) if phonetic_raw else {}
+    )
     return cover, phonetic_cover
 
 
@@ -724,6 +738,7 @@ def search(
     save: bool = True,
     near: bool = False,
     keep=None,
+    typed: str | None = None,
 ) -> tuple[list[dict], str]:
     """`recall` with the downloaded model; without the embedder, keyword + graph and the
     NOT_SET_UP notice (never a download)."""
@@ -740,4 +755,5 @@ def search(
         save=save,
         near=near,
         keep=keep,
+        typed=typed,
     ), "" if embed else embedder.NOT_SET_UP
