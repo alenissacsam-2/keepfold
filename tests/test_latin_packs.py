@@ -223,6 +223,28 @@ def test_a_window_is_read_in_its_language(text, span):
     assert dates.when(text, TODAY) == span
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "nilichoandika mwaka jana kuhusu mtihani",  # last year, not yesterday
+        "catatan tahun kemarin tentang jadwal ujian",
+    ],
+)
+def test_a_day_word_after_a_year_word_is_no_day(text):
+    assert dates.when(text, TODAY) is None
+    assert reldates.resolve(text, TODAY) == []
+
+
+def test_a_week_or_month_phrase_with_a_day_word_is_the_week_or_month():
+    week = (date(2026, 12, 7), date(2026, 12, 13))
+    assert dates.when("catatan minggu kemarin tentang jadwal ujian", TODAY) == week
+    assert dates.when("catatan bulan kemarin tentang jadwal ujian", TODAY) == (
+        date(2026, 11, 1),
+        date(2026, 11, 30),
+    )
+    assert reldates.resolve("minggu kemarin saya belajar fisika", TODAY) == []
+
+
 def test_a_bare_month_or_weekday_is_no_date_and_vietnamese_years_take_nam():
     assert dates.when("catatan tentang jadwal ujian Maret", TODAY) is None
     assert dates.when("lịch thi của tháng 3", TODAY) is None
@@ -386,10 +408,10 @@ def test_a_collision_is_never_a_marker_as_it_stands_in_the_pack():
     assert "học" in marks and "hoc" not in marks
 
 
-def test_the_packs_do_not_change_what_the_index_stores_of_english():
+def test_the_index_folds_tone_marks_and_a_latin_pack_adds_only_its_gate():
     """The index folds tone marks itself (`remove_diacritics 2`), and `normalize_for_search` folds
     đ: a Vietnamese question typed without tone marks finds the toned note, and the new packs add
-    no `fold` or `script` field to the index fields."""
+    no `fold` or `script` field, only their `dates` and, for the gate, their `markers`."""
     db = sqlite3.connect(":memory:")
     db.execute(f'CREATE VIRTUAL TABLE t USING fts5(a, tokenize="{index_cols.FTS_TOKENIZE}")')
     db.execute(
@@ -399,7 +421,7 @@ def test_the_packs_do_not_change_what_the_index_stores_of_english():
         got = db.execute("SELECT count(*) FROM t WHERE t MATCH ?", (_terms(typed),)).fetchone()
         assert got == (1,), typed
     for code in LATIN:
-        assert set(langpack.index_fields()[code]) <= {"dates"}
+        assert set(langpack.index_fields()[code]) <= {"dates", "markers"}  # no fold, no script
 
 
 def _terms(question: str) -> str:

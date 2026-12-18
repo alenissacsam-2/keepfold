@@ -45,6 +45,7 @@ INDEX_DATES = (
     "next",
     "last",
     "weekdays",
+    "not_after",
 )
 FIELDS = ("@meta", *INDEX_FIELDS, *QUERY_FIELDS)
 REQUIRED_META = ("code", "english", "name", "scripts", "status", "reviewed", "sources")

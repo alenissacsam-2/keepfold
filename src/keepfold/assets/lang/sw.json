@@ -217,6 +217,9 @@
     ],
     "this_month": [
       "mwezi huu"
+    ],
+    "not_after": [
+      "mwaka"
     ]
   },
   "digits": "0123456789",

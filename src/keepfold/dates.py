@@ -648,6 +648,13 @@ class PackWords:
             return langpack.latin_words([self.code], "dates", key)
         return langpack.merged("dates", key) - _PACK_SKIP
 
+    @property
+    def guard(self) -> str:
+        """A lookbehind for the words (`dates.not_after`) that make a day word part of another
+        phrase: Swahili "mwaka jana" is last year, not yesterday, Indonesian "tahun kemarin" the
+        same."""
+        return "".join(rf"(?<!{re.escape(w)}\s)" for w in sorted(self.words("not_after")))
+
     def lists(self, key: str) -> list[tuple[str, ...]]:
         """The `dates.<key>` list of each pack of this set (`weekdays`, `months`)."""
         got = langpack.per_pack("dates", key, latin=bool(self.code))
@@ -667,12 +674,18 @@ def _count_rules(src: PackWords, add) -> None:
 
 
 def _day_rules(src: PackWords, add) -> None:
+    """One day, then a week or a month: a day word that stands after a `not_after` word is no
+    day."""
     for key, f in (
         ("day_before_yesterday", lambda m, t: (t - 2 * _D,) * 2),
         ("day_after_tomorrow", lambda m, t: (t + 2 * _D,) * 2),
         ("yesterday", lambda m, t: (t - _D,) * 2),
         ("tomorrow", lambda m, t: (t + _D,) * 2),
         ("today", lambda m, t: (t, t)),
+    ):
+        if ws := src.words(key):
+            add(rf"{src.before}{src.guard}(?:{_alt(ws)}){src.after}", f, ws)
+    for key, f in (
         ("last_week", lambda m, t: (_monday(t) - 7 * _D, _monday(t) - _D)),
         ("this_week", lambda m, t: (_monday(t), t)),
         ("last_month", _last_month),

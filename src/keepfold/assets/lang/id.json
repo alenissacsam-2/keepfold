@@ -300,6 +300,12 @@
     ],
     "this_month": [
       "bulan ini"
+    ],
+    "not_after": [
+      "minggu",
+      "pekan",
+      "bulan",
+      "tahun"
     ]
   },
   "digits": "0123456789",
