@@ -29,6 +29,9 @@
   // comes first, so 90 ms in all)
   const RAY_W = 0.4, RAY_FAR = 0.1, LEAVE_MS = 50;
   const LINK_CAP = 60, LABELS = 16, PAGE_LABELS = 12, LABEL_GAP = 22, PHONE = 640, ZOOMED = 1.15;
+  // hub callouts (a name beside a topic's top hubs): HUBS_PER_LOBE: the hubs of a topic that may carry one; CALLOUT_CELL: one
+  // callout in each screen cell this many px wide; CALLOUT_NEAR: on a phone only hubs this near the pointed-at page
+  const HUBS_PER_LOBE = 2, CALLOUT_CELL = 4 * LABEL_GAP, CALLOUT_NEAR = 140, CALLOUT_CHARS = 40;
   // bridges (fibre kind 2): warm white; a group's pages step lighter or darker by up to GROUP_SHADE;
   // at most GROUP_LABELS group names, near ones within GROUP_NEAR of the orbit target once zoomed in
   const BRIDGE = [255, 236, 200], GROUP_SHADE = 0.08, GROUP_LABELS = 6, GROUP_NEAR = 0.3;
@@ -1649,6 +1652,24 @@ void main() {
     return out;
   }
 
+  /* ---- hub callouts: which hubs are named on screen (pure) ---- */
+  const CALLOUT = {
+    // `c`: on-screen candidates {i, x, y} with the most important first. The first `cap` that are first in their
+    // `cell` px square of the screen; with `near` = [x, y, r], only those within r px of that point.
+    pick(c, cell, cap, near) {
+      const seen = new Set(), out = [];
+      for (const h of c) {
+        if (out.length >= cap) break;
+        if (near && Math.hypot(h.x - near[0], h.y - near[1]) > near[2]) continue;
+        const key = Math.floor(h.x / cell) * 65536 + Math.floor(h.y / cell);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push(h);
+      }
+      return out;
+    },
+  };
+
   /* ---- Focus Lens: a page and the pages linked with it (pure). `near(id)` lists a page's linked ids;
      1 link away, then 2 links away when fewer than `few` are 1 away; the page first, `cap` in all ---- */
   const LENS = {
@@ -2113,6 +2134,11 @@ void main() {
     // v3 hubs: a lobe's top 5 % by importance (2+ links) draw as cell bodies with a second ring
     const HUB = new Uint8Array(N);
     if (V3) for (const a of byDeg) for (let q = 0; q < Math.ceil(a.length * 0.05); q++) if (deg(a[q]) >= 2) HUB[a[q]] = 1;
+    // the hubs that may carry a callout: each topic's top HUBS_PER_LOBE, the most important first
+    const calloutPool = [];
+    for (const a of byDeg) for (let q = 0; q < HUBS_PER_LOBE && q < a.length; q++) if (HUB[a[q]]) calloutPool.push(a[q]);
+    calloutPool.sort((x, y) => IMP[y] - IMP[x] || x - y);
+    let calloutIds = [];
     // v3 colours: each lobe its own (v4: through the style's palette); label text lightened until it
     // reads at 4.5:1 on its dark plate
     const LC0 = lobes.map((l) => rgb(V3 ? l.color : null, V3C.neutral));
@@ -3427,6 +3453,24 @@ void main() {
           }
         }
       }
+      // hub callouts, when no other page is named: the top hubs of each topic, one a screen cell, the most important first;
+      // on a phone only near the page pointed at
+      calloutIds = [];
+      if (V3 && lm !== 'none' && !morph && pj === 0 && (narrow ? hover >= 0 : hover < 0 && selected < 0 && !todaySet)) {
+        const cand = [];
+        for (const i of calloutPool) {
+          const q = COL[i * 4 + 3] ? at(i) : null;
+          if (q && q[2] <= cam.dist && q[0] >= 0 && q[1] >= 8 && q[0] <= W - 40 && q[1] <= H - 8) cand.push({ i, x: q[0], y: q[1] });
+        }
+        const hq0 = narrow ? at(hover) : null;
+        for (const h of CALLOUT.pick(cand, CALLOUT_CELL, PAGE_LABELS, hq0 && [hq0[0], hq0[1], CALLOUT_NEAR])) {
+          const text = trunc(PG[h.i].title, CALLOUT_CHARS), w = textW(text, 12.5), r = [h.x + 3, h.y - 10, h.x + w + 18, h.y + 10];
+          if (r[2] > W || !fits(r)) continue;
+          boxes.push(r);
+          setPlate(pagePl[pj++], text, h.x + 9, h.y, false, 12.5, 0.9, pageFill(h.i));
+          calloutIds.push(PG[h.i].id);
+        }
+      }
       for (; pj < PAGE_LABELS; pj++) pagePl[pj].g.style.display = 'none';
       // group names: the picked or chosen page's lobe's, then (zoomed in) those near the orbit target;
       // dimmed as the region labels dim
@@ -4476,6 +4520,8 @@ void main() {
       get quality() { return { tier: style.quality, dust: S.dust.length / 7, dpr }; },
       // the pages the hover rays show (the page pointed at or chosen, then the pages its rays reach), for tests
       get rays() { return rayIds.slice(); },
+      // the pages the last frame named with a hub callout, for tests
+      get callouts() { return calloutIds.slice(); },
       get selected() { return selected >= 0 ? PG[selected].id : null; },
       // a node's record by id (a page, or a stem site's {site, category, visits, private, ...})
       node(id) { const i = idIndex.get(String(id)); return i === undefined ? null : PG[i]; },
@@ -4741,5 +4787,5 @@ void main() {
     };
   }
 
-  window.KeepfoldBrain = { mount, STYLE_SCHEMA, PRESETS, DEFAULT_STYLE, GROWTH, GALAXY, LENS, MORPH };
+  window.KeepfoldBrain = { mount, STYLE_SCHEMA, PRESETS, DEFAULT_STYLE, GROWTH, GALAXY, LENS, MORPH, CALLOUT };
 })();

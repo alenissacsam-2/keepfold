@@ -36,6 +36,8 @@ def test_screenshots_g5(tmp_path, url, demo, demo_stem):
     shots(tmp_path, url, demo, "g5-brain", TO3D + [wait(1200)], **both)
     hover = [E("hover", f"{CTL}.hoverId({json.dumps(_hub(demo)['id'])}); 1"), wait(600)]
     shots(tmp_path, url, demo, "g5-rays", TO3D + hover, **both)
+    near = [E("hover", f"{CTL}.hoverId('loops'); 1"), wait(300)]
+    shots(tmp_path, url, demo, "g5-phone", TO3D + near, schemes=("dark",), sizes=((390, 844),))
 
 
 @pytest.mark.slow
@@ -101,13 +103,13 @@ def test_hover_rays_name_the_page_and_its_links_and_let_go_fast(tmp_path, url, d
     assert want
     pointer = (
         "(async () => { const b = document.querySelector('.brain-host').kfBrain, box = document.querySelector('.brain-host [role=application]');"
-        "  const r = box.getBoundingClientRect(), s = b.screenOf(%s);"
+        "  const r = box.getBoundingClientRect(), s = b.screenOf(HUB_ID);"
         "  const mv = (x, y) => box.dispatchEvent(new PointerEvent('pointermove', { pointerId: 3, clientX: r.left + x, clientY: r.top + y, bubbles: true, pointerType: 'mouse' }));"
         "  const wait = async (f, ms) => { const t0 = performance.now(); while (!f() && performance.now() - t0 < ms) await new Promise((q) => setTimeout(q, 5)); return performance.now() - t0; };"
         "  mv(s.x, s.y); const inMs = await wait(() => b.rays.length > 0, 3000); const on = b.rays.slice();"
         "  mv(2, 2); const outMs = await wait(() => b.rays.length === 0, 3000);"
         "  return { on, inMs, outMs, off: b.rays.slice() }; })()"
-    ) % json.dumps(hub["id"])
+    ).replace("HUB_ID", json.dumps(hub["id"]))
     out = run(
         tmp_path,
         url,
@@ -127,3 +129,56 @@ def test_hover_rays_name_the_page_and_its_links_and_let_go_fast(tmp_path, url, d
     assert p["on"][0] == hub["id"] and p["off"] == []
     assert p["outMs"] <= 150, p
     clean(out)
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_hub_callouts_name_the_top_hubs_as_text_within_the_cap(tmp_path, url, demo):
+    """At the overview the top hubs of each topic carry their title as text (a title with markup shows literally and
+    clipped at 40 characters), at most 12 in all; hovering a page hides them (its own title shows); a phone shows none
+    until a page is pointed at, then only the ones near it."""
+    data = json.loads(json.dumps(demo))
+    for p in data["pages"]:
+        p["title"] = "<b>x</b> " + p["title"] + " and a long tail " * 4
+    plates = (
+        "[...document.querySelectorAll('.brain-host [role=application] svg text')]"
+        ".filter((t) => t.parentElement.style.display !== 'none' && t.textContent.includes('<b>x</b>')).map((t) => t.textContent)"
+    )
+    out = run(
+        tmp_path,
+        url,
+        TO3D
+        + [
+            wait(600),
+            E("callouts", f"{CTL}.callouts"),
+            E("plates", plates),
+            E("markup", "!!document.querySelector('.brain-host [role=application] svg b')"),
+            E("hover", f"{CTL}.hoverId({CTL}.callouts[0]); 1"),
+            wait(300),
+            E("while_hover", f"{CTL}.callouts"),
+            E("clear", f"{CTL}.hoverId(null); 1"),
+        ],
+        init=app(data),
+    )
+    v = out["by"]
+    assert 1 <= len(v["callouts"]) <= 12
+    assert v["plates"] and all(len(t) <= 40 and t.startswith("<b>x</b> ") for t in v["plates"])
+    assert v["markup"] is False and v["while_hover"] == []
+    clean(out)
+    phone = run(
+        tmp_path,
+        url,
+        TO3D
+        + [
+            {"op": "viewport", "w": 390, "h": 800},
+            wait(900),
+            E("quiet", f"{CTL}.callouts"),
+            E("hover", f"{CTL}.hoverId({CTL}.node('loops') ? 'loops' : null); 1"),
+            wait(300),
+            E("near", f"{CTL}.callouts"),
+        ],
+        init=app(data),
+    )
+    w = phone["by"]
+    assert w["quiet"] == [] and len(w["near"]) <= 12
+    clean(phone)
