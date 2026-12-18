@@ -326,13 +326,13 @@ def test_the_toolbar_has_every_control_and_each_does_what_it_says(tmp_path, url,
             B("Activity"),
             # Spin, Alive, the ring and Spread
             B("Spin"),
-            U("spin", f"{CTL}.spin === true"),
+            U("spin", f"{CTL}.spin === false"),
             E(
                 "spin_pressed",
                 "document.querySelector('#brain-tools [aria-keyshortcuts=S]').getAttribute('aria-pressed')",
             ),
             B("Spin"),
-            U("spin_off", f"{CTL}.spin === false"),
+            U("spin_off", f"{CTL}.spin === true"),
             B("Alive"),
             U("alive", f"{CTL}.alive === false"),
             B("Alive"),
@@ -376,8 +376,8 @@ def test_the_toolbar_has_every_control_and_each_does_what_it_says(tmp_path, url,
         v["pressed0"]["3D brain"] == "true"
         and v["pressed0"]["Activity"] == "true"
         and v["pressed0"]["Today"] == "false"
-        and v["pressed0"]["Spin"] == "false"
-    )
+        and v["pressed0"]["Spin"] == "true"
+    )  # the night look turns when idle: Spin starts on
     assert v["titles"] == [
         ["Activity mode (A in the brain)", "A"],
         ["Mastery mode (M in the brain)", "M"],
@@ -385,8 +385,8 @@ def test_the_toolbar_has_every_control_and_each_does_what_it_says(tmp_path, url,
         ["Memory mode (R in the brain)", "R"],
     ]
     assert (
-        v["one_row"] is True and v["stem"] is False and v["spin0"] is False
-    )  # the brain never spins until asked
+        v["one_row"] is True and v["stem"] is False and v["spin0"] is True
+    )
     assert v["mastery"] == ["true", 5, False]
     assert (
         v["scrub"][0] == "Growth: show pages up to this month"
@@ -395,8 +395,8 @@ def test_the_toolbar_has_every_control_and_each_does_what_it_says(tmp_path, url,
     )
     assert v["scrub"][3] == ["1 year", "All", "Play"]
     assert (
-        v["spin_pressed"] == "true" and v["ring"] == "false"
-    )  # the ring was on; the press turned it off
+        v["spin_pressed"] == "false" and v["ring"] == "false"
+    )  # Spin was on and the press turned it off; the ring was on and the press turned it off
     assert v["spread_out"] == ["55%", "55%"]
     clean(out)
 
@@ -1792,7 +1792,7 @@ ENGINE_PROBE = r"""(async () => {
     d.style.width = '400px'; d.style.height = '300px'; d.style.position = 'fixed'; d.style.left = '-2000px';
     document.body.append(d);
     const c = eng.mount(d, { brain, pages, today: @@DAY@@, colors });
-    return { c, d, rects: () => [...d.querySelectorAll('svg rect')].map((r) => [r.getAttribute('fill'), r.getAttribute('stroke')]), circles: () => [...d.querySelectorAll('svg circle')].map((r) => r.getAttribute('stroke')) };
+    return { c, d, rects: () => [...d.querySelectorAll('svg rect')].filter((r) => r.getAttribute('fill-opacity') !== '0').map((r) => [r.getAttribute('fill'), r.getAttribute('stroke')]), circles: () => [...d.querySelectorAll('svg circle')].map((r) => r.getAttribute('stroke')) };
   };
   const plain = mk(undefined), named = mk({ stage: '#1c1a18', grow: '#e2492b' }), node = mk({ node: '#f6f2ea' }), both = mk({ stage: '#1c1a18' });
   await sleep(200);
@@ -1941,7 +1941,8 @@ def test_nothing_glides_on_the_tab_and_nothing_runs_under_reduced_motion(
         reduced=reduced,
     )
     v = out["by"]
-    assert v["spin"][0] == "false" and v["spin_state"] is False  # the brain never spins until asked
+    # the night look turns when idle, so the engine wants to spin; the toolbar shows it pressed unless reduced motion holds it still
+    assert v["spin"][0] == ("false" if reduced else "true") and v["spin_state"] is True
     assert v["a1"] == v["a2"] == v["a3"] == v["a4"] == 0  # a switch is at once: no glide
     if reduced:
         assert v["spin"][1] and v["spin"][2] == "Off while reduced motion is on"
@@ -1987,8 +1988,7 @@ def test_the_brain_moves_without_react_drawing_anything_outside_the_host(tmp_pat
             U("b", BRAIN),
             tab("brain"),
             wait(1200),
-            B("Spin"),
-            U("spin", f"{CTL}.spin === true"),
+            U("spin", f"{CTL}.spin === true"),  # on from the start; it turns after the idle delay
             wait(300),
             E(
                 "watch",
