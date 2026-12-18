@@ -33,7 +33,8 @@ def test_the_fixture_is_whole():
     langs |= {"sw", "id", "vi", "th", "my", "km", "gu", "kn", "or", "pa", "si"}
     assert {q["lang"] for q in qs} == langs
     scripts = {"latin", "deva", "roman", "mlym", "arab", "hani", "beng", "telu", "taml"}
-    scripts |= {"latn", "notone", "abbr", "thai", "mymr", "khmr", "gujr", "knda", "orya", "guru", "sinh"}
+    scripts |= {"latn", "notone", "abbr", "thai", "mymr", "khmr"}
+    scripts |= {"gujr", "knda", "orya", "guru", "sinh"}
     assert {q["script"] for q in qs} == scripts
 
 
