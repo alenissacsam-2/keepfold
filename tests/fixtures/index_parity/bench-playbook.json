@@ -410,6 +410,20 @@
 0.1111111111111111
 ]
 ],
+"cover-phon:how much do I earn per hour at the cafe job": [
+[
+"n-ml-013",
+0.2
+],
+[
+"n-ml-014",
+0.2
+],
+[
+"n-ta-001",
+0.2
+]
+],
 "cover-phon:how to prepare for the driving licence written test": [
 [
 "c-ml-014",
@@ -921,8 +935,11 @@
 ]
 ],
 "cover-phon:zebra": [],
+"cover-phon:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "cover-phon:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "cover-phon:تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"cover-phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
+"cover-phon:قورمهسبزی را چطور سرخ کنم": [],
 "cover-phon:इंटरव्यू में अपने बारे में क्या बताएँ": [
 [
 "c-en-020",
@@ -1869,6 +1886,22 @@
 ],
 [
 "c-en-030",
+0.16666666666666666
+],
+[
+"c-fa-001",
+0.16666666666666666
+],
+[
+"c-fa-002",
+0.16666666666666666
+],
+[
+"c-fa-003",
+0.16666666666666666
+],
+[
+"c-fa-004",
 0.16666666666666666
 ],
 [
@@ -3298,6 +3331,80 @@
 0.1111111111111111
 ]
 ],
+"cover:how much do I earn per hour at the cafe job": [
+[
+"c-en-001",
+0.2
+],
+[
+"c-en-007",
+0.2
+],
+[
+"c-en-018",
+0.2
+],
+[
+"c-en-028",
+0.2
+],
+[
+"c-hi-005",
+0.2
+],
+[
+"c-id-003",
+0.2
+],
+[
+"c-ml-001",
+0.2
+],
+[
+"c-ml-008",
+0.2
+],
+[
+"n-en-007",
+0.2
+],
+[
+"n-en-040",
+0.2
+],
+[
+"n-en-id-01",
+0.2
+],
+[
+"n-en-sw-01",
+0.2
+],
+[
+"n-en-ur-01",
+0.2
+],
+[
+"n-en-vi-01",
+0.4
+],
+[
+"n-hi-021",
+0.2
+],
+[
+"n-id-002",
+0.2
+],
+[
+"n-id-008",
+0.2
+],
+[
+"n-id-009",
+0.2
+]
+],
 "cover:how to prepare for the driving licence written test": [
 [
 "c-en-016",
@@ -3820,6 +3927,22 @@
 0.3333333333333333
 ],
 [
+"c-fa-001",
+0.16666666666666666
+],
+[
+"c-fa-002",
+0.16666666666666666
+],
+[
+"c-fa-003",
+0.16666666666666666
+],
+[
+"c-fa-004",
+0.16666666666666666
+],
+[
 "c-hi-001",
 0.16666666666666666
 ],
@@ -4124,6 +4247,10 @@
 0.16666666666666666
 ],
 [
+"n-en-fa-01",
+0.16666666666666666
+],
+[
 "n-en-sw-01",
 0.16666666666666666
 ],
@@ -4203,6 +4330,22 @@
 ],
 [
 "c-en-030",
+0.2
+],
+[
+"c-fa-001",
+0.2
+],
+[
+"c-fa-002",
+0.2
+],
+[
+"c-fa-003",
+0.2
+],
+[
+"c-fa-004",
 0.2
 ],
 [
@@ -5684,6 +5827,52 @@
 1.0
 ]
 ],
+"cover:اپلیکیشن pomodoro چند تا timer رایگان دارد": [
+[
+"n-en-025",
+0.14285714285714285
+],
+[
+"n-en-056",
+0.14285714285714285
+],
+[
+"n-fa-002",
+0.14285714285714285
+],
+[
+"n-fa-003",
+0.14285714285714285
+],
+[
+"n-fa-005",
+0.14285714285714285
+],
+[
+"n-fa-006",
+0.14285714285714285
+],
+[
+"n-fa-007",
+0.5714285714285714
+],
+[
+"n-fa-008",
+0.14285714285714285
+],
+[
+"n-fa-009",
+0.14285714285714285
+],
+[
+"n-fa-014",
+0.14285714285714285
+],
+[
+"n-fa-015",
+0.14285714285714285
+]
+],
 "cover:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [
 [
 "n-ur-005",
@@ -5698,6 +5887,26 @@
 [
 "n-ur-014",
 0.6666666666666666
+]
+],
+"cover:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [
+[
+"n-fa-002",
+0.3333333333333333
+],
+[
+"n-fa-005",
+0.16666666666666666
+],
+[
+"n-fa-014",
+0.16666666666666666
+]
+],
+"cover:قورمهسبزی را چطور سرخ کنم": [
+[
+"n-fa-006",
+1.0
 ]
 ],
 "cover:इंटरव्यू में अपने बारे में क्या बताएँ": [
@@ -6124,63 +6333,69 @@
 "mentions"
 ]
 ],
-"edges:c-hi-001": [
+"edges:c-fa-001": [
 [
-"2025-08-05",
+"2025-03-04",
 "mentions"
 ]
 ],
-"edges:c-hi-008": [
+"edges:c-hi-004": [
 [
-"2025-10-04",
+"2025-10-28",
 "mentions"
 ]
 ],
-"edges:c-hi-015": [
+"edges:c-hi-011": [
 [
-"2026-11-28",
+"2026-02-26",
 "mentions"
 ]
 ],
-"edges:c-ml-003": [
+"edges:c-id-003": [
 [
-"2026-08-22",
+"2025-09-02",
 "mentions"
 ]
 ],
-"edges:c-ml-010": [
+"edges:c-ml-006": [
 [
-"2026-07-19",
+"2026-05-21",
 "mentions"
 ]
 ],
-"edges:c-mr-002": [
+"edges:c-ml-013": [
 [
-"2025-05-22",
+"2026-03-21",
 "mentions"
 ]
 ],
-"edges:c-sw-001": [
+"edges:c-ne-001": [
 [
-"2025-02-14",
+"2025-02-12",
 "mentions"
 ]
 ],
-"edges:c-ta-004": [
+"edges:c-sw-004": [
 [
-"2025-11-03",
+"2025-11-18",
 "mentions"
 ]
 ],
-"edges:c-ur-003": [
+"edges:c-te-003": [
 [
-"2025-08-28",
+"2025-08-21",
 "mentions"
 ]
 ],
-"edges:c-zh-002": [
+"edges:c-vi-002": [
 [
-"2025-09-17",
+"2025-05-30",
+"mentions"
+]
+],
+"edges:c-zh-005": [
+[
+"2025-11-02",
 "mentions"
 ]
 ],
@@ -6232,19 +6447,21 @@
 "mentions"
 ]
 ],
-"edges:n-bn-001": [],
-"edges:n-bn-008": [],
-"edges:n-bn-015": [],
-"edges:n-en-006": [],
-"edges:n-en-013": [],
-"edges:n-en-020": [],
-"edges:n-en-027": [],
-"edges:n-en-034": [],
-"edges:n-en-041": [],
-"edges:n-en-048": [],
-"edges:n-en-055": [],
-"edges:n-en-id-01": [],
-"edges:n-en-vi-01": [],
+"edges:n-bn-004": [],
+"edges:n-bn-011": [],
+"edges:n-en-002": [],
+"edges:n-en-009": [],
+"edges:n-en-016": [],
+"edges:n-en-023": [],
+"edges:n-en-030": [],
+"edges:n-en-037": [],
+"edges:n-en-044": [],
+"edges:n-en-051": [],
+"edges:n-en-058": [],
+"edges:n-en-ne-01": [],
+"edges:n-fa-002": [],
+"edges:n-fa-009": [],
+"edges:n-fa-016": [],
 "edges:n-hi-007": [],
 "edges:n-hi-014": [],
 "edges:n-hi-021": [],
@@ -7186,6 +7403,10 @@
 "n-en-bn-01"
 ],
 [
+"notes/n-en-fa-01.md",
+"n-en-fa-01"
+],
+[
 "notes/n-en-id-01.md",
 "n-en-id-01"
 ],
@@ -7216,6 +7437,70 @@
 [
 "notes/n-en-vi-01.md",
 "n-en-vi-01"
+],
+[
+"notes/n-fa-001.md",
+"n-fa-001"
+],
+[
+"notes/n-fa-002.md",
+"n-fa-002"
+],
+[
+"notes/n-fa-003.md",
+"n-fa-003"
+],
+[
+"notes/n-fa-004.md",
+"n-fa-004"
+],
+[
+"notes/n-fa-005.md",
+"n-fa-005"
+],
+[
+"notes/n-fa-006.md",
+"n-fa-006"
+],
+[
+"notes/n-fa-007.md",
+"n-fa-007"
+],
+[
+"notes/n-fa-008.md",
+"n-fa-008"
+],
+[
+"notes/n-fa-009.md",
+"n-fa-009"
+],
+[
+"notes/n-fa-010.md",
+"n-fa-010"
+],
+[
+"notes/n-fa-011.md",
+"n-fa-011"
+],
+[
+"notes/n-fa-012.md",
+"n-fa-012"
+],
+[
+"notes/n-fa-013.md",
+"n-fa-013"
+],
+[
+"notes/n-fa-014.md",
+"n-fa-014"
+],
+[
+"notes/n-fa-015.md",
+"n-fa-015"
+],
+[
+"notes/n-fa-016.md",
+"n-fa-016"
 ],
 [
 "notes/n-hi-001.md",
@@ -8234,6 +8519,22 @@
 "c-en-030"
 ],
 [
+"resources/c-fa-001.md",
+"c-fa-001"
+],
+[
+"resources/c-fa-002.md",
+"c-fa-002"
+],
+[
+"resources/c-fa-003.md",
+"c-fa-003"
+],
+[
+"resources/c-fa-004.md",
+"c-fa-004"
+],
+[
 "resources/c-hi-001.md",
 "c-hi-001"
 ],
@@ -8560,6 +8861,7 @@
 "find::hailmet kitne ka milega": [],
 "find::hostel er bhara kobe dite hobe": [],
 "find::how do I pick items to get the most value without crossing a weight limit": [],
+"find::how much do I earn per hour at the cafe job": [],
 "find::how to prepare for the driving licence written test": [],
 "find::học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "find::innale njan enthokke kandu": [],
@@ -8789,8 +9091,11 @@
 "title": "Live wiki note"
 }
 ],
+"find::اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "find::اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "find::تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"find::در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
+"find::قورمهسبزی را چطور سرخ کنم": [],
 "find::इंटरव्यू में अपने बारे में क्या बताएँ": [],
 "find::कम्प्युटरको संख्या प्रणाली": [],
 "find::गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते": [],
@@ -9916,6 +10221,72 @@
 "title": "Attention in transformers, Q K V"
 }
 ],
+"find:any:how much do I earn per hour at the cafe job": [
+{
+"glyph": "",
+"id": "n-en-vi-01",
+"kind": "note",
+"snippet": "…first thirty minutes, then five thousand dong per hour. Unlock a bike with the student app…",
+"state": null,
+"title": "Campus bike share rules"
+},
+{
+"glyph": "",
+"id": "n-en-040",
+"kind": "note",
+"snippet": "…fried onions for two hours. Parboil basmati rice to seventy percent with whole spices. Layer chicken…",
+"state": null,
+"title": "Chicken biryani, dum method"
+},
+{
+"glyph": "",
+"id": "n-id-009",
+"kind": "note",
+"snippet": "# Pengembalian buku perpustakaan Buku Statistika Dasar harus dikembalikan sebelum tanggal 25. Denda seribu rupiah per h…",
+"state": null,
+"title": "Pengembalian buku perpustakaan"
+},
+{
+"glyph": "",
+"id": "n-en-025",
+"kind": "note",
+"snippet": "…percentages and profit-loss shortcuts Successive changes of a and b percent give a + b + ab…",
+"state": null,
+"title": "Aptitude: percentages and profit-loss shortcuts"
+},
+{
+"glyph": "",
+"id": "n-en-mr-01",
+"kind": "note",
+"snippet": "# Parking permit for the college lot The college gives a two-wheeler parking permit for 300…",
+"state": null,
+"title": "Parking permit for the college lot"
+},
+{
+"glyph": "",
+"id": "c-en-019",
+"kind": "resource",
+"snippet": "…2026-07-29 **Me:** Give me quick tricks for percentage questions in aptitude tests. **ChatGPT:** Learn…",
+"state": null,
+"title": "Percentages shortcut tricks"
+},
+{
+"glyph": "",
+"id": "n-en-021",
+"kind": "note",
+"snippet": "…stretches, never rotates; the eigenvalue is how much it stretches. PCA picks the eigenvectors of the…",
+"state": null,
+"title": "Eigenvalues intuition"
+},
+{
+"glyph": "",
+"id": "n-hi-021",
+"kind": "note",
+"snippet": "…Train sleeper aane jaane 1800 per head, hostel 700 per raat, scooty 400 per din, khana…",
+"state": null,
+"title": "Goa trip ka kharcha"
+}
+],
 "find:any:how to prepare for the driving licence written test": [
 {
 "glyph": "",
@@ -10127,6 +10498,14 @@
 "find:any:library book return korar last date kobe": [
 {
 "glyph": "",
+"id": "n-en-fa-01",
+"kind": "note",
+"snippet": "…six in the main library, second floor, room 4. Bring last year's past papers and…",
+"state": null,
+"title": "Study group at the main library"
+},
+{
+"glyph": "",
 "id": "c-ml-013",
 "kind": "resource",
 "snippet": "# KSRTC swift booking cancel cheyyan Timeline: [[2026-03-21]] · Source: ChatGPT · Date: 2026-03-21 **Me…",
@@ -10180,14 +10559,6 @@
 "snippet": "# Campus shuttle morning schedule The Kivuli campus shuttle leaves the library stop every twenty minutes between…",
 "state": null,
 "title": "Campus shuttle morning schedule"
-},
-{
-"glyph": "",
-"id": "c-ta-001",
-"kind": "resource",
-"snippet": "…ChatGPT · Date: 2025-02-25 **Me:** Excel la VLOOKUP epdi use pannanum? **ChatGPT:** Munnaadi neenga theda…",
-"state": null,
-"title": "excel la vlookup"
 }
 ],
 "find:any:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [
@@ -10631,19 +11002,19 @@
 },
 {
 "glyph": "",
-"id": "n-vi-015",
-"kind": "note",
-"snippet": "…Giữ lại biên lai, nộp trễ sẽ bị phạt.",
-"state": null,
-"title": "Học phí học kỳ một"
-},
-{
-"glyph": "",
 "id": "c-vi-004",
 "kind": "resource",
 "snippet": "# viết CV xin thực tập Timeline: [[2025-11-18]] · Source: ChatGPT · Date: 2025-11-18 **Me…",
 "state": null,
 "title": "viết CV xin thực tập"
+},
+{
+"glyph": "",
+"id": "n-vi-015",
+"kind": "note",
+"snippet": "…Giữ lại biên lai, nộp trễ sẽ bị phạt.",
+"state": null,
+"title": "Học phí học kỳ một"
 },
 {
 "glyph": "",
@@ -11317,11 +11688,11 @@
 },
 {
 "glyph": "",
-"id": "n-vi-001",
+"id": "n-vi-006",
 "kind": "note",
-"snippet": "…Tư thi Vật lý dại cương, thứ Sáu thi Lập trình. Trước khi thi Giải tích…",
+"snippet": "…bố hết vào ngày mười hai. Ra hiệu thuốc Minh Châu gần chợ mua, mang theo…",
 "state": null,
-"title": "Lịch thi cuối kỳ"
+"title": "Thuốc của bố"
 }
 ],
 "find:any:two pointers": [
@@ -11638,6 +12009,72 @@
 "title": "Live wiki note"
 }
 ],
+"find:any:اپلیکیشن pomodoro چند تا timer رایگان دارد": [
+{
+"glyph": "",
+"id": "n-fa-007",
+"kind": "note",
+"snippet": "…نسخه رایگان فقط سه تایمر دارد. اعلانها را باید خاموش کنم تا حواسم پرت نشود.",
+"state": null,
+"title": "اپلیکیشن مدیریت زمان"
+},
+{
+"glyph": "",
+"id": "n-fa-003",
+"kind": "note",
+"snippet": "# مترو تا دانشگاه سپهر برای رسیدن به دانشگاه سپهر باید در ایستگاه گلسرخ از خط یک…",
+"state": null,
+"title": "مترو تا دانشگاه سپهر"
+},
+{
+"glyph": "",
+"id": "n-ur-002",
+"kind": "note",
+"snippet": "…بجلی کا بل ہر مہینے کی پندرہ تاریخ کو اتا ہے۔ اسے ساتھ رہنے والے دوست…",
+"state": null,
+"title": "کمرے کا بجلی کا بل"
+},
+{
+"glyph": "",
+"id": "n-en-025",
+"kind": "note",
+"snippet": "…Practise twenty questions a day with a timer.",
+"state": null,
+"title": "Aptitude: percentages and profit-loss shortcuts"
+},
+{
+"glyph": "",
+"id": "n-en-056",
+"kind": "note",
+"snippet": "…a global cache with no size limit, event listeners never removed, closures holding big objects, timers…",
+"state": null,
+"title": "Memory leaks: what keeps objects alive"
+},
+{
+"glyph": "",
+"id": "n-fa-008",
+"kind": "note",
+"snippet": "…کتاب مدار منطقی را باید تا پایان هفته پس بدهم. تمدید انلاین فقط یک بار ممکن…",
+"state": null,
+"title": "جریمه دیرکرد کتابخانه"
+},
+{
+"glyph": "",
+"id": "n-ur-009",
+"kind": "note",
+"snippet": "# فیس کا چالان سمسٹر کی فیس کا چالان بینک میں جمع کرانا ہے۔ اخری تاریخ کے…",
+"state": null,
+"title": "فیس کا چالان"
+},
+{
+"glyph": "",
+"id": "n-fa-009",
+"kind": "note",
+"snippet": "# تکلیف ساختمان داده تکلیف ساختمان داده پیادهسازی درخت دودویی جستوجو است و تا پنجشنبه باید در…",
+"state": null,
+"title": "تکلیف ساختمان داده"
+}
+],
 "find:any:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [
 {
 "glyph": "",
@@ -11673,6 +12110,14 @@
 },
 {
 "glyph": "",
+"id": "n-fa-016",
+"kind": "note",
+"snippet": "# فایلهای درس شبکههای کامپیوتری فایلهای درس شبکههای کامپیوتری را در گروه تلگرام کلاس میگذارند. اسلایدها هر…",
+"state": null,
+"title": "فایلهای درس شبکههای کامپیوتری"
+},
+{
+"glyph": "",
 "id": "n-ur-009",
 "kind": "note",
 "snippet": "# فیس کا چالان سمسٹر کی فیس کا چالان بینک میں جمع کرانا ہے۔ اخری تاریخ کے…",
@@ -11694,14 +12139,6 @@
 "snippet": "# کمرے کی صفائی کی باری کمرے کے ساتھیوں کے ساتھ صفائی کی باری طے کی ہے…",
 "state": null,
 "title": "کمرے کی صفائی کی باری"
-},
-{
-"glyph": "",
-"id": "n-ur-011",
-"kind": "note",
-"snippet": "# کیمپس کا چائے کا ڈھابہ کیمپس کے ڈھابے پر دودھ پتی پندرہ روپے کی ہے۔ ساتھ…",
-"state": null,
-"title": "کیمپس کا چائے کا ڈھابہ"
 }
 ],
 "find:any:تھریڈ اور پروسیس میں کیا فرق ہے": [
@@ -11768,6 +12205,138 @@
 "snippet": "…روپے ملتے ہیں اور ہر ہفتے ادائیگی ہوتی ہے۔ امتحان کے دنوں میں پہلے سے بتانا…",
 "state": null,
 "title": "پارسل پیک کرنے کا کام"
+}
+],
+"find:any:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [
+{
+"glyph": "",
+"id": "n-fa-002",
+"kind": "note",
+"snippet": "# شهریه خوابگاه ترم بعد شهریه خوابگاه ترم بعد باید تا اخر اردیبهشت واریز شود. مسئول خوابگاه…",
+"state": null,
+"title": "شهریه خوابگاه ترم بعد"
+},
+{
+"glyph": "",
+"id": "n-fa-005",
+"kind": "note",
+"snippet": "# شیفت کار در کافه در کافه نزدیک خوابگاه کار پارهوقت پیدا کردم. شیفتها عصر از پنج…",
+"state": null,
+"title": "شیفت کار در کافه"
+},
+{
+"glyph": "",
+"id": "c-fa-002",
+"kind": "resource",
+"snippet": "…بخواهم؟ **Gemini:** در موضوع ایمیل مشخص بنویس که برای چه درسی است. در متن کوتاه خودت…",
+"state": null,
+"title": "ایمیل به استاد راهنما"
+},
+{
+"glyph": "",
+"id": "n-fa-014",
+"kind": "note",
+"snippet": "# گزارش ازمایشگاه شیمی گزارش ازمایشگاه شیمی درباره تیتراسیون است و باید با نمودار و جدول دادهها…",
+"state": null,
+"title": "گزارش ازمایشگاه شیمی"
+},
+{
+"glyph": "",
+"id": "n-fa-003",
+"kind": "note",
+"snippet": "…دانشگاه سپهر باید در ایستگاه گلسرخ از خط یک به خط چهار عوض کنم. بلیت مترو…",
+"state": null,
+"title": "مترو تا دانشگاه سپهر"
+},
+{
+"glyph": "",
+"id": "c-fa-004",
+"kind": "resource",
+"snippet": "…رزومه چطور بنویسم و چه چیزهایی بگذارم؟ **ChatGPT:** رزومه را در یک صفحه نگه دار. اول…",
+"state": null,
+"title": "رزومه کاراموزی"
+},
+{
+"glyph": "",
+"id": "n-fa-016",
+"kind": "note",
+"snippet": "# فایلهای درس شبکههای کامپیوتری فایلهای درس شبکههای کامپیوتری را در گروه تلگرام کلاس میگذارند. اسلایدها هر…",
+"state": null,
+"title": "فایلهای درس شبکههای کامپیوتری"
+},
+{
+"glyph": "",
+"id": "n-fa-012",
+"kind": "note",
+"snippet": "# کلاس شنا در استخر دانشگاه کلاس شنا سهشنبه و پنجشنبه عصرها در استخر دانشگاه است. مایو…",
+"state": null,
+"title": "کلاس شنا در استخر دانشگاه"
+}
+],
+"find:any:قورمهسبزی را چطور سرخ کنم": [
+{
+"glyph": "",
+"id": "n-fa-006",
+"kind": "note",
+"snippet": "# طرز تهیه قورمهسبزی برای قورمهسبزی اول سبزی را با روغن خوب سرخ میکنم تا بوی ان…",
+"state": null,
+"title": "طرز تهیه قورمهسبزی"
+},
+{
+"glyph": "",
+"id": "c-fa-003",
+"kind": "resource",
+"snippet": "…پول توجیبی کم چطور پسانداز کنم؟ **Claude:** اول خرج ثابت ماه را بنویس، بعد همان روز…",
+"state": null,
+"title": "پسانداز ماهانه دانشجو"
+},
+{
+"glyph": "",
+"id": "c-fa-002",
+"kind": "resource",
+"snippet": "# ایمیل به استاد راهنما Timeline: [[2025-05-08]] · Source: Gemini · Date: 2025-05-08 **Me:** چطور…",
+"state": null,
+"title": "ایمیل به استاد راهنما"
+},
+{
+"glyph": "",
+"id": "c-fa-004",
+"kind": "resource",
+"snippet": "…کاراموزی تابستان رزومه چطور بنویسم و چه چیزهایی بگذارم؟ **ChatGPT:** رزومه را در یک صفحه نگه…",
+"state": null,
+"title": "رزومه کاراموزی"
+},
+{
+"glyph": "",
+"id": "n-fa-007",
+"kind": "note",
+"snippet": "…نسخه رایگان فقط سه تایمر دارد. اعلانها را باید خاموش کنم تا حواسم پرت نشود.",
+"state": null,
+"title": "اپلیکیشن مدیریت زمان"
+},
+{
+"glyph": "",
+"id": "c-fa-001",
+"kind": "resource",
+"snippet": "…کار کنم؟ **ChatGPT:** روشنایی صفحه را کم کن، برنامههایی که در پسزمینه کار میکنند را ببند…",
+"state": null,
+"title": "باتری گوشی زود تمام میشود"
+},
+{
+"glyph": "",
+"id": "n-fa-013",
+"kind": "note",
+"snippet": "…بخش نوشتن را باید هر هفته تمرین کنم. ازمون ازمایشی اولین جمعه ماه برگزار میشود.",
+"state": null,
+"title": "کلاس زبان ایلتس"
+},
+{
+"glyph": "",
+"id": "n-fa-011",
+"kind": "note",
+"snippet": "…به تحصیل و فیش حقوقی پدرم را بارگذاری کنم. مهلت ثبتنام اخر شهریور است. اگر مدارک…",
+"state": null,
+"title": "مدارک وام دانشجویی"
 }
 ],
 "find:any:इंटरव्यू में अपने बारे में क्या बताएँ": [
@@ -12895,6 +13464,7 @@
 "find:concept:hailmet kitne ka milega": [],
 "find:concept:hostel er bhara kobe dite hobe": [],
 "find:concept:how do I pick items to get the most value without crossing a weight limit": [],
+"find:concept:how much do I earn per hour at the cafe job": [],
 "find:concept:how to prepare for the driving licence written test": [],
 "find:concept:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "find:concept:innale njan enthokke kandu": [],
@@ -12942,8 +13512,11 @@
 "title": "Hush concept"
 }
 ],
+"find:concept:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "find:concept:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "find:concept:تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"find:concept:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
+"find:concept:قورمهسبزی را چطور سرخ کنم": [],
 "find:concept:इंटरव्यू में अपने बारे में क्या बताएँ": [],
 "find:concept:कम्प्युटरको संख्या प्रणाली": [],
 "find:concept:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते": [],
@@ -13001,6 +13574,7 @@
 "find:note:hailmet kitne ka milega": [],
 "find:note:hostel er bhara kobe dite hobe": [],
 "find:note:how do I pick items to get the most value without crossing a weight limit": [],
+"find:note:how much do I earn per hour at the cafe job": [],
 "find:note:how to prepare for the driving licence written test": [],
 "find:note:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "find:note:innale njan enthokke kandu": [],
@@ -13141,8 +13715,11 @@
 "title": "Live wiki note"
 }
 ],
+"find:note:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "find:note:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "find:note:تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"find:note:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
+"find:note:قورمهسبزی را چطور سرخ کنم": [],
 "find:note:इंटरव्यू में अपने बारे में क्या बताएँ": [],
 "find:note:कम्प्युटरको संख्या प्रणाली": [],
 "find:note:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते": [],
@@ -13245,6 +13822,7 @@
 "find:syntax:hailmet kitne ka milega": [],
 "find:syntax:hostel er bhara kobe dite hobe": [],
 "find:syntax:how do I pick items to get the most value without crossing a weight limit": [],
+"find:syntax:how much do I earn per hour at the cafe job": [],
 "find:syntax:how to prepare for the driving licence written test": [],
 "find:syntax:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "find:syntax:innale njan enthokke kandu": [],
@@ -13474,8 +14052,11 @@
 "title": "Live wiki note"
 }
 ],
+"find:syntax:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "find:syntax:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "find:syntax:تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"find:syntax:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
+"find:syntax:قورمهسبزی را چطور سرخ کنم": [],
 "find:syntax:इंटरव्यू में अपने बारे में क्या बताएँ": [],
 "find:syntax:कम्प्युटरको संख्या प्रणाली": [],
 "find:syntax:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते": [],
@@ -13676,6 +14257,22 @@
 [
 "c-en-030",
 "2025-12-16"
+],
+[
+"c-fa-001",
+"2025-03-04"
+],
+[
+"c-fa-002",
+"2025-05-08"
+],
+[
+"c-fa-003",
+"2025-08-19"
+],
+[
+"c-fa-004",
+"2025-11-27"
 ],
 [
 "c-hi-001",
@@ -14035,12 +14632,14 @@
 "v-yt-059",
 "c-id-004",
 "c-en-026",
+"c-fa-004",
 "c-ta-004",
 "c-te-002",
 "c-bn-004",
 "c-id-001",
 "c-ml-007",
 "c-te-001",
+"c-fa-003",
 "v-web-012",
 "v-yt-029",
 "v-yt-060",
@@ -14061,6 +14660,8 @@
 "v-web-017",
 "v-yt-043",
 "v-yt-074",
+"c-fa-001",
+"c-fa-002",
 "c-id-003",
 "c-sw-002",
 "c-sw-004",
@@ -14295,13 +14896,13 @@
 "v-yt-025",
 "v-hs-007",
 "v-yt-064",
-"n-hi-028",
 "v-yt-024",
 "v-hs-009",
 "v-hs-028",
-"health",
+"n-hi-028",
 "c-hi-005",
 "v-hs-004",
+"health",
 "v-hs-015",
 "v-hs-024",
 "v-yt-040",
@@ -14410,6 +15011,26 @@
 "c-en-016",
 "c-en-010"
 ],
+"kw:how much do I earn per hour at the cafe job": [
+"n-en-vi-01",
+"n-hi-021",
+"c-ml-001",
+"n-en-sw-01",
+"n-en-id-01",
+"n-en-ur-01",
+"n-id-009",
+"n-en-040",
+"c-en-001",
+"n-id-002",
+"n-id-008",
+"n-en-007",
+"c-ml-008",
+"c-id-003",
+"c-en-018",
+"c-hi-005",
+"c-en-028",
+"c-en-007"
+],
 "kw:how to prepare for the driving licence written test": [
 "n-en-020",
 "n-en-ne-01",
@@ -14513,6 +15134,7 @@
 "c-vi-004"
 ],
 "kw:library book return korar last date kobe": [
+"n-en-fa-01",
 "c-ml-013",
 "n-en-vi-01",
 "v-web-003",
@@ -14556,6 +15178,7 @@
 "c-ml-010",
 "c-id-004",
 "c-en-026",
+"c-fa-004",
 "c-ml-011",
 "c-ta-004",
 "c-te-002",
@@ -14563,6 +15186,7 @@
 "c-id-001",
 "c-ml-007",
 "c-te-001",
+"c-fa-003",
 "c-hi-013",
 "c-mr-001",
 "c-ml-015",
@@ -14579,6 +15203,8 @@
 "c-ml-001",
 "c-mr-002",
 "c-en-014",
+"c-fa-001",
+"c-fa-002",
 "c-id-003",
 "c-sw-002",
 "c-sw-004",
@@ -14657,12 +15283,14 @@
 "v-yt-059",
 "c-id-004",
 "c-en-026",
+"c-fa-004",
 "c-ta-004",
 "c-te-002",
 "c-bn-004",
 "c-id-001",
 "c-ml-007",
 "c-te-001",
+"c-fa-003",
 "v-web-012",
 "v-yt-029",
 "v-yt-060",
@@ -14682,6 +15310,8 @@
 "v-web-017",
 "v-yt-043",
 "v-yt-074",
+"c-fa-001",
+"c-fa-002",
 "c-id-003",
 "c-bn-003",
 "c-en-030",
@@ -14995,8 +15625,8 @@
 "n-vi-004",
 "n-vi-009",
 "n-vi-003",
-"c-vi-003",
 "n-vi-016",
+"c-vi-003",
 "n-vi-014",
 "n-vi-013",
 "n-en-vi-01",
@@ -15050,12 +15680,33 @@
 "about",
 "wiki-live"
 ],
+"kw:اپلیکیشن pomodoro چند تا timer رایگان دارد": [
+"n-fa-007",
+"n-fa-003",
+"n-en-025",
+"n-fa-008",
+"n-fa-009",
+"n-en-056",
+"n-fa-006",
+"n-fa-014",
+"n-fa-015",
+"n-fa-002",
+"n-fa-005"
+],
 "kw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [
 "n-ur-008",
 "n-ur-005"
 ],
 "kw:تھریڈ اور پروسیس میں کیا فرق ہے": [
 "n-ur-014"
+],
+"kw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [
+"n-fa-002",
+"n-fa-014",
+"n-fa-005"
+],
+"kw:قورمهسبزی را چطور سرخ کنم": [
+"n-fa-006"
 ],
 "kw:इंटरव्यू में अपने बारे में क्या बताएँ": [
 "n-hi-012",
@@ -15202,16 +15853,17 @@
 "mistakes:c-en-010": [],
 "mistakes:c-en-017": [],
 "mistakes:c-en-024": [],
-"mistakes:c-hi-001": [],
-"mistakes:c-hi-008": [],
-"mistakes:c-hi-015": [],
-"mistakes:c-ml-003": [],
-"mistakes:c-ml-010": [],
-"mistakes:c-mr-002": [],
-"mistakes:c-sw-001": [],
-"mistakes:c-ta-004": [],
-"mistakes:c-ur-003": [],
-"mistakes:c-zh-002": [],
+"mistakes:c-fa-001": [],
+"mistakes:c-hi-004": [],
+"mistakes:c-hi-011": [],
+"mistakes:c-id-003": [],
+"mistakes:c-ml-006": [],
+"mistakes:c-ml-013": [],
+"mistakes:c-ne-001": [],
+"mistakes:c-sw-004": [],
+"mistakes:c-te-003": [],
+"mistakes:c-vi-002": [],
+"mistakes:c-zh-005": [],
 "mistakes:health": [],
 "mistakes:hush": [],
 "mistakes:hush-c1": [
@@ -15221,19 +15873,21 @@
 "mistakes:hush.slip": [],
 "mistakes:hush.sub": [],
 "mistakes:links-to-me": [],
-"mistakes:n-bn-001": [],
-"mistakes:n-bn-008": [],
-"mistakes:n-bn-015": [],
-"mistakes:n-en-006": [],
-"mistakes:n-en-013": [],
-"mistakes:n-en-020": [],
-"mistakes:n-en-027": [],
-"mistakes:n-en-034": [],
-"mistakes:n-en-041": [],
-"mistakes:n-en-048": [],
-"mistakes:n-en-055": [],
-"mistakes:n-en-id-01": [],
-"mistakes:n-en-vi-01": [],
+"mistakes:n-bn-004": [],
+"mistakes:n-bn-011": [],
+"mistakes:n-en-002": [],
+"mistakes:n-en-009": [],
+"mistakes:n-en-016": [],
+"mistakes:n-en-023": [],
+"mistakes:n-en-030": [],
+"mistakes:n-en-037": [],
+"mistakes:n-en-044": [],
+"mistakes:n-en-051": [],
+"mistakes:n-en-058": [],
+"mistakes:n-en-ne-01": [],
+"mistakes:n-fa-002": [],
+"mistakes:n-fa-009": [],
+"mistakes:n-fa-016": [],
 "mistakes:n-hi-007": [],
 "mistakes:n-hi-014": [],
 "mistakes:n-hi-021": [],
@@ -15329,63 +15983,69 @@
 "mentions"
 ]
 ],
-"neighbours:c-hi-001": [
+"neighbours:c-fa-001": [
 [
-"2025-08-05",
+"2025-03-04",
 "mentions"
 ]
 ],
-"neighbours:c-hi-008": [
+"neighbours:c-hi-004": [
 [
-"2025-10-04",
+"2025-10-28",
 "mentions"
 ]
 ],
-"neighbours:c-hi-015": [
+"neighbours:c-hi-011": [
 [
-"2026-11-28",
+"2026-02-26",
 "mentions"
 ]
 ],
-"neighbours:c-ml-003": [
+"neighbours:c-id-003": [
 [
-"2026-08-22",
+"2025-09-02",
 "mentions"
 ]
 ],
-"neighbours:c-ml-010": [
+"neighbours:c-ml-006": [
 [
-"2026-07-19",
+"2026-05-21",
 "mentions"
 ]
 ],
-"neighbours:c-mr-002": [
+"neighbours:c-ml-013": [
 [
-"2025-05-22",
+"2026-03-21",
 "mentions"
 ]
 ],
-"neighbours:c-sw-001": [
+"neighbours:c-ne-001": [
 [
-"2025-02-14",
+"2025-02-12",
 "mentions"
 ]
 ],
-"neighbours:c-ta-004": [
+"neighbours:c-sw-004": [
 [
-"2025-11-03",
+"2025-11-18",
 "mentions"
 ]
 ],
-"neighbours:c-ur-003": [
+"neighbours:c-te-003": [
 [
-"2025-08-28",
+"2025-08-21",
 "mentions"
 ]
 ],
-"neighbours:c-zh-002": [
+"neighbours:c-vi-002": [
 [
-"2025-09-17",
+"2025-05-30",
+"mentions"
+]
+],
+"neighbours:c-zh-005": [
+[
+"2025-11-02",
 "mentions"
 ]
 ],
@@ -15437,24 +16097,23 @@
 "mentions"
 ]
 ],
-"neighbours:n-bn-001": [],
-"neighbours:n-bn-008": [],
-"neighbours:n-bn-015": [],
-"neighbours:n-en-006": [],
-"neighbours:n-en-013": [],
-"neighbours:n-en-020": [],
-"neighbours:n-en-027": [],
-"neighbours:n-en-034": [],
-"neighbours:n-en-041": [],
-"neighbours:n-en-048": [],
-"neighbours:n-en-055": [],
-"neighbours:n-en-id-01": [],
-"neighbours:n-en-vi-01": [],
+"neighbours:n-bn-004": [],
+"neighbours:n-bn-011": [],
+"neighbours:n-en-002": [],
+"neighbours:n-en-009": [],
+"neighbours:n-en-016": [],
+"neighbours:n-en-023": [],
+"neighbours:n-en-030": [],
+"neighbours:n-en-037": [],
+"neighbours:n-en-044": [],
+"neighbours:n-en-051": [],
+"neighbours:n-en-058": [],
+"neighbours:n-en-ne-01": [],
+"neighbours:n-fa-002": [],
+"neighbours:n-fa-009": [],
+"neighbours:n-fa-016": [],
 "neighbours:n-hi-007": [],
 "neighbours:n-hi-014": [],
-"neighbours:n-hi-021": [],
-"neighbours:n-hi-028": [],
-"neighbours:n-id-004": [],
 "notes": [
 "about",
 "c-bn-001",
@@ -15491,6 +16150,10 @@
 "c-en-028",
 "c-en-029",
 "c-en-030",
+"c-fa-001",
+"c-fa-002",
+"c-fa-003",
+"c-fa-004",
 "c-hi-001",
 "c-hi-002",
 "c-hi-003",
@@ -15644,6 +16307,7 @@
 "n-en-059",
 "n-en-060",
 "n-en-bn-01",
+"n-en-fa-01",
 "n-en-id-01",
 "n-en-mr-01",
 "n-en-ne-01",
@@ -15652,6 +16316,22 @@
 "n-en-te-01",
 "n-en-ur-01",
 "n-en-vi-01",
+"n-fa-001",
+"n-fa-002",
+"n-fa-003",
+"n-fa-004",
+"n-fa-005",
+"n-fa-006",
+"n-fa-007",
+"n-fa-008",
+"n-fa-009",
+"n-fa-010",
+"n-fa-011",
+"n-fa-012",
+"n-fa-013",
+"n-fa-014",
+"n-fa-015",
+"n-fa-016",
 "n-hi-001",
 "n-hi-002",
 "n-hi-003",
@@ -16124,6 +16804,11 @@
 "n-ta-009",
 "n-ta-012"
 ],
+"ph:how much do I earn per hour at the cafe job": [
+"n-ml-013",
+"n-ml-014",
+"n-ta-001"
+],
 "ph:how to prepare for the driving licence written test": [
 "c-ml-014"
 ],
@@ -16287,8 +16972,11 @@
 "n-hi-014"
 ],
 "ph:zebra": [],
+"ph:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "ph:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "ph:تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"ph:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
+"ph:قورمهسبزی را چطور سرخ کنم": [],
 "ph:इंटरव्यू में अपने बारे में क्या बताएँ": [
 "n-hi-012",
 "c-hi-007",
@@ -16387,8 +17075,8 @@
 "n-ne-006",
 "n-bn-007",
 "n-ne-013",
-"n-hi-006",
 "n-mr-002",
+"n-hi-006",
 "c-hi-002",
 "n-bn-009",
 "n-bn-011",
@@ -16739,6 +17427,15 @@
 "phon:how do I pick items to get the most value without crossing a weight limit:6": [],
 "phon:how do I pick items to get the most value without crossing a weight limit:7": [],
 "phon:how do I pick items to get the most value without crossing a weight limit:8": [],
+"phon:how much do I earn per hour at the cafe job:0": [],
+"phon:how much do I earn per hour at the cafe job:1": [
+"n-ml-013",
+"n-ml-014",
+"n-ta-001"
+],
+"phon:how much do I earn per hour at the cafe job:2": [],
+"phon:how much do I earn per hour at the cafe job:3": [],
+"phon:how much do I earn per hour at the cafe job:4": [],
 "phon:how to prepare for the driving licence written test:0": [],
 "phon:how to prepare for the driving licence written test:1": [],
 "phon:how to prepare for the driving licence written test:2": [],
@@ -17012,6 +17709,13 @@
 "n-mr-004"
 ],
 "phon:zebra:0": [],
+"phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:0": [],
+"phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:1": [],
+"phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:2": [],
+"phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:3": [],
+"phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:4": [],
+"phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:5": [],
+"phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:6": [],
 "phon:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:0": [],
 "phon:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:1": [],
 "phon:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:2": [],
@@ -17023,6 +17727,14 @@
 "phon:تھریڈ اور پروسیس میں کیا فرق ہے:0": [],
 "phon:تھریڈ اور پروسیس میں کیا فرق ہے:1": [],
 "phon:تھریڈ اور پروسیس میں کیا فرق ہے:2": [],
+"phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:0": [],
+"phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:1": [],
+"phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:2": [],
+"phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:3": [],
+"phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:4": [],
+"phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:5": [],
+"phon:قورمهسبزی را چطور سرخ کنم:0": [],
+"phon:قورمهسبزی را چطور سرخ کنم:1": [],
 "phon:इंटरव्यू में अपने बारे में क्या बताएँ:0": [
 "c-en-020",
 "c-hi-007",
@@ -17412,6 +18124,7 @@
 "phw:hailmet kitne ka milega:1": [],
 "phw:hailmet kitne ka milega:3": [],
 "phw:how do I pick items to get the most value without crossing a weight limit:6": [],
+"phw:how much do I earn per hour at the cafe job:0": [],
 "phw:how to prepare for the driving licence written test:1": [],
 "phw:how to prepare for the driving licence written test:2": [],
 "phw:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào:3": [],
@@ -17428,10 +18141,14 @@
 "phw:things to check before signing a rental agreement:0": [],
 "phw:what may cause memory leaks:1": [],
 "phw:when is the physics lab viva:0": [],
+"phw:اپلیکیشن pomodoro چند تا timer رایگان دارد:1": [],
 "phw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:0": [],
 "phw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:1": [],
 "phw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:6": [],
 "phw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:7": [],
+"phw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:0": [],
+"phw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:1": [],
+"phw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:5": [],
 "phw:इंटरव्यू में अपने बारे में क्या बताएँ:0": [
 "c-en-020",
 "c-ml-010",
@@ -17618,6 +18335,7 @@
 "problems:hailmet kitne ka milega": [],
 "problems:hostel er bhara kobe dite hobe": [],
 "problems:how do I pick items to get the most value without crossing a weight limit": [],
+"problems:how much do I earn per hour at the cafe job": [],
 "problems:how to prepare for the driving licence written test": [],
 "problems:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "problems:innale njan enthokke kandu": [],
@@ -17657,8 +18375,11 @@
 "problems:when is the physics lab viva": [],
 "problems:xe đạp công cộng của trường tính phí thế nào": [],
 "problems:zebra": [],
+"problems:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "problems:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "problems:تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"problems:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
+"problems:قورمهسبزی را چطور سرخ کنم": [],
 "problems:इंटरव्यू में अपने बारे में क्या बताएँ": [],
 "problems:कम्प्युटरको संख्या प्रणाली": [],
 "problems:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते": [],
@@ -17784,11 +18505,11 @@
 "text": "57a0b9663d0f4556ce772ca2d0f2aeadb16f0221",
 "title": "Plan a 5K training for beginners"
 },
-"read:c-hi-001": {
+"read:c-fa-001": {
 "fields": [
 "title"
 ],
-"id": "c-hi-001",
+"id": "c-fa-001",
 "kind": "resource",
 "neighbours": {
 "mistakes": [],
@@ -17800,14 +18521,14 @@
 "next_refresh": null,
 "open_mistakes": [],
 "state": null,
-"text": "2e060c702d2315f56bfee8efee8e62ece82897f9",
-"title": "bhai mujhe recursion samjhao"
+"text": "638faee897d4b923f15e9fa4bf34ca8730401757",
+"title": "باتری گوشی زود تمام می‌شود"
 },
-"read:c-hi-008": {
+"read:c-hi-004": {
 "fields": [
 "title"
 ],
-"id": "c-hi-008",
+"id": "c-hi-004",
 "kind": "resource",
 "neighbours": {
 "mistakes": [],
@@ -17819,14 +18540,14 @@
 "next_refresh": null,
 "open_mistakes": [],
 "state": null,
-"text": "62322ce020bcab296c4eeef7b10f63fb9121a086",
-"title": "SQL join samjhao example ke saath"
+"text": "a282627f854c4c1c08f11e19c7beaa904d2a8ce6",
+"title": "पापा के लिए शुगर फ्री मिठाई"
 },
-"read:c-hi-015": {
+"read:c-hi-011": {
 "fields": [
 "title"
 ],
-"id": "c-hi-015",
+"id": "c-hi-011",
 "kind": "resource",
 "neighbours": {
 "mistakes": [],
@@ -17838,14 +18559,14 @@
 "next_refresh": null,
 "open_mistakes": [],
 "state": null,
-"text": "d24b0d05610cdfcac7de7aa3f07cf768d729d36c",
-"title": "kal kya padhna chahiye"
+"text": "fc61ef50b70fc7cd0f7e77f9240512371e34dc27",
+"title": "शादी के लिए कपड़े"
 },
-"read:c-ml-003": {
+"read:c-id-003": {
 "fields": [
 "title"
 ],
-"id": "c-ml-003",
+"id": "c-id-003",
 "kind": "resource",
 "neighbours": {
 "mistakes": [],
@@ -17857,14 +18578,14 @@
 "next_refresh": null,
 "open_mistakes": [],
 "state": null,
-"text": "e844e870ac8c78ba20e1e1ad826fb3ade9ccd6af",
-"title": "Onam sadya order cheyyan nalla sthalam Kochiyil"
+"text": "db2a5478e6910886d8fd7c3af7f4320bb9c54356",
+"title": "atur waktu belajar sambil kerja"
 },
-"read:c-ml-010": {
+"read:c-ml-006": {
 "fields": [
 "title"
 ],
-"id": "c-ml-010",
+"id": "c-ml-006",
 "kind": "resource",
 "neighbours": {
 "mistakes": [],
@@ -17876,14 +18597,14 @@
 "next_refresh": null,
 "open_mistakes": [],
 "state": null,
-"text": "0b01a42af111243dcaf9a8c28b2610294517028b",
-"title": "interview il nervous aakathirikkan"
+"text": "1c50957324f1dbb992ab487bc6f82ed3bb586c7e",
+"title": "മലയാളം അക്ഷരം പഠിക്കാൻ ആപ്പ്"
 },
-"read:c-mr-002": {
+"read:c-ml-013": {
 "fields": [
 "title"
 ],
-"id": "c-mr-002",
+"id": "c-ml-013",
 "kind": "resource",
 "neighbours": {
 "mistakes": [],
@@ -17895,14 +18616,14 @@
 "next_refresh": null,
 "open_mistakes": [],
 "state": null,
-"text": "4c9012a6ed62f64b7bb1c0a557ca9a99dbad04ec",
-"title": "project sathi team kashi nivdu"
+"text": "69c4714bb2c925f29fad0ddc6a705324e3217506",
+"title": "KSRTC swift booking cancel cheyyan"
 },
-"read:c-sw-001": {
+"read:c-ne-001": {
 "fields": [
 "title"
 ],
-"id": "c-sw-001",
+"id": "c-ne-001",
 "kind": "resource",
 "neighbours": {
 "mistakes": [],
@@ -17914,14 +18635,14 @@
 "next_refresh": null,
 "open_mistakes": [],
 "state": null,
-"text": "ee63e618375cecf1b841ac67be14f643e90e742b",
-"title": "betri ya simu inaisha haraka"
+"text": "3a7c5883dbfe73c3bf430ed17790b022cf45144a",
+"title": "pani piune bani"
 },
-"read:c-ta-004": {
+"read:c-sw-004": {
 "fields": [
 "title"
 ],
-"id": "c-ta-004",
+"id": "c-sw-004",
 "kind": "resource",
 "neighbours": {
 "mistakes": [],
@@ -17933,14 +18654,14 @@
 "next_refresh": null,
 "open_mistakes": [],
 "state": null,
-"text": "48cd42fe8cce75df423cacc0da45fe03361a1a7f",
-"title": "பேச்சுப் போட்டி தொடக்கம்"
+"text": "2d96ce759e6690a82e09ac71fa28d3cc5b188d3d",
+"title": "CV ya kuomba mafunzo kwa vitendo"
 },
-"read:c-ur-003": {
+"read:c-te-003": {
 "fields": [
 "title"
 ],
-"id": "c-ur-003",
+"id": "c-te-003",
 "kind": "resource",
 "neighbours": {
 "mistakes": [],
@@ -17952,14 +18673,14 @@
 "next_refresh": null,
 "open_mistakes": [],
 "state": null,
-"text": "1ac589aca22485b53280014f556269b525925b97",
-"title": "اسائنمنٹ کی تمہید"
+"text": "0a33e5d74154a9983cb41b98d63ea19d66815dd7",
+"title": "ప్రెజెంటేషన్ భయం"
 },
-"read:c-zh-002": {
+"read:c-vi-002": {
 "fields": [
 "title"
 ],
-"id": "c-zh-002",
+"id": "c-vi-002",
 "kind": "resource",
 "neighbours": {
 "mistakes": [],
@@ -17971,8 +18692,27 @@
 "next_refresh": null,
 "open_mistakes": [],
 "state": null,
-"text": "7f96983a459874d3e5924aa084a7545ee8f9dea9",
-"title": "讲讲梯度下降"
+"text": "6a27810e6b8d9369a379acb6d83edc1c61e7c7d0",
+"title": "muốn làm tình nguyện viên"
+},
+"read:c-zh-005": {
+"fields": [
+"title"
+],
+"id": "c-zh-005",
+"kind": "resource",
+"neighbours": {
+"mistakes": [],
+"parent": null,
+"problems": [],
+"required_by": [],
+"requires": []
+},
+"next_refresh": null,
+"open_mistakes": [],
+"state": null,
+"text": "bc4c1ed98c82e73bb352cdfb2cb0bb31f95fe8f6",
+"title": "怎么准备期末考试"
 },
 "read:health": {
 "fields": [
@@ -18106,12 +18846,12 @@
 "text": "1877f696b40a18e40fed9229bba0a3d80bfd0d84",
 "title": "Links to me"
 },
-"read:n-bn-001": {
+"read:n-bn-004": {
 "fields": [
 "date",
 "title"
 ],
-"id": "n-bn-001",
+"id": "n-bn-004",
 "kind": "note",
 "neighbours": {
 "mistakes": [],
@@ -18123,15 +18863,15 @@
 "next_refresh": null,
 "open_mistakes": [],
 "state": null,
-"text": "380c5a2a6c8e119a16bf8e71d4319be28b61b9bd",
-"title": "পরীক্ষার রুটিন"
+"text": "394f4268e3e039a23ba2f030ebc5549c21348478",
+"title": "কলেজ যাওয়ার মেট্রো ও বাসের রুট"
 },
-"read:n-bn-008": {
+"read:n-bn-011": {
 "fields": [
 "date",
 "title"
 ],
-"id": "n-bn-008",
+"id": "n-bn-011",
 "kind": "note",
 "neighbours": {
 "mistakes": [],
@@ -18143,15 +18883,15 @@
 "next_refresh": null,
 "open_mistakes": [],
 "state": null,
-"text": "2ec67f3a252c2f6ae8fc69b4c3b4c25b1cbe74aa",
-"title": "পার্টটাইম টিউশনি"
+"text": "76d66c3056543beca0c949bf42417f55cbd0fe88",
+"title": "বিকেলের জলখাবার: ফুচকা আর ঝালমুড়ি"
 },
-"read:n-bn-015": {
+"read:n-en-002": {
 "fields": [
 "date",
 "title"
 ],
-"id": "n-bn-015",
+"id": "n-en-002",
 "kind": "note",
 "neighbours": {
 "mistakes": [],
@@ -18163,15 +18903,15 @@
 "next_refresh": null,
 "open_mistakes": [],
 "state": null,
-"text": "3b85cd12d4953c8797d2363b215df2779af699a1",
-"title": "দিদার বাড়ি যাওয়া"
+"text": "b1cc1cb537202fd3cedc62e89820aaf582b59055",
+"title": "Longest common subsequence notes"
 },
-"read:n-en-006": {
+"read:n-en-009": {
 "fields": [
 "date",
 "title"
 ],
-"id": "n-en-006",
+"id": "n-en-009",
 "kind": "note",
 "neighbours": {
 "mistakes": [],
@@ -18183,15 +18923,15 @@
 "next_refresh": null,
 "open_mistakes": [],
 "state": null,
-"text": "80f34b8f83bd252c96793fa02122131259b8a978",
-"title": "Heaps: sift up and sift down"
+"text": "0316417ff01d6e31c050c8138b422961ef6f2ebd",
+"title": "Database normalisation up to BCNF"
 },
-"read:n-en-013": {
+"read:n-en-016": {
 "fields": [
 "date",
 "title"
 ],
-"id": "n-en-013",
+"id": "n-en-016",
 "kind": "note",
 "neighbours": {
 "mistakes": [],
@@ -18203,15 +18943,15 @@
 "next_refresh": null,
 "open_mistakes": [],
 "state": null,
-"text": "4bf5fd50034788bf90b5d5ff146369fcd93dd67d",
-"title": "Python decorators with arguments"
+"text": "88a7c54cfc3c26a6f6ca31dba951b7df46164dd1",
+"title": "Kubernetes pods, deployments, services"
 },
-"read:n-en-020": {
+"read:n-en-023": {
 "fields": [
 "date",
 "title"
 ],
-"id": "n-en-020",
+"id": "n-en-023",
 "kind": "note",
 "neighbours": {
 "mistakes": [],
@@ -18223,15 +18963,15 @@
 "next_refresh": null,
 "open_mistakes": [],
 "state": null,
-"text": "5166259b15c317587eeebb0e246b7b0c349feb5e",
-"title": "Bayes theorem with a medical test example"
+"text": "90126617184706c53a3f873634fd940e7f3fb189",
+"title": "Placement prep: resume bullet points"
 },
-"read:n-en-027": {
+"read:n-en-030": {
 "fields": [
 "date",
 "title"
 ],
-"id": "n-en-027",
+"id": "n-en-030",
 "kind": "note",
 "neighbours": {
 "mistakes": [],
@@ -18243,15 +18983,15 @@
 "next_refresh": null,
 "open_mistakes": [],
 "state": null,
-"text": "e8971e9f72665a3001014515039245e5052f0fcf",
-"title": "System design: URL shortener"
+"text": "511294c038e86c307344f682a8dfba2d17cb1439",
+"title": "Mock interview feedback, Nov"
 },
-"read:n-en-034": {
+"read:n-en-037": {
 "fields": [
 "date",
 "title"
 ],
-"id": "n-en-034",
+"id": "n-en-037",
 "kind": "note",
 "neighbours": {
 "mistakes": [],
@@ -18263,15 +19003,15 @@
 "next_refresh": null,
 "open_mistakes": [],
 "state": null,
-"text": "a8f691258b181ee74a139e7907a23abec7488da1",
-"title": "Munnar trip packing list"
+"text": "9591e334e87c0712102c82736e6f431240f1966b",
+"title": "Dentist visit: root canal follow-up"
 },
-"read:n-en-041": {
+"read:n-en-044": {
 "fields": [
 "date",
 "title"
 ],
-"id": "n-en-041",
+"id": "n-en-044",
 "kind": "note",
 "neighbours": {
 "mistakes": [],
@@ -18283,15 +19023,15 @@
 "next_refresh": null,
 "open_mistakes": [],
 "state": null,
-"text": "5c8411941f652fc01905604c2e82c79b0a5a4e51",
-"title": "Laptop buying shortlist"
+"text": "0050b7a6c0b41bad2c35a5cae26a140f167f808c",
+"title": "Electricity saving at home"
 },
-"read:n-en-048": {
+"read:n-en-051": {
 "fields": [
 "date",
 "title"
 ],
-"id": "n-en-048",
+"id": "n-en-051",
 "kind": "note",
 "neighbours": {
 "mistakes": [],
@@ -18303,15 +19043,15 @@
 "next_refresh": null,
 "open_mistakes": [],
 "state": null,
-"text": "bb7e0b8857316451c81f37da43e3a94fd16f49cd",
-"title": "Final year project: dataset of leaf images"
+"text": "848d6ea0b8f66ab5824f7e0cd43b089270412396",
+"title": "Notes on Hindi grammar: postpositions"
 },
-"read:n-en-055": {
+"read:n-en-058": {
 "fields": [
 "date",
 "title"
 ],
-"id": "n-en-055",
+"id": "n-en-058",
 "kind": "note",
 "neighbours": {
 "mistakes": [],
@@ -18323,15 +19063,15 @@
 "next_refresh": null,
 "open_mistakes": [],
 "state": null,
-"text": "6deea3983beebfe4b093ba128ee82e773455a5c6",
-"title": "Cricket: why the yorker works"
+"text": "7ac930844963803d67c9d1b674983fb9a22fed95",
+"title": "Currying in JavaScript"
 },
-"read:n-en-id-01": {
+"read:n-en-ne-01": {
 "fields": [
 "date",
 "title"
 ],
-"id": "n-en-id-01",
+"id": "n-en-ne-01",
 "kind": "note",
 "neighbours": {
 "mistakes": [],
@@ -18343,15 +19083,15 @@
 "next_refresh": null,
 "open_mistakes": [],
 "state": null,
-"text": "bf5a37bf1c702391ef11f795c96253982c88d43b",
-"title": "Campus shuttle morning schedule"
+"text": "eec1f85e32308a6d702ca58acb318ea61c2be559",
+"title": "Debate society tryouts"
 },
-"read:n-en-vi-01": {
+"read:n-fa-002": {
 "fields": [
 "date",
 "title"
 ],
-"id": "n-en-vi-01",
+"id": "n-fa-002",
 "kind": "note",
 "neighbours": {
 "mistakes": [],
@@ -18363,8 +19103,48 @@
 "next_refresh": null,
 "open_mistakes": [],
 "state": null,
-"text": "0ad0457d80a747b736597291fc8673d6958b8008",
-"title": "Campus bike share rules"
+"text": "d7c599116be1ef392f36f71a5ccadbf535501401",
+"title": "شهریهٔ خوابگاه ترم بعد"
+},
+"read:n-fa-009": {
+"fields": [
+"date",
+"title"
+],
+"id": "n-fa-009",
+"kind": "note",
+"neighbours": {
+"mistakes": [],
+"parent": null,
+"problems": [],
+"required_by": [],
+"requires": []
+},
+"next_refresh": null,
+"open_mistakes": [],
+"state": null,
+"text": "8b416322c39d7076a56c7c6c9e1c663b36ee2a42",
+"title": "تکلیف ساختمان داده"
+},
+"read:n-fa-016": {
+"fields": [
+"date",
+"title"
+],
+"id": "n-fa-016",
+"kind": "note",
+"neighbours": {
+"mistakes": [],
+"parent": null,
+"problems": [],
+"required_by": [],
+"requires": []
+},
+"next_refresh": null,
+"open_mistakes": [],
+"state": null,
+"text": "6d73a7b8b2ef6fcabf2152a554edb18193ca9edc",
+"title": "فایل‌های درس شبکه‌های کامپیوتری"
 },
 "read:n-hi-007": {
 "fields": [
@@ -19812,6 +20592,7 @@
 "related:hailmet kitne ka milega": [],
 "related:hostel er bhara kobe dite hobe": [],
 "related:how do I pick items to get the most value without crossing a weight limit": [],
+"related:how much do I earn per hour at the cafe job": [],
 "related:how to prepare for the driving licence written test": [],
 "related:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "related:innale njan enthokke kandu": [],
@@ -20025,8 +20806,11 @@
 "title": "Hush slip"
 }
 ],
+"related:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "related:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "related:تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"related:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
+"related:قورمهسبزی را چطور سرخ کنم": [],
 "related:इंटरव्यू में अपने बारे में क्या बताएँ": [],
 "related:कम्प्युटरको संख्या प्रणाली": [],
 "related:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते": [],
@@ -20103,45 +20887,47 @@
 "says:c-en-024:plan a 5k training for beginners": [
 "c-en-024"
 ],
-"says:c-hi-001:bhai mujhe recursion samjhao": [
-"c-hi-001"
+"says:c-fa-001:c-fa-001": [],
+"says:c-fa-001:باتری گوشی زود تمام می شود": [],
+"says:c-hi-004:c-hi-004": [],
+"says:c-hi-004:पापा के लिए शुगर फ्री मिठाई": [
+"c-hi-004"
 ],
-"says:c-hi-001:c-hi-001": [],
-"says:c-hi-008:c-hi-008": [],
-"says:c-hi-008:sql join samjhao example ke saath": [
-"c-hi-008"
+"says:c-hi-011:c-hi-011": [],
+"says:c-hi-011:शादी के लिए कपड़े": [
+"c-hi-011"
 ],
-"says:c-hi-015:c-hi-015": [],
-"says:c-hi-015:kal kya padhna chahiye": [
-"c-hi-015"
+"says:c-id-003:atur waktu belajar sambil kerja": [
+"c-id-003"
 ],
-"says:c-ml-003:c-ml-003": [],
-"says:c-ml-003:onam sadya order cheyyan nalla sthalam kochiyil": [
-"c-ml-003"
+"says:c-id-003:c-id-003": [],
+"says:c-ml-006:c-ml-006": [],
+"says:c-ml-006:മലയാളം അക്ഷരം പഠിക്കാൻ ആപ്പ്": [
+"c-ml-006"
 ],
-"says:c-ml-010:c-ml-010": [],
-"says:c-ml-010:interview il nervous aakathirikkan": [
-"c-ml-010"
+"says:c-ml-013:c-ml-013": [],
+"says:c-ml-013:ksrtc swift booking cancel cheyyan": [
+"c-ml-013"
 ],
-"says:c-mr-002:c-mr-002": [],
-"says:c-mr-002:project sathi team kashi nivdu": [
-"c-mr-002"
+"says:c-ne-001:c-ne-001": [],
+"says:c-ne-001:pani piune bani": [
+"c-ne-001"
 ],
-"says:c-sw-001:betri ya simu inaisha haraka": [
-"c-sw-001"
+"says:c-sw-004:c-sw-004": [],
+"says:c-sw-004:cv ya kuomba mafunzo kwa vitendo": [
+"c-sw-004"
 ],
-"says:c-sw-001:c-sw-001": [],
-"says:c-ta-004:c-ta-004": [],
-"says:c-ta-004:பேச்சுப் போட்டி தொடக்கம்": [
-"c-ta-004"
+"says:c-te-003:c-te-003": [],
+"says:c-te-003:ప్రెజెంటేషన్ భయం": [
+"c-te-003"
 ],
-"says:c-ur-003:c-ur-003": [],
-"says:c-ur-003:اسائنمنٹ کی تمہید": [
-"c-ur-003"
+"says:c-vi-002:c-vi-002": [],
+"says:c-vi-002:muốn làm tình nguyện viên": [
+"c-vi-002"
 ],
-"says:c-zh-002:c-zh-002": [],
-"says:c-zh-002:讲讲梯度下降": [
-"c-zh-002"
+"says:c-zh-005:c-zh-005": [],
+"says:c-zh-005:怎么准备期末考试": [
+"c-zh-005"
 ],
 "says:health:health": [
 "health"
@@ -20164,60 +20950,64 @@
 ],
 "says:links-to-me:links to me": [],
 "says:links-to-me:links-to-me": [],
-"says:n-bn-001:n-bn-001": [],
-"says:n-bn-001:পরীক্ষার রুটিন": [
-"n-bn-001"
+"says:n-bn-004:n-bn-004": [],
+"says:n-bn-004:কলেজ যাওয়ার মেট্রো ও বাসের রুট": [
+"n-bn-004"
 ],
-"says:n-bn-008:n-bn-008": [],
-"says:n-bn-008:পার্টটাইম টিউশনি": [
-"n-bn-008"
+"says:n-bn-011:n-bn-011": [],
+"says:n-bn-011:বিকেলের জলখাবার ফুচকা আর ঝালমুড়ি": [
+"n-bn-011"
 ],
-"says:n-bn-015:n-bn-015": [],
-"says:n-bn-015:দিদার বাড়ি যাওয়া": [
-"n-bn-015"
+"says:n-en-002:longest common subsequence notes": [
+"n-en-002"
 ],
-"says:n-en-006:heaps sift up and sift down": [
-"n-en-006"
+"says:n-en-002:n-en-002": [],
+"says:n-en-009:database normalisation up to bcnf": [
+"n-en-009"
 ],
-"says:n-en-006:n-en-006": [],
-"says:n-en-013:n-en-013": [],
-"says:n-en-013:python decorators with arguments": [
-"n-en-013"
+"says:n-en-009:n-en-009": [],
+"says:n-en-016:kubernetes pods deployments services": [
+"n-en-016"
 ],
-"says:n-en-020:bayes theorem with a medical test example": [
-"n-en-020"
+"says:n-en-016:n-en-016": [],
+"says:n-en-023:n-en-023": [],
+"says:n-en-023:placement prep resume bullet points": [
+"n-en-023"
 ],
-"says:n-en-020:n-en-020": [],
-"says:n-en-027:n-en-027": [],
-"says:n-en-027:system design url shortener": [
-"v-yt-019",
-"n-en-027"
+"says:n-en-030:mock interview feedback nov": [
+"n-en-030"
 ],
-"says:n-en-034:munnar trip packing list": [
-"n-en-034"
+"says:n-en-030:n-en-030": [],
+"says:n-en-037:dentist visit root canal follow-up": [
+"n-en-037"
 ],
-"says:n-en-034:n-en-034": [],
-"says:n-en-041:laptop buying shortlist": [
-"n-en-041"
+"says:n-en-037:n-en-037": [],
+"says:n-en-044:electricity saving at home": [
+"n-en-044"
 ],
-"says:n-en-041:n-en-041": [],
-"says:n-en-048:final year project dataset of leaf images": [
-"n-en-048"
+"says:n-en-044:n-en-044": [],
+"says:n-en-051:n-en-051": [],
+"says:n-en-051:notes on hindi grammar postpositions": [
+"n-en-051"
 ],
-"says:n-en-048:n-en-048": [],
-"says:n-en-055:cricket why the yorker works": [
-"n-en-055"
+"says:n-en-058:currying in javascript": [
+"n-en-058"
 ],
-"says:n-en-055:n-en-055": [],
-"says:n-en-id-01:campus shuttle morning schedule": [
-"n-en-sw-01",
-"n-en-id-01"
+"says:n-en-058:n-en-058": [],
+"says:n-en-ne-01:debate society tryouts": [
+"n-en-ne-01"
 ],
-"says:n-en-id-01:n-en-id-01": [],
-"says:n-en-vi-01:campus bike share rules": [
-"n-en-vi-01"
+"says:n-en-ne-01:n-en-ne-01": [],
+"says:n-fa-002:n-fa-002": [],
+"says:n-fa-002:شهریهٔ خوابگاه ترم بعد": [
+"n-fa-002"
 ],
-"says:n-en-vi-01:n-en-vi-01": [],
+"says:n-fa-009:n-fa-009": [],
+"says:n-fa-009:تکلیف ساختمان داده": [
+"n-fa-009"
+],
+"says:n-fa-016:n-fa-016": [],
+"says:n-fa-016:فایل های درس شبکه های کامپیوتری": [],
 "says:n-hi-007:n-hi-007": [],
 "says:n-hi-007:पासपोर्ट के लिए ज़रूरी दस्तावेज़": [
 "n-hi-007"
@@ -20225,18 +21015,6 @@
 "says:n-hi-014:n-hi-014": [],
 "says:n-hi-014:किराये के कमरे की शर्तें": [
 "n-hi-014"
-],
-"says:n-hi-021:goa trip ka kharcha": [
-"n-hi-021"
-],
-"says:n-hi-021:n-hi-021": [],
-"says:n-hi-028:n-hi-028": [],
-"says:n-hi-028:sql joins aasaan bhasha mein": [
-"n-hi-028"
-],
-"says:n-id-004:n-id-004": [],
-"says:n-id-004:naik angkot ke kampus": [
-"n-id-004"
 ],
 "state:due": [
 [],
@@ -20268,7 +21046,7 @@
 [],
 []
 ],
-"stats": 546,
+"stats": 567,
 "title:KSRTC ticket cancel cheythal refund kittumo": [
 [],
 []
@@ -20342,6 +21120,10 @@
 []
 ],
 "title:how do I pick items to get the most value without crossing a weight limit": [
+[],
+[]
+],
+"title:how much do I earn per hour at the cafe job": [
 [],
 []
 ],
@@ -20469,11 +21251,23 @@
 [],
 []
 ],
+"title:اپلیکیشن pomodoro چند تا timer رایگان دارد": [
+[],
+[]
+],
 "title:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [
 [],
 []
 ],
 "title:تھریڈ اور پروسیس میں کیا فرق ہے": [
+[],
+[]
+],
+"title:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [
+[],
+[]
+],
+"title:قورمهسبزی را چطور سرخ کنم": [
 [],
 []
 ],
@@ -20602,2270 +21396,2391 @@
 "xray": [
 [
 "001",
-5.382658514981787
+5.420534999272286
 ],
 [
 "2025",
-1.6121990738754284
+1.6138725095019661
 ],
 [
 "2025లో",
-6.992096427415888
+7.029972911706386
 ],
 [
 "about",
-3.624800597429414
+3.662677081719912
 ],
 [
 "ada",
-5.046186278360574
+5.084062762651073
 ],
 [
 "agreement",
-5.046186278360574
+5.084062762651073
 ],
 [
 "aja",
-6.992096427415888
+7.029972911706386
 ],
 [
 "amma",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "answer",
-4.427147069954351
+4.4650235542448495
 ],
 [
 "apa",
-5.382658514981787
+5.420534999272286
 ],
 [
 "asubuhi",
-5.382658514981787
+5.420534999272286
 ],
 [
 "baba",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "badhaye",
-6.992096427415888
+7.029972911706386
 ],
 [
 "bao",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "base",
-5.046186278360574
+5.084062762651073
 ],
 [
 "basi",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "beach",
-5.382658514981787
+5.420534999272286
 ],
 [
 "beasiswa",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "before",
-3.856602211486738
+3.8944786957772366
 ],
 [
 "beginner",
-6.992096427415888
+7.029972911706386
 ],
 [
 "berka",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "bfs",
-4.7948718500796685
+4.832748334370167
 ],
 [
 "bhara",
-6.992096427415888
+7.029972911706386
 ],
 [
 "bike",
-4.284046226313678
+4.321922710604176
 ],
 [
 "biryani",
-4.594201154617517
+4.632077638908016
 ],
 [
 "bonsai",
-6.992096427415888
+7.029972911706386
 ],
 [
 "book",
-4.047657448249447
+4.085533932539946
 ],
 [
 "bulan",
-5.382658514981787
+5.420534999272286
 ],
 [
 "bus",
-4.427147069954351
+4.4650235542448495
 ],
 [
 "bổng",
-6.992096427415888
+7.029972911706386
 ],
 [
 "cache",
-4.427147069954351
+4.4650235542448495
+],
+[
+"cafe",
+7.029972911706386
 ],
 [
 "call",
-4.284046226313678
+4.321922710604176
 ],
 [
 "cancel",
-5.382658514981787
+5.420534999272286
 ],
 [
 "case",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "cause",
-6.992096427415888
+7.029972911706386
 ],
 [
 "certificate",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "charu",
-6.992096427415888
+7.029972911706386
 ],
 [
 "check",
-4.1588830833596715
+4.1967595676501706
 ],
 [
 "cheyali",
-6.992096427415888
+7.029972911706386
 ],
 [
 "cheythal",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "cho",
-4.427147069954351
+4.4650235542448495
 ],
 [
 "chuo",
-4.7948718500796685
+4.832748334370167
 ],
 [
 "complete",
-6.992096427415888
+7.029972911706386
 ],
 [
 "condition",
-5.046186278360574
+5.084062762651073
 ],
 [
 "crossing",
-6.992096427415888
+7.029972911706386
 ],
 [
 "curry",
-4.1588830833596715
+4.1967595676501706
 ],
 [
 "công",
-6.992096427415888
+7.029972911706386
 ],
 [
 "cộng",
-6.992096427415888
+7.029972911706386
 ],
 [
 "của",
-6.992096427415888
+7.029972911706386
 ],
 [
 "daftar",
-5.382658514981787
+5.420534999272286
 ],
 [
 "dalam",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "dasaima",
-6.992096427415888
+7.029972911706386
 ],
 [
 "data",
-4.047657448249447
+4.085533932539946
 ],
 [
 "date",
-1.6690864482774799
+1.668680745996961
 ],
 [
 "dawa",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "deadline",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "dfs",
-4.427147069954351
+4.4650235542448495
 ],
 [
 "dibutuhin",
-6.992096427415888
+7.029972911706386
 ],
 [
 "dite",
-6.992096427415888
+7.029972911706386
 ],
 [
 "driving",
-6.992096427415888
+7.029972911706386
 ],
 [
 "dóng",
-6.992096427415888
+7.029972911706386
 ],
 [
 "dạp",
-6.992096427415888
+7.029972911706386
 ],
 [
 "each",
-3.624800597429414
+3.662677081719912
+],
+[
+"earn",
+7.029972911706386
 ],
 [
 "ela",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "enthokke",
-6.992096427415888
+7.029972911706386
 ],
 [
 "entry",
-6.992096427415888
+7.029972911706386
 ],
 [
 "eppadi",
-6.992096427415888
+7.029972911706386
 ],
 [
 "fail",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "fish",
-5.382658514981787
+5.420534999272286
 ],
 [
 "forever",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "get",
-4.594201154617517
+4.632077638908016
 ],
 [
 "getting",
-6.992096427415888
+7.029972911706386
 ],
 [
 "ghar",
-4.7948718500796685
+4.832748334370167
 ],
 [
 "git",
-4.7948718500796685
+4.832748334370167
 ],
 [
 "giấy",
-6.992096427415888
+7.029972911706386
 ],
 [
 "good",
-4.427147069954351
+4.4650235542448495
 ],
 [
 "graph",
-4.427147069954351
+4.4650235542448495
 ],
 [
 "gym",
-4.594201154617517
+4.632077638908016
 ],
 [
 "hailmet",
-6.992096427415888
+7.029972911706386
 ],
 [
 "hindi",
-3.100276129305261
+3.13815261359576
 ],
 [
 "hobe",
-6.992096427415888
+7.029972911706386
 ],
 [
 "hostel",
-4.427147069954351
+4.4650235542448495
+],
+[
+"hour",
+5.931360623038277
 ],
 [
 "học",
-6.992096427415888
+7.029972911706386
 ],
 [
 "innale",
-6.992096427415888
+7.029972911706386
 ],
 [
 "internship",
-4.594201154617517
+4.632077638908016
 ],
 [
 "interview",
-3.947573989692465
+3.9854504739829633
 ],
 [
 "item",
-5.046186278360574
+5.084062762651073
 ],
 [
 "jadwal",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "jana",
-5.382658514981787
+5.420534999272286
+],
+[
+"job",
+5.931360623038277
 ],
 [
 "kachumbari",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "kaise",
-4.284046226313678
+4.321922710604176
 ],
 [
 "kandu",
-6.992096427415888
+7.029972911706386
 ],
 [
 "kazi",
-4.284046226313678
+4.321922710604176
 ],
 [
 "kerala",
-3.495588865949408
+3.533465350239906
 ],
 [
 "ketkanum",
-6.992096427415888
+7.029972911706386
 ],
 [
 "khi",
-5.046186278360574
+5.084062762651073
 ],
 [
 "kitne",
-6.992096427415888
+7.029972911706386
 ],
 [
 "kittumo",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "kobe",
-6.992096427415888
+7.029972911706386
 ],
 [
 "komputer",
-5.382658514981787
+5.420534999272286
 ],
 [
 "korar",
-6.992096427415888
+7.029972911706386
 ],
 [
 "ksrtc",
-4.594201154617517
+4.632077638908016
 ],
 [
 "kucatat",
-6.992096427415888
+7.029972911706386
 ],
 [
 "kudampuli",
-5.382658514981787
+5.420534999272286
 ],
 [
 "kuhusu",
-6.992096427415888
+7.029972911706386
 ],
 [
 "lab",
-4.594201154617517
+4.632077638908016
 ],
 [
 "last",
-4.427147069954351
+4.321922710604176
 ],
 [
 "latest",
-6.992096427415888
+7.029972911706386
 ],
 [
 "leak",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "least",
-5.382658514981787
+5.420534999272286
 ],
 [
 "library",
-5.382658514981787
+5.084062762651073
 ],
 [
 "licence",
-6.992096427415888
+7.029972911706386
 ],
 [
 "limit",
-4.7948718500796685
+4.832748334370167
 ],
 [
 "lovelace",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "maelezo",
-5.382658514981787
+5.420534999272286
 ],
 [
 "mail",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "mapishi",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "maret",
-6.992096427415888
+7.029972911706386
 ],
 [
 "marina",
-6.992096427415888
+7.029972911706386
 ],
 [
 "may",
-5.046186278360574
+5.084062762651073
 ],
 [
 "mein",
-3.185433937645568
+3.2233104219360666
 ],
 [
 "memorise",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "memory",
-4.594201154617517
+4.632077638908016
 ],
 [
 "mileage",
-5.046186278360574
+5.084062762651073
 ],
 [
 "milega",
-6.992096427415888
+7.029972911706386
 ],
 [
 "mock",
-4.284046226313678
+4.321922710604176
 ],
 [
 "model",
-4.7948718500796685
+4.832748334370167
 ],
 [
 "most",
-4.7948718500796685
+4.832748334370167
+],
+[
+"much",
+5.420534999272286
 ],
 [
 "muda",
-4.594201154617517
+4.632077638908016
 ],
 [
 "neu",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "new",
-4.427147069954351
+4.4650235542448495
 ],
 [
 "ngapi",
-6.992096427415888
+7.029972911706386
 ],
 [
 "nhieu",
-5.382658514981787
+5.420534999272286
 ],
 [
 "những",
-6.992096427415888
+7.029972911706386
 ],
 [
 "njan",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "nào",
-6.992096427415888
+7.029972911706386
 ],
 [
 "nộp",
-6.992096427415888
+7.029972911706386
 ],
 [
 "oktoba",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "other",
-4.594201154617517
+4.632077638908016
 ],
 [
 "out",
-5.046186278360574
+5.084062762651073
 ],
 [
 "padikkan",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "pappu",
-6.992096427415888
+7.029972911706386
+],
+[
+"per",
+3.734136045702057
 ],
 [
 "phat",
-5.382658514981787
+5.420534999272286
 ],
 [
 "physic",
-6.992096427415888
+7.029972911706386
 ],
 [
 "phí",
-6.992096427415888
+7.029972911706386
 ],
 [
 "phải",
-6.992096427415888
+7.029972911706386
 ],
 [
 "pick",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "pilau",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "plan",
-4.047657448249447
+4.085533932539946
 ],
 [
 "playbook",
-5.382658514981787
+5.420534999272286
 ],
 [
 "poga",
-6.992096427415888
+7.029972911706386
 ],
 [
 "pointer",
-4.047657448249447
+4.085533932539946
+],
+[
+"pomodoro",
+7.029972911706386
 ],
 [
 "prepare",
-5.382658514981787
+5.420534999272286
 ],
 [
 "processe",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "pruning",
-6.992096427415888
+7.029972911706386
 ],
 [
 "puttu",
-5.046186278360574
+5.084062762651073
 ],
 [
 "ratiba",
-5.382658514981787
+5.420534999272286
 ],
 [
 "rebase",
-5.046186278360574
+5.084062762651073
 ],
 [
 "recent",
-5.382658514981787
+5.420534999272286
 ],
 [
 "recently",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "recipe",
-4.047657448249447
+4.085533932539946
 ],
 [
 "recursion",
-4.427147069954351
+4.4650235542448495
 ],
 [
 "refund",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "rental",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "return",
-4.594201154617517
+4.632077638908016
 ],
 [
 "running",
-4.284046226313678
+4.321922710604176
 ],
 [
 "sach",
-5.046186278360574
+5.084062762651073
 ],
 [
 "samjhao",
-5.382658514981787
+5.420534999272286
 ],
 [
 "saturday",
-5.382658514981787
+5.420534999272286
 ],
 [
 "scan",
-6.992096427415888
+7.029972911706386
 ],
 [
 "schedule",
-4.7948718500796685
+4.832748334370167
 ],
 [
 "sejarah",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "semester",
-4.7948718500796685
+4.832748334370167
 ],
 [
 "siapa",
-6.992096427415888
+7.029972911706386
 ],
 [
 "signing",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "stuck",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "tarehe",
-4.7948718500796685
+4.832748334370167
 ],
 [
 "teaching",
-6.992096427415888
+7.029972911706386
 ],
 [
 "tell",
-4.594201154617517
+4.632077638908016
 ],
 [
 "tentang",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "test",
-4.7948718500796685
+4.832748334370167
 ],
 [
 "thing",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "throw",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "thu",
-4.7948718500796685
+4.832748334370167
 ],
 [
 "thudakkakkarkku",
-6.992096427415888
+7.029972911706386
 ],
 [
 "thì",
-6.992096427415888
+7.029972911706386
 ],
 [
 "thế",
-6.992096427415888
+7.029972911706386
 ],
 [
 "ticket",
-5.382658514981787
+5.420534999272286
 ],
 [
 "tikat",
-6.992096427415888
+7.029972911706386
+],
+[
+"timer",
+5.931360623038277
 ],
 [
 "timetable",
-5.382658514981787
+5.420534999272286
 ],
 [
 "tiền",
-6.992096427415888
+7.029972911706386
 ],
 [
 "tra",
-5.382658514981787
+5.420534999272286
 ],
 [
 "training",
-5.046186278360574
+5.084062762651073
 ],
 [
 "tre",
-5.382658514981787
+5.420534999272286
 ],
 [
 "trường",
-6.992096427415888
+7.029972911706386
 ],
 [
 "trọ",
-6.992096427415888
+7.029972911706386
 ],
 [
 "tuga",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "two",
-3.021804513863766
+3.0596809981542643
 ],
 [
 "tính",
-6.992096427415888
+7.029972911706386
 ],
 [
 "ujian",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "ulla",
-4.7948718500796685
+4.832748334370167
 ],
 [
 "used",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "utk",
-6.992096427415888
+7.029972911706386
 ],
 [
 "value",
-4.284046226313678
+4.321922710604176
 ],
 [
 "video",
-4.7948718500796685
+4.832748334370167
 ],
 [
 "vien",
-5.382658514981787
+5.420534999272286
 ],
 [
 "viva",
-6.992096427415888
+7.029972911706386
 ],
 [
 "waiting",
-5.382658514981787
+5.420534999272286
 ],
 [
 "wapi",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "watched",
-6.992096427415888
+7.029972911706386
 ],
 [
 "weight",
-4.427147069954351
+4.4650235542448495
 ],
 [
 "without",
-4.594201154617517
+4.632077638908016
 ],
 [
 "workout",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "written",
-5.382658514981787
+5.420534999272286
 ],
 [
 "yang",
-4.427147069954351
+4.4650235542448495
 ],
 [
 "yourself",
-4.7948718500796685
+4.832748334370167
 ],
 [
 "zebra",
-4.284046226313678
+4.321922710604176
 ],
 [
 "zinaisha",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "zinanunuliwa",
-6.992096427415888
+7.029972911706386
 ],
 [
 "اور",
-4.047657448249447
+4.085533932539946
+],
+[
+"اپلیکیشن",
+5.931360623038277
 ],
 [
 "اکتوبر",
-6.992096427415888
+7.029972911706386
 ],
 [
 "بارے",
-6.992096427415888
+7.029972911706386
 ],
 [
 "تھریڈ",
-5.8934841387477785
+5.931360623038277
+],
+[
+"خوابگاه",
+5.420534999272286
+],
+[
+"دارد",
+5.931360623038277
+],
+[
+"درباره",
+5.931360623038277
+],
+[
+"رایگان",
+5.931360623038277
+],
+[
+"سرخ",
+5.931360623038277
+],
+[
+"شهریه",
+5.931360623038277
 ],
 [
 "فرق",
-6.992096427415888
+7.029972911706386
+],
+[
+"فروردین",
+7.029972911706386
+],
+[
+"قورمهسبزی",
+5.931360623038277
 ],
 [
 "لکھا",
-6.992096427415888
+7.029972911706386
 ],
 [
 "میں",
-3.947573989692465
+3.9854504739829633
+],
+[
+"نوشتم",
+7.029972911706386
 ],
 [
 "پارسل",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "پروسیس",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "پیک",
-5.8934841387477785
+5.931360623038277
+],
+[
+"چطور",
+5.084062762651073
+],
+[
+"چند",
+7.029972911706386
 ],
 [
 "کام",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "کرنے",
-5.382658514981787
+5.420534999272286
+],
+[
+"کنم",
+4.321922710604176
 ],
 [
 "کیا",
-6.992096427415888
+7.029972911706386
+],
+[
+"۱۴۰۴",
+7.029972911706386
 ],
 [
 "۲۰۲۵",
-6.992096427415888
+7.029972911706386
 ],
 [
 "अपने",
-5.382658514981787
+5.420534999272286
 ],
 [
 "आवेदन",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "इंटरव्यू",
-5.382658514981787
+5.420534999272286
 ],
 [
 "कम्प्युटरको",
-6.992096427415888
+7.029972911706386
 ],
 [
 "करू",
-5.382658514981787
+5.420534999272286
 ],
 [
 "कागज",
-6.992096427415888
+7.029972911706386
 ],
 [
 "कागदपत्रे",
-6.992096427415888
+7.029972911706386
 ],
 [
 "काय",
-5.382658514981787
+5.420534999272286
 ],
 [
 "कितनी",
-6.992096427415888
+7.029972911706386
 ],
 [
 "कुन",
-6.992096427415888
+7.029972911706386
 ],
 [
 "कैसे",
-4.7948718500796685
+4.832748334370167
 ],
 [
 "कोणती",
-6.992096427415888
+7.029972911706386
 ],
 [
 "कौन",
-5.382658514981787
+5.420534999272286
 ],
 [
 "क्या",
-5.382658514981787
+5.420534999272286
 ],
 [
 "खाली",
-5.382658514981787
+5.420534999272286
 ],
 [
 "खूप",
-6.992096427415888
+7.029972911706386
 ],
 [
 "गुढीपाडव्याच्या",
-6.992096427415888
+7.029972911706386
 ],
 [
 "गेल्या",
-6.992096427415888
+7.029972911706386
 ],
 [
 "चाहिए",
-6.992096427415888
+7.029972911706386
 ],
 [
 "छुट्टी",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "डायनामिक",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "डायबिटीज",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "तयारीबद्दल",
-6.992096427415888
+7.029972911706386
 ],
 [
 "दवाई",
-6.992096427415888
+7.029972911706386
 ],
 [
 "दिन",
-4.594201154617517
+4.632077638908016
 ],
 [
 "दिवाली",
-5.046186278360574
+5.084062762651073
 ],
 [
 "देनी",
-6.992096427415888
+7.029972911706386
 ],
 [
 "देर",
-6.992096427415888
+7.029972911706386
 ],
 [
 "नवीनीकरण",
-6.992096427415888
+7.029972911706386
 ],
 [
 "पत्र",
-6.992096427415888
+7.029972911706386
 ],
 [
 "परीक्षेची",
-6.992096427415888
+7.029972911706386
 ],
 [
 "पहले",
-4.284046226313678
+4.321922710604176
 ],
 [
 "पापा",
-5.382658514981787
+5.420534999272286
 ],
 [
 "पासपोर्ट",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "पासासाठी",
-6.992096427415888
+7.029972911706386
 ],
 [
 "पीएमपी",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "प्रणाली",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "प्रोग्रामिंग",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "बजट",
-5.382658514981787
+5.420534999272286
 ],
 [
 "बताएँ",
-6.992096427415888
+7.029972911706386
 ],
 [
 "बनाएँ",
-6.992096427415888
+7.029972911706386
 ],
 [
 "बारे",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "ब्याडमिन्टन",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "भिगोना",
-6.992096427415888
+7.029972911706386
 ],
 [
 "भीती",
-6.992096427415888
+7.029972911706386
 ],
 [
 "महीने",
-5.046186278360574
+5.084062762651073
 ],
 [
 "मार्चमध्ये",
-6.992096427415888
+7.029972911706386
 ],
 [
 "मिठाई",
-5.046186278360574
+5.084062762651073
 ],
 [
 "में",
-3.2308963117223253
+3.268772796012824
 ],
 [
 "राजमा",
-5.382658514981787
+5.420534999272286
 ],
 [
 "लागतात",
-6.992096427415888
+7.029972911706386
 ],
 [
 "लिए",
-3.856602211486738
+3.8944786957772366
 ],
 [
 "लिहिले",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "वर्षी",
-6.992096427415888
+7.029972911706386
 ],
 [
 "वाटते",
-6.992096427415888
+7.029972911706386
 ],
 [
 "वाले",
-6.992096427415888
+7.029972911706386
 ],
 [
 "संख्या",
-6.992096427415888
+7.029972911706386
 ],
 [
 "सफाई",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "हुन्छ",
-5.046186278360574
+5.084062762651073
 ],
 [
 "होते",
-6.992096427415888
+7.029972911706386
 ],
 [
 "কটায়",
-6.992096427415888
+7.029972911706386
 ],
 [
 "কনসেশন",
-6.992096427415888
+7.029972911706386
 ],
 [
 "কীভাবে",
-6.992096427415888
+7.029972911706386
 ],
 [
 "ছাত্রদের",
-6.992096427415888
+7.029972911706386
 ],
 [
 "ট্রেন",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "ট্রেনের",
-6.992096427415888
+7.029972911706386
 ],
 [
 "দিদার",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "নেব",
-6.992096427415888
+7.029972911706386
 ],
 [
 "পাস",
-6.992096427415888
+7.029972911706386
 ],
 [
 "বাড়ি",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "যাওয়ার",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "ஆதார்",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "ஆய்வகத்துக்கு",
-6.992096427415888
+7.029972911706386
 ],
 [
 "ஆவணம்",
-6.992096427415888
+7.029972911706386
 ],
 [
 "எங்கே",
-6.992096427415888
+7.029972911706386
 ],
 [
 "என்ன",
-6.992096427415888
+7.029972911706386
 ],
 [
 "கோட்",
-6.992096427415888
+7.029972911706386
 ],
 [
 "மாற்ற",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "முகவரி",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "லேப்",
-6.992096427415888
+7.029972911706386
 ],
 [
 "வாங்கலாம்",
-6.992096427415888
+7.029972911706386
 ],
 [
 "வேண்டும்",
-3.696259561411559
+3.734136045702057
 ],
 [
 "అక్టోబర్",
-6.992096427415888
+7.029972911706386
 ],
 [
 "ఎప్పుడు",
-6.992096427415888
+7.029972911706386
 ],
 [
 "ఎలా",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "ఏమి",
-6.992096427415888
+7.029972911706386
 ],
 [
 "కలుస్తుంది",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "క్లబ్",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "గురించి",
-6.992096427415888
+7.029972911706386
 ],
 [
 "చదరంగం",
-6.992096427415888
+7.029972911706386
 ],
 [
 "డిజైన్",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "నేర్చుకోవాలి",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "పని",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "ఫోటోగ్రఫీ",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "రాశాను",
-6.992096427415888
+7.029972911706386
 ],
 [
 "లోగో",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "അമ്മയുടെ",
-5.382658514981787
+5.420534999272286
 ],
 [
 "ഇടണം",
-6.992096427415888
+7.029972911706386
 ],
 [
 "ഉണ്ടാക്കാം",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "എങ്ങനെ",
-5.382658514981787
+5.420534999272286
 ],
 [
 "എത്ര",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "കറിക്ക്",
-6.992096427415888
+7.029972911706386
 ],
 [
 "കുടംപുളി",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "തൈറോയ്ഡ്",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "പരിശോധന",
-6.992096427415888
+7.029972911706386
 ],
 [
 "പുട്ട്",
-5.382658514981787
+5.420534999272286
 ],
 [
 "മാല",
-5.8934841387477785
+5.931360623038277
 ],
 [
 "മീൻ",
-5.382658514981787
+5.420534999272286
 ],
 [
 "我怎么用动态规划求背包问题",
-6.992096427415888
+7.029972911706386
 ],
 [
 "数据结构",
-6.992096427415888
+7.029972911706386
 ],
 [
 "數據庫索引",
-6.992096427415888
+7.029972911706386
 ],
 [
 "缓存穿透",
-6.992096427415888
+7.029972911706386
 ],
 [
 "虚拟内存缺页是怎么回事",
-6.992096427415888
+7.029972911706386
 ]
 ]
 },
 "scores": {
 "kw:KSRTC ticket cancel cheythal refund kittumo": [
 1.0,
-0.3542581496125318,
-0.22775382836533065,
-0.2245993726561848,
-0.12466447937599444,
-0.10626562864297094
+0.3544570069766925,
+0.2279066032885658,
+0.22475727719432353,
+0.12470919335331866,
+0.10643753497080867
 ],
 "kw:Kerala fish curry with kudampuli": [
 1.0,
-0.5205460732966536,
-0.5065373535242257,
-0.22652880245479964,
-0.22652880245479964,
-0.22481702471932408,
-0.2217505602665995,
-0.1912154296292044,
-0.1910456055240142,
-0.19077915669611092,
-0.189484903337865,
-0.18945798373417777,
-0.18945798373417777,
-0.11682451432130894,
-0.11103002335762958,
-0.10978250359419128,
-0.10978250359419128,
-0.10978250359419128,
-0.10736971756380041,
-0.10736971756380041,
-0.10620266318926831,
-0.10620266318926831,
-0.10620266318926831
+0.5203657952748829,
+0.5063940622457698,
+0.2267299738905778,
+0.2267299738905778,
+0.2250212959942583,
+0.22195954295254652,
+0.19175666318955073,
+0.1915861318320494,
+0.19131954674307347,
+0.1900252171560571,
+0.18999767271177637,
+0.18999767271177637,
+0.11702056485099241,
+0.11141129251342646,
+0.11016160922678968,
+0.11016160922678968,
+0.11016160922678968,
+0.10774450229433044,
+0.10774450229433044,
+0.10657529333776349,
+0.10657529333776349,
+0.10657529333776349
 ],
 "kw:apa yang kucatat tentang jadwal ujian bulan Maret 2025": [
 1.0,
-0.25405342773982686,
-0.23412778840079956,
-0.12045731545300288,
-0.0805304800264929,
-0.08024883321973172,
-0.08024883321973172,
-0.07898639597534012,
-0.07898639597534012,
-0.0784847760054914,
-0.07750041020552013,
-0.07750041020552013,
-0.07701742912884077,
-0.07701742912884077,
-0.07654043062656846,
-0.07535564824627378,
-0.07535564824627378,
-0.07514423927122713,
-0.07469009296244995,
-0.07469009296244995,
-0.07469009296244995,
-0.07424140308949992,
-0.07424140308949992,
-0.07379807190335559,
-0.07336000397596187,
-0.072696056304075,
-0.072696056304075,
-0.072696056304075,
-0.07249928738156751,
-0.0718507593464877,
-0.07165853375843434,
-0.07165853375843434,
-0.07165853375843434,
-0.07124542727644177,
-0.07124542727644177,
-0.07124542727644177,
-0.07102489436600759,
-0.07102489436600759,
-0.07083705655361588,
-0.07083705655361588,
-0.07043334061956374,
-0.0702177989134823,
-0.0702177989134823,
-0.0702177989134823,
-0.0702177989134823,
-0.07003420033930412,
-0.07003420033930412,
-0.07003420033930412,
-0.06963955836155493,
-0.06963955836155493,
-0.06963955836155493,
-0.06963955836155493,
-0.06963955836155493,
-0.06942884031255007,
-0.06942884031255007,
-0.06942884031255007,
-0.06924933906875916,
-0.06886346852878171,
-0.06886346852878171,
-0.06865741400560718,
-0.06865741400560718,
-0.06848187444821206,
-0.06848187444821206,
-0.06790294200883147,
-0.06790294200883147,
-0.06790294200883147,
-0.06790294200883147,
-0.06773123441584254,
-0.06736205167183296,
-0.06716487146796488,
-0.06716487146796488,
-0.06716487146796488,
-0.06716487146796488,
-0.06716487146796488,
-0.06716487146796488,
-0.06699687171970507,
-0.06699687171970507,
-0.06663562981123373,
-0.06663562981123373,
-0.06663562981123373,
-0.06644267330727047,
-0.06644267330727047,
-0.06627826258717405,
-0.06592470804021447,
-0.06557490547910946,
-0.0652287954939479,
-0.06504388920709739,
-0.06504388920709739,
-0.06504388920709739,
-0.06504388920709739,
-0.06488631992251573,
-0.06436635301907533,
-0.06436635301907533,
-0.06421204541598405,
-0.06388013610673382,
-0.06370278656111676,
-0.06370278656111676,
-0.06370278656111676,
-0.06305276219109768,
-0.06290468130605088,
-0.06258611630122099,
-0.061791714674282544,
-0.061649491076447474,
-0.061649491076447474,
-0.06117991923072192,
-0.060580119704187585,
-0.05956937451264011,
-0.058294090665851145,
-0.058167495589233335,
-0.05555278688344091,
-0.055057802139410236
+0.2543785677731137,
+0.23445692097008844,
+0.11985424336870835,
+0.08017279825136722,
+0.0798748447142938,
+0.0798748447142938,
+0.07863819280483954,
+0.07863819280483954,
+0.0781396300979804,
+0.07716123241298084,
+0.07716123241298084,
+0.0766811644011469,
+0.0766811644011469,
+0.07620703305690418,
+0.07501341639660193,
+0.07501341639660193,
+0.07481917786508435,
+0.07436772507388527,
+0.07436772507388527,
+0.07436772507388527,
+0.07436772507388527,
+0.0739216876650446,
+0.0739216876650446,
+0.07348096877952058,
+0.07304547385446442,
+0.0726151105555777,
+0.07237059829405558,
+0.07237059829405558,
+0.07237059829405558,
+0.07218978871184697,
+0.07153056073861429,
+0.07135391914650147,
+0.07135391914650147,
+0.07135391914650147,
+0.07094320134326951,
+0.07094320134326951,
+0.07094320134326951,
+0.07070980079458461,
+0.07070980079458461,
+0.0705371847165797,
+0.0705371847165797,
+0.07013578900952541,
+0.0699076624010496,
+0.0699076624010496,
+0.0699076624010496,
+0.0699076624010496,
+0.0697389357816885,
+0.0697389357816885,
+0.0697389357816885,
+0.0697389357816885,
+0.0697389357816885,
+0.06934654835803665,
+0.06934654835803665,
+0.06934654835803665,
+0.06934654835803665,
+0.06934654835803665,
+0.06912351893282884,
+0.06912351893282884,
+0.06912351893282884,
+0.06895855177953655,
+0.06857487275541539,
+0.06857487275541539,
+0.06835677156791004,
+0.06835677156791004,
+0.0681954396170076,
+0.0681954396170076,
+0.0676068477623437,
+0.0676068477623437,
+0.0676068477623437,
+0.0676068477623437,
+0.06744903216689296,
+0.06708192223399521,
+0.06687319982443728,
+0.06687319982443728,
+0.06687319982443728,
+0.06687319982443728,
+0.06687319982443728,
+0.06687319982443728,
+0.06671878686227595,
+0.06671878686227595,
+0.0663595618526462,
+0.0663595618526462,
+0.0663595618526462,
+0.06615530358078704,
+0.06615530358078704,
+0.06600418438124672,
+0.06565259296282004,
+0.06530472741524697,
+0.06496052882520478,
+0.0647647796590917,
+0.0647647796590917,
+0.0647647796590917,
+0.0647647796590917,
+0.06461993951490551,
+0.06409121037310558,
+0.06409121037310558,
+0.06394936400773625,
+0.06361926834795675,
+0.06343150743889446,
+0.06343150743889446,
+0.06343150743889446,
+0.06278524703202937,
+0.06264911633570523,
+0.062332274269451635,
+0.06153144313917911,
+0.06140068947808515,
+0.06140068947808515,
+0.060923134130704965,
+0.06032673504581443,
+0.05933163227120339,
+0.058053506105129465,
+0.05793710188380084,
+0.05533587368838589,
+0.05484340784463612
 ],
 "kw:berkas utk daftar beasiswa apa aja yg dibutuhin": [
 1.0,
-0.45218946834742024,
-0.18998397441741263
+0.4524811639421819,
+0.19030712223039634
 ],
 "kw:bike ka mileage kaise badhaye": [
 1.0,
-0.6141867910331913,
-0.33604499325930043,
-0.21932347846834613,
-0.21810840128827,
-0.2166083574150217,
-0.2166083574150217,
-0.21309106840045797,
-0.21275059149558806,
-0.2121063871686465,
-0.2089542197986724,
-0.16978101882487714,
-0.16908329505271333,
-0.1672504305451855,
-0.1661249331472679,
-0.1661249331472679,
-0.16590164896962256,
-0.16545687644940105,
-0.16479417129241106,
-0.15200561520391057,
-0.1486277279755558,
-0.09717227029156181,
-0.07733789574261393,
-0.07733789574261393,
-0.07408842105678717,
-0.07226658378753713,
-0.06997241768109974,
-0.06942145642060928
+0.6150484992379492,
+0.33637672223552606,
+0.2195707837009177,
+0.21835712865334198,
+0.21685879762590668,
+0.21685879762590668,
+0.21334533935519914,
+0.21300647020687355,
+0.2123623469901573,
+0.20921330688597797,
+0.17043367637953197,
+0.16973486061017815,
+0.16789906513642724,
+0.1667717231550238,
+0.1667717231550238,
+0.16654806898525676,
+0.1661025554601241,
+0.1654387363440766,
+0.1525345161843128,
+0.14914866301908278,
+0.09762495465542953,
+0.07770963949108019,
+0.07770963949108019,
+0.07444868349595783,
+0.0726202505528244,
+0.07031761665369965,
+0.06976459487296255
 ],
 "kw:biryani recipe": [
 1.0,
-0.5373298892259591,
-0.5343530201231581,
-0.5336139495302916,
-0.5144040199854568,
-0.46785807526601836,
-0.46721364863832654,
-0.46721364863832654,
-0.4659301065422397,
-0.4652909765028975,
-0.4646535974885915,
-0.4640179623132387,
-0.45591019502542857
+0.5370155376348243,
+0.5340472391804868,
+0.5333102846685949,
+0.514153714714143,
+0.4681575394195582,
+0.46751417233717,
+0.46751417233717,
+0.46623272852815284,
+0.46559463732064615,
+0.46495829032319463,
+0.46432368039391225,
+0.4562286446852091
 ],
 "kw:bonsai pruning schedule": [
 1.0,
-0.9973009692199687,
-0.9932796307750085,
-0.44357919266651613
+0.9973070060739325,
+0.9932946015806545,
+0.4440128058036378
 ],
 "kw:cache that throws out the least recently used entry": [
 1.0,
-0.37704396876820623,
-0.3744146771058636,
-0.35390250566125103,
-0.2099848884490855,
-0.1934161533865295,
-0.18398126607646267,
-0.16762744998611517,
-0.16113833421314588,
-0.15589808928698173,
-0.13996696893441352
+0.3773308743081935,
+0.37470566381568776,
+0.35422443475142995,
+0.20996010801160028,
+0.19349126088490357,
+0.1840642834524775,
+0.1677213690138774,
+0.16143231567316396,
+0.15618894778235112,
+0.140245678352591
 ],
 "kw:conditions for processes getting stuck waiting on each other forever": [
 1.0,
-0.2764246659224393,
-0.21858311124842797,
-0.14669592704944762,
-0.11962966449679531,
-0.10902408863078447,
-0.10136921282703916,
-0.10052447370022848,
-0.0980726694825889,
-0.09424172416993276,
-0.09351117163871221,
-0.09075359941726109,
-0.08762418148507532,
-0.08613903357869354,
-0.080669915186201,
-0.07879387955808495,
-0.07879387955808495,
-0.07529194525026696,
-0.07473833050007914,
-0.0736551710993578,
-0.07158038650017937,
-0.06687116953009924
+0.2762385033874865,
+0.21887282998252963,
+0.14690396754526067,
+0.11967266121010275,
+0.10939587124052703,
+0.10154901690933209,
+0.10070384299603022,
+0.09825067572909392,
+0.09441729953476259,
+0.09368624174573584,
+0.09107076655266913,
+0.08793449468126162,
+0.0864459921472971,
+0.08096395454906417,
+0.07908328236626017,
+0.07908328236626017,
+0.07557241297597693,
+0.07501735228971147,
+0.0739313375042715,
+0.07185098594032192,
+0.06712865798889768
 ],
 "kw:dasaima ghar jana bus ko tikat": [
 1.0,
-0.9818438356925229,
-0.9645251689443083,
-0.82351784026076,
-0.6686212227145758,
-0.5906915513556524,
-0.5818289036929699,
-0.5419750301181716,
-0.5419750301181716,
-0.5111525340463621,
-0.5063525167711835,
-0.5018284847373342,
-0.49283850577190086,
-0.48230838974223905,
-0.44809988824009683,
-0.40063853248111125,
-0.3955884339630245,
-0.3785851592536771,
-0.3651839873464885,
-0.36198063625430593,
-0.35883299531906465,
-0.3467714441373848,
-0.3198900645254448,
-0.3150062695901052,
-0.30121043627469357,
-0.29687649226788465
+0.9821263557544252,
+0.964844813495145,
+0.8245652618635165,
+0.6691719616660717,
+0.5910218910476996,
+0.5815805100948437,
+0.5423538913719393,
+0.5423538913719393,
+0.5127065916404985,
+0.506898046752722,
+0.5033693628238721,
+0.4943661436767703,
+0.48272814736341424,
+0.44866048491387467,
+0.4019322685041155,
+0.3961452912184674,
+0.37983828989361,
+0.36641070373006474,
+0.3632008439316159,
+0.3600467342777334,
+0.3479597235608509,
+0.32101776828038925,
+0.31612239966260564,
+0.3022929285668664,
+0.2979481293713976
 ],
 "kw:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [
 1.0,
-0.14125026885309158,
-0.1372526428433413,
-0.1372526428433413
+0.14151245080986963,
+0.13751310211640957,
+0.13751310211640957
 ],
 "kw:git rebase 冲突": [
 1.0,
-0.7680316575712948,
-0.7396527347926531,
-0.35239003227653154,
-0.16927115967405504
+0.7679982643516015,
+0.739685616594535,
+0.3524973283403735,
+0.16933917730030837
 ],
 "kw:good answer for tell me about yourself": [
 1.0,
-0.5540462690976805,
-0.5057897030891483,
-0.486260434246871,
-0.47038671262096343,
-0.30411668249514984,
-0.3003322291242786,
-0.25341813088455684,
-0.2317280914603621,
-0.2297304460516299,
-0.2277669482488267,
-0.22207280361809945,
-0.2083982157253734,
-0.19451644758535777,
-0.1761113075400671,
-0.1645250840137579
+0.5536712394862003,
+0.5062751919149873,
+0.48654407372114405,
+0.47069792679580896,
+0.30450143880192204,
+0.3005685183279165,
+0.253487069552948,
+0.2319549632735639,
+0.22995796178152222,
+0.2279950528859092,
+0.22230236938411524,
+0.20873816818954485,
+0.19474789928103495,
+0.17643294632835493,
+0.16483708270735267
 ],
 "kw:graph BFS DFS hindi mein": [
 1.0,
-0.6543547397241914,
-0.6225364513415689,
-0.5645264058010723,
-0.3799946019127541,
-0.2646558349240785,
-0.18873199932430756,
-0.18838681525579676,
-0.18820222063168948,
-0.18794010300786285,
-0.18789716102291,
-0.18765328719801713,
-0.18716743379048958,
-0.18715811266354201,
-0.18695346087796458,
-0.18692544930981023,
-0.18689889332077975,
-0.18689889332077975,
-0.18675521456128102,
-0.18660027141188124,
-0.18612552577965774,
-0.18572485230890423,
-0.18561349331698906,
-0.18561349331698906,
-0.18561349331698906,
-0.18561349331698906,
-0.18561349331698906,
-0.1853585320878293,
-0.1853585320878293,
-0.18522769313972634,
-0.18485070518190774,
-0.1782347225939791,
-0.17201150070300086,
-0.17201150070300086,
-0.14304090344530002,
-0.14108464521837955,
-0.12599064862337017,
-0.12441045827394032,
-0.12009244157957241,
-0.11339604029633713,
-0.10813547562576208,
-0.10582812551712938,
-0.0981037795540512,
-0.0918458582994861,
-0.08778190430541936,
-0.08778190430541936,
-0.0870118917397703,
-0.0862552706256495,
-0.0768942779678454,
-0.07240412123484367,
-0.07187945601927263
+0.6538865963348808,
+0.622799496937749,
+0.5638960139848803,
+0.3812416662067037,
+0.2656451307030071,
+0.18932304577603468,
+0.1890418367351028,
+0.18885641731230063,
+0.18859399567125817,
+0.18855161226094844,
+0.18830745222911976,
+0.18782102427747538,
+0.18781108829594087,
+0.18757875147633937,
+0.1875515616509803,
+0.1875515616509803,
+0.1875429078977719,
+0.18719024212385946,
+0.18677726747024895,
+0.1867534214316388,
+0.18637670271722176,
+0.1862646134034068,
+0.1862646134034068,
+0.1862646134034068,
+0.1862646134034068,
+0.1862646134034068,
+0.18600934024827276,
+0.18600934024827276,
+0.18581595969588607,
+0.18550088729079844,
+0.17865771043581383,
+0.17203908583381913,
+0.17203908583381913,
+0.14355343968266968,
+0.14158781483011837,
+0.126455217277245,
+0.12487185309078756,
+0.12012218680152562,
+0.11385156340819408,
+0.10856026629302364,
+0.10624714882215075,
+0.09815144314278229,
+0.09221200229522086,
+0.08813729261258554,
+0.08813729261258554,
+0.0873651853858554,
+0.0866064884300448,
+0.07721836913806919,
+0.07271425214543259,
+0.07218791556774869
 ],
 "kw:gym workout thudakkakkarkku": [
 1.0,
-0.42788314593268495,
-0.4214202136257915,
-0.42056798063314604,
-0.1468437897705396
+0.4283589724930227,
+0.4219032947807873,
+0.42105067182653977,
+0.14719475787053424
 ],
 "kw:hailmet kitne ka milega": [
 1.0,
-0.9958904489029867,
-0.9850949870768425,
-0.9784658750258745,
-0.9784658750258745,
-0.9771507446350289,
-0.9745310612139966,
-0.9706277676563488,
-0.9540301365694974,
-0.572338833658381,
-0.4555155592651091,
-0.4555155592651091,
-0.4363763486023526,
-0.4256458365471198,
-0.41213333601958,
-0.4088882072984551,
-0.39340008952403066,
-0.3846579049918723
+0.995899778821894,
+0.9851284599561152,
+0.9785139104999795,
+0.9785139104999795,
+0.9772016453742245,
+0.9745876459898508,
+0.9706927636511675,
+0.9541330272918885,
+0.5728031966994153,
+0.4559523747996358,
+0.4559523747996358,
+0.4368190904370978,
+0.42609097037318644,
+0.4125805307227672,
+0.4093357390097398,
+0.3938483870000809,
+0.3851060194291003
 ],
 "kw:hostel er bhara kobe dite hobe": [
 1.0,
-0.9557616018147345,
-0.6909074920031009,
-0.6909074920031009,
-0.6721838827358052,
-0.6400123460096583,
-0.3250808960852143,
-0.31357367012641285,
-0.2664199520112352,
-0.2586413020717073,
-0.25130399205478476
+0.955863740552911,
+0.6930248486907074,
+0.6930248486907074,
+0.6742860363475963,
+0.6420848221423926,
+0.3263793515912197,
+0.31484158148720875,
+0.26755089500999035,
+0.259747825960093,
+0.2523870086628105
 ],
 "kw:how do I pick items to get the most value without crossing a weight limit": [
 1.0,
-0.8849432646651418,
-0.7970907004590146,
-0.757236470692113,
-0.6998050597034401,
-0.6453693151445075,
-0.5955098404586593,
-0.5508876724540831,
-0.5093532167889073,
-0.47347592192444177,
-0.3951372446044905,
-0.36490950509129133,
-0.35320455373347026,
-0.3494783607098618,
-0.34268765098561516,
-0.3178638776586866,
-0.31398807407339363,
-0.29716737641589075,
-0.2945375908846722,
-0.2945375908846722,
-0.2919539416937398,
-0.2869202796330869,
-0.2773563191475666,
-0.2742516779109908,
-0.27059156457543254,
-0.2564550556608959,
-0.25240874236190025,
-0.2522597140810312,
-0.2501036594402695,
-0.2480190484926794,
-0.24590025823634468,
-0.23598497423924736,
-0.23399193957500913,
-0.2295364662006102,
-0.21516286444347343
+0.8849817686333181,
+0.7967343856371998,
+0.7569730252757889,
+0.6981496307878026,
+0.6443209411725043,
+0.5947986369193347,
+0.551224075050763,
+0.5088087951321216,
+0.4733533922997721,
+0.3947768782280901,
+0.36418193467421206,
+0.3529417370047206,
+0.3495765451729771,
+0.3428707845278543,
+0.318070665906419,
+0.3137522518649205,
+0.2969668191570595,
+0.2943423157446585,
+0.2943423157446585,
+0.29176379509372485,
+0.2867399514483639,
+0.27719401455044285,
+0.2744401564631304,
+0.2704415087586568,
+0.2564028170825768,
+0.25261138056609067,
+0.25240457479992,
+0.25025006281290346,
+0.24822392383279018,
+0.246049531460789,
+0.23614029601678344,
+0.23396900441068683,
+0.22945186569754966,
+0.2153275910202657
+],
+"kw:how much do I earn per hour at the cafe job": [
+1.0,
+0.8627917005778298,
+0.6719655281852931,
+0.6055438346274433,
+0.5946480182380894,
+0.5841373776387573,
+0.5635115897153743,
+0.5501056969909826,
+0.5286263637870511,
+0.5193802033411347,
+0.5045621665464531,
+0.45677821212181935,
+0.42393002502171967,
+0.4140059206595591,
+0.4108003401727975,
+0.3984595114931298,
+0.3732319724582894,
+0.348701706758541
 ],
 "kw:how to prepare for the driving licence written test": [
 1.0,
-0.6104915938859025,
-0.5631261169720287,
-0.5544352629295193,
-0.5398565605542311,
-0.5309992537902,
-0.5143516492525303,
-0.5059522639644379,
-0.43250794341030496,
-0.4256427713450664
+0.6100078807556631,
+0.5627414645621633,
+0.5548938399132692,
+0.5395167873631863,
+0.5313778783566246,
+0.5140581997132777,
+0.5063486858559306,
+0.4329362231926896,
+0.4260724791537085
 ],
 "kw:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [
 1.0,
-0.5311969664270235,
-0.296202065136882,
-0.22316967870787663,
-0.13596238439762948,
-0.13595945642799978,
-0.13520809250648483,
-0.1350208254285213,
-0.13464784319525658,
-0.13446212375882924,
-0.1340922176318996,
-0.13191482665011256,
-0.13088980317103724,
-0.13050209694311699,
-0.12894851440206265,
-0.1157433508537006,
-0.09016138330561652,
-0.08416743010287454,
-0.08366180650513211,
-0.07892075679745865,
-0.07892075679745865,
-0.07468823256720919,
-0.07389562731151418,
-0.06631658308433577,
-0.06507702788211807,
-0.06388296068849036,
-0.06388296068849036,
-0.06388296068849036,
-0.06273192270575075,
-0.062171819317311944,
-0.061621629209426806,
-0.061081091507693475,
-0.061081091507693475,
-0.06002797480318236,
-0.05951491787642967,
-0.058514672306200353,
-0.058514672306200353,
-0.058514672306200353,
-0.058514672306200353,
-0.058514672306200353,
-0.05802705252687059,
-0.05802705252687059,
-0.05802705252687059,
-0.05802705252687059,
-0.05707579414838835,
-0.05661176561328935,
-0.05615522137241801,
-0.05570598180359343,
-0.054828726480181715,
-0.053978672743018125,
-0.05315457472375084,
-0.052355261493132514,
-0.051579631510000695,
-0.05120037122235276,
-0.05045834015156433,
-0.05045834015156433,
-0.05045834015156433,
-0.04938476311166629,
-0.04903698459045444,
-0.048022430575913995,
-0.04581088018831703,
-0.04581088018831703
+0.5314617854397841,
+0.2964046061786688,
+0.2239889001723834,
+0.13766228619447496,
+0.1376566585241422,
+0.136900319064814,
+0.13671114343720178,
+0.13633435633253316,
+0.1361467405504823,
+0.1357730538530815,
+0.13357331391067787,
+0.13253880503489862,
+0.13214599668832436,
+0.13057629305695098,
+0.11595233759413469,
+0.09134214512555641,
+0.08527948387980687,
+0.08476800070643793,
+0.0799715258720187,
+0.0799715258720187,
+0.07568878532115972,
+0.07488669908015487,
+0.06720462760796127,
+0.06595024384613181,
+0.06474182857232046,
+0.06474182857232046,
+0.06474182857232046,
+0.06357690039289472,
+0.06301001692726425,
+0.0624531533527058,
+0.06190604633811135,
+0.06190604633811135,
+0.060840094007030526,
+0.060320766209849094,
+0.059308261889970154,
+0.059308261889970154,
+0.059308261889970154,
+0.059308261889970154,
+0.059308261889970154,
+0.05881465006271403,
+0.05881465006271403,
+0.05881465006271403,
+0.05881465006271403,
+0.05785167226679039,
+0.05738191254190412,
+0.05691972033350671,
+0.0564649142412373,
+0.055576763336560316,
+0.0547161196637103,
+0.053881724805994326,
+0.053072395954762035,
+0.05228702031509307,
+0.05190298508006495,
+0.05115159346885834,
+0.05115159346885834,
+0.05115159346885834,
+0.05006443075845615,
+0.049712240400677954,
+0.04868478566943385,
+0.04644495743580635,
+0.04644495743580635
 ],
 "kw:innale njan enthokke kandu": [
 1.0
 ],
 "kw:internship certificate mail la eppadi ketkanum": [
 1.0,
-0.8163173478007815,
-0.7770123281920001,
-0.7752385094978067,
-0.6367237949266463,
-0.6265493246229601,
-0.5029671521353677,
-0.48799150062862184,
-0.48140367805192774,
-0.4418940565620158,
-0.4418940565620158,
-0.4198630539750041,
-0.376448521793579,
-0.3472778410653618,
-0.33791460705460924,
-0.3090456331186982,
-0.3062361430130853,
-0.30076767037695706,
-0.30076767037695706,
-0.29810602400999964,
-0.2441015493051239
+0.8177671140010346,
+0.7784790288728726,
+0.7767033341814602,
+0.6394238185901545,
+0.6292254277493898,
+0.5052646051233238,
+0.4883888349283152,
+0.48364211709858046,
+0.4439814345972931,
+0.4439814345972931,
+0.4218831577364435,
+0.37746820114524177,
+0.34898641494681387,
+0.3388757984567209,
+0.3106192621133858,
+0.3077993375830672,
+0.30231035167373355,
+0.30231035167373355,
+0.2996386237284232,
+0.24541583964487623
 ],
 "kw:library book return korar last date kobe": [
 1.0,
-0.987038981903261,
-0.8806234998608305,
-0.8755513224119318,
-0.8542422989811467,
-0.8488790131690045,
-0.6227097856993088,
-0.5274019975839612,
-0.5109424657494195,
-0.506887386534979,
-0.4966049383874311,
-0.49509936377101166,
-0.48754063021402627,
-0.48020922594225174,
-0.4791189244616013,
-0.4791189244616013,
-0.472464523270827,
-0.4548827221929747,
-0.4548827221929747,
-0.4452466967481429,
-0.42743304774730767,
-0.42444089548563846,
-0.4205109094911385,
-0.41665748017952864,
-0.3784600332625937,
-0.1774286219866241,
-0.17573883544778401,
-0.170857228825906,
-0.170857228825906,
-0.170857228825906,
-0.16928974012540246,
-0.16928974012540246,
-0.1662394913756202,
-0.1662394913756202,
-0.1662394913756202,
-0.16475521832298998,
-0.16475521832298998,
-0.16475521832298998,
-0.16329721544742468,
-0.16186479143219107,
-0.16045727900622717,
-0.15907403390769634,
-0.15771443390069245,
-0.15771443390069245,
-0.15771443390069245,
-0.15771443390069245,
-0.15637787784194226,
-0.15637787784194226,
-0.15506378479456526,
-0.15377159318614447,
-0.15250076000854657,
-0.1512507600570941,
-0.15002108520685137,
-0.14881124372392865,
-0.14881124372392865,
-0.14881124372392865,
-0.14881124372392865,
-0.14881124372392865,
-0.14762075960984367,
-0.14762075960984367,
-0.14762075960984367,
-0.1464491719771035,
-0.1464491719771035,
-0.1464491719771035,
-0.14529603445428665,
-0.14416091461901187,
-0.14416091461901187,
-0.14416091461901187,
-0.14416091461901187,
-0.14304339345728007,
-0.14304339345728007,
-0.14304339345728007,
-0.14304339345728007,
-0.14304339345728007,
-0.14304339345728007,
-0.14304339345728007,
-0.14194306484776992,
-0.14085953506975307,
-0.14085953506975307,
-0.1397924223333769,
-0.1397924223333769,
-0.13874135633113752,
-0.1377059778094359,
-0.13668593815917557,
-0.13668593815917557,
-0.13568089902442282,
-0.13568089902442282,
-0.13568089902442282,
-0.13568089902442282,
-0.13469053192820502,
-0.13469053192820502,
-0.13469053192820502,
-0.13469053192820502,
-0.13371451791457892,
-0.13371451791457892,
-0.13371451791457892,
-0.13371451791457892,
-0.13371451791457892,
-0.13275254720614912,
-0.13180431887626423,
-0.13180431887626423,
-0.13086954053516195,
-0.13086954053516195,
-0.1299479280293759,
-0.1272593615694986,
-0.1272593615694986,
-0.1272593615694986,
-0.12467979059592409,
-0.1238430169189647,
-0.12301740017878898,
-0.12139875670154081,
-0.12139875670154081,
-0.11605417794653229,
-0.11251595403370729,
-0.10604954266545898,
-0.10484443842165671
+0.835155935458237,
+0.7945617259534006,
+0.7365114486151362,
+0.7322833855706343,
+0.7144988288313704,
+0.7100206255400913,
+0.48693490151990143,
+0.43995485416331803,
+0.4264266615302693,
+0.4230463906042693,
+0.4142924611764009,
+0.4132196524801705,
+0.406918248885476,
+0.40080614538281867,
+0.3997202581256471,
+0.3997202581256471,
+0.3941744272648035,
+0.38042113645061215,
+0.38042113645061215,
+0.3726880559648129,
+0.35749465553112164,
+0.3552973694053554,
+0.3520121910468721,
+0.34849365374179625,
+0.3168553932648495,
+0.14687528244843648,
+0.14547848723910203,
+0.14144308349798237,
+0.14144308349798237,
+0.14144308349798237,
+0.14014724308477092,
+0.14014724308477092,
+0.13762551213681187,
+0.13762551213681187,
+0.13762551213681187,
+0.1363983741858085,
+0.1363983741858085,
+0.1363983741858085,
+0.1351929263869173,
+0.13400859870482065,
+0.1328448409054095,
+0.1317011217033967,
+0.1305769279535868,
+0.1305769279535868,
+0.1305769279535868,
+0.1305769279535868,
+0.1305769279535868,
+0.1294717638832141,
+0.1294717638832141,
+0.12838515036293777,
+0.12731662421424078,
+0.12626573755112994,
+0.12626573755112994,
+0.12523205715417093,
+0.12421516387502099,
+0.12321465206973886,
+0.12321465206973886,
+0.12321465206973886,
+0.12321465206973886,
+0.12321465206973886,
+0.12223012905926327,
+0.12223012905926327,
+0.12223012905926327,
+0.121261214615552,
+0.121261214615552,
+0.121261214615552,
+0.12030754047196869,
+0.11936874985659333,
+0.11936874985659333,
+0.11936874985659333,
+0.11936874985659333,
+0.11936874985659333,
+0.11936874985659333,
+0.11844449704721365,
+0.11844449704721365,
+0.11844449704721365,
+0.11844449704721365,
+0.11844449704721365,
+0.11844449704721365,
+0.11844449704721365,
+0.11753444694683139,
+0.11663827467858874,
+0.11663827467858874,
+0.11575566519908585,
+0.11575566519908585,
+0.11488631292912305,
+0.114029921400958,
+0.11318620292122313,
+0.11318620292122313,
+0.11235487824869736,
+0.11235487824869736,
+0.11235487824869736,
+0.11235487824869736,
+0.11153567628617483,
+0.11153567628617483,
+0.11153567628617483,
+0.11153567628617483,
+0.11072833378571549,
+0.11072833378571549,
+0.11072833378571549,
+0.11072833378571549,
+0.11072833378571549,
+0.1099325950666052,
+0.1091482117453901,
+0.1091482117453901,
+0.10837494247738634,
+0.10837494247738634,
+0.10761255270910049,
+0.10538841182285082,
+0.10538841182285082,
+0.10538841182285082,
+0.10325434653010204,
+0.10256206880053016,
+0.10187901211990097,
+0.10053983465336797,
+0.10053983465336797,
+0.0961177695064525,
+0.09319005645402888,
+0.08783896898440526,
+0.08684165805671447
 ],
 "kw:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [
 1.0,
-0.6429312744946438,
-0.6157581443677302,
-0.456481498194492,
-0.37597698578981814,
-0.2238480080264863,
-0.21746574941054408,
-0.20916914655836014,
-0.19698460856482386,
-0.17182516942375664,
-0.12006030732415893,
-0.08026506438884574,
-0.07998434584510726,
-0.07998434584510726,
-0.07872606939282938,
-0.07872606939282938,
-0.07822610268251805,
-0.07724498119546273,
-0.07724498119546273,
-0.07676359194749711,
-0.07676359194749711,
-0.07628816555632605,
-0.07510728803007961,
-0.07510728803007961,
-0.07489657582534773,
-0.07444392631048126,
-0.07444392631048126,
-0.07444392631048126,
-0.07399671524789837,
-0.07399671524789837,
-0.07355484521074285,
-0.07311822108547528,
-0.07245646167938094,
-0.07245646167938094,
-0.07245646167938094,
-0.07226034127590648,
-0.07161395068595187,
-0.07142235864282472,
-0.07142235864282472,
-0.07101061369400938,
-0.07101061369400938,
-0.07101061369400938,
-0.07079080762492801,
-0.07079080762492801,
-0.07060358889605269,
-0.07060358889605269,
-0.07020120354542721,
-0.06998637223048387,
-0.06998637223048387,
-0.06998637223048387,
-0.06998637223048387,
-0.06980337876796802,
-0.06941003746733056,
-0.06941003746733056,
-0.06941003746733056,
-0.06941003746733056,
-0.06941003746733056,
-0.06920001391145827,
-0.06920001391145827,
-0.06920001391145827,
-0.06902110427518121,
-0.06863650550305345,
-0.06863650550305345,
-0.06843113010277302,
-0.06843113010277302,
-0.06825616909580431,
-0.06767914472554863,
-0.06767914472554863,
-0.06767914472554863,
-0.06767914472554863,
-0.06750800305344166,
-0.0671400370769638,
-0.06694350674764663,
-0.06694350674764663,
-0.06694350674764663,
-0.06694350674764663,
-0.06694350674764663,
-0.06694350674764663,
-0.06677606069980303,
-0.06677606069980303,
-0.06641600938713407,
-0.06641600938713407,
-0.06641600938713407,
-0.06622368883707944,
-0.06622368883707944,
-0.06605981998853397,
-0.06570743070105742,
-0.06535878103348758,
-0.06501381177171892,
-0.06482951490654344,
-0.06482951490654344,
-0.06482951490654344,
-0.06482951490654344,
-0.06467246494523077,
-0.06415421176989912,
-0.06415421176989912,
-0.06400041274009406,
-0.06366959735107039,
-0.06349283232131268,
-0.06349283232131268,
-0.06349283232131268,
-0.06284495032810046,
-0.06269735749406884,
-0.062379842428763224,
-0.061588059023078304,
-0.06144630417157251,
-0.06144630417157251,
-0.060978279959870915,
-0.06038045727705765,
-0.05937304334069983,
-0.058101962626380274,
-0.05797578478697467,
-0.055369693744682834,
-0.054876340391541906
+0.6429671964484952,
+0.6154927350745043,
+0.45592006361004994,
+0.3759926471254837,
+0.22367619388581836,
+0.21730363074982442,
+0.20932491297896172,
+0.1971491522064011,
+0.17209463395189742,
+0.11923938509044878,
+0.07976150777628206,
+0.07946508275579393,
+0.07946508275579393,
+0.07823477493264384,
+0.07823477493264384,
+0.07773876987747003,
+0.0767653914216537,
+0.0767653914216537,
+0.07628778618279224,
+0.07628778618279224,
+0.07581608715611957,
+0.07462859380913545,
+0.07462859380913545,
+0.07443535173102414,
+0.07398621491528083,
+0.07398621491528083,
+0.07398621491528083,
+0.07398621491528083,
+0.07354246570071289,
+0.07354246570071289,
+0.07310400772517031,
+0.07267074691091643,
+0.07224259139733245,
+0.07199933349597237,
+0.07199933349597237,
+0.07199933349597237,
+0.07181945147598671,
+0.07116360537531198,
+0.07098786996342393,
+0.07098786996342393,
+0.07057925916311693,
+0.07057925916311693,
+0.07057925916311693,
+0.07034705597095005,
+0.07034705597095005,
+0.07017532542208069,
+0.07017532542208069,
+0.06977598889513052,
+0.06954903258759501,
+0.06954903258759501,
+0.06954903258759501,
+0.06954903258759501,
+0.06938117154425157,
+0.06938117154425157,
+0.06938117154425157,
+0.06899079708775831,
+0.06899079708775831,
+0.06899079708775831,
+0.06899079708775831,
+0.06899079708775831,
+0.06876891181468503,
+0.06876891181468503,
+0.06876891181468503,
+0.06860479095116098,
+0.06822308021967216,
+0.06822308021967216,
+0.06800609790219482,
+0.06800609790219482,
+0.06784559359229007,
+0.06726002124335402,
+0.06726002124335402,
+0.06726002124335402,
+0.06726002124335402,
+0.0671030152498212,
+0.06673778860928697,
+0.06653013695615591,
+0.06653013695615591,
+0.06653013695615591,
+0.06653013695615591,
+0.06653013695615591,
+0.06653013695615591,
+0.0663765161402331,
+0.0663765161402331,
+0.06601913397291516,
+0.06601913397291516,
+0.06601913397291516,
+0.06581592355623264,
+0.06581592355623264,
+0.06566557960576344,
+0.06531579186894292,
+0.06496971088907169,
+0.06462727805505537,
+0.06443253309197979,
+0.06443253309197979,
+0.06443253309197979,
+0.06443253309197979,
+0.0642884359849959,
+0.06376241925020515,
+0.06376241925020515,
+0.06362130056380266,
+0.06329289831130963,
+0.0631061006251256,
+0.0631061006251256,
+0.0631061006251256,
+0.06246315556655277,
+0.062327723227526693,
+0.0620125065769602,
+0.06121578375054156,
+0.06108570086228531,
+0.06108570086228531,
+0.06061059539778295,
+0.06001725587010277,
+0.05902725802262233,
+0.05775568870786866,
+0.05763988164603224,
+0.055051997881691565,
+0.05456205841241364
 ],
 "kw:mapishi ya pilau na kachumbari": [
 1.0,
-0.30537916976811647,
-0.3048380694122228,
-0.26072943351136213,
-0.25723306932349993,
-0.25364556031060104,
-0.25271210225773855,
-0.23999354781025195,
-0.23368403158705991,
-0.22821271841447865,
-0.22713416340947234,
-0.22187015707515748,
-0.21439689557263758,
-0.20649398184609075,
-0.20172817813796035,
-0.18250537691696356,
-0.1810699967354194,
-0.15287489097925647,
-0.11992365378400413,
-0.08160699967342185,
-0.07107812799011481,
-0.07045463899055089,
-0.07005208892510476,
-0.06708379548596688,
-0.06583468586701993,
-0.05863624476695841,
-0.05736154945364268
+0.3066846440098622,
+0.3061412229663517,
+0.2618963831601405,
+0.2583904205663199,
+0.25479306956171366,
+0.25386810007369626,
+0.24110011488317595,
+0.23476712666534152,
+0.22925920727874155,
+0.22817674672588897,
+0.22289470804880687,
+0.21539483053175495,
+0.20748745033334995,
+0.20269472447781683,
+0.18340332920450594,
+0.18196317174391338,
+0.15366133073653132,
+0.12046694523574407,
+0.08202223622789576,
+0.07144088327025264,
+0.07081504123878242,
+0.07042403063798308,
+0.0674437909596691,
+0.06617719592251176,
+0.05896039708104544,
+0.05768005604598449
 ],
 "kw:marina beach ku saturday poga plan": [
 1.0,
-0.9930748568931057,
-0.9835392468432151,
-0.9817919339947326,
-0.979508385406421,
-0.9663075836839516,
-0.9611263565897838,
-0.940907422792288,
-0.9168805118179645,
-0.8724885829357679,
-0.7109526932416345,
-0.6971478687013946,
-0.655407808677269,
-0.6354537015844437,
-0.41637814653003685
+0.993090752859287,
+0.9835766688575208,
+0.9818363712978686,
+0.9795547807235157,
+0.9663828413262178,
+0.9612127228266145,
+0.941038816647987,
+0.9170566965566203,
+0.8720587483344927,
+0.7094210437870725,
+0.6956661259844956,
+0.6537439320769824,
+0.6341852465138337,
+0.41683102996590454
 ],
 "kw:model memorises the training data and fails on new data": [
 1.0,
-0.43131482794296966,
-0.3880391505641009,
-0.35570273814652015,
-0.31661470015786347,
-0.3161784202838553,
-0.3135267002719556,
-0.3115142693334884,
-0.30823520383879127,
-0.3001244513683356,
-0.1993809368069346,
-0.18714948505401763,
-0.18316781996637108,
-0.18193813006703263,
-0.1771750372876584,
-0.1771750372876584,
-0.17419732090115256,
-0.17274568397267137,
-0.17270657635828968,
-0.1524227538933555,
-0.14950191692234516,
-0.12513875215285028,
-0.11896996704596917
+0.43079465285190527,
+0.38853419279759743,
+0.3562017352997803,
+0.3172298969233581,
+0.31679471958954625,
+0.31407473824073173,
+0.3121316650605543,
+0.30885400462313006,
+0.30061106409696214,
+0.1998974108007205,
+0.18722725741056753,
+0.18366580514019,
+0.1817299896056067,
+0.1773113833362824,
+0.1773113833362824,
+0.17433515221602214,
+0.17288419259761395,
+0.1726810429336217,
+0.1525675262779751,
+0.1499251426234694,
+0.1255203069383035,
+0.11933928604232648
 ],
 "kw:my most recent mock interview": [
 1.0,
-0.9670938499147449,
-0.6992777359214548,
-0.4927174303834257,
-0.4894257077211338,
-0.48843710896044856,
-0.4791471587425709,
-0.4771534998818551,
-0.4712708398152053,
-0.46240292047932124,
-0.45446212200680813,
-0.44926089444466033,
-0.27412470631644714,
-0.27051874517836033,
-0.2644791950894537,
-0.26270290187538425,
-0.21200341951038956,
-0.20779003931603784,
-0.20193682402917043,
-0.1977588384288441
+0.9671703284505317,
+0.6996489049629625,
+0.49258364592394516,
+0.4892512632155319,
+0.48886403275345763,
+0.4793535059467682,
+0.4773635730549273,
+0.4714916843592389,
+0.462639373493135,
+0.45471190973899894,
+0.44952044847219963,
+0.273902613574338,
+0.2704787345060504,
+0.2645904465416443,
+0.2625044065397528,
+0.2121554398670795,
+0.207827863291882,
+0.2019798016305251,
+0.19780527436865986
 ],
 "kw:n-en-001": [
 1.0,
-0.9876544143789762,
-0.35399482293462503,
-0.34610838322351867,
-0.3294627195031455,
-0.1962470124175932,
-0.1962470124175932,
-0.19456969630947044,
-0.19129963421783663
+0.987677387460742,
+0.3544541971712484,
+0.3460024782233488,
+0.3299494416272544,
+0.1966361381006749,
+0.1966361381006749,
+0.19495766251458707,
+0.1916852326717233
 ],
 "kw:pappu charu ela cheyali": [
 1.0
 ],
 "kw:phat bao nhieu neu tra sach thu vien tre": [
 1.0,
-0.43805399589238364,
-0.19964870255336772,
-0.19476783053307078,
-0.13242592222646324,
-0.08965884212806685,
-0.08667727061439306
+0.43822831734145606,
+0.19958062050879896,
+0.1948609525422595,
+0.13255549545519021,
+0.08974724195689733,
+0.08679628158934306
 ],
 "kw:playbook": [
 1.0,
@@ -22873,198 +23788,219 @@
 ],
 "kw:puttu recipe": [
 1.0,
-0.9978108762993578,
-0.5590295011855485,
-0.4452234133370562,
-0.4452234133370562,
-0.44461016364020506,
-0.44461016364020506,
-0.4427805091015353,
-0.44156908249011234,
-0.43385356358115923
+0.9978168689122892,
+0.5585311955297403,
+0.44571095312366127,
+0.44571095312366127,
+0.44509843333843013,
+0.44509843333843013,
+0.4432709335980012,
+0.4420609147998504,
+0.4343540089455314
 ],
 "kw:ratiba ya basi la chuo asubuhi": [
 1.0,
-0.6456593118909489,
-0.5996204686445329,
-0.5979744735358179,
-0.5817761426895981,
-0.3609133823684701,
-0.33658231062166244,
-0.3256068735921,
-0.3256068735921,
-0.3109949934779117,
-0.2773690919253468,
-0.24436564196196003
+0.645531051958378,
+0.5999828537461875,
+0.5983412432479671,
+0.5821670053849415,
+0.36142585597481885,
+0.337101507443505,
+0.3261271534844007,
+0.3261271534844007,
+0.31119515177260776,
+0.2778797547025258,
+0.2447799228532592
 ],
 "kw:recursion samjhao base case": [
 1.0,
-0.30511309412394577,
-0.2640679293169886,
-0.16924759464466507,
-0.12406397975895292,
-0.12303011854007324,
-0.117400134068654,
-0.11444048206282459,
-0.11348681624858481,
-0.10556916900255595
+0.30492218216625405,
+0.26429044270271845,
+0.1694025329223546,
+0.1242100988503159,
+0.1231763208925178,
+0.1176162745400429,
+0.11465493153474432,
+0.11370067948865017,
+0.10577738672443734
 ],
 "kw:running plan for a complete beginner": [
 1.0,
-0.8188904774644046,
-0.7958104664818195,
-0.5091172512070468,
-0.5077010829773352,
-0.40067029762341655,
-0.3848022545984337,
-0.38110734255761425,
-0.380430283905975,
-0.3795454416011195,
-0.3724226692505385,
-0.3552780394105736,
-0.21042065665475093,
-0.18883916386925437,
-0.161340555989448,
-0.1612715260192534,
-0.1407439787741406
+0.8192745802976751,
+0.7962357564132583,
+0.5083769790950958,
+0.5069661294741834,
+0.4007193530418002,
+0.38520796626217,
+0.38151756743546067,
+0.3808425269301347,
+0.3799575253706509,
+0.37284286158067464,
+0.3557152697380251,
+0.21059635588942113,
+0.1890246847636289,
+0.16168374628988488,
+0.16146034663479175,
+0.1410654396537674
 ],
 "kw:semester padikkan ulla timetable": [
 1.0,
-0.2535894971761191,
-0.23081501237454907,
-0.2284767246715206,
-0.22785586969236465,
-0.10066182014784142,
-0.09583007646576308,
-0.09144093318814055
+0.25353940911021633,
+0.23096492584115794,
+0.2286296732285818,
+0.22800980163114135,
+0.10082921236954501,
+0.09599527364366549,
+0.09160362654667097
 ],
 "kw:siapa Ada Lovelace dalam tugas sejarah komputer": [
 1.0,
-0.2622699812120067
+0.2623646729244344
 ],
 "kw:teaching amma to video call": [
 1.0,
-0.9585002311075891,
-0.9585002311075891,
-0.9474188587596711,
-0.9202683247804493,
-0.7773799571080657,
-0.439007106972188,
-0.4238690108334418,
-0.405352361109521,
-0.36691397818474497,
-0.35766409359035184,
-0.3299383265587574,
-0.3040147143617572,
-0.29973283545314305
+0.957110031585769,
+0.957110031585769,
+0.9460699364249197,
+0.9190152013596982,
+0.7775170147852617,
+0.4387912746688535,
+0.4236802924705529,
+0.40564037355399124,
+0.3672246888121769,
+0.3579787042080934,
+0.33026099555654764,
+0.30433999023087077,
+0.30005808355893604
 ],
 "kw:the latest biryani video I watched": [
 1.0,
-0.9944598855144847,
-0.9930844351483584,
-0.9903449173477936,
-0.9573337167721532,
-0.5837821234611466,
-0.4781322027727257,
-0.46164497252598957,
-0.4538205220966816
+0.9944726022874296,
+0.9931002872234416,
+0.9903669881188795,
+0.9574280047438262,
+0.5840693673504423,
+0.4784190453268843,
+0.4619433720521174,
+0.4541238709298323
 ],
 "kw:things to check before signing a rental agreement": [
 1.0,
-0.829132036059804,
-0.4658553301475368,
-0.18674577833392927,
-0.14345303664893427,
-0.14086831151812154,
-0.13364433337580073,
-0.1334888444931492,
-0.1334888444931492,
-0.12876360128427325,
-0.12509113796717794,
-0.12330754481605706,
-0.122271352295938,
-0.122271352295938,
-0.12125242956297108,
-0.12125242956297108,
-0.11330724251030015,
-0.11330724251030015,
-0.10783726081466133,
-0.10543696549568557,
-0.0957257051903405
+0.8277368033344074,
+0.46581913065778835,
+0.18704692159041855,
+0.14371449933517602,
+0.14112858117747998,
+0.13390058493140822,
+0.13383398777897657,
+0.13383398777897657,
+0.12910284968593067,
+0.12534132969565923,
+0.12363941012230678,
+0.12260174561038223,
+0.12260174561038223,
+0.12158135368273132,
+0.12158135368273132,
+0.11354677196615914,
+0.11354677196615914,
+0.1080709295985871,
+0.10574032099725414,
+0.09601078627112378
 ],
 "kw:tiền trọ đóng khi nào và đóng cho ai": [
 1.0,
-0.35777352149835,
-0.1616530857913474,
-0.14714476686280545,
-0.14164405941495786,
-0.14164405941495786,
-0.1403325477872482,
-0.13906930055655398,
-0.13904510045779678,
-0.13532069850007938,
-0.13294666391830653,
-0.12736069839882297,
-0.10982560763768726
+0.35849412466090824,
+0.16183692711226316,
+0.14759336438136106,
+0.1420836628556338,
+0.1420836628556338,
+0.14076991776630604,
+0.13948024460665218,
+0.13925253509030933,
+0.13574921758452752,
+0.13337081568873324,
+0.12777413085216988,
+0.11020134782085404
 ],
 "kw:two pointers": [
 1.0,
 1.0,
-0.829744038038905,
-0.8188264413502858,
-0.8081924163450445,
-0.8081924163450445,
-0.7778854328627998,
-0.768281981648045,
-0.48241097426007823
+0.8298542965254119,
+0.8189569016943374,
+0.8083419998164745,
+0.8083419998164745,
+0.7780865174411331,
+0.7684984587646854,
+0.4828812490863909
 ],
 "kw:what may cause memory leaks": [
 1.0,
-0.9468118609262665,
-0.49601127803555944,
-0.32707335963921536,
-0.20433775258822803,
-0.19029401737015017,
-0.1858685961263108
+0.9473691745061648,
+0.4961182863069824,
+0.32755723536771436,
+0.20459864332027713,
+0.1906791907250295,
+0.18624999687162366
 ],
 "kw:when is the physics lab viva": [
 1.0,
-0.6303233194471525,
-0.5878299050757866,
-0.5686616662716236,
-0.5686616662716236
+0.6306002385628797,
+0.5881601648017987,
+0.5690125855396033,
+0.5690125855396033
 ],
 "kw:xe đạp công cộng của trường tính phí thế nào": [
 1.0,
-0.9516496274468802,
-0.5940507830780092,
-0.5059017772048048,
-0.49679307022404495,
-0.46756709233591626,
-0.4147732136895688,
-0.34856384299813503,
-0.32390647446718324,
-0.12473474646390836
+0.9520728565047574,
+0.5944866715880995,
+0.5058505173875264,
+0.4969512842000683,
+0.4680703416071941,
+0.41536155644593725,
+0.34838198350240496,
+0.32389923755094946,
+0.12487379691639723
 ],
 "kw:zebra": [
 1.0,
-0.9210532680818815,
-0.9210532680818815,
-0.9090916325150202,
-0.9090916325150202,
-0.8750009574068826,
-0.8641985581687381
+0.9212098204947432,
+0.9212098204947432,
+0.9092695684091395,
+0.9092695684091395,
+0.8752364618679936,
+0.8644512620681633
+],
+"kw:اپلیکیشن pomodoro چند تا timer رایگان دارد": [
+1.0,
+0.2886085870125539,
+0.16614265225573863,
+0.15503394724450156,
+0.15048089335538833,
+0.14918334043311623,
+0.1475912428658322,
+0.14481048003804556,
+0.14481048003804556,
+0.14345902611911235,
+0.1408304069022843
 ],
 "kw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [
 1.0,
-0.11822205497532416
+0.1183724157205951
 ],
 "kw:تھریڈ اور پروسیس میں کیا فرق ہے": [
 1.0
 ],
+"kw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [
+1.0,
+0.25779927595880936,
+0.22904337990911244
+],
+"kw:قورمهسبزی را چطور سرخ کنم": [
+1.0
+],
 "kw:इंटरव्यू में अपने बारे में क्या बताएँ": [
 1.0,
-0.9702212222309886
+0.9702833171627566
 ],
 "kw:कम्प्युटरको संख्या प्रणाली": [
 1.0
@@ -23080,28 +24016,28 @@
 ],
 "kw:डायबिटीज़ वाले के लिए मिठाई": [
 1.0,
-0.7035433626524742,
-0.3715694776324395
+0.7034965070621624,
+0.3718207059630085
 ],
 "kw:दिवाली से पहले घर की सफ़ाई": [
 1.0,
-0.46031707312086273,
-0.39747165128507295,
-0.20907801414106386,
-0.16015926047924955,
-0.1530726059652369,
-0.15233661487294062,
-0.14911385258429735,
-0.14178042125657864,
-0.13727947739074514
+0.4598553867521776,
+0.39750255393037953,
+0.20953530794583683,
+0.16054425510367532,
+0.15345004594998987,
+0.15252853684551773,
+0.14948669074010906,
+0.14214401180814237,
+0.13763692710855252
 ],
 "kw:परीक्षेची खूप भीती वाटते काय करू": [
 1.0,
-0.9729731221674498
+0.9730098406598657
 ],
 "kw:पापा की दवाई कब देनी है": [
 1.0,
-0.9798267935967803
+0.9798738829994194
 ],
 "kw:पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए": [
 1.0
@@ -23111,41 +24047,41 @@
 ],
 "kw:ब्याडमिन्टन हल कुन दिन खाली हुन्छ": [
 1.0,
-0.20865040032826446,
-0.20219440012264595,
-0.17785632337674617,
-0.16559043483234193,
-0.15490723376315121,
-0.13247248781663004
+0.2088676429052299,
+0.20262094877481324,
+0.17826558289901875,
+0.16598745338612136,
+0.15529166382479995,
+0.1328246401293304
 ],
 "kw:महीने का बजट कैसे बनाएँ": [
 1.0,
-0.9250171261322103,
-0.3135254276326807
+0.9250807101545325,
+0.3138108284827468
 ],
 "kw:राजमा कितनी देर भिगोना चाहिए": [
 1.0,
-0.9831635820316531
+0.9832071571660543
 ],
 "kw:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব": [],
 "kw:দিদার বাড়ি যাওয়ার ট্রেন কটায়": [
 1.0,
-0.385924264015051
+0.3858812440628359
 ],
 "kw:ஆதார் முகவரி மாற்ற என்ன ஆவணம் வேண்டும்": [
 1.0,
-0.20003115213398517,
-0.19470904109325937,
-0.17366719724304752,
-0.17366719724304752,
-0.14019297799066802,
-0.14019297799066802,
-0.14019297799066802,
-0.14019297799066802,
-0.13704259568055546,
-0.1355199105398588,
-0.12975314342708055,
-0.10424624881513002
+0.20066513660899193,
+0.19533702589860977,
+0.17425126947565103,
+0.17425126947565103,
+0.1406878293920789,
+0.1406878293920789,
+0.1406878293920789,
+0.1406878293920789,
+0.13753168202033386,
+0.13600612232068354,
+0.1302279479748143,
+0.10466071517362313
 ],
 "kw:ஆய்வகத்துக்கு லேப் கோட் எங்கே வாங்கலாம்": [],
 "kw:అక్టోబర్ 2025లో లోగో డిజైన్ పని గురించి ఏమి రాశాను": [
@@ -23159,90 +24095,90 @@
 ],
 "kw:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന": [
 1.0,
-0.6771087512802467,
-0.34329252263903604
+0.6766915288569224,
+0.3435198973479763
 ],
 "kw:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം": [
 1.0,
 1.0,
-0.5273652482848863
+0.527502503407079
 ],
 "kw:മാല": [
 1.0
 ],
 "kw:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [
 1.0,
-0.4748020115067685,
-0.2381930431084743
+0.47496142858771023,
+0.23835032106125392
 ],
 "kw:我怎么用动态规划求背包问题": [
 1.0,
-0.07805796410704523,
-0.06715285648952593
+0.07814981728684517,
+0.06724398669834261
 ],
 "kw:数据结构": [
 1.0,
-0.27887226229433304,
-0.27887226229433304,
-0.13916587879305692,
-0.10846321250911452
+0.27925237525167634,
+0.27925237525167634,
+0.1394857979087589,
+0.10872792839809506
 ],
 "kw:數據庫索引": [
 1.0,
-0.6138719593087328,
-0.2937192422294046,
-0.24821688035299103,
-0.11372779713319586
+0.6142327350974882,
+0.29400817860227585,
+0.24865031947887806,
+0.11396326014224983
 ],
 "kw:缓存穿透": [
 1.0,
-0.13539019571232294,
-0.1210884761885461
+0.13561348337857906,
+0.12130339520607485
 ],
 "kw:虚拟内存缺页是怎么回事": [
 1.0
 ],
 "ph:KSRTC ticket cancel cheythal refund kittumo": [
 1.0,
-0.3866810517251359,
-0.3446006462428692,
-0.28300487036807775
+0.3821368576575117,
+0.34013078488948134,
+0.2788303920844717
 ],
 "ph:Kerala fish curry with kudampuli": [
 1.0,
-0.28146845047970764
+0.27721740012963136
 ],
 "ph:apa yang kucatat tentang jadwal ujian bulan Maret 2025": [],
 "ph:berkas utk daftar beasiswa apa aja yg dibutuhin": [],
 "ph:bike ka mileage kaise badhaye": [
 1.0,
-0.8500083777891025,
-0.7747425928979453,
-0.7679527042260751,
-0.7520533447008243,
-0.6752654260527305,
-0.5668250468545774,
-0.564066831690223,
-0.5406854641277957,
-0.5256956847821589,
-0.5210868770898837,
-0.518125713400976,
-0.5066906494006924,
-0.505598713901478,
-0.5049249845002435,
-0.4997010596686858,
-0.4905535415330382,
-0.4821647103912207,
-0.4763576796891287,
-0.340138239552883,
-0.2810521137956495,
-0.2757043887653127,
-0.24572647759602487,
-0.22303253464679978,
-0.21402308161947747,
-0.16750525644602296,
-0.15300399716988133,
-0.12523363251571032
+0.848064153186787,
+0.7726260625758522,
+0.7681082978442072,
+0.7518545236735236,
+0.6742268595287636,
+0.5717605914511776,
+0.5689058726785964,
+0.5368127891955861,
+0.5292675185286599,
+0.524492300517193,
+0.5213747897009529,
+0.5096287065701247,
+0.5085214931670491,
+0.5078117051237178,
+0.5024376169010429,
+0.4930667644167484,
+0.4844309572931153,
+0.47844184105107646,
+0.3398020852189018,
+0.2800681702237432,
+0.27466723105167146,
+0.2445768614564227,
+0.22173175457365799,
+0.21298053658531274,
+0.1647304340686134,
+0.15172357706277856,
+0.12398729549097598
 ],
 "ph:biryani recipe": [
 1.0
@@ -23252,221 +24188,226 @@
 "ph:conditions for processes getting stuck waiting on each other forever": [],
 "ph:dasaima ghar jana bus ko tikat": [
 1.0,
-0.3464092651103187,
-0.32257934834801366,
-0.2911428808867947,
-0.28930902941669306,
-0.23532966854123066,
-0.11876470924743462,
-0.10850677973814203,
-0.10574241838202383,
-0.1021594309299063,
-0.09423504344772263,
-0.08896184938068684,
-0.06966280213045858,
-0.06778344208973419,
-0.06350064781455902,
-0.0570161816406598,
-0.05454083874698495
+0.3456379959846132,
+0.32318430699950845,
+0.29222467284464515,
+0.2903519370323929,
+0.23286446724030654,
+0.1176996589488338,
+0.10742548454609026,
+0.1047294953107136,
+0.10098577249441848,
+0.0932171935977923,
+0.08766199371621318,
+0.06876780416976884,
+0.06689868433545142,
+0.06264212694802453,
+0.05620504921366055,
+0.053750227008365604
 ],
 "ph:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [
 1.0,
-0.9857417023172645
+0.985628691744623
 ],
 "ph:git rebase 冲突": [],
 "ph:good answer for tell me about yourself": [],
 "ph:graph BFS DFS hindi mein": [
 1.0,
-0.84521154633276,
-0.8268071870570312,
-0.7638133830679705
+0.8416946049455644,
+0.8229985082048733,
+0.7590231598257281
 ],
 "ph:gym workout thudakkakkarkku": [
 1.0
 ],
 "ph:hailmet kitne ka milega": [
 1.0,
-0.7513852817411895,
-0.7477289819889611,
-0.6968640542828903,
-0.6907546025471774,
-0.6868292735148447,
-0.6716709123357453,
-0.6702234387858848,
-0.6693303407148431,
-0.6502795052183105,
-0.6391592410628153,
-0.6314614206782292,
-0.6281939110598728,
-0.6192876737073549,
-0.450888450282199,
-0.4039008722505391,
-0.3725636735359017,
-0.365474710370121,
-0.32573588556881217,
-0.2956527147362136,
-0.2837097520198794,
-0.2028226384119445,
-0.16601014505880016,
-0.16181450507971734
+0.7592557596601838,
+0.7554649043569333,
+0.7028281029722767,
+0.6964869667816251,
+0.6923471430889401,
+0.6767492138089712,
+0.6752789163347707,
+0.6743363703319596,
+0.6547561800827505,
+0.6432884672043738,
+0.635335363982445,
+0.6320347437856102,
+0.6228604115397647,
+0.4512320264888735,
+0.4036593475440907,
+0.3719098072152167,
+0.3647377596217269,
+0.32477997524993163,
+0.294443363667857,
+0.28282239370063905,
+0.20147768398794408,
+0.16464595432728604,
+0.16045558819280362
 ],
 "ph:hostel er bhara kobe dite hobe": [
 1.0,
-0.7763804653235225,
-0.3507568046004145,
-0.2439659568818491,
-0.24138196628287178,
-0.22131182633061092,
-0.17050354535664333,
-0.15973053670677576
+0.7791719619676374,
+0.3484695633011311,
+0.2415105841907123,
+0.23899612455285732,
+0.21894042296609784,
+0.1684513249648344,
+0.15773328560690722
 ],
 "ph:how do I pick items to get the most value without crossing a weight limit": [
 1.0,
-0.7940907193949021,
-0.6103956173485755,
-0.3682722819441423
+0.7922761481295272,
+0.6077618416295046,
+0.3657025992109539
+],
+"ph:how much do I earn per hour at the cafe job": [
+1.0,
+0.9604610928600589,
+0.708382915884099
 ],
 "ph:how to prepare for the driving licence written test": [
 1.0
 ],
 "ph:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [
 1.0,
-0.985942143421147,
-0.985942143421147,
-0.8862697222559187
+0.9858323001267713,
+0.9858323001267713,
+0.8854715399341834
 ],
 "ph:innale njan enthokke kandu": [
 1.0,
-0.8266920434162114,
-0.32545322715631764,
-0.3051692798897423,
-0.2616782021350116
+0.8282988999873038,
+0.3220558913362337,
+0.3017510367225197,
+0.2583204105766377
 ],
 "ph:internship certificate mail la eppadi ketkanum": [],
 "ph:library book return korar last date kobe": [
 1.0,
-0.2226174655912481,
-0.1894041718647578
+0.21903680108141257,
+0.18614956529585405
 ],
 "ph:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [
 1.0,
-0.7378263773564736,
-0.6881378266815761,
-0.6612230632501848,
-0.5816050480102027,
-0.5622616067577161,
-0.4687261977908719
+0.7321793517998403,
+0.6859074257726324,
+0.6587873957584122,
+0.5787029131518732,
+0.5592778401214602,
+0.4655219780219779
 ],
 "ph:mapishi ya pilau na kachumbari": [
 1.0,
-0.7906404419118565,
-0.7095554873200034,
-0.6573968335933537,
-0.546036193481009,
-0.49560299578699296,
-0.4779453301521713,
-0.438855736639901,
-0.40181582016645195,
-0.39166057020434164,
-0.33903336700462255
+0.7914281391794549,
+0.7146149832206832,
+0.66144884130534,
+0.5489962462929969,
+0.49776774568008747,
+0.4798569829657991,
+0.44025377003377036,
+0.4018167223049256,
+0.39159017776397514,
+0.3394105973934945
 ],
 "ph:marina beach ku saturday poga plan": [
 1.0,
-0.9951339215165945,
-0.9274390531952438,
-0.9193081356963604,
-0.9140840128292788,
-0.8939101266121136,
-0.8919837200334456,
-0.8907951180036425,
-0.8815790029774166,
-0.8654408344430357,
-0.850641151210319,
-0.8403963133466494,
-0.8360476659912147,
-0.8241945760133549,
-0.6000762341755651,
-0.5375416341860959,
-0.49583573512720097,
-0.4864012102063064,
-0.43351379576398213,
-0.393476851251459,
-0.3775822589476828,
-0.2699316094426849,
-0.22093877680715795,
-0.21535490381811
+0.995007143172747,
+0.9256803047326738,
+0.9173285258887576,
+0.9118760500398579,
+0.8913323411756013,
+0.8893958428935749,
+0.8881544351191604,
+0.8787552419900311,
+0.8623657729982798,
+0.8472618864192577,
+0.8367870192605438,
+0.832439840915381,
+0.82035651836021,
+0.5943083351660436,
+0.5316513472676907,
+0.48983468677494196,
+0.48038853177086294,
+0.4277609634404246,
+0.3878052420697336,
+0.3724995037603935,
+0.265362075196003,
+0.21685176863324132,
+0.21133272438343823
 ],
 "ph:model memorises the training data and fails on new data": [
 1.0,
-0.9424566407183518,
-0.6627755446147403,
-0.5638931016781096
+0.9418414029736946,
+0.6602480156078788,
+0.561115212083357
 ],
 "ph:my most recent mock interview": [
 1.0,
-0.8548006783990773,
-0.8125393692129588
+0.8515133707659838,
+0.8085582532098259
 ],
 "ph:n-en-001": [
 1.0,
-0.991544224627591,
-0.9186568848899367,
-0.8470072497054183,
-0.7855571073464745,
-0.7630397393284523,
-0.6925635795401897,
-0.6678884742193334,
-0.6132640489520087,
-0.5126390558528725,
-0.4737706677164653,
-0.4552641918162905
+0.9944739339422259,
+0.9204867610665709,
+0.8465972046731332,
+0.784556214083695,
+0.7639952556129248,
+0.6927045470066246,
+0.667779535532462,
+0.6126668330478797,
+0.5113759917712588,
+0.47233125520313074,
+0.4527606532835712
 ],
 "ph:pappu charu ela cheyali": [
 1.0,
-0.9791335074760887,
-0.38856829979515306,
-0.3587555994210575,
-0.3520037728969557,
-0.33190028496802176,
-0.2694364293634887,
-0.26326775286423426
+0.9786386436102653,
+0.38469411088123073,
+0.3548630845170515,
+0.34811446815948016,
+0.3276742689286422,
+0.2652050748784929,
+0.2591999112317895
 ],
 "ph:phat bao nhieu neu tra sach thu vien tre": [
 1.0,
-0.9424566407183518,
-0.9247194855216473,
-0.8170770228823548
+0.9418414029736945,
+0.9239299137947156,
+0.8153838537197176
 ],
 "ph:playbook": [],
 "ph:puttu recipe": [
 1.0,
-0.8891373636973777
+0.886511241747794
 ],
 "ph:ratiba ya basi la chuo asubuhi": [],
 "ph:recursion samjhao base case": [
 1.0,
-0.3741565858807497,
-0.30071406634893266,
-0.29118794064589537,
-0.24798183497830575
+0.36947021486275466,
+0.29628737192076104,
+0.2868187635890749,
+0.24394197618935037
 ],
 "ph:running plan for a complete beginner": [],
 "ph:semester padikkan ulla timetable": [
 1.0,
-0.38352780047204815,
-0.3288694895258834
+0.3788515584266948,
+0.3243239565416186
 ],
 "ph:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "ph:teaching amma to video call": [
 1.0,
-0.39213473805290977,
-0.357206659796737,
-0.2573587406061744
+0.38677150673067967,
+0.3519793132738883,
+0.2532204432375783
 ],
 "ph:the latest biryani video I watched": [
 1.0,
-0.8332824677541406,
-0.21445252647041074
+0.8318219166573559,
+0.21063431443070757
 ],
 "ph:things to check before signing a rental agreement": [],
 "ph:tiền trọ đóng khi nào và đóng cho ai": [],
@@ -23475,250 +24416,253 @@
 "ph:when is the physics lab viva": [],
 "ph:xe đạp công cộng của trường tính phí thế nào": [
 1.0,
-0.7726974712683591,
-0.7544353032005944,
-0.6496683899330901,
-0.6242582608195321,
-0.6122842883572404,
-0.600761019298604,
-0.5932053453457878,
-0.5789684961694085,
-0.530829113907302,
-0.5056054275298649,
-0.44874359884422926,
-0.436471880646566
+0.7763081038503573,
+0.7577465751709132,
+0.6523178307921068,
+0.6265258966546897,
+0.6143799409379949,
+0.6026959571705071,
+0.5943273409848278,
+0.5806123417269947,
+0.5318894267213546,
+0.506392629685723,
+0.4489972793225026,
+0.43662532616615696
 ],
 "ph:zebra": [],
+"ph:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "ph:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "ph:تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"ph:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
+"ph:قورمهسبزی را چطور سرخ کنم": [],
 "ph:इंटरव्यू में अपने बारे में क्या बताएँ": [
 1.0,
-0.9505600425291331,
-0.5100316875228372,
-0.5100316875228372,
-0.5091482044356271,
-0.5069317182577806,
-0.5069317182577806,
-0.5069317182577806,
-0.5008434715608597,
-0.5008434715608597,
-0.4948997289782997,
-0.20551237933554176
+0.9495543827837754,
+0.5135910128179578,
+0.5135910128179578,
+0.5124538599664465,
+0.5103842418622548,
+0.5103842418622548,
+0.5103842418622548,
+0.5040893532957338,
+0.5040893532957338,
+0.4979478505337914,
+0.20510172245489872
 ],
 "ph:कम्प्युटरको संख्या प्रणाली": [
 1.0
 ],
 "ph:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते": [
 1.0,
-0.3560933474466258
+0.35137919639212334
 ],
 "ph:छुट्टी के लिए आवेदन पत्र": [
 1.0,
-0.5210722874578684,
-0.19619911776365095,
-0.19257483460744296,
-0.1910523062889394
+0.5227895021145702,
+0.19421894760612368,
+0.19059431609227948,
+0.1892932633274037
 ],
 "ph:डायनामिक प्रोग्रामिंग क्या है": [
 1.0,
-0.6007877842459968,
-0.5935287362362034,
-0.5935287362362034,
-0.5931670856460896,
-0.5899645980714653,
-0.5802261708704941,
-0.21100079450647355
+0.6045130357146938,
+0.5970109337083015,
+0.5970109337083015,
+0.5946481632389731,
+0.5933292787977031,
+0.5813385416661112,
+0.21055085854458638
 ],
 "ph:डायबिटीज़ वाले के लिए मिठाई": [
 1.0,
-0.9148528269062269,
-0.2562735626733467
+0.9220104787863977,
+0.25401191906805404
 ],
 "ph:दिवाली से पहले घर की सफ़ाई": [
 1.0,
-0.4791987362031712,
-0.4640387857535757,
-0.4543266080222458,
-0.42829487358357066,
-0.15280946781776777,
-0.1461817252435748,
-0.12798971893830363,
-0.11272583476008309,
-0.10931685261406247,
-0.10457319951717033,
-0.09885370696593197,
-0.09445860635849705,
-0.09135860059975368
+0.4800323524641284,
+0.46742758822147845,
+0.45758017494262165,
+0.4306887361230456,
+0.15142384072620085,
+0.1448809682071986,
+0.12626235803567987,
+0.11151069503064027,
+0.10811010200397797,
+0.10338108909749708,
+0.09768383412305193,
+0.09325831964217418,
+0.0902254480594267
 ],
 "ph:परीक्षेची खूप भीती वाटते काय करू": [
 1.0,
-0.4808456911491552,
-0.17252434720511534,
-0.1674915373386062,
-0.1513051942985595,
-0.1422738391353652,
-0.12571237735862106,
-0.10627266507658562
+0.48088653300539425,
+0.17001669827541765,
+0.16516904434338725,
+0.14871330847276024,
+0.1400401974600954,
+0.12358785463683283,
+0.10432734267965288
 ],
 "ph:पापा की दवाई कब देनी है": [
 1.0,
-0.46305766374585905
+0.46289037531458566
 ],
 "ph:पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए": [
 1.0,
-0.9918584909335622,
-0.9798014720761138,
-0.8545365468108832,
-0.39523469111774434
+0.9920359099019566,
+0.9796477182728495,
+0.8512365832319742,
+0.3922299964087054
 ],
 "ph:पीएमपी पासासाठी कोणती कागदपत्रे लागतात": [
 1.0
 ],
 "ph:ब्याडमिन्टन हल कुन दिन खाली हुन्छ": [
 1.0,
-0.403997736063164,
-0.403997736063164,
-0.23920153844820424,
-0.23920153844820424,
-0.17678892512913533,
-0.1608974032661961,
-0.15950230058733975,
-0.15709470488892432,
-0.14793045267094948,
-0.1452951715157947,
-0.13527927916314003,
-0.12998817372659804,
-0.12749485499889307,
-0.12521895165410815,
-0.12509538542947815,
-0.12352208104563095,
-0.12055756757386836,
-0.11053359067628943,
-0.10528130787501562,
-0.0934410716626874,
-0.09088575387657186
+0.4086815789071359,
+0.4086815789071359,
+0.23939096512194058,
+0.23939096512194058,
+0.17582493594134452,
+0.16033350816877998,
+0.15844512140366715,
+0.15649993359266764,
+0.14683382357314495,
+0.1441921239097235,
+0.13472538252944444,
+0.1293984881402197,
+0.12688994329769962,
+0.12447681106638968,
+0.12409817725626664,
+0.12274841278623129,
+0.11991580813527629,
+0.10985290160072154,
+0.10458696286387925,
+0.09273290925981531,
+0.09017768841049247
 ],
 "ph:महीने का बजट कैसे बनाएँ": [
 1.0,
-0.950752204186165,
-0.6985527792670105,
-0.36612750310976155,
-0.31037746431487045,
-0.27542806148286475,
-0.23808256959483132,
-0.19660122213877487
+0.9502855137157532,
+0.7022560987604284,
+0.3660591271287808,
+0.310123081972509,
+0.2750931676187001,
+0.23599483118275283,
+0.19451488434407296
 ],
 "ph:राजमा कितनी देर भिगोना चाहिए": [
 1.0,
-0.22152939359441987,
-0.2194507262913035,
-0.1823753427646866,
-0.029188288512117338
+0.22175529631550733,
+0.21971410598326716,
+0.18171684661425358,
+0.02853092879803227
 ],
 "ph:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব": [
 1.0,
-0.8996331275176837,
-0.22359865611743057
+0.8969770857000362,
+0.2192774022244199
 ],
 "ph:দিদার বাড়ি যাওয়ার ট্রেন কটায়": [
 1.0,
-0.4810359860978687,
-0.48002572433695795,
-0.2807879828905652,
-0.13291192771571447,
-0.11717183757921419,
-0.09712326693600276,
-0.07949530564671352,
-0.07557612414008585,
-0.0746559744779363,
-0.0703720290212559,
-0.06445434781900215,
-0.04439031633974956
+0.4833067912209378,
+0.47975742441757646,
+0.28073048296903086,
+0.13183848676453241,
+0.11552827357924521,
+0.09602602745502843,
+0.07847170275958391,
+0.07457650811355525,
+0.07366239085730016,
+0.06940853522718975,
+0.06353784209988662,
+0.04367982568452562
 ],
 "ph:ஆதார் முகவரி மாற்ற என்ன ஆவணம் வேண்டும்": [
 1.0,
-0.16477838514640264,
-0.16059659907167673,
-0.15283902682130965,
-0.15112884991649783,
-0.13643161695116812,
-0.13342660734977876,
-0.10647529280050218,
-0.10172609573481128,
-0.09711159305826313,
-0.09028568882147818,
-0.08147621113185655,
-0.07440511693152915,
-0.06785219054303533,
-0.06340042341267708,
-0.06187517583436672,
-0.05903473467476174,
-0.05407042222671005,
-0.050862592914006285,
-0.037238808994043804
+0.16561385574643758,
+0.16139605620396189,
+0.1535737253305452,
+0.1514845166014304,
+0.1365680718587123,
+0.1331422931959123,
+0.10633645269066307,
+0.1012305662849245,
+0.09659992581991346,
+0.08975693203594987,
+0.08125807785582094,
+0.07414920473826772,
+0.06751387501030541,
+0.06310730395823747,
+0.06157896914152707,
+0.05873411937186343,
+0.053766286672239975,
+0.05055901069759842,
+0.036962256695083226
 ],
 "ph:ஆய்வகத்துக்கு லேப் கோட் எங்கே வாங்கலாம்": [
 1.0,
-0.35753267382880694,
-0.35753267382880694,
-0.07626166413345789,
-0.07433427296831922
+0.3601829099076543,
+0.3601829099076543,
+0.07532509796323893,
+0.07340801630234192
 ],
 "ph:అక్టోబర్ 2025లో లోగో డిజైన్ పని గురించి ఏమి రాశాను": [
 1.0,
-0.25544731824625555,
-0.25532177032788833,
-0.25376043649887386,
-0.22667111228955425,
-0.1342786616829209,
-0.12746314838535375,
-0.1233617550359553,
-0.12094219518324342,
-0.11844534385178955,
-0.08994752830344346,
-0.08994752830344346,
-0.0862101947049875,
-0.0780977599416495,
-0.0766551010799768,
-0.07392398331922896,
-0.06572771873668436,
-0.06274617568381319,
-0.05597512130861904
+0.25696192623159914,
+0.2569449340558787,
+0.2553305355612484,
+0.22736973487309223,
+0.1336623071184264,
+0.12685417122581735,
+0.12145412732797385,
+0.12014716283583855,
+0.11785007004240057,
+0.08915143407413159,
+0.08915143407413159,
+0.08540424410664142,
+0.07728335884227971,
+0.07584105003869403,
+0.07311212462511664,
+0.06493443808519793,
+0.06196410958062599,
+0.05522733223947126
 ],
 "ph:చదరంగం ఎలా నేర్చుకోవాలి": [
 1.0,
-0.22862687153598044
+0.22520663858907883
 ],
 "ph:ఫోటోగ్రఫీ క్లబ్ ఎప్పుడు కలుస్తుంది": [
 1.0
 ],
 "ph:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന": [
 1.0,
-0.7961897999521201,
-0.25373587526180236
+0.7989369301520005,
+0.2513707100984935
 ],
 "ph:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം": [
 1.0,
-0.924806830440617,
-0.9135585195230917,
-0.8812255025684439,
-0.7949775945104862
+0.9290751418557222,
+0.9178699103054362,
+0.8845248155083715,
+0.795801090893738
 ],
 "ph:മാല": [
 1.0,
-0.9939220065323533,
-0.9250792917184208,
-0.9148235643626581,
-0.33973063687321525
+0.9937561778230734,
+0.9229856874037752,
+0.9125782263065909,
+0.3344850388493967
 ],
 "ph:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [
 1.0,
-0.5412073576183494,
-0.4849928326297719,
-0.2579070976220526,
-0.2548096350276694,
-0.08739959854316093,
-0.06514653430722407
+0.541592455556523,
+0.48400882634519027,
+0.25842846895930255,
+0.2552411087685181,
+0.08591627621833736,
+0.06408715983703074
 ],
 "ph:我怎么用动态规划求背包问题": [],
 "ph:数据结构": [],
@@ -23727,10 +24671,10 @@
 "ph:虚拟内存缺页是怎么回事": [],
 "phon:KSRTC ticket cancel cheythal refund kittumo:0": [],
 "phon:KSRTC ticket cancel cheythal refund kittumo:1": [
--2.4303448969724952,
--2.9593074529089405,
--3.320678967799647,
--8.58764336391658
+-2.4023261412680292,
+-2.930473503557215,
+-3.292386299175546,
+-8.615725578939918
 ],
 "phon:KSRTC ticket cancel cheythal refund kittumo:2": [],
 "phon:KSRTC ticket cancel cheythal refund kittumo:3": [],
@@ -23738,11 +24682,11 @@
 "phon:KSRTC ticket cancel cheythal refund kittumo:5": [],
 "phon:Kerala fish curry with kudampuli:0": [],
 "phon:Kerala fish curry with kudampuli:1": [
--3.035973321705205
+-2.9968025830584164
 ],
 "phon:Kerala fish curry with kudampuli:2": [],
 "phon:Kerala fish curry with kudampuli:3": [
--10.786194035356308
+-10.81029755584268
 ],
 "phon:apa yang kucatat tentang jadwal ujian bulan Maret 2025:0": [],
 "phon:apa yang kucatat tentang jadwal ujian bulan Maret 2025:1": [],
@@ -23755,48 +24699,48 @@
 "phon:berkas utk daftar beasiswa apa aja yg dibutuhin:2": [],
 "phon:berkas utk daftar beasiswa apa aja yg dibutuhin:3": [],
 "phon:bike ka mileage kaise badhaye:0": [
--10.780081990591452
+-10.804510260129476
 ],
 "phon:bike ka mileage kaise badhaye:1": [
--5.135174843896707,
--5.197775110987141,
--5.036175416293271,
--3.284605410067951,
--5.5854376718962095,
--2.972115916055972,
--5.462166744405492,
--5.617359259250196,
--3.0297648303461404,
--5.450395590195523,
--1.3500288264989568,
--1.6493956343795433,
--3.6667181105155153,
--5.1086027800383125,
--1.315909014632236,
--5.288207398501161,
--5.386818394013864,
--2.4043090100619304,
--5.443132732010742,
--2.6489515757443813,
--2.3071863677370135,
--6.080686693793752,
--5.667042584051792,
--6.110420479413185
+-5.169329780511592,
+-5.234039248397808,
+-5.067828830260387,
+-3.284325735249334,
+-5.633199264696793,
+-2.9676449160191374,
+-5.506288588993426,
+-5.666882442296924,
+-3.0259994187181216,
+-5.494325690419743,
+-1.3396220062579551,
+-1.6392989450783362,
+-3.671395116161015,
+-5.142474681228738,
+-1.305527596158621,
+-5.3273449150696015,
+-5.428592386882321,
+-2.3957030172875986,
+-5.486656778223052,
+-2.6425332089961846,
+-2.3011503927438928,
+-6.146749338403808,
+-5.718476334296174,
+-6.177593176671946
 ],
 "phon:bike ka mileage kaise badhaye:2": [],
 "phon:bike ka mileage kaise badhaye:3": [
--2.54402822435068,
--8.278593116453516,
--8.107196717173421,
--7.847250990623923
+-2.5156735533830967,
+-8.299033984948323,
+-8.123419915155345,
+-7.857390248196035
 ],
 "phon:bike ka mileage kaise badhaye:4": [
--3.3156132567499936,
--2.1708138782217916,
--1.8057203983431747
+-3.280017390083846,
+-2.1422163402046626,
+-1.7798316650499157
 ],
 "phon:biryani recipe:0": [
--12.016673420896902
+-12.077021158565012
 ],
 "phon:biryani recipe:1": [],
 "phon:bonsai pruning schedule:0": [],
@@ -23819,40 +24763,40 @@
 "phon:conditions for processes getting stuck waiting on each other forever:7": [],
 "phon:dasaima ghar jana bus ko tikat:0": [],
 "phon:dasaima ghar jana bus ko tikat:1": [
--9.648415643027954,
--2.577005974881174
+-9.671315766141504,
+-2.543835072099491
 ],
 "phon:dasaima ghar jana bus ko tikat:2": [
--2.729757437581873,
--7.604279519651743,
--8.380571026615222,
--3.0630977870387937,
--8.433693193346194,
--7.921509919798535
+-2.7050396225804167,
+-7.627631188726218,
+-8.4256290481609,
+-3.039111386368101,
+-8.479973363616537,
+-7.95293970070767
 ],
 "phon:dasaima ghar jana bus ko tikat:3": [
--3.4962427364968245,
--9.344330337702887,
--2.80997157315833
+-3.465032437264798,
+-9.378380984112447,
+-2.7786958546543175
 ],
 "phon:dasaima ghar jana bus ko tikat:4": [
--1.579913955301878,
--1.8394575873382137,
--1.6516185508255474,
--1.9635196039570963,
--3.4403215250840766,
--2.0179600420506767,
--3.1431745365785098
+-1.5597604708812485,
+-1.8177916422612828,
+-1.6309961633047363,
+-1.9413113057952194,
+-3.415488374328591,
+-1.9955506903554872,
+-3.11734542691657
 ],
 "phon:dasaima ghar jana bus ko tikat:5": [
--2.4303448969724952,
--2.9593074529089405,
--3.320678967799647,
--8.58764336391658
+-2.4023261412680292,
+-2.930473503557215,
+-3.292386299175546,
+-8.615725578939918
 ],
 "phon:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:0": [
--2.6515563732942007,
--2.6137496932012176
+-2.6180176487192326,
+-2.580393310071471
 ],
 "phon:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:1": [],
 "phon:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:2": [],
@@ -23867,86 +24811,95 @@
 "phon:graph BFS DFS hindi mein:1": [],
 "phon:graph BFS DFS hindi mein:2": [],
 "phon:graph BFS DFS hindi mein:3": [
--7.458631577269153,
--8.073765569446532,
--8.253483990590173,
--9.764992002772255
+-7.460376732674367,
+-8.089185214120565,
+-8.272947624147823,
+-9.828918440890883
 ],
 "phon:graph BFS DFS hindi mein:4": [],
 "phon:gym workout thudakkakkarkku:0": [],
 "phon:gym workout thudakkakkarkku:1": [],
 "phon:gym workout thudakkakkarkku:2": [
--12.261282298776555
+-12.329564733974664
 ],
 "phon:hailmet kitne ka milega:0": [],
 "phon:hailmet kitne ka milega:1": [
--2.7453883817875897
+-2.7077873482372663
 ],
 "phon:hailmet kitne ka milega:2": [
--5.135174843896707,
--5.197775110987141,
--5.036175416293271,
--3.284605410067951,
--5.5854376718962095,
--2.972115916055972,
--5.462166744405492,
--5.617359259250196,
--3.0297648303461404,
--5.450395590195523,
--1.3500288264989568,
--1.6493956343795433,
--3.6667181105155153,
--5.1086027800383125,
--1.315909014632236,
--5.288207398501161,
--5.386818394013864,
--2.4043090100619304,
--5.443132732010742,
--2.6489515757443813,
--2.3071863677370135,
--6.080686693793752,
--5.667042584051792,
--6.110420479413185
+-5.169329780511592,
+-5.234039248397808,
+-5.067828830260387,
+-3.284325735249334,
+-5.633199264696793,
+-2.9676449160191374,
+-5.506288588993426,
+-5.666882442296924,
+-3.0259994187181216,
+-5.494325690419743,
+-1.3396220062579551,
+-1.6392989450783362,
+-3.671395116161015,
+-5.142474681228738,
+-1.305527596158621,
+-5.3273449150696015,
+-5.428592386882321,
+-2.3957030172875986,
+-5.486656778223052,
+-2.6425332089961846,
+-2.3011503927438928,
+-6.146749338403808,
+-5.718476334296174,
+-6.177593176671946
 ],
 "phon:hailmet kitne ka milega:3": [],
 "phon:hostel er bhara kobe dite hobe:0": [
--9.847769299096155,
--10.021542031836896
+-9.875913053096628,
+-10.05487730300333
 ],
 "phon:hostel er bhara kobe dite hobe:1": [],
 "phon:hostel er bhara kobe dite hobe:2": [
--3.149119794262144,
--2.200864811374125,
--4.527579218252331,
--2.0618064967770393
+-3.1165896746104025,
+-2.173791520645222,
+-4.496849057524936,
+-2.035479856554318
 ],
 "phon:hostel er bhara kobe dite hobe:3": [],
 "phon:hostel er bhara kobe dite hobe:4": [
--3.060260306801847,
--3.1157655671091824,
--2.8566996064108827
+-3.0286546082086123,
+-3.0841416600820817,
+-2.825331501960797
 ],
 "phon:how do I pick items to get the most value without crossing a weight limit:0": [],
 "phon:how do I pick items to get the most value without crossing a weight limit:1": [],
 "phon:how do I pick items to get the most value without crossing a weight limit:2": [
--2.2318765673418386,
--1.346566477726294
+-2.2008450401412283,
+-1.3242929985242933
 ],
 "phon:how do I pick items to get the most value without crossing a weight limit:3": [],
 "phon:how do I pick items to get the most value without crossing a weight limit:4": [
--2.9035471726675257,
--3.6564426478627423
+-2.8690136688377734,
+-3.621229385248041
 ],
 "phon:how do I pick items to get the most value without crossing a weight limit:5": [],
 "phon:how do I pick items to get the most value without crossing a weight limit:6": [],
 "phon:how do I pick items to get the most value without crossing a weight limit:7": [],
 "phon:how do I pick items to get the most value without crossing a weight limit:8": [],
+"phon:how much do I earn per hour at the cafe job:0": [],
+"phon:how much do I earn per hour at the cafe job:1": [
+-3.465032437264798,
+-3.328028841490901,
+-2.4545697815426237
+],
+"phon:how much do I earn per hour at the cafe job:2": [],
+"phon:how much do I earn per hour at the cafe job:3": [],
+"phon:how much do I earn per hour at the cafe job:4": [],
 "phon:how to prepare for the driving licence written test:0": [],
 "phon:how to prepare for the driving licence written test:1": [],
 "phon:how to prepare for the driving licence written test:2": [],
 "phon:how to prepare for the driving licence written test:3": [],
 "phon:how to prepare for the driving licence written test:4": [
--10.786194035356308
+-10.81029755584268
 ],
 "phon:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào:0": [],
 "phon:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào:1": [],
@@ -23954,22 +24907,22 @@
 "phon:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào:3": [],
 "phon:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào:4": [],
 "phon:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào:5": [
--2.29368313697735,
--2.0618064967770393,
--2.29368313697735,
--2.3263871539342436
+-2.2661843981996377,
+-2.035479856554318,
+-2.2661843981996377,
+-2.2987524327496898
 ],
 "phon:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào:6": [],
 "phon:innale njan enthokke kandu:0": [],
 "phon:innale njan enthokke kandu:1": [],
 "phon:innale njan enthokke kandu:2": [
--11.107495254001858
+-11.140238984530667
 ],
 "phon:innale njan enthokke kandu:3": [
--3.3896663280424773,
--3.6149701760383866,
--9.182477948766666,
--2.9065893882903797
+-3.3615786629187587,
+-3.587779595861683,
+-9.227447696482429,
+-2.877751108405827
 ],
 "phon:internship certificate mail la eppadi ketkanum:0": [],
 "phon:internship certificate mail la eppadi ketkanum:1": [],
@@ -23978,90 +24931,90 @@
 "phon:internship certificate mail la eppadi ketkanum:4": [],
 "phon:library book return korar last date kobe:0": [],
 "phon:library book return korar last date kobe:1": [
--11.107495254001858
+-11.140238984530667
 ],
 "phon:library book return korar last date kobe:2": [],
 "phon:library book return korar last date kobe:3": [],
 "phon:library book return korar last date kobe:4": [
--2.47272244251271,
--2.1038059400759495
+-2.4401223104540413,
+-2.07375064426231
 ],
 "phon:library book return korar last date kobe:5": [],
 "phon:maelezo ya Oktoba 2025 kuhusu kazi ya muda:0": [],
 "phon:maelezo ya Oktoba 2025 kuhusu kazi ya muda:1": [
--3.284275701857698
+-3.244132548079631
 ],
 "phon:maelezo ya Oktoba 2025 kuhusu kazi ya muda:2": [],
 "phon:maelezo ya Oktoba 2025 kuhusu kazi ya muda:3": [],
 "phon:maelezo ya Oktoba 2025 kuhusu kazi ya muda:4": [
--2.086434030380222,
--2.943292496428725,
--4.451285292381099,
--2.502786820631187,
--2.5888899961824188,
--3.0630977870387937
+-2.0626298693552405,
+-2.9189482434745546,
+-4.430789450842772,
+-2.478042354100296,
+-2.5641107627653006,
+-3.039111386368101
 ],
 "phon:mapishi ya pilau na kachumbari:0": [],
 "phon:mapishi ya pilau na kachumbari:1": [
--2.0618064967770393,
--2.3600372678414767,
--2.115266461708791,
--2.2309581573582222
+-2.035479856554318,
+-2.33227020682683,
+-2.0886372813245755,
+-2.203740529362675
 ],
 "phon:mapishi ya pilau na kachumbari:2": [
--2.9042314730770435
+-2.8657147584170426
 ],
 "phon:mapishi ya pilau na kachumbari:3": [
--2.3102545361662017,
--3.460713601464306,
--2.5160326613880573,
--2.6089873586270405,
--3.7352907718459014,
--2.874481264752213,
--1.784762756050791,
--1.9311856063043695
+-2.2884324775274716,
+-3.438201132383137,
+-2.4942893829235087,
+-2.58738925822843,
+-3.714557938719113,
+-2.85367423420632,
+-1.7642511822958253,
+-1.9100910391630666
 ],
 "phon:mapishi ya pilau na kachumbari:4": [],
 "phon:marina beach ku saturday poga plan:0": [],
 "phon:marina beach ku saturday poga plan:1": [],
 "phon:marina beach ku saturday poga plan:2": [
--5.135174843896707,
--5.197775110987141,
--5.036175416293271,
--3.284605410067951,
--5.5854376718962095,
--2.972115916055972,
--5.462166744405492,
--5.617359259250196,
--3.0297648303461404,
--5.450395590195523,
--1.3500288264989568,
--1.6493956343795433,
--3.6667181105155153,
--5.1086027800383125,
--1.315909014632236,
--5.288207398501161,
--5.386818394013864,
--2.4043090100619304,
--5.443132732010742,
--2.6489515757443813,
--2.3071863677370135,
--6.080686693793752,
--5.667042584051792,
--6.110420479413185
+-5.169329780511592,
+-5.234039248397808,
+-5.067828830260387,
+-3.284325735249334,
+-5.633199264696793,
+-2.9676449160191374,
+-5.506288588993426,
+-5.666882442296924,
+-3.0259994187181216,
+-5.494325690419743,
+-1.3396220062579551,
+-1.6392989450783362,
+-3.671395116161015,
+-5.142474681228738,
+-1.305527596158621,
+-5.3273449150696015,
+-5.428592386882321,
+-2.3957030172875986,
+-5.486656778223052,
+-2.6425332089961846,
+-2.3011503927438928,
+-6.146749338403808,
+-5.718476334296174,
+-6.177593176671946
 ],
 "phon:marina beach ku saturday poga plan:3": [],
 "phon:marina beach ku saturday poga plan:4": [],
 "phon:marina beach ku saturday poga plan:5": [],
 "phon:model memorises the training data and fails on new data:0": [
--3.516173319210271,
--3.730859508327302
+-3.4808256382104035,
+-3.6957662162868647
 ],
 "phon:model memorises the training data and fails on new data:1": [],
 "phon:model memorises the training data and fails on new data:2": [],
 "phon:model memorises the training data and fails on new data:3": [
--2.47272244251271,
--2.1038059400759495
+-2.4401223104540413,
+-2.07375064426231
 ],
 "phon:model memorises the training data and fails on new data:4": [],
 "phon:model memorises the training data and fails on new data:5": [],
@@ -24069,57 +25022,57 @@
 "phon:my most recent mock interview:1": [],
 "phon:my most recent mock interview:2": [],
 "phon:my most recent mock interview:3": [
--8.150678576855423,
--8.57460677094011,
--10.031118350302616
+-8.155190097931252,
+-8.588439215058926,
+-10.086088498332265
 ],
 "phon:n-en-001:0": [
--2.3102545361662017,
--3.460713601464306,
--2.5160326613880573,
--2.6089873586270405,
--3.7352907718459014,
--2.874481264752213,
--1.784762756050791,
--1.9311856063043695
+-2.2884324775274716,
+-3.438201132383137,
+-2.4942893829235087,
+-2.58738925822843,
+-3.714557938719113,
+-2.85367423420632,
+-1.7642511822958253,
+-1.9100910391630666
 ],
 "phon:n-en-001:1": [
--1.7150461796920566,
--2.9593074529089405,
--3.1907990434814026,
--3.767144902940482
+-1.6911510916402217,
+-2.930473503557215,
+-3.162208943023629,
+-3.7351988945493173
 ],
 "phon:n-en-001:2": [],
 "phon:pappu charu ela cheyali:0": [
--8.993032871607843,
--9.184685033187327
+-9.00008518665422,
+-9.196535662491607
 ],
 "phon:pappu charu ela cheyali:1": [
--3.23304378455214,
--3.295057184574735,
--3.5688774474995886
+-3.2014471210579583,
+-3.2635110120628377,
+-3.537853109869739
 ],
 "phon:pappu charu ela cheyali:2": [
--2.474688740170269
+-2.438967928993817
 ],
 "phon:pappu charu ela cheyali:3": [
--2.418031389452992,
--3.0483995798563983
+-2.383741227357811,
+-3.0134680998831236
 ],
 "phon:phat bao nhieu neu tra sach thu vien tre:0": [],
 "phon:phat bao nhieu neu tra sach thu vien tre:1": [],
 "phon:phat bao nhieu neu tra sach thu vien tre:2": [],
 "phon:phat bao nhieu neu tra sach thu vien tre:3": [
--3.0706965466862446,
--3.320678967799647,
--2.7132504849577868,
--3.1295959448965394
+-3.041934189576165,
+-3.292386299175546,
+-2.684558628555756,
+-3.100905731146866
 ],
 "phon:phat bao nhieu neu tra sach thu vien tre:4": [],
 "phon:playbook:0": [],
 "phon:puttu recipe:0": [
--9.754898535164822,
--10.971194028558392
+-9.781009573524257,
+-11.0331478191304
 ],
 "phon:puttu recipe:1": [],
 "phon:ratiba ya basi la chuo asubuhi:0": [],
@@ -24129,11 +25082,11 @@
 "phon:recursion samjhao base case:0": [],
 "phon:recursion samjhao base case:1": [],
 "phon:recursion samjhao base case:2": [
--2.1077808701280647,
--2.475021490824513,
--3.180233319189953,
--8.499738984157691,
--2.5559910728306052
+-2.082609924483895,
+-2.448662640640216,
+-3.1542842617504463,
+-8.537316771047845,
+-2.5294991493488035
 ],
 "phon:recursion samjhao base case:3": [],
 "phon:running plan for a complete beginner:0": [],
@@ -24141,13 +25094,13 @@
 "phon:running plan for a complete beginner:2": [],
 "phon:running plan for a complete beginner:3": [],
 "phon:semester padikkan ulla timetable:0": [
--4.171279736668846
+-4.130450047215041
 ],
 "phon:semester padikkan ulla timetable:1": [
--10.87608181606343
+-10.902555249787246
 ],
 "phon:semester padikkan ulla timetable:2": [
--3.576811474890523
+-3.5359598550245948
 ],
 "phon:semester padikkan ulla timetable:3": [],
 "phon:siapa Ada Lovelace dalam tugas sejarah komputer:0": [],
@@ -24156,22 +25109,22 @@
 "phon:siapa Ada Lovelace dalam tugas sejarah komputer:3": [],
 "phon:teaching amma to video call:0": [],
 "phon:teaching amma to video call:1": [
--3.9265562169780392
+-3.8854798259205383
 ],
 "phon:teaching amma to video call:2": [
--2.577005974881174,
--10.013283282360561
+-2.543835072099491,
+-10.04593088762899
 ],
 "phon:teaching amma to video call:3": [
--3.576811474890523
+-3.5359598550245948
 ],
 "phon:the latest biryani video I watched:0": [],
 "phon:the latest biryani video I watched:1": [
--12.016673420896902
+-12.077021158565012
 ],
 "phon:the latest biryani video I watched:2": [
--2.577005974881174,
--10.013283282360561
+-2.543835072099491,
+-10.04593088762899
 ],
 "phon:the latest biryani video I watched:3": [],
 "phon:things to check before signing a rental agreement:0": [],
@@ -24197,23 +25150,30 @@
 "phon:xe đạp công cộng của trường tính phí thế nào:3": [],
 "phon:xe đạp công cộng của trường tính phí thế nào:4": [],
 "phon:xe đạp công cộng của trường tính phí thế nào:5": [
--2.3757141493958653,
--3.0214202192878785,
--2.500077240945495,
--2.318697326643832,
--2.125905045723644,
--2.02488729681602,
--3.0945579470875897,
--1.7480159792913321,
--1.7971626951601736,
--2.4059736904784965,
--2.6018416699862796,
--2.452122959976296
+-2.355820170876896,
+-3.0035883310407803,
+-2.48345018499415,
+-2.301456069367406,
+-2.108326091931053,
+-2.00726079574299,
+-3.0771633134618916,
+-1.7307141697258637,
+-1.7797546475719053,
+-2.388992050164633,
+-2.5856853582678068,
+-2.435305525479491
 ],
 "phon:xe đạp công cộng của trường tính phí thế nào:6": [
--4.004876503617862
+-3.9638428327614776
 ],
 "phon:zebra:0": [],
+"phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:0": [],
+"phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:1": [],
+"phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:2": [],
+"phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:3": [],
+"phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:4": [],
+"phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:5": [],
+"phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:6": [],
 "phon:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:0": [],
 "phon:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:1": [],
 "phon:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:2": [],
@@ -24225,260 +25185,268 @@
 "phon:تھریڈ اور پروسیس میں کیا فرق ہے:0": [],
 "phon:تھریڈ اور پروسیس میں کیا فرق ہے:1": [],
 "phon:تھریڈ اور پروسیس میں کیا فرق ہے:2": [],
+"phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:0": [],
+"phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:1": [],
+"phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:2": [],
+"phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:3": [],
+"phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:4": [],
+"phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:5": [],
+"phon:قورمهسبزی را چطور سرخ کنم:0": [],
+"phon:قورمهسبزی را چطور سرخ کنم:1": [],
 "phon:इंटरव्यू में अपने बारे में क्या बताएँ:0": [
--7.851264132937456,
--6.203425564229244,
--7.995299374533275,
--7.851264132937456,
--7.995299374533275,
--6.526074405277896,
--7.946703997162982,
--7.7580895272898385,
--7.981449819795041,
--7.946703997162982,
--7.946703997162982
+-7.9208840418385655,
+-6.22235141469686,
+-8.070186031234906,
+-7.9208840418385655,
+-8.070186031234906,
+-6.552917376311833,
+-8.019797224721158,
+-7.824381049061731,
+-8.052317659654,
+-8.019797224721158,
+-8.019797224721158
 ],
 "phon:इंटरव्यू में अपने बारे में क्या बताएँ:1": [
--8.697633133519222,
--9.150009199184968
+-8.698237779015692,
+-9.160336613386347
 ],
 "phon:इंटरव्यू में अपने बारे में क्या बताएँ:2": [],
 "phon:कम्प्युटरको संख्या प्रणाली:0": [],
 "phon:कम्प्युटरको संख्या प्रणाली:1": [],
 "phon:कम्प्युटरको संख्या प्रणाली:2": [
--11.154964715496387
+-11.189024780834654
 ],
 "phon:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते:0": [],
 "phon:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते:1": [],
 "phon:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते:2": [],
 "phon:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते:3": [
--11.026760946626737
+-11.057797006241993
 ],
 "phon:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते:4": [],
 "phon:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते:5": [
--3.9265562169780392
+-3.8854798259205383
 ],
 "phon:छुट्टी के लिए आवेदन पत्र:0": [
--9.162623271933732,
--8.194786471446417,
--3.359496081244176
+-9.191338933476358,
+-8.19997614676507,
+-3.328028841490901
 ],
 "phon:छुट्टी के लिए आवेदन पत्र:1": [
--9.389382735929791
+-9.3813618416593
 ],
 "phon:छुट्टी के लिए आवेदन पत्र:2": [
--3.449998485093969,
--3.3862684768197644
+-3.414628961619345,
+-3.3509030898909558
 ],
 "phon:डायनामिक प्रोग्रामिंग क्या है:0": [
--9.228487914329914,
--8.328897463352394,
--9.434312955671615
+-9.259340844066655,
+-8.337677613334945,
+-9.471331472273535
 ],
 "phon:डायनामिक प्रोग्रामिंग क्या है:1": [
--9.55552004431859,
--7.576086450911107,
--9.383377442311586,
--9.440065002489959,
--9.440065002489959
+-9.62845543720826,
+-7.589944899924651,
+-9.450324778754377,
+-9.508964788394476,
+-9.508964788394476
 ],
 "phon:डायबिटीज़ वाले के लिए मिठाई:0": [
--2.5372325263368727
+-2.5010415381177227
 ],
 "phon:डायबिटीज़ वाले के लिए मिठाई:1": [
--8.4275019700575,
--2.80997157315833,
--10.031118350302616
+-8.43819259250533,
+-2.7786958546543175,
+-10.086088498332265
 ],
 "phon:दिवाली से पहले घर की सफ़ाई:0": [
--1.9018745801147867,
--7.668858211997235,
--2.943292496428725,
--9.147628365253308,
--8.623493022653461,
--9.343177978537557
+-1.8788955628706756,
+-7.6938760033848625,
+-2.9189482434745546,
+-9.218966883127036,
+-8.677179241325476,
+-9.417364851119487
 ],
 "phon:दिवाली से पहले घर की सफ़ाई:1": [
--2.2696756591850384,
--2.1055266173222273,
--2.2348297298237982,
--2.2010375886319413,
--1.8394575873382137,
--3.0767386228469156,
--1.990367629552792
+-2.2466301227557754,
+-2.0828411913845284,
+-2.2118434594156526,
+-2.17811763857806,
+-1.8177916422612828,
+-3.050768913110794,
+-1.9680573615546484
 ],
 "phon:दिवाली से पहले घर की सफ़ाई:2": [
--9.648415643027954,
--2.577005974881174
+-9.671315766141504,
+-2.543835072099491
 ],
 "phon:दिवाली से पहले घर की सफ़ाई:3": [
--10.230788454079162
+-10.241497108116375
 ],
 "phon:परीक्षेची खूप भीती वाटते काय करू:0": [],
 "phon:परीक्षेची खूप भीती वाटते काय करू:1": [],
 "phon:परीक्षेची खूप भीती वाटते काय करू:2": [
--11.141830472915819,
--3.265620302733425
+-11.210890956005777,
+-3.2303303315262832
 ],
 "phon:परीक्षेची खूप भीती वाटते काय करू:3": [
--10.44117147141674,
--10.37809348699615,
--3.7235933211727095
+-10.51097351396519,
+-10.445752095377394,
+-3.693079677570569
 ],
 "phon:परीक्षेची खूप भीती वाटते काय करू:4": [
--2.7132504849577868,
--3.0706965466862446,
--3.6149701760383866,
--2.29368313697735
+-2.684558628555756,
+-3.041934189576165,
+-3.587779595861683,
+-2.2661843981996377
 ],
 "phon:पापा की दवाई कब देनी है:0": [
--8.993032871607843,
--9.184685033187327
+-9.00008518665422,
+-9.196535662491607
 ],
 "phon:पापा की दवाई कब देनी है:1": [
--10.236293336676148
+-10.246696831892525
 ],
 "phon:पापा की दवाई कब देनी है:2": [],
 "phon:पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए:0": [
--9.916868226107146,
--10.038900975206461,
--8.649023879459797,
--10.12130366072442
+-9.987261537930424,
+-10.11355602877048,
+-8.678142386102285,
+-10.194747919730052
 ],
 "phon:पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए:1": [],
 "phon:पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए:2": [],
 "phon:पीएमपी पासासाठी कोणती कागदपत्रे लागतात:0": [
--3.7787596309068983
+-3.737695433267204
 ],
 "phon:पीएमपी पासासाठी कोणती कागदपत्रे लागतात:1": [],
 "phon:पीएमपी पासासाठी कोणती कागदपत्रे लागतात:2": [],
 "phon:पीएमपी पासासाठी कोणती कागदपत्रे लागतात:3": [],
 "phon:पीएमपी पासासाठी कोणती कागदपत्रे लागतात:4": [],
 "phon:ब्याडमिन्टन हल कुन दिन खाली हुन्छ:0": [
--11.154964715496387
+-11.189024780834654
 ],
 "phon:ब्याडमिन्टन हल कुन दिन खाली हुन्छ:1": [
--4.171279736668846
+-4.130450047215041
 ],
 "phon:ब्याडमिन्टन हल कुन दिन खाली हुन्छ:2": [
--2.2793502848931544,
--2.8988651851768727,
--7.454961469209585,
--2.398668953019085,
--2.2246461820377674,
--2.039673953559699,
--1.942753692841291,
--2.969036295930708,
--1.6771128468501508,
--1.724266070585293,
--2.3083824365958203,
--2.4963056069848353,
--2.3526597965653138,
--7.454961469209585
+-2.261327207284823,
+-2.8831131070320786,
+-7.528918317732327,
+-2.3838379264633853,
+-2.2091436733450296,
+-2.0237602226393814,
+-1.926748699091174,
+-2.953736965160618,
+-1.6612944775736747,
+-1.708367920692308,
+-2.293168548180637,
+-2.48197240282248,
+-2.337624370016316,
+-7.528918317732327
 ],
 "phon:ब्याडमिन्टन हल कुन दिन खाली हुन्छ:3": [
--2.3106626014613196,
--2.729757437581873,
--2.943292496428725,
--3.262282204508748,
--3.126733878495561,
--2.6811286515306034
+-2.28619318355478,
+-2.7050396225804167,
+-2.9189482434745546,
+-3.2391271083537148,
+-3.102980957370258,
+-2.6563730273326764
 ],
 "phon:महीने का बजट कैसे बनाएँ:0": [
--2.4364304416336555,
--2.8341457439061886,
--2.475021490824513,
--8.794111869460513,
--2.997232010704337
+-2.4101514148340315,
+-2.8075522164765148,
+-2.448662640640216,
+-8.840394291650536,
+-2.9708355144648846
 ],
 "phon:महीने का बजट कैसे बनाएँ:1": [
--9.532631155290339,
--9.754898535164822
+-9.552576492719353,
+-9.781009573524257
 ],
 "phon:महीने का बजट कैसे बनाएँ:2": [],
 "phon:राजमा कितनी देर भिगोना चाहिए:0": [
--9.916868226107146,
--8.291848042918913,
--9.977511475679698,
--10.072019829429383
+-9.987261537930424,
+-8.311967434263174,
+-10.050012025896093,
+-10.143378754874881
 ],
 "phon:राजमा कितनी देर भिगोना चाहिए:1": [
--12.20357034571737
+-12.271581012200947
 ],
 "phon:राजमा कितनी देर भिगोना चाहिए:2": [
--11.141830472915819,
--1.3270700375742686
+-11.210890956005777,
+-1.3050421876511038
 ],
 "phon:राजमा कितनी देर भिगोना चाहिए:3": [
--12.20357034571737
+-12.271581012200947
 ],
 "phon:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব:0": [],
 "phon:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব:1": [],
 "phon:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব:2": [],
 "phon:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব:3": [
--10.505020919945661,
--2.348908560185344,
--9.45066482484941
+-10.577014511739263,
+-2.3193002654241766,
+-9.487339652146876
 ],
 "phon:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব:4": [],
 "phon:দিদার বাড়ি যাওয়ার ট্রেন কটায়:0": [
--11.133371686834083
+-11.16638803840187
 ],
 "phon:দিদার বাড়ি যাওয়ার ট্রেন কটায়:1": [
--1.4075750916529437,
--0.9694102214157424,
--2.9025740724516504,
--7.345458726290029,
--1.736044439482529,
--1.6504560741501038,
--2.1210096135481127,
--1.6303615454043991,
--6.13193964605926,
--1.536807345837347
+-1.3905053480365508,
+-0.9559190115420295,
+-2.8852431065400546,
+-7.390263211234088,
+-1.717328111099491,
+-1.6320830223784832,
+-2.101498891275062,
+-1.6120778586595619,
+-6.143696811604777,
+-1.5189835890407568
 ],
 "phon:দিদার বাড়ি যাওয়ার ট্রেন কটায়:2": [
--10.482958493766118
+-10.499337754721635
 ],
 "phon:দিদার বাড়ি যাওয়ার ট্রেন কটায়:3": [
--3.359496081244176,
--2.558836844999971,
--10.505020919945661
+-3.328028841490901,
+-2.528299308761965,
+-10.577014511739263
 ],
 "phon:দিদার বাড়ি যাওয়ার ট্রেন কটায়:4": [],
 "phon:ஆதார் முகவரி மாற்ற என்ன ஆவணம் வேண்டும்:0": [
--2.475021490824513,
--2.196673513643795,
--2.3627494802708275,
--3.2463029103111283,
--8.093364725762521
+-2.448662640640216,
+-2.1711273015731836,
+-2.3366522397797205,
+-3.220574290974289,
+-8.119759075006758
 ],
 "phon:ஆதார் முகவரி மாற்ற என்ன ஆவணம் வேண்டும்:1": [
--3.082584083680215
+-3.0432048641894958
 ],
 "phon:ஆதார் முகவரி மாற்ற என்ன ஆவணம் வேண்டும்:2": [
--3.082584083680215
+-3.0432048641894958
 ],
 "phon:ஆதார் முகவரி மாற்ற என்ன ஆவணம் வேண்டும்:3": [
--3.082584083680215
+-3.0432048641894958
 ],
 "phon:ஆதார் முகவரி மாற்ற என்ன ஆவணம் வேண்டும்:4": [
--3.082584083680215
+-3.0432048641894958
 ],
 "phon:ஆதார் முகவரி மாற்ற என்ன ஆவணம் வேண்டும்:5": [],
 "phon:ஆதார் முகவரி மாற்ற என்ன ஆவணம் வேண்டும்:6": [
--0.9060295874643257,
--1.810295205990362,
--1.3155469701494393,
--1.5425482452685078,
--3.906550414778396,
--3.6770029236354866,
--1.9823367060895927,
--3.319415549598508,
--2.5905706497383476,
--1.6508608590594285,
--1.2374996762816406,
--1.5054385881261827,
--1.4363299404123093
+-0.8940787393034932,
+-1.7935925297971782,
+-1.300550834909954,
+-1.526500376567342,
+-3.8963866247492254,
+-3.6642536938233614,
+-1.965548813939752,
+-3.3034403316826872,
+-2.5721687490017446,
+-1.6330907702055164,
+-1.222970148112025,
+-1.4895315389384471,
+-1.4207175669845364
 ],
 "phon:ஆய்வகத்துக்கு லேப் கோட் எங்கே வாங்கலாம்:0": [],
 "phon:ஆய்வகத்துக்கு லேப் கோட் எங்கே வாங்கலாம்:1": [],
@@ -24487,115 +25455,115 @@
 "phon:ஆய்வகத்துக்கு லேப் கோட் எங்கே வாங்கலாம்:3": [],
 "phon:ஆய்வகத்துக்கு லேப் கோட் எங்கே வாங்கலாம்:4": [],
 "phon:ஆய்வகத்துக்கு லேப் கோட் எங்கே வாங்கலாம்:5": [
--9.561354213221728
+-9.55681275088837
 ],
 "phon:ஆய்வகத்துக்கு லேப் கோட் எங்கே வாங்கலாம்:6": [
--9.561354213221728
+-9.55681275088837
 ],
 "phon:ஆய்வகத்துக்கு லேப் கோட் எங்கே வாங்கலாம்:7": [
--9.497441655909254,
--9.497441655909254,
--2.025802839034698,
--1.9746039235817723,
--7.441134128703827
+-9.568337073619869,
+-9.568337073619869,
+-2.00102755458468,
+-1.95009986472338,
+-7.451591254545914
 ],
 "phon:ஆய்வகத்துக்கு லேப் கோட் எங்கே வாங்கலாம்:8": [],
 "phon:ஆய்வகத்துக்கு லேப் கோட் எங்கே வாங்கலாம்:9": [],
 "phon:అక్టోబర్ 2025లో లోగో డిజైన్ పని గురించి ఏమి రాశాను:0": [],
 "phon:అక్టోబర్ 2025లో లోగో డిజైన్ పని గురించి ఏమి రాశాను:1": [],
 "phon:అక్టోబర్ 2025లో లోగో డిజైన్ పని గురించి ఏమి రాశాను:2": [
--11.154964715496387
+-11.189024780834654
 ],
 "phon:అక్టోబర్ 2025లో లోగో డిజైన్ పని గురించి ఏమి రాశాను:3": [
--11.154964715496387
+-11.189024780834654
 ],
 "phon:అక్టోబర్ 2025లో లోగో డిజైన్ పని గురించి ఏమి రాశాను:4": [
--1.819293517070558,
--7.357655059932093,
--7.402925141847886,
--2.2644049109152182,
--2.1433883761524597,
--1.6229702321169412,
--1.9057418446035235,
--2.6079829302041455,
--2.2225757494439065,
--2.6079829302041455,
--6.572213853695337,
--2.4996208394041646,
--3.5066575650110643,
--6.684563018048804,
--7.406565340018978
+-1.8039947159455132,
+-7.433576308761294,
+-7.480577167378554,
+-2.2499923250020353,
+-2.1285529218110293,
+-1.6078632648813886,
+-1.890471500057094,
+-2.595514033481467,
+-2.208001606858257,
+-2.595514033481467,
+-6.619538359431823,
+-2.486420060425976,
+-3.4979094891967337,
+-6.735492586438302,
+-7.481071869802579
 ],
 "phon:అక్టోబర్ 2025లో లోగో డిజైన్ పని గురించి ఏమి రాశాను:5": [],
 "phon:అక్టోబర్ 2025లో లోగో డిజైన్ పని గురించి ఏమి రాశాను:6": [],
 "phon:అక్టోబర్ 2025లో లోగో డిజైన్ పని గురించి ఏమి రాశాను:7": [],
 "phon:అక్టోబర్ 2025లో లోగో డిజైన్ పని గురించి ఏమి రాశాను:8": [
--3.576811474890523
+-3.5359598550245948
 ],
 "phon:చదరంగం ఎలా నేర్చుకోవాలి:0": [],
 "phon:చదరంగం ఎలా నేర్చుకోవాలి:1": [
--12.430222784371786
+-12.50583361601891
 ],
 "phon:చదరంగం ఎలా నేర్చుకోవాలి:2": [],
 "phon:చదరంగం ఎలా నేర్చుకోవాలి:3": [],
 "phon:చదరంగం ఎలా నేర్చుకోవాలి:4": [
--3.7787596309068983
+-3.737695433267204
 ],
 "phon:ఫోటోగ్రఫీ క్లబ్ ఎప్పుడు కలుస్తుంది:0": [
--10.830951430690236
+-10.856230401806526
 ],
 "phon:ఫోటోగ్రఫీ క్లబ్ ఎప్పుడు కలుస్తుంది:1": [
--10.830951430690236
+-10.856230401806526
 ],
 "phon:ఫోటోగ్రఫీ క్లబ్ ఎప్పుడు కలుస్తుంది:2": [
--3.6416856463924696
+-3.6007410906816717
 ],
 "phon:ఫోటోగ్రఫీ క్లబ్ ఎప్పుడు కలుస్తుంది:3": [
--3.6416856463924696
+-3.6007410906816717
 ],
 "phon:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന:0": [
--9.931055819878459,
--3.516173319210271
+-9.961899754805184,
+-3.4808256382104035
 ],
 "phon:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന:1": [
--11.033289355438868
+-11.063182932874504
 ],
 "phon:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന:2": [
--3.9265562169780392
+-3.8854798259205383
 ],
 "phon:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം:0": [
--8.6824192458709,
--9.977511475679698,
--10.100360914290603,
--9.624383525127877
+-8.713446692071967,
+-10.050012025896093,
+-10.17270121155188,
+-9.684907341721809
 ],
 "phon:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം:1": [
--10.921589873507276
+-10.949277139449737
 ],
 "phon:മാല:0": [
--9.497441655909254,
--9.55552004431859,
--8.839613714599414,
--3.2463029103111283,
--8.741614906282356
+-9.568337073619869,
+-9.62845543720826,
+-8.886926560348282,
+-3.220574290974289,
+-8.786718784959564
 ],
 "phon:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:0": [
--9.147628365253308,
--9.147628365253308,
--7.973575284450781,
--2.3106626014613196,
--9.238897314264323,
--9.03776540704107
+-9.218966883127036,
+-9.218966883127036,
+-8.006796122910393,
+-2.28619318355478,
+-9.309406320741465,
+-9.105263589671134
 ],
 "phon:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:1": [],
 "phon:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:2": [
--3.099949765309633,
--11.141830472915819
+-3.064907316009294,
+-11.210890956005777
 ],
 "phon:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:3": [
--10.44117147141674,
--9.228487914329914,
--9.957021765436428
+-10.51097351396519,
+-9.259340844066655,
+-10.010922171059978
 ],
 "phon:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:4": [],
 "phw:apa yang kucatat tentang jadwal ujian bulan Maret 2025:0": [],
@@ -24614,6 +25582,7 @@
 "phw:hailmet kitne ka milega:1": [],
 "phw:hailmet kitne ka milega:3": [],
 "phw:how do I pick items to get the most value without crossing a weight limit:6": [],
+"phw:how much do I earn per hour at the cafe job:0": [],
 "phw:how to prepare for the driving licence written test:1": [],
 "phw:how to prepare for the driving licence written test:2": [],
 "phw:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào:3": [],
@@ -24630,21 +25599,25 @@
 "phw:things to check before signing a rental agreement:0": [],
 "phw:what may cause memory leaks:1": [],
 "phw:when is the physics lab viva:0": [],
+"phw:اپلیکیشن pomodoro چند تا timer رایگان دارد:1": [],
 "phw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:0": [],
 "phw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:1": [],
 "phw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:6": [],
 "phw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:7": [],
+"phw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:0": [],
+"phw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:1": [],
+"phw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:5": [],
 "phw:इंटरव्यू में अपने बारे में क्या बताएँ:0": [
--2.4740541586604086,
--2.6412055636957366,
--2.7020574654560057,
--2.7020574654560057,
--3.2216292402160387,
--2.8325795694985914,
--4.279680752683853,
--4.441766360991379,
--4.441766360991379,
--4.279680752683853
+-2.4727758503071287,
+-2.640363104441481,
+-2.7013901422995428,
+-2.7013901422995428,
+-3.222815458658406,
+-2.832317551607172,
+-4.286627877756161,
+-4.449831843664255,
+-4.449831843664255,
+-4.286627877756161
 ],
 "phw:इंटरव्यू में अपने बारे में क्या बताएँ:1": [],
 "phw:इंटरव्यू में अपने बारे में क्या बताएँ:2": [],
@@ -24662,32 +25635,32 @@
 "phw:छुट्टी के लिए आवेदन पत्र:2": [],
 "phw:डायनामिक प्रोग्रामिंग क्या है:0": [],
 "phw:डायनामिक प्रोग्रामिंग क्या है:1": [
--3.35596424252228,
--3.618122805364466,
--5.070450881618205,
--5.2624855596780415,
--4.891937949182266
+-3.353574594740891,
+-3.6164937587658383,
+-5.075534817695094,
+-5.268774687115729,
+-4.895968162341242
 ],
 "phw:डायबिटीज़ वाले के लिए मिठाई:0": [],
 "phw:डायबिटीज़ वाले के लिए मिठाई:1": [],
 "phw:दिवाली से पहले घर की सफ़ाई:0": [
--5.831153229226199,
--5.6183671568667855,
--6.060691584784146
+-5.836276571487234,
+-5.622222756406693,
+-6.067274766910784
 ],
 "phw:दिवाली से पहले घर की सफ़ाई:1": [],
 "phw:दिवाली से पहले घर की सफ़ाई:3": [],
 "phw:परीक्षेची खूप भीती वाटते काय करू:0": [],
 "phw:परीक्षेची खूप भीती वाटते काय करू:2": [
--5.139552928017588
+-5.1349318036737746
 ],
 "phw:पापा की दवाई कब देनी है:1": [],
 "phw:पापा की दवाई कब देनी है:2": [],
 "phw:पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए:0": [
--3.355139134130889,
--3.517208159213032,
--4.000290326055311,
--6.500044431599781
+-3.3517310931639495,
+-3.5141783686804837,
+-3.9986859399433747,
+-6.5129656049245535
 ],
 "phw:पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए:1": [],
 "phw:पासपोर्ट नवीनीकरण के लिए कौन से कागज़ चाहिए:2": [],
@@ -24698,26 +25671,26 @@
 "phw:पीएमपी पासासाठी कोणती कागदपत्रे लागतात:4": [],
 "phw:ब्याडमिन्टन हल कुन दिन खाली हुन्छ:0": [],
 "phw:ब्याडमिन्टन हल कुन दिन खाली हुन्छ:3": [
--4.413980805645438,
--4.413980805645438
+-4.41016947038796,
+-4.41016947038796
 ],
 "phw:महीने का बजट कैसे बनाएँ:0": [
--3.467376061706477,
--4.609195348434498,
--3.9073556414856867
+-3.4630273385750456,
+-4.608157940654404,
+-3.9040035799164037
 ],
 "phw:महीने का बजट कैसे बनाएँ:1": [],
 "phw:महीने का बजट कैसे बनाएँ:2": [],
 "phw:राजमा कितनी देर भिगोना चाहिए:0": [
--4.22935657139391,
--3.9073556414856867,
--5.420563998905027
+-4.2269557629185135,
+-3.9040035799164037,
+-5.423314902892897
 ],
 "phw:राजमा कितनी देर भिगोना चाहिए:1": [
--4.998371271847266
+-4.993338914765707
 ],
 "phw:राजमा कितनी देर भिगोना चाहिए:3": [
--4.998371271847266
+-4.993338914765707
 ],
 "phw:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব:0": [],
 "phw:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব:1": [],
@@ -24728,9 +25701,9 @@
 "phw:দিদার বাড়ি যাওয়ার ট্রেন কটায়:3": [],
 "phw:দিদার বাড়ি যাওয়ার ট্রেন কটায়:4": [],
 "phw:ஆதார் முகவரி மாற்ற என்ன ஆவணம் வேண்டும்:0": [
--3.7186119577967434,
--4.009099548299516,
--3.9073556414856867
+-3.714789490976604,
+-4.006027786086509,
+-3.9040035799164037
 ],
 "phw:ஆதார் முகவரி மாற்ற என்ன ஆவணம் வேண்டும்:1": [],
 "phw:ஆதார் முகவரி மாற்ற என்ன ஆவணம் வேண்டும்:2": [],
@@ -24748,22 +25721,22 @@
 "phw:అక్టోబర్ 2025లో లోగో డిజైన్ పని గురించి ఏమి రాశాను:2": [],
 "phw:అక్టోబర్ 2025లో లోగో డిజైన్ పని గురించి ఏమి రాశాను:3": [],
 "phw:అక్టోబర్ 2025లో లోగో డిజైన్ పని గురించి ఏమి రాశాను:4": [
--3.355139134130889,
--3.434262627934846,
--3.695729293390206,
--3.893341642232859
+-3.3517310931639495,
+-3.431032981336863,
+-3.693174260646093,
+-3.89138321190561
 ],
 "phw:అక్టోబర్ 2025లో లోగో డిజైన్ పని గురించి ఏమి రాశాను:5": [],
 "phw:అక్టోబర్ 2025లో లోగో డిజైన్ పని గురించి ఏమి రాశాను:6": [],
 "phw:అక్టోబర్ 2025లో లోగో డిజైన్ పని గురించి ఏమి రాశాను:8": [],
 "phw:చదరంగం ఎలా నేర్చుకోవాలి:0": [],
 "phw:చదరంగం ఎలా నేర్చుకోవాలి:1": [
--4.097841504485054
+-4.090903747870059
 ],
 "phw:చదరంగం ఎలా నేర్చుకోవాలి:2": [],
 "phw:చదరంగం ఎలా నేర్చుకోవాలి:3": [],
 "phw:చదరంగం ఎలా నేర్చుకోవాలి:4": [
--4.097841504485054
+-4.090903747870059
 ],
 "phw:ఫోటోగ్రఫీ క్లబ్ ఎప్పుడు కలుస్తుంది:0": [],
 "phw:ఫోటోగ్రఫీ క్లబ్ ఎప్పుడు కలుస్తుంది:1": [],
@@ -24775,11 +25748,11 @@
 "phw:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം:1": [],
 "phw:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:1": [],
 "phw:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:3": [
--4.299044850750668,
--5.8125889534325275
+-4.29491751682761,
+-5.814410538190893
 ],
 "phw:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:4": [
--4.738065393618896
+-4.732354810377063
 ]
 }
 }

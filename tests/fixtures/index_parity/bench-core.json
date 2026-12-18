@@ -19,6 +19,7 @@
 "cover-phon:hailmet kitne ka milega": [],
 "cover-phon:hostel er bhara kobe dite hobe": [],
 "cover-phon:how do I pick items to get the most value without crossing a weight limit": [],
+"cover-phon:how much do I earn per hour at the cafe job": [],
 "cover-phon:how to prepare for the driving licence written test": [],
 "cover-phon:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "cover-phon:innale njan enthokke kandu": [],
@@ -48,8 +49,11 @@
 "cover-phon:when is the physics lab viva": [],
 "cover-phon:xe đạp công cộng của trường tính phí thế nào": [],
 "cover-phon:zebra": [],
+"cover-phon:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "cover-phon:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "cover-phon:تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"cover-phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
+"cover-phon:قورمهسبزی را چطور سرخ کنم": [],
 "cover-phon:इंटरव्यू में अपने बारे में क्या बताएँ": [],
 "cover-phon:कम्प्युटरको संख्या प्रणाली": [],
 "cover-phon:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते": [],
@@ -98,6 +102,7 @@
 "cover:hailmet kitne ka milega": [],
 "cover:hostel er bhara kobe dite hobe": [],
 "cover:how do I pick items to get the most value without crossing a weight limit": [],
+"cover:how much do I earn per hour at the cafe job": [],
 "cover:how to prepare for the driving licence written test": [],
 "cover:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "cover:innale njan enthokke kandu": [],
@@ -127,8 +132,11 @@
 "cover:when is the physics lab viva": [],
 "cover:xe đạp công cộng của trường tính phí thế nào": [],
 "cover:zebra": [],
+"cover:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "cover:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "cover:تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"cover:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
+"cover:قورمهسبزی را چطور سرخ کنم": [],
 "cover:इंटरव्यू में अपने बारे में क्या बताएँ": [],
 "cover:कम्प्युटरको संख्या प्रणाली": [],
 "cover:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते": [],
@@ -164,16 +172,17 @@
 "edges:c-en-010": [],
 "edges:c-en-017": [],
 "edges:c-en-024": [],
-"edges:c-hi-001": [],
-"edges:c-hi-008": [],
-"edges:c-hi-015": [],
-"edges:c-ml-003": [],
-"edges:c-ml-010": [],
-"edges:c-mr-002": [],
-"edges:c-sw-001": [],
-"edges:c-ta-004": [],
-"edges:c-ur-003": [],
-"edges:c-zh-002": [],
+"edges:c-fa-001": [],
+"edges:c-hi-004": [],
+"edges:c-hi-011": [],
+"edges:c-id-003": [],
+"edges:c-ml-006": [],
+"edges:c-ml-013": [],
+"edges:c-ne-001": [],
+"edges:c-sw-004": [],
+"edges:c-te-003": [],
+"edges:c-vi-002": [],
+"edges:c-zh-005": [],
 "edges:health": [],
 "edges:hush": [],
 "edges:hush-c1": [],
@@ -181,19 +190,21 @@
 "edges:hush.slip": [],
 "edges:hush.sub": [],
 "edges:links-to-me": [],
-"edges:n-bn-001": [],
-"edges:n-bn-008": [],
-"edges:n-bn-015": [],
-"edges:n-en-006": [],
-"edges:n-en-013": [],
-"edges:n-en-020": [],
-"edges:n-en-027": [],
-"edges:n-en-034": [],
-"edges:n-en-041": [],
-"edges:n-en-048": [],
-"edges:n-en-055": [],
-"edges:n-en-id-01": [],
-"edges:n-en-vi-01": [],
+"edges:n-bn-004": [],
+"edges:n-bn-011": [],
+"edges:n-en-002": [],
+"edges:n-en-009": [],
+"edges:n-en-016": [],
+"edges:n-en-023": [],
+"edges:n-en-030": [],
+"edges:n-en-037": [],
+"edges:n-en-044": [],
+"edges:n-en-051": [],
+"edges:n-en-058": [],
+"edges:n-en-ne-01": [],
+"edges:n-fa-002": [],
+"edges:n-fa-009": [],
+"edges:n-fa-016": [],
 "edges:n-hi-007": [],
 "edges:n-hi-014": [],
 "edges:n-hi-021": [],
@@ -1117,6 +1128,10 @@
 "n-en-bn-01"
 ],
 [
+"notes/n-en-fa-01.md",
+"n-en-fa-01"
+],
+[
 "notes/n-en-id-01.md",
 "n-en-id-01"
 ],
@@ -1147,6 +1162,70 @@
 [
 "notes/n-en-vi-01.md",
 "n-en-vi-01"
+],
+[
+"notes/n-fa-001.md",
+"n-fa-001"
+],
+[
+"notes/n-fa-002.md",
+"n-fa-002"
+],
+[
+"notes/n-fa-003.md",
+"n-fa-003"
+],
+[
+"notes/n-fa-004.md",
+"n-fa-004"
+],
+[
+"notes/n-fa-005.md",
+"n-fa-005"
+],
+[
+"notes/n-fa-006.md",
+"n-fa-006"
+],
+[
+"notes/n-fa-007.md",
+"n-fa-007"
+],
+[
+"notes/n-fa-008.md",
+"n-fa-008"
+],
+[
+"notes/n-fa-009.md",
+"n-fa-009"
+],
+[
+"notes/n-fa-010.md",
+"n-fa-010"
+],
+[
+"notes/n-fa-011.md",
+"n-fa-011"
+],
+[
+"notes/n-fa-012.md",
+"n-fa-012"
+],
+[
+"notes/n-fa-013.md",
+"n-fa-013"
+],
+[
+"notes/n-fa-014.md",
+"n-fa-014"
+],
+[
+"notes/n-fa-015.md",
+"n-fa-015"
+],
+[
+"notes/n-fa-016.md",
+"n-fa-016"
 ],
 [
 "notes/n-hi-001.md",
@@ -2165,6 +2244,22 @@
 "c-en-030"
 ],
 [
+"resources/c-fa-001.md",
+"c-fa-001"
+],
+[
+"resources/c-fa-002.md",
+"c-fa-002"
+],
+[
+"resources/c-fa-003.md",
+"c-fa-003"
+],
+[
+"resources/c-fa-004.md",
+"c-fa-004"
+],
+[
 "resources/c-hi-001.md",
 "c-hi-001"
 ],
@@ -2455,6 +2550,7 @@
 "find::hailmet kitne ka milega": [],
 "find::hostel er bhara kobe dite hobe": [],
 "find::how do I pick items to get the most value without crossing a weight limit": [],
+"find::how much do I earn per hour at the cafe job": [],
 "find::how to prepare for the driving licence written test": [],
 "find::học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "find::innale njan enthokke kandu": [],
@@ -2484,8 +2580,11 @@
 "find::when is the physics lab viva": [],
 "find::xe đạp công cộng của trường tính phí thế nào": [],
 "find::zebra": [],
+"find::اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "find::اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "find::تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"find::در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
+"find::قورمهسبزی را چطور سرخ کنم": [],
 "find::इंटरव्यू में अपने बारे में क्या बताएँ": [],
 "find::कम्प्युटरको संख्या प्रणाली": [],
 "find::गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते": [],
@@ -2534,6 +2633,7 @@
 "find:any:hailmet kitne ka milega": [],
 "find:any:hostel er bhara kobe dite hobe": [],
 "find:any:how do I pick items to get the most value without crossing a weight limit": [],
+"find:any:how much do I earn per hour at the cafe job": [],
 "find:any:how to prepare for the driving licence written test": [],
 "find:any:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "find:any:innale njan enthokke kandu": [],
@@ -2563,8 +2663,11 @@
 "find:any:when is the physics lab viva": [],
 "find:any:xe đạp công cộng của trường tính phí thế nào": [],
 "find:any:zebra": [],
+"find:any:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "find:any:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "find:any:تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"find:any:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
+"find:any:قورمهسبزی را چطور سرخ کنم": [],
 "find:any:इंटरव्यू में अपने बारे में क्या बताएँ": [],
 "find:any:कम्प्युटरको संख्या प्रणाली": [],
 "find:any:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते": [],
@@ -2613,6 +2716,7 @@
 "find:concept:hailmet kitne ka milega": [],
 "find:concept:hostel er bhara kobe dite hobe": [],
 "find:concept:how do I pick items to get the most value without crossing a weight limit": [],
+"find:concept:how much do I earn per hour at the cafe job": [],
 "find:concept:how to prepare for the driving licence written test": [],
 "find:concept:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "find:concept:innale njan enthokke kandu": [],
@@ -2642,8 +2746,11 @@
 "find:concept:when is the physics lab viva": [],
 "find:concept:xe đạp công cộng của trường tính phí thế nào": [],
 "find:concept:zebra": [],
+"find:concept:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "find:concept:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "find:concept:تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"find:concept:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
+"find:concept:قورمهسبزی را چطور سرخ کنم": [],
 "find:concept:इंटरव्यू में अपने बारे में क्या बताएँ": [],
 "find:concept:कम्प्युटरको संख्या प्रणाली": [],
 "find:concept:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते": [],
@@ -2692,6 +2799,7 @@
 "find:note:hailmet kitne ka milega": [],
 "find:note:hostel er bhara kobe dite hobe": [],
 "find:note:how do I pick items to get the most value without crossing a weight limit": [],
+"find:note:how much do I earn per hour at the cafe job": [],
 "find:note:how to prepare for the driving licence written test": [],
 "find:note:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "find:note:innale njan enthokke kandu": [],
@@ -2721,8 +2829,11 @@
 "find:note:when is the physics lab viva": [],
 "find:note:xe đạp công cộng của trường tính phí thế nào": [],
 "find:note:zebra": [],
+"find:note:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "find:note:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "find:note:تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"find:note:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
+"find:note:قورمهسبزی را چطور سرخ کنم": [],
 "find:note:इंटरव्यू में अपने बारे में क्या बताएँ": [],
 "find:note:कम्प्युटरको संख्या प्रणाली": [],
 "find:note:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते": [],
@@ -2771,6 +2882,7 @@
 "find:syntax:hailmet kitne ka milega": [],
 "find:syntax:hostel er bhara kobe dite hobe": [],
 "find:syntax:how do I pick items to get the most value without crossing a weight limit": [],
+"find:syntax:how much do I earn per hour at the cafe job": [],
 "find:syntax:how to prepare for the driving licence written test": [],
 "find:syntax:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "find:syntax:innale njan enthokke kandu": [],
@@ -2800,8 +2912,11 @@
 "find:syntax:when is the physics lab viva": [],
 "find:syntax:xe đạp công cộng của trường tính phí thế nào": [],
 "find:syntax:zebra": [],
+"find:syntax:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "find:syntax:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "find:syntax:تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"find:syntax:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
+"find:syntax:قورمهسبزی را چطور سرخ کنم": [],
 "find:syntax:इंटरव्यू में अपने बारे में क्या बताएँ": [],
 "find:syntax:कम्प्युटरको संख्या प्रणाली": [],
 "find:syntax:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते": [],
@@ -2854,6 +2969,7 @@
 "kw:hailmet kitne ka milega": [],
 "kw:hostel er bhara kobe dite hobe": [],
 "kw:how do I pick items to get the most value without crossing a weight limit": [],
+"kw:how much do I earn per hour at the cafe job": [],
 "kw:how to prepare for the driving licence written test": [],
 "kw:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "kw:innale njan enthokke kandu": [],
@@ -2883,8 +2999,11 @@
 "kw:when is the physics lab viva": [],
 "kw:xe đạp công cộng của trường tính phí thế nào": [],
 "kw:zebra": [],
+"kw:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "kw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "kw:تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"kw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
+"kw:قورمهسبزی را چطور سرخ کنم": [],
 "kw:इंटरव्यू में अपने बारे में क्या बताएँ": [],
 "kw:कम्प्युटरको संख्या प्रणाली": [],
 "kw:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते": [],
@@ -2920,16 +3039,17 @@
 "mistakes:c-en-010": [],
 "mistakes:c-en-017": [],
 "mistakes:c-en-024": [],
-"mistakes:c-hi-001": [],
-"mistakes:c-hi-008": [],
-"mistakes:c-hi-015": [],
-"mistakes:c-ml-003": [],
-"mistakes:c-ml-010": [],
-"mistakes:c-mr-002": [],
-"mistakes:c-sw-001": [],
-"mistakes:c-ta-004": [],
-"mistakes:c-ur-003": [],
-"mistakes:c-zh-002": [],
+"mistakes:c-fa-001": [],
+"mistakes:c-hi-004": [],
+"mistakes:c-hi-011": [],
+"mistakes:c-id-003": [],
+"mistakes:c-ml-006": [],
+"mistakes:c-ml-013": [],
+"mistakes:c-ne-001": [],
+"mistakes:c-sw-004": [],
+"mistakes:c-te-003": [],
+"mistakes:c-vi-002": [],
+"mistakes:c-zh-005": [],
 "mistakes:health": [],
 "mistakes:hush": [],
 "mistakes:hush-c1": [],
@@ -2937,19 +3057,21 @@
 "mistakes:hush.slip": [],
 "mistakes:hush.sub": [],
 "mistakes:links-to-me": [],
-"mistakes:n-bn-001": [],
-"mistakes:n-bn-008": [],
-"mistakes:n-bn-015": [],
-"mistakes:n-en-006": [],
-"mistakes:n-en-013": [],
-"mistakes:n-en-020": [],
-"mistakes:n-en-027": [],
-"mistakes:n-en-034": [],
-"mistakes:n-en-041": [],
-"mistakes:n-en-048": [],
-"mistakes:n-en-055": [],
-"mistakes:n-en-id-01": [],
-"mistakes:n-en-vi-01": [],
+"mistakes:n-bn-004": [],
+"mistakes:n-bn-011": [],
+"mistakes:n-en-002": [],
+"mistakes:n-en-009": [],
+"mistakes:n-en-016": [],
+"mistakes:n-en-023": [],
+"mistakes:n-en-030": [],
+"mistakes:n-en-037": [],
+"mistakes:n-en-044": [],
+"mistakes:n-en-051": [],
+"mistakes:n-en-058": [],
+"mistakes:n-en-ne-01": [],
+"mistakes:n-fa-002": [],
+"mistakes:n-fa-009": [],
+"mistakes:n-fa-016": [],
 "mistakes:n-hi-007": [],
 "mistakes:n-hi-014": [],
 "mistakes:n-hi-021": [],
@@ -3012,16 +3134,17 @@
 "neighbours:c-en-010": [],
 "neighbours:c-en-017": [],
 "neighbours:c-en-024": [],
-"neighbours:c-hi-001": [],
-"neighbours:c-hi-008": [],
-"neighbours:c-hi-015": [],
-"neighbours:c-ml-003": [],
-"neighbours:c-ml-010": [],
-"neighbours:c-mr-002": [],
-"neighbours:c-sw-001": [],
-"neighbours:c-ta-004": [],
-"neighbours:c-ur-003": [],
-"neighbours:c-zh-002": [],
+"neighbours:c-fa-001": [],
+"neighbours:c-hi-004": [],
+"neighbours:c-hi-011": [],
+"neighbours:c-id-003": [],
+"neighbours:c-ml-006": [],
+"neighbours:c-ml-013": [],
+"neighbours:c-ne-001": [],
+"neighbours:c-sw-004": [],
+"neighbours:c-te-003": [],
+"neighbours:c-vi-002": [],
+"neighbours:c-zh-005": [],
 "neighbours:health": [],
 "neighbours:hush": [],
 "neighbours:hush-c1": [],
@@ -3029,24 +3152,23 @@
 "neighbours:hush.slip": [],
 "neighbours:hush.sub": [],
 "neighbours:links-to-me": [],
-"neighbours:n-bn-001": [],
-"neighbours:n-bn-008": [],
-"neighbours:n-bn-015": [],
-"neighbours:n-en-006": [],
-"neighbours:n-en-013": [],
-"neighbours:n-en-020": [],
-"neighbours:n-en-027": [],
-"neighbours:n-en-034": [],
-"neighbours:n-en-041": [],
-"neighbours:n-en-048": [],
-"neighbours:n-en-055": [],
-"neighbours:n-en-id-01": [],
-"neighbours:n-en-vi-01": [],
+"neighbours:n-bn-004": [],
+"neighbours:n-bn-011": [],
+"neighbours:n-en-002": [],
+"neighbours:n-en-009": [],
+"neighbours:n-en-016": [],
+"neighbours:n-en-023": [],
+"neighbours:n-en-030": [],
+"neighbours:n-en-037": [],
+"neighbours:n-en-044": [],
+"neighbours:n-en-051": [],
+"neighbours:n-en-058": [],
+"neighbours:n-en-ne-01": [],
+"neighbours:n-fa-002": [],
+"neighbours:n-fa-009": [],
+"neighbours:n-fa-016": [],
 "neighbours:n-hi-007": [],
 "neighbours:n-hi-014": [],
-"neighbours:n-hi-021": [],
-"neighbours:n-hi-028": [],
-"neighbours:n-id-004": [],
 "notes": [],
 "ph:KSRTC ticket cancel cheythal refund kittumo": [],
 "ph:Kerala fish curry with kudampuli": [],
@@ -3066,6 +3188,7 @@
 "ph:hailmet kitne ka milega": [],
 "ph:hostel er bhara kobe dite hobe": [],
 "ph:how do I pick items to get the most value without crossing a weight limit": [],
+"ph:how much do I earn per hour at the cafe job": [],
 "ph:how to prepare for the driving licence written test": [],
 "ph:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "ph:innale njan enthokke kandu": [],
@@ -3095,8 +3218,11 @@
 "ph:when is the physics lab viva": [],
 "ph:xe đạp công cộng của trường tính phí thế nào": [],
 "ph:zebra": [],
+"ph:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "ph:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "ph:تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"ph:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
+"ph:قورمهسبزی را چطور سرخ کنم": [],
 "ph:इंटरव्यू में अपने बारे में क्या बताएँ": [],
 "ph:कम्प्युटरको संख्या प्रणाली": [],
 "ph:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते": [],
@@ -3214,6 +3340,11 @@
 "phon:how do I pick items to get the most value without crossing a weight limit:6": [],
 "phon:how do I pick items to get the most value without crossing a weight limit:7": [],
 "phon:how do I pick items to get the most value without crossing a weight limit:8": [],
+"phon:how much do I earn per hour at the cafe job:0": [],
+"phon:how much do I earn per hour at the cafe job:1": [],
+"phon:how much do I earn per hour at the cafe job:2": [],
+"phon:how much do I earn per hour at the cafe job:3": [],
+"phon:how much do I earn per hour at the cafe job:4": [],
 "phon:how to prepare for the driving licence written test:0": [],
 "phon:how to prepare for the driving licence written test:1": [],
 "phon:how to prepare for the driving licence written test:2": [],
@@ -3335,6 +3466,13 @@
 "phon:xe đạp công cộng của trường tính phí thế nào:5": [],
 "phon:xe đạp công cộng của trường tính phí thế nào:6": [],
 "phon:zebra:0": [],
+"phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:0": [],
+"phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:1": [],
+"phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:2": [],
+"phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:3": [],
+"phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:4": [],
+"phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:5": [],
+"phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:6": [],
 "phon:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:0": [],
 "phon:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:1": [],
 "phon:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:2": [],
@@ -3346,6 +3484,14 @@
 "phon:تھریڈ اور پروسیس میں کیا فرق ہے:0": [],
 "phon:تھریڈ اور پروسیس میں کیا فرق ہے:1": [],
 "phon:تھریڈ اور پروسیس میں کیا فرق ہے:2": [],
+"phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:0": [],
+"phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:1": [],
+"phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:2": [],
+"phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:3": [],
+"phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:4": [],
+"phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:5": [],
+"phon:قورمهسبزی را چطور سرخ کنم:0": [],
+"phon:قورمهسبزی را چطور سرخ کنم:1": [],
 "phon:इंटरव्यू में अपने बारे में क्या बताएँ:0": [],
 "phon:इंटरव्यू में अपने बारे में क्या बताएँ:1": [],
 "phon:इंटरव्यू में अपने बारे में क्या बताएँ:2": [],
@@ -3516,6 +3662,8 @@
 "phw:how do I pick items to get the most value without crossing a weight limit:6": [],
 "phw:how do I pick items to get the most value without crossing a weight limit:7": [],
 "phw:how do I pick items to get the most value without crossing a weight limit:8": [],
+"phw:how much do I earn per hour at the cafe job:0": [],
+"phw:how much do I earn per hour at the cafe job:2": [],
 "phw:how to prepare for the driving licence written test:0": [],
 "phw:how to prepare for the driving licence written test:1": [],
 "phw:how to prepare for the driving licence written test:2": [],
@@ -3597,6 +3745,11 @@
 "phw:xe đạp công cộng của trường tính phí thế nào:3": [],
 "phw:xe đạp công cộng của trường tính phí thế nào:4": [],
 "phw:zebra:0": [],
+"phw:اپلیکیشن pomodoro چند تا timer رایگان دارد:0": [],
+"phw:اپلیکیشن pomodoro چند تا timer رایگان دارد:1": [],
+"phw:اپلیکیشن pomodoro چند تا timer رایگان دارد:4": [],
+"phw:اپلیکیشن pomodoro چند تا timer رایگان دارد:5": [],
+"phw:اپلیکیشن pomodoro چند تا timer رایگان دارد:6": [],
 "phw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:0": [],
 "phw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:1": [],
 "phw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:2": [],
@@ -3605,6 +3758,13 @@
 "phw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:7": [],
 "phw:تھریڈ اور پروسیس میں کیا فرق ہے:0": [],
 "phw:تھریڈ اور پروسیس میں کیا فرق ہے:1": [],
+"phw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:0": [],
+"phw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:1": [],
+"phw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:2": [],
+"phw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:3": [],
+"phw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:4": [],
+"phw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:5": [],
+"phw:قورمهسبزی را چطور سرخ کنم:0": [],
 "phw:इंटरव्यू में अपने बारे में क्या बताएँ:0": [],
 "phw:इंटरव्यू में अपने बारे में क्या बताएँ:1": [],
 "phw:इंटरव्यू में अपने बारे में क्या बताएँ:2": [],
@@ -3732,6 +3892,10 @@
 "c-en-028",
 "c-en-029",
 "c-en-030",
+"c-fa-001",
+"c-fa-002",
+"c-fa-003",
+"c-fa-004",
 "c-hi-001",
 "c-hi-002",
 "c-hi-003",
@@ -3886,6 +4050,7 @@
 "n-en-059",
 "n-en-060",
 "n-en-bn-01",
+"n-en-fa-01",
 "n-en-id-01",
 "n-en-mr-01",
 "n-en-ne-01",
@@ -3894,6 +4059,22 @@
 "n-en-te-01",
 "n-en-ur-01",
 "n-en-vi-01",
+"n-fa-001",
+"n-fa-002",
+"n-fa-003",
+"n-fa-004",
+"n-fa-005",
+"n-fa-006",
+"n-fa-007",
+"n-fa-008",
+"n-fa-009",
+"n-fa-010",
+"n-fa-011",
+"n-fa-012",
+"n-fa-013",
+"n-fa-014",
+"n-fa-015",
+"n-fa-016",
 "n-hi-001",
 "n-hi-002",
 "n-hi-003",
@@ -4263,6 +4444,7 @@
 "problems:hailmet kitne ka milega": [],
 "problems:hostel er bhara kobe dite hobe": [],
 "problems:how do I pick items to get the most value without crossing a weight limit": [],
+"problems:how much do I earn per hour at the cafe job": [],
 "problems:how to prepare for the driving licence written test": [],
 "problems:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "problems:innale njan enthokke kandu": [],
@@ -4292,8 +4474,11 @@
 "problems:when is the physics lab viva": [],
 "problems:xe đạp công cộng của trường tính phí thế nào": [],
 "problems:zebra": [],
+"problems:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "problems:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "problems:تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"problems:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
+"problems:قورمهسبزی را چطور سرخ کنم": [],
 "problems:इंटरव्यू में अपने बारे में क्या बताएँ": [],
 "problems:कम्प्युटरको संख्या प्रणाली": [],
 "problems:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते": [],
@@ -4344,43 +4529,47 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-hi-001": {
+"read:c-fa-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-hi-008": {
+"read:c-hi-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-hi-015": {
+"read:c-hi-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-ml-003": {
+"read:c-id-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-ml-010": {
+"read:c-ml-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-mr-002": {
+"read:c-ml-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-sw-001": {
+"read:c-ne-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-ta-004": {
+"read:c-sw-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-ur-003": {
+"read:c-te-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-zh-002": {
+"read:c-vi-002": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:c-zh-005": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -4412,55 +4601,63 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bn-001": {
+"read:n-bn-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bn-008": {
+"read:n-bn-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bn-015": {
+"read:n-en-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-006": {
+"read:n-en-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-013": {
+"read:n-en-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-020": {
+"read:n-en-023": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-027": {
+"read:n-en-030": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-034": {
+"read:n-en-037": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-041": {
+"read:n-en-044": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-048": {
+"read:n-en-051": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-055": {
+"read:n-en-058": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-id-01": {
+"read:n-en-ne-01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-vi-01": {
+"read:n-fa-002": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-fa-009": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-fa-016": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -4758,6 +4955,7 @@
 "related:hailmet kitne ka milega": [],
 "related:hostel er bhara kobe dite hobe": [],
 "related:how do I pick items to get the most value without crossing a weight limit": [],
+"related:how much do I earn per hour at the cafe job": [],
 "related:how to prepare for the driving licence written test": [],
 "related:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "related:innale njan enthokke kandu": [],
@@ -4787,8 +4985,11 @@
 "related:when is the physics lab viva": [],
 "related:xe đạp công cộng của trường tính phí thế nào": [],
 "related:zebra": [],
+"related:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "related:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "related:تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"related:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
+"related:قورمهسبزی را چطور سرخ کنم": [],
 "related:इंटरव्यू में अपने बारे में क्या बताएँ": [],
 "related:कम्प्युटरको संख्या प्रणाली": [],
 "related:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते": [],
@@ -4831,7 +5032,7 @@
 [],
 []
 ],
-"stats": 546,
+"stats": 567,
 "title:KSRTC ticket cancel cheythal refund kittumo": [
 [],
 []
@@ -4901,6 +5102,10 @@
 []
 ],
 "title:how do I pick items to get the most value without crossing a weight limit": [
+[],
+[]
+],
+"title:how much do I earn per hour at the cafe job": [
 [],
 []
 ],
@@ -5020,11 +5225,23 @@
 [],
 []
 ],
+"title:اپلیکیشن pomodoro چند تا timer رایگان دارد": [
+[],
+[]
+],
 "title:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [
 [],
 []
 ],
 "title:تھریڈ اور پروسیس میں کیا فرق ہے": [
+[],
+[]
+],
+"title:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [
+[],
+[]
+],
+"title:قورمهسبزی را چطور سرخ کنم": [
 [],
 []
 ],
@@ -5274,6 +5491,10 @@
 0.6931471805599453
 ],
 [
+"cafe",
+0.6931471805599453
+],
+[
 "call",
 0.6931471805599453
 ],
@@ -5402,6 +5623,10 @@
 0.6931471805599453
 ],
 [
+"earn",
+0.6931471805599453
+],
+[
 "ela",
 0.6931471805599453
 ],
@@ -5478,6 +5703,10 @@
 0.6931471805599453
 ],
 [
+"hour",
+0.6931471805599453
+],
+[
 "học",
 0.6931471805599453
 ],
@@ -5503,6 +5732,10 @@
 ],
 [
 "jana",
+0.6931471805599453
+],
+[
+"job",
 0.6931471805599453
 ],
 [
@@ -5662,6 +5895,10 @@
 0.6931471805599453
 ],
 [
+"much",
+0.6931471805599453
+],
+[
 "muda",
 0.6931471805599453
 ],
@@ -5718,6 +5955,10 @@
 0.6931471805599453
 ],
 [
+"per",
+0.6931471805599453
+],
+[
 "phat",
 0.6931471805599453
 ],
@@ -5755,6 +5996,10 @@
 ],
 [
 "pointer",
+0.6931471805599453
+],
+[
+"pomodoro",
 0.6931471805599453
 ],
 [
@@ -5906,6 +6151,10 @@
 0.6931471805599453
 ],
 [
+"timer",
+0.6931471805599453
+],
+[
 "timetable",
 0.6931471805599453
 ],
@@ -6030,6 +6279,10 @@
 0.6931471805599453
 ],
 [
+"اپلیکیشن",
+0.6931471805599453
+],
+[
 "اکتوبر",
 0.6931471805599453
 ],
@@ -6042,7 +6295,39 @@
 0.6931471805599453
 ],
 [
+"خوابگاه",
+0.6931471805599453
+],
+[
+"دارد",
+0.6931471805599453
+],
+[
+"درباره",
+0.6931471805599453
+],
+[
+"رایگان",
+0.6931471805599453
+],
+[
+"سرخ",
+0.6931471805599453
+],
+[
+"شهریه",
+0.6931471805599453
+],
+[
 "فرق",
+0.6931471805599453
+],
+[
+"فروردین",
+0.6931471805599453
+],
+[
+"قورمهسبزی",
 0.6931471805599453
 ],
 [
@@ -6051,6 +6336,10 @@
 ],
 [
 "میں",
+0.6931471805599453
+],
+[
+"نوشتم",
 0.6931471805599453
 ],
 [
@@ -6066,6 +6355,14 @@
 0.6931471805599453
 ],
 [
+"چطور",
+0.6931471805599453
+],
+[
+"چند",
+0.6931471805599453
+],
+[
 "کام",
 0.6931471805599453
 ],
@@ -6074,7 +6371,15 @@
 0.6931471805599453
 ],
 [
+"کنم",
+0.6931471805599453
+],
+[
 "کیا",
+0.6931471805599453
+],
+[
+"۱۴۰۴",
 0.6931471805599453
 ],
 [
@@ -6554,6 +6859,7 @@
 "kw:hailmet kitne ka milega": [],
 "kw:hostel er bhara kobe dite hobe": [],
 "kw:how do I pick items to get the most value without crossing a weight limit": [],
+"kw:how much do I earn per hour at the cafe job": [],
 "kw:how to prepare for the driving licence written test": [],
 "kw:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "kw:innale njan enthokke kandu": [],
@@ -6583,8 +6889,11 @@
 "kw:when is the physics lab viva": [],
 "kw:xe đạp công cộng của trường tính phí thế nào": [],
 "kw:zebra": [],
+"kw:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "kw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "kw:تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"kw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
+"kw:قورمهسبزی را چطور سرخ کنم": [],
 "kw:इंटरव्यू में अपने बारे में क्या बताएँ": [],
 "kw:कम्प्युटरको संख्या प्रणाली": [],
 "kw:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते": [],
@@ -6633,6 +6942,7 @@
 "ph:hailmet kitne ka milega": [],
 "ph:hostel er bhara kobe dite hobe": [],
 "ph:how do I pick items to get the most value without crossing a weight limit": [],
+"ph:how much do I earn per hour at the cafe job": [],
 "ph:how to prepare for the driving licence written test": [],
 "ph:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "ph:innale njan enthokke kandu": [],
@@ -6662,8 +6972,11 @@
 "ph:when is the physics lab viva": [],
 "ph:xe đạp công cộng của trường tính phí thế nào": [],
 "ph:zebra": [],
+"ph:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "ph:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "ph:تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"ph:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
+"ph:قورمهسبزی را چطور سرخ کنم": [],
 "ph:इंटरव्यू में अपने बारे में क्या बताएँ": [],
 "ph:कम्प्युटरको संख्या प्रणाली": [],
 "ph:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते": [],
@@ -6781,6 +7094,11 @@
 "phon:how do I pick items to get the most value without crossing a weight limit:6": [],
 "phon:how do I pick items to get the most value without crossing a weight limit:7": [],
 "phon:how do I pick items to get the most value without crossing a weight limit:8": [],
+"phon:how much do I earn per hour at the cafe job:0": [],
+"phon:how much do I earn per hour at the cafe job:1": [],
+"phon:how much do I earn per hour at the cafe job:2": [],
+"phon:how much do I earn per hour at the cafe job:3": [],
+"phon:how much do I earn per hour at the cafe job:4": [],
 "phon:how to prepare for the driving licence written test:0": [],
 "phon:how to prepare for the driving licence written test:1": [],
 "phon:how to prepare for the driving licence written test:2": [],
@@ -6902,6 +7220,13 @@
 "phon:xe đạp công cộng của trường tính phí thế nào:5": [],
 "phon:xe đạp công cộng của trường tính phí thế nào:6": [],
 "phon:zebra:0": [],
+"phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:0": [],
+"phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:1": [],
+"phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:2": [],
+"phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:3": [],
+"phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:4": [],
+"phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:5": [],
+"phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:6": [],
 "phon:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:0": [],
 "phon:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:1": [],
 "phon:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:2": [],
@@ -6913,6 +7238,14 @@
 "phon:تھریڈ اور پروسیس میں کیا فرق ہے:0": [],
 "phon:تھریڈ اور پروسیس میں کیا فرق ہے:1": [],
 "phon:تھریڈ اور پروسیس میں کیا فرق ہے:2": [],
+"phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:0": [],
+"phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:1": [],
+"phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:2": [],
+"phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:3": [],
+"phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:4": [],
+"phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:5": [],
+"phon:قورمهسبزی را چطور سرخ کنم:0": [],
+"phon:قورمهسبزی را چطور سرخ کنم:1": [],
 "phon:इंटरव्यू में अपने बारे में क्या बताएँ:0": [],
 "phon:इंटरव्यू में अपने बारे में क्या बताएँ:1": [],
 "phon:इंटरव्यू में अपने बारे में क्या बताएँ:2": [],
@@ -7083,6 +7416,8 @@
 "phw:how do I pick items to get the most value without crossing a weight limit:6": [],
 "phw:how do I pick items to get the most value without crossing a weight limit:7": [],
 "phw:how do I pick items to get the most value without crossing a weight limit:8": [],
+"phw:how much do I earn per hour at the cafe job:0": [],
+"phw:how much do I earn per hour at the cafe job:2": [],
 "phw:how to prepare for the driving licence written test:0": [],
 "phw:how to prepare for the driving licence written test:1": [],
 "phw:how to prepare for the driving licence written test:2": [],
@@ -7164,6 +7499,11 @@
 "phw:xe đạp công cộng của trường tính phí thế nào:3": [],
 "phw:xe đạp công cộng của trường tính phí thế nào:4": [],
 "phw:zebra:0": [],
+"phw:اپلیکیشن pomodoro چند تا timer رایگان دارد:0": [],
+"phw:اپلیکیشن pomodoro چند تا timer رایگان دارد:1": [],
+"phw:اپلیکیشن pomodoro چند تا timer رایگان دارد:4": [],
+"phw:اپلیکیشن pomodoro چند تا timer رایگان دارد:5": [],
+"phw:اپلیکیشن pomodoro چند تا timer رایگان دارد:6": [],
 "phw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:0": [],
 "phw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:1": [],
 "phw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:2": [],
@@ -7172,6 +7512,13 @@
 "phw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:7": [],
 "phw:تھریڈ اور پروسیس میں کیا فرق ہے:0": [],
 "phw:تھریڈ اور پروسیس میں کیا فرق ہے:1": [],
+"phw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:0": [],
+"phw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:1": [],
+"phw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:2": [],
+"phw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:3": [],
+"phw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:4": [],
+"phw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:5": [],
+"phw:قورمهسبزی را چطور سرخ کنم:0": [],
 "phw:इंटरव्यू में अपने बारे में क्या बताएँ:0": [],
 "phw:इंटरव्यू में अपने बारे में क्या बताएँ:1": [],
 "phw:इंटरव्यू में अपने बारे में क्या बताएँ:2": [],
