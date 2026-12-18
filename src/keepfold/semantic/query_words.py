@@ -145,4 +145,4 @@ def _quoted(words) -> list[str]:
 
 def _terms(query: str) -> list[str]:
     words, codes = _split(query)
-    return idaffix.terms(words, _quoted) if "id" in codes else _quoted(words)
+    return idaffix.terms(words, _quoted, engaged="id" in codes)

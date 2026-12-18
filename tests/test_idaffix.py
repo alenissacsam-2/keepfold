@@ -8,8 +8,9 @@ bench cannot show: an English query takes the exact path it took before."""
 import sqlite3
 
 import pytest
+import test_latin_packs
 
-from keepfold import idaffix
+from keepfold import idaffix, langpack
 from keepfold.semantic import query_words
 
 ROOTS = [
@@ -100,21 +101,42 @@ def test_each_query_word_stays_one_term_for_the_cover():
     assert len(_terms(ID_QUERY)) == len(plain)
 
 
+@pytest.mark.parametrize("word", ["mereka", "menara", "melati", "diskusi", "dinding", "berlian"])
+def test_a_real_root_that_looks_affixed_stays_whole(word):
+    assert idaffix.roots(word) == {word}
+
+
 @pytest.mark.parametrize(
     "query",
     [
         "learning machine translation with attention",
-        "how do I read the file membaca in python",
-        "Dan Ada pembelajaran notes",  # collisions and one marker: no gate
-        "belajar mesin",  # fewer than two markers: no gate
+        "Dan Ada notes",  # collisions and one marker: no gate
+        "terminal for members of the dibble committee",
+        "the berlian and mereka and menara notes",
+        "kirim",
+        "",
     ],
 )
-def test_a_query_that_is_not_indonesian_takes_the_old_path(query, monkeypatch):
-    def boom(*args, **kwargs):
-        raise AssertionError("idaffix must not run")
-
-    monkeypatch.setattr(idaffix, "terms", boom)
+def test_a_query_that_is_not_indonesian_is_asked_as_before(query):
     assert _terms(query) == query_words._quoted(query_words._words(query))
+
+
+def test_an_english_line_is_asked_as_before():
+    for line in test_latin_packs.ENGLISH:
+        assert _terms(line) == query_words._quoted(query_words._words(line)), line
+
+
+def test_a_two_word_query_has_no_two_markers_yet_expands_by_its_root():
+    assert not langpack.engaged(["belajar", "mesin"])
+    got = " ".join(_terms("belajar mesin"))
+    assert '"pembelajaran"' in got
+    assert '"mesin"*' in got and "OR" not in _terms("belajar mesin")[1]
+
+
+def test_a_short_query_expands_only_a_word_whose_root_is_listed():
+    got = _terms("pembelajaran terminal")  # terminal: 'ter' + 'minal', not a listed root
+    assert got[1] == '"terminal"*'
+    assert '"belajar"' in got[0]
 
 
 def _hits(terms, docs):

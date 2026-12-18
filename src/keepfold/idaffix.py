@@ -3,23 +3,27 @@
 Indonesian builds words from a root (`baca`, read) with prefixes, suffixes and clitics:
 `membaca`, `dibaca`, `bacaan`, `pembaca`, `membacakan`. The index stores each word as written, so a
 note with `pembelajaran` is not found by `belajar`. `terms` gives each word of a query in
-Indonesian a group of FTS terms: the word, its roots and the common forms of each root. It is
-called only for a query `langpack.engaged` reads as Indonesian (query_words._terms), so English
-queries never come here. No dictionary: a strip is kept only by the length and sound rules below,
-and a word that only looks affixed (`pertama`, `berita`, `teman`) stays whole.
+Indonesian a group of FTS terms: the word, its roots and the common forms of each root. A query
+that `langpack.engaged` reads as Indonesian has every word expanded. A shorter query (two words
+carry no two markers) has a word expanded only when a root of it is in idroots.ROOTS, so an
+English word is never read as affixed. A word that only looks affixed (`pertama`, `berita`,
+`teman`, idroots.LOOKS_AFFIXED) stays whole.
 
-shortcut: no root dictionary, so a word that is itself a root but looks affixed and passes the
-rules (`mereka`, `menara`) also gets its false root's forms, which match nothing in practice;
-add an exception list here if the bench shows one that does.
+shortcut: ROOTS is a short list of everyday roots, not a dictionary: a short query with a word
+whose root is missing from it is not expanded; add the root to idroots.ROOTS.
 """
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Callable, Iterable, Iterator
+
+from keepfold.idroots import LOOKS_AFFIXED, ROOTS
 
 VOWELS = "aeiou"
 ROOT_MIN = 4  # a root shorter than this is not accepted: `teman` is not `tem`, `makan` not `mak`
 MENGE_MIN = 3  # except after menge-/penge-, which go before one-syllable roots: mengecat, cat
+MIN_WORD = 6  # no affixed word is shorter: a 4-letter root and a 2-letter affix
 CLITICS = (("nya", 4), ("lah", 5), ("kah", 5), ("pun", 5), ("ku", 5), ("mu", 5))  # with min root
 SUFFIXES = ("kan", "an", "i")
 PLAIN_PREFIXES = ("di", "ter", "ber", "memper", "diper")
@@ -29,10 +33,11 @@ IRREGULAR = {
 }
 
 
+@functools.lru_cache(maxsize=4096)
 def roots(word: str) -> frozenset[str]:
     """The roots `word` may come from: what is left after every way to strip a clitic, a suffix
     and up to two prefixes. `word` itself when nothing can be stripped."""
-    if not _is_plain(word):
+    if not _is_plain(word) or word in LOOKS_AFFIXED:
         return frozenset((word,))
     found = set()
     for stem in _unclitic(word):
@@ -61,14 +66,19 @@ def forms(root: str) -> list[str]:
     return out
 
 
-def terms(words: Iterable[str], quote: Callable[[list[str]], list[str]]) -> list[str]:
+def terms(
+    words: Iterable[str], quote: Callable[[list[str]], list[str]], *, engaged: bool = True
+) -> list[str]:
     """The FTS terms of a query's `words`: `quote([word])` as is, or, for a word with roots to
     look for, one group `(word OR root OR form ...)`, so a word still counts as one term for the
-    query-term cover."""
+    query-term cover. `engaged`: the query is in Indonesian by the two-marker test; if not, only
+    a root in ROOTS counts."""
     out = []
     for word in words:
         base = quote([word])
-        found = roots(word) if _is_plain(word) else set()
+        found = roots(word) if len(word) >= MIN_WORD and _is_plain(word) else frozenset()
+        if not engaged:
+            found = frozenset(r for r in found if r in ROOTS and r != word)
         extra = [f'"{f}"' for r in sorted(found) for f in (r, *forms(r))]
         group = list(dict.fromkeys(base + extra))
         out += [f"({' OR '.join(group)})"] if len(group) > len(base) else base
@@ -191,6 +201,6 @@ def _nasal_stems(root: str) -> tuple[list[str], list[str]]:
         n = ["ny" + tail]
     else:
         n = [root]
-    if sum(root[i] in VOWELS and root[i - 1] not in VOWELS for i in range(1, len(root))) <= 1:
+    if sum(c in VOWELS and root[i - 1 : i] not in tuple(VOWELS) for i, c in enumerate(root)) <= 1:
         n.append("nge" + root)  # one syllable: mengecat
     return [f"me{x}" for x in n], [f"pe{x}" for x in n]
