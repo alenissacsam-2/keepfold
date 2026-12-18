@@ -41,6 +41,11 @@
   // light left at the far end); LEAVE_MS: how long after the pointer leaves a page the view is restored (PICK_REST_MS
   // comes first, so 90 ms in all)
   const RAY_W = 0.4, RAY_FAR = 0.1, LEAVE_MS = 50;
+  // the night look's rays: 1 px lines (the width parameter is 0, or 0.25 for 1.25 px on a dense screen), alpha RAY_A at the
+  // pointed-at page falling to RAY_A_FAR at the far end, drawn in over RAY_MS (at once under reduced motion); a page's
+  // similar-meaning pages get faint rays of RAY_SIMILAR. LINE_UNIT: floats a ribbon vertex holds.
+  const BOX_SPIN = 0.05;  // the galaxy's centre box turns this many radians a second (it stands still under reduced motion)
+  const RAY_A = 0.85, RAY_A_FAR = 0.35, RAY_SIMILAR = 0.25, RAY_MS = 180, LINE_UNIT = 17;
   const LINK_CAP = 60, LABELS = 16, PAGE_LABELS = 12, LABEL_GAP = 22, PHONE = 640, ZOOMED = 1.15;
   // hub callouts (a name beside a topic's top hubs): HUBS_PER_LOBE: the hubs of a topic that may carry one; CALLOUT_CELL: one
   // callout in each screen cell this many px wide; CALLOUT_NEAR: on a phone only hubs this near the pointed-at page
@@ -556,10 +561,18 @@ void main() {
 }`;
   const LINE_VS = `#version 300 es
 layout(location=0) in vec3 aA; layout(location=1) in vec3 aB; layout(location=2) in vec4 aM; layout(location=3) in vec4 aCol; layout(location=4) in float aFar;
-uniform mat4 uVP; uniform vec2 uView; uniform float uDpr, uFogNear, uFogK;
+layout(location=5) in vec2 aPg;
+uniform mat4 uVP; uniform vec2 uView; uniform float uDpr, uFogNear, uFogK, uDraw, uK;
+${GAL_FN}
 out vec4 vCol; out float vSide, vU, vDash;
 void main() {
-  vec4 a = uVP * vec4(aA, 1.0), b = uVP * vec4(aB, 1.0);
+  // a ray (aPg holds its two pages): its ends follow their pages into the galaxy, and it draws in from its first end (uDraw);
+  // another line belongs to the brain and fades out with the morph
+  bool ray = aPg.x > -0.5;
+  vec3 pa = aA, pb = aB;
+  if (ray && uMorph > 0.0) { pa = mix(aA, galaxyAt(aPg.x, uGT), uMorph); pb = mix(aB, galaxyAt(aPg.y, uGT), uMorph); }
+  if (ray) pb = mix(pa, pb, uDraw);
+  vec4 a = uVP * vec4(pa, 1.0), b = uVP * vec4(pb, 1.0);
   if (a.w < 0.02 || b.w < 0.02) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec4 c = aM.x < 0.5 ? a : b;
   vec2 d = (b.xy / b.w - a.xy / a.w) * uView;
@@ -567,7 +580,7 @@ void main() {
   vec2 n = l > 1e-5 ? vec2(-d.y, d.x) / l : vec2(0.0, 1.0);
   c.xy += n * aM.y * (abs(aM.w) * 0.5 + 0.5) * uDpr * 2.0 / uView * c.w;
   gl_Position = c;
-  vCol = vec4(aCol.rgb, aCol.a * mix(1.0, aFar, aM.x) * exp(-uFogK * max(0.0, c.w - uFogNear)));
+  vCol = vec4(aCol.rgb, aCol.a * uK * (ray ? 1.0 : 1.0 - uMorph) * mix(1.0, aFar, aM.x * (ray ? uDraw : 1.0)) * exp(-uFogK * max(0.0, c.w - uFogNear)));
   vSide = aM.y; vU = aM.z; vDash = aM.w < 0.0 ? 1.0 : 0.0;
 }`;
   const LINE_FS = `#version 300 es
@@ -909,13 +922,19 @@ void main() {
       dustBuf = buf(gl.ARRAY_BUFFER, S.dust);
       attr(0, 3, gl.FLOAT, false, 28, 0); attr(1, 3, gl.FLOAT, false, 28, 12); attr(2, 1, gl.FLOAT, false, 28, 24);
     }
-    // Ribbons: links, tracts; 6 vertices per segment of 15 floats (a, b, t side u width, rgba, the share of alpha at b).
-    const lineVao = gl.createVertexArray(), lineBuf = gl.createBuffer();
-    let nLineVerts = 0;
-    gl.bindVertexArray(lineVao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf);
-    attr(0, 3, gl.FLOAT, false, 60, 0); attr(1, 3, gl.FLOAT, false, 60, 12);
-    attr(2, 4, gl.FLOAT, false, 60, 24); attr(3, 4, gl.FLOAT, false, 60, 40); attr(4, 1, gl.FLOAT, false, 60, 56);
+    // Ribbons: links, tracts, rays; 6 vertices per segment of LINE_UNIT floats (a, b, t side u width, rgba, the share of alpha
+    // at b, the two pages of a ray or -1). The galaxy's centre box is a second set drawn with its own matrix.
+    const lineSet = () => {
+      const vao = gl.createVertexArray(), b = gl.createBuffer();
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      const st = LINE_UNIT * 4;
+      attr(0, 3, gl.FLOAT, false, st, 0); attr(1, 3, gl.FLOAT, false, st, 12);
+      attr(2, 4, gl.FLOAT, false, st, 24); attr(3, 4, gl.FLOAT, false, st, 40); attr(4, 1, gl.FLOAT, false, st, 56);
+      attr(5, 2, gl.FLOAT, false, st, 60);
+      return { vao, buf: b, n: 0 };
+    };
+    const lineL = lineSet(), boxL = lineSet(), boxVP = new Float32Array(16);
     const quadVao = gl.createVertexArray();
     gl.bindVertexArray(null);
     // The galaxy's look (setGalaxy, once the galaxy is first asked for): its program, one buffer and VAO a kind
@@ -1123,18 +1142,36 @@ void main() {
         }
         drawPulses();
       }
-      // 2b. ribbons (hover links, tracts), additive
-      if (nLineVerts && !F.morph) {  // (they are the brain's: they leave with the first step of the morph)
+      // 2b. ribbons (hover links, tracts, rays), additive; the brain's leave with the morph, the rays follow their pages into
+      // the galaxy; then the galaxy's centre box with a matrix of its own (no fog, no orbit lookups: it is not a ray)
+      if (lineL.n || (boxL.n && F.morph > 0)) {
         gl.blendFunc(gl.ONE, gl.ONE);
         gl.useProgram(lineP.p);
         const lu = lineP.u;
-        gl.uniformMatrix4fv(lu.uVP, false, F.VP);
         gl.uniform2f(lu.uView, Wd, Hd);
         gl.uniform1f(lu.uDpr, dpr);
-        gl.uniform1f(lu.uFogNear, F.fogNear);
-        gl.uniform1f(lu.uFogK, F.fogK);
-        gl.bindVertexArray(lineVao);
-        gl.drawArrays(gl.TRIANGLES, 0, nLineVerts);
+        gl.uniform1i(lu.uOrb, 4);
+        if (lineL.n) {
+          gl.uniformMatrix4fv(lu.uVP, false, F.VP);
+          gl.uniform1f(lu.uFogNear, F.fogNear);
+          gl.uniform1f(lu.uFogK, F.fogK);
+          gl.uniform1f(lu.uMorph, F.morph);
+          gl.uniform1f(lu.uGT, F.gt);
+          gl.uniform1f(lu.uDraw, F.draw);
+          gl.uniform1f(lu.uK, 1);
+          gl.bindVertexArray(lineL.vao);
+          gl.drawArrays(gl.TRIANGLES, 0, lineL.n);
+        }
+        if (boxL.n && F.morph > 0) {
+          turnBox(boxVP, F.VP, F.box);
+          gl.uniformMatrix4fv(lu.uVP, false, boxVP);
+          gl.uniform1f(lu.uFogK, 0);
+          gl.uniform1f(lu.uMorph, 0);
+          gl.uniform1f(lu.uDraw, 1);
+          gl.uniform1f(lu.uK, F.morph);
+          gl.bindVertexArray(boxL.vao);
+          gl.drawArrays(gl.TRIANGLES, 0, boxL.n);
+        }
       }
       // 2c. the galaxy's look: system haze and rings, suns, comets, additive, under the points
       drawn.sys = drawn.suns = drawn.comets = 0;
@@ -1237,6 +1274,43 @@ void main() {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       return (px[0] | px[1] << 8 | px[2] << 16) - 1;
     }
+    // a ribbon set's vertices from a list of lines {p, n, c, a, w, far, dash, pg}
+    function fillLines(set, lines) {
+      let segs = 0;
+      for (const l of lines) segs += l.n - 1;
+      const V = new Float32Array(segs * 6 * LINE_UNIT);
+      let o = 0;
+      for (const l of lines) {
+        const p = l.p, w = l.dash ? -l.w : l.w;
+        let u = 0;
+        for (let s = 0; s < l.n - 1; s++) {
+          const a = s * 3, b = a + 3;
+          const len = Math.hypot(p[b] - p[a], p[b + 1] - p[a + 1], p[b + 2] - p[a + 2]);
+          for (const [t, side] of [[0, -1], [0, 1], [1, -1], [1, -1], [0, 1], [1, 1]]) {
+            V[o++] = p[a]; V[o++] = p[a + 1]; V[o++] = p[a + 2];
+            V[o++] = p[b]; V[o++] = p[b + 1]; V[o++] = p[b + 2];
+            V[o++] = t; V[o++] = side; V[o++] = u + t * len; V[o++] = w;
+            V[o++] = l.c[0] / 255; V[o++] = l.c[1] / 255; V[o++] = l.c[2] / 255; V[o++] = l.a; V[o++] = l.far ?? 1;
+            V[o++] = l.pg ? l.pg[0] : -1; V[o++] = l.pg ? l.pg[1] : -1;
+          }
+          u += len;
+        }
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, set.buf);
+      gl.bufferData(gl.ARRAY_BUFFER, V, gl.DYNAMIC_DRAW);
+      set.n = segs * 6;
+    }
+    // the box's matrix: the view-projection after a turn of a about the vertical axis and a move to (x, y, z)
+    const BOXM = new Float32Array(16);
+    function turnBox(out, VP, bx) {
+      const c = Math.cos(bx.a), s = Math.sin(bx.a);
+      BOXM[0] = c; BOXM[2] = -s; BOXM[5] = 1; BOXM[8] = s; BOXM[10] = c; BOXM[12] = bx.x; BOXM[13] = bx.y; BOXM[14] = bx.z; BOXM[15] = 1;
+      for (let k = 0; k < 4; k++) {
+        for (let r = 0; r < 4; r++) {
+          out[k * 4 + r] = VP[r] * BOXM[k * 4] + VP[4 + r] * BOXM[k * 4 + 1] + VP[8 + r] * BOXM[k * 4 + 2] + VP[12 + r] * BOXM[k * 4 + 3];
+        }
+      }
+    }
     const fxData = (b, I, n) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, I.subarray(0, n * 27), gl.DYNAMIC_DRAW); };
     return {
       kind: 'webgl2', gl,
@@ -1317,30 +1391,8 @@ void main() {
         gl.bindBuffer(gl.ARRAY_BUFFER, dustBuf);
         gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW);
       },
-      setLines(lines) {
-        let segs = 0;
-        for (const l of lines) segs += l.n - 1;
-        const V = new Float32Array(segs * 6 * 15);
-        let o = 0;
-        for (const l of lines) {
-          const p = l.p, w = l.dash ? -l.w : l.w;
-          let u = 0;
-          for (let s = 0; s < l.n - 1; s++) {
-            const a = s * 3, b = a + 3;
-            const len = Math.hypot(p[b] - p[a], p[b + 1] - p[a + 1], p[b + 2] - p[a + 2]);
-            for (const [t, side] of [[0, -1], [0, 1], [1, -1], [1, -1], [0, 1], [1, 1]]) {
-              V[o++] = p[a]; V[o++] = p[a + 1]; V[o++] = p[a + 2];
-              V[o++] = p[b]; V[o++] = p[b + 1]; V[o++] = p[b + 2];
-              V[o++] = t; V[o++] = side; V[o++] = u + t * len; V[o++] = w;
-              V[o++] = l.c[0] / 255; V[o++] = l.c[1] / 255; V[o++] = l.c[2] / 255; V[o++] = l.a; V[o++] = l.far ?? 1;
-            }
-            u += len;
-          }
-        }
-        gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf);
-        gl.bufferData(gl.ARRAY_BUFFER, V, gl.DYNAMIC_DRAW);
-        nLineVerts = segs * 6;
-      },
+      setLines: (lines) => fillLines(lineL, lines),
+      setBox: (lines) => fillLines(boxL, lines),
       // sprites: x y z size (px at the reference depth, or -px), rgb, a, and effect bytes fx (x: 1 star,
       // 0.5 soft glow; y: ring) plus e, the size boost
       setSprites(list) {
@@ -2903,17 +2955,31 @@ void main() {
     }
     // Overlay ribbons. v3 fibres already carry the page's links and similar pages; the overlay adds
     // only a link that has no fibre, in the page's colour. (v4: no dashed guides for similar pages.)
-    let rayIds = [];  // the pages the rays show: the page, then its links
+    let rayIds = [], faintIds = [];  // the pages the rays show: the page, then its links; the similar pages its faint rays reach
+    let rayKey = -2, rayT0 = -1e9;  // the page the rays start at, and when they began to draw in
     function relines() {
-      const out = [], src = hover >= 0 ? hover : selected;
+      const out = [], src = hover >= 0 ? hover : selected, night = crisp(style);
       const link = V3 && src >= 0 && LOBE[src] < L ? LC[LOBE[src]] : rgb(colors.link);
-      rayIds = [];
+      rayIds = []; faintIds = [];
+      if (src !== rayKey) { rayKey = src; rayT0 = performance.now(); }
       if (V3 && src >= 0) {  // a pointed-at (or, on a touch screen, tapped) page: its links as crisp straight rays, fading outward
-        const c = whiten(link, 0.4);
+        const ls = linksOf(src).shown;
+        // night: vermilion in the brain, cream in the galaxy, 1 px, strong at the page and half as strong at the far end;
+        // the others: the topic's colour, whitened
+        const c = night ? (viewName === 'galaxy' ? RAY_CREAM : HOT) : whiten(link, 0.4);
+        const ray = night ? { a: RAY_A, w: dpr >= 2 ? 0.25 : 0, far: RAY_A_FAR / RAY_A } : { a: 1, w: RAY_W, far: RAY_FAR };
         rayIds.push(PG[src].id);
-        for (const j of linksOf(src).shown) {
-          out.push({ p: arcPts(src, j, 2), n: 2, c, a: 1, w: RAY_W, far: RAY_FAR, dash: false });
+        for (const j of ls) {
+          out.push({ p: arcPts(src, j, 2), n: 2, c, a: ray.a, w: ray.w, far: ray.far, dash: false, pg: [src, j] });
           rayIds.push(PG[j].id);
+        }
+        if (night && style.similar) {  // similar meaning: faint rays, so a page with few links still shows a burst
+          const linked = new Set(ls);
+          for (const j of nearOf(src)) {
+            if (linked.has(j) || !userVis[j] || (ARCH[j] && !archiveOn)) continue;
+            out.push({ p: arcPts(src, j, 2), n: 2, c, a: RAY_SIMILAR, w: ray.w, far: 1, dash: false, pg: [src, j] });
+            faintIds.push(PG[j].id);
+          }
         }
       }
       if (src >= 0) {
@@ -3190,6 +3256,7 @@ void main() {
       if (grow) busy = stepGrow(t) || busy;
       if (F.flash > 0 || F.breath > 0 || (F.pop > 0 && t - popT0 < POP_MS)) busy = true;
       if (beaconLobes.length && !reduced && t - beaconT0 < BEACON_MS) busy = true;
+      if (rayKey >= 0 && !reduced && t - rayT0 < RAY_MS) busy = true;  // the rays draw in
       if (fade) busy = stepFade(t) || busy;
       if (V3) busy = stepFx(t) || busy;
       if (pendingPick) {
@@ -3203,6 +3270,8 @@ void main() {
       else if (ambient() || trailsOn()) schedule();
       else lastT = 0;
     }
+    const BOXP = { x: 0, y: 0, z: 0, a: 0 };  // the galaxy's centre box: where it stands and its turn
+    function boxAt() { BOXP.x = ctr[0]; BOXP.y = ctr[1]; BOXP.z = ctr[2]; BOXP.a = BOX_SPIN * gT; return BOXP; }
     const WAVE0 = new Float32Array([0, 0, 0, 1]);
     function waveAt(t) {  // a region breathing: [centre, radius] and its strength, rising and falling once
       if (!lwave || reduced) return [WAVE0, 0];
@@ -3224,7 +3293,7 @@ void main() {
         shell: V3 ? 0.12 : small ? 0.45 : 0.28, shellK: (1 - (1 - SPOT_DIM) * growK(t))
           * (V3 ? outside(eye) * (0.25 + 0.75 * Math.max(0, Math.min(1, (cam.dist - 1) / 1.6))) : 1) * (1 - morph),
         glassK: V3 ? SV.glass : 1, rimK: V3 ? SV.rim * 0.9 : 0, conK: V3 ? SV.contour * 0.5 : 0, dustK: V3 ? SV.dust : 0,
-        squares: crisp(style) ? 1 : 0, sqSize: SQSIZE, night: SV.night, dustCap: SV.cap, lift: 1 - SV.night, twinkle: reduced ? 0 : 1,
+        squares: crisp(style) ? 1 : 0, sqSize: SQSIZE, draw: reduced ? 1 : Math.min(1, Math.max(0, (t - rayT0) / RAY_MS)), box: boxAt(), night: SV.night, dustCap: SV.cap, lift: 1 - SV.night, twinkle: reduced ? 0 : 1,
         tint: [SV.t0 / 255, SV.t1 / 255, SV.t2 / 255], deep: V3 ? SV.deep : 0, bloom: V3 ? SV.bloom : 1, vig: V3 ? SV.vig : 0,
         contours: small && !V3, look: V3 ? LOOK3 : LOOK2,
         sizeU: sizeU(), hubK: V3 ? SV.hubK : 1, nodeK: V3 ? SV.nodeK : 1, dof: [sq ? sq[2] : cam.dist, Rb * 0.9, V3 ? SV.dof * (1 - morph) : 0], glow: V3 ? SV.glow : 1,
@@ -3426,6 +3495,7 @@ void main() {
       if (to) orbits(still);
       box.setAttribute('aria-roledescription', to ? '3D galaxy' : '3D brain');
       rehome();  // `home` is now the new view's overview
+      relines();  // a ray's colour is the view's
       if (still) { morph = to; morphAnim = null; anim = null; goal = null; Object.assign(cam, home); invalidate(); return viewName; }
       const plan = MORPH.plan(reduced);
       morphAnim = null;
@@ -3637,7 +3707,7 @@ void main() {
       });
       // Hover title and rings (v4: the chosen page's ring only in the Canvas fallback; WebGL has the glimmer).
       const hq = lm !== 'none' ? at(hover) : null;
-      if (hq) {
+      if (hq && !told) {  // (the host's own card names a page it was told about: no second title)
         const text = trunc(PG[hover].title), w = textW(text, 12.5), right = hq[0] + w + 24 > W;
         setPlate(hoverPl, text, right ? hq[0] - 12 : hq[0] + 12, hq[1] - 12, right, 12.5, 1, pageFill(hover));
       } else hoverPl.g.style.display = 'none';
@@ -4117,7 +4187,7 @@ void main() {
       if (opts.onSelect) opts.onSelect(PG[i], info);
       return info;
     }
-    let hoverCand = -1, hoverTimer = 0;
+    let hoverCand = -1, hoverTimer = 0, told = false;  // told: the host heard of the hovered page and shows its own card
     function candidate(i) {
       if (i === hoverCand) return;
       hoverCand = i;
@@ -4128,6 +4198,7 @@ void main() {
     function setHover(i, notify) {
       if (i === hover) return;
       hover = i;
+      told = i >= 0 && !!notify && !!opts.onHover;
       if (V3 && i >= 0 && mode !== 'growth') breathT0 = performance.now();  // its neighbours breathe once
       restyle();
       relines();
@@ -4656,8 +4727,12 @@ void main() {
       get quality() { return { tier: style.quality, dust: S.dust.length / 7, dpr }; },
       // the pages the hover rays show (the page pointed at or chosen, then the pages its rays reach), for tests
       get rays() { return rayIds.slice(); },
+      // the pages the faint rays of similar meaning reach, for tests
+      get faintRays() { return faintIds.slice(); },
       // the pages the last frame named with a hub callout, for tests
       get callouts() { return calloutIds.slice(); },
+      // the text of the title plate beside the pointed-at page (null when none shows: the host's card names it), for tests
+      get plate() { return hoverPl.g.style.display === 'none' ? null : hoverPl.text; },
       get selected() { return selected >= 0 ? PG[selected].id : null; },
       // a node's record by id (a page, or a stem site's {site, category, visits, private, ...})
       node(id) { const i = idIndex.get(String(id)); return i === undefined ? null : PG[i]; },
