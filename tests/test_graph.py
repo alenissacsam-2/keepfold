@@ -26,7 +26,7 @@ pytestmark = pytest.mark.usefixtures("home")
 # words `names` skips (Bengali, Urdu, Marathi, Telugu, Tamil, Nepali): RULE 3; the chat fold
 # thread rests for a running tool call: `names` is unchanged, no bump; the Latin packs'
 # (Swahili, Indonesian, Vietnamese) join them for a line in their language: RULE 4)
-CASCADE_SHA = "02fed1583fd3c709d00f3e4e5711a94c91ff831bf1464e404eedff0049a71978"
+CASCADE_SHA = "71721e83283225d768160fda412fb12ce34ecce7ee3db7e7626e9ebd3d4972d9"
 
 
 @pytest.fixture(autouse=True)
