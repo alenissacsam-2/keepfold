@@ -7508,7 +7508,8 @@
     "files": [
       "src/MoreSheet.tsx",
       "src/TabBar.tsx",
-      "src/dash/TabBar.tsx"
+      "src/dash/TabBar.tsx",
+      "src/dash/brain/Toolbar.tsx"
     ],
     "plural": false
   },
@@ -13036,6 +13037,15 @@
     ],
     "files": [
       "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
+  "Solid rays: links. Faint rays: similar meaning.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Legend.tsx"
     ],
     "plural": false
   },

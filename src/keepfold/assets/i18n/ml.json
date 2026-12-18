@@ -2509,7 +2509,6 @@
   "A, M, G and R switch Activity, Mastery, Growth and Memory; S turns spin on or off; L opens Look": "A, M, G, R എന്നിവ ആക്ടിവിറ്റി, മാസ്റ്ററി, ഗ്രോത്ത്, മെമ്മറി മാറ്റും; S കറക്കം ഓൺ/ഓഫ് ചെയ്യും; L ലുക്ക് തുറക്കും",
   "Fading": "മങ്ങുന്നു",
   "Fresh": "പുതിയത്",
-  "Last touched {when}": "അവസാനം തൊട്ടത് {when}",
   "Next review {day}": "അടുത്ത റിവിഷൻ {day}",
   "No review yet": "ഇതുവരെ റിവിഷൻ ഇല്ല",
   "{n} month ago | {n} months ago": {
@@ -2519,5 +2518,27 @@
   "{n} year ago | {n} years ago": {
     "one": "{n} വർഷം മുൻപ്",
     "other": "{n} വർഷം മുൻപ്"
-  }
+  },
+  "E opens the full view; there, / goes to the search, and Esc leaves once the brain has gone back as far as it can": "E ഫുൾ വ്യൂ തുറക്കുന്നു; അവിടെ / തിരയലിലേക്ക് പോകുന്നു, ബ്രെയിൻ പിന്നോട്ട് പോകാവുന്നത്ര പോയാൽ Esc പുറത്തുകടക്കുന്നു",
+  "Fill the window with the stage ({key} in the Brain tab)": "സ്റ്റേജ് കൊണ്ട് വിൻഡോ നിറയ്ക്കുക (ബ്രെയിൻ ടാബിൽ {key})",
+  "Full view": "ഫുൾ വ്യൂ",
+  "Full view. Esc leaves.": "ഫുൾ വ്യൂ. Esc പുറത്തുകടക്കും.",
+  "In the 3D views": "3D കാഴ്ചകളിൽ",
+  "Keys in the full view": "ഫുൾ വ്യൂവിലെ കീകൾ",
+  "Leave full view": "ഫുൾ വ്യൂ വിടുക",
+  "Leave full view ({key})": "ഫുൾ വ്യൂ വിടുക ({key})",
+  "Left the full view.": "ഫുൾ വ്യൂ വിട്ടു.",
+  "Your Keepfold": "നിങ്ങളുടെ Keepfold",
+  "hint::Click": "ക്ലിക്ക്",
+  "hint::Drag": "വലിക്കുക",
+  "hint::Scroll": "സ്ക്രോൾ",
+  "hint::leave": "പുറത്തുകടക്കുക",
+  "hint::open": "തുറക്കുക",
+  "hint::search": "തിരയുക",
+  "hint::switch view": "കാഴ്ച മാറ്റുക",
+  "hint::turn": "തിരിക്കുക",
+  "hint::zoom": "സൂം",
+  "touched {when}": "തൊട്ടത് {when}",
+  "{pages}, {topics}, {links}": "{pages}, {topics}, {links}",
+  "Solid rays: links. Faint rays: similar meaning.": "ഉറച്ച രശ്മികൾ: ലിങ്കുകൾ. മങ്ങിയ രശ്മികൾ: സമാനമായ അർത്ഥം."
 }

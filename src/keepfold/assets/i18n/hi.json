@@ -2510,7 +2510,6 @@
   "A, M, G and R switch Activity, Mastery, Growth and Memory; S turns spin on or off; L opens Look": "A, M, G और R से एक्टिविटी, मास्टरी, ग्रोथ और मेमोरी बदलें; S से स्पिन चालू या बंद करें; L से लुक खुलता है",
   "Fading": "धुँधलाता",
   "Fresh": "ताज़ा",
-  "Last touched {when}": "आखिरी बार छुआ {when}",
   "Next review {day}": "अगला रिवीज़न {day}",
   "No review yet": "अभी रिवीज़न नहीं हुआ",
   "{n} month ago | {n} months ago": {
@@ -2520,5 +2519,27 @@
   "{n} year ago | {n} years ago": {
     "one": "{n} साल पहले",
     "other": "{n} साल पहले"
-  }
+  },
+  "E opens the full view; there, / goes to the search, and Esc leaves once the brain has gone back as far as it can": "E से फ़ुल व्यू खुलता है; वहाँ / से खोज पर जाएँ, और ब्रेन जितना पीछे जा सकता है जा चुके तो Esc से बाहर आएँ",
+  "Fill the window with the stage ({key} in the Brain tab)": "स्टेज से पूरी विंडो भरें (ब्रेन टैब में {key})",
+  "Full view": "फ़ुल व्यू",
+  "Full view. Esc leaves.": "फ़ुल व्यू। Esc से बाहर आएँ।",
+  "In the 3D views": "3D व्यू में",
+  "Keys in the full view": "फ़ुल व्यू की कीज़",
+  "Leave full view": "फ़ुल व्यू छोड़ें",
+  "Leave full view ({key})": "फ़ुल व्यू छोड़ें ({key})",
+  "Left the full view.": "फ़ुल व्यू छोड़ दिया।",
+  "Your Keepfold": "आपका Keepfold",
+  "hint::Click": "क्लिक",
+  "hint::Drag": "ड्रैग",
+  "hint::Scroll": "स्क्रोल",
+  "hint::leave": "बाहर",
+  "hint::open": "खोलें",
+  "hint::search": "खोज",
+  "hint::switch view": "व्यू बदलें",
+  "hint::turn": "घुमाएँ",
+  "hint::zoom": "ज़ूम",
+  "touched {when}": "छुआ {when}",
+  "{pages}, {topics}, {links}": "{pages}, {topics}, {links}",
+  "Solid rays: links. Faint rays: similar meaning.": "ठोस किरणें: लिंक। हल्की किरणें: मिलता-जुलता मतलब।"
 }
