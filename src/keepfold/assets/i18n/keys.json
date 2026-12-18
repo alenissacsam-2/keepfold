@@ -16334,6 +16334,15 @@
     ],
     "plural": false
   },
+  "Your Keepfold": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/StageTitle.tsx"
+    ],
+    "plural": false
+  },
   "Your Spotify years: hours, top artists, tracks and podcasts; nothing per play.": {
     "where": [
       "app"
@@ -18951,6 +18960,7 @@
     "files": [
       "src/dash/brain/HoverCard.tsx",
       "src/dash/brain/Inspector.tsx",
+      "src/dash/brain/StageTitle.tsx",
       "src/dash/brain/host.ts"
     ],
     "plural": true
@@ -19152,6 +19162,7 @@
       "src/chat/Composer.tsx",
       "src/dash/brain/Inspector.tsx",
       "src/dash/brain/Outline.tsx",
+      "src/dash/brain/StageTitle.tsx",
       "src/dash/brain/host.ts",
       "src/dash/timeline/Timeline.tsx",
       "src/dash/you/You.tsx"
@@ -19237,6 +19248,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/brain/StageTitle.tsx",
       "src/dash/home/Home.tsx",
       "src/dash/reader/Reader.tsx",
       "src/dash/study/Study.tsx"
@@ -19323,6 +19335,15 @@
     ],
     "files": [
       "src/dash/home/Home.tsx"
+    ],
+    "plural": false
+  },
+  "{pages}, {topics}, {links}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/StageTitle.tsx"
     ],
     "plural": false
   },

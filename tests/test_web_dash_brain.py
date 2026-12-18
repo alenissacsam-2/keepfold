@@ -2483,3 +2483,70 @@ def test_the_galaxy_under_reduced_motion_has_no_streaks_and_keeps_its_look(
     assert look["comets"] == 0 and look["drawn"]["comets"] == 0  # the page is just there
     assert look["drawn"]["sys"] == look["systems"] >= 1 and look["drawn"]["suns"] == look["suns"]
     assert out["by"]["busy"] is False
+
+
+# ---- the title over the stage (the brain and the galaxy) ----
+
+TITLE = "(() => { const t = document.querySelector('.stage-title'); if (!t) return null; const r = t.getBoundingClientRect(), s = getComputedStyle(t.querySelector('.stage-name')); return { name: t.querySelector('.stage-name').textContent, sub: t.querySelector('.stage-sub').textContent, kids: t.querySelectorAll('.stage-name *').length, shown: r.width > 0 && r.height > 0, events: getComputedStyle(t).pointerEvents, face: s.fontFamily, style: s.fontStyle, loaded: [...document.fonts].some((f) => f.family.includes('Instrument Serif') && f.status === 'loaded') }; })()"
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_stage_title_is_the_name_as_text_with_real_counts_in_both_views(tmp_path, url, demo):
+    home = {**demo, "owner": {"name": "<b>x</b> Vault"}}
+    out = run(
+        tmp_path,
+        url,
+        [
+            READY,
+            U("b", BRAIN),
+            tab("brain"),
+            until("!!document.querySelector('.stage-title')"),
+            wait(600),
+            E("brain", TITLE),
+            click("[data-view='galaxy']"),
+            U("morph", f"{CTL}.morph === 1", 4000),
+            E("galaxy", TITLE),
+            click("[data-view='2d']"),
+            wait(300),
+            E("map", TITLE),
+        ],
+        init=app(home),
+    )
+    assert out["errors"] == [], out["errors"]
+    pages = len(demo["brain"]["nodes"]["ids"])
+    topics = len([x for x in demo["brain"]["lobes"] if x["count"] > 0 and not x.get("archive")])
+    for view in ("brain", "galaxy"):
+        got = out["by"][view]
+        assert got["name"] == "<b>x</b> Vault" and got["kids"] == 0, got  # markup shows as written
+        assert got["sub"].startswith(f"{pages} pages, {topics} topic") and got["sub"].endswith(" links"), got
+        assert got["shown"] and got["events"] == "none" and got["style"] == "italic", got
+        assert "Instrument Serif" in got["face"] and got["loaded"] is True, got  # the bundled face, not a fallback
+    assert out["by"]["map"]["shown"] is False  # the title belongs to the 3D stage
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_stage_title_says_your_keepfold_when_the_home_has_no_name(tmp_path, url, demo):
+    out = run(
+        tmp_path,
+        url,
+        [READY, U("b", BRAIN), tab("brain"), until("!!document.querySelector('.stage-title')"), E("t", TITLE)],
+        init=app({**demo, "owner": None}),
+    )
+    assert out["errors"] == [], out["errors"]
+    assert out["by"]["t"]["name"] == "Your Keepfold"
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+@pytest.mark.skipif(
+    not os.environ.get("KEEPFOLD_SHOTS"), reason="set KEEPFOLD_SHOTS=<folder> for screenshots"
+)
+def test_stage_screenshots(tmp_path, url, demo):
+    home = {**demo, "owner": {"name": "Alen Issac"}}
+    to3d = [READY, U("b", BRAIN), tab("brain"), until("!!document.querySelector('.stage-title')"), wait(1500)]
+    galaxy = to3d + [click("[data-view='galaxy']"), U("morph", f"{CTL}.morph === 1", 4000), wait(1500)]
+    wide = {"sizes": ((1440, 900),), "schemes": ("dark", "light")}
+    shots(tmp_path, url, home, "stage-brain", to3d, target=".brain-stage", **wide)
+    shots(tmp_path, url, home, "stage-galaxy", galaxy, target=".brain-stage", **wide)
