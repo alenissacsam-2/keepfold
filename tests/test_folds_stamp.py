@@ -7,17 +7,17 @@ import ast
 import hashlib
 from pathlib import Path
 
-from keepfold import dates, index_cols, reldates, textnorm, translit
+from keepfold import dates, index_cols, reldates, textnorm, translit, zawgyi
 
-RECORDED = "7b23ec511e308936"  # index_cols.FOLDS
-RECORDED_AST = "f2e88137b96ff4d0"  # `_ast_hash()`: what `derive` runs, with no text layout
+RECORDED = "7325c055f44e4954"  # index_cols.FOLDS
+RECORDED_AST = "f90898a948dcf376"  # `_ast_hash()`: what `derive` runs, with no text layout
 
-SOURCES = (index_cols, dates, reldates, textnorm, translit)
+SOURCES = (index_cols, dates, reldates, textnorm, translit, zawgyi)
 
 
 def _ast_hash() -> str:
-    """The five sources FOLDS hashes, as trees with their docstrings cut (a comment or a line
-    break never reaches a tree), plus the Han table's bytes."""
+    """The six sources FOLDS hashes, as trees with their docstrings cut (a comment or a line
+    break never reaches a tree), plus the bytes of the Han table and the Zawgyi model and rules."""
     h = hashlib.sha256()
     for mod in SOURCES:
         tree = ast.parse(Path(mod.__file__).read_text(encoding="utf-8"))
@@ -32,7 +32,9 @@ def _ast_hash() -> str:
             ):
                 n.body = n.body[1:] or [ast.Pass()]
         h.update(ast.dump(tree).encode())
-    h.update((Path(textnorm.__file__).parent / "assets" / "han_t2s.txt").read_bytes())
+    assets = Path(textnorm.__file__).parent / "assets"
+    for name in ("han_t2s.txt", "zawgyi_model.dat", "zawgyi_z2u.json"):
+        h.update((assets / name).read_bytes())
     return h.hexdigest()[:16]
 
 
