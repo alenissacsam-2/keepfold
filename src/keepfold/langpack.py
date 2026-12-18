@@ -160,6 +160,8 @@ _NONE: frozenset[str] = frozenset()
 def _fold(word: str) -> str:
     """`word` without its accents (Vietnamese tone marks, đ as d): how it is typed on a keyboard
     that has none."""
+    if word.isascii():
+        return word
     bare = unicodedata.normalize("NFD", word.replace("đ", "d"))
     return "".join(c for c in bare if not unicodedata.combining(c))
 
