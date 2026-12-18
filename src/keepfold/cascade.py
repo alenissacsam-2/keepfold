@@ -35,7 +35,7 @@ from collections.abc import Iterator
 from itertools import groupby
 from typing import NamedTuple
 
-from keepfold import langpack
+from keepfold import callgate, langpack
 
 # the version of `guess`'s rule, recorded with each guess (change.rests.rule); `pages` trusts
 # only guesses of this version
@@ -603,6 +603,12 @@ def _plain(text: str) -> bool:
     return text.isascii() and not any(c.isdigit() for c in text) and not _PLAIN.search(text, 1)
 
 
+# `callgate.paced`'s slices of the background fold, each about a millisecond (measured on 2,000
+# chat pages, 16,000 lines: a page 2-3 ms, a line of `chat_changes` 0.15-0.22 ms, a change's
+# flags 0.12-0.18 ms)
+PAGE_EVERY, LINE_EVERY, CHANGE_EVERY = 1, 5, 8
+
+
 class Stopped(Exception):
     """A fold told to stop (its thread's stop Event is set): its result is not wanted."""
 
@@ -610,10 +616,12 @@ class Stopped(Exception):
 def chat_lines(pages, stop: threading.Event | None = None) -> list[Line]:
     """The dated sentences the user said in the chat pages of `pages` (a {id: {body, ...}} map, or
     any iterable of (id, body): a lazy store streams them), oldest first (a page's own order for
-    one turn)."""
+    one turn). On a `callgate.background` thread it rests for a running call between pages: the
+    pages stream with no store lock held between two of them."""
     out: list[Line] = []
-    for pid, body in (
-        ((i, n.get("body") or "") for i, n in pages.items()) if hasattr(pages, "items") else pages
+    for pid, body in callgate.paced(
+        ((i, n.get("body") or "") for i, n in pages.items()) if hasattr(pages, "items") else pages,
+        PAGE_EVERY,
     ):
         if stop is not None and stop.is_set():
             raise Stopped
@@ -859,7 +867,7 @@ def chat_changes(
     for x in lines:
         first.setdefault(x.norm, x.at)  # oldest first
     out: list[Change] = []
-    for n in lines:
+    for n in callgate.paced(lines, LINE_EVERY):
         if not (n.cue and (n.dates or n.names) and first[n.norm] == n.at):
             continue
         if stop is not None and stop.is_set():
@@ -897,7 +905,7 @@ def chat_pages(notes, stop: threading.Event | None = None) -> dict[str, list[tup
     lines = chat_lines(notes, stop)
     ix = _Index(lines)
     flagger = _Flagger(lines, ix)
-    for c in chat_changes(lines, ix, stop):
+    for c in callgate.paced(chat_changes(lines, ix, stop), CHANGE_EVERY):
         if stop is not None and stop.is_set():
             raise Stopped
         flagger.flag_dependents(c)
@@ -1025,7 +1033,8 @@ class ChatFlags:
 
     def _run(self, key: tuple, stop: threading.Event) -> None:
         try:
-            flags = self._fold(stop)
+            with callgate.background():  # the thread's own: it rests for a running call
+                flags = self._fold(stop)
         except Stopped:
             return
         with self._lock:
