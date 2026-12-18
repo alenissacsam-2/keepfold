@@ -274,9 +274,9 @@ def run_bigrams(run: str) -> list[str]:
 
 
 def _run_tokens(m: str) -> list[str]:
-    """The tokens of one match of `_run_or_glued()` or `_HAN_OR_GLUED`: a Latin word or digits glued to a run as they
-    are; a Han run as bigrams of characters and its last character; an unspaced-script run as
-    bigrams of units and its last unit."""
+    """The tokens of one match of `_run_or_glued()`: a Latin word or digits glued to a run as
+    they are; a Han run as bigrams of characters and its last character; an unspaced-script run
+    as bigrams of units and its last unit."""
     if m[0].isascii() or m[0].isdigit():
         return [m]
     if HAN_RE.match(m):
