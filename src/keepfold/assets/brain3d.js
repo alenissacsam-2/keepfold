@@ -79,14 +79,14 @@
   // COMET_MS: how long the new pages' streaks fly after the galaxy first shows; COMET_CAP: at most this many;
   // WARM_MS: how long after the mount the look's shader program is compiled ahead.
   // The night look's galaxy camera: the pitch (rad) of a grazing view and the share of the plain distance it stands at.
-  const GAL_PITCH = 0.3, GAL_FILL = 0.8;
+  const GAL_PITCH = 0.3, GAL_FILL = 0.62;
   // The night look's galaxy extras: GAL_MOTES (orbit motes: points a few steps behind each page on its own orbit, so rings and
   // belts show in the turning; budget by Quality tier, perPage steps = budget over pages within min and max, arc: the angle
   // (rad) the steps of one page cover behind it (each step is a time of arc / (steps x its speed) ago, so every orbit fills),
   // radial and vertical scatter as shares of the orbit radius, size in px, alpha at the first step); GAL_HAZE_NIGHT: the haze
   // quad's size in system radii (wider, so the clouds overlap), HAZE_A: the most alpha a haze reaches; BOX_HALF: the centre
   // box's half edge as a share of the inner ring's radius, BOX_SPIN rad a second, BOX_FLAP the open flap's angle (deg)
-  const GAL_MOTES = { budget: { low: 6000, balanced: 20000, high: 40000 }, min: 8, max: 160, arc: 2.4, radial: 0.03, vertical: 0.01,
+  const GAL_MOTES = { budget: { low: 6000, balanced: 20000, high: 40000 }, min: 8, max: 160, arc: 4.5, radial: 0.03, vertical: 0.01,
     size: 1.4, alpha: 0.5, perPage: (budget, n) => Math.max(GAL_MOTES.min, Math.min(GAL_MOTES.max, Math.floor(budget / Math.max(1, n)))) };
   const GAL_STAR = 0.55;  // a night-look star is this share of a square's size
   const GAL_HAZE_NIGHT = 3, HAZE_A = 0.08, BOX_HALF = 0.5, BOX_FLAP = 110;
@@ -2038,12 +2038,13 @@ void main() {
   const GALAXY = (() => {
     const PHI2 = ((1 + Math.sqrt(5)) / 2) ** 2, DAY_NONE = -1e9;
     // r0, a: system k sits at radius r0 + a*sqrt(k); c: system radius per sqrt(page); share: a system
-    // takes at most this share of the gap to its nearest neighbour (two shares stay under 1);
+    // takes at most this share of the gap to its nearest neighbour (0.8: neighbours' orbits overlap, so the systems read as one
+    // thick disk with belts, not as islands; under 0.5 they never touch);
     // kepler, cap: speed = kepler * orbit^-1.5, at most cap (rad/s); slow: the Kepler share of each ring;
     // me, belt, drift, halo: a ring's radius as [first, spread] times the system gap (me, belt) or the outer
     // edge; thick: a ring's height scatter as a share of its radius (the belt and the halo are not flat);
     // comet: a page born within this many days of today is a comet (0: born today).
-    const K = { r0: 120, a: 60, c: 3.5, share: 0.45, kepler: 4, cap: 0.6, week: 7, comet: 0,
+    const K = { r0: 90, a: 55, c: 6, share: 0.8, kepler: 4, cap: 0.6, week: 7, comet: 0,
       slow: { me: 0.5, belt: 0.3, drift: 0.1, halo: 0.05 }, me: [0.2, 0.1], belt: [0.42, 0.16], drift: [1.12, 0.12],
       halo: [1.32, 0.16], thick: { belt: 0.06, halo: 0.14 } };
     const WHO = { member: 0, you: 1, belt: 2, drift: 3, halo: 4 };

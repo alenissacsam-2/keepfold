@@ -300,12 +300,12 @@ console.log(JSON.stringify({
         tmp_path,
     )
     assert o["tinyWho"] == [0, 0, 2, 4, 4, 4]
-    # pinned: the tiny galaxy's outer edge is 124.95, so its halo is a ring of radius 1.32-1.48 x
+    # pinned: the tiny galaxy's outer edge is 98.49, so its halo is a ring of radius 1.32-1.48 x
     # that edge, with a height of +-7 % of the radius
     assert [(r[1], r[3]) for r in o["tiny"]] == [
-        pytest.approx((5.6, 180.69), abs=0.02),
-        pytest.approx((4.79, 166.19), abs=0.02),
-        pytest.approx((5.22, 177.71), abs=0.02),
+        pytest.approx((4.42, 142.42), abs=0.02),
+        pytest.approx((3.78, 130.99), abs=0.02),
+        pytest.approx((4.11, 140.07), abs=0.02),
     ]
     assert o["halo"][0] >= 1.32 * o["edge"] - 1e-2 and o["halo"][1] <= 1.48 * o["edge"] + 1e-2
     assert o["halo"][0] > o["driftMax"]  # outside the drift
