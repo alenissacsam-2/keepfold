@@ -634,13 +634,13 @@ def _day_of(m, month: dict, t: date) -> date:
 
 
 class PackWords:
-    """Where one rule set reads its words: the script packs together (`code` ""), or the one Latin
-    pack `code` (Swahili, Indonesian, Vietnamese), whose rules read a text only when
-    `langpack.engaged` says it is in that language. `before` and `after` bound a word."""
+    """Where one rule set reads its words: the script packs together (`code` ""), or the one gated
+    pack `code` (Swahili, Indonesian, Vietnamese; Urdu, Persian), whose rules read a text only
+    when `langpack.engaged` says it is in that language. `before` and `after` bound a word."""
 
     def __init__(self, code: str = "") -> None:
         self.code = code
-        self.before, self.after = (_LB, _LE) if code else (_PB, _PE)
+        self.before, self.after = (_LB, _LE) if code in langpack.latin_codes() else (_PB, _PE)
 
     def words(self, key: str) -> frozenset:
         """The `dates.<key>` words."""
@@ -657,8 +657,17 @@ class PackWords:
 
     def lists(self, key: str) -> list[tuple[str, ...]]:
         """The `dates.<key>` list of each pack of this set (`weekdays`, `months`)."""
-        got = langpack.per_pack("dates", key, latin=bool(self.code))
-        return [ws for c, ws in got.items() if c == self.code or not self.code]
+        got = langpack.per_pack("dates", key, latin=self.code in langpack.latin_codes())
+        arab = langpack.arab_codes()
+        return [ws for c, ws in got.items() if c == self.code or not self.code and c not in arab]
+
+    def indexed(self, key: str) -> dict[str, int]:
+        """{name: its place in the `dates.<key>` list (Monday, January: 0)}; a name in Arabic
+        script also as typed (`langpack.typed`)."""
+        typed = langpack.typed if self.code in langpack.arab_codes() else lambda w: (w,)
+        return {
+            v.casefold(): i for ws in self.lists(key) for i, w in enumerate(ws) for v in typed(w)
+        }
 
 
 def _count_rules(src: PackWords, add) -> None:
@@ -696,12 +705,7 @@ def _day_rules(src: PackWords, add) -> None:
 
 
 def _month_rules(src: PackWords, add) -> None:
-    month = {
-        w.casefold(): i
-        for ws in src.lists("months")
-        for i, w in enumerate(ws)
-        if w not in _PACK_SKIP
-    }
+    month = {w: i for w, i in src.indexed("months").items() if w not in _PACK_SKIP}
     if (
         not month
     ):  # a year may take a case suffix (Telugu "2025లో"); a month with no year is not read
@@ -722,13 +726,51 @@ def _month_rules(src: PackWords, add) -> None:
 
 def _weekday_rule(src: PackWords, add) -> None:
     """ "last Friday", as English: a bare weekday is no date."""
-    weekday = {w.casefold(): i for ws in src.lists("weekdays") for i, w in enumerate(ws)}
+    weekday = src.indexed("weekdays")
     if weekday and (last := src.words("last")):
         add(
             rf"{src.before}(?:{_alt(last)})\s+({_alt(weekday)}){src.after}",
             lambda m, t: (t - ((t.weekday() - weekday[m[1].casefold()]) % 7 or 7) * _D,) * 2,
             weekday,
         )
+
+
+# Solar Hijri (Persian) calendar: 1 Farvardin 1403 was 20 March 2024.
+_SOLAR_YEAR0 = (1403, date(2024, 3, 20))
+_SOLAR_LEAP = frozenset((1, 5, 9, 13, 17, 22, 26, 30))  # year % 33 of a leap year
+
+
+def _solar_month(year: int, month: int) -> tuple[date, date]:
+    """First and last day of Solar Hijri `month` (1-12) of `year`: 31 days a month for the first
+    six, 30 for the next five, 29 (30 in a leap year) for the last. Years 1300-1499 only.
+    shortcut: the 33-year leap rule, which agrees with the Iranian calendar for the years a
+    student writes; use an astronomical table past 1499."""
+    if not 1300 <= year <= 1499:
+        raise ValueError(year)
+    y0, d0 = _SOLAR_YEAR0
+    span = range(y0, year) if year >= y0 else range(year, y0)
+    days = 365 * len(span) + sum(1 for y in span if y % 33 in _SOLAR_LEAP)
+    lengths = [31] * 6 + [30] * 5 + [30 if year % 33 in _SOLAR_LEAP else 29]
+    first = d0 + (days if year >= y0 else -days) * _D + sum(lengths[: month - 1]) * _D
+    return first, first + (lengths[month - 1] - 1) * _D
+
+
+def _solar_rules(src: PackWords, add) -> None:
+    """ "فروردین ۱۴۰۳" and "۵ فروردین ۱۴۰۳": a Solar Hijri month (`dates.solar_months`) is read
+    only with its year (13xx or 14xx, Persian or ASCII digits), never as a Gregorian month."""
+    month = src.indexed("solar_months")
+    if not month:
+        return
+
+    def read(m, t):
+        lo, hi = _solar_month(int(m[3]), month[m[2].casefold()] + 1)
+        if not m[1]:
+            return lo, hi
+        if int(m[1]) > (hi - lo).days + 1:  # no 31st of Esfand: try the next rule
+            raise ValueError(m[1])
+        return (lo + (int(m[1]) - 1) * _D,) * 2
+
+    add(rf"{src.before}(?:(\d{{1,2}})\s+)?({_alt(month)})\s+(\d{{4}})(?!\d)", read, month)
 
 
 @functools.cache
@@ -742,7 +784,7 @@ def _pack(code: str = "") -> tuple[frozenset, tuple]:
         needles.update(_needles(ws))
 
     src = PackWords(code)
-    for build in (_count_rules, _day_rules, _month_rules, _weekday_rule):
+    for build in (_count_rules, _day_rules, _month_rules, _weekday_rule, _solar_rules):
         build(src, add)
     return frozenset(needles), tuple(rules)
 

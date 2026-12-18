@@ -24,6 +24,7 @@ LANGUAGES = {
     "te": ("Telugu", ["Telu", "Latn"], ["0C00-0C7F"]),
     "ta": ("Tamil", ["Taml", "Latn"], ["0B80-0BFF"]),
     "ne": ("Nepali", ["Deva", "Latn"], ["0900-097F"]),
+    "fa": ("Persian", ["Arab"], ["0600-06FF"]),
     # Latin-script languages: no `script.ranges` (they would claim the English letters too)
     "sw": ("Swahili", ["Latn"], []),
     "id": ("Indonesian", ["Latn"], []),

@@ -123,9 +123,9 @@ def latin_not_name(codes: frozenset[str]) -> frozenset[str]:
     )
 
 
-# the words only the Latin packs' stopwords hold (Indonesian "dan", Swahili "ya"): `names` and
-# `_words` ask whether the line is in such a language when it has one
-_LATIN_ONLY = latin_not_name(langpack.latin_codes()) - _NOT_NAME
+# the words only the gated packs' stopwords hold (Indonesian "dan", Swahili "ya", Urdu): `names`
+# and `_words` ask whether the line is in such a language when it has one
+_LATIN_ONLY = latin_not_name(langpack.gated_codes()) - _NOT_NAME
 
 
 def _word_pairs(text: str, tokens: list, skip: frozenset[str]) -> tuple[set[str], bool]:
