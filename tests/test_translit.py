@@ -376,3 +376,8 @@ def test_a_word_hindi_shares_has_hindis_skeleton_among_its_own(script, devanagar
 def test_a_word_with_one_reading_has_one_skeleton_as_before():
     assert sk("ਕਿਤਾਬ") == "kitab"  # no medial a to drop or keep
     assert sk("ਲੁਧਿਆਣਾ") == sk("लुधियाना")
+
+
+def test_a_gurmukhi_addak_is_no_unit_for_the_dropped_a():
+    assert to_latin("ਕੱਮਲਾ").startswith("kamla")  # an addak ("") once reached the drop rule
+    assert meets("ਸਿੱਖ", "sikh")

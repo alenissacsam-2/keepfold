@@ -219,7 +219,7 @@ def _units(word: str, base: int, blk: _Block) -> list[str]:
                 out.append(vowels[c])
             elif c in marks:
                 out.append(marks[c])
-            elif c in standalone:
+            elif standalone.get(c):  # not the addak (""), which `fold` doubles anyway
                 out.append(standalone[c])
             k += 1
             continue
