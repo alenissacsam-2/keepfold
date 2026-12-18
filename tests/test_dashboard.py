@@ -1440,7 +1440,7 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # CODE_CAP: strings +9,200 B (15 Dec); room for langOf and Indic type; the Galaxy view switch
 # +9,800 B (1,027,217 measured); the Galaxy's look (haze and rings, suns, comets, belt, halo)
 # +6,400 B (1,038,839 measured); the Brain view's dust, rays, callouts, hover card and Memory lens
-# +5,030 B (1,043,958 measured)
+# +5,030 B (1,044,105 measured)
 CODE_CAP = 1_046_000
 SNAPSHOT_CAP = 1_350_000
 
@@ -1459,7 +1459,7 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # at, +5%; the translation slice raises it once with the table's measured size.
 # +5,186 B of dash Hindi strings (1,607,186 measured).
 # The Galaxy view switch: +9,800 B of dash code (1,616,989 measured); the Galaxy's look +6,400 B
-# (1,629,794); the Brain view's sharpening and its Hindi strings +6,300 B (1,636,088 measured).
+# (1,629,794); the Brain view's sharpening and its Hindi strings +6,300 B (1,636,235 measured).
 HI_SNAPSHOT_CAP = 1_638_500
 
 
