@@ -227,3 +227,48 @@
 {"id": "q-ne-13", "q": "कोठामा पानी कति बजे आउँछ", "lang": "ne", "script": "deva", "type": "topic", "rel": {"n-ne-007": 2}}
 {"id": "q-ne-14", "q": "माँगको नियम भनेको के हो", "lang": "ne", "script": "deva", "type": "topic", "rel": {"n-ne-014": 2}}
 {"id": "q-ne-15", "q": "ब्याडमिन्टन हल कुन दिन खाली हुन्छ", "lang": "ne", "script": "deva", "type": "topic", "rel": {"n-ne-016": 2}}
+{"id": "q-id-01", "q": "resep nasi goreng kampung pakai terasi", "lang": "id", "script": "latn", "type": "topic", "rel": {"n-id-003": 2}}
+{"id": "q-id-02", "q": "kapan harus bayar uang kos dan ke siapa", "lang": "id", "script": "latn", "type": "topic", "rel": {"n-id-002": 2, "n-id-016": 1}}
+{"id": "q-id-03", "q": "naik angkot dari terminal ke kampus berapa ongkosnya", "lang": "id", "script": "latn", "type": "topic", "rel": {"n-id-004": 2}}
+{"id": "q-id-04", "q": "siapa Ada Lovelace dalam tugas sejarah komputer", "lang": "id", "script": "latn", "type": "topic", "rel": {"n-id-011": 2}}
+{"id": "q-id-05", "q": "obat ayah yg buat tekanan darah habis tgl berapa", "lang": "id", "script": "abbr", "type": "topic", "rel": {"n-id-006": 2}}
+{"id": "q-id-06", "q": "gak boleh telat bayar UKT, batas transfernya kapan", "lang": "id", "script": "abbr", "type": "topic", "rel": {"n-id-016": 2, "n-id-002": 1}}
+{"id": "q-id-07", "q": "buku perpus yg blm dikembalikan dendanya berapa per hari", "lang": "id", "script": "abbr", "type": "topic", "rel": {"n-id-009": 2}}
+{"id": "q-id-08", "q": "apa yang kucatat tentang jadwal ujian bulan Maret 2025", "lang": "id", "script": "latn", "type": "date", "path": true, "rel": {"n-id-001": 2}}
+{"id": "q-id-09", "q": "catatan Oktober 2025 tentang kerja paruh waktu", "lang": "id", "script": "latn", "type": "date", "path": true, "rel": {"n-id-008": 2}}
+{"id": "q-id-10", "q": "note soal networking: router sama switch kerja di layer berapa", "lang": "id", "script": "latn", "type": "topic", "rel": {"n-id-013": 2}}
+{"id": "q-id-11", "q": "Catatan tentang jaringan komputer", "lang": "id", "script": "latn", "type": "title", "rel": {"n-id-013": 2}}
+{"id": "q-id-12", "q": "berkas utk daftar beasiswa apa aja yg dibutuhin", "lang": "id", "script": "abbr", "type": "topic", "rel": {"n-id-012": 2}}
+{"id": "q-id-13", "q": "jadwal bus antar-jemput kampus pagi hari", "lang": "id", "script": "latn", "type": "cross", "rel": {"n-en-id-01": 2}}
+{"id": "q-id-14", "q": "how much is the library fine per day for late books", "lang": "en", "script": "latin", "type": "cross", "rel": {"n-id-009": 2}}
+{"id": "q-id-15", "q": "apa itu format APA untuk daftar pustaka", "lang": "id", "script": "latn", "type": "topic", "rel": {"n-id-015": 2}}
+{"id": "q-sw-01", "q": "mapishi ya pilau na kachumbari", "lang": "sw", "script": "latn", "type": "topic", "rel": {"n-sw-003": 2}}
+{"id": "q-sw-02", "q": "kodi ya chumba inalipwa lini na kwa nani", "lang": "sw", "script": "latn", "type": "topic", "rel": {"n-sw-002": 2, "n-sw-016": 1}}
+{"id": "q-sw-03", "q": "nauli ya daladala kutoka kituo cha Majengo hadi chuoni ni kiasi gani", "lang": "sw", "script": "latn", "type": "topic", "rel": {"n-sw-004": 2}}
+{"id": "q-sw-04", "q": "ni vipimo gani vya SI vya urefu na muda", "lang": "sw", "script": "latn", "type": "topic", "rel": {"n-sw-011": 2}}
+{"id": "q-sw-05", "q": "dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi", "lang": "sw", "script": "latn", "type": "topic", "rel": {"n-sw-006": 2}}
+{"id": "q-sw-06", "q": "mwisho wa kulipa ada ya muhula ni lini", "lang": "sw", "script": "latn", "type": "topic", "rel": {"n-sw-016": 2, "n-sw-002": 1}}
+{"id": "q-sw-07", "q": "faini ya kitabu cha maktaba ni shilingi ngapi kwa siku", "lang": "sw", "script": "latn", "type": "topic", "rel": {"n-sw-009": 2}}
+{"id": "q-sw-08", "q": "nilichoandika kuhusu ratiba ya mitihani mwezi Machi 2025", "lang": "sw", "script": "latn", "type": "date", "path": true, "rel": {"n-sw-001": 2}}
+{"id": "q-sw-09", "q": "maelezo ya Oktoba 2025 kuhusu kazi ya muda", "lang": "sw", "script": "latn", "type": "date", "path": true, "rel": {"n-sw-008": 2}}
+{"id": "q-sw-10", "q": "upload picha mbili za passport kwa scholarship form deadline ni lini", "lang": "sw", "script": "latn", "type": "topic", "rel": {"n-sw-012": 2}}
+{"id": "q-sw-11", "q": "Maelezo kuhusu mtandao wa kompyuta", "lang": "sw", "script": "latn", "type": "title", "rel": {"n-sw-013": 2}}
+{"id": "q-sw-12", "q": "ngeli ya A-WA inatumika kwa nini", "lang": "sw", "script": "latn", "type": "topic", "rel": {"n-sw-010": 2}}
+{"id": "q-sw-13", "q": "ratiba ya basi la chuo asubuhi", "lang": "sw", "script": "latn", "type": "cross", "rel": {"n-en-sw-01": 2}}
+{"id": "q-sw-14", "q": "how much is the bus fare for going home during the holidays", "lang": "en", "script": "latin", "type": "cross", "rel": {"n-sw-007": 2}}
+{"id": "q-sw-15", "q": "jinsi ya kuunganisha Wi-Fi ya chuo na VPN", "lang": "sw", "script": "latn", "type": "topic", "rel": {"n-sw-014": 2}}
+{"id": "q-vi-01", "q": "công thức nấu bún riêu cua", "lang": "vi", "script": "latn", "type": "topic", "rel": {"n-vi-003": 2}}
+{"id": "q-vi-02", "q": "tiền trọ đóng khi nào và đóng cho ai", "lang": "vi", "script": "latn", "type": "topic", "rel": {"n-vi-002": 2, "n-vi-015": 1}}
+{"id": "q-vi-03", "q": "di xe buyt tu ben Hoa Sua den truong het bao nhieu tien", "lang": "vi", "script": "notone", "type": "topic", "rel": {"n-vi-004": 2}}
+{"id": "q-vi-04", "q": "thuoc huyet ap cua bo het ngay may, mua o dau", "lang": "vi", "script": "notone", "type": "topic", "rel": {"n-vi-006": 2}}
+{"id": "q-vi-05", "q": "han dong hoc phi hoc ky mot la ngay nao", "lang": "vi", "script": "notone", "type": "topic", "rel": {"n-vi-015": 2, "n-vi-002": 1}}
+{"id": "q-vi-06", "q": "phat bao nhieu neu tra sach thu vien tre", "lang": "vi", "script": "notone", "type": "topic", "rel": {"n-vi-009": 2}}
+{"id": "q-vi-07", "q": "cần thuộc những phản ứng nào của anken", "lang": "vi", "script": "latn", "type": "topic", "rel": {"n-vi-005": 2}}
+{"id": "q-vi-08", "q": "tôi đã ghi gì về lịch thi vào tháng 3 năm 2025", "lang": "vi", "script": "latn", "type": "date", "path": true, "rel": {"n-vi-001": 2}}
+{"id": "q-vi-09", "q": "ghi chú tháng 10 năm 2025 về làm thêm ở hiệu sách", "lang": "vi", "script": "latn", "type": "date", "path": true, "rel": {"n-vi-008": 2}}
+{"id": "q-vi-10", "q": "học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào", "lang": "vi", "script": "latn", "type": "topic", "rel": {"n-vi-012": 2}}
+{"id": "q-vi-11", "q": "Ghi chú về mạng máy tính", "lang": "vi", "script": "latn", "type": "title", "rel": {"n-vi-013": 2}}
+{"id": "q-vi-12", "q": "mua den cho xe dap o dau, gia bao nhieu", "lang": "vi", "script": "notone", "type": "topic", "rel": {"n-vi-016": 2}}
+{"id": "q-vi-13", "q": "thuc hanh co2 voi nuoc voi trong la gi", "lang": "vi", "script": "notone", "type": "topic", "rel": {"n-vi-011": 2}}
+{"id": "q-vi-14", "q": "xe đạp công cộng của trường tính phí thế nào", "lang": "vi", "script": "latn", "type": "cross", "rel": {"n-en-vi-01": 2}}
+{"id": "q-vi-15", "q": "how much is the bus ticket from the Hoa Sua stop to campus", "lang": "en", "script": "latin", "type": "cross", "rel": {"n-vi-004": 2}}
