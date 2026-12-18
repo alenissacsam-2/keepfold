@@ -3,12 +3,15 @@
 "cascade": [],
 "cover-phon:KSRTC ticket cancel cheythal refund kittumo": [],
 "cover-phon:Kerala fish curry with kudampuli": [],
+"cover-phon:apa yang kucatat tentang jadwal ujian bulan Maret 2025": [],
+"cover-phon:berkas utk daftar beasiswa apa aja yg dibutuhin": [],
 "cover-phon:bike ka mileage kaise badhaye": [],
 "cover-phon:biryani recipe": [],
 "cover-phon:bonsai pruning schedule": [],
 "cover-phon:cache that throws out the least recently used entry": [],
 "cover-phon:conditions for processes getting stuck waiting on each other forever": [],
 "cover-phon:dasaima ghar jana bus ko tikat": [],
+"cover-phon:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
 "cover-phon:git rebase 冲突": [],
 "cover-phon:good answer for tell me about yourself": [],
 "cover-phon:graph BFS DFS hindi mein": [],
@@ -17,25 +20,33 @@
 "cover-phon:hostel er bhara kobe dite hobe": [],
 "cover-phon:how do I pick items to get the most value without crossing a weight limit": [],
 "cover-phon:how to prepare for the driving licence written test": [],
+"cover-phon:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "cover-phon:innale njan enthokke kandu": [],
 "cover-phon:internship certificate mail la eppadi ketkanum": [],
 "cover-phon:library book return korar last date kobe": [],
+"cover-phon:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
+"cover-phon:mapishi ya pilau na kachumbari": [],
 "cover-phon:marina beach ku saturday poga plan": [],
 "cover-phon:model memorises the training data and fails on new data": [],
 "cover-phon:my most recent mock interview": [],
 "cover-phon:n-en-001": [],
 "cover-phon:pappu charu ela cheyali": [],
+"cover-phon:phat bao nhieu neu tra sach thu vien tre": [],
 "cover-phon:playbook": [],
 "cover-phon:puttu recipe": [],
+"cover-phon:ratiba ya basi la chuo asubuhi": [],
 "cover-phon:recursion samjhao base case": [],
 "cover-phon:running plan for a complete beginner": [],
 "cover-phon:semester padikkan ulla timetable": [],
+"cover-phon:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "cover-phon:teaching amma to video call": [],
 "cover-phon:the latest biryani video I watched": [],
 "cover-phon:things to check before signing a rental agreement": [],
+"cover-phon:tiền trọ đóng khi nào và đóng cho ai": [],
 "cover-phon:two pointers": [],
 "cover-phon:what may cause memory leaks": [],
 "cover-phon:when is the physics lab viva": [],
+"cover-phon:xe đạp công cộng của trường tính phí thế nào": [],
 "cover-phon:zebra": [],
 "cover-phon:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "cover-phon:تھریڈ اور پروسیس میں کیا فرق ہے": [],
@@ -71,12 +82,15 @@
 "cover-phon:虚拟内存缺页是怎么回事": [],
 "cover:KSRTC ticket cancel cheythal refund kittumo": [],
 "cover:Kerala fish curry with kudampuli": [],
+"cover:apa yang kucatat tentang jadwal ujian bulan Maret 2025": [],
+"cover:berkas utk daftar beasiswa apa aja yg dibutuhin": [],
 "cover:bike ka mileage kaise badhaye": [],
 "cover:biryani recipe": [],
 "cover:bonsai pruning schedule": [],
 "cover:cache that throws out the least recently used entry": [],
 "cover:conditions for processes getting stuck waiting on each other forever": [],
 "cover:dasaima ghar jana bus ko tikat": [],
+"cover:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
 "cover:git rebase 冲突": [],
 "cover:good answer for tell me about yourself": [],
 "cover:graph BFS DFS hindi mein": [],
@@ -85,25 +99,33 @@
 "cover:hostel er bhara kobe dite hobe": [],
 "cover:how do I pick items to get the most value without crossing a weight limit": [],
 "cover:how to prepare for the driving licence written test": [],
+"cover:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "cover:innale njan enthokke kandu": [],
 "cover:internship certificate mail la eppadi ketkanum": [],
 "cover:library book return korar last date kobe": [],
+"cover:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
+"cover:mapishi ya pilau na kachumbari": [],
 "cover:marina beach ku saturday poga plan": [],
 "cover:model memorises the training data and fails on new data": [],
 "cover:my most recent mock interview": [],
 "cover:n-en-001": [],
 "cover:pappu charu ela cheyali": [],
+"cover:phat bao nhieu neu tra sach thu vien tre": [],
 "cover:playbook": [],
 "cover:puttu recipe": [],
+"cover:ratiba ya basi la chuo asubuhi": [],
 "cover:recursion samjhao base case": [],
 "cover:running plan for a complete beginner": [],
 "cover:semester padikkan ulla timetable": [],
+"cover:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "cover:teaching amma to video call": [],
 "cover:the latest biryani video I watched": [],
 "cover:things to check before signing a rental agreement": [],
+"cover:tiền trọ đóng khi nào và đóng cho ai": [],
 "cover:two pointers": [],
 "cover:what may cause memory leaks": [],
 "cover:when is the physics lab viva": [],
+"cover:xe đạp công cộng của trường tính phí thế nào": [],
 "cover:zebra": [],
 "cover:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "cover:تھریڈ اور پروسیس میں کیا فرق ہے": [],
@@ -145,11 +167,13 @@
 "edges:c-hi-001": [],
 "edges:c-hi-008": [],
 "edges:c-hi-015": [],
-"edges:c-ml-007": [],
-"edges:c-ml-014": [],
-"edges:c-ne-002": [],
-"edges:c-te-001": [],
-"edges:c-ur-004": [],
+"edges:c-ml-003": [],
+"edges:c-ml-010": [],
+"edges:c-mr-002": [],
+"edges:c-sw-001": [],
+"edges:c-ta-004": [],
+"edges:c-ur-003": [],
+"edges:c-zh-002": [],
 "edges:health": [],
 "edges:hush": [],
 "edges:hush-c1": [],
@@ -157,39 +181,46 @@
 "edges:hush.slip": [],
 "edges:hush.sub": [],
 "edges:links-to-me": [],
-"edges:n-ar-001": [],
-"edges:n-bn-006": [],
-"edges:n-bn-013": [],
-"edges:n-en-004": [],
-"edges:n-en-011": [],
-"edges:n-en-018": [],
-"edges:n-en-025": [],
-"edges:n-en-032": [],
-"edges:n-en-039": [],
-"edges:n-en-046": [],
-"edges:n-en-053": [],
-"edges:n-en-060": [],
-"edges:n-hi-001": [],
-"edges:n-hi-008": [],
-"edges:n-hi-015": [],
-"edges:n-hi-022": [],
-"edges:n-hi-029": [],
-"edges:n-ml-005": [],
-"edges:n-ml-012": [],
-"edges:n-ml-019": [],
-"edges:n-ml-026": [],
-"edges:n-mr-003": [],
-"edges:n-mr-010": [],
-"edges:n-ne-001": [],
-"edges:n-ne-008": [],
-"edges:n-ne-015": [],
-"edges:n-ta-006": [],
-"edges:n-ta-013": [],
-"edges:n-te-004": [],
-"edges:n-te-011": [],
-"edges:n-ur-002": [],
-"edges:n-ur-009": [],
-"edges:n-ur-016": [],
+"edges:n-bn-001": [],
+"edges:n-bn-008": [],
+"edges:n-bn-015": [],
+"edges:n-en-006": [],
+"edges:n-en-013": [],
+"edges:n-en-020": [],
+"edges:n-en-027": [],
+"edges:n-en-034": [],
+"edges:n-en-041": [],
+"edges:n-en-048": [],
+"edges:n-en-055": [],
+"edges:n-en-id-01": [],
+"edges:n-en-vi-01": [],
+"edges:n-hi-007": [],
+"edges:n-hi-014": [],
+"edges:n-hi-021": [],
+"edges:n-hi-028": [],
+"edges:n-id-004": [],
+"edges:n-id-011": [],
+"edges:n-ml-002": [],
+"edges:n-ml-009": [],
+"edges:n-ml-016": [],
+"edges:n-ml-023": [],
+"edges:n-ml-030": [],
+"edges:n-mr-007": [],
+"edges:n-mr-014": [],
+"edges:n-ne-005": [],
+"edges:n-ne-012": [],
+"edges:n-sw-003": [],
+"edges:n-sw-010": [],
+"edges:n-ta-001": [],
+"edges:n-ta-008": [],
+"edges:n-ta-015": [],
+"edges:n-te-006": [],
+"edges:n-te-013": [],
+"edges:n-ur-004": [],
+"edges:n-ur-011": [],
+"edges:n-vi-002": [],
+"edges:n-vi-009": [],
+"edges:n-vi-016": [],
 "edges:n-zh-007": [],
 "edges:n-zh-014": [],
 "edges:n-zht-01": [],
@@ -1086,12 +1117,20 @@
 "n-en-bn-01"
 ],
 [
+"notes/n-en-id-01.md",
+"n-en-id-01"
+],
+[
 "notes/n-en-mr-01.md",
 "n-en-mr-01"
 ],
 [
 "notes/n-en-ne-01.md",
 "n-en-ne-01"
+],
+[
+"notes/n-en-sw-01.md",
+"n-en-sw-01"
 ],
 [
 "notes/n-en-ta-01.md",
@@ -1104,6 +1143,10 @@
 [
 "notes/n-en-ur-01.md",
 "n-en-ur-01"
+],
+[
+"notes/n-en-vi-01.md",
+"n-en-vi-01"
 ],
 [
 "notes/n-hi-001.md",
@@ -1228,6 +1271,70 @@
 [
 "notes/n-hi-ur-01.md",
 "n-hi-ur-01"
+],
+[
+"notes/n-id-001.md",
+"n-id-001"
+],
+[
+"notes/n-id-002.md",
+"n-id-002"
+],
+[
+"notes/n-id-003.md",
+"n-id-003"
+],
+[
+"notes/n-id-004.md",
+"n-id-004"
+],
+[
+"notes/n-id-005.md",
+"n-id-005"
+],
+[
+"notes/n-id-006.md",
+"n-id-006"
+],
+[
+"notes/n-id-007.md",
+"n-id-007"
+],
+[
+"notes/n-id-008.md",
+"n-id-008"
+],
+[
+"notes/n-id-009.md",
+"n-id-009"
+],
+[
+"notes/n-id-010.md",
+"n-id-010"
+],
+[
+"notes/n-id-011.md",
+"n-id-011"
+],
+[
+"notes/n-id-012.md",
+"n-id-012"
+],
+[
+"notes/n-id-013.md",
+"n-id-013"
+],
+[
+"notes/n-id-014.md",
+"n-id-014"
+],
+[
+"notes/n-id-015.md",
+"n-id-015"
+],
+[
+"notes/n-id-016.md",
+"n-id-016"
 ],
 [
 "notes/n-ml-001.md",
@@ -1478,6 +1585,70 @@
 "n-ne-016"
 ],
 [
+"notes/n-sw-001.md",
+"n-sw-001"
+],
+[
+"notes/n-sw-002.md",
+"n-sw-002"
+],
+[
+"notes/n-sw-003.md",
+"n-sw-003"
+],
+[
+"notes/n-sw-004.md",
+"n-sw-004"
+],
+[
+"notes/n-sw-005.md",
+"n-sw-005"
+],
+[
+"notes/n-sw-006.md",
+"n-sw-006"
+],
+[
+"notes/n-sw-007.md",
+"n-sw-007"
+],
+[
+"notes/n-sw-008.md",
+"n-sw-008"
+],
+[
+"notes/n-sw-009.md",
+"n-sw-009"
+],
+[
+"notes/n-sw-010.md",
+"n-sw-010"
+],
+[
+"notes/n-sw-011.md",
+"n-sw-011"
+],
+[
+"notes/n-sw-012.md",
+"n-sw-012"
+],
+[
+"notes/n-sw-013.md",
+"n-sw-013"
+],
+[
+"notes/n-sw-014.md",
+"n-sw-014"
+],
+[
+"notes/n-sw-015.md",
+"n-sw-015"
+],
+[
+"notes/n-sw-016.md",
+"n-sw-016"
+],
+[
 "notes/n-ta-001.md",
 "n-ta-001"
 ],
@@ -1668,6 +1839,70 @@
 [
 "notes/n-ur-016.md",
 "n-ur-016"
+],
+[
+"notes/n-vi-001.md",
+"n-vi-001"
+],
+[
+"notes/n-vi-002.md",
+"n-vi-002"
+],
+[
+"notes/n-vi-003.md",
+"n-vi-003"
+],
+[
+"notes/n-vi-004.md",
+"n-vi-004"
+],
+[
+"notes/n-vi-005.md",
+"n-vi-005"
+],
+[
+"notes/n-vi-006.md",
+"n-vi-006"
+],
+[
+"notes/n-vi-007.md",
+"n-vi-007"
+],
+[
+"notes/n-vi-008.md",
+"n-vi-008"
+],
+[
+"notes/n-vi-009.md",
+"n-vi-009"
+],
+[
+"notes/n-vi-010.md",
+"n-vi-010"
+],
+[
+"notes/n-vi-011.md",
+"n-vi-011"
+],
+[
+"notes/n-vi-012.md",
+"n-vi-012"
+],
+[
+"notes/n-vi-013.md",
+"n-vi-013"
+],
+[
+"notes/n-vi-014.md",
+"n-vi-014"
+],
+[
+"notes/n-vi-015.md",
+"n-vi-015"
+],
+[
+"notes/n-vi-016.md",
+"n-vi-016"
 ],
 [
 "notes/n-zh-001.md",
@@ -1990,6 +2225,22 @@
 "c-hi-015"
 ],
 [
+"resources/c-id-001.md",
+"c-id-001"
+],
+[
+"resources/c-id-002.md",
+"c-id-002"
+],
+[
+"resources/c-id-003.md",
+"c-id-003"
+],
+[
+"resources/c-id-004.md",
+"c-id-004"
+],
+[
 "resources/c-ml-001.md",
 "c-ml-001"
 ],
@@ -2082,6 +2333,22 @@
 "c-ne-004"
 ],
 [
+"resources/c-sw-001.md",
+"c-sw-001"
+],
+[
+"resources/c-sw-002.md",
+"c-sw-002"
+],
+[
+"resources/c-sw-003.md",
+"c-sw-003"
+],
+[
+"resources/c-sw-004.md",
+"c-sw-004"
+],
+[
 "resources/c-ta-001.md",
 "c-ta-001"
 ],
@@ -2130,6 +2397,22 @@
 "c-ur-004"
 ],
 [
+"resources/c-vi-001.md",
+"c-vi-001"
+],
+[
+"resources/c-vi-002.md",
+"c-vi-002"
+],
+[
+"resources/c-vi-003.md",
+"c-vi-003"
+],
+[
+"resources/c-vi-004.md",
+"c-vi-004"
+],
+[
 "resources/c-zh-001.md",
 "c-zh-001"
 ],
@@ -2156,12 +2439,15 @@
 ],
 "find::KSRTC ticket cancel cheythal refund kittumo": [],
 "find::Kerala fish curry with kudampuli": [],
+"find::apa yang kucatat tentang jadwal ujian bulan Maret 2025": [],
+"find::berkas utk daftar beasiswa apa aja yg dibutuhin": [],
 "find::bike ka mileage kaise badhaye": [],
 "find::biryani recipe": [],
 "find::bonsai pruning schedule": [],
 "find::cache that throws out the least recently used entry": [],
 "find::conditions for processes getting stuck waiting on each other forever": [],
 "find::dasaima ghar jana bus ko tikat": [],
+"find::dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
 "find::git rebase 冲突": [],
 "find::good answer for tell me about yourself": [],
 "find::graph BFS DFS hindi mein": [],
@@ -2170,25 +2456,33 @@
 "find::hostel er bhara kobe dite hobe": [],
 "find::how do I pick items to get the most value without crossing a weight limit": [],
 "find::how to prepare for the driving licence written test": [],
+"find::học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "find::innale njan enthokke kandu": [],
 "find::internship certificate mail la eppadi ketkanum": [],
 "find::library book return korar last date kobe": [],
+"find::maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
+"find::mapishi ya pilau na kachumbari": [],
 "find::marina beach ku saturday poga plan": [],
 "find::model memorises the training data and fails on new data": [],
 "find::my most recent mock interview": [],
 "find::n-en-001": [],
 "find::pappu charu ela cheyali": [],
+"find::phat bao nhieu neu tra sach thu vien tre": [],
 "find::playbook": [],
 "find::puttu recipe": [],
+"find::ratiba ya basi la chuo asubuhi": [],
 "find::recursion samjhao base case": [],
 "find::running plan for a complete beginner": [],
 "find::semester padikkan ulla timetable": [],
+"find::siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "find::teaching amma to video call": [],
 "find::the latest biryani video I watched": [],
 "find::things to check before signing a rental agreement": [],
+"find::tiền trọ đóng khi nào và đóng cho ai": [],
 "find::two pointers": [],
 "find::what may cause memory leaks": [],
 "find::when is the physics lab viva": [],
+"find::xe đạp công cộng của trường tính phí thế nào": [],
 "find::zebra": [],
 "find::اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "find::تھریڈ اور پروسیس میں کیا فرق ہے": [],
@@ -2224,12 +2518,15 @@
 "find::虚拟内存缺页是怎么回事": [],
 "find:any:KSRTC ticket cancel cheythal refund kittumo": [],
 "find:any:Kerala fish curry with kudampuli": [],
+"find:any:apa yang kucatat tentang jadwal ujian bulan Maret 2025": [],
+"find:any:berkas utk daftar beasiswa apa aja yg dibutuhin": [],
 "find:any:bike ka mileage kaise badhaye": [],
 "find:any:biryani recipe": [],
 "find:any:bonsai pruning schedule": [],
 "find:any:cache that throws out the least recently used entry": [],
 "find:any:conditions for processes getting stuck waiting on each other forever": [],
 "find:any:dasaima ghar jana bus ko tikat": [],
+"find:any:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
 "find:any:git rebase 冲突": [],
 "find:any:good answer for tell me about yourself": [],
 "find:any:graph BFS DFS hindi mein": [],
@@ -2238,25 +2535,33 @@
 "find:any:hostel er bhara kobe dite hobe": [],
 "find:any:how do I pick items to get the most value without crossing a weight limit": [],
 "find:any:how to prepare for the driving licence written test": [],
+"find:any:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "find:any:innale njan enthokke kandu": [],
 "find:any:internship certificate mail la eppadi ketkanum": [],
 "find:any:library book return korar last date kobe": [],
+"find:any:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
+"find:any:mapishi ya pilau na kachumbari": [],
 "find:any:marina beach ku saturday poga plan": [],
 "find:any:model memorises the training data and fails on new data": [],
 "find:any:my most recent mock interview": [],
 "find:any:n-en-001": [],
 "find:any:pappu charu ela cheyali": [],
+"find:any:phat bao nhieu neu tra sach thu vien tre": [],
 "find:any:playbook": [],
 "find:any:puttu recipe": [],
+"find:any:ratiba ya basi la chuo asubuhi": [],
 "find:any:recursion samjhao base case": [],
 "find:any:running plan for a complete beginner": [],
 "find:any:semester padikkan ulla timetable": [],
+"find:any:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "find:any:teaching amma to video call": [],
 "find:any:the latest biryani video I watched": [],
 "find:any:things to check before signing a rental agreement": [],
+"find:any:tiền trọ đóng khi nào và đóng cho ai": [],
 "find:any:two pointers": [],
 "find:any:what may cause memory leaks": [],
 "find:any:when is the physics lab viva": [],
+"find:any:xe đạp công cộng của trường tính phí thế nào": [],
 "find:any:zebra": [],
 "find:any:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "find:any:تھریڈ اور پروسیس میں کیا فرق ہے": [],
@@ -2292,12 +2597,15 @@
 "find:any:虚拟内存缺页是怎么回事": [],
 "find:concept:KSRTC ticket cancel cheythal refund kittumo": [],
 "find:concept:Kerala fish curry with kudampuli": [],
+"find:concept:apa yang kucatat tentang jadwal ujian bulan Maret 2025": [],
+"find:concept:berkas utk daftar beasiswa apa aja yg dibutuhin": [],
 "find:concept:bike ka mileage kaise badhaye": [],
 "find:concept:biryani recipe": [],
 "find:concept:bonsai pruning schedule": [],
 "find:concept:cache that throws out the least recently used entry": [],
 "find:concept:conditions for processes getting stuck waiting on each other forever": [],
 "find:concept:dasaima ghar jana bus ko tikat": [],
+"find:concept:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
 "find:concept:git rebase 冲突": [],
 "find:concept:good answer for tell me about yourself": [],
 "find:concept:graph BFS DFS hindi mein": [],
@@ -2306,25 +2614,33 @@
 "find:concept:hostel er bhara kobe dite hobe": [],
 "find:concept:how do I pick items to get the most value without crossing a weight limit": [],
 "find:concept:how to prepare for the driving licence written test": [],
+"find:concept:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "find:concept:innale njan enthokke kandu": [],
 "find:concept:internship certificate mail la eppadi ketkanum": [],
 "find:concept:library book return korar last date kobe": [],
+"find:concept:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
+"find:concept:mapishi ya pilau na kachumbari": [],
 "find:concept:marina beach ku saturday poga plan": [],
 "find:concept:model memorises the training data and fails on new data": [],
 "find:concept:my most recent mock interview": [],
 "find:concept:n-en-001": [],
 "find:concept:pappu charu ela cheyali": [],
+"find:concept:phat bao nhieu neu tra sach thu vien tre": [],
 "find:concept:playbook": [],
 "find:concept:puttu recipe": [],
+"find:concept:ratiba ya basi la chuo asubuhi": [],
 "find:concept:recursion samjhao base case": [],
 "find:concept:running plan for a complete beginner": [],
 "find:concept:semester padikkan ulla timetable": [],
+"find:concept:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "find:concept:teaching amma to video call": [],
 "find:concept:the latest biryani video I watched": [],
 "find:concept:things to check before signing a rental agreement": [],
+"find:concept:tiền trọ đóng khi nào và đóng cho ai": [],
 "find:concept:two pointers": [],
 "find:concept:what may cause memory leaks": [],
 "find:concept:when is the physics lab viva": [],
+"find:concept:xe đạp công cộng của trường tính phí thế nào": [],
 "find:concept:zebra": [],
 "find:concept:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "find:concept:تھریڈ اور پروسیس میں کیا فرق ہے": [],
@@ -2360,12 +2676,15 @@
 "find:concept:虚拟内存缺页是怎么回事": [],
 "find:note:KSRTC ticket cancel cheythal refund kittumo": [],
 "find:note:Kerala fish curry with kudampuli": [],
+"find:note:apa yang kucatat tentang jadwal ujian bulan Maret 2025": [],
+"find:note:berkas utk daftar beasiswa apa aja yg dibutuhin": [],
 "find:note:bike ka mileage kaise badhaye": [],
 "find:note:biryani recipe": [],
 "find:note:bonsai pruning schedule": [],
 "find:note:cache that throws out the least recently used entry": [],
 "find:note:conditions for processes getting stuck waiting on each other forever": [],
 "find:note:dasaima ghar jana bus ko tikat": [],
+"find:note:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
 "find:note:git rebase 冲突": [],
 "find:note:good answer for tell me about yourself": [],
 "find:note:graph BFS DFS hindi mein": [],
@@ -2374,25 +2693,33 @@
 "find:note:hostel er bhara kobe dite hobe": [],
 "find:note:how do I pick items to get the most value without crossing a weight limit": [],
 "find:note:how to prepare for the driving licence written test": [],
+"find:note:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "find:note:innale njan enthokke kandu": [],
 "find:note:internship certificate mail la eppadi ketkanum": [],
 "find:note:library book return korar last date kobe": [],
+"find:note:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
+"find:note:mapishi ya pilau na kachumbari": [],
 "find:note:marina beach ku saturday poga plan": [],
 "find:note:model memorises the training data and fails on new data": [],
 "find:note:my most recent mock interview": [],
 "find:note:n-en-001": [],
 "find:note:pappu charu ela cheyali": [],
+"find:note:phat bao nhieu neu tra sach thu vien tre": [],
 "find:note:playbook": [],
 "find:note:puttu recipe": [],
+"find:note:ratiba ya basi la chuo asubuhi": [],
 "find:note:recursion samjhao base case": [],
 "find:note:running plan for a complete beginner": [],
 "find:note:semester padikkan ulla timetable": [],
+"find:note:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "find:note:teaching amma to video call": [],
 "find:note:the latest biryani video I watched": [],
 "find:note:things to check before signing a rental agreement": [],
+"find:note:tiền trọ đóng khi nào và đóng cho ai": [],
 "find:note:two pointers": [],
 "find:note:what may cause memory leaks": [],
 "find:note:when is the physics lab viva": [],
+"find:note:xe đạp công cộng của trường tính phí thế nào": [],
 "find:note:zebra": [],
 "find:note:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "find:note:تھریڈ اور پروسیس میں کیا فرق ہے": [],
@@ -2428,12 +2755,15 @@
 "find:note:虚拟内存缺页是怎么回事": [],
 "find:syntax:KSRTC ticket cancel cheythal refund kittumo": [],
 "find:syntax:Kerala fish curry with kudampuli": [],
+"find:syntax:apa yang kucatat tentang jadwal ujian bulan Maret 2025": [],
+"find:syntax:berkas utk daftar beasiswa apa aja yg dibutuhin": [],
 "find:syntax:bike ka mileage kaise badhaye": [],
 "find:syntax:biryani recipe": [],
 "find:syntax:bonsai pruning schedule": [],
 "find:syntax:cache that throws out the least recently used entry": [],
 "find:syntax:conditions for processes getting stuck waiting on each other forever": [],
 "find:syntax:dasaima ghar jana bus ko tikat": [],
+"find:syntax:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
 "find:syntax:git rebase 冲突": [],
 "find:syntax:good answer for tell me about yourself": [],
 "find:syntax:graph BFS DFS hindi mein": [],
@@ -2442,25 +2772,33 @@
 "find:syntax:hostel er bhara kobe dite hobe": [],
 "find:syntax:how do I pick items to get the most value without crossing a weight limit": [],
 "find:syntax:how to prepare for the driving licence written test": [],
+"find:syntax:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "find:syntax:innale njan enthokke kandu": [],
 "find:syntax:internship certificate mail la eppadi ketkanum": [],
 "find:syntax:library book return korar last date kobe": [],
+"find:syntax:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
+"find:syntax:mapishi ya pilau na kachumbari": [],
 "find:syntax:marina beach ku saturday poga plan": [],
 "find:syntax:model memorises the training data and fails on new data": [],
 "find:syntax:my most recent mock interview": [],
 "find:syntax:n-en-001": [],
 "find:syntax:pappu charu ela cheyali": [],
+"find:syntax:phat bao nhieu neu tra sach thu vien tre": [],
 "find:syntax:playbook": [],
 "find:syntax:puttu recipe": [],
+"find:syntax:ratiba ya basi la chuo asubuhi": [],
 "find:syntax:recursion samjhao base case": [],
 "find:syntax:running plan for a complete beginner": [],
 "find:syntax:semester padikkan ulla timetable": [],
+"find:syntax:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "find:syntax:teaching amma to video call": [],
 "find:syntax:the latest biryani video I watched": [],
 "find:syntax:things to check before signing a rental agreement": [],
+"find:syntax:tiền trọ đóng khi nào và đóng cho ai": [],
 "find:syntax:two pointers": [],
 "find:syntax:what may cause memory leaks": [],
 "find:syntax:when is the physics lab viva": [],
+"find:syntax:xe đạp công cộng của trường tính phí thế nào": [],
 "find:syntax:zebra": [],
 "find:syntax:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "find:syntax:تھریڈ اور پروسیس میں کیا فرق ہے": [],
@@ -2500,12 +2838,15 @@
 "harvest": [],
 "kw:KSRTC ticket cancel cheythal refund kittumo": [],
 "kw:Kerala fish curry with kudampuli": [],
+"kw:apa yang kucatat tentang jadwal ujian bulan Maret 2025": [],
+"kw:berkas utk daftar beasiswa apa aja yg dibutuhin": [],
 "kw:bike ka mileage kaise badhaye": [],
 "kw:biryani recipe": [],
 "kw:bonsai pruning schedule": [],
 "kw:cache that throws out the least recently used entry": [],
 "kw:conditions for processes getting stuck waiting on each other forever": [],
 "kw:dasaima ghar jana bus ko tikat": [],
+"kw:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
 "kw:git rebase 冲突": [],
 "kw:good answer for tell me about yourself": [],
 "kw:graph BFS DFS hindi mein": [],
@@ -2514,25 +2855,33 @@
 "kw:hostel er bhara kobe dite hobe": [],
 "kw:how do I pick items to get the most value without crossing a weight limit": [],
 "kw:how to prepare for the driving licence written test": [],
+"kw:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "kw:innale njan enthokke kandu": [],
 "kw:internship certificate mail la eppadi ketkanum": [],
 "kw:library book return korar last date kobe": [],
+"kw:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
+"kw:mapishi ya pilau na kachumbari": [],
 "kw:marina beach ku saturday poga plan": [],
 "kw:model memorises the training data and fails on new data": [],
 "kw:my most recent mock interview": [],
 "kw:n-en-001": [],
 "kw:pappu charu ela cheyali": [],
+"kw:phat bao nhieu neu tra sach thu vien tre": [],
 "kw:playbook": [],
 "kw:puttu recipe": [],
+"kw:ratiba ya basi la chuo asubuhi": [],
 "kw:recursion samjhao base case": [],
 "kw:running plan for a complete beginner": [],
 "kw:semester padikkan ulla timetable": [],
+"kw:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "kw:teaching amma to video call": [],
 "kw:the latest biryani video I watched": [],
 "kw:things to check before signing a rental agreement": [],
+"kw:tiền trọ đóng khi nào và đóng cho ai": [],
 "kw:two pointers": [],
 "kw:what may cause memory leaks": [],
 "kw:when is the physics lab viva": [],
+"kw:xe đạp công cộng của trường tính phí thế nào": [],
 "kw:zebra": [],
 "kw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "kw:تھریڈ اور پروسیس میں کیا فرق ہے": [],
@@ -2574,11 +2923,13 @@
 "mistakes:c-hi-001": [],
 "mistakes:c-hi-008": [],
 "mistakes:c-hi-015": [],
-"mistakes:c-ml-007": [],
-"mistakes:c-ml-014": [],
-"mistakes:c-ne-002": [],
-"mistakes:c-te-001": [],
-"mistakes:c-ur-004": [],
+"mistakes:c-ml-003": [],
+"mistakes:c-ml-010": [],
+"mistakes:c-mr-002": [],
+"mistakes:c-sw-001": [],
+"mistakes:c-ta-004": [],
+"mistakes:c-ur-003": [],
+"mistakes:c-zh-002": [],
 "mistakes:health": [],
 "mistakes:hush": [],
 "mistakes:hush-c1": [],
@@ -2586,39 +2937,46 @@
 "mistakes:hush.slip": [],
 "mistakes:hush.sub": [],
 "mistakes:links-to-me": [],
-"mistakes:n-ar-001": [],
-"mistakes:n-bn-006": [],
-"mistakes:n-bn-013": [],
-"mistakes:n-en-004": [],
-"mistakes:n-en-011": [],
-"mistakes:n-en-018": [],
-"mistakes:n-en-025": [],
-"mistakes:n-en-032": [],
-"mistakes:n-en-039": [],
-"mistakes:n-en-046": [],
-"mistakes:n-en-053": [],
-"mistakes:n-en-060": [],
-"mistakes:n-hi-001": [],
-"mistakes:n-hi-008": [],
-"mistakes:n-hi-015": [],
-"mistakes:n-hi-022": [],
-"mistakes:n-hi-029": [],
-"mistakes:n-ml-005": [],
-"mistakes:n-ml-012": [],
-"mistakes:n-ml-019": [],
-"mistakes:n-ml-026": [],
-"mistakes:n-mr-003": [],
-"mistakes:n-mr-010": [],
-"mistakes:n-ne-001": [],
-"mistakes:n-ne-008": [],
-"mistakes:n-ne-015": [],
-"mistakes:n-ta-006": [],
-"mistakes:n-ta-013": [],
-"mistakes:n-te-004": [],
-"mistakes:n-te-011": [],
-"mistakes:n-ur-002": [],
-"mistakes:n-ur-009": [],
-"mistakes:n-ur-016": [],
+"mistakes:n-bn-001": [],
+"mistakes:n-bn-008": [],
+"mistakes:n-bn-015": [],
+"mistakes:n-en-006": [],
+"mistakes:n-en-013": [],
+"mistakes:n-en-020": [],
+"mistakes:n-en-027": [],
+"mistakes:n-en-034": [],
+"mistakes:n-en-041": [],
+"mistakes:n-en-048": [],
+"mistakes:n-en-055": [],
+"mistakes:n-en-id-01": [],
+"mistakes:n-en-vi-01": [],
+"mistakes:n-hi-007": [],
+"mistakes:n-hi-014": [],
+"mistakes:n-hi-021": [],
+"mistakes:n-hi-028": [],
+"mistakes:n-id-004": [],
+"mistakes:n-id-011": [],
+"mistakes:n-ml-002": [],
+"mistakes:n-ml-009": [],
+"mistakes:n-ml-016": [],
+"mistakes:n-ml-023": [],
+"mistakes:n-ml-030": [],
+"mistakes:n-mr-007": [],
+"mistakes:n-mr-014": [],
+"mistakes:n-ne-005": [],
+"mistakes:n-ne-012": [],
+"mistakes:n-sw-003": [],
+"mistakes:n-sw-010": [],
+"mistakes:n-ta-001": [],
+"mistakes:n-ta-008": [],
+"mistakes:n-ta-015": [],
+"mistakes:n-te-006": [],
+"mistakes:n-te-013": [],
+"mistakes:n-ur-004": [],
+"mistakes:n-ur-011": [],
+"mistakes:n-vi-002": [],
+"mistakes:n-vi-009": [],
+"mistakes:n-vi-016": [],
 "mistakes:n-zh-007": [],
 "mistakes:n-zh-014": [],
 "mistakes:n-zht-01": [],
@@ -2657,11 +3015,13 @@
 "neighbours:c-hi-001": [],
 "neighbours:c-hi-008": [],
 "neighbours:c-hi-015": [],
-"neighbours:c-ml-007": [],
-"neighbours:c-ml-014": [],
-"neighbours:c-ne-002": [],
-"neighbours:c-te-001": [],
-"neighbours:c-ur-004": [],
+"neighbours:c-ml-003": [],
+"neighbours:c-ml-010": [],
+"neighbours:c-mr-002": [],
+"neighbours:c-sw-001": [],
+"neighbours:c-ta-004": [],
+"neighbours:c-ur-003": [],
+"neighbours:c-zh-002": [],
 "neighbours:health": [],
 "neighbours:hush": [],
 "neighbours:hush-c1": [],
@@ -2669,35 +3029,36 @@
 "neighbours:hush.slip": [],
 "neighbours:hush.sub": [],
 "neighbours:links-to-me": [],
-"neighbours:n-ar-001": [],
-"neighbours:n-bn-006": [],
-"neighbours:n-bn-013": [],
-"neighbours:n-en-004": [],
-"neighbours:n-en-011": [],
-"neighbours:n-en-018": [],
-"neighbours:n-en-025": [],
-"neighbours:n-en-032": [],
-"neighbours:n-en-039": [],
-"neighbours:n-en-046": [],
-"neighbours:n-en-053": [],
-"neighbours:n-en-060": [],
-"neighbours:n-hi-001": [],
-"neighbours:n-hi-008": [],
-"neighbours:n-hi-015": [],
-"neighbours:n-hi-022": [],
-"neighbours:n-hi-029": [],
-"neighbours:n-ml-005": [],
-"neighbours:n-ml-012": [],
-"neighbours:n-ml-019": [],
+"neighbours:n-bn-001": [],
+"neighbours:n-bn-008": [],
+"neighbours:n-bn-015": [],
+"neighbours:n-en-006": [],
+"neighbours:n-en-013": [],
+"neighbours:n-en-020": [],
+"neighbours:n-en-027": [],
+"neighbours:n-en-034": [],
+"neighbours:n-en-041": [],
+"neighbours:n-en-048": [],
+"neighbours:n-en-055": [],
+"neighbours:n-en-id-01": [],
+"neighbours:n-en-vi-01": [],
+"neighbours:n-hi-007": [],
+"neighbours:n-hi-014": [],
+"neighbours:n-hi-021": [],
+"neighbours:n-hi-028": [],
+"neighbours:n-id-004": [],
 "notes": [],
 "ph:KSRTC ticket cancel cheythal refund kittumo": [],
 "ph:Kerala fish curry with kudampuli": [],
+"ph:apa yang kucatat tentang jadwal ujian bulan Maret 2025": [],
+"ph:berkas utk daftar beasiswa apa aja yg dibutuhin": [],
 "ph:bike ka mileage kaise badhaye": [],
 "ph:biryani recipe": [],
 "ph:bonsai pruning schedule": [],
 "ph:cache that throws out the least recently used entry": [],
 "ph:conditions for processes getting stuck waiting on each other forever": [],
 "ph:dasaima ghar jana bus ko tikat": [],
+"ph:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
 "ph:git rebase 冲突": [],
 "ph:good answer for tell me about yourself": [],
 "ph:graph BFS DFS hindi mein": [],
@@ -2706,25 +3067,33 @@
 "ph:hostel er bhara kobe dite hobe": [],
 "ph:how do I pick items to get the most value without crossing a weight limit": [],
 "ph:how to prepare for the driving licence written test": [],
+"ph:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "ph:innale njan enthokke kandu": [],
 "ph:internship certificate mail la eppadi ketkanum": [],
 "ph:library book return korar last date kobe": [],
+"ph:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
+"ph:mapishi ya pilau na kachumbari": [],
 "ph:marina beach ku saturday poga plan": [],
 "ph:model memorises the training data and fails on new data": [],
 "ph:my most recent mock interview": [],
 "ph:n-en-001": [],
 "ph:pappu charu ela cheyali": [],
+"ph:phat bao nhieu neu tra sach thu vien tre": [],
 "ph:playbook": [],
 "ph:puttu recipe": [],
+"ph:ratiba ya basi la chuo asubuhi": [],
 "ph:recursion samjhao base case": [],
 "ph:running plan for a complete beginner": [],
 "ph:semester padikkan ulla timetable": [],
+"ph:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "ph:teaching amma to video call": [],
 "ph:the latest biryani video I watched": [],
 "ph:things to check before signing a rental agreement": [],
+"ph:tiền trọ đóng khi nào và đóng cho ai": [],
 "ph:two pointers": [],
 "ph:what may cause memory leaks": [],
 "ph:when is the physics lab viva": [],
+"ph:xe đạp công cộng của trường tính phí thế nào": [],
 "ph:zebra": [],
 "ph:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "ph:تھریڈ اور پروسیس میں کیا فرق ہے": [],
@@ -2768,6 +3137,16 @@
 "phon:Kerala fish curry with kudampuli:1": [],
 "phon:Kerala fish curry with kudampuli:2": [],
 "phon:Kerala fish curry with kudampuli:3": [],
+"phon:apa yang kucatat tentang jadwal ujian bulan Maret 2025:0": [],
+"phon:apa yang kucatat tentang jadwal ujian bulan Maret 2025:1": [],
+"phon:apa yang kucatat tentang jadwal ujian bulan Maret 2025:2": [],
+"phon:apa yang kucatat tentang jadwal ujian bulan Maret 2025:3": [],
+"phon:apa yang kucatat tentang jadwal ujian bulan Maret 2025:4": [],
+"phon:apa yang kucatat tentang jadwal ujian bulan Maret 2025:5": [],
+"phon:berkas utk daftar beasiswa apa aja yg dibutuhin:0": [],
+"phon:berkas utk daftar beasiswa apa aja yg dibutuhin:1": [],
+"phon:berkas utk daftar beasiswa apa aja yg dibutuhin:2": [],
+"phon:berkas utk daftar beasiswa apa aja yg dibutuhin:3": [],
 "phon:bike ka mileage kaise badhaye:0": [],
 "phon:bike ka mileage kaise badhaye:1": [],
 "phon:bike ka mileage kaise badhaye:2": [],
@@ -2799,6 +3178,11 @@
 "phon:dasaima ghar jana bus ko tikat:3": [],
 "phon:dasaima ghar jana bus ko tikat:4": [],
 "phon:dasaima ghar jana bus ko tikat:5": [],
+"phon:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:0": [],
+"phon:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:1": [],
+"phon:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:2": [],
+"phon:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:3": [],
+"phon:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:4": [],
 "phon:git rebase 冲突:0": [],
 "phon:git rebase 冲突:1": [],
 "phon:good answer for tell me about yourself:0": [],
@@ -2835,6 +3219,13 @@
 "phon:how to prepare for the driving licence written test:2": [],
 "phon:how to prepare for the driving licence written test:3": [],
 "phon:how to prepare for the driving licence written test:4": [],
+"phon:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào:0": [],
+"phon:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào:1": [],
+"phon:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào:2": [],
+"phon:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào:3": [],
+"phon:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào:4": [],
+"phon:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào:5": [],
+"phon:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào:6": [],
 "phon:innale njan enthokke kandu:0": [],
 "phon:innale njan enthokke kandu:1": [],
 "phon:innale njan enthokke kandu:2": [],
@@ -2850,6 +3241,16 @@
 "phon:library book return korar last date kobe:3": [],
 "phon:library book return korar last date kobe:4": [],
 "phon:library book return korar last date kobe:5": [],
+"phon:maelezo ya Oktoba 2025 kuhusu kazi ya muda:0": [],
+"phon:maelezo ya Oktoba 2025 kuhusu kazi ya muda:1": [],
+"phon:maelezo ya Oktoba 2025 kuhusu kazi ya muda:2": [],
+"phon:maelezo ya Oktoba 2025 kuhusu kazi ya muda:3": [],
+"phon:maelezo ya Oktoba 2025 kuhusu kazi ya muda:4": [],
+"phon:mapishi ya pilau na kachumbari:0": [],
+"phon:mapishi ya pilau na kachumbari:1": [],
+"phon:mapishi ya pilau na kachumbari:2": [],
+"phon:mapishi ya pilau na kachumbari:3": [],
+"phon:mapishi ya pilau na kachumbari:4": [],
 "phon:marina beach ku saturday poga plan:0": [],
 "phon:marina beach ku saturday poga plan:1": [],
 "phon:marina beach ku saturday poga plan:2": [],
@@ -2873,9 +3274,18 @@
 "phon:pappu charu ela cheyali:1": [],
 "phon:pappu charu ela cheyali:2": [],
 "phon:pappu charu ela cheyali:3": [],
+"phon:phat bao nhieu neu tra sach thu vien tre:0": [],
+"phon:phat bao nhieu neu tra sach thu vien tre:1": [],
+"phon:phat bao nhieu neu tra sach thu vien tre:2": [],
+"phon:phat bao nhieu neu tra sach thu vien tre:3": [],
+"phon:phat bao nhieu neu tra sach thu vien tre:4": [],
 "phon:playbook:0": [],
 "phon:puttu recipe:0": [],
 "phon:puttu recipe:1": [],
+"phon:ratiba ya basi la chuo asubuhi:0": [],
+"phon:ratiba ya basi la chuo asubuhi:1": [],
+"phon:ratiba ya basi la chuo asubuhi:2": [],
+"phon:ratiba ya basi la chuo asubuhi:3": [],
 "phon:recursion samjhao base case:0": [],
 "phon:recursion samjhao base case:1": [],
 "phon:recursion samjhao base case:2": [],
@@ -2888,6 +3298,10 @@
 "phon:semester padikkan ulla timetable:1": [],
 "phon:semester padikkan ulla timetable:2": [],
 "phon:semester padikkan ulla timetable:3": [],
+"phon:siapa Ada Lovelace dalam tugas sejarah komputer:0": [],
+"phon:siapa Ada Lovelace dalam tugas sejarah komputer:1": [],
+"phon:siapa Ada Lovelace dalam tugas sejarah komputer:2": [],
+"phon:siapa Ada Lovelace dalam tugas sejarah komputer:3": [],
 "phon:teaching amma to video call:0": [],
 "phon:teaching amma to video call:1": [],
 "phon:teaching amma to video call:2": [],
@@ -2902,6 +3316,9 @@
 "phon:things to check before signing a rental agreement:3": [],
 "phon:things to check before signing a rental agreement:4": [],
 "phon:things to check before signing a rental agreement:5": [],
+"phon:tiền trọ đóng khi nào và đóng cho ai:0": [],
+"phon:tiền trọ đóng khi nào và đóng cho ai:1": [],
+"phon:tiền trọ đóng khi nào và đóng cho ai:2": [],
 "phon:two pointers:0": [],
 "phon:what may cause memory leaks:0": [],
 "phon:what may cause memory leaks:1": [],
@@ -2910,6 +3327,13 @@
 "phon:when is the physics lab viva:0": [],
 "phon:when is the physics lab viva:1": [],
 "phon:when is the physics lab viva:2": [],
+"phon:xe đạp công cộng của trường tính phí thế nào:0": [],
+"phon:xe đạp công cộng của trường tính phí thế nào:1": [],
+"phon:xe đạp công cộng của trường tính phí thế nào:2": [],
+"phon:xe đạp công cộng của trường tính phí thế nào:3": [],
+"phon:xe đạp công cộng của trường tính phí thế nào:4": [],
+"phon:xe đạp công cộng của trường tính phí thế nào:5": [],
+"phon:xe đạp công cộng của trường tính phí thế nào:6": [],
 "phon:zebra:0": [],
 "phon:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:0": [],
 "phon:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:1": [],
@@ -3038,6 +3462,16 @@
 "phw:Kerala fish curry with kudampuli:0": [],
 "phw:Kerala fish curry with kudampuli:2": [],
 "phw:Kerala fish curry with kudampuli:3": [],
+"phw:apa yang kucatat tentang jadwal ujian bulan Maret 2025:0": [],
+"phw:apa yang kucatat tentang jadwal ujian bulan Maret 2025:1": [],
+"phw:apa yang kucatat tentang jadwal ujian bulan Maret 2025:2": [],
+"phw:apa yang kucatat tentang jadwal ujian bulan Maret 2025:3": [],
+"phw:apa yang kucatat tentang jadwal ujian bulan Maret 2025:4": [],
+"phw:apa yang kucatat tentang jadwal ujian bulan Maret 2025:5": [],
+"phw:berkas utk daftar beasiswa apa aja yg dibutuhin:0": [],
+"phw:berkas utk daftar beasiswa apa aja yg dibutuhin:1": [],
+"phw:berkas utk daftar beasiswa apa aja yg dibutuhin:2": [],
+"phw:berkas utk daftar beasiswa apa aja yg dibutuhin:3": [],
 "phw:bike ka mileage kaise badhaye:2": [],
 "phw:bike ka mileage kaise badhaye:3": [],
 "phw:bike ka mileage kaise badhaye:4": [],
@@ -3060,6 +3494,9 @@
 "phw:conditions for processes getting stuck waiting on each other forever:7": [],
 "phw:dasaima ghar jana bus ko tikat:0": [],
 "phw:dasaima ghar jana bus ko tikat:5": [],
+"phw:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:2": [],
+"phw:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:3": [],
+"phw:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:4": [],
 "phw:git rebase 冲突:1": [],
 "phw:good answer for tell me about yourself:1": [],
 "phw:good answer for tell me about yourself:2": [],
@@ -3084,6 +3521,10 @@
 "phw:how to prepare for the driving licence written test:2": [],
 "phw:how to prepare for the driving licence written test:3": [],
 "phw:how to prepare for the driving licence written test:4": [],
+"phw:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào:1": [],
+"phw:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào:3": [],
+"phw:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào:4": [],
+"phw:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào:6": [],
 "phw:innale njan enthokke kandu:0": [],
 "phw:innale njan enthokke kandu:1": [],
 "phw:innale njan enthokke kandu:2": [],
@@ -3095,6 +3536,12 @@
 "phw:library book return korar last date kobe:0": [],
 "phw:library book return korar last date kobe:2": [],
 "phw:library book return korar last date kobe:3": [],
+"phw:maelezo ya Oktoba 2025 kuhusu kazi ya muda:0": [],
+"phw:maelezo ya Oktoba 2025 kuhusu kazi ya muda:1": [],
+"phw:maelezo ya Oktoba 2025 kuhusu kazi ya muda:2": [],
+"phw:maelezo ya Oktoba 2025 kuhusu kazi ya muda:3": [],
+"phw:mapishi ya pilau na kachumbari:0": [],
+"phw:mapishi ya pilau na kachumbari:4": [],
 "phw:marina beach ku saturday poga plan:0": [],
 "phw:marina beach ku saturday poga plan:1": [],
 "phw:marina beach ku saturday poga plan:3": [],
@@ -3108,8 +3555,12 @@
 "phw:my most recent mock interview:2": [],
 "phw:my most recent mock interview:3": [],
 "phw:pappu charu ela cheyali:3": [],
+"phw:phat bao nhieu neu tra sach thu vien tre:4": [],
 "phw:playbook:0": [],
 "phw:puttu recipe:1": [],
+"phw:ratiba ya basi la chuo asubuhi:0": [],
+"phw:ratiba ya basi la chuo asubuhi:1": [],
+"phw:ratiba ya basi la chuo asubuhi:3": [],
 "phw:recursion samjhao base case:0": [],
 "phw:recursion samjhao base case:1": [],
 "phw:running plan for a complete beginner:0": [],
@@ -3119,6 +3570,10 @@
 "phw:semester padikkan ulla timetable:0": [],
 "phw:semester padikkan ulla timetable:1": [],
 "phw:semester padikkan ulla timetable:3": [],
+"phw:siapa Ada Lovelace dalam tugas sejarah komputer:0": [],
+"phw:siapa Ada Lovelace dalam tugas sejarah komputer:1": [],
+"phw:siapa Ada Lovelace dalam tugas sejarah komputer:2": [],
+"phw:siapa Ada Lovelace dalam tugas sejarah komputer:3": [],
 "phw:teaching amma to video call:0": [],
 "phw:teaching amma to video call:2": [],
 "phw:the latest biryani video I watched:0": [],
@@ -3131,11 +3586,16 @@
 "phw:things to check before signing a rental agreement:3": [],
 "phw:things to check before signing a rental agreement:4": [],
 "phw:things to check before signing a rental agreement:5": [],
+"phw:tiền trọ đóng khi nào và đóng cho ai:0": [],
+"phw:tiền trọ đóng khi nào và đóng cho ai:2": [],
 "phw:two pointers:0": [],
 "phw:what may cause memory leaks:1": [],
 "phw:what may cause memory leaks:2": [],
 "phw:what may cause memory leaks:3": [],
 "phw:when is the physics lab viva:0": [],
+"phw:xe đạp công cộng của trường tính phí thế nào:2": [],
+"phw:xe đạp công cộng của trường tính phí thế nào:3": [],
+"phw:xe đạp công cộng của trường tính phí thế nào:4": [],
 "phw:zebra:0": [],
 "phw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:0": [],
 "phw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:1": [],
@@ -3287,6 +3747,10 @@
 "c-hi-013",
 "c-hi-014",
 "c-hi-015",
+"c-id-001",
+"c-id-002",
+"c-id-003",
+"c-id-004",
 "c-ml-001",
 "c-ml-002",
 "c-ml-003",
@@ -3310,6 +3774,10 @@
 "c-ne-002",
 "c-ne-003",
 "c-ne-004",
+"c-sw-001",
+"c-sw-002",
+"c-sw-003",
+"c-sw-004",
 "c-ta-001",
 "c-ta-002",
 "c-ta-003",
@@ -3322,6 +3790,10 @@
 "c-ur-002",
 "c-ur-003",
 "c-ur-004",
+"c-vi-001",
+"c-vi-002",
+"c-vi-003",
+"c-vi-004",
 "c-zh-001",
 "c-zh-002",
 "c-zh-003",
@@ -3414,11 +3886,14 @@
 "n-en-059",
 "n-en-060",
 "n-en-bn-01",
+"n-en-id-01",
 "n-en-mr-01",
 "n-en-ne-01",
+"n-en-sw-01",
 "n-en-ta-01",
 "n-en-te-01",
 "n-en-ur-01",
+"n-en-vi-01",
 "n-hi-001",
 "n-hi-002",
 "n-hi-003",
@@ -3450,6 +3925,22 @@
 "n-hi-029",
 "n-hi-030",
 "n-hi-ur-01",
+"n-id-001",
+"n-id-002",
+"n-id-003",
+"n-id-004",
+"n-id-005",
+"n-id-006",
+"n-id-007",
+"n-id-008",
+"n-id-009",
+"n-id-010",
+"n-id-011",
+"n-id-012",
+"n-id-013",
+"n-id-014",
+"n-id-015",
+"n-id-016",
 "n-ml-001",
 "n-ml-002",
 "n-ml-003",
@@ -3512,6 +4003,22 @@
 "n-ne-014",
 "n-ne-015",
 "n-ne-016",
+"n-sw-001",
+"n-sw-002",
+"n-sw-003",
+"n-sw-004",
+"n-sw-005",
+"n-sw-006",
+"n-sw-007",
+"n-sw-008",
+"n-sw-009",
+"n-sw-010",
+"n-sw-011",
+"n-sw-012",
+"n-sw-013",
+"n-sw-014",
+"n-sw-015",
+"n-sw-016",
 "n-ta-001",
 "n-ta-002",
 "n-ta-003",
@@ -3560,6 +4067,22 @@
 "n-ur-014",
 "n-ur-015",
 "n-ur-016",
+"n-vi-001",
+"n-vi-002",
+"n-vi-003",
+"n-vi-004",
+"n-vi-005",
+"n-vi-006",
+"n-vi-007",
+"n-vi-008",
+"n-vi-009",
+"n-vi-010",
+"n-vi-011",
+"n-vi-012",
+"n-vi-013",
+"n-vi-014",
+"n-vi-015",
+"n-vi-016",
 "n-zh-001",
 "n-zh-002",
 "n-zh-003",
@@ -3724,12 +4247,15 @@
 "problems": [],
 "problems:KSRTC ticket cancel cheythal refund kittumo": [],
 "problems:Kerala fish curry with kudampuli": [],
+"problems:apa yang kucatat tentang jadwal ujian bulan Maret 2025": [],
+"problems:berkas utk daftar beasiswa apa aja yg dibutuhin": [],
 "problems:bike ka mileage kaise badhaye": [],
 "problems:biryani recipe": [],
 "problems:bonsai pruning schedule": [],
 "problems:cache that throws out the least recently used entry": [],
 "problems:conditions for processes getting stuck waiting on each other forever": [],
 "problems:dasaima ghar jana bus ko tikat": [],
+"problems:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
 "problems:git rebase 冲突": [],
 "problems:good answer for tell me about yourself": [],
 "problems:graph BFS DFS hindi mein": [],
@@ -3738,25 +4264,33 @@
 "problems:hostel er bhara kobe dite hobe": [],
 "problems:how do I pick items to get the most value without crossing a weight limit": [],
 "problems:how to prepare for the driving licence written test": [],
+"problems:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "problems:innale njan enthokke kandu": [],
 "problems:internship certificate mail la eppadi ketkanum": [],
 "problems:library book return korar last date kobe": [],
+"problems:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
+"problems:mapishi ya pilau na kachumbari": [],
 "problems:marina beach ku saturday poga plan": [],
 "problems:model memorises the training data and fails on new data": [],
 "problems:my most recent mock interview": [],
 "problems:n-en-001": [],
 "problems:pappu charu ela cheyali": [],
+"problems:phat bao nhieu neu tra sach thu vien tre": [],
 "problems:playbook": [],
 "problems:puttu recipe": [],
+"problems:ratiba ya basi la chuo asubuhi": [],
 "problems:recursion samjhao base case": [],
 "problems:running plan for a complete beginner": [],
 "problems:semester padikkan ulla timetable": [],
+"problems:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "problems:teaching amma to video call": [],
 "problems:the latest biryani video I watched": [],
 "problems:things to check before signing a rental agreement": [],
+"problems:tiền trọ đóng khi nào và đóng cho ai": [],
 "problems:two pointers": [],
 "problems:what may cause memory leaks": [],
 "problems:when is the physics lab viva": [],
+"problems:xe đạp công cộng của trường tính phí thế nào": [],
 "problems:zebra": [],
 "problems:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "problems:تھریڈ اور پروسیس میں کیا فرق ہے": [],
@@ -3822,23 +4356,31 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-ml-007": {
+"read:c-ml-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-ml-014": {
+"read:c-ml-010": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-ne-002": {
+"read:c-mr-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-te-001": {
+"read:c-sw-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-ur-004": {
+"read:c-ta-004": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:c-ur-003": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:c-zh-002": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -3870,135 +4412,163 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ar-001": {
+"read:n-bn-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bn-006": {
+"read:n-bn-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bn-013": {
+"read:n-bn-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-004": {
+"read:n-en-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-011": {
+"read:n-en-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-018": {
+"read:n-en-020": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-025": {
+"read:n-en-027": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-032": {
+"read:n-en-034": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-039": {
+"read:n-en-041": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-046": {
+"read:n-en-048": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-053": {
+"read:n-en-055": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-060": {
+"read:n-en-id-01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-001": {
+"read:n-en-vi-01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-008": {
+"read:n-hi-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-015": {
+"read:n-hi-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-022": {
+"read:n-hi-021": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-029": {
+"read:n-hi-028": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-005": {
+"read:n-id-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-012": {
+"read:n-id-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-019": {
+"read:n-ml-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-026": {
+"read:n-ml-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mr-003": {
+"read:n-ml-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mr-010": {
+"read:n-ml-023": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ne-001": {
+"read:n-ml-030": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ne-008": {
+"read:n-mr-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ne-015": {
+"read:n-mr-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ta-006": {
+"read:n-ne-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ta-013": {
+"read:n-ne-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-te-004": {
+"read:n-sw-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-te-011": {
+"read:n-sw-010": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ur-002": {
+"read:n-ta-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ur-009": {
+"read:n-ta-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ur-016": {
+"read:n-ta-015": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-te-006": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-te-013": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-ur-004": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-ur-011": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-vi-002": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-vi-009": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-vi-016": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -4172,12 +4742,15 @@
 "recall:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [],
 "related:KSRTC ticket cancel cheythal refund kittumo": [],
 "related:Kerala fish curry with kudampuli": [],
+"related:apa yang kucatat tentang jadwal ujian bulan Maret 2025": [],
+"related:berkas utk daftar beasiswa apa aja yg dibutuhin": [],
 "related:bike ka mileage kaise badhaye": [],
 "related:biryani recipe": [],
 "related:bonsai pruning schedule": [],
 "related:cache that throws out the least recently used entry": [],
 "related:conditions for processes getting stuck waiting on each other forever": [],
 "related:dasaima ghar jana bus ko tikat": [],
+"related:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
 "related:git rebase 冲突": [],
 "related:good answer for tell me about yourself": [],
 "related:graph BFS DFS hindi mein": [],
@@ -4186,25 +4759,33 @@
 "related:hostel er bhara kobe dite hobe": [],
 "related:how do I pick items to get the most value without crossing a weight limit": [],
 "related:how to prepare for the driving licence written test": [],
+"related:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "related:innale njan enthokke kandu": [],
 "related:internship certificate mail la eppadi ketkanum": [],
 "related:library book return korar last date kobe": [],
+"related:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
+"related:mapishi ya pilau na kachumbari": [],
 "related:marina beach ku saturday poga plan": [],
 "related:model memorises the training data and fails on new data": [],
 "related:my most recent mock interview": [],
 "related:n-en-001": [],
 "related:pappu charu ela cheyali": [],
+"related:phat bao nhieu neu tra sach thu vien tre": [],
 "related:playbook": [],
 "related:puttu recipe": [],
+"related:ratiba ya basi la chuo asubuhi": [],
 "related:recursion samjhao base case": [],
 "related:running plan for a complete beginner": [],
 "related:semester padikkan ulla timetable": [],
+"related:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "related:teaching amma to video call": [],
 "related:the latest biryani video I watched": [],
 "related:things to check before signing a rental agreement": [],
+"related:tiền trọ đóng khi nào và đóng cho ai": [],
 "related:two pointers": [],
 "related:what may cause memory leaks": [],
 "related:when is the physics lab viva": [],
+"related:xe đạp công cộng của trường tính phí thế nào": [],
 "related:zebra": [],
 "related:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "related:تھریڈ اور پروسیس میں کیا فرق ہے": [],
@@ -4250,12 +4831,20 @@
 [],
 []
 ],
-"stats": 483,
+"stats": 546,
 "title:KSRTC ticket cancel cheythal refund kittumo": [
 [],
 []
 ],
 "title:Kerala fish curry with kudampuli": [
+[],
+[]
+],
+"title:apa yang kucatat tentang jadwal ujian bulan Maret 2025": [
+[],
+[]
+],
+"title:berkas utk daftar beasiswa apa aja yg dibutuhin": [
 [],
 []
 ],
@@ -4280,6 +4869,10 @@
 []
 ],
 "title:dasaima ghar jana bus ko tikat": [
+[],
+[]
+],
+"title:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [
 [],
 []
 ],
@@ -4315,6 +4908,10 @@
 [],
 []
 ],
+"title:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [
+[],
+[]
+],
 "title:innale njan enthokke kandu": [
 [],
 []
@@ -4324,6 +4921,14 @@
 []
 ],
 "title:library book return korar last date kobe": [
+[],
+[]
+],
+"title:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [
+[],
+[]
+],
+"title:mapishi ya pilau na kachumbari": [
 [],
 []
 ],
@@ -4347,11 +4952,19 @@
 [],
 []
 ],
+"title:phat bao nhieu neu tra sach thu vien tre": [
+[],
+[]
+],
 "title:playbook": [
 [],
 []
 ],
 "title:puttu recipe": [
+[],
+[]
+],
+"title:ratiba ya basi la chuo asubuhi": [
 [],
 []
 ],
@@ -4367,6 +4980,10 @@
 [],
 []
 ],
+"title:siapa Ada Lovelace dalam tugas sejarah komputer": [
+[],
+[]
+],
 "title:teaching amma to video call": [
 [],
 []
@@ -4379,6 +4996,10 @@
 [],
 []
 ],
+"title:tiền trọ đóng khi nào và đóng cho ai": [
+[],
+[]
+],
 "title:two pointers": [
 [],
 []
@@ -4388,6 +5009,10 @@
 []
 ],
 "title:when is the physics lab viva": [
+[],
+[]
+],
+"title:xe đạp công cộng của trường tính phí thế nào": [
 [],
 []
 ],
@@ -4529,6 +5154,10 @@
 0.6931471805599453
 ],
 [
+"2025",
+0.6931471805599453
+],
+[
 "2025లో",
 0.6931471805599453
 ],
@@ -4537,7 +5166,15 @@
 0.6931471805599453
 ],
 [
+"ada",
+0.6931471805599453
+],
+[
 "agreement",
+0.6931471805599453
+],
+[
+"aja",
 0.6931471805599453
 ],
 [
@@ -4549,7 +5186,23 @@
 0.6931471805599453
 ],
 [
+"apa",
+0.6931471805599453
+],
+[
+"asubuhi",
+0.6931471805599453
+],
+[
+"baba",
+0.6931471805599453
+],
+[
 "badhaye",
+0.6931471805599453
+],
+[
+"bao",
 0.6931471805599453
 ],
 [
@@ -4557,7 +5210,15 @@
 0.6931471805599453
 ],
 [
+"basi",
+0.6931471805599453
+],
+[
 "beach",
+0.6931471805599453
+],
+[
+"beasiswa",
 0.6931471805599453
 ],
 [
@@ -4566,6 +5227,10 @@
 ],
 [
 "beginner",
+0.6931471805599453
+],
+[
+"berka",
 0.6931471805599453
 ],
 [
@@ -4593,7 +5258,15 @@
 0.6931471805599453
 ],
 [
+"bulan",
+0.6931471805599453
+],
+[
 "bus",
+0.6931471805599453
+],
+[
+"bổng",
 0.6931471805599453
 ],
 [
@@ -4637,6 +5310,14 @@
 0.6931471805599453
 ],
 [
+"cho",
+0.6931471805599453
+],
+[
+"chuo",
+0.6931471805599453
+],
+[
 "complete",
 0.6931471805599453
 ],
@@ -4653,6 +5334,26 @@
 0.6931471805599453
 ],
 [
+"công",
+0.6931471805599453
+],
+[
+"cộng",
+0.6931471805599453
+],
+[
+"của",
+0.6931471805599453
+],
+[
+"daftar",
+0.6931471805599453
+],
+[
+"dalam",
+0.6931471805599453
+],
+[
 "dasaima",
 0.6931471805599453
 ],
@@ -4665,7 +5366,19 @@
 0.6931471805599453
 ],
 [
+"dawa",
+0.6931471805599453
+],
+[
+"deadline",
+0.6931471805599453
+],
+[
 "dfs",
+0.6931471805599453
+],
+[
+"dibutuhin",
 0.6931471805599453
 ],
 [
@@ -4674,6 +5387,14 @@
 ],
 [
 "driving",
+0.6931471805599453
+],
+[
+"dóng",
+0.6931471805599453
+],
+[
+"dạp",
 0.6931471805599453
 ],
 [
@@ -4725,6 +5446,10 @@
 0.6931471805599453
 ],
 [
+"giấy",
+0.6931471805599453
+],
+[
 "good",
 0.6931471805599453
 ],
@@ -4753,6 +5478,10 @@
 0.6931471805599453
 ],
 [
+"học",
+0.6931471805599453
+],
+[
 "innale",
 0.6931471805599453
 ],
@@ -4769,7 +5498,15 @@
 0.6931471805599453
 ],
 [
+"jadwal",
+0.6931471805599453
+],
+[
 "jana",
+0.6931471805599453
+],
+[
+"kachumbari",
 0.6931471805599453
 ],
 [
@@ -4781,11 +5518,19 @@
 0.6931471805599453
 ],
 [
+"kazi",
+0.6931471805599453
+],
+[
 "kerala",
 0.6931471805599453
 ],
 [
 "ketkanum",
+0.6931471805599453
+],
+[
+"khi",
 0.6931471805599453
 ],
 [
@@ -4801,6 +5546,10 @@
 0.6931471805599453
 ],
 [
+"komputer",
+0.6931471805599453
+],
+[
 "korar",
 0.6931471805599453
 ],
@@ -4809,7 +5558,15 @@
 0.6931471805599453
 ],
 [
+"kucatat",
+0.6931471805599453
+],
+[
 "kudampuli",
+0.6931471805599453
+],
+[
+"kuhusu",
 0.6931471805599453
 ],
 [
@@ -4845,7 +5602,23 @@
 0.6931471805599453
 ],
 [
+"lovelace",
+0.6931471805599453
+],
+[
+"maelezo",
+0.6931471805599453
+],
+[
 "mail",
+0.6931471805599453
+],
+[
+"mapishi",
+0.6931471805599453
+],
+[
+"maret",
 0.6931471805599453
 ],
 [
@@ -4889,11 +5662,43 @@
 0.6931471805599453
 ],
 [
+"muda",
+0.6931471805599453
+],
+[
+"neu",
+0.6931471805599453
+],
+[
 "new",
 0.6931471805599453
 ],
 [
+"ngapi",
+0.6931471805599453
+],
+[
+"nhieu",
+0.6931471805599453
+],
+[
+"những",
+0.6931471805599453
+],
+[
 "njan",
+0.6931471805599453
+],
+[
+"nào",
+0.6931471805599453
+],
+[
+"nộp",
+0.6931471805599453
+],
+[
+"oktoba",
 0.6931471805599453
 ],
 [
@@ -4913,11 +5718,27 @@
 0.6931471805599453
 ],
 [
+"phat",
+0.6931471805599453
+],
+[
 "physic",
 0.6931471805599453
 ],
 [
+"phí",
+0.6931471805599453
+],
+[
+"phải",
+0.6931471805599453
+],
+[
 "pick",
+0.6931471805599453
+],
+[
+"pilau",
 0.6931471805599453
 ],
 [
@@ -4950,6 +5771,10 @@
 ],
 [
 "puttu",
+0.6931471805599453
+],
+[
+"ratiba",
 0.6931471805599453
 ],
 [
@@ -4989,6 +5814,10 @@
 0.6931471805599453
 ],
 [
+"sach",
+0.6931471805599453
+],
+[
 "samjhao",
 0.6931471805599453
 ],
@@ -4997,11 +5826,23 @@
 0.6931471805599453
 ],
 [
+"scan",
+0.6931471805599453
+],
+[
 "schedule",
 0.6931471805599453
 ],
 [
+"sejarah",
+0.6931471805599453
+],
+[
 "semester",
+0.6931471805599453
+],
+[
+"siapa",
 0.6931471805599453
 ],
 [
@@ -5013,11 +5854,19 @@
 0.6931471805599453
 ],
 [
+"tarehe",
+0.6931471805599453
+],
+[
 "teaching",
 0.6931471805599453
 ],
 [
 "tell",
+0.6931471805599453
+],
+[
+"tentang",
 0.6931471805599453
 ],
 [
@@ -5033,7 +5882,19 @@
 0.6931471805599453
 ],
 [
+"thu",
+0.6931471805599453
+],
+[
 "thudakkakkarkku",
+0.6931471805599453
+],
+[
+"thì",
+0.6931471805599453
+],
+[
+"thế",
 0.6931471805599453
 ],
 [
@@ -5049,11 +5910,43 @@
 0.6931471805599453
 ],
 [
+"tiền",
+0.6931471805599453
+],
+[
+"tra",
+0.6931471805599453
+],
+[
 "training",
 0.6931471805599453
 ],
 [
+"tre",
+0.6931471805599453
+],
+[
+"trường",
+0.6931471805599453
+],
+[
+"trọ",
+0.6931471805599453
+],
+[
+"tuga",
+0.6931471805599453
+],
+[
 "two",
+0.6931471805599453
+],
+[
+"tính",
+0.6931471805599453
+],
+[
+"ujian",
 0.6931471805599453
 ],
 [
@@ -5065,6 +5958,10 @@
 0.6931471805599453
 ],
 [
+"utk",
+0.6931471805599453
+],
+[
 "value",
 0.6931471805599453
 ],
@@ -5073,11 +5970,19 @@
 0.6931471805599453
 ],
 [
+"vien",
+0.6931471805599453
+],
+[
 "viva",
 0.6931471805599453
 ],
 [
 "waiting",
+0.6931471805599453
+],
+[
+"wapi",
 0.6931471805599453
 ],
 [
@@ -5101,11 +6006,23 @@
 0.6931471805599453
 ],
 [
+"yang",
+0.6931471805599453
+],
+[
 "yourself",
 0.6931471805599453
 ],
 [
 "zebra",
+0.6931471805599453
+],
+[
+"zinaisha",
+0.6931471805599453
+],
+[
+"zinanunuliwa",
 0.6931471805599453
 ],
 [
@@ -5621,12 +6538,15 @@
 "scores": {
 "kw:KSRTC ticket cancel cheythal refund kittumo": [],
 "kw:Kerala fish curry with kudampuli": [],
+"kw:apa yang kucatat tentang jadwal ujian bulan Maret 2025": [],
+"kw:berkas utk daftar beasiswa apa aja yg dibutuhin": [],
 "kw:bike ka mileage kaise badhaye": [],
 "kw:biryani recipe": [],
 "kw:bonsai pruning schedule": [],
 "kw:cache that throws out the least recently used entry": [],
 "kw:conditions for processes getting stuck waiting on each other forever": [],
 "kw:dasaima ghar jana bus ko tikat": [],
+"kw:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
 "kw:git rebase 冲突": [],
 "kw:good answer for tell me about yourself": [],
 "kw:graph BFS DFS hindi mein": [],
@@ -5635,25 +6555,33 @@
 "kw:hostel er bhara kobe dite hobe": [],
 "kw:how do I pick items to get the most value without crossing a weight limit": [],
 "kw:how to prepare for the driving licence written test": [],
+"kw:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "kw:innale njan enthokke kandu": [],
 "kw:internship certificate mail la eppadi ketkanum": [],
 "kw:library book return korar last date kobe": [],
+"kw:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
+"kw:mapishi ya pilau na kachumbari": [],
 "kw:marina beach ku saturday poga plan": [],
 "kw:model memorises the training data and fails on new data": [],
 "kw:my most recent mock interview": [],
 "kw:n-en-001": [],
 "kw:pappu charu ela cheyali": [],
+"kw:phat bao nhieu neu tra sach thu vien tre": [],
 "kw:playbook": [],
 "kw:puttu recipe": [],
+"kw:ratiba ya basi la chuo asubuhi": [],
 "kw:recursion samjhao base case": [],
 "kw:running plan for a complete beginner": [],
 "kw:semester padikkan ulla timetable": [],
+"kw:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "kw:teaching amma to video call": [],
 "kw:the latest biryani video I watched": [],
 "kw:things to check before signing a rental agreement": [],
+"kw:tiền trọ đóng khi nào và đóng cho ai": [],
 "kw:two pointers": [],
 "kw:what may cause memory leaks": [],
 "kw:when is the physics lab viva": [],
+"kw:xe đạp công cộng của trường tính phí thế nào": [],
 "kw:zebra": [],
 "kw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "kw:تھریڈ اور پروسیس میں کیا فرق ہے": [],
@@ -5689,12 +6617,15 @@
 "kw:虚拟内存缺页是怎么回事": [],
 "ph:KSRTC ticket cancel cheythal refund kittumo": [],
 "ph:Kerala fish curry with kudampuli": [],
+"ph:apa yang kucatat tentang jadwal ujian bulan Maret 2025": [],
+"ph:berkas utk daftar beasiswa apa aja yg dibutuhin": [],
 "ph:bike ka mileage kaise badhaye": [],
 "ph:biryani recipe": [],
 "ph:bonsai pruning schedule": [],
 "ph:cache that throws out the least recently used entry": [],
 "ph:conditions for processes getting stuck waiting on each other forever": [],
 "ph:dasaima ghar jana bus ko tikat": [],
+"ph:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
 "ph:git rebase 冲突": [],
 "ph:good answer for tell me about yourself": [],
 "ph:graph BFS DFS hindi mein": [],
@@ -5703,25 +6634,33 @@
 "ph:hostel er bhara kobe dite hobe": [],
 "ph:how do I pick items to get the most value without crossing a weight limit": [],
 "ph:how to prepare for the driving licence written test": [],
+"ph:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "ph:innale njan enthokke kandu": [],
 "ph:internship certificate mail la eppadi ketkanum": [],
 "ph:library book return korar last date kobe": [],
+"ph:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
+"ph:mapishi ya pilau na kachumbari": [],
 "ph:marina beach ku saturday poga plan": [],
 "ph:model memorises the training data and fails on new data": [],
 "ph:my most recent mock interview": [],
 "ph:n-en-001": [],
 "ph:pappu charu ela cheyali": [],
+"ph:phat bao nhieu neu tra sach thu vien tre": [],
 "ph:playbook": [],
 "ph:puttu recipe": [],
+"ph:ratiba ya basi la chuo asubuhi": [],
 "ph:recursion samjhao base case": [],
 "ph:running plan for a complete beginner": [],
 "ph:semester padikkan ulla timetable": [],
+"ph:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "ph:teaching amma to video call": [],
 "ph:the latest biryani video I watched": [],
 "ph:things to check before signing a rental agreement": [],
+"ph:tiền trọ đóng khi nào và đóng cho ai": [],
 "ph:two pointers": [],
 "ph:what may cause memory leaks": [],
 "ph:when is the physics lab viva": [],
+"ph:xe đạp công cộng của trường tính phí thế nào": [],
 "ph:zebra": [],
 "ph:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "ph:تھریڈ اور پروسیس میں کیا فرق ہے": [],
@@ -5765,6 +6704,16 @@
 "phon:Kerala fish curry with kudampuli:1": [],
 "phon:Kerala fish curry with kudampuli:2": [],
 "phon:Kerala fish curry with kudampuli:3": [],
+"phon:apa yang kucatat tentang jadwal ujian bulan Maret 2025:0": [],
+"phon:apa yang kucatat tentang jadwal ujian bulan Maret 2025:1": [],
+"phon:apa yang kucatat tentang jadwal ujian bulan Maret 2025:2": [],
+"phon:apa yang kucatat tentang jadwal ujian bulan Maret 2025:3": [],
+"phon:apa yang kucatat tentang jadwal ujian bulan Maret 2025:4": [],
+"phon:apa yang kucatat tentang jadwal ujian bulan Maret 2025:5": [],
+"phon:berkas utk daftar beasiswa apa aja yg dibutuhin:0": [],
+"phon:berkas utk daftar beasiswa apa aja yg dibutuhin:1": [],
+"phon:berkas utk daftar beasiswa apa aja yg dibutuhin:2": [],
+"phon:berkas utk daftar beasiswa apa aja yg dibutuhin:3": [],
 "phon:bike ka mileage kaise badhaye:0": [],
 "phon:bike ka mileage kaise badhaye:1": [],
 "phon:bike ka mileage kaise badhaye:2": [],
@@ -5796,6 +6745,11 @@
 "phon:dasaima ghar jana bus ko tikat:3": [],
 "phon:dasaima ghar jana bus ko tikat:4": [],
 "phon:dasaima ghar jana bus ko tikat:5": [],
+"phon:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:0": [],
+"phon:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:1": [],
+"phon:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:2": [],
+"phon:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:3": [],
+"phon:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:4": [],
 "phon:git rebase 冲突:0": [],
 "phon:git rebase 冲突:1": [],
 "phon:good answer for tell me about yourself:0": [],
@@ -5832,6 +6786,13 @@
 "phon:how to prepare for the driving licence written test:2": [],
 "phon:how to prepare for the driving licence written test:3": [],
 "phon:how to prepare for the driving licence written test:4": [],
+"phon:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào:0": [],
+"phon:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào:1": [],
+"phon:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào:2": [],
+"phon:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào:3": [],
+"phon:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào:4": [],
+"phon:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào:5": [],
+"phon:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào:6": [],
 "phon:innale njan enthokke kandu:0": [],
 "phon:innale njan enthokke kandu:1": [],
 "phon:innale njan enthokke kandu:2": [],
@@ -5847,6 +6808,16 @@
 "phon:library book return korar last date kobe:3": [],
 "phon:library book return korar last date kobe:4": [],
 "phon:library book return korar last date kobe:5": [],
+"phon:maelezo ya Oktoba 2025 kuhusu kazi ya muda:0": [],
+"phon:maelezo ya Oktoba 2025 kuhusu kazi ya muda:1": [],
+"phon:maelezo ya Oktoba 2025 kuhusu kazi ya muda:2": [],
+"phon:maelezo ya Oktoba 2025 kuhusu kazi ya muda:3": [],
+"phon:maelezo ya Oktoba 2025 kuhusu kazi ya muda:4": [],
+"phon:mapishi ya pilau na kachumbari:0": [],
+"phon:mapishi ya pilau na kachumbari:1": [],
+"phon:mapishi ya pilau na kachumbari:2": [],
+"phon:mapishi ya pilau na kachumbari:3": [],
+"phon:mapishi ya pilau na kachumbari:4": [],
 "phon:marina beach ku saturday poga plan:0": [],
 "phon:marina beach ku saturday poga plan:1": [],
 "phon:marina beach ku saturday poga plan:2": [],
@@ -5870,9 +6841,18 @@
 "phon:pappu charu ela cheyali:1": [],
 "phon:pappu charu ela cheyali:2": [],
 "phon:pappu charu ela cheyali:3": [],
+"phon:phat bao nhieu neu tra sach thu vien tre:0": [],
+"phon:phat bao nhieu neu tra sach thu vien tre:1": [],
+"phon:phat bao nhieu neu tra sach thu vien tre:2": [],
+"phon:phat bao nhieu neu tra sach thu vien tre:3": [],
+"phon:phat bao nhieu neu tra sach thu vien tre:4": [],
 "phon:playbook:0": [],
 "phon:puttu recipe:0": [],
 "phon:puttu recipe:1": [],
+"phon:ratiba ya basi la chuo asubuhi:0": [],
+"phon:ratiba ya basi la chuo asubuhi:1": [],
+"phon:ratiba ya basi la chuo asubuhi:2": [],
+"phon:ratiba ya basi la chuo asubuhi:3": [],
 "phon:recursion samjhao base case:0": [],
 "phon:recursion samjhao base case:1": [],
 "phon:recursion samjhao base case:2": [],
@@ -5885,6 +6865,10 @@
 "phon:semester padikkan ulla timetable:1": [],
 "phon:semester padikkan ulla timetable:2": [],
 "phon:semester padikkan ulla timetable:3": [],
+"phon:siapa Ada Lovelace dalam tugas sejarah komputer:0": [],
+"phon:siapa Ada Lovelace dalam tugas sejarah komputer:1": [],
+"phon:siapa Ada Lovelace dalam tugas sejarah komputer:2": [],
+"phon:siapa Ada Lovelace dalam tugas sejarah komputer:3": [],
 "phon:teaching amma to video call:0": [],
 "phon:teaching amma to video call:1": [],
 "phon:teaching amma to video call:2": [],
@@ -5899,6 +6883,9 @@
 "phon:things to check before signing a rental agreement:3": [],
 "phon:things to check before signing a rental agreement:4": [],
 "phon:things to check before signing a rental agreement:5": [],
+"phon:tiền trọ đóng khi nào và đóng cho ai:0": [],
+"phon:tiền trọ đóng khi nào và đóng cho ai:1": [],
+"phon:tiền trọ đóng khi nào và đóng cho ai:2": [],
 "phon:two pointers:0": [],
 "phon:what may cause memory leaks:0": [],
 "phon:what may cause memory leaks:1": [],
@@ -5907,6 +6894,13 @@
 "phon:when is the physics lab viva:0": [],
 "phon:when is the physics lab viva:1": [],
 "phon:when is the physics lab viva:2": [],
+"phon:xe đạp công cộng của trường tính phí thế nào:0": [],
+"phon:xe đạp công cộng của trường tính phí thế nào:1": [],
+"phon:xe đạp công cộng của trường tính phí thế nào:2": [],
+"phon:xe đạp công cộng của trường tính phí thế nào:3": [],
+"phon:xe đạp công cộng của trường tính phí thế nào:4": [],
+"phon:xe đạp công cộng của trường tính phí thế nào:5": [],
+"phon:xe đạp công cộng của trường tính phí thế nào:6": [],
 "phon:zebra:0": [],
 "phon:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:0": [],
 "phon:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:1": [],
@@ -6035,6 +7029,16 @@
 "phw:Kerala fish curry with kudampuli:0": [],
 "phw:Kerala fish curry with kudampuli:2": [],
 "phw:Kerala fish curry with kudampuli:3": [],
+"phw:apa yang kucatat tentang jadwal ujian bulan Maret 2025:0": [],
+"phw:apa yang kucatat tentang jadwal ujian bulan Maret 2025:1": [],
+"phw:apa yang kucatat tentang jadwal ujian bulan Maret 2025:2": [],
+"phw:apa yang kucatat tentang jadwal ujian bulan Maret 2025:3": [],
+"phw:apa yang kucatat tentang jadwal ujian bulan Maret 2025:4": [],
+"phw:apa yang kucatat tentang jadwal ujian bulan Maret 2025:5": [],
+"phw:berkas utk daftar beasiswa apa aja yg dibutuhin:0": [],
+"phw:berkas utk daftar beasiswa apa aja yg dibutuhin:1": [],
+"phw:berkas utk daftar beasiswa apa aja yg dibutuhin:2": [],
+"phw:berkas utk daftar beasiswa apa aja yg dibutuhin:3": [],
 "phw:bike ka mileage kaise badhaye:2": [],
 "phw:bike ka mileage kaise badhaye:3": [],
 "phw:bike ka mileage kaise badhaye:4": [],
@@ -6057,6 +7061,9 @@
 "phw:conditions for processes getting stuck waiting on each other forever:7": [],
 "phw:dasaima ghar jana bus ko tikat:0": [],
 "phw:dasaima ghar jana bus ko tikat:5": [],
+"phw:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:2": [],
+"phw:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:3": [],
+"phw:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:4": [],
 "phw:git rebase 冲突:1": [],
 "phw:good answer for tell me about yourself:1": [],
 "phw:good answer for tell me about yourself:2": [],
@@ -6081,6 +7088,10 @@
 "phw:how to prepare for the driving licence written test:2": [],
 "phw:how to prepare for the driving licence written test:3": [],
 "phw:how to prepare for the driving licence written test:4": [],
+"phw:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào:1": [],
+"phw:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào:3": [],
+"phw:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào:4": [],
+"phw:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào:6": [],
 "phw:innale njan enthokke kandu:0": [],
 "phw:innale njan enthokke kandu:1": [],
 "phw:innale njan enthokke kandu:2": [],
@@ -6092,6 +7103,12 @@
 "phw:library book return korar last date kobe:0": [],
 "phw:library book return korar last date kobe:2": [],
 "phw:library book return korar last date kobe:3": [],
+"phw:maelezo ya Oktoba 2025 kuhusu kazi ya muda:0": [],
+"phw:maelezo ya Oktoba 2025 kuhusu kazi ya muda:1": [],
+"phw:maelezo ya Oktoba 2025 kuhusu kazi ya muda:2": [],
+"phw:maelezo ya Oktoba 2025 kuhusu kazi ya muda:3": [],
+"phw:mapishi ya pilau na kachumbari:0": [],
+"phw:mapishi ya pilau na kachumbari:4": [],
 "phw:marina beach ku saturday poga plan:0": [],
 "phw:marina beach ku saturday poga plan:1": [],
 "phw:marina beach ku saturday poga plan:3": [],
@@ -6105,8 +7122,12 @@
 "phw:my most recent mock interview:2": [],
 "phw:my most recent mock interview:3": [],
 "phw:pappu charu ela cheyali:3": [],
+"phw:phat bao nhieu neu tra sach thu vien tre:4": [],
 "phw:playbook:0": [],
 "phw:puttu recipe:1": [],
+"phw:ratiba ya basi la chuo asubuhi:0": [],
+"phw:ratiba ya basi la chuo asubuhi:1": [],
+"phw:ratiba ya basi la chuo asubuhi:3": [],
 "phw:recursion samjhao base case:0": [],
 "phw:recursion samjhao base case:1": [],
 "phw:running plan for a complete beginner:0": [],
@@ -6116,6 +7137,10 @@
 "phw:semester padikkan ulla timetable:0": [],
 "phw:semester padikkan ulla timetable:1": [],
 "phw:semester padikkan ulla timetable:3": [],
+"phw:siapa Ada Lovelace dalam tugas sejarah komputer:0": [],
+"phw:siapa Ada Lovelace dalam tugas sejarah komputer:1": [],
+"phw:siapa Ada Lovelace dalam tugas sejarah komputer:2": [],
+"phw:siapa Ada Lovelace dalam tugas sejarah komputer:3": [],
 "phw:teaching amma to video call:0": [],
 "phw:teaching amma to video call:2": [],
 "phw:the latest biryani video I watched:0": [],
@@ -6128,11 +7153,16 @@
 "phw:things to check before signing a rental agreement:3": [],
 "phw:things to check before signing a rental agreement:4": [],
 "phw:things to check before signing a rental agreement:5": [],
+"phw:tiền trọ đóng khi nào và đóng cho ai:0": [],
+"phw:tiền trọ đóng khi nào và đóng cho ai:2": [],
 "phw:two pointers:0": [],
 "phw:what may cause memory leaks:1": [],
 "phw:what may cause memory leaks:2": [],
 "phw:what may cause memory leaks:3": [],
 "phw:when is the physics lab viva:0": [],
+"phw:xe đạp công cộng của trường tính phí thế nào:2": [],
+"phw:xe đạp công cộng của trường tính phí thế nào:3": [],
+"phw:xe đạp công cộng của trường tính phí thế nào:4": [],
 "phw:zebra:0": [],
 "phw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:0": [],
 "phw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:1": [],
