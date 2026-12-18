@@ -6,6 +6,7 @@ import functools
 import re
 import sqlite3
 
+from keepfold import zawgyi
 from keepfold.textnorm import (
     HAN_RE,
     RUN_RE,
@@ -68,7 +69,7 @@ def fts_query(text: str, any_word: bool = False, syntax: bool = False) -> str:
     the words and drops stopwords instead. '' if none. With `syntax` (agent search) a
     "quoted span" is an exact phrase and a leading -word excludes that word; a query with no
     positive term left, or one FTS5 refuses, falls back to the literal form."""
-    text = normalize_for_search(text or "")
+    text = normalize_for_search(zawgyi.maybe_unicode(text or ""))
     words = _once(WORD_RE.findall(text))
     literal = (
         " OR ".join(_word(t, True) for t in words if t.lower() not in STOPWORDS)
@@ -96,7 +97,7 @@ def fts_query(text: str, any_word: bool = False, syntax: bool = False) -> str:
 def fts_excluded(text: str) -> str:
     """The MATCH string of the leading -words of `text` (the ones `fts_query(syntax=True)` leaves
     out), '' if none or if no positive term is left (that query falls back to its plain words)."""
-    text = normalize_for_search(text or "")
+    text = normalize_for_search(zawgyi.maybe_unicode(text or ""))
     if "-" not in text:
         return ""
     found = _SYNTAX.findall(text)

@@ -19,7 +19,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from keepfold import translit
+from keepfold import translit, zawgyi
 from keepfold.textnorm import MARKS, han_text, normalize_for_search
 from keepfold.vault import HEADING_RE, ID_RE, Note
 
@@ -123,6 +123,11 @@ def title_of(fields: Mapping, heads: list[str], id: str) -> str:
 def search_cols(names: tuple[str, str, str], heads: list[str], body: str) -> tuple[list[str], str]:
     """(the seven search columns of `FTS_COLUMNS`, `rest`): `names` are the title, the aliases
     joined and the summary. `rest` is what `phonetic` folds with the names."""
+    # a Zawgyi note is judged once, as a whole, and indexed as the Unicode it means (the note
+    # file keeps what the learner wrote); normalize_for_search stays a pure per-string fold
+    if zawgyi.is_zawgyi(f"{names[0]} {names[1]} {names[2]} {body}"):
+        names = tuple(map(zawgyi.to_unicode, names))
+        heads, body = [*map(zawgyi.to_unicode, heads)], zawgyi.to_unicode(body)
     cols = [*map(normalize_for_search, (*names[:2], " ".join(heads), body))]
     summ = normalize_for_search(names[2])
     rest = f"{cols[2]} {summ} {cols[3]}"
@@ -189,8 +194,8 @@ def derive(note: Note, catalog_entry: Any = None) -> Derived:
 
 def _folds() -> str:
     """A hash of the sources that decide `derive`: this module, dates, reldates, textnorm,
-    translit, the Han table and the index fields of every language pack. Random when one cannot
-    be read, so such a build never trusts its rows."""
+    translit, zawgyi and its assets, the Han table and the index fields of every language pack.
+    Random when one cannot be read, so such a build never trusts its rows."""
     from keepfold import langpack, textnorm
 
     h = hashlib.sha256()
@@ -203,6 +208,9 @@ def _folds() -> str:
             textnorm.__file__,
             translit.__file__,
             Path(textnorm.__file__).parent / "assets" / "han_t2s.txt",
+            zawgyi.__file__,
+            Path(zawgyi.__file__).parent / "assets" / "zawgyi_model.dat",
+            Path(zawgyi.__file__).parent / "assets" / "zawgyi_z2u.json",
         ):
             h.update(Path(f).read_bytes())
         packs = json.dumps(langpack.index_fields(), sort_keys=True, ensure_ascii=False)
