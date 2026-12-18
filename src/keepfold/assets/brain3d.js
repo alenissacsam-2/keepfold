@@ -1924,6 +1924,13 @@ void main() {
       }
       return out;
     },
+    // `rects`: the places a label could take, best first, as [x0, y0, x1, y1]; `placed`: the boxes already on the stage. The
+    // index of the first place that touches none of them, or 0 (the best) when every place is taken.
+    free(rects, placed) {
+      const hit = (r) => placed.some((b) => r[0] < b[2] && r[2] > b[0] && r[1] < b[3] && r[3] > b[1]);
+      const k = rects.findIndex((r) => !hit(r));
+      return k < 0 ? 0 : k;
+    },
   };
 
   /* ---- the Memory lens (pure): a concept's brightness is its FSRS retrievability today, r in 0..1 ---- */
@@ -3919,8 +3926,11 @@ void main() {
       // Hover title and rings (v4: the chosen page's ring only in the Canvas fallback; WebGL has the glimmer).
       const hq = lm !== 'none' ? at(hover) : null;
       if (hq && !told) {  // (the host's own card names a page it was told about: no second title)
+        // the title sits beside the page, above or below it, on the side with room; it moves off a name already placed
         const text = trunc(PG[hover].title), w = textW(text, 12.5), right = hq[0] + w + 24 > W;
-        setPlate(hoverPl, text, right ? hq[0] - 12 : hq[0] + 12, hq[1] - 12, right, 12.5, 1, pageFill(hover));
+        const side = (left, dy) => [left ? hq[0] - 12 - w - 5 : hq[0] + 7, hq[1] + dy - 9.4, left ? hq[0] - 7 : hq[0] + 12 + w + 5, hq[1] + dy + 9.4];
+        const spots = [[right, -12], [!right, -12], [right, 14], [!right, 14]], pick = spots[CALLOUT.free(spots.map(([l, dy]) => side(l, dy)), boxes)];
+        setPlate(hoverPl, text, pick[0] ? hq[0] - 12 : hq[0] + 12, hq[1] + pick[1], pick[0], 12.5, 1, pageFill(hover));
       } else hoverPl.g.style.display = 'none';
       ring(selRing, R.kind === 'webgl2' && V3 ? null : at(selected), 9);
       const rq = at(reticle);

@@ -176,3 +176,20 @@ console.log(JSON.stringify({
     assert o["few"] == 160 and o["one"] == 160 and o["none"] == 160  # a small vault: the most steps
     assert o["mid"] == 20 and o["many"] == 8 and o["huge"] == 8  # budget / pages, never under 8
     assert o["ladder"] == sorted(o["ladder"], reverse=True)  # more pages, fewer steps each
+
+
+def test_a_label_takes_the_first_place_that_touches_no_placed_name(tmp_path):
+    o = run(
+        r"""
+const placed = [[100, 100, 160, 120]];
+const spots = [[110, 105, 170, 125], [200, 105, 260, 125], [110, 140, 170, 160]];
+console.log(JSON.stringify({
+  second: B.CALLOUT.free(spots, placed),                // the best place is taken: the next free one
+  none: B.CALLOUT.free(spots.slice(0, 1), placed),      // nothing is free: the best place, shown anyway
+  empty: B.CALLOUT.free(spots, []),                     // nothing placed: the best place
+  touching: B.CALLOUT.free([[160, 100, 200, 120], [160.5, 100, 200, 120]], placed),  // an edge that only touches does not count
+}));
+""",
+        tmp_path,
+    )
+    assert o == {"second": 1, "none": 0, "empty": 0, "touching": 0}
