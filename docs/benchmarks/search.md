@@ -188,6 +188,38 @@ Each language has 15 questions, but the fixture tags 7 of them by the language t
 
 **What these numbers do not show.** The six languages' items were written by an AI agent, with no native check and before any score was read, and this is the first measurement of them, so a label can be wrong in a way no score flags. There are 14 questions a language (5 held-out), so one question moves a language by about 0.07 and every per-language figure above is a rough size, not a ranking of the languages; Urdu's low score may be a harder fixture as much as a weaker search. Fast reads only English, so its figures for these languages are the words-only ones plus noise and say nothing about what a multilingual small model would do. Nothing was tuned on these questions, so they could later guide a fix, and then they would no longer be held out. The en, hi, ml and zh differences are below 0.01, mostly inside their intervals; a few intervals just exclude 0 (English and Hindi words only), and the code did not change, so the likely cause is the longer average page in BM25 (the Chinese change of 3 Dec had the same effect); this run does not test that.
 
+### After romanised search and the six language packs (18 Dec 2026)
+
+Two code changes landed after the run above, and the fixture did not change. Romanised search now reads Bengali, Tamil and Telugu (and Gurmukhi, Gujarati, Odia and Kannada, which the fixture does not test): a question typed in Latin letters also matches a note written in the script. Romanised search for Devanagari and Malayalam works exactly as before. The packs for the six languages now give search their stopwords, question frames, negators and date words. The new run is `search-20261218-073126`, on the same laptop with the same models and flags, and it is compared with `search-20261218-005301` above.
+
+**The six languages, before and after**, nDCG@10 (words only / Fast / Best for meaning):
+
+| Language | n | Search alone | `keepfold_recall` |
+|---|---|---|---|
+| Bengali | 14 | 0.737 / 0.747 / 0.969 | 0.737 / 0.747 / 0.969 |
+| Urdu | 13 | 0.385 / 0.385 / 0.776 | 0.385 / 0.385 / 0.770 |
+| Marathi | 14 | 0.599 / 0.652 / 0.897 | 0.599 / 0.652 / 0.897 |
+| Telugu | 14 | 0.632 / 0.581 / 0.903 | 0.651 / 0.581 / 0.876 |
+| Tamil | 14 | 0.742 / 0.665 / 0.866 | 0.742 / 0.665 / 0.866 |
+| Nepali | 14 | 0.665 / 0.655 / 0.964 | 0.665 / 0.655 / 0.938 |
+| The six together | 83 | 0.630 / 0.617 / 0.897 | 0.633 / 0.617 / 0.887 |
+| Native script only | 59 | 0.771 / 0.771 / 0.935 | 0.771 / 0.771 / 0.929 |
+| Romanised only | 24 | 0.281 / 0.238 / 0.806 | 0.292 / 0.238 / 0.787 |
+
+Differences over the six together, search alone, with the 95% paired bootstrap interval (10,000 draws, seed 0):
+
+| Setting | Before to after | Difference | Questions up / down |
+|---|---|---|---|
+| Words only | 0.532 to 0.630 | +0.098 [+0.048, +0.155] | 14 / 1 |
+| Fast | 0.538 to 0.617 | +0.079 [+0.031, +0.135] | 11 / 1 |
+| Best for meaning | 0.868 to 0.897 | +0.030 [+0.002, +0.060] | 9 / 1 |
+
+The romanised questions gained the most: words only went from 0.121 to 0.281 (+0.160 [+0.057, +0.286]) and Best for meaning from 0.743 to 0.806 (+0.063 [-0.024, +0.157]). In `keepfold_recall` Best for meaning gained +0.037 [+0.014, +0.064] over the six, with 9 questions up and none down. On the 30 held-out questions no question went down: words only +0.072 [+0.014, +0.144] and Fast +0.068 [+0.001, +0.154], with romanised held-out words only rising from 0.118 to 0.383 (8 questions). Urdu words only and Fast did not move: romanised search does not read Urdu script yet. Two questions went down, three drops in all. With Best for meaning, `q-mr-10` (romanised Marathi) fell from 1.000 to 0.431 in search alone, which is the whole Marathi drop of -0.041; it did not move in `keepfold_recall`. With words only, `q-ne-10` (romanised Nepali) fell from 0.301 to 0.289. With Fast, `q-ne-10` fell from 0.500 to 0.356, which is the whole Nepali drop of -0.010.
+
+**English, Hindi, Malayalam, Chinese and Arabic** (141 questions) barely moved: words only 0.750 to 0.749 (-0.001 [-0.003, -0.000], 3 up and 10 down, the largest 0.815 to 0.765 on `q-hi-15`, romanised Hindi), Fast 0.774 to 0.774 and Best for meaning 0.876 to 0.877. Chinese and Arabic did not change at all. The held-out 37 moved by +0.001, +0.000 and -0.002. The no-answer set (56 questions) gave the same Empty share as before in every language and setting. Overall nDCG@10 over all retrieval questions rose from 0.677 to 0.716 (words only), 0.691 to 0.723 (Fast) and 0.895 to 0.908 (Best for meaning).
+
+**What these numbers do not show.** The caveats above still hold: an AI agent wrote these questions and no native speaker checked them, and one question moves a language by about 0.07. Both code changes were built while these questions were known. The packs were not tuned on them, but this is no longer a held-out test of the six languages, so expect smaller gains on real notes. The words-only interval for those 141 just excludes 0, and each of the 10 drops is 0.05 or less. The likely cause is that the pack stopwords and frames apply to every text today, whatever its language, so a short word in a pack can also drop out of an English or romanised Hindi question; this run does not test that. The four builds running on the laptop made the times per question noisy, so this run says nothing about speed.
+
 ## What this does not show
 
 - The developer wrote the 116 questions and an AI agent wrote the 38 held-out ones. Neither set comes from real users.
