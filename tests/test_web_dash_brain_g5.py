@@ -154,7 +154,7 @@ PRESS = (
 @pytest.mark.xdist_group("browser")
 def test_hub_callouts_name_the_top_hubs_as_text_within_the_cap(tmp_path, url, demo):
     """At the overview the top hubs of each topic carry their title as text (a title with markup shows literally and
-    clipped at 40 characters), at most 12 in all; hovering a page hides them (its own title shows); a phone shows none
+    clipped at 40 characters), at most 8 in all; hovering a page hides them (its own title shows); a phone shows none
     until a page is pointed at, then only the ones near it."""
     data = json.loads(json.dumps(demo))
     for p in data["pages"]:
@@ -192,7 +192,7 @@ def test_hub_callouts_name_the_top_hubs_as_text_within_the_cap(tmp_path, url, de
     assert (
         v["again"] > 0 and v["turning"] == [] and v["settled"] > 0
     )  # they step aside while the view turns
-    assert 1 <= len(v["callouts"]) <= 12
+    assert 1 <= len(v["callouts"]) <= 8
     assert v["plates"] and all(len(t) <= 40 and t.startswith("<b>x</b> ") for t in v["plates"])
     assert v["markup"] is False and v["while_hover"] == []
     clean(out)
@@ -211,7 +211,7 @@ def test_hub_callouts_name_the_top_hubs_as_text_within_the_cap(tmp_path, url, de
         init=app(data),
     )
     w = phone["by"]
-    assert w["quiet"] == [] and len(w["near"]) <= 12
+    assert w["quiet"] == [] and len(w["near"]) <= 8
     clean(phone)
 
 

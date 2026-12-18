@@ -49,7 +49,10 @@
   const LINK_CAP = 60, LABELS = 16, PAGE_LABELS = 12, LABEL_GAP = 22, PHONE = 640, ZOOMED = 1.15;
   // hub callouts (a name beside a topic's top hubs): HUBS_PER_LOBE: the hubs of a topic that may carry one; CALLOUT_CELL: one
   // callout in each screen cell this many px wide; CALLOUT_NEAR: on a phone only hubs this near the pointed-at page
+  // CALLOUT_CAP: at most this many on screen; CALLOUT_LEAD: the radial leader's length range in px (by page), CALLOUT_SHOULDER: the
+  // level run after it; CALLOUT_GAP: px from the page's mark to the leader's start
   const HUBS_PER_LOBE = 2, CALLOUT_CELL = 4 * LABEL_GAP, CALLOUT_NEAR = 140, CALLOUT_CHARS = 40;
+  const CALLOUT_CAP = 8, CALLOUT_LEAD = [24, 40], CALLOUT_SHOULDER = 12, CALLOUT_GAP = 6;
   // bridges (fibre kind 2): warm white; a group's pages step lighter or darker by up to GROUP_SHADE;
   // at most GROUP_LABELS group names, near ones within GROUP_NEAR of the orbit target once zoomed in
   const BRIDGE = [255, 236, 200], GROUP_SHADE = 0.08, GROUP_LABELS = 6, GROUP_NEAR = 0.3;
@@ -2591,6 +2594,14 @@ void main() {
       lobePl.push(pl);
       leads.push(svgEl('path', { 'stroke-opacity': '0.45' }, gLead));
     }
+    // the night look names a topic faintly at its middle (no backing box), in place of the margin columns
+    const namePl = Array.from({ length: LABELS }, () => {
+      const pl = plate(gLab, 12, true);
+      pl.g.addEventListener('pointerdown', (e) => e.stopPropagation());
+      pl.g.addEventListener('click', () => { if (pl.k >= 0) pickLobe(pl.k); });
+      pl.g.addEventListener('dblclick', (e) => { e.stopPropagation(); if (pl.k >= 0) { if (canPeel(pl.k)) peel(pl.k === peeled ? -1 : pl.k); else pickLobe(pl.k, true); } });
+      return pl;
+    });
     for (let j = 0; j < PAGE_LABELS; j++) pagePl.push(plate(gPage, 12.5, false));
     const groupPl = Array.from({ length: GROUP_LABELS }, () => plate(gLab, 11.5, false));
     // the stem's most visited sites carry a small name (hover names any site)
@@ -2601,11 +2612,50 @@ void main() {
     const hoverPl = plate(gPage, 12.5, false);
     // the hub callouts' plates: each keeps its text and box, and a frame only moves it (one transform), so a turning
     // brain costs the page's SVG one write a callout (and none while it turns: see settled)
-    const calloutPl = Array.from({ length: PAGE_LABELS }, () => plate(gPage, 12.5, false));
+    // A callout is a short radial leader from the page's mark, a level shoulder, then two lines: the title (600) and "topic,
+    // N links" at 60 % alpha. Its group sits at the page's mark; the leader and the text are rewritten only when they change.
+    function callout() {
+      const g = svgEl('g', {}, gPage), path = svgEl('path', { fill: 'none', 'stroke-width': '1', 'stroke-opacity': '0.5' }, g);
+      const r = svgEl('rect', { rx: '2', ry: '2' }, g);
+      const t = svgEl('text', { 'font-size': '12.5', 'font-weight': '600', 'dominant-baseline': 'central' }, g);
+      const t2 = svgEl('text', { 'font-size': '11', 'dominant-baseline': 'central', 'fill-opacity': '0.6' }, g);
+      t.style.fontFamily = t2.style.fontFamily = fontFamily;
+      g.style.display = 'none';
+      return { g, path, r, t, t2, key: '', on: false, fill: null };
+    }
+    const calloutPl = Array.from({ length: CALLOUT_CAP }, callout);
     let calloutN = 0;
-    function tag(pl, text, x, y, fill) {
-      if (pl.text !== text || pl.fill !== fill || !pl.on) { setPlate(pl, text, 0, 0, false, 12.5, 0.9, fill); pl.on = true; }
-      pl.g.setAttribute('transform', `translate(${(x + 9).toFixed(1)} ${y.toFixed(1)})`);
+    const metaOf = (i) => {
+      const k = LOBE[i], n = deg(i);
+      return (k < L ? trunc(lobes[k].title, 24) + ', ' : '') + n + (n === 1 ? ' link' : ' links');
+    };
+    // where page i's callout goes (the page at x, y; the brain's middle at cx, cy): its leader's end (ex, ey) in the group's
+    // own frame, the side the text runs to, and the box it covers on screen
+    function calloutAt(i, x, y, cx, cy, flip) {
+      const dx = x - cx, dy = y - cy, dl = Math.hypot(dx, dy) || 1, ux = dx / dl, uy = dy / dl, side = (ux < 0 ? -1 : 1) * (flip ? -1 : 1);
+      const len = CALLOUT_LEAD[0] + (CALLOUT_LEAD[1] - CALLOUT_LEAD[0]) * ((i * 0.6180339) % 1);
+      const ex = ux * len + side * CALLOUT_SHOULDER, ey = uy * len, title = trunc(PG[i].title, CALLOUT_CHARS), meta = metaOf(i);
+      const w = Math.max(textW(title, 12.5) * 1.06, textW(meta, 11)), x0 = side > 0 ? ex + 5 : ex - 5 - w;
+      return { i, x, y, ux, uy, side, ex, ey, title, meta, w, rect: [x + x0 - 5, y + ey - 17, x + x0 + w + 5, y + ey + 17] };
+    }
+    function tagCallout(pl, c, fill) {
+      const key = `${c.title}|${c.meta}|${c.side}|${Math.round(c.ux * 20)}|${Math.round(c.uy * 20)}|${fill}`;
+      if (pl.key !== key || !pl.on) {
+        pl.key = key; pl.on = true;
+        const tx = c.side > 0 ? c.ex + 5 : c.ex - 5, g0 = CALLOUT_GAP;
+        pl.path.setAttribute('d', `M${(c.ux * g0).toFixed(1)} ${(c.uy * g0).toFixed(1)}L${(c.ex - c.side * CALLOUT_SHOULDER).toFixed(1)} ${c.ey.toFixed(1)}H${c.ex.toFixed(1)}`);
+        pl.path.setAttribute('stroke', fill || colors.label);
+        for (const [e, text, dy] of [[pl.t, c.title, -7], [pl.t2, c.meta, 7]]) {
+          e.textContent = text;
+          e.setAttribute('x', tx.toFixed(1)); e.setAttribute('y', (c.ey + dy).toFixed(1));
+          e.setAttribute('text-anchor', c.side > 0 ? 'start' : 'end');
+          e.setAttribute('fill', fill || colors.label);
+        }
+        pl.r.setAttribute('x', ((c.side > 0 ? tx : tx - c.w) - 5).toFixed(1)); pl.r.setAttribute('y', (c.ey - 17).toFixed(1));
+        pl.r.setAttribute('width', (c.w + 10).toFixed(1)); pl.r.setAttribute('height', '34');
+        pl.g.style.display = '';
+      }
+      pl.g.setAttribute('transform', `translate(${c.x.toFixed(1)} ${c.y.toFixed(1)})`);
     }
     const growPl = [0, 1, 2].map(() => plate(gMark, 13, false));
     const selRing = svgEl('circle', { r: '9', 'stroke-width': '1.2' }, gMark);
@@ -2638,10 +2688,11 @@ void main() {
       if (V3) { colors.body = colors.rim = V3C.glass; colors.grey = V3C.neutral; }
       recolor();
       gLead.setAttribute('stroke', colors.label);
+      for (const pl of namePl) { pl.t.setAttribute('fill', colors.label); pl.r.setAttribute('fill-opacity', '0'); pl.fill = null; }
       for (const pl of lobePl.concat(pagePl, groupPl, calloutPl, [hoverPl], growPl)) {
         pl.r.setAttribute('fill', colors.stage); pl.r.setAttribute('fill-opacity', V3 ? '0.9' : '0.82');
         pl.t.setAttribute('fill', colors.label);
-        pl.fill = null;
+        pl.fill = null; pl.key = '';
       }
       // `grow` (a page's option) rings the growth plates; without it they have no ring, as before
       for (const pl of growPl) {
@@ -3532,7 +3583,7 @@ void main() {
       // Exterior lobe labels: facing the camera, largest first, in margin columns.
       const cols = [[], []];
       let used = 0;
-      if (!narrow && minX < maxX && !morph) {
+      if (!narrow && minX < maxX && !morph && !crisp(style)) {
         // a peeled lobe keeps its name, first
         for (const k of peeled >= 0 ? [peeled].concat(labelOrder.filter((x) => x !== peeled)) : labelOrder) {
           if (used >= LABELS) break;
@@ -3665,16 +3716,39 @@ void main() {
           if (q && q[2] <= cam.dist && q[0] >= 0 && q[1] >= 8 && q[0] <= W - 40 && q[1] <= H - 8) cand.push({ i, x: q[0], y: q[1] });
         }
         const hq0 = narrow ? at(hover) : null;
-        for (const h of CALLOUT.pick(cand, CALLOUT_CELL, PAGE_LABELS, hq0 && [hq0[0], hq0[1], CALLOUT_NEAR])) {
-          const text = trunc(PG[h.i].title, CALLOUT_CHARS), w = textW(text, 12.5), r = [h.x + 3, h.y - 10, h.x + w + 18, h.y + 10];
-          if (r[2] > W || !fits(r)) continue;
+        const mid = proj(ctr[0], ctr[1], ctr[2]) || [W / 2, H / 2];
+        for (const h of CALLOUT.pick(cand, CALLOUT_CELL, CALLOUT_CAP, hq0 && [hq0[0], hq0[1], CALLOUT_NEAR])) {
+          // the text runs outward from the brain's middle, or the other way when that would leave the stage or cover a name
+          let c = calloutAt(h.i, h.x, h.y, mid[0], mid[1], false);
+          const ok = (r) => r[0] >= 0 && r[2] <= W && r[1] >= 4 && r[3] <= H - 4 && fits(r);
+          if (!ok(c.rect)) c = calloutAt(h.i, h.x, h.y, mid[0], mid[1], true);
+          if (!ok(c.rect)) continue;
+          const r = c.rect;
           boxes.push(r);
-          tag(calloutPl[calloutIds.length], text, h.x, h.y, pageFill(h.i));
+          tagCallout(calloutPl[calloutIds.length], c, pageFill(h.i));
           calloutIds.push(PG[h.i].id);
         }
       }
       for (let k = calloutIds.length; k < calloutN; k++) { calloutPl[k].g.style.display = 'none'; calloutPl[k].on = false; }
       calloutN = calloutIds.length;
+      let nj = 0;
+      if (crisp(style) && !morph && lm !== 'none' && minX < maxX) {  // night: a topic's name, faint, at its middle
+        for (const k of peeled >= 0 ? [peeled].concat(labelOrder.filter((x) => x !== peeled)) : labelOrder) {
+          if (nj >= LABELS) break;
+          if (want && !want.has(k) && (k !== peeled || lm === 'none')) continue;
+          if (!visCount[k] || (lobes[k].archive && !archiveOn)) continue;
+          if (cam.dist < zoomIn && k !== focus && k !== peeled && !want) continue;  // zoomed in: page titles take over
+          const a = anchorT(k), q = proj(a[0], a[1], a[2]);
+          if (!q) continue;
+          const text = lobeText[k], w = textW(text, 12), r = [q[0] - w / 2 - 4, q[1] - 9, q[0] + w / 2 + 4, q[1] + 9];
+          if (r[0] < 0 || r[2] > W || q[1] < 12 || q[1] > H - 12 || !fits(r)) continue;
+          boxes.push(r);
+          const pl = namePl[nj++];
+          setPlate(pl, text, q[0] - w / 2, q[1], false, 12, focus >= 0 && k !== focus ? 0.25 : hover >= 0 ? 0.25 : 0.5, LABC[k]);
+          pl.k = k;
+        }
+      }
+      for (; nj < LABELS; nj++) { namePl[nj].g.style.display = 'none'; namePl[nj].k = -1; }
       for (; pj < PAGE_LABELS; pj++) pagePl[pj].g.style.display = 'none';
       // group names: the picked or chosen page's lobe's, then (zoomed in) those near the orbit target;
       // dimmed as the region labels dim
@@ -3736,7 +3810,8 @@ void main() {
       c.style.display = '';
     }
     const trunc = (s, n) => { s = String(s ?? ''); n = n || 48; return s.length > n ? s.slice(0, n - 1) + '…' : s; };
-    const pageFill = (i) => (!V3 ? null : LOBE[i] < L ? LABC[LOBE[i]] : colors.label);
+    const INK_CSS = `rgb(${INK.join(',')})`;
+    const pageFill = (i) => (!V3 ? null : crisp(style) ? INK_CSS : LOBE[i] < L ? LABC[LOBE[i]] : colors.label);  // night: names are warm white
     // v4 breadcrumb: Brain › Region › Page; each crumb a button back to its level; the page hears it too
     function crumbsNow() {
       const out = [{ level: 'brain', id: null, title: 'Brain' }], k = selected >= 0 ? LOBE[selected] : focus;

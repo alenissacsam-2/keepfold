@@ -172,3 +172,32 @@ def test_screenshots_night(tmp_path, url, demo, demo_stem):
     shots(tmp_path, url, demo_stem, "night-galaxy", TO3D + still + galaxy, **one)
     shots(tmp_path, url, demo_stem, "night-galaxy-hover", TO3D + still + galaxy + hover, **one)
     shots(tmp_path, url, demo, "night-brain-phone", TO3D + still + [wait(900)], schemes=("dark",), sizes=((390, 844),))
+
+
+CALLOUTS = (
+    "[...document.querySelectorAll('.brain-host [role=application] svg g')]"
+    ".filter((g) => g.style.display !== 'none' && g.querySelector(':scope > path') && g.querySelectorAll(':scope > text').length === 2)"
+    ".map((g) => { const t = g.querySelectorAll(':scope > text'); return { title: t[0].textContent, meta: t[1].textContent, d: g.querySelector(':scope > path').getAttribute('d') }; })"
+)
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_callouts_are_two_lines_on_a_short_leader_and_at_most_eight(tmp_path, url, demo):
+    """Each callout is a leader (24 to 40 px out, then a 12 px level shoulder), the title, and a line of "topic, N links";
+    the text is the page's own (set as text, never as markup), and at most eight show."""
+    import re
+
+    out = run(
+        tmp_path, url, TO3D + [wait(900), E("c", CALLOUTS), E("n", f"{CTL}.callouts.length")], init=app(demo)
+    )
+    cs = out["by"]["c"]
+    assert 1 <= len(cs) <= 8 and out["by"]["n"] == len(cs)
+    for c in cs:
+        assert re.fullmatch(r"(.+, )?\d+ links?", c["meta"]), c["meta"]
+        nums = [float(x) for x in re.findall(r"-?\d+\.?\d*", c["d"])]
+        assert len(nums) == 5, c["d"]  # M x y L x y H x
+        (sx, sy, lx, ly, hx) = nums[:5]
+        assert 24 - 0.1 <= (lx**2 + ly**2) ** 0.5 <= 40 + 0.1  # the radial run
+        assert abs(abs(hx - lx) - 12) < 0.1 and (sx**2 + sy**2) ** 0.5 < 8  # the shoulder; it starts by the mark
+    clean(out)
