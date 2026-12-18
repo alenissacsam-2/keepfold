@@ -93,7 +93,7 @@ export const recentPagesOf = (m: Model, lobeId: string, n: number): Page[] =>
 /** The pages as the engine takes them. */
 export const enginePages = (m: Model) => m.home.pages.map((p) => ({
   id: p.id, title: p.title, kind: p.kind, cluster: p.cluster, links: p.links, date: p.date, updated: p.updated,
-  group: kindGroup(p), state: stateOf(m, p.id), private: !!p.private,
+  group: kindGroup(p), state: stateOf(m, p.id), r: m.gn.get(p.id)?.r, private: !!p.private,
 }));
 
 export const siteWords = (n: { category?: string; visits?: number; private?: boolean }): string[] =>
@@ -115,6 +115,7 @@ export const MODE_LINES: Record<string, string> = {
   activity: t('A halo marks a page saved or changed in the last 7 days.'),
   mastery: t('Concepts take their state; study topics are tinted from Needs refresh to Solid; other topics are grey.'),
   growth: t('Pages appear month by month, dated by the source, not by when it was saved.'),
+  memory: t('A concept glows by how well it is remembered today: fresh is bright, fading is dim. A hollow ring: no review yet. Other pages step back.'),
 };
 
 export function decode(b64: string, kind: 'f32' | 'u16'): Float32Array | Uint16Array {

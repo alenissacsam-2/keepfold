@@ -59,7 +59,7 @@
   // at most CLICK_N fibres (ms each), or under reduced motion brightens them for CLICK_STILL ms
   const PEEL = 0.35, LOBE_K = 100, LOBE_C = 2 * 0.8 * 10, CLICK_N = 24, CLICK_MS = 800, CLICK_STILL = 600;
   const TRAIL_CAP = 120, HISTORY = 20, STYLE_MS = 300, SEL_ORBIT = 0.02, DIM_NODE = 0.2, DIM_FIB = 0.15;
-  const MODES = ['activity', 'mastery', 'growth'];
+  const MODES = ['activity', 'mastery', 'growth', 'memory'];
   // the growth moment: dim in, hold, fade back (ms); a still highlight's time under reduced motion;
   // what the rest of the brain dims to while Today or the moment holds the stage
   const READ_MS = 1300, READ_STILL = 2500, READ_CAP = 60;  // a read pulse: one expanding ring (ms), twice; a still ring's time
@@ -1670,6 +1670,17 @@ void main() {
     },
   };
 
+  /* ---- the Memory lens (pure): a concept's brightness is its FSRS retrievability today, r in 0..1 ---- */
+  const MEMORY = {
+    // one hue, fading (dark) to fresh (light); a ramp of four steps the legend shows
+    stops: [[111, 84, 36], [168, 132, 58], [217, 184, 108], [246, 227, 180]],
+    colour(r) {
+      const x = Math.min(1, Math.max(0, +r || 0)) * (this.stops.length - 1), k = Math.min(this.stops.length - 2, Math.floor(x));
+      return this.stops[k].map((v, j) => Math.round(v + (this.stops[k + 1][j] - v) * (x - k)));
+    },
+    alpha(r) { return 0.35 + 0.65 * Math.min(1, Math.max(0, +r || 0)); },
+  };
+
   /* ---- Focus Lens: a page and the pages linked with it (pure). `near(id)` lists a page's linked ids;
      1 link away, then 2 links away when fewer than `few` are 1 away; the page first, `cap` in all ---- */
   const LENS = {
@@ -2370,7 +2381,7 @@ void main() {
     box.setAttribute('aria-label', `Brain of ${SF.toLocaleString('en')} pages in ${L} topics`
       + (N > SF ? `, with ${(N - SF).toLocaleString('en')} websites in its stem` : ''));
     box.setAttribute('aria-describedby', keysId);
-    box.setAttribute('aria-keyshortcuts', 'ArrowLeft ArrowRight ArrowUp ArrowDown + - 0 Escape Backspace [ ] F A M G S');
+    box.setAttribute('aria-keyshortcuts', 'ArrowLeft ArrowRight ArrowUp ArrowDown + - 0 Escape Backspace [ ] F A M G R S');
     box.appendChild(keys);
     Object.assign(box.style, { position: 'relative', width: '100%', height: '100%', touchAction: 'none', overflow: 'hidden', outlineOffset: '-2px' });
     container.appendChild(box);
@@ -2638,11 +2649,14 @@ void main() {
             ring = p.state === 'unverified' || p.state === 'not_started' ? 1 : 0;
           } else if (!site) pi = 1;  // a site keeps its category's colour
         }
+        // Memory: a concept with a retrievability glows by it; one without (and every other page) is the neutral, a concept hollow
+        const rem = mode === 'memory' && p.kind === 'concept' && Number.isFinite(p.r) ? p.r : -1;
+        if (mode === 'memory' && rem < 0) { if (!site) pi = 1; ring = p.kind === 'concept' ? 1 : ring; }
         PI[i] = pi;
         // v3 Mastery: pages without a study state step back so the state colours carry the view
         const a = !v ? 0 : (on ? 1 : spot ? SPOT_DIM : DIM) * (ARCH[i] && !sel ? 0.25 : 1)
-          * (V3 && (pi === 1 || site) && mode === 'mastery' ? 0.45 : 1) * (sel ? 1 : GLOW[i]);
-        const c0 = GSH[i] && pi === 5 + LOBE[i] ? shade(pal[pi], GSH[i]) : pal[pi];  // its group's patch
+          * (V3 && (pi === 1 || site) && (mode === 'mastery' || mode === 'memory') ? 0.45 : 1) * (rem >= 0 ? MEMORY.alpha(rem) : 1) * (sel ? 1 : GLOW[i]);
+        const c0 = rem >= 0 ? MEMORY.colour(rem) : GSH[i] && pi === 5 + LOBE[i] ? shade(pal[pi], GSH[i]) : pal[pi];  // its group's patch
         const c = V3 && sel ? whiten(c0, 0.6) : c0;  // v4: the chosen page is white-hot
         COL[o] = c[0]; COL[o + 1] = c[1]; COL[o + 2] = c[2]; COL[o + 3] = Math.round(a * 255);
         // v3: search matches keep a soft halo and pop once; the hovered page's neighbours breathe once
@@ -2668,7 +2682,7 @@ void main() {
     const fibreA = (f, FD) => (FK[f] === 2 ? 0.3 : FK[f] ? 0.05 : 0.22 * style.linkBrightness) * FD * (LOBE[FA[f]] === LOBE[FB[f]] ? 0.75 : 1.2) * OVK[f] * PAIRK[f];
     const fibreW = (f) => (FK[f] === 2 ? 0.9 : FK[f] ? 0.6 : style.linkWidth) * PAIRW[f] * (HUB[FA[f]] || HUB[FB[f]] ? 1.5 : 1);
     function refibre() {
-      const src = hover >= 0 ? hover : selected, neutral = mode === 'mastery', spot = spotSet();
+      const src = hover >= 0 ? hover : selected, neutral = mode === 'mastery' || mode === 'memory', spot = spotSet();
       const still = V3 && reduced && src >= 0 && src === selected;  // reduced motion: white fibres at 0.8
       // a busy page's links show only while one of their ends is hovered or selected
       const on = (f) => {
@@ -4410,6 +4424,7 @@ void main() {
       else if (k === 'a' || k === 'A') setMode('activity');
       else if (k === 'm' || k === 'M') setMode('mastery');
       else if (k === 'g' || k === 'G') setMode('growth');
+      else if (k === 'r' || k === 'R') setMode('memory');
       else if (k === 's' || k === 'S') setSpin(!spin);
       else return;
       e.preventDefault();
@@ -4701,6 +4716,11 @@ void main() {
       shows(id) { const i = idIndex.get(String(id)); return i !== undefined && i < SF && visible(i); },
       // how a page is drawn now: its alpha and its ring (153 is the chosen page's), for tests
       drawn(id) { const i = idIndex.get(String(id)); return i === undefined ? null : { a: COL[i * 4 + 3], ring: FX[i * 4 + 3] }; },
+      // a page's paint now: its alpha, whether it is a hollow ring and its colour, for tests
+      paint(id) {
+        const i = idIndex.get(String(id));
+        return i === undefined ? null : { a: COL[i * 4 + 3], hollow: FX[i * 4 + 1], c: [COL[i * 4], COL[i * 4 + 1], COL[i * 4 + 2]] };
+      },
       // touch physics, for tests: pages off their rest spot, the grabbed one, the largest offset of a page
       // other than it, and any page off rest outside the active set (must be 0)
       get physics() {
@@ -4787,5 +4807,5 @@ void main() {
     };
   }
 
-  window.KeepfoldBrain = { mount, STYLE_SCHEMA, PRESETS, DEFAULT_STYLE, GROWTH, GALAXY, LENS, MORPH, CALLOUT };
+  window.KeepfoldBrain = { mount, STYLE_SCHEMA, PRESETS, DEFAULT_STYLE, GROWTH, GALAXY, LENS, MORPH, CALLOUT, MEMORY };
 })();

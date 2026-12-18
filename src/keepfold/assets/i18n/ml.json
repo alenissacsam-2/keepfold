@@ -53,7 +53,6 @@
   "A snapshot from {day}. Open Keepfold for the live view.": "{day}-ലെ ഒരു സ്നാപ്ഷോട്ട്. ലൈവ് കാഴ്ചയ്ക്ക് Keepfold തുറക്കൂ.",
   "A task failed. Open it": "ഒരു ടാസ്ക് പരാജയപ്പെട്ടു. തുറക്കൂ",
   "A thought, a link, or //fact: …": "ഒരു ചിന്ത, ഒരു ലിങ്ക്, അല്ലെങ്കിൽ //fact: …",
-  "A, M and G switch Activity, Mastery and Growth; S turns spin on or off; L opens Look": "A, M, G എന്നിവ ആക്ടിവിറ്റി, മാസ്റ്ററി, ഗ്രോത്ത് മാറ്റും; S കറക്കം ഓൺ/ഓഫ് ചെയ്യും; L ലുക്ക് തുറക്കും",
   "AI apps": "AI ആപ്പുകൾ",
   "AI apps do not get this line until you keep it.": "നിങ്ങൾ സൂക്ഷിക്കുന്നത് വരെ AI ആപ്പുകൾക്ക് ഈ വരി കിട്ടില്ല.",
   "About me": "എന്നെക്കുറിച്ച്",
@@ -2505,5 +2504,20 @@
   "{n} page this week | {n} pages this week": {
     "one": "ഈ ആഴ്ച {n} പേജ്",
     "other": "ഈ ആഴ്ച {n} പേജുകൾ"
+  },
+  "A concept glows by how well it is remembered today: fresh is bright, fading is dim. A hollow ring: no review yet. Other pages step back.": "ആശയം ഇന്ന് എത്ര നന്നായി ഓർമ്മയുണ്ടോ അതനുസരിച്ച് തിളങ്ങുന്നു: പുതിയത് തെളിഞ്ഞത്, മങ്ങുന്നത് മങ്ങിയത്. പൊള്ളയായ വളയം: ഇതുവരെ റിവിഷൻ ഇല്ല. മറ്റു പേജുകൾ പിന്നിലേക്ക് മാറും.",
+  "A, M, G and R switch Activity, Mastery, Growth and Memory; S turns spin on or off; L opens Look": "A, M, G, R എന്നിവ ആക്ടിവിറ്റി, മാസ്റ്ററി, ഗ്രോത്ത്, മെമ്മറി മാറ്റും; S കറക്കം ഓൺ/ഓഫ് ചെയ്യും; L ലുക്ക് തുറക്കും",
+  "Fading": "മങ്ങുന്നു",
+  "Fresh": "പുതിയത്",
+  "Last touched {when}": "അവസാനം തൊട്ടത് {when}",
+  "Next review {day}": "അടുത്ത റിവിഷൻ {day}",
+  "No review yet": "ഇതുവരെ റിവിഷൻ ഇല്ല",
+  "{n} month ago | {n} months ago": {
+    "one": "{n} മാസം മുൻപ്",
+    "other": "{n} മാസം മുൻപ്"
+  },
+  "{n} year ago | {n} years ago": {
+    "one": "{n} വർഷം മുൻപ്",
+    "other": "{n} വർഷം മുൻപ്"
   }
 }

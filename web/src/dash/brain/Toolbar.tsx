@@ -10,7 +10,7 @@ import { bs, choiceOf, chooseView, choices, hasStyle, setAlive, setArchive, setM
 import LookButton from './Look';
 import { ringWords } from './model';
 
-const MODES: [string, string, string][] = [['activity', t('Activity'), 'A'], ['mastery', t('Mastery'), 'M'], ['growth', t('Growth'), 'G']];
+const MODES: [string, string, string][] = [['activity', t('Activity'), 'A'], ['mastery', t('Mastery'), 'M'], ['growth', t('Growth'), 'G'], ['memory', t('Memory'), 'R']];
 
 // One row at 1440 (a toolbar, with roving focus), wrapping to two under 1100. The 3D controls are
 // absent in the 2D map and the List, which they would not act on; the topic spread and the websites

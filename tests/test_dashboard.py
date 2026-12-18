@@ -110,6 +110,34 @@ def blob(html: str) -> dict:
     return json.loads(m.group(1))
 
 
+def test_graph_nodes_carry_retrievability_only_for_concepts_with_a_stability(root):
+    """`r`: FSRS retrievability today, 0 to 1, two decimals, folded from the events at build time: a
+    concept with no graded day, a domain, an area and You have none; building writes nothing."""
+    cat = root / "catalog.yaml"
+    cat.write_text(
+        cat.read_text(encoding="utf-8")
+        + '          - id: "fresh-idea"\n            title: "Fresh idea"\n'
+        + "            aliases: []\n            requires: []\n",
+        encoding="utf-8",
+    )
+    before = {
+        f: f.read_bytes() for f in root.rglob("*") if f.is_file() and ".keepfold" not in f.parts
+    }
+    d = dashboard.build_data(Vault(root), now=NOW)
+    after = {
+        f: f.read_bytes() for f in root.rglob("*") if f.is_file() and ".keepfold" not in f.parts
+    }
+    assert before == after
+    nodes = {n["id"]: n for n in d["graph"]["nodes"]}
+    assert "r" not in nodes["fresh-idea"] and nodes["fresh-idea"]["state"] == "not_started"
+    for other in ("dsa", "dsa.arrays", "@you"):
+        assert "r" not in nodes[other]
+    for c in ("two-pointers", "arrays-basics"):
+        r = nodes[c]["r"]
+        assert 0.0 <= r <= 1.0 and r == round(r, 2)
+    assert nodes["arrays-basics"]["r"] < 1.0  # graded 1 day ago: a little forgotten, not fresh
+
+
 def test_blob_schema_and_counts(root):
     d = dashboard.build_data(Vault(root), now=NOW)
     assert set(d) == KEYS
@@ -131,6 +159,7 @@ def test_blob_schema_and_counts(root):
         "degree",
         "open_mistakes",
         "next_due",
+        "r",  # the Memory lens: retrievability today, only for a concept with a stability
     }
     assert node["degree"] == 2 and node["area"] == "dsa.arrays"
     det = d["details"]["two-pointers"]
@@ -1410,8 +1439,9 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # the two Latin Mona Sans files as base64. A failure names the sizes.
 # CODE_CAP: strings +9,200 B (15 Dec); room for langOf and Indic type; the Galaxy view switch
 # +9,800 B (1,027,217 measured); the Galaxy's look (haze and rings, suns, comets, belt, halo)
-# +6,400 B (1,038,839 measured)
-CODE_CAP = 1_042_000
+# +6,400 B (1,038,839 measured); the Brain view's dust, rays, callouts, hover card and Memory lens
+# +5,030 B (1,043,958 measured)
+CODE_CAP = 1_046_000
 SNAPSHOT_CAP = 1_350_000
 
 
@@ -1429,8 +1459,8 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # at, +5%; the translation slice raises it once with the table's measured size.
 # +5,186 B of dash Hindi strings (1,607,186 measured).
 # The Galaxy view switch: +9,800 B of dash code (1,616,989 measured); the Galaxy's look +6,400 B
-# (1,629,794).
-HI_SNAPSHOT_CAP = 1_635_000
+# (1,629,794); the Brain view's sharpening and its Hindi strings +6,300 B (1,636,088 measured).
+HI_SNAPSHOT_CAP = 1_638_500
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):

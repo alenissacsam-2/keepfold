@@ -296,9 +296,10 @@ def test_the_toolbar_has_every_control_and_each_does_what_it_says(tmp_path, url,
                 "titles",
                 "[...document.querySelectorAll('[data-mode]')].map((b) => [b.title, b.getAttribute('aria-keyshortcuts')])",
             ),
+            # the controls share one row; the Spread slider may take a second since Memory joined the modes
             E(
                 "one_row",
-                "(() => { const b = [...document.querySelectorAll('#brain-tools > *')].map((e) => e.getBoundingClientRect().top); return Math.max(...b) - Math.min(...b) < 20; })()",
+                "(() => { const b = [...document.querySelectorAll('#brain-tools > :not(.tb-spread)')].map((e) => e.getBoundingClientRect().top); return Math.max(...b) - Math.min(...b) < 20; })()",
             ),
             E(
                 "stem",
@@ -361,6 +362,7 @@ def test_the_toolbar_has_every_control_and_each_does_what_it_says(tmp_path, url,
         "Activity",
         "Mastery",
         "Growth",
+        "Memory",
         "Today",
         "Spin",
         "Alive",
@@ -378,6 +380,7 @@ def test_the_toolbar_has_every_control_and_each_does_what_it_says(tmp_path, url,
         ["Activity mode (A in the brain)", "A"],
         ["Mastery mode (M in the brain)", "M"],
         ["Growth mode (G in the brain)", "G"],
+        ["Memory mode (R in the brain)", "R"],
     ]
     assert (
         v["one_row"] is True and v["stem"] is False and v["spin0"] is False
@@ -1876,7 +1879,7 @@ def test_the_live_engine_announces_the_keys_help_lists(tmp_path, url, demo):
     assert v["aria"] == sorted(engine) or sorted(v["aria"]) == engine
     assert (
         any(
-            "A, M and G switch Activity, Mastery and Growth" in x and "L opens Look" in x
+            "A, M, G and R switch Activity, Mastery, Growth and Memory" in x and "L opens Look" in x
             for x in v["lines"]
         )
         and len(v["lines"]) == 12

@@ -62,3 +62,28 @@ console.log(JSON.stringify({
     assert o["near"] == [5]
     assert o["nearEdge"] == [3]  # 4 is within reach but in 3's cell
     assert o["kept"] == 6
+
+
+def test_the_memory_ramp_brightens_with_retrievability_and_keeps_one_hue(tmp_path):
+    o = run(
+        r"""
+const M = B.MEMORY, rs = [0, 0.1, 0.25, 0.5, 0.75, 0.9, 1];
+// the light a page gives: its brightest channel times its alpha
+const light = (r) => Math.max(...M.colour(r)) * M.alpha(r);
+const hue = (c) => { const [r, g, b] = c.map((v) => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+  return mx === mn ? 0 : 60 * (mx === r ? ((g - b) / (mx - mn)) % 6 : mx === g ? (b - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4); };
+console.log(JSON.stringify({
+  light: rs.map(light), ends: [M.colour(0), M.colour(1)], stops: M.stops,
+  clamped: [M.colour(-3), M.colour(7), M.alpha(-1), M.alpha(2)], bad: [M.alpha(NaN), M.alpha('x')],
+  hues: M.stops.map(hue), keys: B.STYLE_SCHEMA.length > 0,
+}));
+""",
+        tmp_path,
+    )
+    assert (
+        o["light"] == sorted(o["light"]) and len(set(o["light"])) == 7
+    )  # fading memories dim, strictly
+    assert o["ends"] == [o["stops"][0], o["stops"][-1]]
+    assert o["clamped"] == [o["stops"][0], o["stops"][-1], 0.35, 1.0]
+    assert o["bad"] == [0.35, 0.35]  # no number: as faded as it goes
+    assert max(o["hues"]) - min(o["hues"]) < 15  # one hue, light to dark

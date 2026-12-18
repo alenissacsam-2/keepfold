@@ -54,7 +54,6 @@
   "A snapshot from {day}. Open Keepfold for the live view.": "{day} का स्नैपशॉट। लाइव व्यू के लिए Keepfold खोलें।",
   "A task failed. Open it": "एक टास्क फ़ेल हो गया। उसे खोलें",
   "A thought, a link, or //fact: …": "कोई विचार, लिंक या //fact: …",
-  "A, M and G switch Activity, Mastery and Growth; S turns spin on or off; L opens Look": "A, M और G से एक्टिविटी, मास्टरी और ग्रोथ बदलें; S से स्पिन चालू या बंद करें; L से लुक खुलता है",
   "AI apps": "AI ऐप",
   "AI apps do not get this line until you keep it.": "जब तक आप इस लाइन को रखते नहीं, AI ऐप को यह नहीं मिलती।",
   "About me": "मेरे बारे में",
@@ -2506,5 +2505,20 @@
   "{n} page this week | {n} pages this week": {
     "one": "इस हफ़्ते {n} पेज",
     "other": "इस हफ़्ते {n} पेज"
+  },
+  "A concept glows by how well it is remembered today: fresh is bright, fading is dim. A hollow ring: no review yet. Other pages step back.": "कॉन्सेप्ट आज कितना याद है, उसी से चमकता है: ताज़ा चमकीला, धुँधलाता हुआ मंद। खोखला घेरा: अभी रिवीज़न नहीं हुआ। बाकी पेज पीछे रहते हैं।",
+  "A, M, G and R switch Activity, Mastery, Growth and Memory; S turns spin on or off; L opens Look": "A, M, G और R से एक्टिविटी, मास्टरी, ग्रोथ और मेमोरी बदलें; S से स्पिन चालू या बंद करें; L से लुक खुलता है",
+  "Fading": "धुँधलाता",
+  "Fresh": "ताज़ा",
+  "Last touched {when}": "आखिरी बार छुआ {when}",
+  "Next review {day}": "अगला रिवीज़न {day}",
+  "No review yet": "अभी रिवीज़न नहीं हुआ",
+  "{n} month ago | {n} months ago": {
+    "one": "{n} महीना पहले",
+    "other": "{n} महीने पहले"
+  },
+  "{n} year ago | {n} years ago": {
+    "one": "{n} साल पहले",
+    "other": "{n} साल पहले"
   }
 }

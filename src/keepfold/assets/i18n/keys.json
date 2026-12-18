@@ -248,6 +248,15 @@
     ],
     "plural": false
   },
+  "A concept glows by how well it is remembered today: fresh is bright, fading is dim. A hollow ring: no review yet. Other pages step back.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/model.ts"
+    ],
+    "plural": false
+  },
   "A control in the body": {
     "where": [
       "app"
@@ -376,7 +385,7 @@
     ],
     "plural": false
   },
-  "A, M and G switch Activity, Mastery and Growth; S turns spin on or off; L opens Look": {
+  "A, M, G and R switch Activity, Mastery, Growth and Memory; S turns spin on or off; L opens Look": {
     "where": [
       "dash"
     ],
@@ -3993,6 +4002,15 @@
     ],
     "plural": false
   },
+  "Fading": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Legend.tsx"
+    ],
+    "plural": false
+  },
   "Failed": {
     "where": [
       "app",
@@ -4535,6 +4553,15 @@
     ],
     "files": [
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "Fresh": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Legend.tsx"
     ],
     "plural": false
   },
@@ -7226,9 +7253,11 @@
   },
   "Memory": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/brain/Toolbar.tsx",
       "src/screens/xray.tsx"
     ],
     "plural": false
@@ -8275,6 +8304,15 @@
     ],
     "files": [
       "src/dash/home/Exams.tsx"
+    ],
+    "plural": false
+  },
+  "No review yet": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Legend.tsx"
     ],
     "plural": false
   },
