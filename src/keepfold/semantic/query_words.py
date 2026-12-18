@@ -8,7 +8,7 @@ from __future__ import annotations
 import functools
 import re
 
-from keepfold import langpack
+from keepfold import idaffix, langpack
 from keepfold.index import STOPWORDS, han_terms
 from keepfold.textnorm import HAN_RE, WORD_RE, normalize_for_search
 
@@ -112,6 +112,11 @@ def _words(query: str) -> list[str]:
     """The query's words without stopwords and, unless nothing else is left, QUESTION_WORDS,
     the pack stopwords and frames (and the Chinese question words inside a Han word,
     ZH_QUESTION). A query in a Latin pack's language also loses that pack's."""
+    return _split(query)[0]
+
+
+def _split(query: str) -> tuple[list[str], frozenset[str]]:
+    """`_words` and the Latin packs the query is in (`langpack.engaged`)."""
     tokens = WORD_RE.findall(normalize_for_search((query or "").lower()))
     words = [t for t in tokens if t not in STOPWORDS]
     drop, frames, heads = _DROP, _FRAMES, _FRAME_HEADS
@@ -121,7 +126,7 @@ def _words(query: str) -> list[str]:
     if not heads.isdisjoint(tokens):
         kept = [t for t in _unframed(tokens, frames) if t not in STOPWORDS and t not in drop]
     kept = [s for t in kept if (s := ZH_QUESTION.sub("", t) if HAN_RE.search(t) else t)]
-    return kept or words
+    return kept or words, codes
 
 
 def _quoted(words) -> list[str]:
@@ -139,4 +144,5 @@ def _quoted(words) -> list[str]:
 
 
 def _terms(query: str) -> list[str]:
-    return _quoted(_words(query))
+    words, codes = _split(query)
+    return idaffix.terms(words, _quoted) if "id" in codes else _quoted(words)

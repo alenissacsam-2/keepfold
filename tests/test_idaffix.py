@@ -1,0 +1,141 @@
+"""Indonesian affixes meet their root words in a keyword query (`keepfold.idaffix`).
+
+The rule acts only on a query `langpack.engaged` reads as Indonesian. These tests hold the root of
+each affixed form (all five meN- sound rules, di-, ber-, ter-, ke-...-an, pe(N)-...-an, -kan, -i,
+the clitics), the words that must stay whole, the forms a root grows, and the one fact the
+bench cannot show: an English query takes the exact path it took before."""
+
+import sqlite3
+
+import pytest
+
+from keepfold import idaffix
+from keepfold.semantic import query_words
+
+ROOTS = [
+    ("membaca", "baca"),  # mem + b
+    ("membeli", "beli"),
+    ("memakai", "pakai"),  # mem + p dropped
+    ("memasak", "masak"),
+    ("menulis", "tulis"),  # men + t dropped
+    ("mendengar", "dengar"),  # men + d
+    ("mencari", "cari"),  # men + c
+    ("menyapu", "sapu"),  # meny + s dropped
+    ("mengirim", "kirim"),  # meng + k dropped
+    ("mengambil", "ambil"),  # meng + vowel
+    ("mengecat", "cat"),  # menge + one-syllable root
+    ("melihat", "lihat"),  # me + l
+    ("dibaca", "baca"),
+    ("dikirimkan", "kirim"),
+    ("belajar", "ajar"),
+    ("bekerja", "kerja"),
+    ("berjalan", "jalan"),
+    ("terbaca", "baca"),
+    ("pelajaran", "ajar"),
+    ("pembelajaran", "ajar"),
+    ("pembaca", "baca"),
+    ("penulis", "tulis"),
+    ("pengiriman", "kirim"),
+    ("pertemuan", "temu"),
+    ("kebersihan", "bersih"),
+    ("bacaan", "baca"),
+    ("membacakan", "baca"),
+    ("tulisannya", "tulis"),
+    ("bukunya", "buku"),
+    ("tulislah", "tulis"),
+    ("mengunjungi", "kunjung"),
+]
+WHOLE = ["makan", "pertama", "kantor", "berita", "bapak", "teman", "kamar", "dingin"]
+GROWN = {
+    "baca": "membaca dibaca bacaan pembaca membacakan terbaca",
+    "ajar": "belajar pelajaran mengajar pembelajaran pelajar",
+    "tulis": "menulis ditulis tulisan penulis menuliskan",
+    "pakai": "memakai dipakai pakaian pemakai",
+    "kirim": "mengirim dikirim kiriman pengirim",
+    "sapu": "menyapu disapu penyapu",
+    "beli": "membeli dibeli pembeli",
+}
+
+
+@pytest.mark.parametrize(("word", "root"), ROOTS)
+def test_an_affixed_word_has_its_root(word, root):
+    assert root in idaffix.roots(word)
+
+
+@pytest.mark.parametrize("word", WHOLE)
+def test_a_word_that_only_looks_affixed_stays_whole(word):
+    assert idaffix.roots(word) == {word}
+
+
+@pytest.mark.parametrize("root", GROWN)
+def test_a_root_grows_its_common_forms(root):
+    assert set(GROWN[root].split()) <= set(idaffix.forms(root))
+
+
+def test_a_root_with_a_vowelless_or_short_stem_grows_nothing():
+    assert idaffix.forms("ke") == []
+    assert idaffix.forms("brt") == []
+
+
+def test_a_word_in_no_latin_letters_is_left_alone():
+    assert idaffix.roots("东京") == {"东京"}
+    assert idaffix.roots("ab12") == {"ab12"}
+
+
+ID_QUERY = "apa itu pembelajaran mesin untuk saya"
+
+
+def _terms(query):
+    return query_words._terms(query)
+
+
+def test_an_indonesian_query_asks_for_the_root_and_its_forms():
+    got = " ".join(_terms(ID_QUERY))
+    for form in ("belajar", "pelajaran", "pembelajaran", "mengajar"):
+        assert f'"{form}"' in got
+
+
+def test_each_query_word_stays_one_term_for_the_cover():
+    plain = query_words._quoted(query_words._words(ID_QUERY))
+    assert len(_terms(ID_QUERY)) == len(plain)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "learning machine translation with attention",
+        "how do I read the file membaca in python",
+        "Dan Ada pembelajaran notes",  # collisions and one marker: no gate
+        "belajar mesin",  # fewer than two markers: no gate
+    ],
+)
+def test_a_query_that_is_not_indonesian_takes_the_old_path(query, monkeypatch):
+    def boom(*args, **kwargs):
+        raise AssertionError("idaffix must not run")
+
+    monkeypatch.setattr(idaffix, "terms", boom)
+    assert _terms(query) == query_words._quoted(query_words._words(query))
+
+
+def _hits(terms, docs):
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE VIRTUAL TABLE t USING fts5(body, tokenize='unicode61')")
+    db.executemany("INSERT INTO t(body) VALUES (?)", [(d,) for d in docs])
+    rows = db.execute("SELECT body FROM t WHERE t MATCH ?", (" OR ".join(terms),)).fetchall()
+    return [r[0] for r in rows]
+
+
+DOCS = [
+    "catatan pembelajaran mesin minggu ini",
+    "daftar belanja dan makanan",
+    "aku membeli buku baru kemarin",
+    "tulisan tentang kereta",
+]
+
+
+def test_the_terms_find_a_doc_that_has_another_form_of_the_word():
+    got = _hits(_terms("apa itu belajar mesin untuk saya"), DOCS)
+    assert DOCS[0] in got
+    assert DOCS[1] not in got
+    assert _hits(_terms("kapan aku harus beli buku untuk kuliah"), DOCS) == [DOCS[2]]
+    assert _hits(_terms("siapa yang menulis tentang kereta untuk saya"), DOCS) == [DOCS[3]]
