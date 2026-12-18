@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """The Brain view's pure helpers in brain3d.js, run under node: which hubs get a callout (one a screen cell, the most
 important first, a cap, near a point on a phone) and the Memory lens's brightness. Skipped without node."""
 

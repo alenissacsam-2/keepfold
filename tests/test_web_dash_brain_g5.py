@@ -34,7 +34,7 @@ SHOTS_ON = pytest.mark.skipif(
 def test_screenshots_g5(tmp_path, url, demo, demo_stem):
     both = {"schemes": ("light", "dark"), "sizes": ((1440, 900),)}
     shots(tmp_path, url, demo, "g5-brain", TO3D + [wait(1200)], **both)
-    hover = [E("hover", f"{CTL}.hoverId({json.dumps(_hub(demo)['id'])}); 1"), wait(600)]
+    hover = [E("hover", _point_at(_hub(demo)["id"])), wait(600)]
     shots(tmp_path, url, demo, "g5-rays", TO3D + hover, **both)
     near = [E("hover", f"{CTL}.hoverId('loops'); 1"), wait(300)]
     shots(tmp_path, url, demo, "g5-phone", TO3D + near, schemes=("dark",), sizes=((390, 844),))
@@ -182,3 +182,51 @@ def test_hub_callouts_name_the_top_hubs_as_text_within_the_cap(tmp_path, url, de
     w = phone["by"]
     assert w["quiet"] == [] and len(w["near"]) <= 12
     clean(phone)
+
+
+def _point_at(page_id: str) -> str:
+    """JS that moves the pointer over a page in the brain's box (a real pointermove), then waits for the card."""
+    return (
+        "(async () => { const b = document.querySelector('.brain-host').kfBrain, box = document.querySelector('.brain-host [role=application]');"
+        "  const r = box.getBoundingClientRect(), s = b.screenOf(PAGE);"
+        "  box.dispatchEvent(new PointerEvent('pointermove', { pointerId: 3, clientX: r.left + s.x, clientY: r.top + s.y, bubbles: true, pointerType: 'mouse' }));"
+        "  for (const t0 = performance.now(); !document.querySelector('.brain-tip') && performance.now() - t0 < 3000;) await new Promise((q) => setTimeout(q, 20));"
+        "  return 1; })()"
+    ).replace("PAGE", json.dumps(page_id))
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_hover_card_is_text_with_links_last_touched_state_and_next_review(tmp_path, url, demo):
+    """The card of a pointed-at concept: its title as text (markup shows literally), its topic, its links, "Last touched
+    3 days ago" (a fold over its own date), its state as glyph and word, its next review; it sits inside the stage and
+    is hidden from assistive tech (the brain's live line names a chosen page)."""
+    data = json.loads(json.dumps(demo))
+    ids = set(data["brain"]["nodes"]["ids"])
+    node = next(
+        n
+        for n in data["graph"]["nodes"]
+        if n["kind"] == "concept" and n["id"] in ids and n["state"]
+    )
+    page = next(p for p in data["pages"] if p["id"] == node["id"])
+    page["title"] = "<b>x</b> card"
+    page["updated"] = page["date"] = "2026-12-15"
+    data["day"] = "2026-12-18"
+    node["next_due"] = "2026-12-30"
+    card = (
+        "(() => { const c = document.querySelector('.brain-tip'), s = c.offsetParent.getBoundingClientRect(), r = c.getBoundingClientRect();"
+        " return { title: c.querySelector('b').textContent, kids: c.querySelector('b').children.length, text: c.textContent,"
+        " hidden: c.getAttribute('aria-hidden'), glyph: !!c.querySelector('.state svg'),"
+        " inside: r.left >= s.left && r.right <= s.right && r.top >= s.top && r.bottom <= s.bottom }; })()"
+    )
+    out = run(
+        tmp_path,
+        url,
+        TO3D + [E("point", _point_at(page["id"])), wait(200), E("card", card)],
+        init=app(data),
+    )
+    c = out["by"]["card"]
+    assert c["title"] == "<b>x</b> card" and c["kids"] == 0 and c["hidden"] == "true"
+    assert "3 days ago" in c["text"] and "30 Dec 2026" in c["text"] and "link" in c["text"]
+    assert c["glyph"] and c["inside"]
+    clean(out)

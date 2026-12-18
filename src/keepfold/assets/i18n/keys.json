@@ -6646,6 +6646,15 @@
     ],
     "plural": false
   },
+  "Last touched {when}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/HoverCard.tsx"
+    ],
+    "plural": false
+  },
   "Last {day}": {
     "where": [
       "dash"
@@ -7697,6 +7706,15 @@
     ],
     "files": [
       "src/dash/brain/List.tsx"
+    ],
+    "plural": false
+  },
+  "Next review {day}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/HoverCard.tsx"
     ],
     "plural": false
   },
@@ -17931,6 +17949,7 @@
     "files": [
       "src/ago.ts",
       "src/capture.ts",
+      "src/dash/brain/model.ts",
       "src/dash/home/Exams.tsx"
     ],
     "plural": false
@@ -18028,11 +18047,13 @@
   "yesterday": {
     "where": [
       "app",
+      "dash",
       "capture"
     ],
     "files": [
       "src/ago.ts",
-      "src/capture.ts"
+      "src/capture.ts",
+      "src/dash/brain/model.ts"
     ],
     "plural": false
   },
@@ -18784,10 +18805,12 @@
   },
   "{n} day ago | {n} days ago": {
     "where": [
+      "dash",
       "capture"
     ],
     "files": [
-      "src/capture.ts"
+      "src/capture.ts",
+      "src/dash/brain/model.ts"
     ],
     "plural": true
   },
@@ -18888,6 +18911,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/brain/HoverCard.tsx",
       "src/dash/brain/Inspector.tsx",
       "src/dash/brain/host.ts"
     ],
@@ -18918,6 +18942,15 @@
     ],
     "files": [
       "src/screens/llm.tsx"
+    ],
+    "plural": true
+  },
+  "{n} month ago | {n} months ago": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/model.ts"
     ],
     "plural": true
   },
@@ -19216,6 +19249,15 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": true
+  },
+  "{n} year ago | {n} years ago": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/model.ts"
     ],
     "plural": true
   },

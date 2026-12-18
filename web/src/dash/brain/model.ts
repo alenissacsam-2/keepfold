@@ -76,6 +76,16 @@ export const topPagesOf = (m: Model, lobeId: string, n: number): Page[] =>
 
 /** When a page was last touched, as the Galaxy orders and rings it (its update, else its date). */
 export const touchedOf = (p: Page): string => String(p.updated || p.date || '');
+/** How long ago a day was, as words ("today", "3 days ago", "2 months ago"), for `today` (both YYYY-MM-DD): a fold over a
+ *  page's own date, nothing stored. Empty when either is not a day; a day in the future reads "today". */
+export function touchedAgo(day: string, today: string): string {
+  const n = Math.round(dayNum(today) - dayNum(day));
+  if (isNaN(n)) return '';
+  if (n <= 0) return t('today');
+  if (n === 1) return t('yesterday');
+  if (n < 60) return tn(n, '{n} day ago', '{n} days ago');
+  return n < 730 ? tn(Math.round(n / 30), '{n} month ago', '{n} months ago') : tn(Math.round(n / 365), '{n} year ago', '{n} years ago');
+}
 /** The Galaxy's order for the pages of a topic: newest touched first, ties by title. */
 export const recentPagesOf = (m: Model, lobeId: string, n: number): Page[] =>
   m.home.pages.filter((p) => p.cluster === lobeId).sort((a, b) => (touchedOf(a) < touchedOf(b) ? 1 : touchedOf(a) > touchedOf(b) ? -1 : String(a.title).localeCompare(String(b.title)))).slice(0, n);

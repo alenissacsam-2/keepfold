@@ -4,9 +4,8 @@ import { t } from '../../i18n';
 import { LIVE } from '../mode';
 import { route } from '../route';
 import { dash } from '../store';
-import { bs, ctl, hostEl, placeBrain, slotGone } from './host';
-import { kindWord } from '../search';
-import { modelOf, siteWords, stateWord, stateOf } from './model';
+import { bs, hostEl, placeBrain, slotGone } from './host';
+import HoverCard from './HoverCard';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // A place for the brain: Home's board or the Brain tab's stage. The element React makes is empty;
@@ -22,22 +21,8 @@ export function NoBrain() {
 
 function HoverTip({ where }: { where: 'home' | 'brain' }) {
   const { tip, where: at } = useStore(bs);
-  const { home } = useStore(dash);
-  if (!tip || at !== where || !home) return null;
-  const m = modelOf(home), p = m.pages.get(tip.id);
-  const n: any = !p ? ctl()?.node(tip.id) : null;
-  const w = hostEl()?.clientWidth ?? 0;
-  const left = tip.x + 14 + 280 > w ? Math.max(8, tip.x - 14 - 280) : tip.x + 14;
-  const lobe = p ? m.clusters.get(p.cluster ?? '') : null, st = p && p.kind === 'concept' ? stateOf(m, p.id) : null;
-  return (
-    <div className="brain-tip" aria-hidden="true" style={{ left, top: tip.y + 14 }}>
-      <b>{p ? p.title : String(n?.title ?? tip.id)}</b>
-      <span className="k">
-        {p ? <><span>{kindWord(p.kind)}</span>{st && <span>{stateWord(st)}</span>}{lobe && <span>{lobe.title}</span>}</>
-          : siteWords(n ?? {}).map((x, i) => <span key={i}>{x}</span>)}
-      </span>
-    </div>
-  );
+  if (!tip || at !== where) return null;
+  return <HoverCard id={tip.id} x={tip.x} y={tip.y} follow={hostEl()} />;
 }
 
 export default function BrainSlot({ where }: { where: 'home' | 'brain' }) {
