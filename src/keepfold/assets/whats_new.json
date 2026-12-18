@@ -1,4 +1,17 @@
 {
+  "0.10.0": {
+    "items": [
+      "The first run asks what you will use Keepfold for: studying, your own life and work, or your team or company. The answer changes what Home shows and which tools your AI apps are offered. Your notes are never touched, and you can change it under About you. A six-step welcome guide opens the first time you start the app.",
+      "Forget a page or a line for good: `keepfold forget` removes it from the page, the event log, the search index, the vector files, the brain map and chat pages, and prints a receipt. Typing `//forget:` in a chat retires a line about you at once.",
+      "Optional encrypted backups under a passphrase, with a written recovery key. Once set up, the app makes a backup by itself when the newest one is 7 days old.",
+      "Bring in memory from other tools: Hermes Agent, Supermemory, Mem0, Zep, Letta, Cognee and others, and Anki decks. Each import shows a dry run first, and guesses wait for you to confirm.",
+      "Save web pages with `keepfold clip`. It fetches public sites only, obeys robots.txt and keeps no images, scripts or links.",
+      "The app and the dashboard speak Hindi and Malayalam. These are machine drafts that no native speaker has checked yet; pick a language in Status."
+    ],
+    "do": [
+      "Restart Claude and your other AI apps once after updating."
+    ]
+  },
   "0.9.0": {
     "items": [
       "AI apps search your memory better. A date in a question is a soft range, so a note from just outside \"last week\" still shows, marked as outside it. \"kal raat maine kya dekha\" and \"innale njan enthokke kandu\" list the day's pages as \"what did I watch yesterday\" does, and \"my most recent mock interview\" puts the pages clearly about it first.",

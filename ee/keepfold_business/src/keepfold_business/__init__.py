@@ -5,4 +5,4 @@ from importlib.metadata import PackageNotFoundError, version
 try:
     __version__ = version("keepfold-business")
 except PackageNotFoundError:  # run from a source tree that is not installed
-    __version__ = "0.9.0"
+    __version__ = "0.10.0"

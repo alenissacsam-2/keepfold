@@ -2,9 +2,9 @@
 
 All notable changes to Keepfold are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## [1.0.0] - Unreleased
+## [0.10.0] - 2026-12-18
 
-Everything since 0.9.0 (released 4 December 2026).
+Everything since 0.9.0 (released 4 December 2026). [Release page](https://github.com/alenissacsam-2/keepfold/releases/tag/v0.10.0)
 
 ### Added
 
@@ -54,6 +54,7 @@ Everything since 0.9.0 (released 4 December 2026).
 - The 3D brain builds faster on big vaults, and Brain has a Spread topics control.
 - When you restated a fact in different chats (your rent, your phone plan, where you work), search now puts your newest own statement of it first.
 - Search resolves a relative date in a chat (next Tuesday, kal hai, 明天) against the day of that chat, and a recall hit that holds such a date carries it.
+- Typing Bengali, Tamil or Telugu in Latin letters also finds notes written in that script. The same works for Gurmukhi, Gujarati, Odia and Kannada. Romanised Hindi and Malayalam work as before.
 - Search handles Chinese final particles, and Hindi and Malayalam words stay whole in Chat and the prompt hook.
 - Keepfold writes its own `crash.log` for what hooks and the stdio server swallowed, and rotates its logs.
 - `keepfold doctor` adds rows for home-folder permissions, clock skew and the GPU pack.
