@@ -137,3 +137,10 @@ export function borderOf(p: Page, today: string): 'recent' | 'superseded' | 'exp
   const t = dayNum(p.updated ?? p.date);
   return !isNaN(t) && !isNaN(now) && now - t <= 7 && now - t >= 0 ? 'recent' : null;
 }
+
+/** What the title over the stage counts: the pages drawn, the topics with a page, the links between pages. */
+export function stageCounts(m: Model): { pages: number; topics: number; links: number } {
+  let ends = 0;
+  for (const n of m.deg.values()) ends += n;
+  return { pages: m.ids.size, topics: m.blob ? m.blob.lobes.filter((l) => l.count > 0 && !l.archive).length : 0, links: ends / 2 };
+}

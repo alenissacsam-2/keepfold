@@ -1406,10 +1406,10 @@ def test_the_dash_snapshot_names_its_script_and_style_by_hash_and_allows_nothing
 
 def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
     face = lambda data: _fonts_in(_dash_parts(dashboard.render_dash_snapshot(data))[2])  # noqa: E731
-    latin = ["Mona Sans|data", "Mona Sans|data"]
+    latin = ["Mona Sans|data", "Mona Sans|data", "Instrument Serif|data"]
     assert (
         face({"pages": [{"title": "Plain English"}]}) == latin
-    )  # both Latin files always, nothing else
+    )  # the Latin files always, nothing else
     assert face({"pages": [{"title": "संख्या सिद्धांत"}]}) == [*latin, "Anek Devanagari|data"]
     assert face({"pages": [{"title": "ഗണിതം"}]}) == [*latin, "Anek Malayalam|data"]
     assert face({"pages": [{"title": "संख्या"}, {"title": "ഗണിതം"}]}) == [
@@ -1440,8 +1440,8 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # CODE_CAP: strings +9,200 B (15 Dec); room for langOf and Indic type; the Galaxy view switch
 # +9,800 B (1,027,217 measured); the Galaxy's look (haze and rings, suns, comets, belt, halo)
 # +6,400 B (1,038,839 measured); the Brain view's dust, rays, callouts, hover card and Memory lens
-# +5,030 B (1,044,105 measured)
-CODE_CAP = 1_046_000
+# +5,030 B (1,044,105 measured); the stage title, hover tag, full view and phone toolbar +9,504 B (1,053,609 measured)
+CODE_CAP = 1_056_000
 SNAPSHOT_CAP = 1_350_000
 
 
@@ -1459,8 +1459,9 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # at, +5%; the translation slice raises it once with the table's measured size.
 # +5,186 B of dash Hindi strings (1,607,186 measured).
 # The Galaxy view switch: +9,800 B of dash code (1,616,989 measured); the Galaxy's look +6,400 B
-# (1,629,794); the Brain view's sharpening and its Hindi strings +6,300 B (1,636,235 measured).
-HI_SNAPSHOT_CAP = 1_638_500
+# (1,629,794); the Brain view's sharpening and its Hindi strings +6,300 B (1,636,235 measured); the title
+# serif (inlined, +29,500 B) and the full view's strings and code (1,676,831 measured).
+HI_SNAPSHOT_CAP = 1_680_000
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):

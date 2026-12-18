@@ -9,7 +9,8 @@ import { bs, ctl, engine } from './host';
 import { MODE_LINES, SHAPES, modelOf, ringWords, STATES, stateWord } from './model';
 
 // Under the stage: the legend. Activity (and the 2D map and the List): one row per topic with its swatch, its name and its
-// page count; Mastery: the five states, each a glyph, a word and a swatch; Growth: today's growth text. A swatch only
+// page count; Mastery: the five states, each a glyph, a word and a swatch; Growth: today's growth text; every lens of the 3D
+// views then says what the rays on a hovered page are. A swatch only
 // separates neighbours: the name is always beside it, and the outline lists every topic. First visit it opens only on a
 // window of at least 1300 x 900, then it remembers `keepfold.legend`.
 const KEY = 'keepfold.legend';
@@ -115,6 +116,7 @@ export default function Legend() {
             </ul>
           </>
         )}
+        {three && <p className="lg-rays">{t('Solid rays: links. Faint rays: similar meaning.')}</p>}
         {three && ctl()?.legendNote && <p>{ctl().legendNote}</p>}
         {three && home?.ring && <p>{ringWords(home)}</p>}
         {three && st && st.shown > 0 && (

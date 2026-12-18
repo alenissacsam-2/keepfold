@@ -109,6 +109,19 @@
 .dash .tb-btn { border-radius: 3px; min-height: 34px; padding: 0 8px; font-weight: 560; }
 .dash .brain-tools { gap: 8px; }
 .dash .tb-spread input { width: 96px; }
+/* from 1100 up the controls sit close, and Full view shows its icon until 1600, so the whole toolbar, Spread too, is one row at 1440 */
+@media (min-width: 1100px) {
+  .dash .brain-tools { gap: 8px 6px; }
+  .dash .brain-tools .tb-btn { padding: 0 6px; }
+  .dash .brain-tools .tb-group { gap: 2px; }
+  .dash .tb-spread { gap: 6px; }
+  .dash .tb-spread input { width: 64px; }
+  .dash .tb-spread output { min-width: 3ch; }
+}
+@media (min-width: 1100px) and (max-width: 1599.98px) {
+  .dash .tb-full { min-width: 34px; padding: 0 8px; }
+  .dash .tb-full .tb-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 /* the phone: the Spread slider has its own row */
 @media (max-width: 899.98px) { .dash .tb-spread { flex: 1 1 100%; margin-left: 0; } }
 .dash .brain-slot-tab, .dash .brain-map { border-radius: var(--radius-card); border-color: var(--color-crease); }
