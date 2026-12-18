@@ -202,24 +202,31 @@ def _claim(forms: dict[str, str | None], word: str, form: str) -> bool:
 
 def marker_forms() -> tuple[dict[str, str], frozenset[str]]:
     """({marker: form}, the markers) of the language packs; a marker two packs hold is left out."""
-    return _named(DIR)
+    return _tables()[0]
 
 
-@functools.cache
-def _named(folder: Path) -> tuple[dict[str, str], frozenset[str]]:
-    named = {w: f for w, f in _markers(folder)[0].items() if f}
-    return named, frozenset(named)
+_MEMO: tuple[Path, tuple] = (Path(), ())  # (the folder it was made for, the tables)
 
 
-@functools.cache
-def _latin_keys(folder: Path) -> frozenset[str]:
-    return frozenset(_markers(folder)[1])
+def _tables() -> tuple[tuple[dict[str, str], frozenset[str]], frozenset[str]]:
+    """(`marker_forms`, every spelling of every Latin marker: a text with none of them is in no
+    Latin pack), made once per folder. A plain check and no cache call: this runs on every query
+    and note line."""
+    global _MEMO
+    if _MEMO[0] is not DIR:
+        forms, latin = _markers(DIR)
+        named = {w: f for w, f in forms.items() if f}
+        _MEMO = (DIR, ((named, frozenset(named)), frozenset(latin)))
+    return _MEMO[1]
 
 
 def engaged(words: Collection[str]) -> frozenset[str]:
     """The Latin packs `words` (the lower-case words of one text) are in: those of which the text
-    holds at least LATIN_MIN distinct markers (a marker typed with and without accents is one)."""
-    if _latin_keys(DIR).isdisjoint(words):  # the one check an English text pays
+    holds at least LATIN_MIN distinct markers (a marker typed with and without accents is one).
+    shortcut: words are matched as given, so Vietnamese typed with decomposed (NFD) accents is
+    seen only by a consumer that normalises first (`query_words` does); add NFC there when a
+    keyboard sends it."""
+    if _tables()[1].isdisjoint(words):  # the one check an English text pays
         return _NONE
     seen: dict[str, set[str]] = {}
     latin = _markers(DIR)[1]

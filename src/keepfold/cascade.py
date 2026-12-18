@@ -105,7 +105,8 @@ def names(text: str) -> set[str]:
     shortcut: a pair only, so a lone Devanagari or Malayalam word is no name, and _STOP holds
     English, Hindi and Malayalam only; add words or a language when a world needs it."""
     tokens = [(m, _strong(text, m), m.group().isdigit()) for m in _TOKEN.finditer(text)]
-    out = _word_pairs(text, tokens, _skip(text))
+    words = [m.group().casefold() for m, _, _ in tokens]
+    out = _word_pairs(text, tokens, words, _skip(words))
     for run in _capital_runs(text, tokens):
         out |= _run_names(text, run)
     return out | _han_names(text)
@@ -121,22 +122,22 @@ def latin_not_name(codes: frozenset[str]) -> frozenset[str]:
     )
 
 
-def _skip(text: str) -> frozenset[str]:
-    """`_NOT_NAME`, and the stopwords of each Latin pack (Swahili, Indonesian, Vietnamese) that
-    `text` is in: they are English words too (Indonesian "dan", "di"), so no other line loses
-    them."""
-    codes = langpack.engaged(_TOKEN.findall(text.casefold()))
+def _skip(words: list[str]) -> frozenset[str]:
+    """`_NOT_NAME`, and the stopwords of each Latin pack (Swahili, Indonesian, Vietnamese) that the
+    line (its casefolded `words`) is in: they are English words too (Indonesian "dan", "di"), so no
+    other line loses them."""
+    codes = langpack.engaged(words)
     return latin_not_name(codes) if codes else _NOT_NAME
 
 
-def _word_pairs(text: str, tokens: list, skip: frozenset[str]) -> set[str]:
-    """Each pair of neighbouring plain words (see `names`); punctuation breaks a run."""
+def _word_pairs(text: str, tokens: list, words: list[str], skip: frozenset[str]) -> set[str]:
+    """Each pair of neighbouring plain words (see `names`); punctuation breaks a run. `words`: the
+    casefolded text of each token."""
     out: set[str] = set()
     plain: list = []
-    for m, strong, num in tokens:
+    for (m, strong, num), w in zip(tokens, words, strict=True):
         if plain and text[plain[-1].end() : m.start()].strip():
             plain = []
-        w = m.group().casefold()
         if strong or num or _HAN.search(w) or w in skip or len(w) < 2:
             plain = []
             continue
@@ -187,14 +188,10 @@ def _han_names(text: str) -> set[str]:
 
 def _words(text: str) -> set[str]:
     """The content words of a line: casefolded, 4+ characters, no stopword or number."""
-    skip = _skip(text)
+    words = [m.group().casefold() for m in _TOKEN.finditer(text)]
+    skip = _skip(words)
     return {
-        w
-        for m in _TOKEN.finditer(text)
-        if len(w := m.group().casefold()) >= 4
-        and w not in skip
-        and not w.isdigit()
-        and not _HAN.search(w)
+        w for w in words if len(w) >= 4 and w not in skip and not w.isdigit() and not _HAN.search(w)
     }
 
 

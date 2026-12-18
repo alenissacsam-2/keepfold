@@ -756,8 +756,9 @@ def _pack_rules(text: str, pack=None) -> tuple:
     words = WORD_RE.findall(text.lower())
     needles, rules = pack()
     out = rules if not needles.isdisjoint(words) else ()
-    for code in sorted(langpack.engaged(words)):
-        out += pack(code)[1]
+    if codes := langpack.engaged(words):
+        for code in sorted(codes):
+            out += pack(code)[1]
     return out
 
 

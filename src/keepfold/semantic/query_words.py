@@ -71,20 +71,22 @@ def _frame_table(frames) -> dict[str, list[tuple[str, ...]]]:
 
 _PACK_FRAMES = langpack.merged("frames", "script") | langpack.merged("frames", "roman")
 _FRAMES = _frame_table(_PACK_FRAMES)
+_FRAME_HEADS = frozenset(_FRAMES)
 _DROP = QUESTION_WORDS | PACK_STOP  # the words a query leaves (unless nothing else is left)
 
 
 @functools.cache
-def _latin(codes: frozenset[str]) -> tuple[frozenset[str], dict[str, list[tuple[str, ...]]]]:
-    """(the words to drop, the frame table) of a query in the Latin packs `codes`: the above and
-    theirs."""
+def _latin(codes: frozenset[str]) -> tuple[frozenset[str], dict, frozenset[str]]:
+    """(the words to drop, the frame table, its first words) of a query in the Latin packs
+    `codes`: the above and theirs."""
     stop = {
         normalize_for_search(w.lower())
         for part in ("script", "roman")
         for w in langpack.latin_words(codes, "stopwords", part)
     }
     frames = _PACK_FRAMES | langpack.latin_words(codes, "frames", "script")
-    return _DROP | stop, _frame_table(frames | langpack.latin_words(codes, "frames", "roman"))
+    table = _frame_table(frames | langpack.latin_words(codes, "frames", "roman"))
+    return _DROP | stop, table, frozenset(table)
 
 
 # Chinese question words and sentence-final particles (Simplified and Traditional), glued to
@@ -112,11 +114,11 @@ def _words(query: str) -> list[str]:
     ZH_QUESTION). A query in a Latin pack's language also loses that pack's."""
     tokens = WORD_RE.findall(normalize_for_search((query or "").lower()))
     words = [t for t in tokens if t not in STOPWORDS]
-    drop, frames = _DROP, _FRAMES
+    drop, frames, heads = _DROP, _FRAMES, _FRAME_HEADS
     if codes := langpack.engaged(tokens):
-        drop, frames = _latin(codes)
+        drop, frames, heads = _latin(codes)
     kept = [t for t in words if t not in drop]
-    if not frames.keys().isdisjoint(tokens):
+    if not heads.isdisjoint(tokens):
         kept = [t for t in _unframed(tokens, frames) if t not in STOPWORDS and t not in drop]
     kept = [s for t in kept if (s := ZH_QUESTION.sub("", t) if HAN_RE.search(t) else t)]
     return kept or words
