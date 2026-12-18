@@ -478,8 +478,23 @@ def test_no_pack_word_is_one_english_hindi_or_malayalam_already_use(code):
 
 # words an earlier draft of Gujarati, Kannada and Odia had, that Hindi, Malayalam or English
 # text already holds: "pan" (the PAN card), "mate", "pain", Hindi "kiye", "mele", "achhi",
-# Malayalam "idu", "ittu". Found by running every fixture line through the readers, base and head.
-EVERYDAY = {"pan", "mate", "pain", "kiye", "mele", "achhi", "idu", "ittu"}
+# Malayalam "idu", "ittu"; and a draft of Sinhala's "api" (the English API: 550 fixture lines lost
+# it from their query words), "ape" and "mata" (Hindi), "ki" (Hindi). Found by running every
+# fixture line through the readers, base and head.
+EVERYDAY = {
+    "pan",
+    "mate",
+    "pain",
+    "kiye",
+    "mele",
+    "achhi",
+    "idu",
+    "ittu",
+    "api",
+    "ape",
+    "mata",
+    "ki",
+}
 
 
 @pytest.mark.parametrize("code", CODES)

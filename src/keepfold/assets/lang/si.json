@@ -59,8 +59,7 @@
     "ekka",
     "ithin",
     "onima",
-    "oyata",
-    "mata"
+    "oyata"
   ],
   "stopwords": {
     "script": [
@@ -120,10 +119,7 @@
     "roman": [
       "mama",
       "mage",
-      "mata",
       "mawa",
-      "api",
-      "ape",
       "apita",
       "oya",
       "oyage",
@@ -160,8 +156,7 @@
       "mata kiyanna",
       "kiyanna balanna",
       "mata mathakada",
-      "mathakada",
-      "ki wathawak"
+      "mathakada"
     ]
   },
   "dates": {
