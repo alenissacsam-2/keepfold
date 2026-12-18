@@ -241,4 +241,21 @@
   .brain-tab[data-full] .stage-title { top: auto; bottom: 20px; }
 }
 @media (forced-colors: active) { .full-btn, .full-find, .full-hints kbd, .full-find kbd { border-color: CanvasText; } }
-.brain-tab[data-full] .brain-insp { top: 60px; max-height: calc(100% - 72px); }
+.brain-tab[data-full] .brain-insp { position: absolute; top: 60px; right: 12px; width: min(340px, calc(100% - 24px)); max-height: calc(100% - 72px); margin: 0; }
+
+/* ---- the toolbar on a phone: two rows that scroll sideways, Look and Spread behind More ---- */
+.tb-rest, .tb-extra { display: contents; }
+.tb-more { display: none; }
+@media (max-width: 640px) {
+  .brain-tools { gap: 8px; }
+  .tb-views, .tb-rest { display: flex; flex: 1 1 100%; flex-wrap: nowrap; gap: 4px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; }
+  .tb-rest { gap: 8px; }
+  .tb-views::-webkit-scrollbar, .tb-rest::-webkit-scrollbar { display: none; }
+  .tb-views > .tb-btn, .tb-rest > .tb-btn, .tb-rest > .tb-group { flex: none; scroll-snap-align: start; white-space: nowrap; }
+  .tb-rest .tb-group { flex-wrap: nowrap; }
+  .tb-more { display: inline-flex; }
+  .tb-extra { display: none; }
+  .tb-extra[data-open] { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .tb-extra .tb-spread { flex: 1 1 100%; margin-left: 0; }
+  .brain-rail { order: 0; } /* the stage follows the toolbar; the filters come after it */
+}

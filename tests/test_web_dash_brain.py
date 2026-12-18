@@ -296,10 +296,10 @@ def test_the_toolbar_has_every_control_and_each_does_what_it_says(tmp_path, url,
                 "titles",
                 "[...document.querySelectorAll('[data-mode]')].map((b) => [b.title, b.getAttribute('aria-keyshortcuts')])",
             ),
-            # the controls share one row; the Spread slider may take a second since Memory joined the modes
+            # the buttons share one row (the Spread slider's place is the 1440 test's)
             E(
                 "one_row",
-                "(() => { const b = [...document.querySelectorAll('#brain-tools > :not(.tb-spread)')].map((e) => e.getBoundingClientRect().top); return Math.max(...b) - Math.min(...b) < 20; })()",
+                "(() => { const b = [...document.querySelectorAll('#brain-tools button')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect().top); return Math.max(...b) - Math.min(...b) < 20; })()",
             ),
             E(
                 "stem",
@@ -367,6 +367,8 @@ def test_the_toolbar_has_every_control_and_each_does_what_it_says(tmp_path, url,
         "Spin",
         "Alive",
         "Unsorted chats",
+        "Full view",
+        "More",  # a phone's; hidden at this width
         "Look",
     ]
     assert v["spread"] == ["0", "100", "5", "0", "Spread topics", "0%"]
@@ -1882,7 +1884,7 @@ def test_the_live_engine_announces_the_keys_help_lists(tmp_path, url, demo):
             "A, M, G and R switch Activity, Mastery, Growth and Memory" in x and "L opens Look" in x
             for x in v["lines"]
         )
-        and len(v["lines"]) == 12
+        and len(v["lines"]) == 13
     )
     assert not any("region" in x.lower() for x in v["lines"] if "brain" in x.lower())
 
@@ -2547,68 +2549,23 @@ def test_the_stage_title_says_your_keepfold_when_the_home_has_no_name(tmp_path, 
 )
 def test_stage_screenshots(tmp_path, url, demo):
     home = {**demo, "owner": {"name": "Alen Issac"}}
+    ids = set(home["brain"]["nodes"]["ids"])
+    concept = next(n["id"] for n in home["graph"]["nodes"] if n["kind"] == "concept" and n["id"] in ids and n["state"])
     to3d = [READY, U("b", BRAIN), tab("brain"), until("!!document.querySelector('.stage-title')"), wait(1500)]
     galaxy = to3d + [click("[data-view='galaxy']"), U("morph", f"{CTL}.morph === 1", 4000), wait(1500)]
+    full = [key("e", "KeyE", 69), U("full", FULL), wait(900)]
     wide = {"sizes": ((1440, 900),), "schemes": ("dark", "light")}
+    dark = {"sizes": ((1440, 900),), "schemes": ("dark",)}
+    phone = {"sizes": ((390, 844),), "schemes": ("dark",)}
     shots(tmp_path, url, home, "stage-brain", to3d, target=".brain-stage", **wide)
     shots(tmp_path, url, home, "stage-galaxy", galaxy, target=".brain-stage", **wide)
-
-
-@pytest.mark.slow
-@pytest.mark.xdist_group("browser")
-def test_the_stage_is_near_black_in_both_themes_and_the_chrome_keeps_the_theme(tmp_path, url, demo):
-    ground = "(() => [getComputedStyle(document.querySelector('.brain-host')).backgroundColor, getComputedStyle(document.body).backgroundColor, getComputedStyle(document.querySelector('.stage-name')).color, getComputedStyle(document.querySelector('.brain-host')).outlineStyle])()"
-    steps = [READY, U("b", BRAIN), tab("brain"), until("!!document.querySelector('.stage-title')")]
-    for scheme in ("light", "dark"):
-        steps += [
-            {"op": "media", "features": [{"name": n, "value": v} for n, v in SCHEMES[scheme]]},
-            wait(300),
-            E(scheme, ground),
-        ]
-    out = run(tmp_path, url, steps, init=app(demo))
-    assert out["errors"] == [], out["errors"]
-    light, dark = out["by"]["light"], out["by"]["dark"]
-    assert light[0] == dark[0] == "rgb(5, 5, 5)"  # a window into the scene, whatever the theme
-    assert light[1] != dark[1]  # the page around it follows the theme
-    assert light[2] == dark[2] and light[2].startswith("rgba(246, 242, 234")  # the title ink sits on the stage, not the page
-
-
-def _point_over(page_id: str) -> str:
-    """JS that moves the pointer over a page in the brain's box (a real pointermove), then waits for the card."""
-    return (
-        "(async () => { const b = document.querySelector('.brain-host').kfBrain, box = document.querySelector('.brain-host [role=application]');"
-        f"  const r = box.getBoundingClientRect(), s = b.screenOf({json.dumps(page_id)});"
-        "  box.dispatchEvent(new PointerEvent('pointermove', { pointerId: 3, clientX: r.left + s.x, clientY: r.top + s.y, bubbles: true, pointerType: 'mouse' }));"
-        "  for (const t0 = performance.now(); !document.querySelector('.brain-tip') && performance.now() - t0 < 3000;) await new Promise((q) => setTimeout(q, 20));"
-        "  return 1; })()"
-    )
-
-
-@pytest.mark.slow
-@pytest.mark.xdist_group("browser")
-def test_the_hover_card_is_a_compact_dark_tag_of_a_title_and_one_meta_line(tmp_path, url, demo):
-    data = json.loads(json.dumps(demo))
-    ids = set(data["brain"]["nodes"]["ids"])
-    node = next(
-        n for n in data["graph"]["nodes"] if n["kind"] == "concept" and n["id"] in ids and n["state"]
-    )
-    page = next(p for p in data["pages"] if p["id"] == node["id"])
-    page["updated"] = page["date"] = "2026-12-15"
-    data["day"] = "2026-12-18"
-    card = (
-        "(() => { const c = document.querySelector('.brain-tip'), s = getComputedStyle(c); return { lines: [...c.children].map((e) => e.textContent),"
-        " title: [c.querySelector('b').textContent, getComputedStyle(c.querySelector('b')).fontWeight], bg: s.backgroundColor, border: [s.borderTopWidth, s.borderTopColor], radius: s.borderTopLeftRadius,"
-        " glyph: !!c.querySelector('.state svg'), hidden: c.getAttribute('aria-hidden') }; })()"
-    )
-    steps = [READY, U("b", BRAIN), tab("brain"), wait(800)]
-    out = run(tmp_path, url, steps + [E("point", _point_over(page["id"])), wait(200), E("card", card)], init=app(data))
-    assert out["errors"] == [], out["errors"]
-    c = out["by"]["card"]
-    assert c["title"] == [page["title"], "600"] and c["hidden"] == "true"
-    assert c["lines"][0] == page["title"]  # the title once
-    assert re.fullmatch(r"Concept, \d+ links?, touched 3 days ago", c["lines"][1]), c["lines"]
-    assert c["glyph"] and len(c["lines"]) == 3  # the concept's state line stays
-    assert (c["bg"], c["border"], c["radius"]) == ("rgba(14, 14, 14, 0.92)", ["1px", "rgb(42, 42, 42)"], "6px")
+    shots(tmp_path, url, home, "full-brain", to3d + full, **wide)
+    shots(tmp_path, url, home, "full-galaxy", galaxy + full, **dark)
+    shots(tmp_path, url, home, "full-drawer", to3d + full + [click("#full-filters"), wait(500)], **dark)
+    shots(tmp_path, url, home, "hover-card", to3d + [E("point", _point_over(concept)), wait(300)], target=".brain-stage", **dark)
+    shots(tmp_path, url, home, "phone", to3d, **phone)
+    shots(tmp_path, url, home, "phone-more", to3d + [click(".tb-more"), wait(300)], **phone)
+    shots(tmp_path, url, home, "phone-full", to3d + full, **phone)
 
 
 # ---- the full view: the stage as an overlay, a search at the top, the filters in a drawer, the keys at the bottom ----
@@ -2787,3 +2744,142 @@ def test_the_full_view_has_no_transition_to_animate_under_reduced_motion(tmp_pat
     assert out["errors"] == [], out["errors"]
     for k in ("off", "on", "drawer"):
         assert all(d == "0s" and a == "none" for d, a in out["by"][k]), (k, out["by"][k])
+
+
+# ---- the toolbar: a phone, and 1440 ----
+
+TOOLS = "(() => { const top = (e) => Math.round(e.getBoundingClientRect().top), v = [...document.querySelectorAll('#brain-tools [data-view]')], r = document.querySelector('#brain-tools .tb-rest'), x = document.querySelector('#tb-extra'), vs = getComputedStyle(document.querySelector('#brain-tools .tb-views')), sp = document.querySelector('.tb-spread'), look = [...document.querySelectorAll('#brain-tools button')].find((b) => b.textContent.trim() === 'Look'), more = document.querySelector('.tb-more'), shown = (e) => !!e && e.getClientRects().length > 0; return { views: v.map(top), rest: [...r.querySelectorAll(':scope > .tb-btn, :scope > .tb-group')].map(top), flow: [vs.flexWrap, vs.overflowX, vs.scrollSnapType], restFlow: [getComputedStyle(r).flexWrap, getComputedStyle(r).overflowX], toolsTop: top(document.querySelector('#brain-tools')), toolsH: Math.round(document.querySelector('#brain-tools').getBoundingClientRect().height), stage: top(document.querySelector('.brain-stagewrap')), tab: top(document.querySelector('#brain-tab')), spread: sp && shown(sp) ? top(sp) : null, look: shown(look), more: shown(more), moreOpen: more.getAttribute('aria-expanded'), extra: shown(x), scrollW: [document.querySelector('#brain-tools .tb-views').scrollWidth <= document.querySelector('#brain-tools .tb-views').clientWidth, r.scrollWidth > r.clientWidth], page: document.documentElement.scrollWidth <= innerWidth }; })()"
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_toolbar_on_a_phone_is_two_scrolling_rows_with_look_and_spread_behind_more(
+    tmp_path, url, demo
+):
+    out = run(
+        tmp_path,
+        url,
+        [
+            READY,
+            U("b", BRAIN),
+            tab("brain"),
+            wait(900),
+            {"op": "viewport", "w": 390, "h": 844},
+            wait(700),
+            E("phone", TOOLS),
+            click(".tb-more"),
+            wait(300),
+            E("open", TOOLS),
+            E("names", "[...document.querySelectorAll('#tb-extra button, #tb-extra input')].map((e) => e.textContent.trim() || e.getAttribute('aria-label'))"),
+            click(".tb-more"),
+            wait(200),
+            E("closed", TOOLS),
+            {"op": "viewport", "w": 1440, "h": 900},
+            wait(700),
+            E("wide", TOOLS),
+        ],
+        init=app(demo),
+    )
+    assert out["errors"] == [], out["errors"]
+    p, o, c, w = (out["by"][k] for k in ("phone", "open", "closed", "wide"))
+    assert len(set(p["views"])) == 1  # the view chips are one row
+    assert p["flow"][0] == "nowrap" and p["flow"][1] == "auto" and "x" in p["flow"][2]  # that scrolls sideways, snapping
+    assert p["restFlow"] == ["nowrap", "auto"] and len(set(p["rest"])) == 1 and p["scrollW"][1]
+    assert p["look"] is False and p["spread"] is None and p["more"] is True and p["moreOpen"] == "false"
+    assert p["toolsH"] <= 90  # two rows
+    assert p["stage"] - p["tab"] <= 120  # the canvas starts right under them
+    assert o["moreOpen"] == "true" and o["look"] is True and o["spread"] is not None
+    assert out["by"]["names"] == ["Look", "Spread topics"]
+    assert c["look"] is False and c["extra"] is False
+    assert p["page"] is True  # nothing makes the page scroll sideways
+    assert w["more"] is False and w["look"] is True  # More is for phones only
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_toolbar_at_1440_is_one_row_with_spread_on_it(tmp_path, url, demo):
+    out = run(
+        tmp_path,
+        url,
+        [READY, U("b", BRAIN), tab("brain"), wait(900), {"op": "viewport", "w": 1440, "h": 900}, wait(700), E("wide", TOOLS),
+         E("full", "[document.querySelector('#brain-full').getBoundingClientRect().width, document.querySelector('#brain-full').textContent.trim(), document.querySelector('#brain-full').getAttribute('aria-pressed')]")],
+        init=app(demo),
+    )
+    assert out["errors"] == [], out["errors"]
+    w = out["by"]["wide"]
+    assert w["spread"] is not None and abs(w["spread"] - w["views"][0]) <= 8  # Spread is on the first row
+    assert w["toolsH"] <= 40 and w["look"] is True
+    assert out["by"]["full"][1:] == ["Full view", "false"]  # the icon alone shows, the name stays
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_legend_of_every_lens_names_the_solid_and_the_faint_rays(tmp_path, url, demo):
+    line = "(() => { const l = document.querySelector('#legend .lg-rays'); return l && [l.textContent, !l.closest('[hidden]')]; })()"
+    steps = [READY, U("b", BRAIN), tab("brain"), wait(900), E("opened", "(() => { const b = document.querySelector('#legend-toggle'); if (b.getAttribute('aria-expanded') !== 'true') b.click(); return 1; })()"), wait(200)]
+    for mode in ("activity", "mastery", "growth", "memory"):
+        steps += [click(f"[data-mode={mode}]"), wait(300), E(mode, line)]
+    steps += [click("[data-view='2d']"), wait(300), E("map", line)]
+    out = run(tmp_path, url, steps, init=app(demo))
+    assert out["errors"] == [], out["errors"]
+    for mode in ("activity", "mastery", "growth", "memory"):
+        assert out["by"][mode] == ["Solid rays: links. Faint rays: similar meaning.", True], mode
+    assert out["by"]["map"] is None  # the rays belong to the 3D views
+
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_stage_is_near_black_in_both_themes_and_the_chrome_keeps_the_theme(tmp_path, url, demo):
+    ground = "(() => [getComputedStyle(document.querySelector('.brain-host')).backgroundColor, getComputedStyle(document.body).backgroundColor, getComputedStyle(document.querySelector('.stage-name')).color, getComputedStyle(document.querySelector('.brain-host')).outlineStyle])()"
+    steps = [READY, U("b", BRAIN), tab("brain"), until("!!document.querySelector('.stage-title')")]
+    for scheme in ("light", "dark"):
+        steps += [
+            {"op": "media", "features": [{"name": n, "value": v} for n, v in SCHEMES[scheme]]},
+            wait(300),
+            E(scheme, ground),
+        ]
+    out = run(tmp_path, url, steps, init=app(demo))
+    assert out["errors"] == [], out["errors"]
+    light, dark = out["by"]["light"], out["by"]["dark"]
+    assert light[0] == dark[0] == "rgb(5, 5, 5)"  # a window into the scene, whatever the theme
+    assert light[1] != dark[1]  # the page around it follows the theme
+    assert light[2] == dark[2] and light[2].startswith("rgba(246, 242, 234")  # the title ink sits on the stage, not the page
+
+
+def _point_over(page_id: str) -> str:
+    """JS that moves the pointer over a page in the brain's box (a real pointermove), then waits for the card."""
+    return (
+        "(async () => { const b = document.querySelector('.brain-host').kfBrain, box = document.querySelector('.brain-host [role=application]');"
+        f"  const r = box.getBoundingClientRect(), s = b.screenOf({json.dumps(page_id)});"
+        "  box.dispatchEvent(new PointerEvent('pointermove', { pointerId: 3, clientX: r.left + s.x, clientY: r.top + s.y, bubbles: true, pointerType: 'mouse' }));"
+        "  for (const t0 = performance.now(); !document.querySelector('.brain-tip') && performance.now() - t0 < 3000;) await new Promise((q) => setTimeout(q, 20));"
+        "  return 1; })()"
+    )
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_hover_card_is_a_compact_dark_tag_of_a_title_and_one_meta_line(tmp_path, url, demo):
+    data = json.loads(json.dumps(demo))
+    ids = set(data["brain"]["nodes"]["ids"])
+    node = next(
+        n for n in data["graph"]["nodes"] if n["kind"] == "concept" and n["id"] in ids and n["state"]
+    )
+    page = next(p for p in data["pages"] if p["id"] == node["id"])
+    page["updated"] = page["date"] = "2026-12-15"
+    data["day"] = "2026-12-18"
+    card = (
+        "(() => { const c = document.querySelector('.brain-tip'), s = getComputedStyle(c); return { lines: [...c.children].map((e) => e.textContent),"
+        " title: [c.querySelector('b').textContent, getComputedStyle(c.querySelector('b')).fontWeight], bg: s.backgroundColor, border: [s.borderTopWidth, s.borderTopColor], radius: s.borderTopLeftRadius,"
+        " glyph: !!c.querySelector('.state svg'), hidden: c.getAttribute('aria-hidden') }; })()"
+    )
+    steps = [READY, U("b", BRAIN), tab("brain"), wait(800)]
+    out = run(tmp_path, url, steps + [E("point", _point_over(page["id"])), wait(200), E("card", card)], init=app(data))
+    assert out["errors"] == [], out["errors"]
+    c = out["by"]["card"]
+    assert c["title"] == [page["title"], "600"] and c["hidden"] == "true"
+    assert c["lines"][0] == page["title"]  # the title once
+    assert re.fullmatch(r"Concept, \d+ links?, touched 3 days ago", c["lines"][1]), c["lines"]
+    assert c["glyph"] and len(c["lines"]) == 3  # the concept's state line stays
+    assert (c["bg"], c["border"], c["radius"]) == ("rgba(14, 14, 14, 0.92)", ["1px", "rgb(42, 42, 42)"], "6px")
