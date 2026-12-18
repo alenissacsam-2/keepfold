@@ -180,7 +180,7 @@ def test_the_stage_is_dark_and_takes_the_dark_data_set():
     for d in DATA:  # the brain's marks on the stage ground, in either theme
         assert ratio(stage[d], LIGHT["stage"]) >= MARK
         assert ratio(stage[d], DARK["stage"]) >= MARK
-    assert LIGHT["stage"] == DARK["stage"] == "#1b1917"
+    assert LIGHT["stage"] == DARK["stage"] == "#050505"
 
 
 def test_crease_is_a_fold_line_so_it_is_not_text_contrast_and_never_a_text_colour():

@@ -2550,3 +2550,22 @@ def test_stage_screenshots(tmp_path, url, demo):
     wide = {"sizes": ((1440, 900),), "schemes": ("dark", "light")}
     shots(tmp_path, url, home, "stage-brain", to3d, target=".brain-stage", **wide)
     shots(tmp_path, url, home, "stage-galaxy", galaxy, target=".brain-stage", **wide)
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_stage_is_near_black_in_both_themes_and_the_chrome_keeps_the_theme(tmp_path, url, demo):
+    ground = "(() => [getComputedStyle(document.querySelector('.brain-host')).backgroundColor, getComputedStyle(document.body).backgroundColor, getComputedStyle(document.querySelector('.stage-name')).color, getComputedStyle(document.querySelector('.brain-host')).outlineStyle])()"
+    steps = [READY, U("b", BRAIN), tab("brain"), until("!!document.querySelector('.stage-title')")]
+    for scheme in ("light", "dark"):
+        steps += [
+            {"op": "media", "features": [{"name": n, "value": v} for n, v in SCHEMES[scheme]]},
+            wait(300),
+            E(scheme, ground),
+        ]
+    out = run(tmp_path, url, steps, init=app(demo))
+    assert out["errors"] == [], out["errors"]
+    light, dark = out["by"]["light"], out["by"]["dark"]
+    assert light[0] == dark[0] == "rgb(5, 5, 5)"  # a window into the scene, whatever the theme
+    assert light[1] != dark[1]  # the page around it follows the theme
+    assert light[2] == dark[2] and light[2].startswith("rgba(246, 242, 234")  # the title ink sits on the stage, not the page

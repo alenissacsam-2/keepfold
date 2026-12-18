@@ -82,7 +82,7 @@
   --color-data-6: #966800;  /* ochre */
   --color-data-7: #00887b;  /* teal */
   --color-data-8: #7163b2;  /* lilac */
-  --color-stage: #1b1917;   /* the brain stage: inside the box, in both themes */
+  --color-stage: #050505;   /* the brain stage: near-black in both themes, a window into the scene; the chrome around it keeps the theme */
 
   /* One face. Hierarchy comes from scale and width (--w-*); Hindi and Malayalam fall through to Anek. */
   --font-sans: "Mona Sans", "Anek Devanagari", "Anek Malayalam", system-ui, sans-serif;
