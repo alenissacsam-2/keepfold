@@ -29,8 +29,9 @@
   // important; SQ_RECENT: a recent page or a search match draws this much larger; SQ_LIFT: how far a topic's colour is
   // pulled toward INK, so the topic is a hint of hue on a white square (a lens colour is not pulled)
   // SQ_CURVE: the exponent of importance in the size (most pages stay near the least size); SQ_FLOOR: the least size a
-  // crowded vault shrinks to (the least size is SQ_MIN up to SQ_CROWD pages, then falls with their square root).
-  const SQ_MIN = 3, SQ_MAX = 6, SQ_RECENT = 1.25, SQ_LIFT = 0.8, SQ_CURVE = 4, SQ_FLOOR = 1.8, SQ_CROWD = 1000;
+  // crowded vault shrinks to, the dust's largest point (the least size is SQ_MIN up to SQ_CROWD pages, then falls with their
+  // square root), so a page is never smaller than the dust.
+  const SQ_MIN = 3, SQ_MAX = 6, SQ_RECENT = 1.25, SQ_LIFT = 0.8, SQ_CURVE = 4, SQ_FLOOR = 2.4, SQ_CROWD = 1000;
   // Per-version look: shell rim, point sizes (px), core whitening, corona, bloom threshold and gain.
   const LOOK2 = { rimPow: 3, rimK: 1.8, rimA: 1, back: 1, minS: 2, maxS: 7.5, coreW: 0, corona: 0.35, thr: 0, bloomK: 0.9, moat: 0, halo: 0.6 };
   const LOOK3 = { rimPow: 2.5, rimK: 0.6, rimA: 0.22, back: 0.5, minS: 1.5, maxS: 36, coreW: 0.55, corona: 0.14, thr: 0.6, bloomK: 0.9, moat: 0.55, halo: 0.28 };
@@ -179,7 +180,7 @@
   // is about 6 degrees a second). Dusk is Night with the violet haze.
   const NIGHT = { shell: 'dust', shellStrength: 0.9, nodeScale: 1, sizeContrast: 1.3, hubBodies: false, nodeGlow: 0.3, dof: 0,
     links: true, similar: true, fibreBrightness: 0.35, fibreWidth: 0.6, bundling: 0.5, shimmer: false, dendrites: false,
-    tightness: 0.1, spread: 1, palette: 'topic', saturation: 0.15, bloom: 0.35, fog: 0.35, background: 'black', nebula: 0,
+    tightness: 0.1, spread: 1, palette: 'topic', saturation: 0.15, bloom: 0.35, fog: 0.15, background: 'black', nebula: 0,
     vignette: 0.35, alive: true, aliveRate: 0.4, spinSpeed: 0.1, labels: 'atlas', marks: 'square', haze: 'warm' };
   // the Night overview cameras: a lateral view a little above the brain's side (pitch about 0.18 rad), the brain
   // filling `fillW` of the stage width; the galaxy seen at a grazing pitch of about 0.3 rad (GAL_PITCH)
@@ -380,11 +381,12 @@ void main() { o = vec4(texture(uTex, vT).rgb * uK, 0.0); }`;
   // and a 4x4 ordered dither of half a level, which keeps soft glows from banding
   const TONE_FS = `#version 300 es
 precision highp float;
-in vec2 vT; uniform sampler2D uScene, uBloom; uniform float uK, uVig, uLift; out vec4 o;
+in vec2 vT; uniform sampler2D uScene, uBloom; uniform float uK, uVig, uLift, uPlain; out vec4 o;
 const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
 void main() {
   vec3 c = texture(uScene, vT).rgb + texture(uBloom, vT).rgb * uK;
   float m = max(max(c.r, c.g), c.b), t = m < 0.55 ? m : 0.55 + 0.4 * (1.0 - exp((0.55 - m) / 0.4));
+  t = mix(t, min(m, 1.0), uPlain);  // the night look keeps its whites white: no compression
   c = m > 0.0 ? c * (t / m) : c;
   float luma = dot(c, vec3(0.2126, 0.7152, 0.0722)), sat = max(max(c.r, c.g), c.b) - min(min(c.r, c.g), c.b);
   c = max(mix(vec3(luma), c, 1.0 + 0.15 * (1.0 - clamp(sat * 2.0, 0.0, 1.0))), 0.0);
@@ -429,7 +431,7 @@ void main() {
   float n = 0.7 * vnoise(aPos * 6.0) + 0.3 * vnoise(aPos * 13.0 + 7.3);
   float fold = 0.04 + 0.96 * smoothstep(0.04, 0.17, abs(n - 0.5));
   float soft = 3.0 * uK * near * (0.9 * fold * smoothstep(0.0, 0.4, fc) + pow(g, 4.0) * (0.4 + 0.6 * fold)) * mix(0.8, 0.55 + 0.45 * sin(ph), uTwinkle) * uDens;
-  float lit = 0.12 + 0.88 * smoothstep(-0.05, 0.45, fc), hard = uK * near * (lit + 0.25 * pow(g, 4.0)) * mix(1.0, 0.8 + 0.2 * sin(ph), uTwinkle);
+  float lit = 0.06 + 0.94 * smoothstep(-0.05, 0.45, fc), hard = uK * near * (lit + 0.25 * pow(g, 4.0)) * mix(1.0, 0.8 + 0.2 * sin(ph), uTwinkle);
   vA = c.w < 0.05 ? 0.0 : min(uCap, mix(soft, hard, uCrisp));
   float far = smoothstep(1.2, 3.2, eye);
   gl_PointSize = mix((1.4 + 1.4 * aSeed) * (1.0 + 0.4 * far), 1.2 + 1.2 * aSeed, uCrisp) * uDpr;
@@ -1331,6 +1333,7 @@ void main() {
         gl.uniform1f(toneP.u.uK, C.glow ? K.bloomK * F.bloom : 0);
         gl.uniform1f(toneP.u.uVig, F.vig);
         gl.uniform1f(toneP.u.uLift, F.lift);
+        gl.uniform1f(toneP.u.uPlain, F.night);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
       gl.disable(gl.BLEND);
@@ -1739,8 +1742,8 @@ void main() {
         const i = ORD[q];
         if (KEY[i] !== cur) { flush(cur); cur = KEY[i]; ctx.beginPath(); }
         const r = SR[i];
-        // sub-1.5 px dots raster far faster as squares and look the same
-        if (r < 1.5 && !((cur % (8 * NP) / NP | 0) % 2)) ctx.rect(SX[i] - r * 0.9, SY[i] - r * 0.9, r * 1.8, r * 1.8);
+        // sub-1.5 px dots raster far faster as squares and look the same; the night look's pages are squares at any size
+        if ((r < 1.5 || F.squares) && !((cur % (8 * NP) / NP | 0) % 2)) { const h = F.squares ? r : r * 0.9; ctx.rect(SX[i] - h, SY[i] - h, h * 2, h * 2); }
         else { ctx.moveTo(SX[i] + r, SY[i]); ctx.arc(SX[i], SY[i], r, 0, TAU); }
       }
       flush(cur);
@@ -1843,7 +1846,7 @@ void main() {
   // streams with real dark gaps along the field's zero lines (k: stream count, thr: gap width; kept share about
   // 1 - 2 asin(thr) / pi). The cerebellum (low and behind: below `cbY` and `cbZ` of the shell's box) has parallel folia,
   // `folia` half-periods a unit of height, a little wavy; the stem stub (below `stemY`) keeps only a `stem` share of its points.
-  const GYRI = { k: 8, freq: 3.6, warp: 0.35, thr: 0.7, folia: 50, cbY: 0.44, cbZ: 0.39, stemY: 0.17, stem: 0.3, tries: 12 };
+  const GYRI = { k: 8, freq: 3.6, warp: 0.35, thr: 0.8, folia: 50, cbY: 0.44, cbZ: 0.39, stemY: 0.17, stem: 0.3, tries: 12 };
   const lat = (x, y, z) => {  // a hash of one lattice point, 0 to 1
     let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1274126177);
     h = Math.imul(h ^ (h >>> 13), 1103515245);
@@ -2842,6 +2845,7 @@ void main() {
     // node size in px at the reference depth: [scale, base, amplitude, hub bodies] (the shader's uSize)
     const sizeU = () => (V3 ? [SV.nodeScale, 3 + Math.max(0, 1 - SV.contrast), 16 * SV.contrast, SV.hub] : [1, 2.5, 5, 0]);
     const sizeOf = (i) => {
+      if (crisp(style)) return (HUB[i] ? SQSIZE[1] : SQSIZE[0] + (SQSIZE[1] - SQSIZE[0]) * Math.pow(Q[i], SQ_CURVE)) * SV.nodeScale;  // a square's side
       const u = sizeU(), K = V3 ? LOOK3 : LOOK2;
       let b = u[0] * (u[1] + u[2] * Math.pow(Q[i], 20));
       if (HUB[i]) b = Math.max(b, u[0] * u[1] * (1.6 + 0.4 * Q[i])) * (V3 ? SV.hubK : 1);
@@ -2878,7 +2882,7 @@ void main() {
         }
         if (R && R.kind === 'canvas') for (let f = 0; f < NF; f++) ctlT(f, TFC, f * 3);
       }
-      const sk = SV.nodeScale.toFixed(4) + ',' + SV.contrast.toFixed(4) + ',' + SV.hubK.toFixed(4);
+      const sk = SV.nodeScale.toFixed(4) + ',' + SV.contrast.toFixed(4) + ',' + SV.hubK.toFixed(4) + ',' + (crisp(style) ? 1 : 0);
       if (sk !== sizeKey) { sizeKey = sk; for (let i = 0; i < N; i++) SZ[i] = sizeOf(i); if (R) R.setPoints(); }
     }
     // a fibre's arranged control point, re-weighted toward the straight midpoint by `bundling`
