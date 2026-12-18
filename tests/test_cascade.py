@@ -10,7 +10,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from keepfold import cascade, cli, implicit, semantic
+from keepfold import callgate, cascade, cli, implicit, semantic
 from keepfold.events import EventLog
 from keepfold.mcp_server import Keepfold
 from keepfold.vault import Vault
@@ -671,3 +671,63 @@ def test_a_plain_line_that_starts_with_the_dropped_name_is_still_a_dependent():
     )
     assert list(cascade.chat_pages(notes)) == ["chat-1"]
     assert not cascade.chat_lines(notes)[1].keys  # control: it was a light line
+
+
+# ---- the background fold rests for a running tool call (callgate) -------------------------------
+
+
+@pytest.fixture
+def rests(monkeypatch):
+    """The rests taken, counted; none really sleeps."""
+    got: list[float] = []
+    monkeypatch.setattr(callgate, "sleep", got.append)
+    return got
+
+
+def _trip_chats():
+    trip, hotel, moved = FORMS["en"]
+    return _chat(("2026-04-20", [trip]), ("2026-05-25", [hotel]), ("2026-06-15", [moved]))
+
+
+def test_a_background_chat_fold_rests_for_a_running_call_and_finds_the_same_flags(rests):
+    notes = _trip_chats()
+    plain = cascade.chat_pages(notes)
+    assert plain and rests == []  # no call running: no rest
+    with callgate.background():
+        assert cascade.chat_pages(notes) == plain and rests == []  # a background thread, no call
+        with callgate.running():
+            assert cascade.chat_pages(notes) == plain
+    assert rests
+
+
+def test_a_chat_fold_on_a_callers_thread_never_rests(rests):
+    with callgate.running():  # a read's own fold: resting would only delay the call
+        assert cascade.chat_pages(_trip_chats())
+    assert rests == []
+
+
+class _Resources:
+    """An index that holds `n` resource pages, and the fold a ChatFlags runs on them."""
+
+    gen = 1
+
+    def __init__(self, n):
+        self._notes = {f"r{i}": {"kind": "resource"} for i in range(n)}
+
+
+def _flags_fold(seen):
+    def fold(index, stop):
+        seen.append(callgate.is_background())
+        return {}
+
+    return fold
+
+
+def test_the_chat_flags_thread_is_background_and_a_small_vaults_read_is_not():
+    seen: list[bool] = []
+    big = cascade.ChatFlags(_Resources(cascade.CHAT_SYNC_MAX + 1), "v", _flags_fold(seen))
+    big.get()
+    big._thread.join(10)
+    small = cascade.ChatFlags(_Resources(2), "v", _flags_fold(seen))
+    small.get()
+    assert seen == [True, False] and not callgate.is_background()
