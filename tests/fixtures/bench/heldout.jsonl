@@ -118,3 +118,8 @@
 {"id": "h-pa-03", "q": "ਲੱਸੀ ਦੀ ਦੁਕਾਨ ਉੱਤੇ ਦਿਹਾੜੀ ਕਿੰਨੀ ਮਿਲੇਗੀ", "lang": "pa", "script": "guru", "type": "topic", "rel": {"n-pa-010": 2}}
 {"id": "h-pa-04", "q": "ludhiane ton kambal kinne da milda hai", "lang": "pa", "script": "roman", "type": "topic", "rel": {"n-pa-013": 2}}
 {"id": "h-pa-05", "q": "ਰੋਲ ਨੰਬਰ ਸਲਿੱਪ ਕਿੱਥੋਂ ਮਿਲੇਗੀ", "lang": "pa", "script": "guru", "type": "topic", "rel": {"n-pa-015": 2}}
+{"id": "h-si-01", "q": "විභාග ශාලාවට ගෙනියන්න ඕන දේවල් මොනවාද", "lang": "si", "script": "sinh", "type": "topic", "rel": {"n-si-001": 2}}
+{"id": "h-si-02", "q": "nivasikagaraye redi wedala dagannada thiyenne koheda", "lang": "si", "script": "roman", "type": "topic", "rel": {"n-si-002": 2}}
+{"id": "h-si-03", "q": "ත්‍රිකෝණමිතියේ සූත්‍ර මතක තියාගන්න ඕන කොහොමද", "lang": "si", "script": "sinh", "type": "topic", "rel": {"n-si-011": 2}}
+{"id": "h-si-04", "q": "amma ge behethwala genna yanna one ousadalaya koheda", "lang": "si", "script": "roman", "type": "topic", "rel": {"n-si-015": 2}}
+{"id": "h-si-05", "q": "විශ්වවිද්‍යාල ක්‍රිකට් කණ්ඩායමේ පුහුණුව පටන් ගන්නේ කීයටද", "lang": "si", "script": "sinh", "type": "topic", "rel": {"n-si-009": 2}}

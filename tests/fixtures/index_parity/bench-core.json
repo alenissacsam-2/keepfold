@@ -1,6 +1,7 @@
 {
 "ids": {
 "cascade": [],
+"cover-phon:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද": [],
 "cover-phon:KSRTC ticket cancel cheythal refund kittumo": [],
 "cover-phon:Kerala fish curry with kudampuli": [],
 "cover-phon:bike ka mileage kaise badhaye": [],
@@ -79,11 +80,14 @@
 "cover-phon:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം": [],
 "cover-phon:മാല": [],
 "cover-phon:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [],
+"cover-phon:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද": [],
+"cover-phon:පොල් සම්බෝල හදන්නේ කොහොමද": [],
 "cover-phon:我怎么用动态规划求背包问题": [],
 "cover-phon:数据结构": [],
 "cover-phon:數據庫索引": [],
 "cover-phon:缓存穿透": [],
 "cover-phon:虚拟内存缺页是怎么回事": [],
+"cover:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද": [],
 "cover:KSRTC ticket cancel cheythal refund kittumo": [],
 "cover:Kerala fish curry with kudampuli": [],
 "cover:bike ka mileage kaise badhaye": [],
@@ -162,6 +166,8 @@
 "cover:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം": [],
 "cover:മാല": [],
 "cover:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [],
+"cover:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද": [],
+"cover:පොල් සම්බෝල හදන්නේ කොහොමද": [],
 "cover:我怎么用动态规划求背包问题": [],
 "cover:数据结构": [],
 "cover:數據庫索引": [],
@@ -180,9 +186,9 @@
 "edges:c-ml-013": [],
 "edges:c-ne-001": [],
 "edges:c-or-004": [],
-"edges:c-ta-003": [],
-"edges:c-ur-002": [],
-"edges:c-zh-005": [],
+"edges:c-si-003": [],
+"edges:c-te-002": [],
+"edges:c-zh-001": [],
 "edges:health": [],
 "edges:hush": [],
 "edges:hush-c1": [],
@@ -190,41 +196,44 @@
 "edges:hush.slip": [],
 "edges:hush.sub": [],
 "edges:links-to-me": [],
-"edges:n-bn-004": [],
-"edges:n-bn-011": [],
-"edges:n-en-002": [],
-"edges:n-en-009": [],
-"edges:n-en-016": [],
-"edges:n-en-023": [],
-"edges:n-en-030": [],
-"edges:n-en-037": [],
-"edges:n-en-044": [],
-"edges:n-en-051": [],
-"edges:n-en-058": [],
-"edges:n-en-ne-01": [],
-"edges:n-gu-002": [],
-"edges:n-gu-009": [],
-"edges:n-gu-016": [],
-"edges:n-hi-007": [],
-"edges:n-hi-014": [],
-"edges:n-hi-021": [],
-"edges:n-hi-028": [],
-"edges:n-kn-003": [],
-"edges:n-kn-010": [],
-"edges:n-ml-001": [],
-"edges:n-ml-008": [],
-"edges:n-ml-015": [],
-"edges:n-ml-022": [],
-"edges:n-ml-029": [],
-"edges:n-mr-006": [],
-"edges:n-mr-013": [],
-"edges:n-ne-004": [],
-"edges:n-ne-011": [],
-"edges:n-or-002": [],
-"edges:n-or-009": [],
-"edges:n-or-016": [],
-"edges:n-pa-007": [],
-"edges:n-pa-014": [],
+"edges:n-ar-002": [],
+"edges:n-bn-007": [],
+"edges:n-bn-014": [],
+"edges:n-en-005": [],
+"edges:n-en-012": [],
+"edges:n-en-019": [],
+"edges:n-en-026": [],
+"edges:n-en-033": [],
+"edges:n-en-040": [],
+"edges:n-en-047": [],
+"edges:n-en-054": [],
+"edges:n-en-bn-01": [],
+"edges:n-en-si-01": [],
+"edges:n-gu-004": [],
+"edges:n-gu-011": [],
+"edges:n-hi-002": [],
+"edges:n-hi-009": [],
+"edges:n-hi-016": [],
+"edges:n-hi-023": [],
+"edges:n-hi-030": [],
+"edges:n-kn-005": [],
+"edges:n-kn-012": [],
+"edges:n-ml-003": [],
+"edges:n-ml-010": [],
+"edges:n-ml-017": [],
+"edges:n-ml-024": [],
+"edges:n-mr-001": [],
+"edges:n-mr-008": [],
+"edges:n-mr-015": [],
+"edges:n-ne-006": [],
+"edges:n-ne-013": [],
+"edges:n-or-004": [],
+"edges:n-or-011": [],
+"edges:n-pa-002": [],
+"edges:n-pa-009": [],
+"edges:n-pa-016": [],
+"edges:n-si-007": [],
+"edges:n-si-014": [],
 "edges:n-ta-005": [],
 "edges:n-ta-012": [],
 "edges:n-te-003": [],
@@ -1152,6 +1161,10 @@
 "n-en-pa-01"
 ],
 [
+"notes/n-en-si-01.md",
+"n-en-si-01"
+],
+[
 "notes/n-en-ta-01.md",
 "n-en-ta-01"
 ],
@@ -1794,6 +1807,70 @@
 [
 "notes/n-pa-016.md",
 "n-pa-016"
+],
+[
+"notes/n-si-001.md",
+"n-si-001"
+],
+[
+"notes/n-si-002.md",
+"n-si-002"
+],
+[
+"notes/n-si-003.md",
+"n-si-003"
+],
+[
+"notes/n-si-004.md",
+"n-si-004"
+],
+[
+"notes/n-si-005.md",
+"n-si-005"
+],
+[
+"notes/n-si-006.md",
+"n-si-006"
+],
+[
+"notes/n-si-007.md",
+"n-si-007"
+],
+[
+"notes/n-si-008.md",
+"n-si-008"
+],
+[
+"notes/n-si-009.md",
+"n-si-009"
+],
+[
+"notes/n-si-010.md",
+"n-si-010"
+],
+[
+"notes/n-si-011.md",
+"n-si-011"
+],
+[
+"notes/n-si-012.md",
+"n-si-012"
+],
+[
+"notes/n-si-013.md",
+"n-si-013"
+],
+[
+"notes/n-si-014.md",
+"n-si-014"
+],
+[
+"notes/n-si-015.md",
+"n-si-015"
+],
+[
+"notes/n-si-016.md",
+"n-si-016"
 ],
 [
 "notes/n-ta-001.md",
@@ -2464,6 +2541,22 @@
 "c-pa-004"
 ],
 [
+"resources/c-si-001.md",
+"c-si-001"
+],
+[
+"resources/c-si-002.md",
+"c-si-002"
+],
+[
+"resources/c-si-003.md",
+"c-si-003"
+],
+[
+"resources/c-si-004.md",
+"c-si-004"
+],
+[
 "resources/c-ta-001.md",
 "c-ta-001"
 ],
@@ -2536,6 +2629,7 @@
 "c-zh-006"
 ]
 ],
+"find::2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද": [],
 "find::KSRTC ticket cancel cheythal refund kittumo": [],
 "find::Kerala fish curry with kudampuli": [],
 "find::bike ka mileage kaise badhaye": [],
@@ -2614,11 +2708,14 @@
 "find::പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം": [],
 "find::മാല": [],
 "find::മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [],
+"find::කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද": [],
+"find::පොල් සම්බෝල හදන්නේ කොහොමද": [],
 "find::我怎么用动态规划求背包问题": [],
 "find::数据结构": [],
 "find::數據庫索引": [],
 "find::缓存穿透": [],
 "find::虚拟内存缺页是怎么回事": [],
+"find:any:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද": [],
 "find:any:KSRTC ticket cancel cheythal refund kittumo": [],
 "find:any:Kerala fish curry with kudampuli": [],
 "find:any:bike ka mileage kaise badhaye": [],
@@ -2697,11 +2794,14 @@
 "find:any:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം": [],
 "find:any:മാല": [],
 "find:any:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [],
+"find:any:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද": [],
+"find:any:පොල් සම්බෝල හදන්නේ කොහොමද": [],
 "find:any:我怎么用动态规划求背包问题": [],
 "find:any:数据结构": [],
 "find:any:數據庫索引": [],
 "find:any:缓存穿透": [],
 "find:any:虚拟内存缺页是怎么回事": [],
+"find:concept:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද": [],
 "find:concept:KSRTC ticket cancel cheythal refund kittumo": [],
 "find:concept:Kerala fish curry with kudampuli": [],
 "find:concept:bike ka mileage kaise badhaye": [],
@@ -2780,11 +2880,14 @@
 "find:concept:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം": [],
 "find:concept:മാല": [],
 "find:concept:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [],
+"find:concept:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද": [],
+"find:concept:පොල් සම්බෝල හදන්නේ කොහොමද": [],
 "find:concept:我怎么用动态规划求背包问题": [],
 "find:concept:数据结构": [],
 "find:concept:數據庫索引": [],
 "find:concept:缓存穿透": [],
 "find:concept:虚拟内存缺页是怎么回事": [],
+"find:note:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද": [],
 "find:note:KSRTC ticket cancel cheythal refund kittumo": [],
 "find:note:Kerala fish curry with kudampuli": [],
 "find:note:bike ka mileage kaise badhaye": [],
@@ -2863,11 +2966,14 @@
 "find:note:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം": [],
 "find:note:മാല": [],
 "find:note:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [],
+"find:note:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද": [],
+"find:note:පොල් සම්බෝල හදන්නේ කොහොමද": [],
 "find:note:我怎么用动态规划求背包问题": [],
 "find:note:数据结构": [],
 "find:note:數據庫索引": [],
 "find:note:缓存穿透": [],
 "find:note:虚拟内存缺页是怎么回事": [],
+"find:syntax:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද": [],
 "find:syntax:KSRTC ticket cancel cheythal refund kittumo": [],
 "find:syntax:Kerala fish curry with kudampuli": [],
 "find:syntax:bike ka mileage kaise badhaye": [],
@@ -2946,6 +3052,8 @@
 "find:syntax:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം": [],
 "find:syntax:മാല": [],
 "find:syntax:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [],
+"find:syntax:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද": [],
+"find:syntax:පොල් සම්බෝල හදන්නේ කොහොමද": [],
 "find:syntax:我怎么用动态规划求背包问题": [],
 "find:syntax:数据结构": [],
 "find:syntax:數據庫索引": [],
@@ -2955,6 +3063,7 @@
 "hush"
 ],
 "harvest": [],
+"kw:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද": [],
 "kw:KSRTC ticket cancel cheythal refund kittumo": [],
 "kw:Kerala fish curry with kudampuli": [],
 "kw:bike ka mileage kaise badhaye": [],
@@ -3033,6 +3142,8 @@
 "kw:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം": [],
 "kw:മാല": [],
 "kw:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [],
+"kw:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද": [],
+"kw:පොල් සම්බෝල හදන්නේ කොහොමද": [],
 "kw:我怎么用动态规划求背包问题": [],
 "kw:数据结构": [],
 "kw:數據庫索引": [],
@@ -3051,9 +3162,9 @@
 "mistakes:c-ml-013": [],
 "mistakes:c-ne-001": [],
 "mistakes:c-or-004": [],
-"mistakes:c-ta-003": [],
-"mistakes:c-ur-002": [],
-"mistakes:c-zh-005": [],
+"mistakes:c-si-003": [],
+"mistakes:c-te-002": [],
+"mistakes:c-zh-001": [],
 "mistakes:health": [],
 "mistakes:hush": [],
 "mistakes:hush-c1": [],
@@ -3061,41 +3172,44 @@
 "mistakes:hush.slip": [],
 "mistakes:hush.sub": [],
 "mistakes:links-to-me": [],
-"mistakes:n-bn-004": [],
-"mistakes:n-bn-011": [],
-"mistakes:n-en-002": [],
-"mistakes:n-en-009": [],
-"mistakes:n-en-016": [],
-"mistakes:n-en-023": [],
-"mistakes:n-en-030": [],
-"mistakes:n-en-037": [],
-"mistakes:n-en-044": [],
-"mistakes:n-en-051": [],
-"mistakes:n-en-058": [],
-"mistakes:n-en-ne-01": [],
-"mistakes:n-gu-002": [],
-"mistakes:n-gu-009": [],
-"mistakes:n-gu-016": [],
-"mistakes:n-hi-007": [],
-"mistakes:n-hi-014": [],
-"mistakes:n-hi-021": [],
-"mistakes:n-hi-028": [],
-"mistakes:n-kn-003": [],
-"mistakes:n-kn-010": [],
-"mistakes:n-ml-001": [],
-"mistakes:n-ml-008": [],
-"mistakes:n-ml-015": [],
-"mistakes:n-ml-022": [],
-"mistakes:n-ml-029": [],
-"mistakes:n-mr-006": [],
-"mistakes:n-mr-013": [],
-"mistakes:n-ne-004": [],
-"mistakes:n-ne-011": [],
-"mistakes:n-or-002": [],
-"mistakes:n-or-009": [],
-"mistakes:n-or-016": [],
-"mistakes:n-pa-007": [],
-"mistakes:n-pa-014": [],
+"mistakes:n-ar-002": [],
+"mistakes:n-bn-007": [],
+"mistakes:n-bn-014": [],
+"mistakes:n-en-005": [],
+"mistakes:n-en-012": [],
+"mistakes:n-en-019": [],
+"mistakes:n-en-026": [],
+"mistakes:n-en-033": [],
+"mistakes:n-en-040": [],
+"mistakes:n-en-047": [],
+"mistakes:n-en-054": [],
+"mistakes:n-en-bn-01": [],
+"mistakes:n-en-si-01": [],
+"mistakes:n-gu-004": [],
+"mistakes:n-gu-011": [],
+"mistakes:n-hi-002": [],
+"mistakes:n-hi-009": [],
+"mistakes:n-hi-016": [],
+"mistakes:n-hi-023": [],
+"mistakes:n-hi-030": [],
+"mistakes:n-kn-005": [],
+"mistakes:n-kn-012": [],
+"mistakes:n-ml-003": [],
+"mistakes:n-ml-010": [],
+"mistakes:n-ml-017": [],
+"mistakes:n-ml-024": [],
+"mistakes:n-mr-001": [],
+"mistakes:n-mr-008": [],
+"mistakes:n-mr-015": [],
+"mistakes:n-ne-006": [],
+"mistakes:n-ne-013": [],
+"mistakes:n-or-004": [],
+"mistakes:n-or-011": [],
+"mistakes:n-pa-002": [],
+"mistakes:n-pa-009": [],
+"mistakes:n-pa-016": [],
+"mistakes:n-si-007": [],
+"mistakes:n-si-014": [],
 "mistakes:n-ta-005": [],
 "mistakes:n-ta-012": [],
 "mistakes:n-te-003": [],
@@ -3146,9 +3260,9 @@
 "neighbours:c-ml-013": [],
 "neighbours:c-ne-001": [],
 "neighbours:c-or-004": [],
-"neighbours:c-ta-003": [],
-"neighbours:c-ur-002": [],
-"neighbours:c-zh-005": [],
+"neighbours:c-si-003": [],
+"neighbours:c-te-002": [],
+"neighbours:c-zh-001": [],
 "neighbours:health": [],
 "neighbours:hush": [],
 "neighbours:hush-c1": [],
@@ -3156,24 +3270,25 @@
 "neighbours:hush.slip": [],
 "neighbours:hush.sub": [],
 "neighbours:links-to-me": [],
-"neighbours:n-bn-004": [],
-"neighbours:n-bn-011": [],
-"neighbours:n-en-002": [],
-"neighbours:n-en-009": [],
-"neighbours:n-en-016": [],
-"neighbours:n-en-023": [],
-"neighbours:n-en-030": [],
-"neighbours:n-en-037": [],
-"neighbours:n-en-044": [],
-"neighbours:n-en-051": [],
-"neighbours:n-en-058": [],
-"neighbours:n-en-ne-01": [],
-"neighbours:n-gu-002": [],
-"neighbours:n-gu-009": [],
-"neighbours:n-gu-016": [],
-"neighbours:n-hi-007": [],
-"neighbours:n-hi-014": [],
+"neighbours:n-ar-002": [],
+"neighbours:n-bn-007": [],
+"neighbours:n-bn-014": [],
+"neighbours:n-en-005": [],
+"neighbours:n-en-012": [],
+"neighbours:n-en-019": [],
+"neighbours:n-en-026": [],
+"neighbours:n-en-033": [],
+"neighbours:n-en-040": [],
+"neighbours:n-en-047": [],
+"neighbours:n-en-054": [],
+"neighbours:n-en-bn-01": [],
+"neighbours:n-en-si-01": [],
+"neighbours:n-gu-004": [],
+"neighbours:n-gu-011": [],
+"neighbours:n-hi-002": [],
+"neighbours:n-hi-009": [],
 "notes": [],
+"ph:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද": [],
 "ph:KSRTC ticket cancel cheythal refund kittumo": [],
 "ph:Kerala fish curry with kudampuli": [],
 "ph:bike ka mileage kaise badhaye": [],
@@ -3252,11 +3367,20 @@
 "ph:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം": [],
 "ph:മാല": [],
 "ph:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [],
+"ph:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද": [],
+"ph:පොල් සම්බෝල හදන්නේ කොහොමද": [],
 "ph:我怎么用动态规划求背包问题": [],
 "ph:数据结构": [],
 "ph:數據庫索引": [],
 "ph:缓存穿透": [],
 "ph:虚拟内存缺页是怎么回事": [],
+"phon:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද:0": [],
+"phon:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද:1": [],
+"phon:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද:2": [],
+"phon:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද:3": [],
+"phon:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද:4": [],
+"phon:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද:5": [],
+"phon:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද:6": [],
 "phon:KSRTC ticket cancel cheythal refund kittumo:0": [],
 "phon:KSRTC ticket cancel cheythal refund kittumo:1": [],
 "phon:KSRTC ticket cancel cheythal refund kittumo:2": [],
@@ -3631,6 +3755,22 @@
 "phon:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:2": [],
 "phon:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:3": [],
 "phon:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:4": [],
+"phon:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද:0": [],
+"phon:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද:1": [],
+"phon:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද:2": [],
+"phon:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද:3": [],
+"phon:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද:4": [],
+"phon:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද:5": [],
+"phon:පොල් සම්බෝල හදන්නේ කොහොමද:0": [],
+"phon:පොල් සම්බෝල හදන්නේ කොහොමද:1": [],
+"phon:පොල් සම්බෝල හදන්නේ කොහොමද:2": [],
+"phw:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද:0": [],
+"phw:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද:1": [],
+"phw:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද:2": [],
+"phw:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද:3": [],
+"phw:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද:4": [],
+"phw:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද:5": [],
+"phw:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද:6": [],
 "phw:KSRTC ticket cancel cheythal refund kittumo:0": [],
 "phw:KSRTC ticket cancel cheythal refund kittumo:1": [],
 "phw:KSRTC ticket cancel cheythal refund kittumo:2": [],
@@ -3899,6 +4039,14 @@
 "phw:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:1": [],
 "phw:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:3": [],
 "phw:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:4": [],
+"phw:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද:0": [],
+"phw:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද:1": [],
+"phw:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද:2": [],
+"phw:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද:3": [],
+"phw:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද:4": [],
+"phw:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද:5": [],
+"phw:පොල් සම්බෝල හදන්නේ කොහොමද:1": [],
+"phw:පොල් සම්බෝල හදන්නේ කොහොමද:2": [],
 "playbooks": {
 "playbook-all": null,
 "playbook-learn": "learning",
@@ -3994,6 +4142,10 @@
 "c-pa-002",
 "c-pa-003",
 "c-pa-004",
+"c-si-001",
+"c-si-002",
+"c-si-003",
+"c-si-004",
 "c-ta-001",
 "c-ta-002",
 "c-ta-003",
@@ -4104,6 +4256,7 @@
 "n-en-ne-01",
 "n-en-or-01",
 "n-en-pa-01",
+"n-en-si-01",
 "n-en-ta-01",
 "n-en-te-01",
 "n-en-ur-01",
@@ -4265,6 +4418,22 @@
 "n-pa-014",
 "n-pa-015",
 "n-pa-016",
+"n-si-001",
+"n-si-002",
+"n-si-003",
+"n-si-004",
+"n-si-005",
+"n-si-006",
+"n-si-007",
+"n-si-008",
+"n-si-009",
+"n-si-010",
+"n-si-011",
+"n-si-012",
+"n-si-013",
+"n-si-014",
+"n-si-015",
+"n-si-016",
 "n-ta-001",
 "n-ta-002",
 "n-ta-003",
@@ -4475,6 +4644,7 @@
 "wiki-live"
 ],
 "problems": [],
+"problems:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද": [],
 "problems:KSRTC ticket cancel cheythal refund kittumo": [],
 "problems:Kerala fish curry with kudampuli": [],
 "problems:bike ka mileage kaise badhaye": [],
@@ -4553,6 +4723,8 @@
 "problems:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം": [],
 "problems:മാല": [],
 "problems:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [],
+"problems:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද": [],
+"problems:පොල් සම්බෝල හදන්නේ කොහොමද": [],
 "problems:我怎么用动态规划求背包问题": [],
 "problems:数据结构": [],
 "problems:數據庫索引": [],
@@ -4610,15 +4782,15 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-ta-003": {
+"read:c-si-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-ur-002": {
+"read:c-te-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-zh-005": {
+"read:c-zh-001": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -4650,143 +4822,155 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bn-004": {
+"read:n-ar-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bn-011": {
+"read:n-bn-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-002": {
+"read:n-bn-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-009": {
+"read:n-en-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-016": {
+"read:n-en-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-023": {
+"read:n-en-019": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-030": {
+"read:n-en-026": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-037": {
+"read:n-en-033": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-044": {
+"read:n-en-040": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-051": {
+"read:n-en-047": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-058": {
+"read:n-en-054": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-ne-01": {
+"read:n-en-bn-01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-gu-002": {
+"read:n-en-si-01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-gu-009": {
+"read:n-gu-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-gu-016": {
+"read:n-gu-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-007": {
+"read:n-hi-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-014": {
+"read:n-hi-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-021": {
+"read:n-hi-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-028": {
+"read:n-hi-023": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kn-003": {
+"read:n-hi-030": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kn-010": {
+"read:n-kn-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-001": {
+"read:n-kn-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-008": {
+"read:n-ml-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-015": {
+"read:n-ml-010": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-022": {
+"read:n-ml-017": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-029": {
+"read:n-ml-024": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mr-006": {
+"read:n-mr-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mr-013": {
+"read:n-mr-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ne-004": {
+"read:n-mr-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ne-011": {
+"read:n-ne-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-or-002": {
+"read:n-ne-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-or-009": {
+"read:n-or-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-or-016": {
+"read:n-or-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-pa-007": {
+"read:n-pa-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-pa-014": {
+"read:n-pa-009": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-pa-016": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-si-007": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-si-014": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -4986,6 +5170,7 @@
 "recall:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന": [],
 "recall:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം": [],
 "recall:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [],
+"related:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද": [],
 "related:KSRTC ticket cancel cheythal refund kittumo": [],
 "related:Kerala fish curry with kudampuli": [],
 "related:bike ka mileage kaise badhaye": [],
@@ -5064,6 +5249,8 @@
 "related:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം": [],
 "related:മാല": [],
 "related:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [],
+"related:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද": [],
+"related:පොල් සම්බෝල හදන්නේ කොහොමද": [],
 "related:我怎么用动态规划求背包问题": [],
 "related:数据结构": [],
 "related:數據庫索引": [],
@@ -5081,7 +5268,11 @@
 [],
 []
 ],
-"stats": 568,
+"stats": 589,
+"title:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද": [
+[],
+[]
+],
 "title:KSRTC ticket cancel cheythal refund kittumo": [
 [],
 []
@@ -5394,6 +5585,14 @@
 [],
 []
 ],
+"title:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද": [
+[],
+[]
+],
+"title:පොල් සම්බෝල හදන්නේ කොහොමද": [
+[],
+[]
+],
 "title:我怎么用动态规划求背包问题": [
 [],
 []
@@ -5417,6 +5616,10 @@
 "xray": [
 [
 "001",
+0.6931471805599453
+],
+[
+"2025",
 0.6931471805599453
 ],
 [
@@ -6900,6 +7103,74 @@
 0.6931471805599453
 ],
 [
+"කඩයේ",
+0.6931471805599453
+],
+[
+"කළාම",
+0.6931471805599453
+],
+[
+"කීයද",
+0.6931471805599453
+],
+[
+"කොහොමද",
+0.6931471805599453
+],
+[
+"කෝපි",
+0.6931471805599453
+],
+[
+"ගැන",
+0.6931471805599453
+],
+[
+"ගෙවන්නේ",
+0.6931471805599453
+],
+[
+"පයිතන්",
+0.6931471805599453
+],
+[
+"පැයකට",
+0.6931471805599453
+],
+[
+"පොල්",
+0.6931471805599453
+],
+[
+"මාර්තු",
+0.6931471805599453
+],
+[
+"මාසයේ",
+0.6931471805599453
+],
+[
+"මොනවාද",
+0.6931471805599453
+],
+[
+"ලියුවේ",
+0.6931471805599453
+],
+[
+"වැඩ",
+0.6931471805599453
+],
+[
+"සම්බෝල",
+0.6931471805599453
+],
+[
+"හදන්නේ",
+0.6931471805599453
+],
+[
 "我怎么用动态规划求背包问题",
 0.6931471805599453
 ],
@@ -6922,6 +7193,7 @@
 ]
 },
 "scores": {
+"kw:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද": [],
 "kw:KSRTC ticket cancel cheythal refund kittumo": [],
 "kw:Kerala fish curry with kudampuli": [],
 "kw:bike ka mileage kaise badhaye": [],
@@ -7000,11 +7272,14 @@
 "kw:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം": [],
 "kw:മാല": [],
 "kw:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [],
+"kw:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද": [],
+"kw:පොල් සම්බෝල හදන්නේ කොහොමද": [],
 "kw:我怎么用动态规划求背包问题": [],
 "kw:数据结构": [],
 "kw:數據庫索引": [],
 "kw:缓存穿透": [],
 "kw:虚拟内存缺页是怎么回事": [],
+"ph:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද": [],
 "ph:KSRTC ticket cancel cheythal refund kittumo": [],
 "ph:Kerala fish curry with kudampuli": [],
 "ph:bike ka mileage kaise badhaye": [],
@@ -7083,11 +7358,20 @@
 "ph:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം": [],
 "ph:മാല": [],
 "ph:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [],
+"ph:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද": [],
+"ph:පොල් සම්බෝල හදන්නේ කොහොමද": [],
 "ph:我怎么用动态规划求背包问题": [],
 "ph:数据结构": [],
 "ph:數據庫索引": [],
 "ph:缓存穿透": [],
 "ph:虚拟内存缺页是怎么回事": [],
+"phon:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද:0": [],
+"phon:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද:1": [],
+"phon:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද:2": [],
+"phon:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද:3": [],
+"phon:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද:4": [],
+"phon:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද:5": [],
+"phon:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද:6": [],
 "phon:KSRTC ticket cancel cheythal refund kittumo:0": [],
 "phon:KSRTC ticket cancel cheythal refund kittumo:1": [],
 "phon:KSRTC ticket cancel cheythal refund kittumo:2": [],
@@ -7462,6 +7746,22 @@
 "phon:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:2": [],
 "phon:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:3": [],
 "phon:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:4": [],
+"phon:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද:0": [],
+"phon:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද:1": [],
+"phon:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද:2": [],
+"phon:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද:3": [],
+"phon:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද:4": [],
+"phon:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද:5": [],
+"phon:පොල් සම්බෝල හදන්නේ කොහොමද:0": [],
+"phon:පොල් සම්බෝල හදන්නේ කොහොමද:1": [],
+"phon:පොල් සම්බෝල හදන්නේ කොහොමද:2": [],
+"phw:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද:0": [],
+"phw:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද:1": [],
+"phw:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද:2": [],
+"phw:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද:3": [],
+"phw:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද:4": [],
+"phw:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද:5": [],
+"phw:2025 මාර්තු මාසයේ පයිතන් ගැන මම ලියුවේ මොනවාද:6": [],
 "phw:KSRTC ticket cancel cheythal refund kittumo:0": [],
 "phw:KSRTC ticket cancel cheythal refund kittumo:1": [],
 "phw:KSRTC ticket cancel cheythal refund kittumo:2": [],
@@ -7729,6 +8029,14 @@
 "phw:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം:1": [],
 "phw:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:1": [],
 "phw:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:3": [],
-"phw:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:4": []
+"phw:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം:4": [],
+"phw:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද:0": [],
+"phw:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද:1": [],
+"phw:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද:2": [],
+"phw:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද:3": [],
+"phw:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද:4": [],
+"phw:කෝපි කඩයේ වැඩ කළාම පැයකට ගෙවන්නේ කීයද:5": [],
+"phw:පොල් සම්බෝල හදන්නේ කොහොමද:1": [],
+"phw:පොල් සම්බෝල හදන්නේ කොහොමද:2": []
 }
 }

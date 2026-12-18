@@ -94,3 +94,7 @@
 {"id": "neg-pa-02", "q": "ਦਰਬਾਰ ਸਾਹਿਬ ਵਿੱਚ ਠਹਿਰਨ ਲਈ ਕਮਰਾ ਕਿਵੇਂ ਬੁੱਕ ਕਰੀਏ", "lang": "pa", "script": "guru", "type": "adversarial", "rel": {}}
 {"id": "neg-pa-03", "q": "night bus di ticket cancel kive karni", "lang": "pa", "script": "roman", "type": "adversarial", "rel": {}}
 {"id": "neg-pa-04", "q": "kabaddi ch points kive milde ne", "lang": "pa", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-si-01", "q": "කැල්කියුලේටර් එකක් විභාග ශාලාවට ගෙනියන්න පුළුවන්ද", "lang": "si", "script": "sinh", "type": "adversarial", "rel": {}}
+{"id": "neg-si-02", "q": "කොත්තු රොටියට චීස් දාන්නේ කොයි වෙලාවටද", "lang": "si", "script": "sinh", "type": "adversarial", "rel": {}}
+{"id": "neg-si-03", "q": "kolomba bus eke wi-fi thiyenawada", "lang": "si", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-si-04", "q": "widuli bila late unoth dandayak kiyada", "lang": "si", "script": "roman", "type": "adversarial", "rel": {}}
