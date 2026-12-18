@@ -2037,14 +2037,15 @@ void main() {
   // websites (kind 'site') form a loose halo outside the drift.
   const GALAXY = (() => {
     const PHI2 = ((1 + Math.sqrt(5)) / 2) ** 2, DAY_NONE = -1e9;
-    // r0, a: system k sits at radius r0 + a*sqrt(k); c: system radius per sqrt(page); share: a system
+    // r0, a: system k sits at radius r0 + a*sqrt(k); c: system radius per sqrt(page), few: a system counts as at least this
+    // many pages (a small topic still shows rings, not a speck); share: a system
     // takes at most this share of the gap to its nearest neighbour (0.8: neighbours' orbits overlap, so the systems read as one
     // thick disk with belts, not as islands; under 0.5 they never touch);
     // kepler, cap: speed = kepler * orbit^-1.5, at most cap (rad/s); slow: the Kepler share of each ring;
     // me, belt, drift, halo: a ring's radius as [first, spread] times the system gap (me, belt) or the outer
     // edge; thick: a ring's height scatter as a share of its radius (the belt and the halo are not flat);
     // comet: a page born within this many days of today is a comet (0: born today).
-    const K = { r0: 90, a: 55, c: 6, share: 0.8, kepler: 4, cap: 0.6, week: 7, comet: 0,
+    const K = { r0: 90, a: 55, c: 6, few: 16, share: 0.8, kepler: 4, cap: 0.6, week: 7, comet: 0,
       slow: { me: 0.5, belt: 0.3, drift: 0.1, halo: 0.05 }, me: [0.2, 0.1], belt: [0.42, 0.16], drift: [1.12, 0.12],
       halo: [1.32, 0.16], thick: { belt: 0.06, halo: 0.14 } };
     const WHO = { member: 0, you: 1, belt: 2, drift: 3, halo: 4 };
@@ -2135,7 +2136,7 @@ void main() {
         s++;
         if (!n) continue;
         sys[5 * k] = d * Math.cos(ang); sys[5 * k + 2] = d * Math.sin(ang);
-        sys[5 * k + 3] = K.c * Math.sqrt(n); sys[5 * k + 4] = touched[k] / n;
+        sys[5 * k + 3] = K.c * Math.sqrt(Math.max(n, K.few)); sys[5 * k + 4] = touched[k] / n;
         live.push(k);
       }
       const dist = (a, b) => Math.hypot(sys[5 * a] - sys[5 * b], sys[5 * a + 2] - sys[5 * b + 2]);

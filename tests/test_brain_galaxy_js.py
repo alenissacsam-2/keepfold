@@ -300,12 +300,12 @@ console.log(JSON.stringify({
         tmp_path,
     )
     assert o["tinyWho"] == [0, 0, 2, 4, 4, 4]
-    # pinned: the tiny galaxy's outer edge is 98.49, so its halo is a ring of radius 1.32-1.48 x
-    # that edge, with a height of +-7 % of the radius
+    # pinned: the tiny galaxy's outer edge is 114 (a system of 2 pages counts as 16), so its halo is
+    # a ring of radius 1.32-1.48 x that edge, with a height of +-7 % of the radius
     assert [(r[1], r[3]) for r in o["tiny"]] == [
-        pytest.approx((4.42, 142.42), abs=0.02),
-        pytest.approx((3.78, 130.99), abs=0.02),
-        pytest.approx((4.11, 140.07), abs=0.02),
+        pytest.approx((5.11, 164.86), abs=0.02),
+        pytest.approx((4.37, 151.62), abs=0.02),
+        pytest.approx((4.76, 162.14), abs=0.02),
     ]
     assert o["halo"][0] >= 1.32 * o["edge"] - 1e-2 and o["halo"][1] <= 1.48 * o["edge"] + 1e-2
     assert o["halo"][0] > o["driftMax"]  # outside the drift
@@ -379,21 +379,23 @@ console.log(JSON.stringify({ today: set(lay), next: set(next), none }));
 def test_a_systems_haze_grows_with_its_page_count(tmp_path):
     o = run(
         r"""
-const pages = [], lobes = [{ id: 'small' }, { id: 'mid' }, { id: 'large' }];
-for (const [c, n] of [['small', 4], ['mid', 16], ['large', 64]]) {
+const pages = [], lobes = [{ id: 'small' }, { id: 'mid' }, { id: 'large' }, { id: 'few' }];
+for (const [c, n] of [['small', 20], ['mid', 45], ['large', 80], ['few', 3]]) {
   for (let i = 0; i < n; i++) {
     pages.push(page(c + '/' + i, c, '2026-12-01', [c + '/' + ((i + 1) % n)]));
   }
 }
 const lay = G.layout(pages, lobes, TODAY);
-const R = [0, 1, 2].map((k) => lay.sys[5 * k + 3]);
+const R = [0, 1, 2, 3].map((k) => lay.sys[5 * k + 3]);
 console.log(JSON.stringify({ count: Array.from(lay.count), R }));
 """,
         tmp_path,
     )
-    assert o["count"] == [4, 16, 64]
-    small, mid, large = o[
+    assert o["count"] == [20, 45, 80, 3]
+    small, mid, large, few = o[
         "R"
     ]  # the haze is a multiple of this radius, which grows with sqrt(pages)
     assert 0 < small < mid < large
-    assert mid / small == pytest.approx(2, rel=0.01) and large / mid == pytest.approx(2, rel=0.01)
+    assert mid / small == pytest.approx(1.5, rel=0.01)
+    assert large / small == pytest.approx(2, rel=0.01)
+    assert 0 < few < small and few == pytest.approx(6 * 16**0.5)  # a topic of 3 pages counts as 16
