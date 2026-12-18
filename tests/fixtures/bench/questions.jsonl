@@ -392,3 +392,18 @@
 {"id": "q-si-13", "q": "අවුරුද්දට ගෙදර යද්දී අම්මා හදන කැවිලි මොනවාද", "lang": "si", "script": "sinh", "type": "topic", "rel": {"n-si-004": 2}}
 {"id": "q-si-14", "q": "දත්ත පැකේජය රුපියල් කීයද", "lang": "si", "script": "sinh", "type": "topic", "rel": {"n-si-014": 2}}
 {"id": "q-si-15", "q": "ella train ticket eka online book karanna puluwanda", "lang": "si", "script": "roman", "type": "topic", "rel": {"n-si-013": 2}}
+{"id": "q-as-01", "q": "porikxa kiman bajot xuru hoi", "lang": "as", "script": "roman", "type": "topic", "rel": {"n-as-001": 2}}
+{"id": "q-as-02", "q": "hostelor bhara kimaan aru kenekoi xomoi mote dibo lagibo", "lang": "as", "script": "roman", "type": "topic", "rel": {"n-as-002": 2, "n-as-016": 1}}
+{"id": "q-as-03", "q": "xondhiya tuition dile kimaan taka pai", "lang": "as", "script": "roman", "type": "topic", "rel": {"n-as-008": 2}}
+{"id": "q-as-04", "q": "কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ", "lang": "as", "script": "beng", "type": "topic", "rel": {"c-as-003": 2}}
+{"id": "q-as-05", "q": "ফোনৰ বেটাৰী সোনকালে শেষ হৈ যায় কিয়", "lang": "as", "script": "beng", "type": "topic", "rel": {"c-as-004": 2}}
+{"id": "q-as-06", "q": "ছাত্ৰ-ছাত্ৰীৰ বাছ পাছ কেনেকৈ ল'ম", "lang": "as", "script": "beng", "type": "cross", "rel": {"n-en-as-01": 2}}
+{"id": "q-as-07", "q": "how to cook fish tenga with lemon", "lang": "en", "script": "latin", "type": "cross", "rel": {"n-as-003": 2}}
+{"id": "q-as-08", "q": "মাৰ্চ ২০২৫ত পৰীক্ষাৰ ৰুটিনৰ বিষয়ে কি লিখিছিলোঁ", "lang": "as", "script": "beng", "type": "date", "path": true, "rel": {"n-as-001": 2}}
+{"id": "q-as-09", "q": "অক্টোবৰ ২০২৫ত টিউচনিৰ বিষয়ে কি লিখিছিলোঁ", "lang": "as", "script": "beng", "type": "date", "path": true, "rel": {"n-as-008": 2}}
+{"id": "q-as-10", "q": "library book return koribo lagibo xex tarikh kitia", "lang": "as", "script": "roman", "type": "topic", "rel": {"n-as-009": 2}}
+{"id": "q-as-11", "q": "কম্পিউটাৰ নেটৱৰ্কৰ নোটবোৰ", "lang": "as", "script": "beng", "type": "title", "rel": {"n-as-014": 2}}
+{"id": "q-as-12", "q": "মার বাবে বজারত কি কি কিনিব লাগে", "lang": "as", "script": "beng", "type": "topic", "rel": {"n-as-015": 2}}
+{"id": "q-as-13", "q": "গুৱাহাটীলৈ যোৱা ট্ৰেইন কেতিয়া ওলায়", "lang": "as", "script": "beng", "type": "topic", "rel": {"n-as-012": 2}}
+{"id": "q-as-14", "q": "বৃত্তিৰ ফৰ্মত কি কি কাগজ লাগে", "lang": "as", "script": "beng", "type": "topic", "rel": {"n-as-013": 2}}
+{"id": "q-as-15", "q": "oxomiya byakoronot xondhi aru bibhokti", "lang": "as", "script": "roman", "type": "topic", "rel": {"n-as-010": 2}}
