@@ -48,7 +48,7 @@ def test_a_code_mixed_question_keeps_its_english_content_word(code):
 def test_a_romanised_word_of_a_pack_stays_in_an_english_question():
     assert words("which IDE do I use") == ["ide", "use"]  # kn "ide"
     assert words("what is the mane of the horse") == ["mane", "horse"]  # gu "mane"
-    assert words("DSA notes kon") == ["dsa", "kon"]  # bn, as, mr "kon"
+    assert words("is DSA notes kon") == ["dsa", "kon"]  # bn, as, mr "kon": an English question
     assert words("kal ka DSA notes") == ["kal", "ka", "dsa"]  # Hinglish: no pack is in it
 
 
@@ -58,7 +58,7 @@ def test_one_word_of_a_pack_is_a_query_in_that_pack_with_no_english_function_wor
     assert words("is আমার DSA notes kothay") == ["dsa"]  # a Bengali-block word says bn or as
     assert words("is माझे DSA notes kuthe") == ["dsa"]  # Devanagari: mr and ne
     assert words("மெட்ரோ route kuthe") == ["மெட்ரோ", "route", "kuthe"]  # Tamil is no mr
-    assert words("DSA notes kon") == ["dsa", "kon"]  # a short word engages nothing alone
+    assert words("DSA notes ni") == ["dsa", "ni"]  # two letters engage nothing alone: Swahili "ni"
     assert words("ganpati la gavi jaycha ahe tikit")[-2:] == ["jaycha", "tikit"]  # mr marker "ahe"
 
 

@@ -124,13 +124,13 @@ _ROMAN_MARKS = frozenset(
 
 def _roman_engaged(tokens: list[str], latin: bool) -> frozenset[str]:
     """The Indian packs a query is in: it holds ROMAN_MIN distinct words of the pack's romanised
-    vocabulary, or one such word, of 4+ letters or a marker ("ni", "ma", "er" are words of other
+    vocabulary, or one such word, of 3+ letters or a marker ("ni", "ma", "er" are words of other
     languages too), in a query with no English function word and no Latin pack (`latin`), or
     with a letter of the pack's script ("माझे ML notes kuthe")."""
     seen = _ROMAN_WORDS.intersection(tokens)
     if not seen:  # the one check an English query pays
         return _NONE
-    long = {w for w in seen if len(w) > 3 or w in _ROMAN_MARKS}
+    long = {w for w in seen if len(w) > 2 or w in _ROMAN_MARKS}
     blocks = {ord(c) >> 7 for t in tokens for c in t if c > "\u00ff"}
     plain = not (blocks or latin) and STOPWORDS.isdisjoint(tokens)  # no English function word
     return frozenset(  # says the query is English, and no script says it is another language
