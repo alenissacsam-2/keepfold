@@ -2884,3 +2884,37 @@ def test_the_hover_card_is_a_compact_dark_tag_of_a_title_and_one_meta_line(tmp_p
     assert re.fullmatch(r"Concept, \d+ links?, touched 3 days ago", c["lines"][1]), c["lines"]
     assert c["glyph"] and len(c["lines"]) == 3  # the concept's state line stays
     assert (c["bg"], c["border"], c["radius"]) == ("rgba(14, 14, 14, 0.92)", ["1px", "rgb(42, 42, 42)"], "6px")
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+@pytest.mark.parametrize("view", ["brain", "galaxy"])
+@pytest.mark.parametrize("size", [(1440, 900), (390, 844)], ids=["desktop", "phone"])
+def test_the_full_view_fits_the_whole_brain_and_the_whole_galaxy_in_the_stage_whatever_its_shape(
+    tmp_path, url, demo, view, size
+):
+    """The camera is fitted to the stage, not to the window the stage was first drawn in: the full view opened at one size and then
+    seen at another (a window resized, a phone turned) keeps every page inside the stage, though the idle turn has already
+    left the overview."""
+    ids = json.dumps(demo["brain"]["nodes"]["ids"])
+    box = (
+        "(() => { const r = document.querySelector('.brain-host [role=application]').getBoundingClientRect(), b = document.querySelector('.brain-host').kfBrain;"
+        f" let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const id of {ids}) {{ const s = b.screenOf(id); if (!s) continue;"
+        " x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x); y0 = Math.min(y0, s.y); y1 = Math.max(y1, s.y); }"
+        " return { w: r.width, h: r.height, x: [x0, x1], y: [y0, y1], view: b.view() }; })()"
+    )
+    to_view = [click("[data-view='galaxy']"), U("morph", f"{CTL}.morph === 1", 4000), wait(1500)] if view == "galaxy" else []
+    out = run(
+        tmp_path,
+        url,
+        [READY, U("b", BRAIN), tab("brain"), until("!!document.querySelector('.stage-title')"), wait(1500)]
+        + to_view
+        + [key("e", "KeyE", 69), U("full", FULL), wait(900)]
+        + [{"op": "viewport", "w": size[0], "h": size[1]}, wait(1500), E("box", box)],
+        init=app(demo),
+    )
+    b = out["by"]["box"]
+    assert b["view"] == view and abs(b["w"] - size[0]) < 24 and b["h"] > 0.8 * size[1]  # the stage fills the window
+    assert 0 <= b["x"][0] and b["x"][1] <= b["w"], b  # no page cropped at either side
+    assert 0 <= b["y"][0] and b["y"][1] <= b["h"], b
+    clean(out)

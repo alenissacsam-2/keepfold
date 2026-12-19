@@ -79,7 +79,10 @@
   // COMET_MS: how long the new pages' streaks fly after the galaxy first shows; COMET_CAP: at most this many;
   // WARM_MS: how long after the mount the look's shader program is compiled ahead.
   // The night look's galaxy camera: the pitch (rad) of a grazing view and the share of the plain distance it stands at.
-  const GAL_PITCH = 0.3, GAL_FILL = 0.62;
+  const GAL_PITCH = 0.3, GAL_FILL = 0.62, GAL_WIDE = 0.94, GAL_PX = 700;
+  // GAL_WIDE: the most of the stage's width the galaxy's outer ring may span; GAL_PX: the ring's width in px under which the galaxy
+  // counts as small on screen (a phone): the suns' glow shrinks with it, and the motes' alpha with its square (the same dots a
+  // smaller area would add up to white)
   // The night look's galaxy extras: GAL_MOTES (orbit motes: points a few steps behind each page on its own orbit, so rings and
   // belts show in the turning; budget by Quality tier, perPage steps = budget over pages within min and max, arc: the angle
   // (rad) the steps of one page cover behind it (each step is a time of arc / (steps x its speed) ago, so every orbit fills),
@@ -769,7 +772,7 @@ void main() {
   // becomes (the rings' scale in quad units, rings, haze alpha, ring alpha).
   const GAL_VS = `#version 300 es
 layout(location=0) in vec2 aCorner; layout(location=1) in vec4 aS; layout(location=2) in vec4 aI; layout(location=3) in vec4 aCol;
-uniform mat4 uVP; uniform vec2 uView; uniform float uDpr, uRefZ, uComet, uHazeK; uniform int uKind;
+uniform mat4 uVP; uniform vec2 uView; uniform float uDpr, uRefZ, uComet, uHazeK, uSunK; uniform int uKind;
 ${GAL_FN}
 out vec2 vUV; out vec4 vCol, vI; out float vSeed;
 void main() {
@@ -782,7 +785,7 @@ void main() {
     vCol.a = 1.0;
   } else if (uKind == 1) {
     c = uVP * vec4(aS.xyz, 1.0);
-    c.xy += aCorner * aS.w * clamp(uRefZ / c.w, 0.75, 1.6) * uDpr * 2.0 / uView * c.w;
+    c.xy += aCorner * aS.w * uSunK * clamp(uRefZ / c.w, 0.75, 1.6) * uDpr * 2.0 / uView * c.w;
   } else {
     float p = clamp((uComet - aI.x) / 0.5, 0.0, 1.0);
     vec3 head = galaxyAt(aS.x, uGT) + aS.yzw * pow(1.0 - p, 3.0);
@@ -1280,7 +1283,7 @@ void main() {
         gl.uniform1f(mu.uArc, GAL_MOTES.arc);
         gl.uniform1f(mu.uM, moteM);
         gl.uniform1f(mu.uSize, GAL_MOTES.size);
-        gl.uniform1f(mu.uAlpha, GAL_MOTES.alpha);
+        gl.uniform1f(mu.uAlpha, GAL_MOTES.alpha * F.galK * F.galK);
         gl.uniform1f(mu.uRad, GAL_MOTES.radial);
         gl.uniform1f(mu.uVert, GAL_MOTES.vertical);
         gl.uniform1i(mu.uOrb, 4);
@@ -1303,6 +1306,7 @@ void main() {
         gl.uniform3fv(gu.uInk, C.label || C.node);
         gl.uniform3fv(gu.uHaze, F.haze || C.node);
         gl.uniform1f(gu.uHazeK, F.hazeK);
+        gl.uniform1f(gu.uSunK, F.galK);
         gl.uniform1f(gu.uHazeA, F.hazeA);
         gl.uniform1f(gu.uLanes, F.squares);
         gal.forEach((g, kind) => {
@@ -3260,6 +3264,27 @@ void main() {
     // v4 overview: the camera spec's direction, at the distance where the brain (the shell's outline and
     // a sample of the arranged pages) fills `fill` of the stage height (and at most 92 % of its width),
     // centred, then nudged right. fill 0 is v3's camera.
+    // The least distance (not under d0) at which the galaxy's outer ring, GAL_SPAN brain radii round the centre, seen from yaw and pitch,
+    // spans at most GAL_WIDE of the stage width: a tall narrow stage (a phone) would crop a disk that a wide one shows whole.
+    function galaxyWidthFit(yaw, pitch, d0) {
+      const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), rg = GAL_SPAN * Rb;
+      const wide = (d) => {
+        let x0 = Infinity, x1 = -Infinity;
+        for (let k = 0; k < 32; k++) {
+          const vx = Math.cos(k * TAU / 32) * rg, vz = Math.sin(k * TAU / 32) * rg;
+          const z1 = vx * sy + vz * cy, zc = d - z1 * cp;
+          if (zc < ZN) return Infinity;
+          const X = (vx * cy - vz * sy) * focal / zc;
+          if (X < x0) x0 = X; if (X > x1) x1 = X;
+        }
+        return x1 - x0;
+      };
+      if (wide(d0) <= GAL_WIDE * W) return d0;
+      let a = d0, b = d0 * 2;
+      while (wide(b) > GAL_WIDE * W && b < 1e3) b *= 2;
+      for (let it = 0; it < 30; it++) { const m = (a + b) / 2; if (wide(m) > GAL_WIDE * W) a = m; else b = m; }
+      return b;
+    }
     function rehome() {
       if (!W || !H) return;
       const half = Math.min(FOV / 2, Math.atan(Math.tan(FOV / 2) * W / H)), fit = Math.max(DIST_MIN, OR / Math.sin(half) * 1.02);
@@ -3302,7 +3327,8 @@ void main() {
       }
       Object.assign(HB, home);
       const night = crisp(style);  // the night look sees the disk at a grazing angle, a little closer
-      Object.assign(HG, { yaw: 0.9, pitch: night ? GAL_PITCH : 0.75, dist: Math.max(DIST_MIN, GAL_SPAN * Rb / Math.sin(half) * (night ? GAL_FILL : 1.02)), tx: ctr[0], ty: ctr[1], tz: ctr[2] });
+      const gy = 0.9, gp = night ? GAL_PITCH : 0.75, gd = Math.max(DIST_MIN, GAL_SPAN * Rb / Math.sin(half) * (night ? GAL_FILL : 1.02));
+      Object.assign(HG, { yaw: gy, pitch: gp, dist: Math.max(gd, galaxyWidthFit(gy, gp, gd)), tx: ctr[0], ty: ctr[1], tz: ctr[2] });
       if (inGalaxy()) Object.assign(home, HG);
       maxDist = Math.max(DIST_MAX, home.dist * 1.3);
     }
@@ -3488,7 +3514,7 @@ void main() {
         shell: V3 ? 0.12 : small ? 0.45 : 0.28, shellK: (1 - (1 - SPOT_DIM) * growK(t))
           * (V3 ? outside(eye) * (0.25 + 0.75 * Math.max(0, Math.min(1, (cam.dist - 1) / 1.6))) : 1) * (1 - morph),
         glassK: V3 ? SV.glass : 1, rimK: V3 ? SV.rim * 0.9 : 0, conK: V3 ? SV.contour * 0.5 : 0, dustK: V3 ? SV.dust : 0,
-        squares: crisp(style) ? 1 : 0, sqSize: SQSIZE, haze: crisp(style) ? HAZE_RGB[style.haze] : null, hazeK: crisp(style) ? GAL_HAZE_NIGHT : GAL_HAZE, hazeA: HAZE_A, draw: reduced ? 1 : Math.min(1, Math.max(0, (t - rayT0) / RAY_MS)), box: boxAt(), night: SV.night, dustCap: SV.cap, lift: 1 - SV.night, twinkle: reduced ? 0 : 1,
+        squares: crisp(style) ? 1 : 0, galK: Math.min(1, 2 * GAL_SPAN * Rb * focal / cam.dist / GAL_PX), sqSize: SQSIZE, haze: crisp(style) ? HAZE_RGB[style.haze] : null, hazeK: crisp(style) ? GAL_HAZE_NIGHT : GAL_HAZE, hazeA: HAZE_A, draw: reduced ? 1 : Math.min(1, Math.max(0, (t - rayT0) / RAY_MS)), box: boxAt(), night: SV.night, dustCap: SV.cap, lift: 1 - SV.night, twinkle: reduced ? 0 : 1,
         tint: [SV.t0 / 255, SV.t1 / 255, SV.t2 / 255], deep: V3 ? SV.deep : 0, bloom: V3 ? SV.bloom : 1, vig: V3 ? SV.vig : 0,
         contours: small && !V3, look: V3 ? LOOK3 : LOOK2,
         sizeU: sizeU(), hubK: V3 ? SV.hubK : 1, nodeK: V3 ? SV.nodeK : 1, dof: [sq ? sq[2] : cam.dist, Rb * 0.9, V3 ? SV.dof * (1 - morph) : 0], glow: V3 ? SV.glow : 1,
@@ -4901,14 +4927,16 @@ void main() {
     function resize() {
       const w = box.clientWidth, h = box.clientHeight, r = Math.min(QUALITY[style.quality].dpr, window.devicePixelRatio || 1);
       if (w === W && h === H && r === dpr) return;
-      // at the overview the camera re-frames for the new size; elsewhere it stays put
-      const atHome = camSet && !anim && CAM.every((k) => Math.abs(cam[k] - home[k]) < 1e-3);
+      // at the overview the camera re-frames for the new size; elsewhere it keeps its direction and target and the zoom it had
+      // relative to the overview's fit (the idle turn leaves the overview, so a stage that grows or narrows must still fit)
+      const atHome = camSet && !anim && CAM.every((k) => Math.abs(cam[k] - home[k]) < 1e-3), fit0 = home.dist;
       W = w; H = h; dpr = r;
       focal = H / 2 / Math.tan(FOV / 2);
       R.resize(w, h, r);
       if (W && H) {
         rehome();
         if (!camSet || atHome) { Object.assign(cam, home); camSet = true; }
+        else if (!anim && fit0 > 0) cam.dist = clampDist(cam.dist * home.dist / fit0);
       }
       invalidate();
     }
