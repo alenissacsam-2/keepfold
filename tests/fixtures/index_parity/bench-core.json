@@ -54,7 +54,9 @@
 "cover-phon:n-en-001": [],
 "cover-phon:pappu charu ela cheyali": [],
 "cover-phon:phat bao nhieu neu tra sach thu vien tre": [],
+"cover-phon:pichle saal january mein imtihan ke baare mein kya likha tha": [],
 "cover-phon:playbook": [],
+"cover-phon:purani darsi kitabein sasti kahan milengi": [],
 "cover-phon:puttu recipe": [],
 "cover-phon:python ma list ane tuple vachche shu farak chhe": [],
 "cover-phon:ratiba ya basi la chuo asubuhi": [],
@@ -88,6 +90,7 @@
 "cover-phon:كم أجرة الباص إلى الجامعة في عمّان": [],
 "cover-phon:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "cover-phon:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
+"cover-phon:کیمسٹری کا امتحان کب ہے": [],
 "cover-phon:अंग्रेजी बोले में झिझक कइसे जाई": [],
 "cover-phon:अक्टूबर 2025 में टिकट के बारे में का लिखनी": [],
 "cover-phon:इंटरव्यू में अपने बारे में क्या बताएँ": [],
@@ -198,7 +201,9 @@
 "cover:n-en-001": [],
 "cover:pappu charu ela cheyali": [],
 "cover:phat bao nhieu neu tra sach thu vien tre": [],
+"cover:pichle saal january mein imtihan ke baare mein kya likha tha": [],
 "cover:playbook": [],
+"cover:purani darsi kitabein sasti kahan milengi": [],
 "cover:puttu recipe": [],
 "cover:python ma list ane tuple vachche shu farak chhe": [],
 "cover:ratiba ya basi la chuo asubuhi": [],
@@ -232,6 +237,7 @@
 "cover:كم أجرة الباص إلى الجامعة في عمّان": [],
 "cover:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "cover:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
+"cover:کیمسٹری کا امتحان کب ہے": [],
 "cover:अंग्रेजी बोले में झिझक कइसे जाई": [],
 "cover:अक्टूबर 2025 में टिकट के बारे में का लिखनी": [],
 "cover:इंटरव्यू में अपने बारे में क्या बताएँ": [],
@@ -349,52 +355,52 @@
 "edges:n-hi-016": [],
 "edges:n-hi-023": [],
 "edges:n-hi-030": [],
-"edges:n-id-004": [],
-"edges:n-id-011": [],
-"edges:n-id-aff-002": [],
-"edges:n-id-aff-009": [],
-"edges:n-km-006": [],
-"edges:n-km-013": [],
-"edges:n-kn-004": [],
-"edges:n-kn-011": [],
-"edges:n-kn-r02": [],
-"edges:n-ml-007": [],
-"edges:n-ml-014": [],
-"edges:n-ml-021": [],
-"edges:n-ml-028": [],
-"edges:n-mr-005": [],
-"edges:n-mr-012": [],
-"edges:n-my-001": [],
-"edges:n-my-008": [],
-"edges:n-my-015": [],
-"edges:n-ne-006": [],
-"edges:n-ne-013": [],
-"edges:n-or-002": [],
-"edges:n-or-009": [],
-"edges:n-or-016": [],
-"edges:n-pa-005": [],
-"edges:n-pa-012": [],
-"edges:n-si-001": [],
-"edges:n-si-008": [],
-"edges:n-si-015": [],
-"edges:n-sw-006": [],
-"edges:n-sw-013": [],
-"edges:n-ta-004": [],
-"edges:n-ta-011": [],
-"edges:n-ta-r02": [],
-"edges:n-te-007": [],
-"edges:n-te-014": [],
-"edges:n-th-003": [],
-"edges:n-th-010": [],
-"edges:n-ur-001": [],
-"edges:n-ur-008": [],
-"edges:n-ur-015": [],
-"edges:n-vi-006": [],
-"edges:n-vi-013": [],
-"edges:n-zh-004": [],
-"edges:n-zh-011": [],
-"edges:n-zh-018": [],
-"edges:n-zht-05": [],
+"edges:n-id-003": [],
+"edges:n-id-010": [],
+"edges:n-id-aff-001": [],
+"edges:n-id-aff-008": [],
+"edges:n-km-005": [],
+"edges:n-km-012": [],
+"edges:n-kn-003": [],
+"edges:n-kn-010": [],
+"edges:n-kn-r01": [],
+"edges:n-ml-006": [],
+"edges:n-ml-013": [],
+"edges:n-ml-020": [],
+"edges:n-ml-027": [],
+"edges:n-mr-004": [],
+"edges:n-mr-011": [],
+"edges:n-mr-r02": [],
+"edges:n-my-007": [],
+"edges:n-my-014": [],
+"edges:n-ne-005": [],
+"edges:n-ne-012": [],
+"edges:n-or-001": [],
+"edges:n-or-008": [],
+"edges:n-or-015": [],
+"edges:n-pa-004": [],
+"edges:n-pa-011": [],
+"edges:n-pa-r02": [],
+"edges:n-si-007": [],
+"edges:n-si-014": [],
+"edges:n-sw-005": [],
+"edges:n-sw-012": [],
+"edges:n-ta-003": [],
+"edges:n-ta-010": [],
+"edges:n-ta-r01": [],
+"edges:n-te-006": [],
+"edges:n-te-013": [],
+"edges:n-th-002": [],
+"edges:n-th-009": [],
+"edges:n-th-016": [],
+"edges:n-ur-007": [],
+"edges:n-ur-014": [],
+"edges:n-vi-001": [],
+"edges:n-vi-008": [],
+"edges:n-vi-015": [],
+"edges:n-zh-006": [],
+"edges:n-zh-013": [],
+"edges:n-zh-020": [],
 "edges:nope-not-a-page": [],
 "edges:playbook-all": [],
 "edges:playbook-learn": [],
@@ -403,25 +409,24 @@
 "edges:profile": [],
 "edges:secret-diary": [],
 "edges:two-pointers": [],
-"edges:v-hs-003": [],
-"edges:v-hs-010": [],
-"edges:v-hs-017": [],
-"edges:v-hs-024": [],
-"edges:v-web-001": [],
-"edges:v-web-008": [],
-"edges:v-web-015": [],
-"edges:v-yt-002": [],
-"edges:v-yt-009": [],
-"edges:v-yt-016": [],
-"edges:v-yt-023": [],
-"edges:v-yt-030": [],
-"edges:v-yt-037": [],
-"edges:v-yt-044": [],
-"edges:v-yt-051": [],
-"edges:v-yt-058": [],
-"edges:v-yt-065": [],
-"edges:v-yt-072": [],
-"edges:v-yt-079": [],
+"edges:v-hs-005": [],
+"edges:v-hs-012": [],
+"edges:v-hs-019": [],
+"edges:v-hs-026": [],
+"edges:v-web-003": [],
+"edges:v-web-010": [],
+"edges:v-web-017": [],
+"edges:v-yt-004": [],
+"edges:v-yt-011": [],
+"edges:v-yt-018": [],
+"edges:v-yt-025": [],
+"edges:v-yt-032": [],
+"edges:v-yt-039": [],
+"edges:v-yt-046": [],
+"edges:v-yt-053": [],
+"edges:v-yt-060": [],
+"edges:v-yt-067": [],
+"edges:v-yt-074": [],
 "edges:wiki-live": [],
 "files": [
 [
@@ -1841,6 +1846,10 @@
 "n-hi-ur-01"
 ],
 [
+"notes/n-hi-ur-02.md",
+"n-hi-ur-02"
+],
+[
 "notes/n-id-001.md",
 "n-id-001"
 ],
@@ -2953,6 +2962,22 @@
 "n-ur-016"
 ],
 [
+"notes/n-ur-r01.md",
+"n-ur-r01"
+],
+[
+"notes/n-ur-r02.md",
+"n-ur-r02"
+],
+[
+"notes/n-ur-r03.md",
+"n-ur-r03"
+],
+[
+"notes/n-ur-r04.md",
+"n-ur-r04"
+],
+[
 "notes/n-vi-001.md",
 "n-vi-001"
 ],
@@ -3794,7 +3819,9 @@
 "find::n-en-001": [],
 "find::pappu charu ela cheyali": [],
 "find::phat bao nhieu neu tra sach thu vien tre": [],
+"find::pichle saal january mein imtihan ke baare mein kya likha tha": [],
 "find::playbook": [],
+"find::purani darsi kitabein sasti kahan milengi": [],
 "find::puttu recipe": [],
 "find::python ma list ane tuple vachche shu farak chhe": [],
 "find::ratiba ya basi la chuo asubuhi": [],
@@ -3828,6 +3855,7 @@
 "find::كم أجرة الباص إلى الجامعة في عمّان": [],
 "find::ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "find::ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
+"find::کیمسٹری کا امتحان کب ہے": [],
 "find::अंग्रेजी बोले में झिझक कइसे जाई": [],
 "find::अक्टूबर 2025 में टिकट के बारे में का लिखनी": [],
 "find::इंटरव्यू में अपने बारे में क्या बताएँ": [],
@@ -3938,7 +3966,9 @@
 "find:any:n-en-001": [],
 "find:any:pappu charu ela cheyali": [],
 "find:any:phat bao nhieu neu tra sach thu vien tre": [],
+"find:any:pichle saal january mein imtihan ke baare mein kya likha tha": [],
 "find:any:playbook": [],
+"find:any:purani darsi kitabein sasti kahan milengi": [],
 "find:any:puttu recipe": [],
 "find:any:python ma list ane tuple vachche shu farak chhe": [],
 "find:any:ratiba ya basi la chuo asubuhi": [],
@@ -3972,6 +4002,7 @@
 "find:any:كم أجرة الباص إلى الجامعة في عمّان": [],
 "find:any:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "find:any:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
+"find:any:کیمسٹری کا امتحان کب ہے": [],
 "find:any:अंग्रेजी बोले में झिझक कइसे जाई": [],
 "find:any:अक्टूबर 2025 में टिकट के बारे में का लिखनी": [],
 "find:any:इंटरव्यू में अपने बारे में क्या बताएँ": [],
@@ -4082,7 +4113,9 @@
 "find:concept:n-en-001": [],
 "find:concept:pappu charu ela cheyali": [],
 "find:concept:phat bao nhieu neu tra sach thu vien tre": [],
+"find:concept:pichle saal january mein imtihan ke baare mein kya likha tha": [],
 "find:concept:playbook": [],
+"find:concept:purani darsi kitabein sasti kahan milengi": [],
 "find:concept:puttu recipe": [],
 "find:concept:python ma list ane tuple vachche shu farak chhe": [],
 "find:concept:ratiba ya basi la chuo asubuhi": [],
@@ -4116,6 +4149,7 @@
 "find:concept:كم أجرة الباص إلى الجامعة في عمّان": [],
 "find:concept:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "find:concept:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
+"find:concept:کیمسٹری کا امتحان کب ہے": [],
 "find:concept:अंग्रेजी बोले में झिझक कइसे जाई": [],
 "find:concept:अक्टूबर 2025 में टिकट के बारे में का लिखनी": [],
 "find:concept:इंटरव्यू में अपने बारे में क्या बताएँ": [],
@@ -4226,7 +4260,9 @@
 "find:note:n-en-001": [],
 "find:note:pappu charu ela cheyali": [],
 "find:note:phat bao nhieu neu tra sach thu vien tre": [],
+"find:note:pichle saal january mein imtihan ke baare mein kya likha tha": [],
 "find:note:playbook": [],
+"find:note:purani darsi kitabein sasti kahan milengi": [],
 "find:note:puttu recipe": [],
 "find:note:python ma list ane tuple vachche shu farak chhe": [],
 "find:note:ratiba ya basi la chuo asubuhi": [],
@@ -4260,6 +4296,7 @@
 "find:note:كم أجرة الباص إلى الجامعة في عمّان": [],
 "find:note:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "find:note:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
+"find:note:کیمسٹری کا امتحان کب ہے": [],
 "find:note:अंग्रेजी बोले में झिझक कइसे जाई": [],
 "find:note:अक्टूबर 2025 में टिकट के बारे में का लिखनी": [],
 "find:note:इंटरव्यू में अपने बारे में क्या बताएँ": [],
@@ -4370,7 +4407,9 @@
 "find:syntax:n-en-001": [],
 "find:syntax:pappu charu ela cheyali": [],
 "find:syntax:phat bao nhieu neu tra sach thu vien tre": [],
+"find:syntax:pichle saal january mein imtihan ke baare mein kya likha tha": [],
 "find:syntax:playbook": [],
+"find:syntax:purani darsi kitabein sasti kahan milengi": [],
 "find:syntax:puttu recipe": [],
 "find:syntax:python ma list ane tuple vachche shu farak chhe": [],
 "find:syntax:ratiba ya basi la chuo asubuhi": [],
@@ -4404,6 +4443,7 @@
 "find:syntax:كم أجرة الباص إلى الجامعة في عمّان": [],
 "find:syntax:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "find:syntax:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
+"find:syntax:کیمسٹری کا امتحان کب ہے": [],
 "find:syntax:अंग्रेजी बोले में झिझक कइसे जाई": [],
 "find:syntax:अक्टूबर 2025 में टिकट के बारे में का लिखनी": [],
 "find:syntax:इंटरव्यू में अपने बारे में क्या बताएँ": [],
@@ -4518,7 +4558,9 @@
 "kw:n-en-001": [],
 "kw:pappu charu ela cheyali": [],
 "kw:phat bao nhieu neu tra sach thu vien tre": [],
+"kw:pichle saal january mein imtihan ke baare mein kya likha tha": [],
 "kw:playbook": [],
+"kw:purani darsi kitabein sasti kahan milengi": [],
 "kw:puttu recipe": [],
 "kw:python ma list ane tuple vachche shu farak chhe": [],
 "kw:ratiba ya basi la chuo asubuhi": [],
@@ -4552,6 +4594,7 @@
 "kw:كم أجرة الباص إلى الجامعة في عمّان": [],
 "kw:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "kw:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
+"kw:کیمسٹری کا امتحان کب ہے": [],
 "kw:अंग्रेजी बोले में झिझक कइसे जाई": [],
 "kw:अक्टूबर 2025 में टिकट के बारे में का लिखनी": [],
 "kw:इंटरव्यू में अपने बारे में क्या बताएँ": [],
@@ -4669,52 +4712,52 @@
 "mistakes:n-hi-016": [],
 "mistakes:n-hi-023": [],
 "mistakes:n-hi-030": [],
-"mistakes:n-id-004": [],
-"mistakes:n-id-011": [],
-"mistakes:n-id-aff-002": [],
-"mistakes:n-id-aff-009": [],
-"mistakes:n-km-006": [],
-"mistakes:n-km-013": [],
-"mistakes:n-kn-004": [],
-"mistakes:n-kn-011": [],
-"mistakes:n-kn-r02": [],
-"mistakes:n-ml-007": [],
-"mistakes:n-ml-014": [],
-"mistakes:n-ml-021": [],
-"mistakes:n-ml-028": [],
-"mistakes:n-mr-005": [],
-"mistakes:n-mr-012": [],
-"mistakes:n-my-001": [],
-"mistakes:n-my-008": [],
-"mistakes:n-my-015": [],
-"mistakes:n-ne-006": [],
-"mistakes:n-ne-013": [],
-"mistakes:n-or-002": [],
-"mistakes:n-or-009": [],
-"mistakes:n-or-016": [],
-"mistakes:n-pa-005": [],
-"mistakes:n-pa-012": [],
-"mistakes:n-si-001": [],
-"mistakes:n-si-008": [],
-"mistakes:n-si-015": [],
-"mistakes:n-sw-006": [],
-"mistakes:n-sw-013": [],
-"mistakes:n-ta-004": [],
-"mistakes:n-ta-011": [],
-"mistakes:n-ta-r02": [],
-"mistakes:n-te-007": [],
-"mistakes:n-te-014": [],
-"mistakes:n-th-003": [],
-"mistakes:n-th-010": [],
-"mistakes:n-ur-001": [],
-"mistakes:n-ur-008": [],
-"mistakes:n-ur-015": [],
-"mistakes:n-vi-006": [],
-"mistakes:n-vi-013": [],
-"mistakes:n-zh-004": [],
-"mistakes:n-zh-011": [],
-"mistakes:n-zh-018": [],
-"mistakes:n-zht-05": [],
+"mistakes:n-id-003": [],
+"mistakes:n-id-010": [],
+"mistakes:n-id-aff-001": [],
+"mistakes:n-id-aff-008": [],
+"mistakes:n-km-005": [],
+"mistakes:n-km-012": [],
+"mistakes:n-kn-003": [],
+"mistakes:n-kn-010": [],
+"mistakes:n-kn-r01": [],
+"mistakes:n-ml-006": [],
+"mistakes:n-ml-013": [],
+"mistakes:n-ml-020": [],
+"mistakes:n-ml-027": [],
+"mistakes:n-mr-004": [],
+"mistakes:n-mr-011": [],
+"mistakes:n-mr-r02": [],
+"mistakes:n-my-007": [],
+"mistakes:n-my-014": [],
+"mistakes:n-ne-005": [],
+"mistakes:n-ne-012": [],
+"mistakes:n-or-001": [],
+"mistakes:n-or-008": [],
+"mistakes:n-or-015": [],
+"mistakes:n-pa-004": [],
+"mistakes:n-pa-011": [],
+"mistakes:n-pa-r02": [],
+"mistakes:n-si-007": [],
+"mistakes:n-si-014": [],
+"mistakes:n-sw-005": [],
+"mistakes:n-sw-012": [],
+"mistakes:n-ta-003": [],
+"mistakes:n-ta-010": [],
+"mistakes:n-ta-r01": [],
+"mistakes:n-te-006": [],
+"mistakes:n-te-013": [],
+"mistakes:n-th-002": [],
+"mistakes:n-th-009": [],
+"mistakes:n-th-016": [],
+"mistakes:n-ur-007": [],
+"mistakes:n-ur-014": [],
+"mistakes:n-vi-001": [],
+"mistakes:n-vi-008": [],
+"mistakes:n-vi-015": [],
+"mistakes:n-zh-006": [],
+"mistakes:n-zh-013": [],
+"mistakes:n-zh-020": [],
 "mistakes:nope-not-a-page": [],
 "mistakes:playbook-all": [],
 "mistakes:playbook-learn": [],
@@ -4723,25 +4766,24 @@
 "mistakes:profile": [],
 "mistakes:secret-diary": [],
 "mistakes:two-pointers": [],
-"mistakes:v-hs-003": [],
-"mistakes:v-hs-010": [],
-"mistakes:v-hs-017": [],
-"mistakes:v-hs-024": [],
-"mistakes:v-web-001": [],
-"mistakes:v-web-008": [],
-"mistakes:v-web-015": [],
-"mistakes:v-yt-002": [],
-"mistakes:v-yt-009": [],
-"mistakes:v-yt-016": [],
-"mistakes:v-yt-023": [],
-"mistakes:v-yt-030": [],
-"mistakes:v-yt-037": [],
-"mistakes:v-yt-044": [],
-"mistakes:v-yt-051": [],
-"mistakes:v-yt-058": [],
-"mistakes:v-yt-065": [],
-"mistakes:v-yt-072": [],
-"mistakes:v-yt-079": [],
+"mistakes:v-hs-005": [],
+"mistakes:v-hs-012": [],
+"mistakes:v-hs-019": [],
+"mistakes:v-hs-026": [],
+"mistakes:v-web-003": [],
+"mistakes:v-web-010": [],
+"mistakes:v-web-017": [],
+"mistakes:v-yt-004": [],
+"mistakes:v-yt-011": [],
+"mistakes:v-yt-018": [],
+"mistakes:v-yt-025": [],
+"mistakes:v-yt-032": [],
+"mistakes:v-yt-039": [],
+"mistakes:v-yt-046": [],
+"mistakes:v-yt-053": [],
+"mistakes:v-yt-060": [],
+"mistakes:v-yt-067": [],
+"mistakes:v-yt-074": [],
 "mistakes:wiki-live": [],
 "neighbours:about": [],
 "neighbours:c-as-003": [],
@@ -4837,7 +4879,9 @@
 "ph:n-en-001": [],
 "ph:pappu charu ela cheyali": [],
 "ph:phat bao nhieu neu tra sach thu vien tre": [],
+"ph:pichle saal january mein imtihan ke baare mein kya likha tha": [],
 "ph:playbook": [],
+"ph:purani darsi kitabein sasti kahan milengi": [],
 "ph:puttu recipe": [],
 "ph:python ma list ane tuple vachche shu farak chhe": [],
 "ph:ratiba ya basi la chuo asubuhi": [],
@@ -4871,6 +4915,7 @@
 "ph:كم أجرة الباص إلى الجامعة في عمّان": [],
 "ph:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "ph:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
+"ph:کیمسٹری کا امتحان کب ہے": [],
 "ph:अंग्रेजी बोले में झिझक कइसे जाई": [],
 "ph:अक्टूबर 2025 में टिकट के बारे में का लिखनी": [],
 "ph:इंटरव्यू में अपने बारे में क्या बताएँ": [],
@@ -5229,7 +5274,18 @@
 "phon:phat bao nhieu neu tra sach thu vien tre:2": [],
 "phon:phat bao nhieu neu tra sach thu vien tre:3": [],
 "phon:phat bao nhieu neu tra sach thu vien tre:4": [],
+"phon:pichle saal january mein imtihan ke baare mein kya likha tha:0": [],
+"phon:pichle saal january mein imtihan ke baare mein kya likha tha:1": [],
+"phon:pichle saal january mein imtihan ke baare mein kya likha tha:2": [],
+"phon:pichle saal january mein imtihan ke baare mein kya likha tha:3": [],
+"phon:pichle saal january mein imtihan ke baare mein kya likha tha:4": [],
 "phon:playbook:0": [],
+"phon:purani darsi kitabein sasti kahan milengi:0": [],
+"phon:purani darsi kitabein sasti kahan milengi:1": [],
+"phon:purani darsi kitabein sasti kahan milengi:2": [],
+"phon:purani darsi kitabein sasti kahan milengi:3": [],
+"phon:purani darsi kitabein sasti kahan milengi:4": [],
+"phon:purani darsi kitabein sasti kahan milengi:5": [],
 "phon:puttu recipe:0": [],
 "phon:puttu recipe:1": [],
 "phon:python ma list ane tuple vachche shu farak chhe:0": [],
@@ -5391,6 +5447,8 @@
 "phon:ماذا كتبت في أكتوبر 2025 عن الصيدلية:4": [],
 "phon:ماذا كتبت في أكتوبر 2025 عن الصيدلية:5": [],
 "phon:ماذا كتبت في أكتوبر 2025 عن الصيدلية:6": [],
+"phon:کیمسٹری کا امتحان کب ہے:0": [],
+"phon:کیمسٹری کا امتحان کب ہے:1": [],
 "phon:अंग्रेजी बोले में झिझक कइसे जाई:0": [],
 "phon:अंग्रेजी बोले में झिझक कइसे जाई:1": [],
 "phon:अंग्रेजी बोले में झिझक कइसे जाई:2": [],
@@ -5814,7 +5872,17 @@
 "phw:my most recent mock interview:3": [],
 "phw:pappu charu ela cheyali:2": [],
 "phw:phat bao nhieu neu tra sach thu vien tre:4": [],
+"phw:pichle saal january mein imtihan ke baare mein kya likha tha:0": [],
+"phw:pichle saal january mein imtihan ke baare mein kya likha tha:2": [],
+"phw:pichle saal january mein imtihan ke baare mein kya likha tha:3": [],
+"phw:pichle saal january mein imtihan ke baare mein kya likha tha:4": [],
 "phw:playbook:0": [],
+"phw:purani darsi kitabein sasti kahan milengi:0": [],
+"phw:purani darsi kitabein sasti kahan milengi:1": [],
+"phw:purani darsi kitabein sasti kahan milengi:2": [],
+"phw:purani darsi kitabein sasti kahan milengi:3": [],
+"phw:purani darsi kitabein sasti kahan milengi:4": [],
+"phw:purani darsi kitabein sasti kahan milengi:5": [],
 "phw:puttu recipe:1": [],
 "phw:python ma list ane tuple vachche shu farak chhe:0": [],
 "phw:python ma list ane tuple vachche shu farak chhe:1": [],
@@ -5928,6 +5996,8 @@
 "phw:ماذا كتبت في أكتوبر 2025 عن الصيدلية:3": [],
 "phw:ماذا كتبت في أكتوبر 2025 عن الصيدلية:4": [],
 "phw:ماذا كتبت في أكتوبر 2025 عن الصيدلية:6": [],
+"phw:کیمسٹری کا امتحان کب ہے:0": [],
+"phw:کیمسٹری کا امتحان کب ہے:1": [],
 "phw:अंग्रेजी बोले में झिझक कइसे जाई:0": [],
 "phw:अंग्रेजी बोले में झिझक कइसे जाई:2": [],
 "phw:अक्टूबर 2025 में टिकट के बारे में का लिखनी:0": [],
@@ -6481,6 +6551,7 @@
 "n-hi-bho-01",
 "n-hi-pa-01",
 "n-hi-ur-01",
+"n-hi-ur-02",
 "n-id-001",
 "n-id-002",
 "n-id-003",
@@ -6759,6 +6830,10 @@
 "n-ur-014",
 "n-ur-015",
 "n-ur-016",
+"n-ur-r01",
+"n-ur-r02",
+"n-ur-r03",
+"n-ur-r04",
 "n-vi-001",
 "n-vi-002",
 "n-vi-003",
@@ -6990,7 +7065,9 @@
 "problems:n-en-001": [],
 "problems:pappu charu ela cheyali": [],
 "problems:phat bao nhieu neu tra sach thu vien tre": [],
+"problems:pichle saal january mein imtihan ke baare mein kya likha tha": [],
 "problems:playbook": [],
+"problems:purani darsi kitabein sasti kahan milengi": [],
 "problems:puttu recipe": [],
 "problems:python ma list ane tuple vachche shu farak chhe": [],
 "problems:ratiba ya basi la chuo asubuhi": [],
@@ -7024,6 +7101,7 @@
 "problems:كم أجرة الباص إلى الجامعة في عمّان": [],
 "problems:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "problems:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
+"problems:کیمسٹری کا امتحان کب ہے": [],
 "problems:अंग्रेजी बोले में झिझक कइसे जाई": [],
 "problems:अक्टूबर 2025 में टिकट के बारे में का लिखनी": [],
 "problems:इंटरव्यू में अपने बारे में क्या बताएँ": [],
@@ -7321,187 +7399,187 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-id-004": {
+"read:n-id-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-id-011": {
+"read:n-id-010": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-id-aff-002": {
+"read:n-id-aff-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-id-aff-009": {
+"read:n-id-aff-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-km-006": {
+"read:n-km-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-km-013": {
+"read:n-km-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kn-004": {
+"read:n-kn-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kn-011": {
+"read:n-kn-010": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kn-r02": {
+"read:n-kn-r01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-007": {
+"read:n-ml-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-014": {
+"read:n-ml-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-021": {
+"read:n-ml-020": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-028": {
+"read:n-ml-027": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mr-005": {
+"read:n-mr-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mr-012": {
+"read:n-mr-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-my-001": {
+"read:n-mr-r02": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-my-008": {
+"read:n-my-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-my-015": {
+"read:n-my-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ne-006": {
+"read:n-ne-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ne-013": {
+"read:n-ne-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-or-002": {
+"read:n-or-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-or-009": {
+"read:n-or-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-or-016": {
+"read:n-or-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-pa-005": {
+"read:n-pa-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-pa-012": {
+"read:n-pa-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-si-001": {
+"read:n-pa-r02": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-si-008": {
+"read:n-si-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-si-015": {
+"read:n-si-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-sw-006": {
+"read:n-sw-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-sw-013": {
+"read:n-sw-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ta-004": {
+"read:n-ta-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ta-011": {
+"read:n-ta-010": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ta-r02": {
+"read:n-ta-r01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-te-007": {
+"read:n-te-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-te-014": {
+"read:n-te-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-th-003": {
+"read:n-th-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-th-010": {
+"read:n-th-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ur-001": {
+"read:n-th-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ur-008": {
+"read:n-ur-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ur-015": {
+"read:n-ur-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-vi-006": {
+"read:n-vi-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-vi-013": {
+"read:n-vi-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zh-004": {
+"read:n-vi-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zh-011": {
+"read:n-zh-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zh-018": {
+"read:n-zh-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zht-05": {
+"read:n-zh-020": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -7537,79 +7615,75 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-003": {
+"read:v-hs-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-010": {
+"read:v-hs-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-017": {
+"read:v-hs-019": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-024": {
+"read:v-hs-026": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-web-001": {
+"read:v-web-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-web-008": {
+"read:v-web-010": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-web-015": {
+"read:v-web-017": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-002": {
+"read:v-yt-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-009": {
+"read:v-yt-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-016": {
+"read:v-yt-018": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-023": {
+"read:v-yt-025": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-030": {
+"read:v-yt-032": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-037": {
+"read:v-yt-039": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-044": {
+"read:v-yt-046": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-051": {
+"read:v-yt-053": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-058": {
+"read:v-yt-060": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-065": {
+"read:v-yt-067": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-072": {
-"err": "unknown_id",
-"suggest": []
-},
-"read:v-yt-079": {
+"read:v-yt-074": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -7718,7 +7792,9 @@
 "related:n-en-001": [],
 "related:pappu charu ela cheyali": [],
 "related:phat bao nhieu neu tra sach thu vien tre": [],
+"related:pichle saal january mein imtihan ke baare mein kya likha tha": [],
 "related:playbook": [],
+"related:purani darsi kitabein sasti kahan milengi": [],
 "related:puttu recipe": [],
 "related:python ma list ane tuple vachche shu farak chhe": [],
 "related:ratiba ya basi la chuo asubuhi": [],
@@ -7752,6 +7828,7 @@
 "related:كم أجرة الباص إلى الجامعة في عمّان": [],
 "related:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "related:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
+"related:کیمسٹری کا امتحان کب ہے": [],
 "related:अंग्रेजी बोले में झिझक कइसे जाई": [],
 "related:अक्टूबर 2025 में टिकट के बारे में का लिखनी": [],
 "related:इंटरव्यू में अपने बारे में क्या बताएँ": [],
@@ -7821,7 +7898,7 @@
 [],
 []
 ],
-"stats": 829,
+"stats": 834,
 "title:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai": [
 [],
 []
@@ -8034,7 +8111,15 @@
 [],
 []
 ],
+"title:pichle saal january mein imtihan ke baare mein kya likha tha": [
+[],
+[]
+],
 "title:playbook": [
+[],
+[]
+],
+"title:purani darsi kitabein sasti kahan milengi": [
 [],
 []
 ],
@@ -8167,6 +8252,10 @@
 []
 ],
 "title:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [
+[],
+[]
+],
+"title:کیمسٹری کا امتحان کب ہے": [
 [],
 []
 ],
@@ -8496,6 +8585,10 @@
 0.6931471805599453
 ],
 [
+"baare",
+0.6931471805599453
+],
+[
 "baath",
 0.6931471805599453
 ],
@@ -8800,6 +8893,10 @@
 0.6931471805599453
 ],
 [
+"darsi",
+0.6931471805599453
+],
+[
 "dasaima",
 0.6931471805599453
 ],
@@ -9056,6 +9153,10 @@
 0.6931471805599453
 ],
 [
+"imtihan",
+0.6931471805599453
+],
+[
 "innale",
 0.6931471805599453
 ],
@@ -9084,6 +9185,10 @@
 0.6931471805599453
 ],
 [
+"january",
+0.6931471805599453
+],
+[
 "jarime",
 0.6931471805599453
 ],
@@ -9109,6 +9214,10 @@
 ],
 [
 "kagoj",
+0.6931471805599453
+],
+[
+"kahan",
 0.6931471805599453
 ],
 [
@@ -9192,6 +9301,10 @@
 0.6931471805599453
 ],
 [
+"kitabein",
+0.6931471805599453
+],
+[
 "kitna",
 0.6931471805599453
 ],
@@ -9256,6 +9369,10 @@
 0.6931471805599453
 ],
 [
+"kya",
+0.6931471805599453
+],
+[
 "kyare",
 0.6931471805599453
 ],
@@ -9305,6 +9422,10 @@
 ],
 [
 "licence",
+0.6931471805599453
+],
+[
+"likha",
 0.6931471805599453
 ],
 [
@@ -9397,6 +9518,10 @@
 ],
 [
 "milega",
+0.6931471805599453
+],
+[
+"milengi",
 0.6931471805599453
 ],
 [
@@ -9564,6 +9689,10 @@
 0.6931471805599453
 ],
 [
+"pichle",
+0.6931471805599453
+],
+[
 "pick",
 0.6931471805599453
 ],
@@ -9613,6 +9742,10 @@
 ],
 [
 "pruning",
+0.6931471805599453
+],
+[
+"purani",
 0.6931471805599453
 ],
 [
@@ -9704,6 +9837,10 @@
 0.6931471805599453
 ],
 [
+"saal",
+0.6931471805599453
+],
+[
 "sabarmati",
 0.6931471805599453
 ],
@@ -9729,6 +9866,10 @@
 ],
 [
 "sarson",
+0.6931471805599453
+],
+[
+"sasti",
 0.6931471805599453
 ],
 [
@@ -9845,6 +9986,10 @@
 ],
 [
 "test",
+0.6931471805599453
+],
+[
+"tha",
 0.6931471805599453
 ],
 [
@@ -10112,6 +10257,10 @@
 0.6931471805599453
 ],
 [
+"امتحان",
+0.6931471805599453
+],
+[
 "اور",
 0.6931471805599453
 ],
@@ -10237,6 +10386,10 @@
 ],
 [
 "کیا",
+0.6931471805599453
+],
+[
+"کیمسٹری",
 0.6931471805599453
 ],
 [
@@ -11211,7 +11364,9 @@
 "kw:n-en-001": [],
 "kw:pappu charu ela cheyali": [],
 "kw:phat bao nhieu neu tra sach thu vien tre": [],
+"kw:pichle saal january mein imtihan ke baare mein kya likha tha": [],
 "kw:playbook": [],
+"kw:purani darsi kitabein sasti kahan milengi": [],
 "kw:puttu recipe": [],
 "kw:python ma list ane tuple vachche shu farak chhe": [],
 "kw:ratiba ya basi la chuo asubuhi": [],
@@ -11245,6 +11400,7 @@
 "kw:كم أجرة الباص إلى الجامعة في عمّان": [],
 "kw:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "kw:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
+"kw:کیمسٹری کا امتحان کب ہے": [],
 "kw:अंग्रेजी बोले में झिझक कइसे जाई": [],
 "kw:अक्टूबर 2025 में टिकट के बारे में का लिखनी": [],
 "kw:इंटरव्यू में अपने बारे में क्या बताएँ": [],
@@ -11355,7 +11511,9 @@
 "ph:n-en-001": [],
 "ph:pappu charu ela cheyali": [],
 "ph:phat bao nhieu neu tra sach thu vien tre": [],
+"ph:pichle saal january mein imtihan ke baare mein kya likha tha": [],
 "ph:playbook": [],
+"ph:purani darsi kitabein sasti kahan milengi": [],
 "ph:puttu recipe": [],
 "ph:python ma list ane tuple vachche shu farak chhe": [],
 "ph:ratiba ya basi la chuo asubuhi": [],
@@ -11389,6 +11547,7 @@
 "ph:كم أجرة الباص إلى الجامعة في عمّان": [],
 "ph:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "ph:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
+"ph:کیمسٹری کا امتحان کب ہے": [],
 "ph:अंग्रेजी बोले में झिझक कइसे जाई": [],
 "ph:अक्टूबर 2025 में टिकट के बारे में का लिखनी": [],
 "ph:इंटरव्यू में अपने बारे में क्या बताएँ": [],
@@ -11747,7 +11906,18 @@
 "phon:phat bao nhieu neu tra sach thu vien tre:2": [],
 "phon:phat bao nhieu neu tra sach thu vien tre:3": [],
 "phon:phat bao nhieu neu tra sach thu vien tre:4": [],
+"phon:pichle saal january mein imtihan ke baare mein kya likha tha:0": [],
+"phon:pichle saal january mein imtihan ke baare mein kya likha tha:1": [],
+"phon:pichle saal january mein imtihan ke baare mein kya likha tha:2": [],
+"phon:pichle saal january mein imtihan ke baare mein kya likha tha:3": [],
+"phon:pichle saal january mein imtihan ke baare mein kya likha tha:4": [],
 "phon:playbook:0": [],
+"phon:purani darsi kitabein sasti kahan milengi:0": [],
+"phon:purani darsi kitabein sasti kahan milengi:1": [],
+"phon:purani darsi kitabein sasti kahan milengi:2": [],
+"phon:purani darsi kitabein sasti kahan milengi:3": [],
+"phon:purani darsi kitabein sasti kahan milengi:4": [],
+"phon:purani darsi kitabein sasti kahan milengi:5": [],
 "phon:puttu recipe:0": [],
 "phon:puttu recipe:1": [],
 "phon:python ma list ane tuple vachche shu farak chhe:0": [],
@@ -11909,6 +12079,8 @@
 "phon:ماذا كتبت في أكتوبر 2025 عن الصيدلية:4": [],
 "phon:ماذا كتبت في أكتوبر 2025 عن الصيدلية:5": [],
 "phon:ماذا كتبت في أكتوبر 2025 عن الصيدلية:6": [],
+"phon:کیمسٹری کا امتحان کب ہے:0": [],
+"phon:کیمسٹری کا امتحان کب ہے:1": [],
 "phon:अंग्रेजी बोले में झिझक कइसे जाई:0": [],
 "phon:अंग्रेजी बोले में झिझक कइसे जाई:1": [],
 "phon:अंग्रेजी बोले में झिझक कइसे जाई:2": [],
@@ -12332,7 +12504,17 @@
 "phw:my most recent mock interview:3": [],
 "phw:pappu charu ela cheyali:2": [],
 "phw:phat bao nhieu neu tra sach thu vien tre:4": [],
+"phw:pichle saal january mein imtihan ke baare mein kya likha tha:0": [],
+"phw:pichle saal january mein imtihan ke baare mein kya likha tha:2": [],
+"phw:pichle saal january mein imtihan ke baare mein kya likha tha:3": [],
+"phw:pichle saal january mein imtihan ke baare mein kya likha tha:4": [],
 "phw:playbook:0": [],
+"phw:purani darsi kitabein sasti kahan milengi:0": [],
+"phw:purani darsi kitabein sasti kahan milengi:1": [],
+"phw:purani darsi kitabein sasti kahan milengi:2": [],
+"phw:purani darsi kitabein sasti kahan milengi:3": [],
+"phw:purani darsi kitabein sasti kahan milengi:4": [],
+"phw:purani darsi kitabein sasti kahan milengi:5": [],
 "phw:puttu recipe:1": [],
 "phw:python ma list ane tuple vachche shu farak chhe:0": [],
 "phw:python ma list ane tuple vachche shu farak chhe:1": [],
@@ -12446,6 +12628,8 @@
 "phw:ماذا كتبت في أكتوبر 2025 عن الصيدلية:3": [],
 "phw:ماذا كتبت في أكتوبر 2025 عن الصيدلية:4": [],
 "phw:ماذا كتبت في أكتوبر 2025 عن الصيدلية:6": [],
+"phw:کیمسٹری کا امتحان کب ہے:0": [],
+"phw:کیمسٹری کا امتحان کب ہے:1": [],
 "phw:अंग्रेजी बोले में झिझक कइसे जाई:0": [],
 "phw:अंग्रेजी बोले में झिझक कइसे जाई:2": [],
 "phw:अक्टूबर 2025 में टिकट के बारे में का लिखनी:0": [],
