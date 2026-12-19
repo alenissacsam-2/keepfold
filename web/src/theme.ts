@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 // One key with Home (the dashboard): 'keepfold-theme' is 'day' or 'night'; 'keepfold-app-theme' was
 // this page's own key before and is only read. data-theme on <html> is set only once the user chose
-// (light or dark); until then prefers-color-scheme decides, live (theme.css). Three modes: System (no key),
+// (light or dark); until then the sky decides (html[data-sky], solar.ts: night is dark), live. Three modes: System (no key),
 // Light (day) and Dark (night).
 const KEY = 'keepfold-theme';
 const OLD = 'keepfold-app-theme';
@@ -23,7 +23,7 @@ export function applyTheme() {
   if (t) html.dataset.theme = t === 'day' ? 'light' : 'dark';
   else delete html.dataset.theme;
 }
-const isDay = () => (html.dataset.theme ? html.dataset.theme === 'light' : day.matches);
+const isDay = () => (html.dataset.theme ? html.dataset.theme === 'light' : html.dataset.sky ? html.dataset.sky !== 'night' : day.matches);
 const modeNow = (): ThemeMode => { const t = chosen(); return t === 'day' ? 'light' : t === 'night' ? 'dark' : 'system'; };
 
 // While the theme flips, transitions are off (class theme-flip, shell.css) until the next animation frame; the forced
@@ -49,8 +49,13 @@ export function useTheme(): { day: boolean; mode: ThemeMode; set: (m: ThemeMode)
   const [mode, setMode] = useState(modeNow);
   useEffect(() => {
     const f = () => setD(isDay());
-    day.addEventListener('change', f);
-    return () => day.removeEventListener('change', f);
+    day.addEventListener('change', f); // before the sky script runs, the device decides
+    const sky = new MutationObserver(f); // the sky changes phase (solar.ts)
+    sky.observe(html, { attributes: true, attributeFilter: ['data-sky'] });
+    return () => {
+      day.removeEventListener('change', f);
+      sky.disconnect();
+    };
   }, []);
   const set = (m: ThemeMode) => {
     flip(m);

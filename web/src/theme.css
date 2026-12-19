@@ -1,8 +1,9 @@
-/* Keepfold design tokens: the card catalogue (redesign world/tokens.css). Three faces of the mascot's
-   box: ink frame, greige field, paper cards. Tailwind v4 reads @theme. Static CSS only: the app CSP has
-   no unsafe-inline, so nothing here is injected at run time. tests/test_web_tokens.py measures the
-   contrast of every pair below. Colour names: kraft is the field, sheet is the paper card, crease is
-   the rule, rail is the frame, ink is the text. */
+/* Keepfold design tokens: lit from inside. A sky that follows the sun (sky.css, solar.ts), matte cards for what you keep, glass
+   only on what floats (glass.css), one ember light for memory moving. Tailwind v4 reads @theme. Static CSS only: the app CSP has
+   no unsafe-inline, so nothing here is injected at run time. tests/test_web_tokens.py measures the contrast of every pair below.
+   The colour names keep their old roles so every screen reads them: kraft is the page ground (the sky's middle stop), sheet is
+   the matte card, crease is the hairline, rail is the frame, ink is the text, vermilion is ember as light, vermilion-ink is ember
+   as words. */
 /* source(none): no file scan. The app uses its own class names, and a scan turned words in code or comments ("outline", "lowercase") into live utilities that changed styles (D0, 12 Dec). */
 @import "tailwindcss" source(none);
 
@@ -55,20 +56,22 @@
 }
 
 @theme static {
-  /* Light: the mascot's three faces */
-  --color-ink: #141414;            /* text, primary button fill */
-  --color-ink-2: #35322d;          /* strong secondary text */
-  --color-ink-soft: #5f594f;       /* meta text (4.8:1 on the field, 6.2:1 on paper); never on greige-2 (4.1:1): drawer fronts use ink */
-  --color-kraft: #ddd6c9;          /* the field: page ground (the box's greige left face) */
-  --color-greige-2: #cfc7b8;       /* drawer fronts, pressed */
-  --color-sheet: #f6f2ea;          /* paper: index cards, dialogs, inputs */
-  --color-slip: #f3efe6;           /* slips and sheets (the flap colour) */
-  --color-edge: #726a5c;           /* control borders (WCAG 1.4.11, 3:1) */
-  --color-crease: #afa797;         /* hairlines and card rules: never text, never a control's only boundary */
-  --color-eye: #f6f2ea;            /* text and icons on an ink fill */
-  --color-vermilion: #e2492b;      /* memory moving: the new-today dot and the mascot flap only */
-  --color-vermilion-ink: #b4321a;  /* vermilion for small text on paper */
-  --color-rail: #141414;           /* the frame: rail, top bar, tab bar (the box's ink face) */
+  /* Light: the day set. Ink on the sky and on cards; soft inks on cards only. The page ground (kraft) is the sky's
+     middle stop, set per phase below (data-sky, solar.ts). The card (sheet) is matte. */
+  --color-ink: #17151c;            /* text, on every sky and card; the secondary button's label */
+  --color-ink-2: #302c38;          /* strong secondary text */
+  --color-ink-soft: #4a4553;       /* meta text: cards only (4.3:1 on the dusk horizon, so never on raw sky there) */
+  --color-ink-faint: #6e6878;      /* captions and placeholders: cards only */
+  --color-kraft: #fae5d9;          /* the page ground: the sky's middle stop (dawn here; day, dusk and night below) */
+  --color-greige-2: #efeaec;       /* pressed, skeleton fills */
+  --color-sheet: #fffdfb;          /* the matte card: dialogs, inputs, tiles */
+  --color-slip: #fbf8f5;           /* slips and sheets */
+  --color-edge: #6b6576;           /* control borders (WCAG 1.4.11, 3:1 on every sky's middle stop) */
+  --color-crease: #dcd6d8;         /* hairlines and card rules: never text, never a control's only boundary */
+  --color-eye: #f4f2f7;            /* text and icons on an ink fill */
+  --color-vermilion: #ff5b36;      /* ember as light: glows, dots, fills. Never behind white text */
+  --color-vermilion-ink: #ba4e36;  /* ember you read: words on cards, the primary button fill (white label 4.96:1) */
+  --color-rail: #141414;           /* the frame: rail, top bar, tab bar (until the floating rail lands) */
   --color-rail-line: #2a2826;
   --color-rail-text: #f6f2ea;      /* text on the frame */
   --color-rail-text-2: #bdb6a6;
@@ -94,23 +97,27 @@
   --text-lg: 1.34375rem;   /* 21.5 */
   --text-xl: 1.625rem;     /* 26 */
   --text-2xl: 1.9375rem;   /* 31 */
+  --text-display: 4rem;    /* big numerals: 2.5rem on a phone (the root block) */
+  --text-greeting: 2.25rem;
+  --text-title: 1.75rem;   /* 1.5rem on a phone */
 
-  /* Radii by hierarchy, never one radius for everything */
-  --radius-card: 5px;      /* index cards, panels: barely rounded, like card stock */
-  --radius-control: 8px;   /* buttons, inputs */
+  /* Radii by hierarchy, never one radius for everything. Where a rule sets corner-shape: squircle it uses
+     calc(radius * var(--brm)): 2 where the squircle exists, 1 where it does not (a nested radius is the outer minus the padding). */
+  --radius-card: 24px;     /* tiles and cards: 28px on a phone (the root block) */
+  --radius-control: 16px;  /* buttons, inputs */
   --radius-drawer: 12px;   /* drawer fronts */
-  --radius-sheet: 24px;    /* floating glass sheets */
+  --radius-sheet: 28px;    /* floating glass sheets */
   --radius-chip: 9999px;
 
-  /* Depth: cards sit in a drawer, sheets float */
-  --shadow-card: 0 1px 0 rgb(20 20 20 / 0.06), 0 2px 6px -2px rgb(20 20 20 / 0.12);
+  /* Depth: a matte card is a hairline ring and two soft drops; chrome that floats takes the float shadow */
+  --shadow-card: 0 0 0 1px rgb(0 0 0 / 0.06), 0 1px 2px -1px rgb(0 0 0 / 0.06), 0 2px 4px rgb(0 0 0 / 0.04);
   --shadow-drawer: inset 0 -2px 0 rgb(20 20 20 / 0.10), 0 1px 0 rgb(255 255 255 / 0.55);
-  --shadow-float: 0 24px 60px -24px rgb(20 20 20 / 0.45), 0 2px 8px rgb(20 20 20 / 0.10);
+  --shadow-float: 0 12px 32px -12px rgb(50 40 80 / 0.22);
 
-  --ease-fold: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-fold: cubic-bezier(0.22, 1, 0.36, 1);
   --duration-reduced: 120ms;  /* every transition under prefers-reduced-motion */
   --duration-icon: 160ms;
-  --duration-press: 180ms;
+  --duration-press: 160ms;
   --duration-unfold: 220ms;
   --duration-save: 300ms;
   --duration-drawer: 240ms;
@@ -119,20 +126,38 @@
 }
 
 :root {
-  /* Glass: floating layers only (sheets, palette, toasts), never cards or the frame. Vellum, from the glass trial. */
-  --glass-bg: rgb(243 239 230 / 0.84);
+  /* Glass: floating chrome only (rail, dock, tab bar, menus, sheets, toasts), never content. Tier 1 is a 12 px blur at
+     saturate(150%) under a tint of at least 54% behind body text; Tier 2 (Chromium, html.glass-t2) adds SVG refraction;
+     Tier 0 is the solid card (reduced transparency, more contrast, forced colours). glass.css lays it on the layers. */
+  --glass-bg: rgb(255 253 251 / 0.8);
   --glass-edge: rgb(255 255 255 / 0.55);
-  --glass-hi: inset 0 1.5px 0 rgb(255 255 255 / 0.72), inset 0 -1px 0 rgb(20 20 20 / 0.06);
+  --glass-hi: inset 1px 1px 0 rgb(255 255 255 / 0.3), inset -1px -1px 0 rgb(255 255 255 / 0.12); /* the rim */
   --bevel-a: rgb(255 255 255 / 0.95); /* the glass bevel: a specular ring, bright top left and bottom right, faint on the other two edges */
-  --bevel-b: rgb(20 20 20 / 0.12);
-  --glass-blur: blur(24px) saturate(1.2);
-  --glass-scrim: rgb(27 25 23 / 0.26);
+  --bevel-b: rgb(23 21 28 / 0.12);
+  --glass-blur: blur(12px) saturate(150%);
+  --glass-scrim: rgb(23 21 28 / 0.26);
   --glass-scrim-blur: blur(3px);
+  /* Sky phases, top to horizon, drawn in OKLCH by sky.css. Text on the raw sky is full ink (star at night) only. */
+  --sky-dawn-1: #fbf2e9; --sky-dawn-2: #fae5d9; --sky-dawn-3: #fbc4b3;
+  --sky-day-1: #f2f7ff; --sky-day-2: #d6e6ff; --sky-day-3: #b9d3ff;
+  --sky-dusk-1: #ede3ea; --sky-dusk-2: #cfc6da; --sky-dusk-3: #b0aed2;
+  --sky-night-1: #111014; --sky-night-2: #1a1920; --sky-night-3: #25232c;
+  /* Light: ember is a glow and a button fill; minerals are for cards only, always beside a text label, in this order */
+  --ember-glow: 0 0 12px rgb(255 91 54 / 0.6);
+  --primary: #ba4e36;          /* the primary button fill, with --on-primary (white, 4.96:1) */
+  --on-primary: #ffffff;
+  --brain-card: #1c1917;       /* the "your brain grew" tile */
+  --cat-1: #00879e; --cat-2: #a07a10; --cat-3: #5a5fb8; --cat-4: #4f8a3c; --cat-5: #9a4c8c; /* teal, ochre, indigo, sage, heather */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-7: 32px; --space-8: 40px; --space-9: 56px; --space-10: 72px;
+  --hit-min: 40px;
+  --brm: 1; /* the squircle multiplier */
   /* font-stretch by role: drawer tabs and call numbers, reading, dates and numbers, the greeting */
   --w-cond: 75%;
   --w-text: 100%;
   --w-wide: 112%;
-  --w-display: 125%;
+  --w-display: 120%;       /* display and big numerals */
+  --w-title: 110%;
+  --w-data: 87.5%;         /* numbers in tables and tiles */
   --rail-folded: 64px;
   --rail-open: 232px;
   --measure: 72ch;           /* reading text line length cap */
@@ -143,24 +168,31 @@
   --focus-ring: var(--color-ink);
   color-scheme: light;
 }
+@supports (corner-shape: squircle) { :root { --brm: 2; } }
+@media (max-width: 899.98px) { :root { --radius-card: 28px; --text-display: 2.5rem; --text-title: 1.5rem; } }
 
-/* Night, the inside of the box. Chosen by the user: data-theme="dark". Until they choose, the system
-   decides: the same values again under prefers-color-scheme, unless they chose light. The frame goes
-   deeper than the field so it still reads. tests/test_web_tokens.py asserts the two blocks (and
-   .stage's data set) stay identical. */
+/* The sky's phase sets the page ground; solar.ts sets html[data-sky] (dawn is the default above). */
+:root[data-sky="day"] { --color-kraft: #d6e6ff; }
+:root[data-sky="dusk"] { --color-kraft: #cfc6da; }
+
+/* Night: matte charcoal, lit from inside. The sky is night (solar.ts sets html[data-sky="night"]; a user who chose Dark
+   forces it), or before any script runs the system decides: the same values again under prefers-color-scheme with
+   scripting off. tests/test_web_tokens.py asserts the two blocks (and .stage's data set) stay identical. */
+:root[data-sky="night"],
 :root[data-theme="dark"] {
-  --color-ink: #f1ece2;
-  --color-ink-2: #ddd6c9;
-  --color-ink-soft: #c8c1b4;
-  --color-kraft: #1b1917;
-  --color-greige-2: #262320;
-  --color-sheet: #2a2723;
-  --color-slip: #24211e;
-  --color-edge: #8c8374;
-  --color-crease: #4a443d;
-  --color-eye: #141414;
-  --color-vermilion: #f0603f;
-  --color-vermilion-ink: #ffa68f;
+  --color-ink: #f4f2f7;
+  --color-ink-2: #d9d5e0;
+  --color-ink-soft: #a9a5b6;
+  --color-ink-faint: #9d98ab;
+  --color-kraft: #1a1920;
+  --color-greige-2: #26242d;
+  --color-sheet: #1d1b22;
+  --color-slip: #211f27;
+  --color-edge: #8a8499;
+  --color-crease: #3a3643;
+  --color-eye: #17151c;
+  --color-vermilion: #ff5b36;
+  --color-vermilion-ink: #ff7a57;
   --color-rail: #0c0c0b;
   --color-rail-line: #26231f;
   --color-rail-text: #f1ece2;
@@ -173,29 +205,31 @@
   --color-data-6: #b58a3a;
   --color-data-7: #20a89b;
   --color-data-8: #9186d1;
-  --shadow-card: 0 1px 0 rgb(0 0 0 / 0.4), 0 2px 8px -2px rgb(0 0 0 / 0.5);
+  --shadow-card: 0 0 0 1px rgb(255 255 255 / 0.08);
   --shadow-drawer: inset 0 -2px 0 rgb(0 0 0 / 0.45), 0 1px 0 rgb(255 255 255 / 0.04);
-  --glass-bg: rgb(59 55 50 / 0.86);
+  --shadow-float: 0 12px 32px -12px rgb(0 0 0 / 0.5);
+  --glass-bg: rgb(29 27 34 / 0.8);
   --glass-edge: rgb(255 255 255 / 0.10);
-  --glass-hi: inset 0 1px 0 rgb(255 255 255 / 0.08), inset 0 -1px 0 rgb(0 0 0 / 0.3);
+  --glass-hi: inset 1px 1px 0 rgb(255 255 255 / 0.14), inset -1px -1px 0 rgb(255 255 255 / 0.06);
   --bevel-a: rgb(255 255 255 / 0.30);
   --bevel-b: rgb(255 255 255 / 0.05);
   color-scheme: dark;
 }
-@media (prefers-color-scheme: dark) {
+@media (prefers-color-scheme: dark) and (scripting: none) {
   :root:not([data-theme="light"]) {
-    --color-ink: #f1ece2;
-    --color-ink-2: #ddd6c9;
-    --color-ink-soft: #c8c1b4;
-    --color-kraft: #1b1917;
-    --color-greige-2: #262320;
-    --color-sheet: #2a2723;
-    --color-slip: #24211e;
-    --color-edge: #8c8374;
-    --color-crease: #4a443d;
-    --color-eye: #141414;
-    --color-vermilion: #f0603f;
-    --color-vermilion-ink: #ffa68f;
+    --color-ink: #f4f2f7;
+    --color-ink-2: #d9d5e0;
+    --color-ink-soft: #a9a5b6;
+    --color-ink-faint: #9d98ab;
+    --color-kraft: #1a1920;
+    --color-greige-2: #26242d;
+    --color-sheet: #1d1b22;
+    --color-slip: #211f27;
+    --color-edge: #8a8499;
+    --color-crease: #3a3643;
+    --color-eye: #17151c;
+    --color-vermilion: #ff5b36;
+    --color-vermilion-ink: #ff7a57;
     --color-rail: #0c0c0b;
     --color-rail-line: #26231f;
     --color-rail-text: #f1ece2;
@@ -208,11 +242,12 @@
     --color-data-6: #b58a3a;
     --color-data-7: #20a89b;
     --color-data-8: #9186d1;
-    --shadow-card: 0 1px 0 rgb(0 0 0 / 0.4), 0 2px 8px -2px rgb(0 0 0 / 0.5);
+    --shadow-card: 0 0 0 1px rgb(255 255 255 / 0.08);
     --shadow-drawer: inset 0 -2px 0 rgb(0 0 0 / 0.45), 0 1px 0 rgb(255 255 255 / 0.04);
-    --glass-bg: rgb(59 55 50 / 0.86);
+    --shadow-float: 0 12px 32px -12px rgb(0 0 0 / 0.5);
+    --glass-bg: rgb(29 27 34 / 0.8);
     --glass-edge: rgb(255 255 255 / 0.10);
-    --glass-hi: inset 0 1px 0 rgb(255 255 255 / 0.08), inset 0 -1px 0 rgb(0 0 0 / 0.3);
+    --glass-hi: inset 1px 1px 0 rgb(255 255 255 / 0.14), inset -1px -1px 0 rgb(255 255 255 / 0.06);
     --bevel-a: rgb(255 255 255 / 0.30);
     --bevel-b: rgb(255 255 255 / 0.05);
     color-scheme: dark;
@@ -237,6 +272,7 @@
   :root:root:root {
     --color-ink-2: var(--color-ink);
     --color-ink-soft: var(--color-ink);
+    --color-ink-faint: var(--color-ink);
     --color-edge: var(--color-ink);
     --color-crease: var(--color-edge);
   }
@@ -250,6 +286,7 @@
     --color-ink: CanvasText;
     --color-ink-2: CanvasText;
     --color-ink-soft: CanvasText;
+    --color-ink-faint: CanvasText;
     --color-kraft: Canvas;
     --color-greige-2: Canvas;
     --color-sheet: Canvas;
@@ -271,7 +308,8 @@
   html {
     font-family: var(--font-sans);
     font-stretch: var(--w-text);
-    font-weight: 430;
+    font-weight: 450;
+    scrollbar-gutter: stable; /* the page does not shift when a long screen brings its scrollbar */
     font-optical-sizing: auto;
     -webkit-font-smoothing: antialiased;
   }
@@ -284,6 +322,7 @@
   }
   h1, h2, h3 { text-wrap: balance; }
   p { text-wrap: pretty; }
+  time, output, .num { font-variant-numeric: tabular-nums; } /* numbers that line up */
   [data-script="indic"] body {
     line-height: var(--leading-indic);
   }
