@@ -15,7 +15,7 @@ PROBE = r"""
   await __L.ready();
   await __T.go('brain');
   const b = __L.brain(), o = __L.opts(), out = {};
-  b.setAlive(false);  // no ambient comets: the loop may idle
+  b.setAlive(false); b.setSpin(false);  // no ambient comets and no idle turn: the loop may idle
   out.renderer = b.renderer;
   const box = document.querySelector('.brain-host [role=application]');
   const until = async (f) => { for (let i = 0; i < 100 && !f(); i++) await sleep(50); };
