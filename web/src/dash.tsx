@@ -1,3 +1,5 @@
+import { initGlass } from './glass';
+import { startSky } from './solar'; // first: it reads ?sky= before the app cleans the address bar
 import { CSPProvider } from '@base-ui/react/csp-provider';
 import { LazyMotion, domMax } from 'motion/react';
 import { createRoot } from 'react-dom/client';
@@ -5,6 +7,7 @@ import '../../src/keepfold/assets/brain3d.js'; // the engine: it sets window.Kee
 import DashApp from './dash/App';
 import { applyTheme } from './theme';
 import './theme.css';
+import './sky.css';
 import './dash/tokens.css';
 import './shell.css';
 import './dash/dash.css';
@@ -20,6 +23,8 @@ import './dash/catalogue.css';
 import './dash/scroll.css';
 
 applyTheme(); // before the first paint, so a chosen theme never flashes the other one
+startSky(); // the sky layers and html[data-sky]; after applyTheme, which a chosen theme overrides the sun with
+initGlass(); // Tier 2 glass in Chromium
 
 // The dashboard document (/, and the snapshot): the same CSP rules as the app. Base UI
 // renders no style element (disableStyleElements) and motion is used only through `m` and `animate`.
