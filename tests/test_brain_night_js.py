@@ -193,3 +193,23 @@ console.log(JSON.stringify({
         tmp_path,
     )
     assert o == {"second": 1, "none": 0, "empty": 0, "touching": 0}
+
+
+def test_a_system_cut_small_by_the_centre_rings_draws_its_pages_smaller(tmp_path):
+    """The first topic sits nearest the centre and is cut to a small disk; a big one packs its pages into a white blob there, so
+    its page squares shrink by how far the disk is under what its count needs. Roomy systems lose nothing."""
+    o = run(
+        r"""
+const topic = (id, n) => Array.from({ length: n }, (_, i) => ({ id: id + '/' + i, cluster: id, updated: '2026-12-01', links: [id + '/' + ((i + 1) % n)] }));
+const lobes = [{ id: 'big' }, { id: 'mid' }, { id: 'small' }, { id: 'far' }];
+const pages = [...topic('big', 400), ...topic('mid', 60), ...topic('small', 20), ...topic('far', 30)];
+const K = B.GALAXY.K, lay = B.GALAXY.layout(pages, lobes, '2026-12-17');
+const share = lobes.map((_, q) => B.GAL_CROWD.share(lay.sys[5 * q + 3], lay.count[q], K.c, K.few));
+console.log(JSON.stringify({ share, code: B.GAL_CROWD.code, max: B.GAL_CROWD.max }));
+""",
+        tmp_path,
+    )
+    big, *rest = o["share"]
+    assert 0.5 < big <= o["max"]  # 400 pages in a disk of 27, under half of what they ask for
+    assert rest == [0, 0, 0]  # a roomy system loses nothing
+    assert o["code"] * o["max"] < 0.5  # the class float stays under the shader's class test (0.5)

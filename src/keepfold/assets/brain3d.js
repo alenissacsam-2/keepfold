@@ -89,6 +89,14 @@
   const GAL_MOTES = { budget: { low: 6000, balanced: 20000, high: 40000 }, min: 8, max: 160, arc: 4.5, radial: 0.03, vertical: 0.01,
     size: 1.4, alpha: 0.5, perPage: (budget, n) => Math.max(GAL_MOTES.min, Math.min(GAL_MOTES.max, Math.floor(budget / Math.max(1, n)))) };
   const GAL_STAR = 0.55;  // a night-look star is this share of a square's size
+  // A system cut to a disk smaller than its pages need (the nearest one: the rings round the centre leave it little room) packs its
+  // squares into one white blob, so its pages draw smaller: below `keep` of the radius its pages' own count asks for, a page loses
+  // 1 - R / (Rneeded x keep) of its size, at most `max` (the shader's share goes in the page's class float, as `code` times it, under
+  // 0.5, so a class test of the shader still reads it as an ordinary page); under 1 px a square stays 1 px and fades by its area.
+  // share(r, n, c, few): the size share a page of a system of n pages and radius r loses, c and few the layout's radius per sqrt(page)
+  // and its page floor (GALAXY.K).
+  const GAL_CROWD = { keep: 0.6, max: 0.8, code: 0.45,
+    share: (r, n, c, few) => Math.min(GAL_CROWD.max, Math.max(0, 1 - r / (c * Math.sqrt(Math.max(n, few))) / GAL_CROWD.keep)) };
   const GAL_HAZE_NIGHT = 3, HAZE_A = 0.08, BOX_HALF = 0.5, BOX_FLAP = 110;
   const GAL_RINGS = 4, GAL_HAZE = 1.4, GAL_UNIT = 12, SUN_PX = [10, 26], COMET_MS = 3000, COMET_CAP = 96, WARM_MS = 1500;
   // peel and spread: a lobe slides out from the brain's centre by up to PEEL of its radius, on a spring
@@ -646,6 +654,10 @@ void main() {
   float coc = uSprite == 1 ? 0.0 : clamp(abs(c.w - uDof.x) / uDof.y, 0.0, 1.0) * uDof.z, ck = 1.0 + 1.5 * coc;
   s *= (1.0 + aFx.w * (uSprite == 0 && uSq > 0.5 ? 0.5 : 1.0) + fl + 0.35 * wave) * ck;  // a hovered square grows 1.5 times, not 2
   float galA = 1.0;
+  if (uSprite == 0 && uSq > 0.5 && uMorph > 0.0 && aGal < 0.5) {  // a crowded system's page: smaller, and under 1 px fainter by its area
+    s *= 1.0 - aGal / ${GAL_CROWD.code} * uMorph;
+    if (s < 1.0) { galA *= s * s; s = 1.0; }
+  }
   vSun = uSprite == 0 && aGal > 0.5 && aGal < 1.5 ? uMorph : 0.0;  // a sun's body: the galaxy takes its cell ring away
   if (uSprite == 0 && uMorph > 0.0 && aGal > 0.5) {
     vec2 g = aGal < 1.5 ? vec2(1.7, 1.0) : aGal < 2.5 ? vec2(0.6, 0.6) : aGal < 3.5 ? vec2(0.8, 0.4) : vec2(0.8, 0.65);
@@ -3647,8 +3659,10 @@ void main() {
         cls[lay.sun[q]] = 1;
       }
       const sunLobe = [...sunOf.keys()], count = { belt: 0, drift: 0, halo: 0 };
+      const crowd = (q) => GAL_CROWD.share(lay.sys[5 * q + 3], lay.count[q], GALAXY.K.c, GALAXY.K.few);
       for (let i = 0; i < N; i++) {
         if (lay.who[i] >= 2) { if (!cls[i]) cls[i] = lay.who[i]; count[['belt', 'drift', 'halo'][lay.who[i] - 2]]++; }
+        else if (!cls[i] && LOBE[i] < nL && sunOf.has(LOBE[i])) cls[i] = GAL_CROWD.code * crowd(LOBE[i]);
         if (still || reduced || !lay.comet[i] || nComets >= COMET_CAP || !visible(i)) continue;
         const an = i * 2.399963, len = 0.8 * Rb;  // a start place out along a golden-angle bearing, a little above the plane
         comets.set([i, Math.cos(an) * len, 0.45 * len, Math.sin(an) * len, (i * 0.6180339 % 1) * 0.5], GAL_UNIT * nComets++);
@@ -5230,5 +5244,5 @@ void main() {
   }
 
   window.KeepfoldBrain = { mount, STYLE_SCHEMA, PRESETS, DEFAULT_STYLE, GROWTH, GALAXY, LENS, MORPH, CALLOUT, MEMORY,
-    mergeStyle, QUALITY, LOOK: { crisp, dustCap: dustCapOf }, GYRI, GAL_MOTES, dustOf };
+    mergeStyle, QUALITY, LOOK: { crisp, dustCap: dustCapOf }, GYRI, GAL_MOTES, GAL_CROWD, dustOf };
 })();
