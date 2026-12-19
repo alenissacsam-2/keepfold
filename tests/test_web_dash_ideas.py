@@ -463,13 +463,13 @@ def test_a_list_that_held_rows_and_empties_says_its_quiet_line_not_the_first_use
                 "flip",
                 f"window.__stub['/api/home/version'] = {{ v: 'v2', private: false, update: null }}; window.__stub['/api/home/delta'] = {json.dumps(delta)}; 1",
             ),
-            until("document.querySelector('#bi-loops .hempty')", 8000),
+            until("!!document.querySelector('#bi-loops .hempty')", 8000),
             E(
                 "ideas",
                 "['#bi-loops', '#bi-follow', '#bi-back'].map((b) => document.querySelector(b + ' .hempty').textContent)",
             ),
             *STUDY,
-            until("document.querySelector('#view-study .hempty')", 8000),
+            until("!!document.querySelector('#view-study .hempty')", 8000),
             E(
                 "study",
                 "[...document.querySelectorAll('#view-study .hempty')].map((p) => p.textContent)",

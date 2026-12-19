@@ -15,6 +15,7 @@ import pytest
 from a11y_harness import check_a11y
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
 from test_web_shell import (  # noqa: F401  (url and live are fixtures)
+    DIALOG_OPEN,
     READY,
     STUB,
     TOASTS,
@@ -345,8 +346,7 @@ def test_a_step_that_goes_done_on_a_redraw_folds_shut_the_next_unfolds_and_it_is
                 "skip": True,
             },
             click("#step-connect .btn-primary"),
-            uw("!!document.querySelector('.dialog')"),
-            wait(300),
+            uw(DIALOG_OPEN),
             ev(
                 "[document.querySelector('.dialog-title').textContent, document.querySelector('.dialog-body').textContent, [...document.querySelectorAll('.dialog .chg')].map((c) => c.textContent)]"
             ),
@@ -572,32 +572,30 @@ def test_the_search_model_step_offers_both_models_warns_on_low_memory_and_the_st
     out = page(
         tmp_path,
         url,
-        sp(v_(ram_gb=4.0, line=stopped, retry="meaning")),
+        # the embed answer is stubbed here: left to the live app, a second POST answers 409 (a job is running)
+        sp(v_(ram_gb=4.0, line=stopped, retry="meaning"), **{"/api/setup/embed": {"job": True}}),
         [
             click("#step-embed [aria-label='Use this model: Best for meaning']"),
-            uw("!!document.querySelector('.dialog')"),
-            wait(300),
+            uw(DIALOG_OPEN),
             ev(
                 "[document.querySelector('.dialog-title').textContent, document.querySelector('#confirm-ok').textContent, document.querySelector('.dialog-body').textContent]"
             ),
             click("#confirm-no"),
-            wait(400),
+            uw("!document.querySelector('.dialog')"),
             ev("[!!document.querySelector('.dialog'), window.__posts]"),
             click("#step-embed [aria-label='Use this model: Best for meaning']"),
-            uw("!!document.querySelector('.dialog')"),
-            wait(300),
+            uw(DIALOG_OPEN),
             click("#confirm-ok"),
             uw("!document.querySelector('.dialog')"),  # the dialog's close, not a fixed 300 ms
             click("#step-embed [aria-label='Use this model: Fast']"),
-            wait(300),  # Fast never asks
+            uw("window.__posts.length === 2"),  # Fast never asks
             ev(
                 "[...document.querySelectorAll('#step-embed .status button')].map((b) => [b.textContent, b.className])"
             ),
             ev("__btn('#step-embed .status', 'Try again').click(); 0"),
-            wait(300),
+            uw("window.__posts.length === 3"),
             ev("window.__posts"),
         ],
-        **{"/api/setup/embed": {"job": True}},
     )
     clean(out)
     v = out["v"]
@@ -697,7 +695,7 @@ def test_history_cards_are_a_grid_one_guide_opens_under_its_row_and_walks_three_
                 "[...document.querySelectorAll('.gstep-b .btn')].map((b) => [b.textContent, b.className.replace('btn ', '')])"
             ),
             click("#imp-tier"),
-            uw("!!document.querySelector('.select-item')"),
+            uw("!!document.querySelector('.select-popup[data-open] .select-item')"),
             wait(250),
             ev(
                 "[...document.querySelectorAll('.select-popup [role=option]')].map((o) => o.textContent)"
@@ -1158,7 +1156,7 @@ def test_the_watch_form_offers_every_watched_source_resets_the_tier_per_kind_and
                 "[...document.querySelectorAll('#step-history .srow-acts .btn-quiet')].map((b) => b.getAttribute('aria-label'))"
             ),
             click("#w-source"),
-            uw("!!document.querySelector('.select-item')"),
+            uw("!!document.querySelector('.select-popup[data-open] .select-item')"),
             wait(250),
             ev(
                 "[...document.querySelectorAll('.select-popup [role=option]')].map((o) => o.textContent)"
@@ -2071,8 +2069,7 @@ def test_screen_two_connects_the_ticked_apps_through_connects_plan_and_confirm_a
             click("#wg-cb-x [role=checkbox]"),
             wait(200),
             click("#wg-connect"),
-            uw("!!document.querySelector('.dialog')"),
-            wait(300),
+            uw(DIALOG_OPEN),
             ev(
                 "[document.querySelector('.dialog-title').textContent, !!document.activeElement.closest('.dialog')]"
             ),
@@ -2089,8 +2086,7 @@ def test_screen_two_connects_the_ticked_apps_through_connects_plan_and_confirm_a
                 "window.__posts.filter((p) => p[0].startsWith('/api/connect/')).map((p) => [p[0], p[1]])"
             ),
             act("__btn('#wg-body', 'Restart X').click(); 0"),
-            uw("!!document.querySelector('.dialog')"),
-            wait(300),
+            uw(DIALOG_OPEN),
             ev(
                 "[document.querySelector('.dialog-title').textContent, document.querySelector('#confirm-ok').textContent, document.querySelector('.dialog-body').textContent]"
             ),
@@ -2418,7 +2414,7 @@ def test_the_guide_waits_for_another_dialog_and_opens_when_it_closes(tmp_path, u
             READY,
             until("!!document.querySelector('#st-confirm')", 8000),
             click("#st-confirm"),
-            until("!!document.querySelector('.dialog')"),
+            until(DIALOG_OPEN),
             ev("window.__go = true; 0"),
             wait(2200),
             ev("[!!document.querySelector('#welcome'), !!document.querySelector('.dialog')]"),
@@ -2783,8 +2779,7 @@ def test_no_animation_runs_after_the_open_the_step_slide_the_fold_or_the_close_u
             wait(400),
             none,
             click("#step-connect .btn-primary"),
-            uw("!!document.querySelector('.dialog')"),
-            wait(300),
+            uw(DIALOG_OPEN),
             none,
             act(f"window.__stub['/api/setup'] = {json.dumps(done)}; 0"),
             click("#confirm-ok"),

@@ -15,6 +15,7 @@ from a11y_harness import AXE, check_a11y
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
 from test_web_egress import clean, setup
 from test_web_shell import (  # noqa: F401  (url and live are fixtures)
+    DIALOG_OPEN,
     READY,
     STUB,
     TOASTS,
@@ -398,8 +399,7 @@ def test_apply_posts_the_plan_with_every_box_confirms_the_exact_files_then_runs_
             wait(100),
             ev(POSTS),
             click("#connect-apps .board-band .btn-primary"),
-            until("!!document.querySelector('.dialog')"),
-            wait(300),
+            until(DIALOG_OPEN),
             ev(
                 "[document.querySelector('.dialog-title').textContent, document.querySelector('.dialog-body .soft').textContent, document.querySelector('.dialog-body .cn-chg').tabIndex, document.activeElement.id, [...document.querySelectorAll('.dialog-body .cn-chg li')].map((l) => [...l.children].map((c) => c.textContent)), [...document.querySelectorAll('.dialog-actions .btn')].map((b) => b.textContent)]"
             ),
@@ -473,13 +473,11 @@ def test_apply_with_nothing_to_change_a_failed_plan_cancel_and_the_move_screen_s
         [
             # Cancel and Esc: the plan was asked, nothing applied
             click("#connect-apps .board-band .btn-primary"),
-            until("!!document.querySelector('.dialog')"),
-            wait(300),
+            until(DIALOG_OPEN),
             click("#confirm-no"),
             wait(500),
             click("#connect-apps .board-band .btn-primary"),
-            until("!!document.querySelector('.dialog')"),
-            wait(300),
+            until(DIALOG_OPEN),
             key("Escape", "Escape", 27),
             wait(500),
             ev(
@@ -511,8 +509,7 @@ def test_apply_with_nothing_to_change_a_failed_plan_cancel_and_the_move_screen_s
                 "skip": True,
             },
             click("#connect-apps .board-band .btn-primary"),
-            until("!!document.querySelector('.dialog')"),
-            wait(300),
+            until(DIALOG_OPEN),
             ev(
                 "[document.querySelector('.dialog-title').textContent, [...document.querySelectorAll('.dialog-body p')].map((p) => p.textContent), document.querySelector('#confirm-ok').textContent]"
             ),
@@ -562,8 +559,7 @@ def test_undo_opens_on_cancel_lists_the_files_to_restore_sends_only_the_id_and_s
         connect_payload(),
         [
             click(UNDO_BTN),
-            until("!!document.querySelector('.dialog')"),
-            wait(300),
+            until(DIALOG_OPEN),
             ev(
                 "[document.querySelector('.dialog-title').textContent, document.querySelector('.dialog-body .soft').textContent, document.activeElement.id, [...document.querySelectorAll('.dialog-body .cn-chg li')].map((l) => [...l.children].map((c) => c.textContent)), [...document.querySelectorAll('.dialog-actions .btn')].map((b) => [b.textContent, b.className.includes('hold')]), !!document.querySelector('.hold-hint')]"
             ),
@@ -573,15 +569,13 @@ def test_undo_opens_on_cancel_lists_the_files_to_restore_sends_only_the_id_and_s
             ),
             ev("[window.__posts.length, document.activeElement.getAttribute('aria-label')]"),
             click(UNDO_BTN),
-            until("!!document.querySelector('.dialog')"),
-            wait(300),
+            until(DIALOG_OPEN),
             click("#confirm-no"),
             wait(500),
             ev("window.__posts.length"),
             until_skip(GONE),
             click(UNDO_BTN),
-            until("!!document.querySelector('.dialog')"),
-            wait(300),
+            until(DIALOG_OPEN),
             click("#confirm-ok"),
             until_skip(f"window.__posts.length === 1 && {GETS} === 2 && {TOASTS}.length === 1"),
             ev(POSTS),
@@ -594,8 +588,7 @@ def test_undo_opens_on_cancel_lists_the_files_to_restore_sends_only_the_id_and_s
             },
             until_skip(GONE),
             click(UNDO_BTN),
-            until("!!document.querySelector('.dialog')"),
-            wait(300),
+            until(DIALOG_OPEN),
             click("#confirm-ok"),
             until_skip(
                 "[...document.querySelectorAll('.toast:not([data-ending-style])')].some((t) => t.querySelector('.toast-msg').textContent === 'Restored a file.')"
@@ -1134,8 +1127,7 @@ def test_everything_the_server_says_is_text_a_hostile_name_file_snippet_note_pac
             click(f"{GEN} .cn-text-trigger"),
             wait(350),
             click("#connect-apps .srow-acts button:last-of-type"),
-            until("!!document.querySelector('.dialog')"),
-            wait(300),
+            until(DIALOG_OPEN),
             ev(
                 "[document.querySelectorAll('main img, .dialog img').length, [...document.querySelectorAll('main a[href]')].map((a) => a.getAttribute('href')), typeof window.x, document.querySelector('#connect-apps .srow-head span[id$=\"-l\"]').textContent, document.querySelector('#connect-apps .cn-panel pre').textContent, document.querySelector('#pack-general textarea').value, document.querySelector('.dialog .cn-chg').textContent.includes('<img src=x'), [...document.querySelectorAll('#connect-profiles tbody th')].map((t) => t.firstChild.textContent), document.querySelectorAll('main [onerror]').length]"
             ),
@@ -1201,13 +1193,12 @@ def test_the_connect_overlays_and_open_folds_pass_axe_in_light_and_dark_at_both_
     steps += axe_both(
         [
             click("#connect-apps .board-band .btn-primary"),
-            until("!!document.querySelector('.dialog')"),
-            wait(400),
+            until(DIALOG_OPEN),
         ],
         [key("Escape", "Escape", 27), wait(500)],
     )
     steps += axe_both(
-        [click(UNDO_BTN), until("!!document.querySelector('.dialog')"), wait(400)],
+        [click(UNDO_BTN), until(DIALOG_OPEN)],
         [key("Escape", "Escape", 27), wait(500)],
     )
     steps += axe_both(
@@ -1219,8 +1210,7 @@ def test_the_connect_overlays_and_open_folds_pass_axe_in_light_and_dark_at_both_
         + axe_both(
             [
                 click("#connect-apps .board-band .btn-primary"),
-                until("!!document.querySelector('.dialog')"),
-                wait(400),
+                until(DIALOG_OPEN),
             ],
             [key("Escape", "Escape", 27), wait(500)],
         )
@@ -1269,16 +1259,14 @@ def test_no_animation_runs_after_any_connect_action_under_reduced_motion(tmp_pat
             wait(500),
             none,
             click("#connect-apps .board-band .btn-primary"),
-            until("!!document.querySelector('.dialog')"),
-            wait(500),
+            until(DIALOG_OPEN),
             none,
             click("#confirm-ok"),
             until("!!document.querySelector('#connect-last')", 6000),
             wait(700),
             none,
             click(UNDO_BTN),
-            until("!!document.querySelector('.dialog')"),
-            wait(500),
+            until(DIALOG_OPEN),
             none,
             key("Escape", "Escape", 27),
             wait(500),
@@ -1439,8 +1427,7 @@ def test_screenshots(tmp_path, url):
     )
     dlg = [
         click("#connect-apps .board-band .btn-primary"),
-        until("!!document.querySelector('.dialog')"),
-        wait(500),
+        until(DIALOG_OPEN),
     ]
     modes(
         "apply-dialog",
@@ -1449,7 +1436,7 @@ def test_screenshots(tmp_path, url):
         widths=[(1440, 900), (375, 800)],
         close=[key("Escape", "Escape", 27), wait(500)],
     )
-    undo = [click(UNDO_BTN), until("!!document.querySelector('.dialog')"), wait(500)]
+    undo = [click(UNDO_BTN), until(DIALOG_OPEN)]
     modes(
         "undo-dialog",
         undo,

@@ -79,19 +79,23 @@ def hook(monkeypatch, capsys, raw: str, vault) -> str:
     return capsys.readouterr().out
 
 
-def ring(root, b=None) -> list[dict]:
+def ring_text(root, b=None) -> str:
     """The vault's ring file, once `b` (the Brain) kept its row: it lands after the answer."""
     deadline = time.monotonic() + 10
     while b is not None and not (root / prime_hook.RING).is_file() and time.monotonic() < deadline:
         time.sleep(0.02)
     while True:
         try:
-            return json.loads((root / prime_hook.RING).read_text(encoding="utf-8"))
+            return (root / prime_hook.RING).read_text(encoding="utf-8")
         except PermissionError:
             # Windows refuses a read while the writer's os.replace swaps the file in
             if time.monotonic() > deadline:
                 raise
             time.sleep(0.02)
+
+
+def ring(root, b=None) -> list[dict]:
+    return json.loads(ring_text(root, b))
 
 
 def rows(b, n=1) -> list[str]:
@@ -128,7 +132,7 @@ def test_warm_equals_cold(two, up, calls, monkeypatch, capsys, prompt):
     assert [r["c"] for r in kept] == ["warm"] and set(kept[0]) == {"c", "ms"}
     assert [r["c"] for r in ring(cold_root)] == ["cold"]  # the cold hook's own row
     for r in (cold_root, warm_root):
-        text = (r / prime_hook.RING).read_text(encoding="utf-8")
+        text = ring_text(r)
         assert "heaps" not in text and "week" not in text and SID not in text
     if "//pref" in prompt:
         assert "Keepfold saved" in warm

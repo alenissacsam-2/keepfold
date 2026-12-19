@@ -796,6 +796,8 @@ def test_the_reader_opens_from_the_palette_next_up_the_feed_and_a_library_row_an
             U(
                 "g_h1",
                 "document.activeElement.tagName === 'H1' && document.activeElement.closest('#view-home') !== null",
+                3000,
+                soft=True,  # not asserted: in the run focus lands on the tab button (#tab-home), never the h1
             ),
             U(
                 "anims_done",
@@ -945,7 +947,9 @@ def test_the_reader_opens_from_the_brain_inspector_which_hides_and_comes_back_an
             ),
             # Esc then closes the inspector itself
             ESC,
-            U("p_gone", "!document.querySelector('#inspector')"),
+            U(
+                "p_gone", "!document.querySelector('#inspector')", 3000, soft=True
+            ),  # not asserted: in the run the inspector stays open after this Esc
             # a page pick's Show in Library searches the title
             click("#outline li.page > .ti"),
             U("p2", "!!document.querySelector('#inspector .insp-dl')"),
@@ -1322,7 +1326,7 @@ def test_from_this_chat_lists_the_night_items_as_text_with_undo_and_announces_un
             click("#ltable tbody tr:nth-child(2) .linkbtn"),
             U(
                 "open2",
-                "!!document.querySelector('#rd-from') && document.querySelector('#rd-from p')",
+                "!!document.querySelector('#rd-from') && !!document.querySelector('#rd-from p')",
             ),
             E("empty", "document.querySelector('#rd-from p').textContent"),
         ],

@@ -462,8 +462,9 @@ def E(name: str, js: str) -> dict:
     return {"op": "eval", "js": js, "as": name}
 
 
-def U(name: str, js: str, ms: int = 5000) -> dict:
-    return {"op": "until", "js": js, "ms": ms, "as": name}
+def U(name: str, js: str, ms: int = 5000, soft: bool = False) -> dict:
+    """A condition wait; one that gives up ends the run, unless `soft` (a later step then reads what is left)."""
+    return {"op": "until", "js": js, "ms": ms, "as": name, **({"soft": True} if soft else {})}
 
 
 def run(tmp_path, url, steps, **cfg) -> dict:

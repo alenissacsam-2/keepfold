@@ -16,6 +16,7 @@ import pytest
 from a11y_harness import check_a11y
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
 from test_web_shell import (  # noqa: F401  (url and live are fixtures)
+    DIALOG_OPEN,
     TIMEZONES,
     click,
     days_init,
@@ -961,7 +962,8 @@ def test_hash_lists_pages_and_picks_them_into_the_message(tmp_path, url, scheme)
     r.do(*typ("#b", opened))
     r.js("document.querySelectorAll('#chat-pk li')[2].click()")
     r.do(chips_n(3), until(shut, 8000), *typ("#c", opened))
-    r.do(key("Enter", "Enter", 13), until(TOAST + " === 'Up to 3 pages'", 8000))
+    # row 0 is a page already picked: Enter takes nothing and closes the list (the toast comes at the fourth, below)
+    r.do(key("Enter", "Enter", 13), until(shut, 8000))
     r.ev("three", "[" + chips + ".map((c) => c[0]), " + TOAST + "]")
     r.do(*typ("#d", opened))
     r.do(
@@ -1081,7 +1083,9 @@ def test_the_page_follows_a_stream_only_at_the_end_new_text_jumps_esc_stops_copy
     r.js("window.__type('q1'); document.getElementById('chat-send').click()")
     r.until("!!window.__stream")
     r.js("window.__stream.push({t: 'start', model: 'm'}, {t: 'tok', s: 'Hello'})")
-    r.do(wait(300))
+    r.until(  # drawn, and the page has followed it to the end
+        "document.getElementById('chat-log').textContent.includes('Hello') && scrollY >= document.documentElement.scrollHeight - innerHeight - 48"
+    )
     r.ev(
         "streaming",
         "[document.getElementById('chat-send').textContent, "
@@ -1089,21 +1093,27 @@ def test_the_page_follows_a_stream_only_at_the_end_new_text_jumps_esc_stops_copy
         + ", !!document.querySelector('.new-text')]",
     )
     r.js("window.scrollTo(0, 400)")  # the reader scrolls up
-    r.do(wait(200))
+    # two frames: the page has seen the scroll event before the next token comes
+    r.until(
+        "new Promise((d) => requestAnimationFrame(() => requestAnimationFrame(() => d(Math.round(scrollY) === 400))))"
+    )
     r.js("window.__stream.push({t: 'tok', s: ' more [1]'})")
-    r.do(wait(300))
+    r.until("!!document.querySelector('.new-text')")
     r.ev(
         "scrolledUp",
         "[Math.round(scrollY), !!document.querySelector('.new-text'), (document.querySelector('.new-text') || {textContent: ''}).textContent.trim()]",
     )
-    r.do(click(".new-text"), wait(300))
+    r.do(click(".new-text"))
+    r.until("!document.querySelector('.new-text')")
     r.ev("jumped", "[" + y + ", !!document.querySelector('.new-text')]")
-    r.do({"op": "eval", "js": FOCUS, "skip": True}, key("Escape", "Escape", 27), wait(300))
+    r.do({"op": "eval", "js": FOCUS, "skip": True}, key("Escape", "Escape", 27))
+    r.until("document.getElementById('chat-log').textContent.includes('Stopped before the end.')")
     r.ev(
         "stopped",
         "[document.getElementById('chat-send').textContent, document.getElementById('chat-log').textContent.includes('Stopped before the end.'), document.activeElement.id]",
     )
-    r.do(click(".msg.bot .msg-acts button"), wait(300))
+    r.do(click(".msg.bot .msg-acts button"))
+    r.until("window.__clip.length === 1")
     r.ev(
         "copied",
         "[window.__clip.slice(-1)[0], document.querySelector('.msg.bot .msg-acts button').textContent.trim(), document.getElementById('announce').textContent]",
@@ -1113,7 +1123,7 @@ def test_the_page_follows_a_stream_only_at_the_end_new_text_jumps_esc_stops_copy
     )
     r.do(wait(500))
     r.js("document.querySelector('.msg.bot:last-of-type .msg-acts button').click()")
-    r.do(wait(300))
+    r.until("window.__clip.length === 2")
     r.ev(
         "whole",
         "[window.__clip.slice(-1)[0], document.activeElement.id, document.getElementById('chat-send').textContent]",
@@ -1199,14 +1209,14 @@ def test_deleting_a_chat_or_all_holds_to_confirm_posts_once_and_reloads(tmp_path
         until("getComputedStyle(document.querySelector('.chat-del')).opacity === '1'", 3000),
     )  # the hover fades the button in
     r.ev("visible", "getComputedStyle(document.querySelector('.chat-del')).opacity")
-    r.do(click(".chat-del"), until("!!document.querySelector('.dialog')"), wait(300))
+    r.do(click(".chat-del"), until(DIALOG_OPEN))
     r.ev(
         "dialog",
         "[document.querySelector('.dialog-title').textContent, document.querySelector('.dialog-body').textContent, document.getElementById('confirm-ok').textContent.trim(), document.querySelector('.hold-hint').textContent, document.activeElement.id]",
     )
     r.do(click("#confirm-no"), wait(300))
     r.ev("cancelled", LOGCALLS % "/api/chat/delete")
-    r.do(click(".chat-del"), until("!!document.querySelector('.dialog')"), wait(300))
+    r.do(click(".chat-del"), until(DIALOG_OPEN))
     r.do({"op": "down", "sel": "#confirm-ok"}, wait(250), {"op": "up"}, wait(200))
     r.ev("early", [LOGCALLS % "/api/chat/delete", "!!document.querySelector('.dialog')"])
     r.do({"op": "down", "sel": "#confirm-ok"}, wait(900), {"op": "up"}, wait(500))
@@ -1238,7 +1248,7 @@ def test_delete_all_chats_holds_to_confirm_then_toasts_the_count_and_clears_the_
     r.js(
         "[...document.querySelectorAll('.pop .btn')].find((b) => b.textContent.trim() === 'Delete all chats').click()"
     )
-    r.do(until("!!document.querySelector('.dialog')"), wait(300))
+    r.do(until(DIALOG_OPEN))
     r.ev(
         "dialog",
         "[document.querySelector('.dialog-title').textContent, document.querySelector('.dialog-body').textContent]",
@@ -1472,13 +1482,13 @@ def test_a_chat_job_refused_for_disk_space_asks_once_and_continue_anyway_posts_t
     )
     r.do(click("#chat-settings"), until("!!document.querySelector('.pop')"))
     r.js(run)
-    r.until("!!document.querySelector('.dialog')")
+    r.until(DIALOG_OPEN)
     r.ev("dialog", dialog)
     r.ev("first", posts)
     r.do(click("#confirm-no"), until("!document.querySelector('.dialog')"), wait(300))
     r.ev("cancelled", posts)
     r.js(run)
-    r.until("!!document.querySelector('.dialog')")
+    r.until(DIALOG_OPEN)
     r.do(
         click("#confirm-ok"),
         until(f"({posts}).length === 3"),
