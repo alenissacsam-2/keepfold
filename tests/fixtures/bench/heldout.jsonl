@@ -135,3 +135,8 @@
 {"id": "h-as-03", "q": "বাছৰ লাইভ অৱস্থান চাবলৈ কি এপ", "lang": "as", "script": "beng", "type": "topic", "rel": {"n-as-004": 2, "n-as-012": 1}}
 {"id": "h-as-04", "q": "মেছত শুক্ৰবাৰে কি খাবলৈ দিয়ে", "lang": "as", "script": "beng", "type": "topic", "rel": {"n-as-016": 2}}
 {"id": "h-as-05", "q": "amlo aru khoroxor bikriya kimaan mukhosto", "lang": "as", "script": "roman", "type": "topic", "rel": {"n-as-005": 2}}
+{"id": "h-bho-01", "q": "गाँव में बिजली कब कटेला", "lang": "bho", "script": "deva", "type": "topic", "rel": {"n-bho-009": 2}}
+{"id": "h-bho-02", "q": "कॉलेज क्रिकेट मैच के दिन आ समय का बा", "lang": "bho", "script": "deva", "type": "topic", "rel": {"n-bho-010": 2}}
+{"id": "h-bho-03", "q": "बियाह में पहिने खातिर का सिलावे के बा", "lang": "bho", "script": "deva", "type": "topic", "rel": {"n-bho-008": 2}}
+{"id": "h-bho-04", "q": "बारहवीं के प्रैक्टिकल कब सुरू होई", "lang": "bho", "script": "deva", "type": "topic", "rel": {"n-bho-001": 2}}
+{"id": "h-bho-05", "q": "मोबाइल पर पढ़े में मन ना लागेला", "lang": "bho", "script": "deva", "type": "topic", "rel": {"c-bho-003": 2}}

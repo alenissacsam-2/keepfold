@@ -47,6 +47,10 @@ INDEX_DATES = (
     "next",
     "last",
     "weekdays",
+    "weekdays_more",
+    "either",
+    "ahead",
+    "back",
     "not_after",
 )
 FIELDS = ("@meta", *INDEX_FIELDS, *QUERY_FIELDS)

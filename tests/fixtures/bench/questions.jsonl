@@ -430,3 +430,18 @@
 {"id": "q-as-13", "q": "গুৱাহাটীলৈ যোৱা ট্ৰেইন কেতিয়া ওলায়", "lang": "as", "script": "beng", "type": "topic", "rel": {"n-as-012": 2}}
 {"id": "q-as-14", "q": "বৃত্তিৰ ফৰ্মত কি কি কাগজ লাগে", "lang": "as", "script": "beng", "type": "topic", "rel": {"n-as-013": 2}}
 {"id": "q-as-15", "q": "oxomiya byakoronot xondhi aru bibhokti", "lang": "as", "script": "roman", "type": "topic", "rel": {"n-as-010": 2}}
+{"id": "q-bho-01", "q": "सत्तू के शरबत कइसे बनेला", "lang": "bho", "script": "deva", "type": "topic", "rel": {"n-bho-013": 2, "n-hi-bho-01": 1}}
+{"id": "q-bho-02", "q": "छठ में घरे जाए खातिर कवन गाड़ी के टिकट कटावे के बा", "lang": "bho", "script": "deva", "type": "topic", "rel": {"n-bho-002": 2}}
+{"id": "q-bho-03", "q": "मेस के बकाया कब ले जमा करे के बा", "lang": "bho", "script": "deva", "type": "topic", "rel": {"n-bho-003": 2}}
+{"id": "q-bho-04", "q": "कोचिंग में गणित के फीस केतना बा", "lang": "bho", "script": "deva", "type": "topic", "rel": {"n-bho-004": 2}}
+{"id": "q-bho-05", "q": "छात्रवृत्ति के फॉर्म में कवन कागज लागी", "lang": "bho", "script": "deva", "type": "topic", "rel": {"n-bho-005": 2}}
+{"id": "q-bho-06", "q": "रोटी में सत्तू भरके सेंके के तरीका का बा", "lang": "bho", "script": "deva", "type": "cross", "rel": {"n-hi-bho-01": 2, "n-bho-015": 1}}
+{"id": "q-bho-07", "q": "परीक्षा के डर कइसे कम होई", "lang": "bho", "script": "deva", "type": "topic", "rel": {"c-bho-001": 2}}
+{"id": "q-bho-08", "q": "पिछला साल मार्च में मोबाइल रिचार्ज के बारे में का लिखले रहनी", "lang": "bho", "script": "deva", "type": "date", "path": true, "rel": {"n-bho-011": 2}}
+{"id": "q-bho-09", "q": "अक्टूबर 2025 में टिकट के बारे में का लिखनी", "lang": "bho", "script": "deva", "type": "date", "path": true, "rel": {"n-bho-002": 2}}
+{"id": "q-bho-10", "q": "C language में loop कइसे सीखीं", "lang": "bho", "script": "deva", "type": "topic", "rel": {"n-bho-007": 2}}
+{"id": "q-bho-11", "q": "साइकिल के मरम्मत", "lang": "bho", "script": "deva", "type": "title", "rel": {"n-bho-006": 2}}
+{"id": "q-bho-12", "q": "बैंक में खाता खुलवावे खातिर कवन कागज ले जाए के बा", "lang": "bho", "script": "deva", "type": "topic", "rel": {"n-bho-016": 2}}
+{"id": "q-bho-13", "q": "अंग्रेजी बोले में झिझक कइसे जाई", "lang": "bho", "script": "deva", "type": "topic", "rel": {"c-bho-002": 2}}
+{"id": "q-bho-14", "q": "भइया के इंटरव्यू कहाँ बा", "lang": "bho", "script": "deva", "type": "topic", "rel": {"n-bho-014": 2}}
+{"id": "q-bho-15", "q": "पुस्तकालय में देर से किताब लौटवला पर जुर्माना केतना बा", "lang": "bho", "script": "deva", "type": "topic", "rel": {"n-bho-012": 2}}

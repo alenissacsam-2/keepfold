@@ -665,9 +665,25 @@ class PackWords:
         """{name: its place in the `dates.<key>` list (Monday, January: 0)}; a name in Arabic
         script also as typed (`langpack.typed`)."""
         typed = langpack.typed if self.code in langpack.arab_codes() else lambda w: (w,)
-        return {
+        out = {
             v.casefold(): i for ws in self.lists(key) for i, w in enumerate(ws) for v in typed(w)
         }
+        if key == "weekdays":  # more spellings of the days: one space-joined group a day
+            out |= {
+                v.casefold(): i
+                for ws in self.lists("weekdays_more")
+                for i, group in enumerate(ws)
+                for w in group.split()
+                for v in typed(w)
+            }
+        return out
+
+    def cue(self, key: str) -> re.Pattern | None:
+        """A pattern for the `dates.<key>` words (a verb that says the tense), None if none."""
+        ws = self.words(key)
+        return (
+            re.compile(rf"{self.before}(?:{_alt(ws)}){self.after}", re.IGNORECASE) if ws else None
+        )
 
 
 def _count_rules(src: PackWords, add) -> None:
@@ -682,6 +698,16 @@ def _count_rules(src: PackWords, add) -> None:
             )
 
 
+def _either(ahead: re.Pattern, back: re.Pattern, text: str, t: date) -> tuple[date, date]:
+    """A day word that means yesterday and tomorrow (Bhojpuri "काल्ह", `dates.either`): tomorrow
+    when the text has a future verb (`dates.ahead`) and no past one (`dates.back`), yesterday for
+    the reverse, else both and the day between, as a window."""
+    future, past = bool(ahead.search(text)), bool(back.search(text))
+    if future != past:
+        return (t + _D,) * 2 if future else (t - _D,) * 2
+    return t - _D, t + _D
+
+
 def _day_rules(src: PackWords, add) -> None:
     """One day, then a week or a month: a day word that stands after a `not_after` word is no
     day."""
@@ -694,6 +720,12 @@ def _day_rules(src: PackWords, add) -> None:
     ):
         if ws := src.words(key):
             add(rf"{src.before}{src.guard}(?:{_alt(ws)}){src.after}", f, ws)
+    if (ws := src.words("either")) and (ahead := src.cue("ahead")) and (back := src.cue("back")):
+        add(
+            rf"{src.before}(?:{_alt(ws)}){src.after}",
+            lambda m, t: _either(ahead, back, m.string, t),
+            ws,
+        )
     for key, f in (
         ("last_week", lambda m, t: (_monday(t) - 7 * _D, _monday(t) - _D)),
         ("this_week", lambda m, t: (_monday(t), t)),

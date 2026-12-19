@@ -1,5 +1,5 @@
 """What reads the language packs: Bengali, Urdu, Marathi, Telugu, Tamil, Nepali, Gujarati, Kannada,
-Odia, Punjabi (Gurmukhi), Sinhala and Assamese, in script and
+Odia, Punjabi (Gurmukhi), Sinhala, Assamese and Bhojpuri, in script and
 romanised. Each language is run through every consumer with made-up sentences and a fixed today
 (a Friday, 2026-12-18): dates, reldates, query words and frames, a negated line, a watch question
 and the form the markers name. The pack lists themselves are checked for hygiene, and against the
@@ -18,7 +18,7 @@ from keepfold.semantic import query_words
 
 TODAY = date(2026, 12, 18)  # a Friday
 _D = timedelta(days=1)
-CODES = ("bn", "ur", "mr", "te", "ta", "ne", "gu", "kn", "or", "pa", "si", "as")
+CODES = ("bn", "ur", "mr", "te", "ta", "ne", "gu", "kn", "or", "pa", "si", "as", "bho")
 
 # per language and kind: (script text, roman text or None); a roman half the pack has no words
 # for is None. Every sentence is made up for this test.
@@ -35,6 +35,7 @@ YESTERDAY = {
     "pa": ("ਬੀਤੇ ਕੱਲ੍ਹ", None),
     "si": ("ඊයේ", "iye"),
     "as": ("যোৱাকালি", "jowakali"),
+    "bho": ("बीतल काल्ह", None),
 }
 TOMORROW = {
     "bn": ("আগামীকাল", "agamikal"),
@@ -49,6 +50,7 @@ TOMORROW = {
     "pa": ("ਭਲਕੇ", "bhalke"),
     "si": ("හෙට", "heta"),
     "as": ("কাইলৈ", "kailoi"),
+    "bho": ("अगिला काल्ह", None),
 }
 THIS_WEEK = {
     "bn": ("এই সপ্তাহে", "ei soptahe"),
@@ -63,6 +65,7 @@ THIS_WEEK = {
     "pa": ("ਇਸ ਹਫ਼ਤੇ", "is hafte"),
     "si": ("මේ සතියේ", "me sathiye"),
     "as": ("এই সপ্তাহত", "ei soptahot"),
+    "bho": ("एह हफ्ता", None),
 }
 THREE_DAYS_AGO = {
     "bn": ("3 দিন আগে", "3 din age"),
@@ -77,6 +80,7 @@ THREE_DAYS_AGO = {
     "pa": ("3 ਦਿਨ ਪਹਿਲਾਂ", "3 din pehlan"),
     "si": ("3 දවසකට කලින්", "3 dawasakata kalin"),
     "as": ("3 দিন আগতে", "3 din agote"),
+    "bho": ("3 दिन पहिले", None),
 }
 # (question: pack stopwords round one topic, the topic words it leaves)
 TOPIC = {
@@ -128,6 +132,7 @@ TOPIC = {
         ("মোৰ ফিজিক্স নোট কেতিয়া আছে", ["ফিজিক্স", "নোট"]),
         ("mor optics tutorial kitia ase", ["optics", "tutorial"]),
     ),
+    "bho": (("हमार भौतिकी के नोट कहवाँ बा", ["भौतिकी", "नोट", "बा"]), None),
 }
 FRAME = {
     "bn": (
@@ -175,6 +180,7 @@ FRAME = {
         ("মোক কোৱা ফিজিক্স নোট", ["ফিজিক্স", "নোট"]),
         ("moak kua optics tutorial", ["optics", "tutorial"]),
     ),
+    "bho": (("का होला भौतिकी के नोट", ["भौतिकी", "नोट"]), None),
 }
 # (a line, the negator the pack gives for it): the line with the negator added says the opposite
 NEGATED = {
@@ -190,6 +196,7 @@ NEGATED = {
     "pa": (("ਮੈਂ ਰੋਜ਼ ਚਾਹ ਪੀਂਦਾ ਹਾਂ", "ਨਹੀਂ"), None),
     "si": (("මම දිනපතා තේ බොනවා", "නැහැ"), ("mama dinapatha tea bonawa", "nehe")),
     "as": (("মই ৰোজ চাহ খাওঁ", "নহয়"), ("moi roj sah khau", "nohoy")),
+    "bho": (("हम रोज चाय पीएनी", "नइखे"), None),
 }
 # a question about the person's own watching: a date, stopwords, a watch form and no topic
 WATCH = {
@@ -205,6 +212,7 @@ WATCH = {
     "pa": ("ਬੀਤੇ ਕੱਲ੍ਹ ਮੈਂ ਕੀ ਦੇਖਿਆ", "pichhle hafte tusi kihda dekhya"),
     "si": ("ඊයේ මම මොනවද දැක්කා", "iye mama monawada dakka"),
     "as": ("যোৱাকালি মই কি দেখিলোঁ", "jowakali kon video dekhilu"),
+    "bho": ("बीतल हफ्ता हमरा कवन फिल्म देखलीं", None),
 }
 FORM = {
     "bn": (("আমি আজ স্কুলে গিয়েছি", "bn-beng"), ("ami ajke school gechi", "bn-roman")),
@@ -219,6 +227,7 @@ FORM = {
     "pa": (("ਮੈਂ ਘਰ ਜਾ ਰਿਹਾ ਹਾਂ", "pa-guru"), ("tusi kithe ho phone haiga", "pa-roman")),
     "si": (("මම ගෙදර යනවා", "si-sinh"), ("mama gedara yanawa", "si-roman")),
     "as": (("মই ঘৰলৈ গৈছোঁ", "as-beng"), ("moi ghorot nohoy", "as-roman")),
+    "bho": (("हमार फोन घरे नइखे", "bho-deva"), None),
 }
 
 
@@ -529,5 +538,6 @@ def test_no_pack_word_is_one_everyday_hindi_malayalam_or_english_word_found_in_t
 
 def test_the_dates_keys_reldates_reads_are_the_ones_folds_hashes():
     fields = langpack.index_fields()["bn"]
-    assert set(fields["dates"]) == set(langpack.INDEX_DATES) - {"not_after"}  # no pack has it
+    own = {"not_after", "weekdays_more", "either", "ahead", "back"}  # keys Bengali has no use for
+    assert set(fields["dates"]) == set(langpack.INDEX_DATES) - own
     assert "n_days_ago" not in fields["dates"] and "today" not in fields["dates"]
