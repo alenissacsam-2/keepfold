@@ -471,7 +471,7 @@ The home page of the Keepfold app (or `keepfold dashboard`) shows the brain as a
 - **Legend** (bottom left): what the colours, sizes and fibres mean. It is open on your first visit and folded after that; click it to open or fold it, and the page remembers your choice.
 
 **The Look panel**
-- It has 12 presets. "Keepfold (default)" is first.
+- It has 14 presets. "Night" is first and is the default: warm white dust on true black, pages as small squares. "Dusk" is Night with a violet haze in the Galaxy. The older looks follow; the old default is now "Keepfold (tractogram)".
 - Below the presets are switches and sliders for each part: outline, dots, fibres, arrangement, colour and motion.
 - Your choice is saved in this browser. **Reset to default** brings back the first preset.
 

@@ -257,3 +257,145 @@ console.log(JSON.stringify({ counted: median(deg), alone: median(undefined) }));
     )
     assert o["counted"] < 50, o
     assert o["alone"] < 100, o
+
+
+# ---- G3: the look's numbers: the halo of websites, the suns, the comets, the haze ----
+
+
+def test_websites_form_a_halo_outside_the_drift_in_pinned_places(tmp_path):
+    o = run(
+        r"""
+const site = (id) => ({ id, kind: 'site' });
+const lobes = [{ id: 'a' }, { id: 'chats', archive: true }];
+const tiny = [page('a/hub', 'a', '2026-12-17', ['a/x']), page('a/x', 'a', '2026-12-16'),
+  page('c/1', 'chats', '2026-12-17'), site('s1'), site('s2'), site('s3')];
+const t = G.layout(tiny, lobes, TODAY);
+const { pages, lobes: many } = big(3000, 41);
+const sites = Array.from({ length: 80 }, (_, i) => site('site:' + i));
+const all = pages.concat(sites), lay = G.layout(all, many, TODAY);
+const again = G.layout(all, many, TODAY);
+// 13 is coprime to 3080: the pages arrive in another order
+const flip = G.layout(all.map((p, i) => all[(i * 13) % all.length]), many, TODAY);
+let edge = 0;
+for (let k = 0; k < many.length; k++) {
+  const R = lay.sys[5 * k + 3];
+  if (R > 0) edge = Math.max(edge, Math.hypot(lay.sys[5 * k], lay.sys[5 * k + 2]) + R);
+}
+const high = (l, id) => row(l, id)[1] / radius(l, id);  // height as a share of the radius
+const halo = sites.map((s) => radius(lay, s.id));
+const drift = lay.ids.filter((_, i) => lay.drift[i]).map((id) => radius(lay, id));
+const ys = sites.map((s) => high(lay, s.id));
+const belt = lay.ids.filter((id, i) => lay.who[i] === 2).map((id) => high(lay, id));
+const moved = sites.filter((s) => row(lay, s.id).some((v, q) => v !== row(flip, s.id)[q])).length;
+const idx = (id) => lay.ids.indexOf(id);
+console.log(JSON.stringify({
+  tinyWho: Array.from(t.who),
+  tiny: ['s1', 's2', 's3'].map((id) => row(t, id).map((v) => +v.toFixed(2))),
+  edge, halo: [Math.min(...halo), Math.max(...halo)], driftMax: Math.max(...drift),
+  haloWho: sites.every((s) => lay.who[idx(s.id)] === 4),
+  notDrift: sites.every((s) => !lay.drift[idx(s.id)]),
+  yRange: [Math.min(...ys), Math.max(...ys)], beltY: [Math.min(...belt), Math.max(...belt)],
+  same: same(lay.orbit, again.orbit), moved, comets: sites.some((s) => lay.comet[idx(s.id)]) }));
+""",
+        tmp_path,
+    )
+    assert o["tinyWho"] == [0, 0, 2, 4, 4, 4]
+    # pinned: the tiny galaxy's outer edge is 114 (a system of 2 pages counts as 16), so its halo is
+    # a ring of radius 1.32-1.48 x that edge, with a height of +-7 % of the radius
+    assert [(r[1], r[3]) for r in o["tiny"]] == [
+        pytest.approx((5.11, 164.86), abs=0.02),
+        pytest.approx((4.37, 151.62), abs=0.02),
+        pytest.approx((4.76, 162.14), abs=0.02),
+    ]
+    assert o["halo"][0] >= 1.32 * o["edge"] - 1e-2 and o["halo"][1] <= 1.48 * o["edge"] + 1e-2
+    assert o["halo"][0] > o["driftMax"]  # outside the drift
+    assert o["haloWho"] and o["notDrift"] and o["comets"] is False
+    assert -0.07 - 1e-3 <= o["yRange"][0] < -0.01 and 0.01 < o["yRange"][1] <= 0.07 + 1e-3
+    low, up = o["beltY"]
+    assert -0.03 - 1e-3 <= low < 0 < up <= 0.03 + 1e-3  # the belt is thin, not flat
+    assert o["same"] and o["moved"] == 0  # same bytes, and the order of the pages never matters
+
+
+def test_the_sun_is_the_most_linked_member_and_ties_go_to_the_lowest_id(tmp_path):
+    o = run(
+        r"""
+const { pages, lobes } = small();
+const lay = G.layout(pages, lobes, TODAY);
+const tie = G.layout([page('t/b', 't', '2026-12-01', ['t/a']),
+  page('t/a', 't', '2026-12-02', ['t/b']), page('t/c', 't', '2026-12-02')], [{ id: 't' }], TODAY);
+const name = (l, k) => (l.sun[k] < 0 ? null : l.ids[l.sun[k]]);
+console.log(JSON.stringify({ suns: lobes.map((_, k) => name(lay, k)), tie: name(tie, 0),
+  count: Array.from(lay.count),
+  who: lay.ids.map((id, i) => [id, lay.who[i]]).filter(([, w]) => w) }));
+""",
+        tmp_path,
+    )
+    # a/hub has 4 links; b/x has 2 (b/y, b/z); c/x and c/y tie on 1: the lower id; no chats system
+    assert o["suns"] == ["a/hub", "b/x", "c/x", None]
+    assert o["tie"] == "t/a"
+    assert o["count"] == [5, 3, 2, 0]  # pages in each system (You, the drift, the belt: in none)
+    assert dict(o["who"]) == {
+        "me/profile": 1,
+        "me/goals": 1,
+        "lone/1": 3,
+        "lone/2": 3,
+        "free/1": 3,
+        "chat/1": 2,
+        "chat/2": 2,
+    }
+
+
+def test_comets_are_exactly_the_pages_born_today(tmp_path):
+    o = run(
+        r"""
+const mk = (id, cluster, x) => Object.assign({ id, cluster, links: [] }, x);
+const pages = [
+  mk('a/dated', 'a', { date: '2026-12-17T08:00:00', updated: '2026-12-17' }),  // dated today
+  mk('a/born', 'a', { date: '2020-01-01', born: '2026-12-17' }),  // Python's stamp beats the date
+  mk('a/rewritten', 'a', { date: '2026-12-17', born: '2025-05-05', updated: '2026-12-17' }),
+  mk('a/touched', 'a', { updated: '2026-12-17' }),  // edited today, born at no known day
+  mk('a/yesterday', 'a', { date: '2026-12-16' }),
+  mk('a/tomorrow', 'a', { date: '2026-12-18' }),
+  mk('a/none', 'a', {}),
+  mk('a/bad', 'a', { date: 'soon' }),
+  mk('me/today', 'a', { date: '2026-12-17' }),
+  mk('chat/today', 'chats', { date: '2026-12-17' }),
+  mk('lone/today', 'zzz', { date: '2026-12-17' }),
+  { id: 'site:x', kind: 'site', date: '2026-12-17' },
+];
+const lobes = [{ id: 'a' }, { id: 'chats', archive: true }];
+const lay = G.layout(pages, lobes, TODAY), next = G.layout(pages, lobes, '2026-12-18');
+const set = (l) => l.ids.filter((_, i) => l.comet[i]);
+const none = set(G.layout(pages, [], 'never'));
+console.log(JSON.stringify({ today: set(lay), next: set(next), none }));
+""",
+        tmp_path,
+    )
+    assert o["today"] == ["a/dated", "a/born", "me/today", "chat/today", "lone/today"]
+    assert o["next"] == ["a/tomorrow"]  # the clock moves the set; a website never is one
+    assert o["none"] == []  # no clock, no comets
+
+
+def test_a_systems_haze_grows_with_its_page_count(tmp_path):
+    o = run(
+        r"""
+const pages = [], lobes = [{ id: 'small' }, { id: 'mid' }, { id: 'large' }, { id: 'few' }];
+for (const [c, n] of [['small', 20], ['mid', 45], ['large', 80], ['few', 3]]) {
+  for (let i = 0; i < n; i++) {
+    pages.push(page(c + '/' + i, c, '2026-12-01', [c + '/' + ((i + 1) % n)]));
+  }
+}
+const lay = G.layout(pages, lobes, TODAY);
+const R = [0, 1, 2, 3].map((k) => lay.sys[5 * k + 3]);
+console.log(JSON.stringify({ count: Array.from(lay.count), R }));
+""",
+        tmp_path,
+    )
+    assert o["count"] == [20, 45, 80, 3]
+    small, mid, large, few = o[
+        "R"
+    ]  # the haze is a multiple of this radius, which grows with sqrt(pages)
+    assert 0 < small < mid < large
+    assert mid / small == pytest.approx(1.5, rel=0.01)
+    assert large / small == pytest.approx(2, rel=0.01)
+    assert 0 < few < small and few == pytest.approx(6 * 16**0.5)  # a topic of 3 pages counts as 16

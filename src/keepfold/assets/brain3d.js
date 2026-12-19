@@ -16,6 +16,22 @@
   };
   // v3: a black stage, a cool glass shell, and a neutral for Mastery fibres and lobes without a colour.
   const V3C = { stage: '#050505', glass: '#9aa4b2', neutral: '#8b93a1' };
+  // The night look's colours (bytes): INK the warm white of dust, stars and pages (the mascot's eye colour); HOT the
+  // vermilion of the brain's hover rays and the hovered square; RAY_CREAM the galaxy's rays; GLINT the few warm stars;
+  // HAZES the galaxy haze (crease grey, violet). DUST_CAP_*: the most alpha one dust point may reach; SOFT_DENS: the
+  // soft looks' dust keeps the light it had with 9000 points when the tiers hold more.
+  const INK = [246, 242, 234], HOT = [226, 73, 43], RAY_CREAM = [243, 239, 230], GLINT = [232, 178, 106];
+  // GLINT_Q: the importance (a percentile) from which a galaxy star is a warm glint: the top 2 %
+  const HAZES = { warm: [185, 177, 161], violet: [107, 95, 134] };
+  const GLINT_Q = 0.98;
+  const DUST_CAP_CRISP = 0.85, DUST_CAP_SOFT = 0.25, SOFT_DENS = 0.4;
+  // Square pages (px at the reference depth, times Node size): SQ_MIN for the least important, SQ_MAX for a hub and the most
+  // important; SQ_RECENT: a recent page or a search match draws this much larger; SQ_LIFT: how far a topic's colour is
+  // pulled toward INK, so the topic is a hint of hue on a white square (a lens colour is not pulled)
+  // SQ_CURVE: the exponent of importance in the size (most pages stay near the least size); SQ_FLOOR: the least size a
+  // crowded vault shrinks to, the dust's largest point (the least size is SQ_MIN up to SQ_CROWD pages, then falls with their
+  // square root), so a page is never smaller than the dust.
+  const SQ_MIN = 3, SQ_MAX = 6, SQ_RECENT = 1.25, SQ_LIFT = 0.8, SQ_CURVE = 4, SQ_FLOOR = 2.4, SQ_CROWD = 1000;
   // Per-version look: shell rim, point sizes (px), core whitening, corona, bloom threshold and gain.
   const LOOK2 = { rimPow: 3, rimK: 1.8, rimA: 1, back: 1, minS: 2, maxS: 7.5, coreW: 0, corona: 0.35, thr: 0, bloomK: 0.9, moat: 0, halo: 0.6 };
   const LOOK3 = { rimPow: 2.5, rimK: 0.6, rimA: 0.22, back: 0.5, minS: 1.5, maxS: 36, coreW: 0.55, corona: 0.14, thr: 0.6, bloomK: 0.9, moat: 0.55, halo: 0.28 };
@@ -24,7 +40,23 @@
   const FOV = 38 * Math.PI / 180, ZN = 0.02, ZF = 40;
   const DIST_MIN = 0.65, DIST_MAX = 3.2, PITCH_MAX = 0.35 * Math.PI;  // polar angle kept in [.15π, .85π]
   const DAMP = 0.88, FLY_MS = 600, SEL_FLY_MS = 900, IDLE_MS = 3000, HOVER_MS = 120, PICK_REST_MS = 40, BEACON_MS = 8000;
+  // hover rays: a page's links as straight lines (RAY_W: a ribbon's width, 0.4 is 1.4 px at dpr 1; RAY_FAR: the share of
+  // light left at the far end); LEAVE_MS: how long after the pointer leaves a page the view is restored (PICK_REST_MS
+  // comes first, so 90 ms in all)
+  const RAY_W = 0.4, RAY_FAR = 0.1, LEAVE_MS = 50;
+  // the night look's rays: 1 px lines (the width parameter is 0, or 0.25 for 1.25 px on a dense screen), alpha RAY_A at the
+  // pointed-at page falling to RAY_A_FAR at the far end, drawn in over RAY_MS (at once under reduced motion); a page's
+  // similar-meaning pages get faint rays of RAY_SIMILAR. LINE_UNIT: floats a ribbon vertex holds.
+  const BOX_SPIN = 0.05;  // the galaxy's centre box turns this many radians a second (it stands still under reduced motion)
+  const HAZE_RGB = { off: [0, 0, 0], warm: HAZES.warm.map((v) => v / 255), violet: HAZES.violet.map((v) => v / 255) };
+  const RAY_A = 0.85, RAY_A_FAR = 0.35, RAY_SIMILAR = 0.25, RAY_MS = 180, LINE_UNIT = 17;
   const LINK_CAP = 60, LABELS = 16, PAGE_LABELS = 12, LABEL_GAP = 22, PHONE = 640, ZOOMED = 1.15;
+  // hub callouts (a name beside a topic's top hubs): HUBS_PER_LOBE: the hubs of a topic that may carry one; CALLOUT_CELL: one
+  // callout in each screen cell this many px wide; CALLOUT_NEAR: on a phone only hubs this near the pointed-at page
+  // CALLOUT_CAP: at most this many on screen; CALLOUT_LEAD: the radial leader's length range in px (by page), CALLOUT_SHOULDER: the
+  // level run after it; CALLOUT_GAP: px from the page's mark to the leader's start
+  const HUBS_PER_LOBE = 2, CALLOUT_CELL = 4 * LABEL_GAP, CALLOUT_NEAR = 140, CALLOUT_CHARS = 40;
+  const CALLOUT_CAP = 8, CALLOUT_LEAD = [24, 40], CALLOUT_SHOULDER = 12, CALLOUT_GAP = 6;
   // bridges (fibre kind 2): warm white; a group's pages step lighter or darker by up to GROUP_SHADE;
   // at most GROUP_LABELS group names, near ones within GROUP_NEAR of the orbit target once zoomed in
   const BRIDGE = [255, 236, 200], GROUP_SHADE = 0.08, GROUP_LABELS = 6, GROUP_NEAR = 0.3;
@@ -41,12 +73,30 @@
   // and the flight; FADE_MS: the crossfade of reduced motion.
   const GAL_PHASE = 'r.y + r.z * t', GAL_AT = 'vec3(c.x + cos(a) * r.x, c.y, c.z + sin(a) * r.x)';
   const ORW = 1024, GAL_SPAN = 2.2, GAL_FIB = 0.5, MORPH_MS = 900, FADE_MS = 200;
+  // The galaxy's look (drawn while uMorph > 0): GAL_RINGS: the most orbit rings of a system (one per quartile of
+  // its planets); GAL_HAZE: a system's haze radius as a multiple of its own; GAL_UNIT: floats an instance of the
+  // look's draws holds; SUN_PX: a sun's glow, half-extent in px from its smallest to its biggest system;
+  // COMET_MS: how long the new pages' streaks fly after the galaxy first shows; COMET_CAP: at most this many;
+  // WARM_MS: how long after the mount the look's shader program is compiled ahead.
+  // The night look's galaxy camera: the pitch (rad) of a grazing view and the share of the plain distance it stands at.
+  const GAL_PITCH = 0.3, GAL_FILL = 0.62;
+  // The night look's galaxy extras: GAL_MOTES (orbit motes: points a few steps behind each page on its own orbit, so rings and
+  // belts show in the turning; budget by Quality tier, perPage steps = budget over pages within min and max, arc: the angle
+  // (rad) the steps of one page cover behind it (each step is a time of arc / (steps x its speed) ago, so every orbit fills),
+  // radial and vertical scatter as shares of the orbit radius, size in px, alpha at the first step); GAL_HAZE_NIGHT: the haze
+  // quad's size in system radii (wider, so the clouds overlap), HAZE_A: the most alpha a haze reaches; BOX_HALF: the centre
+  // box's half edge as a share of the inner ring's radius, BOX_SPIN rad a second, BOX_FLAP the open flap's angle (deg)
+  const GAL_MOTES = { budget: { low: 6000, balanced: 20000, high: 40000 }, min: 8, max: 160, arc: 4.5, radial: 0.03, vertical: 0.01,
+    size: 1.4, alpha: 0.5, perPage: (budget, n) => Math.max(GAL_MOTES.min, Math.min(GAL_MOTES.max, Math.floor(budget / Math.max(1, n)))) };
+  const GAL_STAR = 0.55;  // a night-look star is this share of a square's size
+  const GAL_HAZE_NIGHT = 3, HAZE_A = 0.08, BOX_HALF = 0.5, BOX_FLAP = 110;
+  const GAL_RINGS = 4, GAL_HAZE = 1.4, GAL_UNIT = 12, SUN_PX = [10, 26], COMET_MS = 3000, COMET_CAP = 96, WARM_MS = 1500;
   // peel and spread: a lobe slides out from the brain's centre by up to PEEL of its radius, on a spring
   // (k /s², damping ratio 0.8: settled in ~0.5 s, 1.5 % overshoot); a click sends one comet along each of
   // at most CLICK_N fibres (ms each), or under reduced motion brightens them for CLICK_STILL ms
   const PEEL = 0.35, LOBE_K = 100, LOBE_C = 2 * 0.8 * 10, CLICK_N = 24, CLICK_MS = 800, CLICK_STILL = 600;
   const TRAIL_CAP = 120, HISTORY = 20, STYLE_MS = 300, SEL_ORBIT = 0.02, DIM_NODE = 0.2, DIM_FIB = 0.15;
-  const MODES = ['activity', 'mastery', 'growth'];
+  const MODES = ['activity', 'mastery', 'growth', 'memory'];
   // the growth moment: dim in, hold, fade back (ms); a still highlight's time under reduced motion;
   // what the rest of the brain dims to while Today or the moment holds the stage
   const READ_MS = 1300, READ_STILL = 2500, READ_CAP = 60;  // a read pulse: one expanding ring (ms), twice; a still ring's time
@@ -63,6 +113,8 @@
       'The outline of the brain: none, a thin glowing edge, twinkling dust, slice lines, or the v3 glass.'),
     range('shellStrength', 'Shell strength', 'Shell', 0, 1, 0.05, 'How strongly the outline shows.'),
     choice('shellTint', 'Shell colour', 'Shell', [['palette', 'From the palette'], ['violet', 'Blue-violet']], 'The colour of the outline.'),
+    choice('marks', 'Marks', 'Nodes', [['square', 'Squares'], ['dot', 'Dots']],
+      'How pages draw: crisp squares with a dark outline, or round points. Squares also give the night look: warm white dust on true black.'),
     range('nodeScale', 'Node size', 'Nodes', 0.5, 3, 0.05, 'The size of every page.'),
     range('sizeContrast', 'Hub contrast', 'Nodes', 0, 2, 0.05, 'How much bigger the important pages get: 0 makes all pages equal.'),
     onOff('hubBodies', 'Hub bodies', 'Nodes', 'Hubs drawn as crisp cell bodies with a ring and a soft corona.'),
@@ -86,7 +138,9 @@
     range('spread', 'Spread', 'Arrangement', 0.8, 1.4, 0.05, 'Moves the regions apart from the brain centre.'),
     choice('palette', 'Palette', 'Colour', [['topic', 'Topic'], ['spectrum', 'Spectrum'], ['vivid', 'Vivid'], ['cool', 'Cool'], ['ember', 'Ember']],
       'The region colours: topic keeps touching regions far apart in hue; spectrum shades neighbouring regions alike.'),
-    range('saturation', 'Saturation', 'Colour', 0.6, 1.2, 0.05, 'How saturated the region colours are.'),
+    range('saturation', 'Saturation', 'Colour', 0, 1.2, 0.05, 'How saturated the region colours are.'),
+    choice('haze', 'Haze', 'Colour', [['off', 'Off'], ['warm', 'Warm'], ['violet', 'Violet']],
+      'A faint haze with dark lanes over the galaxy.'),
     range('bloom', 'Bloom', 'Colour', 0, 2, 0.05, 'The soft light around bright points.'),
     range('fog', 'Depth fog', 'Colour', 0, 1, 0.05, 'How much the far side of the brain fades.'),
     choice('background', 'Background', 'Colour', [['black', 'Black'], ['deep', 'Deep']], 'Plain black, or a deep vignette with faint star dust.'),
@@ -97,14 +151,19 @@
     range('spinSpeed', 'Spin speed', 'Motion', 0.02, 0.3, 0.01, 'How fast the brain turns while spin is on (radians a second).'),
     choice('labels', 'Labels', 'Labels', [['atlas', 'Atlas'], ['hover', 'Hover'], ['none', 'None']],
       'Region labels around the brain, only what you point at, or none.'),
+    choice('quality', 'Quality', 'Quality', [['low', 'Low'], ['balanced', 'Balanced'], ['high', 'High']],
+      'Sharpness and how much dust outlines the brain; the frame rate does not change.'),
   ];
+  // the Quality tiers: dust points on the brain's shell, and the sharpest pixel ratio drawn
+  // (dense enough that the folds read as streams of points)
+  const QUALITY = { low: { dust: 8000, dpr: 1 }, balanced: { dust: 22000, dpr: 1.5 }, high: { dust: 40000, dpr: 2 } };
   // Overview cameras: azimuth in degrees from the brain's left side toward its face, elevation in
   // degrees, fill = the brain's share of the stage height, nudge = its shift right as a share of the
   // stage width. fill 0 is v3's camera (yaw 0.9, pitch 0.55, the whole bounding sphere in view).
   const CAM_DEFAULT = { azimuth: 35, elevation: 18, fill: 0.7, nudge: 0 };
   // round 2 keys default to the round-1 look; a preset lists only what it sets
   const BASE2 = { hubScale: 1, nodeBrightness: 1, saturation: 1, trailTint: 'white', linkBrightness: 1, linkWidth: 1,
-    fibreSaturation: 1, shellTint: 'palette', bridges: true };
+    fibreSaturation: 1, shellTint: 'palette', bridges: true, quality: 'balanced', marks: 'dot', haze: 'off' };
   const preset = (id, label, style, camera) => ({ id, label, style: Object.assign({}, BASE2, style), camera: camera || CAM_DEFAULT });
   const NEBULA = { shell: 'none', shellStrength: 0.5, nodeScale: 1, sizeContrast: 1.7, hubBodies: true,
     nodeGlow: 1.4, dof: 0.25, links: true, similar: true, fibreBrightness: 1.2, fibreWidth: 1.1, bundling: 0.9, shimmer: true,
@@ -116,10 +175,22 @@
     vignette: 0.6, alive: true, aliveRate: 0.5, spinSpeed: 0.04, labels: 'hover' };
   const CAM_TRACTO = { azimuth: 35, elevation: 16, fill: 0.7, nudge: 0.04 };
   const NEBULA2 = Object.assign({}, NEBULA, { shell: 'dust', shellStrength: 0.25, tightness: 0.29, saturation: 0.85 });
+  // Night: warm white dust on true black, pages as crisp squares, a hint of the topic's hue (saturation 0.15), almost no
+  // bloom or fog, resting fibres kept faint so the hover rays carry the links; it turns slowly when idle (spinSpeed 0.1
+  // is about 6 degrees a second). Dusk is Night with the violet haze.
+  const NIGHT = { shell: 'dust', shellStrength: 0.9, nodeScale: 1, sizeContrast: 1.3, hubBodies: false, nodeGlow: 0.3, dof: 0,
+    links: true, similar: true, fibreBrightness: 0.35, fibreWidth: 0.6, bundling: 0.5, shimmer: false, dendrites: false,
+    tightness: 0.1, spread: 1, palette: 'topic', saturation: 0.15, bloom: 0.35, fog: 0.15, background: 'black', nebula: 0,
+    vignette: 0.35, alive: true, aliveRate: 0.4, spinSpeed: 0.1, labels: 'atlas', marks: 'square', haze: 'warm' };
+  // the Night overview cameras: a lateral view a little above the brain's side (pitch about 0.18 rad), the brain
+  // filling `fillW` of the stage width; the galaxy seen at a grazing pitch of about 0.3 rad (GAL_PITCH)
+  const CAM_NIGHT = { azimuth: 8, elevation: 10.3, fill: 0.85, fillW: 0.7, nudge: 0 };
   const PRESETS = [
+    preset('night', 'Night', NIGHT, CAM_NIGHT),
+    preset('dusk', 'Dusk', Object.assign({}, NIGHT, { haze: 'violet' }), CAM_NIGHT),
     // the arena's winner (round 2), with the judge's tweaks: links x1.5 opacity and x1.25 width, a dim
     // blue-violet dust rim at 60 % of tractogram's strength, fibre colours 10 % more saturated
-    preset('tractogram2', 'Keepfold (default)', Object.assign({}, TRACTO, { nodeBrightness: 1.2, fibreBrightness: 0.98, hubScale: 1.5,
+    preset('tractogram2', 'Keepfold (tractogram)', Object.assign({}, TRACTO, { nodeBrightness: 1.2, fibreBrightness: 0.98, hubScale: 1.5,
       palette: 'topic', linkBrightness: 1.5, linkWidth: 1.25, shellTint: 'violet', shellStrength: 0.27, fibreSaturation: 1.1 }), CAM_TRACTO),
     preset('nebula2t', 'Nebula Topic', Object.assign({}, NEBULA2, { palette: 'topic' })),
     preset('tractogram', 'Tractogram', TRACTO, CAM_TRACTO),
@@ -158,9 +229,14 @@
       vignette: 0, alive: true, aliveRate: 1, spinSpeed: 0.1, labels: 'atlas' },
     { azimuth: 141.6, elevation: 31.5, fill: 0, nudge: 0 }),
   ];
-  const DEFAULT_PRESET = 'tractogram2';  // the arena's winner, shown as 'Keepfold (default)'
+  const DEFAULT_PRESET = 'night';  // the night look; the arena's old winner stays selectable as 'Keepfold (tractogram)'
   const DEFAULT_STYLE = Object.freeze(Object.assign({}, PRESETS.find((p) => p.id === DEFAULT_PRESET).style));
   for (const p of PRESETS) { Object.freeze(p.style); Object.freeze(p.camera); Object.freeze(p); }
+  // What the night look changes in the drawing, from one style key: `marks: 'square'` turns on the crisp dust and
+  // disc, the warm white ink, the square pages and the stage's true black. dustCap: the most alpha one dust point
+  // may reach (the soft looks keep 0.25; the crisp one reads as dots, not fog).
+  const crisp = (s) => s.marks === 'square';
+  const dustCapOf = (s) => (crisp(s) ? DUST_CAP_CRISP : DUST_CAP_SOFT);
   // A partial style merged onto `base`: unknown keys and bad values are ignored, numbers clamped.
   function mergeStyle(base, part) {
     const out = Object.assign({}, base);
@@ -305,15 +381,16 @@ void main() { o = vec4(texture(uTex, vT).rgb * uK, 0.0); }`;
   // and a 4x4 ordered dither of half a level, which keeps soft glows from banding
   const TONE_FS = `#version 300 es
 precision highp float;
-in vec2 vT; uniform sampler2D uScene, uBloom; uniform float uK, uVig; out vec4 o;
+in vec2 vT; uniform sampler2D uScene, uBloom; uniform float uK, uVig, uLift, uPlain; out vec4 o;
 const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
 void main() {
   vec3 c = texture(uScene, vT).rgb + texture(uBloom, vT).rgb * uK;
   float m = max(max(c.r, c.g), c.b), t = m < 0.55 ? m : 0.55 + 0.4 * (1.0 - exp((0.55 - m) / 0.4));
+  t = mix(t, min(m, 1.0), uPlain);  // the night look keeps its whites white: no compression
   c = m > 0.0 ? c * (t / m) : c;
   float luma = dot(c, vec3(0.2126, 0.7152, 0.0722)), sat = max(max(c.r, c.g), c.b) - min(min(c.r, c.g), c.b);
   c = max(mix(vec3(luma), c, 1.0 + 0.15 * (1.0 - clamp(sat * 2.0, 0.0, 1.0))), 0.0);
-  c += vec3(0.0157, 0.0235, 0.047) * (1.0 - smoothstep(0.0, 0.12, luma));
+  c += vec3(0.0157, 0.0235, 0.047) * (1.0 - smoothstep(0.0, 0.12, luma)) * uLift;  // uLift 0 in the night look: true black stays black
   vec2 q = vT - 0.5;
   c *= 1.0 - 0.25 * uVig * dot(q, q) * 2.0;
   ivec2 ip = ivec2(gl_FragCoord.xy) & 3;
@@ -331,28 +408,56 @@ void main() {
   float star = step(0.9965, h(cell)) * step(f.x, 1.0) * step(f.y, 1.0) * (0.05 + 0.17 * h(cell + 7.31));
   o = vec4(c + star * uDeep, 1.0);
 }`;
-  // v4 dust shell: points on the surface that twinkle; almost only the silhouette shows (round 2), so the
-  // brain's outline reads from any angle
+  // v4 dust shell: points on the surface. The soft looks twinkle and show almost only the silhouette (round 2); the
+  // crisp (night) look draws hard-edged discs: the front of the brain bright, the back faint, the rim a little brighter
+  // (the gyri are in the points' places, not in their light: see dustOf). uCrisp 0 to 1 blends the two; uCap is the
+  // most alpha a point reaches, uDens the soft looks' share of light, uTwinkle 0 under reduced motion.
   const DUST_VS = `#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in float aSeed;
-uniform mat4 uVP; uniform vec3 uEye; uniform float uTime, uDpr, uK;
+uniform mat4 uVP; uniform vec3 uEye; uniform float uTime, uDpr, uK, uCap, uCrisp, uDens, uTwinkle;
 out float vA;
+// soft looks, gyri: the contour lines of a two-octave value noise wind like the brain's folds; the dust dims along them
+float hash3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+float vnoise(vec3 p) {
+  vec3 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash3(i), hash3(i + vec3(1, 0, 0)), u.x), mix(hash3(i + vec3(0, 1, 0)), hash3(i + vec3(1, 1, 0)), u.x), u.y),
+    mix(mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), u.x), mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), u.x), u.y), u.z);
+}
 void main() {
   vec4 c = uVP * vec4(aPos, 1.0);
   gl_Position = c;
-  float g = 1.0 - abs(dot(normalize(aNrm), normalize(uEye - aPos)));
-  float tw = 0.55 + 0.45 * sin(uTime * (0.6 + aSeed * 1.7) + aSeed * 40.0);
-  vA = c.w < 0.05 ? 0.0 : 3.0 * uK * smoothstep(0.3, 1.6, length(uEye - aPos)) * (0.04 + pow(g, 4.0)) * tw;
-  gl_PointSize = (1.4 + 1.4 * aSeed) * uDpr;
+  float fc = dot(normalize(aNrm), normalize(uEye - aPos)), g = 1.0 - abs(fc), ph = uTime * (0.6 + aSeed * 1.7) + aSeed * 40.0;
+  float eye = length(uEye - aPos), near = smoothstep(0.3, 1.6, eye);
+  float n = 0.7 * vnoise(aPos * 6.0) + 0.3 * vnoise(aPos * 13.0 + 7.3);
+  float fold = 0.04 + 0.96 * smoothstep(0.04, 0.17, abs(n - 0.5));
+  float soft = 3.0 * uK * near * (0.9 * fold * smoothstep(0.0, 0.4, fc) + pow(g, 4.0) * (0.4 + 0.6 * fold)) * mix(0.8, 0.55 + 0.45 * sin(ph), uTwinkle) * uDens;
+  float lit = 0.06 + 0.94 * smoothstep(-0.05, 0.45, fc), hard = uK * near * (lit + 0.25 * pow(g, 4.0)) * mix(1.0, 0.8 + 0.2 * sin(ph), uTwinkle);
+  vA = c.w < 0.05 ? 0.0 : min(uCap, mix(soft, hard, uCrisp));
+  float far = smoothstep(1.2, 3.2, eye);
+  gl_PointSize = mix((1.4 + 1.4 * aSeed) * (1.0 + 0.4 * far), 1.2 + 1.2 * aSeed, uCrisp) * uDpr;
 }`;
   const DUST_FS = `#version 300 es
 precision highp float;
-in float vA; uniform vec3 uTintC; out vec4 o;
-void main() { vec2 d = gl_PointCoord * 2.0 - 1.0; float r = dot(d, d); if (r > 1.0) discard; o = vec4(uTintC * vA * (1.0 - r), 0.0); }`;
+in float vA; uniform vec3 uTintC; uniform float uCrisp; out vec4 o;
+void main() {
+  vec2 d = gl_PointCoord * 2.0 - 1.0;
+  float r = dot(d, d);
+  if (r > 1.0) discard;
+  o = vec4(uTintC * vA * mix(1.0 - r, 1.0 - smoothstep(0.85, 1.0, sqrt(r)), uCrisp), 0.0);
+}`;
   // Arrangement on the GPU: a page moves with its lobe, p' = p·s + o, where the lobe's
   // centre goes out by `spread` from the brain centre and s = 1 - tightness pulls pages toward it.
   // uLobeC holds each lobe's centre (w = 0 without one, else the lobe's Growth scale g, 1 outside Growth,
   // and s = (1 - tightness) * g); other lobes and no lobe stay put.
+  const GAL_FN = `
+uniform highp sampler2D uOrb; uniform float uMorph, uGT;
+vec3 galaxyAt(float i, float t) {  // page i's place in the galaxy at t seconds: GALAXY.at, 2 texels a page
+  int k = int(i + 0.5);
+  ivec2 q = ivec2(2 * (k % ${ORW}), k / ${ORW});
+  vec3 c = texelFetch(uOrb, q, 0).xyz, r = texelFetch(uOrb, q + ivec2(1, 0), 0).xyz;
+  float a = ${GAL_PHASE};
+  return ${GAL_AT};
+}`;
   const ARR = `
 uniform highp sampler2D uLobeC; uniform int uNL; uniform vec3 uCtr; uniform vec2 uArr;
 vec4 lobeT(float lobe) {
@@ -368,14 +473,7 @@ vec3 offOf(float i) {  // page i's touch-physics offset from its rest spot (i < 
   int k = int(i + 0.5);
   return uMoved == 0 || i < -0.5 ? vec3(0.0) : texelFetch(uOff, ivec2(k % ${OFW}, k / ${OFW}), 0).xyz;
 }
-uniform highp sampler2D uOrb; uniform float uMorph, uGT;
-vec3 galaxyAt(float i, float t) {  // page i's place in the galaxy at t seconds: GALAXY.at, 2 texels a page
-  int k = int(i + 0.5);
-  ivec2 q = ivec2(2 * (k % ${ORW}), k / ${ORW});
-  vec3 c = texelFetch(uOrb, q, 0).xyz, r = texelFetch(uOrb, q + ivec2(1, 0), 0).xyz;
-  float a = ${GAL_PHASE};
-  return ${GAL_AT};
-}
+${GAL_FN}
 vec3 morphed(vec3 p, float i) {  // where a page is drawn: its brain place p, uMorph of the way to its galaxy place
   return uMorph > 0.0 && i > -0.5 ? mix(p, galaxyAt(i, uGT), uMorph) : p;
 }`;
@@ -480,11 +578,19 @@ void main() {
   o = vec4(vCol * vA * (1.0 - smoothstep(vCore * 0.5, 1.0, s) + 0.6 * (1.0 - smoothstep(0.0, vCore * 0.35, s))), 0.0);
 }`;
   const LINE_VS = `#version 300 es
-layout(location=0) in vec3 aA; layout(location=1) in vec3 aB; layout(location=2) in vec4 aM; layout(location=3) in vec4 aCol;
-uniform mat4 uVP; uniform vec2 uView; uniform float uDpr, uFogNear, uFogK;
+layout(location=0) in vec3 aA; layout(location=1) in vec3 aB; layout(location=2) in vec4 aM; layout(location=3) in vec4 aCol; layout(location=4) in float aFar;
+layout(location=5) in vec2 aPg;
+uniform mat4 uVP; uniform vec2 uView; uniform float uDpr, uFogNear, uFogK, uDraw, uK;
+${GAL_FN}
 out vec4 vCol; out float vSide, vU, vDash;
 void main() {
-  vec4 a = uVP * vec4(aA, 1.0), b = uVP * vec4(aB, 1.0);
+  // a ray (aPg holds its two pages): its ends follow their pages into the galaxy, and it draws in from its first end (uDraw);
+  // another line belongs to the brain and fades out with the morph
+  bool ray = aPg.x > -0.5;
+  vec3 pa = aA, pb = aB;
+  if (ray && uMorph > 0.0) { pa = mix(aA, galaxyAt(aPg.x, uGT), uMorph); pb = mix(aB, galaxyAt(aPg.y, uGT), uMorph); }
+  if (ray) pb = mix(pa, pb, uDraw);
+  vec4 a = uVP * vec4(pa, 1.0), b = uVP * vec4(pb, 1.0);
   if (a.w < 0.02 || b.w < 0.02) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec4 c = aM.x < 0.5 ? a : b;
   vec2 d = (b.xy / b.w - a.xy / a.w) * uView;
@@ -492,7 +598,7 @@ void main() {
   vec2 n = l > 1e-5 ? vec2(-d.y, d.x) / l : vec2(0.0, 1.0);
   c.xy += n * aM.y * (abs(aM.w) * 0.5 + 0.5) * uDpr * 2.0 / uView * c.w;
   gl_Position = c;
-  vCol = vec4(aCol.rgb, aCol.a * exp(-uFogK * max(0.0, c.w - uFogNear)));
+  vCol = vec4(aCol.rgb, aCol.a * uK * (ray ? 1.0 : 1.0 - uMorph) * mix(1.0, aFar, aM.x * (ray ? uDraw : 1.0)) * exp(-uFogK * max(0.0, c.w - uFogNear)));
   vSide = aM.y; vU = aM.z; vDash = aM.w < 0.0 ? 1.0 : 0.0;
 }`;
   const LINE_FS = `#version 300 es
@@ -502,6 +608,7 @@ void main() {
   if (vDash > 0.5 && fract(vU * 40.0) > 0.5) discard;
   o = vec4(vCol.rgb * vCol.a * (1.0 - smoothstep(0.4, 1.0, abs(vSide))), 0.0);
 }`;
+  // The galaxy's class look (aGal; size and alpha factors, scaled by uMorph): 1 a sun, 2 the belt, 3 the drift, 4 the halo.
   // Points: pages (uSprite 0) and sprites (uSprite 1: glimmer, blinks, nebulae, Today pulses). A page's
   // |aSize| - 1 is its importance (0-1, a percentile) and the size comes from the style (uSize: scale,
   // base, amplitude, hub bodies); a negative aSize marks a hub. A sprite's aSize is px at the reference
@@ -509,12 +616,12 @@ void main() {
   // and fades pages away from the focus.
   const POINT_VS = `#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in float aSize; layout(location=2) in vec4 aCol;
-layout(location=3) in vec4 aFx; layout(location=4) in vec2 aCorner; layout(location=5) in float aLobe;
+layout(location=3) in vec4 aFx; layout(location=4) in vec2 aCorner; layout(location=5) in float aLobe; layout(location=6) in float aGal;
 uniform mat4 uVP; uniform vec2 uView; uniform vec4 uWave, uSize; uniform vec3 uDof; uniform float uHubK;
-uniform float uDpr, uRefZ, uFogNear, uFogK, uFlash, uMinS, uMaxS, uTime, uPulse, uBreath, uPop, uWaveK;
+uniform float uDpr, uRefZ, uFogNear, uFogK, uFlash, uMinS, uMaxS, uTime, uPulse, uBreath, uPop, uWaveK, uSq; uniform vec2 uSqS;
 uniform int uPick, uSprite;
 ${ARR}
-out vec2 vUV; out vec4 vCol, vFx; out float vHub, vPulse, vFl, vCoc, vHalf, vBig; flat out int vId;
+out vec2 vUV; out vec4 vCol, vFx; out float vHub, vPulse, vFl, vCoc, vHalf, vBig, vSun, vExt, vQ; flat out int vId;
 void main() {
   vec4 lt = uSprite == 1 ? vec4(0.0, 0.0, 0.0, 1.0) : lobeT(aLobe);
   vec3 wp = aPos * lt.w + lt.xyz + (uSprite == 1 ? vec3(0.0) : offOf(float(gl_InstanceID)));
@@ -522,6 +629,7 @@ void main() {
   vec4 c = uVP * vec4(wp, 1.0);
   if (aCol.a < 0.002 || c.w < 0.02) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vHub = uSprite == 0 && aSize < 0.0 ? uSize.w : 0.0;
+  vQ = uSprite == 0 ? max(0.0, abs(aSize) - 1.0) : 0.0;
   // aFx.z picks a one-shot: 255 the Growth flash, 160 a hover breath, 96 the search pop
   float fl = aFx.z > 0.8 ? uFlash : aFx.z > 0.5 ? uBreath : aFx.z > 0.2 ? uPop : 0.0;
   float wave = uWaveK * exp(-pow(distance(wp, uWave.xyz) / uWave.w, 2.0));
@@ -532,24 +640,36 @@ void main() {
     float q = max(0.0, abs(aSize) - 1.0), b = uSize.x * (uSize.y + uSize.z * pow(q, 20.0));
     if (aSize < 0.0) b = max(b, uSize.x * uSize.y * (1.6 + 0.4 * q)) * uHubK;  // a hub: a cell body, scaled by importance
     s = clamp(b * zk, uMinS, uMaxS);
+    // squares (uSq 1): uSqS.x to uSqS.y px by importance (SQ_CURVE), a hub uSqS.y; a recent page or a search match larger
+    if (uSq > 0.5) s = clamp((aSize < 0.0 ? uSqS.y : uSqS.x + (uSqS.y - uSqS.x) * pow(q, ${SQ_CURVE.toFixed(1)})) * uSize.x * zk * (aFx.x > 0.0 ? ${SQ_RECENT.toFixed(2)} : 1.0) * mix(1.0, ${GAL_STAR.toFixed(2)}, uMorph), 1.0, uSqS.y * 2.0);
   }
   float coc = uSprite == 1 ? 0.0 : clamp(abs(c.w - uDof.x) / uDof.y, 0.0, 1.0) * uDof.z, ck = 1.0 + 1.5 * coc;
-  s *= (1.0 + aFx.w + fl + 0.35 * wave) * ck;
+  s *= (1.0 + aFx.w * (uSprite == 0 && uSq > 0.5 ? 0.5 : 1.0) + fl + 0.35 * wave) * ck;  // a hovered square grows 1.5 times, not 2
+  float galA = 1.0;
+  vSun = uSprite == 0 && aGal > 0.5 && aGal < 1.5 ? uMorph : 0.0;  // a sun's body: the galaxy takes its cell ring away
+  if (uSprite == 0 && uMorph > 0.0 && aGal > 0.5) {
+    vec2 g = aGal < 1.5 ? vec2(1.7, 1.0) : aGal < 2.5 ? vec2(0.6, 0.6) : aGal < 3.5 ? vec2(0.8, 0.4) : vec2(0.8, 0.65);
+    s *= mix(1.0, g.x, uMorph);
+    galA = mix(1.0, g.y, uMorph);
+  }
   float ext = uSprite == 1 && aFx.x > 0.8 ? 1.0 : (aFx.x > 0.0 || aFx.y > 0.0) ? 2.6 : vHub > 0.0 ? 2.2 : 1.8;
+  if (uSprite == 0 && uSq > 0.5) ext = 1.0 + 2.0 / (s * uDpr);  // the quad holds the square and a 1 px outline
+  if (uSprite == 0 && uSq > 0.5 && vQ >= ${GLINT_Q.toFixed(2)}) ext = mix(ext, 3.0, uMorph);  // a warm glint's glow needs room
+  vExt = ext;
   if (uPick == 1) { s = max(s * 1.2, 10.0); ext = 1.0; }
   c.xy += aCorner * s * 0.5 * ext * uDpr * 2.0 / uView * c.w;
   gl_Position = c;
   vUV = aCorner * ext; vHalf = s * 0.5 * ext * uDpr; vCoc = coc;
   vBig = clamp((s - 7.0) / 10.0, 0.0, 1.0);  // a big hub drops the moat and the halo ring: a filled dot
   // a page right at the eye fades rather than filling the view
-  vCol = vec4(aCol.rgb, aCol.a * exp(-uFogK * max(0.0, c.w - uFogNear)) * smoothstep(0.04, 0.2, c.w) / (ck * ck) * (uSprite == 1 ? 1.0 - uMorph : 1.0));  // glimmers and blinks are the brain's
+  vCol = vec4(aCol.rgb, aCol.a * exp(-uFogK * max(0.0, c.w - uFogNear)) * smoothstep(0.04, 0.2, c.w) / (ck * ck) * galA * (uSprite == 1 ? 1.0 - uMorph : 1.0));  // glimmers and blinks are the brain's
   vFx = aFx; vId = gl_InstanceID;
   vPulse = uPulse > 0.5 ? 0.55 + 0.45 * sin(uTime * 2.4 + float(gl_InstanceID) * 2.399) : 1.0;
 }`;
   const POINT_FS = `#version 300 es
 precision highp float; precision highp int;
-in vec2 vUV; in vec4 vCol, vFx; in float vHub, vPulse, vFl, vCoc, vHalf, vBig; flat in int vId;
-uniform int uPick, uSprite; uniform float uBloom, uCoreW, uCorona, uThr, uMoat, uHalo, uGlow, uTime, uDpr, uNodeK; out vec4 o;
+in vec2 vUV; in vec4 vCol, vFx; in float vHub, vPulse, vFl, vCoc, vHalf, vBig, vSun, vExt, vQ; flat in int vId;
+uniform int uPick, uSprite; uniform float uBloom, uCoreW, uCorona, uThr, uMoat, uHalo, uGlow, uTime, uDpr, uNodeK, uSq, uMorph; out vec4 o;
 float arm(vec2 p, float len, float sg) { return exp(-p.y * p.y / (2.0 * sg * sg)) * pow(max(0.0, 1.0 - abs(p.x) / len), 1.5); }
 void main() {
   float d = length(vUV);
@@ -571,6 +691,18 @@ void main() {
     o = vec4(vCol.rgb * k * vCol.a, 0.0);
     return;
   }
+  if (uSq > 0.5 && uSprite == 0) {  // a crisp square (a round star once the galaxy takes over) and a dark 1 px outline
+    float ds = length(vUV), sq = max(abs(vUV.x), abs(vUV.y)), sh = mix(sq, ds, uMorph), fw = fwidth(sh) * 0.8;
+    float fill = 1.0 - smoothstep(1.0 - fw, 1.0 + fw, sh), a = min(1.0, vCol.a * (1.0 + vFl) * uNodeK);
+    // the galaxy's few warmest stars (the most linked) lean warm and carry a glow
+    float gl = step(${GLINT_Q.toFixed(2)}, vQ) * uMorph;
+    vec3 ink = mix(vCol.rgb, vec3(${GLINT.map((v) => (v / 255).toFixed(3)).join(', ')}), 0.6 * gl);
+    if (uBloom > 0.5) { o = vec4(ink * fill * a * 0.4 * uGlow, 0.0); return; }
+    float ring = (1.0 - fill) * (1.0 - uMorph) * 0.9 * min(1.0, vCol.a * 2.0);  // faint pages leave no dark square
+    float glow = exp(-ds * ds * 1.6) * 0.6 * gl * vCol.a * (1.0 - fill);
+    o = vec4(ink * (fill * a + glow), min(1.0, fill * a + ring + 0.35 * glow));
+    return;
+  }
   bool hollow = vFx.y > 0.0;
   float core = hollow ? 0.0 : exp(-d * d * 6.0 / (1.0 + 2.0 * vCoc));
   // a hub's cell body: a crisp disc (edge antialiased over a pixel) inside its soft glow
@@ -584,7 +716,7 @@ void main() {
   // overview); v2 keeps the ring
   float halo = vFx.x <= 0.0 ? 0.0 : uCoreW > 0.4 ? exp(-d * 1.6) * uHalo * 0.6 * vPulse * (1.0 - vCoc)
     : exp(-pow((d - 2.1) / 0.3, 2.0)) * uHalo * vPulse;
-  float cell = vHub * exp(-pow((d - 1.7) / 0.16, 2.0)) * 0.3 * (1.0 - 0.7 * vBig);
+  float cell = vHub * exp(-pow((d - 1.7) / 0.16, 2.0)) * 0.3 * (1.0 - 0.7 * vBig) * (1.0 - vSun);
   float a = vCol.a * (1.0 + vFl);
   // bloom: a big hub's disc would bloom by its area and wash its region out, so it blooms less
   float nk = uSprite == 1 ? 1.0 : uNodeK;
@@ -593,6 +725,104 @@ void main() {
   // v3: a dark moat around the core lifts each cell body off the fibres behind it
   float moat = uMoat * (1.0 - vBig) * exp(-pow((d - 0.75) / 0.3, 2.0)) * vCol.a;
   o = vec4((hot * (core + ring) + vCol.rgb * (corona + halo + cell)) * a * nk, min(1.0, (core + ring) * vCol.a + moat));
+}`;
+
+  // The galaxy's look: one program, three instanced draws (uKind), additive, all scaled by uMorph. Each instance is
+  // aS, aI, aCol (GAL_UNIT floats). 0, a system: aS its centre and radius, aI (rings, haze alpha, ring alpha); a
+  // quad on the galaxy's plane draws the warm haze and the orbit rings at the quartiles of its planets' radii
+  // (GALAXY's 0.18 + 0.82 sqrt(rank / n)). 1, a sun: aS its place and glow half-extent in px, aCol its colour.
+  // 2, a comet (a page born today): aS the page's index and its start offset, aI.x a launch delay in 0-0.5 of
+  // uComet (0 to 1 over COMET_MS); the head flies in to the page's galaxyAt place, the tail trails it. In kind 0 vI
+  // becomes (the rings' scale in quad units, rings, haze alpha, ring alpha).
+  const GAL_VS = `#version 300 es
+layout(location=0) in vec2 aCorner; layout(location=1) in vec4 aS; layout(location=2) in vec4 aI; layout(location=3) in vec4 aCol;
+uniform mat4 uVP; uniform vec2 uView; uniform float uDpr, uRefZ, uComet, uHazeK; uniform int uKind;
+${GAL_FN}
+out vec2 vUV; out vec4 vCol, vI; out float vSeed;
+void main() {
+  vCol = aCol; vUV = aCorner; vI = aI;
+  vSeed = dot(aS.xyz, vec3(0.173, 0.291, 0.447));  // a haze's own place in the noise
+  vec4 c;
+  if (uKind == 0) {
+    c = uVP * vec4(aS.xyz + vec3(aCorner.x, 0.0, aCorner.y) * aS.w * uHazeK, 1.0);
+    vI = vec4(1.0 / uHazeK, aI.xyz);
+    vCol.a = 1.0;
+  } else if (uKind == 1) {
+    c = uVP * vec4(aS.xyz, 1.0);
+    c.xy += aCorner * aS.w * clamp(uRefZ / c.w, 0.75, 1.6) * uDpr * 2.0 / uView * c.w;
+  } else {
+    float p = clamp((uComet - aI.x) / 0.5, 0.0, 1.0);
+    vec3 head = galaxyAt(aS.x, uGT) + aS.yzw * pow(1.0 - p, 3.0);
+    vec4 a = uVP * vec4(head, 1.0), b = uVP * vec4(head + aS.yzw * 0.35 * (1.0 - p), 1.0);
+    if (a.w < 0.02 || b.w < 0.02) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    bool tip = aCorner.x > 0.0;
+    c = tip ? a : b;
+    vec2 d = (b.xy / b.w - a.xy / a.w) * uView;
+    float l = length(d);
+    vec2 n = l > 1e-5 ? vec2(-d.y, d.x) / l : vec2(0.0, 1.0);
+    c.xy += n * aCorner.y * (tip ? 3.2 : 0.6) * uDpr * 2.0 / uView * c.w * 0.5;
+    vUV = vec2(tip ? 1.0 : 0.0, aCorner.y);
+    vCol.a = aCol.a * (1.0 - smoothstep(0.8, 1.0, p)) * step(aI.x, uComet);
+  }
+  vCol.a *= uMorph;
+  gl_Position = c;
+}`;
+  const GAL_FS = `#version 300 es
+precision highp float; precision highp int;
+in vec2 vUV; in vec4 vCol, vI; in float vSeed; uniform int uKind; uniform vec3 uInk, uHaze; uniform float uLanes, uHazeA; out vec4 o;
+float h2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float n2(vec2 p) {
+  vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), u.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+void main() {
+  if (uKind == 0) {
+    float r = length(vUV);
+    if (r > 1.0) discard;
+    // the night look (uLanes 1): a haze of at most uHazeA alpha, thicker where the system is busy, with dark lanes of two octaves of noise
+    vec2 q = vUV * 2.4 + vSeed;
+    float lane = 0.65 * n2(q) + 0.35 * n2(q * 2.1 + 7.3), hz = mix(vI.z, uHazeA * (0.35 + 0.65 * clamp(vI.z / 0.22, 0.0, 1.0)) * smoothstep(0.34, 0.52, lane), uLanes);
+    vec3 col = uHaze * exp(-r * r * 4.0) * (1.0 - smoothstep(0.7, 1.0, r)) * hz;
+    float fw = fwidth(r) * 1.2, ring = 0.0;
+    for (int b = 1; b <= ${GAL_RINGS}; b++) {
+      if (float(b) > vI.y + 0.5) break;
+      ring = max(ring, 1.0 - smoothstep(0.0, fw, abs(r - vI.x * (0.18 + 0.82 * sqrt(float(b) / vI.y)))));
+    }
+    o = vec4((col + uInk * ring * vI.w) * vCol.a, 0.0);
+  } else if (uKind == 1) {
+    float d = length(vUV);
+    if (d > 1.0) discard;
+    o = vec4(vCol.rgb * (0.9 * exp(-d * d * 14.0) + 0.3 * exp(-d * d * 4.0)) * (1.0 - smoothstep(0.5, 1.0, d)) * vCol.a, 0.0);
+  } else {
+    o = vec4(vCol.rgb * pow(vUV.x, 1.6) * (1.0 - smoothstep(0.2, 1.0, abs(vUV.y))) * vCol.a, 0.0);
+  }
+}`;
+  // The orbit motes (night look, galaxy): aM = (page, steps behind, seed); the point sits on its page's orbit where the page was
+  // aM.y / uM of uArc behind it, a little off it, and fades with the steps. A sun (no orbit) has none.
+  const MOTE_VS = `#version 300 es
+layout(location=0) in vec3 aM;
+uniform mat4 uVP; uniform float uDpr, uGT, uMorph, uArc, uM, uSize, uAlpha, uRad, uVert;
+uniform highp sampler2D uOrb;
+out float vA;
+float hs(float x) { return fract(sin(x * 12.9898) * 43758.5453); }
+void main() {
+  int k = int(aM.x + 0.5);
+  ivec2 q = ivec2(2 * (k % ${ORW}), k / ${ORW});
+  vec3 c = texelFetch(uOrb, q, 0).xyz, r = texelFetch(uOrb, q + ivec2(1, 0), 0).xyz;
+  if (r.x < 1e-4) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  float a = r.y + r.z * uGT - aM.y * uArc / uM, j1 = hs(aM.z * 91.7) * 2.0 - 1.0, j2 = hs(aM.z * 53.3 + 1.7) * 2.0 - 1.0, rad = r.x * (1.0 + uRad * j1);
+  vec4 p = uVP * vec4(c.x + cos(a) * rad, c.y + uVert * r.x * j2, c.z + sin(a) * rad, 1.0);
+  gl_Position = p;
+  gl_PointSize = uSize * uDpr;
+  vA = p.w < 0.05 ? 0.0 : uMorph * uAlpha * pow(1.0 - aM.y / (uM + 1.0), 1.5);
+}`;
+  const MOTE_FS = `#version 300 es
+precision highp float;
+in float vA; out vec4 o;
+void main() {
+  vec2 d = gl_PointCoord * 2.0 - 1.0;
+  if (dot(d, d) > 1.0) discard;
+  o = vec4(vec3(${INK.map((v) => (v / 255).toFixed(3)).join(', ')}) * vA, 0.0);
 }`;
 
   function glRenderer(canvas, S) {
@@ -745,22 +975,34 @@ void main() {
     attr(2, 4, gl.UNSIGNED_BYTE, true, 24, 16, 1); attr(3, 4, gl.UNSIGNED_BYTE, true, 24, 20, 1);
     gl.bindBuffer(gl.ARRAY_BUFFER, corner); attr(4, 2, gl.FLOAT, false, 0, 0);
     // Dust: points on the shell (x y z, normal, seed)
-    let dustVao = null;
+    let dustVao = null, dustBuf = null;
     if (dustP) {
       dustVao = gl.createVertexArray();
       gl.bindVertexArray(dustVao);
-      buf(gl.ARRAY_BUFFER, S.dust);
+      dustBuf = buf(gl.ARRAY_BUFFER, S.dust);
       attr(0, 3, gl.FLOAT, false, 28, 0); attr(1, 3, gl.FLOAT, false, 28, 12); attr(2, 1, gl.FLOAT, false, 28, 24);
     }
-    // Ribbons: links, tracts; 6 vertices per segment of 14 floats (a, b, t side u width, rgba).
-    const lineVao = gl.createVertexArray(), lineBuf = gl.createBuffer();
-    let nLineVerts = 0;
-    gl.bindVertexArray(lineVao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf);
-    attr(0, 3, gl.FLOAT, false, 56, 0); attr(1, 3, gl.FLOAT, false, 56, 12);
-    attr(2, 4, gl.FLOAT, false, 56, 24); attr(3, 4, gl.FLOAT, false, 56, 40);
+    // Ribbons: links, tracts, rays; 6 vertices per segment of LINE_UNIT floats (a, b, t side u width, rgba, the share of alpha
+    // at b, the two pages of a ray or -1). The galaxy's centre box is a second set drawn with its own matrix.
+    const lineSet = () => {
+      const vao = gl.createVertexArray(), b = gl.createBuffer();
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      const st = LINE_UNIT * 4;
+      attr(0, 3, gl.FLOAT, false, st, 0); attr(1, 3, gl.FLOAT, false, st, 12);
+      attr(2, 4, gl.FLOAT, false, st, 24); attr(3, 4, gl.FLOAT, false, st, 40); attr(4, 1, gl.FLOAT, false, st, 56);
+      attr(5, 2, gl.FLOAT, false, st, 60);
+      return { vao, buf: b, n: 0 };
+    };
+    const lineL = lineSet(), boxL = lineSet(), boxVP = new Float32Array(16);
     const quadVao = gl.createVertexArray();
     gl.bindVertexArray(null);
+    // The galaxy's look (setGalaxy, once the galaxy is first asked for): its program, one buffer and VAO a kind
+    // (0 systems, 1 suns, 2 comets) and each kind's instance count; `drawn` counts what the last frame drew.
+    let galP = null, clsBuf = null;
+    const gal = [0, 1, 2].map(() => ({ vao: null, buf: null, n: 0 })), drawn = { sys: 0, suns: 0, comets: 0 };
+    // the orbit motes (setMotes, night look only): their program, buffer and VAO, how many, and the steps behind a page
+    let moteP = null, moteVao = null, moteBuf = null, nMotes = 0, moteM = 1;
 
     // Bloom targets at half resolution, and the 1x1 pick target with its own depth.
     function target(w, h, depth, half) {
@@ -833,6 +1075,8 @@ void main() {
       gl.uniform4fv(u.uSize, F.sizeU);
       gl.uniform1f(u.uHubK, F.hubK);
       gl.uniform1f(u.uNodeK, F.nodeK);
+      gl.uniform1f(u.uSq, F.squares);
+      gl.uniform2fv(u.uSqS, F.sqSize);
       gl.uniform3fv(u.uDof, F.dof);
       gl.uniform1f(u.uGlow, F.glow);
       gl.uniform1i(u.uPick, pick ? 1 : 0);
@@ -917,6 +1161,10 @@ void main() {
         gl.uniform1f(dustP.u.uTime, F.time);
         gl.uniform1f(dustP.u.uDpr, dpr);
         gl.uniform1f(dustP.u.uK, F.shellK * F.dustK);
+        gl.uniform1f(dustP.u.uCap, F.dustCap);
+        gl.uniform1f(dustP.u.uCrisp, F.night);
+        gl.uniform1f(dustP.u.uDens, F.night + (1 - F.night) * SOFT_DENS);
+        gl.uniform1f(dustP.u.uTwinkle, F.twinkle);
         gl.bindVertexArray(dustVao);
         gl.drawArrays(gl.POINTS, 0, S.dust.length / 7);
       }
@@ -956,18 +1204,81 @@ void main() {
         }
         drawPulses();
       }
-      // 2b. ribbons (hover links, tracts), additive
-      if (nLineVerts && !F.morph) {  // (they are the brain's: they leave with the first step of the morph)
+      // 2b. ribbons (hover links, tracts, rays), additive; the brain's leave with the morph, the rays follow their pages into
+      // the galaxy; then the galaxy's centre box with a matrix of its own (no fog, no orbit lookups: it is not a ray)
+      if (lineL.n || (boxL.n && F.morph > 0)) {
         gl.blendFunc(gl.ONE, gl.ONE);
         gl.useProgram(lineP.p);
         const lu = lineP.u;
-        gl.uniformMatrix4fv(lu.uVP, false, F.VP);
         gl.uniform2f(lu.uView, Wd, Hd);
         gl.uniform1f(lu.uDpr, dpr);
-        gl.uniform1f(lu.uFogNear, F.fogNear);
-        gl.uniform1f(lu.uFogK, F.fogK);
-        gl.bindVertexArray(lineVao);
-        gl.drawArrays(gl.TRIANGLES, 0, nLineVerts);
+        gl.uniform1i(lu.uOrb, 4);
+        if (lineL.n) {
+          gl.uniformMatrix4fv(lu.uVP, false, F.VP);
+          gl.uniform1f(lu.uFogNear, F.fogNear);
+          gl.uniform1f(lu.uFogK, F.fogK);
+          gl.uniform1f(lu.uMorph, F.morph);
+          gl.uniform1f(lu.uGT, F.gt);
+          gl.uniform1f(lu.uDraw, F.draw);
+          gl.uniform1f(lu.uK, 1);
+          gl.bindVertexArray(lineL.vao);
+          gl.drawArrays(gl.TRIANGLES, 0, lineL.n);
+        }
+        if (boxL.n && F.morph > 0) {
+          turnBox(boxVP, F.VP, F.box);
+          gl.uniformMatrix4fv(lu.uVP, false, boxVP);
+          gl.uniform1f(lu.uFogK, 0);
+          gl.uniform1f(lu.uMorph, 0);
+          gl.uniform1f(lu.uDraw, 1);
+          gl.uniform1f(lu.uK, F.morph);
+          gl.bindVertexArray(boxL.vao);
+          gl.drawArrays(gl.TRIANGLES, 0, boxL.n);
+        }
+      }
+      // 2c. the orbit motes (night look), additive; then the galaxy's look: system haze and rings, suns, comets, under the points
+      if (nMotes && F.morph > 0 && F.squares) {
+        const mu = moteP.u;
+        gl.blendFunc(gl.ONE, gl.ONE);
+        gl.useProgram(moteP.p);
+        gl.uniformMatrix4fv(mu.uVP, false, F.VP);
+        gl.uniform1f(mu.uDpr, dpr);
+        gl.uniform1f(mu.uGT, F.gt);
+        gl.uniform1f(mu.uMorph, F.morph);
+        gl.uniform1f(mu.uArc, GAL_MOTES.arc);
+        gl.uniform1f(mu.uM, moteM);
+        gl.uniform1f(mu.uSize, GAL_MOTES.size);
+        gl.uniform1f(mu.uAlpha, GAL_MOTES.alpha);
+        gl.uniform1f(mu.uRad, GAL_MOTES.radial);
+        gl.uniform1f(mu.uVert, GAL_MOTES.vertical);
+        gl.uniform1i(mu.uOrb, 4);
+        gl.bindVertexArray(moteVao);
+        gl.drawArrays(gl.POINTS, 0, nMotes);
+      }
+      drawn.sys = drawn.suns = drawn.comets = 0;
+      if (galP && F.morph > 0) {
+        const gu = galP.u;
+        gl.blendFunc(gl.ONE, gl.ONE);
+        gl.useProgram(galP.p);
+        gl.uniformMatrix4fv(gu.uVP, false, F.VP);
+        gl.uniform2f(gu.uView, Wd, Hd);
+        gl.uniform1f(gu.uDpr, dpr);
+        gl.uniform1f(gu.uRefZ, F.refZ);
+        gl.uniform1f(gu.uMorph, F.morph);
+        gl.uniform1f(gu.uGT, F.gt);
+        gl.uniform1f(gu.uComet, F.comet);
+        gl.uniform1i(gu.uOrb, 4);
+        gl.uniform3fv(gu.uInk, C.label || C.node);
+        gl.uniform3fv(gu.uHaze, F.haze || C.node);
+        gl.uniform1f(gu.uHazeK, F.hazeK);
+        gl.uniform1f(gu.uHazeA, F.hazeA);
+        gl.uniform1f(gu.uLanes, F.squares);
+        gal.forEach((g, kind) => {
+          if (!g.n || (kind === 2 && !(F.comet < 1))) return;
+          gl.uniform1i(gu.uKind, kind);
+          gl.bindVertexArray(g.vao);
+          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, g.n);
+          drawn[['sys', 'suns', 'comets'][kind]] = g.n;
+        });
       }
       // 3. points, premultiplied: the core covers, the corona adds
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -1021,6 +1332,8 @@ void main() {
         gl.uniform1i(toneP.u.uBloom, 1);
         gl.uniform1f(toneP.u.uK, C.glow ? K.bloomK * F.bloom : 0);
         gl.uniform1f(toneP.u.uVig, F.vig);
+        gl.uniform1f(toneP.u.uLift, F.lift);
+        gl.uniform1f(toneP.u.uPlain, F.night);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
       gl.disable(gl.BLEND);
@@ -1044,6 +1357,43 @@ void main() {
       gl.bindVertexArray(null);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       return (px[0] | px[1] << 8 | px[2] << 16) - 1;
+    }
+    // a ribbon set's vertices from a list of lines {p, n, c, a, w, far, dash, pg}
+    function fillLines(set, lines) {
+      let segs = 0;
+      for (const l of lines) segs += l.n - 1;
+      const V = new Float32Array(segs * 6 * LINE_UNIT);
+      let o = 0;
+      for (const l of lines) {
+        const p = l.p, w = l.dash ? -l.w : l.w;
+        let u = 0;
+        for (let s = 0; s < l.n - 1; s++) {
+          const a = s * 3, b = a + 3;
+          const len = Math.hypot(p[b] - p[a], p[b + 1] - p[a + 1], p[b + 2] - p[a + 2]);
+          for (const [t, side] of [[0, -1], [0, 1], [1, -1], [1, -1], [0, 1], [1, 1]]) {
+            V[o++] = p[a]; V[o++] = p[a + 1]; V[o++] = p[a + 2];
+            V[o++] = p[b]; V[o++] = p[b + 1]; V[o++] = p[b + 2];
+            V[o++] = t; V[o++] = side; V[o++] = u + t * len; V[o++] = w;
+            V[o++] = l.c[0] / 255; V[o++] = l.c[1] / 255; V[o++] = l.c[2] / 255; V[o++] = l.a; V[o++] = l.far ?? 1;
+            V[o++] = l.pg ? l.pg[0] : -1; V[o++] = l.pg ? l.pg[1] : -1;
+          }
+          u += len;
+        }
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, set.buf);
+      gl.bufferData(gl.ARRAY_BUFFER, V, gl.DYNAMIC_DRAW);
+      set.n = segs * 6;
+    }
+    // the box's matrix: the view-projection after a turn of a about the vertical axis and a move to (x, y, z)
+    const BOXM = new Float32Array(16);
+    function turnBox(out, VP, bx) {
+      const c = Math.cos(bx.a), s = Math.sin(bx.a);
+      BOXM[0] = c; BOXM[2] = -s; BOXM[5] = 1; BOXM[8] = s; BOXM[10] = c; BOXM[12] = bx.x; BOXM[13] = bx.y; BOXM[14] = bx.z; BOXM[15] = 1;
+      for (let k = 0; k < 4; k++) {
+        for (let r = 0; r < 4; r++) {
+          out[k * 4 + r] = VP[r] * BOXM[k * 4] + VP[4 + r] * BOXM[k * 4 + 1] + VP[8 + r] * BOXM[k * 4 + 2] + VP[12 + r] * BOXM[k * 4 + 3];
+        }
+      }
     }
     const fxData = (b, I, n) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, I.subarray(0, n * 27), gl.DYNAMIC_DRAW); };
     return {
@@ -1077,6 +1427,52 @@ void main() {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, S.L, 2, 0, gl.RGBA, gl.FLOAT, S.lobeC);
         gl.activeTexture(gl.TEXTURE0);
       },
+      // the galaxy's look: G.sys, G.suns, G.comets (GAL_UNIT floats an instance; G.nSys, G.nSuns, G.nComets of them) and
+      // G.cls, a float a page (0 an ordinary page, 1 a sun, 2 the belt, 3 the drift, 4 the halo; the point shader's aGal)
+      // compile the look's program (a lazy first call costs ~70 ms, over the first galaxy frame's 50 ms budget)
+      warm() { galP = galP || program(GAL_VS, GAL_FS); },
+      setGalaxy(G) {
+        galP = galP || program(GAL_VS, GAL_FS);
+        [[G.sys, G.nSys], [G.suns, G.nSuns], [G.comets, G.nComets]].forEach(([data, n], k) => {
+          const g = gal[k];
+          if (!g.vao) {
+            g.vao = gl.createVertexArray();
+            gl.bindVertexArray(g.vao);
+            gl.bindBuffer(gl.ARRAY_BUFFER, corner); attr(0, 2, gl.FLOAT, false, 0, 0);
+            g.buf = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, g.buf);
+            for (let a = 0; a < 3; a++) attr(1 + a, 4, gl.FLOAT, false, GAL_UNIT * 4, a * 16, 1);
+          }
+          gl.bindBuffer(gl.ARRAY_BUFFER, g.buf);
+          gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, n * GAL_UNIT), gl.DYNAMIC_DRAW);
+          g.n = n;
+        });
+        if (G.cls) {
+          gl.bindVertexArray(pointVao);
+          if (!clsBuf) { clsBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, clsBuf); attr(6, 1, gl.FLOAT, false, 0, 0, 1); }
+          gl.bindBuffer(gl.ARRAY_BUFFER, clsBuf);
+          gl.bufferData(gl.ARRAY_BUFFER, G.cls, gl.STATIC_DRAW);
+        }
+        gl.bindVertexArray(null);
+      },
+      drawn,
+      // the orbit motes: data holds 3 floats a mote (page, steps behind, seed), m steps behind a page at most; null: none
+      setMotes(data, m) {
+        if (!data) { nMotes = 0; return; }
+        moteP = moteP || program(MOTE_VS, MOTE_FS);
+        if (!moteVao) {
+          moteVao = gl.createVertexArray();
+          gl.bindVertexArray(moteVao);
+          moteBuf = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, moteBuf);
+          attr(0, 3, gl.FLOAT, false, 12, 0);
+          gl.bindVertexArray(null);
+        }
+        gl.bindBuffer(gl.ARRAY_BUFFER, moteBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+        nMotes = data.length / 3; moteM = m;
+      },
+      get motes() { return nMotes; },
       setOrbit(O) {  // the galaxy's orbits, 6 floats a page (cx, cy, cz, radius, phase, speed)
         const rows = Math.max(1, Math.ceil(S.N / ORW)), T = new Float32Array(rows * ORW * 6);
         T.set(O);
@@ -1089,30 +1485,15 @@ void main() {
         gl.texSubImage2D(gl.TEXTURE_2D, 0, i % OFW, i / OFW | 0, 1, 1, gl.RGBA, gl.FLOAT, D, i * 4);
         gl.activeTexture(gl.TEXTURE0);
       },
-      setLines(lines) {
-        let segs = 0;
-        for (const l of lines) segs += l.n - 1;
-        const V = new Float32Array(segs * 6 * 14);
-        let o = 0;
-        for (const l of lines) {
-          const p = l.p, w = l.dash ? -l.w : l.w;
-          let u = 0;
-          for (let s = 0; s < l.n - 1; s++) {
-            const a = s * 3, b = a + 3;
-            const len = Math.hypot(p[b] - p[a], p[b + 1] - p[a + 1], p[b + 2] - p[a + 2]);
-            for (const [t, side] of [[0, -1], [0, 1], [1, -1], [1, -1], [0, 1], [1, 1]]) {
-              V[o++] = p[a]; V[o++] = p[a + 1]; V[o++] = p[a + 2];
-              V[o++] = p[b]; V[o++] = p[b + 1]; V[o++] = p[b + 2];
-              V[o++] = t; V[o++] = side; V[o++] = u + t * len; V[o++] = w;
-              V[o++] = l.c[0] / 255; V[o++] = l.c[1] / 255; V[o++] = l.c[2] / 255; V[o++] = l.a;
-            }
-            u += len;
-          }
-        }
-        gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf);
-        gl.bufferData(gl.ARRAY_BUFFER, V, gl.DYNAMIC_DRAW);
-        nLineVerts = segs * 6;
+      // a new dust (a Quality change): the shell has dust whenever the program was made
+      setDust(d) {
+        if (!dustBuf) return;
+        S.dust = d;
+        gl.bindBuffer(gl.ARRAY_BUFFER, dustBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW);
       },
+      setLines: (lines) => fillLines(lineL, lines),
+      setBox: (lines) => fillLines(boxL, lines),
       // sprites: x y z size (px at the reference depth, or -px), rgb, a, and effect bytes fx (x: 1 star,
       // 0.5 soft glow; y: ring) plus e, the size boost
       setSprites(list) {
@@ -1361,8 +1742,8 @@ void main() {
         const i = ORD[q];
         if (KEY[i] !== cur) { flush(cur); cur = KEY[i]; ctx.beginPath(); }
         const r = SR[i];
-        // sub-1.5 px dots raster far faster as squares and look the same
-        if (r < 1.5 && !((cur % (8 * NP) / NP | 0) % 2)) ctx.rect(SX[i] - r * 0.9, SY[i] - r * 0.9, r * 1.8, r * 1.8);
+        // sub-1.5 px dots raster far faster as squares and look the same; the night look's pages are squares at any size
+        if ((r < 1.5 || F.squares) && !((cur % (8 * NP) / NP | 0) % 2)) { const h = F.squares ? r : r * 0.9; ctx.rect(SX[i] - h, SY[i] - h, h * 2, h * 2); }
         else { ctx.moveTo(SX[i] + r, SY[i]); ctx.arc(SX[i], SY[i], r, 0, TAU); }
       }
       flush(cur);
@@ -1446,24 +1827,58 @@ void main() {
     }
     return {
       kind: 'canvas', resize, draw, pick, setFibres, setPulses() {},  // pulses reach the canvas as sprites
-      setPoints() { grid = null; }, setTint() {}, setLines(l) { lines = l; }, setSprites(s) { sprites = s; },
+      setPoints() { grid = null; }, setTint() {}, setDust(d) { S.dust = d; }, setLines(l) { lines = l; }, setSprites(s) { sprites = s; },
       destroy() {},
     };
   }
 
-  // v4 dust shell: n points on the meshes, area-weighted, from a fixed seed (x y z, normal, seed)
-  function dustOf(mesh, n) {
-    let seed = 0x2545f491;
-    const rnd = () => {
+  // a seeded random stream (mulberry32): the same seed, the same numbers, 0 to 1
+  function seeded(seed) {
+    return () => {
       seed = (seed + 0x6d2b79f5) | 0;
       let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
       t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
-    const cum = [], ref = [];
+  }
+  // The gyri of the crisp look, as a field over the surface that dustOf samples by rejection: a point stays where
+  // |sin(pi k s)| >= thr, s a warped three-octave value noise at `freq` (the cerebrum), so the kept points form winding
+  // streams with real dark gaps along the field's zero lines (k: stream count, thr: gap width; kept share about
+  // 1 - 2 asin(thr) / pi). The cerebellum (low and behind: below `cbY` and `cbZ` of the shell's box) has parallel folia,
+  // `folia` half-periods a unit of height, a little wavy; the stem stub (below `stemY`) keeps only a `stem` share of its points.
+  const GYRI = { k: 8, freq: 3.6, warp: 0.35, thr: 0.86, folia: 50, cbY: 0.44, cbZ: 0.39, stemY: 0.17, stem: 0.3, tries: 12 };
+  const lat = (x, y, z) => {  // a hash of one lattice point, 0 to 1
+    let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1274126177);
+    h = Math.imul(h ^ (h >>> 13), 1103515245);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+  function vnoise3(x, y, z) {
+    const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z), fx = x - ix, fy = y - iy, fz = z - iz;
+    const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), w = fz * fz * (3 - 2 * fz);
+    const l = (a, b, c) => lat(ix + a, iy + b, iz + c), m = (a, b, t) => a + (b - a) * t;
+    return m(m(m(l(0, 0, 0), l(1, 0, 0), u), m(l(0, 1, 0), l(1, 1, 0), u), v), m(m(l(0, 0, 1), l(1, 0, 1), u), m(l(0, 1, 1), l(1, 1, 1), u), v), w);
+  }
+  const fbm3 = (x, y, z) => 0.57 * vnoise3(x, y, z) + 0.29 * vnoise3(2 * x, 2 * y, 2 * z) + 0.14 * vnoise3(4 * x, 4 * y, 4 * z);
+  // the field at (x, y, z): 0 to 1, kept where it is at least GYRI.thr; `box` is the shell's {lo, hi}
+  GYRI.field = (x, y, z, box) => {
+    const uy = (y - box.lo[1]) / (box.hi[1] - box.lo[1] || 1), uz = (z - box.lo[2]) / (box.hi[2] - box.lo[2] || 1);
+    if (uy < GYRI.stemY) return lat(Math.round(x * 997), Math.round(y * 997), Math.round(z * 997)) < GYRI.stem ? 1 : 0;
+    if (uy < GYRI.cbY && uz < GYRI.cbZ) return Math.abs(Math.sin(Math.PI * GYRI.folia * (y + 0.03 * fbm3(x * 6, y * 6, z * 6))));
+    const f = GYRI.freq, w = GYRI.warp;
+    const qx = x * f + w * (fbm3(x * f + 11.7, y * f, z * f) - 0.5), qy = y * f + w * (fbm3(x * f, y * f + 5.3, z * f) - 0.5),
+      qz = z * f + w * (fbm3(x * f, y * f, z * f + 2.9) - 0.5);
+    return Math.abs(Math.sin(Math.PI * GYRI.k * fbm3(qx, qy, qz)));
+  };
+  // v4 dust shell: n points on the meshes, area-weighted, from a fixed seed (x y z, normal, seed). `gyri`: keep a point
+  // only where GYRI.field allows (rejection sampling: the same seed always gives the same dust; a field that rejects
+  // too much still gives n points, the last ones unfiltered after GYRI.tries n draws)
+  function dustOf(mesh, n, gyri) {
+    const rnd = seeded(0x2545f491);
+    const cum = [], ref = [], box = { lo: [Infinity, Infinity, Infinity], hi: [-Infinity, -Infinity, -Infinity] };
     let total = 0;
     for (const m of mesh) {
       const p = m.pos, idx = m.idx;
+      if (gyri) for (let k = 0; k < p.length; k++) { const d = k % 3; box.lo[d] = Math.min(box.lo[d], p[k]); box.hi[d] = Math.max(box.hi[d], p[k]); }
       for (let t = 0; t < idx.length; t += 3) {
         const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
         const ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2];
@@ -1473,22 +1888,61 @@ void main() {
       }
     }
     const out = new Float32Array(cum.length ? n * 7 : 0);
-    for (let s = 0; s < n && cum.length; s++) {
+    for (let s = 0, draws = 0; s < n && cum.length;) {
       const x = rnd() * total;
       let lo = 0, hi = cum.length - 1;
       while (lo < hi) { const md = (lo + hi) >> 1; if (cum[md] < x) lo = md + 1; else hi = md; }
       const m = ref[lo * 2], t = ref[lo * 2 + 1], p = m.pos, nr = m.nrm;
       let r1 = rnd(), r2 = rnd();
       if (r1 + r2 > 1) { r1 = 1 - r1; r2 = 1 - r2; }
-      const w = [1 - r1 - r2, r1, r2], o = s * 7;
+      const w = [1 - r1 - r2, r1, r2], o = s * 7, at = [0, 0, 0], nn = [0, 0, 0];
       for (let k = 0; k < 3; k++) {
         const v = m.idx[t + k] * 3;
-        for (let d = 0; d < 3; d++) { out[o + d] += w[k] * p[v + d]; out[o + 3 + d] += w[k] * nr[v + d]; }
+        for (let d = 0; d < 3; d++) { at[d] += w[k] * p[v + d]; nn[d] += w[k] * nr[v + d]; }
       }
+      if (gyri && ++draws <= GYRI.tries * n && GYRI.field(at[0], at[1], at[2], box) < GYRI.thr) continue;
+      for (let d = 0; d < 3; d++) { out[o + d] = at[d]; out[o + 3 + d] = nn[d]; }
       out[o + 6] = rnd();
+      s++;
     }
     return out;
   }
+
+  /* ---- hub callouts: which hubs are named on screen (pure) ---- */
+  const CALLOUT = {
+    // `c`: on-screen candidates {i, x, y} with the most important first. The first `cap` that are first in their
+    // `cell` px square of the screen; with `near` = [x, y, r], only those within r px of that point.
+    pick(c, cell, cap, near) {
+      const seen = new Set(), out = [];
+      for (const h of c) {
+        if (out.length >= cap) break;
+        if (near && Math.hypot(h.x - near[0], h.y - near[1]) > near[2]) continue;
+        const key = Math.floor(h.x / cell) * 65536 + Math.floor(h.y / cell);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push(h);
+      }
+      return out;
+    },
+    // `rects`: the places a label could take, best first, as [x0, y0, x1, y1]; `placed`: the boxes already on the stage. The
+    // index of the first place that touches none of them, or 0 (the best) when every place is taken.
+    free(rects, placed) {
+      const hit = (r) => placed.some((b) => r[0] < b[2] && r[2] > b[0] && r[1] < b[3] && r[3] > b[1]);
+      const k = rects.findIndex((r) => !hit(r));
+      return k < 0 ? 0 : k;
+    },
+  };
+
+  /* ---- the Memory lens (pure): a concept's brightness is its FSRS retrievability today, r in 0..1 ---- */
+  const MEMORY = {
+    // one hue, fading (dark) to fresh (light); a ramp of four steps the legend shows
+    stops: [[111, 84, 36], [168, 132, 58], [217, 184, 108], [246, 227, 180]],
+    colour(r) {
+      const x = Math.min(1, Math.max(0, +r || 0)) * (this.stops.length - 1), k = Math.min(this.stops.length - 2, Math.floor(x));
+      return this.stops[k].map((v, j) => Math.round(v + (this.stops[k + 1][j] - v) * (x - k)));
+    },
+    alpha(r) { return 0.35 + 0.65 * Math.min(1, Math.max(0, +r || 0)); },
+  };
 
   /* ---- Focus Lens: a page and the pages linked with it (pure). `near(id)` lists a page's linked ids;
      1 link away, then 2 links away when fewer than `few` are 1 away; the page first, `cap` in all ---- */
@@ -1578,17 +2032,23 @@ void main() {
   /* ---- the galaxy layout (pure: the numbers of the second view; nothing here draws) ---- */
   // Every page is a body on a flat circle: `orbit` holds 6 floats a page (cx, cy, cz, radius, phase,
   // speed), and GALAXY.at gives its place at time t. Systems are the lobes (one sun, the rest planets),
-  // You (me/*) is a small ring round the origin, unsorted chats (archive lobes) a belt outside it, and
-  // pages with no link or no lobe drift on a slow ring outside the outermost system.
+  // You (me/*) is a small ring round the origin, unsorted chats (archive lobes) a belt outside it,
+  // pages with no link or no lobe drift on a slow ring outside the outermost system, and the stem's
+  // websites (kind 'site') form a loose halo outside the drift.
   const GALAXY = (() => {
     const PHI2 = ((1 + Math.sqrt(5)) / 2) ** 2, DAY_NONE = -1e9;
-    // r0, a: system k sits at radius r0 + a*sqrt(k); c: system radius per sqrt(page); share: a system
-    // takes at most this share of the gap to its nearest neighbour (two shares stay under 1);
+    // r0, a: system k sits at radius r0 + a*sqrt(k); c: system radius per sqrt(page), few: a system counts as at least this
+    // many pages (a small topic still shows rings, not a speck); share: a system
+    // takes at most this share of the gap to its nearest neighbour (0.8: neighbours' orbits overlap, so the systems read as one
+    // thick disk with belts, not as islands; under 0.5 they never touch);
     // kepler, cap: speed = kepler * orbit^-1.5, at most cap (rad/s); slow: the Kepler share of each ring;
-    // me, belt, drift: a ring's radius as [first, spread] times the system gap (me, belt) or the outer edge.
-    const K = { r0: 120, a: 60, c: 3.5, share: 0.45, kepler: 4, cap: 0.6, week: 7,
-      slow: { me: 0.5, belt: 0.3, drift: 0.1 }, me: [0.2, 0.1], belt: [0.42, 0.16], drift: [1.12, 0.12] };
-    const WHO = { member: 0, you: 1, belt: 2, drift: 3 };
+    // me, belt, drift, halo: a ring's radius as [first, spread] times the system gap (me, belt) or the outer
+    // edge; thick: a ring's height scatter as a share of its radius (the belt and the halo are not flat);
+    // comet: a page born within this many days of today is a comet (0: born today).
+    const K = { r0: 90, a: 55, c: 6, few: 16, share: 0.8, kepler: 4, cap: 0.6, week: 7, comet: 0,
+      slow: { me: 0.5, belt: 0.3, drift: 0.1, halo: 0.05 }, me: [0.2, 0.1], belt: [0.42, 0.16], drift: [1.12, 0.12],
+      halo: [1.32, 0.16], thick: { belt: 0.06, halo: 0.14 } };
+    const WHO = { member: 0, you: 1, belt: 2, drift: 3, halo: 4 };
     const fnv = (s) => {  // FNV-1a, 32 bit, over UTF-16 units
       let h = 0x811c9dc5;
       for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
@@ -1638,17 +2098,21 @@ void main() {
     }
 
     // Who each page is, its lobe (-1 outside a system) and its day; the member count and the pages
-    // touched this week of every lobe.
+    // touched this week of every lobe; the comets (pages born within K.comet days of today: `born`, else
+    // `date`; a website never is one).
     function classify(pages, ids, lobes, deg, today) {
       const N = pages.length, L = lobes.length, lobeAt = new Map();
       for (let k = 0; k < L; k++) lobeAt.set(String(lobes[k].id), k);
-      const who = new Uint8Array(N), lob = new Int32Array(N).fill(-1), day = new Float64Array(N);
-      const size = new Int32Array(L + 1), touched = new Int32Array(L), recent = dayOf(today) - K.week;
+      const who = new Uint8Array(N), lob = new Int32Array(N).fill(-1), day = new Float64Array(N), comet = new Uint8Array(N);
+      const size = new Int32Array(L + 1), touched = new Int32Array(L), now = dayOf(today), recent = now - K.week;
       let latest = DAY_NONE;
       for (let i = 0; i < N; i++) {
         const p = pages[i];
+        if (p.kind === 'site') { who[i] = WHO.halo; day[i] = DAY_NONE; continue; }
         day[i] = dayOf(p.updated || p.date);
         if (day[i] > latest) latest = day[i];
+        const b = p.born || p.date, born = b === (p.updated || p.date) ? day[i] : dayOf(b);  // (one parse when they agree)
+        if (born !== DAY_NONE && now !== DAY_NONE && born <= now && now - born <= K.comet) comet[i] = 1;
         if (ids[i].startsWith('me/')) { who[i] = WHO.you; continue; }
         const k = Number.isInteger(p.lobe) && p.lobe >= 0 && p.lobe < L ? p.lobe : lobeAt.get(String(p.cluster)) ?? -1;
         if (k >= 0 && lobes[k].archive) { who[i] = WHO.belt; continue; }
@@ -1657,7 +2121,7 @@ void main() {
         if (day[i] >= recent) touched[k]++;
       }
       for (let k = 0; k < L; k++) size[k + 1] += size[k];  // now each lobe's start; size[L] the members
-      return { who, lob, day, size, touched, latest };
+      return { who, lob, day, size, touched, latest, comet };
     }
 
     // The systems: a lobe's centre on the spiral (archive lobes have none), its radius from its pages,
@@ -1672,7 +2136,7 @@ void main() {
         s++;
         if (!n) continue;
         sys[5 * k] = d * Math.cos(ang); sys[5 * k + 2] = d * Math.sin(ang);
-        sys[5 * k + 3] = K.c * Math.sqrt(n); sys[5 * k + 4] = touched[k] / n;
+        sys[5 * k + 3] = K.c * Math.sqrt(Math.max(n, K.few)); sys[5 * k + 4] = touched[k] / n;
         live.push(k);
       }
       const dist = (a, b) => Math.hypot(sys[5 * a] - sys[5 * b], sys[5 * a + 2] - sys[5 * b + 2]);
@@ -1719,30 +2183,36 @@ void main() {
       K,
       // pages: {id, cluster (a lobe's id) or lobe (its index), updated, date, links}; lobes: B.lobes order
       // (archive lobes are the unsorted chats); today: 'YYYY-MM-DD', the only clock. Place never depends
-      // on the order of `pages`. Returns { sys, orbit, drift, ids }: sys 5 floats a lobe (cx, cy, cz,
-      // radius, activity; radius 0 for an archive or empty lobe), drift 1 for a page on the outer ring.
+      // on the order of `pages`. Returns { sys, orbit, drift, ids, who, sun, count, comet }: sys 5 floats a
+      // lobe (cx, cy, cz, radius, activity; radius 0 for an archive or empty lobe), drift 1 for a page on the
+      // outer ring, who each page's WHO class, sun each lobe's hub page (an index; -1 without a system),
+      // count each lobe's pages in its system, comet 1 for a page born within K.comet days of today.
+      // A page with `kind: 'site'` is a website: it joins the halo.
       // deg: the links of each page, as the brain counts them (an Int32Array in page order); the brain has
       // them already; without them the layout counts them from `links`, which costs more time.
       layout(pages, lobes, today, deg) {
         const N = pages.length, ids = new Array(N), hash = new Uint32Array(N);
         for (let i = 0; i < N; i++) { ids[i] = String(pages[i].id); hash[i] = fnv(ids[i]); }
         if (!(deg instanceof Int32Array && deg.length === N)) deg = degrees(pages, ids);
-        const { who, lob, day, size, touched, latest } = classify(pages, ids, lobes, deg, today);
+        const { who, lob, day, size, touched, latest, comet } = classify(pages, ids, lobes, deg, today);
         const { sys, live, minD, outer } = systems(lobes, size, touched);
         const orbit = new Float32Array(6 * N), drift = new Uint8Array(N);
-        const put = (i, cx, cz, r, speed) => {
-          orbit[6 * i] = cx; orbit[6 * i + 2] = cz; orbit[6 * i + 3] = r;
+        const sunOf = new Int32Array(lobes.length).fill(-1), count = new Int32Array(lobes.length);
+        const put = (i, cx, cz, r, speed, cy) => {
+          orbit[6 * i] = cx; orbit[6 * i + 1] = cy || 0; orbit[6 * i + 2] = cz; orbit[6 * i + 3] = r;
           orbit[6 * i + 4] = hash[i] / 4294967296 * 2 * Math.PI; orbit[6 * i + 5] = speed;
         };
-        // a ring round the origin: the hash picks the radius within the ring's spread
-        const ring = (i, [r0, w], base, share) => {
+        // a ring round the origin: the hash picks the radius within the ring's spread, other hash bits the
+        // height within `thick` (a share of the radius)
+        const ring = (i, [r0, w], base, share, thick) => {
           const r = base * (r0 + w * (hash[i] & 255) / 255);
-          put(i, 0, 0, r, spin(r, share));
+          put(i, 0, 0, r, spin(r, share), thick ? ((hash[i] >>> 8 & 255) / 255 - 0.5) * thick * r : 0);
         };
         for (let i = 0; i < N; i++) {
           if (who[i] === WHO.you) ring(i, K.me, minD, K.slow.me);
-          else if (who[i] === WHO.belt) ring(i, K.belt, minD, K.slow.belt);
+          else if (who[i] === WHO.belt) ring(i, K.belt, minD, K.slow.belt, K.thick.belt);
           else if (who[i] === WHO.drift) { ring(i, K.drift, outer, K.slow.drift); drift[i] = 1; }
+          else if (who[i] === WHO.halo) ring(i, K.halo, outer, K.slow.halo, K.thick.halo);
         }
         // inside a system: the sun is the most linked page (lowest id on a tie), the planets ring it
         // by days since update, newest innermost, ties by id
@@ -1757,6 +2227,7 @@ void main() {
             if (deg[i] > deg[sun] || (deg[i] === deg[sun] && ids[i] < ids[sun])) sun = i;
           }
           const sorted = newestFirst(own, day, ids, hash, latest, N), n = own.length - 1;
+          sunOf[k] = sun; count[k] = own.length;
           put(sun, cx, cz, 0, spin(0, act));
           for (let q = 0, rank = 0; q < sorted.length; q++) {
             const i = sorted[q];
@@ -1765,7 +2236,7 @@ void main() {
             put(i, cx, cz, r, spin(r, act));
           }
         }
-        return { sys, orbit, drift, ids };
+        return { sys, orbit, drift, ids, who, sun: sunOf, count, comet };
       },
       // page i's place at t seconds, written to out (x, y, z); the one formula the shader and the tests share
       at(orbit, i, t, out) {
@@ -1939,6 +2410,11 @@ void main() {
     // v3 hubs: a lobe's top 5 % by importance (2+ links) draw as cell bodies with a second ring
     const HUB = new Uint8Array(N);
     if (V3) for (const a of byDeg) for (let q = 0; q < Math.ceil(a.length * 0.05); q++) if (deg(a[q]) >= 2) HUB[a[q]] = 1;
+    // the hubs that may carry a callout: each topic's top HUBS_PER_LOBE, the most important first
+    const calloutPool = [];
+    for (const a of byDeg) for (let q = 0; q < HUBS_PER_LOBE && q < a.length; q++) if (HUB[a[q]]) calloutPool.push(a[q]);
+    calloutPool.sort((x, y) => IMP[y] - IMP[x] || x - y);
+    let calloutIds = [];
     // v3 colours: each lobe its own (v4: through the style's palette); label text lightened until it
     // reads at 4.5:1 on its dark plate
     const LC0 = lobes.map((l) => rgb(V3 ? l.color : null, V3C.neutral));
@@ -2111,13 +2587,18 @@ void main() {
     for (let k = 0; k < L; k++) { const c = centreOf(k); if (c) lobeC.set([c[0], c[1], c[2], 1], k * 4); }
     // the shell's dust, and a sparse sprinkle on the stem's tube (the same look, fainter)
     const tube = mesh.filter((m) => m.name === 'stem');
-    let dust = V3 && shell.length ? dustOf(shell, 9000) : new Float32Array(0);
-    if (V3 && tube.length) {
-      const td = dustOf(tube, Math.round(STEM_DUST * 9000)), both = new Float32Array(dust.length + td.length);
-      both.set(dust);
-      both.set(td, dust.length);
-      dust = both;
-    }
+    const dustFor = (s) => {  // the dust of a style: its tier's count, in gyri streams for the crisp look
+      const n = QUALITY[s.quality].dust;
+      let d = V3 && shell.length ? dustOf(shell, n, crisp(s)) : new Float32Array(0);
+      if (V3 && tube.length) {
+        const td = dustOf(tube, Math.round(STEM_DUST * n)), both = new Float32Array(d.length + td.length);
+        both.set(d);
+        both.set(td, d.length);
+        d = both;
+      }
+      return d;
+    };
+    const dust = dustFor(mergeStyle(DEFAULT_STYLE, opts.style));
 
     // Shared scene for the renderers. TP and TFC are the arranged positions and control points.
     const COL = new Uint8Array(N * 4), FX = new Uint8Array(N * 4), PI = new Uint16Array(N);
@@ -2135,6 +2616,9 @@ void main() {
     // not reduced. ORB holds the orbits (GALAXY.layout, in the brain's units), made at the first switch to the galaxy.
     let viewName = opts.view === 'galaxy' ? 'galaxy' : 'brain', morph = viewName === 'galaxy' ? 1 : 0;
     let gT = 0, ORB = null, morphAnim = null, fadeTimer = 0, fadeSwap = null;
+    // The galaxy's look (lookOf, made with the orbits): GX the data the renderer draws, cometT0 when the new pages'
+    // streaks started (-1: not yet) and cometP their progress, 0 to 1 over COMET_MS.
+    let GX = null, cometT0 = -1, cometP = 0;
     const GA = [0, 0, 0];
     let gaI = -1, gaT = NaN;  // the galaxy place GA is page gaI's at time gaT
     const at3 = (i, d) => {  // page i where it is drawn, axis d
@@ -2162,7 +2646,7 @@ void main() {
     box.setAttribute('aria-label', `Brain of ${SF.toLocaleString('en')} pages in ${L} topics`
       + (N > SF ? `, with ${(N - SF).toLocaleString('en')} websites in its stem` : ''));
     box.setAttribute('aria-describedby', keysId);
-    box.setAttribute('aria-keyshortcuts', 'ArrowLeft ArrowRight ArrowUp ArrowDown + - 0 Escape Backspace [ ] F A M G S');
+    box.setAttribute('aria-keyshortcuts', 'ArrowLeft ArrowRight ArrowUp ArrowDown + - 0 Escape Backspace [ ] F A M G R S');
     box.appendChild(keys);
     Object.assign(box.style, { position: 'relative', width: '100%', height: '100%', touchAction: 'none', overflow: 'hidden', outlineOffset: '-2px' });
     container.appendChild(box);
@@ -2220,6 +2704,14 @@ void main() {
       lobePl.push(pl);
       leads.push(svgEl('path', { 'stroke-opacity': '0.45' }, gLead));
     }
+    // the night look names a topic faintly at its middle (no backing box), in place of the margin columns
+    const namePl = Array.from({ length: LABELS }, () => {
+      const pl = plate(gLab, 12, true);
+      pl.g.addEventListener('pointerdown', (e) => e.stopPropagation());
+      pl.g.addEventListener('click', () => { if (pl.k >= 0) pickLobe(pl.k); });
+      pl.g.addEventListener('dblclick', (e) => { e.stopPropagation(); if (pl.k >= 0) { if (canPeel(pl.k)) peel(pl.k === peeled ? -1 : pl.k); else pickLobe(pl.k, true); } });
+      return pl;
+    });
     for (let j = 0; j < PAGE_LABELS; j++) pagePl.push(plate(gPage, 12.5, false));
     const groupPl = Array.from({ length: GROUP_LABELS }, () => plate(gLab, 11.5, false));
     // the stem's most visited sites carry a small name (hover names any site)
@@ -2228,6 +2720,53 @@ void main() {
     topSites.sort((a, b) => PG[b].visits - PG[a].visits || a - b).splice(SITE_LABELS);
     const sitePl = topSites.map(() => plate(gPage, 11, false));
     const hoverPl = plate(gPage, 12.5, false);
+    // the hub callouts' plates: each keeps its text and box, and a frame only moves it (one transform), so a turning
+    // brain costs the page's SVG one write a callout (and none while it turns: see settled)
+    // A callout is a short radial leader from the page's mark, a level shoulder, then two lines: the title (600) and "topic,
+    // N links" at 60 % alpha. Its group sits at the page's mark; the leader and the text are rewritten only when they change.
+    function callout() {
+      const g = svgEl('g', {}, gPage), path = svgEl('path', { fill: 'none', 'stroke-width': '1', 'stroke-opacity': '0.5' }, g);
+      const r = svgEl('rect', { rx: '2', ry: '2' }, g);
+      const t = svgEl('text', { 'font-size': '12.5', 'font-weight': '600', 'dominant-baseline': 'central' }, g);
+      const t2 = svgEl('text', { 'font-size': '11', 'dominant-baseline': 'central', 'fill-opacity': '0.6' }, g);
+      t.style.fontFamily = t2.style.fontFamily = fontFamily;
+      g.style.display = 'none';
+      return { g, path, r, t, t2, key: '', on: false, fill: null };
+    }
+    const calloutPl = Array.from({ length: CALLOUT_CAP }, callout);
+    let calloutN = 0;
+    const metaOf = (i) => {
+      const k = LOBE[i], n = deg(i);
+      return (k < L ? trunc(lobes[k].title, 24) + ', ' : '') + n + (n === 1 ? ' link' : ' links');
+    };
+    // where page i's callout goes (the page at x, y; the brain's middle at cx, cy): its leader's end (ex, ey) in the group's
+    // own frame, the side the text runs to, and the box it covers on screen
+    function calloutAt(i, x, y, cx, cy, flip) {
+      const dx = x - cx, dy = y - cy, dl = Math.hypot(dx, dy) || 1, ux = dx / dl, uy = dy / dl, side = (ux < 0 ? -1 : 1) * (flip ? -1 : 1);
+      const len = CALLOUT_LEAD[0] + (CALLOUT_LEAD[1] - CALLOUT_LEAD[0]) * ((i * 0.6180339) % 1);
+      const ex = ux * len + side * CALLOUT_SHOULDER, ey = uy * len, title = trunc(PG[i].title, CALLOUT_CHARS), meta = metaOf(i);
+      const w = Math.max(textW(title, 12.5) * 1.06, textW(meta, 11)), x0 = side > 0 ? ex + 5 : ex - 5 - w;
+      return { i, x, y, ux, uy, side, ex, ey, title, meta, w, rect: [x + x0 - 5, y + ey - 17, x + x0 + w + 5, y + ey + 17] };
+    }
+    function tagCallout(pl, c, fill) {
+      const key = `${c.title}|${c.meta}|${c.side}|${Math.round(c.ux * 20)}|${Math.round(c.uy * 20)}|${fill}`;
+      if (pl.key !== key || !pl.on) {
+        pl.key = key; pl.on = true;
+        const tx = c.side > 0 ? c.ex + 5 : c.ex - 5, g0 = CALLOUT_GAP;
+        pl.path.setAttribute('d', `M${(c.ux * g0).toFixed(1)} ${(c.uy * g0).toFixed(1)}L${(c.ex - c.side * CALLOUT_SHOULDER).toFixed(1)} ${c.ey.toFixed(1)}H${c.ex.toFixed(1)}`);
+        pl.path.setAttribute('stroke', fill || colors.label);
+        for (const [e, text, dy] of [[pl.t, c.title, -7], [pl.t2, c.meta, 7]]) {
+          e.textContent = text;
+          e.setAttribute('x', tx.toFixed(1)); e.setAttribute('y', (c.ey + dy).toFixed(1));
+          e.setAttribute('text-anchor', c.side > 0 ? 'start' : 'end');
+          e.setAttribute('fill', fill || colors.label);
+        }
+        pl.r.setAttribute('x', ((c.side > 0 ? tx : tx - c.w) - 5).toFixed(1)); pl.r.setAttribute('y', (c.ey - 17).toFixed(1));
+        pl.r.setAttribute('width', (c.w + 10).toFixed(1)); pl.r.setAttribute('height', '34');
+        pl.g.style.display = '';
+      }
+      pl.g.setAttribute('transform', `translate(${c.x.toFixed(1)} ${c.y.toFixed(1)})`);
+    }
     const growPl = [0, 1, 2].map(() => plate(gMark, 13, false));
     const selRing = svgEl('circle', { r: '9', 'stroke-width': '1.2' }, gMark);
     const beaconRings = [0, 1, 2].map(() => svgEl('circle', { 'stroke-width': '1.5' }, gMark));
@@ -2259,10 +2798,11 @@ void main() {
       if (V3) { colors.body = colors.rim = V3C.glass; colors.grey = V3C.neutral; }
       recolor();
       gLead.setAttribute('stroke', colors.label);
-      for (const pl of lobePl.concat(pagePl, groupPl, [hoverPl], growPl)) {
+      for (const pl of namePl) { pl.t.setAttribute('fill', colors.label); pl.r.setAttribute('fill-opacity', '0'); pl.fill = null; }
+      for (const pl of lobePl.concat(pagePl, groupPl, calloutPl, [hoverPl], growPl)) {
         pl.r.setAttribute('fill', colors.stage); pl.r.setAttribute('fill-opacity', V3 ? '0.9' : '0.82');
         pl.t.setAttribute('fill', colors.label);
-        pl.fill = null;
+        pl.fill = null; pl.key = '';
       }
       // `grow` (a page's option) rings the growth plates; without it they have no ring, as before
       for (const pl of growPl) {
@@ -2281,9 +2821,11 @@ void main() {
       pal = [rgb(colors.node), rgb(colors.grey), rgb(st.solid), rgb(st.learning), rgb(st.needs_refresh)]
         .concat(V3 ? LC : [], V3 ? SCATS.map((c) => rgb(STEM.colors[c], V3C.neutral)) : []);
       palCore = V3 ? pal.map((p) => p.map((v) => Math.round(v + (255 - v) * 0.15))) : pal;
-      C3 = { stage: f3(rgb(colors.stage)), body: f3(rgb(colors.body)), rim: f3(rgb(colors.rim)),
-        node: f3(rgb(colors.node)), glow: colors.glow !== false };
+      C3 = { stage: f3(rgb(crisp(style) ? V3C.stage : colors.stage)),  // the night look's stage is true black in both themes
+        body: f3(rgb(colors.body)), rim: f3(rgb(colors.rim)),
+        node: f3(rgb(colors.node)), label: f3(rgb(colors.label)), glow: colors.glow !== false };
       for (const l of leads) l.lk = -1;
+      paintGalaxy();
     }
 
     /* ---- style: `style` is the chosen object; SV holds the numbers the frame draws
@@ -2293,13 +2835,13 @@ void main() {
     if (opts.alive === false) style.alive = false;  // the older option still works
     let camSpec = (presetOf(style) || {}).camera || CAM_DEFAULT;
     function styleTarget(s) {
-      const k = s.shellStrength, tint = s.shellTint === 'violet' ? SHELL_TINT.vivid : SHELL_TINT[s.palette] || SHELL_TINT.topic;
+      const k = s.shellStrength, tint = crisp(s) ? INK : s.shellTint === 'violet' ? SHELL_TINT.vivid : SHELL_TINT[s.palette] || SHELL_TINT.topic;
       return { nodeScale: s.nodeScale, contrast: s.sizeContrast, hub: s.hubBodies ? 1 : 0, glow: s.nodeGlow, dof: s.dof,
         fibK: s.fibreBrightness, fibW: s.fibreWidth, bundle: s.bundling, shimmer: s.shimmer ? 1 : 0, dend: s.dendrites ? 1 : 0,
         tightness: s.tightness, spread: s.spread, bloom: s.bloom, fog: s.fog, deep: s.background === 'deep' ? 1 : 0,
         nebula: s.nebula, vig: s.vignette, glass: s.shell === 'glass' ? k : 0, rim: s.shell === 'rim' ? k : 0,
         dust: s.shell === 'dust' ? k : 0, contour: s.shell === 'contour' ? k : 0, t0: tint[0], t1: tint[1], t2: tint[2],
-        hubK: s.hubScale, nodeK: s.nodeBrightness, fibSat: s.fibreSaturation };
+        hubK: s.hubScale, nodeK: s.nodeBrightness, fibSat: s.fibreSaturation, night: crisp(s) ? 1 : 0, cap: dustCapOf(s) };
     }
     const SV = styleTarget(style);
     let sAnim = null;
@@ -2312,6 +2854,7 @@ void main() {
     // node size in px at the reference depth: [scale, base, amplitude, hub bodies] (the shader's uSize)
     const sizeU = () => (V3 ? [SV.nodeScale, 3 + Math.max(0, 1 - SV.contrast), 16 * SV.contrast, SV.hub] : [1, 2.5, 5, 0]);
     const sizeOf = (i) => {
+      if (crisp(style)) return (HUB[i] ? SQSIZE[1] : SQSIZE[0] + (SQSIZE[1] - SQSIZE[0]) * Math.pow(Q[i], SQ_CURVE)) * SV.nodeScale;  // a square's side
       const u = sizeU(), K = V3 ? LOOK3 : LOOK2;
       let b = u[0] * (u[1] + u[2] * Math.pow(Q[i], 20));
       if (HUB[i]) b = Math.max(b, u[0] * u[1] * (1.6 + 0.4 * Q[i])) * (V3 ? SV.hubK : 1);
@@ -2348,7 +2891,7 @@ void main() {
         }
         if (R && R.kind === 'canvas') for (let f = 0; f < NF; f++) ctlT(f, TFC, f * 3);
       }
-      const sk = SV.nodeScale.toFixed(4) + ',' + SV.contrast.toFixed(4) + ',' + SV.hubK.toFixed(4);
+      const sk = SV.nodeScale.toFixed(4) + ',' + SV.contrast.toFixed(4) + ',' + SV.hubK.toFixed(4) + ',' + (crisp(style) ? 1 : 0);
       if (sk !== sizeKey) { sizeKey = sk; for (let i = 0; i < N; i++) SZ[i] = sizeOf(i); if (R) R.setPoints(); }
     }
     // a fibre's arranged control point, re-weighted toward the straight midpoint by `bundling`
@@ -2379,7 +2922,7 @@ void main() {
 
     /* ---- state ---- */
     let mode = MODES.includes(opts.mode) ? opts.mode : 'activity';
-    let growthMonth = null, flashT0 = -1e9, archiveOn = !!opts.archive, spin = false;
+    let growthMonth = null, flashT0 = -1e9, archiveOn = !!opts.archive, spin = crisp(style) && opts.spin !== false;  // the night look turns when idle
     let hl = null, focus = -1, hover = -1, selected = -1, reticle = -1, todaySet = null, replay = null;
     // Today: its pages in order (the stepping list); the growth moment: its new pages, whether their
     // dim holds the stage, the timeline and labels; the pages that keep a faint glow until midnight
@@ -2409,8 +2952,10 @@ void main() {
       && !(mode === 'growth' && growthMonth && MONTH[i] && MONTH[i] > growthMonth));
     // the pages that hold the stage (the rest dims): Today's, or the growth moment's (not under reduced motion)
     const spotSet = () => (growOn ? (grow && !grow.still ? growSet : null) : todaySet);
+    const SQSIZE = new Float32Array([Math.max(SQ_FLOOR, Math.min(SQ_MIN, SQ_MIN * Math.sqrt(SQ_CROWD / Math.max(N, 1)))), SQ_MAX]);
+    const towardInk = (c) => c.map((v, d) => v + (INK[d] - v) * SQ_LIFT);
     function restyle() {
-      const nb = hood(), spot = spotSet(), lit = growOn ? growSet : todaySet;
+      const nb = hood(), spot = spotSet(), lit = growOn ? growSet : todaySet, sq = crisp(style);
       fade = null;
       const g0 = gKey;
       growScales(); arrange();
@@ -2429,12 +2974,17 @@ void main() {
             ring = p.state === 'unverified' || p.state === 'not_started' ? 1 : 0;
           } else if (!site) pi = 1;  // a site keeps its category's colour
         }
+        // Memory: a concept with a retrievability glows by it; one without (and every other page) is the neutral, a concept hollow
+        const rem = mode === 'memory' && p.kind === 'concept' && Number.isFinite(p.r) ? p.r : -1;
+        if (mode === 'memory' && rem < 0) { if (!site) pi = 1; ring = p.kind === 'concept' ? 1 : ring; }
         PI[i] = pi;
         // v3 Mastery: pages without a study state step back so the state colours carry the view
         const a = !v ? 0 : (on ? 1 : spot ? SPOT_DIM : DIM) * (ARCH[i] && !sel ? 0.25 : 1)
-          * (V3 && (pi === 1 || site) && mode === 'mastery' ? 0.45 : 1) * (sel ? 1 : GLOW[i]);
-        const c0 = GSH[i] && pi === 5 + LOBE[i] ? shade(pal[pi], GSH[i]) : pal[pi];  // its group's patch
-        const c = V3 && sel ? whiten(c0, 0.6) : c0;  // v4: the chosen page is white-hot
+          * (V3 && (pi === 1 || site) && (mode === 'mastery' || mode === 'memory') ? 0.45 : 1) * (rem >= 0 ? MEMORY.alpha(rem) : 1) * (sel ? 1 : GLOW[i]);
+        const c0 = rem >= 0 ? MEMORY.colour(rem) : GSH[i] && pi === 5 + LOBE[i] ? shade(pal[pi], GSH[i]) : pal[pi];  // its group's patch
+        let c = V3 && sel ? whiten(c0, 0.6) : c0;  // v4: the chosen page is white-hot
+        if (sq && pi >= 5 && (mode === 'activity' || mode === 'growth')) c = towardInk(c);  // a topic: a hint of hue on a white square
+        if (sq && i === hover && viewName === 'brain') c = HOT;  // the pointed-at square turns vermilion
         COL[o] = c[0]; COL[o + 1] = c[1]; COL[o + 2] = c[2]; COL[o + 3] = Math.round(a * 255);
         // v3: search matches keep a soft halo and pop once; the hovered page's neighbours breathe once
         FX[o] = (mode === 'activity' && RECENT[i]) || (V3 && hl && hl[i]) || (faintSet && faintSet[i]) || (growOn && growSet[i]) ? 255 : 0;
@@ -2459,7 +3009,7 @@ void main() {
     const fibreA = (f, FD) => (FK[f] === 2 ? 0.3 : FK[f] ? 0.05 : 0.22 * style.linkBrightness) * FD * (LOBE[FA[f]] === LOBE[FB[f]] ? 0.75 : 1.2) * OVK[f] * PAIRK[f];
     const fibreW = (f) => (FK[f] === 2 ? 0.9 : FK[f] ? 0.6 : style.linkWidth) * PAIRW[f] * (HUB[FA[f]] || HUB[FB[f]] ? 1.5 : 1);
     function refibre() {
-      const src = hover >= 0 ? hover : selected, neutral = mode === 'mastery', spot = spotSet();
+      const src = hover >= 0 ? hover : selected, neutral = mode === 'mastery' || mode === 'memory', spot = spotSet();
       const still = V3 && reduced && src >= 0 && src === selected;  // reduced motion: white fibres at 0.8
       // a busy page's links show only while one of their ends is hovered or selected
       const on = (f) => {
@@ -2567,9 +3117,33 @@ void main() {
     }
     // Overlay ribbons. v3 fibres already carry the page's links and similar pages; the overlay adds
     // only a link that has no fibre, in the page's colour. (v4: no dashed guides for similar pages.)
+    let rayIds = [], faintIds = [];  // the pages the rays show: the page, then its links; the similar pages its faint rays reach
+    let rayKey = -2, rayT0 = -1e9;  // the page the rays start at, and when they began to draw in
     function relines() {
-      const out = [], src = hover >= 0 ? hover : selected;
+      const out = [], src = hover >= 0 ? hover : selected, night = crisp(style);
       const link = V3 && src >= 0 && LOBE[src] < L ? LC[LOBE[src]] : rgb(colors.link);
+      rayIds = []; faintIds = [];
+      if (src !== rayKey) { rayKey = src; rayT0 = performance.now(); }
+      if (V3 && src >= 0) {  // a pointed-at (or, on a touch screen, tapped) page: its links as crisp straight rays, fading outward
+        const ls = linksOf(src).shown;
+        // night: vermilion in the brain, cream in the galaxy, 1 px, strong at the page and half as strong at the far end;
+        // the others: the topic's colour, whitened
+        const c = night ? (viewName === 'galaxy' ? RAY_CREAM : HOT) : whiten(link, 0.4);
+        const ray = night ? { a: RAY_A, w: dpr >= 2 ? 0.25 : 0, far: RAY_A_FAR / RAY_A } : { a: 1, w: RAY_W, far: RAY_FAR };
+        rayIds.push(PG[src].id);
+        for (const j of ls) {
+          out.push({ p: arcPts(src, j, 2), n: 2, c, a: ray.a, w: ray.w, far: ray.far, dash: false, pg: [src, j] });
+          rayIds.push(PG[j].id);
+        }
+        if (night && style.similar) {  // similar meaning: faint rays, so a page with few links still shows a burst
+          const linked = new Set(ls);
+          for (const j of nearOf(src)) {
+            if (linked.has(j) || !userVis[j] || (ARCH[j] && !archiveOn)) continue;
+            out.push({ p: arcPts(src, j, 2), n: 2, c, a: RAY_SIMILAR, w: ray.w, far: 1, dash: false, pg: [src, j] });
+            faintIds.push(PG[j].id);
+          }
+        }
+      }
       if (src >= 0) {
         const ls = linksOf(src).shown, linked = new Set(ls);
         for (const j of ls) if (!V3 || fibreOf(src, j) < 0) out.push({ p: arcPts(src, j, 16), n: 16, c: link, a: 0.5, w: 1.2, dash: false });
@@ -2685,7 +3259,7 @@ void main() {
           let a = 0.3, b = 30;
           for (let it = 0; it < 40; it++) {
             const m = (a + b) / 2, bx = boxAt(m, t);
-            if (!bx || bx[3] - bx[2] > cs.fill * H || bx[1] - bx[0] > 0.92 * W) a = m; else b = m;
+            if (!bx || bx[3] - bx[2] > cs.fill * H || bx[1] - bx[0] > (cs.fillW || 0.92) * W) a = m; else b = m;
           }
           d = b;
           const bx = boxAt(d, t), k = d / focal, ox = (bx[0] + bx[1]) / 2 - (cs.nudge || 0) * W, oy = (bx[2] + bx[3]) / 2;
@@ -2694,7 +3268,8 @@ void main() {
         Object.assign(home, { yaw, pitch, dist: d, tx: t[0], ty: t[1], tz: t[2] });
       }
       Object.assign(HB, home);
-      Object.assign(HG, { yaw: 0.9, pitch: 0.75, dist: Math.max(DIST_MIN, GAL_SPAN * Rb / Math.sin(half) * 1.02), tx: ctr[0], ty: ctr[1], tz: ctr[2] });
+      const night = crisp(style);  // the night look sees the disk at a grazing angle, a little closer
+      Object.assign(HG, { yaw: 0.9, pitch: night ? GAL_PITCH : 0.75, dist: Math.max(DIST_MIN, GAL_SPAN * Rb / Math.sin(half) * (night ? GAL_FILL : 1.02)), tx: ctr[0], ty: ctr[1], tz: ctr[2] });
       if (inGalaxy()) Object.assign(home, HG);
       maxDist = Math.max(DIST_MAX, home.dist * 1.3);
     }
@@ -2802,6 +3377,12 @@ void main() {
         busy = true;
       }
       if (morph > 0 && ORB && awake()) { gT += dt; busy = true; }  // the orbits turn (not under reduced motion; after 2 idle minutes they rest)
+      if (GX && GX.nComets && morph > 0) {  // the new pages' streaks fly for COMET_MS from the galaxy's first frame, once
+        if (cometT0 < 0) cometT0 = t;
+        cometP = Math.min(1, (t - cometT0) / COMET_MS);
+        if (cometP < 1) busy = true;
+        else { GX.nComets = 0; R.setGalaxy(GX); }
+      }
       if (anim) {
         const p = Math.max(0, Math.min(1, (t - anim.t0) / anim.ms)), e = EASE(p);
         for (const k in anim.to) cam[k] = anim.from[k] + (anim.to[k] - anim.from[k]) * e;
@@ -2837,6 +3418,7 @@ void main() {
       if (grow) busy = stepGrow(t) || busy;
       if (F.flash > 0 || F.breath > 0 || (F.pop > 0 && t - popT0 < POP_MS)) busy = true;
       if (beaconLobes.length && !reduced && t - beaconT0 < BEACON_MS) busy = true;
+      if (rayKey >= 0 && !reduced && t - rayT0 < RAY_MS) busy = true;  // the rays draw in
       if (fade) busy = stepFade(t) || busy;
       if (V3) busy = stepFx(t) || busy;
       if (pendingPick) {
@@ -2850,6 +3432,8 @@ void main() {
       else if (ambient() || trailsOn()) schedule();
       else lastT = 0;
     }
+    const BOXP = { x: 0, y: 0, z: 0, a: 0 };  // the galaxy's centre box: where it stands and its turn
+    function boxAt() { BOXP.x = ctr[0]; BOXP.y = ctr[1]; BOXP.z = ctr[2]; BOXP.a = BOX_SPIN * gT; return BOXP; }
     const WAVE0 = new Float32Array([0, 0, 0, 1]);
     function waveAt(t) {  // a region breathing: [centre, radius] and its strength, rising and falling once
       if (!lwave || reduced) return [WAVE0, 0];
@@ -2863,7 +3447,7 @@ void main() {
       const dc = Math.hypot(eye[0] - ctr[0], eye[1] - ctr[1], eye[2] - ctr[2]), wv = waveAt(t);
       const sq = selected >= 0 ? proj(tp3(selected, 0), tp3(selected, 1), tp3(selected, 2)) : null;
       // v3 fog starts a little before the orbit target, so a focused lobe inside the brain stays lit
-      return { VP, eye, v: V, proj, pal, palCore, colors: C3, refZ: refZ(), morph, gt: gT,
+      return { VP, eye, v: V, proj, pal, palCore, colors: C3, refZ: refZ(), morph, gt: gT, comet: cometP,
         // with a page chosen the fog halves, so the rest of the brain stays a dim context rather than fog
         fogNear: V3 ? Math.max(dc - Rb, cam.dist - 0.5) : dc - Rb,
         fogK: (V3 ? SV.fog * Math.log(5) / Rb * (selected >= 0 ? 0.5 : 1) : Math.log(4) / (2 * Rb)) * (1 - 0.8 * morph),
@@ -2871,6 +3455,7 @@ void main() {
         shell: V3 ? 0.12 : small ? 0.45 : 0.28, shellK: (1 - (1 - SPOT_DIM) * growK(t))
           * (V3 ? outside(eye) * (0.25 + 0.75 * Math.max(0, Math.min(1, (cam.dist - 1) / 1.6))) : 1) * (1 - morph),
         glassK: V3 ? SV.glass : 1, rimK: V3 ? SV.rim * 0.9 : 0, conK: V3 ? SV.contour * 0.5 : 0, dustK: V3 ? SV.dust : 0,
+        squares: crisp(style) ? 1 : 0, sqSize: SQSIZE, haze: crisp(style) ? HAZE_RGB[style.haze] : null, hazeK: crisp(style) ? GAL_HAZE_NIGHT : GAL_HAZE, hazeA: HAZE_A, draw: reduced ? 1 : Math.min(1, Math.max(0, (t - rayT0) / RAY_MS)), box: boxAt(), night: SV.night, dustCap: SV.cap, lift: 1 - SV.night, twinkle: reduced ? 0 : 1,
         tint: [SV.t0 / 255, SV.t1 / 255, SV.t2 / 255], deep: V3 ? SV.deep : 0, bloom: V3 ? SV.bloom : 1, vig: V3 ? SV.vig : 0,
         contours: small && !V3, look: V3 ? LOOK3 : LOOK2,
         sizeU: sizeU(), hubK: V3 ? SV.hubK : 1, nodeK: V3 ? SV.nodeK : 1, dof: [sq ? sq[2] : cam.dist, Rb * 0.9, V3 ? SV.dof * (1 - morph) : 0], glow: V3 ? SV.glow : 1,
@@ -2939,6 +3524,7 @@ void main() {
         if (!R2) R2 = canvasRenderer(out, S2);
         R2.resize(w, h, 1);
         if (ORB && R2.setOrbit) R2.setOrbit(ORB);
+        if (GX && R2.setGalaxy) R2.setGalaxy(GX);
         R2.setTint(new Uint8Array(4), 0);
         R2.setFibres();
         R2.draw(F);
@@ -2986,29 +3572,101 @@ void main() {
 
     /* ---- the two views: Brain and Galaxy (see `viewName` above) ---- */
     const refZ = () => HB.dist + (HG.dist - HB.dist) * morph;  // the depth a page keeps its size at, between the two overviews
-    // The galaxy's orbits, once: GALAXY.layout over the pages and the links the brain counted, its units
-    // fitted to GAL_SPAN brain radii round the brain's centre. A stem site keeps its place (radius 0).
-    function orbits() {
+    // The galaxy's orbits, once: GALAXY.layout over the pages, the stem's websites (its halo) and the links the brain
+    // counted, its units fitted to GAL_SPAN brain radii round the brain's centre (the halo included).
+    let boxHalf = 0, nightKey = '';
+    // The night look's galaxy extras, built once the orbits exist and again when the tier or the look changes: the orbit motes
+    // (page, steps behind, seed; seeded) and the centre box; none for the other looks.
+    function syncNight() {
+      if (!ORB || R.kind !== 'webgl2') return;
+      const on = crisp(style), key = on ? style.quality + '|' + N : '';
+      if (key === nightKey) return;
+      nightKey = key;
+      if (!on) { R.setMotes(null, 0); R.setBox([]); return; }
+      const M = GAL_MOTES.perPage(GAL_MOTES.budget[style.quality], N), data = new Float32Array(N * M * 3), rnd = seeded(0x51ed270b);
+      for (let i = 0, o = 0; i < N; i++) for (let m = 1; m <= M; m++) { data[o++] = i; data[o++] = m; data[o++] = rnd(); }
+      R.setMotes(data, M);
+      R.setBox(boxLines(boxHalf));
+    }
+    // an open box in crease grey: the cube's twelve edges but the top face, whose back edge is the hinge of a flap swung open
+    // BOX_FLAP degrees; its centre at the origin (the draw moves and turns it)
+    function boxLines(h) {
+      const c = HAZES.warm, f = BOX_FLAP * Math.PI / 180, e = [];
+      const add = (a, b) => e.push({ p: new Float32Array([a[0], a[1], a[2], b[0], b[1], b[2]]), n: 2, c, a: 0.5, w: 0, far: 1, dash: false });
+      const v = (x, y, z) => [x * h, y * h, z * h];
+      for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) add(v(x, -1, z), v(x, 1, z));  // the posts
+      for (const [[x0, z0], [x1, z1]] of [[[-1, -1], [1, -1]], [[1, -1], [1, 1]], [[1, 1], [-1, 1]], [[-1, 1], [-1, -1]]]) add(v(x0, -1, z0), v(x1, -1, z1));  // the floor
+      add(v(-1, 1, -1), v(1, 1, -1));  // the hinge
+      const tip = (x) => [x * h, h + 2 * h * Math.sin(f), -h + 2 * h * Math.cos(f)];  // the flap's free corners
+      add(v(-1, 1, -1), tip(-1)); add(v(1, 1, -1), tip(1)); add(tip(-1), tip(1));
+      return e;
+    }
+    function orbits(still) {
       if (ORB) return;
-      const pg = new Array(SF), dg = new Int32Array(SF);
-      for (let i = 0; i < SF; i++) {
-        pg[i] = { id: PG[i].id, lobe: LOBE[i] < L ? LOBE[i] : -1, updated: PG[i].updated, date: PG[i].date };
-        dg[i] = deg(i);
+      const pg = new Array(N), dg = new Int32Array(N);
+      for (let i = 0; i < N; i++) {
+        pg[i] = i < SF ? { id: PG[i].id, lobe: LOBE[i] < L ? LOBE[i] : -1, updated: PG[i].updated, date: PG[i].date, born: GROWTH.birth(PG[i], BORN[i]) }
+          : { id: PG[i].id, kind: 'site' };
+        dg[i] = i < SF ? deg(i) : 0;
       }
-      const o = GALAXY.layout(pg, lobes, todayIso, dg).orbit;
+      const lay = GALAXY.layout(pg, lobes, todayIso, dg), o = lay.orbit;
       let far = 1e-9;
-      for (let i = 0; i < SF; i++) far = Math.max(far, Math.hypot(o[6 * i], o[6 * i + 2]) + o[6 * i + 3]);
+      for (let i = 0; i < N; i++) far = Math.max(far, Math.hypot(o[6 * i], o[6 * i + 2]) + o[6 * i + 3]);
       const k = GAL_SPAN * Rb / far;
       ORB = new Float32Array(6 * N);
-      for (let i = 0; i < SF; i++) {
+      for (let i = 0; i < N; i++) {
         for (let d = 0; d < 3; d++) ORB[6 * i + d] = ctr[d] + o[6 * i + d] * k;
         ORB[6 * i + 3] = o[6 * i + 3] * k;
         ORB[6 * i + 4] = o[6 * i + 4];
         ORB[6 * i + 5] = o[6 * i + 5];
       }
-      for (let i = SF; i < N; i++) ORB.set(P.subarray(i * 3, i * 3 + 3), 6 * i);
       R.setOrbit(ORB);
+      GX = lookOf(lay, k, still);
+      let me = Infinity;  // the centre box stands inside the inner ring (You), else at a small share of the galaxy
+      for (let i = 0; i < N; i++) if (lay.who[i] === 1) me = Math.min(me, ORB[6 * i + 3]);
+      boxHalf = BOX_HALF * (Number.isFinite(me) ? me : 0.1 * GAL_SPAN * Rb);
+      nightKey = '';
+      syncNight();
+      paintGalaxy();
       gaI = -1;
+    }
+    // The galaxy's look as instances for the renderer (GAL_VS): a haze with its rings for every live system, a glow for
+    // every sun, a streak for each page born today (at most COMET_CAP, shown pages only; none under reduced motion or
+    // a still switch), and a class a page for the point shader (sun, belt, drift, halo). Built once; no loop at a frame.
+    function lookOf(lay, k, still) {
+      const nL = lobes.length, sys = new Float32Array(GAL_UNIT * nL), suns = new Float32Array(GAL_UNIT * nL);
+      const comets = new Float32Array(GAL_UNIT * COMET_CAP), cls = new Float32Array(N), sunOf = new Map();
+      let nSys = 0, nSuns = 0, nComets = 0;
+      for (let q = 0; q < nL; q++) {
+        const r = lay.sys[5 * q + 3];
+        if (!(r > 0)) continue;
+        const c = [0, 1, 2].map((d) => ctr[d] + lay.sys[5 * q + d] * k), act = lay.sys[5 * q + 4];
+        sys.set([c[0], c[1], c[2], r * k, Math.min(GAL_RINGS, lay.count[q]), 0.11, 0.06 + 0.16 * act], GAL_UNIT * nSys++);
+        suns.set([c[0], c[1], c[2], SUN_PX[0] + (SUN_PX[1] - SUN_PX[0]) * Math.min(1, Math.sqrt(lay.count[q] / 400))], GAL_UNIT * nSuns++);
+        sunOf.set(q, lay.sun[q]);
+        cls[lay.sun[q]] = 1;
+      }
+      const sunLobe = [...sunOf.keys()], count = { belt: 0, drift: 0, halo: 0 };
+      for (let i = 0; i < N; i++) {
+        if (lay.who[i] >= 2) { if (!cls[i]) cls[i] = lay.who[i]; count[['belt', 'drift', 'halo'][lay.who[i] - 2]]++; }
+        if (still || reduced || !lay.comet[i] || nComets >= COMET_CAP || !visible(i)) continue;
+        const an = i * 2.399963, len = 0.8 * Rb;  // a start place out along a golden-angle bearing, a little above the plane
+        comets.set([i, Math.cos(an) * len, 0.45 * len, Math.sin(an) * len, (i * 0.6180339 % 1) * 0.5], GAL_UNIT * nComets++);
+      }
+      return { sys, nSys, suns, nSuns, comets, nComets, cls, sunLobe, sunOf, count };
+    }
+    // the suns' glow in their topics' colours and the comets in vermilion (colors.read, the colour of memory moving);
+    // run when the look is built and whenever the palette changes
+    function paintGalaxy() {
+      if (!GX || !R || !R.setGalaxy || !pal) return;
+      const v = rgb(colors.read || '#e2492b').map((x) => x / 255);
+      GX.sunLobe.forEach((k, q) => {  // a sun's glow in its topic's colour; the night look's are warm white and fainter
+        const c = crisp(style) ? INK : pal[5 + k] || pal[0];
+        GX.suns.set([c[0] / 255, c[1] / 255, c[2] / 255, crisp(style) ? 0.45 : 0.8], GAL_UNIT * q + 8);
+      });
+      for (let q = 0; q < GX.nComets; q++) GX.comets.set([v[0], v[1], v[2], 1], GAL_UNIT * q + 8);
+      R.setGalaxy(GX);
+      invalidate();
     }
     // Reduced motion: the stage fades out, `swap` runs at the middle, it fades back in.
     function crossfade(ms, swap) {
@@ -3031,9 +3689,10 @@ void main() {
       if (v === viewName || R.kind !== 'webgl2') return viewName;
       viewName = v;
       const to = v === 'galaxy' ? 1 : 0;
-      if (to) orbits();
+      if (to) orbits(still);
       box.setAttribute('aria-roledescription', to ? '3D galaxy' : '3D brain');
       rehome();  // `home` is now the new view's overview
+      relines();  // a ray's colour is the view's
       if (still) { morph = to; morphAnim = null; anim = null; goal = null; Object.assign(cam, home); invalidate(); return viewName; }
       const plan = MORPH.plan(reduced);
       morphAnim = null;
@@ -3070,7 +3729,7 @@ void main() {
       // Exterior lobe labels: facing the camera, largest first, in margin columns.
       const cols = [[], []];
       let used = 0;
-      if (!narrow && minX < maxX && !morph) {
+      if (!narrow && minX < maxX && !morph && !crisp(style)) {
         // a peeled lobe keeps its name, first
         for (const k of peeled >= 0 ? [peeled].concat(labelOrder.filter((x) => x !== peeled)) : labelOrder) {
           if (used >= LABELS) break;
@@ -3116,6 +3775,23 @@ void main() {
       for (; j < LABELS; j++) { lobePl[j].g.style.display = 'none'; lobePl[j].k = -1; leads[j].style.display = 'none'; }
       const boxes = [], at = (i) => (i >= 0 && i < N ? proj(at3(i, 0), at3(i, 1), at3(i, 2)) : null);
       const fits = (r) => !boxes.some((b) => r[0] < b[2] && r[2] > b[0] && r[1] < b[3] && r[3] > b[1]);
+      // the galaxy: only a sun carries its topic's name (largest topics first, as the Labels setting allows), fading in
+      // with the morph; the topic plates the brain's margin columns use are free while it shows
+      if (morph > 0 && GX && lm !== 'none') {
+        let sj = 0;
+        for (const k of labelOrder) {
+          const i = GX.sunOf.get(k);
+          if (sj >= LABELS) break;
+          if (i === undefined || (want && !want.has(k))) continue;
+          const q = at(i), text = lobeText[k];
+          if (!q || q[0] < 0 || q[1] < 8 || q[1] > H - 8) continue;
+          const r = [q[0] + 8, q[1] - 9, q[0] + textW(text, 13) + 24, q[1] + 9];
+          if (r[2] > W || !fits(r)) continue;
+          boxes.push(r);
+          setPlate(lobePl[sj], text, q[0] + 14, q[1], false, 13, morph, V3 ? LABC[k] : null);
+          lobePl[sj++].k = k;
+        }
+      }
       let pj = 0;
       if (lm !== 'none' && hover < 0 && selected >= 0 && V3) {
         // v4: the chosen page's title and up to 8 neighbours, short
@@ -3173,6 +3849,52 @@ void main() {
           }
         }
       }
+      // hub callouts, when no other page is named: the top hubs of each topic, one a screen cell, the most important first;
+      // on a phone only near the page pointed at
+      calloutIds = [];
+      // (not while the view turns or flies: twelve moving names would cost a turning brain a third more per frame)
+      const settled = !drag && !anim && !vel[0] && !vel[1];
+      const calloutOn = V3 && lm !== 'none' && !morph && settled && pj === 0 && (narrow ? hover >= 0 : hover < 0 && selected < 0 && !todaySet);
+      if (calloutOn) {
+        const cand = [];
+        for (const i of calloutPool) {
+          const q = COL[i * 4 + 3] ? at(i) : null;
+          if (q && q[2] <= cam.dist && q[0] >= 0 && q[1] >= 8 && q[0] <= W - 40 && q[1] <= H - 8) cand.push({ i, x: q[0], y: q[1] });
+        }
+        const hq0 = narrow ? at(hover) : null;
+        const mid = proj(ctr[0], ctr[1], ctr[2]) || [W / 2, H / 2];
+        for (const h of CALLOUT.pick(cand, CALLOUT_CELL, CALLOUT_CAP, hq0 && [hq0[0], hq0[1], CALLOUT_NEAR])) {
+          // the text runs outward from the brain's middle, or the other way when that would leave the stage or cover a name
+          let c = calloutAt(h.i, h.x, h.y, mid[0], mid[1], false);
+          const ok = (r) => r[0] >= 0 && r[2] <= W && r[1] >= 4 && r[3] <= H - 4 && fits(r);
+          if (!ok(c.rect)) c = calloutAt(h.i, h.x, h.y, mid[0], mid[1], true);
+          if (!ok(c.rect)) continue;
+          const r = c.rect;
+          boxes.push(r);
+          tagCallout(calloutPl[calloutIds.length], c, pageFill(h.i));
+          calloutIds.push(PG[h.i].id);
+        }
+      }
+      for (let k = calloutIds.length; k < calloutN; k++) { calloutPl[k].g.style.display = 'none'; calloutPl[k].on = false; }
+      calloutN = calloutIds.length;
+      let nj = 0;
+      if (crisp(style) && !morph && lm !== 'none' && minX < maxX) {  // night: a topic's name, faint, at its middle
+        for (const k of peeled >= 0 ? [peeled].concat(labelOrder.filter((x) => x !== peeled)) : labelOrder) {
+          if (nj >= LABELS) break;
+          if (want && !want.has(k) && (k !== peeled || lm === 'none')) continue;
+          if (!visCount[k] || (lobes[k].archive && !archiveOn)) continue;
+          if (cam.dist < zoomIn && k !== focus && k !== peeled && !want) continue;  // zoomed in: page titles take over
+          const a = anchorT(k), q = proj(a[0], a[1], a[2]);
+          if (!q) continue;
+          const text = lobeText[k], w = textW(text, 12), r = [q[0] - w / 2 - 4, q[1] - 9, q[0] + w / 2 + 4, q[1] + 9];
+          if (r[0] < 0 || r[2] > W || q[1] < 12 || q[1] > H - 12 || !fits(r)) continue;
+          boxes.push(r);
+          const pl = namePl[nj++];
+          setPlate(pl, text, q[0] - w / 2, q[1], false, 12, focus >= 0 && k !== focus ? 0.25 : hover >= 0 ? 0.25 : 0.5, LABC[k]);
+          pl.k = k;
+        }
+      }
+      for (; nj < LABELS; nj++) { namePl[nj].g.style.display = 'none'; namePl[nj].k = -1; }
       for (; pj < PAGE_LABELS; pj++) pagePl[pj].g.style.display = 'none';
       // group names: the picked or chosen page's lobe's, then (zoomed in) those near the orbit target;
       // dimmed as the region labels dim
@@ -3205,9 +3927,12 @@ void main() {
       });
       // Hover title and rings (v4: the chosen page's ring only in the Canvas fallback; WebGL has the glimmer).
       const hq = lm !== 'none' ? at(hover) : null;
-      if (hq) {
+      if (hq && !told) {  // (the host's own card names a page it was told about: no second title)
+        // the title sits beside the page, above or below it, on the side with room; it moves off a name already placed
         const text = trunc(PG[hover].title), w = textW(text, 12.5), right = hq[0] + w + 24 > W;
-        setPlate(hoverPl, text, right ? hq[0] - 12 : hq[0] + 12, hq[1] - 12, right, 12.5, 1, pageFill(hover));
+        const side = (left, dy) => [left ? hq[0] - 12 - w - 5 : hq[0] + 7, hq[1] + dy - 9.4, left ? hq[0] - 7 : hq[0] + 12 + w + 5, hq[1] + dy + 9.4];
+        const spots = [[right, -12], [!right, -12], [right, 14], [!right, 14]], pick = spots[CALLOUT.free(spots.map(([l, dy]) => side(l, dy)), boxes)];
+        setPlate(hoverPl, text, pick[0] ? hq[0] - 12 : hq[0] + 12, hq[1] + pick[1], pick[0], 12.5, 1, pageFill(hover));
       } else hoverPl.g.style.display = 'none';
       ring(selRing, R.kind === 'webgl2' && V3 ? null : at(selected), 9);
       const rq = at(reticle);
@@ -3234,7 +3959,8 @@ void main() {
       c.style.display = '';
     }
     const trunc = (s, n) => { s = String(s ?? ''); n = n || 48; return s.length > n ? s.slice(0, n - 1) + '…' : s; };
-    const pageFill = (i) => (!V3 ? null : LOBE[i] < L ? LABC[LOBE[i]] : colors.label);
+    const INK_CSS = `rgb(${INK.join(',')})`;
+    const pageFill = (i) => (!V3 ? null : crisp(style) ? INK_CSS : LOBE[i] < L ? LABC[LOBE[i]] : colors.label);  // night: names are warm white
     // v4 breadcrumb: Brain › Region › Page; each crumb a button back to its level; the page hears it too
     function crumbsNow() {
       const out = [{ level: 'brain', id: null, title: 'Brain' }], k = selected >= 0 ? LOBE[selected] : focus;
@@ -3685,17 +4411,18 @@ void main() {
       if (opts.onSelect) opts.onSelect(PG[i], info);
       return info;
     }
-    let hoverCand = -1, hoverTimer = 0;
+    let hoverCand = -1, hoverTimer = 0, told = false;  // told: the host heard of the hovered page and shows its own card
     function candidate(i) {
       if (i === hoverCand) return;
       hoverCand = i;
       box.style.cursor = i >= 0 ? 'pointer' : '';
       clearTimeout(hoverTimer);
-      hoverTimer = setTimeout(() => setHover(hoverCand, true), HOVER_MS);
+      hoverTimer = setTimeout(() => setHover(hoverCand, true), i >= 0 ? HOVER_MS : LEAVE_MS);  // leaving restores the view sooner
     }
     function setHover(i, notify) {
       if (i === hover) return;
       hover = i;
+      told = i >= 0 && !!notify && !!opts.onHover;
       if (V3 && i >= 0 && mode !== 'growth') breathT0 = performance.now();  // its neighbours breathe once
       restyle();
       relines();
@@ -3836,7 +4563,7 @@ void main() {
       const pc = presetOf(style);
       if (pc) setCamera(pc.camera);
       else if (prev.tightness !== style.tightness || prev.spread !== style.spread) rehome();
-      const recol = prev.palette !== style.palette || prev.saturation !== style.saturation;
+      const recol = prev.palette !== style.palette || prev.saturation !== style.saturation || crisp(prev) !== crisp(style);
       if (recol) { LC = paletteOf(style.palette, LC0, style.saturation, CENTRES); LABC = LC.map(labOf); recolor(); }
       // discrete changes cross-fade; a slider is its own continuity, so a drag restyles without copying
       // the colour buffers, and the trails restart only when the set of fibres changes
@@ -3844,6 +4571,7 @@ void main() {
       if (fibres || prev.palette !== style.palette) crossFade(() => restyle(), STYLE_MS);
       else if (recol || prev.linkBrightness !== style.linkBrightness || prev.linkWidth !== style.linkWidth) restyle();
       if (fibres && selected >= 0) startTrails(selected);
+      if (prev.quality !== style.quality || crisp(prev) !== crisp(style)) { R.setDust(dustFor(style)); resize(); syncNight(); }
       if (opts.onStyle) opts.onStyle(Object.assign({}, style));
       invalidate();
     }
@@ -4111,6 +4839,7 @@ void main() {
       else if (k === 'a' || k === 'A') setMode('activity');
       else if (k === 'm' || k === 'M') setMode('mastery');
       else if (k === 'g' || k === 'G') setMode('growth');
+      else if (k === 'r' || k === 'R') setMode('memory');
       else if (k === 's' || k === 'S') setSpin(!spin);
       else return;
       e.preventDefault();
@@ -4129,7 +4858,7 @@ void main() {
     box.addEventListener('contextmenu', noMenu);
 
     function resize() {
-      const w = box.clientWidth, h = box.clientHeight, r = Math.min(1.5, window.devicePixelRatio || 1);
+      const w = box.clientWidth, h = box.clientHeight, r = Math.min(QUALITY[style.quality].dpr, window.devicePixelRatio || 1);
       if (w === W && h === H && r === dpr) return;
       // at the overview the camera re-frames for the new size; elsewhere it stays put
       const atHome = camSet && !anim && CAM.every((k) => Math.abs(cam[k] - home[k]) < 1e-3);
@@ -4179,6 +4908,8 @@ void main() {
     }
     if (!R) useCanvas2D();
 
+    // the galaxy's program compiles once the brain has settled, never in the first frames or the switch
+    const warmTimer = setTimeout(() => { if (!dead && R.warm) R.warm(); }, WARM_MS);
     const ro = new ResizeObserver(resize);
     ro.observe(box);
     const io = new IntersectionObserver((es) => { inView = es[es.length - 1].isIntersecting; invalidate(); });
@@ -4189,7 +4920,7 @@ void main() {
     LC = paletteOf(style.palette, LC0, style.saturation, CENTRES);
     LABC = LC.map(labOf);
     if (morph && R.kind === 'webgl2') {  // a remount in the galaxy (a Canvas path went back to the brain in useCanvas2D)
-      orbits();
+      orbits(true);  // no comets on a remount: setTheme below paints the look
       box.setAttribute('aria-roledescription', '3D galaxy');
     }
     arrange();
@@ -4197,6 +4928,7 @@ void main() {
     resize();
     basis();
     restyle(); retint(); relines();
+    poke();  // a spinning look starts turning after the idle delay
 
     return {
       get renderer() { return R.kind; },
@@ -4210,6 +4942,23 @@ void main() {
       view: () => viewName,
       setView,
       get morph() { return morph; },
+      // the galaxy's look, for a probe: what was built (systems with a haze and rings, suns, comets still flying, and the
+      // belt, drift and halo pages) and what the last frame drew (all 0 in the brain), or null before the first galaxy
+      get galaxyLook() {
+        return GX ? { systems: GX.nSys, suns: GX.nSuns, comets: GX.nComets, ...GX.count, drawn: { ...R.drawn } } : null;
+      },
+      // the Quality tier, the dust points on the shell and the pixel ratio drawn, for tests
+      get quality() { return { tier: style.quality, dust: S.dust.length / 7, dpr }; },
+      // the pages the hover rays show (the page pointed at or chosen, then the pages its rays reach), for tests
+      get rays() { return rayIds.slice(); },
+      // the pages the faint rays of similar meaning reach, for tests
+      get faintRays() { return faintIds.slice(); },
+      // the pages the last frame named with a hub callout, for tests
+      get callouts() { return calloutIds.slice(); },
+      // the orbit motes built for the galaxy (night look), for tests
+      get motes() { return R.motes || 0; },
+      // the text of the title plate beside the pointed-at page (null when none shows: the host's card names it), for tests
+      get plate() { return hoverPl.g.style.display === 'none' ? null : hoverPl.text; },
       get selected() { return selected >= 0 ? PG[selected].id : null; },
       // a node's record by id (a page, or a stem site's {site, category, visits, private, ...})
       node(id) { const i = idIndex.get(String(id)); return i === undefined ? null : PG[i]; },
@@ -4389,6 +5138,11 @@ void main() {
       shows(id) { const i = idIndex.get(String(id)); return i !== undefined && i < SF && visible(i); },
       // how a page is drawn now: its alpha and its ring (153 is the chosen page's), for tests
       drawn(id) { const i = idIndex.get(String(id)); return i === undefined ? null : { a: COL[i * 4 + 3], ring: FX[i * 4 + 3] }; },
+      // a page's paint now: its alpha, whether it is a hollow ring and its colour, for tests
+      paint(id) {
+        const i = idIndex.get(String(id));
+        return i === undefined ? null : { a: COL[i * 4 + 3], hollow: FX[i * 4 + 1], c: [COL[i * 4], COL[i * 4 + 1], COL[i * 4 + 2]] };
+      },
       // touch physics, for tests: pages off their rest spot, the grabbed one, the largest offset of a page
       // other than it, and any page off rest outside the active set (must be 0)
       get physics() {
@@ -4465,7 +5219,7 @@ void main() {
       destroy() {
         dead = true;
         cancelAnimationFrame(raf);
-        clearTimeout(spinTimer); clearTimeout(hoverTimer); clearTimeout(pickTimer); clearTimeout(fadeTimer);
+        clearTimeout(spinTimer); clearTimeout(hoverTimer); clearTimeout(pickTimer); clearTimeout(fadeTimer); clearTimeout(warmTimer);
         ro.disconnect(); io.disconnect();
         document.removeEventListener('visibilitychange', onVis);
         if (mq && mq.removeEventListener) mq.removeEventListener('change', onMotion);
@@ -4475,5 +5229,6 @@ void main() {
     };
   }
 
-  window.KeepfoldBrain = { mount, STYLE_SCHEMA, PRESETS, DEFAULT_STYLE, GROWTH, GALAXY, LENS, MORPH };
+  window.KeepfoldBrain = { mount, STYLE_SCHEMA, PRESETS, DEFAULT_STYLE, GROWTH, GALAXY, LENS, MORPH, CALLOUT, MEMORY,
+    mergeStyle, QUALITY, LOOK: { crisp, dustCap: dustCapOf }, GYRI, GAL_MOTES, dustOf };
 })();

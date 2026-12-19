@@ -5,11 +5,12 @@ import { STATE_SHAPE, regionColor } from '../home/model';
 import { useStore } from '../../store';
 import { t, tn } from '../../i18n';
 import { dash } from '../store';
-import { bs, ctl } from './host';
+import { bs, ctl, engine } from './host';
 import { MODE_LINES, SHAPES, modelOf, ringWords, STATES, stateWord } from './model';
 
 // Under the stage: the legend. Activity (and the 2D map and the List): one row per topic with its swatch, its name and its
-// page count; Mastery: the five states, each a glyph, a word and a swatch; Growth: today's growth text. A swatch only
+// page count; Mastery: the five states, each a glyph, a word and a swatch; Growth: today's growth text; every lens of the 3D
+// views then says what the rays on a hovered page are. A swatch only
 // separates neighbours: the name is always beside it, and the outline lists every topic. First visit it opens only on a
 // window of at least 1300 x 900, then it remembers `keepfold.legend`.
 const KEY = 'keepfold.legend';
@@ -20,6 +21,9 @@ const SHAPE_LINES: Record<string, string> = {
 };
 // the states by lightness on the stage (S-8); the two without a mastery are drawn as a hollow ring in the brain's neutral
 const STATE_INK: Record<string, string> = { solid: '#f6f2ea', learning: '#b9b1a1', needs_refresh: '#8f8676', unverified: '#8b93a1', not_started: '#8b93a1' };
+
+/** The Memory lens's ramp as the engine draws it, freshest first (the engine's own stops: one hue, light to dark). */
+const memoryRamp = (): string[] => (engine()?.MEMORY?.stops ?? []).map((c: number[]) => `rgb(${c.join(',')})`).reverse();
 
 function initial(): boolean {
   let open = innerWidth >= 1300 && innerHeight >= 900;
@@ -67,7 +71,24 @@ export default function Legend() {
       </button>
       <div id="legend" hidden={!open}>
         {b.legend && three && <p className="honest">{legendText(b.legend)}</p>}
-        {three && mode === 'mastery' ? (
+        {three && mode === 'memory' ? (
+          <>
+            <ul className="lg-states">
+              <li>
+                <span>{t('Fresh')}</span>
+                <span className="lg-ramp" aria-hidden="true">
+                  {memoryRamp().map((c) => <span className="lg-chip" key={c}><i style={{ background: c }} /></span>)}
+                </span>
+                <span>{t('Fading')}</span>
+              </li>
+              <li>
+                <span className="lg-chip" aria-hidden="true"><i className="ring" style={{ borderColor: STATE_INK.not_started }} /></span>
+                <span>{t('No review yet')}</span>
+              </li>
+            </ul>
+            <p>{MODE_LINES.memory}</p>
+          </>
+        ) : three && mode === 'mastery' ? (
           <>
             <ul className="lg-states">
               {STATES.map((s) => (
@@ -95,6 +116,7 @@ export default function Legend() {
             </ul>
           </>
         )}
+        {three && <p className="lg-rays">{t('Solid rays: links. Faint rays: similar meaning.')}</p>}
         {three && ctl()?.legendNote && <p>{ctl().legendNote}</p>}
         {three && home?.ring && <p>{ringWords(home)}</p>}
         {three && st && st.shown > 0 && (

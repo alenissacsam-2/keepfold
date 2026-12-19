@@ -76,6 +76,16 @@ export const topPagesOf = (m: Model, lobeId: string, n: number): Page[] =>
 
 /** When a page was last touched, as the Galaxy orders and rings it (its update, else its date). */
 export const touchedOf = (p: Page): string => String(p.updated || p.date || '');
+/** How long ago a day was, as words ("today", "3 days ago", "2 months ago"), for `today` (both YYYY-MM-DD): a fold over a
+ *  page's own date, nothing stored. Empty when either is not a day; a day in the future reads "today". */
+export function touchedAgo(day: string, today: string): string {
+  const n = Math.round(dayNum(today) - dayNum(day));
+  if (isNaN(n)) return '';
+  if (n <= 0) return t('today');
+  if (n === 1) return t('yesterday');
+  if (n < 60) return tn(n, '{n} day ago', '{n} days ago');
+  return n < 730 ? tn(Math.round(n / 30), '{n} month ago', '{n} months ago') : tn(Math.round(n / 365), '{n} year ago', '{n} years ago');
+}
 /** The Galaxy's order for the pages of a topic: newest touched first, ties by title. */
 export const recentPagesOf = (m: Model, lobeId: string, n: number): Page[] =>
   m.home.pages.filter((p) => p.cluster === lobeId).sort((a, b) => (touchedOf(a) < touchedOf(b) ? 1 : touchedOf(a) > touchedOf(b) ? -1 : String(a.title).localeCompare(String(b.title)))).slice(0, n);
@@ -83,7 +93,7 @@ export const recentPagesOf = (m: Model, lobeId: string, n: number): Page[] =>
 /** The pages as the engine takes them. */
 export const enginePages = (m: Model) => m.home.pages.map((p) => ({
   id: p.id, title: p.title, kind: p.kind, cluster: p.cluster, links: p.links, date: p.date, updated: p.updated,
-  group: kindGroup(p), state: stateOf(m, p.id), private: !!p.private,
+  group: kindGroup(p), state: stateOf(m, p.id), r: m.gn.get(p.id)?.r, private: !!p.private,
 }));
 
 export const siteWords = (n: { category?: string; visits?: number; private?: boolean }): string[] =>
@@ -105,6 +115,7 @@ export const MODE_LINES: Record<string, string> = {
   activity: t('A halo marks a page saved or changed in the last 7 days.'),
   mastery: t('Concepts take their state; study topics are tinted from Needs refresh to Solid; other topics are grey.'),
   growth: t('Pages appear month by month, dated by the source, not by when it was saved.'),
+  memory: t('A concept glows by how well it is remembered today: fresh is bright, fading is dim. A hollow ring: no review yet. Other pages step back.'),
 };
 
 export function decode(b64: string, kind: 'f32' | 'u16'): Float32Array | Uint16Array {
@@ -125,4 +136,11 @@ export function borderOf(p: Page, today: string): 'recent' | 'superseded' | 'exp
   if (!isNaN(due) && !isNaN(now) && due - now <= 14) return 'expiring';
   const t = dayNum(p.updated ?? p.date);
   return !isNaN(t) && !isNaN(now) && now - t <= 7 && now - t >= 0 ? 'recent' : null;
+}
+
+/** What the title over the stage counts: the pages drawn, the topics with a page, the links between pages. */
+export function stageCounts(m: Model): { pages: number; topics: number; links: number } {
+  let ends = 0;
+  for (const n of m.deg.values()) ends += n;
+  return { pages: m.ids.size, topics: m.blob ? m.blob.lobes.filter((l) => l.count > 0 && !l.archive).length : 0, links: ends / 2 };
 }

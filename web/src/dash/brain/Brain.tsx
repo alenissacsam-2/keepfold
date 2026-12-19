@@ -1,5 +1,5 @@
 import { Search } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Button from '../../Button';
 import Chips from '../../Chips';
 import { State } from '../../Board';
@@ -9,7 +9,8 @@ import { t } from '../../i18n';
 import { STATE_SHAPE } from '../home/model';
 import { LIVE } from '../mode';
 import { dash } from '../store';
-import { bf, bs, engine, savePicture, say, setFind, toggleKind, toggleState } from './host';
+import { bf, bs, engine, savePicture, toggleKind, toggleState, typeFind } from './host';
+import FullChrome from './FullChrome';
 import Growth from './Growth';
 import Inspector from './Inspector';
 import Legend from './Legend';
@@ -29,28 +30,18 @@ function Rail() {
   const [open, setOpen] = useState(!narrow);
   useEffect(() => setOpen(!narrow), [narrow]);
   const f = useStore(bf);
-  const [text, setText] = useState('');
-  const [note, setNote] = useState('');
-  const timer = useRef(0);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  // a Clear search elsewhere (the List) empties the box here too
-  useEffect(() => { if (!f.q) { setText(''); setNote(''); } }, [f.q]);
+  const { full } = useStore(bs);
+  // the Find box and its note are the store's, so the full view's search shows the same words
   return (
-    <aside className="brain-rail" id="rail" aria-label={t('Filters')}>
+    <aside className="brain-rail" id="rail" aria-label={t('Filters')} data-full-keep="">
       <button type="button" className="chip" id="rail-toggle" aria-expanded={open} aria-controls="rail-body" onClick={() => setOpen(!open)}>{t('Filters')}</button>
-      <div id="rail-body" hidden={!open}>
+      <div id="rail-body" hidden={!open && !full}>
         <label className="rail-label" htmlFor="bq">{t('Find in the brain')}</label>
         <div className="rail-find">
           <Search size={16} strokeWidth={1.75} aria-hidden="true" />
-          <input id="bq" type="search" autoComplete="off" value={text}
-            onChange={(e) => {
-              const v = e.target.value;
-              setText(v);
-              clearTimeout(timer.current);
-              timer.current = window.setTimeout(() => { const msg = setFind(v); setNote(msg); if (msg) say(msg); }, 160);
-            }} />
+          <input id="bq" type="search" autoComplete="off" value={f.text} onChange={(e) => typeFind(e.target.value)} />
         </div>
-        <p className="rail-note" id="bq-note">{note}</p>
+        <p className="rail-note" id="bq-note">{f.note}</p>
         <h2 className="rail-h">{t('Kinds')}</h2>
         <Chips id="bkinds" kind="many" label={t('Kinds')} value={KGROUPS.map(([k]) => k).filter((k) => f.kinds.has(k))}
           options={KGROUPS.map(([value, label]) => ({ value, label }))} onToggle={(k) => toggleKind(k)} />
@@ -66,7 +57,7 @@ function Rail() {
 }
 
 export default function Brain() {
-  const { view, failed, live } = useStore(bs);
+  const { view, failed, live, full, drawer } = useStore(bs);
   const { home } = useStore(dash);
   useEffect(() => {
     // no 3D (no blob, no engine): the tab starts on the 2D map and the 3D option is gone
@@ -74,17 +65,18 @@ export default function Brain() {
   }, [home, failed]);
   if (!home) return null;
   return (
-    <div className="brain-tab" id="brain-tab">
+    <div className="brain-tab" id="brain-tab" data-full={full ? '' : undefined} data-drawer={full && drawer ? '' : undefined}>
       <BrainToolbar />
       <Growth />
       <div className="brain-body">
         <div className="brain-main">
           <div className="brain-stagewrap">
-            <div hidden={view !== '3d' || failed}><BrainSlot where="brain" /></div>
+            <div className="brain-3d" hidden={view !== '3d' || failed}><BrainSlot where="brain" /></div>
             {view !== '3d' && failed && <NoBrain />}
             {view === '2d' && <Map2D />}
             {view === 'list' && <List />}
             <Inspector />
+            <FullChrome />
           </div>
           <div className="brain-under">
             <Legend />

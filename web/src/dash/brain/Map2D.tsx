@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../../store';
 import { t } from '../../i18n';
-import { kindWord } from '../search';
 import { dash } from '../store';
 import { bf, bs, choose, mapFrame, setPick } from './host';
-import { borderOf, decode, kindGroup, modelOf, shapeOf, stateOf, stateWord, type Model } from './model';
+import HoverCard from './HoverCard';
+import { borderOf, decode, kindGroup, modelOf, shapeOf, stateOf, type Model } from './model';
 
 // The 2D map: the same positions as the 3D brain, seen from above (page x and z from the blob, the brain's
 // front at the top). Canvas for the points, an SVG overlay for the topic names and the rings. Wheel or pinch
@@ -324,16 +324,7 @@ export default function Map2D() {
           {pp && <circle className="map-ring" cx={sx(pp.x)} cy={sy(pp.y)} r={pp.r * Math.sqrt(view.k) + 5} />}
           {hp && <circle className="map-ring map-ring-hover" cx={sx(hp.x)} cy={sy(hp.y)} r={hp.r * Math.sqrt(view.k) + 4} />}
         </svg>
-        {hp && hpage && hover && (
-          <div className="brain-tip" aria-hidden="true" style={{ left: hover.x + 14 + 280 > W ? Math.max(8, hover.x - 294) : hover.x + 14, top: hover.y + 14 }}>
-            <b>{hpage.title}</b>
-            <span className="k">
-              <span>{kindWord(hpage.kind)}</span>
-              {hpage.kind === 'concept' && stateOf(m, hpage.id) && <span>{stateWord(stateOf(m, hpage.id))}</span>}
-              {m.clusters.get(hpage.cluster ?? '') && <span>{m.clusters.get(hpage.cluster ?? '')!.title}</span>}
-            </span>
-          </div>
-        )}
+        {hp && hpage && hover && <HoverCard id={hpage.id} x={hover.x} y={hover.y} follow={wrap.current} />}
       </div>
     </div>
   );

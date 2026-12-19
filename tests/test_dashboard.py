@@ -110,6 +110,34 @@ def blob(html: str) -> dict:
     return json.loads(m.group(1))
 
 
+def test_graph_nodes_carry_retrievability_only_for_concepts_with_a_stability(root):
+    """`r`: FSRS retrievability today, 0 to 1, two decimals, folded from the events at build time: a
+    concept with no graded day, a domain, an area and You have none; building writes nothing."""
+    cat = root / "catalog.yaml"
+    cat.write_text(
+        cat.read_text(encoding="utf-8")
+        + '          - id: "fresh-idea"\n            title: "Fresh idea"\n'
+        + "            aliases: []\n            requires: []\n",
+        encoding="utf-8",
+    )
+    before = {
+        f: f.read_bytes() for f in root.rglob("*") if f.is_file() and ".keepfold" not in f.parts
+    }
+    d = dashboard.build_data(Vault(root), now=NOW)
+    after = {
+        f: f.read_bytes() for f in root.rglob("*") if f.is_file() and ".keepfold" not in f.parts
+    }
+    assert before == after
+    nodes = {n["id"]: n for n in d["graph"]["nodes"]}
+    assert "r" not in nodes["fresh-idea"] and nodes["fresh-idea"]["state"] == "not_started"
+    for other in ("dsa", "dsa.arrays", "@you"):
+        assert "r" not in nodes[other]
+    for c in ("two-pointers", "arrays-basics"):
+        r = nodes[c]["r"]
+        assert 0.0 <= r <= 1.0 and r == round(r, 2)
+    assert nodes["arrays-basics"]["r"] < 1.0  # graded 1 day ago: a little forgotten, not fresh
+
+
 def test_blob_schema_and_counts(root):
     d = dashboard.build_data(Vault(root), now=NOW)
     assert set(d) == KEYS
@@ -131,6 +159,7 @@ def test_blob_schema_and_counts(root):
         "degree",
         "open_mistakes",
         "next_due",
+        "r",  # the Memory lens: retrievability today, only for a concept with a stability
     }
     assert node["degree"] == 2 and node["area"] == "dsa.arrays"
     det = d["details"]["two-pointers"]
@@ -1377,10 +1406,10 @@ def test_the_dash_snapshot_names_its_script_and_style_by_hash_and_allows_nothing
 
 def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
     face = lambda data: _fonts_in(_dash_parts(dashboard.render_dash_snapshot(data))[2])  # noqa: E731
-    latin = ["Mona Sans|data", "Mona Sans|data"]
+    latin = ["Mona Sans|data", "Mona Sans|data", "Instrument Serif|data"]
     assert (
         face({"pages": [{"title": "Plain English"}]}) == latin
-    )  # both Latin files always, nothing else
+    )  # the Latin files always, nothing else
     assert face({"pages": [{"title": "संख्या सिद्धांत"}]}) == [*latin, "Anek Devanagari|data"]
     assert face({"pages": [{"title": "ഗണിതം"}]}) == [*latin, "Anek Malayalam|data"]
     assert face({"pages": [{"title": "संख्या"}, {"title": "ഗണിതം"}]}) == [
@@ -1409,8 +1438,12 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # (dash.js and dash.css as embedded, fonts left out) and the whole snapshot of an empty home with
 # the two Latin Mona Sans files as base64. A failure names the sizes.
 # CODE_CAP: strings +9,200 B (15 Dec); room for langOf and Indic type; the Galaxy view switch
-# +9,800 B (1,027,217 measured)
-CODE_CAP = 1_035_000
+# +9,800 B (1,027,217 measured); the Galaxy's look (haze and rings, suns, comets, belt, halo)
+# +6,400 B (1,038,839 measured); the Brain view's dust, rays, callouts, hover card and Memory lens
+# +5,030 B (1,044,105 measured); the stage title, hover tag, full view and phone toolbar
+# +9,504 B (1,053,609 measured); the night look's engine (crisp dust, squares, rays, callouts,
+# motes, haze) merged with that chrome +14,620 B (1,068,229 measured, cap 0.5 % above)
+CODE_CAP = 1_073_600
 SNAPSHOT_CAP = 1_350_000
 
 
@@ -1427,7 +1460,11 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # share of the string table: `@meta` only until the Hindi drafts land). Measured 1,525,058 bytes
 # at, +5%; the translation slice raises it once with the table's measured size.
 # +5,186 B of dash Hindi strings (1,607,186 measured).
-HI_SNAPSHOT_CAP = 1_625_000  # the Galaxy view switch: +9,800 B of dash code (1,616,989 measured)
+# The Galaxy view switch: +9,800 B of dash code (1,616,989 measured); the Galaxy's look +6,400 B
+# (1,629,794); the Brain view's sharpening and its Hindi strings +6,300 B (1,636,235 measured);
+# the title serif (inlined, +29,500 B) and the full view's strings and code (1,676,831 measured);
+# the night look's engine merged (1,691,451 measured, cap 0.5 % above).
+HI_SNAPSHOT_CAP = 1_700_000
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):

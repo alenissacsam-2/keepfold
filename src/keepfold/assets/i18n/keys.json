@@ -248,6 +248,15 @@
     ],
     "plural": false
   },
+  "A concept glows by how well it is remembered today: fresh is bright, fading is dim. A hollow ring: no review yet. Other pages step back.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/model.ts"
+    ],
+    "plural": false
+  },
   "A control in the body": {
     "where": [
       "app"
@@ -376,7 +385,7 @@
     ],
     "plural": false
   },
-  "A, M and G switch Activity, Mastery and Growth; S turns spin on or off; L opens Look": {
+  "A, M, G and R switch Activity, Mastery, Growth and Memory; S turns spin on or off; L opens Look": {
     "where": [
       "dash"
     ],
@@ -3538,6 +3547,15 @@
     ],
     "plural": false
   },
+  "E opens the full view; there, / goes to the search, and Esc leaves once the brain has gone back as far as it can": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/keys.ts"
+    ],
+    "plural": false
+  },
   "Each app restarts once so it can see Keepfold.": {
     "where": [
       "app"
@@ -3993,6 +4011,15 @@
     ],
     "plural": false
   },
+  "Fading": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Legend.tsx"
+    ],
+    "plural": false
+  },
   "Failed": {
     "where": [
       "app",
@@ -4147,6 +4174,15 @@
     ],
     "plural": false
   },
+  "Fill the window with the stage ({key} in the Brain tab)": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Toolbar.tsx"
+    ],
+    "plural": false
+  },
   "Filter by topic: {topic}": {
     "where": [
       "dash"
@@ -4170,7 +4206,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Brain.tsx"
+      "src/dash/brain/Brain.tsx",
+      "src/dash/brain/FullChrome.tsx"
     ],
     "plural": false
   },
@@ -4179,7 +4216,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Brain.tsx"
+      "src/dash/brain/Brain.tsx",
+      "src/dash/brain/FullChrome.tsx"
     ],
     "plural": false
   },
@@ -4538,6 +4576,15 @@
     ],
     "plural": false
   },
+  "Fresh": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Legend.tsx"
+    ],
+    "plural": false
+  },
   "Fri": {
     "where": [
       "dash"
@@ -4607,6 +4654,24 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "Full view": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Toolbar.tsx"
+    ],
+    "plural": false
+  },
+  "Full view. Esc leaves.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/host.ts"
     ],
     "plural": false
   },
@@ -5340,6 +5405,15 @@
     "plural": false
   },
   "In the 2D map": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/keys.ts"
+    ],
+    "plural": false
+  },
+  "In the 3D views": {
     "where": [
       "dash"
     ],
@@ -6445,6 +6519,15 @@
     ],
     "plural": false
   },
+  "Keys in the full view": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/FullChrome.tsx"
+    ],
+    "plural": false
+  },
   "Keys: {j} and {k} move between cards, {y} approve, {n} dismiss, {r} retire, {s} skip.": {
     "where": [
       "app"
@@ -6692,6 +6775,24 @@
     ],
     "plural": false
   },
+  "Leave full view": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/FullChrome.tsx"
+    ],
+    "plural": false
+  },
+  "Leave full view ({key})": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/FullChrome.tsx"
+    ],
+    "plural": false
+  },
   "Left Today.": {
     "where": [
       "dash"
@@ -6707,6 +6808,15 @@
     ],
     "files": [
       "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Left the full view.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/host.ts"
     ],
     "plural": false
   },
@@ -7217,9 +7327,11 @@
   },
   "Memory": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/brain/Toolbar.tsx",
       "src/screens/xray.tsx"
     ],
     "plural": false
@@ -7396,7 +7508,8 @@
     "files": [
       "src/MoreSheet.tsx",
       "src/TabBar.tsx",
-      "src/dash/TabBar.tsx"
+      "src/dash/TabBar.tsx",
+      "src/dash/brain/Toolbar.tsx"
     ],
     "plural": false
   },
@@ -7697,6 +7810,15 @@
     ],
     "files": [
       "src/dash/brain/List.tsx"
+    ],
+    "plural": false
+  },
+  "Next review {day}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/HoverCard.tsx"
     ],
     "plural": false
   },
@@ -8257,6 +8379,15 @@
     ],
     "files": [
       "src/dash/home/Exams.tsx"
+    ],
+    "plural": false
+  },
+  "No review yet": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Legend.tsx"
     ],
     "plural": false
   },
@@ -12909,6 +13040,15 @@
     ],
     "plural": false
   },
+  "Solid rays: links. Faint rays: similar meaning.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Legend.tsx"
+    ],
+    "plural": false
+  },
   "Solid ring: touched in the last 7 days": {
     "where": [
       "dash"
@@ -16278,6 +16418,15 @@
     ],
     "plural": false
   },
+  "Your Keepfold": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/StageTitle.tsx"
+    ],
+    "plural": false
+  },
   "Your Spotify years: hours, top artists, tracks and podcasts; nothing per play.": {
     "where": [
       "app"
@@ -17068,6 +17217,87 @@
     ],
     "files": [
       "src/dash/you/MindMirror.tsx"
+    ],
+    "plural": false
+  },
+  "hint::Click": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/keys.ts"
+    ],
+    "plural": false
+  },
+  "hint::Drag": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/keys.ts"
+    ],
+    "plural": false
+  },
+  "hint::Scroll": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/keys.ts"
+    ],
+    "plural": false
+  },
+  "hint::leave": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/keys.ts"
+    ],
+    "plural": false
+  },
+  "hint::open": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/keys.ts"
+    ],
+    "plural": false
+  },
+  "hint::search": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/keys.ts"
+    ],
+    "plural": false
+  },
+  "hint::switch view": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/keys.ts"
+    ],
+    "plural": false
+  },
+  "hint::turn": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/keys.ts"
+    ],
+    "plural": false
+  },
+  "hint::zoom": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/keys.ts"
     ],
     "plural": false
   },
@@ -17931,6 +18161,7 @@
     "files": [
       "src/ago.ts",
       "src/capture.ts",
+      "src/dash/brain/model.ts",
       "src/dash/home/Exams.tsx"
     ],
     "plural": false
@@ -17950,6 +18181,15 @@
     ],
     "files": [
       "src/screens/r3a.tsx"
+    ],
+    "plural": false
+  },
+  "touched {when}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/HoverCard.tsx"
     ],
     "plural": false
   },
@@ -18028,11 +18268,13 @@
   "yesterday": {
     "where": [
       "app",
+      "dash",
       "capture"
     ],
     "files": [
       "src/ago.ts",
-      "src/capture.ts"
+      "src/capture.ts",
+      "src/dash/brain/model.ts"
     ],
     "plural": false
   },
@@ -18784,10 +19026,12 @@
   },
   "{n} day ago | {n} days ago": {
     "where": [
+      "dash",
       "capture"
     ],
     "files": [
-      "src/capture.ts"
+      "src/capture.ts",
+      "src/dash/brain/model.ts"
     ],
     "plural": true
   },
@@ -18888,7 +19132,9 @@
       "dash"
     ],
     "files": [
+      "src/dash/brain/HoverCard.tsx",
       "src/dash/brain/Inspector.tsx",
+      "src/dash/brain/StageTitle.tsx",
       "src/dash/brain/host.ts"
     ],
     "plural": true
@@ -18918,6 +19164,15 @@
     ],
     "files": [
       "src/screens/llm.tsx"
+    ],
+    "plural": true
+  },
+  "{n} month ago | {n} months ago": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/model.ts"
     ],
     "plural": true
   },
@@ -19081,6 +19336,7 @@
       "src/chat/Composer.tsx",
       "src/dash/brain/Inspector.tsx",
       "src/dash/brain/Outline.tsx",
+      "src/dash/brain/StageTitle.tsx",
       "src/dash/brain/host.ts",
       "src/dash/timeline/Timeline.tsx",
       "src/dash/you/You.tsx"
@@ -19166,6 +19422,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/brain/StageTitle.tsx",
       "src/dash/home/Home.tsx",
       "src/dash/reader/Reader.tsx",
       "src/dash/study/Study.tsx"
@@ -19219,6 +19476,15 @@
     ],
     "plural": true
   },
+  "{n} year ago | {n} years ago": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/model.ts"
+    ],
+    "plural": true
+  },
   "{n} year | {n} years": {
     "where": [
       "app"
@@ -19243,6 +19509,15 @@
     ],
     "files": [
       "src/dash/home/Home.tsx"
+    ],
+    "plural": false
+  },
+  "{pages}, {topics}, {links}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/StageTitle.tsx"
     ],
     "plural": false
   },
