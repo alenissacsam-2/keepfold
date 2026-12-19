@@ -1955,15 +1955,13 @@ def test_the_palette_runs_actions_grouped_by_verb_filters_asks_and_remembers_rec
             until("!!document.querySelector('.apal')"),
             ev(ROWS_P),
             ev(TYPE % json.dumps("review")),
-            # Enter before the list is filtered runs the first row of the whole list, not the one asked for
+            # Enter before the list is filtered runs the first row of the whole list; before the input has focus it runs nothing
             until_skip(
-                "[...document.querySelectorAll('.apal [role=option]')].some((r) => r.textContent === 'Ask Chat: review')"
+                "[...document.querySelectorAll('.apal [role=option]')].some((r) => r.textContent === 'Ask Chat: review') && document.activeElement === document.querySelector('.apal-input')"
             ),
             ev(ROWS_P),
             key("Enter", "Enter", 13),
-            until(
-                "document.querySelector('main h1').textContent === 'Needs you'", 15000
-            ),  # the section loads on the way
+            until("document.querySelector('main h1').textContent === 'Needs you'"),
             until("!document.querySelector('.apal')", 4000),
             CTRL_K,
             until("!!document.querySelector('.apal')"),
