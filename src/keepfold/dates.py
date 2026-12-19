@@ -606,7 +606,8 @@ _RULES = [(re.compile(p, re.IGNORECASE), f) for p, f in _RULES]
 # too. shortcut: a count is digits (native ones too), not a number word; a month name takes no
 # case suffix (Tamil "ஜனவரியில்", Bengali "জানুয়ারিতে" are not read) and a month with no year or
 # day is not read, as "last year March" would take this year's: add both when asked.
-_PIN = _IN + r"\u0980-\u0cff\u0600-\u06ff"  # Bengali to Kannada, and Arabic
+# Bengali to Kannada, Arabic, and Meitei Mayek
+_PIN = _IN + r"\u0980-\u0cff\u0600-\u06ff\uaae0-\uaaf6\uabc0-\uabed"
 _PB, _PE = rf"(?<![{_PIN}])", rf"(?![{_PIN}])"
 _LB, _LE = r"(?<!\w)", r"(?!\w)"  # the same for a word in Latin letters
 _PACK_SKIP = frozenset({"मे"})  # Marathi May; Hindi "में" is often typed this way: never a month
