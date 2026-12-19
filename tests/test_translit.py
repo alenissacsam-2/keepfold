@@ -673,6 +673,12 @@ def test_an_urdu_page_keeps_the_urdu_mark_alone():
     assert names == "0ktb" and not any(w[0] == "1" for w in f"{names} {body}".split())
 
 
+def test_a_page_is_urdu_when_its_body_alone_holds_an_urdu_letter():
+    names, body, _, _ = columns("فزکس لیب", "وائیوا اٹھارہ مارچ کو ہے")
+    assert names == "" and not any(w[0] == "1" for w in body.split())
+    assert columns("فزکس لیب", "وائیوا")[0] == "1fjks"  # no Urdu letter anywhere: Persian
+
+
 def test_an_arabic_article_and_a_final_ta_marbuta_are_left_out_too():
     assert arabic_forms("الكتاب") == ["الكتاب", "كتاب"]
     assert arabic_forms("المدرسة") == ["المدرسة", "مدرسة", "المدرس", "مدرس"]
