@@ -557,11 +557,11 @@ SPACE = key(" ", "Space", 32)
 
 def at_width(w: int, h: int = 800) -> list:
     """Resize, then wait for the header to take its layout for that width. The page hears the media query change on the next frame
-    (the header swaps its tabs for a select), so a click placed before then lands on the old layout."""
+    (the header's tabs give way to the tab bar), so a click placed before then lands on the old layout."""
     return [
         {"op": "viewport", "w": w, "h": h},
         until(
-            "!!document.querySelector('#section-select')"
+            "!!document.querySelector('.dtabbar')"
             if w < 760
             else "document.querySelectorAll('.dtab').length > 0",
             8000,
