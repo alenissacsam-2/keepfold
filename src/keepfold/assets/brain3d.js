@@ -79,7 +79,7 @@
   // COMET_MS: how long the new pages' streaks fly after the galaxy first shows; COMET_CAP: at most this many;
   // WARM_MS: how long after the mount the look's shader program is compiled ahead.
   // The night look's galaxy camera: the pitch (rad) of a grazing view and the share of the plain distance it stands at.
-  const GAL_PITCH = 0.3, GAL_FILL = 0.62, GAL_WIDE = 0.94, GAL_PX = 700;
+  const GAL_PITCH = 0.3, GAL_FILL = 0.62, GAL_WIDE = 0.98, GAL_PX = 700;
   // GAL_WIDE: the most of the stage's width the galaxy's outer ring may span; GAL_PX: the ring's width in px under which the galaxy
   // counts as small on screen (a phone): the suns' glow shrinks with it, and the motes' alpha with its square (the same dots a
   // smaller area would add up to white)
