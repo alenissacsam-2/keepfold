@@ -1,8 +1,8 @@
-/* The dashboard frame (R4): the ink top bar, the ink rail of drawer fronts (900 px and up), the ink tab bar and the More sheet (under
-   900 px). Static CSS over the tokens in theme.css. Ported from R2's drawer.css and tabbar.css for the dash bundle (classes dc-*, drail,
+/* The dashboard frame (R4): the ink top bar, the ink rail of drawer fronts (900 px and up), the floating glass tab bar and the More
+   sheet (under 900 px). Static CSS over the tokens in theme.css. Ported from R2's drawer.css and tabbar.css for the dash bundle (classes dc-*, drail,
    dtabbar, dmore); nothing is injected at run time. Colour: the label holder is paper with ink text; no small text sits on a greige-2
    plate (ink-soft measures 4.1:1 there). Only transform, opacity and translate ever animate here; reduced motion turns them off (theme.css). */
-.dash { --pad: 32px; --drail-w: 232px; --dtop-h: 56px; --dtabbar-h: calc(60px + env(safe-area-inset-bottom, 0px)); }
+.dash { --pad: 32px; --drail-w: 232px; --dtop-h: 56px; --dtabbar-h: calc(88px + env(safe-area-inset-bottom, 0px)); } /* the tab bar: 64 px, a 12 px gap and room to clear */
 @media (max-width: 1099.98px) { .dash { --pad: 24px; } }
 @media (max-width: 899.98px) { .dash { --pad: 16px; } }
 
@@ -17,8 +17,8 @@
 .dtop-brand { flex: none; box-sizing: border-box; display: flex; align-items: center; width: var(--drail-w); padding-left: 24px; line-height: 0; }
 .dgreet { color: var(--color-rail-text-2); white-space: nowrap; font-weight: 560; }
 .dspace { flex: 1 1 0; min-width: 0; }
-.dclock { color: var(--color-rail-text-2); white-space: nowrap; font-weight: 560; font-stretch: var(--w-wide); }
-.dtop :focus-visible, .drail :focus-visible, .dtabbar :focus-visible { outline-color: var(--color-rail-text); }
+.dclock { color: var(--color-rail-text-2); white-space: nowrap; font-weight: 560; font-stretch: var(--w-wide); font-variant-numeric: tabular-nums; }
+.dtop :focus-visible, .drail :focus-visible { outline-color: var(--color-rail-text); }
 .dash main { max-width: none; padding-inline: var(--pad); }
 .dbody { display: flex; flex: 1; align-items: stretch; min-width: 0; }
 .dbody > main { flex: 1; min-width: 0; }
@@ -33,7 +33,8 @@
 }
 .dbtn:hover { background: color-mix(in srgb, var(--color-ink) 8%, transparent); }
 .dbtn[aria-pressed="true"] { border-color: var(--color-edge); }
-.dbtn:active, .chip-act:active { transform: scale(0.98); }
+.dbtn, .chip-act { transition: transform var(--duration-press) var(--ease-fold); }
+.dbtn:active, .chip-act:active { transform: scale(0.97); }
 .chip {
   display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; box-sizing: border-box; min-height: 32px; margin: 0; padding: 4px 12px;
   color: var(--color-ink); background: var(--color-sheet); border: 1px solid var(--color-edge); border-radius: var(--radius-chip);
@@ -100,13 +101,14 @@
 }
 @media (max-width: 899.98px) { .drail-col { display: none; } }
 
-/* ---- the phone tab bar: five slots on the ink frame (Home, Brain, Library, You, More) ---- */
+/* ---- the phone tab bar: a glass pill floating 12 px off the edges, five slots (Home, Brain, Library, You, More); ink on a tint of at least 54 % ---- */
 .dtabbar {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; box-sizing: border-box; display: none; grid-template-columns: repeat(5, minmax(0, 1fr));
-  height: var(--dtabbar-h); padding: 0 6px env(safe-area-inset-bottom, 0px); background: var(--color-rail); color: var(--color-rail-text-2);
+  position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 20; box-sizing: border-box; display: none;
+  grid-template-columns: repeat(5, minmax(0, 1fr)); height: 64px; padding: 0 6px; color: var(--glass-soft); border-radius: 32px;
+  background-color: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-hi), 0 0 0 1px var(--glass-edge), var(--shadow-float);
 }
-:root[data-theme="dark"] .dtabbar { border-top: 1px solid var(--color-rail-line); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .dtabbar { border-top: 1px solid var(--color-rail-line); } }
+@supports (corner-shape: squircle) { .dtabbar { corner-shape: squircle; border-radius: calc(32px * var(--brm)); } }
 @media (max-width: 899.98px) {
   .dtabbar { display: grid; }
   .dash { padding-bottom: var(--dtabbar-h); }
@@ -115,10 +117,11 @@
 .dtab-i {
   position: relative; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; min-height: 44px;
   padding: 0; border: 0; background: transparent; font: inherit; font-size: 12px; font-weight: 560; font-stretch: var(--w-wide); color: inherit; text-decoration: none; cursor: pointer;
+  transition: transform var(--duration-press) var(--ease-fold);
 }
 .dtab-i:active { transform: scale(0.97); }
-.dtab-i[aria-current="page"] { color: var(--color-rail-text); }
-.dtab-i[aria-current="page"]::before { content: ""; position: absolute; top: 0; width: 20px; height: 2px; border-radius: 0 0 2px 2px; background: var(--color-rail-text); }
+.dtab-i[aria-current="page"] { color: var(--color-ink); }
+.dtab-i[aria-current="page"]::before { content: ""; position: absolute; bottom: 5px; width: 5px; height: 5px; border-radius: 50%; background: var(--color-vermilion); box-shadow: var(--ember-glow); }
 
 /* ---- the More sheet: the full section list as drawer fronts, from the bottom edge. A floating layer: glass (glass.css) ---- */
 .dmore-scrim { z-index: 55; }
@@ -148,7 +151,7 @@
 @media (forced-colors: active) {
   .dtop { border-bottom: 1px solid CanvasText; }
   .drail-col { border-right: 1px solid CanvasText; }
-  .dtabbar { border-top: 1px solid CanvasText; }
+  .dtabbar { border: 1px solid CanvasText; box-shadow: none; }
   .dc-drawer { background: Canvas; color: CanvasText; border: 1px solid ButtonText; box-shadow: none; }
   .dc-holder { background: Canvas; color: CanvasText; border-color: CanvasText; }
   .dc-pull { forced-color-adjust: none; background: CanvasText; }
@@ -162,10 +165,10 @@
 
 /* ---- the theme control: System, Light, Dark; one radio group, the chosen one a pulled drawer ---- */
 .dtheme { display: inline-flex; flex: none; gap: 2px; padding: 2px; border: 1px solid color-mix(in srgb, var(--color-rail-text) 28%, transparent); border-radius: var(--radius-control); }
-.dtheme-b { width: 34px; height: 34px; border-radius: 6px; color: var(--color-rail-text-2); }
+.dtheme-b { width: var(--hit-min); height: var(--hit-min); border-radius: calc(var(--radius-control) - 2px); color: var(--color-rail-text-2); }
 .dtop .dtheme-b[aria-checked="true"] { color: var(--color-rail-text); background: color-mix(in srgb, var(--color-rail-text) 18%, var(--color-rail)); box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.45); }
 .dtop .dtheme-b:hover:not([aria-checked="true"]) { color: var(--color-rail-text); }
-.chip-retry { cursor: pointer; min-height: 32px; }
+.chip-retry { cursor: pointer; min-height: var(--hit-min); }
 @media (max-width: 899.98px) { .chip-retry { order: 9; } }
 @media (forced-colors: active) { .dtheme-b[aria-checked="true"] { outline: 2px solid Highlight; } }
 
