@@ -122,24 +122,31 @@ _ROMAN_MARKS = frozenset(
 )
 
 
+# {word: the packs whose vocabulary holds it}, and the words that can engage a pack alone
+_ROMAN_OF = {w: tuple(c for c, p in _ROMAN.items() if w in p.vocab) for w in _ROMAN_WORDS}
+_SOLO = frozenset(w for w in _ROMAN_WORDS if len(w) > 2 or w in _ROMAN_MARKS)
+
+
 def _roman_engaged(tokens: list[str], latin: bool) -> frozenset[str]:
     """The Indian packs a query is in: it holds ROMAN_MIN distinct words of the pack's romanised
     vocabulary, or one such word, of 3+ letters or a marker ("ni", "ma", "er" are words of other
     languages too), in a query with no English function word and no Latin pack (`latin`), or
     with a letter of the pack's script ("माझे ML notes kuthe")."""
-    seen = _ROMAN_WORDS.intersection(tokens)
-    if not seen:  # the one check an English query pays
+    if _ROMAN_WORDS.isdisjoint(tokens):  # the one check an English query pays
         return _NONE
-    long = {w for w in seen if len(w) > 2 or w in _ROMAN_MARKS}
-    blocks = {ord(c) >> 7 for t in tokens for c in t if c > "\u00ff"}
-    plain = not (blocks or latin) and STOPWORDS.isdisjoint(tokens)  # no English function word
-    return frozenset(  # says the query is English, and no script says it is another language
-        c
-        for c, p in _ROMAN.items()
-        if len(p.vocab & seen) >= ROMAN_MIN
-        or p.vocab & long
-        and (plain or not blocks.isdisjoint(p.blocks))
-    )
+    seen = _ROMAN_WORDS.intersection(tokens)
+    if len(seen) < ROMAN_MIN and seen.isdisjoint(_SOLO):
+        return _NONE
+    count: dict[str, int] = {}
+    for w in seen:
+        for c in _ROMAN_OF[w]:
+            count[c] = count.get(c, 0) + 1
+    out = {c for c, n in count.items() if n >= ROMAN_MIN}
+    if alone := {c for w in seen & _SOLO for c in _ROMAN_OF[w]} - out:
+        blocks = {ord(c) >> 7 for t in tokens for c in t if c > "\u00ff"}
+        plain = not (blocks or latin) and STOPWORDS.isdisjoint(tokens)  # no English function word
+        out |= {c for c in alone if plain or not blocks.isdisjoint(_ROMAN[c].blocks)}
+    return frozenset(out)
 
 
 @functools.cache
@@ -174,6 +181,10 @@ ZH_QUESTION = re.compile(
 
 def _unframed(tokens: list[str], frames: dict[str, list[tuple[str, ...]]]) -> list[str]:
     """`tokens` less the pack frames that stand whole in them."""
+    if not any(  # most queries that open a frame word stand in none: no copy then
+        tuple(tokens[i : i + len(r)]) == r for i, t in enumerate(tokens) for r in frames.get(t, ())
+    ):
+        return tokens
     out, i = [], 0
     while i < len(tokens):
         run = next((r for r in frames.get(tokens[i], ()) if tuple(tokens[i : i + len(r)]) == r), ())
