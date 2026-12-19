@@ -13,6 +13,8 @@
 "cover-phon:conditions for processes getting stuck waiting on each other forever": [],
 "cover-phon:dasaima ghar jana bus ko tikat": [],
 "cover-phon:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
+"cover-phon:emta mawa3id imti7anat el thanaweya el 3amma": [],
+"cover-phon:ezay a3mel el koshary": [],
 "cover-phon:git rebase 冲突": [],
 "cover-phon:good answer for tell me about yourself": [],
 "cover-phon:graph BFS DFS hindi mein": [],
@@ -34,6 +36,7 @@
 "cover-phon:marina beach ku saturday poga plan": [],
 "cover-phon:mobile shop ma part time job nu timing ane salary": [],
 "cover-phon:model memorises the training data and fails on new data": [],
+"cover-phon:mohlate sabte nam vame daneshjooyi kay tamam mishavad": [],
 "cover-phon:my most recent mock interview": [],
 "cover-phon:n-en-001": [],
 "cover-phon:pappu charu ela cheyali": [],
@@ -48,6 +51,7 @@
 "cover-phon:sarson da saag nu kinni der pakauna chahida hai": [],
 "cover-phon:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "cover-phon:semester padikkan ulla timetable": [],
+"cover-phon:shahriye khabgah term baad ra ta kay bayad variz konam": [],
 "cover-phon:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "cover-phon:siapa yang sapu halaman hari Senin": [],
 "cover-phon:teaching amma to video call": [],
@@ -64,8 +68,10 @@
 "cover-phon:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "cover-phon:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "cover-phon:تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"cover-phon:جدول أسبوع الامتحانات النصفية": [],
 "cover-phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
 "cover-phon:قورمهسبزی را چطور سرخ کنم": [],
+"cover-phon:كيف أستخرج اشتراك المترو الشهري للطلاب": [],
 "cover-phon:इंटरव्यू में अपने बारे में क्या बताएँ": [],
 "cover-phon:कम्प्युटरको संख्या प्रणाली": [],
 "cover-phon:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते": [],
@@ -131,6 +137,8 @@
 "cover:conditions for processes getting stuck waiting on each other forever": [],
 "cover:dasaima ghar jana bus ko tikat": [],
 "cover:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
+"cover:emta mawa3id imti7anat el thanaweya el 3amma": [],
+"cover:ezay a3mel el koshary": [],
 "cover:git rebase 冲突": [],
 "cover:good answer for tell me about yourself": [],
 "cover:graph BFS DFS hindi mein": [],
@@ -152,6 +160,7 @@
 "cover:marina beach ku saturday poga plan": [],
 "cover:mobile shop ma part time job nu timing ane salary": [],
 "cover:model memorises the training data and fails on new data": [],
+"cover:mohlate sabte nam vame daneshjooyi kay tamam mishavad": [],
 "cover:my most recent mock interview": [],
 "cover:n-en-001": [],
 "cover:pappu charu ela cheyali": [],
@@ -166,6 +175,7 @@
 "cover:sarson da saag nu kinni der pakauna chahida hai": [],
 "cover:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "cover:semester padikkan ulla timetable": [],
+"cover:shahriye khabgah term baad ra ta kay bayad variz konam": [],
 "cover:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "cover:siapa yang sapu halaman hari Senin": [],
 "cover:teaching amma to video call": [],
@@ -182,8 +192,10 @@
 "cover:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "cover:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "cover:تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"cover:جدول أسبوع الامتحانات النصفية": [],
 "cover:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
 "cover:قورمهسبزی را چطور سرخ کنم": [],
+"cover:كيف أستخرج اشتراك المترو الشهري للطلاب": [],
 "cover:इंटरव्यू में अपने बारे में क्या बताएँ": [],
 "cover:कम्प्युटरको संख्या प्रणाली": [],
 "cover:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते": [],
@@ -238,26 +250,26 @@
 "cover:缓存穿透": [],
 "cover:虚拟内存缺页是怎么回事": [],
 "edges:about": [],
-"edges:c-bn-003": [],
-"edges:c-en-006": [],
-"edges:c-en-013": [],
-"edges:c-en-020": [],
-"edges:c-en-027": [],
-"edges:c-fa-004": [],
-"edges:c-hi-003": [],
-"edges:c-hi-010": [],
-"edges:c-id-002": [],
-"edges:c-kn-001": [],
-"edges:c-ml-004": [],
-"edges:c-ml-011": [],
-"edges:c-mr-003": [],
-"edges:c-ne-002": [],
-"edges:c-pa-001": [],
-"edges:c-si-004": [],
-"edges:c-ta-003": [],
-"edges:c-th-002": [],
-"edges:c-vi-001": [],
-"edges:c-zh-004": [],
+"edges:c-as-003": [],
+"edges:c-en-002": [],
+"edges:c-en-009": [],
+"edges:c-en-016": [],
+"edges:c-en-023": [],
+"edges:c-en-030": [],
+"edges:c-gu-003": [],
+"edges:c-hi-006": [],
+"edges:c-hi-013": [],
+"edges:c-km-001": [],
+"edges:c-kn-004": [],
+"edges:c-ml-007": [],
+"edges:c-ml-014": [],
+"edges:c-my-002": [],
+"edges:c-or-001": [],
+"edges:c-pa-004": [],
+"edges:c-sw-003": [],
+"edges:c-te-002": [],
+"edges:c-ur-001": [],
+"edges:c-vi-004": [],
 "edges:health": [],
 "edges:hush": [],
 "edges:hush-c1": [],
@@ -265,19 +277,22 @@
 "edges:hush.slip": [],
 "edges:hush.sub": [],
 "edges:links-to-me": [],
-"edges:n-as-003": [],
-"edges:n-as-010": [],
-"edges:n-bn-001": [],
-"edges:n-bn-008": [],
-"edges:n-bn-015": [],
-"edges:n-en-006": [],
-"edges:n-en-013": [],
-"edges:n-en-020": [],
-"edges:n-en-027": [],
-"edges:n-en-034": [],
-"edges:n-en-041": [],
-"edges:n-en-048": [],
-"edges:n-en-055": [],
+"edges:n-ar-001": [],
+"edges:n-ar-008": [],
+"edges:n-ar-015": [],
+"edges:n-as-004": [],
+"edges:n-as-011": [],
+"edges:n-bn-002": [],
+"edges:n-bn-009": [],
+"edges:n-bn-016": [],
+"edges:n-en-007": [],
+"edges:n-en-014": [],
+"edges:n-en-021": [],
+"edges:n-en-028": [],
+"edges:n-en-035": [],
+"edges:n-en-042": [],
+"edges:n-en-049": [],
+"edges:n-en-056": [],
 "edges:n-en-bn-01": [],
 "edges:n-en-my-01": [],
 "edges:n-en-te-01": [],
@@ -920,6 +935,70 @@
 "n-ar-002"
 ],
 [
+"notes/n-ar-003.md",
+"n-ar-003"
+],
+[
+"notes/n-ar-004.md",
+"n-ar-004"
+],
+[
+"notes/n-ar-005.md",
+"n-ar-005"
+],
+[
+"notes/n-ar-006.md",
+"n-ar-006"
+],
+[
+"notes/n-ar-007.md",
+"n-ar-007"
+],
+[
+"notes/n-ar-008.md",
+"n-ar-008"
+],
+[
+"notes/n-ar-009.md",
+"n-ar-009"
+],
+[
+"notes/n-ar-010.md",
+"n-ar-010"
+],
+[
+"notes/n-ar-011.md",
+"n-ar-011"
+],
+[
+"notes/n-ar-012.md",
+"n-ar-012"
+],
+[
+"notes/n-ar-013.md",
+"n-ar-013"
+],
+[
+"notes/n-ar-014.md",
+"n-ar-014"
+],
+[
+"notes/n-ar-015.md",
+"n-ar-015"
+],
+[
+"notes/n-ar-016.md",
+"n-ar-016"
+],
+[
+"notes/n-ar-017.md",
+"n-ar-017"
+],
+[
+"notes/n-ar-018.md",
+"n-ar-018"
+],
+[
 "notes/n-as-001.md",
 "n-as-001"
 ],
@@ -1286,6 +1365,10 @@
 [
 "notes/n-en-060.md",
 "n-en-060"
+],
+[
+"notes/n-en-ar-01.md",
+"n-en-ar-01"
 ],
 [
 "notes/n-en-as-01.md",
@@ -2864,6 +2947,22 @@
 "hush-p"
 ],
 [
+"resources/c-ar-001.md",
+"c-ar-001"
+],
+[
+"resources/c-ar-002.md",
+"c-ar-002"
+],
+[
+"resources/c-ar-003.md",
+"c-ar-003"
+],
+[
+"resources/c-ar-004.md",
+"c-ar-004"
+],
+[
 "resources/c-as-001.md",
 "c-as-001"
 ],
@@ -3444,6 +3543,8 @@
 "find::conditions for processes getting stuck waiting on each other forever": [],
 "find::dasaima ghar jana bus ko tikat": [],
 "find::dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
+"find::emta mawa3id imti7anat el thanaweya el 3amma": [],
+"find::ezay a3mel el koshary": [],
 "find::git rebase 冲突": [],
 "find::good answer for tell me about yourself": [],
 "find::graph BFS DFS hindi mein": [],
@@ -3465,6 +3566,7 @@
 "find::marina beach ku saturday poga plan": [],
 "find::mobile shop ma part time job nu timing ane salary": [],
 "find::model memorises the training data and fails on new data": [],
+"find::mohlate sabte nam vame daneshjooyi kay tamam mishavad": [],
 "find::my most recent mock interview": [],
 "find::n-en-001": [],
 "find::pappu charu ela cheyali": [],
@@ -3479,6 +3581,7 @@
 "find::sarson da saag nu kinni der pakauna chahida hai": [],
 "find::scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "find::semester padikkan ulla timetable": [],
+"find::shahriye khabgah term baad ra ta kay bayad variz konam": [],
 "find::siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "find::siapa yang sapu halaman hari Senin": [],
 "find::teaching amma to video call": [],
@@ -3495,8 +3598,10 @@
 "find::اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "find::اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "find::تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"find::جدول أسبوع الامتحانات النصفية": [],
 "find::در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
 "find::قورمهسبزی را چطور سرخ کنم": [],
+"find::كيف أستخرج اشتراك المترو الشهري للطلاب": [],
 "find::इंटरव्यू में अपने बारे में क्या बताएँ": [],
 "find::कम्प्युटरको संख्या प्रणाली": [],
 "find::गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते": [],
@@ -3562,6 +3667,8 @@
 "find:any:conditions for processes getting stuck waiting on each other forever": [],
 "find:any:dasaima ghar jana bus ko tikat": [],
 "find:any:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
+"find:any:emta mawa3id imti7anat el thanaweya el 3amma": [],
+"find:any:ezay a3mel el koshary": [],
 "find:any:git rebase 冲突": [],
 "find:any:good answer for tell me about yourself": [],
 "find:any:graph BFS DFS hindi mein": [],
@@ -3583,6 +3690,7 @@
 "find:any:marina beach ku saturday poga plan": [],
 "find:any:mobile shop ma part time job nu timing ane salary": [],
 "find:any:model memorises the training data and fails on new data": [],
+"find:any:mohlate sabte nam vame daneshjooyi kay tamam mishavad": [],
 "find:any:my most recent mock interview": [],
 "find:any:n-en-001": [],
 "find:any:pappu charu ela cheyali": [],
@@ -3597,6 +3705,7 @@
 "find:any:sarson da saag nu kinni der pakauna chahida hai": [],
 "find:any:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "find:any:semester padikkan ulla timetable": [],
+"find:any:shahriye khabgah term baad ra ta kay bayad variz konam": [],
 "find:any:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "find:any:siapa yang sapu halaman hari Senin": [],
 "find:any:teaching amma to video call": [],
@@ -3613,8 +3722,10 @@
 "find:any:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "find:any:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "find:any:تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"find:any:جدول أسبوع الامتحانات النصفية": [],
 "find:any:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
 "find:any:قورمهسبزی را چطور سرخ کنم": [],
+"find:any:كيف أستخرج اشتراك المترو الشهري للطلاب": [],
 "find:any:इंटरव्यू में अपने बारे में क्या बताएँ": [],
 "find:any:कम्प्युटरको संख्या प्रणाली": [],
 "find:any:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते": [],
@@ -3680,6 +3791,8 @@
 "find:concept:conditions for processes getting stuck waiting on each other forever": [],
 "find:concept:dasaima ghar jana bus ko tikat": [],
 "find:concept:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
+"find:concept:emta mawa3id imti7anat el thanaweya el 3amma": [],
+"find:concept:ezay a3mel el koshary": [],
 "find:concept:git rebase 冲突": [],
 "find:concept:good answer for tell me about yourself": [],
 "find:concept:graph BFS DFS hindi mein": [],
@@ -3701,6 +3814,7 @@
 "find:concept:marina beach ku saturday poga plan": [],
 "find:concept:mobile shop ma part time job nu timing ane salary": [],
 "find:concept:model memorises the training data and fails on new data": [],
+"find:concept:mohlate sabte nam vame daneshjooyi kay tamam mishavad": [],
 "find:concept:my most recent mock interview": [],
 "find:concept:n-en-001": [],
 "find:concept:pappu charu ela cheyali": [],
@@ -3715,6 +3829,7 @@
 "find:concept:sarson da saag nu kinni der pakauna chahida hai": [],
 "find:concept:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "find:concept:semester padikkan ulla timetable": [],
+"find:concept:shahriye khabgah term baad ra ta kay bayad variz konam": [],
 "find:concept:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "find:concept:siapa yang sapu halaman hari Senin": [],
 "find:concept:teaching amma to video call": [],
@@ -3731,8 +3846,10 @@
 "find:concept:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "find:concept:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "find:concept:تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"find:concept:جدول أسبوع الامتحانات النصفية": [],
 "find:concept:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
 "find:concept:قورمهسبزی را چطور سرخ کنم": [],
+"find:concept:كيف أستخرج اشتراك المترو الشهري للطلاب": [],
 "find:concept:इंटरव्यू में अपने बारे में क्या बताएँ": [],
 "find:concept:कम्प्युटरको संख्या प्रणाली": [],
 "find:concept:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते": [],
@@ -3798,6 +3915,8 @@
 "find:note:conditions for processes getting stuck waiting on each other forever": [],
 "find:note:dasaima ghar jana bus ko tikat": [],
 "find:note:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
+"find:note:emta mawa3id imti7anat el thanaweya el 3amma": [],
+"find:note:ezay a3mel el koshary": [],
 "find:note:git rebase 冲突": [],
 "find:note:good answer for tell me about yourself": [],
 "find:note:graph BFS DFS hindi mein": [],
@@ -3819,6 +3938,7 @@
 "find:note:marina beach ku saturday poga plan": [],
 "find:note:mobile shop ma part time job nu timing ane salary": [],
 "find:note:model memorises the training data and fails on new data": [],
+"find:note:mohlate sabte nam vame daneshjooyi kay tamam mishavad": [],
 "find:note:my most recent mock interview": [],
 "find:note:n-en-001": [],
 "find:note:pappu charu ela cheyali": [],
@@ -3833,6 +3953,7 @@
 "find:note:sarson da saag nu kinni der pakauna chahida hai": [],
 "find:note:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "find:note:semester padikkan ulla timetable": [],
+"find:note:shahriye khabgah term baad ra ta kay bayad variz konam": [],
 "find:note:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "find:note:siapa yang sapu halaman hari Senin": [],
 "find:note:teaching amma to video call": [],
@@ -3849,8 +3970,10 @@
 "find:note:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "find:note:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "find:note:تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"find:note:جدول أسبوع الامتحانات النصفية": [],
 "find:note:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
 "find:note:قورمهسبزی را چطور سرخ کنم": [],
+"find:note:كيف أستخرج اشتراك المترو الشهري للطلاب": [],
 "find:note:इंटरव्यू में अपने बारे में क्या बताएँ": [],
 "find:note:कम्प्युटरको संख्या प्रणाली": [],
 "find:note:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते": [],
@@ -3916,6 +4039,8 @@
 "find:syntax:conditions for processes getting stuck waiting on each other forever": [],
 "find:syntax:dasaima ghar jana bus ko tikat": [],
 "find:syntax:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
+"find:syntax:emta mawa3id imti7anat el thanaweya el 3amma": [],
+"find:syntax:ezay a3mel el koshary": [],
 "find:syntax:git rebase 冲突": [],
 "find:syntax:good answer for tell me about yourself": [],
 "find:syntax:graph BFS DFS hindi mein": [],
@@ -3937,6 +4062,7 @@
 "find:syntax:marina beach ku saturday poga plan": [],
 "find:syntax:mobile shop ma part time job nu timing ane salary": [],
 "find:syntax:model memorises the training data and fails on new data": [],
+"find:syntax:mohlate sabte nam vame daneshjooyi kay tamam mishavad": [],
 "find:syntax:my most recent mock interview": [],
 "find:syntax:n-en-001": [],
 "find:syntax:pappu charu ela cheyali": [],
@@ -3951,6 +4077,7 @@
 "find:syntax:sarson da saag nu kinni der pakauna chahida hai": [],
 "find:syntax:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "find:syntax:semester padikkan ulla timetable": [],
+"find:syntax:shahriye khabgah term baad ra ta kay bayad variz konam": [],
 "find:syntax:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "find:syntax:siapa yang sapu halaman hari Senin": [],
 "find:syntax:teaching amma to video call": [],
@@ -3967,8 +4094,10 @@
 "find:syntax:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "find:syntax:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "find:syntax:تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"find:syntax:جدول أسبوع الامتحانات النصفية": [],
 "find:syntax:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
 "find:syntax:قورمهسبزی را چطور سرخ کنم": [],
+"find:syntax:كيف أستخرج اشتراك المترو الشهري للطلاب": [],
 "find:syntax:इंटरव्यू में अपने बारे में क्या बताएँ": [],
 "find:syntax:कम्प्युटरको संख्या प्रणाली": [],
 "find:syntax:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते": [],
@@ -4038,6 +4167,8 @@
 "kw:conditions for processes getting stuck waiting on each other forever": [],
 "kw:dasaima ghar jana bus ko tikat": [],
 "kw:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
+"kw:emta mawa3id imti7anat el thanaweya el 3amma": [],
+"kw:ezay a3mel el koshary": [],
 "kw:git rebase 冲突": [],
 "kw:good answer for tell me about yourself": [],
 "kw:graph BFS DFS hindi mein": [],
@@ -4059,6 +4190,7 @@
 "kw:marina beach ku saturday poga plan": [],
 "kw:mobile shop ma part time job nu timing ane salary": [],
 "kw:model memorises the training data and fails on new data": [],
+"kw:mohlate sabte nam vame daneshjooyi kay tamam mishavad": [],
 "kw:my most recent mock interview": [],
 "kw:n-en-001": [],
 "kw:pappu charu ela cheyali": [],
@@ -4073,6 +4205,7 @@
 "kw:sarson da saag nu kinni der pakauna chahida hai": [],
 "kw:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "kw:semester padikkan ulla timetable": [],
+"kw:shahriye khabgah term baad ra ta kay bayad variz konam": [],
 "kw:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "kw:siapa yang sapu halaman hari Senin": [],
 "kw:teaching amma to video call": [],
@@ -4089,8 +4222,10 @@
 "kw:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "kw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "kw:تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"kw:جدول أسبوع الامتحانات النصفية": [],
 "kw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
 "kw:قورمهسبزی را چطور سرخ کنم": [],
+"kw:كيف أستخرج اشتراك المترو الشهري للطلاب": [],
 "kw:इंटरव्यू में अपने बारे में क्या बताएँ": [],
 "kw:कम्प्युटरको संख्या प्रणाली": [],
 "kw:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते": [],
@@ -4145,26 +4280,26 @@
 "kw:缓存穿透": [],
 "kw:虚拟内存缺页是怎么回事": [],
 "mistakes:about": [],
-"mistakes:c-bn-003": [],
-"mistakes:c-en-006": [],
-"mistakes:c-en-013": [],
-"mistakes:c-en-020": [],
-"mistakes:c-en-027": [],
-"mistakes:c-fa-004": [],
-"mistakes:c-hi-003": [],
-"mistakes:c-hi-010": [],
-"mistakes:c-id-002": [],
-"mistakes:c-kn-001": [],
-"mistakes:c-ml-004": [],
-"mistakes:c-ml-011": [],
-"mistakes:c-mr-003": [],
-"mistakes:c-ne-002": [],
-"mistakes:c-pa-001": [],
-"mistakes:c-si-004": [],
-"mistakes:c-ta-003": [],
-"mistakes:c-th-002": [],
-"mistakes:c-vi-001": [],
-"mistakes:c-zh-004": [],
+"mistakes:c-as-003": [],
+"mistakes:c-en-002": [],
+"mistakes:c-en-009": [],
+"mistakes:c-en-016": [],
+"mistakes:c-en-023": [],
+"mistakes:c-en-030": [],
+"mistakes:c-gu-003": [],
+"mistakes:c-hi-006": [],
+"mistakes:c-hi-013": [],
+"mistakes:c-km-001": [],
+"mistakes:c-kn-004": [],
+"mistakes:c-ml-007": [],
+"mistakes:c-ml-014": [],
+"mistakes:c-my-002": [],
+"mistakes:c-or-001": [],
+"mistakes:c-pa-004": [],
+"mistakes:c-sw-003": [],
+"mistakes:c-te-002": [],
+"mistakes:c-ur-001": [],
+"mistakes:c-vi-004": [],
 "mistakes:health": [],
 "mistakes:hush": [],
 "mistakes:hush-c1": [],
@@ -4172,19 +4307,22 @@
 "mistakes:hush.slip": [],
 "mistakes:hush.sub": [],
 "mistakes:links-to-me": [],
-"mistakes:n-as-003": [],
-"mistakes:n-as-010": [],
-"mistakes:n-bn-001": [],
-"mistakes:n-bn-008": [],
-"mistakes:n-bn-015": [],
-"mistakes:n-en-006": [],
-"mistakes:n-en-013": [],
-"mistakes:n-en-020": [],
-"mistakes:n-en-027": [],
-"mistakes:n-en-034": [],
-"mistakes:n-en-041": [],
-"mistakes:n-en-048": [],
-"mistakes:n-en-055": [],
+"mistakes:n-ar-001": [],
+"mistakes:n-ar-008": [],
+"mistakes:n-ar-015": [],
+"mistakes:n-as-004": [],
+"mistakes:n-as-011": [],
+"mistakes:n-bn-002": [],
+"mistakes:n-bn-009": [],
+"mistakes:n-bn-016": [],
+"mistakes:n-en-007": [],
+"mistakes:n-en-014": [],
+"mistakes:n-en-021": [],
+"mistakes:n-en-028": [],
+"mistakes:n-en-035": [],
+"mistakes:n-en-042": [],
+"mistakes:n-en-049": [],
+"mistakes:n-en-056": [],
 "mistakes:n-en-bn-01": [],
 "mistakes:n-en-my-01": [],
 "mistakes:n-en-te-01": [],
@@ -4270,26 +4408,26 @@
 "mistakes:v-yt-078": [],
 "mistakes:wiki-live": [],
 "neighbours:about": [],
-"neighbours:c-bn-003": [],
-"neighbours:c-en-006": [],
-"neighbours:c-en-013": [],
-"neighbours:c-en-020": [],
-"neighbours:c-en-027": [],
-"neighbours:c-fa-004": [],
-"neighbours:c-hi-003": [],
-"neighbours:c-hi-010": [],
-"neighbours:c-id-002": [],
-"neighbours:c-kn-001": [],
-"neighbours:c-ml-004": [],
-"neighbours:c-ml-011": [],
-"neighbours:c-mr-003": [],
-"neighbours:c-ne-002": [],
-"neighbours:c-pa-001": [],
-"neighbours:c-si-004": [],
-"neighbours:c-ta-003": [],
-"neighbours:c-th-002": [],
-"neighbours:c-vi-001": [],
-"neighbours:c-zh-004": [],
+"neighbours:c-as-003": [],
+"neighbours:c-en-002": [],
+"neighbours:c-en-009": [],
+"neighbours:c-en-016": [],
+"neighbours:c-en-023": [],
+"neighbours:c-en-030": [],
+"neighbours:c-gu-003": [],
+"neighbours:c-hi-006": [],
+"neighbours:c-hi-013": [],
+"neighbours:c-km-001": [],
+"neighbours:c-kn-004": [],
+"neighbours:c-ml-007": [],
+"neighbours:c-ml-014": [],
+"neighbours:c-my-002": [],
+"neighbours:c-or-001": [],
+"neighbours:c-pa-004": [],
+"neighbours:c-sw-003": [],
+"neighbours:c-te-002": [],
+"neighbours:c-ur-001": [],
+"neighbours:c-vi-004": [],
 "neighbours:health": [],
 "neighbours:hush": [],
 "neighbours:hush-c1": [],
@@ -4297,18 +4435,18 @@
 "neighbours:hush.slip": [],
 "neighbours:hush.sub": [],
 "neighbours:links-to-me": [],
-"neighbours:n-as-003": [],
-"neighbours:n-as-010": [],
-"neighbours:n-bn-001": [],
-"neighbours:n-bn-008": [],
-"neighbours:n-bn-015": [],
-"neighbours:n-en-006": [],
-"neighbours:n-en-013": [],
-"neighbours:n-en-020": [],
-"neighbours:n-en-027": [],
-"neighbours:n-en-034": [],
-"neighbours:n-en-041": [],
-"neighbours:n-en-048": [],
+"neighbours:n-ar-001": [],
+"neighbours:n-ar-008": [],
+"neighbours:n-ar-015": [],
+"neighbours:n-as-004": [],
+"neighbours:n-as-011": [],
+"neighbours:n-bn-002": [],
+"neighbours:n-bn-009": [],
+"neighbours:n-bn-016": [],
+"neighbours:n-en-007": [],
+"neighbours:n-en-014": [],
+"neighbours:n-en-021": [],
+"neighbours:n-en-028": [],
 "notes": [],
 "ph:KSRTC ticket cancel cheythal refund kittumo": [],
 "ph:Kerala fish curry with kudampuli": [],
@@ -4322,6 +4460,8 @@
 "ph:conditions for processes getting stuck waiting on each other forever": [],
 "ph:dasaima ghar jana bus ko tikat": [],
 "ph:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
+"ph:emta mawa3id imti7anat el thanaweya el 3amma": [],
+"ph:ezay a3mel el koshary": [],
 "ph:git rebase 冲突": [],
 "ph:good answer for tell me about yourself": [],
 "ph:graph BFS DFS hindi mein": [],
@@ -4343,6 +4483,7 @@
 "ph:marina beach ku saturday poga plan": [],
 "ph:mobile shop ma part time job nu timing ane salary": [],
 "ph:model memorises the training data and fails on new data": [],
+"ph:mohlate sabte nam vame daneshjooyi kay tamam mishavad": [],
 "ph:my most recent mock interview": [],
 "ph:n-en-001": [],
 "ph:pappu charu ela cheyali": [],
@@ -4357,6 +4498,7 @@
 "ph:sarson da saag nu kinni der pakauna chahida hai": [],
 "ph:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "ph:semester padikkan ulla timetable": [],
+"ph:shahriye khabgah term baad ra ta kay bayad variz konam": [],
 "ph:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "ph:siapa yang sapu halaman hari Senin": [],
 "ph:teaching amma to video call": [],
@@ -4373,8 +4515,10 @@
 "ph:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "ph:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "ph:تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"ph:جدول أسبوع الامتحانات النصفية": [],
 "ph:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
 "ph:قورمهسبزی را چطور سرخ کنم": [],
+"ph:كيف أستخرج اشتراك المترو الشهري للطلاب": [],
 "ph:इंटरव्यू में अपने बारे में क्या बताएँ": [],
 "ph:कम्प्युटरको संख्या प्रणाली": [],
 "ph:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते": [],
@@ -4491,6 +4635,16 @@
 "phon:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:2": [],
 "phon:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:3": [],
 "phon:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:4": [],
+"phon:emta mawa3id imti7anat el thanaweya el 3amma:0": [],
+"phon:emta mawa3id imti7anat el thanaweya el 3amma:1": [],
+"phon:emta mawa3id imti7anat el thanaweya el 3amma:2": [],
+"phon:emta mawa3id imti7anat el thanaweya el 3amma:3": [],
+"phon:emta mawa3id imti7anat el thanaweya el 3amma:4": [],
+"phon:emta mawa3id imti7anat el thanaweya el 3amma:5": [],
+"phon:ezay a3mel el koshary:0": [],
+"phon:ezay a3mel el koshary:1": [],
+"phon:ezay a3mel el koshary:2": [],
+"phon:ezay a3mel el koshary:3": [],
 "phon:git rebase 冲突:0": [],
 "phon:git rebase 冲突:1": [],
 "phon:good answer for tell me about yourself:0": [],
@@ -4604,6 +4758,14 @@
 "phon:model memorises the training data and fails on new data:3": [],
 "phon:model memorises the training data and fails on new data:4": [],
 "phon:model memorises the training data and fails on new data:5": [],
+"phon:mohlate sabte nam vame daneshjooyi kay tamam mishavad:0": [],
+"phon:mohlate sabte nam vame daneshjooyi kay tamam mishavad:1": [],
+"phon:mohlate sabte nam vame daneshjooyi kay tamam mishavad:2": [],
+"phon:mohlate sabte nam vame daneshjooyi kay tamam mishavad:3": [],
+"phon:mohlate sabte nam vame daneshjooyi kay tamam mishavad:4": [],
+"phon:mohlate sabte nam vame daneshjooyi kay tamam mishavad:5": [],
+"phon:mohlate sabte nam vame daneshjooyi kay tamam mishavad:6": [],
+"phon:mohlate sabte nam vame daneshjooyi kay tamam mishavad:7": [],
 "phon:my most recent mock interview:0": [],
 "phon:my most recent mock interview:1": [],
 "phon:my most recent mock interview:2": [],
@@ -4668,6 +4830,16 @@
 "phon:semester padikkan ulla timetable:1": [],
 "phon:semester padikkan ulla timetable:2": [],
 "phon:semester padikkan ulla timetable:3": [],
+"phon:shahriye khabgah term baad ra ta kay bayad variz konam:0": [],
+"phon:shahriye khabgah term baad ra ta kay bayad variz konam:1": [],
+"phon:shahriye khabgah term baad ra ta kay bayad variz konam:2": [],
+"phon:shahriye khabgah term baad ra ta kay bayad variz konam:3": [],
+"phon:shahriye khabgah term baad ra ta kay bayad variz konam:4": [],
+"phon:shahriye khabgah term baad ra ta kay bayad variz konam:5": [],
+"phon:shahriye khabgah term baad ra ta kay bayad variz konam:6": [],
+"phon:shahriye khabgah term baad ra ta kay bayad variz konam:7": [],
+"phon:shahriye khabgah term baad ra ta kay bayad variz konam:8": [],
+"phon:shahriye khabgah term baad ra ta kay bayad variz konam:9": [],
 "phon:siapa Ada Lovelace dalam tugas sejarah komputer:0": [],
 "phon:siapa Ada Lovelace dalam tugas sejarah komputer:1": [],
 "phon:siapa Ada Lovelace dalam tugas sejarah komputer:2": [],
@@ -4736,6 +4908,10 @@
 "phon:تھریڈ اور پروسیس میں کیا فرق ہے:0": [],
 "phon:تھریڈ اور پروسیس میں کیا فرق ہے:1": [],
 "phon:تھریڈ اور پروسیس میں کیا فرق ہے:2": [],
+"phon:جدول أسبوع الامتحانات النصفية:0": [],
+"phon:جدول أسبوع الامتحانات النصفية:1": [],
+"phon:جدول أسبوع الامتحانات النصفية:2": [],
+"phon:جدول أسبوع الامتحانات النصفية:3": [],
 "phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:0": [],
 "phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:1": [],
 "phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:2": [],
@@ -4744,6 +4920,12 @@
 "phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:5": [],
 "phon:قورمهسبزی را چطور سرخ کنم:0": [],
 "phon:قورمهسبزی را چطور سرخ کنم:1": [],
+"phon:كيف أستخرج اشتراك المترو الشهري للطلاب:0": [],
+"phon:كيف أستخرج اشتراك المترو الشهري للطلاب:1": [],
+"phon:كيف أستخرج اشتراك المترو الشهري للطلاب:2": [],
+"phon:كيف أستخرج اشتراك المترو الشهري للطلاب:3": [],
+"phon:كيف أستخرج اشتراك المترو الشهري للطلاب:4": [],
+"phon:كيف أستخرج اشتراك المترو الشهري للطلاب:5": [],
 "phon:इंटरव्यू में अपने बारे में क्या बताएँ:0": [],
 "phon:इंटरव्यू में अपने बारे में क्या बताएँ:1": [],
 "phon:इंटरव्यू में अपने बारे में क्या बताएँ:2": [],
@@ -4994,6 +5176,12 @@
 "phw:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:2": [],
 "phw:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:3": [],
 "phw:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:4": [],
+"phw:emta mawa3id imti7anat el thanaweya el 3amma:1": [],
+"phw:emta mawa3id imti7anat el thanaweya el 3amma:2": [],
+"phw:emta mawa3id imti7anat el thanaweya el 3amma:4": [],
+"phw:ezay a3mel el koshary:0": [],
+"phw:ezay a3mel el koshary:1": [],
+"phw:ezay a3mel el koshary:3": [],
 "phw:git rebase 冲突:1": [],
 "phw:good answer for tell me about yourself:1": [],
 "phw:good answer for tell me about yourself:2": [],
@@ -5066,6 +5254,11 @@
 "phw:model memorises the training data and fails on new data:1": [],
 "phw:model memorises the training data and fails on new data:2": [],
 "phw:model memorises the training data and fails on new data:4": [],
+"phw:mohlate sabte nam vame daneshjooyi kay tamam mishavad:0": [],
+"phw:mohlate sabte nam vame daneshjooyi kay tamam mishavad:1": [],
+"phw:mohlate sabte nam vame daneshjooyi kay tamam mishavad:4": [],
+"phw:mohlate sabte nam vame daneshjooyi kay tamam mishavad:6": [],
+"phw:mohlate sabte nam vame daneshjooyi kay tamam mishavad:7": [],
 "phw:my most recent mock interview:0": [],
 "phw:my most recent mock interview:1": [],
 "phw:my most recent mock interview:2": [],
@@ -5099,6 +5292,12 @@
 "phw:semester padikkan ulla timetable:0": [],
 "phw:semester padikkan ulla timetable:1": [],
 "phw:semester padikkan ulla timetable:3": [],
+"phw:shahriye khabgah term baad ra ta kay bayad variz konam:0": [],
+"phw:shahriye khabgah term baad ra ta kay bayad variz konam:1": [],
+"phw:shahriye khabgah term baad ra ta kay bayad variz konam:2": [],
+"phw:shahriye khabgah term baad ra ta kay bayad variz konam:7": [],
+"phw:shahriye khabgah term baad ra ta kay bayad variz konam:8": [],
+"phw:shahriye khabgah term baad ra ta kay bayad variz konam:9": [],
 "phw:siapa Ada Lovelace dalam tugas sejarah komputer:0": [],
 "phw:siapa Ada Lovelace dalam tugas sejarah komputer:1": [],
 "phw:siapa Ada Lovelace dalam tugas sejarah komputer:2": [],
@@ -5152,6 +5351,10 @@
 "phw:تھریڈ اور پروسیس میں کیا فرق ہے:0": [],
 "phw:تھریڈ اور پروسیس میں کیا فرق ہے:1": [],
 "phw:تھریڈ اور پروسیس میں کیا فرق ہے:2": [],
+"phw:جدول أسبوع الامتحانات النصفية:0": [],
+"phw:جدول أسبوع الامتحانات النصفية:1": [],
+"phw:جدول أسبوع الامتحانات النصفية:2": [],
+"phw:جدول أسبوع الامتحانات النصفية:3": [],
 "phw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:0": [],
 "phw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:1": [],
 "phw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:2": [],
@@ -5160,6 +5363,11 @@
 "phw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:5": [],
 "phw:قورمهسبزی را چطور سرخ کنم:0": [],
 "phw:قورمهسبزی را چطور سرخ کنم:1": [],
+"phw:كيف أستخرج اشتراك المترو الشهري للطلاب:1": [],
+"phw:كيف أستخرج اشتراك المترو الشهري للطلاب:2": [],
+"phw:كيف أستخرج اشتراك المترو الشهري للطلاب:3": [],
+"phw:كيف أستخرج اشتراك المترو الشهري للطلاب:4": [],
+"phw:كيف أستخرج اشتراك المترو الشهري للطلاب:5": [],
 "phw:इंटरव्यू में अपने बारे में क्या बताएँ:0": [],
 "phw:इंटरव्यू में अपने बारे में क्या बताएँ:1": [],
 "phw:इंटरव्यू में अपने बारे में क्या बताएँ:2": [],
@@ -5326,6 +5534,10 @@
 },
 "private": [
 "about",
+"c-ar-001",
+"c-ar-002",
+"c-ar-003",
+"c-ar-004",
 "c-as-001",
 "c-as-002",
 "c-as-003",
@@ -5477,6 +5689,22 @@
 "links-to-me",
 "n-ar-001",
 "n-ar-002",
+"n-ar-003",
+"n-ar-004",
+"n-ar-005",
+"n-ar-006",
+"n-ar-007",
+"n-ar-008",
+"n-ar-009",
+"n-ar-010",
+"n-ar-011",
+"n-ar-012",
+"n-ar-013",
+"n-ar-014",
+"n-ar-015",
+"n-ar-016",
+"n-ar-017",
+"n-ar-018",
 "n-as-001",
 "n-as-002",
 "n-as-003",
@@ -5569,6 +5797,7 @@
 "n-en-058",
 "n-en-059",
 "n-en-060",
+"n-en-ar-01",
 "n-en-as-01",
 "n-en-bn-01",
 "n-en-fa-01",
@@ -6106,6 +6335,8 @@
 "problems:conditions for processes getting stuck waiting on each other forever": [],
 "problems:dasaima ghar jana bus ko tikat": [],
 "problems:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
+"problems:emta mawa3id imti7anat el thanaweya el 3amma": [],
+"problems:ezay a3mel el koshary": [],
 "problems:git rebase 冲突": [],
 "problems:good answer for tell me about yourself": [],
 "problems:graph BFS DFS hindi mein": [],
@@ -6127,6 +6358,7 @@
 "problems:marina beach ku saturday poga plan": [],
 "problems:mobile shop ma part time job nu timing ane salary": [],
 "problems:model memorises the training data and fails on new data": [],
+"problems:mohlate sabte nam vame daneshjooyi kay tamam mishavad": [],
 "problems:my most recent mock interview": [],
 "problems:n-en-001": [],
 "problems:pappu charu ela cheyali": [],
@@ -6141,6 +6373,7 @@
 "problems:sarson da saag nu kinni der pakauna chahida hai": [],
 "problems:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "problems:semester padikkan ulla timetable": [],
+"problems:shahriye khabgah term baad ra ta kay bayad variz konam": [],
 "problems:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "problems:siapa yang sapu halaman hari Senin": [],
 "problems:teaching amma to video call": [],
@@ -6157,8 +6390,10 @@
 "problems:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "problems:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "problems:تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"problems:جدول أسبوع الامتحانات النصفية": [],
 "problems:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
 "problems:قورمهسبزی را چطور سرخ کنم": [],
+"problems:كيف أستخرج اشتراك المترو الشهري للطلاب": [],
 "problems:इंटरव्यू में अपने बारे में क्या बताएँ": [],
 "problems:कम्प्युटरको संख्या प्रणाली": [],
 "problems:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते": [],
@@ -6216,83 +6451,83 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-bn-003": {
+"read:c-as-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-en-006": {
+"read:c-en-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-en-013": {
+"read:c-en-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-en-020": {
+"read:c-en-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-en-027": {
+"read:c-en-023": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-fa-004": {
+"read:c-en-030": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-hi-003": {
+"read:c-gu-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-hi-010": {
+"read:c-hi-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-id-002": {
+"read:c-hi-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-kn-001": {
+"read:c-km-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-ml-004": {
+"read:c-kn-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-ml-011": {
+"read:c-ml-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-mr-003": {
+"read:c-ml-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-ne-002": {
+"read:c-my-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-pa-001": {
+"read:c-or-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-si-004": {
+"read:c-pa-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-ta-003": {
+"read:c-sw-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-th-002": {
+"read:c-te-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-vi-001": {
+"read:c-ur-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-zh-004": {
+"read:c-vi-004": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -6324,55 +6559,67 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-as-003": {
+"read:n-ar-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-as-010": {
+"read:n-ar-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bn-001": {
+"read:n-ar-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bn-008": {
+"read:n-as-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bn-015": {
+"read:n-as-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-006": {
+"read:n-bn-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-013": {
+"read:n-bn-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-020": {
+"read:n-bn-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-027": {
+"read:n-en-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-034": {
+"read:n-en-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-041": {
+"read:n-en-021": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-048": {
+"read:n-en-028": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-055": {
+"read:n-en-035": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-en-042": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-en-049": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-en-056": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -6772,6 +7019,8 @@
 "related:conditions for processes getting stuck waiting on each other forever": [],
 "related:dasaima ghar jana bus ko tikat": [],
 "related:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
+"related:emta mawa3id imti7anat el thanaweya el 3amma": [],
+"related:ezay a3mel el koshary": [],
 "related:git rebase 冲突": [],
 "related:good answer for tell me about yourself": [],
 "related:graph BFS DFS hindi mein": [],
@@ -6793,6 +7042,7 @@
 "related:marina beach ku saturday poga plan": [],
 "related:mobile shop ma part time job nu timing ane salary": [],
 "related:model memorises the training data and fails on new data": [],
+"related:mohlate sabte nam vame daneshjooyi kay tamam mishavad": [],
 "related:my most recent mock interview": [],
 "related:n-en-001": [],
 "related:pappu charu ela cheyali": [],
@@ -6807,6 +7057,7 @@
 "related:sarson da saag nu kinni der pakauna chahida hai": [],
 "related:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "related:semester padikkan ulla timetable": [],
+"related:shahriye khabgah term baad ra ta kay bayad variz konam": [],
 "related:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "related:siapa yang sapu halaman hari Senin": [],
 "related:teaching amma to video call": [],
@@ -6823,8 +7074,10 @@
 "related:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "related:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "related:تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"related:جدول أسبوع الامتحانات النصفية": [],
 "related:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
 "related:قورمهسبزی را چطور سرخ کنم": [],
+"related:كيف أستخرج اشتراك المترو الشهري للطلاب": [],
 "related:इंटरव्यू में अपने बारे में क्या बताएँ": [],
 "related:कम्प्युटरको संख्या प्रणाली": [],
 "related:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते": [],
@@ -6890,7 +7143,7 @@
 [],
 []
 ],
-"stats": 767,
+"stats": 788,
 "title:KSRTC ticket cancel cheythal refund kittumo": [
 [],
 []
@@ -6936,6 +7189,14 @@
 []
 ],
 "title:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [
+[],
+[]
+],
+"title:emta mawa3id imti7anat el thanaweya el 3amma": [
+[],
+[]
+],
+"title:ezay a3mel el koshary": [
 [],
 []
 ],
@@ -7023,6 +7284,10 @@
 [],
 []
 ],
+"title:mohlate sabte nam vame daneshjooyi kay tamam mishavad": [
+[],
+[]
+],
 "title:my most recent mock interview": [
 [],
 []
@@ -7076,6 +7341,10 @@
 []
 ],
 "title:semester padikkan ulla timetable": [
+[],
+[]
+],
+"title:shahriye khabgah term baad ra ta kay bayad variz konam": [
 [],
 []
 ],
@@ -7143,11 +7412,19 @@
 [],
 []
 ],
+"title:جدول أسبوع الامتحانات النصفية": [
+[],
+[]
+],
 "title:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [
 [],
 []
 ],
 "title:قورمهسبزی را چطور سرخ کنم": [
+[],
+[]
+],
+"title:كيف أستخرج اشتراك المترو الشهري للطلاب": [
 [],
 []
 ],
@@ -7389,6 +7666,14 @@
 0.6931471805599453
 ],
 [
+"3amma",
+0.6931471805599453
+],
+[
+"a3mel",
+0.6931471805599453
+],
+[
 "aadre",
 0.6931471805599453
 ],
@@ -7433,6 +7718,10 @@
 0.6931471805599453
 ],
 [
+"baad",
+0.6931471805599453
+],
+[
 "baba",
 0.6931471805599453
 ],
@@ -7458,6 +7747,10 @@
 ],
 [
 "basil",
+0.6931471805599453
+],
+[
+"bayad",
 0.6931471805599453
 ],
 [
@@ -7653,6 +7946,10 @@
 0.6931471805599453
 ],
 [
+"daneshjooyi",
+0.6931471805599453
+],
+[
 "dasaima",
 0.6931471805599453
 ],
@@ -7729,6 +8026,10 @@
 0.6931471805599453
 ],
 [
+"emta",
+0.6931471805599453
+],
+[
 "enthokke",
 0.6931471805599453
 ],
@@ -7738,6 +8039,10 @@
 ],
 [
 "eppadi",
+0.6931471805599453
+],
+[
+"ezay",
 0.6931471805599453
 ],
 [
@@ -7845,6 +8150,10 @@
 0.6931471805599453
 ],
 [
+"imti7anat",
+0.6931471805599453
+],
+[
 "innale",
 0.6931471805599453
 ],
@@ -7901,6 +8210,10 @@
 0.6931471805599453
 ],
 [
+"kay",
+0.6931471805599453
+],
+[
 "kazi",
 0.6931471805599453
 ],
@@ -7910,6 +8223,10 @@
 ],
 [
 "ketkanum",
+0.6931471805599453
+],
+[
+"khabgah",
 0.6931471805599453
 ],
 [
@@ -7949,7 +8266,15 @@
 0.6931471805599453
 ],
 [
+"konam",
+0.6931471805599453
+],
+[
 "korar",
+0.6931471805599453
+],
+[
+"koshary",
 0.6931471805599453
 ],
 [
@@ -8045,6 +8370,10 @@
 0.6931471805599453
 ],
 [
+"mawa3id",
+0.6931471805599453
+],
+[
 "may",
 0.6931471805599453
 ],
@@ -8069,6 +8398,10 @@
 0.6931471805599453
 ],
 [
+"mishavad",
+0.6931471805599453
+],
+[
 "mobile",
 0.6931471805599453
 ],
@@ -8078,6 +8411,10 @@
 ],
 [
 "model",
+0.6931471805599453
+],
+[
+"mohlate",
 0.6931471805599453
 ],
 [
@@ -8094,6 +8431,10 @@
 ],
 [
 "muda",
+0.6931471805599453
+],
+[
+"nam",
 0.6931471805599453
 ],
 [
@@ -8301,6 +8642,10 @@
 0.6931471805599453
 ],
 [
+"sabte",
+0.6931471805599453
+],
+[
 "sach",
 0.6931471805599453
 ],
@@ -8353,6 +8698,10 @@
 0.6931471805599453
 ],
 [
+"shahriye",
+0.6931471805599453
+],
+[
 "shakhege",
 0.6931471805599453
 ],
@@ -8393,6 +8742,10 @@
 0.6931471805599453
 ],
 [
+"tamam",
+0.6931471805599453
+],
+[
 "tarehe",
 0.6931471805599453
 ],
@@ -8409,7 +8762,15 @@
 0.6931471805599453
 ],
 [
+"term",
+0.6931471805599453
+],
+[
 "test",
+0.6931471805599453
+],
+[
+"thanaweya",
 0.6931471805599453
 ],
 [
@@ -8529,6 +8890,14 @@
 0.6931471805599453
 ],
 [
+"vame",
+0.6931471805599453
+],
+[
+"variz",
+0.6931471805599453
+],
+[
 "video",
 0.6931471805599453
 ],
@@ -8593,6 +8962,34 @@
 0.6931471805599453
 ],
 [
+"اسبوع",
+0.6931471805599453
+],
+[
+"استخرج",
+0.6931471805599453
+],
+[
+"اشتراک",
+0.6931471805599453
+],
+[
+"الامتحانات",
+0.6931471805599453
+],
+[
+"الشهری",
+0.6931471805599453
+],
+[
+"المترو",
+0.6931471805599453
+],
+[
+"النصفیة",
+0.6931471805599453
+],
+[
 "اور",
 0.6931471805599453
 ],
@@ -8610,6 +9007,10 @@
 ],
 [
 "تھریڈ",
+0.6931471805599453
+],
+[
+"جدول",
 0.6931471805599453
 ],
 [
@@ -8646,6 +9047,10 @@
 ],
 [
 "قورمهسبزی",
+0.6931471805599453
+],
+[
+"للطلاب",
 0.6931471805599453
 ],
 [
@@ -8694,6 +9099,10 @@
 ],
 [
 "کیا",
+0.6931471805599453
+],
+[
+"کیف",
 0.6931471805599453
 ],
 [
@@ -9567,6 +9976,8 @@
 "kw:conditions for processes getting stuck waiting on each other forever": [],
 "kw:dasaima ghar jana bus ko tikat": [],
 "kw:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
+"kw:emta mawa3id imti7anat el thanaweya el 3amma": [],
+"kw:ezay a3mel el koshary": [],
 "kw:git rebase 冲突": [],
 "kw:good answer for tell me about yourself": [],
 "kw:graph BFS DFS hindi mein": [],
@@ -9588,6 +9999,7 @@
 "kw:marina beach ku saturday poga plan": [],
 "kw:mobile shop ma part time job nu timing ane salary": [],
 "kw:model memorises the training data and fails on new data": [],
+"kw:mohlate sabte nam vame daneshjooyi kay tamam mishavad": [],
 "kw:my most recent mock interview": [],
 "kw:n-en-001": [],
 "kw:pappu charu ela cheyali": [],
@@ -9602,6 +10014,7 @@
 "kw:sarson da saag nu kinni der pakauna chahida hai": [],
 "kw:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "kw:semester padikkan ulla timetable": [],
+"kw:shahriye khabgah term baad ra ta kay bayad variz konam": [],
 "kw:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "kw:siapa yang sapu halaman hari Senin": [],
 "kw:teaching amma to video call": [],
@@ -9618,8 +10031,10 @@
 "kw:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "kw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "kw:تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"kw:جدول أسبوع الامتحانات النصفية": [],
 "kw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
 "kw:قورمهسبزی را چطور سرخ کنم": [],
+"kw:كيف أستخرج اشتراك المترو الشهري للطلاب": [],
 "kw:इंटरव्यू में अपने बारे में क्या बताएँ": [],
 "kw:कम्प्युटरको संख्या प्रणाली": [],
 "kw:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते": [],
@@ -9685,6 +10100,8 @@
 "ph:conditions for processes getting stuck waiting on each other forever": [],
 "ph:dasaima ghar jana bus ko tikat": [],
 "ph:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
+"ph:emta mawa3id imti7anat el thanaweya el 3amma": [],
+"ph:ezay a3mel el koshary": [],
 "ph:git rebase 冲突": [],
 "ph:good answer for tell me about yourself": [],
 "ph:graph BFS DFS hindi mein": [],
@@ -9706,6 +10123,7 @@
 "ph:marina beach ku saturday poga plan": [],
 "ph:mobile shop ma part time job nu timing ane salary": [],
 "ph:model memorises the training data and fails on new data": [],
+"ph:mohlate sabte nam vame daneshjooyi kay tamam mishavad": [],
 "ph:my most recent mock interview": [],
 "ph:n-en-001": [],
 "ph:pappu charu ela cheyali": [],
@@ -9720,6 +10138,7 @@
 "ph:sarson da saag nu kinni der pakauna chahida hai": [],
 "ph:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "ph:semester padikkan ulla timetable": [],
+"ph:shahriye khabgah term baad ra ta kay bayad variz konam": [],
 "ph:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "ph:siapa yang sapu halaman hari Senin": [],
 "ph:teaching amma to video call": [],
@@ -9736,8 +10155,10 @@
 "ph:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "ph:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "ph:تھریڈ اور پروسیس میں کیا فرق ہے": [],
+"ph:جدول أسبوع الامتحانات النصفية": [],
 "ph:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
 "ph:قورمهسبزی را چطور سرخ کنم": [],
+"ph:كيف أستخرج اشتراك المترو الشهري للطلاب": [],
 "ph:इंटरव्यू में अपने बारे में क्या बताएँ": [],
 "ph:कम्प्युटरको संख्या प्रणाली": [],
 "ph:गेल्या वर्षी मार्चमध्ये गुढीपाडव्याच्या तयारीबद्दल काय लिहिले होते": [],
@@ -9854,6 +10275,16 @@
 "phon:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:2": [],
 "phon:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:3": [],
 "phon:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:4": [],
+"phon:emta mawa3id imti7anat el thanaweya el 3amma:0": [],
+"phon:emta mawa3id imti7anat el thanaweya el 3amma:1": [],
+"phon:emta mawa3id imti7anat el thanaweya el 3amma:2": [],
+"phon:emta mawa3id imti7anat el thanaweya el 3amma:3": [],
+"phon:emta mawa3id imti7anat el thanaweya el 3amma:4": [],
+"phon:emta mawa3id imti7anat el thanaweya el 3amma:5": [],
+"phon:ezay a3mel el koshary:0": [],
+"phon:ezay a3mel el koshary:1": [],
+"phon:ezay a3mel el koshary:2": [],
+"phon:ezay a3mel el koshary:3": [],
 "phon:git rebase 冲突:0": [],
 "phon:git rebase 冲突:1": [],
 "phon:good answer for tell me about yourself:0": [],
@@ -9967,6 +10398,14 @@
 "phon:model memorises the training data and fails on new data:3": [],
 "phon:model memorises the training data and fails on new data:4": [],
 "phon:model memorises the training data and fails on new data:5": [],
+"phon:mohlate sabte nam vame daneshjooyi kay tamam mishavad:0": [],
+"phon:mohlate sabte nam vame daneshjooyi kay tamam mishavad:1": [],
+"phon:mohlate sabte nam vame daneshjooyi kay tamam mishavad:2": [],
+"phon:mohlate sabte nam vame daneshjooyi kay tamam mishavad:3": [],
+"phon:mohlate sabte nam vame daneshjooyi kay tamam mishavad:4": [],
+"phon:mohlate sabte nam vame daneshjooyi kay tamam mishavad:5": [],
+"phon:mohlate sabte nam vame daneshjooyi kay tamam mishavad:6": [],
+"phon:mohlate sabte nam vame daneshjooyi kay tamam mishavad:7": [],
 "phon:my most recent mock interview:0": [],
 "phon:my most recent mock interview:1": [],
 "phon:my most recent mock interview:2": [],
@@ -10031,6 +10470,16 @@
 "phon:semester padikkan ulla timetable:1": [],
 "phon:semester padikkan ulla timetable:2": [],
 "phon:semester padikkan ulla timetable:3": [],
+"phon:shahriye khabgah term baad ra ta kay bayad variz konam:0": [],
+"phon:shahriye khabgah term baad ra ta kay bayad variz konam:1": [],
+"phon:shahriye khabgah term baad ra ta kay bayad variz konam:2": [],
+"phon:shahriye khabgah term baad ra ta kay bayad variz konam:3": [],
+"phon:shahriye khabgah term baad ra ta kay bayad variz konam:4": [],
+"phon:shahriye khabgah term baad ra ta kay bayad variz konam:5": [],
+"phon:shahriye khabgah term baad ra ta kay bayad variz konam:6": [],
+"phon:shahriye khabgah term baad ra ta kay bayad variz konam:7": [],
+"phon:shahriye khabgah term baad ra ta kay bayad variz konam:8": [],
+"phon:shahriye khabgah term baad ra ta kay bayad variz konam:9": [],
 "phon:siapa Ada Lovelace dalam tugas sejarah komputer:0": [],
 "phon:siapa Ada Lovelace dalam tugas sejarah komputer:1": [],
 "phon:siapa Ada Lovelace dalam tugas sejarah komputer:2": [],
@@ -10099,6 +10548,10 @@
 "phon:تھریڈ اور پروسیس میں کیا فرق ہے:0": [],
 "phon:تھریڈ اور پروسیس میں کیا فرق ہے:1": [],
 "phon:تھریڈ اور پروسیس میں کیا فرق ہے:2": [],
+"phon:جدول أسبوع الامتحانات النصفية:0": [],
+"phon:جدول أسبوع الامتحانات النصفية:1": [],
+"phon:جدول أسبوع الامتحانات النصفية:2": [],
+"phon:جدول أسبوع الامتحانات النصفية:3": [],
 "phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:0": [],
 "phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:1": [],
 "phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:2": [],
@@ -10107,6 +10560,12 @@
 "phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:5": [],
 "phon:قورمهسبزی را چطور سرخ کنم:0": [],
 "phon:قورمهسبزی را چطور سرخ کنم:1": [],
+"phon:كيف أستخرج اشتراك المترو الشهري للطلاب:0": [],
+"phon:كيف أستخرج اشتراك المترو الشهري للطلاب:1": [],
+"phon:كيف أستخرج اشتراك المترو الشهري للطلاب:2": [],
+"phon:كيف أستخرج اشتراك المترو الشهري للطلاب:3": [],
+"phon:كيف أستخرج اشتراك المترو الشهري للطلاب:4": [],
+"phon:كيف أستخرج اشتراك المترو الشهري للطلاب:5": [],
 "phon:इंटरव्यू में अपने बारे में क्या बताएँ:0": [],
 "phon:इंटरव्यू में अपने बारे में क्या बताएँ:1": [],
 "phon:इंटरव्यू में अपने बारे में क्या बताएँ:2": [],
@@ -10357,6 +10816,12 @@
 "phw:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:2": [],
 "phw:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:3": [],
 "phw:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:4": [],
+"phw:emta mawa3id imti7anat el thanaweya el 3amma:1": [],
+"phw:emta mawa3id imti7anat el thanaweya el 3amma:2": [],
+"phw:emta mawa3id imti7anat el thanaweya el 3amma:4": [],
+"phw:ezay a3mel el koshary:0": [],
+"phw:ezay a3mel el koshary:1": [],
+"phw:ezay a3mel el koshary:3": [],
 "phw:git rebase 冲突:1": [],
 "phw:good answer for tell me about yourself:1": [],
 "phw:good answer for tell me about yourself:2": [],
@@ -10429,6 +10894,11 @@
 "phw:model memorises the training data and fails on new data:1": [],
 "phw:model memorises the training data and fails on new data:2": [],
 "phw:model memorises the training data and fails on new data:4": [],
+"phw:mohlate sabte nam vame daneshjooyi kay tamam mishavad:0": [],
+"phw:mohlate sabte nam vame daneshjooyi kay tamam mishavad:1": [],
+"phw:mohlate sabte nam vame daneshjooyi kay tamam mishavad:4": [],
+"phw:mohlate sabte nam vame daneshjooyi kay tamam mishavad:6": [],
+"phw:mohlate sabte nam vame daneshjooyi kay tamam mishavad:7": [],
 "phw:my most recent mock interview:0": [],
 "phw:my most recent mock interview:1": [],
 "phw:my most recent mock interview:2": [],
@@ -10462,6 +10932,12 @@
 "phw:semester padikkan ulla timetable:0": [],
 "phw:semester padikkan ulla timetable:1": [],
 "phw:semester padikkan ulla timetable:3": [],
+"phw:shahriye khabgah term baad ra ta kay bayad variz konam:0": [],
+"phw:shahriye khabgah term baad ra ta kay bayad variz konam:1": [],
+"phw:shahriye khabgah term baad ra ta kay bayad variz konam:2": [],
+"phw:shahriye khabgah term baad ra ta kay bayad variz konam:7": [],
+"phw:shahriye khabgah term baad ra ta kay bayad variz konam:8": [],
+"phw:shahriye khabgah term baad ra ta kay bayad variz konam:9": [],
 "phw:siapa Ada Lovelace dalam tugas sejarah komputer:0": [],
 "phw:siapa Ada Lovelace dalam tugas sejarah komputer:1": [],
 "phw:siapa Ada Lovelace dalam tugas sejarah komputer:2": [],
@@ -10515,6 +10991,10 @@
 "phw:تھریڈ اور پروسیس میں کیا فرق ہے:0": [],
 "phw:تھریڈ اور پروسیس میں کیا فرق ہے:1": [],
 "phw:تھریڈ اور پروسیس میں کیا فرق ہے:2": [],
+"phw:جدول أسبوع الامتحانات النصفية:0": [],
+"phw:جدول أسبوع الامتحانات النصفية:1": [],
+"phw:جدول أسبوع الامتحانات النصفية:2": [],
+"phw:جدول أسبوع الامتحانات النصفية:3": [],
 "phw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:0": [],
 "phw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:1": [],
 "phw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:2": [],
@@ -10523,6 +11003,11 @@
 "phw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم:5": [],
 "phw:قورمهسبزی را چطور سرخ کنم:0": [],
 "phw:قورمهسبزی را چطور سرخ کنم:1": [],
+"phw:كيف أستخرج اشتراك المترو الشهري للطلاب:1": [],
+"phw:كيف أستخرج اشتراك المترو الشهري للطلاب:2": [],
+"phw:كيف أستخرج اشتراك المترو الشهري للطلاب:3": [],
+"phw:كيف أستخرج اشتراك المترو الشهري للطلاب:4": [],
+"phw:كيف أستخرج اشتراك المترو الشهري للطلاب:5": [],
 "phw:इंटरव्यू में अपने बारे में क्या बताएँ:0": [],
 "phw:इंटरव्यू में अपने बारे में क्या बताएँ:1": [],
 "phw:इंटरव्यू में अपने बारे में क्या बताएँ:2": [],
