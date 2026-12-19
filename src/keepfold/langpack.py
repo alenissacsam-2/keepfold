@@ -10,7 +10,10 @@ Indonesian, Vietnamese) shares its letters with English, and the packs in Arabic
 Persian) share most letters with each other and with Arabic, which has no pack: such a pack's
 words are read only for a text that is in that language. `engaged` says which of these "gated"
 packs a text is in, `latin_words` hands over their lists (the name stays from when the Latin
-packs were the only ones). Stdlib only: `index_cols` loads this at import time.
+packs were the only ones). Three Devanagari packs (Bhojpuri, Maithili, Konkani) are gated too:
+they share their script and many words with Hindi, which has no pack, so a word of theirs that
+Hindi also uses ("बा", "काल", "हम") would otherwise be dropped or read from every Hindi line.
+Stdlib only: `index_cols` loads this at import time.
 """
 
 from __future__ import annotations
@@ -70,7 +73,14 @@ COLLISIONS = frozenset(
 # Urdu text was read by the Urdu pack on one marker before the gate, and a Persian date query is
 # often two words.
 ARAB_MIN = 1
+# The Devanagari packs that act only on a text holding a marker of theirs, the Arabic gate's rule:
+# one marker. Their markers are words that Hindi, Marathi and Nepali do not use (a test checks each
+# against the words of those three), so one is enough, and a two-word query ("काल्ह परीक्षा") still
+# reads its date. Marathi and Nepali stay ungated: their words act on every Devanagari text.
+DEVA_GATED = ("bho", "mai", "kok")
+DEVA_MIN = 1
 ZWNJ = "\u200c"
+NUKTA = "\u093c"  # `normalize_for_search` drops it, so a normalised text has none
 # Persian kaf, yeh -> the Arabic keyboard's
 _ARABIC_KEYS = str.maketrans("\u06a9\u06cc", "\u0643\u064a")
 # what `textnorm.normalize_for_search` makes of a typed word (the query side reads normalised
@@ -123,7 +133,12 @@ def index_fields() -> dict[str, dict[str, Any]]:
             got["markers"] = pack.get("markers", [])
         out[code] = got
     if latin:
-        out["@gate"] = {"min": LATIN_MIN, "arab": ARAB_MIN, "collisions": sorted(COLLISIONS)}
+        out["@gate"] = {
+            "min": LATIN_MIN,
+            "arab": ARAB_MIN,
+            "deva": [DEVA_MIN, *DEVA_GATED],
+            "collisions": sorted(COLLISIONS),
+        }
     return out
 
 
@@ -143,9 +158,26 @@ def _arab_codes(folder: Path) -> frozenset[str]:
     return frozenset(c for c in codes() if "Arab" in load(c)["@meta"]["scripts"])
 
 
+def deva_codes() -> frozenset[str]:
+    """The codes of the shipped Devanagari packs that are gated (DEVA_GATED); the rest (Marathi,
+    Nepali) are read for every Devanagari text. Cached per folder."""
+    return _deva_codes(DIR)
+
+
+@functools.cache
+def _deva_codes(folder: Path) -> frozenset[str]:
+    return frozenset(DEVA_GATED).intersection(codes())
+
+
+def gated_script_codes() -> frozenset[str]:
+    """The gated packs whose words are in a script of their own: Arabic and Devanagari."""
+    return arab_codes() | deva_codes()
+
+
 def gated_codes() -> frozenset[str]:
-    """The codes of the packs read only for a text `engaged` is in: Latin and Arabic script."""
-    return latin_codes() | arab_codes()
+    """The codes of the packs read only for a text `engaged` is in: Latin, Arabic script and the
+    gated Devanagari ones."""
+    return latin_codes() | gated_script_codes()
 
 
 def per_pack(
@@ -159,18 +191,18 @@ def per_pack(
 
 
 def merged(field: str, part: str | None = None) -> frozenset[str]:
-    """Every pack's `per_pack` strings as one set: those of a pack in Arabic script only where
-    they are in Latin letters, the rest are `latin_words`'."""
-    arab = arab_codes()
+    """Every pack's `per_pack` strings as one set: those of a gated pack in a script of its own
+    (Arabic, gated Devanagari) only where they are in Latin letters, the rest are `latin_words`'."""
+    gated = gated_script_codes()
     return frozenset(
-        w for c, ws in per_pack(field, part).items() for w in ws if w.isascii() or c not in arab
+        w for c, ws in per_pack(field, part).items() for w in ws if w.isascii() or c not in gated
     )
 
 
 def latin_words(codes: Iterable[str], field: str, part: str | None = None) -> frozenset[str]:
     """The strings of `field` of the gated packs in `codes`, as one set (`engaged`'s answer):
-    those of a Latin pack, and the script ones of a pack in Arabic script, each also as typed
-    without its ZWNJ or on an Arabic keyboard (`typed`)."""
+    those of a Latin pack, and the script ones of a pack in a script of its own, each also as
+    typed (`typed`)."""
     return _latin_words(DIR, frozenset(codes), field, part)
 
 
@@ -178,22 +210,23 @@ def latin_words(codes: Iterable[str], field: str, part: str | None = None) -> fr
 def _latin_words(folder: Path, codes: frozenset[str], field: str, part: str | None):
     latin = _per_pack(folder, field, part, True)
     script = _per_pack(folder, field, part, False)
-    arab = arab_codes()
+    native = gated_script_codes()
     return frozenset(
         w
         for c in codes
         for s in latin.get(c) or [s for s in script.get(c, ()) if not s.isascii()]
-        for w in (typed(s) if c in arab else (s,))
+        for w in (typed(s) if c in native else (s,))
     )
 
 
 def typed(word: str) -> tuple[str, ...]:
-    """`word` as a student types it in Arabic script: as written, without its ZWNJ (U+200C) or
-    with a space in its place, each also with the Arabic keyboard's kaf and yeh and as
-    `normalize_for_search` leaves it. A word in Latin letters is as it is."""
+    """`word` as a student types it in Arabic or Devanagari script: as written, without its ZWNJ
+    (U+200C) or with a space in its place, without its Devanagari nukta, each also with the Arabic
+    keyboard's kaf and yeh and as `normalize_for_search` leaves it. A word in Latin letters is as
+    it is."""
     if word.isascii():
         return (word,)
-    forms = (word, word.replace(ZWNJ, ""), word.replace(ZWNJ, " "))
+    forms = (word, word.replace(ZWNJ, ""), word.replace(ZWNJ, " "), word.replace(NUKTA, ""))
     keys = (_ARABIC_KEYS, _FOLDED)
     return tuple(dict.fromkeys(v for f in forms for v in (f, *(f.translate(k) for k in keys))))
 
@@ -243,16 +276,17 @@ def _markers(folder: Path) -> tuple[dict[str, str | None], dict[str, tuple[str, 
 
 def _latin_markers(folder: Path, forms: dict[str, str | None]) -> dict[str, tuple[str, str] | None]:
     """The gated packs' markers as `_markers` describes them; they join `forms` too. A pack in
-    Arabic script lists them in script and gets each as typed (`typed`)."""
+    Arabic or Devanagari script lists them in script and gets each as typed (`typed`)."""
     latin: dict[str, tuple[str, str] | None] = {}
     for code, words in _per_pack(folder, "markers", None, True).items():
         for w in map(str.casefold, words):
             spellings = {w, w.replace("đ", "d"), _fold(w)} - COLLISIONS
             _register(forms, latin, f"{code}-latn", spellings, _fold(w))
     script = _per_pack(folder, "markers", None, False)
-    for code in arab_codes():
+    for code in sorted(gated_script_codes()):
+        form = f"{code}-{load(code)['@meta']['scripts'][0].lower()}"
         for w in (w.casefold() for w in script.get(code, ()) if not w.isascii()):
-            _register(forms, latin, f"{code}-arab", typed(w), _fold(w))
+            _register(forms, latin, form, typed(w), _fold(w))
     return latin
 
 
@@ -303,7 +337,8 @@ def _tables() -> tuple[tuple[dict[str, str], frozenset[str]], frozenset[str]]:
 def engaged(words: Collection[str]) -> frozenset[str]:
     """The gated packs `words` (the lower-case words of one text) are in: those of which the text
     holds at least LATIN_MIN distinct markers (a marker typed with and without accents, with or
-    without its ZWNJ, or on an Arabic keyboard is one), or ARAB_MIN for a pack in Arabic script.
+    without its ZWNJ or nukta, or on an Arabic keyboard is one), ARAB_MIN for a pack in Arabic
+    script, DEVA_MIN for a gated Devanagari one.
     shortcut: words are matched as given, so Vietnamese typed with decomposed (NFD) accents is
     seen only by a consumer that normalises first (`query_words` does); add NFC there when a
     keyboard sends it."""
@@ -314,27 +349,33 @@ def engaged(words: Collection[str]) -> frozenset[str]:
     for w in words:
         if hit := latin.get(w):
             seen.setdefault(hit[0], set()).add(hit[1])
-    arab = arab_codes()
-    got = {c for c, ids in seen.items() if len(ids) >= (ARAB_MIN if c in arab else LATIN_MIN)}
-    if len(both := got & arab) > 1:  # Urdu and Persian in one text: the one with more
-        top = max(len(seen[c]) for c in both)
-        got -= {c for c in both if len(seen[c]) < top}
+    arab, deva = arab_codes(), deva_codes()
+    need = {c: ARAB_MIN if c in arab else DEVA_MIN if c in deva else LATIN_MIN for c in seen}
+    got = {c for c, ids in seen.items() if len(ids) >= need[c]}
+    for family in (arab, deva):  # Urdu and Persian, or Bhojpuri and Maithili, in one text: the
+        if len(both := got & family) > 1:  # one with more markers
+            top = max(len(seen[c]) for c in both)
+            got -= {c for c in both if len(seen[c]) < top}
     return frozenset(got)
 
 
-_GATED_FORMS = ("-latn", "-arab")  # forms of the gated packs: a roman one ("ur-roman") is not
+def _gated_form(form: str) -> bool:
+    """A form of a gated pack ("id-latn", "ur-arab", "bho-deva"), not "ur-roman" or "mr-deva"."""
+    code, _, script = form.rpartition("-")
+    return script in ("latn", "arab") or script == "deva" and code in deva_codes()
 
 
 def marked(words: Collection[str]) -> str | None:
     """The pack form whose markers `words` hold most of (the first found on a tie), else None. A
-    Latin or Arabic-script pack counts only for a text that is in its language (`engaged`)."""
+    gated pack (Latin, Arabic or gated Devanagari script) counts only for a text that is in its
+    language (`engaged`)."""
     marks, _ = marker_forms()
     found = [f for w in words if (f := marks.get(w))]
     if not found:
         return None
-    if any(f.endswith(_GATED_FORMS) for f in found):
+    if any(map(_gated_form, found)):
         ok = engaged(words)
-        found = [f for f in found if not f.endswith(_GATED_FORMS) or f[:-5] in ok]
+        found = [f for f in found if not _gated_form(f) or f[:-5] in ok]
     return max(found, key=found.count) if found else None
 
 

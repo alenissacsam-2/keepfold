@@ -132,7 +132,7 @@ TOPIC = {
         ("মোৰ ফিজিক্স নোট কেতিয়া আছে", ["ফিজিক্স", "নোট"]),
         ("mor optics tutorial kitia ase", ["optics", "tutorial"]),
     ),
-    "bho": (("हमार भौतिकी के नोट कहवाँ बा", ["भौतिकी", "नोट", "बा"]), None),
+    "bho": (("हमार भौतिकी के नोट कहवाँ बा", ["भौतिकी", "नोट"]), None),
 }
 FRAME = {
     "bn": (
@@ -180,7 +180,7 @@ FRAME = {
         ("মোক কোৱা ফিজিক্স নোট", ["ফিজিক্স", "নোট"]),
         ("moak kua optics tutorial", ["optics", "tutorial"]),
     ),
-    "bho": (("का होला भौतिकी के नोट", ["भौतिकी", "नोट"]), None),
+    "bho": (("हमार का होला भौतिकी के नोट", ["भौतिकी", "नोट"]), None),
 }
 # (a line, the negator the pack gives for it): the line with the negator added says the opposite
 NEGATED = {
@@ -367,8 +367,11 @@ def test_a_frame_in_the_middle_of_a_question_is_cut_whole():
 def test_cascade_takes_no_name_from_a_stopword(code):
     script = langpack.per_pack("stopwords", "script")[code]
     word = next(w for w in script if len(w) > 3)
-    assert word not in cascade._words(f"{word} शब्द")
-    assert not any(word in n for n in cascade.names(f"{word} {word}"))
+    mark = ""  # a gated Devanagari pack reads a text only with a marker: one that is a stopword too
+    if code in langpack.deva_codes():
+        mark = next(w for w in langpack.load(code)["markers"] if w in script and w != word)
+    assert word not in cascade._words(f"{word} शब्द {mark}")
+    assert not any(word in n for n in cascade.names(f"{word} {word} {mark}"))
 
 
 @pytest.mark.parametrize(("code", "case"), halves(TOPIC))
@@ -493,7 +496,12 @@ def test_no_pack_word_is_one_english_hindi_or_malayalam_already_use(code):
     clash = {
         w
         for path, ws in lists(pack)
-        if path.split(".")[0] in ("markers", "stopwords", "negators", "watch")
+        if path.split(".")[0]
+        in (
+            ("markers",)
+            if code in langpack.deva_codes()
+            else ("markers", "stopwords", "negators", "watch")
+        )
         for w in ws
         if w.casefold() in old
     }

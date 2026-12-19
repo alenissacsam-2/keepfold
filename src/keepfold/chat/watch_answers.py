@@ -121,7 +121,9 @@ def _latin(codes: frozenset[str]) -> tuple[re.Pattern, frozenset[str]]:
     Indonesian, Vietnamese) in `codes`, used for a question in their language only: their words
     are English words too."""
     watch = langpack.latin_words(codes, "watch")
-    rx = re.compile(rf"{_LB}(?:{_alt(watch)}){_LE}", re.IGNORECASE) if watch else _NO_LATIN[0]
+    # a Devanagari word takes vowel signs, which `\w` does not match: bound it by the blocks
+    before, after = (_PB, _PE) if codes & langpack.deva_codes() else (_LB, _LE)
+    rx = re.compile(rf"{before}(?:{_alt(watch)}){after}", re.IGNORECASE) if watch else _NO_LATIN[0]
     words = frozenset(
         w.casefold()
         for field, part in _PACK_LISTS

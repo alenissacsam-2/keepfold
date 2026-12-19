@@ -644,8 +644,9 @@ def _day_of(m, month: dict, t: date) -> date:
 
 class PackWords:
     """Where one rule set reads its words: the script packs together (`code` ""), or the one gated
-    pack `code` (Swahili, Indonesian, Vietnamese; Urdu, Persian), whose rules read a text only
-    when `langpack.engaged` says it is in that language. `before` and `after` bound a word."""
+    pack `code` (Swahili, Indonesian, Vietnamese; Urdu, Persian; Bhojpuri, Maithili, Konkani),
+    whose rules read a text only when `langpack.engaged` says it is in that language. `before` and
+    `after` bound a word."""
 
     def __init__(self, code: str = "") -> None:
         self.code = code
@@ -667,13 +668,13 @@ class PackWords:
     def lists(self, key: str) -> list[tuple[str, ...]]:
         """The `dates.<key>` list of each pack of this set (`weekdays`, `months`)."""
         got = langpack.per_pack("dates", key, latin=self.code in langpack.latin_codes())
-        arab = langpack.arab_codes()
-        return [ws for c, ws in got.items() if c == self.code or not self.code and c not in arab]
+        gated = langpack.gated_script_codes()
+        return [ws for c, ws in got.items() if c == self.code or not self.code and c not in gated]
 
     def indexed(self, key: str) -> dict[str, int]:
-        """{name: its place in the `dates.<key>` list (Monday, January: 0)}; a name in Arabic
-        script also as typed (`langpack.typed`)."""
-        typed = langpack.typed if self.code in langpack.arab_codes() else lambda w: (w,)
+        """{name: its place in the `dates.<key>` list (Monday, January: 0)}; a name of a gated
+        pack in its own script also as typed (`langpack.typed`)."""
+        typed = langpack.typed if self.code in langpack.gated_script_codes() else lambda w: (w,)
         out = {
             v.casefold(): i for ws in self.lists(key) for i, w in enumerate(ws) for v in typed(w)
         }

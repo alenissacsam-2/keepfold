@@ -1,10 +1,11 @@
-"""Bhojpuri (`bho`), the Devanagari pack beside Hindi, Marathi and Nepali. Devanagari packs are not
-gated (a word of any of them acts on every Devanagari text), so the first job here is to hold that
-the Bhojpuri words change nothing for the other three: `fixtures/deva_base.json` holds what every
-reader made of 44 Hindi, 10 Marathi and 10 Nepali lines, and of the sample lines of every other
-pack, on 6ed4088c (the commit before the pack; the 12 romanised sample lines as 5eb10f5f, the
-romanised query gate without the pack, reads them). The rest is the pack through its readers: query
-words, dates, the word `काल्ह` that means both yesterday and tomorrow, negators, the form."""
+"""Bhojpuri (`bho`), the Devanagari pack beside Hindi, Marathi and Nepali. Its words act only on a
+text that holds one of its markers (`langpack.engaged`; the gate itself is tested in
+`test_deva_gate.py`), so the first job here is to hold that they change nothing for the other
+three: `fixtures/deva_base.json` holds what every reader made of 80 Hindi, 18 Marathi and 18
+Nepali lines, and of the sample lines of every other pack, on 2daa51d5 (before the gate; the lines
+that are Hindi, Marathi and Nepali are also read the same on 6ed4088c, before the pack). The rest is
+the pack through its readers: query words, dates, the word `काल्ह` that means both yesterday and
+tomorrow, negators, the form."""
 
 import json
 import unicodedata
@@ -61,24 +62,23 @@ def golden() -> dict:
 
 def test_the_lines_are_enough():
     g = golden()["lines"]
-    assert len(g["hi"]) >= 40 and len(g["mr"]) >= 10 and len(g["ne"]) >= 10
+    assert len(g["hi"]) >= 60 and len(g["mr"]) >= 15 and len(g["ne"]) >= 15
     assert len(g["packs"]) >= 100
 
 
 @pytest.mark.parametrize("group", ["hi", "mr", "ne", "packs"])
-def test_a_line_reads_as_it_did_before_the_bhojpuri_pack(group):
+def test_a_line_reads_as_it_did_before_the_gate(group):
     g = golden()
     bad = [line for line in g["lines"][group] if readings(line) != g["readings"][line]]
     assert not bad
 
 
-def test_no_bhojpuri_word_is_one_of_the_hindi_function_words():
+def test_no_bhojpuri_marker_negator_or_watch_word_is_one_of_the_hindi_function_words():
     """The Hindi words the readers hold in code (`query_words.QUESTION_WORDS`), none of which may
-    be a Bhojpuri stopword, marker or negator."""
+    be a Bhojpuri marker, negator or watch word. The stopwords may: they act on a Bhojpuri text
+    only."""
     pack = langpack.load("bho")
-    mine = {
-        w for field in ("markers", "negators", "watch") for w in pack[field] if " " not in w
-    } | set(pack["stopwords"]["script"])
+    mine = {w for field in ("markers", "negators", "watch") for w in pack[field] if " " not in w}
     old = {w.casefold() for w in query_words.QUESTION_WORDS}
     assert not {query_words.normalize_for_search(w) for w in mine} & old
 
@@ -88,27 +88,32 @@ def test_the_words_left_out_for_a_collision_are_not_in_the_pack():
     every = {w for field in ("markers", "negators", "watch") for w in pack[field]} | set(
         pack["stopwords"]["script"]
     )
-    # Nepali "father", Hindi "distribute" typed without its chandrabindu, Hindi "speech", Hindi
-    # "enclosure" and "bitter gourd" and "web", an acre, Nepali "perhaps", Hindi "to be seen",
-    # the Hindi negators and Wednesday
-    left_out = "बा बाटे बानी बाड़े करेला जाला एकर होला देखनी ना मत बुध परसों खातिर काहे".split()
+    # Hindi "enclosure" and "bitter gourd" and "web", an acre, Hindi "to be seen", the Hindi
+    # negators ("ना", "मत") and Hindi "the day after tomorrow": still left out, since a Bhojpuri
+    # text holds them as often as a Hindi one does
+    left_out = "बाड़े करेला जाला एकर देखनी ना मत मति परसों".split()
     assert not every & set(left_out)
 
 
-# ---- the two known differences from the other three ----------------------------------------
+def test_the_words_the_gate_let_in_are_stopwords():
+    """Left out while every Devanagari text read them (Nepali "father", Hindi "distribute" typed
+    without its chandrabindu, Hindi "speech", "for the sake of", "why", Hindi "we", "of", "where",
+    Nepali "perhaps"): they drop on a Bhojpuri text, and on no other."""
+    stop = set(langpack.load("bho")["stopwords"]["script"])
+    assert set("बा बाटे बानी खातिर काहे हम का कहाँ होला".split()) <= stop
+    assert "बुध" in langpack.load("bho")["dates"]["weekdays_more"][2].split()
 
 
-def test_a_weekday_spelling_both_bhojpuri_and_nepali_use_is_now_read_after_a_last_word():
-    """CLDR gives Bhojpuri `मंगलबार` (Nepali's own is `मङ्गलबार`, typed either way). The pack's
-    weekday names are shared by every Devanagari text, so Nepali "गत मंगलबार" is a date now: the
-    only reading of Hindi, Marathi or Nepali that the pack adds besides the next one."""
-    assert dates.when("गत मंगलबार के परीक्षा", TODAY) == (date(2026, 12, 15),) * 2
+# ---- what the gate took back from Nepali -------------------------------------------------------
+
+
+def test_a_weekday_spelling_both_bhojpuri_and_nepali_use_is_read_in_bhojpuri_only():
+    """CLDR gives Bhojpuri `मंगलबार` (Nepali's own is `मङ्गलबार`, typed either way). Before the
+    gate the pack's weekday names acted on every Devanagari text, so Nepali "गत मंगलबार" was a
+    date; now only a text with a Bhojpuri marker reads it."""
+    assert dates.when("गत मंगलबार के परीक्षा", TODAY) is None
     assert dates.when("गत मङ्गलबार के परीक्षा", TODAY) == (date(2026, 12, 15),) * 2
-
-
-def test_nepali_n_days_before_is_read_too():
-    """Nepali `पहिले` means "before" as Bhojpuri's does, so "३ दिन पहिले" is 3 days ago."""
-    assert dates.when("३ दिन पहिले टिकट काटेँ", TODAY) == (date(2026, 12, 14), date(2026, 12, 16))
+    assert dates.when("बीतल मंगलबार के परीक्षा", TODAY) == (date(2026, 12, 15),) * 2
 
 
 # ---- the pack through the readers -------------------------------------------------------------
@@ -137,9 +142,9 @@ def test_the_dates_keys_reldates_reads_are_hashed_for_the_pack():
     ("line", "words"),
     [
         ("काल्ह के परीक्षा कइसे होई", ["काल्ह", "परीक्षा", "होई"]),
-        ("हमार किताब कहवाँ बा", ["किताब", "बा"]),
+        ("हमार किताब कहवाँ बा", ["किताब"]),
         ("रउवा के कवन किताब चाही", ["किताब", "चाही"]),
-        ("तोहार फीस केतना बा", ["फीस", "बा"]),
+        ("तोहार फीस केतना बा", ["फीस"]),
         ("मेस के बकाया केतना कहल गइल", ["मेस", "बकाया", "कहल"]),
     ],
 )
@@ -149,7 +154,7 @@ def test_stopwords_leave_the_topic_words(line, words):
 
 def test_a_frame_leaves_the_question():
     assert query_words._words("केतना बेर सत्तू खाईं") == ["सत्तू", "खाईं"]
-    assert query_words._words("का होला सत्तू के शरबत में") == ["सत्तू", "शरबत"]
+    assert query_words._words("हमार का होला सत्तू के शरबत में") == ["सत्तू", "शरबत"]
 
 
 @pytest.mark.parametrize("word", ["रहल", "गइल", "हमार", "कइसे", "केतना", "नइखे", "रउवा"])
@@ -167,10 +172,10 @@ def test_a_negator_says_no():
 
 
 def test_the_stopwords_are_no_name_and_no_subject():
-    word = "कइसन"
-    assert word not in cascade._words(f"{word} शब्द")
-    assert not any(word in n for n in cascade.names(f"{word} {word}"))
-    assert implicit.subject(f"{word} सत्तू शरबत") == implicit.subject("सत्तू शरबत")
+    word, mark = "कइसन", "हमार"  # a stopword, and a marker that is one too (it engages the pack)
+    assert word not in cascade._words(f"{word} शब्द {mark}")
+    assert not any(word in n for n in cascade.names(f"{word} {word} {mark}"))
+    assert implicit.subject(f"{word} सत्तू शरबत {mark}") == implicit.subject("सत्तू शरबत")
 
 
 def test_a_watch_form_names_the_own_watching():
@@ -220,7 +225,7 @@ def test_a_spoken_weekday_after_a_last_word_is_read(day):
 
 
 def test_reldates_reads_next_and_last_weekday():
-    got = reldates.resolve("अगिला सोमार के परीक्षा रहे", TODAY)
+    got = reldates.resolve("हमार अगिला सोमार के परीक्षा रहे", TODAY)
     assert [f.days for f in got] == [(date(2026, 12, 21),)]
     got = reldates.resolve("बीतल सोमार के परीक्षा रहे", TODAY)
     assert [f.days for f in got] == [(date(2026, 12, 7), date(2026, 12, 14))]
