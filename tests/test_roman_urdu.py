@@ -8,12 +8,18 @@ meets.
 
 from __future__ import annotations
 
+import shutil
 from datetime import date
+from pathlib import Path
 
 import pytest
+from conftest import note
 
-from keepfold import dates, translit
+from keepfold import dates, semantic, translit
+from keepfold.catalog import Catalog
+from keepfold.index import Index
 from keepfold.semantic import keyword_arm, query_words
+from keepfold.vault import Vault
 
 KEY, words, marks = translit.KEY_MARK, query_words._words, keyword_arm._marks
 
@@ -164,3 +170,42 @@ TODAY = date(2026, 11, 29)  # a Sunday: this week began on Monday 23 Nov
 )
 def test_the_roman_urdu_date_words_the_hindi_rules_already_read(text, first, last):
     assert dates.when(text, TODAY) == (first, last)
+
+
+FIXTURE = Path(__file__).parent / "fixtures" / "vault_mini"
+
+
+@pytest.fixture
+def vault(tmp_path, home):
+    root = tmp_path / "vault"
+    shutil.copytree(FIXTURE, root)
+    for name, title, body in (
+        ("sign", "دستخط", "فارم پر پرنسپل کے دستخط لینے ہیں۔"),
+        ("exam-ur", "امتحان", "جمعرات کو کیمسٹری کا امتحان ہے۔"),
+        (
+            "exam-roman",
+            "chemistry ka imtihan",
+            "jumeraat ko chemistry ka imtihan hai. file jama karni hai.",
+        ),
+        (
+            "exam-hinglish",
+            "chemistry ka exam",
+            "jumeraat ko chemistry ka exam hai. file jama karni hai.",
+        ),
+    ):
+        note(root, f"notes/{name}.md", f'title: "{title}"\n', f"# {title}\n\n{body}")
+    return root
+
+
+def found(root, query):
+    v = Vault(root)
+    return [h["id"] for h in semantic.recall(Index(v, Catalog.load(v)), query, hops=0)]
+
+
+def test_one_word_of_urdus_own_finds_the_urdu_page(vault):
+    assert found(vault, "dastakhat")[:1] == ["sign"]
+
+
+def test_an_urdu_word_finds_a_roman_urdu_page_and_no_roman_hindi_one(vault):
+    got = found(vault, "امتحان")
+    assert "exam-roman" in got[:2] and "exam-hinglish" not in got
