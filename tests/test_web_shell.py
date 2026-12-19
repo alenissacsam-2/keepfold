@@ -2048,15 +2048,17 @@ def test_the_rail_indicator_follows_the_current_section_and_the_bar_wording_is_t
     tmp_path, url
 ):
     where = "(() => { const i = document.querySelector('.rail-ind').getBoundingClientRect(), c = document.querySelector('.rail [aria-current=page]').getBoundingClientRect(); return [Math.round(i.top - c.top), Math.round(i.height - c.height), getComputedStyle(document.querySelector('.rail-ind')).opacity]; })()"
+    # the plate slides to the current drawer: read it once it sits there
+    settled = until_skip(f"({where}).slice(0, 2).join() === '0,0'")
     out = run_page(
         tmp_path,
         url + "#status",
         [
             READY,
-            wait(400),
+            settled,
             ev(where),
             click(".rail a[href='#chat']"),
-            wait(500),
+            settled,
             ev(where),
             {"op": "viewport", "w": 390, "h": 844},
             until("!!document.querySelector('.tabbar')"),
