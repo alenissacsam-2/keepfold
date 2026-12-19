@@ -430,3 +430,26 @@
 {"id": "q-as-13", "q": "গুৱাহাটীলৈ যোৱা ট্ৰেইন কেতিয়া ওলায়", "lang": "as", "script": "beng", "type": "topic", "rel": {"n-as-012": 2}}
 {"id": "q-as-14", "q": "বৃত্তিৰ ফৰ্মত কি কি কাগজ লাগে", "lang": "as", "script": "beng", "type": "topic", "rel": {"n-as-013": 2}}
 {"id": "q-as-15", "q": "oxomiya byakoronot xondhi aru bibhokti", "lang": "as", "script": "roman", "type": "topic", "rel": {"n-as-010": 2}}
+{"id": "q-ar-01", "q": "emta mawa3id imti7anat el thanaweya el 3amma", "lang": "ar", "script": "arabizi", "type": "topic", "rel": {"n-ar-003": 2}}
+{"id": "q-ar-02", "q": "el masrofat el gam3eya el fasl el tany ben3melha ezay", "lang": "ar", "script": "arabizi", "type": "topic", "rel": {"n-ar-004": 2}}
+{"id": "q-ar-03", "q": "ezay arkab el metro le kolleyet el handasa", "lang": "ar", "script": "arabizi", "type": "topic", "rel": {"n-ar-005": 2}}
+{"id": "q-ar-04", "q": "sakan el talebat fi el reyad byefel el sa3a kam", "lang": "ar", "script": "arabizi", "type": "topic", "rel": {"n-ar-008": 2}}
+{"id": "q-ar-05", "q": "ezay a3mel el koshary", "lang": "ar", "script": "arabizi", "type": "topic", "rel": {"n-ar-011": 2}}
+{"id": "q-ar-06", "q": "ما ميعاد الامتحان النصفي وفي أي مدرج", "lang": "ar", "script": "arab", "type": "topic", "rel": {"n-ar-015": 2}}
+{"id": "q-ar-07", "q": "متى أحجز تذكرة الأتوبيس إلى الإسكندرية", "lang": "ar", "script": "arab", "type": "topic", "rel": {"n-ar-017": 2}}
+{"id": "q-ar-08", "q": "how do I get to the engineering faculty by metro", "lang": "en", "script": "latin", "type": "cross", "rel": {"n-ar-005": 2, "n-en-ar-01": 1}}
+{"id": "q-ar-09", "q": "كيف أستخرج اشتراك المترو الشهري للطلاب", "lang": "ar", "script": "arab", "type": "cross", "rel": {"n-en-ar-01": 2}}
+{"id": "q-ar-10", "q": "ماذا كتبت في أكتوبر 2025 عن الصيدلية", "lang": "ar", "script": "arab", "type": "date", "path": true, "rel": {"n-ar-012": 2}}
+{"id": "q-ar-11", "q": "في مايو 2025 ماذا كتبت عن الترام", "lang": "ar", "script": "arab", "type": "date", "path": true, "rel": {"n-ar-006": 2}}
+{"id": "q-ar-12", "q": "واجب الـ binary search tree لازم أرفعه على الـ platform إمتى", "lang": "ar", "script": "arab", "type": "topic", "rel": {"n-ar-014": 2}}
+{"id": "q-ar-13", "q": "جدول أسبوع الامتحانات النصفية", "lang": "ar", "script": "arab", "type": "title", "rel": {"n-ar-009": 2}}
+{"id": "q-ar-14", "q": "كم أجرة الباص إلى الجامعة في عمّان", "lang": "ar", "script": "arab", "type": "topic", "rel": {"n-ar-007": 2}}
+{"id": "q-ar-15", "q": "ما الأوراق المطلوبة لطلب المنحة", "lang": "ar", "script": "arab", "type": "topic", "rel": {"n-ar-013": 2}}
+{"id": "q-fa-fin-01", "q": "emtehan amar saat chand hast va kojast", "lang": "fa", "script": "finglish", "type": "topic", "rel": {"n-fa-001": 2}}
+{"id": "q-fa-fin-02", "q": "shahriye khabgah term baad ra ta kay bayad variz konam", "lang": "fa", "script": "finglish", "type": "topic", "rel": {"n-fa-002": 2}}
+{"id": "q-fa-fin-03", "q": "baraye raftan be daneshgah sepehr ba metro kojast khat avaz konam", "lang": "fa", "script": "finglish", "type": "topic", "rel": {"n-fa-003": 2}}
+{"id": "q-fa-fin-04", "q": "hoghooghe saati kare pareh vaght dar cafe chand hast", "lang": "fa", "script": "finglish", "type": "topic", "rel": {"n-fa-005": 2}}
+{"id": "q-fa-fin-05", "q": "ghorme sabzi ro chetor sorkh konam", "lang": "fa", "script": "finglish", "type": "topic", "rel": {"n-fa-006": 2}}
+{"id": "q-fa-fin-06", "q": "mohlate sabte nam vame daneshjooyi kay tamam mishavad", "lang": "fa", "script": "finglish", "type": "topic", "rel": {"n-fa-011": 2}}
+{"id": "q-fa-fin-07", "q": "jarime dirkarde ketabkhane markazi chand hast", "lang": "fa", "script": "finglish", "type": "topic", "rel": {"n-fa-008": 2}}
+{"id": "q-fa-fin-08", "q": "kelase shena che rooz hast va kojast", "lang": "fa", "script": "finglish", "type": "topic", "rel": {"n-fa-012": 2}}

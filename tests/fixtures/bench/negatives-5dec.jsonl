@@ -108,3 +108,9 @@
 {"id": "neg-as-02", "q": "মাছৰ টেঙা কিমান দিন ফ্ৰিজত থাকে", "lang": "as", "script": "beng", "type": "adversarial", "rel": {}}
 {"id": "neg-as-03", "q": "bus passor fee kimaan lagibo", "lang": "as", "script": "roman", "type": "adversarial", "rel": {}}
 {"id": "neg-as-04", "q": "scholarshipor taka kiyo ahe nai", "lang": "as", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-ar-01", "q": "كم سعر تذكرة الترام في الإسكندرية", "lang": "ar", "script": "arab", "type": "adversarial", "rel": {}}
+{"id": "neg-ar-02", "q": "ما درجتي في امتحان الإحصاء", "lang": "ar", "script": "arab", "type": "adversarial", "rel": {}}
+{"id": "neg-ar-03", "q": "ma3ad imti7an el engleezy fel thanaweya el 3amma", "lang": "ar", "script": "arabizi", "type": "adversarial", "rel": {}}
+{"id": "neg-ar-04", "q": "kam el ogra bta3et el metro men el sadat", "lang": "ar", "script": "arabizi", "type": "adversarial", "rel": {}}
+{"id": "neg-fa-fin-01", "q": "nomreye emtehane amar chand shod", "lang": "fa", "script": "finglish", "type": "adversarial", "rel": {}}
+{"id": "neg-fa-fin-02", "q": "ghabze bargh khabgah chand toman shod", "lang": "fa", "script": "finglish", "type": "adversarial", "rel": {}}
