@@ -128,3 +128,7 @@
 {"id": "neg-pa-05", "q": "Python lab test da paper kithe milega", "lang": "pa", "script": "roman", "type": "adversarial", "rel": {}}
 {"id": "neg-ta-05", "q": "Data Structures lab exam question paper enge kidaikkum", "lang": "ta", "script": "roman", "type": "adversarial", "rel": {}}
 {"id": "neg-te-05", "q": "computer networks assignment answers ekkada dorukutayi", "lang": "te", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-sat-01", "q": "ᱵᱟᱥ ᱴᱤᱠᱮᱴ ᱨᱩᱯᱭᱟ", "lang": "sat", "script": "olck", "type": "adversarial", "rel": {}}
+{"id": "neg-sat-02", "q": "ᱰᱟᱠᱴᱚᱨ ᱯᱷᱤᱥ ᱪᱮᱫ ᱢᱮᱱᱟᱜᱼᱟ", "lang": "sat", "script": "olck", "type": "adversarial", "rel": {}}
+{"id": "neg-sat-03", "q": "ᱥᱟᱭᱠᱮᱞ ᱵᱟᱝᱠ ᱠᱷᱟᱛᱟ", "lang": "sat", "script": "olck", "type": "adversarial", "rel": {}}
+{"id": "neg-sat-04", "q": "mobayl richarj", "lang": "sat", "script": "roman", "type": "adversarial", "rel": {}}
