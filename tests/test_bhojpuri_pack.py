@@ -90,8 +90,10 @@ def test_the_words_left_out_for_a_collision_are_not_in_the_pack():
     )
     # Hindi "enclosure" and "bitter gourd" and "web", an acre, Hindi "to be seen", the Hindi
     # negators ("ना", "मत") and Hindi "the day after tomorrow": still left out, since a Bhojpuri
-    # text holds them as often as a Hindi one does
-    left_out = "बाड़े करेला जाला एकर देखनी ना मत मति परसों".split()
+    # text holds them as often as a Hindi one does. `बा` ("is") is left out for a measured cost:
+    # as a stopword it moved Bhojpuri question q-bho-04 from rank 1 to 2 (the Maithili note on
+    # the same coaching fee won on three shared topic words), nDCG@10 of the 15 .809 to .783
+    left_out = "बाड़े करेला जाला एकर देखनी ना मत मति परसों बा".split()
     assert not every & set(left_out)
 
 
@@ -100,7 +102,7 @@ def test_the_words_the_gate_let_in_are_stopwords():
     without its chandrabindu, Hindi "speech", "for the sake of", "why", Hindi "we", "of", "where",
     Nepali "perhaps"): they drop on a Bhojpuri text, and on no other."""
     stop = set(langpack.load("bho")["stopwords"]["script"])
-    assert set("बा बाटे बानी खातिर काहे हम का कहाँ होला".split()) <= stop
+    assert set("बाटे बानी खातिर काहे हम का कहाँ होला".split()) <= stop
     assert "बुध" in langpack.load("bho")["dates"]["weekdays_more"][2].split()
 
 
@@ -142,9 +144,9 @@ def test_the_dates_keys_reldates_reads_are_hashed_for_the_pack():
     ("line", "words"),
     [
         ("काल्ह के परीक्षा कइसे होई", ["काल्ह", "परीक्षा", "होई"]),
-        ("हमार किताब कहवाँ बा", ["किताब"]),
+        ("हमार किताब कहवाँ बा", ["किताब", "बा"]),
         ("रउवा के कवन किताब चाही", ["किताब", "चाही"]),
-        ("तोहार फीस केतना बा", ["फीस"]),
+        ("तोहार फीस केतना बा", ["फीस", "बा"]),
         ("मेस के बकाया केतना कहल गइल", ["मेस", "बकाया", "कहल"]),
     ],
 )
