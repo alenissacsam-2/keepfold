@@ -167,3 +167,6 @@
 {"id": "h-ta-07", "q": "marina beach ku Saturday yaar yaar pogirom", "lang": "ta", "script": "roman", "type": "topic", "rel": {"n-ta-003": 2}}
 {"id": "h-te-06", "q": "Zoom interview eppudu undi", "lang": "te", "script": "roman", "type": "topic", "rel": {"n-te-r02": 2}}
 {"id": "h-te-07", "q": "Vijayawada ki Saturday ela veltaamu", "lang": "te", "script": "roman", "type": "topic", "rel": {"n-te-015": 2}}
+{"id": "h-ur-06", "q": "ammi ke operation ke baad kitne din qatre daalne hain", "lang": "ur", "script": "roman", "type": "topic", "rel": {"n-ur-006": 2}}
+{"id": "h-ur-07", "q": "پرنسپل صاحب سے کیا دستخط کروانے ہیں", "lang": "ur", "script": "arab", "type": "topic", "rel": {"n-ur-r03": 2}}
+{"id": "h-ur-08", "q": "mess ka jurmana kab lagta hai", "lang": "ur", "script": "roman", "type": "topic", "rel": {"n-ur-r02": 2}}
