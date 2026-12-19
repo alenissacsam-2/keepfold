@@ -193,3 +193,64 @@ console.log(JSON.stringify({
         tmp_path,
     )
     assert o == {"second": 1, "none": 0, "empty": 0, "touching": 0}
+
+
+def test_a_system_cut_small_by_the_centre_rings_draws_its_pages_smaller(tmp_path):
+    """The first topic sits nearest the centre and is cut to a small disk; a big one packs its pages into a white blob there, so
+    its page squares shrink by how far the disk is under what its count needs. Roomy systems lose nothing."""
+    o = run(
+        r"""
+const topic = (id, n) => Array.from({ length: n }, (_, i) => ({ id: id + '/' + i, cluster: id, updated: '2026-12-01', links: [id + '/' + ((i + 1) % n)] }));
+const lobes = [{ id: 'big' }, { id: 'mid' }, { id: 'small' }, { id: 'far' }];
+const pages = [...topic('big', 400), ...topic('mid', 60), ...topic('small', 20), ...topic('far', 30)];
+const K = B.GALAXY.K, lay = B.GALAXY.layout(pages, lobes, '2026-12-17');
+const share = lobes.map((_, q) => B.GAL_CROWD.share(lay.sys[5 * q + 3], lay.count[q], K.c, K.few));
+console.log(JSON.stringify({ share, code: B.GAL_CROWD.code, max: B.GAL_CROWD.max }));
+""",
+        tmp_path,
+    )
+    big, *rest = o["share"]
+    assert 0.5 < big <= o["max"]  # 400 pages in a disk of 27, under half of what they ask for
+    assert rest == [0, 0, 0]  # a roomy system loses nothing
+    assert o["code"] * o["max"] < 0.5  # the class float stays under the shader's class test (0.5)
+
+
+def test_orbit_motes_of_a_crowded_spot_are_thinned_to_a_cap_a_cell(tmp_path):
+    """A belt of 480 pages on a narrow ring piles its motes into a white ring; the keep share counts motes per grid cell at time 0 and
+    keeps at most cap of a cell, while a sparse system keeps every mote."""
+    o = run(
+        r"""
+const G = B.GAL_MOTES, M = 8, six = (cx, cz, r, ph) => [cx, 0, cz, r, ph, 0.1];
+const orb = [];
+for (let i = 0; i < 480; i++) orb.push(...six(0, 0, 40 + (i % 12), i * 2.399));      // the crowded ring
+for (let i = 0; i < 40; i++) orb.push(...six(600, 0, 20 + 2 * i, i * 2.399));        // a sparse system far out
+const n = 520, g = G.gain(new Float32Array(orb), n, M), again = G.gain(new Float32Array(orb), n, M);
+const sum = (a, b) => { let s = 0; for (let k = a; k < b; k++) s += g[k]; return s; };
+console.log(JSON.stringify({ cap: G.cap, cells: G.cells, ring: sum(0, 480 * M), ringN: 480 * M, far: sum(480 * M, n * M), farN: 40 * M,
+  min: Math.min(...g), max: Math.max(...g), same: Array.from(g).every((v, k) => v === again[k]), len: g.length }));
+""",
+        tmp_path,
+    )
+    assert o["len"] == 520 * 8 and o["same"] and 0 < o["min"] <= o["max"] <= 1
+    assert o["far"] == o["farN"]  # nothing thinned where it is sparse
+    assert o["ring"] < o["ringN"] / 2  # the ring keeps well under half its motes
+    assert o["ring"] <= o["cap"] * 80  # a cap a cell over the ring's cells (about 60 of the grid's 160 x 160)
+
+
+def test_a_label_keeps_off_the_stage_title_and_the_key_strip_when_they_count_as_placed(tmp_path):
+    """The host's overlays (title bottom-left, key strip along the bottom) are told to the engine as boxes and joined to the placed
+    ones, so the free-place rule skips any place that touches them."""
+    o = run(
+        r"""
+const title = [4, 740, 260, 860], strip = [430, 868, 1010, 900];
+const spots = [[20, 760, 140, 780], [300, 760, 420, 780], [500, 872, 620, 890], [600, 300, 700, 320]];
+console.log(JSON.stringify({
+  title: B.CALLOUT.free(spots, [title, strip]),            // the first place is on the title: the second
+  onlyStrip: B.CALLOUT.free(spots.slice(2), [title, strip]),  // the first is on the strip: the next
+  clear: B.CALLOUT.free(spots, []),
+  allTaken: B.CALLOUT.free(spots.slice(0, 1), [title]),    // nothing is free: the best place, shown anyway
+}));
+""",
+        tmp_path,
+    )
+    assert o == {"title": 1, "onlyStrip": 1, "clear": 0, "allTaken": 0}

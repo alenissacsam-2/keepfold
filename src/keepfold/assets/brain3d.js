@@ -79,7 +79,10 @@
   // COMET_MS: how long the new pages' streaks fly after the galaxy first shows; COMET_CAP: at most this many;
   // WARM_MS: how long after the mount the look's shader program is compiled ahead.
   // The night look's galaxy camera: the pitch (rad) of a grazing view and the share of the plain distance it stands at.
-  const GAL_PITCH = 0.3, GAL_FILL = 0.62;
+  const GAL_PITCH = 0.3, GAL_FILL = 0.62, GAL_WIDE = 0.98, GAL_PX = 700;
+  // GAL_WIDE: the most of the stage's width the galaxy's outer ring may span; GAL_PX: the ring's width in px under which the galaxy
+  // counts as small on screen (a phone): the suns' glow shrinks with it, and the motes' alpha with its square (the same dots a
+  // smaller area would add up to white)
   // The night look's galaxy extras: GAL_MOTES (orbit motes: points a few steps behind each page on its own orbit, so rings and
   // belts show in the turning; budget by Quality tier, perPage steps = budget over pages within min and max, arc: the angle
   // (rad) the steps of one page cover behind it (each step is a time of arc / (steps x its speed) ago, so every orbit fills),
@@ -87,8 +90,37 @@
   // quad's size in system radii (wider, so the clouds overlap), HAZE_A: the most alpha a haze reaches; BOX_HALF: the centre
   // box's half edge as a share of the inner ring's radius, BOX_SPIN rad a second, BOX_FLAP the open flap's angle (deg)
   const GAL_MOTES = { budget: { low: 6000, balanced: 20000, high: 40000 }, min: 8, max: 160, arc: 4.5, radial: 0.03, vertical: 0.01,
-    size: 1.4, alpha: 0.5, perPage: (budget, n) => Math.max(GAL_MOTES.min, Math.min(GAL_MOTES.max, Math.floor(budget / Math.max(1, n)))) };
+    size: 1.4, alpha: 0.5, cells: 160, cap: 12,
+    perPage: (budget, n) => Math.max(GAL_MOTES.min, Math.min(GAL_MOTES.max, Math.floor(budget / Math.max(1, n)))),
+    // The share of each mote to keep (0-1, page-major: the m steps of page i at i * M + m - 1). The motes of a crowded spot add up to
+    // a white blob (the nearest system holds a big topic in a small disk, a big belt rings the centre), so the motes are counted in a
+    // grid of cells x cells over the orbits' extent, each where it sits at time 0, and a cell holding more than cap keeps cap of them.
+    gain(orb, n, M) {
+      const g = new Float32Array(n * M).fill(1), at = new Int32Array(n * M);
+      let ext = 1e-9;
+      for (let i = 0; i < n; i++) ext = Math.max(ext, Math.abs(orb[6 * i]) + orb[6 * i + 3], Math.abs(orb[6 * i + 2]) + orb[6 * i + 3]);
+      const C = GAL_MOTES.cells, w = C / (2 * ext), count = new Int32Array(C * C);
+      for (let i = 0, o = 0; i < n; i++) {
+        const b = 6 * i;
+        for (let m = 1; m <= M; m++, o++) {
+          const a = orb[b + 4] - m * GAL_MOTES.arc / M;
+          const x = Math.min(C - 1, Math.max(0, Math.floor((orb[b] + Math.cos(a) * orb[b + 3] + ext) * w)));
+          const z = Math.min(C - 1, Math.max(0, Math.floor((orb[b + 2] + Math.sin(a) * orb[b + 3] + ext) * w)));
+          count[at[o] = z * C + x]++;
+        }
+      }
+      for (let o = 0; o < n * M; o++) g[o] = Math.min(1, GAL_MOTES.cap / count[at[o]]);
+      return g;
+    } };
   const GAL_STAR = 0.55;  // a night-look star is this share of a square's size
+  // A system cut to a disk smaller than its pages need (the nearest one: the rings round the centre leave it little room) packs its
+  // squares into one white blob, so its pages draw smaller: below `keep` of the radius its pages' own count asks for, a page loses
+  // 1 - R / (Rneeded x keep) of its size, at most `max` (the shader's share goes in the page's class float, as `code` times it, under
+  // 0.5, so a class test of the shader still reads it as an ordinary page); under 1 px a square stays 1 px and fades by its area.
+  // share(r, n, c, few): the size share a page of a system of n pages and radius r loses, c and few the layout's radius per sqrt(page)
+  // and its page floor (GALAXY.K).
+  const GAL_CROWD = { keep: 0.6, max: 0.8, code: 0.45,
+    share: (r, n, c, few) => Math.min(GAL_CROWD.max, Math.max(0, 1 - r / (c * Math.sqrt(Math.max(n, few))) / GAL_CROWD.keep)) };
   const GAL_HAZE_NIGHT = 3, HAZE_A = 0.08, BOX_HALF = 0.5, BOX_FLAP = 110;
   const GAL_RINGS = 4, GAL_HAZE = 1.4, GAL_UNIT = 12, SUN_PX = [10, 26], COMET_MS = 3000, COMET_CAP = 96, WARM_MS = 1500;
   // peel and spread: a lobe slides out from the brain's centre by up to PEEL of its radius, on a spring
@@ -646,7 +678,11 @@ void main() {
   float coc = uSprite == 1 ? 0.0 : clamp(abs(c.w - uDof.x) / uDof.y, 0.0, 1.0) * uDof.z, ck = 1.0 + 1.5 * coc;
   s *= (1.0 + aFx.w * (uSprite == 0 && uSq > 0.5 ? 0.5 : 1.0) + fl + 0.35 * wave) * ck;  // a hovered square grows 1.5 times, not 2
   float galA = 1.0;
-  vSun = uSprite == 0 && aGal > 0.5 && aGal < 1.5 ? uMorph : 0.0;  // a sun's body: the galaxy takes its cell ring away
+  if (uSprite == 0 && uSq > 0.5 && uMorph > 0.0 && aGal < 0.5) {  // a crowded system's page: smaller, and under 1 px fainter by its area
+    s *= 1.0 - aGal / ${GAL_CROWD.code} * uMorph;
+    if (s < 1.0) { galA *= s * s; s = 1.0; }
+  }
+  vSun =uSprite == 0 && aGal > 0.5 && aGal < 1.5 ? uMorph : 0.0;  // a sun's body: the galaxy takes its cell ring away
   if (uSprite == 0 && uMorph > 0.0 && aGal > 0.5) {
     vec2 g = aGal < 1.5 ? vec2(1.7, 1.0) : aGal < 2.5 ? vec2(0.6, 0.6) : aGal < 3.5 ? vec2(0.8, 0.4) : vec2(0.8, 0.65);
     s *= mix(1.0, g.x, uMorph);
@@ -736,7 +772,7 @@ void main() {
   // becomes (the rings' scale in quad units, rings, haze alpha, ring alpha).
   const GAL_VS = `#version 300 es
 layout(location=0) in vec2 aCorner; layout(location=1) in vec4 aS; layout(location=2) in vec4 aI; layout(location=3) in vec4 aCol;
-uniform mat4 uVP; uniform vec2 uView; uniform float uDpr, uRefZ, uComet, uHazeK; uniform int uKind;
+uniform mat4 uVP; uniform vec2 uView; uniform float uDpr, uRefZ, uComet, uHazeK, uSunK; uniform int uKind;
 ${GAL_FN}
 out vec2 vUV; out vec4 vCol, vI; out float vSeed;
 void main() {
@@ -749,7 +785,7 @@ void main() {
     vCol.a = 1.0;
   } else if (uKind == 1) {
     c = uVP * vec4(aS.xyz, 1.0);
-    c.xy += aCorner * aS.w * clamp(uRefZ / c.w, 0.75, 1.6) * uDpr * 2.0 / uView * c.w;
+    c.xy += aCorner * aS.w * uSunK * clamp(uRefZ / c.w, 0.75, 1.6) * uDpr * 2.0 / uView * c.w;
   } else {
     float p = clamp((uComet - aI.x) / 0.5, 0.0, 1.0);
     vec3 head = galaxyAt(aS.x, uGT) + aS.yzw * pow(1.0 - p, 3.0);
@@ -1247,7 +1283,7 @@ void main() {
         gl.uniform1f(mu.uArc, GAL_MOTES.arc);
         gl.uniform1f(mu.uM, moteM);
         gl.uniform1f(mu.uSize, GAL_MOTES.size);
-        gl.uniform1f(mu.uAlpha, GAL_MOTES.alpha);
+        gl.uniform1f(mu.uAlpha, GAL_MOTES.alpha * F.galK * F.galK);
         gl.uniform1f(mu.uRad, GAL_MOTES.radial);
         gl.uniform1f(mu.uVert, GAL_MOTES.vertical);
         gl.uniform1i(mu.uOrb, 4);
@@ -1270,6 +1306,7 @@ void main() {
         gl.uniform3fv(gu.uInk, C.label || C.node);
         gl.uniform3fv(gu.uHaze, F.haze || C.node);
         gl.uniform1f(gu.uHazeK, F.hazeK);
+        gl.uniform1f(gu.uSunK, F.galK);
         gl.uniform1f(gu.uHazeA, F.hazeA);
         gl.uniform1f(gu.uLanes, F.squares);
         gal.forEach((g, kind) => {
@@ -3227,6 +3264,27 @@ void main() {
     // v4 overview: the camera spec's direction, at the distance where the brain (the shell's outline and
     // a sample of the arranged pages) fills `fill` of the stage height (and at most 92 % of its width),
     // centred, then nudged right. fill 0 is v3's camera.
+    // The least distance (not under d0) at which the galaxy's outer ring, GAL_SPAN brain radii round the centre, seen from yaw and pitch,
+    // spans at most GAL_WIDE of the stage width: a tall narrow stage (a phone) would crop a disk that a wide one shows whole.
+    function galaxyWidthFit(yaw, pitch, d0) {
+      const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), rg = GAL_SPAN * Rb;
+      const wide = (d) => {
+        let x0 = Infinity, x1 = -Infinity;
+        for (let k = 0; k < 32; k++) {
+          const vx = Math.cos(k * TAU / 32) * rg, vz = Math.sin(k * TAU / 32) * rg;
+          const z1 = vx * sy + vz * cy, zc = d - z1 * cp;
+          if (zc < ZN) return Infinity;
+          const X = (vx * cy - vz * sy) * focal / zc;
+          if (X < x0) x0 = X; if (X > x1) x1 = X;
+        }
+        return x1 - x0;
+      };
+      if (wide(d0) <= GAL_WIDE * W) return d0;
+      let a = d0, b = d0 * 2;
+      while (wide(b) > GAL_WIDE * W && b < 1e3) b *= 2;
+      for (let it = 0; it < 30; it++) { const m = (a + b) / 2; if (wide(m) > GAL_WIDE * W) a = m; else b = m; }
+      return b;
+    }
     function rehome() {
       if (!W || !H) return;
       const half = Math.min(FOV / 2, Math.atan(Math.tan(FOV / 2) * W / H)), fit = Math.max(DIST_MIN, OR / Math.sin(half) * 1.02);
@@ -3269,7 +3327,8 @@ void main() {
       }
       Object.assign(HB, home);
       const night = crisp(style);  // the night look sees the disk at a grazing angle, a little closer
-      Object.assign(HG, { yaw: 0.9, pitch: night ? GAL_PITCH : 0.75, dist: Math.max(DIST_MIN, GAL_SPAN * Rb / Math.sin(half) * (night ? GAL_FILL : 1.02)), tx: ctr[0], ty: ctr[1], tz: ctr[2] });
+      const gy = 0.9, gp = night ? GAL_PITCH : 0.75, gd = Math.max(DIST_MIN, GAL_SPAN * Rb / Math.sin(half) * (night ? GAL_FILL : 1.02));
+      Object.assign(HG, { yaw: gy, pitch: gp, dist: Math.max(gd, galaxyWidthFit(gy, gp, gd)), tx: ctr[0], ty: ctr[1], tz: ctr[2] });
       if (inGalaxy()) Object.assign(home, HG);
       maxDist = Math.max(DIST_MAX, home.dist * 1.3);
     }
@@ -3455,7 +3514,7 @@ void main() {
         shell: V3 ? 0.12 : small ? 0.45 : 0.28, shellK: (1 - (1 - SPOT_DIM) * growK(t))
           * (V3 ? outside(eye) * (0.25 + 0.75 * Math.max(0, Math.min(1, (cam.dist - 1) / 1.6))) : 1) * (1 - morph),
         glassK: V3 ? SV.glass : 1, rimK: V3 ? SV.rim * 0.9 : 0, conK: V3 ? SV.contour * 0.5 : 0, dustK: V3 ? SV.dust : 0,
-        squares: crisp(style) ? 1 : 0, sqSize: SQSIZE, haze: crisp(style) ? HAZE_RGB[style.haze] : null, hazeK: crisp(style) ? GAL_HAZE_NIGHT : GAL_HAZE, hazeA: HAZE_A, draw: reduced ? 1 : Math.min(1, Math.max(0, (t - rayT0) / RAY_MS)), box: boxAt(), night: SV.night, dustCap: SV.cap, lift: 1 - SV.night, twinkle: reduced ? 0 : 1,
+        squares: crisp(style) ? 1 : 0, galK: Math.min(1, 2 * GAL_SPAN * Rb * focal / cam.dist / GAL_PX), sqSize: SQSIZE, haze: crisp(style) ? HAZE_RGB[style.haze] : null, hazeK: crisp(style) ? GAL_HAZE_NIGHT : GAL_HAZE, hazeA: HAZE_A, draw: reduced ? 1 : Math.min(1, Math.max(0, (t - rayT0) / RAY_MS)), box: boxAt(), night: SV.night, dustCap: SV.cap, lift: 1 - SV.night, twinkle: reduced ? 0 : 1,
         tint: [SV.t0 / 255, SV.t1 / 255, SV.t2 / 255], deep: V3 ? SV.deep : 0, bloom: V3 ? SV.bloom : 1, vig: V3 ? SV.vig : 0,
         contours: small && !V3, look: V3 ? LOOK3 : LOOK2,
         sizeU: sizeU(), hubK: V3 ? SV.hubK : 1, nodeK: V3 ? SV.nodeK : 1, dof: [sq ? sq[2] : cam.dist, Rb * 0.9, V3 ? SV.dof * (1 - morph) : 0], glow: V3 ? SV.glow : 1,
@@ -3575,6 +3634,9 @@ void main() {
     // The galaxy's orbits, once: GALAXY.layout over the pages, the stem's websites (its halo) and the links the brain
     // counted, its units fitted to GAL_SPAN brain radii round the brain's centre (the halo included).
     let boxHalf = 0, nightKey = '';
+    // The screen boxes the host's own overlays take on the stage (its title, the full view's key strip), [x0, y0, x1, y1] in the box:
+    // every label counts them as already placed, so a name never sits on one
+    let keepOut = [];
     // The night look's galaxy extras, built once the orbits exist and again when the tier or the look changes: the orbit motes
     // (page, steps behind, seed; seeded) and the centre box; none for the other looks.
     function syncNight() {
@@ -3583,9 +3645,15 @@ void main() {
       if (key === nightKey) return;
       nightKey = key;
       if (!on) { R.setMotes(null, 0); R.setBox([]); return; }
-      const M = GAL_MOTES.perPage(GAL_MOTES.budget[style.quality], N), data = new Float32Array(N * M * 3), rnd = seeded(0x51ed270b);
-      for (let i = 0, o = 0; i < N; i++) for (let m = 1; m <= M; m++) { data[o++] = i; data[o++] = m; data[o++] = rnd(); }
-      R.setMotes(data, M);
+      const M = GAL_MOTES.perPage(GAL_MOTES.budget[style.quality], N), keep = GAL_MOTES.gain(ORB, N, M), rnd = seeded(0x51ed270b);
+      const all = new Float32Array(N * M * 3);
+      let k = 0;
+      for (let i = 0, q = 0; i < N; i++) for (let m = 1; m <= M; m++, q++) {
+        const seed = rnd(), pick = rnd();
+        if (pick >= keep[q]) continue;
+        all[k++] = i; all[k++] = m; all[k++] = seed;
+      }
+      R.setMotes(all.slice(0, k), M);
       R.setBox(boxLines(boxHalf));
     }
     // an open box in crease grey: the cube's twelve edges but the top face, whose back edge is the hinge of a flap swung open
@@ -3647,8 +3715,10 @@ void main() {
         cls[lay.sun[q]] = 1;
       }
       const sunLobe = [...sunOf.keys()], count = { belt: 0, drift: 0, halo: 0 };
+      const crowd = (q) => GAL_CROWD.share(lay.sys[5 * q + 3], lay.count[q], GALAXY.K.c, GALAXY.K.few);
       for (let i = 0; i < N; i++) {
         if (lay.who[i] >= 2) { if (!cls[i]) cls[i] = lay.who[i]; count[['belt', 'drift', 'halo'][lay.who[i] - 2]]++; }
+        else if (!cls[i] && LOBE[i] < nL && sunOf.has(LOBE[i])) cls[i] = GAL_CROWD.code * crowd(LOBE[i]);
         if (still || reduced || !lay.comet[i] || nComets >= COMET_CAP || !visible(i)) continue;
         const an = i * 2.399963, len = 0.8 * Rb;  // a start place out along a golden-angle bearing, a little above the plane
         comets.set([i, Math.cos(an) * len, 0.45 * len, Math.sin(an) * len, (i * 0.6180339 % 1) * 0.5], GAL_UNIT * nComets++);
@@ -3773,7 +3843,7 @@ void main() {
         }
       });
       for (; j < LABELS; j++) { lobePl[j].g.style.display = 'none'; lobePl[j].k = -1; leads[j].style.display = 'none'; }
-      const boxes = [], at = (i) => (i >= 0 && i < N ? proj(at3(i, 0), at3(i, 1), at3(i, 2)) : null);
+      const boxes = keepOut.slice(), at = (i) => (i >= 0 && i < N ? proj(at3(i, 0), at3(i, 1), at3(i, 2)) : null);
       const fits = (r) => !boxes.some((b) => r[0] < b[2] && r[2] > b[0] && r[1] < b[3] && r[3] > b[1]);
       // the galaxy: only a sun carries its topic's name (largest topics first, as the Labels setting allows), fading in
       // with the morph; the topic plates the brain's margin columns use are free while it shows
@@ -4860,14 +4930,16 @@ void main() {
     function resize() {
       const w = box.clientWidth, h = box.clientHeight, r = Math.min(QUALITY[style.quality].dpr, window.devicePixelRatio || 1);
       if (w === W && h === H && r === dpr) return;
-      // at the overview the camera re-frames for the new size; elsewhere it stays put
-      const atHome = camSet && !anim && CAM.every((k) => Math.abs(cam[k] - home[k]) < 1e-3);
+      // at the overview the camera re-frames for the new size; elsewhere it keeps its direction and target and the zoom it had
+      // relative to the overview's fit (the idle turn leaves the overview, so a stage that grows or narrows must still fit)
+      const atHome = camSet && !anim && CAM.every((k) => Math.abs(cam[k] - home[k]) < 1e-3), fit0 = home.dist;
       W = w; H = h; dpr = r;
       focal = H / 2 / Math.tan(FOV / 2);
       R.resize(w, h, r);
       if (W && H) {
         rehome();
         if (!camSet || atHome) { Object.assign(cam, home); camSet = true; }
+        else if (!anim && fit0 > 0) cam.dist = clampDist(cam.dist * home.dist / fit0);
       }
       invalidate();
     }
@@ -4955,6 +5027,12 @@ void main() {
       get faintRays() { return faintIds.slice(); },
       // the pages the last frame named with a hub callout, for tests
       get callouts() { return calloutIds.slice(); },
+      // the host's overlays on the stage that labels keep off (see keepOut); anything but four finite numbers is dropped
+      setKeepOut(list) {
+        keepOut = (Array.isArray(list) ? list : []).filter((r) => Array.isArray(r) && r.length === 4 && r.every(Number.isFinite)).map((r) => r.slice());
+        invalidate();
+      },
+      get keepOut() { return keepOut.map((r) => r.slice()); },  // for tests
       // the orbit motes built for the galaxy (night look), for tests
       get motes() { return R.motes || 0; },
       // the text of the title plate beside the pointed-at page (null when none shows: the host's card names it), for tests
@@ -5230,5 +5308,5 @@ void main() {
   }
 
   window.KeepfoldBrain = { mount, STYLE_SCHEMA, PRESETS, DEFAULT_STYLE, GROWTH, GALAXY, LENS, MORPH, CALLOUT, MEMORY,
-    mergeStyle, QUALITY, LOOK: { crisp, dustCap: dustCapOf }, GYRI, GAL_MOTES, dustOf };
+    mergeStyle, QUALITY, LOOK: { crisp, dustCap: dustCapOf }, GYRI, GAL_MOTES, GAL_CROWD, dustOf };
 })();

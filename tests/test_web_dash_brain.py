@@ -2894,3 +2894,107 @@ def test_the_hover_card_is_a_compact_dark_tag_of_a_title_and_one_meta_line(tmp_p
     assert re.fullmatch(r"Concept, \d+ links?, touched 3 days ago", c["lines"][1]), c["lines"]
     assert c["glyph"] and len(c["lines"]) == 3  # the concept's state line stays
     assert (c["bg"], c["border"], c["radius"]) == ("rgba(14, 14, 14, 0.92)", ["1px", "rgb(42, 42, 42)"], "6px")
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+@pytest.mark.parametrize("view", ["brain", "galaxy"])
+@pytest.mark.parametrize("size", [(1440, 900), (390, 844)], ids=["desktop", "phone"])
+def test_the_full_view_fits_the_whole_brain_and_the_whole_galaxy_in_the_stage_whatever_its_shape(
+    tmp_path, url, demo, view, size
+):
+    """The camera is fitted to the stage, not to the window the stage was first drawn in: the full view opened at one size and then
+    seen at another (a window resized, a phone turned) keeps every page inside the stage, though the idle turn has already
+    left the overview."""
+    ids = json.dumps(demo["brain"]["nodes"]["ids"])
+    box = (
+        "(() => { const r = document.querySelector('.brain-host [role=application]').getBoundingClientRect(), b = document.querySelector('.brain-host').kfBrain;"
+        f" let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const id of {ids}) {{ const s = b.screenOf(id); if (!s) continue;"
+        " x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x); y0 = Math.min(y0, s.y); y1 = Math.max(y1, s.y); }"
+        " return { w: r.width, h: r.height, x: [x0, x1], y: [y0, y1], view: b.view() }; })()"
+    )
+    to_view = [click("[data-view='galaxy']"), U("morph", f"{CTL}.morph === 1", 4000), wait(1500)] if view == "galaxy" else []
+    out = run(
+        tmp_path,
+        url,
+        [READY, U("b", BRAIN), tab("brain"), until("!!document.querySelector('.stage-title')"), wait(1500)]
+        + to_view
+        + [key("e", "KeyE", 69), U("full", FULL), wait(900)]
+        + [{"op": "viewport", "w": size[0], "h": size[1]}, wait(1500), E("box", box)],
+        init=app(demo),
+    )
+    b = out["by"]["box"]
+    assert b["view"] == view and abs(b["w"] - size[0]) < 24 and b["h"] > 0.8 * size[1]  # the stage fills the window
+    assert 0 <= b["x"][0] and b["x"][1] <= b["w"], b  # no page cropped at either side
+    assert 0 <= b["y"][0] and b["y"][1] <= b["h"], b
+    clean(out)
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_stage_title_and_the_key_strip_are_told_to_the_engine_and_no_label_sits_on_them(tmp_path, url, demo):
+    """The engine holds the boxes of the stage title and (in the full view) the key strip, in its own coordinates, so labels keep
+    off them; a box handed in by hand moves a name that sat there."""
+    names = (
+        "(() => { const b = document.querySelector('.brain-host [role=application]').getBoundingClientRect();"
+        " return [...document.querySelectorAll('.brain-host [role=application] svg g')].filter((g) => g.style.display !== 'none' && g.querySelector(':scope > text'))"
+        ".map((g) => { const r = g.querySelector(':scope > text').getBoundingClientRect(); return [r.left - b.left, r.top - b.top, r.right - b.left, r.bottom - b.top, g.textContent]; }); })()"
+    )
+    own = (
+        "(() => { const b = document.querySelector('.brain-host [role=application]').getBoundingClientRect(), pad = 8;"
+        " const text = (el) => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), rg = document.createRange(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;"
+        "   for (let n = w.nextNode(); n; n = w.nextNode()) { if (!n.textContent.trim()) continue; rg.selectNodeContents(n); const r = rg.getBoundingClientRect(); x0 = Math.min(x0, r.left); y0 = Math.min(y0, r.top); x1 = Math.max(x1, r.right); y1 = Math.max(y1, r.bottom); }"
+        "   return [x0 - b.left - pad, y0 - b.top - pad, x1 - b.left + pad, y1 - b.top + pad]; };"
+        " return ['.stage-title', '.full-hints'].map((s) => { const e = document.querySelector(s); return e && text(e); }); })()"
+    )
+    out = run(
+        tmp_path,
+        url,
+        [READY, U("b", BRAIN), tab("brain"), until("!!document.querySelector('.stage-title')"), wait(1500)]
+        + [click("[data-view='galaxy']"), U("morph", f"{CTL}.morph === 1", 4000), wait(1500)]
+        + [E("normal", f"[{CTL}.keepOut, {own}]")]
+        + [key("e", "KeyE", 69), U("full", FULL), wait(1200), E("full", f"[{CTL}.keepOut, {own}]"), E("names", names)],
+        init=app(demo),
+    )
+    (told, want), (full_told, full_want) = out["by"]["normal"], out["by"]["full"]
+    assert len(told) == 1 and told[0] == pytest.approx(want[0], abs=1.5)  # the title alone on the normal stage
+    assert told[0][2] - told[0][0] < 0.5 * 783  # its text, not the block as wide as the stage
+    assert len(full_told) == 2 and all(a == pytest.approx(b, abs=1.5) for a, b in zip(full_told, full_want, strict=True))  # and the strip in the full view
+    for x0, y0, x1, y1, text in out["by"]["names"]:
+        for b in full_told:
+            assert not (x0 < b[2] and x1 > b[0] and y0 < b[3] and y1 > b[1]), (text, [x0, y0, x1, y1], b)
+    clean(out)
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_a_box_handed_to_the_engine_moves_the_name_that_sat_in_it(tmp_path, url, demo):
+    """A box over a sun's name takes the name off the stage (it has no other place); only boxes of four numbers are kept."""
+    names = (
+        "const names = () => { const b = document.querySelector('.brain-host [role=application]').getBoundingClientRect();"
+        " return [...document.querySelectorAll('.brain-host [role=application] svg g')].filter((g) => g.style.display !== 'none' && g.querySelector(':scope > text'))"
+        ".map((g) => { const r = g.querySelector(':scope > text').getBoundingClientRect(); return [r.left - b.left, r.top - b.top, r.right - b.left, r.bottom - b.top, g.textContent]; }); };"
+    )
+    hand = (
+        "(async () => { " + names + f" const b = {CTL}; b.setSpin(false); await new Promise((r) => setTimeout(r, 600)); const before = names();"
+        " if (!before.length) return { before };"
+        " const [x0, y0, x1, y1] = before[0];"
+        " b.setKeepOut([[x0 - 2, y0 - 2, x1 + 2, y1 + 2], [1, 2, 'x', 4], null, 'a']);"
+        " await new Promise((r) => setTimeout(r, 500));"
+        " return { before, kept: b.keepOut, box: [x0 - 2, y0 - 2, x1 + 2, y1 + 2], after: names() }; })()"
+    )
+    out = run(
+        tmp_path,
+        url,
+        [READY, U("b", BRAIN), tab("brain"), until("!!document.querySelector('.stage-title')"), wait(1500)]
+        + [click("[data-view='galaxy']"), U("morph", f"{CTL}.morph === 1", 4000), wait(1500), E("hand", hand)],
+        init=app(demo),
+    )
+    h = out["by"]["hand"]
+    assert h["before"], "the galaxy shows at least one sun name"
+    assert h["kept"] == [h["box"]]
+    x0, y0, x1, y1 = h["box"]
+    for a0, b0, a1, b1, text in h["after"]:
+        assert not (a0 < x1 and a1 > x0 and b0 < y1 and b1 > y0), text
+    assert len(h["after"]) < len(h["before"])
+    clean(out)

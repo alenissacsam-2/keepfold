@@ -58,6 +58,47 @@ let host: HTMLElement | null = null;
 const slots: { home: HTMLElement | null; brain: HTMLElement | null } = { home: null, brain: null };
 export const ctl = (): Ctl | null => brain;
 export const hostEl = (): HTMLElement | null => host;
+
+/* ---- the stage's own overlays ---- */
+// The boxes the engine keeps its labels off: the stage title and, in the full view, the key strip. Told to the engine in the
+// engine's own box coordinates whenever one of them (or the stage) changes size or place.
+const KEEP_OUT = ['.stage-title', '.full-hints'], KEEP_PAD = 8;
+/** The box of an element's text, not of its block (the title's lines are blocks as wide as the stage). */
+function textBox(el: Element): DOMRect | null {
+  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), range = document.createRange();
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    if (!n.textContent?.trim()) continue;
+    range.selectNodeContents(n);
+    const r = range.getBoundingClientRect();
+    if (r.width && r.height) { x0 = Math.min(x0, r.left); y0 = Math.min(y0, r.top); x1 = Math.max(x1, r.right); y1 = Math.max(y1, r.bottom); }
+  }
+  return x0 < x1 ? new DOMRect(x0, y0, x1 - x0, y1 - y0) : null;
+}
+export function syncKeepOut() {
+  const box = host?.querySelector('[role=application]');
+  if (!brain || !box || typeof brain.setKeepOut !== 'function') return;
+  const b = box.getBoundingClientRect(), rects: number[][] = [];
+  for (const sel of KEEP_OUT) {
+    const el = document.querySelector(sel), r = el && textBox(el);
+    if (r) rects.push([r.left - b.left - KEEP_PAD, r.top - b.top - KEEP_PAD, r.right - b.left + KEEP_PAD, r.bottom - b.top + KEEP_PAD]);
+  }
+  brain.setKeepOut(rects);
+}
+/** Keep the engine told while `el` (an overlay) is on the stage; the returned function stops and tells it the overlay is gone. */
+export function watchKeepOut(el: Element): () => void {
+  const ro = new ResizeObserver(syncKeepOut);
+  ro.observe(el);
+  window.addEventListener('resize', syncKeepOut);
+  document.fonts?.addEventListener('loadingdone', syncKeepOut); // the title's serif arrives after the first paint and changes its width
+  syncKeepOut();
+  return () => {
+    ro.disconnect();
+    window.removeEventListener('resize', syncKeepOut);
+    document.fonts?.removeEventListener('loadingdone', syncKeepOut);
+    queueMicrotask(syncKeepOut);
+  };
+}
 const home = (): Home | null => dash.get().home;
 const model = (): Model | null => { const h = home(); return h ? modelOf(h) : null; };
 const frames = (n: number) => new Promise<void>((r) => { const f = (k: number) => (k ? requestAnimationFrame(() => f(k - 1)) : r()); f(n); });
@@ -167,6 +208,7 @@ function mount(keep?: Keep): Ctl | null {
   document.body.dataset.brainRenderer = brain.renderer;
   syncFromBrain();
   bs.set({ style: brain.style || {}, mounted: bs.get().mounted + 1, tip: null, pick: null, lobePick: null, today: null });
+  syncKeepOut();
   applyFilter();
   faintToday();
   return brain;
@@ -207,6 +249,7 @@ export function placeBrain(slot: HTMLElement, where: 'home' | 'brain') {
   brain.setView(where === 'brain' ? bs.get().engineView : 'brain', true); // Home's brain is the brain, the tab's has the look the switch chose
   brain.setArchive(where === 'brain' && bs.get().archive); // the unsorted-chat ring stays off on Home
   brain.resize();
+  syncKeepOut();
   if (where === 'home') growCheck();
 }
 export const slotGone = (where: 'home' | 'brain', el: HTMLElement) => {
@@ -579,6 +622,7 @@ export function setFull(on: boolean, back = true) {
   if (on === s.full || (on && (s.view !== '3d' || s.failed || !brain || route.get().current !== 'brain'))) return;
   if (!on) setDrawer(false);
   bs.set({ full: on });
+  requestAnimationFrame(syncKeepOut); // the stage changes shape with the next layout
   inertBehind(on);
   bs.set({ tip: null });
   if (on) focusEl('.brain-host [role=application]');

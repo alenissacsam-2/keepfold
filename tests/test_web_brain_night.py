@@ -206,8 +206,8 @@ def test_callouts_are_two_lines_on_a_short_leader_and_at_most_eight(tmp_path, ur
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_the_galaxy_has_orbit_motes_by_tier_for_the_night_look_only(tmp_path, url, demo):
-    """The night look's galaxy holds pages x steps motes (the tier's budget over the pages, 8 to 160 steps, only while a look
-    that draws them is set); another look holds none; no error from the new shaders."""
+    """The night look's galaxy holds at most pages x steps motes (the tier's budget over the pages, 8 to 160 steps; a crowded spot
+    keeps fewer), only while a look that draws them is set; another look holds none; no error from the new shaders."""
     n = len(demo["brain"]["nodes"]["ids"])
 
     def steps_of(budget: int) -> int:
@@ -230,9 +230,9 @@ def test_the_galaxy_has_orbit_motes_by_tier_for_the_night_look_only(tmp_path, ur
         init=app(demo),
     )
     v = out["by"]
-    assert v["balanced"] == n * steps_of(20000)
-    assert v["low"] == n * steps_of(6000) and v["high"] == n * steps_of(40000)
+    assert 0 < v["balanced"] <= n * steps_of(20000)
+    assert 0 < v["low"] <= n * steps_of(6000) and 0 < v["high"] <= n * steps_of(40000)
     assert v["golgi"] == 0
     budget = {"low": 6000, "balanced": 20000, "high": 40000}[v["dusk"][2]]
-    assert v["dusk"][1] == "violet" and v["dusk"][0] == n * steps_of(budget)  # back to a night look: motes again
+    assert v["dusk"][1] == "violet" and 0 < v["dusk"][0] <= n * steps_of(budget)  # back to a night look: motes again
     clean(out)
