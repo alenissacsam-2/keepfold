@@ -462,13 +462,13 @@ def test_the_trace_compare_and_warning_page(tmp_path, url):
             typ("#xray-cmp-prompt", "car motor"),
             ev(SHOW),
             click("#xray-cmp-b"),
-            until("!!document.querySelector('.select-item')"),
+            until("!!document.querySelector('.select-popup[data-open] .select-item')"),
             click(".select-item:nth-child(1)"),
             wait(250),
             ev(SHOW),
             ev(SELECTS),  # the same app twice
             click("#xray-cmp-b"),
-            until("!!document.querySelector('.select-item')"),
+            until("!!document.querySelector('.select-popup[data-open] .select-item')"),
             click(".select-item:nth-child(2)"),
             wait(250),
             ev(SHOW),
@@ -858,7 +858,10 @@ def test_an_app_with_no_name_the_chip_tooltips_and_the_rule_limit(tmp_path, url)
             key("Escape", "Escape", 27),
             until_skip("!document.querySelector('.tip')", 3000),
             ev(TIP),  # dismissable with Escape (WCAG 1.4.13)
-            ev("document.querySelector('#xray-app-2 .chip').focus(); 0"),
+            # focus() on the chip that already has focus opens nothing: leave it first
+            ev(
+                "document.activeElement.blur(); document.querySelector('#xray-app-2 .chip').focus(); 0"
+            ),
             until("!!document.querySelector('.tip')"),
             key("Tab", "Tab", 9),
             wait(300),
@@ -872,7 +875,7 @@ def test_an_app_with_no_name_the_chip_tooltips_and_the_rule_limit(tmp_path, url)
             wait(300),
             # Compare: the unnamed app is a choice like any other
             click("#xray-cmp-b"),
-            until("!!document.querySelector('.select-item')"),
+            until("!!document.querySelector('.select-popup[data-open] .select-item')"),
             ev("[...document.querySelectorAll('.select-item')].map((i) => i.textContent)"),
             click(".select-item:nth-child(3)"),
             wait(250),
@@ -1063,7 +1066,7 @@ def test_a_result_unfolds_and_under_reduced_motion_no_animation_runs_after_any_a
         wait(400),
         none,
         click("#xray-cmp-b"),
-        until("!!document.querySelector('.select-item')"),
+        until("!!document.querySelector('.select-popup[data-open] .select-item')"),
         wait(300),
         none,
         key("Escape", "Escape", 27),
@@ -1176,14 +1179,19 @@ def test_the_open_states_pass_axe_in_light_and_dark(tmp_path, url):
         (
             "chip tooltip",
             [
-                ev("document.querySelector('#xray-app-0 .chip[aria-disabled=true]').focus(); 0"),
+                # hover: after earlier clicks a script focus() is not focus-visible, and a tooltip opens on that only
+                {"op": "move", "sel": "#xray-app-0 .chip[aria-disabled=true]"},
                 until("!!document.querySelector('.tip')"),
             ],
-            [ev("document.activeElement.blur(); 0"), wait(200)],
+            [{"op": "moveaway"}, until_skip("!document.querySelector('.tip')"), wait(200)],
         ),
         (
             "select list",
-            [click("#xray-cmp-a"), until("!!document.querySelector('.select-item')"), wait(300)],
+            [
+                click("#xray-cmp-a"),
+                until("!!document.querySelector('.select-popup[data-open] .select-item')"),
+                wait(300),
+            ],
             [key("Escape", "Escape", 27), wait(300)],
         ),
     ]:

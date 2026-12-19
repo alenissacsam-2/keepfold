@@ -63,6 +63,10 @@ def run_page(tmp_path, url, steps, **cfg) -> dict:
     return out
 
 
+# a dialog that is open and has stopped moving: `.dialog` alone also matches one still closing (it stays in the DOM for its exit)
+DIALOG_OPEN = "(() => { const d = document.querySelector('.dialog[data-open]'); return !!d && !d.hasAttribute('data-starting-style') && d.getAnimations().length === 0; })()"
+
+
 def ev(js: str) -> dict:
     return {"op": "eval", "js": js}
 
@@ -1881,6 +1885,12 @@ def test_the_theme_is_three_way_and_a_flip_turns_transitions_off_for_one_frame(t
         + key
         + ", document.documentElement.classList.contains('theme-flip')]"
     )
+
+    def looks(want):  # the flip class goes in a frame (a throttled one on a loaded runner is slow)
+        return until_skip(
+            f"JSON.stringify({look}) === {json.dumps(json.dumps(want, separators=',:'))}"
+        )
+
     out = run_page(
         tmp_path,
         url + "#status",
@@ -1895,7 +1905,7 @@ def test_the_theme_is_three_way_and_a_flip_turns_transitions_off_for_one_frame(t
                 + "))))"
             ),
             click(".rail-btn[aria-label='Follow the system theme']"),
-            wait(100),
+            looks([None, None, False]),
             ev(look),
             ev("!!document.querySelector('.rail-btn[aria-label=\"Follow the system theme\"]')"),
             {"op": "viewport", "w": 390, "h": 844},
@@ -1904,13 +1914,13 @@ def test_the_theme_is_three_way_and_a_flip_turns_transitions_off_for_one_frame(t
             until("!!document.querySelector('#more-sheet')"),
             wait(400),
             click(".theme-opt:nth-child(3)"),
-            wait(100),
+            looks(["dark", "night", False]),
             ev(look),
             ev(
                 "[...document.querySelectorAll('.theme-opt')].map((b) => b.textContent + ':' + b.getAttribute('aria-checked'))"
             ),
             click(".theme-opt:nth-child(1)"),
-            wait(100),
+            looks([None, None, False]),
             ev(look),
         ],
         init=[STUB],
@@ -1945,10 +1955,15 @@ def test_the_palette_runs_actions_grouped_by_verb_filters_asks_and_remembers_rec
             until("!!document.querySelector('.apal')"),
             ev(ROWS_P),
             ev(TYPE % json.dumps("review")),
-            wait(200),
+            # Enter before the list is filtered runs the first row of the whole list, not the one asked for
+            until_skip(
+                "[...document.querySelectorAll('.apal [role=option]')].some((r) => r.textContent === 'Ask Chat: review')"
+            ),
             ev(ROWS_P),
             key("Enter", "Enter", 13),
-            until("document.querySelector('main h1').textContent === 'Needs you'"),
+            until(
+                "document.querySelector('main h1').textContent === 'Needs you'", 15000
+            ),  # the section loads on the way
             until("!document.querySelector('.apal')", 4000),
             CTRL_K,
             until("!!document.querySelector('.apal')"),

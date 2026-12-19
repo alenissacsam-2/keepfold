@@ -219,7 +219,7 @@ def test_the_check_waits_a_minute_and_runs_once_a_day(mk, monkeypatch):
     calls: list[int] = []
 
     def count_mine(self, con):
-        # the patch is on the class: a store a test of this worker left open may run its own check here
+        # patched on the class: a store an earlier test left open may run its check here too
         if self.vault.root == v.root:
             calls.append(1)
         return False  # no damage
@@ -265,7 +265,7 @@ def test_a_check_that_finds_the_lock_held_stamps_once_it_is_free(mk, monkeypatch
     ran = threading.Event()
 
     def ran_mine(self, con):
-        # the patch is on the class: a store a test of this worker left open may run its own check here
+        # patched on the class: a store an earlier test left open may run its check here too
         if self.vault.root == v.root:
             ran.set()
         return False

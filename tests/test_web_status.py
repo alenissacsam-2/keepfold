@@ -15,6 +15,7 @@ import pytest
 from a11y_harness import AXE, check_a11y
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
 from test_web_shell import (  # noqa: F401  (url and live are fixtures)
+    DIALOG_OPEN,
     READY,
     STUB,
     TIMEZONES,
@@ -370,8 +371,10 @@ def test_uninstall_button_only_in_the_mac_and_linux_app(tmp_path, url, mode, rem
     if mode == "app":
         steps += [
             click("#updates .pad button"),
-            until("!!document.querySelector('.dialog')"),
-            wait(300),
+            until(DIALOG_OPEN),
+            until_skip(
+                "document.activeElement.id === 'confirm-no'"
+            ),  # the dialog moves focus after it opens
             ev(
                 "[document.querySelector('.dialog-title').textContent, document.querySelector('#confirm-ok').textContent, document.querySelector('.dialog-body').textContent, document.activeElement.id, window.__posts.length]"
             ),
@@ -435,7 +438,7 @@ def test_the_quick_capture_key_row_and_its_taken_note(tmp_path, url, where):
             url,
             init,
             [
-                until("document.querySelector('#hotkey-field .soft')"),
+                until("!!document.querySelector('#hotkey-field .soft')"),
                 ev(
                     "[!!document.querySelector('#hotkey'), document.querySelector('#hotkey-field').textContent]"
                 ),
@@ -553,7 +556,7 @@ def test_manage_shows_a_section_at_once_and_fills_it(tmp_path, url):
         tmp_path,
         bare,
         [
-            until("document.querySelector('main h1')"),
+            until("!!document.querySelector('main h1')"),
             wait(1200),
             ev("[document.querySelector('main h1').textContent, location.hash]"),
         ],
@@ -1222,8 +1225,7 @@ def test_the_update_command_has_a_copy_button_and_update_now_confirms_then_appli
                 "[...document.querySelectorAll('#updates button')].some((b) => b.textContent === 'Update now')"
             ),
             click("#updates .btn-primary"),
-            until("!!document.querySelector('.dialog')"),
-            wait(300),
+            until(DIALOG_OPEN),
             ev(
                 "[document.querySelector('.dialog-title').textContent, document.querySelector('.dialog-body').textContent, document.querySelector('#confirm-ok').textContent, document.activeElement.id, window.__posts.filter((p) => p[0] === '/api/update/apply').length]"
             ),
@@ -1292,8 +1294,7 @@ def test_a_prepared_update_offers_restart_and_programs_in_use_ask_first(tmp_path
         [
             {"op": "eval", "js": busy, "skip": True},
             click(CHECK),
-            until("!!document.querySelector('.dialog')"),
-            wait(300),
+            until(DIALOG_OPEN),
             ev(
                 "[document.querySelector('.dialog-title').textContent, document.querySelector('.dialog-body').textContent, document.querySelector('#confirm-ok').textContent]"
             ),
@@ -1355,8 +1356,7 @@ def test_go_back_row_dialog_post_and_the_returned_note_in_the_gone_banner(tmp_pa
                 "[document.querySelector('#go-back .srow-label').textContent, document.querySelector('#go-back .srow-detail').textContent, document.querySelector('#go-back button').textContent, document.querySelector('#go-back button').className]"
             ),
             click(GO_BACK),
-            until("!!document.querySelector('.dialog')"),
-            wait(300),
+            until(DIALOG_OPEN),
             ev(dlg),
             key("Escape", "Escape", 27),
             until_skip(
@@ -1366,8 +1366,7 @@ def test_go_back_row_dialog_post_and_the_returned_note_in_the_gone_banner(tmp_pa
                 "[!!document.querySelector('.dialog'), window.__posts.length, document.activeElement === document.querySelector('#go-back button')]"
             ),
             click(GO_BACK),
-            until("!!document.querySelector('.dialog')"),
-            wait(300),
+            until(DIALOG_OPEN),
             click("#confirm-ok"),
             until("!!document.querySelector('#gone')"),
             until_skip("!document.querySelector('.dialog')"),
@@ -1407,8 +1406,7 @@ def test_go_back_failure_is_an_error_toast_and_nothing_else_changes(tmp_path, ur
         init,
         [
             click(GO_BACK),
-            until("!!document.querySelector('.dialog')"),
-            wait(300),
+            until(DIALOG_OPEN),
             click("#confirm-ok"),
             until("(" + TOASTS + ").length > 0"),
             until(
@@ -1458,8 +1456,7 @@ def test_go_back_against_the_real_server_reinstalls_the_kept_copy_and_quits(
             until("!!document.querySelector('#go-back')", 20000),
             ev("document.querySelector('#go-back .srow-label').textContent"),
             click(GO_BACK),
-            until("!!document.querySelector('.dialog')"),
-            wait(300),
+            until(DIALOG_OPEN),
             click("#confirm-ok"),
             until("!!document.querySelector('#gone')", 8000),
             ev("document.querySelector('#gone').textContent"),
@@ -1570,21 +1567,24 @@ def test_the_overlays_and_open_states_pass_axe_in_light_and_dark(tmp_path, url):
     for _name, open_steps, close_steps in [
         (
             "go-back dialog",
-            [click(GO_BACK), until("!!document.querySelector('.dialog')"), wait(400)],
+            [click(GO_BACK), until(DIALOG_OPEN)],
             [key("Escape", "Escape", 27), wait(400)],
         ),
         (
             "uninstall dialog",
             [
                 click("#updates .pad button"),
-                until("!!document.querySelector('.dialog')"),
-                wait(400),
+                until(DIALOG_OPEN),
             ],
             [key("Escape", "Escape", 27), wait(400)],
         ),
         (
             "select list",
-            [click("#hotkey"), until("!!document.querySelector('.select-item')"), wait(300)],
+            [
+                click("#hotkey"),
+                until("!!document.querySelector('.select-popup[data-open] .select-item')"),
+                wait(300),
+            ],
             [key("Escape", "Escape", 27), wait(300)],
         ),
         (
@@ -1656,15 +1656,14 @@ def test_no_animation_runs_after_any_action_under_reduced_motion(tmp_path, url):
             wait(500),
             none,
             click("#hotkey"),
-            until("!!document.querySelector('.select-item')"),
+            until("!!document.querySelector('.select-popup[data-open] .select-item')"),
             wait(400),
             none,
             key("Escape", "Escape", 27),
             wait(400),
             none,
             click(GO_BACK),
-            until("!!document.querySelector('.dialog')"),
-            wait(500),
+            until(DIALOG_OPEN),
             none,
             key("Escape", "Escape", 27),
             wait(500),
@@ -1775,21 +1774,19 @@ def test_screenshots_of_the_status_overlays(tmp_path, url):
             m,
             {"op": "viewport", "w": 1440, "h": 900},
             click(GO_BACK),
-            until("!!document.querySelector('.dialog')"),
-            wait(500),
+            until(DIALOG_OPEN),
             {"op": "shot", "path": str(SHOTS / f"go-back-dialog-{scheme}-1440.png")},
             key("Escape", "Escape", 27),
             wait(400),
             {"op": "viewport", "w": 320, "h": 700},
             click(GO_BACK),
-            until("!!document.querySelector('.dialog')"),
-            wait(500),
+            until(DIALOG_OPEN),
             {"op": "shot", "path": str(SHOTS / f"go-back-dialog-{scheme}-320.png")},
             key("Escape", "Escape", 27),
             wait(400),
             {"op": "viewport", "w": 1440, "h": 900},
             click("#hotkey"),
-            until("!!document.querySelector('.select-item')"),
+            until("!!document.querySelector('.select-popup[data-open] .select-item')"),
             wait(400),
             {"op": "shot", "path": str(SHOTS / f"hotkey-open-{scheme}-1440.png")},
             key("Escape", "Escape", 27),

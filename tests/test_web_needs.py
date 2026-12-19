@@ -13,6 +13,7 @@ import pytest
 from a11y_harness import check_a11y
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
 from test_web_shell import (  # noqa: F401  (url and live are fixtures)
+    DIALOG_OPEN,
     READY,
     STUB,
     click,
@@ -750,13 +751,15 @@ def test_every_board_of_needs_you_says_when_it_is_empty_and_the_fold_is_remember
             wait(300),
             click(".rail a[href='#review']"),
             until("!!document.querySelector('.rc-fold-t')"),
-            wait(500),
+            until("document.querySelectorAll('.rc-panel .rgroup').length === 16"),
             N(
                 "kept",
                 "[document.querySelector('.rc-fold-t').getAttribute('aria-expanded'), document.querySelectorAll('.rc-panel .rgroup').length]",
             ),
             click(".rc-fold-t"),
-            wait(500),
+            until(
+                "document.querySelectorAll('.rc-panel .rgroup').length === 0"
+            ),  # the panel stays mounted through its exit
             N(
                 "closed",
                 "[document.querySelector('.rc-fold-t').getAttribute('aria-expanded'), document.querySelectorAll('.rc-panel .rgroup').length]",
@@ -1334,7 +1337,9 @@ def test_a_key_in_a_text_field_or_with_ctrl_is_not_a_card_key_and_a_busy_action_
             wait(200),
             N("ctrl", POSTS),
             key("y", "KeyY", 89),
-            wait(100),
+            until(
+                "document.querySelector('.rcard [aria-keyshortcuts=Y]').getAttribute('aria-busy') === 'true'"
+            ),
             key("n", "KeyN", 78),
             key("j", "KeyJ", 74),
             wait(200),
@@ -1343,7 +1348,10 @@ def test_a_key_in_a_text_field_or_with_ctrl_is_not_a_card_key_and_a_busy_action_
                 "busy",
                 "document.querySelector('.rcard [aria-keyshortcuts=Y]').getAttribute('aria-busy')",
             ),
-            wait(1500),
+            until(
+                "document.querySelector('.rcard [aria-keyshortcuts=Y]').getAttribute('aria-busy') !== 'true'",
+                8000,
+            ),
             N("done", POSTS),
         ],
     )
@@ -1723,7 +1731,7 @@ def test_tonight_shows_the_night_shift_with_undo_its_steps_and_the_sunday_card(t
                 f"(() => {{ const t = new Date({NIGHT_PASSES} * 1000); return String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0'); }})()",
             ),
             click("button[aria-label^='Undo last night']"),
-            until("!!document.querySelector('.dialog')"),
+            until(DIALOG_OPEN),
             N(
                 "confirm",
                 "[document.querySelector('.dialog-title').textContent, document.querySelector('.dialog-body').textContent, [...document.querySelectorAll('.dialog-actions button')].map((b) => b.textContent)]",
@@ -1882,7 +1890,7 @@ def test_tonight_boards_learned_saves_tomorrow_and_the_way_into_needs_you(tmp_pa
             ),
             N("paused", "document.querySelector('.rc-extra').textContent"),
             click("button[aria-label^='Undo everything Claude']"),
-            until("!!document.querySelector('.dialog')"),
+            until(DIALOG_OPEN),
             N(
                 "confirm",
                 "[document.querySelector('.dialog-title').textContent, document.querySelector('.dialog-body').textContent]",
@@ -2032,8 +2040,8 @@ def test_tonight_hides_tomorrow_without_studies_and_says_so_when_a_board_is_empt
             stub("/api/night/letter", {"lines": [], "morning": False, "week": None}),
             stub("/api/receipts", {"status": 500, "json": {"error": "Receipts are not readable."}}),
             {"op": "reload"},
-            until(
-                "[...document.querySelectorAll('#s-tonight h2')].some((h) => h.textContent === 'Saves') && !!document.querySelector('#s-tonight .board:last-child .rc-empty')",
+            until(  # both boards have said their line: the empty one and the failed one
+                "[...document.querySelectorAll('#s-tonight h2')].some((h) => h.textContent === 'Saves') && document.querySelector('#s-tonight').textContent.includes('No AI app saved anything today.') && document.querySelector('#s-tonight').textContent.includes('Receipts are not readable.')",
                 8000,
             ),
             wait(300),

@@ -14,6 +14,7 @@ import pytest
 from a11y_harness import AXE, check_a11y
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
 from test_web_shell import (  # noqa: F401  (url and live are fixtures)
+    DIALOG_OPEN,
     IDLE,
     READY,
     STUB,
@@ -222,8 +223,11 @@ def test_the_badge_says_local_only_or_names_what_is_on_counts_the_apps_and_hides
             tmp_path,
             url,
             setup(answer),
-            [wait(300), ev("document.querySelector('#local-badge')")],
-            ready="!!document.querySelector('main h1')",
+            [
+                wait(1500),
+                ev("document.querySelector('#local-badge')"),
+            ],  # nothing to wait for: the badge never comes
+            ready="document.readyState === 'complete'",
         )
         assert out["v"][-1] is None
 
@@ -568,8 +572,7 @@ def test_a_toast_up_before_the_dialog_opened_moves_into_it_and_a_confirm_opens_n
                 "[...document.querySelectorAll('.toasts')].map((t) => t.closest('#egress') ? 'in' : 'page')"
             ),
             ev("document.getElementById('st-confirm').click(); 0"),
-            until("!!document.querySelector('.dialog')"),
-            wait(500),
+            until(DIALOG_OPEN),
             ev("[document.activeElement.id, !!document.querySelector('#egress')]"),
             *ESC,
             until_skip("!document.querySelector('.dialog')", 5000),
@@ -577,8 +580,7 @@ def test_a_toast_up_before_the_dialog_opened_moves_into_it_and_a_confirm_opens_n
                 "[!!document.querySelector('.dialog'), !!document.querySelector('#egress'), !!document.activeElement.closest('#egress')]"
             ),  # (the confirm fades out slower under glass on a software renderer)
             ev("document.getElementById('st-confirm').click(); 0"),
-            until("!!document.querySelector('.dialog')"),
-            wait(400),
+            until(DIALOG_OPEN),
             click("#confirm-ok"),
             until_skip("!document.querySelector('.dialog')", 5000),
             ev(
@@ -864,8 +866,7 @@ def test_no_animation_runs_after_the_bar_the_sheet_the_toast_or_the_confirm_unde
             wait(400),
             none,
             ev("document.getElementById('st-confirm').click(); 0"),
-            until("!!document.querySelector('.dialog')"),
-            wait(400),
+            until(DIALOG_OPEN),
             none,
             *ESC,
             none,
@@ -950,8 +951,7 @@ def test_the_dialog_with_a_toast_and_a_confirm_passes_axe_in_light_and_dark_at_b
     steps += axe_both(
         [
             ev("document.getElementById('st-confirm').click(); 0"),
-            until("!!document.querySelector('.dialog')"),
-            wait(400),
+            until(DIALOG_OPEN),
         ],
         ESC,
     )
@@ -1381,7 +1381,7 @@ def test_llm_background_model_that_is_gone_shows_not_found_now_in_ink_soft(tmp_p
         [
             ev("document.querySelector('#llm-bg').textContent"),
             click("#llm-bg"),
-            until("!!document.querySelector('.select-item')"),
+            until("!!document.querySelector('.select-popup[data-open] .select-item')"),
             wait(250),
             ev(
                 "[...document.querySelectorAll('.select-popup [role=option]')].map((o) => o.textContent)"
@@ -1450,7 +1450,9 @@ def test_llm_download_board_fills_the_name_confirms_with_size_and_source_and_pul
         [
             ev(SROWS % "#llm-download"),
             click("#llm-download .btn-primary"),
-            wait(200),
+            until_skip(  # filled, and 24 characters wide (the width settles after a layout pass)
+                "document.querySelector('#llm-pull').value !== '' && document.querySelector('#llm-pull').getBoundingClientRect().width >= 200"
+            ),
             ev(
                 "[document.querySelector('#llm-pull').value, document.activeElement.id, document.querySelector('#llm-pull').getAttribute('placeholder'), document.querySelector('#llm-pull').getBoundingClientRect().width]"
             ),
@@ -1458,7 +1460,9 @@ def test_llm_download_board_fills_the_name_confirms_with_size_and_source_and_pul
                 "[document.querySelector('#llm-more') && document.querySelector('#llm-more').hidden, document.querySelector('.more-trigger').getAttribute('aria-expanded')]"
             ),
             click(".more-trigger"),
-            wait(400),
+            until_skip(  # open, and the chevron has turned
+                "document.querySelector('.more-trigger').getAttribute('aria-expanded') === 'true' && !['none', 'matrix(1, 0, 0, 1, 0, 0)'].includes(getComputedStyle(document.querySelector('.more-trigger .foldlist-chev')).transform)"
+            ),
             ev(
                 "[document.querySelector('.more-trigger').getAttribute('aria-expanded'), getComputedStyle(document.querySelector('.more-trigger .foldlist-chev')).transform, "
                 + SROWS.replace("%s", "#llm-more")
@@ -1527,8 +1531,7 @@ def test_llm_pull_confirm_names_the_model_size_and_source_and_download_starts_th
         [
             {"op": "eval", "js": setname},
             click("#llm-pull-row .srow-acts button"),
-            until("!!document.querySelector('.dialog')"),
-            wait(400),
+            until(DIALOG_OPEN),
             ev(
                 "[document.querySelector('.dialog-title').textContent, document.querySelector('.dialog-body').textContent, [...document.querySelectorAll('.dialog-actions button')].map((b) => b.textContent), window.__posts]"
             ),
@@ -1607,8 +1610,7 @@ def test_the_llm_overlays_and_open_states_pass_axe_in_light_and_dark(tmp_path, u
         [
             {"op": "eval", "js": setname},
             click("#llm-pull-row .srow-acts button"),
-            until("!!document.querySelector('.dialog')"),
-            wait(400),
+            until(DIALOG_OPEN),
         ],
         [key("Escape", "Escape", 27), wait(400)],
     )
@@ -1664,8 +1666,7 @@ def test_no_animation_runs_after_any_llm_action_under_reduced_motion(tmp_path, u
             click("#llm-download .btn-primary"),
             wait(300),
             click("#llm-pull-row .srow-acts button"),
-            until("!!document.querySelector('.dialog')"),
-            wait(500),
+            until(DIALOG_OPEN),
             none,
             key("Escape", "Escape", 27),
             wait(500),
