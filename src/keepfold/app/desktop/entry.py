@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 
 from keepfold.app import server
 
-from . import os_hooks
+from . import caption, os_hooks
 from .hotkeys import _hotkey
 from .notifier import Notifier
 from .os_hooks import _hold
@@ -120,10 +120,13 @@ def _create_windows(d: Desktop, webview, url: str, *, hidden: bool):
         url,
         hidden=hidden,
         min_size=MIN_SIZE,
-        background_color=window_ground(),
+        background_color=caption.ground(),  # the saved (or guessed) sky phase's top stop
+        text_select=True,
+        js_api=caption.SkyApi(lambda: d.win),
         **_geometry(webview),
     )
     ev = d.win.events
+    ev.loaded += lambda: caption.tint(d.win, caption.saved_phase())
     ev.closing += d.closing
     ev.minimized += d.minimized
     ev.maximized += lambda: setattr(d, "state", "maximized")
@@ -136,6 +139,7 @@ def _create_windows(d: Desktop, webview, url: str, *, hidden: bool):
         frameless=True,
         on_top=True,
         resizable=False,
+        easy_drag=False,  # a drag in the text field selects text; the header's drag region moves it
         width=BOX[0],
         height=BOX[1],
         background_color=window_ground(),

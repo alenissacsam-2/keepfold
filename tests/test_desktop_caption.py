@@ -1,0 +1,132 @@
+"""The caption tint, the page's sky bridge and the two windows' creation options (ctypes and
+pywebview mocked: no window opens, no real settings file is touched)."""
+
+from __future__ import annotations
+
+import ctypes
+import sys
+import types
+
+import pytest
+
+from keepfold.app.desktop import caption, entry, settings
+
+
+@pytest.fixture
+def state(monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "state_file", lambda: tmp_path / "desktop.json")
+    return tmp_path
+
+
+class FakeDwm:
+    def __init__(self, hr=0):
+        self.calls, self.hr = [], hr
+
+    def DwmSetWindowAttribute(self, hwnd, attr, ref, size):  # noqa: N802
+        self.calls.append((hwnd, attr, ref._obj.value))
+        return self.hr
+
+
+def fake_windll(monkeypatch, dwm):
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(ctypes, "windll", types.SimpleNamespace(dwmapi=dwm), raising=False)
+
+
+def window(handle=42):
+    native = types.SimpleNamespace(Handle=types.SimpleNamespace(ToInt32=lambda: handle))
+    return types.SimpleNamespace(native=native)
+
+
+def test_colorref_packs_bgr():
+    assert caption.colorref("#FBF2E9") == 0x00E9F2FB
+    assert caption.colorref("#111014") == 0x00141011
+
+
+@pytest.mark.parametrize("bad", ["noon", "", None, "night;x", 3, ["day"], b"day"])
+def test_sky_rejects_anything_but_the_four_phases(state, bad):
+    dwm = FakeDwm()
+    api = caption.SkyApi(lambda: window())
+    assert api.sky(bad) is False
+    assert not (state / "desktop.json").exists()
+    assert dwm.calls == []
+
+
+def test_sky_tints_caption_and_text_and_saves(state, monkeypatch):
+    dwm = FakeDwm()
+    fake_windll(monkeypatch, dwm)
+    assert caption.SkyApi(lambda: window()).sky("night") is True
+    assert dwm.calls == [
+        (42, 35, caption.colorref("#111014")),
+        (42, 36, caption.colorref("#F4F2F7")),
+    ]
+    assert settings.load_state()["sky"] == "night"
+
+
+def test_tint_never_raises(monkeypatch):
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert caption.tint(window(), "day") is False  # other OS
+    dwm = FakeDwm(hr=-1)
+    fake_windll(monkeypatch, dwm)
+    assert caption.tint(window(), "day") is False  # old build: HRESULT != 0
+    assert caption.tint(None, "day") is False  # no window
+    assert caption.tint(types.SimpleNamespace(native=None), "day") is False  # no handle yet
+    monkeypatch.delattr(ctypes, "windll")
+    assert caption.tint(window(), "day") is False  # no windll
+
+
+def test_sky_still_saves_when_the_tint_fails(state, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert caption.SkyApi(lambda: None).sky("dusk") is True
+    assert settings.load_state()["sky"] == "dusk"
+
+
+def test_the_api_has_one_public_callable_and_no_public_attributes():
+    public = [n for n in dir(caption.SkyApi(lambda: None)) if not n.startswith("_")]
+    assert public == ["sky"]
+
+
+@pytest.mark.parametrize(
+    ("hour", "phase"),
+    [(4, "night"), (5, "dawn"), (6, "dawn"), (7, "day"), (16, "day"), (17, "dusk"), (18, "dusk"),
+     (19, "night"), (23, "night")],
+)  # fmt: skip
+def test_hour_guess(hour, phase):
+    assert caption.phase_now(hour) == phase
+
+
+def test_ground_follows_the_saved_phase_else_the_hour(state, monkeypatch):
+    monkeypatch.setattr(caption, "phase_now", lambda hour=None: "dusk")
+    assert caption.ground() == "#EDE3EA"  # nothing saved: the guess
+    settings.save_state("sky", "night")
+    assert caption.ground() == "#111014"
+    settings.save_state("sky", "noon")  # a hand-edited file falls back too
+    assert caption.ground() == "#EDE3EA"
+
+
+def test_create_windows_options(state, monkeypatch):
+    made = []
+
+    class Ev:
+        def __iadd__(self, f):
+            return self
+
+    def create(title, url, **kw):
+        made.append((title, kw))
+        return types.SimpleNamespace(
+            events=types.SimpleNamespace(
+                **{k: Ev() for k in ("closing", "minimized", "maximized", "restored", "loaded")}
+            )
+        )
+
+    webview = types.SimpleNamespace(create_window=create, screens=[])
+    d = types.SimpleNamespace(
+        app=types.SimpleNamespace(token="t"), win=None, box=None,
+        closing=None, minimized=None, box_closing=None, sleep_later=lambda w: None,
+    )  # fmt: skip
+    settings.save_state("sky", "dawn")
+    entry._create_windows(d, webview, "http://127.0.0.1:1/x", hidden=True)
+    (_, main), (_, box) = made
+    assert main["text_select"] is True
+    assert main["background_color"] == "#FBF2E9"
+    assert [n for n in dir(main["js_api"]) if not n.startswith("_")] == ["sky"]
+    assert box["easy_drag"] is False
