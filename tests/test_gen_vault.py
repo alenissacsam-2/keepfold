@@ -133,5 +133,5 @@ def test_page_text_is_what_create_note_writes(gen, tmp_path):
 def test_a_planted_corpus_is_there_and_deterministic(gen, tmp_path):
     a = gen.generate(tmp_path / "a", 100, seed=1, plant=FIXTURE)
     gen.generate(tmp_path / "b", 100, seed=1, plant=FIXTURE)
-    assert a["planted"] == 816 and hashes(tmp_path / "a") == hashes(tmp_path / "b")
-    assert len(list(Vault(tmp_path / "a").iter_notes())) == 100 + 816
+    assert a["planted"] == 837 and hashes(tmp_path / "a") == hashes(tmp_path / "b")
+    assert len(list(Vault(tmp_path / "a").iter_notes())) == 100 + 837

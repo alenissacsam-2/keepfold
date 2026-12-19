@@ -534,3 +534,18 @@
 {"id": "q-ml-26", "q": "KSEB bill കുറയ്ക്കാൻ AC എത്ര degree ൽ വെക്കണം", "lang": "ml", "script": "mlym", "type": "topic", "rel": {"n-ml-005": 2, "c-ml-005": 1}}
 {"id": "q-ml-27", "q": "Munnar trip budget ethra aakum", "lang": "ml", "script": "roman", "type": "topic", "rel": {"n-ml-013": 2, "n-ml-023": 1}}
 {"id": "q-ml-28", "q": "semester 7 timetable il machine learning eppol aanu", "lang": "ml", "script": "roman", "type": "topic", "rel": {"n-ml-021": 2}}
+{"id": "q-mai-01", "q": "मखानक खीर कोना बनैत अछि", "lang": "mai", "script": "deva", "type": "topic", "rel": {"n-mai-013": 2, "n-hi-mai-01": 1}}
+{"id": "q-mai-02", "q": "छठ मे घर जयबाक लेल कोन गाड़ीक टिकट कटबाक अछि", "lang": "mai", "script": "deva", "type": "topic", "rel": {"n-mai-002": 2}}
+{"id": "q-mai-03", "q": "मेसक बकाया कहिया धरि जमा करबाक अछि", "lang": "mai", "script": "deva", "type": "topic", "rel": {"n-mai-003": 2}}
+{"id": "q-mai-04", "q": "कोचिंग मे गणितक फीस कतेक अछि", "lang": "mai", "script": "deva", "type": "topic", "rel": {"n-mai-004": 2}}
+{"id": "q-mai-05", "q": "छात्रवृत्तिक फार्म मे कोन कागज चाही", "lang": "mai", "script": "deva", "type": "topic", "rel": {"n-mai-005": 2}}
+{"id": "q-mai-06", "q": "खीर मे मखान कोना भुनल जाइत अछि", "lang": "mai", "script": "deva", "type": "cross", "rel": {"n-hi-mai-01": 2, "n-mai-013": 1}}
+{"id": "q-mai-07", "q": "परीक्षाक डर कोना कम हेतैक", "lang": "mai", "script": "deva", "type": "topic", "rel": {"c-mai-001": 2}}
+{"id": "q-mai-08", "q": "पछिला साल मार्च मे मोबाइल रिचार्जक बारे मे की लिखलहुँ", "lang": "mai", "script": "deva", "type": "date", "path": true, "rel": {"n-mai-011": 2}}
+{"id": "q-mai-09", "q": "अक्टूबर 2025 मे टिकटक बारे मे की लिखलहुँ", "lang": "mai", "script": "deva", "type": "date", "path": true, "rel": {"n-mai-002": 2}}
+{"id": "q-mai-10", "q": "Python मे loop कोना सिखब", "lang": "mai", "script": "deva", "type": "topic", "rel": {"n-mai-007": 2}}
+{"id": "q-mai-11", "q": "साइकिलक मरम्मत", "lang": "mai", "script": "deva", "type": "title", "rel": {"n-mai-006": 2}}
+{"id": "q-mai-12", "q": "बैंक खाता खुलबाक लेल कोन कागज चाही", "lang": "mai", "script": "deva", "type": "topic", "rel": {"n-mai-016": 2}}
+{"id": "q-mai-13", "q": "अंग्रेजी बाजबा मे संकोच कोना दूर करी", "lang": "mai", "script": "deva", "type": "topic", "rel": {"c-mai-002": 2}}
+{"id": "q-mai-14", "q": "भैयाक इंटरव्यू कतय अछि", "lang": "mai", "script": "deva", "type": "topic", "rel": {"n-mai-014": 2}}
+{"id": "q-mai-15", "q": "पुस्तकालय मे देर सँ किताब घुरौला पर जुर्माना कतेक लागैत अछि", "lang": "mai", "script": "deva", "type": "topic", "rel": {"n-mai-012": 2}}

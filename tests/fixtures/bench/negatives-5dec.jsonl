@@ -128,3 +128,7 @@
 {"id": "neg-pa-05", "q": "Python lab test da paper kithe milega", "lang": "pa", "script": "roman", "type": "adversarial", "rel": {}}
 {"id": "neg-ta-05", "q": "Data Structures lab exam question paper enge kidaikkum", "lang": "ta", "script": "roman", "type": "adversarial", "rel": {}}
 {"id": "neg-te-05", "q": "computer networks assignment answers ekkada dorukutayi", "lang": "te", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-mai-01", "q": "हॉस्टलक मेस मे माछ कहिया बनैत अछि", "lang": "mai", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-mai-02", "q": "कोचिंगक फीस वापसी कोना भेटत", "lang": "mai", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-mai-03", "q": "छात्रवृत्तिक पैसा बैंक मे कहिया औतैक", "lang": "mai", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-mai-04", "q": "तत्काल टिकटक बुकिंग कतेक बजे शुरू होइत अछि", "lang": "mai", "script": "deva", "type": "adversarial", "rel": {}}
