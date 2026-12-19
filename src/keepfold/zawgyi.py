@@ -105,6 +105,7 @@ class _Rule(NamedTuple):
     revisit: bool  # the replacement is scanned again from its start
     start_only: bool  # applies only at the start of the text
     first: re.Pattern  # what the first character can be, to skip rules that cannot match
+    plain: bool  # the replacement has no group reference, so it is used as it is
 
 
 def _first_char(pattern: str) -> re.Pattern:
@@ -122,7 +123,14 @@ def _phases() -> tuple[tuple[_Rule, ...], ...]:
     data = json.loads((_ASSETS / "zawgyi_z2u.json").read_text("utf-8"))
     return tuple(
         tuple(
-            _Rule(re.compile(p.removeprefix("^")), r, bool(rev), bool(start), _first_char(p))
+            _Rule(
+                re.compile(p.removeprefix("^")),
+                r,
+                bool(rev),
+                bool(start),
+                _first_char(p),
+                "\\" not in r,
+            )
             for p, r, rev, start in phase
         )
         for phase in data
@@ -130,9 +138,42 @@ def _phases() -> tuple[tuple[_Rule, ...], ...]:
 
 
 @functools.cache
-def _candidates(phase: int, char: str) -> tuple[tuple[int, _Rule], ...]:
-    """The rules of a phase that can start with `char`, with their order in the phase."""
-    return tuple((i, r) for i, r in enumerate(_phases()[phase]) if r.first.match(char))
+def _scanner(phase: int) -> re.Pattern | None:
+    """One regex that finds the next position where any rule of the phase, but a start-only one,
+    can match; None when no such rule. The text before that position is copied as it is. Rules of
+    one character or one plain class are merged into a single class, which keeps the scan quick."""
+    chars, others = "", []
+    for rule in _phases()[phase]:
+        p = rule.pattern.pattern
+        if rule.start_only:
+            continue
+        if len(p) == 1 and ord(p) > 127:
+            chars += p
+        elif p[0] == "[" and p[-1] == "]" and p.count("]") == 1 and p[1] not in "^\\":
+            chars += p[1:-1]
+        else:
+            others.append(f"(?:{p})")
+    parts = ([f"[{chars}]"] if chars else []) + others
+    return re.compile("|".join(parts)) if parts else None
+
+
+class _Candidates(dict):
+    """A phase's rules that can start with a character, with their order in the phase; a
+    character met for the first time is worked out then."""
+
+    def __init__(self, rules: tuple[_Rule, ...]) -> None:
+        super().__init__()
+        self.rules = rules
+
+    def __missing__(self, char: str) -> tuple[tuple[int, _Rule], ...]:
+        found = tuple((i, r) for i, r in enumerate(self.rules) if r.first.match(char))
+        self[char] = found
+        return found
+
+
+@functools.cache
+def _candidates(phase: int) -> _Candidates:
+    return _Candidates(_phases()[phase])
 
 
 def _rules_at(
@@ -142,30 +183,46 @@ def _rules_at(
     replacement goes to `out`, or back into `text` for a revisit), and the rules after it see
     what follows. Returns the new (text, pos) and whether any rule matched."""
     found, last = False, -1
-    cands = _candidates(phase, text[pos])
-    while cands:
-        (i, rule), cands = cands[0], cands[1:]
+    table = _candidates(phase)
+    cands = table[text[pos]]
+    k, count = 0, len(cands)
+    while k < count:
+        i, rule = cands[k]
+        k += 1
+        if i <= last:
+            continue
         m = None if rule.start_only and not at_start else rule.pattern.match(text, pos)
         if not m:
             continue
         found, last = True, i
+        repl = rule.repl if rule.plain else m.expand(rule.repl)
         if rule.revisit:
-            text = text[:pos] + m.expand(rule.repl) + text[m.end() :]
+            text = text[:pos] + repl + text[m.end() :]
         else:
-            out.append(m.expand(rule.repl))
+            out.append(repl)
             pos = m.end()
         if pos >= len(text):
             break
-        cands = tuple(c for c in _candidates(phase, text[pos]) if c[0] > last)
+        cands = table[text[pos]]
+        k, count = 0, len(cands)
     return text, pos, found
 
 
 def _run_phase(phase: int, text: str) -> str:
     """The vendor's loop: at each position the rules apply (`_rules_at`); a position no rule
-    matches is copied."""
+    matches is copied. Only position 0 sees the start-only rules, and past it `_scanner` jumps to
+    the next position a rule can match, so the stretches between are copied in one piece."""
     out: list[str] = []
     pos, at_start = 0, True
+    scan = _scanner(phase)
     while pos < len(text):
+        if not at_start:
+            m = scan.search(text, pos) if scan else None
+            end = m.start() if m else len(text)
+            out.append(text[pos:end])
+            pos = end
+            if pos >= len(text):
+                break
         text, pos, found = _rules_at(phase, out, text, pos, at_start)
         if not found:
             out.append(text[pos])
