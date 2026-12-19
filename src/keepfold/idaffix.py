@@ -72,18 +72,29 @@ def terms(
     """The FTS terms of a query's `words`: `quote([word])` as is, or, for a word with roots to
     look for, one group `(word OR root OR form ...)`, so a word still counts as one term for the
     query-term cover. `engaged`: the query is in Indonesian by the two-marker test; if not, only
-    a root in ROOTS counts."""
+    a root in ROOTS counts. A query with no such word is `quote(words)`, the call it always made."""
+    words = list(words)
+    extras = [_extra_terms(word, engaged) for word in words]
+    if not any(extras):
+        return quote(words)
     out = []
-    for word in words:
+    for word, extra in zip(words, extras, strict=True):
         base = quote([word])
-        found = roots(word) if len(word) >= MIN_WORD and _is_plain(word) else frozenset()
-        listed = frozenset(r for r in found if r in ROOTS and r != word)
-        if listed or not engaged:  # a listed root beats its unlisted look-alikes (tulis, not nulis)
-            found = listed
-        extra = [f'"{f}"' for r in sorted(found) for f in (r, *forms(r))]
-        group = list(dict.fromkeys(base + extra))
+        group = list(dict.fromkeys(base + list(extra)))
         out += [f"({' OR '.join(group)})"] if len(group) > len(base) else base
     return list(dict.fromkeys(out))
+
+
+@functools.lru_cache(maxsize=4096)
+def _extra_terms(word: str, engaged: bool) -> tuple[str, ...]:
+    """The quoted roots and forms to OR with `word`, () for a word that stays whole."""
+    if len(word) < MIN_WORD or not _is_plain(word):
+        return ()
+    found = roots(word)
+    listed = frozenset(r for r in found if r in ROOTS and r != word)
+    if listed or not engaged:  # a listed root beats its unlisted look-alikes (tulis, not nulis)
+        found = listed
+    return tuple(f'"{f}"' for r in sorted(found) for f in (r, *forms(r)))
 
 
 def _is_plain(word: str) -> bool:

@@ -170,3 +170,15 @@ def test_a_two_word_query_finds_the_doc_with_the_affixed_word():
 def test_a_query_with_a_real_root_that_looks_affixed_finds_it_whole():
     docs = ["mereka pergi ke menara itu", "para pemeran dan peran utama"]
     assert _hits(_terms("apa itu menara untuk mereka"), docs) == [docs[0]]
+
+
+def test_a_query_with_no_word_to_expand_is_quoted_in_one_call():
+    calls = []
+
+    def quote(words):
+        calls.append(words)
+        return query_words._quoted(words)
+
+    words = ["graph", "theory", "notes"]
+    assert idaffix.terms(words, quote, engaged=False) == query_words._quoted(words)
+    assert calls == [words]

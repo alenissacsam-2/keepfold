@@ -708,7 +708,7 @@ def _search(idx, text: str, dfs: dict[str, int] | None = None) -> list[str]:
     from keepfold import semantic
 
     try:
-        terms = semantic._terms(text)
+        terms = semantic._quoted(semantic._words(text))  # as ever: no affix groups
         plain = {
             t.strip('"*'): f'"{t.strip(chr(34) + "*")}"'
             for t in terms

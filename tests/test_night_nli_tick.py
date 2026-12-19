@@ -115,3 +115,20 @@ def test_the_search_finds_the_pages_that_say_the_same_things(root):
         assert nli._search(idx, "") == []
     finally:
         idx.close()
+
+
+def test_the_search_keeps_every_plain_word_of_an_indonesian_statement():
+    asked = []
+
+    class Idx:
+        def vocab(self, words):
+            asked.extend(words)
+            return None, {}
+
+        def fts_top(self, query, limit):
+            return []
+
+    nli._search(Idx(), "Saya membaca buku tentang pembelajaran mesin di perpustakaan kampus")
+    assert sorted(asked) == sorted(
+        ["membaca", "buku", "pembelajaran", "mesin", "perpustakaan", "kampus"]
+    )
