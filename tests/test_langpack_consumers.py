@@ -1,5 +1,5 @@
 """What reads the language packs: Bengali, Urdu, Marathi, Telugu, Tamil, Nepali, Gujarati, Kannada,
-Odia, Punjabi (Gurmukhi), Sinhala, Assamese and Bhojpuri, in script and
+Odia, Punjabi (Gurmukhi), Sinhala, Assamese, Bhojpuri and Santali (Ol Chiki), in script and
 romanised. Each language is run through every consumer with made-up sentences and a fixed today
 (a Friday, 2026-12-18): dates, reldates, query words and frames, a negated line, a watch question
 and the form the markers name. The pack lists themselves are checked for hygiene, and against the
@@ -18,7 +18,7 @@ from keepfold.semantic import query_words
 
 TODAY = date(2026, 12, 18)  # a Friday
 _D = timedelta(days=1)
-CODES = ("bn", "ur", "mr", "te", "ta", "ne", "gu", "kn", "or", "pa", "si", "as", "bho")
+CODES = ("bn", "ur", "mr", "te", "ta", "ne", "gu", "kn", "or", "pa", "si", "as", "bho", "sat")
 
 # per language and kind: (script text, roman text or None); a roman half the pack has no words
 # for is None. Every sentence is made up for this test.
@@ -36,6 +36,7 @@ YESTERDAY = {
     "si": ("ඊයේ", "iye"),
     "as": ("যোৱাকালি", "jowakali"),
     "bho": ("बीतल काल्ह", None),
+    "sat": ("ᱜᱳᱞᱚ", None),
 }
 TOMORROW = {
     "bn": ("আগামীকাল", "agamikal"),
@@ -51,6 +52,7 @@ TOMORROW = {
     "si": ("හෙට", "heta"),
     "as": ("কাইলৈ", "kailoi"),
     "bho": ("अगिला काल्ह", None),
+    "sat": ("ᱜᱟᱯᱟ", None),
 }
 THIS_WEEK = {
     "bn": ("এই সপ্তাহে", "ei soptahe"),
@@ -66,6 +68,7 @@ THIS_WEEK = {
     "si": ("මේ සතියේ", "me sathiye"),
     "as": ("এই সপ্তাহত", "ei soptahot"),
     "bho": ("एह हफ्ता", None),
+    "sat": (None, None),  # no sourced "this week" word
 }
 THREE_DAYS_AGO = {
     "bn": ("3 দিন আগে", "3 din age"),
@@ -81,6 +84,7 @@ THREE_DAYS_AGO = {
     "si": ("3 දවසකට කලින්", "3 dawasakata kalin"),
     "as": ("3 দিন আগতে", "3 din agote"),
     "bho": ("3 दिन पहिले", None),
+    "sat": (None, None),  # no sourced "{n} days ago" template
 }
 # (question: pack stopwords round one topic, the topic words it leaves)
 TOPIC = {
@@ -133,6 +137,7 @@ TOPIC = {
         ("mor optics tutorial kitia ase", ["optics", "tutorial"]),
     ),
     "bho": (("हमार भौतिकी के नोट कहवाँ बा", ["भौतिकी", "नोट", "बा"]), None),
+    "sat": (("ᱯᱚᱛᱚᱵ ᱫᱚ ᱚᱠᱟᱨᱮ ᱢᱮᱱᱟᱜᱼᱟ", ["ᱯᱚᱛᱚᱵ"]), None),  # "Where is the book?"
 }
 FRAME = {
     "bn": (
@@ -181,6 +186,7 @@ FRAME = {
         ("moak kua optics tutorial", ["optics", "tutorial"]),
     ),
     "bho": (("का होला भौतिकी के नोट", ["भौतिकी", "नोट"]), None),
+    "sat": (None, None),  # no sourced frame: one question word is a stopword already
 }
 # (a line, the negator the pack gives for it): the line with the negator added says the opposite
 NEGATED = {
@@ -197,6 +203,7 @@ NEGATED = {
     "si": (("මම දිනපතා තේ බොනවා", "නැහැ"), ("mama dinapatha tea bonawa", "nehe")),
     "as": (("মই ৰোজ চাহ খাওঁ", "নহয়"), ("moi roj sah khau", "nohoy")),
     "bho": (("हम रोज चाय पीएनी", "नइखे"), None),
+    "sat": (("ᱜᱟᱯᱟ ᱞᱮ ᱥᱮᱱᱚᱜᱼᱟ", "ᱵᱟᱝ"), None),  # "we will go tomorrow"
 }
 # a question about the person's own watching: a date, stopwords, a watch form and no topic
 WATCH = {
@@ -213,6 +220,7 @@ WATCH = {
     "si": ("ඊයේ මම මොනවද දැක්කා", "iye mama monawada dakka"),
     "as": ("যোৱাকালি মই কি দেখিলোঁ", "jowakali kon video dekhilu"),
     "bho": ("बीतल हफ्ता हमरा कवन फिल्म देखलीं", None),
+    "sat": (None, None),  # no sourced first-person "I watched"
 }
 FORM = {
     "bn": (("আমি আজ স্কুলে গিয়েছি", "bn-beng"), ("ami ajke school gechi", "bn-roman")),
@@ -228,7 +236,13 @@ FORM = {
     "si": (("මම ගෙදර යනවා", "si-sinh"), ("mama gedara yanawa", "si-roman")),
     "as": (("মই ঘৰলৈ গৈছোঁ", "as-beng"), ("moi ghorot nohoy", "as-roman")),
     "bho": (("हमार फोन घरे नइखे", "bho-deva"), None),
+    "sat": (("ᱯᱚᱛᱚᱵ ᱫᱚ ᱚᱠᱟᱨᱮ ᱢᱮᱱᱟᱜᱼᱟ", "sat-olck"), None),
 }
+
+
+# what a pack leaves out because no source gave it (Santali: only words found in Wikipedia's tables,
+# Wiktionary and CLDR are in the pack, and none of those has these)
+LACKS = {"sat": ("frames", "watch")}
 
 
 def halves(table: dict) -> list:
@@ -445,15 +459,16 @@ def test_pack_lists_are_non_empty_nfc_strings_without_duplicates(code):
         assert all(isinstance(w, str) and w and w == w.strip() for w in ws), path
         assert all(unicodedata.is_normalized("NFC", w) for w in ws), path
         assert len(ws) == len({w.casefold() for w in ws}), path
-    assert seen >= 8
+    assert seen >= 7  # Santali has no frames, watch words or day-count templates (see SOURCED)
 
 
 @pytest.mark.parametrize("code", CODES)
 def test_every_pack_has_the_consumers_fields(code):
     pack = langpack.load(code)
     for field in ("markers", "stopwords", "frames", "negators", "watch"):
-        assert pack[field], field
-    assert pack["stopwords"]["script"] and pack["frames"]["script"]
+        assert pack.get(field) or field in LACKS.get(code, ()), field
+    assert pack["stopwords"]["script"]
+    assert "frames" in LACKS.get(code, ()) or pack["frames"]["script"]
     for part in ("script", "roman"):
         assert len(pack["stopwords"].get(part, [])) <= 70
     assert pack["@meta"]["status"] == "machine draft"
@@ -463,7 +478,7 @@ def test_every_pack_has_the_consumers_fields(code):
 def test_n_templates_start_with_the_count_and_weekdays_are_seven(code):
     d = langpack.load(code)["dates"]
     for key in ("n_days_ago", "n_weeks_ago", "n_months_ago"):
-        assert all(w.startswith("{n} ") and w.count("{n}") == 1 for w in d[key]), key
+        assert all(w.startswith("{n} ") and w.count("{n}") == 1 for w in d.get(key, [])), key
     assert len(d["weekdays"]) == 7 and len(d["months"]) == 12
 
 
