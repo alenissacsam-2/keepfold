@@ -167,3 +167,8 @@
 {"id": "h-ta-07", "q": "marina beach ku Saturday yaar yaar pogirom", "lang": "ta", "script": "roman", "type": "topic", "rel": {"n-ta-003": 2}}
 {"id": "h-te-06", "q": "Zoom interview eppudu undi", "lang": "te", "script": "roman", "type": "topic", "rel": {"n-te-r02": 2}}
 {"id": "h-te-07", "q": "Vijayawada ki Saturday ela veltaamu", "lang": "te", "script": "roman", "type": "topic", "rel": {"n-te-015": 2}}
+{"id": "h-mni-01", "q": "ꯀ꯭ꯔꯤꯀꯦꯠ ꯀꯦꯄ꯭ꯇꯦꯟ ꯀꯔꯤ ꯅꯤ", "lang": "mni", "script": "mtei", "type": "topic", "rel": {"n-mni-007": 2}}
+{"id": "h-mni-02", "q": "ꯕꯥꯡꯛ ꯑꯀꯥꯎꯟꯠꯗꯥ ꯐꯣꯇꯣ ꯀꯌꯥ", "lang": "mni", "script": "mtei", "type": "topic", "rel": {"n-mni-013": 2}}
+{"id": "h-mni-03", "q": "ꯅꯨꯃꯤꯗꯥꯡꯗꯥ ꯏꯂꯦꯛꯇ꯭ꯔꯤꯁꯤꯇꯤ ꯏꯟꯕꯥꯔꯇꯔ", "lang": "mni", "script": "mtei", "type": "topic", "rel": {"n-mni-016": 2}}
+{"id": "h-mni-04", "q": "ꯀꯣꯆꯤꯡ ꯃꯦꯊꯃꯦꯇꯤꯛꯁ ꯐꯤ", "lang": "mni", "script": "mtei", "type": "topic", "rel": {"n-mni-011": 2}}
+{"id": "h-mni-05", "q": "kihom rupee", "lang": "mni", "script": "roman", "type": "topic", "rel": {"n-mni-006": 2}}
