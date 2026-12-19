@@ -577,45 +577,6 @@ _SHAPE_OF = {
     **dict.fromkeys(b"014", ord("n")),
 }
 _SHAPE = bytes(_SHAPE_OF.get(c, 32) for c in range(256))  # `_arabizi_keys`; any other: a space
-
-
-@functools.lru_cache(maxsize=1 << 16)
-def _word_key(w: bytes) -> str:
-    s = fold(w.decode())
-    return s if len(s) >= VARIANT_MIN else ""
-
-
-def _urdu_keys(s: str) -> str:
-    return " ".join(KEY_MARK + k for w in ARABIC_WORD.findall(s) for k in arabic_keys(w))
-
-
-@functools.lru_cache(maxsize=1 << 16)
-def _persian_word_keys(w: str) -> tuple[str, ...]:
-    return tuple(ARABIC_MARK + k for f in arabic_forms(w) for k in arabic_keys(f))
-
-
-def _persian_keys(s: str) -> list[str]:
-    """The keys (`ARABIC_MARK` first) of a text's Arabic-script words, each with its forms."""
-    return [k for w in dict.fromkeys(ARABIC_WORD.findall(s)) for k in _persian_word_keys(w)]
-
-
-# Arabizi: Arabic typed in Latin letters, digits for the letters Latin lacks (7 ح, 5 خ, 8 غ, 9 ق,
-# 6 ط; 2 ء and 3 ع are not read, as the table reads ء and ع). A word of 3+ letters whose digits
-# are each followed by a letter and none is 0, 1 or 4: tech tokens end in a digit (mp3, web3,
-# utf8, html5), hold 0, 1 or 4 (h264, covid19, cs101, a11y, i18n) or have under 3 letters
-# (b2b, k8s, 3d, 2fa, 2nd, 7pm). shortcut: a word that ends in a digit ("mashro3", "sa7") and
-# 3' and 7' (غ, خ: a query's tokens drop the quote) get no key; a word like "7zip" does.
-_ARABIZI = re.compile("(?=.*[2356-9])(?:[A-Za-z]|[2356-9](?=[A-Za-z]))+")
-_SHAPE = bytes(  # `_arabizi_keys`: a letter "a", an Arabizi digit "d", another digit "n"
-    97
-    if chr(c).isascii() and chr(c).isalpha()
-    else 100
-    if chr(c) in "2356789"
-    else 110
-    if chr(c).isdigit() and c < 128
-    else 32
-    for c in range(256)
-)
 _ARABIZI_DIGITS = str.maketrans(
     {"2": "", "3": "", "5": "kh", "6": "t", "7": "ah", "8": "gh", "9": "q"}
 )

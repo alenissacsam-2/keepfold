@@ -210,7 +210,7 @@ def test_a_refresh_replaces_the_page_words(variants):
 
 
 def test_without_the_arm_the_romanised_query_finds_nothing(mixed, monkeypatch):
-    monkeypatch.setattr(semantic, "_phonetic", lambda index, query, roman=None: {})
+    monkeypatch.setattr(semantic, "_phonetic", lambda index, query, marks=None: {})
     assert "itihas" not in ids(semantic.recall(index(mixed), "bharat ka itihas", hops=0))
 
 
@@ -224,7 +224,7 @@ def test_english_rankings_are_unchanged(root, mixed, monkeypatch, embed):
         ).fetchone()[0]
         == 2
     )  # the arm has script pages
-    monkeypatch.setattr(semantic, "_phonetic", lambda index, query, roman=None: {})
+    monkeypatch.setattr(semantic, "_phonetic", lambda index, query, marks=None: {})
     assert got == {q: semantic.recall(idx, q, embed and embed()) for q in ENGLISH}
 
 
