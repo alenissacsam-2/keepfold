@@ -202,19 +202,23 @@
       "{n} ದಿನಗಳ ಹಿಂದೆ",
       "{n} ದಿನ ಹಿಂದೆ",
       "{n} dinagala hinde",
-      "{n} dina hinde"
+      "{n} dina hinde",
+      "{n} days hinde",
+      "{n} divasa hinde"
     ],
     "n_weeks_ago": [
       "{n} ವಾರಗಳ ಹಿಂದೆ",
       "{n} ವಾರ ಹಿಂದೆ",
       "{n} varagala hinde",
-      "{n} vara hinde"
+      "{n} vara hinde",
+      "{n} weeks hinde"
     ],
     "n_months_ago": [
       "{n} ತಿಂಗಳ ಹಿಂದೆ",
       "{n} ತಿಂಗಳು ಹಿಂದೆ",
       "{n} tingala hinde",
-      "{n} tingalu hinde"
+      "{n} tingalu hinde",
+      "{n} months hinde"
     ],
     "last_week": [
       "ಕಳೆದ ವಾರ",

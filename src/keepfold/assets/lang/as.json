@@ -237,15 +237,18 @@
     ],
     "n_days_ago": [
       "{n} দিন আগতে",
-      "{n} din agote"
+      "{n} din agote",
+      "{n} days agote"
     ],
     "n_weeks_ago": [
       "{n} সপ্তাহ আগতে",
-      "{n} soptah agote"
+      "{n} soptah agote",
+      "{n} weeks agote"
     ],
     "n_months_ago": [
       "{n} মাহ আগতে",
-      "{n} mah agote"
+      "{n} mah agote",
+      "{n} months agote"
     ],
     "last_week": [
       "যোৱা সপ্তাহত",

@@ -9,15 +9,18 @@ and a letter of the pack's script. The English words of such a query stay its te
 from __future__ import annotations
 
 import json
+from datetime import date
 from pathlib import Path
 
 import pytest
 
+from keepfold import dates
 from keepfold.index import STOPWORDS
 from keepfold.semantic import query_words
 from keepfold.textnorm import WORD_RE, normalize_for_search
 
 BENCH = Path(__file__).parent / "fixtures" / "bench"
+TODAY = date(2026, 11, 29)  # a Sunday: this week began on Monday 23 Nov
 words = query_words._words
 
 # per language: a question typed in English letters with English words, then the same with a
@@ -55,6 +58,13 @@ def test_one_word_of_a_pack_and_its_script_is_a_query_in_that_pack():
     assert words("மெட்ரோ route kon") == ["மெட்ரோ", "route", "kon"]  # Tamil: kon is no Tamil word
 
 
+def test_the_frames_of_a_pack_are_cut_only_from_a_query_in_the_pack():
+    assert words("amar DSA notes ki likhechilam") == ["dsa"]
+    assert words("DSA notes ki likhechilam") == ["dsa"]  # "ki" and "likhechilam" are two of bn's
+    assert words("naan padicha ML notes enna") == ["padicha", "ml"]
+    assert "likhechilam" in words("likhechilam DSA")  # one word is no pack
+
+
 def test_every_english_bench_question_keeps_the_words_a_pack_would_drop():
     gated = frozenset().union(*(p.stop for p in query_words._ROMAN.values()))
     n = 0
@@ -70,8 +80,38 @@ def test_every_english_bench_question_keeps_the_words_a_pack_would_drop():
     assert n > 60
 
 
-def test_the_frames_of_a_pack_are_cut_only_from_a_query_in_the_pack():
-    assert words("amar DSA notes ki likhechilam") == ["dsa"]
-    assert words("DSA notes ki likhechilam") == ["dsa"]  # "ki" and "likhechilam" are two of bn's
-    assert words("naan padicha ML notes enna") == ["padicha", "ml"]
-    assert "likhechilam" in words("likhechilam DSA")  # one word is no pack
+# ---- romanised date words -----------------------------------------------------------------
+
+DATE_WORDS = [  # (text, the same day or range in a phrase that read before)
+    ("aj ki likhechilam", "ajke ki likhechilam"),
+    ("gotokaal DSA notes", "gotokal DSA notes"),
+    ("gato saptahe ki likhechilam", "goto soptahe ki likhechilam"),
+    ("aja k lekhe", "aaja k lekhe"),
+    ("pachhillo hapta", "gat hapta"),
+    ("gaikal shu lakhyu", "gaikale shu lakhyu"),
+    ("inniki enna", "indru enna"),
+    ("ivvala em rasanu", "ee roju em rasanu"),
+    ("gata saptaha", "gata saptahare"),
+    ("3 days agote", "3 din agote"),
+    ("3 diwas aadhi", "3 divsanpurvi"),
+    ("3 days aghi", "3 din aghi"),
+    ("3 days pehla", "3 divas pehla"),
+    ("3 days hinde", "3 dina hinde"),
+    ("3 divasa hinde", "3 dina hinde"),
+    ("3 days purbe", "3 dina purbe"),
+    ("3 days pehlan", "3 din pehlan"),
+    ("3 days munbu", "3 naal munbu"),
+    ("3 days kritham", "3 rojula kritham"),
+    ("3 weeks kritham", "3 varala kritham"),
+]
+
+
+@pytest.mark.parametrize(("text", "earlier"), DATE_WORDS)
+def test_a_romanised_date_word_is_read_like_its_spelling_that_read_before(text, earlier):
+    assert dates.when(text, TODAY) == dates.when(earlier, TODAY) is not None
+
+
+def test_an_english_unit_in_a_pack_template_is_no_gate_for_english_text():
+    # "3 days agote" holds "days", but every English text does: the pack rules must not run
+    assert dates._pack_rules("what did I do in the last 3 days or weeks and months") == ()
+    assert dates._pack_rules("my age in days") == ()

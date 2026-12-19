@@ -174,19 +174,23 @@
       "{n} दिवसापूर्वी",
       "{n} दिवस आधी",
       "{n} divsanpurvi",
-      "{n} divasanpurvi"
+      "{n} divasanpurvi",
+      "{n} days purvi",
+      "{n} diwas aadhi"
     ],
     "n_weeks_ago": [
       "{n} आठवड्यांपूर्वी",
       "{n} आठवड्यापूर्वी",
       "{n} आठवडे आधी",
-      "{n} athvadyanpurvi"
+      "{n} athvadyanpurvi",
+      "{n} weeks purvi"
     ],
     "n_months_ago": [
       "{n} महिन्यांपूर्वी",
       "{n} महिन्यापूर्वी",
       "{n} महिने आधी",
-      "{n} mahinyanpurvi"
+      "{n} mahinyanpurvi",
+      "{n} months purvi"
     ],
     "last_week": [
       "मागच्या आठवड्यात",

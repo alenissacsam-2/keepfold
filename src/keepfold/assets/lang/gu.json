@@ -201,7 +201,9 @@
       "ગઈ કાલે",
       "ગઈકાલ",
       "gaikale",
-      "gai kale"
+      "gai kale",
+      "gaikal",
+      "gai kal"
     ],
     "tomorrow": [
       "આવતીકાલે",
@@ -221,19 +223,25 @@
       "{n} દિવસ પહેલાં",
       "{n} દિવસ પહેલા",
       "{n} divas pahela",
-      "{n} divas pehla"
+      "{n} divas pehla",
+      "{n} days pahela",
+      "{n} days pehla"
     ],
     "n_weeks_ago": [
       "{n} અઠવાડિયા પહેલાં",
       "{n} અઠવાડિયા પહેલા",
       "{n} athvadiya pahela",
-      "{n} athwadiya pehla"
+      "{n} athwadiya pehla",
+      "{n} weeks pahela",
+      "{n} weeks pehla"
     ],
     "n_months_ago": [
       "{n} મહિના પહેલાં",
       "{n} મહિના પહેલા",
       "{n} mahina pahela",
-      "{n} mahina pehla"
+      "{n} mahina pehla",
+      "{n} months pahela",
+      "{n} months pehla"
     ],
     "last_week": [
       "ગયા અઠવાડિયે",

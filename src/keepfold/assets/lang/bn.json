@@ -241,12 +241,14 @@
       "আজ",
       "আজকে",
       "ajke",
-      "aajke"
+      "aajke",
+      "aj"
     ],
     "yesterday": [
       "গতকাল",
       "gotokal",
-      "gatokal"
+      "gatokal",
+      "gotokaal"
     ],
     "tomorrow": [
       "আগামীকাল",
@@ -269,7 +271,9 @@
     "n_weeks_ago": [
       "{n} সপ্তাহ আগে",
       "{n} soptaho age",
-      "{n} soptah age"
+      "{n} soptah age",
+      "{n} saptaho age",
+      "{n} saptah age"
     ],
     "n_months_ago": [
       "{n} মাস আগে",
@@ -280,7 +284,10 @@
       "গত সপ্তাহে",
       "গত সপ্তাহ",
       "goto soptahe",
-      "goto soptaho"
+      "goto soptaho",
+      "goto saptahe",
+      "gato saptahe",
+      "gato soptahe"
     ],
     "this_week": [
       "এই সপ্তাহে",

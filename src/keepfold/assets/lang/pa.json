@@ -199,15 +199,18 @@
       "{n} ਦਿਨ ਪਹਿਲਾਂ",
       "{n} ਦਿਨ ਪਹਿਲੇ",
       "{n} din pehlan",
-      "{n} din pahilan"
+      "{n} din pahilan",
+      "{n} days pehlan"
     ],
     "n_weeks_ago": [
       "{n} ਹਫ਼ਤੇ ਪਹਿਲਾਂ",
-      "{n} hafte pehlan"
+      "{n} hafte pehlan",
+      "{n} weeks pehlan"
     ],
     "n_months_ago": [
       "{n} ਮਹੀਨੇ ਪਹਿਲਾਂ",
-      "{n} mahine pehlan"
+      "{n} mahine pehlan",
+      "{n} months pehlan"
     ],
     "last_week": [
       "ਪਿਛਲੇ ਹਫ਼ਤੇ",
