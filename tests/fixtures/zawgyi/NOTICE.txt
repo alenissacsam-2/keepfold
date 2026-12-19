@@ -1,0 +1,12 @@
+These files are copies from https://github.com/google/myanmar-tools at commit
+13e4af6aaac63849fa122374f93bc77a42674027, Copyright 2017 Google LLC, Apache License 2.0
+(full text: src/keepfold/assets/zawgyi.LICENSE.txt). Unmodified.
+
+  compatibility.tsv                 clients/python/src/myanmartools/resources/compatibility.tsv
+  mmgov_zawgyi_src.txt              genconvert/input/    (Zawgyi)
+  mmgov_unicode_out.txt             genconvert/output/   (its Unicode)
+  udhr_mya_unicode_src.txt          genconvert/input/    (Unicode)
+  udhr_mya_zawgyi_out.txt           genconvert/output/   (its Zawgyi)
+
+The Burmese is government text and the Universal Declaration of Human Rights. Not native-checked
+by Keepfold: the pairs prove the port matches the vendor's converter, not that the Burmese reads well.
