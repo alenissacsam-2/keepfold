@@ -453,3 +453,37 @@ def test_a_typed_text_decides_the_gate_of_a_shortened_query(urdu):
     assert not key_terms(index(urdu), short)
     got = semantic.recall(index(urdu), short, hops=0, typed=ROMAN)
     assert ids(got)[:1] == ["nihari"]
+
+
+@pytest.fixture
+def assamese(root):
+    note(
+        root,
+        "notes/axom.md",
+        'title: "অসমৰ ভাষা"\n',
+        "# অসমৰ ভাষা\n\nগুৱাহাটীত মই অসমীয়া ভাষা পঢ়ো।",
+    )
+    note(
+        root,
+        "notes/bangla.md",
+        'title: "বাংলা ভাষা"\n',
+        "# বাংলা ভাষা\n\nকলকাতায় আমি বাংলা ভাষা পড়ি।",
+    )
+    return root
+
+
+@pytest.mark.parametrize("query", ["axom bhaxa", "oxomiya", "guwahati", "asomiya bhaxa"])
+def test_assamese_typed_in_latin_finds_the_assamese_page_only(assamese, query):
+    got = semantic._phonetic(index(assamese), query)
+    assert "axom" in got and "bangla" not in got
+
+
+def test_the_assamese_ra_and_a_bengali_ra_meet_in_the_script(assamese):
+    idx = index(assamese)
+    assert "axom" in semantic._keyword(idx, "অসমৰ")
+    assert "axom" in semantic._keyword(idx, "অসমর")
+    assert "axom" in semantic._phonetic(idx, "অসমৰ")
+
+
+def test_a_bengali_page_is_not_found_by_the_assamese_x(assamese):
+    assert "bangla" not in semantic._phonetic(index(assamese), "bhaxa")

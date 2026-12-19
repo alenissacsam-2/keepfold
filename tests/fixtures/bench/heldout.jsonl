@@ -130,3 +130,8 @@
 {"id": "h-fa-03", "q": "داروی فشار خون مادربزرگ را از کجا بگیرم", "lang": "fa", "script": "arab", "type": "topic", "rel": {"n-fa-015": 2}}
 {"id": "h-fa-04", "q": "خطای اندازه‌گیری را در گزارش شیمی چه کنم", "lang": "fa", "script": "arab", "type": "topic", "rel": {"n-fa-014": 2}}
 {"id": "h-fa-05", "q": "رزومه برای کارآموزی را در چند صفحه بنویسم", "lang": "fa", "script": "arab", "type": "topic", "rel": {"c-fa-004": 2}}
+{"id": "h-as-01", "q": "দেউতাৰ দৰৱ কেতিয়া কিনিব লাগিব", "lang": "as", "script": "beng", "type": "topic", "rel": {"n-as-006": 2}}
+{"id": "h-as-02", "q": "bihur baajet kimaan", "lang": "as", "script": "roman", "type": "topic", "rel": {"n-as-007": 2}}
+{"id": "h-as-03", "q": "বাছৰ লাইভ অৱস্থান চাবলৈ কি এপ", "lang": "as", "script": "beng", "type": "topic", "rel": {"n-as-004": 2, "n-as-012": 1}}
+{"id": "h-as-04", "q": "মেছত শুক্ৰবাৰে কি খাবলৈ দিয়ে", "lang": "as", "script": "beng", "type": "topic", "rel": {"n-as-016": 2}}
+{"id": "h-as-05", "q": "amlo aru khoroxor bikriya kimaan mukhosto", "lang": "as", "script": "roman", "type": "topic", "rel": {"n-as-005": 2}}

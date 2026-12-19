@@ -5,7 +5,8 @@ index's phonetic arm, `index.PHON`). No dependency: one Brahmic-to-Latin table, 
 blocks share the ISCII layout (a letter sits at the same offset from its block's start), with a
 few per-script overrides: Malayalam's and Gurmukhi's here, Bengali's, Tamil's and Telugu's in
 their language packs (`script.translit`, read through `langpack`); Sinhala, whose block is
-laid out its own way, has a table of its own. Text should be
+laid out its own way, has a table of its own; Assamese, in Bengali's block, reads on top of
+Bengali's for a page that holds ৰ or ৱ. Text should be
 `textnorm.normalize_for_search`ed first (NFC, atomic chillus, one nta form, no nukta). Code
 points, not literals: marks are hard to tell apart.
 """
@@ -21,7 +22,7 @@ from typing import NamedTuple
 from keepfold import langpack
 from keepfold.loanwords import LOAN
 
-_DEVA, _GURM, _ODIA, _MLYM = 0x0900, 0x0A00, 0x0B00, 0x0D00
+_DEVA, _BENG, _GURM, _ODIA, _MLYM = 0x0900, 0x0980, 0x0A00, 0x0B00, 0x0D00
 # consonants by their offset in the block (the blocks share the Brahmic layout), each
 # with an inherent a. Malayalam's own: ഴ zh (U+0D34), റ r (U+0D31), ഺ tt (U+0D3A).
 _CONS = dict(
@@ -94,7 +95,7 @@ INDIC = re.compile("[\u0900-\u0dff]")  # Devanagari to Sinhala: ten whole blocks
 # each block's letters and signs, less its digits and punctuation (the danda U+0964-0970 too)
 _BLOCK_LETTERS = (
     "\u0900-\u0963\u0971-\u097f",
-    "\u0980-\u09e3",
+    "\u0980-\u09e3\u09f0\u09f1",  # and Assamese ৰ ৱ, which `textnorm` folds to র ব
     "\u0a00-\u0a65\u0a70-\u0a7f",
     "\u0a80-\u0ae3\u0af9-\u0aff",
     "\u0b00-\u0b63\u0b71",  # and ୱ, which Odia writes after a virama (ଶ୍ୱ)
@@ -140,7 +141,7 @@ _MLYM_BLOCK = _Block(
     _MCONS, _VOWELS, _SIGNS, {**_MARKS, 0x02: "m"}, _CHILLU, _MCLUSTER, "a", False, False, "", False
 )
 # Gurmukhi's tippi (a nasal) and addak (doubles the next consonant, which `fold` does anyway)
-_OWN = {_GURM: {0x70: "n", 0x71: ""}}
+_OWN = {_GURM: {0x70: "n", 0x71: ""}, _BENG: {0x70: "r", 0x71: "w"}}
 # a tippi straight after a letter: Punjab's short a, typed a or u (ਪੰਜਾਬੀ "punjabi", "panjabi")
 _OWN_SIGNS = {_GURM: {0x70: "an|un"}}
 # Sinhala (U+0D80) is laid out its own way: vowels from 0x05, consonants from 0x1A with gaps,
@@ -186,14 +187,17 @@ _SINH_BLOCK = _Block(
 )
 
 
+_LATE_CONS = {(_ODIA, 0x71), (_BENG, 0x70), (_BENG, 0x71)}  # consonants past the usual range
+
+
 def _kind(off: int, base: int) -> int:
     """The table of `_Block` (as an index into its fields) a letter at this offset belongs to."""
     if off < 4:
         return 3  # marks
     if off < 0x15 or off in (0x60, 0x61):
         return 1  # vowels
-    if off <= 0x3A or 0x58 <= off <= 0x5F or (base, off) == (_ODIA, 0x71):
-        return 0  # consonants (Odia's ୱ too)
+    if off <= 0x3A or 0x58 <= off <= 0x5F or (base, off) in _LATE_CONS:
+        return 0  # consonants (Odia's ୱ and Assamese ৰ ৱ too)
     if off <= 0x4C or off in (0x57, 0x62, 0x63):
         return 2  # vowel signs
     return 4
@@ -212,11 +216,15 @@ _BLOCKS = {_DEVA: _DEVA_BLOCK, _MLYM: _MLYM_BLOCK, _SINH: _SINH_BLOCK}  # the ot
 
 
 def _block(base: int) -> _Block:
-    """The reading of the block at `base`: the shared tables, then the block's own overrides
-    and its pack's (code point -> a reading, or a list of readings that all spell the letter:
-    Tamil's one க is k, g or h)."""
+    """The reading of the block at `base`, made on first use."""
+    return _BLOCKS.setdefault(base, _make_block(base, _pack_translit(base)))
+
+
+def _make_block(base: int, pack: dict) -> _Block:
+    """The shared tables, then the block's own overrides and those of `pack` (a `script.translit`:
+    code point -> a reading, or a list of readings that all spell the letter: Tamil's one க is k,
+    g or h; `clusters`: a consonant, virama and consonant, as `"0995+09B7"`, read as one)."""
     tables = [dict(_CONS), dict(_VOWELS), dict(_SIGNS), dict(_MARKS), {}]
-    pack = _pack_translit(base)
     own = {
         **_OWN.get(base, {}),
         **{int(k, 16) - base: v for k, v in pack.get("overrides", {}).items()},
@@ -225,18 +233,40 @@ def _block(base: int) -> _Block:
         tables[_kind(off, base)][off] = reading if isinstance(reading, str) else "|".join(reading)
     tables[2].update(_OWN_SIGNS.get(base, {}))
     vowel, _, rule = pack.get("schwa", "a").partition("-")
-    return _BLOCKS.setdefault(
-        base,
-        _Block(
-            *tables,
-            {},
-            vowel,
-            rule in ("drop", "both"),
-            rule == "both",
-            chr(base + 0x3C),
-            any("|" in r for t in tables for r in t.values()),
-        ),
+    clusters = {
+        tuple(int(c, 16) - base for c in k.split("+")): "|".join(v) if isinstance(v, list) else v
+        for k, v in pack.get("clusters", {}).items()
+    }
+    return _Block(
+        *tables,
+        clusters,
+        vowel,
+        rule in ("drop", "both"),
+        rule == "both",
+        chr(base + 0x3C),
+        any("|" in r for t in tables for r in (*t.values(), *clusters.values(), vowel)),
     )
+
+
+# Assamese is written in the Bengali block, which `_BLOCKS` reads as Bengali. A page that holds ৰ
+# or ৱ is Assamese, and its Bengali-block words read with the `as` pack's `script.translit` over
+# Bengali's: শ ষ স x or s, the inherent vowel and অ o or a, ৱ w or b, ক্ষ kh, ks or x, and the
+# letters Bengali drops its nukta from (য় ড় ঢ়) kept. The nukta forms are NFC-decomposed in text.
+ASSAMESE = re.compile("[\u09f0\u09f1]")
+_NUKTA_FORMS = {"\u09af\u09bc": "\u09df", "\u09a1\u09bc": "\u09dc", "\u09a2\u09bc": "\u09dd"}
+_NUKTA_RE = re.compile("|".join(_NUKTA_FORMS))
+
+
+def assamese(*texts: str) -> bool:
+    """Whether any of the (raw, not `normalize_for_search`ed) texts holds ৰ or ৱ."""
+    return any(not t.isascii() and ASSAMESE.search(t) for t in texts)
+
+
+@functools.cache
+def _assamese_block() -> _Block:
+    bn, mine = _pack_translit(_BENG), langpack.load("as")["script"]["translit"]
+    pack = {**bn, **mine, "overrides": {**bn.get("overrides", {}), **mine["overrides"]}}
+    return _make_block(_BENG, pack)._replace(nukta="")
 
 
 def _units(word: str, base: int, blk: _Block) -> list[str]:
@@ -304,35 +334,41 @@ def _hindi_schwa(units: list[str]) -> list[str]:
 
 
 _MAX_SPELLINGS = 12
+_MAX_ASSAMESE = 48  # an Assamese word has a choice at most letters (x or s, o or a, w or b)
 
 
-def _spellings(units: list[str]) -> list[str]:
+def _spellings(units: list[str], limit: int = _MAX_SPELLINGS) -> list[str]:
     """Every spelling of units some of which are `a|b|c` choices. A doubled letter (Tamil க்க) is
-    the first reading twice. Past _MAX_SPELLINGS, only the first and the second reading of every
+    the first reading twice. Past `limit`, only the first and the second reading of every
     choice. shortcut: a long word with many choices keeps two spellings, so "ganapathi" meets
     கணபதி but a spelling mixing voiced and voiceless letters in a long word may not."""
     pools = [u.split("|") for u in units]
     for i in range(1, len(pools)):
         if units[i] == units[i - 1] and len(pools[i]) > 1:
             pools[i - 1] = pools[i] = pools[i][:1]
-    if math.prod(map(len, pools)) <= _MAX_SPELLINGS:
+    if math.prod(map(len, pools)) <= limit:
         return list(map("".join, itertools.product(*pools)))
     return ["".join(p[min(j, len(p) - 1)] for p in pools) for j in (0, 1)]
 
 
 def _spell(units: list[str], blk: _Block) -> str:
     """The units as Latin letters: a letter with several readings makes a word of each spelling."""
-    latin = " ".join(_spellings(units)) if blk.choices else "".join(units)
+    limit = _MAX_SPELLINGS
+    if "|" in blk.schwa:  # Assamese's inherent vowel is typed o or a: one more choice each
+        units, limit = [blk.schwa if u == SCHWA else u for u in units], _MAX_ASSAMESE
+    latin = " ".join(_spellings(units, limit)) if blk.choices else "".join(units)
     return latin.replace(SCHWA, blk.schwa) or " "
 
 
 @functools.lru_cache(maxsize=1 << 16)  # ~1 us a character; a vault repeats its words
-def _latin(w: str) -> str:
+def _latin(w: str, assam: bool = False) -> str:
     base = ord(w[0]) & ~0x7F  # a block is 128 code points
     try:
         blk = _BLOCKS[base]
     except KeyError:
         blk = _block(base)
+    if assam and base == _BENG:
+        blk, w = _assamese_block(), _NUKTA_RE.sub(lambda m: _NUKTA_FORMS[m[0]], w)
     u = _units(w.replace(blk.nukta, "") if blk.nukta else w, base, blk)
     latin = _spell(_hindi_schwa(u) if blk.drop else u, blk)
     if blk.both:  # a speaker drops the a or says it: "amdavad" and "vadodara" both meet
@@ -346,15 +382,16 @@ def _latin(w: str) -> str:
 
 
 @functools.lru_cache(maxsize=1 << 16)
-def _skeleton(w: str) -> str:
-    return fold(_latin(w))
+def _skeleton(w: str, assam: bool = False) -> str:
+    return fold(_latin(w, assam))
 
 
-def to_latin(text: str) -> str:
+def to_latin(text: str, assamese: bool = False) -> str:
     """Words of the nine Brahmic blocks in Latin letters (ā as aa, retroflex and dental alike;
     a letter of several sounds, as Tamil's க, gives one word per sound); other text is left as it
-    is. Danda and other signs become spaces."""
-    return _sub_words(lambda m: _latin(m[0]), text).translate({0x0964: " ", 0x0965: " "})
+    is. Danda and other signs become spaces. `assamese`: the Bengali-block words read as Assamese
+    (see `_assamese_block`)."""
+    return _sub_words(lambda m: _latin(m[0], assamese), text).translate({0x0964: " ", 0x0965: " "})
 
 
 _H = re.compile("(?<=[b-df-gj-np-tv-z])h+")  # h after a consonant (kh, bh, th, sh, ch...)
@@ -386,9 +423,9 @@ def fold(text: str) -> str:
     return _TAIL.sub("", _TWICE.sub(r"\1", s))
 
 
-def skeleton(text: str) -> str:
-    """`fold(to_latin(text))`: any text's phonetic skeleton."""
-    return fold(to_latin(text))
+def skeleton(text: str, assamese: bool = False) -> str:
+    """`fold(to_latin(text, assamese))`: any text's phonetic skeleton."""
+    return fold(to_latin(text, assamese))
 
 
 # The consonant key: Urdu, Hindi and Roman spellings of one word share it (کتاب, किताब and kitab
@@ -524,27 +561,30 @@ def _deva_keys(skeletons: str) -> list[str]:
     return list(keys)
 
 
-def _column(s: str) -> tuple[str, list[str]]:
-    """The Brahmic skeletons of one normalised text, then (if it has an Urdu-only letter) the
-    keys of its Arabic-script words; and a Devanagari text's keys (for `phw`)."""
+def _column(s: str, assam: bool = False) -> tuple[str, list[str]]:
+    """The Brahmic skeletons of one normalised text (its Bengali-block words read as Assamese when
+    `assam`), then (if it has an Urdu-only letter) the keys of its Arabic-script words; and a
+    Devanagari text's keys (for `phw`)."""
     if s.isascii():
         return "", []
-    skeletons = " ".join(map(_skeleton, _words(s))) if INDIC.search(s) else ""
+    skel = functools.partial(_skeleton, assam=True) if assam else _skeleton
+    skeletons = " ".join(map(skel, _words(s))) if INDIC.search(s) else ""
     keys = _deva_keys(skeletons) if skeletons and _DEVANAGARI.search(s) else []
     if _URDU.search(s):
         skeletons = " ".join(filter(None, (skeletons, _urdu_keys(s))))
     return skeletons, keys
 
 
-def columns(names: str, body: str) -> tuple[str, str, str, str]:
+def columns(names: str, body: str, assam: bool = False) -> tuple[str, str, str, str]:
     """A page's phonetic row (`index.PHON`) from its normalised names (title, aliases) and
     body (headings, text): the skeletons of its Devanagari and Malayalam words in the names
     and in the body, and the keys of an Urdu page's words (`0` and the key), of its Latin
     names, and (for `index.phw`) each distinct skeleton of VARIANT_MIN+ letters of its body's
     ASCII words, then the keys of its Devanagari words, so an Urdu query finds a Hindi page.
     The last two meet a query in script, and a Latin word only when the keyword arm finds no
-    page for it (`semantic._phon_terms`)."""
-    (names_s, name_keys), (body_s, body_keys) = _column(names), _column(body)
+    page for it (`semantic._phon_terms`). `assam`: the page is Assamese (`assamese` of its raw
+    text), so its Bengali-block words read as Assamese."""
+    (names_s, name_keys), (body_s, body_keys) = _column(names, assam), _column(body, assam)
     words = dict.fromkeys(
         map(_word_key, dict.fromkeys(body.encode("ascii", "replace").translate(_LETTERS).split()))
     )

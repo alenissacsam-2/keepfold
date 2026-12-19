@@ -47,8 +47,11 @@ Every field except `@meta` is optional. A field that is missing means "this pack
 |---|---|
 | `schwa` | What a consonant's inherent vowel reads, and whether it is dropped as in Hindi (at the end of a word and between a vowel plus consonant and a consonant plus vowel): `"a"` keeps it, `"o-drop"` reads it o and drops it, `"a-both"` gives both the dropped and the full reading (Gujarati and Gurmukhi are typed either way). Missing: `"a"` |
 | `overrides` | Code point (hex, as `"0982"`) to the Latin letters it reads. A list gives every sound the letter has, and the word gets one spelling for each (Tamil `"0B95": ["k", "g", "h"]`); a word with many such letters keeps only two spellings |
+| `clusters` | A consonant, virama and consonant (hex, joined by `+`, as `"0995+09B7"`) read as one sound, or as a list of them |
 
 Both change what is stored in the index, so an edit re-derives old indexes like the other `script` fields.
+
+Assamese (`as`) is written in the Bengali block, which Bengali's own pack reads. Its pack has no `brahmic_base`, so Bengali text reads as before; its `script.translit` is laid over Bengali's for a page that holds ৰ or ৱ (`translit.assamese`, read from the raw text: `textnorm` folds them to র and ব, so "অসমৰ" and "অসমর" meet). Such a page's Bengali-script words get a spelling for each way they are typed: শ ষ স as x or s, the inherent vowel and অ as o or a (`"schwa": "o|a-both"`: the dropped and the kept reading too), ৱ as w or b, য as j or y, ক্ষ as kh, khy, ks or x, and one reading for য় ড় ঢ় (they keep their nukta). A word may have up to 48 spellings, then only two. A Bengali page has no x, so "axom" finds only an Assamese page. The pack's `markers` hold no word of Bengali's.
 
 ### `@meta`
 
