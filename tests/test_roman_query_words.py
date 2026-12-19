@@ -68,3 +68,10 @@ def test_every_english_bench_question_keeps_the_words_a_pack_would_drop():
         assert not lost & gated, q["id"]
         n += 1
     assert n > 60
+
+
+def test_the_frames_of_a_pack_are_cut_only_from_a_query_in_the_pack():
+    assert words("amar DSA notes ki likhechilam") == ["dsa"]
+    assert words("DSA notes ki likhechilam") == ["dsa"]  # "ki" and "likhechilam" are two of bn's
+    assert words("naan padicha ML notes enna") == ["padicha", "ml"]
+    assert "likhechilam" in words("likhechilam DSA")  # one word is no pack
