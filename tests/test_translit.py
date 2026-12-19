@@ -465,7 +465,7 @@ def test_columns_of_an_urdu_page_hold_its_keys():
     assert names == "0ktb" and "0ktb" in body.split() and latin == "کتاب ہے" and words == ""
     assert columns("Notes", "یہ کتاب ہے")[0] == ""
     assert columns("کتاب ہے", "")[1] == ""
-    assert columns("کتاب", "")[0] == "1ktb"  # no Urdu-only letter: Persian or Arabic, mark 1
+    assert columns("کتاب", "") == ("", "", "کتاب", "1ktb")  # no Urdu-only letter: mark 1, in phw
 
 
 def test_a_page_in_urdu_and_hindi_keeps_both():
@@ -664,19 +664,18 @@ def test_arabic_letters_reach_the_key_table_as_the_persian_ones(arabic, persian)
 def test_a_persian_or_arabic_page_stores_its_keys_under_its_own_mark():
     assert keys_of("کتابخانه", "دانشگاه تهران") == {"1ktbkn", "1tnsg", "1thrn"}
     assert keys_of("اختبار", "الاختبار") == {"1ktbr", "1lktbr"}
-    assert columns("کتاب", "")[0] == "1ktb"
-    assert not any(w[0] == "0" for w in columns("کتاب", "کتابها")[1].split())
+    assert columns("کتاب", "")[3] == "1ktb"  # in phw: a phon column's average length moves scores
+    assert not any(w[0] == "0" for w in columns("کتاب", "کتابها")[3].split())
 
 
 def test_an_urdu_page_keeps_the_urdu_mark_alone():
-    names, body, _, _ = columns("کتاب ہے", "یہ کتاب میری ہے")
-    assert names == "0ktb" and not any(w[0] == "1" for w in f"{names} {body}".split())
+    names, body, _, words = columns("کتاب ہے", "یہ کتاب میری ہے")
+    assert names == "0ktb" and not any(w[0] == "1" for w in f"{names} {body} {words}".split())
 
 
 def test_a_page_is_urdu_when_its_body_alone_holds_an_urdu_letter():
-    names, body, _, _ = columns("فزکس لیب", "وائیوا اٹھارہ مارچ کو ہے")
-    assert names == "" and not any(w[0] == "1" for w in body.split())
-    assert columns("فزکس لیب", "وائیوا")[0] == "1fjks"  # no Urdu letter anywhere: Persian
+    assert keys_of("فزکس لیب", "وائیوا اٹھارہ مارچ کو ہے") == set()
+    assert keys_of("فزکس لیب", "وائیوا") == {"1fjks"}  # no Urdu letter anywhere: Persian
 
 
 def test_an_arabic_article_and_a_final_ta_marbuta_are_left_out_too():

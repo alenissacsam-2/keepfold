@@ -553,15 +553,14 @@ def arabic_forms(w: str) -> list[str]:
     return out + [f[:-1] for f in out if f.endswith("ة")]
 
 
-def _persian_keys(s: str) -> str:
-    """The keys (`ARABIC_MARK` first) of a Persian or Arabic page's words: the page has no
-    Urdu-only letter (`URDU`), so its words are read by the same table as Urdu's."""
-    return " ".join(
+def _persian_keys(s: str) -> list[str]:
+    """The keys (`ARABIC_MARK` first) of a text's Arabic-script words, each with its forms."""
+    return [
         ARABIC_MARK + k
         for w in ARABIC_WORD.findall(s)
         for f in arabic_forms(w)
         for k in arabic_keys(f)
-    )
+    ]
 
 
 # Arabizi: Arabic typed in Latin letters, digits for the letters Latin lacks (7 ح, 5 خ, 8 غ, 9 ق,
@@ -607,6 +606,17 @@ def _arabizi_keys(text: str) -> list[str]:
     return [ARABIC_MARK + k for w in words if is_arabizi(w) for k in latin_arabic_keys(w)]
 
 
+def _arabic_keys(names: str, body: str) -> list[str]:
+    """The `ARABIC_MARK` keys a page stores in `phw`: its Arabizi words' and, when no text of it
+    holds an Urdu-only letter (an Urdu page keeps `KEY_MARK` keys alone), its Persian and Arabic
+    words'. In `phw`, not the phon columns: a column's average length moves every page's score,
+    and phw's is that of all the Latin words."""
+    keys = _arabizi_keys(names) + _arabizi_keys(body)
+    if names.isascii() and body.isascii() or URDU.search(names) or URDU.search(body):
+        return keys
+    return keys + _persian_keys(names) + _persian_keys(body)
+
+
 _DEVANAGARI = re.compile(f"[{_BLOCK_LETTERS[0]}]")  # not the danda, which Bengali text uses too
 
 
@@ -627,11 +637,10 @@ def _deva_keys(skeletons: str) -> list[str]:
     return list(keys)
 
 
-def _column(s: str, assam: bool = False, persian: bool = False) -> tuple[str, list[str]]:
+def _column(s: str, assam: bool = False) -> tuple[str, list[str]]:
     """The Brahmic skeletons of one normalised text (its Bengali-block words read as Assamese when
-    `assam`), then (if it has an Urdu-only letter) the keys of its Arabic-script words, or (if
-    `persian`: no text of the page has one) their `ARABIC_MARK` keys; and a Devanagari text's keys
-    (for `phw`)."""
+    `assam`), then (if it has an Urdu-only letter) the keys of its Arabic-script words; and a
+    Devanagari text's keys (for `phw`)."""
     if s.isascii():
         return "", []
     skel = functools.partial(_skeleton, assam=True) if assam else _skeleton
@@ -639,8 +648,6 @@ def _column(s: str, assam: bool = False, persian: bool = False) -> tuple[str, li
     keys = _deva_keys(skeletons) if skeletons and _DEVANAGARI.search(s) else []
     if URDU.search(s):
         skeletons = " ".join(filter(None, (skeletons, _urdu_keys(s))))
-    elif persian:
-        skeletons = " ".join(filter(None, (skeletons, _persian_keys(s))))
     return skeletons, keys
 
 
@@ -654,14 +661,12 @@ def columns(names: str, body: str, assam: bool = False) -> tuple[str, str, str, 
     The last two meet a query in script, and a Latin word only when the keyword arm finds no
     page for it (`semantic._phon_terms`). `assam`: the page is Assamese (`assamese` of its raw
     text), so its Bengali-block words read as Assamese."""
-    # a page is Urdu when its names or its body hold an Urdu-only letter: then it has `0` keys only
-    persian = not any(not t.isascii() and URDU.search(t) for t in (names, body))
-    names_s, name_keys = _column(names, assam, persian)
-    body_s, body_keys = _column(body, assam, persian)
+    names_s, name_keys = _column(names, assam)
+    body_s, body_keys = _column(body, assam)
     words = dict.fromkeys(
         map(_word_key, dict.fromkeys(body.encode("ascii", "replace").translate(_LETTERS).split()))
     )
     words.pop("", None)
     words.update(dict.fromkeys(name_keys + body_keys))
-    words.update(dict.fromkeys(_arabizi_keys(names) + _arabizi_keys(body)))
+    words.update(dict.fromkeys(_arabic_keys(names, body)))
     return names_s, body_s, fold(_sub_words(" ", names)), " ".join(words)

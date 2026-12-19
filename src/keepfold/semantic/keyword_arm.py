@@ -120,25 +120,28 @@ def _keys(word: str, skeleton: str, script, marks: str) -> list[tuple[str, str]]
     return keys
 
 
-def _phw_match(word: str, skeleton: str, variant: bool) -> str:
-    """The phw match of a word: its skeleton when it may meet Latin words, and an Arabic-script
-    word's keys, which meet a Hindi page's (`KEY_MARK`) and, for a word with no Urdu-only letter,
-    an Arabizi page's (`ARABIC_MARK`; its article and final ة left out too)."""
+def _phw_match(word: str, skeleton: str, variant: bool, keys: list[str]) -> str:
+    """The phw match of a word: its skeleton when it may meet Latin words, a Latin word's
+    `ARABIC_MARK` keys (`keys`, from `_keys`), and an Arabic-script word's keys, which meet a
+    Hindi page's (`KEY_MARK`) and, for a word with no Urdu-only letter, a Persian, Arabic or
+    Arabizi page's (`ARABIC_MARK`; its article and final ة left out too)."""
     terms = [f'"{skeleton}"'] if variant else []
+    terms += [f'"{translit.ARABIC_MARK}{k}"' for k in keys]
     if translit.ARABIC_WORD.fullmatch(word):
         terms += [f'"{translit.KEY_MARK}{k}"' for k in translit.arabic_keys(word)]
         if not translit.URDU.search(word):
-            keys = {k for f in translit.arabic_forms(word) for k in translit.arabic_keys(f)}
-            terms += [f'"{translit.ARABIC_MARK}{k}"' for k in sorted(keys)]
+            found = {k for f in translit.arabic_forms(word) for k in translit.arabic_keys(f)}
+            terms += [f'"{translit.ARABIC_MARK}{k}"' for k in sorted(found)]
     return " OR ".join(terms)
 
 
 def _phon_term(index: Index, word: str, skeleton: str, script, marks: str) -> tuple[str, str]:
     """The (phon match, phw match) of one skeleton `skeleton` of `word`; `script` is set for a
-    word in Devanagari or Malayalam, `marks` is the query's gate (`_marks`). The consonant keys
-    (`translit.cons_key`) are ORed into the phon match, so they meet an Urdu, Persian or Arabic
-    page's keys and add no term of their own; an Arabic-script word's keys go into the phw
-    match, where a Hindi or an Arabizi page's are."""
+    word in Devanagari or Malayalam, `marks` is the query's gate (`_marks`). The consonant key
+    (`translit.cons_key`) of `KEY_MARK` is ORed into the phon match, so it meets an Urdu page's
+    key and adds no term of its own; the `ARABIC_MARK` keys of a Latin word go into the phw match,
+    where a Persian, Arabic or Arabizi page's are, as do an Arabic-script word's keys (a Hindi
+    page's too)."""
     t = f"{'{names body latin}' if script else PHON_SCRIPT} : {query_words._quoted([skeleton])[0]}"
     keys = _keys(word, skeleton, script, marks)
     # whether the keyword arm has no page for the word: asked once, and only when it decides
@@ -154,10 +157,15 @@ def _phon_term(index: Index, word: str, skeleton: str, script, marks: str) -> tu
     terms = [t]
     if variant and not script:
         terms.append(f'latin : "{skeleton}"')
-    for mark, key in keys:
-        if len(key) >= translit.KEY_SURE or len(key) == translit.KEY_MIN and unseen:
-            terms.append(f'{PHON_SCRIPT} : "{mark}{key}"')
-    return f"({' OR '.join(terms)})", _phw_match(word, skeleton, variant)
+    # a key of 4+ letters, or of 3 when no page has the word
+    kept = [
+        (m, k)
+        for m, k in keys
+        if len(k) >= translit.KEY_SURE or len(k) == translit.KEY_MIN and unseen
+    ]
+    terms += [f'{PHON_SCRIPT} : "{m}{k}"' for m, k in kept if m == translit.KEY_MARK]
+    arabic = [k for m, k in kept if m == translit.ARABIC_MARK]
+    return f"({' OR '.join(terms)})", _phw_match(word, skeleton, variant, arabic)
 
 
 def _cover(
