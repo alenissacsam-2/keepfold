@@ -204,7 +204,7 @@ WATCH = {
     "or": ("ଗତକାଲି ମୁଁ କଣ ଦେଖିଲି", "gatakali mu kana dekhili"),
     "pa": ("ਬੀਤੇ ਕੱਲ੍ਹ ਮੈਂ ਕੀ ਦੇਖਿਆ", "pichhle hafte tusi kihda dekhya"),
     "si": ("ඊයේ මම මොනවද දැක්කා", "iye mama monawada dakka"),
-    "as": ("যোৱাকালি মই কি দেখিলোঁ", "jowakali moi kon video dekhilu"),
+    "as": ("যোৱাকালি মই কি দেখিলোঁ", "jowakali kon video dekhilu"),
 }
 FORM = {
     "bn": (("আমি আজ স্কুলে গিয়েছি", "bn-beng"), ("ami ajke school gechi", "bn-roman")),
@@ -494,8 +494,9 @@ def test_no_pack_word_is_one_english_hindi_or_malayalam_already_use(code):
 # words an earlier draft of Gujarati, Kannada and Odia had, that Hindi, Malayalam or English
 # text already holds: "pan" (the PAN card), "mate", "pain", Hindi "kiye", "mele", "achhi",
 # Malayalam "idu", "ittu"; and a draft of Sinhala's "api" (the English API: 550 fixture lines lost
-# it from their query words), "ape" and "mata" (Hindi), "ki" (Hindi). Found by running every
-# fixture line through the readers, base and head.
+# it from their query words), "ape" and "mata" (Hindi), "ki" (Hindi); and a draft of Assamese's
+# roman "moi" (Vietnamese "moi ngay", every day) and "nai" (Thai "nai", in). Found by running
+# every fixture line through the readers, base and head.
 EVERYDAY = {
     "pan",
     "mate",
@@ -509,6 +510,8 @@ EVERYDAY = {
     "ape",
     "mata",
     "ki",
+    "moi",
+    "nai",
 }
 
 
