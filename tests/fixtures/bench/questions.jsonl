@@ -564,3 +564,15 @@
 {"id": "q-kok-13", "q": "इंग्लीश उलोवपाची लाज कशी पयस करची", "lang": "kok", "script": "deva", "type": "topic", "rel": {"c-kok-002": 2}}
 {"id": "q-kok-14", "q": "भावाचो इंटरव्यू खंय आसा", "lang": "kok", "script": "deva", "type": "topic", "rel": {"n-kok-014": 2}}
 {"id": "q-kok-15", "q": "ग्रंथालयांत पुस्तक उशिरा परत केल्यार दंड कितलो लागता", "lang": "kok", "script": "deva", "type": "topic", "rel": {"n-kok-012": 2}}
+{"id": "q-ur-16", "q": "purani darsi kitabein sasti kahan milengi", "lang": "ur", "script": "roman", "type": "topic", "rel": {"n-ur-007": 2}}
+{"id": "q-ur-17", "q": "multan ki train kitne baje chalti hai", "lang": "ur", "script": "roman", "type": "topic", "rel": {"n-ur-015": 2}}
+{"id": "q-ur-18", "q": "ohm ke qanoon ka formula kya hai", "lang": "ur", "script": "roman", "type": "topic", "rel": {"n-ur-005": 2}}
+{"id": "q-ur-19", "q": "fail ki kitni qismein hoti hain", "lang": "ur", "script": "roman", "type": "topic", "rel": {"n-ur-010": 2}}
+{"id": "q-ur-20", "q": "کیمسٹری کا امتحان کب ہے", "lang": "ur", "script": "arab", "type": "topic", "rel": {"n-ur-r01": 2}}
+{"id": "q-ur-21", "q": "ہاسٹل کی میس میں جمعہ کو کیا ملتا ہے", "lang": "ur", "script": "arab", "type": "topic", "rel": {"n-ur-r02": 2}}
+{"id": "q-ur-22", "q": "scholarship form ke saath kaun se documents lagane hain", "lang": "ur", "script": "roman", "type": "topic", "rel": {"n-ur-r03": 2, "n-hi-ur-02": 1}}
+{"id": "q-ur-23", "q": "urdu essay ka topic aur word limit kya hai", "lang": "ur", "script": "roman", "type": "topic", "rel": {"n-ur-r04": 2}}
+{"id": "q-ur-24", "q": "pichle saal january mein imtihan ke baare mein kya likha tha", "lang": "ur", "script": "roman", "type": "date", "path": true, "rel": {"n-ur-r01": 2}}
+{"id": "q-ur-25", "q": "september 2025 mein mazmoon ki tayyari ke baare mein kya likha", "lang": "ur", "script": "roman", "type": "date", "path": true, "rel": {"n-ur-r04": 2}}
+{"id": "q-ur-26", "q": "scholarship form par kis se dastakhat karwane hain", "lang": "ur", "script": "roman", "type": "topic", "rel": {"n-ur-r03": 2}}
+{"id": "q-ur-27", "q": "dhaba chai", "lang": "ur", "script": "roman", "type": "topic", "rel": {"n-ur-011": 2}}

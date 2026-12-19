@@ -71,12 +71,14 @@ def _is_roman(text: str) -> bool:
 
 def _marks(text: str) -> str:
     """The gate of a query: `KEY_MARK` when its Latin words may meet Urdu keys (Roman Urdu: two
-    Hindustani function words), `ARABIC_MARK` when they may meet Persian and Arabic keys (Finglish
-    or Arabizi: two function words of one list), `ARABIC_SCRIPT` when its Arabic-script words
+    Hindustani function words, or a word of Urdu's own, `query_words.roman_urdu`), `ARABIC_MARK`
+    when they may meet Persian and Arabic keys (Finglish or Arabizi: two function words of one
+    list), `ARABIC_SCRIPT` when its Arabic-script words
     may meet an Arabizi page's keys (it holds such a word and no Urdu-only letter)."""
     text = normalize_for_search((text or "").lower())
     tokens = set(WORD_RE.findall(text))
-    marks = translit.KEY_MARK if len(_HINDUSTANI & tokens) >= 2 else ""
+    roman = len(_HINDUSTANI & tokens) >= 2 or query_words.roman_urdu(tokens)
+    marks = translit.KEY_MARK if roman else ""
     if len(_FINGLISH & tokens) >= 2 or len(_ARABIZI_WORDS & tokens) >= 2:
         marks += translit.ARABIC_MARK
     if not text.isascii() and translit.ARABIC_WORD.search(text) and not translit.URDU.search(text):

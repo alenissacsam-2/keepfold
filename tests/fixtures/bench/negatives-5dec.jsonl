@@ -136,3 +136,5 @@
 {"id": "neg-kok-02", "q": "कोचिंगाची फी परत कशी मेळटा", "lang": "kok", "script": "deva", "type": "adversarial", "rel": {}}
 {"id": "neg-kok-03", "q": "शिष्यवृत्तीचे पैसे बँकेंत केन्ना येतात", "lang": "kok", "script": "deva", "type": "adversarial", "rel": {}}
 {"id": "neg-kok-04", "q": "तत्काळ तिकिटाची बुकिंग किते वरांक सुरू जाता", "lang": "kok", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-ur-05", "q": "chemistry ke practical ka result kab aayega", "lang": "ur", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-ur-06", "q": "hostel mein wifi ka password kya hai", "lang": "ur", "script": "roman", "type": "adversarial", "rel": {}}

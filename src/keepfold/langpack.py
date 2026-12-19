@@ -131,6 +131,8 @@ def index_fields() -> dict[str, dict[str, Any]]:
             got["dates"] = dates
         if code in latin:
             got["markers"] = pack.get("markers", [])
+        if code in ROMAN_SHARED:
+            got["roman_own"] = sorted(roman_own(code))
         out[code] = got
     if latin:
         out["@gate"] = {
@@ -172,6 +174,16 @@ def _deva_codes(folder: Path) -> frozenset[str]:
 def gated_script_codes() -> frozenset[str]:
     """The gated packs whose words are in a script of their own: Arabic and Devanagari."""
     return arab_codes() | deva_codes()
+# A pack in Arabic script whose Latin-letter markers show that a Latin-letter text is its language
+# (Roman Urdu: imtihan, jumeraat), less the ones Roman Hindi types too (bohot).
+ROMAN_SHARED = {"ur": frozenset({"bohat", "bohot"})}
+
+
+def roman_own(code: str) -> frozenset[str]:
+    """The Latin-letter markers of the pack `code` (a key of `ROMAN_SHARED`) that Roman Hindi
+    does not use."""
+    marks = per_pack("markers").get(code, ())
+    return frozenset(w for w in marks if w.isascii()) - ROMAN_SHARED[code]
 
 
 def gated_codes() -> frozenset[str]:

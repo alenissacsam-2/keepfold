@@ -53,6 +53,7 @@
 "cover-phon:model memorises the training data and fails on new data": [],
 "cover-phon:my most recent mock interview": [],
 "cover-phon:n-en-001": [],
+"cover-phon:ohm ke qanoon ka formula kya hai": [],
 "cover-phon:pappu charu ela cheyali": [],
 "cover-phon:phat bao nhieu neu tra sach thu vien tre": [],
 "cover-phon:playbook": [],
@@ -66,6 +67,8 @@
 "cover-phon:sarson da saag nu kinni der pakauna chahida hai": [],
 "cover-phon:sawari chalak anumatipatra ko pariksha ko miti kahile ho": [],
 "cover-phon:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
+"cover-phon:scholarship form ke saath kaun se documents lagane hain": [],
+"cover-phon:scholarship form par kis se dastakhat karwane hain": [],
 "cover-phon:semester padikkan ulla timetable": [],
 "cover-phon:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "cover-phon:siapa yang sapu halaman hari Senin": [],
@@ -205,6 +208,7 @@
 "cover:model memorises the training data and fails on new data": [],
 "cover:my most recent mock interview": [],
 "cover:n-en-001": [],
+"cover:ohm ke qanoon ka formula kya hai": [],
 "cover:pappu charu ela cheyali": [],
 "cover:phat bao nhieu neu tra sach thu vien tre": [],
 "cover:playbook": [],
@@ -218,6 +222,8 @@
 "cover:sarson da saag nu kinni der pakauna chahida hai": [],
 "cover:sawari chalak anumatipatra ko pariksha ko miti kahile ho": [],
 "cover:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
+"cover:scholarship form ke saath kaun se documents lagane hain": [],
+"cover:scholarship form par kis se dastakhat karwane hain": [],
 "cover:semester padikkan ulla timetable": [],
 "cover:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "cover:siapa yang sapu halaman hari Senin": [],
@@ -366,57 +372,57 @@
 "edges:n-hi-015": [],
 "edges:n-hi-022": [],
 "edges:n-hi-029": [],
-"edges:n-id-001": [],
-"edges:n-id-008": [],
-"edges:n-id-015": [],
-"edges:n-id-aff-006": [],
-"edges:n-km-003": [],
-"edges:n-km-010": [],
-"edges:n-kn-001": [],
-"edges:n-kn-008": [],
-"edges:n-kn-015": [],
-"edges:n-kok-004": [],
-"edges:n-kok-011": [],
-"edges:n-mai-002": [],
-"edges:n-mai-009": [],
-"edges:n-mai-016": [],
-"edges:n-ml-007": [],
-"edges:n-ml-014": [],
-"edges:n-ml-021": [],
-"edges:n-ml-028": [],
-"edges:n-mr-005": [],
-"edges:n-mr-012": [],
-"edges:n-my-001": [],
-"edges:n-my-008": [],
-"edges:n-my-015": [],
-"edges:n-ne-006": [],
-"edges:n-ne-013": [],
-"edges:n-or-002": [],
-"edges:n-or-009": [],
-"edges:n-or-016": [],
-"edges:n-pa-005": [],
-"edges:n-pa-012": [],
-"edges:n-si-001": [],
-"edges:n-si-008": [],
-"edges:n-si-015": [],
-"edges:n-sw-006": [],
-"edges:n-sw-013": [],
-"edges:n-ta-004": [],
-"edges:n-ta-011": [],
-"edges:n-ta-r02": [],
-"edges:n-te-007": [],
-"edges:n-te-014": [],
-"edges:n-th-003": [],
-"edges:n-th-010": [],
-"edges:n-ur-001": [],
-"edges:n-ur-008": [],
-"edges:n-ur-015": [],
-"edges:n-vi-006": [],
-"edges:n-vi-013": [],
-"edges:n-zh-004": [],
-"edges:n-zh-011": [],
-"edges:n-zh-018": [],
-"edges:n-zht-05": [],
+"edges:n-hi-ur-02": [],
+"edges:n-id-007": [],
+"edges:n-id-014": [],
+"edges:n-id-aff-005": [],
+"edges:n-km-002": [],
+"edges:n-km-009": [],
+"edges:n-km-016": [],
+"edges:n-kn-007": [],
+"edges:n-kn-014": [],
+"edges:n-kok-003": [],
+"edges:n-kok-010": [],
+"edges:n-mai-001": [],
+"edges:n-mai-008": [],
+"edges:n-mai-015": [],
+"edges:n-ml-006": [],
+"edges:n-ml-013": [],
+"edges:n-ml-020": [],
+"edges:n-ml-027": [],
+"edges:n-mr-004": [],
+"edges:n-mr-011": [],
+"edges:n-mr-r02": [],
+"edges:n-my-007": [],
+"edges:n-my-014": [],
+"edges:n-ne-005": [],
+"edges:n-ne-012": [],
+"edges:n-or-001": [],
+"edges:n-or-008": [],
+"edges:n-or-015": [],
+"edges:n-pa-004": [],
+"edges:n-pa-011": [],
+"edges:n-pa-r02": [],
+"edges:n-si-007": [],
+"edges:n-si-014": [],
+"edges:n-sw-005": [],
+"edges:n-sw-012": [],
+"edges:n-ta-003": [],
+"edges:n-ta-010": [],
+"edges:n-ta-r01": [],
+"edges:n-te-006": [],
+"edges:n-te-013": [],
+"edges:n-th-002": [],
+"edges:n-th-009": [],
+"edges:n-th-016": [],
+"edges:n-ur-007": [],
+"edges:n-ur-014": [],
+"edges:n-vi-001": [],
+"edges:n-vi-008": [],
+"edges:n-vi-015": [],
+"edges:n-zh-006": [],
+"edges:n-zh-013": [],
+"edges:n-zh-020": [],
 "edges:nope-not-a-page": [],
 "edges:playbook-all": [],
 "edges:playbook-learn": [],
@@ -425,25 +431,24 @@
 "edges:profile": [],
 "edges:secret-diary": [],
 "edges:two-pointers": [],
-"edges:v-hs-003": [],
-"edges:v-hs-010": [],
-"edges:v-hs-017": [],
-"edges:v-hs-024": [],
-"edges:v-web-001": [],
-"edges:v-web-008": [],
-"edges:v-web-015": [],
-"edges:v-yt-002": [],
-"edges:v-yt-009": [],
-"edges:v-yt-016": [],
-"edges:v-yt-023": [],
-"edges:v-yt-030": [],
-"edges:v-yt-037": [],
-"edges:v-yt-044": [],
-"edges:v-yt-051": [],
-"edges:v-yt-058": [],
-"edges:v-yt-065": [],
-"edges:v-yt-072": [],
-"edges:v-yt-079": [],
+"edges:v-hs-005": [],
+"edges:v-hs-012": [],
+"edges:v-hs-019": [],
+"edges:v-hs-026": [],
+"edges:v-web-003": [],
+"edges:v-web-010": [],
+"edges:v-web-017": [],
+"edges:v-yt-004": [],
+"edges:v-yt-011": [],
+"edges:v-yt-018": [],
+"edges:v-yt-025": [],
+"edges:v-yt-032": [],
+"edges:v-yt-039": [],
+"edges:v-yt-046": [],
+"edges:v-yt-053": [],
+"edges:v-yt-060": [],
+"edges:v-yt-067": [],
+"edges:v-yt-074": [],
 "edges:wiki-live": [],
 "files": [
 [
@@ -1871,6 +1876,10 @@
 "n-hi-ur-01"
 ],
 [
+"notes/n-hi-ur-02.md",
+"n-hi-ur-02"
+],
+[
 "notes/n-id-001.md",
 "n-id-001"
 ],
@@ -3111,6 +3120,22 @@
 "n-ur-016"
 ],
 [
+"notes/n-ur-r01.md",
+"n-ur-r01"
+],
+[
+"notes/n-ur-r02.md",
+"n-ur-r02"
+],
+[
+"notes/n-ur-r03.md",
+"n-ur-r03"
+],
+[
+"notes/n-ur-r04.md",
+"n-ur-r04"
+],
+[
 "notes/n-vi-001.md",
 "n-vi-001"
 ],
@@ -3983,6 +4008,7 @@
 "find::model memorises the training data and fails on new data": [],
 "find::my most recent mock interview": [],
 "find::n-en-001": [],
+"find::ohm ke qanoon ka formula kya hai": [],
 "find::pappu charu ela cheyali": [],
 "find::phat bao nhieu neu tra sach thu vien tre": [],
 "find::playbook": [],
@@ -3996,6 +4022,8 @@
 "find::sarson da saag nu kinni der pakauna chahida hai": [],
 "find::sawari chalak anumatipatra ko pariksha ko miti kahile ho": [],
 "find::scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
+"find::scholarship form ke saath kaun se documents lagane hain": [],
+"find::scholarship form par kis se dastakhat karwane hain": [],
 "find::semester padikkan ulla timetable": [],
 "find::siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "find::siapa yang sapu halaman hari Senin": [],
@@ -4135,6 +4163,7 @@
 "find:any:model memorises the training data and fails on new data": [],
 "find:any:my most recent mock interview": [],
 "find:any:n-en-001": [],
+"find:any:ohm ke qanoon ka formula kya hai": [],
 "find:any:pappu charu ela cheyali": [],
 "find:any:phat bao nhieu neu tra sach thu vien tre": [],
 "find:any:playbook": [],
@@ -4148,6 +4177,8 @@
 "find:any:sarson da saag nu kinni der pakauna chahida hai": [],
 "find:any:sawari chalak anumatipatra ko pariksha ko miti kahile ho": [],
 "find:any:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
+"find:any:scholarship form ke saath kaun se documents lagane hain": [],
+"find:any:scholarship form par kis se dastakhat karwane hain": [],
 "find:any:semester padikkan ulla timetable": [],
 "find:any:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "find:any:siapa yang sapu halaman hari Senin": [],
@@ -4287,6 +4318,7 @@
 "find:concept:model memorises the training data and fails on new data": [],
 "find:concept:my most recent mock interview": [],
 "find:concept:n-en-001": [],
+"find:concept:ohm ke qanoon ka formula kya hai": [],
 "find:concept:pappu charu ela cheyali": [],
 "find:concept:phat bao nhieu neu tra sach thu vien tre": [],
 "find:concept:playbook": [],
@@ -4300,6 +4332,8 @@
 "find:concept:sarson da saag nu kinni der pakauna chahida hai": [],
 "find:concept:sawari chalak anumatipatra ko pariksha ko miti kahile ho": [],
 "find:concept:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
+"find:concept:scholarship form ke saath kaun se documents lagane hain": [],
+"find:concept:scholarship form par kis se dastakhat karwane hain": [],
 "find:concept:semester padikkan ulla timetable": [],
 "find:concept:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "find:concept:siapa yang sapu halaman hari Senin": [],
@@ -4439,6 +4473,7 @@
 "find:note:model memorises the training data and fails on new data": [],
 "find:note:my most recent mock interview": [],
 "find:note:n-en-001": [],
+"find:note:ohm ke qanoon ka formula kya hai": [],
 "find:note:pappu charu ela cheyali": [],
 "find:note:phat bao nhieu neu tra sach thu vien tre": [],
 "find:note:playbook": [],
@@ -4452,6 +4487,8 @@
 "find:note:sarson da saag nu kinni der pakauna chahida hai": [],
 "find:note:sawari chalak anumatipatra ko pariksha ko miti kahile ho": [],
 "find:note:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
+"find:note:scholarship form ke saath kaun se documents lagane hain": [],
+"find:note:scholarship form par kis se dastakhat karwane hain": [],
 "find:note:semester padikkan ulla timetable": [],
 "find:note:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "find:note:siapa yang sapu halaman hari Senin": [],
@@ -4591,6 +4628,7 @@
 "find:syntax:model memorises the training data and fails on new data": [],
 "find:syntax:my most recent mock interview": [],
 "find:syntax:n-en-001": [],
+"find:syntax:ohm ke qanoon ka formula kya hai": [],
 "find:syntax:pappu charu ela cheyali": [],
 "find:syntax:phat bao nhieu neu tra sach thu vien tre": [],
 "find:syntax:playbook": [],
@@ -4604,6 +4642,8 @@
 "find:syntax:sarson da saag nu kinni der pakauna chahida hai": [],
 "find:syntax:sawari chalak anumatipatra ko pariksha ko miti kahile ho": [],
 "find:syntax:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
+"find:syntax:scholarship form ke saath kaun se documents lagane hain": [],
+"find:syntax:scholarship form par kis se dastakhat karwane hain": [],
 "find:syntax:semester padikkan ulla timetable": [],
 "find:syntax:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "find:syntax:siapa yang sapu halaman hari Senin": [],
@@ -4747,6 +4787,7 @@
 "kw:model memorises the training data and fails on new data": [],
 "kw:my most recent mock interview": [],
 "kw:n-en-001": [],
+"kw:ohm ke qanoon ka formula kya hai": [],
 "kw:pappu charu ela cheyali": [],
 "kw:phat bao nhieu neu tra sach thu vien tre": [],
 "kw:playbook": [],
@@ -4760,6 +4801,8 @@
 "kw:sarson da saag nu kinni der pakauna chahida hai": [],
 "kw:sawari chalak anumatipatra ko pariksha ko miti kahile ho": [],
 "kw:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
+"kw:scholarship form ke saath kaun se documents lagane hain": [],
+"kw:scholarship form par kis se dastakhat karwane hain": [],
 "kw:semester padikkan ulla timetable": [],
 "kw:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "kw:siapa yang sapu halaman hari Senin": [],
@@ -4908,57 +4951,57 @@
 "mistakes:n-hi-015": [],
 "mistakes:n-hi-022": [],
 "mistakes:n-hi-029": [],
-"mistakes:n-id-001": [],
-"mistakes:n-id-008": [],
-"mistakes:n-id-015": [],
-"mistakes:n-id-aff-006": [],
-"mistakes:n-km-003": [],
-"mistakes:n-km-010": [],
-"mistakes:n-kn-001": [],
-"mistakes:n-kn-008": [],
-"mistakes:n-kn-015": [],
-"mistakes:n-kok-004": [],
-"mistakes:n-kok-011": [],
-"mistakes:n-mai-002": [],
-"mistakes:n-mai-009": [],
-"mistakes:n-mai-016": [],
-"mistakes:n-ml-007": [],
-"mistakes:n-ml-014": [],
-"mistakes:n-ml-021": [],
-"mistakes:n-ml-028": [],
-"mistakes:n-mr-005": [],
-"mistakes:n-mr-012": [],
-"mistakes:n-my-001": [],
-"mistakes:n-my-008": [],
-"mistakes:n-my-015": [],
-"mistakes:n-ne-006": [],
-"mistakes:n-ne-013": [],
-"mistakes:n-or-002": [],
-"mistakes:n-or-009": [],
-"mistakes:n-or-016": [],
-"mistakes:n-pa-005": [],
-"mistakes:n-pa-012": [],
-"mistakes:n-si-001": [],
-"mistakes:n-si-008": [],
-"mistakes:n-si-015": [],
-"mistakes:n-sw-006": [],
-"mistakes:n-sw-013": [],
-"mistakes:n-ta-004": [],
-"mistakes:n-ta-011": [],
-"mistakes:n-ta-r02": [],
-"mistakes:n-te-007": [],
-"mistakes:n-te-014": [],
-"mistakes:n-th-003": [],
-"mistakes:n-th-010": [],
-"mistakes:n-ur-001": [],
-"mistakes:n-ur-008": [],
-"mistakes:n-ur-015": [],
-"mistakes:n-vi-006": [],
-"mistakes:n-vi-013": [],
-"mistakes:n-zh-004": [],
-"mistakes:n-zh-011": [],
-"mistakes:n-zh-018": [],
-"mistakes:n-zht-05": [],
+"mistakes:n-hi-ur-02": [],
+"mistakes:n-id-007": [],
+"mistakes:n-id-014": [],
+"mistakes:n-id-aff-005": [],
+"mistakes:n-km-002": [],
+"mistakes:n-km-009": [],
+"mistakes:n-km-016": [],
+"mistakes:n-kn-007": [],
+"mistakes:n-kn-014": [],
+"mistakes:n-kok-003": [],
+"mistakes:n-kok-010": [],
+"mistakes:n-mai-001": [],
+"mistakes:n-mai-008": [],
+"mistakes:n-mai-015": [],
+"mistakes:n-ml-006": [],
+"mistakes:n-ml-013": [],
+"mistakes:n-ml-020": [],
+"mistakes:n-ml-027": [],
+"mistakes:n-mr-004": [],
+"mistakes:n-mr-011": [],
+"mistakes:n-mr-r02": [],
+"mistakes:n-my-007": [],
+"mistakes:n-my-014": [],
+"mistakes:n-ne-005": [],
+"mistakes:n-ne-012": [],
+"mistakes:n-or-001": [],
+"mistakes:n-or-008": [],
+"mistakes:n-or-015": [],
+"mistakes:n-pa-004": [],
+"mistakes:n-pa-011": [],
+"mistakes:n-pa-r02": [],
+"mistakes:n-si-007": [],
+"mistakes:n-si-014": [],
+"mistakes:n-sw-005": [],
+"mistakes:n-sw-012": [],
+"mistakes:n-ta-003": [],
+"mistakes:n-ta-010": [],
+"mistakes:n-ta-r01": [],
+"mistakes:n-te-006": [],
+"mistakes:n-te-013": [],
+"mistakes:n-th-002": [],
+"mistakes:n-th-009": [],
+"mistakes:n-th-016": [],
+"mistakes:n-ur-007": [],
+"mistakes:n-ur-014": [],
+"mistakes:n-vi-001": [],
+"mistakes:n-vi-008": [],
+"mistakes:n-vi-015": [],
+"mistakes:n-zh-006": [],
+"mistakes:n-zh-013": [],
+"mistakes:n-zh-020": [],
 "mistakes:nope-not-a-page": [],
 "mistakes:playbook-all": [],
 "mistakes:playbook-learn": [],
@@ -4967,25 +5010,24 @@
 "mistakes:profile": [],
 "mistakes:secret-diary": [],
 "mistakes:two-pointers": [],
-"mistakes:v-hs-003": [],
-"mistakes:v-hs-010": [],
-"mistakes:v-hs-017": [],
-"mistakes:v-hs-024": [],
-"mistakes:v-web-001": [],
-"mistakes:v-web-008": [],
-"mistakes:v-web-015": [],
-"mistakes:v-yt-002": [],
-"mistakes:v-yt-009": [],
-"mistakes:v-yt-016": [],
-"mistakes:v-yt-023": [],
-"mistakes:v-yt-030": [],
-"mistakes:v-yt-037": [],
-"mistakes:v-yt-044": [],
-"mistakes:v-yt-051": [],
-"mistakes:v-yt-058": [],
-"mistakes:v-yt-065": [],
-"mistakes:v-yt-072": [],
-"mistakes:v-yt-079": [],
+"mistakes:v-hs-005": [],
+"mistakes:v-hs-012": [],
+"mistakes:v-hs-019": [],
+"mistakes:v-hs-026": [],
+"mistakes:v-web-003": [],
+"mistakes:v-web-010": [],
+"mistakes:v-web-017": [],
+"mistakes:v-yt-004": [],
+"mistakes:v-yt-011": [],
+"mistakes:v-yt-018": [],
+"mistakes:v-yt-025": [],
+"mistakes:v-yt-032": [],
+"mistakes:v-yt-039": [],
+"mistakes:v-yt-046": [],
+"mistakes:v-yt-053": [],
+"mistakes:v-yt-060": [],
+"mistakes:v-yt-067": [],
+"mistakes:v-yt-074": [],
 "mistakes:wiki-live": [],
 "neighbours:about": [],
 "neighbours:c-as-003": [],
@@ -5080,6 +5122,7 @@
 "ph:model memorises the training data and fails on new data": [],
 "ph:my most recent mock interview": [],
 "ph:n-en-001": [],
+"ph:ohm ke qanoon ka formula kya hai": [],
 "ph:pappu charu ela cheyali": [],
 "ph:phat bao nhieu neu tra sach thu vien tre": [],
 "ph:playbook": [],
@@ -5093,6 +5136,8 @@
 "ph:sarson da saag nu kinni der pakauna chahida hai": [],
 "ph:sawari chalak anumatipatra ko pariksha ko miti kahile ho": [],
 "ph:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
+"ph:scholarship form ke saath kaun se documents lagane hain": [],
+"ph:scholarship form par kis se dastakhat karwane hain": [],
 "ph:semester padikkan ulla timetable": [],
 "ph:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "ph:siapa yang sapu halaman hari Senin": [],
@@ -5477,6 +5522,10 @@
 "phon:n-en-001:0": [],
 "phon:n-en-001:1": [],
 "phon:n-en-001:2": [],
+"phon:ohm ke qanoon ka formula kya hai:0": [],
+"phon:ohm ke qanoon ka formula kya hai:1": [],
+"phon:ohm ke qanoon ka formula kya hai:2": [],
+"phon:ohm ke qanoon ka formula kya hai:3": [],
 "phon:pappu charu ela cheyali:0": [],
 "phon:pappu charu ela cheyali:1": [],
 "phon:pappu charu ela cheyali:2": [],
@@ -5540,6 +5589,23 @@
 "phon:scholarship form ekata PDF eka upload karanna one size eka kiyada:3": [],
 "phon:scholarship form ekata PDF eka upload karanna one size eka kiyada:4": [],
 "phon:scholarship form ekata PDF eka upload karanna one size eka kiyada:5": [],
+"phon:scholarship form ke saath kaun se documents lagane hain:0": [],
+"phon:scholarship form ke saath kaun se documents lagane hain:1": [],
+"phon:scholarship form ke saath kaun se documents lagane hain:2": [],
+"phon:scholarship form ke saath kaun se documents lagane hain:3": [],
+"phon:scholarship form ke saath kaun se documents lagane hain:4": [],
+"phon:scholarship form ke saath kaun se documents lagane hain:5": [],
+"phon:scholarship form ke saath kaun se documents lagane hain:6": [],
+"phon:scholarship form ke saath kaun se documents lagane hain:7": [],
+"phon:scholarship form ke saath kaun se documents lagane hain:8": [],
+"phon:scholarship form par kis se dastakhat karwane hain:0": [],
+"phon:scholarship form par kis se dastakhat karwane hain:1": [],
+"phon:scholarship form par kis se dastakhat karwane hain:2": [],
+"phon:scholarship form par kis se dastakhat karwane hain:3": [],
+"phon:scholarship form par kis se dastakhat karwane hain:4": [],
+"phon:scholarship form par kis se dastakhat karwane hain:5": [],
+"phon:scholarship form par kis se dastakhat karwane hain:6": [],
+"phon:scholarship form par kis se dastakhat karwane hain:7": [],
 "phon:semester padikkan ulla timetable:0": [],
 "phon:semester padikkan ulla timetable:1": [],
 "phon:semester padikkan ulla timetable:2": [],
@@ -6099,6 +6165,8 @@
 "phw:my most recent mock interview:1": [],
 "phw:my most recent mock interview:2": [],
 "phw:my most recent mock interview:3": [],
+"phw:ohm ke qanoon ka formula kya hai:2": [],
+"phw:ohm ke qanoon ka formula kya hai:3": [],
 "phw:pappu charu ela cheyali:2": [],
 "phw:phat bao nhieu neu tra sach thu vien tre:4": [],
 "phw:playbook:0": [],
@@ -6133,6 +6201,17 @@
 "phw:scholarship form ekata PDF eka upload karanna one size eka kiyada:1": [],
 "phw:scholarship form ekata PDF eka upload karanna one size eka kiyada:3": [],
 "phw:scholarship form ekata PDF eka upload karanna one size eka kiyada:4": [],
+"phw:scholarship form ke saath kaun se documents lagane hain:0": [],
+"phw:scholarship form ke saath kaun se documents lagane hain:1": [],
+"phw:scholarship form ke saath kaun se documents lagane hain:4": [],
+"phw:scholarship form ke saath kaun se documents lagane hain:6": [],
+"phw:scholarship form ke saath kaun se documents lagane hain:7": [],
+"phw:scholarship form ke saath kaun se documents lagane hain:8": [],
+"phw:scholarship form par kis se dastakhat karwane hain:0": [],
+"phw:scholarship form par kis se dastakhat karwane hain:1": [],
+"phw:scholarship form par kis se dastakhat karwane hain:5": [],
+"phw:scholarship form par kis se dastakhat karwane hain:6": [],
+"phw:scholarship form par kis se dastakhat karwane hain:7": [],
 "phw:semester padikkan ulla timetable:0": [],
 "phw:semester padikkan ulla timetable:1": [],
 "phw:semester padikkan ulla timetable:3": [],
@@ -6803,6 +6882,7 @@
 "n-hi-mai-01",
 "n-hi-pa-01",
 "n-hi-ur-01",
+"n-hi-ur-02",
 "n-id-001",
 "n-id-002",
 "n-id-003",
@@ -7113,6 +7193,10 @@
 "n-ur-014",
 "n-ur-015",
 "n-ur-016",
+"n-ur-r01",
+"n-ur-r02",
+"n-ur-r03",
+"n-ur-r04",
 "n-vi-001",
 "n-vi-002",
 "n-vi-003",
@@ -7343,6 +7427,7 @@
 "problems:model memorises the training data and fails on new data": [],
 "problems:my most recent mock interview": [],
 "problems:n-en-001": [],
+"problems:ohm ke qanoon ka formula kya hai": [],
 "problems:pappu charu ela cheyali": [],
 "problems:phat bao nhieu neu tra sach thu vien tre": [],
 "problems:playbook": [],
@@ -7356,6 +7441,8 @@
 "problems:sarson da saag nu kinni der pakauna chahida hai": [],
 "problems:sawari chalak anumatipatra ko pariksha ko miti kahile ho": [],
 "problems:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
+"problems:scholarship form ke saath kaun se documents lagane hain": [],
+"problems:scholarship form par kis se dastakhat karwane hain": [],
 "problems:semester padikkan ulla timetable": [],
 "problems:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "problems:siapa yang sapu halaman hari Senin": [],
@@ -7687,207 +7774,207 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-id-001": {
+"read:n-hi-ur-02": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-id-008": {
+"read:n-id-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-id-015": {
+"read:n-id-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-id-aff-006": {
+"read:n-id-aff-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-km-003": {
+"read:n-km-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-km-010": {
+"read:n-km-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kn-001": {
+"read:n-km-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kn-008": {
+"read:n-kn-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kn-015": {
+"read:n-kn-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kok-004": {
+"read:n-kok-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kok-011": {
+"read:n-kok-010": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mai-002": {
+"read:n-mai-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mai-009": {
+"read:n-mai-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mai-016": {
+"read:n-mai-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-007": {
+"read:n-ml-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-014": {
+"read:n-ml-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-021": {
+"read:n-ml-020": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-028": {
+"read:n-ml-027": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mr-005": {
+"read:n-mr-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mr-012": {
+"read:n-mr-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-my-001": {
+"read:n-mr-r02": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-my-008": {
+"read:n-my-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-my-015": {
+"read:n-my-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ne-006": {
+"read:n-ne-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ne-013": {
+"read:n-ne-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-or-002": {
+"read:n-or-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-or-009": {
+"read:n-or-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-or-016": {
+"read:n-or-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-pa-005": {
+"read:n-pa-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-pa-012": {
+"read:n-pa-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-si-001": {
+"read:n-pa-r02": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-si-008": {
+"read:n-si-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-si-015": {
+"read:n-si-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-sw-006": {
+"read:n-sw-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-sw-013": {
+"read:n-sw-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ta-004": {
+"read:n-ta-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ta-011": {
+"read:n-ta-010": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ta-r02": {
+"read:n-ta-r01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-te-007": {
+"read:n-te-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-te-014": {
+"read:n-te-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-th-003": {
+"read:n-th-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-th-010": {
+"read:n-th-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ur-001": {
+"read:n-th-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ur-008": {
+"read:n-ur-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ur-015": {
+"read:n-ur-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-vi-006": {
+"read:n-vi-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-vi-013": {
+"read:n-vi-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zh-004": {
+"read:n-vi-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zh-011": {
+"read:n-zh-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zh-018": {
+"read:n-zh-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zht-05": {
+"read:n-zh-020": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -7923,79 +8010,75 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-003": {
+"read:v-hs-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-010": {
+"read:v-hs-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-017": {
+"read:v-hs-019": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-024": {
+"read:v-hs-026": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-web-001": {
+"read:v-web-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-web-008": {
+"read:v-web-010": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-web-015": {
+"read:v-web-017": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-002": {
+"read:v-yt-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-009": {
+"read:v-yt-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-016": {
+"read:v-yt-018": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-023": {
+"read:v-yt-025": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-030": {
+"read:v-yt-032": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-037": {
+"read:v-yt-039": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-044": {
+"read:v-yt-046": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-051": {
+"read:v-yt-053": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-058": {
+"read:v-yt-060": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-065": {
+"read:v-yt-067": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-072": {
-"err": "unknown_id",
-"suggest": []
-},
-"read:v-yt-079": {
+"read:v-yt-074": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -8103,6 +8186,7 @@
 "related:model memorises the training data and fails on new data": [],
 "related:my most recent mock interview": [],
 "related:n-en-001": [],
+"related:ohm ke qanoon ka formula kya hai": [],
 "related:pappu charu ela cheyali": [],
 "related:phat bao nhieu neu tra sach thu vien tre": [],
 "related:playbook": [],
@@ -8116,6 +8200,8 @@
 "related:sarson da saag nu kinni der pakauna chahida hai": [],
 "related:sawari chalak anumatipatra ko pariksha ko miti kahile ho": [],
 "related:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
+"related:scholarship form ke saath kaun se documents lagane hain": [],
+"related:scholarship form par kis se dastakhat karwane hain": [],
 "related:semester padikkan ulla timetable": [],
 "related:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "related:siapa yang sapu halaman hari Senin": [],
@@ -8215,7 +8301,7 @@
 [],
 []
 ],
-"stats": 871,
+"stats": 876,
 "title:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai": [
 [],
 []
@@ -8424,6 +8510,10 @@
 [],
 []
 ],
+"title:ohm ke qanoon ka formula kya hai": [
+[],
+[]
+],
 "title:pappu charu ela cheyali": [
 [],
 []
@@ -8473,6 +8563,14 @@
 []
 ],
 "title:scholarship form ekata PDF eka upload karanna one size eka kiyada": [
+[],
+[]
+],
+"title:scholarship form ke saath kaun se documents lagane hain": [
+[],
+[]
+],
+"title:scholarship form par kis se dastakhat karwane hain": [
 [],
 []
 ],
@@ -9230,6 +9328,10 @@
 0.6931471805599453
 ],
 [
+"dastakhat",
+0.6931471805599453
+],
+[
 "data",
 0.6931471805599453
 ],
@@ -9279,6 +9381,10 @@
 ],
 [
 "dite",
+0.6931471805599453
+],
+[
+"document",
 0.6931471805599453
 ],
 [
@@ -9386,6 +9492,10 @@
 0.6931471805599453
 ],
 [
+"formula",
+0.6931471805599453
+],
+[
 "fry",
 0.6931471805599453
 ],
@@ -9443,6 +9553,10 @@
 ],
 [
 "hailmet",
+0.6931471805599453
+],
+[
+"hain",
 0.6931471805599453
 ],
 [
@@ -9570,7 +9684,15 @@
 0.6931471805599453
 ],
 [
+"karwane",
+0.6931471805599453
+],
+[
 "kasa",
+0.6931471805599453
+],
+[
+"kaun",
 0.6931471805599453
 ],
 [
@@ -9611,6 +9733,10 @@
 ],
 [
 "kinni",
+0.6931471805599453
+],
+[
+"kis",
 0.6931471805599453
 ],
 [
@@ -9682,11 +9808,19 @@
 0.6931471805599453
 ],
 [
+"kya",
+0.6931471805599453
+],
+[
 "kyare",
 0.6931471805599453
 ],
 [
 "lab",
+0.6931471805599453
+],
+[
+"lagane",
 0.6931471805599453
 ],
 [
@@ -9910,6 +10044,10 @@
 0.6931471805599453
 ],
 [
+"ohm",
+0.6931471805599453
+],
+[
 "oktoba",
 0.6931471805599453
 ],
@@ -10054,6 +10192,10 @@
 0.6931471805599453
 ],
 [
+"qanoon",
+0.6931471805599453
+],
+[
 "raat",
 0.6931471805599453
 ],
@@ -10131,6 +10273,10 @@
 ],
 [
 "saag",
+0.6931471805599453
+],
+[
+"saath",
 0.6931471805599453
 ],
 [
@@ -11764,6 +11910,7 @@
 "kw:model memorises the training data and fails on new data": [],
 "kw:my most recent mock interview": [],
 "kw:n-en-001": [],
+"kw:ohm ke qanoon ka formula kya hai": [],
 "kw:pappu charu ela cheyali": [],
 "kw:phat bao nhieu neu tra sach thu vien tre": [],
 "kw:playbook": [],
@@ -11777,6 +11924,8 @@
 "kw:sarson da saag nu kinni der pakauna chahida hai": [],
 "kw:sawari chalak anumatipatra ko pariksha ko miti kahile ho": [],
 "kw:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
+"kw:scholarship form ke saath kaun se documents lagane hain": [],
+"kw:scholarship form par kis se dastakhat karwane hain": [],
 "kw:semester padikkan ulla timetable": [],
 "kw:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "kw:siapa yang sapu halaman hari Senin": [],
@@ -11916,6 +12065,7 @@
 "ph:model memorises the training data and fails on new data": [],
 "ph:my most recent mock interview": [],
 "ph:n-en-001": [],
+"ph:ohm ke qanoon ka formula kya hai": [],
 "ph:pappu charu ela cheyali": [],
 "ph:phat bao nhieu neu tra sach thu vien tre": [],
 "ph:playbook": [],
@@ -11929,6 +12079,8 @@
 "ph:sarson da saag nu kinni der pakauna chahida hai": [],
 "ph:sawari chalak anumatipatra ko pariksha ko miti kahile ho": [],
 "ph:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
+"ph:scholarship form ke saath kaun se documents lagane hain": [],
+"ph:scholarship form par kis se dastakhat karwane hain": [],
 "ph:semester padikkan ulla timetable": [],
 "ph:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "ph:siapa yang sapu halaman hari Senin": [],
@@ -12313,6 +12465,10 @@
 "phon:n-en-001:0": [],
 "phon:n-en-001:1": [],
 "phon:n-en-001:2": [],
+"phon:ohm ke qanoon ka formula kya hai:0": [],
+"phon:ohm ke qanoon ka formula kya hai:1": [],
+"phon:ohm ke qanoon ka formula kya hai:2": [],
+"phon:ohm ke qanoon ka formula kya hai:3": [],
 "phon:pappu charu ela cheyali:0": [],
 "phon:pappu charu ela cheyali:1": [],
 "phon:pappu charu ela cheyali:2": [],
@@ -12376,6 +12532,23 @@
 "phon:scholarship form ekata PDF eka upload karanna one size eka kiyada:3": [],
 "phon:scholarship form ekata PDF eka upload karanna one size eka kiyada:4": [],
 "phon:scholarship form ekata PDF eka upload karanna one size eka kiyada:5": [],
+"phon:scholarship form ke saath kaun se documents lagane hain:0": [],
+"phon:scholarship form ke saath kaun se documents lagane hain:1": [],
+"phon:scholarship form ke saath kaun se documents lagane hain:2": [],
+"phon:scholarship form ke saath kaun se documents lagane hain:3": [],
+"phon:scholarship form ke saath kaun se documents lagane hain:4": [],
+"phon:scholarship form ke saath kaun se documents lagane hain:5": [],
+"phon:scholarship form ke saath kaun se documents lagane hain:6": [],
+"phon:scholarship form ke saath kaun se documents lagane hain:7": [],
+"phon:scholarship form ke saath kaun se documents lagane hain:8": [],
+"phon:scholarship form par kis se dastakhat karwane hain:0": [],
+"phon:scholarship form par kis se dastakhat karwane hain:1": [],
+"phon:scholarship form par kis se dastakhat karwane hain:2": [],
+"phon:scholarship form par kis se dastakhat karwane hain:3": [],
+"phon:scholarship form par kis se dastakhat karwane hain:4": [],
+"phon:scholarship form par kis se dastakhat karwane hain:5": [],
+"phon:scholarship form par kis se dastakhat karwane hain:6": [],
+"phon:scholarship form par kis se dastakhat karwane hain:7": [],
 "phon:semester padikkan ulla timetable:0": [],
 "phon:semester padikkan ulla timetable:1": [],
 "phon:semester padikkan ulla timetable:2": [],
@@ -12935,6 +13108,8 @@
 "phw:my most recent mock interview:1": [],
 "phw:my most recent mock interview:2": [],
 "phw:my most recent mock interview:3": [],
+"phw:ohm ke qanoon ka formula kya hai:2": [],
+"phw:ohm ke qanoon ka formula kya hai:3": [],
 "phw:pappu charu ela cheyali:2": [],
 "phw:phat bao nhieu neu tra sach thu vien tre:4": [],
 "phw:playbook:0": [],
@@ -12969,6 +13144,17 @@
 "phw:scholarship form ekata PDF eka upload karanna one size eka kiyada:1": [],
 "phw:scholarship form ekata PDF eka upload karanna one size eka kiyada:3": [],
 "phw:scholarship form ekata PDF eka upload karanna one size eka kiyada:4": [],
+"phw:scholarship form ke saath kaun se documents lagane hain:0": [],
+"phw:scholarship form ke saath kaun se documents lagane hain:1": [],
+"phw:scholarship form ke saath kaun se documents lagane hain:4": [],
+"phw:scholarship form ke saath kaun se documents lagane hain:6": [],
+"phw:scholarship form ke saath kaun se documents lagane hain:7": [],
+"phw:scholarship form ke saath kaun se documents lagane hain:8": [],
+"phw:scholarship form par kis se dastakhat karwane hain:0": [],
+"phw:scholarship form par kis se dastakhat karwane hain:1": [],
+"phw:scholarship form par kis se dastakhat karwane hain:5": [],
+"phw:scholarship form par kis se dastakhat karwane hain:6": [],
+"phw:scholarship form par kis se dastakhat karwane hain:7": [],
 "phw:semester padikkan ulla timetable:0": [],
 "phw:semester padikkan ulla timetable:1": [],
 "phw:semester padikkan ulla timetable:3": [],

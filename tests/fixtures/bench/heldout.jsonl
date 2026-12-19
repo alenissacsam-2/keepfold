@@ -177,3 +177,6 @@
 {"id": "h-kok-03", "q": "लग्नाक घालपाक कितें शिवपाचें आसा", "lang": "kok", "script": "deva", "type": "topic", "rel": {"n-kok-008": 2}}
 {"id": "h-kok-04", "q": "भौतिकशास्त्राचे प्रॅक्टिकल केन्ना सुरू जातले", "lang": "kok", "script": "deva", "type": "topic", "rel": {"n-kok-001": 2}}
 {"id": "h-kok-05", "q": "मोबाईलार अभ्यासांत मन कित्याक लागना", "lang": "kok", "script": "deva", "type": "topic", "rel": {"c-kok-003": 2}}
+{"id": "h-ur-06", "q": "ammi ke operation ke baad kitne din qatre daalne hain", "lang": "ur", "script": "roman", "type": "topic", "rel": {"n-ur-006": 2}}
+{"id": "h-ur-07", "q": "پرنسپل صاحب سے کیا دستخط کروانے ہیں", "lang": "ur", "script": "arab", "type": "topic", "rel": {"n-ur-r03": 2}}
+{"id": "h-ur-08", "q": "mess ka jurmana kab lagta hai", "lang": "ur", "script": "roman", "type": "topic", "rel": {"n-ur-r02": 2}}
