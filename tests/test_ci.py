@@ -60,7 +60,11 @@ def test_no_run_block_holds_a_literal_backslash_n():
 
 
 def test_attest_sbom_takes_one_exact_path():  # the action's sbom-path is not documented to glob
-    paths = [s["with"]["sbom-path"] for _, s in _steps() if "attest-sbom@" in s.get("uses", "")]
+    paths = [
+        s["with"]["sbom-path"]
+        for _, s in _steps()
+        if s.get("uses", "").startswith("actions/attest@")
+    ]
     assert len(paths) == 3 and not any(set("*?[") & set(p) for p in paths)
 
 
