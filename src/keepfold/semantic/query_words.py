@@ -15,6 +15,7 @@ from keepfold.textnorm import HAN_RE, RUN_RE, WORD_RE, normalize_for_search
 __all__ = [
     "QUESTION_WORDS",
     "ZH_QUESTION",
+    "roman_urdu",
     "_words",
     "_quoted",
     "_terms",
@@ -50,11 +51,13 @@ QUESTION_WORDS |= frozenset(
 # The pack stopwords (script and romanised) and the pack question frames as word runs ("bolo to"),
 # each frame cut out of a query where it stands whole. Read once; a query with none of them takes
 # no extra step. A script word is its language's: it leaves every query. A romanised word of one
-# of the ten Indian packs below is also a word people type in English letters inside an English
+# of the eleven Indian packs below is also a word people type in English letters inside an English
 # or Hinglish question, so it leaves only a query that is in that pack (`_roman_engaged`). The
 # Latin packs (Swahili, Indonesian, Vietnamese) add theirs only to a query in their language
-# (`_tables`); Urdu's and Sinhala's romanised words stay read everywhere, as before.
-ROMAN_PACKS = ("bn", "as", "mr", "ne", "gu", "kn", "or", "pa", "ta", "te")
+# (`_tables`); Sinhala's romanised words stay read everywhere, as before.
+ROMAN_PACKS = ("bn", "as", "mr", "ne", "gu", "kn", "or", "pa", "ta", "te", "ur")
+# Urdu's romanised stopwords and frames are Roman Hindi's too (ka, kya, mein, "ke baare mein"), so
+# only its own markers (`langpack.roman_own`: imtihan, jumeraat) show a query is Urdu
 # a pack is engaged by this many distinct words of its romanised vocabulary (markers, stopwords
 # and the words of its frames); one long word does it when nothing else in the query says it is
 # English, since one is an English word often enough ("which IDE", "the mane")
@@ -103,11 +106,12 @@ class _RomanPack:
         marks = (w for w in langpack.per_pack("markers").get(code, ()) if w.isascii())
         self.stop = frozenset(map(_norm, stop))
         self.frames = frames
-        self.vocab = (
-            self.stop
-            | {w for f in frames for w in WORD_RE.findall(_norm(f))}
-            | {_norm(w) for w in marks}
-        ) - STOPWORDS  # an English function word ("to" of "bolo to") shows nothing
+        if code in langpack.ROMAN_SHARED:
+            words = {_norm(w) for w in langpack.roman_own(code)}
+        else:
+            words = {_norm(w) for w in marks} | self.stop
+            words |= {w for f in frames for w in WORD_RE.findall(_norm(f))}
+        self.vocab = words - STOPWORDS  # an English function word ("to" of "bolo to") shows nothing
         ranges = langpack.load(code)["script"]["ranges"]
         self.blocks = {
             b for r in ranges for b in range(int(r[:4], 16) >> 7, (int(r[5:], 16) >> 7) + 1)
@@ -147,6 +151,17 @@ def _roman_engaged(tokens: list[str], latin: bool) -> frozenset[str]:
         plain = not (blocks or latin) and STOPWORDS.isdisjoint(tokens)  # no English function word
         out |= {c for c in alone if plain or not blocks.isdisjoint(_ROMAN[c].blocks)}
     return frozenset(out)
+
+
+_UR_WORDS = _ROMAN["ur"].vocab
+
+
+def roman_urdu(tokens: set[str]) -> bool:
+    """Whether a query's words are Roman Urdu: one of Urdu's own words (imtihan, jumeraat) in a
+    query that is no English or Latin-pack one, or two of them (`_roman_engaged`)."""
+    if _UR_WORDS.isdisjoint(tokens):  # the one check an English or Hinglish query pays
+        return False
+    return "ur" in _roman_engaged(list(tokens), bool(langpack.engaged(tokens)))
 
 
 @functools.cache

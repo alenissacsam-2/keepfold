@@ -541,6 +541,22 @@ def _word_key(w: bytes) -> str:
     return s if len(s) >= VARIANT_MIN else ""
 
 
+@functools.cache
+def _roman_urdu_words() -> frozenset[bytes]:
+    """Urdu's own Latin-letter words (`langpack.roman_own`), as typed in lower case and with a
+    capital. shortcut: a word in any other case (all capitals) does not show a page is Roman
+    Urdu; pages that write one that way hold others."""
+    own = langpack.roman_own("ur")
+    return frozenset(w.encode() for word in own for w in (word, word.capitalize()))
+
+
+@functools.lru_cache(maxsize=1 << 16)
+def _roman_key(w: bytes) -> str:
+    """The stored key (`KEY_MARK` first) of a Latin word of a Roman Urdu page, or ""."""
+    key = latin_key(w.decode())
+    return KEY_MARK + key if len(key) >= KEY_MIN else ""
+
+
 def _urdu_keys(s: str) -> str:
     return " ".join(KEY_MARK + k for w in ARABIC_WORD.findall(s) for k in arabic_keys(w))
 
@@ -676,16 +692,21 @@ def columns(names: str, body: str, assam: bool = False) -> tuple[str, str, str, 
     and in the body, and the keys of an Urdu page's words (`0` and the key) or of a Persian or
     Arabic page's (`1` and the key), of its Latin names, and (for `index.phw`) each distinct
     skeleton of VARIANT_MIN+ letters of its body's ASCII words, then the keys of its Devanagari
-    words, so an Urdu query finds a Hindi page, and of its Arabizi words (`1`).
+    words, so an Urdu query finds a Hindi page, of its Arabizi words (`1`), and, when it holds a
+    word of Urdu's own (`langpack.roman_own`), of its Latin words (`0`: a Roman Urdu page).
     The last two meet a query in script, and a Latin word only when the keyword arm finds no
     page for it (`semantic._phon_terms`). `assam`: the page is Assamese (`assamese` of its raw
     text), so its Bengali-block words read as Assamese."""
     names_s, name_keys = _column(names, assam)
     body_s, body_keys = _column(body, assam)
     raw = body.encode("ascii", "replace")
-    words = dict.fromkeys(map(_word_key, dict.fromkeys(raw.translate(_LETTERS).split())))
+    distinct = dict.fromkeys(raw.translate(_LETTERS).split())
+    words = dict.fromkeys(map(_word_key, distinct))
     words.pop("", None)
     words.update(dict.fromkeys(name_keys + body_keys))
+    if not _roman_urdu_words().isdisjoint(distinct):  # a Roman Urdu page: an Urdu word meets it
+        words.update(dict.fromkeys(map(_roman_key, distinct)))
+        words.pop("", None)
     if keys := _arabic_keys(names, body, raw):
         words.update(dict.fromkeys(keys))
     return names_s, body_s, fold(_sub_words(" ", names)), " ".join(words)
