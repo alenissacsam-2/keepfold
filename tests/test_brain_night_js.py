@@ -213,3 +213,25 @@ console.log(JSON.stringify({ share, code: B.GAL_CROWD.code, max: B.GAL_CROWD.max
     assert 0.5 < big <= o["max"]  # 400 pages in a disk of 27, under half of what they ask for
     assert rest == [0, 0, 0]  # a roomy system loses nothing
     assert o["code"] * o["max"] < 0.5  # the class float stays under the shader's class test (0.5)
+
+
+def test_orbit_motes_of_a_crowded_spot_are_thinned_to_a_cap_a_cell(tmp_path):
+    """A belt of 480 pages on a narrow ring piles its motes into a white ring; the keep share counts motes per grid cell at time 0 and
+    keeps at most cap of a cell, while a sparse system keeps every mote."""
+    o = run(
+        r"""
+const G = B.GAL_MOTES, M = 8, six = (cx, cz, r, ph) => [cx, 0, cz, r, ph, 0.1];
+const orb = [];
+for (let i = 0; i < 480; i++) orb.push(...six(0, 0, 40 + (i % 12), i * 2.399));      // the crowded ring
+for (let i = 0; i < 40; i++) orb.push(...six(600, 0, 20 + 2 * i, i * 2.399));        // a sparse system far out
+const n = 520, g = G.gain(new Float32Array(orb), n, M), again = G.gain(new Float32Array(orb), n, M);
+const sum = (a, b) => { let s = 0; for (let k = a; k < b; k++) s += g[k]; return s; };
+console.log(JSON.stringify({ cap: G.cap, cells: G.cells, ring: sum(0, 480 * M), ringN: 480 * M, far: sum(480 * M, n * M), farN: 40 * M,
+  min: Math.min(...g), max: Math.max(...g), same: Array.from(g).every((v, k) => v === again[k]), len: g.length }));
+""",
+        tmp_path,
+    )
+    assert o["len"] == 520 * 8 and o["same"] and 0 < o["min"] <= o["max"] <= 1
+    assert o["far"] == o["farN"]  # nothing thinned where it is sparse
+    assert o["ring"] < o["ringN"] / 2  # the ring keeps well under half its motes
+    assert o["ring"] <= o["cap"] * 80  # a cap a cell over the ring's cells (about 60 of the grid's 160 x 160)

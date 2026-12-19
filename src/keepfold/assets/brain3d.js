@@ -87,7 +87,28 @@
   // quad's size in system radii (wider, so the clouds overlap), HAZE_A: the most alpha a haze reaches; BOX_HALF: the centre
   // box's half edge as a share of the inner ring's radius, BOX_SPIN rad a second, BOX_FLAP the open flap's angle (deg)
   const GAL_MOTES = { budget: { low: 6000, balanced: 20000, high: 40000 }, min: 8, max: 160, arc: 4.5, radial: 0.03, vertical: 0.01,
-    size: 1.4, alpha: 0.5, perPage: (budget, n) => Math.max(GAL_MOTES.min, Math.min(GAL_MOTES.max, Math.floor(budget / Math.max(1, n)))) };
+    size: 1.4, alpha: 0.5, cells: 160, cap: 12,
+    perPage: (budget, n) => Math.max(GAL_MOTES.min, Math.min(GAL_MOTES.max, Math.floor(budget / Math.max(1, n)))),
+    // The share of each mote to keep (0-1, page-major: the m steps of page i at i * M + m - 1). The motes of a crowded spot add up to
+    // a white blob (the nearest system holds a big topic in a small disk, a big belt rings the centre), so the motes are counted in a
+    // grid of cells x cells over the orbits' extent, each where it sits at time 0, and a cell holding more than cap keeps cap of them.
+    gain(orb, n, M) {
+      const g = new Float32Array(n * M).fill(1), at = new Int32Array(n * M);
+      let ext = 1e-9;
+      for (let i = 0; i < n; i++) ext = Math.max(ext, Math.abs(orb[6 * i]) + orb[6 * i + 3], Math.abs(orb[6 * i + 2]) + orb[6 * i + 3]);
+      const C = GAL_MOTES.cells, w = C / (2 * ext), count = new Int32Array(C * C);
+      for (let i = 0, o = 0; i < n; i++) {
+        const b = 6 * i;
+        for (let m = 1; m <= M; m++, o++) {
+          const a = orb[b + 4] - m * GAL_MOTES.arc / M;
+          const x = Math.min(C - 1, Math.max(0, Math.floor((orb[b] + Math.cos(a) * orb[b + 3] + ext) * w)));
+          const z = Math.min(C - 1, Math.max(0, Math.floor((orb[b + 2] + Math.sin(a) * orb[b + 3] + ext) * w)));
+          count[at[o] = z * C + x]++;
+        }
+      }
+      for (let o = 0; o < n * M; o++) g[o] = Math.min(1, GAL_MOTES.cap / count[at[o]]);
+      return g;
+    } };
   const GAL_STAR = 0.55;  // a night-look star is this share of a square's size
   // A system cut to a disk smaller than its pages need (the nearest one: the rings round the centre leave it little room) packs its
   // squares into one white blob, so its pages draw smaller: below `keep` of the radius its pages' own count asks for, a page loses
@@ -658,7 +679,7 @@ void main() {
     s *= 1.0 - aGal / ${GAL_CROWD.code} * uMorph;
     if (s < 1.0) { galA *= s * s; s = 1.0; }
   }
-  vSun = uSprite == 0 && aGal > 0.5 && aGal < 1.5 ? uMorph : 0.0;  // a sun's body: the galaxy takes its cell ring away
+  vSun =uSprite == 0 && aGal > 0.5 && aGal < 1.5 ? uMorph : 0.0;  // a sun's body: the galaxy takes its cell ring away
   if (uSprite == 0 && uMorph > 0.0 && aGal > 0.5) {
     vec2 g = aGal < 1.5 ? vec2(1.7, 1.0) : aGal < 2.5 ? vec2(0.6, 0.6) : aGal < 3.5 ? vec2(0.8, 0.4) : vec2(0.8, 0.65);
     s *= mix(1.0, g.x, uMorph);
@@ -3595,9 +3616,15 @@ void main() {
       if (key === nightKey) return;
       nightKey = key;
       if (!on) { R.setMotes(null, 0); R.setBox([]); return; }
-      const M = GAL_MOTES.perPage(GAL_MOTES.budget[style.quality], N), data = new Float32Array(N * M * 3), rnd = seeded(0x51ed270b);
-      for (let i = 0, o = 0; i < N; i++) for (let m = 1; m <= M; m++) { data[o++] = i; data[o++] = m; data[o++] = rnd(); }
-      R.setMotes(data, M);
+      const M = GAL_MOTES.perPage(GAL_MOTES.budget[style.quality], N), keep = GAL_MOTES.gain(ORB, N, M), rnd = seeded(0x51ed270b);
+      const all = new Float32Array(N * M * 3);
+      let k = 0;
+      for (let i = 0, q = 0; i < N; i++) for (let m = 1; m <= M; m++, q++) {
+        const seed = rnd(), pick = rnd();
+        if (pick >= keep[q]) continue;
+        all[k++] = i; all[k++] = m; all[k++] = seed;
+      }
+      R.setMotes(all.slice(0, k), M);
       R.setBox(boxLines(boxHalf));
     }
     // an open box in crease grey: the cube's twelve edges but the top face, whose back edge is the hinge of a flap swung open
