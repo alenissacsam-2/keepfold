@@ -56,7 +56,8 @@ QUESTION_WORDS |= frozenset(
 # (`_tables`); Urdu's and Sinhala's romanised words stay read everywhere, as before.
 ROMAN_PACKS = ("bn", "as", "mr", "ne", "gu", "kn", "or", "pa", "ta", "te")
 # a pack is engaged by this many distinct words of its romanised vocabulary (markers, stopwords
-# and the words of its frames); one is an English word often enough ("ide", "mane")
+# and the words of its frames); one long word does it when nothing else in the query says it is
+# English, since one is an English word often enough ("which IDE", "the mane")
 ROMAN_MIN = 2
 
 
@@ -116,19 +117,28 @@ class _RomanPack:
 _NONE: frozenset[str] = frozenset()
 _ROMAN = {c: _RomanPack(c) for c in ROMAN_PACKS}
 _ROMAN_WORDS = frozenset().union(*(p.vocab for p in _ROMAN.values()))
+_ROMAN_MARKS = frozenset(
+    _norm(w) for ws in langpack.per_pack("markers").values() for w in ws if w.isascii()
+)
 
 
-def _roman_engaged(tokens: list[str]) -> frozenset[str]:
+def _roman_engaged(tokens: list[str], latin: bool) -> frozenset[str]:
     """The Indian packs a query is in: it holds ROMAN_MIN distinct words of the pack's romanised
-    vocabulary, or one such word and a letter of the pack's script ("मेरे ML notes kon")."""
+    vocabulary, or one such word, of 4+ letters or a marker ("ni", "ma", "er" are words of other
+    languages too), in a query with no English function word and no Latin pack (`latin`), or
+    with a letter of the pack's script ("माझे ML notes kuthe")."""
     seen = _ROMAN_WORDS.intersection(tokens)
     if not seen:  # the one check an English query pays
         return _NONE
+    long = {w for w in seen if len(w) > 3 or w in _ROMAN_MARKS}
     blocks = {ord(c) >> 7 for t in tokens for c in t if c > "\u00ff"}
-    return frozenset(
+    plain = not (blocks or latin) and STOPWORDS.isdisjoint(tokens)  # no English function word
+    return frozenset(  # says the query is English, and no script says it is another language
         c
         for c, p in _ROMAN.items()
-        if len(p.vocab & seen) >= ROMAN_MIN or p.vocab & seen and not blocks.isdisjoint(p.blocks)
+        if len(p.vocab & seen) >= ROMAN_MIN
+        or p.vocab & long
+        and (plain or not blocks.isdisjoint(p.blocks))
     )
 
 
@@ -184,7 +194,8 @@ def _split(query: str) -> tuple[list[str], frozenset[str]]:
     tokens = WORD_RE.findall(normalize_for_search((query or "").lower()))
     words = [t for t in tokens if t not in STOPWORDS]
     drop, frames, heads = _DROP, _FRAMES, _FRAME_HEADS
-    codes, roman = langpack.engaged(tokens), _roman_engaged(tokens)
+    codes = langpack.engaged(tokens)
+    roman = _roman_engaged(tokens, bool(codes))
     if codes or roman:
         drop, frames, heads = _tables(codes, roman)
     kept = [t for t in words if t not in drop]

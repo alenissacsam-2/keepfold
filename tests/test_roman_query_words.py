@@ -52,17 +52,18 @@ def test_a_romanised_word_of_a_pack_stays_in_an_english_question():
     assert words("kal ka DSA notes") == ["kal", "ka", "dsa"]  # Hinglish: no pack is in it
 
 
-def test_one_word_of_a_pack_and_its_script_is_a_query_in_that_pack():
-    assert words("माझे DSA notes kon") == ["dsa"]  # Devanagari: mr and ne
-    assert words("আমার DSA notes kon") == ["dsa"]  # Bengali block: bn and as
-    assert words("மெட்ரோ route kon") == ["மெட்ரோ", "route", "kon"]  # Tamil: kon is no Tamil word
+def test_one_word_of_a_pack_is_a_query_in_that_pack_with_no_english_function_word_or_a_script():
+    assert words("DSA notes kothay") == ["dsa"]  # one long word of bn, and nothing English
+    assert words("is DSA notes kothay") == ["dsa", "kothay"]  # "is": an English question
+    assert words("is আমার DSA notes kothay") == ["dsa"]  # a Bengali-block word says bn or as
+    assert words("is माझे DSA notes kuthe") == ["dsa"]  # Devanagari: mr and ne
+    assert words("மெட்ரோ route kuthe") == ["மெட்ரோ", "route", "kuthe"]  # Tamil is no mr
+    assert words("DSA notes kon") == ["dsa", "kon"]  # a short word engages nothing alone
+    assert words("ganpati la gavi jaycha ahe tikit")[-2:] == ["jaycha", "tikit"]  # mr marker "ahe"
 
 
-def test_the_frames_of_a_pack_are_cut_only_from_a_query_in_the_pack():
-    assert words("amar DSA notes ki likhechilam") == ["dsa"]
-    assert words("DSA notes ki likhechilam") == ["dsa"]  # "ki" and "likhechilam" are two of bn's
-    assert words("naan padicha ML notes enna") == ["padicha", "ml"]
-    assert "likhechilam" in words("likhechilam DSA")  # one word is no pack
+def test_a_short_word_of_a_pack_does_not_touch_a_latin_pack_query():
+    assert "ni" in words("mwisho wa kulipa ada ya muhula ni lini")  # Swahili "ni": gu "ni" too
 
 
 def test_every_english_bench_question_keeps_the_words_a_pack_would_drop():
