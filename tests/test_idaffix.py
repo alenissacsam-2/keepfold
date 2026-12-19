@@ -161,3 +161,12 @@ def test_the_terms_find_a_doc_that_has_another_form_of_the_word():
     assert DOCS[1] not in got
     assert _hits(_terms("kapan aku harus beli buku untuk kuliah"), DOCS) == [DOCS[2]]
     assert _hits(_terms("siapa yang menulis tentang kereta untuk saya"), DOCS) == [DOCS[3]]
+
+
+def test_a_two_word_query_finds_the_doc_with_the_affixed_word():
+    assert _hits(_terms("belajar mesin"), DOCS) == [DOCS[0]]
+
+
+def test_a_query_with_a_real_root_that_looks_affixed_finds_it_whole():
+    docs = ["mereka pergi ke menara itu", "para pemeran dan peran utama"]
+    assert _hits(_terms("apa itu menara untuk mereka"), docs) == [docs[0]]
