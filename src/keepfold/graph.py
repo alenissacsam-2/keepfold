@@ -34,7 +34,7 @@ log = logging.getLogger(__name__)
 # CASELESS_WORDS, MAX_KEYS and the function words the language packs add to `cascade.names`
 # (`cascade._NOT_NAME`, and those of the Latin packs: a pack edit changes the keys, and FOLDS does
 # not hash this table) make `meta.graph_rule`; a mismatch clears `ment` and fills it again.
-RULE = "4"
+RULE = "5"
 DF_CAP = 50  # a key held by more visible pages than this is a hub and gives no neighbour
 INLINE = 64  # pending pages `ensure` fills before it returns (~300 ms); more go to a thread
 BATCH = 100  # pages per write transaction of a fill
@@ -109,7 +109,7 @@ def keys(text: str) -> set[str]:
 
 
 def _rule() -> str:
-    stops = cascade.latin_not_name(langpack.latin_codes()) - cascade._STOP
+    stops = cascade.latin_not_name(langpack.gated_codes()) - cascade._STOP
     rule = (RULE, DF_CAP, CASELESS_WORDS, MAX_KEYS, sorted(stops))
     return hashlib.sha256(repr(rule).encode()).hexdigest()[:16]
 

@@ -134,7 +134,7 @@ def _pack(code: str = "") -> tuple[frozenset, tuple]:
     ):
         if ws := src.words(key):
             add(rf"{src.before}{src.guard}(?:{dates._alt(ws)}){src.after}", _rel(n), ws)
-    weekday = {w.casefold(): i for ws in src.lists("weekdays") for i, w in enumerate(ws)}
+    weekday = src.indexed("weekdays")
     for key, f in (("next", _next), ("last", _last)):
         if weekday and (ws := src.words(key)):
             add(

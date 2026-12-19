@@ -125,3 +125,8 @@
 {"id": "h-si-05", "q": "විශ්වවිද්‍යාල ක්‍රිකට් කණ්ඩායමේ පුහුණුව පටන් ගන්නේ කීයටද", "lang": "si", "script": "sinh", "type": "topic", "rel": {"n-si-009": 2}}
 {"id": "h-id-aff-01", "q": "nenek suka jalan ke mana waktu kecil", "lang": "id", "script": "latn", "type": "topic", "rel": {"n-id-aff-008": 2}}
 {"id": "h-id-aff-02", "q": "meneliti air sumur dilakukan di mana", "lang": "id", "script": "latn", "type": "topic", "rel": {"n-id-aff-009": 2}}
+{"id": "h-fa-01", "q": "اتوبوس تعطیلات چه ساعتی حرکت می‌کند", "lang": "fa", "script": "arab", "type": "topic", "rel": {"n-fa-010": 2}}
+{"id": "h-fa-02", "q": "برای کلاس شنا چه وسایلی باید با خودم ببرم", "lang": "fa", "script": "arab", "type": "topic", "rel": {"n-fa-012": 2}}
+{"id": "h-fa-03", "q": "داروی فشار خون مادربزرگ را از کجا بگیرم", "lang": "fa", "script": "arab", "type": "topic", "rel": {"n-fa-015": 2}}
+{"id": "h-fa-04", "q": "خطای اندازه‌گیری را در گزارش شیمی چه کنم", "lang": "fa", "script": "arab", "type": "topic", "rel": {"n-fa-014": 2}}
+{"id": "h-fa-05", "q": "رزومه برای کارآموزی را در چند صفحه بنویسم", "lang": "fa", "script": "arab", "type": "topic", "rel": {"c-fa-004": 2}}
