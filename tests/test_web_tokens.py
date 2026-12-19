@@ -282,7 +282,9 @@ def test_the_font_faces_are_the_five_files_by_unicode_range_and_font_display_swa
         )
         if pkg.is_file():
             m = re.search(
-                r"/\* " + re.escape(name.replace("italic", "normal") if serif else name) + r" \*/.*?unicode-range: ([^;]*);",
+                r"/\* "
+                + re.escape(name.replace("italic", "normal") if serif else name)
+                + r" \*/.*?unicode-range: ([^;]*);",
                 pkg.read_text(encoding="utf-8"),
                 re.DOTALL,
             )

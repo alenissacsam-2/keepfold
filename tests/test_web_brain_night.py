@@ -138,7 +138,12 @@ def test_the_canvas_fallback_still_draws_the_night_look(tmp_path, url, demo):
         tmp_path,
         url,
         TO3D
-        + [E("px", px), E("hover", f"{CTL}.hoverId({json.dumps(hub)}); 1"), wait(400), E("rays", f"{CTL}.rays.length")],
+        + [
+            E("px", px),
+            E("hover", f"{CTL}.hoverId({json.dumps(hub)}); 1"),
+            wait(400),
+            E("rays", f"{CTL}.rays.length"),
+        ],
         init=app(demo, NO_WEBGL),
     )
     v = out["by"]
@@ -171,7 +176,15 @@ def test_screenshots_night(tmp_path, url, demo, demo_stem):
     shots(tmp_path, url, demo, "night-brain-hover", TO3D + still + hover, **one)
     shots(tmp_path, url, demo_stem, "night-galaxy", TO3D + still + galaxy, **one)
     shots(tmp_path, url, demo_stem, "night-galaxy-hover", TO3D + still + galaxy + hover, **one)
-    shots(tmp_path, url, demo, "night-brain-phone", TO3D + still + [wait(900)], schemes=("dark",), sizes=((390, 844),))
+    shots(
+        tmp_path,
+        url,
+        demo,
+        "night-brain-phone",
+        TO3D + still + [wait(900)],
+        schemes=("dark",),
+        sizes=((390, 844),),
+    )
 
 
 CALLOUTS = (
@@ -189,7 +202,10 @@ def test_callouts_are_two_lines_on_a_short_leader_and_at_most_eight(tmp_path, ur
     import re
 
     out = run(
-        tmp_path, url, TO3D + [wait(900), E("c", CALLOUTS), E("n", f"{CTL}.callouts.length")], init=app(demo)
+        tmp_path,
+        url,
+        TO3D + [wait(900), E("c", CALLOUTS), E("n", f"{CTL}.callouts.length")],
+        init=app(demo),
     )
     cs = out["by"]["c"]
     assert 1 <= len(cs) <= 8 and out["by"]["n"] == len(cs)
@@ -199,7 +215,9 @@ def test_callouts_are_two_lines_on_a_short_leader_and_at_most_eight(tmp_path, ur
         assert len(nums) == 5, c["d"]  # M x y L x y H x
         (sx, sy, lx, ly, hx) = nums[:5]
         assert 24 - 0.1 <= (lx**2 + ly**2) ** 0.5 <= 40 + 0.1  # the radial run
-        assert abs(abs(hx - lx) - 12) < 0.1 and (sx**2 + sy**2) ** 0.5 < 8  # the shoulder; it starts by the mark
+        assert (
+            abs(abs(hx - lx) - 12) < 0.1 and (sx**2 + sy**2) ** 0.5 < 8
+        )  # the shoulder; it starts by the mark
     clean(out)
 
 
@@ -224,7 +242,10 @@ def test_the_galaxy_has_orbit_motes_by_tier_for_the_night_look_only(tmp_path, ur
             E("low", f"{CTL}.setStyle({{ quality: 'low' }}); {CTL}.motes"),
             E("high", f"{CTL}.setStyle({{ quality: 'high' }}); {CTL}.motes"),
             E("golgi", f"{CTL}.applyPreset('golgi'); {CTL}.motes"),
-            E("dusk", f"{CTL}.applyPreset('dusk'); [{CTL}.motes, {CTL}.style.haze, {CTL}.style.quality]"),
+            E(
+                "dusk",
+                f"{CTL}.applyPreset('dusk'); [{CTL}.motes, {CTL}.style.haze, {CTL}.style.quality]",
+            ),
             wait(600),
         ],
         init=app(demo),
@@ -234,5 +255,7 @@ def test_the_galaxy_has_orbit_motes_by_tier_for_the_night_look_only(tmp_path, ur
     assert 0 < v["low"] <= n * steps_of(6000) and 0 < v["high"] <= n * steps_of(40000)
     assert v["golgi"] == 0
     budget = {"low": 6000, "balanced": 20000, "high": 40000}[v["dusk"][2]]
-    assert v["dusk"][1] == "violet" and 0 < v["dusk"][0] <= n * steps_of(budget)  # back to a night look: motes again
+    assert v["dusk"][1] == "violet" and 0 < v["dusk"][0] <= n * steps_of(
+        budget
+    )  # back to a night look: motes again
     clean(out)

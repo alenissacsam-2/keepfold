@@ -52,13 +52,36 @@ console.log(JSON.stringify({
     )
     assert o["first"] == ["night", "dusk"] and o["labels"] == ["Night", "Dusk"]
     assert o["def"] == o["night"]  # Night is what a fresh vault shows
-    for old in ("tractogram2", "nebula2t", "tractogram", "nebula2s", "golgi", "challenger1", "nebula", "challenger2", "atlas", "connectome", "ember", "v3"):
+    for old in (
+        "tractogram2",
+        "nebula2t",
+        "tractogram",
+        "nebula2s",
+        "golgi",
+        "challenger1",
+        "nebula",
+        "challenger2",
+        "atlas",
+        "connectome",
+        "ember",
+        "v3",
+    ):
         assert old in o["ids"], old
     assert len(o["ids"]) == 14 and o["complete"] and o["frozen"]
     # only Night and Dusk draw squares and a haze; the older looks keep dots and no haze
     for pid, marks, haze in o["marks"]:
-        assert (marks, haze) == (("square", "warm") if pid == "night" else ("square", "violet") if pid == "dusk" else ("dot", "off")), pid
-    assert o["night"]["saturation"] == 0.15 and o["night"]["background"] == "black" and o["night"]["spinSpeed"] == 0.1
+        assert (marks, haze) == (
+            ("square", "warm")
+            if pid == "night"
+            else ("square", "violet")
+            if pid == "dusk"
+            else ("dot", "off")
+        ), pid
+    assert (
+        o["night"]["saturation"] == 0.15
+        and o["night"]["background"] == "black"
+        and o["night"]["spinSpeed"] == 0.1
+    )
 
 
 def test_a_saved_style_with_unknown_or_missing_keys_falls_back_to_the_preset(tmp_path):
@@ -126,7 +149,9 @@ console.log(JSON.stringify({ same, n: a.length / 7, plainN: plain.length / 7, lo
     )
     assert o["same"] and o["n"] == 4000 and o["plainN"] == 4000  # the same seed, the same dust
     assert o["low"] == 0  # no point sits near a fold's zero line
-    assert 0.5 < o["rejected"] < 0.75  # about two thirds of the surface is a gap at the chosen threshold
+    assert (
+        0.5 < o["rejected"] < 0.75
+    )  # about two thirds of the surface is a gap at the chosen threshold
     assert o["cellsGyri"] < o["cellsPlain"]  # and the gaps are empty cells, not dim points
 
 
@@ -234,7 +259,9 @@ console.log(JSON.stringify({ cap: G.cap, cells: G.cells, ring: sum(0, 480 * M), 
     assert o["len"] == 520 * 8 and o["same"] and 0 < o["min"] <= o["max"] <= 1
     assert o["far"] == o["farN"]  # nothing thinned where it is sparse
     assert o["ring"] < o["ringN"] / 2  # the ring keeps well under half its motes
-    assert o["ring"] <= o["cap"] * 80  # a cap a cell over the ring's cells (about 60 of the grid's 160 x 160)
+    assert (
+        o["ring"] <= o["cap"] * 80
+    )  # a cap a cell over the ring's cells (about 60 of the grid's 160 x 160)
 
 
 def test_a_label_keeps_off_the_stage_title_and_the_key_strip_when_they_count_as_placed(tmp_path):

@@ -390,9 +390,7 @@ def test_the_toolbar_has_every_control_and_each_does_what_it_says(tmp_path, url,
         ["Growth mode (G in the brain)", "G"],
         ["Memory mode (R in the brain)", "R"],
     ]
-    assert (
-        v["one_row"] is True and v["stem"] is False and v["spin0"] is True
-    )
+    assert v["one_row"] is True and v["stem"] is False and v["spin0"] is True
     assert v["mastery"] == ["true", 5, False]
     assert (
         v["scrub"][0] == "Growth: show pages up to this month"
@@ -2533,20 +2531,32 @@ def test_the_stage_title_is_the_name_as_text_with_real_counts_in_both_views(tmp_
     for view in ("brain", "galaxy"):
         got = out["by"][view]
         assert got["name"] == "<b>x</b> Vault" and got["kids"] == 0, got  # markup shows as written
-        assert got["sub"].startswith(f"{pages} pages, {topics} topic") and got["sub"].endswith(" links"), got
+        assert got["sub"].startswith(f"{pages} pages, {topics} topic") and got["sub"].endswith(
+            " links"
+        ), got
         assert got["shown"] and got["events"] == "none" and got["style"] == "italic", got
-        assert "Instrument Serif" in got["face"] and got["loaded"] is True, got  # the bundled face, not a fallback
+        assert "Instrument Serif" in got["face"] and got["loaded"] is True, (
+            got
+        )  # the bundled face, not a fallback
     assert out["by"]["map"]["shown"] is False  # the title belongs to the 3D stage
 
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-@pytest.mark.parametrize("owner", [None, {}, {"name": ""}, {"name": "  \t "}], ids=["none", "no-name", "empty", "blank"])
+@pytest.mark.parametrize(
+    "owner", [None, {}, {"name": ""}, {"name": "  \t "}], ids=["none", "no-name", "empty", "blank"]
+)
 def test_the_stage_title_says_your_keepfold_when_the_home_has_no_name(tmp_path, url, demo, owner):
     out = run(
         tmp_path,
         url,
-        [READY, U("b", BRAIN), tab("brain"), until("!!document.querySelector('.stage-title')"), E("t", TITLE)],
+        [
+            READY,
+            U("b", BRAIN),
+            tab("brain"),
+            until("!!document.querySelector('.stage-title')"),
+            E("t", TITLE),
+        ],
         init=app({**demo, "owner": owner}),
     )
     assert out["errors"] == [], out["errors"]
@@ -2561,9 +2571,23 @@ def test_the_stage_title_says_your_keepfold_when_the_home_has_no_name(tmp_path, 
 def test_stage_screenshots(tmp_path, url, demo):
     home = {**demo, "owner": {"name": "Alen Issac"}}
     ids = set(home["brain"]["nodes"]["ids"])
-    concept = next(n["id"] for n in home["graph"]["nodes"] if n["kind"] == "concept" and n["id"] in ids and n["state"])
-    to3d = [READY, U("b", BRAIN), tab("brain"), until("!!document.querySelector('.stage-title')"), wait(1500)]
-    galaxy = to3d + [click("[data-view='galaxy']"), U("morph", f"{CTL}.morph === 1", 4000), wait(1500)]
+    concept = next(
+        n["id"]
+        for n in home["graph"]["nodes"]
+        if n["kind"] == "concept" and n["id"] in ids and n["state"]
+    )
+    to3d = [
+        READY,
+        U("b", BRAIN),
+        tab("brain"),
+        until("!!document.querySelector('.stage-title')"),
+        wait(1500),
+    ]
+    galaxy = to3d + [
+        click("[data-view='galaxy']"),
+        U("morph", f"{CTL}.morph === 1", 4000),
+        wait(1500),
+    ]
     full = [key("e", "KeyE", 69), U("full", FULL), wait(900)]
     wide = {"sizes": ((1440, 900),), "schemes": ("dark", "light")}
     dark = {"sizes": ((1440, 900),), "schemes": ("dark",)}
@@ -2572,8 +2596,23 @@ def test_stage_screenshots(tmp_path, url, demo):
     shots(tmp_path, url, home, "stage-galaxy", galaxy, target=".brain-stage", **wide)
     shots(tmp_path, url, home, "full-brain", to3d + full, **wide)
     shots(tmp_path, url, home, "full-galaxy", galaxy + full, **dark)
-    shots(tmp_path, url, home, "full-drawer", to3d + full + [click("#full-filters"), wait(500)], **dark)
-    shots(tmp_path, url, home, "hover-card", to3d + [E("point", _point_over(concept)), wait(300)], target=".brain-stage", **dark)
+    shots(
+        tmp_path,
+        url,
+        home,
+        "full-drawer",
+        to3d + full + [click("#full-filters"), wait(500)],
+        **dark,
+    )
+    shots(
+        tmp_path,
+        url,
+        home,
+        "hover-card",
+        to3d + [E("point", _point_over(concept)), wait(300)],
+        target=".brain-stage",
+        **dark,
+    )
     shots(tmp_path, url, home, "phone", to3d, **phone)
     shots(tmp_path, url, home, "phone-more", to3d + [click(".tb-more"), wait(300)], **phone)
     shots(tmp_path, url, home, "phone-full", to3d + full, **phone)
@@ -2600,7 +2639,10 @@ def test_the_full_view_opens_by_button_and_key_covers_the_window_and_gives_focus
             tab("brain"),
             wait(900),
             E("before", OVERLAY),
-            E("named", "[document.querySelector('#brain-full').textContent.trim(), document.querySelector('#brain-full').getAttribute('aria-keyshortcuts')]"),
+            E(
+                "named",
+                "[document.querySelector('#brain-full').textContent.trim(), document.querySelector('#brain-full').getAttribute('aria-keyshortcuts')]",
+            ),
             click("#brain-full"),
             U("on", FULL),
             wait(300),
@@ -2632,7 +2674,9 @@ def test_the_full_view_opens_by_button_and_key_covers_the_window_and_gives_focus
     assert v["before"]["pos"] == "relative" and v["before"]["rect"][2] < v["before"]["rect"][4]
     assert v["on"]["pos"] == "fixed" and v["on"]["pressed"] == "true"
     assert v["on"]["rect"][:4] == [0, 0, *v["on"]["rect"][4:]]  # the whole window
-    assert v["focus_in"] is True and v["still"] is True  # focus on the stage, which takes the keys; the galaxy keeps the full view
+    assert (
+        v["focus_in"] is True and v["still"] is True
+    )  # focus on the stage, which takes the keys; the galaxy keeps the full view
     assert v["off"]["pos"] == "relative" and v["off"]["pressed"] == "false"
     assert v["focus_out"] == "brain-full" and v["focus_leave"] == "brain-full"  # back on the button
 
@@ -2664,10 +2708,16 @@ def test_esc_in_the_full_view_goes_back_in_the_brain_first_then_closes_the_drawe
             E("after_two", f"[{FULL}, {CTL}.selected, {CTL}.focused]"),
             click("#full-filters"),
             U("drawer", "getComputedStyle(document.querySelector('#rail')).display !== 'none'"),
-            E("drawer", "[document.querySelector('#rail').getBoundingClientRect().width, getComputedStyle(document.querySelector('#rail')).position, document.querySelector('#full-filters').getAttribute('aria-expanded'), document.activeElement.id]"),
+            E(
+                "drawer",
+                "[document.querySelector('#rail').getBoundingClientRect().width, getComputedStyle(document.querySelector('#rail')).position, document.querySelector('#full-filters').getAttribute('aria-expanded'), document.activeElement.id]",
+            ),
             key("Escape", "Escape", 27),
             wait(300),
-            E("after_drawer", f"[{FULL}, getComputedStyle(document.querySelector('#rail')).display, document.querySelector('#full-filters').getAttribute('aria-expanded'), {FOCUS_ID}]"),
+            E(
+                "after_drawer",
+                f"[{FULL}, getComputedStyle(document.querySelector('#rail')).display, document.querySelector('#full-filters').getAttribute('aria-expanded'), {FOCUS_ID}]",
+            ),
             key("Escape", "Escape", 27),
             U("left", f"!({FULL})"),
             E("focus", FOCUS_ID),
@@ -2681,7 +2731,12 @@ def test_esc_in_the_full_view_goes_back_in_the_brain_first_then_closes_the_drawe
     assert v["after_one"][0] is True and v["after_one"][1] is None and v["after_one"][2] is not None
     assert v["after_two"] == [True, None, None]
     assert v["drawer"][1:] == ["fixed", "true", "bq"] and 300 <= v["drawer"][0] <= 340
-    assert v["after_drawer"] == [True, "none", "false", "full-filters"]  # the drawer closed first, focus on its button
+    assert v["after_drawer"] == [
+        True,
+        "none",
+        "false",
+        "full-filters",
+    ]  # the drawer closed first, focus on its button
     assert v["focus"] == "brain-full"
 
 
@@ -2691,27 +2746,48 @@ def test_the_full_view_search_drives_the_find_box_and_tab_reaches_it_and_the_dra
     tmp_path, url, demo
 ):
     steps = [
-        READY, U("b", BRAIN), tab("brain"), wait(900), key("e", "KeyE", 69), U("on", FULL),
+        READY,
+        U("b", BRAIN),
+        tab("brain"),
+        wait(900),
+        key("e", "KeyE", 69),
+        U("on", FULL),
         E("tools_inert", "document.querySelector('#brain-tools').inert"),
         E("slash", "document.activeElement.blur(); 1"),
         key("/", "Slash", 191),
         E("slash_focus", FOCUS_ID),
         E("type", SETV + " setv('#bq-full', 'loop'); 1"),
         wait(500),
-        E("found", "[document.querySelector('#bq-full').value, document.querySelector('#bq').value, document.querySelector('.full-note').textContent, document.querySelector('#brain-live').textContent]"),
+        E(
+            "found",
+            "[document.querySelector('#bq-full').value, document.querySelector('#bq').value, document.querySelector('.full-note').textContent, document.querySelector('#brain-live').textContent]",
+        ),
         key("Escape", "Escape", 27),
         wait(200),
-        E("cleared", f"[{FULL}, document.querySelector('#bq-full').value, document.querySelector('#bq').value]"),
+        E(
+            "cleared",
+            f"[{FULL}, document.querySelector('#bq-full').value, document.querySelector('#bq').value]",
+        ),
         E("to_box", "document.querySelector('.brain-host [role=application]').focus(); 1"),
     ]
     for i in range(8):
-        steps += [key("Tab", "Tab", 9), E(f"t{i}", f"[{FOCUS_ID}, !!document.activeElement.closest('#brain-tools, .brain-under, #view-brain .dhead, .dhead')]")]
+        steps += [
+            key("Tab", "Tab", 9),
+            E(
+                f"t{i}",
+                f"[{FOCUS_ID}, !!document.activeElement.closest('#brain-tools, .brain-under, #view-brain .dhead, .dhead')]",
+            ),
+        ]
     out = run(tmp_path, url, steps, init=app(demo))
     assert out["errors"] == [], out["errors"]
     v = out["by"]
     assert v["tools_inert"] is True  # nothing behind the overlay takes a Tab
     assert v["slash_focus"] == "bq-full"
-    assert v["found"][0] == v["found"][1] == "loop" and "lit" in v["found"][3] and v["found"][2] == v["found"][3]
+    assert (
+        v["found"][0] == v["found"][1] == "loop"
+        and "lit" in v["found"][3]
+        and v["found"][2] == v["found"][3]
+    )
     assert v["cleared"] == [True, "", ""]  # Esc in the box clears it and stays in the view
     seen = [v[f"t{i}"] for i in range(8)]
     ids = [x[0] for x in seen]
@@ -2725,14 +2801,27 @@ def test_the_full_view_hint_strip_is_built_from_keys_ts(tmp_path, url, demo):
     full_key = re.search(r"FULL_KEY = '(\w)'", src)[1]
     want = [
         [m[0] or m[1] or full_key, m[2]]
-        for m in re.findall(r"\{ k: (?:tc\('hint', '([^']+)'\)|'([^']+)'|FULL_KEY), t: tc\('hint', '([^']+)'\) \}", src)
+        for m in re.findall(
+            r"\{ k: (?:tc\('hint', '([^']+)'\)|'([^']+)'|FULL_KEY), t: tc\('hint', '([^']+)'\) \}",
+            src,
+        )
     ]
     assert len(want) == 6 and want[-1] == [full_key, "leave"]
     out = run(
         tmp_path,
         url,
-        [READY, U("b", BRAIN), tab("brain"), wait(900), key(full_key.lower(), "Key" + full_key, ord(full_key)), U("on", FULL),
-         E("hints", "[...document.querySelectorAll('.full-hints li')].map((li) => [li.querySelector('kbd').textContent, li.textContent.replace(li.querySelector('kbd').textContent, '').trim()])")],
+        [
+            READY,
+            U("b", BRAIN),
+            tab("brain"),
+            wait(900),
+            key(full_key.lower(), "Key" + full_key, ord(full_key)),
+            U("on", FULL),
+            E(
+                "hints",
+                "[...document.querySelectorAll('.full-hints li')].map((li) => [li.querySelector('kbd').textContent, li.textContent.replace(li.querySelector('kbd').textContent, '').trim()])",
+            ),
+        ],
         init=app(demo),
     )
     assert out["errors"] == [], out["errors"]
@@ -2747,8 +2836,19 @@ def test_the_full_view_has_no_transition_to_animate_under_reduced_motion(tmp_pat
     out = run(
         tmp_path,
         url,
-        [READY, U("b", BRAIN), tab("brain"), wait(900), E("off", anim), key("e", "KeyE", 69), U("on", FULL), E("on", anim),
-         click("#full-filters"), wait(100), E("drawer", anim)],
+        [
+            READY,
+            U("b", BRAIN),
+            tab("brain"),
+            wait(900),
+            E("off", anim),
+            key("e", "KeyE", 69),
+            U("on", FULL),
+            E("on", anim),
+            click("#full-filters"),
+            wait(100),
+            E("drawer", anim),
+        ],
         init=app(demo),
         reduced=True,
     )
@@ -2781,7 +2881,10 @@ def test_the_toolbar_on_a_phone_is_two_scrolling_rows_with_look_and_spread_behin
             click(".tb-more"),
             wait(300),
             E("open", TOOLS),
-            E("names", "[...document.querySelectorAll('#tb-extra button, #tb-extra input')].map((e) => e.textContent.trim() || e.getAttribute('aria-label'))"),
+            E(
+                "names",
+                "[...document.querySelectorAll('#tb-extra button, #tb-extra input')].map((e) => e.textContent.trim() || e.getAttribute('aria-label'))",
+            ),
             click(".tb-more"),
             wait(200),
             E("closed", TOOLS),
@@ -2794,9 +2897,16 @@ def test_the_toolbar_on_a_phone_is_two_scrolling_rows_with_look_and_spread_behin
     assert out["errors"] == [], out["errors"]
     p, o, c, w = (out["by"][k] for k in ("phone", "open", "closed", "wide"))
     assert len(set(p["views"])) == 1  # the view chips are one row
-    assert p["flow"][0] == "nowrap" and p["flow"][1] == "auto" and "x" in p["flow"][2]  # that scrolls sideways, snapping
+    assert (
+        p["flow"][0] == "nowrap" and p["flow"][1] == "auto" and "x" in p["flow"][2]
+    )  # that scrolls sideways, snapping
     assert p["restFlow"] == ["nowrap", "auto"] and len(set(p["rest"])) == 1 and p["scrollW"][1]
-    assert p["look"] is False and p["spread"] is None and p["more"] is True and p["moreOpen"] == "false"
+    assert (
+        p["look"] is False
+        and p["spread"] is None
+        and p["more"] is True
+        and p["moreOpen"] == "false"
+    )
     assert p["toolsH"] <= 90  # two rows
     assert p["stage"] - p["tab"] <= 120  # the canvas starts right under them
     assert o["moreOpen"] == "true" and o["look"] is True and o["spread"] is not None
@@ -2812,13 +2922,26 @@ def test_the_toolbar_at_1440_is_one_row_with_spread_on_it(tmp_path, url, demo):
     out = run(
         tmp_path,
         url,
-        [READY, U("b", BRAIN), tab("brain"), wait(900), {"op": "viewport", "w": 1440, "h": 900}, wait(700), E("wide", TOOLS),
-         E("full", "[document.querySelector('#brain-full').getBoundingClientRect().width, document.querySelector('#brain-full').textContent.trim(), document.querySelector('#brain-full').getAttribute('aria-pressed')]")],
+        [
+            READY,
+            U("b", BRAIN),
+            tab("brain"),
+            wait(900),
+            {"op": "viewport", "w": 1440, "h": 900},
+            wait(700),
+            E("wide", TOOLS),
+            E(
+                "full",
+                "[document.querySelector('#brain-full').getBoundingClientRect().width, document.querySelector('#brain-full').textContent.trim(), document.querySelector('#brain-full').getAttribute('aria-pressed')]",
+            ),
+        ],
         init=app(demo),
     )
     assert out["errors"] == [], out["errors"]
     w = out["by"]["wide"]
-    assert w["spread"] is not None and abs(w["spread"] - w["views"][0]) <= 8  # Spread is on the first row
+    assert (
+        w["spread"] is not None and abs(w["spread"] - w["views"][0]) <= 8
+    )  # Spread is on the first row
     assert w["toolsH"] <= 40 and w["look"] is True
     assert out["by"]["full"][1:] == ["Full view", "false"]  # the icon alone shows, the name stays
 
@@ -2827,7 +2950,17 @@ def test_the_toolbar_at_1440_is_one_row_with_spread_on_it(tmp_path, url, demo):
 @pytest.mark.xdist_group("browser")
 def test_the_legend_of_every_lens_names_the_solid_and_the_faint_rays(tmp_path, url, demo):
     line = "(() => { const l = document.querySelector('#legend .lg-rays'); return l && [l.textContent, !l.closest('[hidden]')]; })()"
-    steps = [READY, U("b", BRAIN), tab("brain"), wait(900), E("opened", "(() => { const b = document.querySelector('#legend-toggle'); if (b.getAttribute('aria-expanded') !== 'true') b.click(); return 1; })()"), wait(200)]
+    steps = [
+        READY,
+        U("b", BRAIN),
+        tab("brain"),
+        wait(900),
+        E(
+            "opened",
+            "(() => { const b = document.querySelector('#legend-toggle'); if (b.getAttribute('aria-expanded') !== 'true') b.click(); return 1; })()",
+        ),
+        wait(200),
+    ]
     for mode in ("activity", "mastery", "growth", "memory"):
         steps += [click(f"[data-mode={mode}]"), wait(300), E(mode, line)]
     steps += [click("[data-view='2d']"), wait(300), E("map", line)]
@@ -2836,7 +2969,6 @@ def test_the_legend_of_every_lens_names_the_solid_and_the_faint_rays(tmp_path, u
     for mode in ("activity", "mastery", "growth", "memory"):
         assert out["by"][mode] == ["Solid rays: links. Faint rays: similar meaning.", True], mode
     assert out["by"]["map"] is None  # the rays belong to the 3D views
-
 
 
 @pytest.mark.slow
@@ -2855,7 +2987,9 @@ def test_the_stage_is_near_black_in_both_themes_and_the_chrome_keeps_the_theme(t
     light, dark = out["by"]["light"], out["by"]["dark"]
     assert light[0] == dark[0] == "rgb(5, 5, 5)"  # a window into the scene, whatever the theme
     assert light[1] != dark[1]  # the page around it follows the theme
-    assert light[2] == dark[2] and light[2].startswith("rgba(246, 242, 234")  # the title ink sits on the stage, not the page
+    assert light[2] == dark[2] and light[2].startswith(
+        "rgba(246, 242, 234"
+    )  # the title ink sits on the stage, not the page
 
 
 def _point_over(page_id: str) -> str:
@@ -2875,7 +3009,9 @@ def test_the_hover_card_is_a_compact_dark_tag_of_a_title_and_one_meta_line(tmp_p
     data = json.loads(json.dumps(demo))
     ids = set(data["brain"]["nodes"]["ids"])
     node = next(
-        n for n in data["graph"]["nodes"] if n["kind"] == "concept" and n["id"] in ids and n["state"]
+        n
+        for n in data["graph"]["nodes"]
+        if n["kind"] == "concept" and n["id"] in ids and n["state"]
     )
     page = next(p for p in data["pages"] if p["id"] == node["id"])
     page["updated"] = page["date"] = "2026-12-15"
@@ -2886,14 +3022,23 @@ def test_the_hover_card_is_a_compact_dark_tag_of_a_title_and_one_meta_line(tmp_p
         " glyph: !!c.querySelector('.state svg'), hidden: c.getAttribute('aria-hidden') }; })()"
     )
     steps = [READY, U("b", BRAIN), tab("brain"), wait(800)]
-    out = run(tmp_path, url, steps + [E("point", _point_over(page["id"])), wait(200), E("card", card)], init=app(data))
+    out = run(
+        tmp_path,
+        url,
+        steps + [E("point", _point_over(page["id"])), wait(200), E("card", card)],
+        init=app(data),
+    )
     assert out["errors"] == [], out["errors"]
     c = out["by"]["card"]
     assert c["title"] == [page["title"], "600"] and c["hidden"] == "true"
     assert c["lines"][0] == page["title"]  # the title once
     assert re.fullmatch(r"Concept, \d+ links?, touched 3 days ago", c["lines"][1]), c["lines"]
     assert c["glyph"] and len(c["lines"]) == 3  # the concept's state line stays
-    assert (c["bg"], c["border"], c["radius"]) == ("rgba(14, 14, 14, 0.92)", ["1px", "rgb(42, 42, 42)"], "6px")
+    assert (c["bg"], c["border"], c["radius"]) == (
+        "rgba(14, 14, 14, 0.92)",
+        ["1px", "rgb(42, 42, 42)"],
+        "6px",
+    )
 
 
 @pytest.mark.slow
@@ -2913,26 +3058,40 @@ def test_the_full_view_fits_the_whole_brain_and_the_whole_galaxy_in_the_stage_wh
         " x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x); y0 = Math.min(y0, s.y); y1 = Math.max(y1, s.y); }"
         " return { w: r.width, h: r.height, x: [x0, x1], y: [y0, y1], view: b.view() }; })()"
     )
-    to_view = [click("[data-view='galaxy']"), U("morph", f"{CTL}.morph === 1", 4000), wait(1500)] if view == "galaxy" else []
+    to_view = (
+        [click("[data-view='galaxy']"), U("morph", f"{CTL}.morph === 1", 4000), wait(1500)]
+        if view == "galaxy"
+        else []
+    )
     out = run(
         tmp_path,
         url,
-        [READY, U("b", BRAIN), tab("brain"), until("!!document.querySelector('.stage-title')"), wait(1500)]
+        [
+            READY,
+            U("b", BRAIN),
+            tab("brain"),
+            until("!!document.querySelector('.stage-title')"),
+            wait(1500),
+        ]
         + to_view
         + [key("e", "KeyE", 69), U("full", FULL), wait(900)]
         + [{"op": "viewport", "w": size[0], "h": size[1]}, wait(1500), E("box", box)],
         init=app(demo),
     )
     b = out["by"]["box"]
-    assert b["view"] == view and abs(b["w"] - size[0]) < 24 and b["h"] > 0.8 * size[1]  # the stage fills the window
-    assert 0 <= b["x"][0] and b["x"][1] <= b["w"], b  # no page cropped at either side
-    assert 0 <= b["y"][0] and b["y"][1] <= b["h"], b
+    assert (
+        b["view"] == view and abs(b["w"] - size[0]) < 24 and b["h"] > 0.8 * size[1]
+    )  # the stage fills the window
+    assert b["x"][0] >= 0 and b["x"][1] <= b["w"], b  # no page cropped at either side
+    assert b["y"][0] >= 0 and b["y"][1] <= b["h"], b
     clean(out)
 
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_stage_title_and_the_key_strip_are_told_to_the_engine_and_no_label_sits_on_them(tmp_path, url, demo):
+def test_the_stage_title_and_the_key_strip_are_told_to_the_engine_and_no_label_sits_on_them(
+    tmp_path, url, demo
+):
     """The engine holds the boxes of the stage title and (in the full view) the key strip, in its own coordinates, so labels keep
     off them; a box handed in by hand moves a name that sat there."""
     names = (
@@ -2950,19 +3109,39 @@ def test_the_stage_title_and_the_key_strip_are_told_to_the_engine_and_no_label_s
     out = run(
         tmp_path,
         url,
-        [READY, U("b", BRAIN), tab("brain"), until("!!document.querySelector('.stage-title')"), wait(1500)]
+        [
+            READY,
+            U("b", BRAIN),
+            tab("brain"),
+            until("!!document.querySelector('.stage-title')"),
+            wait(1500),
+        ]
         + [click("[data-view='galaxy']"), U("morph", f"{CTL}.morph === 1", 4000), wait(1500)]
         + [E("normal", f"[{CTL}.keepOut, {own}]")]
-        + [key("e", "KeyE", 69), U("full", FULL), wait(1200), E("full", f"[{CTL}.keepOut, {own}]"), E("names", names)],
+        + [
+            key("e", "KeyE", 69),
+            U("full", FULL),
+            wait(1200),
+            E("full", f"[{CTL}.keepOut, {own}]"),
+            E("names", names),
+        ],
         init=app(demo),
     )
     (told, want), (full_told, full_want) = out["by"]["normal"], out["by"]["full"]
-    assert len(told) == 1 and told[0] == pytest.approx(want[0], abs=1.5)  # the title alone on the normal stage
+    assert len(told) == 1 and told[0] == pytest.approx(
+        want[0], abs=1.5
+    )  # the title alone on the normal stage
     assert told[0][2] - told[0][0] < 0.5 * 783  # its text, not the block as wide as the stage
-    assert len(full_told) == 2 and all(a == pytest.approx(b, abs=1.5) for a, b in zip(full_told, full_want, strict=True))  # and the strip in the full view
+    assert len(full_told) == 2 and all(
+        a == pytest.approx(b, abs=1.5) for a, b in zip(full_told, full_want, strict=True)
+    )  # and the strip in the full view
     for x0, y0, x1, y1, text in out["by"]["names"]:
         for b in full_told:
-            assert not (x0 < b[2] and x1 > b[0] and y0 < b[3] and y1 > b[1]), (text, [x0, y0, x1, y1], b)
+            assert not (x0 < b[2] and x1 > b[0] and y0 < b[3] and y1 > b[1]), (
+                text,
+                [x0, y0, x1, y1],
+                b,
+            )
     clean(out)
 
 
@@ -2976,7 +3155,9 @@ def test_a_box_handed_to_the_engine_moves_the_name_that_sat_in_it(tmp_path, url,
         ".map((g) => { const r = g.querySelector(':scope > text').getBoundingClientRect(); return [r.left - b.left, r.top - b.top, r.right - b.left, r.bottom - b.top, g.textContent]; }); };"
     )
     hand = (
-        "(async () => { " + names + f" const b = {CTL}; b.setSpin(false); await new Promise((r) => setTimeout(r, 600)); const before = names();"
+        "(async () => { "
+        + names
+        + f" const b = {CTL}; b.setSpin(false); await new Promise((r) => setTimeout(r, 600)); const before = names();"
         " if (!before.length) return { before };"
         " const [x0, y0, x1, y1] = before[0];"
         " b.setKeepOut([[x0 - 2, y0 - 2, x1 + 2, y1 + 2], [1, 2, 'x', 4], null, 'a']);"
@@ -2986,8 +3167,19 @@ def test_a_box_handed_to_the_engine_moves_the_name_that_sat_in_it(tmp_path, url,
     out = run(
         tmp_path,
         url,
-        [READY, U("b", BRAIN), tab("brain"), until("!!document.querySelector('.stage-title')"), wait(1500)]
-        + [click("[data-view='galaxy']"), U("morph", f"{CTL}.morph === 1", 4000), wait(1500), E("hand", hand)],
+        [
+            READY,
+            U("b", BRAIN),
+            tab("brain"),
+            until("!!document.querySelector('.stage-title')"),
+            wait(1500),
+        ]
+        + [
+            click("[data-view='galaxy']"),
+            U("morph", f"{CTL}.morph === 1", 4000),
+            wait(1500),
+            E("hand", hand),
+        ],
         init=app(demo),
     )
     h = out["by"]["hand"]
