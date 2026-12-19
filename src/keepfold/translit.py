@@ -17,6 +17,7 @@ import functools
 import itertools
 import math
 import re
+import string
 from typing import NamedTuple
 
 from keepfold import langpack
@@ -553,14 +554,14 @@ def arabic_forms(w: str) -> list[str]:
     return out + [f[:-1] for f in out if f.endswith("ة")]
 
 
+@functools.lru_cache(maxsize=1 << 16)
+def _persian_word_keys(w: str) -> tuple[str, ...]:
+    return tuple(ARABIC_MARK + k for f in arabic_forms(w) for k in arabic_keys(f))
+
+
 def _persian_keys(s: str) -> list[str]:
     """The keys (`ARABIC_MARK` first) of a text's Arabic-script words, each with its forms."""
-    return [
-        ARABIC_MARK + k
-        for w in ARABIC_WORD.findall(s)
-        for f in arabic_forms(w)
-        for k in arabic_keys(f)
-    ]
+    return [k for w in dict.fromkeys(ARABIC_WORD.findall(s)) for k in _persian_word_keys(w)]
 
 
 # Arabizi: Arabic typed in Latin letters, digits for the letters Latin lacks (7 ح, 5 خ, 8 غ, 9 ق,
@@ -570,8 +571,51 @@ def _persian_keys(s: str) -> list[str]:
 # (b2b, k8s, 3d, 2fa, 2nd, 7pm). shortcut: a word that ends in a digit ("mashro3", "sa7") and
 # 3' and 7' (غ, خ: a query's tokens drop the quote) get no key; a word like "7zip" does.
 _ARABIZI = re.compile("(?=.*[2356-9])(?:[A-Za-z]|[2356-9](?=[A-Za-z]))+")
-_ARABIZI_HINT = re.compile("[2356-9][A-Za-z]")  # a page without one has no Arabizi word
-_TOKEN = re.compile("[A-Za-z0-9]+")
+_SHAPE_OF = {
+    **dict.fromkeys(string.ascii_letters.encode(), ord("a")),
+    **dict.fromkeys(b"2356789", ord("d")),
+    **dict.fromkeys(b"014", ord("n")),
+}
+_SHAPE = bytes(_SHAPE_OF.get(c, 32) for c in range(256))  # `_arabizi_keys`; any other: a space
+
+
+@functools.lru_cache(maxsize=1 << 16)
+def _word_key(w: bytes) -> str:
+    s = fold(w.decode())
+    return s if len(s) >= VARIANT_MIN else ""
+
+
+def _urdu_keys(s: str) -> str:
+    return " ".join(KEY_MARK + k for w in ARABIC_WORD.findall(s) for k in arabic_keys(w))
+
+
+@functools.lru_cache(maxsize=1 << 16)
+def _persian_word_keys(w: str) -> tuple[str, ...]:
+    return tuple(ARABIC_MARK + k for f in arabic_forms(w) for k in arabic_keys(f))
+
+
+def _persian_keys(s: str) -> list[str]:
+    """The keys (`ARABIC_MARK` first) of a text's Arabic-script words, each with its forms."""
+    return [k for w in dict.fromkeys(ARABIC_WORD.findall(s)) for k in _persian_word_keys(w)]
+
+
+# Arabizi: Arabic typed in Latin letters, digits for the letters Latin lacks (7 ح, 5 خ, 8 غ, 9 ق,
+# 6 ط; 2 ء and 3 ع are not read, as the table reads ء and ع). A word of 3+ letters whose digits
+# are each followed by a letter and none is 0, 1 or 4: tech tokens end in a digit (mp3, web3,
+# utf8, html5), hold 0, 1 or 4 (h264, covid19, cs101, a11y, i18n) or have under 3 letters
+# (b2b, k8s, 3d, 2fa, 2nd, 7pm). shortcut: a word that ends in a digit ("mashro3", "sa7") and
+# 3' and 7' (غ, خ: a query's tokens drop the quote) get no key; a word like "7zip" does.
+_ARABIZI = re.compile("(?=.*[2356-9])(?:[A-Za-z]|[2356-9](?=[A-Za-z]))+")
+_SHAPE = bytes(  # `_arabizi_keys`: a letter "a", an Arabizi digit "d", another digit "n"
+    97
+    if chr(c).isascii() and chr(c).isalpha()
+    else 100
+    if chr(c) in "2356789"
+    else 110
+    if chr(c).isdigit() and c < 128
+    else 32
+    for c in range(256)
+)
 _ARABIZI_DIGITS = str.maketrans(
     {"2": "", "3": "", "5": "kh", "6": "t", "7": "ah", "8": "gh", "9": "q"}
 )
@@ -598,23 +642,37 @@ def latin_arabic_keys(word: str) -> tuple[str, ...]:
     return tuple(k for k in keys if len(k) >= KEY_MIN)
 
 
-def _arabizi_keys(text: str) -> list[str]:
-    """The keys (`ARABIC_MARK` first) of a text's Arabizi words."""
-    if not _ARABIZI_HINT.search(text):
-        return []
-    words = dict.fromkeys(_TOKEN.findall(text))
-    return [ARABIC_MARK + k for w in words if is_arabizi(w) for k in latin_arabic_keys(w)]
+@functools.lru_cache(maxsize=1 << 16)
+def _arabizi_word_keys(word: str) -> tuple[str, ...]:
+    return tuple(ARABIC_MARK + k for k in latin_arabic_keys(word)) if is_arabizi(word) else ()
 
 
-def _arabic_keys(names: str, body: str) -> list[str]:
-    """The `ARABIC_MARK` keys a page stores in `phw`: its Arabizi words' and, when no text of it
-    holds an Urdu-only letter (an Urdu page keeps `KEY_MARK` keys alone), its Persian and Arabic
-    words'. In `phw`, not the phon columns: a column's average length moves every page's score,
-    and phw's is that of all the Latin words."""
-    keys = _arabizi_keys(names) + _arabizi_keys(body)
-    if names.isascii() and body.isascii() or URDU.search(names) or URDU.search(body):
+def _arabizi_keys(text: str, raw: bytes | None = None) -> list[str]:
+    """The keys (`ARABIC_MARK` first) of a text's Arabizi words. As bytes (`raw`: the text, a byte
+    a character) a letter is "a", an Arabizi digit "d", another digit "n", anything else a space,
+    and only the words around a "da" are looked at: most pages have none, and a scan of every
+    word, or a regex over the text, costs 50%."""
+    shape = (text.encode("ascii", "replace") if raw is None else raw).translate(_SHAPE)
+    keys, i = {}, shape.find(b"da")
+    while i >= 0:
+        end = shape.find(b" ", i)
+        if end < 0:
+            end = len(shape)
+        keys.update(dict.fromkeys(_arabizi_word_keys(text[shape.rfind(b" ", 0, i) + 1 : end])))
+        i = shape.find(b"da", end)
+    return list(keys)
+
+
+def _arabic_keys(names: str, body: str, raw: bytes) -> list[str]:
+    """The `ARABIC_MARK` keys a page stores in `phw`: its Arabizi words' (`raw`: the body as
+    bytes) and, when no text of it holds an Urdu-only letter (an Urdu page keeps `KEY_MARK` keys
+    alone), its Persian and Arabic words'. In `phw`, not the phon columns: a column's average
+    length moves every page's score, and phw's is that of all the Latin words."""
+    keys = _arabizi_keys(names) + _arabizi_keys(body, raw)
+    texts = [t for t in (names, body) if not t.isascii()]
+    if not texts or not any(map(ARABIC_WORD.search, texts)) or any(map(URDU.search, texts)):
         return keys
-    return keys + _persian_keys(names) + _persian_keys(body)
+    return keys + [k for t in texts for k in _persian_keys(t)]
 
 
 _DEVANAGARI = re.compile(f"[{_BLOCK_LETTERS[0]}]")  # not the danda, which Bengali text uses too
@@ -663,10 +721,10 @@ def columns(names: str, body: str, assam: bool = False) -> tuple[str, str, str, 
     text), so its Bengali-block words read as Assamese."""
     names_s, name_keys = _column(names, assam)
     body_s, body_keys = _column(body, assam)
-    words = dict.fromkeys(
-        map(_word_key, dict.fromkeys(body.encode("ascii", "replace").translate(_LETTERS).split()))
-    )
+    raw = body.encode("ascii", "replace")
+    words = dict.fromkeys(map(_word_key, dict.fromkeys(raw.translate(_LETTERS).split())))
     words.pop("", None)
     words.update(dict.fromkeys(name_keys + body_keys))
-    words.update(dict.fromkeys(_arabic_keys(names, body)))
+    if keys := _arabic_keys(names, body, raw):
+        words.update(dict.fromkeys(keys))
     return names_s, body_s, fold(_sub_words(" ", names)), " ".join(words)
