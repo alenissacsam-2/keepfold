@@ -140,3 +140,10 @@
 {"id": "h-bho-03", "q": "बियाह में पहिने खातिर का सिलावे के बा", "lang": "bho", "script": "deva", "type": "topic", "rel": {"n-bho-008": 2}}
 {"id": "h-bho-04", "q": "बारहवीं के प्रैक्टिकल कब सुरू होई", "lang": "bho", "script": "deva", "type": "topic", "rel": {"n-bho-001": 2}}
 {"id": "h-bho-05", "q": "मोबाइल पर पढ़े में मन ना लागेला", "lang": "bho", "script": "deva", "type": "topic", "rel": {"c-bho-003": 2}}
+{"id": "h-ar-01", "q": "ما أجر الساعة في عملي بالمقهى", "lang": "ar", "script": "arab", "type": "topic", "rel": {"n-ar-010": 2}}
+{"id": "h-ar-02", "q": "كيف أذاكر في أسبوع الامتحانات", "lang": "ar", "script": "arab", "type": "topic", "rel": {"c-ar-001": 2, "n-ar-009": 1}}
+{"id": "h-ar-03", "q": "el wifi ba6e2 fel sakan a3mel eh", "lang": "ar", "script": "arabizi", "type": "topic", "rel": {"c-ar-004": 2}}
+{"id": "h-ar-04", "q": "el ma9rouf el shahry 3ayez ades mennoh", "lang": "ar", "script": "arabizi", "type": "topic", "rel": {"n-ar-016": 2}}
+{"id": "h-ar-05", "q": "رسالة للدكتور لتأجيل المشروع", "lang": "ar", "script": "arab", "type": "topic", "rel": {"c-ar-002": 2}}
+{"id": "h-fa-fin-01", "q": "tamrine sakhtemane dade derakhte dodoei ra ta kay bayad befrestam", "lang": "fa", "script": "finglish", "type": "topic", "rel": {"n-fa-009": 2}}
+{"id": "h-fa-fin-02", "q": "daroye feshare khoone madarbozorg ro az kojast bayad begiram", "lang": "fa", "script": "finglish", "type": "topic", "rel": {"n-fa-015": 2}}

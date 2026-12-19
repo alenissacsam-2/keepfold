@@ -17,6 +17,7 @@ import functools
 import itertools
 import math
 import re
+import string
 from typing import NamedTuple
 
 from keepfold import langpack
@@ -431,10 +432,13 @@ def skeleton(text: str, assamese: bool = False) -> str:
 # The consonant key: Urdu, Hindi and Roman spellings of one word share it (کتاب, किताब and kitab
 # are "ktb"), as Urdu leaves short vowels out and every script spells the long ones its own way.
 KEY_MARK = "0"  # no skeleton or phw word holds a digit, so a stored key never meets one
+# Persian, Arabic and Arabizi keys carry their own mark: a query that meets Urdu keys ("0": a
+# Devanagari word, Roman Urdu, an Urdu word in phw) never sees them, and Urdu pages keep theirs
+ARABIC_MARK = "1"
 KEY_MIN = 3  # a shorter key meets too many words
 # Latin words of 4+ letters in the bench vocabulary merge 12 true and 6 false, 3 letters ~1/3 true
 KEY_SURE = 4
-_URDU = re.compile("[ٹڈڑںھہےۃ]")  # letters Arabic and Persian never write: the page gate
+URDU = re.compile("[ٹڈڑںھہےۃ]")  # letters Arabic and Persian never write: the page gate
 ARABIC_WORD = re.compile("[ء-غف-يٱ-ۓ]+")
 _ARABIC = {
     c: reading
@@ -541,6 +545,97 @@ def _urdu_keys(s: str) -> str:
     return " ".join(KEY_MARK + k for w in ARABIC_WORD.findall(s) for k in arabic_keys(w))
 
 
+def arabic_forms(w: str) -> list[str]:
+    """An Arabic-script word and what its writers leave out: a leading article ال ("الكتاب" is
+    also "كتاب") and a final ة (written ه or a in Latin letters, "madrasa" for "مدرسة")."""
+    out = [w]
+    if w.startswith("ال") and len(w) > 3:
+        out.append(w[2:])
+    return out + [f[:-1] for f in out if f.endswith("ة")]
+
+
+@functools.lru_cache(maxsize=1 << 16)
+def _persian_word_keys(w: str) -> tuple[str, ...]:
+    return tuple(ARABIC_MARK + k for f in arabic_forms(w) for k in arabic_keys(f))
+
+
+def _persian_keys(s: str) -> list[str]:
+    """The keys (`ARABIC_MARK` first) of a text's Arabic-script words, each with its forms."""
+    return [k for w in dict.fromkeys(ARABIC_WORD.findall(s)) for k in _persian_word_keys(w)]
+
+
+# Arabizi: Arabic typed in Latin letters, digits for the letters Latin lacks (7 ح, 5 خ, 8 غ, 9 ق,
+# 6 ط; 2 ء and 3 ع are not read, as the table reads ء and ع). A word of 3+ letters whose digits
+# are each followed by a letter and none is 0, 1 or 4: tech tokens end in a digit (mp3, web3,
+# utf8, html5), hold 0, 1 or 4 (h264, covid19, cs101, a11y, i18n) or have under 3 letters
+# (b2b, k8s, 3d, 2fa, 2nd, 7pm). shortcut: a word that ends in a digit ("mashro3", "sa7") and
+# 3' and 7' (غ, خ: a query's tokens drop the quote) get no key; a word like "7zip" does.
+_ARABIZI = re.compile("(?=.*[2356-9])(?:[A-Za-z]|[2356-9](?=[A-Za-z]))+")
+_SHAPE_OF = {
+    **dict.fromkeys(string.ascii_letters.encode(), ord("a")),
+    **dict.fromkeys(b"2356789", ord("d")),
+    **dict.fromkeys(b"014", ord("n")),
+}
+_SHAPE = bytes(_SHAPE_OF.get(c, 32) for c in range(256))  # `_arabizi_keys`; any other: a space
+_ARABIZI_DIGITS = str.maketrans(
+    {"2": "", "3": "", "5": "kh", "6": "t", "7": "ah", "8": "gh", "9": "q"}
+)
+# Persian and Arabic do not read a final ه or ة after a vowel: "daneshgah" is "دانشگاه"
+_SILENT_H = re.compile("(?<=[aeiou])h$")
+
+
+def is_arabizi(word: str) -> bool:
+    """Whether a Latin word is Arabizi: it has digits read as Arabic letters (see above)."""
+    return _ARABIZI.fullmatch(word) is not None and sum(map(str.isalpha, word)) >= 3
+
+
+def _reading_key(reading: str) -> str:
+    return cons_key(fold(_SILENT_H.sub("", reading)))
+
+
+@functools.lru_cache(maxsize=1 << 16)
+def latin_arabic_keys(word: str) -> tuple[str, ...]:
+    """The keys of KEY_MIN+ letters of a Latin word read as Persian or Arabic (Finglish or
+    Arabizi): the word, and the word less a leading `el` or `al`, the article. Its digits read
+    as the page side reads their letters (7 as "ah": ح after the first letter reads "ah")."""
+    w = word.lower().translate(_ARABIZI_DIGITS)
+    keys = dict.fromkeys(map(_reading_key, (w, w[2:] if w[:2] in ("el", "al") else w)))
+    return tuple(k for k in keys if len(k) >= KEY_MIN)
+
+
+@functools.lru_cache(maxsize=1 << 16)
+def _arabizi_word_keys(word: str) -> tuple[str, ...]:
+    return tuple(ARABIC_MARK + k for k in latin_arabic_keys(word)) if is_arabizi(word) else ()
+
+
+def _arabizi_keys(text: str, raw: bytes | None = None) -> list[str]:
+    """The keys (`ARABIC_MARK` first) of a text's Arabizi words. As bytes (`raw`: the text, a byte
+    a character) a letter is "a", an Arabizi digit "d", another digit "n", anything else a space,
+    and only the words around a "da" are looked at: most pages have none, and a scan of every
+    word, or a regex over the text, costs 50%."""
+    shape = (text.encode("ascii", "replace") if raw is None else raw).translate(_SHAPE)
+    keys, i = {}, shape.find(b"da")
+    while i >= 0:
+        end = shape.find(b" ", i)
+        if end < 0:
+            end = len(shape)
+        keys.update(dict.fromkeys(_arabizi_word_keys(text[shape.rfind(b" ", 0, i) + 1 : end])))
+        i = shape.find(b"da", end)
+    return list(keys)
+
+
+def _arabic_keys(names: str, body: str, raw: bytes) -> list[str]:
+    """The `ARABIC_MARK` keys a page stores in `phw`: its Arabizi words' (`raw`: the body as
+    bytes) and, when no text of it holds an Urdu-only letter (an Urdu page keeps `KEY_MARK` keys
+    alone), its Persian and Arabic words'. In `phw`, not the phon columns: a column's average
+    length moves every page's score, and phw's is that of all the Latin words."""
+    keys = _arabizi_keys(names) + _arabizi_keys(body, raw)
+    texts = [t for t in (names, body) if not t.isascii()]
+    if not texts or not any(map(ARABIC_WORD.search, texts)) or any(map(URDU.search, texts)):
+        return keys
+    return keys + [k for t in texts for k in _persian_keys(t)]
+
+
 _DEVANAGARI = re.compile(f"[{_BLOCK_LETTERS[0]}]")  # not the danda, which Bengali text uses too
 
 
@@ -570,7 +665,7 @@ def _column(s: str, assam: bool = False) -> tuple[str, list[str]]:
     skel = functools.partial(_skeleton, assam=True) if assam else _skeleton
     skeletons = " ".join(map(skel, _words(s))) if INDIC.search(s) else ""
     keys = _deva_keys(skeletons) if skeletons and _DEVANAGARI.search(s) else []
-    if _URDU.search(s):
+    if URDU.search(s):
         skeletons = " ".join(filter(None, (skeletons, _urdu_keys(s))))
     return skeletons, keys
 
@@ -578,16 +673,19 @@ def _column(s: str, assam: bool = False) -> tuple[str, list[str]]:
 def columns(names: str, body: str, assam: bool = False) -> tuple[str, str, str, str]:
     """A page's phonetic row (`index.PHON`) from its normalised names (title, aliases) and
     body (headings, text): the skeletons of its Devanagari and Malayalam words in the names
-    and in the body, and the keys of an Urdu page's words (`0` and the key), of its Latin
-    names, and (for `index.phw`) each distinct skeleton of VARIANT_MIN+ letters of its body's
-    ASCII words, then the keys of its Devanagari words, so an Urdu query finds a Hindi page.
+    and in the body, and the keys of an Urdu page's words (`0` and the key) or of a Persian or
+    Arabic page's (`1` and the key), of its Latin names, and (for `index.phw`) each distinct
+    skeleton of VARIANT_MIN+ letters of its body's ASCII words, then the keys of its Devanagari
+    words, so an Urdu query finds a Hindi page, and of its Arabizi words (`1`).
     The last two meet a query in script, and a Latin word only when the keyword arm finds no
     page for it (`semantic._phon_terms`). `assam`: the page is Assamese (`assamese` of its raw
     text), so its Bengali-block words read as Assamese."""
-    (names_s, name_keys), (body_s, body_keys) = _column(names, assam), _column(body, assam)
-    words = dict.fromkeys(
-        map(_word_key, dict.fromkeys(body.encode("ascii", "replace").translate(_LETTERS).split()))
-    )
+    names_s, name_keys = _column(names, assam)
+    body_s, body_keys = _column(body, assam)
+    raw = body.encode("ascii", "replace")
+    words = dict.fromkeys(map(_word_key, dict.fromkeys(raw.translate(_LETTERS).split())))
     words.pop("", None)
     words.update(dict.fromkeys(name_keys + body_keys))
+    if keys := _arabic_keys(names, body, raw):
+        words.update(dict.fromkeys(keys))
     return names_s, body_s, fold(_sub_words(" ", names)), " ".join(words)
