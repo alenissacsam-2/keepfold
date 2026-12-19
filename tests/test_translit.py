@@ -9,10 +9,13 @@ from hypothesis import strategies as st
 from keepfold.textnorm import normalize_for_search
 from keepfold.translit import (
     _arabic_readings,
+    arabic_forms,
     arabic_keys,
     columns,
     cons_key,
     fold,
+    is_arabizi,
+    latin_arabic_keys,
     latin_key,
     skeleton,
     to_latin,
@@ -462,23 +465,15 @@ def test_columns_of_an_urdu_page_hold_its_keys():
     assert names == "0ktb" and "0ktb" in body.split() and latin == "کتاب ہے" and words == ""
     assert columns("Notes", "یہ کتاب ہے")[0] == ""
     assert columns("کتاب ہے", "")[1] == ""
-    assert columns("کتاب", "")[0] == ""  # no Urdu-only letter: not gated
+    assert columns("کتاب", "")[0] == "1ktb"  # no Urdu-only letter: Persian or Arabic, mark 1
 
 
 def test_a_page_in_urdu_and_hindi_keeps_both():
     assert columns("किताब کتابیں", "")[0].split() == ["kitab", "0ktbn"]
 
 
-# pinned from the code before the key: a page without the Urdu-only letters changes in no byte
+# pinned from the code before the key: a page with no Arabic-script word changes in no byte
 UNCHANGED = [
-    (  # Arabic
-        ("عبارات للسفر", "عبارات للسفر إلى دبي أنا آسف، أتكلم الإنجليزية فقط"),
-        ("", "", "عبارات للسفر", ""),
-    ),
-    (  # Persian
-        ("کتابخانه دانشگاه تهران", "کتابخانه دانشگاه تهران در خیابان انقلاب است"),
-        ("", "", "کتابخانه دانشگاه تهران", ""),
-    ),
     (
         ("Two Pointers", "plain English body about cricket and school"),
         ("", "", "tvo pointers", "plain englis boty about cricket scul"),
@@ -494,7 +489,7 @@ UNCHANGED = [
 
 
 @pytest.mark.parametrize("page, want", UNCHANGED)
-def test_pages_without_urdu_letters_keep_their_columns(page, want):
+def test_pages_without_arabic_script_keep_their_columns(page, want):
     assert columns(*map(normalize_for_search, page)) == want
 
 
@@ -640,3 +635,106 @@ def test_an_assamese_page_reads_its_other_scripts_as_before():
 def test_an_assamese_word_gives_a_spelling_for_each_choice():
     spelled = to_latin(normalize_for_search("অসমীয়া"), True).split()
     assert len(spelled) == 12 and {"oxomiiyaa", "asamiiyaa", "asmiiyaa"} <= set(spelled)
+
+
+# ---- Persian, Arabic and Arabizi keys: their own mark, "1" ---------------------------------------
+def keys_of(names, body=""):
+    """The distinct `1` keys a page stores: in its phon names and body, and in phw."""
+    *phon, words = columns(*map(normalize_for_search, (names, body)))
+    return {w for col in (*phon[:2], words) for w in col.split() if w[0] == "1"}
+
+
+@pytest.mark.parametrize(
+    "arabic, persian",
+    [
+        ("كتاب", "کتاب"),  # Arabic kaf
+        ("أحمد", "احمد"),  # hamza on alef
+        ("إمتحان", "امتحان"),  # hamza under alef
+        ("آخرة", "اخرة"),  # alef with madda
+        ("مستشفى", "مستشفی"),  # alef maksura
+        ("يوميات", "یومیات"),  # Arabic yeh
+        ("مدرسة", "مدرست"),  # ta marbuta reads as the Urdu letters read it
+    ],
+)
+def test_arabic_letters_reach_the_key_table_as_the_persian_ones(arabic, persian):
+    arabic = normalize_for_search(arabic)
+    assert arabic_keys(arabic) and arabic_keys(arabic) == arabic_keys(persian.replace("ت", "ة"))
+
+
+def test_a_persian_or_arabic_page_stores_its_keys_under_its_own_mark():
+    assert keys_of("کتابخانه", "دانشگاه تهران") == {"1ktbkn", "1tnsg", "1thrn"}
+    assert keys_of("اختبار", "الاختبار") == {"1ktbr", "1lktbr"}
+    assert columns("کتاب", "")[0] == "1ktb"
+    assert not any(w[0] == "0" for w in columns("کتاب", "کتابها")[1].split())
+
+
+def test_an_urdu_page_keeps_the_urdu_mark_alone():
+    names, body, _, _ = columns("کتاب ہے", "یہ کتاب میری ہے")
+    assert names == "0ktb" and not any(w[0] == "1" for w in f"{names} {body}".split())
+
+
+def test_an_arabic_article_and_a_final_ta_marbuta_are_left_out_too():
+    assert arabic_forms("الكتاب") == ["الكتاب", "كتاب"]
+    assert arabic_forms("المدرسة") == ["المدرسة", "مدرسة", "المدرس", "مدرس"]
+    assert arabic_forms("الف") == ["الف"]  # too short to be article and word
+    assert keys_of("الكتاب") == {"1lktb", "1ktb"}
+    assert keys_of("المدرسة") == {"1lmtrst", "1mtrst", "1lmtrs", "1mtrs"}
+
+
+ARABIZI = [  # (word, keys), the keys of its script spelling in a comment
+    ("wa7ed", ("vht",)),  # واحد
+    ("ba7r", ("bhr",)),  # بحر
+    ("5ales", ("kls",)),  # خالص
+    ("ma7mod", ("mhmt",)),  # محمود
+    ("mo7ammad", ("mhmt",)),
+    ("ta3beer", ("tbr",)),  # تعبير: ع reads as nothing, as in script
+    ("el7amdulillah", ("lhmtl", "hmtl")),  # with and without the article
+    ("ba3d", ()),  # bd: too short
+    ("2ana", ()),
+]
+
+
+@pytest.mark.parametrize("word, keys", ARABIZI)
+def test_an_arabizi_word_reads_its_digits_as_the_arabic_letters(word, keys):
+    assert is_arabizi(word) and latin_arabic_keys(word) == keys
+
+
+@pytest.mark.parametrize(
+    "latin, script",
+    [
+        ("wa7ed", "واحد"),
+        ("ba7r", "بحر"),
+        ("5ales", "خالص"),
+        ("ma7mod", "محمود"),
+        ("el7amd", "الحمد"),
+        ("ketab", "کتاب"),  # Finglish, the silent final h too
+        ("daneshgah", "دانشگاه"),
+        ("emtehan", "امتحان"),
+        ("madrasa", "مدرسة"),
+        ("elkitab", "الكتاب"),
+    ],
+)
+def test_a_latin_word_meets_the_keys_of_its_script_spelling(latin, script):
+    got = {k for f in arabic_forms(normalize_for_search(script)) for k in arabic_keys(f)}
+    assert got & set(latin_arabic_keys(latin))
+
+
+# a tech token is no Arabizi: it holds 0, 1 or 4, ends in a digit, or has under 3 letters
+TECH = (
+    "mp3 h264 4g 5g b2b covid19 cs101 x86 ps5 iphone15 web3 3d 2fa i18n k8s utf8 p2p a11y 2nd 3rd "
+    "5th 7pm 9am html5 css3 ipv6 sha256 base64 es6 md5 py3 gpt4 s3 ec2 vp9 mp4 h265 4k 8k 1080p "
+    "python3 ubuntu22 windows11 log2 angular2 a4 f1 e3 2026 100 3000"
+).split()
+
+
+@pytest.mark.parametrize("token", TECH)
+def test_a_tech_token_gets_no_arabizi_key(token):
+    assert not is_arabizi(token)
+    assert keys_of("Notes", f"using {token} daily") == set()
+
+
+def test_a_page_stores_the_arabizi_keys_of_its_words_once_each():
+    words = columns("Cairo", "ana wa7ed ba7r mp3 h264 web3 ba7r")[3]
+    assert words.split() == ["1vht", "1bhr"]  # the skeletons are under 4 letters
+    assert columns("", "plain English text here")[3] == "plain englis text"
+    assert keys_of("ba7r", "") == {"1bhr"}  # a title too

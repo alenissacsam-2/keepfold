@@ -13,6 +13,7 @@ from . import query_words
 
 __all__ = [
     "_is_roman",
+    "_marks",
     "_phon_terms",
     "_cover",
     "_keyword",
@@ -39,13 +40,42 @@ banana lagta lagti
 )
 
 
+# Finglish (Persian in Latin letters) and Arabizi (Arabic in Latin letters and digits) function
+# words, the same gate as `_HINDUSTANI`: a Latin word of a query with two words of one list meets
+# Persian and Arabic pages by its consonant key. Only words that none of the Latin languages the
+# bench holds (English, Roman Hindi and Urdu, Indonesian, Swahili, Tagalog, Vietnamese without
+# tones) use. Left out, and who uses them: va, ba, chi (Vietnamese), ke, ro, chand, bas (Hindi),
+# dar (Swahili: Dar es Salaam), ana (Swahili), bayad (Tagalog), di (Indonesian), fi, mesh, eh
+# (English), enti (Roman Telugu).
+_FINGLISH = frozenset("az baraye chera chetor hamin hast inja kheili kojast mikham nist".split())
+_ARABIZI_WORDS = frozenset(
+    """3ala 3lshan 3shan ahna emta enta ezay ezzay feen howa keda kaman leh lessa ma3lesh msh
+ya3ni""".split()
+)
+
+
+def _tokens(text: str) -> set[str]:
+    return set(WORD_RE.findall(normalize_for_search((text or "").lower())))
+
+
 def _is_roman(text: str) -> bool:
     """Whether `text` reads as Roman Urdu: two Hindustani function words (`_HINDUSTANI`)."""
-    tokens = WORD_RE.findall(normalize_for_search((text or "").lower()))
-    return len(_HINDUSTANI.intersection(tokens)) >= 2
+    return len(_HINDUSTANI.intersection(_tokens(text))) >= 2
 
 
-def _phon_terms(index: Index, query: str, roman: bool | None = None) -> list[tuple[str, str]]:
+def _marks(text: str) -> str:
+    """The key marks a Latin word of `text` may meet: `KEY_MARK` for Roman Urdu (two
+    Hindustani function words), `ARABIC_MARK` for Finglish or Arabizi (two of either list);
+    "" for neither."""
+    tokens = _tokens(text)
+    return (translit.KEY_MARK if len(_HINDUSTANI & tokens) >= 2 else "") + (
+        translit.ARABIC_MARK
+        if len(_FINGLISH & tokens) >= 2 or len(_ARABIZI_WORDS & tokens) >= 2
+        else ""
+    )
+
+
+def _phon_terms(index: Index, query: str, marks: str | None = None) -> list[tuple[str, str]]:
     """The phonetic arm's terms: per skeleton of `_words`, its `phon` match and its `phw`
     match ("" for none). A word in script searches every phon column, and phw (the other Latin
     words' skeletons) exactly; a Latin word the Devanagari and Malayalam words'
@@ -54,69 +84,87 @@ def _phon_terms(index: Index, query: str, roman: bool | None = None) -> list[tup
     under VARIANT_MIN letters never meets Latin words. A Devanagari word, and a Latin word of a
     query with two Hindustani function words (`_HINDUSTANI`), also meet an Urdu page by
     its consonant key, inside the same phon match (a Latin word's 3-letter key only when no page
-    has the word). An Arabic-script word's keys meet a Hindi page's, in phw. shortcut: so with
+    has the word). An Arabic-script word's keys meet a Hindi page's, in phw. A Latin word with an
+    Arabizi digit, or any Latin word of a Finglish or Arabizi query, also meets a Persian or
+    Arabic page's keys (`ARABIC_MARK`) the same way, and an Arabic-script word the keys of an
+    Arabizi page, in phw. shortcut: so with
     "biryani" and "biriyani" both in a vault, each finds only its own spelling by sound (the
     other by meaning); matching per page (phw rowid NOT IN the word's fts match) would, at the
-    cost of English sound-alikes (card and cart, sleep and slip). `roman`: the gate, decided by
-    the caller from the text the user typed (a parsed topic has lost its function words); None:
-    decided from `query`."""
+    cost of English sound-alikes (card and cart, sleep and slip). `marks`: the gate (`_marks`),
+    decided by the caller from the text the user typed (a parsed topic has lost its function
+    words); None: decided from `query`."""
     out = []
-    if roman is None:
-        roman = _is_roman(query)
+    if marks is None:
+        marks = _marks(query)
     for w in query_words._words(query):
         script = translit.INDIC.search(w)
         for s in WORD_RE.findall(translit.skeleton(w)):
             if RUN_RE.search(s):  # Han and Thai have no sound skeleton: the han columns cover them
                 continue
-            out.append(_phon_term(index, w, s, script, roman))
+            out.append(_phon_term(index, w, s, script, marks))
     return list(dict.fromkeys(out))
 
 
-def _key(word: str, skeleton: str, script, roman: bool) -> str:
-    """The consonant key a Devanagari word, or a Latin word of a Roman Urdu query (`roman`: two
-    Hindustani function words), meets Urdu pages by ("" for any other)."""
+def _keys(word: str, skeleton: str, script, marks: str) -> list[tuple[str, str]]:
+    """The (mark, consonant key) pairs a Devanagari word, or a Latin word of a query that reads as
+    Roman Urdu (`marks` holds `KEY_MARK`) or Finglish and Arabizi (`ARABIC_MARK`), meets pages by;
+    a Latin word with an Arabizi digit meets Persian and Arabic pages in any query."""
     if script:
-        return translit.cons_key(skeleton) if "\u0900" <= word[0] <= "\u097f" else ""
-    return translit.latin_key(word) if roman and word.isascii() else ""
+        key = translit.cons_key(skeleton) if "\u0900" <= word[0] <= "\u097f" else ""
+        return [(translit.KEY_MARK, key)] if key else []
+    if not word.isascii():
+        return []
+    keys = [(translit.KEY_MARK, translit.latin_key(word))] if translit.KEY_MARK in marks else []
+    if translit.is_arabizi(word) or translit.ARABIC_MARK in marks and word.isalpha():
+        keys += [(translit.ARABIC_MARK, k) for k in translit.latin_arabic_keys(word)]
+    return keys
 
 
 def _phw_match(word: str, skeleton: str, variant: bool) -> str:
     """The phw match of a word: its skeleton when it may meet Latin words, and an Arabic-script
-    word's keys, which meet a Hindi page's."""
+    word's keys, which meet a Hindi page's (`KEY_MARK`) and, for a word with no Urdu-only letter,
+    an Arabizi page's (`ARABIC_MARK`; its article and final ة left out too)."""
     terms = [f'"{skeleton}"'] if variant else []
     if translit.ARABIC_WORD.fullmatch(word):
         terms += [f'"{translit.KEY_MARK}{k}"' for k in translit.arabic_keys(word)]
+        if not translit.URDU.search(word):
+            keys = {k for f in translit.arabic_forms(word) for k in translit.arabic_keys(f)}
+            terms += [f'"{translit.ARABIC_MARK}{k}"' for k in sorted(keys)]
     return " OR ".join(terms)
 
 
-def _phon_term(index: Index, word: str, skeleton: str, script, roman: bool) -> tuple[str, str]:
+def _phon_term(index: Index, word: str, skeleton: str, script, marks: str) -> tuple[str, str]:
     """The (phon match, phw match) of one skeleton `skeleton` of `word`; `script` is set for a
-    word in Devanagari or Malayalam, `roman` for a Roman Urdu query. The consonant key
-    (`translit.cons_key`) is ORed into the phon match, so it meets an Urdu page's key and adds no
-    term of its own; an Arabic-script word's keys go into the phw match, where a Hindi page's
-    are."""
+    word in Devanagari or Malayalam, `marks` is the query's gate (`_marks`). The consonant keys
+    (`translit.cons_key`) are ORed into the phon match, so they meet an Urdu, Persian or Arabic
+    page's keys and add no term of their own; an Arabic-script word's keys go into the phw
+    match, where a Hindi or an Arabizi page's are."""
     t = f"{'{names body latin}' if script else PHON_SCRIPT} : {query_words._quoted([skeleton])[0]}"
-    key = _key(word, skeleton, script, roman)
+    keys = _keys(word, skeleton, script, marks)
     # whether the keyword arm has no page for the word: asked once, and only when it decides
     unseen = (
         not script
-        and (len(skeleton) >= translit.VARIANT_MIN or len(key) == translit.KEY_MIN)
+        and (
+            len(skeleton) >= translit.VARIANT_MIN
+            or any(len(k) == translit.KEY_MIN for _, k in keys)
+        )
         and not index.fts_any(" OR ".join(query_words._quoted([word])))
     )
     variant = len(skeleton) >= translit.VARIANT_MIN and (script or unseen)
     terms = [t]
     if variant and not script:
         terms.append(f'latin : "{skeleton}"')
-    if len(key) >= translit.KEY_SURE or len(key) == translit.KEY_MIN and unseen:
-        terms.append(f'{PHON_SCRIPT} : "{translit.KEY_MARK}{key}"')
+    for mark, key in keys:
+        if len(key) >= translit.KEY_SURE or len(key) == translit.KEY_MIN and unseen:
+            terms.append(f'{PHON_SCRIPT} : "{mark}{key}"')
     return f"({' OR '.join(terms)})", _phw_match(word, skeleton, variant)
 
 
 def _cover(
-    index: Index, query: str, phon: bool = False, roman: bool | None = None
+    index: Index, query: str, phon: bool = False, marks: str | None = None
 ) -> dict[str, float]:
     """Page id -> share of the query's terms it matches (pages matching none are absent);
-    `phon`: of its phonetic terms, in the phonetic arm; `roman` as in `_phon_terms`."""
+    `phon`: of its phonetic terms, in the phonetic arm; `marks` as in `_phon_terms`."""
 
     def ids(table: str, match: str) -> set[str]:
         if not match:
@@ -128,7 +176,7 @@ def _cover(
         return {i for i, _ in index.phon_match(match)}
 
     hits = (
-        [ids("phon", p) | ids("phw", w) for p, w in _phon_terms(index, query, roman)]
+        [ids("phon", p) | ids("phw", w) for p, w in _phon_terms(index, query, marks)]
         if phon
         else [ids("fts", t) for t in query_words._terms(query)]
     )
@@ -151,15 +199,15 @@ def _keyword(index: Index, query: str) -> dict[str, float]:
     return hit[1]
 
 
-def _phonetic(index: Index, query: str, roman: bool | None = None) -> dict[str, float]:
+def _phonetic(index: Index, query: str, marks: str | None = None) -> dict[str, float]:
     """The phonetic arm: `_keyword` over the phonetic shadow (index.PHON_BM25), so "bharat" finds
     "भारत" and "भारत" finds a page named "Bharat". For transliterated names: a page meets each
     skeleton once,
     by phon or else by its Latin words (phw, index.PHW_BM25), so a name a page has in its title
     and body does not count twice. (Summing each term's BM25 is the ORed query's BM25.)
-    `roman` as in `_phon_terms`."""
+    `marks` as in `_phon_terms`."""
     s: dict[str, float] = {}
-    for p, w in _phon_terms(index, query, roman):
+    for p, w in _phon_terms(index, query, marks):
         hit = dict(index.phon_match(p))
         for i, b in index.phw(w) if w else ():
             hit.setdefault(i, b)

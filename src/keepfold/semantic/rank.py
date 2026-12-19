@@ -81,8 +81,8 @@ def recall(
     app's dry run) the vector cache is read, never written (`vectors`). With `keep` (page id ->
     bool) only pages it accepts are scored or linked in, so a filter picks from every match,
     not from the top `limit` overall. `typed`: the text the user typed when `query` is a part of it
-    (a parsed topic); whether the query reads as Roman Urdu (`keyword_arm._is_roman`) is decided
-    from `typed`, else from `query`."""
+    (a parsed topic); which key marks its Latin words may meet (`keyword_arm._marks`: Roman Urdu,
+    Finglish, Arabizi) is decided from `typed`, else from `query`."""
     limit = max(1, min(MAX_LIMIT, int(limit)))
     hops = max(0, min(2, int(hops)))
     return _rank(
@@ -222,7 +222,7 @@ def _rank(
         save=save,
         near=near,
         keep=keep,
-        roman=keyword_arm._is_roman(query if typed is None else typed),
+        marks=keyword_arm._marks(query if typed is None else typed),
     )
     scored = _score_candidates(scoring)
     score = scored.score
@@ -276,12 +276,12 @@ def _start_scoring(
     save: bool,
     near: bool,
     keep,
-    roman: bool,
+    marks: str,
 ) -> _Scoring:
     """Read everything the scoring of `query` needs: the arms, the cosines, the weights."""
     model_fusion = fusion_table.fusion(embed)
     keyword_raw = keyword_arm._keyword(index, query)
-    phonetic_raw = keyword_arm._phonetic(index, query, roman)
+    phonetic_raw = keyword_arm._phonetic(index, query, marks)
     use_cos = (
         embed is not None
         and bool((query or "").strip())
@@ -294,7 +294,7 @@ def _start_scoring(
         arm = _cosine_arm(index, query, embed, save)
         unread = _unread_ids(keyword_raw, phonetic_raw, arm)
         floor = _floor_for(model_fusion, arm, near)
-        cover, phonetic_cover = _covers(index, query, keyword_raw, phonetic_raw, roman)
+        cover, phonetic_cover = _covers(index, query, keyword_raw, phonetic_raw, marks)
     w_cos, w_kw = (model_fusion.w_cos, model_fusion.w_kw) if use_cos else (0.0, 1.0)
     asks_current, older_ids = page_weights.is_current(query), page_weights.older_versions(index)
     weight_of = _make_weigher(index, chats, quiet, asks_current, older_ids)
@@ -370,13 +370,13 @@ def _covers(
     query: str,
     keyword_raw: dict[str, float],
     phonetic_raw: dict[str, float],
-    roman: bool,
+    marks: str,
 ) -> tuple[dict[str, float], dict[str, float]]:
     """The share of the query's terms each page matches, by keyword and by sound (each only
     when its arm found a page)."""
     cover = keyword_arm._cover(index, query) if keyword_raw else {}
     phonetic_cover = (
-        keyword_arm._cover(index, query, phon=True, roman=roman) if phonetic_raw else {}
+        keyword_arm._cover(index, query, phon=True, marks=marks) if phonetic_raw else {}
     )
     return cover, phonetic_cover
 
