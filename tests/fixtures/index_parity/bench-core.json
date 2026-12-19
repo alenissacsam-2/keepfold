@@ -48,11 +48,13 @@
 "cover-phon:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "cover-phon:semester padikkan ulla timetable": [],
 "cover-phon:siapa Ada Lovelace dalam tugas sejarah komputer": [],
+"cover-phon:siapa yang sapu halaman hari Senin": [],
 "cover-phon:teaching amma to video call": [],
 "cover-phon:the latest biryani video I watched": [],
 "cover-phon:things to check before signing a rental agreement": [],
 "cover-phon:tiền trọ đóng khi nào và đóng cho ai": [],
 "cover-phon:two pointers": [],
+"cover-phon:uang yang sudah ditabung buat beli laptop berapa": [],
 "cover-phon:what is the entry fee for the Lalbagh flower show": [],
 "cover-phon:what may cause memory leaks": [],
 "cover-phon:when is the physics lab viva": [],
@@ -157,11 +159,13 @@
 "cover:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "cover:semester padikkan ulla timetable": [],
 "cover:siapa Ada Lovelace dalam tugas sejarah komputer": [],
+"cover:siapa yang sapu halaman hari Senin": [],
 "cover:teaching amma to video call": [],
 "cover:the latest biryani video I watched": [],
 "cover:things to check before signing a rental agreement": [],
 "cover:tiền trọ đóng khi nào và đóng cho ai": [],
 "cover:two pointers": [],
+"cover:uang yang sudah ditabung buat beli laptop berapa": [],
 "cover:what is the entry fee for the Lalbagh flower show": [],
 "cover:what may cause memory leaks": [],
 "cover:when is the physics lab viva": [],
@@ -268,46 +272,48 @@
 "edges:n-hi-028": [],
 "edges:n-id-003": [],
 "edges:n-id-010": [],
-"edges:n-km-001": [],
-"edges:n-km-008": [],
-"edges:n-km-015": [],
-"edges:n-kn-006": [],
-"edges:n-kn-013": [],
-"edges:n-ml-004": [],
-"edges:n-ml-011": [],
-"edges:n-ml-018": [],
-"edges:n-ml-025": [],
-"edges:n-mr-002": [],
-"edges:n-mr-009": [],
-"edges:n-mr-016": [],
-"edges:n-my-007": [],
-"edges:n-my-014": [],
-"edges:n-ne-005": [],
-"edges:n-ne-012": [],
-"edges:n-or-003": [],
-"edges:n-or-010": [],
-"edges:n-pa-001": [],
-"edges:n-pa-008": [],
-"edges:n-pa-015": [],
-"edges:n-si-006": [],
-"edges:n-si-013": [],
-"edges:n-sw-004": [],
-"edges:n-sw-011": [],
-"edges:n-ta-002": [],
-"edges:n-ta-009": [],
-"edges:n-ta-016": [],
-"edges:n-te-007": [],
-"edges:n-te-014": [],
-"edges:n-th-005": [],
-"edges:n-th-012": [],
-"edges:n-ur-003": [],
-"edges:n-ur-010": [],
-"edges:n-vi-001": [],
-"edges:n-vi-008": [],
-"edges:n-vi-015": [],
-"edges:n-zh-006": [],
-"edges:n-zh-013": [],
-"edges:n-zh-020": [],
+"edges:n-id-aff-001": [],
+"edges:n-id-aff-008": [],
+"edges:n-km-005": [],
+"edges:n-km-012": [],
+"edges:n-kn-003": [],
+"edges:n-kn-010": [],
+"edges:n-ml-001": [],
+"edges:n-ml-008": [],
+"edges:n-ml-015": [],
+"edges:n-ml-022": [],
+"edges:n-ml-029": [],
+"edges:n-mr-006": [],
+"edges:n-mr-013": [],
+"edges:n-my-004": [],
+"edges:n-my-011": [],
+"edges:n-ne-002": [],
+"edges:n-ne-009": [],
+"edges:n-ne-016": [],
+"edges:n-or-007": [],
+"edges:n-or-014": [],
+"edges:n-pa-005": [],
+"edges:n-pa-012": [],
+"edges:n-si-003": [],
+"edges:n-si-010": [],
+"edges:n-sw-001": [],
+"edges:n-sw-008": [],
+"edges:n-sw-015": [],
+"edges:n-ta-006": [],
+"edges:n-ta-013": [],
+"edges:n-te-004": [],
+"edges:n-te-011": [],
+"edges:n-th-002": [],
+"edges:n-th-009": [],
+"edges:n-th-016": [],
+"edges:n-ur-007": [],
+"edges:n-ur-014": [],
+"edges:n-vi-005": [],
+"edges:n-vi-012": [],
+"edges:n-zh-003": [],
+"edges:n-zh-010": [],
+"edges:n-zh-017": [],
+"edges:n-zht-04": [],
 "edges:nope-not-a-page": [],
 "edges:playbook-all": [],
 "edges:playbook-learn": [],
@@ -316,24 +322,25 @@
 "edges:profile": [],
 "edges:secret-diary": [],
 "edges:two-pointers": [],
-"edges:v-hs-005": [],
-"edges:v-hs-012": [],
-"edges:v-hs-019": [],
-"edges:v-hs-026": [],
-"edges:v-web-003": [],
-"edges:v-web-010": [],
-"edges:v-web-017": [],
-"edges:v-yt-004": [],
-"edges:v-yt-011": [],
-"edges:v-yt-018": [],
-"edges:v-yt-025": [],
-"edges:v-yt-032": [],
-"edges:v-yt-039": [],
-"edges:v-yt-046": [],
-"edges:v-yt-053": [],
-"edges:v-yt-060": [],
-"edges:v-yt-067": [],
-"edges:v-yt-074": [],
+"edges:v-hs-002": [],
+"edges:v-hs-009": [],
+"edges:v-hs-016": [],
+"edges:v-hs-023": [],
+"edges:v-hs-030": [],
+"edges:v-web-007": [],
+"edges:v-web-014": [],
+"edges:v-yt-001": [],
+"edges:v-yt-008": [],
+"edges:v-yt-015": [],
+"edges:v-yt-022": [],
+"edges:v-yt-029": [],
+"edges:v-yt-036": [],
+"edges:v-yt-043": [],
+"edges:v-yt-050": [],
+"edges:v-yt-057": [],
+"edges:v-yt-064": [],
+"edges:v-yt-071": [],
+"edges:v-yt-078": [],
 "edges:wiki-live": [],
 "files": [
 [
@@ -1519,6 +1526,46 @@
 [
 "notes/n-id-016.md",
 "n-id-016"
+],
+[
+"notes/n-id-aff-001.md",
+"n-id-aff-001"
+],
+[
+"notes/n-id-aff-002.md",
+"n-id-aff-002"
+],
+[
+"notes/n-id-aff-003.md",
+"n-id-aff-003"
+],
+[
+"notes/n-id-aff-004.md",
+"n-id-aff-004"
+],
+[
+"notes/n-id-aff-005.md",
+"n-id-aff-005"
+],
+[
+"notes/n-id-aff-006.md",
+"n-id-aff-006"
+],
+[
+"notes/n-id-aff-007.md",
+"n-id-aff-007"
+],
+[
+"notes/n-id-aff-008.md",
+"n-id-aff-008"
+],
+[
+"notes/n-id-aff-009.md",
+"n-id-aff-009"
+],
+[
+"notes/n-id-aff-010.md",
+"n-id-aff-010"
 ],
 [
 "notes/n-km-001.md",
@@ -3244,11 +3291,13 @@
 "find::scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "find::semester padikkan ulla timetable": [],
 "find::siapa Ada Lovelace dalam tugas sejarah komputer": [],
+"find::siapa yang sapu halaman hari Senin": [],
 "find::teaching amma to video call": [],
 "find::the latest biryani video I watched": [],
 "find::things to check before signing a rental agreement": [],
 "find::tiền trọ đóng khi nào và đóng cho ai": [],
 "find::two pointers": [],
+"find::uang yang sudah ditabung buat beli laptop berapa": [],
 "find::what is the entry fee for the Lalbagh flower show": [],
 "find::what may cause memory leaks": [],
 "find::when is the physics lab viva": [],
@@ -3353,11 +3402,13 @@
 "find:any:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "find:any:semester padikkan ulla timetable": [],
 "find:any:siapa Ada Lovelace dalam tugas sejarah komputer": [],
+"find:any:siapa yang sapu halaman hari Senin": [],
 "find:any:teaching amma to video call": [],
 "find:any:the latest biryani video I watched": [],
 "find:any:things to check before signing a rental agreement": [],
 "find:any:tiền trọ đóng khi nào và đóng cho ai": [],
 "find:any:two pointers": [],
+"find:any:uang yang sudah ditabung buat beli laptop berapa": [],
 "find:any:what is the entry fee for the Lalbagh flower show": [],
 "find:any:what may cause memory leaks": [],
 "find:any:when is the physics lab viva": [],
@@ -3462,11 +3513,13 @@
 "find:concept:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "find:concept:semester padikkan ulla timetable": [],
 "find:concept:siapa Ada Lovelace dalam tugas sejarah komputer": [],
+"find:concept:siapa yang sapu halaman hari Senin": [],
 "find:concept:teaching amma to video call": [],
 "find:concept:the latest biryani video I watched": [],
 "find:concept:things to check before signing a rental agreement": [],
 "find:concept:tiền trọ đóng khi nào và đóng cho ai": [],
 "find:concept:two pointers": [],
+"find:concept:uang yang sudah ditabung buat beli laptop berapa": [],
 "find:concept:what is the entry fee for the Lalbagh flower show": [],
 "find:concept:what may cause memory leaks": [],
 "find:concept:when is the physics lab viva": [],
@@ -3571,11 +3624,13 @@
 "find:note:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "find:note:semester padikkan ulla timetable": [],
 "find:note:siapa Ada Lovelace dalam tugas sejarah komputer": [],
+"find:note:siapa yang sapu halaman hari Senin": [],
 "find:note:teaching amma to video call": [],
 "find:note:the latest biryani video I watched": [],
 "find:note:things to check before signing a rental agreement": [],
 "find:note:tiền trọ đóng khi nào và đóng cho ai": [],
 "find:note:two pointers": [],
+"find:note:uang yang sudah ditabung buat beli laptop berapa": [],
 "find:note:what is the entry fee for the Lalbagh flower show": [],
 "find:note:what may cause memory leaks": [],
 "find:note:when is the physics lab viva": [],
@@ -3680,11 +3735,13 @@
 "find:syntax:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "find:syntax:semester padikkan ulla timetable": [],
 "find:syntax:siapa Ada Lovelace dalam tugas sejarah komputer": [],
+"find:syntax:siapa yang sapu halaman hari Senin": [],
 "find:syntax:teaching amma to video call": [],
 "find:syntax:the latest biryani video I watched": [],
 "find:syntax:things to check before signing a rental agreement": [],
 "find:syntax:tiền trọ đóng khi nào và đóng cho ai": [],
 "find:syntax:two pointers": [],
+"find:syntax:uang yang sudah ditabung buat beli laptop berapa": [],
 "find:syntax:what is the entry fee for the Lalbagh flower show": [],
 "find:syntax:what may cause memory leaks": [],
 "find:syntax:when is the physics lab viva": [],
@@ -3793,11 +3850,13 @@
 "kw:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "kw:semester padikkan ulla timetable": [],
 "kw:siapa Ada Lovelace dalam tugas sejarah komputer": [],
+"kw:siapa yang sapu halaman hari Senin": [],
 "kw:teaching amma to video call": [],
 "kw:the latest biryani video I watched": [],
 "kw:things to check before signing a rental agreement": [],
 "kw:tiền trọ đóng khi nào và đóng cho ai": [],
 "kw:two pointers": [],
+"kw:uang yang sudah ditabung buat beli laptop berapa": [],
 "kw:what is the entry fee for the Lalbagh flower show": [],
 "kw:what may cause memory leaks": [],
 "kw:when is the physics lab viva": [],
@@ -3904,46 +3963,48 @@
 "mistakes:n-hi-028": [],
 "mistakes:n-id-003": [],
 "mistakes:n-id-010": [],
-"mistakes:n-km-001": [],
-"mistakes:n-km-008": [],
-"mistakes:n-km-015": [],
-"mistakes:n-kn-006": [],
-"mistakes:n-kn-013": [],
-"mistakes:n-ml-004": [],
-"mistakes:n-ml-011": [],
-"mistakes:n-ml-018": [],
-"mistakes:n-ml-025": [],
-"mistakes:n-mr-002": [],
-"mistakes:n-mr-009": [],
-"mistakes:n-mr-016": [],
-"mistakes:n-my-007": [],
-"mistakes:n-my-014": [],
-"mistakes:n-ne-005": [],
-"mistakes:n-ne-012": [],
-"mistakes:n-or-003": [],
-"mistakes:n-or-010": [],
-"mistakes:n-pa-001": [],
-"mistakes:n-pa-008": [],
-"mistakes:n-pa-015": [],
-"mistakes:n-si-006": [],
-"mistakes:n-si-013": [],
-"mistakes:n-sw-004": [],
-"mistakes:n-sw-011": [],
-"mistakes:n-ta-002": [],
-"mistakes:n-ta-009": [],
-"mistakes:n-ta-016": [],
-"mistakes:n-te-007": [],
-"mistakes:n-te-014": [],
-"mistakes:n-th-005": [],
-"mistakes:n-th-012": [],
-"mistakes:n-ur-003": [],
-"mistakes:n-ur-010": [],
-"mistakes:n-vi-001": [],
-"mistakes:n-vi-008": [],
-"mistakes:n-vi-015": [],
-"mistakes:n-zh-006": [],
-"mistakes:n-zh-013": [],
-"mistakes:n-zh-020": [],
+"mistakes:n-id-aff-001": [],
+"mistakes:n-id-aff-008": [],
+"mistakes:n-km-005": [],
+"mistakes:n-km-012": [],
+"mistakes:n-kn-003": [],
+"mistakes:n-kn-010": [],
+"mistakes:n-ml-001": [],
+"mistakes:n-ml-008": [],
+"mistakes:n-ml-015": [],
+"mistakes:n-ml-022": [],
+"mistakes:n-ml-029": [],
+"mistakes:n-mr-006": [],
+"mistakes:n-mr-013": [],
+"mistakes:n-my-004": [],
+"mistakes:n-my-011": [],
+"mistakes:n-ne-002": [],
+"mistakes:n-ne-009": [],
+"mistakes:n-ne-016": [],
+"mistakes:n-or-007": [],
+"mistakes:n-or-014": [],
+"mistakes:n-pa-005": [],
+"mistakes:n-pa-012": [],
+"mistakes:n-si-003": [],
+"mistakes:n-si-010": [],
+"mistakes:n-sw-001": [],
+"mistakes:n-sw-008": [],
+"mistakes:n-sw-015": [],
+"mistakes:n-ta-006": [],
+"mistakes:n-ta-013": [],
+"mistakes:n-te-004": [],
+"mistakes:n-te-011": [],
+"mistakes:n-th-002": [],
+"mistakes:n-th-009": [],
+"mistakes:n-th-016": [],
+"mistakes:n-ur-007": [],
+"mistakes:n-ur-014": [],
+"mistakes:n-vi-005": [],
+"mistakes:n-vi-012": [],
+"mistakes:n-zh-003": [],
+"mistakes:n-zh-010": [],
+"mistakes:n-zh-017": [],
+"mistakes:n-zht-04": [],
 "mistakes:nope-not-a-page": [],
 "mistakes:playbook-all": [],
 "mistakes:playbook-learn": [],
@@ -3952,24 +4013,25 @@
 "mistakes:profile": [],
 "mistakes:secret-diary": [],
 "mistakes:two-pointers": [],
-"mistakes:v-hs-005": [],
-"mistakes:v-hs-012": [],
-"mistakes:v-hs-019": [],
-"mistakes:v-hs-026": [],
-"mistakes:v-web-003": [],
-"mistakes:v-web-010": [],
-"mistakes:v-web-017": [],
-"mistakes:v-yt-004": [],
-"mistakes:v-yt-011": [],
-"mistakes:v-yt-018": [],
-"mistakes:v-yt-025": [],
-"mistakes:v-yt-032": [],
-"mistakes:v-yt-039": [],
-"mistakes:v-yt-046": [],
-"mistakes:v-yt-053": [],
-"mistakes:v-yt-060": [],
-"mistakes:v-yt-067": [],
-"mistakes:v-yt-074": [],
+"mistakes:v-hs-002": [],
+"mistakes:v-hs-009": [],
+"mistakes:v-hs-016": [],
+"mistakes:v-hs-023": [],
+"mistakes:v-hs-030": [],
+"mistakes:v-web-007": [],
+"mistakes:v-web-014": [],
+"mistakes:v-yt-001": [],
+"mistakes:v-yt-008": [],
+"mistakes:v-yt-015": [],
+"mistakes:v-yt-022": [],
+"mistakes:v-yt-029": [],
+"mistakes:v-yt-036": [],
+"mistakes:v-yt-043": [],
+"mistakes:v-yt-050": [],
+"mistakes:v-yt-057": [],
+"mistakes:v-yt-064": [],
+"mistakes:v-yt-071": [],
+"mistakes:v-yt-078": [],
 "mistakes:wiki-live": [],
 "neighbours:about": [],
 "neighbours:c-en-003": [],
@@ -4059,11 +4121,13 @@
 "ph:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "ph:semester padikkan ulla timetable": [],
 "ph:siapa Ada Lovelace dalam tugas sejarah komputer": [],
+"ph:siapa yang sapu halaman hari Senin": [],
 "ph:teaching amma to video call": [],
 "ph:the latest biryani video I watched": [],
 "ph:things to check before signing a rental agreement": [],
 "ph:tiền trọ đóng khi nào và đóng cho ai": [],
 "ph:two pointers": [],
+"ph:uang yang sudah ditabung buat beli laptop berapa": [],
 "ph:what is the entry fee for the Lalbagh flower show": [],
 "ph:what may cause memory leaks": [],
 "ph:when is the physics lab viva": [],
@@ -4360,6 +4424,10 @@
 "phon:siapa Ada Lovelace dalam tugas sejarah komputer:1": [],
 "phon:siapa Ada Lovelace dalam tugas sejarah komputer:2": [],
 "phon:siapa Ada Lovelace dalam tugas sejarah komputer:3": [],
+"phon:siapa yang sapu halaman hari Senin:0": [],
+"phon:siapa yang sapu halaman hari Senin:1": [],
+"phon:siapa yang sapu halaman hari Senin:2": [],
+"phon:siapa yang sapu halaman hari Senin:3": [],
 "phon:teaching amma to video call:0": [],
 "phon:teaching amma to video call:1": [],
 "phon:teaching amma to video call:2": [],
@@ -4378,6 +4446,11 @@
 "phon:tiền trọ đóng khi nào và đóng cho ai:1": [],
 "phon:tiền trọ đóng khi nào và đóng cho ai:2": [],
 "phon:two pointers:0": [],
+"phon:uang yang sudah ditabung buat beli laptop berapa:0": [],
+"phon:uang yang sudah ditabung buat beli laptop berapa:1": [],
+"phon:uang yang sudah ditabung buat beli laptop berapa:2": [],
+"phon:uang yang sudah ditabung buat beli laptop berapa:3": [],
+"phon:uang yang sudah ditabung buat beli laptop berapa:4": [],
 "phon:what is the entry fee for the Lalbagh flower show:0": [],
 "phon:what is the entry fee for the Lalbagh flower show:1": [],
 "phon:what is the entry fee for the Lalbagh flower show:2": [],
@@ -4748,6 +4821,9 @@
 "phw:siapa Ada Lovelace dalam tugas sejarah komputer:1": [],
 "phw:siapa Ada Lovelace dalam tugas sejarah komputer:2": [],
 "phw:siapa Ada Lovelace dalam tugas sejarah komputer:3": [],
+"phw:siapa yang sapu halaman hari Senin:1": [],
+"phw:siapa yang sapu halaman hari Senin:2": [],
+"phw:siapa yang sapu halaman hari Senin:3": [],
 "phw:teaching amma to video call:0": [],
 "phw:teaching amma to video call:2": [],
 "phw:the latest biryani video I watched:0": [],
@@ -4763,6 +4839,11 @@
 "phw:tiền trọ đóng khi nào và đóng cho ai:0": [],
 "phw:tiền trọ đóng khi nào và đóng cho ai:2": [],
 "phw:two pointers:0": [],
+"phw:uang yang sudah ditabung buat beli laptop berapa:0": [],
+"phw:uang yang sudah ditabung buat beli laptop berapa:1": [],
+"phw:uang yang sudah ditabung buat beli laptop berapa:2": [],
+"phw:uang yang sudah ditabung buat beli laptop berapa:3": [],
+"phw:uang yang sudah ditabung buat beli laptop berapa:4": [],
 "phw:what is the entry fee for the Lalbagh flower show:0": [],
 "phw:what is the entry fee for the Lalbagh flower show:2": [],
 "phw:what is the entry fee for the Lalbagh flower show:3": [],
@@ -5237,6 +5318,16 @@
 "n-id-014",
 "n-id-015",
 "n-id-016",
+"n-id-aff-001",
+"n-id-aff-002",
+"n-id-aff-003",
+"n-id-aff-004",
+"n-id-aff-005",
+"n-id-aff-006",
+"n-id-aff-007",
+"n-id-aff-008",
+"n-id-aff-009",
+"n-id-aff-010",
 "n-km-001",
 "n-km-002",
 "n-km-003",
@@ -5700,11 +5791,13 @@
 "problems:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "problems:semester padikkan ulla timetable": [],
 "problems:siapa Ada Lovelace dalam tugas sejarah komputer": [],
+"problems:siapa yang sapu halaman hari Senin": [],
 "problems:teaching amma to video call": [],
 "problems:the latest biryani video I watched": [],
 "problems:things to check before signing a rental agreement": [],
 "problems:tiền trọ đóng khi nào và đóng cho ai": [],
 "problems:two pointers": [],
+"problems:uang yang sudah ditabung buat beli laptop berapa": [],
 "problems:what is the entry fee for the Lalbagh flower show": [],
 "problems:what may cause memory leaks": [],
 "problems:when is the physics lab viva": [],
@@ -5958,163 +6051,171 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-km-001": {
+"read:n-id-aff-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-km-008": {
+"read:n-id-aff-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-km-015": {
+"read:n-km-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kn-006": {
+"read:n-km-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kn-013": {
+"read:n-kn-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-004": {
+"read:n-kn-010": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-011": {
+"read:n-ml-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-018": {
+"read:n-ml-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-025": {
+"read:n-ml-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mr-002": {
+"read:n-ml-022": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mr-009": {
+"read:n-ml-029": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mr-016": {
+"read:n-mr-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-my-007": {
+"read:n-mr-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-my-014": {
+"read:n-my-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ne-005": {
+"read:n-my-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ne-012": {
+"read:n-ne-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-or-003": {
+"read:n-ne-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-or-010": {
+"read:n-ne-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-pa-001": {
+"read:n-or-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-pa-008": {
+"read:n-or-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-pa-015": {
+"read:n-pa-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-si-006": {
+"read:n-pa-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-si-013": {
+"read:n-si-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-sw-004": {
+"read:n-si-010": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-sw-011": {
+"read:n-sw-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ta-002": {
+"read:n-sw-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ta-009": {
+"read:n-sw-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ta-016": {
+"read:n-ta-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-te-007": {
+"read:n-ta-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-te-014": {
+"read:n-te-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-th-005": {
+"read:n-te-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-th-012": {
+"read:n-th-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ur-003": {
+"read:n-th-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ur-010": {
+"read:n-th-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-vi-001": {
+"read:n-ur-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-vi-008": {
+"read:n-ur-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-vi-015": {
+"read:n-vi-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zh-006": {
+"read:n-vi-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zh-013": {
+"read:n-zh-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zh-020": {
+"read:n-zh-010": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-zh-017": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-zht-04": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -6150,75 +6251,79 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-005": {
+"read:v-hs-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-012": {
+"read:v-hs-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-019": {
+"read:v-hs-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-026": {
+"read:v-hs-023": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-web-003": {
+"read:v-hs-030": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-web-010": {
+"read:v-web-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-web-017": {
+"read:v-web-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-004": {
+"read:v-yt-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-011": {
+"read:v-yt-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-018": {
+"read:v-yt-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-025": {
+"read:v-yt-022": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-032": {
+"read:v-yt-029": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-039": {
+"read:v-yt-036": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-046": {
+"read:v-yt-043": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-053": {
+"read:v-yt-050": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-060": {
+"read:v-yt-057": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-067": {
+"read:v-yt-064": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-074": {
+"read:v-yt-071": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:v-yt-078": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -6321,11 +6426,13 @@
 "related:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "related:semester padikkan ulla timetable": [],
 "related:siapa Ada Lovelace dalam tugas sejarah komputer": [],
+"related:siapa yang sapu halaman hari Senin": [],
 "related:teaching amma to video call": [],
 "related:the latest biryani video I watched": [],
 "related:things to check before signing a rental agreement": [],
 "related:tiền trọ đóng khi nào và đóng cho ai": [],
 "related:two pointers": [],
+"related:uang yang sudah ditabung buat beli laptop berapa": [],
 "related:what is the entry fee for the Lalbagh flower show": [],
 "related:what may cause memory leaks": [],
 "related:when is the physics lab viva": [],
@@ -6395,7 +6502,7 @@
 [],
 []
 ],
-"stats": 715,
+"stats": 725,
 "title:KSRTC ticket cancel cheythal refund kittumo": [
 [],
 []
@@ -6584,6 +6691,10 @@
 [],
 []
 ],
+"title:siapa yang sapu halaman hari Senin": [
+[],
+[]
+],
 "title:teaching amma to video call": [
 [],
 []
@@ -6601,6 +6712,10 @@
 []
 ],
 "title:two pointers": [
+[],
+[]
+],
+"title:uang yang sudah ditabung buat beli laptop berapa": [
 [],
 []
 ],
@@ -6938,6 +7053,14 @@
 0.6931471805599453
 ],
 [
+"beli",
+0.6931471805599453
+],
+[
+"berapa",
+0.6931471805599453
+],
+[
 "berka",
 0.6931471805599453
 ],
@@ -6971,6 +7094,10 @@
 ],
 [
 "book",
+0.6931471805599453
+],
+[
+"buat",
 0.6931471805599453
 ],
 [
@@ -7130,6 +7257,10 @@
 0.6931471805599453
 ],
 [
+"ditabung",
+0.6931471805599453
+],
+[
 "dite",
 0.6931471805599453
 ],
@@ -7247,6 +7378,14 @@
 ],
 [
 "hailmet",
+0.6931471805599453
+],
+[
+"halaman",
+0.6931471805599453
+],
+[
+"hari",
 0.6931471805599453
 ],
 [
@@ -7407,6 +7546,10 @@
 ],
 [
 "lalbagh",
+0.6931471805599453
+],
+[
+"laptop",
 0.6931471805599453
 ],
 [
@@ -7726,6 +7869,10 @@
 0.6931471805599453
 ],
 [
+"sapu",
+0.6931471805599453
+],
+[
 "sarson",
 0.6931471805599453
 ],
@@ -7751,6 +7898,10 @@
 ],
 [
 "semester",
+0.6931471805599453
+],
+[
+"senin",
 0.6931471805599453
 ],
 [
@@ -7783,6 +7934,10 @@
 ],
 [
 "stuck",
+0.6931471805599453
+],
+[
+"sudah",
 0.6931471805599453
 ],
 [
@@ -7891,6 +8046,10 @@
 ],
 [
 "tính",
+0.6931471805599453
+],
+[
+"uang",
 0.6931471805599453
 ],
 [
@@ -8875,11 +9034,13 @@
 "kw:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "kw:semester padikkan ulla timetable": [],
 "kw:siapa Ada Lovelace dalam tugas sejarah komputer": [],
+"kw:siapa yang sapu halaman hari Senin": [],
 "kw:teaching amma to video call": [],
 "kw:the latest biryani video I watched": [],
 "kw:things to check before signing a rental agreement": [],
 "kw:tiền trọ đóng khi nào và đóng cho ai": [],
 "kw:two pointers": [],
+"kw:uang yang sudah ditabung buat beli laptop berapa": [],
 "kw:what is the entry fee for the Lalbagh flower show": [],
 "kw:what may cause memory leaks": [],
 "kw:when is the physics lab viva": [],
@@ -8984,11 +9145,13 @@
 "ph:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "ph:semester padikkan ulla timetable": [],
 "ph:siapa Ada Lovelace dalam tugas sejarah komputer": [],
+"ph:siapa yang sapu halaman hari Senin": [],
 "ph:teaching amma to video call": [],
 "ph:the latest biryani video I watched": [],
 "ph:things to check before signing a rental agreement": [],
 "ph:tiền trọ đóng khi nào và đóng cho ai": [],
 "ph:two pointers": [],
+"ph:uang yang sudah ditabung buat beli laptop berapa": [],
 "ph:what is the entry fee for the Lalbagh flower show": [],
 "ph:what may cause memory leaks": [],
 "ph:when is the physics lab viva": [],
@@ -9285,6 +9448,10 @@
 "phon:siapa Ada Lovelace dalam tugas sejarah komputer:1": [],
 "phon:siapa Ada Lovelace dalam tugas sejarah komputer:2": [],
 "phon:siapa Ada Lovelace dalam tugas sejarah komputer:3": [],
+"phon:siapa yang sapu halaman hari Senin:0": [],
+"phon:siapa yang sapu halaman hari Senin:1": [],
+"phon:siapa yang sapu halaman hari Senin:2": [],
+"phon:siapa yang sapu halaman hari Senin:3": [],
 "phon:teaching amma to video call:0": [],
 "phon:teaching amma to video call:1": [],
 "phon:teaching amma to video call:2": [],
@@ -9303,6 +9470,11 @@
 "phon:tiền trọ đóng khi nào và đóng cho ai:1": [],
 "phon:tiền trọ đóng khi nào và đóng cho ai:2": [],
 "phon:two pointers:0": [],
+"phon:uang yang sudah ditabung buat beli laptop berapa:0": [],
+"phon:uang yang sudah ditabung buat beli laptop berapa:1": [],
+"phon:uang yang sudah ditabung buat beli laptop berapa:2": [],
+"phon:uang yang sudah ditabung buat beli laptop berapa:3": [],
+"phon:uang yang sudah ditabung buat beli laptop berapa:4": [],
 "phon:what is the entry fee for the Lalbagh flower show:0": [],
 "phon:what is the entry fee for the Lalbagh flower show:1": [],
 "phon:what is the entry fee for the Lalbagh flower show:2": [],
@@ -9673,6 +9845,9 @@
 "phw:siapa Ada Lovelace dalam tugas sejarah komputer:1": [],
 "phw:siapa Ada Lovelace dalam tugas sejarah komputer:2": [],
 "phw:siapa Ada Lovelace dalam tugas sejarah komputer:3": [],
+"phw:siapa yang sapu halaman hari Senin:1": [],
+"phw:siapa yang sapu halaman hari Senin:2": [],
+"phw:siapa yang sapu halaman hari Senin:3": [],
 "phw:teaching amma to video call:0": [],
 "phw:teaching amma to video call:2": [],
 "phw:the latest biryani video I watched:0": [],
@@ -9688,6 +9863,11 @@
 "phw:tiền trọ đóng khi nào và đóng cho ai:0": [],
 "phw:tiền trọ đóng khi nào và đóng cho ai:2": [],
 "phw:two pointers:0": [],
+"phw:uang yang sudah ditabung buat beli laptop berapa:0": [],
+"phw:uang yang sudah ditabung buat beli laptop berapa:1": [],
+"phw:uang yang sudah ditabung buat beli laptop berapa:2": [],
+"phw:uang yang sudah ditabung buat beli laptop berapa:3": [],
+"phw:uang yang sudah ditabung buat beli laptop berapa:4": [],
 "phw:what is the entry fee for the Lalbagh flower show:0": [],
 "phw:what is the entry fee for the Lalbagh flower show:2": [],
 "phw:what is the entry fee for the Lalbagh flower show:3": [],
