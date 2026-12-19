@@ -549,3 +549,18 @@
 {"id": "q-mai-13", "q": "अंग्रेजी बाजबा मे संकोच कोना दूर करी", "lang": "mai", "script": "deva", "type": "topic", "rel": {"c-mai-002": 2}}
 {"id": "q-mai-14", "q": "भैयाक इंटरव्यू कतय अछि", "lang": "mai", "script": "deva", "type": "topic", "rel": {"n-mai-014": 2}}
 {"id": "q-mai-15", "q": "पुस्तकालय मे देर सँ किताब घुरौला पर जुर्माना कतेक लागैत अछि", "lang": "mai", "script": "deva", "type": "topic", "rel": {"n-mai-012": 2}}
+{"id": "q-kok-01", "q": "सोलकढी कशी करतात", "lang": "kok", "script": "deva", "type": "topic", "rel": {"n-kok-013": 2, "n-hi-kok-01": 1}}
+{"id": "q-kok-02", "q": "गणेश चतुर्थेक घरा वचपाक कसलो तिकीट काडपाचो आसा", "lang": "kok", "script": "deva", "type": "topic", "rel": {"n-kok-002": 2}}
+{"id": "q-kok-03", "q": "मेसाची बाकी केन्ना मेरेन भरपाची आसा", "lang": "kok", "script": "deva", "type": "topic", "rel": {"n-kok-003": 2}}
+{"id": "q-kok-04", "q": "कोचिंगांत गणिताची फी कितली आसा", "lang": "kok", "script": "deva", "type": "topic", "rel": {"n-kok-004": 2}}
+{"id": "q-kok-05", "q": "शिष्यवृत्तीच्या अर्जाक खंयचे कागदपत्र जाय", "lang": "kok", "script": "deva", "type": "topic", "rel": {"n-kok-005": 2}}
+{"id": "q-kok-06", "q": "सोलकढींत कोकम कित्याक घालतात", "lang": "kok", "script": "deva", "type": "cross", "rel": {"n-hi-kok-01": 2, "n-kok-013": 1}}
+{"id": "q-kok-07", "q": "परिक्षेची भिरांत कशी उणी करची", "lang": "kok", "script": "deva", "type": "topic", "rel": {"c-kok-001": 2}}
+{"id": "q-kok-08", "q": "फाटलो वर्स मार्चांत मोबाईल रिचार्जाबद्दल कितें बरयलें", "lang": "kok", "script": "deva", "type": "date", "path": true, "rel": {"n-kok-011": 2}}
+{"id": "q-kok-09", "q": "ऑगस्ट 2025 त तिकिटा विशीं कितें बरयलें", "lang": "kok", "script": "deva", "type": "date", "path": true, "rel": {"n-kok-002": 2}}
+{"id": "q-kok-10", "q": "Python त loop कशें शिकचें", "lang": "kok", "script": "deva", "type": "topic", "rel": {"n-kok-007": 2}}
+{"id": "q-kok-11", "q": "सायकलीची दुरुस्ती", "lang": "kok", "script": "deva", "type": "title", "rel": {"n-kok-006": 2}}
+{"id": "q-kok-12", "q": "बँक खातें उगडपाक खंयचे कागद जाय", "lang": "kok", "script": "deva", "type": "topic", "rel": {"n-kok-016": 2}}
+{"id": "q-kok-13", "q": "इंग्लीश उलोवपाची लाज कशी पयस करची", "lang": "kok", "script": "deva", "type": "topic", "rel": {"c-kok-002": 2}}
+{"id": "q-kok-14", "q": "भावाचो इंटरव्यू खंय आसा", "lang": "kok", "script": "deva", "type": "topic", "rel": {"n-kok-014": 2}}
+{"id": "q-kok-15", "q": "ग्रंथालयांत पुस्तक उशिरा परत केल्यार दंड कितलो लागता", "lang": "kok", "script": "deva", "type": "topic", "rel": {"n-kok-012": 2}}
