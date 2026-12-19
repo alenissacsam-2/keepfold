@@ -6,6 +6,8 @@ import re
 
 import pytest
 from conftest import FIXTURES, note
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from keepfold import index_cols, zawgyi
 from keepfold.catalog import Catalog
@@ -141,3 +143,50 @@ def test_the_note_file_keeps_the_zawgyi_the_learner_wrote(root):
 def test_a_zawgyi_query_is_converted_and_a_unicode_one_is_not():
     assert fts_query(MMGOV_Z) == fts_query(MMGOV_U)
     assert fts_query(WORD) == fts_query(normalize_for_search(WORD))
+
+
+def reference_to_unicode(text: str) -> str:
+    """The converter as the vendor's loop reads, one rule at a time with no skipping: the
+    reference the quick `zawgyi.to_unicode` must match for every input."""
+    for phase in zawgyi._phases():
+        out: list[str] = []
+        pos, at_start = 0, True
+        while pos < len(text):
+            found, last = False, -1
+            while pos < len(text):
+                for i, rule in enumerate(phase):
+                    if i <= last or (rule.start_only and not at_start):
+                        continue
+                    if rule.first.match(text[pos]) and (m := rule.pattern.match(text, pos)):
+                        break
+                else:
+                    break
+                found, last = True, i
+                if rule.revisit:
+                    text = text[:pos] + m.expand(rule.repl) + text[m.end() :]
+                else:
+                    out.append(m.expand(rule.repl))
+                    pos = m.end()
+            if not found:
+                out.append(text[pos])
+                pos += 1
+            at_start = False
+        text = "".join(out)
+    return text
+
+
+SOUP = st.text(
+    alphabet=st.one_of(
+        st.characters(min_codepoint=0x1000, max_codepoint=0x109F),
+        st.sampled_from(" a\u200b\u1040\u1044\u1031\u103b\u103c\u1039"),
+    ),
+    max_size=40,
+)
+
+
+@settings(max_examples=500, deadline=None)
+@given(SOUP)
+def test_to_unicode_matches_the_plain_vendor_loop(text):
+    assert zawgyi.to_unicode(text) == (
+        reference_to_unicode(text) if zawgyi._has_myanmar(text) else text
+    )
