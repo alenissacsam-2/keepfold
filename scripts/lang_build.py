@@ -25,6 +25,8 @@ LANGUAGES = {
     "ta": ("Tamil", ["Taml", "Latn"], ["0B80-0BFF"]),
     "ne": ("Nepali", ["Deva", "Latn"], ["0900-097F"]),
     "bho": ("Bhojpuri", ["Deva"], ["0900-097F"]),
+    "mai": ("Maithili", ["Deva"], ["0900-097F"]),
+    "kok": ("Konkani", ["Deva"], ["0900-097F"]),
     "fa": ("Persian", ["Arab"], ["0600-06FF"]),
     # Latin-script languages: no `script.ranges` (they would claim the English letters too)
     "sw": ("Swahili", ["Latn"], []),

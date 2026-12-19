@@ -18,7 +18,23 @@ from keepfold.semantic import query_words
 
 TODAY = date(2026, 12, 18)  # a Friday
 _D = timedelta(days=1)
-CODES = ("bn", "ur", "mr", "te", "ta", "ne", "gu", "kn", "or", "pa", "si", "as", "bho")
+CODES = (
+    "bn",
+    "ur",
+    "mr",
+    "te",
+    "ta",
+    "ne",
+    "gu",
+    "kn",
+    "or",
+    "pa",
+    "si",
+    "as",
+    "bho",
+    "mai",
+    "kok",
+)
 
 # per language and kind: (script text, roman text or None); a roman half the pack has no words
 # for is None. Every sentence is made up for this test.
@@ -36,6 +52,8 @@ YESTERDAY = {
     "si": ("ඊයේ", "iye"),
     "as": ("যোৱাকালি", "jowakali"),
     "bho": ("बीतल काल्ह", None),
+    "mai": ("बीतल काल्हि", None),
+    "kok": ("काल हांव", None),
 }
 TOMORROW = {
     "bn": ("আগামীকাল", "agamikal"),
@@ -51,6 +69,8 @@ TOMORROW = {
     "si": ("හෙට", "heta"),
     "as": ("কাইলৈ", "kailoi"),
     "bho": ("अगिला काल्ह", None),
+    "mai": ("अगिला काल्हि", None),
+    "kok": ("फाल्यां", None),
 }
 THIS_WEEK = {
     "bn": ("এই সপ্তাহে", "ei soptahe"),
@@ -66,6 +86,8 @@ THIS_WEEK = {
     "si": ("මේ සතියේ", "me sathiye"),
     "as": ("এই সপ্তাহত", "ei soptahot"),
     "bho": ("एह हफ्ता", None),
+    "mai": ("एहि सप्ताह", None),
+    "kok": ("हो हप्तो आसा", None),
 }
 THREE_DAYS_AGO = {
     "bn": ("3 দিন আগে", "3 din age"),
@@ -81,6 +103,8 @@ THREE_DAYS_AGO = {
     "si": ("3 දවසකට කලින්", "3 dawasakata kalin"),
     "as": ("3 দিন আগতে", "3 din agote"),
     "bho": ("3 दिन पहिले", None),
+    "mai": ("3 दिन पहिने छलहुँ", None),
+    "kok": ("3 दिसां फाटीं आसलें", None),
 }
 # (question: pack stopwords round one topic, the topic words it leaves)
 TOPIC = {
@@ -133,6 +157,8 @@ TOPIC = {
         ("mor optics tutorial kitia ase", ["optics", "tutorial"]),
     ),
     "bho": (("हमार भौतिकी के नोट कहवाँ बा", ["भौतिकी", "नोट"]), None),
+    "mai": (("हमर भौतिकी नोट कतय अछि", ["भौतिकी", "नोट"]), None),
+    "kok": (("म्हजें भौतिकी नोट खंय आसा", ["भौतिकी", "नोट"]), None),
 }
 FRAME = {
     "bn": (
@@ -181,6 +207,8 @@ FRAME = {
         ("moak kua optics tutorial", ["optics", "tutorial"]),
     ),
     "bho": (("हमार का होला भौतिकी के नोट", ["भौतिकी", "नोट"]), None),
+    "mai": (("की लिखलहुँ भौतिकी नोट", ["भौतिकी", "नोट"]), None),
+    "kok": (("कितें बरयलें भौतिकी नोट", ["भौतिकी", "नोट"]), None),
 }
 # (a line, the negator the pack gives for it): the line with the negator added says the opposite
 NEGATED = {
@@ -197,6 +225,8 @@ NEGATED = {
     "si": (("මම දිනපතා තේ බොනවා", "නැහැ"), ("mama dinapatha tea bonawa", "nehe")),
     "as": (("মই ৰোজ চাহ খাওঁ", "নহয়"), ("moi roj sah khau", "nohoy")),
     "bho": (("हम रोज चाय पीएनी", "नइखे"), None),
+    "mai": (("हम रोज चाह पिबैत छलहुँ", "नै"), None),
+    "kok": (("हांव दर दीस चा पितां", "ना"), None),
 }
 # a question about the person's own watching: a date, stopwords, a watch form and no topic
 WATCH = {
@@ -213,6 +243,8 @@ WATCH = {
     "si": ("ඊයේ මම මොනවද දැක්කා", "iye mama monawada dakka"),
     "as": ("যোৱাকালি মই কি দেখিলোঁ", "jowakali kon video dekhilu"),
     "bho": ("बीतल हफ्ता हमरा कवन फिल्म देखलीं", None),
+    "mai": ("बीतल सप्ताह हमर कोन फिल्म देखलहुँ", None),
+    "kok": ("फाटलो हप्तो हांवें कितें पळयलें", None),
 }
 FORM = {
     "bn": (("আমি আজ স্কুলে গিয়েছি", "bn-beng"), ("ami ajke school gechi", "bn-roman")),
@@ -228,6 +260,8 @@ FORM = {
     "si": (("මම ගෙදර යනවා", "si-sinh"), ("mama gedara yanawa", "si-roman")),
     "as": (("মই ঘৰলৈ গৈছোঁ", "as-beng"), ("moi ghorot nohoy", "as-roman")),
     "bho": (("हमार फोन घरे नइखे", "bho-deva"), None),
+    "mai": (("हमर फोन घर मे नहि अछि", "mai-deva"), None),
+    "kok": (("म्हजो फोन घरांत ना", "kok-deva"), None),
 }
 
 
