@@ -117,7 +117,11 @@
       "hebe",
       "sahita",
       "upare",
-      "barttamana"
+      "barttamana",
+      "kouthi",
+      "kie",
+      "kichhi",
+      "ebe"
     ]
   },
   "frames": {
@@ -132,7 +136,8 @@
       "mote kaha",
       "mote kahantu",
       "mane achhi",
-      "kete thara"
+      "kete thara",
+      "kana lekhithili"
     ]
   },
   "dates": {
@@ -183,20 +188,24 @@
       "{n} ଦିନ ପୂର୍ବେ",
       "{n} ଦିନ ଆଗରୁ",
       "{n} dina purbe",
-      "{n} dina agaru"
+      "{n} dina agaru",
+      "{n} days purbe"
     ],
     "n_weeks_ago": [
       "{n} ସପ୍ତାହ ପୂର୍ବେ",
-      "{n} saptaha purbe"
+      "{n} saptaha purbe",
+      "{n} weeks purbe"
     ],
     "n_months_ago": [
       "{n} ମାସ ପୂର୍ବେ",
-      "{n} masa purbe"
+      "{n} masa purbe",
+      "{n} months purbe"
     ],
     "last_week": [
       "ଗତ ସପ୍ତାହରେ",
       "ଗତ ସପ୍ତାହ",
-      "gata saptahare"
+      "gata saptahare",
+      "gata saptaha"
     ],
     "this_week": [
       "ଏହି ସପ୍ତାହରେ",

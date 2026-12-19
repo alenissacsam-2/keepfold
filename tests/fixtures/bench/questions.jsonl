@@ -468,3 +468,69 @@
 {"id": "q-fa-fin-06", "q": "mohlate sabte nam vame daneshjooyi kay tamam mishavad", "lang": "fa", "script": "finglish", "type": "topic", "rel": {"n-fa-011": 2}}
 {"id": "q-fa-fin-07", "q": "jarime dirkarde ketabkhane markazi chand hast", "lang": "fa", "script": "finglish", "type": "topic", "rel": {"n-fa-008": 2}}
 {"id": "q-fa-fin-08", "q": "kelase shena che rooz hast va kojast", "lang": "fa", "script": "finglish", "type": "topic", "rel": {"n-fa-012": 2}}
+{"id": "q-bn-16", "q": "scholarship form e ki ki kagoj lagbe", "lang": "bn", "script": "roman", "type": "topic", "rel": {"n-bn-013": 2}}
+{"id": "q-bn-17", "q": "tuition theke protimase koto taka pai", "lang": "bn", "script": "roman", "type": "topic", "rel": {"n-bn-008": 2}}
+{"id": "q-bn-18", "q": "college jawar metro r bus route ta ki", "lang": "bn", "script": "roman", "type": "topic", "rel": {"n-bn-004": 2}}
+{"id": "q-bn-19", "q": "আমার library book কবে return করতে হবে", "lang": "bn", "script": "beng", "type": "topic", "rel": {"n-bn-009": 2}}
+{"id": "q-bn-20", "q": "August 2025 e baba r oshudh niye ki likhechilam", "lang": "bn", "script": "roman", "type": "date", "path": true, "rel": {"n-bn-006": 2}}
+{"id": "q-bn-21", "q": "DSA assignment kobe submit korbo", "lang": "bn", "script": "roman", "type": "topic", "rel": {"n-bn-r01": 2}}
+{"id": "q-as-16", "q": "bruttir form ot ki ki kagoj lagibo", "lang": "as", "script": "roman", "type": "topic", "rel": {"n-as-013": 2}}
+{"id": "q-as-17", "q": "tuition kori mahe koto taka pau", "lang": "as", "script": "roman", "type": "topic", "rel": {"n-as-008": 2}}
+{"id": "q-as-18", "q": "college loi jowa city bus r timing ki", "lang": "as", "script": "roman", "type": "topic", "rel": {"n-as-004": 2}}
+{"id": "q-as-19", "q": "মোৰ OSI model আৰু TCP UDP notes ক'ত আছে", "lang": "as", "script": "beng", "type": "topic", "rel": {"n-as-014": 2}}
+{"id": "q-as-20", "q": "June 2025 ot deutar dorov r kotha ki likhisilu", "lang": "as", "script": "roman", "type": "date", "path": true, "rel": {"n-as-006": 2}}
+{"id": "q-as-21", "q": "DBMS lab record kitia submit koribo", "lang": "as", "script": "roman", "type": "topic", "rel": {"n-as-r01": 2}}
+{"id": "q-mr-16", "q": "pune bus pass cha mahinyacha rate kiti", "lang": "mr", "script": "roman", "type": "topic", "rel": {"n-mr-002": 2}}
+{"id": "q-mr-17", "q": "mahinyacha dabba kiti rupaye ahe", "lang": "mr", "script": "roman", "type": "topic", "rel": {"n-mr-007": 2}}
+{"id": "q-mr-18", "q": "exam sathi e-book reader app download kela ahe tyat login kasa karaycha", "lang": "mr", "script": "roman", "type": "topic", "rel": {"n-mr-012": 2}}
+{"id": "q-mr-19", "q": "HTML मध्ये heading tag कोणते असतात", "lang": "mr", "script": "deva", "type": "topic", "rel": {"n-mr-014": 2}}
+{"id": "q-mr-20", "q": "June 2025 madhe CET form baddal kay lihile hote", "lang": "mr", "script": "roman", "type": "date", "path": true, "rel": {"n-mr-004": 2}}
+{"id": "q-mr-21", "q": "Android app project kadhi submit karaycha", "lang": "mr", "script": "roman", "type": "topic", "rel": {"n-mr-r01": 2}}
+{"id": "q-ne-16", "q": "sawari chalak anumatipatra ko pariksha ko miti kahile ho", "lang": "ne", "script": "roman", "type": "topic", "rel": {"n-ne-013": 2}}
+{"id": "q-ne-17", "q": "dashain ma ghar jane bus ko ticket pokhara ko bhada kati ho", "lang": "ne", "script": "roman", "type": "topic", "rel": {"n-ne-005": 2}}
+{"id": "q-ne-18", "q": "focus timer app ma padhne time kasari herne", "lang": "ne", "script": "roman", "type": "topic", "rel": {"n-ne-012": 2}}
+{"id": "q-ne-19", "q": "binary number system को notes कहाँ छ", "lang": "ne", "script": "deva", "type": "topic", "rel": {"n-ne-010": 2}}
+{"id": "q-ne-20", "q": "October 2025 ma bihan paper bandne kam ko barema k lekheko thiyo", "lang": "ne", "script": "roman", "type": "date", "path": true, "rel": {"n-ne-008": 2}}
+{"id": "q-ne-21", "q": "OS assignment kahile submit garne", "lang": "ne", "script": "roman", "type": "topic", "rel": {"n-ne-r01": 2}}
+{"id": "q-gu-16", "q": "rajya seva pariksha nu form ane fee kyare bharvi", "lang": "gu", "script": "roman", "type": "topic", "rel": {"n-gu-009": 2}}
+{"id": "q-gu-17", "q": "mobile ni dukan ma part time kam ma divas na ketla rupiya malse", "lang": "gu", "script": "roman", "type": "topic", "rel": {"n-gu-008": 2}}
+{"id": "q-gu-18", "q": "python ma list ane tuple vachche shu farak chhe", "lang": "gu", "script": "roman", "type": "topic", "rel": {"n-gu-010": 2}}
+{"id": "q-gu-19", "q": "નવી power bank નું budget કેટલું છે", "lang": "gu", "script": "gujr", "type": "topic", "rel": {"n-gu-016": 2}}
+{"id": "q-gu-20", "q": "June 2025 ma chemistry practical journal vishe shu lakhyu hatu", "lang": "gu", "script": "roman", "type": "date", "path": true, "rel": {"n-gu-006": 2}}
+{"id": "q-gu-21", "q": "Arduino project kyare jama karvano chhe", "lang": "gu", "script": "roman", "type": "topic", "rel": {"n-gu-r01": 2}}
+{"id": "q-kn-16", "q": "bisibele baath maaduva vidhana", "lang": "kn", "script": "roman", "type": "topic", "rel": {"n-kn-002": 2}}
+{"id": "q-kn-17", "q": "mysuru dasara pravasakke friends jote hogo plan ide", "lang": "kn", "script": "roman", "type": "topic", "rel": {"n-kn-010": 2}}
+{"id": "q-kn-18", "q": "ATM card block aagide yenu maadbeku", "lang": "kn", "script": "roman", "type": "topic", "rel": {"n-kn-012": 2}}
+{"id": "q-kn-19", "q": "semester exam ನ hall ticket download ಮಾಡೋದು ಹೇಗೆ", "lang": "kn", "script": "knda", "type": "topic", "rel": {"n-kn-013": 2}}
+{"id": "q-kn-20", "q": "November 2025 alli Nandi betta sunrise bagge yenu bardidde", "lang": "kn", "script": "roman", "type": "date", "path": true, "rel": {"n-kn-011": 2}}
+{"id": "q-kn-21", "q": "ML mini project yaavaga submit maadbeku", "lang": "kn", "script": "roman", "type": "topic", "rel": {"n-kn-r01": 2}}
+{"id": "q-or-16", "q": "hostel gate kete tara re bandha hue", "lang": "or", "script": "roman", "type": "topic", "rel": {"n-or-004": 2}}
+{"id": "q-or-17", "q": "bhauni ra tuition fee kete taka", "lang": "or", "script": "roman", "type": "topic", "rel": {"n-or-015": 2}}
+{"id": "q-or-18", "q": "voter ID card pain apply kemiti karibi", "lang": "or", "script": "roman", "type": "topic", "rel": {"n-or-007": 2}}
+{"id": "q-or-19", "q": "NSS camp କେବେ ଅଛି", "lang": "or", "script": "orya", "type": "topic", "rel": {"n-or-013": 2}}
+{"id": "q-or-20", "q": "June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili", "lang": "or", "script": "roman", "type": "date", "path": true, "rel": {"n-or-006": 2}}
+{"id": "q-or-21", "q": "Photoshop poster design kebe submit karibaku hebe", "lang": "or", "script": "roman", "type": "topic", "rel": {"n-or-r01": 2}}
+{"id": "q-pa-16", "q": "Amritsar ton Delhi di raat di bus kinne vaje chaldi hai", "lang": "pa", "script": "roman", "type": "topic", "rel": {"n-pa-007": 2}}
+{"id": "q-pa-17", "q": "lassi di dukaan te shaam nu kam kinne ghante da hai", "lang": "pa", "script": "roman", "type": "topic", "rel": {"n-pa-010": 2}}
+{"id": "q-pa-18", "q": "JavaScript array ch push te unshift ch ki farak hai", "lang": "pa", "script": "roman", "type": "topic", "rel": {"n-pa-009": 2}}
+{"id": "q-pa-19", "q": "ਕਾਲਜ fest ਲਈ ਭੰਗੜਾ team ਕਿੰਨੇ ਮੁੰਡਿਆਂ ਦੀ ਹੈ", "lang": "pa", "script": "guru", "type": "topic", "rel": {"n-pa-011": 2}}
+{"id": "q-pa-20", "q": "June 2025 ch tractor di service bare ki likhiya si", "lang": "pa", "script": "roman", "type": "date", "path": true, "rel": {"n-pa-006": 2}}
+{"id": "q-pa-21", "q": "Python lab test kado hai", "lang": "pa", "script": "roman", "type": "topic", "rel": {"n-pa-r01": 2}}
+{"id": "q-ta-16", "q": "thangaiyoda school uniform thaikka enna panrathu", "lang": "ta", "script": "roman", "type": "topic", "rel": {"n-ta-013": 2}}
+{"id": "q-ta-17", "q": "internship certificate eppadi kekkanum", "lang": "ta", "script": "roman", "type": "topic", "rel": {"n-ta-009": 2}}
+{"id": "q-ta-18", "q": "college wifi la register number username aa podanum", "lang": "ta", "script": "roman", "type": "topic", "rel": {"n-ta-016": 2}}
+{"id": "q-ta-19", "q": "Java வில் inheritance பத்தி notes எங்க இருக்கு", "lang": "ta", "script": "taml", "type": "topic", "rel": {"n-ta-014": 2}}
+{"id": "q-ta-20", "q": "December 2025 la optics refraction pathi enna ezhuthinen", "lang": "ta", "script": "roman", "type": "date", "path": true, "rel": {"n-ta-010": 2}}
+{"id": "q-ta-21", "q": "Data Structures lab exam eppo irukku", "lang": "ta", "script": "roman", "type": "topic", "rel": {"n-ta-r01": 2}}
+{"id": "q-te-16", "q": "final year project report enni copies binding cheyali", "lang": "te", "script": "roman", "type": "topic", "rel": {"n-te-009": 2}}
+{"id": "q-te-17", "q": "gas cylinder booking app lo ela cheyali", "lang": "te", "script": "roman", "type": "topic", "rel": {"n-te-006": 2}}
+{"id": "q-te-18", "q": "ER diagram lo entity ni emi shape tho chupinchali", "lang": "te", "script": "roman", "type": "topic", "rel": {"n-te-014": 2}}
+{"id": "q-te-19", "q": "C లో pointer అంటే ఏమిటి notes", "lang": "te", "script": "telu", "type": "topic", "rel": {"n-te-010": 2}}
+{"id": "q-te-20", "q": "October 2025 lo logo design pani gurinchi em rasanu", "lang": "te", "script": "roman", "type": "date", "path": true, "rel": {"n-te-008": 2}}
+{"id": "q-te-21", "q": "computer networks assignment eppudu submit cheyali", "lang": "te", "script": "roman", "type": "topic", "rel": {"n-te-r01": 2}}
+{"id": "q-hi-26", "q": "kal ke liye gym aur DSA ka plan kya hai", "lang": "hi", "script": "roman", "type": "topic", "rel": {"n-hi-015": 2}}
+{"id": "q-hi-27", "q": "bike की service कितने km पर due है", "lang": "hi", "script": "deva", "type": "topic", "rel": {"n-hi-018": 2}}
+{"id": "q-hi-28", "q": "Goa trip ka budget kitna lagega", "lang": "hi", "script": "roman", "type": "topic", "rel": {"n-hi-021": 2, "c-hi-005": 1}}
+{"id": "q-ml-26", "q": "KSEB bill കുറയ്ക്കാൻ AC എത്ര degree ൽ വെക്കണം", "lang": "ml", "script": "mlym", "type": "topic", "rel": {"n-ml-005": 2, "c-ml-005": 1}}
+{"id": "q-ml-27", "q": "Munnar trip budget ethra aakum", "lang": "ml", "script": "roman", "type": "topic", "rel": {"n-ml-013": 2, "n-ml-023": 1}}
+{"id": "q-ml-28", "q": "semester 7 timetable il machine learning eppol aanu", "lang": "ml", "script": "roman", "type": "topic", "rel": {"n-ml-021": 2}}

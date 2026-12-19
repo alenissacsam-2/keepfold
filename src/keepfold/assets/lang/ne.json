@@ -101,7 +101,14 @@
       "kina",
       "kahile",
       "kati",
-      "kun"
+      "kun",
+      "chha",
+      "chhan",
+      "chhaina",
+      "hoina",
+      "bhane",
+      "kasto",
+      "gareko"
     ]
   },
   "frames": {
@@ -117,7 +124,8 @@
       "malai bhana",
       "bhana ta",
       "tapailai yaad chha",
-      "kati patak"
+      "kati patak",
+      "kasto chha"
     ]
   },
   "dates": {
@@ -146,7 +154,8 @@
     ],
     "today": [
       "आज",
-      "aaja"
+      "aaja",
+      "aja"
     ],
     "yesterday": [
       "हिजो",
@@ -166,21 +175,27 @@
       "{n} दिन पहिले",
       "{n} din aghi",
       "{n} din agadi",
-      "{n} din pahile"
+      "{n} din pahile",
+      "{n} days agadi",
+      "{n} days aghi"
     ],
     "n_weeks_ago": [
       "{n} हप्ता अघि",
       "{n} हप्ता अगाडि",
       "{n} हप्ता पहिले",
       "{n} hapta aghi",
-      "{n} hapta agadi"
+      "{n} hapta agadi",
+      "{n} weeks agadi",
+      "{n} weeks aghi"
     ],
     "n_months_ago": [
       "{n} महिना अघि",
       "{n} महिना अगाडि",
       "{n} महिना पहिले",
       "{n} mahina aghi",
-      "{n} mahina agadi"
+      "{n} mahina agadi",
+      "{n} months agadi",
+      "{n} months aghi"
     ],
     "last_week": [
       "गत हप्ता",
@@ -189,7 +204,8 @@
       "अघिल्लो हप्ता",
       "gat hapta",
       "gayeko hapta",
-      "pachillo hapta"
+      "pachillo hapta",
+      "pachhillo hapta"
     ],
     "this_week": [
       "यो हप्ता",

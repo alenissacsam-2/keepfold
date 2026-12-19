@@ -120,7 +120,17 @@
       "asin",
       "sada",
       "kihda",
-      "kinna"
+      "kinna",
+      "kive",
+      "kiwe",
+      "kadon",
+      "kinne",
+      "kinni",
+      "menu",
+      "mainu",
+      "tuhanu",
+      "sanu",
+      "tuhadi"
     ]
   },
   "frames": {
@@ -135,7 +145,9 @@
       "menu dasso",
       "menu das",
       "kinni vaar",
-      "kinne vaar"
+      "kinne vaar",
+      "ki likhiya si",
+      "ki likhya"
     ]
   },
   "dates": {
@@ -187,15 +199,18 @@
       "{n} ਦਿਨ ਪਹਿਲਾਂ",
       "{n} ਦਿਨ ਪਹਿਲੇ",
       "{n} din pehlan",
-      "{n} din pahilan"
+      "{n} din pahilan",
+      "{n} days pehlan"
     ],
     "n_weeks_ago": [
       "{n} ਹਫ਼ਤੇ ਪਹਿਲਾਂ",
-      "{n} hafte pehlan"
+      "{n} hafte pehlan",
+      "{n} weeks pehlan"
     ],
     "n_months_ago": [
       "{n} ਮਹੀਨੇ ਪਹਿਲਾਂ",
-      "{n} mahine pehlan"
+      "{n} mahine pehlan",
+      "{n} months pehlan"
     ],
     "last_week": [
       "ਪਿਛਲੇ ਹਫ਼ਤੇ",

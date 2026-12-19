@@ -618,10 +618,19 @@ def _alt(words) -> str:
     return "|".join(r"\s+".join(map(re.escape, w.split())) for w in ordered)
 
 
+_UNITS = frozenset({"day", "days", "week", "weeks", "month", "months"})
+
+
 def _needles(words) -> set[str]:
     """The longest word of each phrase, lower-cased: a text with none of them as a word holds no
-    phrase. A token set is the gate because a regex of 250 words costs 20 times as much."""
-    return {max(w.replace("{n}", "").split(), key=len).lower() for w in words}
+    phrase. A token set is the gate because a regex of 250 words costs 20 times as much. An
+    English unit ("3 days purvi", typed as Marathi students do) is never the word: every
+    English text has one."""
+    out = set()
+    for w in words:
+        parts = w.replace("{n}", "").split()
+        out.add(max([p for p in parts if p.lower() not in _UNITS] or parts, key=len).lower())
+    return out
 
 
 def _holds(needles: frozenset, text: str) -> bool:

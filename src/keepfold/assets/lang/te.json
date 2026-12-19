@@ -141,7 +141,14 @@
       "ane",
       "kosam",
       "nundi",
-      "varaku"
+      "varaku",
+      "naa",
+      "naku",
+      "ela",
+      "enni",
+      "evari",
+      "tho",
+      "gurinchi"
     ]
   },
   "frames": {
@@ -157,7 +164,9 @@
       "naaku cheppu",
       "naaku cheppandi",
       "cheppu chuddam",
-      "gurthunda"
+      "gurthunda",
+      "em rasanu",
+      "gurinchi em rasanu"
     ]
   },
   "dates": {
@@ -191,7 +200,8 @@
       "ee roju",
       "eeroju",
       "ivala",
-      "ivaala"
+      "ivaala",
+      "ivvala"
     ],
     "yesterday": [
       "నిన్న",
@@ -215,21 +225,24 @@
       "{n} రోజుల ముందు",
       "{n} rojula kritham",
       "{n} roju kritham",
-      "{n} rojula mundu"
+      "{n} rojula mundu",
+      "{n} days kritham"
     ],
     "n_weeks_ago": [
       "{n} వారాల క్రితం",
       "{n} వారం క్రితం",
       "{n} వారాల ముందు",
       "{n} varala kritham",
-      "{n} vaaram kritham"
+      "{n} vaaram kritham",
+      "{n} weeks kritham"
     ],
     "n_months_ago": [
       "{n} నెలల క్రితం",
       "{n} నెల క్రితం",
       "{n} నెలల ముందు",
       "{n} nelala kritham",
-      "{n} nela kritham"
+      "{n} nela kritham",
+      "{n} months kritham"
     ],
     "last_week": [
       "గత వారం",

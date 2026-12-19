@@ -355,9 +355,9 @@ def test_a_frame_leaves_the_question(code, case):
 
 
 def test_a_frame_in_the_middle_of_a_question_is_cut_whole():
-    assert query_words._words("optics bolo to tutorial") == ["optics", "tutorial"]
+    assert query_words._words("amar optics bolo to tutorial") == ["optics", "tutorial"]
     # but the same words apart are no frame
-    assert "bolo" in query_words._words("bolo optics to tutorial")
+    assert "bolo" in query_words._words("amar bolo optics to tutorial")
 
 
 # ---- cascade and implicit -----------------------------------------------------------------

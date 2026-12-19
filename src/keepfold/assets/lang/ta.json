@@ -145,7 +145,18 @@
       "irukku",
       "irundhathu",
       "aagum",
-      "mattum"
+      "mattum",
+      "naan",
+      "en",
+      "enakku",
+      "ennoda",
+      "unnoda",
+      "nee",
+      "yaar",
+      "enga",
+      "pathi",
+      "patri",
+      "evlo"
     ]
   },
   "frames": {
@@ -163,7 +174,9 @@
       "sollu paarkalam",
       "ninaivirukkaa",
       "ethanai murai",
-      "ethanai"
+      "ethanai",
+      "enna ezhuthinen",
+      "enna ezhudhinen"
     ]
   },
   "dates": {
@@ -195,7 +208,9 @@
       "இன்னைக்கு",
       "indru",
       "inniku",
-      "innaiku"
+      "innaiku",
+      "inniki",
+      "innikku"
     ],
     "yesterday": [
       "நேற்று",
@@ -226,19 +241,22 @@
       "{n} நாட்களுக்கு முன்பு",
       "{n} நாள் முன்",
       "{n} naatkalukku munbu",
-      "{n} naal munbu"
+      "{n} naal munbu",
+      "{n} days munbu"
     ],
     "n_weeks_ago": [
       "{n} வாரங்களுக்கு முன்",
       "{n} வாரம் முன்",
       "{n} vaarangalukku munbu",
-      "{n} vaaram munbu"
+      "{n} vaaram munbu",
+      "{n} weeks munbu"
     ],
     "n_months_ago": [
       "{n} மாதங்களுக்கு முன்",
       "{n} மாதம் முன்",
       "{n} maadhangalukku munbu",
-      "{n} maadham munbu"
+      "{n} maadham munbu",
+      "{n} months munbu"
     ],
     "last_week": [
       "கடந்த வாரம்",
