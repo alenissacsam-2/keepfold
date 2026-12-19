@@ -20,6 +20,7 @@
 "cover-phon:hailmet kitne ka milega": [],
 "cover-phon:hostel er bhara kobe dite hobe": [],
 "cover-phon:how do I pick items to get the most value without crossing a weight limit": [],
+"cover-phon:how to cook fish tenga with lemon": [],
 "cover-phon:how to make basil pork stir fry": [],
 "cover-phon:how to prepare for the driving licence written test": [],
 "cover-phon:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
@@ -35,6 +36,7 @@
 "cover-phon:model memorises the training data and fails on new data": [],
 "cover-phon:my most recent mock interview": [],
 "cover-phon:n-en-001": [],
+"cover-phon:oxomiya byakoronot xondhi aru bibhokti": [],
 "cover-phon:pappu charu ela cheyali": [],
 "cover-phon:phat bao nhieu neu tra sach thu vien tre": [],
 "cover-phon:playbook": [],
@@ -57,6 +59,7 @@
 "cover-phon:what may cause memory leaks": [],
 "cover-phon:when is the physics lab viva": [],
 "cover-phon:xe đạp công cộng của trường tính phí thế nào": [],
+"cover-phon:xondhiya tuition dile kimaan taka pai": [],
 "cover-phon:zebra": [],
 "cover-phon:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "cover-phon:تھریڈ اور پروسیس میں کیا فرق ہے": [],
@@ -74,6 +77,7 @@
 "cover-phon:ब्याडमिन्टन हल कुन दिन खाली हुन्छ": [],
 "cover-phon:महीने का बजट कैसे बनाएँ": [],
 "cover-phon:राजमा कितनी देर भिगोना चाहिए": [],
+"cover-phon:কম্পিউটাৰ নেটৱৰ্কৰ নোটবোৰ": [],
 "cover-phon:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব": [],
 "cover-phon:দিদার বাড়ি যাওয়ার ট্রেন কটায়": [],
 "cover-phon:ਅਕਤੂਬਰ 2025 ਵਿੱਚ ਭੰਗੜੇ ਦੀ ਪ੍ਰੈਕਟਿਸ ਬਾਰੇ ਮੈਂ ਕੀ ਲਿਖਿਆ ਸੀ": [],
@@ -129,6 +133,7 @@
 "cover:hailmet kitne ka milega": [],
 "cover:hostel er bhara kobe dite hobe": [],
 "cover:how do I pick items to get the most value without crossing a weight limit": [],
+"cover:how to cook fish tenga with lemon": [],
 "cover:how to make basil pork stir fry": [],
 "cover:how to prepare for the driving licence written test": [],
 "cover:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
@@ -144,6 +149,7 @@
 "cover:model memorises the training data and fails on new data": [],
 "cover:my most recent mock interview": [],
 "cover:n-en-001": [],
+"cover:oxomiya byakoronot xondhi aru bibhokti": [],
 "cover:pappu charu ela cheyali": [],
 "cover:phat bao nhieu neu tra sach thu vien tre": [],
 "cover:playbook": [],
@@ -166,6 +172,7 @@
 "cover:what may cause memory leaks": [],
 "cover:when is the physics lab viva": [],
 "cover:xe đạp công cộng của trường tính phí thế nào": [],
+"cover:xondhiya tuition dile kimaan taka pai": [],
 "cover:zebra": [],
 "cover:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "cover:تھریڈ اور پروسیس میں کیا فرق ہے": [],
@@ -183,6 +190,7 @@
 "cover:ब्याडमिन्टन हल कुन दिन खाली हुन्छ": [],
 "cover:महीने का बजट कैसे बनाएँ": [],
 "cover:राजमा कितनी देर भिगोना चाहिए": [],
+"cover:কম্পিউটাৰ নেটৱৰ্কৰ নোটবোৰ": [],
 "cover:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব": [],
 "cover:দিদার বাড়ি যাওয়ার ট্রেন কটায়": [],
 "cover:ਅਕਤੂਬਰ 2025 ਵਿੱਚ ਭੰਗੜੇ ਦੀ ਪ੍ਰੈਕਟਿਸ ਬਾਰੇ ਮੈਂ ਕੀ ਲਿਖਿਆ ਸੀ": [],
@@ -220,25 +228,25 @@
 "cover:缓存穿透": [],
 "cover:虚拟内存缺页是怎么回事": [],
 "edges:about": [],
-"edges:c-en-003": [],
-"edges:c-en-010": [],
-"edges:c-en-017": [],
-"edges:c-en-024": [],
-"edges:c-gu-001": [],
-"edges:c-hi-004": [],
-"edges:c-hi-011": [],
-"edges:c-id-003": [],
-"edges:c-kn-002": [],
-"edges:c-ml-005": [],
-"edges:c-ml-012": [],
-"edges:c-mr-004": [],
-"edges:c-ne-003": [],
-"edges:c-pa-002": [],
-"edges:c-sw-001": [],
-"edges:c-ta-004": [],
-"edges:c-th-003": [],
-"edges:c-vi-002": [],
-"edges:c-zh-005": [],
+"edges:c-bn-003": [],
+"edges:c-en-006": [],
+"edges:c-en-013": [],
+"edges:c-en-020": [],
+"edges:c-en-027": [],
+"edges:c-gu-004": [],
+"edges:c-hi-007": [],
+"edges:c-hi-014": [],
+"edges:c-km-002": [],
+"edges:c-ml-001": [],
+"edges:c-ml-008": [],
+"edges:c-ml-015": [],
+"edges:c-my-003": [],
+"edges:c-or-002": [],
+"edges:c-si-001": [],
+"edges:c-sw-004": [],
+"edges:c-te-003": [],
+"edges:c-ur-002": [],
+"edges:c-zh-001": [],
 "edges:health": [],
 "edges:hush": [],
 "edges:hush-c1": [],
@@ -246,17 +254,20 @@
 "edges:hush.slip": [],
 "edges:hush.sub": [],
 "edges:links-to-me": [],
-"edges:n-bn-004": [],
-"edges:n-bn-011": [],
-"edges:n-en-002": [],
-"edges:n-en-009": [],
-"edges:n-en-016": [],
-"edges:n-en-023": [],
-"edges:n-en-030": [],
-"edges:n-en-037": [],
-"edges:n-en-044": [],
-"edges:n-en-051": [],
-"edges:n-en-058": [],
+"edges:n-ar-002": [],
+"edges:n-as-007": [],
+"edges:n-as-014": [],
+"edges:n-bn-005": [],
+"edges:n-bn-012": [],
+"edges:n-en-003": [],
+"edges:n-en-010": [],
+"edges:n-en-017": [],
+"edges:n-en-024": [],
+"edges:n-en-031": [],
+"edges:n-en-038": [],
+"edges:n-en-045": [],
+"edges:n-en-052": [],
+"edges:n-en-059": [],
 "edges:n-en-kn-01": [],
 "edges:n-en-sw-01": [],
 "edges:n-gu-002": [],
@@ -893,6 +904,70 @@
 "n-ar-002"
 ],
 [
+"notes/n-as-001.md",
+"n-as-001"
+],
+[
+"notes/n-as-002.md",
+"n-as-002"
+],
+[
+"notes/n-as-003.md",
+"n-as-003"
+],
+[
+"notes/n-as-004.md",
+"n-as-004"
+],
+[
+"notes/n-as-005.md",
+"n-as-005"
+],
+[
+"notes/n-as-006.md",
+"n-as-006"
+],
+[
+"notes/n-as-007.md",
+"n-as-007"
+],
+[
+"notes/n-as-008.md",
+"n-as-008"
+],
+[
+"notes/n-as-009.md",
+"n-as-009"
+],
+[
+"notes/n-as-010.md",
+"n-as-010"
+],
+[
+"notes/n-as-011.md",
+"n-as-011"
+],
+[
+"notes/n-as-012.md",
+"n-as-012"
+],
+[
+"notes/n-as-013.md",
+"n-as-013"
+],
+[
+"notes/n-as-014.md",
+"n-as-014"
+],
+[
+"notes/n-as-015.md",
+"n-as-015"
+],
+[
+"notes/n-as-016.md",
+"n-as-016"
+],
+[
 "notes/n-bn-001.md",
 "n-bn-001"
 ],
@@ -1195,6 +1270,10 @@
 [
 "notes/n-en-060.md",
 "n-en-060"
+],
+[
+"notes/n-en-as-01.md",
+"n-en-as-01"
 ],
 [
 "notes/n-en-bn-01.md",
@@ -2661,6 +2740,22 @@
 "hush-p"
 ],
 [
+"resources/c-as-001.md",
+"c-as-001"
+],
+[
+"resources/c-as-002.md",
+"c-as-002"
+],
+[
+"resources/c-as-003.md",
+"c-as-003"
+],
+[
+"resources/c-as-004.md",
+"c-as-004"
+],
+[
 "resources/c-bn-001.md",
 "c-bn-001"
 ],
@@ -3216,6 +3311,7 @@
 "find::hailmet kitne ka milega": [],
 "find::hostel er bhara kobe dite hobe": [],
 "find::how do I pick items to get the most value without crossing a weight limit": [],
+"find::how to cook fish tenga with lemon": [],
 "find::how to make basil pork stir fry": [],
 "find::how to prepare for the driving licence written test": [],
 "find::học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
@@ -3231,6 +3327,7 @@
 "find::model memorises the training data and fails on new data": [],
 "find::my most recent mock interview": [],
 "find::n-en-001": [],
+"find::oxomiya byakoronot xondhi aru bibhokti": [],
 "find::pappu charu ela cheyali": [],
 "find::phat bao nhieu neu tra sach thu vien tre": [],
 "find::playbook": [],
@@ -3253,6 +3350,7 @@
 "find::what may cause memory leaks": [],
 "find::when is the physics lab viva": [],
 "find::xe đạp công cộng của trường tính phí thế nào": [],
+"find::xondhiya tuition dile kimaan taka pai": [],
 "find::zebra": [],
 "find::اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "find::تھریڈ اور پروسیس میں کیا فرق ہے": [],
@@ -3270,6 +3368,7 @@
 "find::ब्याडमिन्टन हल कुन दिन खाली हुन्छ": [],
 "find::महीने का बजट कैसे बनाएँ": [],
 "find::राजमा कितनी देर भिगोना चाहिए": [],
+"find::কম্পিউটাৰ নেটৱৰ্কৰ নোটবোৰ": [],
 "find::ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব": [],
 "find::দিদার বাড়ি যাওয়ার ট্রেন কটায়": [],
 "find::ਅਕਤੂਬਰ 2025 ਵਿੱਚ ਭੰਗੜੇ ਦੀ ਪ੍ਰੈਕਟਿਸ ਬਾਰੇ ਮੈਂ ਕੀ ਲਿਖਿਆ ਸੀ": [],
@@ -3325,6 +3424,7 @@
 "find:any:hailmet kitne ka milega": [],
 "find:any:hostel er bhara kobe dite hobe": [],
 "find:any:how do I pick items to get the most value without crossing a weight limit": [],
+"find:any:how to cook fish tenga with lemon": [],
 "find:any:how to make basil pork stir fry": [],
 "find:any:how to prepare for the driving licence written test": [],
 "find:any:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
@@ -3340,6 +3440,7 @@
 "find:any:model memorises the training data and fails on new data": [],
 "find:any:my most recent mock interview": [],
 "find:any:n-en-001": [],
+"find:any:oxomiya byakoronot xondhi aru bibhokti": [],
 "find:any:pappu charu ela cheyali": [],
 "find:any:phat bao nhieu neu tra sach thu vien tre": [],
 "find:any:playbook": [],
@@ -3362,6 +3463,7 @@
 "find:any:what may cause memory leaks": [],
 "find:any:when is the physics lab viva": [],
 "find:any:xe đạp công cộng của trường tính phí thế nào": [],
+"find:any:xondhiya tuition dile kimaan taka pai": [],
 "find:any:zebra": [],
 "find:any:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "find:any:تھریڈ اور پروسیس میں کیا فرق ہے": [],
@@ -3379,6 +3481,7 @@
 "find:any:ब्याडमिन्टन हल कुन दिन खाली हुन्छ": [],
 "find:any:महीने का बजट कैसे बनाएँ": [],
 "find:any:राजमा कितनी देर भिगोना चाहिए": [],
+"find:any:কম্পিউটাৰ নেটৱৰ্কৰ নোটবোৰ": [],
 "find:any:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব": [],
 "find:any:দিদার বাড়ি যাওয়ার ট্রেন কটায়": [],
 "find:any:ਅਕਤੂਬਰ 2025 ਵਿੱਚ ਭੰਗੜੇ ਦੀ ਪ੍ਰੈਕਟਿਸ ਬਾਰੇ ਮੈਂ ਕੀ ਲਿਖਿਆ ਸੀ": [],
@@ -3434,6 +3537,7 @@
 "find:concept:hailmet kitne ka milega": [],
 "find:concept:hostel er bhara kobe dite hobe": [],
 "find:concept:how do I pick items to get the most value without crossing a weight limit": [],
+"find:concept:how to cook fish tenga with lemon": [],
 "find:concept:how to make basil pork stir fry": [],
 "find:concept:how to prepare for the driving licence written test": [],
 "find:concept:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
@@ -3449,6 +3553,7 @@
 "find:concept:model memorises the training data and fails on new data": [],
 "find:concept:my most recent mock interview": [],
 "find:concept:n-en-001": [],
+"find:concept:oxomiya byakoronot xondhi aru bibhokti": [],
 "find:concept:pappu charu ela cheyali": [],
 "find:concept:phat bao nhieu neu tra sach thu vien tre": [],
 "find:concept:playbook": [],
@@ -3471,6 +3576,7 @@
 "find:concept:what may cause memory leaks": [],
 "find:concept:when is the physics lab viva": [],
 "find:concept:xe đạp công cộng của trường tính phí thế nào": [],
+"find:concept:xondhiya tuition dile kimaan taka pai": [],
 "find:concept:zebra": [],
 "find:concept:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "find:concept:تھریڈ اور پروسیس میں کیا فرق ہے": [],
@@ -3488,6 +3594,7 @@
 "find:concept:ब्याडमिन्टन हल कुन दिन खाली हुन्छ": [],
 "find:concept:महीने का बजट कैसे बनाएँ": [],
 "find:concept:राजमा कितनी देर भिगोना चाहिए": [],
+"find:concept:কম্পিউটাৰ নেটৱৰ্কৰ নোটবোৰ": [],
 "find:concept:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব": [],
 "find:concept:দিদার বাড়ি যাওয়ার ট্রেন কটায়": [],
 "find:concept:ਅਕਤੂਬਰ 2025 ਵਿੱਚ ਭੰਗੜੇ ਦੀ ਪ੍ਰੈਕਟਿਸ ਬਾਰੇ ਮੈਂ ਕੀ ਲਿਖਿਆ ਸੀ": [],
@@ -3543,6 +3650,7 @@
 "find:note:hailmet kitne ka milega": [],
 "find:note:hostel er bhara kobe dite hobe": [],
 "find:note:how do I pick items to get the most value without crossing a weight limit": [],
+"find:note:how to cook fish tenga with lemon": [],
 "find:note:how to make basil pork stir fry": [],
 "find:note:how to prepare for the driving licence written test": [],
 "find:note:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
@@ -3558,6 +3666,7 @@
 "find:note:model memorises the training data and fails on new data": [],
 "find:note:my most recent mock interview": [],
 "find:note:n-en-001": [],
+"find:note:oxomiya byakoronot xondhi aru bibhokti": [],
 "find:note:pappu charu ela cheyali": [],
 "find:note:phat bao nhieu neu tra sach thu vien tre": [],
 "find:note:playbook": [],
@@ -3580,6 +3689,7 @@
 "find:note:what may cause memory leaks": [],
 "find:note:when is the physics lab viva": [],
 "find:note:xe đạp công cộng của trường tính phí thế nào": [],
+"find:note:xondhiya tuition dile kimaan taka pai": [],
 "find:note:zebra": [],
 "find:note:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "find:note:تھریڈ اور پروسیس میں کیا فرق ہے": [],
@@ -3597,6 +3707,7 @@
 "find:note:ब्याडमिन्टन हल कुन दिन खाली हुन्छ": [],
 "find:note:महीने का बजट कैसे बनाएँ": [],
 "find:note:राजमा कितनी देर भिगोना चाहिए": [],
+"find:note:কম্পিউটাৰ নেটৱৰ্কৰ নোটবোৰ": [],
 "find:note:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব": [],
 "find:note:দিদার বাড়ি যাওয়ার ট্রেন কটায়": [],
 "find:note:ਅਕਤੂਬਰ 2025 ਵਿੱਚ ਭੰਗੜੇ ਦੀ ਪ੍ਰੈਕਟਿਸ ਬਾਰੇ ਮੈਂ ਕੀ ਲਿਖਿਆ ਸੀ": [],
@@ -3652,6 +3763,7 @@
 "find:syntax:hailmet kitne ka milega": [],
 "find:syntax:hostel er bhara kobe dite hobe": [],
 "find:syntax:how do I pick items to get the most value without crossing a weight limit": [],
+"find:syntax:how to cook fish tenga with lemon": [],
 "find:syntax:how to make basil pork stir fry": [],
 "find:syntax:how to prepare for the driving licence written test": [],
 "find:syntax:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
@@ -3667,6 +3779,7 @@
 "find:syntax:model memorises the training data and fails on new data": [],
 "find:syntax:my most recent mock interview": [],
 "find:syntax:n-en-001": [],
+"find:syntax:oxomiya byakoronot xondhi aru bibhokti": [],
 "find:syntax:pappu charu ela cheyali": [],
 "find:syntax:phat bao nhieu neu tra sach thu vien tre": [],
 "find:syntax:playbook": [],
@@ -3689,6 +3802,7 @@
 "find:syntax:what may cause memory leaks": [],
 "find:syntax:when is the physics lab viva": [],
 "find:syntax:xe đạp công cộng của trường tính phí thế nào": [],
+"find:syntax:xondhiya tuition dile kimaan taka pai": [],
 "find:syntax:zebra": [],
 "find:syntax:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "find:syntax:تھریڈ اور پروسیس میں کیا فرق ہے": [],
@@ -3706,6 +3820,7 @@
 "find:syntax:ब्याडमिन्टन हल कुन दिन खाली हुन्छ": [],
 "find:syntax:महीने का बजट कैसे बनाएँ": [],
 "find:syntax:राजमा कितनी देर भिगोना चाहिए": [],
+"find:syntax:কম্পিউটাৰ নেটৱৰ্কৰ নোটবোৰ": [],
 "find:syntax:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব": [],
 "find:syntax:দিদার বাড়ি যাওয়ার ট্রেন কটায়": [],
 "find:syntax:ਅਕਤੂਬਰ 2025 ਵਿੱਚ ਭੰਗੜੇ ਦੀ ਪ੍ਰੈਕਟਿਸ ਬਾਰੇ ਮੈਂ ਕੀ ਲਿਖਿਆ ਸੀ": [],
@@ -3765,6 +3880,7 @@
 "kw:hailmet kitne ka milega": [],
 "kw:hostel er bhara kobe dite hobe": [],
 "kw:how do I pick items to get the most value without crossing a weight limit": [],
+"kw:how to cook fish tenga with lemon": [],
 "kw:how to make basil pork stir fry": [],
 "kw:how to prepare for the driving licence written test": [],
 "kw:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
@@ -3780,6 +3896,7 @@
 "kw:model memorises the training data and fails on new data": [],
 "kw:my most recent mock interview": [],
 "kw:n-en-001": [],
+"kw:oxomiya byakoronot xondhi aru bibhokti": [],
 "kw:pappu charu ela cheyali": [],
 "kw:phat bao nhieu neu tra sach thu vien tre": [],
 "kw:playbook": [],
@@ -3802,6 +3919,7 @@
 "kw:what may cause memory leaks": [],
 "kw:when is the physics lab viva": [],
 "kw:xe đạp công cộng của trường tính phí thế nào": [],
+"kw:xondhiya tuition dile kimaan taka pai": [],
 "kw:zebra": [],
 "kw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "kw:تھریڈ اور پروسیس میں کیا فرق ہے": [],
@@ -3819,6 +3937,7 @@
 "kw:ब्याडमिन्टन हल कुन दिन खाली हुन्छ": [],
 "kw:महीने का बजट कैसे बनाएँ": [],
 "kw:राजमा कितनी देर भिगोना चाहिए": [],
+"kw:কম্পিউটাৰ নেটৱৰ্কৰ নোটবোৰ": [],
 "kw:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব": [],
 "kw:দিদার বাড়ি যাওয়ার ট্রেন কটায়": [],
 "kw:ਅਕਤੂਬਰ 2025 ਵਿੱਚ ਭੰਗੜੇ ਦੀ ਪ੍ਰੈਕਟਿਸ ਬਾਰੇ ਮੈਂ ਕੀ ਲਿਖਿਆ ਸੀ": [],
@@ -3856,25 +3975,25 @@
 "kw:缓存穿透": [],
 "kw:虚拟内存缺页是怎么回事": [],
 "mistakes:about": [],
-"mistakes:c-en-003": [],
-"mistakes:c-en-010": [],
-"mistakes:c-en-017": [],
-"mistakes:c-en-024": [],
-"mistakes:c-gu-001": [],
-"mistakes:c-hi-004": [],
-"mistakes:c-hi-011": [],
-"mistakes:c-id-003": [],
-"mistakes:c-kn-002": [],
-"mistakes:c-ml-005": [],
-"mistakes:c-ml-012": [],
-"mistakes:c-mr-004": [],
-"mistakes:c-ne-003": [],
-"mistakes:c-pa-002": [],
-"mistakes:c-sw-001": [],
-"mistakes:c-ta-004": [],
-"mistakes:c-th-003": [],
-"mistakes:c-vi-002": [],
-"mistakes:c-zh-005": [],
+"mistakes:c-bn-003": [],
+"mistakes:c-en-006": [],
+"mistakes:c-en-013": [],
+"mistakes:c-en-020": [],
+"mistakes:c-en-027": [],
+"mistakes:c-gu-004": [],
+"mistakes:c-hi-007": [],
+"mistakes:c-hi-014": [],
+"mistakes:c-km-002": [],
+"mistakes:c-ml-001": [],
+"mistakes:c-ml-008": [],
+"mistakes:c-ml-015": [],
+"mistakes:c-my-003": [],
+"mistakes:c-or-002": [],
+"mistakes:c-si-001": [],
+"mistakes:c-sw-004": [],
+"mistakes:c-te-003": [],
+"mistakes:c-ur-002": [],
+"mistakes:c-zh-001": [],
 "mistakes:health": [],
 "mistakes:hush": [],
 "mistakes:hush-c1": [],
@@ -3882,17 +4001,20 @@
 "mistakes:hush.slip": [],
 "mistakes:hush.sub": [],
 "mistakes:links-to-me": [],
-"mistakes:n-bn-004": [],
-"mistakes:n-bn-011": [],
-"mistakes:n-en-002": [],
-"mistakes:n-en-009": [],
-"mistakes:n-en-016": [],
-"mistakes:n-en-023": [],
-"mistakes:n-en-030": [],
-"mistakes:n-en-037": [],
-"mistakes:n-en-044": [],
-"mistakes:n-en-051": [],
-"mistakes:n-en-058": [],
+"mistakes:n-ar-002": [],
+"mistakes:n-as-007": [],
+"mistakes:n-as-014": [],
+"mistakes:n-bn-005": [],
+"mistakes:n-bn-012": [],
+"mistakes:n-en-003": [],
+"mistakes:n-en-010": [],
+"mistakes:n-en-017": [],
+"mistakes:n-en-024": [],
+"mistakes:n-en-031": [],
+"mistakes:n-en-038": [],
+"mistakes:n-en-045": [],
+"mistakes:n-en-052": [],
+"mistakes:n-en-059": [],
 "mistakes:n-en-kn-01": [],
 "mistakes:n-en-sw-01": [],
 "mistakes:n-gu-002": [],
@@ -3972,25 +4094,25 @@
 "mistakes:v-yt-074": [],
 "mistakes:wiki-live": [],
 "neighbours:about": [],
-"neighbours:c-en-003": [],
-"neighbours:c-en-010": [],
-"neighbours:c-en-017": [],
-"neighbours:c-en-024": [],
-"neighbours:c-gu-001": [],
-"neighbours:c-hi-004": [],
-"neighbours:c-hi-011": [],
-"neighbours:c-id-003": [],
-"neighbours:c-kn-002": [],
-"neighbours:c-ml-005": [],
-"neighbours:c-ml-012": [],
-"neighbours:c-mr-004": [],
-"neighbours:c-ne-003": [],
-"neighbours:c-pa-002": [],
-"neighbours:c-sw-001": [],
-"neighbours:c-ta-004": [],
-"neighbours:c-th-003": [],
-"neighbours:c-vi-002": [],
-"neighbours:c-zh-005": [],
+"neighbours:c-bn-003": [],
+"neighbours:c-en-006": [],
+"neighbours:c-en-013": [],
+"neighbours:c-en-020": [],
+"neighbours:c-en-027": [],
+"neighbours:c-gu-004": [],
+"neighbours:c-hi-007": [],
+"neighbours:c-hi-014": [],
+"neighbours:c-km-002": [],
+"neighbours:c-ml-001": [],
+"neighbours:c-ml-008": [],
+"neighbours:c-ml-015": [],
+"neighbours:c-my-003": [],
+"neighbours:c-or-002": [],
+"neighbours:c-si-001": [],
+"neighbours:c-sw-004": [],
+"neighbours:c-te-003": [],
+"neighbours:c-ur-002": [],
+"neighbours:c-zh-001": [],
 "neighbours:health": [],
 "neighbours:hush": [],
 "neighbours:hush-c1": [],
@@ -3998,19 +4120,19 @@
 "neighbours:hush.slip": [],
 "neighbours:hush.sub": [],
 "neighbours:links-to-me": [],
-"neighbours:n-bn-004": [],
-"neighbours:n-bn-011": [],
-"neighbours:n-en-002": [],
-"neighbours:n-en-009": [],
-"neighbours:n-en-016": [],
-"neighbours:n-en-023": [],
-"neighbours:n-en-030": [],
-"neighbours:n-en-037": [],
-"neighbours:n-en-044": [],
-"neighbours:n-en-051": [],
-"neighbours:n-en-058": [],
-"neighbours:n-en-kn-01": [],
-"neighbours:n-en-sw-01": [],
+"neighbours:n-ar-002": [],
+"neighbours:n-as-007": [],
+"neighbours:n-as-014": [],
+"neighbours:n-bn-005": [],
+"neighbours:n-bn-012": [],
+"neighbours:n-en-003": [],
+"neighbours:n-en-010": [],
+"neighbours:n-en-017": [],
+"neighbours:n-en-024": [],
+"neighbours:n-en-031": [],
+"neighbours:n-en-038": [],
+"neighbours:n-en-045": [],
+"neighbours:n-en-052": [],
 "notes": [],
 "ph:KSRTC ticket cancel cheythal refund kittumo": [],
 "ph:Kerala fish curry with kudampuli": [],
@@ -4031,6 +4153,7 @@
 "ph:hailmet kitne ka milega": [],
 "ph:hostel er bhara kobe dite hobe": [],
 "ph:how do I pick items to get the most value without crossing a weight limit": [],
+"ph:how to cook fish tenga with lemon": [],
 "ph:how to make basil pork stir fry": [],
 "ph:how to prepare for the driving licence written test": [],
 "ph:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
@@ -4046,6 +4169,7 @@
 "ph:model memorises the training data and fails on new data": [],
 "ph:my most recent mock interview": [],
 "ph:n-en-001": [],
+"ph:oxomiya byakoronot xondhi aru bibhokti": [],
 "ph:pappu charu ela cheyali": [],
 "ph:phat bao nhieu neu tra sach thu vien tre": [],
 "ph:playbook": [],
@@ -4068,6 +4192,7 @@
 "ph:what may cause memory leaks": [],
 "ph:when is the physics lab viva": [],
 "ph:xe đạp công cộng của trường tính phí thế nào": [],
+"ph:xondhiya tuition dile kimaan taka pai": [],
 "ph:zebra": [],
 "ph:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "ph:تھریڈ اور پروسیس میں کیا فرق ہے": [],
@@ -4085,6 +4210,7 @@
 "ph:ब्याडमिन्टन हल कुन दिन खाली हुन्छ": [],
 "ph:महीने का बजट कैसे बनाएँ": [],
 "ph:राजमा कितनी देर भिगोना चाहिए": [],
+"ph:কম্পিউটাৰ নেটৱৰ্কৰ নোটবোৰ": [],
 "ph:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব": [],
 "ph:দিদার বাড়ি যাওয়ার ট্রেন কটায়": [],
 "ph:ਅਕਤੂਬਰ 2025 ਵਿੱਚ ਭੰਗੜੇ ਦੀ ਪ੍ਰੈਕਟਿਸ ਬਾਰੇ ਮੈਂ ਕੀ ਲਿਖਿਆ ਸੀ": [],
@@ -4215,6 +4341,10 @@
 "phon:how do I pick items to get the most value without crossing a weight limit:6": [],
 "phon:how do I pick items to get the most value without crossing a weight limit:7": [],
 "phon:how do I pick items to get the most value without crossing a weight limit:8": [],
+"phon:how to cook fish tenga with lemon:0": [],
+"phon:how to cook fish tenga with lemon:1": [],
+"phon:how to cook fish tenga with lemon:2": [],
+"phon:how to cook fish tenga with lemon:3": [],
 "phon:how to make basil pork stir fry:0": [],
 "phon:how to make basil pork stir fry:1": [],
 "phon:how to make basil pork stir fry:2": [],
@@ -4299,6 +4429,11 @@
 "phon:n-en-001:0": [],
 "phon:n-en-001:1": [],
 "phon:n-en-001:2": [],
+"phon:oxomiya byakoronot xondhi aru bibhokti:0": [],
+"phon:oxomiya byakoronot xondhi aru bibhokti:1": [],
+"phon:oxomiya byakoronot xondhi aru bibhokti:2": [],
+"phon:oxomiya byakoronot xondhi aru bibhokti:3": [],
+"phon:oxomiya byakoronot xondhi aru bibhokti:4": [],
 "phon:pappu charu ela cheyali:0": [],
 "phon:pappu charu ela cheyali:1": [],
 "phon:pappu charu ela cheyali:2": [],
@@ -4396,6 +4531,11 @@
 "phon:xe đạp công cộng của trường tính phí thế nào:4": [],
 "phon:xe đạp công cộng của trường tính phí thế nào:5": [],
 "phon:xe đạp công cộng của trường tính phí thế nào:6": [],
+"phon:xondhiya tuition dile kimaan taka pai:0": [],
+"phon:xondhiya tuition dile kimaan taka pai:1": [],
+"phon:xondhiya tuition dile kimaan taka pai:2": [],
+"phon:xondhiya tuition dile kimaan taka pai:3": [],
+"phon:xondhiya tuition dile kimaan taka pai:4": [],
 "phon:zebra:0": [],
 "phon:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:0": [],
 "phon:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:1": [],
@@ -4458,6 +4598,9 @@
 "phon:राजमा कितनी देर भिगोना चाहिए:1": [],
 "phon:राजमा कितनी देर भिगोना चाहिए:2": [],
 "phon:राजमा कितनी देर भिगोना चाहिए:3": [],
+"phon:কম্পিউটাৰ নেটৱৰ্কৰ নোটবোৰ:0": [],
+"phon:কম্পিউটাৰ নেটৱৰ্কৰ নোটবোৰ:1": [],
+"phon:কম্পিউটাৰ নেটৱৰ্কৰ নোটবোৰ:2": [],
 "phon:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব:0": [],
 "phon:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব:1": [],
 "phon:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব:2": [],
@@ -4660,6 +4803,8 @@
 "phw:how do I pick items to get the most value without crossing a weight limit:6": [],
 "phw:how do I pick items to get the most value without crossing a weight limit:7": [],
 "phw:how do I pick items to get the most value without crossing a weight limit:8": [],
+"phw:how to cook fish tenga with lemon:2": [],
+"phw:how to cook fish tenga with lemon:3": [],
 "phw:how to make basil pork stir fry:1": [],
 "phw:how to make basil pork stir fry:2": [],
 "phw:how to make basil pork stir fry:3": [],
@@ -4715,6 +4860,10 @@
 "phw:my most recent mock interview:1": [],
 "phw:my most recent mock interview:2": [],
 "phw:my most recent mock interview:3": [],
+"phw:oxomiya byakoronot xondhi aru bibhokti:0": [],
+"phw:oxomiya byakoronot xondhi aru bibhokti:1": [],
+"phw:oxomiya byakoronot xondhi aru bibhokti:2": [],
+"phw:oxomiya byakoronot xondhi aru bibhokti:4": [],
 "phw:pappu charu ela cheyali:3": [],
 "phw:phat bao nhieu neu tra sach thu vien tre:4": [],
 "phw:playbook:0": [],
@@ -4773,6 +4922,8 @@
 "phw:xe đạp công cộng của trường tính phí thế nào:2": [],
 "phw:xe đạp công cộng của trường tính phí thế nào:3": [],
 "phw:xe đạp công cộng của trường tính phí thế nào:4": [],
+"phw:xondhiya tuition dile kimaan taka pai:0": [],
+"phw:xondhiya tuition dile kimaan taka pai:1": [],
 "phw:zebra:0": [],
 "phw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:0": [],
 "phw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:1": [],
@@ -4825,6 +4976,9 @@
 "phw:राजमा कितनी देर भिगोना चाहिए:0": [],
 "phw:राजमा कितनी देर भिगोना चाहिए:1": [],
 "phw:राजमा कितनी देर भिगोना चाहिए:3": [],
+"phw:কম্পিউটাৰ নেটৱৰ্কৰ নোটবোৰ:0": [],
+"phw:কম্পিউটাৰ নেটৱৰ্কৰ নোটবোৰ:1": [],
+"phw:কম্পিউটাৰ নেটৱৰ্কৰ নোটবোৰ:2": [],
 "phw:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব:0": [],
 "phw:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব:1": [],
 "phw:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব:2": [],
@@ -4937,6 +5091,10 @@
 },
 "private": [
 "about",
+"c-as-001",
+"c-as-002",
+"c-as-003",
+"c-as-004",
 "c-bn-001",
 "c-bn-002",
 "c-bn-003",
@@ -5080,6 +5238,22 @@
 "links-to-me",
 "n-ar-001",
 "n-ar-002",
+"n-as-001",
+"n-as-002",
+"n-as-003",
+"n-as-004",
+"n-as-005",
+"n-as-006",
+"n-as-007",
+"n-as-008",
+"n-as-009",
+"n-as-010",
+"n-as-011",
+"n-as-012",
+"n-as-013",
+"n-as-014",
+"n-as-015",
+"n-as-016",
 "n-bn-001",
 "n-bn-002",
 "n-bn-003",
@@ -5156,6 +5330,7 @@
 "n-en-058",
 "n-en-059",
 "n-en-060",
+"n-en-as-01",
 "n-en-bn-01",
 "n-en-gu-01",
 "n-en-id-01",
@@ -5672,6 +5847,7 @@
 "problems:hailmet kitne ka milega": [],
 "problems:hostel er bhara kobe dite hobe": [],
 "problems:how do I pick items to get the most value without crossing a weight limit": [],
+"problems:how to cook fish tenga with lemon": [],
 "problems:how to make basil pork stir fry": [],
 "problems:how to prepare for the driving licence written test": [],
 "problems:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
@@ -5687,6 +5863,7 @@
 "problems:model memorises the training data and fails on new data": [],
 "problems:my most recent mock interview": [],
 "problems:n-en-001": [],
+"problems:oxomiya byakoronot xondhi aru bibhokti": [],
 "problems:pappu charu ela cheyali": [],
 "problems:phat bao nhieu neu tra sach thu vien tre": [],
 "problems:playbook": [],
@@ -5709,6 +5886,7 @@
 "problems:what may cause memory leaks": [],
 "problems:when is the physics lab viva": [],
 "problems:xe đạp công cộng của trường tính phí thế nào": [],
+"problems:xondhiya tuition dile kimaan taka pai": [],
 "problems:zebra": [],
 "problems:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "problems:تھریڈ اور پروسیس میں کیا فرق ہے": [],
@@ -5726,6 +5904,7 @@
 "problems:ब्याडमिन्टन हल कुन दिन खाली हुन्छ": [],
 "problems:महीने का बजट कैसे बनाएँ": [],
 "problems:राजमा कितनी देर भिगोना चाहिए": [],
+"problems:কম্পিউটাৰ নেটৱৰ্কৰ নোটবোৰ": [],
 "problems:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব": [],
 "problems:দিদার বাড়ি যাওয়ার ট্রেন কটায়": [],
 "problems:ਅਕਤੂਬਰ 2025 ਵਿੱਚ ਭੰਗੜੇ ਦੀ ਪ੍ਰੈਕਟਿਸ ਬਾਰੇ ਮੈਂ ਕੀ ਲਿਖਿਆ ਸੀ": [],
@@ -5766,79 +5945,79 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-en-003": {
+"read:c-bn-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-en-010": {
+"read:c-en-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-en-017": {
+"read:c-en-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-en-024": {
+"read:c-en-020": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-gu-001": {
+"read:c-en-027": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-hi-004": {
+"read:c-gu-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-hi-011": {
+"read:c-hi-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-id-003": {
+"read:c-hi-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-kn-002": {
+"read:c-km-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-ml-005": {
+"read:c-ml-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-ml-012": {
+"read:c-ml-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-mr-004": {
+"read:c-ml-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-ne-003": {
+"read:c-my-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-pa-002": {
+"read:c-or-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-sw-001": {
+"read:c-si-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-ta-004": {
+"read:c-sw-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-th-003": {
+"read:c-te-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-vi-002": {
+"read:c-ur-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-zh-005": {
+"read:c-zh-001": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -5870,47 +6049,59 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bn-004": {
+"read:n-ar-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bn-011": {
+"read:n-as-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-002": {
+"read:n-as-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-009": {
+"read:n-bn-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-016": {
+"read:n-bn-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-023": {
+"read:n-en-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-030": {
+"read:n-en-010": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-037": {
+"read:n-en-017": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-044": {
+"read:n-en-024": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-051": {
+"read:n-en-031": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-058": {
+"read:n-en-038": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-en-045": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-en-052": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-en-059": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -6293,6 +6484,7 @@
 "related:hailmet kitne ka milega": [],
 "related:hostel er bhara kobe dite hobe": [],
 "related:how do I pick items to get the most value without crossing a weight limit": [],
+"related:how to cook fish tenga with lemon": [],
 "related:how to make basil pork stir fry": [],
 "related:how to prepare for the driving licence written test": [],
 "related:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
@@ -6308,6 +6500,7 @@
 "related:model memorises the training data and fails on new data": [],
 "related:my most recent mock interview": [],
 "related:n-en-001": [],
+"related:oxomiya byakoronot xondhi aru bibhokti": [],
 "related:pappu charu ela cheyali": [],
 "related:phat bao nhieu neu tra sach thu vien tre": [],
 "related:playbook": [],
@@ -6330,6 +6523,7 @@
 "related:what may cause memory leaks": [],
 "related:when is the physics lab viva": [],
 "related:xe đạp công cộng của trường tính phí thế nào": [],
+"related:xondhiya tuition dile kimaan taka pai": [],
 "related:zebra": [],
 "related:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "related:تھریڈ اور پروسیس میں کیا فرق ہے": [],
@@ -6347,6 +6541,7 @@
 "related:ब्याडमिन्टन हल कुन दिन खाली हुन्छ": [],
 "related:महीने का बजट कैसे बनाएँ": [],
 "related:राजमा कितनी देर भिगोना चाहिए": [],
+"related:কম্পিউটাৰ নেটৱৰ্কৰ নোটবোৰ": [],
 "related:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব": [],
 "related:দিদার বাড়ি যাওয়ার ট্রেন কটায়": [],
 "related:ਅਕਤੂਬਰ 2025 ਵਿੱਚ ਭੰਗੜੇ ਦੀ ਪ੍ਰੈਕਟਿਸ ਬਾਰੇ ਮੈਂ ਕੀ ਲਿਖਿਆ ਸੀ": [],
@@ -6395,7 +6590,7 @@
 [],
 []
 ],
-"stats": 715,
+"stats": 736,
 "title:KSRTC ticket cancel cheythal refund kittumo": [
 [],
 []
@@ -6472,6 +6667,10 @@
 [],
 []
 ],
+"title:how to cook fish tenga with lemon": [
+[],
+[]
+],
 "title:how to make basil pork stir fry": [
 [],
 []
@@ -6529,6 +6728,10 @@
 []
 ],
 "title:n-en-001": [
+[],
+[]
+],
+"title:oxomiya byakoronot xondhi aru bibhokti": [
 [],
 []
 ],
@@ -6620,6 +6823,10 @@
 [],
 []
 ],
+"title:xondhiya tuition dile kimaan taka pai": [
+[],
+[]
+],
 "title:zebra": [
 [],
 []
@@ -6685,6 +6892,10 @@
 []
 ],
 "title:राजमा कितनी देर भिगोना चाहिए": [
+[],
+[]
+],
+"title:কম্পিউটাৰ নেটৱৰ্কৰ নোটবোৰ": [
 [],
 []
 ],
@@ -6886,6 +7097,10 @@
 0.6931471805599453
 ],
 [
+"aru",
+0.6931471805599453
+],
+[
 "asubuhi",
 0.6931471805599453
 ],
@@ -6950,6 +7165,10 @@
 0.6931471805599453
 ],
 [
+"bibhokti",
+0.6931471805599453
+],
+[
 "bike",
 0.6931471805599453
 ],
@@ -6979,6 +7198,10 @@
 ],
 [
 "bus",
+0.6931471805599453
+],
+[
+"byakoronot",
 0.6931471805599453
 ],
 [
@@ -7066,6 +7289,10 @@
 0.6931471805599453
 ],
 [
+"cook",
+0.6931471805599453
+],
+[
 "crossing",
 0.6931471805599453
 ],
@@ -7127,6 +7354,10 @@
 ],
 [
 "dibutuhin",
+0.6931471805599453
+],
+[
+"dile",
 0.6931471805599453
 ],
 [
@@ -7342,6 +7573,10 @@
 0.6931471805599453
 ],
 [
+"kimaan",
+0.6931471805599453
+],
+[
 "kinni",
 0.6931471805599453
 ],
@@ -7423,6 +7658,10 @@
 ],
 [
 "least",
+0.6931471805599453
+],
+[
+"lemon",
 0.6931471805599453
 ],
 [
@@ -7566,7 +7805,15 @@
 0.6931471805599453
 ],
 [
+"oxomiya",
+0.6931471805599453
+],
+[
 "padikkan",
+0.6931471805599453
+],
+[
+"pai",
 0.6931471805599453
 ],
 [
@@ -7790,6 +8037,10 @@
 0.6931471805599453
 ],
 [
+"taka",
+0.6931471805599453
+],
+[
 "tarehe",
 0.6931471805599453
 ],
@@ -7799,6 +8050,10 @@
 ],
 [
 "tell",
+0.6931471805599453
+],
+[
+"tenga",
 0.6931471805599453
 ],
 [
@@ -7886,6 +8141,10 @@
 0.6931471805599453
 ],
 [
+"tuition",
+0.6931471805599453
+],
+[
 "two",
 0.6931471805599453
 ],
@@ -7959,6 +8218,14 @@
 ],
 [
 "written",
+0.6931471805599453
+],
+[
+"xondhi",
+0.6931471805599453
+],
+[
+"xondhiya",
 0.6931471805599453
 ],
 [
@@ -8282,6 +8549,10 @@
 0.6931471805599453
 ],
 [
+"কম্পিউটার",
+0.6931471805599453
+],
+[
 "কীভাবে",
 0.6931471805599453
 ],
@@ -8302,7 +8573,15 @@
 0.6931471805599453
 ],
 [
+"নেটবর্কর",
+0.6931471805599453
+],
+[
 "নেব",
+0.6931471805599453
+],
+[
+"নোটবোর",
 0.6931471805599453
 ],
 [
@@ -8847,6 +9126,7 @@
 "kw:hailmet kitne ka milega": [],
 "kw:hostel er bhara kobe dite hobe": [],
 "kw:how do I pick items to get the most value without crossing a weight limit": [],
+"kw:how to cook fish tenga with lemon": [],
 "kw:how to make basil pork stir fry": [],
 "kw:how to prepare for the driving licence written test": [],
 "kw:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
@@ -8862,6 +9142,7 @@
 "kw:model memorises the training data and fails on new data": [],
 "kw:my most recent mock interview": [],
 "kw:n-en-001": [],
+"kw:oxomiya byakoronot xondhi aru bibhokti": [],
 "kw:pappu charu ela cheyali": [],
 "kw:phat bao nhieu neu tra sach thu vien tre": [],
 "kw:playbook": [],
@@ -8884,6 +9165,7 @@
 "kw:what may cause memory leaks": [],
 "kw:when is the physics lab viva": [],
 "kw:xe đạp công cộng của trường tính phí thế nào": [],
+"kw:xondhiya tuition dile kimaan taka pai": [],
 "kw:zebra": [],
 "kw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "kw:تھریڈ اور پروسیس میں کیا فرق ہے": [],
@@ -8901,6 +9183,7 @@
 "kw:ब्याडमिन्टन हल कुन दिन खाली हुन्छ": [],
 "kw:महीने का बजट कैसे बनाएँ": [],
 "kw:राजमा कितनी देर भिगोना चाहिए": [],
+"kw:কম্পিউটাৰ নেটৱৰ্কৰ নোটবোৰ": [],
 "kw:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব": [],
 "kw:দিদার বাড়ি যাওয়ার ট্রেন কটায়": [],
 "kw:ਅਕਤੂਬਰ 2025 ਵਿੱਚ ਭੰਗੜੇ ਦੀ ਪ੍ਰੈਕਟਿਸ ਬਾਰੇ ਮੈਂ ਕੀ ਲਿਖਿਆ ਸੀ": [],
@@ -8956,6 +9239,7 @@
 "ph:hailmet kitne ka milega": [],
 "ph:hostel er bhara kobe dite hobe": [],
 "ph:how do I pick items to get the most value without crossing a weight limit": [],
+"ph:how to cook fish tenga with lemon": [],
 "ph:how to make basil pork stir fry": [],
 "ph:how to prepare for the driving licence written test": [],
 "ph:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
@@ -8971,6 +9255,7 @@
 "ph:model memorises the training data and fails on new data": [],
 "ph:my most recent mock interview": [],
 "ph:n-en-001": [],
+"ph:oxomiya byakoronot xondhi aru bibhokti": [],
 "ph:pappu charu ela cheyali": [],
 "ph:phat bao nhieu neu tra sach thu vien tre": [],
 "ph:playbook": [],
@@ -8993,6 +9278,7 @@
 "ph:what may cause memory leaks": [],
 "ph:when is the physics lab viva": [],
 "ph:xe đạp công cộng của trường tính phí thế nào": [],
+"ph:xondhiya tuition dile kimaan taka pai": [],
 "ph:zebra": [],
 "ph:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
 "ph:تھریڈ اور پروسیس میں کیا فرق ہے": [],
@@ -9010,6 +9296,7 @@
 "ph:ब्याडमिन्टन हल कुन दिन खाली हुन्छ": [],
 "ph:महीने का बजट कैसे बनाएँ": [],
 "ph:राजमा कितनी देर भिगोना चाहिए": [],
+"ph:কম্পিউটাৰ নেটৱৰ্কৰ নোটবোৰ": [],
 "ph:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব": [],
 "ph:দিদার বাড়ি যাওয়ার ট্রেন কটায়": [],
 "ph:ਅਕਤੂਬਰ 2025 ਵਿੱਚ ਭੰਗੜੇ ਦੀ ਪ੍ਰੈਕਟਿਸ ਬਾਰੇ ਮੈਂ ਕੀ ਲਿਖਿਆ ਸੀ": [],
@@ -9140,6 +9427,10 @@
 "phon:how do I pick items to get the most value without crossing a weight limit:6": [],
 "phon:how do I pick items to get the most value without crossing a weight limit:7": [],
 "phon:how do I pick items to get the most value without crossing a weight limit:8": [],
+"phon:how to cook fish tenga with lemon:0": [],
+"phon:how to cook fish tenga with lemon:1": [],
+"phon:how to cook fish tenga with lemon:2": [],
+"phon:how to cook fish tenga with lemon:3": [],
 "phon:how to make basil pork stir fry:0": [],
 "phon:how to make basil pork stir fry:1": [],
 "phon:how to make basil pork stir fry:2": [],
@@ -9224,6 +9515,11 @@
 "phon:n-en-001:0": [],
 "phon:n-en-001:1": [],
 "phon:n-en-001:2": [],
+"phon:oxomiya byakoronot xondhi aru bibhokti:0": [],
+"phon:oxomiya byakoronot xondhi aru bibhokti:1": [],
+"phon:oxomiya byakoronot xondhi aru bibhokti:2": [],
+"phon:oxomiya byakoronot xondhi aru bibhokti:3": [],
+"phon:oxomiya byakoronot xondhi aru bibhokti:4": [],
 "phon:pappu charu ela cheyali:0": [],
 "phon:pappu charu ela cheyali:1": [],
 "phon:pappu charu ela cheyali:2": [],
@@ -9321,6 +9617,11 @@
 "phon:xe đạp công cộng của trường tính phí thế nào:4": [],
 "phon:xe đạp công cộng của trường tính phí thế nào:5": [],
 "phon:xe đạp công cộng của trường tính phí thế nào:6": [],
+"phon:xondhiya tuition dile kimaan taka pai:0": [],
+"phon:xondhiya tuition dile kimaan taka pai:1": [],
+"phon:xondhiya tuition dile kimaan taka pai:2": [],
+"phon:xondhiya tuition dile kimaan taka pai:3": [],
+"phon:xondhiya tuition dile kimaan taka pai:4": [],
 "phon:zebra:0": [],
 "phon:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:0": [],
 "phon:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:1": [],
@@ -9383,6 +9684,9 @@
 "phon:राजमा कितनी देर भिगोना चाहिए:1": [],
 "phon:राजमा कितनी देर भिगोना चाहिए:2": [],
 "phon:राजमा कितनी देर भिगोना चाहिए:3": [],
+"phon:কম্পিউটাৰ নেটৱৰ্কৰ নোটবোৰ:0": [],
+"phon:কম্পিউটাৰ নেটৱৰ্কৰ নোটবোৰ:1": [],
+"phon:কম্পিউটাৰ নেটৱৰ্কৰ নোটবোৰ:2": [],
 "phon:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব:0": [],
 "phon:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব:1": [],
 "phon:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব:2": [],
@@ -9585,6 +9889,8 @@
 "phw:how do I pick items to get the most value without crossing a weight limit:6": [],
 "phw:how do I pick items to get the most value without crossing a weight limit:7": [],
 "phw:how do I pick items to get the most value without crossing a weight limit:8": [],
+"phw:how to cook fish tenga with lemon:2": [],
+"phw:how to cook fish tenga with lemon:3": [],
 "phw:how to make basil pork stir fry:1": [],
 "phw:how to make basil pork stir fry:2": [],
 "phw:how to make basil pork stir fry:3": [],
@@ -9640,6 +9946,10 @@
 "phw:my most recent mock interview:1": [],
 "phw:my most recent mock interview:2": [],
 "phw:my most recent mock interview:3": [],
+"phw:oxomiya byakoronot xondhi aru bibhokti:0": [],
+"phw:oxomiya byakoronot xondhi aru bibhokti:1": [],
+"phw:oxomiya byakoronot xondhi aru bibhokti:2": [],
+"phw:oxomiya byakoronot xondhi aru bibhokti:4": [],
 "phw:pappu charu ela cheyali:3": [],
 "phw:phat bao nhieu neu tra sach thu vien tre:4": [],
 "phw:playbook:0": [],
@@ -9698,6 +10008,8 @@
 "phw:xe đạp công cộng của trường tính phí thế nào:2": [],
 "phw:xe đạp công cộng của trường tính phí thế nào:3": [],
 "phw:xe đạp công cộng của trường tính phí thế nào:4": [],
+"phw:xondhiya tuition dile kimaan taka pai:0": [],
+"phw:xondhiya tuition dile kimaan taka pai:1": [],
 "phw:zebra:0": [],
 "phw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:0": [],
 "phw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:1": [],
@@ -9750,6 +10062,9 @@
 "phw:राजमा कितनी देर भिगोना चाहिए:0": [],
 "phw:राजमा कितनी देर भिगोना चाहिए:1": [],
 "phw:राजमा कितनी देर भिगोना चाहिए:3": [],
+"phw:কম্পিউটাৰ নেটৱৰ্কৰ নোটবোৰ:0": [],
+"phw:কম্পিউটাৰ নেটৱৰ্কৰ নোটবোৰ:1": [],
+"phw:কম্পিউটাৰ নেটৱৰ্কৰ নোটবোৰ:2": [],
 "phw:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব:0": [],
 "phw:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব:1": [],
 "phw:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব:2": [],
