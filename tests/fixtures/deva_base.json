@@ -5230,17 +5230,12 @@
     "2026-12-18"
    ],
    [],
-   [
-    "ei soptahe"
-   ],
+   [],
    [
     "soptahe"
    ],
    [
     [
-     [
-      "ei"
-     ],
      [
       "soptah"
      ]
@@ -5722,17 +5717,12 @@
     "2026-12-18"
    ],
    [],
-   [
-    "ei saptahare"
-   ],
+   [],
    [
     "saptahare"
    ],
    [
     [
-     [
-      "ei"
-     ],
      [
       "saptahar"
      ]
@@ -8179,21 +8169,16 @@
    null,
    [],
    [
-    "mala sanga",
     "optics tutorial",
     "sanga optics"
    ],
    [
-    "mala",
     "optics",
     "sanga",
     "tutorial"
    ],
    [
     [
-     [
-      "mal"
-     ],
      [
       "optic"
      ],
@@ -8362,21 +8347,16 @@
    null,
    [],
    [
-    "enakku sollu",
     "optics tutorial",
     "sollu optics"
    ],
    [
-    "enakku",
     "optics",
     "sollu",
     "tutorial"
    ],
    [
     [
-     [
-      "enak"
-     ],
      [
       "optic"
      ],
@@ -8786,20 +8766,15 @@
    [],
    [
     "dasso optics",
-    "menu dasso",
     "optics tutorial"
    ],
    [
     "dasso",
-    "menu",
     "optics",
     "tutorial"
    ],
    [
     [
-     [
-      "men"
-     ],
      [
       "optic"
      ],
@@ -10410,25 +10385,19 @@
   "mero phone gharma chhaina": [
    [
     "phone",
-    "gharma",
-    "chhaina"
+    "gharma"
    ],
    null,
    [],
    [
-    "gharma chhaina",
     "phone gharma"
    ],
    [
-    "chhaina",
     "gharma",
     "phone"
    ],
    [
     [
-     [
-      "cain"
-     ],
      [
       "fon"
      ],
@@ -10572,21 +10541,16 @@
   ],
   "nanna phone mane alli ide": [
    [
-    "phone",
-    "alli"
+    "phone"
    ],
    null,
    [],
    [],
    [
-    "alli",
     "phone"
    ],
    [
     [
-     [
-      "ali"
-     ],
      [
       "fon"
      ]
@@ -11471,7 +11435,6 @@
   ],
   "naan dhinamum tea kudikkiren": [
    [
-    "naan",
     "dhinamum",
     "tea",
     "kudikkiren"
@@ -11480,21 +11443,16 @@
    [],
    [
     "dhinamum tea",
-    "naan dhinamum",
     "tea kudikkiren"
    ],
    [
     "dhinamum",
-    "kudikkiren",
-    "naan"
+    "kudikkiren"
    ],
    [
     [
      [
       "kutikiren"
-     ],
-     [
-      "nan"
      ],
      [
       "t"
@@ -11519,7 +11477,6 @@
   ],
   "naan dhinamum tea kudikkiren illai": [
    [
-    "naan",
     "dhinamum",
     "tea",
     "kudikkiren"
@@ -11528,21 +11485,16 @@
    [],
    [
     "dhinamum tea",
-    "naan dhinamum",
     "tea kudikkiren"
    ],
    [
     "dhinamum",
-    "kudikkiren",
-    "naan"
+    "kudikkiren"
    ],
    [
     [
      [
       "kutikiren"
-     ],
-     [
-      "nan"
      ],
      [
       "t"
@@ -11667,8 +11619,7 @@
    [],
    [
     "chiya piunchhu",
-    "dinhun chiya",
-    "ma dinhun"
+    "dinhun chiya"
    ],
    [
     "chiya",
@@ -11679,9 +11630,6 @@
     [
      [
       "ciy"
-     ],
-     [
-      "m"
      ],
      [
       "piunc"
@@ -11709,19 +11657,15 @@
     "ma",
     "dinhun",
     "chiya",
-    "piunchhu",
-    "chhaina"
+    "piunchhu"
    ],
    null,
    [],
    [
     "chiya piunchhu",
-    "dinhun chiya",
-    "ma dinhun",
-    "piunchhu chhaina"
+    "dinhun chiya"
    ],
    [
-    "chhaina",
     "chiya",
     "dinhun",
     "piunchhu"
@@ -11729,13 +11673,7 @@
    [
     [
      [
-      "cain"
-     ],
-     [
       "ciy"
-     ],
-     [
-      "m"
      ],
      [
       "piunc"
@@ -12182,6 +12120,7 @@
   ],
   "mu pratidina cha pie": [
    [
+    "mu",
     "pratidina",
     "cha",
     "pie"

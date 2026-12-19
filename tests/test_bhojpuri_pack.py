@@ -2,7 +2,8 @@
 gated (a word of any of them acts on every Devanagari text), so the first job here is to hold that
 the Bhojpuri words change nothing for the other three: `fixtures/deva_base.json` holds what every
 reader made of 44 Hindi, 10 Marathi and 10 Nepali lines, and of the sample lines of every other
-pack, on 6ed4088c (the commit before the pack). The rest is the pack through its readers: query
+pack, on 6ed4088c (the commit before the pack; the 12 romanised sample lines as 5eb10f5f, the
+romanised query gate without the pack, reads them). The rest is the pack through its readers: query
 words, dates, the word `काल्ह` that means both yesterday and tomorrow, negators, the form."""
 
 import json
