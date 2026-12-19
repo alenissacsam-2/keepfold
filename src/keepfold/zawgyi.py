@@ -38,6 +38,11 @@ _ALPHABET = (
 )
 
 
+def _has_myanmar(text: str) -> bool:
+    """Does `text` hold a Myanmar character? ASCII is ruled out without a scan."""
+    return not text.isascii() and _GATE.search(text) is not None
+
+
 class _Model(NamedTuple):
     state: dict[str, int]  # character -> state; 0 is every other character
     size: int
@@ -71,7 +76,7 @@ def _model() -> _Model:
 def probability(text: str) -> float | None:
     """How likely `text` is Zawgyi rather than Unicode, 0 to 1, assuming it is one of the two;
     None when it has no Myanmar letter to judge. Short text scores near the middle."""
-    if not _GATE.search(text):
+    if not _has_myanmar(text):
         return None
     model = _model()
     state, size, params = model
@@ -171,7 +176,7 @@ def _run_phase(phase: int, text: str) -> str:
 
 def to_unicode(text: str) -> str:
     """`text` read as Zawgyi, written as Unicode. Unicode text comes back unchanged."""
-    if not _GATE.search(text):
+    if not _has_myanmar(text):
         return text
     for phase in range(len(_phases())):
         text = _run_phase(phase, text)

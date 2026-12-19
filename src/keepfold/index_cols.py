@@ -123,11 +123,18 @@ def title_of(fields: Mapping, heads: list[str], id: str) -> str:
 def search_cols(names: tuple[str, str, str], heads: list[str], body: str) -> tuple[list[str], str]:
     """(the seven search columns of `FTS_COLUMNS`, `rest`): `names` are the title, the aliases
     joined and the summary. `rest` is what `phonetic` folds with the names."""
-    # a Zawgyi note is judged once, as a whole, and indexed as the Unicode it means (the note
-    # file keeps what the learner wrote); normalize_for_search stays a pure per-string fold
-    if zawgyi.is_zawgyi(f"{names[0]} {names[1]} {names[2]} {body}"):
+    cols, rest = _columns(names, heads, body)
+    # A note with an unspaced-script run (the Han columns hold it) may be Burmese in Zawgyi: judged
+    # once, as a whole, and indexed as the Unicode it means. The note file keeps what the learner
+    # wrote and normalize_for_search stays a pure per-string fold; other text pays nothing here.
+    if (cols[4] or cols[5]) and zawgyi.is_zawgyi(f"{names[0]} {names[1]} {names[2]} {body}"):
         names = tuple(map(zawgyi.to_unicode, names))
-        heads, body = [*map(zawgyi.to_unicode, heads)], zawgyi.to_unicode(body)
+        return _columns(names, [*map(zawgyi.to_unicode, heads)], zawgyi.to_unicode(body))
+    return cols, rest
+
+
+def _columns(names: tuple[str, str, str], heads: list[str], body: str) -> tuple[list[str], str]:
+    """`search_cols` of the text as it is."""
     cols = [*map(normalize_for_search, (*names[:2], " ".join(heads), body))]
     summ = normalize_for_search(names[2])
     rest = f"{cols[2]} {summ} {cols[3]}"

@@ -113,6 +113,12 @@ def test_a_zawgyi_note_is_indexed_as_its_unicode_and_a_short_one_is_left_alone()
     assert index_cols.search_cols((short, "", ""), [], "")[0][0] == normalize_for_search(short)
 
 
+def test_a_note_with_no_unspaced_run_is_never_scored(monkeypatch):
+    # the gate in search_cols: English and other spaced-script text pay no detector pass
+    monkeypatch.setattr(zawgyi, "is_zawgyi", lambda text: pytest.fail("scored"))
+    index_cols.search_cols(("Title", "", "summary"), ["Head"], "plain English body")
+
+
 def finds(root, query):
     v = Vault(root)
     return [h["id"] for h in Index(v, Catalog.load(v)).find(query)]
