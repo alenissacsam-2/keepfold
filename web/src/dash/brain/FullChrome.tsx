@@ -1,7 +1,8 @@
 import { Minimize2, Search } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import { t } from '../../i18n';
 import { useStore } from '../../store';
-import { bf, bs, setDrawer, setFull, typeFind } from './host';
+import { bf, bs, setDrawer, setFull, typeFind, watchKeepOut } from './host';
 import { FULL_KEY, STAGE_HINTS } from './keys';
 
 // What the full view adds over the stage: a bar at the top (leave, the search, the filters drawer) and a strip of the
@@ -9,6 +10,8 @@ import { FULL_KEY, STAGE_HINTS } from './keys';
 export default function FullChrome() {
   const { full, drawer } = useStore(bs);
   const f = useStore(bf);
+  const keys = useRef<HTMLUListElement>(null);
+  useEffect(() => (keys.current ? watchKeepOut(keys.current) : undefined), [full]);
   if (!full) return null;
   return (
     <>
@@ -28,7 +31,7 @@ export default function FullChrome() {
           <button type="button" className="full-btn" id="full-filters" aria-expanded={drawer} aria-controls="rail" onClick={() => setDrawer(!drawer)}>{t('Filters')}</button>
         </div>
       </div>
-      <ul className="full-hints" aria-label={t('Keys in the full view')}>
+      <ul className="full-hints" ref={keys} aria-label={t('Keys in the full view')}>
         {STAGE_HINTS.map((h) => <li key={h.t}><kbd>{h.k}</kbd> {h.t}</li>)}
       </ul>
     </>

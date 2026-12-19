@@ -3634,6 +3634,9 @@ void main() {
     // The galaxy's orbits, once: GALAXY.layout over the pages, the stem's websites (its halo) and the links the brain
     // counted, its units fitted to GAL_SPAN brain radii round the brain's centre (the halo included).
     let boxHalf = 0, nightKey = '';
+    // The screen boxes the host's own overlays take on the stage (its title, the full view's key strip), [x0, y0, x1, y1] in the box:
+    // every label counts them as already placed, so a name never sits on one
+    let keepOut = [];
     // The night look's galaxy extras, built once the orbits exist and again when the tier or the look changes: the orbit motes
     // (page, steps behind, seed; seeded) and the centre box; none for the other looks.
     function syncNight() {
@@ -3840,7 +3843,7 @@ void main() {
         }
       });
       for (; j < LABELS; j++) { lobePl[j].g.style.display = 'none'; lobePl[j].k = -1; leads[j].style.display = 'none'; }
-      const boxes = [], at = (i) => (i >= 0 && i < N ? proj(at3(i, 0), at3(i, 1), at3(i, 2)) : null);
+      const boxes = keepOut.slice(), at = (i) => (i >= 0 && i < N ? proj(at3(i, 0), at3(i, 1), at3(i, 2)) : null);
       const fits = (r) => !boxes.some((b) => r[0] < b[2] && r[2] > b[0] && r[1] < b[3] && r[3] > b[1]);
       // the galaxy: only a sun carries its topic's name (largest topics first, as the Labels setting allows), fading in
       // with the morph; the topic plates the brain's margin columns use are free while it shows
@@ -5024,6 +5027,12 @@ void main() {
       get faintRays() { return faintIds.slice(); },
       // the pages the last frame named with a hub callout, for tests
       get callouts() { return calloutIds.slice(); },
+      // the host's overlays on the stage that labels keep off (see keepOut); anything but four finite numbers is dropped
+      setKeepOut(list) {
+        keepOut = (Array.isArray(list) ? list : []).filter((r) => Array.isArray(r) && r.length === 4 && r.every(Number.isFinite)).map((r) => r.slice());
+        invalidate();
+      },
+      get keepOut() { return keepOut.map((r) => r.slice()); },  // for tests
       // the orbit motes built for the galaxy (night look), for tests
       get motes() { return R.motes || 0; },
       // the text of the title plate beside the pointed-at page (null when none shows: the host's card names it), for tests

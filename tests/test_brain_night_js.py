@@ -235,3 +235,22 @@ console.log(JSON.stringify({ cap: G.cap, cells: G.cells, ring: sum(0, 480 * M), 
     assert o["far"] == o["farN"]  # nothing thinned where it is sparse
     assert o["ring"] < o["ringN"] / 2  # the ring keeps well under half its motes
     assert o["ring"] <= o["cap"] * 80  # a cap a cell over the ring's cells (about 60 of the grid's 160 x 160)
+
+
+def test_a_label_keeps_off_the_stage_title_and_the_key_strip_when_they_count_as_placed(tmp_path):
+    """The host's overlays (title bottom-left, key strip along the bottom) are told to the engine as boxes and joined to the placed
+    ones, so the free-place rule skips any place that touches them."""
+    o = run(
+        r"""
+const title = [4, 740, 260, 860], strip = [430, 868, 1010, 900];
+const spots = [[20, 760, 140, 780], [300, 760, 420, 780], [500, 872, 620, 890], [600, 300, 700, 320]];
+console.log(JSON.stringify({
+  title: B.CALLOUT.free(spots, [title, strip]),            // the first place is on the title: the second
+  onlyStrip: B.CALLOUT.free(spots.slice(2), [title, strip]),  // the first is on the strip: the next
+  clear: B.CALLOUT.free(spots, []),
+  allTaken: B.CALLOUT.free(spots.slice(0, 1), [title]),    // nothing is free: the best place, shown anyway
+}));
+""",
+        tmp_path,
+    )
+    assert o == {"title": 1, "onlyStrip": 1, "clear": 0, "allTaken": 0}
