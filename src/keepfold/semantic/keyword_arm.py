@@ -54,6 +54,12 @@ ya3ni""".split()
 )
 
 
+# The gate, `_marks`: a string of the key marks a query's words may meet. `ARABIC_SCRIPT` is no key
+# mark: it lets the Arabic-script words of a query that has no Urdu-only letter (an Urdu query
+# has one in nearly every sentence: ہے, کے, ٹ) meet Persian, Arabic and Arabizi pages' keys.
+ARABIC_SCRIPT = "a"
+
+
 def _tokens(text: str) -> set[str]:
     return set(WORD_RE.findall(normalize_for_search((text or "").lower())))
 
@@ -64,15 +70,18 @@ def _is_roman(text: str) -> bool:
 
 
 def _marks(text: str) -> str:
-    """The key marks a Latin word of `text` may meet: `KEY_MARK` for Roman Urdu (two
-    Hindustani function words), `ARABIC_MARK` for Finglish or Arabizi (two of either list);
-    "" for neither."""
-    tokens = _tokens(text)
-    return (translit.KEY_MARK if len(_HINDUSTANI & tokens) >= 2 else "") + (
-        translit.ARABIC_MARK
-        if len(_FINGLISH & tokens) >= 2 or len(_ARABIZI_WORDS & tokens) >= 2
-        else ""
-    )
+    """The gate of a query: `KEY_MARK` when its Latin words may meet Urdu keys (Roman Urdu: two
+    Hindustani function words), `ARABIC_MARK` when they may meet Persian and Arabic keys (Finglish
+    or Arabizi: two function words of one list), `ARABIC_SCRIPT` when its Arabic-script words
+    may meet an Arabizi page's keys (it holds such a word and no Urdu-only letter)."""
+    text = normalize_for_search((text or "").lower())
+    tokens = set(WORD_RE.findall(text))
+    marks = translit.KEY_MARK if len(_HINDUSTANI & tokens) >= 2 else ""
+    if len(_FINGLISH & tokens) >= 2 or len(_ARABIZI_WORDS & tokens) >= 2:
+        marks += translit.ARABIC_MARK
+    if not text.isascii() and translit.ARABIC_WORD.search(text) and not translit.URDU.search(text):
+        marks += ARABIC_SCRIPT
+    return marks
 
 
 def _phon_terms(index: Index, query: str, marks: str | None = None) -> list[tuple[str, str]]:
@@ -120,16 +129,16 @@ def _keys(word: str, skeleton: str, script, marks: str) -> list[tuple[str, str]]
     return keys
 
 
-def _phw_match(word: str, skeleton: str, variant: bool, keys: list[str]) -> str:
+def _phw_match(word: str, skeleton: str, variant: bool, keys: list[str], marks: str) -> str:
     """The phw match of a word: its skeleton when it may meet Latin words, a Latin word's
     `ARABIC_MARK` keys (`keys`, from `_keys`), and an Arabic-script word's keys, which meet a
-    Hindi page's (`KEY_MARK`) and, for a word with no Urdu-only letter, a Persian, Arabic or
-    Arabizi page's (`ARABIC_MARK`; its article and final ة left out too)."""
+    Hindi page's (`KEY_MARK`) and, in a query that is no Urdu (`ARABIC_SCRIPT` in `marks`), a
+    Persian, Arabic or Arabizi page's (`ARABIC_MARK`; its article and final ة left out too)."""
     terms = [f'"{skeleton}"'] if variant else []
     terms += [f'"{translit.ARABIC_MARK}{k}"' for k in keys]
     if translit.ARABIC_WORD.fullmatch(word):
         terms += [f'"{translit.KEY_MARK}{k}"' for k in translit.arabic_keys(word)]
-        if not translit.URDU.search(word):
+        if ARABIC_SCRIPT in marks:
             found = {k for f in translit.arabic_forms(word) for k in translit.arabic_keys(f)}
             terms += [f'"{translit.ARABIC_MARK}{k}"' for k in sorted(found)]
     return " OR ".join(terms)
@@ -165,7 +174,7 @@ def _phon_term(index: Index, word: str, skeleton: str, script, marks: str) -> tu
     ]
     terms += [f'{PHON_SCRIPT} : "{m}{k}"' for m, k in kept if m == translit.KEY_MARK]
     arabic = [k for m, k in kept if m == translit.ARABIC_MARK]
-    return f"({' OR '.join(terms)})", _phw_match(word, skeleton, variant, arabic)
+    return f"({' OR '.join(terms)})", _phw_match(word, skeleton, variant, arabic, marks)
 
 
 def _cover(

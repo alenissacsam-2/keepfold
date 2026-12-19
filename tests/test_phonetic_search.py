@@ -626,3 +626,13 @@ def test_the_gate_opens_on_two_function_words(line):
 
 def test_a_roman_urdu_line_keeps_its_gate():
     assert semantic.keyword_arm._marks("nihari kaise banate hain") == translit.KEY_MARK
+
+
+def test_an_urdu_query_never_meets_the_keys_of_a_persian_or_arabic_page(arabic):
+    idx = index(arabic)
+    urdu = "یہ کتاب کہاں ہے"  # the Urdu-only letters ہ and ے
+    assert "1" not in "".join(w for _, w in semantic._phon_terms(idx, urdu))
+    assert '"1ktb"' in "".join(w for _, w in semantic._phon_terms(idx, "کتاب"))  # no such letter
+    assert semantic.keyword_arm._marks(urdu) == ""
+    assert semantic.keyword_arm._marks("کتاب") == semantic.keyword_arm.ARABIC_SCRIPT
+    assert "ketabkhane" not in semantic._phonetic(idx, urdu)
