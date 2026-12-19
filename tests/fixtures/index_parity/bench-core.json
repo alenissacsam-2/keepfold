@@ -1,8 +1,17 @@
 {
 "ids": {
 "cascade": [],
+"cover-phon:ATM card block aagide yenu maadbeku": [],
+"cover-phon:August 2025 e baba r oshudh niye ki likhechilam": [],
+"cover-phon:December 2025 la optics refraction pathi enna ezhuthinen": [],
+"cover-phon:ER diagram lo entity ni emi shape tho chupinchali": [],
+"cover-phon:JavaScript array ch push te unshift ch ki farak hai": [],
+"cover-phon:June 2025 ma chemistry practical journal vishe shu lakhyu hatu": [],
+"cover-phon:June 2025 madhe CET form baddal kay lihile hote": [],
+"cover-phon:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili": [],
 "cover-phon:KSRTC ticket cancel cheythal refund kittumo": [],
 "cover-phon:Kerala fish curry with kudampuli": [],
+"cover-phon:Munnar trip budget ethra aakum": [],
 "cover-phon:apa yang kucatat tentang jadwal ujian bulan Maret 2025": [],
 "cover-phon:atm card block aadre bank shakhege hogbeka": [],
 "cover-phon:berkas utk daftar beasiswa apa aja yg dibutuhin": [],
@@ -10,15 +19,18 @@
 "cover-phon:biryani recipe": [],
 "cover-phon:bonsai pruning schedule": [],
 "cover-phon:cache that throws out the least recently used entry": [],
+"cover-phon:college loi jowa city bus r timing ki": [],
 "cover-phon:conditions for processes getting stuck waiting on each other forever": [],
 "cover-phon:dasaima ghar jana bus ko tikat": [],
 "cover-phon:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
+"cover-phon:focus timer app ma padhne time kasari herne": [],
 "cover-phon:git rebase 冲突": [],
 "cover-phon:good answer for tell me about yourself": [],
 "cover-phon:graph BFS DFS hindi mein": [],
 "cover-phon:gym workout thudakkakkarkku": [],
 "cover-phon:hailmet kitne ka milega": [],
 "cover-phon:hostel er bhara kobe dite hobe": [],
+"cover-phon:hostel gate kete tara re bandha hue": [],
 "cover-phon:how do I pick items to get the most value without crossing a weight limit": [],
 "cover-phon:how much do I earn per hour at the cafe job": [],
 "cover-phon:how to make basil pork stir fry": [],
@@ -26,6 +38,7 @@
 "cover-phon:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "cover-phon:innale njan enthokke kandu": [],
 "cover-phon:internship certificate mail la eppadi ketkanum": [],
+"cover-phon:kal ke liye gym aur DSA ka plan kya hai": [],
 "cover-phon:kit chakar phteas kanit vithyea chun thngai chan": [],
 "cover-phon:kottu hadaddi bittara kiyak kadala dammada": [],
 "cover-phon:library book return korar last date kobe": [],
@@ -39,18 +52,22 @@
 "cover-phon:pappu charu ela cheyali": [],
 "cover-phon:phat bao nhieu neu tra sach thu vien tre": [],
 "cover-phon:playbook": [],
+"cover-phon:pune bus pass cha mahinyacha rate kiti": [],
 "cover-phon:puttu recipe": [],
+"cover-phon:rajya seva pariksha nu form ane fee kyare bharvi": [],
 "cover-phon:ratiba ya basi la chuo asubuhi": [],
 "cover-phon:recursion samjhao base case": [],
 "cover-phon:rot me sai 38 ork gi mong": [],
 "cover-phon:running plan for a complete beginner": [],
 "cover-phon:sabarmati riverfront par sunday e kyare doudva jaiye chhie": [],
 "cover-phon:sarson da saag nu kinni der pakauna chahida hai": [],
+"cover-phon:scholarship form e ki ki kagoj lagbe": [],
 "cover-phon:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "cover-phon:semester padikkan ulla timetable": [],
 "cover-phon:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "cover-phon:siapa yang sapu halaman hari Senin": [],
 "cover-phon:teaching amma to video call": [],
+"cover-phon:thangaiyoda school uniform thaikka enna panrathu": [],
 "cover-phon:the latest biryani video I watched": [],
 "cover-phon:things to check before signing a rental agreement": [],
 "cover-phon:tiền trọ đóng khi nào và đóng cho ai": [],
@@ -119,8 +136,17 @@
 "cover-phon:數據庫索引": [],
 "cover-phon:缓存穿透": [],
 "cover-phon:虚拟内存缺页是怎么回事": [],
+"cover:ATM card block aagide yenu maadbeku": [],
+"cover:August 2025 e baba r oshudh niye ki likhechilam": [],
+"cover:December 2025 la optics refraction pathi enna ezhuthinen": [],
+"cover:ER diagram lo entity ni emi shape tho chupinchali": [],
+"cover:JavaScript array ch push te unshift ch ki farak hai": [],
+"cover:June 2025 ma chemistry practical journal vishe shu lakhyu hatu": [],
+"cover:June 2025 madhe CET form baddal kay lihile hote": [],
+"cover:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili": [],
 "cover:KSRTC ticket cancel cheythal refund kittumo": [],
 "cover:Kerala fish curry with kudampuli": [],
+"cover:Munnar trip budget ethra aakum": [],
 "cover:apa yang kucatat tentang jadwal ujian bulan Maret 2025": [],
 "cover:atm card block aadre bank shakhege hogbeka": [],
 "cover:berkas utk daftar beasiswa apa aja yg dibutuhin": [],
@@ -128,15 +154,18 @@
 "cover:biryani recipe": [],
 "cover:bonsai pruning schedule": [],
 "cover:cache that throws out the least recently used entry": [],
+"cover:college loi jowa city bus r timing ki": [],
 "cover:conditions for processes getting stuck waiting on each other forever": [],
 "cover:dasaima ghar jana bus ko tikat": [],
 "cover:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
+"cover:focus timer app ma padhne time kasari herne": [],
 "cover:git rebase 冲突": [],
 "cover:good answer for tell me about yourself": [],
 "cover:graph BFS DFS hindi mein": [],
 "cover:gym workout thudakkakkarkku": [],
 "cover:hailmet kitne ka milega": [],
 "cover:hostel er bhara kobe dite hobe": [],
+"cover:hostel gate kete tara re bandha hue": [],
 "cover:how do I pick items to get the most value without crossing a weight limit": [],
 "cover:how much do I earn per hour at the cafe job": [],
 "cover:how to make basil pork stir fry": [],
@@ -144,6 +173,7 @@
 "cover:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "cover:innale njan enthokke kandu": [],
 "cover:internship certificate mail la eppadi ketkanum": [],
+"cover:kal ke liye gym aur DSA ka plan kya hai": [],
 "cover:kit chakar phteas kanit vithyea chun thngai chan": [],
 "cover:kottu hadaddi bittara kiyak kadala dammada": [],
 "cover:library book return korar last date kobe": [],
@@ -157,18 +187,22 @@
 "cover:pappu charu ela cheyali": [],
 "cover:phat bao nhieu neu tra sach thu vien tre": [],
 "cover:playbook": [],
+"cover:pune bus pass cha mahinyacha rate kiti": [],
 "cover:puttu recipe": [],
+"cover:rajya seva pariksha nu form ane fee kyare bharvi": [],
 "cover:ratiba ya basi la chuo asubuhi": [],
 "cover:recursion samjhao base case": [],
 "cover:rot me sai 38 ork gi mong": [],
 "cover:running plan for a complete beginner": [],
 "cover:sabarmati riverfront par sunday e kyare doudva jaiye chhie": [],
 "cover:sarson da saag nu kinni der pakauna chahida hai": [],
+"cover:scholarship form e ki ki kagoj lagbe": [],
 "cover:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "cover:semester padikkan ulla timetable": [],
 "cover:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "cover:siapa yang sapu halaman hari Senin": [],
 "cover:teaching amma to video call": [],
+"cover:thangaiyoda school uniform thaikka enna panrathu": [],
 "cover:the latest biryani video I watched": [],
 "cover:things to check before signing a rental agreement": [],
 "cover:tiền trọ đóng khi nào và đóng cho ai": [],
@@ -267,73 +301,76 @@
 "edges:links-to-me": [],
 "edges:n-as-003": [],
 "edges:n-as-010": [],
-"edges:n-bn-001": [],
-"edges:n-bn-008": [],
-"edges:n-bn-015": [],
-"edges:n-en-006": [],
-"edges:n-en-013": [],
-"edges:n-en-020": [],
-"edges:n-en-027": [],
-"edges:n-en-034": [],
-"edges:n-en-041": [],
-"edges:n-en-048": [],
-"edges:n-en-055": [],
-"edges:n-en-bn-01": [],
-"edges:n-en-my-01": [],
-"edges:n-en-te-01": [],
-"edges:n-fa-004": [],
-"edges:n-fa-011": [],
-"edges:n-gu-002": [],
-"edges:n-gu-009": [],
-"edges:n-gu-016": [],
-"edges:n-hi-007": [],
-"edges:n-hi-014": [],
-"edges:n-hi-021": [],
-"edges:n-hi-028": [],
-"edges:n-id-003": [],
-"edges:n-id-010": [],
-"edges:n-id-aff-001": [],
-"edges:n-id-aff-008": [],
-"edges:n-km-005": [],
-"edges:n-km-012": [],
-"edges:n-kn-003": [],
-"edges:n-kn-010": [],
-"edges:n-ml-001": [],
-"edges:n-ml-008": [],
-"edges:n-ml-015": [],
-"edges:n-ml-022": [],
-"edges:n-ml-029": [],
-"edges:n-mr-006": [],
-"edges:n-mr-013": [],
-"edges:n-my-004": [],
-"edges:n-my-011": [],
-"edges:n-ne-002": [],
-"edges:n-ne-009": [],
-"edges:n-ne-016": [],
-"edges:n-or-007": [],
-"edges:n-or-014": [],
+"edges:n-as-r01": [],
+"edges:n-bn-006": [],
+"edges:n-bn-013": [],
+"edges:n-en-002": [],
+"edges:n-en-009": [],
+"edges:n-en-016": [],
+"edges:n-en-023": [],
+"edges:n-en-030": [],
+"edges:n-en-037": [],
+"edges:n-en-044": [],
+"edges:n-en-051": [],
+"edges:n-en-058": [],
+"edges:n-en-id-01": [],
+"edges:n-en-pa-01": [],
+"edges:n-en-vi-01": [],
+"edges:n-fa-007": [],
+"edges:n-fa-014": [],
+"edges:n-gu-005": [],
+"edges:n-gu-012": [],
+"edges:n-hi-001": [],
+"edges:n-hi-008": [],
+"edges:n-hi-015": [],
+"edges:n-hi-022": [],
+"edges:n-hi-029": [],
+"edges:n-id-004": [],
+"edges:n-id-011": [],
+"edges:n-id-aff-002": [],
+"edges:n-id-aff-009": [],
+"edges:n-km-006": [],
+"edges:n-km-013": [],
+"edges:n-kn-004": [],
+"edges:n-kn-011": [],
+"edges:n-kn-r02": [],
+"edges:n-ml-007": [],
+"edges:n-ml-014": [],
+"edges:n-ml-021": [],
+"edges:n-ml-028": [],
+"edges:n-mr-005": [],
+"edges:n-mr-012": [],
+"edges:n-my-001": [],
+"edges:n-my-008": [],
+"edges:n-my-015": [],
+"edges:n-ne-006": [],
+"edges:n-ne-013": [],
+"edges:n-or-002": [],
+"edges:n-or-009": [],
+"edges:n-or-016": [],
 "edges:n-pa-005": [],
 "edges:n-pa-012": [],
-"edges:n-si-003": [],
-"edges:n-si-010": [],
-"edges:n-sw-001": [],
-"edges:n-sw-008": [],
-"edges:n-sw-015": [],
-"edges:n-ta-006": [],
-"edges:n-ta-013": [],
-"edges:n-te-004": [],
-"edges:n-te-011": [],
-"edges:n-th-002": [],
-"edges:n-th-009": [],
-"edges:n-th-016": [],
-"edges:n-ur-007": [],
-"edges:n-ur-014": [],
-"edges:n-vi-005": [],
-"edges:n-vi-012": [],
-"edges:n-zh-003": [],
-"edges:n-zh-010": [],
-"edges:n-zh-017": [],
-"edges:n-zht-04": [],
+"edges:n-si-001": [],
+"edges:n-si-008": [],
+"edges:n-si-015": [],
+"edges:n-sw-006": [],
+"edges:n-sw-013": [],
+"edges:n-ta-004": [],
+"edges:n-ta-011": [],
+"edges:n-ta-r02": [],
+"edges:n-te-007": [],
+"edges:n-te-014": [],
+"edges:n-th-003": [],
+"edges:n-th-010": [],
+"edges:n-ur-001": [],
+"edges:n-ur-008": [],
+"edges:n-ur-015": [],
+"edges:n-vi-006": [],
+"edges:n-vi-013": [],
+"edges:n-zh-004": [],
+"edges:n-zh-011": [],
+"edges:n-zh-018": [],
+"edges:n-zht-05": [],
 "edges:nope-not-a-page": [],
 "edges:playbook-all": [],
 "edges:playbook-learn": [],
@@ -342,25 +379,25 @@
 "edges:profile": [],
 "edges:secret-diary": [],
 "edges:two-pointers": [],
-"edges:v-hs-002": [],
-"edges:v-hs-009": [],
-"edges:v-hs-016": [],
-"edges:v-hs-023": [],
-"edges:v-hs-030": [],
-"edges:v-web-007": [],
-"edges:v-web-014": [],
-"edges:v-yt-001": [],
-"edges:v-yt-008": [],
-"edges:v-yt-015": [],
-"edges:v-yt-022": [],
-"edges:v-yt-029": [],
-"edges:v-yt-036": [],
-"edges:v-yt-043": [],
-"edges:v-yt-050": [],
-"edges:v-yt-057": [],
-"edges:v-yt-064": [],
-"edges:v-yt-071": [],
-"edges:v-yt-078": [],
+"edges:v-hs-003": [],
+"edges:v-hs-010": [],
+"edges:v-hs-017": [],
+"edges:v-hs-024": [],
+"edges:v-web-001": [],
+"edges:v-web-008": [],
+"edges:v-web-015": [],
+"edges:v-yt-002": [],
+"edges:v-yt-009": [],
+"edges:v-yt-016": [],
+"edges:v-yt-023": [],
+"edges:v-yt-030": [],
+"edges:v-yt-037": [],
+"edges:v-yt-044": [],
+"edges:v-yt-051": [],
+"edges:v-yt-058": [],
+"edges:v-yt-065": [],
+"edges:v-yt-072": [],
+"edges:v-yt-079": [],
 "edges:wiki-live": [],
 "files": [
 [
@@ -984,6 +1021,14 @@
 "n-as-016"
 ],
 [
+"notes/n-as-r01.md",
+"n-as-r01"
+],
+[
+"notes/n-as-r02.md",
+"n-as-r02"
+],
+[
 "notes/n-bn-001.md",
 "n-bn-001"
 ],
@@ -1046,6 +1091,14 @@
 [
 "notes/n-bn-016.md",
 "n-bn-016"
+],
+[
+"notes/n-bn-r01.md",
+"n-bn-r01"
+],
+[
+"notes/n-bn-r02.md",
+"n-bn-r02"
 ],
 [
 "notes/n-en-001.md",
@@ -1492,6 +1545,14 @@
 "n-gu-016"
 ],
 [
+"notes/n-gu-r01.md",
+"n-gu-r01"
+],
+[
+"notes/n-gu-r02.md",
+"n-gu-r02"
+],
+[
 "notes/n-hi-001.md",
 "n-hi-001"
 ],
@@ -1852,6 +1913,14 @@
 "n-kn-016"
 ],
 [
+"notes/n-kn-r01.md",
+"n-kn-r01"
+],
+[
+"notes/n-kn-r02.md",
+"n-kn-r02"
+],
+[
 "notes/n-ml-001.md",
 "n-ml-001"
 ],
@@ -2036,6 +2105,14 @@
 "n-mr-016"
 ],
 [
+"notes/n-mr-r01.md",
+"n-mr-r01"
+],
+[
+"notes/n-mr-r02.md",
+"n-mr-r02"
+],
+[
 "notes/n-my-001.md",
 "n-my-001"
 ],
@@ -2164,6 +2241,14 @@
 "n-ne-016"
 ],
 [
+"notes/n-ne-r01.md",
+"n-ne-r01"
+],
+[
+"notes/n-ne-r02.md",
+"n-ne-r02"
+],
+[
 "notes/n-or-001.md",
 "n-or-001"
 ],
@@ -2228,6 +2313,14 @@
 "n-or-016"
 ],
 [
+"notes/n-or-r01.md",
+"n-or-r01"
+],
+[
+"notes/n-or-r02.md",
+"n-or-r02"
+],
+[
 "notes/n-pa-001.md",
 "n-pa-001"
 ],
@@ -2290,6 +2383,14 @@
 [
 "notes/n-pa-016.md",
 "n-pa-016"
+],
+[
+"notes/n-pa-r01.md",
+"n-pa-r01"
+],
+[
+"notes/n-pa-r02.md",
+"n-pa-r02"
 ],
 [
 "notes/n-si-001.md",
@@ -2484,6 +2585,14 @@
 "n-ta-016"
 ],
 [
+"notes/n-ta-r01.md",
+"n-ta-r01"
+],
+[
+"notes/n-ta-r02.md",
+"n-ta-r02"
+],
+[
 "notes/n-te-001.md",
 "n-te-001"
 ],
@@ -2546,6 +2655,14 @@
 [
 "notes/n-te-016.md",
 "n-te-016"
+],
+[
+"notes/n-te-r01.md",
+"n-te-r01"
+],
+[
+"notes/n-te-r02.md",
+"n-te-r02"
 ],
 [
 "notes/n-th-001.md",
@@ -3432,8 +3549,17 @@
 "c-zh-006"
 ]
 ],
+"find::ATM card block aagide yenu maadbeku": [],
+"find::August 2025 e baba r oshudh niye ki likhechilam": [],
+"find::December 2025 la optics refraction pathi enna ezhuthinen": [],
+"find::ER diagram lo entity ni emi shape tho chupinchali": [],
+"find::JavaScript array ch push te unshift ch ki farak hai": [],
+"find::June 2025 ma chemistry practical journal vishe shu lakhyu hatu": [],
+"find::June 2025 madhe CET form baddal kay lihile hote": [],
+"find::June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili": [],
 "find::KSRTC ticket cancel cheythal refund kittumo": [],
 "find::Kerala fish curry with kudampuli": [],
+"find::Munnar trip budget ethra aakum": [],
 "find::apa yang kucatat tentang jadwal ujian bulan Maret 2025": [],
 "find::atm card block aadre bank shakhege hogbeka": [],
 "find::berkas utk daftar beasiswa apa aja yg dibutuhin": [],
@@ -3441,15 +3567,18 @@
 "find::biryani recipe": [],
 "find::bonsai pruning schedule": [],
 "find::cache that throws out the least recently used entry": [],
+"find::college loi jowa city bus r timing ki": [],
 "find::conditions for processes getting stuck waiting on each other forever": [],
 "find::dasaima ghar jana bus ko tikat": [],
 "find::dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
+"find::focus timer app ma padhne time kasari herne": [],
 "find::git rebase 冲突": [],
 "find::good answer for tell me about yourself": [],
 "find::graph BFS DFS hindi mein": [],
 "find::gym workout thudakkakkarkku": [],
 "find::hailmet kitne ka milega": [],
 "find::hostel er bhara kobe dite hobe": [],
+"find::hostel gate kete tara re bandha hue": [],
 "find::how do I pick items to get the most value without crossing a weight limit": [],
 "find::how much do I earn per hour at the cafe job": [],
 "find::how to make basil pork stir fry": [],
@@ -3457,6 +3586,7 @@
 "find::học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "find::innale njan enthokke kandu": [],
 "find::internship certificate mail la eppadi ketkanum": [],
+"find::kal ke liye gym aur DSA ka plan kya hai": [],
 "find::kit chakar phteas kanit vithyea chun thngai chan": [],
 "find::kottu hadaddi bittara kiyak kadala dammada": [],
 "find::library book return korar last date kobe": [],
@@ -3470,18 +3600,22 @@
 "find::pappu charu ela cheyali": [],
 "find::phat bao nhieu neu tra sach thu vien tre": [],
 "find::playbook": [],
+"find::pune bus pass cha mahinyacha rate kiti": [],
 "find::puttu recipe": [],
+"find::rajya seva pariksha nu form ane fee kyare bharvi": [],
 "find::ratiba ya basi la chuo asubuhi": [],
 "find::recursion samjhao base case": [],
 "find::rot me sai 38 ork gi mong": [],
 "find::running plan for a complete beginner": [],
 "find::sabarmati riverfront par sunday e kyare doudva jaiye chhie": [],
 "find::sarson da saag nu kinni der pakauna chahida hai": [],
+"find::scholarship form e ki ki kagoj lagbe": [],
 "find::scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "find::semester padikkan ulla timetable": [],
 "find::siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "find::siapa yang sapu halaman hari Senin": [],
 "find::teaching amma to video call": [],
+"find::thangaiyoda school uniform thaikka enna panrathu": [],
 "find::the latest biryani video I watched": [],
 "find::things to check before signing a rental agreement": [],
 "find::tiền trọ đóng khi nào và đóng cho ai": [],
@@ -3550,8 +3684,17 @@
 "find::數據庫索引": [],
 "find::缓存穿透": [],
 "find::虚拟内存缺页是怎么回事": [],
+"find:any:ATM card block aagide yenu maadbeku": [],
+"find:any:August 2025 e baba r oshudh niye ki likhechilam": [],
+"find:any:December 2025 la optics refraction pathi enna ezhuthinen": [],
+"find:any:ER diagram lo entity ni emi shape tho chupinchali": [],
+"find:any:JavaScript array ch push te unshift ch ki farak hai": [],
+"find:any:June 2025 ma chemistry practical journal vishe shu lakhyu hatu": [],
+"find:any:June 2025 madhe CET form baddal kay lihile hote": [],
+"find:any:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili": [],
 "find:any:KSRTC ticket cancel cheythal refund kittumo": [],
 "find:any:Kerala fish curry with kudampuli": [],
+"find:any:Munnar trip budget ethra aakum": [],
 "find:any:apa yang kucatat tentang jadwal ujian bulan Maret 2025": [],
 "find:any:atm card block aadre bank shakhege hogbeka": [],
 "find:any:berkas utk daftar beasiswa apa aja yg dibutuhin": [],
@@ -3559,15 +3702,18 @@
 "find:any:biryani recipe": [],
 "find:any:bonsai pruning schedule": [],
 "find:any:cache that throws out the least recently used entry": [],
+"find:any:college loi jowa city bus r timing ki": [],
 "find:any:conditions for processes getting stuck waiting on each other forever": [],
 "find:any:dasaima ghar jana bus ko tikat": [],
 "find:any:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
+"find:any:focus timer app ma padhne time kasari herne": [],
 "find:any:git rebase 冲突": [],
 "find:any:good answer for tell me about yourself": [],
 "find:any:graph BFS DFS hindi mein": [],
 "find:any:gym workout thudakkakkarkku": [],
 "find:any:hailmet kitne ka milega": [],
 "find:any:hostel er bhara kobe dite hobe": [],
+"find:any:hostel gate kete tara re bandha hue": [],
 "find:any:how do I pick items to get the most value without crossing a weight limit": [],
 "find:any:how much do I earn per hour at the cafe job": [],
 "find:any:how to make basil pork stir fry": [],
@@ -3575,6 +3721,7 @@
 "find:any:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "find:any:innale njan enthokke kandu": [],
 "find:any:internship certificate mail la eppadi ketkanum": [],
+"find:any:kal ke liye gym aur DSA ka plan kya hai": [],
 "find:any:kit chakar phteas kanit vithyea chun thngai chan": [],
 "find:any:kottu hadaddi bittara kiyak kadala dammada": [],
 "find:any:library book return korar last date kobe": [],
@@ -3588,18 +3735,22 @@
 "find:any:pappu charu ela cheyali": [],
 "find:any:phat bao nhieu neu tra sach thu vien tre": [],
 "find:any:playbook": [],
+"find:any:pune bus pass cha mahinyacha rate kiti": [],
 "find:any:puttu recipe": [],
+"find:any:rajya seva pariksha nu form ane fee kyare bharvi": [],
 "find:any:ratiba ya basi la chuo asubuhi": [],
 "find:any:recursion samjhao base case": [],
 "find:any:rot me sai 38 ork gi mong": [],
 "find:any:running plan for a complete beginner": [],
 "find:any:sabarmati riverfront par sunday e kyare doudva jaiye chhie": [],
 "find:any:sarson da saag nu kinni der pakauna chahida hai": [],
+"find:any:scholarship form e ki ki kagoj lagbe": [],
 "find:any:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "find:any:semester padikkan ulla timetable": [],
 "find:any:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "find:any:siapa yang sapu halaman hari Senin": [],
 "find:any:teaching amma to video call": [],
+"find:any:thangaiyoda school uniform thaikka enna panrathu": [],
 "find:any:the latest biryani video I watched": [],
 "find:any:things to check before signing a rental agreement": [],
 "find:any:tiền trọ đóng khi nào và đóng cho ai": [],
@@ -3668,8 +3819,17 @@
 "find:any:數據庫索引": [],
 "find:any:缓存穿透": [],
 "find:any:虚拟内存缺页是怎么回事": [],
+"find:concept:ATM card block aagide yenu maadbeku": [],
+"find:concept:August 2025 e baba r oshudh niye ki likhechilam": [],
+"find:concept:December 2025 la optics refraction pathi enna ezhuthinen": [],
+"find:concept:ER diagram lo entity ni emi shape tho chupinchali": [],
+"find:concept:JavaScript array ch push te unshift ch ki farak hai": [],
+"find:concept:June 2025 ma chemistry practical journal vishe shu lakhyu hatu": [],
+"find:concept:June 2025 madhe CET form baddal kay lihile hote": [],
+"find:concept:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili": [],
 "find:concept:KSRTC ticket cancel cheythal refund kittumo": [],
 "find:concept:Kerala fish curry with kudampuli": [],
+"find:concept:Munnar trip budget ethra aakum": [],
 "find:concept:apa yang kucatat tentang jadwal ujian bulan Maret 2025": [],
 "find:concept:atm card block aadre bank shakhege hogbeka": [],
 "find:concept:berkas utk daftar beasiswa apa aja yg dibutuhin": [],
@@ -3677,15 +3837,18 @@
 "find:concept:biryani recipe": [],
 "find:concept:bonsai pruning schedule": [],
 "find:concept:cache that throws out the least recently used entry": [],
+"find:concept:college loi jowa city bus r timing ki": [],
 "find:concept:conditions for processes getting stuck waiting on each other forever": [],
 "find:concept:dasaima ghar jana bus ko tikat": [],
 "find:concept:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
+"find:concept:focus timer app ma padhne time kasari herne": [],
 "find:concept:git rebase 冲突": [],
 "find:concept:good answer for tell me about yourself": [],
 "find:concept:graph BFS DFS hindi mein": [],
 "find:concept:gym workout thudakkakkarkku": [],
 "find:concept:hailmet kitne ka milega": [],
 "find:concept:hostel er bhara kobe dite hobe": [],
+"find:concept:hostel gate kete tara re bandha hue": [],
 "find:concept:how do I pick items to get the most value without crossing a weight limit": [],
 "find:concept:how much do I earn per hour at the cafe job": [],
 "find:concept:how to make basil pork stir fry": [],
@@ -3693,6 +3856,7 @@
 "find:concept:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "find:concept:innale njan enthokke kandu": [],
 "find:concept:internship certificate mail la eppadi ketkanum": [],
+"find:concept:kal ke liye gym aur DSA ka plan kya hai": [],
 "find:concept:kit chakar phteas kanit vithyea chun thngai chan": [],
 "find:concept:kottu hadaddi bittara kiyak kadala dammada": [],
 "find:concept:library book return korar last date kobe": [],
@@ -3706,18 +3870,22 @@
 "find:concept:pappu charu ela cheyali": [],
 "find:concept:phat bao nhieu neu tra sach thu vien tre": [],
 "find:concept:playbook": [],
+"find:concept:pune bus pass cha mahinyacha rate kiti": [],
 "find:concept:puttu recipe": [],
+"find:concept:rajya seva pariksha nu form ane fee kyare bharvi": [],
 "find:concept:ratiba ya basi la chuo asubuhi": [],
 "find:concept:recursion samjhao base case": [],
 "find:concept:rot me sai 38 ork gi mong": [],
 "find:concept:running plan for a complete beginner": [],
 "find:concept:sabarmati riverfront par sunday e kyare doudva jaiye chhie": [],
 "find:concept:sarson da saag nu kinni der pakauna chahida hai": [],
+"find:concept:scholarship form e ki ki kagoj lagbe": [],
 "find:concept:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "find:concept:semester padikkan ulla timetable": [],
 "find:concept:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "find:concept:siapa yang sapu halaman hari Senin": [],
 "find:concept:teaching amma to video call": [],
+"find:concept:thangaiyoda school uniform thaikka enna panrathu": [],
 "find:concept:the latest biryani video I watched": [],
 "find:concept:things to check before signing a rental agreement": [],
 "find:concept:tiền trọ đóng khi nào và đóng cho ai": [],
@@ -3786,8 +3954,17 @@
 "find:concept:數據庫索引": [],
 "find:concept:缓存穿透": [],
 "find:concept:虚拟内存缺页是怎么回事": [],
+"find:note:ATM card block aagide yenu maadbeku": [],
+"find:note:August 2025 e baba r oshudh niye ki likhechilam": [],
+"find:note:December 2025 la optics refraction pathi enna ezhuthinen": [],
+"find:note:ER diagram lo entity ni emi shape tho chupinchali": [],
+"find:note:JavaScript array ch push te unshift ch ki farak hai": [],
+"find:note:June 2025 ma chemistry practical journal vishe shu lakhyu hatu": [],
+"find:note:June 2025 madhe CET form baddal kay lihile hote": [],
+"find:note:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili": [],
 "find:note:KSRTC ticket cancel cheythal refund kittumo": [],
 "find:note:Kerala fish curry with kudampuli": [],
+"find:note:Munnar trip budget ethra aakum": [],
 "find:note:apa yang kucatat tentang jadwal ujian bulan Maret 2025": [],
 "find:note:atm card block aadre bank shakhege hogbeka": [],
 "find:note:berkas utk daftar beasiswa apa aja yg dibutuhin": [],
@@ -3795,15 +3972,18 @@
 "find:note:biryani recipe": [],
 "find:note:bonsai pruning schedule": [],
 "find:note:cache that throws out the least recently used entry": [],
+"find:note:college loi jowa city bus r timing ki": [],
 "find:note:conditions for processes getting stuck waiting on each other forever": [],
 "find:note:dasaima ghar jana bus ko tikat": [],
 "find:note:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
+"find:note:focus timer app ma padhne time kasari herne": [],
 "find:note:git rebase 冲突": [],
 "find:note:good answer for tell me about yourself": [],
 "find:note:graph BFS DFS hindi mein": [],
 "find:note:gym workout thudakkakkarkku": [],
 "find:note:hailmet kitne ka milega": [],
 "find:note:hostel er bhara kobe dite hobe": [],
+"find:note:hostel gate kete tara re bandha hue": [],
 "find:note:how do I pick items to get the most value without crossing a weight limit": [],
 "find:note:how much do I earn per hour at the cafe job": [],
 "find:note:how to make basil pork stir fry": [],
@@ -3811,6 +3991,7 @@
 "find:note:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "find:note:innale njan enthokke kandu": [],
 "find:note:internship certificate mail la eppadi ketkanum": [],
+"find:note:kal ke liye gym aur DSA ka plan kya hai": [],
 "find:note:kit chakar phteas kanit vithyea chun thngai chan": [],
 "find:note:kottu hadaddi bittara kiyak kadala dammada": [],
 "find:note:library book return korar last date kobe": [],
@@ -3824,18 +4005,22 @@
 "find:note:pappu charu ela cheyali": [],
 "find:note:phat bao nhieu neu tra sach thu vien tre": [],
 "find:note:playbook": [],
+"find:note:pune bus pass cha mahinyacha rate kiti": [],
 "find:note:puttu recipe": [],
+"find:note:rajya seva pariksha nu form ane fee kyare bharvi": [],
 "find:note:ratiba ya basi la chuo asubuhi": [],
 "find:note:recursion samjhao base case": [],
 "find:note:rot me sai 38 ork gi mong": [],
 "find:note:running plan for a complete beginner": [],
 "find:note:sabarmati riverfront par sunday e kyare doudva jaiye chhie": [],
 "find:note:sarson da saag nu kinni der pakauna chahida hai": [],
+"find:note:scholarship form e ki ki kagoj lagbe": [],
 "find:note:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "find:note:semester padikkan ulla timetable": [],
 "find:note:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "find:note:siapa yang sapu halaman hari Senin": [],
 "find:note:teaching amma to video call": [],
+"find:note:thangaiyoda school uniform thaikka enna panrathu": [],
 "find:note:the latest biryani video I watched": [],
 "find:note:things to check before signing a rental agreement": [],
 "find:note:tiền trọ đóng khi nào và đóng cho ai": [],
@@ -3904,8 +4089,17 @@
 "find:note:數據庫索引": [],
 "find:note:缓存穿透": [],
 "find:note:虚拟内存缺页是怎么回事": [],
+"find:syntax:ATM card block aagide yenu maadbeku": [],
+"find:syntax:August 2025 e baba r oshudh niye ki likhechilam": [],
+"find:syntax:December 2025 la optics refraction pathi enna ezhuthinen": [],
+"find:syntax:ER diagram lo entity ni emi shape tho chupinchali": [],
+"find:syntax:JavaScript array ch push te unshift ch ki farak hai": [],
+"find:syntax:June 2025 ma chemistry practical journal vishe shu lakhyu hatu": [],
+"find:syntax:June 2025 madhe CET form baddal kay lihile hote": [],
+"find:syntax:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili": [],
 "find:syntax:KSRTC ticket cancel cheythal refund kittumo": [],
 "find:syntax:Kerala fish curry with kudampuli": [],
+"find:syntax:Munnar trip budget ethra aakum": [],
 "find:syntax:apa yang kucatat tentang jadwal ujian bulan Maret 2025": [],
 "find:syntax:atm card block aadre bank shakhege hogbeka": [],
 "find:syntax:berkas utk daftar beasiswa apa aja yg dibutuhin": [],
@@ -3913,15 +4107,18 @@
 "find:syntax:biryani recipe": [],
 "find:syntax:bonsai pruning schedule": [],
 "find:syntax:cache that throws out the least recently used entry": [],
+"find:syntax:college loi jowa city bus r timing ki": [],
 "find:syntax:conditions for processes getting stuck waiting on each other forever": [],
 "find:syntax:dasaima ghar jana bus ko tikat": [],
 "find:syntax:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
+"find:syntax:focus timer app ma padhne time kasari herne": [],
 "find:syntax:git rebase 冲突": [],
 "find:syntax:good answer for tell me about yourself": [],
 "find:syntax:graph BFS DFS hindi mein": [],
 "find:syntax:gym workout thudakkakkarkku": [],
 "find:syntax:hailmet kitne ka milega": [],
 "find:syntax:hostel er bhara kobe dite hobe": [],
+"find:syntax:hostel gate kete tara re bandha hue": [],
 "find:syntax:how do I pick items to get the most value without crossing a weight limit": [],
 "find:syntax:how much do I earn per hour at the cafe job": [],
 "find:syntax:how to make basil pork stir fry": [],
@@ -3929,6 +4126,7 @@
 "find:syntax:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "find:syntax:innale njan enthokke kandu": [],
 "find:syntax:internship certificate mail la eppadi ketkanum": [],
+"find:syntax:kal ke liye gym aur DSA ka plan kya hai": [],
 "find:syntax:kit chakar phteas kanit vithyea chun thngai chan": [],
 "find:syntax:kottu hadaddi bittara kiyak kadala dammada": [],
 "find:syntax:library book return korar last date kobe": [],
@@ -3942,18 +4140,22 @@
 "find:syntax:pappu charu ela cheyali": [],
 "find:syntax:phat bao nhieu neu tra sach thu vien tre": [],
 "find:syntax:playbook": [],
+"find:syntax:pune bus pass cha mahinyacha rate kiti": [],
 "find:syntax:puttu recipe": [],
+"find:syntax:rajya seva pariksha nu form ane fee kyare bharvi": [],
 "find:syntax:ratiba ya basi la chuo asubuhi": [],
 "find:syntax:recursion samjhao base case": [],
 "find:syntax:rot me sai 38 ork gi mong": [],
 "find:syntax:running plan for a complete beginner": [],
 "find:syntax:sabarmati riverfront par sunday e kyare doudva jaiye chhie": [],
 "find:syntax:sarson da saag nu kinni der pakauna chahida hai": [],
+"find:syntax:scholarship form e ki ki kagoj lagbe": [],
 "find:syntax:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "find:syntax:semester padikkan ulla timetable": [],
 "find:syntax:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "find:syntax:siapa yang sapu halaman hari Senin": [],
 "find:syntax:teaching amma to video call": [],
+"find:syntax:thangaiyoda school uniform thaikka enna panrathu": [],
 "find:syntax:the latest biryani video I watched": [],
 "find:syntax:things to check before signing a rental agreement": [],
 "find:syntax:tiền trọ đóng khi nào và đóng cho ai": [],
@@ -4026,8 +4228,17 @@
 "hush"
 ],
 "harvest": [],
+"kw:ATM card block aagide yenu maadbeku": [],
+"kw:August 2025 e baba r oshudh niye ki likhechilam": [],
+"kw:December 2025 la optics refraction pathi enna ezhuthinen": [],
+"kw:ER diagram lo entity ni emi shape tho chupinchali": [],
+"kw:JavaScript array ch push te unshift ch ki farak hai": [],
+"kw:June 2025 ma chemistry practical journal vishe shu lakhyu hatu": [],
+"kw:June 2025 madhe CET form baddal kay lihile hote": [],
+"kw:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili": [],
 "kw:KSRTC ticket cancel cheythal refund kittumo": [],
 "kw:Kerala fish curry with kudampuli": [],
+"kw:Munnar trip budget ethra aakum": [],
 "kw:apa yang kucatat tentang jadwal ujian bulan Maret 2025": [],
 "kw:atm card block aadre bank shakhege hogbeka": [],
 "kw:berkas utk daftar beasiswa apa aja yg dibutuhin": [],
@@ -4035,15 +4246,18 @@
 "kw:biryani recipe": [],
 "kw:bonsai pruning schedule": [],
 "kw:cache that throws out the least recently used entry": [],
+"kw:college loi jowa city bus r timing ki": [],
 "kw:conditions for processes getting stuck waiting on each other forever": [],
 "kw:dasaima ghar jana bus ko tikat": [],
 "kw:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
+"kw:focus timer app ma padhne time kasari herne": [],
 "kw:git rebase 冲突": [],
 "kw:good answer for tell me about yourself": [],
 "kw:graph BFS DFS hindi mein": [],
 "kw:gym workout thudakkakkarkku": [],
 "kw:hailmet kitne ka milega": [],
 "kw:hostel er bhara kobe dite hobe": [],
+"kw:hostel gate kete tara re bandha hue": [],
 "kw:how do I pick items to get the most value without crossing a weight limit": [],
 "kw:how much do I earn per hour at the cafe job": [],
 "kw:how to make basil pork stir fry": [],
@@ -4051,6 +4265,7 @@
 "kw:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "kw:innale njan enthokke kandu": [],
 "kw:internship certificate mail la eppadi ketkanum": [],
+"kw:kal ke liye gym aur DSA ka plan kya hai": [],
 "kw:kit chakar phteas kanit vithyea chun thngai chan": [],
 "kw:kottu hadaddi bittara kiyak kadala dammada": [],
 "kw:library book return korar last date kobe": [],
@@ -4064,18 +4279,22 @@
 "kw:pappu charu ela cheyali": [],
 "kw:phat bao nhieu neu tra sach thu vien tre": [],
 "kw:playbook": [],
+"kw:pune bus pass cha mahinyacha rate kiti": [],
 "kw:puttu recipe": [],
+"kw:rajya seva pariksha nu form ane fee kyare bharvi": [],
 "kw:ratiba ya basi la chuo asubuhi": [],
 "kw:recursion samjhao base case": [],
 "kw:rot me sai 38 ork gi mong": [],
 "kw:running plan for a complete beginner": [],
 "kw:sabarmati riverfront par sunday e kyare doudva jaiye chhie": [],
 "kw:sarson da saag nu kinni der pakauna chahida hai": [],
+"kw:scholarship form e ki ki kagoj lagbe": [],
 "kw:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "kw:semester padikkan ulla timetable": [],
 "kw:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "kw:siapa yang sapu halaman hari Senin": [],
 "kw:teaching amma to video call": [],
+"kw:thangaiyoda school uniform thaikka enna panrathu": [],
 "kw:the latest biryani video I watched": [],
 "kw:things to check before signing a rental agreement": [],
 "kw:tiền trọ đóng khi nào và đóng cho ai": [],
@@ -4174,73 +4393,76 @@
 "mistakes:links-to-me": [],
 "mistakes:n-as-003": [],
 "mistakes:n-as-010": [],
-"mistakes:n-bn-001": [],
-"mistakes:n-bn-008": [],
-"mistakes:n-bn-015": [],
-"mistakes:n-en-006": [],
-"mistakes:n-en-013": [],
-"mistakes:n-en-020": [],
-"mistakes:n-en-027": [],
-"mistakes:n-en-034": [],
-"mistakes:n-en-041": [],
-"mistakes:n-en-048": [],
-"mistakes:n-en-055": [],
-"mistakes:n-en-bn-01": [],
-"mistakes:n-en-my-01": [],
-"mistakes:n-en-te-01": [],
-"mistakes:n-fa-004": [],
-"mistakes:n-fa-011": [],
-"mistakes:n-gu-002": [],
-"mistakes:n-gu-009": [],
-"mistakes:n-gu-016": [],
-"mistakes:n-hi-007": [],
-"mistakes:n-hi-014": [],
-"mistakes:n-hi-021": [],
-"mistakes:n-hi-028": [],
-"mistakes:n-id-003": [],
-"mistakes:n-id-010": [],
-"mistakes:n-id-aff-001": [],
-"mistakes:n-id-aff-008": [],
-"mistakes:n-km-005": [],
-"mistakes:n-km-012": [],
-"mistakes:n-kn-003": [],
-"mistakes:n-kn-010": [],
-"mistakes:n-ml-001": [],
-"mistakes:n-ml-008": [],
-"mistakes:n-ml-015": [],
-"mistakes:n-ml-022": [],
-"mistakes:n-ml-029": [],
-"mistakes:n-mr-006": [],
-"mistakes:n-mr-013": [],
-"mistakes:n-my-004": [],
-"mistakes:n-my-011": [],
-"mistakes:n-ne-002": [],
-"mistakes:n-ne-009": [],
-"mistakes:n-ne-016": [],
-"mistakes:n-or-007": [],
-"mistakes:n-or-014": [],
+"mistakes:n-as-r01": [],
+"mistakes:n-bn-006": [],
+"mistakes:n-bn-013": [],
+"mistakes:n-en-002": [],
+"mistakes:n-en-009": [],
+"mistakes:n-en-016": [],
+"mistakes:n-en-023": [],
+"mistakes:n-en-030": [],
+"mistakes:n-en-037": [],
+"mistakes:n-en-044": [],
+"mistakes:n-en-051": [],
+"mistakes:n-en-058": [],
+"mistakes:n-en-id-01": [],
+"mistakes:n-en-pa-01": [],
+"mistakes:n-en-vi-01": [],
+"mistakes:n-fa-007": [],
+"mistakes:n-fa-014": [],
+"mistakes:n-gu-005": [],
+"mistakes:n-gu-012": [],
+"mistakes:n-hi-001": [],
+"mistakes:n-hi-008": [],
+"mistakes:n-hi-015": [],
+"mistakes:n-hi-022": [],
+"mistakes:n-hi-029": [],
+"mistakes:n-id-004": [],
+"mistakes:n-id-011": [],
+"mistakes:n-id-aff-002": [],
+"mistakes:n-id-aff-009": [],
+"mistakes:n-km-006": [],
+"mistakes:n-km-013": [],
+"mistakes:n-kn-004": [],
+"mistakes:n-kn-011": [],
+"mistakes:n-kn-r02": [],
+"mistakes:n-ml-007": [],
+"mistakes:n-ml-014": [],
+"mistakes:n-ml-021": [],
+"mistakes:n-ml-028": [],
+"mistakes:n-mr-005": [],
+"mistakes:n-mr-012": [],
+"mistakes:n-my-001": [],
+"mistakes:n-my-008": [],
+"mistakes:n-my-015": [],
+"mistakes:n-ne-006": [],
+"mistakes:n-ne-013": [],
+"mistakes:n-or-002": [],
+"mistakes:n-or-009": [],
+"mistakes:n-or-016": [],
 "mistakes:n-pa-005": [],
 "mistakes:n-pa-012": [],
-"mistakes:n-si-003": [],
-"mistakes:n-si-010": [],
-"mistakes:n-sw-001": [],
-"mistakes:n-sw-008": [],
-"mistakes:n-sw-015": [],
-"mistakes:n-ta-006": [],
-"mistakes:n-ta-013": [],
-"mistakes:n-te-004": [],
-"mistakes:n-te-011": [],
-"mistakes:n-th-002": [],
-"mistakes:n-th-009": [],
-"mistakes:n-th-016": [],
-"mistakes:n-ur-007": [],
-"mistakes:n-ur-014": [],
-"mistakes:n-vi-005": [],
-"mistakes:n-vi-012": [],
-"mistakes:n-zh-003": [],
-"mistakes:n-zh-010": [],
-"mistakes:n-zh-017": [],
-"mistakes:n-zht-04": [],
+"mistakes:n-si-001": [],
+"mistakes:n-si-008": [],
+"mistakes:n-si-015": [],
+"mistakes:n-sw-006": [],
+"mistakes:n-sw-013": [],
+"mistakes:n-ta-004": [],
+"mistakes:n-ta-011": [],
+"mistakes:n-ta-r02": [],
+"mistakes:n-te-007": [],
+"mistakes:n-te-014": [],
+"mistakes:n-th-003": [],
+"mistakes:n-th-010": [],
+"mistakes:n-ur-001": [],
+"mistakes:n-ur-008": [],
+"mistakes:n-ur-015": [],
+"mistakes:n-vi-006": [],
+"mistakes:n-vi-013": [],
+"mistakes:n-zh-004": [],
+"mistakes:n-zh-011": [],
+"mistakes:n-zh-018": [],
+"mistakes:n-zht-05": [],
 "mistakes:nope-not-a-page": [],
 "mistakes:playbook-all": [],
 "mistakes:playbook-learn": [],
@@ -4249,25 +4471,25 @@
 "mistakes:profile": [],
 "mistakes:secret-diary": [],
 "mistakes:two-pointers": [],
-"mistakes:v-hs-002": [],
-"mistakes:v-hs-009": [],
-"mistakes:v-hs-016": [],
-"mistakes:v-hs-023": [],
-"mistakes:v-hs-030": [],
-"mistakes:v-web-007": [],
-"mistakes:v-web-014": [],
-"mistakes:v-yt-001": [],
-"mistakes:v-yt-008": [],
-"mistakes:v-yt-015": [],
-"mistakes:v-yt-022": [],
-"mistakes:v-yt-029": [],
-"mistakes:v-yt-036": [],
-"mistakes:v-yt-043": [],
-"mistakes:v-yt-050": [],
-"mistakes:v-yt-057": [],
-"mistakes:v-yt-064": [],
-"mistakes:v-yt-071": [],
-"mistakes:v-yt-078": [],
+"mistakes:v-hs-003": [],
+"mistakes:v-hs-010": [],
+"mistakes:v-hs-017": [],
+"mistakes:v-hs-024": [],
+"mistakes:v-web-001": [],
+"mistakes:v-web-008": [],
+"mistakes:v-web-015": [],
+"mistakes:v-yt-002": [],
+"mistakes:v-yt-009": [],
+"mistakes:v-yt-016": [],
+"mistakes:v-yt-023": [],
+"mistakes:v-yt-030": [],
+"mistakes:v-yt-037": [],
+"mistakes:v-yt-044": [],
+"mistakes:v-yt-051": [],
+"mistakes:v-yt-058": [],
+"mistakes:v-yt-065": [],
+"mistakes:v-yt-072": [],
+"mistakes:v-yt-079": [],
 "mistakes:wiki-live": [],
 "neighbours:about": [],
 "neighbours:c-bn-003": [],
@@ -4299,19 +4521,28 @@
 "neighbours:links-to-me": [],
 "neighbours:n-as-003": [],
 "neighbours:n-as-010": [],
-"neighbours:n-bn-001": [],
-"neighbours:n-bn-008": [],
-"neighbours:n-bn-015": [],
-"neighbours:n-en-006": [],
-"neighbours:n-en-013": [],
-"neighbours:n-en-020": [],
-"neighbours:n-en-027": [],
-"neighbours:n-en-034": [],
-"neighbours:n-en-041": [],
-"neighbours:n-en-048": [],
+"neighbours:n-as-r01": [],
+"neighbours:n-bn-006": [],
+"neighbours:n-bn-013": [],
+"neighbours:n-en-002": [],
+"neighbours:n-en-009": [],
+"neighbours:n-en-016": [],
+"neighbours:n-en-023": [],
+"neighbours:n-en-030": [],
+"neighbours:n-en-037": [],
+"neighbours:n-en-044": [],
 "notes": [],
+"ph:ATM card block aagide yenu maadbeku": [],
+"ph:August 2025 e baba r oshudh niye ki likhechilam": [],
+"ph:December 2025 la optics refraction pathi enna ezhuthinen": [],
+"ph:ER diagram lo entity ni emi shape tho chupinchali": [],
+"ph:JavaScript array ch push te unshift ch ki farak hai": [],
+"ph:June 2025 ma chemistry practical journal vishe shu lakhyu hatu": [],
+"ph:June 2025 madhe CET form baddal kay lihile hote": [],
+"ph:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili": [],
 "ph:KSRTC ticket cancel cheythal refund kittumo": [],
 "ph:Kerala fish curry with kudampuli": [],
+"ph:Munnar trip budget ethra aakum": [],
 "ph:apa yang kucatat tentang jadwal ujian bulan Maret 2025": [],
 "ph:atm card block aadre bank shakhege hogbeka": [],
 "ph:berkas utk daftar beasiswa apa aja yg dibutuhin": [],
@@ -4319,15 +4550,18 @@
 "ph:biryani recipe": [],
 "ph:bonsai pruning schedule": [],
 "ph:cache that throws out the least recently used entry": [],
+"ph:college loi jowa city bus r timing ki": [],
 "ph:conditions for processes getting stuck waiting on each other forever": [],
 "ph:dasaima ghar jana bus ko tikat": [],
 "ph:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
+"ph:focus timer app ma padhne time kasari herne": [],
 "ph:git rebase 冲突": [],
 "ph:good answer for tell me about yourself": [],
 "ph:graph BFS DFS hindi mein": [],
 "ph:gym workout thudakkakkarkku": [],
 "ph:hailmet kitne ka milega": [],
 "ph:hostel er bhara kobe dite hobe": [],
+"ph:hostel gate kete tara re bandha hue": [],
 "ph:how do I pick items to get the most value without crossing a weight limit": [],
 "ph:how much do I earn per hour at the cafe job": [],
 "ph:how to make basil pork stir fry": [],
@@ -4335,6 +4569,7 @@
 "ph:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "ph:innale njan enthokke kandu": [],
 "ph:internship certificate mail la eppadi ketkanum": [],
+"ph:kal ke liye gym aur DSA ka plan kya hai": [],
 "ph:kit chakar phteas kanit vithyea chun thngai chan": [],
 "ph:kottu hadaddi bittara kiyak kadala dammada": [],
 "ph:library book return korar last date kobe": [],
@@ -4348,18 +4583,22 @@
 "ph:pappu charu ela cheyali": [],
 "ph:phat bao nhieu neu tra sach thu vien tre": [],
 "ph:playbook": [],
+"ph:pune bus pass cha mahinyacha rate kiti": [],
 "ph:puttu recipe": [],
+"ph:rajya seva pariksha nu form ane fee kyare bharvi": [],
 "ph:ratiba ya basi la chuo asubuhi": [],
 "ph:recursion samjhao base case": [],
 "ph:rot me sai 38 ork gi mong": [],
 "ph:running plan for a complete beginner": [],
 "ph:sabarmati riverfront par sunday e kyare doudva jaiye chhie": [],
 "ph:sarson da saag nu kinni der pakauna chahida hai": [],
+"ph:scholarship form e ki ki kagoj lagbe": [],
 "ph:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "ph:semester padikkan ulla timetable": [],
 "ph:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "ph:siapa yang sapu halaman hari Senin": [],
 "ph:teaching amma to video call": [],
+"ph:thangaiyoda school uniform thaikka enna panrathu": [],
 "ph:the latest biryani video I watched": [],
 "ph:things to check before signing a rental agreement": [],
 "ph:tiền trọ đóng khi nào và đóng cho ai": [],
@@ -4428,6 +4667,70 @@
 "ph:數據庫索引": [],
 "ph:缓存穿透": [],
 "ph:虚拟内存缺页是怎么回事": [],
+"phon:ATM card block aagide yenu maadbeku:0": [],
+"phon:ATM card block aagide yenu maadbeku:1": [],
+"phon:ATM card block aagide yenu maadbeku:2": [],
+"phon:ATM card block aagide yenu maadbeku:3": [],
+"phon:ATM card block aagide yenu maadbeku:4": [],
+"phon:August 2025 e baba r oshudh niye ki likhechilam:0": [],
+"phon:August 2025 e baba r oshudh niye ki likhechilam:1": [],
+"phon:August 2025 e baba r oshudh niye ki likhechilam:2": [],
+"phon:August 2025 e baba r oshudh niye ki likhechilam:3": [],
+"phon:August 2025 e baba r oshudh niye ki likhechilam:4": [],
+"phon:August 2025 e baba r oshudh niye ki likhechilam:5": [],
+"phon:August 2025 e baba r oshudh niye ki likhechilam:6": [],
+"phon:August 2025 e baba r oshudh niye ki likhechilam:7": [],
+"phon:August 2025 e baba r oshudh niye ki likhechilam:8": [],
+"phon:December 2025 la optics refraction pathi enna ezhuthinen:0": [],
+"phon:December 2025 la optics refraction pathi enna ezhuthinen:1": [],
+"phon:December 2025 la optics refraction pathi enna ezhuthinen:2": [],
+"phon:December 2025 la optics refraction pathi enna ezhuthinen:3": [],
+"phon:December 2025 la optics refraction pathi enna ezhuthinen:4": [],
+"phon:December 2025 la optics refraction pathi enna ezhuthinen:5": [],
+"phon:December 2025 la optics refraction pathi enna ezhuthinen:6": [],
+"phon:ER diagram lo entity ni emi shape tho chupinchali:0": [],
+"phon:ER diagram lo entity ni emi shape tho chupinchali:1": [],
+"phon:ER diagram lo entity ni emi shape tho chupinchali:2": [],
+"phon:ER diagram lo entity ni emi shape tho chupinchali:3": [],
+"phon:ER diagram lo entity ni emi shape tho chupinchali:4": [],
+"phon:ER diagram lo entity ni emi shape tho chupinchali:5": [],
+"phon:ER diagram lo entity ni emi shape tho chupinchali:6": [],
+"phon:ER diagram lo entity ni emi shape tho chupinchali:7": [],
+"phon:ER diagram lo entity ni emi shape tho chupinchali:8": [],
+"phon:JavaScript array ch push te unshift ch ki farak hai:0": [],
+"phon:JavaScript array ch push te unshift ch ki farak hai:1": [],
+"phon:JavaScript array ch push te unshift ch ki farak hai:2": [],
+"phon:JavaScript array ch push te unshift ch ki farak hai:3": [],
+"phon:JavaScript array ch push te unshift ch ki farak hai:4": [],
+"phon:JavaScript array ch push te unshift ch ki farak hai:5": [],
+"phon:JavaScript array ch push te unshift ch ki farak hai:6": [],
+"phon:JavaScript array ch push te unshift ch ki farak hai:7": [],
+"phon:JavaScript array ch push te unshift ch ki farak hai:8": [],
+"phon:June 2025 ma chemistry practical journal vishe shu lakhyu hatu:0": [],
+"phon:June 2025 ma chemistry practical journal vishe shu lakhyu hatu:1": [],
+"phon:June 2025 ma chemistry practical journal vishe shu lakhyu hatu:2": [],
+"phon:June 2025 ma chemistry practical journal vishe shu lakhyu hatu:3": [],
+"phon:June 2025 ma chemistry practical journal vishe shu lakhyu hatu:4": [],
+"phon:June 2025 ma chemistry practical journal vishe shu lakhyu hatu:5": [],
+"phon:June 2025 ma chemistry practical journal vishe shu lakhyu hatu:6": [],
+"phon:June 2025 ma chemistry practical journal vishe shu lakhyu hatu:7": [],
+"phon:June 2025 madhe CET form baddal kay lihile hote:0": [],
+"phon:June 2025 madhe CET form baddal kay lihile hote:1": [],
+"phon:June 2025 madhe CET form baddal kay lihile hote:2": [],
+"phon:June 2025 madhe CET form baddal kay lihile hote:3": [],
+"phon:June 2025 madhe CET form baddal kay lihile hote:4": [],
+"phon:June 2025 madhe CET form baddal kay lihile hote:5": [],
+"phon:June 2025 madhe CET form baddal kay lihile hote:6": [],
+"phon:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili:0": [],
+"phon:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili:1": [],
+"phon:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili:2": [],
+"phon:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili:3": [],
+"phon:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili:4": [],
+"phon:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili:5": [],
+"phon:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili:6": [],
+"phon:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili:7": [],
+"phon:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili:8": [],
+"phon:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili:9": [],
 "phon:KSRTC ticket cancel cheythal refund kittumo:0": [],
 "phon:KSRTC ticket cancel cheythal refund kittumo:1": [],
 "phon:KSRTC ticket cancel cheythal refund kittumo:2": [],
@@ -4438,6 +4741,11 @@
 "phon:Kerala fish curry with kudampuli:1": [],
 "phon:Kerala fish curry with kudampuli:2": [],
 "phon:Kerala fish curry with kudampuli:3": [],
+"phon:Munnar trip budget ethra aakum:0": [],
+"phon:Munnar trip budget ethra aakum:1": [],
+"phon:Munnar trip budget ethra aakum:2": [],
+"phon:Munnar trip budget ethra aakum:3": [],
+"phon:Munnar trip budget ethra aakum:4": [],
 "phon:apa yang kucatat tentang jadwal ujian bulan Maret 2025:0": [],
 "phon:apa yang kucatat tentang jadwal ujian bulan Maret 2025:1": [],
 "phon:apa yang kucatat tentang jadwal ujian bulan Maret 2025:2": [],
@@ -4472,6 +4780,14 @@
 "phon:cache that throws out the least recently used entry:4": [],
 "phon:cache that throws out the least recently used entry:5": [],
 "phon:cache that throws out the least recently used entry:6": [],
+"phon:college loi jowa city bus r timing ki:0": [],
+"phon:college loi jowa city bus r timing ki:1": [],
+"phon:college loi jowa city bus r timing ki:2": [],
+"phon:college loi jowa city bus r timing ki:3": [],
+"phon:college loi jowa city bus r timing ki:4": [],
+"phon:college loi jowa city bus r timing ki:5": [],
+"phon:college loi jowa city bus r timing ki:6": [],
+"phon:college loi jowa city bus r timing ki:7": [],
 "phon:conditions for processes getting stuck waiting on each other forever:0": [],
 "phon:conditions for processes getting stuck waiting on each other forever:1": [],
 "phon:conditions for processes getting stuck waiting on each other forever:2": [],
@@ -4491,6 +4807,13 @@
 "phon:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:2": [],
 "phon:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:3": [],
 "phon:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:4": [],
+"phon:focus timer app ma padhne time kasari herne:0": [],
+"phon:focus timer app ma padhne time kasari herne:1": [],
+"phon:focus timer app ma padhne time kasari herne:2": [],
+"phon:focus timer app ma padhne time kasari herne:3": [],
+"phon:focus timer app ma padhne time kasari herne:4": [],
+"phon:focus timer app ma padhne time kasari herne:5": [],
+"phon:focus timer app ma padhne time kasari herne:6": [],
 "phon:git rebase 冲突:0": [],
 "phon:git rebase 冲突:1": [],
 "phon:good answer for tell me about yourself:0": [],
@@ -4513,6 +4836,11 @@
 "phon:hostel er bhara kobe dite hobe:2": [],
 "phon:hostel er bhara kobe dite hobe:3": [],
 "phon:hostel er bhara kobe dite hobe:4": [],
+"phon:hostel gate kete tara re bandha hue:0": [],
+"phon:hostel gate kete tara re bandha hue:1": [],
+"phon:hostel gate kete tara re bandha hue:2": [],
+"phon:hostel gate kete tara re bandha hue:3": [],
+"phon:hostel gate kete tara re bandha hue:4": [],
 "phon:how do I pick items to get the most value without crossing a weight limit:0": [],
 "phon:how do I pick items to get the most value without crossing a weight limit:1": [],
 "phon:how do I pick items to get the most value without crossing a weight limit:2": [],
@@ -4553,6 +4881,15 @@
 "phon:internship certificate mail la eppadi ketkanum:2": [],
 "phon:internship certificate mail la eppadi ketkanum:3": [],
 "phon:internship certificate mail la eppadi ketkanum:4": [],
+"phon:kal ke liye gym aur DSA ka plan kya hai:0": [],
+"phon:kal ke liye gym aur DSA ka plan kya hai:1": [],
+"phon:kal ke liye gym aur DSA ka plan kya hai:2": [],
+"phon:kal ke liye gym aur DSA ka plan kya hai:3": [],
+"phon:kal ke liye gym aur DSA ka plan kya hai:4": [],
+"phon:kal ke liye gym aur DSA ka plan kya hai:5": [],
+"phon:kal ke liye gym aur DSA ka plan kya hai:6": [],
+"phon:kal ke liye gym aur DSA ka plan kya hai:7": [],
+"phon:kal ke liye gym aur DSA ka plan kya hai:8": [],
 "phon:kit chakar phteas kanit vithyea chun thngai chan:0": [],
 "phon:kit chakar phteas kanit vithyea chun thngai chan:1": [],
 "phon:kit chakar phteas kanit vithyea chun thngai chan:2": [],
@@ -4621,8 +4958,21 @@
 "phon:phat bao nhieu neu tra sach thu vien tre:3": [],
 "phon:phat bao nhieu neu tra sach thu vien tre:4": [],
 "phon:playbook:0": [],
+"phon:pune bus pass cha mahinyacha rate kiti:0": [],
+"phon:pune bus pass cha mahinyacha rate kiti:1": [],
+"phon:pune bus pass cha mahinyacha rate kiti:2": [],
+"phon:pune bus pass cha mahinyacha rate kiti:3": [],
+"phon:pune bus pass cha mahinyacha rate kiti:4": [],
+"phon:pune bus pass cha mahinyacha rate kiti:5": [],
 "phon:puttu recipe:0": [],
 "phon:puttu recipe:1": [],
+"phon:rajya seva pariksha nu form ane fee kyare bharvi:0": [],
+"phon:rajya seva pariksha nu form ane fee kyare bharvi:1": [],
+"phon:rajya seva pariksha nu form ane fee kyare bharvi:2": [],
+"phon:rajya seva pariksha nu form ane fee kyare bharvi:3": [],
+"phon:rajya seva pariksha nu form ane fee kyare bharvi:4": [],
+"phon:rajya seva pariksha nu form ane fee kyare bharvi:5": [],
+"phon:rajya seva pariksha nu form ane fee kyare bharvi:6": [],
 "phon:ratiba ya basi la chuo asubuhi:0": [],
 "phon:ratiba ya basi la chuo asubuhi:1": [],
 "phon:ratiba ya basi la chuo asubuhi:2": [],
@@ -4658,6 +5008,12 @@
 "phon:sarson da saag nu kinni der pakauna chahida hai:6": [],
 "phon:sarson da saag nu kinni der pakauna chahida hai:7": [],
 "phon:sarson da saag nu kinni der pakauna chahida hai:8": [],
+"phon:scholarship form e ki ki kagoj lagbe:0": [],
+"phon:scholarship form e ki ki kagoj lagbe:1": [],
+"phon:scholarship form e ki ki kagoj lagbe:2": [],
+"phon:scholarship form e ki ki kagoj lagbe:3": [],
+"phon:scholarship form e ki ki kagoj lagbe:4": [],
+"phon:scholarship form e ki ki kagoj lagbe:5": [],
 "phon:scholarship form ekata PDF eka upload karanna one size eka kiyada:0": [],
 "phon:scholarship form ekata PDF eka upload karanna one size eka kiyada:1": [],
 "phon:scholarship form ekata PDF eka upload karanna one size eka kiyada:2": [],
@@ -4680,6 +5036,11 @@
 "phon:teaching amma to video call:1": [],
 "phon:teaching amma to video call:2": [],
 "phon:teaching amma to video call:3": [],
+"phon:thangaiyoda school uniform thaikka enna panrathu:0": [],
+"phon:thangaiyoda school uniform thaikka enna panrathu:1": [],
+"phon:thangaiyoda school uniform thaikka enna panrathu:2": [],
+"phon:thangaiyoda school uniform thaikka enna panrathu:3": [],
+"phon:thangaiyoda school uniform thaikka enna panrathu:4": [],
 "phon:the latest biryani video I watched:0": [],
 "phon:the latest biryani video I watched:1": [],
 "phon:the latest biryani video I watched:2": [],
@@ -4945,6 +5306,40 @@
 "phon:විභාග සති වල පුස්තකාලය විවෘත වන වේලාවන් මොනවාද:6": [],
 "phon:විභාග සති වල පුස්තකාලය විවෘත වන වේලාවන් මොනවාද:7": [],
 "phon:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍:0": [],
+"phw:ATM card block aagide yenu maadbeku:1": [],
+"phw:ATM card block aagide yenu maadbeku:2": [],
+"phw:ATM card block aagide yenu maadbeku:4": [],
+"phw:August 2025 e baba r oshudh niye ki likhechilam:0": [],
+"phw:August 2025 e baba r oshudh niye ki likhechilam:1": [],
+"phw:August 2025 e baba r oshudh niye ki likhechilam:5": [],
+"phw:August 2025 e baba r oshudh niye ki likhechilam:8": [],
+"phw:December 2025 la optics refraction pathi enna ezhuthinen:0": [],
+"phw:December 2025 la optics refraction pathi enna ezhuthinen:1": [],
+"phw:December 2025 la optics refraction pathi enna ezhuthinen:3": [],
+"phw:December 2025 la optics refraction pathi enna ezhuthinen:4": [],
+"phw:December 2025 la optics refraction pathi enna ezhuthinen:5": [],
+"phw:December 2025 la optics refraction pathi enna ezhuthinen:6": [],
+"phw:ER diagram lo entity ni emi shape tho chupinchali:1": [],
+"phw:ER diagram lo entity ni emi shape tho chupinchali:3": [],
+"phw:ER diagram lo entity ni emi shape tho chupinchali:8": [],
+"phw:JavaScript array ch push te unshift ch ki farak hai:0": [],
+"phw:JavaScript array ch push te unshift ch ki farak hai:1": [],
+"phw:JavaScript array ch push te unshift ch ki farak hai:5": [],
+"phw:JavaScript array ch push te unshift ch ki farak hai:7": [],
+"phw:June 2025 ma chemistry practical journal vishe shu lakhyu hatu:1": [],
+"phw:June 2025 ma chemistry practical journal vishe shu lakhyu hatu:3": [],
+"phw:June 2025 ma chemistry practical journal vishe shu lakhyu hatu:4": [],
+"phw:June 2025 ma chemistry practical journal vishe shu lakhyu hatu:5": [],
+"phw:June 2025 ma chemistry practical journal vishe shu lakhyu hatu:7": [],
+"phw:June 2025 madhe CET form baddal kay lihile hote:1": [],
+"phw:June 2025 madhe CET form baddal kay lihile hote:3": [],
+"phw:June 2025 madhe CET form baddal kay lihile hote:5": [],
+"phw:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili:1": [],
+"phw:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili:4": [],
+"phw:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili:5": [],
+"phw:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili:6": [],
+"phw:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili:7": [],
+"phw:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili:9": [],
 "phw:KSRTC ticket cancel cheythal refund kittumo:0": [],
 "phw:KSRTC ticket cancel cheythal refund kittumo:1": [],
 "phw:KSRTC ticket cancel cheythal refund kittumo:2": [],
@@ -4954,6 +5349,10 @@
 "phw:Kerala fish curry with kudampuli:0": [],
 "phw:Kerala fish curry with kudampuli:2": [],
 "phw:Kerala fish curry with kudampuli:3": [],
+"phw:Munnar trip budget ethra aakum:0": [],
+"phw:Munnar trip budget ethra aakum:1": [],
+"phw:Munnar trip budget ethra aakum:2": [],
+"phw:Munnar trip budget ethra aakum:4": [],
 "phw:apa yang kucatat tentang jadwal ujian bulan Maret 2025:0": [],
 "phw:apa yang kucatat tentang jadwal ujian bulan Maret 2025:1": [],
 "phw:apa yang kucatat tentang jadwal ujian bulan Maret 2025:2": [],
@@ -4982,6 +5381,9 @@
 "phw:cache that throws out the least recently used entry:4": [],
 "phw:cache that throws out the least recently used entry:5": [],
 "phw:cache that throws out the least recently used entry:6": [],
+"phw:college loi jowa city bus r timing ki:0": [],
+"phw:college loi jowa city bus r timing ki:3": [],
+"phw:college loi jowa city bus r timing ki:6": [],
 "phw:conditions for processes getting stuck waiting on each other forever:0": [],
 "phw:conditions for processes getting stuck waiting on each other forever:1": [],
 "phw:conditions for processes getting stuck waiting on each other forever:2": [],
@@ -4994,6 +5396,10 @@
 "phw:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:2": [],
 "phw:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:3": [],
 "phw:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:4": [],
+"phw:focus timer app ma padhne time kasari herne:0": [],
+"phw:focus timer app ma padhne time kasari herne:1": [],
+"phw:focus timer app ma padhne time kasari herne:4": [],
+"phw:focus timer app ma padhne time kasari herne:6": [],
 "phw:git rebase 冲突:1": [],
 "phw:good answer for tell me about yourself:1": [],
 "phw:good answer for tell me about yourself:2": [],
@@ -5006,6 +5412,8 @@
 "phw:hailmet kitne ka milega:1": [],
 "phw:hailmet kitne ka milega:3": [],
 "phw:hostel er bhara kobe dite hobe:0": [],
+"phw:hostel gate kete tara re bandha hue:0": [],
+"phw:hostel gate kete tara re bandha hue:3": [],
 "phw:how do I pick items to get the most value without crossing a weight limit:0": [],
 "phw:how do I pick items to get the most value without crossing a weight limit:1": [],
 "phw:how do I pick items to get the most value without crossing a weight limit:3": [],
@@ -5035,6 +5443,7 @@
 "phw:internship certificate mail la eppadi ketkanum:1": [],
 "phw:internship certificate mail la eppadi ketkanum:2": [],
 "phw:internship certificate mail la eppadi ketkanum:4": [],
+"phw:kal ke liye gym aur DSA ka plan kya hai:6": [],
 "phw:kit chakar phteas kanit vithyea chun thngai chan:1": [],
 "phw:kit chakar phteas kanit vithyea chun thngai chan:2": [],
 "phw:kit chakar phteas kanit vithyea chun thngai chan:3": [],
@@ -5073,7 +5482,12 @@
 "phw:pappu charu ela cheyali:3": [],
 "phw:phat bao nhieu neu tra sach thu vien tre:4": [],
 "phw:playbook:0": [],
+"phw:pune bus pass cha mahinyacha rate kiti:4": [],
 "phw:puttu recipe:1": [],
+"phw:rajya seva pariksha nu form ane fee kyare bharvi:0": [],
+"phw:rajya seva pariksha nu form ane fee kyare bharvi:2": [],
+"phw:rajya seva pariksha nu form ane fee kyare bharvi:4": [],
+"phw:rajya seva pariksha nu form ane fee kyare bharvi:6": [],
 "phw:ratiba ya basi la chuo asubuhi:0": [],
 "phw:ratiba ya basi la chuo asubuhi:1": [],
 "phw:ratiba ya basi la chuo asubuhi:3": [],
@@ -5092,6 +5506,10 @@
 "phw:sarson da saag nu kinni der pakauna chahida hai:4": [],
 "phw:sarson da saag nu kinni der pakauna chahida hai:6": [],
 "phw:sarson da saag nu kinni der pakauna chahida hai:7": [],
+"phw:scholarship form e ki ki kagoj lagbe:0": [],
+"phw:scholarship form e ki ki kagoj lagbe:1": [],
+"phw:scholarship form e ki ki kagoj lagbe:4": [],
+"phw:scholarship form e ki ki kagoj lagbe:5": [],
 "phw:scholarship form ekata PDF eka upload karanna one size eka kiyada:0": [],
 "phw:scholarship form ekata PDF eka upload karanna one size eka kiyada:1": [],
 "phw:scholarship form ekata PDF eka upload karanna one size eka kiyada:3": [],
@@ -5108,6 +5526,11 @@
 "phw:siapa yang sapu halaman hari Senin:3": [],
 "phw:teaching amma to video call:0": [],
 "phw:teaching amma to video call:2": [],
+"phw:thangaiyoda school uniform thaikka enna panrathu:0": [],
+"phw:thangaiyoda school uniform thaikka enna panrathu:1": [],
+"phw:thangaiyoda school uniform thaikka enna panrathu:2": [],
+"phw:thangaiyoda school uniform thaikka enna panrathu:3": [],
+"phw:thangaiyoda school uniform thaikka enna panrathu:4": [],
 "phw:the latest biryani video I watched:0": [],
 "phw:the latest biryani video I watched:1": [],
 "phw:the latest biryani video I watched:2": [],
@@ -5493,6 +5916,8 @@
 "n-as-014",
 "n-as-015",
 "n-as-016",
+"n-as-r01",
+"n-as-r02",
 "n-bn-001",
 "n-bn-002",
 "n-bn-003",
@@ -5509,6 +5934,8 @@
 "n-bn-014",
 "n-bn-015",
 "n-bn-016",
+"n-bn-r01",
+"n-bn-r02",
 "n-en-001",
 "n-en-002",
 "n-en-003",
@@ -5620,6 +6047,8 @@
 "n-gu-014",
 "n-gu-015",
 "n-gu-016",
+"n-gu-r01",
+"n-gu-r02",
 "n-hi-001",
 "n-hi-002",
 "n-hi-003",
@@ -5710,6 +6139,8 @@
 "n-kn-014",
 "n-kn-015",
 "n-kn-016",
+"n-kn-r01",
+"n-kn-r02",
 "n-ml-001",
 "n-ml-002",
 "n-ml-003",
@@ -5756,6 +6187,8 @@
 "n-mr-014",
 "n-mr-015",
 "n-mr-016",
+"n-mr-r01",
+"n-mr-r02",
 "n-my-001",
 "n-my-002",
 "n-my-003",
@@ -5788,6 +6221,8 @@
 "n-ne-014",
 "n-ne-015",
 "n-ne-016",
+"n-ne-r01",
+"n-ne-r02",
 "n-or-001",
 "n-or-002",
 "n-or-003",
@@ -5804,6 +6239,8 @@
 "n-or-014",
 "n-or-015",
 "n-or-016",
+"n-or-r01",
+"n-or-r02",
 "n-pa-001",
 "n-pa-002",
 "n-pa-003",
@@ -5820,6 +6257,8 @@
 "n-pa-014",
 "n-pa-015",
 "n-pa-016",
+"n-pa-r01",
+"n-pa-r02",
 "n-si-001",
 "n-si-002",
 "n-si-003",
@@ -5868,6 +6307,8 @@
 "n-ta-014",
 "n-ta-015",
 "n-ta-016",
+"n-ta-r01",
+"n-ta-r02",
 "n-te-001",
 "n-te-002",
 "n-te-003",
@@ -5884,6 +6325,8 @@
 "n-te-014",
 "n-te-015",
 "n-te-016",
+"n-te-r01",
+"n-te-r02",
 "n-th-001",
 "n-th-002",
 "n-th-003",
@@ -6094,8 +6537,17 @@
 "wiki-live"
 ],
 "problems": [],
+"problems:ATM card block aagide yenu maadbeku": [],
+"problems:August 2025 e baba r oshudh niye ki likhechilam": [],
+"problems:December 2025 la optics refraction pathi enna ezhuthinen": [],
+"problems:ER diagram lo entity ni emi shape tho chupinchali": [],
+"problems:JavaScript array ch push te unshift ch ki farak hai": [],
+"problems:June 2025 ma chemistry practical journal vishe shu lakhyu hatu": [],
+"problems:June 2025 madhe CET form baddal kay lihile hote": [],
+"problems:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili": [],
 "problems:KSRTC ticket cancel cheythal refund kittumo": [],
 "problems:Kerala fish curry with kudampuli": [],
+"problems:Munnar trip budget ethra aakum": [],
 "problems:apa yang kucatat tentang jadwal ujian bulan Maret 2025": [],
 "problems:atm card block aadre bank shakhege hogbeka": [],
 "problems:berkas utk daftar beasiswa apa aja yg dibutuhin": [],
@@ -6103,15 +6555,18 @@
 "problems:biryani recipe": [],
 "problems:bonsai pruning schedule": [],
 "problems:cache that throws out the least recently used entry": [],
+"problems:college loi jowa city bus r timing ki": [],
 "problems:conditions for processes getting stuck waiting on each other forever": [],
 "problems:dasaima ghar jana bus ko tikat": [],
 "problems:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
+"problems:focus timer app ma padhne time kasari herne": [],
 "problems:git rebase 冲突": [],
 "problems:good answer for tell me about yourself": [],
 "problems:graph BFS DFS hindi mein": [],
 "problems:gym workout thudakkakkarkku": [],
 "problems:hailmet kitne ka milega": [],
 "problems:hostel er bhara kobe dite hobe": [],
+"problems:hostel gate kete tara re bandha hue": [],
 "problems:how do I pick items to get the most value without crossing a weight limit": [],
 "problems:how much do I earn per hour at the cafe job": [],
 "problems:how to make basil pork stir fry": [],
@@ -6119,6 +6574,7 @@
 "problems:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "problems:innale njan enthokke kandu": [],
 "problems:internship certificate mail la eppadi ketkanum": [],
+"problems:kal ke liye gym aur DSA ka plan kya hai": [],
 "problems:kit chakar phteas kanit vithyea chun thngai chan": [],
 "problems:kottu hadaddi bittara kiyak kadala dammada": [],
 "problems:library book return korar last date kobe": [],
@@ -6132,18 +6588,22 @@
 "problems:pappu charu ela cheyali": [],
 "problems:phat bao nhieu neu tra sach thu vien tre": [],
 "problems:playbook": [],
+"problems:pune bus pass cha mahinyacha rate kiti": [],
 "problems:puttu recipe": [],
+"problems:rajya seva pariksha nu form ane fee kyare bharvi": [],
 "problems:ratiba ya basi la chuo asubuhi": [],
 "problems:recursion samjhao base case": [],
 "problems:rot me sai 38 ork gi mong": [],
 "problems:running plan for a complete beginner": [],
 "problems:sabarmati riverfront par sunday e kyare doudva jaiye chhie": [],
 "problems:sarson da saag nu kinni der pakauna chahida hai": [],
+"problems:scholarship form e ki ki kagoj lagbe": [],
 "problems:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "problems:semester padikkan ulla timetable": [],
 "problems:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "problems:siapa yang sapu halaman hari Senin": [],
 "problems:teaching amma to video call": [],
+"problems:thangaiyoda school uniform thaikka enna panrathu": [],
 "problems:the latest biryani video I watched": [],
 "problems:things to check before signing a rental agreement": [],
 "problems:tiền trọ đóng khi nào và đóng cho ai": [],
@@ -6332,183 +6792,191 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bn-001": {
+"read:n-as-r01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bn-008": {
+"read:n-bn-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bn-015": {
+"read:n-bn-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-006": {
+"read:n-en-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-013": {
+"read:n-en-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-020": {
+"read:n-en-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-027": {
+"read:n-en-023": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-034": {
+"read:n-en-030": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-041": {
+"read:n-en-037": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-048": {
+"read:n-en-044": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-055": {
+"read:n-en-051": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-bn-01": {
+"read:n-en-058": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-my-01": {
+"read:n-en-id-01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-te-01": {
+"read:n-en-pa-01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-fa-004": {
+"read:n-en-vi-01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-fa-011": {
+"read:n-fa-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-gu-002": {
+"read:n-fa-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-gu-009": {
+"read:n-gu-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-gu-016": {
+"read:n-gu-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-007": {
+"read:n-hi-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-014": {
+"read:n-hi-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-021": {
+"read:n-hi-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-028": {
+"read:n-hi-022": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-id-003": {
+"read:n-hi-029": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-id-010": {
+"read:n-id-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-id-aff-001": {
+"read:n-id-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-id-aff-008": {
+"read:n-id-aff-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-km-005": {
+"read:n-id-aff-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-km-012": {
+"read:n-km-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kn-003": {
+"read:n-km-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kn-010": {
+"read:n-kn-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-001": {
+"read:n-kn-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-008": {
+"read:n-kn-r02": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-015": {
+"read:n-ml-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-022": {
+"read:n-ml-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-029": {
+"read:n-ml-021": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mr-006": {
+"read:n-ml-028": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mr-013": {
+"read:n-mr-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-my-004": {
+"read:n-mr-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-my-011": {
+"read:n-my-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ne-002": {
+"read:n-my-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ne-009": {
+"read:n-my-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ne-016": {
+"read:n-ne-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-or-007": {
+"read:n-ne-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-or-014": {
+"read:n-or-002": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-or-009": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-or-016": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -6520,83 +6988,87 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-si-003": {
+"read:n-si-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-si-010": {
+"read:n-si-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-sw-001": {
+"read:n-si-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-sw-008": {
+"read:n-sw-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-sw-015": {
+"read:n-sw-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ta-006": {
+"read:n-ta-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ta-013": {
+"read:n-ta-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-te-004": {
+"read:n-ta-r02": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-te-011": {
+"read:n-te-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-th-002": {
+"read:n-te-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-th-009": {
+"read:n-th-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-th-016": {
+"read:n-th-010": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ur-007": {
+"read:n-ur-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ur-014": {
+"read:n-ur-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-vi-005": {
+"read:n-ur-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-vi-012": {
+"read:n-vi-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zh-003": {
+"read:n-vi-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zh-010": {
+"read:n-zh-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zh-017": {
+"read:n-zh-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zht-04": {
+"read:n-zh-018": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-zht-05": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -6632,79 +7104,79 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-002": {
+"read:v-hs-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-009": {
+"read:v-hs-010": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-016": {
+"read:v-hs-017": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-023": {
+"read:v-hs-024": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-030": {
+"read:v-web-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-web-007": {
+"read:v-web-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-web-014": {
+"read:v-web-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-001": {
+"read:v-yt-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-008": {
+"read:v-yt-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-015": {
+"read:v-yt-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-022": {
+"read:v-yt-023": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-029": {
+"read:v-yt-030": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-036": {
+"read:v-yt-037": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-043": {
+"read:v-yt-044": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-050": {
+"read:v-yt-051": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-057": {
+"read:v-yt-058": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-064": {
+"read:v-yt-065": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-071": {
+"read:v-yt-072": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-078": {
+"read:v-yt-079": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -6760,8 +7232,17 @@
 "recall:അമ്മയുടെ തൈറോയ്ഡ് പരിശോധന": [],
 "recall:പുട്ട് എങ്ങനെ ഉണ്ടാക്കാം": [],
 "recall:മീൻ കറിക്ക് എത്ര കുടംപുളി ഇടണം": [],
+"related:ATM card block aagide yenu maadbeku": [],
+"related:August 2025 e baba r oshudh niye ki likhechilam": [],
+"related:December 2025 la optics refraction pathi enna ezhuthinen": [],
+"related:ER diagram lo entity ni emi shape tho chupinchali": [],
+"related:JavaScript array ch push te unshift ch ki farak hai": [],
+"related:June 2025 ma chemistry practical journal vishe shu lakhyu hatu": [],
+"related:June 2025 madhe CET form baddal kay lihile hote": [],
+"related:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili": [],
 "related:KSRTC ticket cancel cheythal refund kittumo": [],
 "related:Kerala fish curry with kudampuli": [],
+"related:Munnar trip budget ethra aakum": [],
 "related:apa yang kucatat tentang jadwal ujian bulan Maret 2025": [],
 "related:atm card block aadre bank shakhege hogbeka": [],
 "related:berkas utk daftar beasiswa apa aja yg dibutuhin": [],
@@ -6769,15 +7250,18 @@
 "related:biryani recipe": [],
 "related:bonsai pruning schedule": [],
 "related:cache that throws out the least recently used entry": [],
+"related:college loi jowa city bus r timing ki": [],
 "related:conditions for processes getting stuck waiting on each other forever": [],
 "related:dasaima ghar jana bus ko tikat": [],
 "related:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
+"related:focus timer app ma padhne time kasari herne": [],
 "related:git rebase 冲突": [],
 "related:good answer for tell me about yourself": [],
 "related:graph BFS DFS hindi mein": [],
 "related:gym workout thudakkakkarkku": [],
 "related:hailmet kitne ka milega": [],
 "related:hostel er bhara kobe dite hobe": [],
+"related:hostel gate kete tara re bandha hue": [],
 "related:how do I pick items to get the most value without crossing a weight limit": [],
 "related:how much do I earn per hour at the cafe job": [],
 "related:how to make basil pork stir fry": [],
@@ -6785,6 +7269,7 @@
 "related:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "related:innale njan enthokke kandu": [],
 "related:internship certificate mail la eppadi ketkanum": [],
+"related:kal ke liye gym aur DSA ka plan kya hai": [],
 "related:kit chakar phteas kanit vithyea chun thngai chan": [],
 "related:kottu hadaddi bittara kiyak kadala dammada": [],
 "related:library book return korar last date kobe": [],
@@ -6798,18 +7283,22 @@
 "related:pappu charu ela cheyali": [],
 "related:phat bao nhieu neu tra sach thu vien tre": [],
 "related:playbook": [],
+"related:pune bus pass cha mahinyacha rate kiti": [],
 "related:puttu recipe": [],
+"related:rajya seva pariksha nu form ane fee kyare bharvi": [],
 "related:ratiba ya basi la chuo asubuhi": [],
 "related:recursion samjhao base case": [],
 "related:rot me sai 38 ork gi mong": [],
 "related:running plan for a complete beginner": [],
 "related:sabarmati riverfront par sunday e kyare doudva jaiye chhie": [],
 "related:sarson da saag nu kinni der pakauna chahida hai": [],
+"related:scholarship form e ki ki kagoj lagbe": [],
 "related:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "related:semester padikkan ulla timetable": [],
 "related:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "related:siapa yang sapu halaman hari Senin": [],
 "related:teaching amma to video call": [],
+"related:thangaiyoda school uniform thaikka enna panrathu": [],
 "related:the latest biryani video I watched": [],
 "related:things to check before signing a rental agreement": [],
 "related:tiền trọ đóng khi nào và đóng cho ai": [],
@@ -6890,12 +7379,48 @@
 [],
 []
 ],
-"stats": 767,
+"stats": 787,
+"title:ATM card block aagide yenu maadbeku": [
+[],
+[]
+],
+"title:August 2025 e baba r oshudh niye ki likhechilam": [
+[],
+[]
+],
+"title:December 2025 la optics refraction pathi enna ezhuthinen": [
+[],
+[]
+],
+"title:ER diagram lo entity ni emi shape tho chupinchali": [
+[],
+[]
+],
+"title:JavaScript array ch push te unshift ch ki farak hai": [
+[],
+[]
+],
+"title:June 2025 ma chemistry practical journal vishe shu lakhyu hatu": [
+[],
+[]
+],
+"title:June 2025 madhe CET form baddal kay lihile hote": [
+[],
+[]
+],
+"title:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili": [
+[],
+[]
+],
 "title:KSRTC ticket cancel cheythal refund kittumo": [
 [],
 []
 ],
 "title:Kerala fish curry with kudampuli": [
+[],
+[]
+],
+"title:Munnar trip budget ethra aakum": [
 [],
 []
 ],
@@ -6927,6 +7452,10 @@
 [],
 []
 ],
+"title:college loi jowa city bus r timing ki": [
+[],
+[]
+],
 "title:conditions for processes getting stuck waiting on each other forever": [
 [],
 []
@@ -6936,6 +7465,10 @@
 []
 ],
 "title:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [
+[],
+[]
+],
+"title:focus timer app ma padhne time kasari herne": [
 [],
 []
 ],
@@ -6960,6 +7493,10 @@
 []
 ],
 "title:hostel er bhara kobe dite hobe": [
+[],
+[]
+],
+"title:hostel gate kete tara re bandha hue": [
 [],
 []
 ],
@@ -6988,6 +7525,10 @@
 []
 ],
 "title:internship certificate mail la eppadi ketkanum": [
+[],
+[]
+],
+"title:kal ke liye gym aur DSA ka plan kya hai": [
 [],
 []
 ],
@@ -7043,7 +7584,15 @@
 [],
 []
 ],
+"title:pune bus pass cha mahinyacha rate kiti": [
+[],
+[]
+],
 "title:puttu recipe": [
+[],
+[]
+],
+"title:rajya seva pariksha nu form ane fee kyare bharvi": [
 [],
 []
 ],
@@ -7071,6 +7620,10 @@
 [],
 []
 ],
+"title:scholarship form e ki ki kagoj lagbe": [
+[],
+[]
+],
 "title:scholarship form ekata PDF eka upload karanna one size eka kiyada": [
 [],
 []
@@ -7088,6 +7641,10 @@
 []
 ],
 "title:teaching amma to video call": [
+[],
+[]
+],
+"title:thangaiyoda school uniform thaikka enna panrathu": [
 [],
 []
 ],
@@ -7393,6 +7950,14 @@
 0.6931471805599453
 ],
 [
+"aagide",
+0.6931471805599453
+],
+[
+"aakum",
+0.6931471805599453
+],
+[
 "about",
 0.6931471805599453
 ],
@@ -7425,6 +7990,14 @@
 0.6931471805599453
 ],
 [
+"app",
+0.6931471805599453
+],
+[
+"array",
+0.6931471805599453
+],
+[
 "asubuhi",
 0.6931471805599453
 ],
@@ -7433,11 +8006,27 @@
 0.6931471805599453
 ],
 [
+"august",
+0.6931471805599453
+],
+[
+"aur",
+0.6931471805599453
+],
+[
 "baba",
 0.6931471805599453
 ],
 [
+"baddal",
+0.6931471805599453
+],
+[
 "badhaye",
+0.6931471805599453
+],
+[
+"bandha",
 0.6931471805599453
 ],
 [
@@ -7497,6 +8086,10 @@
 0.6931471805599453
 ],
 [
+"bharvi",
+0.6931471805599453
+],
+[
 "bike",
 0.6931471805599453
 ],
@@ -7522,6 +8115,10 @@
 ],
 [
 "buat",
+0.6931471805599453
+],
+[
+"budget",
 0.6931471805599453
 ],
 [
@@ -7569,6 +8166,14 @@
 0.6931471805599453
 ],
 [
+"cet",
+0.6931471805599453
+],
+[
+"cha",
+0.6931471805599453
+],
+[
 "chahida",
 0.6931471805599453
 ],
@@ -7586,6 +8191,10 @@
 ],
 [
 "check",
+0.6931471805599453
+],
+[
+"chemistry",
 0.6931471805599453
 ],
 [
@@ -7610,6 +8219,18 @@
 ],
 [
 "chuo",
+0.6931471805599453
+],
+[
+"chupinchali",
+0.6931471805599453
+],
+[
+"city",
+0.6931471805599453
+],
+[
+"college",
 0.6931471805599453
 ],
 [
@@ -7673,11 +8294,19 @@
 0.6931471805599453
 ],
 [
+"december",
+0.6931471805599453
+],
+[
 "der",
 0.6931471805599453
 ],
 [
 "dfs",
+0.6931471805599453
+],
+[
+"diagram",
 0.6931471805599453
 ],
 [
@@ -7698,6 +8327,10 @@
 ],
 [
 "driving",
+0.6931471805599453
+],
+[
+"dsa",
 0.6931471805599453
 ],
 [
@@ -7729,7 +8362,19 @@
 0.6931471805599453
 ],
 [
+"emi",
+0.6931471805599453
+],
+[
+"enna",
+0.6931471805599453
+],
+[
 "enthokke",
+0.6931471805599453
+],
+[
+"entity",
 0.6931471805599453
 ],
 [
@@ -7741,7 +8386,19 @@
 0.6931471805599453
 ],
 [
+"ethra",
+0.6931471805599453
+],
+[
+"ezhuthinen",
+0.6931471805599453
+],
+[
 "fail",
+0.6931471805599453
+],
+[
+"farak",
 0.6931471805599453
 ],
 [
@@ -7757,6 +8414,10 @@
 0.6931471805599453
 ],
 [
+"focu",
+0.6931471805599453
+],
+[
 "forever",
 0.6931471805599453
 ],
@@ -7766,6 +8427,10 @@
 ],
 [
 "fry",
+0.6931471805599453
+],
+[
+"gate",
 0.6931471805599453
 ],
 [
@@ -7821,6 +8486,14 @@
 0.6931471805599453
 ],
 [
+"hatu",
+0.6931471805599453
+],
+[
+"herne",
+0.6931471805599453
+],
+[
 "hindi",
 0.6931471805599453
 ],
@@ -7837,7 +8510,15 @@
 0.6931471805599453
 ],
 [
+"hote",
+0.6931471805599453
+],
+[
 "hour",
+0.6931471805599453
+],
+[
+"hue",
 0.6931471805599453
 ],
 [
@@ -7873,7 +8554,27 @@
 0.6931471805599453
 ],
 [
+"javascript",
+0.6931471805599453
+],
+[
+"jibara",
+0.6931471805599453
+],
+[
 "job",
+0.6931471805599453
+],
+[
+"journal",
+0.6931471805599453
+],
+[
+"jowa",
+0.6931471805599453
+],
+[
+"june",
 0.6931471805599453
 ],
 [
@@ -7885,7 +8586,19 @@
 0.6931471805599453
 ],
 [
+"kagoj",
+0.6931471805599453
+],
+[
 "kaise",
+0.6931471805599453
+],
+[
+"kal",
+0.6931471805599453
+],
+[
+"kana",
 0.6931471805599453
 ],
 [
@@ -7901,11 +8614,27 @@
 0.6931471805599453
 ],
 [
+"kasari",
+0.6931471805599453
+],
+[
+"kathaa",
+0.6931471805599453
+],
+[
+"kay",
+0.6931471805599453
+],
+[
 "kazi",
 0.6931471805599453
 ],
 [
 "kerala",
+0.6931471805599453
+],
+[
+"kete",
 0.6931471805599453
 ],
 [
@@ -7922,6 +8651,10 @@
 ],
 [
 "kit",
+0.6931471805599453
+],
+[
+"kiti",
 0.6931471805599453
 ],
 [
@@ -7973,11 +8706,23 @@
 0.6931471805599453
 ],
 [
+"kya",
+0.6931471805599453
+],
+[
 "kyare",
 0.6931471805599453
 ],
 [
 "lab",
+0.6931471805599453
+],
+[
+"lagbe",
+0.6931471805599453
+],
+[
+"lakhyu",
 0.6931471805599453
 ],
 [
@@ -8005,6 +8750,10 @@
 0.6931471805599453
 ],
 [
+"lekhithili",
+0.6931471805599453
+],
+[
 "library",
 0.6931471805599453
 ],
@@ -8013,7 +8762,23 @@
 0.6931471805599453
 ],
 [
+"lihile",
+0.6931471805599453
+],
+[
+"likhechilam",
+0.6931471805599453
+],
+[
 "limit",
+0.6931471805599453
+],
+[
+"liye",
+0.6931471805599453
+],
+[
+"loi",
 0.6931471805599453
 ],
 [
@@ -8021,7 +8786,19 @@
 0.6931471805599453
 ],
 [
+"maadbeku",
+0.6931471805599453
+],
+[
+"madhe",
+0.6931471805599453
+],
+[
 "maelezo",
+0.6931471805599453
+],
+[
+"mahinyacha",
 0.6931471805599453
 ],
 [
@@ -8097,6 +8874,10 @@
 0.6931471805599453
 ],
 [
+"munnar",
+0.6931471805599453
+],
+[
 "neu",
 0.6931471805599453
 ],
@@ -8114,6 +8895,10 @@
 ],
 [
 "những",
+0.6931471805599453
+],
+[
+"niye",
 0.6931471805599453
 ],
 [
@@ -8137,7 +8922,15 @@
 0.6931471805599453
 ],
 [
+"optic",
+0.6931471805599453
+],
+[
 "ork",
+0.6931471805599453
+],
+[
+"oshudh",
 0.6931471805599453
 ],
 [
@@ -8149,11 +8942,23 @@
 0.6931471805599453
 ],
 [
+"padhne",
+0.6931471805599453
+],
+[
 "padikkan",
 0.6931471805599453
 ],
 [
+"pain",
+0.6931471805599453
+],
+[
 "pakauna",
+0.6931471805599453
+],
+[
+"panrathu",
 0.6931471805599453
 ],
 [
@@ -8165,7 +8970,19 @@
 0.6931471805599453
 ],
 [
+"pariksha",
+0.6931471805599453
+],
+[
 "part",
+0.6931471805599453
+],
+[
+"pass",
+0.6931471805599453
+],
+[
+"pathi",
 0.6931471805599453
 ],
 [
@@ -8229,6 +9046,10 @@
 0.6931471805599453
 ],
 [
+"practical",
+0.6931471805599453
+],
+[
 "prepare",
 0.6931471805599453
 ],
@@ -8241,7 +9062,31 @@
 0.6931471805599453
 ],
 [
+"pune",
+0.6931471805599453
+],
+[
+"puri",
+0.6931471805599453
+],
+[
+"push",
+0.6931471805599453
+],
+[
 "puttu",
+0.6931471805599453
+],
+[
+"rajya",
+0.6931471805599453
+],
+[
+"rate",
+0.6931471805599453
+],
+[
+"rath",
 0.6931471805599453
 ],
 [
@@ -8266,6 +9111,10 @@
 ],
 [
 "recursion",
+0.6931471805599453
+],
+[
+"refraction",
 0.6931471805599453
 ],
 [
@@ -8341,6 +9190,10 @@
 0.6931471805599453
 ],
 [
+"school",
+0.6931471805599453
+],
+[
 "sejarah",
 0.6931471805599453
 ],
@@ -8353,7 +9206,15 @@
 0.6931471805599453
 ],
 [
+"seva",
+0.6931471805599453
+],
+[
 "shakhege",
+0.6931471805599453
+],
+[
+"shape",
 0.6931471805599453
 ],
 [
@@ -8362,6 +9223,10 @@
 ],
 [
 "show",
+0.6931471805599453
+],
+[
+"shu",
 0.6931471805599453
 ],
 [
@@ -8393,6 +9258,10 @@
 0.6931471805599453
 ],
 [
+"tara",
+0.6931471805599453
+],
+[
 "tarehe",
 0.6931471805599453
 ],
@@ -8413,11 +9282,23 @@
 0.6931471805599453
 ],
 [
+"thaikka",
+0.6931471805599453
+],
+[
+"thangaiyoda",
+0.6931471805599453
+],
+[
 "thing",
 0.6931471805599453
 ],
 [
 "thngai",
+0.6931471805599453
+],
+[
+"tho",
 0.6931471805599453
 ],
 [
@@ -8481,6 +9362,10 @@
 0.6931471805599453
 ],
 [
+"trip",
+0.6931471805599453
+],
+[
 "trường",
 0.6931471805599453
 ],
@@ -8513,6 +9398,14 @@
 0.6931471805599453
 ],
 [
+"uniform",
+0.6931471805599453
+],
+[
+"unshift",
+0.6931471805599453
+],
+[
 "upload",
 0.6931471805599453
 ],
@@ -8534,6 +9427,10 @@
 ],
 [
 "vien",
+0.6931471805599453
+],
+[
+"vishe",
 0.6931471805599453
 ],
 [
@@ -8574,6 +9471,14 @@
 ],
 [
 "yang",
+0.6931471805599453
+],
+[
+"yatra",
+0.6931471805599453
+],
+[
+"yenu",
 0.6931471805599453
 ],
 [
@@ -9555,8 +10460,17 @@
 ]
 },
 "scores": {
+"kw:ATM card block aagide yenu maadbeku": [],
+"kw:August 2025 e baba r oshudh niye ki likhechilam": [],
+"kw:December 2025 la optics refraction pathi enna ezhuthinen": [],
+"kw:ER diagram lo entity ni emi shape tho chupinchali": [],
+"kw:JavaScript array ch push te unshift ch ki farak hai": [],
+"kw:June 2025 ma chemistry practical journal vishe shu lakhyu hatu": [],
+"kw:June 2025 madhe CET form baddal kay lihile hote": [],
+"kw:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili": [],
 "kw:KSRTC ticket cancel cheythal refund kittumo": [],
 "kw:Kerala fish curry with kudampuli": [],
+"kw:Munnar trip budget ethra aakum": [],
 "kw:apa yang kucatat tentang jadwal ujian bulan Maret 2025": [],
 "kw:atm card block aadre bank shakhege hogbeka": [],
 "kw:berkas utk daftar beasiswa apa aja yg dibutuhin": [],
@@ -9564,15 +10478,18 @@
 "kw:biryani recipe": [],
 "kw:bonsai pruning schedule": [],
 "kw:cache that throws out the least recently used entry": [],
+"kw:college loi jowa city bus r timing ki": [],
 "kw:conditions for processes getting stuck waiting on each other forever": [],
 "kw:dasaima ghar jana bus ko tikat": [],
 "kw:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
+"kw:focus timer app ma padhne time kasari herne": [],
 "kw:git rebase 冲突": [],
 "kw:good answer for tell me about yourself": [],
 "kw:graph BFS DFS hindi mein": [],
 "kw:gym workout thudakkakkarkku": [],
 "kw:hailmet kitne ka milega": [],
 "kw:hostel er bhara kobe dite hobe": [],
+"kw:hostel gate kete tara re bandha hue": [],
 "kw:how do I pick items to get the most value without crossing a weight limit": [],
 "kw:how much do I earn per hour at the cafe job": [],
 "kw:how to make basil pork stir fry": [],
@@ -9580,6 +10497,7 @@
 "kw:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "kw:innale njan enthokke kandu": [],
 "kw:internship certificate mail la eppadi ketkanum": [],
+"kw:kal ke liye gym aur DSA ka plan kya hai": [],
 "kw:kit chakar phteas kanit vithyea chun thngai chan": [],
 "kw:kottu hadaddi bittara kiyak kadala dammada": [],
 "kw:library book return korar last date kobe": [],
@@ -9593,18 +10511,22 @@
 "kw:pappu charu ela cheyali": [],
 "kw:phat bao nhieu neu tra sach thu vien tre": [],
 "kw:playbook": [],
+"kw:pune bus pass cha mahinyacha rate kiti": [],
 "kw:puttu recipe": [],
+"kw:rajya seva pariksha nu form ane fee kyare bharvi": [],
 "kw:ratiba ya basi la chuo asubuhi": [],
 "kw:recursion samjhao base case": [],
 "kw:rot me sai 38 ork gi mong": [],
 "kw:running plan for a complete beginner": [],
 "kw:sabarmati riverfront par sunday e kyare doudva jaiye chhie": [],
 "kw:sarson da saag nu kinni der pakauna chahida hai": [],
+"kw:scholarship form e ki ki kagoj lagbe": [],
 "kw:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "kw:semester padikkan ulla timetable": [],
 "kw:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "kw:siapa yang sapu halaman hari Senin": [],
 "kw:teaching amma to video call": [],
+"kw:thangaiyoda school uniform thaikka enna panrathu": [],
 "kw:the latest biryani video I watched": [],
 "kw:things to check before signing a rental agreement": [],
 "kw:tiền trọ đóng khi nào và đóng cho ai": [],
@@ -9673,8 +10595,17 @@
 "kw:數據庫索引": [],
 "kw:缓存穿透": [],
 "kw:虚拟内存缺页是怎么回事": [],
+"ph:ATM card block aagide yenu maadbeku": [],
+"ph:August 2025 e baba r oshudh niye ki likhechilam": [],
+"ph:December 2025 la optics refraction pathi enna ezhuthinen": [],
+"ph:ER diagram lo entity ni emi shape tho chupinchali": [],
+"ph:JavaScript array ch push te unshift ch ki farak hai": [],
+"ph:June 2025 ma chemistry practical journal vishe shu lakhyu hatu": [],
+"ph:June 2025 madhe CET form baddal kay lihile hote": [],
+"ph:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili": [],
 "ph:KSRTC ticket cancel cheythal refund kittumo": [],
 "ph:Kerala fish curry with kudampuli": [],
+"ph:Munnar trip budget ethra aakum": [],
 "ph:apa yang kucatat tentang jadwal ujian bulan Maret 2025": [],
 "ph:atm card block aadre bank shakhege hogbeka": [],
 "ph:berkas utk daftar beasiswa apa aja yg dibutuhin": [],
@@ -9682,15 +10613,18 @@
 "ph:biryani recipe": [],
 "ph:bonsai pruning schedule": [],
 "ph:cache that throws out the least recently used entry": [],
+"ph:college loi jowa city bus r timing ki": [],
 "ph:conditions for processes getting stuck waiting on each other forever": [],
 "ph:dasaima ghar jana bus ko tikat": [],
 "ph:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi": [],
+"ph:focus timer app ma padhne time kasari herne": [],
 "ph:git rebase 冲突": [],
 "ph:good answer for tell me about yourself": [],
 "ph:graph BFS DFS hindi mein": [],
 "ph:gym workout thudakkakkarkku": [],
 "ph:hailmet kitne ka milega": [],
 "ph:hostel er bhara kobe dite hobe": [],
+"ph:hostel gate kete tara re bandha hue": [],
 "ph:how do I pick items to get the most value without crossing a weight limit": [],
 "ph:how much do I earn per hour at the cafe job": [],
 "ph:how to make basil pork stir fry": [],
@@ -9698,6 +10632,7 @@
 "ph:học bổng thì phải nộp scan những giấy tờ gì, deadline khi nào": [],
 "ph:innale njan enthokke kandu": [],
 "ph:internship certificate mail la eppadi ketkanum": [],
+"ph:kal ke liye gym aur DSA ka plan kya hai": [],
 "ph:kit chakar phteas kanit vithyea chun thngai chan": [],
 "ph:kottu hadaddi bittara kiyak kadala dammada": [],
 "ph:library book return korar last date kobe": [],
@@ -9711,18 +10646,22 @@
 "ph:pappu charu ela cheyali": [],
 "ph:phat bao nhieu neu tra sach thu vien tre": [],
 "ph:playbook": [],
+"ph:pune bus pass cha mahinyacha rate kiti": [],
 "ph:puttu recipe": [],
+"ph:rajya seva pariksha nu form ane fee kyare bharvi": [],
 "ph:ratiba ya basi la chuo asubuhi": [],
 "ph:recursion samjhao base case": [],
 "ph:rot me sai 38 ork gi mong": [],
 "ph:running plan for a complete beginner": [],
 "ph:sabarmati riverfront par sunday e kyare doudva jaiye chhie": [],
 "ph:sarson da saag nu kinni der pakauna chahida hai": [],
+"ph:scholarship form e ki ki kagoj lagbe": [],
 "ph:scholarship form ekata PDF eka upload karanna one size eka kiyada": [],
 "ph:semester padikkan ulla timetable": [],
 "ph:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "ph:siapa yang sapu halaman hari Senin": [],
 "ph:teaching amma to video call": [],
+"ph:thangaiyoda school uniform thaikka enna panrathu": [],
 "ph:the latest biryani video I watched": [],
 "ph:things to check before signing a rental agreement": [],
 "ph:tiền trọ đóng khi nào và đóng cho ai": [],
@@ -9791,6 +10730,70 @@
 "ph:數據庫索引": [],
 "ph:缓存穿透": [],
 "ph:虚拟内存缺页是怎么回事": [],
+"phon:ATM card block aagide yenu maadbeku:0": [],
+"phon:ATM card block aagide yenu maadbeku:1": [],
+"phon:ATM card block aagide yenu maadbeku:2": [],
+"phon:ATM card block aagide yenu maadbeku:3": [],
+"phon:ATM card block aagide yenu maadbeku:4": [],
+"phon:August 2025 e baba r oshudh niye ki likhechilam:0": [],
+"phon:August 2025 e baba r oshudh niye ki likhechilam:1": [],
+"phon:August 2025 e baba r oshudh niye ki likhechilam:2": [],
+"phon:August 2025 e baba r oshudh niye ki likhechilam:3": [],
+"phon:August 2025 e baba r oshudh niye ki likhechilam:4": [],
+"phon:August 2025 e baba r oshudh niye ki likhechilam:5": [],
+"phon:August 2025 e baba r oshudh niye ki likhechilam:6": [],
+"phon:August 2025 e baba r oshudh niye ki likhechilam:7": [],
+"phon:August 2025 e baba r oshudh niye ki likhechilam:8": [],
+"phon:December 2025 la optics refraction pathi enna ezhuthinen:0": [],
+"phon:December 2025 la optics refraction pathi enna ezhuthinen:1": [],
+"phon:December 2025 la optics refraction pathi enna ezhuthinen:2": [],
+"phon:December 2025 la optics refraction pathi enna ezhuthinen:3": [],
+"phon:December 2025 la optics refraction pathi enna ezhuthinen:4": [],
+"phon:December 2025 la optics refraction pathi enna ezhuthinen:5": [],
+"phon:December 2025 la optics refraction pathi enna ezhuthinen:6": [],
+"phon:ER diagram lo entity ni emi shape tho chupinchali:0": [],
+"phon:ER diagram lo entity ni emi shape tho chupinchali:1": [],
+"phon:ER diagram lo entity ni emi shape tho chupinchali:2": [],
+"phon:ER diagram lo entity ni emi shape tho chupinchali:3": [],
+"phon:ER diagram lo entity ni emi shape tho chupinchali:4": [],
+"phon:ER diagram lo entity ni emi shape tho chupinchali:5": [],
+"phon:ER diagram lo entity ni emi shape tho chupinchali:6": [],
+"phon:ER diagram lo entity ni emi shape tho chupinchali:7": [],
+"phon:ER diagram lo entity ni emi shape tho chupinchali:8": [],
+"phon:JavaScript array ch push te unshift ch ki farak hai:0": [],
+"phon:JavaScript array ch push te unshift ch ki farak hai:1": [],
+"phon:JavaScript array ch push te unshift ch ki farak hai:2": [],
+"phon:JavaScript array ch push te unshift ch ki farak hai:3": [],
+"phon:JavaScript array ch push te unshift ch ki farak hai:4": [],
+"phon:JavaScript array ch push te unshift ch ki farak hai:5": [],
+"phon:JavaScript array ch push te unshift ch ki farak hai:6": [],
+"phon:JavaScript array ch push te unshift ch ki farak hai:7": [],
+"phon:JavaScript array ch push te unshift ch ki farak hai:8": [],
+"phon:June 2025 ma chemistry practical journal vishe shu lakhyu hatu:0": [],
+"phon:June 2025 ma chemistry practical journal vishe shu lakhyu hatu:1": [],
+"phon:June 2025 ma chemistry practical journal vishe shu lakhyu hatu:2": [],
+"phon:June 2025 ma chemistry practical journal vishe shu lakhyu hatu:3": [],
+"phon:June 2025 ma chemistry practical journal vishe shu lakhyu hatu:4": [],
+"phon:June 2025 ma chemistry practical journal vishe shu lakhyu hatu:5": [],
+"phon:June 2025 ma chemistry practical journal vishe shu lakhyu hatu:6": [],
+"phon:June 2025 ma chemistry practical journal vishe shu lakhyu hatu:7": [],
+"phon:June 2025 madhe CET form baddal kay lihile hote:0": [],
+"phon:June 2025 madhe CET form baddal kay lihile hote:1": [],
+"phon:June 2025 madhe CET form baddal kay lihile hote:2": [],
+"phon:June 2025 madhe CET form baddal kay lihile hote:3": [],
+"phon:June 2025 madhe CET form baddal kay lihile hote:4": [],
+"phon:June 2025 madhe CET form baddal kay lihile hote:5": [],
+"phon:June 2025 madhe CET form baddal kay lihile hote:6": [],
+"phon:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili:0": [],
+"phon:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili:1": [],
+"phon:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili:2": [],
+"phon:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili:3": [],
+"phon:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili:4": [],
+"phon:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili:5": [],
+"phon:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili:6": [],
+"phon:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili:7": [],
+"phon:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili:8": [],
+"phon:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili:9": [],
 "phon:KSRTC ticket cancel cheythal refund kittumo:0": [],
 "phon:KSRTC ticket cancel cheythal refund kittumo:1": [],
 "phon:KSRTC ticket cancel cheythal refund kittumo:2": [],
@@ -9801,6 +10804,11 @@
 "phon:Kerala fish curry with kudampuli:1": [],
 "phon:Kerala fish curry with kudampuli:2": [],
 "phon:Kerala fish curry with kudampuli:3": [],
+"phon:Munnar trip budget ethra aakum:0": [],
+"phon:Munnar trip budget ethra aakum:1": [],
+"phon:Munnar trip budget ethra aakum:2": [],
+"phon:Munnar trip budget ethra aakum:3": [],
+"phon:Munnar trip budget ethra aakum:4": [],
 "phon:apa yang kucatat tentang jadwal ujian bulan Maret 2025:0": [],
 "phon:apa yang kucatat tentang jadwal ujian bulan Maret 2025:1": [],
 "phon:apa yang kucatat tentang jadwal ujian bulan Maret 2025:2": [],
@@ -9835,6 +10843,14 @@
 "phon:cache that throws out the least recently used entry:4": [],
 "phon:cache that throws out the least recently used entry:5": [],
 "phon:cache that throws out the least recently used entry:6": [],
+"phon:college loi jowa city bus r timing ki:0": [],
+"phon:college loi jowa city bus r timing ki:1": [],
+"phon:college loi jowa city bus r timing ki:2": [],
+"phon:college loi jowa city bus r timing ki:3": [],
+"phon:college loi jowa city bus r timing ki:4": [],
+"phon:college loi jowa city bus r timing ki:5": [],
+"phon:college loi jowa city bus r timing ki:6": [],
+"phon:college loi jowa city bus r timing ki:7": [],
 "phon:conditions for processes getting stuck waiting on each other forever:0": [],
 "phon:conditions for processes getting stuck waiting on each other forever:1": [],
 "phon:conditions for processes getting stuck waiting on each other forever:2": [],
@@ -9854,6 +10870,13 @@
 "phon:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:2": [],
 "phon:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:3": [],
 "phon:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:4": [],
+"phon:focus timer app ma padhne time kasari herne:0": [],
+"phon:focus timer app ma padhne time kasari herne:1": [],
+"phon:focus timer app ma padhne time kasari herne:2": [],
+"phon:focus timer app ma padhne time kasari herne:3": [],
+"phon:focus timer app ma padhne time kasari herne:4": [],
+"phon:focus timer app ma padhne time kasari herne:5": [],
+"phon:focus timer app ma padhne time kasari herne:6": [],
 "phon:git rebase 冲突:0": [],
 "phon:git rebase 冲突:1": [],
 "phon:good answer for tell me about yourself:0": [],
@@ -9876,6 +10899,11 @@
 "phon:hostel er bhara kobe dite hobe:2": [],
 "phon:hostel er bhara kobe dite hobe:3": [],
 "phon:hostel er bhara kobe dite hobe:4": [],
+"phon:hostel gate kete tara re bandha hue:0": [],
+"phon:hostel gate kete tara re bandha hue:1": [],
+"phon:hostel gate kete tara re bandha hue:2": [],
+"phon:hostel gate kete tara re bandha hue:3": [],
+"phon:hostel gate kete tara re bandha hue:4": [],
 "phon:how do I pick items to get the most value without crossing a weight limit:0": [],
 "phon:how do I pick items to get the most value without crossing a weight limit:1": [],
 "phon:how do I pick items to get the most value without crossing a weight limit:2": [],
@@ -9916,6 +10944,15 @@
 "phon:internship certificate mail la eppadi ketkanum:2": [],
 "phon:internship certificate mail la eppadi ketkanum:3": [],
 "phon:internship certificate mail la eppadi ketkanum:4": [],
+"phon:kal ke liye gym aur DSA ka plan kya hai:0": [],
+"phon:kal ke liye gym aur DSA ka plan kya hai:1": [],
+"phon:kal ke liye gym aur DSA ka plan kya hai:2": [],
+"phon:kal ke liye gym aur DSA ka plan kya hai:3": [],
+"phon:kal ke liye gym aur DSA ka plan kya hai:4": [],
+"phon:kal ke liye gym aur DSA ka plan kya hai:5": [],
+"phon:kal ke liye gym aur DSA ka plan kya hai:6": [],
+"phon:kal ke liye gym aur DSA ka plan kya hai:7": [],
+"phon:kal ke liye gym aur DSA ka plan kya hai:8": [],
 "phon:kit chakar phteas kanit vithyea chun thngai chan:0": [],
 "phon:kit chakar phteas kanit vithyea chun thngai chan:1": [],
 "phon:kit chakar phteas kanit vithyea chun thngai chan:2": [],
@@ -9984,8 +11021,21 @@
 "phon:phat bao nhieu neu tra sach thu vien tre:3": [],
 "phon:phat bao nhieu neu tra sach thu vien tre:4": [],
 "phon:playbook:0": [],
+"phon:pune bus pass cha mahinyacha rate kiti:0": [],
+"phon:pune bus pass cha mahinyacha rate kiti:1": [],
+"phon:pune bus pass cha mahinyacha rate kiti:2": [],
+"phon:pune bus pass cha mahinyacha rate kiti:3": [],
+"phon:pune bus pass cha mahinyacha rate kiti:4": [],
+"phon:pune bus pass cha mahinyacha rate kiti:5": [],
 "phon:puttu recipe:0": [],
 "phon:puttu recipe:1": [],
+"phon:rajya seva pariksha nu form ane fee kyare bharvi:0": [],
+"phon:rajya seva pariksha nu form ane fee kyare bharvi:1": [],
+"phon:rajya seva pariksha nu form ane fee kyare bharvi:2": [],
+"phon:rajya seva pariksha nu form ane fee kyare bharvi:3": [],
+"phon:rajya seva pariksha nu form ane fee kyare bharvi:4": [],
+"phon:rajya seva pariksha nu form ane fee kyare bharvi:5": [],
+"phon:rajya seva pariksha nu form ane fee kyare bharvi:6": [],
 "phon:ratiba ya basi la chuo asubuhi:0": [],
 "phon:ratiba ya basi la chuo asubuhi:1": [],
 "phon:ratiba ya basi la chuo asubuhi:2": [],
@@ -10021,6 +11071,12 @@
 "phon:sarson da saag nu kinni der pakauna chahida hai:6": [],
 "phon:sarson da saag nu kinni der pakauna chahida hai:7": [],
 "phon:sarson da saag nu kinni der pakauna chahida hai:8": [],
+"phon:scholarship form e ki ki kagoj lagbe:0": [],
+"phon:scholarship form e ki ki kagoj lagbe:1": [],
+"phon:scholarship form e ki ki kagoj lagbe:2": [],
+"phon:scholarship form e ki ki kagoj lagbe:3": [],
+"phon:scholarship form e ki ki kagoj lagbe:4": [],
+"phon:scholarship form e ki ki kagoj lagbe:5": [],
 "phon:scholarship form ekata PDF eka upload karanna one size eka kiyada:0": [],
 "phon:scholarship form ekata PDF eka upload karanna one size eka kiyada:1": [],
 "phon:scholarship form ekata PDF eka upload karanna one size eka kiyada:2": [],
@@ -10043,6 +11099,11 @@
 "phon:teaching amma to video call:1": [],
 "phon:teaching amma to video call:2": [],
 "phon:teaching amma to video call:3": [],
+"phon:thangaiyoda school uniform thaikka enna panrathu:0": [],
+"phon:thangaiyoda school uniform thaikka enna panrathu:1": [],
+"phon:thangaiyoda school uniform thaikka enna panrathu:2": [],
+"phon:thangaiyoda school uniform thaikka enna panrathu:3": [],
+"phon:thangaiyoda school uniform thaikka enna panrathu:4": [],
 "phon:the latest biryani video I watched:0": [],
 "phon:the latest biryani video I watched:1": [],
 "phon:the latest biryani video I watched:2": [],
@@ -10308,6 +11369,40 @@
 "phon:විභාග සති වල පුස්තකාලය විවෘත වන වේලාවන් මොනවාද:6": [],
 "phon:විභාග සති වල පුස්තකාලය විවෘත වන වේලාවන් මොනවාද:7": [],
 "phon:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍:0": [],
+"phw:ATM card block aagide yenu maadbeku:1": [],
+"phw:ATM card block aagide yenu maadbeku:2": [],
+"phw:ATM card block aagide yenu maadbeku:4": [],
+"phw:August 2025 e baba r oshudh niye ki likhechilam:0": [],
+"phw:August 2025 e baba r oshudh niye ki likhechilam:1": [],
+"phw:August 2025 e baba r oshudh niye ki likhechilam:5": [],
+"phw:August 2025 e baba r oshudh niye ki likhechilam:8": [],
+"phw:December 2025 la optics refraction pathi enna ezhuthinen:0": [],
+"phw:December 2025 la optics refraction pathi enna ezhuthinen:1": [],
+"phw:December 2025 la optics refraction pathi enna ezhuthinen:3": [],
+"phw:December 2025 la optics refraction pathi enna ezhuthinen:4": [],
+"phw:December 2025 la optics refraction pathi enna ezhuthinen:5": [],
+"phw:December 2025 la optics refraction pathi enna ezhuthinen:6": [],
+"phw:ER diagram lo entity ni emi shape tho chupinchali:1": [],
+"phw:ER diagram lo entity ni emi shape tho chupinchali:3": [],
+"phw:ER diagram lo entity ni emi shape tho chupinchali:8": [],
+"phw:JavaScript array ch push te unshift ch ki farak hai:0": [],
+"phw:JavaScript array ch push te unshift ch ki farak hai:1": [],
+"phw:JavaScript array ch push te unshift ch ki farak hai:5": [],
+"phw:JavaScript array ch push te unshift ch ki farak hai:7": [],
+"phw:June 2025 ma chemistry practical journal vishe shu lakhyu hatu:1": [],
+"phw:June 2025 ma chemistry practical journal vishe shu lakhyu hatu:3": [],
+"phw:June 2025 ma chemistry practical journal vishe shu lakhyu hatu:4": [],
+"phw:June 2025 ma chemistry practical journal vishe shu lakhyu hatu:5": [],
+"phw:June 2025 ma chemistry practical journal vishe shu lakhyu hatu:7": [],
+"phw:June 2025 madhe CET form baddal kay lihile hote:1": [],
+"phw:June 2025 madhe CET form baddal kay lihile hote:3": [],
+"phw:June 2025 madhe CET form baddal kay lihile hote:5": [],
+"phw:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili:1": [],
+"phw:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili:4": [],
+"phw:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili:5": [],
+"phw:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili:6": [],
+"phw:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili:7": [],
+"phw:June 2025 re Rath Yatra pain Puri jibara kathaa kana lekhithili:9": [],
 "phw:KSRTC ticket cancel cheythal refund kittumo:0": [],
 "phw:KSRTC ticket cancel cheythal refund kittumo:1": [],
 "phw:KSRTC ticket cancel cheythal refund kittumo:2": [],
@@ -10317,6 +11412,10 @@
 "phw:Kerala fish curry with kudampuli:0": [],
 "phw:Kerala fish curry with kudampuli:2": [],
 "phw:Kerala fish curry with kudampuli:3": [],
+"phw:Munnar trip budget ethra aakum:0": [],
+"phw:Munnar trip budget ethra aakum:1": [],
+"phw:Munnar trip budget ethra aakum:2": [],
+"phw:Munnar trip budget ethra aakum:4": [],
 "phw:apa yang kucatat tentang jadwal ujian bulan Maret 2025:0": [],
 "phw:apa yang kucatat tentang jadwal ujian bulan Maret 2025:1": [],
 "phw:apa yang kucatat tentang jadwal ujian bulan Maret 2025:2": [],
@@ -10345,6 +11444,9 @@
 "phw:cache that throws out the least recently used entry:4": [],
 "phw:cache that throws out the least recently used entry:5": [],
 "phw:cache that throws out the least recently used entry:6": [],
+"phw:college loi jowa city bus r timing ki:0": [],
+"phw:college loi jowa city bus r timing ki:3": [],
+"phw:college loi jowa city bus r timing ki:6": [],
 "phw:conditions for processes getting stuck waiting on each other forever:0": [],
 "phw:conditions for processes getting stuck waiting on each other forever:1": [],
 "phw:conditions for processes getting stuck waiting on each other forever:2": [],
@@ -10357,6 +11459,10 @@
 "phw:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:2": [],
 "phw:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:3": [],
 "phw:dawa za baba zinaisha tarehe ngapi na zinanunuliwa wapi:4": [],
+"phw:focus timer app ma padhne time kasari herne:0": [],
+"phw:focus timer app ma padhne time kasari herne:1": [],
+"phw:focus timer app ma padhne time kasari herne:4": [],
+"phw:focus timer app ma padhne time kasari herne:6": [],
 "phw:git rebase 冲突:1": [],
 "phw:good answer for tell me about yourself:1": [],
 "phw:good answer for tell me about yourself:2": [],
@@ -10369,6 +11475,8 @@
 "phw:hailmet kitne ka milega:1": [],
 "phw:hailmet kitne ka milega:3": [],
 "phw:hostel er bhara kobe dite hobe:0": [],
+"phw:hostel gate kete tara re bandha hue:0": [],
+"phw:hostel gate kete tara re bandha hue:3": [],
 "phw:how do I pick items to get the most value without crossing a weight limit:0": [],
 "phw:how do I pick items to get the most value without crossing a weight limit:1": [],
 "phw:how do I pick items to get the most value without crossing a weight limit:3": [],
@@ -10398,6 +11506,7 @@
 "phw:internship certificate mail la eppadi ketkanum:1": [],
 "phw:internship certificate mail la eppadi ketkanum:2": [],
 "phw:internship certificate mail la eppadi ketkanum:4": [],
+"phw:kal ke liye gym aur DSA ka plan kya hai:6": [],
 "phw:kit chakar phteas kanit vithyea chun thngai chan:1": [],
 "phw:kit chakar phteas kanit vithyea chun thngai chan:2": [],
 "phw:kit chakar phteas kanit vithyea chun thngai chan:3": [],
@@ -10436,7 +11545,12 @@
 "phw:pappu charu ela cheyali:3": [],
 "phw:phat bao nhieu neu tra sach thu vien tre:4": [],
 "phw:playbook:0": [],
+"phw:pune bus pass cha mahinyacha rate kiti:4": [],
 "phw:puttu recipe:1": [],
+"phw:rajya seva pariksha nu form ane fee kyare bharvi:0": [],
+"phw:rajya seva pariksha nu form ane fee kyare bharvi:2": [],
+"phw:rajya seva pariksha nu form ane fee kyare bharvi:4": [],
+"phw:rajya seva pariksha nu form ane fee kyare bharvi:6": [],
 "phw:ratiba ya basi la chuo asubuhi:0": [],
 "phw:ratiba ya basi la chuo asubuhi:1": [],
 "phw:ratiba ya basi la chuo asubuhi:3": [],
@@ -10455,6 +11569,10 @@
 "phw:sarson da saag nu kinni der pakauna chahida hai:4": [],
 "phw:sarson da saag nu kinni der pakauna chahida hai:6": [],
 "phw:sarson da saag nu kinni der pakauna chahida hai:7": [],
+"phw:scholarship form e ki ki kagoj lagbe:0": [],
+"phw:scholarship form e ki ki kagoj lagbe:1": [],
+"phw:scholarship form e ki ki kagoj lagbe:4": [],
+"phw:scholarship form e ki ki kagoj lagbe:5": [],
 "phw:scholarship form ekata PDF eka upload karanna one size eka kiyada:0": [],
 "phw:scholarship form ekata PDF eka upload karanna one size eka kiyada:1": [],
 "phw:scholarship form ekata PDF eka upload karanna one size eka kiyada:3": [],
@@ -10471,6 +11589,11 @@
 "phw:siapa yang sapu halaman hari Senin:3": [],
 "phw:teaching amma to video call:0": [],
 "phw:teaching amma to video call:2": [],
+"phw:thangaiyoda school uniform thaikka enna panrathu:0": [],
+"phw:thangaiyoda school uniform thaikka enna panrathu:1": [],
+"phw:thangaiyoda school uniform thaikka enna panrathu:2": [],
+"phw:thangaiyoda school uniform thaikka enna panrathu:3": [],
+"phw:thangaiyoda school uniform thaikka enna panrathu:4": [],
 "phw:the latest biryani video I watched:0": [],
 "phw:the latest biryani video I watched:1": [],
 "phw:the latest biryani video I watched:2": [],
