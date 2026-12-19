@@ -28,6 +28,7 @@
 "cover-phon:el masrofat el gam3eya el fasl el tany ben3melha ezay": [],
 "cover-phon:exam sathi e-book reader app download kela ahe tyat login kasa karaycha": [],
 "cover-phon:final year project report enni copies binding cheyali": [],
+"cover-phon:for loop ᱨᱮ ᱪᱮᱫ": [],
 "cover-phon:git rebase 冲突": [],
 "cover-phon:good answer for tell me about yourself": [],
 "cover-phon:graph BFS DFS hindi mein": [],
@@ -44,6 +45,7 @@
 "cover-phon:jarime dirkarde ketabkhane markazi chand hast": [],
 "cover-phon:kit chakar phteas kanit vithyea chun thngai chan": [],
 "cover-phon:kottu hadaddi bittara kiyak kadala dammada": [],
+"cover-phon:leptop charjar": [],
 "cover-phon:library book return korar last date kobe": [],
 "cover-phon:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
 "cover-phon:mapishi ya pilau na kachumbari": [],
@@ -140,6 +142,8 @@
 "cover-phon:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍": [],
 "cover-phon:ហាងនំបញ្ចុកមុខសាលាបិទម៉ោងប៉ុន្មាន": [],
 "cover-phon:ហាត់និយាយអង់គ្លេសឱ្យចេះដោយរបៀបណា": [],
+"cover-phon:ᱠᱚᱞᱮᱡ ᱯᱷᱤᱥ ᱛᱤᱱᱨᱮ ᱡᱚᱢᱟ": [],
+"cover-phon:ᱵᱟᱝᱠ ᱠᱷᱟᱛᱟ": [],
 "cover-phon:我怎么用动态规划求背包问题": [],
 "cover-phon:数据结构": [],
 "cover-phon:數據庫索引": [],
@@ -172,6 +176,7 @@
 "cover:el masrofat el gam3eya el fasl el tany ben3melha ezay": [],
 "cover:exam sathi e-book reader app download kela ahe tyat login kasa karaycha": [],
 "cover:final year project report enni copies binding cheyali": [],
+"cover:for loop ᱨᱮ ᱪᱮᱫ": [],
 "cover:git rebase 冲突": [],
 "cover:good answer for tell me about yourself": [],
 "cover:graph BFS DFS hindi mein": [],
@@ -188,6 +193,7 @@
 "cover:jarime dirkarde ketabkhane markazi chand hast": [],
 "cover:kit chakar phteas kanit vithyea chun thngai chan": [],
 "cover:kottu hadaddi bittara kiyak kadala dammada": [],
+"cover:leptop charjar": [],
 "cover:library book return korar last date kobe": [],
 "cover:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
 "cover:mapishi ya pilau na kachumbari": [],
@@ -284,6 +290,8 @@
 "cover:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍": [],
 "cover:ហាងនំបញ្ចុកមុខសាលាបិទម៉ោងប៉ុន្មាន": [],
 "cover:ហាត់និយាយអង់គ្លេសឱ្យចេះដោយរបៀបណា": [],
+"cover:ᱠᱚᱞᱮᱡ ᱯᱷᱤᱥ ᱛᱤᱱᱨᱮ ᱡᱚᱢᱟ": [],
+"cover:ᱵᱟᱝᱠ ᱠᱷᱟᱛᱟ": [],
 "cover:我怎么用动态规划求背包问题": [],
 "cover:数据结构": [],
 "cover:數據庫索引": [],
@@ -306,11 +314,12 @@
 "edges:c-mr-002": [],
 "edges:c-ne-001": [],
 "edges:c-or-004": [],
-"edges:c-si-003": [],
-"edges:c-ta-002": [],
-"edges:c-th-001": [],
-"edges:c-ur-004": [],
-"edges:c-zh-003": [],
+"edges:c-sat-003": [],
+"edges:c-sw-002": [],
+"edges:c-te-001": [],
+"edges:c-th-004": [],
+"edges:c-vi-003": [],
+"edges:c-zh-006": [],
 "edges:health": [],
 "edges:hush": [],
 "edges:hush-c1": [],
@@ -318,83 +327,84 @@
 "edges:hush.slip": [],
 "edges:hush.sub": [],
 "edges:links-to-me": [],
-"edges:n-ar-004": [],
-"edges:n-ar-011": [],
-"edges:n-ar-018": [],
-"edges:n-as-007": [],
-"edges:n-as-014": [],
-"edges:n-bho-003": [],
-"edges:n-bho-010": [],
-"edges:n-bn-001": [],
-"edges:n-bn-008": [],
-"edges:n-bn-015": [],
-"edges:n-en-004": [],
-"edges:n-en-011": [],
-"edges:n-en-018": [],
-"edges:n-en-025": [],
-"edges:n-en-032": [],
-"edges:n-en-039": [],
-"edges:n-en-046": [],
-"edges:n-en-053": [],
-"edges:n-en-060": [],
-"edges:n-en-km-01": [],
-"edges:n-en-si-01": [],
-"edges:n-fa-001": [],
-"edges:n-fa-008": [],
-"edges:n-fa-015": [],
-"edges:n-gu-006": [],
-"edges:n-gu-013": [],
-"edges:n-hi-002": [],
-"edges:n-hi-009": [],
-"edges:n-hi-016": [],
-"edges:n-hi-023": [],
-"edges:n-hi-030": [],
-"edges:n-id-004": [],
-"edges:n-id-011": [],
-"edges:n-id-aff-002": [],
-"edges:n-id-aff-009": [],
-"edges:n-km-006": [],
-"edges:n-km-013": [],
-"edges:n-kn-004": [],
-"edges:n-kn-011": [],
-"edges:n-kn-r02": [],
-"edges:n-ml-007": [],
-"edges:n-ml-014": [],
-"edges:n-ml-021": [],
-"edges:n-ml-028": [],
-"edges:n-mr-005": [],
-"edges:n-mr-012": [],
-"edges:n-my-001": [],
-"edges:n-my-008": [],
-"edges:n-my-015": [],
-"edges:n-ne-006": [],
-"edges:n-ne-013": [],
-"edges:n-or-002": [],
-"edges:n-or-009": [],
-"edges:n-or-016": [],
-"edges:n-pa-005": [],
-"edges:n-pa-012": [],
-"edges:n-si-001": [],
-"edges:n-si-008": [],
-"edges:n-si-015": [],
-"edges:n-sw-006": [],
-"edges:n-sw-013": [],
-"edges:n-ta-004": [],
-"edges:n-ta-011": [],
-"edges:n-ta-r02": [],
-"edges:n-te-007": [],
-"edges:n-te-014": [],
-"edges:n-th-003": [],
-"edges:n-th-010": [],
-"edges:n-ur-001": [],
-"edges:n-ur-008": [],
-"edges:n-ur-015": [],
-"edges:n-vi-006": [],
-"edges:n-vi-013": [],
-"edges:n-zh-004": [],
-"edges:n-zh-011": [],
-"edges:n-zh-018": [],
-"edges:n-zht-05": [],
+"edges:n-ar-007": [],
+"edges:n-ar-014": [],
+"edges:n-as-003": [],
+"edges:n-as-010": [],
+"edges:n-as-r01": [],
+"edges:n-bho-006": [],
+"edges:n-bho-013": [],
+"edges:n-bn-004": [],
+"edges:n-bn-011": [],
+"edges:n-bn-r02": [],
+"edges:n-en-007": [],
+"edges:n-en-014": [],
+"edges:n-en-021": [],
+"edges:n-en-028": [],
+"edges:n-en-035": [],
+"edges:n-en-042": [],
+"edges:n-en-049": [],
+"edges:n-en-056": [],
+"edges:n-en-bn-01": [],
+"edges:n-en-my-01": [],
+"edges:n-en-te-01": [],
+"edges:n-fa-004": [],
+"edges:n-fa-011": [],
+"edges:n-gu-002": [],
+"edges:n-gu-009": [],
+"edges:n-gu-016": [],
+"edges:n-hi-005": [],
+"edges:n-hi-012": [],
+"edges:n-hi-019": [],
+"edges:n-hi-026": [],
+"edges:n-hi-ur-01": [],
+"edges:n-id-007": [],
+"edges:n-id-014": [],
+"edges:n-id-aff-005": [],
+"edges:n-km-002": [],
+"edges:n-km-009": [],
+"edges:n-km-016": [],
+"edges:n-kn-007": [],
+"edges:n-kn-014": [],
+"edges:n-ml-003": [],
+"edges:n-ml-010": [],
+"edges:n-ml-017": [],
+"edges:n-ml-024": [],
+"edges:n-mr-001": [],
+"edges:n-mr-008": [],
+"edges:n-mr-015": [],
+"edges:n-my-004": [],
+"edges:n-my-011": [],
+"edges:n-ne-002": [],
+"edges:n-ne-009": [],
+"edges:n-ne-016": [],
+"edges:n-or-005": [],
+"edges:n-or-012": [],
+"edges:n-pa-001": [],
+"edges:n-pa-008": [],
+"edges:n-pa-015": [],
+"edges:n-sat-004": [],
+"edges:n-sat-011": [],
+"edges:n-si-002": [],
+"edges:n-si-009": [],
+"edges:n-si-016": [],
+"edges:n-sw-007": [],
+"edges:n-sw-014": [],
+"edges:n-ta-005": [],
+"edges:n-ta-012": [],
+"edges:n-te-001": [],
+"edges:n-te-008": [],
+"edges:n-te-015": [],
+"edges:n-th-004": [],
+"edges:n-th-011": [],
+"edges:n-ur-002": [],
+"edges:n-ur-009": [],
+"edges:n-ur-016": [],
+"edges:n-vi-007": [],
+"edges:n-vi-014": [],
+"edges:n-zh-005": [],
+"edges:n-zh-012": [],
+"edges:n-zh-019": [],
 "edges:nope-not-a-page": [],
 "edges:playbook-all": [],
 "edges:playbook-learn": [],
@@ -403,25 +413,25 @@
 "edges:profile": [],
 "edges:secret-diary": [],
 "edges:two-pointers": [],
-"edges:v-hs-003": [],
-"edges:v-hs-010": [],
-"edges:v-hs-017": [],
-"edges:v-hs-024": [],
-"edges:v-web-001": [],
-"edges:v-web-008": [],
-"edges:v-web-015": [],
-"edges:v-yt-002": [],
-"edges:v-yt-009": [],
-"edges:v-yt-016": [],
-"edges:v-yt-023": [],
-"edges:v-yt-030": [],
-"edges:v-yt-037": [],
-"edges:v-yt-044": [],
-"edges:v-yt-051": [],
-"edges:v-yt-058": [],
-"edges:v-yt-065": [],
-"edges:v-yt-072": [],
-"edges:v-yt-079": [],
+"edges:v-hs-004": [],
+"edges:v-hs-011": [],
+"edges:v-hs-018": [],
+"edges:v-hs-025": [],
+"edges:v-web-002": [],
+"edges:v-web-009": [],
+"edges:v-web-016": [],
+"edges:v-yt-003": [],
+"edges:v-yt-010": [],
+"edges:v-yt-017": [],
+"edges:v-yt-024": [],
+"edges:v-yt-031": [],
+"edges:v-yt-038": [],
+"edges:v-yt-045": [],
+"edges:v-yt-052": [],
+"edges:v-yt-059": [],
+"edges:v-yt-066": [],
+"edges:v-yt-073": [],
+"edges:v-yt-080": [],
 "edges:wiki-live": [],
 "files": [
 [
@@ -2553,6 +2563,70 @@
 "n-pa-r02"
 ],
 [
+"notes/n-sat-001.md",
+"n-sat-001"
+],
+[
+"notes/n-sat-002.md",
+"n-sat-002"
+],
+[
+"notes/n-sat-003.md",
+"n-sat-003"
+],
+[
+"notes/n-sat-004.md",
+"n-sat-004"
+],
+[
+"notes/n-sat-005.md",
+"n-sat-005"
+],
+[
+"notes/n-sat-006.md",
+"n-sat-006"
+],
+[
+"notes/n-sat-007.md",
+"n-sat-007"
+],
+[
+"notes/n-sat-008.md",
+"n-sat-008"
+],
+[
+"notes/n-sat-009.md",
+"n-sat-009"
+],
+[
+"notes/n-sat-010.md",
+"n-sat-010"
+],
+[
+"notes/n-sat-011.md",
+"n-sat-011"
+],
+[
+"notes/n-sat-012.md",
+"n-sat-012"
+],
+[
+"notes/n-sat-013.md",
+"n-sat-013"
+],
+[
+"notes/n-sat-014.md",
+"n-sat-014"
+],
+[
+"notes/n-sat-015.md",
+"n-sat-015"
+],
+[
+"notes/n-sat-016.md",
+"n-sat-016"
+],
+[
 "notes/n-si-001.md",
 "n-si-001"
 ],
@@ -3605,6 +3679,22 @@
 "c-pa-004"
 ],
 [
+"resources/c-sat-001.md",
+"c-sat-001"
+],
+[
+"resources/c-sat-002.md",
+"c-sat-002"
+],
+[
+"resources/c-sat-003.md",
+"c-sat-003"
+],
+[
+"resources/c-sat-004.md",
+"c-sat-004"
+],
+[
 "resources/c-si-001.md",
 "c-si-001"
 ],
@@ -3768,6 +3858,7 @@
 "find::el masrofat el gam3eya el fasl el tany ben3melha ezay": [],
 "find::exam sathi e-book reader app download kela ahe tyat login kasa karaycha": [],
 "find::final year project report enni copies binding cheyali": [],
+"find::for loop ᱨᱮ ᱪᱮᱫ": [],
 "find::git rebase 冲突": [],
 "find::good answer for tell me about yourself": [],
 "find::graph BFS DFS hindi mein": [],
@@ -3784,6 +3875,7 @@
 "find::jarime dirkarde ketabkhane markazi chand hast": [],
 "find::kit chakar phteas kanit vithyea chun thngai chan": [],
 "find::kottu hadaddi bittara kiyak kadala dammada": [],
+"find::leptop charjar": [],
 "find::library book return korar last date kobe": [],
 "find::maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
 "find::mapishi ya pilau na kachumbari": [],
@@ -3880,6 +3972,8 @@
 "find::ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍": [],
 "find::ហាងនំបញ្ចុកមុខសាលាបិទម៉ោងប៉ុន្មាន": [],
 "find::ហាត់និយាយអង់គ្លេសឱ្យចេះដោយរបៀបណា": [],
+"find::ᱠᱚᱞᱮᱡ ᱯᱷᱤᱥ ᱛᱤᱱᱨᱮ ᱡᱚᱢᱟ": [],
+"find::ᱵᱟᱝᱠ ᱠᱷᱟᱛᱟ": [],
 "find::我怎么用动态规划求背包问题": [],
 "find::数据结构": [],
 "find::數據庫索引": [],
@@ -3912,6 +4006,7 @@
 "find:any:el masrofat el gam3eya el fasl el tany ben3melha ezay": [],
 "find:any:exam sathi e-book reader app download kela ahe tyat login kasa karaycha": [],
 "find:any:final year project report enni copies binding cheyali": [],
+"find:any:for loop ᱨᱮ ᱪᱮᱫ": [],
 "find:any:git rebase 冲突": [],
 "find:any:good answer for tell me about yourself": [],
 "find:any:graph BFS DFS hindi mein": [],
@@ -3928,6 +4023,7 @@
 "find:any:jarime dirkarde ketabkhane markazi chand hast": [],
 "find:any:kit chakar phteas kanit vithyea chun thngai chan": [],
 "find:any:kottu hadaddi bittara kiyak kadala dammada": [],
+"find:any:leptop charjar": [],
 "find:any:library book return korar last date kobe": [],
 "find:any:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
 "find:any:mapishi ya pilau na kachumbari": [],
@@ -4024,6 +4120,8 @@
 "find:any:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍": [],
 "find:any:ហាងនំបញ្ចុកមុខសាលាបិទម៉ោងប៉ុន្មាន": [],
 "find:any:ហាត់និយាយអង់គ្លេសឱ្យចេះដោយរបៀបណា": [],
+"find:any:ᱠᱚᱞᱮᱡ ᱯᱷᱤᱥ ᱛᱤᱱᱨᱮ ᱡᱚᱢᱟ": [],
+"find:any:ᱵᱟᱝᱠ ᱠᱷᱟᱛᱟ": [],
 "find:any:我怎么用动态规划求背包问题": [],
 "find:any:数据结构": [],
 "find:any:數據庫索引": [],
@@ -4056,6 +4154,7 @@
 "find:concept:el masrofat el gam3eya el fasl el tany ben3melha ezay": [],
 "find:concept:exam sathi e-book reader app download kela ahe tyat login kasa karaycha": [],
 "find:concept:final year project report enni copies binding cheyali": [],
+"find:concept:for loop ᱨᱮ ᱪᱮᱫ": [],
 "find:concept:git rebase 冲突": [],
 "find:concept:good answer for tell me about yourself": [],
 "find:concept:graph BFS DFS hindi mein": [],
@@ -4072,6 +4171,7 @@
 "find:concept:jarime dirkarde ketabkhane markazi chand hast": [],
 "find:concept:kit chakar phteas kanit vithyea chun thngai chan": [],
 "find:concept:kottu hadaddi bittara kiyak kadala dammada": [],
+"find:concept:leptop charjar": [],
 "find:concept:library book return korar last date kobe": [],
 "find:concept:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
 "find:concept:mapishi ya pilau na kachumbari": [],
@@ -4168,6 +4268,8 @@
 "find:concept:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍": [],
 "find:concept:ហាងនំបញ្ចុកមុខសាលាបិទម៉ោងប៉ុន្មាន": [],
 "find:concept:ហាត់និយាយអង់គ្លេសឱ្យចេះដោយរបៀបណា": [],
+"find:concept:ᱠᱚᱞᱮᱡ ᱯᱷᱤᱥ ᱛᱤᱱᱨᱮ ᱡᱚᱢᱟ": [],
+"find:concept:ᱵᱟᱝᱠ ᱠᱷᱟᱛᱟ": [],
 "find:concept:我怎么用动态规划求背包问题": [],
 "find:concept:数据结构": [],
 "find:concept:數據庫索引": [],
@@ -4200,6 +4302,7 @@
 "find:note:el masrofat el gam3eya el fasl el tany ben3melha ezay": [],
 "find:note:exam sathi e-book reader app download kela ahe tyat login kasa karaycha": [],
 "find:note:final year project report enni copies binding cheyali": [],
+"find:note:for loop ᱨᱮ ᱪᱮᱫ": [],
 "find:note:git rebase 冲突": [],
 "find:note:good answer for tell me about yourself": [],
 "find:note:graph BFS DFS hindi mein": [],
@@ -4216,6 +4319,7 @@
 "find:note:jarime dirkarde ketabkhane markazi chand hast": [],
 "find:note:kit chakar phteas kanit vithyea chun thngai chan": [],
 "find:note:kottu hadaddi bittara kiyak kadala dammada": [],
+"find:note:leptop charjar": [],
 "find:note:library book return korar last date kobe": [],
 "find:note:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
 "find:note:mapishi ya pilau na kachumbari": [],
@@ -4312,6 +4416,8 @@
 "find:note:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍": [],
 "find:note:ហាងនំបញ្ចុកមុខសាលាបិទម៉ោងប៉ុន្មាន": [],
 "find:note:ហាត់និយាយអង់គ្លេសឱ្យចេះដោយរបៀបណា": [],
+"find:note:ᱠᱚᱞᱮᱡ ᱯᱷᱤᱥ ᱛᱤᱱᱨᱮ ᱡᱚᱢᱟ": [],
+"find:note:ᱵᱟᱝᱠ ᱠᱷᱟᱛᱟ": [],
 "find:note:我怎么用动态规划求背包问题": [],
 "find:note:数据结构": [],
 "find:note:數據庫索引": [],
@@ -4344,6 +4450,7 @@
 "find:syntax:el masrofat el gam3eya el fasl el tany ben3melha ezay": [],
 "find:syntax:exam sathi e-book reader app download kela ahe tyat login kasa karaycha": [],
 "find:syntax:final year project report enni copies binding cheyali": [],
+"find:syntax:for loop ᱨᱮ ᱪᱮᱫ": [],
 "find:syntax:git rebase 冲突": [],
 "find:syntax:good answer for tell me about yourself": [],
 "find:syntax:graph BFS DFS hindi mein": [],
@@ -4360,6 +4467,7 @@
 "find:syntax:jarime dirkarde ketabkhane markazi chand hast": [],
 "find:syntax:kit chakar phteas kanit vithyea chun thngai chan": [],
 "find:syntax:kottu hadaddi bittara kiyak kadala dammada": [],
+"find:syntax:leptop charjar": [],
 "find:syntax:library book return korar last date kobe": [],
 "find:syntax:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
 "find:syntax:mapishi ya pilau na kachumbari": [],
@@ -4456,6 +4564,8 @@
 "find:syntax:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍": [],
 "find:syntax:ហាងនំបញ្ចុកមុខសាលាបិទម៉ោងប៉ុន្មាន": [],
 "find:syntax:ហាត់និយាយអង់គ្លេសឱ្យចេះដោយរបៀបណា": [],
+"find:syntax:ᱠᱚᱞᱮᱡ ᱯᱷᱤᱥ ᱛᱤᱱᱨᱮ ᱡᱚᱢᱟ": [],
+"find:syntax:ᱵᱟᱝᱠ ᱠᱷᱟᱛᱟ": [],
 "find:syntax:我怎么用动态规划求背包问题": [],
 "find:syntax:数据结构": [],
 "find:syntax:數據庫索引": [],
@@ -4492,6 +4602,7 @@
 "kw:el masrofat el gam3eya el fasl el tany ben3melha ezay": [],
 "kw:exam sathi e-book reader app download kela ahe tyat login kasa karaycha": [],
 "kw:final year project report enni copies binding cheyali": [],
+"kw:for loop ᱨᱮ ᱪᱮᱫ": [],
 "kw:git rebase 冲突": [],
 "kw:good answer for tell me about yourself": [],
 "kw:graph BFS DFS hindi mein": [],
@@ -4508,6 +4619,7 @@
 "kw:jarime dirkarde ketabkhane markazi chand hast": [],
 "kw:kit chakar phteas kanit vithyea chun thngai chan": [],
 "kw:kottu hadaddi bittara kiyak kadala dammada": [],
+"kw:leptop charjar": [],
 "kw:library book return korar last date kobe": [],
 "kw:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
 "kw:mapishi ya pilau na kachumbari": [],
@@ -4604,6 +4716,8 @@
 "kw:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍": [],
 "kw:ហាងនំបញ្ចុកមុខសាលាបិទម៉ោងប៉ុន្មាន": [],
 "kw:ហាត់និយាយអង់គ្លេសឱ្យចេះដោយរបៀបណា": [],
+"kw:ᱠᱚᱞᱮᱡ ᱯᱷᱤᱥ ᱛᱤᱱᱨᱮ ᱡᱚᱢᱟ": [],
+"kw:ᱵᱟᱝᱠ ᱠᱷᱟᱛᱟ": [],
 "kw:我怎么用动态规划求背包问题": [],
 "kw:数据结构": [],
 "kw:數據庫索引": [],
@@ -4626,11 +4740,12 @@
 "mistakes:c-mr-002": [],
 "mistakes:c-ne-001": [],
 "mistakes:c-or-004": [],
-"mistakes:c-si-003": [],
-"mistakes:c-ta-002": [],
-"mistakes:c-th-001": [],
-"mistakes:c-ur-004": [],
-"mistakes:c-zh-003": [],
+"mistakes:c-sat-003": [],
+"mistakes:c-sw-002": [],
+"mistakes:c-te-001": [],
+"mistakes:c-th-004": [],
+"mistakes:c-vi-003": [],
+"mistakes:c-zh-006": [],
 "mistakes:health": [],
 "mistakes:hush": [],
 "mistakes:hush-c1": [],
@@ -4638,83 +4753,84 @@
 "mistakes:hush.slip": [],
 "mistakes:hush.sub": [],
 "mistakes:links-to-me": [],
-"mistakes:n-ar-004": [],
-"mistakes:n-ar-011": [],
-"mistakes:n-ar-018": [],
-"mistakes:n-as-007": [],
-"mistakes:n-as-014": [],
-"mistakes:n-bho-003": [],
-"mistakes:n-bho-010": [],
-"mistakes:n-bn-001": [],
-"mistakes:n-bn-008": [],
-"mistakes:n-bn-015": [],
-"mistakes:n-en-004": [],
-"mistakes:n-en-011": [],
-"mistakes:n-en-018": [],
-"mistakes:n-en-025": [],
-"mistakes:n-en-032": [],
-"mistakes:n-en-039": [],
-"mistakes:n-en-046": [],
-"mistakes:n-en-053": [],
-"mistakes:n-en-060": [],
-"mistakes:n-en-km-01": [],
-"mistakes:n-en-si-01": [],
-"mistakes:n-fa-001": [],
-"mistakes:n-fa-008": [],
-"mistakes:n-fa-015": [],
-"mistakes:n-gu-006": [],
-"mistakes:n-gu-013": [],
-"mistakes:n-hi-002": [],
-"mistakes:n-hi-009": [],
-"mistakes:n-hi-016": [],
-"mistakes:n-hi-023": [],
-"mistakes:n-hi-030": [],
-"mistakes:n-id-004": [],
-"mistakes:n-id-011": [],
-"mistakes:n-id-aff-002": [],
-"mistakes:n-id-aff-009": [],
-"mistakes:n-km-006": [],
-"mistakes:n-km-013": [],
-"mistakes:n-kn-004": [],
-"mistakes:n-kn-011": [],
-"mistakes:n-kn-r02": [],
-"mistakes:n-ml-007": [],
-"mistakes:n-ml-014": [],
-"mistakes:n-ml-021": [],
-"mistakes:n-ml-028": [],
-"mistakes:n-mr-005": [],
-"mistakes:n-mr-012": [],
-"mistakes:n-my-001": [],
-"mistakes:n-my-008": [],
-"mistakes:n-my-015": [],
-"mistakes:n-ne-006": [],
-"mistakes:n-ne-013": [],
-"mistakes:n-or-002": [],
-"mistakes:n-or-009": [],
-"mistakes:n-or-016": [],
-"mistakes:n-pa-005": [],
-"mistakes:n-pa-012": [],
-"mistakes:n-si-001": [],
-"mistakes:n-si-008": [],
-"mistakes:n-si-015": [],
-"mistakes:n-sw-006": [],
-"mistakes:n-sw-013": [],
-"mistakes:n-ta-004": [],
-"mistakes:n-ta-011": [],
-"mistakes:n-ta-r02": [],
-"mistakes:n-te-007": [],
-"mistakes:n-te-014": [],
-"mistakes:n-th-003": [],
-"mistakes:n-th-010": [],
-"mistakes:n-ur-001": [],
-"mistakes:n-ur-008": [],
-"mistakes:n-ur-015": [],
-"mistakes:n-vi-006": [],
-"mistakes:n-vi-013": [],
-"mistakes:n-zh-004": [],
-"mistakes:n-zh-011": [],
-"mistakes:n-zh-018": [],
-"mistakes:n-zht-05": [],
+"mistakes:n-ar-007": [],
+"mistakes:n-ar-014": [],
+"mistakes:n-as-003": [],
+"mistakes:n-as-010": [],
+"mistakes:n-as-r01": [],
+"mistakes:n-bho-006": [],
+"mistakes:n-bho-013": [],
+"mistakes:n-bn-004": [],
+"mistakes:n-bn-011": [],
+"mistakes:n-bn-r02": [],
+"mistakes:n-en-007": [],
+"mistakes:n-en-014": [],
+"mistakes:n-en-021": [],
+"mistakes:n-en-028": [],
+"mistakes:n-en-035": [],
+"mistakes:n-en-042": [],
+"mistakes:n-en-049": [],
+"mistakes:n-en-056": [],
+"mistakes:n-en-bn-01": [],
+"mistakes:n-en-my-01": [],
+"mistakes:n-en-te-01": [],
+"mistakes:n-fa-004": [],
+"mistakes:n-fa-011": [],
+"mistakes:n-gu-002": [],
+"mistakes:n-gu-009": [],
+"mistakes:n-gu-016": [],
+"mistakes:n-hi-005": [],
+"mistakes:n-hi-012": [],
+"mistakes:n-hi-019": [],
+"mistakes:n-hi-026": [],
+"mistakes:n-hi-ur-01": [],
+"mistakes:n-id-007": [],
+"mistakes:n-id-014": [],
+"mistakes:n-id-aff-005": [],
+"mistakes:n-km-002": [],
+"mistakes:n-km-009": [],
+"mistakes:n-km-016": [],
+"mistakes:n-kn-007": [],
+"mistakes:n-kn-014": [],
+"mistakes:n-ml-003": [],
+"mistakes:n-ml-010": [],
+"mistakes:n-ml-017": [],
+"mistakes:n-ml-024": [],
+"mistakes:n-mr-001": [],
+"mistakes:n-mr-008": [],
+"mistakes:n-mr-015": [],
+"mistakes:n-my-004": [],
+"mistakes:n-my-011": [],
+"mistakes:n-ne-002": [],
+"mistakes:n-ne-009": [],
+"mistakes:n-ne-016": [],
+"mistakes:n-or-005": [],
+"mistakes:n-or-012": [],
+"mistakes:n-pa-001": [],
+"mistakes:n-pa-008": [],
+"mistakes:n-pa-015": [],
+"mistakes:n-sat-004": [],
+"mistakes:n-sat-011": [],
+"mistakes:n-si-002": [],
+"mistakes:n-si-009": [],
+"mistakes:n-si-016": [],
+"mistakes:n-sw-007": [],
+"mistakes:n-sw-014": [],
+"mistakes:n-ta-005": [],
+"mistakes:n-ta-012": [],
+"mistakes:n-te-001": [],
+"mistakes:n-te-008": [],
+"mistakes:n-te-015": [],
+"mistakes:n-th-004": [],
+"mistakes:n-th-011": [],
+"mistakes:n-ur-002": [],
+"mistakes:n-ur-009": [],
+"mistakes:n-ur-016": [],
+"mistakes:n-vi-007": [],
+"mistakes:n-vi-014": [],
+"mistakes:n-zh-005": [],
+"mistakes:n-zh-012": [],
+"mistakes:n-zh-019": [],
 "mistakes:nope-not-a-page": [],
 "mistakes:playbook-all": [],
 "mistakes:playbook-learn": [],
@@ -4723,25 +4839,25 @@
 "mistakes:profile": [],
 "mistakes:secret-diary": [],
 "mistakes:two-pointers": [],
-"mistakes:v-hs-003": [],
-"mistakes:v-hs-010": [],
-"mistakes:v-hs-017": [],
-"mistakes:v-hs-024": [],
-"mistakes:v-web-001": [],
-"mistakes:v-web-008": [],
-"mistakes:v-web-015": [],
-"mistakes:v-yt-002": [],
-"mistakes:v-yt-009": [],
-"mistakes:v-yt-016": [],
-"mistakes:v-yt-023": [],
-"mistakes:v-yt-030": [],
-"mistakes:v-yt-037": [],
-"mistakes:v-yt-044": [],
-"mistakes:v-yt-051": [],
-"mistakes:v-yt-058": [],
-"mistakes:v-yt-065": [],
-"mistakes:v-yt-072": [],
-"mistakes:v-yt-079": [],
+"mistakes:v-hs-004": [],
+"mistakes:v-hs-011": [],
+"mistakes:v-hs-018": [],
+"mistakes:v-hs-025": [],
+"mistakes:v-web-002": [],
+"mistakes:v-web-009": [],
+"mistakes:v-web-016": [],
+"mistakes:v-yt-003": [],
+"mistakes:v-yt-010": [],
+"mistakes:v-yt-017": [],
+"mistakes:v-yt-024": [],
+"mistakes:v-yt-031": [],
+"mistakes:v-yt-038": [],
+"mistakes:v-yt-045": [],
+"mistakes:v-yt-052": [],
+"mistakes:v-yt-059": [],
+"mistakes:v-yt-066": [],
+"mistakes:v-yt-073": [],
+"mistakes:v-yt-080": [],
 "mistakes:wiki-live": [],
 "neighbours:about": [],
 "neighbours:c-as-003": [],
@@ -4760,11 +4876,12 @@
 "neighbours:c-mr-002": [],
 "neighbours:c-ne-001": [],
 "neighbours:c-or-004": [],
-"neighbours:c-si-003": [],
-"neighbours:c-ta-002": [],
-"neighbours:c-th-001": [],
-"neighbours:c-ur-004": [],
-"neighbours:c-zh-003": [],
+"neighbours:c-sat-003": [],
+"neighbours:c-sw-002": [],
+"neighbours:c-te-001": [],
+"neighbours:c-th-004": [],
+"neighbours:c-vi-003": [],
+"neighbours:c-zh-006": [],
 "neighbours:health": [],
 "neighbours:hush": [],
 "neighbours:hush-c1": [],
@@ -4772,17 +4889,16 @@
 "neighbours:hush.slip": [],
 "neighbours:hush.sub": [],
 "neighbours:links-to-me": [],
-"neighbours:n-ar-004": [],
-"neighbours:n-ar-011": [],
-"neighbours:n-ar-018": [],
-"neighbours:n-as-007": [],
-"neighbours:n-as-014": [],
-"neighbours:n-bho-003": [],
-"neighbours:n-bho-010": [],
-"neighbours:n-bn-001": [],
-"neighbours:n-bn-008": [],
-"neighbours:n-bn-015": [],
-"neighbours:n-en-004": [],
+"neighbours:n-ar-007": [],
+"neighbours:n-ar-014": [],
+"neighbours:n-as-003": [],
+"neighbours:n-as-010": [],
+"neighbours:n-as-r01": [],
+"neighbours:n-bho-006": [],
+"neighbours:n-bho-013": [],
+"neighbours:n-bn-004": [],
+"neighbours:n-bn-011": [],
+"neighbours:n-bn-r02": [],
 "notes": [],
 "ph:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai": [],
 "ph:Goa trip ka budget kitna lagega": [],
@@ -4811,6 +4927,7 @@
 "ph:el masrofat el gam3eya el fasl el tany ben3melha ezay": [],
 "ph:exam sathi e-book reader app download kela ahe tyat login kasa karaycha": [],
 "ph:final year project report enni copies binding cheyali": [],
+"ph:for loop ᱨᱮ ᱪᱮᱫ": [],
 "ph:git rebase 冲突": [],
 "ph:good answer for tell me about yourself": [],
 "ph:graph BFS DFS hindi mein": [],
@@ -4827,6 +4944,7 @@
 "ph:jarime dirkarde ketabkhane markazi chand hast": [],
 "ph:kit chakar phteas kanit vithyea chun thngai chan": [],
 "ph:kottu hadaddi bittara kiyak kadala dammada": [],
+"ph:leptop charjar": [],
 "ph:library book return korar last date kobe": [],
 "ph:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
 "ph:mapishi ya pilau na kachumbari": [],
@@ -4923,6 +5041,8 @@
 "ph:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍": [],
 "ph:ហាងនំបញ្ចុកមុខសាលាបិទម៉ោងប៉ុន្មាន": [],
 "ph:ហាត់និយាយអង់គ្លេសឱ្យចេះដោយរបៀបណា": [],
+"ph:ᱠᱚᱞᱮᱡ ᱯᱷᱤᱥ ᱛᱤᱱᱨᱮ ᱡᱚᱢᱟ": [],
+"ph:ᱵᱟᱝᱠ ᱠᱷᱟᱛᱟ": [],
 "ph:我怎么用动态规划求背包问题": [],
 "ph:数据结构": [],
 "ph:數據庫索引": [],
@@ -5101,6 +5221,7 @@
 "phon:final year project report enni copies binding cheyali:4": [],
 "phon:final year project report enni copies binding cheyali:5": [],
 "phon:final year project report enni copies binding cheyali:6": [],
+"phon:for loop ᱨᱮ ᱪᱮᱫ:0": [],
 "phon:git rebase 冲突:0": [],
 "phon:git rebase 冲突:1": [],
 "phon:good answer for tell me about yourself:0": [],
@@ -5180,6 +5301,8 @@
 "phon:kottu hadaddi bittara kiyak kadala dammada:3": [],
 "phon:kottu hadaddi bittara kiyak kadala dammada:4": [],
 "phon:kottu hadaddi bittara kiyak kadala dammada:5": [],
+"phon:leptop charjar:0": [],
+"phon:leptop charjar:1": [],
 "phon:library book return korar last date kobe:0": [],
 "phon:library book return korar last date kobe:1": [],
 "phon:library book return korar last date kobe:2": [],
@@ -5608,6 +5731,12 @@
 "phon:විභාග සති වල පුස්තකාලය විවෘත වන වේලාවන් මොනවාද:6": [],
 "phon:විභාග සති වල පුස්තකාලය විවෘත වන වේලාවන් මොනවාද:7": [],
 "phon:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍:0": [],
+"phon:ᱠᱚᱞᱮᱡ ᱯᱷᱤᱥ ᱛᱤᱱᱨᱮ ᱡᱚᱢᱟ:0": [],
+"phon:ᱠᱚᱞᱮᱡ ᱯᱷᱤᱥ ᱛᱤᱱᱨᱮ ᱡᱚᱢᱟ:1": [],
+"phon:ᱠᱚᱞᱮᱡ ᱯᱷᱤᱥ ᱛᱤᱱᱨᱮ ᱡᱚᱢᱟ:2": [],
+"phon:ᱠᱚᱞᱮᱡ ᱯᱷᱤᱥ ᱛᱤᱱᱨᱮ ᱡᱚᱢᱟ:3": [],
+"phon:ᱵᱟᱝᱠ ᱠᱷᱟᱛᱟ:0": [],
+"phon:ᱵᱟᱝᱠ ᱠᱷᱟᱛᱟ:1": [],
 "phw:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai:0": [],
 "phw:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai:2": [],
 "phw:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai:7": [],
@@ -5787,6 +5916,8 @@
 "phw:kottu hadaddi bittara kiyak kadala dammada:3": [],
 "phw:kottu hadaddi bittara kiyak kadala dammada:4": [],
 "phw:kottu hadaddi bittara kiyak kadala dammada:5": [],
+"phw:leptop charjar:0": [],
+"phw:leptop charjar:1": [],
 "phw:library book return korar last date kobe:0": [],
 "phw:library book return korar last date kobe:2": [],
 "phw:library book return korar last date kobe:3": [],
@@ -6100,6 +6231,9 @@
 "phw:විභාග සති වල පුස්තකාලය විවෘත වන වේලාවන් මොනවාද:6": [],
 "phw:විභාග සති වල පුස්තකාලය විවෘත වන වේලාවන් මොනවාද:7": [],
 "phw:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍:0": [],
+"phw:ᱠᱚᱞᱮᱡ ᱯᱷᱤᱥ ᱛᱤᱱᱨᱮ ᱡᱚᱢᱟ:0": [],
+"phw:ᱠᱚᱞᱮᱡ ᱯᱷᱤᱥ ᱛᱤᱱᱨᱮ ᱡᱚᱢᱟ:1": [],
+"phw:ᱵᱟᱝᱠ ᱠᱷᱟᱛᱟ:0": [],
 "playbooks": {
 "playbook-all": null,
 "playbook-learn": "learning",
@@ -6223,6 +6357,10 @@
 "c-pa-002",
 "c-pa-003",
 "c-pa-004",
+"c-sat-001",
+"c-sat-002",
+"c-sat-003",
+"c-sat-004",
 "c-si-001",
 "c-si-002",
 "c-si-003",
@@ -6659,6 +6797,22 @@
 "n-pa-016",
 "n-pa-r01",
 "n-pa-r02",
+"n-sat-001",
+"n-sat-002",
+"n-sat-003",
+"n-sat-004",
+"n-sat-005",
+"n-sat-006",
+"n-sat-007",
+"n-sat-008",
+"n-sat-009",
+"n-sat-010",
+"n-sat-011",
+"n-sat-012",
+"n-sat-013",
+"n-sat-014",
+"n-sat-015",
+"n-sat-016",
 "n-si-001",
 "n-si-002",
 "n-si-003",
@@ -6964,6 +7118,7 @@
 "problems:el masrofat el gam3eya el fasl el tany ben3melha ezay": [],
 "problems:exam sathi e-book reader app download kela ahe tyat login kasa karaycha": [],
 "problems:final year project report enni copies binding cheyali": [],
+"problems:for loop ᱨᱮ ᱪᱮᱫ": [],
 "problems:git rebase 冲突": [],
 "problems:good answer for tell me about yourself": [],
 "problems:graph BFS DFS hindi mein": [],
@@ -6980,6 +7135,7 @@
 "problems:jarime dirkarde ketabkhane markazi chand hast": [],
 "problems:kit chakar phteas kanit vithyea chun thngai chan": [],
 "problems:kottu hadaddi bittara kiyak kadala dammada": [],
+"problems:leptop charjar": [],
 "problems:library book return korar last date kobe": [],
 "problems:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
 "problems:mapishi ya pilau na kachumbari": [],
@@ -7076,6 +7232,8 @@
 "problems:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍": [],
 "problems:ហាងនំបញ្ចុកមុខសាលាបិទម៉ោងប៉ុន្មាន": [],
 "problems:ហាត់និយាយអង់គ្លេសឱ្យចេះដោយរបៀបណា": [],
+"problems:ᱠᱚᱞᱮᱡ ᱯᱷᱤᱥ ᱛᱤᱱᱨᱮ ᱡᱚᱢᱟ": [],
+"problems:ᱵᱟᱝᱠ ᱠᱷᱟᱛᱟ": [],
 "problems:我怎么用动态规划求背包问题": [],
 "problems:数据结构": [],
 "problems:數據庫索引": [],
@@ -7149,23 +7307,27 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-si-003": {
+"read:c-sat-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-ta-002": {
+"read:c-sw-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-th-001": {
+"read:c-te-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-ur-004": {
+"read:c-th-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-zh-003": {
+"read:c-vi-003": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:c-zh-006": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -7197,311 +7359,315 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ar-004": {
+"read:n-ar-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ar-011": {
+"read:n-ar-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ar-018": {
+"read:n-as-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-as-007": {
+"read:n-as-010": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-as-014": {
+"read:n-as-r01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bho-003": {
+"read:n-bho-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bho-010": {
+"read:n-bho-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bn-001": {
+"read:n-bn-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bn-008": {
+"read:n-bn-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bn-015": {
+"read:n-bn-r02": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-004": {
+"read:n-en-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-011": {
+"read:n-en-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-018": {
+"read:n-en-021": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-025": {
+"read:n-en-028": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-032": {
+"read:n-en-035": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-039": {
+"read:n-en-042": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-046": {
+"read:n-en-049": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-053": {
+"read:n-en-056": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-060": {
+"read:n-en-bn-01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-km-01": {
+"read:n-en-my-01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-si-01": {
+"read:n-en-te-01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-fa-001": {
+"read:n-fa-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-fa-008": {
+"read:n-fa-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-fa-015": {
+"read:n-gu-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-gu-006": {
+"read:n-gu-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-gu-013": {
+"read:n-gu-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-002": {
+"read:n-hi-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-009": {
+"read:n-hi-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-016": {
+"read:n-hi-019": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-023": {
+"read:n-hi-026": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-030": {
+"read:n-hi-ur-01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-id-004": {
+"read:n-id-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-id-011": {
+"read:n-id-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-id-aff-002": {
+"read:n-id-aff-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-id-aff-009": {
+"read:n-km-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-km-006": {
+"read:n-km-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-km-013": {
+"read:n-km-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kn-004": {
+"read:n-kn-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kn-011": {
+"read:n-kn-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kn-r02": {
+"read:n-ml-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-007": {
+"read:n-ml-010": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-014": {
+"read:n-ml-017": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-021": {
+"read:n-ml-024": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-028": {
+"read:n-mr-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mr-005": {
+"read:n-mr-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mr-012": {
+"read:n-mr-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-my-001": {
+"read:n-my-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-my-008": {
+"read:n-my-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-my-015": {
+"read:n-ne-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ne-006": {
+"read:n-ne-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ne-013": {
+"read:n-ne-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-or-002": {
+"read:n-or-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-or-009": {
+"read:n-or-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-or-016": {
+"read:n-pa-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-pa-005": {
+"read:n-pa-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-pa-012": {
+"read:n-pa-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-si-001": {
+"read:n-sat-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-si-008": {
+"read:n-sat-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-si-015": {
+"read:n-si-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-sw-006": {
+"read:n-si-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-sw-013": {
+"read:n-si-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ta-004": {
+"read:n-sw-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ta-011": {
+"read:n-sw-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ta-r02": {
+"read:n-ta-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-te-007": {
+"read:n-ta-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-te-014": {
+"read:n-te-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-th-003": {
+"read:n-te-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-th-010": {
+"read:n-te-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ur-001": {
+"read:n-th-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ur-008": {
+"read:n-th-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ur-015": {
+"read:n-ur-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-vi-006": {
+"read:n-ur-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-vi-013": {
+"read:n-ur-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zh-004": {
+"read:n-vi-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zh-011": {
+"read:n-vi-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zh-018": {
+"read:n-zh-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zht-05": {
+"read:n-zh-012": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-zh-019": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -7537,79 +7703,79 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-003": {
+"read:v-hs-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-010": {
+"read:v-hs-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-017": {
+"read:v-hs-018": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-024": {
+"read:v-hs-025": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-web-001": {
+"read:v-web-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-web-008": {
+"read:v-web-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-web-015": {
+"read:v-web-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-002": {
+"read:v-yt-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-009": {
+"read:v-yt-010": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-016": {
+"read:v-yt-017": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-023": {
+"read:v-yt-024": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-030": {
+"read:v-yt-031": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-037": {
+"read:v-yt-038": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-044": {
+"read:v-yt-045": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-051": {
+"read:v-yt-052": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-058": {
+"read:v-yt-059": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-065": {
+"read:v-yt-066": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-072": {
+"read:v-yt-073": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-079": {
+"read:v-yt-080": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -7692,6 +7858,7 @@
 "related:el masrofat el gam3eya el fasl el tany ben3melha ezay": [],
 "related:exam sathi e-book reader app download kela ahe tyat login kasa karaycha": [],
 "related:final year project report enni copies binding cheyali": [],
+"related:for loop ᱨᱮ ᱪᱮᱫ": [],
 "related:git rebase 冲突": [],
 "related:good answer for tell me about yourself": [],
 "related:graph BFS DFS hindi mein": [],
@@ -7708,6 +7875,7 @@
 "related:jarime dirkarde ketabkhane markazi chand hast": [],
 "related:kit chakar phteas kanit vithyea chun thngai chan": [],
 "related:kottu hadaddi bittara kiyak kadala dammada": [],
+"related:leptop charjar": [],
 "related:library book return korar last date kobe": [],
 "related:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
 "related:mapishi ya pilau na kachumbari": [],
@@ -7804,6 +7972,8 @@
 "related:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍": [],
 "related:ហាងនំបញ្ចុកមុខសាលាបិទម៉ោងប៉ុន្មាន": [],
 "related:ហាត់និយាយអង់គ្លេសឱ្យចេះដោយរបៀបណា": [],
+"related:ᱠᱚᱞᱮᱡ ᱯᱷᱤᱥ ᱛᱤᱱᱨᱮ ᱡᱚᱢᱟ": [],
+"related:ᱵᱟᱝᱠ ᱠᱷᱟᱛᱟ": [],
 "related:我怎么用动态规划求背包问题": [],
 "related:数据结构": [],
 "related:數據庫索引": [],
@@ -7821,7 +7991,7 @@
 [],
 []
 ],
-"stats": 829,
+"stats": 849,
 "title:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai": [
 [],
 []
@@ -7930,6 +8100,10 @@
 [],
 []
 ],
+"title:for loop ᱨᱮ ᱪᱮᱫ": [
+[],
+[]
+],
 "title:git rebase 冲突": [
 [],
 []
@@ -7991,6 +8165,10 @@
 []
 ],
 "title:kottu hadaddi bittara kiyak kadala dammada": [
+[],
+[]
+],
+"title:leptop charjar": [
 [],
 []
 ],
@@ -8378,6 +8556,14 @@
 [],
 []
 ],
+"title:ᱠᱚᱞᱮᱡ ᱯᱷᱤᱥ ᱛᱤᱱᱨᱮ ᱡᱚᱢᱟ": [
+[],
+[]
+],
+"title:ᱵᱟᱝᱠ ᱠᱷᱟᱛᱟ": [
+[],
+[]
+],
 "title:我怎么用动态规划求背包问题": [
 [],
 []
@@ -8709,6 +8895,10 @@
 ],
 [
 "chand",
+0.6931471805599453
+],
+[
+"charjar",
 0.6931471805599453
 ],
 [
@@ -9300,6 +9490,10 @@
 0.6931471805599453
 ],
 [
+"leptop",
+0.6931471805599453
+],
+[
 "library",
 0.6931471805599453
 ],
@@ -9329,6 +9523,10 @@
 ],
 [
 "logo",
+0.6931471805599453
+],
+[
+"loop",
 0.6931471805599453
 ],
 [
@@ -11136,6 +11334,34 @@
 0.6931471805599453
 ],
 [
+"ᱛᱤᱱᱨᱮ",
+0.6931471805599453
+],
+[
+"ᱠᱚᱞᱮᱡ",
+0.6931471805599453
+],
+[
+"ᱠᱷᱟᱛᱟ",
+0.6931471805599453
+],
+[
+"ᱡᱚᱢᱟ",
+0.6931471805599453
+],
+[
+"ᱪᱮᱫ",
+0.6931471805599453
+],
+[
+"ᱯᱷᱤᱥ",
+0.6931471805599453
+],
+[
+"ᱵᱟᱝᱠ",
+0.6931471805599453
+],
+[
 "我怎么用动态规划求背包问题",
 0.6931471805599453
 ],
@@ -11185,6 +11411,7 @@
 "kw:el masrofat el gam3eya el fasl el tany ben3melha ezay": [],
 "kw:exam sathi e-book reader app download kela ahe tyat login kasa karaycha": [],
 "kw:final year project report enni copies binding cheyali": [],
+"kw:for loop ᱨᱮ ᱪᱮᱫ": [],
 "kw:git rebase 冲突": [],
 "kw:good answer for tell me about yourself": [],
 "kw:graph BFS DFS hindi mein": [],
@@ -11201,6 +11428,7 @@
 "kw:jarime dirkarde ketabkhane markazi chand hast": [],
 "kw:kit chakar phteas kanit vithyea chun thngai chan": [],
 "kw:kottu hadaddi bittara kiyak kadala dammada": [],
+"kw:leptop charjar": [],
 "kw:library book return korar last date kobe": [],
 "kw:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
 "kw:mapishi ya pilau na kachumbari": [],
@@ -11297,6 +11525,8 @@
 "kw:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍": [],
 "kw:ហាងនំបញ្ចុកមុខសាលាបិទម៉ោងប៉ុន្មាន": [],
 "kw:ហាត់និយាយអង់គ្លេសឱ្យចេះដោយរបៀបណា": [],
+"kw:ᱠᱚᱞᱮᱡ ᱯᱷᱤᱥ ᱛᱤᱱᱨᱮ ᱡᱚᱢᱟ": [],
+"kw:ᱵᱟᱝᱠ ᱠᱷᱟᱛᱟ": [],
 "kw:我怎么用动态规划求背包问题": [],
 "kw:数据结构": [],
 "kw:數據庫索引": [],
@@ -11329,6 +11559,7 @@
 "ph:el masrofat el gam3eya el fasl el tany ben3melha ezay": [],
 "ph:exam sathi e-book reader app download kela ahe tyat login kasa karaycha": [],
 "ph:final year project report enni copies binding cheyali": [],
+"ph:for loop ᱨᱮ ᱪᱮᱫ": [],
 "ph:git rebase 冲突": [],
 "ph:good answer for tell me about yourself": [],
 "ph:graph BFS DFS hindi mein": [],
@@ -11345,6 +11576,7 @@
 "ph:jarime dirkarde ketabkhane markazi chand hast": [],
 "ph:kit chakar phteas kanit vithyea chun thngai chan": [],
 "ph:kottu hadaddi bittara kiyak kadala dammada": [],
+"ph:leptop charjar": [],
 "ph:library book return korar last date kobe": [],
 "ph:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
 "ph:mapishi ya pilau na kachumbari": [],
@@ -11441,6 +11673,8 @@
 "ph:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍": [],
 "ph:ហាងនំបញ្ចុកមុខសាលាបិទម៉ោងប៉ុន្មាន": [],
 "ph:ហាត់និយាយអង់គ្លេសឱ្យចេះដោយរបៀបណា": [],
+"ph:ᱠᱚᱞᱮᱡ ᱯᱷᱤᱥ ᱛᱤᱱᱨᱮ ᱡᱚᱢᱟ": [],
+"ph:ᱵᱟᱝᱠ ᱠᱷᱟᱛᱟ": [],
 "ph:我怎么用动态规划求背包问题": [],
 "ph:数据结构": [],
 "ph:數據庫索引": [],
@@ -11619,6 +11853,7 @@
 "phon:final year project report enni copies binding cheyali:4": [],
 "phon:final year project report enni copies binding cheyali:5": [],
 "phon:final year project report enni copies binding cheyali:6": [],
+"phon:for loop ᱨᱮ ᱪᱮᱫ:0": [],
 "phon:git rebase 冲突:0": [],
 "phon:git rebase 冲突:1": [],
 "phon:good answer for tell me about yourself:0": [],
@@ -11698,6 +11933,8 @@
 "phon:kottu hadaddi bittara kiyak kadala dammada:3": [],
 "phon:kottu hadaddi bittara kiyak kadala dammada:4": [],
 "phon:kottu hadaddi bittara kiyak kadala dammada:5": [],
+"phon:leptop charjar:0": [],
+"phon:leptop charjar:1": [],
 "phon:library book return korar last date kobe:0": [],
 "phon:library book return korar last date kobe:1": [],
 "phon:library book return korar last date kobe:2": [],
@@ -12126,6 +12363,12 @@
 "phon:විභාග සති වල පුස්තකාලය විවෘත වන වේලාවන් මොනවාද:6": [],
 "phon:විභාග සති වල පුස්තකාලය විවෘත වන වේලාවන් මොනවාද:7": [],
 "phon:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍:0": [],
+"phon:ᱠᱚᱞᱮᱡ ᱯᱷᱤᱥ ᱛᱤᱱᱨᱮ ᱡᱚᱢᱟ:0": [],
+"phon:ᱠᱚᱞᱮᱡ ᱯᱷᱤᱥ ᱛᱤᱱᱨᱮ ᱡᱚᱢᱟ:1": [],
+"phon:ᱠᱚᱞᱮᱡ ᱯᱷᱤᱥ ᱛᱤᱱᱨᱮ ᱡᱚᱢᱟ:2": [],
+"phon:ᱠᱚᱞᱮᱡ ᱯᱷᱤᱥ ᱛᱤᱱᱨᱮ ᱡᱚᱢᱟ:3": [],
+"phon:ᱵᱟᱝᱠ ᱠᱷᱟᱛᱟ:0": [],
+"phon:ᱵᱟᱝᱠ ᱠᱷᱟᱛᱟ:1": [],
 "phw:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai:0": [],
 "phw:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai:2": [],
 "phw:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai:7": [],
@@ -12305,6 +12548,8 @@
 "phw:kottu hadaddi bittara kiyak kadala dammada:3": [],
 "phw:kottu hadaddi bittara kiyak kadala dammada:4": [],
 "phw:kottu hadaddi bittara kiyak kadala dammada:5": [],
+"phw:leptop charjar:0": [],
+"phw:leptop charjar:1": [],
 "phw:library book return korar last date kobe:0": [],
 "phw:library book return korar last date kobe:2": [],
 "phw:library book return korar last date kobe:3": [],
@@ -12617,6 +12862,9 @@
 "phw:විභාග සති වල පුස්තකාලය විවෘත වන වේලාවන් මොනවාද:4": [],
 "phw:විභාග සති වල පුස්තකාලය විවෘත වන වේලාවන් මොනවාද:6": [],
 "phw:විභාග සති වල පුස්තකාලය විවෘත වන වේලාවන් මොනවාද:7": [],
-"phw:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍:0": []
+"phw:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍:0": [],
+"phw:ᱠᱚᱞᱮᱡ ᱯᱷᱤᱥ ᱛᱤᱱᱨᱮ ᱡᱚᱢᱟ:0": [],
+"phw:ᱠᱚᱞᱮᱡ ᱯᱷᱤᱥ ᱛᱤᱱᱨᱮ ᱡᱚᱢᱟ:1": [],
+"phw:ᱵᱟᱝᱠ ᱠᱷᱟᱛᱟ:0": []
 }
 }
