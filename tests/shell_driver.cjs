@@ -15,13 +15,15 @@ const launch = () => spawn(cfg.browser, ['--headless=new', '--remote-debugging-p
   '--disable-background-networking', '--mute-audio', '--enable-unsafe-swiftshader', '--window-size=1440,900', 'about:blank'], { stdio: 'ignore' });
 let proc = launch();
 process.on('exit', () => { try { proc.kill(); } catch (e) { /* gone */ } });  // every exit path, the fatal ones too: a POSIX browser outlives its parent
-// timeouts: the `until` steps that gave up (a test goes on after one, so a later assertion fails with a stale read; this names the wait)
+// timeouts: the `until` steps that gave up and are marked "soft": true (any other `until` that gives up ends the run, naming the wait)
 const out = { errors: [], csp: [], styles: 0, results: [], timeouts: [] };
 // `where` is the step running and `lastCall` the CDP call sent last: a watchdog that names them tells a page that never loaded from a
 // step that never settled, and a browser that is gone from one that hangs
 let where = 'start', lastCall = 'nothing';
 setTimeout(() => { const alive = proc.exitCode === null && !proc.signalCode; try { proc.kill(); } catch (e) { /* gone */ }
-  process.stdout.write(JSON.stringify({ fatal: 'watchdog: ' + (cfg.limit || 120) + ' s (at ' + where + ', last call ' + lastCall + ', browser ' + (alive ? 'running' : 'gone') + ')' }) + '\n', () => process.exit(3)); }, (cfg.limit || 120) * 1000).unref();
+  process.stdout.write(JSON.stringify({ fatal: 'watchdog: ' + (cfg.limit || 120) + ' s (at ' + where + ', last call ' + lastCall + ', browser ' + (alive ? 'running' : 'gone') + ')' }) + '\n', () => process.exit(3));
+  // Windows: the write callback may never run when the handles are stuck closing
+  setTimeout(() => process.exit(3), 2000).unref(); }, (cfg.limit || 120) * 1000).unref();
 
 const BUILTIN = `
 window.__csp = []; window.__styles = 0;
@@ -107,7 +109,8 @@ new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
       const t0 = performance.now(); let last = '', same = 0, scrolled = false;
       const frame = () => {
         const e = document.querySelector(sel);
-        if (!e) return done(null);
+        // a slow mount has no element yet: keep polling to the deadline, then give up
+        if (!e) return performance.now() - t0 > 2000 ? done(null) : requestAnimationFrame(frame);
         if (!scrolled) { e.scrollIntoView({ block: 'center' }); scrolled = true; }
         const b = e.getBoundingClientRect(), key = [b.left, b.top, b.width, b.height].join();
         same = !busy(e) && key === last ? same + 1 : 0; last = key;
@@ -138,6 +141,7 @@ new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
       case 'until': {
         v = false;
         for (let i = 0; i < (s.ms || 5000) / 50 && !v; i++) { try { v = await ev(s.js); } catch (e) { /* not up yet */ } if (!v) await sleep(50); }
+        if (!v && !s.soft) throw new Error('until timed out after ' + (s.ms || 5000) + ' ms at step ' + n + ': ' + s.js.slice(0, 200));
         if (!v) out.timeouts.push({ step: n, js: s.js.slice(0, 160) });
         break;
       }
@@ -190,4 +194,5 @@ new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
   out.csp = await ev('window.__csp');
   out.styles = await ev('window.__styles');
   process.stdout.write(JSON.stringify(out) + '\n', () => { try { proc.kill(); } catch (e) { /* gone */ } process.exit(0); });
-})().catch((e) => { process.stdout.write(JSON.stringify({ fatal: String(e && e.stack || e) }) + '\n', () => process.exit(2)); });
+  setTimeout(() => process.exit(0), 2000).unref();
+})().catch((e) => { process.stdout.write(JSON.stringify({ fatal: String(e && e.stack || e) }) + '\n', () => process.exit(2)); setTimeout(() => process.exit(2), 2000).unref(); });

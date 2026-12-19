@@ -12,7 +12,9 @@ const proc = spawn(cfg.browser, ['--headless=new', '--remote-debugging-port=0', 
 process.on('exit', () => { try { proc.kill(); } catch (e) { /* gone */ } });  // every exit path, the fatal ones too: a POSIX browser outlives its parent
 const out = { errors: [], csp: [], passes: {} };
 setTimeout(() => { try { proc.kill(); } catch (e) { /* gone */ }
-  process.stdout.write(JSON.stringify({ fatal: 'watchdog: 120 s' }) + '\n', () => process.exit(3)); }, 120000).unref();
+  process.stdout.write(JSON.stringify({ fatal: 'watchdog: 180 s' }) + '\n', () => process.exit(3));
+  // Windows: the write callback may never run when the handles are stuck closing
+  setTimeout(() => process.exit(3), 2000).unref(); }, 180000).unref();
 
 // runs in the page: elements whose text is cut off by overflow:hidden|clip
 const CLIPPED = `(() => {
@@ -72,12 +74,17 @@ const SPACING = '*{line-height:1.5 !important;letter-spacing:.12em !important;wo
   for (const s of cfg.init || []) await send('Page.addScriptToEvaluateOnNewDocument', { source: s });
   const nav = await send('Page.navigate', { url: cfg.url });
   if (nav.errorText) throw new Error('navigate: ' + nav.errorText);
+  // a loaded CI runner can take over 10 s to load the bundle, the language file and the first route; the watchdog still caps the run
+  const READY_MS = cfg.ready_ms || 40000;
   let ready = false;
-  for (let i = 0; i < 200 && !ready; i++) {
+  for (let i = 0; i < READY_MS / 50 && !ready; i++) {
     try { ready = await ev(cfg.ready); } catch (e) { /* page not up yet */ }
     if (!ready) await sleep(50);
   }
-  if (!ready) throw new Error('ready_js never became true in 10 s');
+  if (!ready) {
+    const seen = await ev("JSON.stringify([document.readyState, document.documentElement.lang, location.hash, !!document.querySelector('main h1'), document.body.innerText.slice(0, 120)])").catch((e) => String(e));
+    throw new Error('ready_js never became true in ' + READY_MS + ' ms; page: ' + seen);
+  }
   await sleep(300);
   if (cfg.setup) { await ev(cfg.setup, true); await sleep(300); } // the state under test
 
@@ -123,4 +130,5 @@ const SPACING = '*{line-height:1.5 !important;letter-spacing:.12em !important;wo
   out.passes['text-spacing'] = { applied, hscroll: await ev(HSCROLL), clipped: await ev(CLIPPED) };
   out.csp = await ev('window.__csp');
   process.stdout.write(JSON.stringify(out) + '\n', () => { try { proc.kill(); } catch (e) { /* gone */ } process.exit(0); });
-})().catch((e) => { process.stdout.write(JSON.stringify({ fatal: String(e && e.stack || e) }) + '\n', () => process.exit(2)); });
+  setTimeout(() => process.exit(0), 2000).unref();
+})().catch((e) => { process.stdout.write(JSON.stringify({ fatal: String(e && e.stack || e) }) + '\n', () => process.exit(2)); setTimeout(() => process.exit(2), 2000).unref(); });
