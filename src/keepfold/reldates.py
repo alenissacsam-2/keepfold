@@ -134,6 +134,12 @@ def _pack(code: str = "") -> tuple[frozenset, tuple]:
     ):
         if ws := src.words(key):
             add(rf"{src.before}{src.guard}(?:{dates._alt(ws)}){src.after}", _rel(n), ws)
+    if (ws := src.words("either")) and (ahead := src.cue("ahead")) and (back := src.cue("back")):
+        add(
+            rf"{src.before}(?:{dates._alt(ws)}){src.after}",
+            lambda m, t, s: _both(*dates._either(ahead, back, s, t)),
+            ws,
+        )
     weekday = src.indexed("weekdays")
     for key, f in (("next", _next), ("last", _last)):
         if weekday and (ws := src.words(key)):
