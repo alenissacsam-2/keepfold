@@ -6,7 +6,8 @@ blocks share the ISCII layout (a letter sits at the same offset from its block's
 few per-script overrides: Malayalam's and Gurmukhi's here, Bengali's, Tamil's and Telugu's in
 their language packs (`script.translit`, read through `langpack`); Sinhala, whose block is
 laid out its own way, has a table of its own; Assamese, in Bengali's block, reads on top of
-Bengali's for a page that holds ৰ or ৱ. Text should be
+Bengali's for a page that holds ৰ or ৱ; Ol Chiki, Santali's alphabet, has a letter table of its own
+(`_olck_latin`). Text should be
 `textnorm.normalize_for_search`ed first (NFC, atomic chillus, one nta form, no nukta). Code
 points, not literals: marks are hard to tell apart.
 """
@@ -92,7 +93,7 @@ _CHILLU = {
 }
 _MCLUSTER = {(0x28, 0x31): "nt", (0x31, 0x31): "tt", (0x19, 0x19): "ng", (0x1E, 0x1E): "nj"}
 VIRAMA, SCHWA = 0x4D, "@"
-INDIC = re.compile("[\u0900-\u0dff]")  # Devanagari to Sinhala: ten whole blocks
+INDIC = re.compile("[\u0900-\u0dff\u1c5a-\u1c7d]")  # Devanagari to Sinhala, and Ol Chiki
 # each block's letters and signs, less its digits and punctuation (the danda U+0964-0970 too)
 _BLOCK_LETTERS = (
     "\u0900-\u0963\u0971-\u097f",
@@ -105,9 +106,10 @@ _BLOCK_LETTERS = (
     "\u0c80-\u0ce3",
     "\u0d00-\u0d63\u0d70-\u0d7f",
     "\u0d80-\u0de5\u0df2\u0df3",  # Sinhala: its own layout, see `_SINH_BLOCK`
+    "\u1c5a-\u1c7d",  # Ol Chiki: an alphabet, see `_olck_latin`
 )
 _WORD = re.compile("|".join(f"[{r}]+" for r in _BLOCK_LETTERS))
-# `_WORD` tries ten branches at every character, 3x the time on Latin text: `_RUN` finds the
+# `_WORD` tries eleven branches at every character, 3x the time on Latin text: `_RUN` finds the
 # Indic runs first (one character class), `_WORD` then cuts each into words, a word a block
 _RUN = re.compile(INDIC.pattern + "+")
 
@@ -361,12 +363,82 @@ def _spell(units: list[str], blk: _Block) -> str:
     return latin.replace(SCHWA, blk.schwa) or " "
 
 
+# Ol Chiki (U+1C5A-1C7D), the script of Santali, is an alphabet: a letter is one sound, there is
+# no inherent vowel and no virama, so it has none of the `_Block` machinery. It reads as Zide's
+# romanisation of Santali, the Roman Santali (as Wikipedia's "Ol Chiki script" table and
+# Wiktionary's Santali transliteration give it), ASCII only and with its dots and hooks left
+# off, as a student types it. A sound typed more than one way is a choice (`a|b`, see
+# `_spellings`): the nasal ny of ᱧ (iny, in), ᱲ r or l (santari, santali), the nasal marks
+# (enga, ega), and a final stop, which is voiceless in speech and typed either way (ᱫᱟᱜ dag or
+# dak, ᱵᱚᱦᱚᱜ bohog or bohok).
+_OLCK = 0x1C00
+_OLCK_LETTERS = {
+    0x1C5A: "o",  # ᱚ ɔ (Zide's ọ)
+    0x1C5B: "t",  # ᱛ
+    0x1C5C: "g",  # ᱜ
+    0x1C5D: "ng",  # ᱝ
+    0x1C5E: "l",  # ᱞ
+    0x1C5F: "a",  # ᱟ
+    0x1C60: "k",  # ᱠ
+    0x1C61: "j",  # ᱡ
+    0x1C62: "m",  # ᱢ
+    0x1C63: "w",  # ᱣ
+    0x1C64: "i",  # ᱤ
+    0x1C65: "s",  # ᱥ
+    0x1C66: "h",  # ᱦ
+    0x1C67: "ny|n",  # ᱧ ñ
+    0x1C68: "r",  # ᱨ
+    0x1C69: "u",  # ᱩ
+    0x1C6A: "c",  # ᱪ (typed c or ch: `fold` drops the h)
+    0x1C6B: "d",  # ᱫ
+    0x1C6C: "n",  # ᱬ ṇ
+    0x1C6D: "y",  # ᱭ
+    0x1C6E: "e",  # ᱮ
+    0x1C6F: "p",  # ᱯ
+    0x1C70: "d",  # ᱰ ḍ
+    0x1C71: "n",  # ᱱ
+    0x1C72: "r|l",  # ᱲ ṛ
+    0x1C73: "o",  # ᱳ
+    0x1C74: "t",  # ᱴ ṭ
+    0x1C75: "b",  # ᱵ
+    0x1C76: "w",  # ᱶ w̃
+    0x1C77: "h",  # ᱷ aspirates the consonant before it (kh, th), which `fold` drops
+    0x1C78: "n|",  # ᱸ mu ttuddag: nasalises the vowel before it, often not typed
+    0x1C79: "",  # ᱹ gaahlaa ttuddaag: changes the vowel (ᱟᱹ ə, ᱮᱹ ɛ), has no letter of its own
+    0x1C7A: "n|",  # ᱺ mu-gaahlaa ttuddaag: both
+    0x1C7B: "",  # ᱻ relaa: lengthens the vowel, and `fold` joins a doubled letter
+    0x1C7C: " |",  # ᱼ phaarkaa: joins a suffix (ᱥᱮᱛᱟᱼᱠᱤᱱ seta-kin) or guards a glottal stop
+    0x1C7D: "",  # ᱽ ahad: ends a glottalised stop (a ʼ in Latin)
+}
+# a letter at the end of a word reads as it is typed there, g or k, j or c, b or p, and y after a
+# vowel as y, i or e (ᱚᱠᱚᱭ okoy, okoi, okoe)
+_OLCK_FINAL = {0x1C5C: "g|k", 0x1C61: "j|c", 0x1C75: "b|p", 0x1C6D: "y|i|e"}
+
+
+def _olck_units(word: str) -> list[str]:
+    """One Ol Chiki word as units (a letter's reading, `a|b` where it has several)."""
+    out = []
+    for k, c in enumerate(word):
+        code = ord(c)
+        last = code in _OLCK_FINAL and all(ord(x) > 0x1C77 for x in word[k + 1 :])  # modifiers only
+        out.append(_OLCK_FINAL[code] if last else _OLCK_LETTERS[code])
+    return out
+
+
+def _olck_latin(word: str) -> str:
+    """An Ol Chiki word in Latin letters, one word for each way it is typed."""
+    spellings = dict.fromkeys(_spellings(_olck_units(word)))
+    return " ".join(spellings).strip() or " "
+
+
 @functools.lru_cache(maxsize=1 << 16)  # ~1 us a character; a vault repeats its words
 def _latin(w: str, assam: bool = False) -> str:
     base = ord(w[0]) & ~0x7F  # a block is 128 code points
     try:
         blk = _BLOCKS[base]
     except KeyError:
+        if base == _OLCK:
+            return _olck_latin(w)
         blk = _block(base)
     if assam and base == _BENG:
         blk, w = _assamese_block(), _NUKTA_RE.sub(lambda m: _NUKTA_FORMS[m[0]], w)
@@ -387,12 +459,15 @@ def _skeleton(w: str, assam: bool = False) -> str:
     return fold(_latin(w, assam))
 
 
+_PUNCT = dict.fromkeys((0x0964, 0x0965, 0x1C7E, 0x1C7F), " ")  # danda, double danda, mucaad
+
+
 def to_latin(text: str, assamese: bool = False) -> str:
-    """Words of the nine Brahmic blocks in Latin letters (ā as aa, retroflex and dental alike;
-    a letter of several sounds, as Tamil's க, gives one word per sound); other text is left as it
-    is. Danda and other signs become spaces. `assamese`: the Bengali-block words read as Assamese
-    (see `_assamese_block`)."""
-    return _sub_words(lambda m: _latin(m[0], assamese), text).translate({0x0964: " ", 0x0965: " "})
+    """Words of the nine Brahmic blocks, Sinhala and Ol Chiki in Latin letters (ā as aa, retroflex
+    and dental alike; a letter of several sounds, as Tamil's க, gives one word per sound); other
+    text is left as it is. Danda, mucaad and other signs become spaces. `assamese`: the
+    Bengali-block words read as Assamese (see `_assamese_block`)."""
+    return _sub_words(lambda m: _latin(m[0], assamese), text).translate(_PUNCT)
 
 
 _H = re.compile("(?<=[b-df-gj-np-tv-z])h+")  # h after a consonant (kh, bh, th, sh, ch...)
