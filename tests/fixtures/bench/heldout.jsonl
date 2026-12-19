@@ -130,3 +130,8 @@
 {"id": "h-fa-03", "q": "داروی فشار خون مادربزرگ را از کجا بگیرم", "lang": "fa", "script": "arab", "type": "topic", "rel": {"n-fa-015": 2}}
 {"id": "h-fa-04", "q": "خطای اندازه‌گیری را در گزارش شیمی چه کنم", "lang": "fa", "script": "arab", "type": "topic", "rel": {"n-fa-014": 2}}
 {"id": "h-fa-05", "q": "رزومه برای کارآموزی را در چند صفحه بنویسم", "lang": "fa", "script": "arab", "type": "topic", "rel": {"c-fa-004": 2}}
+{"id": "h-bho-01", "q": "गाँव में बिजली कब कटेला", "lang": "bho", "script": "deva", "type": "topic", "rel": {"n-bho-009": 2}}
+{"id": "h-bho-02", "q": "कॉलेज क्रिकेट मैच के दिन आ समय का बा", "lang": "bho", "script": "deva", "type": "topic", "rel": {"n-bho-010": 2}}
+{"id": "h-bho-03", "q": "बियाह में पहिने खातिर का सिलावे के बा", "lang": "bho", "script": "deva", "type": "topic", "rel": {"n-bho-008": 2}}
+{"id": "h-bho-04", "q": "बारहवीं के प्रैक्टिकल कब सुरू होई", "lang": "bho", "script": "deva", "type": "topic", "rel": {"n-bho-001": 2}}
+{"id": "h-bho-05", "q": "मोबाइल पर पढ़े में मन ना लागेला", "lang": "bho", "script": "deva", "type": "topic", "rel": {"c-bho-003": 2}}

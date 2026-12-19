@@ -104,3 +104,7 @@
 {"id": "neg-fa-02", "q": "طرز تهیهٔ آش رشته", "lang": "fa", "script": "arab", "type": "adversarial", "rel": {}}
 {"id": "neg-fa-03", "q": "نمرهٔ امتحان فیزیک میان‌ترم چند شد", "lang": "fa", "script": "arab", "type": "adversarial", "rel": {}}
 {"id": "neg-fa-04", "q": "شهریهٔ کلاس شنا چقدر است", "lang": "fa", "script": "arab", "type": "adversarial", "rel": {}}
+{"id": "neg-bho-01", "q": "हॉस्टल के मेस में चिकन कब बनेला", "lang": "bho", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-bho-02", "q": "कोचिंग के फीस वापसी कइसे मिली", "lang": "bho", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-bho-03", "q": "छात्रवृत्ति के पइसा बैंक में कब आई", "lang": "bho", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-bho-04", "q": "तत्काल टिकट के बुकिंग केतना बजे सुरू होला", "lang": "bho", "script": "deva", "type": "adversarial", "rel": {}}
