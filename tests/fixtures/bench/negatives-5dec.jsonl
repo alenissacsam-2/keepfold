@@ -108,3 +108,13 @@
 {"id": "neg-as-02", "q": "মাছৰ টেঙা কিমান দিন ফ্ৰিজত থাকে", "lang": "as", "script": "beng", "type": "adversarial", "rel": {}}
 {"id": "neg-as-03", "q": "bus passor fee kimaan lagibo", "lang": "as", "script": "roman", "type": "adversarial", "rel": {}}
 {"id": "neg-as-04", "q": "scholarshipor taka kiyo ahe nai", "lang": "as", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-bn-05", "q": "DSA assignment er solution kothay pabo", "lang": "bn", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-as-05", "q": "DBMS lab record r answer key kot paam", "lang": "as", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-mr-05", "q": "Android app project cha source code kuthe milel", "lang": "mr", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-ne-05", "q": "OS assignment ko answer key kaha paincha", "lang": "ne", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-gu-05", "q": "Arduino project no code kya malse", "lang": "gu", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-kn-05", "q": "ML mini project dataset ellide", "lang": "kn", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-or-05", "q": "Photoshop poster ra font kouthi paibi", "lang": "or", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-pa-05", "q": "Python lab test da paper kithe milega", "lang": "pa", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-ta-05", "q": "Data Structures lab exam question paper enge kidaikkum", "lang": "ta", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-te-05", "q": "computer networks assignment answers ekkada dorukutayi", "lang": "te", "script": "roman", "type": "adversarial", "rel": {}}
