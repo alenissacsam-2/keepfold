@@ -1,0 +1,70 @@
+"""Indian languages typed in English letters, and mixed with English words.
+
+A romanised stopword or frame of one of the ten Indian packs ("mane", "ide", "kon", "ahe") is
+also a word people type in an English or Hinglish question, so it leaves a query only when the
+query is in that pack: two distinct words of the pack's romanised vocabulary, or one such word
+and a letter of the pack's script. The English words of such a query stay its terms.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from keepfold.index import STOPWORDS
+from keepfold.semantic import query_words
+from keepfold.textnorm import WORD_RE, normalize_for_search
+
+BENCH = Path(__file__).parent / "fixtures" / "bench"
+words = query_words._words
+
+# per language: a question typed in English letters with English words, then the same with a
+# word or two in the language's script; what stays is the English content word
+CODE_MIXED = {
+    "bn": ("amar DSA notes kothay", "আমার DSA notes কোথায়"),
+    "as": ("mor ML notes kitia ase", "মোৰ ML notes কেতিয়া"),
+    "mr": ("maza DSA notes kuthe ahe", "माझे DSA notes कुठे आहेत"),
+    "ne": ("mero DSA notes kahile thiyo", "मेरो DSA notes कहिले"),
+    "gu": ("mara DSA notes kyan chhe", "મારા DSA notes ક્યાં છે"),
+    "kn": ("nanna DSA notes elli ide", "ನನ್ನ DSA notes ಎಲ್ಲಿ"),
+    "or": ("mora DSA notes kebe", "ମୋର DSA notes କେବେ"),
+    "pa": ("tuhada DSA notes kithe haiga", "ਮੇਰਾ DSA notes ਕਿੱਥੇ"),
+    "ta": ("intha DSA notes enna", "என் DSA notes எங்கே"),
+    "te": ("naaku DSA notes ekkada undi", "నా DSA notes ఎక్కడ"),
+}
+
+
+@pytest.mark.parametrize("code", CODE_MIXED)
+def test_a_code_mixed_question_keeps_its_english_content_word(code):
+    for question in CODE_MIXED[code]:
+        assert words(question) == [question.split()[1].lower()]
+
+
+def test_a_romanised_word_of_a_pack_stays_in_an_english_question():
+    assert words("which IDE do I use") == ["ide", "use"]  # kn "ide"
+    assert words("what is the mane of the horse") == ["mane", "horse"]  # gu "mane"
+    assert words("DSA notes kon") == ["dsa", "kon"]  # bn, as, mr "kon"
+    assert words("kal ka DSA notes") == ["kal", "ka", "dsa"]  # Hinglish: no pack is in it
+
+
+def test_one_word_of_a_pack_and_its_script_is_a_query_in_that_pack():
+    assert words("माझे DSA notes kon") == ["dsa"]  # Devanagari: mr and ne
+    assert words("আমার DSA notes kon") == ["dsa"]  # Bengali block: bn and as
+    assert words("மெட்ரோ route kon") == ["மெட்ரோ", "route", "kon"]  # Tamil: kon is no Tamil word
+
+
+def test_every_english_bench_question_keeps_the_words_a_pack_would_drop():
+    gated = frozenset().union(*(p.stop for p in query_words._ROMAN.values()))
+    n = 0
+    for line in (BENCH / "questions.jsonl").read_text("utf-8").splitlines():
+        q = json.loads(line)
+        if q["lang"] != "en":
+            continue
+        tokens = WORD_RE.findall(normalize_for_search(q["q"].lower()))
+        kept = words(q["q"])
+        lost = {t for t in tokens if t not in kept and t not in STOPWORDS}
+        assert not lost & gated, q["id"]
+        n += 1
+    assert n > 60

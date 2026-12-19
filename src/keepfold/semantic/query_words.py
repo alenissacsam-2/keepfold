@@ -47,14 +47,31 @@ QUESTION_WORDS |= frozenset(
     ).split()
 )
 
-# Bengali, Urdu, Marathi, Telugu, Tamil and Nepali: the pack stopwords (script and romanised), and
-# the pack question frames as word runs ("bolo to"), each frame cut out of a query where it stands
-# whole. Read once; a query with none of them takes no extra step. The Latin packs (Swahili,
-# Indonesian, Vietnamese) add theirs only to a query in their language (`_latin`).
+# The pack stopwords (script and romanised) and the pack question frames as word runs ("bolo to"),
+# each frame cut out of a query where it stands whole. Read once; a query with none of them takes
+# no extra step. A script word is its language's: it leaves every query. A romanised word of one
+# of the ten Indian packs below is also a word people type in English letters inside an English
+# or Hinglish question, so it leaves only a query that is in that pack (`_roman_engaged`). The
+# Latin packs (Swahili, Indonesian, Vietnamese) add theirs only to a query in their language
+# (`_tables`); Urdu's and Sinhala's romanised words stay read everywhere, as before.
+ROMAN_PACKS = ("bn", "as", "mr", "ne", "gu", "kn", "or", "pa", "ta", "te")
+# a pack is engaged by this many distinct words of its romanised vocabulary (markers, stopwords
+# and the words of its frames); one is an English word often enough ("ide", "mane")
+ROMAN_MIN = 2
+
+
+def _norm(word: str) -> str:
+    return normalize_for_search(word.lower())
+
+
+def _ungated_roman(field: str) -> frozenset[str]:
+    """The romanised `field` strings of the packs whose romanised words every query reads."""
+    got = langpack.per_pack(field, "roman")
+    return frozenset(w for c, ws in got.items() if c not in ROMAN_PACKS for w in ws)
+
+
 PACK_STOP = frozenset(
-    normalize_for_search(w.lower())
-    for part in ("script", "roman")
-    for w in langpack.merged("stopwords", part)
+    _norm(w) for w in langpack.merged("stopwords", "script") | _ungated_roman("stopwords")
 )
 
 
@@ -62,30 +79,77 @@ def _frame_table(frames) -> dict[str, list[tuple[str, ...]]]:
     """{first word: the word runs it opens, longest first} of the frames."""
     table: dict[str, list[tuple[str, ...]]] = {}
     for frame in frames:
-        if run := tuple(WORD_RE.findall(normalize_for_search(frame.lower()))):
+        if run := tuple(WORD_RE.findall(_norm(frame))):
             table.setdefault(run[0], []).append(run)
     for runs in table.values():
         runs.sort(key=len, reverse=True)
     return table
 
 
-_PACK_FRAMES = langpack.merged("frames", "script") | langpack.merged("frames", "roman")
+_PACK_FRAMES = langpack.merged("frames", "script") | _ungated_roman("frames")
 _FRAMES = _frame_table(_PACK_FRAMES)
 _FRAME_HEADS = frozenset(_FRAMES)
 _DROP = QUESTION_WORDS | PACK_STOP  # the words a query leaves (unless nothing else is left)
 
 
+class _RomanPack:
+    """What one Indian pack drops from a query typed in English letters, and what shows the
+    query is in the pack."""
+
+    def __init__(self, code: str) -> None:
+        stop = langpack.per_pack("stopwords", "roman").get(code, ())
+        frames = langpack.per_pack("frames", "roman").get(code, ())
+        marks = (w for w in langpack.per_pack("markers").get(code, ()) if w.isascii())
+        self.stop = frozenset(map(_norm, stop))
+        self.frames = frames
+        self.vocab = (
+            self.stop
+            | {w for f in frames for w in WORD_RE.findall(_norm(f))}
+            | {_norm(w) for w in marks}
+        ) - STOPWORDS  # an English function word ("to" of "bolo to") shows nothing
+        ranges = langpack.load(code)["script"]["ranges"]
+        self.blocks = {
+            b for r in ranges for b in range(int(r[:4], 16) >> 7, (int(r[5:], 16) >> 7) + 1)
+        }
+
+
+_NONE: frozenset[str] = frozenset()
+_ROMAN = {c: _RomanPack(c) for c in ROMAN_PACKS}
+_ROMAN_WORDS = frozenset().union(*(p.vocab for p in _ROMAN.values()))
+
+
+def _roman_engaged(tokens: list[str]) -> frozenset[str]:
+    """The Indian packs a query is in: it holds ROMAN_MIN distinct words of the pack's romanised
+    vocabulary, or one such word and a letter of the pack's script ("मेरे ML notes kon")."""
+    seen = _ROMAN_WORDS.intersection(tokens)
+    if not seen:  # the one check an English query pays
+        return _NONE
+    blocks = {ord(c) >> 7 for t in tokens for c in t if c > "\u00ff"}
+    return frozenset(
+        c
+        for c, p in _ROMAN.items()
+        if len(p.vocab & seen) >= ROMAN_MIN or p.vocab & seen and not blocks.isdisjoint(p.blocks)
+    )
+
+
 @functools.cache
-def _latin(codes: frozenset[str]) -> tuple[frozenset[str], dict, frozenset[str]]:
+def _tables(
+    latin: frozenset[str], roman: frozenset[str]
+) -> tuple[frozenset[str], dict, frozenset[str]]:
     """(the words to drop, the frame table, its first words) of a query in the Latin packs
-    `codes`: the above and theirs."""
+    `latin` and the Indian packs `roman`: the base ones and theirs."""
     stop = {
-        normalize_for_search(w.lower())
+        _norm(w)
         for part in ("script", "roman")
-        for w in langpack.latin_words(codes, "stopwords", part)
+        for w in langpack.latin_words(latin, "stopwords", part)
     }
-    frames = _PACK_FRAMES | langpack.latin_words(codes, "frames", "script")
-    table = _frame_table(frames | langpack.latin_words(codes, "frames", "roman"))
+    frames = set(_PACK_FRAMES)
+    frames |= langpack.latin_words(latin, "frames", "script")
+    frames |= langpack.latin_words(latin, "frames", "roman")
+    for c in roman:
+        stop |= _ROMAN[c].stop
+        frames.update(_ROMAN[c].frames)
+    table = _frame_table(frames)
     return _DROP | stop, table, frozenset(table)
 
 
@@ -120,8 +184,9 @@ def _split(query: str) -> tuple[list[str], frozenset[str]]:
     tokens = WORD_RE.findall(normalize_for_search((query or "").lower()))
     words = [t for t in tokens if t not in STOPWORDS]
     drop, frames, heads = _DROP, _FRAMES, _FRAME_HEADS
-    if codes := langpack.engaged(tokens):
-        drop, frames, heads = _latin(codes)
+    codes, roman = langpack.engaged(tokens), _roman_engaged(tokens)
+    if codes or roman:
+        drop, frames, heads = _tables(codes, roman)
     kept = [t for t in words if t not in drop]
     if not heads.isdisjoint(tokens):
         kept = [t for t in _unframed(tokens, frames) if t not in STOPWORDS and t not in drop]
