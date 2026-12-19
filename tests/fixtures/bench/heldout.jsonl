@@ -123,3 +123,5 @@
 {"id": "h-si-03", "q": "ත්‍රිකෝණමිතියේ සූත්‍ර මතක තියාගන්න ඕන කොහොමද", "lang": "si", "script": "sinh", "type": "topic", "rel": {"n-si-011": 2}}
 {"id": "h-si-04", "q": "amma ge behethwala genna yanna one ousadalaya koheda", "lang": "si", "script": "roman", "type": "topic", "rel": {"n-si-015": 2}}
 {"id": "h-si-05", "q": "විශ්වවිද්‍යාල ක්‍රිකට් කණ්ඩායමේ පුහුණුව පටන් ගන්නේ කීයටද", "lang": "si", "script": "sinh", "type": "topic", "rel": {"n-si-009": 2}}
+{"id": "h-id-aff-01", "q": "nenek suka jalan ke mana waktu kecil", "lang": "id", "script": "latn", "type": "topic", "rel": {"n-id-aff-008": 2}}
+{"id": "h-id-aff-02", "q": "meneliti air sumur dilakukan di mana", "lang": "id", "script": "latn", "type": "topic", "rel": {"n-id-aff-009": 2}}

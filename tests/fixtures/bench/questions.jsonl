@@ -392,3 +392,11 @@
 {"id": "q-si-13", "q": "අවුරුද්දට ගෙදර යද්දී අම්මා හදන කැවිලි මොනවාද", "lang": "si", "script": "sinh", "type": "topic", "rel": {"n-si-004": 2}}
 {"id": "q-si-14", "q": "දත්ත පැකේජය රුපියල් කීයද", "lang": "si", "script": "sinh", "type": "topic", "rel": {"n-si-014": 2}}
 {"id": "q-si-15", "q": "ella train ticket eka online book karanna puluwanda", "lang": "si", "script": "roman", "type": "topic", "rel": {"n-si-013": 2}}
+{"id": "q-id-aff-01", "q": "belajar mesin minggu ini bahas apa", "lang": "id", "script": "latn", "type": "topic", "rel": {"n-id-aff-001": 2}}
+{"id": "q-id-aff-02", "q": "baca apa untuk kuliah sosiologi minggu depan", "lang": "id", "script": "latn", "type": "topic", "rel": {"n-id-aff-002": 2}}
+{"id": "q-id-aff-03", "q": "uang yang sudah ditabung buat beli laptop berapa", "lang": "id", "script": "latn", "type": "topic", "rel": {"n-id-aff-003": 2}}
+{"id": "q-id-aff-04", "q": "kirim berkas skripsi lewat apa", "lang": "id", "script": "latn", "type": "topic", "rel": {"n-id-aff-004": 2}}
+{"id": "q-id-aff-05", "q": "kapan tenggat tulis artikel majalah fakultas", "lang": "id", "script": "latn", "type": "topic", "rel": {"n-id-aff-005": 2}}
+{"id": "q-id-aff-06", "q": "cara masak sayur bening supaya tetap hijau", "lang": "id", "script": "latn", "type": "topic", "rel": {"n-id-aff-006": 2}}
+{"id": "q-id-aff-07", "q": "siapa yang sapu halaman hari Senin", "lang": "id", "script": "latn", "type": "topic", "rel": {"n-id-aff-007": 2}}
+{"id": "q-id-aff-08", "q": "dompet hilang lapor ke mana", "lang": "id", "script": "latn", "type": "topic", "rel": {"n-id-aff-010": 2}}
