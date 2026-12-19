@@ -446,7 +446,8 @@ def _graph_node(b: _Build, e) -> dict:
         "open_mistakes": len(open_mistakes),
         "next_due": st.next_due if st else None,
     }
-    # the Memory lens: FSRS retrievability today (a fold over the events, never stored), only for a concept with a stability
+    # the Memory lens: FSRS retrievability today (a fold over the events, never stored),
+    # only for a concept with a stability
     if e.kind == "concept" and st and st.stability is not None and st.retrievability is not None:
         node["r"] = round(min(1.0, max(0.0, st.retrievability)), 2)
     return node
