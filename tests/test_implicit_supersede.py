@@ -504,3 +504,10 @@ def test_a_superscript_digit_is_no_value_and_does_not_raise():
     # which every user sentence of a chat page now reaches (cascade.chat_pages)
     assert implicit.values("the room is 12 m² and ٣ days")[0]
     assert implicit.values("x²")[0] == ()
+
+
+def test_a_dotted_version_or_ip_in_a_note_is_no_number_and_no_crash():
+    # 21 Dec: "16.2.0" in a note made Fraction() raise, so keepfold_prime failed on every call.
+    for line in ("upgraded Node to 16.2.0", "server at 192.168.1.10", "exam on 21.12.2026"):
+        assert all(v.kind != "number" or v.shown.count(".") < 2 for v in implicit.values(line)[0])
+    assert [v.key for v in implicit.values("it costs 3.5")[0]] == [(implicit.Fraction(7, 2),)]
