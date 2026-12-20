@@ -18,10 +18,14 @@ type Props = {
   pill?: ReactNode;
   /** the mascot, Home only: called with its size (112 px on a desktop, 40 on a phone) */
   mascot?: (size: number) => ReactNode;
+  /** something at the right of the title row (a page's scenario chips); under the title on a narrow screen */
+  aside?: ReactNode;
+  /** the big title (56 px) a page with one subject has, instead of the 36 px greeting */
+  display?: boolean;
 };
 
 /** The top of a page: the date line and the privacy pill, then the title and its one line, the mascot at the right on Home. */
-export default function PageHead({ title, lead, id, date = true, pill, mascot }: Props) {
+export default function PageHead({ title, lead, id, date = true, pill, mascot, aside, display }: Props) {
   const now = useNow();
   const phase = useSkyPhase();
   const phone = useMedia('(max-width: 767.98px)');
@@ -34,11 +38,12 @@ export default function PageHead({ title, lead, id, date = true, pill, mascot }:
           <div className="ks-pills">{showPill}</div>
         </div>
       )}
-      <div className="ks-hero" data-mascot={mascot ? '' : undefined}>
+      <div className="ks-hero" data-mascot={mascot ? '' : undefined} data-aside={aside ? '' : undefined}>
         <div className="ks-hero-text">
-          <h1 id={id} tabIndex={-1} className="t-greeting t-raw">{title}</h1>
+          <h1 id={id} tabIndex={-1} className="t-greeting t-raw" data-display={display || undefined}>{title}</h1>
           {lead && <p className="ks-lead">{lead}</p>}
         </div>
+        {aside && <div className="ks-aside">{aside}</div>}
         {mascot && <div className="ks-mascot" aria-hidden="true">{mascot(phone ? 40 : 112)}</div>}
       </div>
     </header>

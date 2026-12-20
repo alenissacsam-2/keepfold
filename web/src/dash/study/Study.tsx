@@ -1,236 +1,229 @@
-import { Copy } from 'lucide-react';
-import { useRef, type ReactNode } from 'react';
-import Num from '../Num';
-import { Board, Row, State } from '../../Board';
-import Button from '../../Button';
+import { Lock } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { Bars, Btn, Chip, Pill, Ring, Tile } from '../../kit';
 import { fmt, t, tn } from '../../i18n';
+import PageHead from '../../shell/PageHead';
+import Dock from '../../shell/Dock';
 import { copyText } from '../copy';
-import { useStore } from '../../store';
-import { brainBus } from '../brainBus';
-import { FirstRun } from '../home/Home';
-import { SettleRow, drafts } from '../home/Exams';
-import { CtxProvider, useCtx, useHome } from '../home/ctx';
-import { GROUPS, STATE_SHAPE, STATE_WORD, fmtDay, whyText } from '../home/model';
-import { DashRow, Empty, PageLink, StateWord } from '../home/ui';
+import { PrivateToggle } from '../Notices';
 import { readerBus } from '../reader/bus';
-import Weeks, { type Week } from './Weeks';
+import type { Home } from '../store';
+import Gauge from './Gauge';
+import { LAYOUT, SCENARIOS, explainItems, gaugeOf, openMistakes, testOf, topicsOf, weekBars, type Assessment, type Scenario, type Tile as TileKey } from './model';
+import { useScenario } from './scenario';
+import './study.css';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-// The Study tab (R25; students only). It calls no API of its own; the settle buttons are Home's (live only).
-const STATES = ['solid', 'learning', 'needs_refresh', 'unverified', 'not_started'] as const;
-const OUTCOME: Record<string, [string, string]> = {
-  pass: ['✓', t('Passed')], fail: ['✗', t('Failed')], pending: ['…', t('Pending')], taken: ['◷', t('Waiting for the result')], unknown: ['?', t('Unknown')],
+// The Study page (students only). Scenario chips choose what comes first; every number is a fold of the dashboard data.
+// It calls no API of its own: its actions copy a prompt for Claude (the learner's chat), or keep a thought through the dock.
+
+const NAME: Record<Scenario, () => string> = { exam: () => t('Exam on Friday'), interview: () => t('Interview next week'), explain: () => t('Explain it back') };
+const WHY = {
+  'no-exam': () => t('No test with a date yet. Tell any Claude chat about a test and its date.'),
+  'no-interview': () => t('No interview or application yet. Tell any Claude chat about one.'),
+  'no-explain': () => t('Nothing taught is waiting to be checked.'),
 };
-const Bit = ({ children }: { children: ReactNode }) => <span className="sub-bit tabular">{children}</span>;
+const WHY_ID = 'st4-why';
+const nameOf = (a: Assessment) => String(a.company || a.id);
+const when = (a: Assessment) => (a.days_left === 0 ? t('Today') : a.days_left === 1 ? t('Tomorrow') : tn(a.days_left, 'In {n} day', 'In {n} days'));
+const day = (iso: string, o: Intl.DateTimeFormatOptions) => fmt.date(iso.slice(0, 10) + 'T12:00', o);
+const today = (h: Home) => h.day || String(h.as_of ?? '').slice(0, 10);
 
-function Sprint({ plans }: { plans: any[] }) {
-  if (!plans.length) return null;
-  return (
-    <section className="board" id="b-sprint" aria-label={t('Plans')}>
-      {plans.map((p) => (
-        <Row key={p.id ?? p.title} title={<PageLink id={p.id}>{p.title}</PageLink>}
-          sub={<><Bit>{p.next?.length ? t('Next: {step}', { step: p.next[0] }) : t('All steps done')}</Bit><Bit>{t('{done} done, {left} left', { done: String(p.done), left: String(p.left) })}</Bit></>} />
-      ))}
-    </section>
-  );
+function headText(h: Home, s: Scenario | null): { title: string; lead: ReactNode } {
+  const a = testOf(h, s);
+  if (a) return { title: nameOf(a), lead: <><b>{when(a)}</b>{a.date ? `, ${day(a.date, { day: 'numeric', month: 'short' })}` : ''}</> };
+  if (s === 'explain') return { title: t('Explain it back'), lead: tn(explainItems(h).length, '{n} concept taught and not checked yet', '{n} concepts taught and not checked yet') };
+  if (s === 'interview') return { title: t('Interview prep'), lead: tn(((h.applications || []) as any[]).length, '{n} application open', '{n} applications open') };
+  const g = gaugeOf(h, undefined);
+  return { title: t('Study'), lead: g ? t('{pct}% of your concepts are solid', { pct: g.pct }) : t('Nothing to study yet. Run /keepfold in Claude to pick what to learn next.') };
 }
 
-function Tiles({ counts }: { counts: Record<string, number> }) {
+/** The page head: the title of what the chip chose, its one line, and the chips. */
+export function StudyHead() {
+  const { home, av, scenario, pick } = useScenario();
+  // the scenario whose chip is switched off and was pressed: its reason shows as one line under the chips
+  const [why, setWhy] = useState<Scenario | null>(null);
+  if (!home || !av) return null;
+  const { title, lead } = headText(home, scenario);
   return (
-    <div className="st-tiles" role="group" aria-label={t('Concepts by state')}>
-      {STATES.map((s) => (
-        <button key={s} type="button" className="st-tile" data-state={s} onClick={() => brainBus.showState(s)}>
-          <State s={STATE_SHAPE[s]} word={STATE_WORD[s]} />
-          <Num className="st-n tabular" value={counts[s] || 0} />
-          <span className="visually-hidden">{t('concepts, show on the 2D map')}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function Plan() {
-  const { home, openable } = useCtx();
-  const leeches = (home.leeches || []) as any[], leech = new Set(leeches.map((x) => x.id));
-  const today = (home.today || []) as any[];
-  const first = leeches[0]?.id as string | undefined;
-  const text = tn(leeches.length, '{n} concept keeps slipping: simplify its note.', '{n} concepts keep slipping: simplify their notes.');
-  return (
-    <div id="st-plan">
-      {leeches.length > 0 && (
-        <p className="st-leech">{first && openable(first) ? <button type="button" className="linkbtn" onClick={(e) => readerBus.open(first, e.currentTarget)}>{text}</button> : text}</p>
-      )}
-      {home.first_run ? <FirstRun id="st-first-run" /> : home.plan_cleared ? (
-        <div className="board done-card">{t('Done for today')} <span aria-hidden="true">✓</span></div>
-      ) : !today.length && <Empty>{t('Nothing planned yet. Run /keepfold in Claude to pick what to learn next.')}</Empty>}
-      {Object.entries(GROUPS).map(([kind, head]) => {
-        const items = today.filter((i) => i.kind === kind);
-        return items.length ? (
-          <section key={kind} className="board">
-            <div className="board-band"><h3>{head}</h3></div>
-            {items.map((i) => (
-              <DashRow key={i.id} id={i.id} title={i.title} left={<StateWord state={i.state} />} sub={whyText(i.why) === head ? '' : whyText(i.why)}
-                right={leech.has(i.id) ? <span className="kind" title={whyText(i.why)}>{t('Keeps slipping')}</span> : undefined} />
+    <PageHead
+      id="h-study" display title={title} lead={lead} date
+      pill={<><PrivateToggle /><Pill icon={Lock}>{t('Kept on this computer')}</Pill></>}
+      aside={(
+        <div className="st4-chips">
+          <div className="st4-chiprow" role="group" aria-label={t('What are you studying for?')}>
+            {SCENARIOS.map((s) => (
+              <Chip
+                key={s} selected={scenario === s} aria-disabled={!av[s].on || undefined} aria-describedby={!av[s].on && why === s ? WHY_ID : undefined}
+                onClick={() => (av[s].on ? (setWhy(null), pick(s)) : setWhy(s))}
+              >
+                {NAME[s]()}
+              </Chip>
             ))}
-          </section>
-        ) : null;
-      })}
-    </div>
-  );
-}
-
-// the weighted Solid share, named as such, beside the plain topic count
-function readiness(r: any) {
-  const topics = t('{solid} of {topics}', { solid: String(r.solid), topics: tn(r.total, '{n} topic', '{n} topics') });
-  if (r.share == null) return { pct: Math.round((100 * r.solid) / r.total), label: t('{topics} solid', { topics }) };
-  const pct = Math.round(100 * r.share);
-  return { pct, label: t("{pct}% of the test's weight solid, {topics}", { pct, topics }) };
-}
-
-function Assess({ a }: { a: any }) {
-  const r = a.readiness || {}, n = a.days_left;
-  const when = n == null ? t('Date not set') : n === 0 ? t('Today') : n === 1 ? t('Tomorrow') : tn(n, 'In {n} day', 'In {n} days');
-  const name = a.company || a.id, said = a.kind && !String(name).toLowerCase().includes(String(a.kind).toLowerCase());
-  let meter: ReactNode;
-  if (r.total) {
-    const { pct, label } = readiness(r);
-    const day = a.date ? fmt.date(a.date + 'T12:00', { day: 'numeric', month: 'short' }) : '';
-    meter = (
-      <>
-        <div className="meter-row">
-          <span className="meter" role="img" aria-label={label}><span className="meter-f" style={{ width: `${pct}%` }} /></span>
-          <span className="meter-v tabular">{t('Ready {pct}%', { pct })}</span>
+          </div>
+          <p id={WHY_ID} className="st4-why" role="status">{why && av[why].why ? WHY[av[why].why!]() : ''}</p>
         </div>
-        <div className="brow-sub">{label}</div>
-        {r.forecast != null ? <div className="brow-sub">{t('Forecast recall on {day}: {pct}%', { day, pct: Math.round(100 * r.forecast) })}</div>
-          : r.calibrating ? <div className="brow-sub">{r.calibrating.n < r.calibrating.need ? t('Forecast after {need} checked reviews ({n} so far)', { need: String(r.calibrating.need), n: String(r.calibrating.n) }) : t('Forecast still calibrating: not yet better than a guess')}</div> : null}
-      </>
-    );
-  } else meter = <div className="brow-sub">{t('No tested topics recorded')}</div>;
-  return (
-    <section className="board st-assess">
-      <div className="brow">
-        <div className="brow-t">
-          <h3 className="st-h3"><PageLink id={a.id}>{[name, said ? a.kind : ''].filter(Boolean).join(', ')}</PageLink></h3>
-          <span className="brow-sub">{a.date ? t('{when}, {date}', { when, date: fmtDay(a.date) }) : when}</span>
-        </div>
-      </div>
-      <div className="st-body">
-        {meter}
-        {(a.domains || []).length > 0 && <div className="chip-list">{a.domains.map((d: string) => <span key={d} className="chip-region">{d}</span>)}</div>}
-        <div className="st-acts"><Button onClick={() => copyText(`/keepfold mock ${a.id}`)}><Copy size={16} strokeWidth={1.75} aria-hidden="true" />{t('Copy mock prompt')}</Button></div>
-      </div>
-    </section>
-  );
-}
-function Coming() {
-  const { home } = useCtx();
-  const U = (home.unsettled || []) as any[], A = (home.assessments || []) as any[], apps = (home.applications || []) as any[], errs = (home.oa_errors || []) as any[];
-  const settling = useStore(drafts).settling;
-  return (
-    <div id="st-coming">
-      {U.length > 0 ? (
-        <section className="board">
-          {U.map((u) => <SettleRow key={u.id} scope="st:" u={u} openKey={settling} setOpen={(k) => drafts.set({ settling: k })} />)}
-        </section>
-      ) : !A.length && <Empty>{t('Nothing scheduled. Tell any Claude chat about a test and its date.')}</Empty>}
-      {A.map((a) => <Assess key={a.id} a={a} />)}
-      {apps.length > 0 && (
-        <Board id="b-apps" title={t('Applications')}>
-          {apps.map((p) => {
-            const e = p.eligibility;
-            const ok = e && (e.verdict === 'eligible' ? t('Eligible') : t('{verdict}: {why}', { verdict: e.verdict === 'unknown' ? t('Eligibility unknown') : e.verdict, why: e.why }));
-            return <DashRow key={p.id} id={p.id} title={p.title} sub={<>{[p.stage_word, ok, p.why].filter(Boolean).map((b: string, i: number) => <Bit key={i}>{b}</Bit>)}</>} />;
-          })}
-        </Board>
       )}
-      {errs.length > 0 && <p className="brow-sub st-errs">{t('Where test marks went: {list}', { list: errs.map((x) => `${x.label} (${x.n})`).join(', ') })}</p>}
-    </div>
+    />
   );
 }
 
-function Mistakes() {
-  const open = ((useCtx().home.mistakes || []) as any[]).filter((m) => m.status === 'open').slice(0, 5);
-  const had = useRef(false);
-  if (open.length) had.current = true;
-  return (
-    <div>
-      {!open.length && <Empty mood="sleep">{had.current ? t('All mistakes fixed. None open now.') : t('No open mistakes. A wrong answer in a graded check shows up here until it is fixed.')}</Empty>}
-      {open.length > 0 && (
-        <section className="board">
-          {open.map((m) => (
-            <div className="brow" key={m.id}>
-              <div className="brow-t">
-                <div className="brow-line"><span aria-hidden="true">⚑</span><PageLink id={m.id}>{m.title}</PageLink><span className="tabular brow-sub">{t('{n} open', { n: String(m.count) })}</span></div>
-                {m.last_day && <span className="brow-sub">{t('Last {day}', { day: fmtDay(m.last_day) })}</span>}
-              </div>
-            </div>
-          ))}
-        </section>
-      )}
-    </div>
-  );
-}
+const Label = ({ children, right }: { children: ReactNode; right?: ReactNode }) => (
+  <div className="st4-lab"><h2 className="t-label">{children}</h2>{right && <span className="t-data t-soft st4-right">{right}</span>}</div>
+);
 
-function Body() {
-  const { home } = useCtx();
-  const hist = home.history || { weeks: [], assessments: [], mistakes: {} };
-  const rows = (hist.assessments || []) as any[], conf = (home.confidence || []) as any[];
+function GaugeTile({ h, s }: { h: Home; s: Scenario | null }) {
+  const a = testOf(h, s);
+  const g = gaugeOf(h, a);
+  if (!g) return <Tile as="section" className="st4-tile st4-empty" data-k="gauge"><Label>{t('Readiness')}</Label><p className="t-soft">{t('Nothing to study yet. Run /keepfold in Claude to pick what to learn next.')}</p></Tile>;
+  const r = a?.readiness;
+  const head = g.basis === 'overview' ? t('Of all your concepts') : r.forecast != null ? t('Forecast recall on the day: {pct}%', { pct: Math.round(100 * r.forecast) }) : t('{solid} of {topics} solid', { solid: r.solid, topics: tn(r.total, '{n} topic', '{n} topics') });
   return (
-    <div className="study">
-      <Sprint plans={(home.plans || []) as any[]} />
-      <Tiles counts={home.counts || {}} />
-      <div className="st-cols">
-        <div>
-          <h2 className="st-h">{t("Today's plan")}</h2>
-          <Plan />
-        </div>
-        <div>
-          <h2 className="st-h">{t('Coming up')}</h2>
-          <Coming />
-          <h2 className="st-h">{t('Open mistakes')}</h2>
-          <Mistakes />
-        </div>
-      </div>
-      <h2 className="st-h">{t('Answers per week (graded, last 8 weeks)')}</h2>
-      <div className="board st-pad"><Weeks weeks={(hist.weeks || []) as Week[]} /></div>
-      <h2 className="st-h">{t('Assessments')}</h2>
-      <div className="board" id="b-hist">
-        {!rows.length && <Empty>{t('No assessments yet. Tell any Claude chat about a test and its date.')}</Empty>}
-        {rows.map((a) => {
-          const [glyph, word] = OUTCOME[a.outcome] || ['?', String(a.outcome)];
-          return (
-            <div className="brow" key={a.id}>
-              <div className="brow-t">
-                <div className="brow-line"><span className="brow-ttl" data-user-content>{[a.company || a.id, a.kind].filter(Boolean).join(', ')}</span></div>
-                <span className="brow-sub tabular">{a.date ? fmtDay(a.date) + ' ' + a.date.slice(0, 4) : t('Date not set')}</span>
-              </div>
-              <div className="brow-acts"><span className="state"><span aria-hidden="true">{glyph}</span>{word}</span>{a.score && <span className="brow-sub tabular">{t('Score {score}', { score: a.score })}</span>}</div>
-            </div>
-          );
-        })}
-      </div>
-      <h2 className="st-h">{t('Mistakes, last 30 days')}</h2>
-      <div className="st-stats">
-        <div className="board st-stat"><span className="st-n tabular">{hist.mistakes?.opened ?? 0}</span><span>{t('Opened')}</span></div>
-        <div className="board st-stat"><span className="st-n tabular">{hist.mistakes?.resolved ?? 0}</span><span>{t('Resolved')}</span></div>
-      </div>
-      <h2 className="st-h">{t('How sure vs how often right')}</h2>
-      <div className="board st-pad">
-        {!conf.some((r) => r.n) ? <p className="st-p">{t('No answers with a "how sure" (1-4) yet. Say how sure you are when you answer in /keepfold review.')}</p> : (
-          <>
-            <p className="st-p brow-sub">{t('Each time you answer, you say how sure you are. This is how often you were right at each level, over all your answers.')}</p>
-            {conf.map((r, i) => (
-              <p key={i} className="st-p tabular">{r.share == null ? t('When you said {label}: not enough answers yet ({n})', { label: r.label, n: String(r.n) }) : t('When you said {label}, you were right {right} of {n} times', { label: r.label, right: String(r.right), n: String(r.n) })}</p>
-            ))}
-          </>
+    <Tile as="section" className="st4-tile st4-gauge" data-k="gauge" aria-label={t('Readiness')}>
+      <Gauge pct={g.pct} lit={g.lit} label={t('{pct}% ready', { pct: g.pct })} word={t('ready')} />
+      <div className="st4-trend">
+        <h2 className="t-title st4-head">{head}</h2>
+        {g.delta != null && (
+          <p className="t-soft">
+            {g.delta === 0 ? t('Same as a week ago ({pct}%).', { pct: g.before }) : t('Up from {pct}% a week ago.', { pct: g.before })}
+            {g.delta > 0 && <> <b className="st4-up t-data">+{g.delta}</b></>}
+          </p>
         )}
+        {s === 'interview' && a
+          ? <Btn variant="primary" className="st4-go" onClick={() => void copyText(`/keepfold mock ${a.id}`)} data-sound="keep">{t('Copy mock prompt')}</Btn>
+          : <Btn variant="primary" className="st4-go" onClick={() => void copyText('/keepfold review')} data-sound="keep">{t('Start a review')}</Btn>}
       </div>
+    </Tile>
+  );
+}
+
+function TopicsTile({ h, s }: { h: Home; s: Scenario | null }) {
+  const a = testOf(h, s);
+  const rows = topicsOf(h, a), now = today(h);
+  const due = (d: string | null) => (!d ? '' : d.slice(0, 10) <= now ? t('Due today') : t('Due {day}', { day: day(d, { day: 'numeric', month: 'short' }) }));
+  return (
+    <Tile as="section" className="st4-tile st4-topics" data-k="topics">
+      <Label>{a ? t('Topics for {test}', { test: nameOf(a) }) : t('Topics')}</Label>
+      {!rows.length && <p className="t-soft st4-none">{t('No topics yet.')}</p>}
+      <ul className="st4-rows">
+        {rows.map((r) => (
+          <li key={r.id} className="st4-trow">
+            <Ring value={r.pct} hot={r.hot} />
+            <span className="st4-name"><span data-user-content>{r.title}</span>{r.hot && <span className="st4-needs">{t('Needs you most')}</span>}</span>
+            <span className="st4-when t-data t-soft">{due(r.due)}</span>
+            <span className="st4-pct t-data">{r.pct}%</span>
+          </li>
+        ))}
+      </ul>
+    </Tile>
+  );
+}
+
+function WeekTile({ h }: { h: Home }) {
+  const bars = weekBars(h.history?.days, today(h));
+  if (!bars) return null;
+  const labels = (h.history.days as { day: string }[]).map((d) => day(d.day, { weekday: 'short' }));
+  return (
+    <Tile as="section" className="st4-tile st4-week" data-k="week">
+      <Label right={tn(bars.total, '{n} answer', '{n} answers')}>{t('This week')}</Label>
+      <Bars values={bars.values} lit={bars.lit} labels={labels} label={t('Graded answers each day this week: {list}', { list: labels.map((l, i) => `${l} ${(h.history.days as any[])[i].answers}`).join(', ') })} />
+    </Tile>
+  );
+}
+
+const missed = (n: number) => (n === 1 ? t('missed once') : n === 2 ? t('missed twice') : t('missed {n} times', { n }));
+function MistakesTile({ h }: { h: Home }) {
+  const rows = openMistakes(h), known = new Set(h.pages.map((p) => p.id));
+  return (
+    <Tile as="section" className="st4-tile st4-miss" data-k="mistakes">
+      <Label>{t('Mistakes to retry')}</Label>
+      {!rows.length && <p className="t-soft st4-none">{t('No open mistakes right now.')}</p>}
+      <ul className="st4-mlist">
+        {rows.map((m) => (
+          <li key={m.id}>
+            <span className="st4-mname">
+              {known.has(m.id)
+                ? <button type="button" className="st4-link" data-user-content onClick={(e) => readerBus.open(m.id, e.currentTarget)}>{m.title}</button>
+                : <span data-user-content>{m.title}</span>}
+              <em>{missed(m.count)}</em>
+            </span>
+            <Btn variant="ghost" sm onClick={() => void copyText(`/keepfold learn ${m.id}`)} aria-label={t('Retry: {title}', { title: m.title })}>{t('Retry')}</Btn>
+          </li>
+        ))}
+      </ul>
+    </Tile>
+  );
+}
+
+const KIND: Record<string, () => string> = { unchecked: () => t('Taught, not yet checked'), asked: () => t('Asked, not graded') };
+function ExplainTile({ h }: { h: Home }) {
+  const rows = explainItems(h).slice(0, 6);
+  return (
+    <Tile as="section" className="st4-tile st4-explain" data-k="explain">
+      <Label>{t('To explain back')}</Label>
+      <ul className="st4-mlist">
+        {rows.map((i) => (
+          <li key={i.id}>
+            <span className="st4-mname"><span data-user-content>{i.title}</span><em>{(KIND[i.kind] ?? (() => ''))()}</em></span>
+            <Btn variant="ghost" sm onClick={() => void copyText(`/keepfold learn ${i.id}`)} aria-label={t('Explain back: {title}', { title: i.title })}>{t('Explain')}</Btn>
+          </li>
+        ))}
+      </ul>
+      <Btn variant="primary" className="st4-go" onClick={() => void copyText('/keepfold learn')} data-sound="keep">{t('Start explaining')}</Btn>
+    </Tile>
+  );
+}
+
+function AppsTile({ h }: { h: Home }) {
+  const rows = ((h.applications || []) as any[]).slice(0, 6);
+  return (
+    <Tile as="section" className="st4-tile st4-apps" data-k="apps">
+      <Label>{t('Applications')}</Label>
+      {!rows.length && <p className="t-soft st4-none">{t('No applications yet.')}</p>}
+      <ul className="st4-mlist">
+        {rows.map((p) => (
+          <li key={p.id}><span className="st4-mname"><span data-user-content>{p.title}</span><em data-user-content>{p.stage_word}</em></span></li>
+        ))}
+      </ul>
+    </Tile>
+  );
+}
+
+function tile(k: TileKey, h: Home, s: Scenario | null) {
+  switch (k) {
+    case 'gauge': return <GaugeTile key={k} h={h} s={s} />;
+    case 'topics': return <TopicsTile key={k} h={h} s={s} />;
+    case 'week': return <WeekTile key={k} h={h} />;
+    case 'mistakes': return <MistakesTile key={k} h={h} />;
+    case 'explain': return <ExplainTile key={k} h={h} />;
+    case 'apps': return <AppsTile key={k} h={h} />;
+  }
+}
+
+/** The body: the scenario's first tile is the hero, the tall tile (topics or applications) stands beside it, the rest sit in a pair under it. */
+export default function Study() {
+  const { home, scenario } = useScenario();
+  if (!home) return null;
+  const order = LAYOUT[scenario ?? 'exam'], [hero, ...rest] = order;
+  const tall = rest.find((k) => k === 'topics' || k === 'apps'), pair = rest.filter((k) => k !== tall);
+  return (
+    <div className="st4" data-scenario={scenario || undefined}>
+      {tile(hero, home, scenario)}
+      {tall && tile(tall, home, scenario)}
+      <div className="st4-pair">{pair.map((k) => tile(k, home, scenario))}</div>
     </div>
   );
 }
 
-export default function Study() {
-  const home = useHome();
-  return home ? <CtxProvider home={home}><Body /></CtxProvider> : null;
+/** The dock: Enter copies the question as a prompt for Claude (the study happens in the learner's chat); Ctrl Enter keeps the thought. */
+export function StudyDock({ onKeep }: { onKeep: (text: string) => Promise<void> }) {
+  return (
+    <Dock
+      placeholder={t('Ask for a quiz, or explain a topic back')} hint={t('Enter asks · Ctrl Enter keeps')} onKeep={onKeep}
+      onAsk={(typed) => {
+        const text = typed.startsWith('/') ? typed : '/keepfold ' + typed; // the person's own words, after the command that starts the skill
+        return copyText(text);
+      }}
+    />
+  );
 }

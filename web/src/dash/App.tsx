@@ -26,7 +26,7 @@ import HomeDock from './home/HomeDock';
 import Lead from './home/Lead';
 import { readerBus } from './reader/bus';
 import Reader from './reader/Reader';
-import Study from './study/Study';
+import Study, { StudyDock, StudyHead } from './study/Study';
 
 // One screen per place: a full record over the section ids, so a place with no screen is a type error.
 const SCREEN: Record<Section, ComponentType> = { home: Home, brain: Brain, study: Study };
@@ -44,7 +44,7 @@ function Panel({ id, current }: { id: Section; current: boolean }) {
   const isHome = id === 'home';
   return (
     <section id={`view-${id}`} className="dpanel" aria-labelledby={`h-${id}`} hidden={!current}>
-      {id !== 'brain' && <PageHead
+      {id === 'brain' ? null : id === 'study' ? <StudyHead /> : <PageHead
         id={`h-${id}`}
         title={isHome ? greeting(home?.owner?.name ?? '') : TITLES[id]}
         lead={isHome ? <Lead /> : undefined}
@@ -114,7 +114,7 @@ export default function DashApp() {
           busy={!home}
           notice={<Notices />}
           capture={LIVE ? capture : undefined}
-          dock={LIVE && home && cur === 'home' ? <HomeDock /> : undefined}
+          dock={LIVE && home && cur === 'home' ? <HomeDock /> : LIVE && home && cur === 'study' ? <StudyDock onKeep={capture} /> : undefined}
           after={<Announcer />}
         >
           {!home && <Skeleton />}

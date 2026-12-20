@@ -44,7 +44,7 @@ from keepfold.render import plain
 from keepfold.vault import Vault, is_private, read_notes
 
 YOU = "@you"  # not a valid note id, so it never collides with one
-EVIDENCE_SHOWN, WEEKS, MISTAKE_DAYS = 10, 8, 30
+EVIDENCE_SHOWN, WEEKS, MISTAKE_DAYS, BEFORE_DAYS = 10, 8, 30, 7
 # answer time, display only (never a rating): the median of the last 10 ask-to-grade gaps, from
 # 3 gaps, leaving out gaps over 15 minutes (the person left)
 ANSWER_LAST, ANSWER_MIN, ANSWER_CUT = 10, 3, 15 * 60
@@ -320,9 +320,21 @@ def _empty_readiness() -> dict:
     }
 
 
+def _readiness_before(b: _Build, a: dict) -> float | None:
+    """The weighted Solid share for `a` as the log stood BEFORE_DAYS ago (a fold over the events up
+    to that day, never stored); None when the log held no event by then."""
+    cut = (b.today - timedelta(days=BEFORE_DAYS)).isoformat()
+    old = [e for e in b.events if str(e.get("day", "")) <= cut]
+    if not old:
+        return None
+    states = b.once("fold_before", (b.gen, cut, b.pc), lambda: levels.fold(old, cut, b.pc)[0])
+    return planner.readiness(b.vault, b.catalog, states, a)
+
+
 def _readiness(b: _Build, a: dict, tested: list, d: date | None, calibration: tuple) -> dict:
-    """How ready the person is for an assessment: the Solid count, the weighted share, and a
-    forecast for the day (once calibrated; until then, how many answers it still needs)."""
+    """How ready the person is for an assessment: the Solid count, the weighted share, the share
+    BEFORE_DAYS ago, and a forecast for the day (once calibrated; until then, how many answers
+    it still needs)."""
     pairs, calibrated = calibration
     share = planner.readiness(b.vault, b.catalog, b.states, a)
     ahead = d is not None and d >= b.today  # a forecast only for a day still ahead
@@ -332,6 +344,8 @@ def _readiness(b: _Build, a: dict, tested: list, d: date | None, calibration: tu
         # `weighted` names the weighted share; `share` stays for old readers
         "share": share,
         "weighted": share,
+        # Study's "up from": only for a test still ahead that tests something
+        "before": _readiness_before(b, a) if ahead and tested else None,
         "forecast": planner.recall_on_day(b.vault, b.catalog, b.states, a, b.now)
         if ahead and calibrated
         else None,
@@ -629,6 +643,13 @@ def _weeks(today: date, answers: Counter) -> list[dict]:
     return weeks
 
 
+def _days(today: date, answers: Counter) -> list[dict]:
+    """The answers given on each day of this week, Monday first (the days to come read 0)."""
+    monday = today - timedelta(days=today.weekday())
+    days = [(monday + timedelta(days=j)).isoformat() for j in range(7)]
+    return [{"day": d, "answers": answers.get(d, 0)} for d in days]
+
+
 def _moved_mistakes(b: _Build, before: dict, status: str) -> int:
     """How many mistakes are `status` now that were not when the window opened."""
     return sum(
@@ -649,6 +670,7 @@ def _history(b: _Build, answers: Counter, rows: list[dict]) -> dict:
     )
     return {
         "weeks": _weeks(b.today, answers),
+        "days": _days(b.today, answers),
         "assessments": rows,
         "mistakes": {
             "opened": _moved_mistakes(b, before, "open"),
