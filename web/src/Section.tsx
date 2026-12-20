@@ -4,7 +4,7 @@ import { Icon } from './kit';
 import { Button, Panel } from './settings/ui';
 import { embedded } from './api';
 import { SCREENS } from './screens';
-import { SKELETONS } from './skeletons';
+import { QueueSkeleton, WrapSkeleton } from './screens/skeleton';
 import PageSkeleton from './settings/Skeleton';
 import { useSection } from './lifecycle';
 import { ArrowLeft } from 'lucide-react';
@@ -17,19 +17,8 @@ const focusKey = (e: Element) => (e.id ? '#' + e.id : e.getAttribute('name') ? `
   : e.getAttribute('aria-label') || e.textContent || '');
 type Spot = { tag: string; key: string; n: number };
 
-// the first answer: two cards shaped like the final layout (a heading line, three rows of a name and a sentence), r3d.css
-const Loading = () => (
-  <>
-    {[0, 1].map((i) => (
-      <div key={i} className="sheet ph" aria-hidden="true">
-        <span className="ph-head"><span className="ph-bar ph-short" /></span>
-        {[0, 1, 2].map((r) => (
-          <span key={r} className="ph-row"><span className="ph-bar ph-short" /><span className="ph-bar ph-long" /></span>
-        ))}
-      </div>
-    ))}
-  </>
-);
+// the first answer: tiles shaped like the page that comes (Needs you and the wrap-up have their own shapes)
+const Loading = ({ id }: { id: SectionId }) => (id === 'review' ? <QueueSkeleton /> : id === 'tonight' ? <WrapSkeleton /> : <PageSkeleton />);
 
 // The body of one page: the page's screen (screens.ts) under the one lifecycle (lifecycle.ts). The h1 and the lede are the
 // shell's page head (App.tsx); a page with no server (embedded) draws no body, as a screen would ask the app for one.
@@ -72,7 +61,7 @@ export default function Section({ id }: { id: SectionId }) {
           if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) spot.current = null;
         }}
       >
-        {entry.has ? screen(entry.data) : isSub(id) ? <PageSkeleton /> : (SKELETONS[id] ?? <Loading />)}
+        {entry.has ? screen(entry.data) : <Loading id={id} />}
       </div>
     );
   }

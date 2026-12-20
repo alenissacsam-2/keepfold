@@ -32,10 +32,3 @@ export function setTag(tag: string) {
 }
 /** A cluster card's Open: the List, only that cluster's memories. */
 export function openCluster(id: string) { bk.set({ view: 'list', cluster: id, preset: 'all', tag: '' }); }
-
-// Home's rows and the Study tiles reach the Brain through brainBus (an event each)
-document.addEventListener('kf:brain-show', (e) => showPage(String((e as CustomEvent).detail)));
-document.addEventListener('kf:brain-state', (e) => {
-  show('brain');
-  bk.set({ view: 'list', state: String((e as CustomEvent).detail), q: '', preset: 'concept', tag: '', cluster: '', sel: null });
-});

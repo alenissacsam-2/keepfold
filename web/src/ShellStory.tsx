@@ -1,16 +1,9 @@
 import { t } from './i18n';
 import { Dialog } from '@base-ui/react/dialog';
 import { useRef, useState } from 'react';
-import { Board, Row, State } from './Board';
-import Button from './Button';
-import Chips from './Chips';
-import DateLabel from './DateLabel';
 import DialogSheet from './DialogSheet';
-import IndexCard from './IndexCard';
-import NewTodayDot from './NewTodayDot';
-import Pre from './Pre';
-import Slip from './Slip';
-import StepBar from './StepBar';
+import { Row, State, Tile } from './kit';
+import { Button, Choices, Panel, Pre, Steps } from './settings/ui';
 import { SavedMark, confirmDialog, toast, useSaved } from './feedback';
 import { setRecall, useEyes } from './eyes';
 import Mascot from './Mascot';
@@ -24,7 +17,7 @@ function Feedback() {
   const target = useRef<HTMLSpanElement>(null);
   const [on, saved] = useSaved();
   return (
-    <div className="sheet story">
+    <div className="story">
       <Button id="st-toast" onClick={() => toast(t('Saved.'))}>{t('Show a message')}</Button>
       <Button id="st-toast2" onClick={() => toast.ok(t('Copied to the clipboard.'))}>{t('Show a second message')}</Button>
       <Button id="st-error" onClick={() => toast.error(t('The notes folder is not writable. Pick another folder in Setup.'))}>{t('Show an error')}</Button>
@@ -42,37 +35,31 @@ function Feedback() {
   );
 }
 
-// the paper primitives (R2): an index card, a slip, a date label and the new-today line
-function Paper() {
-  const day = (d: string) => <DateLabel ts={`2026-12-${d}T09:00:00`} words={t('{n} Dec', { n: Number(d) })} />;
+// a matte card: the glass tests read what a card is not (no blur)
+function Cards() {
   return (
-    <div className="story story-paper" id="paper">
-      <IndexCard id="st-icard" head="Graph algorithms" callNo="QA76.9 .G7"><p>{t('Shortest paths, and when each algorithm applies.')}</p></IndexCard>
-      <Slip id="st-slip" title={t('Due today')} rows={[
-        { id: 'a', title: 'Graph algorithms', callNo: 'QA76.9 .G7', date: day('12') },
-        { id: 'b', title: 'Organic chemistry: SN1 vs SN2', callNo: 'QD281 .S5', date: day('13') },
-      ]} />
-      <NewTodayDot>{t('4 cards from Claude arrived today')}</NewTodayDot>
+    <div className="story" id="cards">
+      <Tile id="st-card"><p>{t('Shortest paths, and when each algorithm applies.')}</p></Tile>
     </div>
   );
 }
 
-// wave 3c's shared parts: the step bar, both chip roles, code text and a sheet with a long body (and a way to toast and confirm in it)
+// the shared parts: the step bar, both chip roles, code text and a sheet with a long body (and a way to toast and confirm in it)
 function Parts() {
   const [done, setDone] = useState(1);
   const [ed, setEd] = useState('student');
   const [picks, setPicks] = useState<string[]>([]);
   const [open, setOpen] = useState(false);
   return (
-    <div className="sheet story" id="parts">
-      <StepBar id="st-bar" name={t('Story progress')} done={done} total={5} label={t('{n} of 5 done', { n: done })} />
+    <div className="story" id="parts">
+      <Steps id="st-bar" name={t('Story progress')} done={done} total={5} label={t('{n} of 5 done', { n: done })} />
       <Button id="st-step" onClick={() => setDone((d) => Math.min(5, d + 1))}>{t('One more step')}</Button>
-      <Chips id="st-ed" kind="one" label={t('Edition')} value={ed} onChange={setEd} options={[{ value: 'student', label: t('Studying') }, { value: 'personal', label: t('My own life and work') }, { value: 'business', label: t('My team or company') }]} />
-      <Chips id="st-picks" kind="many" label={t('Picks')} value={picks} onToggle={(v, on) => setPicks((p) => (on ? [...p, v] : p.filter((x) => x !== v)))} options={[{ value: 'Exams', label: t('Exams') }, { value: 'Coding', label: t('Coding') }, { value: 'Writing', label: t('Writing') }]} />
+      <Choices id="st-ed" kind="one" label={t('Edition')} value={ed} onChange={setEd} options={[{ value: 'student', label: t('Studying') }, { value: 'personal', label: t('My own life and work') }, { value: 'business', label: t('My team or company') }]} />
+      <Choices id="st-picks" kind="many" label={t('Picks')} value={picks} onToggle={(v, on) => setPicks((p) => (on ? [...p, v] : p.filter((x) => x !== v)))} options={[{ value: 'Exams', label: t('Exams') }, { value: 'Coding', label: t('Coding') }, { value: 'Writing', label: t('Writing') }]} />
       <Pre text={'uv tool run keepfold mcp --vault C:\\Users\\x\\Notes <img src=x onerror=alert(1)>'} />
       <Button id="st-sheet" onClick={() => setOpen(true)}>{t('Open a sheet')}</Button>
       <DialogSheet open={open} onClose={() => setOpen(false)} id="st-popup" title={t('A sheet')} wide initialFocus={() => document.getElementById('st-sheet-close')}
-        footer={<Dialog.Close id="st-sheet-close" className="btn btn-secondary">{t('Close')}</Dialog.Close>}>
+        footer={<Dialog.Close id="st-sheet-close" className="k-btn" data-variant="secondary" data-sm="">{t('Close')}</Dialog.Close>}>
         <div className="pad"><Button id="st-sheet-in">{t('A control in the body')}</Button> <Button id="st-sheet-toast" onClick={() => toast(t('Saved.'))}>{t('Show a message here')}</Button>{Array.from({ length: 40 }, (_, i) => <p key={i}>{t('Line {n} of a long body.', { n: i + 1 })}</p>)}</div>
       </DialogSheet>
     </div>
@@ -91,16 +78,13 @@ function Screen({ id, data }: { id: 'status' | 'chat'; data: { marker?: string }
     <div key={String(data.marker)}>
       <Eyes />
       {id === 'status' && <Feedback />}
-      {id === 'status' && <Paper />}
+      {id === 'status' && <Cards />}
       {id === 'status' && <Parts />}
-      <Board title={t('{id} board', { id })} note={t('story')}>
-        <Row title={t('Marker')} value={<span id="st-marker">{String(data.marker ?? t('none'))}</span>} sub={t('what the answer said')}
+      <Panel title={t('{id} panel', { id })} note={t('story')}>
+        <Row label={t('Marker')} value={<span id="st-marker">{String(data.marker ?? t('none'))}</span>} detail={t('what the answer said')}
           actions={<Button id="st-refresh" onClick={() => loadSection(id)}>{t('Refresh')}</Button>} />
-        <Row title={t('State')} value={<State s="ok" />} />
-        <Row title={t('State')} value={<State s="warn" />} />
-        <Row title={t('State')} value={<State s="off" />} />
-        <Row title={t('State')} value={<State s="bad" />} />
-      </Board>
+        {(['ok', 'warn', 'off', 'bad'] as const).map((k) => <Row key={k} label={t('State')} value={<State s={k} />} />)}
+      </Panel>
     </div>
   );
 }

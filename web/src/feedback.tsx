@@ -5,7 +5,7 @@ import { animate } from 'motion';
 import { Check, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { app } from './state';
-import Button from './Button';
+import Btn from './kit/Btn';
 import { flash } from './eyes';
 import { reduced } from './hooks';
 import { createStore, useStore } from './store';
@@ -77,7 +77,7 @@ function ToastList() {
       {ti.type === 'error' && <span className="toast-torn" aria-hidden="true" />}
       <Toast.Content className="toast-body">
         <Toast.Title className="toast-msg" />
-        {ti.actionProps && <Toast.Action className="btn btn-secondary" />}
+        {ti.actionProps && <Toast.Action className="k-btn" data-variant="secondary" data-sm="" />}
         <Toast.Close className="toast-x" aria-label={t('Close the message')} aria-hidden={false}>
           <X size={16} strokeWidth={1.75} aria-hidden="true" />
         </Toast.Close>
@@ -234,7 +234,8 @@ function HoldButton({ label, done }: { label: string; done: () => void }) {
       ref={ref}
       id="confirm-ok"
       type="button"
-      className="btn btn-primary hold"
+      className="k-btn hold"
+      data-variant="primary"
       aria-describedby="hold-hint"
       onPointerDown={(e) => {
         touched.current = true;
@@ -303,15 +304,15 @@ export function ConfirmHost({ inSheet }: { inSheet?: boolean }) {
               </AlertDialog.Description>
               <div className="dialog-actions">
                 {s.hold && <span id="hold-hint" className="hold-hint">{t('Press and hold')}</span>}
-                <AlertDialog.Close id="confirm-no" className="btn btn-secondary">
+                <AlertDialog.Close id="confirm-no" className="k-btn" data-variant="secondary">
                   {t('Cancel')}
                 </AlertDialog.Close>
                 {s.hold ? (
                   <HoldButton label={s.ok} done={() => { closeConfirm(); s.run(); }} />
                 ) : (
-                  <Button id="confirm-ok" variant="primary" onClick={() => { closeConfirm(); return Promise.resolve(s.run()); }}>
+                  <Btn id="confirm-ok" variant="primary" sm onClick={() => { closeConfirm(); return Promise.resolve(s.run()); }}>
                     {s.ok}
-                  </Button>
+                  </Btn>
                 )}
               </div>
             </>

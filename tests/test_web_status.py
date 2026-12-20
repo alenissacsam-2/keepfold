@@ -564,7 +564,7 @@ def test_manage_shows_a_section_at_once_and_fills_it(tmp_path, url):
         limit=150,
     )
     clean(out)
-    assert out["vals"][-1] == ["Browsing", "#browse"]  # no jump to Setup
+    assert out["vals"][-1] == ["Browsing", "#settings/browse"]  # no jump to Setup
 
 
 @pytest.mark.slow
@@ -823,7 +823,7 @@ def test_rows_show_counts_fixes_resume_install_links_and_jumps_and_the_board_has
         "/api/setup/git",
         {"from": "status"},
     ]
-    assert jump == ["#llm", "Local model", True]
+    assert jump == ["#settings/llm", "Local model", True]
 
 
 @pytest.mark.slow
@@ -980,7 +980,7 @@ def test_the_edition_card_shows_for_personal_and_business_only_and_the_connects_
         and opened[1] == ["GitHub: update checks", "ollama.com: the model you pick"]
         and opened[2] is True
     )
-    assert jump == ["#business", "Business"]
+    assert jump == ["#settings/business", "Business"]
     out = page(
         tmp_path,
         url,
@@ -1371,7 +1371,7 @@ def test_go_back_row_dialog_post_and_the_returned_note_in_the_gone_banner(tmp_pa
             until("!!document.querySelector('#gone')"),
             until_skip("!document.querySelector('.dialog')"),
             ev(
-                "[document.querySelector('#gone').textContent, window.__posts, !!document.querySelector('main').closest('[inert]'), !!document.querySelector('.dialog')]"
+                "[document.querySelector('#gone').textContent, window.__posts, !!document.querySelector('main [inert]'), !!document.querySelector('.dialog')]"
             ),
         ],
     )
@@ -1688,9 +1688,8 @@ def test_no_animation_runs_after_any_action_under_reduced_motion(tmp_path, url):
 # ---- the source: text only, the plainest kit, one settings row ----
 
 SOURCES = [
-    SRC / "SettingsRow.tsx",
-    SRC / "CopyButton.tsx",
-    SRC / "ExtLink.tsx",
+    SRC / "settings" / "ui.tsx",
+    SRC / "kit" / "Row.tsx",
     SRC / "lastaction.tsx",
     *sorted((SRC / "screens").glob("*.tsx")),
 ]

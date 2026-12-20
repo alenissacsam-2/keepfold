@@ -3,7 +3,6 @@ import { toast } from '../feedback';
 import { t } from '../i18n';
 import { createStore } from '../store';
 import { ApiError, dapi } from './api';
-import { brainBus } from './brainBus';
 import { BLOB, LIVE } from './mode';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -80,7 +79,6 @@ async function poll() {
   const gen = privGen;
   try {
     const ver = await dapi('/api/home/version');
-    if (Array.isArray(ver.reads) && ver.reads.length) brainBus.reads(ver.reads); // AI apps reading pages: the brain rings them
     // the switch relocked (10 minutes, a minimise): the public home whole, no private item kept
     if (dash.get().priv && !ver.private) d = { ...(await dapi('/api/home')), full: true, relock: true };
     else if (ver.v !== V) d = await dapi('/api/home/delta?since=' + encodeURIComponent(String(V)) + (dash.get().priv ? '&private=1' : ''));

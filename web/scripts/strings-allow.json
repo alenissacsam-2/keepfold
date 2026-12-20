@@ -13,7 +13,8 @@
     "Logo (G19): the brand name Keepfold as the mark's label stays as written in every language, and the SVG transform string translate({} {}) scale({}) is geometry, not shown text.",
     "Mascot (lively pass): the lid tab's SVG path, the clip-path url(#{}) built from an id, data-mood=listen and the story's crop=full are attribute values, not shown text.",
     "Home (rebuild): the AI mark on the AI asked tile is a label like the brand name, the two /manage#... values are the links a failed ask offers, and aria-current=date marks today in This week: none is shown prose.",
-    "Shell glyphs (kit/glyphs.ts): SVG path data copied from the approved icon sheet; geometry, not shown text."
+    "Shell glyphs (kit/glyphs.ts): SVG path data copied from the approved icon sheet; geometry, not shown text.",
+    "Vault and Settings pieces (settings/ui.tsx, setup/common.tsx): class names built from a template (k-tile st-panel{}, k-btn{}, {}-help), the kit button variant ghost, and the palette group key Go to are codes, not shown text. The Reader topic dot (rdot, rdot rdot-none) is a class name."
   ],
   "*": [
     "page",
@@ -35,9 +36,6 @@
   ],
   "src/HistoryRows.tsx": [
     "h-{}-{}"
-  ],
-  "src/IndexCard.tsx": [
-    "icard{}{}"
   ],
   "src/JobLine.tsx": [
     "idle"
@@ -82,7 +80,8 @@
   ],
   "src/setup/common.tsx": [
     "btn btn-{}",
-    "LM Studio"
+    "LM Studio",
+    "ghost"
   ],
   "src/setup/history.tsx": [
     "{}-l",
@@ -170,12 +169,6 @@
   "src/screens/chat.tsx": [
     "true"
   ],
-  "src/dash/brain/Growth.tsx": [
-    "sb{}"
-  ],
-  "src/dash/brain/Inspector.tsx": [
-    "off"
-  ],
   "src/dash/brain/Legend.tsx": [
     "ring",
     "lg-shape lg-{}",
@@ -186,16 +179,11 @@
     "descending",
     "off"
   ],
-  "src/dash/brain/Look.tsx": [
-    "any"
-  ],
-  "src/dash/brain/Slot.tsx": [
-    "brain-slot",
-    "brain-slot brain-slot-tab"
-  ],
   "src/dash/reader/Reader.tsx": [
     "off",
-    "reader{}"
+    "reader{}",
+    "rdot",
+    "rdot rdot-none"
   ],
   "src/screens/status.tsx": [
     "row-{}",
@@ -207,12 +195,6 @@
   "src/makers.tsx": [
     "pick-{}-{}"
   ],
-  "src/screens/card.tsx": [
-    "board r3-card{}"
-  ],
-  "src/screens/rcard.tsx": [
-    "board rc{}"
-  ],
   "src/screens/review.tsx": [
     "u{}",
     "p{}"
@@ -220,32 +202,6 @@
   "src/dash/App.tsx": [
     "view-{}",
     "h-{}"
-  ],
-  "src/dash/Num.tsx": [
-    "num-roll{}{}"
-  ],
-  "src/dash/home/Boards.tsx": [
-    "/keepfold about {}",
-    "hrow-new"
-  ],
-  "src/dash/home/Departures.tsx": [
-    "step-ttl step-struck",
-    "step-ttl"
-  ],
-  "src/dash/home/Exams.tsx": [
-    "/keepfold mock {}"
-  ],
-  "src/dash/home/QuickChat.tsx": [
-    "/manage#llm",
-    "/manage#setup"
-  ],
-  "src/dash/home/ui.tsx": [
-    "linkbtn {}",
-    "hrow{}",
-    "hfoot{}",
-    "rdot",
-    "rdot rdot-none",
-    "off"
   ],
   "src/screens/updates.tsx": [
     "Keepfold"
@@ -263,9 +219,6 @@
   ],
   "src/dash/reader/model.ts": [
     "File the chat [[{}]] under the topic [[{}]] in Keepfold."
-  ],
-  "src/dash/study/Weeks.tsx": [
-    "M{},{}V{}Q{},{} {},{}H{}Q{},{} {},{}V{}Z"
   ],
   "src/palette.ts": [
     "Go to"
@@ -301,9 +254,6 @@
   "src/MascotStory.tsx": [
     "full"
   ],
-  "src/dash/brain/SlotTip.tsx": [
-    "off"
-  ],
   "src/dash/home/Asked.tsx": [
     "AI"
   ],
@@ -330,5 +280,14 @@
     "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z",
     "M12 5v14M5 12h14",
     "M12 19V5M6 11l6-6 6 6"
+  ],
+  "src/settings/Help.tsx": [
+    "Go to"
+  ],
+  "src/settings/ui.tsx": [
+    "k-tile st-panel{}",
+    "k-btn{}",
+    "ghost",
+    "{}-help"
   ]
 }

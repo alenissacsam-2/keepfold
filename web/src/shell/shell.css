@@ -176,15 +176,6 @@ html[data-sky="night"] .ks-tabs, :root[data-theme="dark"] .ks-tabs { --ga: 0.88;
 }
 
 /* ---- the Vault & Settings index (SettingsIndex.tsx): rows on a matte tile, until the settings pages are rebuilt ---- */
-.set-list { margin-bottom: 16px; padding: 8px 12px; }
-.set-list ul { margin: 0; padding: 0; list-style: none; }
-.set-row { box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0 8px; border: 0; border-radius: 14px; background: transparent; color: var(--tx); font: inherit; font-weight: 520; text-align: left; text-decoration: none; cursor: pointer; }
-.set-row svg { color: var(--tx2); flex: none; }
-a.set-row:hover, button.set-row:hover { background: var(--fill); }
-.set-name { flex: 1; }
-.set-line { flex-wrap: wrap; justify-content: space-between; padding-block: 6px; cursor: default; }
-.set-line:hover { background: transparent; }
-li + li > .set-row, .set-line, .set-quit { border-top: 1px solid var(--hair); border-radius: 0; }
 
 /* ---- the dashboard's notice row: loading, stale or snapshot, and the one action ---- */
 .ks-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }

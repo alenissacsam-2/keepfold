@@ -130,15 +130,6 @@
     ],
     "plural": false
   },
-  "4 cards from Claude arrived today": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/ShellStory.tsx"
-    ],
-    "plural": false
-  },
   "A 2-minute cold check tomorrow: ask any AI app {cmd}.": {
     "where": [
       "app"
@@ -379,7 +370,6 @@
       "dash"
     ],
     "files": [
-      "src/dash/home/FirstRun.tsx",
       "src/dash/home/Start.tsx"
     ],
     "plural": false
@@ -443,7 +433,6 @@
       "dash"
     ],
     "files": [
-      "src/dash/home/FirstRun.tsx",
       "src/dash/home/Start.tsx"
     ],
     "plural": false
@@ -829,7 +818,6 @@
       "dash"
     ],
     "files": [
-      "src/dash/home/FirstRun.tsx",
       "src/dash/home/Start.tsx"
     ],
     "plural": false
@@ -1495,7 +1483,6 @@
       "dash"
     ],
     "files": [
-      "src/Board.tsx",
       "src/kit/State.tsx",
       "src/screens/business.tsx"
     ],
@@ -1999,7 +1986,6 @@
     ],
     "files": [
       "src/dash/home/Asked.tsx",
-      "src/dash/home/FirstRun.tsx",
       "src/dash/home/Start.tsx",
       "src/screens/tonight.tsx",
       "src/screens/xray.tsx"
@@ -2130,7 +2116,6 @@
       "app"
     ],
     "files": [
-      "src/CopyButton.tsx",
       "src/chat/Message.tsx",
       "src/settings/ui.tsx"
     ],
@@ -2187,7 +2172,6 @@
       "dash"
     ],
     "files": [
-      "src/CopyButton.tsx",
       "src/chat/Message.tsx",
       "src/dash/Palette.tsx",
       "src/settings/ui.tsx"
@@ -2217,7 +2201,6 @@
       "app"
     ],
     "files": [
-      "src/CopyButton.tsx",
       "src/settings/ui.tsx"
     ],
     "plural": false
@@ -2282,7 +2265,6 @@
       "app"
     ],
     "files": [
-      "src/Pre.tsx",
       "src/settings/ui.tsx"
     ],
     "plural": false
@@ -2348,7 +2330,6 @@
       "dash"
     ],
     "files": [
-      "src/dash/home/ui.tsx",
       "src/dash/reader/Reader.tsx"
     ],
     "plural": false
@@ -2613,11 +2594,9 @@
   },
   "Delayed": {
     "where": [
-      "app",
-      "dash"
+      "app"
     ],
     "files": [
-      "src/dash/home/ui.tsx",
       "src/settings/ui.tsx",
       "src/setup/life.ts"
     ],
@@ -2800,11 +2779,9 @@
   },
   "Done": {
     "where": [
-      "app",
-      "dash"
+      "app"
     ],
     "files": [
-      "src/dash/home/ui.tsx",
       "src/screens/browse.tsx",
       "src/screens/setup.tsx",
       "src/screens/tonight.tsx",
@@ -3000,11 +2977,9 @@
   },
   "Due today": {
     "where": [
-      "app",
       "dash"
     ],
     "files": [
-      "src/ShellStory.tsx",
       "src/dash/home/Due.tsx",
       "src/dash/study/Study.tsx"
     ],
@@ -3429,8 +3404,6 @@
       "dash"
     ],
     "files": [
-      "src/Board.tsx",
-      "src/dash/home/ui.tsx",
       "src/kit/State.tsx",
       "src/lastaction.tsx",
       "src/screens/connect.tsx",
@@ -3684,15 +3657,6 @@
     ],
     "plural": false
   },
-  "Focus": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/ui.tsx"
-    ],
-    "plural": false
-  },
   "Fold the sidebar": {
     "where": [
       "app",
@@ -3823,11 +3787,9 @@
   },
   "Forming": {
     "where": [
-      "app",
-      "dash"
+      "app"
     ],
     "files": [
-      "src/dash/home/ui.tsx",
       "src/settings/ui.tsx",
       "src/setup/life.ts"
     ],
@@ -4468,7 +4430,6 @@
       "dash"
     ],
     "files": [
-      "src/dash/home/FirstRun.tsx",
       "src/dash/home/Start.tsx"
     ],
     "plural": false
@@ -4514,7 +4475,6 @@
       "dash"
     ],
     "files": [
-      "src/dash/home/FirstRun.tsx",
       "src/dash/home/Start.tsx"
     ],
     "plural": false
@@ -4524,7 +4484,6 @@
       "dash"
     ],
     "files": [
-      "src/dash/home/FirstRun.tsx",
       "src/dash/home/Start.tsx"
     ],
     "plural": false
@@ -4534,7 +4493,6 @@
       "dash"
     ],
     "files": [
-      "src/dash/home/FirstRun.tsx",
       "src/dash/home/Start.tsx"
     ],
     "plural": false
@@ -4544,7 +4502,6 @@
       "dash"
     ],
     "files": [
-      "src/dash/home/FirstRun.tsx",
       "src/dash/home/Start.tsx"
     ],
     "plural": false
@@ -4727,24 +4684,6 @@
     ],
     "files": [
       "src/setup/life.ts"
-    ],
-    "plural": false
-  },
-  "It did not save. Run it again.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/ui.tsx"
-    ],
-    "plural": false
-  },
-  "It is taking longer than usual.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/ui.tsx"
     ],
     "plural": false
   },
@@ -5213,15 +5152,6 @@
     ],
     "files": [
       "src/screens/connect.tsx"
-    ],
-    "plural": false
-  },
-  "Keepfold is joining it to what you know.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/ui.tsx"
     ],
     "plural": false
   },
@@ -7027,15 +6957,6 @@
     ],
     "plural": false
   },
-  "No topic": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/ui.tsx"
-    ],
-    "plural": false
-  },
   "No topics yet": {
     "where": [
       "dash"
@@ -7742,7 +7663,6 @@
       "dash"
     ],
     "files": [
-      "src/Board.tsx",
       "src/kit/State.tsx",
       "src/screens/browse.tsx",
       "src/screens/vault.tsx"
@@ -8838,11 +8758,9 @@
   },
   "Queued": {
     "where": [
-      "app",
-      "dash"
+      "app"
     ],
     "files": [
-      "src/dash/home/ui.tsx",
       "src/settings/ui.tsx",
       "src/setup/life.ts"
     ],
@@ -9019,7 +8937,6 @@
       "dash"
     ],
     "files": [
-      "src/Board.tsx",
       "src/kit/State.tsx"
     ],
     "plural": false
@@ -9580,7 +9497,6 @@
       "dash"
     ],
     "files": [
-      "src/dash/home/FirstRun.tsx",
       "src/dash/home/Start.tsx"
     ],
     "plural": false
@@ -9915,15 +9831,6 @@
     ],
     "plural": false
   },
-  "Saved and linked.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/ui.tsx"
-    ],
-    "plural": false
-  },
   "Saved as a decision.": {
     "where": [
       "app"
@@ -10117,11 +10024,9 @@
   },
   "Searchable now": {
     "where": [
-      "app",
-      "dash"
+      "app"
     ],
     "files": [
-      "src/dash/home/ui.tsx",
       "src/settings/ui.tsx",
       "src/setup/life.ts"
     ],
@@ -10465,8 +10370,7 @@
       "app"
     ],
     "files": [
-      "src/screens/setup.tsx",
-      "src/skeletons.tsx"
+      "src/screens/setup.tsx"
     ],
     "plural": false
   },
@@ -10585,7 +10489,6 @@
       "dash"
     ],
     "files": [
-      "src/dash/home/ui.tsx",
       "src/dash/reader/Reader.tsx"
     ],
     "plural": false
@@ -10919,7 +10822,6 @@
       "dash"
     ],
     "files": [
-      "src/dash/home/FirstRun.tsx",
       "src/dash/home/Start.tsx"
     ],
     "plural": false
@@ -11386,7 +11288,6 @@
       "dash"
     ],
     "files": [
-      "src/dash/home/FirstRun.tsx",
       "src/dash/home/Start.tsx"
     ],
     "plural": false
@@ -12809,15 +12710,6 @@
     ],
     "plural": false
   },
-  "Waiting its turn.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/ui.tsx"
-    ],
-    "plural": false
-  },
   "Waiting to start. It begins in a moment.": {
     "where": [
       "app"
@@ -13542,15 +13434,6 @@
     ],
     "plural": false
   },
-  "You can find it already; Keepfold is still linking it.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/ui.tsx"
-    ],
-    "plural": false
-  },
   "You have the latest version": {
     "where": [
       "app"
@@ -13756,7 +13639,6 @@
       "dash"
     ],
     "files": [
-      "src/dash/home/FirstRun.tsx",
       "src/dash/home/Start.tsx"
     ],
     "plural": false
@@ -15462,7 +15344,7 @@
     ],
     "plural": false
   },
-  "{id} board": {
+  "{id} panel": {
     "where": [
       "app"
     ],
@@ -15750,15 +15632,6 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
-    ],
-    "plural": false
-  },
-  "{n} Dec": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/ShellStory.tsx"
     ],
     "plural": false
   },
@@ -16074,15 +15947,6 @@
     "files": [
       "src/dash/brain/List.tsx",
       "src/dash/home/Due.tsx"
-    ],
-    "plural": false
-  },
-  "{n} more in {where}": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/ui.tsx"
     ],
     "plural": false
   },

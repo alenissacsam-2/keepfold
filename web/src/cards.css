@@ -15,7 +15,6 @@
 .rc-del del { text-decoration: line-through; }
 .rc-ins ins { text-decoration: none; font-weight: 560; }
 .rc-mark { flex: none; width: 1ch; }
-.rc-line { display: block; }
 .rc-rel { overflow-wrap: anywhere; }
 .rc-link { display: inline-flex; align-items: center; gap: 4px; min-height: var(--hit-min); padding: 0 2px; border: 0; background: transparent; color: var(--em); font: inherit; font-weight: 560; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .rc-link:active { transform: scale(0.97); }
