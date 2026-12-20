@@ -1,12 +1,9 @@
-import { Check, Copy } from 'lucide-react';
+import { Check, Copy, NotebookPen, TriangleAlert } from 'lucide-react';
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { job, post } from '../actions';
-import { Row } from '../Board';
-import Button from '../Button';
-import IndexCard from '../IndexCard';
-import Torn from '../Torn';
 import { api } from '../api';
 import { announce, toast } from '../feedback';
+import { Btn, Icon, Tile } from '../kit';
 import { t, tc, tn, tr } from '../i18n';
 import { show } from '../route';
 import { Md } from './Md';
@@ -20,27 +17,33 @@ const MISSING: Record<string, [string, string, string, string]> = {
   embed: [t('Search model'), t('not downloaded'), t('Finds the notes and pages that answer your question. A one-time download.'), t('Set up the search model')],
   llm: [t('Local model'), t('not running'), t('Writes the answer on this computer, never in the cloud. Start Ollama or LM Studio, or set one up (a download of a few GB).'), t('Set up a local model')],
 };
+const AV = 'K'; // the initial of the Keepfold wordmark, not a word to translate
 const noop = () => {};
 const skey = (s: Src) => `${s.path}|${s.at || 0}|${s.len || 0}`;
 
 /** What is still missing, and the button that sets each up (the missing board over the log, and a failed answer's). */
 export function Missing({ keys, why }: { keys: string[]; why?: string | null }) {
   return (
-    <IndexCard className="board chat-missing">
-      <p className="pad soft">{why || t('Chat needs two things on this computer. Still missing:')}</p>
+    <Tile className="chat-missing">
+      <p className="soft">{why || t('Chat needs two things on this computer. Still missing:')}</p>
       {keys.map((k) => {
         const [title, value, help, label] = MISSING[k];
-        return <Row key={k} title={title} value={value} sub={help} actions={<Button onClick={() => show('setup', true)}>{label}</Button>} />;
+        return (
+          <div key={k} className="chat-miss">
+            <div><strong>{title}</strong> <span className="soft">{value}</span><p className="soft small">{help}</p></div>
+            <Btn onClick={() => show('setup', true)}>{label}</Btn>
+          </div>
+        );
       })}
-    </IndexCard>
+    </Tile>
   );
 }
 
 export function User({ m }: { m: Msg }) {
   return (
     <div className="msg you">
-      <div className="who">{t('You')}</div>
-      <Md text={m.text} cite={noop} />
+      <div className="who visually-hidden">{t('You')}</div>
+      <div className="bub"><Md text={m.text} cite={noop} /></div>
     </div>
   );
 }
@@ -70,13 +73,13 @@ function CopyButton({ text }: { text: () => string }) {
     () => toast.error(t('Copy failed; select the answer and copy it.')),
   );
   return (
-    <Button variant="quiet" onClick={copy}>
+    <Btn variant="ghost" sm onClick={copy}>
       <span className="cp" data-done={done} aria-hidden="true">
         <Copy className="cp-copy" size={16} strokeWidth={1.75} />
         <Check className="cp-done" size={16} strokeWidth={1.75} />
       </span>
       {done ? t('Copied') : t('Copy')}
-    </Button>
+    </Btn>
   );
 }
 
@@ -99,8 +102,8 @@ function OffLine({ o }: { o: Off }) {
   return (
     <p className="soft small off">
       <span>{o.say}</span>{' '}
-      {o.act === 'on' && <Button variant="quiet" onClick={() => show('llm', true)}>{t('Turn on')}</Button>}
-      {o.act === 'lms' && <Button variant="quiet" onClick={() => job('/api/llm/load', { model: o.model })}>{t('Start LM Studio')}</Button>}
+      {o.act === 'on' && <Btn variant="ghost" sm onClick={() => show('llm', true)}>{t('Turn on')}</Btn>}
+      {o.act === 'lms' && <Btn variant="ghost" sm onClick={() => job('/api/llm/load', { model: o.model })}>{t('Start LM Studio')}</Btn>}
     </p>
   );
 }
@@ -178,13 +181,25 @@ function Passage({ s, p, close, unlock }: { s: Src; p: Pv; close: () => void; un
       )}
       <div className="msg-acts">
         {p.data?.locked
-          ? <Button variant="quiet" onClick={unlock}>{t('Unlock Private')}</Button>
-          : <Button variant="quiet" onClick={() => post('/api/open', { what: 'page', path: s.path })}>{t('Open the page in Obsidian')}</Button>}
-        <Button variant="quiet" onClick={close}>{t('Close')}</Button>
+          ? <Btn variant="ghost" sm onClick={unlock}>{t('Unlock Private')}</Btn>
+          : <Btn variant="ghost" sm onClick={() => post('/api/open', { what: 'page', path: s.path })}>{t('Open the page in Obsidian')}</Btn>}
+        <Btn variant="ghost" sm onClick={close}>{t('Close')}</Btn>
       </div>
     </div>
   );
 }
+
+const plain = (text: string) => text.replace(/\s*\[\d+(?:\s*,\s*\d+)*\]/g, '');
+/** "Keep as a note": the answer goes through the same capture route as the dock's Ctrl Enter. */
+const keepNote = async (text: string) => {
+  if (await post('/api/capture', { text })) toast(t('Kept as a note.'));
+};
+/** "Show the pages": the card that lists what the answer used takes the view and the focus. */
+const showPages = () => {
+  const el = document.getElementById('chat-pages');
+  el?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  el?.focus({ preventScroll: true });
+};
 
 /** An answer: `live` while it streams (a caret, no Copy, no evidence yet). */
 export function Bot({ m, live }: { m: Msg; live: boolean }) {
@@ -220,10 +235,10 @@ export function Bot({ m, live }: { m: Msg; live: boolean }) {
   const srcs = m.sources || [], searched = m.searched || [];
   const pill = (s: Src, label: string, i: number) => (
     s.kind === 'file'
-      ? <span key={i} className="src-pill" data-n={s.n}><span className="ct">{label}</span><span className="tag">{KIND.file}</span></span>
+      ? <span key={i} className="src-pill" data-n={s.n}>{s.n ? <b className="num">{s.n}</b> : null}<span className="ct">{label}</span><span className="tag">{KIND.file}</span></span>
       : (
         <button key={i} type="button" className="src-pill" data-n={s.n} aria-pressed={isOpen(s)} title={t('Show the passage')} onClick={() => open(s)}>
-          <span className="ct">{label}</span><span className="tag">{KIND[s.kind] || s.kind}</span>
+          {s.n ? <b className="num">{s.n}</b> : null}<span className="ct">{label}</span><span className="tag">{KIND[s.kind] || s.kind}</span>
         </button>
       )
   );
@@ -236,33 +251,39 @@ export function Bot({ m, live }: { m: Msg; live: boolean }) {
   const evidence = !live && !m.stopped && c;
   return (
     <div className="msg bot">
-      <div className="who">
-        <span>Keepfold</span>
-        {m.model === 'Keepfold' ? <span>{t('from your data')}</span> : m.model ? <span>{m.model}</span> : null}
-        {!live && m.seconds ? <span>{t('{n} s', { n: String(Math.round(m.seconds)) })}</span> : null}
-      </div>
-      {m.off && !live && <OffLine o={m.off} />}
-      {m.facts && <FactsBox f={m.facts} />}
-      {live && !m.text ? <Thinking m={m} />
-        : m.thinking && !m.text ? <p className="thinking">{t('thinking…')}</p>
-          : <Md text={m.text} cite={cite} open={shown ? String(shown.n) : null} caret={live} />}
-      {shown && p && <Passage s={shown} p={p} close={() => void open(shown)}
-        unlock={async () => {
-          const u = await post<{ unlocked?: boolean; message?: string }>('/api/home/unlock', {});
-          if (!u) return;
-          if (u.unlocked) { const s = shown; setShown(null); setP(null); void open(s); } else toast(u.message || t('Private items stay hidden.'), { long: true });
-        }} />}
-      {!live && m.text && (
-        <div className="msg-acts">
-          <CopyButton text={() => m.text.replace(/\s*\[\d+(?:\s*,\s*\d+)*\]/g, '')} />
+      <span className="av" aria-hidden="true">{AV}</span>
+      <div className="ans">
+        <div className="who">
+          <span className="visually-hidden">Keepfold</span>
+          {m.model === 'Keepfold' ? <span>{t('from your data')}</span> : m.model ? <span>{m.model}</span> : null}
+          {!live && m.seconds ? <span>{t('{n} s', { n: String(Math.round(m.seconds)) })}</span> : null}
         </div>
-      )}
-      {!srcs.length && searched.length > 0 && (
-        <div className="chat-src"><span className="soft small">{t('Searched, not cited')}</span>{searched.map((s, i) => pill(s, s.title || s.path, i))}</div>
-      )}
-      {srcs.length > 0 && (
-        <div className="chat-src"><span className="soft small">{t('Sources')}</span>{srcs.map((s, i) => pill(s, `${s.n}. ${s.title || s.path}`, i))}</div>
-      )}
+        {m.off && !live && <OffLine o={m.off} />}
+        {m.facts && <FactsBox f={m.facts} />}
+        <Tile className="bub" data-live={live || undefined}>
+          {live && !m.text ? <Thinking m={m} />
+            : m.thinking && !m.text ? <p className="thinking">{t('thinking…')}</p>
+              : <Md text={m.text} cite={cite} open={shown ? String(shown.n) : null} caret={live} />}
+          {shown && p && <Passage s={shown} p={p} close={() => void open(shown)}
+            unlock={async () => {
+              const u = await post<{ unlocked?: boolean; message?: string }>('/api/home/unlock', {});
+              if (!u) return;
+              if (u.unlocked) { const s = shown; setShown(null); setP(null); void open(s); } else toast(u.message || t('Private items stay hidden.'), { long: true });
+            }} />}
+          {!srcs.length && searched.length > 0 && (
+            <div className="chat-src"><span className="soft small">{t('Searched, not cited')}</span>{searched.map((s, i) => pill(s, s.title || s.path, i))}</div>
+          )}
+          {srcs.length > 0 && (
+            <div className="chat-src"><span className="visually-hidden">{t('Sources')}</span>{srcs.map((s, i) => pill(s, s.title || s.path, i))}</div>
+          )}
+        </Tile>
+        {!live && m.text && (
+          <div className="msg-acts">
+            <CopyButton text={() => plain(m.text)} />
+            <Btn variant="ghost" sm onClick={() => keepNote(plain(m.text))}><Icon icon={NotebookPen} size={16} />{t('Keep as a note')}</Btn>
+            {(srcs.length > 0 || searched.length > 0) && <Btn variant="ghost" sm onClick={showPages}>{t('Show the pages')}</Btn>}
+          </div>
+        )}
       {evidence && (
         <p className="chat-evidence">
           <span>
@@ -287,7 +308,8 @@ export function Bot({ m, live }: { m: Msg; live: boolean }) {
       {m.unquoted && m.unquoted.length > 0 && !live && (
         <p className="soft small cov qflag">{t('Quote not found in a cited passage: {quotes}', { quotes: m.unquoted.map((q) => `“${q}”`).join(', ') })}</p>
       )}
-      {m.stopped && <p className="soft small stopped"><Torn size={12} /> {t('Stopped before the end.')}</p>}
+      {m.stopped && <p className="soft small stopped"><Icon icon={TriangleAlert} size={14} />{t('Stopped before the end.')}</p>}
+      </div>
     </div>
   );
 }
@@ -296,8 +318,9 @@ export function Bot({ m, live }: { m: Msg; live: boolean }) {
 export function Failed({ fail }: { fail: Fail }) {
   if (fail.code === 'not_set_up' || fail.code === 'no_local_model') return <Missing keys={[fail.code === 'not_set_up' ? 'embed' : 'llm']} why={fail.message} />;
   return (
-    <IndexCard className="board chat-fail" role="group" aria-label={t('No answer')}>
-      <Row title={<span className="fail-t"><Torn /> {t('No answer')}</span>} sub={fail.message} />
-    </IndexCard>
+    <Tile className="chat-fail" role="group" aria-label={t('No answer')} data-sound="error">
+      <p className="fail-t"><Icon icon={TriangleAlert} size={18} /> {t('No answer')}</p>
+      <p className="soft">{fail.message}</p>
+    </Tile>
   );
 }
