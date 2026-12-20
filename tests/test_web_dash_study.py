@@ -14,7 +14,7 @@ from a11y_harness import check_a11y
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
 from test_web_dash import STUB, E, _now_iso, _snap, clean, home_data, run, serve, url  # noqa: F401  (url is a fixture)
 from test_web_dash_home import APP
-from test_web_shell import click, until, wait
+from test_web_shell import click, until, until_skip, wait
 from test_web_skeleton import live  # noqa: F401  (a fixture)
 
 pytestmark = pytest.mark.usefixtures("home", "fakes")
@@ -381,11 +381,15 @@ def test_hostile_text_in_titles_domains_and_mistakes_renders_as_text(tmp_path, u
 @pytest.mark.xdist_group("browser")
 def test_a_chip_press_paints_within_the_200_ms_interaction_budget(tmp_path, url):
     watch = "window.__inp = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__inp = Math.max(window.__inp, e.duration); }).observe({ type: 'event', durationThreshold: 16 }); 1"
+    # a software-rendered headless Chrome rasters the first frames for up to a second (a hover that lands then waits for it, on
+    # any page): the budget is for the press, so arm the watch once the frames are steady
+    steady = "new Promise((r) => { let last = performance.now(), calm = 0; (function f(t) { calm = t - last > 50 ? 0 : calm + (t - last); last = t; calm >= 500 ? r(true) : requestAnimationFrame(f); })(last); })"
     out = run(
         tmp_path,
         url + SKY,
         [
             *STUDY,
+            until_skip(steady, 10000),
             {"op": "eval", "js": watch},
             click("#view-study .st4-chiprow button:nth-child(3)"),
             wait(300),

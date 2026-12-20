@@ -103,10 +103,12 @@ export function createEngine(io: Io) {
     get context() {
       return ctx;
     },
+    /** Whether a sound would play now: not Off, a gesture happened, the page is visible. */
+    audible: () => io.mode() !== 'off' && gestured && !io.hidden(),
     /** Play a sound; false when it stayed silent (Off, a hidden page, or no gesture yet). */
     play(name: SoundName): boolean {
+      if (!this.audible()) return false;
       const mode = io.mode();
-      if (mode === 'off' || !gestured || io.hidden()) return false;
       const c = ensure();
       if (c.state === 'suspended') void c.resume();
       master.gain.setValueAtTime(LEVEL[mode], c.currentTime);
@@ -153,7 +155,16 @@ export const useSoundMode = () => useSyncExternalStore(watch, getSoundMode);
 // ---- the app's engine ----
 
 const engine = createEngine({ make: () => new AudioContext(), hidden: () => document.hidden, mode: getSoundMode });
-export const play = (name: SoundName) => engine.play(name);
+/**
+ * Play a sound once the press has painted. The first call builds an AudioContext (about 100 ms on a computer with no audio device,
+ * and audio work after it can hold the next frame), so doing it inside the click handler made the first chip press miss the
+ * 200 ms interaction budget. Same answer as the engine's: false when it stays silent.
+ */
+export function play(name: SoundName): boolean {
+  if (!engine.audible()) return false;
+  requestAnimationFrame(() => setTimeout(() => engine.play(name), 0)); // after the frame that shows the press, not before it
+  return true;
+}
 
 /** Listen for the first gesture (once); sounds stay silent before it. Call once. */
 export function armSound() {

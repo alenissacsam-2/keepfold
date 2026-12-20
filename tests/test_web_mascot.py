@@ -432,6 +432,9 @@ def until(cond: str, value: str | None = None, ms: int = 5000) -> dict:
     }
 
 
+SOUND_BUILT = until("window.__ac >= 1", "window.__ac")  # a sound is made after the press paints, not inside the click
+
+
 # built with the DOM and CSSOM: the app CSP refuses a style attribute written as markup
 KEEP_BUTTON = (
     "(() => { const b = document.createElement('button'); b.dataset.sound = 'keep'; b.textContent = 'k'; "
@@ -913,7 +916,7 @@ def test_no_audio_context_before_a_real_gesture_and_none_at_all_when_off(
             },  # a script's click is no gesture
             {"wait": 100},
             {"click": [50, 30]},  # the real mouse
-            {"wait": 150},
+            SOUND_BUILT if made else {"wait": 150},  # the sound is made after the press paints
             {"ev": "window.__ac"},
             {"click": [50, 30]},
             {"wait": 150},
@@ -933,7 +936,12 @@ def test_a_tap_on_the_mascot_plays_the_tap_sound_unless_the_mode_is_off(tmp_path
         tmp_path,
         _page(live),
         init=COUNT + f"localStorage.setItem('keepfold-sound', '{mode}');",
-        steps=[{"ev": "window.__ac"}, {"at": [PET, "click"]}, {"wait": 150}, {"ev": "window.__ac"}],
+        steps=[
+            {"ev": "window.__ac"},
+            {"at": [PET, "click"]},
+            SOUND_BUILT if made else {"wait": 150},
+            {"ev": "window.__ac"},
+        ],
     )
     assert out["steps"][0] == 0 and out["steps"][3] == made
 
