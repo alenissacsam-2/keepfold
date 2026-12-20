@@ -1,6 +1,6 @@
-import { BRAIN_KEYS, FULL_KEY } from './brain/keys';
+import { BRAIN_KEYS } from './brain/keys';
 import { t } from '../i18n';
-import { bs, cycleView, toggleFull } from './brain/host';
+import { bk, setView } from './brain/store';
 import { escapeLayer, openPalette, palette } from './layers';
 import { route, show } from './route';
 import type { Section } from './sections';
@@ -22,21 +22,17 @@ export function installKeys(sections: () => Section[]): () => void {
     }
     if (e.key === 'Escape') {
       if (palette.get().open) return; // the dialog closes itself
+      if ((e.target as Element | null)?.id === 'bk-filter') return; // the Brain's filter clears itself
       if (escapeLayer()) e.preventDefault(); // a later listener (the Focus Lens) sees `defaultPrevented`
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target) || palette.get().open) return;
-    if ((e.key === 'v' || e.key === 'V') && route.get().current === 'brain') { // V cycles the Brain tab's views, from any of them
-      e.preventDefault();
-      cycleView();
-      return;
+    if (route.get().current === 'brain') { // V switches the Map and the List; / goes to the filter
+      if (e.key === 'v' || e.key === 'V') { e.preventDefault(); setView(bk.get().view === 'map' ? 'list' : 'map'); return; }
+      if (e.key === '/') { e.preventDefault(); document.getElementById('bk-filter')?.focus(); return; }
     }
-    if (route.get().current === 'brain' && bs.get().view === '3d') { // E opens and leaves the full view; / is its search
-      if (e.key.toUpperCase() === FULL_KEY) { e.preventDefault(); toggleFull(); return; }
-      if (e.key === '/' && bs.get().full) { e.preventDefault(); document.getElementById('bq-full')?.focus(); return; }
-    }
-    // the brain and the 2D map use + - 0, arrows and A M G S; the outline uses arrows (the selector is split so Tailwind does not make a utility of the word)
-    if ((e.target as Element | null)?.closest?.('.brain-host, .brain-map, .out' + 'line')) return;
+    // the map uses + - 0 and the arrows
+    if ((e.target as Element | null)?.closest?.('.bk-view')) return;
     const list = sections(), n = +e.key;
     if (n >= 1 && n <= list.length) {
       e.preventDefault();
