@@ -313,6 +313,8 @@
     font-optical-sizing: auto;
     -webkit-font-smoothing: antialiased;
   }
+  /* a full-window view (the brain's) is fixed to the viewport, which stops at the gutter: it takes the gutter back to cover the window edge to edge */
+  html:has([data-full]) { scrollbar-gutter: auto; }
   body {
     margin: 0;
     background: var(--color-kraft);

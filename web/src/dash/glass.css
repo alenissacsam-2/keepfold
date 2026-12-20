@@ -21,7 +21,7 @@ html.glass-t2 { --glass-blur: var(--glass-t2); } /* glass.ts sets --glass-t2: a 
 @media (max-width: 1099.98px) { .reader { border-left: 0; border-image: none; } }
 /* the docked reader (Library) sits beside the table and covers nothing: it keeps the card and the plain edge */
 .reader.rd-docked { background-color: var(--color-sheet); -webkit-backdrop-filter: none; backdrop-filter: none; border-image: none; border-left: 1px solid var(--color-crease); box-shadow: none; }
-.scrim { background-color: var(--glass-scrim); -webkit-backdrop-filter: var(--glass-scrim-blur); backdrop-filter: var(--glass-scrim-blur); }
+.scrim { inset: 0 calc(100% - 100vw) 0 0; /* over the scrollbar gutter too */ background-color: var(--glass-scrim); -webkit-backdrop-filter: var(--glass-scrim-blur); backdrop-filter: var(--glass-scrim-blur); }
 
 /* the squircle, where the engine has it: the radius doubles so the curve reads the same */
 @supports (corner-shape: squircle) {
