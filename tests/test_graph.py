@@ -25,8 +25,9 @@ pytestmark = pytest.mark.usefixtures("home")
 # its steps into helpers: `names` is unchanged, no bump; the language packs' stopwords join the
 # words `names` skips (Bengali, Urdu, Marathi, Telugu, Tamil, Nepali): RULE 3; the chat fold
 # thread rests for a running tool call: `names` is unchanged, no bump; the Latin packs'
-# (Swahili, Indonesian, Vietnamese) join them for a line in their language: RULE 4)
-CASCADE_SHA = "e3e6dce7cf5117c8aa6ddd49cf5b9b1f9ddca7ea7f658bdb63337eac1bf69d7b"
+# (Swahili, Indonesian, Vietnamese) join them for a line in their language: RULE 4; Meitei
+# Mayek's vowel signs and apun iyek join a name's word characters: RULE 6)
+CASCADE_SHA = "4ffe2b992c6ced05f9bff7723bf52438e8ece25eebb40814485d78cb295807a8"
 
 
 @pytest.fixture(autouse=True)

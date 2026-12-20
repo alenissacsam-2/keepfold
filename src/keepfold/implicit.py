@@ -151,8 +151,12 @@ _HAN_STOP = re.compile(
     )
 )
 
-# a word: letters and digits, with the Indic signs (vowel marks, virama) `\w` leaves out
-_UPDATE_WORD = re.compile(r"[^\W_]+(?:[\u0900-\u0dff\u200c\u200d]+[^\W_]*)*")
+# a word: letters and digits, with the Indic signs (vowel marks, virama) `\w` leaves out, Meitei
+# Mayek's too (the same ranges as `translit.INDIC`)
+_UPDATE_WORD = re.compile(
+    r"[^\W_]+(?:[\u0900-\u0dff\u200c\u200d"
+    r"\uaaeb-\uaaef\uaaf5\uaaf6\uabe3-\uabea\uabec\uabed]+[^\W_]*)*"
+)
 
 # ---- values -------------------------------------------------------------------------------------
 _NUM = r"\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d+(?:\.\d+)?"
