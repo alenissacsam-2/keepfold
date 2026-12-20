@@ -6865,6 +6865,15 @@
     ],
     "plural": false
   },
+  "Let the mascot fidget": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
   "Library": {
     "where": [
       "dash"
@@ -9297,7 +9306,8 @@
     ],
     "files": [
       "src/Board.tsx",
-      "src/screens/browse.tsx"
+      "src/screens/browse.tsx",
+      "src/screens/vault.tsx"
     ],
     "plural": false
   },
@@ -9329,6 +9339,15 @@
     "plural": false
   },
   "Off (the default): private browsing pages stay out of git. On: they are saved in the history with everything else, so undo covers them and deleting one later leaves a copy in old commits.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "Off (the default): the mascot only blinks and looks around. On: now and then it makes a small move.": {
     "where": [
       "app"
     ],
@@ -12643,6 +12662,15 @@
     ],
     "plural": false
   },
+  "Short sounds when you keep, skip or switch something. They are made on this computer; nothing is downloaded. Tactile is louder and adds a click.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
   "Shortest paths, and when each algorithm applies.": {
     "where": [
       "app"
@@ -13073,6 +13101,15 @@
     ],
     "files": [
       "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "Sound": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
     ],
     "plural": false
   },
@@ -13596,6 +13633,15 @@
     ],
     "plural": false
   },
+  "Subtle": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
   "Suggested {since}": {
     "where": [
       "app"
@@ -13669,6 +13715,15 @@
     "files": [
       "src/Rail.tsx",
       "src/dash/theme.tsx"
+    ],
+    "plural": false
+  },
+  "Tactile": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
     ],
     "plural": false
   },

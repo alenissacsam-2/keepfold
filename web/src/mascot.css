@@ -35,7 +35,7 @@
 /* ---- the eyes-only crop (rail, top bar, capture): the box's ink face with its two eyes. A blink is the
    one JS-timed event; wake, recall and saving run as CSS. ---- */
 .mk-eye, .mk-eyes, .mk-arcs { transform-box: fill-box; transform-origin: center; }
-@keyframes mascot-blink { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.1); } }
+@keyframes mascot-blink { 0%, 100% { transform: scaleY(var(--eye-y, 1)); } 50% { transform: scaleY(0.1); } }
 @keyframes mascot-wake-eye { 0% { transform: scaleY(0); } 60% { transform: scale(1.25); } 100% { transform: none; } }
 @keyframes mascot-scan { 0%, 100% { transform: translateX(-3px); } 50% { transform: translateX(3px); } }
 @keyframes mascot-happy { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
@@ -152,6 +152,41 @@
 .mascot[data-state='idle'] .z2{opacity:0;animation:mk-i-z 8s infinite .7s ease-out}
 @keyframes mk-i-z{0%{transform:translate(0,0) scale(.5);opacity:0}6%{opacity:.55}21%,100%{transform:translate(12px,-30px) scale(1);opacity:0}}
 
+/* ---- the six states (Mascot.tsx drives the attributes; nothing here moves the art but transform and opacity).
+   Calm idle is the blink above. Curious gaze: --gx and --gy (the art's units) nudge the eyes toward the pointer.
+   Circadian rest: at night the eyes sit half open (--eye-y). Anticipate and fold: a keep is pressed (the box lifts
+   a little), lands (it folds down and springs back). Listening: it leans in and the eyes widen. Fidget (opt-in):
+   one small hop, or a double blink on the eye crops. The eyes-only crop is a tiny face, so it moves its eyes, not the box. ---- */
+.mascot { --mk-ease: cubic-bezier(.22, 1, .36, 1); }
+.mascot .mk-eye { transition: transform 160ms var(--mk-ease); }
+.mascot[data-state='idle'] .mk-eyes, .mascot[data-state='wake'] .mk-eyes, .mascot[data-state='wake'] .eyes {
+  transform: translate(calc(var(--gx, 0) * 1px), calc(var(--gy, 0) * 1px));
+  transition: transform 160ms var(--mk-ease);
+}
+.mascot[data-rest='true'] { --eye-y: 0.5; }
+.mascot[data-rest='true'] .mk-eye { transform: scaleY(var(--eye-y)); }
+
+.mascot[data-crop='full'] .react, .mascot[data-crop='bar'] .react { transform-box: view-box; transition: transform 160ms var(--mk-ease); }
+.mascot[data-crop='full'] .react { transform-origin: 195px 257px; }
+.mascot[data-crop='bar'] .react { transform-origin: 195px 226px; }
+.mascot[data-crop='full'][data-mood='anticipate'] .react, .mascot[data-crop='bar'][data-mood='anticipate'] .react { transform: translateY(-3px) scale(1.02); }
+.mascot[data-crop='full'][data-mood='listen'] .react, .mascot[data-crop='bar'][data-mood='listen'] .react { transform: rotate(-3deg) translateY(-1px); }
+.mascot[data-crop='full'][data-mood='fold'] .react, .mascot[data-crop='bar'][data-mood='fold'] .react { animation: mk-fold 280ms var(--mk-ease) both; }
+.mascot[data-crop='full'][data-fidget='true'] .react, .mascot[data-crop='bar'][data-fidget='true'] .react { animation: mk-fidget 300ms var(--mk-ease) both; }
+@keyframes mk-fold { 0% { transform: translateY(-3px) scale(1.02); } 35% { transform: scale(1.05, .88); } 70% { transform: scale(.98, 1.03); } 100% { transform: none; } }
+@keyframes mk-fidget { 0%, 100% { transform: none; } 25% { transform: translateY(-5px) rotate(-2deg); } 55% { transform: translateY(0) rotate(1.5deg); } 80% { transform: rotate(-.6deg); } }
+
+.mascot:not([data-crop='full'])[data-mood='anticipate'] .mk-eye, .mascot:not([data-crop='full'])[data-mood='listen'] .mk-eye { transform: scale(1.2); }
+.mascot:not([data-crop='full'])[data-mood='fold'] .mk-eye { animation: mk-fold-eye 280ms var(--mk-ease) both; }
+.mascot:not([data-crop='full'])[data-fidget='true'] .mk-eye { animation: mascot-blink 170ms ease-in-out 2; }
+@keyframes mk-fold-eye { 0% { transform: scale(1.2); } 40% { transform: scaleY(.1); } 100% { transform: scaleY(var(--eye-y, 1)); } }
+
+/* a soft ground shadow is all the mascot stands on: no disc, no orb behind it */
+.mascot .shadow { filter: blur(2px); }
+
+/* off-screen, hidden page or no focus: every running loop holds still (Mascot.tsx also stops its timers and listeners) */
+.mascot[data-paused='true'], .mascot[data-paused='true'] * { animation-play-state: paused !important; }
+
 /* Reduced motion: static poses, no keyframes at all (not the global 120 ms rule). The end pose of wake is
    the open box with eyes; the end pose of sleep is the closed box with shut eyes. */
 @media (prefers-reduced-motion: reduce) {
@@ -159,6 +194,9 @@
   .mascot[data-state='wake'] .top, .mascot[data-state='wake'] .shut,
   .mascot[data-state='sleep'] .fl-back, .mascot[data-state='sleep'] .fl-front, .mascot[data-state='sleep'] .eyes { opacity: 0; }
 }
+
+/* the Sound row's three choices (Vault & Settings): the theme choice's pill, three equal columns */
+.theme-choice.sound-choice { grid-template-columns: repeat(3, minmax(76px, 1fr)); }
 
 /* the #mascot story page */
 .mk-story { padding: 16px; font-size: var(--text-sm); }

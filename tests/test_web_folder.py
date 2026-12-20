@@ -191,7 +191,15 @@ def test_the_notes_folder_board_shows_its_rows_in_order_with_plain_labels_and_th
     )
     clean(out)
     order, folder, notes, snap, health, wrap, boards = out["v"]
-    assert order == ["row-folder", "row-notes", "row-snapshot", "backups-row", "row-health"]
+    assert order == [
+        "row-folder",
+        "row-notes",
+        "row-snapshot",
+        "backups-row",
+        "row-health",
+        "row-sound",
+        "row-fidget",
+    ]
     assert folder["blocks"] == [FOLDER, "Your notes live here as Markdown files."]
     assert (
         folder["buttons"]

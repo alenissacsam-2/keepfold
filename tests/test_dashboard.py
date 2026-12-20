@@ -1444,8 +1444,9 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # +9,504 B (1,053,609 measured); the night look's engine (crisp dust, squares, rays, callouts,
 # motes, haze) merged with that chrome +14,620 B (1,068,229 measured); the sky (solar altitude,
 # four layers, inline noise), the glass tiers and the new tokens +9,900 B (1,078,113 measured,
-# cap 0.5 % above)
-CODE_CAP = 1_083_600
+# cap 0.5 % above); the mascot's six states and the sound engine (Web Audio, no files)
+# +8,200 B (1,086,288 measured, cap 0.5 % above)
+CODE_CAP = 1_091_700
 SNAPSHOT_CAP = 1_350_000
 
 

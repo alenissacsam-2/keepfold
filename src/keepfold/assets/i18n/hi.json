@@ -2541,5 +2541,11 @@
   "hint::zoom": "ज़ूम",
   "touched {when}": "छुआ {when}",
   "{pages}, {topics}, {links}": "{pages}, {topics}, {links}",
-  "Solid rays: links. Faint rays: similar meaning.": "ठोस किरणें: लिंक। हल्की किरणें: मिलता-जुलता मतलब।"
+  "Solid rays: links. Faint rays: similar meaning.": "ठोस किरणें: लिंक। हल्की किरणें: मिलता-जुलता मतलब।",
+  "Sound": "आवाज़",
+  "Subtle": "हल्की",
+  "Tactile": "स्पर्श",
+  "Let the mascot fidget": "मैस्कॉट को हिलने-डुलने दें",
+  "Short sounds when you keep, skip or switch something. They are made on this computer; nothing is downloaded. Tactile is louder and adds a click.": "कुछ रखने, छोड़ने या बदलने पर छोटी आवाज़ें आती हैं। ये इसी कंप्यूटर पर बनती हैं; कुछ डाउनलोड नहीं होता। स्पर्श ज़्यादा तेज़ है और क्लिक की आवाज़ जोड़ता है।",
+  "Off (the default): the mascot only blinks and looks around. On: now and then it makes a small move.": "बंद (डिफ़ॉल्ट): मैस्कॉट सिर्फ़ पलकें झपकाता है और इधर-उधर देखता है। चालू: वह बीच-बीच में थोड़ी हरकत करता है।"
 }
