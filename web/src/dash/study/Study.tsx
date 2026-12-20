@@ -78,7 +78,6 @@ function GaugeTile({ h, s }: { h: Home; s: Scenario | null }) {
   if (!g) return <Tile as="section" className="st4-tile st4-empty" data-k="gauge"><Label>{t('Readiness')}</Label><p className="t-soft">{t('Nothing to study yet. Run /keepfold in Claude to pick what to learn next.')}</p></Tile>;
   const r = a?.readiness;
   const head = g.basis === 'overview' ? t('Of all your concepts') : r.forecast != null ? t('Forecast recall on the day: {pct}%', { pct: Math.round(100 * r.forecast) }) : t('{solid} of {topics} solid', { solid: r.solid, topics: tn(r.total, '{n} topic', '{n} topics') });
-  const prompt = s === 'interview' && a ? `/keepfold mock ${a.id}` : '/keepfold review';
   return (
     <Tile as="section" className="st4-tile st4-gauge" data-k="gauge" aria-label={t('Readiness')}>
       <Gauge pct={g.pct} lit={g.lit} label={t('{pct}% ready', { pct: g.pct })} word={t('ready')} />
@@ -90,7 +89,9 @@ function GaugeTile({ h, s }: { h: Home; s: Scenario | null }) {
             {g.delta > 0 && <> <b className="st4-up t-data">+{g.delta}</b></>}
           </p>
         )}
-        <Btn variant="primary" className="st4-go" onClick={() => void copyText(prompt)} data-sound="keep">{s === 'interview' && a ? t('Copy mock prompt') : t('Start a review')}</Btn>
+        {s === 'interview' && a
+          ? <Btn variant="primary" className="st4-go" onClick={() => void copyText(`/keepfold mock ${a.id}`)} data-sound="keep">{t('Copy mock prompt')}</Btn>
+          : <Btn variant="primary" className="st4-go" onClick={() => void copyText('/keepfold review')} data-sound="keep">{t('Start a review')}</Btn>}
       </div>
     </Tile>
   );
@@ -146,7 +147,7 @@ function MistakesTile({ h }: { h: Home }) {
                 : <span data-user-content>{m.title}</span>}
               <em>{missed(m.count)}</em>
             </span>
-            <Btn variant="ghost" sm onClick={() => void copyText(t('Let’s retry my mistake [[{id}]] from Keepfold.', { id: m.id }))} aria-label={t('Retry: {title}', { title: m.title })}>{t('Retry')}</Btn>
+            <Btn variant="ghost" sm onClick={() => void copyText(`/keepfold learn ${m.id}`)} aria-label={t('Retry: {title}', { title: m.title })}>{t('Retry')}</Btn>
           </li>
         ))}
       </ul>
@@ -219,7 +220,10 @@ export function StudyDock({ onKeep }: { onKeep: (text: string) => Promise<void> 
   return (
     <Dock
       placeholder={t('Ask for a quiz, or explain a topic back')} hint={t('Enter asks · Ctrl Enter keeps')} onKeep={onKeep}
-      onAsk={(text) => copyText(text.startsWith('/') ? text : `/keepfold ${text}`)}
+      onAsk={(typed) => {
+        const text = typed.startsWith('/') ? typed : '/keepfold ' + typed; // the person's own words, after the command that starts the skill
+        return copyText(text);
+      }}
     />
   );
 }

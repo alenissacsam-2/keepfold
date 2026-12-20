@@ -21,7 +21,7 @@ pytestmark = pytest.mark.usefixtures("home")
 HERE = Path(__file__).resolve().parent
 NOW = datetime(2026, 12, 11, 6, 0, tzinfo=UTC)
 NOON = datetime(2026, 10, 1, 12, 0, tzinfo=UTC).timestamp()  # the same local day in every zone
-BLOB_SHA256 = "c7d008f3628526f33bd92ea84e8779e0caa40afa70e11b1945b56bc7a8d428b0"
+BLOB_SHA256 = "1513606f63d84bdf00441a33df855694c93571ffd8bb51b432e507f66f61f202"
 
 
 def test_dashboard_blob_unchanged(tmp_path):

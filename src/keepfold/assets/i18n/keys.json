@@ -6466,15 +6466,6 @@
     ],
     "plural": false
   },
-  "Let’s retry my mistake [[{id}]] from Keepfold.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/study/Study.tsx"
-    ],
-    "plural": false
-  },
   "Library": {
     "where": [
       "dash"
