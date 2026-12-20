@@ -1,0 +1,103 @@
+{
+  "@meta": {
+    "code": "ks",
+    "english": "Kashmiri",
+    "name": "کٲشُر",
+    "scripts": [
+      "Arab"
+    ],
+    "status": "machine draft",
+    "reviewed": [],
+    "sources": {
+      "hand": "Wiktionary Kashmiri pronoun and conjunction categories; CLDR 49.0.0 ks dateFields; Wikivoyage Kashmiri phrasebook (Latin forms); the rest general knowledge, unreviewed",
+      "cldr": "49.0.0"
+    }
+  },
+  "script": {
+    "ranges": [
+      "0600-06FF"
+    ]
+  },
+  "markers": [
+    "کیاہ",
+    "کٲشُر",
+    "بۄ",
+    "سۄ",
+    "اسؠ",
+    "نتہ",
+    "ییٚلہِ",
+    "تیٚلہِ",
+    "پَنُن",
+    "راتھ",
+    "پگاہ",
+    "پٔتِم"
+  ],
+  "stopwords": {
+    "script": [
+      "تہٕ",
+      "نَتہٕ",
+      "بَہ",
+      "بہٕ",
+      "بۄ",
+      "سُہ",
+      "سۄ",
+      "یہِ",
+      "کُس",
+      "کیاہ",
+      "أسؠ",
+      "تیٚلہِ",
+      "ییٚلہِ",
+      "پَنُن"
+    ]
+  },
+  "dates": {
+    "weekdays": [
+      "ژٔندرٕروار",
+      "بۆموار",
+      "بودوار",
+      "برؠسوار",
+      "جُمہ",
+      "بٹوار",
+      "آتھوار"
+    ],
+    "months": [
+      "جنوری",
+      "فروری",
+      "مارچ",
+      "اپریل",
+      "مئی",
+      "جوٗن",
+      "جُلایی",
+      "اگست",
+      "ستمبر",
+      "اکتوٗبر",
+      "نومبر",
+      "دسمبر"
+    ],
+    "today": [
+      "اَز"
+    ],
+    "yesterday": [
+      "راتھ"
+    ],
+    "tomorrow": [
+      "پگاہ"
+    ],
+    "last_week": [
+      "پٔتِم ہفتہ"
+    ],
+    "this_week": [
+      "یٕہ ہفتہ"
+    ],
+    "last_month": [
+      "پٔتِم ریتھؠ"
+    ],
+    "this_month": [
+      "یٕہ ریتھؠ"
+    ]
+  },
+  "digits": "۰۱۲۳۴۵۶۷۸۹",
+  "negators": [
+    "نہ"
+  ]
+}

@@ -146,3 +146,9 @@
 {"id": "neg-sat-02", "q": "ᱰᱟᱠᱴᱚᱨ ᱯᱷᱤᱥ ᱪᱮᱫ ᱢᱮᱱᱟᱜᱼᱟ", "lang": "sat", "script": "olck", "type": "adversarial", "rel": {}}
 {"id": "neg-sat-03", "q": "ᱥᱟᱭᱠᱮᱞ ᱵᱟᱝᱠ ᱠᱷᱟᱛᱟ", "lang": "sat", "script": "olck", "type": "adversarial", "rel": {}}
 {"id": "neg-sat-04", "q": "mobayl richarj", "lang": "sat", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-sd-01", "q": "ڪيمسٽري جي پرئڪٽيڪل جو نتيجو ڪڏهن ايندو", "lang": "sd", "script": "arab", "type": "adversarial", "rel": {}}
+{"id": "neg-sd-02", "q": "هاسٽل ۾ ڪمري جي صفائي ڪير ڪري ٿو", "lang": "sd", "script": "arab", "type": "adversarial", "rel": {}}
+{"id": "neg-sd-03", "q": "lahore jee bus jo bhado kitro aahe", "lang": "sd", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-ks-01", "q": "کیمسٹری پریکٹیکل ہُنٛد نتیجہ کیاہ چھُ", "lang": "ks", "script": "arab", "type": "adversarial", "rel": {}}
+{"id": "neg-ks-02", "q": "ہاسٹل منز کمرہ صاف کُس کران چھُ", "lang": "ks", "script": "arab", "type": "adversarial", "rel": {}}
+{"id": "neg-ks-03", "q": "lahore peth multan bus kiraya kyah chu", "lang": "ks", "script": "roman", "type": "adversarial", "rel": {}}

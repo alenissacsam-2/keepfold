@@ -31,6 +31,8 @@ LANGUAGES = {
     "fa": ("Persian", ["Arab"], ["0600-06FF"]),
     # mni (Manipuri in Meitei Mayek) is not here: CLDR 49 has it only in Bengali script, so its
     # pack is written by hand (see the README)
+    "sd": ("Sindhi", ["Arab"], ["0600-06FF"]),
+    "ks": ("Kashmiri", ["Arab"], ["0600-06FF"]),
     # Latin-script languages: no `script.ranges` (they would claim the English letters too)
     "sw": ("Swahili", ["Latn"], []),
     "id": ("Indonesian", ["Latn"], []),

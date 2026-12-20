@@ -1,0 +1,7661 @@
+{
+"docs": {
+"c-ar-001": [
+[],
+null
+],
+"c-ar-002": [
+[],
+null
+],
+"c-ar-003": [
+[],
+null
+],
+"c-ar-004": [
+[],
+null
+],
+"c-as-001": [
+[],
+"as-beng"
+],
+"c-as-002": [
+[],
+"as-beng"
+],
+"c-as-003": [
+[],
+"as-roman"
+],
+"c-as-004": [
+[],
+"as-roman"
+],
+"c-bho-001": [
+[
+"bho"
+],
+"bho-deva"
+],
+"c-bho-002": [
+[
+"bho"
+],
+"bho-deva"
+],
+"c-bho-003": [
+[],
+null
+],
+"c-bho-004": [
+[
+"bho"
+],
+"bho-deva"
+],
+"c-bn-001": [
+[],
+"bn-roman"
+],
+"c-bn-002": [
+[],
+null
+],
+"c-bn-003": [
+[],
+"bn-beng"
+],
+"c-bn-004": [
+[],
+"bn-beng"
+],
+"c-en-001": [
+[],
+null
+],
+"c-en-002": [
+[],
+null
+],
+"c-en-003": [
+[],
+null
+],
+"c-en-004": [
+[],
+null
+],
+"c-en-005": [
+[],
+null
+],
+"c-en-006": [
+[],
+null
+],
+"c-en-007": [
+[],
+null
+],
+"c-en-008": [
+[],
+null
+],
+"c-en-009": [
+[],
+null
+],
+"c-en-010": [
+[],
+null
+],
+"c-en-011": [
+[],
+null
+],
+"c-en-012": [
+[],
+null
+],
+"c-en-013": [
+[],
+null
+],
+"c-en-014": [
+[],
+null
+],
+"c-en-015": [
+[],
+null
+],
+"c-en-016": [
+[],
+null
+],
+"c-en-017": [
+[],
+null
+],
+"c-en-018": [
+[],
+null
+],
+"c-en-019": [
+[],
+null
+],
+"c-en-020": [
+[],
+null
+],
+"c-en-021": [
+[],
+null
+],
+"c-en-022": [
+[],
+null
+],
+"c-en-023": [
+[],
+null
+],
+"c-en-024": [
+[],
+null
+],
+"c-en-025": [
+[],
+null
+],
+"c-en-026": [
+[],
+null
+],
+"c-en-027": [
+[],
+null
+],
+"c-en-028": [
+[],
+null
+],
+"c-en-029": [
+[],
+null
+],
+"c-en-030": [
+[],
+null
+],
+"c-fa-001": [
+[
+"fa"
+],
+"fa-arab"
+],
+"c-fa-002": [
+[
+"fa"
+],
+"fa-arab"
+],
+"c-fa-003": [
+[
+"fa"
+],
+"fa-arab"
+],
+"c-fa-004": [
+[
+"fa"
+],
+"fa-arab"
+],
+"c-gu-001": [
+[],
+"gu-roman"
+],
+"c-gu-002": [
+[],
+"gu-roman"
+],
+"c-gu-003": [
+[],
+"gu-gujr"
+],
+"c-gu-004": [
+[],
+"gu-gujr"
+],
+"c-hi-001": [
+[],
+null
+],
+"c-hi-002": [
+[],
+null
+],
+"c-hi-003": [
+[],
+null
+],
+"c-hi-004": [
+[],
+null
+],
+"c-hi-005": [
+[],
+null
+],
+"c-hi-006": [
+[],
+null
+],
+"c-hi-007": [
+[],
+null
+],
+"c-hi-008": [
+[],
+null
+],
+"c-hi-009": [
+[],
+null
+],
+"c-hi-010": [
+[],
+null
+],
+"c-hi-011": [
+[],
+null
+],
+"c-hi-012": [
+[],
+null
+],
+"c-hi-013": [
+[],
+null
+],
+"c-hi-014": [
+[],
+null
+],
+"c-hi-015": [
+[],
+null
+],
+"c-id-001": [
+[
+"id"
+],
+"id-latn"
+],
+"c-id-002": [
+[
+"id"
+],
+"id-latn"
+],
+"c-id-003": [
+[
+"id"
+],
+"id-latn"
+],
+"c-id-004": [
+[
+"id"
+],
+"id-latn"
+],
+"c-km-001": [
+[],
+null
+],
+"c-km-002": [
+[],
+null
+],
+"c-km-003": [
+[],
+null
+],
+"c-km-004": [
+[],
+null
+],
+"c-kn-001": [
+[],
+"kn-roman"
+],
+"c-kn-002": [
+[],
+"kn-roman"
+],
+"c-kn-003": [
+[],
+"kn-knda"
+],
+"c-kn-004": [
+[],
+"kn-knda"
+],
+"c-kok-001": [
+[
+"kok"
+],
+"kok-deva"
+],
+"c-kok-002": [
+[
+"kok"
+],
+"kok-deva"
+],
+"c-kok-003": [
+[
+"kok"
+],
+"kok-deva"
+],
+"c-kok-004": [
+[
+"kok"
+],
+"kok-deva"
+],
+"c-mai-001": [
+[
+"mai"
+],
+"mai-deva"
+],
+"c-mai-002": [
+[
+"mai"
+],
+"mai-deva"
+],
+"c-mai-003": [
+[
+"mai"
+],
+"mai-deva"
+],
+"c-mai-004": [
+[
+"mai"
+],
+"mai-deva"
+],
+"c-ml-001": [
+[],
+null
+],
+"c-ml-002": [
+[],
+null
+],
+"c-ml-003": [
+[],
+null
+],
+"c-ml-004": [
+[],
+null
+],
+"c-ml-005": [
+[],
+null
+],
+"c-ml-006": [
+[],
+null
+],
+"c-ml-007": [
+[],
+null
+],
+"c-ml-008": [
+[],
+null
+],
+"c-ml-009": [
+[],
+null
+],
+"c-ml-010": [
+[],
+null
+],
+"c-ml-011": [
+[],
+null
+],
+"c-ml-012": [
+[],
+null
+],
+"c-ml-013": [
+[],
+null
+],
+"c-ml-014": [
+[],
+null
+],
+"c-ml-015": [
+[],
+null
+],
+"c-mr-001": [
+[],
+"mr-roman"
+],
+"c-mr-002": [
+[],
+"mr-roman"
+],
+"c-mr-003": [
+[],
+"mr-deva"
+],
+"c-mr-004": [
+[],
+"mr-deva"
+],
+"c-my-001": [
+[],
+null
+],
+"c-my-002": [
+[],
+null
+],
+"c-my-003": [
+[],
+null
+],
+"c-my-004": [
+[],
+null
+],
+"c-ne-001": [
+[],
+"ne-roman"
+],
+"c-ne-002": [
+[],
+null
+],
+"c-ne-003": [
+[],
+null
+],
+"c-ne-004": [
+[],
+null
+],
+"c-or-001": [
+[],
+"or-roman"
+],
+"c-or-002": [
+[],
+"or-roman"
+],
+"c-or-003": [
+[],
+"or-orya"
+],
+"c-or-004": [
+[],
+"or-orya"
+],
+"c-pa-001": [
+[],
+null
+],
+"c-pa-002": [
+[],
+"pa-roman"
+],
+"c-pa-003": [
+[],
+"pa-guru"
+],
+"c-pa-004": [
+[],
+"pa-guru"
+],
+"c-si-001": [
+[],
+"si-roman"
+],
+"c-si-002": [
+[],
+"si-roman"
+],
+"c-si-003": [
+[],
+"si-sinh"
+],
+"c-si-004": [
+[],
+null
+],
+"c-sw-001": [
+[
+"sw"
+],
+"sw-latn"
+],
+"c-sw-002": [
+[
+"sw"
+],
+"sw-latn"
+],
+"c-sw-003": [
+[
+"sw"
+],
+"sw-latn"
+],
+"c-sw-004": [
+[
+"sw"
+],
+"sw-latn"
+],
+"c-ta-001": [
+[],
+"ta-roman"
+],
+"c-ta-002": [
+[],
+null
+],
+"c-ta-003": [
+[],
+"ta-taml"
+],
+"c-ta-004": [
+[],
+"ta-taml"
+],
+"c-te-001": [
+[],
+"te-roman"
+],
+"c-te-002": [
+[],
+"te-roman"
+],
+"c-te-003": [
+[],
+"te-telu"
+],
+"c-te-004": [
+[],
+"te-telu"
+],
+"c-th-001": [
+[],
+null
+],
+"c-th-002": [
+[],
+"gu-roman"
+],
+"c-th-003": [
+[],
+null
+],
+"c-th-004": [
+[],
+null
+],
+"c-ur-001": [
+[],
+"ur-roman"
+],
+"c-ur-002": [
+[],
+"bn-roman"
+],
+"c-ur-003": [
+[
+"ur"
+],
+"ur-arab"
+],
+"c-ur-004": [
+[
+"ur"
+],
+"ur-arab"
+],
+"c-vi-001": [
+[
+"vi"
+],
+"vi-latn"
+],
+"c-vi-002": [
+[
+"vi"
+],
+"vi-latn"
+],
+"c-vi-003": [
+[
+"vi"
+],
+"vi-latn"
+],
+"c-vi-004": [
+[
+"vi"
+],
+"vi-latn"
+],
+"c-zh-001": [
+[],
+null
+],
+"c-zh-002": [
+[],
+null
+],
+"c-zh-003": [
+[],
+null
+],
+"c-zh-004": [
+[],
+null
+],
+"c-zh-005": [
+[],
+null
+],
+"c-zh-006": [
+[],
+null
+],
+"n-ar-001": [
+[],
+null
+],
+"n-ar-002": [
+[],
+null
+],
+"n-ar-003": [
+[],
+null
+],
+"n-ar-004": [
+[],
+null
+],
+"n-ar-005": [
+[],
+null
+],
+"n-ar-006": [
+[],
+null
+],
+"n-ar-007": [
+[],
+null
+],
+"n-ar-008": [
+[],
+null
+],
+"n-ar-009": [
+[],
+null
+],
+"n-ar-010": [
+[],
+null
+],
+"n-ar-011": [
+[],
+null
+],
+"n-ar-012": [
+[],
+null
+],
+"n-ar-013": [
+[],
+null
+],
+"n-ar-014": [
+[],
+null
+],
+"n-ar-015": [
+[],
+null
+],
+"n-ar-016": [
+[],
+null
+],
+"n-ar-017": [
+[],
+null
+],
+"n-ar-018": [
+[],
+null
+],
+"n-as-001": [
+[],
+null
+],
+"n-as-002": [
+[],
+null
+],
+"n-as-003": [
+[],
+null
+],
+"n-as-004": [
+[],
+null
+],
+"n-as-005": [
+[],
+null
+],
+"n-as-006": [
+[],
+null
+],
+"n-as-007": [
+[],
+"as-beng"
+],
+"n-as-008": [
+[],
+null
+],
+"n-as-009": [
+[],
+null
+],
+"n-as-010": [
+[],
+null
+],
+"n-as-011": [
+[],
+null
+],
+"n-as-012": [
+[],
+null
+],
+"n-as-013": [
+[],
+null
+],
+"n-as-014": [
+[],
+null
+],
+"n-as-015": [
+[],
+"as-beng"
+],
+"n-as-016": [
+[],
+null
+],
+"n-as-r01": [
+[],
+"as-roman"
+],
+"n-as-r02": [
+[],
+"as-roman"
+],
+"n-bho-001": [
+[
+"bho"
+],
+"bho-deva"
+],
+"n-bho-002": [
+[
+"bho"
+],
+"bho-deva"
+],
+"n-bho-003": [
+[
+"bho"
+],
+"bho-deva"
+],
+"n-bho-004": [
+[
+"bho"
+],
+"bho-deva"
+],
+"n-bho-005": [
+[],
+null
+],
+"n-bho-006": [
+[
+"bho"
+],
+"bho-deva"
+],
+"n-bho-007": [
+[
+"bho"
+],
+"bho-deva"
+],
+"n-bho-008": [
+[
+"bho"
+],
+"bho-deva"
+],
+"n-bho-009": [
+[
+"bho"
+],
+"bho-deva"
+],
+"n-bho-010": [
+[
+"bho"
+],
+"bho-deva"
+],
+"n-bho-011": [
+[
+"bho"
+],
+"bho-deva"
+],
+"n-bho-012": [
+[
+"bho"
+],
+"bho-deva"
+],
+"n-bho-013": [
+[
+"bho"
+],
+"bho-deva"
+],
+"n-bho-014": [
+[],
+null
+],
+"n-bho-015": [
+[],
+null
+],
+"n-bho-016": [
+[
+"bho"
+],
+"bho-deva"
+],
+"n-bn-001": [
+[],
+null
+],
+"n-bn-002": [
+[],
+"bn-beng"
+],
+"n-bn-003": [
+[],
+null
+],
+"n-bn-004": [
+[],
+"bn-beng"
+],
+"n-bn-005": [
+[],
+"bn-beng"
+],
+"n-bn-006": [
+[],
+"bn-beng"
+],
+"n-bn-007": [
+[],
+"bn-beng"
+],
+"n-bn-008": [
+[],
+null
+],
+"n-bn-009": [
+[],
+"bn-beng"
+],
+"n-bn-010": [
+[],
+null
+],
+"n-bn-011": [
+[],
+null
+],
+"n-bn-012": [
+[],
+"bn-beng"
+],
+"n-bn-013": [
+[],
+null
+],
+"n-bn-014": [
+[],
+null
+],
+"n-bn-015": [
+[],
+"bn-beng"
+],
+"n-bn-016": [
+[],
+null
+],
+"n-bn-r01": [
+[],
+"bn-roman"
+],
+"n-bn-r02": [
+[],
+"bn-roman"
+],
+"n-en-001": [
+[],
+null
+],
+"n-en-002": [
+[],
+null
+],
+"n-en-003": [
+[],
+null
+],
+"n-en-004": [
+[],
+null
+],
+"n-en-005": [
+[],
+null
+],
+"n-en-006": [
+[],
+null
+],
+"n-en-007": [
+[],
+null
+],
+"n-en-008": [
+[],
+null
+],
+"n-en-009": [
+[],
+null
+],
+"n-en-010": [
+[],
+null
+],
+"n-en-011": [
+[],
+null
+],
+"n-en-012": [
+[],
+null
+],
+"n-en-013": [
+[],
+null
+],
+"n-en-014": [
+[],
+null
+],
+"n-en-015": [
+[],
+null
+],
+"n-en-016": [
+[],
+null
+],
+"n-en-017": [
+[],
+null
+],
+"n-en-018": [
+[],
+null
+],
+"n-en-019": [
+[],
+null
+],
+"n-en-020": [
+[],
+null
+],
+"n-en-021": [
+[],
+null
+],
+"n-en-022": [
+[],
+null
+],
+"n-en-023": [
+[],
+null
+],
+"n-en-024": [
+[],
+null
+],
+"n-en-025": [
+[],
+null
+],
+"n-en-026": [
+[],
+null
+],
+"n-en-027": [
+[],
+null
+],
+"n-en-028": [
+[],
+null
+],
+"n-en-029": [
+[],
+null
+],
+"n-en-030": [
+[],
+null
+],
+"n-en-031": [
+[],
+null
+],
+"n-en-032": [
+[],
+null
+],
+"n-en-033": [
+[],
+null
+],
+"n-en-034": [
+[],
+null
+],
+"n-en-035": [
+[],
+null
+],
+"n-en-036": [
+[],
+null
+],
+"n-en-037": [
+[],
+null
+],
+"n-en-038": [
+[],
+null
+],
+"n-en-039": [
+[],
+null
+],
+"n-en-040": [
+[],
+null
+],
+"n-en-041": [
+[],
+null
+],
+"n-en-042": [
+[],
+null
+],
+"n-en-043": [
+[],
+null
+],
+"n-en-044": [
+[],
+null
+],
+"n-en-045": [
+[],
+null
+],
+"n-en-046": [
+[],
+null
+],
+"n-en-047": [
+[],
+null
+],
+"n-en-048": [
+[],
+null
+],
+"n-en-049": [
+[],
+null
+],
+"n-en-050": [
+[],
+null
+],
+"n-en-051": [
+[],
+null
+],
+"n-en-052": [
+[],
+null
+],
+"n-en-053": [
+[],
+null
+],
+"n-en-054": [
+[],
+null
+],
+"n-en-055": [
+[],
+null
+],
+"n-en-056": [
+[],
+null
+],
+"n-en-057": [
+[],
+null
+],
+"n-en-058": [
+[],
+null
+],
+"n-en-059": [
+[],
+null
+],
+"n-en-060": [
+[],
+null
+],
+"n-en-ar-01": [
+[],
+null
+],
+"n-en-as-01": [
+[],
+null
+],
+"n-en-bn-01": [
+[],
+null
+],
+"n-en-fa-01": [
+[],
+null
+],
+"n-en-gu-01": [
+[],
+null
+],
+"n-en-id-01": [
+[],
+null
+],
+"n-en-km-01": [
+[],
+null
+],
+"n-en-kn-01": [
+[],
+null
+],
+"n-en-mr-01": [
+[],
+null
+],
+"n-en-my-01": [
+[],
+null
+],
+"n-en-ne-01": [
+[],
+null
+],
+"n-en-or-01": [
+[],
+null
+],
+"n-en-pa-01": [
+[],
+null
+],
+"n-en-si-01": [
+[],
+null
+],
+"n-en-sw-01": [
+[],
+null
+],
+"n-en-ta-01": [
+[],
+null
+],
+"n-en-te-01": [
+[],
+null
+],
+"n-en-th-01": [
+[],
+null
+],
+"n-en-ur-01": [
+[],
+null
+],
+"n-en-vi-01": [
+[],
+null
+],
+"n-fa-001": [
+[
+"fa"
+],
+"fa-arab"
+],
+"n-fa-002": [
+[
+"fa"
+],
+"fa-arab"
+],
+"n-fa-003": [
+[
+"fa"
+],
+"fa-arab"
+],
+"n-fa-004": [
+[
+"fa"
+],
+"fa-arab"
+],
+"n-fa-005": [
+[
+"fa"
+],
+"fa-arab"
+],
+"n-fa-006": [
+[
+"fa"
+],
+"fa-arab"
+],
+"n-fa-007": [
+[
+"fa"
+],
+"fa-arab"
+],
+"n-fa-008": [
+[
+"fa"
+],
+"fa-arab"
+],
+"n-fa-009": [
+[
+"fa"
+],
+"fa-arab"
+],
+"n-fa-010": [
+[
+"fa"
+],
+"fa-arab"
+],
+"n-fa-011": [
+[
+"fa"
+],
+"fa-arab"
+],
+"n-fa-012": [
+[
+"fa"
+],
+"fa-arab"
+],
+"n-fa-013": [
+[
+"fa"
+],
+"fa-arab"
+],
+"n-fa-014": [
+[
+"fa"
+],
+"fa-arab"
+],
+"n-fa-015": [
+[
+"fa"
+],
+"fa-arab"
+],
+"n-fa-016": [
+[
+"fa"
+],
+"fa-arab"
+],
+"n-gu-001": [
+[],
+"gu-gujr"
+],
+"n-gu-002": [
+[],
+"gu-gujr"
+],
+"n-gu-003": [
+[],
+"gu-gujr"
+],
+"n-gu-004": [
+[],
+"gu-gujr"
+],
+"n-gu-005": [
+[],
+"gu-gujr"
+],
+"n-gu-006": [
+[],
+"gu-gujr"
+],
+"n-gu-007": [
+[],
+"gu-gujr"
+],
+"n-gu-008": [
+[],
+"gu-gujr"
+],
+"n-gu-009": [
+[],
+"gu-gujr"
+],
+"n-gu-010": [
+[],
+"gu-gujr"
+],
+"n-gu-011": [
+[],
+"gu-gujr"
+],
+"n-gu-012": [
+[],
+"gu-gujr"
+],
+"n-gu-013": [
+[],
+"gu-gujr"
+],
+"n-gu-014": [
+[],
+"gu-gujr"
+],
+"n-gu-015": [
+[],
+"gu-gujr"
+],
+"n-gu-016": [
+[],
+"gu-gujr"
+],
+"n-gu-r01": [
+[],
+"gu-roman"
+],
+"n-gu-r02": [
+[],
+"gu-roman"
+],
+"n-hi-001": [
+[],
+null
+],
+"n-hi-002": [
+[],
+null
+],
+"n-hi-003": [
+[],
+null
+],
+"n-hi-004": [
+[],
+null
+],
+"n-hi-005": [
+[],
+null
+],
+"n-hi-006": [
+[],
+null
+],
+"n-hi-007": [
+[],
+null
+],
+"n-hi-008": [
+[],
+null
+],
+"n-hi-009": [
+[],
+null
+],
+"n-hi-010": [
+[],
+null
+],
+"n-hi-011": [
+[],
+null
+],
+"n-hi-012": [
+[],
+null
+],
+"n-hi-013": [
+[],
+null
+],
+"n-hi-014": [
+[],
+null
+],
+"n-hi-015": [
+[],
+null
+],
+"n-hi-016": [
+[],
+null
+],
+"n-hi-017": [
+[],
+null
+],
+"n-hi-018": [
+[],
+null
+],
+"n-hi-019": [
+[],
+null
+],
+"n-hi-020": [
+[],
+null
+],
+"n-hi-021": [
+[],
+null
+],
+"n-hi-022": [
+[],
+null
+],
+"n-hi-023": [
+[],
+null
+],
+"n-hi-024": [
+[],
+null
+],
+"n-hi-025": [
+[],
+null
+],
+"n-hi-026": [
+[],
+null
+],
+"n-hi-027": [
+[],
+null
+],
+"n-hi-028": [
+[],
+null
+],
+"n-hi-029": [
+[],
+null
+],
+"n-hi-030": [
+[],
+null
+],
+"n-hi-bho-01": [
+[],
+null
+],
+"n-hi-kok-01": [
+[],
+null
+],
+"n-hi-mai-01": [
+[],
+null
+],
+"n-hi-pa-01": [
+[],
+null
+],
+"n-hi-ur-01": [
+[],
+null
+],
+"n-hi-ur-02": [
+[],
+null
+],
+"n-id-001": [
+[
+"id"
+],
+"id-latn"
+],
+"n-id-002": [
+[
+"id"
+],
+"id-latn"
+],
+"n-id-003": [
+[
+"id"
+],
+"id-latn"
+],
+"n-id-004": [
+[
+"id"
+],
+"id-latn"
+],
+"n-id-005": [
+[
+"id"
+],
+"id-latn"
+],
+"n-id-006": [
+[
+"id"
+],
+"id-latn"
+],
+"n-id-007": [
+[
+"id"
+],
+"id-latn"
+],
+"n-id-008": [
+[
+"id"
+],
+"id-latn"
+],
+"n-id-009": [
+[
+"id"
+],
+"id-latn"
+],
+"n-id-010": [
+[
+"id"
+],
+"id-latn"
+],
+"n-id-011": [
+[
+"id"
+],
+"id-latn"
+],
+"n-id-012": [
+[
+"id"
+],
+"id-latn"
+],
+"n-id-013": [
+[
+"id"
+],
+"id-latn"
+],
+"n-id-014": [
+[
+"id"
+],
+"id-latn"
+],
+"n-id-015": [
+[
+"id"
+],
+"id-latn"
+],
+"n-id-016": [
+[
+"id"
+],
+"id-latn"
+],
+"n-id-aff-001": [
+[
+"id"
+],
+"id-latn"
+],
+"n-id-aff-002": [
+[],
+null
+],
+"n-id-aff-003": [
+[
+"id"
+],
+"id-latn"
+],
+"n-id-aff-004": [
+[
+"id"
+],
+"id-latn"
+],
+"n-id-aff-005": [
+[
+"id"
+],
+"id-latn"
+],
+"n-id-aff-006": [
+[
+"id"
+],
+"id-latn"
+],
+"n-id-aff-007": [
+[
+"id"
+],
+"id-latn"
+],
+"n-id-aff-008": [
+[
+"id"
+],
+"id-latn"
+],
+"n-id-aff-009": [
+[
+"id"
+],
+"id-latn"
+],
+"n-id-aff-010": [
+[
+"id"
+],
+"id-latn"
+],
+"n-km-001": [
+[],
+null
+],
+"n-km-002": [
+[],
+null
+],
+"n-km-003": [
+[],
+null
+],
+"n-km-004": [
+[],
+null
+],
+"n-km-005": [
+[],
+null
+],
+"n-km-006": [
+[],
+null
+],
+"n-km-007": [
+[],
+null
+],
+"n-km-008": [
+[],
+null
+],
+"n-km-009": [
+[],
+null
+],
+"n-km-010": [
+[],
+null
+],
+"n-km-011": [
+[],
+null
+],
+"n-km-012": [
+[],
+null
+],
+"n-km-013": [
+[],
+null
+],
+"n-km-014": [
+[],
+null
+],
+"n-km-015": [
+[],
+null
+],
+"n-km-016": [
+[],
+null
+],
+"n-kn-001": [
+[],
+"kn-knda"
+],
+"n-kn-002": [
+[],
+"kn-knda"
+],
+"n-kn-003": [
+[],
+"kn-knda"
+],
+"n-kn-004": [
+[],
+"kn-knda"
+],
+"n-kn-005": [
+[],
+null
+],
+"n-kn-006": [
+[],
+"kn-knda"
+],
+"n-kn-007": [
+[],
+"kn-knda"
+],
+"n-kn-008": [
+[],
+null
+],
+"n-kn-009": [
+[],
+null
+],
+"n-kn-010": [
+[],
+null
+],
+"n-kn-011": [
+[],
+"kn-knda"
+],
+"n-kn-012": [
+[],
+"kn-knda"
+],
+"n-kn-013": [
+[],
+"kn-knda"
+],
+"n-kn-014": [
+[],
+null
+],
+"n-kn-015": [
+[],
+null
+],
+"n-kn-016": [
+[],
+"kn-knda"
+],
+"n-kn-r01": [
+[],
+"kn-roman"
+],
+"n-kn-r02": [
+[],
+"kn-roman"
+],
+"n-kok-001": [
+[
+"kok"
+],
+"kok-deva"
+],
+"n-kok-002": [
+[
+"kok"
+],
+"kok-deva"
+],
+"n-kok-003": [
+[
+"kok"
+],
+"kok-deva"
+],
+"n-kok-004": [
+[
+"kok"
+],
+"kok-deva"
+],
+"n-kok-005": [
+[
+"kok"
+],
+"kok-deva"
+],
+"n-kok-006": [
+[
+"kok"
+],
+"kok-deva"
+],
+"n-kok-007": [
+[
+"kok"
+],
+"kok-deva"
+],
+"n-kok-008": [
+[
+"kok"
+],
+"kok-deva"
+],
+"n-kok-009": [
+[
+"kok"
+],
+"kok-deva"
+],
+"n-kok-010": [
+[
+"kok"
+],
+"kok-deva"
+],
+"n-kok-011": [
+[
+"kok"
+],
+"kok-deva"
+],
+"n-kok-012": [
+[],
+null
+],
+"n-kok-013": [
+[
+"kok"
+],
+"kok-deva"
+],
+"n-kok-014": [
+[
+"kok"
+],
+"kok-deva"
+],
+"n-kok-015": [
+[],
+null
+],
+"n-kok-016": [
+[],
+null
+],
+"n-mai-001": [
+[
+"mai"
+],
+"mai-deva"
+],
+"n-mai-002": [
+[
+"mai"
+],
+"mai-deva"
+],
+"n-mai-003": [
+[
+"mai"
+],
+"mai-deva"
+],
+"n-mai-004": [
+[
+"mai"
+],
+"mai-deva"
+],
+"n-mai-005": [
+[
+"mai"
+],
+"mai-deva"
+],
+"n-mai-006": [
+[
+"mai"
+],
+"mai-deva"
+],
+"n-mai-007": [
+[
+"mai"
+],
+"mai-deva"
+],
+"n-mai-008": [
+[
+"mai"
+],
+"mai-deva"
+],
+"n-mai-009": [
+[
+"mai"
+],
+"mai-deva"
+],
+"n-mai-010": [
+[
+"mai"
+],
+"mai-deva"
+],
+"n-mai-011": [
+[
+"mai"
+],
+"mai-deva"
+],
+"n-mai-012": [
+[
+"mai"
+],
+"mai-deva"
+],
+"n-mai-013": [
+[
+"mai"
+],
+"mai-deva"
+],
+"n-mai-014": [
+[
+"mai"
+],
+"mai-deva"
+],
+"n-mai-015": [
+[
+"mai"
+],
+"mai-deva"
+],
+"n-mai-016": [
+[
+"mai"
+],
+"mai-deva"
+],
+"n-ml-001": [
+[],
+null
+],
+"n-ml-002": [
+[],
+null
+],
+"n-ml-003": [
+[],
+null
+],
+"n-ml-004": [
+[],
+null
+],
+"n-ml-005": [
+[],
+null
+],
+"n-ml-006": [
+[],
+null
+],
+"n-ml-007": [
+[],
+null
+],
+"n-ml-008": [
+[],
+null
+],
+"n-ml-009": [
+[],
+null
+],
+"n-ml-010": [
+[],
+null
+],
+"n-ml-011": [
+[],
+null
+],
+"n-ml-012": [
+[],
+null
+],
+"n-ml-013": [
+[],
+null
+],
+"n-ml-014": [
+[],
+null
+],
+"n-ml-015": [
+[],
+null
+],
+"n-ml-016": [
+[],
+null
+],
+"n-ml-017": [
+[],
+null
+],
+"n-ml-018": [
+[],
+null
+],
+"n-ml-019": [
+[],
+null
+],
+"n-ml-020": [
+[],
+null
+],
+"n-ml-021": [
+[],
+null
+],
+"n-ml-022": [
+[],
+null
+],
+"n-ml-023": [
+[],
+null
+],
+"n-ml-024": [
+[],
+null
+],
+"n-ml-025": [
+[],
+null
+],
+"n-ml-026": [
+[],
+null
+],
+"n-ml-027": [
+[],
+null
+],
+"n-ml-028": [
+[],
+null
+],
+"n-ml-029": [
+[],
+null
+],
+"n-ml-030": [
+[],
+null
+],
+"n-mr-001": [
+[],
+"mr-deva"
+],
+"n-mr-002": [
+[],
+"mr-deva"
+],
+"n-mr-003": [
+[],
+"mr-deva"
+],
+"n-mr-004": [
+[],
+"mr-deva"
+],
+"n-mr-005": [
+[],
+"mr-deva"
+],
+"n-mr-006": [
+[],
+"mr-deva"
+],
+"n-mr-007": [
+[],
+"mr-deva"
+],
+"n-mr-008": [
+[],
+null
+],
+"n-mr-009": [
+[],
+"mr-deva"
+],
+"n-mr-010": [
+[],
+"mr-deva"
+],
+"n-mr-011": [
+[],
+"mr-deva"
+],
+"n-mr-012": [
+[],
+"mr-deva"
+],
+"n-mr-013": [
+[],
+"mr-deva"
+],
+"n-mr-014": [
+[],
+"mr-deva"
+],
+"n-mr-015": [
+[],
+"mr-deva"
+],
+"n-mr-016": [
+[],
+"mr-deva"
+],
+"n-mr-r01": [
+[],
+"mr-roman"
+],
+"n-mr-r02": [
+[],
+"mr-roman"
+],
+"n-my-001": [
+[],
+null
+],
+"n-my-002": [
+[],
+null
+],
+"n-my-003": [
+[],
+null
+],
+"n-my-004": [
+[],
+null
+],
+"n-my-005": [
+[],
+null
+],
+"n-my-006": [
+[],
+null
+],
+"n-my-007": [
+[],
+null
+],
+"n-my-008": [
+[],
+null
+],
+"n-my-009": [
+[],
+null
+],
+"n-my-010": [
+[],
+null
+],
+"n-my-011": [
+[],
+null
+],
+"n-my-012": [
+[],
+null
+],
+"n-my-013": [
+[],
+null
+],
+"n-my-014": [
+[],
+null
+],
+"n-my-015": [
+[],
+null
+],
+"n-my-016": [
+[],
+null
+],
+"n-ne-001": [
+[],
+"ne-deva"
+],
+"n-ne-002": [
+[],
+null
+],
+"n-ne-003": [
+[],
+"ne-deva"
+],
+"n-ne-004": [
+[],
+null
+],
+"n-ne-005": [
+[],
+"ne-deva"
+],
+"n-ne-006": [
+[],
+"ne-deva"
+],
+"n-ne-007": [
+[],
+null
+],
+"n-ne-008": [
+[],
+null
+],
+"n-ne-009": [
+[],
+"ne-deva"
+],
+"n-ne-010": [
+[],
+null
+],
+"n-ne-011": [
+[],
+"ne-deva"
+],
+"n-ne-012": [
+[],
+"ne-deva"
+],
+"n-ne-013": [
+[],
+"ne-deva"
+],
+"n-ne-014": [
+[],
+"ne-deva"
+],
+"n-ne-015": [
+[],
+"ne-deva"
+],
+"n-ne-016": [
+[],
+"ne-deva"
+],
+"n-ne-r01": [
+[],
+"ne-roman"
+],
+"n-ne-r02": [
+[],
+"ne-roman"
+],
+"n-or-001": [
+[],
+null
+],
+"n-or-002": [
+[],
+"or-orya"
+],
+"n-or-003": [
+[],
+null
+],
+"n-or-004": [
+[],
+null
+],
+"n-or-005": [
+[],
+"or-orya"
+],
+"n-or-006": [
+[],
+"or-orya"
+],
+"n-or-007": [
+[],
+"or-orya"
+],
+"n-or-008": [
+[],
+null
+],
+"n-or-009": [
+[],
+null
+],
+"n-or-010": [
+[],
+null
+],
+"n-or-011": [
+[],
+null
+],
+"n-or-012": [
+[],
+null
+],
+"n-or-013": [
+[],
+"or-orya"
+],
+"n-or-014": [
+[],
+null
+],
+"n-or-015": [
+[],
+null
+],
+"n-or-016": [
+[],
+null
+],
+"n-or-r01": [
+[],
+"or-roman"
+],
+"n-or-r02": [
+[],
+null
+],
+"n-pa-001": [
+[],
+"pa-guru"
+],
+"n-pa-002": [
+[],
+"pa-guru"
+],
+"n-pa-003": [
+[],
+"pa-guru"
+],
+"n-pa-004": [
+[],
+"pa-guru"
+],
+"n-pa-005": [
+[],
+"pa-guru"
+],
+"n-pa-006": [
+[],
+"pa-guru"
+],
+"n-pa-007": [
+[],
+"pa-guru"
+],
+"n-pa-008": [
+[],
+"pa-guru"
+],
+"n-pa-009": [
+[],
+"pa-guru"
+],
+"n-pa-010": [
+[],
+"pa-guru"
+],
+"n-pa-011": [
+[],
+"pa-guru"
+],
+"n-pa-012": [
+[],
+"pa-guru"
+],
+"n-pa-013": [
+[],
+"pa-guru"
+],
+"n-pa-014": [
+[],
+"pa-guru"
+],
+"n-pa-015": [
+[],
+"pa-guru"
+],
+"n-pa-016": [
+[],
+"pa-guru"
+],
+"n-pa-r01": [
+[],
+null
+],
+"n-pa-r02": [
+[],
+null
+],
+"n-si-001": [
+[],
+"si-sinh"
+],
+"n-si-002": [
+[],
+"si-sinh"
+],
+"n-si-003": [
+[],
+"si-sinh"
+],
+"n-si-004": [
+[],
+"si-sinh"
+],
+"n-si-005": [
+[],
+null
+],
+"n-si-006": [
+[],
+null
+],
+"n-si-007": [
+[],
+"si-sinh"
+],
+"n-si-008": [
+[],
+"si-sinh"
+],
+"n-si-009": [
+[],
+"si-sinh"
+],
+"n-si-010": [
+[],
+"si-sinh"
+],
+"n-si-011": [
+[],
+"si-sinh"
+],
+"n-si-012": [
+[],
+null
+],
+"n-si-013": [
+[],
+"si-sinh"
+],
+"n-si-014": [
+[],
+null
+],
+"n-si-015": [
+[],
+"si-sinh"
+],
+"n-si-016": [
+[],
+"si-sinh"
+],
+"n-sw-001": [
+[
+"sw"
+],
+"sw-latn"
+],
+"n-sw-002": [
+[
+"sw"
+],
+"sw-latn"
+],
+"n-sw-003": [
+[
+"sw"
+],
+"sw-latn"
+],
+"n-sw-004": [
+[
+"sw"
+],
+"sw-latn"
+],
+"n-sw-005": [
+[
+"sw"
+],
+"sw-latn"
+],
+"n-sw-006": [
+[],
+null
+],
+"n-sw-007": [
+[
+"sw"
+],
+"sw-latn"
+],
+"n-sw-008": [
+[
+"sw"
+],
+"sw-latn"
+],
+"n-sw-009": [
+[
+"sw"
+],
+"sw-latn"
+],
+"n-sw-010": [
+[
+"sw"
+],
+"sw-latn"
+],
+"n-sw-011": [
+[],
+null
+],
+"n-sw-012": [
+[
+"sw"
+],
+"sw-latn"
+],
+"n-sw-013": [
+[],
+null
+],
+"n-sw-014": [
+[
+"sw"
+],
+"sw-latn"
+],
+"n-sw-015": [
+[
+"sw"
+],
+"sw-latn"
+],
+"n-sw-016": [
+[
+"sw"
+],
+"sw-latn"
+],
+"n-ta-001": [
+[],
+null
+],
+"n-ta-002": [
+[],
+null
+],
+"n-ta-003": [
+[],
+null
+],
+"n-ta-004": [
+[],
+null
+],
+"n-ta-005": [
+[],
+null
+],
+"n-ta-006": [
+[],
+null
+],
+"n-ta-007": [
+[],
+null
+],
+"n-ta-008": [
+[],
+null
+],
+"n-ta-009": [
+[],
+null
+],
+"n-ta-010": [
+[],
+null
+],
+"n-ta-011": [
+[],
+null
+],
+"n-ta-012": [
+[],
+null
+],
+"n-ta-013": [
+[],
+null
+],
+"n-ta-014": [
+[],
+null
+],
+"n-ta-015": [
+[],
+null
+],
+"n-ta-016": [
+[],
+null
+],
+"n-ta-r01": [
+[],
+"ta-roman"
+],
+"n-ta-r02": [
+[],
+null
+],
+"n-te-001": [
+[],
+null
+],
+"n-te-002": [
+[],
+null
+],
+"n-te-003": [
+[],
+null
+],
+"n-te-004": [
+[],
+null
+],
+"n-te-005": [
+[],
+null
+],
+"n-te-006": [
+[],
+null
+],
+"n-te-007": [
+[],
+"te-telu"
+],
+"n-te-008": [
+[],
+null
+],
+"n-te-009": [
+[],
+null
+],
+"n-te-010": [
+[],
+null
+],
+"n-te-011": [
+[],
+"te-telu"
+],
+"n-te-012": [
+[],
+null
+],
+"n-te-013": [
+[],
+"te-telu"
+],
+"n-te-014": [
+[],
+null
+],
+"n-te-015": [
+[],
+null
+],
+"n-te-016": [
+[],
+null
+],
+"n-te-r01": [
+[],
+null
+],
+"n-te-r02": [
+[],
+"te-roman"
+],
+"n-th-001": [
+[],
+null
+],
+"n-th-002": [
+[],
+null
+],
+"n-th-003": [
+[],
+null
+],
+"n-th-004": [
+[],
+null
+],
+"n-th-005": [
+[],
+null
+],
+"n-th-006": [
+[],
+null
+],
+"n-th-007": [
+[],
+null
+],
+"n-th-008": [
+[],
+null
+],
+"n-th-009": [
+[],
+null
+],
+"n-th-010": [
+[],
+null
+],
+"n-th-011": [
+[],
+null
+],
+"n-th-012": [
+[],
+null
+],
+"n-th-013": [
+[],
+null
+],
+"n-th-014": [
+[],
+null
+],
+"n-th-015": [
+[],
+null
+],
+"n-th-016": [
+[],
+null
+],
+"n-ur-001": [
+[
+"ur"
+],
+"ur-arab"
+],
+"n-ur-002": [
+[
+"ur"
+],
+"ur-arab"
+],
+"n-ur-003": [
+[
+"ur"
+],
+"ur-arab"
+],
+"n-ur-004": [
+[
+"ur"
+],
+"ur-arab"
+],
+"n-ur-005": [
+[
+"ur"
+],
+"ur-arab"
+],
+"n-ur-006": [
+[
+"ur"
+],
+"ur-arab"
+],
+"n-ur-007": [
+[
+"ur"
+],
+"ur-arab"
+],
+"n-ur-008": [
+[
+"ur"
+],
+"ur-arab"
+],
+"n-ur-009": [
+[
+"ur"
+],
+"ur-arab"
+],
+"n-ur-010": [
+[
+"ur"
+],
+"ur-arab"
+],
+"n-ur-011": [
+[
+"ur"
+],
+"ur-arab"
+],
+"n-ur-012": [
+[
+"ur"
+],
+"ur-arab"
+],
+"n-ur-013": [
+[
+"ur"
+],
+"ur-arab"
+],
+"n-ur-014": [
+[
+"ur"
+],
+"ur-arab"
+],
+"n-ur-015": [
+[
+"ur"
+],
+"ur-arab"
+],
+"n-ur-016": [
+[
+"ur"
+],
+"ur-arab"
+],
+"n-ur-r01": [
+[],
+"ur-roman"
+],
+"n-ur-r02": [
+[],
+"ur-roman"
+],
+"n-ur-r03": [
+[],
+"ur-roman"
+],
+"n-ur-r04": [
+[],
+"ur-roman"
+],
+"n-vi-001": [
+[
+"vi"
+],
+"vi-latn"
+],
+"n-vi-002": [
+[
+"vi"
+],
+"vi-latn"
+],
+"n-vi-003": [
+[
+"vi"
+],
+"vi-latn"
+],
+"n-vi-004": [
+[
+"vi"
+],
+"vi-latn"
+],
+"n-vi-005": [
+[
+"vi"
+],
+"vi-latn"
+],
+"n-vi-006": [
+[
+"vi"
+],
+"vi-latn"
+],
+"n-vi-007": [
+[],
+null
+],
+"n-vi-008": [
+[
+"vi"
+],
+"vi-latn"
+],
+"n-vi-009": [
+[
+"vi"
+],
+"vi-latn"
+],
+"n-vi-010": [
+[],
+null
+],
+"n-vi-011": [
+[
+"vi"
+],
+"vi-latn"
+],
+"n-vi-012": [
+[
+"vi"
+],
+"vi-latn"
+],
+"n-vi-013": [
+[],
+null
+],
+"n-vi-014": [
+[
+"vi"
+],
+"vi-latn"
+],
+"n-vi-015": [
+[
+"vi"
+],
+"vi-latn"
+],
+"n-vi-016": [
+[
+"vi"
+],
+"vi-latn"
+],
+"n-zh-001": [
+[],
+null
+],
+"n-zh-002": [
+[],
+null
+],
+"n-zh-003": [
+[],
+null
+],
+"n-zh-004": [
+[],
+null
+],
+"n-zh-005": [
+[],
+null
+],
+"n-zh-006": [
+[],
+null
+],
+"n-zh-007": [
+[],
+null
+],
+"n-zh-008": [
+[],
+null
+],
+"n-zh-009": [
+[],
+null
+],
+"n-zh-010": [
+[],
+null
+],
+"n-zh-011": [
+[],
+null
+],
+"n-zh-012": [
+[],
+null
+],
+"n-zh-013": [
+[],
+null
+],
+"n-zh-014": [
+[],
+null
+],
+"n-zh-015": [
+[],
+null
+],
+"n-zh-016": [
+[],
+null
+],
+"n-zh-017": [
+[],
+null
+],
+"n-zh-018": [
+[],
+null
+],
+"n-zh-019": [
+[],
+null
+],
+"n-zh-020": [
+[],
+null
+],
+"n-zht-01": [
+[],
+null
+],
+"n-zht-02": [
+[],
+null
+],
+"n-zht-03": [
+[],
+null
+],
+"n-zht-04": [
+[],
+null
+],
+"n-zht-05": [
+[],
+null
+],
+"v-hs-001": [
+[],
+null
+],
+"v-hs-002": [
+[],
+null
+],
+"v-hs-003": [
+[],
+null
+],
+"v-hs-004": [
+[],
+null
+],
+"v-hs-005": [
+[],
+null
+],
+"v-hs-006": [
+[],
+null
+],
+"v-hs-007": [
+[],
+null
+],
+"v-hs-008": [
+[],
+null
+],
+"v-hs-009": [
+[],
+null
+],
+"v-hs-010": [
+[],
+null
+],
+"v-hs-011": [
+[],
+null
+],
+"v-hs-012": [
+[],
+null
+],
+"v-hs-013": [
+[],
+null
+],
+"v-hs-014": [
+[],
+null
+],
+"v-hs-015": [
+[],
+null
+],
+"v-hs-016": [
+[],
+null
+],
+"v-hs-017": [
+[],
+null
+],
+"v-hs-018": [
+[],
+null
+],
+"v-hs-019": [
+[],
+null
+],
+"v-hs-020": [
+[],
+null
+],
+"v-hs-021": [
+[],
+null
+],
+"v-hs-022": [
+[],
+null
+],
+"v-hs-023": [
+[],
+null
+],
+"v-hs-024": [
+[],
+null
+],
+"v-hs-025": [
+[],
+null
+],
+"v-hs-026": [
+[],
+null
+],
+"v-hs-027": [
+[],
+null
+],
+"v-hs-028": [
+[],
+null
+],
+"v-hs-029": [
+[],
+null
+],
+"v-hs-030": [
+[],
+null
+],
+"v-web-001": [
+[],
+null
+],
+"v-web-002": [
+[],
+null
+],
+"v-web-003": [
+[],
+null
+],
+"v-web-004": [
+[],
+null
+],
+"v-web-005": [
+[],
+null
+],
+"v-web-006": [
+[],
+null
+],
+"v-web-007": [
+[],
+null
+],
+"v-web-008": [
+[],
+null
+],
+"v-web-009": [
+[],
+null
+],
+"v-web-010": [
+[],
+null
+],
+"v-web-011": [
+[],
+null
+],
+"v-web-012": [
+[],
+null
+],
+"v-web-013": [
+[],
+null
+],
+"v-web-014": [
+[],
+null
+],
+"v-web-015": [
+[],
+null
+],
+"v-web-016": [
+[],
+null
+],
+"v-web-017": [
+[],
+null
+],
+"v-web-018": [
+[],
+null
+],
+"v-web-019": [
+[],
+null
+],
+"v-web-020": [
+[],
+null
+],
+"v-yt-001": [
+[],
+null
+],
+"v-yt-002": [
+[],
+null
+],
+"v-yt-003": [
+[],
+null
+],
+"v-yt-004": [
+[],
+null
+],
+"v-yt-005": [
+[],
+null
+],
+"v-yt-006": [
+[],
+null
+],
+"v-yt-007": [
+[],
+null
+],
+"v-yt-008": [
+[],
+null
+],
+"v-yt-009": [
+[],
+null
+],
+"v-yt-010": [
+[],
+null
+],
+"v-yt-011": [
+[],
+null
+],
+"v-yt-012": [
+[],
+null
+],
+"v-yt-013": [
+[],
+null
+],
+"v-yt-014": [
+[],
+null
+],
+"v-yt-015": [
+[],
+null
+],
+"v-yt-016": [
+[],
+null
+],
+"v-yt-017": [
+[],
+null
+],
+"v-yt-018": [
+[],
+null
+],
+"v-yt-019": [
+[],
+null
+],
+"v-yt-020": [
+[],
+null
+],
+"v-yt-021": [
+[],
+null
+],
+"v-yt-022": [
+[],
+null
+],
+"v-yt-023": [
+[],
+null
+],
+"v-yt-024": [
+[],
+null
+],
+"v-yt-025": [
+[],
+null
+],
+"v-yt-026": [
+[],
+null
+],
+"v-yt-027": [
+[],
+null
+],
+"v-yt-028": [
+[],
+null
+],
+"v-yt-029": [
+[],
+null
+],
+"v-yt-030": [
+[],
+null
+],
+"v-yt-031": [
+[],
+null
+],
+"v-yt-032": [
+[],
+null
+],
+"v-yt-033": [
+[],
+null
+],
+"v-yt-034": [
+[],
+null
+],
+"v-yt-035": [
+[],
+null
+],
+"v-yt-036": [
+[],
+null
+],
+"v-yt-037": [
+[],
+null
+],
+"v-yt-038": [
+[],
+null
+],
+"v-yt-039": [
+[],
+null
+],
+"v-yt-040": [
+[],
+null
+],
+"v-yt-041": [
+[],
+null
+],
+"v-yt-042": [
+[],
+null
+],
+"v-yt-043": [
+[],
+null
+],
+"v-yt-044": [
+[],
+null
+],
+"v-yt-045": [
+[],
+null
+],
+"v-yt-046": [
+[],
+null
+],
+"v-yt-047": [
+[],
+null
+],
+"v-yt-048": [
+[],
+null
+],
+"v-yt-049": [
+[],
+null
+],
+"v-yt-050": [
+[],
+null
+],
+"v-yt-051": [
+[],
+null
+],
+"v-yt-052": [
+[],
+null
+],
+"v-yt-053": [
+[],
+null
+],
+"v-yt-054": [
+[],
+null
+],
+"v-yt-055": [
+[],
+null
+],
+"v-yt-056": [
+[],
+null
+],
+"v-yt-057": [
+[],
+null
+],
+"v-yt-058": [
+[],
+null
+],
+"v-yt-059": [
+[],
+null
+],
+"v-yt-060": [
+[],
+null
+],
+"v-yt-061": [
+[],
+null
+],
+"v-yt-062": [
+[],
+null
+],
+"v-yt-063": [
+[],
+null
+],
+"v-yt-064": [
+[],
+null
+],
+"v-yt-065": [
+[],
+null
+],
+"v-yt-066": [
+[],
+null
+],
+"v-yt-067": [
+[],
+null
+],
+"v-yt-068": [
+[],
+null
+],
+"v-yt-069": [
+[],
+null
+],
+"v-yt-070": [
+[],
+null
+],
+"v-yt-071": [
+[],
+null
+],
+"v-yt-072": [
+[],
+null
+],
+"v-yt-073": [
+[],
+null
+],
+"v-yt-074": [
+[],
+null
+],
+"v-yt-075": [
+[],
+null
+],
+"v-yt-076": [
+[],
+null
+],
+"v-yt-077": [
+[],
+null
+],
+"v-yt-078": [
+[],
+null
+],
+"v-yt-079": [
+[],
+null
+],
+"v-yt-080": [
+[],
+null
+]
+},
+"questions": {
+"h-01": [
+[],
+null
+],
+"h-02": [
+[],
+null
+],
+"h-03": [
+[],
+null
+],
+"h-04": [
+[],
+null
+],
+"h-05": [
+[],
+null
+],
+"h-06": [
+[],
+null
+],
+"h-07": [
+[],
+null
+],
+"h-08": [
+[],
+null
+],
+"h-09": [
+[],
+null
+],
+"h-10": [
+[],
+null
+],
+"h-11": [
+[],
+null
+],
+"h-12": [
+[],
+null
+],
+"h-13": [
+[],
+null
+],
+"h-14": [
+[],
+null
+],
+"h-15": [
+[],
+null
+],
+"h-16": [
+[],
+null
+],
+"h-17": [
+[],
+null
+],
+"h-18": [
+[],
+null
+],
+"h-19": [
+[],
+null
+],
+"h-20": [
+[],
+null
+],
+"h-21": [
+[],
+null
+],
+"h-22": [
+[],
+null
+],
+"h-23": [
+[],
+null
+],
+"h-24": [
+[],
+null
+],
+"h-25": [
+[],
+null
+],
+"h-26": [
+[],
+null
+],
+"h-27": [
+[],
+null
+],
+"h-28": [
+[],
+null
+],
+"h-29": [
+[],
+null
+],
+"h-30": [
+[],
+null
+],
+"h-31": [
+[],
+null
+],
+"h-32": [
+[],
+null
+],
+"h-33": [
+[],
+null
+],
+"h-34": [
+[],
+null
+],
+"h-35": [
+[],
+null
+],
+"h-36": [
+[],
+null
+],
+"h-37": [
+[],
+null
+],
+"h-38": [
+[],
+null
+],
+"h-39": [
+[],
+null
+],
+"h-40": [
+[],
+null
+],
+"h-ar-01": [
+[],
+null
+],
+"h-ar-02": [
+[],
+null
+],
+"h-ar-03": [
+[],
+null
+],
+"h-ar-04": [
+[],
+null
+],
+"h-ar-05": [
+[],
+null
+],
+"h-as-01": [
+[],
+"as-beng"
+],
+"h-as-02": [
+[],
+"as-roman"
+],
+"h-as-03": [
+[],
+null
+],
+"h-as-04": [
+[],
+null
+],
+"h-as-05": [
+[],
+"as-roman"
+],
+"h-as-06": [
+[],
+"as-roman"
+],
+"h-as-07": [
+[],
+"as-roman"
+],
+"h-bho-01": [
+[
+"bho"
+],
+"bho-deva"
+],
+"h-bho-02": [
+[],
+null
+],
+"h-bho-03": [
+[],
+null
+],
+"h-bho-04": [
+[],
+null
+],
+"h-bho-05": [
+[
+"bho"
+],
+"bho-deva"
+],
+"h-bn-01": [
+[],
+null
+],
+"h-bn-02": [
+[],
+null
+],
+"h-bn-03": [
+[],
+null
+],
+"h-bn-04": [
+[],
+null
+],
+"h-bn-05": [
+[],
+null
+],
+"h-bn-06": [
+[],
+"bn-roman"
+],
+"h-bn-07": [
+[],
+"bn-roman"
+],
+"h-fa-01": [
+[
+"fa"
+],
+"fa-arab"
+],
+"h-fa-02": [
+[
+"fa"
+],
+"fa-arab"
+],
+"h-fa-03": [
+[
+"fa"
+],
+"fa-arab"
+],
+"h-fa-04": [
+[
+"fa"
+],
+"fa-arab"
+],
+"h-fa-05": [
+[
+"fa"
+],
+"fa-arab"
+],
+"h-fa-fin-01": [
+[],
+null
+],
+"h-fa-fin-02": [
+[],
+null
+],
+"h-gu-01": [
+[],
+null
+],
+"h-gu-02": [
+[],
+"gu-roman"
+],
+"h-gu-03": [
+[],
+"gu-gujr"
+],
+"h-gu-04": [
+[],
+null
+],
+"h-gu-05": [
+[],
+null
+],
+"h-gu-06": [
+[],
+"gu-roman"
+],
+"h-gu-07": [
+[],
+"gu-roman"
+],
+"h-id-01": [
+[
+"id"
+],
+"id-latn"
+],
+"h-id-02": [
+[],
+null
+],
+"h-id-03": [
+[
+"id"
+],
+"id-latn"
+],
+"h-id-04": [
+[
+"id"
+],
+"id-latn"
+],
+"h-id-05": [
+[
+"id"
+],
+"id-latn"
+],
+"h-id-aff-01": [
+[],
+null
+],
+"h-id-aff-02": [
+[],
+null
+],
+"h-km-01": [
+[],
+null
+],
+"h-km-02": [
+[],
+null
+],
+"h-km-03": [
+[],
+null
+],
+"h-km-04": [
+[],
+null
+],
+"h-km-05": [
+[],
+null
+],
+"h-kn-01": [
+[],
+"kn-knda"
+],
+"h-kn-02": [
+[],
+null
+],
+"h-kn-03": [
+[],
+"kn-knda"
+],
+"h-kn-04": [
+[],
+"kn-roman"
+],
+"h-kn-05": [
+[],
+null
+],
+"h-kn-06": [
+[],
+null
+],
+"h-kn-07": [
+[],
+null
+],
+"h-kok-01": [
+[
+"kok"
+],
+"kok-deva"
+],
+"h-kok-02": [
+[
+"kok"
+],
+"kok-deva"
+],
+"h-kok-03": [
+[
+"kok"
+],
+"kok-deva"
+],
+"h-kok-04": [
+[
+"kok"
+],
+"kok-deva"
+],
+"h-kok-05": [
+[
+"kok"
+],
+"kok-deva"
+],
+"h-mai-01": [
+[
+"mai"
+],
+"mai-deva"
+],
+"h-mai-02": [
+[
+"mai"
+],
+"mai-deva"
+],
+"h-mai-03": [
+[
+"mai"
+],
+"mai-deva"
+],
+"h-mai-04": [
+[
+"mai"
+],
+"mai-deva"
+],
+"h-mai-05": [
+[
+"mai"
+],
+"mai-deva"
+],
+"h-mr-01": [
+[],
+"mr-deva"
+],
+"h-mr-02": [
+[],
+"mr-roman"
+],
+"h-mr-03": [
+[],
+"mr-deva"
+],
+"h-mr-04": [
+[],
+null
+],
+"h-mr-05": [
+[],
+"mr-deva"
+],
+"h-mr-06": [
+[],
+"mr-roman"
+],
+"h-mr-07": [
+[],
+null
+],
+"h-my-01": [
+[],
+null
+],
+"h-my-02": [
+[],
+null
+],
+"h-my-03": [
+[],
+null
+],
+"h-my-04": [
+[],
+null
+],
+"h-my-05": [
+[],
+null
+],
+"h-ne-01": [
+[],
+null
+],
+"h-ne-02": [
+[],
+null
+],
+"h-ne-03": [
+[],
+null
+],
+"h-ne-04": [
+[],
+null
+],
+"h-ne-05": [
+[],
+null
+],
+"h-ne-06": [
+[],
+null
+],
+"h-ne-07": [
+[],
+null
+],
+"h-or-01": [
+[],
+"or-orya"
+],
+"h-or-02": [
+[],
+"or-roman"
+],
+"h-or-03": [
+[],
+"or-orya"
+],
+"h-or-04": [
+[],
+null
+],
+"h-or-05": [
+[],
+"or-orya"
+],
+"h-or-06": [
+[],
+"or-roman"
+],
+"h-or-07": [
+[],
+"or-roman"
+],
+"h-pa-01": [
+[],
+"pa-guru"
+],
+"h-pa-02": [
+[],
+null
+],
+"h-pa-03": [
+[],
+null
+],
+"h-pa-04": [
+[],
+null
+],
+"h-pa-05": [
+[],
+null
+],
+"h-pa-06": [
+[],
+null
+],
+"h-pa-07": [
+[],
+null
+],
+"h-si-01": [
+[],
+"si-sinh"
+],
+"h-si-02": [
+[],
+"si-roman"
+],
+"h-si-03": [
+[],
+"si-sinh"
+],
+"h-si-04": [
+[],
+"si-roman"
+],
+"h-si-05": [
+[],
+null
+],
+"h-sw-01": [
+[],
+null
+],
+"h-sw-02": [
+[],
+null
+],
+"h-sw-03": [
+[],
+null
+],
+"h-sw-04": [
+[],
+null
+],
+"h-sw-05": [
+[],
+null
+],
+"h-ta-01": [
+[],
+"ta-taml"
+],
+"h-ta-02": [
+[],
+null
+],
+"h-ta-03": [
+[],
+null
+],
+"h-ta-04": [
+[],
+"ta-roman"
+],
+"h-ta-05": [
+[],
+"ta-taml"
+],
+"h-ta-06": [
+[],
+null
+],
+"h-ta-07": [
+[],
+null
+],
+"h-te-01": [
+[],
+"te-telu"
+],
+"h-te-02": [
+[],
+"te-roman"
+],
+"h-te-03": [
+[],
+null
+],
+"h-te-04": [
+[],
+null
+],
+"h-te-05": [
+[],
+"te-telu"
+],
+"h-te-06": [
+[],
+"te-roman"
+],
+"h-te-07": [
+[],
+null
+],
+"h-th-01": [
+[],
+null
+],
+"h-th-02": [
+[],
+null
+],
+"h-th-03": [
+[],
+null
+],
+"h-th-04": [
+[],
+null
+],
+"h-th-05": [
+[],
+null
+],
+"h-ur-01": [
+[
+"ur"
+],
+"ur-arab"
+],
+"h-ur-02": [
+[],
+"ur-roman"
+],
+"h-ur-03": [
+[
+"ur"
+],
+"ur-arab"
+],
+"h-ur-04": [
+[
+"ur"
+],
+"ur-arab"
+],
+"h-ur-05": [
+[
+"ur"
+],
+"ur-arab"
+],
+"h-ur-06": [
+[],
+"ur-roman"
+],
+"h-ur-07": [
+[
+"ur"
+],
+"ur-arab"
+],
+"h-ur-08": [
+[],
+null
+],
+"h-vi-01": [
+[],
+null
+],
+"h-vi-02": [
+[],
+null
+],
+"h-vi-03": [
+[],
+null
+],
+"h-vi-04": [
+[
+"vi"
+],
+"vi-latn"
+],
+"h-vi-05": [
+[
+"vi"
+],
+"vi-latn"
+],
+"neg-01": [
+[],
+null
+],
+"neg-02": [
+[],
+null
+],
+"neg-03": [
+[],
+null
+],
+"neg-04": [
+[],
+null
+],
+"neg-05": [
+[],
+null
+],
+"neg-06": [
+[],
+null
+],
+"neg-07": [
+[],
+null
+],
+"neg-08": [
+[],
+null
+],
+"neg-09": [
+[],
+null
+],
+"neg-10": [
+[],
+null
+],
+"neg-11": [
+[],
+null
+],
+"neg-12": [
+[],
+null
+],
+"neg-13": [
+[],
+null
+],
+"neg-14": [
+[],
+null
+],
+"neg-15": [
+[],
+null
+],
+"neg-16": [
+[],
+null
+],
+"neg-17": [
+[],
+null
+],
+"neg-18": [
+[],
+null
+],
+"neg-19": [
+[],
+null
+],
+"neg-20": [
+[],
+null
+],
+"neg-21": [
+[],
+null
+],
+"neg-22": [
+[],
+null
+],
+"neg-23": [
+[],
+null
+],
+"neg-24": [
+[],
+null
+],
+"neg-25": [
+[],
+null
+],
+"neg-26": [
+[],
+null
+],
+"neg-27": [
+[],
+null
+],
+"neg-28": [
+[],
+null
+],
+"neg-29": [
+[],
+null
+],
+"neg-30": [
+[],
+null
+],
+"neg-31": [
+[],
+null
+],
+"neg-32": [
+[],
+null
+],
+"neg-ar-01": [
+[],
+null
+],
+"neg-ar-02": [
+[],
+null
+],
+"neg-ar-03": [
+[],
+null
+],
+"neg-ar-04": [
+[],
+null
+],
+"neg-as-01": [
+[],
+"as-beng"
+],
+"neg-as-02": [
+[],
+"as-beng"
+],
+"neg-as-03": [
+[],
+"as-roman"
+],
+"neg-as-04": [
+[],
+"as-roman"
+],
+"neg-as-05": [
+[],
+null
+],
+"neg-bho-01": [
+[
+"bho"
+],
+"bho-deva"
+],
+"neg-bho-02": [
+[
+"bho"
+],
+"bho-deva"
+],
+"neg-bho-03": [
+[],
+null
+],
+"neg-bho-04": [
+[
+"bho"
+],
+"bho-deva"
+],
+"neg-bn-01": [
+[],
+null
+],
+"neg-bn-02": [
+[],
+null
+],
+"neg-bn-03": [
+[],
+null
+],
+"neg-bn-04": [
+[],
+"bn-roman"
+],
+"neg-bn-05": [
+[],
+"bn-roman"
+],
+"neg-fa-01": [
+[
+"fa"
+],
+"fa-arab"
+],
+"neg-fa-02": [
+[],
+null
+],
+"neg-fa-03": [
+[],
+null
+],
+"neg-fa-04": [
+[
+"fa"
+],
+"fa-arab"
+],
+"neg-fa-fin-01": [
+[],
+"bn-roman"
+],
+"neg-fa-fin-02": [
+[],
+null
+],
+"neg-gu-01": [
+[],
+null
+],
+"neg-gu-02": [
+[],
+"gu-gujr"
+],
+"neg-gu-03": [
+[],
+null
+],
+"neg-gu-04": [
+[],
+null
+],
+"neg-gu-05": [
+[],
+null
+],
+"neg-id-01": [
+[
+"id"
+],
+"id-latn"
+],
+"neg-id-02": [
+[],
+null
+],
+"neg-id-03": [
+[
+"id"
+],
+"id-latn"
+],
+"neg-id-04": [
+[
+"id"
+],
+"id-latn"
+],
+"neg-id-aff-01": [
+[],
+null
+],
+"neg-id-aff-02": [
+[
+"id"
+],
+"id-latn"
+],
+"neg-km-01": [
+[],
+null
+],
+"neg-km-02": [
+[],
+null
+],
+"neg-km-03": [
+[],
+null
+],
+"neg-km-04": [
+[],
+null
+],
+"neg-kn-01": [
+[],
+"kn-knda"
+],
+"neg-kn-02": [
+[],
+"kn-knda"
+],
+"neg-kn-03": [
+[],
+"kn-roman"
+],
+"neg-kn-04": [
+[],
+null
+],
+"neg-kn-05": [
+[],
+null
+],
+"neg-kok-01": [
+[
+"kok"
+],
+"kok-deva"
+],
+"neg-kok-02": [
+[
+"kok"
+],
+"kok-deva"
+],
+"neg-kok-03": [
+[
+"kok"
+],
+"kok-deva"
+],
+"neg-kok-04": [
+[],
+null
+],
+"neg-mai-01": [
+[
+"mai"
+],
+"mai-deva"
+],
+"neg-mai-02": [
+[],
+null
+],
+"neg-mai-03": [
+[
+"mai"
+],
+"mai-deva"
+],
+"neg-mai-04": [
+[
+"mai"
+],
+"mai-deva"
+],
+"neg-mr-01": [
+[],
+"mr-deva"
+],
+"neg-mr-02": [
+[],
+"mr-deva"
+],
+"neg-mr-03": [
+[],
+null
+],
+"neg-mr-04": [
+[],
+"mr-roman"
+],
+"neg-mr-05": [
+[],
+"mr-roman"
+],
+"neg-my-01": [
+[],
+null
+],
+"neg-my-02": [
+[],
+null
+],
+"neg-my-03": [
+[],
+null
+],
+"neg-my-04": [
+[],
+null
+],
+"neg-ne-01": [
+[],
+null
+],
+"neg-ne-02": [
+[],
+null
+],
+"neg-ne-03": [
+[],
+null
+],
+"neg-ne-04": [
+[],
+null
+],
+"neg-ne-05": [
+[],
+null
+],
+"neg-or-01": [
+[],
+null
+],
+"neg-or-02": [
+[],
+"or-orya"
+],
+"neg-or-03": [
+[],
+"or-roman"
+],
+"neg-or-04": [
+[],
+null
+],
+"neg-or-05": [
+[],
+null
+],
+"neg-pa-01": [
+[],
+"pa-guru"
+],
+"neg-pa-02": [
+[],
+"pa-guru"
+],
+"neg-pa-03": [
+[],
+null
+],
+"neg-pa-04": [
+[],
+null
+],
+"neg-pa-05": [
+[],
+"pa-roman"
+],
+"neg-si-01": [
+[],
+null
+],
+"neg-si-02": [
+[],
+null
+],
+"neg-si-03": [
+[],
+null
+],
+"neg-si-04": [
+[],
+null
+],
+"neg-sw-01": [
+[],
+null
+],
+"neg-sw-02": [
+[
+"sw"
+],
+"sw-latn"
+],
+"neg-sw-03": [
+[
+"sw"
+],
+"sw-latn"
+],
+"neg-sw-04": [
+[
+"sw"
+],
+"sw-latn"
+],
+"neg-ta-01": [
+[],
+null
+],
+"neg-ta-02": [
+[],
+"ta-taml"
+],
+"neg-ta-03": [
+[],
+null
+],
+"neg-ta-04": [
+[],
+null
+],
+"neg-ta-05": [
+[],
+null
+],
+"neg-te-01": [
+[],
+null
+],
+"neg-te-02": [
+[],
+null
+],
+"neg-te-03": [
+[],
+null
+],
+"neg-te-04": [
+[],
+null
+],
+"neg-te-05": [
+[],
+"te-roman"
+],
+"neg-th-01": [
+[],
+null
+],
+"neg-th-02": [
+[],
+null
+],
+"neg-th-03": [
+[],
+null
+],
+"neg-th-04": [
+[],
+null
+],
+"neg-ur-01": [
+[
+"ur"
+],
+"ur-arab"
+],
+"neg-ur-02": [
+[
+"ur"
+],
+"ur-arab"
+],
+"neg-ur-03": [
+[],
+null
+],
+"neg-ur-04": [
+[],
+null
+],
+"neg-ur-05": [
+[],
+null
+],
+"neg-ur-06": [
+[],
+null
+],
+"neg-vi-01": [
+[],
+null
+],
+"neg-vi-02": [
+[
+"vi"
+],
+"vi-latn"
+],
+"neg-vi-03": [
+[
+"vi"
+],
+"vi-latn"
+],
+"neg-vi-04": [
+[
+"vi"
+],
+"vi-latn"
+],
+"q-adv-01": [
+[],
+null
+],
+"q-adv-02": [
+[],
+null
+],
+"q-adv-03": [
+[],
+null
+],
+"q-adv-04": [
+[],
+null
+],
+"q-adv-05": [
+[],
+null
+],
+"q-adv-06": [
+[],
+null
+],
+"q-adv-07": [
+[],
+null
+],
+"q-adv-08": [
+[],
+null
+],
+"q-adv-09": [
+[],
+null
+],
+"q-adv-10": [
+[],
+null
+],
+"q-ar-01": [
+[],
+null
+],
+"q-ar-02": [
+[],
+null
+],
+"q-ar-03": [
+[],
+null
+],
+"q-ar-04": [
+[],
+null
+],
+"q-ar-05": [
+[],
+null
+],
+"q-ar-06": [
+[],
+null
+],
+"q-ar-07": [
+[],
+null
+],
+"q-ar-08": [
+[],
+null
+],
+"q-ar-09": [
+[],
+null
+],
+"q-ar-10": [
+[],
+null
+],
+"q-ar-11": [
+[],
+null
+],
+"q-ar-12": [
+[],
+null
+],
+"q-ar-13": [
+[],
+null
+],
+"q-ar-14": [
+[],
+null
+],
+"q-ar-15": [
+[],
+null
+],
+"q-as-01": [
+[],
+null
+],
+"q-as-02": [
+[],
+"as-roman"
+],
+"q-as-03": [
+[],
+"as-roman"
+],
+"q-as-04": [
+[],
+"as-beng"
+],
+"q-as-05": [
+[],
+"as-beng"
+],
+"q-as-06": [
+[],
+"as-beng"
+],
+"q-as-07": [
+[],
+null
+],
+"q-as-08": [
+[],
+null
+],
+"q-as-09": [
+[],
+null
+],
+"q-as-10": [
+[],
+"as-roman"
+],
+"q-as-11": [
+[],
+null
+],
+"q-as-12": [
+[],
+"as-beng"
+],
+"q-as-13": [
+[],
+"as-beng"
+],
+"q-as-14": [
+[],
+null
+],
+"q-as-15": [
+[],
+"as-roman"
+],
+"q-as-16": [
+[],
+null
+],
+"q-as-17": [
+[],
+null
+],
+"q-as-18": [
+[],
+null
+],
+"q-as-19": [
+[],
+"bn-beng"
+],
+"q-as-20": [
+[],
+null
+],
+"q-as-21": [
+[],
+"as-roman"
+],
+"q-bho-01": [
+[
+"bho"
+],
+"bho-deva"
+],
+"q-bho-02": [
+[
+"bho"
+],
+"bho-deva"
+],
+"q-bho-03": [
+[],
+null
+],
+"q-bho-04": [
+[
+"bho"
+],
+"bho-deva"
+],
+"q-bho-05": [
+[
+"bho"
+],
+"bho-deva"
+],
+"q-bho-06": [
+[],
+null
+],
+"q-bho-07": [
+[
+"bho"
+],
+"bho-deva"
+],
+"q-bho-08": [
+[
+"bho"
+],
+"bho-deva"
+],
+"q-bho-09": [
+[
+"bho"
+],
+"bho-deva"
+],
+"q-bho-10": [
+[
+"bho"
+],
+"bho-deva"
+],
+"q-bho-11": [
+[],
+null
+],
+"q-bho-12": [
+[
+"bho"
+],
+"bho-deva"
+],
+"q-bho-13": [
+[
+"bho"
+],
+"bho-deva"
+],
+"q-bho-14": [
+[],
+null
+],
+"q-bho-15": [
+[
+"bho"
+],
+"bho-deva"
+],
+"q-bn-01": [
+[],
+null
+],
+"q-bn-02": [
+[],
+"bn-roman"
+],
+"q-bn-03": [
+[],
+null
+],
+"q-bn-04": [
+[],
+"bn-beng"
+],
+"q-bn-05": [
+[],
+"bn-beng"
+],
+"q-bn-06": [
+[],
+"bn-beng"
+],
+"q-bn-07": [
+[],
+null
+],
+"q-bn-08": [
+[],
+null
+],
+"q-bn-09": [
+[],
+null
+],
+"q-bn-10": [
+[],
+null
+],
+"q-bn-11": [
+[],
+null
+],
+"q-bn-12": [
+[],
+null
+],
+"q-bn-13": [
+[],
+null
+],
+"q-bn-14": [
+[],
+null
+],
+"q-bn-15": [
+[],
+null
+],
+"q-bn-16": [
+[],
+null
+],
+"q-bn-17": [
+[],
+"bn-roman"
+],
+"q-bn-18": [
+[],
+null
+],
+"q-bn-19": [
+[],
+"bn-beng"
+],
+"q-bn-20": [
+[],
+null
+],
+"q-bn-21": [
+[],
+"bn-roman"
+],
+"q-en-01": [
+[],
+null
+],
+"q-en-02": [
+[],
+null
+],
+"q-en-03": [
+[],
+null
+],
+"q-en-04": [
+[],
+null
+],
+"q-en-05": [
+[],
+null
+],
+"q-en-06": [
+[],
+null
+],
+"q-en-07": [
+[],
+null
+],
+"q-en-08": [
+[],
+null
+],
+"q-en-09": [
+[],
+null
+],
+"q-en-10": [
+[],
+null
+],
+"q-en-11": [
+[],
+null
+],
+"q-en-12": [
+[],
+null
+],
+"q-en-13": [
+[],
+null
+],
+"q-en-14": [
+[],
+null
+],
+"q-en-15": [
+[],
+null
+],
+"q-en-16": [
+[],
+null
+],
+"q-en-17": [
+[],
+null
+],
+"q-en-18": [
+[],
+null
+],
+"q-en-19": [
+[],
+null
+],
+"q-en-20": [
+[],
+null
+],
+"q-en-21": [
+[],
+null
+],
+"q-en-22": [
+[],
+null
+],
+"q-en-23": [
+[],
+null
+],
+"q-en-24": [
+[],
+null
+],
+"q-en-25": [
+[],
+null
+],
+"q-en-26": [
+[],
+null
+],
+"q-en-27": [
+[],
+null
+],
+"q-en-28": [
+[],
+null
+],
+"q-en-29": [
+[],
+null
+],
+"q-en-30": [
+[],
+null
+],
+"q-en-31": [
+[],
+null
+],
+"q-en-32": [
+[],
+null
+],
+"q-en-33": [
+[],
+null
+],
+"q-en-34": [
+[],
+null
+],
+"q-en-35": [
+[],
+null
+],
+"q-fa-01": [
+[
+"fa"
+],
+"fa-arab"
+],
+"q-fa-02": [
+[
+"fa"
+],
+"fa-arab"
+],
+"q-fa-03": [
+[],
+null
+],
+"q-fa-04": [
+[
+"fa"
+],
+"fa-arab"
+],
+"q-fa-05": [
+[
+"fa"
+],
+"fa-arab"
+],
+"q-fa-06": [
+[
+"fa"
+],
+"fa-arab"
+],
+"q-fa-07": [
+[
+"fa"
+],
+"fa-arab"
+],
+"q-fa-08": [
+[
+"fa",
+"ur"
+],
+"ur-arab"
+],
+"q-fa-09": [
+[
+"fa"
+],
+"fa-arab"
+],
+"q-fa-10": [
+[
+"fa"
+],
+"fa-arab"
+],
+"q-fa-11": [
+[
+"fa"
+],
+"fa-arab"
+],
+"q-fa-12": [
+[
+"fa"
+],
+"fa-arab"
+],
+"q-fa-13": [
+[],
+null
+],
+"q-fa-14": [
+[
+"fa"
+],
+"fa-arab"
+],
+"q-fa-15": [
+[],
+null
+],
+"q-fa-fin-01": [
+[],
+"bn-roman"
+],
+"q-fa-fin-02": [
+[],
+null
+],
+"q-fa-fin-03": [
+[],
+null
+],
+"q-fa-fin-04": [
+[],
+null
+],
+"q-fa-fin-05": [
+[],
+null
+],
+"q-fa-fin-06": [
+[],
+null
+],
+"q-fa-fin-07": [
+[],
+null
+],
+"q-fa-fin-08": [
+[],
+null
+],
+"q-gu-01": [
+[],
+"gu-roman"
+],
+"q-gu-02": [
+[],
+"gu-roman"
+],
+"q-gu-03": [
+[],
+null
+],
+"q-gu-04": [
+[],
+"gu-gujr"
+],
+"q-gu-05": [
+[],
+"gu-gujr"
+],
+"q-gu-06": [
+[],
+"gu-gujr"
+],
+"q-gu-07": [
+[],
+null
+],
+"q-gu-08": [
+[],
+"gu-gujr"
+],
+"q-gu-09": [
+[],
+"gu-gujr"
+],
+"q-gu-10": [
+[],
+"gu-roman"
+],
+"q-gu-11": [
+[],
+"gu-gujr"
+],
+"q-gu-12": [
+[],
+"gu-gujr"
+],
+"q-gu-13": [
+[],
+"gu-gujr"
+],
+"q-gu-14": [
+[],
+null
+],
+"q-gu-15": [
+[],
+null
+],
+"q-gu-16": [
+[],
+"gu-roman"
+],
+"q-gu-17": [
+[],
+null
+],
+"q-gu-18": [
+[],
+"gu-roman"
+],
+"q-gu-19": [
+[],
+"gu-gujr"
+],
+"q-gu-20": [
+[],
+"gu-roman"
+],
+"q-gu-21": [
+[],
+"gu-roman"
+],
+"q-hi-01": [
+[],
+null
+],
+"q-hi-02": [
+[],
+null
+],
+"q-hi-03": [
+[],
+null
+],
+"q-hi-04": [
+[],
+null
+],
+"q-hi-05": [
+[],
+null
+],
+"q-hi-06": [
+[],
+null
+],
+"q-hi-07": [
+[],
+null
+],
+"q-hi-08": [
+[],
+null
+],
+"q-hi-09": [
+[],
+null
+],
+"q-hi-10": [
+[],
+null
+],
+"q-hi-11": [
+[],
+null
+],
+"q-hi-12": [
+[],
+null
+],
+"q-hi-13": [
+[],
+null
+],
+"q-hi-14": [
+[],
+null
+],
+"q-hi-15": [
+[],
+null
+],
+"q-hi-16": [
+[],
+null
+],
+"q-hi-17": [
+[],
+null
+],
+"q-hi-18": [
+[],
+null
+],
+"q-hi-19": [
+[],
+null
+],
+"q-hi-20": [
+[],
+null
+],
+"q-hi-21": [
+[],
+null
+],
+"q-hi-22": [
+[],
+null
+],
+"q-hi-23": [
+[],
+null
+],
+"q-hi-24": [
+[],
+null
+],
+"q-hi-25": [
+[],
+null
+],
+"q-hi-26": [
+[],
+null
+],
+"q-hi-27": [
+[],
+null
+],
+"q-hi-28": [
+[],
+null
+],
+"q-id-01": [
+[],
+null
+],
+"q-id-02": [
+[
+"id"
+],
+"id-latn"
+],
+"q-id-03": [
+[
+"id"
+],
+"id-latn"
+],
+"q-id-04": [
+[
+"id"
+],
+"id-latn"
+],
+"q-id-05": [
+[
+"id"
+],
+"id-latn"
+],
+"q-id-06": [
+[
+"id"
+],
+"id-latn"
+],
+"q-id-07": [
+[
+"id"
+],
+"id-latn"
+],
+"q-id-08": [
+[
+"id"
+],
+"id-latn"
+],
+"q-id-09": [
+[
+"id"
+],
+"id-latn"
+],
+"q-id-10": [
+[],
+null
+],
+"q-id-11": [
+[
+"id"
+],
+"id-latn"
+],
+"q-id-12": [
+[
+"id"
+],
+"id-latn"
+],
+"q-id-13": [
+[
+"id"
+],
+"id-latn"
+],
+"q-id-14": [
+[],
+null
+],
+"q-id-15": [
+[
+"id"
+],
+"id-latn"
+],
+"q-id-aff-01": [
+[],
+null
+],
+"q-id-aff-02": [
+[
+"id"
+],
+"id-latn"
+],
+"q-id-aff-03": [
+[
+"id"
+],
+"id-latn"
+],
+"q-id-aff-04": [
+[],
+null
+],
+"q-id-aff-05": [
+[],
+null
+],
+"q-id-aff-06": [
+[
+"id"
+],
+"id-latn"
+],
+"q-id-aff-07": [
+[
+"id"
+],
+"id-latn"
+],
+"q-id-aff-08": [
+[],
+null
+],
+"q-km-01": [
+[],
+null
+],
+"q-km-02": [
+[],
+null
+],
+"q-km-03": [
+[],
+null
+],
+"q-km-04": [
+[],
+null
+],
+"q-km-05": [
+[],
+null
+],
+"q-km-06": [
+[],
+null
+],
+"q-km-07": [
+[],
+null
+],
+"q-km-08": [
+[],
+null
+],
+"q-km-09": [
+[],
+null
+],
+"q-km-10": [
+[],
+null
+],
+"q-km-11": [
+[],
+null
+],
+"q-km-12": [
+[],
+null
+],
+"q-km-13": [
+[],
+null
+],
+"q-km-14": [
+[],
+null
+],
+"q-km-15": [
+[],
+null
+],
+"q-kn-01": [
+[],
+"kn-roman"
+],
+"q-kn-02": [
+[],
+null
+],
+"q-kn-03": [
+[],
+null
+],
+"q-kn-04": [
+[],
+"kn-knda"
+],
+"q-kn-05": [
+[],
+"kn-knda"
+],
+"q-kn-06": [
+[],
+"kn-knda"
+],
+"q-kn-07": [
+[],
+null
+],
+"q-kn-08": [
+[],
+"kn-knda"
+],
+"q-kn-09": [
+[],
+"kn-knda"
+],
+"q-kn-10": [
+[],
+"kn-roman"
+],
+"q-kn-11": [
+[],
+null
+],
+"q-kn-12": [
+[],
+null
+],
+"q-kn-13": [
+[],
+"kn-knda"
+],
+"q-kn-14": [
+[],
+"kn-knda"
+],
+"q-kn-15": [
+[],
+null
+],
+"q-kn-16": [
+[],
+null
+],
+"q-kn-17": [
+[],
+"kn-roman"
+],
+"q-kn-18": [
+[],
+"kn-roman"
+],
+"q-kn-19": [
+[],
+"kn-knda"
+],
+"q-kn-20": [
+[],
+null
+],
+"q-kn-21": [
+[],
+null
+],
+"q-kok-01": [
+[],
+null
+],
+"q-kok-02": [
+[
+"kok"
+],
+"kok-deva"
+],
+"q-kok-03": [
+[
+"kok"
+],
+"kok-deva"
+],
+"q-kok-04": [
+[
+"kok"
+],
+"kok-deva"
+],
+"q-kok-05": [
+[
+"kok"
+],
+"kok-deva"
+],
+"q-kok-06": [
+[
+"kok"
+],
+"kok-deva"
+],
+"q-kok-07": [
+[
+"kok"
+],
+"kok-deva"
+],
+"q-kok-08": [
+[
+"kok"
+],
+"kok-deva"
+],
+"q-kok-09": [
+[
+"kok"
+],
+"kok-deva"
+],
+"q-kok-10": [
+[
+"kok"
+],
+"kok-deva"
+],
+"q-kok-11": [
+[],
+null
+],
+"q-kok-12": [
+[
+"kok"
+],
+"kok-deva"
+],
+"q-kok-13": [
+[
+"kok"
+],
+"kok-deva"
+],
+"q-kok-14": [
+[
+"kok"
+],
+"kok-deva"
+],
+"q-kok-15": [
+[
+"kok"
+],
+"kok-deva"
+],
+"q-mai-01": [
+[
+"mai"
+],
+"mai-deva"
+],
+"q-mai-02": [
+[
+"mai"
+],
+"mai-deva"
+],
+"q-mai-03": [
+[
+"mai"
+],
+"mai-deva"
+],
+"q-mai-04": [
+[
+"mai"
+],
+"mai-deva"
+],
+"q-mai-05": [
+[
+"mai"
+],
+"mai-deva"
+],
+"q-mai-06": [
+[
+"mai"
+],
+"mai-deva"
+],
+"q-mai-07": [
+[
+"mai"
+],
+"mai-deva"
+],
+"q-mai-08": [
+[
+"mai"
+],
+"mai-deva"
+],
+"q-mai-09": [
+[
+"mai"
+],
+"mai-deva"
+],
+"q-mai-10": [
+[],
+null
+],
+"q-mai-11": [
+[],
+null
+],
+"q-mai-12": [
+[
+"mai"
+],
+"mai-deva"
+],
+"q-mai-13": [
+[],
+null
+],
+"q-mai-14": [
+[
+"mai"
+],
+"mai-deva"
+],
+"q-mai-15": [
+[
+"mai"
+],
+"mai-deva"
+],
+"q-ml-01": [
+[],
+null
+],
+"q-ml-02": [
+[],
+null
+],
+"q-ml-03": [
+[],
+null
+],
+"q-ml-04": [
+[],
+null
+],
+"q-ml-05": [
+[],
+null
+],
+"q-ml-06": [
+[],
+null
+],
+"q-ml-07": [
+[],
+null
+],
+"q-ml-08": [
+[],
+null
+],
+"q-ml-09": [
+[],
+null
+],
+"q-ml-10": [
+[],
+null
+],
+"q-ml-11": [
+[],
+null
+],
+"q-ml-12": [
+[],
+null
+],
+"q-ml-13": [
+[],
+null
+],
+"q-ml-14": [
+[],
+null
+],
+"q-ml-15": [
+[],
+null
+],
+"q-ml-16": [
+[],
+null
+],
+"q-ml-17": [
+[],
+null
+],
+"q-ml-18": [
+[],
+null
+],
+"q-ml-19": [
+[],
+null
+],
+"q-ml-20": [
+[],
+null
+],
+"q-ml-21": [
+[],
+null
+],
+"q-ml-22": [
+[],
+null
+],
+"q-ml-23": [
+[],
+null
+],
+"q-ml-24": [
+[],
+null
+],
+"q-ml-25": [
+[],
+null
+],
+"q-ml-26": [
+[],
+null
+],
+"q-ml-27": [
+[],
+null
+],
+"q-ml-28": [
+[],
+null
+],
+"q-mr-01": [
+[],
+null
+],
+"q-mr-02": [
+[],
+"mr-roman"
+],
+"q-mr-03": [
+[],
+"mr-roman"
+],
+"q-mr-04": [
+[],
+"mr-deva"
+],
+"q-mr-05": [
+[],
+null
+],
+"q-mr-06": [
+[],
+null
+],
+"q-mr-07": [
+[],
+null
+],
+"q-mr-08": [
+[],
+"mr-deva"
+],
+"q-mr-09": [
+[],
+"mr-deva"
+],
+"q-mr-10": [
+[],
+"mr-roman"
+],
+"q-mr-11": [
+[],
+null
+],
+"q-mr-12": [
+[],
+null
+],
+"q-mr-13": [
+[],
+"mr-deva"
+],
+"q-mr-14": [
+[],
+"mr-deva"
+],
+"q-mr-15": [
+[],
+null
+],
+"q-mr-16": [
+[],
+"mr-roman"
+],
+"q-mr-17": [
+[],
+"mr-roman"
+],
+"q-mr-18": [
+[],
+"mr-roman"
+],
+"q-mr-19": [
+[],
+null
+],
+"q-mr-20": [
+[],
+null
+],
+"q-mr-21": [
+[],
+"mr-roman"
+],
+"q-my-01": [
+[],
+null
+],
+"q-my-02": [
+[],
+null
+],
+"q-my-03": [
+[],
+null
+],
+"q-my-04": [
+[],
+null
+],
+"q-my-05": [
+[],
+null
+],
+"q-my-06": [
+[],
+null
+],
+"q-my-07": [
+[],
+null
+],
+"q-my-08": [
+[],
+null
+],
+"q-my-09": [
+[],
+null
+],
+"q-my-10": [
+[],
+null
+],
+"q-my-11": [
+[],
+null
+],
+"q-my-12": [
+[],
+null
+],
+"q-my-13": [
+[],
+null
+],
+"q-my-14": [
+[],
+null
+],
+"q-my-15": [
+[],
+null
+],
+"q-ne-01": [
+[],
+null
+],
+"q-ne-02": [
+[],
+null
+],
+"q-ne-03": [
+[],
+null
+],
+"q-ne-04": [
+[],
+"ne-deva"
+],
+"q-ne-05": [
+[],
+null
+],
+"q-ne-06": [
+[],
+"ne-deva"
+],
+"q-ne-07": [
+[],
+null
+],
+"q-ne-08": [
+[],
+null
+],
+"q-ne-09": [
+[],
+null
+],
+"q-ne-10": [
+[],
+null
+],
+"q-ne-11": [
+[],
+null
+],
+"q-ne-12": [
+[],
+null
+],
+"q-ne-13": [
+[],
+null
+],
+"q-ne-14": [
+[],
+null
+],
+"q-ne-15": [
+[],
+"ne-deva"
+],
+"q-ne-16": [
+[],
+null
+],
+"q-ne-17": [
+[],
+null
+],
+"q-ne-18": [
+[],
+null
+],
+"q-ne-19": [
+[],
+"ne-deva"
+],
+"q-ne-20": [
+[],
+"ne-roman"
+],
+"q-ne-21": [
+[],
+null
+],
+"q-or-01": [
+[],
+"or-roman"
+],
+"q-or-02": [
+[],
+null
+],
+"q-or-03": [
+[],
+"or-roman"
+],
+"q-or-04": [
+[],
+null
+],
+"q-or-05": [
+[],
+null
+],
+"q-or-06": [
+[],
+null
+],
+"q-or-07": [
+[],
+null
+],
+"q-or-08": [
+[],
+"or-orya"
+],
+"q-or-09": [
+[],
+"or-orya"
+],
+"q-or-10": [
+[],
+null
+],
+"q-or-11": [
+[],
+null
+],
+"q-or-12": [
+[],
+"or-orya"
+],
+"q-or-13": [
+[],
+"or-orya"
+],
+"q-or-14": [
+[],
+"or-orya"
+],
+"q-or-15": [
+[],
+"or-orya"
+],
+"q-or-16": [
+[],
+"or-roman"
+],
+"q-or-17": [
+[],
+"or-roman"
+],
+"q-or-18": [
+[],
+"or-roman"
+],
+"q-or-19": [
+[],
+"or-orya"
+],
+"q-or-20": [
+[],
+null
+],
+"q-or-21": [
+[],
+"or-roman"
+],
+"q-p-01": [
+[],
+null
+],
+"q-p-02": [
+[],
+null
+],
+"q-p-03": [
+[],
+null
+],
+"q-p-04": [
+[],
+null
+],
+"q-p-05": [
+[],
+null
+],
+"q-p-06": [
+[],
+null
+],
+"q-p-07": [
+[],
+null
+],
+"q-p-08": [
+[],
+null
+],
+"q-p-09": [
+[],
+null
+],
+"q-p-10": [
+[],
+null
+],
+"q-p-11": [
+[],
+null
+],
+"q-p-12": [
+[],
+null
+],
+"q-p-13": [
+[],
+null
+],
+"q-p-14": [
+[],
+null
+],
+"q-p-15": [
+[],
+null
+],
+"q-pa-01": [
+[],
+null
+],
+"q-pa-02": [
+[],
+"pa-roman"
+],
+"q-pa-03": [
+[],
+"pa-roman"
+],
+"q-pa-04": [
+[],
+"pa-guru"
+],
+"q-pa-05": [
+[],
+"pa-guru"
+],
+"q-pa-06": [
+[],
+"pa-guru"
+],
+"q-pa-07": [
+[],
+null
+],
+"q-pa-08": [
+[],
+"pa-guru"
+],
+"q-pa-09": [
+[],
+"pa-guru"
+],
+"q-pa-10": [
+[],
+null
+],
+"q-pa-11": [
+[],
+null
+],
+"q-pa-12": [
+[],
+"pa-guru"
+],
+"q-pa-13": [
+[],
+"pa-guru"
+],
+"q-pa-14": [
+[],
+"pa-guru"
+],
+"q-pa-15": [
+[],
+"pa-guru"
+],
+"q-pa-16": [
+[],
+null
+],
+"q-pa-17": [
+[],
+null
+],
+"q-pa-18": [
+[],
+null
+],
+"q-pa-19": [
+[],
+"pa-guru"
+],
+"q-pa-20": [
+[],
+null
+],
+"q-pa-21": [
+[],
+"pa-roman"
+],
+"q-si-01": [
+[],
+"si-roman"
+],
+"q-si-02": [
+[],
+null
+],
+"q-si-03": [
+[],
+null
+],
+"q-si-04": [
+[],
+"si-sinh"
+],
+"q-si-05": [
+[],
+"si-sinh"
+],
+"q-si-06": [
+[],
+null
+],
+"q-si-07": [
+[],
+null
+],
+"q-si-08": [
+[],
+"si-sinh"
+],
+"q-si-09": [
+[],
+"si-sinh"
+],
+"q-si-10": [
+[],
+"si-roman"
+],
+"q-si-11": [
+[],
+"si-sinh"
+],
+"q-si-12": [
+[],
+null
+],
+"q-si-13": [
+[],
+null
+],
+"q-si-14": [
+[],
+null
+],
+"q-si-15": [
+[],
+"si-roman"
+],
+"q-sw-01": [
+[],
+null
+],
+"q-sw-02": [
+[
+"sw"
+],
+"sw-latn"
+],
+"q-sw-03": [
+[
+"sw"
+],
+"sw-latn"
+],
+"q-sw-04": [
+[],
+null
+],
+"q-sw-05": [
+[
+"sw"
+],
+"sw-latn"
+],
+"q-sw-06": [
+[],
+null
+],
+"q-sw-07": [
+[
+"sw"
+],
+"sw-latn"
+],
+"q-sw-08": [
+[
+"sw"
+],
+"sw-latn"
+],
+"q-sw-09": [
+[
+"sw"
+],
+"sw-latn"
+],
+"q-sw-10": [
+[],
+null
+],
+"q-sw-11": [
+[],
+null
+],
+"q-sw-12": [
+[
+"sw"
+],
+"sw-latn"
+],
+"q-sw-13": [
+[
+"sw"
+],
+"sw-latn"
+],
+"q-sw-14": [
+[],
+null
+],
+"q-sw-15": [
+[
+"sw"
+],
+"sw-latn"
+],
+"q-ta-01": [
+[],
+"ta-roman"
+],
+"q-ta-02": [
+[],
+null
+],
+"q-ta-03": [
+[],
+null
+],
+"q-ta-04": [
+[],
+null
+],
+"q-ta-05": [
+[],
+null
+],
+"q-ta-06": [
+[],
+"ta-taml"
+],
+"q-ta-07": [
+[],
+null
+],
+"q-ta-08": [
+[],
+"ta-taml"
+],
+"q-ta-09": [
+[],
+"ta-taml"
+],
+"q-ta-10": [
+[],
+"ta-roman"
+],
+"q-ta-11": [
+[],
+null
+],
+"q-ta-12": [
+[],
+null
+],
+"q-ta-13": [
+[],
+"ta-taml"
+],
+"q-ta-14": [
+[],
+"ta-taml"
+],
+"q-ta-15": [
+[],
+"ta-taml"
+],
+"q-ta-16": [
+[],
+"ta-roman"
+],
+"q-ta-17": [
+[],
+"ta-roman"
+],
+"q-ta-18": [
+[],
+null
+],
+"q-ta-19": [
+[],
+null
+],
+"q-ta-20": [
+[],
+"ta-roman"
+],
+"q-ta-21": [
+[],
+"ta-roman"
+],
+"q-te-01": [
+[],
+null
+],
+"q-te-02": [
+[],
+null
+],
+"q-te-03": [
+[],
+null
+],
+"q-te-04": [
+[],
+"te-telu"
+],
+"q-te-05": [
+[],
+"te-telu"
+],
+"q-te-06": [
+[],
+null
+],
+"q-te-07": [
+[],
+null
+],
+"q-te-08": [
+[],
+null
+],
+"q-te-09": [
+[],
+null
+],
+"q-te-10": [
+[],
+null
+],
+"q-te-11": [
+[],
+null
+],
+"q-te-12": [
+[],
+null
+],
+"q-te-13": [
+[],
+"te-telu"
+],
+"q-te-14": [
+[],
+"te-telu"
+],
+"q-te-15": [
+[],
+"te-telu"
+],
+"q-te-16": [
+[],
+null
+],
+"q-te-17": [
+[],
+null
+],
+"q-te-18": [
+[],
+null
+],
+"q-te-19": [
+[],
+"te-telu"
+],
+"q-te-20": [
+[],
+null
+],
+"q-te-21": [
+[],
+"te-roman"
+],
+"q-th-01": [
+[],
+null
+],
+"q-th-02": [
+[],
+null
+],
+"q-th-03": [
+[],
+null
+],
+"q-th-04": [
+[],
+null
+],
+"q-th-05": [
+[],
+null
+],
+"q-th-06": [
+[],
+null
+],
+"q-th-07": [
+[],
+null
+],
+"q-th-08": [
+[],
+null
+],
+"q-th-09": [
+[],
+null
+],
+"q-th-10": [
+[],
+null
+],
+"q-th-11": [
+[],
+null
+],
+"q-th-12": [
+[],
+null
+],
+"q-th-13": [
+[],
+null
+],
+"q-th-14": [
+[],
+null
+],
+"q-th-15": [
+[],
+null
+],
+"q-ur-01": [
+[],
+null
+],
+"q-ur-02": [
+[],
+null
+],
+"q-ur-03": [
+[],
+null
+],
+"q-ur-04": [
+[
+"ur"
+],
+"ur-arab"
+],
+"q-ur-05": [
+[
+"ur"
+],
+"ur-arab"
+],
+"q-ur-06": [
+[
+"ur"
+],
+"ur-arab"
+],
+"q-ur-07": [
+[],
+null
+],
+"q-ur-08": [
+[
+"ur"
+],
+"ur-arab"
+],
+"q-ur-09": [
+[],
+null
+],
+"q-ur-10": [
+[
+"ur"
+],
+"ur-arab"
+],
+"q-ur-11": [
+[
+"ur"
+],
+"ur-arab"
+],
+"q-ur-12": [
+[],
+null
+],
+"q-ur-13": [
+[
+"ur"
+],
+"ur-arab"
+],
+"q-ur-14": [
+[
+"ur"
+],
+"ur-arab"
+],
+"q-ur-15": [
+[
+"ur"
+],
+"ur-arab"
+],
+"q-ur-16": [
+[],
+"ur-roman"
+],
+"q-ur-17": [
+[],
+null
+],
+"q-ur-18": [
+[],
+"ur-roman"
+],
+"q-ur-19": [
+[],
+"ur-roman"
+],
+"q-ur-20": [
+[
+"ur"
+],
+"ur-arab"
+],
+"q-ur-21": [
+[
+"ur"
+],
+"ur-arab"
+],
+"q-ur-22": [
+[],
+null
+],
+"q-ur-23": [
+[],
+null
+],
+"q-ur-24": [
+[],
+"ur-roman"
+],
+"q-ur-25": [
+[],
+"ur-roman"
+],
+"q-ur-26": [
+[],
+"ur-roman"
+],
+"q-ur-27": [
+[],
+null
+],
+"q-var-01": [
+[],
+null
+],
+"q-var-02": [
+[],
+null
+],
+"q-var-03": [
+[],
+null
+],
+"q-var-04": [
+[],
+null
+],
+"q-var-05": [
+[],
+null
+],
+"q-var-06": [
+[],
+null
+],
+"q-vi-01": [
+[],
+null
+],
+"q-vi-02": [
+[
+"vi"
+],
+"vi-latn"
+],
+"q-vi-03": [
+[
+"vi"
+],
+"vi-latn"
+],
+"q-vi-04": [
+[
+"vi"
+],
+"vi-latn"
+],
+"q-vi-05": [
+[
+"vi"
+],
+"vi-latn"
+],
+"q-vi-06": [
+[
+"vi"
+],
+"vi-latn"
+],
+"q-vi-07": [
+[
+"vi"
+],
+"vi-latn"
+],
+"q-vi-08": [
+[
+"vi"
+],
+"vi-latn"
+],
+"q-vi-09": [
+[
+"vi"
+],
+"vi-latn"
+],
+"q-vi-10": [
+[
+"vi"
+],
+"vi-latn"
+],
+"q-vi-11": [
+[],
+null
+],
+"q-vi-12": [
+[
+"vi"
+],
+"vi-latn"
+],
+"q-vi-13": [
+[
+"vi"
+],
+"vi-latn"
+],
+"q-vi-14": [
+[
+"vi"
+],
+"vi-latn"
+],
+"q-vi-15": [
+[],
+null
+],
+"q-zh-01": [
+[],
+null
+],
+"q-zh-02": [
+[],
+null
+],
+"q-zh-03": [
+[],
+null
+],
+"q-zh-04": [
+[],
+null
+],
+"q-zh-05": [
+[],
+null
+],
+"q-zh-06": [
+[],
+null
+],
+"q-zh-07": [
+[],
+null
+],
+"q-zh-08": [
+[],
+null
+],
+"q-zh-09": [
+[],
+null
+],
+"q-zh-10": [
+[],
+null
+],
+"q-zh-11": [
+[],
+null
+],
+"q-zh-12": [
+[],
+null
+],
+"q-zh-13": [
+[],
+null
+],
+"q-zh-14": [
+[],
+null
+],
+"q-zh-15": [
+[],
+null
+],
+"q-zh-16": [
+[],
+null
+],
+"q-zh-17": [
+[],
+null
+],
+"q-zht-01": [
+[],
+null
+],
+"q-zht-02": [
+[],
+null
+],
+"q-zht-03": [
+[],
+null
+],
+"q-zht-04": [
+[],
+null
+],
+"q-zht-05": [
+[],
+null
+],
+"q-zht-06": [
+[],
+null
+]
+}
+}

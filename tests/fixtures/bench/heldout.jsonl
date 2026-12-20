@@ -190,3 +190,11 @@
 {"id": "h-sat-03", "q": "kocin gonit fis", "lang": "sat", "script": "roman", "type": "topic", "rel": {"n-sat-004": 2}}
 {"id": "h-sat-04", "q": "ᱥᱮᱴᱤᱯᱷᱤᱠᱮᱴ ᱯᱷᱚᱛᱚᱠᱚᱯᱤ", "lang": "sat", "script": "olck", "type": "title", "rel": {"n-sat-014": 2}}
 {"id": "h-sat-05", "q": "ᱮᱜᱡᱟᱢ ᱛᱮᱱᱥᱚᱱ", "lang": "sat", "script": "olck", "type": "topic", "rel": {"c-sat-001": 2}}
+{"id": "h-sd-01", "q": "ڊاڪٽر کي ڪڏهن ملڻو آهي", "lang": "sd", "script": "arab", "type": "topic", "rel": {"n-sd-012": 2}}
+{"id": "h-sd-02", "q": "موبائل جي بيٽري جلدي ختم ٿيڻ جو حل", "lang": "sd", "script": "arab", "type": "topic", "rel": {"c-sd-001": 2}}
+{"id": "h-sd-03", "q": "انگريزي ڳالهائڻ جي مشق ڪيئن ڪجي", "lang": "sd", "script": "arab", "type": "topic", "rel": {"n-sd-010": 2}}
+{"id": "h-sd-04", "q": "english bolan jee mashq kiyan kryan", "lang": "sd", "script": "roman", "type": "topic", "rel": {"n-sd-010": 2}}
+{"id": "h-ks-01", "q": "ڈاکٹر ہُنٛد ملاقات کمِس دۅہ چھ", "lang": "ks", "script": "arab", "type": "topic", "rel": {"n-ks-012": 2}}
+{"id": "h-ks-02", "q": "موبائل ہُنٛد بیٹری زود ختم گژھن", "lang": "ks", "script": "arab", "type": "topic", "rel": {"c-ks-001": 2}}
+{"id": "h-ks-03", "q": "انگریزی مشق کیاہ کرُن", "lang": "ks", "script": "arab", "type": "topic", "rel": {"n-ks-010": 2}}
+{"id": "h-ks-04", "q": "english mashq kyah karun", "lang": "ks", "script": "roman", "type": "topic", "rel": {"n-ks-010": 2}}

@@ -7,9 +7,10 @@ index, which it hashes into `FOLDS`. `per_pack` and `merged` are the one way a c
 list field (once, at its own set-up: they cache for the life of the process). They read the
 packs of languages that have a script of their own. A pack whose only script is Latin (Swahili,
 Indonesian, Vietnamese) shares its letters with English, and the packs in Arabic script (Urdu,
-Persian) share most letters with each other and with Arabic, which has no pack: such a pack's
-words are read only for a text that is in that language. `engaged` says which of these "gated"
-packs a text is in, `latin_words` hands over their lists (the name stays from when the Latin
+Persian, Sindhi, Kashmiri) share most letters with each other and with Arabic, which has no pack:
+such a pack's words are read only for a text that is in that language (Sindhi and Kashmiri also by
+a letter of their own, `OWN_LETTERS`). `engaged` says which of these "gated" packs a text is in,
+`latin_words` hands over their lists (the name stays from when the Latin
 packs were the only ones). Three Devanagari packs (Bhojpuri, Maithili, Konkani) are gated too:
 they share their script and many words with Hindi, which has no pack, so a word of theirs that
 Hindi also uses ("बा", "काल", "हम") would otherwise be dropped or read from every Hindi line.
@@ -20,6 +21,7 @@ from __future__ import annotations
 
 import functools
 import json
+import re
 import unicodedata
 from collections.abc import Collection, Iterable
 from pathlib import Path
@@ -79,6 +81,15 @@ ARAB_MIN = 1
 # reads its date. Marathi and Nepali stay ungated: their words act on every Devanagari text.
 DEVA_GATED = ("bho", "mai", "kok")
 DEVA_MIN = 1
+# Sindhi and Kashmiri share their script with Urdu, Persian and Arabic, and write letters none of
+# those writes: a text that holds one of these is in the language, as if it held a marker (each
+# distinct letter counts as one, so a Sindhi text with three of them outweighs an Urdu marker
+# that a loanword brings). Sindhi: ٻ ڀ ٺ ٽ ٿ ڄ ڃ ڇ ڊ ڏ ڌ ڍ ڙ ڦ ڪ ڳ ڱ ڻ and the conjunction
+# letter ڽ (۽); Kashmiri: ٲ ٳ ۄ ۆ ێ ۍ ؠ. `translit` reads the same letters.
+OWN_LETTERS = {"sd": "ٻڀٺٽٿڄڃڇڊڏڌڍڙڦڪڳڱڻڽ", "ks": "ٲٳۄۆێۍؠ"}
+_OWN_OF = {c: code for code, letters in OWN_LETTERS.items() for c in letters}
+# a cheap first look at a text: a class of the letters themselves costs 1 ms to compile
+_ARABIC_BLOCK = re.compile("[\u0620-\u06ff]")
 ZWNJ = "\u200c"
 NUKTA = "\u093c"  # `normalize_for_search` drops it, so a normalised text has none
 # Persian kaf, yeh -> the Arabic keyboard's
@@ -88,6 +99,9 @@ _ARABIC_KEYS = str.maketrans("\u06a9\u06cc", "\u0643\u064a")
 _FOLDED = str.maketrans(
     "\u0622\u0623\u0625\u0671\u0643\u064a\u0649", "\u0627\u0627\u0627\u0627\u06a9\u06cc\u06cc"
 )
+
+# the Arabic points `normalize_for_search` drops (harakat and Kashmiri's vowel signs)
+_UNPOINT = dict.fromkeys([*range(0x064B, 0x0660), 0x0670])
 
 Pack = dict[str, Any]
 _CACHE: dict[Path, tuple[int, Pack]] = {}
@@ -139,6 +153,7 @@ def index_fields() -> dict[str, dict[str, Any]]:
             "min": LATIN_MIN,
             "arab": ARAB_MIN,
             "deva": [DEVA_MIN, *DEVA_GATED],
+            "letters": {c: v for c, v in OWN_LETTERS.items() if c in out},
             "collisions": sorted(COLLISIONS),
         }
     return out
@@ -174,6 +189,8 @@ def _deva_codes(folder: Path) -> frozenset[str]:
 def gated_script_codes() -> frozenset[str]:
     """The gated packs whose words are in a script of their own: Arabic and Devanagari."""
     return arab_codes() | deva_codes()
+
+
 # A pack in Arabic script whose Latin-letter markers show that a Latin-letter text is its language
 # (Roman Urdu: imtihan, jumeraat), less the ones Roman Hindi types too (bohot).
 ROMAN_SHARED = {"ur": frozenset({"bohat", "bohot"})}
@@ -239,6 +256,7 @@ def typed(word: str) -> tuple[str, ...]:
     if word.isascii():
         return (word,)
     forms = (word, word.replace(ZWNJ, ""), word.replace(ZWNJ, " "), word.replace(NUKTA, ""))
+    forms += tuple(f.translate(_UNPOINT) for f in forms)  # Kashmiri's marks: `normalize_for_search`
     keys = (_ARABIC_KEYS, _FOLDED)
     return tuple(dict.fromkeys(v for f in forms for v in (f, *(f.translate(k) for k in keys))))
 
@@ -354,9 +372,11 @@ def engaged(words: Collection[str]) -> frozenset[str]:
     shortcut: words are matched as given, so Vietnamese typed with decomposed (NFD) accents is
     seen only by a consumer that normalises first (`query_words` does); add NFC there when a
     keyboard sends it."""
-    if _tables()[1].isdisjoint(words):  # the one check an English text pays
+    joined = "".join(words)  # a plain check for the letters: this runs on every query and note line
+    own = {} if joined.isascii() or not _ARABIC_BLOCK.search(joined) else _own_letters(joined)
+    if _tables()[1].isdisjoint(words) and not own:  # the one check an English text pays
         return _NONE
-    seen: dict[str, set[str]] = {}
+    seen: dict[str, set[str]] = {c: set(ls) for c, ls in own.items()}
     latin = _markers(DIR)[1]
     for w in words:
         if hit := latin.get(w):
@@ -369,6 +389,16 @@ def engaged(words: Collection[str]) -> frozenset[str]:
             top = max(len(seen[c]) for c in both)
             got -= {c for c in both if len(seen[c]) < top}
     return frozenset(got)
+
+
+def _own_letters(joined: str) -> dict[str, set[str]]:
+    """{code: its OWN_LETTERS that the text `joined` holds} for the shipped packs."""
+    out: dict[str, set[str]] = {}
+    shipped = arab_codes()  # cached: `codes()` lists the folder, 0.5 ms a call
+    for c in filter(_OWN_OF.__contains__, joined):
+        if (code := _OWN_OF[c]) in shipped:
+            out.setdefault(code, set()).add(c)
+    return out
 
 
 def _gated_form(form: str) -> bool:

@@ -21,6 +21,8 @@
 "cover-phon:bonsai pruning schedule": [],
 "cover-phon:bruttir form ot ki ki kagoj lagibo": [],
 "cover-phon:cache that throws out the least recently used entry": [],
+"cover-phon:chemistry imtihan kus bajah chu": [],
+"cover-phon:chemistry jo imtihan kadahin aahe": [],
 "cover-phon:college jawar metro r bus route ta ki": [],
 "cover-phon:college wifi la register number username aa podanum": [],
 "cover-phon:conditions for processes getting stuck waiting on each other forever": [],
@@ -95,6 +97,10 @@
 "cover-phon:كم أجرة الباص إلى الجامعة في عمّان": [],
 "cover-phon:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "cover-phon:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
+"cover-phon:کرکٹ ہُنٛد مشق چھ کمِس وقتہ": [],
+"cover-phon:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ": [],
+"cover-phon:ڪرڪيٽ جي مشق ڪڏهن ۽ ڪٿي ٿئي ٿي": [],
+"cover-phon:ڪيمسٽري جو امتحان ڪهڙي ڏينهن ۽ ڪهڙي هال ۾ آهي": [],
 "cover-phon:अंग्रेजी बाजबा मे संकोच कोना दूर करी": [],
 "cover-phon:अंग्रेजी बोले में झिझक कइसे जाई": [],
 "cover-phon:अक्टूबर 2025 मे टिकटक बारे मे की लिखलहुँ": [],
@@ -183,6 +189,8 @@
 "cover:bonsai pruning schedule": [],
 "cover:bruttir form ot ki ki kagoj lagibo": [],
 "cover:cache that throws out the least recently used entry": [],
+"cover:chemistry imtihan kus bajah chu": [],
+"cover:chemistry jo imtihan kadahin aahe": [],
 "cover:college jawar metro r bus route ta ki": [],
 "cover:college wifi la register number username aa podanum": [],
 "cover:conditions for processes getting stuck waiting on each other forever": [],
@@ -257,6 +265,10 @@
 "cover:كم أجرة الباص إلى الجامعة في عمّان": [],
 "cover:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "cover:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
+"cover:کرکٹ ہُنٛد مشق چھ کمِس وقتہ": [],
+"cover:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ": [],
+"cover:ڪرڪيٽ جي مشق ڪڏهن ۽ ڪٿي ٿئي ٿي": [],
+"cover:ڪيمسٽري جو امتحان ڪهڙي ڏينهن ۽ ڪهڙي هال ۾ آهي": [],
 "cover:अंग्रेजी बाजबा मे संकोच कोना दूर करी": [],
 "cover:अंग्रेजी बोले में झिझक कइसे जाई": [],
 "cover:अक्टूबर 2025 मे टिकटक बारे मे की लिखलहुँ": [],
@@ -338,17 +350,18 @@
 "edges:c-id-001": [],
 "edges:c-km-004": [],
 "edges:c-kok-003": [],
-"edges:c-ml-002": [],
-"edges:c-ml-009": [],
-"edges:c-mni-001": [],
-"edges:c-mr-004": [],
-"edges:c-ne-003": [],
-"edges:c-pa-002": [],
-"edges:c-si-001": [],
-"edges:c-sw-004": [],
-"edges:c-te-003": [],
-"edges:c-ur-002": [],
-"edges:c-zh-001": [],
+"edges:c-mai-002": [],
+"edges:c-ml-005": [],
+"edges:c-ml-012": [],
+"edges:c-mni-004": [],
+"edges:c-my-003": [],
+"edges:c-or-002": [],
+"edges:c-sat-001": [],
+"edges:c-sd-004": [],
+"edges:c-sw-003": [],
+"edges:c-te-002": [],
+"edges:c-ur-001": [],
+"edges:c-vi-004": [],
 "edges:health": [],
 "edges:hush": [],
 "edges:hush-c1": [],
@@ -356,93 +369,97 @@
 "edges:hush.slip": [],
 "edges:hush.sub": [],
 "edges:links-to-me": [],
-"edges:n-ar-002": [],
-"edges:n-ar-009": [],
-"edges:n-ar-016": [],
-"edges:n-as-005": [],
-"edges:n-as-012": [],
-"edges:n-bho-001": [],
-"edges:n-bho-008": [],
-"edges:n-bho-015": [],
-"edges:n-bn-006": [],
-"edges:n-bn-013": [],
-"edges:n-en-002": [],
-"edges:n-en-009": [],
-"edges:n-en-016": [],
-"edges:n-en-023": [],
-"edges:n-en-030": [],
-"edges:n-en-037": [],
-"edges:n-en-044": [],
-"edges:n-en-051": [],
-"edges:n-en-058": [],
-"edges:n-en-gu-01": [],
-"edges:n-en-or-01": [],
-"edges:n-en-ur-01": [],
-"edges:n-fa-006": [],
-"edges:n-fa-013": [],
-"edges:n-gu-004": [],
-"edges:n-gu-011": [],
-"edges:n-gu-r02": [],
-"edges:n-hi-007": [],
-"edges:n-hi-014": [],
-"edges:n-hi-021": [],
-"edges:n-hi-028": [],
-"edges:n-hi-ur-01": [],
-"edges:n-id-006": [],
-"edges:n-id-013": [],
-"edges:n-id-aff-004": [],
-"edges:n-km-001": [],
-"edges:n-km-008": [],
-"edges:n-km-015": [],
-"edges:n-kn-006": [],
-"edges:n-kn-013": [],
-"edges:n-kok-002": [],
-"edges:n-kok-009": [],
-"edges:n-kok-016": [],
-"edges:n-mai-007": [],
-"edges:n-mai-014": [],
-"edges:n-ml-005": [],
-"edges:n-ml-012": [],
-"edges:n-ml-019": [],
-"edges:n-ml-026": [],
-"edges:n-mni-003": [],
-"edges:n-mni-010": [],
-"edges:n-mr-001": [],
-"edges:n-mr-008": [],
-"edges:n-mr-015": [],
-"edges:n-my-004": [],
-"edges:n-my-011": [],
-"edges:n-ne-002": [],
-"edges:n-ne-009": [],
-"edges:n-ne-016": [],
-"edges:n-or-005": [],
-"edges:n-or-012": [],
-"edges:n-pa-001": [],
-"edges:n-pa-008": [],
-"edges:n-pa-015": [],
-"edges:n-sat-004": [],
-"edges:n-sat-011": [],
-"edges:n-si-002": [],
-"edges:n-si-009": [],
-"edges:n-si-016": [],
-"edges:n-sw-007": [],
-"edges:n-sw-014": [],
-"edges:n-ta-005": [],
-"edges:n-ta-012": [],
-"edges:n-te-001": [],
-"edges:n-te-008": [],
-"edges:n-te-015": [],
-"edges:n-th-004": [],
-"edges:n-th-011": [],
-"edges:n-ur-002": [],
-"edges:n-ur-009": [],
-"edges:n-ur-016": [],
-"edges:n-vi-003": [],
-"edges:n-vi-010": [],
-"edges:n-zh-001": [],
-"edges:n-zh-008": [],
-"edges:n-zh-015": [],
-"edges:n-zht-02": [],
+"edges:n-ar-001": [],
+"edges:n-ar-008": [],
+"edges:n-ar-015": [],
+"edges:n-as-004": [],
+"edges:n-as-011": [],
+"edges:n-as-r02": [],
+"edges:n-bho-007": [],
+"edges:n-bho-014": [],
+"edges:n-bn-005": [],
+"edges:n-bn-012": [],
+"edges:n-en-001": [],
+"edges:n-en-008": [],
+"edges:n-en-015": [],
+"edges:n-en-022": [],
+"edges:n-en-029": [],
+"edges:n-en-036": [],
+"edges:n-en-043": [],
+"edges:n-en-050": [],
+"edges:n-en-057": [],
+"edges:n-en-fa-01": [],
+"edges:n-en-ne-01": [],
+"edges:n-en-th-01": [],
+"edges:n-fa-005": [],
+"edges:n-fa-012": [],
+"edges:n-gu-003": [],
+"edges:n-gu-010": [],
+"edges:n-gu-r01": [],
+"edges:n-hi-006": [],
+"edges:n-hi-013": [],
+"edges:n-hi-020": [],
+"edges:n-hi-027": [],
+"edges:n-hi-pa-01": [],
+"edges:n-id-005": [],
+"edges:n-id-012": [],
+"edges:n-id-aff-003": [],
+"edges:n-id-aff-010": [],
+"edges:n-km-007": [],
+"edges:n-km-014": [],
+"edges:n-kn-005": [],
+"edges:n-kn-012": [],
+"edges:n-kok-001": [],
+"edges:n-kok-008": [],
+"edges:n-kok-015": [],
+"edges:n-ks-006": [],
+"edges:n-mai-001": [],
+"edges:n-mai-008": [],
+"edges:n-mai-015": [],
+"edges:n-ml-006": [],
+"edges:n-ml-013": [],
+"edges:n-ml-020": [],
+"edges:n-ml-027": [],
+"edges:n-mni-004": [],
+"edges:n-mni-011": [],
+"edges:n-mr-002": [],
+"edges:n-mr-009": [],
+"edges:n-mr-016": [],
+"edges:n-my-005": [],
+"edges:n-my-012": [],
+"edges:n-ne-003": [],
+"edges:n-ne-010": [],
+"edges:n-ne-r01": [],
+"edges:n-or-006": [],
+"edges:n-or-013": [],
+"edges:n-pa-002": [],
+"edges:n-pa-009": [],
+"edges:n-pa-016": [],
+"edges:n-sat-005": [],
+"edges:n-sat-012": [],
+"edges:n-sd-003": [],
+"edges:n-sd-010": [],
+"edges:n-si-005": [],
+"edges:n-si-012": [],
+"edges:n-sw-003": [],
+"edges:n-sw-010": [],
+"edges:n-ta-001": [],
+"edges:n-ta-008": [],
+"edges:n-ta-015": [],
+"edges:n-te-004": [],
+"edges:n-te-011": [],
+"edges:n-te-r02": [],
+"edges:n-th-007": [],
+"edges:n-th-014": [],
+"edges:n-ur-005": [],
+"edges:n-ur-012": [],
+"edges:n-ur-r03": [],
+"edges:n-vi-006": [],
+"edges:n-vi-013": [],
+"edges:n-zh-004": [],
+"edges:n-zh-011": [],
+"edges:n-zh-018": [],
+"edges:n-zht-05": [],
 "edges:nope-not-a-page": [],
 "edges:playbook-all": [],
 "edges:playbook-learn": [],
@@ -451,24 +468,25 @@
 "edges:profile": [],
 "edges:secret-diary": [],
 "edges:two-pointers": [],
-"edges:v-hs-007": [],
-"edges:v-hs-014": [],
-"edges:v-hs-021": [],
-"edges:v-hs-028": [],
-"edges:v-web-005": [],
-"edges:v-web-012": [],
-"edges:v-web-019": [],
-"edges:v-yt-006": [],
-"edges:v-yt-013": [],
-"edges:v-yt-020": [],
-"edges:v-yt-027": [],
-"edges:v-yt-034": [],
-"edges:v-yt-041": [],
-"edges:v-yt-048": [],
-"edges:v-yt-055": [],
-"edges:v-yt-062": [],
-"edges:v-yt-069": [],
-"edges:v-yt-076": [],
+"edges:v-hs-003": [],
+"edges:v-hs-010": [],
+"edges:v-hs-017": [],
+"edges:v-hs-024": [],
+"edges:v-web-001": [],
+"edges:v-web-008": [],
+"edges:v-web-015": [],
+"edges:v-yt-002": [],
+"edges:v-yt-009": [],
+"edges:v-yt-016": [],
+"edges:v-yt-023": [],
+"edges:v-yt-030": [],
+"edges:v-yt-037": [],
+"edges:v-yt-044": [],
+"edges:v-yt-051": [],
+"edges:v-yt-058": [],
+"edges:v-yt-065": [],
+"edges:v-yt-072": [],
+"edges:v-yt-079": [],
 "edges:wiki-live": [],
 "files": [
 [
@@ -2204,6 +2222,54 @@
 "n-kok-016"
 ],
 [
+"notes/n-ks-001.md",
+"n-ks-001"
+],
+[
+"notes/n-ks-002.md",
+"n-ks-002"
+],
+[
+"notes/n-ks-003.md",
+"n-ks-003"
+],
+[
+"notes/n-ks-004.md",
+"n-ks-004"
+],
+[
+"notes/n-ks-005.md",
+"n-ks-005"
+],
+[
+"notes/n-ks-006.md",
+"n-ks-006"
+],
+[
+"notes/n-ks-007.md",
+"n-ks-007"
+],
+[
+"notes/n-ks-008.md",
+"n-ks-008"
+],
+[
+"notes/n-ks-009.md",
+"n-ks-009"
+],
+[
+"notes/n-ks-010.md",
+"n-ks-010"
+],
+[
+"notes/n-ks-011.md",
+"n-ks-011"
+],
+[
+"notes/n-ks-012.md",
+"n-ks-012"
+],
+[
 "notes/n-mai-001.md",
 "n-mai-001"
 ],
@@ -2866,6 +2932,54 @@
 [
 "notes/n-sat-016.md",
 "n-sat-016"
+],
+[
+"notes/n-sd-001.md",
+"n-sd-001"
+],
+[
+"notes/n-sd-002.md",
+"n-sd-002"
+],
+[
+"notes/n-sd-003.md",
+"n-sd-003"
+],
+[
+"notes/n-sd-004.md",
+"n-sd-004"
+],
+[
+"notes/n-sd-005.md",
+"n-sd-005"
+],
+[
+"notes/n-sd-006.md",
+"n-sd-006"
+],
+[
+"notes/n-sd-007.md",
+"n-sd-007"
+],
+[
+"notes/n-sd-008.md",
+"n-sd-008"
+],
+[
+"notes/n-sd-009.md",
+"n-sd-009"
+],
+[
+"notes/n-sd-010.md",
+"n-sd-010"
+],
+[
+"notes/n-sd-011.md",
+"n-sd-011"
+],
+[
+"notes/n-sd-012.md",
+"n-sd-012"
 ],
 [
 "notes/n-si-001.md",
@@ -3812,6 +3926,22 @@
 "c-kok-004"
 ],
 [
+"resources/c-ks-001.md",
+"c-ks-001"
+],
+[
+"resources/c-ks-002.md",
+"c-ks-002"
+],
+[
+"resources/c-ks-003.md",
+"c-ks-003"
+],
+[
+"resources/c-ks-004.md",
+"c-ks-004"
+],
+[
 "resources/c-mai-001.md",
 "c-mai-001"
 ],
@@ -4000,6 +4130,22 @@
 "c-sat-004"
 ],
 [
+"resources/c-sd-001.md",
+"c-sd-001"
+],
+[
+"resources/c-sd-002.md",
+"c-sd-002"
+],
+[
+"resources/c-sd-003.md",
+"c-sd-003"
+],
+[
+"resources/c-sd-004.md",
+"c-sd-004"
+],
+[
 "resources/c-si-001.md",
 "c-si-001"
 ],
@@ -4156,6 +4302,8 @@
 "find::bonsai pruning schedule": [],
 "find::bruttir form ot ki ki kagoj lagibo": [],
 "find::cache that throws out the least recently used entry": [],
+"find::chemistry imtihan kus bajah chu": [],
+"find::chemistry jo imtihan kadahin aahe": [],
 "find::college jawar metro r bus route ta ki": [],
 "find::college wifi la register number username aa podanum": [],
 "find::conditions for processes getting stuck waiting on each other forever": [],
@@ -4230,6 +4378,10 @@
 "find::كم أجرة الباص إلى الجامعة في عمّان": [],
 "find::ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "find::ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
+"find::کرکٹ ہُنٛد مشق چھ کمِس وقتہ": [],
+"find::کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ": [],
+"find::ڪرڪيٽ جي مشق ڪڏهن ۽ ڪٿي ٿئي ٿي": [],
+"find::ڪيمسٽري جو امتحان ڪهڙي ڏينهن ۽ ڪهڙي هال ۾ آهي": [],
 "find::अंग्रेजी बाजबा मे संकोच कोना दूर करी": [],
 "find::अंग्रेजी बोले में झिझक कइसे जाई": [],
 "find::अक्टूबर 2025 मे टिकटक बारे मे की लिखलहुँ": [],
@@ -4318,6 +4470,8 @@
 "find:any:bonsai pruning schedule": [],
 "find:any:bruttir form ot ki ki kagoj lagibo": [],
 "find:any:cache that throws out the least recently used entry": [],
+"find:any:chemistry imtihan kus bajah chu": [],
+"find:any:chemistry jo imtihan kadahin aahe": [],
 "find:any:college jawar metro r bus route ta ki": [],
 "find:any:college wifi la register number username aa podanum": [],
 "find:any:conditions for processes getting stuck waiting on each other forever": [],
@@ -4392,6 +4546,10 @@
 "find:any:كم أجرة الباص إلى الجامعة في عمّان": [],
 "find:any:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "find:any:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
+"find:any:کرکٹ ہُنٛد مشق چھ کمِس وقتہ": [],
+"find:any:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ": [],
+"find:any:ڪرڪيٽ جي مشق ڪڏهن ۽ ڪٿي ٿئي ٿي": [],
+"find:any:ڪيمسٽري جو امتحان ڪهڙي ڏينهن ۽ ڪهڙي هال ۾ آهي": [],
 "find:any:अंग्रेजी बाजबा मे संकोच कोना दूर करी": [],
 "find:any:अंग्रेजी बोले में झिझक कइसे जाई": [],
 "find:any:अक्टूबर 2025 मे टिकटक बारे मे की लिखलहुँ": [],
@@ -4480,6 +4638,8 @@
 "find:concept:bonsai pruning schedule": [],
 "find:concept:bruttir form ot ki ki kagoj lagibo": [],
 "find:concept:cache that throws out the least recently used entry": [],
+"find:concept:chemistry imtihan kus bajah chu": [],
+"find:concept:chemistry jo imtihan kadahin aahe": [],
 "find:concept:college jawar metro r bus route ta ki": [],
 "find:concept:college wifi la register number username aa podanum": [],
 "find:concept:conditions for processes getting stuck waiting on each other forever": [],
@@ -4554,6 +4714,10 @@
 "find:concept:كم أجرة الباص إلى الجامعة في عمّان": [],
 "find:concept:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "find:concept:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
+"find:concept:کرکٹ ہُنٛد مشق چھ کمِس وقتہ": [],
+"find:concept:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ": [],
+"find:concept:ڪرڪيٽ جي مشق ڪڏهن ۽ ڪٿي ٿئي ٿي": [],
+"find:concept:ڪيمسٽري جو امتحان ڪهڙي ڏينهن ۽ ڪهڙي هال ۾ آهي": [],
 "find:concept:अंग्रेजी बाजबा मे संकोच कोना दूर करी": [],
 "find:concept:अंग्रेजी बोले में झिझक कइसे जाई": [],
 "find:concept:अक्टूबर 2025 मे टिकटक बारे मे की लिखलहुँ": [],
@@ -4642,6 +4806,8 @@
 "find:note:bonsai pruning schedule": [],
 "find:note:bruttir form ot ki ki kagoj lagibo": [],
 "find:note:cache that throws out the least recently used entry": [],
+"find:note:chemistry imtihan kus bajah chu": [],
+"find:note:chemistry jo imtihan kadahin aahe": [],
 "find:note:college jawar metro r bus route ta ki": [],
 "find:note:college wifi la register number username aa podanum": [],
 "find:note:conditions for processes getting stuck waiting on each other forever": [],
@@ -4716,6 +4882,10 @@
 "find:note:كم أجرة الباص إلى الجامعة في عمّان": [],
 "find:note:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "find:note:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
+"find:note:کرکٹ ہُنٛد مشق چھ کمِس وقتہ": [],
+"find:note:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ": [],
+"find:note:ڪرڪيٽ جي مشق ڪڏهن ۽ ڪٿي ٿئي ٿي": [],
+"find:note:ڪيمسٽري جو امتحان ڪهڙي ڏينهن ۽ ڪهڙي هال ۾ آهي": [],
 "find:note:अंग्रेजी बाजबा मे संकोच कोना दूर करी": [],
 "find:note:अंग्रेजी बोले में झिझक कइसे जाई": [],
 "find:note:अक्टूबर 2025 मे टिकटक बारे मे की लिखलहुँ": [],
@@ -4804,6 +4974,8 @@
 "find:syntax:bonsai pruning schedule": [],
 "find:syntax:bruttir form ot ki ki kagoj lagibo": [],
 "find:syntax:cache that throws out the least recently used entry": [],
+"find:syntax:chemistry imtihan kus bajah chu": [],
+"find:syntax:chemistry jo imtihan kadahin aahe": [],
 "find:syntax:college jawar metro r bus route ta ki": [],
 "find:syntax:college wifi la register number username aa podanum": [],
 "find:syntax:conditions for processes getting stuck waiting on each other forever": [],
@@ -4878,6 +5050,10 @@
 "find:syntax:كم أجرة الباص إلى الجامعة في عمّان": [],
 "find:syntax:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "find:syntax:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
+"find:syntax:کرکٹ ہُنٛد مشق چھ کمِس وقتہ": [],
+"find:syntax:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ": [],
+"find:syntax:ڪرڪيٽ جي مشق ڪڏهن ۽ ڪٿي ٿئي ٿي": [],
+"find:syntax:ڪيمسٽري جو امتحان ڪهڙي ڏينهن ۽ ڪهڙي هال ۾ آهي": [],
 "find:syntax:अंग्रेजी बाजबा मे संकोच कोना दूर करी": [],
 "find:syntax:अंग्रेजी बोले में झिझक कइसे जाई": [],
 "find:syntax:अक्टूबर 2025 मे टिकटक बारे मे की लिखलहुँ": [],
@@ -4970,6 +5146,8 @@
 "kw:bonsai pruning schedule": [],
 "kw:bruttir form ot ki ki kagoj lagibo": [],
 "kw:cache that throws out the least recently used entry": [],
+"kw:chemistry imtihan kus bajah chu": [],
+"kw:chemistry jo imtihan kadahin aahe": [],
 "kw:college jawar metro r bus route ta ki": [],
 "kw:college wifi la register number username aa podanum": [],
 "kw:conditions for processes getting stuck waiting on each other forever": [],
@@ -5044,6 +5222,10 @@
 "kw:كم أجرة الباص إلى الجامعة في عمّان": [],
 "kw:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "kw:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
+"kw:کرکٹ ہُنٛد مشق چھ کمِس وقتہ": [],
+"kw:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ": [],
+"kw:ڪرڪيٽ جي مشق ڪڏهن ۽ ڪٿي ٿئي ٿي": [],
+"kw:ڪيمسٽري جو امتحان ڪهڙي ڏينهن ۽ ڪهڙي هال ۾ آهي": [],
 "kw:अंग्रेजी बाजबा मे संकोच कोना दूर करी": [],
 "kw:अंग्रेजी बोले में झिझक कइसे जाई": [],
 "kw:अक्टूबर 2025 मे टिकटक बारे मे की लिखलहुँ": [],
@@ -5125,17 +5307,18 @@
 "mistakes:c-id-001": [],
 "mistakes:c-km-004": [],
 "mistakes:c-kok-003": [],
-"mistakes:c-ml-002": [],
-"mistakes:c-ml-009": [],
-"mistakes:c-mni-001": [],
-"mistakes:c-mr-004": [],
-"mistakes:c-ne-003": [],
-"mistakes:c-pa-002": [],
-"mistakes:c-si-001": [],
-"mistakes:c-sw-004": [],
-"mistakes:c-te-003": [],
-"mistakes:c-ur-002": [],
-"mistakes:c-zh-001": [],
+"mistakes:c-mai-002": [],
+"mistakes:c-ml-005": [],
+"mistakes:c-ml-012": [],
+"mistakes:c-mni-004": [],
+"mistakes:c-my-003": [],
+"mistakes:c-or-002": [],
+"mistakes:c-sat-001": [],
+"mistakes:c-sd-004": [],
+"mistakes:c-sw-003": [],
+"mistakes:c-te-002": [],
+"mistakes:c-ur-001": [],
+"mistakes:c-vi-004": [],
 "mistakes:health": [],
 "mistakes:hush": [],
 "mistakes:hush-c1": [],
@@ -5143,93 +5326,97 @@
 "mistakes:hush.slip": [],
 "mistakes:hush.sub": [],
 "mistakes:links-to-me": [],
-"mistakes:n-ar-002": [],
-"mistakes:n-ar-009": [],
-"mistakes:n-ar-016": [],
-"mistakes:n-as-005": [],
-"mistakes:n-as-012": [],
-"mistakes:n-bho-001": [],
-"mistakes:n-bho-008": [],
-"mistakes:n-bho-015": [],
-"mistakes:n-bn-006": [],
-"mistakes:n-bn-013": [],
-"mistakes:n-en-002": [],
-"mistakes:n-en-009": [],
-"mistakes:n-en-016": [],
-"mistakes:n-en-023": [],
-"mistakes:n-en-030": [],
-"mistakes:n-en-037": [],
-"mistakes:n-en-044": [],
-"mistakes:n-en-051": [],
-"mistakes:n-en-058": [],
-"mistakes:n-en-gu-01": [],
-"mistakes:n-en-or-01": [],
-"mistakes:n-en-ur-01": [],
-"mistakes:n-fa-006": [],
-"mistakes:n-fa-013": [],
-"mistakes:n-gu-004": [],
-"mistakes:n-gu-011": [],
-"mistakes:n-gu-r02": [],
-"mistakes:n-hi-007": [],
-"mistakes:n-hi-014": [],
-"mistakes:n-hi-021": [],
-"mistakes:n-hi-028": [],
-"mistakes:n-hi-ur-01": [],
-"mistakes:n-id-006": [],
-"mistakes:n-id-013": [],
-"mistakes:n-id-aff-004": [],
-"mistakes:n-km-001": [],
-"mistakes:n-km-008": [],
-"mistakes:n-km-015": [],
-"mistakes:n-kn-006": [],
-"mistakes:n-kn-013": [],
-"mistakes:n-kok-002": [],
-"mistakes:n-kok-009": [],
-"mistakes:n-kok-016": [],
-"mistakes:n-mai-007": [],
-"mistakes:n-mai-014": [],
-"mistakes:n-ml-005": [],
-"mistakes:n-ml-012": [],
-"mistakes:n-ml-019": [],
-"mistakes:n-ml-026": [],
-"mistakes:n-mni-003": [],
-"mistakes:n-mni-010": [],
-"mistakes:n-mr-001": [],
-"mistakes:n-mr-008": [],
-"mistakes:n-mr-015": [],
-"mistakes:n-my-004": [],
-"mistakes:n-my-011": [],
-"mistakes:n-ne-002": [],
-"mistakes:n-ne-009": [],
-"mistakes:n-ne-016": [],
-"mistakes:n-or-005": [],
-"mistakes:n-or-012": [],
-"mistakes:n-pa-001": [],
-"mistakes:n-pa-008": [],
-"mistakes:n-pa-015": [],
-"mistakes:n-sat-004": [],
-"mistakes:n-sat-011": [],
-"mistakes:n-si-002": [],
-"mistakes:n-si-009": [],
-"mistakes:n-si-016": [],
-"mistakes:n-sw-007": [],
-"mistakes:n-sw-014": [],
-"mistakes:n-ta-005": [],
-"mistakes:n-ta-012": [],
-"mistakes:n-te-001": [],
-"mistakes:n-te-008": [],
-"mistakes:n-te-015": [],
-"mistakes:n-th-004": [],
-"mistakes:n-th-011": [],
-"mistakes:n-ur-002": [],
-"mistakes:n-ur-009": [],
-"mistakes:n-ur-016": [],
-"mistakes:n-vi-003": [],
-"mistakes:n-vi-010": [],
-"mistakes:n-zh-001": [],
-"mistakes:n-zh-008": [],
-"mistakes:n-zh-015": [],
-"mistakes:n-zht-02": [],
+"mistakes:n-ar-001": [],
+"mistakes:n-ar-008": [],
+"mistakes:n-ar-015": [],
+"mistakes:n-as-004": [],
+"mistakes:n-as-011": [],
+"mistakes:n-as-r02": [],
+"mistakes:n-bho-007": [],
+"mistakes:n-bho-014": [],
+"mistakes:n-bn-005": [],
+"mistakes:n-bn-012": [],
+"mistakes:n-en-001": [],
+"mistakes:n-en-008": [],
+"mistakes:n-en-015": [],
+"mistakes:n-en-022": [],
+"mistakes:n-en-029": [],
+"mistakes:n-en-036": [],
+"mistakes:n-en-043": [],
+"mistakes:n-en-050": [],
+"mistakes:n-en-057": [],
+"mistakes:n-en-fa-01": [],
+"mistakes:n-en-ne-01": [],
+"mistakes:n-en-th-01": [],
+"mistakes:n-fa-005": [],
+"mistakes:n-fa-012": [],
+"mistakes:n-gu-003": [],
+"mistakes:n-gu-010": [],
+"mistakes:n-gu-r01": [],
+"mistakes:n-hi-006": [],
+"mistakes:n-hi-013": [],
+"mistakes:n-hi-020": [],
+"mistakes:n-hi-027": [],
+"mistakes:n-hi-pa-01": [],
+"mistakes:n-id-005": [],
+"mistakes:n-id-012": [],
+"mistakes:n-id-aff-003": [],
+"mistakes:n-id-aff-010": [],
+"mistakes:n-km-007": [],
+"mistakes:n-km-014": [],
+"mistakes:n-kn-005": [],
+"mistakes:n-kn-012": [],
+"mistakes:n-kok-001": [],
+"mistakes:n-kok-008": [],
+"mistakes:n-kok-015": [],
+"mistakes:n-ks-006": [],
+"mistakes:n-mai-001": [],
+"mistakes:n-mai-008": [],
+"mistakes:n-mai-015": [],
+"mistakes:n-ml-006": [],
+"mistakes:n-ml-013": [],
+"mistakes:n-ml-020": [],
+"mistakes:n-ml-027": [],
+"mistakes:n-mni-004": [],
+"mistakes:n-mni-011": [],
+"mistakes:n-mr-002": [],
+"mistakes:n-mr-009": [],
+"mistakes:n-mr-016": [],
+"mistakes:n-my-005": [],
+"mistakes:n-my-012": [],
+"mistakes:n-ne-003": [],
+"mistakes:n-ne-010": [],
+"mistakes:n-ne-r01": [],
+"mistakes:n-or-006": [],
+"mistakes:n-or-013": [],
+"mistakes:n-pa-002": [],
+"mistakes:n-pa-009": [],
+"mistakes:n-pa-016": [],
+"mistakes:n-sat-005": [],
+"mistakes:n-sat-012": [],
+"mistakes:n-sd-003": [],
+"mistakes:n-sd-010": [],
+"mistakes:n-si-005": [],
+"mistakes:n-si-012": [],
+"mistakes:n-sw-003": [],
+"mistakes:n-sw-010": [],
+"mistakes:n-ta-001": [],
+"mistakes:n-ta-008": [],
+"mistakes:n-ta-015": [],
+"mistakes:n-te-004": [],
+"mistakes:n-te-011": [],
+"mistakes:n-te-r02": [],
+"mistakes:n-th-007": [],
+"mistakes:n-th-014": [],
+"mistakes:n-ur-005": [],
+"mistakes:n-ur-012": [],
+"mistakes:n-ur-r03": [],
+"mistakes:n-vi-006": [],
+"mistakes:n-vi-013": [],
+"mistakes:n-zh-004": [],
+"mistakes:n-zh-011": [],
+"mistakes:n-zh-018": [],
+"mistakes:n-zht-05": [],
 "mistakes:nope-not-a-page": [],
 "mistakes:playbook-all": [],
 "mistakes:playbook-learn": [],
@@ -5238,24 +5425,25 @@
 "mistakes:profile": [],
 "mistakes:secret-diary": [],
 "mistakes:two-pointers": [],
-"mistakes:v-hs-007": [],
-"mistakes:v-hs-014": [],
-"mistakes:v-hs-021": [],
-"mistakes:v-hs-028": [],
-"mistakes:v-web-005": [],
-"mistakes:v-web-012": [],
-"mistakes:v-web-019": [],
-"mistakes:v-yt-006": [],
-"mistakes:v-yt-013": [],
-"mistakes:v-yt-020": [],
-"mistakes:v-yt-027": [],
-"mistakes:v-yt-034": [],
-"mistakes:v-yt-041": [],
-"mistakes:v-yt-048": [],
-"mistakes:v-yt-055": [],
-"mistakes:v-yt-062": [],
-"mistakes:v-yt-069": [],
-"mistakes:v-yt-076": [],
+"mistakes:v-hs-003": [],
+"mistakes:v-hs-010": [],
+"mistakes:v-hs-017": [],
+"mistakes:v-hs-024": [],
+"mistakes:v-web-001": [],
+"mistakes:v-web-008": [],
+"mistakes:v-web-015": [],
+"mistakes:v-yt-002": [],
+"mistakes:v-yt-009": [],
+"mistakes:v-yt-016": [],
+"mistakes:v-yt-023": [],
+"mistakes:v-yt-030": [],
+"mistakes:v-yt-037": [],
+"mistakes:v-yt-044": [],
+"mistakes:v-yt-051": [],
+"mistakes:v-yt-058": [],
+"mistakes:v-yt-065": [],
+"mistakes:v-yt-072": [],
+"mistakes:v-yt-079": [],
 "mistakes:wiki-live": [],
 "neighbours:about": [],
 "neighbours:c-as-003": [],
@@ -5270,17 +5458,18 @@
 "neighbours:c-id-001": [],
 "neighbours:c-km-004": [],
 "neighbours:c-kok-003": [],
-"neighbours:c-ml-002": [],
-"neighbours:c-ml-009": [],
-"neighbours:c-mni-001": [],
-"neighbours:c-mr-004": [],
-"neighbours:c-ne-003": [],
-"neighbours:c-pa-002": [],
-"neighbours:c-si-001": [],
-"neighbours:c-sw-004": [],
-"neighbours:c-te-003": [],
-"neighbours:c-ur-002": [],
-"neighbours:c-zh-001": [],
+"neighbours:c-mai-002": [],
+"neighbours:c-ml-005": [],
+"neighbours:c-ml-012": [],
+"neighbours:c-mni-004": [],
+"neighbours:c-my-003": [],
+"neighbours:c-or-002": [],
+"neighbours:c-sat-001": [],
+"neighbours:c-sd-004": [],
+"neighbours:c-sw-003": [],
+"neighbours:c-te-002": [],
+"neighbours:c-ur-001": [],
+"neighbours:c-vi-004": [],
 "neighbours:health": [],
 "neighbours:hush": [],
 "neighbours:hush-c1": [],
@@ -5288,15 +5477,14 @@
 "neighbours:hush.slip": [],
 "neighbours:hush.sub": [],
 "neighbours:links-to-me": [],
-"neighbours:n-ar-002": [],
-"neighbours:n-ar-009": [],
-"neighbours:n-ar-016": [],
-"neighbours:n-as-005": [],
-"neighbours:n-as-012": [],
-"neighbours:n-bho-001": [],
-"neighbours:n-bho-008": [],
-"neighbours:n-bho-015": [],
-"neighbours:n-bn-006": [],
+"neighbours:n-ar-001": [],
+"neighbours:n-ar-008": [],
+"neighbours:n-ar-015": [],
+"neighbours:n-as-004": [],
+"neighbours:n-as-011": [],
+"neighbours:n-as-r02": [],
+"neighbours:n-bho-007": [],
+"neighbours:n-bho-014": [],
 "notes": [],
 "ph:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai": [],
 "ph:Goa trip ka budget kitna lagega": [],
@@ -5318,6 +5506,8 @@
 "ph:bonsai pruning schedule": [],
 "ph:bruttir form ot ki ki kagoj lagibo": [],
 "ph:cache that throws out the least recently used entry": [],
+"ph:chemistry imtihan kus bajah chu": [],
+"ph:chemistry jo imtihan kadahin aahe": [],
 "ph:college jawar metro r bus route ta ki": [],
 "ph:college wifi la register number username aa podanum": [],
 "ph:conditions for processes getting stuck waiting on each other forever": [],
@@ -5392,6 +5582,10 @@
 "ph:كم أجرة الباص إلى الجامعة في عمّان": [],
 "ph:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "ph:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
+"ph:کرکٹ ہُنٛد مشق چھ کمِس وقتہ": [],
+"ph:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ": [],
+"ph:ڪرڪيٽ جي مشق ڪڏهن ۽ ڪٿي ٿئي ٿي": [],
+"ph:ڪيمسٽري جو امتحان ڪهڙي ڏينهن ۽ ڪهڙي هال ۾ آهي": [],
 "ph:अंग्रेजी बाजबा मे संकोच कोना दूर करी": [],
 "ph:अंग्रेजी बोले में झिझक कइसे जाई": [],
 "ph:अक्टूबर 2025 मे टिकटक बारे मे की लिखलहुँ": [],
@@ -5578,6 +5772,15 @@
 "phon:cache that throws out the least recently used entry:4": [],
 "phon:cache that throws out the least recently used entry:5": [],
 "phon:cache that throws out the least recently used entry:6": [],
+"phon:chemistry imtihan kus bajah chu:0": [],
+"phon:chemistry imtihan kus bajah chu:1": [],
+"phon:chemistry imtihan kus bajah chu:2": [],
+"phon:chemistry imtihan kus bajah chu:3": [],
+"phon:chemistry imtihan kus bajah chu:4": [],
+"phon:chemistry jo imtihan kadahin aahe:0": [],
+"phon:chemistry jo imtihan kadahin aahe:1": [],
+"phon:chemistry jo imtihan kadahin aahe:2": [],
+"phon:chemistry jo imtihan kadahin aahe:3": [],
 "phon:college jawar metro r bus route ta ki:0": [],
 "phon:college jawar metro r bus route ta ki:1": [],
 "phon:college jawar metro r bus route ta ki:2": [],
@@ -5957,6 +6160,30 @@
 "phon:ماذا كتبت في أكتوبر 2025 عن الصيدلية:4": [],
 "phon:ماذا كتبت في أكتوبر 2025 عن الصيدلية:5": [],
 "phon:ماذا كتبت في أكتوبر 2025 عن الصيدلية:6": [],
+"phon:کرکٹ ہُنٛد مشق چھ کمِس وقتہ:0": [],
+"phon:کرکٹ ہُنٛد مشق چھ کمِس وقتہ:1": [],
+"phon:کرکٹ ہُنٛد مشق چھ کمِس وقتہ:2": [],
+"phon:کرکٹ ہُنٛد مشق چھ کمِس وقتہ:3": [],
+"phon:کرکٹ ہُنٛد مشق چھ کمِس وقتہ:4": [],
+"phon:کرکٹ ہُنٛد مشق چھ کمِس وقتہ:5": [],
+"phon:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ:0": [],
+"phon:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ:1": [],
+"phon:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ:2": [],
+"phon:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ:3": [],
+"phon:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ:4": [],
+"phon:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ:5": [],
+"phon:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ:6": [],
+"phon:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ:7": [],
+"phon:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ:8": [],
+"phon:ڪرڪيٽ جي مشق ڪڏهن ۽ ڪٿي ٿئي ٿي:0": [],
+"phon:ڪرڪيٽ جي مشق ڪڏهن ۽ ڪٿي ٿئي ٿي:1": [],
+"phon:ڪرڪيٽ جي مشق ڪڏهن ۽ ڪٿي ٿئي ٿي:2": [],
+"phon:ڪرڪيٽ جي مشق ڪڏهن ۽ ڪٿي ٿئي ٿي:3": [],
+"phon:ڪيمسٽري جو امتحان ڪهڙي ڏينهن ۽ ڪهڙي هال ۾ آهي:0": [],
+"phon:ڪيمسٽري جو امتحان ڪهڙي ڏينهن ۽ ڪهڙي هال ۾ آهي:1": [],
+"phon:ڪيمسٽري جو امتحان ڪهڙي ڏينهن ۽ ڪهڙي هال ۾ آهي:2": [],
+"phon:ڪيمسٽري جو امتحان ڪهڙي ڏينهن ۽ ڪهڙي هال ۾ آهي:3": [],
+"phon:ڪيمسٽري جو امتحان ڪهڙي ڏينهن ۽ ڪهڙي هال ۾ آهي:4": [],
 "phon:अंग्रेजी बाजबा मे संकोच कोना दूर करी:0": [],
 "phon:अंग्रेजी बाजबा मे संकोच कोना दूर करी:1": [],
 "phon:अंग्रेजी बाजबा मे संकोच कोना दूर करी:2": [],
@@ -6301,6 +6528,12 @@
 "phw:cache that throws out the least recently used entry:4": [],
 "phw:cache that throws out the least recently used entry:5": [],
 "phw:cache that throws out the least recently used entry:6": [],
+"phw:chemistry imtihan kus bajah chu:0": [],
+"phw:chemistry imtihan kus bajah chu:1": [],
+"phw:chemistry imtihan kus bajah chu:3": [],
+"phw:chemistry jo imtihan kadahin aahe:0": [],
+"phw:chemistry jo imtihan kadahin aahe:2": [],
+"phw:chemistry jo imtihan kadahin aahe:3": [],
 "phw:college jawar metro r bus route ta ki:0": [],
 "phw:college jawar metro r bus route ta ki:1": [],
 "phw:college jawar metro r bus route ta ki:2": [],
@@ -6560,6 +6793,21 @@
 "phw:ماذا كتبت في أكتوبر 2025 عن الصيدلية:3": [],
 "phw:ماذا كتبت في أكتوبر 2025 عن الصيدلية:4": [],
 "phw:ماذا كتبت في أكتوبر 2025 عن الصيدلية:6": [],
+"phw:کرکٹ ہُنٛد مشق چھ کمِس وقتہ:0": [],
+"phw:کرکٹ ہُنٛد مشق چھ کمِس وقتہ:1": [],
+"phw:کرکٹ ہُنٛد مشق چھ کمِس وقتہ:2": [],
+"phw:کرکٹ ہُنٛد مشق چھ کمِس وقتہ:4": [],
+"phw:کرکٹ ہُنٛد مشق چھ کمِس وقتہ:5": [],
+"phw:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ:0": [],
+"phw:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ:1": [],
+"phw:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ:2": [],
+"phw:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ:7": [],
+"phw:ڪرڪيٽ جي مشق ڪڏهن ۽ ڪٿي ٿئي ٿي:0": [],
+"phw:ڪرڪيٽ جي مشق ڪڏهن ۽ ڪٿي ٿئي ٿي:1": [],
+"phw:ڪيمسٽري جو امتحان ڪهڙي ڏينهن ۽ ڪهڙي هال ۾ آهي:0": [],
+"phw:ڪيمسٽري جو امتحان ڪهڙي ڏينهن ۽ ڪهڙي هال ۾ آهي:1": [],
+"phw:ڪيمسٽري جو امتحان ڪهڙي ڏينهن ۽ ڪهڙي هال ۾ آهي:2": [],
+"phw:ڪيمسٽري جو امتحان ڪهڙي ڏينهن ۽ ڪهڙي هال ۾ آهي:3": [],
 "phw:अंग्रेजी बाजबा मे संकोच कोना दूर करी:0": [],
 "phw:अंग्रेजी बाजबा मे संकोच कोना दूर करी:1": [],
 "phw:अंग्रेजी बाजबा मे संकोच कोना दूर करी:2": [],
@@ -6862,6 +7110,10 @@
 "c-kok-002",
 "c-kok-003",
 "c-kok-004",
+"c-ks-001",
+"c-ks-002",
+"c-ks-003",
+"c-ks-004",
 "c-mai-001",
 "c-mai-002",
 "c-mai-003",
@@ -6909,6 +7161,10 @@
 "c-sat-002",
 "c-sat-003",
 "c-sat-004",
+"c-sd-001",
+"c-sd-002",
+"c-sd-003",
+"c-sd-004",
 "c-si-001",
 "c-si-002",
 "c-si-003",
@@ -7246,6 +7502,18 @@
 "n-kok-014",
 "n-kok-015",
 "n-kok-016",
+"n-ks-001",
+"n-ks-002",
+"n-ks-003",
+"n-ks-004",
+"n-ks-005",
+"n-ks-006",
+"n-ks-007",
+"n-ks-008",
+"n-ks-009",
+"n-ks-010",
+"n-ks-011",
+"n-ks-012",
 "n-mai-001",
 "n-mai-002",
 "n-mai-003",
@@ -7412,6 +7680,18 @@
 "n-sat-014",
 "n-sat-015",
 "n-sat-016",
+"n-sd-001",
+"n-sd-002",
+"n-sd-003",
+"n-sd-004",
+"n-sd-005",
+"n-sd-006",
+"n-sd-007",
+"n-sd-008",
+"n-sd-009",
+"n-sd-010",
+"n-sd-011",
+"n-sd-012",
 "n-si-001",
 "n-si-002",
 "n-si-003",
@@ -7714,6 +7994,8 @@
 "problems:bonsai pruning schedule": [],
 "problems:bruttir form ot ki ki kagoj lagibo": [],
 "problems:cache that throws out the least recently used entry": [],
+"problems:chemistry imtihan kus bajah chu": [],
+"problems:chemistry jo imtihan kadahin aahe": [],
 "problems:college jawar metro r bus route ta ki": [],
 "problems:college wifi la register number username aa podanum": [],
 "problems:conditions for processes getting stuck waiting on each other forever": [],
@@ -7788,6 +8070,10 @@
 "problems:كم أجرة الباص إلى الجامعة في عمّان": [],
 "problems:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "problems:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
+"problems:کرکٹ ہُنٛد مشق چھ کمِس وقتہ": [],
+"problems:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ": [],
+"problems:ڪرڪيٽ جي مشق ڪڏهن ۽ ڪٿي ٿئي ٿي": [],
+"problems:ڪيمسٽري جو امتحان ڪهڙي ڏينهن ۽ ڪهڙي هال ۾ آهي": [],
 "problems:अंग्रेजी बाजबा मे संकोच कोना दूर करी": [],
 "problems:अंग्रेजी बोले में झिझक कइसे जाई": [],
 "problems:अक्टूबर 2025 मे टिकटक बारे मे की लिखलहुँ": [],
@@ -7908,47 +8194,51 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-ml-002": {
+"read:c-mai-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-ml-009": {
+"read:c-ml-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-mni-001": {
+"read:c-ml-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-mr-004": {
+"read:c-mni-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-ne-003": {
+"read:c-my-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-pa-002": {
+"read:c-or-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-si-001": {
+"read:c-sat-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-sw-004": {
+"read:c-sd-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-te-003": {
+"read:c-sw-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-ur-002": {
+"read:c-te-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-zh-001": {
+"read:c-ur-001": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:c-vi-004": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -7980,351 +8270,367 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ar-002": {
+"read:n-ar-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ar-009": {
+"read:n-ar-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ar-016": {
+"read:n-ar-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-as-005": {
+"read:n-as-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-as-012": {
+"read:n-as-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bho-001": {
+"read:n-as-r02": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bho-008": {
+"read:n-bho-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bho-015": {
+"read:n-bho-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bn-006": {
+"read:n-bn-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bn-013": {
+"read:n-bn-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-002": {
+"read:n-en-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-009": {
+"read:n-en-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-016": {
+"read:n-en-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-023": {
+"read:n-en-022": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-030": {
+"read:n-en-029": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-037": {
+"read:n-en-036": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-044": {
+"read:n-en-043": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-051": {
+"read:n-en-050": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-058": {
+"read:n-en-057": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-gu-01": {
+"read:n-en-fa-01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-or-01": {
+"read:n-en-ne-01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-ur-01": {
+"read:n-en-th-01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-fa-006": {
+"read:n-fa-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-fa-013": {
+"read:n-fa-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-gu-004": {
+"read:n-gu-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-gu-011": {
+"read:n-gu-010": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-gu-r02": {
+"read:n-gu-r01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-007": {
+"read:n-hi-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-014": {
+"read:n-hi-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-021": {
+"read:n-hi-020": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-028": {
+"read:n-hi-027": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-ur-01": {
+"read:n-hi-pa-01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-id-006": {
+"read:n-id-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-id-013": {
+"read:n-id-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-id-aff-004": {
+"read:n-id-aff-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-km-001": {
+"read:n-id-aff-010": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-km-008": {
+"read:n-km-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-km-015": {
+"read:n-km-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kn-006": {
+"read:n-kn-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kn-013": {
+"read:n-kn-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kok-002": {
+"read:n-kok-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kok-009": {
+"read:n-kok-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kok-016": {
+"read:n-kok-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mai-007": {
+"read:n-ks-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mai-014": {
+"read:n-mai-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-005": {
+"read:n-mai-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-012": {
+"read:n-mai-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-019": {
+"read:n-ml-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-026": {
+"read:n-ml-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mni-003": {
+"read:n-ml-020": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mni-010": {
+"read:n-ml-027": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mr-001": {
+"read:n-mni-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mr-008": {
+"read:n-mni-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mr-015": {
+"read:n-mr-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-my-004": {
+"read:n-mr-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-my-011": {
+"read:n-mr-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ne-002": {
+"read:n-my-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ne-009": {
+"read:n-my-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ne-016": {
+"read:n-ne-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-or-005": {
+"read:n-ne-010": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-or-012": {
+"read:n-ne-r01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-pa-001": {
+"read:n-or-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-pa-008": {
+"read:n-or-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-pa-015": {
+"read:n-pa-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-sat-004": {
+"read:n-pa-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-sat-011": {
+"read:n-pa-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-si-002": {
+"read:n-sat-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-si-009": {
+"read:n-sat-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-si-016": {
+"read:n-sd-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-sw-007": {
+"read:n-sd-010": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-sw-014": {
+"read:n-si-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ta-005": {
+"read:n-si-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ta-012": {
+"read:n-sw-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-te-001": {
+"read:n-sw-010": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-te-008": {
+"read:n-ta-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-te-015": {
+"read:n-ta-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-th-004": {
+"read:n-ta-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-th-011": {
+"read:n-te-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ur-002": {
+"read:n-te-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ur-009": {
+"read:n-te-r02": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ur-016": {
+"read:n-th-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-vi-003": {
+"read:n-th-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-vi-010": {
+"read:n-ur-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zh-001": {
+"read:n-ur-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zh-008": {
+"read:n-ur-r03": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zh-015": {
+"read:n-vi-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zht-02": {
+"read:n-vi-013": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-zh-004": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-zh-011": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-zh-018": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-zht-05": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -8360,75 +8666,79 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-007": {
+"read:v-hs-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-014": {
+"read:v-hs-010": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-021": {
+"read:v-hs-017": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-028": {
+"read:v-hs-024": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-web-005": {
+"read:v-web-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-web-012": {
+"read:v-web-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-web-019": {
+"read:v-web-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-006": {
+"read:v-yt-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-013": {
+"read:v-yt-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-020": {
+"read:v-yt-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-027": {
+"read:v-yt-023": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-034": {
+"read:v-yt-030": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-041": {
+"read:v-yt-037": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-048": {
+"read:v-yt-044": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-055": {
+"read:v-yt-051": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-062": {
+"read:v-yt-058": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-069": {
+"read:v-yt-065": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-076": {
+"read:v-yt-072": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:v-yt-079": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -8504,6 +8814,8 @@
 "related:bonsai pruning schedule": [],
 "related:bruttir form ot ki ki kagoj lagibo": [],
 "related:cache that throws out the least recently used entry": [],
+"related:chemistry imtihan kus bajah chu": [],
+"related:chemistry jo imtihan kadahin aahe": [],
 "related:college jawar metro r bus route ta ki": [],
 "related:college wifi la register number username aa podanum": [],
 "related:conditions for processes getting stuck waiting on each other forever": [],
@@ -8578,6 +8890,10 @@
 "related:كم أجرة الباص إلى الجامعة في عمّان": [],
 "related:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "related:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
+"related:کرکٹ ہُنٛد مشق چھ کمِس وقتہ": [],
+"related:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ": [],
+"related:ڪرڪيٽ جي مشق ڪڏهن ۽ ڪٿي ٿئي ٿي": [],
+"related:ڪيمسٽري جو امتحان ڪهڙي ڏينهن ۽ ڪهڙي هال ۾ آهي": [],
 "related:अंग्रेजी बाजबा मे संकोच कोना दूर करी": [],
 "related:अंग्रेजी बोले में झिझक कइसे जाई": [],
 "related:अक्टूबर 2025 मे टिकटक बारे मे की लिखलहुँ": [],
@@ -8658,7 +8974,7 @@
 [],
 []
 ],
-"stats": 916,
+"stats": 948,
 "title:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai": [
 [],
 []
@@ -8736,6 +9052,14 @@
 []
 ],
 "title:cache that throws out the least recently used entry": [
+[],
+[]
+],
+"title:chemistry imtihan kus bajah chu": [
+[],
+[]
+],
+"title:chemistry jo imtihan kadahin aahe": [
 [],
 []
 ],
@@ -9032,6 +9356,22 @@
 []
 ],
 "title:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [
+[],
+[]
+],
+"title:کرکٹ ہُنٛد مشق چھ کمِس وقتہ": [
+[],
+[]
+],
+"title:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ": [
+[],
+[]
+],
+"title:ڪرڪيٽ جي مشق ڪڏهن ۽ ڪٿي ٿئي ٿي": [
+[],
+[]
+],
+"title:ڪيمسٽري جو امتحان ڪهڙي ڏينهن ۽ ڪهڙي هال ۾ آهي": [
 [],
 []
 ],
@@ -9337,6 +9677,10 @@
 0.6931471805599453
 ],
 [
+"aahe",
+0.6931471805599453
+],
+[
 "about",
 0.6931471805599453
 ],
@@ -9418,6 +9762,10 @@
 ],
 [
 "bagge",
+0.6931471805599453
+],
+[
+"bajah",
 0.6931471805599453
 ],
 [
@@ -9633,6 +9981,10 @@
 0.6931471805599453
 ],
 [
+"chemistry",
+0.6931471805599453
+],
+[
 "cheyali",
 0.6931471805599453
 ],
@@ -9654,6 +10006,10 @@
 ],
 [
 "chongba",
+0.6931471805599453
+],
+[
+"chu",
 0.6931471805599453
 ],
 [
@@ -9989,6 +10345,10 @@
 0.6931471805599453
 ],
 [
+"imtihan",
+0.6931471805599453
+],
+[
 "innale",
 0.6931471805599453
 ],
@@ -10034,6 +10394,10 @@
 ],
 [
 "kachumbari",
+0.6931471805599453
+],
+[
+"kadahin",
 0.6931471805599453
 ],
 [
@@ -10202,6 +10566,10 @@
 ],
 [
 "kuhusu",
+0.6931471805599453
+],
+[
+"kus",
 0.6931471805599453
 ],
 [
@@ -11101,6 +11469,14 @@
 0.6931471805599453
 ],
 [
+"امتحان",
+0.6931471805599453
+],
+[
+"اهی",
+0.6931471805599453
+],
+[
 "اور",
 0.6931471805599453
 ],
@@ -11130,6 +11506,10 @@
 ],
 [
 "درباره",
+0.6931471805599453
+],
+[
+"دۅہ",
 0.6931471805599453
 ],
 [
@@ -11173,6 +11553,14 @@
 0.6931471805599453
 ],
 [
+"مشق",
+0.6931471805599453
+],
+[
+"منز",
+0.6931471805599453
+],
+[
 "میعاد",
 0.6931471805599453
 ],
@@ -11185,7 +11573,15 @@
 0.6931471805599453
 ],
 [
+"هال",
+0.6931471805599453
+],
+[
 "وفی",
+0.6931471805599453
+],
+[
+"وقتہ",
 0.6931471805599453
 ],
 [
@@ -11201,11 +11597,19 @@
 0.6931471805599453
 ],
 [
+"ٿئی",
+0.6931471805599453
+],
+[
 "چطور",
 0.6931471805599453
 ],
 [
 "چند",
+0.6931471805599453
+],
+[
+"ڏینهن",
 0.6931471805599453
 ],
 [
@@ -11221,11 +11625,51 @@
 0.6931471805599453
 ],
 [
+"کرکٹ",
+0.6931471805599453
+],
+[
+"کمس",
+0.6931471805599453
+],
+[
 "کنم",
 0.6931471805599453
 ],
 [
 "کیا",
+0.6931471805599453
+],
+[
+"کیمسٹری",
+0.6931471805599453
+],
+[
+"ڪرڪیٽ",
+0.6931471805599453
+],
+[
+"ڪهڙی",
+0.6931471805599453
+],
+[
+"ڪٿی",
+0.6931471805599453
+],
+[
+"ڪڏهن",
+0.6931471805599453
+],
+[
+"ڪیمسٽری",
+0.6931471805599453
+],
+[
+"ہال",
+0.6931471805599453
+],
+[
+"ہند",
 0.6931471805599453
 ],
 [
@@ -12347,6 +12791,8 @@
 "kw:bonsai pruning schedule": [],
 "kw:bruttir form ot ki ki kagoj lagibo": [],
 "kw:cache that throws out the least recently used entry": [],
+"kw:chemistry imtihan kus bajah chu": [],
+"kw:chemistry jo imtihan kadahin aahe": [],
 "kw:college jawar metro r bus route ta ki": [],
 "kw:college wifi la register number username aa podanum": [],
 "kw:conditions for processes getting stuck waiting on each other forever": [],
@@ -12421,6 +12867,10 @@
 "kw:كم أجرة الباص إلى الجامعة في عمّان": [],
 "kw:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "kw:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
+"kw:کرکٹ ہُنٛد مشق چھ کمِس وقتہ": [],
+"kw:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ": [],
+"kw:ڪرڪيٽ جي مشق ڪڏهن ۽ ڪٿي ٿئي ٿي": [],
+"kw:ڪيمسٽري جو امتحان ڪهڙي ڏينهن ۽ ڪهڙي هال ۾ آهي": [],
 "kw:अंग्रेजी बाजबा मे संकोच कोना दूर करी": [],
 "kw:अंग्रेजी बोले में झिझक कइसे जाई": [],
 "kw:अक्टूबर 2025 मे टिकटक बारे मे की लिखलहुँ": [],
@@ -12509,6 +12959,8 @@
 "ph:bonsai pruning schedule": [],
 "ph:bruttir form ot ki ki kagoj lagibo": [],
 "ph:cache that throws out the least recently used entry": [],
+"ph:chemistry imtihan kus bajah chu": [],
+"ph:chemistry jo imtihan kadahin aahe": [],
 "ph:college jawar metro r bus route ta ki": [],
 "ph:college wifi la register number username aa podanum": [],
 "ph:conditions for processes getting stuck waiting on each other forever": [],
@@ -12583,6 +13035,10 @@
 "ph:كم أجرة الباص إلى الجامعة في عمّان": [],
 "ph:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "ph:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
+"ph:کرکٹ ہُنٛد مشق چھ کمِس وقتہ": [],
+"ph:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ": [],
+"ph:ڪرڪيٽ جي مشق ڪڏهن ۽ ڪٿي ٿئي ٿي": [],
+"ph:ڪيمسٽري جو امتحان ڪهڙي ڏينهن ۽ ڪهڙي هال ۾ آهي": [],
 "ph:अंग्रेजी बाजबा मे संकोच कोना दूर करी": [],
 "ph:अंग्रेजी बोले में झिझक कइसे जाई": [],
 "ph:अक्टूबर 2025 मे टिकटक बारे मे की लिखलहुँ": [],
@@ -12769,6 +13225,15 @@
 "phon:cache that throws out the least recently used entry:4": [],
 "phon:cache that throws out the least recently used entry:5": [],
 "phon:cache that throws out the least recently used entry:6": [],
+"phon:chemistry imtihan kus bajah chu:0": [],
+"phon:chemistry imtihan kus bajah chu:1": [],
+"phon:chemistry imtihan kus bajah chu:2": [],
+"phon:chemistry imtihan kus bajah chu:3": [],
+"phon:chemistry imtihan kus bajah chu:4": [],
+"phon:chemistry jo imtihan kadahin aahe:0": [],
+"phon:chemistry jo imtihan kadahin aahe:1": [],
+"phon:chemistry jo imtihan kadahin aahe:2": [],
+"phon:chemistry jo imtihan kadahin aahe:3": [],
 "phon:college jawar metro r bus route ta ki:0": [],
 "phon:college jawar metro r bus route ta ki:1": [],
 "phon:college jawar metro r bus route ta ki:2": [],
@@ -13148,6 +13613,30 @@
 "phon:ماذا كتبت في أكتوبر 2025 عن الصيدلية:4": [],
 "phon:ماذا كتبت في أكتوبر 2025 عن الصيدلية:5": [],
 "phon:ماذا كتبت في أكتوبر 2025 عن الصيدلية:6": [],
+"phon:کرکٹ ہُنٛد مشق چھ کمِس وقتہ:0": [],
+"phon:کرکٹ ہُنٛد مشق چھ کمِس وقتہ:1": [],
+"phon:کرکٹ ہُنٛد مشق چھ کمِس وقتہ:2": [],
+"phon:کرکٹ ہُنٛد مشق چھ کمِس وقتہ:3": [],
+"phon:کرکٹ ہُنٛد مشق چھ کمِس وقتہ:4": [],
+"phon:کرکٹ ہُنٛد مشق چھ کمِس وقتہ:5": [],
+"phon:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ:0": [],
+"phon:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ:1": [],
+"phon:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ:2": [],
+"phon:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ:3": [],
+"phon:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ:4": [],
+"phon:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ:5": [],
+"phon:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ:6": [],
+"phon:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ:7": [],
+"phon:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ:8": [],
+"phon:ڪرڪيٽ جي مشق ڪڏهن ۽ ڪٿي ٿئي ٿي:0": [],
+"phon:ڪرڪيٽ جي مشق ڪڏهن ۽ ڪٿي ٿئي ٿي:1": [],
+"phon:ڪرڪيٽ جي مشق ڪڏهن ۽ ڪٿي ٿئي ٿي:2": [],
+"phon:ڪرڪيٽ جي مشق ڪڏهن ۽ ڪٿي ٿئي ٿي:3": [],
+"phon:ڪيمسٽري جو امتحان ڪهڙي ڏينهن ۽ ڪهڙي هال ۾ آهي:0": [],
+"phon:ڪيمسٽري جو امتحان ڪهڙي ڏينهن ۽ ڪهڙي هال ۾ آهي:1": [],
+"phon:ڪيمسٽري جو امتحان ڪهڙي ڏينهن ۽ ڪهڙي هال ۾ آهي:2": [],
+"phon:ڪيمسٽري جو امتحان ڪهڙي ڏينهن ۽ ڪهڙي هال ۾ آهي:3": [],
+"phon:ڪيمسٽري جو امتحان ڪهڙي ڏينهن ۽ ڪهڙي هال ۾ آهي:4": [],
 "phon:अंग्रेजी बाजबा मे संकोच कोना दूर करी:0": [],
 "phon:अंग्रेजी बाजबा मे संकोच कोना दूर करी:1": [],
 "phon:अंग्रेजी बाजबा मे संकोच कोना दूर करी:2": [],
@@ -13492,6 +13981,12 @@
 "phw:cache that throws out the least recently used entry:4": [],
 "phw:cache that throws out the least recently used entry:5": [],
 "phw:cache that throws out the least recently used entry:6": [],
+"phw:chemistry imtihan kus bajah chu:0": [],
+"phw:chemistry imtihan kus bajah chu:1": [],
+"phw:chemistry imtihan kus bajah chu:3": [],
+"phw:chemistry jo imtihan kadahin aahe:0": [],
+"phw:chemistry jo imtihan kadahin aahe:2": [],
+"phw:chemistry jo imtihan kadahin aahe:3": [],
 "phw:college jawar metro r bus route ta ki:0": [],
 "phw:college jawar metro r bus route ta ki:1": [],
 "phw:college jawar metro r bus route ta ki:2": [],
@@ -13751,6 +14246,21 @@
 "phw:ماذا كتبت في أكتوبر 2025 عن الصيدلية:3": [],
 "phw:ماذا كتبت في أكتوبر 2025 عن الصيدلية:4": [],
 "phw:ماذا كتبت في أكتوبر 2025 عن الصيدلية:6": [],
+"phw:کرکٹ ہُنٛد مشق چھ کمِس وقتہ:0": [],
+"phw:کرکٹ ہُنٛد مشق چھ کمِس وقتہ:1": [],
+"phw:کرکٹ ہُنٛد مشق چھ کمِس وقتہ:2": [],
+"phw:کرکٹ ہُنٛد مشق چھ کمِس وقتہ:4": [],
+"phw:کرکٹ ہُنٛد مشق چھ کمِس وقتہ:5": [],
+"phw:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ:0": [],
+"phw:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ:1": [],
+"phw:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ:2": [],
+"phw:کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ:7": [],
+"phw:ڪرڪيٽ جي مشق ڪڏهن ۽ ڪٿي ٿئي ٿي:0": [],
+"phw:ڪرڪيٽ جي مشق ڪڏهن ۽ ڪٿي ٿئي ٿي:1": [],
+"phw:ڪيمسٽري جو امتحان ڪهڙي ڏينهن ۽ ڪهڙي هال ۾ آهي:0": [],
+"phw:ڪيمسٽري جو امتحان ڪهڙي ڏينهن ۽ ڪهڙي هال ۾ آهي:1": [],
+"phw:ڪيمسٽري جو امتحان ڪهڙي ڏينهن ۽ ڪهڙي هال ۾ آهي:2": [],
+"phw:ڪيمسٽري جو امتحان ڪهڙي ڏينهن ۽ ڪهڙي هال ۾ آهي:3": [],
 "phw:अंग्रेजी बाजबा मे संकोच कोना दूर करी:0": [],
 "phw:अंग्रेजी बाजबा मे संकोच कोना दूर करी:1": [],
 "phw:अंग्रेजी बाजबा मे संकोच कोना दूर करी:2": [],

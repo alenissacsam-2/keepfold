@@ -37,6 +37,8 @@ CODES = (
     "kok",
     "mni",
     "sat",
+    "sd",
+    "ks",
 )
 
 # per language and kind: (script text, roman text or None); a roman half the pack has no words
@@ -288,7 +290,30 @@ FORM = {
 
 # what a pack leaves out because no source gave it (Santali: only words found in Wikipedia's tables,
 # Wiktionary and CLDR are in the pack, and none of those has these)
-LACKS = {"sat": ("frames", "watch"), "mni": ("watch",)}  # no sourced word for these
+# (Kashmiri: CLDR 49 has only an English placeholder for "n ago"; no source had frames or watch)
+LACKS = {"sat": ("frames", "watch"), "mni": ("watch",), "ks": ("frames", "watch")}
+
+# Sindhi (sd) and Kashmiri (ks), in Arabic script: gated by their own letters and markers, so each
+# made-up line holds one. Kashmiri has no frames, no watch form, no roman words and no "n ago"
+# template (CLDR 49 gives only an English placeholder), so those halves are None.
+YESTERDAY |= {"sd": ("ڪالهه", None), "ks": ("راتھ", None)}
+TOMORROW |= {"sd": ("سڀاڻي", None), "ks": ("پگاہ", None)}
+THIS_WEEK |= {"sd": ("هن هفتي", None), "ks": ("یٕہ ہفتہ کٲشُر", None)}
+THREE_DAYS_AGO |= {"sd": ("3 ڏينهن پهرين", None), "ks": (None, None)}
+TOPIC |= {
+    "sd": (("منهنجو فزڪس نوٽ ڪٿي آهي", ["فزڪس", "نوٽ"]), None),
+    "ks": (("فزکس نوٹ کیاہ", ["فزکس", "نوٹ"]), None),
+}
+FRAME |= {"sd": (("مون کي ٻڌاءِ فزڪس نوٽ", ["فزڪس", "نوٽ"]), None), "ks": (None, None)}
+NEGATED |= {
+    "sd": (("مان روز ڪتاب پڙهان ٿو", "ناهي"), None),
+    "ks": (("بہ چھس کٲشُر", "نہ"), None),
+}
+WATCH |= {"sd": ("ڪالهه مون ڇا ڏٺو", None), "ks": (None, None)}
+FORM |= {
+    "sd": (("مون ڪتاب پڙهيو", "sd-arab"), None),
+    "ks": (("بہ چھس کٲشُر", "ks-arab"), None),
+}
 
 
 def halves(table: dict) -> list:

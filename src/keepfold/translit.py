@@ -583,8 +583,15 @@ ARABIC_MARK = "1"
 KEY_MIN = 3  # a shorter key meets too many words
 # Latin words of 4+ letters in the bench vocabulary merge 12 true and 6 false, 3 letters ~1/3 true
 KEY_SURE = 4
-URDU = re.compile("[ٹڈڑںھہےۃ]")  # letters Arabic and Persian never write: the page gate
-ARABIC_WORD = re.compile("[ء-غف-يٱ-ۓ]+")
+# Sindhi's and Kashmiri's own letters. No Arabic, Persian or Urdu text holds one, and a page or
+# query in either language is gated and keyed as an Urdu one is (`URDU`): its words meet `KEY_MARK`
+# keys, and no `ARABIC_MARK` ones.
+_SINDHI, _KASHMIRI = langpack.OWN_LETTERS["sd"], langpack.OWN_LETTERS["ks"]
+SINDHI = re.compile(f"[{_SINDHI}]")
+KASHMIRI = re.compile(f"[{_KASHMIRI}]")
+# letters Arabic and Persian never write: Urdu's, Sindhi's and Kashmiri's; the page gate
+URDU = re.compile(f"[ٹڈڑںھہےۃ{_SINDHI}{_KASHMIRI}]")
+ARABIC_WORD = re.compile("[ؠ-غف-يٱ-ۓ]+")  # from U+0620, Kashmiri's yeh
 _ARABIC = {
     c: reading
     for letters, reading in (
@@ -617,11 +624,55 @@ _ARABIC = {
         ("ہه", "h"),
     )
     for c in letters
-}  # any other letter (ain, hamza, Sindhi and Pashto letters) reads as nothing
+}  # any other letter (ain, hamza, Pashto letters) reads as nothing
+# Sindhi: the letter plus h for the aspirates and breathy letters (Wikipedia "Sindhi alphabet", IPA
+# column), the implosives ٻ ڏ ڄ ڳ as the plain stops, ڃ ny, ڱ ng, ڙ r. Kashmiri: each vowel letter
+# one vowel (Wikipedia "Kashmiri alphabet", Wiktionary Module:ks-translit); a vowel after the
+# first letter does not count in a key. Their vowel signs ٔ ٕ ٖ ٗ ٚ ٛ ٟ are dropped by textnorm.
+_ARABIC |= {
+    c: reading
+    for letters, reading in (
+        ("ٻ", "b"),
+        ("ڀ", "bh"),
+        ("ٺٿ", "th"),
+        ("ٽ", "t"),
+        ("ڄ", "j"),
+        ("ڃ", "ny"),
+        ("ڇ", "chh"),
+        ("ڊڏ", "d"),
+        ("ڌڍ", "dh"),
+        ("ڙ", "r"),
+        ("ڦ", "ph"),
+        ("ڪ", "k"),
+        ("ڳ", "g"),
+        ("ڱ", "ng"),
+        ("ڻ", "n"),
+        ("ڽ", "a"),
+        ("ٲ", "a"),
+        ("ٳ", "u"),
+        ("ۄۆ", "o"),
+        ("ێ", "e"),
+        ("ۍ", "i"),
+        ("ؠ", "y"),
+    )
+    for c in letters
+}
+_READINGS = {"": _ARABIC, "sd": _ARABIC, "ks": {**_ARABIC, "ژ": "z|ts"}}  # by `arabic_mode`
 _VOWELS_AFTER_FIRST = str.maketrans("", "", "aeiouyv")
 
 
-def _reading(c: str, i: int, last: bool) -> str:
+def arabic_mode(text: str) -> str:
+    """How a page's or query's Arabic-script words are read: "sd" when it holds a Sindhi letter,
+    "ks" for a Kashmiri one (both: "ks"), else "". The mode adds readings, never takes one away:
+    a Sindhi ه after a letter is "h" (breathy: گه gh, ڏينهن dinh) as well as "ah", and a Kashmiri
+    ژ is "ts" as well as "z"; so a word typed without a letter of its language, in a query, still
+    meets the page's keys. shortcut: ک plus ش reads "ksh", which `fold` makes x, so کشمیر keys
+    "xmr" and a Latin "kashmir" misses it (Urdu does too); the rule is shared, change it with
+    its tests."""
+    return "ks" if KASHMIRI.search(text) else "sd" if SINDHI.search(text) else ""
+
+
+def _reading(c: str, i: int, last: bool, mode: str = "") -> str:
     """One Urdu letter's reading, `i` letters into its word. و and ی are a consonant first and a
     vowel after; ہ and ح after the first letter read "ah", a final ہ "a": a plain "h" after a
     consonant would be dropped by `fold` (نہاری is nhr, not nr)."""
@@ -630,15 +681,23 @@ def _reading(c: str, i: int, last: bool) -> str:
     if c == "ی":
         return "i" if i else "y"
     if i and c in "ہهح":
-        return "a" if last and c != "ح" else "ah"
-    return _ARABIC.get(c, "")
+        return _h_reading(c, last, mode)
+    return _READINGS[mode].get(c, "")
 
 
-def _arabic_readings(w: str) -> list[str]:
-    """The Latin readings of an Urdu word (several when a letter has two sounds)."""
+def _h_reading(c: str, last: bool, mode: str) -> str:
+    """ہ ه ح after a word's first letter; Sindhi's ه also follows its breathy letters (گه)."""
+    if mode and c == "ه" and not last:
+        return "h|ah"
+    return "a" if last and c != "ح" else "ah"
+
+
+def _arabic_readings(w: str, mode: str = "") -> list[str]:
+    """The Latin readings of an Urdu word (several when a letter has two sounds); `mode` as in
+    `arabic_mode`."""
     out = [""]
     for i, c in enumerate(w):
-        out = [o + r for o in out for r in _reading(c, i, i == len(w) - 1).split("|")]
+        out = [o + r for o in out for r in _reading(c, i, i == len(w) - 1, mode).split("|")]
     return out
 
 
@@ -651,9 +710,10 @@ def cons_key(skel: str) -> str:
 
 
 @functools.lru_cache(maxsize=1 << 16)
-def arabic_keys(w: str) -> tuple[str, ...]:
-    """The distinct keys of KEY_MIN+ letters of an Urdu word (one per reading)."""
-    keys = dict.fromkeys(cons_key(fold(r)) for r in _arabic_readings(w))
+def arabic_keys(w: str, mode: str = "") -> tuple[str, ...]:
+    """The distinct keys of KEY_MIN+ letters of an Urdu word (one per reading); `mode` as in
+    `arabic_mode`: a page's, never a query word's, which the page's extra readings meet."""
+    keys = dict.fromkeys(cons_key(fold(r)) for r in _arabic_readings(w, mode))
     return tuple(k for k in keys if len(k) >= KEY_MIN)
 
 
@@ -703,7 +763,8 @@ def _roman_key(w: bytes) -> str:
 
 
 def _urdu_keys(s: str) -> str:
-    return " ".join(KEY_MARK + k for w in ARABIC_WORD.findall(s) for k in arabic_keys(w))
+    mode = arabic_mode(s)
+    return " ".join(KEY_MARK + k for w in ARABIC_WORD.findall(s) for k in arabic_keys(w, mode))
 
 
 def arabic_forms(w: str) -> list[str]:
