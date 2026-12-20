@@ -1,6 +1,6 @@
 {
   "name": "keepfold-client",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "private": true,
   "description": "A small TypeScript client for the Keepfold team server's REST API (fetch only, no runtime dependencies).",
   "type": "module",

@@ -2,6 +2,40 @@
 
 All notable changes to Keepfold are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.11.0] - 2026-12-21
+
+Everything since 0.10.0 (released 18 December 2026). [Release page](https://github.com/alenissacsam-2/keepfold/releases/tag/v0.11.0)
+
+### Added
+
+- The whole app has a new design. A sidebar on a computer and a tab bar on a phone take you between pages, and a You sheet holds your settings, the private switch and the language. Menus, bars and dialogs float over the page as glass, and the sky behind the app follows the sun.
+- Every page is rebuilt on the new design. Home asks you one Needs you question at a time and has a box that asks and keeps. Needs you is a queue with a card beside it. Today's wrap-up shows your day by the hour. Study has scenario chips, a readiness gauge, your topics, your week and your mistakes. Chat is rebuilt and says what each setting really is. Vault & Settings has a page for each part, and Help sits on its home page.
+- The mascot is alive. It breathes, blinks, glances at your pointer and follows it a little. Tap it and it squishes and hops, and you can pet it. It looks hungry when the box is empty, yawns when you have been away and rests at night. It keeps a fold, listens while you type and fidgets now and then. Fidgeting is on by default and can be turned off. All its sounds are made in the app, and Sound has an Off choice. Everything pauses when you cannot see it or when your device asks for less motion.
+- The Brain has a night look, now its default: a near-black stage, a brain of points with folds, a galaxy of topics with stars, a haze and a turning box at its centre. Point at a page and its links draw out as rays. Hub pages are named on the stage, and a serif title sits above it with your real counts.
+- A full view of the Brain fills the window. Press E or use its button. It has a search at the top and the filters in a drawer.
+- A Memory lens in Brain (key R) glows each concept by how well you remember it today. A concept with no review yet shows a hollow ring.
+- Brain has a Quality choice in Look (Low, Balanced or High) and 14 looks, Night first.
+- Search reads more languages. Persian, Sinhala, Swahili, Indonesian, Vietnamese, Gujarati, Kannada, Odia, Punjabi, Assamese, Bhojpuri, Maithili, Konkani, Dogri, Bodo, Sanskrit, Manipuri (Meitei Mayek), Santali (Ol Chiki), Sindhi and Kashmiri get word lists. They are machine drafts that no native speaker has checked yet, and each list is read only for text in its own language, so English, Hindi and Malayalam search are unchanged. A word inside a Thai, Lao, Khmer or Burmese run is found, though those scripts put no spaces between words.
+- Words typed in Latin letters find notes in the original script for more languages: Sinhala (Singlish), Persian and Arabic (Finglish and Arabizi), Manipuri, Santali, Sindhi and Kashmiri, and Roman Urdu both ways. A query in romanised Hindi, Bengali, Tamil, Telugu and other Indian languages reads its dates and counts, such as "pichle hafte" or "kal".
+- A digit in any script finds the same number in another: 5 finds ५ ৫ ௫ ٥ ۵, and 1403 finds ۱۴۰۳.
+- Burmese notes written in Zawgyi are stored as Unicode, and a Zawgyi query is converted, so both find each other.
+- Indonesian words meet their roots in a search, so "belajar mesin" finds "pembelajaran mesin".
+
+### Changed
+
+- The Brain galaxy packs its systems closer and shows small topics with rings. The camera fits the stage it is in, so the full view shows the whole brain and galaxy on a phone too. Labels keep off the stage title.
+- Copied Study prompts hold only ids, fixed text or your own words.
+- Chat's Nothing left this computer line follows the record of what was sent out.
+- Zawgyi conversion is 4 to 8 times faster, with the same output.
+
+### Fixed
+
+- In the desktop app you can select text in the main window, and the quick capture box moves only when you drag its header. The title bar takes the colour of the sky.
+- The Brain galaxy no longer draws a white blob beside the biggest topic or a white ring near the centre, and a sun has no ring round it.
+- A blank Brain name shows Your Keepfold.
+- Persian and Arabic pages keep to their own keys, so an Urdu-only letter in a query never meets them.
+- A Bhojpuri word no longer changes how Hindi, Marathi or Nepali text is read.
+
 ## [0.10.0] - 2026-12-18
 
 Everything since 0.9.0 (released 4 December 2026). [Release page](https://github.com/alenissacsam-2/keepfold/releases/tag/v0.10.0)
