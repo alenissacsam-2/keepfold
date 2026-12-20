@@ -360,7 +360,7 @@ def test_reduced_motion_a_tap_swaps_the_expression_and_plays_the_sound_with_no_m
                 f"getComputedStyle(document.querySelector('{PET} .mascot .glad')).opacity === '1'",
                 face,
             ),
-            {"ev": "window.__ac"},
+            until("window.__ac >= 1", "window.__ac"),
             until(f"!{REACT}", face),
             {"ev": face},
         ],

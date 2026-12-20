@@ -103,14 +103,76 @@ export function useRandomTimer(on: boolean, range: [number, number], fire: () =>
 }
 
 const set = (el: Element, name: string, value: number) => (el as SVGElement).style.setProperty(name, value.toFixed(2));
-const clear = (el: Element, ...names: string[]) => names.forEach((n) => (el as SVGElement).style.removeProperty(n));
 const finePointer = () => matchMedia('(pointer: fine)').matches;
+type Point = [number, number];
+/** Turns the mascot toward a point (viewport px); `eyes` puts the pupils somewhere else than straight at it. */
+type Lean = (at: Point, eyes?: Point) => void;
+
+function makeLean(el: SVGSVGElement, full: boolean, curious: boolean): Lean {
+  return (at, eyes) => {
+    const r = el.getBoundingClientRect();
+    const [dx, dy] = [at[0] - (r.left + r.width / 2), at[1] - (r.top + r.height / 2)];
+    const [x, y] = eyes ?? gaze(dx, dy);
+    set(el, '--gx', x);
+    set(el, '--gy', y);
+    if (!full) return; // the eye crops only move their eyes
+    set(el, '--tilt', tilt(dx));
+    set(el, '--curious', curious ? crack(Math.hypot(dx, dy)) : 0);
+  };
+}
+
+/** Follow `event` (the pointer, or a drag over the page): one frame for a burst of events. Returns the cleanup. */
+function followPoint(event: 'pointermove' | 'dragover', lean: Lean, moved: { at: number }) {
+  let frame = 0, at: Point = [0, 0];
+  const frameOf = () => {
+    frame = 0;
+    lean(at);
+  };
+  const aim = (e: Event) => {
+    at = [(e as PointerEvent).clientX, (e as PointerEvent).clientY];
+    moved.at = performance.now();
+    if (!frame) frame = requestAnimationFrame(frameOf);
+  };
+  const capture = event === 'dragover'; // a drag's events are caught before the page's own drop zones see them
+  document.addEventListener(event, aim, { passive: true, capture });
+  return () => {
+    document.removeEventListener(event, aim, { capture });
+    cancelAnimationFrame(frame);
+  };
+}
+
+/** The eyes go left to right as the text typed in the Ask bar grows, and the box leans toward the field. */
+function followTyping(lean: Lean) {
+  const typed = () => {
+    const { len, at } = typing.get();
+    if (at) lean(at, typedGaze(len));
+  };
+  typed();
+  return typing.sub(typed);
+}
+
+/** A glance every so often while the pointer has rested (always, with no fine pointer). Returns the cleanup. */
+function glanceAbout(el: SVGSVGElement, moved: { at: number }) {
+  let t = 0;
+  const next = () => {
+    t = window.setTimeout(() => {
+      if (performance.now() - moved.at >= GLANCE_AFTER_MS || !finePointer()) {
+        const [x, y] = glanceTarget();
+        set(el, '--gx', x);
+        set(el, '--gy', y);
+        set(el, '--tilt', 0);
+      }
+      next();
+    }, wait(GLANCE_MS));
+  };
+  next();
+  return () => clearTimeout(t);
+}
 
 /**
- * Where the mascot looks, and how it leans. ONE requestAnimationFrame at a time, for whichever of three things is
- * in charge: the pointer (eyes, a turn of the box, the lid's curious crack), a drag (it looks at the drag), or typing
- * in the Ask bar (the eyes go left to right as the text grows, the box leans toward the field). With the pointer
- * still for a while, or no fine pointer at all, it glances about by itself. It writes --gx --gy --tilt --curious.
+ * Where the mascot looks, and how it leans: whichever of the pointer, a drag over the page, or typing in the Ask bar
+ * is in charge, with ONE requestAnimationFrame at a time. With the pointer still for a while it glances about by itself.
+ * It writes --gx --gy --tilt --curious on the <svg> and takes them all back when it stops.
  */
 export function useLook(ref: RefObject<SVGSVGElement | null>, on: boolean, glances: boolean, full: boolean) {
   const mood = useMood();
@@ -119,63 +181,13 @@ export function useLook(ref: RefObject<SVGSVGElement | null>, on: boolean, glanc
   useEffect(() => {
     const el = ref.current;
     if (!el || !on) return undefined;
-    let frame = 0, px = 0, py = 0, moved = -Infinity;
-    const centre = () => {
-      const r = el.getBoundingClientRect();
-      return [r.left + r.width / 2, r.top + r.height / 2];
-    };
-    const lean = (target: [number, number], eyes?: [number, number]) => {
-      const [cx, cy] = centre();
-      const [dx, dy] = [target[0] - cx, target[1] - cy];
-      const [x, y] = eyes ?? gaze(dx, dy);
-      set(el, '--gx', x);
-      set(el, '--gy', y);
-      if (!full) return;
-      set(el, '--tilt', tilt(dx));
-      set(el, '--curious', mode === 'point' ? crack(Math.hypot(dx, dy)) : 0);
-    };
-    const frameOf = () => {
-      frame = 0;
-      lean([px, py]);
-    };
-    const aim = (e: PointerEvent | DragEvent) => {
-      px = e.clientX;
-      py = e.clientY;
-      moved = performance.now();
-      if (!frame) frame = requestAnimationFrame(frameOf);
-    };
-    const offs: Array<() => void> = [];
-    if (mode === 'type') {
-      const typed = () => {
-        const { len, at } = typing.get();
-        if (at) lean(at, typedGaze(len));
-      };
-      typed();
-      offs.push(typing.sub(typed));
-    } else {
-      const event = mode === 'drag' ? 'dragover' : 'pointermove';
-      document.addEventListener(event, aim as EventListener, { passive: true, capture: mode === 'drag' });
-      offs.push(() => document.removeEventListener(event, aim as EventListener, { capture: mode === 'drag' }));
-    }
-    let glance = 0;
-    const glanceLater = () => {
-      glance = window.setTimeout(() => {
-        const rested = performance.now() - moved >= GLANCE_AFTER_MS;
-        if (mode === 'point' && (rested || !finePointer())) {
-          const [x, y] = glanceTarget();
-          set(el, '--gx', x);
-          set(el, '--gy', y);
-          set(el, '--tilt', 0);
-        }
-        glanceLater();
-      }, wait(GLANCE_MS));
-    };
-    if (glances && mode === 'point') glanceLater();
+    const moved = { at: -Infinity };
+    const lean = makeLean(el, full, mode === 'point');
+    const stops = [mode === 'type' ? followTyping(lean) : followPoint(mode === 'drag' ? 'dragover' : 'pointermove', lean, moved)];
+    if (glances && mode === 'point') stops.push(glanceAbout(el, moved));
     return () => {
-      offs.forEach((off) => off());
-      clearTimeout(glance);
-      cancelAnimationFrame(frame);
-      clear(el, '--gx', '--gy', '--tilt', '--curious');
+      stops.forEach((stop) => stop());
+      for (const name of ['--gx', '--gy', '--tilt', '--curious']) el.style.removeProperty(name);
     };
   }, [ref, on, glances, full, mode]);
 }
@@ -185,7 +197,7 @@ export function useLook(ref: RefObject<SVGSVGElement | null>, on: boolean, glanc
 export type Reaction = 'hop' | 'flustered' | 'stretch' | 'chomp' | 'glad';
 /** How long each reaction keeps its attribute (and so its expression), ms. */
 const REACTION_MS: Record<Reaction, number> = { hop: 1000, flustered: FLUSTER_MS, stretch: 1600, chomp: 1100, glad: 900 };
-export const YAWN_MS = 1800;
+const YAWN_MS = 1800;
 
 /**
  * The mascot's answer to touch. Attributes are written on the <svg> directly (data-press while held, data-react for

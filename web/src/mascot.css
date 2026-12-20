@@ -13,7 +13,7 @@
 }
 /* the box's own fill: a touch brighter than the page in the light theme (the face tone leaning to the flap's ivory),
    so the lid reads at every angle; the dark theme keeps the art's face tone */
-.mascot { --mk-box: color-mix(in srgb, var(--mk-face) 40%, var(--mk-flap)); }
+.mascot { --mk-box: color-mix(in srgb, var(--mk-face) 25%, var(--mk-flap)); }
 [data-theme="dark"] .mascot { --mk-box: var(--mk-face); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mascot { --mk-box: var(--mk-face); } }
 .mk-fill-ink { fill: var(--mk-ink); }
