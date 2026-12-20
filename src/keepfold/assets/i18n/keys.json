@@ -9347,15 +9347,6 @@
     ],
     "plural": false
   },
-  "Off (the default): the mascot only blinks and looks around. On: now and then it makes a small move.": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/screens/vault.tsx"
-    ],
-    "plural": false
-  },
   "Off while reduced motion is on": {
     "where": [
       "dash"
@@ -9403,6 +9394,15 @@
     "plural": false
   },
   "On (the default): each session is saved as a git commit you can undo. Off: no new history is kept and undo is off; history already there is left as it is.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/vault.tsx"
+    ],
+    "plural": false
+  },
+  "On (the default): now and then the mascot makes a small move. Off: it only blinks and looks around.": {
     "where": [
       "app"
     ],
