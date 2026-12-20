@@ -675,3 +675,18 @@
 {"id": "q-sa-13", "q": "भ्रातुः साक्षात्कारः कुत्र अस्ति", "lang": "sa", "script": "deva", "type": "topic", "rel": {"n-sa-014": 2}}
 {"id": "q-sa-14", "q": "ग्रन्थालये विलम्बेन पुस्तकं प्रत्यर्पिते दण्डः कियान्", "lang": "sa", "script": "deva", "type": "topic", "rel": {"n-sa-012": 2}}
 {"id": "q-sa-15", "q": "क्रिकेटक्रीडा जर्सी पादत्राणम्", "lang": "sa", "script": "deva", "type": "topic", "rel": {"n-sa-010": 2}}
+{"id": "q-mnib-01", "q": "ফিজিক্স প্র্যাক্টিকাল শগোলশেন", "lang": "mni", "script": "beng", "type": "topic", "rel": {"n-mnib-001": 2}}
+{"id": "q-mnib-02", "q": "হোস্টেল মেস ফি নোংমাইজিং", "lang": "mni", "script": "beng", "type": "topic", "rel": {"n-mnib-002": 2}}
+{"id": "q-mnib-03", "q": "লাইব্রেরি কার্ড ফটো", "lang": "mni", "script": "beng", "type": "topic", "rel": {"n-mnib-003": 2}}
+{"id": "q-mnib-04", "q": "ওক্টোবর 2025 স্কলারশিপ ফর্ম অমসুং", "lang": "mni", "script": "beng", "type": "date", "path": true, "rel": {"n-mnib-004": 2}}
+{"id": "q-mnib-05", "q": "বাস টিকিট ইম্ফল লোকতাক", "lang": "mni", "script": "beng", "type": "topic", "rel": {"n-mnib-005": 2}}
+{"id": "q-mnib-06", "q": "মোবাইল রিচার্জ থাংজ", "lang": "mni", "script": "beng", "type": "topic", "rel": {"n-mnib-006": 2}}
+{"id": "q-mnib-07", "q": "সি ল্যাঙ্গুয়েজ লুপ", "lang": "mni", "script": "beng", "type": "title", "rel": {"n-mnib-007": 2}}
+{"id": "q-mnib-08", "q": "ক্রিকেট ক্যাপ্টেন", "lang": "mni", "script": "beng", "type": "title", "rel": {"n-mnib-008": 2}}
+{"id": "q-mnib-09", "q": "ব্যাংক অ্যাকাউন্ট ফর্ম লৈবাকপোকপা", "lang": "mni", "script": "beng", "type": "topic", "rel": {"n-mnib-009": 2}}
+{"id": "q-mnib-10", "q": "কোচিং ম্যাথমেটিক্স ফি", "lang": "mni", "script": "beng", "type": "topic", "rel": {"n-mnib-010": 2}}
+{"id": "q-mnib-11", "q": "এক্সাম টিপস শগোলশেন", "lang": "mni", "script": "beng", "type": "topic", "rel": {"c-mnib-001": 2}}
+{"id": "q-mnib-12", "q": "ফেব্রুৱারি 2025 ফিজিক্স প্র্যাক্টিকাল অমসুং", "lang": "mni", "script": "beng", "type": "date", "path": true, "rel": {"n-mnib-001": 2}}
+{"id": "q-mnib-13", "q": "রেলওয়ে ফর্ম আইডি কার্ড", "lang": "mni", "script": "beng", "type": "topic", "rel": {"n-mnib-011": 2}}
+{"id": "q-mnib-14", "q": "ইনভার্টার ব্যাটারি নোংমাইজিং", "lang": "mni", "script": "beng", "type": "topic", "rel": {"n-mnib-012": 2}}
+{"id": "q-mnib-15", "q": "ইসিং বোতল ফিল্টার", "lang": "mni", "script": "beng", "type": "topic", "rel": {"n-mnib-013": 2}}

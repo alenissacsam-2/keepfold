@@ -213,3 +213,8 @@
 {"id": "h-sa-03", "q": "विवाहे धारणाय किं सेवनीयम्", "lang": "sa", "script": "deva", "type": "topic", "rel": {"n-sa-008": 2}}
 {"id": "h-sa-04", "q": "भौतिकशास्त्रप्रयोगे किं नेतव्यम्", "lang": "sa", "script": "deva", "type": "topic", "rel": {"n-sa-001": 2}}
 {"id": "h-sa-05", "q": "चलदूरभाषेण पठने मनः कथं न लगति", "lang": "sa", "script": "deva", "type": "topic", "rel": {"c-sa-003": 2}}
+{"id": "h-mnib-01", "q": "ক্যালকুলেটর ক্লাস টেস্ট লৈবাকপোকপা", "lang": "mni", "script": "beng", "type": "topic", "rel": {"n-mnib-015": 2}}
+{"id": "h-mnib-02", "q": "ডক্টর অ্যাপয়েন্টমেন্ট মেডিসিন", "lang": "mni", "script": "beng", "type": "topic", "rel": {"n-mnib-016": 2}}
+{"id": "h-mnib-03", "q": "ফেস্টিভ্যাল ছুটি হোস্টেল অমসুং", "lang": "mni", "script": "beng", "type": "topic", "rel": {"n-mnib-014": 2}}
+{"id": "h-mnib-04", "q": "ক্রিকেট ম্যাচ কোচ", "lang": "mni", "script": "beng", "type": "topic", "rel": {"n-mnib-008": 2}}
+{"id": "h-mnib-05", "q": "ফর লুপ য়ুমশকৈশা", "lang": "mni", "script": "beng", "type": "topic", "rel": {"n-mnib-007": 2}}
