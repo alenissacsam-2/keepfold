@@ -35,7 +35,7 @@ Windows may say it "protected your PC", because the installer is not code-signed
 >
 > **Known issues:**
 > - Spelling variants still miss sometimes. "biriyani" finds "biryani" and "video" finds "वीडियो". *(0.9.0)* 92 common loanwords such as "radio" also find their Hindi and Malayalam spellings, but a word not on that list, like "keyboard", does not find "कीबोर्ड". When your notes have both "biryani" and "biriyani", each spelling finds only its own pages.
-> - Thai, Lao, Khmer and Burmese words are not split, so a word inside a longer run of text may not be found. Chinese has no list of common words such as 的 and 了 yet, and no Chinese dates such as 上周.
+> - *(0.11.0)* Thai, Lao, Khmer and Burmese text is matched by letter pairs, not real word breaks, so a word inside a longer run is found, but a short word can also match inside a longer one. Chinese has no list of common words such as 的 and 了 yet, and no Chinese dates such as 上周.
 > - Search by meaning skips pages that score under its floor, so a question whose answer scores low and that matches nothing else comes back empty. *(0.9.0)* A search over chats that finds at least one page fills the rest of its list with the closest pages ([Long chat histories](#long-chat-histories)).
 > - An AI app waits about 3 seconds for Keepfold after starting it, and most of that is the MCP library's own import ([Start-up and indexing](#start-up-and-indexing)).
 > - The brain on the Home screen can still draw pages over each other on a large vault. The Brain screen does not.
