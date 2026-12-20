@@ -3,12 +3,10 @@ import { useLayoutEffect, useRef, type FocusEvent } from 'react';
 import { Board } from './Board';
 import Button from './Button';
 import { embedded } from './api';
-import { route } from './route';
 import { SCREENS } from './screens';
 import { SKELETONS } from './skeletons';
 import { useSection } from './lifecycle';
-import { META, type SectionId } from './sections';
-import { useStore } from './store';
+import type { SectionId } from './sections';
 
 // where keyboard focus was inside the body: by id, a radio by name=value, else aria-label or text, and
 // which of the same-named controls (app.js focusKey and put())
@@ -30,38 +28,26 @@ const Loading = () => (
   </>
 );
 
-// One frame for every section: the h1 (tabindex -1, the focus target), the lede, and a body. The
-// body is the section's screen (screens.ts) under the one lifecycle (lifecycle.ts); a page with no
-// server (embedded) draws no body, as a screen would ask the app for one.
+// The body of one page: the page's screen (screens.ts) under the one lifecycle (lifecycle.ts). The h1 and the lede are the
+// shell's page head (App.tsx); a page with no server (embedded) draws no body, as a screen would ask the app for one.
 export default function Section({ id }: { id: SectionId }) {
-  const ref = useRef<HTMLElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const spot = useRef<Spot | null>(null);
-  const seq = useStore(route).focusSeq;
-  const seen = useRef(seq);
   const screen = SCREENS[id];
   const snap = !!embedded();
   const { entry, reload } = useSection(id, !snap);
-  // a click on the rail moves focus to the h1 and the section to the top (INVENTORY 2.0)
-  useLayoutEffect(() => {
-    if (seq === seen.current) return;
-    seen.current = seq;
-    ref.current?.querySelector('h1')?.focus({ preventScroll: true });
-    ref.current?.scrollIntoView({ block: 'start' });
-  }, [seq]);
   // a redraw that dropped the focused control puts focus on its twin, else on the h1
   useLayoutEffect(() => {
     const b = box.current, s = spot.current;
     if (!b || !s || document.activeElement !== document.body) return;
     const found = [...b.querySelectorAll(s.tag)].filter((e) => focusKey(e) === s.key);
-    ((found[s.n] ?? found[0] ?? ref.current?.querySelector('h1')) as HTMLElement | null)?.focus({ preventScroll: true });
+    ((found[s.n] ?? found[0] ?? document.querySelector('main h1')) as HTMLElement | null)?.focus({ preventScroll: true });
   }, [entry.data]);
   const keep = (e: FocusEvent<HTMLDivElement>) => {
     const a = e.target as HTMLElement;
     const k = focusKey(a);
     spot.current = { tag: a.tagName, key: k, n: [...e.currentTarget.querySelectorAll(a.tagName)].filter((x) => focusKey(x) === k).indexOf(a) };
   };
-  const m = META[id];
   let body;
   if (snap) {
     body = null;
@@ -87,11 +73,5 @@ export default function Section({ id }: { id: SectionId }) {
       </div>
     );
   }
-  return (
-    <section id={`s-${id}`} ref={ref}>
-      <h1 tabIndex={-1}>{m.title}</h1>
-      <p className="lede">{m.lede}</p>
-      {body}
-    </section>
-  );
+  return <section id={`s-${id}`}>{body}</section>;
 }

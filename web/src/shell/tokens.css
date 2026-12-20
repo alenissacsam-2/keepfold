@@ -18,7 +18,7 @@
   font-display: swap;
   font-weight: 200 900;
   font-stretch: 75% 125%;
-  src: url(../node_modules/@fontsource-variable/mona-sans/files/mona-sans-latin-standard-normal.woff2) format("woff2-variations");
+  src: url(../../node_modules/@fontsource-variable/mona-sans/files/mona-sans-latin-standard-normal.woff2) format("woff2-variations");
   unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
 }
 @font-face {
@@ -27,7 +27,7 @@
   font-display: swap;
   font-weight: 200 900;
   font-stretch: 75% 125%;
-  src: url(../node_modules/@fontsource-variable/mona-sans/files/mona-sans-latin-ext-standard-normal.woff2) format("woff2-variations");
+  src: url(../../node_modules/@fontsource-variable/mona-sans/files/mona-sans-latin-ext-standard-normal.woff2) format("woff2-variations");
   unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
 }
 @font-face {
@@ -35,7 +35,7 @@
   font-style: italic;
   font-display: swap;
   font-weight: 400;
-  src: url(../node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2) format("woff2");
+  src: url(../../node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2) format("woff2");
   unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
 }
 @font-face {
@@ -43,7 +43,7 @@
   font-style: normal;
   font-display: swap;
   font-weight: 100 800;
-  src: url(../node_modules/@fontsource-variable/anek-devanagari/files/anek-devanagari-devanagari-wght-normal.woff2) format("woff2-variations");
+  src: url(../../node_modules/@fontsource-variable/anek-devanagari/files/anek-devanagari-devanagari-wght-normal.woff2) format("woff2-variations");
   unicode-range: U+0900-097F,U+1CD0-1CF9,U+200C-200D,U+20A8,U+20B9,U+20F0,U+25CC,U+A830-A839,U+A8E0-A8FF,U+11B00-11B09;
 }
 @font-face {
@@ -51,7 +51,7 @@
   font-style: normal;
   font-display: swap;
   font-weight: 100 800;
-  src: url(../node_modules/@fontsource-variable/anek-malayalam/files/anek-malayalam-malayalam-wght-normal.woff2) format("woff2-variations");
+  src: url(../../node_modules/@fontsource-variable/anek-malayalam/files/anek-malayalam-malayalam-wght-normal.woff2) format("woff2-variations");
   unicode-range: U+0307,U+0323,U+0951-0952,U+0964-0965,U+0D00-0D7F,U+1CDA,U+1CF2,U+200C-200D,U+20B9,U+25CC,U+A830-A832;
 }
 
@@ -137,6 +137,7 @@
   --bevel-a: rgb(255 255 255 / 0.95); /* the glass bevel: a specular ring, bright top left and bottom right, faint on the other two edges */
   --bevel-b: rgb(23 21 28 / 0.12);
   --glass-blur: blur(12px) saturate(150%);
+  --glass-soft: color-mix(in srgb, var(--color-ink) 40%, var(--color-ink-soft)); /* soft text on glass: ink-soft pulled 40% toward ink, 4.5:1 on any backdrop */
   --glass-scrim: rgb(23 21 28 / 0.26);
   --glass-scrim-blur: blur(3px);
   /* Sky phases, top to horizon, drawn in OKLCH by sky.css. Text on the raw sky is full ink (star at night) only. */
@@ -168,6 +169,13 @@
   --leading-indic: 1.7;      /* Devanagari and Malayalam need room for matras and conjuncts */
   --leading-heading-indic: 1.4; /* headings over two lines: stacked matras must not clip */
   --focus-ring: var(--color-ink);
+  /* The frame variables every shell and kit piece reads: text, ember as words, the matte card, hairlines, fills, the lit
+     active row and the glass tint (an r g b triple) and drop. They follow the sky: the night blocks below redo them. */
+  --tx: var(--color-ink); --tx2: var(--color-ink-soft); --em: var(--color-vermilion-ink);
+  --cardbg: var(--color-sheet); --cardsh: var(--shadow-card);
+  --hair: rgb(23 21 28 / 0.08); --hair2: rgb(23 21 28 / 0.12); --fill: rgb(23 21 28 / 0.06); --bar: rgb(23 21 28 / 0.14);
+  --onbg: rgb(255 255 255 / 0.92); --gc: 255 255 255; --drop: rgb(50 40 80 / 0.22);
+  --star: #f4f2f7; --star-soft: #a9a5b6; --stone: #ede4d8; /* the brain tile: warm stone by day, charcoal at night */
   color-scheme: light;
 }
 @supports (corner-shape: squircle) { :root { --brm: 2; } }
@@ -215,6 +223,8 @@
   --glass-hi: inset 1px 1px 0 rgb(255 255 255 / 0.14), inset -1px -1px 0 rgb(255 255 255 / 0.06);
   --bevel-a: rgb(255 255 255 / 0.30);
   --bevel-b: rgb(255 255 255 / 0.05);
+  --hair: rgb(255 255 255 / 0.08); --hair2: rgb(255 255 255 / 0.12); --fill: rgb(255 255 255 / 0.08); --bar: rgb(255 255 255 / 0.16);
+  --onbg: rgb(255 255 255 / 0.12); --gc: 29 27 34; --drop: rgb(0 0 0 / 0.5); --stone: #2a2833;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) and (scripting: none) {
@@ -252,6 +262,8 @@
     --glass-hi: inset 1px 1px 0 rgb(255 255 255 / 0.14), inset -1px -1px 0 rgb(255 255 255 / 0.06);
     --bevel-a: rgb(255 255 255 / 0.30);
     --bevel-b: rgb(255 255 255 / 0.05);
+    --hair: rgb(255 255 255 / 0.08); --hair2: rgb(255 255 255 / 0.12); --fill: rgb(255 255 255 / 0.08); --bar: rgb(255 255 255 / 0.16);
+    --onbg: rgb(255 255 255 / 0.12); --gc: 29 27 34; --drop: rgb(0 0 0 / 0.5); --stone: #2a2833;
     color-scheme: dark;
   }
 }
@@ -334,9 +346,6 @@
     outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
   }
-  .rail :focus-visible {
-    outline-color: var(--color-rail-text);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -352,19 +361,118 @@
    page rule in @layer base; headings and tight UI text, tracking and long words are reset here.
    Unlayered with an html prefix so they beat the class rules they override. English is untouched. ---- */
 html[data-script="indic"] :is(
-  h1, h2, h3, .dialog-title, .dsheet-title, #welcome .dsheet-title, .msheet-title, .topbar-title, .slip-title,
+  h1, h2, h3, .dialog-title, .dsheet-title, #welcome .dsheet-title, .ks-sheet-title, .slip-title,
   .board-band h2, .board-band h3, .rg-band h2, .rc-done h2, .rc-title, .r3-banner h2, .r3-spaces-h, .r3-hit-t,
-  .xcol h3, .help h2, .dmore h2, .dpanel .dhead > h1, .you-h, .id-h, .st-h, .st-h3, .tl-wh, .tl-wd, .tl-wn,
-  .hero-g, .rd-head h2, .reader h3:not(.rd-md *), .vchip, .rc-chip, .chip-state, .date-label
+  .xcol h3, .help h2, .ks-hero-text h1, .you-h, .id-h, .st-h, .st-h3, .tl-wh, .tl-wd, .tl-wn,
+  .hero-g, .rd-head h2, .reader h3:not(.rd-md *), .vchip, .rc-chip, .ks-state, .date-label
 ) {
   line-height: var(--leading-heading-indic);
 }
 /* tracking breaks conjunct clusters */
-html[data-script="indic"] :is(.callno, .dpanel .dhead > h1, #welcome .dsheet-title) {
+html[data-script="indic"] :is(.callno, #welcome .dsheet-title) {
   letter-spacing: normal;
 }
 /* Malayalam words of 20+ characters: chips and labels wrap instead of overflowing */
-html[data-script="indic"] :is(.vchip, .rc-chip, .life-chip, .life-badge, .sp-badge, .cn-tag, .chip-guess, .kind, .dgreet, .help-sections th) {
+html[data-script="indic"] :is(.vchip, .rc-chip, .life-chip, .life-badge, .sp-badge, .cn-tag, .chip-guess, .kind, .ks-date, .help-sections th) {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+/* ======== The sky (was sky.css) ======== */
+/* The sky: the page ground, four static phase layers cross-faded by opacity alone (solar.ts builds them and sets
+   --sky-dawn .. --sky-night, each 0..1, and html[data-sky]). Nothing drifts. Gradients run in OKLCH; the stops
+   are the --sky-* tokens in theme.css. The noise is an inline data: URI, base64 so the snapshot's url() check reads it (the dashboard's CSP has no 'self', so
+   never a separate file) on the sky only, never on moving elements. Text on the raw sky is full ink (star at
+   night) and nothing softer. The sky runs under the scrollbar gutter (right: -scrollbar width), so a stable gutter shows sky, not canvas. */
+.sky { position: fixed; inset: 0 calc(100% - 100vw) 0 0; z-index: -1; isolation: isolate; overflow: hidden; pointer-events: none; }
+.sky-l { position: absolute; inset: 0; transition: opacity var(--duration-save) var(--ease-fold); }
+.sky-dawn { background: linear-gradient(in oklch 180deg, var(--sky-dawn-1) 0%, var(--sky-dawn-2) 55%, var(--sky-dawn-3) 100%); opacity: var(--sky-dawn, 1); }
+.sky-day { background: linear-gradient(in oklch 180deg, var(--sky-day-1) 0%, var(--sky-day-2) 55%, var(--sky-day-3) 100%); opacity: var(--sky-day, 0); }
+.sky-dusk { background: linear-gradient(in oklch 180deg, var(--sky-dusk-1) 0%, var(--sky-dusk-2) 55%, var(--sky-dusk-3) 100%); opacity: var(--sky-dusk, 0); }
+.sky-night { background: linear-gradient(in oklch 180deg, var(--sky-night-1) 0%, var(--sky-night-2) 55%, var(--sky-night-3) 100%); opacity: var(--sky-night, 0); }
+.sky::before {
+  content: ""; position: absolute; inset: 0; z-index: 1; opacity: 0.06; mix-blend-mode: soft-light;
+  background: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScyMjAnIGhlaWdodD0nMjIwJz48ZmlsdGVyIGlkPSduJz48ZmVUdXJidWxlbmNlIHR5cGU9J2ZyYWN0YWxOb2lzZScgYmFzZUZyZXF1ZW5jeT0nLjg1JyBudW1PY3RhdmVzPSc0JyBzdGl0Y2hUaWxlcz0nc3RpdGNoJy8+PC9maWx0ZXI+PHJlY3Qgd2lkdGg9JzEwMCUnIGhlaWdodD0nMTAwJScgZmlsdGVyPSd1cmwoI24pJy8+PC9zdmc+);
+}
+/* Forced colours and more contrast: the user's plain canvas, no noise */
+@media (forced-colors: active), (prefers-contrast: more) { .sky { display: none; } }
+
+/* ======== Glass (was glass.css and the dashboard's glass.css) ========
+   Glass on floating chrome only: the sidebar, the dock, the phone tab bar, sheets, the palette, the confirm dialog, toasts and
+   the reader. Never on content cards: those are matte. Three tiers, one switch (--glass-blur):
+   Tier 2 (Chromium, html.glass-t2 from glass.ts): SVG refraction (#kf-glass) then blur(12px) saturate(150%).
+   Tier 1: blur(12px) saturate(150%) under a tint of at least 54% behind body text (--ga: .72 to .90 on the chrome, .8 on sheets).
+   Tier 0: the solid card, for prefers-reduced-transparency, more contrast, forced colours and no backdrop-filter.
+   The rim is the inset light/shade pair. Rules: never glass on glass (an open scrim covers what lies under it, so those layers go
+   solid, blur AND tint); a backdrop-root ancestor (opacity below 1, a filter, a mask) blinds the glass, so a glass layer has none
+   and only its own opacity and transform animate. Soft text on glass is --glass-soft (ink-soft pulled 40% toward ink). */
+html.glass-t2 { --glass-blur: var(--glass-t2); } /* glass.ts sets --glass-t2: a url(#...) cannot sit in the built CSS, the snapshot inliner refuses any url() but a font or data: one */
+.kf-defs { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
+
+/* the shell's floating chrome (kit class: .k-glass) */
+.k-glass {
+  --tx2: var(--glass-soft);
+  background: rgb(var(--gc) / var(--ga, 0.72)); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.30), inset -1px -1px 0 rgb(255 255 255 / 0.12), 0 0 0 1px var(--hair), 0 12px 32px -12px var(--drop);
+}
+
+/* sheets, dialogs, toasts, palettes and the reader take the 80% tint */
+:root :is(.dsheet, .dialog, .toast, .apal, .palette, .reader, .look, .ks-sheet) {
+  --color-ink-soft: var(--glass-soft);
+  background-color: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  border-color: transparent; box-shadow: var(--glass-hi), 0 0 0 1px var(--glass-edge), var(--shadow-float);
+}
+/* the reader scrolls on its own and docks to the right edge: its one visible edge, the left, takes the light as a border image */
+:root .reader { border-left: 1px solid transparent; border-image: linear-gradient(180deg, var(--bevel-a), var(--bevel-b) 30%, var(--bevel-b) 70%, var(--bevel-a)) 1; }
+@media (max-width: 1099.98px) { :root .reader { border-left: 0; border-image: none; } }
+/* the docked reader sits beside a table and covers nothing: it keeps the card and the plain edge */
+:root .reader.rd-docked { background-color: var(--color-sheet); -webkit-backdrop-filter: none; backdrop-filter: none; border-image: none; border-left: 1px solid var(--color-crease); box-shadow: none; }
+:root .scrim { inset: 0 calc(100% - 100vw) 0 0; /* over the scrollbar gutter too */ background-color: var(--glass-scrim); -webkit-backdrop-filter: var(--glass-scrim-blur); backdrop-filter: var(--glass-scrim-blur); }
+:root .look { position: relative; }
+
+/* the squircle, where the engine has it: the radius doubles so the curve reads the same */
+@supports (corner-shape: squircle) {
+  :root :is(.dsheet, .dialog, .apal, .palette, .look) { corner-shape: squircle; border-radius: calc(var(--radius-sheet) * var(--brm)); }
+  :root .ks-sheet { corner-shape: squircle; border-radius: calc(var(--radius-sheet) * var(--brm)) calc(var(--radius-sheet) * var(--brm)) 0 0; }
+}
+
+/* the layer budget: an open scrim covers the toast and the reader under it, a confirm covers the sheet and palette it opened over.
+   Their blur goes off and, with it, the tint goes solid, or the text behind would show through a layer that no longer blurs it. */
+:root:has(.scrim) :is(.toast, .reader),
+:root:has(.dialog) :is(.dsheet, .ks-sheet, .apal, .palette, .sheet-scrim, .ks-sheet-scrim, .apal-scrim, .pal-scrim) {
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+:root:has(.scrim) :is(.toast, .reader),
+:root:has(.dialog) :is(.dsheet, .ks-sheet, .apal, .palette) { background-color: var(--color-sheet); }
+
+/* Tier 0 where the engine has no backdrop-filter: a near-solid tint */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root:root:root { --glass-bg: color-mix(in srgb, var(--color-sheet) 96%, transparent); }
+  .k-glass { background: var(--cardbg); }
+  .dsheet, .dialog, .toast, .apal, .palette, .look, .ks-sheet { border-color: var(--color-edge); }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root:root:root { --glass-bg: var(--color-sheet); --glass-blur: none; --glass-scrim-blur: none; --glass-edge: var(--color-edge); --glass-hi: 0 0 0 0 transparent; }
+  .k-glass { background: var(--cardbg); box-shadow: 0 0 0 1px var(--color-edge); }
+  .dsheet, .dialog, .toast, .apal, .palette, .look, .ks-sheet { border-color: var(--color-edge); }
+  .reader { border-image: none; border-left-color: var(--color-edge); }
+}
+@media (forced-colors: active) {
+  :root:root:root:root { --glass-bg: Canvas; --glass-blur: none; --glass-scrim-blur: none; --glass-hi: 0 0 0 0 transparent; } /* Tier 0 */
+  .k-glass { background: Canvas; box-shadow: none; border: 1px solid CanvasText; }
+  .dsheet, .dialog, .toast, .apal, .palette, .reader, .look, .ks-sheet { border: 1px solid CanvasText; border-image: none; box-shadow: none; }
+}
+
+/* ======== Type roles (the mockups' display, greeting, title, label, data) ========
+   Display text (32 px and up) is one weight, tracked in a little: --display-wt and --display-track. Numbers are tabular. */
+.t-display { font-stretch: var(--w-display); font-weight: var(--display-wt); letter-spacing: var(--display-track); line-height: 1; font-variant-numeric: tabular-nums; }
+.t-greeting { font-size: var(--text-greeting); font-stretch: var(--w-title); font-weight: var(--display-wt); letter-spacing: var(--display-track); line-height: 1.1; }
+.t-title { font-stretch: var(--w-title); font-weight: 650; letter-spacing: -0.01em; }
+.t-label { font-size: 13.5px; font-weight: 560; color: var(--tx2); }
+.t-data { font-stretch: var(--w-data); font-variant-numeric: tabular-nums; font-weight: 560; }
+.t-soft { color: var(--tx2); }
+.t-raw { color: var(--tx); } /* text on the raw sky: full ink, star at night */
+html[data-script="indic"] :is(.t-display, .t-greeting, .t-title, .ks-brand) { letter-spacing: normal; line-height: var(--leading-heading-indic); }
+
+/* ======== Page transitions: / and /manage cross-fade (WebView2 follows same-origin navigations); a reduced-motion user gets none ======== */
+@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }

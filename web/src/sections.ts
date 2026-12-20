@@ -1,12 +1,12 @@
 import { t } from './i18n';
 import {
-  Activity, Building2, Cpu, FolderOpen, Globe, House, Inbox, MessageSquare, Plug, ScrollText,
+  Activity, Building2, Cpu, FolderOpen, Globe, Inbox, MessageSquare, Plug, ScrollText,
   SlidersHorizontal, Sunset, UserRound,
   type LucideIcon,
 } from 'lucide-react';
 
-// The twelve section ids, in the rail's and the boot's order (tests/test_web_shell.py pins them). Titles and
-// ledes are the words of the page.
+// The twelve page bodies the app draws, in the boot's order (tests/test_web_shell.py pins them). Titles and ledes are the
+// words of the page. Chat, Needs you and Wrap-up are places of their own; the other nine are the sub-pages of Vault & Settings.
 export const SECTIONS = ['tonight', 'setup', 'chat', 'status', 'review', 'xray', 'connect', 'llm', 'browse', 'vault', 'about', 'business'] as const;
 export type SectionId = (typeof SECTIONS)[number];
 export const isSection = (s: string): s is SectionId => (SECTIONS as readonly string[]).includes(s);
@@ -27,12 +27,25 @@ export const META: Record<SectionId, Meta> = {
   business: { title: t('Business'), icon: Building2, lede: t('Run a team server for your firm’s AI apps, join one, or stay on your own for now. Your own notes stay on this computer either way.') },
 };
 
-// The rail and the narrow select hold the same groups in the same order (index.html's). Home is a
-// link to `/`, not a section.
-export type NavId = 'home' | SectionId;
-export const HOME = { title: t('Home'), icon: House };
-export const GROUPS: { id: string; title: string; items: NavId[] }[] = [
-  { id: 'day', title: t('Every day'), items: ['home', 'tonight', 'chat', 'review'] },
-  { id: 'setup', title: t('Your setup'), items: ['setup', 'connect', 'llm', 'browse', 'about', 'business'] },
-  { id: 'check', title: t('Check'), items: ['status', 'xray', 'vault'] },
-];
+// A page of the app is a section body, or the Vault & Settings index. Sub-pages live at #settings/<id>; the bare ids
+// (#setup, #xray, #status ...) of the old rail still open the same page.
+export const SUBS: SectionId[] = ['setup', 'connect', 'llm', 'browse', 'about', 'business', 'status', 'xray', 'vault'];
+export type PageId = SectionId | 'settings';
+export const SETTINGS = { title: t('Vault & Settings'), lede: t('Your notes folder, the AI apps and the local model, what Keepfold keeps, and how it looks and sounds.') };
+export const isSub = (id: PageId | null): id is SectionId => !!id && (SUBS as string[]).includes(id);
+
+/** Which sidebar place a page lights: Chat, Needs you and Wrap-up are their own, everything else is Vault & Settings. */
+export const placeOf = (id: PageId | null): 'chat' | 'review' | 'tonight' | 'settings' | null =>
+  id === null ? null : id === 'chat' || id === 'review' || id === 'tonight' ? id : 'settings';
+
+/** The address of a page: #chat, #settings, #settings/xray. */
+export const hashOf = (id: PageId): string => (isSub(id) ? `#settings/${id}` : '#' + id);
+
+// words an old link may carry (the app's own messages and the docs name them)
+const ALIAS: Record<string, PageId> = { updates: 'status', help: 'settings', 'import-claude': 'setup' };
+/** A hash (without the #) to a page, or null when it names none. */
+export function parseHash(h: string): PageId | null {
+  const id = h.startsWith('settings/') ? h.slice(9) : h;
+  if (id === 'settings') return 'settings';
+  return ALIAS[id] ?? (isSection(id) ? id : null);
+}

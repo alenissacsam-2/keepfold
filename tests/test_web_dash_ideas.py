@@ -302,8 +302,8 @@ def test_no_d3_and_no_html_sink_in_the_bundle_and_the_new_source():
     sinks = re.compile(
         r"dangerouslySetInnerHTML|innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\s*\(|new Function|console\."
     )
-    files = [p for d in ("ideas", "study") for p in (SRC / d).glob("*.ts*")]
-    assert len(files) == 3
+    files = [p for d in ("study",) for p in (SRC / d).glob("*.ts*")]  # Ideas moved to a Home card
+    assert len(files) == 2
     for p in files:
         text = p.read_text(encoding="utf-8")
         assert (

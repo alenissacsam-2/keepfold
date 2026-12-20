@@ -6,14 +6,14 @@ import Button from './Button';
 import Chips from './Chips';
 import DateLabel from './DateLabel';
 import DialogSheet from './DialogSheet';
-import DrawerFront from './DrawerFront';
 import IndexCard from './IndexCard';
 import NewTodayDot from './NewTodayDot';
 import Pre from './Pre';
 import Slip from './Slip';
 import StepBar from './StepBar';
 import { SavedMark, confirmDialog, toast, useSaved } from './feedback';
-import { setRecall } from './eyes';
+import { setRecall, useEyes } from './eyes';
+import Mascot from './Mascot';
 import { SCREENS } from './screens';
 import { loadSection } from './lifecycle';
 
@@ -42,7 +42,7 @@ function Feedback() {
   );
 }
 
-// the paper primitives (R2): an index card, a slip, a date label, the new-today line and a drawer front
+// the paper primitives (R2): an index card, a slip, a date label and the new-today line
 function Paper() {
   const day = (d: string) => <DateLabel ts={`2026-12-${d}T09:00:00`} words={t('{n} Dec', { n: Number(d) })} />;
   return (
@@ -53,7 +53,6 @@ function Paper() {
         { id: 'b', title: 'Organic chemistry: SN1 vs SN2', callNo: 'QD281 .S5', date: day('13') },
       ]} />
       <NewTodayDot>{t('4 cards from Claude arrived today')}</NewTodayDot>
-      <DrawerFront as="div" label={t('Needs you')} count={2} />
     </div>
   );
 }
@@ -82,9 +81,15 @@ function Parts() {
 
 // the answer of the stubbed route says `marker`; the screen is keyed by it, so a new answer redraws
 // the whole body (as app.js's put() does) and focus has to find its way back
+// the live eyes: the app has no mascot of its own, so the story page shows one to read what the page tells it (wake, saving, recall, sleep)
+function Eyes() {
+  return <div data-eyes=""><Mascot state={useEyes()} crop="eyes" size={32} /></div>;
+}
+
 function Screen({ id, data }: { id: 'status' | 'chat'; data: { marker?: string } }) {
   return (
     <div key={String(data.marker)}>
+      <Eyes />
       {id === 'status' && <Feedback />}
       {id === 'status' && <Paper />}
       {id === 'status' && <Parts />}

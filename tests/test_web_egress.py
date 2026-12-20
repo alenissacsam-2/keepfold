@@ -138,7 +138,7 @@ from keepfold.app import wizard  # noqa: E402
 
 LAB = "#shell-story"
 BADGE = "(() => { const b = document.querySelector('#local-badge'); return b && [b.tagName, b.dataset.on, b.querySelector('#lb-net').textContent, b.querySelector('#lb-apps').textContent, b.getAttribute('aria-busy')]; })()"
-BADGE_LOOK = "(() => { const b = document.querySelector('#local-badge'), s = getComputedStyle(b); return [s.borderTopWidth, s.borderTopColor, getComputedStyle(b.querySelector('#lb-net')).color, getComputedStyle(document.body).color, b.offsetHeight]; })()"
+BADGE_LOOK = "(() => { const b = document.querySelector('#local-badge'), s = getComputedStyle(b); return [s.boxShadow, getComputedStyle(b.querySelector('#lb-net')).color, getComputedStyle(document.body).color, b.offsetHeight]; })()"
 ROWS = """[...document.querySelectorAll('#egress .srow')].map((r) => ({ id: r.id, label: r.querySelector('.srow-label').textContent,
   state: (r.querySelector('.state') || {}).textContent || null, detail: r.querySelector('.srow-detail').textContent,
   stamp: (r.querySelector('.date-label') || {}).title || null }))"""
@@ -190,7 +190,7 @@ def test_the_badge_says_local_only_or_names_what_is_on_counts_the_apps_and_hides
         out = page(tmp_path, url, setup(p), [ev(BADGE), ev(BADGE_LOOK)])
         clean(out)
         got[name] = out["v"]
-    assert got["off"][0] == ["BUTTON", "false", "Local only", "Connected AI apps: 2", None]
+    assert got["off"][0] == ["BUTTON", "false", "Kept on this computer", "Connected AI apps: 2", None]
     assert got["update"][0] == [
         "BUTTON",
         "true",
@@ -205,12 +205,11 @@ def test_the_badge_says_local_only_or_names_what_is_on_counts_the_apps_and_hides
         "Connected AI apps: 1",
         None,
     ]
-    # a 32 px chip with an edge border; with something automatic on the border is 2 px ochre and the words stay ink
-    assert got["off"][1][0] == "1px" and got["off"][1][4] >= 32
+    # a 34 px pill with a hairline ring; with something automatic on it gets an ember halo too, and the words stay ink
+    assert got["off"][1][3] >= 34
     assert (
-        got["update"][1][0] == "2px"
-        and got["update"][1][1] != got["off"][1][1]
-        and got["update"][1][2] == got["update"][1][3]
+        got["update"][1][0] != got["off"][1][0]
+        and got["update"][1][1] == got["update"][1][2]
     )
     # an entry the badge has no short word for shows its destination
     odd = registry(True)
@@ -392,13 +391,13 @@ def test_the_switch_posts_read_the_badge_again_and_it_changes_its_words(tmp_path
             ev(BADGE),
             click("#update-check [role=checkbox]"),
             until("window.__posts.length > 0"),
-            until_skip("document.querySelector('#lb-net').textContent === 'Local only'", 10000),
+            until_skip("document.querySelector('#lb-net').textContent === 'Kept on this computer'", 10000),
             ev(BADGE),
             ev(GETS),
         ],
     )
     clean(out)
-    assert out["v"][0][2] == "Local, plus update check" and out["v"][2][2] == "Local only"
+    assert out["v"][0][2] == "Local, plus update check" and out["v"][2][2] == "Kept on this computer"
     assert out["v"][3] == 2  # boot, and once after the POST to the switch
     t = (SRC / "actions.tsx").read_text(encoding="utf-8")
     assert (
@@ -451,12 +450,12 @@ def test_gone_closes_the_dialog_and_the_shell_is_inert(tmp_path, url):
                 "!document.querySelector('#egress')", 5000
             ),  # gone() closes the dialog, which then folds away
             ev(
-                "[!!document.querySelector('#egress'), ['.rail-slot', 'header', '#jobline', '.page'].map((s) => document.querySelector(s).inert), document.querySelector('#gone').textContent.startsWith('The Keepfold app has stopped.')]"
+                "[!!document.querySelector('#egress'), ['.ks-chrome', '.ks-wrap > div', '#jobline'].map((s) => document.querySelector(s).inert), document.querySelector('#gone').textContent.startsWith('The Keepfold app has stopped.')]"
             ),
         ],
     )
     clean(out)
-    assert out["v"][-1] == [False, [True, True, True, True], True]
+    assert out["v"][-1] == [False, [True, True, True], True]
 
 
 @pytest.mark.slow
@@ -984,7 +983,7 @@ PARTS_FILES = [
 ]
 NEW_SOURCES = [SRC / f for f in PARTS_FILES] + [
     SRC / "screens" / "llm.tsx",
-    SRC / "Header.tsx",
+    SRC / "LocalBadge.tsx",
     SRC / "ExtLink.tsx",
 ]
 

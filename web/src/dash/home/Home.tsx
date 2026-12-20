@@ -18,7 +18,6 @@ import QuickChat from './QuickChat';
 import { CtxProvider, useCtx, useHome } from './ctx';
 import { homeGroups, homeOrder, nextUpItems, pinFrom, ticksOf, type Group } from './model';
 import { DashRow } from './ui';
-import Hero from './Hero';
 import { NewTodayDot } from '../paper';
 
 // Which of the departure cards are up, newest first (a card that arrives goes on top).
@@ -113,7 +112,6 @@ function HomeBody() {
 
   return (
     <div className="home" id="home">
-      <Hero name={h.owner?.name ?? ''} day={String(h.day || '')} />
       <p className="home-leave" id="home-leave">
         {t('Nothing leaves this computer unless you paste it into an AI app or one you connected asks Keepfold for it.')}
         {c.live && <> <a href="/manage#xray">{t('See what AI apps were told')}</a></>}

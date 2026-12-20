@@ -1,87 +1,80 @@
-import { Tabs } from '@base-ui/react/tabs';
-import { Search } from 'lucide-react';
 import { Tooltip } from '@base-ui/react/tooltip';
-import { useEffect, useRef, type ComponentType } from 'react';
+import { useEffect, type ComponentType } from 'react';
+import Mascot from '../Mascot';
 import { Announcer, ToastHost, ToastProvider } from '../feedback';
-import { useMedia } from '../hooks';
+import { useEyes } from '../eyes';
 import { t } from '../i18n';
 import { useStore } from '../store';
-import Header from './Header';
+import { Pill } from '../kit';
+import Dock from '../shell/Dock';
+import PageHead from '../shell/PageHead';
+import Shell from '../shell/Shell';
+import { greeting } from '../shell/phase';
+import { Lock } from 'lucide-react';
+import Notices, { PrivateToggle } from './Notices';
 import Palette from './Palette';
-import Rail from './Rail';
-import TabBar from './TabBar';
+import { dapi } from './api';
 import { installKeys } from './keys';
 import { openPalette } from './layers';
+import { LIVE } from './mode';
 import { route, show, useRoute, useSections } from './route';
 import { TITLES, type Section } from './sections';
+import { needs } from './needs';
 import { boot, dash } from './store';
 import Brain from './brain/Brain';
-import Help from './home/Help';
 import Home from './home/Home';
-import Ideas from './ideas/Ideas';
-import Library from './library/Library';
 import { readerBus } from './reader/bus';
 import Reader from './reader/Reader';
 import Study from './study/Study';
-import Timeline from './timeline/Timeline';
-import You from './you/You';
 
-// One screen per section: a full record over the section ids, so a tab with no screen is a type error.
-const SCREEN: Record<Section, ComponentType> = {
-  home: Home, brain: Brain, library: Library, you: You, timeline: Timeline, ideas: Ideas, study: Study, help: Help,
-};
+// One screen per place: a full record over the section ids, so a place with no screen is a type error.
+const SCREEN: Record<Section, ComponentType> = { home: Home, brain: Brain, study: Study };
 
-// One panel per section, kept in the DOM (hidden unless current) so a section's own state is never
-// thrown away by a tab change.
-function Panel({ id, current, tabs }: { id: Section; current: boolean; tabs: boolean }) {
+// The Home mascot stands in the page head: the live eyes (wake, saving, recall, sleep) at the size the head gives it.
+const HomeMascot = ({ size }: { size: number }) => <Mascot state={useEyes()} size={size} />;
+
+// Keeps a thought through the app's capture route (the dock's plus and Ctrl Enter, the phone's + sheet).
+const capture = (text: string) => dapi('/api/capture', { text }).then(() => undefined);
+// Until Home is rebuilt on the dock, Enter hands the question to Home's quick chat box (it fills and focuses it; nothing is sent).
+const ask = (text: string) => { document.dispatchEvent(new CustomEvent('kf:quick-chat-fill', { detail: text })); };
+
+// One panel per place, kept in the DOM (hidden unless current) so a place's own state is never thrown away by a change of place.
+function Panel({ id, current }: { id: Section; current: boolean }) {
   const Screen = SCREEN[id];
+  const home = useStore(dash).home;
+  const isHome = id === 'home';
   return (
-    <section
-      id={`view-${id}`}
-      className="dpanel"
-      role={tabs ? 'tabpanel' : undefined}
-      aria-labelledby={tabs ? `tab-${id}` : `h-${id}`}
-      tabIndex={tabs ? -1 : undefined}
-      hidden={!current}
-    >
-      <div className="dhead">
-        <h1 id={`h-${id}`} tabIndex={-1}>{id === 'you' ? dash.get().home?.owner?.name || TITLES[id] : id === 'ideas' ? t('Ideas and loops') : TITLES[id]}</h1>
-        {id !== 'help' && <button type="button" className="dsearch" aria-haspopup="dialog" aria-keyshortcuts="Control+K" onClick={openPalette}><Search size={18} strokeWidth={1.75} aria-hidden="true" />{t('Search the catalogue')}</button>}
-      </div>
-      <Screen />
+    <section id={`view-${id}`} className="dpanel" aria-labelledby={`h-${id}`} hidden={!current}>
+      <PageHead
+        id={`h-${id}`}
+        title={isHome ? greeting(home?.owner?.name ?? '') : TITLES[id]}
+        date={isHome}
+        pill={<><PrivateToggle /><Pill icon={Lock}>{t('Kept on this computer')}</Pill></>}
+        mascot={isHome ? (s) => <HomeMascot size={s} /> : undefined}
+      />
+      <div className="dash"><Screen /></div>
     </section>
   );
 }
 
-// Skeleton pattern: shadcn/ui Skeleton (https://ui.shadcn.com/docs/components/skeleton), re-done as static CSS with an opacity pulse that
-// reduced motion turns off. Magic UI number-ticker (https://magicui.design/docs/components/number-ticker) was considered for the counts and
-// not used: the counts carry no event and the tests read them at once.
-// Before the first data: shapes laid out like Home (the rail's drawers, a title, a slip, a card), never a lone spinner. Decoration only.
-const SkelRail = () => <div className="drail-col" aria-hidden="true"><div className="drail">{Array.from({ length: 8 }, (_, i) => <span key={i} className="dskel-drawer" />)}</div></div>;
-function Skeleton() {
-  return (
-      <div className="dskel" aria-hidden="true">
-        <span className="dskel-h" />
-        <div className="dskel-grid">
-          <div className="dskel-slip">{Array.from({ length: 4 }, (_, i) => <span key={i} className="dskel-row" />)}</div>
-          <div className="dskel-card"><span className="dskel-row" /><span className="dskel-block" /></div>
-        </div>
-      </div>
-  );
-}
+// Before the first data: shapes laid out like a page (a title, three tiles), never a lone spinner. Decoration only.
+const Skeleton = () => (
+  <div className="ks-skel" aria-hidden="true">
+    <span className="ks-skel-h" />
+    <div className="ks-skel-row"><span /><span /><span /></div>
+  </div>
+);
 
 export default function DashApp() {
   const { home } = useStore(dash);
   const sections = useSections();
+  const waiting = useStore(needs).n;
   const cur = useRoute(sections);
-  const list = useRef(sections);
-  list.current = sections;
-  const narrow = useMedia('(max-width: 899.98px)');
-  const tabs = !!home && !narrow;
+  const list = sections;
   useEffect(() => {
     void boot();
-    return installKeys(() => list.current);
   }, []);
+  useEffect(() => installKeys(() => list), [list]);
   // the desktop's quick capture box opens a hit as /?t=…#read=<id> (G31): the reader opens once the pages are in
   const loaded = !!home;
   useEffect(() => {
@@ -94,6 +87,7 @@ export default function DashApp() {
     }
     history.replaceState(null, '', '#' + route.get().current);
   }, [loaded]);
+  const edition = home && (['personal', 'business'].includes(String(home.edition)) || home.studies === false) ? 'memory' : 'student';
   return (
     <Tooltip.Provider>
       <ToastProvider>
@@ -109,20 +103,24 @@ export default function DashApp() {
         >
           {t('Skip to the section')}
         </a>
-        <Tabs.Root value={cur} onValueChange={(v) => show(String(v))} orientation="vertical" className="dash col">
-          <Header />
-          <div className="dbody">
-            {!home && !narrow && <SkelRail />}
-            {tabs && <Rail sections={sections} />}
-            <main id="main" aria-busy={!home}>
-              {!home && <Skeleton />}
-              {home && sections.map((s) => <Panel key={s} id={s} current={s === cur} tabs={tabs} />)}
-              <Announcer />
-            </main>
-          </div>
-          {home && narrow && <TabBar sections={sections} current={cur} />}
-          <Reader />
-        </Tabs.Root>
+        <Shell
+          here="dash"
+          edition={edition}
+          current={cur}
+          onNavigate={(id) => show(id)}
+          onSearch={openPalette}
+          live={LIVE}
+          review={waiting}
+          busy={!home}
+          notice={<Notices />}
+          capture={LIVE ? capture : undefined}
+          dock={LIVE && home && cur === 'home' ? <Dock placeholder={t('Ask or keep anything')} hint={t('Enter asks · Ctrl Enter keeps')} onAsk={ask} onKeep={capture} /> : undefined}
+          after={<Announcer />}
+        >
+          {!home && <Skeleton />}
+          {home && <div id="dash" data-pages={home.pages.length}>{sections.map((s) => <Panel key={s} id={s} current={s === cur} />)}</div>}
+        </Shell>
+        <Reader />
         <Palette sections={sections} />
         <ToastHost />
       </ToastProvider>

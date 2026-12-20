@@ -1,5 +1,5 @@
-/* The app shell (S-1): header row, section frame, job line, toast, confirm dialog.
-   Static CSS over the tokens in theme.css. Nothing here is injected at run time. */
+/* The base the shell and the dialogs stand on: the skip link, buttons, the job line, the gone banner, toasts, the confirm dialog, tooltips,
+   and the classes the page bodies not yet rebuilt still use (the sheet, the board, the settings row). Static CSS over tokens.css. */
 :root {
   --job-h: 0px;
   /* the torn edge: a zigzag strip, the marker of an error or a stopped app (never red) */
@@ -21,37 +21,11 @@ html.theme-flip, html.theme-flip *, html.theme-flip *::before, html.theme-flip *
 }
 .skip:focus { top: 8px; }
 
-/* ---- layout ---- */
-.shell { --rail-w: var(--rail-folded); display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr); min-height: 100dvh; }
-.shell[data-rail="open"] { --rail-w: var(--rail-open); }
-.rail-slot { min-width: 0; }
-.col { --pad: 32px; display: flex; flex-direction: column; min-width: 0; min-height: 100dvh; }
-@media (max-width: 1099.98px) { .col { --pad: 24px; } }
-/* under 900 px the rail is an ink top bar and a bottom tab bar (tabbar.css, which also lifts the job line and the toasts); the tab bar is fixed, so the page leaves room for it */
-@media (max-width: 899.98px) {
-  .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; padding-bottom: var(--tabbar-h, 0px); }
-  .col { --pad: 16px; min-height: 0; }
-}
-.top, main { box-sizing: border-box; width: 100%; max-width: calc(1120px + 2 * var(--pad)); padding-inline: var(--pad); }
-.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 48px; padding-block: 20px 8px; }
-main { position: relative; display: flex; flex: 1; flex-direction: column; }
-.page { flex: 1; padding-bottom: 32px; }
-h1 { margin: 16px 0 8px; font-size: var(--text-2xl); font-weight: 700; font-stretch: 112.5%; line-height: var(--leading-heading); overflow-wrap: anywhere; }
-h1:focus { outline: none; }
-h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
-.lede { margin: 0 0 24px; max-width: var(--measure); font-size: var(--text-md); color: var(--color-ink-soft); }
 .sheet { padding: 24px; background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
 .sheet p { margin: 0; max-width: var(--measure); }
 .story { display: flex; flex-wrap: wrap; gap: 12px; }
 .story-paper { align-items: flex-start; }
 .story-paper > * { flex: 1 1 260px; }
-
-/* ---- header row: the Local badge ---- */
-.local-badge {
-  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 0; padding: 4px 12px;
-  background: var(--color-sheet); border: 1px solid var(--color-edge); border-radius: var(--radius-chip); font-size: var(--text-xs);
-}
-.lb-apps { color: var(--color-ink-soft); }
 
 /* ---- buttons ---- */
 .btn {
@@ -262,3 +236,31 @@ textarea.inset { display: block; width: 100%; max-width: 72ch; padding: 12px 16p
 /* this rule comes after xray.css's own reduced-motion `.unfold { animation: none }` in the bundle, so it must drop its animation itself */
 @media (prefers-reduced-motion: reduce) { .unfold { animation: none; } }
 .btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+
+/* ---- shared by page bodies that are still the old ones (each goes when its page is rebuilt on shell/ and kit/) ---- */
+/* the segmented choice (the Sound row in vault.tsx): one pill glides to the chosen option */
+.theme-choice { position: relative; display: inline-grid; grid-template-columns: repeat(3, auto); padding: 2px; gap: 0; border: 1px solid var(--color-edge); border-radius: var(--radius-control); }
+.theme-opt {
+  position: relative; z-index: 1; min-height: 40px; padding: 0 14px; border: 0; border-radius: calc(var(--radius-control) - 2px); font: inherit; font-size: 15px; font-weight: 560; color: var(--color-ink);
+  background: transparent; cursor: pointer;
+}
+.theme-opt[aria-checked="true"] { color: var(--color-eye); }
+.theme-choice::before { content: ""; position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / 3); border-radius: calc(var(--radius-control) - 2px); background: var(--color-ink); translate: calc(var(--n, 0) * 100%) 0; }
+.theme-choice[data-i="0"] { --n: 0; } .theme-choice[data-i="1"] { --n: 1; } .theme-choice[data-i="2"] { --n: 2; }
+html[data-input="pointer"] .theme-choice::before { transition: translate 200ms var(--ease-fold); }
+@media (forced-colors: active) { .theme-choice::before { forced-color-adjust: none; background: Highlight; } .theme-opt[aria-checked="true"] { forced-color-adjust: none; color: HighlightText; } }
+/* the old chip and icon button (cards, chat, the Brain's panels, the reader) */
+.dbtn {
+  display: inline-grid; place-items: center; box-sizing: border-box; width: 40px; height: 40px; padding: 0; color: var(--color-ink); background: transparent;
+  border: 1px solid transparent; border-radius: var(--radius-control); cursor: pointer; transition: transform var(--duration-press) var(--ease-fold);
+}
+.dbtn:hover { background: color-mix(in srgb, var(--color-ink) 8%, transparent); }
+.dbtn:active { transform: scale(0.97); }
+.dbtn[aria-pressed="true"] { border-color: var(--color-edge); }
+@media (forced-colors: active) { .dbtn[aria-pressed="true"] { border-color: Highlight; } }
+.chip {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; box-sizing: border-box; min-height: 32px; margin: 0; padding: 4px 12px;
+  color: var(--color-ink); background: var(--color-sheet); border: 1px solid var(--color-edge); border-radius: var(--radius-chip);
+  font: inherit; font-size: var(--text-xs); text-decoration: none;
+}
+.chip-act { cursor: pointer; min-height: 40px; }

@@ -2485,9 +2485,8 @@ def test_no_html_sink_and_no_fetch_in_the_home_sources_and_every_write_goes_thro
             and not re.search(r"\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket", text)
         ), p.name
     assert [p.name for p in files if "from '../md'" in p.read_text(encoding="utf-8")] == [
-        "Help.tsx",
         "QuickChat.tsx",
-    ]  # the one Markdown path
+    ]  # the one Markdown path (Help, the other one, moved out of the dashboard)
     assert not (ROOT / "web" / "src" / "dash" / "home" / "md.ts").exists()
 
 

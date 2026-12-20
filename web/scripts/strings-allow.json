@@ -24,11 +24,8 @@
     "btn btn-{}{}"
   ],
   "src/App.tsx": [
-    "open",
-    "folded"
-  ],
-  "src/DrawerFront.tsx": [
-    "drawer{}"
+    "student",
+    "memory"
   ],
   "src/EgressDialog.tsx": [
     "egress-{}"
@@ -49,12 +46,6 @@
     "M232 168Q238 160 244 166",
     "M197 176Q203 182 209 174",
     "M232 166Q238 171 244 163"
-  ],
-  "src/MoreSheet.tsx": [
-    "more-{}"
-  ],
-  "src/Rail.tsx": [
-    "rail-{}"
   ],
   "src/Section.tsx": [
     "ready",
@@ -204,18 +195,6 @@
     "row-{}",
     "work-{}"
   ],
-  "src/dash/you/You.tsx": [
-    "/keepfold about {}"
-  ],
-  "src/dash/ideas/Ideas.tsx": [
-    "/keepfold about {}"
-  ],
-  "src/dash/timeline/Timeline.tsx": [
-    "dot dot-{}"
-  ],
-  "src/dash/you/MindMirror.tsx": [
-    "mm-bar mm-{}"
-  ],
   "src/cards.tsx": [
     "secondary"
   ],
@@ -234,19 +213,10 @@
   ],
   "src/dash/App.tsx": [
     "view-{}",
-    "tabpanel",
-    "tab-{}",
     "h-{}"
   ],
   "src/dash/Num.tsx": [
     "num-roll{}{}"
-  ],
-  "src/dash/Rail.tsx": [
-    "tab-{}",
-    "view-{}"
-  ],
-  "src/dash/TabBar.tsx": [
-    "true"
   ],
   "src/dash/home/Boards.tsx": [
     "/keepfold about {}",
@@ -270,11 +240,6 @@
     "rdot",
     "rdot rdot-none",
     "off"
-  ],
-  "src/dash/library/Library.tsx": [
-    "library{}",
-    "recall",
-    "wake"
   ],
   "src/screens/updates.tsx": [
     "Keepfold"
@@ -310,5 +275,29 @@
   "src/setup/life.ts": [
     "Importing past history",
     "Processing browsing"
+  ],
+  "src/SettingsIndex.tsx": [
+    "#settings/{}"
+  ],
+  "src/kit/Badge.tsx": [
+    "k-badge{}"
+  ],
+  "src/kit/Bars.tsx": [
+    "img"
+  ],
+  "src/kit/Chip.tsx": [
+    "k-chip{}"
+  ],
+  "src/kit/Pill.tsx": [
+    "k-pill{}"
+  ],
+  "src/kit/Ring.tsx": [
+    "img"
+  ],
+  "src/kit/Tile.tsx": [
+    "k-tile{}"
+  ],
+  "src/shell/PhoneTabs.tsx": [
+    "true"
   ]
 }
