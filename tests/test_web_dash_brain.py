@@ -40,8 +40,12 @@ def demo(tmp_path_factory) -> dict:
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     root = tmp_path_factory.mktemp("demo") / "vault"
+    fake_home = tmp_path_factory.mktemp("home")
     mp = pytest.MonkeyPatch()
     try:
+        mp.setattr(
+            Path, "home", classmethod(lambda cls: fake_home)
+        )  # _init points a config at the vault: never the owner's
         mp.setattr(taint, "config", lambda: {"git": {"enabled": False}})
         _init(root)
         mp.setattr(taint, "config", dict)
