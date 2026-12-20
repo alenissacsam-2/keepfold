@@ -17,6 +17,7 @@ const MISSING: Record<string, [string, string, string, string]> = {
   embed: [t('Search model'), t('not downloaded'), t('Finds the notes and pages that answer your question. A one-time download.'), t('Set up the search model')],
   llm: [t('Local model'), t('not running'), t('Writes the answer on this computer, never in the cloud. Start Ollama or LM Studio, or set one up (a download of a few GB).'), t('Set up a local model')],
 };
+const AV = 'K'; // the initial of the Keepfold wordmark, not a word to translate
 const noop = () => {};
 const skey = (s: Src) => `${s.path}|${s.at || 0}|${s.len || 0}`;
 
@@ -250,7 +251,7 @@ export function Bot({ m, live }: { m: Msg; live: boolean }) {
   const evidence = !live && !m.stopped && c;
   return (
     <div className="msg bot">
-      <span className="av" aria-hidden="true">K</span>
+      <span className="av" aria-hidden="true">{AV}</span>
       <div className="ans">
         <div className="who">
           <span className="visually-hidden">Keepfold</span>
