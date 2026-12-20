@@ -1,14 +1,8 @@
 /* Scroll-driven motion (COMPONENT-PICKS, R4): pure CSS, no script, CSP-safe. Every rule sits behind @supports (animation-timeline: view())
    and prefers-reduced-motion: no-preference, so without support, or with reduced motion, the page is simply static. Each does a job:
-   orientation (the top bar condenses; the reader shows how far you have read) or continuity (a card enters, never chrome or headings). */
+   orientation (the reader shows how far you have read) or continuity (a card enters, never chrome or headings). */
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
-    /* the top bar condenses over the first 80 px of scroll: the lockup steps down and a hairline fades in. The bar keeps its 56 px (a shorter bar would
-       move the page under the reader's scroll position), so nothing reflows. */
-    .dtop-brand { transform-origin: 0 50%; animation: dtop-brand linear both; animation-timeline: scroll(root); animation-range: 0 80px; }
-    @keyframes dtop-brand { to { scale: 0.88; } }
-    .dtop { animation: dtop-line linear both; animation-timeline: scroll(root); animation-range: 0 80px; }
-    @keyframes dtop-line { to { box-shadow: 0 1px 0 var(--color-rail-line); } }
 
     /* a card enters: an 8 px rise over the first 30 % of its way in; cards only. No fade: a card below the fold would hold partial opacity, and
        the contrast check (axe) reads a blended colour; the rise alone keeps every text at full contrast */

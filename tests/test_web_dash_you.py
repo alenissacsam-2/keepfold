@@ -244,11 +244,11 @@ def test_no_d3_and_no_html_sink_in_the_dash_bundle_and_source():
     sinks = re.compile(
         r"dangerouslySetInnerHTML|innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\s*\(|new Function|console\."
     )
-    files = [p for d in ("you", "timeline") for p in (SRC / d).glob("*.ts*")] + [
+    files = [
         SRC / "scale.ts",
         SRC / "chartTip.tsx",
-    ]
-    assert len(files) == 5
+    ]  # You and Timeline moved to the app's pages
+    assert all(p.is_file() for p in files)
     for p in files:
         text = p.read_text(encoding="utf-8")
         assert (

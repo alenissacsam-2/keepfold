@@ -195,7 +195,7 @@ export default function Reader() {
   const { home } = useStore(dash);
   const cur = useStore(route).current;
   const el = useRef<HTMLElement>(null), h2 = useRef<HTMLHeadingElement>(null);
-  const [top, setTop] = useState(56);
+  const top = 0; // the reader docks to the top of the window: the shell has no header bar
   const m = home ? modelOf(home) : null;
   const p = id && m ? m.pages.get(id) : undefined, n = id && m ? m.gn.get(id) : undefined;
   const there = !!(p || n);
@@ -213,22 +213,12 @@ export default function Reader() {
     el.current?.scrollTo({ top: 0 });
     h2.current?.focus({ preventScroll: true });
   }, [id, there]);
-  // under the sticky header, whatever height it wraps to
-  useEffect(() => {
-    const bar = document.querySelector('.dtop');
-    if (!bar || id == null) return;
-    const f = () => setTop(Math.round(bar.getBoundingClientRect().height));
-    f();
-    const ro = new ResizeObserver(f);
-    ro.observe(bar);
-    return () => ro.disconnect();
-  }, [id]);
   if (id == null || !home || !m || !there) return null;
   const lobe = p ? m.clusters.get(p.cluster ?? '') : null, d = p ? String(p.date || p.updated || '') : '';
   const vault = String(home.vault_name ?? '');
   const sw = p ? regionColor(home, p.cluster) : null;
   return (
-    <aside ref={el} id="reader" className={`reader${cur === 'library' ? ' rd-docked' : ''}`} aria-label={t('Reader')} style={{ top }}>
+    <aside ref={el} id="reader" className={`reader${(cur as string) === 'library' ? ' rd-docked' : ''}`} aria-label={t('Reader')} style={{ top }}>
       <div className="rd-head">
         <h2 ref={h2} tabIndex={-1} id="rd-h" lang={langOf(String(p ? p.title : n.title))}>{String(p ? p.title : n.title)}</h2>
         <Tip label={t('Close the reader (Esc)')} side="bottom">

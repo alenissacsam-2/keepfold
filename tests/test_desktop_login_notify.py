@@ -849,7 +849,7 @@ def test_window_ground_matches_the_page_ground():
     """The window colour before the page paints is the page ground (--color-kraft) in each theme."""
     import re
 
-    css = (Path(__file__).parent.parent / "web" / "src" / "theme.css").read_text(encoding="utf-8")
+    css = (Path(__file__).parent.parent / "web" / "src" / "shell" / "tokens.css").read_text(encoding="utf-8")
     kraft = lambda block: re.search(r"--color-kraft:\s*(#[0-9a-fA-F]{6})", block).group(1).lower()  # noqa: E731
     light = kraft(css)  # the first one in the file is the light theme
     dark = kraft(css[css.index(':root[data-theme="dark"] {') :])

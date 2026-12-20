@@ -1,5 +1,5 @@
 # ruff: noqa: E501
-"""The design tokens in web/src/theme.css (pure Python, no browser). Parses the custom properties
+"""The design tokens in web/src/shell/tokens.css (pure Python, no browser). Parses the custom properties
 and measures WCAG 2.x contrast for every pair in the redesign's palette (DESIGN.md: ink on the sky and
 cards, soft inks on cards, ember text on cards, white on the primary fill) in the light set, on each
 sky phase's ground, and in the night set: text pairs at least 4.5, non-text pairs (borders, ember as a
@@ -14,7 +14,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "web" / "src"
-THEME = SRC / "theme.css"
+THEME = SRC / "shell" / "tokens.css"
 
 
 def _blocks(css: str) -> list[tuple[tuple[str, ...], str, dict[str, str]]]:
@@ -204,17 +204,16 @@ def test_every_palette_pair_meets_apca(theme, token, on, minimum, stated):
     assert lc >= floor, f"{theme} {token} on {on}: Lc {lc:.1f} < {floor}"
 
 
-def test_no_custom_property_is_declared_in_both_theme_css_and_dash_tokens_css():
-    def decls(path):
-        return {
-            (a, s, k)
-            for a, s, d in _blocks(path.read_text(encoding="utf-8"))
-            for k in d
-            if k.startswith("--")
-        }
+def test_the_colour_glass_and_sky_tokens_are_declared_in_tokens_css_and_nowhere_else():
+    names = re.compile(r"--(?:color|glass|sky|shadow|radius|ember|primary|on-primary)-?")
 
-    both = decls(THEME) & decls(SRC / "dash" / "tokens.css")
-    assert not both, sorted(both)
+    def decls(path):
+        return {k for _, _, d in _blocks(path.read_text(encoding="utf-8")) for k in d if names.match(k)}
+
+    elsewhere = {
+        f.relative_to(SRC).as_posix(): decls(f) for f in SRC.rglob("*.css") if f != THEME and decls(f)
+    }
+    assert not elsewhere, elsewhere
 
 
 def test_the_stage_is_dark_and_takes_the_dark_data_set():
@@ -341,7 +340,7 @@ def test_the_font_faces_are_the_five_files_by_unicode_range_and_font_display_swa
 
 def test_indic_typography_is_keyed_on_the_page_script_and_english_rules_are_untouched():
     """Leading, heading leading, tracking reset and long-word wrapping hang on
-    html[data-script=indic]; no page-level :lang(hi)/:lang(ml) rule is left in theme.css."""
+    html[data-script=indic]; no page-level :lang(hi)/:lang(ml) rule is left in tokens.css."""
     theme = THEME.read_text(encoding="utf-8")
     root = _find(":root")
     assert root["--leading-indic"] == "1.7" and root["--leading-heading-indic"] == "1.4"

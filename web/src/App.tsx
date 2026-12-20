@@ -1,12 +1,11 @@
 import { Tooltip } from '@base-ui/react/tooltip';
 import { useEffect } from 'react';
-import Header from './Header';
 import JobLine from './JobLine';
-import Rail, { useRail } from './Rail';
+import LocalBadge from './LocalBadge';
 import Section from './Section';
-import TabBar from './TabBar';
+import SettingsIndex from './SettingsIndex';
+import SpaceSlot from './SpaceSlot';
 import './ShellStory';
-import TopBar from './TopBar';
 import { egress, receiptsTick, reviewCount, setEdition } from './actions';
 import { api, embedded } from './api';
 import { app, setSpaces } from './state';
@@ -15,20 +14,24 @@ import EgressDialog from './EgressDialog';
 import WelcomeDialog from './setup/welcome';
 import { Announcer, ConfirmHost, ToastHost, ToastProvider } from './feedback';
 import { flash } from './eyes';
-import { useMedia } from './hooks';
 import { t } from './i18n';
 import { poll } from './job';
-import { boot, route } from './route';
+import { openPalette } from './palette';
+import { boot, route, show } from './route';
+import { META, SETTINGS, placeOf } from './sections';
 import { useStore } from './store';
+import PageHead from './shell/PageHead';
+import Shell from './shell/Shell';
 
+// Keeps a thought through the app's own capture route (the phone's + opens the sheet that calls this).
+const capture = (text: string) => api('/api/capture', { text }).then(() => undefined);
 
-// The shell: the ink rail of drawer fronts (an ink top bar and a tab bar under 900 px), the header row, the section, the job line, the
-// toasts, the confirm dialog and the gone banner. A section with no screen yet is one sheet that links to the current app.
+// The shell: the glass sidebar (a tab bar under 768 px), the page head with the privacy pill, the page, the job line, the
+// toasts, the confirm dialog and the gone banner. A page with no screen yet is one sheet that links to the current app.
 export default function App() {
-  const { current } = useStore(route);
-  const gone = useStore(app).gone;
-  const narrow = useMedia('(max-width: 899.98px)');
-  const rail = useRail();
+  const { current, focusSeq } = useStore(route);
+  const st = useStore(app);
+  const gone = st.gone;
 
   useEffect(() => {
     const off = boot();
@@ -58,6 +61,14 @@ export default function App() {
     };
   }, []);
 
+  // a click on the sidebar moves focus to the page's h1 and the page to the top (INVENTORY 2.0)
+  useEffect(() => {
+    if (!focusSeq) return;
+    document.querySelector<HTMLElement>('main h1')?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, [focusSeq]);
+
+  const meta = current === 'settings' ? SETTINGS : current ? META[current] : null;
   // tooltips warm up: the first opens after 500 ms, its neighbours then open at once for 300 ms
   return (
     <Tooltip.Provider delay={500} timeout={300}>
@@ -74,26 +85,27 @@ export default function App() {
         >
           {t('Skip to the section')}
         </a>
-        <div className="shell" data-rail={rail.open ? 'open' : 'folded'}>
-          <div inert={!!gone} className="rail-slot">
-            {narrow ? <><TopBar /><TabBar /></> : <Rail open={rail.open} toggle={rail.toggle} />}
-          </div>
-          <div className="col">
-            <Header />
-            <main id="main">
-              {gone && (
-                <p id="gone" className="gone" role="alert">
-                  {gone}
-                </p>
-              )}
-              <div className="page" inert={!!gone}>
-                {current && <Section id={current} />}
-              </div>
-              <Announcer />
-              <JobLine />
-            </main>
-          </div>
-        </div>
+        <Shell
+          here="app"
+          edition={st.edition === 'student' ? 'student' : 'memory'}
+          current={placeOf(current)}
+          onNavigate={(id) => show(id, true)}
+          onSearch={openPalette}
+          live
+          review={st.review}
+          inert={!!gone}
+          capture={embedded() ? undefined : capture}
+          sideSlot={<SpaceSlot />}
+          head={meta && <PageHead title={meta.title} lead={meta.lede} date={false} pill={<LocalBadge />} />}
+          notice={gone && (
+            <p id="gone" className="gone" role="alert">
+              {gone}
+            </p>
+          )}
+          after={<><Announcer /><JobLine /></>}
+        >
+          {current === 'settings' ? <SettingsIndex /> : current && <Section id={current} />}
+        </Shell>
         <ToastHost />
         <ConfirmHost />
         <EgressDialog />

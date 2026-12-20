@@ -135,8 +135,8 @@ def test_the_scan_sees_the_motion_it_polices():
 
 
 def test_prefers_reduced_motion_covers_every_file_with_motion():
-    theme = _FILES[SRC / "theme.css"]
-    # a global reset in theme.css: animations shortened, transitions off, on every element
+    theme = _FILES[SRC / "shell" / "tokens.css"]
+    # a global reset in shell/tokens.css: animations shortened, transitions off, on every element
     assert re.search(
         r"@media \(prefers-reduced-motion: reduce\)\s*\{\s*\*, \*::before, \*::after\s*\{[^}]*"
         r"animation-duration[^}]*transition-property: none",

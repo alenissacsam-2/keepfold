@@ -1,4 +1,4 @@
-import './theme.css';
+import './shell/tokens.css';
 import './mascot.css';
 import './capture.css';
 import { t, tn } from './i18n';

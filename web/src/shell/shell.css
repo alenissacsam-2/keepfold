@@ -1,0 +1,194 @@
+/* The shell: the glass sidebar, the main column, the page head, the dock and the phone tab bar. Token-only (tokens.css).
+   Desktop values are from the approved mockup (sidebar 246 px, 16 px off three edges, radius 28; main column from 278 px;
+   dock 700 x 62, radius 31, 26 px from the bottom). Glass is floating chrome only; content is matte. Only transform and
+   opacity ever animate; reduced motion turns it all off (tokens.css). */
+.ks { --ks-left: 278px; --ks-pad: 40px; min-height: 100dvh; color: var(--tx); }
+.ks[data-folded] { --ks-left: 104px; }
+:root { --ks-bottom: 0px; }
+html:has(.ks-dock) { --ks-bottom: 100px; }
+[hidden] { display: none !important; }
+
+/* ---- the sidebar ---- */
+.ks-side {
+  position: fixed; left: 16px; top: 16px; bottom: 16px; z-index: 5; box-sizing: border-box; display: flex; flex-direction: column; width: 246px; padding: 16px 12px 12px;
+  border-radius: calc(28px * var(--brm)); view-transition-name: ks-side;
+}
+@supports (corner-shape: squircle) { .ks-side, .ks-dock, .ks-tabs { corner-shape: squircle; } }
+.ks-side[data-folded] { width: 72px; padding-inline: 8px; align-items: center; }
+.ks-brand { display: flex; align-items: center; height: 40px; padding: 0 10px; font-size: 19px; font-stretch: 118%; font-weight: 720; letter-spacing: -0.01em; }
+.ks-side[data-folded] .ks-brand { padding: 0; }
+.ks-search {
+  box-sizing: border-box; display: flex; align-items: center; gap: 9px; width: 100%; height: 40px; margin-top: 12px; padding: 0 8px 0 12px; border: 0; border-radius: 16px;
+  background: var(--fill); box-shadow: inset 0 0 0 1px var(--hair); color: var(--tx2); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+}
+.ks-search kbd { margin-left: auto; padding: 3px 7px; border-radius: 8px; background: var(--fill); color: var(--tx); font: inherit; font-size: 12px; font-weight: 560; font-stretch: var(--w-data); }
+.ks-side[data-folded] .ks-search { width: 40px; justify-content: center; padding: 0; }
+.ks-nav { display: flex; flex-direction: column; gap: 2px; margin-top: 14px; }
+.ks-side[data-folded] .ks-nav { align-items: center; }
+.ks-item {
+  position: relative; box-sizing: border-box; display: flex; align-items: center; gap: 11px; width: 100%; height: 40px; padding: 0 12px; border: 0; border-radius: 14px;
+  background: transparent; color: var(--tx); font: inherit; font-size: 14.5px; font-weight: 520; text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer;
+  transition: transform var(--duration-press) var(--ease-fold);
+}
+.ks-item svg { color: var(--tx2); flex: none; }
+.ks-item:hover:not([aria-current="page"]) { background: var(--fill); }
+.ks-item:active { transform: scale(0.97); transition-duration: 80ms; }
+.ks-item .k-badge { margin-left: auto; }
+/* the active row is a neutral lit pill, never ember */
+.ks-item[aria-current="page"] { background: var(--onbg); box-shadow: 0 0 0 1px var(--hair), 0 6px 14px -10px rgb(40 30 70 / 0.4); font-weight: 620; }
+.ks-item[aria-current="page"] svg { color: var(--tx); }
+.ks-side[data-folded] .ks-item { width: 40px; justify-content: center; padding: 0; }
+.ks-side[data-folded] .ks-item-label { position: absolute; width: 1px; height: 1px; margin: -1px; clip-path: inset(50%); white-space: nowrap; }
+.ks-dot { position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 2px var(--cardbg); }
+.ks-foot { display: flex; flex-direction: column; gap: 6px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--hair); }
+.ks-side[data-folded] .ks-foot { align-items: center; }
+.ks-ctl { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 4px 0 8px; }
+.ks-side[data-folded] .ks-ctl { flex-direction: column; padding: 0; }
+.ks-skytog { display: inline-flex; box-sizing: border-box; padding: 3px; border: 0; border-radius: 18px; background: var(--fill); color: var(--tx2); cursor: pointer; }
+.ks-skytog span { display: grid; place-items: center; width: 32px; height: 30px; border-radius: 15px; }
+.ks-skytog span[data-on] { background: var(--cardbg); color: var(--tx); box-shadow: 0 0 0 1px var(--hair); }
+.ks-side[data-folded] .ks-skytog { flex-direction: column; }
+.ks-fold, .ks-iconbtn { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 12px; background: var(--fill); color: var(--tx2); cursor: pointer; transition: transform var(--duration-press) var(--ease-fold); }
+.ks-fold:active, .ks-iconbtn:active, .ks-skytog:active { transform: scale(0.97); transition-duration: 80ms; }
+.ks-side :focus-visible, .ks-tabs :focus-visible, .ks-dock :focus-visible, .ks-sheet :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+/* ---- the main column: centred, 1080 wide, room under it for the dock ---- */
+.ks-main { box-sizing: border-box; min-width: 0; margin-left: var(--ks-left); padding: 30px var(--ks-pad) calc(var(--ks-bottom) + 40px); --pad: var(--ks-pad); }
+.ks-wrap { position: relative; max-width: 1080px; margin: 0 auto; }
+.ks-main h1:focus { outline: none; }
+.ks-main h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
+
+/* ---- the page head ---- */
+.ks-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; }
+.ks-hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; margin-top: 10px; min-height: 120px; }
+.ks-hero:not([data-mascot]) { grid-template-columns: minmax(0, 1fr); min-height: 0; margin-bottom: 20px; }
+.ks-hero-text h1 { margin: 0; }
+.ks-lead { margin: 12px 0 0; font-size: 18px; font-weight: 450; color: var(--tx); }
+.ks-lead b { font-weight: 650; }
+/* the mascot stands on the sky: a soft ground shadow, no disc behind it. Night: the ink body gets the crease outline so it reads. */
+.ks-mascot { position: relative; display: grid; place-items: end center; width: 140px; height: 120px; }
+.ks-mascot .mascot { position: relative; z-index: 1; margin-bottom: -22px; overflow: visible; }
+.ks-mascot::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 84px; height: 14px; translate: -50% 0; border-radius: 50%; background: radial-gradient(closest-side, rgb(40 30 70 / 0.26), transparent); }
+html[data-sky="night"] .ks-mascot .mascot[data-crop="full"] :is(path.mk-fill-ink, g.mk-fill-ink path) { stroke: var(--mk-crease); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+html[data-sky="night"] .ks-mascot::after { background: radial-gradient(closest-side, rgb(0 0 0 / 0.5), transparent); }
+
+/* ---- the dock: glass, centred in the main column ---- */
+.ks-dock {
+  --ga: 0.9; position: fixed; bottom: 26px; left: calc(var(--ks-left) + (100% - var(--ks-left)) / 2); z-index: 6; box-sizing: border-box; display: flex; align-items: center; gap: 12px;
+  width: min(700px, calc(100% - var(--ks-left) - 2 * var(--ks-pad))); height: 62px; padding: 0 9px 0 11px; border-radius: 31px; translate: -50% 0; view-transition-name: ks-dock;
+}
+html[data-sky="night"] .ks-dock, :root[data-theme="dark"] .ks-dock { --ga: 0.88; }
+.ks-plus { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--fill); color: var(--tx); cursor: pointer; transition: transform var(--duration-press) var(--ease-fold); }
+.ks-plus svg { stroke-width: 2; }
+.ks-dock-input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; color: var(--tx); font: inherit; font-size: 16.5px; }
+.ks-dock-input::placeholder { color: var(--tx2); opacity: 1; }
+.ks-dock-input:focus-visible { outline: none; }
+.ks-dock:has(.ks-dock-input:focus-visible) { box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.30), 0 0 0 2px var(--focus-ring), 0 12px 32px -12px var(--drop); }
+.ks-hint { flex: none; font-size: 12.5px; font-stretch: var(--w-data); color: var(--tx2); }
+.ks-send { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--primary); color: var(--on-primary); cursor: pointer; box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--primary) 70%, transparent); transition: transform var(--duration-press) var(--ease-fold); }
+.ks-send svg { stroke-width: 2.3; }
+.ks-plus:active, .ks-send:active { transform: scale(0.97); transition-duration: 80ms; }
+.ks-plus:disabled, .ks-send:disabled { opacity: 0.5; cursor: not-allowed; }
+@media (max-width: 1099.98px) { .ks-hint { display: none; } }
+
+/* ---- the phone tab bar (under 768 px): Home, Brain, +, Study or Chat, You ---- */
+.ks-tabs {
+  --ga: 0.9; position: fixed; left: 16px; right: 16px; bottom: calc(26px + env(safe-area-inset-bottom, 0px)); z-index: 6; box-sizing: border-box; display: none;
+  grid-auto-flow: column; grid-auto-columns: 1fr; align-items: center; height: 70px; border-radius: 35px; view-transition-name: ks-tabs;
+}
+.ks-tabs[data-capture] { grid-template-columns: 1fr 1fr 84px 1fr 1fr; }
+html[data-sky="night"] .ks-tabs, :root[data-theme="dark"] .ks-tabs { --ga: 0.88; }
+.ks-tab {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 44px; padding: 0 0 6px; border: 0; background: transparent;
+  color: var(--tx2); font: inherit; font-size: 11px; font-weight: 560; text-decoration: none; cursor: pointer; transition: transform var(--duration-press) var(--ease-fold);
+}
+.ks-tab:active { transform: scale(0.97); transition-duration: 80ms; }
+.ks-tab[aria-current] { color: var(--tx); }
+.ks-tab[aria-current]::after { content: ""; position: absolute; bottom: 4px; width: 5px; height: 5px; border-radius: 50%; background: var(--color-vermilion); box-shadow: 0 0 8px var(--color-vermilion); }
+.ks-tab-n { position: absolute; top: 4px; left: calc(50% + 6px); }
+.ks-keep { display: grid; place-items: center; justify-self: center; width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--fill); color: var(--tx); cursor: pointer; transition: transform var(--duration-press) var(--ease-fold); }
+.ks-keep:active { transform: scale(0.97); transition-duration: 80ms; }
+.ks-keep svg { stroke-width: 2; }
+
+/* ---- the phone's sheets (You, quick capture): glass from the bottom edge (tokens.css lays the material) ---- */
+.scrim.ks-sheet-scrim { z-index: 55; }
+.ks-sheet {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 56; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; max-height: 85dvh; padding: 8px 16px max(16px, env(safe-area-inset-bottom, 0px));
+  overflow-y: auto; overscroll-behavior: contain; color: var(--color-ink); border: 1px solid var(--glass-edge); border-bottom: 0; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  transition: opacity var(--duration-icon), transform var(--duration-sheet) var(--ease-fold);
+}
+.ks-sheet[data-starting-style], .ks-sheet[data-ending-style] { opacity: 0; transform: translateY(24px); }
+.ks-sheet[data-ending-style] { transition-duration: var(--duration-sheet-out); }
+.ks-grab { flex: none; align-self: center; width: 36px; height: 4px; margin: 4px 0 8px; border-radius: 2px; background: var(--hair2); }
+.ks-sheet-title { margin: 0 0 8px; font-size: var(--text-lg); font-weight: 700; font-stretch: var(--w-title); line-height: var(--leading-heading); }
+.ks-sheet-title:focus { outline: none; }
+.ks-sheet-list { display: flex; flex-direction: column; gap: 2px; }
+.ks-sheet .ks-item { height: 48px; color: var(--color-ink); }
+.ks-sheet .ks-item svg { color: var(--color-ink-soft); }
+.ks-sheet-acts { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 12px; padding-top: 12px; }
+.ks-sheet-list + .ks-sheet-acts { border-top: 1px solid var(--hair); justify-content: space-between; }
+.ks-sheet .ks-skytog { color: var(--color-ink-soft); }
+.ks-capture-box { box-sizing: border-box; width: 100%; min-height: 96px; padding: 12px 14px; border: 0; border-radius: 16px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--hair); color: var(--color-ink); font: inherit; resize: none; }
+.ks-capture-box:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+/* the job line and the toasts sit above the dock or the tab bar */
+.ks .jobline { bottom: var(--ks-bottom); margin-inline: 0; border-radius: 16px; }
+:root .toasts { bottom: calc(24px + var(--job-h) + var(--ks-bottom)); }
+
+/* ---- the first load: shapes laid out like a page, never a lone spinner (decoration only) ---- */
+.ks-skel { display: flex; flex-direction: column; gap: 16px; padding-top: 24px; }
+.ks-skel span { display: block; border-radius: 16px; background: var(--fill); animation: ks-pulse 1.6s ease-in-out infinite alternate; }
+.ks-skel-h { width: min(360px, 70%); height: 44px; }
+.ks-skel-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.ks-skel-row span { height: 172px; border-radius: calc(24px * var(--brm)); }
+@keyframes ks-pulse { from { opacity: 0.5; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ks-skel span { animation: none; } }
+
+/* ---- under 768 px: no sidebar, a 20 px gutter, the tab bar, a bento of two columns ---- */
+@media (max-width: 767.98px) {
+  .ks, .ks[data-folded] { --ks-left: 0px; --ks-pad: 20px; }
+  :root { --ks-bottom: 106px; }
+  .ks-side, .ks-dock { display: none; }
+  .ks-tabs { display: grid; }
+  .ks-main { padding-top: 18px; }
+  .ks-hero { min-height: 0; }
+  .ks-hero[data-mascot] { grid-template-columns: minmax(0, 1fr) auto; }
+  .ks-mascot { width: 44px; height: 56px; }
+  .ks-mascot .mascot { margin-bottom: -4px; }
+  .ks-mascot::after { width: 34px; height: 8px; bottom: -2px; }
+  .ks-lead { font-size: 16px; }
+  /* a phone text field is at least 16 px, so iOS does not zoom the page on focus */
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"]), textarea, select { font-size: 16px !important; }
+}
+
+@media (forced-colors: active) {
+  .ks-item[aria-current="page"] { border: 2px solid Highlight; box-shadow: none; }
+  .ks-tab[aria-current] { border-top: 2px solid Highlight; }
+  .ks-tab[aria-current]::after { display: none; }
+  .ks-skytog span[data-on] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .ks-send { forced-color-adjust: none; background: ButtonFace; color: ButtonText; border: 1px solid ButtonText; box-shadow: none; }
+  .ks-dot { forced-color-adjust: none; background: Highlight; box-shadow: none; }
+}
+
+/* ---- the Vault & Settings index (SettingsIndex.tsx): rows on a matte tile, until the settings pages are rebuilt ---- */
+.set-list { margin-bottom: 16px; padding: 8px 12px; }
+.set-list ul { margin: 0; padding: 0; list-style: none; }
+.set-row { box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0 8px; border: 0; border-radius: 14px; background: transparent; color: var(--tx); font: inherit; font-weight: 520; text-align: left; text-decoration: none; cursor: pointer; }
+.set-row svg { color: var(--tx2); flex: none; }
+a.set-row:hover, button.set-row:hover { background: var(--fill); }
+.set-name { flex: 1; }
+.set-line { justify-content: space-between; cursor: default; }
+.set-line:hover { background: transparent; }
+li + li > .set-row, .set-line, .set-quit { border-top: 1px solid var(--hair); border-radius: 0; }
+
+/* ---- the dashboard's notice row: loading, stale or snapshot, and the one action ---- */
+.ks-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.ks-state { height: auto; min-height: 34px; padding-block: 6px; white-space: normal; max-width: 60ch; }
+.k-chip-icon { padding: 0; width: 40px; justify-content: center; border-radius: 50%; }
+.ks-date { white-space: nowrap; }
+.ks-pills { display: flex; align-items: center; gap: 8px; min-width: 0; }
+@media (max-width: 767.98px) { .ks-hero-text h1 { font-size: 2rem; } }
+/* a long pill (the privacy pill naming two automatic calls) wraps on a narrow screen instead of pushing the page sideways */
+.ks-top { flex-wrap: wrap; }
+.k-pill { max-width: 100%; }
+.k-pill-btn { height: auto; min-height: 34px; padding-block: 6px; white-space: normal; text-align: left; }

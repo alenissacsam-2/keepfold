@@ -139,12 +139,13 @@ def clean(out: dict) -> None:
     )
 
 
-TABS = "[...document.querySelectorAll('[role=tab]')].map((t) => t.textContent)"
-SEL = "document.querySelector('[role=tab][aria-selected=true]').textContent"
+# the dashboard's places are the sidebar links that stay on this page (the others point at /manage)
+PLACES = "[...document.querySelectorAll('.ks-side a.ks-item')].filter((a) => a.getAttribute('href').startsWith('#'))"
+TABS = f"{PLACES}.map((a) => a.textContent.trim())"
+SEL = "(() => { const a = document.querySelector('.ks-side [aria-current=page]'); return a && a.textContent.trim(); })()"
 FOCUS = "document.activeElement.id || document.activeElement.tagName"
-SHOWN = (
-    "[...document.querySelectorAll('[role=tabpanel]')].filter((p) => !p.hidden).map((p) => p.id)"
-)
+SHOWN = "[...document.querySelectorAll('section.dpanel')].filter((p) => !p.hidden).map((p) => p.id)"
+PANELS = "document.querySelectorAll('section.dpanel').length"
 OPEN = "!!document.querySelector('.palette')"
 
 
@@ -238,9 +239,12 @@ def test_no_html_sink_anywhere_in_the_dashboard_source():
 # ---- 1. tabs ----
 
 
+
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_tabs_click_arrows_wrap_home_end_and_the_hash_is_a_replace_state(tmp_path, url):
+def test_the_places_click_and_the_hash_is_a_replace_state_and_old_addresses_land_somewhere_real(
+    tmp_path, url
+):
     out = run_page(
         tmp_path,
         url,
@@ -250,35 +254,23 @@ def test_tabs_click_arrows_wrap_home_end_and_the_hash_is_a_replace_state(tmp_pat
             ev(SEL),
             ev("location.hash"),
             ev("history.length"),
-            click("#tab-library"),
+            click(".ks-side a[href='#brain']"),
             ev(SEL),
             ev("location.hash"),
             ev(SHOWN),
             ev("history.length"),
-            ev(
-                "document.querySelector('#tab-library').getAttribute('aria-controls') + ' ' + document.querySelector('#view-library').getAttribute('aria-labelledby')"
-            ),
-            ev("[...document.querySelectorAll('[role=tab]')].map((t) => t.tabIndex)"),
-            key("ArrowDown", "ArrowDown", 40),
-            ev(SEL),
-            ev(FOCUS),
-            key("Home", "Home", 36),
-            ev(SEL),
-            ev(FOCUS),
-            key("ArrowUp", "ArrowUp", 38),
-            ev(SEL),
-            ev(FOCUS),  # wraps to the last tab
-            key("ArrowDown", "ArrowDown", 40),
-            ev(SEL),  # and back to the first
-            key("End", "End", 35),
-            ev(SEL),
-            ev(FOCUS),
-            ev("location.hash"),
-            ev("history.length"),
-            # hashchange shows the section; an unknown name falls back to Home
+            ev("document.querySelector('#view-brain').getAttribute('aria-labelledby')"),
+            ev(PLACES + ".map((a) => a.getAttribute('aria-current'))"),
+            # hashchange shows the place; an unknown name falls back to Home; Library is the Brain, Ideas a Home card
             {
                 "op": "eval",
-                "js": "location.hash = '#you'; new Promise((r) => setTimeout(() => r([location.hash, "
+                "js": "location.hash = '#library'; new Promise((r) => setTimeout(() => r([location.hash, "
+                + SEL
+                + "]), 150))",
+            },
+            {
+                "op": "eval",
+                "js": "location.hash = '#ideas'; new Promise((r) => setTimeout(() => r([location.hash, "
                 + SEL
                 + "]), 150))",
             },
@@ -289,43 +281,72 @@ def test_tabs_click_arrows_wrap_home_end_and_the_hash_is_a_replace_state(tmp_pat
                 + "]), 150))",
             },
             ev(
-                "[...document.querySelectorAll('[role=tabpanel]')].every((p) => p.getAttribute('tabindex') === '-1')"
-            ),
-            ev(
                 "[...document.querySelectorAll('h1')].filter((h) => h.offsetParent).map((h) => h.textContent)"
             ),
+            ev("history.length"),
         ],
         init=page(),
     )
     v = out["vals"]
-    assert v[1] == ["Home", "Brain", "Library", "You", "Timeline", "Ideas", "Study", "Help"]
+    assert v[1] == ["Home", "Brain", "Study"]
     assert v[2] == "Home" and v[3] == ""  # boot: no hash, so Home, and the address stays clean
     assert (
-        v[5] == "Library" and v[6] == "#library" and v[7] == ["view-library"] and v[8] == v[4]
+        v[5] == "Brain" and v[6] == "#brain" and v[7] == ["view-brain"] and v[8] == v[4]
     )  # replaceState: no new step
-    assert v[9] == "view-library tab-library" and v[10] == [
-        -1,
-        -1,
-        0,
-        -1,
-        -1,
-        -1,
-        -1,
-        -1,
-    ]  # roving tabindex
-    assert v[11:13] == [
-        "You",
-        "tab-you",
-    ]  # ArrowDown moves (the rail is a vertical tab list) the selection and the focus
-    assert v[13:15] == ["Home", "tab-home"] and v[15:17] == [
-        "Help",
-        "tab-help",
-    ]  # Home, then ArrowLeft wraps
-    assert v[17] == "Home"  # ArrowRight wraps the other way
-    assert v[18:20] == ["Help", "tab-help"] and v[20] == "#help" and v[21] == v[4]
-    assert v[22] == ["#you", "You"] and v[23] == ["#home", "Home"]
-    assert v[24] is True and v[25] == ["Home"]
+    assert v[9] == "h-brain" and v[10] == [None, "page", None]
+    assert v[11] == ["#brain", "Brain"] and v[12] == ["#home", "Home"] and v[13] == ["#home", "Home"]
+    assert v[14] == ["Good afternoon, Asha"]  # Home's h1 is the greeting
     clean(out)
+    # You, Timeline and Help moved to the app: the live page follows them there
+    route = (DASH_SRC / "route.ts").read_text(encoding="utf-8")
+    assert "you: '/manage#settings/about'" in route and "timeline: '/manage#tonight'" in route
+    assert "help: '/manage#settings'" in route
+    out = run_page(
+        tmp_path,
+        url,
+        [
+            READY,
+            {"op": "eval", "js": "location.hash = '#timeline'; 0", "skip": True},
+            until("location.pathname === '/manage' && !!document.querySelector('main h1')", 15000),
+            ev("[location.pathname, location.hash, document.querySelector('main h1').textContent]"),
+        ],
+        init=[STUB],
+    )
+    assert out["vals"][-1] == ["/manage", "#tonight", "Today\u2019s wrap-up"]
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_sidebar_is_the_apps_too_links_that_leave_the_page_are_plain_and_the_active_row_is_neutral(
+    tmp_path, url
+):
+    out = run_page(
+        tmp_path,
+        url,
+        [
+            READY,
+            ev("[...document.querySelectorAll('.ks-side a.ks-item')].map((a) => [a.textContent.trim(), a.getAttribute('href')])"),
+            ev("[...document.querySelectorAll('.ks-side .ks-item[aria-current=page]')].map((a) => [getComputedStyle(a).backgroundColor, getComputedStyle(a, '::after').content])"),
+            ev("document.querySelector('.ks-side').getBoundingClientRect().width"),
+            ev("document.querySelector('.ks-side').getAttribute('class')"),
+            ev("[document.querySelector('.ks-side .ks-search').textContent, document.querySelector('.ks-side kbd').textContent]"),
+        ],
+        init=page(),
+    )
+    v = out["vals"]
+    assert v[1] == [
+        ["Home", "#home"],
+        ["Brain", "#brain"],
+        ["Chat", "/manage#chat"],
+        ["Study", "#study"],
+        ["Needs you", "/manage#review"],
+        ["Wrap-up", "/manage#tonight"],
+        ["Vault & Settings", "/manage#settings"],
+    ]
+    assert len(v[2]) == 1 and v[2][0][1] in ("none", "normal")  # one lit pill, and no ember dot on it
+    assert v[3] == 246 and "k-glass" in v[4] and v[5] == ["Search or doCtrl K", "Ctrl K"]
+    clean(out)
+
 
 
 @pytest.mark.slow
@@ -333,25 +354,26 @@ def test_tabs_click_arrows_wrap_home_end_and_the_hash_is_a_replace_state(tmp_pat
 def test_boot_reads_the_hash_and_a_section_change_scrolls_to_the_top(tmp_path, url):
     out = run_page(
         tmp_path,
-        url + "#ideas",
+        url + "#brain",
         [
             READY,
-            until("!!document.querySelector('#tab-ideas')"),
+            until("!!document.querySelector('#view-brain')"),
             ev(SEL),
             ev("location.hash"),
             {
                 "op": "eval",
-                "js": "document.querySelector('#view-ideas').style.setProperty('height', '3000px'); window.scrollTo(0, 500); window.scrollY",
+                "js": "document.querySelector('#view-brain').style.setProperty('height', '3000px'); window.scrollTo(0, 500); window.scrollY",
             },
-            click("#tab-help"),
+            click(".ks-side a[href='#home']"),
             wait(100),
             ev("window.scrollY"),
         ],
         init=page(),
     )
     v = out["vals"]
-    assert v[2:4] == ["Ideas", "#ideas"] and v[4] == 500 and v[5] == 0
+    assert v[2:4] == ["Brain", "#brain"] and v[4] == 500 and v[5] == 0
     clean(out)
+
 
 
 @pytest.mark.slow
@@ -361,34 +383,35 @@ def test_study_is_absent_for_a_personal_edition_and_its_hash_falls_back_to_home(
         tmp_path,
         url + "#study",
         [
-            until("!!document.querySelector('[role=tab]')"),
+            until("!!document.querySelector('#view-home')"),
             ev(TABS),
             ev("!!document.querySelector('#view-study')"),
             ev("[location.hash, " + SEL + "]"),
-            key("7", "Digit7", 55),
-            ev(SEL),  # 1 to 7 without Study: 7 is Help
-            key("8", "Digit8", 56),
-            ev(SEL),  # no 8th section
+            key("2", "Digit2", 50),
+            ev(SEL),  # 1 and 2 without Study: 2 is Brain
+            key("3", "Digit3", 51),
+            ev(SEL),  # no 3rd place
+            ev("document.querySelectorAll('.ks-tabs a, .ks-tabs button').length"),
+            ev("[...document.querySelectorAll('.ks-side a.ks-item')].map((a) => a.textContent.trim())"),
         ],
         init=[STUB, serve(home_data(edition="personal"))],
     )
     v = out["vals"]
-    assert (
-        v[1] == ["Home", "Brain", "Library", "You", "Timeline", "Ideas", "Help"] and v[2] is False
-    )
-    assert v[3] == ["#home", "Home"] and v[4] == "Help" and v[5] == "Help"
+    assert v[1] == ["Home", "Brain"] and v[2] is False
+    assert v[3] == ["#home", "Home"] and v[4] == "Brain" and v[5] == "Brain"
+    assert v[7] == ["Home", "Brain", "Chat", "Needs you", "Wrap-up", "Vault & Settings"]  # the memory edition: no Study
     clean(out)
     out = run_page(
         tmp_path,
         url,
-        [until("!!document.querySelector('[role=tab]')"), ev(TABS)],
+        [until("!!document.querySelector('#view-home')"), ev(TABS)],
         init=[STUB, serve(home_data(edition="business"))],
     )
     assert "Study" not in out["vals"][1]
     out = run_page(
         tmp_path,
         url,
-        [until("!!document.querySelector('[role=tab]')"), ev(TABS)],
+        [until("!!document.querySelector('#view-home')"), ev(TABS)],
         init=[STUB, serve(home_data(studies=False))],
     )
     assert "Study" not in out["vals"][1]
@@ -441,7 +464,7 @@ def test_digits_switch_sections_except_with_a_modifier_while_typing_with_the_pal
             until(OPEN),
             {
                 "op": "eval",
-                "js": "document.querySelector('.pal-input').blur(); document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '4', bubbles: true })); new Promise((r) => setTimeout(() => r("
+                "js": "document.querySelector('.pal-input').blur(); document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '3', bubbles: true })); new Promise((r) => setTimeout(() => r("
                 + SEL
                 + "), 100))",
             },
@@ -449,10 +472,10 @@ def test_digits_switch_sections_except_with_a_modifier_while_typing_with_the_pal
         init=page(),
     )
     v = out["vals"]
-    assert v[1] == "Library" and v[2] == "Help"  # 3 is Library; 8 is Help (the last of 8)
-    assert v[3] == "Help" and v[4] == "Help"  # Ctrl and Alt: nothing
+    assert v[1] == "Study" and v[2] == "Study"  # 3 is Study; there is no 8th place
+    assert v[3] == "Study" and v[4] == "Study"  # Ctrl and Alt: nothing
     assert (
-        v[6] == v[8] == v[10] == v[12] == v[14] == "Help"
+        v[6] == v[8] == v[10] == v[12] == v[14] == "Study"
     )  # input, textarea, contentEditable, brain host, outline
     assert v[16] == "Brain"  # a plain 2 works again
     assert v[19] == "Brain"  # the palette is open: 4 does not switch
@@ -485,7 +508,7 @@ def type_text(text: str, settle: bool = True) -> list:
 
 
 ITEMS = "[...document.querySelectorAll('[cmdk-item]')].map((o) => o.textContent)"
-EYES = "document.querySelector('.dash-eyes .mascot').dataset.state"
+EYES = "document.querySelector('.ks-mascot .mascot').dataset.state"
 PICKED = "[...document.querySelectorAll('[cmdk-item]')].findIndex((o) => o.getAttribute('aria-selected') === 'true')"
 HEADINGS = "[...document.querySelectorAll('[cmdk-group-heading]')].map((h) => h.textContent)"
 OPEN_PAL = [
@@ -510,8 +533,8 @@ def test_ctrl_k_and_the_button_open_the_palette_tab_stays_arrows_clamp_and_esc_r
         url,
         [
             READY,
-            click("#tab-library"),
-            E("opener", FOCUS),
+            click(".ks-side a[href='#brain']"),
+            E("opener", "document.activeElement.getAttribute('href')"),
             {**MOD_K},
             U("open", OPEN),
             E("focus", "document.activeElement.className"),
@@ -528,7 +551,7 @@ def test_ctrl_k_and_the_button_open_the_palette_tab_stays_arrows_clamp_and_esc_r
             E("empty_items", ITEMS),
             E(
                 "no_anim",
-                "document.getAnimations().filter((a) => !a.effect.target.closest('.drail') && (!a.timeline || a.timeline.constructor === DocumentTimeline)).length",
+                "document.getAnimations().filter((a) => !a.effect.target.closest('.ks-side, .ks-mascot') && (!a.timeline || a.timeline.constructor === DocumentTimeline)).length",
             ),
             key("Tab", "Tab", 9),
             E("tab1", "document.activeElement.className"),
@@ -543,18 +566,18 @@ def test_ctrl_k_and_the_button_open_the_palette_tab_stays_arrows_clamp_and_esc_r
             E("n_items", "document.querySelectorAll('[cmdk-item]').length"),
             key("Escape", "Escape", 27),
             U("closed", "!document.querySelector('.palette')"),
-            U("eyes_idle", "document.querySelector('.dash-eyes .mascot').dataset.state === 'idle'"),
-            E("back", FOCUS),
+            U("eyes_idle", "document.querySelector('.ks-mascot .mascot').dataset.state === 'idle'"),
+            E("back", "document.activeElement.getAttribute('href')"),
             # the search button opens it too, and Esc returns focus to the button
-            click("button[aria-label='Search (Ctrl+K)']"),
+            click(".ks-search"),
             U("open2", OPEN),
             E(
                 "btn_attrs",
-                "(() => { const b = document.querySelector('button[aria-label=\"Search (Ctrl+K)\"]'); return [b.getAttribute('aria-keyshortcuts'), b.getAttribute('aria-haspopup')]; })()",
+                "(() => { const b = document.querySelector('.ks-search'); return [b.getAttribute('aria-keyshortcuts'), b.getAttribute('aria-haspopup')]; })()",
             ),
             key("Escape", "Escape", 27),
             U("closed2", "!document.querySelector('.palette')"),
-            E("back2", "document.activeElement.getAttribute('aria-label')"),
+            E("back2", "document.activeElement.className.split(' ').includes('ks-search')"),
             # Cmd+K and Ctrl+K work inside a text field too
             focus_new("input", id="x-in"),
             {"op": "key", "key": "k", "code": "KeyK", "vk": 75, "mod": 4},
@@ -570,24 +593,22 @@ def test_ctrl_k_and_the_button_open_the_palette_tab_stays_arrows_clamp_and_esc_r
     )
     v = out["by"]
     assert (
-        v["opener"] == "tab-library"
+        v["opener"] == "#brain"
         and v["focus"] == "pal-input"
         and v["role"] == ["dialog", "true"]
     )
     assert v["input"] == ["combobox", True, "Search pages, sections and commands"]
+    # the three places the dashboard owns; each row's text is its name and its digit key
     assert v["empty_heads"] == ["Sections"] and v["empty_items"] == [
-        f"{t}Key {i}"
-        for i, t in enumerate(
-            ["Home", "Brain", "Library", "You", "Timeline", "Ideas", "Study", "Help"], 1
-        )
+        f"{t}Key {i}" for i, t in enumerate(["Home", "Brain", "Study"], 1)
     ]
     assert v["no_anim"] == 0  # no open motion
     assert v["tab1"] == v["tab2"] == "pal-input"  # Tab stays on the search box
     assert (
         v["sel0"] == 0 and v["up_at_top"] == 0 and v["down_at_end"] == v["n_items"] - 1
     )  # clamped, no wrap
-    assert v["back"] == "tab-library"  # focus returns to the opener
-    assert v["btn_attrs"] == ["Control+K", "dialog"] and v["back2"] == "Search (Ctrl+K)"
+    assert v["back"] == "#brain"  # focus returns to the opener
+    assert v["btn_attrs"] == ["Control+K", "dialog"] and v["back2"] is True
     assert v["focus3"] == "pal-input" and v["back3"] == "x-in"
     clean(out)
 
@@ -600,9 +621,9 @@ def test_enter_opens_a_section_copies_a_command_and_opens_a_page(tmp_path, url):
         url,
         [
             READY,
-            # a section: the first row for "help" is Help; Enter goes there and the palette closes
+            # a section: the first row for "study" is Study; Enter goes there and the palette closes
             *OPEN_PAL,
-            *type_text("help", settle=False),
+            *type_text("study", settle=False),
             key("Enter", "Enter", 13),
             U("closed1", "!document.querySelector('.palette')"),
             E("sec", SEL),
@@ -637,12 +658,12 @@ def test_enter_opens_a_section_copies_a_command_and_opens_a_page(tmp_path, url):
         init=page(),
     )
     v = out["by"]
-    assert v["sec"] == "Help" and v["heads"] == ["Commands"]
+    assert v["sec"] == "Study" and v["heads"] == ["Commands"]
     assert v["cmd_rows"] == ["keepfold doctorCopyCheck the setup"] and v["copied"] == [
         "keepfold doctor"
     ]
     assert (
-        v["reader"] == "notes/series" and v["sec_after"] == "Help" and v["reader2"] == "notes/rust"
+        v["reader"] == "notes/series" and v["sec_after"] == "Study" and v["reader2"] == "notes/rust"
     )
     clean(out)
 
@@ -776,9 +797,9 @@ def test_untrusted_page_text_is_text_in_the_palette(tmp_path, url):
         tmp_path,
         url,
         [
-            until("!!document.querySelector('[role=tab]')"),
-            E("greet", "document.querySelector('.dgreet').textContent"),
-            E("greet_kids", "document.querySelector('.dgreet').children.length"),
+            until("!!document.querySelector('#h-home')"),
+            E("greet", "document.querySelector('#h-home').textContent"),
+            E("greet_kids", "document.querySelector('#h-home').children.length"),
             *OPEN_PAL,
             *type_text("evil"),
             U("p", "document.querySelectorAll('[cmdk-item]').length >= 1"),
@@ -860,8 +881,8 @@ def _fresh(**over) -> str:
     return "window.__n = 0; window.__stub['/api/home'] = " + over.pop("home", "() => ({})") + ";"
 
 
-CHIP = "(document.querySelector('.chip-state') || {}).textContent || null"
-PAGES_N = "document.querySelector('#top').dataset.pages"
+CHIP = "(document.querySelector('.ks-state') || {}).textContent || null"
+PAGES_N = "document.querySelector('#dash').dataset.pages"
 
 
 @pytest.mark.slow
@@ -877,14 +898,13 @@ def test_boot_retries_every_3_s_with_the_loading_chip_and_a_key_chip_until_the_a
         [
             U("loading", f"({CHIP}) !== null"),
             E("chip1", CHIP),
-            E("role", "document.querySelector('.chip-state').getAttribute('role')"),
+            E("role", "document.querySelector('.ks-state').getAttribute('role')"),
             E(
                 "early",
-                "[document.querySelectorAll('[role=tab]').length, document.querySelectorAll('main section').length, document.querySelector('.dgreet')]",
+                "[document.querySelectorAll('section.dpanel').length, document.querySelectorAll('main section').length, document.querySelector('#h-home')]",
             ),
-            E("eyes", EYES),
             U("key", f"({CHIP}) === 'Open Keepfold from the tray or Start menu.'", 6000),
-            U("ready", "document.querySelectorAll('[role=tab]').length === 8", 6000),
+            U("ready", f"({PANELS}) === 3", 6000),
             E("chip3", CHIP),
             E("n", "window.__n"),
         ],
@@ -899,8 +919,7 @@ def test_boot_retries_every_3_s_with_the_loading_chip_and_a_key_chip_until_the_a
         0,
         0,
         None,
-    ]  # nothing of the dashboard but its header until the app answers
-    assert v["eyes"] in ("idle", "sleep")
+    ]  # no page of the dashboard until the app answers (the frame and a notice stand in)
     assert v["chip3"] is None and v["n"] == 3
     clean(out)
 
@@ -934,19 +953,19 @@ def test_a_poll_delta_updates_the_header_in_place_with_no_remount_focus_scroll_a
             "order": ["notes/limits", "notes/series", "x/n1", "x/n2"],
         },
     }
-    eyes = "window.__eyes = []; { const el = document.querySelector('.dash-eyes .mascot'); new MutationObserver(() => window.__eyes.push(el.dataset.state)).observe(el, { attributes: true, attributeFilter: ['data-state'] }); } 1"
+    eyes = "window.__eyes = []; { const el = document.querySelector('.ks-mascot .mascot'); new MutationObserver(() => window.__eyes.push(el.dataset.state)).observe(el, { attributes: true, attributeFilter: ['data-state'] }); } 1"
     out = run(
         tmp_path,
-        url + "#library",
+        url + "#brain",
         [
             READY,
-            until("!!document.querySelector('#tab-library')"),
-            click("#tab-library"),
+            until("!!document.querySelector('.ks-side a[href=\\'#brain\\']')"),
+            click(".ks-side a[href='#brain']"),
             E("count0", PAGES_N),
-            E("focus0", FOCUS),
+            E("focus0", "document.activeElement.getAttribute('href')"),
             E(
                 "mark",
-                "window.__tab = document.querySelector('#tab-library'); window.__panel = document.querySelector('#view-library'); window.__panel.style.setProperty('height', '3000px'); window.scrollTo(0, 400); window.scrollY",
+                "window.__tab = document.querySelector('.ks-side a[href=\"#brain\"]'); window.__panel = document.querySelector('#view-brain'); window.__panel.style.setProperty('height', '3000px'); window.scrollTo(0, 400); window.scrollY",
             ),
             E("watch", eyes),
             E(
@@ -956,9 +975,9 @@ def test_a_poll_delta_updates_the_header_in_place_with_no_remount_focus_scroll_a
             U("count1", f"{PAGES_N} === '4'", 8000),
             E(
                 "same",
-                "[document.activeElement === window.__tab, document.querySelector('#tab-library') === window.__tab, document.querySelector('#view-library') === window.__panel, window.scrollY]",
+                "[document.activeElement === window.__tab, document.querySelector('.ks-side a[href=\"#brain\"]') === window.__tab, document.querySelector('#view-brain') === window.__panel, window.scrollY]",
             ),
-            E("greet", "document.querySelector('.dgreet').textContent"),
+            E("greet", "document.querySelector('#h-home').textContent"),
             E("calls", "window.__calls.filter((c) => c.includes('/api/home/')).slice(0, 4)"),
             E("eyes", "window.__eyes"),
             # the same version again asks nothing more
@@ -968,7 +987,7 @@ def test_a_poll_delta_updates_the_header_in_place_with_no_remount_focus_scroll_a
         init=page(),
     )
     v = out["by"]
-    assert v["count0"] == "3" and v["focus0"] == "tab-library" and v["mark"] == 400
+    assert v["count0"] == "3" and v["focus0"] == "#brain" and v["mark"] == 400
     assert v["same"] == [True, True, True, 400]  # focus, scroll and the panel node survive
     assert v["greet"].endswith(", Asha R")
     assert v["calls"][0] == "GET /api/home/version" and "GET /api/home/delta?since=v1" in v["calls"]
@@ -988,8 +1007,8 @@ def test_a_failed_poll_shows_the_stale_chip_and_the_next_answer_clears_it(tmp_pa
             E("down", "window.__stub['/api/home/version'] = 'fail'; 1"),
             U("stale", f"({CHIP}) !== null", 8000),
             E("chip", CHIP),
-            E("role", "document.querySelector('.chip-state').getAttribute('role')"),
-            E("glyph", "!!document.querySelector('.chip-state svg path')"),
+            E("role", "document.querySelector('.ks-state').getAttribute('role')"),
+            E("glyph", "!!document.querySelector('.ks-state svg')"),
             E(
                 "up",
                 "window.__stub['/api/home/version'] = { v: 'v1', private: false, update: null }; 1",
@@ -1000,9 +1019,7 @@ def test_a_failed_poll_shows_the_stale_chip_and_the_next_answer_clears_it(tmp_pa
                 "window.__stub['/api/home/version'] = { status: 401, json: { error: 'token' } }; 1",
             ),
             U("keychip", f"({CHIP}) === 'Open Keepfold from the tray or Start menu.'", 8000),
-            E(
-                "still", "document.querySelectorAll('[role=tab]').length"
-            ),  # read-only: the page stays
+            E("still", PANELS),  # read-only: the page stays
         ],
         init=page(),
     )
@@ -1013,7 +1030,7 @@ def test_a_failed_poll_shows_the_stale_chip_and_the_next_answer_clears_it(tmp_pa
         and v["role"] == "status"
         and v["glyph"] is True
     )
-    assert v["still"] == 8
+    assert v["still"] == 3
     clean(out)
 
 
@@ -1191,80 +1208,56 @@ def at_hour(h: int) -> str:
     return f"{{ const R = Date; window.Date = class extends R {{ constructor(...a) {{ if (a.length) super(...a); else super(2026, 11, 12, {h}, 0, 0); }} }}; }}"
 
 
+
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_header_greets_by_the_hour_shows_the_clock_the_wordmark_the_eyes_and_a_56_px_ink_lid(
+def test_the_page_head_greets_by_the_sky_dates_the_day_keeps_the_privacy_pill_and_stands_the_mascot(
     tmp_path, url
 ):
     steps = [
-        until("!!document.querySelector('.dgreet')"),
-        E("greet", "document.querySelector('.dgreet').textContent"),
+        until("!!document.querySelector('#h-home')"),
+        E("greet", "document.querySelector('#h-home').textContent"),
     ]
     greets = {}
-    for h in (3, 7, 13, 19, 23):
-        out = run(tmp_path, url, steps, init=[STUB, serve() + at_hour(h)])
-        greets[h] = out["by"]["greet"]
+    for phase in ("dawn", "day", "dusk", "night"):
+        out = run(tmp_path, url + "&sky=" + phase, steps, init=page())
+        greets[phase] = out["by"]["greet"]
+    # the greeting follows the sky phase: dawn is the morning, day the afternoon, dusk and night the evening
     assert greets == {
-        3: "Late night, Asha",
-        7: "Good morning, Asha",
-        13: "Good afternoon, Asha",
-        19: "Good evening, Asha",
-        23: "Late night, Asha",
+        "dawn": "Good morning, Asha",
+        "day": "Good afternoon, Asha",
+        "dusk": "Good evening, Asha",
+        "night": "Good evening, Asha",
     }
     out = run(
         tmp_path,
-        url,
+        url + "&sky=day",
         [
             READY,
+            E("date", "document.querySelector('#view-home .ks-date').textContent"),
+            E("pill", "document.querySelector('#view-home .ks-pills').textContent"),
             E(
-                "clock",
-                "[document.querySelector('.dclock').innerText, document.querySelector('.dclock').title]",
-            ),
-            E(
-                "mark",
-                "(() => { const s = document.querySelector('#top svg.logo'); return [s.getAttribute('role'), s.getAttribute('aria-label'), s.getBoundingClientRect().width, s.querySelectorAll('path').length, s.textContent]; })()",
+                "brand",
+                "(() => { const b = document.querySelector('.ks-brand'); return [b.textContent.trim(), b.getBoundingClientRect().height > 0]; })()",
             ),
             E(
                 "eyes",
-                "(() => { const e = document.querySelector('.dash-eyes'); const b = e.querySelector('svg').getBoundingClientRect(); return [e.getAttribute('aria-hidden'), b.width, b.height]; })()",
+                "(() => { const e = document.querySelector('.ks-mascot'); const b = e.querySelector('svg').getBoundingClientRect(); return [e.getAttribute('aria-hidden'), Math.round(b.width), e.closest('#view-home') !== null]; })()",
             ),
-            E(
-                "lid",
-                "(() => { const h = document.querySelector('#top'); const c = getComputedStyle(h); return [h.getBoundingClientRect().height, c.borderBottomWidth, c.backgroundColor, getComputedStyle(document.body).backgroundColor]; })()",
-            ),
+            E("others", "document.querySelectorAll('.ks-mascot').length"),
             E(
                 "caps",
-                "[...document.querySelectorAll('#top *')].some((e) => getComputedStyle(e).textTransform === 'uppercase')",
+                "[...document.querySelectorAll('#view-home .ks-head *')].some((e) => getComputedStyle(e).textTransform === 'uppercase')",
             ),
             E(
-                "btns",
-                "[...document.querySelectorAll('#top .dbtn')].map((b) => [b.getAttribute('aria-label'), b.textContent.trim()])",
+                "side",
+                "(() => { const s = document.querySelector('.ks-side'); const c = getComputedStyle(s); return [c.display, c.position]; })()",
             ),
-            E(
-                "order",
-                "[...document.querySelectorAll('#top > *')].map((e) => e.className.toString().split(' ')[0] || e.tagName)",
-            ),
-            {"op": "viewport", "w": 1200, "h": 800},
-            wait(200),
-            E("clock1200", "document.querySelector('.dclock').innerText"),
-            E("greet1200", "getComputedStyle(document.querySelector('.dgreet')).display"),
             {"op": "viewport", "w": 700, "h": 800},
             wait(300),
             E(
                 "narrow",
-                "[!!document.querySelector('[role=tablist]'), [...document.querySelectorAll('.dtabbar a, .dtabbar button')].map((o) => o.textContent), document.querySelector('#top svg.logo').getBoundingClientRect().width]",
-            ),
-            E(
-                "narrow_btns",
-                "[...document.querySelectorAll('#top .dbtn')].every((b) => b.getAttribute('aria-label') && !b.textContent.trim())",
-            ),
-            click(".dtabbar button"),
-            U("sheet", "!!document.querySelector('.dmore')"),
-            click(".dmore a[href='#ideas']"),
-            wait(300),
-            E(
-                "picked",
-                "[location.hash, [...document.querySelectorAll('[role=tabpanel], .dpanel')].filter((p) => !p.hidden).map((p) => p.id)]",
+                "(() => { const t = document.querySelector('.ks-tabs'); return [getComputedStyle(document.querySelector('.ks-side')).display, !!t && getComputedStyle(t).display !== 'none', document.querySelector('#view-home .ks-date').textContent]; })()",
             ),
             {"op": "viewport", "w": 320, "h": 700},
             wait(300),
@@ -1276,28 +1269,17 @@ def test_the_header_greets_by_the_hour_shows_the_clock_the_wordmark_the_eyes_and
         init=page(),
     )
     v = out["by"]
-    assert v["clock"] == ["As of 14:05", "Built 12 Dec 2026, 14:05"]
-    assert (
-        v["mark"][:2] == ["img", "Keepfold"] and round(v["mark"][2]) == 147 and v["mark"][4] == ""
-    )  # the lockup at 24 px, the word drawn as a path: no font
-    assert v["mark"][3] == 10  # the legless box (8 paths and the hairline) and the word
-    assert v["eyes"] == ["true", 32, 24]
-    assert (
-        v["lid"][0] == 56 and v["lid"][2] == "rgb(20, 20, 20)" and v["lid"][2] != v["lid"][3]
-    )  # the ink bar on the greige ground
+    assert re.fullmatch(r"\w+ afternoon, \d\d:\d\d", v["date"]), v["date"]
+    assert v["pill"].endswith("Kept on this computer")  # the privacy pill sits beside the date
+    assert v["brand"] == ["Keepfold", True]
+    assert v["eyes"][0] == "true" and 80 <= v["eyes"][1] <= 140 and v["eyes"][2] is True
+    assert v["others"] == 1  # the mascot is Home's alone
     assert v["caps"] is False
-    assert v["btns"] == [["Show private items", ""], ["Search (Ctrl+K)", ""], ["Dark", ""]] or [
-        b[0] for b in v["btns"]
-    ][:2] == ["Show private items", "Search (Ctrl+K)"]
-    assert v["clock1200"] == "14:05" and v["greet1200"] == "none"
-    assert (
-        v["narrow"][0] is False
-        and v["narrow"][1] == ["Home", "Brain", "Library", "You", "More"]
-        and round(v["narrow"][2]) == 135
-    )  # the tab bar and the lockup at 22 px under 900
-    assert (
-        v["narrow_btns"] is True and v["picked"] == ["#ideas", ["view-ideas"]] and v["flow"] is True
-    )
+    assert v["side"][0] != "none"
+    # under 768 px the sidebar gives way to the tab bar, and the date line drops its clock
+    assert v["narrow"][0] == "none" and v["narrow"][1] is True
+    assert re.fullmatch(r"\w+ afternoon", v["narrow"][2]), v["narrow"][2]
+    assert v["flow"] is True
     clean(out)
 
 
@@ -1312,20 +1294,14 @@ def test_the_update_chip_is_a_button_in_installer_mode_a_link_otherwise_and_icon
         url,
         [
             READY,
-            U("chip", "!!document.querySelector('.chip-act')", 8000),
+            U("chip", "!!document.querySelector('#notices .k-btn')", 8000),
             E(
                 "chip",
-                "(() => { const c = document.querySelector('.chip-act'); return [c.tagName, c.getAttribute('aria-label'), c.innerText, c.getBoundingClientRect().width > 40]; })()",
+                "(() => { const c = document.querySelector('#notices .k-btn'); return [c.tagName, c.title, c.innerText, c.getBoundingClientRect().width > 40]; })()",
             ),
-            E("settings", "document.querySelector('a[aria-label=Settings]').getAttribute('href')"),
-            {"op": "viewport", "w": 1200, "h": 800},
-            wait(200),
-            E(
-                "icon_only",
-                "[document.querySelector('.chip-act').innerText, document.querySelector('.chip-act').getBoundingClientRect().width]",
-            ),
+            E("settings", "document.querySelector('.ks-side a[href$=\"#settings\"]').getAttribute('href')"),
             E("post", "window.__stub['/api/update/apply'] = { ok: true }; 1"),
-            click(".chip-act"),
+            click("#notices .k-btn"),
             U("toast", "!!document.querySelector('.toast')"),
             E("toast_text", "document.querySelector('.toast').textContent"),
             E("calls", "window.__calls.filter((c) => c.includes('update'))"),
@@ -1334,11 +1310,12 @@ def test_the_update_chip_is_a_button_in_installer_mode_a_link_otherwise_and_icon
     )
     v = out["by"]
     assert (
-        v["chip"][:3] == ["BUTTON", "Restart to update", "Restart to update"]
+        v["chip"][0] == "BUTTON"
+        and v["chip"][1].startswith("Restart to update")
+        and v["chip"][2] == "Restart to update"
         and v["chip"][3] is True
-        and v["settings"] == "/manage"
+        and v["settings"] == "/manage#settings"
     )
-    assert v["icon_only"] == ["", 40]
     assert "Keepfold is closing to install the update" in v["toast_text"] and v["calls"] == [
         "POST /api/update/apply"
     ]
@@ -1349,15 +1326,15 @@ def test_the_update_chip_is_a_button_in_installer_mode_a_link_otherwise_and_icon
         url,
         [
             READY,
-            U("chip", "!!document.querySelector('.chip-act')", 8000),
+            U("chip", "!!document.querySelector('#notices .k-btn')", 8000),
             E(
                 "a",
-                "[document.querySelector('.chip-act').tagName, document.querySelector('.chip-act').getAttribute('href')]",
+                "[document.querySelector('#notices .k-btn').tagName, document.querySelector('#notices .k-btn').getAttribute('href')]",
             ),
         ],
         init=[STUB, serve(version=other)],
     )
-    assert out["by"]["a"] == ["A", "/manage#status"]
+    assert out["by"]["a"] == ["A", "/manage#settings/status"]
 
 
 @pytest.mark.slow
@@ -1377,10 +1354,10 @@ def test_a_toast_sits_bottom_right_and_full_width_at_the_bottom_under_600(tmp_pa
     ]
     out = run(tmp_path, url, steps, init=page())
     r, b, w, iw, ih = out["by"]["box"]
-    assert iw - r <= 32 and ih - b <= 40 and w <= 400  # bottom right
+    assert iw - r <= 32 and ih - b <= 140 and w <= 400  # bottom right, above the dock
     out = run(tmp_path, url, [{"op": "viewport", "w": 500, "h": 700}, *steps], init=page())
     r, b, w, iw, ih = out["by"]["box"]
-    assert w >= iw - 24 and ih - b <= 24  # full width at the bottom
+    assert w >= iw - 24 and ih - b <= 140  # full width at the bottom, above the tab bar
     clean(out)
 
 
@@ -1395,7 +1372,8 @@ def test_theme_persists_one_key_reads_the_legacy_key_follows_the_sky_until_chose
     bg = "getComputedStyle(document.body).backgroundColor"
     scheme = lambda v: {"op": "media", "features": [{"name": "prefers-color-scheme", "value": v}]}  # noqa: E731
     stage = "(() => { const d = document.createElement('div'); d.className = 'stage'; document.body.append(d); const c = getComputedStyle(d).getPropertyValue('--color-data-1').trim(); d.remove(); return c; })()"
-    label = "document.querySelector('#top [role=radio][aria-checked=true]').getAttribute('aria-label')"  # the three-way control: System, Light, Dark
+    # the sidebar's sky toggle names the theme it would switch to; the system button shows only once a theme is chosen
+    label = "[document.querySelector('.ks-skytog').getAttribute('aria-label'), !!document.querySelector('.ks-iconbtn[aria-label=\"Follow the system theme\"]')]"
     out = run(
         tmp_path,
         url,
@@ -1412,7 +1390,7 @@ def test_theme_persists_one_key_reads_the_legacy_key_follows_the_sky_until_chose
             scheme("light"),
             U("light", "matchMedia('(prefers-color-scheme: light)').matches"),
             wait(300),
-            click("#top [role=radio][aria-label=Dark]"),
+            click(".ks-skytog"),
             wait(300),
             E(
                 "chosen",
@@ -1422,7 +1400,7 @@ def test_theme_persists_one_key_reads_the_legacy_key_follows_the_sky_until_chose
             U("dark2", "matchMedia('(prefers-color-scheme: dark)').matches"),
             wait(300),
             E("sticks", bg),
-            click("#top [role=radio][aria-label=System]"),
+            click(".ks-iconbtn[aria-label='Follow the system theme']"),
             wait(300),
             E(
                 "system",
@@ -1440,7 +1418,7 @@ def test_theme_persists_one_key_reads_the_legacy_key_follows_the_sky_until_chose
                 "legacy_read",
                 f"[document.documentElement.dataset.theme, localStorage.getItem('keepfold-theme'), {bg}]",
             ),
-            click("#top [role=radio][aria-label=Dark]"),
+            click(".ks-skytog"),
             wait(300),
             E(
                 "legacy_write",
@@ -1457,24 +1435,20 @@ def test_theme_persists_one_key_reads_the_legacy_key_follows_the_sky_until_chose
     assert v["start"] == [
         None,
         light_bg,
-        "System",
+        ["Switch to the night theme", False],
         "#6295d4",
     ]  # follows the sky (day); the stage takes the dark data set
     assert v["sys_dark"] == [
         None,
         dark_bg,
-        "System",
+        ["Switch to the day theme", False],
         "#6295d4",
     ]  # a dark device stands for a night sky here: the sky decides, live
     assert (
-        v["chosen"] == ["dark", "night", None, dark_bg, "Dark", "#6295d4"]
+        v["chosen"] == ["dark", "night", None, dark_bg, ["Switch to the day theme", True], "#6295d4"]
         and v["sticks"] == dark_bg
     )
-    assert v["system"] == [
-        None,
-        None,
-        "System",
-    ]  # System removes the key and follows the sky again
+    assert v["system"][:2] == [None, None] and v["system"][2][1] is False  # System removes the key and follows the sky again
     assert (
         v["legacy_read"][0] == "light"
         and v["legacy_read"][1] is None
@@ -1518,7 +1492,7 @@ def test_the_snapshot_opens_under_the_hash_csp_with_no_request_no_write_controls
             ),
             E(
                 "controls",
-                "[...document.querySelectorAll('#top .dbtn, #top .chip-act, #top a')].map((e) => e.getAttribute('aria-label'))",
+                "[[...document.querySelectorAll('.ks-side a')].map((a) => a.getAttribute('href')), document.querySelectorAll('#notices .k-btn, .k-chip-icon, .ks-dock, .ks-capture-box').length, [...document.querySelectorAll('.ks-side button')].map((b) => b.getAttribute('aria-label') || b.textContent.trim())]",
             ),
             E("chip", CHIP),
             E("eyes", EYES),
@@ -1527,7 +1501,7 @@ def test_the_snapshot_opens_under_the_hash_csp_with_no_request_no_write_controls
                 "meta",
                 "document.querySelector('meta[http-equiv=Content-Security-Policy]').content.slice(0, 40)",
             ),
-            click("#tab-help"),
+            click(".ks-side a[href='#brain']"),
             E("sel", SEL),
             E("links", "[...document.querySelectorAll('main a')].length"),
             *OPEN_PAL,
@@ -1543,17 +1517,15 @@ def test_the_snapshot_opens_under_the_hash_csp_with_no_request_no_write_controls
     assert (
         v["calls"] == [] and v["resources"] == []
     )  # zero requests to /api, and none at all: no timers either
-    assert v["controls"] == [
-        "Search (Ctrl+K)",
-        "System",
-        "Light",
-        "Dark",
-    ]  # no lock, no settings, no update chip
+    # nothing of the app: every link stays on the page, and there is no lock, no update chip, no dock, no capture box
+    hrefs, writes, buttons = v["controls"]
+    assert hrefs and all(h.startswith("#") for h in hrefs) and writes == 0
+    assert any(b.startswith("Search or do") for b in buttons) and not any("private" in (b or "") for b in buttons)
     assert (
         v["chip"] is None
         and v["eyes"] == "idle"
         and v["tabs"][0] == "Home"
-        and v["sel"] == "Help"
+        and v["sel"] == "Brain"
         and v["links"] == 0
     )
     assert (
@@ -1579,8 +1551,8 @@ def test_a_snapshot_older_than_12_hours_says_so_and_a_fresh_one_does_not(tmp_pat
         [
             READY,
             E("chip", CHIP),
-            E("role", "document.querySelector('.chip-state').getAttribute('role')"),
-            E("clock", "document.querySelector('.dclock').title"),
+            E("role", "document.querySelector('.ks-state').getAttribute('role')"),
+            E("clock", "[...document.querySelectorAll('#notices .k-pill')].map((p) => p.title).filter((t) => t.startsWith('Built'))"),
         ],
         init=[STUB],
     )
@@ -1588,7 +1560,7 @@ def test_a_snapshot_older_than_12_hours_says_so_and_a_fresh_one_does_not(tmp_pat
         out["by"]["chip"] == "A snapshot from 1 Dec. Open Keepfold for the live view."
         and out["by"]["role"] == "status"
     )
-    assert out["by"]["clock"] == "Built 1 Dec 2026, 10:00"
+    assert out["by"]["clock"] == ["Built 1 Dec 2026, 10:00"]
     out = run(tmp_path, fresh, [READY, E("chip", CHIP)], init=[STUB])
     assert out["by"]["chip"] is None
 
@@ -1699,7 +1671,7 @@ def test_screenshots(tmp_path, url):
         "live-loading": (
             url,
             [STUB, serve() + "window.__stub['/api/home'] = () => 'fail';"],
-            [until("!!document.querySelector('.chip-state')")],
+            [until("!!document.querySelector('.ks-state')")],
         ),
         "stale": (
             url,
@@ -1733,7 +1705,7 @@ def test_screenshots(tmp_path, url):
                     }
                 ),
             ],
-            [READY, until("!!document.querySelector('.chip-act')", 9000)],
+            [READY, until("!!document.querySelector('#notices .k-btn')", 9000)],
         ),
         "private": (
             url,
@@ -1795,7 +1767,7 @@ def test_the_loading_chip_state_passes_the_accessibility_harness(tmp_path, live,
         report = check_a11y(
             URL % (live.port, live.token),
             tmp_path,
-            ready_js="!!document.querySelector('.chip-state')",
+            ready_js="!!document.querySelector('.ks-state')",
         )
     finally:
         release.set()

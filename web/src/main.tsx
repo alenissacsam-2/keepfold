@@ -9,12 +9,12 @@ import MascotStory from './MascotStory';
 import MdStory from './dash/MdStory';
 import './input';
 import { applyTheme } from './theme';
-import './theme.css';
-import './sky.css';
-import './shell.css';
+import './base.css';
 import './wave3c.css';
 import './setup.css';
-import './glass.css'; // last: it lays the glass material over the sheets, the dialog and the toast above
+import './kit/kit.css';
+import './shell/shell.css';
+import './shell/tokens.css'; // last: it lays the glass material over the sheets, the dialog, the toast and the chrome above
 
 applyTheme(); // before the first paint, so a chosen theme never flashes the other one
 startSky(); // the sky layers and html[data-sky]; after applyTheme, which a chosen theme overrides the sun with

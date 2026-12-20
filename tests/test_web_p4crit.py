@@ -58,9 +58,9 @@ def test_n3_receipt_shares_the_cards_measure():
     ).read_text(encoding="utf-8")
 
 
-def test_g1_wordmark_has_top_space():
+def test_g1_the_main_column_has_top_space():
     assert re.search(
-        r"^\.top \{[^}]*padding-block: 20px 8px;",
-        (SRC / "shell.css").read_text(encoding="utf-8"),
+        r"^\.ks-main \{[^}]*padding: 30px var\(--ks-pad\) ",
+        (SRC / "shell" / "shell.css").read_text(encoding="utf-8"),
         re.MULTILINE,
     )
