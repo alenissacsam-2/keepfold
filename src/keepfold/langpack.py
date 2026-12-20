@@ -421,27 +421,21 @@ def engaged(words: Collection[str]) -> frozenset[str]:
     for w in words:
         if hit := latin.get(w):
             seen.setdefault(hit[0], set()).add(hit[1])
-    arab, deva, beng = arab_codes(), deva_codes(), beng_codes()
-    need = {
-        c: ARAB_MIN
-        if c in arab
-        else DEVA_MIN
-        if c in deva
-        else BENG_MIN
-        if c in beng
-        else LATIN_MIN
-        for c in seen
-    }
+    need = {c: _need(c) for c in seen}
     got = {c for c, ids in seen.items() if len(ids) >= need[c]}
-    for family in (
-        arab,
-        deva,
-        beng,
-    ):  # Urdu and Persian, or Bhojpuri and Maithili, in one text: the
-        if len(both := got & family) > 1:  # one with more markers
+    for family in (arab_codes(), deva_codes(), beng_codes()):  # Urdu and Persian, or Bhojpuri and
+        if len(both := got & family) > 1:  # Maithili, in one text: the one with more markers
             top = max(len(seen[c]) for c in both)
             got -= {c for c in both if len(seen[c]) < top}
     return frozenset(got)
+
+
+def _need(code: str) -> int:
+    """How many distinct markers put a text in the pack `code`: ARAB_MIN, the script's own gate
+    (DEVA_MIN, BENG_MIN), else LATIN_MIN."""
+    if code in arab_codes():
+        return ARAB_MIN
+    return next((n for s, (n, _) in _SCRIPT_GATES.items() if code in _gated_in(DIR, s)), LATIN_MIN)
 
 
 def _own_letters(joined: str) -> dict[str, set[str]]:
