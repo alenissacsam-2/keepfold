@@ -12,7 +12,8 @@
     "Sentences outside JSX that are not shown text (Q1, --prose): SVG path data, key name lists, the pasted prompts for AI apps (English is the contract), job names the server sends and the page compares, the server's own brain legend (compared, then worded), the palette verb Go to and Switch space (group keys), and the brand names Google Gemini and LM Studio.",
     "Logo (G19): the brand name Keepfold as the mark's label stays as written in every language, and the SVG transform string translate({} {}) scale({}) is geometry, not shown text.",
     "Mascot (lively pass): the lid tab's SVG path, the clip-path url(#{}) built from an id, data-mood=listen and the story's crop=full are attribute values, not shown text.",
-    "Home (rebuild): the AI mark on the AI asked tile is a label like the brand name, the two /manage#... values are the links a failed ask offers, and aria-current=date marks today in This week: none is shown prose."
+    "Home (rebuild): the AI mark on the AI asked tile is a label like the brand name, the two /manage#... values are the links a failed ask offers, and aria-current=date marks today in This week: none is shown prose.",
+    "Shell glyphs (kit/glyphs.ts): SVG path data copied from the approved icon sheet; geometry, not shown text."
   ],
   "*": [
     "page",
@@ -312,5 +313,22 @@
   ],
   "src/dash/home/Week.tsx": [
     "date"
+  ],
+  "src/kit/glyphs.ts": [
+    "M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5H15v-5.5H9v5.5H5.5A1.5 1.5 0 0 1 4 19z",
+    "M7.8 8 13 14.2M8 17.2l4.6-.7M16.5 7.5l-1 6",
+    "M8 3.5h9.5A2.5 2.5 0 0 1 20 6v11",
+    "M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 3.5V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z",
+    "M3 13h5l1.5 3h5L16 13h5",
+    "M5.5 5h13L21 13v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5z",
+    "M3 17h18M7 17a5 5 0 0 1 10 0M12 4v4M5.2 9.2l1.6 1.6M18.8 9.2l-1.6 1.6M9 21h6",
+    "M8 11V8a4 4 0 0 1 8 0v3",
+    "M5 20c1.2-3.6 4-5.4 7-5.4s5.8 1.8 7 5.4",
+    "M14 6l-6 6 6 6M19 6l-6 6 6 6",
+    "M10 6l6 6-6 6M5 6l6 6-6 6",
+    "M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4",
+    "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z",
+    "M12 5v14M5 12h14",
+    "M12 19V5M6 11l6-6 6 6"
   ]
 }

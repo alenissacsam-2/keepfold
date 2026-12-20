@@ -312,7 +312,7 @@ WALK = """(async (ids) => {
     const s = document.getElementById('s-' + id);
     out[id] = [...lines(s), ...attrs(s), ...[...document.querySelectorAll('.dialog')].flatMap((d) => [...lines(d), ...attrs(d)])];
   }
-  const chrome = [...document.querySelectorAll('.rail, header')];
+  const chrome = [...document.querySelectorAll('.ks-side, .ks-tabs')];
   out._chrome = chrome.flatMap((e) => [...lines(e), ...attrs(e)]);
   return out;
 })(%s)"""
@@ -322,7 +322,7 @@ WALK = """(async (ids) => {
 @pytest.mark.xdist_group("browser")
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_no_section_shows_an_old_product_word_in_its_rendered_text(tmp_path, url, scheme):
-    """(test_app_js.py::test_no_old_words_in_visible_text): the rendered text of every section, walked through the rail, in both themes,
+    """(test_app_js.py::test_no_old_words_in_visible_text): the rendered text of every section, walked by address, in both themes,
     holds none of OLD_WORDS (vault, lobe, claim, harvest, leech, X-ray) or OLD_PLACES (Tonight, Review), and never says "Windows only".
     Connect, About you, Business, What AI apps were told, Browsing and Status are read with full answers; the other sections answer from
     the real app. Replaces the reach of the Local-only and Local model scan (which stays) to every screen."""
@@ -365,7 +365,7 @@ def test_no_section_shows_an_old_product_word_in_its_rendered_text(tmp_path, url
             for t in ts
             if t.strip() not in ALLOWED
             and not PATH.match(t.strip())
-            and (OLD_WORDS.search(t) or OLD_PLACES.search(t))
+            and (OLD_WORDS.search(t.replace("Vault & Settings", "")) or OLD_PLACES.search(t))
         }
     )
     assert left == []

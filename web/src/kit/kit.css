@@ -23,7 +23,9 @@ html[data-sky="night"] .k-tile[data-tone="brain"], :root[data-theme="dark"] .k-t
 .k-btn[aria-busy="true"] { cursor: progress; opacity: 0.7; }
 .k-btn[disabled], .k-btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
 /* a count inside a button ("9 min") */
-.k-btn .k-t { padding: 2px 8px; border-radius: 9px; background: rgb(255 255 255 / 0.2); font-size: 13px; font-weight: 560; font-stretch: var(--w-data); font-variant-numeric: tabular-nums; }
+.k-btn .k-t { padding: 2px 8px; border-radius: 9px; background: var(--fill); font-size: 13px; font-weight: 560; font-stretch: var(--w-data); font-variant-numeric: tabular-nums; }
+/* on the ember fill a darker tag keeps white text above 4.5:1 (a white tag lightened the fill to 3.4:1) */
+.k-btn[data-variant="primary"] .k-t { background: rgb(0 0 0 / 0.24); }
 
 /* ---- Chip (a choice) and Pill (a fact) ---- */
 .k-chip, .k-pill {

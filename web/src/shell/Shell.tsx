@@ -34,6 +34,8 @@ type Props = {
   dock?: ReactNode;
   /** a slot under the sidebar's search row (the Business space picker) */
   sideSlot?: ReactNode;
+  /** controls the phone's You sheet carries beside the sky toggle (the dashboard's private switch, which a phone's page head has no room for) */
+  sheetExtra?: ReactNode;
   /** keeps a thought for the phone's + (POST /api/capture); absent in the static export */
   capture?: (text: string) => Promise<void>;
   busy?: boolean;
@@ -46,7 +48,7 @@ type Props = {
 
 /** The one frame both entries wear: the sky (solar.ts, behind everything), the glass sidebar (a tab bar under 768 px),
  *  the main column with its page head, and the dock. Pages fill `children`. */
-export default function Shell({ here, edition, current, onNavigate, onSearch, live, review, head, notice, dock, sideSlot, capture, busy, inert, after, children }: Props) {
+export default function Shell({ here, edition, current, onNavigate, onSearch, live, review, head, notice, dock, sideSlot, sheetExtra, capture, busy, inert, after, children }: Props) {
   const wide = useMedia('(min-width: 1100px)');
   const [pref, setPref] = useState(readFold);
   const folded = pref ? pref === 'folded' : !wide;
@@ -60,10 +62,10 @@ export default function Shell({ here, edition, current, onNavigate, onSearch, li
     }
   };
   return (
-    <div className="ks" data-folded={folded || undefined} data-dock={dock ? '' : undefined}>
+    <div className="ks" data-folded={folded || undefined}>
       <div inert={inert} className="ks-chrome">
         <Sidebar here={here} edition={edition} current={current} folded={folded} onFold={fold} onSearch={onSearch} onNavigate={onNavigate} review={review} live={live} slot={sideSlot} />
-        <PhoneTabs here={here} edition={edition} current={current} onNavigate={onNavigate} onSearch={onSearch} review={review} live={live} capture={capture} />
+        <PhoneTabs here={here} edition={edition} current={current} onNavigate={onNavigate} onSearch={onSearch} review={review} live={live} capture={capture} extra={sheetExtra} />
       </div>
       <main id="main" className="ks-main" aria-busy={busy || undefined}>
         <div className="ks-wrap">

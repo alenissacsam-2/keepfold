@@ -1,6 +1,5 @@
-import { ArrowUp, Plus } from 'lucide-react';
 import { useRef, type Ref } from 'react';
-import { Icon } from '../kit';
+import { Icon, PlusGlyph, UpGlyph } from '../kit';
 import { t } from '../i18n';
 
 type Props = {
@@ -31,7 +30,7 @@ export default function Dock({ placeholder, hint, onAsk, onKeep, inputRef }: Pro
   };
   return (
     <div className="ks-dock k-glass" data-dock="">
-      <button type="button" className="ks-plus" aria-label={t('Keep this')} data-sound="keep" disabled={!onKeep} onClick={() => void run(onKeep)}><Icon icon={Plus} size={20} /></button>
+      <button type="button" className="ks-plus" aria-label={t('Keep this')} data-sound="keep" disabled={!onKeep} onClick={() => void run(onKeep)}><Icon icon={PlusGlyph} size={20} /></button>
       <input
         ref={field} className="ks-dock-input" type="text" autoComplete="off" placeholder={placeholder} aria-label={placeholder}
         onKeyDown={(e) => {
@@ -41,7 +40,7 @@ export default function Dock({ placeholder, hint, onAsk, onKeep, inputRef }: Pro
         }}
       />
       {hint && <span className="ks-hint">{hint}</span>}
-      <button type="button" className="ks-send" aria-label={t('Ask')} disabled={!onAsk} onClick={() => void run(onAsk)}><Icon icon={ArrowUp} size={20} /></button>
+      <button type="button" className="ks-send" aria-label={t('Ask')} disabled={!onAsk} onClick={() => void run(onAsk)}><Icon icon={UpGlyph} size={20} /></button>
     </div>
   );
 }

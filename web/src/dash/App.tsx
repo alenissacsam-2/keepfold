@@ -5,11 +5,10 @@ import { Announcer, ToastHost, ToastProvider } from '../feedback';
 import { useEyes } from '../eyes';
 import { t } from '../i18n';
 import { useStore } from '../store';
-import { Pill } from '../kit';
+import { LockGlyph, Pill } from '../kit';
 import PageHead from '../shell/PageHead';
 import Shell from '../shell/Shell';
 import { greeting } from '../shell/phase';
-import { Lock } from 'lucide-react';
 import Notices, { PrivateToggle } from './Notices';
 import Palette from './Palette';
 import { dapi } from './api';
@@ -49,7 +48,7 @@ function Panel({ id, current }: { id: Section; current: boolean }) {
         title={isHome ? greeting(home?.owner?.name ?? '') : TITLES[id]}
         lead={isHome ? <Lead /> : undefined}
         date={isHome}
-        pill={<><PrivateToggle /><Pill icon={Lock}>{t('Kept on this computer')}</Pill></>}
+        pill={<><PrivateToggle /><Pill icon={LockGlyph}>{t('Kept on this computer')}</Pill></>}
         mascot={isHome ? (s) => <HomeMascot size={s} /> : undefined}
       />}
       <div className="dash"><Screen /></div>
@@ -113,6 +112,7 @@ export default function DashApp() {
           review={waiting}
           busy={!home}
           notice={<Notices />}
+          sheetExtra={<PrivateToggle />}
           capture={LIVE ? capture : undefined}
           dock={LIVE && home && cur === 'home' ? <HomeDock /> : LIVE && home && cur === 'study' ? <StudyDock onKeep={capture} /> : undefined}
           after={<Announcer />}

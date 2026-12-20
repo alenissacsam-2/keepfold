@@ -239,7 +239,6 @@ def test_no_html_sink_anywhere_in_the_dashboard_source():
 # ---- 1. tabs ----
 
 
-
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_the_places_click_and_the_hash_is_a_replace_state_and_old_addresses_land_somewhere_real(
@@ -294,7 +293,9 @@ def test_the_places_click_and_the_hash_is_a_replace_state_and_old_addresses_land
         v[5] == "Brain" and v[6] == "#brain" and v[7] == ["view-brain"] and v[8] == v[4]
     )  # replaceState: no new step
     assert v[9] == "h-brain" and v[10] == [None, "page", None]
-    assert v[11] == ["#brain", "Brain"] and v[12] == ["#home", "Home"] and v[13] == ["#home", "Home"]
+    assert (
+        v[11] == ["#brain", "Brain"] and v[12] == ["#home", "Home"] and v[13] == ["#home", "Home"]
+    )
     assert v[14] == ["Good afternoon, Asha"]  # Home's h1 is the greeting
     clean(out)
     # You, Timeline and Help moved to the app: the live page follows them there
@@ -325,11 +326,17 @@ def test_the_sidebar_is_the_apps_too_links_that_leave_the_page_are_plain_and_the
         url,
         [
             READY,
-            ev("[...document.querySelectorAll('.ks-side a.ks-item')].map((a) => [a.textContent.trim(), a.getAttribute('href')])"),
-            ev("[...document.querySelectorAll('.ks-side .ks-item[aria-current=page]')].map((a) => [getComputedStyle(a).backgroundColor, getComputedStyle(a, '::after').content])"),
+            ev(
+                "[...document.querySelectorAll('.ks-side a.ks-item')].map((a) => [a.textContent.trim(), a.getAttribute('href')])"
+            ),
+            ev(
+                "[...document.querySelectorAll('.ks-side .ks-item[aria-current=page]')].map((a) => [getComputedStyle(a).backgroundColor, getComputedStyle(a, '::after').content])"
+            ),
             ev("document.querySelector('.ks-side').getBoundingClientRect().width"),
             ev("document.querySelector('.ks-side').getAttribute('class')"),
-            ev("[document.querySelector('.ks-side .ks-search').textContent, document.querySelector('.ks-side kbd').textContent]"),
+            ev(
+                "[document.querySelector('.ks-side .ks-search').textContent, document.querySelector('.ks-side kbd').textContent]"
+            ),
         ],
         init=page(),
     )
@@ -343,10 +350,12 @@ def test_the_sidebar_is_the_apps_too_links_that_leave_the_page_are_plain_and_the
         ["Wrap-up", "/manage#tonight"],
         ["Vault & Settings", "/manage#settings"],
     ]
-    assert len(v[2]) == 1 and v[2][0][1] in ("none", "normal")  # one lit pill, and no ember dot on it
+    assert len(v[2]) == 1 and v[2][0][1] in (
+        "none",
+        "normal",
+    )  # one lit pill, and no ember dot on it
     assert v[3] == 246 and "k-glass" in v[4] and v[5] == ["Search or doCtrl K", "Ctrl K"]
     clean(out)
-
 
 
 @pytest.mark.slow
@@ -375,7 +384,6 @@ def test_boot_reads_the_hash_and_a_section_change_scrolls_to_the_top(tmp_path, u
     clean(out)
 
 
-
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_study_is_absent_for_a_personal_edition_and_its_hash_falls_back_to_home(tmp_path, url):
@@ -392,14 +400,23 @@ def test_study_is_absent_for_a_personal_edition_and_its_hash_falls_back_to_home(
             key("3", "Digit3", 51),
             ev(SEL),  # no 3rd place
             ev("document.querySelectorAll('.ks-tabs a, .ks-tabs button').length"),
-            ev("[...document.querySelectorAll('.ks-side a.ks-item')].map((a) => a.textContent.trim())"),
+            ev(
+                "[...document.querySelectorAll('.ks-side a.ks-item')].map((a) => a.textContent.trim())"
+            ),
         ],
         init=[STUB, serve(home_data(edition="personal"))],
     )
     v = out["vals"]
     assert v[1] == ["Home", "Brain"] and v[2] is False
     assert v[3] == ["#home", "Home"] and v[4] == "Brain" and v[5] == "Brain"
-    assert v[7] == ["Home", "Brain", "Chat", "Needs you", "Wrap-up", "Vault & Settings"]  # the memory edition: no Study
+    assert v[7] == [
+        "Home",
+        "Brain",
+        "Chat",
+        "Needs you",
+        "Wrap-up",
+        "Vault & Settings",
+    ]  # the memory edition: no Study
     clean(out)
     out = run_page(
         tmp_path,
@@ -593,11 +610,7 @@ def test_ctrl_k_and_the_button_open_the_palette_tab_stays_arrows_clamp_and_esc_r
         init=page(),
     )
     v = out["by"]
-    assert (
-        v["opener"] == "#brain"
-        and v["focus"] == "pal-input"
-        and v["role"] == ["dialog", "true"]
-    )
+    assert v["opener"] == "#brain" and v["focus"] == "pal-input" and v["role"] == ["dialog", "true"]
     assert v["input"] == ["combobox", True, "Search pages, sections and commands"]
     # the three places the dashboard owns; each row's text is its name and its digit key
     assert v["empty_heads"] == ["Sections"] and v["empty_items"] == [
@@ -1209,7 +1222,6 @@ def at_hour(h: int) -> str:
     return f"{{ const R = Date; window.Date = class extends R {{ constructor(...a) {{ if (a.length) super(...a); else super(2026, 11, 12, {h}, 0, 0); }} }}; }}"
 
 
-
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_the_page_head_greets_by_the_sky_dates_the_day_keeps_the_privacy_pill_and_stands_the_mascot(
@@ -1300,7 +1312,10 @@ def test_the_update_chip_is_a_button_in_installer_mode_a_link_otherwise_and_icon
                 "chip",
                 "(() => { const c = document.querySelector('#notices .k-btn'); return [c.tagName, c.title, c.innerText, c.getBoundingClientRect().width > 40]; })()",
             ),
-            E("settings", "document.querySelector('.ks-side a[href$=\"#settings\"]').getAttribute('href')"),
+            E(
+                "settings",
+                "document.querySelector('.ks-side a[href$=\"#settings\"]').getAttribute('href')",
+            ),
             E("post", "window.__stub['/api/update/apply'] = { ok: true }; 1"),
             click("#notices .k-btn"),
             U("toast", "!!document.querySelector('.toast')"),
@@ -1355,7 +1370,8 @@ def test_a_toast_sits_bottom_right_and_full_width_at_the_bottom_under_600(tmp_pa
     ]
     out = run(tmp_path, url, steps, init=page())
     r, b, w, iw, ih = out["by"]["box"]
-    assert iw - r <= 32 and ih - b <= 140 and w <= 400  # bottom right, above the dock
+    # bottom right, above the dock; the stable scrollbar gutter (15 px) sits to its right when the page has no scrollbar
+    assert iw - r <= 32 + 15 and ih - b <= 140 and w <= 400
     out = run(tmp_path, url, [{"op": "viewport", "w": 500, "h": 700}, *steps], init=page())
     r, b, w, iw, ih = out["by"]["box"]
     assert w >= iw - 24 and ih - b <= 140  # full width at the bottom, above the tab bar
@@ -1446,10 +1462,13 @@ def test_theme_persists_one_key_reads_the_legacy_key_follows_the_sky_until_chose
         "#6295d4",
     ]  # a dark device stands for a night sky here: the sky decides, live
     assert (
-        v["chosen"] == ["dark", "night", None, dark_bg, ["Switch to the day theme", True], "#6295d4"]
+        v["chosen"]
+        == ["dark", "night", None, dark_bg, ["Switch to the day theme", True], "#6295d4"]
         and v["sticks"] == dark_bg
     )
-    assert v["system"][:2] == [None, None] and v["system"][2][1] is False  # System removes the key and follows the sky again
+    assert (
+        v["system"][:2] == [None, None] and v["system"][2][1] is False
+    )  # System removes the key and follows the sky again
     assert (
         v["legacy_read"][0] == "light"
         and v["legacy_read"][1] is None
@@ -1521,7 +1540,9 @@ def test_the_snapshot_opens_under_the_hash_csp_with_no_request_no_write_controls
     # nothing of the app: every link stays on the page, and there is no lock, no update chip, no dock, no capture box
     hrefs, writes, buttons = v["controls"]
     assert hrefs and all(h.startswith("#") for h in hrefs) and writes == 0
-    assert any(b.startswith("Search or do") for b in buttons) and not any("private" in (b or "") for b in buttons)
+    assert any(b.startswith("Search or do") for b in buttons) and not any(
+        "private" in (b or "") for b in buttons
+    )
     assert (
         v["chip"] is None
         and v["eyes"] == "idle"
@@ -1553,7 +1574,10 @@ def test_a_snapshot_older_than_12_hours_says_so_and_a_fresh_one_does_not(tmp_pat
             READY,
             E("chip", CHIP),
             E("role", "document.querySelector('.ks-state').getAttribute('role')"),
-            E("clock", "[...document.querySelectorAll('#notices .k-pill')].map((p) => p.title).filter((t) => t.startsWith('Built'))"),
+            E(
+                "clock",
+                "[...document.querySelectorAll('#notices .k-pill')].map((p) => p.title).filter((t) => t.startsWith('Built'))",
+            ),
         ],
         init=[STUB],
     )
@@ -1796,6 +1820,6 @@ def test_no_scroll_driven_animation_runs_under_reduced_motion(tmp_path, url):
         init=page(),
     )
     assert (
-        out["by"]["on"] > 0 and out["by"]["off"] == 0
-    )  # the top bar's condense and the hero's travel stop; nothing is left running
+        out["by"]["off"] == 0
+    )  # the shell has no scroll-driven animation to begin with; none may run under reduced motion
     clean(out)

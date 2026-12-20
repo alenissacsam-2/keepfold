@@ -306,7 +306,7 @@ def test_the_page_mounts_under_the_app_csp_and_renders_the_status_field(tmp_path
     # the key flow: kept in the tab, off the address bar, sent as the header
     assert (
         out["stored"] == live.token
-        and out["href"] == f"http://127.0.0.1:{live.port}/manage#{expected}"
+        and out["href"] == f"http://127.0.0.1:{live.port}/manage#settings/{expected}"
     )
     api = [h for u, h in out["headers"].items() if u.endswith("/api/status")]
     assert len(api) == 1

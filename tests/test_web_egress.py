@@ -190,7 +190,13 @@ def test_the_badge_says_local_only_or_names_what_is_on_counts_the_apps_and_hides
         out = page(tmp_path, url, setup(p), [ev(BADGE), ev(BADGE_LOOK)])
         clean(out)
         got[name] = out["v"]
-    assert got["off"][0] == ["BUTTON", "false", "Kept on this computer", "Connected AI apps: 2", None]
+    assert got["off"][0] == [
+        "BUTTON",
+        "false",
+        "Kept on this computer",
+        "Connected AI apps: 2",
+        None,
+    ]
     assert got["update"][0] == [
         "BUTTON",
         "true",
@@ -207,10 +213,7 @@ def test_the_badge_says_local_only_or_names_what_is_on_counts_the_apps_and_hides
     ]
     # a 34 px pill with a hairline ring; with something automatic on it gets an ember halo too, and the words stay ink
     assert got["off"][1][3] >= 34
-    assert (
-        got["update"][1][0] != got["off"][1][0]
-        and got["update"][1][1] == got["update"][1][2]
-    )
+    assert got["update"][1][0] != got["off"][1][0] and got["update"][1][1] == got["update"][1][2]
     # an entry the badge has no short word for shows its destination
     odd = registry(True)
     next(r for r in odd if r["module"] == "webfetch.py")["on"] = True
@@ -391,13 +394,17 @@ def test_the_switch_posts_read_the_badge_again_and_it_changes_its_words(tmp_path
             ev(BADGE),
             click("#update-check [role=checkbox]"),
             until("window.__posts.length > 0"),
-            until_skip("document.querySelector('#lb-net').textContent === 'Kept on this computer'", 10000),
+            until_skip(
+                "document.querySelector('#lb-net').textContent === 'Kept on this computer'", 10000
+            ),
             ev(BADGE),
             ev(GETS),
         ],
     )
     clean(out)
-    assert out["v"][0][2] == "Local, plus update check" and out["v"][2][2] == "Kept on this computer"
+    assert (
+        out["v"][0][2] == "Local, plus update check" and out["v"][2][2] == "Kept on this computer"
+    )
     assert out["v"][3] == 2  # boot, and once after the POST to the switch
     t = (SRC / "actions.tsx").read_text(encoding="utf-8")
     assert (

@@ -41,6 +41,9 @@ MARKER = "((document.querySelector('#st-marker') || {}).textContent || null)"
 BODY = "(() => { const b = document.querySelector('.body'); return b && [b.getAttribute('aria-busy'), b.dataset.state, getComputedStyle(b).opacity, b.querySelectorAll('.ph').length]; })()"
 SHOTS = Path(os.environ.get("KEEPFOLD_SHOTS", "D:/tmp/pt/p2shell-shots"))
 
+# Status is a Vault & Settings page now, no longer a place of its own: the sidebar's Vault & Settings, then its row
+OPEN_STATUS = (click(".ks-side a[href='#settings']"), click(".set-row[href='#settings/status']"))
+
 
 def _sections_with_a_screen() -> set[str]:
     """The keys of SCREENS in web/src/screens.ts: those sections are drawn by their own screen."""
@@ -110,14 +113,14 @@ def test_a_section_loads_with_two_sheets_refreshes_dimmed_fails_to_a_board_and_d
         ev(MARKER),
         # a reply that comes after the user moved on is dropped: Chat's slow answer arrives while Status shows
         stub_route("/api/chat", SLOW % ("late", 1500)),
-        click(".rail a[href='#chat']"),
+        click(".ks-side a[href='#chat']"),
         wait(200),
         ev(BODY),
-        click(".rail a[href='#status']"),
+        *OPEN_STATUS,
         wait(2200),
         ev("[document.querySelector('main h1').textContent, " + MARKER + "]"),
         stub_route("/api/chat", "() => new Promise(() => {})"),
-        click(".rail a[href='#chat']"),
+        click(".ks-side a[href='#chat']"),
         wait(400),
         ev(
             "[document.querySelector('main h1').textContent, "
@@ -166,7 +169,7 @@ def test_every_rail_section_opens_its_own_screen(tmp_path, url):
     script = """(async () => { const out = [];
       for (const s of __SECTIONS__) { location.hash = '#' + s; await new Promise((r) => setTimeout(r, 300));
         const f = document.querySelector('main #s-' + s);
-        out.push([s, !!f, f && f.querySelector('h1').textContent.length > 0, f && f.querySelector('.body') !== null,
+        out.push([s, !!f, f && document.querySelector('main h1').textContent.length > 0, f && f.querySelector('.body') !== null,
                   document.body.textContent.includes('not in the new design') || document.body.textContent.includes('current app')]); }
       return out; })()""".replace("__SECTIONS__", json.dumps(_web_sections()))
     out = run_page(tmp_path, url + "#status", [READY, ev(script)], init=[STUB])
@@ -428,33 +431,3 @@ def test_a_page_that_is_not_shown_stops_polling_the_job_and_polling_resumes_when
     assert v[3] == v[4], v  # not shown: nothing more was asked
     assert v[5] >= v[4] + 2, v  # shown again: polling resumed
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
-
-
-# ---- the rail mascot: 16 px from the top, its left edge on the headings' 24 px line ----
-
-
-@pytest.mark.slow
-@pytest.mark.xdist_group("browser")
-def test_the_rail_mascot_sits_16_px_down_and_on_the_headings_24_px_line(tmp_path, url):
-    geo = """(() => { const s = document.querySelector('.rail-eyes svg').getBoundingClientRect();
-      const i = document.querySelector('.rail-head, .rail-item').getBoundingClientRect();
-      return [Math.round(s.left), Math.round(s.top), Math.round(s.width), Math.round(s.height), Math.round(i.left)]; })()"""
-    out = run_page(
-        tmp_path,
-        url + "#status",
-        [
-            READY,
-            ev(geo),
-            click(".rail-btn[aria-label='Fold the rail']"),
-            wait(300),
-            ev(geo),
-        ],
-        init=[STUB],
-    )
-    v = out["vals"]
-    assert (
-        v[1][:4] == [24, 16, 40, 46] and v[1][4] == 24
-    )  # the mascot's box and the group headings share the 24 px line
-    assert (
-        v[2][:4] == [12, 16, 40, 46] and v[2][4] == 12
-    )  # folded: centred in the 64 px rail, on the item plates' left edge

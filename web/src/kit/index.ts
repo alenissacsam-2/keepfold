@@ -9,3 +9,4 @@ export { default as Seg } from './Seg';
 export { default as Tile } from './Tile';
 export { default as Row, Box, type RowProps } from './Row';
 export { default as State } from './State';
+export * from './glyphs';

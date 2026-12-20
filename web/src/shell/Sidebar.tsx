@@ -1,6 +1,6 @@
-import { Monitor, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun } from 'lucide-react';
+import { Monitor } from 'lucide-react';
 import type { MouseEvent, ReactNode } from 'react';
-import { Badge, Icon } from '../kit';
+import { Badge, FoldGlyph, Icon, MoonGlyph, SearchGlyph, SunGlyph, UnfoldGlyph } from '../kit';
 import Logo from '../Logo';
 import Tip from '../Tip';
 import { t } from '../i18n';
@@ -31,8 +31,8 @@ export function SkyToggle() {
   return (
     <>
       <button type="button" className="ks-skytog" aria-label={day ? t('Switch to the night theme') : t('Switch to the day theme')} data-sound="tap" onClick={toggle}>
-        <span data-on={day || undefined}><Icon icon={Sun} size={16} /></span>
-        <span data-on={!day || undefined}><Icon icon={Moon} size={16} /></span>
+        <span data-on={day || undefined}><Icon icon={SunGlyph} size={16} /></span>
+        <span data-on={!day || undefined}><Icon icon={MoonGlyph} size={16} /></span>
       </button>
       {mode !== 'system' && (
         <Tip label={t('Follow the system theme')} side="right">
@@ -69,17 +69,17 @@ export function Row({ item, here, current, folded, badge, onNavigate }: RowProps
 /** The floating glass sidebar: wordmark, search, the places, then Vault & Settings and the sky toggle. Folds to an icon rail. */
 export default function Sidebar({ here, edition, current, folded, onFold, onSearch, onNavigate, review = 0, live, slot }: Props) {
   const shown = places(edition).filter((it) => live || it.entry === 'dash');
-  const Fold = folded ? PanelLeftOpen : PanelLeftClose;
+  const Fold = folded ? UnfoldGlyph : FoldGlyph;
   return (
     <aside className="ks-side k-glass" data-folded={folded || undefined}>
       <div className="ks-brand">{folded ? <Logo variant="mark" size={28} on="ink" label={t('Keepfold')} /> : <b>{t('Keepfold')}</b>}</div>
       {folded ? (
         <Tip label={t('Search or do')} side="right">
-          <button type="button" className="ks-search" aria-label={t('Search or do')} aria-keyshortcuts="Control+K" aria-haspopup="dialog" onClick={onSearch}><Icon icon={Search} /></button>
+          <button type="button" className="ks-search" aria-label={t('Search or do')} aria-keyshortcuts="Control+K" aria-haspopup="dialog" onClick={onSearch}><Icon icon={SearchGlyph} /></button>
         </Tip>
       ) : (
         <button type="button" className="ks-search" aria-keyshortcuts="Control+K" aria-haspopup="dialog" onClick={onSearch}>
-          <Icon icon={Search} /><span>{t('Search or do')}</span><kbd>{t('Ctrl K')}</kbd>
+          <Icon icon={SearchGlyph} /><span>{t('Search or do')}</span><kbd>{t('Ctrl K')}</kbd>
         </button>
       )}
       {!folded && slot}

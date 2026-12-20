@@ -13,3 +13,10 @@
 @keyframes biz-unfold { from { opacity: 0; transform: translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) { .biz-fields { animation: none; } }
 @media (max-width: 639.98px) { .abt-help, .abt-chips, .abt-foot, .biz-fields { padding-inline: 16px; } }
+/* the rail's Business item: grows and fades in or out over 160 ms; the sidebar skips the out state under reduced motion */
+.rail-biz { display: grid; grid-template-rows: 1fr; animation: biz-in 160ms var(--ease-fold); }
+.rail-biz > * { min-height: 0; }
+.rail-biz[data-out] { grid-template-rows: 0fr; opacity: 0; animation: biz-out 160ms var(--ease-fold); }
+@keyframes biz-in { from { grid-template-rows: 0fr; opacity: 0; } }
+@keyframes biz-out { from { grid-template-rows: 1fr; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .rail-biz, .rail-biz[data-out] { animation: none; } }

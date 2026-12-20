@@ -1,4 +1,4 @@
-/* The app palette (AppPalette.tsx): a floating layer, so it takes glass (glass.css). Keyboard opens and closes it with no motion. */
+/* The app palette (AppPalette.tsx): a floating layer, so it takes glass (shell/tokens.css). Keyboard opens and closes it with no motion. */
 .scrim.apal-scrim { z-index: 55; transition: opacity 80ms linear; }
 .apal {
   position: fixed; left: 50%; top: 14vh; z-index: 56; box-sizing: border-box; display: flex; flex-direction: column; width: min(560px, calc(100vw - 32px)); max-height: 70dvh;

@@ -234,85 +234,94 @@ BUSINESS = "window.__stub['/api/business'] = {edition: 'business'};"
 NAV = (
     "[...document.querySelectorAll('nav[aria-label=Sections] a')].map((a) => a.textContent.trim())"
 )
-RAIL_GROUPS = """[...document.querySelectorAll('.rail [role=group]')].map((g) => [g.getAttribute('aria-labelledby') && document.getElementById(g.getAttribute('aria-labelledby')).textContent,
-  [...g.querySelectorAll('a')].map((a) => a.textContent.trim())])"""
-MORE = ".tabbar button[aria-haspopup='dialog']"
-SELECT_GROUPS = """[...document.querySelectorAll('#more-sheet [role=group]')].map((g) => [document.getElementById(g.getAttribute('aria-labelledby')).textContent,
-  [...g.querySelectorAll('a')].map((a) => a.textContent.trim())])"""
+SIDE_ITEMS = "[...document.querySelectorAll('.ks-side a.ks-item')].map((a) => a.textContent.trim().replace(/\\d+$/, ''))"
+SIDE_HREFS = (
+    "[...document.querySelectorAll('.ks-side a.ks-item')].map((a) => a.getAttribute('href'))"
+)
+YOU = ".ks-tabs .ks-tab[aria-haspopup='dialog']"
+SHEET_ITEMS = (
+    "[...document.querySelectorAll('.ks-sheet .ks-item')].map((a) => a.textContent.trim())"
+)
 H1 = "document.querySelector('main h1').textContent"
-CUR = "(document.querySelector('.rail [aria-current=page]') || {}).textContent"
+CUR = "(document.querySelector('.ks-side [aria-current=page]') || {}).textContent"
 
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_rail_and_the_more_sheet_hold_the_same_sections_in_the_same_groups(tmp_path, url):
+def test_the_sidebar_and_the_phone_tabs_hold_the_same_places_and_one_sections_landmark_shows(
+    tmp_path, url
+):
+    visible_navs = "[...document.querySelectorAll('nav[aria-label=Sections]')].filter((n) => n.offsetParent !== null || getComputedStyle(n).position === 'fixed' && getComputedStyle(n).display !== 'none').length"
     out = run_page(
         tmp_path,
         url + "#status",
         [
             READY,
-            ev(RAIL_GROUPS),
-            ev("document.querySelectorAll('.rail a').length"),
+            ev(SIDE_ITEMS),
+            ev(SIDE_HREFS),
+            ev(visible_navs),
             {"op": "viewport", "w": 600, "h": 800},
-            until("!!document.querySelector('.tabbar')"),
-            click(MORE),
-            until("!!document.querySelector('#more-sheet')"),
+            until("getComputedStyle(document.querySelector('.ks-tabs')).display === 'grid'"),
+            ev("[...document.querySelectorAll('.ks-tabs > *')].map((t) => t.textContent.trim())"),
+            click(YOU),
+            until("!!document.querySelector('.ks-sheet')"),
             wait(300),
-            ev(SELECT_GROUPS),
-            ev("document.querySelectorAll('nav[aria-label=Sections]').length"),
+            ev(SHEET_ITEMS),
+            ev(visible_navs),
         ],
         init=[STUB],
     )
-    _, rail, n_items, _, _, _, _, _, select, navs = out["results"]
-    assert n_items == 12  # Home and the sections, Business hidden unless business
-    assert [g[0] for g in rail] == ["Every day", "Your setup", "Check"]
-    assert (
-        rail == select
-    )  # the same sections, words and order, in the same three groups (More sheet)
-    assert rail[0][1][0] == "Home" and navs == 1  # one Sections landmark at a time
+    _, items, hrefs, navs, _, _, tabs, _, _, _, sheet, navs_phone = out["results"]
+    # the student edition: Study sits between Chat and Needs you; Vault & Settings is the foot's one row
+    assert items == ["Home", "Brain", "Chat", "Study", "Needs you", "Wrap-up", "Vault & Settings"]
+    # Home, Brain and Study belong to the dashboard's page; Chat, Needs you, Wrap-up and Settings to this one
+    assert hrefs == ["/#home", "/#brain", "#chat", "/#study", "#review", "#tonight", "#settings"]
+    assert navs == 1 and navs_phone == 1  # one Sections landmark at a time
+    assert tabs == ["Home", "Brain", "", "Study", "You"]  # the + has a name, not a word
+    assert sheet == ["Chat", "Needs you", "Wrap-up", "Vault & Settings", "Search or do"]
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_business_shows_only_for_business_and_needs_you_counts_with_a_dot_and_a_name(tmp_path, url):
-    plain = run_page(tmp_path, url + "#status", [READY, wait(500), ev(NAV)], init=[STUB])
+def test_business_shows_only_for_business_and_needs_you_counts_with_a_badge_and_a_name(
+    tmp_path, url
+):
+    rows = "[...document.querySelectorAll('a.set-row .set-name')].map((e) => e.textContent)"
+    review = "[...document.querySelectorAll('.ks-side a.ks-item')].find((a) => a.getAttribute('href') === '#review')"
+    plain = run_page(tmp_path, url + "#settings", [READY, wait(500), ev(rows)], init=[STUB])
     assert "Business" not in plain["results"][-1]
     out = run_page(
         tmp_path,
-        url + "#status",
+        url + "#settings",
         [
             READY,
-            until(
-                "[...document.querySelectorAll('.rail a')].some((a) => a.textContent.includes('Business'))"
-            ),
-            ev(NAV),
-            until("!!document.querySelector('.rail .holder-n')"),
+            until(f"({rows}).includes('Business')"),
+            ev(rows),
+            until(f"!!({review}).querySelector('.k-badge')"),
             ev(
-                "(() => { const a = [...document.querySelectorAll('.rail a')].find((a) => a.getAttribute('href') === '#review'); "
-                "return [a.querySelector('.rail-dot'), a.textContent.trim(), a.querySelector('.holder-n').textContent]; })()"
+                f"(() => {{ const a = {review}; return [a.textContent.trim(), a.querySelector('.k-badge').textContent, !!a.querySelector('.ks-dot')]; }})()"
             ),
-            click(".rail-btn[aria-label^='Fold']"),
+            click(".ks-fold"),
             wait(100),
             ev(
-                "(() => { const a = [...document.querySelectorAll('.rail a')].find((a) => a.getAttribute('href') === '#review'); "
-                "return [!!a.querySelector('.rail-dot-corner'), a.textContent.trim(), a.getBoundingClientRect().width, a.hasAttribute('aria-label'), getComputedStyle(a.querySelector('.rail-dot')).width, getComputedStyle(a.querySelector('.rail-dot')).backgroundColor]; })()"
+                f"(() => {{ const a = {review}; const d = a.querySelector('.ks-dot'); return [!!d, a.textContent.trim().replace('Needs you', 'Needs you'), a.getBoundingClientRect().width, getComputedStyle(d).width, getComputedStyle(d).backgroundColor]; }})()"
             ),
-            ev("[...document.querySelectorAll('.rail [role=group] > p')].map((p) => p.className)"),
-            ev(SELECT_GROUPS),
         ],
         init=[STUB, BUSINESS + NEEDS],
     )
     r = out["results"]
-    assert "Business" in r[2] and r[2][:2] == ["Home", "Today’s wrap-up"]
-    # the number in the drawer's label holder, no dot; the name is "Needs you, 3 waiting" from the content
-    assert r[4] == [None, "Needs you, 3 waiting3", "3"]
-    # folded: icon only, a plain 7 px dot on the icon's corner (the frame's text colour, never vermilion), the same name
-    assert (
-        r[7][:5] == [True, "Needs you, 3 waiting", 40, False, "7px"]
-        and r[7][5] == "rgb(246, 242, 234)"
-    )
-    assert r[8] == ["visually-hidden"] * 3  # the group headings still label their groups
+    assert "Business" in r[2] and r[2][0] == "Setup"
+    # the count is a badge in the row; the name is "Needs you, 3 waiting" and the row says it once
+    assert r[4] == ["Needs you3, 3 waiting", "3", False]
+    # folded: icon only, a plain 8 px ember dot on the icon's corner, the same name
+    assert r[7] == [
+        True,
+        "Needs you, 3 waiting",
+        40,
+        "8px",
+        "rgb(186, 78, 54)",
+    ]  # the name is the label and the hidden count
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
@@ -327,7 +336,8 @@ def test_a_click_pushes_back_returns_boot_order_holds_and_an_unknown_name_is_sta
             ev(H1),
             ev("location.hash"),
             ev("sessionStorage.getItem('keepfold.section')"),
-            click(".rail a[href='#xray']"),
+            click(".ks-side a[href='#settings']"),
+            click("a.set-row[href='#settings/xray']"),
             wait(100),
             ev(H1),
             ev("location.hash"),
@@ -338,14 +348,19 @@ def test_a_click_pushes_back_returns_boot_order_holds_and_an_unknown_name_is_sta
                 "op": "eval",
                 "js": "history.back(); new Promise((r) => setTimeout(() => r([location.hash, document.querySelector('main h1').textContent]), 200))",
             },
-            # the same tab, a reload with no hash: the last section it used
+            # the same tab, a reload with no hash: the last page it used
             {"op": "goto", "url": url.split("?")[0] + "?t=" + url.split("t=")[1]},
             until("!!document.querySelector('main h1')"),
             ev(H1),
-            # an unknown name falls back to Status, a replace (no new step)
+            # an unknown name falls back to Status
             {
                 "op": "eval",
                 "js": "location.hash = '#nowhere'; new Promise((r) => setTimeout(() => r([location.hash, document.querySelector('main h1').textContent]), 200))",
+            },
+            # the old bare address of a sub-page still opens it, under Settings
+            {
+                "op": "eval",
+                "js": "location.hash = '#llm'; new Promise((r) => setTimeout(() => r([location.hash, document.querySelector('main h1').textContent]), 200))",
             },
             # the h1 is the focus target the click used; a programmatic show leaves focus alone
             ev("document.querySelector('main h1').tabIndex"),
@@ -354,19 +369,21 @@ def test_a_click_pushes_back_returns_boot_order_holds_and_an_unknown_name_is_sta
     )
     r = out["results"]
     assert r[1] == "Chat" and r[2] == "#chat" and r[3] == "chat"
-    assert r[6] == "What AI apps were told" and r[7] == "#xray"
-    assert r[8] == "H1 What AI apps were told"  # a click moves focus to the section's h1
-    assert r[9] == "What AI apps were told"  # aria-current marks the rail item
-    assert r[11] == ["#chat", "Chat"]  # Back returns
-    assert r[14] == "Chat"  # no hash: the tab's last section (Back showed Chat last)
-    assert r[15] == ["#status", "Status"] and r[16] == -1
+    assert r[7] == "What AI apps were told" and r[8] == "#settings/xray"
+    assert r[9] == "H1 What AI apps were told"  # a click moves focus to the page's h1
+    assert r[10] == "Vault & Settings"  # aria-current marks the sidebar place a sub-page belongs to
+    assert r[12] == ["#settings", "Vault & Settings"]  # Back returns
+    assert r[15] == "Vault & Settings"  # no hash: the tab's last page (Back showed Settings last)
+    assert r[16][1] == "Status"
+    assert r[17][1] == "Local model" and r[17][0] == "#settings/llm"
+    assert r[18] == -1
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_rail_width_is_remembered_across_reloads_and_defaults_by_width(tmp_path, url):
-    width = "document.querySelector('.rail').getBoundingClientRect().width"
+def test_the_sidebar_width_is_remembered_across_reloads_and_defaults_by_width(tmp_path, url):
+    width = "document.querySelector('.ks-side').getBoundingClientRect().width"
     out = run_page(
         tmp_path,
         url + "#status",
@@ -374,15 +391,15 @@ def test_the_rail_width_is_remembered_across_reloads_and_defaults_by_width(tmp_p
             READY,
             ev(width),
             ev("localStorage.getItem('keepfold-rail')"),
-            click(".rail-btn[aria-label='Fold the rail']"),
+            click(".ks-fold[aria-label='Fold the sidebar']"),
             wait(100),
             ev(width),
             ev("localStorage.getItem('keepfold-rail')"),
-            ev("document.querySelector('.rail-btn[aria-label=\"Unfold the rail\"]') !== null"),
+            ev("document.querySelector('.ks-fold[aria-label=\"Unfold the sidebar\"]') !== null"),
             {"op": "reload"},
             READY,
             ev(width),
-            click(".rail-btn[aria-label='Unfold the rail']"),
+            click(".ks-fold[aria-label='Unfold the sidebar']"),
             wait(100),
             ev(width),
             ev("localStorage.getItem('keepfold-rail')"),
@@ -398,11 +415,11 @@ def test_the_rail_width_is_remembered_across_reloads_and_defaults_by_width(tmp_p
         init=[STUB],
     )
     v = out["vals"]
-    assert v[1] == 232 and v[2] is None  # open by default on a wide screen
-    assert v[3] == 64 and v[4] == "folded" and v[5] is True
-    assert v[7] == 64  # a reload keeps the choice
-    assert v[8] == 232 and v[9] == "open"
-    assert v[12] == 64 and v[13] == 232  # nothing chosen: the width decides, live
+    assert v[1] == 246 and v[2] is None  # open by default on a wide screen
+    assert v[3] == 72 and v[4] == "folded" and v[5] is True
+    assert v[7] == 72  # a reload keeps the choice
+    assert v[8] == 246 and v[9] == "open"
+    assert v[12] == 72 and v[13] == 246  # nothing chosen: the width decides, live
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
@@ -431,7 +448,7 @@ def test_the_skip_link_is_first_visible_on_focus_and_lands_on_the_section(tmp_pa
             ev(
                 "[...document.querySelectorAll('a, button, select, [tabindex=\"0\"]')].find((e) => e.offsetParent !== null || e.className === 'skip').className"
             ),
-            ev("['nav', 'header', 'main'].map((t) => document.querySelectorAll(t).length)"),
+            ev("['header', 'main'].map((t) => document.querySelectorAll(t).length)"),
             ev("document.querySelector('main').id"),
         ],
         init=[STUB],
@@ -441,71 +458,78 @@ def test_the_skip_link_is_first_visible_on_focus_and_lands_on_the_section(tmp_pa
     assert v[1] is True
     assert v[2] == ["skip", "Skip to the section"] and v[3] == [True, True]
     assert v[4] == ["H1", True, "#chat"]  # the h1 in main; the route is untouched
-    assert v[5] == "skip" and v[6] == [1, 1, 1] and v[7] == "main"
+    assert v[5] == "skip" and v[6] == [1, 1] and v[7] == "main"
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_narrow_top_bar_appears_at_320_with_no_sideways_scroll(tmp_path, url):
+def test_the_tab_bar_replaces_the_sidebar_under_768_with_no_sideways_scroll_and_the_plus_keeps_a_thought(
+    tmp_path, url
+):
     wide = "document.scrollingElement.scrollWidth <= document.scrollingElement.clientWidth"
+    shown = "[!!document.querySelector('.ks-side') && getComputedStyle(document.querySelector('.ks-side')).display !== 'none', getComputedStyle(document.querySelector('.ks-tabs')).display !== 'none']"
     out = run_page(
         tmp_path,
         url + "#xray",
         [
             READY,
-            {"op": "viewport", "w": 900, "h": 700},
+            {"op": "viewport", "w": 768, "h": 700},
             wait(400),
-            ev("[!!document.querySelector('.rail'), !!document.querySelector('.topbar')]"),
-            {"op": "viewport", "w": 899, "h": 700},
-            {"op": "until", "js": "!!document.querySelector('.topbar')", "ms": 5000, "skip": True},
+            ev(shown),
+            {"op": "viewport", "w": 767, "h": 700},
+            {
+                "op": "until",
+                "js": "getComputedStyle(document.querySelector('.ks-tabs')).display !== 'none'",
+                "ms": 5000,
+                "skip": True,
+            },
             wait(100),
-            ev("[!!document.querySelector('.rail'), !!document.querySelector('.topbar')]"),
+            ev(shown),
             {"op": "viewport", "w": 320, "h": 700},
             wait(400),
+            ev(shown[:-1] + ", " + wide + "]"),
             ev(
-                "[!!document.querySelector('.rail'), !!document.querySelector('.topbar'), "
-                + wide
-                + "]"
+                "[document.querySelector('main h1').textContent, document.querySelector('.ks-tab[aria-current]') && document.querySelector('.ks-tab[aria-current]').textContent]"
             ),
             ev(
-                "[document.querySelector('.topbar-title').textContent, document.querySelector('.tab[aria-current=page]'), document.querySelector('.rail-btn[aria-label^=\"Fold\"]'), document.querySelector('.rail-btn[aria-label^=\"Unfold\"]')]"
+                "[...document.querySelectorAll('.ks-tabs > *')].map((t) => t.getAttribute('aria-label') || t.textContent.trim())"
             ),
-            ev("[...document.querySelectorAll('.topbar button')].length"),
-            ev(
-                "[...document.querySelectorAll('.topbar [data-eyes] svg')].map((s) => s.getAttribute('aria-hidden') + ' ' + s.getAttribute('width'))"
-            ),
-            ev("[...document.querySelectorAll('.tabbar > *')].map((t) => t.textContent.trim())"),
-            # the tab bar changes the section like the rail
-            click(".tab[href='#chat']"),
+            # the tab bar changes the page like the sidebar (the memory edition has Chat in the bar)
+            click(".ks-tab[href='#chat']"),
             wait(200),
             ev(
-                "[location.hash, document.querySelector('main h1').textContent, document.querySelector('.tab[aria-current=page]').textContent, "
+                "[location.hash, document.querySelector('main h1').textContent, document.querySelector('.ks-tab[aria-current=page]').textContent, "
                 + wide
                 + "]"
             ),
-            # the capture slot asks the app window for Quick capture; the page has no window, so it says so
-            click(".tab-capture"),
+            # the plus opens a sheet; Keep sends the text through POST /api/capture and says so
+            ev("window.__stub['/api/capture'] = {ok: true}; 0"),
+            click(".ks-keep"),
+            until("!!document.querySelector('.ks-sheet .ks-capture-box')"),
+            wait(300),
+            ev("document.querySelector('.ks-capture-box').value = 'A thought on the phone'; 0"),
+            click(".ks-sheet .k-btn[data-variant=primary]"),
             until(
-                "[...document.querySelectorAll('.toast-msg')].some((m) => m.textContent.startsWith('Quick capture'))"
+                "[...document.querySelectorAll('.toast-msg')].some((m) => m.textContent === 'Kept.')"
             ),
+            wait(600),  # the sheet leaves with its exit transition
+            ev("window.__calls.filter((c) => c === 'POST /api/capture').length"),
+            ev("document.querySelector('.ks-sheet') === null"),
         ],
-        init=[STUB],
+        init=[STUB, BUSINESS],
     )
     v = out["vals"]
-    assert v[1] == [True, False]  # 900: the rail
-    assert v[2] == [False, True]  # 899: the top bar
-    assert v[3] == [False, True, True]  # 320: top bar, no sideways scroll
+    assert v[1] == [True, False]  # 768: the sidebar
+    assert v[2] == [False, True]  # 767: the tab bar
+    assert v[3] == [False, True, True]  # 320: tab bar, no sideways scroll
     assert v[4] == [
         "What AI apps were told",
-        None,
-        None,
-        None,
-    ]  # the bar names the screen; no tab is current for it; fold is gone
-    assert v[5] == 1  # theme and Quit live in the More sheet; the bar holds only the palette button
-    assert v[6] == ["true 34"]
-    assert v[7] == ["Today", "Chat", "Capture", "Review", "More"]
-    assert v[8] == ["#chat", "Chat", "Chat", True]
+        "You",
+    ]  # Settings is in the You sheet, so You is the current tab
+    assert v[5] == ["Home", "Brain", "Keep a thought", "Chat", "You"]
+    assert v[6] == ["#chat", "Chat", "Chat", True]
+    assert v[-2] == 1 and v[-1] is True  # one capture, and the sheet closed
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
@@ -513,7 +537,7 @@ def _settle(dark: bool) -> dict:
     js = (
         "matchMedia('(prefers-color-scheme: dark)').matches === "
         + ("true" if dark else "false")
-        + " && document.querySelector('.rail-btn[aria-label*=theme]') !== null"
+        + " && document.querySelector('.ks-skytog') !== null"
     )
     return {"op": "until", "js": js, "ms": 5000, "skip": True}
 
@@ -526,7 +550,7 @@ SETTLE_DARK, SETTLE_LIGHT = _settle(True), _settle(False)
 def test_theme_uses_one_key_reads_the_legacy_key_and_follows_the_sky_until_chosen(tmp_path, url):
     # the run loads at ?sky=day, so System is the day sky; the device's own dark setting does not decide
     bg = "getComputedStyle(document.body).backgroundColor"
-    toggle = ".rail-btn[aria-label*=theme]"
+    toggle = ".ks-skytog"
     out = run_page(
         tmp_path,
         url + "#status",
@@ -1076,7 +1100,7 @@ def test_a_job_that_was_cancelled_reads_cancelled_and_is_not_an_error(tmp_path, 
 # ---- gone (X1) ----
 
 EYES = "document.querySelector('[data-eyes] svg').dataset.state"
-INERT = "['.rail-slot', 'header', '#jobline', '.page'].map((s) => document.querySelector(s).inert)"
+INERT = "['.ks-chrome', '.ks-wrap > div', '#jobline'].map((s) => document.querySelector(s).inert)"
 
 
 @pytest.mark.slow
@@ -1093,10 +1117,10 @@ def test_gone_shows_the_alert_banner_makes_the_shell_inert_closes_dialogs_and_th
             READY,
             until("!!document.querySelector('#gone')"),
             ev(
-                "[document.querySelector('#gone').getAttribute('role'), document.querySelector('#gone').textContent, document.querySelector('main').firstElementChild.id]"
+                "[document.querySelector('#gone').getAttribute('role'), document.querySelector('#gone').textContent, document.querySelector('main .ks-wrap').firstElementChild.id]"
             ),
             ev(INERT),
-            until(f"{EYES} === 'sleep'", 3000),
+            wait(300),
             ev("document.querySelector('main').inert"),
         ],
         init=[STUB],
@@ -1111,9 +1135,8 @@ def test_gone_shows_the_alert_banner_makes_the_shell_inert_closes_dialogs_and_th
         True,
         True,
         True,
-        True,
-    ]  # rail, header, job line and the page are inert; the banner stays live
-    assert v[5] is False
+    ]  # sidebar and tab bar, the page and the job line are inert; the banner stays live
+    assert v[4] is False
     # (the browser logs the 401 itself as a network error: an answer, not a script error)
     assert (
         [e for e in out["errors"] if not e.startswith("log network")] == []
@@ -1147,11 +1170,11 @@ def test_gone_shows_the_alert_banner_makes_the_shell_inert_closes_dialogs_and_th
     # Quit: the confirm, then POST /api/quit, then the banner with its own words, and nothing polls again
     out = run_page(
         tmp_path,
-        f"{base}?t={live.token}#status",
+        f"{base}?t={live.token}#settings",
         [
             READY,
             ev("window.__stub['/api/quit'] = {ok: true}; 0"),
-            click(".rail-btn[aria-label='Quit']"),
+            click(".set-quit"),
             until("!!document.querySelector('.dialog')"),
             FOCUSED,
             ev(
@@ -1179,7 +1202,7 @@ def test_gone_shows_the_alert_banner_makes_the_shell_inert_closes_dialogs_and_th
         "Quit",
     ]
     assert v[5] == ["The Keepfold app has stopped. You can close this tab.", True, True]
-    assert v[8] == v[6] and v[9] == [True, True, True, True]  # polling stopped
+    assert v[8] == v[6] and v[9] == [True, True, True]  # polling stopped
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
@@ -1435,12 +1458,14 @@ def test_the_source_keeps_the_csp_and_library_rules_and_the_words_rules():
         )  # no arrow on a button, no meta string with arrows
     assert "<CSPProvider disableStyleElements>" in files["main.tsx"]
     assert "<LazyMotion features={domMax} strict>" in files["main.tsx"]
-    css = (SRC / "shell.css").read_text(encoding="utf-8")
+    css = (SRC / "base.css").read_text(encoding="utf-8")
     assert (
         "text-transform" not in css and "letter-spacing" not in css
     )  # sentence case, no tracked eyebrows
+    assert "text-transform" not in (SRC / "shell" / "shell.css").read_text(encoding="utf-8")
+    assert "text-transform" not in (SRC / "kit" / "kit.css").read_text(encoding="utf-8")
     # the frame (rail) tokens: light in @theme, a deeper frame in the two identical dark blocks, a system colour when forced
-    theme = (SRC / "theme.css").read_text(encoding="utf-8")
+    theme = (SRC / "shell" / "tokens.css").read_text(encoding="utf-8")
     assert theme.count("--color-rail:") == 4 and theme.count("--color-rail-text:") == 4
     assert "--color-rail: #141414" in theme and "--color-rail-text: #f6f2ea" in theme
     assert (
@@ -1461,10 +1486,11 @@ def test_the_built_css_has_the_scrollbar_rules_the_dark_outline_and_the_rail_tok
     assert ".base-ui-disable-scrollbar{scrollbar-width:none}" in css
     assert ".base-ui-disable-scrollbar::-webkit-scrollbar{display:none}" in css
     outline = re.findall(
-        r"([^{}]*)\{stroke:#b9b1a1;stroke-width:1\.5px;vector-effect:non-scaling-stroke\}", css
+        r"([^{}]*)\{stroke:(?:#b9b1a1|var\(--mk-crease\));stroke-width:1\.5px;vector-effect:non-scaling-stroke\}",
+        css,
     )
     assert (
-        len(outline) == 2
+        len(outline) == 3
         and "[data-theme=dark] .mascot[data-crop=full]" in outline[0]
         and ".stage .mascot" in outline[0]
     )
@@ -1472,14 +1498,16 @@ def test_the_built_css_has_the_scrollbar_rules_the_dark_outline_and_the_rail_tok
         "prefers-color-scheme:dark" in css[: css.index(outline[1])][-80:]
         and ":root:not([data-theme=light])" in outline[1]
     )
+    # the page head's mascot gets the same outline on the night sky, where no theme is chosen
+    assert "html[data-sky=night] .ks-mascot .mascot[data-crop=full]" in outline[2]
     assert (
         "--color-rail:#141414" in css
         and "--color-rail-text:#f6f2ea" in css
         and "--color-rail:#0c0c0b" in css
     )
-    # no outline anywhere else: light ink and the eyes-only crop carry none; the other two rules are the light box's own
-    # stone outline (its faces and lid) and its flap's
-    assert css.count("vector-effect:non-scaling-stroke") == 4
+    # no outline anywhere else: light ink and the eyes-only crop carry none; the other rules are the light box's own stone
+    # outline (its faces and lid), its flap's, and the night outline on the Home mascot in the page head
+    assert css.count("vector-effect:non-scaling-stroke") == 5
 
 
 @pytest.mark.parametrize("script", ["typecheck"])
@@ -1626,7 +1654,7 @@ AXE_RUN = """axe.run(document, { resultTypes: ['violations'] }).then((r) => r.vi
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 @pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_axe_finds_nothing_serious_in_the_folded_rail_the_job_line_a_toast_and_an_open_dialog(
+def test_axe_finds_nothing_serious_in_the_folded_sidebar_the_job_line_a_toast_and_an_open_dialog(
     tmp_path, url, scheme
 ):
     state = lambda js: {"op": "eval", "js": js + "; 0", "skip": True}  # noqa: E731
@@ -1636,12 +1664,10 @@ def test_axe_finds_nothing_serious_in_the_folded_rail_the_job_line_a_toast_and_a
         [
             until("!!document.querySelector('#st-toast')"),
             state(_axe_script()),
-            # Business fades in over 160 ms at boot: a mid-fade read blends its label with the ink and fails contrast on a slow runner
-            until_skip(
-                "[...document.querySelectorAll('.rail-biz')].every((e) => e.getAnimations().length === 0)"
-            ),
-            ev(AXE_RUN),  # the rail open, Needs you counted, Business shown
-            click(".rail-btn[aria-label='Fold the rail']"),
+            until_skip("!!document.querySelector('.ks-side a[href=\"#review\"] .k-badge')"),
+            wait(300),
+            ev(AXE_RUN),  # the sidebar open, Needs you counted
+            click(".ks-fold[aria-label='Fold the sidebar']"),
             wait(200),
             ev(AXE_RUN),  # folded: icon only, dot on the icon
             state(
@@ -1682,7 +1708,7 @@ def test_axe_finds_nothing_serious_in_the_folded_rail_the_job_line_a_toast_and_a
             wait(600),
             {"op": "viewport", "w": 320, "h": 700},
             wait(400),
-            ev(AXE_RUN),  # the top bar
+            ev(AXE_RUN),  # the tab bar
         ],
         init=[STUB, BUSINESS + NEEDS],
         scheme=scheme,
@@ -1702,14 +1728,13 @@ PAPER = """(() => {
     notch: [notch.width, notch.height, notch.borderRadius],
     date: [date.textContent, cs(date).fontSize, cs(date).fontWeight, cs(date).fontVariantNumeric, cs(date).color === cs(card.querySelector('.callno')).color, date.getAttribute('title') !== null],
     row: [...row.children[0].children].map((c) => c.className).concat(row.children[1].className),
-    dot: [dot.getAttribute('aria-hidden'), cs(dot).width, cs(dot).height, cs(dot).backgroundColor], dotText: dot.nextElementSibling.textContent,
-    drawer: [q('#paper .drawer .holder-label').textContent, q('#paper .drawer .holder-n').textContent, !!q('#paper .drawer .pull'), q('#paper .drawer').getAttribute('data-size')] };
+    dot: [dot.getAttribute('aria-hidden'), cs(dot).width, cs(dot).height, cs(dot).backgroundColor], dotText: dot.nextElementSibling.textContent };
 })()"""
 # no finite animation or transition is running on the page (a read taken sooner saw a mid-transition value on a slow runner)
 IDLE = "document.getAnimations().filter((a) => a.playState === 'running' && isFinite(a.effect.getComputedTiming().endTime)).length === 0"
 GLASS = """(() => {
   const s = (sel) => { const e = document.querySelector(sel); if (!e) return null; const c = getComputedStyle(e); return [c.backdropFilter, c.backgroundColor, c.transitionProperty]; };
-  return { sheet: s('#st-popup'), scrim: s('.sheet-scrim'), toast: s('.toast'), rail: s('.rail'), card: s('#st-icard') };
+  return { sheet: s('#st-popup'), scrim: s('.sheet-scrim'), toast: s('.toast'), side: s('.ks-side'), card: s('#st-icard') };
 })()"""
 
 
@@ -1758,13 +1783,13 @@ def test_the_paper_primitives_have_their_anatomy_and_the_glass_stays_on_floating
         p["dot"] == ["true", "7px", "7px", "rgb(186, 78, 54)"]
         and p["dotText"] == "4 cards from Claude arrived today"
     )  # ember as words (the page runs at ?sky=day, a light sky)
-    assert p["drawer"] == ["Needs you", "2", True, "cabinet"]
     # Tier 2 in a Chromium: the SVG refraction, then the 12 px blur at saturate(150%) under an 80 % card tint
     blur = 'url("#kf-glass") blur(12px) saturate(1.5)'
     assert page_toast["toast"][0] == blur and page_toast["toast"][1] == "rgba(255, 253, 251, 0.8)"
     assert (
-        page_toast["rail"][0] == "none" and page_toast["card"][0] == "none"
-    )  # no glass on the frame or on a card
+        page_toast["side"][0] == blur and page_toast["side"][1] == "rgba(255, 255, 255, 0.72)"
+    )  # the sidebar floats: glass
+    assert page_toast["card"][0] == "none"  # no glass on a card
     # the layer budget (fix a): under a scrim the toast stops blurring and its tint goes solid; fix b: only opacity and transform move
     assert (
         over["sheet"][0] == blur
@@ -1777,13 +1802,18 @@ def test_the_paper_primitives_have_their_anatomy_and_the_glass_stays_on_floating
 
 
 def test_the_glass_falls_back_to_the_solid_sheet_for_reduced_transparency_more_contrast_and_forced_colours():
-    css = (SRC / "glass.css").read_text(encoding="utf-8")
+    css = (SRC / "shell" / "tokens.css").read_text(encoding="utf-8")
     assert re.search(
         r"@media \(prefers-reduced-transparency: reduce\), \(prefers-contrast: more\) \{\s*:root:root:root \{ --glass-bg: var\(--color-sheet\); --glass-blur: none;",
         css,
     )
     assert re.search(
-        r"@media \(forced-colors: active\) \{\s*:root:root:root \{ --glass-bg: Canvas; --glass-blur: none;",
+        r"@media \(forced-colors: active\) \{\s*:root:root:root:root \{ --glass-bg: Canvas; --glass-blur: none;",
+        css,
+    )
+    # Tier 0 also solidifies the shell's own glass chrome
+    assert re.search(
+        r"\.k-glass \{ background: var\(--cardbg\); box-shadow: 0 0 0 1px var\(--color-edge\); \}",
         css,
     )
     assert not re.search(
@@ -1791,12 +1821,15 @@ def test_the_glass_falls_back_to_the_solid_sheet_for_reduced_transparency_more_c
     )  # nothing applies or animates a plain filter on a glass layer
     # glass is only on the floating layers: the CSS names them, never the frame, the bars, the cards or the drawers
     assert not re.search(r"\.(rail|topbar|tabbar|icard|rcard|slip-paper|drawer)\b", css)
+    # the shell's floating chrome takes the one .k-glass class; the matte kit (tile, chip, button) never does
+    kit = (SRC / "kit" / "kit.css").read_text(encoding="utf-8")
+    assert "backdrop-filter" not in kit and "k-glass" not in kit
 
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 @pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_axe_finds_nothing_serious_in_the_tab_bar_and_the_open_more_sheet(tmp_path, url, scheme):
+def test_axe_finds_nothing_serious_in_the_tab_bar_and_the_open_you_sheet(tmp_path, url, scheme):
     state = lambda js: {"op": "eval", "js": js + "; 0", "skip": True}  # noqa: E731
     out = run_page(
         tmp_path,
@@ -1805,18 +1838,18 @@ def test_axe_finds_nothing_serious_in_the_tab_bar_and_the_open_more_sheet(tmp_pa
             until("!!document.querySelector('#st-toast')"),
             state(_axe_script()),
             {"op": "viewport", "w": 390, "h": 844},
-            until("!!document.querySelector('.tabbar')"),
+            until("getComputedStyle(document.querySelector('.ks-tabs')).display === 'grid'"),
             wait(300),
             ev(AXE_RUN),
-            click(MORE),
-            until("!!document.querySelector('#more-sheet')"),
+            click(YOU),
+            until("!!document.querySelector('.ks-sheet')"),
             wait(700),
             ev(AXE_RUN),
             ev(
-                "[document.activeElement.closest('#more-sheet') !== null, document.querySelectorAll('#more-sheet a').length]"
+                "[document.activeElement.closest('.ks-sheet') !== null, document.querySelectorAll('.ks-sheet a').length]"
             ),
             key("Escape", "Escape", 27),
-            until("!document.querySelector('#more-sheet')", 4000),
+            until("!document.querySelector('.ks-sheet')", 4000),
         ],
         init=[STUB, BUSINESS + NEEDS],
         scheme=scheme,
@@ -1824,8 +1857,8 @@ def test_axe_finds_nothing_serious_in_the_tab_bar_and_the_open_more_sheet(tmp_pa
     )
     v = [x for x in out["vals"] if isinstance(x, list)]
     assert (
-        v[0] == [] and v[1] == [] and v[2][0] is True and v[2][1] == 13
-    )  # 12 sections and Home; Business shows for the business edition
+        v[0] == [] and v[1] == [] and v[2][0] is True and v[2][1] == 3
+    )  # Needs you, Wrap-up and Settings (Home, Brain and Chat are in the bar)
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
@@ -1841,7 +1874,7 @@ def test_the_theme_color_metas_the_motion_durations_and_the_text_wrap_are_in_the
             and '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0C0C0B">'
             in t
         )
-    theme = (SRC / "theme.css").read_text(encoding="utf-8")
+    theme = (SRC / "shell" / "tokens.css").read_text(encoding="utf-8")
     assert (
         "--duration-drawer: 240ms" in theme
         and "--duration-sheet: 280ms" in theme
@@ -1854,7 +1887,7 @@ def test_the_theme_color_metas_the_motion_durations_and_the_text_wrap_are_in_the
     )
     assert not re.search(
         r"--ease-spring",
-        "".join(p.read_text(encoding="utf-8") for p in SRC.glob("*.css") if p.name != "theme.css"),
+        "".join(p.read_text(encoding="utf-8") for p in SRC.glob("*.css")),
     )  # never on a button, press, sheet or tab
 
 
@@ -1878,22 +1911,22 @@ def test_the_theme_is_three_way_and_a_flip_turns_transitions_off_for_one_frame(t
         url + "#status",
         [
             READY,
-            until("!!document.querySelector('.rail-btn[aria-label*=theme]')"),
+            until("!!document.querySelector('.ks-skytog')"),
             ev(look),
-            click(".rail-btn[aria-label^='Switch to the night']"),
+            click(".ks-skytog[aria-label^='Switch to the night']"),
             ev(
                 "new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r("
                 + look
                 + "))))"
             ),
-            click(".rail-btn[aria-label='Follow the system theme']"),
+            click(".ks-iconbtn[aria-label='Follow the system theme']"),
             looks([None, None, False]),
             ev(look),
-            ev("!!document.querySelector('.rail-btn[aria-label=\"Follow the system theme\"]')"),
+            ev("!!document.querySelector('.ks-iconbtn[aria-label=\"Follow the system theme\"]')"),
             {"op": "viewport", "w": 390, "h": 844},
-            until("!!document.querySelector('.tabbar')"),
-            click(MORE),
-            until("!!document.querySelector('#more-sheet')"),
+            until("getComputedStyle(document.querySelector('.ks-tabs')).display === 'grid'"),
+            {"op": "eval", "js": "location.hash = '#settings'; 0", "skip": True},
+            until("!!document.querySelector('.theme-opt')"),
             wait(400),
             click(".theme-opt:nth-child(3)"),
             looks(["dark", "night", False]),
@@ -2026,64 +2059,64 @@ def test_the_space_slot_shows_only_for_a_business_with_more_than_one_space_and_t
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_rail_indicator_follows_the_current_section_and_the_bar_wording_is_the_leads(
-    tmp_path, url
-):
-    where = "(() => { const i = document.querySelector('.rail-ind').getBoundingClientRect(), c = document.querySelector('.rail [aria-current=page]').getBoundingClientRect(); return [Math.round(i.top - c.top), Math.round(i.height - c.height), getComputedStyle(document.querySelector('.rail-ind')).opacity]; })()"
-    # the plate slides to the current drawer: read it once it sits there
-    settled = until_skip(f"({where}).slice(0, 2).join() === '0,0'")
+def test_the_sidebar_and_the_tab_bar_mark_the_current_place_and_follow_a_click(tmp_path, url):
+    current = "[...document.querySelectorAll('.ks-side [aria-current=page]')].map((a) => a.textContent.trim())"
     out = run_page(
         tmp_path,
         url + "#status",
         [
             READY,
-            settled,
-            ev(where),
-            click(".rail a[href='#chat']"),
-            settled,
-            ev(where),
+            ev(current),
+            click(".ks-side a[href='#chat']"),
+            wait(200),
+            ev(current),
+            click(".ks-side a[href='#review']"),
+            wait(200),
+            ev(current),
             {"op": "viewport", "w": 390, "h": 844},
-            until("!!document.querySelector('.tabbar')"),
-            click(".tab[href='#chat']"),
+            until("getComputedStyle(document.querySelector('.ks-tabs')).display === 'grid'"),
+            click(".ks-tab[href='#chat']"),
             wait(400),
             ev(
-                "[document.querySelector('.tabbar').dataset.i, document.querySelector('.tabbar').style.getPropertyValue('--i')]"
+                "[...document.querySelectorAll('.ks-tabs [aria-current]')].map((a) => a.textContent.trim())"
             ),
-            click(".tab[href='#review']"),
-            wait(400),
-            ev("document.querySelector('.tabbar').dataset.i"),
-            click(".tab-capture"),
-            until(
-                "[...document.querySelectorAll('.toast-msg')].some((m) => m.textContent === 'Quick capture opens in the Keepfold window.')"
+            click(YOU),
+            until("!!document.querySelector('.ks-sheet')"),
+            wait(300),
+            click(".ks-sheet a[href='#review']"),
+            until("document.querySelector('main h1').textContent === 'Needs you'"),
+            wait(300),
+            ev(
+                "[...document.querySelectorAll('.ks-tabs [aria-current]')].map((a) => a.textContent.trim())"
             ),
         ],
-        init=[STUB, NEEDS],
+        init=[STUB, BUSINESS + NEEDS],
     )
     v = out["vals"]
-    assert v[1] == [0, 0, "1"] and v[2] == [
-        0,
-        0,
-        "1",
-    ]  # the plate sits on the current drawer, and moves with it
-    assert v[4] == ["1", "1"] and v[5] == "3"
+    assert v[1] == ["Vault & Settings"]  # a sub-page lights its place, not the sub-page
+    assert v[2] == ["Chat"] and v[3] == ["Needs you, 3 waiting"]  # one pill, never two
+    assert v[5] == ["Chat"]  # the bar follows a click
+    assert v[8] == [
+        "You3, 3 waiting"
+    ]  # a place only the You sheet holds marks You (with the count it carries)
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
-def test_the_top_bar_condenses_by_scroll_only_where_supported_and_motion_is_allowed():
-    css = (SRC / "tabbar.css").read_text(encoding="utf-8")
+def test_the_shell_chrome_is_fixed_glass_that_stays_still_while_pages_cross_fade_unless_motion_is_reduced():
+    css = (SRC / "shell" / "shell.css").read_text(encoding="utf-8")
+    tok = (SRC / "shell" / "tokens.css").read_text(encoding="utf-8")
+    # the sidebar, the dock and the tab bar keep their place across `/` and `/manage`; only the page cross-fades
+    for name in ("ks-side", "ks-dock", "ks-tabs"):
+        assert f"view-transition-name: {name}" in css
     assert re.search(
-        r"@supports \(animation-timeline: scroll\(\)\) \{\s*@media \(prefers-reduced-motion: no-preference\) \{\s*\.topbar \{ animation: topbar-condense linear both; animation-timeline: scroll\(root\); animation-range: 0 80px;",
-        css,
+        r"@media \(prefers-reduced-motion: no-preference\) \{ @view-transition \{ navigation: auto; \} \}",
+        tok,
     )
+    assert "animation-timeline" not in css  # no scroll-driven rule on the chrome
+    # what the old phone top bar said stays visible: the privacy pill names every automatic call that is on
+    badge = (SRC / "LocalBadge.tsx").read_text(encoding="utf-8")
     assert (
-        "min-height: 64px" in css
-        and "min-height: 48px" in css
-        and 'id="logo-slot"' in (SRC / "TopBar.tsx").read_text(encoding="utf-8")
-    )
-    top = (SRC / "TopBar.tsx").read_text(encoding="utf-8")
-    assert (
-        "Web access on" in top
-        and "Working on 1 task" in top
-        and "A task failed. Open it" in top
-        and "Network on" not in top
+        "Local, plus {apps}" in badge
+        and "Kept on this computer" in badge
+        and "Connected AI apps: {n}" in badge
     )

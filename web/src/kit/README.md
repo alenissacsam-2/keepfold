@@ -14,3 +14,5 @@ Glass is for floating chrome only (the shell's sidebar, dock, tab bar, sheets): 
 - `Icon`: a lucide icon at 18 px, stroke 1.8, hidden from assistive tech. Props: `icon`, `size`, `className`.
 
 Type roles (classes, in `shell/tokens.css`): `t-display` (big numerals, 32 px and up), `t-greeting`, `t-title`, `t-label`, `t-data` (tabular numbers), `t-soft`, `t-raw` (text on the raw sky).
+
+Glyphs (`kit/glyphs.ts`, exported from `../kit`): the mockup's own icon drawings, made with `createLucideIcon`, so `<Icon icon={BrainGlyph} />` works like any lucide icon. `HomeGlyph`, `BrainGlyph`, `StudyGlyph`, `ChatGlyph`, `InboxGlyph`, `SunsetGlyph`, `LockGlyph`, `SearchGlyph`, `UserGlyph`, `FoldGlyph`, `UnfoldGlyph`, `SunGlyph`, `MoonGlyph`, `PlusGlyph`, `UpGlyph`. Use these for the shell's places; use lucide's own icons for everything else.

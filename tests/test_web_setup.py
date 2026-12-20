@@ -2672,14 +2672,14 @@ def test_gone_closes_the_guide_without_recording_and_the_shell_is_inert(tmp_path
             uw("!!document.querySelector('#gone')", 4000),
             uw("!document.querySelector('#welcome')", 6000),
             ev(
-                "[!!document.querySelector('#welcome'), ['.ks-chrome', 'main [inert]', '.ks-dock'].map((s) => !!document.querySelector(s) && (document.querySelector(s).inert || !!document.querySelector(s).closest('[inert]'))), document.querySelector('#gone').textContent.startsWith('The Keepfold app has stopped.')]"
+                "[!!document.querySelector('#welcome'), ['.ks-chrome', '#jobline', '.ks-wrap > div'].map((s) => !!document.querySelector(s).closest('[inert]')), document.querySelector('#gone').textContent.startsWith('The Keepfold app has stopped.')]"
             ),
             ev(posted("/api/app/welcome")),
         ],
     )
     clean(out)
     assert (
-        out["v"][0] == [False, [True, True, False], True] and out["v"][1] == []
+        out["v"][0] == [False, [True, True, True], True] and out["v"][1] == []
     )  # the app is not answering: nothing is recorded
 
 
@@ -3112,7 +3112,7 @@ def test_it_opens_only_on_an_explicit_welcome_done_false_from_a_200_reply_anythi
         assert out["v"][0][0] is opens, name  # the guide only when the app asks for it
         assert name == "network failure" or out["v"][0][1] is False, (
             name
-        )  # no app-has-stopped banner from the guide (a dead network shows the shell's own, from the rail's Needs you count)
+        )  # no app-has-stopped banner from the guide (a dead network shows the shell's own, from the sidebar's Needs you count)
 
 
 @pytest.mark.slow

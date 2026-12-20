@@ -3,7 +3,7 @@
 that goes through the table reads `[accented text~~~]`, 40% longer. One headless browser per page (the app, the
 dashboard, Quick capture) walks every section, tab, the palette and each dialog the harness can reach, and
 collects (a) every visible text node outside user content that is not bracketed, a string that missed the table,
-and (b) every button, rail item, tab or dialog title whose text overflows its box or is clipped. All offenders
+and (b) every button, sidebar item, tab or dialog title whose text overflows its box or is clipped. All offenders
 are listed in one failure, not the first.
 
 User content (a note's title and body, chat text, release notes, a path, a command, the server's English-only
@@ -39,7 +39,7 @@ pytestmark = [
     pytest.mark.slow,
     pytest.mark.xdist_group("browser"),
 ]
-TABS = ["home", "brain", "library", "you", "timeline", "ideas", "study", "help"]
+TABS = ["home", "brain", "study"]
 
 # window.__sweep(label, root) -> {label, text: [unbracketed visible text], over: [overflowing controls]}
 SWEEP = r"""
@@ -67,7 +67,7 @@ window.__sweep = (label, root = 'body') => {  // root: a selector, to judge one 
     }
     if (!whole) text.push(s.slice(0, 80) + '  @ ' + p.tagName.toLowerCase() + (p.className ? '.' + String(p.className).split(' ')[0] : '') + ' in #' + (p.closest('[id]') || {}).id);
   }
-  const ctl = 'button,[role=button],[role=tab],[role=menuitem],[role=option],.rail a,[role=dialog] h1,[role=dialog] h2,[role=dialog] h3,[role=dialog] [id$=title]';
+  const ctl = 'button,[role=button],[role=tab],[role=menuitem],[role=option],.ks-side a,[role=dialog] h1,[role=dialog] h2,[role=dialog] h3,[role=dialog] [id$=title]';
   for (const e of document.querySelector(root).querySelectorAll(ctl)) {
     if (!visible(e) || e.closest('[data-user-content],[translate=no],[lang]:not(html)') || seen.has(e)) continue;
     seen.add(e); ctls++;
@@ -203,7 +203,7 @@ def test_every_dashboard_tab_and_its_palette_is_bracketed_and_fits(tmp_path, liv
     steps = [until("!!document.querySelector('#view-home h1')", 20000), wait(800)]
     for tab in TABS:
         steps += [
-            click(f"#tab-{tab}"),
+            click(f"a.ks-item[href='#{tab}']"),
             until(f"!!document.querySelector('#view-{tab}')", 8000),
             wait(900),
             SNAP(f"dash-{tab}"),
@@ -222,7 +222,7 @@ def test_every_dashboard_tab_and_its_palette_is_bracketed_and_fits(tmp_path, liv
     out = run_page(
         tmp_path, f"http://127.0.0.1:{live.port}/?t={live.token}", steps, init=init(), limit=240
     )
-    report(out)
+    report(out, (250, 100, 10))  # three places now, not eight: fewer texts to see
 
 
 def test_quick_capture_is_bracketed_and_fits(tmp_path, live, pseudo):
@@ -298,7 +298,7 @@ def test_screenshots_of_every_section_tab_and_the_capture_window(tmp_path, live,
     dash = [until("!!document.querySelector('#view-home h1')", 20000), wait(800)]
     for tab in TABS:
         dash += [
-            click(f"#tab-{tab}"),
+            click(f"a.ks-item[href='#{tab}']"),
             until(f"!!document.querySelector('#view-{tab}')", 8000),
             wait(1200),
             shot(f"dash-{tab}"),

@@ -208,10 +208,14 @@ def test_the_colour_glass_and_sky_tokens_are_declared_in_tokens_css_and_nowhere_
     names = re.compile(r"--(?:color|glass|sky|shadow|radius|ember|primary|on-primary)-?")
 
     def decls(path):
-        return {k for _, _, d in _blocks(path.read_text(encoding="utf-8")) for k in d if names.match(k)}
+        return {
+            k for _, _, d in _blocks(path.read_text(encoding="utf-8")) for k in d if names.match(k)
+        }
 
     elsewhere = {
-        f.relative_to(SRC).as_posix(): decls(f) for f in SRC.rglob("*.css") if f != THEME and decls(f)
+        f.relative_to(SRC).as_posix(): decls(f)
+        for f in SRC.rglob("*.css")
+        if f != THEME and decls(f)
     }
     assert not elsewhere, elsewhere
 

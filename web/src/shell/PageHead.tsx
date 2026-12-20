@@ -1,6 +1,5 @@
-import { Lock } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Pill } from '../kit';
+import { LockGlyph, Pill } from '../kit';
 import { useMedia } from '../hooks';
 import { t } from '../i18n';
 import { dateLine, useNow, useSkyPhase } from './phase';
@@ -29,7 +28,7 @@ export default function PageHead({ title, lead, id, date = true, pill, mascot, a
   const now = useNow();
   const phase = useSkyPhase();
   const phone = useMedia('(max-width: 767.98px)');
-  const showPill = pill === undefined ? <Pill icon={Lock}>{t('Kept on this computer')}</Pill> : pill;
+  const showPill = pill === undefined ? <Pill icon={LockGlyph}>{t('Kept on this computer')}</Pill> : pill;
   return (
     <header className="ks-head">
       {(date || showPill) && (

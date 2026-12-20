@@ -520,8 +520,8 @@ def test_the_chosen_path_shows_the_filled_glyph_and_its_word(tmp_path, url, choi
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 @pytest.mark.parametrize("edition", ["student", "personal", "business"])
-def test_the_rail_shows_business_only_for_the_business_edition(tmp_path, url, edition):
-    """test_app_js :760's nav groups, as the rail and the More sheet hold them: Business only when /api/business says business."""
+def test_vault_and_settings_lists_business_only_for_the_business_edition(tmp_path, url, edition):
+    """The pages Vault & Settings lists: Business only when /api/business says business."""
     out = page(
         tmp_path,
         url,
