@@ -138,9 +138,12 @@
 "cover-phon:सत्तू के शरबत कइसे बनेला": [],
 "cover-phon:साइकिलनि मरम्मत": [],
 "cover-phon:सोलकढींत कोकम कित्याक घालतात": [],
+"cover-phon:ওক্টোবর 2025 স্কলারশিপ ফর্ম অমসুং": [],
 "cover-phon:কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ": [],
+"cover-phon:ক্রিকেট ক্যাপ্টেন": [],
 "cover-phon:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব": [],
 "cover-phon:দিদার বাড়ি যাওয়ার ট্রেন কটায়": [],
+"cover-phon:ফেব্রুৱারি 2025 ফিজিক্স প্র্যাক্টিকাল অমসুং": [],
 "cover-phon:মার বাবে বজারত কি কি কিনিব লাগে": [],
 "cover-phon:মাৰ্চ ২০২৫ত পৰীক্ষাৰ ৰুটিনৰ বিষয়ে কি লিখিছিলোঁ": [],
 "cover-phon:ਅਕਤੂਬਰ 2025 ਵਿੱਚ ਭੰਗੜੇ ਦੀ ਪ੍ਰੈਕਟਿਸ ਬਾਰੇ ਮੈਂ ਕੀ ਲਿਖਿਆ ਸੀ": [],
@@ -318,9 +321,12 @@
 "cover:सत्तू के शरबत कइसे बनेला": [],
 "cover:साइकिलनि मरम्मत": [],
 "cover:सोलकढींत कोकम कित्याक घालतात": [],
+"cover:ওক্টোবর 2025 স্কলারশিপ ফর্ম অমসুং": [],
 "cover:কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ": [],
+"cover:ক্রিকেট ক্যাপ্টেন": [],
 "cover:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব": [],
 "cover:দিদার বাড়ি যাওয়ার ট্রেন কটায়": [],
+"cover:ফেব্রুৱারি 2025 ফিজিক্স প্র্যাক্টিকাল অমসুং": [],
 "cover:মার বাবে বজারত কি কি কিনিব লাগে": [],
 "cover:মাৰ্চ ২০২৫ত পৰীক্ষাৰ ৰুটিনৰ বিষয়ে কি লিখিছিলোঁ": [],
 "cover:ਅਕਤੂਬਰ 2025 ਵਿੱਚ ਭੰਗੜੇ ਦੀ ਪ੍ਰੈਕਟਿਸ ਬਾਰੇ ਮੈਂ ਕੀ ਲਿਖਿਆ ਸੀ": [],
@@ -379,15 +385,16 @@
 "edges:c-ml-004": [],
 "edges:c-ml-011": [],
 "edges:c-mni-003": [],
-"edges:c-my-002": [],
-"edges:c-or-001": [],
-"edges:c-pa-004": [],
-"edges:c-sat-003": [],
-"edges:c-si-002": [],
-"edges:c-ta-001": [],
-"edges:c-te-004": [],
-"edges:c-ur-003": [],
-"edges:c-zh-002": [],
+"edges:c-mr-002": [],
+"edges:c-ne-001": [],
+"edges:c-or-004": [],
+"edges:c-sa-003": [],
+"edges:c-sd-002": [],
+"edges:c-sw-001": [],
+"edges:c-ta-004": [],
+"edges:c-th-003": [],
+"edges:c-vi-002": [],
+"edges:c-zh-005": [],
 "edges:health": [],
 "edges:hush": [],
 "edges:hush-c1": [],
@@ -395,104 +402,105 @@
 "edges:hush.slip": [],
 "edges:hush.sub": [],
 "edges:links-to-me": [],
-"edges:n-ar-003": [],
-"edges:n-ar-010": [],
-"edges:n-ar-017": [],
-"edges:n-as-006": [],
-"edges:n-as-013": [],
-"edges:n-bho-002": [],
-"edges:n-bho-009": [],
-"edges:n-bho-016": [],
-"edges:n-bn-007": [],
-"edges:n-bn-014": [],
-"edges:n-brx-003": [],
-"edges:n-brx-010": [],
-"edges:n-doi-001": [],
-"edges:n-doi-008": [],
-"edges:n-doi-015": [],
-"edges:n-en-006": [],
-"edges:n-en-013": [],
-"edges:n-en-020": [],
-"edges:n-en-027": [],
-"edges:n-en-034": [],
-"edges:n-en-041": [],
-"edges:n-en-048": [],
-"edges:n-en-055": [],
-"edges:n-en-as-01": [],
-"edges:n-en-mr-01": [],
-"edges:n-en-ta-01": [],
-"edges:n-fa-003": [],
-"edges:n-fa-010": [],
-"edges:n-gu-001": [],
-"edges:n-gu-008": [],
-"edges:n-gu-015": [],
-"edges:n-hi-004": [],
-"edges:n-hi-011": [],
-"edges:n-hi-018": [],
-"edges:n-hi-025": [],
-"edges:n-hi-brx-01": [],
-"edges:n-hi-ur-02": [],
-"edges:n-id-007": [],
-"edges:n-id-014": [],
-"edges:n-id-aff-005": [],
-"edges:n-km-002": [],
-"edges:n-km-009": [],
-"edges:n-km-016": [],
-"edges:n-kn-007": [],
-"edges:n-kn-014": [],
-"edges:n-kok-003": [],
-"edges:n-kok-010": [],
-"edges:n-ks-001": [],
-"edges:n-ks-008": [],
-"edges:n-mai-003": [],
-"edges:n-mai-010": [],
-"edges:n-ml-001": [],
-"edges:n-ml-008": [],
-"edges:n-ml-015": [],
-"edges:n-ml-022": [],
-"edges:n-ml-029": [],
-"edges:n-mni-006": [],
-"edges:n-mni-013": [],
-"edges:n-mr-004": [],
-"edges:n-mr-011": [],
-"edges:n-mr-r02": [],
-"edges:n-my-007": [],
-"edges:n-my-014": [],
-"edges:n-ne-005": [],
-"edges:n-ne-012": [],
-"edges:n-or-001": [],
-"edges:n-or-008": [],
-"edges:n-or-015": [],
-"edges:n-pa-004": [],
-"edges:n-pa-011": [],
-"edges:n-pa-r02": [],
-"edges:n-sa-007": [],
-"edges:n-sa-014": [],
-"edges:n-sat-005": [],
-"edges:n-sat-012": [],
-"edges:n-sd-003": [],
-"edges:n-sd-010": [],
-"edges:n-si-005": [],
-"edges:n-si-012": [],
-"edges:n-sw-003": [],
-"edges:n-sw-010": [],
-"edges:n-ta-001": [],
-"edges:n-ta-008": [],
-"edges:n-ta-015": [],
-"edges:n-te-004": [],
-"edges:n-te-011": [],
-"edges:n-te-r02": [],
-"edges:n-th-007": [],
-"edges:n-th-014": [],
-"edges:n-ur-005": [],
-"edges:n-ur-012": [],
-"edges:n-ur-r03": [],
-"edges:n-vi-006": [],
-"edges:n-vi-013": [],
-"edges:n-zh-004": [],
-"edges:n-zh-011": [],
-"edges:n-zh-018": [],
-"edges:n-zht-05": [],
+"edges:n-ar-006": [],
+"edges:n-ar-013": [],
+"edges:n-as-002": [],
+"edges:n-as-009": [],
+"edges:n-as-016": [],
+"edges:n-bho-005": [],
+"edges:n-bho-012": [],
+"edges:n-bn-003": [],
+"edges:n-bn-010": [],
+"edges:n-bn-r01": [],
+"edges:n-brx-006": [],
+"edges:n-brx-013": [],
+"edges:n-doi-004": [],
+"edges:n-doi-011": [],
+"edges:n-en-002": [],
+"edges:n-en-009": [],
+"edges:n-en-016": [],
+"edges:n-en-023": [],
+"edges:n-en-030": [],
+"edges:n-en-037": [],
+"edges:n-en-044": [],
+"edges:n-en-051": [],
+"edges:n-en-058": [],
+"edges:n-en-gu-01": [],
+"edges:n-en-or-01": [],
+"edges:n-en-ur-01": [],
+"edges:n-fa-006": [],
+"edges:n-fa-013": [],
+"edges:n-gu-004": [],
+"edges:n-gu-011": [],
+"edges:n-gu-r02": [],
+"edges:n-hi-007": [],
+"edges:n-hi-014": [],
+"edges:n-hi-021": [],
+"edges:n-hi-028": [],
+"edges:n-hi-mai-01": [],
+"edges:n-id-003": [],
+"edges:n-id-010": [],
+"edges:n-id-aff-001": [],
+"edges:n-id-aff-008": [],
+"edges:n-km-005": [],
+"edges:n-km-012": [],
+"edges:n-kn-003": [],
+"edges:n-kn-010": [],
+"edges:n-kn-r01": [],
+"edges:n-kok-006": [],
+"edges:n-kok-013": [],
+"edges:n-ks-004": [],
+"edges:n-ks-011": [],
+"edges:n-mai-006": [],
+"edges:n-mai-013": [],
+"edges:n-ml-004": [],
+"edges:n-ml-011": [],
+"edges:n-ml-018": [],
+"edges:n-ml-025": [],
+"edges:n-mni-002": [],
+"edges:n-mni-009": [],
+"edges:n-mni-016": [],
+"edges:n-mnib-007": [],
+"edges:n-mnib-014": [],
+"edges:n-mr-005": [],
+"edges:n-mr-012": [],
+"edges:n-my-001": [],
+"edges:n-my-008": [],
+"edges:n-my-015": [],
+"edges:n-ne-006": [],
+"edges:n-ne-013": [],
+"edges:n-or-002": [],
+"edges:n-or-009": [],
+"edges:n-or-016": [],
+"edges:n-pa-005": [],
+"edges:n-pa-012": [],
+"edges:n-sa-001": [],
+"edges:n-sa-008": [],
+"edges:n-sa-015": [],
+"edges:n-sat-006": [],
+"edges:n-sat-013": [],
+"edges:n-sd-004": [],
+"edges:n-sd-011": [],
+"edges:n-si-006": [],
+"edges:n-si-013": [],
+"edges:n-sw-004": [],
+"edges:n-sw-011": [],
+"edges:n-ta-002": [],
+"edges:n-ta-009": [],
+"edges:n-ta-016": [],
+"edges:n-te-005": [],
+"edges:n-te-012": [],
+"edges:n-th-001": [],
+"edges:n-th-008": [],
+"edges:n-th-015": [],
+"edges:n-ur-006": [],
+"edges:n-ur-013": [],
+"edges:n-ur-r04": [],
+"edges:n-vi-007": [],
+"edges:n-vi-014": [],
+"edges:n-zh-005": [],
+"edges:n-zh-012": [],
+"edges:n-zh-019": [],
 "edges:nope-not-a-page": [],
 "edges:playbook-all": [],
 "edges:playbook-learn": [],
@@ -501,25 +509,25 @@
 "edges:profile": [],
 "edges:secret-diary": [],
 "edges:two-pointers": [],
-"edges:v-hs-003": [],
-"edges:v-hs-010": [],
-"edges:v-hs-017": [],
-"edges:v-hs-024": [],
-"edges:v-web-001": [],
-"edges:v-web-008": [],
-"edges:v-web-015": [],
-"edges:v-yt-002": [],
-"edges:v-yt-009": [],
-"edges:v-yt-016": [],
-"edges:v-yt-023": [],
-"edges:v-yt-030": [],
-"edges:v-yt-037": [],
-"edges:v-yt-044": [],
-"edges:v-yt-051": [],
-"edges:v-yt-058": [],
-"edges:v-yt-065": [],
-"edges:v-yt-072": [],
-"edges:v-yt-079": [],
+"edges:v-hs-004": [],
+"edges:v-hs-011": [],
+"edges:v-hs-018": [],
+"edges:v-hs-025": [],
+"edges:v-web-002": [],
+"edges:v-web-009": [],
+"edges:v-web-016": [],
+"edges:v-yt-003": [],
+"edges:v-yt-010": [],
+"edges:v-yt-017": [],
+"edges:v-yt-024": [],
+"edges:v-yt-031": [],
+"edges:v-yt-038": [],
+"edges:v-yt-045": [],
+"edges:v-yt-052": [],
+"edges:v-yt-059": [],
+"edges:v-yt-066": [],
+"edges:v-yt-073": [],
+"edges:v-yt-080": [],
 "edges:wiki-live": [],
 "files": [
 [
@@ -2691,6 +2699,70 @@
 "n-mni-016"
 ],
 [
+"notes/n-mnib-001.md",
+"n-mnib-001"
+],
+[
+"notes/n-mnib-002.md",
+"n-mnib-002"
+],
+[
+"notes/n-mnib-003.md",
+"n-mnib-003"
+],
+[
+"notes/n-mnib-004.md",
+"n-mnib-004"
+],
+[
+"notes/n-mnib-005.md",
+"n-mnib-005"
+],
+[
+"notes/n-mnib-006.md",
+"n-mnib-006"
+],
+[
+"notes/n-mnib-007.md",
+"n-mnib-007"
+],
+[
+"notes/n-mnib-008.md",
+"n-mnib-008"
+],
+[
+"notes/n-mnib-009.md",
+"n-mnib-009"
+],
+[
+"notes/n-mnib-010.md",
+"n-mnib-010"
+],
+[
+"notes/n-mnib-011.md",
+"n-mnib-011"
+],
+[
+"notes/n-mnib-012.md",
+"n-mnib-012"
+],
+[
+"notes/n-mnib-013.md",
+"n-mnib-013"
+],
+[
+"notes/n-mnib-014.md",
+"n-mnib-014"
+],
+[
+"notes/n-mnib-015.md",
+"n-mnib-015"
+],
+[
+"notes/n-mnib-016.md",
+"n-mnib-016"
+],
+[
 "notes/n-mr-001.md",
 "n-mr-001"
 ],
@@ -4303,6 +4375,22 @@
 "c-mni-004"
 ],
 [
+"resources/c-mnib-001.md",
+"c-mnib-001"
+],
+[
+"resources/c-mnib-002.md",
+"c-mnib-002"
+],
+[
+"resources/c-mnib-003.md",
+"c-mnib-003"
+],
+[
+"resources/c-mnib-004.md",
+"c-mnib-004"
+],
+[
 "resources/c-mr-001.md",
 "c-mr-001"
 ],
@@ -4704,9 +4792,12 @@
 "find::सत्तू के शरबत कइसे बनेला": [],
 "find::साइकिलनि मरम्मत": [],
 "find::सोलकढींत कोकम कित्याक घालतात": [],
+"find::ওক্টোবর 2025 স্কলারশিপ ফর্ম অমসুং": [],
 "find::কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ": [],
+"find::ক্রিকেট ক্যাপ্টেন": [],
 "find::ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব": [],
 "find::দিদার বাড়ি যাওয়ার ট্রেন কটায়": [],
+"find::ফেব্রুৱারি 2025 ফিজিক্স প্র্যাক্টিকাল অমসুং": [],
 "find::মার বাবে বজারত কি কি কিনিব লাগে": [],
 "find::মাৰ্চ ২০২৫ত পৰীক্ষাৰ ৰুটিনৰ বিষয়ে কি লিখিছিলোঁ": [],
 "find::ਅਕਤੂਬਰ 2025 ਵਿੱਚ ਭੰਗੜੇ ਦੀ ਪ੍ਰੈਕਟਿਸ ਬਾਰੇ ਮੈਂ ਕੀ ਲਿਖਿਆ ਸੀ": [],
@@ -4884,9 +4975,12 @@
 "find:any:सत्तू के शरबत कइसे बनेला": [],
 "find:any:साइकिलनि मरम्मत": [],
 "find:any:सोलकढींत कोकम कित्याक घालतात": [],
+"find:any:ওক্টোবর 2025 স্কলারশিপ ফর্ম অমসুং": [],
 "find:any:কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ": [],
+"find:any:ক্রিকেট ক্যাপ্টেন": [],
 "find:any:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব": [],
 "find:any:দিদার বাড়ি যাওয়ার ট্রেন কটায়": [],
+"find:any:ফেব্রুৱারি 2025 ফিজিক্স প্র্যাক্টিকাল অমসুং": [],
 "find:any:মার বাবে বজারত কি কি কিনিব লাগে": [],
 "find:any:মাৰ্চ ২০২৫ত পৰীক্ষাৰ ৰুটিনৰ বিষয়ে কি লিখিছিলোঁ": [],
 "find:any:ਅਕਤੂਬਰ 2025 ਵਿੱਚ ਭੰਗੜੇ ਦੀ ਪ੍ਰੈਕਟਿਸ ਬਾਰੇ ਮੈਂ ਕੀ ਲਿਖਿਆ ਸੀ": [],
@@ -5064,9 +5158,12 @@
 "find:concept:सत्तू के शरबत कइसे बनेला": [],
 "find:concept:साइकिलनि मरम्मत": [],
 "find:concept:सोलकढींत कोकम कित्याक घालतात": [],
+"find:concept:ওক্টোবর 2025 স্কলারশিপ ফর্ম অমসুং": [],
 "find:concept:কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ": [],
+"find:concept:ক্রিকেট ক্যাপ্টেন": [],
 "find:concept:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব": [],
 "find:concept:দিদার বাড়ি যাওয়ার ট্রেন কটায়": [],
+"find:concept:ফেব্রুৱারি 2025 ফিজিক্স প্র্যাক্টিকাল অমসুং": [],
 "find:concept:মার বাবে বজারত কি কি কিনিব লাগে": [],
 "find:concept:মাৰ্চ ২০২৫ত পৰীক্ষাৰ ৰুটিনৰ বিষয়ে কি লিখিছিলোঁ": [],
 "find:concept:ਅਕਤੂਬਰ 2025 ਵਿੱਚ ਭੰਗੜੇ ਦੀ ਪ੍ਰੈਕਟਿਸ ਬਾਰੇ ਮੈਂ ਕੀ ਲਿਖਿਆ ਸੀ": [],
@@ -5244,9 +5341,12 @@
 "find:note:सत्तू के शरबत कइसे बनेला": [],
 "find:note:साइकिलनि मरम्मत": [],
 "find:note:सोलकढींत कोकम कित्याक घालतात": [],
+"find:note:ওক্টোবর 2025 স্কলারশিপ ফর্ম অমসুং": [],
 "find:note:কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ": [],
+"find:note:ক্রিকেট ক্যাপ্টেন": [],
 "find:note:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব": [],
 "find:note:দিদার বাড়ি যাওয়ার ট্রেন কটায়": [],
+"find:note:ফেব্রুৱারি 2025 ফিজিক্স প্র্যাক্টিকাল অমসুং": [],
 "find:note:মার বাবে বজারত কি কি কিনিব লাগে": [],
 "find:note:মাৰ্চ ২০২৫ত পৰীক্ষাৰ ৰুটিনৰ বিষয়ে কি লিখিছিলোঁ": [],
 "find:note:ਅਕਤੂਬਰ 2025 ਵਿੱਚ ਭੰਗੜੇ ਦੀ ਪ੍ਰੈਕਟਿਸ ਬਾਰੇ ਮੈਂ ਕੀ ਲਿਖਿਆ ਸੀ": [],
@@ -5424,9 +5524,12 @@
 "find:syntax:सत्तू के शरबत कइसे बनेला": [],
 "find:syntax:साइकिलनि मरम्मत": [],
 "find:syntax:सोलकढींत कोकम कित्याक घालतात": [],
+"find:syntax:ওক্টোবর 2025 স্কলারশিপ ফর্ম অমসুং": [],
 "find:syntax:কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ": [],
+"find:syntax:ক্রিকেট ক্যাপ্টেন": [],
 "find:syntax:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব": [],
 "find:syntax:দিদার বাড়ি যাওয়ার ট্রেন কটায়": [],
+"find:syntax:ফেব্রুৱারি 2025 ফিজিক্স প্র্যাক্টিকাল অমসুং": [],
 "find:syntax:মার বাবে বজারত কি কি কিনিব লাগে": [],
 "find:syntax:মাৰ্চ ২০২৫ত পৰীক্ষাৰ ৰুটিনৰ বিষয়ে কি লিখিছিলোঁ": [],
 "find:syntax:ਅਕਤੂਬਰ 2025 ਵਿੱਚ ਭੰਗੜੇ ਦੀ ਪ੍ਰੈਕਟਿਸ ਬਾਰੇ ਮੈਂ ਕੀ ਲਿਖਿਆ ਸੀ": [],
@@ -5608,9 +5711,12 @@
 "kw:सत्तू के शरबत कइसे बनेला": [],
 "kw:साइकिलनि मरम्मत": [],
 "kw:सोलकढींत कोकम कित्याक घालतात": [],
+"kw:ওক্টোবর 2025 স্কলারশিপ ফর্ম অমসুং": [],
 "kw:কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ": [],
+"kw:ক্রিকেট ক্যাপ্টেন": [],
 "kw:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব": [],
 "kw:দিদার বাড়ি যাওয়ার ট্রেন কটায়": [],
+"kw:ফেব্রুৱারি 2025 ফিজিক্স প্র্যাক্টিকাল অমসুং": [],
 "kw:মার বাবে বজারত কি কি কিনিব লাগে": [],
 "kw:মাৰ্চ ২০২৫ত পৰীক্ষাৰ ৰুটিনৰ বিষয়ে কি লিখিছিলোঁ": [],
 "kw:ਅਕਤੂਬਰ 2025 ਵਿੱਚ ਭੰਗੜੇ ਦੀ ਪ੍ਰੈਕਟਿਸ ਬਾਰੇ ਮੈਂ ਕੀ ਲਿਖਿਆ ਸੀ": [],
@@ -5669,15 +5775,16 @@
 "mistakes:c-ml-004": [],
 "mistakes:c-ml-011": [],
 "mistakes:c-mni-003": [],
-"mistakes:c-my-002": [],
-"mistakes:c-or-001": [],
-"mistakes:c-pa-004": [],
-"mistakes:c-sat-003": [],
-"mistakes:c-si-002": [],
-"mistakes:c-ta-001": [],
-"mistakes:c-te-004": [],
-"mistakes:c-ur-003": [],
-"mistakes:c-zh-002": [],
+"mistakes:c-mr-002": [],
+"mistakes:c-ne-001": [],
+"mistakes:c-or-004": [],
+"mistakes:c-sa-003": [],
+"mistakes:c-sd-002": [],
+"mistakes:c-sw-001": [],
+"mistakes:c-ta-004": [],
+"mistakes:c-th-003": [],
+"mistakes:c-vi-002": [],
+"mistakes:c-zh-005": [],
 "mistakes:health": [],
 "mistakes:hush": [],
 "mistakes:hush-c1": [],
@@ -5685,104 +5792,105 @@
 "mistakes:hush.slip": [],
 "mistakes:hush.sub": [],
 "mistakes:links-to-me": [],
-"mistakes:n-ar-003": [],
-"mistakes:n-ar-010": [],
-"mistakes:n-ar-017": [],
-"mistakes:n-as-006": [],
-"mistakes:n-as-013": [],
-"mistakes:n-bho-002": [],
-"mistakes:n-bho-009": [],
-"mistakes:n-bho-016": [],
-"mistakes:n-bn-007": [],
-"mistakes:n-bn-014": [],
-"mistakes:n-brx-003": [],
-"mistakes:n-brx-010": [],
-"mistakes:n-doi-001": [],
-"mistakes:n-doi-008": [],
-"mistakes:n-doi-015": [],
-"mistakes:n-en-006": [],
-"mistakes:n-en-013": [],
-"mistakes:n-en-020": [],
-"mistakes:n-en-027": [],
-"mistakes:n-en-034": [],
-"mistakes:n-en-041": [],
-"mistakes:n-en-048": [],
-"mistakes:n-en-055": [],
-"mistakes:n-en-as-01": [],
-"mistakes:n-en-mr-01": [],
-"mistakes:n-en-ta-01": [],
-"mistakes:n-fa-003": [],
-"mistakes:n-fa-010": [],
-"mistakes:n-gu-001": [],
-"mistakes:n-gu-008": [],
-"mistakes:n-gu-015": [],
-"mistakes:n-hi-004": [],
-"mistakes:n-hi-011": [],
-"mistakes:n-hi-018": [],
-"mistakes:n-hi-025": [],
-"mistakes:n-hi-brx-01": [],
-"mistakes:n-hi-ur-02": [],
-"mistakes:n-id-007": [],
-"mistakes:n-id-014": [],
-"mistakes:n-id-aff-005": [],
-"mistakes:n-km-002": [],
-"mistakes:n-km-009": [],
-"mistakes:n-km-016": [],
-"mistakes:n-kn-007": [],
-"mistakes:n-kn-014": [],
-"mistakes:n-kok-003": [],
-"mistakes:n-kok-010": [],
-"mistakes:n-ks-001": [],
-"mistakes:n-ks-008": [],
-"mistakes:n-mai-003": [],
-"mistakes:n-mai-010": [],
-"mistakes:n-ml-001": [],
-"mistakes:n-ml-008": [],
-"mistakes:n-ml-015": [],
-"mistakes:n-ml-022": [],
-"mistakes:n-ml-029": [],
-"mistakes:n-mni-006": [],
-"mistakes:n-mni-013": [],
-"mistakes:n-mr-004": [],
-"mistakes:n-mr-011": [],
-"mistakes:n-mr-r02": [],
-"mistakes:n-my-007": [],
-"mistakes:n-my-014": [],
-"mistakes:n-ne-005": [],
-"mistakes:n-ne-012": [],
-"mistakes:n-or-001": [],
-"mistakes:n-or-008": [],
-"mistakes:n-or-015": [],
-"mistakes:n-pa-004": [],
-"mistakes:n-pa-011": [],
-"mistakes:n-pa-r02": [],
-"mistakes:n-sa-007": [],
-"mistakes:n-sa-014": [],
-"mistakes:n-sat-005": [],
-"mistakes:n-sat-012": [],
-"mistakes:n-sd-003": [],
-"mistakes:n-sd-010": [],
-"mistakes:n-si-005": [],
-"mistakes:n-si-012": [],
-"mistakes:n-sw-003": [],
-"mistakes:n-sw-010": [],
-"mistakes:n-ta-001": [],
-"mistakes:n-ta-008": [],
-"mistakes:n-ta-015": [],
-"mistakes:n-te-004": [],
-"mistakes:n-te-011": [],
-"mistakes:n-te-r02": [],
-"mistakes:n-th-007": [],
-"mistakes:n-th-014": [],
-"mistakes:n-ur-005": [],
-"mistakes:n-ur-012": [],
-"mistakes:n-ur-r03": [],
-"mistakes:n-vi-006": [],
-"mistakes:n-vi-013": [],
-"mistakes:n-zh-004": [],
-"mistakes:n-zh-011": [],
-"mistakes:n-zh-018": [],
-"mistakes:n-zht-05": [],
+"mistakes:n-ar-006": [],
+"mistakes:n-ar-013": [],
+"mistakes:n-as-002": [],
+"mistakes:n-as-009": [],
+"mistakes:n-as-016": [],
+"mistakes:n-bho-005": [],
+"mistakes:n-bho-012": [],
+"mistakes:n-bn-003": [],
+"mistakes:n-bn-010": [],
+"mistakes:n-bn-r01": [],
+"mistakes:n-brx-006": [],
+"mistakes:n-brx-013": [],
+"mistakes:n-doi-004": [],
+"mistakes:n-doi-011": [],
+"mistakes:n-en-002": [],
+"mistakes:n-en-009": [],
+"mistakes:n-en-016": [],
+"mistakes:n-en-023": [],
+"mistakes:n-en-030": [],
+"mistakes:n-en-037": [],
+"mistakes:n-en-044": [],
+"mistakes:n-en-051": [],
+"mistakes:n-en-058": [],
+"mistakes:n-en-gu-01": [],
+"mistakes:n-en-or-01": [],
+"mistakes:n-en-ur-01": [],
+"mistakes:n-fa-006": [],
+"mistakes:n-fa-013": [],
+"mistakes:n-gu-004": [],
+"mistakes:n-gu-011": [],
+"mistakes:n-gu-r02": [],
+"mistakes:n-hi-007": [],
+"mistakes:n-hi-014": [],
+"mistakes:n-hi-021": [],
+"mistakes:n-hi-028": [],
+"mistakes:n-hi-mai-01": [],
+"mistakes:n-id-003": [],
+"mistakes:n-id-010": [],
+"mistakes:n-id-aff-001": [],
+"mistakes:n-id-aff-008": [],
+"mistakes:n-km-005": [],
+"mistakes:n-km-012": [],
+"mistakes:n-kn-003": [],
+"mistakes:n-kn-010": [],
+"mistakes:n-kn-r01": [],
+"mistakes:n-kok-006": [],
+"mistakes:n-kok-013": [],
+"mistakes:n-ks-004": [],
+"mistakes:n-ks-011": [],
+"mistakes:n-mai-006": [],
+"mistakes:n-mai-013": [],
+"mistakes:n-ml-004": [],
+"mistakes:n-ml-011": [],
+"mistakes:n-ml-018": [],
+"mistakes:n-ml-025": [],
+"mistakes:n-mni-002": [],
+"mistakes:n-mni-009": [],
+"mistakes:n-mni-016": [],
+"mistakes:n-mnib-007": [],
+"mistakes:n-mnib-014": [],
+"mistakes:n-mr-005": [],
+"mistakes:n-mr-012": [],
+"mistakes:n-my-001": [],
+"mistakes:n-my-008": [],
+"mistakes:n-my-015": [],
+"mistakes:n-ne-006": [],
+"mistakes:n-ne-013": [],
+"mistakes:n-or-002": [],
+"mistakes:n-or-009": [],
+"mistakes:n-or-016": [],
+"mistakes:n-pa-005": [],
+"mistakes:n-pa-012": [],
+"mistakes:n-sa-001": [],
+"mistakes:n-sa-008": [],
+"mistakes:n-sa-015": [],
+"mistakes:n-sat-006": [],
+"mistakes:n-sat-013": [],
+"mistakes:n-sd-004": [],
+"mistakes:n-sd-011": [],
+"mistakes:n-si-006": [],
+"mistakes:n-si-013": [],
+"mistakes:n-sw-004": [],
+"mistakes:n-sw-011": [],
+"mistakes:n-ta-002": [],
+"mistakes:n-ta-009": [],
+"mistakes:n-ta-016": [],
+"mistakes:n-te-005": [],
+"mistakes:n-te-012": [],
+"mistakes:n-th-001": [],
+"mistakes:n-th-008": [],
+"mistakes:n-th-015": [],
+"mistakes:n-ur-006": [],
+"mistakes:n-ur-013": [],
+"mistakes:n-ur-r04": [],
+"mistakes:n-vi-007": [],
+"mistakes:n-vi-014": [],
+"mistakes:n-zh-005": [],
+"mistakes:n-zh-012": [],
+"mistakes:n-zh-019": [],
 "mistakes:nope-not-a-page": [],
 "mistakes:playbook-all": [],
 "mistakes:playbook-learn": [],
@@ -5791,25 +5899,25 @@
 "mistakes:profile": [],
 "mistakes:secret-diary": [],
 "mistakes:two-pointers": [],
-"mistakes:v-hs-003": [],
-"mistakes:v-hs-010": [],
-"mistakes:v-hs-017": [],
-"mistakes:v-hs-024": [],
-"mistakes:v-web-001": [],
-"mistakes:v-web-008": [],
-"mistakes:v-web-015": [],
-"mistakes:v-yt-002": [],
-"mistakes:v-yt-009": [],
-"mistakes:v-yt-016": [],
-"mistakes:v-yt-023": [],
-"mistakes:v-yt-030": [],
-"mistakes:v-yt-037": [],
-"mistakes:v-yt-044": [],
-"mistakes:v-yt-051": [],
-"mistakes:v-yt-058": [],
-"mistakes:v-yt-065": [],
-"mistakes:v-yt-072": [],
-"mistakes:v-yt-079": [],
+"mistakes:v-hs-004": [],
+"mistakes:v-hs-011": [],
+"mistakes:v-hs-018": [],
+"mistakes:v-hs-025": [],
+"mistakes:v-web-002": [],
+"mistakes:v-web-009": [],
+"mistakes:v-web-016": [],
+"mistakes:v-yt-003": [],
+"mistakes:v-yt-010": [],
+"mistakes:v-yt-017": [],
+"mistakes:v-yt-024": [],
+"mistakes:v-yt-031": [],
+"mistakes:v-yt-038": [],
+"mistakes:v-yt-045": [],
+"mistakes:v-yt-052": [],
+"mistakes:v-yt-059": [],
+"mistakes:v-yt-066": [],
+"mistakes:v-yt-073": [],
+"mistakes:v-yt-080": [],
 "mistakes:wiki-live": [],
 "neighbours:about": [],
 "neighbours:c-as-003": [],
@@ -5829,15 +5937,16 @@
 "neighbours:c-ml-004": [],
 "neighbours:c-ml-011": [],
 "neighbours:c-mni-003": [],
-"neighbours:c-my-002": [],
-"neighbours:c-or-001": [],
-"neighbours:c-pa-004": [],
-"neighbours:c-sat-003": [],
-"neighbours:c-si-002": [],
-"neighbours:c-ta-001": [],
-"neighbours:c-te-004": [],
-"neighbours:c-ur-003": [],
-"neighbours:c-zh-002": [],
+"neighbours:c-mr-002": [],
+"neighbours:c-ne-001": [],
+"neighbours:c-or-004": [],
+"neighbours:c-sa-003": [],
+"neighbours:c-sd-002": [],
+"neighbours:c-sw-001": [],
+"neighbours:c-ta-004": [],
+"neighbours:c-th-003": [],
+"neighbours:c-vi-002": [],
+"neighbours:c-zh-005": [],
 "neighbours:health": [],
 "neighbours:hush": [],
 "neighbours:hush-c1": [],
@@ -5845,12 +5954,11 @@
 "neighbours:hush.slip": [],
 "neighbours:hush.sub": [],
 "neighbours:links-to-me": [],
-"neighbours:n-ar-003": [],
-"neighbours:n-ar-010": [],
-"neighbours:n-ar-017": [],
-"neighbours:n-as-006": [],
-"neighbours:n-as-013": [],
-"neighbours:n-bho-002": [],
+"neighbours:n-ar-006": [],
+"neighbours:n-ar-013": [],
+"neighbours:n-as-002": [],
+"neighbours:n-as-009": [],
+"neighbours:n-as-016": [],
 "notes": [],
 "ph:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai": [],
 "ph:Goa trip ka budget kitna lagega": [],
@@ -5989,9 +6097,12 @@
 "ph:सत्तू के शरबत कइसे बनेला": [],
 "ph:साइकिलनि मरम्मत": [],
 "ph:सोलकढींत कोकम कित्याक घालतात": [],
+"ph:ওক্টোবর 2025 স্কলারশিপ ফর্ম অমসুং": [],
 "ph:কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ": [],
+"ph:ক্রিকেট ক্যাপ্টেন": [],
 "ph:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব": [],
 "ph:দিদার বাড়ি যাওয়ার ট্রেন কটায়": [],
+"ph:ফেব্রুৱারি 2025 ফিজিক্স প্র্যাক্টিকাল অমসুং": [],
 "ph:মার বাবে বজারত কি কি কিনিব লাগে": [],
 "ph:মাৰ্চ ২০২৫ত পৰীক্ষাৰ ৰুটিনৰ বিষয়ে কি লিখিছিলোঁ": [],
 "ph:ਅਕਤੂਬਰ 2025 ਵਿੱਚ ਭੰਗੜੇ ਦੀ ਪ੍ਰੈਕਟਿਸ ਬਾਰੇ ਮੈਂ ਕੀ ਲਿਖਿਆ ਸੀ": [],
@@ -6705,6 +6816,10 @@
 "phon:सोलकढींत कोकम कित्याक घालतात:0": [],
 "phon:सोलकढींत कोकम कित्याक घालतात:1": [],
 "phon:सोलकढींत कोकम कित्याक घालतात:2": [],
+"phon:ওক্টোবর 2025 স্কলারশিপ ফর্ম অমসুং:0": [],
+"phon:ওক্টোবর 2025 স্কলারশিপ ফর্ম অমসুং:1": [],
+"phon:ওক্টোবর 2025 স্কলারশিপ ফর্ম অমসুং:2": [],
+"phon:ওক্টোবর 2025 স্কলারশিপ ফর্ম অমসুং:3": [],
 "phon:কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ:0": [],
 "phon:কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ:1": [],
 "phon:কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ:2": [],
@@ -6712,6 +6827,8 @@
 "phon:কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ:4": [],
 "phon:কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ:5": [],
 "phon:কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ:6": [],
+"phon:ক্রিকেট ক্যাপ্টেন:0": [],
+"phon:ক্রিকেট ক্যাপ্টেন:1": [],
 "phon:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব:0": [],
 "phon:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব:1": [],
 "phon:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব:2": [],
@@ -6722,6 +6839,10 @@
 "phon:দিদার বাড়ি যাওয়ার ট্রেন কটায়:2": [],
 "phon:দিদার বাড়ি যাওয়ার ট্রেন কটায়:3": [],
 "phon:দিদার বাড়ি যাওয়ার ট্রেন কটায়:4": [],
+"phon:ফেব্রুৱারি 2025 ফিজিক্স প্র্যাক্টিকাল অমসুং:0": [],
+"phon:ফেব্রুৱারি 2025 ফিজিক্স প্র্যাক্টিকাল অমসুং:1": [],
+"phon:ফেব্রুৱারি 2025 ফিজিক্স প্র্যাক্টিকাল অমসুং:2": [],
+"phon:ফেব্রুৱারি 2025 ফিজিক্স প্র্যাক্টিকাল অমসুং:3": [],
 "phon:মার বাবে বজারত কি কি কিনিব লাগে:0": [],
 "phon:মার বাবে বজারত কি কি কিনিব লাগে:1": [],
 "phon:মার বাবে বজারত কি কি কিনিব লাগে:2": [],
@@ -7355,10 +7476,16 @@
 "phw:सोलकढींत कोकम कित्याक घालतात:0": [],
 "phw:सोलकढींत कोकम कित्याक घालतात:1": [],
 "phw:सोलकढींत कोकम कित्याक घालतात:2": [],
+"phw:ওক্টোবর 2025 স্কলারশিপ ফর্ম অমসুং:0": [],
+"phw:ওক্টোবর 2025 স্কলারশিপ ফর্ম অমসুং:1": [],
+"phw:ওক্টোবর 2025 স্কলারশিপ ফর্ম অমসুং:2": [],
+"phw:ওক্টোবর 2025 স্কলারশিপ ফর্ম অমসুং:3": [],
 "phw:কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ:0": [],
 "phw:কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ:1": [],
 "phw:কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ:2": [],
 "phw:কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ:5": [],
+"phw:ক্রিকেট ক্যাপ্টেন:0": [],
+"phw:ক্রিকেট ক্যাপ্টেন:1": [],
 "phw:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব:0": [],
 "phw:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব:1": [],
 "phw:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব:2": [],
@@ -7367,6 +7494,10 @@
 "phw:দিদার বাড়ি যাওয়ার ট্রেন কটায়:2": [],
 "phw:দিদার বাড়ি যাওয়ার ট্রেন কটায়:3": [],
 "phw:দিদার বাড়ি যাওয়ার ট্রেন কটায়:4": [],
+"phw:ফেব্রুৱারি 2025 ফিজিক্স প্র্যাক্টিকাল অমসুং:0": [],
+"phw:ফেব্রুৱারি 2025 ফিজিক্স প্র্যাক্টিকাল অমসুং:1": [],
+"phw:ফেব্রুৱারি 2025 ফিজিক্স প্র্যাক্টিকাল অমসুং:2": [],
+"phw:ফেব্রুৱারি 2025 ফিজিক্স প্র্যাক্টিকাল অমসুং:3": [],
 "phw:মার বাবে বজারত কি কি কিনিব লাগে:1": [],
 "phw:মার বাবে বজারত কি কি কিনিব লাগে:2": [],
 "phw:মাৰ্চ ২০২৫ত পৰীক্ষাৰ ৰুটিনৰ বিষয়ে কি লিখিছিলোঁ:0": [],
@@ -7612,6 +7743,10 @@
 "c-mni-002",
 "c-mni-003",
 "c-mni-004",
+"c-mnib-001",
+"c-mnib-002",
+"c-mnib-003",
+"c-mnib-004",
 "c-mr-001",
 "c-mr-002",
 "c-mr-003",
@@ -8090,6 +8225,22 @@
 "n-mni-014",
 "n-mni-015",
 "n-mni-016",
+"n-mnib-001",
+"n-mnib-002",
+"n-mnib-003",
+"n-mnib-004",
+"n-mnib-005",
+"n-mnib-006",
+"n-mnib-007",
+"n-mnib-008",
+"n-mnib-009",
+"n-mnib-010",
+"n-mnib-011",
+"n-mnib-012",
+"n-mnib-013",
+"n-mnib-014",
+"n-mnib-015",
+"n-mnib-016",
 "n-mr-001",
 "n-mr-002",
 "n-mr-003",
@@ -8641,9 +8792,12 @@
 "problems:सत्तू के शरबत कइसे बनेला": [],
 "problems:साइकिलनि मरम्मत": [],
 "problems:सोलकढींत कोकम कित्याक घालतात": [],
+"problems:ওক্টোবর 2025 স্কলারশিপ ফর্ম অমসুং": [],
 "problems:কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ": [],
+"problems:ক্রিকেট ক্যাপ্টেন": [],
 "problems:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব": [],
 "problems:দিদার বাড়ি যাওয়ার ট্রেন কটায়": [],
+"problems:ফেব্রুৱারি 2025 ফিজিক্স প্র্যাক্টিকাল অমসুং": [],
 "problems:মার বাবে বজারত কি কি কিনিব লাগে": [],
 "problems:মাৰ্চ ২০২৫ত পৰীক্ষাৰ ৰুটিনৰ বিষয়ে কি লিখিছিলোঁ": [],
 "problems:ਅਕਤੂਬਰ 2025 ਵਿੱਚ ਭੰਗੜੇ ਦੀ ਪ੍ਰੈਕਟਿਸ ਬਾਰੇ ਮੈਂ ਕੀ ਲਿਖਿਆ ਸੀ": [],
@@ -8756,39 +8910,43 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-my-002": {
+"read:c-mr-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-or-001": {
+"read:c-ne-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-pa-004": {
+"read:c-or-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-sat-003": {
+"read:c-sa-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-si-002": {
+"read:c-sd-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-ta-001": {
+"read:c-sw-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-te-004": {
+"read:c-ta-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-ur-003": {
+"read:c-th-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-zh-002": {
+"read:c-vi-002": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:c-zh-005": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -8820,395 +8978,399 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ar-003": {
+"read:n-ar-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ar-010": {
+"read:n-ar-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ar-017": {
+"read:n-as-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-as-006": {
+"read:n-as-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-as-013": {
+"read:n-as-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bho-002": {
+"read:n-bho-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bho-009": {
+"read:n-bho-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bho-016": {
+"read:n-bn-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bn-007": {
+"read:n-bn-010": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bn-014": {
+"read:n-bn-r01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-brx-003": {
+"read:n-brx-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-brx-010": {
+"read:n-brx-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-doi-001": {
+"read:n-doi-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-doi-008": {
+"read:n-doi-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-doi-015": {
+"read:n-en-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-006": {
+"read:n-en-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-013": {
+"read:n-en-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-020": {
+"read:n-en-023": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-027": {
+"read:n-en-030": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-034": {
+"read:n-en-037": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-041": {
+"read:n-en-044": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-048": {
+"read:n-en-051": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-055": {
+"read:n-en-058": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-as-01": {
+"read:n-en-gu-01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-mr-01": {
+"read:n-en-or-01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-ta-01": {
+"read:n-en-ur-01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-fa-003": {
+"read:n-fa-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-fa-010": {
+"read:n-fa-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-gu-001": {
+"read:n-gu-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-gu-008": {
+"read:n-gu-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-gu-015": {
+"read:n-gu-r02": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-004": {
+"read:n-hi-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-011": {
+"read:n-hi-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-018": {
+"read:n-hi-021": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-025": {
+"read:n-hi-028": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-brx-01": {
+"read:n-hi-mai-01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-ur-02": {
+"read:n-id-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-id-007": {
+"read:n-id-010": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-id-014": {
+"read:n-id-aff-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-id-aff-005": {
+"read:n-id-aff-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-km-002": {
+"read:n-km-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-km-009": {
+"read:n-km-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-km-016": {
+"read:n-kn-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kn-007": {
+"read:n-kn-010": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kn-014": {
+"read:n-kn-r01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kok-003": {
+"read:n-kok-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kok-010": {
+"read:n-kok-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ks-001": {
+"read:n-ks-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ks-008": {
+"read:n-ks-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mai-003": {
+"read:n-mai-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mai-010": {
+"read:n-mai-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-001": {
+"read:n-ml-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-008": {
+"read:n-ml-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-015": {
+"read:n-ml-018": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-022": {
+"read:n-ml-025": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-029": {
+"read:n-mni-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mni-006": {
+"read:n-mni-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mni-013": {
+"read:n-mni-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mr-004": {
+"read:n-mnib-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mr-011": {
+"read:n-mnib-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mr-r02": {
+"read:n-mr-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-my-007": {
+"read:n-mr-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-my-014": {
+"read:n-my-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ne-005": {
+"read:n-my-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ne-012": {
+"read:n-my-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-or-001": {
+"read:n-ne-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-or-008": {
+"read:n-ne-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-or-015": {
+"read:n-or-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-pa-004": {
+"read:n-or-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-pa-011": {
+"read:n-or-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-pa-r02": {
+"read:n-pa-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-sa-007": {
+"read:n-pa-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-sa-014": {
+"read:n-sa-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-sat-005": {
+"read:n-sa-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-sat-012": {
+"read:n-sa-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-sd-003": {
+"read:n-sat-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-sd-010": {
+"read:n-sat-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-si-005": {
+"read:n-sd-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-si-012": {
+"read:n-sd-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-sw-003": {
+"read:n-si-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-sw-010": {
+"read:n-si-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ta-001": {
+"read:n-sw-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ta-008": {
+"read:n-sw-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ta-015": {
+"read:n-ta-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-te-004": {
+"read:n-ta-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-te-011": {
+"read:n-ta-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-te-r02": {
+"read:n-te-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-th-007": {
+"read:n-te-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-th-014": {
+"read:n-th-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ur-005": {
+"read:n-th-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ur-012": {
+"read:n-th-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ur-r03": {
+"read:n-ur-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-vi-006": {
+"read:n-ur-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-vi-013": {
+"read:n-ur-r04": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zh-004": {
+"read:n-vi-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zh-011": {
+"read:n-vi-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zh-018": {
+"read:n-zh-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zht-05": {
+"read:n-zh-012": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-zh-019": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -9244,79 +9406,79 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-003": {
+"read:v-hs-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-010": {
+"read:v-hs-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-017": {
+"read:v-hs-018": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-024": {
+"read:v-hs-025": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-web-001": {
+"read:v-web-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-web-008": {
+"read:v-web-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-web-015": {
+"read:v-web-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-002": {
+"read:v-yt-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-009": {
+"read:v-yt-010": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-016": {
+"read:v-yt-017": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-023": {
+"read:v-yt-024": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-030": {
+"read:v-yt-031": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-037": {
+"read:v-yt-038": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-044": {
+"read:v-yt-045": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-051": {
+"read:v-yt-052": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-058": {
+"read:v-yt-059": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-065": {
+"read:v-yt-066": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-072": {
+"read:v-yt-073": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-079": {
+"read:v-yt-080": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -9509,9 +9671,12 @@
 "related:सत्तू के शरबत कइसे बनेला": [],
 "related:साइकिलनि मरम्मत": [],
 "related:सोलकढींत कोकम कित्याक घालतात": [],
+"related:ওক্টোবর 2025 স্কলারশিপ ফর্ম অমসুং": [],
 "related:কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ": [],
+"related:ক্রিকেট ক্যাপ্টেন": [],
 "related:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব": [],
 "related:দিদার বাড়ি যাওয়ার ট্রেন কটায়": [],
+"related:ফেব্রুৱারি 2025 ফিজিক্স প্র্যাক্টিকাল অমসুং": [],
 "related:মার বাবে বজারত কি কি কিনিব লাগে": [],
 "related:মাৰ্চ ২০২৫ত পৰীক্ষাৰ ৰুটিনৰ বিষয়ে কি লিখিছিলোঁ": [],
 "related:ਅਕਤੂਬਰ 2025 ਵਿੱਚ ਭੰਗੜੇ ਦੀ ਪ੍ਰੈਕਟਿਸ ਬਾਰੇ ਮੈਂ ਕੀ ਲਿਖਿਆ ਸੀ": [],
@@ -9564,7 +9729,7 @@
 [],
 []
 ],
-"stats": 1011,
+"stats": 1031,
 "title:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai": [
 [],
 []
@@ -10113,7 +10278,15 @@
 [],
 []
 ],
+"title:ওক্টোবর 2025 স্কলারশিপ ফর্ম অমসুং": [
+[],
+[]
+],
 "title:কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ": [
+[],
+[]
+],
+"title:ক্রিকেট ক্যাপ্টেন": [
 [],
 []
 ],
@@ -10122,6 +10295,10 @@
 []
 ],
 "title:দিদার বাড়ি যাওয়ার ট্রেন কটায়": [
+[],
+[]
+],
+"title:ফেব্রুৱারি 2025 ফিজিক্স প্র্যাক্টিকাল অমসুং": [
 [],
 []
 ],
@@ -12919,6 +13096,14 @@
 0.6931471805599453
 ],
 [
+"অমসুং",
+0.6931471805599453
+],
+[
+"ওক্টোবর",
+0.6931471805599453
+],
+[
 "কওঁ",
 0.6931471805599453
 ],
@@ -12944,6 +13129,14 @@
 ],
 [
 "কেনেকৈ",
+0.6931471805599453
+],
+[
+"ক্যাপ্টেন",
+0.6931471805599453
+],
+[
+"ক্রিকেট",
 0.6931471805599453
 ],
 [
@@ -12976,6 +13169,22 @@
 ],
 [
 "পাস",
+0.6931471805599453
+],
+[
+"প্র্যাক্টিকাল",
+0.6931471805599453
+],
+[
+"ফর্ম",
+0.6931471805599453
+],
+[
+"ফিজিক্স",
+0.6931471805599453
+],
+[
+"ফেব্রুবারি",
 0.6931471805599453
 ],
 [
@@ -13020,6 +13229,10 @@
 ],
 [
 "লিখিছিলোঁ",
+0.6931471805599453
+],
+[
+"স্কলারশিপ",
 0.6931471805599453
 ],
 [
@@ -13730,9 +13943,12 @@
 "kw:सत्तू के शरबत कइसे बनेला": [],
 "kw:साइकिलनि मरम्मत": [],
 "kw:सोलकढींत कोकम कित्याक घालतात": [],
+"kw:ওক্টোবর 2025 স্কলারশিপ ফর্ম অমসুং": [],
 "kw:কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ": [],
+"kw:ক্রিকেট ক্যাপ্টেন": [],
 "kw:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব": [],
 "kw:দিদার বাড়ি যাওয়ার ট্রেন কটায়": [],
+"kw:ফেব্রুৱারি 2025 ফিজিক্স প্র্যাক্টিকাল অমসুং": [],
 "kw:মার বাবে বজারত কি কি কিনিব লাগে": [],
 "kw:মাৰ্চ ২০২৫ত পৰীক্ষাৰ ৰুটিনৰ বিষয়ে কি লিখিছিলোঁ": [],
 "kw:ਅਕਤੂਬਰ 2025 ਵਿੱਚ ਭੰਗੜੇ ਦੀ ਪ੍ਰੈਕਟਿਸ ਬਾਰੇ ਮੈਂ ਕੀ ਲਿਖਿਆ ਸੀ": [],
@@ -13910,9 +14126,12 @@
 "ph:सत्तू के शरबत कइसे बनेला": [],
 "ph:साइकिलनि मरम्मत": [],
 "ph:सोलकढींत कोकम कित्याक घालतात": [],
+"ph:ওক্টোবর 2025 স্কলারশিপ ফর্ম অমসুং": [],
 "ph:কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ": [],
+"ph:ক্রিকেট ক্যাপ্টেন": [],
 "ph:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব": [],
 "ph:দিদার বাড়ি যাওয়ার ট্রেন কটায়": [],
+"ph:ফেব্রুৱারি 2025 ফিজিক্স প্র্যাক্টিকাল অমসুং": [],
 "ph:মার বাবে বজারত কি কি কিনিব লাগে": [],
 "ph:মাৰ্চ ২০২৫ত পৰীক্ষাৰ ৰুটিনৰ বিষয়ে কি লিখিছিলোঁ": [],
 "ph:ਅਕਤੂਬਰ 2025 ਵਿੱਚ ਭੰਗੜੇ ਦੀ ਪ੍ਰੈਕਟਿਸ ਬਾਰੇ ਮੈਂ ਕੀ ਲਿਖਿਆ ਸੀ": [],
@@ -14626,6 +14845,10 @@
 "phon:सोलकढींत कोकम कित्याक घालतात:0": [],
 "phon:सोलकढींत कोकम कित्याक घालतात:1": [],
 "phon:सोलकढींत कोकम कित्याक घालतात:2": [],
+"phon:ওক্টোবর 2025 স্কলারশিপ ফর্ম অমসুং:0": [],
+"phon:ওক্টোবর 2025 স্কলারশিপ ফর্ম অমসুং:1": [],
+"phon:ওক্টোবর 2025 স্কলারশিপ ফর্ম অমসুং:2": [],
+"phon:ওক্টোবর 2025 স্কলারশিপ ফর্ম অমসুং:3": [],
 "phon:কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ:0": [],
 "phon:কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ:1": [],
 "phon:কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ:2": [],
@@ -14633,6 +14856,8 @@
 "phon:কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ:4": [],
 "phon:কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ:5": [],
 "phon:কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ:6": [],
+"phon:ক্রিকেট ক্যাপ্টেন:0": [],
+"phon:ক্রিকেট ক্যাপ্টেন:1": [],
 "phon:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব:0": [],
 "phon:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব:1": [],
 "phon:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব:2": [],
@@ -14643,6 +14868,10 @@
 "phon:দিদার বাড়ি যাওয়ার ট্রেন কটায়:2": [],
 "phon:দিদার বাড়ি যাওয়ার ট্রেন কটায়:3": [],
 "phon:দিদার বাড়ি যাওয়ার ট্রেন কটায়:4": [],
+"phon:ফেব্রুৱারি 2025 ফিজিক্স প্র্যাক্টিকাল অমসুং:0": [],
+"phon:ফেব্রুৱারি 2025 ফিজিক্স প্র্যাক্টিকাল অমসুং:1": [],
+"phon:ফেব্রুৱারি 2025 ফিজিক্স প্র্যাক্টিকাল অমসুং:2": [],
+"phon:ফেব্রুৱারি 2025 ফিজিক্স প্র্যাক্টিকাল অমসুং:3": [],
 "phon:মার বাবে বজারত কি কি কিনিব লাগে:0": [],
 "phon:মার বাবে বজারত কি কি কিনিব লাগে:1": [],
 "phon:মার বাবে বজারত কি কি কিনিব লাগে:2": [],
@@ -15276,10 +15505,16 @@
 "phw:सोलकढींत कोकम कित्याक घालतात:0": [],
 "phw:सोलकढींत कोकम कित्याक घालतात:1": [],
 "phw:सोलकढींत कोकम कित्याक घालतात:2": [],
+"phw:ওক্টোবর 2025 স্কলারশিপ ফর্ম অমসুং:0": [],
+"phw:ওক্টোবর 2025 স্কলারশিপ ফর্ম অমসুং:1": [],
+"phw:ওক্টোবর 2025 স্কলারশিপ ফর্ম অমসুং:2": [],
+"phw:ওক্টোবর 2025 স্কলারশিপ ফর্ম অমসুং:3": [],
 "phw:কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ:0": [],
 "phw:কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ:1": [],
 "phw:কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ:2": [],
 "phw:কলেজৰ ফেষ্টত স্বেচ্ছাসেৱক হ'ব খোজোঁ, কেনেকৈ কওঁ:5": [],
+"phw:ক্রিকেট ক্যাপ্টেন:0": [],
+"phw:ক্রিকেট ক্যাপ্টেন:1": [],
 "phw:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব:0": [],
 "phw:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব:1": [],
 "phw:ছাত্রদের ট্রেনের কনসেশন পাস কীভাবে নেব:2": [],
@@ -15288,6 +15523,10 @@
 "phw:দিদার বাড়ি যাওয়ার ট্রেন কটায়:2": [],
 "phw:দিদার বাড়ি যাওয়ার ট্রেন কটায়:3": [],
 "phw:দিদার বাড়ি যাওয়ার ট্রেন কটায়:4": [],
+"phw:ফেব্রুৱারি 2025 ফিজিক্স প্র্যাক্টিকাল অমসুং:0": [],
+"phw:ফেব্রুৱারি 2025 ফিজিক্স প্র্যাক্টিকাল অমসুং:1": [],
+"phw:ফেব্রুৱারি 2025 ফিজিক্স প্র্যাক্টিকাল অমসুং:2": [],
+"phw:ফেব্রুৱারি 2025 ফিজিক্স প্র্যাক্টিকাল অমসুং:3": [],
 "phw:মার বাবে বজারত কি কি কিনিব লাগে:1": [],
 "phw:মার বাবে বজারত কি কি কিনিব লাগে:2": [],
 "phw:মাৰ্চ ২০২৫ত পৰীক্ষাৰ ৰুটিনৰ বিষয়ে কি লিখিছিলোঁ:0": [],

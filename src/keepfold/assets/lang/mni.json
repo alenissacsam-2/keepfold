@@ -4,13 +4,15 @@
     "english": "Manipuri",
     "name": "ꯃꯤꯇꯩꯂꯣꯟ",
     "scripts": [
-      "Mtei"
+      "Mtei",
+      "Beng"
     ],
     "status": "machine draft",
     "reviewed": [],
     "sources": {
       "cldr": "49.0.0",
-      "hand": "CLDR 49 holds mni only in Bengali script: the digits are its mtei numbering system, everything else was written by hand from Wiktionary (Manipuri entries), Wikivoyage's Manipuri phrasebook and the Manipuri Wikipedia's titles"
+      "hand": "CLDR 49 holds mni only in Bengali script: the digits are its mtei numbering system, everything else was written by hand from Wiktionary (Manipuri entries), Wikivoyage's Manipuri phrasebook and the Manipuri Wikipedia's titles",
+      "beng": "The Bengali-script words are CLDR 49.0.0 mni (written in Bengali script): the weekdays and months (cldr-dates-full ca-gregorian, wide; August without its leading ZWNJ), yesterday, today and tomorrow (dateFields) and the conjunction অমসুং (cldr-misc-full listPatterns). The language's name there, মৈতৈলোন্, is not @meta.name. Neither Wiktionary nor Wikivoyage writes a Manipuri function word in Bengali script (Wiktionary's Manipuri lemmas in Bengali script are the nouns ইসিং, মৈতৈ and মনিপুরী), so no other Bengali-script stopword, frame, negator or marker is listed"
     }
   },
   "script": {
@@ -31,7 +33,18 @@
     "ꯀꯔꯤ",
     "ꯀꯗꯥꯏ",
     "ꯀꯌꯥ",
-    "ꯀꯔꯝꯅ"
+    "ꯀꯔꯝꯅ",
+    "নিংথৌকাবা",
+    "লৈবাকপোকপা",
+    "য়ুমশকৈশা",
+    "শগোলশেন",
+    "ইরাই",
+    "থাংজ",
+    "নোংমাইজিং",
+    "ঙসি",
+    "ঙরাং",
+    "হয়েং",
+    "অমসুং"
   ],
   "stopwords": {
     "script": [
@@ -49,7 +62,8 @@
       "ꯃꯇꯧ",
       "ꯀꯔꯝꯅ",
       "ꯃꯍꯥꯛ",
-      "ꯑꯩ"
+      "ꯑꯩ",
+      "অমসুং"
     ]
   },
   "frames": {
@@ -83,22 +97,39 @@
       "ꯗꯤꯁꯦꯝꯕꯔ"
     ],
     "weekdays_more": [
-      "ꯅꯤꯡꯊꯧꯀꯥꯄ",
-      "ꯂꯩꯄꯥꯛꯄꯣꯛꯄ",
-      "ꯌꯨꯝꯁꯀꯩꯁ",
-      "ꯁꯀꯣꯜꯁꯦꯟ",
-      "ꯏꯔꯥꯢ ꯏꯂꯥꯢ",
-      "ꯊꯥꯡꯆ",
-      "ꯅꯣꯡꯃꯥꯢꯆꯤꯡ ꯅꯣꯡꯃꯥꯢꯖꯤꯡ"
+      "ꯅꯤꯡꯊꯧꯀꯥꯄ নিংথৌকাবা",
+      "ꯂꯩꯄꯥꯛꯄꯣꯛꯄ লৈবাকপোকপা",
+      "ꯌꯨꯝꯁꯀꯩꯁ য়ুমশকৈশা",
+      "ꯁꯀꯣꯜꯁꯦꯟ শগোলশেন",
+      "ꯏꯔꯥꯢ ꯏꯂꯥꯢ ইরাই",
+      "ꯊꯥꯡꯆ থাংজ",
+      "ꯅꯣꯡꯃꯥꯢꯆꯤꯡ ꯅꯣꯡꯃꯥꯢꯖꯤꯡ নোংমাইজিং"
+    ],
+    "months_more": [
+      "জনুৱারী",
+      "ফেব্রুৱারি",
+      "মার্চ",
+      "এপ্রিল",
+      "মে",
+      "জুন",
+      "জুলাই",
+      "ওগষ্ট",
+      "সেপ্টেম্বর",
+      "ওক্টোবর",
+      "নভেম্বর",
+      "ডিসেম্বর"
     ],
     "today": [
-      "ꯉꯁꯤ"
+      "ꯉꯁꯤ",
+      "ঙসি"
     ],
     "yesterday": [
-      "ꯉꯔꯥꯡ"
+      "ꯉꯔꯥꯡ",
+      "ঙরাং"
     ],
     "tomorrow": [
-      "ꯍꯌꯦꯡ"
+      "ꯍꯌꯦꯡ",
+      "হয়েং"
     ],
     "last_week": [
       "ꯃꯃꯥꯡꯒꯤ ꯆꯌꯣꯜ"
