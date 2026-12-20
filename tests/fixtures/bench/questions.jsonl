@@ -606,3 +606,18 @@
 {"id": "q-brx-13", "q": "दादानि इन्टरभ्यू गुवाहाटिआव", "lang": "brx", "script": "deva", "type": "topic", "rel": {"n-brx-014": 2}}
 {"id": "q-brx-14", "q": "पुस्तकालयनिफ्राय किताब नाजा हानायाव जुर्माना माबोरै", "lang": "brx", "script": "deva", "type": "topic", "rel": {"n-brx-012": 2}}
 {"id": "q-brx-15", "q": "क्रिकेट जर्सी जुता", "lang": "brx", "script": "deva", "type": "topic", "rel": {"n-brx-010": 2}}
+{"id": "q-sa-01", "q": "भौतिकशास्त्रस्य प्रयोगः कदा आरभते", "lang": "sa", "script": "deva", "type": "topic", "rel": {"n-sa-001": 2}}
+{"id": "q-sa-02", "q": "दशहरा-अवकाशे रेलयानस्य टिकटं कथं क्रीतम्", "lang": "sa", "script": "deva", "type": "topic", "rel": {"n-sa-002": 2}}
+{"id": "q-sa-03", "q": "भोजनालयस्य शेषधनं कदा दातव्यम्", "lang": "sa", "script": "deva", "type": "topic", "rel": {"n-sa-003": 2}}
+{"id": "q-sa-04", "q": "शिक्षणकेन्द्रे गणितस्य शुल्कं किम् अस्ति", "lang": "sa", "script": "deva", "type": "topic", "rel": {"n-sa-004": 2}}
+{"id": "q-sa-05", "q": "छात्रवृत्तिपत्रेण सह कानि पत्राणि योजनीयानि", "lang": "sa", "script": "deva", "type": "topic", "rel": {"n-sa-005": 2}}
+{"id": "q-sa-06", "q": "खीरे चीनी इलायची च कदा योजनीयम्", "lang": "sa", "script": "deva", "type": "cross", "rel": {"n-hi-sa-01": 2, "n-sa-013": 1}}
+{"id": "q-sa-07", "q": "Python भाषायां for आवर्तनं कथं शिक्ष्यते", "lang": "sa", "script": "deva", "type": "topic", "rel": {"n-sa-007": 2}}
+{"id": "q-sa-08", "q": "मार्च 2025 मासे चलदूरभाषस्य रिचार्जविषये किं लिखितम्", "lang": "sa", "script": "deva", "type": "date", "path": true, "rel": {"n-sa-011": 2}}
+{"id": "q-sa-09", "q": "अक्तूबर 2025 मासे टिकटविषये किं लिखितम्", "lang": "sa", "script": "deva", "type": "date", "path": true, "rel": {"n-sa-002": 2}}
+{"id": "q-sa-10", "q": "द्विचक्रिकासंस्कारः", "lang": "sa", "script": "deva", "type": "title", "rel": {"n-sa-006": 2}}
+{"id": "q-sa-11", "q": "आङ्ग्लभाषणे सङ्कोचः कथं निवारणीयः", "lang": "sa", "script": "deva", "type": "topic", "rel": {"c-sa-002": 2}}
+{"id": "q-sa-12", "q": "बैङ्कखातां उद्घाटयितुं कानि पत्राणि अपेक्षिते", "lang": "sa", "script": "deva", "type": "topic", "rel": {"n-sa-016": 2}}
+{"id": "q-sa-13", "q": "भ्रातुः साक्षात्कारः कुत्र अस्ति", "lang": "sa", "script": "deva", "type": "topic", "rel": {"n-sa-014": 2}}
+{"id": "q-sa-14", "q": "ग्रन्थालये विलम्बेन पुस्तकं प्रत्यर्पिते दण्डः कियान्", "lang": "sa", "script": "deva", "type": "topic", "rel": {"n-sa-012": 2}}
+{"id": "q-sa-15", "q": "क्रिकेटक्रीडा जर्सी पादत्राणम्", "lang": "sa", "script": "deva", "type": "topic", "rel": {"n-sa-010": 2}}

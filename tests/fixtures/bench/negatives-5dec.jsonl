@@ -146,3 +146,7 @@
 {"id": "neg-brx-02", "q": "कोचिंगनि फीस फिरता माबोरै मोनो", "lang": "brx", "script": "deva", "type": "adversarial", "rel": {}}
 {"id": "neg-brx-03", "q": "छात्रवृत्तिनि थाका बैंकआव माबोरै जायो", "lang": "brx", "script": "deva", "type": "adversarial", "rel": {}}
 {"id": "neg-brx-04", "q": "पुस्तकालयनि कार्ड माबोरै जायो", "lang": "brx", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-sa-01", "q": "भोजनालये मत्स्यः कदा पच्यते", "lang": "sa", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-sa-02", "q": "शिक्षणकेन्द्रस्य शुल्कप्रतिदानं कथं लभ्यते", "lang": "sa", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-sa-03", "q": "छात्रवृत्तेः धनं बैङ्के कदा आगच्छति", "lang": "sa", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-sa-04", "q": "ग्रन्थालयस्य पत्रं कदा निर्मीयते", "lang": "sa", "script": "deva", "type": "adversarial", "rel": {}}

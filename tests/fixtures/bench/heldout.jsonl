@@ -190,3 +190,8 @@
 {"id": "h-brx-03", "q": "बियाहआव माबोरै कुर्ता सिनो", "lang": "brx", "script": "deva", "type": "topic", "rel": {"n-brx-008": 2}}
 {"id": "h-brx-04", "q": "प्रैक्टिकलआव माबोरै लानो", "lang": "brx", "script": "deva", "type": "topic", "rel": {"n-brx-001": 2}}
 {"id": "h-brx-05", "q": "मोबाइलजों फरायनायाव गोजोन माबोरै", "lang": "brx", "script": "deva", "type": "topic", "rel": {"c-brx-003": 2}}
+{"id": "h-sa-01", "q": "ग्रामे विद्युत् कदा गच्छति", "lang": "sa", "script": "deva", "type": "topic", "rel": {"n-sa-009": 2}}
+{"id": "h-sa-02", "q": "महाविद्यालयस्य क्रिकेटक्रीडा कदा अस्ति", "lang": "sa", "script": "deva", "type": "topic", "rel": {"n-sa-010": 2}}
+{"id": "h-sa-03", "q": "विवाहे धारणाय किं सेवनीयम्", "lang": "sa", "script": "deva", "type": "topic", "rel": {"n-sa-008": 2}}
+{"id": "h-sa-04", "q": "भौतिकशास्त्रप्रयोगे किं नेतव्यम्", "lang": "sa", "script": "deva", "type": "topic", "rel": {"n-sa-001": 2}}
+{"id": "h-sa-05", "q": "चलदूरभाषेण पठने मनः कथं न लगति", "lang": "sa", "script": "deva", "type": "topic", "rel": {"c-sa-003": 2}}
