@@ -2,6 +2,12 @@
 
 All notable changes to Keepfold are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.10.1] - 2026-12-21
+
+### Fixed
+
+- `keepfold_prime` no longer fails when a note holds a version number like 16.2.0 (every chat start failed for such vaults).
+
 ## [0.10.0] - 2026-12-18
 
 Everything since 0.9.0 (released 4 December 2026). [Release page](https://github.com/alenissacsam-2/keepfold/releases/tag/v0.10.0)
