@@ -435,8 +435,9 @@ def test_typed_gives_each_way_a_word_is_typed():
 
 
 def test_the_arabic_script_packs_are_urdu_and_persian_and_gated():
-    assert langpack.arab_codes() == {"ur", "fa"}
-    assert langpack.gated_codes() == langpack.latin_codes() | {"ur", "fa"} | langpack.deva_codes()
+    arab = {"ur", "fa", "sd", "ks"}  # Sindhi and Kashmiri share the script and the gate
+    assert langpack.arab_codes() == arab
+    assert langpack.gated_codes() == langpack.latin_codes() | arab | langpack.deva_codes()
     assert langpack.ARAB_MIN == 1
 
 

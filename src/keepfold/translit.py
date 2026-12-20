@@ -441,8 +441,7 @@ KEY_SURE = 4
 # Sindhi's and Kashmiri's own letters. No Arabic, Persian or Urdu text holds one, and a page or
 # query in either language is gated and keyed as an Urdu one is (`URDU`): its words meet `KEY_MARK`
 # keys, and no `ARABIC_MARK` ones.
-_SINDHI = "ٻڀٺٽٿڄڃڇڊڏڌڍڙڦڪڳڱڻ"
-_KASHMIRI = "ٲٳۄۆێۍؠ"
+_SINDHI, _KASHMIRI = langpack.OWN_LETTERS["sd"], langpack.OWN_LETTERS["ks"]
 SINDHI = re.compile(f"[{_SINDHI}]")
 KASHMIRI = re.compile(f"[{_KASHMIRI}]")
 # letters Arabic and Persian never write: Urdu's, Sindhi's and Kashmiri's; the page gate
@@ -503,6 +502,7 @@ _ARABIC |= {
         ("ڳ", "g"),
         ("ڱ", "ng"),
         ("ڻ", "n"),
+        ("ڽ", "a"),
         ("ٲ", "a"),
         ("ٳ", "u"),
         ("ۄۆ", "o"),
@@ -512,6 +512,7 @@ _ARABIC |= {
     )
     for c in letters
 }
+_READINGS = {"": _ARABIC, "sd": _ARABIC, "ks": {**_ARABIC, "ژ": "z|ts"}}  # by `arabic_mode`
 _VOWELS_AFTER_FIRST = str.maketrans("", "", "aeiouyv")
 
 
@@ -535,12 +536,15 @@ def _reading(c: str, i: int, last: bool, mode: str = "") -> str:
     if c == "ی":
         return "i" if i else "y"
     if i and c in "ہهح":
-        if mode and c == "ه" and not last:
-            return "h|ah"  # Sindhi's breathy letters; Kashmiri writes ہ
-        return "a" if last and c != "ح" else "ah"
-    if mode == "ks" and c == "ژ":
-        return "z|ts"
-    return _ARABIC.get(c, "")
+        return _h_reading(c, last, mode)
+    return _READINGS[mode].get(c, "")
+
+
+def _h_reading(c: str, last: bool, mode: str) -> str:
+    """ہ ه ح after a word's first letter; Sindhi's ه also follows its breathy letters (گه)."""
+    if mode and c == "ه" and not last:
+        return "h|ah"
+    return "a" if last and c != "ح" else "ah"
 
 
 def _arabic_readings(w: str, mode: str = "") -> list[str]:

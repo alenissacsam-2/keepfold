@@ -52,6 +52,7 @@ SINDHI = {
     "ڳ": "g",
     "ڱ": "ng",
     "ڻ": "n",
+    "ڽ": "a",
 }
 KASHMIRI = {"ٲ": "a", "ٳ": "u", "ۄ": "o", "ۆ": "o", "ێ": "e", "ۍ": "i", "ؠ": "y"}
 # The vowel signs and marks: Kashmiri's (ٔ ٕ ٖ ٗ ٚ ٛ ٟ) and the usual harakat. `textnorm` drops

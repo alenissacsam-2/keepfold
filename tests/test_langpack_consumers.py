@@ -34,6 +34,8 @@ CODES = (
     "bho",
     "mai",
     "kok",
+    "sd",
+    "ks",
 )
 
 # per language and kind: (script text, roman text or None); a roman half the pack has no words
@@ -265,6 +267,31 @@ FORM = {
 }
 
 
+# Sindhi (sd) and Kashmiri (ks), in Arabic script: gated by their own letters and markers, so each
+# made-up line holds one. Kashmiri has no frames, no watch form, no roman words and no "n ago"
+# template (CLDR 49 gives only an English placeholder), so those halves are None.
+YESTERDAY |= {"sd": ("ڪالهه", None), "ks": ("راتھ", None)}
+TOMORROW |= {"sd": ("سڀاڻي", None), "ks": ("پگاہ", None)}
+THIS_WEEK |= {"sd": ("هن هفتي", None), "ks": ("یٕہ ہفتہ کٲشُر", None)}
+THREE_DAYS_AGO |= {"sd": ("3 ڏينهن پهرين", None), "ks": (None, None)}
+TOPIC |= {
+    "sd": (("منهنجو فزڪس نوٽ ڪٿي آهي", ["فزڪس", "نوٽ"]), None),
+    "ks": (("فزکس نوٹ کیاہ", ["فزکس", "نوٹ"]), None),
+}
+FRAME |= {"sd": (("مون کي ٻڌاءِ فزڪس نوٽ", ["فزڪس", "نوٽ"]), None), "ks": (None, None)}
+NEGATED |= {
+    "sd": (("مان روز ڪتاب پڙهان ٿو", "ناهي"), None),
+    "ks": (("بہ چھس کٲشُر", "نہ"), None),
+}
+WATCH |= {"sd": ("ڪالهه مون ڇا ڏٺو", None), "ks": (None, None)}
+FORM |= {
+    "sd": (("مون ڪتاب پڙهيو", "sd-arab"), None),
+    "ks": (("بہ چھس کٲشُر", "ks-arab"), None),
+}
+# what a pack has no words for: Kashmiri frames, watch forms and "n ago" templates
+NONE = {"ks": {"frames", "watch", "n_days_ago", "n_weeks_ago", "n_months_ago"}}
+
+
 def halves(table: dict) -> list:
     """[(code, case)] for every language's script and roman case that the table has."""
     return [(c, half) for c in CODES for half in table[c] if half]
@@ -488,9 +515,10 @@ def test_pack_lists_are_non_empty_nfc_strings_without_duplicates(code):
 @pytest.mark.parametrize("code", CODES)
 def test_every_pack_has_the_consumers_fields(code):
     pack = langpack.load(code)
-    for field in ("markers", "stopwords", "frames", "negators", "watch"):
+    for field in {"markers", "stopwords", "frames", "negators", "watch"} - NONE.get(code, set()):
         assert pack[field], field
-    assert pack["stopwords"]["script"] and pack["frames"]["script"]
+    assert pack["stopwords"]["script"]
+    assert pack.get("frames", {}).get("script") or "frames" in NONE.get(code, ())
     for part in ("script", "roman"):
         assert len(pack["stopwords"].get(part, [])) <= 70
     assert pack["@meta"]["status"] == "machine draft"
@@ -499,7 +527,7 @@ def test_every_pack_has_the_consumers_fields(code):
 @pytest.mark.parametrize("code", CODES)
 def test_n_templates_start_with_the_count_and_weekdays_are_seven(code):
     d = langpack.load(code)["dates"]
-    for key in ("n_days_ago", "n_weeks_ago", "n_months_ago"):
+    for key in {"n_days_ago", "n_weeks_ago", "n_months_ago"} - NONE.get(code, set()):
         assert all(w.startswith("{n} ") and w.count("{n}") == 1 for w in d[key]), key
     assert len(d["weekdays"]) == 7 and len(d["months"]) == 12
 
