@@ -545,7 +545,7 @@ def test_a_citation_opens_its_passage_as_text_and_folds_again_and_a_locked_one_o
         o[5] == ["Open the page in Obsidian", "Close"]
         and o[6] == "true"
         and o[7] == "true"
-        and o[8] == "5px"
+        and o[8] == "24px"
     )
     assert o[9] == ["/api/chat/passage?path=notes%2Fheap.md&at=0&len=10"]
     assert g["folded"] == [False, "false"]

@@ -214,7 +214,11 @@ def test_the_dash_build_is_one_self_contained_script_with_no_inline_code_and_no_
         if re.search(r"\bfetch\(", p.read_text(encoding="utf-8"))
     ] == ["api.ts"]
     css = (WEB / "dash.css").read_text(encoding="utf-8")
-    assert re.findall(r"url\(\./fonts/[^)]+\)", css) and len(re.findall(r"url\(", css)) == 5
+    # five fonts, then the sky's inline noise tile (a data: URI: the dashboard CSP has no 'self'); nothing fetched
+    assert (
+        re.findall(r"url\(\./fonts/[^)]+\)", css) and len(re.findall(r"url\((?!data:)", css)) == 5
+    )
+    assert len(re.findall(r"url\(data:", css)) == 1 and "url(#" not in css
 
 
 def test_no_html_sink_anywhere_in_the_dashboard_source():
@@ -1385,7 +1389,7 @@ def test_a_toast_sits_bottom_right_and_full_width_at_the_bottom_under_600(tmp_pa
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_theme_persists_one_key_reads_the_legacy_key_follows_the_system_until_chosen_and_the_stage_stays_dark(
+def test_theme_persists_one_key_reads_the_legacy_key_follows_the_sky_until_chosen_and_the_stage_stays_dark(
     tmp_path, url
 ):
     bg = "getComputedStyle(document.body).backgroundColor"
@@ -1446,14 +1450,22 @@ def test_theme_persists_one_key_reads_the_legacy_key_follows_the_system_until_ch
         init=page(),
     )
     v = out["by"]
-    light_bg, dark_bg = "rgb(221, 214, 201)", "rgb(27, 25, 23)"
+    light_bg, dark_bg = (
+        "rgb(214, 230, 255)",
+        "rgb(26, 25, 32)",
+    )  # the day sky's and the night sky's ground (the run loads at ?sky=day)
     assert v["start"] == [
         None,
         light_bg,
         "System",
         "#6295d4",
-    ]  # follows the system (light); the stage takes the dark data set
-    assert v["sys_dark"] == [None, dark_bg, "System", "#6295d4"]  # follows the system live
+    ]  # follows the sky (day); the stage takes the dark data set
+    assert v["sys_dark"] == [
+        None,
+        dark_bg,
+        "System",
+        "#6295d4",
+    ]  # a dark device stands for a night sky here: the sky decides, live
     assert (
         v["chosen"] == ["dark", "night", None, dark_bg, "Dark", "#6295d4"]
         and v["sticks"] == dark_bg
@@ -1462,7 +1474,7 @@ def test_theme_persists_one_key_reads_the_legacy_key_follows_the_system_until_ch
         None,
         None,
         "System",
-    ]  # System removes the key and follows the device again
+    ]  # System removes the key and follows the sky again
     assert (
         v["legacy_read"][0] == "light"
         and v["legacy_read"][1] is None

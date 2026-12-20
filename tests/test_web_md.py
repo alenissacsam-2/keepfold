@@ -146,7 +146,10 @@ def _run(
     out = json.loads(r.stdout.strip().splitlines()[-1])
     assert "fatal" not in out, out["fatal"]
     assert out["errors"] == [] and out["csp"] == [], (out["errors"], out["csp"])
-    assert all(u.startswith(f"http://127.0.0.1:{live.port}/") for u in out["urls"]), out["urls"]
+    # a data: URI (the sky glass's inline refraction map) is no request: nothing leaves the origin
+    assert all(u.startswith((f"http://127.0.0.1:{live.port}/", "data:")) for u in out["urls"]), out[
+        "urls"
+    ]
     return out["result"]
 
 

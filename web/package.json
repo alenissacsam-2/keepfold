@@ -9,6 +9,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "test": "node --test \"scripts/*.test.mjs\"",
     "build": "tsc --noEmit && vite build && vite build --mode dash",
     "check": "node scripts/check.mjs",
     "strings": "node scripts/strings.mjs",
