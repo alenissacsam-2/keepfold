@@ -378,7 +378,7 @@ def test_the_home_sources_have_no_html_sink_no_fetch_and_one_markdown_path():
         assert "<style" not in text and 'style="' not in text and not re.search(r"\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket", text), p.name
     assert [p.name for p in files if "from '../md'" in p.read_text(encoding="utf-8")] == ["HomeDock.tsx"]  # the one Markdown path
     # every call to the app goes through the dashboard's one api file
-    assert sorted(p.name for p in files if "from '../api'" in p.read_text(encoding="utf-8")) == ["Asked.tsx", "Exams.tsx", "HomeDock.tsx", "Needs.tsx"]  # Exams is Study's, until Study is rebuilt
+    assert sorted(p.name for p in files if "from '../api'" in p.read_text(encoding="utf-8")) == ["Asked.tsx", "HomeDock.tsx", "Needs.tsx"]
 
 
 # ---- the same data again redraws nothing; a new page lands in place ----
