@@ -270,7 +270,7 @@ const BarBox = () => (
 );
 
 const BLINK_HOLD = 220;
-const FIDGET_HOLD = 700;
+const FIDGET_HOLD = 320;
 
 export default function Mascot({ state, crop = 'full', size = crop === 'eyes' ? 64 : 96, blinkMs }: Props) {
   const ref = useRef<SVGSVGElement>(null);
@@ -343,9 +343,9 @@ export default function Mascot({ state, crop = 'full', size = crop === 'eyes' ? 
       data-crop={crop}
       data-blinking={blink}
       data-mood={live && calm ? (mood ?? undefined) : undefined}
-      data-rest={night && calm ? 'true' : undefined}
-      data-fidget={fidget ? 'true' : undefined}
-      data-paused={awake ? undefined : 'true'}
+      data-rest={(night && calm) || undefined}
+      data-fidget={fidget || undefined}
+      data-paused={!awake || undefined}
       width={size}
       height={eyes ? (size * 3) / 4 : bar ? (size * 162) / 140 : (size * 268) / 190}
       viewBox={eyes ? '186 145 64 48' : bar ? '124 68 140 162' : '100 0 190 268'}

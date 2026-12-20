@@ -171,13 +171,13 @@
 .mascot[data-crop='bar'] .react { transform-origin: 195px 226px; }
 .mascot[data-crop='full'][data-mood='anticipate'] .react, .mascot[data-crop='bar'][data-mood='anticipate'] .react { transform: translateY(-3px) scale(1.02); }
 .mascot[data-crop='full'][data-mood='listen'] .react, .mascot[data-crop='bar'][data-mood='listen'] .react { transform: rotate(-3deg) translateY(-1px); }
-.mascot[data-crop='full'][data-mood='fold'] .react, .mascot[data-crop='bar'][data-mood='fold'] .react { animation: mk-fold 380ms var(--mk-ease) both; }
-.mascot[data-crop='full'][data-fidget='true'] .react, .mascot[data-crop='bar'][data-fidget='true'] .react { animation: mk-fidget 700ms var(--mk-ease) both; }
+.mascot[data-crop='full'][data-mood='fold'] .react, .mascot[data-crop='bar'][data-mood='fold'] .react { animation: mk-fold 280ms var(--mk-ease) both; }
+.mascot[data-crop='full'][data-fidget='true'] .react, .mascot[data-crop='bar'][data-fidget='true'] .react { animation: mk-fidget 300ms var(--mk-ease) both; }
 @keyframes mk-fold { 0% { transform: translateY(-3px) scale(1.02); } 35% { transform: scale(1.05, .88); } 70% { transform: scale(.98, 1.03); } 100% { transform: none; } }
 @keyframes mk-fidget { 0%, 100% { transform: none; } 25% { transform: translateY(-5px) rotate(-2deg); } 55% { transform: translateY(0) rotate(1.5deg); } 80% { transform: rotate(-.6deg); } }
 
 .mascot:not([data-crop='full'])[data-mood='anticipate'] .mk-eye, .mascot:not([data-crop='full'])[data-mood='listen'] .mk-eye { transform: scale(1.2); }
-.mascot:not([data-crop='full'])[data-mood='fold'] .mk-eye { animation: mk-fold-eye 360ms var(--mk-ease) both; }
+.mascot:not([data-crop='full'])[data-mood='fold'] .mk-eye { animation: mk-fold-eye 280ms var(--mk-ease) both; }
 .mascot:not([data-crop='full'])[data-fidget='true'] .mk-eye { animation: mascot-blink 170ms ease-in-out 2; }
 @keyframes mk-fold-eye { 0% { transform: scale(1.2); } 40% { transform: scaleY(.1); } 100% { transform: scaleY(var(--eye-y, 1)); } }
 
@@ -196,7 +196,7 @@
 }
 
 /* the Sound row's three choices (Vault & Settings): the theme choice's pill, three equal columns */
-.sound-choice { grid-template-columns: repeat(3, minmax(76px, 1fr)); }
+.theme-choice.sound-choice { grid-template-columns: repeat(3, minmax(76px, 1fr)); }
 
 /* the #mascot story page */
 .mk-story { padding: 16px; font-size: var(--text-sm); }

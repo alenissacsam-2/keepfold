@@ -12,7 +12,7 @@ const CLICKS = new Set<string>(['tap', 'keep', 'skip', 'voice']);
 const SPOT = '[data-sound]';
 const OFF = ':disabled, [aria-disabled="true"]';
 const ANTICIPATE_MS = 900; // a press that never lands lets go by itself
-const FOLD_MS = 380;
+const FOLD_MS = 300;
 const LISTEN_MS = 1600; // typing stops, the mascot stops listening
 const ERROR_GAP_MS = 600; // a burst of error surfaces is one sound
 
