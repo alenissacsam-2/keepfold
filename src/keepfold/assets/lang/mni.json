@@ -1,0 +1,120 @@
+{
+  "@meta": {
+    "code": "mni",
+    "english": "Manipuri",
+    "name": "ꯃꯤꯇꯩꯂꯣꯟ",
+    "scripts": [
+      "Mtei"
+    ],
+    "status": "machine draft",
+    "reviewed": [],
+    "sources": {
+      "cldr": "49.0.0",
+      "hand": "CLDR 49 holds mni only in Bengali script: the digits are its mtei numbering system, everything else was written by hand from Wiktionary (Manipuri entries), Wikivoyage's Manipuri phrasebook and the Manipuri Wikipedia's titles"
+    }
+  },
+  "script": {
+    "ranges": [
+      "ABC0-ABFF",
+      "AAE0-AAFF"
+    ]
+  },
+  "markers": [
+    "ꯑꯃꯁꯨꯡ",
+    "ꯅꯠꯇꯦ",
+    "ꯃꯍꯥꯛ",
+    "ꯃꯁꯤ",
+    "ꯃꯗꯨ",
+    "ꯑꯁꯤ",
+    "ꯑꯗꯨ",
+    "ꯀꯅꯥ",
+    "ꯀꯔꯤ",
+    "ꯀꯗꯥꯏ",
+    "ꯀꯌꯥ",
+    "ꯀꯔꯝꯅ"
+  ],
+  "stopwords": {
+    "script": [
+      "ꯑꯃꯁꯨꯡ",
+      "ꯑꯁꯤ",
+      "ꯑꯗꯨ",
+      "ꯃꯁꯤ",
+      "ꯃꯗꯨ",
+      "ꯅꯠꯇꯦ",
+      "ꯀꯅꯥ",
+      "ꯀꯔꯤ",
+      "ꯀꯗꯥꯏ",
+      "ꯀꯗꯥꯢꯗ",
+      "ꯀꯌꯥ",
+      "ꯃꯇꯧ",
+      "ꯀꯔꯝꯅ",
+      "ꯃꯍꯥꯛ",
+      "ꯑꯩ"
+    ]
+  },
+  "frames": {
+    "script": [
+      "ꯃꯇꯧ ꯀꯔꯝꯅ",
+      "ꯀꯔꯝꯕ ꯃꯇꯝꯗ"
+    ]
+  },
+  "dates": {
+    "weekdays": [
+      "ꯅꯤꯡꯊꯧꯀꯥꯕ",
+      "ꯂꯩꯕꯥꯛꯄꯣꯛꯄ",
+      "ꯌꯨꯝꯁꯀꯩꯁ",
+      "ꯁꯒꯣꯜꯁꯦꯟ",
+      "ꯏꯔꯥꯏ",
+      "ꯊꯥꯡꯖ",
+      "ꯅꯣꯡꯃꯥꯏꯖꯤꯡ"
+    ],
+    "months": [
+      "ꯖꯥꯅꯨꯋꯥꯔꯤ",
+      "ꯐꯦꯕꯔꯨꯋꯥꯔꯤ",
+      "ꯃꯥꯔꯆ",
+      "ꯑꯦꯄꯔꯤꯜ",
+      "ꯃꯦ",
+      "ꯖꯨꯟ",
+      "ꯖꯨꯂꯥꯏ",
+      "ꯑꯒꯨꯁꯠ",
+      "ꯁꯦꯞꯇꯦꯝꯕꯔ",
+      "ꯑꯣꯛꯇꯣꯕꯔ",
+      "ꯅꯣꯕꯦꯝꯕꯔ",
+      "ꯗꯤꯁꯦꯝꯕꯔ"
+    ],
+    "weekdays_more": [
+      "ꯅꯤꯡꯊꯧꯀꯥꯄ",
+      "ꯂꯩꯄꯥꯛꯄꯣꯛꯄ",
+      "ꯌꯨꯝꯁꯀꯩꯁ",
+      "ꯁꯀꯣꯜꯁꯦꯟ",
+      "ꯏꯔꯥꯢ ꯏꯂꯥꯢ",
+      "ꯊꯥꯡꯆ",
+      "ꯅꯣꯡꯃꯥꯢꯆꯤꯡ ꯅꯣꯡꯃꯥꯢꯖꯤꯡ"
+    ],
+    "today": [
+      "ꯉꯁꯤ"
+    ],
+    "yesterday": [
+      "ꯉꯔꯥꯡ"
+    ],
+    "tomorrow": [
+      "ꯍꯌꯦꯡ"
+    ],
+    "last_week": [
+      "ꯃꯃꯥꯡꯒꯤ ꯆꯌꯣꯜ"
+    ],
+    "this_week": [
+      "ꯍꯟꯗꯛꯀꯤ ꯆꯌꯣꯜ"
+    ],
+    "next": [
+      "ꯃꯊꯪꯒꯤ"
+    ],
+    "last": [
+      "ꯃꯃꯥꯡꯒꯤ"
+    ]
+  },
+  "digits": "꯰꯱꯲꯳꯴꯵꯶꯷꯸꯹",
+  "negators": [
+    "ꯅꯠꯇꯦ"
+  ]
+}

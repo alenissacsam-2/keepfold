@@ -6,7 +6,8 @@ blocks share the ISCII layout (a letter sits at the same offset from its block's
 few per-script overrides: Malayalam's and Gurmukhi's here, Bengali's, Tamil's and Telugu's in
 their language packs (`script.translit`, read through `langpack`); Sinhala, whose block is
 laid out its own way, has a table of its own; Assamese, in Bengali's block, reads on top of
-Bengali's for a page that holds ৰ or ৱ. Text should be
+Bengali's for a page that holds ৰ or ৱ; Meitei Mayek (Manipuri), no Brahmic block, has code of its
+own (`_mtei_latin`). Text should be
 `textnorm.normalize_for_search`ed first (NFC, atomic chillus, one nta form, no nukta). Code
 points, not literals: marks are hard to tell apart.
 """
@@ -92,7 +93,9 @@ _CHILLU = {
 }
 _MCLUSTER = {(0x28, 0x31): "nt", (0x31, 0x31): "tt", (0x19, 0x19): "ng", (0x1E, 0x1E): "nj"}
 VIRAMA, SCHWA = 0x4D, "@"
-INDIC = re.compile("[\u0900-\u0dff]")  # Devanagari to Sinhala: ten whole blocks
+# Devanagari to Sinhala: ten whole blocks; and Meitei Mayek (its letters and signs, not its
+# cheikhei punctuation, digits or unassigned code points)
+INDIC = re.compile("[\u0900-\u0dff\uaae0-\uaaef\uaaf2-\uaaf6\uabc0-\uabea\uabec\uabed]")
 # each block's letters and signs, less its digits and punctuation (the danda U+0964-0970 too)
 _BLOCK_LETTERS = (
     "\u0900-\u0963\u0971-\u097f",
@@ -105,6 +108,7 @@ _BLOCK_LETTERS = (
     "\u0c80-\u0ce3",
     "\u0d00-\u0d63\u0d70-\u0d7f",
     "\u0d80-\u0de5\u0df2\u0df3",  # Sinhala: its own layout, see `_SINH_BLOCK`
+    "\uaae0-\uaaef\uaaf2-\uaaf6\uabc0-\uabea\uabec\uabed",  # Meitei Mayek: see `_mtei_latin`
 )
 _WORD = re.compile("|".join(f"[{r}]+" for r in _BLOCK_LETTERS))
 # `_WORD` tries ten branches at every character, 3x the time on Latin text: `_RUN` finds the
@@ -361,8 +365,72 @@ def _spell(units: list[str], blk: _Block) -> str:
     return latin.replace(SCHWA, blk.schwa) or " "
 
 
+# Meitei Mayek (Manipuri): U+ABC0-ABED and the extension U+AAE0-AAF6, laid out its own way, so
+# it has code of its own. Each consonant letter has an inherent a (ꯀ ka); a vowel sign takes its
+# place (ꯀꯥ kaa); the lonsum letters ꯛ ꯜ ꯝ ꯞ ꯟ ꯠ ꯡ ꯢ close a syllable (k l m p n t ng i) and
+# take no vowel; the nung ꯪ is "ang"; the apun iyek (the virama) kills the inherent a of the
+# letter before it (ꯀ꯭ꯋꯥꯛ kwaak). ꯑ (atiya) carries a bare vowel: ꯑ a, ꯑꯣ o. Letter values and
+# sign names: the Meitei script article of Wikipedia and Wiktionary's `Module:Mtei-translit`
+# (aspirates kh th ph gh bh dh jh as in its table; ꯆ ch, which it writes c; ꯥ aa, its ā). Lay
+# usage, as in Wikivoyage's Manipuri phrasebook: Manipur, Imphal, Kangla, Sagolsen, "Nga-see"
+# (ꯉꯁꯤ ngasi). The nung is "ng" there, where Wiktionary writes ṃ. Wiktionary's ʼ (the glottal
+# onset of ꯑ ꯏ ꯎ) is dropped. shortcut: one reading a letter; Manipuri spells a stop voiced or
+# voiceless by position (ꯂꯩꯄꯥꯛ and ꯂꯩꯕꯥꯛ, both "leibak"; ꯁꯀꯣꯜ and ꯁꯒꯣꯜ), so a Latin
+# spelling with the other one misses: give k g, p b choices as Tamil's க has, if a pack's
+# bench shows it.
+_MT_CONS = dict(
+    zip(
+        [*range(0xABC0, 0xABCE), 0xABD0, *range(0xABD2, 0xABDB), *range(0xAAE2, 0xAAEB)],
+        (
+            "k s l m p n ch t kh ng th w y h ph g jh r b j d gh dh bh ch ny t th d dh n sh sh"
+        ).split(),
+        strict=True,
+    )
+)
+_MT_CONS[0xABD1] = ""  # atiya: the carrier of a vowel
+# letters and signs that end a syllable or stand alone: lonsum k l m p n t ng i, the vowel
+# letters ꯎ ꯏ ꫠ ꫡ, the visarga
+_MT_PLAIN = {
+    **dict(zip(range(0xABDB, 0xABE3), "k l m p n t ng i".split(), strict=True)),
+    0xABCE: "u",
+    0xABCF: "i",
+    0xAAE0: "e",
+    0xAAE1: "o",
+    0xAAF5: "h",
+}
+_MT_SIGNS = {
+    **dict(zip(range(0xABE3, 0xABEB), "o i aa e ou u ei ang".split(), strict=True)),
+    0xAAEB: "ii",
+    0xAAEC: "uu",
+    0xAAED: "aai",
+    0xAAEE: "au",
+    0xAAEF: "au",
+}
+_MT_VIRAMA = (0xABED, 0xAAF6)  # the apun iyek; the lum iyek, anji and repetition marks read nothing
+
+
+def _mtei_latin(word: str) -> str:
+    """One Meitei Mayek word in Latin letters (see above). An a is the inherent vowel of a
+    consonant that no sign, lonsum letter or virama followed; the last one `fold` drops."""
+    out, bare = [], False  # bare: the last letter still has its inherent a
+    for c in map(ord, word):
+        if c in _MT_SIGNS:
+            out.append(_MT_SIGNS[c])
+            bare = False
+        elif c in _MT_VIRAMA:
+            bare = False
+        elif c in _MT_CONS or c in _MT_PLAIN:
+            if bare:
+                out.append("a")
+            out.append(_MT_CONS.get(c) or _MT_PLAIN.get(c, ""))
+            bare = c in _MT_CONS
+    return "".join(out + ["a"] * bare) or " "
+
+
 @functools.lru_cache(maxsize=1 << 16)  # ~1 us a character; a vault repeats its words
 def _latin(w: str, assam: bool = False) -> str:
+    if w[0] > "\u0dff":  # Meitei Mayek: no Brahmic block
+        return _mtei_latin(w)
     base = ord(w[0]) & ~0x7F  # a block is 128 code points
     try:
         blk = _BLOCKS[base]

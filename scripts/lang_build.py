@@ -28,6 +28,8 @@ LANGUAGES = {
     "mai": ("Maithili", ["Deva"], ["0900-097F"]),
     "kok": ("Konkani", ["Deva"], ["0900-097F"]),
     "fa": ("Persian", ["Arab"], ["0600-06FF"]),
+    # mni (Manipuri in Meitei Mayek) is not here: CLDR 49 has it only in Bengali script, so its
+    # pack is written by hand (see the README)
     # Latin-script languages: no `script.ranges` (they would claim the English letters too)
     "sw": ("Swahili", ["Latn"], []),
     "id": ("Indonesian", ["Latn"], []),

@@ -180,3 +180,8 @@
 {"id": "h-ur-06", "q": "ammi ke operation ke baad kitne din qatre daalne hain", "lang": "ur", "script": "roman", "type": "topic", "rel": {"n-ur-006": 2}}
 {"id": "h-ur-07", "q": "پرنسپل صاحب سے کیا دستخط کروانے ہیں", "lang": "ur", "script": "arab", "type": "topic", "rel": {"n-ur-r03": 2}}
 {"id": "h-ur-08", "q": "mess ka jurmana kab lagta hai", "lang": "ur", "script": "roman", "type": "topic", "rel": {"n-ur-r02": 2}}
+{"id": "h-mni-01", "q": "ꯀ꯭ꯔꯤꯀꯦꯠ ꯀꯦꯄ꯭ꯇꯦꯟ ꯀꯔꯤ ꯅꯤ", "lang": "mni", "script": "mtei", "type": "topic", "rel": {"n-mni-007": 2}}
+{"id": "h-mni-02", "q": "ꯕꯥꯡꯛ ꯑꯀꯥꯎꯟꯠꯗꯥ ꯐꯣꯇꯣ ꯀꯌꯥ", "lang": "mni", "script": "mtei", "type": "topic", "rel": {"n-mni-013": 2}}
+{"id": "h-mni-03", "q": "ꯅꯨꯃꯤꯗꯥꯡꯗꯥ ꯏꯂꯦꯛꯇ꯭ꯔꯤꯁꯤꯇꯤ ꯏꯟꯕꯥꯔꯇꯔ", "lang": "mni", "script": "mtei", "type": "topic", "rel": {"n-mni-016": 2}}
+{"id": "h-mni-04", "q": "ꯀꯣꯆꯤꯡ ꯃꯦꯊꯃꯦꯇꯤꯛꯁ ꯐꯤ", "lang": "mni", "script": "mtei", "type": "topic", "rel": {"n-mni-011": 2}}
+{"id": "h-mni-05", "q": "kihom rupee", "lang": "mni", "script": "roman", "type": "topic", "rel": {"n-mni-006": 2}}

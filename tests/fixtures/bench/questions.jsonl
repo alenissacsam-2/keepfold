@@ -576,3 +576,18 @@
 {"id": "q-ur-25", "q": "september 2025 mein mazmoon ki tayyari ke baare mein kya likha", "lang": "ur", "script": "roman", "type": "date", "path": true, "rel": {"n-ur-r04": 2}}
 {"id": "q-ur-26", "q": "scholarship form par kis se dastakhat karwane hain", "lang": "ur", "script": "roman", "type": "topic", "rel": {"n-ur-r03": 2}}
 {"id": "q-ur-27", "q": "dhaba chai", "lang": "ur", "script": "roman", "type": "topic", "rel": {"n-ur-011": 2}}
+{"id": "q-mni-01", "q": "ꯂꯣꯛꯇꯥꯛꯇꯥ ꯕꯁ ꯇꯤꯀꯦꯠ ꯔꯨꯄꯤ ꯀꯌꯥ ꯅꯤ", "lang": "mni", "script": "mtei", "type": "topic", "rel": {"n-mni-005": 2}}
+{"id": "q-mni-02", "q": "ꯍꯣꯁ꯭ꯇꯦꯜ ꯃꯦꯁꯒꯤ ꯐꯤ ꯀꯌꯥ ꯅꯤ", "lang": "mni", "script": "mtei", "type": "topic", "rel": {"n-mni-002": 2}}
+{"id": "q-mni-03", "q": "ꯂꯥꯏꯕ꯭ꯔꯦꯔꯤ ꯀꯥꯔꯗꯗꯥ ꯀꯔꯤ ꯂꯩ", "lang": "mni", "script": "mtei", "type": "topic", "rel": {"n-mni-003": 2}}
+{"id": "q-mni-04", "q": "ꯁ꯭ꯀꯣꯂꯥꯔꯁꯤꯞ ꯐꯣꯔꯝꯒꯤ ꯑꯔꯣꯢꯕ ꯇꯥꯔꯤꯛ ꯀꯔꯤ ꯅꯤ", "lang": "mni", "script": "mtei", "type": "topic", "rel": {"n-mni-004": 2}}
+{"id": "q-mni-05", "q": "ꯐꯤꯖꯤꯛꯁ ꯄ꯭ꯔꯥꯛꯇꯤꯀꯦꯜ ꯑꯦꯛꯁꯥꯝ ꯅꯨꯃꯤꯠ ꯀꯔꯤ ꯅꯤ", "lang": "mni", "script": "mtei", "type": "topic", "rel": {"n-mni-001": 2}}
+{"id": "q-mni-06", "q": "ꯖꯨꯟ 2025 ꯁ꯭ꯀꯣꯂꯥꯔꯁꯤꯞ ꯐꯣꯔꯝ ꯀꯔꯤ ꯅꯤ", "lang": "mni", "script": "mtei", "type": "date", "path": true, "rel": {"n-mni-004": 2}}
+{"id": "q-mni-07", "q": "ꯃꯥꯔꯆ 2025 ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ ꯀꯌꯥ ꯅꯤ", "lang": "mni", "script": "mtei", "type": "date", "path": true, "rel": {"n-mni-008": 2}}
+{"id": "q-mni-08", "q": "ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ", "lang": "mni", "script": "mtei", "type": "title", "rel": {"n-mni-008": 2}}
+{"id": "q-mni-09", "q": "C ꯂꯥꯡꯒꯨꯌꯦꯖ ꯂꯨꯞ ꯀꯔꯤ ꯅꯤ", "lang": "mni", "script": "mtei", "type": "topic", "rel": {"n-mni-014": 2}}
+{"id": "q-mni-10", "q": "ꯑꯦꯛꯁꯥꯝ ꯀꯤꯕ ꯀꯔꯤ ꯅꯤ", "lang": "mni", "script": "mtei", "type": "topic", "rel": {"c-mni-001": 2}}
+{"id": "q-mni-11", "q": "loktak bus ticket", "lang": "mni", "script": "roman", "type": "topic", "rel": {"n-mni-005": 2}}
+{"id": "q-mni-12", "q": "ima keithel singju ngari", "lang": "mni", "script": "roman", "type": "topic", "rel": {"n-mni-006": 2, "n-mni-002": 1}}
+{"id": "q-mni-13", "q": "sajibu cheiraoba", "lang": "mni", "script": "roman", "type": "topic", "rel": {"n-mni-010": 2}}
+{"id": "q-mni-14", "q": "yumsakeisa imphal", "lang": "mni", "script": "roman", "type": "topic", "rel": {"n-mni-012": 2}}
+{"id": "q-mni-15", "q": "kangla thabal chongba", "lang": "mni", "script": "roman", "type": "topic", "rel": {"n-mni-009": 2}}
