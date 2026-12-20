@@ -645,9 +645,9 @@ def _day_of(m, month: dict, t: date) -> date:
 
 class PackWords:
     """Where one rule set reads its words: the script packs together (`code` ""), or the one gated
-    pack `code` (Swahili, Indonesian, Vietnamese; Urdu, Persian; Bhojpuri, Maithili, Konkani),
-    whose rules read a text only when `langpack.engaged` says it is in that language. `before` and
-    `after` bound a word."""
+    pack `code` (Swahili, Indonesian, Vietnamese; Urdu, Persian; Bhojpuri, Maithili, Konkani;
+    Manipuri in Bengali script), whose rules read a text only when `langpack.engaged` says it is in
+    that language. `before` and `after` bound a word."""
 
     def __init__(self, code: str = "") -> None:
         self.code = code
@@ -667,22 +667,33 @@ class PackWords:
         return "".join(rf"(?<!{re.escape(w)}\s)" for w in sorted(self.words("not_after")))
 
     def lists(self, key: str) -> list[tuple[str, ...]]:
-        """The `dates.<key>` list of each pack of this set (`weekdays`, `months`)."""
+        """The `dates.<key>` list of each pack of this set (`weekdays`, `months`). The script packs
+        together hold, of the Manipuri pack, its Meitei Mayek words only; the places stay."""
         got = langpack.per_pack("dates", key, latin=self.code in langpack.latin_codes())
-        gated = langpack.gated_script_codes()
-        return [ws for c, ws in got.items() if c == self.code or not self.code and c not in gated]
+        gated, beng = langpack.gated_script_codes(), langpack.beng_codes()
+        out = []
+        for c, ws in got.items():
+            if c == self.code or not self.code and c not in gated:
+                out.append(ws)
+            elif not self.code and c in beng:
+                out.append(tuple(langpack.ungated(c, w) for w in ws))
+        return out
 
     def indexed(self, key: str) -> dict[str, int]:
         """{name: its place in the `dates.<key>` list (Monday, January: 0)}; a name of a gated
         pack in its own script also as typed (`langpack.typed`)."""
         typed = langpack.typed if self.code in langpack.gated_script_codes() else lambda w: (w,)
         out = {
-            v.casefold(): i for ws in self.lists(key) for i, w in enumerate(ws) for v in typed(w)
+            v.casefold(): i
+            for ws in self.lists(key)
+            for i, w in enumerate(ws)
+            if w
+            for v in typed(w)
         }
-        if key == "weekdays":  # more spellings of the days: one space-joined group a day
+        if key in ("weekdays", "months"):  # more spellings: one space-joined group a day or month
             out |= {
                 v.casefold(): i
-                for ws in self.lists("weekdays_more")
+                for ws in self.lists(f"{key}_more")
                 for i, group in enumerate(ws)
                 for w in group.split()
                 for v in typed(w)
