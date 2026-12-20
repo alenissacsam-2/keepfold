@@ -141,7 +141,7 @@ def _bench_rows() -> list[str]:
 def _digests(rows: list[str]) -> dict[str, str]:
     """A sha1 per changed regex (and `names`, which rests on one) over every row's output."""
     regexes = {
-        "cascade._TOKEN": cascade._TOKEN.findall,
+        "cascade._TOKEN.findall": cascade._TOKEN.findall,
         "cascade._CHAT_WORD": cascade._CHAT_WORD.findall,
         "implicit._UPDATE_WORD": implicit._UPDATE_WORD.findall,
         "forget.WORD": re.compile(matching.WORD + "+").findall,
