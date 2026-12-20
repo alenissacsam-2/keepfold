@@ -114,9 +114,11 @@ FOLD = frozenset(
 )
 # ... and at the top the server-stamped fields and the event's place
 KEEP = FOLD | {"id", "ts", "day", "session", "mode", "source", "schema", "predicted_p", "grader"}
-# letters, digits, and the combining marks of the scripts Keepfold reads (Indic, Arabic, Thai)
+# letters, digits, and the combining marks of the scripts Keepfold reads (Indic with Meitei Mayek,
+# Arabic, Thai)
 _TOK = re.compile(
-    r"[\w\u0300-\u036f\u064b-\u065f\u0900-\u0963\u0966-\u0dff\u0e00-\u0e7f\u200c\u200d\u00ad]+"
+    r"[\w\u0300-\u036f\u064b-\u065f\u0900-\u0963\u0966-\u0dff"
+    r"\uaaeb-\uaaef\uaaf5\uaaf6\uabe3-\uabea\uabec\uabed\u0e00-\u0e7f\u200c\u200d\u00ad]+"
 )
 _SIZED = re.compile(r"([ao])(\d{1,4}):")
 # a page named by id: `[[id]]`, `[[id|label]]`, `[[folder/id#part]]`, `<folder>/<id>(.md)` and
@@ -129,7 +131,7 @@ LINK = re.compile(
 )
 # bump when matching changes (the tokenizer, `_norm`, what an entry covers): the files recorded
 # clean (`clean`) are then looked at again
-REDACT_LOGIC = 2
+REDACT_LOGIC = 3
 RESTAT_S = 2.0  # a vault's ledger is trusted this long in a process (events.RESTAT_S)
 _LEDGER: dict[Path, tuple[float, list[dict]]] = {}
 # ~/.keepfold: {vault folder: [ledger digest, {event file: stat key}]}, the event files this
