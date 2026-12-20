@@ -519,7 +519,7 @@ def test_a_picked_cluster_opens_its_card_draws_arcs_and_refits_the_map_to_the_fr
             ),
             E(
                 "accent",
-                "[...document.querySelectorAll('.k-btn[data-variant=primary]')].map((b) => b.textContent)",
+                "[...document.querySelectorAll('#view-brain .k-btn[data-variant=primary]')].map((b) => b.textContent)",
             ),
             E(
                 "open",

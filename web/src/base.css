@@ -25,15 +25,8 @@ html.theme-flip, html.theme-flip *, html.theme-flip *::before, html.theme-flip *
 .sheet p { margin: 0; max-width: var(--measure); }
 .story { display: flex; flex-wrap: wrap; gap: 12px; }
 
-/* ---- buttons ---- */
-.btn {
-  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box;
-  min-height: 40px; padding: 0 16px; font: inherit; font-weight: 500; cursor: pointer;
-  border: 1px solid transparent; border-radius: var(--radius-control); transition: transform 160ms var(--ease-fold);
-}
-.btn:active { transform: scale(0.97); transition-duration: 80ms; }
-@keyframes btn-spin { to { transform: rotate(360deg); } }
-.hold { overflow: hidden; }
+/* ---- the hold-to-confirm button (a .k-btn that fills while it is held) ---- */
+.hold { position: relative; overflow: hidden; }
 .hold-fill { position: absolute; inset: 0; background: color-mix(in srgb, var(--color-eye) 25%, transparent); transform-origin: left; transform: scaleX(var(--hold, 0)); }
 .hold-label { position: relative; }
 .hold-hint { margin-right: auto; font-size: var(--text-xs); color: var(--color-ink-soft); }
@@ -173,7 +166,6 @@ textarea.inset { display: block; width: 100%; max-width: 72ch; padding: 12px 16p
 .unfold { animation: unfold var(--duration-unfold) var(--ease-fold); }
 /* this rule comes after xray.css's own reduced-motion `.unfold { animation: none }` in the bundle, so it must drop its animation itself */
 @media (prefers-reduced-motion: reduce) { .unfold { animation: none; } }
-.btn[disabled] { opacity: 0.5; cursor: not-allowed; }
 
 /* ---- shared by page bodies that are still the old ones (each goes when its page is rebuilt on shell/ and kit/) ---- */
 /* the segmented choice (the Sound row in vault.tsx): one pill glides to the chosen option */

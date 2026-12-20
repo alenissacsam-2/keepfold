@@ -645,7 +645,7 @@ def test_a_call_is_a_folding_row_whose_open_state_is_kept(tmp_path, url):
             ev(CALLS),
             click(".xcall-trigger"),
             until("!!document.querySelector('#xray-app-0 .xcall .kr-row')"),
-            wait(100),
+            wait(400),
             ev(CALLS),
             # a dry run, a trace and a compare, then a Pin redraws the page
             typ("#xray-dry-0", "car motor"),

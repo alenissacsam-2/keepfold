@@ -1793,3 +1793,35 @@ def test_screenshots_of_the_status_overlays(tmp_path, url):
         ]
     out = page(tmp_path, url, setup(p), steps)
     clean(out)
+
+
+# ---- Help (the Vault & Settings home): the commands table keeps an escaped pipe and every cell is text ----
+
+HELP_MD = "Read this first.\n| Command | What it does |\n|---|---|\n| `/keepfold review` | Review what is due |\n| `/keepfold log assessment\\|result` | Records a result |\n| `plain` | Not a command |\n"
+HELP_WORDS = "| Term | Meaning |\n|---|---|\n| **Fold** | A saved page <img src=x onerror=window.__pwn=1> [[notes/series]] |\n"
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_help_shows_a_cell_with_an_escaped_pipe_as_one_pipe_and_every_cell_as_text(tmp_path, url):
+    """Ported from the old Help tab: `a\\|b` in a commands cell is one cell holding `a|b`; the glossary's markup is text."""
+    home = {"help": {"commands_md": HELP_MD, "glossary_md": HELP_WORDS}}
+    out = run_page(
+        tmp_path,
+        url + "#settings",
+        [
+            READY,
+            ev("window.__stub['/api/home'] = " + json.dumps(home) + "; 0"),
+            click("#settings-help .st-foldtrigger"),
+            until("!!document.querySelector('#settings-help dt code')", 6000),
+            ev("[...document.querySelectorAll('#settings-help dt code')].map((c) => c.textContent)"),
+            ev("[...document.querySelectorAll('#settings-help dd')].map((d) => d.textContent)"),
+            ev("[document.querySelectorAll('#settings-help img, #settings-help script, #settings-help a').length, typeof window.__pwn]"),
+        ],
+        init=[STUB],
+    )
+    clean(out)
+    cmds, texts, bad = out["vals"][-3:]
+    assert cmds == ["/keepfold review", "/keepfold log assessment|result"]  # the plain row is no command
+    assert texts == ["Review what is due", "Records a result", "A saved page <img src=x onerror=window.__pwn=1> [[notes/series]]"]
+    assert bad == [0, "undefined"]

@@ -122,7 +122,7 @@ pre.st-well, textarea.st-well { display: block; width: 100%; max-width: 72ch; fo
 .sh-group ul { margin: 0; padding: 0; list-style: none; }
 .sh-link { box-sizing: border-box; display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 8px 12px; border-radius: 16px; color: var(--tx); text-decoration: none; transition: transform var(--duration-press) var(--ease-fold); }
 .sh-link:hover { background: var(--fill); }
-.sh-link:active { transform: scale(0.98); transition-duration: 80ms; }
+.sh-link:active { transform: scale(0.97); transition-duration: 80ms; }
 .sh-link > svg { flex: none; color: var(--tx2); }
 .sh-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .sh-title { font-weight: 560; }

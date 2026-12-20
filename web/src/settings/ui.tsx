@@ -223,10 +223,10 @@ export function Lit({ children }: { children: ReactNode }) {
 
 /** The words of a stepper that cross-fade when they change. */
 export function StepText({ label, current }: { label: string; current?: boolean }) {
-  const was = useRef(label); // the first words show at once; only a change fades in
-  const changed = was.current !== label;
-  was.current = label;
-  return <span key={label} className={'st-steptext' + (changed ? ' st-in-fade' : '')} aria-current={current ? 'step' : undefined}>{label}</span>;
+  const was = useRef(label); // the first words show at once; every later words fade in (the key remounts the span, which replays it)
+  const faded = useRef(false); // sticky: a re-render with the same words must not drop the class and cut the fade short
+  if (was.current !== label) { was.current = label; faded.current = true; }
+  return <span key={label} className={'st-steptext' + (faded.current ? ' st-in-fade' : '')} aria-current={current ? 'step' : undefined}>{label}</span>;
 }
 
 /** Stepped progress: a track cut into `total` segments, the first `done` filled. role=progressbar, its words are the valuetext. */

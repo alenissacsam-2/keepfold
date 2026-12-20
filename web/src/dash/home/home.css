@@ -8,7 +8,7 @@
 .hm-muted { color: var(--tx2); }
 .hm-when { margin: 2px 0 0; font-size: 12.5px; font-stretch: var(--w-data); color: var(--tx2); }
 .hm-foot { margin-top: auto; padding-top: 14px; }
-.hm-wide { width: 100%; }
+.hm-wide { width: 100%; height: auto; min-height: 44px; padding-block: 8px; flex-wrap: wrap; white-space: normal; }  /* a longer language wraps the button instead of spilling past the tile */
 /* a title that opens a page: text, with a hit area of 40 px that does not move the layout */
 .hm-open { display: block; max-width: 100%; margin: -8px 0; padding: 8px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; overflow-wrap: anywhere; }
 .hm-open:hover { text-decoration: underline; text-underline-offset: 3px; }

@@ -128,10 +128,10 @@ def connect_controls():
         "/api/privacy": {"ok": True},
         "/api/profiles": {"profiles": {}},
     }
-    apply_ = "#connect-apps .board-band"
+    apply_ = "#connect-apps .st-head"
     return slow, [
         box(
-            "#connect-apps .cn-t[data-id=lmstudio] > .srow [role=checkbox]", None
+            "#connect-apps .cn-t[data-id=lmstudio] > .kr-row [role=checkbox]", None
         ),  # an app's box only chooses: Apply saves it
         btn(apply_, "Apply…", "/api/connect/plan"),
         btn(".dialog", "Apply", "/api/connect/apply", dialog=True),
@@ -176,7 +176,7 @@ def about_controls():
             "Save",
             "/api/about/goal",
             {"op": "revise", "id": "g1", "text": "Clear the GATE exam by Feb 2027"},
-            run("document.querySelector('#about-goals .btn-quiet').click(); 0"),
+            run("[...document.querySelectorAll('#about-goals button')].find((b) => b.textContent === 'Edit').click(); 0"),
         ),
         btn("#about-goals", "Retire", "/api/about/goal", {"op": "retire", "id": "g1"}),
         btn("#about-playbooks", "Copy ticked playbooks", "/api/playbooks/copy", {"id": "p1"}),

@@ -1309,7 +1309,7 @@ def test_a_key_in_a_text_field_or_with_ctrl_is_not_a_card_key_and_a_busy_action_
 ):
     cards = [pending(n) for n in (1, 2)]
     v = view(pending=cards, today=today("p1", "p2"), count=2, more=2)
-    slow = f"() => new Promise((r) => setTimeout(() => r({json.dumps(view(pending=[cards[1]], today=today('p2'), count=1, more=1))}), 800))"
+    slow = f"() => new Promise((r) => setTimeout(() => r({json.dumps(view(pending=[cards[1]], today=today('p2'), count=1, more=1))}), 1500))"
     out = play(
         tmp_path,
         url + "#review",

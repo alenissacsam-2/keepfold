@@ -401,7 +401,7 @@ def test_apply_posts_the_plan_with_every_box_confirms_the_exact_files_then_runs_
             click("#connect-apps .st-head .k-btn[data-variant=primary]"),
             until(DIALOG_OPEN),
             ev(
-                "[document.querySelector('.dialog-title').textContent, document.querySelector('.dialog-body .soft').textContent, document.querySelector('.dialog-body .cn-chg').tabIndex, document.activeElement.id, [...document.querySelectorAll('.dialog-body .cn-chg li')].map((l) => [...l.children].map((c) => c.textContent)), [...document.querySelectorAll('.dialog-actions .btn')].map((b) => b.textContent)]"
+                "[document.querySelector('.dialog-title').textContent, document.querySelector('.dialog-body .soft').textContent, document.querySelector('.dialog-body .cn-chg').tabIndex, document.activeElement.id, [...document.querySelectorAll('.dialog-body .cn-chg li')].map((l) => [...l.children].map((c) => c.textContent)), [...document.querySelectorAll('.dialog-actions .k-btn')].map((b) => b.textContent)]"
             ),
             ev(
                 "(() => { const l = document.querySelector('.cn-chg'), s = getComputedStyle(l); return [l.getBoundingClientRect().height <= innerHeight * 0.5 + 1, s.overflowY, s.maxHeight, getComputedStyle(l.querySelector('code')).fontFamily]; })()"
@@ -561,7 +561,7 @@ def test_undo_opens_on_cancel_lists_the_files_to_restore_sends_only_the_id_and_s
             click(UNDO_BTN),
             until(DIALOG_OPEN),
             ev(
-                "[document.querySelector('.dialog-title').textContent, document.querySelector('.dialog-body .soft').textContent, document.activeElement.id, [...document.querySelectorAll('.dialog-body .cn-chg li')].map((l) => [...l.children].map((c) => c.textContent)), [...document.querySelectorAll('.dialog-actions .btn')].map((b) => [b.textContent, b.className.includes('hold')]), !!document.querySelector('.hold-hint')]"
+                "[document.querySelector('.dialog-title').textContent, document.querySelector('.dialog-body .soft').textContent, document.activeElement.id, [...document.querySelectorAll('.dialog-body .cn-chg li')].map((l) => [...l.children].map((c) => c.textContent)), [...document.querySelectorAll('.dialog-actions .k-btn')].map((b) => [b.textContent, b.className.includes('hold')]), !!document.querySelector('.hold-hint')]"
             ),
             key("Escape", "Escape", 27),
             until_skip(

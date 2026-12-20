@@ -222,7 +222,7 @@ def test_every_dashboard_tab_and_its_palette_is_bracketed_and_fits(tmp_path, liv
     out = run_page(
         tmp_path, f"http://127.0.0.1:{live.port}/?t={live.token}", steps, init=init(), limit=240
     )
-    report(out, (250, 100, 10))  # three places now, not eight: fewer texts to see
+    report(out, (120, 80, 10))  # three places and the palette, not eight tabs: fewer texts to see
 
 
 def test_quick_capture_is_bracketed_and_fits(tmp_path, live, pseudo):

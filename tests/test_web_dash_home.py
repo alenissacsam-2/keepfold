@@ -1,6 +1,6 @@
 # ruff: noqa: E501, F811
 """The shared stubs and fixture data of the dashboard's Home tests: a rich home, the answers of a quiet app (`APP`), a
-snapshot, and the chat stream. The tests themselves are test_web_dash_home_v4.py and test_web_dash_home_dock.py;
+snapshot, and the chat stream. The tests themselves are test_web_dash_home_tiles.py and test_web_dash_home_dock.py;
 the Study, Library and cutover tests import these helpers too."""
 
 import json
