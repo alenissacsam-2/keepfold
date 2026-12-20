@@ -36,6 +36,7 @@ KEYS = {
     "as_of",
     "day",
     "plans",
+    "subjects",
     "counts",
     "today",
     "plan_cleared",
