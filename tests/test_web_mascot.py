@@ -232,7 +232,7 @@ def test_the_mascot_css_stays_within_its_palette_and_animates_no_layout():
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_each_state_renders_its_own_pose_in_both_crops_and_themes(tmp_path, live):
-    out = _story(tmp_path, f"http://127.0.0.1:{live.port}/manage?t={live.token}#mascot")
+    out = _story(tmp_path, f"http://127.0.0.1:{live.port}/manage?t={live.token}&sky=day#mascot")
     assert out["errors"] == [] and out["csp"] == [] and out["styleEls"] == 0  # next.css is a file
     cells = out["cells"]
     assert len(cells) == 5 * 2 * 2  # states x crops x themes
@@ -384,7 +384,7 @@ def test_normal_motion_blinks_breathes_and_animates_under_the_app_csp(tmp_path, 
     )
     out = _story(
         tmp_path,
-        f"http://127.0.0.1:{live.port}/manage?t={live.token}#mascot-fast",
+        f"http://127.0.0.1:{live.port}/manage?t={live.token}&sky=day#mascot-fast",
         reduced=False,
         wait=1500,
         steps=[{"ev": breath}],
@@ -441,7 +441,8 @@ KEEP_BUTTON = (
 
 
 def _page(live) -> str:
-    return f"http://127.0.0.1:{live.port}/manage?t={live.token}#mascot-fast"
+    # the day sky, whatever the clock says: after dusk the mascot rests and a tap stretches
+    return f"http://127.0.0.1:{live.port}/manage?t={live.token}&sky=day#mascot-fast"
 
 
 @pytest.mark.slow
@@ -943,7 +944,7 @@ def test_a_tap_on_the_mascot_plays_the_tap_sound_unless_the_mode_is_off(tmp_path
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_the_shots_page_shows_every_state_and_reaction_in_both_themes(tmp_path, live):
-    url = f"http://127.0.0.1:{live.port}/manage?t={live.token}#mascot-shots-still"
+    url = f"http://127.0.0.1:{live.port}/manage?t={live.token}&sky=day#mascot-shots-still"
     names = (
         "[...document.querySelectorAll('.mk-panel')]"
         ".map((p) => [...p.querySelectorAll('[data-cell]')].map((c) => c.dataset.cell))"
