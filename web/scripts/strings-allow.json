@@ -10,7 +10,8 @@
     "Dash shell, Home and Library (E7): class names and ids (view-, tab-, h-, num-roll, hrow, hfoot, rdot, library, step-ttl), the tabpanel role, aria-current true, the shell commands /keepfold about and /keepfold mock (commands are never translated), the settings routes, and the mascot states recall and wake are codes, not shown text.",
     "Brand and file names as a prop label (Q1: Ollama, LM Studio, LM Studio server, Keepfold, keepfold-skill.zip) stay as written in every language.",
     "Sentences outside JSX that are not shown text (Q1, --prose): SVG path data, key name lists, the pasted prompts for AI apps (English is the contract), job names the server sends and the page compares, the server's own brain legend (compared, then worded), the palette verb Go to and Switch space (group keys), and the brand names Google Gemini and LM Studio.",
-    "Logo (G19): the brand name Keepfold as the mark's label stays as written in every language, and the SVG transform string translate({} {}) scale({}) is geometry, not shown text."
+    "Logo (G19): the brand name Keepfold as the mark's label stays as written in every language, and the SVG transform string translate({} {}) scale({}) is geometry, not shown text.",
+    "Mascot (lively pass): the lid tab's SVG path, the clip-path url(#{}) built from an id, data-mood=listen and the story's crop=full are attribute values, not shown text."
   ],
   "*": [
     "page",
@@ -48,7 +49,10 @@
     "M197 178Q203 170 209 177",
     "M232 168Q238 160 244 166",
     "M197 176Q203 182 209 174",
-    "M232 166Q238 171 244 163"
+    "M232 166Q238 171 244 163",
+    "M175 125L204 118V131L182 147Z",
+    "url(#{})",
+    "listen"
   ],
   "src/MoreSheet.tsx": [
     "more-{}"
@@ -310,5 +314,8 @@
   "src/setup/life.ts": [
     "Importing past history",
     "Processing browsing"
+  ],
+  "src/MascotStory.tsx": [
+    "full"
   ]
 }

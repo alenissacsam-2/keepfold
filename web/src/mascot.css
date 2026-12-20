@@ -58,14 +58,14 @@
 .mk-pet:focus-visible { outline: 2px solid var(--focus-ring, currentColor); outline-offset: 4px; }
 
 /* Numbers the stance and a hop share, so the shadow, the legs and the body always agree:
-   --h is how high a hop has lifted the box (the shadow shrinks and fades with it, the legs tuck in),
-   --splay turns the legs out from their hips, --fold shortens them, --sink lowers the body onto them.
+   --mk-hop is how high a hop has lifted the box (the shadow shrinks and fades with it, the legs tuck in),
+   --mk-splay turns the legs out from their hips, --mk-fold shortens them, --mk-sink lowers the body onto them.
    They are registered so the stance eases between rest, sleep and standing instead of snapping. */
-@property --h { syntax: '<number>'; inherits: true; initial-value: 0; }
-@property --splay { syntax: '<number>'; inherits: true; initial-value: 0; }
-@property --fold { syntax: '<number>'; inherits: true; initial-value: 1; }
-@property --sink { syntax: '<number>'; inherits: true; initial-value: 0; }
-.mascot[data-crop='full'] { transition: --splay 280ms var(--mk-ease), --fold 280ms var(--mk-ease), --sink 280ms var(--mk-ease); }
+@property --mk-hop { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --mk-splay { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --mk-fold { syntax: '<number>'; inherits: true; initial-value: 1; }
+@property --mk-sink { syntax: '<number>'; inherits: true; initial-value: 0; }
+.mascot[data-crop='full'] { transition: --mk-splay 280ms var(--mk-ease), --mk-fold 280ms var(--mk-ease), --mk-sink 280ms var(--mk-ease); }
 
 /* ---- the eyes-only crop (rail, top bar, capture): the box's ink face with its two eyes. A blink is the
    one JS-timed event; wake, recall and saving run as CSS. ---- */
@@ -111,15 +111,15 @@
 .mascot .pop { transform-origin: 50% 100%; }
 .mascot .leg-l, .mascot .leg-m, .mascot .leg-r { transform-box: fill-box; transform-origin: 50% 0; }
 
-/* the stance: the rig lifts with a hop (--h), the body sinks onto folded legs (--sink), the legs turn out and shorten */
-.mascot .rig { translate: 0 calc(var(--h) * -1px); }
-.mascot .body { translate: 0 calc(var(--sink) * 1px); }
-.mascot .legs path { scale: 1 var(--fold); }
-.mascot .leg-l { rotate: calc((var(--splay) - var(--h) * .6) * 1deg); }
-.mascot .leg-r { rotate: calc((var(--h) * .6 - var(--splay)) * 1deg); }
-.mascot .shadow { filter: blur(2px); opacity: calc(1 - var(--h) * .03); } /* a soft ground shadow is all the mascot stands on: it shrinks and fades as a hop lifts the box, spreads as the body sinks */
-.mascot .shadow { scale: calc(1 - var(--h) * .018 + var(--sink) * .004) 1; }
-.mascot .z1, .mascot .z2 { translate: 0 calc(var(--sink) * .8px); }
+/* the stance: the rig lifts with a hop (--mk-hop), the body sinks onto folded legs (--mk-sink), the legs turn out and shorten */
+.mascot .rig { translate: 0 calc(var(--mk-hop) * -1px); }
+.mascot .body { translate: 0 calc(var(--mk-sink) * 1px); }
+.mascot .legs path { scale: 1 var(--mk-fold); }
+.mascot .leg-l { rotate: calc((var(--mk-splay) - var(--mk-hop) * .6) * 1deg); }
+.mascot .leg-r { rotate: calc((var(--mk-hop) * .6 - var(--mk-splay)) * 1deg); }
+.mascot .shadow { filter: blur(2px); opacity: calc(1 - var(--mk-hop) * .03); } /* a soft ground shadow is all the mascot stands on: it shrinks and fades as a hop lifts the box, spreads as the body sinks */
+.mascot .shadow { scale: calc(1 - var(--mk-hop) * .018 + var(--mk-sink) * .004) 1; }
+.mascot .z1, .mascot .z2 { translate: 0 calc(var(--mk-sink) * .8px); }
 /* the Zzz are ink: on the dark ground they take the eyes' tone */
 [data-theme="dark"] .mascot :is(.z1, .z2) { stroke: var(--mk-eye); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mascot :is(.z1, .z2) { stroke: var(--mk-eye); } }
@@ -173,7 +173,7 @@
 .mascot[data-state='saving'] .shadow{animation:mk-s-shadow 4s infinite 0s ease-in-out}
 @keyframes mk-s-shadow{0%,30%,44%,74%,100%{transform:none}8%,50%{transform:scaleX(1.07)}18%{transform:scaleX(.95)}59%{transform:scale(.7)}66%{transform:scaleX(1.12)}}
 .mascot[data-state='saving'] .act{animation:mk-s-splay 4s infinite 0s ease-in-out}
-@keyframes mk-s-splay{0%,44%,58%,100%{--splay:0}50%{--splay:9}}
+@keyframes mk-s-splay{0%,44%,58%,100%{--mk-splay:0}50%{--mk-splay:9}}
 .mascot[data-state='saving'] .leg-l{animation:mk-s-tuck-l 4s infinite 0s ease-in-out}
 .mascot[data-state='saving'] .leg-r{animation:mk-s-tuck-r 4s infinite 0s ease-in-out}
 .mascot[data-state='saving'] .leg-m{animation:mk-s-tuck-m 4s infinite 0s ease-in-out}
@@ -255,9 +255,9 @@
 /* ---- resting and sleeping are stances (static, they ease in 280 ms): at night the awake box crouches, legs half
    folded and turned out, the body lower, the eyes half open, the breath slower; asleep it sits on its belly, legs folded
    away, lid flush, breathing slower still. A tap at night stands it up for a stretch. ---- */
-.mascot[data-state='idle'][data-rest='true'] { --sink: 12; --splay: 26; --fold: .92; --breath-ms: 6000ms; }
+.mascot[data-state='idle'][data-rest='true'] { --mk-sink: 12; --mk-splay: 26; --mk-fold: .92; --breath-ms: 6000ms; }
 
-.mascot[data-state='sleep'] { --sink: 30; --splay: 72; --fold: .4; }
+.mascot[data-state='sleep'] { --mk-sink: 30; --mk-splay: 72; --mk-fold: .4; }
 .mascot[data-state='sleep'] .breath { animation: mk-breath 7000ms ease-in-out 1s infinite; }
 
 /* ---- a press: it squishes from its feet and its eyes squeeze; a release plays one of the reactions below ---- */
@@ -270,7 +270,7 @@
    tongue; at night it stands for a stretch; a kept thing (or a drop an existing zone took) is a chomp ---- */
 .mascot[data-react='hop'] .act { animation: mk-hop-sq 420ms var(--mk-ease) both, mk-hop-h 420ms linear both; }
 @keyframes mk-hop-sq { 0% { transform: scale(1.08, .9); } 14% { transform: scale(.95, 1.07); } 30% { transform: scale(.98, 1.03); } 52% { transform: scale(1.06, .93); } 72% { transform: scale(.99, 1.01); } 100% { transform: none; } }
-@keyframes mk-hop-h { 0% { --h: 0; animation-timing-function: cubic-bezier(.2, .7, .4, 1); } 34% { --h: 16; animation-timing-function: cubic-bezier(.6, 0, .8, .4); } 62%, 100% { --h: 0; } }
+@keyframes mk-hop-h { 0% { --mk-hop: 0; animation-timing-function: cubic-bezier(.2, .7, .4, 1); } 34% { --mk-hop: 16; animation-timing-function: cubic-bezier(.6, 0, .8, .4); } 62%, 100% { --mk-hop: 0; } }
 .mascot[data-react='hop'] .lidg { animation: mk-clap 260ms cubic-bezier(.3, .7, .2, 1) both; }
 @keyframes mk-clap { 30% { transform: matrix(1, -.0951, 0, .6296, 0, 0); } 58% { transform: matrix(1, 0, 0, 1, 0, 0); } 74% { transform: matrix(1, -.0256, 0, .9003, 0, 0); } }
 .mascot[data-react='hop'] .pop { animation: mk-pop 360ms var(--mk-ease) both; }
@@ -289,16 +289,16 @@
 }
 .mascot[data-react='flustered'] .tab { opacity: 1; translate: 3px 9px; transition: opacity 120ms linear, translate 200ms var(--mk-spring); }
 .mascot[data-react='flustered'] .eye { scale: 1.3; }
-.mascot[data-react='flustered'] { --splay: 6; }
+.mascot[data-react='flustered'] { --mk-splay: 6; }
 
 .mascot[data-react='stretch'] .act { animation: mk-stretch 1600ms var(--mk-ease) both; }
 @keyframes mk-stretch { 0% { transform: none; } 22%, 60% { transform: scale(.97, 1.07); } 78% { transform: scale(1.03, .97); } 100% { transform: none; } }
 .mascot[data-react='stretch'] .lidg { animation: mk-yawn-lid 1600ms ease-in-out both; }
-.mascot[data-state='idle'][data-rest='true'][data-react='stretch'] { --sink: 0; --splay: 0; --fold: 1; --eye-y: 1; }
+.mascot[data-state='idle'][data-rest='true'][data-react='stretch'] { --mk-sink: 0; --mk-splay: 0; --mk-fold: 1; --eye-y: 1; }
 
 .mascot[data-react='chomp'] .act { animation: mk-chomp 1100ms var(--mk-ease) both, mk-chomp-legs 1100ms ease-in-out both; }
 @keyframes mk-chomp { 0% { transform: none; } 12% { transform: scale(1.03, .95); } 34% { transform: translateY(2.5px) scale(1.07, .9); } 46% { transform: scale(.97, 1.05); } 62% { transform: none; } }
-@keyframes mk-chomp-legs { 0%, 28%, 52%, 100% { --splay: 0; } 36% { --splay: 9; } }
+@keyframes mk-chomp-legs { 0%, 28%, 52%, 100% { --mk-splay: 0; } 36% { --mk-splay: 9; } }
 .mascot[data-react='chomp'] .lidg { animation: mk-chomp-lid 1100ms cubic-bezier(.3, .7, .2, 1) both; }
 @keyframes mk-chomp-lid { 0%, 8% { transform: matrix(1, -.0402, 0, .8433, 0, 0); } 14%, 26% { transform: matrix(1, -.1317, 0, .4871, 0, 0); } 36% { transform: matrix(1, 0, 0, 1, 0, 0); } 44% { transform: matrix(1, -.0402, 0, .8433, 0, 0); } 52% { transform: matrix(1, 0, 0, 1, 0, 0); } }
 
@@ -332,7 +332,7 @@
 
 /* ---- the hungry box: a drag carrying text, a link or files is over the window. The eyes lock on it, the box leans onto
    its front legs, the lid pops wide. It lets go when the drag leaves. ---- */
-.mascot[data-hungry='true'] { --ear: 18; --splay: 5; --fold: .96; }
+.mascot[data-hungry='true'] { --ear: 18; --mk-splay: 5; --mk-fold: .96; }
 .mascot[data-hungry='true'] .eye { scale: 1.2; }
 .mascot[data-hungry='true'][data-crop='full'] .act { transform: scale(1.03, .97); }
 
