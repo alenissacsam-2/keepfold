@@ -1,4 +1,5 @@
 import { initGlass } from './glass';
+import { startReactions } from './reactions';
 import { startSky } from './solar'; // first: it reads ?sky= before the app cleans the address bar
 import { CSPProvider } from '@base-ui/react/csp-provider';
 import { LazyMotion, domMax } from 'motion/react';
@@ -18,6 +19,7 @@ import './glass.css'; // last: it lays the glass material over the sheets, the d
 applyTheme(); // before the first paint, so a chosen theme never flashes the other one
 startSky(); // the sky layers and html[data-sky]; after applyTheme, which a chosen theme overrides the sun with
 initGlass(); // Tier 2 glass in Chromium
+startReactions(); // sounds and mascot moods, from data-sound and data-dock
 
 // #mascot and #md are story pages (no key, no fetch); every other address is the app. The
 // app CSP has no unsafe-inline: Base UI renders no style element (disableStyleElements) and motion is

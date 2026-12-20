@@ -1,4 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { mascotAwake, useFidget, useMood } from './eyes';
+import { BLINK_MS, FIDGET_MS, REST_BLINK_MS, gaze, wait } from './mascotmath';
 import './mascot.css';
 
 export type MascotState = 'idle' | 'wake' | 'saving' | 'recall' | 'sleep';
@@ -7,7 +9,7 @@ type Props = {
   crop?: 'full' | 'eyes' | 'bar';
   /** width in px: the full crop keeps the art's ratio, the eyes crop is 4:3 (64 x 48 at 64), the bar crop is the legless box (140:162) */
   size?: number;
-  /** the idle blink waits a random time in this range (ms); the test shortens it */
+  /** the calm blink waits a random time in this range (ms; 5-8 s, and slower at night); the test shortens it */
   blinkMs?: [number, number];
 };
 
@@ -49,6 +51,68 @@ function eyesPose(state: MascotState) {
     case 'saving': return <Arcs d={HAPPY} />;
     default: return <Eyes />;
   }
+}
+
+// ---- the six states. Calm idle (the blink), curious gaze (the eyes follow the pointer), anticipate and fold
+// (a keep), listening (typing or voice) and the opt-in fidget are driven here; circadian rest follows the sky.
+// Wake, saving, recall and sleep stay the owner's CSS poses. Nothing runs, no timer and no frame, while the
+// mascot is off-screen, the page is hidden, the window has no focus, or the user asked for reduced motion. ----
+
+/** True while the mascot can be seen and the window is in use: on screen, page shown, window focused. */
+function useAwake(ref: RefObject<SVGSVGElement | null>) {
+  const [seen, setSeen] = useState(true); // true until the observer says otherwise: the first frame is not a pause
+  const [shown, setShown] = useState(() => !document.hidden);
+  const [focused, setFocused] = useState(true);
+  useEffect(() => {
+    const el = ref.current;
+    const io = el && typeof IntersectionObserver === 'function' ? new IntersectionObserver((es) => setSeen(es[es.length - 1].isIntersecting)) : null;
+    if (el) io?.observe(el);
+    const vis = () => setShown(!document.hidden);
+    const on = () => setFocused(true), off = () => setFocused(false);
+    document.addEventListener('visibilitychange', vis);
+    addEventListener('focus', on);
+    addEventListener('blur', off);
+    return () => {
+      io?.disconnect();
+      document.removeEventListener('visibilitychange', vis);
+      removeEventListener('focus', on);
+      removeEventListener('blur', off);
+    };
+  }, [ref]);
+  return seen && shown && focused;
+}
+
+/** The sky is in its night phase (solar.ts sets html[data-sky]). */
+function useNight() {
+  const html = document.documentElement;
+  const [night, setNight] = useState(() => html.dataset.sky === 'night');
+  useEffect(() => {
+    const f = () => setNight(html.dataset.sky === 'night');
+    f();
+    const mo = new MutationObserver(f);
+    mo.observe(html, { attributes: true, attributeFilter: ['data-sky'] });
+    return () => mo.disconnect();
+  }, [html]);
+  return night;
+}
+
+/** Run `fire` after a random wait in `range`, then again, until cleaned up. */
+function useRandomTimer(on: boolean, range: [number, number], fire: () => void) {
+  const [lo, hi] = range;
+  const act = useRef(fire);
+  act.current = fire;
+  useEffect(() => {
+    if (!on) return undefined;
+    let t = 0;
+    const next = () => {
+      t = window.setTimeout(() => {
+        act.current();
+        next();
+      }, wait([lo, hi]));
+    };
+    next();
+    return () => clearTimeout(t);
+  }, [on, lo, hi]);
 }
 
 const Legs = () => (
@@ -205,56 +269,106 @@ const BarBox = () => (
   </>
 );
 
-export default function Mascot({ state, crop = 'full', size = crop === 'eyes' ? 64 : 96, blinkMs = [6000, 9000] }: Props) {
+const BLINK_HOLD = 220;
+const FIDGET_HOLD = 700;
+
+export default function Mascot({ state, crop = 'full', size = crop === 'eyes' ? 64 : 96, blinkMs }: Props) {
+  const ref = useRef<SVGSVGElement>(null);
   const reduced = useReducedMotion();
+  const awake = useAwake(ref);
+  const night = useNight();
+  const fidgets = useFidget();
+  const mood = useMood();
   const [blink, setBlink] = useState(false);
-  const [lo, hi] = blinkMs;
+  const [fidget, setFidget] = useState(false);
+  const live = awake && !reduced; // a still face when false: no timer, no listener, no frame
+  const calm = state === 'idle';
+  const range = blinkMs ?? (night ? REST_BLINK_MS : BLINK_MS);
+
+  useEffect(() => {
+    if (!awake) return undefined;
+    mascotAwake(1);
+    return () => mascotAwake(-1);
+  }, [awake]);
+
+  // calm idle: the full box idles in CSS (it sleeps and peeks), so only the eye crops blink
   useEffect(() => {
     setBlink(false);
-    if (state !== 'idle' || reduced || crop === 'full') return; // the full box idles in CSS (it sleeps and peeks)
-    let t = 0;
-    const wait = () => {
-      t = window.setTimeout(() => {
-        setBlink(true);
-        t = window.setTimeout(() => {
-          setBlink(false);
-          wait();
-        }, 220);
-      }, lo + Math.random() * (hi - lo));
+  }, [state, live]);
+  useRandomTimer(live && calm && crop !== 'full', range, () => {
+    setBlink(true);
+    window.setTimeout(() => setBlink(false), BLINK_HOLD);
+  });
+
+  // opt-in fidget: now and then a small move, only when the learner asked for it
+  useRandomTimer(live && calm && fidgets, FIDGET_MS, () => {
+    setFidget(true);
+    window.setTimeout(() => setFidget(false), FIDGET_HOLD);
+  });
+
+  // curious gaze: the eyes lean toward the pointer, one frame at a time, within a small cap
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !live || (state !== 'idle' && state !== 'wake')) return undefined;
+    let frame = 0, px = 0, py = 0;
+    const look = () => {
+      frame = 0;
+      const r = el.getBoundingClientRect();
+      const [x, y] = gaze(px - (r.left + r.width / 2), py - (r.top + r.height / 2));
+      el.style.setProperty('--gx', x.toFixed(2));
+      el.style.setProperty('--gy', y.toFixed(2));
     };
-    wait();
-    return () => clearTimeout(t);
-  }, [state, reduced, crop, lo, hi]);
+    const move = (e: PointerEvent) => {
+      px = e.clientX;
+      py = e.clientY;
+      if (!frame) frame = requestAnimationFrame(look);
+    };
+    document.addEventListener('pointermove', move, { passive: true });
+    return () => {
+      document.removeEventListener('pointermove', move);
+      cancelAnimationFrame(frame);
+      el.style.removeProperty('--gx');
+      el.style.removeProperty('--gy');
+    };
+  }, [live, state]);
 
   const eyes = crop === 'eyes', bar = crop === 'bar';
   return (
     <svg
+      ref={ref}
       className="mascot"
       aria-hidden="true"
       focusable="false"
       data-state={state}
       data-crop={crop}
       data-blinking={blink}
+      data-mood={live && calm ? (mood ?? undefined) : undefined}
+      data-rest={night && calm ? 'true' : undefined}
+      data-fidget={fidget ? 'true' : undefined}
+      data-paused={awake ? undefined : 'true'}
       width={size}
       height={eyes ? (size * 3) / 4 : bar ? (size * 162) / 140 : (size * 268) / 190}
       viewBox={eyes ? '186 145 64 48' : bar ? '124 68 140 162' : '100 0 190 268'}
     >
-      {bar ? (
-        <>
-          <BarBox />
-          <g data-pose={state}>{eyesPose(state)}</g>
-        </>
-      ) : eyes ? (
-        // the box's ink face, so the eyes read on any ground; only the eyes and arcs of the pose
-        <>
-          <rect className="mk-fill-ink" x="186" y="145" width="64" height="48" />
-          <g data-pose={state}>{eyesPose(state)}</g>
-        </>
-      ) : (
-        <g data-pose={state}>
-          <Box state={state} />
-        </g>
-      )}
+      {/* .react carries the whole-box moods; nothing else animates it */}
+      <g className="react">
+        {bar ? (
+          <>
+            <BarBox />
+            <g data-pose={state}>{eyesPose(state)}</g>
+          </>
+        ) : eyes ? (
+          // the box's ink face, so the eyes read on any ground; only the eyes and arcs of the pose
+          <>
+            <rect className="mk-fill-ink" x="186" y="145" width="64" height="48" />
+            <g data-pose={state}>{eyesPose(state)}</g>
+          </>
+        ) : (
+          <g data-pose={state}>
+            <Box state={state} />
+          </g>
+        )}
+      </g>
     </svg>
   );
 }
