@@ -446,11 +446,11 @@ def test_digits_switch_sections_except_with_a_modifier_while_typing_with_the_pal
             focus_new("div", id="x-ce", contentEditable="true"),
             key("2", "Digit2", 50),
             ev(SEL),
-            # inside the brain host and the outline: the brain's own keys
-            focus_new("div", id="x-bh", className="brain-host", tabIndex=0),
+            # inside the brain map: its own keys (+ - 0 and the arrows)
+            focus_new("div", id="x-bh", className="bk-view", tabIndex=0),
             key("2", "Digit2", 50),
             ev(SEL),
-            focus_new("div", id="x-ol", className="outline", tabIndex=0),
+            focus_new("div", id="x-bv", className="bk-view", tabIndex=0),
             key("2", "Digit2", 50),
             ev(SEL),
             # outside all of those, the digit works again; with the palette open it does not
@@ -476,7 +476,7 @@ def test_digits_switch_sections_except_with_a_modifier_while_typing_with_the_pal
     assert v[3] == "Study" and v[4] == "Study"  # Ctrl and Alt: nothing
     assert (
         v[6] == v[8] == v[10] == v[12] == v[14] == "Study"
-    )  # input, textarea, contentEditable, brain host, outline
+    )  # input, textarea, contentEditable, the brain map (twice)
     assert v[16] == "Brain"  # a plain 2 works again
     assert v[19] == "Brain"  # the palette is open: 4 does not switch
     clean(out)
@@ -534,6 +534,7 @@ def test_ctrl_k_and_the_button_open_the_palette_tab_stays_arrows_clamp_and_esc_r
         [
             READY,
             click(".ks-side a[href='#brain']"),
+            wait(400),  # the Brain's stage dims in over 200 ms: the palette opens after it
             E("opener", "document.activeElement.getAttribute('href')"),
             {**MOD_K},
             U("open", OPEN),

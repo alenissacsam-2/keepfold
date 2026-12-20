@@ -62,15 +62,6 @@
     ],
     "plural": false
   },
-  "+ and − zoom, 0 resets the view, arrows pan, Esc unpicks; the outline and the list reach each page by keyboard": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/keys.ts"
-    ],
-    "plural": false
-  },
   ", about {n} h left": {
     "where": [
       "app"
@@ -88,15 +79,6 @@
     "files": [
       "src/job.ts",
       "src/screens/llm.tsx"
-    ],
-    "plural": false
-  },
-  ", and {n} earlier": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Inspector.tsx"
     ],
     "plural": false
   },
@@ -121,21 +103,21 @@
     ],
     "plural": false
   },
+  "/ goes to the filter (Esc clears it and leaves it), V switches between the Map and the List": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/keys.ts"
+    ],
+    "plural": false
+  },
   "1 to {n}": {
     "where": [
       "dash"
     ],
     "files": [
       "src/dash/keys.ts"
-    ],
-    "plural": false
-  },
-  "1 year": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Growth.tsx"
     ],
     "plural": false
   },
@@ -182,15 +164,6 @@
     ],
     "files": [
       "src/screens/tonight.tsx"
-    ],
-    "plural": false
-  },
-  "A colour separates the topics that touch, and the names tell them apart (eight colours serve every topic, so two far apart may share one); position = similar meaning (nearby points are related, distances are approximate); volume grows slower than the page count; counts are exact in text; bright fibres = your links; faint fibres = similar meaning; warm white fibres = bridges, the closest pages of two topics.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Legend.tsx"
     ],
     "plural": false
   },
@@ -311,15 +284,6 @@
     ],
     "plural": false
   },
-  "A, M, G and R switch Activity, Mastery, Growth and Memory; S turns spin on or off; L opens Look": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/keys.ts"
-    ],
-    "plural": false
-  },
   "AI apps": {
     "where": [
       "app"
@@ -378,15 +342,6 @@
       "src/AppPalette.tsx",
       "src/dash/home/NextUp.tsx",
       "src/screens/browse.tsx"
-    ],
-    "plural": false
-  },
-  "Activity": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Toolbar.tsx"
     ],
     "plural": false
   },
@@ -647,22 +602,12 @@
     ],
     "plural": false
   },
-  "Alive": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Toolbar.tsx"
-    ],
-    "plural": false
-  },
   "All": {
     "where": [
       "dash"
     ],
     "files": [
-      "src/dash/brain/Growth.tsx",
-      "src/dash/library/lib.ts"
+      "src/dash/brain/List.tsx"
     ],
     "plural": false
   },
@@ -690,15 +635,6 @@
     ],
     "files": [
       "src/dash/study/Study.tsx"
-    ],
-    "plural": false
-  },
-  "All topics": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Outline.tsx"
     ],
     "plural": false
   },
@@ -1037,21 +973,30 @@
     ],
     "plural": false
   },
-  "Ask about it": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Inspector.tsx"
-    ],
-    "plural": false
-  },
   "Ask or keep anything": {
     "where": [
       "dash"
     ],
     "files": [
       "src/dash/App.tsx"
+    ],
+    "plural": false
+  },
+  "Ask or keep anything…": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Brain.tsx"
+    ],
+    "plural": false
+  },
+  "Ask or keep in {cluster}…": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Brain.tsx"
     ],
     "plural": false
   },
@@ -1256,7 +1201,7 @@
     ],
     "plural": false
   },
-  "Bigger means more linked. Brighter means changed lately.": {
+  "Bigger star: more recalled": {
     "where": [
       "dash"
     ],
@@ -1323,24 +1268,6 @@
     ],
     "plural": false
   },
-  "Brain controls": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Toolbar.tsx"
-    ],
-    "plural": false
-  },
-  "Brain mode": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Toolbar.tsx"
-    ],
-    "plural": false
-  },
   "Bring in what you already have": {
     "where": [
       "app",
@@ -1395,7 +1322,6 @@
     ],
     "files": [
       "src/chat/Settings.tsx",
-      "src/dash/brain/Outline.tsx",
       "src/dash/store.ts",
       "src/screens/browse.tsx",
       "src/screens/setup.tsx",
@@ -1446,15 +1372,6 @@
     ],
     "files": [
       "src/chat/Settings.tsx"
-    ],
-    "plural": false
-  },
-  "By topic, then last touched": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/List.tsx"
     ],
     "plural": false
   },
@@ -1594,30 +1511,12 @@
     ],
     "plural": false
   },
-  "Change how the brain looks (L in the brain)": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Look.tsx"
-    ],
-    "plural": false
-  },
   "Change “Any other app” under {where}": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/xray.tsx"
-    ],
-    "plural": false
-  },
-  "Changed": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Inspector.tsx"
     ],
     "plural": false
   },
@@ -1732,8 +1631,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/model.ts",
-      "src/dash/library/lib.ts"
+      "src/dash/brain/List.tsx",
+      "src/dash/brain/model.ts"
     ],
     "plural": false
   },
@@ -1914,15 +1813,6 @@
     ],
     "plural": false
   },
-  "Circle: a concept": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Legend.tsx"
-    ],
-    "plural": false
-  },
   "Claude Desktop instructions": {
     "where": [
       "app"
@@ -1963,7 +1853,17 @@
     ],
     "plural": false
   },
-  "Clear search": {
+  "Clear the GATE exam by Feb 2027": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/about.tsx",
+      "src/setup/welcome.tsx"
+    ],
+    "plural": false
+  },
+  "Clear the filter": {
     "where": [
       "dash"
     ],
@@ -1972,13 +1872,12 @@
     ],
     "plural": false
   },
-  "Clear the GATE exam by Feb 2027": {
+  "Clear the filter: {what}": {
     "where": [
-      "app"
+      "dash"
     ],
     "files": [
-      "src/screens/about.tsx",
-      "src/setup/welcome.tsx"
+      "src/dash/brain/Bar.tsx"
     ],
     "plural": false
   },
@@ -2000,7 +1899,7 @@
       "src/EgressDialog.tsx",
       "src/ShellStory.tsx",
       "src/chat/Message.tsx",
-      "src/dash/brain/Inspector.tsx",
+      "src/dash/brain/Drawer.tsx",
       "src/dash/home/Cold.tsx",
       "src/screens/news.tsx",
       "src/setup/history.tsx"
@@ -2096,6 +1995,24 @@
     ],
     "files": [
       "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "Cluster": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/List.tsx"
+    ],
+    "plural": false
+  },
+  "Clusters": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/List.tsx"
     ],
     "plural": false
   },
@@ -2200,20 +2117,12 @@
     ],
     "plural": false
   },
-  "Concept states": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Brain.tsx"
-    ],
-    "plural": false
-  },
   "Concepts": {
     "where": [
       "dash"
     ],
     "files": [
+      "src/dash/brain/List.tsx",
       "src/dash/brain/model.ts"
     ],
     "plural": false
@@ -2432,6 +2341,15 @@
     ],
     "files": [
       "src/dash/copy.ts"
+    ],
+    "plural": false
+  },
+  "Copies /keepfold review. Paste it into your AI app to start.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Drawer.tsx"
     ],
     "plural": false
   },
@@ -2769,15 +2687,6 @@
     ],
     "plural": false
   },
-  "Custom": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Look.tsx"
-    ],
-    "plural": false
-  },
   "Custom (OpenAI-compatible)": {
     "where": [
       "app"
@@ -2820,15 +2729,6 @@
     ],
     "files": [
       "src/sections.ts"
-    ],
-    "plural": false
-  },
-  "Dashed ring: replaced by a newer page": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Legend.tsx"
     ],
     "plural": false
   },
@@ -2904,8 +2804,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/model.ts",
-      "src/dash/library/lib.ts"
+      "src/dash/brain/List.tsx",
+      "src/dash/brain/model.ts"
     ],
     "plural": false
   },
@@ -2983,15 +2883,6 @@
       "src/chat/state.tsx"
     ],
     "plural": true
-  },
-  "Diamond: a decision": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Legend.tsx"
-    ],
-    "plural": false
   },
   "Did you move your notes folder?": {
     "where": [
@@ -3159,15 +3050,6 @@
     ],
     "plural": false
   },
-  "Dotted ring: a review date within 14 days, or past": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Legend.tsx"
-    ],
-    "plural": false
-  },
   "Download": {
     "where": [
       "app"
@@ -3278,15 +3160,6 @@
     ],
     "plural": false
   },
-  "Drawn on this computer.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Brain.tsx"
-    ],
-    "plural": false
-  },
   "Drop the file here": {
     "where": [
       "app"
@@ -3337,6 +3210,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/brain/Legend.tsx",
       "src/dash/home/model.ts"
     ],
     "plural": false
@@ -3346,7 +3220,6 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/RailsView.tsx",
       "src/dash/home/model.ts"
     ],
     "plural": false
@@ -3357,15 +3230,6 @@
     ],
     "files": [
       "src/ShellStory.tsx"
-    ],
-    "plural": false
-  },
-  "E opens the full view; there, / goes to the search, and Esc leaves once the brain has gone back as far as it can": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/keys.ts"
     ],
     "plural": false
   },
@@ -3484,7 +3348,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/App.tsx"
+      "src/dash/App.tsx",
+      "src/dash/brain/Brain.tsx"
     ],
     "plural": false
   },
@@ -3570,21 +3435,21 @@
     ],
     "plural": false
   },
-  "Esc goes back one level (page, topic, overview); double-click empty space for the overview; double-click a page or topic name to peel its topic out (again, or Esc, puts it back)": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/keys.ts"
-    ],
-    "plural": false
-  },
   "Every 5 minutes, your Claude Code, Codex, Gemini CLI and Copilot CLI sessions and the chats you imported become chat pages: your own messages and, after a question you asked, up to two sentences of the AI's answer (a coding session as a short summary of files and commits, never code or AI text), with keys and passwords removed. No AI model is used. Chats in a category you set to skip are never saved.": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/status.tsx"
+    ],
+    "plural": false
+  },
+  "Every cluster and memory": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/List.tsx"
     ],
     "plural": false
   },
@@ -3815,15 +3680,6 @@
     ],
     "plural": false
   },
-  "Fading": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Legend.tsx"
-    ],
-    "plural": false
-  },
   "Failed": {
     "where": [
       "app",
@@ -3969,32 +3825,21 @@
     ],
     "plural": false
   },
-  "Fill the window with the stage ({key} in the Brain tab)": {
+  "Filter your brain": {
     "where": [
       "dash"
     ],
     "files": [
-      "src/dash/brain/Toolbar.tsx"
+      "src/dash/brain/Bar.tsx"
     ],
     "plural": false
   },
-  "Filters": {
+  "Filter your brain…": {
     "where": [
       "dash"
     ],
     "files": [
-      "src/dash/brain/Brain.tsx",
-      "src/dash/brain/FullChrome.tsx"
-    ],
-    "plural": false
-  },
-  "Find in the brain": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Brain.tsx",
-      "src/dash/brain/FullChrome.tsx"
+      "src/dash/brain/Bar.tsx"
     ],
     "plural": false
   },
@@ -4079,12 +3924,12 @@
     ],
     "plural": false
   },
-  "First {first}. Last {last}.": {
+  "Fit the map": {
     "where": [
       "dash"
     ],
     "files": [
-      "src/dash/brain/Inspector.tsx"
+      "src/dash/brain/Map2D.tsx"
     ],
     "plural": false
   },
@@ -4094,15 +3939,6 @@
     ],
     "files": [
       "src/screens/status.tsx"
-    ],
-    "plural": false
-  },
-  "Fly to the websites in the brain stem; press again for the whole brain": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Toolbar.tsx"
     ],
     "plural": false
   },
@@ -4355,15 +4191,6 @@
     ],
     "plural": false
   },
-  "Fresh": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Legend.tsx"
-    ],
-    "plural": false
-  },
   "From this chat": {
     "where": [
       "dash"
@@ -4406,15 +4233,6 @@
     ],
     "files": [
       "src/chat/Message.tsx"
-    ],
-    "plural": false
-  },
-  "Full view": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Toolbar.tsx"
     ],
     "plural": false
   },
@@ -4776,24 +4594,6 @@
     ],
     "plural": false
   },
-  "Growth": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Toolbar.tsx"
-    ],
-    "plural": false
-  },
-  "Growth: show pages up to this month": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Growth.tsx"
-    ],
-    "plural": false
-  },
   "Guess": {
     "where": [
       "app"
@@ -4819,15 +4619,6 @@
     ],
     "files": [
       "src/dash/sections.ts"
-    ],
-    "plural": false
-  },
-  "Hexagon: a project": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Legend.tsx"
     ],
     "plural": false
   },
@@ -5103,34 +4894,7 @@
     ],
     "plural": false
   },
-  "In Look": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/keys.ts"
-    ],
-    "plural": false
-  },
-  "In the 2D map": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/keys.ts"
-    ],
-    "plural": false
-  },
-  "In the 3D views": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/keys.ts"
-    ],
-    "plural": false
-  },
-  "In the Brain tab": {
+  "In the Brain": {
     "where": [
       "dash"
     ],
@@ -5175,16 +4939,7 @@
     ],
     "plural": false
   },
-  "In the brain": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/keys.ts"
-    ],
-    "plural": false
-  },
-  "In the brain outline": {
+  "In the map": {
     "where": [
       "dash"
     ],
@@ -5200,6 +4955,15 @@
     "files": [
       "src/screens/llm.tsx",
       "src/screens/setup.tsx"
+    ],
+    "plural": false
+  },
+  "In {cluster}: {text}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Brain.tsx"
     ],
     "plural": false
   },
@@ -5363,15 +5127,6 @@
     ],
     "files": [
       "src/setup/life.ts"
-    ],
-    "plural": false
-  },
-  "It shows the most visited and those of the last 30 days; the other {n} stay in the browsing store.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Legend.tsx"
     ],
     "plural": false
   },
@@ -5838,7 +5593,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Inspector.tsx",
+      "src/dash/brain/Brain.tsx",
       "src/dash/store.ts"
     ],
     "plural": false
@@ -6078,6 +5833,16 @@
     ],
     "plural": false
   },
+  "Kept": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Drawer.tsx",
+      "src/dash/brain/List.tsx"
+    ],
+    "plural": false
+  },
   "Kept and pinned: AI apps get it first.": {
     "where": [
       "app"
@@ -6096,12 +5861,12 @@
     ],
     "plural": false
   },
-  "Kept in": {
+  "Kept in the last hour": {
     "where": [
       "dash"
     ],
     "files": [
-      "src/dash/brain/Inspector.tsx"
+      "src/dash/brain/Legend.tsx"
     ],
     "plural": false
   },
@@ -6150,6 +5915,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/brain/Brain.tsx",
       "src/makers.tsx",
       "src/shell/QuickCapture.tsx"
     ],
@@ -6191,21 +5957,21 @@
     ],
     "plural": false
   },
+  "Key": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Legend.tsx"
+    ],
+    "plural": false
+  },
   "Key {n}": {
     "where": [
       "dash"
     ],
     "files": [
       "src/dash/Palette.tsx"
-    ],
-    "plural": false
-  },
-  "Keys in the full view": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/FullChrome.tsx"
     ],
     "plural": false
   },
@@ -6233,15 +5999,6 @@
     ],
     "files": [
       "src/setup/history.tsx"
-    ],
-    "plural": false
-  },
-  "Kinds": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Brain.tsx"
     ],
     "plural": false
   },
@@ -6437,24 +6194,6 @@
     ],
     "plural": false
   },
-  "Leave full view": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/FullChrome.tsx"
-    ],
-    "plural": false
-  },
-  "Leave full view ({key})": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/FullChrome.tsx"
-    ],
-    "plural": false
-  },
   "Left Today.": {
     "where": [
       "dash"
@@ -6488,15 +6227,6 @@
     ],
     "files": [
       "src/chat/Settings.tsx"
-    ],
-    "plural": false
-  },
-  "Legend": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Legend.tsx"
     ],
     "plural": false
   },
@@ -6672,7 +6402,16 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Inspector.tsx"
+      "src/dash/brain/Drawer.tsx"
+    ],
+    "plural": false
+  },
+  "Linked to": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Drawer.tsx"
     ],
     "plural": false
   },
@@ -6699,8 +6438,6 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Inspector.tsx",
-      "src/dash/brain/List.tsx",
       "src/dash/reader/Reader.tsx"
     ],
     "plural": false
@@ -6719,6 +6456,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/brain/Bar.tsx",
       "src/dash/brain/host.ts"
     ],
     "plural": false
@@ -6848,15 +6586,6 @@
     ],
     "plural": false
   },
-  "Look": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Look.tsx"
-    ],
-    "plural": false
-  },
   "Look again": {
     "where": [
       "app"
@@ -6894,7 +6623,16 @@
     ],
     "plural": false
   },
-  "Map of {pages} pages in {topics} topics, seen from above.": {
+  "Map": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Bar.tsx"
+    ],
+    "plural": false
+  },
+  "Map of {memories} in {clusters}, seen from above. Plus and minus zoom, arrows move, zero resets.": {
     "where": [
       "dash"
     ],
@@ -6918,15 +6656,6 @@
     ],
     "files": [
       "src/ShellStory.tsx"
-    ],
-    "plural": false
-  },
-  "Mastery": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Toolbar.tsx"
     ],
     "plural": false
   },
@@ -6959,11 +6688,9 @@
   },
   "Memory": {
     "where": [
-      "app",
-      "dash"
+      "app"
     ],
     "files": [
-      "src/dash/brain/Toolbar.tsx",
       "src/screens/xray.tsx"
     ],
     "plural": false
@@ -7096,15 +6823,6 @@
     ],
     "plural": false
   },
-  "More": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Toolbar.tsx"
-    ],
-    "plural": false
-  },
   "More sizes": {
     "where": [
       "app"
@@ -7121,15 +6839,6 @@
     ],
     "files": [
       "src/cards.tsx"
-    ],
-    "plural": false
-  },
-  "Most linked": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/List.tsx"
     ],
     "plural": false
   },
@@ -7200,6 +6909,15 @@
     ],
     "plural": false
   },
+  "Name": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/List.tsx"
+    ],
+    "plural": false
+  },
   "Name of the environment variable that holds your API key": {
     "where": [
       "app"
@@ -7233,7 +6951,6 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/RailsView.tsx",
       "src/sections.ts",
       "src/shell/nav.ts"
     ],
@@ -7245,15 +6962,6 @@
     ],
     "files": [
       "src/screens/tonight.tsx"
-    ],
-    "plural": false
-  },
-  "Neurons fire now and then and waves drift through the topics; sleeps after 2 minutes idle": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Toolbar.tsx"
     ],
     "plural": false
   },
@@ -7354,26 +7062,17 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Toolbar.tsx",
       "src/dash/home/model.ts",
       "src/setup/welcome.tsx"
     ],
     "plural": false
   },
-  "Next page from today": {
+  "Next review": {
     "where": [
       "dash"
     ],
     "files": [
-      "src/dash/brain/Toolbar.tsx"
-    ],
-    "plural": false
-  },
-  "Next refresh": {
-    "where": [
-      "dash"
-    ],
-    "files": [
+      "src/dash/brain/Drawer.tsx",
       "src/dash/brain/List.tsx"
     ],
     "plural": false
@@ -7383,7 +7082,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/HoverCard.tsx"
+      "src/dash/brain/SlotTip.tsx"
     ],
     "plural": false
   },
@@ -7702,15 +7401,6 @@
     ],
     "plural": false
   },
-  "No links.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Inspector.tsx"
-    ],
-    "plural": false
-  },
   "No local model is set up yet, so this chat can only count and list what Keepfold keeps: your notes, saved chats, browsing and study.": {
     "where": [
       "dash"
@@ -7726,6 +7416,16 @@
     ],
     "files": [
       "src/dash/home/QuickChat.tsx"
+    ],
+    "plural": false
+  },
+  "No memories yet. Run /keepfold learn in Claude to start one.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/List.tsx",
+      "src/dash/brain/Map2D.tsx"
     ],
     "plural": false
   },
@@ -7784,33 +7484,6 @@
     ],
     "plural": false
   },
-  "No pages match \"{q}\". Clear the search, or turn a kind or state back on.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/List.tsx"
-    ],
-    "plural": false
-  },
-  "No pages match. Turn a kind or state back on.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/List.tsx"
-    ],
-    "plural": false
-  },
-  "No pages yet. Run /keepfold learn in Claude to start one.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/List.tsx"
-    ],
-    "plural": false
-  },
   "No people to show. People pages stay private unless a page says private: false.": {
     "where": [
       "dash"
@@ -7844,15 +7517,6 @@
     ],
     "files": [
       "src/dash/home/Exams.tsx"
-    ],
-    "plural": false
-  },
-  "No review yet": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Legend.tsx"
     ],
     "plural": false
   },
@@ -7937,30 +7601,12 @@
     ],
     "plural": false
   },
-  "No topics or pages on the map yet. Run /keepfold learn in Claude to start one.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Map2D.tsx"
-    ],
-    "plural": false
-  },
   "No topics yet": {
     "where": [
       "dash"
     ],
     "files": [
       "src/dash/reader/Reader.tsx"
-    ],
-    "plural": false
-  },
-  "No topics yet. Pages you save gather into topics here.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Outline.tsx"
     ],
     "plural": false
   },
@@ -8272,8 +7918,8 @@
       "dash"
     ],
     "files": [
+      "src/dash/brain/List.tsx",
       "src/dash/brain/model.ts",
-      "src/dash/library/lib.ts",
       "src/screens/vault.tsx",
       "src/setup/history.tsx"
     ],
@@ -8443,6 +8089,24 @@
     ],
     "plural": false
   },
+  "Nothing matches “{q}”. Clear the filter to see everything.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/List.tsx"
+    ],
+    "plural": false
+  },
+  "Nothing matches. Clear the filter to see everything.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/List.tsx"
+    ],
+    "plural": false
+  },
   "Nothing matches. Try fewer words.": {
     "where": [
       "app",
@@ -8451,15 +8115,6 @@
     "files": [
       "src/AppPalette.tsx",
       "src/dash/Palette.tsx"
-    ],
-    "plural": false
-  },
-  "Nothing needs you right now.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/RailsView.tsx"
     ],
     "plural": false
   },
@@ -8747,15 +8402,6 @@
     ],
     "plural": false
   },
-  "Off while reduced motion is on": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Toolbar.tsx"
-    ],
-    "plural": false
-  },
   "Off: new chats are forgotten when the app stops; nothing is written.": {
     "where": [
       "app"
@@ -8935,7 +8581,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Inspector.tsx",
+      "src/dash/brain/Drawer.tsx",
       "src/dash/home/model.ts",
       "src/makers.tsx",
       "src/palette.ts",
@@ -9307,16 +8953,6 @@
     ],
     "plural": false
   },
-  "Outline": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Brain.tsx",
-      "src/dash/brain/Outline.tsx"
-    ],
-    "plural": false
-  },
   "Owner": {
     "where": [
       "app"
@@ -9328,11 +8964,9 @@
   },
   "Page": {
     "where": [
-      "app",
-      "dash"
+      "app"
     ],
     "files": [
-      "src/dash/brain/List.tsx",
       "src/screens/xray.tsx"
     ],
     "plural": false
@@ -9346,30 +8980,12 @@
     ],
     "plural": false
   },
-  "Pages (top {n} by links)": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Inspector.tsx"
-    ],
-    "plural": false
-  },
   "Pages appear month by month, dated by the source, not by when it was saved.": {
     "where": [
       "dash"
     ],
     "files": [
       "src/dash/brain/model.ts"
-    ],
-    "plural": false
-  },
-  "Pages read": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Inspector.tsx"
     ],
     "plural": false
   },
@@ -9388,15 +9004,6 @@
     ],
     "files": [
       "src/chat/Composer.tsx"
-    ],
-    "plural": false
-  },
-  "Pages with no links": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/RailsView.tsx"
     ],
     "plural": false
   },
@@ -9519,15 +9126,6 @@
     ],
     "plural": false
   },
-  "Pause": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Growth.tsx"
-    ],
-    "plural": false
-  },
   "Pending": {
     "where": [
       "dash"
@@ -9542,9 +9140,9 @@
       "dash"
     ],
     "files": [
+      "src/dash/brain/List.tsx",
       "src/dash/brain/model.ts",
       "src/dash/home/Boards.tsx",
-      "src/dash/library/lib.ts",
       "src/dash/store.ts"
     ],
     "plural": false
@@ -9694,15 +9292,6 @@
     ],
     "plural": false
   },
-  "Play": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Growth.tsx"
-    ],
-    "plural": false
-  },
   "Playbook": {
     "where": [
       "app"
@@ -9730,15 +9319,6 @@
     ],
     "plural": false
   },
-  "Presets": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Look.tsx"
-    ],
-    "plural": false
-  },
   "Press and hold": {
     "where": [
       "app",
@@ -9749,39 +9329,12 @@
     ],
     "plural": false
   },
-  "Previous": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Toolbar.tsx"
-    ],
-    "plural": false
-  },
-  "Previous page from today": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Toolbar.tsx"
-    ],
-    "plural": false
-  },
   "Privacy": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/browse.tsx"
-    ],
-    "plural": false
-  },
-  "Private": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Inspector.tsx"
     ],
     "plural": false
   },
@@ -9896,8 +9449,8 @@
       "dash"
     ],
     "files": [
+      "src/dash/brain/List.tsx",
       "src/dash/brain/model.ts",
-      "src/dash/library/lib.ts",
       "src/makers.tsx"
     ],
     "plural": false
@@ -10091,15 +9644,6 @@
     ],
     "plural": false
   },
-  "Reading": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/library/lib.ts"
-    ],
-    "plural": false
-  },
   "Reading {name}…": {
     "where": [
       "app"
@@ -10184,9 +9728,11 @@
   },
   "Recent": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/brain/Drawer.tsx",
       "src/palette.ts",
       "src/screens/r3a.tsx"
     ],
@@ -10254,15 +9800,6 @@
     ],
     "files": [
       "src/screens/xray.tsx"
-    ],
-    "plural": false
-  },
-  "Related websites": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Inspector.tsx"
     ],
     "plural": false
   },
@@ -10439,15 +9976,6 @@
     "files": [
       "src/screens/about.tsx",
       "src/setup/welcome.tsx"
-    ],
-    "plural": false
-  },
-  "Reset": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Look.tsx"
     ],
     "plural": false
   },
@@ -10688,6 +10216,15 @@
     "files": [
       "src/palette.ts",
       "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Review {n} now": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Drawer.tsx"
     ],
     "plural": false
   },
@@ -10984,15 +10521,6 @@
     ],
     "files": [
       "src/screens/about.tsx"
-    ],
-    "plural": false
-  },
-  "Save picture": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Brain.tsx"
     ],
     "plural": false
   },
@@ -11416,15 +10944,6 @@
     ],
     "plural": false
   },
-  "Searched here": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Inspector.tsx"
-    ],
-    "plural": false
-  },
   "Searched, not cited": {
     "where": [
       "app"
@@ -11440,15 +10959,6 @@
     ],
     "files": [
       "src/chat/Message.tsx"
-    ],
-    "plural": false
-  },
-  "Searches that led here": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Inspector.tsx"
     ],
     "plural": false
   },
@@ -11550,6 +11060,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/brain/Map2D.tsx",
       "src/dash/brain/host.ts"
     ],
     "plural": false
@@ -11839,15 +11350,6 @@
     ],
     "plural": false
   },
-  "Shapes and borders on the map": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Legend.tsx"
-    ],
-    "plural": false
-  },
   "Shared words: {words}": {
     "where": [
       "app"
@@ -11886,9 +11388,11 @@
   },
   "Show": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/brain/List.tsx",
       "src/screens/xray.tsx"
     ],
     "plural": false
@@ -11944,24 +11448,6 @@
     ],
     "files": [
       "src/ShellStory.tsx"
-    ],
-    "plural": false
-  },
-  "Show everything from today in the brain: pages taught, tested, asked about, added or saved; the Left and Right arrow keys step through them; press again to leave Today": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Toolbar.tsx"
-    ],
-    "plural": false
-  },
-  "Show in Library": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Inspector.tsx"
     ],
     "plural": false
   },
@@ -12044,15 +11530,6 @@
     ],
     "files": [
       "src/screens/connect.tsx"
-    ],
-    "plural": false
-  },
-  "Show the unsorted chats as a faint ring under the brain.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Toolbar.tsx"
     ],
     "plural": false
   },
@@ -12214,24 +11691,6 @@
     ],
     "plural": false
   },
-  "Solid rays: links. Faint rays: similar meaning.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Legend.tsx"
-    ],
-    "plural": false
-  },
-  "Solid ring: touched in the last 7 days": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Legend.tsx"
-    ],
-    "plural": false
-  },
   "Some AI apps could not be changed; check their settings.": {
     "where": [
       "app"
@@ -12303,51 +11762,6 @@
     ],
     "files": [
       "src/screens/business.tsx"
-    ],
-    "plural": false
-  },
-  "Span": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Growth.tsx"
-    ],
-    "plural": false
-  },
-  "Spin": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Toolbar.tsx"
-    ],
-    "plural": false
-  },
-  "Spread": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Toolbar.tsx"
-    ],
-    "plural": false
-  },
-  "Spread topics": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Toolbar.tsx"
-    ],
-    "plural": false
-  },
-  "Square: a note": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Legend.tsx"
     ],
     "plural": false
   },
@@ -12464,12 +11878,10 @@
   },
   "State": {
     "where": [
-      "app",
-      "dash"
+      "app"
     ],
     "files": [
-      "src/ShellStory.tsx",
-      "src/dash/brain/List.tsx"
+      "src/ShellStory.tsx"
     ],
     "plural": false
   },
@@ -12702,15 +12114,6 @@
     ],
     "files": [
       "src/ShellStory.tsx"
-    ],
-    "plural": false
-  },
-  "Strongest connections": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Inspector.tsx"
     ],
     "plural": false
   },
@@ -13320,24 +12723,6 @@
     ],
     "plural": false
   },
-  "The stem below holds {sites} from your browsing: size by visits, brightness by the last visit, colour by category, a hollow ring when private.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Legend.tsx"
-    ],
-    "plural": false
-  },
-  "The stem below holds {sites} from your browsing: size by visits, brightness by the last visit, colour by category.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Legend.tsx"
-    ],
-    "plural": false
-  },
   "The team server is a separate package": {
     "where": [
       "app"
@@ -13557,22 +12942,12 @@
     ],
     "plural": false
   },
-  "This website is not in the browsing store any more.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Inspector.tsx"
-    ],
-    "plural": false
-  },
   "This week": {
     "where": [
       "app",
       "dash"
     ],
     "files": [
-      "src/dash/brain/RailsView.tsx",
       "src/dash/home/Boards.tsx",
       "src/screens/tonight.tsx"
     ],
@@ -13629,7 +13004,6 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Toolbar.tsx",
       "src/dash/home/Boards.tsx",
       "src/dash/home/model.ts",
       "src/dash/study/Study.tsx",
@@ -13690,7 +13064,6 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/List.tsx",
       "src/dash/home/NextUp.tsx",
       "src/screens/xray.tsx"
     ],
@@ -13719,9 +13092,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Inspector.tsx",
-      "src/dash/brain/model.ts",
-      "src/dash/library/lib.ts"
+      "src/dash/brain/model.ts"
     ],
     "plural": false
   },
@@ -13731,15 +13102,6 @@
     ],
     "files": [
       "src/dash/reader/Reader.tsx"
-    ],
-    "plural": false
-  },
-  "Topics not linked": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/RailsView.tsx"
     ],
     "plural": false
   },
@@ -13759,15 +13121,6 @@
     "files": [
       "src/dash/home/Boards.tsx",
       "src/dash/search.ts"
-    ],
-    "plural": false
-  },
-  "Triangle: a saved chat": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Legend.tsx"
     ],
     "plural": false
   },
@@ -13817,15 +13170,6 @@
     ],
     "files": [
       "src/chat/Message.tsx"
-    ],
-    "plural": false
-  },
-  "Turn the brain slowly when idle (S in the brain)": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Toolbar.tsx"
     ],
     "plural": false
   },
@@ -14155,13 +13499,21 @@
     ],
     "plural": false
   },
+  "Unsorted": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/HoverCard.tsx"
+    ],
+    "plural": false
+  },
   "Unsorted chats": {
     "where": [
       "app",
       "dash"
     ],
     "files": [
-      "src/dash/brain/Toolbar.tsx",
       "src/dash/brain/model.ts",
       "src/dash/store.ts",
       "src/screens/review.tsx"
@@ -14201,15 +13553,6 @@
     ],
     "files": [
       "src/dash/home/model.ts"
-    ],
-    "plural": false
-  },
-  "Up to": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Growth.tsx"
     ],
     "plural": false
   },
@@ -14313,15 +13656,6 @@
     ],
     "plural": false
   },
-  "Use the outline or the list to reach each page by keyboard.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Legend.tsx"
-    ],
-    "plural": false
-  },
   "Use this folder": {
     "where": [
       "app"
@@ -14404,15 +13738,6 @@
     ],
     "plural": false
   },
-  "V cycles the views: 3D brain, Galaxy, 2D map, List": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/keys.ts"
-    ],
-    "plural": false
-  },
   "Vault & Settings": {
     "where": [
       "app",
@@ -14429,7 +13754,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Toolbar.tsx"
+      "src/dash/brain/Bar.tsx"
     ],
     "plural": false
   },
@@ -14439,15 +13764,6 @@
     ],
     "files": [
       "src/dash/brain/host.ts"
-    ],
-    "plural": false
-  },
-  "Visit days ({n})": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Inspector.tsx"
     ],
     "plural": false
   },
@@ -14620,17 +13936,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Inspector.tsx",
       "src/dash/brain/model.ts"
-    ],
-    "plural": false
-  },
-  "Websites": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Toolbar.tsx"
     ],
     "plural": false
   },
@@ -15192,30 +14498,12 @@
     ],
     "plural": false
   },
-  "With a page selected": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/keys.ts"
-    ],
-    "plural": false
-  },
   "With memory": {
     "where": [
       "app"
     ],
     "files": [
       "src/screens/xray.tsx"
-    ],
-    "plural": false
-  },
-  "With the brain focused": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/keys.ts"
     ],
     "plural": false
   },
@@ -15393,8 +14681,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/model.ts",
-      "src/dash/library/lib.ts"
+      "src/dash/brain/model.ts"
     ],
     "plural": false
   },
@@ -15452,15 +14739,6 @@
     ],
     "plural": false
   },
-  "Your Keepfold": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/StageTitle.tsx"
-    ],
-    "plural": false
-  },
   "Your Spotify years: hours, top artists, tracks and podcasts; nothing per play.": {
     "where": [
       "app"
@@ -15475,6 +14753,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/brain/Bar.tsx",
       "src/dash/home/Home.tsx"
     ],
     "plural": false
@@ -15668,12 +14947,30 @@
     ],
     "plural": false
   },
-  "[ and ] step to the previous or next connection, Backspace returns to the previous page, F frames the selection": {
+  "Zoom": {
     "where": [
       "dash"
     ],
     "files": [
-      "src/dash/brain/keys.ts"
+      "src/dash/brain/Map2D.tsx"
+    ],
+    "plural": false
+  },
+  "Zoom in": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Map2D.tsx"
+    ],
+    "plural": false
+  },
+  "Zoom out": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Map2D.tsx"
     ],
     "plural": false
   },
@@ -15706,12 +15003,10 @@
   },
   "and {n} more": {
     "where": [
-      "app",
-      "dash"
+      "app"
     ],
     "files": [
-      "src/chat/Message.tsx",
-      "src/dash/brain/RailsView.tsx"
+      "src/chat/Message.tsx"
     ],
     "plural": false
   },
@@ -15739,15 +15034,6 @@
     ],
     "files": [
       "src/setup/welcome.tsx"
-    ],
-    "plural": false
-  },
-  "arrows move and open, Enter selects": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/keys.ts"
     ],
     "plural": false
   },
@@ -16023,7 +15309,7 @@
     ],
     "plural": false
   },
-  "drag to turn, scroll to zoom, arrows turn (in Today, Left and Right step through today's pages), + and − zoom, 0 resets the view": {
+  "drag to move, scroll or + and − to zoom, 0 fits the whole map, arrows move, Esc closes the card": {
     "where": [
       "dash"
     ],
@@ -16056,6 +15342,15 @@
     ],
     "files": [
       "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "each cluster name is a button: Tab reaches it, Enter opens its card": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/keys.ts"
     ],
     "plural": false
   },
@@ -16179,87 +15474,6 @@
     ],
     "files": [
       "src/dash/home/Boards.tsx"
-    ],
-    "plural": false
-  },
-  "hint::Click": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/keys.ts"
-    ],
-    "plural": false
-  },
-  "hint::Drag": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/keys.ts"
-    ],
-    "plural": false
-  },
-  "hint::Scroll": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/keys.ts"
-    ],
-    "plural": false
-  },
-  "hint::leave": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/keys.ts"
-    ],
-    "plural": false
-  },
-  "hint::open": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/keys.ts"
-    ],
-    "plural": false
-  },
-  "hint::search": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/keys.ts"
-    ],
-    "plural": false
-  },
-  "hint::switch view": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/keys.ts"
-    ],
-    "plural": false
-  },
-  "hint::turn": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/keys.ts"
-    ],
-    "plural": false
-  },
-  "hint::zoom": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/keys.ts"
     ],
     "plural": false
   },
@@ -16701,6 +15915,15 @@
     ],
     "plural": false
   },
+  "now": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/words.ts"
+    ],
+    "plural": false
+  },
   "off": {
     "where": [
       "app"
@@ -16825,15 +16048,6 @@
     ],
     "files": [
       "src/screens/connect.tsx"
-    ],
-    "plural": false
-  },
-  "presets, then switches and sliders for each part of the brain; Esc closes it": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/keys.ts"
     ],
     "plural": false
   },
@@ -17075,6 +16289,7 @@
       "src/ago.ts",
       "src/capture.ts",
       "src/dash/brain/model.ts",
+      "src/dash/brain/words.ts",
       "src/dash/home/Exams.tsx"
     ],
     "plural": false
@@ -17102,7 +16317,7 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/HoverCard.tsx"
+      "src/dash/brain/SlotTip.tsx"
     ],
     "plural": false
   },
@@ -17121,15 +16336,6 @@
     ],
     "files": [
       "src/chat/Message.tsx"
-    ],
-    "plural": false
-  },
-  "website": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Outline.tsx"
     ],
     "plural": false
   },
@@ -17169,7 +16375,8 @@
     "files": [
       "src/ago.ts",
       "src/capture.ts",
-      "src/dash/brain/model.ts"
+      "src/dash/brain/model.ts",
+      "src/dash/brain/words.ts"
     ],
     "plural": false
   },
@@ -17232,7 +16439,6 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Toolbar.tsx",
       "src/dash/brain/host.ts"
     ],
     "plural": false
@@ -17252,15 +16458,6 @@
     ],
     "files": [
       "src/LocalBadge.tsx"
-    ],
-    "plural": false
-  },
-  "{a} and {b} have no links between them": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/RailsView.tsx"
     ],
     "plural": false
   },
@@ -17500,21 +16697,21 @@
     ],
     "plural": false
   },
+  "{memories} in {clusters}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Bar.tsx"
+    ],
+    "plural": false
+  },
   "{model} is set up; LM Studio loads it into memory when you ask. To turn it off: {link}.": {
     "where": [
       "dash"
     ],
     "files": [
       "src/dash/home/QuickChat.tsx"
-    ],
-    "plural": false
-  },
-  "{mode} mode ({key} in the brain)": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Toolbar.tsx"
     ],
     "plural": false
   },
@@ -17845,6 +17042,16 @@
     ],
     "plural": true
   },
+  "{n} cluster | {n} clusters": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Bar.tsx",
+      "src/dash/brain/Map2D.tsx"
+    ],
+    "plural": true
+  },
   "{n} concept keeps slipping: simplify its note. | {n} concepts keep slipping: simplify their notes.": {
     "where": [
       "dash"
@@ -17910,6 +17117,24 @@
     ],
     "plural": false
   },
+  "{n} due": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Bar.tsx"
+    ],
+    "plural": false
+  },
+  "{n} due today": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Drawer.tsx"
+    ],
+    "plural": false
+  },
   "{n} event | {n} events": {
     "where": [
       "app"
@@ -17952,8 +17177,7 @@
     ],
     "files": [
       "src/dash/brain/HoverCard.tsx",
-      "src/dash/brain/Inspector.tsx",
-      "src/dash/brain/StageTitle.tsx",
+      "src/dash/brain/SlotTip.tsx",
       "src/dash/brain/host.ts"
     ],
     "plural": true
@@ -17974,6 +17198,18 @@
     ],
     "files": [
       "src/screens/business.tsx"
+    ],
+    "plural": true
+  },
+  "{n} memory | {n} memories": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Bar.tsx",
+      "src/dash/brain/Drawer.tsx",
+      "src/dash/brain/List.tsx",
+      "src/dash/brain/Map2D.tsx"
     ],
     "plural": true
   },
@@ -18022,15 +17258,6 @@
       "src/dash/home/ui.tsx"
     ],
     "plural": false
-  },
-  "{n} more topic in the outline. | {n} more topics in the outline.": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Legend.tsx"
-    ],
-    "plural": true
   },
   "{n} need you. Clear them and the box sleeps.": {
     "where": [
@@ -18125,15 +17352,6 @@
     ],
     "plural": true
   },
-  "{n} page this week | {n} pages this week": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/RailsView.tsx"
-    ],
-    "plural": true
-  },
   "{n} page | {n} pages": {
     "where": [
       "app",
@@ -18141,9 +17359,6 @@
     ],
     "files": [
       "src/chat/Composer.tsx",
-      "src/dash/brain/Inspector.tsx",
-      "src/dash/brain/Outline.tsx",
-      "src/dash/brain/StageTitle.tsx",
       "src/dash/brain/host.ts"
     ],
     "plural": true
@@ -18217,7 +17432,6 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Toolbar.tsx",
       "src/dash/brain/host.ts"
     ],
     "plural": false
@@ -18227,7 +17441,6 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/StageTitle.tsx",
       "src/dash/home/Home.tsx",
       "src/dash/reader/Reader.tsx",
       "src/dash/study/Study.tsx"
@@ -18239,8 +17452,6 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Inspector.tsx",
-      "src/dash/brain/Outline.tsx",
       "src/dash/brain/model.ts"
     ],
     "plural": true
@@ -18262,15 +17473,6 @@
       "src/cards.tsx"
     ],
     "plural": false
-  },
-  "{n} website | {n} websites": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/Legend.tsx"
-    ],
-    "plural": true
   },
   "{n} week | {n} weeks": {
     "where": [
@@ -18314,15 +17516,6 @@
     ],
     "files": [
       "src/dash/home/Home.tsx"
-    ],
-    "plural": false
-  },
-  "{pages}, {topics}, {links}": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/brain/StageTitle.tsx"
     ],
     "plural": false
   },

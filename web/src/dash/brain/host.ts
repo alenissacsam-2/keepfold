@@ -553,13 +553,6 @@ lens.sub(() => {
 
 /* ---- Home's rows talk to the brain through brainBus ---- */
 document.addEventListener('kf:brain-hover', (e) => { brain?.hoverId((e as CustomEvent).detail ?? null); });
-document.addEventListener('kf:brain-show', (e) => { void showInBrain(String((e as CustomEvent).detail)); });
-document.addEventListener('kf:brain-state', (e) => {
-  show('brain');
-  setView('2d');
-  bf.set({ states: new Set([String((e as CustomEvent).detail)]) });
-  applyFilter();
-});
 
 /* ---- an AI app read pages: the brain rings each (id, ts) once; one line to the live region per 10 s ---- */
 const READ_SAY_MS = 10000;

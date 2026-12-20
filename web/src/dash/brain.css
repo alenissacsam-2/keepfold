@@ -1,261 +1,175 @@
-/* The dashboard's Brain tab (S-8) and the brain's slot on Home. Static CSS over the tokens in theme.css; the engine
-   (brain3d.js) styles its own box with CSSOM, nothing here is injected at run time. The stage is dark in both themes. */
+/* The Brain page: a night stage under the sidebar. Token-only except the two sets the approved mockup gives the map alone
+   (the cluster colours and the coral), written once below; shell/tokens.css should adopt them. Only transform and opacity
+   animate; reduced motion turns it all off (tokens.css). Glass is the kit's .k-glass, on floating chrome only. */
 
-/* ---- the brain's two slots (Home's board, the Brain tab's stage) ---- */
-.brain-stage { position: relative; min-width: 0; }
-.brain-slot { position: relative; display: block; box-sizing: border-box; padding: 0; height: clamp(280px, 38vh, 460px); min-height: 280px; text-align: left; }
-.brain-slot-tab { height: clamp(360px, 66vh, 760px); min-height: 360px; border: 1px solid var(--color-edge); border-radius: 8px; }
-@media (min-width: 1100px) { .brain-slot-tab { min-height: 560px; } }
-.brain-host { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--color-stage); border-radius: inherit; }
-/* the focus ring on the near-black stage is light in both themes (the themed ring is ink in the light theme) */
-.brain-slot .brain-host:focus-within { outline: 2px solid rgb(246 242 234 / 0.85); outline-offset: -2px; }
-.brain-none { margin: 0; padding: 24px; }
-.brain-none .linkbtn { color: inherit; }
-.brain-tip {
-  position: absolute; z-index: 3; box-sizing: border-box; max-width: 280px; padding: 6px 10px; font-size: 13px; line-height: 1.35; pointer-events: none;
-  color: #f6f2ea; background: rgb(14 14 14 / 0.92); border: 1px solid #2a2a2a; border-radius: 6px; /* a dark tag on the stage, in both themes */
+/* ---- the night set: the stage is dark under any sky, so it and the dock over it take the night frame variables ---- */
+.bk, :root:has(#view-brain:not([hidden])) .ks-dock {
+  --tx: var(--star); --tx2: var(--star-soft); --em: var(--color-vermilion); --cardbg: rgb(29 27 34); --cardsh: 0 0 0 1px rgb(255 255 255 / 0.08);
+  --hair: rgb(255 255 255 / 0.08); --hair2: rgb(255 255 255 / 0.12); --fill: rgb(255 255 255 / 0.08); --bar: rgb(255 255 255 / 0.16);
+  --onbg: rgb(255 255 255 / 0.12); --gc: 29 27 34; --drop: rgb(0 0 0 / 0.5); --focus-ring: var(--star);
+  color-scheme: dark; color: var(--tx);
 }
-.brain-tip b { display: block; font-weight: 600; overflow-wrap: anywhere; }
-.brain-tip .k { display: flex; flex-wrap: wrap; gap: 0 12px; color: rgb(246 242 234 / 0.6); }
-
-/* the title over the Brain tab's stage (both 3D views); the stage is near-black in both themes, so its ink is fixed */
-.stage-title { position: absolute; z-index: 1; left: 24px; right: 24px; bottom: 20px; pointer-events: none; color: rgb(246 242 234 / 0.92); }
-.stage-title p { margin: 0; }
-.stage-name { font-family: var(--font-title); font-style: italic; font-weight: 400; font-size: clamp(28px, 5vw, 64px); line-height: 1.05; overflow-wrap: anywhere; }
-.stage-sub { margin-top: 6px; font-size: 13px; color: rgb(246 242 234 / 0.6); }
-@media (max-width: 640px) { .stage-title { top: 16px; bottom: auto; left: 16px; right: 16px; } }
-
-/* ---- the tab: toolbar, then the stage beside the rail ---- */
-.brain-tab { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
-.brain-tools {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; box-sizing: border-box; padding: 8px 12px;
-  background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-card);
+.bk {
+  /* the clusters' own set (mockup), in the data order of the layout's slots; 0 is a memory with no cluster */
+  --bk-c0: var(--star-soft); --bk-c1: #6e9bf2; --bk-c2: #c49428; --bk-c3: #39b3a2; --bk-c4: #a08bee; --bk-c5: #68ad4a; --bk-c6: #d27aa1; --bk-c7: var(--color-data-4); --bk-c8: var(--color-data-5);
+  --bk-coral: #ff7a57; --bk-ring: var(--star); --bk-text: var(--star); --bk-ink: var(--sky-night-1);
+  position: fixed; inset: 0; z-index: 1; overflow: clip; /* clip, not hidden: a focused pill must never scroll the stage */
+  background: linear-gradient(in oklch 180deg, var(--sky-night-1) 0%, var(--sky-night-2) 55%, var(--sky-night-3) 100%);
+  animation: bk-in 200ms var(--ease-fold) backwards; /* entering from another page: the stage dims in; the sidebar stays still */
 }
-.tb-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; padding: 0; }
-.today-step { display: inline-flex; align-items: center; gap: 2px; }
-.today-at { min-width: 6ch; text-align: center; font-size: var(--text-xs); color: var(--color-ink-soft); }
-.tb-btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; min-height: 36px; padding: 0 12px; margin: 0;
-  font: inherit; font-weight: 500; color: var(--color-ink); background: transparent; border: 1px solid var(--color-edge); border-radius: var(--radius-control); cursor: pointer;
+@keyframes bk-in { from { opacity: 0; } }
+.bk-field { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bk .t-label { color: var(--tx2); }
+/* the kit's glass and pressed chip read the day tokens: on this stage they take the night ones */
+.bk .k-glass, :root:has(#view-brain:not([hidden])) .ks-dock { --tx2: var(--star-soft); }
+.bk .k-chip[aria-pressed="true"] { background: var(--star); color: var(--sky-night-1); }
+.bk-dot { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--dot); }
+
+/* ---- the top: title and counts at the left, the filter and the Map and List switch at the right ---- */
+.bk-top { position: absolute; z-index: 4; top: 0; left: var(--ks-left); right: 0; box-sizing: border-box; display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; padding: 30px 24px 0 40px; pointer-events: none; }
+.bk-top > * { pointer-events: auto; }
+.bk-h1 { margin: 0; font-size: 46px; color: var(--tx); }
+.bk-h1:focus { outline: none; }
+.bk-h1:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 6px; border-radius: 8px; }
+.bk-sub { margin: 8px 0 0; font-size: 15.5px; color: var(--tx); font-variant-numeric: tabular-nums; }
+.bk-tools { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; min-width: 0; }
+.bk[data-picked] .bk-tools { margin-right: 392px; } /* the card is at the right: the tools stay clear of it */
+.bk-filter { box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 400px; max-width: 100%; height: 46px; padding: 0 8px 0 16px; border-radius: 23px; color: var(--tx2); }
+.bk-filter:focus-within { box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.3), 0 0 0 2px var(--focus-ring); }
+.bk-filter input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; color: var(--tx); font: inherit; font-size: 15px; }
+.bk-filter input::placeholder { color: var(--tx2); opacity: 1; }
+.bk-filter input:focus-visible { outline: none; }
+.bk-filter input::-webkit-search-cancel-button { display: none; }
+.bk-filter kbd { padding: 4px 9px; border-radius: 10px; background: var(--fill); color: var(--tx); font: inherit; font-size: 12px; font-weight: 560; }
+.bk-filter:focus-within kbd { opacity: 0; }
+.bk-row { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 12px; }
+.bk-seg { display: inline-flex; border-radius: 20px; }
+.bk-seg .k-seg { background: transparent; box-shadow: none; }
+.bk-due { color: var(--tx2); }
+
+/* ---- the map: the canvas, the cluster names (buttons) over it, the zoom pill ---- */
+.bk-map { position: absolute; top: 0; right: 0; bottom: 0; left: var(--ks-left); }
+.bk-view { position: absolute; inset: 0; touch-action: none; cursor: grab; }
+.bk-view:active { cursor: grabbing; }
+.bk-view:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -4px; }
+.bk-view canvas { display: block; width: 100%; height: 100%; }
+.bk-pill {
+  position: absolute; left: 0; top: 0; z-index: 3; translate: -50% -100%; box-sizing: border-box; display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px 0 10px;
+  border: 0; border-radius: 15px; color: var(--tx); font: inherit; font-size: 13px; font-weight: 560; white-space: nowrap; cursor: pointer; will-change: transform;
+  transition: scale var(--duration-press) var(--ease-fold), opacity var(--duration-press) var(--ease-fold);
 }
-.tb-btn:hover { background: color-mix(in srgb, var(--color-ink) 8%, transparent); }
-.tb-btn[aria-pressed="true"], .tb-btn[data-pressed], .tb-btn[aria-expanded="true"] { color: var(--color-eye); background: var(--color-ink); border-color: var(--color-ink); }
-.tb-btn[aria-disabled="true"], .tb-btn[data-disabled] { opacity: 0.55; cursor: not-allowed; }
-.tb-icon { min-width: 36px; padding: 0 6px; }
-.tb-spread { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; font-weight: 500; }
-.tb-spread input { width: 120px; accent-color: var(--color-ink); }
-.tb-spread output { min-width: 4ch; font-size: var(--text-xs); color: var(--color-ink-soft); }
-@media (max-width: 1099.98px) { .tb-spread { margin-left: 0; } }
+.bk-pill::before { content: ""; position: absolute; inset: -5px -4px; } /* a 40 px target around a 30 px pill */
+.bk-pill:active { scale: 0.97; transition-duration: 80ms; }
+.bk-pill em { font-style: normal; color: var(--tx2); font-stretch: var(--w-data); font-variant-numeric: tabular-nums; }
+.bk-pill[data-focus] { height: 34px; font-size: 14px; box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.3), 0 0 0 1.5px var(--dot), 0 0 18px color-mix(in srgb, var(--dot) 40%, transparent); }
+.bk-pill[data-dim] { opacity: 0.4; }
+.bk-pill[data-hidden]:not([data-focus]) { visibility: hidden; }
+.bk-pill :focus-visible, .bk-pill:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.bk-zoom { position: absolute; left: 24px; bottom: 26px; z-index: 5; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; width: 48px; padding: 4px 0; border-radius: 24px; }
+.bk-zoom button { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--tx); cursor: pointer; transition: scale var(--duration-press) var(--ease-fold); }
+.bk-zoom button:active { scale: 0.97; transition-duration: 80ms; }
+.bk-tip { position: absolute; z-index: 6; box-sizing: border-box; max-width: 260px; padding: 8px 12px; border-radius: 12px; background: rgb(var(--gc) / 0.94); box-shadow: var(--cardsh); font-size: 13px; line-height: 1.35; pointer-events: none; }
+.bk-tip b { display: block; font-weight: 620; overflow-wrap: anywhere; }
+.bk-tip span { color: var(--tx2); font-size: 12px; }
 
-/* the Growth row */
-.scrub { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-card); }
-.scrub-bars { display: flex; align-items: flex-end; gap: 2px; height: 34px; overflow: hidden; }
-.sb { display: flex; flex: 1 1 0; min-width: 3px; max-width: 24px; align-items: flex-end; height: 100%; cursor: pointer; }
-.sb i { display: block; width: 100%; background: var(--color-crease); }
-.sb.on i { background: var(--color-ink); }
-.scrub-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.scrub-row input[type="range"] { flex: 1 1 200px; min-width: 120px; accent-color: var(--color-ink); }
-.scrub-row output { min-width: 12ch; font-weight: 500; }
-.scrub-span { display: inline-flex; gap: 4px; }
-.scrub .chip, .brain-legend .chip, .brain-rail .chip { cursor: pointer; }
-.chip[aria-pressed="true"] { color: var(--color-eye); background: var(--color-ink); border-color: var(--color-ink); }
-.chip[disabled] { opacity: 0.5; cursor: not-allowed; }
+/* ---- the card at the right, and the key under it ---- */
+.bk .bk-card { position: absolute; z-index: 5; top: 96px; right: 24px; width: 352px; max-height: calc(100dvh - 208px); overflow-y: auto; padding: 22px; overscroll-behavior: contain; animation: bk-card-in 180ms var(--ease-fold) backwards; }
+@keyframes bk-card-in { from { opacity: 0; translate: 0 6px; } }
+.bk-x { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--tx2); cursor: pointer; }
+.bk-x:hover { background: var(--fill); }
+.bk-card-head { display: flex; align-items: center; gap: 11px; padding-right: 36px; }
+.bk-card-head .bk-dot { width: 13px; height: 13px; box-shadow: 0 0 12px var(--dot); }
+.bk-card-h { margin: 0; font-size: 24px; overflow-wrap: anywhere; }
+.bk-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 6px 0 0; font-size: 14.5px; color: var(--tx2); }
+.bk-label { margin: 18px 0 0; }
+.bk-recent { margin: 2px 0 0; padding: 0; list-style: none; }
+.bk-recent li + li { border-top: 1px solid var(--hair); }
+.bk-recent-row { box-sizing: border-box; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; min-height: 40px; padding: 10px 0; border: 0; background: none; color: var(--tx); font: inherit; font-size: 14.5px; font-weight: 520; text-align: left; cursor: pointer; }
+.bk-recent-row span { min-width: 0; overflow-wrap: anywhere; }
+.bk-recent-row:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.bk-recent-row em { flex: none; font-style: normal; font-size: 13px; font-stretch: var(--w-data); color: var(--tx2); }
+.bk-links { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+.bk-link { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; min-height: 40px; padding: 6px 11px; border: 0; border-radius: 12px; background: var(--fill); color: var(--tx); font: inherit; font-size: 13px; cursor: pointer; }
+.bk-card-meta .bk-link { min-height: 32px; }
+.bk-dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 14px 0 0; font-size: 14px; }
+.bk-dl dt { color: var(--tx2); }
+.bk-dl dd { margin: 0; }
+.bk-acts { display: flex; gap: 10px; margin-top: 20px; }
+.bk-acts .k-btn:first-child { flex: 1; }
+.bk-note { margin: 8px 0 0; font-size: 12.5px; color: var(--tx2); }
+.bk .bk-legend { position: absolute; z-index: 5; right: 24px; bottom: 26px; box-sizing: border-box; width: 352px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 14px 10px; border-radius: calc(20px * var(--brm)); font-size: 11.5px; justify-content: center; color: var(--tx2); }
+.bk-legend b { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; vertical-align: -1px; }
+.bk-key-coral { background: var(--bk-coral); box-shadow: 0 0 10px var(--bk-coral); }
+.bk-key-ring { box-sizing: border-box; border: 1.5px solid var(--bk-ring); }
 
-/* the body: the stage and what is under it, the rail beside */
-.brain-body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; }
-.brain-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.brain-stagewrap { position: relative; min-width: 0; }
-@media (max-width: 1099.98px) {
-  .brain-body { grid-template-columns: minmax(0, 1fr); }
-  .brain-rail { order: -1; }
+/* ---- the List ---- */
+.bk-list { position: absolute; z-index: 2; top: 150px; right: 0; bottom: 0; left: var(--ks-left); box-sizing: border-box; overflow-y: auto; padding: 0 40px 120px; overscroll-behavior: contain; }
+.bk[data-picked] .bk-list { right: 376px; padding-right: 24px; }
+.bk-presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.bk .bk-table { padding: 0; overflow: clip; }
+.bk-table table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+.bk-table th, .bk-table td { padding: 12px 16px; text-align: left; vertical-align: top; border-top: 1px solid var(--hair); }
+.bk-table thead th { position: sticky; top: 0; z-index: 1; border-top: 0; background: var(--cardbg); color: var(--tx2); font-size: 13px; font-weight: 560; box-shadow: 0 1px 0 var(--hair); }
+.bk-table th button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.bk-table th[aria-sort] button { color: var(--tx); text-decoration: underline; text-underline-offset: 4px; }
+.bk-table tr[data-picked] td { background: var(--fill); }
+.bk-table tr[data-cluster] td:first-child { font-weight: 620; }
+.bk-name { padding: 0; border: 0; background: none; color: var(--tx); font: inherit; font-weight: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.bk-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+.bk-in { display: inline-flex; align-items: center; gap: 7px; }
+.bk-empty, .bk-more { display: flex; align-items: center; gap: 12px; margin: 0; padding: 16px; border-top: 1px solid var(--hair); color: var(--tx2); }
+.bk-more { color: var(--tx2); }
+
+/* ---- phone: the title above, the tools full width, the card a sheet above the tab bar, no zoom pill (pinch) and no key ---- */
+@media (max-width: 767.98px) {
+  .bk-top { flex-direction: column; gap: 14px; padding: 18px 20px 0; }
+  .bk-h1 { font-size: 32px; }
+  .bk[data-picked] .bk-tools { margin-right: 0; }
+  .bk-tools { align-items: stretch; width: 100%; }
+  .bk-filter { width: 100%; }
+  .bk-row { justify-content: space-between; }
+  .bk-zoom, .bk .bk-legend { display: none; }
+  .bk .bk-card { top: auto; right: 12px; bottom: 108px; left: 12px; width: auto; max-height: 36dvh; padding: 18px; }
+  .bk-list { top: 190px; padding: 0 16px 130px; }
+  .bk[data-picked] .bk-list { right: 0; padding-right: 16px; }
+  .bk-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .bk-table tr { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 12px 16px; border-top: 1px solid var(--hair); }
+  .bk-table td { padding: 0; border: 0; }
+  .bk-table td:first-child { flex-basis: 100%; }
+  .bk-table tr[data-picked] td { background: none; }
 }
-
-/* under the stage */
-.brain-under { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px; }
-.brain-legend { flex: 1 1 320px; min-width: 0; }
-.brain-legend #legend { margin-top: 8px; padding: 12px 16px; background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-card); }
-.brain-legend #legend p { margin: 0 0 8px; max-width: var(--measure); }
-.lg-chev { transition: transform var(--duration-icon); }
-#legend-toggle[aria-expanded="true"] .lg-chev { transform: rotate(90deg); }
-.lg-topics, .lg-states, .lg-cats { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 0 0 8px; padding: 0; list-style: none; }
-.lg-topics li, .lg-states li, .lg-cats li { display: inline-flex; align-items: center; gap: 8px; }
-.lg-topics .n, .insp-topic + .n, .ti .n { color: var(--color-ink-soft); font-size: var(--text-xs); }
-.ti-sw { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
-.lg-topics .ti-sw { margin-right: 0; }
-.lg-chip { display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; background: var(--color-stage); border-radius: 4px; }
-.lg-chip i { display: block; width: 10px; height: 10px; border-radius: 50%; border: 2px solid transparent; box-sizing: border-box; }
-.lg-chip i.ring { background: transparent; }
-.lg-ramp { display: inline-flex; gap: 2px; }
-.lg-cats .dot { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; }
-.brain-save { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
-.brain-save-note { font-size: var(--text-xs); color: var(--color-ink-soft); }
-
-/* the rail */
-.brain-rail { box-sizing: border-box; padding: 12px 16px 16px; background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-card); min-width: 0; }
-.rail-label { display: block; margin: 12px 0 4px; font-weight: 500; }
-.rail-find { display: flex; align-items: center; gap: 8px; padding: 0 12px; background: var(--color-sheet); border: 1px solid var(--color-edge); border-radius: var(--radius-control); }
-.rail-find input { flex: 1; min-width: 0; height: 38px; padding: 0; font: inherit; color: var(--color-ink); background: transparent; border: 0; }
-.rail-find:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.rail-find input:focus-visible { outline: none; }
-.rail-note { margin: 4px 0 0; min-height: 1.5em; font-size: var(--text-xs); color: var(--color-ink-soft); }
-.rail-h { margin: 16px 0 8px; font-size: var(--text-sm); font-weight: 500; color: var(--color-ink-soft); }
-.brain-rail .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.brain-rail .chip .state { gap: 6px; }
-
-/* the outline tree */
-.outline-box { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
-.outline { width: 100%; margin: 0; padding: 0; list-style: none; max-height: 420px; overflow: auto; }
-.outline ul { margin: 0; padding: 0; list-style: none; }
-.outline li { margin: 0; }
-.outline .ti { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 6px; border-radius: 4px; cursor: pointer; }
-.outline li[aria-level="2"] > .ti { padding-left: 22px; }
-.outline li[aria-level="3"] > .ti { padding-left: 40px; }
-.outline li:hover > .ti { background: color-mix(in srgb, var(--color-ink) 7%, transparent); }
-.outline li[aria-selected="true"] > .ti { font-weight: 500; box-shadow: inset 3px 0 0 var(--color-ink); background: color-mix(in srgb, var(--color-ink) 10%, transparent); }
-.outline li:focus-visible { outline: none; }
-.outline li:focus-visible > .ti { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
-.outline .nm { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.ti-chev { flex: none; }
-.outline li[aria-expanded="true"] > .ti > .ti-chev { transform: rotate(90deg); }
-.ti-gap { flex: none; width: 14px; }
-.outline .region > .ti { font-weight: 500; color: var(--color-ink-soft); }
-
-/* the 2D map */
-.brain-map-box { min-width: 0; }
-.brain-map {
-  position: relative; box-sizing: border-box; width: 100%; height: clamp(360px, 66vh, 760px); overflow: hidden; touch-action: none; cursor: grab;
-  background: var(--color-sheet); border: 1px solid var(--color-edge); border-radius: 8px;
-}
-@media (min-width: 1100px) { .brain-map { min-height: 560px; } }
-.brain-map:active { cursor: grabbing; }
-.brain-map canvas, .brain-map-names { position: absolute; left: 0; top: 0; }
-.brain-map-names { pointer-events: none; }
-.brain-map-names text { font-size: 13px; fill: var(--color-ink); stroke: var(--color-sheet); stroke-width: 3px; paint-order: stroke; stroke-linejoin: round; }
-.map-ring { fill: none; stroke: var(--color-ink); stroke-width: 2; }
-.map-ring-hover { stroke-width: 1.25; }
-.brain-map:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-
-/* the List */
-.brain-list { min-width: 0; overflow-x: auto; background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-card); }
-.brain-list table { width: 100%; border-collapse: collapse; }
-.brain-list caption { padding: 12px 16px; text-align: left; font-size: var(--text-lg); font-weight: 500; }
-.brain-list th, .brain-list td { padding: 8px 16px; text-align: left; vertical-align: top; border-top: 1px solid var(--color-crease); }
-.brain-list th button { padding: 0; font: inherit; font-weight: 500; color: var(--color-ink-soft); background: none; border: 0; cursor: pointer; }
-.brain-list th[aria-sort] button { color: var(--color-ink); text-decoration: underline; text-underline-offset: 3px; }
-.brain-more { display: flex; align-items: center; gap: 12px; margin: 0; padding: 12px 16px; border-top: 1px solid var(--color-crease); }
-
-/* the inspector: a sheet over the stage's right edge; under the stage below 1100 */
-.brain-insp {
-  position: absolute; z-index: 4; top: 12px; right: 12px; box-sizing: border-box; width: min(340px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; padding: 12px 16px 16px;
-  color: var(--color-ink); background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-card); box-shadow: var(--shadow-float);
-}
-@media (max-width: 1099.98px) { .brain-insp { position: static; width: auto; margin-top: 12px; max-height: 60vh; } }
-.insp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.insp-head h2 { margin: 0; font-size: var(--text-md); overflow-wrap: anywhere; }
-.brain-insp h3 { margin: 16px 0 4px; font-size: var(--text-sm); font-weight: 500; color: var(--color-ink-soft); }
-.insp-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 8px 0; }
-.insp-topic { display: inline-flex; align-items: center; }
-.insp-dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; }
-.insp-dl dt { color: var(--color-ink-soft); }
-.insp-dl dd { margin: 0; }
-.insp-list { margin: 0; padding: 0; list-style: none; }
-.insp-list li { padding: 2px 0; overflow-wrap: anywhere; }
-.insp-sub, .insp-empty { margin: 4px 0; font-size: var(--text-xs); color: var(--color-ink-soft); overflow-wrap: anywhere; }
-.insp-sum { margin: 8px 0; overflow-wrap: anywhere; }
-.insp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.insp-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-
-/* Look: a popover under its button */
-.look-pos { z-index: 30; }
-.look {
-  box-sizing: border-box; width: min(360px, calc(100vw - 48px)); max-height: min(70vh, 640px); overflow: auto; padding: 12px 16px 16px;
-  color: var(--color-ink); background: var(--color-sheet); border: 1px solid var(--color-crease); border-radius: var(--radius-card); box-shadow: var(--shadow-float);
-}
-.look-title { margin: 0 0 8px; font-size: var(--text-lg); font-weight: 500; }
-.look-group { margin: 12px 0 0; padding: 8px 0 0; border: 0; border-top: 1px solid var(--color-crease); }
-.look-group legend { padding: 0 8px 0 0; font-weight: 500; color: var(--color-ink-soft); }
-.look-row { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
-.look-label { font-weight: 500; }
-.look-check { display: inline-flex; align-items: center; gap: 8px; min-height: 24px; }
-.look-check input { width: 20px; height: 20px; margin: 0; accent-color: var(--color-ink); }
-.look-range { display: flex; align-items: center; gap: 12px; }
-.look-range input { flex: 1; accent-color: var(--color-ink); }
-.look-range output { min-width: 4ch; font-size: var(--text-xs); }
-.look-select { box-sizing: border-box; height: 40px; padding: 0 8px; font: inherit; color: var(--color-ink); background: var(--color-sheet); border: 1px solid var(--color-edge); border-radius: var(--radius-control); }
-.look-help { margin: 0; font-size: var(--text-xs); color: var(--color-ink-soft); }
-
-/* the Focus Lens's note, under Home's brain */
-.lens-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; padding: 8px 24px; border-top: 1px solid var(--color-crease); }
-.lens-bar .btn-quiet { margin-left: auto; }
-
 @media (forced-colors: active) {
-  .tb-btn[aria-pressed="true"], .tb-btn[data-pressed], .tb-btn[aria-expanded="true"], .chip[aria-pressed="true"] { forced-color-adjust: none; color: HighlightText; background: Highlight; border-color: Highlight; }
-  .brain-slot-tab, .brain-map, .brain-host { border: 1px solid CanvasText; }
-  .brain-tip, .brain-insp, .look { border: 1px solid CanvasText; }
-  .outline li[aria-selected="true"] > .ti { outline: 2px solid Highlight; }
-  .sb.on i { background: Highlight; forced-color-adjust: none; }
-  .map-ring { stroke: CanvasText; }
-  .brain-map-names text { fill: CanvasText; stroke: Canvas; }
-  .ti-sw, .lg-cats .dot, .lg-chip, .lg-chip i { forced-color-adjust: none; }
+  .bk { background: Canvas; }
+  .bk-field { display: none; }
+  .bk-card, .bk-tip { border: 1px solid CanvasText; }
+  .bk-key-coral { forced-color-adjust: none; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .lg-chev { transition: none; }
-}
-.brain-list .linkbtn { overflow-wrap: normal; } /* page names wrap at spaces; the list scrolls sideways at 320 */
 
-/* the rail's "Needs you" lists: plain, no bullets */
-.rail-list { margin: 0; padding: 0; list-style: none; }
-.rail-list li { margin: 0 0 4px; }
-.rail-list .rail-note { min-height: 0; margin: 0; }
+/* the ask bar over the stage: the mockup's 560 px, centred in the free area left of the card column (the key sits under that column) */
+:root:has(#view-brain:not([hidden])) .ks-dock { left: calc(var(--ks-left) + (100% - var(--ks-left) - 376px) / 2); width: min(560px, calc(100% - var(--ks-left) - 424px)); }
 
-/* ---- the full view: the 3D stage as a fixed overlay (no transition: it is the same with reduced motion) ---- */
-.brain-tab[data-full] .brain-stagewrap { position: fixed; inset: 0; z-index: 40; background: var(--color-stage); overscroll-behavior: contain; }
-.brain-tab[data-full] .brain-3d, .brain-tab[data-full] .brain-stage { height: 100%; }
-.brain-tab[data-full] .brain-slot-tab { height: 100%; min-height: 0; border: 0; border-radius: 0; }
-.brain-tab[data-full] .brain-rail { display: none; }
-.brain-tab[data-full][data-drawer] .brain-rail { position: fixed; z-index: 41; top: 0; right: 0; bottom: 0; display: block; box-sizing: border-box; width: min(340px, 100vw); margin: 0; overflow-y: auto; border-radius: 0; }
-.brain-tab[data-full] .brain-rail::after { display: none; }
-.brain-tab[data-full] #rail-toggle { display: none; }
-.brain-tab[data-full] .stage-title { bottom: 56px; }
-.full-top { position: absolute; z-index: 2; top: 12px; left: 12px; right: 12px; display: grid; grid-template-columns: 1fr minmax(0, 380px) 1fr; align-items: center; gap: 8px; pointer-events: none; }
-.full-top > * { pointer-events: auto; }
-.full-end { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-width: 0; }
-.full-note { overflow: hidden; font-size: var(--text-xs); color: rgb(246 242 234 / 0.6); text-overflow: ellipsis; white-space: nowrap; }
-.full-btn, .full-find {
-  box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; font: inherit; font-weight: 500;
-  color: #f6f2ea; background: rgb(14 14 14 / 0.92); border: 1px solid #2a2a2a; border-radius: 6px;
-}
-.full-btn { cursor: pointer; justify-self: start; }
-.full-end .full-btn { justify-self: end; }
-.full-btn:hover { background: #1c1c1c; }
-.full-btn:focus-visible, .full-find:focus-within { outline: 2px solid rgb(246 242 234 / 0.85); outline-offset: 2px; }
-.full-find input { flex: 1 1 auto; min-width: 0; font: inherit; color: inherit; background: transparent; border: 0; outline: 0; }
-.full-find input::placeholder { color: rgb(246 242 234 / 0.6); }
-.full-find kbd, .full-hints kbd { box-sizing: border-box; padding: 0 6px; font: inherit; font-size: 12px; color: #f6f2ea; background: rgb(14 14 14 / 0.6); border: 1px solid #2a2a2a; border-radius: 4px; }
-.full-hints { position: absolute; z-index: 1; bottom: 14px; left: 50%; display: flex; flex-wrap: nowrap; gap: 16px; margin: 0; padding: 0; translate: -50% 0; list-style: none; font-size: 12px; white-space: nowrap; color: rgb(246 242 234 / 0.6); pointer-events: none; }
-@media (max-width: 640px) {
-  .full-hints { display: none; }
-  .full-top { display: flex; }
-  .full-find { flex: 1 1 auto; min-width: 0; }
-  .full-find kbd, .full-note, .full-word { display: none; }
-  .brain-tab[data-full] .stage-title { top: auto; bottom: 20px; }
-}
-@media (forced-colors: active) { .full-btn, .full-find, .full-hints kbd, .full-find kbd { border-color: CanvasText; } }
-.brain-tab[data-full] .brain-insp { position: absolute; top: 60px; right: 12px; width: min(340px, calc(100% - 24px)); max-height: calc(100% - 72px); margin: 0; }
+/* the stage reaches the window edge: the scrollbar gutter the page reserves shows the stage's night, not the sky behind it */
+:root:has(#view-brain:not([hidden])) body { background: var(--sky-night-2); }
 
-/* ---- the toolbar on a phone: two rows that scroll sideways, Look and Spread behind More ---- */
-.tb-rest, .tb-extra { display: contents; }
-.tb-more { display: none; }
-@media (max-width: 640px) {
-  .brain-tools { gap: 8px; }
-  .tb-views, .tb-rest { display: flex; flex: 1 1 100%; flex-wrap: nowrap; gap: 4px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; }
-  .tb-rest { gap: 8px; }
-  .tb-views::-webkit-scrollbar, .tb-rest::-webkit-scrollbar { display: none; }
-  .tb-views > .tb-btn, .tb-rest > .tb-btn, .tb-rest > .tb-group { flex: none; scroll-snap-align: start; white-space: nowrap; }
-  .tb-rest .tb-group { flex-wrap: nowrap; }
-  .tb-more { display: inline-flex; }
-  .tb-extra { display: none; }
-  .tb-extra[data-open] { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .tb-extra .tb-spread { flex: 1 1 100%; margin-left: 0; }
-  .brain-rail { order: 0; } /* the stage follows the toolbar; the filters come after it */
+/* reduced motion: the card fades, it does not also move */
+@keyframes bk-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .bk .bk-card { animation-name: bk-fade; } }
+
+/* forced colours: the clusters' colours are data and stay, each name keeps an edge */
+@media (forced-colors: active) {
+  .bk-dot, .bk-key-coral { forced-color-adjust: none; }
+  .bk-link { border: 1px solid CanvasText; }
+}
+
+/* an empty brain says how to fill it; the dashboard's notice row (stale, loading) stays reachable above the stage */
+.bk-none { position: absolute; top: 50%; left: 50%; z-index: 2; max-width: 36ch; margin: 0; translate: -50% -50%; text-align: center; color: var(--tx2); }
+:root:has(#view-brain:not([hidden])) .ks-notice { position: fixed; z-index: 7; bottom: 168px; left: calc(var(--ks-left) + 24px); margin: 0; }
+
+/* touch and pointer: every control is 40 px or more, scrollbars wear the stage, rows and names answer a hover */
+.bk-card-meta .bk-link { min-height: 40px; margin-block: -4px; }
+.bk-list, .bk .bk-card { scrollbar-width: thin; scrollbar-color: var(--bar) transparent; }
+@media (hover: hover) and (pointer: fine) {
+  .bk-pill:not([data-focus]):hover { --ga: 0.9; }
+  .bk-link:hover, .bk-zoom button:hover { background: var(--bar); }
+  .bk-table tbody tr:hover td { background: var(--fill); }
 }

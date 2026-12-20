@@ -5,8 +5,7 @@ import { LIVE } from '../mode';
 import { route } from '../route';
 import { dash } from '../store';
 import { bs, hostEl, placeBrain, slotGone } from './host';
-import HoverCard from './HoverCard';
-import StageTitle from './StageTitle';
+import SlotTip from './SlotTip';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // A place for the brain: Home's board or the Brain tab's stage. The element React makes is empty;
@@ -23,7 +22,7 @@ export function NoBrain() {
 function HoverTip({ where }: { where: 'home' | 'brain' }) {
   const { tip, where: at } = useStore(bs);
   if (!tip || at !== where) return null;
-  return <HoverCard id={tip.id} x={tip.x} y={tip.y} follow={hostEl()} />;
+  return <SlotTip id={tip.id} x={tip.x} y={tip.y} follow={hostEl()} />;
 }
 
 export default function BrainSlot({ where }: { where: 'home' | 'brain' }) {
@@ -54,7 +53,6 @@ export default function BrainSlot({ where }: { where: 'home' | 'brain' }) {
       <div className={where === 'home' ? 'brain-slot' : 'brain-slot brain-slot-tab'} data-slot={where} ref={ref}>
         {failed && where === 'home' && <NoBrain />}
       </div>
-      {where === 'brain' && <StageTitle />}
       <HoverTip where={where} />
     </div>
   );

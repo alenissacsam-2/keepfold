@@ -45,13 +45,13 @@ function Panel({ id, current }: { id: Section; current: boolean }) {
   const isHome = id === 'home';
   return (
     <section id={`view-${id}`} className="dpanel" aria-labelledby={`h-${id}`} hidden={!current}>
-      <PageHead
+      {id !== 'brain' && <PageHead
         id={`h-${id}`}
         title={isHome ? greeting(home?.owner?.name ?? '') : TITLES[id]}
         date={isHome}
         pill={<><PrivateToggle /><Pill icon={Lock}>{t('Kept on this computer')}</Pill></>}
         mascot={isHome ? (s) => <HomeMascot size={s} /> : undefined}
-      />
+      />}
       <div className="dash"><Screen /></div>
     </section>
   );
