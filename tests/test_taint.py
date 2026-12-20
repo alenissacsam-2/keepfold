@@ -602,6 +602,14 @@ def test_write_config_keeps_other_keys_and_leaves_no_temp_files():
     assert sorted(p.name for p in _cfg().parent.iterdir()) == ["config.yaml", "config.yaml.bak"]
 
 
+def test_no_test_writes_the_real_config(_real_config_unwritten, monkeypatch):
+    real = _real_config_unwritten / "config.yaml"
+    monkeypatch.setattr(taint, "_config_path", lambda: real)
+    # if the guard let it through, this fails the test before anything is written
+    with pytest.raises(RuntimeError, match="patch Path.home first"):
+        taint.write_config(lambda old: pytest.fail("reached the real config"))
+
+
 @pytest.mark.parametrize("raw", ["vault: D:/Caf\xe9\n".encode("cp1252"), b"a: [1,", b"- a\n- b\n"])
 def test_write_config_refuses_an_unreadable_config(raw):
     from keepfold.vault import VaultError

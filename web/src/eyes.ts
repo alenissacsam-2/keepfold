@@ -10,6 +10,7 @@ let timer = 0;
 export function flash(state: 'wake' | 'saving', ms: number) {
   clearTimeout(timer);
   st.set({ flash: state });
+  if (state === 'saving') keep();
   timer = window.setTimeout(() => st.set({ flash: null }), ms);
 }
 /** A search or chat recall runs (true) or ended (false). */
@@ -20,6 +21,12 @@ export function useEyes(): MascotState {
   const gone = useStore(app).gone;
   return gone ? 'sleep' : (s.flash ?? (s.recall ? 'recall' : 'idle'));
 }
+
+// ---- the app's "kept" signal: something was kept (the rail's saving flash) or a drop was taken. A full mascot
+// answers with a chomp. Never faked: only real events call keep(). ----
+const kept = createStore({ n: 0 });
+export const keep = () => kept.set({ n: kept.get().n + 1 });
+export const onKept = (f: () => void) => kept.sub(f);
 
 // ---- the moods the page gives every mascot at once (reactions.ts): the box leans in as a keep is pressed,
 // folds when it lands, and listens while someone types or speaks. Only a mascot that is awake (on screen, the
@@ -35,6 +42,7 @@ export function mascotAwake(by: 1 | -1) {
   if (awake) return;
   clearTimeout(moodTimer);
   mood.set({ now: null });
+  hungry.set({ on: false });
 }
 /** Show a mood; with `ms` it ends by itself. Does nothing when no mascot is awake. */
 export function setMood(now: Mood, ms = 0) {
@@ -53,14 +61,28 @@ export function endMood(m: Mood) {
 export const setListening = (on: boolean) => (on ? setMood('listen') : endMood('listen'));
 export const useMood = () => useStore(mood).now;
 
-// ---- the opt-in fidget: off unless the learner turns it on (a UI preference, in localStorage like the theme) ----
+// ---- typing in the Ask bar: how long the text is, when it twitches (a space, a pause) and where the field is.
+// The mascot reads it straight from the store, with no render per keystroke. ----
+export const typing = createStore({ len: 0, twitch: 0, at: null as [number, number] | null });
+export const noteTyping = (len: number, twitch: boolean, at: [number, number]) =>
+  typing.set({ len, at, twitch: typing.get().twitch + (twitch ? 1 : 0) });
+
+// ---- the hungry box: something is dragged over the window that a drop could carry (text, a link, files) ----
+const hungry = createStore({ on: false });
+/** Only a mascot that is awake can be hungry. */
+export const setHungry = (on: boolean) => {
+  if (awake || !on) hungry.set({ on });
+};
+export const useHungry = () => useStore(hungry).on;
+
+// ---- the quiet micro-behaviours: on unless the learner turned them off (a UI preference, in localStorage like the theme) ----
 const FIDGET = 'keepfold-fidget';
 const fidget = createStore({
   on: (() => {
     try {
-      return localStorage.getItem(FIDGET) === 'on';
+      return localStorage.getItem(FIDGET) !== 'off'; // a stored choice wins; none stored means on
     } catch {
-      return false; /* storage off */
+      return true; /* storage off */
     }
   })(),
 });

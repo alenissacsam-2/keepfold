@@ -226,6 +226,27 @@ def pytest_configure(config):
         config.pluginmanager.register(GateRecorder(config), "keepfold-gates")
 
 
+@pytest.fixture(autouse=True, scope="session")
+def _real_config_unwritten():
+    """A module or session fixture runs before the function-scoped _no_real_home below, so a
+    taint.write_config there would rewrite the real ~/.keepfold/config.yaml (a demo vault once
+    became the installed app's vault that way). Such a write fails the test instead."""
+    from keepfold import taint
+
+    real = (Path.home() / ".keepfold").resolve()
+    write = taint.write_config
+
+    def guarded(data):
+        if taint._config_path().parent.resolve() == real:
+            raise RuntimeError(f"a test wrote the real {real}: patch Path.home first")
+        return write(data)
+
+    mp = pytest.MonkeyPatch()
+    mp.setattr(taint, "write_config", guarded)
+    yield real
+    mp.undo()
+
+
 @pytest.fixture(autouse=True)
 def _no_real_home(tmp_path_factory, monkeypatch):
     """Tests never read or write the real ~/.keepfold (the vault pointer every chat reads),

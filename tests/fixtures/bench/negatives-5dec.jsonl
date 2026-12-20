@@ -152,3 +152,15 @@
 {"id": "neg-ks-01", "q": "کیمسٹری پریکٹیکل ہُنٛد نتیجہ کیاہ چھُ", "lang": "ks", "script": "arab", "type": "adversarial", "rel": {}}
 {"id": "neg-ks-02", "q": "ہاسٹل منز کمرہ صاف کُس کران چھُ", "lang": "ks", "script": "arab", "type": "adversarial", "rel": {}}
 {"id": "neg-ks-03", "q": "lahore peth multan bus kiraya kyah chu", "lang": "ks", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-doi-01", "q": "हास्टल दी मेस च माछ कदूं बनदी ऐ", "lang": "doi", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-doi-02", "q": "कोचिंग दी फीस वापस कियां मिलग", "lang": "doi", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-doi-03", "q": "छात्रवृत्ति दा पैसा बैंक च कदूं औग", "lang": "doi", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-doi-04", "q": "लाइब्रेरी कार्ड कुसलै बनदा ऐ", "lang": "doi", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-brx-01", "q": "हस्टेलनि मेसआव ङा बेयो सानआव सिद्ध जादों", "lang": "brx", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-brx-02", "q": "कोचिंगनि फीस फिरता माबोरै मोनो", "lang": "brx", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-brx-03", "q": "छात्रवृत्तिनि थाका बैंकआव माबोरै जायो", "lang": "brx", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-brx-04", "q": "पुस्तकालयनि कार्ड माबोरै जायो", "lang": "brx", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-sa-01", "q": "भोजनालये मत्स्यः कदा पच्यते", "lang": "sa", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-sa-02", "q": "शिक्षणकेन्द्रस्य शुल्कप्रतिदानं कथं लभ्यते", "lang": "sa", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-sa-03", "q": "छात्रवृत्तेः धनं बैङ्के कदा आगच्छति", "lang": "sa", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-sa-04", "q": "ग्रन्थालयस्य पत्रं कदा निर्मीयते", "lang": "sa", "script": "deva", "type": "adversarial", "rel": {}}

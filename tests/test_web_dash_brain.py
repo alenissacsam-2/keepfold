@@ -43,7 +43,9 @@ def demo(tmp_path_factory) -> dict:
     fake_home = tmp_path_factory.mktemp("home")
     mp = pytest.MonkeyPatch()
     try:
-        mp.setattr(Path, "home", classmethod(lambda cls: fake_home))  # _init points a config at the vault: never the owner's
+        # a module fixture runs before the function-scoped _no_real_home, and _init points
+        # ~/.keepfold at the vault it makes: never the real one
+        mp.setattr(Path, "home", classmethod(lambda cls: fake_home))
         mp.setattr(taint, "config", lambda: {"git": {"enabled": False}})
         _init(root)
         mp.setattr(taint, "config", dict)
@@ -151,11 +153,12 @@ NAMES = "[...document.querySelectorAll('#brain-tools button')].map((b) => b.text
 # the animation frames the browser has run since a change has settled (a transition or animation still running is one)
 LIVE = "document.getAnimations().filter((a) => !a.timeline || a.timeline.constructor === DocumentTimeline)"
 ANIMS = LIVE + ".length"
+# the mascot's own idle life (blink, breath, pointer gaze) runs whatever the screen does, so it is no glide
+UI = LIVE + ".filter((a) => !a.effect?.target?.closest('.mascot'))"
 # what is still running: kind, name, target and state (an assertion that prints it says which animation never ended)
-DUMP = (
-    LIVE
-    + ".map((a) => [a.constructor.name, a.animationName || a.transitionProperty || '', a.effect && a.effect.target ? a.effect.target.tagName + '.' + a.effect.target.getAttribute('class') : '', a.playState])"
-)
+SHOW = ".map((a) => [a.constructor.name, a.animationName || a.transitionProperty || '', a.effect && a.effect.target ? a.effect.target.tagName + '.' + a.effect.target.getAttribute('class') : '', a.playState])"
+DUMP = LIVE + SHOW
+UI_DUMP = UI + SHOW
 LIVE_TXT = "document.getElementById('brain-live').textContent"
 
 
@@ -1918,17 +1921,17 @@ def test_nothing_glides_on_the_tab_and_nothing_runs_under_reduced_motion(
             ),
             E("spin_state", f"{CTL}.spin"),
             # the tab's own enter and hover transitions are over before the switches are counted
-            U("settled0", ANIMS + " === 0", 5000, soft=True),
-            E("live0", DUMP),
+            U("settled0", UI + ".length === 0", 5000, soft=True),
+            E("live0", UI_DUMP),
             B("Mastery"),
-            E("a1", ANIMS),
+            E("a1", UI_DUMP),
             B("Growth"),
-            E("a2", ANIMS),
+            E("a2", UI_DUMP),
             B("Activity"),
             click("[data-view='2d']"),
-            E("a3", ANIMS),
+            E("a3", UI_DUMP),
             click("[data-view='list']"),
-            E("a4", ANIMS),
+            E("a4", UI_DUMP),
             click("[data-view='3d']"),
             wait(200),
             click("#legend-toggle"),
@@ -1953,7 +1956,8 @@ def test_nothing_glides_on_the_tab_and_nothing_runs_under_reduced_motion(
     # the night look turns when idle, so the engine wants to spin; the toolbar shows it pressed unless reduced motion holds it still
     assert v["spin"][0] == ("false" if reduced else "true") and v["spin_state"] is True
     assert v["live0"] == [], v["live0"]  # nothing runs before the first switch
-    assert v["a1"] == v["a2"] == v["a3"] == v["a4"] == 0  # a switch is at once: no glide
+    switches = [v[k] for k in ("a1", "a2", "a3", "a4")]
+    assert switches == [[]] * 4, switches  # a switch is at once: no glide
     if reduced:
         assert v["spin"][1] and v["spin"][2] == "Off while reduced motion is on"
         assert v["a5"] == v["a6"] == 0  # no running animation or transition after any action

@@ -124,7 +124,7 @@ function Feel() {
           </div>
         } />
       <SettingsRow id="row-fidget" label={t('Let the mascot fidget')}
-        detail={t('Off (the default): the mascot only blinks and looks around. On: now and then it makes a small move.')}
+        detail={t('On (the default): now and then the mascot makes a small move. Off: it only blinks and looks around.')}
         check={{ checked: fidget, onChange: (v) => setFidget(v), quiet: true }} />
     </>
   );
