@@ -270,6 +270,7 @@
       "app"
     ],
     "files": [
+      "src/SettingsIndex.tsx",
       "src/screens/connect.tsx",
       "src/screens/xray.tsx"
     ],
@@ -1495,6 +1496,7 @@
     ],
     "files": [
       "src/Board.tsx",
+      "src/kit/State.tsx",
       "src/screens/business.tsx"
     ],
     "plural": false
@@ -1651,6 +1653,7 @@
       "app"
     ],
     "files": [
+      "src/SettingsIndex.tsx",
       "src/screens/business.tsx",
       "src/screens/llm.tsx"
     ],
@@ -1887,10 +1890,12 @@
   },
   "Commands": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
-      "src/dash/Palette.tsx"
+      "src/dash/Palette.tsx",
+      "src/settings/Help.tsx"
     ],
     "plural": false
   },
@@ -1900,6 +1905,15 @@
     ],
     "files": [
       "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Commands, and what the names mean": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/settings/Help.tsx"
     ],
     "plural": false
   },
@@ -2117,7 +2131,8 @@
     ],
     "files": [
       "src/CopyButton.tsx",
-      "src/chat/Message.tsx"
+      "src/chat/Message.tsx",
+      "src/settings/ui.tsx"
     ],
     "plural": false
   },
@@ -2174,7 +2189,8 @@
     "files": [
       "src/CopyButton.tsx",
       "src/chat/Message.tsx",
-      "src/dash/Palette.tsx"
+      "src/dash/Palette.tsx",
+      "src/settings/ui.tsx"
     ],
     "plural": false
   },
@@ -2201,7 +2217,8 @@
       "app"
     ],
     "files": [
-      "src/CopyButton.tsx"
+      "src/CopyButton.tsx",
+      "src/settings/ui.tsx"
     ],
     "plural": false
   },
@@ -2265,7 +2282,8 @@
       "app"
     ],
     "files": [
-      "src/Pre.tsx"
+      "src/Pre.tsx",
+      "src/settings/ui.tsx"
     ],
     "plural": false
   },
@@ -2600,7 +2618,7 @@
     ],
     "files": [
       "src/dash/home/ui.tsx",
-      "src/screens/card.tsx",
+      "src/settings/ui.tsx",
       "src/setup/life.ts"
     ],
     "plural": false
@@ -2788,9 +2806,9 @@
     "files": [
       "src/dash/home/ui.tsx",
       "src/screens/browse.tsx",
-      "src/screens/card.tsx",
       "src/screens/setup.tsx",
       "src/screens/tonight.tsx",
+      "src/settings/ui.tsx",
       "src/setup/history.tsx",
       "src/setup/life.ts",
       "src/setup/welcome.tsx"
@@ -3246,6 +3264,7 @@
       "app"
     ],
     "files": [
+      "src/SettingsIndex.tsx",
       "src/screens/status.tsx"
     ],
     "plural": false
@@ -3412,10 +3431,11 @@
     "files": [
       "src/Board.tsx",
       "src/dash/home/ui.tsx",
+      "src/kit/State.tsx",
       "src/lastaction.tsx",
-      "src/screens/card.tsx",
       "src/screens/connect.tsx",
       "src/screens/tonight.tsx",
+      "src/settings/ui.tsx",
       "src/setup/history.tsx",
       "src/setup/life.ts"
     ],
@@ -3808,7 +3828,7 @@
     ],
     "files": [
       "src/dash/home/ui.tsx",
-      "src/screens/card.tsx",
+      "src/settings/ui.tsx",
       "src/setup/life.ts"
     ],
     "plural": false
@@ -4238,10 +4258,12 @@
   },
   "Help": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
-      "src/dash/sections.ts"
+      "src/dash/sections.ts",
+      "src/settings/Help.tsx"
     ],
     "plural": false
   },
@@ -4822,6 +4844,7 @@
       "app"
     ],
     "files": [
+      "src/SettingsIndex.tsx",
       "src/screens/business.tsx"
     ],
     "plural": false
@@ -5416,6 +5439,7 @@
       "app"
     ],
     "files": [
+      "src/SettingsIndex.tsx",
       "src/screens/updates.tsx"
     ],
     "plural": false
@@ -6067,6 +6091,7 @@
     "files": [
       "src/screens/browse.tsx",
       "src/screens/tonight.tsx",
+      "src/settings/Help.tsx",
       "src/setup/welcome.tsx"
     ],
     "plural": false
@@ -6897,6 +6922,7 @@
       "app"
     ],
     "files": [
+      "src/SettingsIndex.tsx",
       "src/screens/chat.tsx",
       "src/screens/vault.tsx"
     ],
@@ -7124,8 +7150,10 @@
     ],
     "files": [
       "src/HistoryRows.tsx",
+      "src/SettingsIndex.tsx",
       "src/screens/browse.tsx",
-      "src/screens/llm.tsx"
+      "src/screens/llm.tsx",
+      "src/settings/Help.tsx"
     ],
     "plural": false
   },
@@ -7271,6 +7299,7 @@
       "app"
     ],
     "files": [
+      "src/SettingsIndex.tsx",
       "src/screens/business.tsx"
     ],
     "plural": false
@@ -7714,6 +7743,7 @@
     ],
     "files": [
       "src/Board.tsx",
+      "src/kit/State.tsx",
       "src/screens/browse.tsx",
       "src/screens/vault.tsx"
     ],
@@ -7915,6 +7945,7 @@
       "app"
     ],
     "files": [
+      "src/SettingsIndex.tsx",
       "src/screens/status.tsx"
     ],
     "plural": true
@@ -8812,7 +8843,7 @@
     ],
     "files": [
       "src/dash/home/ui.tsx",
-      "src/screens/card.tsx",
+      "src/settings/ui.tsx",
       "src/setup/life.ts"
     ],
     "plural": false
@@ -8988,7 +9019,8 @@
       "dash"
     ],
     "files": [
-      "src/Board.tsx"
+      "src/Board.tsx",
+      "src/kit/State.tsx"
     ],
     "plural": false
   },
@@ -10090,7 +10122,7 @@
     ],
     "files": [
       "src/dash/home/ui.tsx",
-      "src/screens/card.tsx",
+      "src/settings/ui.tsx",
       "src/setup/life.ts"
     ],
     "plural": false
@@ -10339,6 +10371,7 @@
       "app"
     ],
     "files": [
+      "src/SettingsIndex.tsx",
       "src/screens/business.tsx"
     ],
     "plural": false
@@ -10414,15 +10447,6 @@
     ],
     "files": [
       "src/screens/setup.tsx"
-    ],
-    "plural": false
-  },
-  "Settings pages": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/SettingsIndex.tsx"
     ],
     "plural": false
   },
@@ -10634,7 +10658,8 @@
       "app"
     ],
     "files": [
-      "src/screens/setup.tsx"
+      "src/screens/setup.tsx",
+      "src/settings/Help.tsx"
     ],
     "plural": false
   },
@@ -11637,6 +11662,15 @@
     ],
     "files": [
       "src/screens/chat.tsx"
+    ],
+    "plural": false
+  },
+  "The names, in plain words": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/settings/Help.tsx"
     ],
     "plural": false
   },
@@ -12994,6 +13028,15 @@
     ],
     "plural": false
   },
+  "What comes in": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/SettingsIndex.tsx"
+    ],
+    "plural": false
+  },
   "What did I decide about the exam date?": {
     "where": [
       "app"
@@ -13718,6 +13761,15 @@
     ],
     "plural": false
   },
+  "Your notes": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/SettingsIndex.tsx"
+    ],
+    "plural": false
+  },
   "Your notes are in {path}": {
     "where": [
       "app"
@@ -14013,6 +14065,7 @@
       "app"
     ],
     "files": [
+      "src/SettingsIndex.tsx",
       "src/screens/llm.tsx"
     ],
     "plural": false
@@ -14353,6 +14406,7 @@
       "app"
     ],
     "files": [
+      "src/SettingsIndex.tsx",
       "src/screens/browse.tsx"
     ],
     "plural": false
@@ -14587,6 +14641,7 @@
       "app"
     ],
     "files": [
+      "src/SettingsIndex.tsx",
       "src/screens/browse.tsx"
     ],
     "plural": false
@@ -14642,6 +14697,7 @@
       "app"
     ],
     "files": [
+      "src/SettingsIndex.tsx",
       "src/screens/llm.tsx"
     ],
     "plural": false
@@ -15363,6 +15419,7 @@
       "app"
     ],
     "files": [
+      "src/SettingsIndex.tsx",
       "src/screens/connect.tsx"
     ],
     "plural": false
@@ -15764,6 +15821,7 @@
       "app"
     ],
     "files": [
+      "src/SettingsIndex.tsx",
       "src/screens/xray.tsx"
     ],
     "plural": true
@@ -16051,6 +16109,7 @@
       "app"
     ],
     "files": [
+      "src/SettingsIndex.tsx",
       "src/screens/business.tsx",
       "src/screens/status.tsx",
       "src/screens/vault.tsx",
@@ -16072,6 +16131,7 @@
       "app"
     ],
     "files": [
+      "src/SettingsIndex.tsx",
       "src/screens/setup.tsx"
     ],
     "plural": false
