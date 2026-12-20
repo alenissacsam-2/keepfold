@@ -41,7 +41,8 @@ def test_the_pack_follows_the_format(code):
 def test_the_words_the_pack_leaves_out_are_not_in_it(code):
     """Left out because no source I could open holds them, or they clash. Dogri: "मैं" (Hindi "I";
     Dogri says "अऊं"), "कल्ल" (the Dogri text and CLDR write "कल") and "परसूं". Bodo: "बिसोर",
-    "मा", "बबे", "बबेयाव", "माब्ला", "जाया", "नङा". Sanskrit: "मा". Hindi uses "अतः", "पुनः",
+    "मा", "बबे", "बबेयाव", "माब्ला", "जाया", "नङा". Sanskrit: "मा", "पठति", "अस्मि", "असि",
+    "तस्य", "अस्य". Hindi uses "अतः", "पुनः",
     "प्रायः", "अर्थात्", "तथा" and "एवं" too: they are never markers."""
     pack = langpack.load(code)
     every = {w for f in ("markers", "negators", "watch") for w in pack.get(f, [])}
@@ -50,7 +51,7 @@ def test_the_words_the_pack_leaves_out_are_not_in_it(code):
     left_out = {
         "doi": "मैं कल्ल परसूं",
         "brx": "बिसोर मा बबे बबेयाव माब्ला जाया नङा",
-        "sa": "मा अतः पुनः प्रायः अर्थात् तथा एवं",
+        "sa": "मा पठति अस्मि असि तस्य अस्य अतः पुनः प्रायः अर्थात् तथा एवं",
     }[code]
     assert not every & set(left_out.split())
 
