@@ -88,7 +88,8 @@ DEVA_MIN = 1
 # letter ڽ (۽); Kashmiri: ٲ ٳ ۄ ۆ ێ ۍ ؠ. `translit` reads the same letters.
 OWN_LETTERS = {"sd": "ٻڀٺٽٿڄڃڇڊڏڌڍڙڦڪڳڱڻڽ", "ks": "ٲٳۄۆێۍؠ"}
 _OWN_OF = {c: code for code, letters in OWN_LETTERS.items() for c in letters}
-_OWN = re.compile(f"[{''.join(_OWN_OF)}]")
+# a cheap first look at a text: a class of the letters themselves costs 1 ms to compile
+_ARABIC_BLOCK = re.compile("[\u0620-\u06ff]")
 ZWNJ = "\u200c"
 NUKTA = "\u093c"  # `normalize_for_search` drops it, so a normalised text has none
 # Persian kaf, yeh -> the Arabic keyboard's
@@ -371,7 +372,8 @@ def engaged(words: Collection[str]) -> frozenset[str]:
     shortcut: words are matched as given, so Vietnamese typed with decomposed (NFD) accents is
     seen only by a consumer that normalises first (`query_words` does); add NFC there when a
     keyboard sends it."""
-    own = _own_letters(words)
+    joined = "".join(words)  # a plain check for the letters: this runs on every query and note line
+    own = {} if joined.isascii() or not _ARABIC_BLOCK.search(joined) else _own_letters(joined)
     if _tables()[1].isdisjoint(words) and not own:  # the one check an English text pays
         return _NONE
     seen: dict[str, set[str]] = {c: set(ls) for c, ls in own.items()}
@@ -389,15 +391,11 @@ def engaged(words: Collection[str]) -> frozenset[str]:
     return frozenset(got)
 
 
-def _own_letters(words: Collection[str]) -> dict[str, set[str]]:
-    """{code: its OWN_LETTERS that `words` hold} for the shipped packs; empty for ASCII text, the
-    one check an English text pays."""
-    joined = "".join(words)
-    if joined.isascii():
-        return {}
+def _own_letters(joined: str) -> dict[str, set[str]]:
+    """{code: its OWN_LETTERS that the text `joined` holds} for the shipped packs."""
     out: dict[str, set[str]] = {}
-    shipped = codes()
-    for c in _OWN.findall(joined):
+    shipped = arab_codes()  # cached: `codes()` lists the folder, 0.5 ms a call
+    for c in filter(_OWN_OF.__contains__, joined):
         if (code := _OWN_OF[c]) in shipped:
             out.setdefault(code, set()).add(c)
     return out
