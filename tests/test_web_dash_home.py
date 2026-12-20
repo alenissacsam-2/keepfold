@@ -1774,7 +1774,7 @@ def test_the_keyboard_list_in_help_is_the_one_keymap_the_shell_keeps(tmp_path, u
         r"\{ k: (?:t\()?('[^']*'|`[^`]*`)(?:, \{ n: String\(n\) \})?\)?, t: (?:t\()?('(?:[^'\\]|\\.)*'|\"[^\"]*\")\)?(?:, aria: '[^']*')? \}",
         keys,
     )
-    assert len(want) == 12
+    assert len(want) == 13
     out = run(
         tmp_path,
         url,
