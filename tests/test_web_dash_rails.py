@@ -162,8 +162,10 @@ def test_the_rail_lists_what_needs_you_in_order_and_each_button_frames_what_it_n
             E("click_due", ITEM.format(g=3, i=0)),
             U("due_done", f"{CTL}.selected !== {json.dumps(lonely)} && !{CTL}.busy"),
             E("due", f"{CTL}.selected"),
+            E("cam_due", f"window.__camDue = JSON.stringify({CTL}.camera)"),
             E("click_pair", ITEM.format(g=2, i=0)),
-            U("pair_done", f"{CTL}.selected === null && !{CTL}.busy"),
+            # framing a pair keeps the chosen page; it moves the camera, so wait for the flight to land
+            U("pair_done", f"JSON.stringify({CTL}.camera) !== window.__camDue && !{CTL}.busy"),
             E("pair", f"[{CTL}.camera, {CTL}.focused]"),
             click("[data-view='list']"),
             wait(300),
