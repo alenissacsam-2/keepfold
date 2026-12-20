@@ -356,7 +356,6 @@ FORM |= {
 }
 
 
-
 def halves(table: dict) -> list:
     """[(code, case)] for every language's script and roman case that the table has."""
     return [(c, half) for c in CODES for half in table[c] if half]
