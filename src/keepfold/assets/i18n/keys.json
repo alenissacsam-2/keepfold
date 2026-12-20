@@ -12068,6 +12068,16 @@
     ],
     "plural": false
   },
+  "Say hi to Keepfold": {
+    "where": [
+      "app",
+      "dash"
+    ],
+    "files": [
+      "src/Mascot.tsx"
+    ],
+    "plural": false
+  },
   "Scan (counts only)": {
     "where": [
       "app"

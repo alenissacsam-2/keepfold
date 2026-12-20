@@ -14,6 +14,66 @@ EXEMPT: dict[tuple[str, str], str] = {
         "mascot.css",
         "mascot-wake-eye",
     ): "the mascot character state: the eye opening once when it wakes, not interface motion",
+    (
+        "mascot.css",
+        "mk-hop-sq",
+    ): "the mascot character, not interface motion: a tap's startled hop, its squash and stretch",
+    (
+        "mascot.css",
+        "mk-hop-h",
+    ): "the mascot character, not interface motion: a tap's startled hop, its height (the shadow and the legs follow it)",
+    (
+        "mascot.css",
+        "mk-pop",
+    ): "the mascot character, not interface motion: a tap's flap pop on the lid",
+    (
+        "mascot.css",
+        "mk-rattle",
+    ): "the mascot character, not interface motion: the flustered rattle after a streak of five quick taps, then it straightens up",
+    (
+        "mascot.css",
+        "mk-stretch",
+    ): "the mascot character, not interface motion: a tap at night: the mascot stands for a stretch",
+    (
+        "mascot.css",
+        "mk-chomp",
+    ): "the mascot character, not interface motion: the chomp when something is kept or a drop is taken",
+    (
+        "mascot.css",
+        "mk-chomp-legs",
+    ): "the mascot character, not interface motion: the chomp's leg splay on impact",
+    (
+        "mascot.css",
+        "mk-chomp-lid",
+    ): "the mascot character, not interface motion: the chomp's lid snapping wide and shut",
+    (
+        "mascot.css",
+        "mk-yawn-lid",
+    ): "the mascot character, not interface motion: the lid of the yawn on the way into night and of a night stretch: it opens slowly, holds, closes softly",
+    (
+        "mascot.css",
+        "mk-yawn-eye",
+    ): "the mascot character, not interface motion: the eyes of the yawn closing and opening",
+    (
+        "mascot.css",
+        "mk-shift",
+    ): "the mascot character, not interface motion: a micro-behaviour every 15-30 s: weight shifts onto two legs",
+    (
+        "mascot.css",
+        "mk-tap-foot",
+    ): "the mascot character, not interface motion: the micro-behaviour's third foot, tapping",
+    (
+        "mascot.css",
+        "mk-glance",
+    ): "the mascot character, not interface motion: a micro-behaviour: a glance left and right",
+    (
+        "mascot.css",
+        "mk-peek",
+    ): "the mascot character, not interface motion: a micro-behaviour: the lid cracks to peek inside, then snaps shut",
+    (
+        "mascot.css",
+        "mk-peek-eyes",
+    ): "the mascot character, not interface motion: the eyes of the peek looking into the box",
 }
 
 _FILES = {

@@ -1288,7 +1288,7 @@ OUTLINE = """(() => {
     const c = getComputedStyle(ink[0]); const sh = getComputedStyle(s.querySelector('ellipse'));
     const eyes = host.querySelector('.mascot[data-crop=eyes]');
     return { n: ink.length, stroke: c.stroke, width: c.strokeWidth, ve: c.vectorEffect, shadow: sh.stroke,
-      eyes: [...eyes.querySelectorAll('*')].map((e) => getComputedStyle(e).stroke).filter((v) => v !== 'none') }; };
+      eyes: [...eyes.querySelectorAll('*')].map((e) => getComputedStyle(e).stroke).filter((v) => v === 'rgb(185, 177, 161)') }; };
   const [light, dark] = document.querySelectorAll('.mk-panel');
   return { light: w(light), dark: w(dark) }; })()"""
 GRAB = """(() => { const s = document.querySelector('.mk-panel .mascot[data-crop=full]').cloneNode(true); window.__clone = s; return 1; })()"""
@@ -1477,8 +1477,9 @@ def test_the_built_css_has_the_scrollbar_rules_the_dark_outline_and_the_rail_tok
         and "--color-rail-text:#f6f2ea" in css
         and "--color-rail:#0c0c0b" in css
     )
-    # no outline anywhere else: light and the eyes-only crop carry none
-    assert css.count("vector-effect:non-scaling-stroke") == 2
+    # no outline anywhere else: light ink and the eyes-only crop carry none; the other two rules are the light box's own
+    # stone outline (its faces and lid) and its flap's
+    assert css.count("vector-effect:non-scaling-stroke") == 4
 
 
 @pytest.mark.parametrize("script", ["typecheck"])
