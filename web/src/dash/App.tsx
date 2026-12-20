@@ -6,7 +6,6 @@ import { useEyes } from '../eyes';
 import { t } from '../i18n';
 import { useStore } from '../store';
 import { LockGlyph, Pill } from '../kit';
-import Dock from '../shell/Dock';
 import PageHead from '../shell/PageHead';
 import Shell from '../shell/Shell';
 import { greeting } from '../shell/phase';
@@ -22,9 +21,11 @@ import { needs } from './needs';
 import { boot, dash } from './store';
 import Brain from './brain/Brain';
 import Home from './home/Home';
+import HomeDock from './home/HomeDock';
+import Lead from './home/Lead';
 import { readerBus } from './reader/bus';
 import Reader from './reader/Reader';
-import Study from './study/Study';
+import Study, { StudyDock, StudyHead } from './study/Study';
 
 // One screen per place: a full record over the section ids, so a place with no screen is a type error.
 const SCREEN: Record<Section, ComponentType> = { home: Home, brain: Brain, study: Study };
@@ -34,8 +35,6 @@ const HomeMascot = ({ size }: { size: number }) => <Mascot state={useEyes()} siz
 
 // Keeps a thought through the app's capture route (the dock's plus and Ctrl Enter, the phone's + sheet).
 const capture = (text: string) => dapi('/api/capture', { text }).then(() => undefined);
-// Until Home is rebuilt on the dock, Enter hands the question to Home's quick chat box (it fills and focuses it; nothing is sent).
-const ask = (text: string) => { document.dispatchEvent(new CustomEvent('kf:quick-chat-fill', { detail: text })); };
 
 // One panel per place, kept in the DOM (hidden unless current) so a place's own state is never thrown away by a change of place.
 function Panel({ id, current }: { id: Section; current: boolean }) {
@@ -44,13 +43,14 @@ function Panel({ id, current }: { id: Section; current: boolean }) {
   const isHome = id === 'home';
   return (
     <section id={`view-${id}`} className="dpanel" aria-labelledby={`h-${id}`} hidden={!current}>
-      <PageHead
+      {id === 'brain' ? null : id === 'study' ? <StudyHead /> : <PageHead
         id={`h-${id}`}
         title={isHome ? greeting(home?.owner?.name ?? '') : TITLES[id]}
+        lead={isHome ? <Lead /> : undefined}
         date={isHome}
         pill={<><PrivateToggle /><Pill icon={LockGlyph}>{t('Kept on this computer')}</Pill></>}
         mascot={isHome ? (s) => <HomeMascot size={s} /> : undefined}
-      />
+      />}
       <div className="dash"><Screen /></div>
     </section>
   );
@@ -114,7 +114,7 @@ export default function DashApp() {
           notice={<Notices />}
           sheetExtra={<PrivateToggle />}
           capture={LIVE ? capture : undefined}
-          dock={LIVE && home && cur === 'home' ? <Dock placeholder={t('Ask or keep anything')} hint={t('Enter asks · Ctrl Enter keeps')} onAsk={ask} onKeep={capture} /> : undefined}
+          dock={LIVE && home && cur === 'home' ? <HomeDock /> : LIVE && home && cur === 'study' ? <StudyDock onKeep={capture} /> : undefined}
           after={<Announcer />}
         >
           {!home && <Skeleton />}

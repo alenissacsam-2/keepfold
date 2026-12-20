@@ -1445,8 +1445,9 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # motes, haze) merged with that chrome +14,620 B (1,068,229 measured); the sky (solar altitude,
 # four layers, inline noise), the glass tiers and the new tokens +9,900 B (1,078,113 measured,
 # cap 0.5 % above); the mascot's six states and the sound engine (Web Audio, no files)
-# +8,200 B (1,086,288 measured, cap 0.5 % above)
-CODE_CAP = 1_091_700
+# +8,200 B (1,086,288 measured, cap 0.5 % above); the lively mascot (idle breath, blink, glance,
+# fidget, tap reactions; owner 20 Dec) +13,800 B (1,100,123 measured, cap 0.5 % above)
+CODE_CAP = 1_105_700
 SNAPSHOT_CAP = 1_350_000
 
 
@@ -1467,8 +1468,8 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # (1,629,794); the Brain view's sharpening and its Hindi strings +6,300 B (1,636,235 measured);
 # the title serif (inlined, +29,500 B) and the full view's strings and code (1,676,831 measured);
 # the night look's engine merged (1,691,451 measured); the sky and the glass tiers (1,701,335
-# measured, cap 0.5 % above).
-HI_SNAPSHOT_CAP = 1_709_900
+# measured); the lively mascot (1,723,416 measured, cap 0.5 % above).
+HI_SNAPSHOT_CAP = 1_732_100
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):

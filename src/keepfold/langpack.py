@@ -14,7 +14,8 @@ a letter of their own, `OWN_LETTERS`). `engaged` says which of these "gated" pac
 packs were the only ones). Six Devanagari packs (Bhojpuri, Maithili, Konkani, Dogri, Bodo,
 Sanskrit) are gated too: they share their script and many words with Hindi, which has no pack,
 so a word of theirs that Hindi also uses ("बा", "काल", "हम") would otherwise be dropped or read
-from every Hindi line.
+from every Hindi line. So are the Bengali letters of the Manipuri pack (Meitei Mayek, a script of
+its own, is read in every text): Bengali and Assamese share them and many words.
 Stdlib only: `index_cols` loads this at import time.
 """
 
@@ -82,6 +83,15 @@ ARAB_MIN = 1
 # reads its date. Marathi and Nepali stay ungated: their words act on every Devanagari text.
 DEVA_GATED = ("bho", "mai", "kok", "doi", "brx", "sa")
 DEVA_MIN = 1
+# The Manipuri pack holds Bengali-script words next to its Meitei Mayek ones (`gated_word`): the
+# Bengali ones act only on a text holding a marker of theirs, one marker, as the Devanagari packs
+# do. Their markers are words that Bengali and Assamese do not use (a test checks each against both
+# packs); Bengali and Assamese stay ungated. A form of them is "mni-beng".
+BENG_GATED = ("mni",)
+BENG_MIN = 1
+_BENGALI = re.compile("[\u0980-\u09ff]")
+# script -> (markers that engage, the packs gated in it)
+_SCRIPT_GATES = {"deva": (DEVA_MIN, DEVA_GATED), "beng": (BENG_MIN, BENG_GATED)}
 # Sindhi and Kashmiri share their script with Urdu, Persian and Arabic, and write letters none of
 # those writes: a text that holds one of these is in the language, as if it held a marker (each
 # distinct letter counts as one, so a Sindhi text with three of them outweighs an Urdu marker
@@ -154,6 +164,7 @@ def index_fields() -> dict[str, dict[str, Any]]:
             "min": LATIN_MIN,
             "arab": ARAB_MIN,
             "deva": [DEVA_MIN, *DEVA_GATED],
+            "beng": [BENG_MIN, *BENG_GATED],
             "letters": {c: v for c, v in OWN_LETTERS.items() if c in out},
             "collisions": sorted(COLLISIONS),
         }
@@ -179,17 +190,35 @@ def _arab_codes(folder: Path) -> frozenset[str]:
 def deva_codes() -> frozenset[str]:
     """The codes of the shipped Devanagari packs that are gated (DEVA_GATED); the rest (Marathi,
     Nepali) are read for every Devanagari text. Cached per folder."""
-    return _deva_codes(DIR)
+    return _gated_in(DIR, "deva")
+
+
+def beng_codes() -> frozenset[str]:
+    """The codes of the shipped packs gated in Bengali script (BENG_GATED); Bengali and Assamese are
+    read for every Bengali-script text. Cached per folder."""
+    return _gated_in(DIR, "beng")
 
 
 @functools.cache
-def _deva_codes(folder: Path) -> frozenset[str]:
-    return frozenset(DEVA_GATED).intersection(codes())
+def _gated_in(folder: Path, script: str) -> frozenset[str]:
+    return frozenset(_SCRIPT_GATES[script][1]).intersection(codes())
 
 
 def gated_script_codes() -> frozenset[str]:
-    """The gated packs whose words are in a script of their own: Arabic and Devanagari."""
-    return arab_codes() | deva_codes()
+    """The gated packs whose words are in a script of their own: Arabic, Devanagari and Bengali."""
+    return arab_codes() | deva_codes() | beng_codes()
+
+
+def gated_word(code: str, word: str) -> bool:
+    """Whether `word` of the pack `code`, one of `gated_script_codes`, is read only in a text
+    `engaged` says is in its language: any word not in Latin letters, but of the Bengali-script
+    pack only its Bengali letters (its Meitei Mayek words are read in every text)."""
+    return not word.isascii() and (code not in beng_codes() or bool(_BENGALI.search(word)))
+
+
+def ungated(code: str, entry: str) -> str:
+    """The words of `entry` (of the pack `code`, space-joined) that every text reads."""
+    return " ".join(w for w in entry.split() if not gated_word(code, w))
 
 
 # A pack in Arabic script whose Latin-letter markers show that a Latin-letter text is its language
@@ -222,10 +251,14 @@ def per_pack(
 
 def merged(field: str, part: str | None = None) -> frozenset[str]:
     """Every pack's `per_pack` strings as one set: those of a gated pack in a script of its own
-    (Arabic, gated Devanagari) only where they are in Latin letters, the rest are `latin_words`'."""
+    (Arabic, gated Devanagari, Bengali) only where they are not `gated_word`s, the rest are
+    `latin_words`'."""
     gated = gated_script_codes()
     return frozenset(
-        w for c, ws in per_pack(field, part).items() for w in ws if w.isascii() or c not in gated
+        w
+        for c, ws in per_pack(field, part).items()
+        for w in ws
+        if c not in gated or not gated_word(c, w)
     )
 
 
@@ -244,7 +277,7 @@ def _latin_words(folder: Path, codes: frozenset[str], field: str, part: str | No
     return frozenset(
         w
         for c in codes
-        for s in latin.get(c) or [s for s in script.get(c, ()) if not s.isascii()]
+        for s in latin.get(c) or [s for s in script.get(c, ()) if gated_word(c, s)]
         for w in (typed(s) if c in native else (s,))
     )
 
@@ -294,14 +327,13 @@ def _fold(word: str) -> str:
 def _markers(folder: Path) -> tuple[dict[str, str | None], dict[str, tuple[str, str] | None]]:
     """({marker: form}, {marker: (code, marker without accents)} for the Latin packs). A script
     pack's form is "bn-roman" for a marker in Latin letters, "bn-beng" for one in script; a Latin
-    pack's is "id-latn". A Latin marker is also read without its accents; a spelling in
-    COLLISIONS (the marker's, or the accent-free one) is not read. A marker that two packs hold
-    names neither (it would be a guess)."""
+    pack's is "id-latn"; the Manipuri pack's is "mni-mtei" or "mni-beng". A Latin marker is also
+    read without its accents; a spelling in COLLISIONS (the marker's, or the accent-free one) is
+    not read. A marker that two packs hold names neither (it would be a guess)."""
     forms: dict[str, str | None] = {}
     for code, words in _per_pack(folder, "markers", None, False).items():
-        script = load(code)["@meta"]["scripts"][0].lower()
         for w in words:
-            _claim(forms, w.casefold(), f"{code}-{'roman' if w.isascii() else script}")
+            _claim(forms, w.casefold(), f"{code}-{'roman' if w.isascii() else _script(code, w)}")
     return forms, _latin_markers(folder, forms)
 
 
@@ -315,10 +347,17 @@ def _latin_markers(folder: Path, forms: dict[str, str | None]) -> dict[str, tupl
             _register(forms, latin, f"{code}-latn", spellings, _fold(w))
     script = _per_pack(folder, "markers", None, False)
     for code in sorted(gated_script_codes()):
-        form = f"{code}-{load(code)['@meta']['scripts'][0].lower()}"
-        for w in (w.casefold() for w in script.get(code, ()) if not w.isascii()):
-            _register(forms, latin, form, typed(w), _fold(w))
+        for w in (w.casefold() for w in script.get(code, ()) if gated_word(code, w)):
+            _register(forms, latin, f"{code}-{_script(code, w)}", typed(w), _fold(w))
     return latin
+
+
+def _script(code: str, word: str) -> str:
+    """The script of `word` of the pack `code`, in the name of its form: the pack's main one, but
+    "beng" for a Bengali-script word of a pack gated in it."""
+    if code in beng_codes() and _BENGALI.search(word):
+        return "beng"
+    return load(code)["@meta"]["scripts"][0].lower()
 
 
 def _register(
@@ -369,7 +408,7 @@ def engaged(words: Collection[str]) -> frozenset[str]:
     """The gated packs `words` (the lower-case words of one text) are in: those of which the text
     holds at least LATIN_MIN distinct markers (a marker typed with and without accents, with or
     without its ZWNJ or nukta, or on an Arabic keyboard is one), ARAB_MIN for a pack in Arabic
-    script, DEVA_MIN for a gated Devanagari one.
+    script, DEVA_MIN for a gated Devanagari one, BENG_MIN for one gated in Bengali script.
     shortcut: words are matched as given, so Vietnamese typed with decomposed (NFD) accents is
     seen only by a consumer that normalises first (`query_words` does); add NFC there when a
     keyboard sends it."""
@@ -382,14 +421,21 @@ def engaged(words: Collection[str]) -> frozenset[str]:
     for w in words:
         if hit := latin.get(w):
             seen.setdefault(hit[0], set()).add(hit[1])
-    arab, deva = arab_codes(), deva_codes()
-    need = {c: ARAB_MIN if c in arab else DEVA_MIN if c in deva else LATIN_MIN for c in seen}
+    need = {c: _need(c) for c in seen}
     got = {c for c, ids in seen.items() if len(ids) >= need[c]}
-    for family in (arab, deva):  # Urdu and Persian, or Bhojpuri and Maithili, in one text: the
-        if len(both := got & family) > 1:  # one with more markers
+    for family in (arab_codes(), deva_codes(), beng_codes()):  # Urdu and Persian, or Bhojpuri and
+        if len(both := got & family) > 1:  # Maithili, in one text: the one with more markers
             top = max(len(seen[c]) for c in both)
             got -= {c for c in both if len(seen[c]) < top}
     return frozenset(got)
+
+
+def _need(code: str) -> int:
+    """How many distinct markers put a text in the pack `code`: ARAB_MIN, the script's own gate
+    (DEVA_MIN, BENG_MIN), else LATIN_MIN."""
+    if code in arab_codes():
+        return ARAB_MIN
+    return next((n for s, (n, _) in _SCRIPT_GATES.items() if code in _gated_in(DIR, s)), LATIN_MIN)
 
 
 def _own_letters(joined: str) -> dict[str, set[str]]:
@@ -403,15 +449,22 @@ def _own_letters(joined: str) -> dict[str, set[str]]:
 
 
 def _gated_form(form: str) -> bool:
-    """A form of a gated pack ("id-latn", "ur-arab", "bho-deva"), not "ur-roman" or "mr-deva"."""
+    """A form of a gated pack ("id-latn", "ur-arab", "bho-deva", "mni-beng"), not "ur-roman",
+    "mr-deva", "bn-beng" or "mni-mtei"."""
     code, _, script = form.rpartition("-")
-    return script in ("latn", "arab") or script == "deva" and code in deva_codes()
+    return (
+        script in ("latn", "arab")
+        or script == "deva"
+        and code in deva_codes()
+        or script == "beng"
+        and code in beng_codes()
+    )
 
 
 def marked(words: Collection[str]) -> str | None:
     """The pack form whose markers `words` hold most of (the first found on a tie), else None. A
-    gated pack (Latin, Arabic or gated Devanagari script) counts only for a text that is in its
-    language (`engaged`)."""
+    gated pack (Latin, Arabic, gated Devanagari or Bengali script) counts only for a text that is in
+    its language (`engaged`)."""
     marks, _ = marker_forms()
     found = [f for w in words if (f := marks.get(w))]
     if not found:

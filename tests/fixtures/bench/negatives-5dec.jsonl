@@ -164,3 +164,7 @@
 {"id": "neg-sa-02", "q": "शिक्षणकेन्द्रस्य शुल्कप्रतिदानं कथं लभ्यते", "lang": "sa", "script": "deva", "type": "adversarial", "rel": {}}
 {"id": "neg-sa-03", "q": "छात्रवृत्तेः धनं बैङ्के कदा आगच्छति", "lang": "sa", "script": "deva", "type": "adversarial", "rel": {}}
 {"id": "neg-sa-04", "q": "ग्रन्थालयस्य पत्रं कदा निर्मीयते", "lang": "sa", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-mnib-01", "q": "হোস্টেল মেস চিকেন নোংমাইজিং", "lang": "mni", "script": "beng", "type": "adversarial", "rel": {}}
+{"id": "neg-mnib-02", "q": "বাস টিকিট বোট রুপি", "lang": "mni", "script": "beng", "type": "adversarial", "rel": {}}
+{"id": "neg-mnib-03", "q": "লাইব্রেরি কার্ড বুক ফাইন অমসুং", "lang": "mni", "script": "beng", "type": "adversarial", "rel": {}}
+{"id": "neg-mnib-04", "q": "ব্যাংক অ্যাকাউন্ট লোন", "lang": "mni", "script": "beng", "type": "adversarial", "rel": {}}

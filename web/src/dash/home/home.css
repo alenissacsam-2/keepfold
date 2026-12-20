@@ -1,0 +1,196 @@
+/* Home: Needs you, the bento of tiles, the dock's answer. Token-only (shell/tokens.css): no colour is written here. Tiles are the kit's matte
+   Tile; the type roles are tokens.css's (t-label, t-title, t-display). Only transform and opacity animate; reduced motion shortens every
+   animation and turns the transitions off (tokens.css). Every class here starts with hm- so none can meet another page's. */
+
+.hm { display: flex; flex-direction: column; gap: 16px; margin-top: 38px; } /* room for the mascot standing at the foot of the head */
+.hm :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.hm-soft { margin: 10px 0 0; font-size: 14px; color: var(--tx2); }
+.hm-muted { color: var(--tx2); }
+.hm-when { margin: 2px 0 0; font-size: 12.5px; font-stretch: var(--w-data); color: var(--tx2); }
+.hm-foot { margin-top: auto; padding-top: 14px; }
+.hm-wide { width: 100%; }
+/* a title that opens a page: text, with a hit area of 40 px that does not move the layout */
+.hm-open { display: block; max-width: 100%; margin: -8px 0; padding: 8px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; overflow-wrap: anywhere; }
+.hm-open:hover { text-decoration: underline; text-underline-offset: 3px; }
+a.hm-open { display: inline-block; font-size: 14px; font-weight: 560; }
+.hm-dot { display: block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--bar); }
+
+/* ---- Needs you: one question at a time ---- */
+.hm-needs { padding: 16px 22px 14px; transition: opacity var(--duration-unfold) var(--ease-fold), transform var(--duration-unfold) var(--ease-fold); }
+.hm-needs[data-closing] { opacity: 0; transform: translateY(-6px); }
+.hm-needs-h { margin: 0 0 4px; font-size: 20px; }
+.hm-need { display: flex; align-items: center; gap: 16px; padding-top: 4px; }
+.hm-q { flex: 1; min-width: 0; }
+.hm-q:focus { outline: none; }
+.hm-q:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; border-radius: 6px; }
+.hm-qtext { margin: 0; font-size: 16px; font-weight: 540; overflow-wrap: anywhere; text-wrap: pretty; }
+.hm-qkind { margin: 2px 0 0; font-size: 12.5px; }
+.hm-acts { display: flex; flex: none; align-items: center; gap: 6px; }
+/* Yes is the one filled pill (ink, paper text); Not right is ghost; Later is quiet text */
+.hm-yes.k-btn { min-width: 96px; background: var(--color-ink); color: var(--color-eye); box-shadow: none; }
+.hm-later.k-btn { font-weight: 520; }
+.hm-later.k-btn:hover { box-shadow: none; color: var(--tx); text-decoration: underline; text-underline-offset: 3px; }
+.hm-need[data-slid] { animation: hm-in var(--duration-unfold) var(--ease-fold) both; }
+@keyframes hm-in { from { opacity: 0; transform: translateX(16px); } }
+@media (prefers-reduced-motion: reduce) { .hm-need[data-slid] { animation-name: hm-fade; } @keyframes hm-fade { from { opacity: 0; } } }
+
+/* ---- the bento: four columns of 172 px rows (a row grows when its words need it) ---- */
+.hm-bento { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(172px, auto); gap: 16px; }
+.hm-bento > * { min-width: 0; }
+.hm-due { display: flex; flex-direction: column; grid-row: span 2; }
+.hm-grew { grid-column: span 2; }
+.hm-asked { grid-column: span 3; }
+.hm-bento[data-edition="memory"] .hm-kept { grid-row: span 2; }
+.hm-bento[data-edition="student"]:not([data-ai]) :is(.hm-kept, .hm-grew) { grid-row: span 2; }
+.hm-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; grid-column: span 2; }
+
+.hm-big { margin: 10px 0 0; font-size: 52px; }
+.hm-due .k-bars { margin-top: 12px; }
+.hm-due-rows { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; font-size: 14px; font-weight: 520; }
+.hm-due-rows li { display: flex; align-items: baseline; gap: 9px; min-width: 0; }
+.hm-due-rows li span { overflow-wrap: anywhere; }
+.hm-due-rows .hm-dot { align-self: center; }
+/* the kit's count tag is white on a 20% wash of the primary: 3.4:1. On this button it is a shade darker instead. */
+.hm-due .k-btn .k-t { background: rgb(0 0 0 / 0.2); }
+.hm-due-rows .hm-soft { margin: 0; font-weight: 450; }
+.hm-min { display: none; }
+
+/* Just kept */
+.hm-kept { display: flex; flex-direction: column; }
+.hm-kept-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.hm-kept-head h2, .hm-due h2, .hm-people h2, .hm-back h2, .hm-grew h2, .hm-week h2, .hm-otd h2 { margin: 0; }
+.hm-kept-item { margin-top: 10px; }
+.hm-kept-item[data-main] .hm-open { font-size: 21px; font-weight: 650; font-stretch: var(--w-title); letter-spacing: -0.01em; }
+.hm-kept-item[data-main] .hm-when { margin-top: 2px; font-size: 14px; }
+.hm-kept-item:not([data-main]) { padding-top: 10px; border-top: 1px solid var(--hair); }
+.hm-kept-item:not([data-main]) .hm-open { font-size: 14.5px; font-weight: 580; }
+.hm-kept-list { display: flex; flex-direction: column; margin: 8px 0 0; padding: 0; list-style: none; }
+.hm-kept-list li { display: flex; align-items: center; gap: 12px; padding: 9px 0; }
+.hm-kept-list li + li { border-top: 1px solid var(--hair); }
+.hm-kept-list .hm-open { font-size: 14.5px; font-weight: 580; line-height: 1.25; }
+.hm-kind { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 12px; }
+/* a mineral hue (the --cat tokens): a tint of it behind the icon, the hue itself on the icon */
+.hm-kind[data-hue], .hm-face[data-hue] { --hm-hue: var(--cat-1); background: color-mix(in srgb, var(--hm-hue) 16%, var(--cardbg)); color: var(--hm-hue); }
+.hm-kind[data-hue="1"], .hm-face[data-hue="1"] { --hm-hue: var(--cat-2); }
+.hm-kind[data-hue="2"], .hm-face[data-hue="2"] { --hm-hue: var(--cat-3); }
+.hm-kind[data-hue="3"], .hm-face[data-hue="3"] { --hm-hue: var(--cat-4); }
+.hm-kind[data-hue="4"], .hm-face[data-hue="4"] { --hm-hue: var(--cat-5); }
+
+/* Your brain grew: stone by day, charcoal at night (the kit's brain tone), the picture at the right */
+.hm-grew { display: flex; flex-direction: column; }
+.hm-grew-l { color: var(--tx2); }
+.hm-grew-n { margin: 8px 0 0; font-size: 84px; line-height: 0.9; }
+.hm-grew-s { position: relative; z-index: 1; margin: auto 0 0; max-width: 24ch; font-size: 14.5px; color: var(--tx); }
+.hm-grew-s b { font-weight: 650; }
+.hm-sky { position: absolute; right: 0; top: 0; width: 60%; height: 100%; pointer-events: none; }
+.hm-link { stroke: var(--tx); stroke-opacity: 0.2; stroke-width: 1; }
+.hm-star { --hm-hue: var(--cat-1); fill: var(--hm-hue); fill-opacity: 0.9; forced-color-adjust: none; }
+.hm-star[data-hue="1"] { --hm-hue: var(--cat-2); }
+.hm-star[data-hue="2"] { --hm-hue: var(--cat-3); }
+.hm-star[data-hue="3"] { --hm-hue: var(--cat-4); }
+.hm-star[data-hue="4"] { --hm-hue: var(--cat-5); }
+.hm-star[data-fresh] { fill: var(--color-vermilion); fill-opacity: 1; filter: drop-shadow(0 0 4px var(--color-vermilion)); }
+
+/* AI asked */
+.hm-asks { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.hm-ask { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
+.hm-ask > div { min-width: 0; }
+.hm-ai { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 12px; background: var(--color-ink); color: var(--color-eye); font-size: 12px; font-weight: 700; font-stretch: var(--w-wide); }
+.hm-ai[data-i="1"] { background: var(--cat-3); color: var(--on-primary); }
+.hm-ask .t-label, .hm-ask-t { margin: 0; }
+.hm-ask-t { margin-top: 3px; font-size: 17px; line-height: 1.3; text-wrap: balance; }
+.hm-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.hm-chips :is(button, span) { display: inline-block; max-width: 100%; padding: 5px 10px; border: 0; border-radius: 10px; background: var(--fill); color: var(--tx); font: inherit; font-size: 12.5px; font-weight: 520; overflow-wrap: anywhere; }
+.hm-chips button { cursor: pointer; }
+.hm-chips button:hover { background: var(--bar); }
+.hm-asked .hm-soft { margin: 0; }
+
+/* People */
+.hm-faces { display: flex; margin-top: 10px; }
+.hm-face { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; font-size: 14px; font-weight: 680; font-stretch: var(--w-title); box-shadow: 0 0 0 3px var(--cardbg); }
+.hm-face + .hm-face { margin-left: -9px; }
+.hm-people .t-title { margin-top: 10px; font-size: 17px; }
+.hm-people .hm-when { font-size: 13px; }
+
+/* This week, and On this day */
+.hm-wk { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; min-height: 100px; margin: 10px 0 0; padding: 0; list-style: none; }
+.hm-wk li { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 5px; }
+.hm-wk-dots { display: flex; flex-direction: column-reverse; align-items: center; gap: 5px; }
+.hm-wk-d { margin-top: 3px; font-size: 11px; font-weight: 520; color: var(--tx2); }
+.hm-wk li[aria-current="date"] .hm-wk-d { color: var(--em); font-weight: 700; }
+.hm-pip { --hm-hue: var(--cat-1); display: block; flex: none; width: 13px; height: 13px; border-radius: 50%; background: var(--hm-hue); forced-color-adjust: none; }
+.hm-pip[data-hue="1"] { --hm-hue: var(--cat-2); }
+.hm-pip[data-hue="2"] { --hm-hue: var(--cat-3); }
+.hm-pip[data-hue="3"] { --hm-hue: var(--cat-4); }
+.hm-pip[data-hue="4"] { --hm-hue: var(--cat-5); }
+.hm-key { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 11.5px; color: var(--tx2); }
+.hm-key li { display: inline-flex; align-items: center; gap: 5px; }
+.hm-key .hm-pip { width: 8px; height: 8px; }
+.hm-otd { display: flex; flex-direction: column; align-items: flex-start; padding-left: 22px; border-left: 1px solid var(--hair); }
+.hm-otd-t { margin: 10px 0 0; font-size: 17px; overflow-wrap: anywhere; }
+.hm-otd .hm-when { font-size: 14px; margin-top: 4px; }
+.hm-look { margin-top: auto; align-self: flex-end; }
+.hm-week .hm-soft, .hm-otd .hm-soft { margin-top: 12px; }
+
+/* Ideas you came back to */
+.hm-ideas { margin: 12px 0 0; padding: 0; list-style: none; }
+.hm-ideas li + li { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hair); }
+.hm-ideas .hm-open { font-size: 16px; font-weight: 650; font-stretch: var(--w-title); }
+.hm-back .hm-soft { margin-top: 12px; }
+
+/* Start here */
+.hm-start ol { display: flex; flex-direction: column; gap: 12px; margin: 12px 0 0; padding: 0; list-style: none; }
+.hm-start li { display: flex; gap: 14px; align-items: flex-start; }
+.hm-num { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--fill); }
+.hm-step { margin: 0; font-weight: 600; }
+.hm-start .hm-when { font-size: 13.5px; }
+
+/* the dock's answer: a matte tile that opens above the glass bar */
+.hm-dockbox { display: contents; }
+.hm-answer {
+  position: fixed; bottom: calc(26px + 62px + 12px); left: calc(var(--ks-left) + (100% - var(--ks-left)) / 2); z-index: 6; translate: -50% 0;
+  width: min(700px, calc(100% - var(--ks-left) - 2 * var(--ks-pad))); max-height: min(50dvh, 420px); overflow-y: auto; overscroll-behavior: contain;
+  box-shadow: var(--cardsh), var(--shadow-float);
+}
+.hm-answer[data-open] { animation: hm-rise var(--duration-unfold) var(--ease-fold) both; }
+@keyframes hm-rise { from { opacity: 0; transform: translateY(8px); } }
+.hm-answer-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--hair); }
+.hm-need-line { margin: 0; font-size: 14px; color: var(--tx2); }
+.hm-need-line a { color: var(--em); }
+
+/* ---- a phone: two columns, the first card above the fold ---- */
+@media (max-width: 767.98px) {
+  .hm { gap: 12px; margin-top: 8px; }
+  .hm-needs { padding: 14px 16px 12px; }
+  .hm-need { flex-direction: column; align-items: stretch; gap: 10px; }
+  .hm-acts { justify-content: flex-end; }
+  .hm-bento { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; gap: 12px; }
+  .hm-due, .hm-bento[data-edition="memory"] .hm-kept { grid-row: auto; }
+  .hm-bento[data-edition="student"] .hm-due { grid-row: span 2; }
+  .hm-bento[data-edition="student"]:not([data-ai]) :is(.hm-kept, .hm-grew) { grid-row: auto; }
+  .hm-grew, .hm-asked, .hm-pair, .hm-bento[data-edition="memory"] .hm-kept { grid-column: 1 / -1; }
+  .hm-bento[data-edition="student"] .hm-grew { grid-column: 2; }
+  .hm-bento[data-edition="student"]:not([data-ai]) .hm-grew { grid-column: 2; }
+  .hm-big { font-size: 40px; }
+  .hm-due-rows, .hm-due .hm-foot, .hm-kept-item:not([data-main]) { display: none; }
+  .hm-min { display: block; margin: 12px 0 0; font-size: 13px; }
+  .hm-grew { min-height: 160px; }
+  .hm-bento[data-edition="student"] .hm-grew-n { font-size: 52px; }
+  .hm-grew-n { font-size: 64px; }
+  .hm-sky { width: 50%; height: 52%; }
+  .hm-grew-s { max-width: none; font-size: 12.5px; }
+  .hm-kept-item[data-main] .hm-open { font-size: 19px; }
+  .hm-asks { grid-template-columns: 1fr; gap: 18px; }
+  .hm-pair { grid-template-columns: 1fr; gap: 16px; }
+  .hm-otd { padding: 16px 0 0; border-left: 0; border-top: 1px solid var(--hair); }
+  .hm-look { align-self: flex-start; margin-top: 12px; }
+  .hm-answer { display: none; }
+}
+
+@media (forced-colors: active) {
+  .hm-yes.k-btn { forced-color-adjust: none; background: ButtonFace; color: ButtonText; border: 1px solid ButtonText; }
+  .hm-ai { forced-color-adjust: none; background: ButtonFace; color: ButtonText; border: 1px solid ButtonText; }
+  .hm-link { stroke: CanvasText; }
+  .hm-grew-n { line-height: 1.2; } /* the text backplate of a tight line box would cover the label above it */
+  .hm-dot { forced-color-adjust: none; }
+}

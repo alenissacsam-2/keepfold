@@ -47,8 +47,12 @@ DONE = ("done", "dropped")  # a plan with one of these statuses is over: nothing
 DEPENDENT_KINDS = ("decision", "project", "track", "note")  # pages that cite a decision
 MAX_NAMED = 2  # tests named in one "(ask)"
 # a word: letters and digits, plus the Indic signs (vowel marks, virama) `\w` leaves out, so
-# Devanagari and Malayalam words stay whole; the danda (U+0964, U+0965) is punctuation
-_WORD = r"(?:[^\W_]|[\u0900-\u0963\u0966-\u0dff\u200c\u200d])"  # one word character
+# Devanagari and Malayalam words stay whole; the danda (U+0964, U+0965) is punctuation. Meitei
+# Mayek's vowel signs and apun iyek (virama) are marks too (as in `translit.INDIC`)
+_WORD = (  # one word character
+    r"(?:[^\W_]|[\u0900-\u0963\u0966-\u0dff\u200c\u200d"
+    r"\uaaeb-\uaaef\uaaf5\uaaf6\uabe3-\uabea\uabec\uabed])"
+)
 _TOKEN = re.compile(_WORD + "+")
 _HAN = re.compile("[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]+")  # Han and kana
 _HAN_STOP = frozenset("的了是在我你他她它们这那和与就不也都要会着过吗呢吧")  # function characters
@@ -531,7 +535,10 @@ MAX_SENTENCE = 400
 MAX_OLDER = 8  # earlier lines one change line is paired with: the latest that qualify
 SHARE = 0.5  # of the shorter line's subject that the two lines of a pair share
 _SENT = re.compile(r"(?<=[.!?。！？।])\s*|\n+")
-_CHAT_WORD = re.compile(r"[^\W_]+(?:[\u0900-\u0dff\u200c\u200d]+[^\W_]*)*")
+_CHAT_WORD = re.compile(
+    r"[^\W_]+(?:[\u0900-\u0dff\u200c\u200d"
+    r"\uaaeb-\uaaef\uaaf5\uaaf6\uabe3-\uabea\uabec\uabed]+[^\W_]*)*"
+)
 
 
 class Line(NamedTuple):

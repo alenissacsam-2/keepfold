@@ -1,0 +1,29 @@
+import { useMemo } from 'react';
+import { Tile } from '../../kit';
+import { t } from '../../i18n';
+import { readerBus } from '../reader/bus';
+import { useCtx } from './ctx';
+import { peopleOf } from './glance';
+
+const FACES = 4;
+const initial = (s: string) => (Array.from(s.trim())[0] ?? '?').toUpperCase();
+
+// People: the people the vault keeps a page about, the newest first. A person's page stays private unless it says private: false, so
+// what shows here is what the dashboard may show.
+export default function People() {
+  const { home } = useCtx();
+  const people = useMemo(() => peopleOf(home), [home]);
+  const top = people[0];
+  return (
+    <Tile as="section" className="hm-people" aria-labelledby="people-h">
+      <h2 id="people-h" className="t-label">{t('People')}</h2>
+      {top ? (
+        <>
+          <div className="hm-faces" aria-hidden="true">{people.slice(0, FACES).map((p, i) => <span key={p.id} className="hm-face" data-hue={i}>{initial(p.title)}</span>)}</div>
+          <button type="button" className="hm-open t-title" data-user-content onClick={(e) => readerBus.open(top.id, e.currentTarget)}>{top.title}</button>
+          <p className="hm-when" data-user-content>{top.summary || t('{n} people in your brain', { n: people.length })}</p>
+        </>
+      ) : <p className="hm-soft">{t('The people you keep notes about show up here.')}</p>}
+    </Tile>
+  );
+}

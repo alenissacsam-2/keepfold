@@ -1,5 +1,5 @@
-/* The dashboard's Home and Help (S-7). Static CSS over the tokens in theme.css and the sheet, row and
-   button classes of shell.css; nothing is injected at run time. */
+/* Shared pieces of the dashboard that other pages still use (rows, the topic chip, the reader's Markdown, Study's Get started). Home's own
+   styles are home/home.css. */
 .tabular { font-variant-numeric: tabular-nums; }
 .muted { color: var(--color-ink-soft); }
 .linkbtn {
@@ -9,24 +9,6 @@
 kbd {
   display: inline-block; padding: 0 6px; font: inherit; font-size: var(--text-xs); font-variant-numeric: tabular-nums; background: var(--color-sheet);
   border: 1px solid var(--color-edge); border-radius: var(--radius-card);
-}
-
-/* ---- the Home grid: 12 columns, 24 px gaps; one column under 1100 px ---- */
-.home { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px; margin-top: 16px; }
-.home .board { margin-bottom: 0; }
-.home-dep { display: flex; flex-direction: column; grid-column: 1 / -1; gap: 24px; }
-.home-next { grid-column: span 7; min-width: 0; }
-.home-brain { grid-column: span 5; min-width: 0; }
-.home-row { display: grid; grid-column: 1 / -1; gap: 24px; align-items: start; }
-.hr-1 { grid-template-columns: minmax(0, 1fr); }
-.hr-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.hr-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.home-row > * { min-width: 0; }
-.home-pin { grid-column: 1 / -1; }
-.home-pin .btn-quiet { margin-left: -16px; }
-@media (max-width: 1099.98px) {
-  .home-next, .home-brain { grid-column: 1 / -1; }
-  .home-row.hr-1, .home-row.hr-2, .home-row.hr-3 { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* the brain's place on Home: D2 fills it */
@@ -57,34 +39,6 @@ kbd {
 .fresh-dot { display: inline-block; margin-right: 8px; vertical-align: middle; } /* with .dc-dot (paper.css): the 7 px vermilion-ink dot on the field */
 .settle .brow-acts { justify-content: flex-end; }
 
-/* ---- Next up: a real table; the caption is its name, the board's h2 is what the eye reads ---- */
-.nu { width: 100%; border-collapse: collapse; }
-.nu th, .nu td { padding: 12px 16px; text-align: left; vertical-align: middle; border-top: 1px solid var(--color-crease); }
-.nu th { font-size: var(--text-xs); font-weight: 500; color: var(--color-ink-soft); }
-.nu th:first-child, .nu td:first-child { padding-left: 24px; }
-.nu th:last-child, .nu td:last-child { padding-right: 24px; }
-.nu-time { width: 1%; white-space: nowrap; }
-.nu-item { min-width: 14ch; }
-.nu-ttl { display: block; font-weight: 500; }
-.nu-acts .brow-acts { flex-wrap: nowrap; justify-content: flex-end; }
-.nu-acts { width: 1%; white-space: nowrap; }
-@media (max-width: 1299.98px) {
-  .nu-acts .brow-acts { flex-wrap: wrap; }
-}
-@media (max-width: 719.98px) {
-  .nu thead { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .nu, .nu tbody { display: block; }
-  .nu tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "time acts" "item item" "topic status"; gap: 4px 12px; padding: 12px 16px; border-top: 1px solid var(--color-crease); }
-  .nu td { display: block; padding: 0; border: 0; width: auto; }
-  .nu td:first-child { padding-left: 0; }
-  .nu td:last-child { padding-right: 0; }
-  .nu-time { grid-area: time; align-self: center; }
-  .nu-item { grid-area: item; }
-  .nu-topic { grid-area: topic; }
-  .nu-status { grid-area: status; text-align: right; }
-  .nu-acts { grid-area: acts; }
-}
-
 /* the topic: the region's data colour, then its name (the dot is never alone) */
 .chip-region { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 2px 10px; font-size: var(--text-xs); border: 1px solid var(--color-edge); border-radius: var(--radius-chip); overflow-wrap: anywhere; }
 .rdot { flex: none; width: 10px; height: 10px; border-radius: 50%; forced-color-adjust: none; }
@@ -98,20 +52,6 @@ kbd {
 .seg-opt input:checked + span { color: var(--color-eye); background: var(--color-ink); }
 .seg-opt input:focus-visible + span { outline: 2px solid var(--focus-ring); outline-offset: -4px; }
 
-/* ---- fields ---- */
-.home input[type="text"], .home input[type="date"], .home select {
-  box-sizing: border-box; min-width: 0; height: 40px; padding: 0 12px; font: inherit; color: var(--color-ink); background: var(--color-sheet);
-  border: 1px solid var(--color-edge); border-radius: var(--radius-control);
-}
-.home input[type="checkbox"] { width: 20px; height: 20px; margin: 0; accent-color: var(--color-ink); }
-.qc-label { display: block; font-weight: 500; }
-.qc { display: flex; flex-direction: column; gap: 8px; padding: 12px 24px 24px; border-top: 1px solid var(--color-crease); }
-.qc-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.qc-row input { flex: 1 1 14ch; }
-.qc-need { margin: 0; max-width: var(--measure); }
-.qc-out:empty { display: none; }
-.qc-out p { margin: 0 0 8px; max-width: var(--measure); }
-.qc-src { margin: 8px 0 4px; font-size: var(--text-xs); font-weight: 500; color: var(--color-ink-soft); }
 .chip-list { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip-btn { cursor: pointer; text-align: left; }
 .date-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; padding: 16px 24px; border-top: 1px solid var(--color-crease); }
@@ -132,17 +72,6 @@ kbd {
 .step-ttl { flex: 1 1 24ch; font-weight: 500; }
 .step-struck { color: var(--color-ink-soft); text-decoration: line-through; }
 .gs-form { display: flex; flex-direction: column; flex: 1 0 100%; gap: 4px; }
-
-/* ---- the 90-second check: unfolds from the button (220 ms); under reduced motion there is no animation ---- */
-.cold-unfold { transform-origin: 50% 100%; animation: unfold var(--duration-unfold) var(--ease-fold); }
-@keyframes unfold { from { opacity: 0; transform: scaleY(0.92); } }
-@media (prefers-reduced-motion: reduce) { .cold-unfold { animation: none; } }
-.cold { display: flex; flex-direction: column; gap: 12px; padding: 12px 24px 24px; border-top: 1px solid var(--color-crease); }
-.cold-timer { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
-.cold-item { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding-top: 12px; border-top: 1px solid var(--color-crease); }
-.cold-item h3, .cold-item p { margin: 0; max-width: var(--measure); }
-.cold-item h3 { font-size: var(--text-md); font-weight: 700; }
-.cold-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* ---- Help ---- */
 .help h2 { margin: 32px 0 8px; font-size: var(--text-lg); font-weight: 700; line-height: var(--leading-heading); }

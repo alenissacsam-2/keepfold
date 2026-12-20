@@ -1,0 +1,85 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Btn, Tile } from '../../kit';
+import { toast } from '../../feedback';
+import { t } from '../../i18n';
+import { dapi } from '../api';
+import { needs } from '../needs';
+import { snooze, type Answer, type Need } from './needsQueue';
+import { needsQueue } from './needsView';
+
+// Needs you, one question at a time, from the same view the Needs you page reads (GET /api/review), answered through the same calls.
+// Answering slides the next question in (home.css); when none is left the card fades away. Live only: the snapshot has no app to ask.
+const errText = (e: unknown) => (e as Error).message || t('The app is not answering.');
+const CLOSE_MS = 240;
+
+export default function Needs() {
+  const [view, setView] = useState<unknown>(null);
+  const [later, setLater] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const [slid, setSlid] = useState(false); // after the first answer, a new question slides in (on first load it is simply there)
+  const question = useRef<HTMLDivElement>(null);
+  const acted = useRef(false); // a button was pressed: focus follows the question, and the next one slides in
+  const last = useRef<Need | null>(null);
+
+  const load = useCallback(() => dapi('/api/review').then(setView, () => {}), []);
+  useEffect(() => {
+    void load();
+    const show = () => { if (!document.hidden) void load(); };
+    document.addEventListener('visibilitychange', show);
+    return () => document.removeEventListener('visibilitychange', show);
+  }, [load]);
+
+  const queue = needsQueue(view, later), now = queue[0];
+  if (now) last.current = now;
+  const waiting = Number((view as { count?: number } | null)?.count ?? queue.length);
+  useEffect(() => { needs.set({ n: waiting }); }, [waiting]); // the sidebar's badge and the page's lead
+
+  // the pressed button is gone: focus goes to the next question, or to the page title when none is left
+  useEffect(() => {
+    if (!acted.current) return;
+    acted.current = false;
+    (now ? question.current : document.getElementById('h-home'))?.focus({ preventScroll: true });
+  }, [now?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (now || !view || !last.current) return;
+    setClosing(true);
+    const id = window.setTimeout(() => { setClosing(false); last.current = null; }, CLOSE_MS);
+    return () => window.clearTimeout(id);
+  }, [now, view]);
+
+  async function answer(a: Answer) {
+    if (busy) return;
+    setBusy(true);
+    acted.current = true;
+    setSlid(true);
+    try {
+      const r = await dapi(a.path, a.body);
+      toast.ok(a.said);
+      if (r && Array.isArray(r.today)) setView(r); else await load();
+    } catch (e) {
+      acted.current = false;
+      toast.error(errText(e));
+    }
+    setBusy(false);
+  }
+
+  const shown = now ?? (closing ? last.current : null);
+  if (!shown) return null;
+  return (
+    <Tile as="section" className="hm-needs" aria-labelledby="needs-h" data-closing={!now || undefined}>
+      <h2 id="needs-h" className="t-title hm-needs-h">{t('Needs you · {at} of {of}', { at: '1', of: String(Math.max(queue.length, 1)) })}</h2>
+      <div key={shown.id} className="hm-need" data-slid={slid || undefined}>
+        <div ref={question} tabIndex={-1} className="hm-q">
+          <p className="hm-qtext" data-user-content>{shown.text}</p>
+          <p className="t-label hm-qkind">{shown.kind}</p>
+        </div>
+        <div className="hm-acts">
+          {queue.length > 1 && <Btn variant="ghost" sm className="hm-later" data-sound="tap" onClick={() => { acted.current = true; setSlid(true); setLater((l) => snooze(l, shown.id)); }}>{t('Later')}</Btn>}
+          <Btn variant="ghost" sm className="hm-no" data-sound="skip" aria-busy={busy || undefined} onClick={() => void answer(shown.no)}>{t('Not right')}</Btn>
+          <Btn variant="primary" sm className="hm-yes" data-sound="keep" aria-busy={busy || undefined} onClick={() => void answer(shown.yes)}>{t('Yes, right')}</Btn>
+        </div>
+      </div>
+    </Tile>
+  );
+}

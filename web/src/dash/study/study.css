@@ -1,0 +1,88 @@
+/* The Study page. Token-only (shell/tokens.css); matte tiles, no glass; one lit thing: the readiness gauge and its one primary button.
+   Values are the approved picture's (grid 1.15fr / 1fr, gauge 236, rows 13 px apart). Every class starts st4- so no other page is touched. */
+
+/* the head: the chips stand at the right of the title row, under it on a narrow screen */
+.st4-chiprow { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.st4-chips { display: grid; gap: 8px; justify-items: end; }
+.st4-chips .k-chip { font-size: 14px; padding: 0 16px; }
+.st4-chips .k-chip[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+.st4-why { margin: 0; min-height: 1.4em; max-width: 36ch; text-align: right; font-size: 13px; font-weight: 520; color: var(--tx); }
+
+.st4 { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; margin-top: 6px; align-items: start; }
+.st4 > [data-k="gauge"], .st4 > [data-k="explain"] { grid-column: 1; grid-row: 1; }
+.st4 > [data-k="topics"], .st4 > [data-k="apps"] { grid-column: 2; grid-row: 1 / span 2; padding-block: 10px; }
+.st4 > .st4-pair { grid-column: 1; grid-row: 2; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.st4-pair > :only-child { grid-column: 1 / -1; }
+
+.st4-lab { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.st4-lab h2 { margin: 0; }
+.st4-right { font-size: 13px; }
+.st4-none { margin: 14px 0 6px; }
+.st4-head { margin: 0 0 6px; font-size: 28px; line-height: 1.15; text-wrap: balance; }
+.st4-trend p { margin: 0; }
+.st4-up { color: var(--em); font-weight: 620; }
+
+/* the readiness gauge tile */
+.st4-gauge { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 26px; align-items: center; padding: 26px; }
+.st4-dial { position: relative; width: 236px; height: 236px; }
+.st4-dial svg { width: 236px; height: 236px; }
+.st4-tick { stroke: var(--bar); stroke-width: 6; stroke-linecap: round; }
+.st4-tick[data-lit] { stroke: var(--color-vermilion); }
+.st4-tick[data-tip] { filter: drop-shadow(0 0 5px var(--color-vermilion)); }
+.st4-num { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; }
+.st4-num b { display: block; font-size: 60px; font-stretch: 110%; }
+.st4-num small { display: block; margin-top: 2px; font-size: 13px; font-weight: 520; color: var(--tx2); }
+.st4-go { margin-top: 22px; }
+.st4-empty { grid-column: 1 / -1; }
+
+/* topics: a ring, the name, when it is due, the percent */
+.st4-rows, .st4-mlist { margin: 0; padding: 0; list-style: none; }
+.st4-rows { margin-top: 4px; }
+.st4-trow { display: flex; align-items: center; gap: 14px; padding: 13px 0; }
+.st4-trow + .st4-trow { border-top: 1px solid var(--hair); }
+.st4-name { flex: 1; min-width: 0; font-size: 15.5px; font-weight: 540; overflow-wrap: anywhere; }
+.st4-needs { display: block; margin-top: 1px; font-size: 12px; font-weight: 620; color: var(--em); }
+.st4-when { width: 92px; text-align: right; font-size: 13px; }
+.st4-pct { width: 44px; text-align: right; font-size: 16px; }
+
+/* this week */
+.st4-week .k-bars { margin-top: 14px; }
+.st4-week .k-bars-row { height: 70px; gap: 8px; }
+
+/* mistakes and the things to explain back: a name with its note under it, and the quiet action at the right */
+.st4-mlist { display: grid; gap: 4px; margin-top: 8px; font-size: 14px; }
+.st4-mlist li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; }
+.st4-mname { min-width: 0; overflow-wrap: anywhere; }
+.st4-mname em { display: block; font-style: normal; font-size: 12.5px; font-weight: 520; color: var(--tx2); }
+.st4-link { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: var(--hair2); text-underline-offset: 3px; }
+.st4-link:hover { text-decoration-color: currentColor; }
+.st4-explain .st4-go { margin-top: 14px; }
+
+@media (max-width: 1099.98px) {
+  .st4-gauge { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+  .st4-dial { max-width: 100%; }
+}
+/* under 768 px: one column, a 2-column bento for the small tiles when there is room */
+@media (max-width: 899.98px) {
+  .st4 { grid-template-columns: minmax(0, 1fr); }
+  .st4 > * { grid-column: 1 !important; grid-row: auto !important; }
+  .st4 > .st4-pair { display: grid; }
+}
+@media (max-width: 559.98px) {
+  .st4 > .st4-pair { grid-template-columns: minmax(0, 1fr); }
+  .st4-gauge { gap: 8px; padding: 18px 16px 20px; }
+  .st4-dial, .st4-dial svg { width: min(176px, 100%); height: auto; aspect-ratio: 1; }
+  .st4-num b { font-size: 42px; }
+  .st4-num small { font-size: 12px; }
+  .st4-go { margin-top: 14px; }
+  .st4-head { font-size: 22px; }
+  .st4-chips { justify-items: start; }
+  .st4-chiprow { justify-content: flex-start; }
+  .st4-why { text-align: left; }
+  .st4-when { width: auto; min-width: 5.5em; }
+}
+@media (forced-colors: active) {
+  .st4-tick { stroke: GrayText; forced-color-adjust: none; }
+  .st4-tick[data-lit] { stroke: Highlight; }
+  .st4-tick[data-tip] { filter: none; }
+}

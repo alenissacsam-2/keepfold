@@ -11,7 +11,7 @@ import { brainBus } from '../brainBus';
 import { modelOf, stateWord, type Model } from '../brain/model';
 import { fmtDay, regionColor, STATE_SHAPE, STATE_WORD } from '../home/model';
 import { TopicDot } from '../home/ui';
-import { setTag } from '../library/lib';
+import { setTag } from '../brain/store';
 import { useLayer } from '../layers';
 import { md, mdInline, type MdOptions } from '../md';
 import { LIVE } from '../mode';

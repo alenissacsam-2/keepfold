@@ -13,11 +13,13 @@ import './dash/paper.css';
 import './dash/home.css';
 import './dash/you.css';
 import './dash/ideas.css';
+import './dash/brain-slot.css';
 import './dash/brain.css';
-import './dash/library.css';
+import './dash/reader.css';
 import './dash/catalogue.css';
 import './dash/scroll.css';
 import './kit/kit.css';
+import './dash/home/home.css';
 import './shell/shell.css';
 import './shell/tokens.css'; // last: it lays the glass material over the reader, the palette, the dialog, the toast and the chrome above
 

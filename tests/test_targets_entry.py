@@ -196,7 +196,9 @@ def test_the_hook_command_runs_under_the_shell_each_app_uses_with_spaces_in_the_
     ps = ai_apps.hook_command(base, "--help --client gemini", powershell=True)
 
     def ran(argv) -> bool:
-        r = subprocess.run(argv, capture_output=True, text=True, timeout=60)
+        r = subprocess.run(
+            argv, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60
+        )
         return "Usage: keepfold" in r.stdout + r.stderr
 
     assert ran(f'cmd.exe /s /c "{plain}"') and ran([bash, "-c", plain])

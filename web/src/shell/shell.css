@@ -66,6 +66,10 @@ html:has(.ks-dock) { --ks-bottom: 100px; }
 .ks-hero-text h1 { margin: 0; }
 .ks-lead { margin: 12px 0 0; font-size: 18px; font-weight: 450; color: var(--tx); }
 .ks-lead b { font-weight: 650; }
+/* a page with one subject: the big title, and an aside (chips) at the right, aligned to the lead line */
+.ks-hero-text h1[data-display] { font-size: 56px; font-stretch: var(--w-display); line-height: 1; font-variant-numeric: tabular-nums; }
+.ks-hero[data-aside] { grid-template-columns: minmax(0, 1fr) auto; align-items: end; min-height: 0; }
+.ks-aside { min-width: 0; }
 /* the mascot stands on the sky: a soft ground shadow, no disc behind it. Night: the ink body gets the crease outline so it reads. */
 .ks-mascot { position: relative; display: grid; place-items: end center; width: 140px; height: 120px; }
 .ks-mascot .mascot { position: relative; z-index: 1; margin-bottom: -22px; overflow: visible; }
@@ -189,7 +193,8 @@ li + li > .set-row, .set-line, .set-quit { border-top: 1px solid var(--hair); bo
 .ks-date { white-space: nowrap; }
 .ks-acts { display: inline-flex; align-items: center; gap: 8px; }
 .ks-pills { display: flex; align-items: center; gap: 8px; min-width: 0; }
-@media (max-width: 767.98px) { .ks-hero-text h1 { font-size: 2rem; } .ks-pills .k-chip-icon { display: none; } }
+@media (max-width: 767.98px) { .ks-hero-text h1, .ks-hero-text h1[data-display] { font-size: 2rem; } .ks-pills .k-chip-icon { display: none; } }
+@media (max-width: 899.98px) { .ks-hero[data-aside] { grid-template-columns: minmax(0, 1fr); gap: 14px; } }
 /* a long pill (the privacy pill naming two automatic calls) wraps on a narrow screen instead of pushing the page sideways */
 .ks-top { flex-wrap: wrap; }
 .k-pill { max-width: 100%; }

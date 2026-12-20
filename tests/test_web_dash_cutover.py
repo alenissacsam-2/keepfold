@@ -569,8 +569,22 @@ def test_every_prompt_the_source_builds_interpolates_ids_only():
     for p in sorted(DASH_SRC.rglob("*.ts*")):  # and nothing else is handed to the clipboard
         for arg in re.findall(r"(?<!function )copyText\(([^)]*)\)", p.read_text(encoding="utf-8")):
             assert (
-                arg in ("text", "c.cmd", "'/keepfold reflect'")
-                or arg.startswith(("`/keepfold mock ${a.id}`", "async"))
+                arg
+                in (
+                    "text",
+                    "c.cmd",
+                    "'/keepfold reflect'",
+                    "'/keepfold review'",
+                    "'/keepfold learn'",
+                )
+                or arg.startswith(
+                    (
+                        "`/keepfold mock ${a.id}`",
+                        "`/keepfold learn ${i.id}`",
+                        "`/keepfold learn ${m.id}`",
+                        "async",
+                    )
+                )
                 or arg == "{"
             ), (p.name, arg)
 

@@ -88,6 +88,7 @@ CHAT_STUB = r"""
   Object.defineProperty(navigator, 'clipboard', {value: {writeText: (t) => { window.__clip.push(t); return Promise.resolve(); }}, configurable: true});
   const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
   window.__type = (v) => { const ta = document.getElementById('chat-input'); ta.focus(); setter.call(ta, v); ta.dispatchEvent(new Event('input', {bubbles: true})); };
+  window.__send = () => (document.getElementById('chat-send').getAttribute('aria-label') === 'Send' ? 'Send' : 'Stop'); // the button is an icon: its name is the word
   window.__sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // type a question, send it, answer with `evs`, close the stream; resolves with the number of answers on screen
   window.__ask = async (q, evs, keep) => {
@@ -108,10 +109,9 @@ CHAT_READY = until("!!document.getElementById('chat-input')", 8000)
 BOT = "[...document.querySelectorAll('.msg.bot')].pop()"
 LOGCALLS = "window.__log.filter((c) => c.m === 'POST' && c.u === '%s').map((c) => c.b)"
 TOAST = "((document.querySelector('.toast .toast-msg') || {}).textContent || null)"
+TO_STATUS = {"op": "eval", "js": "location.hash = '#status'", "skip": True}
+TO_CHAT = {"op": "eval", "js": "location.hash = '#chat'", "skip": True}
 START = {"t": "start", "model": "m"}
-
-# Status is a Vault & Settings page now, no longer a place of its own: the sidebar's Vault & Settings, then its row
-OPEN_STATUS = (click(".ks-side a[href='#settings']"), click(".set-row[href='#settings/status']"))
 
 
 class Run:
@@ -226,29 +226,28 @@ def test_the_empty_chat_asks_with_example_chips_that_fill_the_box_and_a_missing_
     r = Run()
     r.ev(
         "empty",
-        "[document.querySelector('.chat-empty p').textContent, [...document.querySelectorAll('.examples .btn')].map((b) => b.textContent), document.querySelectorAll('.chat-empty .mascot').length]",
+        "[document.querySelector('.chat-empty p').textContent, [...document.querySelectorAll('.examples .k-btn')].map((b) => b.textContent), document.querySelectorAll('.chat-empty .mascot').length]",
     )
     r.ev(
         "side",
         "[[...document.querySelectorAll('.chat-list .t')].map((e) => e.textContent), document.querySelector('.chat-list').getAttribute('aria-label')]",
     )
-    r.ev("help", "document.querySelector('.composer .help').textContent")
-    r.do(click(".examples .btn"), wait(100))
+    r.do(click(".examples .k-btn"), wait(100))
     r.ev("filled", "[document.getElementById('chat-input').value, document.activeElement.id]")
     r.js(
         "window.__r['/api/chat'] = {...window.__r['/api/chat'], chats: [], missing: ['embed', 'llm'], llm_error: 'No runner is up.'}"
     )
-    r.do(*OPEN_STATUS, wait(300), click(".ks-side a[href='#chat']"), wait(500))
-    r.ev("none", "document.querySelector('.chat-side p').textContent")
+    r.do(TO_STATUS, wait(300), TO_CHAT, wait(500))
+    r.ev("none", "document.querySelector('.chat-past .soft').textContent")
     r.ev(
         "miss",
-        "[document.querySelector('.chat-missing .pad').textContent, [...document.querySelectorAll('.chat-missing .brow')].map((x) => [x.querySelector('.brow-ttl').textContent, x.querySelector('.brow-val').textContent, x.querySelector('button').textContent])]",
+        "[document.querySelector('.chat-missing > p').textContent, [...document.querySelectorAll('.chat-missing .chat-miss')].map((x) => [x.querySelector('strong').textContent, x.querySelector('.soft').textContent, x.querySelector('button').textContent])]",
     )
     r.ev(
         "data",
-        "[document.querySelectorAll('.chat-empty p')[1].textContent, [...document.querySelectorAll('.examples .btn')].map((b) => b.textContent), document.querySelector('.composer .help').textContent]",
+        "[document.querySelectorAll('.chat-empty p')[1].textContent, [...document.querySelectorAll('.examples .k-btn')].map((b) => b.textContent)]",
     )
-    r.do(click(".chat-missing .brow button"), wait(300))
+    r.do(click(".chat-missing .chat-miss button"), wait(300))
     r.ev("setup", "[location.hash, document.querySelector('main h1').textContent]")
     g = r.go(tmp_path, url)
     assert (
@@ -257,7 +256,6 @@ def test_the_empty_chat_asks_with_example_chips_that_fill_the_box_and_a_missing_
         and g["empty"][2] == 0
     )
     assert g["side"] == [["Heaps", "Graphs <b>x</b>"], "Past chats"]
-    assert g["help"] == "Runs on this computer with qwen3.5-2b. Nothing leaves it."
     assert g["filled"] == ["What did I decide about the payments retry?", "chat-input"]
     assert g["none"] == "No chats yet. Ask something to start one."
     assert g["miss"][0] == "The local model is not used: No runner is up."
@@ -271,7 +269,6 @@ def test_the_empty_chat_asks_with_example_chips_that_fill_the_box_and_a_missing_
     )
     assert (
         g["data"][1] == DATA_EXAMPLES
-        and g["data"][2] == "Runs on this computer. Nothing leaves it."
     )
     assert g["setup"] == ["#settings/setup", "Setup"]
 
@@ -282,20 +279,20 @@ def test_chat_without_a_notes_folder_says_so_with_open_setup(tmp_path, url):
     r = Run()
     r.js("window.__r['/api/chat'] = {vault: false}")
     r.do(
-        *OPEN_STATUS,
+        TO_STATUS,
         wait(300),
-        click(".ks-side a[href='#chat']"),
-        until("!!document.querySelector('.board h2')"),
+        TO_CHAT,
+        until("!!document.querySelector('.chat-missing strong')"),
     )
     r.ev(
         "board",
-        "[document.querySelector('.board h2').textContent, document.querySelector('.brow-ttl').textContent, document.querySelector('.brow-sub').textContent, document.querySelector('.brow button').textContent, !!document.getElementById('chat-input')]",
+        "[document.querySelector('.chat-missing strong').textContent, document.querySelector('.chat-missing .soft').textContent, document.querySelector('.chat-missing button').textContent, !!document.getElementById('chat-input')]",
     )
-    r.do(click(".brow button"), wait(300))
+    r.do(click(".chat-missing button"), wait(300))
     r.ev("hash", "location.hash")
     g = r.go(tmp_path, url)
     assert (
-        g["board"] == ["Chat", "No notes folder yet", "Set one up first.", "Open Setup", False]
+        g["board"] == ["No notes folder yet", "Set one up first.", "Open Setup", False]
         and g["hash"] == "#settings/setup"
     )
 
@@ -305,13 +302,16 @@ def test_chat_without_a_notes_folder_says_so_with_open_setup(tmp_path, url):
 
 @SLOW
 @GROUP
-def test_thinking_counts_the_seconds_until_the_first_text_then_a_caret_streams(tmp_path, url):
+def test_thinking_counts_the_seconds_until_the_first_text_then_a_caret_streams(
+    tmp_path, url
+):
     r = Run()
     r.js("window.__type('why is the sky blue?'); document.getElementById('chat-send').click(); 0")
     r.until("!!window.__stream")
     r.ev(
         "sending",
-        "[document.querySelector('.thinking').textContent, document.getElementById('chat-log').getAttribute('aria-busy'), document.getElementById('chat-send').textContent, document.getElementById('chat-send').getAttribute('aria-label'), "
+        "[document.querySelector('.thinking').textContent, "
+        + "document.getElementById('chat-log').getAttribute('aria-busy'), window.__send(), document.getElementById('chat-send').getAttribute('aria-label'), "
         + INPUT
         + ".value]",
     )
@@ -328,7 +328,8 @@ def test_thinking_counts_the_seconds_until_the_first_text_then_a_caret_streams(t
     r.until("!!document.querySelector('.caret')")
     r.ev(
         "text",
-        "[!!document.querySelector('.thinking'), document.querySelector('.msg.bot .md').textContent, !!document.querySelector('.msg.bot strong'), document.querySelectorAll('.msg.bot .cite').length, document.querySelector('.caret').parentElement.tagName, getComputedStyle(document.querySelector('.caret')).animationName, document.querySelector('.msg.bot .msg-acts'), document.getElementById('chat-log').getAttribute('aria-busy')]",
+        "[!!document.querySelector('.thinking'), "
+        + "document.querySelector('.msg.bot .md').textContent, !!document.querySelector('.msg.bot strong'), document.querySelectorAll('.msg.bot .cite').length, document.querySelector('.caret').parentElement.tagName, getComputedStyle(document.querySelector('.caret')).animationName, document.querySelector('.msg.bot .msg-acts'), document.getElementById('chat-log').getAttribute('aria-busy')]",
     )
     r.js(
         "window.__stream.push({t: 'src', sources: [{n: 1, path: 'a.md', title: 'A', kind: 'note'}], certainty: 'exact'}, {t: 'done', seconds: 4.2, remembers: 0}); window.__stream.end()"
@@ -337,7 +338,8 @@ def test_thinking_counts_the_seconds_until_the_first_text_then_a_caret_streams(t
     r.do(wait(200))
     r.ev(
         "done",
-        "[document.getElementById('chat-log').getAttribute('aria-busy'), document.querySelector('.msg.bot .who').textContent, document.getElementById('chat-send').textContent, !!document.querySelector('.msg-acts button'), document.querySelectorAll('.msg.bot .src-pill').length, document.activeElement.id]",
+        "[document.getElementById('chat-log').getAttribute('aria-busy'), document.querySelector('.msg.bot .who').textContent, window.__send(), !!document.querySelector('.msg-acts button'), document.querySelectorAll('.msg.bot .src-pill').length, "
+        + "document.activeElement.id]",
     )
     g = r.go(tmp_path, url)
     assert g["sending"][0].startswith("Sending your question… ") and g["sending"][0].endswith(" s")
@@ -350,7 +352,7 @@ def test_thinking_counts_the_seconds_until_the_first_text_then_a_caret_streams(t
     assert re.fullmatch(r"Searching your pages… \d+ s", g["step"]) and re.fullmatch(
         r"Thinking… [1-9]\d* s", g["tick"]
     )
-    assert g["text"][0] is False  # the first text ends the thinking line
+    assert g["text"][0] is False  # the first text replaces the thinking line
     assert g["text"][1] == "Because of light 1." and g["text"][2] is True and g["text"][3] == 1
     assert (
         g["text"][4] == "P"
@@ -395,14 +397,14 @@ def test_a_stopped_answer_says_so_and_esc_in_the_picker_does_not_stop_it(tmp_pat
     r.do(key("Escape", "Escape", 27), wait(150))
     r.ev(
         "picker",
-        "[document.getElementById('chat-input').getAttribute('aria-expanded'), window.__stream.aborted, document.getElementById('chat-send').textContent, "
+        "[document.getElementById('chat-input').getAttribute('aria-expanded'), window.__stream.aborted, window.__send(), "
         + INPUT
         + ".value]",
     )
     r.do(key("Escape", "Escape", 27), wait(300))
     r.ev(
         "stopped",
-        "[window.__stream.aborted, document.getElementById('chat-send').textContent, document.querySelector('.stopped').textContent.trim(), document.querySelector('.msg.bot .md').textContent, document.activeElement.id, document.getElementById('chat-log').getAttribute('aria-busy')]",
+        "[window.__stream.aborted, window.__send(), document.querySelector('.stopped').textContent.trim(), document.querySelector('.msg.bot .md').textContent, document.activeElement.id, document.getElementById('chat-log').getAttribute('aria-busy')]",
     )
     g = r.go(tmp_path, url)
     assert g["picker"] == ["false", False, "Stop", "#pa"]
@@ -423,9 +425,9 @@ def test_a_failed_answer_is_the_no_answer_board_and_the_question_goes_back_in_th
 ):
     r = Run()
     boards = (
-        "[document.querySelector('.chat-fail .brow-ttl').textContent.trim(), document.querySelector('.chat-fail .brow-sub').textContent, document.querySelectorAll('.msg.you').length, "
+        "[document.querySelector('.chat-fail .fail-t').textContent.trim(), document.querySelector('.chat-fail .soft').textContent, document.querySelectorAll('.msg.you').length, "
         + INPUT
-        + ".value, document.getElementById('chat-send').textContent, !!document.querySelector('.chat-fail .torn')]"
+        + ".value, window.__send(), !!document.querySelector('.chat-fail .fail-t svg')]"
     )
     r.js(
         "window.__fail = {status: 500, json: {error: 'The model fell over.'}}; window.__ask('first', [])"
@@ -441,7 +443,7 @@ def test_a_failed_answer_is_the_no_answer_board_and_the_question_goes_back_in_th
     r.do(wait(400))
     r.ev(
         "setup",
-        "[document.querySelector('.chat-missing .pad').textContent, [...document.querySelectorAll('.chat-missing .brow-ttl')].map((e) => e.textContent), document.querySelectorAll('.msg.you').length, "
+        "[document.querySelector('.chat-missing > p').textContent, [...document.querySelectorAll('.chat-missing strong')].map((e) => e.textContent), document.querySelectorAll('.msg.you').length, "
         + INPUT
         + ".value]",
     )
@@ -451,7 +453,7 @@ def test_a_failed_answer_is_the_no_answer_board_and_the_question_goes_back_in_th
     r.do(wait(400))
     r.ev(
         "llm",
-        "[[...document.querySelectorAll('.chat-missing .brow-ttl')].map((e) => e.textContent), "
+        "[[...document.querySelectorAll('.chat-missing strong')].map((e) => e.textContent), "
         + INPUT
         + ".value]",
     )
@@ -459,7 +461,7 @@ def test_a_failed_answer_is_the_no_answer_board_and_the_question_goes_back_in_th
     r.do(wait(400))
     r.ev(
         "other",
-        "[document.querySelector('.chat-fail .brow-sub').textContent, document.querySelectorAll('.msg.you').length, "
+        "[document.querySelector('.chat-fail .soft').textContent, document.querySelectorAll('.msg.you').length, "
         + INPUT
         + ".value, [...document.querySelectorAll('.msg.you')].pop().textContent]",
     )
@@ -525,7 +527,7 @@ def test_a_citation_opens_its_passage_as_text_and_folds_again_and_a_locked_one_o
     r.do(click(".passage .msg-acts button"), wait(300))
     r.ev("unlock", "[" + TOAST + ", " + LOGCALLS % "/api/home/unlock" + "]")
     g = r.go(tmp_path, url)
-    assert g["cite"] == ["Source 1", "false", "1. Heapnote", "false"]
+    assert g["cite"] == ["Source 1", "false", "1Heapnote", "false"]
     o = g["open"]
     assert o[:2] == ["region", "Passage 1"] and "Basics" in o[2] and o[2].startswith("note")
     assert (
@@ -535,7 +537,7 @@ def test_a_citation_opens_its_passage_as_text_and_folds_again_and_a_locked_one_o
         o[5] == ["Open the page in Obsidian", "Close"]
         and o[6] == "true"
         and o[7] == "true"
-        and o[8] == "24px"
+        and o[8] == "14px"
     )
     assert o[9] == ["/api/chat/passage?path=notes%2Fheap.md&at=0&len=10"]
     assert g["folded"] == [False, "false"]
@@ -723,7 +725,7 @@ def test_chat_says_when_no_local_model_wrote_the_answer_with_one_action(tmp_path
     r.ev("on", line)
     r.do(click(".msg.bot:last-of-type .off button"), wait(300))
     r.ev("llm", "[location.hash, document.querySelector('main h1').textContent]")
-    r.do(click(".ks-side a[href='#chat']"), wait(400))
+    r.do(TO_CHAT, wait(400))
     r.js(ask("b", {"say": "LM Studio is not running.", "act": "lms", "model": "qwen3.5-2b"}))
     r.do(wait(400))
     r.ev("lms", line)
@@ -804,8 +806,9 @@ def test_chat_attaches_a_file_shows_its_line_saves_removes_and_names_it_in_sourc
     r.ev("removed", "[" + LOGCALLS % "/api/chat/file/remove" + ", " + box + "]")
     g = r.go(tmp_path, url)
     assert g["crow"] == [
-        "TEXTAREA:chat-input",
         "BUTTON:Attach a file",
+        "TEXTAREA:chat-input",
+        "SPAN:null",
         "BUTTON:chat-send",
         "INPUT:chat-file",
         "UL:chat-pk",
@@ -825,7 +828,7 @@ def test_chat_attaches_a_file_shows_its_line_saves_removes_and_names_it_in_sourc
     assert g["attached"] == [{"upload": "u1", "name": "notes.pdf"}]
     assert g["line"] == ["notes.pdf, 12 pages", ["Save to your brain", "Remove notes.pdf"]]
     assert g["sent"] == [{"id": None, "text": "what is it?", "files": ["f1"]}]
-    assert g["chip"] == ["SPAN", "1. notes.pdf, page 3file"] and g["passageGet"] is False
+    assert g["chip"] == ["SPAN", "1notes.pdf, page 3file"] and g["passageGet"] is False
     assert g["save"] == [{"id": "f1"}]
     assert g["saved"][0].startswith("notes.pdf, 12 pages Saved as Notes")
     assert g["saved"][1] == ["Open the page in Obsidian", "Remove notes.pdf"]
@@ -1048,14 +1051,14 @@ def test_send_double_clicked_is_not_a_stop_a_stop_later_is(tmp_path, url):
     r.do(wait(100))
     r.ev(
         "double",
-        "[document.getElementById('chat-send').textContent, "
+        "[window.__send(), "
         + stopped
         + ", "
         + LOGCALLS % "/api/chat"
         + ".length]",
     )
     r.do(wait(450), click("#chat-send"), wait(300))
-    r.ev("later", "[document.getElementById('chat-send').textContent, " + stopped + "]")
+    r.ev("later", "[window.__send(), " + stopped + "]")
     g = r.go(tmp_path, url)
     assert g["double"] == ["Stop", False, 1] and g["later"] == ["Send", True]
 
@@ -1069,7 +1072,7 @@ def test_the_page_follows_a_stream_only_at_the_end_new_text_jumps_esc_stops_copy
     chip jumps; Esc stops; Copy leaves the [n] markers out; the box keeps focus."""
     y = "[Math.round(scrollY), Math.round(document.documentElement.scrollHeight - innerHeight)]"
     r = Run()
-    r.js("document.querySelector('.ks-wrap').style.minHeight = '3000px'; window.scrollTo(0, 0)")
+    r.js("document.querySelector('.ks-main').style.minHeight = '3000px'; window.scrollTo(0, 0)")
     r.js("window.__type('q1'); document.getElementById('chat-send').click()")
     r.until("!!window.__stream")
     r.js("window.__stream.push({t: 'start', model: 'm'}, {t: 'tok', s: 'Hello'})")
@@ -1078,7 +1081,7 @@ def test_the_page_follows_a_stream_only_at_the_end_new_text_jumps_esc_stops_copy
     )
     r.ev(
         "streaming",
-        "[document.getElementById('chat-send').textContent, "
+        "[window.__send(), "
         + y
         + ", !!document.querySelector('.new-text')]",
     )
@@ -1100,7 +1103,7 @@ def test_the_page_follows_a_stream_only_at_the_end_new_text_jumps_esc_stops_copy
     r.until("document.getElementById('chat-log').textContent.includes('Stopped before the end.')")
     r.ev(
         "stopped",
-        "[document.getElementById('chat-send').textContent, document.getElementById('chat-log').textContent.includes('Stopped before the end.'), document.activeElement.id]",
+        "[window.__send(), document.getElementById('chat-log').textContent.includes('Stopped before the end.'), document.activeElement.id]",
     )
     r.do(click(".msg.bot .msg-acts button"))
     r.until("window.__clip.length === 1")
@@ -1116,7 +1119,7 @@ def test_the_page_follows_a_stream_only_at_the_end_new_text_jumps_esc_stops_copy
     r.until("window.__clip.length === 2")
     r.ev(
         "whole",
-        "[window.__clip.slice(-1)[0], document.activeElement.id, document.getElementById('chat-send').textContent]",
+        "[window.__clip.slice(-1)[0], document.activeElement.id, window.__send()]",
     )
     g = r.go(tmp_path, url, limit=150)
     # "at the end" is the page's own: within 48 px (state.tsx atEnd). 100 to 250 ms after the token the document grows 4 px (measured: scrollHeight
@@ -1159,7 +1162,7 @@ def test_opening_a_past_chat_shows_it_marks_where_the_model_remembers_and_the_na
     r.do({"op": "viewport", "w": 600, "h": 800}, wait(300))
     r.ev(
         "narrow",
-        "[getComputedStyle(document.querySelector('.chat-side')).display, getComputedStyle(document.getElementById('chat-pick')).display]",
+        "[getComputedStyle(document.querySelector('.chat-past')).display, getComputedStyle(document.getElementById('chat-pick')).display]",
     )
     r.js(
         "(() => { const s = document.getElementById('chat-pick'); s.value = 'c1'; s.dispatchEvent(new Event('change', {bubbles: true})); })()"
@@ -1236,7 +1239,7 @@ def test_delete_all_chats_holds_to_confirm_then_toasts_the_count_and_clears_the_
     r.do(click(".chat-open"), until("!!document.querySelector('.msg')"))
     r.do(click("#chat-settings"), until("!!document.getElementById('chat-length')"))
     r.js(
-        "[...document.querySelectorAll('.pop .btn')].find((b) => b.textContent.trim() === 'Delete all chats').click()"
+        "[...document.querySelectorAll('.pop .k-btn')].find((b) => b.textContent.trim() === 'Delete all chats').click()"
     )
     r.do(until(DIALOG_OPEN))
     r.ev(
@@ -1295,7 +1298,7 @@ def test_chat_settings_is_a_popover_with_every_control_saved_once_on_change_with
     r.do(click("#chat-settings"), until("!!document.getElementById('chat-length')"))
     r.ev(
         "labels",
-        "[document.querySelector('.pop').getAttribute('role'), document.querySelector('.pop').getAttribute('aria-label'), [...document.querySelectorAll('.pop label, .pop .lbl')].map((l) => l.textContent.trim()), [...document.querySelectorAll('.pop .btn')].map((b) => b.textContent.trim()), document.getElementById('chat-length').textContent.trim(), document.getElementById('chat-k').textContent.trim()]",
+        "[document.querySelector('.pop').getAttribute('role'), document.querySelector('.pop').getAttribute('aria-label'), [...document.querySelectorAll('.pop label, .pop .lbl')].map((l) => l.textContent.trim()), [...document.querySelectorAll('.pop .k-btn')].map((b) => b.textContent.trim()), document.getElementById('chat-length').textContent.trim(), document.getElementById('chat-k').textContent.trim()]",
     )
     r.do(*pick_option("#chat-length", "Short", 1), until(f"({saved}).length === 1"))
     r.ev("length", [posts, saved])
@@ -1334,7 +1337,7 @@ def test_chat_settings_is_a_popover_with_every_control_saved_once_on_change_with
         "[document.querySelector('.pop fieldset legend').textContent, [...document.querySelectorAll('.pop fieldset label')].map((l) => l.textContent.trim())]",
     )
     r.js(
-        "const b = [...document.querySelectorAll('.pop .btn')].find((b) => b.textContent.trim() === 'Run Chat test'); b.click(); b.click()"
+        "const b = [...document.querySelectorAll('.pop .k-btn')].find((b) => b.textContent.trim() === 'Run Chat test'); b.click(); b.click()"
     )
     r.do(wait(400))
     r.ev("test", LOGCALLS % "/api/chat/eval")
@@ -1427,9 +1430,9 @@ def test_the_settings_popover_is_remembered_open_across_sections_and_the_chat_te
     r = Run()
     r.do(click("#chat-settings"), until("!!document.querySelector('.pop')"))
     r.do(
-        *OPEN_STATUS,
+        TO_STATUS,
         wait(400),
-        click(".ks-side a[href='#chat']"),
+        TO_CHAT,
         until("!!document.getElementById('chat-input')"),
         wait(500),
     )
@@ -1439,7 +1442,7 @@ def test_the_settings_popover_is_remembered_open_across_sections_and_the_chat_te
     )
     r.js("window.__r['/api/job'] = {job: " + json.dumps(job) + "}")
     r.js(
-        "[...document.querySelectorAll('.pop .btn')].find((b) => b.textContent.trim() === 'Run Chat test').click()"
+        "[...document.querySelectorAll('.pop .k-btn')].find((b) => b.textContent.trim() === 'Run Chat test').click()"
     )
     r.until("!!document.querySelector('.test-out')", 6000)
     r.ev(
@@ -1465,7 +1468,7 @@ def test_a_chat_job_refused_for_disk_space_asks_once_and_continue_anyway_posts_t
     the same body plus override: true, once."""
     posts = LOGCALLS % "/api/chat/eval"
     dialog = "(() => { const d = [...document.querySelectorAll('.dialog')]; return [d.length, d.length && d[0].querySelector('.dialog-title').textContent, d.length && d[0].querySelector('.dialog-body').textContent]; })()"
-    run = "[...document.querySelectorAll('.pop .btn')].find((b) => b.textContent.trim() === 'Run Chat test').click()"
+    run = "[...document.querySelectorAll('.pop .k-btn')].find((b) => b.textContent.trim() === 'Run Chat test').click()"
     r = Run()
     r.js(
         "window.__r['/api/chat/eval'] = (b) => (b.override ? {ok: true} : {disk: 'Only 1.1 GB is free on C:. This needs about 4 GB.'})"
@@ -1535,7 +1538,7 @@ def test_at_320_the_list_hides_the_select_shows_and_nothing_scrolls_sideways(tmp
     r.do({"op": "viewport", "w": 320, "h": 700}, wait(400))
     r.ev(
         "n",
-        "[getComputedStyle(document.querySelector('.chat-side')).display, getComputedStyle(document.getElementById('chat-pick')).display, "
+        "[getComputedStyle(document.querySelector('.chat-past')).display, getComputedStyle(document.getElementById('chat-pick')).display, "
         + wide
         + ", document.querySelectorAll('.examples')[0].style.gridTemplateColumns, getComputedStyle(document.querySelector('.examples')).gridTemplateColumns.split(' ').length]",
     )
@@ -1562,13 +1565,13 @@ def test_the_composer_stays_above_the_job_line_and_the_page_has_one_log_region(t
     r.do(click(".chat-open"), until("!!document.querySelector('.msg')"))
     r.js(
         "document.getElementById('chat-log').style.minHeight = '2500px'; window.scrollTo(0, 0)"
-    )  # a long conversation: the composer sticks inside its column
+    )  # a long conversation: the composer stays fixed at the bottom
     r.ev(
         "sticky",
         "(() => { const b = document.querySelector('.composer').getBoundingClientRect(); return b.bottom <= innerHeight && b.bottom > innerHeight - 200; })()",
     )
     g = r.go(tmp_path, url)
-    assert g["shape"] == [1, 1, "sticky", "polite", "Conversation"] and g["sticky"] is True
+    assert g["shape"] == [1, 1, "fixed", "polite", "Conversation"] and g["sticky"] is True
 
 
 # ---- accessibility: the P2-2 harness on each state, in light, dark, forced colours, 320 px, 200 % ----
@@ -1660,7 +1663,7 @@ def test_a11y_the_vault_less_chat(tmp_path, url):
     report = check_a11y(
         url + "#chat",
         tmp_path,
-        ready_js="!!document.querySelector('.board h2')",
+        ready_js="!!document.querySelector('.chat-missing strong')",
         init=[CHAT_STUB.replace("{vault: true, missing", "{vault: false, missing")],
     )
     assert report["problems"] == [], report["problems"]

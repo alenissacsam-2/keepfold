@@ -367,5 +367,5 @@ def test_indic_typography_is_keyed_on_the_page_script_and_english_rules_are_unto
                 for one in re.sub(r"\s+", " ", sel).split(","):
                     assert one.strip() in reset, (f.name, one)  # tracking needs an Indic reset
     # the content-language rule stays on :lang(); the summary no longer inherits the page leading
-    lib = (SRC / "dash" / "library.css").read_text(encoding="utf-8")
+    lib = (SRC / "dash" / "reader.css").read_text(encoding="utf-8")
     assert ".rd-sum { font-size: var(--text-md); line-height: var(--leading-body); }" in lib

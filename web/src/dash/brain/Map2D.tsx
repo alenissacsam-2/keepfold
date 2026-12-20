@@ -1,332 +1,236 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Maximize, Minus, Plus } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Icon } from '../../kit';
+import { langOf, t, tn } from '../../i18n';
+import { REDUCE, useMedia } from '../../hooks';
 import { useStore } from '../../store';
-import { t } from '../../i18n';
-import { dash } from '../store';
-import { bf, bs, choose, mapFrame, setPick } from './host';
+import { announceLater } from '../../feedback';
+import { labelBudget, safeArea, type Label, type Level, type Safe } from './camera';
+import type { BrainData } from './data';
+import { createEngine, type Engine, type View } from './engine';
+import { SLOTS } from './layout';
+import { stateOf } from './model';
+import { filterMask } from './rules';
+import { bk, pick, unpick } from './store';
 import HoverCard from './HoverCard';
-import { borderOf, decode, kindGroup, modelOf, shapeOf, stateOf, type Model } from './model';
 
-// The 2D map: the same positions as the 3D brain, seen from above (page x and z from the blob, the brain's
-// front at the top). Canvas for the points, an SVG overlay for the topic names and the rings. Wheel or pinch
-// zooms 0.5 to 8, drag pans; + - 0 and the arrows on the focused map; hit testing by a grid hash. It loads no d3.
-type Pt = { id: string; x: number; y: number; r: number; slot: number; a: number; lobe: number };
-type View = { k: number; x: number; y: number };
-const MAXN = 60, DPR = 2;
+// The map: a canvas of particle clusters (engine.ts draws it) with the cluster names as real buttons over it, so the keyboard
+// and a screen reader reach every cluster. The List is the full keyboard-and-text way to every memory.
+const DRAWER_GAP = 16;
+let seen: View | null = null; // where the camera looked when the engine was last taken down (a refresh of the data, a trip to the List): the next one starts there
 
-function build(m: Model): { pts: Pt[]; box: [number, number, number, number]; centres: { id: string; title: string; x: number; y: number; n: number }[] } {
-  const b = m.blob;
-  if (!b) return { pts: [], box: [0, 0, 1, 1], centres: [] };
-  const xyz = decode(b.nodes.xyz, 'f32') as Float32Array, lobe = decode(b.nodes.lobe, 'u16') as Uint16Array, wt = decode(b.nodes.weight, 'f32') as Float32Array;
-  const latest = m.home.pages.reduce((a, p) => { const d = String(p.updated || ''); return d > a ? d : a; }, '');
-  const t1 = Date.parse(latest || m.day) || Date.now();
-  const pts: Pt[] = [];
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  b.nodes.ids.forEach((id, i) => {
-    const p = m.pages.get(id);
-    if (!p) return; // a website of the stem
-    const l = b.lobes[lobe[i]], x = xyz[i * 3], y = -xyz[i * 3 + 2]; // the front (+z) at the top
-    const age = Math.max(0, (t1 - (Date.parse(String(p.updated || p.date || '')) || t1)) / 864e5);
-    pts.push({ id, x, y, r: 2 + 5 * Math.sqrt(Math.min(1, Math.max(0, wt[i]))), slot: l && !l.archive && l.slot ? l.slot : 0, a: 0.6 + 0.4 * Math.exp(-age / 120), lobe: lobe[i] });
-    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+/** What the chrome leaves free, read from the page: the top bar, the card at the right (a sheet on a phone) and the ask bar or tab bar. */
+function measure(map: HTMLElement): Safe {
+  const r = map.getBoundingClientRect(), box = (q: string) => { const e = document.querySelector<HTMLElement>(q); const b = e?.getBoundingClientRect(); return b && b.width > 0 ? b : null; };
+  const bar = box('.bk-top'), card = box('#bk-drawer'), dock = box('.ks-dock') ?? box('.ks-tabs'), phone = matchMedia('(max-width: 767.98px)').matches;
+  return safeArea({
+    bar: bar ? Math.max(0, bar.bottom - r.top) : 0, dock: dock ? Math.max(0, r.bottom - dock.top) : 0,
+    drawer: card && !phone ? Math.max(0, r.right - card.left) : 0, open: !!card && !phone, sheet: card && phone ? card.height + DRAWER_GAP : 0,
   });
-  const sum = new Map<number, [number, number, number]>();
-  for (const p of pts) { const s = sum.get(p.lobe) || [0, 0, 0]; s[0] += p.x; s[1] += p.y; s[2]++; sum.set(p.lobe, s); }
-  const centres = [...sum].filter(([k]) => b.lobes[k] && !b.lobes[k].archive).map(([k, s]) => ({ id: b.lobes[k].id, title: b.lobes[k].title, x: s[0] / s[2], y: s[1] / s[2], n: s[2] }))
-    .sort((a, c) => c.n - a.n);
-  return { pts, box: pts.length ? [x0, y0, x1, y1] : [0, 0, 1, 1], centres };
 }
 
-// A path for one point: the kind's shape (circle, square, hexagon, diamond, triangle) around (x, y).
-function trace(ctx: CanvasRenderingContext2D, shape: string, x: number, y: number, r: number) {
-  ctx.beginPath();
-  if (shape === 'circle') { ctx.arc(x, y, r, 0, Math.PI * 2); return; }
-  const n = shape === 'square' ? 4 : shape === 'hexagon' ? 6 : shape === 'diamond' ? 4 : 3;
-  const turn = shape === 'square' ? Math.PI / 4 : shape === 'hexagon' ? 0 : shape === 'diamond' ? 0 : -Math.PI / 2;
-  for (let i = 0; i < n; i++) {
-    const a = turn + (i * 2 * Math.PI) / n;
-    const px = x + r * 1.15 * Math.cos(a), py = y + r * 1.15 * Math.sin(a);
-    if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
-  }
-  ctx.closePath();
-}
-
-export default function Map2D() {
-  const { home } = useStore(dash);
-  const { pick } = useStore(bs);
-  const f = useStore(bf);
-  const frame = useStore(mapFrame);
-  const wrap = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), pcv = useRef<HTMLCanvasElement>(null);
-  const seen = useRef<Set<string> | null>(null);
-  const [size, setSize] = useState<[number, number]>([0, 0]);
-  const [view, setView] = useState<View>({ k: 1, x: 0, y: 0 });
+export default function Map2D({ D }: { D: BrainData }) {
+  const s = useStore(bk);
+  const L = D.L, phone = useMedia('(max-width: 767.98px)');
+  const box = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), view = useRef<HTMLDivElement>(null);
+  const eng = useRef<Engine | null>(null), pills = useRef<(HTMLButtonElement | null)[]>([]), mask = useRef<Uint8Array | null>(null);
   const [hover, setHover] = useState<{ i: number; x: number; y: number } | null>(null);
-  const [theme, setTheme] = useState(0);
-  const m = home ? modelOf(home) : null;
-  const g = useMemo(() => (m ? build(m) : null), [m]);
-  const lobes = m?.blob?.lobes ?? [];
-  const [W, H] = size;
-  // fit the points into the box, with a margin; the view's k and offset are on top of this
-  const fit = useMemo(() => {
-    if (!g || !W || !H) return { s: 1, ox: 0, oy: 0 };
-    const [x0, y0, x1, y1] = g.box, pad = 28, s = Math.min((W - 2 * pad) / Math.max(1e-6, x1 - x0), (H - 2 * pad) / Math.max(1e-6, y1 - y0));
-    return { s, ox: W / 2 - ((x0 + x1) / 2) * s, oy: H / 2 - ((y0 + y1) / 2) * s };
-  }, [g, W, H]);
-  const sx = useCallback((x: number) => (fit.ox + x * fit.s) * view.k + view.x, [fit, view]);
-  const sy = useCallback((y: number) => (fit.oy + y * fit.s) * view.k + view.y, [fit, view]);
-  const visible = useCallback((id: string) => {
-    const p = m?.pages.get(id);
-    return !!p && f.kinds.has(kindGroup(p)) && (p.kind !== 'concept' || f.states.has(stateOf(m!, id) ?? ''));
-  }, [m, f.kinds, f.states]);
+  const [lv, setLv] = useState<Level>('field');
 
-  // size, theme
+
+  // the filter, as a mask over the memories (a concept state counts too)
+  const hits = useMemo(() => {
+    const m = filterMask(s.q, D.hay);
+    if (!s.state) return m;
+    const out = m ? m.slice() : new Uint8Array(L.n).fill(1);
+    for (let i = 0; i < L.n; i++) if (out[i] && (D.pages[i]?.kind !== 'concept' || stateOf(D.m, D.L.ids[i]) !== s.state)) out[i] = 0;
+    return out;
+  }, [s.q, s.state, D, L.n]);
+  mask.current = hits;
+  // a cluster the filter has emptied steps back
+  const lit = useMemo(() => {
+    if (!hits) return null;
+    const a = new Uint8Array(L.clusters.length);
+    for (let i = 0; i < L.n; i++) if (hits[i] && L.cl[i] >= 0) a[L.cl[i]] = 1;
+    return a;
+  }, [hits, L]);
+
+  // the engine: made for a layout, told the size, and paused while the page is hidden or the window is not in front
   useEffect(() => {
-    const el = wrap.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setSize([el.clientWidth, el.clientHeight]));
-    ro.observe(el);
-    const bump = () => setTheme((t) => t + 1);
-    const mq = matchMedia('(prefers-color-scheme: dark)'), mo = new MutationObserver(bump);
-    mq.addEventListener('change', bump);
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    return () => { ro.disconnect(); mq.removeEventListener('change', bump); mo.disconnect(); };
-  }, []);
-
-  // hit testing: a grid hash over the points in world space
-  const grid = useMemo(() => {
-    if (!g) return null;
-    const [x0, y0, x1, y1] = g.box, cell = Math.max(1e-6, Math.max(x1 - x0, y1 - y0) / 48), map = new Map<number, number[]>();
-    const key = (cx: number, cy: number) => cx * 4096 + cy;
-    g.pts.forEach((p, i) => { const k = key(Math.floor((p.x - x0) / cell), Math.floor((p.y - y0) / cell)); const a = map.get(k); if (a) a.push(i); else map.set(k, [i]); });
-    return { cell, x0, y0, map, key };
-  }, [g]);
-  const hit = useCallback((px: number, py: number): number => {
-    if (!g || !grid) return -1;
-    const wx = ((px - view.x) / view.k - fit.ox) / fit.s, wy = ((py - view.y) / view.k - fit.oy) / fit.s;
-    const reach = 10 / (fit.s * view.k), n = Math.ceil(reach / grid.cell);
-    const cx = Math.floor((wx - grid.x0) / grid.cell), cy = Math.floor((wy - grid.y0) / grid.cell);
-    let best = -1, bd = reach * reach;
-    for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) {
-      for (const i of grid.map.get(grid.key(cx + a, cy + b)) ?? []) {
-        const p = g.pts[i];
-        if (!visible(p.id)) continue;
-        const d = (p.x - wx) ** 2 + (p.y - wy) ** 2;
-        if (d < bd) { bd = d; best = i; }
-      }
-    }
-    return best;
-  }, [g, grid, view, fit, visible]);
-
-  const linked = useMemo(() => new Set(pick && !pick.site ? [pick.id, ...pick.info.linked] : []), [pick]);
-  const hits = f.hits;
-
-  // draw
-  useEffect(() => {
-    const c = cv.current;
-    if (!c || !g || !W || !H) return;
-    const dpr = Math.min(DPR, window.devicePixelRatio || 1);
-    c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
-    const ctx = c.getContext('2d')!;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, W, H);
-    const cs = getComputedStyle(document.documentElement), col: string[] = [cs.getPropertyValue('--color-ink-soft').trim() || '#5e584e'];
-    for (let k = 1; k <= 8; k++) col.push(cs.getPropertyValue(`--color-data-${k}`).trim() || '#5e584e');
-    const dim = linked.size > 0 || !!hits;
-    const z = Math.sqrt(view.k);
-    for (const p of g.pts) {
-      if (!visible(p.id)) continue;
-      const x = sx(p.x), y = sy(p.y);
-      if (x < -10 || y < -10 || x > W + 10 || y > H + 10) continue;
-      const on = linked.size ? linked.has(p.id) : hits ? hits.has(p.id) : true;
-      ctx.globalAlpha = dim && !on ? 0.18 : p.a;
-      ctx.fillStyle = col[p.slot];
-      const page = m?.pages.get(p.id), r = p.r * z;
-      trace(ctx, page ? shapeOf(page) : 'circle', x, y, r);
-      ctx.fill();
-      const bd = page ? borderOf(page, m?.day ?? '') : null;
-      if (bd) {
-        ctx.strokeStyle = cs.getPropertyValue('--color-ink').trim() || '#141414';
-        ctx.lineWidth = 1.5;
-        ctx.setLineDash(bd === 'superseded' ? [3, 2] : bd === 'expiring' ? [1, 2] : []);
-        trace(ctx, page ? shapeOf(page) : 'circle', x, y, r + 2.5);
-        ctx.stroke();
-        ctx.setLineDash([]);
-      }
-    }
-    // the focused corridor: the picked page and each page it links to are joined by a plain ink line, the rest stay dimmed (no motion)
-    if (pick && !pick.site && linked.size > 1) {
-      const at = new Map(g.pts.map((q) => [q.id, q]));
-      const from = at.get(pick.id);
-      if (from) {
-        ctx.globalAlpha = 0.55;
-        ctx.strokeStyle = cs.getPropertyValue('--color-ink').trim() || '#141414';
-        ctx.lineWidth = 1.5;
-        for (const id of linked) {
-          const q = at.get(id);
-          if (!q || id === pick.id || !visible(id)) continue;
-          ctx.beginPath();
-          ctx.moveTo(sx(from.x), sy(from.y));
-          ctx.lineTo(sx(q.x), sy(q.y));
-          ctx.stroke();
+    const el = box.current!, c = cv.current!, cs = getComputedStyle(el), read = (v: string) => cs.getPropertyValue(v).trim() || '#888';
+    const widths: number[] = [];
+    const onPlace = (cx: Float32Array, cy: Float32Array, level: Level, settled: boolean) => {
+      const k = eng.current?.cam.k ?? 1, labels: Label[] = []; // the list is only filled (and so only costs) when the camera has settled
+      for (let i = 0; i < L.clusters.length; i++) {
+        const p = pills.current[i];
+        if (!p) continue;
+        p.style.transform = `translate3d(${cx[i].toFixed(1)}px, ${(cy[i] - L.clusters[i].rad * k).toFixed(1)}px, 0)`;
+        if (settled) {
+          if (!widths[i]) widths[i] = p.offsetWidth || 120;
+          const on = bk.get().sel;
+          labels.push({ id: String(i), x: cx[i] - widths[i] / 2, y: cy[i] - L.clusters[i].rad * k - 34, w: widths[i], h: 34, pri: (on?.kind === 'cluster' && on.id === L.clusters[i].id ? 1e9 : 0) + L.clusters[i].n });
         }
       }
-    }
-    ctx.globalAlpha = 1;
-  }, [g, W, H, view, sx, sy, visible, linked, hits, theme, pick]);
-
-  // memory moving: when a page arrives (a save or an import landing), one vermilion pulse runs along its links to its neighbours, once.
-  // A Magic UI Animated Beam idea (https://magicui.design/docs/components/animated-beam) drawn on canvas; none under reduced motion.
-  useEffect(() => {
-    const ids = new Set((home?.pages ?? []).map((p) => p.id)), prev = seen.current;
-    seen.current = ids;
-    const c = pcv.current;
-    if (!prev || !c || !g || !m || !W || !H || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const fresh = [...ids].filter((id) => !prev.has(id));
-    if (!fresh.length || fresh.length > 8) return;
-    const at = new Map(g.pts.map((q) => [q.id, q]));
-    const beams: [number, number, number, number][] = [];
-    for (const id of fresh) {
-      const a = at.get(id);
-      for (const l of (m.pages.get(id)?.links ?? []) as string[]) { const b = at.get(l); if (a && b) beams.push([sx(a.x), sy(a.y), sx(b.x), sy(b.y)]); }
-    }
-    if (!beams.length) return;
-    const dpr = Math.min(DPR, window.devicePixelRatio || 1);
-    c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
-    const ctx = c.getContext('2d')!, col = getComputedStyle(document.documentElement).getPropertyValue('--color-vermilion').trim() || '#e2492b';
-    let raf = 0;
-    const t0 = performance.now();
-    const step = (t: number) => {
-      const k = Math.min(1, (t - t0) / 700), e = 1 - (1 - k) ** 3; // ease-out
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, W, H);
-      ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.lineCap = 'round';
-      for (const [x0, y0, x1, y1] of beams) {
-        const tail = Math.max(0, e - 0.35);
-        ctx.globalAlpha = 1 - k;
-        ctx.beginPath();
-        ctx.moveTo(x0 + (x1 - x0) * tail, y0 + (y1 - y0) * tail);
-        ctx.lineTo(x0 + (x1 - x0) * e, y0 + (y1 - y0) * e);
-        ctx.stroke();
+      if (settled) {
+        const keep = new Set(labelBudget(labels, 50).map((x) => +x.id));
+        pills.current.forEach((p, i) => { if (p) p.toggleAttribute('data-hidden', !keep.has(i) && !(bk.get().sel?.kind === 'cluster' && bk.get().sel!.id === L.clusters[i].id)); });
+        setLv((v) => (v === level ? v : level));
       }
-      if (k < 1) raf = requestAnimationFrame(step); else ctx.clearRect(0, 0, W, H);
     };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [home?.pages]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // zoom and pan
-  const zoomAt = useCallback((px: number, py: number, to: number) => setView((v) => {
-    const k = Math.min(8, Math.max(0.5, to)), r = k / v.k;
-    return { k, x: px - (px - v.x) * r, y: py - (py - v.y) * r };
-  }), []);
-  useEffect(() => {
-    const el = wrap.current;
-    if (!el) return;
-    const on = (e: WheelEvent) => {
-      e.preventDefault();
-      const b = el.getBoundingClientRect();
-      zoomAt(e.clientX - b.left, e.clientY - b.top, view.k * Math.exp(-e.deltaY * 0.0015));
+    const e = createEngine(c, L, { slot: Array.from({ length: SLOTS }, (_, k) => read(`--bk-c${k}`)), coral: read('--bk-coral'), ring: read('--bk-ring'), text: read('--bk-text'), ink: read('--bk-ink') }, { onPlace }, () => matchMedia(REDUCE).matches);
+    eng.current = e;
+    (c as HTMLCanvasElement & { kfMap?: Engine }).kfMap = e;
+    const size = () => { const w = el.clientWidth, h = el.clientHeight; if (w > 0 && h > 0) e.resize(w, h, measure(el), seen); };
+    const ro = new ResizeObserver(size);
+    ro.observe(el);
+    size();
+    let focused = true, tm = 0;
+    const wake = () => e.wake(!document.hidden && focused);
+    const blur = () => { focused = false; wake(); }, focus = () => { focused = true; wake(); };
+    document.addEventListener('visibilitychange', wake);
+    window.addEventListener('blur', blur);
+    window.addEventListener('focus', focus);
+    // a memory's coral hour ends: one redraw then
+    const arm = () => {
+      clearTimeout(tm);
+      const ms = e.nextFade(Date.now());
+      if (isFinite(ms)) tm = window.setTimeout(() => { e.invalidate(); arm(); }, Math.min(ms + 50, 2 ** 31 - 1));
     };
-    el.addEventListener('wheel', on, { passive: false });
-    return () => el.removeEventListener('wheel', on);
-  }, [zoomAt, view.k]);
-  const drag = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>(null);
-  const pts = useRef(new Map<number, [number, number]>()), pinch = useRef(0);
-  const rel = (e: React.PointerEvent) => { const b = wrap.current!.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top] as const; };
+    arm();
+    return () => {
+      clearTimeout(tm); ro.disconnect(); seen = e.view() ?? seen; e.destroy(); eng.current = null;
+      document.removeEventListener('visibilitychange', wake); window.removeEventListener('blur', blur); window.removeEventListener('focus', focus);
+    };
+  }, [D, L]);
 
-  // frame a topic (the outline's click), or the whole map
+  // the card opens or closes: the free area changes, so the map refits
+  useLayoutEffect(() => { if (box.current) eng.current?.setSafe(measure(box.current)); }, [!!s.sel, phone]);
+
+  // what is picked, and what the filter shows
   useEffect(() => {
-    if (!frame.n || !g || !W || !H) return;
-    const mine = frame.lobe ? g.pts.filter((p) => lobes[p.lobe]?.id === frame.lobe) : g.pts;
-    if (!mine.length) return;
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (const p of mine) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
-    if (!frame.lobe) { setView({ k: 1, x: 0, y: 0 }); return; }
-    const k = Math.min(8, Math.max(0.5, 0.8 * Math.min(W / Math.max(1e-6, (x1 - x0) * fit.s), H / Math.max(1e-6, (y1 - y0) * fit.s))));
-    setView({ k, x: W / 2 - (fit.ox + ((x0 + x1) / 2) * fit.s) * k, y: H / 2 - (fit.oy + ((y0 + y1) / 2) * fit.s) * k });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [frame.n]);
-
-  const key = (e: React.KeyboardEvent) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const s = 40;
-    if (e.key === '+' || e.key === '=') zoomAt(W / 2, H / 2, view.k * 1.25);
-    else if (e.key === '-' || e.key === '−') zoomAt(W / 2, H / 2, view.k / 1.25);
-    else if (e.key === '0') setView({ k: 1, x: 0, y: 0 });
-    else if (e.key === 'ArrowLeft') setView((v) => ({ ...v, x: v.x + s }));
-    else if (e.key === 'ArrowRight') setView((v) => ({ ...v, x: v.x - s }));
-    else if (e.key === 'ArrowUp') setView((v) => ({ ...v, y: v.y + s }));
-    else if (e.key === 'ArrowDown') setView((v) => ({ ...v, y: v.y - s }));
-    else if (e.key === 'Escape') { bs.get().pick && bs.set({ pick: null }); return; }
-    else return;
-    e.preventDefault();
-  };
-
-  // topic names: biggest first, a name only where it clears the ones already placed; at most 60
-  const names = useMemo(() => {
-    if (!g || !W) return [];
-    const out: { id: string; t: string; x: number; y: number }[] = [], boxes: [number, number, number, number][] = [];
-    for (const c of g.centres) {
-      if (out.length >= MAXN) break;
-      const x = sx(c.x), y = sy(c.y), w = c.title.length * 7 + 6;
-      if (x < 0 || y < 12 || x > W || y > H) continue;
-      const b: [number, number, number, number] = [x - w / 2, y - 9, x + w / 2, y + 9];
-      if (boxes.some((o) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1])) continue;
-      boxes.push(b);
-      out.push({ id: c.id, t: c.title, x, y });
+    const e = eng.current;
+    if (!e) return;
+    const sel = s.sel;
+    let p: Parameters<Engine['setSel']>[0] = null, near: Int32Array | null = null, cluster = -1;
+    const names: { i: number; text: string }[] = [];
+    if (sel?.kind === 'cluster') {
+      const c = D.clusterAt.get(sel.id);
+      if (c !== undefined) {
+        p = { kind: 'cluster', i: c }; cluster = c;
+        const mine: number[] = [];
+        for (let i = 0; i < L.n; i++) if (L.cl[i] === c) mine.push(i);
+        for (const i of mine.sort((a, b) => L.r[b] - L.r[a]).slice(0, 50)) names.push({ i, text: String(D.pages[i]?.title) });
+      }
+    } else if (sel?.kind === 'page') {
+      const i = D.at.get(sel.id);
+      if (i !== undefined) {
+        p = { kind: 'page', i }; cluster = L.cl[i];
+        const n = ((D.pages[i]?.links ?? []) as string[]).map((l) => D.at.get(l)).filter((x): x is number => x !== undefined && x !== i);
+        near = Int32Array.from(n);
+        for (const q of [i, ...n].slice(0, 50)) names.push({ i: q, text: String(D.pages[q]?.title) });
+      }
     }
-    return out;
-  }, [g, W, H, sx, sy]);
+    e.setSel(p, p?.kind === 'cluster' ? D.links[p.i] : [], near, names);
+    e.setTiers(hits, cluster);
+  }, [D, s.sel, hits, L]);
 
-  if (!m || !g || !g.pts.length) return <p className="hempty" id="map-empty">{t('No topics or pages on the map yet. Run /keepfold learn in Claude to start one.')}</p>;
-  const label = t('Map of {pages} pages in {topics} topics, seen from above.', { pages: g.pts.length, topics: g.centres.length });
-  const hp = hover != null ? g.pts[hover.i] : null, hpage = hp ? m.pages.get(hp.id) : null;
-  const pp = pick && !pick.site ? g.pts.find((p) => p.id === pick.id) : null;
+  // the map flies to a page when asked (a Home row's "Show in brain")
+  useEffect(() => {
+    const i = D.at.get(s.fly.id);
+    if (s.fly.n && i !== undefined && s.view === 'map') eng.current?.focusMark(i);
+  }, [s.fly.n, s.view, D]);
+
+  // one line for a screen reader when a cluster or a memory is picked
+  useEffect(() => {
+    const sel = s.sel;
+    if (!sel) return;
+    const title = sel.kind === 'cluster' ? L.clusters[D.clusterAt.get(sel.id) ?? -1]?.title : D.pages[D.at.get(sel.id) ?? -1]?.title;
+    if (title) announceLater(t('Selected {title}.', { title: String(title) }));
+  }, [s.sel, D, L]);
+
+  // ---- pointer: drag pans, the wheel and a pinch zoom, a tap picks ----
+  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null), touch = useRef(new Map<number, [number, number]>()), pinch = useRef(0);
+  const rel = (ev: { clientX: number; clientY: number }) => { const b = view.current!.getBoundingClientRect(); return [ev.clientX - b.left, ev.clientY - b.top] as const; };
+  const skip = (i: number) => !!mask.current && !mask.current[i];
+  useEffect(() => {
+    const el = box.current!;
+    const wheel = (ev: WheelEvent) => { ev.preventDefault(); const b = el.getBoundingClientRect(); eng.current?.zoomBy(Math.exp(-ev.deltaY * 0.0015), ev.clientX - b.left, ev.clientY - b.top); };
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => el.removeEventListener('wheel', wheel);
+  }, []);
+  const key = (ev: React.KeyboardEvent) => {
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    const e = eng.current, step = 40;
+    if (!e) return;
+    if (ev.key === '+' || ev.key === '=') e.zoomBy(1.25);
+    else if (ev.key === '-' || ev.key === '−') e.zoomBy(1 / 1.25);
+    else if (ev.key === '0') e.reset();
+    else if (ev.key === 'ArrowLeft') e.pan(step, 0);
+    else if (ev.key === 'ArrowRight') e.pan(-step, 0);
+    else if (ev.key === 'ArrowUp') e.pan(0, step);
+    else if (ev.key === 'ArrowDown') e.pan(0, -step);
+    else if (ev.key === 'Escape') { if (bk.get().sel) { unpick(); ev.stopPropagation(); } return; }
+    else return;
+    ev.preventDefault();
+  };
+  const label = t('Map of {memories} in {clusters}, seen from above. Plus and minus zoom, arrows move, zero resets.', { memories: tn(L.n, '{n} memory', '{n} memories'), clusters: tn(L.clusters.length, '{n} cluster', '{n} clusters') });
+  const sel = s.sel, hp = hover ? D.pages[hover.i] : null;
   return (
-    <div className="brain-map-box">
-      <div className="brain-map" ref={wrap} role="img" aria-label={label} tabIndex={0} onKeyDown={key}
-        onPointerDown={(e) => {
-          wrap.current!.setPointerCapture(e.pointerId);
-          const [x, y] = rel(e);
-          pts.current.set(e.pointerId, [x, y]);
-          if (pts.current.size === 2) { const [a, b] = [...pts.current.values()]; pinch.current = Math.hypot(a[0] - b[0], a[1] - b[1]); drag.current = null; return; }
-          drag.current = { x, y, vx: view.x, vy: view.y, moved: false };
+    <div className="bk-map" ref={box} data-level={lv}>
+      <div
+        className="bk-view" ref={view} role="img" aria-label={label} tabIndex={0} onKeyDown={key}
+        onPointerDown={(ev) => {
+          view.current!.setPointerCapture(ev.pointerId);
+          const [x, y] = rel(ev);
+          touch.current.set(ev.pointerId, [x, y]);
+          if (touch.current.size === 2) { const [a, b] = [...touch.current.values()]; pinch.current = Math.hypot(a[0] - b[0], a[1] - b[1]); drag.current = null; return; }
+          drag.current = { x, y, moved: false };
         }}
-        onPointerMove={(e) => {
-          const [x, y] = rel(e);
-          if (pts.current.has(e.pointerId)) pts.current.set(e.pointerId, [x, y]);
-          if (pts.current.size === 2) {
-            const [a, b] = [...pts.current.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-            if (pinch.current) zoomAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, view.k * d / pinch.current);
+        onPointerMove={(ev) => {
+          const [x, y] = rel(ev);
+          if (touch.current.has(ev.pointerId)) touch.current.set(ev.pointerId, [x, y]);
+          if (touch.current.size === 2) {
+            const [a, b] = [...touch.current.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+            if (pinch.current) eng.current?.zoomBy(d / pinch.current, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
             pinch.current = d;
             return;
           }
-          const d = drag.current;
-          if (d && (d.moved || Math.hypot(x - d.x, y - d.y) > 4)) { d.moved = true; setView((v) => ({ ...v, x: d.vx + x - d.x, y: d.vy + y - d.y })); return; }
-          const i = hit(x, y);
-          if (i < 0) { if (hover) setHover(null); } else if (!hover || hover.i !== i) setHover({ i, x, y });
+          const g = drag.current;
+          if (g && (g.moved || Math.hypot(x - g.x, y - g.y) > 4)) { eng.current?.pan(x - g.x, y - g.y); g.x = x; g.y = y; g.moved = true; setHover(null); return; }
+          const i = eng.current?.hit(x, y, skip) ?? -1;
+          eng.current?.setHover(i);
+          setHover((h) => (i < 0 ? (h ? null : h) : h && h.i === i ? h : { i, x, y }));
         }}
-        onPointerUp={(e) => {
-          const [x, y] = rel(e), d = drag.current;
-          pts.current.delete(e.pointerId);
-          pinch.current = 0;
-          drag.current = null;
-          if (d && !d.moved) {
-            const i = hit(x, y);
-            if (i >= 0) { choose(g.pts[i].id); wrap.current?.focus(); } else if (bs.get().pick) bs.set({ pick: null });
-          }
+        onPointerUp={(ev) => {
+          const [x, y] = rel(ev), g = drag.current;
+          touch.current.delete(ev.pointerId); pinch.current = 0; drag.current = null;
+          if (!g || g.moved) return;
+          const e = eng.current, i = e?.hit(x, y, skip) ?? -1;
+          if (i >= 0) { pick({ kind: 'page', id: L.ids[i] }); view.current?.focus(); return; }
+          const c = e?.clusterAtPoint(x, y) ?? -1;
+          if (c >= 0) pick({ kind: 'cluster', id: L.clusters[c].id }); else unpick();
         }}
-        onPointerCancel={(e) => { pts.current.delete(e.pointerId); pinch.current = 0; drag.current = null; }}
-        onPointerLeave={() => setHover(null)}>
-        <canvas ref={cv} style={{ width: W, height: H }} aria-hidden="true" />
-        <canvas ref={pcv} className="brain-pulse" style={{ width: W, height: H }} aria-hidden="true" />
-        <svg className="brain-map-names" width={W} height={H} aria-hidden="true" focusable="false">
-          {names.map((n) => <text key={n.id} x={n.x} y={n.y} textAnchor="middle" dominantBaseline="central">{n.t}</text>)}
-          {pp && <circle className="map-ring" cx={sx(pp.x)} cy={sy(pp.y)} r={pp.r * Math.sqrt(view.k) + 5} />}
-          {hp && <circle className="map-ring map-ring-hover" cx={sx(hp.x)} cy={sy(hp.y)} r={hp.r * Math.sqrt(view.k) + 4} />}
-        </svg>
-        {hp && hpage && hover && <HoverCard id={hpage.id} x={hover.x} y={hover.y} follow={wrap.current} />}
+        onPointerCancel={(ev) => { touch.current.delete(ev.pointerId); pinch.current = 0; drag.current = null; }}
+        onPointerLeave={() => { eng.current?.setHover(-1); setHover(null); }}
+      >
+        <canvas ref={cv} aria-hidden="true" />
+        {hover && hp && <HoverCard D={D} i={hover.i} x={hover.x} y={hover.y} w={box.current?.clientWidth ?? 0} />}
+      </div>
+      {L.clusters.map((c, i) => (
+        <button
+          key={c.id} type="button" className="bk-pill k-glass" ref={(el) => { pills.current[i] = el; }} lang={langOf(c.title)}
+          data-focus={sel?.kind === 'cluster' && sel.id === c.id ? '' : undefined} data-dim={lit && !lit[i] ? '' : undefined} style={{ ['--dot' as string]: `var(--bk-c${c.slot})` }}
+          aria-pressed={sel?.kind === 'cluster' && sel.id === c.id} onClick={() => pick({ kind: 'cluster', id: c.id })}
+        >
+          <i className="bk-dot" aria-hidden="true" />{c.title}<em>{c.n.toLocaleString('en')}</em>
+        </button>
+      ))}
+      {!L.n && <p className="bk-none">{t('No memories yet. Run /keepfold learn in Claude to start one.')}</p>}
+      <div className="bk-zoom k-glass" role="group" aria-label={t('Zoom')}>
+        <button type="button" aria-label={t('Zoom in')} onClick={() => eng.current?.zoomBy(1.25)}><Icon icon={Plus} size={18} /></button>
+        <button type="button" aria-label={t('Zoom out')} onClick={() => eng.current?.zoomBy(1 / 1.25)}><Icon icon={Minus} size={18} /></button>
+        <button type="button" aria-label={t('Fit the map')} onClick={() => eng.current?.reset()}><Icon icon={Maximize} size={18} /></button>
       </div>
     </div>
   );
 }
-export { setPick };

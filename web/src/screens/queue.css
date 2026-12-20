@@ -1,0 +1,45 @@
+/* Needs you and the wrap-up's questions: one card, the list of what is next beside it (under it on a phone). Token-only. */
+.rq { display: grid; grid-template-columns: minmax(0, 62ch) minmax(240px, 1fr); gap: 24px; align-items: start; }
+.rq[data-compact] { grid-template-columns: minmax(0, 1fr); }
+.rq-main { min-width: 0; }
+.rq-pos { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 12px; max-width: 62ch; }
+.rq-stage { animation: rq-in var(--duration-unfold) var(--ease-fold); }
+@keyframes rq-in { from { opacity: 0; transform: translateX(16px); } }
+.rq-lead { margin: 0 0 20px; max-width: 62ch; font-size: 18px; color: var(--tx); text-wrap: pretty; }
+.rq-lead b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.rq-receipt { max-width: 62ch; margin: 0 0 20px; }
+.rq-receipt h2 { margin: 0; }
+
+/* the list: each line is one tap to bring that card forward */
+.rq-next { padding: 18px 8px 10px 18px; }
+.rq-next h2 { margin: 0 0 8px; }
+.rq-next ol { margin: 0; padding: 0; list-style: none; }
+.rq-row { box-sizing: border-box; display: block; width: 100%; min-height: var(--hit-min); padding: 9px 12px 9px 0; border: 0; border-top: 1px solid var(--hair); background: transparent; color: var(--tx); font: inherit; text-align: left; cursor: pointer; transition: transform var(--duration-press) var(--ease-fold); }
+.rq-next li:first-child .rq-row { border-top: 0; }
+.rq-row:active { transform: scale(0.98); transition-duration: 80ms; }
+.rq-row-k { display: block; font-size: 12.5px; font-weight: 560; color: var(--tx2); }
+.rq-row-t { font-size: 14.5px; font-weight: 540; overflow-wrap: anywhere; }
+.rq-more { margin: 8px 0 0; padding-right: 12px; font-size: 13px; color: var(--tx2); }
+
+/* nothing waits */
+.rq-clear { display: flex; align-items: center; gap: 24px; max-width: 62ch; padding: 24px; }
+.rq-clear > div { flex: 1; min-width: 0; }
+.rq-clear h2 { margin: 0 0 4px; }
+.rq-clear p { margin: 0 0 16px; color: var(--tx2); text-wrap: pretty; }
+
+@media (max-width: 899.98px) {
+  .rq { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+}
+@media (max-width: 599.98px) {
+  .rq-clear { flex-direction: column; align-items: flex-start; gap: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  @keyframes rq-in { from { opacity: 0; } }
+}
+
+/* loading: tiles of soft bars (skeleton.tsx) */
+.rq-sk { display: flex; flex-direction: column; gap: 12px; max-width: 62ch; }
+.wu > .rq-sk { max-width: none; }
+.rq-sk-bar { display: block; max-width: 100%; border-radius: 7px; background: var(--fill); animation: rq-pulse 1.6s ease-in-out infinite alternate; }
+@keyframes rq-pulse { from { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .rq-sk-bar { animation: none; } }

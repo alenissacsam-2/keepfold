@@ -1,6 +1,7 @@
 """Manipuri (`mni`), the pack in Meitei Mayek. Its script is its own, so no word of it can be a word
-of Hindi, Bengali or English and the pack needs no marker gate; what is left to hold is that its
-dates, stopwords and frames read through the shared consumers, and every word is Meitei Mayek."""
+of Hindi, Bengali or English and those words need no marker gate (the Bengali-script words it also
+holds are gated: `test_manipuri_bengali.py`); what is left to hold is that its dates, stopwords and
+frames read through the shared consumers, and every word is Meitei Mayek or Bengali script."""
 
 import re
 import unicodedata
@@ -14,6 +15,7 @@ from keepfold.semantic import query_words
 TODAY = date(2026, 12, 18)  # a Friday
 _D = timedelta(days=1)
 PACK = langpack.load("mni")
+BENGALI = re.compile("[\u0980-\u09ff]+")
 MEITEI = re.compile("[\uaae0-\uaaf6\uabc0-\uabed\uabf0-\uabf9 {}n]+")
 
 
@@ -26,17 +28,17 @@ def words(pack: dict):
                 yield from ((field, w) for w in ws)
 
 
-def test_every_word_of_the_pack_is_meitei_mayek_alone():
-    """So no Hindi, Bengali or English text can hold one: the pack is read for every text and
-    needs no gate."""
-    got = list(words(PACK))
+def test_every_word_of_the_pack_is_meitei_mayek_or_bengali_script():
+    """So no Hindi, Bengali or English text can hold a Meitei Mayek one: those are read for every
+    text and need no gate. The Bengali-script words are gated (`test_manipuri_bengali.py`)."""
+    got = [(f, p) for f, w in words(PACK) for p in w.split() if not BENGALI.fullmatch(p)]
     assert len(got) > 60
     assert [(f, w) for f, w in got if not MEITEI.fullmatch(w)] == []
 
 
 def test_the_meta_names_the_script_the_sources_and_the_digits():
     meta = PACK["@meta"]
-    assert meta["scripts"] == ["Mtei"] and meta["status"] == "machine draft"
+    assert meta["scripts"] == ["Mtei", "Beng"] and meta["status"] == "machine draft"
     assert meta["reviewed"] == [] and meta["sources"]["cldr"] == "49.0.0"
     assert PACK["script"]["ranges"] == ["ABC0-ABFF", "AAE0-AAFF"]
     assert [unicodedata.digit(d) for d in PACK["digits"]] == list(range(10))

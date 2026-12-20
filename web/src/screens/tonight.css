@@ -1,18 +1,60 @@
-/* Today's wrap-up: the 24-hour strip, the four figures, the source chips. Greyscale only: the
-   level is the ink's opacity, so it reads without hue; each cell's label carries the number. */
-.td { padding: 12px 24px 24px; }
-.pulse { display: grid; grid-template-columns: repeat(24, minmax(10px, 1fr)); gap: 2px; }
-@media (max-width: 399.98px) { .pulse, .pticks { grid-template-columns: repeat(24, minmax(0, 1fr)); } }
-.pcell { aspect-ratio: 1; box-sizing: border-box; border: 1px solid var(--color-crease); border-radius: 2px; forced-color-adjust: none; }
-.pcell.l1 { background: color-mix(in srgb, var(--color-ink) 12%, transparent); }
-.pcell.l2 { background: color-mix(in srgb, var(--color-ink) 28%, transparent); }
-.pcell.l3 { background: color-mix(in srgb, var(--color-ink) 48%, transparent); }
-.pcell.l4 { background: color-mix(in srgb, var(--color-ink) 72%, transparent); }
-.pcell.now { outline: 2px solid var(--color-ink); outline-offset: 1px; }
-.pticks { display: grid; grid-template-columns: repeat(24, minmax(10px, 1fr)); gap: 2px; margin-top: 4px; font-size: var(--text-xs); color: var(--color-ink-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pticks .t0 { grid-column: 1; } .pticks .t6 { grid-column: 7; } .pticks .t12 { grid-column: 13; } .pticks .t18 { grid-column: 19; }
-.figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 20px 0 0; padding: 0; list-style: none; }
-@media (max-width: 599.98px) { .figs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.fig-n { display: block; font-size: var(--text-xl); font-weight: 600; font-stretch: 75%; font-variant-numeric: tabular-nums; line-height: 1.2; }
-.fig-l { display: block; color: var(--color-ink-soft); overflow-wrap: anywhere; }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
+/* Today's wrap-up: tiles in a two-column grid (one column on a phone). Token-only; the pulse is the kit's bars with one lit hour. */
+.wu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.wu > [data-wide], .wu > .wu-new { grid-column: 1 / -1; }
+.wu-new { justify-self: start; }
+.wu-panel { min-width: 0; }
+.wu-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin: 0 0 12px; }
+.wu-head h2 { margin: 0; font-size: 21px; font-weight: 650; font-stretch: var(--w-title); line-height: 1.2; }
+.wu-note { font-size: 13.5px; font-weight: 560; font-stretch: var(--w-data); font-variant-numeric: tabular-nums; color: var(--tx2); }
+.wu-quiet { margin: 0 0 12px; color: var(--tx2); text-wrap: pretty; }
+.wu-em { color: var(--tx); font-weight: 600; }
+.wu-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 12px; }
+.wu-wait { display: flex; flex-direction: column; min-width: 0; }
+.wu-clear { padding: 20px 22px; }
+.wu-clear p { margin: 0; color: var(--tx2); }
+
+/* the day's pulse: 24 bars, the current hour lit; the level is the bar's height (it reads without hue) */
+.wu-pulse { height: 56px; gap: 3px; }
+.wu-pulse b { min-height: 4px; height: 8%; }
+.wu-pulse b[data-l="1"] { height: 26%; }
+.wu-pulse b[data-l="2"] { height: 48%; }
+.wu-pulse b[data-l="3"] { height: 72%; }
+.wu-pulse b[data-l="4"] { height: 100%; }
+.wu-ticks { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 3px; margin-top: 6px; font-size: 12px; font-stretch: var(--w-data); font-variant-numeric: tabular-nums; color: var(--tx2); white-space: nowrap; }
+.wu-figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 20px 0 0; padding: 0; list-style: none; }
+.wu-n { display: block; font-size: 32px; font-weight: var(--display-wt); line-height: 1.1; }
+.wu-l { display: block; margin-top: 2px; font-size: 13.5px; color: var(--tx2); overflow-wrap: anywhere; }
+.wu-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
+
+/* a line of a tile: title and small line, a value at the right, answers after it */
+.wu-row { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--hair); }
+.wu-head + .wu-row, .wu-quiet + .wu-row { border-top: 0; }
+.wu-main { flex: 1; min-width: 0; }
+.wu-t { margin: 0; font-size: 15px; font-weight: 540; overflow-wrap: anywhere; }
+.wu-s { margin: 2px 0 0; font-size: 13.5px; color: var(--tx2); overflow-wrap: anywhere; }
+.wu-v { flex: none; font-size: 13.5px; font-weight: 560; font-stretch: var(--w-data); font-variant-numeric: tabular-nums; color: var(--tx2); }
+.wu-line { display: block; }
+.wu-state { height: 28px; font-size: 12.5px; }
+.wu-state[data-s="bad"], .wu-state[data-s="warn"] { color: var(--tx); font-weight: 650; }
+
+/* kept today: the hours of the day, each with its items in time order */
+.wu-hour { margin: 0 0 12px; }
+.wu-hour-h { margin: 0 0 4px; font-size: 13.5px; color: var(--tx2); }
+.wu-hour ol { margin: 0; padding: 0; list-style: none; }
+.wu-hour li { display: grid; grid-template-columns: 3.4em minmax(0, 1fr) auto; align-items: baseline; gap: 10px; padding: 7px 0; border-top: 1px solid var(--hair); }
+.wu-hour li:first-child { border-top: 0; }
+.wu-time { font-size: 13.5px; color: var(--tx2); }
+.wu-what { overflow-wrap: anywhere; }
+.wu-by { font-size: 12.5px; font-weight: 560; color: var(--tx2); }
+
+@media (max-width: 899.98px) {
+  .wu { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 599.98px) {
+  .wu-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wu-n { font-size: 28px; }
+}
+@media (forced-colors: active) {
+  .wu-pulse b { forced-color-adjust: none; background: GrayText; }
+  .wu-pulse b[data-lit] { background: Highlight; }
+}

@@ -1,91 +1,77 @@
 import { useMemo, useState } from 'react';
-import { State } from '../../Board';
-import { STATE_SHAPE, regionColor } from '../home/model';
+import { Btn, Chip } from '../../kit';
+import { langOf, t, tn } from '../../i18n';
 import { useStore } from '../../store';
-import { langOf, t } from '../../i18n';
 import { kindWord } from '../search';
-import { dash } from '../store';
-import { bf, bs, setFind, showInBrain } from './host';
-import { fmtFull, kindGroup, modelOf, STATES, stateWord, touchedOf } from './model';
+import { rowsOf, type BrainData } from './data';
+import { fmtFull, stateOf, stateWord } from './model';
+import { filterMask, fold, inPreset, PRESETS, sortRows, type Preset, type Sort } from './rules';
+import { bk, clearFilters, pick } from './store';
+import { keptWords } from './words';
 
-// The List: the pages in a real table, the most linked first, sortable by a column (a button in its th, with
-// aria-sort). In the Galaxy's turn the default order is by topic (the brain's topic order), then last touched, newest
-// first, until a column is chosen. 200 rows, then "Show 200 more". The filters of the rail apply here too.
-type Key = 'page' | 'topic' | 'kind' | 'state' | 'links' | 'next';
-const COLS: [Key, string][] = [['page', t('Page')], ['topic', t('Topic')], ['kind', t('Kind')], ['state', t('State')], ['links', t('Links')], ['next', t('Next refresh')]];
+// The List: every cluster and every memory in one table, with the same filter as the map. Presets name a kind; the column
+// buttons sort (aria-sort says which). 200 rows, then "Show 200 more". A row picks the memory or cluster and its card opens.
 const STEP = 200;
+const PRESET_WORD: Record<Preset, string> = {
+  all: t('All'), cluster: t('Clusters'), concept: t('Concepts'), note: t('Notes'), project: t('Projects'), decision: t('Decisions'), chat: t('Chats'), person: t('People'),
+};
+const COLS: [Sort | null, string][] = [['title', t('Name')], [null, t('Cluster')], [null, t('Kind')], ['kept', t('Kept')], ['due', t('Next review')]];
 
-export default function List() {
-  const { home } = useStore(dash);
-  const f = useStore(bf);
-  const [picked, setPicked] = useState<{ k: Key; dir: 1 | -1 } | null>(null);
-  const galaxy = useStore(bs).engineView === 'galaxy';
-  const sort = picked ?? (galaxy ? null : { k: 'links' as Key, dir: -1 as const });
+export default function List({ D }: { D: BrainData }) {
+  const s = useStore(bk);
   const [shown, setShown] = useState(STEP);
-  const m = home ? modelOf(home) : null;
+  const all = useMemo(() => rowsOf(D), [D]);
+  const hays = useMemo(() => [...D.L.clusters.map((c) => fold(c.title)), ...D.hay], [D]);
   const rows = useMemo(() => {
-    if (!m) return [];
-    const kept = m.home.pages.filter((p) => f.kinds.has(kindGroup(p)) && (p.kind !== 'concept' || f.states.has(m.gn.get(p.id)?.state ?? '')) && (!f.hits || f.hits.has(p.id)));
-    if (!sort) {
-      const at = new Map(m.blob ? m.blob.lobes.map((l, i) => [l.id, i]) : []);
-      const lobeAt = (p: { cluster?: string | null }) => at.get(p.cluster ?? '') ?? at.size;
-      return kept.sort((a, b) => lobeAt(a) - lobeAt(b) || (touchedOf(a) < touchedOf(b) ? 1 : touchedOf(a) > touchedOf(b) ? -1 : 0) || String(a.title).localeCompare(String(b.title)));
-    }
-    const topic = (p: { cluster?: string | null }) => m.clusters.get(p.cluster ?? '')?.title ?? '';
-    const val = (p: any): string | number => {
-      switch (sort.k) {
-        case 'topic': return topic(p).toLowerCase();
-        case 'kind': return kindWord(p.kind).toLowerCase();
-        case 'state': return STATES.indexOf((m.gn.get(p.id)?.state ?? 'zz') as never);
-        case 'links': return m.deg.get(p.id) || 0;
-        case 'next': return m.gn.get(p.id)?.next_due || '9999';
-        default: return String(p.title).toLowerCase();
-      }
-    };
-    return kept
-      .map((p) => ({ p, v: val(p) }))
-      .sort((a, b) => ((a.v < b.v ? -1 : a.v > b.v ? 1 : 0) * sort.dir) || String(a.p.title).localeCompare(String(b.p.title)))
-      .map((x) => x.p);
-  }, [m, f, sort?.k, sort?.dir]);
-  if (!m) return null;
-  const q = f.q.trim();
-  const empty = !m.home.pages.length ? t('No pages yet. Run /keepfold learn in Claude to start one.') : q ? t('No pages match "{q}". Clear the search, or turn a kind or state back on.', { q }) : t('No pages match. Turn a kind or state back on.');
+    const m = filterMask(s.q, hays), nc = D.L.clusters.length;
+    const keep = all.filter((r, k) => {
+      if (m && !m[k]) return false;
+      if (!inPreset(r, s.preset)) return false;
+      if (r.kind === 'cluster') return !s.tag && !s.state && (!s.cluster || r.id === s.cluster);
+      if (s.cluster && r.cluster !== s.cluster) return false;
+      const i = k - nc, p = D.pages[i];
+      if (s.tag && !((p?.tags ?? []) as string[]).includes(s.tag)) return false;
+      return !s.state || (p?.kind === 'concept' && stateOf(D.m, r.id) === s.state);
+    });
+    return sortRows(keep, s.sort);
+  }, [all, hays, D, s.q, s.preset, s.tag, s.state, s.cluster, s.sort]);
+  const now = Date.now(), q = s.q.trim();
+  const empty = !D.L.n ? t('No memories yet. Run /keepfold learn in Claude to start one.') : q ? t('Nothing matches “{q}”. Clear the filter to see everything.', { q }) : t('Nothing matches. Clear the filter to see everything.');
   return (
-    <div className="brain-list" id="table">
-      <table>
-        <caption>{sort ? t('Most linked') : t('By topic, then last touched')}</caption>
-        <thead>
-          <tr>
-            {COLS.map(([k, word]) => (
-              <th key={k} scope="col" aria-sort={sort && sort.k === k ? (sort.dir > 0 ? 'ascending' : 'descending') : undefined}>
-                <button type="button" onClick={() => { setPicked(sort && sort.k === k ? { k, dir: sort.dir > 0 ? -1 : 1 } : { k, dir: k === 'links' ? -1 : 1 }); setShown(STEP); }}>{word}</button>
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.slice(0, shown).map((p) => {
-            const lobe = m.clusters.get(p.cluster ?? ''), st = p.kind === 'concept' ? m.gn.get(p.id)?.state ?? null : null, nx = m.gn.get(p.id)?.next_due;
-            return (
-              <tr key={p.id}>
-                <td><button type="button" className="linkbtn" lang={langOf(String(p.title))} onClick={() => void showInBrain(p.id)}>{p.title}</button></td>
-                <td>{lobe ? <span className="insp-topic"><i className="ti-sw" aria-hidden="true" style={{ background: regionColor(m.home, p.cluster) ?? 'var(--color-ink-soft)' }} />{lobe.title}</span> : ''}</td>
-                <td>{kindWord(p.kind)}</td>
-                <td>{st ? <State s={STATE_SHAPE[st] ?? 'off'} word={stateWord(st)} /> : ''}</td>
-                <td className="tabular">{(m.deg.get(p.id) || 0).toLocaleString('en')}</td>
-                <td className="tabular">{nx ? fmtFull(String(nx)) : '—'}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      {!rows.length && <p className="hempty">{empty}{q && m.home.pages.length > 0 && <> <button type="button" className="btn btn-secondary" onClick={() => setFind('')}>{t('Clear search')}</button></>}</p>}
-      {rows.length > shown && (
-        <p className="brain-more">
-          <button type="button" className="btn btn-secondary" onClick={() => setShown((n) => n + STEP)}>{t('Show 200 more')}</button>
-          <span className="tabular">{t('{n} more', { n: rows.length - shown })}</span>
-        </p>
-      )}
+    <div className="bk-list">
+      <div className="bk-presets" role="group" aria-label={t('Show')}>
+        {PRESETS.map((p) => <Chip key={p} selected={s.preset === p} onClick={() => { bk.set({ preset: p }); setShown(STEP); }}>{PRESET_WORD[p]}</Chip>)}
+      </div>
+      <div className="bk-table k-tile">
+        <table>
+          <caption className="visually-hidden">{t('Every cluster and memory')}</caption>
+          <thead>
+            <tr>
+              {COLS.map(([by, word]) => (
+                <th key={word} scope="col" aria-sort={by && s.sort === by ? 'ascending' : undefined}>
+                  {by ? <button type="button" onClick={() => { bk.set({ sort: by }); setShown(STEP); }}>{word}</button> : word}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.slice(0, shown).map((r) => {
+              const isC = r.kind === 'cluster', c = D.clusterAt.get(r.cluster), C = c === undefined ? null : D.L.clusters[c], i = isC ? -1 : D.at.get(r.id) ?? -1;
+              return (
+                <tr key={`${r.kind}:${r.id}`} data-cluster={isC || undefined} data-picked={s.sel?.id === r.id ? '' : undefined}>
+                  <td><button type="button" className="bk-name" lang={langOf(r.title)} onClick={() => pick({ kind: isC ? 'cluster' : 'page', id: r.id })}>{r.title}</button></td>
+                  <td>{C && !isC ? <span className="bk-in"><i className="bk-dot" aria-hidden="true" style={{ ['--dot' as string]: `var(--bk-c${C.slot})` }} />{C.title}</span> : ''}</td>
+                  <td>{isC ? t('Cluster') : kindWord(D.pages[i]?.kind ?? r.kind)}{!isC && r.kind === 'concept' && stateOf(D.m, r.id) ? ` · ${stateWord(stateOf(D.m, r.id))}` : ''}</td>
+                  <td className="t-data">{isC ? tn(r.n, '{n} memory', '{n} memories') : i >= 0 ? keptWords(D, i, now) : ''}</td>
+                  <td className="t-data">{r.due ? fmtFull(r.due) : '—'}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {!rows.length && <p className="bk-empty">{empty}{(q || s.state || s.tag || s.cluster || s.preset !== 'all') && <> <Btn sm onClick={clearFilters}>{t('Clear the filter')}</Btn></>}</p>}
+        {rows.length > shown && <p className="bk-more"><Btn onClick={() => setShown((n) => n + STEP)}>{t('Show 200 more')}</Btn><span className="t-data">{t('{n} more', { n: rows.length - shown })}</span></p>}
+      </div>
     </div>
   );
 }

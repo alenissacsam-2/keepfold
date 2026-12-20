@@ -1,15 +1,15 @@
-import { ArrowDown, Paperclip, Square } from 'lucide-react';
+import { ArrowDown, ArrowUp, Paperclip, Square } from 'lucide-react';
 import { useRef } from 'react';
 import { post } from '../actions';
-import Button from '../Button';
+import { Btn, Icon } from '../kit';
 import { t, tn } from '../i18n';
 import { useStore } from '../store';
 import {
-  attachFile, cs, fileAction, jumpToEnd, pk, pkClose, pkInput, pkKey, pkPick, send, sendOrStop, type ChatData, type FileLine,
+  attachFile, cs, fileAction, jumpToEnd, pk, pkClose, pkInput, pkKey, pkPick, send, sendOrStop, type FileLine,
 } from './state';
 
 /* The composer (INVENTORY R3): page and file lines as chips above the box, the box (Enter sends,
-   Shift+Enter breaks the line, "#" lists pages), Attach, Send that becomes Stop, and the help line. */
+   Shift+Enter breaks the line, "#" lists pages), Attach, Send that becomes Stop, and the hint. */
 function FileChip({ f }: { f: FileLine }) {
   const n = f.count.toLocaleString(); // the same grouping as before in English
   const cnt = f.unit === 'page' ? tn(f.count, '{n} page', '{n} pages', { n }) : f.unit === 'part' ? tn(f.count, '{n} part', '{n} parts', { n }) : `${n} ${f.unit}${f.count === 1 ? '' : 's'}`;
@@ -22,49 +22,51 @@ function FileChip({ f }: { f: FileLine }) {
       {f.saved ? (
         <>
           <span>{`${t('Saved as {title}', { title: f.saved.title })} `}</span>
-          <Button variant="quiet" onClick={() => post('/api/open', { what: 'page', path: f.saved!.path })}>
+          <Btn variant="ghost" sm onClick={() => post('/api/open', { what: 'page', path: f.saved!.path })}>
             {t('Open the page in Obsidian')}
-          </Button>
+          </Btn>
         </>
-      ) : <Button variant="quiet" onClick={() => fileAction('/api/chat/file/save', f.id)}>{t('Save to your brain')}</Button>}
-      <Button variant="quiet" aria-label={t('Remove {name}', { name: f.name })} onClick={() => fileAction('/api/chat/file/remove', f.id)}>{t('Remove')}</Button>
+      ) : <Btn variant="ghost" sm onClick={() => fileAction('/api/chat/file/save', f.id)}>{t('Save to your brain')}</Btn>}
+      <Btn variant="ghost" sm aria-label={t('Remove {name}', { name: f.name })} onClick={() => fileAction('/api/chat/file/remove', f.id)}>{t('Remove')}</Btn>
     </p>
   );
 }
 
-export function Composer({ d }: { d: ChatData }) {
+export function Composer() {
   const s = useStore(cs), p = useStore(pk);
   const ta = useRef<HTMLTextAreaElement>(null);
   const pick = useRef<HTMLInputElement>(null);
-  const missing = d.missing || [];
   const open = p.rows.length > 0;
   const busy = !!s.busy;
   return (
-    <div className="composer">
+    <div className="composer ks-dock k-glass chat-dock" data-dock="">
       {s.pill && (
-        <Button variant="primary" className="new-text" onClick={jumpToEnd}>
-          <ArrowDown size={16} strokeWidth={1.75} aria-hidden="true" />
+        <Btn variant="primary" sm className="new-text" onClick={jumpToEnd}>
+          <Icon icon={ArrowDown} size={16} />
           {t('New text')}
-        </Button>
+        </Btn>
       )}
       <div id="chat-files" className="chips">
         {s.files.map((f) => <FileChip key={f.id} f={f} />)}
         {s.pages.map((pg) => (
           <p key={pg.id} className="chip-line">
             <span>{pg.title}</span>{' '}
-            <Button variant="quiet" aria-label={t('Remove {name}', { name: pg.title })} onClick={() => cs.set({ pages: cs.get().pages.filter((x) => x !== pg) })}>{t('Remove')}</Button>
+            <Btn variant="ghost" sm aria-label={t('Remove {name}', { name: pg.title })} onClick={() => cs.set({ pages: cs.get().pages.filter((x) => x !== pg) })}>{t('Remove')}</Btn>
           </p>
         ))}
         {s.reading && <p className="help">{t('Reading {name}…', { name: s.reading })}</p>}
         {s.fileErr && <p className="help" role="alert">{s.fileErr}</p>}
       </div>
       <div className="crow">
+        <button type="button" className="ks-plus" aria-label={t('Attach a file')} onClick={() => pick.current?.click()}>
+          <Icon icon={Paperclip} size={20} />
+        </button>
         <textarea
           ref={ta}
           id="chat-input"
           rows={Math.min(6, Math.max(1, s.draft.split('\n').length))}
           value={s.draft}
-          placeholder={t('Message Keepfold')}
+          placeholder={t('Ask your notes')}
           aria-label={t('Message')}
           spellCheck
           role="combobox"
@@ -86,13 +88,10 @@ export function Composer({ d }: { d: ChatData }) {
             }
           }}
         />
-        <Button className="icon-btn" aria-label={t('Attach a file')} onClick={() => pick.current?.click()}>
-          <Paperclip size={18} strokeWidth={1.75} aria-hidden="true" />
-        </Button>
-        <Button id="chat-send" variant="primary" aria-label={busy ? t('Stop the answer') : undefined} onClick={sendOrStop}>
-          {busy && <Square size={14} strokeWidth={1.75} fill="currentColor" aria-hidden="true" />}
-          {busy ? t('Stop') : t('Send')}
-        </Button>
+        <span className="ks-hint">{t('Enter sends, Shift Enter breaks the line')}</span>
+        <button type="button" id="chat-send" className="ks-send" aria-label={busy ? t('Stop the answer') : t('Send')} data-sound="keep" onClick={sendOrStop}>
+          {busy ? <Icon icon={Square} size={16} className="chat-stop" /> : <Icon icon={ArrowUp} size={20} />}
+        </button>
         <input
           ref={pick}
           type="file"
@@ -122,11 +121,6 @@ export function Composer({ d }: { d: ChatData }) {
           ))}
         </ul>
       </div>
-      <p className="help">
-        {missing.length ? t('Runs on this computer. Nothing leaves it.')
-          : d.loads ? t('Runs on this computer with {model}: LM Studio loads it into memory when you ask (turn it off on the Local model page). Nothing leaves it.', { model: d.loads })
-            : t('Runs on this computer with {model}. Nothing leaves it.', { model: d.model || t('your local model') })}
-      </p>
     </div>
   );
 }

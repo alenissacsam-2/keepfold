@@ -12,6 +12,7 @@
     "Sentences outside JSX that are not shown text (Q1, --prose): SVG path data, key name lists, the pasted prompts for AI apps (English is the contract), job names the server sends and the page compares, the server's own brain legend (compared, then worded), the palette verb Go to and Switch space (group keys), and the brand names Google Gemini and LM Studio.",
     "Logo (G19): the brand name Keepfold as the mark's label stays as written in every language, and the SVG transform string translate({} {}) scale({}) is geometry, not shown text.",
     "Mascot (lively pass): the lid tab's SVG path, the clip-path url(#{}) built from an id, data-mood=listen and the story's crop=full are attribute values, not shown text.",
+    "Home (rebuild): the AI mark on the AI asked tile is a label like the brand name, the two /manage#... values are the links a failed ask offers, and aria-current=date marks today in This week: none is shown prose.",
     "Shell glyphs (kit/glyphs.ts): SVG path data copied from the approved icon sheet; geometry, not shown text."
   ],
   "*": [
@@ -257,14 +258,6 @@
   "src/dash/MdStory.tsx": [
     "B C"
   ],
-  "src/dash/brain/keys.ts": [
-    "ArrowLeft ArrowRight ArrowUp ArrowDown + - 0 Escape Backspace [ ] F A M G R S",
-    "ArrowLeft ArrowRight ArrowUp ArrowDown + - 0",
-    "A M G R S"
-  ],
-  "src/dash/brain/HoverCard.tsx": [
-    "off"
-  ],
   "src/dash/home/model.ts": [
     "Let's work on the open loop [[{}]] from Keepfold."
   ],
@@ -307,6 +300,19 @@
   ],
   "src/MascotStory.tsx": [
     "full"
+  ],
+  "src/dash/brain/SlotTip.tsx": [
+    "off"
+  ],
+  "src/dash/home/Asked.tsx": [
+    "AI"
+  ],
+  "src/dash/home/HomeDock.tsx": [
+    "/manage#llm",
+    "/manage#setup"
+  ],
+  "src/dash/home/Week.tsx": [
+    "date"
   ],
   "src/kit/glyphs.ts": [
     "M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5H15v-5.5H9v5.5H5.5A1.5 1.5 0 0 1 4 19z",
