@@ -11,7 +11,8 @@
     "Brand and file names as a prop label (Q1: Ollama, LM Studio, LM Studio server, Keepfold, keepfold-skill.zip) stay as written in every language.",
     "Sentences outside JSX that are not shown text (Q1, --prose): SVG path data, key name lists, the pasted prompts for AI apps (English is the contract), job names the server sends and the page compares, the server's own brain legend (compared, then worded), the palette verb Go to and Switch space (group keys), and the brand names Google Gemini and LM Studio.",
     "Logo (G19): the brand name Keepfold as the mark's label stays as written in every language, and the SVG transform string translate({} {}) scale({}) is geometry, not shown text.",
-    "Mascot (lively pass): the lid tab's SVG path, the clip-path url(#{}) built from an id, data-mood=listen and the story's crop=full are attribute values, not shown text."
+    "Mascot (lively pass): the lid tab's SVG path, the clip-path url(#{}) built from an id, data-mood=listen and the story's crop=full are attribute values, not shown text.",
+    "Home (rebuild): the AI mark on the AI asked tile is a label like the brand name, the two /manage#... values are the links a failed ask offers, and aria-current=date marks today in This week: none is shown prose."
   ],
   "*": [
     "page",
@@ -306,5 +307,15 @@
   ],
   "src/MascotStory.tsx": [
     "full"
+  ],
+  "src/dash/home/Asked.tsx": [
+    "AI"
+  ],
+  "src/dash/home/HomeDock.tsx": [
+    "/manage#llm",
+    "/manage#setup"
+  ],
+  "src/dash/home/Week.tsx": [
+    "date"
   ]
 }

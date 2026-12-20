@@ -10,8 +10,8 @@ import { isToday, kindOf, kindWord, since } from './words';
 
 const sub = (k: Kept) => [k.source || kindWord(k.kind), since(k.ts)].filter(Boolean).join(', ');
 
-const Open = ({ k, className }: { k: Kept; className?: string }) => (
-  <button type="button" className={`hm-open${className ? ' ' + className : ''}`} data-user-content onClick={(e) => readerBus.open(k.id, e.currentTarget)}>{k.title}</button>
+const Open = ({ k }: { k: Kept }) => (
+  <button type="button" className="hm-open" data-user-content onClick={(e) => readerBus.open(k.id, e.currentTarget)}>{k.title}</button>
 );
 
 // Just kept: the newest pages. The student's Home has the newest one large and one beside it; the memory edition lists four with what each is.
@@ -36,8 +36,8 @@ export default function JustKept({ list }: { list?: boolean }) {
           })}
         </ul>
       ) : items.map((k, i) => (
-        <div key={k.id} className={i === 0 ? 'hm-kept-main' : 'hm-kept-more'}>
-          <Open k={k} className={i === 0 ? 't-title' : undefined} />
+        <div key={k.id} className="hm-kept-item" data-main={i === 0 || undefined}>
+          <Open k={k} />
           <p className="hm-when">{sub(k)}</p>
         </div>
       ))}

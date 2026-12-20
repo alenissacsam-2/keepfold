@@ -250,7 +250,7 @@ def test_just_kept_says_today_not_a_dot_and_the_tiles_read_the_pages(tmp_path, u
         [
             until(HOME),
             wait(400),
-            E("kept", "[document.querySelector('.hm-kept-head').textContent, document.querySelectorAll('.hm-kept .hm-dot, .hm-kept [class*=dot]').length, document.querySelector('.hm-kept-main').textContent]"),
+            E("kept", "[document.querySelector('.hm-kept-head').textContent, document.querySelectorAll('.hm-kept .hm-dot, .hm-kept [class*=dot]').length, document.querySelector('.hm-kept-item[data-main]').textContent]"),
             E("grew", "[document.querySelector('.hm-grew-n').textContent, document.querySelector('.hm-grew-s').textContent, document.querySelectorAll('.hm-star').length, document.querySelectorAll('.hm-star[data-fresh]').length]"),
             E("stone", "getComputedStyle(document.querySelector('.hm-grew')).backgroundColor"),
             E("bars", "[...document.querySelectorAll('.hm-due .k-bars-row b')].length + ':' + document.querySelectorAll('.hm-due .k-bars-row b[data-lit]').length"),
@@ -279,7 +279,7 @@ def test_page_titles_and_ai_names_are_text_on_every_tile(tmp_path, url):
     ids = [p["id"] for p in d["pages"]]
     d["brain"]["nodes"]["added"] = {ids[0]: _ago(0.01)}
     asked = ASKED.replace("'Claude'", "'<b>Claude</b>'")
-    out = run(tmp_path, url, [until(HOME), wait(500), E("x", "[document.querySelectorAll('#home img, #home .hm-asked b').length, window.__x || null, document.querySelector('.hm-kept-main').textContent.includes('<img')]")], init=app(d, asked))
+    out = run(tmp_path, url, [until(HOME), wait(500), E("x", "[document.querySelectorAll('#home img, #home .hm-asked b').length, window.__x || null, document.querySelector('.hm-kept-item[data-main]').textContent.includes('<img')]")], init=app(d, asked))
     assert out["by"]["x"] == [0, None, True] and out["errors"] == [] and out["csp"] == []
 
 
@@ -487,4 +487,24 @@ def test_screenshots_of_the_system_modes(tmp_path, url, mode):
     d.mkdir(parents=True, exist_ok=True)
     steps = [until(HOME), {"op": "media", "features": MODES[mode]}, wait(900), {"op": "shot", "path": str(d / f"desk-home-day-{mode}-built.png")}]
     out = run_page(tmp_path, url + "&sky=day", steps, width=1440, height=900, dpr=1, init=app(student(), NEEDS + ASKED))
+    assert out["errors"] == [] and out["csp"] == []
+
+
+def test_start_review_copies_the_command_only_and_a_due_row_takes_its_topics_colour(tmp_path, url):
+    out = run(
+        tmp_path,
+        url,
+        [
+            until(HOME),
+            wait(300),
+            click(".hm-due .hm-foot .k-btn"),
+            U("toast", f"({TOAST}).startsWith('Copied /keepfold review')"),
+            E("copied", "window.__copied"),
+            E("dots", "[...document.querySelectorAll('.hm-due-rows .hm-dot')].map((d) => d.style.background)"),
+        ],
+        init=app(student(), ""),
+    )
+    v = out["by"]
+    assert v["copied"] == ["/keepfold review"]  # a command, never a note's title or text
+    assert "var(--color-data-1)" in v["dots"][0] and "var(--color-data-3)" in v["dots"][2]  # the lobe's own slot, as the Brain draws it
     assert out["errors"] == [] and out["csp"] == []

@@ -59,11 +59,11 @@ a.hm-open { display: inline-block; font-size: 14px; font-weight: 560; }
 .hm-kept { display: flex; flex-direction: column; }
 .hm-kept-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .hm-kept-head h2, .hm-due h2, .hm-people h2, .hm-back h2, .hm-grew h2, .hm-week h2, .hm-otd h2 { margin: 0; }
-.hm-kept-main { margin-top: 10px; }
-.hm-kept-main .hm-open { font-size: 21px; }
-.hm-kept-main .hm-when { margin-top: 2px; font-size: 14px; }
-.hm-kept-more { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--hair); }
-.hm-kept-more .hm-open { font-size: 14.5px; font-weight: 580; }
+.hm-kept-item { margin-top: 10px; }
+.hm-kept-item[data-main] .hm-open { font-size: 21px; font-weight: 650; font-stretch: var(--w-title); letter-spacing: -0.01em; }
+.hm-kept-item[data-main] .hm-when { margin-top: 2px; font-size: 14px; }
+.hm-kept-item:not([data-main]) { padding-top: 10px; border-top: 1px solid var(--hair); }
+.hm-kept-item:not([data-main]) .hm-open { font-size: 14.5px; font-weight: 580; }
 .hm-kept-list { display: flex; flex-direction: column; margin: 8px 0 0; padding: 0; list-style: none; }
 .hm-kept-list li { display: flex; align-items: center; gap: 12px; padding: 9px 0; }
 .hm-kept-list li + li { border-top: 1px solid var(--hair); }
@@ -172,14 +172,14 @@ a.hm-open { display: inline-block; font-size: 14px; font-weight: 560; }
   .hm-bento[data-edition="student"] .hm-grew { grid-column: 2; }
   .hm-bento[data-edition="student"]:not([data-ai]) .hm-grew { grid-column: 2; }
   .hm-big { font-size: 40px; }
-  .hm-due-rows, .hm-due .hm-foot, .hm-kept-more { display: none; }
+  .hm-due-rows, .hm-due .hm-foot, .hm-kept-item:not([data-main]) { display: none; }
   .hm-min { display: block; margin: 12px 0 0; font-size: 13px; }
   .hm-grew { min-height: 160px; }
   .hm-bento[data-edition="student"] .hm-grew-n { font-size: 52px; }
   .hm-grew-n { font-size: 64px; }
   .hm-sky { width: 50%; height: 52%; }
   .hm-grew-s { max-width: none; font-size: 12.5px; }
-  .hm-kept-main .hm-open { font-size: 19px; }
+  .hm-kept-item[data-main] .hm-open { font-size: 19px; }
   .hm-asks { grid-template-columns: 1fr; gap: 18px; }
   .hm-pair { grid-template-columns: 1fr; gap: 16px; }
   .hm-otd { padding: 16px 0 0; border-left: 0; border-top: 1px solid var(--hair); }
