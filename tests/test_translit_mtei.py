@@ -281,7 +281,8 @@ def rows(name: str) -> list[dict]:
 
 def test_the_phonetic_rows_of_every_older_bench_doc_are_what_they_were():
     """`translit_base.json` holds the hash of `columns` of each bench doc and of `skeleton` of each
-    bench question, taken on 2daa51d5 (the commit before the Meitei Mayek reader)."""
+    bench question that is neither Manipuri nor Santali, taken on 918ab53b (the code before the
+    Meitei Mayek and Ol Chiki readers)."""
     base, bad = json.loads(GOLDEN.read_text("utf-8")), []
     docs = {d["id"]: d for d in rows("docs.jsonl")}
     for doc_id, want in base["docs"].items():
@@ -294,5 +295,5 @@ def test_the_phonetic_rows_of_every_older_bench_doc_are_what_they_were():
     for q_id, want in base["questions"].items():
         if digest(translit.skeleton(nfs(qs[q_id]["q"]))) != want:
             bad.append(q_id)
-    assert len(base["docs"]) == 816 and len(base["questions"]) == 835
+    assert len(base["docs"]) == 863 and len(base["questions"]) == 900
     assert not bad, bad[:10]

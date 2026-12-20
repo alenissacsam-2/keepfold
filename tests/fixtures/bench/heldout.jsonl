@@ -185,3 +185,8 @@
 {"id": "h-mni-03", "q": "ꯅꯨꯃꯤꯗꯥꯡꯗꯥ ꯏꯂꯦꯛꯇ꯭ꯔꯤꯁꯤꯇꯤ ꯏꯟꯕꯥꯔꯇꯔ", "lang": "mni", "script": "mtei", "type": "topic", "rel": {"n-mni-016": 2}}
 {"id": "h-mni-04", "q": "ꯀꯣꯆꯤꯡ ꯃꯦꯊꯃꯦꯇꯤꯛꯁ ꯐꯤ", "lang": "mni", "script": "mtei", "type": "topic", "rel": {"n-mni-011": 2}}
 {"id": "h-mni-05", "q": "kihom rupee", "lang": "mni", "script": "roman", "type": "topic", "rel": {"n-mni-006": 2}}
+{"id": "h-sat-01", "q": "ᱵᱩᱠᱷᱟᱨ ᱰᱟᱠᱴᱚᱨ ᱫᱟᱣᱟ", "lang": "sat", "script": "olck", "type": "topic", "rel": {"n-sat-015": 2}}
+{"id": "h-sat-02", "q": "ᱱᱚᱠᱨᱤ ᱤᱱᱴᱟᱨᱵᱷᱩ ᱨᱮ ᱪᱮᱫ", "lang": "sat", "script": "olck", "type": "topic", "rel": {"n-sat-013": 2}}
+{"id": "h-sat-03", "q": "kocin gonit fis", "lang": "sat", "script": "roman", "type": "topic", "rel": {"n-sat-004": 2}}
+{"id": "h-sat-04", "q": "ᱥᱮᱴᱤᱯᱷᱤᱠᱮᱴ ᱯᱷᱚᱛᱚᱠᱚᱯᱤ", "lang": "sat", "script": "olck", "type": "title", "rel": {"n-sat-014": 2}}
+{"id": "h-sat-05", "q": "ᱮᱜᱡᱟᱢ ᱛᱮᱱᱥᱚᱱ", "lang": "sat", "script": "olck", "type": "topic", "rel": {"c-sat-001": 2}}

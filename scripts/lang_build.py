@@ -27,6 +27,7 @@ LANGUAGES = {
     "bho": ("Bhojpuri", ["Deva"], ["0900-097F"]),
     "mai": ("Maithili", ["Deva"], ["0900-097F"]),
     "kok": ("Konkani", ["Deva"], ["0900-097F"]),
+    "sat": ("Santali", ["Olck"], ["1C50-1C7F"]),
     "fa": ("Persian", ["Arab"], ["0600-06FF"]),
     # mni (Manipuri in Meitei Mayek) is not here: CLDR 49 has it only in Bengali script, so its
     # pack is written by hand (see the README)

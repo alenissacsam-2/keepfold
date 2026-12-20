@@ -591,3 +591,18 @@
 {"id": "q-mni-13", "q": "sajibu cheiraoba", "lang": "mni", "script": "roman", "type": "topic", "rel": {"n-mni-010": 2}}
 {"id": "q-mni-14", "q": "yumsakeisa imphal", "lang": "mni", "script": "roman", "type": "topic", "rel": {"n-mni-012": 2}}
 {"id": "q-mni-15", "q": "kangla thabal chongba", "lang": "mni", "script": "roman", "type": "topic", "rel": {"n-mni-009": 2}}
+{"id": "q-sat-01", "q": "ᱠᱚᱞᱮᱡ ᱯᱷᱤᱥ ᱛᱤᱱᱨᱮ ᱡᱚᱢᱟ", "lang": "sat", "script": "olck", "type": "topic", "rel": {"n-sat-001": 2}}
+{"id": "q-sat-02", "q": "ᱨᱮᱞ ᱴᱤᱠᱮᱴ ᱨᱩᱯᱭᱟ ᱪᱮᱫ", "lang": "sat", "script": "olck", "type": "topic", "rel": {"n-sat-002": 2}}
+{"id": "q-sat-03", "q": "ᱢᱮᱥ ᱵᱟᱠᱟᱭᱟ ᱛᱤᱱᱨᱮ ᱡᱚᱢᱟ", "lang": "sat", "script": "olck", "type": "topic", "rel": {"n-sat-003": 2}}
+{"id": "q-sat-04", "q": "ᱥᱠᱚᱞᱟᱨᱥᱤᱯ ᱯᱷᱚᱨᱢ ᱨᱮ ᱪᱮᱫ ᱠᱟᱜᱚᱡ", "lang": "sat", "script": "olck", "type": "topic", "rel": {"n-sat-005": 2}}
+{"id": "q-sat-05", "q": "ᱵᱟᱝᱠ ᱠᱷᱟᱛᱟ", "lang": "sat", "script": "olck", "type": "title", "rel": {"n-sat-008": 2}}
+{"id": "q-sat-06", "q": "ᱚᱠᱴᱚᱵᱟᱨ 2025 ᱨᱮ ᱡᱩᱨᱢᱟᱱᱟ ᱪᱮᱫ ᱢᱮᱱᱟᱜᱼᱟ", "lang": "sat", "script": "olck", "type": "date", "path": true, "rel": {"n-sat-009": 2}}
+{"id": "q-sat-07", "q": "ᱫᱤᱥᱟᱢᱵᱟᱨ 2025 ᱨᱮ ᱫᱟᱣᱟ ᱪᱮᱫ", "lang": "sat", "script": "olck", "type": "date", "path": true, "rel": {"n-sat-015": 2}}
+{"id": "q-sat-08", "q": "ᱥᱟᱭᱠᱮᱞ ᱯᱟᱱᱪᱟᱨ ᱨᱩᱯᱭᱟ", "lang": "sat", "script": "olck", "type": "topic", "rel": {"n-sat-006": 2}}
+{"id": "q-sat-09", "q": "for loop ᱨᱮ ᱪᱮᱫ", "lang": "sat", "script": "olck", "type": "topic", "rel": {"n-sat-007": 2}}
+{"id": "q-sat-10", "q": "ᱦᱚᱥᱴᱮᱞ ᱣᱟᱭᱯᱦᱟᱭ ᱯᱟᱥᱣᱚᱨᱰ ᱪᱮᱫ", "lang": "sat", "script": "olck", "type": "topic", "rel": {"n-sat-010": 2}}
+{"id": "q-sat-11", "q": "rel tiket baha porob", "lang": "sat", "script": "roman", "type": "topic", "rel": {"n-sat-002": 2, "n-sat-016": 1}}
+{"id": "q-sat-12", "q": "mes bakaya tarik", "lang": "sat", "script": "roman", "type": "topic", "rel": {"n-sat-003": 2}}
+{"id": "q-sat-13", "q": "leptop charjar", "lang": "sat", "script": "roman", "type": "topic", "rel": {"n-sat-011": 2}}
+{"id": "q-sat-14", "q": "kolej fis joma", "lang": "sat", "script": "roman", "type": "topic", "rel": {"n-sat-001": 2, "n-sat-004": 1}}
+{"id": "q-sat-15", "q": "hat sabji tel", "lang": "sat", "script": "roman", "type": "topic", "rel": {"n-sat-012": 2}}
