@@ -231,5 +231,10 @@ def test_an_ol_chiki_query_still_finds_its_page_and_not_the_other(santali):
 
 def test_a_meitei_an_ol_chiki_and_an_arabic_word_each_reach_their_own_reader():
     """Meitei Mayek (U+ABC0) and Ol Chiki (U+1C5A) both lie above the Brahmic blocks."""
-    text = "\uabc3\uabc5\uabe4\uabc4\uabe8\uabd4 \u1c65\u1c5f\u1c71\u1c5b\u1c5f\u1c72\u1c64 \u0643\u062a\u0627\u0628"
-    assert to_latin(text) == "manipura santari santali \u0643\u062a\u0627\u0628"
+    meitei, santali, arabic = (
+        "\uabc3\uabc5\uabe4\uabc4\uabe8\uabd4",
+        "\u1c65\u1c5f\u1c71\u1c5b\u1c5f\u1c72\u1c64",
+        "\u0643\u062a\u0627\u0628",
+    )
+    text = f"{meitei} {santali} {arabic}"
+    assert to_latin(text) == f"manipura santari santali {arabic}"
