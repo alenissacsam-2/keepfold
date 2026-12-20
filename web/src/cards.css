@@ -15,7 +15,6 @@
 .rc-del del { text-decoration: line-through; }
 .rc-ins ins { text-decoration: none; font-weight: 560; }
 .rc-mark { flex: none; width: 1ch; }
-.rc-line { display: block; }
 .rc-rel { overflow-wrap: anywhere; }
 .rc-link { display: inline-flex; align-items: center; gap: 4px; min-height: var(--hit-min); padding: 0 2px; border: 0; background: transparent; color: var(--em); font: inherit; font-weight: 560; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .rc-link:active { transform: scale(0.97); }
@@ -80,9 +79,6 @@ html[data-input="key"] .rc-panel { transition: none; }
 .rc-panel-in { min-height: 0; margin-inline: -4px; padding-inline: 4px; overflow: hidden; }
 .rc-panel[data-open]:not([data-starting-style]):not([data-ending-style]) > .rc-panel-in { overflow: visible; }
 
-/* kept for the screens that still wear the old controls until the sweep removes them */
-.btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
-.btn[aria-disabled="true"]:active { transform: none; }
 .inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 @media (prefers-reduced-motion: reduce) {

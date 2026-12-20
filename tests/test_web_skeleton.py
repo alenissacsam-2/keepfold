@@ -288,7 +288,8 @@ def test_the_page_mounts_under_the_app_csp_and_renders_the_status_field(tmp_path
     sent = {k.lower(): v for k, v in out["main"]["headers"].items()}
     assert sent["content-security-policy"] == server.CSP
     expected = call(live, "GET", "/api/status")[1]["land"]
-    assert out["land"].split("/")[-1] == expected and out["gone"] is None  # the section /api/status names
+    # the section /api/status names
+    assert out["land"].split("/")[-1] == expected and out["gone"] is None
     assert out["title"] == "Keepfold" and out["rootKids"] >= 1
     assert out["bg"] == "24px"  # the built CSS applied: next.css was loaded and allowed
     assert out["styleEls"] == 0

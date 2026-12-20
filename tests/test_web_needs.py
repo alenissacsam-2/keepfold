@@ -1026,11 +1026,11 @@ def _press(label, path, answer):
     ]
 
 
-ALL_KINDS = dict(
-    pending=[pending(1)],
-    expired=[{"page": "goals", "id": "e1", "text": "Old goal", "until": "2026-11-01"}],
-    stale=[{"page": "profile", "id": "s1", "text": "Studies CS", "since": "2025-10-01"}],
-    conflicts=[
+ALL_KINDS = {
+    "pending": [pending(1)],
+    "expired": [{"page": "goals", "id": "e1", "text": "Old goal", "until": "2026-11-01"}],
+    "stale": [{"page": "profile", "id": "s1", "text": "Studies CS", "since": "2025-10-01"}],
+    "conflicts": [
         {
             "key": "k1",
             "why": "x",
@@ -1038,7 +1038,7 @@ ALL_KINDS = dict(
             "right": {"page": "preferences", "id": "b", "text": "Right"},
         }
     ],
-    contra=[
+    "contra": [
         {
             "key": "c1",
             "by": "a check",
@@ -1046,30 +1046,30 @@ ALL_KINDS = dict(
             "b": {"text": "B", "title": "T2", "path": "b.md"},
         }
     ],
-    rules=[
+    "rules": [
         {"key": "r1", "chats": 3, "text": "Be brief", "page": "preferences"},
         {"key": "r2", "chats": 2, "text": "Use SI", "page": "core"},
     ],
-    unsafe=[{"key": "u1", "id": "u-id", "page": "core", "what": "x", "text": "Unsafe text"}],
-    outside=[{"key": "o1", "page": "core", "text": "Outside line"}],
-    crowded=[{"id": "w1", "text": "Crowded line", "page": "core", "cut": 4, "seen": 5, "window": 10}],
-    unhealthy=[{"id": "h1", "title": "Bad playbook", "reason": "r", "path": "p.md", "keepable": True}],
-    unused=[
+    "unsafe": [{"key": "u1", "id": "u-id", "page": "core", "what": "x", "text": "Unsafe text"}],
+    "outside": [{"key": "o1", "page": "core", "text": "Outside line"}],
+    "crowded": [{"id": "w1", "text": "Crowded line", "page": "core", "cut": 4, "seen": 5, "window": 10}],
+    "unhealthy": [{"id": "h1", "title": "Bad playbook", "reason": "r", "path": "p.md", "keepable": True}],
+    "unused": [
         {"id": "u1", "title": "Idle playbook", "calls": 8, "changed": "2026-09-01", "path": "i.md"}
     ],
-    promote=[{"id": "m1", "text": "Keeps coming back", "page": "preferences"}],
-    decisions=[
+    "promote": [{"id": "m1", "text": "Keeps coming back", "page": "preferences"}],
+    "decisions": [
         {"key": "d1", "subject": "Use SQLite", "project": "kf", "date": "2026-12-01", "word": "w"}
     ],
-    forget=[
+    "forget": [
         {
             "key": "f1",
             "text": "tabs",
             "candidates": [{"page": "preferences", "id": "c-e", "text": "Uses tabs"}],
         }
     ],
-    imports=[{"key": "i1", "title": "Imported", "page": "p1", "new": "p1-2"}],
-)
+    "imports": [{"key": "i1", "title": "Imported", "page": "p1", "new": "p1-2"}],
+}
 
 
 @pytest.mark.parametrize(
@@ -1309,7 +1309,7 @@ def test_a_key_in_a_text_field_or_with_ctrl_is_not_a_card_key_and_a_busy_action_
 ):
     cards = [pending(n) for n in (1, 2)]
     v = view(pending=cards, today=today("p1", "p2"), count=2, more=2)
-    slow = f"() => new Promise((r) => setTimeout(() => r({json.dumps(view(pending=[cards[1]], today=today('p2'), count=1, more=1))}), 800))"
+    slow = f"() => new Promise((r) => setTimeout(() => r({json.dumps(view(pending=[cards[1]], today=today('p2'), count=1, more=1))}), 1500))"
     out = play(
         tmp_path,
         url + "#review",

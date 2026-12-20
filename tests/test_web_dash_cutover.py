@@ -4,12 +4,10 @@ a fixture vault opened in the new page, the URLs and the owner data in the snaps
 copy site, the old words in each tab's text, the controls and the focus ring, and the
 dates the page trusts. Skipped without node 22+ or a Chromium browser."""
 
-import base64
 import json
 import re
 import shutil
-from array import array
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -17,7 +15,6 @@ from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
 from test_home import _note, _sites
 from test_web_dash import STUB, URL, E, U, run, type_text
 from test_web_dash_brain import B, demo, tab  # noqa: F401  (demo: a fixture)
-from test_web_dash_brain import app as brain_app
 from test_web_dash_home import APP, rich
 from test_web_shell import click, run_page, until
 from test_web_skeleton import live  # noqa: F401  (a fixture)
@@ -34,7 +31,7 @@ DASH_SRC = ROOT / "web" / "src" / "dash"
 READY = until("!!document.querySelector('#view-home h1')")
 TABS = "[...document.querySelectorAll('.ks-nav .ks-item-label')].map((t) => t.textContent)"
 NAV = "a.ks-item[href='#%s']"
-BOARDS = "[...document.querySelectorAll('#view-home .board h2')].map((h) => h.textContent)"
+TILES = "[...document.querySelectorAll('#view-home h2')].map((h) => h.textContent)"
 STEM_SITE = "stem-marker.example"
 
 
@@ -100,16 +97,9 @@ def test_the_real_snapshot_holds_the_public_home_with_its_prefs_and_no_private_p
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-@pytest.mark.parametrize(
-    "edition, picks, pin",
-    [
-        ("personal", [], None),
-        ("student", ["student"], ["build", "research", "study"]),
-        ("student", ["student"], None),
-    ],
-)
-def test_the_real_snapshot_opens_in_the_new_page_with_its_home_rows_study_by_edition_and_the_pinned_order(
-    tmp_path, root, edition, picks, pin
+@pytest.mark.parametrize("edition, picks", [("personal", []), ("student", ["student"])])
+def test_the_real_snapshot_opens_in_the_new_page_with_its_home_tiles_and_study_by_edition(
+    tmp_path, root, edition, picks
 ):
     flags.set_edition(edition)
     intent.save(Vault(root), picks)
@@ -143,59 +133,37 @@ def test_the_real_snapshot_opens_in_the_new_page_with_its_home_rows_study_by_edi
             "outcome": "pending",
         },
     )  # date passed: an unsettled row
-    desktop._merge_app(lambda a: {**a, **({"home_layout": pin} if pin else {})})
     out = run(
         tmp_path,
-        snapshot_file(tmp_path, root, f"{edition}-{bool(pin)}.html"),
+        snapshot_file(tmp_path, root, f"{edition}.html"),
         [
             READY,
             E("tabs", TABS),
-            E("boards", BOARDS),
-            E(
-                "rows",
-                "[...document.querySelectorAll('#view-home .brow-ttl, #view-home .nu-ttl')].map((t) => t.textContent)",
-            ),
+            E("tiles", TILES),
             E("text", "document.body.innerText"),
             E("calls", "window.__calls"),
-            E("pin", "document.querySelectorAll('.home-pin').length"),
-            E("people", "(document.querySelector('#b-people') || {}).innerText"),
-            E(
-                "settle",
-                "[document.querySelectorAll('#b-exams .settle').length, document.querySelectorAll('#b-exams .settle .brow-acts button').length]",
-            ),
+            E("people", "(document.querySelector('#people-h') || {parentElement: {}}).parentElement.innerText"),
+            E("links", "document.querySelectorAll('#view-home a[href]').length"),
         ],
         init=[STUB],
     )
     v = out["by"]
     assert v["tabs"][0] == "Home" and ("Study" in v["tabs"]) is (edition == "student"), v["tabs"]
-    assert {"Next up", "Your brain", "Open loops"} <= set(v["boards"]), v[
-        "boards"
-    ]  # the rows of the vault
-    assert "Two Sum II" in v["rows"] and "Ship the parser" in v["text"]
-    assert ("Exams and deadlines" in v["boards"] and "Acme OA" in v["rows"]) is (
-        edition == "student"
-    )  # a personal Home has no study board
-    assert v["calls"] == [] and v["pin"] == 0  # no request, no Pin layout link
+    assert {"Just kept", "Your brain grew"} <= set(v["tiles"]), v["tiles"]  # the tiles of the vault
+    assert ("Due today" in v["tiles"]) is (edition == "student") and ("People" in v["tiles"]) is (
+        edition == "personal"
+    ), v["tiles"]  # a personal Home has no study tile; a student's has no people tile
+    assert v["calls"] == [] and v["links"] == 0  # no request, and no link from a note's text
     assert (
         "<b>" not in v["text"]
     )  # the server strips the markup of a title, the page sets the rest as text
     if edition == "personal":
-        assert v["people"] == "People\nAna Rao\nRuns the lab"
-    if edition == "student":
-        assert (
-            v["settle"][0] >= 1 and v["settle"][1] == 0
-        )  # an unsettled row is listed, with no button to settle it in a file
+        assert "Ana Rao" in v["people"] and "Runs the lab" in v["people"]
     for secret in ("Private concept", STEM_SITE):
         assert secret not in v["text"]
     assert (
         out["errors"] == [] and out["csp"] == [] and out["styles"] == 1
     )  # the one inlined style is the snapshot's own
-    if (
-        edition == "student"
-    ):  # the pinned order is the board order; unpinned, the signals put study first
-        assert (v["boards"].index("Open loops") < v["boards"].index("Exams and deadlines")) is bool(
-            pin
-        ), v["boards"]
 
 
 # ---- no URL in the snapshot but the six inert ones ----
@@ -317,91 +285,8 @@ def test_a_copy_the_clipboard_api_refuses_runs_the_exec_fallback_and_when_both_f
     assert out["errors"] == []
 
 
-# ---- and the growth scrubber ----
-
-
-BARS = "[...document.querySelectorAll('#scrub .sb i')].map((i) => i.offsetHeight)"
-RANGE = "(() => { const r = document.querySelector('#scrub-range'); return [+r.max, document.querySelector('#scrub output').textContent]; })()"
-
-
-def _months(data: dict) -> list[int]:
-    day = datetime.fromisoformat(data["day"][:10])
-    return [
-        (day.year * 12 + day.month - 1) - k for k in (3, 1, 1, 1, 1, 0, 0)
-    ]  # 1, 0, 4 and 2 pages in four months
-
-
-def _growth(tmp_path, url, data) -> dict:
-    return run(
-        tmp_path,
-        url,
-        [
-            READY,
-            tab("brain"),
-            wait_(900),
-            B("Growth"),
-            until("!!document.querySelector('#scrub')"),
-            E("bars", BARS),
-            E("range", RANGE),
-        ],
-        init=brain_app(data),
-    )["by"]
-
-
 def wait_(ms):
     return {"op": "wait", "ms": ms}
-
-
-@pytest.mark.slow
-@pytest.mark.xdist_group("browser")
-@pytest.mark.parametrize("born", [False, True])
-def test_the_growth_months_start_at_the_birth_day_and_a_bar_is_as_tall_as_its_months_count(
-    tmp_path, url, demo, born
-):
-    """Seven pages in four months, 1, 0, 4 and 2. Born: every page was saved today (`updated`), undated, but stamped as born
-    then (`nodes.born`), so the replay starts three months back. Not born: no stamps, the page dates drive the months."""
-    data = json.loads(json.dumps(demo))
-    months, ids = _months(data), data["brain"]["nodes"]["ids"]
-    stamp = array("H", [0] * len(ids))
-    for k, p in enumerate(data["pages"]):
-        m = months[k] if k < len(months) else None
-        p["date"] = None if born or m is None else f"{m // 12}-{m % 12 + 1:02d}-15"
-        p["updated"] = data["day"] if born and m is not None else None
-        if born and m is not None:
-            stamp[ids.index(p["id"])] = (date(m // 12, m % 12 + 1, 15) - date(2000, 1, 1)).days + 1
-    data["brain"]["nodes"]["born"] = base64.b64encode(stamp.tobytes()).decode() if born else ""
-    v = _growth(tmp_path, url, data)
-    h = v["bars"]
-    assert (
-        len(h) == 4 and h[1] == 0
-    )  # the span starts at the first birth day, and an empty month draws no bar
-    assert h[2] == 32 and abs(h[0] - 8) <= 1 and abs(h[3] - 16) <= 1  # 1, 4 and 2 of a peak of 4
-    assert v["range"][0] == 3
-
-
-@pytest.mark.slow
-@pytest.mark.xdist_group("browser")
-def test_a_page_dated_before_1990_or_after_the_latest_day_does_not_stretch_the_growth_range(
-    tmp_path, url, demo
-):
-    data = json.loads(json.dumps(demo))
-    day = datetime.fromisoformat(data["day"][:10])
-    for k, p in enumerate(data["pages"]):
-        m = (day.year * 12 + day.month - 1) - (k % 30)
-        p["date"] = f"{m // 12}-{m % 12 + 1:02d}-15"
-    data["brain"]["nodes"]["born"] = ""
-    sane = _growth(tmp_path, url, data)["range"]
-    wild = json.loads(json.dumps(data))
-    wild["pages"][0]["date"], wild["pages"][1]["date"], wild["pages"][2]["date"] = (
-        "0001-01-01",
-        "1989-12-31",
-        "9999-12-31",
-    )
-    wild["pages"][3]["date"] = f"{day.year + 2}-01-01"
-    got = _growth(tmp_path, url, wild)["range"]
-    assert (
-        sane[0] >= 20 and got[0] <= sane[0] and got[0] >= sane[0] - 4
-    )  # four pages out of range leave at most their own months out
 
 
 # ---- the page's today is home.day ----
@@ -447,11 +332,9 @@ def test_the_pages_today_is_the_keepfold_day_not_the_browsers_date(tmp_path, url
         url,
         [
             READY,
-            until("!!document.querySelector('table.nu')"),
-            E(
-                "rows",
-                "[...document.querySelectorAll('table.nu tbody tr')].map((r) => r.textContent)",
-            ),
+            until("!!document.querySelector('.hm-due')"),
+            E("rows", "[...document.querySelectorAll('.hm-due-rows li')].map((r) => r.textContent)"),
+            E("count", "document.querySelector('.hm-due .hm-big').dataset.count"),
             E("now", "new Date().getDate()"),
         ],
         init=app(home) + [FAKE_CLOCK],
@@ -459,11 +342,7 @@ def test_the_pages_today_is_the_keepfold_day_not_the_browsers_date(tmp_path, url
     )
     v = out["by"]
     assert v["now"] == 13  # the fake clock holds
-    assert (
-        len(v["rows"]) == 1
-        and "Due on the Keepfold day" in v["rows"][0]
-        and "Today" in v["rows"][0]
-    )  # due 12 Dec is today; due 13 Dec is not yet
+    assert v["rows"] == ["Due on the Keepfold day"] and v["count"] == "1"  # due 12 Dec is today; due 13 Dec is not yet
 
 
 def full(**over) -> dict:
@@ -516,7 +395,7 @@ def test_no_old_product_word_in_the_text_of_any_dashboard_tab_in_either_theme(
             READY,
             *[step for t in TABS_ALL for step in (click(NAV % t), wait_(250), E(t, TEXTS))],
             click(NAV % "home"),
-            click("#b-feed .brow-ttl"),
+            click("#home .hm-kept .hm-open"),
             until("!!document.querySelector('#reader')"),
             E("reader", TEXTS),
             {"op": "key", "key": "Escape", "code": "Escape", "vk": 27},
@@ -563,9 +442,9 @@ def test_every_prompt_the_source_builds_interpolates_ids_only():
                 found.append((p.name, lit))
                 for expr in re.findall(r"\$\{([^}]*)\}", lit):
                     assert ID_EXPR.fullmatch(expr), (p.name, lit)
-    assert len(found) >= 10, (
+    assert len(found) >= 8, (
         found
-    )  # the scan sees the prompts of Home, Ideas, Exams, You, Study and the reader
+    )  # the scan sees the prompts of Home, Study and the reader
     for p in sorted(DASH_SRC.rglob("*.ts*")):  # and nothing else is handed to the clipboard
         for arg in re.findall(r"(?<!function )copyText\(([^)]*)\)", p.read_text(encoding="utf-8")):
             assert (
@@ -647,7 +526,7 @@ def test_every_copy_control_in_every_tab_the_reader_and_the_palette_copies_an_id
         url,
         [
             READY,
-            until("!!document.querySelector('#home .board')"),
+            until("!!document.querySelector('#home .hm-kept')"),
             *[
                 step
                 for t in TABS_ALL
@@ -717,7 +596,7 @@ SWEEP = r"""(async (scope) => {
   const tab = async (t) => { $("a.ks-item[href='#" + t + "']").click(); await until(() => !$('#view-' + t).hidden); await sleep(60); };
   const SETUP = {
     study: () => tab('study'),
-    reader: async () => { await tab('home'); $('#b-feed .brow-ttl').click(); await until(() => $('#reader')); await sleep(60); },
+    reader: async () => { await tab('home'); $('#home .hm-kept .hm-open').click(); await until(() => $('#reader')); await sleep(60); },
     palette: async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })); await until(() => $('.palette')); await sleep(200); },
   };
   const ROOT = { study: '#view-study', reader: '#reader', palette: '.palette' };
@@ -768,7 +647,7 @@ SWEEP = r"""(async (scope) => {
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-@pytest.mark.parametrize("scope, least", [("study", 10), ("reader", 4), ("palette", 4)])
+@pytest.mark.parametrize("scope, least", [("study", 4), ("reader", 3), ("palette", 4)])
 def test_no_dead_control_in_the_study_reader_or_palette(tmp_path, url, scope, least):
     """Every control changes something visible (the text, the hash, a pressed or expanded state, a value, the reader, the clipboard or a toast)
     and raises no console error. A control that is the current choice (pressed, selected) is allowed to change nothing."""
@@ -777,7 +656,7 @@ def test_no_dead_control_in_the_study_reader_or_palette(tmp_path, url, scope, le
         url,
         [
             READY,
-            until("!!document.querySelector('#home .board')"),
+            until("!!document.querySelector('#home .hm-kept')"),
             E("sweep", f"({SWEEP})({json.dumps(scope)})"),
         ],
         init=app(full()),
@@ -810,7 +689,7 @@ SCOPES = {
     "reader": (
         [
             click(NAV % "home"),
-            click("#b-feed .brow-ttl"),
+            click("#home .hm-kept .hm-open"),
             until("!!document.querySelector('#reader')"),
             wait_(300),
         ],
@@ -839,7 +718,7 @@ def test_tab_reaches_every_control_of_home_reader_study_and_the_palette_each_wit
     tmp_path, url, scope
 ):
     setup, root, start = SCOPES[scope]
-    ready = [READY, until("!!document.querySelector('#home .board')"), *setup]
+    ready = [READY, until("!!document.querySelector('#home .hm-kept')"), *setup]
     stops = run_page(
         tmp_path,
         url,

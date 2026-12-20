@@ -3,7 +3,7 @@
 time, the bento (Due today, Just kept, Your brain grew, AI asked; People, This week, On this day, Ideas), the dock,
 live under the app's CSP and as a snapshot under the hash-only CSP, in a real headless Chrome or Edge driven by
 tests/shell_driver.cjs. The app's answers are stubbed in the page (window.__stub), so nothing real runs.
-Screenshots: KEEPFOLD_SHOTS=<folder> pytest tests/test_web_dash_home_v4.py -k screenshots."""
+Screenshots: KEEPFOLD_SHOTS=<folder> pytest tests/test_web_dash_home_tiles.py -k screenshots."""
 
 import json
 import os
@@ -281,6 +281,59 @@ def test_page_titles_and_ai_names_are_text_on_every_tile(tmp_path, url):
     asked = ASKED.replace("'Claude'", "'<b>Claude</b>'")
     out = run(tmp_path, url, [until(HOME), wait(500), E("x", "[document.querySelectorAll('#home img, #home .hm-asked b').length, window.__x || null, document.querySelector('.hm-kept-item[data-main]').textContent.includes('<img')]")], init=app(d, asked))
     assert out["by"]["x"] == [0, None, True] and out["errors"] == [] and out["csp"] == []
+
+
+def test_hostile_loops_follow_ups_and_ideas_are_text_on_the_due_and_back_tiles(tmp_path, url):
+    """Ported from the old Ideas tab: a loop's title, a follow-up's title and a returned idea's title and summary are text, never
+    an element, an href or a handler, on the tiles that now show them (Due today, and Ideas you came back to)."""
+    bad = "<img src=x onerror=window.__x=1> [[notes/limits]] <script>alert(2)</script>"
+    d = student()
+    day = d["day"]
+    d["today"] = []
+    d["loops"] = [{"id": "loops/x", "title": bad, "loop_type": "idea", "created": "2026-12-01", "due": day, "summary": bad}]
+    d["follow_ups"] = [{"id": "fu/x", "title": bad, "review_on": day}]
+    out = run(
+        tmp_path,
+        url,
+        [until(HOME), wait(400), E("x", "[document.querySelectorAll('.hm-due img, .hm-due script, .hm-due a').length, window.__x || null, [...document.querySelectorAll('.hm-due-rows li span')].map((e) => e.textContent)]")],
+        init=app(d, ""),
+    )
+    n, fired, due = out["by"]["x"]
+    assert n == 0 and fired is None and due == [bad, bad]
+    assert out["errors"] == [] and out["csp"] == []
+    m = memory()
+    m["resurface"] = [{"id": "ideas/x", "title": bad, "summary": bad}]
+    out = run(
+        tmp_path,
+        url,
+        [until(HOME), wait(400), E("x", "[document.querySelectorAll('.hm-back img, .hm-back script, .hm-back a').length, window.__x || null, [...document.querySelectorAll('.hm-ideas .hm-open, .hm-ideas .hm-when')].map((e) => e.textContent)]")],
+        init=app(m, ""),
+    )
+    n, fired, ideas = out["by"]["x"]
+    assert n == 0 and fired is None and ideas == [bad, bad]
+    assert out["errors"] == [] and out["csp"] == []
+
+
+def test_study_is_absent_for_a_personal_edition_its_hash_falls_back_to_home_and_its_digit_key_does_nothing(tmp_path, url):
+    """Ported from the old Study-absence test: no Study place, no panel, #study lands on Home and the key for a third place is skipped."""
+    out = run(
+        tmp_path,
+        url + "#study",
+        [
+            until(HOME),
+            E("tabs", "[...document.querySelectorAll('.ks-nav .ks-item-label')].map((t) => t.textContent)"),
+            E("panel", "!!document.querySelector('#view-study')"),
+            E("hash", "location.hash"),
+            key("3", "Digit3", 51),
+            wait(300),
+            E("after", "[location.hash, document.querySelector('.ks-item[aria-current=page]').textContent]"),
+        ],
+        init=app(memory(), ""),
+    )
+    v = out["by"]
+    assert "Study" not in v["tabs"] and v["tabs"][:2] == ["Home", "Brain"]
+    assert v["panel"] is False and v["hash"] == "#home" and v["after"][0] == "#home"
+    assert out["errors"] == []
 
 
 # ---- the dock ----

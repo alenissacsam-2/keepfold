@@ -564,7 +564,7 @@ def test_manage_shows_a_section_at_once_and_fills_it(tmp_path, url):
         limit=150,
     )
     clean(out)
-    assert out["vals"][-1] == ["Browsing", "#browse"]  # no jump to Setup
+    assert out["vals"][-1] == ["Browsing", "#settings/browse"]  # no jump to Setup
 
 
 @pytest.mark.slow
@@ -823,7 +823,7 @@ def test_rows_show_counts_fixes_resume_install_links_and_jumps_and_the_board_has
         "/api/setup/git",
         {"from": "status"},
     ]
-    assert jump == ["#llm", "Local model", True]
+    assert jump == ["#settings/llm", "Local model", True]
 
 
 @pytest.mark.slow
@@ -980,7 +980,7 @@ def test_the_edition_card_shows_for_personal_and_business_only_and_the_connects_
         and opened[1] == ["GitHub: update checks", "ollama.com: the model you pick"]
         and opened[2] is True
     )
-    assert jump == ["#business", "Business"]
+    assert jump == ["#settings/business", "Business"]
     out = page(
         tmp_path,
         url,
@@ -1371,7 +1371,7 @@ def test_go_back_row_dialog_post_and_the_returned_note_in_the_gone_banner(tmp_pa
             until("!!document.querySelector('#gone')"),
             until_skip("!document.querySelector('.dialog')"),
             ev(
-                "[document.querySelector('#gone').textContent, window.__posts, !!document.querySelector('main').closest('[inert]'), !!document.querySelector('.dialog')]"
+                "[document.querySelector('#gone').textContent, window.__posts, !!document.querySelector('main [inert]'), !!document.querySelector('.dialog')]"
             ),
         ],
     )
@@ -1688,9 +1688,8 @@ def test_no_animation_runs_after_any_action_under_reduced_motion(tmp_path, url):
 # ---- the source: text only, the plainest kit, one settings row ----
 
 SOURCES = [
-    SRC / "SettingsRow.tsx",
-    SRC / "CopyButton.tsx",
-    SRC / "ExtLink.tsx",
+    SRC / "settings" / "ui.tsx",
+    SRC / "kit" / "Row.tsx",
     SRC / "lastaction.tsx",
     *sorted((SRC / "screens").glob("*.tsx")),
 ]
@@ -1794,3 +1793,35 @@ def test_screenshots_of_the_status_overlays(tmp_path, url):
         ]
     out = page(tmp_path, url, setup(p), steps)
     clean(out)
+
+
+# ---- Help (the Vault & Settings home): the commands table keeps an escaped pipe and every cell is text ----
+
+HELP_MD = "Read this first.\n| Command | What it does |\n|---|---|\n| `/keepfold review` | Review what is due |\n| `/keepfold log assessment\\|result` | Records a result |\n| `plain` | Not a command |\n"
+HELP_WORDS = "| Term | Meaning |\n|---|---|\n| **Fold** | A saved page <img src=x onerror=window.__pwn=1> [[notes/series]] |\n"
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_help_shows_a_cell_with_an_escaped_pipe_as_one_pipe_and_every_cell_as_text(tmp_path, url):
+    """Ported from the old Help tab: `a\\|b` in a commands cell is one cell holding `a|b`; the glossary's markup is text."""
+    home = {"help": {"commands_md": HELP_MD, "glossary_md": HELP_WORDS}}
+    out = run_page(
+        tmp_path,
+        url + "#settings",
+        [
+            READY,
+            ev("window.__stub['/api/home'] = " + json.dumps(home) + "; 0"),
+            click("#settings-help .st-foldtrigger"),
+            until("!!document.querySelector('#settings-help dt code')", 6000),
+            ev("[...document.querySelectorAll('#settings-help dt code')].map((c) => c.textContent)"),
+            ev("[...document.querySelectorAll('#settings-help dd')].map((d) => d.textContent)"),
+            ev("[document.querySelectorAll('#settings-help img, #settings-help script, #settings-help a').length, typeof window.__pwn]"),
+        ],
+        init=[STUB],
+    )
+    clean(out)
+    cmds, texts, bad = out["vals"][-3:]
+    assert cmds == ["/keepfold review", "/keepfold log assessment|result"]  # the plain row is no command
+    assert texts == ["Review what is due", "Records a result", "A saved page <img src=x onerror=window.__pwn=1> [[notes/series]]"]
+    assert bad == [0, "undefined"]

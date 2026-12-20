@@ -1,21 +1,17 @@
 import { Crosshair, Gem, X } from 'lucide-react';
 import { isValidElement, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { State } from '../../Board';
-import Button from '../../Button';
+import { Btn, Chip, Pill, State } from '../../kit';
 import Tip from '../../Tip';
 import { toast } from '../../feedback';
 import { useStore } from '../../store';
 import { langOf, t, tn } from '../../i18n';
 import { dapi } from '../api';
-import { brainBus } from '../brainBus';
+import { setTag, showPage } from '../brain/store';
 import { modelOf, stateWord, type Model } from '../brain/model';
 import { fmtDay, regionColor, STATE_SHAPE, STATE_WORD } from '../home/model';
-import { TopicDot } from '../home/ui';
-import { setTag } from '../brain/store';
 import { useLayer } from '../layers';
 import { md, mdInline, type MdOptions } from '../md';
 import { LIVE } from '../mode';
-import { route } from '../route';
 import { kindWord } from '../search';
 import { dash, type Home, type Page } from '../store';
 import { readerBus, rd } from './bus';
@@ -28,6 +24,9 @@ import { backlinks, blobInfo, filePrompt, groupCounts, nextText, obsidianUrl, pr
 const ico = { size: 16, strokeWidth: 1.75, 'aria-hidden': true } as const;
 const open = (id: string) => readerBus.open(id);
 
+// The one topic swatch: the data colour as a dot, a ring in ink-soft when the topic is unfiled.
+const TopicDot = ({ color }: { color?: string | null }) => <span className={color ? 'rdot' : 'rdot rdot-none'} aria-hidden="true" style={color ? { background: color } : undefined} />;
+
 // The sheet heading already says the title: drop the body's first block when it is an H1 (md() draws it as h4.md-h1) with the same text.
 const textOf = (n: ReactNode): string => (Array.isArray(n) ? n.map(textOf).join('') : isValidElement<{ children?: ReactNode }>(n) ? textOf(n.props.children) : typeof n === 'string' || typeof n === 'number' ? String(n) : '');
 function dropTitleH1(nodes: ReactNode[], title: string): ReactNode[] {
@@ -39,10 +38,10 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   return <><h3>{title}</h3>{children}</>;
 }
 const titleOf = (m: Model, id: string) => (m.pages.get(id) ?? m.gn.get(id) ?? { title: id }).title as string;
-function Chip({ m, id }: { m: Model; id: string }) {
+function PageChip({ m, id }: { m: Model; id: string }) {
   return m.pages.has(id) || m.gn.has(id)
-    ? <button type="button" className="chip" onClick={() => open(id)}>{titleOf(m, id)}</button>
-    : <span className="chip wl-missing">{id}</span>;
+    ? <Chip onClick={() => open(id)}>{titleOf(m, id)}</Chip>
+    : <Pill className="wl-missing">{id}</Pill>;
 }
 
 function Concept({ home, m, n }: { home: Home; m: Model; n: any }) {
@@ -88,7 +87,7 @@ function Concept({ home, m, n }: { home: Home; m: Model; n: any }) {
         </Section>
       )}
       {([[t('Requires'), d.requires], [t('Required by'), d.required_by]] as [string, string[] | undefined][]).map(([label, ids]) => ids?.length ? (
-        <Section key={label} title={label}><div className="rd-chips">{ids.map((id) => <Chip key={id} m={m} id={id} />)}</div></Section>
+        <Section key={label} title={label}><div className="rd-chips">{ids.map((id) => <PageChip key={id} m={m} id={id} />)}</div></Section>
       ) : null)}
       {problems.length > 0 && (
         <Section title={t('Problems')}><ul>{problems.map((p, i) => <li key={i}>{String(p.title)}{p.status && <span className="muted">{` ${p.status}`}</span>}</li>)}</ul></Section>
@@ -126,13 +125,13 @@ function FromChat({ id, m }: { id: string; m: Model }) {
               <span className="muted">{t('Night shift, {day}', { day: fmtDay(r.day) })}</span>
               {!r.in_effect && <span className="muted">{t('Undone or changed since')}</span>}
               {r.in_effect && (
-                <Button aria-label={t('Undo: {what}', { what })} onClick={async () => {
+                <Btn sm aria-label={t('Undo: {what}', { what })} onClick={async () => {
                   try {
                     await dapi('/api/night/undo', { event: r.event, page: id });
                   } catch (e) { setErr((x) => ({ ...x, [r.event]: (e as Error).message })); return; }
                   toast(t('Undone.'));
                   await draw();
-                }}>{t('Undo')}</Button>
+                }}>{t('Undo')}</Btn>
               )}
               {err[r.event] && <span className="muted">{err[r.event]}</span>}
             </li>
@@ -155,7 +154,7 @@ function PageView({ home, m, p, n }: { home: Home; m: Model; p: Page; n: any }) 
       {n && (n.kind === 'concept' || n.kind === 'domain' || n.kind === 'area') && <Concept home={home} m={m} n={n} />}
       {p.summary && <p className="rd-sum" lang={langOf(String(p.summary))}>{String(p.summary)}</p>}
       {tags.length > 0 && (
-        <div className="rd-chips" id="rd-tags">{tags.map((tag) => <button key={tag} type="button" className="chip" aria-label={t('Show pages tagged {tag} in the Library', { tag })} onClick={() => setTag(tag)}>{'#' + tag}</button>)}</div>
+        <div className="rd-chips" id="rd-tags">{tags.map((tag) => <Chip key={tag} aria-label={t('Show pages tagged {tag} in the Library', { tag })} onClick={() => setTag(tag)}>{'#' + tag}</Chip>)}</div>
       )}
       {props.length > 0 && (
         <Section title={t('Properties')}>
@@ -165,12 +164,12 @@ function PageView({ home, m, p, n }: { home: Home; m: Model; p: Page; n: any }) 
         </Section>
       )}
       <div className="md rd-md" id="rd-md" lang={langOf(String(p.body ?? ''))}>{dropTitleH1(md(String(p.body ?? ''), opts), String(p.title))}</div>
-      {links.length > 0 && <Section title={t('Links')}><div className="rd-chips">{links.map((id) => <Chip key={id} m={m} id={id} />)}</div></Section>}
+      {links.length > 0 && <Section title={t('Links')}><div className="rd-chips">{links.map((id) => <PageChip key={id} m={m} id={id} />)}</div></Section>}
       <Section title={t('Backlinks')}>
         {!back.length ? <p className="muted">{t('No backlinks: no other page links here yet.')}</p> : (
           <ul className="rd-back">{back.map(({ p: from, line }) => (
             <li key={from.id}>
-              <button type="button" className="chip" onClick={() => open(from.id)}>{from.title}</button>
+              <Chip onClick={() => open(from.id)}>{from.title}</Chip>
               {line && <span className="muted">{mdInline(line, opts)}</span>}
             </li>
           ))}</ul>
@@ -193,7 +192,6 @@ function PageView({ home, m, p, n }: { home: Home; m: Model; p: Page; n: any }) 
 export default function Reader() {
   const { id } = useStore(rd);
   const { home } = useStore(dash);
-  const cur = useStore(route).current;
   const el = useRef<HTMLElement>(null), h2 = useRef<HTMLHeadingElement>(null);
   const top = 0; // the reader docks to the top of the window: the shell has no header bar
   const m = home ? modelOf(home) : null;
@@ -218,7 +216,7 @@ export default function Reader() {
   const vault = String(home.vault_name ?? '');
   const sw = p ? regionColor(home, p.cluster) : null;
   return (
-    <aside ref={el} id="reader" className={`reader${(cur as string) === 'library' ? ' rd-docked' : ''}`} aria-label={t('Reader')} style={{ top }}>
+    <aside ref={el} id="reader" className="reader" aria-label={t('Reader')} style={{ top }}>
       <div className="rd-head">
         <h2 ref={h2} tabIndex={-1} id="rd-h" lang={langOf(String(p ? p.title : n.title))}>{String(p ? p.title : n.title)}</h2>
         <Tip label={t('Close the reader (Esc)')} side="bottom">
@@ -227,14 +225,14 @@ export default function Reader() {
       </div>
       <div className="rd-meta">
         <span>{kindWord(String(p ? p.kind : n.kind))}</span>
-        {p && lobe && <span className="chip-region"><TopicDot color={sw} />{lobe.title}</span>}
+        {p && lobe && <Pill className="chip-region"><TopicDot color={sw} />{lobe.title}</Pill>}
         {d && <span className="tabular">{`${fmtDay(d)} ${d.slice(0, 4)}`}</span>}
         {p?.source && <span>{String(p.source)}</span>}
       </div>
       {p && (
         <div className="rd-acts">
-          {typeof p.path === 'string' && vault && <a className="btn btn-secondary rd-btn" id="rd-obsidian" href={obsidianUrl(vault, p.path)}><Gem {...ico} />{t('Open in Obsidian')}</a>}
-          <button type="button" className="btn btn-secondary rd-btn" onClick={() => brainBus.show(p.id)}><Crosshair {...ico} />{t('Show in brain')}</button>
+          {typeof p.path === 'string' && vault && <Btn sm className="rd-btn" id="rd-obsidian" href={obsidianUrl(vault, p.path)}><Gem {...ico} />{t('Open in Obsidian')}</Btn>}
+          <Btn sm className="rd-btn" onClick={() => showPage(p.id)}><Crosshair {...ico} />{t('Show in brain')}</Btn>
           <CopyBtn text={promptFor(p)}>{t('Copy prompt')}</CopyBtn>
         </div>
       )}

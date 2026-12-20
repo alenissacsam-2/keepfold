@@ -38,11 +38,11 @@ pytestmark = pytest.mark.usefixtures("home", "fakes")
 
 SLOW = "() => new Promise((r) => setTimeout(() => r({marker: '%s'}), %d))"
 MARKER = "((document.querySelector('#st-marker') || {}).textContent || null)"
-BODY = "(() => { const b = document.querySelector('.body'); return b && [b.getAttribute('aria-busy'), b.dataset.state, getComputedStyle(b).opacity, b.querySelectorAll('.ph').length]; })()"
+BODY = "(() => { const b = document.querySelector('.body'); return b && [b.getAttribute('aria-busy'), b.dataset.state, getComputedStyle(b).opacity, b.querySelectorAll('.st-skel .st-panel').length]; })()"
 SHOTS = Path(os.environ.get("KEEPFOLD_SHOTS", "D:/tmp/pt/p2shell-shots"))
 
 # Status is a Vault & Settings page now, no longer a place of its own: the sidebar's Vault & Settings, then its row
-OPEN_STATUS = (click(".ks-side a[href='#settings']"), click(".set-row[href='#settings/status']"))
+OPEN_STATUS = (click(".ks-side a[href='#settings']"), click("a.sh-link[href='#settings/status']"))
 
 
 def _sections_with_a_screen() -> set[str]:
@@ -125,7 +125,7 @@ def test_a_section_loads_with_two_sheets_refreshes_dimmed_fails_to_a_board_and_d
         ev(
             "[document.querySelector('main h1').textContent, "
             + MARKER
-            + ", document.querySelectorAll('.ph').length]"
+            + ", document.querySelectorAll('.st-skel .st-panel').length]"
         ),
     ]
     if shot:
@@ -138,7 +138,7 @@ def test_a_section_loads_with_two_sheets_refreshes_dimmed_fails_to_a_board_and_d
         limit=150,
     )
     v = out["vals"]
-    assert v[1] == ["true", "loading", "1", 2]  # two placeholder sheets
+    assert v[1] == ["true", "loading", "1", 3]  # three placeholder tiles
     assert v[3] == ["false", "ready", "1", 0] and v[4] == "one"
     assert (
         v[5][0] == "one"
@@ -151,7 +151,7 @@ def test_a_section_loads_with_two_sheets_refreshes_dimmed_fails_to_a_board_and_d
     assert v[12] == "three"
     assert v[13][0] == "true" and v[13][1] == "loading"  # Chat, the first time: the sheets
     assert v[14] == ["Status", "three"]  # the late Chat answer drew nothing
-    assert v[15] == ["Chat", None, 2]  # and was not kept: Chat starts from the sheets again
+    assert v[15] == ["Chat", None, 3]  # and was not kept: Chat starts from the tiles again
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 

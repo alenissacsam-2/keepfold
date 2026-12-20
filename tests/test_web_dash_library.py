@@ -229,15 +229,11 @@ def by_date(pages, key_="date", rev=True):
 # ---- the files: no HTML sink, one fetch site ----
 
 
-def test_no_html_sink_and_no_fetch_in_the_library_and_the_reader_source():
+def test_no_html_sink_and_no_fetch_in_the_brain_list_and_the_reader_source():
     sinks = re.compile(
         r"dangerouslySetInnerHTML|innerHTML|outerHTML|insertAdjacentHTML|document\.write|createContextualFragment|eval\s*\(|new Function"
     )
-    files = [
-        *sorted((SRC / "reader").glob("*.ts*")),
-        *sorted((SRC / "library").glob("*.ts*")),
-        SRC / "library.css",
-    ]
+    files = [*sorted((SRC / "reader").glob("*.ts*")), SRC / "reader.css", SRC / "brain" / "List.tsx"]
     assert len(files) >= 6
     for p in files:
         text = p.read_text(encoding="utf-8")
@@ -2279,7 +2275,7 @@ def test_the_quick_capture_boxs_hit_opens_the_reader_from_the_address(tmp_path, 
 _MOVED = "the page moved out of the dashboard; the builder of its successor ports this test"
 _KEEP = [
     "test_every_opener_goes_through_the_reader_bus_and_no_d3_placeholder_is_left",
-    "test_no_html_sink_and_no_fetch_in_the_library_and_the_reader_source",
+    "test_no_html_sink_and_no_fetch_in_the_brain_list_and_the_reader_source",
     "test_the_quick_capture_boxs_hit_opens_the_reader_from_the_address",
 ]
 for _name, _fn in list(globals().items()):

@@ -1,4 +1,0 @@
-/* the chart tooltip, built from elements (chartTip.tsx). Everything else of the old You tab went with it: About you is a settings page. */
-.ctip { position: fixed; z-index: 50; box-sizing: border-box; width: max-content; max-width: min(280px, calc(100vw - 16px)); padding: 8px 12px; font-size: var(--text-xs); color: var(--color-eye); background: var(--color-ink); border-radius: var(--radius-card); transform: translateX(-50%); pointer-events: none; overflow-wrap: anywhere; }
-.ctip .k { opacity: 0.85; }
-@media (forced-colors: active) { .ctip { color: CanvasText; background: Canvas; border: 1px solid CanvasText; } }

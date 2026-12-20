@@ -1,5 +1,5 @@
 /* DateLabel: a date or a time said in words ("3 days ago", "12 Dec") as plain quiet text: 12 to 14 px, weight 560, tabular
-   numbers, --text-3 (paper.css). The exact local time is its title (the pointer's) and shows in a Tooltip after 500 ms of
+   numbers, --text-3 (base.css). The exact local time is its title (the pointer's) and shows in a Tooltip after 500 ms of
    keyboard focus (hover-only text fails keyboard users). No stamp, no rotation, no ink.
 
    Props:
@@ -8,7 +8,6 @@
 import { Tooltip } from '@base-ui/react/tooltip';
 import { useEffect, useRef, useState } from 'react';
 import { daysAgo } from './time';
-import './paper.css';
 
 export default function DateLabel({ ts, words }: { ts: string; words?: string }) {
   const [tip, setTip] = useState(false);

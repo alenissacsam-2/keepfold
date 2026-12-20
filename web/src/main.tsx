@@ -10,7 +10,7 @@ import MdStory from './dash/MdStory';
 import './input';
 import { applyTheme } from './theme';
 import './base.css';
-import './wave3c.css';
+import './parts.css';
 import './setup.css';
 import './kit/kit.css';
 import './shell/shell.css';

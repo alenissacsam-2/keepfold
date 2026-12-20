@@ -1,8 +1,8 @@
 import { t } from './i18n';
 import { jobWordText } from './job';
 import { useEffect, useRef, type CSSProperties } from 'react';
-import Button from './Button';
-import Torn from './Torn';
+import { CircleX } from 'lucide-react';
+import { Btn, Icon } from './kit';
 import { app } from './state';
 import { cancelJob, jobs, stepText } from './job';
 import { useStore } from './store';
@@ -39,12 +39,12 @@ export default function JobLine() {
       style={p ? ({ '--f': String(p.overall / 100) } as CSSProperties) : undefined}
     >
       <span id="job-name" className="job-name">
-        {v?.kind === 'bad' && <Torn />}
+        {v?.kind === 'bad' && <Icon icon={CircleX} size={14} className="job-fail" />}
         {j ? (j.running ? j.name : t('{name}: {word}', { name: j.name, word: jobWordText(v.word) })) : t('Nothing running.')}
       </span>
       <span id="job-line" className="job-text">{p ? stepText(p) : j?.running ? j.line : ''}</span>
       <span id="job-time" className="job-time">{j ? t('{n} s', { n: Math.round(j.seconds) }) : ''}</span>
-      <Button id="job-cancel" hidden={!(j?.running && j.cancellable)} onClick={cancelJob}>{t('Cancel')}</Button>
+      <Btn sm id="job-cancel" hidden={!(j?.running && j.cancellable)} onClick={cancelJob}>{t('Cancel')}</Btn>
       {v?.kind === 'running' && <span className="job-bar" aria-hidden="true" />}
     </div>
   );

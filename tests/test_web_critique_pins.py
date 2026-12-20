@@ -38,7 +38,7 @@ def test_s2_done_marker_is_a_check_in_a_ring_not_a_radio():
 def test_s1_sources_are_rows_on_one_sheet_two_columns_from_1100px():
     css = (SRC / "setup.css").read_text(encoding="utf-8")
     assert re.search(
-        r"\.gcard \{[^}]*border-top: 1px solid var\(--color-crease\)", css
+        r"\.gcard \{[^}]*border-top: 1px solid var\(--hair\)", css
     ) and "border-radius" not in re.search(r"\.gcard \{[^}]*\}", css).group(0)
     assert re.search(
         r"@media \(min-width: 1100px\) \{ \.gcards \{ grid-template-columns: repeat\(2,", css

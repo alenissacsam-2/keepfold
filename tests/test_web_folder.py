@@ -14,7 +14,6 @@ import pytest
 from a11y_harness import AXE, check_a11y
 from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
 from test_web_shell import (  # noqa: F401  (url and live are fixtures)
-    EYES,
     READY,
     STUB,
     TOASTS,
@@ -137,6 +136,10 @@ TEST_BTN = "#backups-row .kr-acts button:nth-child(2)"
 
 
 # ---- no folder, and the board's rows in today's order ----
+
+
+# The app draws no mascot of its own: a save's pulse is seen through its one announcement (savePulse says "Saved").
+EYES = "(document.querySelector('#announce').textContent === 'Saved' ? 'saving' : 'idle')"
 
 
 @pytest.mark.slow

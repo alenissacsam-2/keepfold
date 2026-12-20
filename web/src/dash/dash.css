@@ -1,12 +1,11 @@
 /* The dashboard's page rules: the section panels, the command palette (the frame is shell/), the type rules. Static CSS over
    shell/tokens.css and the shared parts of base.css; nothing is injected at run time. */
 
-/* ---- sections (D1 to D5 fill them) ---- */
+/* ---- sections ---- */
+.dash { --measure: 65ch; }
 .dpanel { padding-bottom: 32px; }
 .dpanel[hidden] { display: none; }
 .dpanel:focus { outline: none; }
-.dnote { margin: 0; max-width: var(--measure); color: var(--color-ink-soft); }
-.dnote a { color: var(--color-ink); }
 
 /* ---- the command palette: no open or close motion, so no transition and no animation here ---- */
 .pal-scrim { transition: none; }
@@ -48,11 +47,8 @@
   .pal-row[data-selected="true"]::before { background: HighlightText; }
 }
 
-/* ---- type rules (were dash/tokens.css; every custom property lives in shell/tokens.css) ---- */
-/* the theme flips in one frame: no surface smears between the two (the class is on <html> for one animation frame) */
-.theme-flip, .theme-flip *, .theme-flip *::before, .theme-flip *::after { transition: none !important; }
-
+/* ---- type rules ---- */
 /* type: headings balance, paragraphs avoid a lone last word; numbers that line up are tabular */
 .dash :is(h1, h2, h3, h4) { text-wrap: balance; }
 .dash :is(p, li) { text-wrap: pretty; }
-.dash :is(.num, .tabular, .board-note, .nu-time, .lib-date, .hg, .mm-tick, .kbar-v, .meter-v, .months .m, .brow-val, .st-n, .code, .ftime, .hfoot) { font-variant-numeric: tabular-nums; }
+.dash :is(.num, .tabular) { font-variant-numeric: tabular-nums; }

@@ -12,8 +12,6 @@ import Start from './Start';
 import Week from './Week';
 import { dueWeek } from './glance';
 
-export { FirstRun } from './FirstRun'; // Study still shows it
-
 // Nothing planned and nothing ever checked, or (memory edition) nothing imported: the first steps lead the page.
 function useFirstRun() {
   const c = useCtx(), h = c.home;

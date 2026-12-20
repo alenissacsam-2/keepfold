@@ -5,7 +5,7 @@ export default function Bars({ values, lit, labels, label }: { values: number[];
       <div className="k-bars-row">
         {values.map((v, i) => <b key={i} data-lit={i === lit || undefined} style={{ height: `${Math.max(6, Math.min(100, v))}%` }} />)}
       </div>
-      {labels && <div className="k-bars-days">{labels.map((l, i) => <span key={i} data-lit={i === lit || undefined}>{l}</span>)}</div>}
+      {labels && <div className="k-bars-days" translate="no">{labels.map((l, i) => <span key={i} data-lit={i === lit || undefined}>{l}</span>)}</div>}
     </div>
   );
 }

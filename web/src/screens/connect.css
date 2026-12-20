@@ -22,7 +22,6 @@
 /* Context packs */
 .cn-stale { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 13.5px; color: var(--tx2); }
 .cn-dot { flex: none; width: 6px; height: 6px; background: var(--tx); border-radius: 50%; }
-.cn-area { width: 100%; max-width: 72ch; margin-top: 4px; }
 .cn-what .st-chips { margin: 8px 0; }
 
 /* Agent profiles: a table from 720 px, a fieldset per rule under it */

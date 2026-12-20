@@ -37,8 +37,9 @@ __all__ = (
 # the AppUserModelID, also on the shortcuts: pins and groups as Keepfold
 APP_ID = "Keepfold.Learner"
 SIZE, MIN_SIZE = (1200, 800), (640, 480)
-# the ground behind a window until the page paints: the page ground, --color-kraft in web/src/shell/tokens.css
-# (light, and the dark box); tests/test_desktop_login_notify.py keeps the two in step
+# the ground behind a window until the page paints: the page ground, --color-kraft in
+# web/src/shell/tokens.css (light, and the dark box); tests/test_desktop_login_notify.py keeps the
+# two in step
 LIGHT_GROUND, DARK_GROUND = "#fae5d9", "#1a1920"
 SMOKE_DEADLINE_S = 180  # a check stuck past this dumps every thread's stack and exits 1
 

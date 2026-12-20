@@ -16,16 +16,18 @@ type Pair = [string, string];
 type Help = { commands_md?: string | null; glossary_md?: string | null };
 
 const clean = (s: string) => s.replace(/[`*]/g, '').trim();
+/** The cells of a table row: split on the pipes that are not escaped, and an escaped pipe (`\|`) is one pipe in its cell. */
+const cells = (line: string) => line.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '').split(/(?<!\\)\|/).map((c) => c.replace(/\\\|/g, '|'));
 /** `| \`cmd\` | what it does |` rows of the commands table. */
 const commands = (md?: string | null): Pair[] =>
   (md ?? '').split('\n').flatMap((l) => {
-    const m = /^\|\s*`([^`]+)`\s*\|\s*(.*?)\s*\|?\s*$/.exec(l);
-    return m && /^\/?keepfold\b/.test(m[1]) ? [[m[1], clean(m[2])] as Pair] : [];
+    const c = cells(l), m = /^\s*`([^`]+)`\s*$/.exec(c[0] ?? '');
+    return m && c.length >= 2 && /^\/?keepfold\b/.test(m[1]) ? [[m[1], clean(c[1])] as Pair] : [];
   });
 /** `| term | meaning |` rows of the glossary table, without its header and rule. */
 const glossary = (md?: string | null): Pair[] =>
   (md ?? '').split('\n').flatMap((l) => {
-    const c = l.split('|').slice(1, -1).map(clean);
+    const c = l.trim().startsWith('|') ? cells(l).map(clean) : [];
     return c.length >= 2 && c[0] && !/^[-: ]+$/.test(c[0]) && c[0].toLowerCase() !== 'term' ? [[c[0], c[1]] as Pair] : [];
   });
 

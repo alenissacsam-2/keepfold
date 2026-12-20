@@ -287,7 +287,7 @@ def test_the_sidebar_and_the_phone_tabs_hold_the_same_places_and_one_sections_la
 def test_business_shows_only_for_business_and_needs_you_counts_with_a_badge_and_a_name(
     tmp_path, url
 ):
-    rows = "[...document.querySelectorAll('a.set-row .set-name')].map((e) => e.textContent)"
+    rows = "[...document.querySelectorAll('a.sh-link .sh-title')].map((e) => e.textContent)"
     review = "[...document.querySelectorAll('.ks-side a.ks-item')].find((a) => a.getAttribute('href') === '#review')"
     plain = run_page(tmp_path, url + "#settings", [READY, wait(500), ev(rows)], init=[STUB])
     assert "Business" not in plain["results"][-1]
@@ -311,7 +311,7 @@ def test_business_shows_only_for_business_and_needs_you_counts_with_a_badge_and_
         init=[STUB, BUSINESS + NEEDS],
     )
     r = out["results"]
-    assert "Business" in r[2] and r[2][0] == "Setup"
+    assert "Business" in r[2] and r[2][0] == "Dashboard and notes folder"  # the first row of the settings list
     # the count is a badge in the row; the name is "Needs you, 3 waiting" and the row says it once
     assert r[4] == ["Needs you3, 3 waiting", "3", False]
     # folded: icon only, a plain 8 px ember dot on the icon's corner, the same name
@@ -337,7 +337,7 @@ def test_a_click_pushes_back_returns_boot_order_holds_and_an_unknown_name_is_sta
             ev("location.hash"),
             ev("sessionStorage.getItem('keepfold.section')"),
             click(".ks-side a[href='#settings']"),
-            click("a.set-row[href='#settings/xray']"),
+            click("a.sh-link[href='#settings/xray']"),
             wait(100),
             ev(H1),
             ev("location.hash"),
@@ -666,8 +666,8 @@ def test_a_toast_shows_one_at_a_time_is_held_on_hover_and_on_focus_and_an_error_
             # an action button, and the close button
             click("#st-action"),
             wait(300),
-            ev("document.querySelector('.toast .btn').textContent"),
-            click(".toast .btn"),
+            ev("document.querySelector('.toast .k-btn').textContent"),
+            click(".toast .k-btn"),
             until_skip("(" + TOASTS + ").includes('Undone.')"),
             ev(TOASTS),
             click(".toast-x"),
@@ -869,7 +869,7 @@ def _job(**kw):
 JOBLINE = """(() => { const l = document.querySelector('#jobline'); const b = l.getBoundingClientRect();
   return { state: l.dataset.state, name: l.querySelector('#job-name').textContent, line: l.querySelector('#job-line').textContent,
     time: l.querySelector('#job-time').textContent, cancel: !l.querySelector('#job-cancel').hidden, det: l.hasAttribute('data-determinate'),
-    f: l.style.getPropertyValue('--f'), bar: !!l.querySelector('.job-bar'), w: b.width, torn: !!l.querySelector('.torn'),
+    f: l.style.getPropertyValue('--f'), bar: !!l.querySelector('.job-bar'), w: b.width, torn: !!l.querySelector('.job-fail'),
     role: l.getAttribute('role'), live: l.getAttribute('aria-live') }; })()"""
 
 
@@ -1174,7 +1174,7 @@ def test_gone_shows_the_alert_banner_makes_the_shell_inert_closes_dialogs_and_th
         [
             READY,
             ev("window.__stub['/api/quit'] = {ok: true}; 0"),
-            click(".set-quit"),
+            click(".sh-me .sh-set:last-child button"),
             until("!!document.querySelector('.dialog')"),
             FOCUSED,
             ev(
@@ -1563,13 +1563,13 @@ def test_a_new_receipt_toasts_with_undo_the_first_answer_only_remembers_and_too_
             {"op": "eval", "js": look, "skip": True},
             until("document.querySelectorAll('.toast').length === 1", 4000),
             ev(TOASTS),
-            ev("document.querySelector('.toast .btn').textContent"),
+            ev("document.querySelector('.toast .k-btn').textContent"),
             {
                 "op": "eval",
                 "js": "window.__stub['/api/receipts/undo'] = {kept: 2}; 0",
                 "skip": True,
             },
-            click(".toast .btn"),
+            click(".toast .k-btn"),
             until(
                 "document.querySelector('.toast-msg') && document.querySelector('.toast-msg').textContent.startsWith('Undone')",
                 4000,
@@ -1586,7 +1586,7 @@ def test_a_new_receipt_toasts_with_undo_the_first_answer_only_remembers_and_too_
                 4000,
             ),
             wait(500),
-            click(".toast:not([data-ending-style]) .btn"),
+            click(".toast:not([data-ending-style]) .k-btn"),
             until(
                 "[...document.querySelectorAll('.toast-msg')].some((m) => m.textContent.startsWith('Too late'))",
                 4000,
@@ -1718,37 +1718,26 @@ def test_axe_finds_nothing_serious_in_the_folded_sidebar_the_job_line_a_toast_an
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
-# ---- the paper primitives, the drawer fronts and the glass on floating layers ----
+# ---- the glass on floating layers ----
 
-PAPER = """(() => {
-  const q = (s) => document.querySelector(s), cs = (e, p) => getComputedStyle(e, p);
-  const card = q('#st-icard'), date = q('#st-slip .date-label'), dot = q('.st-dot'), row = q('#st-slip .slip-rows li');
-  const notch = cs(card, '::after');
-  return { head: card.querySelector('.icard-head .callno').textContent, rule: cs(card.querySelector('.icard-head')).borderBottomWidth, radius: cs(card).borderTopLeftRadius,
-    notch: [notch.width, notch.height, notch.borderRadius],
-    date: [date.textContent, cs(date).fontSize, cs(date).fontWeight, cs(date).fontVariantNumeric, cs(date).color === cs(card.querySelector('.callno')).color, date.getAttribute('title') !== null],
-    row: [...row.children[0].children].map((c) => c.className).concat(row.children[1].className),
-    dot: [dot.getAttribute('aria-hidden'), cs(dot).width, cs(dot).height, cs(dot).backgroundColor], dotText: dot.nextElementSibling.textContent };
-})()"""
 # no finite animation or transition is running on the page (a read taken sooner saw a mid-transition value on a slow runner)
 IDLE = "document.getAnimations().filter((a) => a.playState === 'running' && isFinite(a.effect.getComputedTiming().endTime)).length === 0"
 GLASS = """(() => {
   const s = (sel) => { const e = document.querySelector(sel); if (!e) return null; const c = getComputedStyle(e); return [c.backdropFilter, c.backgroundColor, c.transitionProperty]; };
-  return { sheet: s('#st-popup'), scrim: s('.sheet-scrim'), toast: s('.toast'), side: s('.ks-side'), card: s('#st-icard') };
+  return { sheet: s('#st-popup'), scrim: s('.sheet-scrim'), toast: s('.toast'), side: s('.ks-side'), card: s('#st-card') };
 })()"""
 
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_paper_primitives_have_their_anatomy_and_the_glass_stays_on_floating_layers_and_goes_solid_under_a_scrim(
+def test_the_glass_stays_on_floating_layers_and_a_card_is_matte_and_it_goes_solid_under_a_scrim(
     tmp_path, url
 ):
     out = run_page(
         tmp_path,
         url + LAB,
         [
-            until("!!document.querySelector('#st-icard')"),
-            ev(PAPER),
+            until("!!document.querySelector('#st-card')"),
             click("#st-toast"),
             until_skip("!!document.querySelector('.toast')"),
             until_skip(IDLE, 10000),
@@ -1763,26 +1752,7 @@ def test_the_paper_primitives_have_their_anatomy_and_the_glass_stays_on_floating
         ],
         init=[STUB],
     )
-    p, page_toast, over = out["vals"][1], out["vals"][2], out["vals"][4]
-    assert (
-        p["head"] == "QA76.9 .G7"
-        and p["rule"] == "1px"
-        and p["radius"] in ("24px", "48px")  # the card radius; doubled where the squircle exists
-        and p["notch"] == ["12px", "12px", "50%"]
-    )
-    assert p["date"][:4] == ["12 Dec", "14px", "560", "tabular-nums"] and p["date"][4:] == [
-        True,
-        True,
-    ]  # the call number's colour, the exact time as title
-    assert p["row"] == [
-        "slip-ti",
-        "callno",
-        "slip-d",
-    ]  # the title, then the call number, then the date at the right
-    assert (
-        p["dot"] == ["true", "7px", "7px", "rgb(186, 78, 54)"]
-        and p["dotText"] == "4 cards from Claude arrived today"
-    )  # ember as words (the page runs at ?sky=day, a light sky)
+    page_toast, over = out["vals"][1], out["vals"][3]
     # Tier 2 in a Chromium: the SVG refraction, then the 12 px blur at saturate(150%) under an 80 % card tint
     blur = 'url("#kf-glass") blur(12px) saturate(1.5)'
     assert page_toast["toast"][0] == blur and page_toast["toast"][1] == "rgba(255, 253, 251, 0.8)"
@@ -1926,15 +1896,15 @@ def test_the_theme_is_three_way_and_a_flip_turns_transitions_off_for_one_frame(t
             {"op": "viewport", "w": 390, "h": 844},
             until("getComputedStyle(document.querySelector('.ks-tabs')).display === 'grid'"),
             {"op": "eval", "js": "location.hash = '#settings'; 0", "skip": True},
-            until("!!document.querySelector('.theme-opt')"),
+            until("!!document.querySelector('.sh-me .k-seg button')"),
             wait(400),
-            click(".theme-opt:nth-child(3)"),
+            click(".sh-me .k-seg button:nth-child(3)"),
             looks(["dark", "night", False]),
             ev(look),
             ev(
-                "[...document.querySelectorAll('.theme-opt')].map((b) => b.textContent + ':' + b.getAttribute('aria-checked'))"
+                "[...document.querySelectorAll('.sh-me .k-seg button')].map((b) => b.textContent + ':' + b.getAttribute('aria-checked'))"
             ),
-            click(".theme-opt:nth-child(1)"),
+            click(".sh-me .k-seg button:nth-child(1)"),
             looks([None, None, False]),
             ev(look),
         ],

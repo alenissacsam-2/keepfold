@@ -362,19 +362,17 @@
    page rule in @layer base; headings and tight UI text, tracking and long words are reset here.
    Unlayered with an html prefix so they beat the class rules they override. English is untouched. ---- */
 html[data-script="indic"] :is(
-  h1, h2, h3, .dialog-title, .dsheet-title, #welcome .dsheet-title, .ks-sheet-title, .slip-title,
-  .board-band h2, .board-band h3, .rg-band h2, .rc-done h2, .rc-title, .r3-banner h2, .r3-spaces-h, .r3-hit-t,
-  .xcol h3, .help h2, .ks-hero-text h1, .you-h, .id-h, .st-h, .st-h3, .tl-wh, .tl-wd, .tl-wn,
-  .hero-g, .rd-head h2, .reader h3:not(.rd-md *), .vchip, .rc-chip, .ks-state, .date-label
+  h1, h2, h3, .dialog-title, .dsheet-title, #welcome .dsheet-title, .ks-sheet-title, .rc-title, .r3-spaces-h, .r3-hit-t,
+  .xcol h3, .ks-hero-text h1, .rd-head h2, .reader h3:not(.rd-md *), .vchip, .ks-state, .date-label
 ) {
   line-height: var(--leading-heading-indic);
 }
 /* tracking breaks conjunct clusters */
-html[data-script="indic"] :is(.callno, #welcome .dsheet-title) {
+html[data-script="indic"] :is(.callno, #welcome .dsheet-title, .hm-kept-item[data-main] .hm-open) {
   letter-spacing: normal;
 }
 /* Malayalam words of 20+ characters: chips and labels wrap instead of overflowing */
-html[data-script="indic"] :is(.vchip, .rc-chip, .life-chip, .life-badge, .sp-badge, .cn-tag, .chip-guess, .kind, .ks-date, .help-sections th) {
+html[data-script="indic"] :is(.vchip, .sp-badge, .cn-tag, .kind, .ks-date) {
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -427,7 +425,6 @@ html.glass-t2 { --glass-blur: var(--glass-t2); } /* glass.ts sets --glass-t2: a 
 :root .reader { border-left: 1px solid transparent; border-image: linear-gradient(180deg, var(--bevel-a), var(--bevel-b) 30%, var(--bevel-b) 70%, var(--bevel-a)) 1; }
 @media (max-width: 1099.98px) { :root .reader { border-left: 0; border-image: none; } }
 /* the docked reader sits beside a table and covers nothing: it keeps the card and the plain edge */
-:root .reader.rd-docked { background-color: var(--color-sheet); -webkit-backdrop-filter: none; backdrop-filter: none; border-image: none; border-left: 1px solid var(--color-crease); box-shadow: none; }
 :root .scrim { inset: 0 calc(100% - 100vw) 0 0; /* over the scrollbar gutter too */ background-color: var(--glass-scrim); -webkit-backdrop-filter: var(--glass-scrim-blur); backdrop-filter: var(--glass-scrim-blur); }
 :root .look { position: relative; }
 

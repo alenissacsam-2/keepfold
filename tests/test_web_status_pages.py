@@ -1,5 +1,5 @@
 # ruff: noqa: E501, F811
-"""Status, What AI apps were told, the notes folder, About you, Business, Updates and What's new in the card-catalogue look, in a real
+"""Status, What AI apps were told, the notes folder, About you, Business, Updates and What's new, in a real
 headless Chrome or Edge under the app's CSP: the one problem line, the lifecycle chips, the Test recall tab, the missing-folder banner, the
 spaces of a team, the three empty lines of a list, and a skeleton shaped like the final layout. Same driver and helpers as the screens' own
 test files; skipped without node 22+ or a Chromium browser. KEEPFOLD_SHOTS=<folder> also writes the shots."""
@@ -16,7 +16,7 @@ from test_app import fakes  # noqa: F401  (a fixture: nothing real runs)
 from test_web_shell import READY, click, ev, live, run_page, until, url, wait  # noqa: F401  (url and live are fixtures)
 
 pytestmark = pytest.mark.usefixtures("home", "fakes")
-SHOTS = Path(os.environ.get("KEEPFOLD_SHOTS", "D:/tmp/pt/r3d-shots"))
+SHOTS = Path(os.environ.get("KEEPFOLD_SHOTS", "D:/tmp/pt/status-pages-shots"))
 NEVER = "() => new Promise(() => {})"
 
 
@@ -379,7 +379,7 @@ def test_business_spaces_show_access_badges_and_counts_as_text(tmp_path, url):
     )
 
 
-# ---- shots: KEEPFOLD_SHOTS=<folder> (default D:/tmp/pt/r3d-shots), phone 390x844 at 3x in light and dark, and one desktop 1440x900 ----
+# ---- shots: KEEPFOLD_SHOTS=<folder> (default D:/tmp/pt/status-pages-shots), phone 390x844 at 3x in light and dark, and one desktop 1440x900 ----
 
 STATUS = ST.payload(
     rows=[ST.ROW_VAULT, ST.ROW_STALE, ST.ROW_OFF], whats_new={"show": [ST.NEWS], "current": ST.NEWS}
