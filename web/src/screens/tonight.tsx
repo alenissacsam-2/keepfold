@@ -26,7 +26,7 @@ function Panel({ title, note, id, wide, children }: { title: string; note?: Reac
   return (
     <Tile as="section" id={id} className="wu-panel" data-wide={wide || undefined} aria-labelledby={`${id}-h`}>
       <div className="wu-head">
-        <h2 id={`${id}-h`}>{title}</h2>
+        <h2 id={`${id}-h`} className="t-title">{title}</h2>
         {note != null && <span className="wu-note">{note}</span>}
       </div>
       {children}

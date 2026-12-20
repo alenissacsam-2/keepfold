@@ -126,7 +126,7 @@ export function ReviewCard({ c }: { c: CardSpec }) {
   const acts: Act[] = more ? [...c.acts, { text: t('Later'), aria: t('Later: {label}', { label }), key: 's', run: (el) => later(el, c.skip ?? c.id) }] : c.acts;
   return (
     <Tile as="article" className="rcard" role="group" aria-label={label} tabIndex={-1} data-key={c.id}>
-      <p className="rc-title">{c.title}</p>
+      <p className="rc-title t-title">{c.title}</p>
       {(c.kind || c.where || c.guess) && (
         <div className="rc-meta">
           {c.kind && <span className="rc-kind">{c.kind}</span>}
@@ -174,7 +174,7 @@ export function ReviewCard({ c }: { c: CardSpec }) {
       {acts.length > 0 && (
         <div className="rc-acts">
           {acts.map((a) => (
-            <Btn key={a.text} variant={a.variant ?? (a.key ? VARIANT[a.key] : 'secondary')} className={a.key === 's' ? 'rc-later' : undefined}
+            <Btn key={a.text} variant={a.variant ?? (a.key ? VARIANT[a.key] : 'secondary')} data-later={a.key === 's' || undefined}
               aria-label={a.aria} aria-keyshortcuts={a.key?.toUpperCase()} data-key={a.key?.toUpperCase()} data-sound={a.key ? SOUND[a.key] : undefined}
               onClick={press(a)}>
               {a.text}

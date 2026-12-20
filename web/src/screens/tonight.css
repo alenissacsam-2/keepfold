@@ -4,7 +4,7 @@
 .wu-new { justify-self: start; }
 .wu-panel { min-width: 0; }
 .wu-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin: 0 0 12px; }
-.wu-head h2 { margin: 0; font-size: 21px; font-weight: 650; font-stretch: var(--w-title); letter-spacing: -0.01em; line-height: 1.2; }
+.wu-head h2 { margin: 0; font-size: 21px; font-weight: 650; font-stretch: var(--w-title); line-height: 1.2; }
 .wu-note { font-size: 13.5px; font-weight: 560; font-stretch: var(--w-data); font-variant-numeric: tabular-nums; color: var(--tx2); }
 .wu-quiet { margin: 0 0 12px; color: var(--tx2); text-wrap: pretty; }
 .wu-em { color: var(--tx); font-weight: 600; }
@@ -22,7 +22,7 @@
 .wu-pulse b[data-l="4"] { height: 100%; }
 .wu-ticks { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 3px; margin-top: 6px; font-size: 12px; font-stretch: var(--w-data); font-variant-numeric: tabular-nums; color: var(--tx2); white-space: nowrap; }
 .wu-figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 20px 0 0; padding: 0; list-style: none; }
-.wu-n { display: block; font-size: 32px; font-weight: var(--display-wt); letter-spacing: var(--display-track); line-height: 1.1; }
+.wu-n { display: block; font-size: 32px; font-weight: var(--display-wt); line-height: 1.1; }
 .wu-l { display: block; margin-top: 2px; font-size: 13.5px; color: var(--tx2); overflow-wrap: anywhere; }
 .wu-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
 

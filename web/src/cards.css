@@ -6,7 +6,7 @@
 .rc-kind { color: var(--tx); font-weight: 620; }
 .rc-where { font-stretch: var(--w-data); font-variant-numeric: tabular-nums; }
 .rc-meta .k-pill { height: 26px; margin-left: auto; padding: 0 10px; font-size: 12.5px; }
-.rc-title { margin: 0; font-size: 21px; font-weight: 620; font-stretch: var(--w-title); line-height: 1.25; letter-spacing: -0.01em; text-wrap: pretty; overflow-wrap: anywhere; }
+.rc-title { margin: 0; font-size: 21px; font-weight: 620; font-stretch: var(--w-title); line-height: 1.25; text-wrap: pretty; overflow-wrap: anywhere; }
 .rc-sub { margin: 8px 0 0; color: var(--tx2); overflow-wrap: anywhere; text-wrap: pretty; }
 .rc-ico { display: inline-block; margin-right: 6px; vertical-align: -3px; }
 .rc-diff { display: grid; gap: 6px; margin: 14px 0 0; padding: 12px 14px; border-radius: 14px; background: var(--fill); }
@@ -26,13 +26,13 @@
   content: attr(data-key); box-sizing: border-box; min-width: 20px; padding: 0 5px; border-radius: 6px; background: rgb(255 255 255 / 0.2); font-size: 12px; font-weight: 560; line-height: 20px; text-align: center;
 }
 .rc-acts .k-btn[data-variant="secondary"][data-key]::after, .rc-acts .k-btn[data-variant="ghost"][data-key]::after { background: var(--fill); }
-.rc-acts .rc-later { margin-left: auto; padding-inline: 10px; }
-.rc-acts .rc-later:hover { box-shadow: none; text-decoration: underline; text-underline-offset: 3px; }
+.rc-acts [data-later] { margin-left: auto; padding-inline: 10px; }
+.rc-acts [data-later]:hover { box-shadow: none; text-decoration: underline; text-underline-offset: 3px; }
 @media (hover: none) { .rc-acts .k-btn[data-key]::after { display: none; } }
 @media (max-width: 599.98px) {
   .rcard { padding: 18px 18px 18px; }
   .rc-acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
-  .rc-acts .rc-later { margin-left: 0; }
+  .rc-acts [data-later] { margin-left: 0; }
 }
 
 /* the keys line under the card, and the words of the chips under the page */
