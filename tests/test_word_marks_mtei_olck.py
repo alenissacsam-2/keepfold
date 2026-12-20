@@ -127,12 +127,12 @@ def test_forget_does_not_match_inside_a_longer_ol_chiki_word(name, text):
 
 
 def _bench_rows() -> list[str]:
-    """The text of each bench row that is neither Manipuri nor Santali, in file order."""
+    """Each bench row that is neither Manipuri (either script) nor Santali, in file order."""
     out = []
     for f in ("docs", "questions", "heldout", "negatives-5dec"):
         for line in (BENCH / f"{f}.jsonl").read_text("utf-8").splitlines():
             row = json.loads(line)
-            if "-mni-" in row["id"] or "-sat-" in row["id"]:
+            if any(tag in row["id"] for tag in ("-mni-", "-mnib-", "-sat-")):
                 continue
             out.append(" ".join(str(row.get(k, "")) for k in ("title", "text", "q")).strip())
     return out
@@ -156,7 +156,8 @@ def _digests(rows: list[str]) -> dict[str, str]:
 
 def test_every_other_scripts_words_are_what_they_were_before_the_meitei_mayek_marks():
     """`word_marks_base.json` holds each regex's output over every bench row that is neither
-    Manipuri nor Santali, made on 70f53e30 (before Meitei Mayek's marks joined the classes)."""
+    Manipuri nor Santali, made by 23ea6c04's code (before Meitei Mayek's marks joined the classes)
+    over the rows of cbd1e5e6."""
     base = json.loads(GOLDEN.read_text("utf-8"))
     rows = _bench_rows()
     assert len(rows) == base.pop("rows") >= 1800
