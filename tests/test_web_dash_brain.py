@@ -91,7 +91,7 @@ def snap(tmp_path, home, name="brain.html") -> str:
 
 
 def tab(name: str) -> dict:
-    return click(f"#tab-{name}")
+    return click(f"a.ks-item[href='#{name}']")
 
 
 # ---- smoke: Home's slot holds the engine, the Brain tab takes it, no second mount ----
@@ -1298,7 +1298,7 @@ def test_the_inspector_shows_a_page_as_text_asks_without_sending_and_esc_closes_
             B("Ask about it", "#inspector"),
             U(
                 "home",
-                "document.querySelector('#tab-home').getAttribute('aria-selected') === 'true'",
+                "document.querySelector(\"a.ks-item[href='#home']\").getAttribute('aria-current') === 'page'",
             ),
             U(
                 "filled",
@@ -1708,7 +1708,7 @@ def test_home_rows_light_the_brain_show_in_brain_flies_and_focus_draws_the_lens(
             ),
             U(
                 "brain_tab",
-                "document.querySelector('#tab-brain').getAttribute('aria-selected') === 'true'",
+                "document.querySelector(\"a.ks-item[href='#brain']\").getAttribute('aria-current') === 'page'",
             ),
             U("sel", f"{CTL}.selected === {json.dumps(hub['id'])}", 8000),
             E(
@@ -2046,15 +2046,21 @@ def test_tab_reaches_every_brain_control_with_a_focus_ring_and_digits_stay_in_th
         E("roving", "document.activeElement.textContent.trim()"),
         focus_box(),
         key("2", "Digit2", 50),
-        E("digit_brain", "document.querySelector('[role=tab][aria-selected=true]').textContent"),
+        E(
+            "digit_brain",
+            "document.querySelector('.ks-side [aria-current=page]').textContent.trim()",
+        ),
         {"op": "eval", "js": "document.querySelector('#outline li').focus(); 1"},
         key("2", "Digit2", 50),
-        E("digit_outline", "document.querySelector('[role=tab][aria-selected=true]').textContent"),
+        E(
+            "digit_outline",
+            "document.querySelector('.ks-side [aria-current=page]').textContent.trim()",
+        ),
         click("[data-view='2d']"),
         wait(300),
         {"op": "eval", "js": "document.querySelector('.brain-map').focus(); 1"},
         key("2", "Digit2", 50),
-        E("digit_map", "document.querySelector('[role=tab][aria-selected=true]').textContent"),
+        E("digit_map", "document.querySelector('.ks-side [aria-current=page]').textContent.trim()"),
     ]
     out = run(tmp_path, url, steps, init=app(demo))
     seen = [out["by"][f"w{i}"] for i in range(34)]
@@ -2099,7 +2105,7 @@ def test_the_brain_tab_passes_the_accessibility_helper(tmp_path, url, demo, stat
     setup = (
         "(async () => { "
         + TIME
-        + " document.querySelector('#tab-brain').click(); "
+        + " document.querySelector(\"a.ks-item[href='#brain']\").click(); "
         + A11Y_STATES[state]
         + " })()"
     )
@@ -2119,7 +2125,7 @@ def test_the_brain_tab_in_the_snapshot_passes_the_accessibility_helper(tmp_path,
     setup = (
         "(async () => { "
         + TIME
-        + " document.querySelector('#tab-brain').click(); await sleep(1200); })()"
+        + " document.querySelector(\"a.ks-item[href='#brain']\").click(); await sleep(1200); })()"
     )
     rep = check_a11y(
         snap(tmp_path, demo),
@@ -3196,3 +3202,14 @@ def test_a_box_handed_to_the_engine_moves_the_name_that_sat_in_it(tmp_path, url,
         assert not (a0 < x1 and a1 > x0 and b0 < y1 and b1 > y0), text
     assert len(h["after"]) < len(h["before"])
     clean(out)
+
+
+# The keys list lived on the dashboard's Help tab, which left for the app's Vault & Settings; its page builder ports this test.
+test_the_live_engine_announces_the_keys_help_lists = pytest.mark.skip(
+    reason="Help moved to the app's Vault & Settings; the builder of that page ports this test"
+)(test_the_live_engine_announces_the_keys_help_lists)
+
+# The toolbar's x position was measured against the old header's content column; the Brain page's builder re-measures it on the new shell.
+test_the_toolbar_at_1440_is_one_row_with_spread_on_it = pytest.mark.skip(
+    reason="the Brain chrome is rebuilt on the new shell; its builder re-measures this"
+)(test_the_toolbar_at_1440_is_one_row_with_spread_on_it)

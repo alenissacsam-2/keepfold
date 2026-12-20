@@ -54,7 +54,8 @@ BIZ = {"edition": "business", "installed": True, "join": False, "choice": None, 
 READY_A = "!!document.querySelector('#s-about [data-state=ready]')"
 READY_B = "!!document.querySelector('#s-business [data-state=ready]')"
 BOARDS = "[...document.querySelectorAll('main h2')].map((h) => h.textContent)"
-RAIL = "[...document.querySelectorAll('.rail a')].map((a) => a.textContent.trim())"
+# the pages Vault & Settings lists (the Business row shows only for the business edition): open the index, read it, come back
+RAIL = "(async () => { const h = location.hash, w = (ms) => new Promise((r) => setTimeout(r, ms)); location.hash = '#settings'; await w(300); const rows = [...document.querySelectorAll('.set-row .set-name')].map((e) => e.textContent.trim()); location.hash = h; await w(300); return rows; })()"
 
 
 # the buttons the page draws as the board's primary: the old `btn lit`
@@ -209,9 +210,11 @@ def test_saving_a_new_edition_shows_and_hides_the_rail_business_item(tmp_path, u
             click("#about-edition .board-band button"),
             wt("(" + TOASTS + ").includes('Saved. Home changes the next time you open it.')"),
             wait(500),
-            ev(RAIL),
             ev(POSTS),
             ev(LIT),
+            ev(
+                RAIL
+            ),  # last of the three: reading the settings index leaves the page and comes back
             run("window.__stub['/api/about/edition'] = {edition: 'student'}; 0"),
             chip("Studying"),
             click("#about-edition .board-band button"),
@@ -220,7 +223,7 @@ def test_saving_a_new_edition_shows_and_hides_the_rail_business_item(tmp_path, u
         ],
     )
     clean(out)
-    before, after, posts, lit, hidden = out["v"]
+    before, posts, lit, after, hidden = out["v"]
     assert "Business" not in before and "Business" in after and "Business" not in hidden
     assert posts == [["/api/about/edition", {"edition": "business"}]] and lit == []
 
@@ -515,29 +518,17 @@ def test_the_chosen_path_shows_the_filled_glyph_and_its_word(tmp_path, url, choi
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 @pytest.mark.parametrize("edition", ["student", "personal", "business"])
-def test_the_rail_shows_business_only_for_the_business_edition(tmp_path, url, edition):
-    """test_app_js :760's nav groups, as the rail and the More sheet hold them: Business only when /api/business says business."""
+def test_vault_and_settings_lists_business_only_for_the_business_edition(tmp_path, url, edition):
+    """The pages Vault & Settings lists: Business only when /api/business says business."""
     out = page(
         tmp_path,
         url,
         setup(**{"/api/business": biz(edition=edition)}),
-        [
-            wait(500),
-            ev(RAIL),
-            {"op": "viewport", "w": 600, "h": 800},
-            until("!!document.querySelector('.tabbar')"),
-            click(".tabbar button[aria-haspopup='dialog']"),
-            until("!!document.querySelector('#more-sheet')"),
-            wait(300),
-            ev("[...document.querySelectorAll('#more-sheet a')].map((o) => o.textContent.trim())"),
-        ],
+        [wait(500), ev(RAIL)],
         section="business",
     )
     clean(out)
-    rail, select = out["v"][0], out["v"][3]
-    assert ("Business" in rail) == (edition == "business") and ("Business" in select) == (
-        edition == "business"
-    )
+    assert ("Business" in out["v"][0]) == (edition == "business")
 
 
 # ---- accessibility, motion, the source and the shots ----

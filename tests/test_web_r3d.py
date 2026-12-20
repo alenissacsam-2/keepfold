@@ -98,7 +98,7 @@ def test_the_imports_card_has_a_first_use_line_whose_action_opens_browsing(tmp_p
                 "[document.querySelector('#work .r3-empty').dataset.kind, document.querySelector('#work .r3-empty p').textContent, document.querySelector('#work .r3-empty button').textContent]"
             ),
             click("#work .r3-empty button"),
-            until("location.hash === '#browse'"),
+            until("location.hash === '#settings/browse'"),
         ],
     )
     assert out["v"][0] == "Everything on this computer is working."
@@ -259,7 +259,7 @@ def test_no_calls_yet_ends_in_its_next_action(tmp_path, url):
         [
             ev("document.querySelector('#xray-none .r3-empty p').textContent"),
             click("#xray-none .r3-empty button"),
-            until("location.hash === '#connect'"),
+            until("location.hash === '#settings/connect'"),
         ],
     )
     assert (

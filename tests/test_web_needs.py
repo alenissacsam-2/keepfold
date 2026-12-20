@@ -44,6 +44,9 @@ window.__stub['/api/app/welcome'] = {vault: true, welcome_done: true};
 window.__stub['/api/receipts'] = {receipts: [], undo_for: 3600};
 """
 
+# Status is a Vault & Settings page now, no longer a place of its own: the sidebar's Vault & Settings, then its row
+OPEN_STATUS = (click(".ks-side a[href='#settings']"), click(".set-row[href='#settings/status']"))
+
 
 def N(name: str, js: str) -> dict:
     return {"op": "eval", "js": js, "name": name}
@@ -747,9 +750,9 @@ def test_every_board_of_needs_you_says_when_it_is_empty_and_the_fold_is_remember
                 "[...document.querySelectorAll('.rc-panel .rgroup')].map((g) => [g.querySelector('h2').textContent, g.querySelector('.board-note').textContent, g.querySelector('.rc-empty').textContent])",
             ),
             N("open", "document.querySelector('.rc-fold-t').getAttribute('aria-expanded')"),
-            click(".rail a[href='#status']"),
+            *OPEN_STATUS,
             wait(300),
-            click(".rail a[href='#review']"),
+            click(".ks-side a[href='#review']"),
             until("!!document.querySelector('.rc-fold-t')"),
             until("document.querySelectorAll('.rc-panel .rgroup').length === 16"),
             N(
@@ -1265,9 +1268,9 @@ def test_keys_move_between_cards_act_on_the_focused_one_skip_it_and_focus_return
             until("!document.querySelector('[data-key=\"pending:p1\"]')", 5000),
             N("n_posts", "window.__posts.slice(-1)"),
             # a skipped card stays out until the page loads again
-            click(".rail a[href='#status']"),
+            *OPEN_STATUS,
             wait(300),
-            click(".rail a[href='#review']"),
+            click(".ks-side a[href='#review']"),
             until("document.querySelectorAll('.rcard').length === 3", 5000),
             N(
                 "again",
@@ -1468,7 +1471,9 @@ def test_an_approved_card_folds_with_a_slip_a_dismissed_one_drops_and_a_skipped_
         and n["fold"][3] == [f"{n['height']}px", "0px"]
         and n["fold"][5] == "hidden"
     ), n["fold"]  # the height collapses to 0
-    assert n["fold"][4] is True, n["fold"]  # the slip flies while the card folds
+    assert n["fold"][4] is False, n[
+        "fold"
+    ]  # no slip: the app has no eyes in its frame to fly one to (the shell story keeps its own)
     assert n["after"][0] == 2 and n["after"][2] == 0
     assert n["drop"] == [False, False, 160] and n["after2"] == 1  # dismiss: no crease, no slip
     assert n["skip"] == 120 and n["after3"] == [0, True]
@@ -2162,7 +2167,7 @@ def test_tonight_with_nothing_due_says_so(tmp_path, url):
     clean(out)
 
 
-def test_the_rail_badge_follows_the_count_the_screen_draws(tmp_path, url):
+def test_the_sidebar_count_follows_the_count_the_screen_draws(tmp_path, url):
     v = view(
         pending=[pending(1), pending(2)],
         today=[{"type": "pending", "key": "p1"}, {"type": "pending", "key": "p2"}],
@@ -2179,7 +2184,7 @@ def test_the_rail_badge_follows_the_count_the_screen_draws(tmp_path, url):
             wait(300),
             N(
                 "badge",
-                "(() => { const a = document.querySelector('.rail a[href=\"#review\"]'); return [a.textContent.trim(), !!a.querySelector('.rail-dot')]; })()",
+                "(() => { const a = document.querySelector('.ks-side a[href=\"#review\"]'); return [a.querySelector('.visually-hidden').textContent, !!a.querySelector('.k-badge')]; })()",
             ),
             rec(
                 "/api/review/approve",
@@ -2189,16 +2194,18 @@ def test_the_rail_badge_follows_the_count_the_screen_draws(tmp_path, url):
             ),
             click("button[aria-label^='Approve: Line 1']"),
             until(
-                "document.querySelector('.rail a[href=\"#review\"]').textContent.trim() === 'Needs you, 1 waiting1'",
+                "document.querySelector('.ks-side a[href=\"#review\"] .visually-hidden').textContent === ', 1 waiting'",
                 6000,
             ),  # the answer redraws the screen, then the badge
-            N("after", "document.querySelector('.rail a[href=\"#review\"]').textContent.trim()"),
+            N(
+                "after",
+                "document.querySelector('.ks-side a[href=\"#review\"] .visually-hidden').textContent",
+            ),
         ],
     )
     assert (
-        out["n"]["badge"] == ["Needs you, 2 waiting2", False]
-        and out["n"]["after"] == "Needs you, 1 waiting1"
-    )  # the count is a plain number in the drawer's holder; no dot when open
+        out["n"]["badge"] == [", 2 waiting", False] and out["n"]["after"] == ", 1 waiting"
+    )  # the count is said once, in words, on the open place (the drawn badge shows on the others)
     clean(out)
 
 
@@ -2277,7 +2284,7 @@ def _live_run(tmp_path, base, cfg):
                 "[...document.querySelectorAll('.rc-panel .rcard')].map((c) => c.textContent)",
             ),
             N("reviewEls", "document.querySelectorAll('.rcard img, .rcard a, .rcard b').length"),
-            click(".rail a[href='#tonight']"),
+            click(".ks-side a[href='#tonight']"),
             until(
                 "[...document.querySelectorAll('#s-tonight h2')].some((h) => h.textContent === 'This week')",
                 8000,

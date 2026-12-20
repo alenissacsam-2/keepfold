@@ -1,14 +1,13 @@
 # ruff: noqa: E501, F811
-"""User text carries its own lang (WCAG 3.1.2): a Hindi page on the English dashboard reads lang=hi in the Library
-and the reader, an English one lang=en, and the accessibility harness stays clean. Fixture pages are built here."""
+"""User text carries its own lang (WCAG 3.1.2): a Hindi page on the English dashboard reads lang=hi in the reader, an
+English one lang=en, and the accessibility harness stays clean. Fixture pages are built here (the reader opens from the address)."""
 
 import pytest
 from a11y_harness import check_a11y
 from test_app import fakes  # noqa: F401  (a fixture)
 from test_web_dash import STUB, E, U, clean, run, url  # noqa: F401  (a fixture)
-from test_web_dash_brain import TIME
-from test_web_dash_library import LIBTAB, RDR, A, P, app, lib_home, page  # noqa: F401
-from test_web_shell import click, until
+from test_web_dash_library import RDR, P, app, lib_home, page
+from test_web_shell import until
 from test_web_skeleton import live  # noqa: F401  (a fixture)
 
 pytestmark = pytest.mark.usefixtures("home", "fakes")
@@ -24,18 +23,14 @@ HOME = lib_home([HI, *P])
 LANG = "(sel) => [...document.querySelectorAll(sel)].map((e) => e.lang)"
 
 
-def test_the_library_and_the_reader_mark_each_text_with_its_own_lang(tmp_path, url):
+def test_the_reader_marks_each_text_with_its_own_lang(tmp_path, url):
     out = run(
         tmp_path,
-        url,
+        url + "#read=notes%2Fhindi",
         [
-            *LIBTAB,
-            E("titles", f"({LANG})('#ltable tbody tr .lib-ttl .linkbtn').slice(0, 2)"),
-            E("sums", f"({LANG})('#ltable tbody tr:nth-child(1) .lib-sum')"),
-            click("#ltable tbody tr:nth-child(1) .linkbtn"),
-            until("!!document.querySelector('#reader')"),
+            until(RDR),
             E("hi", f"[({LANG})('#rd-md')[0], ({LANG})('.rd-sum')[0]]"),
-            click("#ltable tbody tr:nth-child(2) .linkbtn"),
+            {"op": "goto", "url": url + "#read=notes%2Fseries"},
             until(
                 "document.querySelector('#rd-md') && document.querySelector('#reader h2').textContent === 'Series'"
             ),
@@ -44,28 +39,17 @@ def test_the_library_and_the_reader_mark_each_text_with_its_own_lang(tmp_path, u
         init=app(HOME),
     )
     v = out["by"]
-    assert (
-        v["titles"] == ["hi", "en"]
-        and v["sums"] == ["hi"]
-        and v["hi"] == ["hi", "hi"]
-        and v["en"] == ["en"]
-    )
+    assert v["hi"] == ["hi", "hi"] and v["en"] == ["en"]
     clean(out)
 
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_a_hindi_page_in_the_library_and_the_reader_passes_the_accessibility_helper(tmp_path, url):
-    setup = (
-        "(async () => { "
-        + TIME
-        + " document.querySelector('#tab-library').click(); await sleep(500); document.querySelector('#ltable tbody tr:nth-child(1) .linkbtn').click(); await sleep(500); })()"
-    )
+def test_a_hindi_page_in_the_reader_passes_the_accessibility_helper(tmp_path, url):
     rep = check_a11y(
-        url,
+        url + "#read=notes%2Fhindi",
         tmp_path,
-        ready_js="!!document.querySelector('#view-home h1')",
+        ready_js="!!document.querySelector('#reader')",
         init=app(HOME),
-        setup=setup,
     )
     assert rep["problems"] == [], rep["problems"]

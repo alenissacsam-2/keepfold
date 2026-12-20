@@ -2672,14 +2672,14 @@ def test_gone_closes_the_guide_without_recording_and_the_shell_is_inert(tmp_path
             uw("!!document.querySelector('#gone')", 4000),
             uw("!document.querySelector('#welcome')", 6000),
             ev(
-                "[!!document.querySelector('#welcome'), ['.rail-slot', 'header', '#jobline', '.page'].map((s) => document.querySelector(s).inert), document.querySelector('#gone').textContent.startsWith('The Keepfold app has stopped.')]"
+                "[!!document.querySelector('#welcome'), ['.ks-chrome', '#jobline', '.ks-wrap > div'].map((s) => !!document.querySelector(s).closest('[inert]')), document.querySelector('#gone').textContent.startsWith('The Keepfold app has stopped.')]"
             ),
             ev(posted("/api/app/welcome")),
         ],
     )
     clean(out)
     assert (
-        out["v"][0] == [False, [True, True, True, True], True] and out["v"][1] == []
+        out["v"][0] == [False, [True, True, True], True] and out["v"][1] == []
     )  # the app is not answering: nothing is recorded
 
 
@@ -2843,7 +2843,7 @@ def test_the_slide_and_the_fold_run_and_finish_when_motion_is_allowed(tmp_path, 
 def test_import_claude_opens_setup_with_that_cards_steps_open_and_home_help_is_the_welcome_hash(
     tmp_path, url, base
 ):
-    """Home's claude.ai reminder lands on #import-claude: Setup with the Claude card's steps open. Help.tsx (web/src/dash/home) holds the Help link (/manage#welcome)."""
+    """Home's claude.ai reminder lands on #import-claude: Setup with the Claude card's steps open."""
     p = variant(base, vault=1, connect=1, embed=1)
     out = page(
         tmp_path,
@@ -2859,9 +2859,7 @@ def test_import_claude_opens_setup_with_that_cards_steps_open_and_home_help_is_t
         ready="!!document.querySelector('#step-history')",
     )
     clean(out)
-    assert out["v"][0] == [False, "true", "Get your export", "#setup"]
-    help_ = (ROOT / "web" / "src" / "dash" / "home" / "Help.tsx").read_text(encoding="utf-8")
-    assert "/manage#welcome" in help_
+    assert out["v"][0] == [False, "true", "Get your export", "#settings/setup"]
 
 
 def test_the_new_files_have_no_html_sinks_no_inline_style_and_no_eval():
@@ -3112,7 +3110,7 @@ def test_it_opens_only_on_an_explicit_welcome_done_false_from_a_200_reply_anythi
         assert out["v"][0][0] is opens, name  # the guide only when the app asks for it
         assert name == "network failure" or out["v"][0][1] is False, (
             name
-        )  # no app-has-stopped banner from the guide (a dead network shows the shell's own, from the rail's Needs you count)
+        )  # no app-has-stopped banner from the guide (a dead network shows the shell's own, from the sidebar's Needs you count)
 
 
 @pytest.mark.slow

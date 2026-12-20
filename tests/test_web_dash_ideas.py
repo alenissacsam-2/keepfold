@@ -458,17 +458,11 @@ def test_a_list_that_held_rows_and_empties_says_its_quiet_line_not_the_first_use
         url,
         [
             {"op": "viewport", "w": 1300, "h": 900},
-            *IDEAS,
+            *STUDY,
             E(
                 "flip",
                 f"window.__stub['/api/home/version'] = {{ v: 'v2', private: false, update: null }}; window.__stub['/api/home/delta'] = {json.dumps(delta)}; 1",
             ),
-            until("!!document.querySelector('#bi-loops .hempty')", 8000),
-            E(
-                "ideas",
-                "['#bi-loops', '#bi-follow', '#bi-back'].map((b) => document.querySelector(b + ' .hempty').textContent)",
-            ),
-            *STUDY,
             until("!!document.querySelector('#view-study .hempty')", 8000),
             E(
                 "study",
@@ -477,11 +471,6 @@ def test_a_list_that_held_rows_and_empties_says_its_quiet_line_not_the_first_use
         ],
         init=app(),
     )
-    assert out["by"]["ideas"] == [
-        "All loops closed. Nothing open now.",
-        "No decisions left to revisit.",
-        "That was the last one for today.",
-    ]
     assert "All mistakes fixed. None open now." in out["by"]["study"]
     clean(out)
 
@@ -491,7 +480,7 @@ def test_a_list_that_held_rows_and_empties_says_its_quiet_line_not_the_first_use
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_sprint_rows_are_split_and_no_middle_dot_shows_on_either_tab(tmp_path, url):
+def test_the_sprint_rows_are_split_and_no_middle_dot_shows_on_the_study_tab(tmp_path, url):
     out = run(
         tmp_path,
         url,
@@ -502,8 +491,6 @@ def test_the_sprint_rows_are_split_and_no_middle_dot_shows_on_either_tab(tmp_pat
                 "[...document.querySelectorAll('#b-sprint .brow')].map((r) => [r.querySelector('.brow-ttl').textContent, [...r.querySelectorAll('.sub-bit')].map((b) => b.textContent)])",
             ),
             E("study", TXT % "study"),
-            *IDEAS,
-            E("ideas", TXT % "ideas"),
         ],
         init=app(),
     )
@@ -512,7 +499,7 @@ def test_the_sprint_rows_are_split_and_no_middle_dot_shows_on_either_tab(tmp_pat
         ["Sprint", ["Next: Read chapter 2", "3 done, 5 left"]],
         ["All done plan", ["All steps done", "4 done, 0 left"]],
     ]
-    assert " · " not in v["study"] and "·" not in v["ideas"] and "·" not in v["study"]
+    assert " · " not in v["study"] and "·" not in v["study"]
     clean(out)
 
 
@@ -893,25 +880,30 @@ def test_study_is_absent_for_a_personal_edition_and_its_digit_key_is_skipped(tmp
         tmp_path,
         url + "#study",
         [
-            until("!!document.querySelector('[role=tab]')"),
-            E("tabs", "[...document.querySelectorAll('[role=tab]')].map((t) => t.textContent)"),
+            until("!!document.querySelector('.ks-nav')"),
+            E(
+                "tabs",
+                "[...document.querySelectorAll('.ks-nav .ks-item-label')].map((t) => t.textContent)",
+            ),
             E("panel", "!!document.querySelector('#view-study')"),
             E("hash", "location.hash"),
-            key("7", "Digit7", 55),
-            E("seven", "document.querySelector('[role=tab][aria-selected=true]').textContent"),
-            key("6", "Digit6", 54),
-            until("!document.querySelector('#view-ideas').hidden"),
-            E("six", "document.querySelector('#view-ideas h1').textContent"),
+            key("3", "Digit3", 51),
+            E("three", "location.hash"),
+            key("2", "Digit2", 50),
+            until("location.hash === '#brain'"),
+            E("two", "document.querySelector('#view-brain h1').textContent"),
         ],
         init=[STUB, serve(ready(edition="personal"))],
     )
     v = out["by"]
     assert (
-        v["tabs"] == ["Home", "Brain", "Library", "You", "Timeline", "Ideas", "Help"]
+        v["tabs"] == ["Home", "Brain", "Chat", "Needs you", "Wrap-up"]
         and v["panel"] is False
         and v["hash"] == "#home"
     )
-    assert v["seven"] == "Help" and v["six"] == "Ideas and loops"
+    assert (
+        v["three"] == "#home" and v["two"] == "Brain"
+    )  # 3 is no place for this edition; 2 is the Brain
     clean(out)
 
 
@@ -1006,11 +998,6 @@ def test_hostile_text_in_titles_steps_domains_and_loops_renders_as_text(tmp_path
         tmp_path,
         url,
         [
-            *IDEAS,
-            E(
-                "ideas",
-                "[document.querySelectorAll('#view-ideas img, #view-ideas script, #view-ideas a').length, document.querySelector('#bi-loops .brow-ttl').textContent, document.querySelector('#bi-loops .brow-sub').textContent]",
-            ),
             *STUDY,
             E(
                 "study",
@@ -1022,8 +1009,7 @@ def test_hostile_text_in_titles_steps_domains_and_loops_renders_as_text(tmp_path
     )
     v = out["by"]
     assert (
-        v["ideas"] == [0, HOSTILE, HOSTILE]
-        and v["study"][0] == 0
+        v["study"][0] == 0
         and v["study"][1] == HOSTILE
         and v["study"][2].startswith(HOSTILE)
         and v["study"][3] == HOSTILE
@@ -1050,8 +1036,6 @@ def _ready(name, sel):
 R_IDEAS, R_STUDY = _ready("ideas", "#bi-loops"), _ready("study", ".st-tiles")
 NUMBERS = "document.querySelector('.wk-nums summary').click()"
 CASES = [
-    ("ideas", {}, R_IDEAS, None),
-    ("ideas-empty", {"loops": [], "follow_ups": [], "resurface": [], "pages": []}, R_IDEAS, None),
     ("study", {}, R_STUDY, None),
     ("study-numbers", {}, R_STUDY, NUMBERS),
     ("study-first-run", {"today": [], "leeches": [], "first_run": True}, R_STUDY, None),
@@ -1062,7 +1046,7 @@ CASES = [
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 @pytest.mark.parametrize("name, over, ready_js, setup", CASES, ids=[c[0] for c in CASES])
-def test_both_tabs_pass_the_accessibility_harness(
+def test_the_study_tab_passes_the_accessibility_harness(
     tmp_path, live, monkeypatch, name, over, ready_js, setup
 ):
     report = check_a11y(
@@ -1076,18 +1060,13 @@ def test_both_tabs_pass_the_accessibility_harness(
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_snapshot_renders_both_tabs_with_zero_api_requests(tmp_path):
+def test_the_snapshot_renders_the_study_tab_with_zero_api_requests(tmp_path):
     f = _snap(tmp_path, ready(as_of=_now_iso(), day=TODAY), "ideas.html")
     out = run(
         tmp_path,
         f,
         [
             until("!!document.querySelector('#view-home h1')"),
-            *IDEAS,
-            E(
-                "i",
-                "[document.querySelectorAll('#view-ideas .board').length, document.querySelector('#view-ideas h1').textContent]",
-            ),
             *STUDY,
             E(
                 "s",
@@ -1103,22 +1082,15 @@ def test_the_snapshot_renders_both_tabs_with_zero_api_requests(tmp_path):
         init=[STUB],
     )
     v = out["by"]
-    assert (
-        v["i"][0] >= 4
-        and v["i"][1] == "Ideas and loops"
-        and v["s"][0] >= 8
-        and v["s"][1:] == [5, 7]
-        and v["calls"] == []
-        and v["resources"] == []
-    )
+    assert v["s"][0] >= 8 and v["s"][1:] == [5, 7] and v["calls"] == [] and v["resources"] == []
     assert out["errors"] == [] and out["csp"] == []
 
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_snapshot_passes_the_accessibility_harness_on_both_tabs(tmp_path):
+def test_the_snapshot_passes_the_accessibility_harness_on_the_study_tab(tmp_path):
     f = _snap(tmp_path, ready(as_of=_now_iso(), day=TODAY), "a11y.html")
-    for r in (R_IDEAS, R_STUDY):
+    for r in (R_STUDY,):
         report = check_a11y(f, tmp_path, ready_js=r)
         assert report["problems"] == [], (r, report["problems"])
 
@@ -1142,9 +1114,6 @@ def test_screenshots(tmp_path, url):
         f"(() => {{ window.scrollTo(0, 0); const e = {json.dumps(t)} && document.querySelector({json.dumps(t)}); if (e) {{ e.scrollIntoView({{ block: 'start' }}); window.scrollBy(0, -72); }} return 1; }})()"
     )
     states = {
-        "ideas": (ready(), IDEAS, None),
-        "ideas-recent": (ready(), IDEAS, "#bi-recent"),
-        "ideas-empty": (ready(loops=[], follow_ups=[], resurface=[], pages=[]), IDEAS, None),
         "study": (ready(), STUDY, None),
         "study-coming": (ready(), STUDY, "#st-coming"),
         "study-first-run": (ready(today=[], leeches=[], first_run=True), STUDY, None),
@@ -1168,3 +1137,12 @@ def test_screenshots(tmp_path, url):
         out = run(tmp_path, url, steps, init=app(home))
         assert out["errors"] == [], (name, out["errors"])
     clean(out)
+
+
+# Ideas moved to a Home card; its own board tests wait for the card's builder (the Study tab's tests above stay live).
+_MOVED = "Ideas left the dashboard as a tab; the builder of the Home card ports this test"
+for _name in (
+    "test_ideas_has_group_headings_since_and_due_lines_ids_only_prompts_and_hover_lights_the_brain",
+    "test_ideas_empty_boards_say_their_sentences",
+):
+    globals()[_name] = pytest.mark.skip(reason=_MOVED)(globals()[_name])
