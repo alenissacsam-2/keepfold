@@ -1075,9 +1075,11 @@
   },
   "Ask your notes": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
+      "src/chat/Composer.tsx",
       "src/dash/home/QuickChat.tsx"
     ],
     "plural": false
@@ -1398,6 +1400,7 @@
       "src/dash/brain/Outline.tsx",
       "src/dash/store.ts",
       "src/screens/browse.tsx",
+      "src/screens/chat.tsx",
       "src/screens/setup.tsx",
       "src/sections.ts"
     ],
@@ -3551,6 +3554,15 @@
     ],
     "plural": false
   },
+  "Enter sends, Shift Enter breaks the line": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Composer.tsx"
+    ],
+    "plural": false
+  },
   "Enter shows what you saved about it. Esc closes.": {
     "where": [
       "capture"
@@ -3876,6 +3888,15 @@
     ],
     "files": [
       "src/dash/home/Boards.tsx"
+    ],
+    "plural": false
+  },
+  "File": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/chat.tsx"
     ],
     "plural": false
   },
@@ -5589,6 +5610,15 @@
     ],
     "plural": false
   },
+  "Keep as a note": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
   "Keep both": {
     "where": [
       "app"
@@ -6084,6 +6114,15 @@
     ],
     "files": [
       "src/makers.tsx"
+    ],
+    "plural": false
+  },
+  "Kept as a note.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
     ],
     "plural": false
   },
@@ -6830,6 +6869,24 @@
     ],
     "plural": false
   },
+  "Local model, on this computer": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/honest.ts"
+    ],
+    "plural": false
+  },
+  "Local model, plus cloud processing for browsing": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/honest.ts"
+    ],
+    "plural": false
+  },
   "Local, plus {apps}": {
     "where": [
       "app"
@@ -6969,15 +7026,6 @@
     "plural": false
   },
   "Message": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/chat/Composer.tsx"
-    ],
-    "plural": false
-  },
-  "Message Keepfold": {
     "where": [
       "app"
     ],
@@ -7729,6 +7777,15 @@
     ],
     "plural": false
   },
+  "No local model yet": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/honest.ts"
+    ],
+    "plural": false
+  },
   "No models installed yet. Download an Ollama model below, or set one up under Setup, Local model.": {
     "where": [
       "app"
@@ -7871,6 +7928,15 @@
     ],
     "files": [
       "src/screens/llm.tsx"
+    ],
+    "plural": false
+  },
+  "No sources on": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/honest.ts"
     ],
     "plural": false
   },
@@ -8258,11 +8324,13 @@
   },
   "Note": {
     "where": [
+      "app",
       "dash"
     ],
     "files": [
       "src/dash/home/Boards.tsx",
-      "src/dash/search.ts"
+      "src/dash/search.ts",
+      "src/screens/chat.tsx"
     ],
     "plural": false
   },
@@ -8440,6 +8508,15 @@
     ],
     "files": [
       "src/dash/home/Home.tsx"
+    ],
+    "plural": false
+  },
+  "Nothing left this computer": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/chat.tsx"
     ],
     "plural": false
   },
@@ -9379,6 +9456,15 @@
     ],
     "files": [
       "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
+  "Pages this answer used": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/chat.tsx"
     ],
     "plural": false
   },
@@ -10871,33 +10957,6 @@
     ],
     "plural": false
   },
-  "Runs on this computer with {model}. Nothing leaves it.": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/chat/Composer.tsx"
-    ],
-    "plural": false
-  },
-  "Runs on this computer with {model}: LM Studio loads it into memory when you ask (turn it off on the Local model page). Nothing leaves it.": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/chat/Composer.tsx"
-    ],
-    "plural": false
-  },
-  "Runs on this computer. Nothing leaves it.": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/chat/Composer.tsx"
-    ],
-    "plural": false
-  },
   "Runs the whole import on made-up history in a temp folder; your notes folder and browsers are not touched.": {
     "where": [
       "app"
@@ -11147,6 +11206,15 @@
     ],
     "files": [
       "src/chat/Composer.tsx"
+    ],
+    "plural": false
+  },
+  "Saved chat": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/chat.tsx"
     ],
     "plural": false
   },
@@ -12029,6 +12097,15 @@
     ],
     "plural": false
   },
+  "Show the pages": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
   "Show the passage": {
     "where": [
       "app"
@@ -12609,15 +12686,6 @@
     ],
     "files": [
       "src/makers.tsx"
-    ],
-    "plural": false
-  },
-  "Stop": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/chat/Composer.tsx"
     ],
     "plural": false
   },
@@ -13276,6 +13344,15 @@
     "plural": false
   },
   "The model remembers from here": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/chat.tsx"
+    ],
+    "plural": false
+  },
+  "The model runs here; your notes stay here.": {
     "where": [
       "app"
     ],
@@ -15774,7 +15851,8 @@
       "app"
     ],
     "files": [
-      "src/chat/Message.tsx"
+      "src/chat/Message.tsx",
+      "src/chat/honest.ts"
     ],
     "plural": false
   },
@@ -16678,7 +16756,8 @@
       "app"
     ],
     "files": [
-      "src/chat/Message.tsx"
+      "src/chat/Message.tsx",
+      "src/chat/honest.ts"
     ],
     "plural": false
   },
@@ -16848,6 +16927,15 @@
     ],
     "plural": false
   },
+  "private items": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/honest.ts"
+    ],
+    "plural": false
+  },
   "processed {when}": {
     "where": [
       "app"
@@ -16900,6 +16988,15 @@
     ],
     "files": [
       "src/chat/Message.tsx"
+    ],
+    "plural": false
+  },
+  "saved chats": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/chat/honest.ts"
     ],
     "plural": false
   },
@@ -17170,15 +17267,6 @@
       "src/ago.ts",
       "src/capture.ts",
       "src/dash/brain/model.ts"
-    ],
-    "plural": false
-  },
-  "your local model": {
-    "where": [
-      "app"
-    ],
-    "files": [
-      "src/chat/Composer.tsx"
     ],
     "plural": false
   },

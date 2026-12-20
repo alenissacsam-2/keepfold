@@ -1,5 +1,6 @@
 import type { KeyboardEvent } from 'react';
-import { post } from '../actions';
+import { post, egress } from '../actions';
+import { noEgress } from './honest';
 import { api, gone, reopen, T } from '../api';
 import { setRecall } from '../eyes';
 import { confirmDialog, toast } from '../feedback';
@@ -20,7 +21,7 @@ export type Off = { say: string; act?: string; model?: string };
 export type Msg = {
   role: 'user' | 'assistant'; text: string; sources?: Src[]; searched?: Src[]; model?: string; t0?: number; step?: string;
   thinking?: boolean; seconds?: number; done?: boolean; stopped?: boolean; facts?: Facts; coverage?: Coverage; unquoted?: string[];
-  certainty?: string; horizon?: { first?: string; last?: string }; conflicts?: Conflict[]; off?: Off | null;
+  quiet?: boolean; certainty?: string; horizon?: { first?: string; last?: string }; conflicts?: Conflict[]; off?: Off | null;
 };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Facts = any;
@@ -352,6 +353,8 @@ export async function send() {
   } else {
     const keep = m.text || m.stopped;
     cs.set({ busy: null, tail: null, msgs: keep ? [...st().msgs, m] : st().msgs, ...(remembers != null ? { remembers } : {}) });
+    // "Nothing left this computer" is judged from the egress record after the answer, never assumed
+    if (keep) void egress().then((e) => cs.set({ msgs: st().msgs.map((x) => (x === m ? { ...m, quiet: noEgress(e, t0) } : x)) }));
   }
   input()?.focus({ preventScroll: true });
   if (!failed) await reloadChats();

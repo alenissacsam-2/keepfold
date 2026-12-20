@@ -5,7 +5,7 @@ import { Slider } from '@base-ui/react/slider';
 import { Check, ChevronsUpDown, Settings2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { job } from '../actions';
-import Button from '../Button';
+import { Btn } from '../kit';
 import { SavedMark, useSaved } from '../feedback';
 import { t } from '../i18n';
 import { useStore } from '../store';
@@ -142,9 +142,9 @@ function Body({ set }: { set: Settings }) {
         <Check1 id="chat-keep" label={t('Keep chat history')} checked={set.history} onChange={(b) => change('keep', { history: b }, 'chat-keep-label')} mark={mark('keep')} />
         <p className="help">{t('Off: new chats are forgotten when the app stops; nothing is written.')}</p>
       </div>
-      <div className="field"><Button onClick={deleteAll}>{t('Delete all chats')}</Button></div>
+      <div className="field"><Btn onClick={deleteAll}>{t('Delete all chats')}</Btn></div>
       <div className="field">
-        <Button onClick={() => job('/api/chat/eval', {})}>{t('Run Chat test')}</Button>
+        <Btn onClick={() => job('/api/chat/eval', {})}>{t('Run Chat test')}</Btn>
         <p className="help">{t('Asks Chat 40 questions about a made-up notes folder and scores the answers. Your own notes and browsing are not used.')}</p>
         {test && <TestResult j={test} />}
       </div>
@@ -165,7 +165,7 @@ export function ChatSettings() {
         cs.set({ setOpen: o });
       }}
     >
-      <Popover.Trigger className="btn btn-secondary" id="chat-settings">
+      <Popover.Trigger className="k-btn" data-variant="secondary" data-sm="" id="chat-settings">
         <Settings2 size={16} strokeWidth={1.75} aria-hidden="true" />
         {t('Chat settings')}
       </Popover.Trigger>
