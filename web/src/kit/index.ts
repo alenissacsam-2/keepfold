@@ -7,3 +7,4 @@ export { default as Pill } from './Pill';
 export { default as Ring } from './Ring';
 export { default as Seg } from './Seg';
 export { default as Tile } from './Tile';
+export * from './glyphs';

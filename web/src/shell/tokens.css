@@ -1,5 +1,5 @@
-/* Keepfold design tokens: lit from inside. A sky that follows the sun (sky.css, solar.ts), matte cards for what you keep, glass
-   only on what floats (glass.css), one ember light for memory moving. Tailwind v4 reads @theme. Static CSS only: the app CSP has
+/* Keepfold design tokens: lit from inside. A sky that follows the sun (the sky section below, solar.ts), matte cards for what you keep, glass
+   only on what floats (the glass section below), one ember light for memory moving. Tailwind v4 reads @theme. Static CSS only: the app CSP has
    no unsafe-inline, so nothing here is injected at run time. tests/test_web_tokens.py measures the contrast of every pair below.
    The colour names keep their old roles so every screen reads them: kraft is the page ground (the sky's middle stop), sheet is
    the matte card, crease is the hairline, rail is the frame, ink is the text, vermilion is ember as light, vermilion-ink is ember
@@ -130,7 +130,7 @@
 :root {
   /* Glass: floating chrome only (rail, dock, tab bar, menus, sheets, toasts), never content. Tier 1 is a 12 px blur at
      saturate(150%) under a tint of at least 54% behind body text; Tier 2 (Chromium, html.glass-t2) adds SVG refraction;
-     Tier 0 is the solid card (reduced transparency, more contrast, forced colours). glass.css lays it on the layers. */
+     Tier 0 is the solid card (reduced transparency, more contrast, forced colours). the glass section below lays it on the layers. */
   --glass-bg: rgb(255 253 251 / 0.8);
   --glass-edge: rgb(255 255 255 / 0.55);
   --glass-hi: inset 1px 1px 0 rgb(255 255 255 / 0.3), inset -1px -1px 0 rgb(255 255 255 / 0.12); /* the rim */
@@ -140,7 +140,7 @@
   --glass-soft: color-mix(in srgb, var(--color-ink) 40%, var(--color-ink-soft)); /* soft text on glass: ink-soft pulled 40% toward ink, 4.5:1 on any backdrop */
   --glass-scrim: rgb(23 21 28 / 0.26);
   --glass-scrim-blur: blur(3px);
-  /* Sky phases, top to horizon, drawn in OKLCH by sky.css. Text on the raw sky is full ink (star at night) only. */
+  /* Sky phases, top to horizon, drawn in OKLCH by the sky section below. Text on the raw sky is full ink (star at night) only. */
   --sky-dawn-1: #fbf2e9; --sky-dawn-2: #fae5d9; --sky-dawn-3: #fbc4b3;
   --sky-day-1: #f2f7ff; --sky-day-2: #d6e6ff; --sky-day-3: #b9d3ff;
   --sky-dusk-1: #ede3ea; --sky-dusk-2: #cfc6da; --sky-dusk-3: #b0aed2;
@@ -151,6 +151,7 @@
   --on-primary: #ffffff;
   --brain-card: #1c1917;       /* the "your brain grew" tile */
   --cat-1: #00879e; --cat-2: #a07a10; --cat-3: #5a5fb8; --cat-4: #4f8a3c; --cat-5: #9a4c8c; /* teal, ochre, indigo, sage, heather */
+  --brain-1: #6e9bf2; --brain-2: #c49428; --brain-3: #39b3a2; --brain-4: #a08bee; --brain-5: #68ad4a; --brain-6: #d27aa1; /* the six cluster lights on the brain stage, in the mockup's order */
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-7: 32px; --space-8: 40px; --space-9: 56px; --space-10: 72px;
   --hit-min: 40px;
   --brm: 1; /* the squircle multiplier */
@@ -381,7 +382,7 @@ html[data-script="indic"] :is(.vchip, .rc-chip, .life-chip, .life-badge, .sp-bad
 /* ======== The sky (was sky.css) ======== */
 /* The sky: the page ground, four static phase layers cross-faded by opacity alone (solar.ts builds them and sets
    --sky-dawn .. --sky-night, each 0..1, and html[data-sky]). Nothing drifts. Gradients run in OKLCH; the stops
-   are the --sky-* tokens in theme.css. The noise is an inline data: URI, base64 so the snapshot's url() check reads it (the dashboard's CSP has no 'self', so
+   are the --sky-* tokens above. The noise is an inline data: URI, base64 so the snapshot's url() check reads it (the dashboard's CSP has no 'self', so
    never a separate file) on the sky only, never on moving elements. Text on the raw sky is full ink (star at
    night) and nothing softer. The sky runs under the scrollbar gutter (right: -scrollbar width), so a stable gutter shows sky, not canvas. */
 .sky { position: fixed; inset: 0 calc(100% - 100vw) 0 0; z-index: -1; isolation: isolate; overflow: hidden; pointer-events: none; }
@@ -472,7 +473,7 @@ html.glass-t2 { --glass-blur: var(--glass-t2); } /* glass.ts sets --glass-t2: a 
 .t-data { font-stretch: var(--w-data); font-variant-numeric: tabular-nums; font-weight: 560; }
 .t-soft { color: var(--tx2); }
 .t-raw { color: var(--tx); } /* text on the raw sky: full ink, star at night */
-html[data-script="indic"] :is(.t-display, .t-greeting, .t-title, .ks-brand) { letter-spacing: normal; line-height: var(--leading-heading-indic); }
+html[data-script="indic"] :is(.t-display, .t-greeting, .t-title, .ks-brand b) { letter-spacing: normal; line-height: var(--leading-heading-indic); }
 
 /* ======== Page transitions: / and /manage cross-fade (WebView2 follows same-origin navigations); a reduced-motion user gets none ======== */
 @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }

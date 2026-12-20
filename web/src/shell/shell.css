@@ -15,7 +15,8 @@ html:has(.ks-dock) { --ks-bottom: 100px; }
 }
 @supports (corner-shape: squircle) { .ks-side, .ks-dock, .ks-tabs { corner-shape: squircle; } }
 .ks-side[data-folded] { width: 72px; padding-inline: 8px; align-items: center; }
-.ks-brand { display: flex; align-items: center; height: 40px; padding: 0 10px; font-size: 19px; font-stretch: 118%; font-weight: 720; letter-spacing: -0.01em; }
+.ks-brand { display: flex; align-items: center; height: 40px; padding: 0 10px; }
+.ks-brand b { font-size: 19px; font-stretch: 118%; font-weight: 720; letter-spacing: -0.01em; }
 .ks-side[data-folded] .ks-brand { padding: 0; }
 .ks-search {
   box-sizing: border-box; display: flex; align-items: center; gap: 9px; width: 100%; height: 40px; margin-top: 12px; padding: 0 8px 0 12px; border: 0; border-radius: 16px;
@@ -177,7 +178,7 @@ html[data-sky="night"] .ks-tabs, :root[data-theme="dark"] .ks-tabs { --ga: 0.88;
 .set-row svg { color: var(--tx2); flex: none; }
 a.set-row:hover, button.set-row:hover { background: var(--fill); }
 .set-name { flex: 1; }
-.set-line { justify-content: space-between; cursor: default; }
+.set-line { flex-wrap: wrap; justify-content: space-between; padding-block: 6px; cursor: default; }
 .set-line:hover { background: transparent; }
 li + li > .set-row, .set-line, .set-quit { border-top: 1px solid var(--hair); border-radius: 0; }
 
@@ -186,8 +187,9 @@ li + li > .set-row, .set-line, .set-quit { border-top: 1px solid var(--hair); bo
 .ks-state { height: auto; min-height: 34px; padding-block: 6px; white-space: normal; max-width: 60ch; }
 .k-chip-icon { padding: 0; width: 40px; justify-content: center; border-radius: 50%; }
 .ks-date { white-space: nowrap; }
+.ks-acts { display: inline-flex; align-items: center; gap: 8px; }
 .ks-pills { display: flex; align-items: center; gap: 8px; min-width: 0; }
-@media (max-width: 767.98px) { .ks-hero-text h1 { font-size: 2rem; } }
+@media (max-width: 767.98px) { .ks-hero-text h1 { font-size: 2rem; } .ks-pills .k-chip-icon { display: none; } }
 /* a long pill (the privacy pill naming two automatic calls) wraps on a narrow screen instead of pushing the page sideways */
 .ks-top { flex-wrap: wrap; }
 .k-pill { max-width: 100%; }

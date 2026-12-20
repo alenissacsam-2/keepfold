@@ -14,7 +14,7 @@
 .biz-fields .biz-fp { font-family: var(--font-code); }
 @keyframes biz-unfold { from { opacity: 0; transform: translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) { .biz-fields { animation: none; } }
-/* the rail's Business item: grows and fades in or out over 160 ms; Rail.tsx skips the out state under reduced motion */
+/* the rail's Business item: grows and fades in or out over 160 ms; the sidebar skips the out state under reduced motion */
 .rail-biz { display: grid; grid-template-rows: 1fr; animation: biz-in 160ms var(--ease-fold); }
 .rail-biz > * { min-height: 0; }
 .rail-biz[data-out] { grid-template-rows: 0fr; opacity: 0; animation: biz-out 160ms var(--ease-fold); }

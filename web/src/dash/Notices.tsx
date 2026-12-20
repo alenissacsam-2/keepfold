@@ -1,5 +1,5 @@
-import { CircleAlert, Download, Lock, LockOpen } from 'lucide-react';
-import { Btn, Icon, Pill } from '../kit';
+import { CircleAlert, Download, LockOpen } from 'lucide-react';
+import { Btn, Icon, LockGlyph, Pill } from '../kit';
 import Tip from '../Tip';
 import { t } from '../i18n';
 import { useStore } from '../store';
@@ -17,7 +17,7 @@ export function PrivateToggle() {
   return (
     <Tip label={label} side="bottom">
       <button type="button" className="k-chip k-chip-icon" aria-label={label} aria-pressed={priv} data-sound="tap" onClick={() => void setPrivate(!priv)}>
-        <Icon icon={priv ? LockOpen : Lock} size={16} />
+        <Icon icon={priv ? LockOpen : LockGlyph} size={16} />
       </button>
     </Tip>
   );

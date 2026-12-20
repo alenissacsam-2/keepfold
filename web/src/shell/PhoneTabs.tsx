@@ -1,7 +1,6 @@
 import { Dialog } from '@base-ui/react/dialog';
-import { Plus, Search, UserRound } from 'lucide-react';
-import { useState, type MouseEvent } from 'react';
-import { Badge, Icon } from '../kit';
+import { useState, type MouseEvent, type ReactNode } from 'react';
+import { Badge, Icon, PlusGlyph, SearchGlyph, UserGlyph } from '../kit';
 import { t } from '../i18n';
 import QuickCapture from './QuickCapture';
 import { SkyToggle } from './Sidebar';
@@ -17,11 +16,13 @@ type Props = {
   live: boolean;
   /** keeps a thought (POST /api/capture); without it the + is not drawn (the static export has no server) */
   capture?: (text: string) => Promise<void>;
+  /** more controls in the You sheet, beside the sky toggle */
+  extra?: ReactNode;
 };
 
 /** The phone's glass tab bar (under 768 px): Home, Brain, +, Study (Chat in the memory edition) and You. + opens quick
  *  capture; You opens a sheet with the rest of the sidebar. */
-export default function PhoneTabs({ here, edition, current, onNavigate, onSearch, review = 0, live, capture }: Props) {
+export default function PhoneTabs({ here, edition, current, onNavigate, onSearch, review = 0, live, capture, extra }: Props) {
   const [you, setYou] = useState(false);
   const [keep, setKeep] = useState(false);
   const fourth = ITEMS[edition === 'student' ? 'study' : 'chat'];
@@ -46,11 +47,11 @@ export default function PhoneTabs({ here, edition, current, onNavigate, onSearch
         {tab(tabs[0])}
         {tab(tabs[1])}
         {capture && (
-          <button type="button" className="ks-keep" aria-label={t('Keep a thought')} aria-haspopup="dialog" data-sound="tap" onClick={() => setKeep(true)}><Icon icon={Plus} size={22} /></button>
+          <button type="button" className="ks-keep" aria-label={t('Keep a thought')} aria-haspopup="dialog" data-sound="tap" onClick={() => setKeep(true)}><Icon icon={PlusGlyph} size={22} /></button>
         )}
         {tabs[2] && tab(tabs[2])}
         <button type="button" className="ks-tab" aria-haspopup="dialog" aria-expanded={you} aria-current={youOn ? 'true' : undefined} onClick={() => setYou(true)}>
-          <Icon icon={UserRound} size={24} /><span>{t('You')}</span>
+          <Icon icon={UserGlyph} size={24} /><span>{t('You')}</span>
           {review > 0 && <><Badge className="ks-tab-n" aria-hidden="true">{review}</Badge><span className="visually-hidden">{t(', {n} waiting', { n: review })}</span></>}
         </button>
       </nav>
@@ -69,10 +70,10 @@ export default function PhoneTabs({ here, edition, current, onNavigate, onSearch
                 </a>
               ))}
               <button type="button" className="ks-item" onClick={() => { setYou(false); onSearch(); }}>
-                <Icon icon={Search} /><span className="ks-item-label">{t('Search or do')}</span>
+                <Icon icon={SearchGlyph} /><span className="ks-item-label">{t('Search or do')}</span>
               </button>
             </div>
-            <div className="ks-sheet-acts"><SkyToggle /></div>
+            <div className="ks-sheet-acts"><span className="ks-acts"><SkyToggle />{extra}</span></div>
           </Dialog.Popup>
         </Dialog.Portal>
       </Dialog.Root>

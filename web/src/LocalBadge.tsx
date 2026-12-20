@@ -1,5 +1,4 @@
-import { Lock } from 'lucide-react';
-import { Icon } from './kit';
+import { Icon, LockGlyph } from './kit';
 import { t } from './i18n';
 import { egressUi, openEgress } from './EgressDialog';
 import { app } from './state';
@@ -19,7 +18,7 @@ export default function LocalBadge() {
   const on = e.rows.filter((r) => r.on === true && !r.loopback);
   return (
     <button type="button" id="local-badge" className="k-pill k-pill-btn" data-on={on.length > 0} aria-busy={busy || undefined} aria-haspopup="dialog" onClick={openEgress}>
-      <Icon icon={Lock} size={15} />
+      <Icon icon={LockGlyph} size={15} />
       <span id="lb-net">{on.length ? t('Local, plus {apps}', { apps: andList(on.map((r) => EGRESS_ON[r.module ?? ''] || r.dest)) }) : t('Kept on this computer')}</span>
       <span id="lb-apps" className="visually-hidden">{t('Connected AI apps: {n}', { n: Number(e.apps) || 0 })}</span>
     </button>
