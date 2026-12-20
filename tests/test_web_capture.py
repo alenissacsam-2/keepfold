@@ -197,7 +197,7 @@ def test_the_hint_names_what_enter_does_and_the_theme_is_the_apps(tmp_path, url,
     ]
     assert by["addr"] == ["/capture", ""]
     assert by["bg"] == (
-        "rgb(246, 242, 234)" if theme == "day" else "rgb(42, 39, 35)"
+        "rgb(255, 253, 251)" if theme == "day" else "rgb(29, 27, 34)"
     )  # --color-sheet
     assert by["meta"] == ["en", "Quick capture", 1, "Quick capture"]
 
@@ -290,7 +290,7 @@ def test_a_refusal_stays_with_the_torn_glyph_and_the_text_kept(tmp_path, url):
         by["torn"] is True and by["check"] is False and by["state"] == "idle"
     )  # glyph, no happy eyes
     assert (
-        by["ink"] == by["ink0"] and by["ink"] == "rgb(95, 89, 79)"
+        by["ink"] == by["ink0"] and by["ink"] == "rgb(74, 69, 83)"
     )  # errors are not red: the hint keeps its ink-soft
     assert (
         by["posts"] == [["/api/capture", {"text": "//fact: BAD line"}, by["posts"][0][2]]]

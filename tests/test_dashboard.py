@@ -1442,8 +1442,10 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # +6,400 B (1,038,839 measured); the Brain view's dust, rays, callouts, hover card and Memory lens
 # +5,030 B (1,044,105 measured); the stage title, hover tag, full view and phone toolbar
 # +9,504 B (1,053,609 measured); the night look's engine (crisp dust, squares, rays, callouts,
-# motes, haze) merged with that chrome +14,620 B (1,068,229 measured, cap 0.5 % above)
-CODE_CAP = 1_073_600
+# motes, haze) merged with that chrome +14,620 B (1,068,229 measured); the sky (solar altitude,
+# four layers, inline noise), the glass tiers and the new tokens +9,900 B (1,078,113 measured,
+# cap 0.5 % above)
+CODE_CAP = 1_083_600
 SNAPSHOT_CAP = 1_350_000
 
 
@@ -1463,8 +1465,9 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # The Galaxy view switch: +9,800 B of dash code (1,616,989 measured); the Galaxy's look +6,400 B
 # (1,629,794); the Brain view's sharpening and its Hindi strings +6,300 B (1,636,235 measured);
 # the title serif (inlined, +29,500 B) and the full view's strings and code (1,676,831 measured);
-# the night look's engine merged (1,691,451 measured, cap 0.5 % above).
-HI_SNAPSHOT_CAP = 1_700_000
+# the night look's engine merged (1,691,451 measured); the sky and the glass tiers (1,701,335
+# measured, cap 0.5 % above).
+HI_SNAPSHOT_CAP = 1_709_900
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):

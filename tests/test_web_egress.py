@@ -823,16 +823,16 @@ def test_the_sheet_sizes_scrolls_unfolds_from_the_top_folds_up_and_is_a_full_scr
     assert (
         d["w"] == 640
         and d["h"] <= 600 * 0.85 + 1
-        and d["radius"] == "24px"
+        and d["radius"] in ("28px", "56px")  # the sheet radius, doubled where the squircle exists
         and d["shadow"]
         and d["bodyScroll"]
         and d["bodyOverflow"] == "auto"
     )
-    # the vellum glass: a 26 % ink scrim with a 3 px frost, the sheet 84 % paper under blur(24px) saturate(1.2)
+    # the glass: a 26 % ink scrim with a 3 px frost, the sheet 80 % card under the SVG refraction (Chromium) and blur(12px) saturate(150%)
     assert (
-        d["scrim"] == "rgba(27, 25, 23, 0.26)"
+        d["scrim"] == "rgba(23, 21, 28, 0.26)"
         and d["frost"] == "blur(3px)"
-        and d["glass"] == ["blur(24px) saturate(1.2)", "rgba(243, 239, 230, 0.84)"]
+        and d["glass"] == ['url("#kf-glass") blur(12px) saturate(1.5)', "rgba(255, 253, 251, 0.8)"]
     )
     assert d["focus"] == "st-sheet-close" and d["role"] == "dialog" and d["label"]
     assert v[3] is not None and v[3] < 1  # folding up (scaleY heading to 0)

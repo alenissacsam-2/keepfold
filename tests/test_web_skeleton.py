@@ -183,7 +183,9 @@ def test_the_build_is_fixed_names_plus_hashed_fonts_with_no_inline_code():
     ]
     css = (WEB / "next.css").read_text(encoding="utf-8")
     assert sorted(re.findall(r"url\(\./fonts/([^)]+)\)", css)) == fonts
-    assert len(re.findall(r"url\(", css)) == 5  # no other url, no data: font
+    # five fonts, no other url, no data: font; one data: image, the sky's inline noise tile
+    assert len(re.findall(r"url\((?!data:)", css)) == 5
+    assert re.findall(r"url\(data:[\w/+;]+,", css) == ["url(data:image/svg+xml;base64,"]
     html = (WEB / "index.html").read_text(encoding="utf-8")
     assert re.findall(r"<script\b[^>]*>", html) == [
         '<script type="application/json" id="strings">',  # The language table, data not code
@@ -280,7 +282,7 @@ def test_the_bundle_has_no_eval_and_no_url_that_could_be_fetched():
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_the_page_mounts_under_the_app_csp_and_renders_the_status_field(tmp_path, live):
-    out = _page(tmp_path, f"http://127.0.0.1:{live.port}/manage?t={live.token}")
+    out = _page(tmp_path, f"http://127.0.0.1:{live.port}/manage?t={live.token}&sky=day")
     assert out["errors"] == [] and out["csp"] == []
     assert out["main"]["status"] == 200
     sent = {k.lower(): v for k, v in out["main"]["headers"].items()}
@@ -292,9 +294,9 @@ def test_the_page_mounts_under_the_app_csp_and_renders_the_status_field(tmp_path
     assert out["styleEls"] == 0
     # the tokens applied: field ground, a sheet in paper, ink text, Mona Sans first in the stack
     assert (out["ground"], out["sheet"], out["ink"]) == (
-        "rgb(221, 214, 201)",
-        "rgb(246, 242, 234)",
-        "rgb(20, 20, 20)",
+        "rgb(214, 230, 255)",  # the day sky's ground (the run loads at ?sky=day)
+        "rgb(255, 253, 251)",
+        "rgb(23, 21, 28)",
     )
     assert out["family"].startswith('"Mona Sans"') and out["fontCheck"] is True
     # Latin is on screen, so only its file came, from this origin; Indic files wait for their script

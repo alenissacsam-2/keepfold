@@ -2260,7 +2260,7 @@ def test_review_and_tonight_draw_the_night_cards_as_text_in_both_themes(
     )
     assert n["night"][:2] == ["Filed 140 chats", "Linked 12 chats to pages"]
     # the Night shift card is an IndexCard (d/tonight.png): paper is --color-sheet in each theme (moved the page's boards from --color-slip to it)
-    assert n["bg"] == ("rgb(42, 39, 35)" if theme == "dark" else "rgb(246, 242, 234)")
+    assert n["bg"] == ("rgb(29, 27, 34)" if theme == "dark" else "rgb(255, 253, 251)")
     clean(out)
 
 

@@ -523,44 +523,25 @@ SETTLE_DARK, SETTLE_LIGHT = _settle(True), _settle(False)
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_theme_uses_one_key_reads_the_legacy_key_and_follows_the_system_until_chosen(tmp_path, url):
-    # (a media change reaches the page a moment later on a loaded machine: each wait is an until)
+def test_theme_uses_one_key_reads_the_legacy_key_and_follows_the_sky_until_chosen(tmp_path, url):
+    # the run loads at ?sky=day, so System is the day sky; the device's own dark setting does not decide
     bg = "getComputedStyle(document.body).backgroundColor"
-    scheme = lambda v: {"op": "media", "features": [{"name": "prefers-color-scheme", "value": v}]}  # noqa: E731
+    toggle = ".rail-btn[aria-label*=theme]"
     out = run_page(
         tmp_path,
         url + "#status",
         [
             READY,
             ev("[document.documentElement.dataset.theme || null, " + bg + "]"),
-            scheme("dark"),
-            SETTLE_DARK,
-            {
-                "op": "until",
-                "js": "document.querySelector('.rail-btn[aria-label*=theme]').getAttribute('aria-label') === 'Switch to the day theme'",
-                "ms": 8000,
-                "skip": True,
-            },
-            ev(
-                "[document.documentElement.dataset.theme || null, "
-                + bg
-                + ", document.querySelector('.rail-btn[aria-label*=theme]').getAttribute('aria-label')]"
-            ),
-            scheme("light"),
-            SETTLE_LIGHT,
-            wait(300),
-            ev(bg),
-            click(".rail-btn[aria-label*=theme]"),
+            click(toggle),
             wait(400),
             ev(
                 "[document.documentElement.dataset.theme, localStorage.getItem('keepfold-theme'), localStorage.getItem('keepfold-app-theme'), "
                 + bg
-                + "]"
+                + ", document.querySelector('"
+                + toggle
+                + "').getAttribute('aria-label')]"
             ),
-            scheme("dark"),
-            SETTLE_DARK,
-            wait(300),
-            ev(bg),  # chosen: the system no longer decides
             # the legacy key is read, never written
             {
                 "op": "eval",
@@ -568,34 +549,32 @@ def test_theme_uses_one_key_reads_the_legacy_key_and_follows_the_system_until_ch
             },
             {"op": "reload"},
             READY,
-            scheme("light"),
-            SETTLE_LIGHT,
             ev(
                 "[document.documentElement.dataset.theme, localStorage.getItem('keepfold-theme'), localStorage.getItem('keepfold-app-theme'), "
                 + bg
                 + "]"
             ),
-            click(".rail-btn[aria-label*=theme]"),
+            click(toggle),
             wait(400),
             ev("[document.documentElement.dataset.theme, localStorage.getItem('keepfold-theme')]"),
         ],
         init=[STUB],
     )
     v = out["vals"]
-    assert v[1] == [None, "rgb(221, 214, 201)"]
-    assert (
-        v[2][0] is None and v[2][1] == "rgb(27, 25, 23)" and v[2][2] == "Switch to the day theme"
-    )  # the system, live
-    assert v[3] == "rgb(221, 214, 201)"
-    assert v[4] == [
+    day_bg, night_bg = (
+        "rgb(214, 230, 255)",
+        "rgb(26, 25, 32)",
+    )  # the sky's ground at day and at night
+    assert v[1] == [None, day_bg]  # System: no data-theme, the sky decides
+    assert v[2] == [
         "dark",
         "night",
         None,
-        "rgb(27, 25, 23)",
+        night_bg,
+        "Switch to the day theme",
     ]  # one key; data-theme only once chosen
-    assert v[5] == "rgb(27, 25, 23)"
-    assert v[8] == ["dark", None, "night", "rgb(27, 25, 23)"]  # the legacy key is read, not written
-    assert v[9] == ["light", "day"]
+    assert v[5] == ["dark", None, "night", night_bg]  # the legacy key is read, not written
+    assert v[6] == ["light", "day"]
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 
@@ -979,7 +958,7 @@ def test_the_job_line_shows_running_stepped_ended_and_failed_jobs_from_the_job_r
         and v[13]["torn"] is True
     )
     assert v[14] == ["No network."]  # shown once, by the toast
-    assert v[15].startswith("rgb(20, 20, 20)")  # ink, never red
+    assert v[15].startswith("rgb(23, 21, 28)")  # ink, never red
     assert v[18] == "Indexing your notes: stopped: needs the search model"
     assert v[20] == [1, True]
     assert v[21][0] == "Wait: Importing new history is still running."  # the refusal, as an alert
@@ -1762,7 +1741,7 @@ def test_the_paper_primitives_have_their_anatomy_and_the_glass_stays_on_floating
     assert (
         p["head"] == "QA76.9 .G7"
         and p["rule"] == "1px"
-        and p["radius"] == "5px"
+        and p["radius"] in ("24px", "48px")  # the card radius; doubled where the squircle exists
         and p["notch"] == ["12px", "12px", "50%"]
     )
     assert p["date"][:4] == ["12 Dec", "14px", "560", "tabular-nums"] and p["date"][4:] == [
@@ -1775,22 +1754,23 @@ def test_the_paper_primitives_have_their_anatomy_and_the_glass_stays_on_floating
         "slip-d",
     ]  # the title, then the call number, then the date at the right
     assert (
-        p["dot"] == ["true", "7px", "7px", "rgb(180, 50, 26)"]
+        p["dot"] == ["true", "7px", "7px", "rgb(186, 78, 54)"]
         and p["dotText"] == "4 cards from Claude arrived today"
-    )  # vermilion-ink on greige
+    )  # ember as words (the page runs at ?sky=day, a light sky)
     assert p["drawer"] == ["Needs you", "2", True, "cabinet"]
-    blur = "blur(24px) saturate(1.2)"
-    assert page_toast["toast"][0] == blur and page_toast["toast"][1] == "rgba(243, 239, 230, 0.84)"
+    # Tier 2 in a Chromium: the SVG refraction, then the 12 px blur at saturate(150%) under an 80 % card tint
+    blur = 'url("#kf-glass") blur(12px) saturate(1.5)'
+    assert page_toast["toast"][0] == blur and page_toast["toast"][1] == "rgba(255, 253, 251, 0.8)"
     assert (
         page_toast["rail"][0] == "none" and page_toast["card"][0] == "none"
     )  # no glass on the frame or on a card
     # the layer budget (fix a): under a scrim the toast stops blurring and its tint goes solid; fix b: only opacity and transform move
     assert (
         over["sheet"][0] == blur
-        and over["sheet"][1] == "rgba(243, 239, 230, 0.84)"
+        and over["sheet"][1] == "rgba(255, 253, 251, 0.8)"
         and over["scrim"][0] == "blur(3px)"
     )
-    assert over["toast"][0] == "none" and over["toast"][1] == "rgb(246, 242, 234)"
+    assert over["toast"][0] == "none" and over["toast"][1] == "rgb(255, 253, 251)"
     assert "filter" not in over["sheet"][2] and "filter" not in over["toast"][2]
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
@@ -1868,8 +1848,8 @@ def test_the_theme_color_metas_the_motion_durations_and_the_text_wrap_are_in_the
     )
     assert "h1, h2, h3 { text-wrap: balance; }" in theme and "p { text-wrap: pretty; }" in theme
     assert (
-        theme.count("--glass-bg: rgb(59 55 50 / 0.86)") == 2
-        and theme.count("--color-ink-soft: #c8c1b4") == 2
+        theme.count("--glass-bg: rgb(29 27 34 / 0.8)") == 2
+        and theme.count("--color-ink-soft: #a9a5b6") == 2
     )
     assert not re.search(
         r"--ease-spring",

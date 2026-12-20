@@ -1,8 +1,9 @@
 # ruff: noqa: E501
-"""P2-1: the design tokens in web/src/theme.css (pure Python, no browser). Parses the custom
-properties and measures WCAG 2.x contrast for every pair in redesign/DIRECTION.md's palette table
-plus its dark-theme sentence: text pairs at least 4.5, non-text pairs (borders, vermilion as a
-mark, data colours) at least 3. Also: the two dark blocks hold identical values, forced-colors maps
+"""The design tokens in web/src/theme.css (pure Python, no browser). Parses the custom properties
+and measures WCAG 2.x contrast for every pair in the redesign's palette (DESIGN.md: ink on the sky and
+cards, soft inks on cards, ember text on cards, white on the primary fill) in the light set, on each
+sky phase's ground, and in the night set: text pairs at least 4.5, non-text pairs (borders, ember as a
+mark, data colours) at least 3. Also: the two night blocks hold identical values, forced-colors maps
 the tokens to system colours, prefers-contrast raises soft text and borders, and crease is never a
 text colour."""
 
@@ -45,7 +46,9 @@ def _blocks(css: str) -> list[tuple[tuple[str, ...], str, dict[str, str]]]:
 
 def _find(selector: str, *at: str) -> dict[str, str]:
     hits = [
-        d for a, s, d in _blocks(THEME.read_text(encoding="utf-8")) if s == selector and a == at
+        d
+        for a, s, d in _blocks(THEME.read_text(encoding="utf-8"))
+        if re.sub(r"\s+", " ", s) == selector and a == at
     ]
     assert len(hits) == 1, (selector, at, len(hits))
     return hits[0]
@@ -55,9 +58,18 @@ def _colors(d: dict[str, str]) -> dict[str, str]:
     return {k[len("--color-") :]: v for k, v in d.items() if k.startswith("--color-")}
 
 
+NIGHT_SELECTOR = ':root[data-sky="night"], :root[data-theme="dark"]'
 LIGHT = _colors(_find("@theme static"))
-DARK = {**LIGHT, **_colors(_find(':root[data-theme="dark"]'))}
-SYSTEM_DARK = _find(':root:not([data-theme="light"])', "@media (prefers-color-scheme: dark)")
+DARK = {**LIGHT, **_colors(_find(NIGHT_SELECTOR))}
+SYSTEM_DARK = _find(
+    ':root:not([data-theme="light"])', "@media (prefers-color-scheme: dark) and (scripting: none)"
+)
+# the page ground per light phase: the sky's middle stop (dawn is the default in @theme)
+GROUND = {
+    "dawn": LIGHT["kraft"],
+    "day": _find(':root[data-sky="day"]')["--color-kraft"],
+    "dusk": _find(':root[data-sky="dusk"]')["--color-kraft"],
+}
 DATA = [f"data-{i}" for i in range(1, 9)]
 
 
@@ -99,39 +111,42 @@ def test_apca_known_values():  # the published reference values
     assert apca("#888888", "#ffffff") == pytest.approx(63.06, abs=0.05)
 
 
-# (theme, token, on, the minimum, the ratio DIRECTION.md states or None): 4.5 text, 3 non-text
+# (theme, token, on, the minimum, the ratio the build brief states or None): 4.5 text, 3 non-text
 TEXT, MARK = 4.5, 3.0
 PAIRS = [
-    ("light", "ink", "kraft", TEXT, 12.75),
-    ("light", "ink", "sheet", TEXT, 16.5),
-    ("light", "eye", "ink", TEXT, 16.5),
-    ("light", "ink-soft", "sheet", TEXT, 6.21),
-    ("light", "ink-soft", "kraft", TEXT, 4.8),
-    ("light", "edge", "sheet", MARK, 4.78),
-    ("light", "edge", "kraft", MARK, 3.70),
-    ("light", "vermilion", "sheet", MARK, 3.60),
-    ("light", "vermilion", "ink", MARK, 4.58),
-    ("light", "vermilion-ink", "sheet", TEXT, 5.51),
-    ("light", "vermilion-ink", "slip", TEXT, 5.36),
+    ("light", "ink", "sheet", TEXT, 17.83),
+    ("light", "eye", "ink", TEXT, 16.28),
+    ("light", "ink-soft", "sheet", TEXT, 9.13),
+    ("light", "ink-faint", "sheet", TEXT, 5.29),
+    ("light", "edge", "sheet", MARK, None),
+    ("light", "vermilion", "sheet", MARK, 3.04),
+    ("light", "vermilion", "ink", MARK, 5.86),
+    ("light", "vermilion-ink", "sheet", TEXT, 4.89),
+    ("light", "vermilion-ink", "slip", TEXT, 4.69),
     ("light", "rail-text", "rail", TEXT, 16.5),
-    ("dark", "ink", "kraft", TEXT, 14.89),
-    ("dark", "ink", "sheet", TEXT, 12.62),
-    ("dark", "ink-soft", "kraft", TEXT, 9.80),
-    ("dark", "ink-soft", "sheet", TEXT, 8.31),
-    ("dark", "edge", "kraft", MARK, 4.69),
-    ("dark", "edge", "sheet", MARK, 3.97),
-    ("dark", "vermilion", "kraft", TEXT, 5.38),
-    ("dark", "vermilion", "sheet", TEXT, 4.56),
-    ("dark", "vermilion-ink", "kraft", TEXT, 9.27),
-    ("dark", "vermilion-ink", "sheet", TEXT, 7.86),
-    ("dark", "eye", "ink", TEXT, 15.65),
+    ("dark", "ink", "sheet", TEXT, 15.33),
+    ("dark", "ink-soft", "sheet", TEXT, 7.10),
+    ("dark", "ink-faint", "sheet", TEXT, 6.10),
+    ("dark", "edge", "sheet", MARK, None),
+    ("dark", "vermilion", "sheet", TEXT, None),
+    ("dark", "vermilion-ink", "sheet", TEXT, 6.63),
+    ("dark", "eye", "ink", TEXT, 16.28),
     ("dark", "rail-text", "rail", TEXT, 16.62),
 ]
-# the soft-text tokens (dashboard tokens.css used to override them): stated None, the gates alone
-PAIRS += [(t, "ink-2", on, TEXT, None) for t in ("light", "dark") for on in ("kraft", "sheet")]
+# the ground: ink on every sky, soft ink on it too (the existing screens still set soft text there), the border on it
+PAIRS += [
+    (t, tok, "kraft", TEXT, None) for t in ("light", "dark") for tok in ("ink", "ink-2", "ink-soft")
+]
+PAIRS += [("light", "edge", "kraft", MARK, None), ("dark", "edge", "kraft", MARK, None)]
+PAIRS += [
+    ("dark", "vermilion", "kraft", TEXT, None),
+    ("dark", "vermilion-ink", "kraft", TEXT, None),
+]
+# the soft-text tokens: stated None, the gates alone
+PAIRS += [(t, "ink-2", "sheet", TEXT, None) for t in ("light", "dark")]
 PAIRS += [(t, "rail-text-2", "rail", TEXT, None) for t in ("light", "dark")]
 PAIRS += [("light", "ink-soft", "slip", TEXT, None), ("dark", "ink-soft", "slip", TEXT, None)]
-# data colours are marks: on the paper (sheet, kraft) in light, on the ground and the sheet in dark
+# data colours are marks: on the card and the ground in both themes
 PAIRS += [("light", d, on, MARK, None) for d in DATA for on in ("sheet", "kraft")]
 PAIRS += [("dark", d, on, MARK, None) for d in DATA for on in ("kraft", "sheet")]
 
@@ -147,9 +162,35 @@ def test_every_palette_pair_meets_its_minimum(theme, token, on, minimum, stated)
         )
 
 
-# vermilion is only ever a mark (the new-today dot, the mascot flap; no CSS sets it as a text colour). Dark WCAG keeps the 4.5 above;
-# its APCA floor is the non-text 30, because the Lc 60 colour would be the pale vermilion-ink and the flap would stop being vermilion.
+# vermilion (ember as light) is only ever a mark (the new-today dot, the mascot flap, glows; no CSS sets it as a text colour). Its APCA
+# floor is the non-text 30, because the Lc 60 colour would be the words-on-cards ember and the glow would stop being the light.
 VERMILION_IS_A_MARK = {("dark", "vermilion")}
+# the soft inks and ember-as-words are secondary text (meta lines, captions, small ember words): night's star-soft is Lc 52.6 on the card
+SECONDARY_ROLES = {"ink-soft", "ink-faint", "vermilion-ink", "rail-text-2"}
+
+
+@pytest.mark.parametrize("phase", ["day", "dusk"])
+@pytest.mark.parametrize(
+    "token,minimum", [("ink", TEXT), ("ink-2", TEXT), ("ink-soft", TEXT), ("edge", MARK)]
+)
+def test_the_ink_and_the_border_hold_on_every_light_skys_ground(phase, token, minimum):
+    assert ratio(LIGHT[token], GROUND[phase]) >= minimum, (phase, token)
+
+
+def test_the_primary_button_is_white_on_ember_text_and_ember_never_carries_white():
+    root = _find(":root")
+    assert root["--primary"] == LIGHT["vermilion-ink"] and root["--on-primary"] == "#ffffff"
+    assert (
+        ratio("#ffffff", root["--primary"]) >= TEXT and ratio("#ffffff", LIGHT["vermilion"]) < TEXT
+    )
+
+
+def test_the_five_minerals_hold_in_fixed_order_on_the_card_in_both_themes():
+    root = _find(":root")
+    minerals = [root[f"--cat-{i}"] for i in range(1, 6)]
+    assert minerals == ["#00879e", "#a07a10", "#5a5fb8", "#4f8a3c", "#9a4c8c"]
+    for card in (LIGHT["sheet"], DARK["sheet"]):
+        assert all(ratio(m, card) >= MARK for m in minerals)
 
 
 @pytest.mark.parametrize("theme,token,on,minimum,stated", PAIRS)
@@ -158,6 +199,8 @@ def test_every_palette_pair_meets_apca(theme, token, on, minimum, stated):
     colors = LIGHT if theme == "light" else DARK
     lc = abs(apca(colors[token], colors[on]))
     floor = 30 if minimum == MARK or (theme, token) in VERMILION_IS_A_MARK else 60
+    if token in SECONDARY_ROLES:
+        floor = 45  # DESIGN.md fixes these hexes; WCAG 4.5 above is their gate, APCA's "other text" 45 here
     assert lc >= floor, f"{theme} {token} on {on}: Lc {lc:.1f} < {floor}"
 
 
@@ -199,7 +242,7 @@ def test_crease_is_a_fold_line_so_it_is_not_text_contrast_and_never_a_text_colou
 
 
 def test_the_two_dark_blocks_hold_identical_values():
-    explicit = _find(':root[data-theme="dark"]')
+    explicit = _find(NIGHT_SELECTOR)
     assert explicit == SYSTEM_DARK
     assert set(_colors(explicit)) == set(LIGHT) - {"stage"}  # every token but the stage is themed
     assert explicit["color-scheme"] == "dark" and _find(":root")["color-scheme"] == "light"
@@ -211,6 +254,7 @@ def test_more_contrast_raises_soft_text_and_borders_in_both_themes():
     assert d == {
         "--color-ink-2": "var(--color-ink)",
         "--color-ink-soft": "var(--color-ink)",
+        "--color-ink-faint": "var(--color-ink)",
         "--color-edge": "var(--color-ink)",
         "--color-crease": "var(--color-edge)",
     }

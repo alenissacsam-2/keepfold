@@ -126,7 +126,15 @@ new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
   const mouse = (type, x, y, extra) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1, ...extra });
   const key = (type, s) => send('Input.dispatchKeyEvent', { type, key: s.key, code: s.code || s.key, windowsVirtualKeyCode: s.vk || 0,
     text: type === 'keyDown' && s.key.length === 1 ? s.key : undefined, modifiers: s.mod || 0 });
+  // The sky follows the sun, so the clock would pick the theme: every page loads with ?sky= set from cfg.scheme (day for light,
+  // night for dark) unless the URL already asks for one, and a test sees the same colours at any hour.
+  const skied = (url) => {
+    const u = new URL(url);
+    if (!u.searchParams.has('sky')) u.searchParams.set('sky', cfg.scheme === 'dark' ? 'night' : 'day');
+    return u.href;
+  };
   async function load(url) {
+    url = skied(url);
     const loaded = new Promise((r) => once.push((m) => (m.method === 'Page.loadEventFired' || m.method === 'Page.navigatedWithinDocument') && (r(), true)));
     await send('Page.navigate', { url });
     await loaded;
@@ -150,7 +158,13 @@ new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
       case 'reload': { const l = new Promise((r) => once.push((m) => m.method === 'Page.loadEventFired' && (r(), true))); await send('Page.reload'); await l; break; }
       case 'useragent': await send('Emulation.setUserAgentOverride', { userAgent: s.ua, platform: s.platform || '' }); break; // another computer, from here on
       case 'viewport': await view(s.w, s.h); break;
-      case 'media': await media([...s.features, ...NEUTRAL.filter((f) => !s.features.some((g) => g.name === f.name))]); break;
+      case 'media': {
+        await media([...s.features, ...NEUTRAL.filter((f) => !s.features.some((g) => g.name === f.name))]);
+        // a dark or light device in a test stands for a night or a day sky: the page follows the sun, not the device's setting
+        const scheme = s.features.find((f) => f.name === 'prefers-color-scheme');
+        if (scheme) await ev(`document.documentElement.dataset.sky = ${JSON.stringify(scheme.value === 'dark' ? 'night' : 'day')}`);
+        break;
+      }
       case 'click': {
         // hovering can move things (a hover transition, a list's scroll arrow): measure again once the pointer is there
         let [x, y] = await centre(s.sel); await mouse('mouseMoved', x, y, { button: 'none', clickCount: 0 });
