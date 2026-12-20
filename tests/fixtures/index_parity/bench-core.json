@@ -43,12 +43,15 @@
 "cover-phon:innale njan enthokke kandu": [],
 "cover-phon:internship certificate mail la eppadi ketkanum": [],
 "cover-phon:jarime dirkarde ketabkhane markazi chand hast": [],
+"cover-phon:kangla thabal chongba": [],
 "cover-phon:kit chakar phteas kanit vithyea chun thngai chan": [],
 "cover-phon:kottu hadaddi bittara kiyak kadala dammada": [],
 "cover-phon:library book return korar last date kobe": [],
+"cover-phon:loktak bus ticket": [],
 "cover-phon:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
 "cover-phon:mapishi ya pilau na kachumbari": [],
 "cover-phon:marina beach ku saturday poga plan": [],
+"cover-phon:mes bakaya tarik": [],
 "cover-phon:mobile shop ma part time job nu timing ane salary": [],
 "cover-phon:model memorises the training data and fails on new data": [],
 "cover-phon:my most recent mock interview": [],
@@ -151,11 +154,15 @@
 "cover-phon:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍": [],
 "cover-phon:ហាងនំបញ្ចុកមុខសាលាបិទម៉ោងប៉ុន្មាន": [],
 "cover-phon:ហាត់និយាយអង់គ្លេសឱ្យចេះដោយរបៀបណា": [],
+"cover-phon:ᱥᱟᱭᱠᱮᱞ ᱯᱟᱱᱪᱟᱨ ᱨᱩᱯᱭᱟ": [],
+"cover-phon:ᱥᱠᱚᱞᱟᱨᱥᱤᱯ ᱯᱷᱚᱨᱢ ᱨᱮ ᱪᱮᱫ ᱠᱟᱜᱚᱡ": [],
 "cover-phon:我怎么用动态规划求背包问题": [],
 "cover-phon:数据结构": [],
 "cover-phon:數據庫索引": [],
 "cover-phon:缓存穿透": [],
 "cover-phon:虚拟内存缺页是怎么回事": [],
+"cover-phon:ꯂꯥꯏꯕ꯭ꯔꯦꯔꯤ ꯀꯥꯔꯗꯗꯥ ꯀꯔꯤ ꯂꯩ": [],
+"cover-phon:ꯃꯥꯔꯆ 2025 ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ ꯀꯌꯥ ꯅꯤ": [],
 "cover:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai": [],
 "cover:Goa trip ka budget kitna lagega": [],
 "cover:June 2025 ch tractor di service bare ki likhiya si": [],
@@ -198,12 +205,15 @@
 "cover:innale njan enthokke kandu": [],
 "cover:internship certificate mail la eppadi ketkanum": [],
 "cover:jarime dirkarde ketabkhane markazi chand hast": [],
+"cover:kangla thabal chongba": [],
 "cover:kit chakar phteas kanit vithyea chun thngai chan": [],
 "cover:kottu hadaddi bittara kiyak kadala dammada": [],
 "cover:library book return korar last date kobe": [],
+"cover:loktak bus ticket": [],
 "cover:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
 "cover:mapishi ya pilau na kachumbari": [],
 "cover:marina beach ku saturday poga plan": [],
+"cover:mes bakaya tarik": [],
 "cover:mobile shop ma part time job nu timing ane salary": [],
 "cover:model memorises the training data and fails on new data": [],
 "cover:my most recent mock interview": [],
@@ -306,11 +316,15 @@
 "cover:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍": [],
 "cover:ហាងនំបញ្ចុកមុខសាលាបិទម៉ោងប៉ុន្មាន": [],
 "cover:ហាត់និយាយអង់គ្លេសឱ្យចេះដោយរបៀបណា": [],
+"cover:ᱥᱟᱭᱠᱮᱞ ᱯᱟᱱᱪᱟᱨ ᱨᱩᱯᱭᱟ": [],
+"cover:ᱥᱠᱚᱞᱟᱨᱥᱤᱯ ᱯᱷᱚᱨᱢ ᱨᱮ ᱪᱮᱫ ᱠᱟᱜᱚᱡ": [],
 "cover:我怎么用动态规划求背包问题": [],
 "cover:数据结构": [],
 "cover:數據庫索引": [],
 "cover:缓存穿透": [],
 "cover:虚拟内存缺页是怎么回事": [],
+"cover:ꯂꯥꯏꯕ꯭ꯔꯦꯔꯤ ꯀꯥꯔꯗꯗꯥ ꯀꯔꯤ ꯂꯩ": [],
+"cover:ꯃꯥꯔꯆ 2025 ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ ꯀꯌꯥ ꯅꯤ": [],
 "edges:about": [],
 "edges:c-as-003": [],
 "edges:c-bn-002": [],
@@ -326,14 +340,15 @@
 "edges:c-kok-003": [],
 "edges:c-ml-002": [],
 "edges:c-ml-009": [],
-"edges:c-mr-001": [],
-"edges:c-my-004": [],
-"edges:c-or-003": [],
-"edges:c-si-002": [],
-"edges:c-ta-001": [],
-"edges:c-te-004": [],
-"edges:c-ur-003": [],
-"edges:c-zh-002": [],
+"edges:c-mni-001": [],
+"edges:c-mr-004": [],
+"edges:c-ne-003": [],
+"edges:c-pa-002": [],
+"edges:c-si-001": [],
+"edges:c-sw-004": [],
+"edges:c-te-003": [],
+"edges:c-ur-002": [],
+"edges:c-zh-001": [],
 "edges:health": [],
 "edges:hush": [],
 "edges:hush-c1": [],
@@ -341,88 +356,93 @@
 "edges:hush.slip": [],
 "edges:hush.sub": [],
 "edges:links-to-me": [],
-"edges:n-ar-003": [],
-"edges:n-ar-010": [],
-"edges:n-ar-017": [],
-"edges:n-as-006": [],
-"edges:n-as-013": [],
-"edges:n-bho-002": [],
-"edges:n-bho-009": [],
-"edges:n-bho-016": [],
-"edges:n-bn-007": [],
-"edges:n-bn-014": [],
-"edges:n-en-003": [],
-"edges:n-en-010": [],
-"edges:n-en-017": [],
-"edges:n-en-024": [],
-"edges:n-en-031": [],
-"edges:n-en-038": [],
-"edges:n-en-045": [],
-"edges:n-en-052": [],
-"edges:n-en-059": [],
-"edges:n-en-id-01": [],
-"edges:n-en-pa-01": [],
-"edges:n-en-vi-01": [],
-"edges:n-fa-007": [],
-"edges:n-fa-014": [],
-"edges:n-gu-005": [],
-"edges:n-gu-012": [],
-"edges:n-hi-001": [],
-"edges:n-hi-008": [],
-"edges:n-hi-015": [],
-"edges:n-hi-022": [],
-"edges:n-hi-029": [],
-"edges:n-hi-ur-02": [],
-"edges:n-id-007": [],
-"edges:n-id-014": [],
-"edges:n-id-aff-005": [],
-"edges:n-km-002": [],
-"edges:n-km-009": [],
-"edges:n-km-016": [],
-"edges:n-kn-007": [],
-"edges:n-kn-014": [],
-"edges:n-kok-003": [],
-"edges:n-kok-010": [],
-"edges:n-mai-001": [],
-"edges:n-mai-008": [],
-"edges:n-mai-015": [],
-"edges:n-ml-006": [],
-"edges:n-ml-013": [],
-"edges:n-ml-020": [],
-"edges:n-ml-027": [],
-"edges:n-mr-004": [],
-"edges:n-mr-011": [],
-"edges:n-mr-r02": [],
-"edges:n-my-007": [],
-"edges:n-my-014": [],
-"edges:n-ne-005": [],
-"edges:n-ne-012": [],
-"edges:n-or-001": [],
-"edges:n-or-008": [],
-"edges:n-or-015": [],
-"edges:n-pa-004": [],
-"edges:n-pa-011": [],
-"edges:n-pa-r02": [],
-"edges:n-si-007": [],
-"edges:n-si-014": [],
-"edges:n-sw-005": [],
-"edges:n-sw-012": [],
-"edges:n-ta-003": [],
-"edges:n-ta-010": [],
-"edges:n-ta-r01": [],
-"edges:n-te-006": [],
-"edges:n-te-013": [],
-"edges:n-th-002": [],
-"edges:n-th-009": [],
-"edges:n-th-016": [],
-"edges:n-ur-007": [],
-"edges:n-ur-014": [],
-"edges:n-vi-001": [],
-"edges:n-vi-008": [],
-"edges:n-vi-015": [],
-"edges:n-zh-006": [],
-"edges:n-zh-013": [],
-"edges:n-zh-020": [],
+"edges:n-ar-002": [],
+"edges:n-ar-009": [],
+"edges:n-ar-016": [],
+"edges:n-as-005": [],
+"edges:n-as-012": [],
+"edges:n-bho-001": [],
+"edges:n-bho-008": [],
+"edges:n-bho-015": [],
+"edges:n-bn-006": [],
+"edges:n-bn-013": [],
+"edges:n-en-002": [],
+"edges:n-en-009": [],
+"edges:n-en-016": [],
+"edges:n-en-023": [],
+"edges:n-en-030": [],
+"edges:n-en-037": [],
+"edges:n-en-044": [],
+"edges:n-en-051": [],
+"edges:n-en-058": [],
+"edges:n-en-gu-01": [],
+"edges:n-en-or-01": [],
+"edges:n-en-ur-01": [],
+"edges:n-fa-006": [],
+"edges:n-fa-013": [],
+"edges:n-gu-004": [],
+"edges:n-gu-011": [],
+"edges:n-gu-r02": [],
+"edges:n-hi-007": [],
+"edges:n-hi-014": [],
+"edges:n-hi-021": [],
+"edges:n-hi-028": [],
+"edges:n-hi-ur-01": [],
+"edges:n-id-006": [],
+"edges:n-id-013": [],
+"edges:n-id-aff-004": [],
+"edges:n-km-001": [],
+"edges:n-km-008": [],
+"edges:n-km-015": [],
+"edges:n-kn-006": [],
+"edges:n-kn-013": [],
+"edges:n-kok-002": [],
+"edges:n-kok-009": [],
+"edges:n-kok-016": [],
+"edges:n-mai-007": [],
+"edges:n-mai-014": [],
+"edges:n-ml-005": [],
+"edges:n-ml-012": [],
+"edges:n-ml-019": [],
+"edges:n-ml-026": [],
+"edges:n-mni-003": [],
+"edges:n-mni-010": [],
+"edges:n-mr-001": [],
+"edges:n-mr-008": [],
+"edges:n-mr-015": [],
+"edges:n-my-004": [],
+"edges:n-my-011": [],
+"edges:n-ne-002": [],
+"edges:n-ne-009": [],
+"edges:n-ne-016": [],
+"edges:n-or-005": [],
+"edges:n-or-012": [],
+"edges:n-pa-001": [],
+"edges:n-pa-008": [],
+"edges:n-pa-015": [],
+"edges:n-sat-004": [],
+"edges:n-sat-011": [],
+"edges:n-si-002": [],
+"edges:n-si-009": [],
+"edges:n-si-016": [],
+"edges:n-sw-007": [],
+"edges:n-sw-014": [],
+"edges:n-ta-005": [],
+"edges:n-ta-012": [],
+"edges:n-te-001": [],
+"edges:n-te-008": [],
+"edges:n-te-015": [],
+"edges:n-th-004": [],
+"edges:n-th-011": [],
+"edges:n-ur-002": [],
+"edges:n-ur-009": [],
+"edges:n-ur-016": [],
+"edges:n-vi-003": [],
+"edges:n-vi-010": [],
+"edges:n-zh-001": [],
+"edges:n-zh-008": [],
+"edges:n-zh-015": [],
+"edges:n-zht-02": [],
 "edges:nope-not-a-page": [],
 "edges:playbook-all": [],
 "edges:playbook-learn": [],
@@ -431,24 +451,24 @@
 "edges:profile": [],
 "edges:secret-diary": [],
 "edges:two-pointers": [],
-"edges:v-hs-005": [],
-"edges:v-hs-012": [],
-"edges:v-hs-019": [],
-"edges:v-hs-026": [],
-"edges:v-web-003": [],
-"edges:v-web-010": [],
-"edges:v-web-017": [],
-"edges:v-yt-004": [],
-"edges:v-yt-011": [],
-"edges:v-yt-018": [],
-"edges:v-yt-025": [],
-"edges:v-yt-032": [],
-"edges:v-yt-039": [],
-"edges:v-yt-046": [],
-"edges:v-yt-053": [],
-"edges:v-yt-060": [],
-"edges:v-yt-067": [],
-"edges:v-yt-074": [],
+"edges:v-hs-007": [],
+"edges:v-hs-014": [],
+"edges:v-hs-021": [],
+"edges:v-hs-028": [],
+"edges:v-web-005": [],
+"edges:v-web-012": [],
+"edges:v-web-019": [],
+"edges:v-yt-006": [],
+"edges:v-yt-013": [],
+"edges:v-yt-020": [],
+"edges:v-yt-027": [],
+"edges:v-yt-034": [],
+"edges:v-yt-041": [],
+"edges:v-yt-048": [],
+"edges:v-yt-055": [],
+"edges:v-yt-062": [],
+"edges:v-yt-069": [],
+"edges:v-yt-076": [],
 "edges:wiki-live": [],
 "files": [
 [
@@ -2368,6 +2388,70 @@
 "n-ml-030"
 ],
 [
+"notes/n-mni-001.md",
+"n-mni-001"
+],
+[
+"notes/n-mni-002.md",
+"n-mni-002"
+],
+[
+"notes/n-mni-003.md",
+"n-mni-003"
+],
+[
+"notes/n-mni-004.md",
+"n-mni-004"
+],
+[
+"notes/n-mni-005.md",
+"n-mni-005"
+],
+[
+"notes/n-mni-006.md",
+"n-mni-006"
+],
+[
+"notes/n-mni-007.md",
+"n-mni-007"
+],
+[
+"notes/n-mni-008.md",
+"n-mni-008"
+],
+[
+"notes/n-mni-009.md",
+"n-mni-009"
+],
+[
+"notes/n-mni-010.md",
+"n-mni-010"
+],
+[
+"notes/n-mni-011.md",
+"n-mni-011"
+],
+[
+"notes/n-mni-012.md",
+"n-mni-012"
+],
+[
+"notes/n-mni-013.md",
+"n-mni-013"
+],
+[
+"notes/n-mni-014.md",
+"n-mni-014"
+],
+[
+"notes/n-mni-015.md",
+"n-mni-015"
+],
+[
+"notes/n-mni-016.md",
+"n-mni-016"
+],
+[
 "notes/n-mr-001.md",
 "n-mr-001"
 ],
@@ -2718,6 +2802,70 @@
 [
 "notes/n-pa-r02.md",
 "n-pa-r02"
+],
+[
+"notes/n-sat-001.md",
+"n-sat-001"
+],
+[
+"notes/n-sat-002.md",
+"n-sat-002"
+],
+[
+"notes/n-sat-003.md",
+"n-sat-003"
+],
+[
+"notes/n-sat-004.md",
+"n-sat-004"
+],
+[
+"notes/n-sat-005.md",
+"n-sat-005"
+],
+[
+"notes/n-sat-006.md",
+"n-sat-006"
+],
+[
+"notes/n-sat-007.md",
+"n-sat-007"
+],
+[
+"notes/n-sat-008.md",
+"n-sat-008"
+],
+[
+"notes/n-sat-009.md",
+"n-sat-009"
+],
+[
+"notes/n-sat-010.md",
+"n-sat-010"
+],
+[
+"notes/n-sat-011.md",
+"n-sat-011"
+],
+[
+"notes/n-sat-012.md",
+"n-sat-012"
+],
+[
+"notes/n-sat-013.md",
+"n-sat-013"
+],
+[
+"notes/n-sat-014.md",
+"n-sat-014"
+],
+[
+"notes/n-sat-015.md",
+"n-sat-015"
+],
+[
+"notes/n-sat-016.md",
+"n-sat-016"
 ],
 [
 "notes/n-si-001.md",
@@ -3740,6 +3888,22 @@
 "c-ml-015"
 ],
 [
+"resources/c-mni-001.md",
+"c-mni-001"
+],
+[
+"resources/c-mni-002.md",
+"c-mni-002"
+],
+[
+"resources/c-mni-003.md",
+"c-mni-003"
+],
+[
+"resources/c-mni-004.md",
+"c-mni-004"
+],
+[
 "resources/c-mr-001.md",
 "c-mr-001"
 ],
@@ -3818,6 +3982,22 @@
 [
 "resources/c-pa-004.md",
 "c-pa-004"
+],
+[
+"resources/c-sat-001.md",
+"c-sat-001"
+],
+[
+"resources/c-sat-002.md",
+"c-sat-002"
+],
+[
+"resources/c-sat-003.md",
+"c-sat-003"
+],
+[
+"resources/c-sat-004.md",
+"c-sat-004"
 ],
 [
 "resources/c-si-001.md",
@@ -3998,12 +4178,15 @@
 "find::innale njan enthokke kandu": [],
 "find::internship certificate mail la eppadi ketkanum": [],
 "find::jarime dirkarde ketabkhane markazi chand hast": [],
+"find::kangla thabal chongba": [],
 "find::kit chakar phteas kanit vithyea chun thngai chan": [],
 "find::kottu hadaddi bittara kiyak kadala dammada": [],
 "find::library book return korar last date kobe": [],
+"find::loktak bus ticket": [],
 "find::maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
 "find::mapishi ya pilau na kachumbari": [],
 "find::marina beach ku saturday poga plan": [],
+"find::mes bakaya tarik": [],
 "find::mobile shop ma part time job nu timing ane salary": [],
 "find::model memorises the training data and fails on new data": [],
 "find::my most recent mock interview": [],
@@ -4106,11 +4289,15 @@
 "find::ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍": [],
 "find::ហាងនំបញ្ចុកមុខសាលាបិទម៉ោងប៉ុន្មាន": [],
 "find::ហាត់និយាយអង់គ្លេសឱ្យចេះដោយរបៀបណា": [],
+"find::ᱥᱟᱭᱠᱮᱞ ᱯᱟᱱᱪᱟᱨ ᱨᱩᱯᱭᱟ": [],
+"find::ᱥᱠᱚᱞᱟᱨᱥᱤᱯ ᱯᱷᱚᱨᱢ ᱨᱮ ᱪᱮᱫ ᱠᱟᱜᱚᱡ": [],
 "find::我怎么用动态规划求背包问题": [],
 "find::数据结构": [],
 "find::數據庫索引": [],
 "find::缓存穿透": [],
 "find::虚拟内存缺页是怎么回事": [],
+"find::ꯂꯥꯏꯕ꯭ꯔꯦꯔꯤ ꯀꯥꯔꯗꯗꯥ ꯀꯔꯤ ꯂꯩ": [],
+"find::ꯃꯥꯔꯆ 2025 ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ ꯀꯌꯥ ꯅꯤ": [],
 "find:any:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai": [],
 "find:any:Goa trip ka budget kitna lagega": [],
 "find:any:June 2025 ch tractor di service bare ki likhiya si": [],
@@ -4153,12 +4340,15 @@
 "find:any:innale njan enthokke kandu": [],
 "find:any:internship certificate mail la eppadi ketkanum": [],
 "find:any:jarime dirkarde ketabkhane markazi chand hast": [],
+"find:any:kangla thabal chongba": [],
 "find:any:kit chakar phteas kanit vithyea chun thngai chan": [],
 "find:any:kottu hadaddi bittara kiyak kadala dammada": [],
 "find:any:library book return korar last date kobe": [],
+"find:any:loktak bus ticket": [],
 "find:any:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
 "find:any:mapishi ya pilau na kachumbari": [],
 "find:any:marina beach ku saturday poga plan": [],
+"find:any:mes bakaya tarik": [],
 "find:any:mobile shop ma part time job nu timing ane salary": [],
 "find:any:model memorises the training data and fails on new data": [],
 "find:any:my most recent mock interview": [],
@@ -4261,11 +4451,15 @@
 "find:any:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍": [],
 "find:any:ហាងនំបញ្ចុកមុខសាលាបិទម៉ោងប៉ុន្មាន": [],
 "find:any:ហាត់និយាយអង់គ្លេសឱ្យចេះដោយរបៀបណា": [],
+"find:any:ᱥᱟᱭᱠᱮᱞ ᱯᱟᱱᱪᱟᱨ ᱨᱩᱯᱭᱟ": [],
+"find:any:ᱥᱠᱚᱞᱟᱨᱥᱤᱯ ᱯᱷᱚᱨᱢ ᱨᱮ ᱪᱮᱫ ᱠᱟᱜᱚᱡ": [],
 "find:any:我怎么用动态规划求背包问题": [],
 "find:any:数据结构": [],
 "find:any:數據庫索引": [],
 "find:any:缓存穿透": [],
 "find:any:虚拟内存缺页是怎么回事": [],
+"find:any:ꯂꯥꯏꯕ꯭ꯔꯦꯔꯤ ꯀꯥꯔꯗꯗꯥ ꯀꯔꯤ ꯂꯩ": [],
+"find:any:ꯃꯥꯔꯆ 2025 ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ ꯀꯌꯥ ꯅꯤ": [],
 "find:concept:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai": [],
 "find:concept:Goa trip ka budget kitna lagega": [],
 "find:concept:June 2025 ch tractor di service bare ki likhiya si": [],
@@ -4308,12 +4502,15 @@
 "find:concept:innale njan enthokke kandu": [],
 "find:concept:internship certificate mail la eppadi ketkanum": [],
 "find:concept:jarime dirkarde ketabkhane markazi chand hast": [],
+"find:concept:kangla thabal chongba": [],
 "find:concept:kit chakar phteas kanit vithyea chun thngai chan": [],
 "find:concept:kottu hadaddi bittara kiyak kadala dammada": [],
 "find:concept:library book return korar last date kobe": [],
+"find:concept:loktak bus ticket": [],
 "find:concept:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
 "find:concept:mapishi ya pilau na kachumbari": [],
 "find:concept:marina beach ku saturday poga plan": [],
+"find:concept:mes bakaya tarik": [],
 "find:concept:mobile shop ma part time job nu timing ane salary": [],
 "find:concept:model memorises the training data and fails on new data": [],
 "find:concept:my most recent mock interview": [],
@@ -4416,11 +4613,15 @@
 "find:concept:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍": [],
 "find:concept:ហាងនំបញ្ចុកមុខសាលាបិទម៉ោងប៉ុន្មាន": [],
 "find:concept:ហាត់និយាយអង់គ្លេសឱ្យចេះដោយរបៀបណា": [],
+"find:concept:ᱥᱟᱭᱠᱮᱞ ᱯᱟᱱᱪᱟᱨ ᱨᱩᱯᱭᱟ": [],
+"find:concept:ᱥᱠᱚᱞᱟᱨᱥᱤᱯ ᱯᱷᱚᱨᱢ ᱨᱮ ᱪᱮᱫ ᱠᱟᱜᱚᱡ": [],
 "find:concept:我怎么用动态规划求背包问题": [],
 "find:concept:数据结构": [],
 "find:concept:數據庫索引": [],
 "find:concept:缓存穿透": [],
 "find:concept:虚拟内存缺页是怎么回事": [],
+"find:concept:ꯂꯥꯏꯕ꯭ꯔꯦꯔꯤ ꯀꯥꯔꯗꯗꯥ ꯀꯔꯤ ꯂꯩ": [],
+"find:concept:ꯃꯥꯔꯆ 2025 ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ ꯀꯌꯥ ꯅꯤ": [],
 "find:note:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai": [],
 "find:note:Goa trip ka budget kitna lagega": [],
 "find:note:June 2025 ch tractor di service bare ki likhiya si": [],
@@ -4463,12 +4664,15 @@
 "find:note:innale njan enthokke kandu": [],
 "find:note:internship certificate mail la eppadi ketkanum": [],
 "find:note:jarime dirkarde ketabkhane markazi chand hast": [],
+"find:note:kangla thabal chongba": [],
 "find:note:kit chakar phteas kanit vithyea chun thngai chan": [],
 "find:note:kottu hadaddi bittara kiyak kadala dammada": [],
 "find:note:library book return korar last date kobe": [],
+"find:note:loktak bus ticket": [],
 "find:note:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
 "find:note:mapishi ya pilau na kachumbari": [],
 "find:note:marina beach ku saturday poga plan": [],
+"find:note:mes bakaya tarik": [],
 "find:note:mobile shop ma part time job nu timing ane salary": [],
 "find:note:model memorises the training data and fails on new data": [],
 "find:note:my most recent mock interview": [],
@@ -4571,11 +4775,15 @@
 "find:note:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍": [],
 "find:note:ហាងនំបញ្ចុកមុខសាលាបិទម៉ោងប៉ុន្មាន": [],
 "find:note:ហាត់និយាយអង់គ្លេសឱ្យចេះដោយរបៀបណា": [],
+"find:note:ᱥᱟᱭᱠᱮᱞ ᱯᱟᱱᱪᱟᱨ ᱨᱩᱯᱭᱟ": [],
+"find:note:ᱥᱠᱚᱞᱟᱨᱥᱤᱯ ᱯᱷᱚᱨᱢ ᱨᱮ ᱪᱮᱫ ᱠᱟᱜᱚᱡ": [],
 "find:note:我怎么用动态规划求背包问题": [],
 "find:note:数据结构": [],
 "find:note:數據庫索引": [],
 "find:note:缓存穿透": [],
 "find:note:虚拟内存缺页是怎么回事": [],
+"find:note:ꯂꯥꯏꯕ꯭ꯔꯦꯔꯤ ꯀꯥꯔꯗꯗꯥ ꯀꯔꯤ ꯂꯩ": [],
+"find:note:ꯃꯥꯔꯆ 2025 ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ ꯀꯌꯥ ꯅꯤ": [],
 "find:syntax:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai": [],
 "find:syntax:Goa trip ka budget kitna lagega": [],
 "find:syntax:June 2025 ch tractor di service bare ki likhiya si": [],
@@ -4618,12 +4826,15 @@
 "find:syntax:innale njan enthokke kandu": [],
 "find:syntax:internship certificate mail la eppadi ketkanum": [],
 "find:syntax:jarime dirkarde ketabkhane markazi chand hast": [],
+"find:syntax:kangla thabal chongba": [],
 "find:syntax:kit chakar phteas kanit vithyea chun thngai chan": [],
 "find:syntax:kottu hadaddi bittara kiyak kadala dammada": [],
 "find:syntax:library book return korar last date kobe": [],
+"find:syntax:loktak bus ticket": [],
 "find:syntax:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
 "find:syntax:mapishi ya pilau na kachumbari": [],
 "find:syntax:marina beach ku saturday poga plan": [],
+"find:syntax:mes bakaya tarik": [],
 "find:syntax:mobile shop ma part time job nu timing ane salary": [],
 "find:syntax:model memorises the training data and fails on new data": [],
 "find:syntax:my most recent mock interview": [],
@@ -4726,11 +4937,15 @@
 "find:syntax:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍": [],
 "find:syntax:ហាងនំបញ្ចុកមុខសាលាបិទម៉ោងប៉ុន្មាន": [],
 "find:syntax:ហាត់និយាយអង់គ្លេសឱ្យចេះដោយរបៀបណា": [],
+"find:syntax:ᱥᱟᱭᱠᱮᱞ ᱯᱟᱱᱪᱟᱨ ᱨᱩᱯᱭᱟ": [],
+"find:syntax:ᱥᱠᱚᱞᱟᱨᱥᱤᱯ ᱯᱷᱚᱨᱢ ᱨᱮ ᱪᱮᱫ ᱠᱟᱜᱚᱡ": [],
 "find:syntax:我怎么用动态规划求背包问题": [],
 "find:syntax:数据结构": [],
 "find:syntax:數據庫索引": [],
 "find:syntax:缓存穿透": [],
 "find:syntax:虚拟内存缺页是怎么回事": [],
+"find:syntax:ꯂꯥꯏꯕ꯭ꯔꯦꯔꯤ ꯀꯥꯔꯗꯗꯥ ꯀꯔꯤ ꯂꯩ": [],
+"find:syntax:ꯃꯥꯔꯆ 2025 ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ ꯀꯌꯥ ꯅꯤ": [],
 "flagged": [
 "hush"
 ],
@@ -4777,12 +4992,15 @@
 "kw:innale njan enthokke kandu": [],
 "kw:internship certificate mail la eppadi ketkanum": [],
 "kw:jarime dirkarde ketabkhane markazi chand hast": [],
+"kw:kangla thabal chongba": [],
 "kw:kit chakar phteas kanit vithyea chun thngai chan": [],
 "kw:kottu hadaddi bittara kiyak kadala dammada": [],
 "kw:library book return korar last date kobe": [],
+"kw:loktak bus ticket": [],
 "kw:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
 "kw:mapishi ya pilau na kachumbari": [],
 "kw:marina beach ku saturday poga plan": [],
+"kw:mes bakaya tarik": [],
 "kw:mobile shop ma part time job nu timing ane salary": [],
 "kw:model memorises the training data and fails on new data": [],
 "kw:my most recent mock interview": [],
@@ -4885,11 +5103,15 @@
 "kw:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍": [],
 "kw:ហាងនំបញ្ចុកមុខសាលាបិទម៉ោងប៉ុន្មាន": [],
 "kw:ហាត់និយាយអង់គ្លេសឱ្យចេះដោយរបៀបណា": [],
+"kw:ᱥᱟᱭᱠᱮᱞ ᱯᱟᱱᱪᱟᱨ ᱨᱩᱯᱭᱟ": [],
+"kw:ᱥᱠᱚᱞᱟᱨᱥᱤᱯ ᱯᱷᱚᱨᱢ ᱨᱮ ᱪᱮᱫ ᱠᱟᱜᱚᱡ": [],
 "kw:我怎么用动态规划求背包问题": [],
 "kw:数据结构": [],
 "kw:數據庫索引": [],
 "kw:缓存穿透": [],
 "kw:虚拟内存缺页是怎么回事": [],
+"kw:ꯂꯥꯏꯕ꯭ꯔꯦꯔꯤ ꯀꯥꯔꯗꯗꯥ ꯀꯔꯤ ꯂꯩ": [],
+"kw:ꯃꯥꯔꯆ 2025 ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ ꯀꯌꯥ ꯅꯤ": [],
 "mistakes:about": [],
 "mistakes:c-as-003": [],
 "mistakes:c-bn-002": [],
@@ -4905,14 +5127,15 @@
 "mistakes:c-kok-003": [],
 "mistakes:c-ml-002": [],
 "mistakes:c-ml-009": [],
-"mistakes:c-mr-001": [],
-"mistakes:c-my-004": [],
-"mistakes:c-or-003": [],
-"mistakes:c-si-002": [],
-"mistakes:c-ta-001": [],
-"mistakes:c-te-004": [],
-"mistakes:c-ur-003": [],
-"mistakes:c-zh-002": [],
+"mistakes:c-mni-001": [],
+"mistakes:c-mr-004": [],
+"mistakes:c-ne-003": [],
+"mistakes:c-pa-002": [],
+"mistakes:c-si-001": [],
+"mistakes:c-sw-004": [],
+"mistakes:c-te-003": [],
+"mistakes:c-ur-002": [],
+"mistakes:c-zh-001": [],
 "mistakes:health": [],
 "mistakes:hush": [],
 "mistakes:hush-c1": [],
@@ -4920,88 +5143,93 @@
 "mistakes:hush.slip": [],
 "mistakes:hush.sub": [],
 "mistakes:links-to-me": [],
-"mistakes:n-ar-003": [],
-"mistakes:n-ar-010": [],
-"mistakes:n-ar-017": [],
-"mistakes:n-as-006": [],
-"mistakes:n-as-013": [],
-"mistakes:n-bho-002": [],
-"mistakes:n-bho-009": [],
-"mistakes:n-bho-016": [],
-"mistakes:n-bn-007": [],
-"mistakes:n-bn-014": [],
-"mistakes:n-en-003": [],
-"mistakes:n-en-010": [],
-"mistakes:n-en-017": [],
-"mistakes:n-en-024": [],
-"mistakes:n-en-031": [],
-"mistakes:n-en-038": [],
-"mistakes:n-en-045": [],
-"mistakes:n-en-052": [],
-"mistakes:n-en-059": [],
-"mistakes:n-en-id-01": [],
-"mistakes:n-en-pa-01": [],
-"mistakes:n-en-vi-01": [],
-"mistakes:n-fa-007": [],
-"mistakes:n-fa-014": [],
-"mistakes:n-gu-005": [],
-"mistakes:n-gu-012": [],
-"mistakes:n-hi-001": [],
-"mistakes:n-hi-008": [],
-"mistakes:n-hi-015": [],
-"mistakes:n-hi-022": [],
-"mistakes:n-hi-029": [],
-"mistakes:n-hi-ur-02": [],
-"mistakes:n-id-007": [],
-"mistakes:n-id-014": [],
-"mistakes:n-id-aff-005": [],
-"mistakes:n-km-002": [],
-"mistakes:n-km-009": [],
-"mistakes:n-km-016": [],
-"mistakes:n-kn-007": [],
-"mistakes:n-kn-014": [],
-"mistakes:n-kok-003": [],
-"mistakes:n-kok-010": [],
-"mistakes:n-mai-001": [],
-"mistakes:n-mai-008": [],
-"mistakes:n-mai-015": [],
-"mistakes:n-ml-006": [],
-"mistakes:n-ml-013": [],
-"mistakes:n-ml-020": [],
-"mistakes:n-ml-027": [],
-"mistakes:n-mr-004": [],
-"mistakes:n-mr-011": [],
-"mistakes:n-mr-r02": [],
-"mistakes:n-my-007": [],
-"mistakes:n-my-014": [],
-"mistakes:n-ne-005": [],
-"mistakes:n-ne-012": [],
-"mistakes:n-or-001": [],
-"mistakes:n-or-008": [],
-"mistakes:n-or-015": [],
-"mistakes:n-pa-004": [],
-"mistakes:n-pa-011": [],
-"mistakes:n-pa-r02": [],
-"mistakes:n-si-007": [],
-"mistakes:n-si-014": [],
-"mistakes:n-sw-005": [],
-"mistakes:n-sw-012": [],
-"mistakes:n-ta-003": [],
-"mistakes:n-ta-010": [],
-"mistakes:n-ta-r01": [],
-"mistakes:n-te-006": [],
-"mistakes:n-te-013": [],
-"mistakes:n-th-002": [],
-"mistakes:n-th-009": [],
-"mistakes:n-th-016": [],
-"mistakes:n-ur-007": [],
-"mistakes:n-ur-014": [],
-"mistakes:n-vi-001": [],
-"mistakes:n-vi-008": [],
-"mistakes:n-vi-015": [],
-"mistakes:n-zh-006": [],
-"mistakes:n-zh-013": [],
-"mistakes:n-zh-020": [],
+"mistakes:n-ar-002": [],
+"mistakes:n-ar-009": [],
+"mistakes:n-ar-016": [],
+"mistakes:n-as-005": [],
+"mistakes:n-as-012": [],
+"mistakes:n-bho-001": [],
+"mistakes:n-bho-008": [],
+"mistakes:n-bho-015": [],
+"mistakes:n-bn-006": [],
+"mistakes:n-bn-013": [],
+"mistakes:n-en-002": [],
+"mistakes:n-en-009": [],
+"mistakes:n-en-016": [],
+"mistakes:n-en-023": [],
+"mistakes:n-en-030": [],
+"mistakes:n-en-037": [],
+"mistakes:n-en-044": [],
+"mistakes:n-en-051": [],
+"mistakes:n-en-058": [],
+"mistakes:n-en-gu-01": [],
+"mistakes:n-en-or-01": [],
+"mistakes:n-en-ur-01": [],
+"mistakes:n-fa-006": [],
+"mistakes:n-fa-013": [],
+"mistakes:n-gu-004": [],
+"mistakes:n-gu-011": [],
+"mistakes:n-gu-r02": [],
+"mistakes:n-hi-007": [],
+"mistakes:n-hi-014": [],
+"mistakes:n-hi-021": [],
+"mistakes:n-hi-028": [],
+"mistakes:n-hi-ur-01": [],
+"mistakes:n-id-006": [],
+"mistakes:n-id-013": [],
+"mistakes:n-id-aff-004": [],
+"mistakes:n-km-001": [],
+"mistakes:n-km-008": [],
+"mistakes:n-km-015": [],
+"mistakes:n-kn-006": [],
+"mistakes:n-kn-013": [],
+"mistakes:n-kok-002": [],
+"mistakes:n-kok-009": [],
+"mistakes:n-kok-016": [],
+"mistakes:n-mai-007": [],
+"mistakes:n-mai-014": [],
+"mistakes:n-ml-005": [],
+"mistakes:n-ml-012": [],
+"mistakes:n-ml-019": [],
+"mistakes:n-ml-026": [],
+"mistakes:n-mni-003": [],
+"mistakes:n-mni-010": [],
+"mistakes:n-mr-001": [],
+"mistakes:n-mr-008": [],
+"mistakes:n-mr-015": [],
+"mistakes:n-my-004": [],
+"mistakes:n-my-011": [],
+"mistakes:n-ne-002": [],
+"mistakes:n-ne-009": [],
+"mistakes:n-ne-016": [],
+"mistakes:n-or-005": [],
+"mistakes:n-or-012": [],
+"mistakes:n-pa-001": [],
+"mistakes:n-pa-008": [],
+"mistakes:n-pa-015": [],
+"mistakes:n-sat-004": [],
+"mistakes:n-sat-011": [],
+"mistakes:n-si-002": [],
+"mistakes:n-si-009": [],
+"mistakes:n-si-016": [],
+"mistakes:n-sw-007": [],
+"mistakes:n-sw-014": [],
+"mistakes:n-ta-005": [],
+"mistakes:n-ta-012": [],
+"mistakes:n-te-001": [],
+"mistakes:n-te-008": [],
+"mistakes:n-te-015": [],
+"mistakes:n-th-004": [],
+"mistakes:n-th-011": [],
+"mistakes:n-ur-002": [],
+"mistakes:n-ur-009": [],
+"mistakes:n-ur-016": [],
+"mistakes:n-vi-003": [],
+"mistakes:n-vi-010": [],
+"mistakes:n-zh-001": [],
+"mistakes:n-zh-008": [],
+"mistakes:n-zh-015": [],
+"mistakes:n-zht-02": [],
 "mistakes:nope-not-a-page": [],
 "mistakes:playbook-all": [],
 "mistakes:playbook-learn": [],
@@ -5010,24 +5238,24 @@
 "mistakes:profile": [],
 "mistakes:secret-diary": [],
 "mistakes:two-pointers": [],
-"mistakes:v-hs-005": [],
-"mistakes:v-hs-012": [],
-"mistakes:v-hs-019": [],
-"mistakes:v-hs-026": [],
-"mistakes:v-web-003": [],
-"mistakes:v-web-010": [],
-"mistakes:v-web-017": [],
-"mistakes:v-yt-004": [],
-"mistakes:v-yt-011": [],
-"mistakes:v-yt-018": [],
-"mistakes:v-yt-025": [],
-"mistakes:v-yt-032": [],
-"mistakes:v-yt-039": [],
-"mistakes:v-yt-046": [],
-"mistakes:v-yt-053": [],
-"mistakes:v-yt-060": [],
-"mistakes:v-yt-067": [],
-"mistakes:v-yt-074": [],
+"mistakes:v-hs-007": [],
+"mistakes:v-hs-014": [],
+"mistakes:v-hs-021": [],
+"mistakes:v-hs-028": [],
+"mistakes:v-web-005": [],
+"mistakes:v-web-012": [],
+"mistakes:v-web-019": [],
+"mistakes:v-yt-006": [],
+"mistakes:v-yt-013": [],
+"mistakes:v-yt-020": [],
+"mistakes:v-yt-027": [],
+"mistakes:v-yt-034": [],
+"mistakes:v-yt-041": [],
+"mistakes:v-yt-048": [],
+"mistakes:v-yt-055": [],
+"mistakes:v-yt-062": [],
+"mistakes:v-yt-069": [],
+"mistakes:v-yt-076": [],
 "mistakes:wiki-live": [],
 "neighbours:about": [],
 "neighbours:c-as-003": [],
@@ -5044,14 +5272,15 @@
 "neighbours:c-kok-003": [],
 "neighbours:c-ml-002": [],
 "neighbours:c-ml-009": [],
-"neighbours:c-mr-001": [],
-"neighbours:c-my-004": [],
-"neighbours:c-or-003": [],
-"neighbours:c-si-002": [],
-"neighbours:c-ta-001": [],
-"neighbours:c-te-004": [],
-"neighbours:c-ur-003": [],
-"neighbours:c-zh-002": [],
+"neighbours:c-mni-001": [],
+"neighbours:c-mr-004": [],
+"neighbours:c-ne-003": [],
+"neighbours:c-pa-002": [],
+"neighbours:c-si-001": [],
+"neighbours:c-sw-004": [],
+"neighbours:c-te-003": [],
+"neighbours:c-ur-002": [],
+"neighbours:c-zh-001": [],
 "neighbours:health": [],
 "neighbours:hush": [],
 "neighbours:hush-c1": [],
@@ -5059,16 +5288,15 @@
 "neighbours:hush.slip": [],
 "neighbours:hush.sub": [],
 "neighbours:links-to-me": [],
-"neighbours:n-ar-003": [],
-"neighbours:n-ar-010": [],
-"neighbours:n-ar-017": [],
-"neighbours:n-as-006": [],
-"neighbours:n-as-013": [],
-"neighbours:n-bho-002": [],
-"neighbours:n-bho-009": [],
-"neighbours:n-bho-016": [],
-"neighbours:n-bn-007": [],
-"neighbours:n-bn-014": [],
+"neighbours:n-ar-002": [],
+"neighbours:n-ar-009": [],
+"neighbours:n-ar-016": [],
+"neighbours:n-as-005": [],
+"neighbours:n-as-012": [],
+"neighbours:n-bho-001": [],
+"neighbours:n-bho-008": [],
+"neighbours:n-bho-015": [],
+"neighbours:n-bn-006": [],
 "notes": [],
 "ph:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai": [],
 "ph:Goa trip ka budget kitna lagega": [],
@@ -5112,12 +5340,15 @@
 "ph:innale njan enthokke kandu": [],
 "ph:internship certificate mail la eppadi ketkanum": [],
 "ph:jarime dirkarde ketabkhane markazi chand hast": [],
+"ph:kangla thabal chongba": [],
 "ph:kit chakar phteas kanit vithyea chun thngai chan": [],
 "ph:kottu hadaddi bittara kiyak kadala dammada": [],
 "ph:library book return korar last date kobe": [],
+"ph:loktak bus ticket": [],
 "ph:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
 "ph:mapishi ya pilau na kachumbari": [],
 "ph:marina beach ku saturday poga plan": [],
+"ph:mes bakaya tarik": [],
 "ph:mobile shop ma part time job nu timing ane salary": [],
 "ph:model memorises the training data and fails on new data": [],
 "ph:my most recent mock interview": [],
@@ -5220,11 +5451,15 @@
 "ph:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍": [],
 "ph:ហាងនំបញ្ចុកមុខសាលាបិទម៉ោងប៉ុន្មាន": [],
 "ph:ហាត់និយាយអង់គ្លេសឱ្យចេះដោយរបៀបណា": [],
+"ph:ᱥᱟᱭᱠᱮᱞ ᱯᱟᱱᱪᱟᱨ ᱨᱩᱯᱭᱟ": [],
+"ph:ᱥᱠᱚᱞᱟᱨᱥᱤᱯ ᱯᱷᱚᱨᱢ ᱨᱮ ᱪᱮᱫ ᱠᱟᱜᱚᱡ": [],
 "ph:我怎么用动态规划求背包问题": [],
 "ph:数据结构": [],
 "ph:數據庫索引": [],
 "ph:缓存穿透": [],
 "ph:虚拟内存缺页是怎么回事": [],
+"ph:ꯂꯥꯏꯕ꯭ꯔꯦꯔꯤ ꯀꯥꯔꯗꯗꯥ ꯀꯔꯤ ꯂꯩ": [],
+"ph:ꯃꯥꯔꯆ 2025 ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ ꯀꯌꯥ ꯅꯤ": [],
 "phon:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai:0": [],
 "phon:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai:1": [],
 "phon:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai:2": [],
@@ -5467,6 +5702,9 @@
 "phon:jarime dirkarde ketabkhane markazi chand hast:3": [],
 "phon:jarime dirkarde ketabkhane markazi chand hast:4": [],
 "phon:jarime dirkarde ketabkhane markazi chand hast:5": [],
+"phon:kangla thabal chongba:0": [],
+"phon:kangla thabal chongba:1": [],
+"phon:kangla thabal chongba:2": [],
 "phon:kit chakar phteas kanit vithyea chun thngai chan:0": [],
 "phon:kit chakar phteas kanit vithyea chun thngai chan:1": [],
 "phon:kit chakar phteas kanit vithyea chun thngai chan:2": [],
@@ -5486,6 +5724,9 @@
 "phon:library book return korar last date kobe:2": [],
 "phon:library book return korar last date kobe:3": [],
 "phon:library book return korar last date kobe:4": [],
+"phon:loktak bus ticket:0": [],
+"phon:loktak bus ticket:1": [],
+"phon:loktak bus ticket:2": [],
 "phon:maelezo ya Oktoba 2025 kuhusu kazi ya muda:0": [],
 "phon:maelezo ya Oktoba 2025 kuhusu kazi ya muda:1": [],
 "phon:maelezo ya Oktoba 2025 kuhusu kazi ya muda:2": [],
@@ -5502,6 +5743,9 @@
 "phon:marina beach ku saturday poga plan:3": [],
 "phon:marina beach ku saturday poga plan:4": [],
 "phon:marina beach ku saturday poga plan:5": [],
+"phon:mes bakaya tarik:0": [],
+"phon:mes bakaya tarik:1": [],
+"phon:mes bakaya tarik:2": [],
 "phon:mobile shop ma part time job nu timing ane salary:0": [],
 "phon:mobile shop ma part time job nu timing ane salary:1": [],
 "phon:mobile shop ma part time job nu timing ane salary:2": [],
@@ -5959,6 +6203,21 @@
 "phon:විභාග සති වල පුස්තකාලය විවෘත වන වේලාවන් මොනවාද:6": [],
 "phon:විභාග සති වල පුස්තකාලය විවෘත වන වේලාවන් මොනවාද:7": [],
 "phon:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍:0": [],
+"phon:ᱥᱟᱭᱠᱮᱞ ᱯᱟᱱᱪᱟᱨ ᱨᱩᱯᱭᱟ:0": [],
+"phon:ᱥᱟᱭᱠᱮᱞ ᱯᱟᱱᱪᱟᱨ ᱨᱩᱯᱭᱟ:1": [],
+"phon:ᱥᱟᱭᱠᱮᱞ ᱯᱟᱱᱪᱟᱨ ᱨᱩᱯᱭᱟ:2": [],
+"phon:ᱥᱠᱚᱞᱟᱨᱥᱤᱯ ᱯᱷᱚᱨᱢ ᱨᱮ ᱪᱮᱫ ᱠᱟᱜᱚᱡ:0": [],
+"phon:ᱥᱠᱚᱞᱟᱨᱥᱤᱯ ᱯᱷᱚᱨᱢ ᱨᱮ ᱪᱮᱫ ᱠᱟᱜᱚᱡ:1": [],
+"phon:ᱥᱠᱚᱞᱟᱨᱥᱤᱯ ᱯᱷᱚᱨᱢ ᱨᱮ ᱪᱮᱫ ᱠᱟᱜᱚᱡ:2": [],
+"phon:ᱥᱠᱚᱞᱟᱨᱥᱤᱯ ᱯᱷᱚᱨᱢ ᱨᱮ ᱪᱮᱫ ᱠᱟᱜᱚᱡ:3": [],
+"phon:ꯂꯥꯏꯕ꯭ꯔꯦꯔꯤ ꯀꯥꯔꯗꯗꯥ ꯀꯔꯤ ꯂꯩ:0": [],
+"phon:ꯂꯥꯏꯕ꯭ꯔꯦꯔꯤ ꯀꯥꯔꯗꯗꯥ ꯀꯔꯤ ꯂꯩ:1": [],
+"phon:ꯂꯥꯏꯕ꯭ꯔꯦꯔꯤ ꯀꯥꯔꯗꯗꯥ ꯀꯔꯤ ꯂꯩ:2": [],
+"phon:ꯃꯥꯔꯆ 2025 ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ ꯀꯌꯥ ꯅꯤ:0": [],
+"phon:ꯃꯥꯔꯆ 2025 ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ ꯀꯌꯥ ꯅꯤ:1": [],
+"phon:ꯃꯥꯔꯆ 2025 ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ ꯀꯌꯥ ꯅꯤ:2": [],
+"phon:ꯃꯥꯔꯆ 2025 ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ ꯀꯌꯥ ꯅꯤ:3": [],
+"phon:ꯃꯥꯔꯆ 2025 ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ ꯀꯌꯥ ꯅꯤ:4": [],
 "phw:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai:0": [],
 "phw:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai:2": [],
 "phw:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai:7": [],
@@ -6130,6 +6389,9 @@
 "phw:jarime dirkarde ketabkhane markazi chand hast:3": [],
 "phw:jarime dirkarde ketabkhane markazi chand hast:4": [],
 "phw:jarime dirkarde ketabkhane markazi chand hast:5": [],
+"phw:kangla thabal chongba:0": [],
+"phw:kangla thabal chongba:1": [],
+"phw:kangla thabal chongba:2": [],
 "phw:kit chakar phteas kanit vithyea chun thngai chan:1": [],
 "phw:kit chakar phteas kanit vithyea chun thngai chan:2": [],
 "phw:kit chakar phteas kanit vithyea chun thngai chan:3": [],
@@ -6143,6 +6405,8 @@
 "phw:library book return korar last date kobe:0": [],
 "phw:library book return korar last date kobe:2": [],
 "phw:library book return korar last date kobe:3": [],
+"phw:loktak bus ticket:0": [],
+"phw:loktak bus ticket:2": [],
 "phw:maelezo ya Oktoba 2025 kuhusu kazi ya muda:0": [],
 "phw:maelezo ya Oktoba 2025 kuhusu kazi ya muda:1": [],
 "phw:maelezo ya Oktoba 2025 kuhusu kazi ya muda:2": [],
@@ -6153,6 +6417,8 @@
 "phw:marina beach ku saturday poga plan:1": [],
 "phw:marina beach ku saturday poga plan:3": [],
 "phw:marina beach ku saturday poga plan:5": [],
+"phw:mes bakaya tarik:1": [],
+"phw:mes bakaya tarik:2": [],
 "phw:mobile shop ma part time job nu timing ane salary:0": [],
 "phw:mobile shop ma part time job nu timing ane salary:2": [],
 "phw:mobile shop ma part time job nu timing ane salary:5": [],
@@ -6491,6 +6757,19 @@
 "phw:විභාග සති වල පුස්තකාලය විවෘත වන වේලාවන් මොනවාද:6": [],
 "phw:විභාග සති වල පුස්තකාලය විවෘත වන වේලාවන් මොනවාද:7": [],
 "phw:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍:0": [],
+"phw:ᱥᱟᱭᱠᱮᱞ ᱯᱟᱱᱪᱟᱨ ᱨᱩᱯᱭᱟ:0": [],
+"phw:ᱥᱟᱭᱠᱮᱞ ᱯᱟᱱᱪᱟᱨ ᱨᱩᱯᱭᱟ:1": [],
+"phw:ᱥᱟᱭᱠᱮᱞ ᱯᱟᱱᱪᱟᱨ ᱨᱩᱯᱭᱟ:2": [],
+"phw:ᱥᱠᱚᱞᱟᱨᱥᱤᱯ ᱯᱷᱚᱨᱢ ᱨᱮ ᱪᱮᱫ ᱠᱟᱜᱚᱡ:0": [],
+"phw:ᱥᱠᱚᱞᱟᱨᱥᱤᱯ ᱯᱷᱚᱨᱢ ᱨᱮ ᱪᱮᱫ ᱠᱟᱜᱚᱡ:1": [],
+"phw:ᱥᱠᱚᱞᱟᱨᱥᱤᱯ ᱯᱷᱚᱨᱢ ᱨᱮ ᱪᱮᱫ ᱠᱟᱜᱚᱡ:2": [],
+"phw:ᱥᱠᱚᱞᱟᱨᱥᱤᱯ ᱯᱷᱚᱨᱢ ᱨᱮ ᱪᱮᱫ ᱠᱟᱜᱚᱡ:3": [],
+"phw:ꯂꯥꯏꯕ꯭ꯔꯦꯔꯤ ꯀꯥꯔꯗꯗꯥ ꯀꯔꯤ ꯂꯩ:0": [],
+"phw:ꯂꯥꯏꯕ꯭ꯔꯦꯔꯤ ꯀꯥꯔꯗꯗꯥ ꯀꯔꯤ ꯂꯩ:1": [],
+"phw:ꯃꯥꯔꯆ 2025 ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ ꯀꯌꯥ ꯅꯤ:0": [],
+"phw:ꯃꯥꯔꯆ 2025 ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ ꯀꯌꯥ ꯅꯤ:1": [],
+"phw:ꯃꯥꯔꯆ 2025 ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ ꯀꯌꯥ ꯅꯤ:2": [],
+"phw:ꯃꯥꯔꯆ 2025 ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ ꯀꯌꯥ ꯅꯤ:3": [],
 "playbooks": {
 "playbook-all": null,
 "playbook-learn": "learning",
@@ -6602,6 +6881,10 @@
 "c-ml-013",
 "c-ml-014",
 "c-ml-015",
+"c-mni-001",
+"c-mni-002",
+"c-mni-003",
+"c-mni-004",
 "c-mr-001",
 "c-mr-002",
 "c-mr-003",
@@ -6622,6 +6905,10 @@
 "c-pa-002",
 "c-pa-003",
 "c-pa-004",
+"c-sat-001",
+"c-sat-002",
+"c-sat-003",
+"c-sat-004",
 "c-si-001",
 "c-si-002",
 "c-si-003",
@@ -7005,6 +7292,22 @@
 "n-ml-028",
 "n-ml-029",
 "n-ml-030",
+"n-mni-001",
+"n-mni-002",
+"n-mni-003",
+"n-mni-004",
+"n-mni-005",
+"n-mni-006",
+"n-mni-007",
+"n-mni-008",
+"n-mni-009",
+"n-mni-010",
+"n-mni-011",
+"n-mni-012",
+"n-mni-013",
+"n-mni-014",
+"n-mni-015",
+"n-mni-016",
 "n-mr-001",
 "n-mr-002",
 "n-mr-003",
@@ -7093,6 +7396,22 @@
 "n-pa-016",
 "n-pa-r01",
 "n-pa-r02",
+"n-sat-001",
+"n-sat-002",
+"n-sat-003",
+"n-sat-004",
+"n-sat-005",
+"n-sat-006",
+"n-sat-007",
+"n-sat-008",
+"n-sat-009",
+"n-sat-010",
+"n-sat-011",
+"n-sat-012",
+"n-sat-013",
+"n-sat-014",
+"n-sat-015",
+"n-sat-016",
 "n-si-001",
 "n-si-002",
 "n-si-003",
@@ -7417,12 +7736,15 @@
 "problems:innale njan enthokke kandu": [],
 "problems:internship certificate mail la eppadi ketkanum": [],
 "problems:jarime dirkarde ketabkhane markazi chand hast": [],
+"problems:kangla thabal chongba": [],
 "problems:kit chakar phteas kanit vithyea chun thngai chan": [],
 "problems:kottu hadaddi bittara kiyak kadala dammada": [],
 "problems:library book return korar last date kobe": [],
+"problems:loktak bus ticket": [],
 "problems:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
 "problems:mapishi ya pilau na kachumbari": [],
 "problems:marina beach ku saturday poga plan": [],
+"problems:mes bakaya tarik": [],
 "problems:mobile shop ma part time job nu timing ane salary": [],
 "problems:model memorises the training data and fails on new data": [],
 "problems:my most recent mock interview": [],
@@ -7525,11 +7847,15 @@
 "problems:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍": [],
 "problems:ហាងនំបញ្ចុកមុខសាលាបិទម៉ោងប៉ុន្មាន": [],
 "problems:ហាត់និយាយអង់គ្លេសឱ្យចេះដោយរបៀបណា": [],
+"problems:ᱥᱟᱭᱠᱮᱞ ᱯᱟᱱᱪᱟᱨ ᱨᱩᱯᱭᱟ": [],
+"problems:ᱥᱠᱚᱞᱟᱨᱥᱤᱯ ᱯᱷᱚᱨᱢ ᱨᱮ ᱪᱮᱫ ᱠᱟᱜᱚᱡ": [],
 "problems:我怎么用动态规划求背包问题": [],
 "problems:数据结构": [],
 "problems:數據庫索引": [],
 "problems:缓存穿透": [],
 "problems:虚拟内存缺页是怎么回事": [],
+"problems:ꯂꯥꯏꯕ꯭ꯔꯦꯔꯤ ꯀꯥꯔꯗꯗꯥ ꯀꯔꯤ ꯂꯩ": [],
+"problems:ꯃꯥꯔꯆ 2025 ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ ꯀꯌꯥ ꯅꯤ": [],
 "read:about": {
 "err": "unknown_id",
 "suggest": []
@@ -7590,35 +7916,39 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-mr-001": {
+"read:c-mni-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-my-004": {
+"read:c-mr-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-or-003": {
+"read:c-ne-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-si-002": {
+"read:c-pa-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-ta-001": {
+"read:c-si-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-te-004": {
+"read:c-sw-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-ur-003": {
+"read:c-te-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-zh-002": {
+"read:c-ur-002": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:c-zh-001": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -7650,331 +7980,351 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ar-003": {
+"read:n-ar-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ar-010": {
+"read:n-ar-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ar-017": {
+"read:n-ar-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-as-006": {
+"read:n-as-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-as-013": {
+"read:n-as-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bho-002": {
+"read:n-bho-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bho-009": {
+"read:n-bho-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bho-016": {
+"read:n-bho-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bn-007": {
+"read:n-bn-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bn-014": {
+"read:n-bn-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-003": {
+"read:n-en-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-010": {
+"read:n-en-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-017": {
+"read:n-en-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-024": {
+"read:n-en-023": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-031": {
+"read:n-en-030": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-038": {
+"read:n-en-037": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-045": {
+"read:n-en-044": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-052": {
+"read:n-en-051": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-059": {
+"read:n-en-058": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-id-01": {
+"read:n-en-gu-01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-pa-01": {
+"read:n-en-or-01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-vi-01": {
+"read:n-en-ur-01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-fa-007": {
+"read:n-fa-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-fa-014": {
+"read:n-fa-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-gu-005": {
+"read:n-gu-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-gu-012": {
+"read:n-gu-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-001": {
+"read:n-gu-r02": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-008": {
+"read:n-hi-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-015": {
+"read:n-hi-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-022": {
+"read:n-hi-021": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-029": {
+"read:n-hi-028": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-ur-02": {
+"read:n-hi-ur-01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-id-007": {
+"read:n-id-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-id-014": {
+"read:n-id-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-id-aff-005": {
+"read:n-id-aff-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-km-002": {
+"read:n-km-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-km-009": {
+"read:n-km-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-km-016": {
+"read:n-km-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kn-007": {
+"read:n-kn-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kn-014": {
+"read:n-kn-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kok-003": {
+"read:n-kok-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kok-010": {
+"read:n-kok-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mai-001": {
+"read:n-kok-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mai-008": {
+"read:n-mai-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mai-015": {
+"read:n-mai-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-006": {
+"read:n-ml-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-013": {
+"read:n-ml-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-020": {
+"read:n-ml-019": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-027": {
+"read:n-ml-026": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mr-004": {
+"read:n-mni-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mr-011": {
+"read:n-mni-010": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mr-r02": {
+"read:n-mr-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-my-007": {
+"read:n-mr-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-my-014": {
+"read:n-mr-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ne-005": {
+"read:n-my-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ne-012": {
+"read:n-my-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-or-001": {
+"read:n-ne-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-or-008": {
+"read:n-ne-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-or-015": {
+"read:n-ne-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-pa-004": {
+"read:n-or-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-pa-011": {
+"read:n-or-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-pa-r02": {
+"read:n-pa-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-si-007": {
+"read:n-pa-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-si-014": {
+"read:n-pa-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-sw-005": {
+"read:n-sat-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-sw-012": {
+"read:n-sat-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ta-003": {
+"read:n-si-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ta-010": {
+"read:n-si-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ta-r01": {
+"read:n-si-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-te-006": {
+"read:n-sw-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-te-013": {
+"read:n-sw-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-th-002": {
+"read:n-ta-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-th-009": {
+"read:n-ta-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-th-016": {
+"read:n-te-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ur-007": {
+"read:n-te-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ur-014": {
+"read:n-te-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-vi-001": {
+"read:n-th-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-vi-008": {
+"read:n-th-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-vi-015": {
+"read:n-ur-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zh-006": {
+"read:n-ur-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zh-013": {
+"read:n-ur-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zh-020": {
+"read:n-vi-003": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-vi-010": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-zh-001": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-zh-008": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-zh-015": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-zht-02": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -8010,75 +8360,75 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-005": {
+"read:v-hs-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-012": {
+"read:v-hs-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-019": {
+"read:v-hs-021": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-026": {
+"read:v-hs-028": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-web-003": {
+"read:v-web-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-web-010": {
+"read:v-web-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-web-017": {
+"read:v-web-019": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-004": {
+"read:v-yt-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-011": {
+"read:v-yt-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-018": {
+"read:v-yt-020": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-025": {
+"read:v-yt-027": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-032": {
+"read:v-yt-034": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-039": {
+"read:v-yt-041": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-046": {
+"read:v-yt-048": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-053": {
+"read:v-yt-055": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-060": {
+"read:v-yt-062": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-067": {
+"read:v-yt-069": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-074": {
+"read:v-yt-076": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -8176,12 +8526,15 @@
 "related:innale njan enthokke kandu": [],
 "related:internship certificate mail la eppadi ketkanum": [],
 "related:jarime dirkarde ketabkhane markazi chand hast": [],
+"related:kangla thabal chongba": [],
 "related:kit chakar phteas kanit vithyea chun thngai chan": [],
 "related:kottu hadaddi bittara kiyak kadala dammada": [],
 "related:library book return korar last date kobe": [],
+"related:loktak bus ticket": [],
 "related:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
 "related:mapishi ya pilau na kachumbari": [],
 "related:marina beach ku saturday poga plan": [],
+"related:mes bakaya tarik": [],
 "related:mobile shop ma part time job nu timing ane salary": [],
 "related:model memorises the training data and fails on new data": [],
 "related:my most recent mock interview": [],
@@ -8284,11 +8637,15 @@
 "related:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍": [],
 "related:ហាងនំបញ្ចុកមុខសាលាបិទម៉ោងប៉ុន្មាន": [],
 "related:ហាត់និយាយអង់គ្លេសឱ្យចេះដោយរបៀបណា": [],
+"related:ᱥᱟᱭᱠᱮᱞ ᱯᱟᱱᱪᱟᱨ ᱨᱩᱯᱭᱟ": [],
+"related:ᱥᱠᱚᱞᱟᱨᱥᱤᱯ ᱯᱷᱚᱨᱢ ᱨᱮ ᱪᱮᱫ ᱠᱟᱜᱚᱡ": [],
 "related:我怎么用动态规划求背包问题": [],
 "related:数据结构": [],
 "related:數據庫索引": [],
 "related:缓存穿透": [],
 "related:虚拟内存缺页是怎么回事": [],
+"related:ꯂꯥꯏꯕ꯭ꯔꯦꯔꯤ ꯀꯥꯔꯗꯗꯥ ꯀꯔꯤ ꯂꯩ": [],
+"related:ꯃꯥꯔꯆ 2025 ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ ꯀꯌꯥ ꯅꯤ": [],
 "state:due": [
 [],
 []
@@ -8301,7 +8658,7 @@
 [],
 []
 ],
-"stats": 876,
+"stats": 916,
 "title:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai": [
 [],
 []
@@ -8470,6 +8827,10 @@
 [],
 []
 ],
+"title:kangla thabal chongba": [
+[],
+[]
+],
 "title:kit chakar phteas kanit vithyea chun thngai chan": [
 [],
 []
@@ -8482,6 +8843,10 @@
 [],
 []
 ],
+"title:loktak bus ticket": [
+[],
+[]
+],
 "title:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [
 [],
 []
@@ -8491,6 +8856,10 @@
 []
 ],
 "title:marina beach ku saturday poga plan": [
+[],
+[]
+],
+"title:mes bakaya tarik": [
 [],
 []
 ],
@@ -8902,6 +9271,14 @@
 [],
 []
 ],
+"title:ᱥᱟᱭᱠᱮᱞ ᱯᱟᱱᱪᱟᱨ ᱨᱩᱯᱭᱟ": [
+[],
+[]
+],
+"title:ᱥᱠᱚᱞᱟᱨᱥᱤᱯ ᱯᱷᱚᱨᱢ ᱨᱮ ᱪᱮᱫ ᱠᱟᱜᱚᱡ": [
+[],
+[]
+],
 "title:我怎么用动态规划求背包问题": [
 [],
 []
@@ -8919,6 +9296,14 @@
 []
 ],
 "title:虚拟内存缺页是怎么回事": [
+[],
+[]
+],
+"title:ꯂꯥꯏꯕ꯭ꯔꯦꯔꯤ ꯀꯥꯔꯗꯗꯥ ꯀꯔꯤ ꯂꯩ": [
+[],
+[]
+],
+"title:ꯃꯥꯔꯆ 2025 ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ ꯀꯌꯥ ꯅꯤ": [
 [],
 []
 ],
@@ -9033,6 +9418,10 @@
 ],
 [
 "bagge",
+0.6931471805599453
+],
+[
+"bakaya",
 0.6931471805599453
 ],
 [
@@ -9261,6 +9650,10 @@
 ],
 [
 "cho",
+0.6931471805599453
+],
+[
+"chongba",
 0.6931471805599453
 ],
 [
@@ -9668,6 +10061,10 @@
 0.6931471805599453
 ],
 [
+"kangla",
+0.6931471805599453
+],
+[
 "kanit",
 0.6931471805599453
 ],
@@ -9892,6 +10289,10 @@
 0.6931471805599453
 ],
 [
+"loktak",
+0.6931471805599453
+],
+[
 "loop",
 0.6931471805599453
 ],
@@ -9949,6 +10350,10 @@
 ],
 [
 "memory",
+0.6931471805599453
+],
+[
+"mes",
 0.6931471805599453
 ],
 [
@@ -10408,6 +10813,10 @@
 0.6931471805599453
 ],
 [
+"tarik",
+0.6931471805599453
+],
+[
 "teaching",
 0.6931471805599453
 ],
@@ -10421,6 +10830,10 @@
 ],
 [
 "test",
+0.6931471805599453
+],
+[
+"thabal",
 0.6931471805599453
 ],
 [
@@ -11836,6 +12249,34 @@
 0.6931471805599453
 ],
 [
+"ᱠᱟᱜᱚᱡ",
+0.6931471805599453
+],
+[
+"ᱥᱟᱭᱠᱮᱞ",
+0.6931471805599453
+],
+[
+"ᱥᱠᱚᱞᱟᱨᱥᱤᱯ",
+0.6931471805599453
+],
+[
+"ᱨᱩᱯᱭᱟ",
+0.6931471805599453
+],
+[
+"ᱪᱮᱫ",
+0.6931471805599453
+],
+[
+"ᱯᱟᱱᱪᱟᱨ",
+0.6931471805599453
+],
+[
+"ᱯᱷᱚᱨᱢ",
+0.6931471805599453
+],
+[
 "我怎么用动态规划求背包问题",
 0.6931471805599453
 ],
@@ -11853,6 +12294,34 @@
 ],
 [
 "虚拟内存缺页是怎么回事",
+0.6931471805599453
+],
+[
+"ꯀꯌꯥ",
+0.6931471805599453
+],
+[
+"ꯀꯔꯤ",
+0.6931471805599453
+],
+[
+"ꯀꯥꯔꯗꯗꯥ",
+0.6931471805599453
+],
+[
+"ꯂꯥꯏꯕ꯭ꯔꯦꯔꯤ",
+0.6931471805599453
+],
+[
+"ꯃꯣꯕꯥꯏꯜ",
+0.6931471805599453
+],
+[
+"ꯃꯥꯔꯆ",
+0.6931471805599453
+],
+[
+"ꯔꯤꯆꯥꯔꯖ",
 0.6931471805599453
 ]
 ]
@@ -11900,12 +12369,15 @@
 "kw:innale njan enthokke kandu": [],
 "kw:internship certificate mail la eppadi ketkanum": [],
 "kw:jarime dirkarde ketabkhane markazi chand hast": [],
+"kw:kangla thabal chongba": [],
 "kw:kit chakar phteas kanit vithyea chun thngai chan": [],
 "kw:kottu hadaddi bittara kiyak kadala dammada": [],
 "kw:library book return korar last date kobe": [],
+"kw:loktak bus ticket": [],
 "kw:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
 "kw:mapishi ya pilau na kachumbari": [],
 "kw:marina beach ku saturday poga plan": [],
+"kw:mes bakaya tarik": [],
 "kw:mobile shop ma part time job nu timing ane salary": [],
 "kw:model memorises the training data and fails on new data": [],
 "kw:my most recent mock interview": [],
@@ -12008,11 +12480,15 @@
 "kw:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍": [],
 "kw:ហាងនំបញ្ចុកមុខសាលាបិទម៉ោងប៉ុន្មាន": [],
 "kw:ហាត់និយាយអង់គ្លេសឱ្យចេះដោយរបៀបណា": [],
+"kw:ᱥᱟᱭᱠᱮᱞ ᱯᱟᱱᱪᱟᱨ ᱨᱩᱯᱭᱟ": [],
+"kw:ᱥᱠᱚᱞᱟᱨᱥᱤᱯ ᱯᱷᱚᱨᱢ ᱨᱮ ᱪᱮᱫ ᱠᱟᱜᱚᱡ": [],
 "kw:我怎么用动态规划求背包问题": [],
 "kw:数据结构": [],
 "kw:數據庫索引": [],
 "kw:缓存穿透": [],
 "kw:虚拟内存缺页是怎么回事": [],
+"kw:ꯂꯥꯏꯕ꯭ꯔꯦꯔꯤ ꯀꯥꯔꯗꯗꯥ ꯀꯔꯤ ꯂꯩ": [],
+"kw:ꯃꯥꯔꯆ 2025 ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ ꯀꯌꯥ ꯅꯤ": [],
 "ph:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai": [],
 "ph:Goa trip ka budget kitna lagega": [],
 "ph:June 2025 ch tractor di service bare ki likhiya si": [],
@@ -12055,12 +12531,15 @@
 "ph:innale njan enthokke kandu": [],
 "ph:internship certificate mail la eppadi ketkanum": [],
 "ph:jarime dirkarde ketabkhane markazi chand hast": [],
+"ph:kangla thabal chongba": [],
 "ph:kit chakar phteas kanit vithyea chun thngai chan": [],
 "ph:kottu hadaddi bittara kiyak kadala dammada": [],
 "ph:library book return korar last date kobe": [],
+"ph:loktak bus ticket": [],
 "ph:maelezo ya Oktoba 2025 kuhusu kazi ya muda": [],
 "ph:mapishi ya pilau na kachumbari": [],
 "ph:marina beach ku saturday poga plan": [],
+"ph:mes bakaya tarik": [],
 "ph:mobile shop ma part time job nu timing ane salary": [],
 "ph:model memorises the training data and fails on new data": [],
 "ph:my most recent mock interview": [],
@@ -12163,11 +12642,15 @@
 "ph:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍": [],
 "ph:ហាងនំបញ្ចុកមុខសាលាបិទម៉ោងប៉ុន្មាន": [],
 "ph:ហាត់និយាយអង់គ្លេសឱ្យចេះដោយរបៀបណា": [],
+"ph:ᱥᱟᱭᱠᱮᱞ ᱯᱟᱱᱪᱟᱨ ᱨᱩᱯᱭᱟ": [],
+"ph:ᱥᱠᱚᱞᱟᱨᱥᱤᱯ ᱯᱷᱚᱨᱢ ᱨᱮ ᱪᱮᱫ ᱠᱟᱜᱚᱡ": [],
 "ph:我怎么用动态规划求背包问题": [],
 "ph:数据结构": [],
 "ph:數據庫索引": [],
 "ph:缓存穿透": [],
 "ph:虚拟内存缺页是怎么回事": [],
+"ph:ꯂꯥꯏꯕ꯭ꯔꯦꯔꯤ ꯀꯥꯔꯗꯗꯥ ꯀꯔꯤ ꯂꯩ": [],
+"ph:ꯃꯥꯔꯆ 2025 ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ ꯀꯌꯥ ꯅꯤ": [],
 "phon:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai:0": [],
 "phon:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai:1": [],
 "phon:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai:2": [],
@@ -12410,6 +12893,9 @@
 "phon:jarime dirkarde ketabkhane markazi chand hast:3": [],
 "phon:jarime dirkarde ketabkhane markazi chand hast:4": [],
 "phon:jarime dirkarde ketabkhane markazi chand hast:5": [],
+"phon:kangla thabal chongba:0": [],
+"phon:kangla thabal chongba:1": [],
+"phon:kangla thabal chongba:2": [],
 "phon:kit chakar phteas kanit vithyea chun thngai chan:0": [],
 "phon:kit chakar phteas kanit vithyea chun thngai chan:1": [],
 "phon:kit chakar phteas kanit vithyea chun thngai chan:2": [],
@@ -12429,6 +12915,9 @@
 "phon:library book return korar last date kobe:2": [],
 "phon:library book return korar last date kobe:3": [],
 "phon:library book return korar last date kobe:4": [],
+"phon:loktak bus ticket:0": [],
+"phon:loktak bus ticket:1": [],
+"phon:loktak bus ticket:2": [],
 "phon:maelezo ya Oktoba 2025 kuhusu kazi ya muda:0": [],
 "phon:maelezo ya Oktoba 2025 kuhusu kazi ya muda:1": [],
 "phon:maelezo ya Oktoba 2025 kuhusu kazi ya muda:2": [],
@@ -12445,6 +12934,9 @@
 "phon:marina beach ku saturday poga plan:3": [],
 "phon:marina beach ku saturday poga plan:4": [],
 "phon:marina beach ku saturday poga plan:5": [],
+"phon:mes bakaya tarik:0": [],
+"phon:mes bakaya tarik:1": [],
+"phon:mes bakaya tarik:2": [],
 "phon:mobile shop ma part time job nu timing ane salary:0": [],
 "phon:mobile shop ma part time job nu timing ane salary:1": [],
 "phon:mobile shop ma part time job nu timing ane salary:2": [],
@@ -12902,6 +13394,21 @@
 "phon:විභාග සති වල පුස්තකාලය විවෘත වන වේලාවන් මොනවාද:6": [],
 "phon:විභාග සති වල පුස්තකාලය විවෘත වන වේලාවන් මොනවාද:7": [],
 "phon:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍:0": [],
+"phon:ᱥᱟᱭᱠᱮᱞ ᱯᱟᱱᱪᱟᱨ ᱨᱩᱯᱭᱟ:0": [],
+"phon:ᱥᱟᱭᱠᱮᱞ ᱯᱟᱱᱪᱟᱨ ᱨᱩᱯᱭᱟ:1": [],
+"phon:ᱥᱟᱭᱠᱮᱞ ᱯᱟᱱᱪᱟᱨ ᱨᱩᱯᱭᱟ:2": [],
+"phon:ᱥᱠᱚᱞᱟᱨᱥᱤᱯ ᱯᱷᱚᱨᱢ ᱨᱮ ᱪᱮᱫ ᱠᱟᱜᱚᱡ:0": [],
+"phon:ᱥᱠᱚᱞᱟᱨᱥᱤᱯ ᱯᱷᱚᱨᱢ ᱨᱮ ᱪᱮᱫ ᱠᱟᱜᱚᱡ:1": [],
+"phon:ᱥᱠᱚᱞᱟᱨᱥᱤᱯ ᱯᱷᱚᱨᱢ ᱨᱮ ᱪᱮᱫ ᱠᱟᱜᱚᱡ:2": [],
+"phon:ᱥᱠᱚᱞᱟᱨᱥᱤᱯ ᱯᱷᱚᱨᱢ ᱨᱮ ᱪᱮᱫ ᱠᱟᱜᱚᱡ:3": [],
+"phon:ꯂꯥꯏꯕ꯭ꯔꯦꯔꯤ ꯀꯥꯔꯗꯗꯥ ꯀꯔꯤ ꯂꯩ:0": [],
+"phon:ꯂꯥꯏꯕ꯭ꯔꯦꯔꯤ ꯀꯥꯔꯗꯗꯥ ꯀꯔꯤ ꯂꯩ:1": [],
+"phon:ꯂꯥꯏꯕ꯭ꯔꯦꯔꯤ ꯀꯥꯔꯗꯗꯥ ꯀꯔꯤ ꯂꯩ:2": [],
+"phon:ꯃꯥꯔꯆ 2025 ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ ꯀꯌꯥ ꯅꯤ:0": [],
+"phon:ꯃꯥꯔꯆ 2025 ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ ꯀꯌꯥ ꯅꯤ:1": [],
+"phon:ꯃꯥꯔꯆ 2025 ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ ꯀꯌꯥ ꯅꯤ:2": [],
+"phon:ꯃꯥꯔꯆ 2025 ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ ꯀꯌꯥ ꯅꯤ:3": [],
+"phon:ꯃꯥꯔꯆ 2025 ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ ꯀꯌꯥ ꯅꯤ:4": [],
 "phw:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai:0": [],
 "phw:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai:2": [],
 "phw:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai:7": [],
@@ -13073,6 +13580,9 @@
 "phw:jarime dirkarde ketabkhane markazi chand hast:3": [],
 "phw:jarime dirkarde ketabkhane markazi chand hast:4": [],
 "phw:jarime dirkarde ketabkhane markazi chand hast:5": [],
+"phw:kangla thabal chongba:0": [],
+"phw:kangla thabal chongba:1": [],
+"phw:kangla thabal chongba:2": [],
 "phw:kit chakar phteas kanit vithyea chun thngai chan:1": [],
 "phw:kit chakar phteas kanit vithyea chun thngai chan:2": [],
 "phw:kit chakar phteas kanit vithyea chun thngai chan:3": [],
@@ -13086,6 +13596,8 @@
 "phw:library book return korar last date kobe:0": [],
 "phw:library book return korar last date kobe:2": [],
 "phw:library book return korar last date kobe:3": [],
+"phw:loktak bus ticket:0": [],
+"phw:loktak bus ticket:2": [],
 "phw:maelezo ya Oktoba 2025 kuhusu kazi ya muda:0": [],
 "phw:maelezo ya Oktoba 2025 kuhusu kazi ya muda:1": [],
 "phw:maelezo ya Oktoba 2025 kuhusu kazi ya muda:2": [],
@@ -13096,6 +13608,8 @@
 "phw:marina beach ku saturday poga plan:1": [],
 "phw:marina beach ku saturday poga plan:3": [],
 "phw:marina beach ku saturday poga plan:5": [],
+"phw:mes bakaya tarik:1": [],
+"phw:mes bakaya tarik:2": [],
 "phw:mobile shop ma part time job nu timing ane salary:0": [],
 "phw:mobile shop ma part time job nu timing ane salary:2": [],
 "phw:mobile shop ma part time job nu timing ane salary:5": [],
@@ -13433,6 +13947,19 @@
 "phw:විභාග සති වල පුස්තකාලය විවෘත වන වේලාවන් මොනවාද:4": [],
 "phw:විභාග සති වල පුස්තකාලය විවෘත වන වේලාවන් මොනවාද:6": [],
 "phw:විභාග සති වල පුස්තකාලය විවෘත වන වේලාවන් මොනවාද:7": [],
-"phw:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍:0": []
+"phw:ខែតុលា ២០២៥ ខ្ញុំបានកត់អ្វីអំពីអាហារូបករណ៍:0": [],
+"phw:ᱥᱟᱭᱠᱮᱞ ᱯᱟᱱᱪᱟᱨ ᱨᱩᱯᱭᱟ:0": [],
+"phw:ᱥᱟᱭᱠᱮᱞ ᱯᱟᱱᱪᱟᱨ ᱨᱩᱯᱭᱟ:1": [],
+"phw:ᱥᱟᱭᱠᱮᱞ ᱯᱟᱱᱪᱟᱨ ᱨᱩᱯᱭᱟ:2": [],
+"phw:ᱥᱠᱚᱞᱟᱨᱥᱤᱯ ᱯᱷᱚᱨᱢ ᱨᱮ ᱪᱮᱫ ᱠᱟᱜᱚᱡ:0": [],
+"phw:ᱥᱠᱚᱞᱟᱨᱥᱤᱯ ᱯᱷᱚᱨᱢ ᱨᱮ ᱪᱮᱫ ᱠᱟᱜᱚᱡ:1": [],
+"phw:ᱥᱠᱚᱞᱟᱨᱥᱤᱯ ᱯᱷᱚᱨᱢ ᱨᱮ ᱪᱮᱫ ᱠᱟᱜᱚᱡ:2": [],
+"phw:ᱥᱠᱚᱞᱟᱨᱥᱤᱯ ᱯᱷᱚᱨᱢ ᱨᱮ ᱪᱮᱫ ᱠᱟᱜᱚᱡ:3": [],
+"phw:ꯂꯥꯏꯕ꯭ꯔꯦꯔꯤ ꯀꯥꯔꯗꯗꯥ ꯀꯔꯤ ꯂꯩ:0": [],
+"phw:ꯂꯥꯏꯕ꯭ꯔꯦꯔꯤ ꯀꯥꯔꯗꯗꯥ ꯀꯔꯤ ꯂꯩ:1": [],
+"phw:ꯃꯥꯔꯆ 2025 ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ ꯀꯌꯥ ꯅꯤ:0": [],
+"phw:ꯃꯥꯔꯆ 2025 ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ ꯀꯌꯥ ꯅꯤ:1": [],
+"phw:ꯃꯥꯔꯆ 2025 ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ ꯀꯌꯥ ꯅꯤ:2": [],
+"phw:ꯃꯥꯔꯆ 2025 ꯃꯣꯕꯥꯏꯜ ꯔꯤꯆꯥꯔꯖ ꯀꯌꯥ ꯅꯤ:3": []
 }
 }
