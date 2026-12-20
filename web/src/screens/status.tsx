@@ -1,14 +1,8 @@
 import { Collapsible } from '@base-ui/react/collapsible';
-import { Select } from '@base-ui/react/select';
-import { Check, ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { State } from '../Board';
-import { Card, Empty, LifeChip, type Life } from './card';
-import Button from '../Button';
-import CopyButton from '../CopyButton';
-import ExtLink from '../ExtLink';
-import SettingsRow from '../SettingsRow';
-import Torn from '../Torn';
+import { State, Row as SettingsRow } from '../kit';
+import { Panel, Empty, LifeChip, type Life, Button, Pick, CopyButton, ExtLink, Alert } from '../settings/ui';
 import { job, post } from '../actions';
 import { api } from '../api';
 import { SavedMark, toast, useSaved } from '../feedback';
@@ -50,7 +44,7 @@ function Computer({ rows, hm, at }: { rows: Row[]; hm: string; at: string }) {
   // at most one primary on the board: the first Check or Failed row's first fix
   const lead = rows.findIndex((r) => (r.state === 'warn' || r.state === 'bad') && (r.import?.length || r.login_hint || r.resume || r.fix || r.install));
   return (
-    <Card title={t('This computer')} id="computer"
+    <Panel title={t('This computer')} id="computer"
       note={tr('Checked {when}', { when: <DateLabel ts={at} words={hm} /> })}
       action={<Button variant="quiet" onClick={() => loadSection('status', true)}>{t('Check again')}</Button>}>
       {rows.length === 0 && <p className="pad soft">{t('Nothing to check yet. Check again in a moment.')}</p>}
@@ -85,7 +79,7 @@ function Computer({ rows, hm, at }: { rows: Row[]; hm: string; at: string }) {
             </>} />
         );
       })}
-    </Card>
+    </Panel>
   );
 }
 
@@ -116,7 +110,7 @@ function Work({ rows }: { rows: Row[] }) {
     items.push({ key: 'history', life: h.state === 'warn' ? 'delayed' : 'done', name: h.label, say, at: h.at });
   }
   return (
-    <Card title={t('Imports, clips and chats')} id="work" note={items.length ? String(items.length) : undefined}>
+    <Panel title={t('Imports, clips and chats')} id="work" note={items.length ? String(items.length) : undefined}>
       {items.length === 0 && (
         <Empty kind="first" action={<Button onClick={() => show('browse', true)}>{t('Open Browsing')}</Button>}>
           {t('Nothing has come in yet. Import your past history under Browsing, and each import shows here from queued to done.')}
@@ -125,7 +119,7 @@ function Work({ rows }: { rows: Row[] }) {
       {items.map((x) => (
         <SettingsRow key={x.key} id={`work-${x.key}`} state={<LifeChip k={x.life} />} label={x.name} detail={x.say} value={x.at ? <DateLabel ts={x.at} /> : undefined} />
       ))}
-    </Card>
+    </Panel>
   );
 }
 
@@ -137,20 +131,20 @@ function Edition() {
   if (ed === 'student' || !e) return null; // Student is today's app and shows no card
   const sub = `${e[2]} ${t('Study and placement screens are off; your notes are unchanged.')}` + (ed === 'business' && choice && bizWord(choice) ? ` ${bizWord(choice)}.` : '');
   return (
-    <Card title={t('Edition')} id="edition">
+    <Panel title={t('Edition')} id="edition">
       <SettingsRow label={e[1]} value={ed === 'business' ? t('Business') : t('Personal')} detail={sub}
         actions={<><Button onClick={() => show('about', true)}>{t('Change')}</Button>{ed === 'business' && <Button onClick={() => show('business', true)}>{t('Business screen')}</Button>}</>} />
-    </Card>
+    </Panel>
   );
 }
 
 function ChatImport({ on }: { on: boolean }) {
   return (
-    <Card title={t('Past AI chats')} id="chat-import-board">
+    <Panel title={t('Past AI chats')} id="chat-import-board">
       <SettingsRow id="chat-import" label={t('Save new AI chats to your notes automatically')}
         detail={t("Every 5 minutes, your Claude Code, Codex, Gemini CLI and Copilot CLI sessions and the chats you imported become chat pages: your own messages and, after a question you asked, up to two sentences of the AI's answer (a coding session as a short summary of files and commits, never code or AI text), with keys and passwords removed. No AI model is used. Chats in a category you set to skip are never saved.")}
         check={{ checked: on, onChange: async (v) => (await post('/api/app/chat-import', { enabled: v })) !== null }} />
-    </Card>
+    </Panel>
   );
 }
 
@@ -171,34 +165,14 @@ function Language() {
   const label = (l: Lang) => [l.name, l.english !== l.name ? l.english : '', l.status === 'machine draft' ? t('machine draft') : ''].filter(Boolean).join(', ');
   const opts = [{ value: AUTO, label: auto, code: undefined as string | undefined }, ...d.languages.map((l) => ({ value: l.code, label: label(l), code: l.code }))];
   return (
-    <Card title={t('Language')} id="language-board">
+    <Panel title={t('Language')} id="language-board">
       <SettingsRow id="language-field" label={t('Language')}
         detail={t('Hindi and Malayalam were translated by an AI model and have not been checked by a native speaker yet. To send a better word, use Report a problem.')}
         actions={
-          <Select.Root value={d.chosen ? d.language : AUTO} items={opts.map(({ value, label }) => ({ value, label }))} onValueChange={async (v) => {
-            if (await post('/api/app/language', { language: v === AUTO ? null : v })) location.reload();
-          }}>
-            <Select.Trigger id="language" className="select" aria-label={t('Language')}>
-              <Select.Value />
-              <Select.Icon><ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" /></Select.Icon>
-            </Select.Trigger>
-            <Select.Portal>
-              <Select.Positioner className="select-pos" sideOffset={4} alignItemWithTrigger={false}>
-                <Select.Popup className="select-popup">
-                  <Select.List>
-                    {opts.map((o) => (
-                      <Select.Item key={o.value} value={o.value} className="select-item" lang={o.code}>
-                        <Select.ItemIndicator className="select-check"><Check size={14} strokeWidth={2} aria-hidden="true" /></Select.ItemIndicator>
-                        <Select.ItemText lang={o.code}>{o.label}</Select.ItemText>
-                      </Select.Item>
-                    ))}
-                  </Select.List>
-                </Select.Popup>
-              </Select.Positioner>
-            </Select.Portal>
-          </Select.Root>
+          <Pick id="language" name={t('Language')} value={d.chosen ? d.language : AUTO} groups={[{ items: opts.map((o) => ({ value: o.value, label: o.label, lang: o.code })) }]}
+            onChange={async (v) => { if (await post('/api/app/language', { language: v === AUTO ? null : v })) location.reload(); }} />
         } />
-    </Card>
+    </Panel>
   );
 }
 
@@ -222,43 +196,24 @@ function QuickCapture() {
   else if (hk) {
     ctl = (
       <div className="hk" ref={box}>
-        <Select.Root value={hk.key} items={hk.choices.map((c) => ({ value: c.key, label: c.label }))} onValueChange={async (k) => {
+        <Pick id="hotkey" name={t('Quick capture key')} value={hk.key} groups={[{ items: hk.choices.map((c) => ({ value: c.key, label: c.label })) }]} onChange={async (k) => {
           const before = hk;
-          setHk({ ...hk, key: k as string });
+          setHk({ ...hk, key: k });
           const s = await post<Hotkey>('/api/app/hotkey', { hotkey: k });
           if (!s) return setHk(before); // the error toast said why
           setHk(s);
           save(box.current);
-        }}>
-          <Select.Trigger id="hotkey" className="select" aria-label={t('Quick capture key')}>
-            <Select.Value />
-            <Select.Icon><ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" /></Select.Icon>
-          </Select.Trigger>
-          <Select.Portal>
-            <Select.Positioner className="select-pos" sideOffset={4} alignItemWithTrigger={false}>
-              <Select.Popup className="select-popup">
-                <Select.List>
-                  {hk.choices.map((c) => (
-                    <Select.Item key={c.key} value={c.key} className="select-item">
-                      <Select.ItemIndicator className="select-check"><Check size={14} strokeWidth={2} aria-hidden="true" /></Select.ItemIndicator>
-                      <Select.ItemText>{c.label}</Select.ItemText>
-                    </Select.Item>
-                  ))}
-                </Select.List>
-              </Select.Popup>
-            </Select.Positioner>
-          </Select.Portal>
-        </Select.Root>
+        }} />
         <SavedMark on={saved} />
       </div>
     );
   }
   const note = hk?.desktop ? taken(hk) : '';
   return (
-    <Card title={t('Quick capture')} id="quick-capture">
+    <Panel title={t('Quick capture')} id="quick-capture">
       <SettingsRow id="hotkey-field" label={t('Quick capture key')} actions={ctl}
-        detail={hk?.desktop ? <p id="hotkey-taken" className="taken" role="status">{note && <><Torn />{note}</>}</p> : undefined} />
-    </Card>
+        detail={hk?.desktop ? <p id="hotkey-taken" className="taken" role="status">{note && <><Alert />{note}</>}</p> : undefined} />
+    </Panel>
   );
 }
 
@@ -277,24 +232,24 @@ function Report({ url }: { url: string }) {
     else setShown(text.current);
   };
   return (
-    <Card title={t('Something not working?')} id="report">
+    <Panel title={t('Something not working?')} id="report">
       <SettingsRow label={t('Report a problem')} detail={t('Copy details, then paste them into the form. Nothing is sent until you submit it on GitHub.')}
         actions={<><CopyButton label={t('Copy details')} text={() => text.current ?? got()} fail={fail} /><ExtLink href={url}>{t('Report on GitHub')}</ExtLink></>} />
       {shown != null && (
         <div className="pad">
           <p className="soft">{t('Select the text and press {keys}.', { keys: COPY_KEY })}</p>
-          <textarea ref={area} className="inset mono" readOnly rows={8} aria-label={t('Problem report details')} value={shown} onFocus={(e) => e.currentTarget.select()} />
+          <textarea ref={area} className="st-well" readOnly rows={8} aria-label={t('Problem report details')} value={shown} onFocus={(e) => e.currentTarget.select()} />
         </div>
       )}
-    </Card>
+    </Panel>
   );
 }
 
 function Connects({ lines }: { lines: string[] }) {
   return (
-    <Collapsible.Root className="board foldlist r3-card icard icard-notch" id="connects">
-      <Collapsible.Trigger className="foldlist-trigger">
-        <ChevronRight className="foldlist-chev" size={16} strokeWidth={1.75} aria-hidden="true" />
+    <Collapsible.Root className="k-tile st-panel st-foldpanel" data-tone="card" id="connects">
+      <Collapsible.Trigger className="st-foldtrigger">
+        <ChevronRight className="st-chev" size={16} strokeWidth={1.75} aria-hidden="true" />
         {t('Where Keepfold connects')}
       </Collapsible.Trigger>
       <Collapsible.Panel>
@@ -309,7 +264,7 @@ function Problem({ rows }: { rows: Row[] }) {
   const n = rows.filter((r) => r.state === 'warn' || r.state === 'bad').length;
   if (!rows.length) return null;
   return (
-    <p className="r3-problem" id="problem">
+    <p className="st-problem" id="problem">
       {n === 0 ? t('Everything on this computer is working.') : <><b>{tn(n, 'One thing needs you.', '{n} things need you.')}</b>{' '}{n === rows.length ? t('Fix it below.') : t('Everything else on this computer is working.')}</>}
     </p>
   );
@@ -322,7 +277,7 @@ function Status({ d }: { d: Data }) {
   const [h, at] = useMemo(() => { const t = new Date(); return [`${pad2(t.getHours())}:${pad2(t.getMinutes())}`, t.toISOString()]; }, [d]);
   const pending = !!wn.show?.length && !hidden;
   const entries = pending ? wn.show! : manual && wn.current ? [wn.current] : null;
-  const toH1 = () => { setHidden(true); setManual(false); (document.querySelector('#s-status h1') as HTMLElement | null)?.focus(); };
+  const toH1 = () => { setHidden(true); setManual(false); (document.querySelector('main h1') as HTMLElement | null)?.focus(); };
   const openNews = () => { setManual(true); setTimeout(() => document.getElementById('whats-new-h')?.focus(), 0); };
   return (
     <>

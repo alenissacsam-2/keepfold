@@ -1,15 +1,10 @@
 /* "Add your history" (INVENTORY R5): one card per source, each export source opening a three-step guide; the Browser card is
    HistoryRows (web/src/HistoryRows.tsx), the one list the Browsing section (R8) shares; watched folders. Behaviour is app.js's (CARDS, guidePanel,
    historyRows, watchedRows); the guide's state lives in state.ts. Everything a source or a file says is set as text. */
-import { Checkbox } from '@base-ui/react/checkbox';
-import { Check } from 'lucide-react';
-import { useEffect, useId, useState, type ReactNode } from 'react';
-import Button from '../Button';
-import ExtLink from '../ExtLink';
+import { useState, type ReactNode } from 'react';
+import { Button, ExtLink, Steps, Alert } from '../settings/ui';
 import HistoryRows from '../HistoryRows';
-import SettingsRow from '../SettingsRow';
-import StepBar from '../StepBar';
-import Torn from '../Torn';
+import { Row as SettingsRow } from '../kit';
 import { job, post } from '../actions';
 import { toast } from '../feedback';
 import { useMedia } from '../hooks';
@@ -20,24 +15,7 @@ import { check, guided, reload, setGuide, setOpened, ui, upload, type Guide } fr
 
 /** A tick row for a local choice (nothing is saved on a tick, so no Saved mark): the box, its label, a value and a detail. */
 export function Tick({ id, label, value, detail, checked, onChange }: { id: string; label: ReactNode; value?: ReactNode; detail?: ReactNode; checked: boolean; onChange: (on: boolean) => void }) {
-  const u = useId();
-  const [on, setOn] = useState(checked);
-  useEffect(() => setOn(checked), [checked]);
-  return (
-    <div className="srow" id={id}>
-      <div className="srow-head">
-        <label className="srow-label srow-check">
-          <Checkbox.Root className="cb" checked={on} aria-labelledby={`${u}-l`} aria-describedby={detail ? `${u}-d` : undefined}
-            onCheckedChange={(n) => { setOn(n); onChange(n); }}>
-            <Checkbox.Indicator className="cb-i"><Check size={14} strokeWidth={2.5} aria-hidden="true" /></Checkbox.Indicator>
-          </Checkbox.Root>
-          <span id={`${u}-l`}>{label}</span>
-        </label>
-      </div>
-      {value != null && value !== '' && <div className="srow-v"><span className="srow-val">{value}</span></div>}
-      {detail && <div className="srow-detail" id={`${u}-d`}>{detail}</div>}
-    </div>
-  );
+  return <SettingsRow id={id} label={label} value={value} detail={detail} check={{ checked, onChange, quiet: true }} />;
 }
 
 /* ---- the cards ---- */
@@ -73,8 +51,8 @@ function Drop({ guide }: { guide: Guide }) {
       onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (!busy && f) void upload(f); }}>
       <strong>{guide.busy || t('Drop the file here')}</strong>
-      {busy && <StepBar id="up-bar" done={0} total={1} label={guide.busy!} name={t('Upload progress')} />}
-      <label className="btn btn-secondary drop-pick" aria-disabled={busy || undefined}>
+      {busy && <Steps id="up-bar" done={0} total={1} label={guide.busy!} name={t('Upload progress')} />}
+      <label className="k-btn drop-pick" data-sm data-variant="secondary" aria-disabled={busy || undefined}>
         {t('Choose a file')}
         <input type="file" id="imp-file" className="visually-hidden" accept=".zip,.json,.html,.md,.txt,.ics,.csv,.pdf,.docx,.mbox,.apkg,.colpkg" disabled={busy}
           onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) void upload(f); e.currentTarget.value = ''; }} />
@@ -102,14 +80,14 @@ export function JobResult({ j }: { j: D }) {
   const r = j.result || {};
   return (
     <>
-      {j.error && <SettingsRow label={<span className="taken"><Torn />{t('Failed')}</span>} detail={j.error} />}
+      {j.error && <SettingsRow label={<span className="taken"><Alert />{t('Failed')}</span>} detail={j.error} />}
       {r.cancelled && <SettingsRow label={t('Cancelled')} detail={t('Stopped before it finished; run it again any time.')} />}
       {r.counts && (Object.keys(r.counts).length ? (
         <div className="pad"><table className="counts"><thead><tr><th scope="col">{t('What')}</th><th scope="col" className="n">{t('Count')}</th></tr></thead>
           <tbody>{Object.keys(r.counts).sort().map((k) => <tr key={k}><td>{k.replace(/_/g, ' ')}</td><td className="n">{String(r.counts[k])}</td></tr>)}</tbody></table></div>
       ) : <p className="pad soft">{t('Nothing to count.')}</p>)}
       {r.need === 'embed' && <SettingsRow label={t('Search model needed')} detail={r.lines?.[0]} actions={<Button onClick={() => job('/api/setup/embed', {})}>{t('Download the search model')}</Button>} />}
-      {r.need !== 'embed' && Array.isArray(r.lines) && r.lines.length > 0 && <pre className="out inset">{r.lines.join('\n')}</pre>}
+      {r.need !== 'embed' && Array.isArray(r.lines) && r.lines.length > 0 && <pre className="st-well">{r.lines.join('\n')}</pre>}
     </>
   );
 }
@@ -167,7 +145,7 @@ function GuidePanel({ d, id }: { d: D; id: string }) {
   }
   return (
     <div className="gpanel"><div className="gpanel-in">
-      {guide.error && s !== 1 && <SettingsRow label={<span className="taken"><Torn />{t('That did not work')}</span>} detail={guide.error} />}
+      {guide.error && s !== 1 && <SettingsRow label={<span className="taken"><Alert />{t('That did not work')}</span>} detail={guide.error} />}
       <ol className="gsteps">
         {GSTEPS.map((x, i) => (
           <li key={x} className={i + 1 === s ? 'on' : i + 1 < s ? 'done' : undefined} aria-current={i + 1 === s ? 'step' : undefined}>
@@ -230,7 +208,7 @@ export function HistoryBody({ d }: { d: D }) {
     items.push(
       <div className="gcard" key={id} id={`card-${id}`} data-open={isOpen ? '' : undefined}>
         <div className="gcard-main">
-          <div className="gcard-top"><strong className="gcard-name">{name}</strong>{stat && <span className="tag gcard-stat num">{stat}</span>}</div>
+          <div className="gcard-top"><strong className="gcard-name">{name}</strong>{stat && <span className="st-tag gcard-stat num">{stat}</span>}</div>
           <span className="gcard-blurb soft">{blurb}</span>
         </div>
         <Button aria-expanded={isOpen} aria-label={isOpen ? t('Close: {name}', { name }) : t('Start: {name}', { name })}

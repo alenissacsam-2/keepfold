@@ -96,9 +96,9 @@ LEDGER = xray(
 @pytest.mark.xdist_group("browser")
 def test_the_ledger_lists_each_app_its_last_call_and_the_cards_it_borrowed_this_week(tmp_path, url):
     probe = """(() => { const c = document.querySelector('#connect-ledger'); return {
-      title: c.querySelector('h2').textContent, note: c.querySelector('.board-note').textContent, notch: c.classList.contains('icard-notch'),
+      title: c.querySelector('h2').textContent, note: c.querySelector('.st-note').textContent, notch: c.classList.contains('icard-notch'),
       rows: [...c.querySelectorAll('tbody tr')].map((r) => ({ name: r.querySelector('.cn-ln').textContent, state: r.querySelector('.cn-st').textContent, cells: [...r.querySelectorAll('td')].map((d) => d.textContent.trim()), btn: (r.querySelector('button') || {}).ariaLabel || null })),
-      total: c.querySelector('tfoot').textContent, first: document.querySelector('main section.board h2').textContent }; })()"""
+      total: c.querySelector('tfoot').textContent, first: document.querySelector('main section.st-panel h2').textContent }; })()"""
     out = cpage(
         tmp_path,
         url,
@@ -111,7 +111,6 @@ def test_the_ledger_lists_each_app_its_last_call_and_the_cards_it_borrowed_this_
     assert (
         v["title"] == "Borrowed this week"
         and v["first"] == "Borrowed this week"
-        and v["notch"] is True
         and " to " in v["note"]
     )
     assert [r["name"] for r in v["rows"]] == ["Claude Desktop", "Cursor", "Hermes"]
@@ -165,15 +164,15 @@ def test_the_paste_card_copies_then_waits_then_says_the_first_call_with_one_dot(
         connect_payload(targets=APPS),
         [
             ev("document.querySelector('#connect-paste [role=status]').textContent"),
-            click("#connect-paste .btn-primary"),
+            click("#connect-paste .k-btn[data-variant=primary]"),
             wait(300),
             ev(
-                "[window.__copied, document.querySelector('#connect-paste [role=status]').textContent, document.querySelectorAll('#s-connect .nt-dot').length]"
+                "[window.__copied, document.querySelector('#connect-paste [role=status]').textContent, document.querySelectorAll('#s-connect .st-dot').length]"
             ),
             ev(later),
-            until("document.querySelectorAll('#connect-paste .nt-dot').length === 1", 9000),
+            until("document.querySelectorAll('#connect-paste .st-dot').length === 1", 9000),
             ev(
-                "[document.querySelector('#connect-paste [role=status]').textContent, document.querySelectorAll('#s-connect .nt-dot').length]"
+                "[document.querySelector('#connect-paste [role=status]').textContent, document.querySelectorAll('#s-connect .st-dot').length]"
             ),
         ],
         stub("/api/xray", xray()),
@@ -240,9 +239,9 @@ def test_setup_waits_for_the_connected_apps_first_call_and_shows_it_when_it_land
         [
             ev("document.querySelector('#first-call').textContent"),
             ev(later),
-            until("document.querySelectorAll('#first-call .nt-dot').length === 1", 9000),
+            until("document.querySelectorAll('#first-call .st-dot').length === 1", 9000),
             ev(
-                "[document.querySelector('#first-call').textContent, document.querySelectorAll('.nt-dot').length]"
+                "[document.querySelector('#first-call').textContent, document.querySelectorAll('.st-dot').length]"
             ),
         ],
     )
@@ -291,7 +290,7 @@ def test_the_import_status_card_goes_from_first_use_to_a_last_import_date(tmp_pa
         bsetup(view(history={**HISTORY, "imported": None})),
         [
             ev(
-                "[document.querySelector('#b-status h2').textContent, document.querySelector('#b-life').textContent, document.querySelector('#b-life .btn-primary').textContent, document.querySelector('main section.board h2').textContent]"
+                "[document.querySelector('#b-status h2').textContent, document.querySelector('#b-life').textContent, document.querySelector('#b-life .k-btn[data-variant=primary]').textContent, document.querySelector('main section.st-panel h2').textContent]"
             )
         ],
     )
@@ -305,7 +304,7 @@ def test_the_import_status_card_goes_from_first_use_to_a_last_import_date(tmp_pa
     )
     last = bpage(tmp_path, url, bsetup(), [ev(LIFE)])
     clean(last)
-    assert last["v"][-1].startswith("DoneLast import2026-12-10T08:00:00Z")
+    assert last["v"][-1].startswith("DoneLast importNew visits come in on their own while Keepfold runs.2026-12-10T08:00:00Z")
     none = bpage(
         tmp_path,
         url,
@@ -412,7 +411,7 @@ def test_an_ended_import_says_its_state_in_one_chip_and_one_sentence_with_a_one_
                 9000,
             ),
             ev(
-                "[document.querySelector('#b-life .state').textContent, document.querySelector('#b-life .srow-detail').textContent, [...document.querySelectorAll('#b-life .srow-acts button')].map((b) => b.textContent)]"
+                "[document.querySelector('#b-life .k-state').textContent, document.querySelector('#b-life .kr-detail').textContent, [...document.querySelectorAll('#b-life .kr-acts button')].map((b) => b.textContent)]"
             ),
         ],
     )
@@ -437,6 +436,8 @@ def test_each_screen_loads_as_cards_shaped_like_its_final_layout(tmp_path, url, 
     slow = (
         "window.__stub['/api/" + hash_ + "'] = () => new Promise(() => {}); 0"
     )  # an answer that never comes
+    # the four settings pages draw the settings skeleton (three panels of rows); the review and wrap-up pages keep the card skeleton
+    SK = (".st-skel .st-panel", ".st-sk", ".st-skel .st-panel") if hash_ in ("setup", "connect", "llm", "browse") else (".sk-card", ".sk-bar", ".icard-notch")
     out = run_page(
         tmp_path,
         url + "#" + hash_,
@@ -446,7 +447,7 @@ def test_each_screen_loads_as_cards_shaped_like_its_final_layout(tmp_path, url, 
             ev(
                 "(() => { const b = document.querySelector('#s-"
                 + hash_
-                + " .body'); return [b.getAttribute('data-state'), b.querySelectorAll('.sk-card').length, b.querySelectorAll('.sk-bar').length > 6, b.querySelectorAll('.icard-notch').length, !!document.querySelector('.sheet.ph')]; })()"
+                + " .body'); return [b.getAttribute('data-state'), b.querySelectorAll('" + SK[0] + "').length, b.querySelectorAll('" + SK[1] + "').length > 6, b.querySelectorAll('" + SK[2] + "').length, !!document.querySelector('.sheet.ph')]; })()"
             ),
         ],
         init=[
@@ -550,7 +551,7 @@ def test_screenshots_setup(tmp_path, url, base):
                 tmp_path,
                 url,
                 setup_init(v, stub("/api/xray", led)),
-                [until("!!document.querySelector('#first-call .nt-dot')", 9000), *steps],
+                [until("!!document.querySelector('#first-call .st-dot')", 9000), *steps],
                 dpr=dpr,
             )
         ),
@@ -662,8 +663,8 @@ def apps3(v):
 
 
 GUIDE2 = """(() => { const q = (s) => document.querySelector(s); return {
-  card: q('#wg-body .wg-found h3').textContent, note: q('#wg-body .wg-found .board-note').textContent, rows: [...document.querySelectorAll('#wg-body .wg-found .srow-label')].map((l) => l.textContent),
-  details: [...document.querySelectorAll('#wg-body .wg-found .srow-detail')].map((l) => l.textContent), later: q('.wg-later').textContent, connect: q('#wg-connect').textContent,
+  card: q('#wg-body .wg-found h3').textContent, note: q('#wg-body .wg-found .st-note').textContent, rows: [...document.querySelectorAll('#wg-body .wg-found .kr-label')].map((l) => l.textContent),
+  details: [...document.querySelectorAll('#wg-body .wg-found .kr-detail')].map((l) => l.textContent), later: q('.wg-later').textContent, connect: q('#wg-connect').textContent,
   inFoot: !!q('.dsheet-foot #wg-connect'), restart: (q('.wg-restart') || {}).textContent || null, title: q('#wg-title').textContent, mascotInTitle: !!q('#wg-title .mascot'),
   titleSize: getComputedStyle(q('#wg-title')).fontSize, bar: q('#wg-bar').getAttribute('role'), skip: q('#wg-skip').textContent }; })()"""
 
@@ -749,7 +750,7 @@ def STEP(n: str) -> dict:
     """Wait until the guide shows screen n (a fixed wait missed a click on a slow runner)."""
     return {
         "op": "until",
-        "js": f"(document.querySelector('#welcome .wg-top .sb-text') || {{}}).textContent === 'Step {n} of 4'",
+        "js": f"(document.querySelector('#welcome .wg-top .st-steptext') || {{}}).textContent === 'Step {n} of 4'",
         "ms": 12000,
         "skip": True,
     }
@@ -780,7 +781,7 @@ def test_the_guides_last_step_shows_the_call_landing_with_the_dot_only_when_it_w
             STEP("4"),
             until("!!document.querySelector('.wgp-ok')", 12000),
             ev(
-                "[document.querySelectorAll('#wg-body .wgp-ok .nt-dot').length, document.querySelectorAll('#wg-body .wgp-ok svg').length, document.querySelector('.wgp-ok').textContent]"
+                "[document.querySelectorAll('#wg-body .wgp-ok .st-dot').length, document.querySelectorAll('#wg-body .wgp-ok svg').length, document.querySelector('.wgp-ok').textContent]"
             ),
         ],
         hash_="#welcome",
@@ -812,7 +813,7 @@ def test_an_older_first_call_is_drawn_in_ink_with_its_day(tmp_path, url, base):
         [
             until("!!document.querySelector('#first-call .fc-line')", 9000),
             ev(
-                "[document.querySelectorAll('#first-call .nt-dot').length, document.querySelector('#first-call .fc-line').textContent]"
+                "[document.querySelectorAll('#first-call .st-dot').length, document.querySelector('#first-call .fc-line').textContent]"
             ),
         ],
     )
@@ -830,7 +831,7 @@ LLM_CARDS = """(() => { const g = document.querySelector('#llm-model'); return {
   role: g.getAttribute('role'), name: g.getAttribute('aria-label'),
   cards: [...g.querySelectorAll('.lm-card')].map((c) => ({ name: c.querySelector('.lm-name').textContent, size: (c.querySelector('.callno') || {}).textContent || null, checked: c.querySelector('[role=radio]').getAttribute('aria-checked'),
     state: c.querySelector('.lm-state').textContent, acts: [...c.querySelectorAll('.lm-acts button')].map((b) => [b.textContent, b.disabled]) })),
-  foot: document.querySelector('#llm-foot').textContent, runnersOpen: document.querySelector('#llm-runners-trigger').getAttribute('aria-expanded'), downloadLast: [...document.querySelectorAll('#s-llm .board')].pop().id }; })()"""
+  foot: document.querySelector('#llm-foot').textContent, runnersOpen: document.querySelector('#llm-runners-trigger').getAttribute('aria-expanded'), downloadLast: [...document.querySelectorAll('#s-llm .st-panel')].pop().id }; })()"""
 
 
 @pytest.mark.slow
@@ -853,7 +854,7 @@ def test_each_installed_model_is_a_radio_card_with_its_size_state_and_the_chosen
             click("#llm-model .lm-card:nth-child(2) [role=radio]"),
             wait(300),
             ev(LLM_CARDS + ".cards.map((c) => [c.checked, c.acts.length])"),
-            click("#llm-model .lm-card:nth-child(2) .btn-primary"),
+            click("#llm-model .lm-card:nth-child(2) .k-btn[data-variant=primary]"),
             wait(400),
             ev("window.__posts"),
         ],
@@ -909,7 +910,7 @@ def test_a_pull_in_progress_shows_in_its_card_as_a_bar_with_its_words_and_cancel
         [
             until("!!document.querySelector('.lm-pull')", 8000),
             ev(
-                "[document.querySelector('.lm-pull [role=progressbar]').getAttribute('aria-label'), document.querySelector('.lm-pull-t').textContent, document.querySelector('.lm-pull .btn').getAttribute('aria-label'), document.querySelector('.lm-pull').closest('.lm-card').querySelector('.lm-name').textContent, document.querySelector('.lm-pull [role=progressbar]').getAttribute('aria-valuenow')]"
+                "[document.querySelector('.lm-pull [role=progressbar]').getAttribute('aria-label'), document.querySelector('.lm-pull-t').textContent, document.querySelector('.lm-pull .k-btn').getAttribute('aria-label'), document.querySelector('.lm-pull').closest('.lm-card').querySelector('.lm-name').textContent, document.querySelector('.lm-pull [role=progressbar]').getAttribute('aria-valuenow')]"
             ),
         ],
         hash_="#llm",

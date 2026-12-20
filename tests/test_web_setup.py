@@ -147,16 +147,16 @@ def uw(js: str, ms: int = 5000) -> dict:
 SET = "window.__set = (sel, v) => { const i = document.querySelector(sel); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, v); i.dispatchEvent(new Event('input', {bubbles: true})); return 1; }; 0"
 BTN = "window.__btn = (scope, text) => [...document.querySelectorAll(scope + ' button, ' + scope + ' a')].find((b) => b.textContent.trim() === text); 0"
 STEPS = """(() => { const bar = document.querySelector('#s-setup .setup-top [role=progressbar]'); return {
-  text: document.querySelector('.setup-top .sb-text').textContent, now: bar.getAttribute('aria-valuenow'), max: bar.getAttribute('aria-valuemax'),
-  vt: bar.getAttribute('aria-valuetext'), segs: [...bar.querySelectorAll('.sb-seg')].filter((s) => s.hasAttribute('data-done')).length,
-  steps: [...document.querySelectorAll('.step')].map((s) => ({ title: s.querySelector('h2').textContent, mark: s.querySelector('.step-mark').textContent, done: s.hasAttribute('data-done'),
-    note: s.querySelector('.step-note').textContent, optional: !!s.querySelector('.step-h .tag'), open: !s.hasAttribute('data-collapsed'), desc: s.querySelector('.step-d').textContent,
-    btns: [...s.querySelectorAll('.step-band .btn')].map((b) => [b.textContent, b.getAttribute('aria-label'), b.classList.contains('btn-quiet')]) })) }; })()"""
-ROWS = """(sel) => [...document.querySelectorAll(sel + ' .srow')].map((r) => ({ id: r.id, label: r.querySelector('.srow-label').textContent, value: (r.querySelector('.srow-val') || {}).textContent || null,
-  detail: (r.querySelector('.srow-detail') || {}).textContent || null, state: (r.querySelector('.state') || {}).textContent || null,
-  btns: [...r.querySelectorAll('.srow-acts .btn')].map((b) => [b.textContent, b.getAttribute('aria-label'), b.disabled, b.getAttribute('aria-describedby'), b.getAttribute('href')]) }))"""
+  text: document.querySelector('.setup-top .st-steptext').textContent, now: bar.getAttribute('aria-valuenow'), max: bar.getAttribute('aria-valuemax'),
+  vt: bar.getAttribute('aria-valuetext'), segs: [...bar.querySelectorAll('.st-seg')].filter((s) => s.hasAttribute('data-done')).length,
+  steps: [...document.querySelectorAll('.st-step')].map((s) => ({ title: s.querySelector('h2').textContent, mark: s.querySelector('.step-mark').textContent, done: s.hasAttribute('data-done'),
+    note: s.querySelector('.step-note').textContent, optional: !!s.querySelector('.step-h .st-tag'), open: !s.hasAttribute('data-collapsed'), desc: s.querySelector('.step-d').textContent,
+    btns: [...s.querySelectorAll('.st-step-band .k-btn')].map((b) => [b.textContent, b.getAttribute('aria-label'), b.dataset.variant === 'ghost']) })) }; })()"""
+ROWS = """(sel) => [...document.querySelectorAll(sel + ' .kr-row')].map((r) => ({ id: r.id, label: r.querySelector('.kr-label').textContent, value: (r.querySelector('.kr-val') || {}).textContent || null,
+  detail: (r.querySelector('.kr-detail') || {}).textContent || null, state: (r.querySelector('.k-state') || {}).textContent || null,
+  btns: [...r.querySelectorAll('.kr-acts .k-btn')].map((b) => [b.textContent, b.getAttribute('aria-label'), b.disabled, b.getAttribute('aria-describedby'), b.getAttribute('href')]) }))"""
 RO = lambda sel: f"({ROWS})({json.dumps(sel)})"  # noqa: E731
-OPEN_ALL = "[...document.querySelectorAll('.step-band .btn')].filter((b) => /^(Open|Edit):/.test(b.getAttribute('aria-label'))).forEach((b) => b.click()); 0"
+OPEN_ALL = "[...document.querySelectorAll('.st-step-band .k-btn')].filter((b) => /^(Open|Edit):/.test(b.getAttribute('aria-label'))).forEach((b) => b.click()); 0"
 ENDED = lambda **kw: job_ended_(**kw)  # noqa: E731
 
 
@@ -259,23 +259,23 @@ def test_open_edit_skip_and_hide_move_steps_and_connect_keeps_its_skip_on_the_se
         sp(p, **{"/api/setup/skip": {}}),
         [
             ev(OPEN % "embed"),
-            ev("__btn('#step-embed .step-band', 'Open') && 1"),
-            click("#step-embed .step-band .btn"),
+            ev("__btn('#step-embed .st-step-band', 'Open') && 1"),
+            click("#step-embed .st-step-band .k-btn"),
             wait(300),
             ev(OPEN % "embed"),  # embed is still collapsed: connect is current
             ev(
-                "[...document.querySelectorAll('#step-embed .step-band .btn')].map((b) => b.textContent)"
+                "[...document.querySelectorAll('#step-embed .st-step-band .k-btn')].map((b) => b.textContent)"
             ),
-            click("#step-vault .step-band .btn"),
+            click("#step-vault .st-step-band .k-btn"),
             wait(300),
             ev(OPEN % "vault"),
             ev(
-                "[...document.querySelectorAll('#step-vault .step-band .btn')].map((b) => b.textContent)"
+                "[...document.querySelectorAll('#step-vault .st-step-band .k-btn')].map((b) => b.textContent)"
             ),
-            click("#step-vault .step-band .btn"),
+            click("#step-vault .st-step-band .k-btn"),
             wait(300),
             ev(OPEN % "vault"),
-            click("#step-connect .step-band .btn"),
+            click("#step-connect .st-step-band .k-btn"),
             wait(500),
             ev("[window.__posts, document.querySelector('#step-connect .step-note').textContent]"),
         ],
@@ -298,11 +298,11 @@ def test_open_edit_skip_and_hide_move_steps_and_connect_keeps_its_skip_on_the_se
             ev(
                 "[document.querySelector('#step-connect .step-note').textContent, document.querySelector('#step-connect').hasAttribute('data-collapsed'), !document.querySelector('#step-embed').hasAttribute('data-collapsed')]"
             ),
-            click("#step-connect .step-band .btn"),
+            click("#step-connect .st-step-band .k-btn"),
             wait(500),
             ev("window.__posts"),
             ev(
-                "[...document.querySelectorAll('#step-connect .step-band .btn')].map((b) => [b.textContent, b.classList.contains('btn-quiet')])"
+                "[...document.querySelectorAll('#step-connect .st-step-band .k-btn')].map((b) => [b.textContent, b.dataset.variant === 'ghost'])"
             ),
         ],
     )
@@ -345,7 +345,7 @@ def test_a_step_that_goes_done_on_a_redraw_folds_shut_the_next_unfolds_and_it_is
                 "js": f"window.__stub['/api/setup'] = {json.dumps(done)}; 0",
                 "skip": True,
             },
-            click("#step-connect .btn-primary"),
+            click("#step-connect .k-btn[data-variant=primary]"),
             uw(DIALOG_OPEN),
             ev(
                 "[document.querySelector('.dialog-title').textContent, document.querySelector('.dialog-body').textContent, [...document.querySelectorAll('.dialog .chg')].map((c) => c.textContent)]"
@@ -400,16 +400,16 @@ def test_notes_folder_step_field_use_this_folder_moved_row_and_git_row(tmp_path,
         sp(p, **{"/api/setup/vault": {"job": True}, "/api/setup/git": {"job": True}}),
         [
             ev(
-                "[document.querySelector('#vault-path').value, document.querySelector('label[for=vault-path]').textContent, document.querySelector('#vault-path').getBoundingClientRect().width, document.querySelector('#step-vault .btn-primary').textContent]"
+                "[document.querySelector('#vault-path').value, document.querySelector('label[for=vault-path]').textContent, document.querySelector('#vault-path').getBoundingClientRect().width, document.querySelector('#step-vault .k-btn[data-variant=primary]').textContent]"
             ),
             ev(RO("#step-vault")),
             ev("__set('#vault-path', 'D:\\\\My notes')"),
-            click("#step-vault .btn-primary"),
+            click("#step-vault .k-btn[data-variant=primary]"),
             wait(300),
             ev(
                 "[...document.querySelectorAll('#step-vault a')].map((a) => [a.textContent, a.getAttribute('href'), a.getAttribute('aria-label'), a.getAttribute('target')])"
             ),
-            click("#step-vault .srow .btn"),
+            click("#step-vault .kr-row .k-btn"),
             wait(300),
             ev("window.__posts"),
         ],
@@ -465,10 +465,10 @@ def test_notes_folder_step_field_use_this_folder_moved_row_and_git_row(tmp_path,
                 "[...document.querySelectorAll('#step-vault a')].map((a) => [a.textContent, a.getAttribute('href')])"
             ),
             ev(
-                "[document.querySelector('#step-vault pre').textContent, document.querySelector('#step-vault .pre .btn').textContent]"
+                "[document.querySelector('#step-vault pre').textContent, document.querySelector('#step-vault .st-code .k-btn').textContent]"
             ),
             ev(
-                "document.querySelector('#step-vault .srow svg') && document.querySelector('#step-vault .srow .state').textContent"
+                "document.querySelector('#step-vault .kr-row svg') && document.querySelector('#step-vault .kr-row .k-state').textContent"
             ),
         ],
     )
@@ -497,7 +497,7 @@ def test_notes_folder_step_field_use_this_folder_moved_row_and_git_row(tmp_path,
             sp(n),
             [
                 ev(
-                    "[...document.querySelectorAll('#step-vault .srow-label')].map((l) => l.textContent)"
+                    "[...document.querySelectorAll('#step-vault .kr-label')].map((l) => l.textContent)"
                 )
             ],
         )
@@ -522,7 +522,7 @@ def test_the_search_model_step_offers_both_models_warns_on_low_memory_and_the_st
     probe = (
         "(() => { const c = document.querySelector('#step-embed'); return {paras: [...c.querySelectorAll('.step-in > p, .step-in .status p')].map((p) => p.textContent), rows: ("
         + ROWS
-        + ")('#step-embed'), links: [...c.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href'), a.getAttribute('target'), a.getAttribute('aria-label')]), tags: [...c.querySelectorAll('.tag')].map((t) => t.textContent), status: c.querySelector('[role=status]') && c.querySelector('[role=status]').textContent }; })()"
+        + ")('#step-embed'), links: [...c.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href'), a.getAttribute('target'), a.getAttribute('aria-label')]), tags: [...c.querySelectorAll('.st-tag')].map((t) => t.textContent), status: c.querySelector('[role=status]') && c.querySelector('[role=status]').textContent }; })()"
     )
     got = []
     for kw in (
@@ -590,7 +590,7 @@ def test_the_search_model_step_offers_both_models_warns_on_low_memory_and_the_st
             click("#step-embed [aria-label='Use this model: Fast']"),
             uw("window.__posts.length === 2"),  # Fast never asks
             ev(
-                "[...document.querySelectorAll('#step-embed .status button')].map((b) => [b.textContent, b.className])"
+                "[...document.querySelectorAll('#step-embed .status button')].map((b) => [b.textContent, b.dataset.variant])"
             ),
             ev("__btn('#step-embed .status', 'Try again').click(); 0"),
             uw("window.__posts.length === 3"),
@@ -605,7 +605,7 @@ def test_the_search_model_step_offers_both_models_warns_on_low_memory_and_the_st
         "This computer has 4 GB of memory. Best for meaning is meant for 8 GB or more and may slow the computer while it builds its index.",
     ]
     assert v[1] == [False, []]
-    assert v[2] == [["Try again", "btn btn-quiet"]]
+    assert v[2] == [["Try again", "ghost"]]
     assert v[4] == [
         ["/api/setup/embed", {"preset": "meaning"}],
         ["/api/setup/embed", {"preset": "fast"}],
@@ -642,7 +642,7 @@ def test_history_cards_are_a_grid_one_guide_opens_under_its_row_and_walks_three_
     cols = (
         "getComputedStyle(document.querySelector('.gcards')).gridTemplateColumns.split(' ').length"
     )
-    start = lambda i: f"document.querySelector('#card-{i} .btn').click(); 0"  # noqa: E731
+    start = lambda i: f"document.querySelector('#card-{i} .k-btn').click(); 0"  # noqa: E731
     out = hist_page(
         tmp_path,
         url,
@@ -654,12 +654,12 @@ def test_history_cards_are_a_grid_one_guide_opens_under_its_row_and_walks_three_
                 "[...document.querySelectorAll('.gcard')].slice(0, 2).map((c) => [c.querySelector('.gcard-name').textContent, (c.querySelector('.gcard-stat') || {}).textContent])"
             ),
             ev(
-                "[...document.querySelectorAll('.gcard .btn')].slice(0, 3).map((b) => [b.textContent, b.getAttribute('aria-label'), b.getAttribute('aria-expanded')])"
+                "[...document.querySelectorAll('.gcard .k-btn')].slice(0, 3).map((b) => [b.textContent, b.getAttribute('aria-label'), b.getAttribute('aria-expanded')])"
             ),
             act(start("notes")),
             wait(400),
             ev(
-                "[document.querySelector('#guide-panel').previousElementSibling.id, Math.abs(document.querySelector('#guide-panel').getBoundingClientRect().left - document.querySelector('.gcard').getBoundingClientRect().left) < 2 && Math.abs(document.querySelector('#guide-panel').getBoundingClientRect().right - document.querySelector('.gcard:nth-child(2)').getBoundingClientRect().right) < 2, document.querySelector('#card-notes .btn').textContent, document.querySelector('#card-notes .btn').getAttribute('aria-expanded'), document.querySelectorAll('#guide-panel').length]"
+                "[document.querySelector('#guide-panel').previousElementSibling.id, Math.abs(document.querySelector('#guide-panel').getBoundingClientRect().left - document.querySelector('.gcard').getBoundingClientRect().left) < 2 && Math.abs(document.querySelector('#guide-panel').getBoundingClientRect().right - document.querySelector('.gcard:nth-child(2)').getBoundingClientRect().right) < 2, document.querySelector('#card-notes .k-btn').textContent, document.querySelector('#card-notes .k-btn').getAttribute('aria-expanded'), document.querySelectorAll('#guide-panel').length]"
             ),
             ev(
                 "[...document.querySelectorAll('.gsteps > li')].map((l) => [l.textContent.slice(0, 20), l.getAttribute('aria-current'), l.className, !!l.querySelector('.gstep-b')])"
@@ -670,7 +670,7 @@ def test_history_cards_are_a_grid_one_guide_opens_under_its_row_and_walks_three_
             act(start("chatgpt")),
             wait(300),
             ev(
-                "[document.querySelectorAll('#guide-panel').length, document.querySelector('#card-notes .btn').textContent, document.querySelector('#card-chatgpt .btn').textContent, document.querySelector('.gsteps > li.on .gstep-t').textContent]"
+                "[document.querySelectorAll('#guide-panel').length, document.querySelector('#card-notes .k-btn').textContent, document.querySelector('#card-chatgpt .k-btn').textContent, document.querySelector('.gsteps > li.on .gstep-t').textContent]"
             ),  # one panel at a time
             act("__btn('.gstep-b', 'I have the file').click(); 0"),
             wait(300),
@@ -692,25 +692,25 @@ def test_history_cards_are_a_grid_one_guide_opens_under_its_row_and_walks_three_
                 "[window.__posts, [...document.querySelectorAll('.gfound p:not(.help)')].map((p) => p.textContent), document.querySelector('.gfound .help') && document.querySelector('.gfound .help').textContent, !!document.querySelector('#imp-tier'), document.querySelector('#imp-tier') && document.querySelector('#imp-tier').getAttribute('aria-label'), document.querySelector('#imp-tier') && document.querySelector('#imp-tier').textContent]"
             ),
             ev(
-                "[...document.querySelectorAll('.gstep-b .btn')].map((b) => [b.textContent, b.className.replace('btn ', '')])"
+                "[...document.querySelectorAll('.gstep-b .k-btn')].map((b) => [b.textContent, b.dataset.variant])"
             ),
             click("#imp-tier"),
-            uw("!!document.querySelector('.select-popup[data-open] .select-item')"),
+            uw("!!document.querySelector('.st-popup[data-open] .st-item')"),
             wait(250),
             ev(
-                "[...document.querySelectorAll('.select-popup [role=option]')].map((o) => o.textContent)"
+                "[...document.querySelectorAll('.st-popup [role=option]')].map((o) => o.textContent)"
             ),
-            click(".select-item[data-opt='local']"),
+            click(".st-item[data-opt='local']"),
             wait(250),
             act("__btn('.gstep-b', 'Import').click(); 0"),
             wait(700),
             ev(
-                "[window.__posts.slice(1), [...document.querySelectorAll('.gstep-b pre, .gstep-b table td')].map((x) => x.textContent), [...document.querySelectorAll('.gstep-b .btn')].map((b) => b.textContent)]"
+                "[window.__posts.slice(1), [...document.querySelectorAll('.gstep-b pre, .gstep-b table td')].map((x) => x.textContent), [...document.querySelectorAll('.gstep-b .k-btn')].map((b) => b.textContent)]"
             ),
             act("__btn('.gstep-b', 'Done').click(); 0"),
             wait(400),
             ev(
-                "[document.querySelectorAll('#guide-panel').length, document.querySelector('#card-chatgpt .btn').textContent]"
+                "[document.querySelectorAll('#guide-panel').length, document.querySelector('#card-chatgpt .k-btn').textContent]"
             ),
         ],
         fnstub("/api/job", GUIDE_JOB),
@@ -785,7 +785,7 @@ def test_history_cards_are_a_grid_one_guide_opens_under_its_row_and_walks_three_
         and v[11][4] == "ChatGPT: who may read it"
         and v[11][5] == "Cloud AI apps can read"
     )
-    assert v[12] == [["Import", "btn-primary"], ["Back", "btn-secondary"]]
+    assert v[12] == [["Import", "primary"], ["Back", "secondary"]]
     assert v[13] == ["Don't save", "Local AI only", "Cloud AI apps can read"]
     assert v[14][0] == [
         [
@@ -811,7 +811,7 @@ def test_the_upload_sends_the_file_raw_with_the_key_and_shows_the_busy_state_unt
         url,
         p,
         [
-            act("document.querySelector('#card-chatgpt .btn').click(); 0"),
+            act("document.querySelector('#card-chatgpt .k-btn').click(); 0"),
             wait(300),
             act("__btn('.gstep-b', 'I have the file').click(); 0"),
             wait(300),
@@ -860,7 +860,7 @@ def test_the_upload_sends_the_file_raw_with_the_key_and_shows_the_busy_state_unt
         url,
         p,
         [
-            act("document.querySelector('#card-chatgpt .btn').click(); 0"),
+            act("document.querySelector('#card-chatgpt .k-btn').click(); 0"),
             wait(300),
             act("__btn('.gstep-b', 'I have the file').click(); 0"),
             wait(300),
@@ -869,7 +869,7 @@ def test_the_upload_sends_the_file_raw_with_the_key_and_shows_the_busy_state_unt
             ),
             wait(300),
             ev(
-                "[window.__urls.filter((c) => c.includes('/api/import/upload')).length, document.querySelector('.gpanel .srow-detail') && document.querySelector('.gpanel .srow-detail').textContent]"
+                "[window.__urls.filter((c) => c.includes('/api/import/upload')).length, document.querySelector('.gpanel .kr-detail') && document.querySelector('.gpanel .kr-detail').textContent]"
             ),
         ],
     )
@@ -905,7 +905,7 @@ def test_the_git_row_on_linux_shows_its_command_to_run_by_hand_and_no_install_bu
         sp(p),
         [
             ev(
-                "(() => { const s = document.querySelector('#step-vault'); return [[...s.querySelectorAll('.pad')].map((d) => d.querySelector('.soft') && d.querySelector('.soft').textContent), s.querySelector('pre').textContent, s.querySelector('.pre .btn').textContent, [...s.querySelectorAll('button')].map((b) => b.textContent).filter((t) => t.startsWith('Install'))]; })()"
+                "(() => { const s = document.querySelector('#step-vault'); return [[...s.querySelectorAll('.pad')].map((d) => d.querySelector('.soft') && d.querySelector('.soft').textContent), s.querySelector('pre').textContent, s.querySelector('.st-code .k-btn').textContent, [...s.querySelectorAll('button')].map((b) => b.textContent).filter((t) => t.startsWith('Install'))]; })()"
             ),
         ],
         useragent="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0 Safari/537.36",
@@ -936,9 +936,9 @@ def test_every_history_card_starts_by_name_and_the_file_picker_takes_a_takeout_h
         p,
         [
             ev(
-                "[...document.querySelectorAll('.gcard')].map((c) => [c.id, c.querySelector('.btn').textContent, c.querySelector('.btn').getAttribute('aria-label')])"
+                "[...document.querySelectorAll('.gcard')].map((c) => [c.id, c.querySelector('.k-btn').textContent, c.querySelector('.k-btn').getAttribute('aria-label')])"
             ),
-            act("document.querySelector('#card-chatgpt .btn').click(); 0"),
+            act("document.querySelector('#card-chatgpt .k-btn').click(); 0"),
             wait(300),
             act("__btn('.gstep-b', 'I have the file').click(); 0"),
             wait(300),
@@ -973,7 +973,7 @@ def test_the_guide_says_what_failed_in_a_row_and_asks_for_the_search_model_befor
             act(
                 "window.__prev = "
                 + json.dumps(need)
-                + "; document.querySelector('#card-notes .btn').click(); 0"
+                + "; document.querySelector('#card-notes .k-btn').click(); 0"
             ),
             wait(300),
             act("__btn('.gstep-b', 'I have the file').click(); 0"),
@@ -981,7 +981,7 @@ def test_the_guide_says_what_failed_in_a_row_and_asks_for_the_search_model_befor
             act("__set('#imp-path', 'C:\\\\x')"),
             act("__btn('.gstep-b', 'Check this file').click(); 0"),
             wait(600),
-            ev("[...document.querySelectorAll('.gstep-b .btn')].map((b) => b.textContent)"),
+            ev("[...document.querySelectorAll('.gstep-b .k-btn')].map((b) => b.textContent)"),
             act("__btn('.gstep-b', 'Download the search model').click(); 0"),
             wait(300),
             ev("window.__posts.slice(-1)"),
@@ -989,7 +989,7 @@ def test_the_guide_says_what_failed_in_a_row_and_asks_for_the_search_model_befor
                 "window.__prev = {found: true, need: 'voice', lines: ['Needs the speech model.']}; __btn('.gstep-b', 'Check again').click(); 0"
             ),
             wait(600),
-            ev("[...document.querySelectorAll('.gstep-b .btn')].map((b) => b.textContent)"),
+            ev("[...document.querySelectorAll('.gstep-b .k-btn')].map((b) => b.textContent)"),
         ],
         fnstub("/api/job", GUIDE_JOB),
         **{
@@ -1010,7 +1010,7 @@ def test_the_guide_says_what_failed_in_a_row_and_asks_for_the_search_model_befor
         url,
         p,
         [
-            act("document.querySelector('#card-notes .btn').click(); 0"),
+            act("document.querySelector('#card-notes .k-btn').click(); 0"),
             wait(300),
             act("__btn('.gstep-b', 'I have the file').click(); 0"),
             wait(300),
@@ -1018,7 +1018,7 @@ def test_the_guide_says_what_failed_in_a_row_and_asks_for_the_search_model_befor
             act("__btn('.gstep-b', 'Check this file').click(); 0"),
             wait(600),
             ev(
-                "[document.querySelector('.gpanel .srow-label').textContent, document.querySelector('.gpanel .srow-label .torn') !== null, document.querySelector('.gpanel .srow-detail').textContent, [...document.querySelectorAll('.gstep-b .btn')].map((b) => b.textContent), document.querySelector('.gsteps > li.on .gstep-t').textContent]"
+                "[document.querySelector('.gpanel .kr-label').textContent, document.querySelector('.gpanel .kr-label .st-alert') !== null, document.querySelector('.gpanel .kr-detail').textContent, [...document.querySelectorAll('.gstep-b .k-btn')].map((b) => b.textContent), document.querySelector('.gsteps > li.on .gstep-t').textContent]"
             ),
         ],
         **{"/api/import/preview": bad},
@@ -1058,17 +1058,17 @@ def test_saved_unticks_start_unticked_and_the_import_sends_them(tmp_path, url, b
             },
         ],
     }
-    checked = "[...document.querySelectorAll('#guide-panel [role=checkbox]')].map((c) => [c.closest('label').id, c.getAttribute('aria-checked')])"
+    checked = "[...document.querySelectorAll('#guide-panel [role=checkbox]')].map((c) => [c.closest('.kr-row').id, c.getAttribute('aria-checked')])"
     out = hist_page(
         tmp_path,
         url,
         p,
         [
-            act("document.querySelector('#card-browser .btn').click(); 0"),
+            act("document.querySelector('#card-browser .k-btn').click(); 0"),
             wait(400),
             ev(checked),
             ev(
-                "[...document.querySelectorAll('#guide-panel .brow')].map((r) => [r.querySelector('.hrow-label').textContent, (r.querySelector('.brow-val') || {}).textContent || null, (r.querySelector('.hrow-sub') || {}).textContent])"
+                "[...document.querySelectorAll('#guide-panel .kr-row')].map((r) => [r.querySelector('.kr-label').textContent, (r.querySelector('.kr-val') || {}).textContent || null, (r.querySelector('.hrow-sub') || {}).textContent])"
             ),
             act("__btn('#guide-panel', 'Import my past history').click(); 0"),
             wait(300),
@@ -1114,7 +1114,7 @@ def test_saved_unticks_start_unticked_and_the_import_sends_them(tmp_path, url, b
     )
 
 
-WATCH = "[...document.querySelectorAll('#step-history .srow')].filter((r) => r.querySelector('.srow-label').textContent !== 'Watched folders').map((r) => [r.querySelector('.srow-label').textContent, (r.querySelector('.srow-val') || {}).textContent, r.querySelector('.srow-detail').textContent])"
+WATCH = "[...document.querySelectorAll('#step-history .kr-row')].filter((r) => r.querySelector('.kr-label').textContent !== 'Watched folders').map((r) => [r.querySelector('.kr-label').textContent, (r.querySelector('.kr-val') || {}).textContent, r.querySelector('.kr-detail').textContent])"
 
 
 @pytest.mark.slow
@@ -1153,15 +1153,15 @@ def test_the_watch_form_offers_every_watched_source_resets_the_tier_per_kind_and
             ev(WATCH),
             ev("document.querySelectorAll('#step-history img, #step-history b').length"),
             ev(
-                "[...document.querySelectorAll('#step-history .srow-acts .btn-quiet')].map((b) => b.getAttribute('aria-label'))"
+                "[...document.querySelectorAll('#step-history .kr-acts .k-btn[data-variant=ghost]')].map((b) => b.getAttribute('aria-label'))"
             ),
             click("#w-source"),
-            uw("!!document.querySelector('.select-popup[data-open] .select-item')"),
+            uw("!!document.querySelector('.st-popup[data-open] .st-item')"),
             wait(250),
             ev(
-                "[...document.querySelectorAll('.select-popup [role=option]')].map((o) => o.textContent)"
+                "[...document.querySelectorAll('.st-popup [role=option]')].map((o) => o.textContent)"
             ),
-            click(".select-item[data-opt='notes']"),
+            click(".st-item[data-opt='notes']"),
             wait(250),
             ev(
                 "[document.querySelector('#w-source').textContent, document.querySelector('#w-tier').textContent, document.querySelector('#w-source').getAttribute('aria-label'), document.querySelector('#w-tier').getAttribute('aria-label')]"
@@ -1171,7 +1171,7 @@ def test_the_watch_form_offers_every_watched_source_resets_the_tier_per_kind_and
             wait(400),
             ev("[window.__posts, " + TOASTS + "]"),
             act(
-                "[...document.querySelectorAll('#step-history .srow-acts .btn-quiet')][0].click(); 0"
+                "[...document.querySelectorAll('#step-history .kr-acts .k-btn[data-variant=ghost]')][0].click(); 0"
             ),
             wait(300),
             ev("window.__posts.slice(-1)"),
@@ -1267,9 +1267,9 @@ def test_connect_step_found_apps_reason_when_blocked_claude_desktop_steps_and_th
             act(OPEN_ALL),
             wait(700),
             ev(
-                "[document.querySelector('#step-connect .csteps ol').tagName, [...document.querySelectorAll('#step-connect .csteps li')].map((l) => l.firstElementChild.textContent), [...document.querySelectorAll('#step-connect .csteps li .block')].map((b) => b.textContent), [...document.querySelectorAll('#step-connect .csteps .btn')].map((b) => [b.textContent, b.getAttribute('href'), b.getAttribute('aria-label')]), document.querySelector('#step-connect .csteps .help').textContent]"
+                "[document.querySelector('#step-connect .csteps ol').tagName, [...document.querySelectorAll('#step-connect .csteps li')].map((l) => l.firstElementChild.textContent), [...document.querySelectorAll('#step-connect .csteps li .block')].map((b) => b.textContent), [...document.querySelectorAll('#step-connect .csteps .k-btn')].map((b) => [b.textContent, b.getAttribute('href'), b.getAttribute('aria-label')]), document.querySelector('#step-connect .csteps .help').textContent]"
             ),
-            act("document.querySelector('#step-connect .csteps li .btn').click(); 0"),
+            act("document.querySelector('#step-connect .csteps li .k-btn').click(); 0"),
             wait(300),
             ev("window.__copied"),
         ],
@@ -1309,10 +1309,10 @@ def test_choose_apps_one_by_one_goes_to_connect_and_try_it_offers_copy_rows_chat
         sp(p),
         [
             ev(
-                "[document.querySelector('#step-finish').hasAttribute('data-collapsed'), document.querySelector('#step-finish .pad p').textContent, [...document.querySelectorAll('#step-finish .prompts li')].map((l) => [l.querySelector('pre').textContent, l.querySelector('.btn').textContent]), document.querySelector('#step-finish .help').textContent]"
+                "[document.querySelector('#step-finish').hasAttribute('data-collapsed'), document.querySelector('#step-finish .pad p').textContent, [...document.querySelectorAll('#step-finish .prompts li')].map((l) => [l.querySelector('pre').textContent, l.querySelector('.k-btn').textContent]), document.querySelector('#step-finish .help').textContent]"
             ),
             ev(RO("#step-finish")),
-            act("document.querySelector('#step-finish .prompts li .btn').click(); 0"),
+            act("document.querySelector('#step-finish .prompts li .k-btn').click(); 0"),
             wait(300),
             ev("window.__copied"),
             click("#step-finish a[href='#chat']"),
@@ -1409,14 +1409,14 @@ def test_local_model_step_runners_sizes_runner_choice_and_set_up(tmp_path, url, 
                 "document.getAnimations().every((a) => a.playState !== 'running' || !isFinite(a.effect.getComputedTiming().endTime))"
             ),
             ev(RO("#step-llm")),
-            ev("[...document.querySelectorAll('#step-llm .pre pre')].map((x) => x.textContent)"),
+            ev("[...document.querySelectorAll('#step-llm .st-code pre')].map((x) => x.textContent)"),
             ev(
                 "[...document.querySelectorAll('#step-llm [role=radio]')].map((r) => [r.dataset.id, r.getAttribute('aria-checked')])"
             ),
             ev(
-                "[document.querySelector('#step-llm .btn-primary').textContent, document.querySelector('#step-llm .btn-primary').disabled, document.querySelector('#step-llm .btn-primary').getAttribute('aria-describedby'), document.querySelector('#m-help').textContent]"
+                "[document.querySelector('#step-llm .k-btn[data-variant=primary]').textContent, document.querySelector('#step-llm .k-btn[data-variant=primary]').disabled, document.querySelector('#step-llm .k-btn[data-variant=primary]').getAttribute('aria-describedby'), document.querySelector('#m-help').textContent]"
             ),
-            click("#step-llm .more-trigger"),
+            click("#step-llm .st-more"),
             until_skip("document.querySelectorAll('#m-more [role=radio]').length === 2"),
             ev("[...document.querySelectorAll('#m-more [role=radio]')].map((r) => r.textContent)"),
             click("[data-id='9b']"),
@@ -1424,14 +1424,14 @@ def test_local_model_step_runners_sizes_runner_choice_and_set_up(tmp_path, url, 
                 "document.querySelector(\"[data-id='9b']\").getAttribute('aria-checked') === 'true'"
             ),
             ev(
-                "[document.querySelector('#step-llm .btn-primary').textContent, document.querySelector(\"[data-id='9b']\").getAttribute('aria-checked')]"
+                "[document.querySelector('#step-llm .k-btn[data-variant=primary]').textContent, document.querySelector(\"[data-id='9b']\").getAttribute('aria-checked')]"
             ),
-            click("#step-llm .more-trigger"),
+            click("#step-llm .st-more"),
             until_skip("!document.querySelector('#m-more')"),
             ev(
                 "[document.querySelector(\"[data-id='2b']\").getAttribute('aria-checked'), !!document.querySelector('#m-more')]"
             ),  # closing it puts the 2B back
-            click("#step-llm .srow .btn"),
+            click("#step-llm .kr-row .k-btn"),
             until_skip("window.__posts.length > 0"),
             ev("window.__posts"),
         ],
@@ -1484,9 +1484,9 @@ def test_local_model_step_runners_sizes_runner_choice_and_set_up(tmp_path, url, 
                 "document.getAnimations().every((a) => a.playState !== 'running' || !isFinite(a.effect.getComputedTiming().endTime))"
             ),
             ev(
-                "[document.querySelector('#step-llm .btn-primary').disabled, document.querySelector('#m-help').textContent, document.querySelector('[data-id=lmstudio]').hasAttribute('data-disabled'), document.querySelector('[data-id=ollama]').getAttribute('aria-checked')]"
+                "[document.querySelector('#step-llm .k-btn[data-variant=primary]').disabled, document.querySelector('#m-help').textContent, document.querySelector('[data-id=lmstudio]').hasAttribute('data-disabled'), document.querySelector('[data-id=ollama]').getAttribute('aria-checked')]"
             ),
-            click("#step-llm .btn-primary"),
+            click("#step-llm .k-btn[data-variant=primary]"),
             until_skip("window.__posts.length > 0"),
             ev("window.__posts"),
         ],
@@ -1587,15 +1587,15 @@ def test_setup_every_control_sends_once_shows_busy_and_a_failure_is_an_error_toa
         url,
         sp(p, fnstub("/api/setup/vault", slow), **{"/api/setup/git": {"job": True}}),
         [
-            click("#step-vault .btn-primary"),
+            click("#step-vault .k-btn[data-variant=primary]"),
             wait(60),
-            click("#step-vault .btn-primary"),
-            ev("document.querySelector('#step-vault .btn-primary').getAttribute('aria-busy')"),
+            click("#step-vault .k-btn[data-variant=primary]"),
+            ev("document.querySelector('#step-vault .k-btn[data-variant=primary]').getAttribute('aria-busy')"),
             wait(3000),
             ev(
-                "[window.__posts, document.querySelector('#step-vault .btn-primary').getAttribute('aria-busy'), document.querySelector('#step-vault .btn-primary').disabled]"
+                "[window.__posts, document.querySelector('#step-vault .k-btn[data-variant=primary]').getAttribute('aria-busy'), document.querySelector('#step-vault .k-btn[data-variant=primary]').disabled]"
             ),
-            click("#step-vault .srow .btn"),
+            click("#step-vault .kr-row .k-btn"),
             wait(300),
             ev("window.__posts.slice(-1)"),
         ],
@@ -1613,7 +1613,7 @@ def test_setup_every_control_sends_once_shows_busy_and_a_failure_is_an_error_toa
         url,
         sp(p, **{"/api/setup/vault": boom}),
         [
-            click("#step-vault .btn-primary"),
+            click("#step-vault .k-btn[data-variant=primary]"),
             wait(500),
             ev(TOASTS),
             ev("!!document.querySelector('.toast-torn')"),
@@ -1674,7 +1674,7 @@ def test_a_stepped_job_reads_its_step_and_the_search_model_job_makes_setup_read_
 # =====================================================================================================================
 LATER = "2099-01-01T10:02:00Z"  # an X-ray call after Try it opened (the page's clock)
 FIRST = {"welcome_done": False, "vault": True}
-ST = """(() => { const q = (s) => document.querySelector(s), c = q('#welcome .wg-top .sb-text'); return {open: !!q('#welcome'), count: c && c.textContent, current: c && c.getAttribute('aria-current'),
+ST = """(() => { const q = (s) => document.querySelector(s), c = q('#welcome .wg-top .st-steptext'); return {open: !!q('#welcome'), count: c && c.textContent, current: c && c.getAttribute('aria-current'),
   title: q('#wg-title') && q('#wg-title').textContent, next: q('#wg-next') && q('#wg-next').textContent, back: q('#wg-back') && q('#wg-back').hidden, done: !!q('#wg-state'),
   now: q('#wg-bar') && q('#wg-bar').getAttribute('aria-valuenow')}; })()"""
 WGP = "window.__posts.filter((p) => p[0] === %s).map((p) => p[1])"
@@ -1763,7 +1763,7 @@ def test_the_welcome_guide_opens_by_itself_at_step_one_skip_records_once_and_set
                 "[document.querySelector('#welcome').getAttribute('role'), document.querySelector('#welcome').getAttribute('aria-labelledby') === 'wg-title', document.querySelector('#welcome').getAttribute('aria-describedby'), document.activeElement.id, getComputedStyle(document.querySelector('#wg-title')).fontSize, getComputedStyle(document.querySelector('#wg-title')).fontWeight, document.querySelector('#wg-x').getAttribute('aria-label'), document.querySelector('#wg-x').offsetWidth]"
             ),
             ev(
-                "[document.querySelector('#wg-bar').getAttribute('aria-valuemax'), document.querySelector('#wg-bar').getAttribute('aria-valuetext'), document.querySelector('#wg-bar').getAttribute('aria-label'), document.querySelectorAll('#wg-bar .sb-seg[data-done]').length]"
+                "[document.querySelector('#wg-bar').getAttribute('aria-valuemax'), document.querySelector('#wg-bar').getAttribute('aria-valuetext'), document.querySelector('#wg-bar').getAttribute('aria-label'), document.querySelectorAll('#wg-bar .st-seg[data-done]').length]"
             ),
             click("#wg-skip"),
             uw("!document.querySelector('#welcome')"),
@@ -1829,7 +1829,7 @@ def test_screen_one_picks_choose_at_most_two_questions_the_edition_is_one_choice
             ev("[...document.querySelectorAll('#welcome label')].map((l) => l.textContent)"),
             ev("document.querySelector('#wg-embed [role=checkbox]').getAttribute('aria-checked')"),
             ev(
-                "[document.querySelector('#wg-ed').getAttribute('role'), document.querySelector('#wg-ed').getAttribute('aria-label'), document.querySelector('#wg-picks').getAttribute('role'), document.querySelector('#wg-picks').getAttribute('aria-label'), document.querySelector('#wg-ed .chip').offsetHeight]"
+                "[document.querySelector('#wg-ed').getAttribute('role'), document.querySelector('#wg-ed').getAttribute('aria-label'), document.querySelector('#wg-picks').getAttribute('role'), document.querySelector('#wg-picks').getAttribute('aria-label'), document.querySelector('#wg-ed .k-chip').offsetHeight]"
             ),
             pick("Working on something"),
             pick("I want my AI apps to remember me"),
@@ -1903,7 +1903,7 @@ def test_screen_one_picks_choose_at_most_two_questions_the_edition_is_one_choice
             "group",
             "What brings you to Keepfold?",
         ]
-        and v[4][4] == 32
+        and v[4][4] == 40
     )
     assert v[5] == [ask[x][0] for x in follow] and v[6] == [ask[x][1] for x in follow]
     assert v[7] == ["I’m a student", "Working on something", "I have goals to reach"] or sorted(
@@ -1973,7 +1973,7 @@ def test_screen_one_without_a_vault_runs_the_vault_job_first_enter_is_next_and_a
             wait(800),
             ev(posted("/api/setup/vault")),
             ev(posted("/api/setup/intent")),
-            ev("[document.querySelector('#welcome .wg-top .sb-text').textContent]"),
+            ev("[document.querySelector('#welcome .wg-top .st-steptext').textContent]"),
             ev(
                 "(() => { const t = document.querySelector('.toast'); return t && [document.querySelector('#welcome').contains(t), t.querySelector('.toast-msg').textContent, !t.closest('[aria-hidden=true]'), !t.closest('[inert]'), !!t.querySelector('button') && !t.querySelector('button').closest('[inert]')]; })()"
             ),
@@ -2057,9 +2057,9 @@ def test_screen_two_connects_the_ticked_apps_through_connects_plan_and_confirm_a
             NEXT,
             wait(500),
             ev(
-                "[document.querySelector('#welcome .wg-top .sb-text').textContent, document.querySelector('#wg-body').textContent.includes('Keepfold found these. Pick the ones you want to know you.'), document.querySelector('#wg-body').textContent.includes('Found on this computer; not connected.'), "
+                "[document.querySelector('#welcome .wg-top .st-steptext').textContent, document.querySelector('#wg-body').textContent.includes('Keepfold found these. Pick the ones you want to know you.'), document.querySelector('#wg-body').textContent.includes('Found on this computer; not connected.'), "
                 + cb
-                + ".getAttribute('aria-checked'), document.querySelector('#wg-next').className, document.querySelector('#wg-connect').className, document.querySelector('#wg-connect').textContent]"
+                + ".getAttribute('aria-checked'), document.querySelector('#wg-next').dataset.variant, document.querySelector('#wg-connect').dataset.variant, document.querySelector('#wg-connect').textContent]"
             ),
             click("#wg-cb-x [role=checkbox]"),
             wait(200),
@@ -2080,7 +2080,7 @@ def test_screen_two_connects_the_ticked_apps_through_connects_plan_and_confirm_a
             click("#confirm-ok"),
             wait(900),
             ev(
-                "[document.querySelector('#wg-body').textContent.includes('X is open. It needs to restart to see Keepfold.'), document.querySelector('#wg-job').textContent, document.querySelector('#wg-next').className]"
+                "[document.querySelector('#wg-body').textContent.includes('X is open. It needs to restart to see Keepfold.'), document.querySelector('#wg-job').textContent, document.querySelector('#wg-next').dataset.variant]"
             ),
             ev(
                 "window.__posts.filter((p) => p[0].startsWith('/api/connect/')).map((p) => [p[0], p[1]])"
@@ -2095,7 +2095,7 @@ def test_screen_two_connects_the_ticked_apps_through_connects_plan_and_confirm_a
             wait(900),
             ev(posted("/api/connect/restart")),
             ev(
-                "[...document.querySelectorAll('#wg-body .srow')].map((r) => [r.querySelector('.srow-detail').textContent, (r.querySelector('.srow-acts') || {}).textContent])"
+                "[...document.querySelectorAll('#wg-body .kr-row')].map((r) => [r.querySelector('.kr-detail').textContent, (r.querySelector('.kr-acts') || {}).textContent])"
             ),
         ],
         stub("/api/connect/plan", plan),
@@ -2109,8 +2109,8 @@ def test_screen_two_connects_the_ticked_apps_through_connects_plan_and_confirm_a
     v = out["v"]
     assert (
         v[0][:4] == ["Step 2 of 4", True, True, "true"]
-        and "btn-primary" in v[0][5]
-        and "btn-secondary" in v[0][4]
+        and v[0][5] == "primary"
+        and v[0][4] == "secondary"
         and v[0][6] == "Connect 1 app"
     )  # one primary in the body: Next steps back
     assert v[1] == ["Connect 0 apps", True]
@@ -2118,7 +2118,7 @@ def test_screen_two_connects_the_ticked_apps_through_connects_plan_and_confirm_a
         v[2] == ["Apply these changes?", True] and v[3] == []
     )  # nothing written before the confirm
     assert (
-        v[4][0] is True and v[4][2] == "btn btn-primary" and v[4][1] == "Connecting AI apps: done."
+        v[4][0] is True and v[4][2] == "primary" and v[4][1] == "Connecting AI apps: done."
     )  # Connect is done: Next is the primary again
     assert v[5] == [
         ["/api/connect/plan", {"want": {"x": True}}],
@@ -2169,13 +2169,13 @@ def test_screen_two_with_no_app_found_checks_again_and_offers_the_profile_to_pas
                 "document.querySelector('#wg-body').textContent.includes('Paste this at the start of a ChatGPT chat')"
             ),
             ev(
-                "[document.querySelector('#wg-title').textContent, document.querySelector('#wg-body').textContent, [...document.querySelectorAll('#wg-body .btn')].map((b) => b.textContent)]"
+                "[document.querySelector('#wg-title').textContent, document.querySelector('#wg-body').textContent, [...document.querySelectorAll('#wg-body .k-btn')].map((b) => b.textContent)]"
             ),
             ev("window.__n0 = window.__urls.filter((u) => u === 'GET /api/setup').length"),
             act("__btn('#wg-body', 'Check again').click(); 0"),
             uw("window.__urls.filter((u) => u === 'GET /api/setup').length > window.__n0"),
             ev("window.__urls.filter((u) => u === 'GET /api/setup').length"),
-            act("document.querySelector('#wg-body .pre .btn').click(); 0"),
+            act("document.querySelector('#wg-body .st-code .k-btn').click(); 0"),
             uw("(window.__copied || []).length > 0"),
             ev("window.__copied"),
         ],
@@ -2220,7 +2220,7 @@ def test_screen_three_offers_an_export_found_in_downloads_or_three_links_and_add
             NEXT,
             wait(500),
             ev(
-                "[document.querySelector('#welcome .wg-top .sb-text').textContent, document.querySelector('#wg-title').textContent, document.querySelector('#wg-body').textContent, [...document.querySelectorAll('#wg-body a')].map((a) => [a.textContent, a.getAttribute('href'), a.getAttribute('target')])]"
+                "[document.querySelector('#welcome .wg-top .st-steptext').textContent, document.querySelector('#wg-title').textContent, document.querySelector('#wg-body').textContent, [...document.querySelectorAll('#wg-body a')].map((a) => [a.textContent, a.getAttribute('href'), a.getAttribute('target')])]"
             ),
             BACK,
             wait(300),
@@ -2228,7 +2228,7 @@ def test_screen_three_offers_an_export_found_in_downloads_or_three_links_and_add
             NEXT,
             wait(600),
             ev(
-                "[...document.querySelectorAll('#wg-body .srow')].map((r) => [r.querySelector('.srow-label').textContent, r.querySelector('.srow-detail').textContent, r.querySelector('.srow-val').textContent])"
+                "[...document.querySelectorAll('#wg-body .kr-row')].map((r) => [r.querySelector('.kr-label').textContent, r.querySelector('.kr-detail').textContent, r.querySelector('.kr-val').textContent])"
             ),
             act("__btn('#wg-body', 'Add').click(); 0"),
             wait(400),
@@ -2300,7 +2300,7 @@ def test_screen_four_prompts_tick_from_xray_calls_after_it_opened_and_finish_app
             ev("document.querySelector('#wg-desc').textContent"),
             ev(rows),
             ev(
-                "[!!__btn('#wg-body', 'Show what X got'), document.querySelector('#wg-autostart [role=checkbox]').getAttribute('aria-checked'), document.querySelector('#wg-updates [role=checkbox]').getAttribute('aria-checked'), [...document.querySelectorAll('#wg-body .srow-label')].map((l) => l.textContent), document.querySelector('#wg-body').textContent.includes('Keepfold cannot see the chat’s text, only its own calls')]"
+                "[!!__btn('#wg-body', 'Show what X got'), document.querySelector('#wg-autostart [role=checkbox]').getAttribute('aria-checked'), document.querySelector('#wg-updates [role=checkbox]').getAttribute('aria-checked'), [...document.querySelectorAll('#wg-body .kr-label')].map((l) => l.textContent), document.querySelector('#wg-body').textContent.includes('Keepfold cannot see the chat’s text, only its own calls')]"
             ),
             ev("document.querySelector('#announce-sheet').textContent"),
             act(f"window.__stub['/api/xray'] = {json.dumps(two)}; 0"),
@@ -2544,11 +2544,11 @@ def test_job_lines_belong_to_their_step_a_refusal_leaves_no_guide_job_and_a_fail
             NEXT,
             wait(1200),
             ev(
-                "[document.querySelector('#welcome .wg-top .sb-text').textContent, document.querySelector('#wg-job').textContent]"
+                "[document.querySelector('#welcome .wg-top .st-steptext').textContent, document.querySelector('#wg-job').textContent]"
             ),
             wait(1800),
             ev(
-                "[document.querySelector('#welcome .wg-top .sb-text').textContent, document.querySelector('#wg-job').textContent]"
+                "[document.querySelector('#welcome .wg-top .st-steptext').textContent, document.querySelector('#wg-job').textContent]"
             ),
         ],
         stub("/api/job", ok),
@@ -2597,7 +2597,7 @@ def test_the_last_screen_with_no_app_copies_for_a_web_chat_and_claude_desktop_co
             NEXT,
             wait(800),
             ev(
-                "[document.querySelector('#welcome .wg-top .sb-text').textContent, document.querySelector('#wg-desc').textContent, document.querySelector('#wg-body').textContent, [...document.querySelectorAll('#wg-body .pre .btn')].map((b) => b.textContent)]"
+                "[document.querySelector('#welcome .wg-top .st-steptext').textContent, document.querySelector('#wg-desc').textContent, document.querySelector('#wg-body').textContent, [...document.querySelectorAll('#wg-body .st-code .k-btn')].map((b) => b.textContent)]"
             ),
         ],
         **{"/api/connect": cn},
@@ -2622,12 +2622,12 @@ def test_the_last_screen_with_no_app_copies_for_a_web_chat_and_claude_desktop_co
             NEXT,
             wait(800),
             ev(
-                "[document.querySelector('#wg-body').textContent.includes('Claude Desktop is open. It needs to restart to see Keepfold.'), [...document.querySelectorAll('#wg-body .srow-acts .btn')].map((b) => b.textContent)]"
+                "[document.querySelector('#wg-body').textContent.includes('Claude Desktop is open. It needs to restart to see Keepfold.'), [...document.querySelectorAll('#wg-body .kr-acts .k-btn')].map((b) => b.textContent)]"
             ),
             act("__btn('#wg-body', 'I’ll do it').click(); 0"),
             wait(300),
             ev(
-                "[document.querySelector('#wg-body').textContent, [...document.querySelectorAll('#wg-body .btn')].map((b) => [b.textContent, b.getAttribute('href')]), document.querySelector('#wg-body .srow-acts').textContent]"
+                "[document.querySelector('#wg-body').textContent, [...document.querySelectorAll('#wg-body .k-btn')].map((b) => [b.textContent, b.getAttribute('href')]), document.querySelector('#wg-body .kr-acts').textContent]"
             ),
             NEXT,
             wait(300),
@@ -2672,14 +2672,14 @@ def test_gone_closes_the_guide_without_recording_and_the_shell_is_inert(tmp_path
             uw("!!document.querySelector('#gone')", 4000),
             uw("!document.querySelector('#welcome')", 6000),
             ev(
-                "[!!document.querySelector('#welcome'), ['.rail-slot', 'header', '#jobline', '.page'].map((s) => document.querySelector(s).inert), document.querySelector('#gone').textContent.startsWith('The Keepfold app has stopped.')]"
+                "[!!document.querySelector('#welcome'), ['.ks-chrome', 'main [inert]', '.ks-dock'].map((s) => !!document.querySelector(s) && (document.querySelector(s).inert || !!document.querySelector(s).closest('[inert]'))), document.querySelector('#gone').textContent.startsWith('The Keepfold app has stopped.')]"
             ),
             ev(posted("/api/app/welcome")),
         ],
     )
     clean(out)
     assert (
-        out["v"][0] == [False, [True, True, True, True], True] and out["v"][1] == []
+        out["v"][0] == [False, [True, True, False], True] and out["v"][1] == []
     )  # the app is not answering: nothing is recorded
 
 
@@ -2778,7 +2778,7 @@ def test_no_animation_runs_after_the_open_the_step_slide_the_fold_or_the_close_u
             click("#wg-skip"),
             wait(400),
             none,
-            click("#step-connect .btn-primary"),
+            click("#step-connect .k-btn[data-variant=primary]"),
             uw(DIALOG_OPEN),
             none,
             act(f"window.__stub['/api/setup'] = {json.dumps(done)}; 0"),
@@ -2843,7 +2843,7 @@ def test_the_slide_and_the_fold_run_and_finish_when_motion_is_allowed(tmp_path, 
 def test_import_claude_opens_setup_with_that_cards_steps_open_and_home_help_is_the_welcome_hash(
     tmp_path, url, base
 ):
-    """Home's claude.ai reminder lands on #import-claude: Setup with the Claude card's steps open. Help.tsx (web/src/dash/home) holds the Help link (/manage#welcome)."""
+    """Home's claude.ai reminder lands on #import-claude: Setup with the Claude card's steps open. The Help panel of Vault & Settings (web/src/settings/Help.tsx) opens the welcome guide."""
     p = variant(base, vault=1, connect=1, embed=1)
     out = page(
         tmp_path,
@@ -2852,16 +2852,16 @@ def test_import_claude_opens_setup_with_that_cards_steps_open_and_home_help_is_t
         [
             wait(500),
             ev(
-                "[document.querySelector('#step-history').hasAttribute('data-collapsed'), document.querySelector('#card-claude .btn').getAttribute('aria-expanded'), document.querySelector('.gsteps > li.on .gstep-t').textContent, location.hash]"
+                "[document.querySelector('#step-history').hasAttribute('data-collapsed'), document.querySelector('#card-claude .k-btn').getAttribute('aria-expanded'), document.querySelector('.gsteps > li.on .gstep-t').textContent, location.hash]"
             ),
         ],
         hash_="#import-claude",
         ready="!!document.querySelector('#step-history')",
     )
     clean(out)
-    assert out["v"][0] == [False, "true", "Get your export", "#setup"]
-    help_ = (ROOT / "web" / "src" / "dash" / "home" / "Help.tsx").read_text(encoding="utf-8")
-    assert "/manage#welcome" in help_
+    assert out["v"][0] == [False, "true", "Get your export", "#settings/setup"]
+    help_ = (ROOT / "web" / "src" / "settings" / "Help.tsx").read_text(encoding="utf-8")
+    assert "openWelcome(1)" in help_
 
 
 def test_the_new_files_have_no_html_sinks_no_inline_style_and_no_eval():
@@ -2880,21 +2880,21 @@ A11Y = {
         lambda b: variant(b, vault=1, connect=1),
         "#setup",
         GUIDE_OPEN
-        % "document.querySelectorAll('.step-band .btn').forEach((b) => /^(Open|Edit):/.test(b.getAttribute('aria-label')) && b.click()); await w(700); document.querySelector('#card-notes .btn').click(); await w(500);",
+        % "document.querySelectorAll('.st-step-band .k-btn').forEach((b) => /^(Open|Edit):/.test(b.getAttribute('aria-label')) && b.click()); await w(700); document.querySelector('#card-notes .k-btn').click(); await w(500);",
         None,
     ),
     "setup-guide-step-two-and-the-browser-card": (
         lambda b: variant(b, vault=1, connect=1),
         "#setup",
         GUIDE_OPEN
-        % "document.querySelector('.step-band .btn[aria-label^=\"Open: Add\"]').click(); await w(700); document.querySelector('#card-browser .btn').click(); await w(500);",
+        % "document.querySelector('.st-step-band .k-btn[aria-label^=\"Open: Add\"]').click(); await w(700); document.querySelector('#card-browser .k-btn').click(); await w(500);",
         None,
     ),
     "setup-local-model-and-failed-search": (
         lambda b: llm_step(b),
         "#setup",
         GUIDE_OPEN
-        % "document.querySelectorAll('.step-band .btn').forEach((b) => /^(Open|Edit):/.test(b.getAttribute('aria-label')) && b.click()); await w(700); document.querySelector('.more-trigger').click(); await w(500);",
+        % "document.querySelectorAll('.st-step-band .k-btn').forEach((b) => /^(Open|Edit):/.test(b.getAttribute('aria-label')) && b.click()); await w(700); document.querySelector('.st-more').click(); await w(500);",
         None,
     ),
     "setup-moved-folder": (
@@ -2988,7 +2988,7 @@ def test_screenshots(tmp_path, url, base):
                     "[...document.querySelectorAll('[aria-label^=\"Open: Add\"]')].forEach((b) => b.click()); 0"
                 ),
                 wait(700),
-                act("document.querySelector('#card-notes .btn').click(); 0"),
+                act("document.querySelector('#card-notes .k-btn').click(); 0"),
                 wait(500),
             ],
             WELCOME_DONE,
@@ -3001,7 +3001,7 @@ def test_screenshots(tmp_path, url, base):
                     "[...document.querySelectorAll('[aria-label^=\"Open: Add\"]')].forEach((b) => b.click()); 0"
                 ),
                 wait(700),
-                act("document.querySelector('#card-chatgpt .btn').click(); 0"),
+                act("document.querySelector('#card-chatgpt .k-btn').click(); 0"),
                 wait(500),
                 act("__btn('.gstep-b', 'I have the file').click(); 0"),
                 wait(400),
@@ -3014,7 +3014,7 @@ def test_screenshots(tmp_path, url, base):
             [
                 act(OPEN_ALL),
                 wait(800),
-                act("document.querySelector('.more-trigger').click(); 0"),
+                act("document.querySelector('.st-more').click(); 0"),
                 wait(500),
             ],
             WELCOME_DONE,
@@ -3134,7 +3134,7 @@ def test_an_empty_setup_answer_throws_nothing_setup_and_the_guide_still_draw_a_r
             uw("!document.querySelector('#welcome')"),
             wait(500),
             ev(
-                "[document.querySelector('#s-setup .setup-top .sb-text').textContent, [...document.querySelectorAll('.step h2')].map((h) => h.textContent)]"
+                "[document.querySelector('#s-setup .setup-top .st-steptext').textContent, [...document.querySelectorAll('.st-step h2')].map((h) => h.textContent)]"
             ),
         ],
     )

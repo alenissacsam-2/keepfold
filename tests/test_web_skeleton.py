@@ -93,9 +93,9 @@ setTimeout(() => { try { proc.kill(); } catch (e) { /* gone */ }
   out.styleEls = await ev("document.querySelectorAll('style').length");
   out.rootKids = await ev("document.getElementById('root').children.length");
   // the placeholder sheet, or a built screen's board band: the landing route may be either
-  out.bg = await ev("getComputedStyle(document.querySelector('.sheet, .board-band')).paddingLeft");
+  out.bg = await ev("getComputedStyle(document.querySelector('.sheet, .st-head')).paddingLeft");
   out.ground = await ev('getComputedStyle(document.body).backgroundColor');
-  out.sheet = await ev("getComputedStyle(document.querySelector('.sheet, .board')).backgroundColor");
+  out.sheet = await ev("getComputedStyle(document.querySelector('.sheet, .st-panel')).backgroundColor");
   out.ink = await ev("getComputedStyle(document.querySelector('h1')).color");
   out.family = await ev("getComputedStyle(document.querySelector('h1')).fontFamily");
   out.fontCheck = await ev("document.fonts.ready.then(() => document.fonts.check('16px \"Mona Sans\"'))");
@@ -288,7 +288,7 @@ def test_the_page_mounts_under_the_app_csp_and_renders_the_status_field(tmp_path
     sent = {k.lower(): v for k, v in out["main"]["headers"].items()}
     assert sent["content-security-policy"] == server.CSP
     expected = call(live, "GET", "/api/status")[1]["land"]
-    assert out["land"] == expected and out["gone"] is None  # the section /api/status names
+    assert out["land"].split("/")[-1] == expected and out["gone"] is None  # the section /api/status names
     assert out["title"] == "Keepfold" and out["rootKids"] >= 1
     assert out["bg"] == "24px"  # the built CSS applied: next.css was loaded and allowed
     assert out["styleEls"] == 0
@@ -327,7 +327,7 @@ def test_a_wrong_key_shows_the_lost_its_key_banner(tmp_path, live):
     assert out["gone"] == "This page lost its key. " + server.reopen()
     assert out["csp"] == []  # the 401 is an answer, not a CSP report
     # the bad key is off the bar
-    assert out["href"] == f"http://127.0.0.1:{live.port}/manage#status"
+    assert out["href"] == f"http://127.0.0.1:{live.port}/manage#settings/status"
 
 
 # ---- the committed build is the one the source makes ----

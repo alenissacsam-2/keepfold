@@ -2,22 +2,16 @@ import { Collapsible } from '@base-ui/react/collapsible';
 import { Progress } from '@base-ui/react/progress';
 import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
-import { Select } from '@base-ui/react/select';
-import { Check, ChevronDown, ChevronRight } from 'lucide-react';
+import { Check, ChevronRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { State } from '../Board';
-import Button from '../Button';
-import ExtLink from '../ExtLink';
-import IndexCard from '../IndexCard';
-import SettingsRow from '../SettingsRow';
-import Torn from '../Torn';
+import { State, Tile, Row as SettingsRow } from '../kit';
+import { Button, Pick, type Opt, ExtLink, Alert, Panel } from '../settings/ui';
 import { job, post } from '../actions';
 import { confirmDialog, toast } from '../feedback';
 import { cancelJob, jobs, type Job, type JobView } from '../job';
 import { LastAction } from '../lastaction';
 import { t, tn, tr } from '../i18n';
 import { useStore } from '../store';
-import { RCard } from './rcard';
 import './llm.css';
 import { loadSection } from '../lifecycle';
 
@@ -38,39 +32,6 @@ const RSTATE: Record<string, string> = { running: t('running'), stopped: t('inst
 // the 2B is offered on every computer; the 4B and 9B only under More sizes, with this line
 const LARGER = t('Larger: slower to download and needs a strong laptop (16 GB RAM with 8 GB free, or 8 GB of graphics memory)');
 
-type Opt = { value: string; label: string; soft?: boolean };
-/** One Select: `groups` have a label (a runner) or none (the first line). The id goes on the trigger, which says `name`. */
-export function Pick({ id, name, value, onChange, groups }: { id: string; name: string; value: string; onChange: (v: string) => void; groups: { label?: string; items: Opt[] }[] }) {
-  const flat = groups.flatMap((g) => g.items);
-  const item = (o: Opt) => (
-    <Select.Item key={o.value} value={o.value} className="select-item" data-opt={o.value}>
-      <Select.ItemIndicator className="select-check"><Check size={14} strokeWidth={2} aria-hidden="true" /></Select.ItemIndicator>
-      <Select.ItemText>{o.label}</Select.ItemText>
-    </Select.Item>
-  );
-  return (
-    <Select.Root value={value} items={flat.map((o) => ({ value: o.value, label: o.label }))} onValueChange={(v) => onChange(v as string)}>
-      <Select.Trigger id={id} className="select" aria-label={name}>
-        <Select.Value />
-        <Select.Icon><ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" /></Select.Icon>
-      </Select.Trigger>
-      <Select.Portal>
-        <Select.Positioner className="select-pos" sideOffset={4} alignItemWithTrigger={false}>
-          <Select.Popup className="select-popup">
-            <Select.List>
-              {groups.map((g, i) => (g.label ? (
-                <Select.Group key={g.label}>
-                  <Select.GroupLabel className="select-group">{g.label}</Select.GroupLabel>
-                  {g.items.map(item)}
-                </Select.Group>
-              ) : <div key={i}>{g.items.map(item)}</div>))}
-            </Select.List>
-          </Select.Popup>
-        </Select.Positioner>
-      </Select.Portal>
-    </Select.Root>
-  );
-}
 
 const reload = () => loadSection('llm');
 const RSTATE_NAME = { ollama: 'Ollama', lmstudio: 'LM Studio' } as const;
@@ -78,7 +39,7 @@ const RSTATE_NAME = { ollama: 'Ollama', lmstudio: 'LM Studio' } as const;
 function Runner({ d }: { d: Data }) {
   const ollama = d.ollama ?? null;
   return (
-    <RCard title={t('Runner')} id="llm-runner">
+    <Panel title={t('Runner')} id="llm-runner">
       <SettingsRow state={<State s={ollama === null ? 'off' : 'ok'} />} label="Ollama"
         value={ollama === null ? RSTATE[d.ollama_state ?? ''] ?? d.ollama_state : tn(ollama.length, '{n} model', '{n} models')}
         detail={t('Recommended. Keepfold uses it whenever it answers on this computer; set it up under Setup, Local model.')} />
@@ -87,7 +48,7 @@ function Runner({ d }: { d: Data }) {
         actions={d.lms ? undefined : <ExtLink href="https://lmstudio.ai/download" name={t('Get LM Studio, opens a website')}>{t('Get LM Studio')}</ExtLink>} />
       <SettingsRow state={<State s={d.server_port ? 'ok' : 'off'} />} label="LM Studio server" value={d.server_port ? t('on, port {port}', { port: String(d.server_port) }) : t('off')} detail={t('Starts by itself when a model loads.')} />
       <SettingsRow state={<State s={d.loaded?.length ? 'ok' : 'off'} />} label={t('Loaded now')} value={d.loaded?.length ? d.loaded.join(', ') : t('nothing')} detail={t('LM Studio unloads a model after 10 idle minutes.')} />
-    </RCard>
+    </Panel>
   );
 }
 
@@ -167,32 +128,31 @@ function Model({ d }: { d: Data }) {
           {choices.map((c, i) => {
             const on = sel === String(i), inUse = i === at;
             return (
-              <IndexCard key={`${c.runner}/${c.model}`} className={'lm-card' + (on ? ' lm-on' : '')} data-runner={c.runner}
-                head={(
-                  <Radio.Root value={String(i)} data-opt={String(i)} className="lm-head" aria-labelledby={`lm-n-${i}`} aria-describedby={c.size ? `lm-s-${i}` : undefined}>
-                    {dot}
-                    <span className="lm-name" id={`lm-n-${i}`}>{c.model}</span>
-                    {c.size && <span className="callno" id={`lm-s-${i}`}>{c.size}</span>}
-                  </Radio.Root>
-                )}>
+              <Tile key={`${c.runner}/${c.model}`} className={'lm-card' + (on ? ' lm-on' : '')} data-runner={c.runner}>
+                <Radio.Root value={String(i)} data-opt={String(i)} className="lm-head" aria-labelledby={`lm-n-${i}`} aria-describedby={c.size ? `lm-s-${i}` : undefined}>
+                  {dot}
+                  <span className="lm-name" id={`lm-n-${i}`}>{c.model}</span>
+                  {c.size && <span className="callno" id={`lm-s-${i}`}>{c.size}</span>}
+                </Radio.Root>
                 <div className="lm-state">
                   <span className="lm-dl"><Check size={16} strokeWidth={2} aria-hidden="true" />{t('Downloaded in {runner}', { runner: RSTATE_NAME[c.runner] })}</span>
                   {inUse && <span className="lm-use">{d.enabled ? t('In use') : t('Chosen')}</span>}
                 </div>
                 {pull && pullName === c.model && <PullBar j={pull} name={pullName} />}
                 {on && <div className="lm-acts">{acts}</div>}
-              </IndexCard>
+              </Tile>
             );
           })}
           {pull && !choices.some((c) => c.model === pullName) && (
-            <IndexCard className="lm-card" head={<div className="lm-head lm-head-off"><span className="rdot" aria-hidden="true" /><span className="lm-name">{pullName}</span>{(d.sizes ?? []).find((o) => o.ollama === pullName) && <span className="callno">{(d.sizes ?? []).find((o) => o.ollama === pullName)!.size}</span>}</div>}>
+            <Tile className="lm-card">
+              <div className="lm-head lm-head-off"><span className="rdot" aria-hidden="true" /><span className="lm-name">{pullName}</span>{(d.sizes ?? []).find((o) => o.ollama === pullName) && <span className="callno">{(d.sizes ?? []).find((o) => o.ollama === pullName)!.size}</span>}</div>
               <PullBar j={pull} name={pullName} />
-            </IndexCard>
+            </Tile>
           )}
         </RadioGroup>
       )}
-      <RCard title={t('Model settings')} id="llm-model-board" note={d.model ? t('chosen: {model}', { model: d.model }) : t('none chosen')}>
-        {d.error && <SettingsRow label={<span className="taken"><Torn />{t('Not used: {error}', { error: d.error })}</span>} />}
+      <Panel title={t('Model settings')} id="llm-model-board" note={d.model ? t('chosen: {model}', { model: d.model }) : t('none chosen')}>
+        {d.error && <SettingsRow label={<span className="taken"><Alert />{t('Not used: {error}', { error: d.error })}</span>} />}
         {choices.length === 0 && <SettingsRow label={t('No models installed yet. Download an Ollama model below, or set one up under Setup, Local model.')} />}
         <SettingsRow label={t('Installed models')}
           detail={<>
@@ -215,7 +175,7 @@ function Model({ d }: { d: Data }) {
             <Pick id="llm-bg" name={t('Model for background work')} value={bg} onChange={setBg} groups={[{ items: bgOpts }]} />
             <Button aria-label={t('Save: Model for background work')} onClick={async () => saved(await post('/api/llm/settings', { background_model: bg }))}>{t('Save')}</Button>
           </>} />
-      </RCard>
+      </Panel>
     </>
   );
 }
@@ -229,8 +189,8 @@ function RunnerFoot({ d }: { d: Data }) {
     <>
       <p className="lm-foot" id="llm-foot">{name ? (up ? t('Models run in {name}, which is running.', { name }) : t('Models run in {name}, which is not running.', { name })) : t('No runner is chosen yet.')}</p>
       <Collapsible.Root className="lm-runners" open={open} onOpenChange={setOpen}>
-        <Collapsible.Trigger className="btn btn-quiet lm-trigger" id="llm-runners-trigger">
-          <ChevronRight className="foldlist-chev" size={16} strokeWidth={1.75} aria-hidden="true" />
+        <Collapsible.Trigger className="lm-trigger" id="llm-runners-trigger">
+          <ChevronRight className="st-chev" size={16} strokeWidth={1.75} aria-hidden="true" />
           {t('Runners')}
         </Collapsible.Trigger>
         <Collapsible.Panel keepMounted>
@@ -257,12 +217,12 @@ function Download({ d }: { d: Data }) {
     if (r) confirmDialog({ title: t('Download {name}?', { name: r.name }), ok: t('Download'), body: <p className="soft">{t('{size}, from {source}.', { size: r.size, source: r.source })}</p>, run: () => job('/api/llm/pull', { name: r.name }) });
   };
   return (
-    <RCard title={t('Download an Ollama model')} id="llm-download">
+    <Panel title={t('Download an Ollama model')} id="llm-download">
       {hw && rec && <SettingsRow label={t('This computer')} value={t('{hw}: {model} suits it', { hw: hw.label, model: rec.label })} actions={use(rec, true)} />}
       {larger.length > 0 && (
-        <Collapsible.Root className="foldlist-in" open={more} onOpenChange={(o) => { moreOpen = o; setMore(o); }}>
-          <Collapsible.Trigger className="btn btn-quiet more-trigger">
-            <ChevronRight className="foldlist-chev" size={16} strokeWidth={1.75} aria-hidden="true" />
+        <Collapsible.Root className="st-fold" open={more} onOpenChange={(o) => { moreOpen = o; setMore(o); }}>
+          <Collapsible.Trigger className="st-more">
+            <ChevronRight className="st-chev" size={16} strokeWidth={1.75} aria-hidden="true" />
             {t('More sizes')}
           </Collapsible.Trigger>
           <Collapsible.Panel id="llm-more">
@@ -273,17 +233,17 @@ function Download({ d }: { d: Data }) {
       <SettingsRow id="llm-pull-row" label={t('Model name')}
         detail={tr('A name from {link}, like qwen3.5:2b. Ollama must be running. Cloud models are refused.', { link: <ExtLink href="https://ollama.com/library" name={t('{name}, opens a website', { name: 'ollama.com/library' })}>ollama.com/library</ExtLink> })}
         actions={<>
-          <input id="llm-pull" className="field-in" type="text" value={name} placeholder="qwen3.5:4b" spellCheck={false} autoComplete="off" aria-label={t('Model name')} onChange={(e) => setName(e.target.value)} />
+          <input id="llm-pull" className="st-in" type="text" value={name} placeholder="qwen3.5:4b" spellCheck={false} autoComplete="off" aria-label={t('Model name')} onChange={(e) => setName(e.target.value)} />
           <Button onClick={pull}>{t('Download')}</Button>
         </>} />
-    </RCard>
+    </Panel>
   );
 }
 let moreOpen = false; // More sizes stays as it was left across a redraw (app.js more.llm)
 
 function Llm({ d }: { d: Data }) {
   if (!d.available) {
-    return <RCard title={t('Local model')}><p className="pad soft">{t('Not available in this version yet.')}</p></RCard>;
+    return <Panel title={t('Local model')}><p className="pad soft">{t('Not available in this version yet.')}</p></Panel>;
   }
   return (
     <>

@@ -5,16 +5,10 @@
 import { Dialog } from '@base-ui/react/dialog';
 import { Check, X } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
-import NewTodayDot from '../NewTodayDot';
-import { RCard } from '../screens/rcard';
-import Button from '../Button';
-import Chips from '../Chips';
+import { Lit, Panel, Button, Choices, ExtLink, Pre, Steps, StepText } from '../settings/ui';
 import DialogSheet from '../DialogSheet';
-import ExtLink from '../ExtLink';
 import Mascot, { type MascotState } from '../Mascot';
-import Pre from '../Pre';
-import SettingsRow from '../SettingsRow';
-import StepBar, { StepText } from '../StepBar';
+import { Row as SettingsRow } from '../kit';
 import { job, post, setEdition } from '../actions';
 import { api, embedded } from '../api';
 import { announce, confirmDialog, savePulse } from '../feedback';
@@ -258,12 +252,12 @@ function StepYou({ d }: { d: D }) {
     <>
       <div className="wg-sec">
         <p className="wg-q" id="wg-ed-q">{t('What will you use Keepfold for?')}</p>
-        <Chips kind="one" id="wg-ed" label={t('What will you use Keepfold for?')} value={now ?? ''} onChange={(v) => wg.set({ edition: v })} options={EDITIONS.map(([id, label]) => ({ value: id, label }))} />
+        <Choices kind="one" id="wg-ed" label={t('What will you use Keepfold for?')} value={now ?? ''} onChange={(v) => wg.set({ edition: v })} options={EDITIONS.map(([id, label]) => ({ value: id, label }))} />
         <p className="help" id="wg-ed-help">{w ? t('{what} You can change this later in About you.', { what: w[2] }) : t('You can change this later in About you.')}</p>
       </div>
       <div className="wg-sec">
         <p className="help" id="wg-pick-q">{t('(pick any)')}</p>
-        <Chips kind="many" id="wg-picks" label={t('What brings you to Keepfold?')} value={s.picks} onToggle={(v) => wgPick(v)} options={WG_PICKS.map(([value, label]) => ({ value, label }))} />
+        <Choices kind="many" id="wg-picks" label={t('What brings you to Keepfold?')} value={s.picks} onToggle={(v) => wgPick(v)} options={WG_PICKS.map(([value, label]) => ({ value, label }))} />
       </div>
       {asks.map((p) => {
         const [q, eg] = WG_ASK[p];
@@ -334,12 +328,12 @@ function StepConnect({ d, pin }: { d: D; pin: boolean }) {
   const todo = apps.filter((x) => !x.connected && !s.unticked.includes(x.id));
   return (
     <>
-      <RCard level={3} className="wg-found" title={t('Found on this laptop')} note={tn(apps.length, '{n} app', '{n} apps')}>
+      <Panel level={3} className="wg-found" title={t('Found on this laptop')} note={tn(apps.length, '{n} app', '{n} apps')}>
         {apps.map((x) => x.connected ? <RestartRow key={x.id} x={x} /> : (
           <Tick key={x.id} id={`wg-cb-${x.id}`} label={x.label} detail={t('Found on this computer; not connected.')} checked={!s.unticked.includes(x.id)}
             onChange={(on) => wg.set({ unticked: on ? S().unticked.filter((y) => y !== x.id) : [...S().unticked, x.id] })} />
         ))}
-      </RCard>
+      </Panel>
       <p className="help wg-later">{t('Use ChatGPT or Gemini in a browser? You can paste a short card about you into them later, from Connect.')}</p>
       {apps.some((x) => !x.connected) && !pin && <div className="pad inline"><ConnectButton d={d} todo={todo} /></div>}
       <ClaudeSteps d={d} /><WgJob step={2} />
@@ -373,7 +367,7 @@ function StepHistory({ d }: { d: D }) {
 function Landed({ text, ts }: { text: string; ts: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { savePulse(ref.current); announce(text); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  return <div className="wgp-ok" ref={ref}>{isToday(ts) ? <NewTodayDot on="paper">{text}</NewTodayDot> : <><Filled />{text}</>}</div>;
+  return <div className="wgp-ok" ref={ref}>{isToday(ts) ? <Lit>{text}</Lit> : <><Filled />{text}</>}</div>;
 }
 function StepTry({ d }: { d: D }) {
   const s = useStore(wg), k = s.ticks;
@@ -466,9 +460,9 @@ export default function WelcomeDialog() {
           <div className="wg-top">
             <StepText label={label} current />
             {done && <span className="wg-done" id="wg-state"><Check size={14} strokeWidth={2} aria-hidden="true" />{t('Done')}</span>}
-            <button id="wg-x" type="button" className="btn btn-quiet wg-x" aria-label={t('Close the welcome guide')} onClick={wgClose}><X size={20} strokeWidth={1.75} aria-hidden="true" /></button>
+            <button id="wg-x" type="button" className="k-btn wg-x" data-variant="ghost" aria-label={t('Close the welcome guide')} onClick={wgClose}><X size={20} strokeWidth={1.75} aria-hidden="true" /></button>
           </div>
-          <StepBar id="wg-bar" done={step} total={WG_N} label={label} name={t('Welcome guide progress')} text={false} />
+          <Steps id="wg-bar" done={step} total={WG_N} label={label} name={t('Welcome guide progress')} text={false} />
         </div>
       }
       footer={

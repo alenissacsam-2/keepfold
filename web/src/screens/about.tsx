@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Card, Empty } from './card';
-import Button from '../Button';
-import Chips from '../Chips';
-import SettingsRow from '../SettingsRow';
+import { Panel, Empty, Button, Choices } from '../settings/ui';
+import { Row as SettingsRow } from '../kit';
 import { post, setEdition } from '../actions';
 import { toast } from '../feedback';
 import { t, tn } from '../i18n';
@@ -40,15 +38,15 @@ function Edition({ d }: { d: Data }) {
   const save = <Button className="abt-save" variant={lit(!same)} disabled={same} aria-label={t('Save: What you use Keepfold for')}
     onClick={() => aboutDo('/api/about/edition', { edition: ed }, t('Saved. Home changes the next time you open it.'))}>{t('Save')}</Button>;
   return (
-    <Card title={t('What you use Keepfold for')} id="about-edition" action={save}>
+    <Panel title={t('What you use Keepfold for')} id="about-edition" action={save}>
       <p className="abt-help">{t('This changes Home, the screens and the tools your AI apps are offered. Your notes and history stay exactly as they are, and switching back brings everything back.')}</p>
       <div className="abt-chips">
-        <Chips kind="one" label={t('What will you use Keepfold for?')} value={ed} onChange={setEd}
+        <Choices kind="one" label={t('What will you use Keepfold for?')} value={ed} onChange={setEd}
           options={EDITIONS.map(([id, label]) => ({ value: id, label, id: 'about-ed-' + id }))} />
       </div>
       <p className="abt-help" id="about-ed-what">{EDITIONS.find((x) => x[0] === ed)?.[2]}</p>
       <div className="abt-foot" />
-    </Card>
+    </Panel>
   );
 }
 
@@ -58,15 +56,15 @@ function Picks({ d }: { d: Data }) {
   const save = <Button className="abt-save" variant={lit(!same)} disabled={same} aria-label={t('Save picks: What brings you here')}
     onClick={() => aboutDo('/api/about/picks', { picks }, t('Saved.'))}>{t('Save picks')}</Button>;
   return (
-    <Card title={t('What brings you here')} id="about-picks" action={save}>
+    <Panel title={t('What brings you here')} id="about-picks" action={save}>
       <p className="abt-help">{t('Your picks only choose the order of Home. AI apps never see them.')}</p>
       <div className="abt-chips">
-        <Chips kind="many" label={t('What brings you to Keepfold?')} value={picks}
+        <Choices kind="many" label={t('What brings you to Keepfold?')} value={picks}
           onToggle={(id, on) => setPicks(on ? [...picks, id] : picks.filter((p) => p !== id))}
           options={WG_PICKS.map(([id, label]) => ({ value: id, label, id: 'about-pick-' + id }))} />
       </div>
       <div className="abt-foot" />
-    </Card>
+    </Panel>
   );
 }
 
@@ -76,7 +74,7 @@ function GoalEdit({ g, max, done }: { g: Goal; max: number; done: () => void }) 
   useEffect(() => ref.current?.focus(), []);
   return (
     <SettingsRow
-      label={<input ref={ref} id="about-goal-edit" className="field-in abt-in" type="text" value={text} maxLength={max} spellCheck aria-label={t('Reword this goal')}
+      label={<input ref={ref} id="about-goal-edit" className="st-in abt-in" type="text" value={text} maxLength={max} spellCheck aria-label={t('Reword this goal')}
         onChange={(e) => setText(e.target.value)} />}
       actions={(
         <>
@@ -102,25 +100,25 @@ function Goals({ d }: { d: Data }) {
     if (await aboutDo('/api/about/goal', { op: 'add', text }, t('Goal added.'))) setText('');
   };
   return (
-    <Card title={t('Your goals')} id="about-goals">
+    <Panel title={t('Your goals')} id="about-goals">
       {d.goals.map((g) => (edit === g.id
         ? <GoalEdit key={g.id} g={g} max={d.max_chars} done={() => { back.current = g.id; setEdit(null); }} />
         : (
           <SettingsRow key={g.id} label={<span className="abt-goal">{g.text}</span>}
             actions={(
               <>
-                <button ref={(e) => { btns.current.set(g.id, e); }} type="button" className="btn btn-quiet" onClick={() => setEdit(g.id)}>{t('Edit')}</button>
+                <button ref={(e) => { btns.current.set(g.id, e); }} type="button" className="k-btn" data-sm data-variant="ghost" onClick={() => setEdit(g.id)}>{t('Edit')}</button>
                 <Button variant="quiet" onClick={() => aboutDo('/api/about/goal', { op: 'retire', id: g.id }, t('Goal retired.'))}>{t('Retire')}</Button>
               </>
             )} />
         )))}
       {!d.goals.length && <Empty kind={hadGoals ? 'cleared' : 'first'}>{hadGoals ? t('All goals retired. Add the next one below.') : t('No goals yet. Add your first one below.')}</Empty>}
       <SettingsRow
-        label={<input id="about-goal-new" className="field-in abt-in" type="text" value={text} maxLength={d.max_chars} spellCheck placeholder={t('Clear the GATE exam by Feb 2027')}
+        label={<input id="about-goal-new" className="st-in abt-in" type="text" value={text} maxLength={d.max_chars} spellCheck placeholder={t('Clear the GATE exam by Feb 2027')}
           aria-label={t('Add a goal')} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void add(); } }} />}
         actions={<Button variant={text.trim() ? 'primary' : 'secondary'} onClick={add}>{t('Add goal')}</Button>} />
-    </Card>
+    </Panel>
   );
 }
 
@@ -138,14 +136,14 @@ function Playbooks({ d }: { d: Data }) {
     }
   };
   return (
-    <Card title={t('Starter playbooks')} id="about-playbooks" action={<Button className="abt-save" variant={dirty ? 'primary' : 'secondary'} onClick={copy}>{t('Copy ticked playbooks')}</Button>}>
+    <Panel title={t('Starter playbooks')} id="about-playbooks" action={<Button className="abt-save" variant={dirty ? 'primary' : 'secondary'} onClick={copy}>{t('Copy ticked playbooks')}</Button>}>
       <p className="abt-help">{t('A copy is your own page. Change it however you like.')}</p>
       {d.playbooks.map((p) => (
         <SettingsRow key={p.id} label={<b data-user-content>{p.title}</b>} detail={<span data-user-content>{p.summary}</span>}
           check={{ id: 'about-pb-' + p.id, checked: ticks.has(p.id), quiet: true,
             onChange: (on) => setTicks((o) => { const n = new Set(o); if (on) n.add(p.id); else n.delete(p.id); return n; }) }} />
       ))}
-    </Card>
+    </Panel>
   );
 }
 

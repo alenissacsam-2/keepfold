@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react';
-import { State } from '../Board';
-import { Card, Empty } from './card';
+import { State, Row as SettingsRow } from '../kit';
+import { Panel, Empty, Button } from '../settings/ui';
 import { Eye, KeyRound, Pencil } from 'lucide-react';
-import Button from '../Button';
-import SettingsRow from '../SettingsRow';
 import { job, post, setEdition } from '../actions';
 import { confirmDialog, toast } from '../feedback';
 import { t, tn, tr } from '../i18n';
@@ -53,7 +51,7 @@ function JoinFields() {
   const field = (k: keyof typeof BIZ, id: string, label: string, ph: string, cls = '') => (
     <div>
       <label htmlFor={id}>{label}</label>
-      <input id={id} className={'field-in ' + cls} type="text" value={v[k]} placeholder={ph} spellCheck={false} autoComplete="off"
+      <input id={id} className={'st-in ' + cls} type="text" value={v[k]} placeholder={ph} spellCheck={false} autoComplete="off"
         onChange={(e) => { BIZ[k] = e.target.value; set({ ...BIZ }); }} />
     </div>
   );
@@ -75,7 +73,7 @@ function Business({ d }: { d: Data }) {
   const off = !d.installed;
   const why = off ? 'biz-need-d' : undefined;
   return (
-    <Card title={t('Your team')} id="biz-team" note={d.choice ? BIZ_WORDS[d.choice] : t('Not set up')}>
+    <Panel title={t('Your team')} id="biz-team" note={d.choice ? BIZ_WORDS[d.choice] : t('Not set up')}>
       {off && (
         <SettingsRow id="biz-need" state={<State s="warn" word={t('Check')} />} label={t('The team server is a separate package')}
           detail={<span id="biz-need-d">{t('The business package (keepfold-business) is not on this computer. Keepfold never installs it by itself: install it yourself, then open this screen again.')}</span>} />
@@ -97,7 +95,7 @@ function Business({ d }: { d: Data }) {
         detail={t('Keep Keepfold to yourself. Nothing starts and nothing is installed; come back here when your team is ready.')}
         actions={<Button onClick={async () => { if (await post('/api/business/solo', {})) { toast.ok(t('Saved.')); void loadSection('business'); } }}>{t('Just me for now')}</Button>} />
       <Spaces d={d} />
-    </Card>
+    </Panel>
   );
 }
 

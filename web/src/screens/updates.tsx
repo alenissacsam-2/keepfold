@@ -1,9 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Card } from './card';
-import Button from '../Button';
-import CopyButton from '../CopyButton';
-import ExtLink from '../ExtLink';
-import SettingsRow from '../SettingsRow';
+import { Panel, Button, CopyButton, ExtLink } from '../settings/ui';
+import { Row as SettingsRow } from '../kit';
 import { job, post } from '../actions';
 import { gone } from '../api';
 import { confirmDialog, toast } from '../feedback';
@@ -43,7 +40,7 @@ onJobEnd.push((j) => {
 });
 
 const Cmd = ({ c }: { c: string }) => (
-  <div className="cmd inset"><code>{c}</code><CopyButton text={() => c} fail={t('Copy failed; select the command and copy it.')} /></div>
+  <div className="st-code"><code>{c}</code><CopyButton text={() => c} fail={t('Copy failed; select the command and copy it.')} /></div>
 );
 
 export default function Updates({ u, current, onNews }: { u: U; current: News | null; onNews: () => void }) {
@@ -85,9 +82,9 @@ export default function Updates({ u, current, onNews }: { u: U; current: News | 
   const back = u.previous;
   const backText = t('Reinstalls the version you had before the last update. Notes the newer version changed open read-only until you restore the backup made before it.');
   return (
-    <Card title={t('Updates')} id="updates" note={say}>
+    <Panel title={t('Updates')} id="updates" note={say}>
       <SettingsRow
-        id="version-row" label="Keepfold" value={<span className="srow-big">{u.current}</span>}
+        id="version-row" label="Keepfold" value={<span className="kr-big">{u.current}</span>}
         actions={<>
           {current && <Button variant="quiet" onClick={onNews}>{t('What’s new')}</Button>}
           <Button onClick={() => { upd.set({ j: null }); return job('/api/update/check', {}); }}>{t('Check for updates')}</Button>
@@ -119,6 +116,6 @@ export default function Updates({ u, current, onNews }: { u: U; current: News | 
           })}>{t('Uninstall Keepfold…')}</Button>
         </div>
       )}
-    </Card>
+    </Panel>
   );
 }

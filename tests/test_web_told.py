@@ -201,11 +201,11 @@ def press(scope: str, text: str) -> dict:
 
 POSTS = "window.__posts"
 BOARDS = "[...document.querySelectorAll('#s-xray h2')].map((h) => h.textContent)"
-BOARD = "[...document.querySelectorAll('#s-xray section.board')].find((b) => b.querySelector('h2').textContent === %s)"
+BOARD = "[...document.querySelectorAll('#s-xray section.st-panel')].find((b) => b.querySelector('h2').textContent === %s)"
 BTNS = "(e) => [...e.querySelectorAll('button')].map((b) => b.textContent)"
-ROWS = """(() => [...document.querySelectorAll('#s-xray .brow')].map((r) => [r.querySelector('.brow-ttl').textContent,
-  [...r.querySelectorAll('.brow-acts button')].map((b) => b.textContent)]))()"""
-CHIPS = """(() => [...document.querySelectorAll('#s-xray #xray-app-%d .chip')].map((c) => [c.textContent, c.getAttribute('aria-pressed'), c.getAttribute('aria-disabled'),
+ROWS = """(() => [...document.querySelectorAll('#s-xray .kr-row')].map((r) => [r.querySelector('.kr-label').textContent,
+  [...r.querySelectorAll('.kr-acts button')].map((b) => b.textContent)]))()"""
+CHIPS = """(() => [...document.querySelectorAll('#s-xray #xray-app-%d .k-chip')].map((c) => [c.textContent, c.getAttribute('aria-pressed'), c.getAttribute('aria-disabled'),
   c.getAttribute('title'), c.getAttribute('aria-description')]))()"""
 
 
@@ -247,13 +247,13 @@ def test_the_xray_page(tmp_path, url):
             ),
             until("(" + TOASTS + ").includes('Muted. Keepfold will not serve it again.')"),
             ev(
-                "[...document.querySelectorAll('#xray-pinned .brow')].map((r) => r.querySelector('.brow-ttl').textContent)"
+                "[...document.querySelectorAll('#xray-pinned .kr-row')].map((r) => r.querySelector('.kr-label').textContent)"
             ),
             # a locked chip does nothing; a free one saves
-            click("#xray-app-0 .chip[aria-disabled=true]"),
+            click("#xray-app-0 .k-chip[aria-disabled=true]"),
             wait(200),
             ev(POSTS),
-            click("#xray-app-1 .chip[aria-pressed=false]"),
+            click("#xray-app-1 .k-chip[aria-pressed=false]"),
             until("(" + TOASTS + ").some((t) => t.startsWith('Saved.'))"),
             ev(TOASTS),
             # the dry run
@@ -264,10 +264,10 @@ def test_the_xray_page(tmp_path, url):
             ev(
                 "document.querySelector('#xray-dry-1').closest('.xfield').querySelector('button').disabled"
             ),
-            click("#xray-dry-1 + .btn"),
+            click("#xray-dry-1 + .k-btn"),
             until("!!document.querySelector('#xray-app-1 .xout')"),
             ev(
-                "(() => { const o = document.querySelector('#xray-app-1 .xout'); return [[...o.querySelectorAll('p')].map((p) => p.textContent), [...o.querySelectorAll('.brow')].map((r) => [r.querySelector('.brow-ttl').textContent, [...r.querySelectorAll('button')].map((b) => b.textContent)])]; })()"
+                "(() => { const o = document.querySelector('#xray-app-1 .xout'); return [[...o.querySelectorAll('p')].map((p) => p.textContent), [...o.querySelectorAll('.kr-row')].map((r) => [r.querySelector('.kr-label').textContent, [...r.querySelectorAll('button')].map((b) => b.textContent)])]; })()"
             ),
             ev(
                 "document.querySelector('#xray-app-1 .xout [aria-label=\"Pin: <b>Engines</b>\"]').click(); 0"
@@ -276,7 +276,7 @@ def test_the_xray_page(tmp_path, url):
                 "(" + TOASTS + ").includes('Pinned. Keepfold now serves it in every first call.')"
             ),
             ev(
-                "[...document.querySelectorAll('#xray-app-1 .xout .brow button')].map((b) => [b.textContent, b.getAttribute('aria-pressed')])"
+                "[...document.querySelectorAll('#xray-app-1 .xout .kr-row button')].map((b) => [b.textContent, b.getAttribute('aria-pressed')])"
             ),
             ev(POSTS),
             ev("window.__urls.filter((u) => u.startsWith('GET /api/xray'))"),
@@ -373,8 +373,8 @@ WARN = "Claude Code read 64 pages in 15 minutes 2 days ago. Chats rarely need th
 SLOW = "() => new Promise((r) => setTimeout(() => r(%s), 500))"
 SLOWER = "() => new Promise((r) => setTimeout(() => r(%s), 2500))"  # long enough for a busy check on a loaded machine
 APP0 = "#xray-app-0"
-TRACE_HITS = """(() => [...document.querySelectorAll('#xray-app-0 .xout .brow')].map((r) => [r.querySelector('.brow-ttl').textContent,
-  [...r.querySelectorAll('.brow-sub .block')].map((s) => s.textContent), [...r.querySelectorAll('button')].map((b) => b.textContent),
+TRACE_HITS = """(() => [...document.querySelectorAll('#xray-app-0 .xout .kr-row')].map((r) => [r.querySelector('.kr-label').textContent,
+  [...r.querySelectorAll('.kr-detail .block')].map((s) => s.textContent), [...r.querySelectorAll('button')].map((b) => b.textContent),
   [...r.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))]))()"""
 
 
@@ -383,9 +383,9 @@ def notes_of(sel: str) -> str:
 
 
 COLS = """(() => [...document.querySelectorAll('#xray-compare .xcol')].map((c) => [c.querySelector('h3').textContent, c.querySelector('.help').textContent,
-  [...c.querySelectorAll('.brow')].map((r) => [r.querySelector('.brow-ttl').textContent.replace(/only .*$/, ''), [...r.querySelectorAll('.xtag')].map((t) => t.textContent)])]))()"""
-SELECTS = "[...document.querySelectorAll('#xray-compare .select')].map((s) => [s.id, s.getAttribute('aria-label'), s.textContent])"
-SHOW = "document.querySelector('#xray-compare .xline > .btn').disabled"
+  [...c.querySelectorAll('.kr-row')].map((r) => [r.querySelector('.kr-label').textContent.replace(/only .*$/, ''), [...r.querySelectorAll('.xtag')].map((t) => t.textContent)])]))()"""
+SELECTS = "[...document.querySelectorAll('#xray-compare .st-select')].map((s) => [s.id, s.getAttribute('aria-label'), s.textContent])"
+SHOW = "document.querySelector('#xray-compare .xline > .k-btn').disabled"
 
 
 @pytest.mark.slow
@@ -408,10 +408,10 @@ def test_the_trace_compare_and_warning_page(tmp_path, url):
         init,
         [
             ev(
-                "(() => { const r = document.querySelector('#xray-app-0 .brow'); return [r.querySelector('.brow-ttl').textContent, [...r.querySelectorAll('button')].map((b) => b.textContent), r.querySelector('button').getAttribute('aria-label'), !!r.querySelector('.state svg')]; })()"
+                "(() => { const r = document.querySelector('#xray-app-0 .kr-row'); return [r.querySelector('.kr-label').textContent, [...r.querySelectorAll('button')].map((b) => b.textContent), r.querySelector('button').getAttribute('aria-label'), !!r.querySelector('.k-state svg')]; })()"
             ),
             ev(
-                "[...document.querySelectorAll('#xray-app-1 .brow')].length"
+                "[...document.querySelectorAll('#xray-app-1 .kr-row')].length"
             ),  # no warning on the other app
             ev(
                 "(() => { const a = document.querySelector('#xray-trace-0'); return [a.tagName, a.rows, a.maxLength, document.querySelector('label[for=xray-trace-0]').textContent, document.querySelector('label[for=xray-dry-0]').textContent]; })()"
@@ -436,7 +436,7 @@ def test_the_trace_compare_and_warning_page(tmp_path, url):
                 "(() => { const f = document.querySelector('#xray-trace-0').closest('.xfield'); return [f.querySelector('button').getAttribute('aria-busy'), getComputedStyle(f, '::after').content]; })()"
             ),
             enter(True),
-            click("#xray-trace-0 + .btn"),
+            click("#xray-trace-0 + .k-btn"),
             until("!!document.querySelector('#xray-app-0 .xout')"),
             ev(
                 "(() => { const f = document.querySelector('#xray-trace-0').closest('.xfield'); return [f.querySelector('button').getAttribute('aria-busy'), getComputedStyle(f, '::after').content, window.__posts.length]; })()"
@@ -449,7 +449,7 @@ def test_the_trace_compare_and_warning_page(tmp_path, url):
             # no match, on the other app's own trace
             ev("window.__stub['/api/xray/trace'] = {calls: 1, hits: []}; 0"),
             typ("#xray-trace-1", "Something new."),
-            click("#xray-trace-1 + .btn"),
+            click("#xray-trace-1 + .k-btn"),
             until("!!document.querySelector('#xray-app-1 .xout')"),
             ev("[...document.querySelectorAll('#xray-app-1 .xout p')].map((p) => p.textContent)"),
             # Compare two apps
@@ -462,32 +462,32 @@ def test_the_trace_compare_and_warning_page(tmp_path, url):
             typ("#xray-cmp-prompt", "car motor"),
             ev(SHOW),
             click("#xray-cmp-b"),
-            until("!!document.querySelector('.select-popup[data-open] .select-item')"),
-            click(".select-item:nth-child(1)"),
+            until("!!document.querySelector('.st-popup[data-open] .st-item')"),
+            click(".st-item:nth-child(1)"),
             wait(250),
             ev(SHOW),
             ev(SELECTS),  # the same app twice
             click("#xray-cmp-b"),
-            until("!!document.querySelector('.select-popup[data-open] .select-item')"),
-            click(".select-item:nth-child(2)"),
+            until("!!document.querySelector('.st-popup[data-open] .st-item')"),
+            click(".st-item:nth-child(2)"),
             wait(250),
             ev(SHOW),
             click("#xray-cmp-prompt"),
             enter(),
             wait(100),
-            ev("document.querySelector('#xray-compare .xline > .btn').getAttribute('aria-busy')"),
+            ev("document.querySelector('#xray-compare .xline > .k-btn').getAttribute('aria-busy')"),
             enter(),
-            click("#xray-compare .xline > .btn"),
+            click("#xray-compare .xline > .k-btn"),
             until("!!document.querySelector('#xray-compare .xcol')"),
-            ev("document.querySelector('#xray-compare .xline > .btn').getAttribute('aria-busy')"),
+            ev("document.querySelector('#xray-compare .xline > .k-btn').getAttribute('aria-busy')"),
             ev(COLS),
             ev("document.querySelectorAll('#xray-compare h3').length"),
             # Got it: the warning goes, the results stay
-            click("#xray-app-0 .brow .btn"),
+            click("#xray-app-0 .kr-row .k-btn"),
             until("(" + TOASTS + ").includes('Hidden until it reads that widely again.')"),
             wait(200),
             ev(
-                "[document.querySelector('#xray-app-0 .brow .brow-ttl').textContent, document.querySelectorAll('#xray-compare .xcol').length, document.querySelectorAll('#xray-app-0 .xout .brow').length]"
+                "[document.querySelector('#xray-app-0 .kr-row .kr-label').textContent, document.querySelectorAll('#xray-compare .xcol').length, document.querySelectorAll('#xray-app-0 .xout .kr-row').length]"
             ),
             ev(POSTS),
         ],
@@ -618,7 +618,7 @@ def test_the_trace_compare_and_warning_page(tmp_path, url):
 
 CALLS = """(() => [...document.querySelectorAll('#xray-app-0 .xcall')].map((c) => { const t = c.querySelector('.xcall-trigger');
   return [t.textContent, t.getAttribute('aria-expanded'), t.hasAttribute('data-panel-open'), getComputedStyle(t.querySelector('.xcall-chev')).transform,
-    [...c.querySelectorAll('.brow')].map((r) => [r.querySelector('.brow-ttl').textContent, r.querySelector('.brow-val').textContent, (r.querySelector('.brow-sub') || {}).textContent || null,
+    [...c.querySelectorAll('.kr-row')].map((r) => [r.querySelector('.kr-label').textContent, r.querySelector('.kr-val').textContent, (r.querySelector('.kr-detail') || {}).textContent || null,
       [...r.querySelectorAll('button')].map((b) => [b.textContent, b.getAttribute('aria-label'), b.getAttribute('aria-pressed')])]),
     [...c.querySelectorAll('.pad')].map((p) => p.textContent)]; }))()"""
 TRIG = "#xray-app-0 .xcall:nth-of-type(%d) .xcall-trigger"
@@ -644,20 +644,20 @@ def test_a_call_is_a_folding_row_whose_open_state_is_kept(tmp_path, url):
         [
             ev(CALLS),
             click(".xcall-trigger"),
-            until("!!document.querySelector('#xray-app-0 .xcall .brow')"),
+            until("!!document.querySelector('#xray-app-0 .xcall .kr-row')"),
             wait(100),
             ev(CALLS),
             # a dry run, a trace and a compare, then a Pin redraws the page
             typ("#xray-dry-0", "car motor"),
-            click("#xray-dry-0 + .btn"),
+            click("#xray-dry-0 + .k-btn"),
             until("!!document.querySelector('#xray-app-0 .xfield + .xout')"),
             typ("#xray-trace-0", "You use Pipenv."),
-            click("#xray-trace-0 + .btn"),
+            click("#xray-trace-0 + .k-btn"),
             until("document.querySelectorAll('#xray-app-0 .xout').length === 2"),
             typ("#xray-cmp-prompt", "motors"),
-            click("#xray-compare .xline > .btn"),
+            click("#xray-compare .xline > .k-btn"),
             until("!!document.querySelector('#xray-compare .xcol')"),
-            ev("document.querySelector('#xray-app-0 .xcall .brow button').click(); 0"),
+            ev("document.querySelector('#xray-app-0 .xcall .kr-row button').click(); 0"),
             until("(" + TOASTS + ").some((t) => t.startsWith('Pinned.'))"),
             wait(150),
             ev(CALLS + "[0].slice(0, 3)"),
@@ -667,7 +667,7 @@ def test_a_call_is_a_folding_row_whose_open_state_is_kept(tmp_path, url):
             # another section and back: the rail's link, a real visit
             ev("location.hash = '#status'; 0"),
             until(
-                "!!document.querySelector('#s-status h1') && !document.querySelector('#xray-pinned')"
+                "!!document.querySelector('#s-status') && !document.querySelector('#xray-pinned')"
             ),
             wait(200),
             ev("location.hash = '#xray'; 0"),
@@ -750,7 +750,7 @@ def test_the_wide_read_warning_names_the_local_day_far_from_utc_and_yesterday_by
         [
             ev("window.__days"),
             ev(
-                "[...document.querySelectorAll('#s-xray .state')].map((s) => s.textContent).filter((t) => t.includes('pages in 15 minutes'))"
+                "[...document.querySelectorAll('#s-xray .k-state')].map((s) => s.textContent).filter((t) => t.includes('pages in 15 minutes'))"
             ),
         ],
         timezone=tz,
@@ -778,8 +778,8 @@ def test_the_empty_states_keep_todays_sentences(tmp_path, url):
         setup(EMPTY_VIEW),
         [
             ev(BOARDS),
-            ev("[...document.querySelectorAll('#s-xray .board p')].map((p) => p.textContent)"),
-            ev("document.querySelector('#xray-pinned .board-note').textContent"),
+            ev("[...document.querySelectorAll('#s-xray .st-panel p')].map((p) => p.textContent)"),
+            ev("document.querySelector('#xray-pinned .st-note').textContent"),
         ],
     )
     clean(out)
@@ -802,10 +802,10 @@ def test_the_empty_states_keep_todays_sentences(tmp_path, url):
         [
             ev(BOARDS),
             typ("#xray-dry-0", "x"),
-            click("#xray-dry-0 + .btn"),
+            click("#xray-dry-0 + .k-btn"),
             until("!!document.querySelector('#xray-app-0 .xout')"),
             typ("#xray-trace-0", "y"),
-            click("#xray-trace-0 + .btn"),
+            click("#xray-trace-0 + .k-btn"),
             until("document.querySelectorAll('#xray-app-0 .xout').length === 2"),
             ev(
                 "[...document.querySelectorAll('#xray-app-0 .xout')].map((o) => [...o.querySelectorAll('p')].map((p) => p.textContent))"
@@ -851,7 +851,7 @@ def test_an_app_with_no_name_the_chip_tooltips_and_the_rule_limit(tmp_path, url)
         [
             ev(CHIPS % 2),
             ev(
-                "(() => { const c = document.querySelector('#xray-app-2 .chip'); c.focus(); return [document.activeElement === c, c.tabIndex]; })()"
+                "(() => { const c = document.querySelector('#xray-app-2 .k-chip'); c.focus(); return [document.activeElement === c, c.tabIndex]; })()"
             ),
             until("!!document.querySelector('.tip')"),
             ev(TIP),
@@ -860,7 +860,7 @@ def test_an_app_with_no_name_the_chip_tooltips_and_the_rule_limit(tmp_path, url)
             ev(TIP),  # dismissable with Escape (WCAG 1.4.13)
             # focus() on the chip that already has focus opens nothing: leave it first
             ev(
-                "document.activeElement.blur(); document.querySelector('#xray-app-2 .chip').focus(); 0"
+                "document.activeElement.blur(); document.querySelector('#xray-app-2 .k-chip').focus(); 0"
             ),
             until("!!document.querySelector('.tip')"),
             key("Tab", "Tab", 9),
@@ -868,24 +868,24 @@ def test_an_app_with_no_name_the_chip_tooltips_and_the_rule_limit(tmp_path, url)
             ev(
                 "[document.activeElement.textContent, " + TIP + "]"
             ),  # moving on hands it to the next chip
-            {"op": "move", "sel": "#xray-app-0 .chip[aria-disabled=true]"},
+            {"op": "move", "sel": "#xray-app-0 .k-chip[aria-disabled=true]"},
             until("!!document.querySelector('.tip')", 3000),
             ev(TIP),
             {"op": "moveaway"},
             wait(300),
             # Compare: the unnamed app is a choice like any other
             click("#xray-cmp-b"),
-            until("!!document.querySelector('.select-popup[data-open] .select-item')"),
-            ev("[...document.querySelectorAll('.select-item')].map((i) => i.textContent)"),
-            click(".select-item:nth-child(3)"),
+            until("!!document.querySelector('.st-popup[data-open] .st-item')"),
+            ev("[...document.querySelectorAll('.st-item')].map((i) => i.textContent)"),
+            click(".st-item:nth-child(3)"),
             wait(250),
             typ("#xray-cmp-prompt", "motors"),
-            click("#xray-compare .xline > .btn"),
+            click("#xray-compare .xline > .k-btn"),
             until("!!document.querySelector('#xray-compare .xcol')"),
             ev("document.querySelectorAll('#xray-compare h3')[1].textContent"),
             # Everything's chip (the rule the app matched) saves that rule
             ev(
-                "document.querySelector('#xray-app-0 .chip[aria-disabled=false], #xray-app-0 .chip:not([aria-disabled])').click(); 0"
+                "document.querySelector('#xray-app-0 .k-chip[aria-disabled=false], #xray-app-0 .k-chip:not([aria-disabled])').click(); 0"
             ),
             until("(" + TOASTS + ").some((t) => t.startsWith('Saved.'))"),
             ev(TOASTS),
@@ -946,12 +946,12 @@ def test_a_new_rule_past_the_limit_is_refused_with_a_toast_and_nothing_is_posted
         url,
         setup({**FULL, "profiles_max": 1}, stub("/api/profiles", {"profiles": PROFILES})),
         [
-            ev("document.querySelector('#xray-app-1 .chip[aria-pressed=false]').click(); 0"),
+            ev("document.querySelector('#xray-app-1 .k-chip[aria-pressed=false]').click(); 0"),
             until("(" + TOASTS + ").length > 0"),
             ev(TOASTS),
             ev(POSTS),
             ev(
-                "document.querySelector('#xray-app-1 .chip[aria-pressed=false]').getAttribute('aria-pressed')"
+                "document.querySelector('#xray-app-1 .k-chip[aria-pressed=false]').getAttribute('aria-pressed')"
             ),
         ],
     )
@@ -962,9 +962,9 @@ def test_a_new_rule_past_the_limit_is_refused_with_a_toast_and_nothing_is_posted
 # ---- layout: the chips, the field and its button, the two compare columns ----
 
 GEOM = """(() => { const r = (s) => { const e = document.querySelector(s); const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)]; };
-  const dry = document.querySelector('#xray-dry-0'); const btn = dry.parentElement.querySelector('.btn');
+  const dry = document.querySelector('#xray-dry-0'); const btn = dry.parentElement.querySelector('.k-btn');
   const cols = [...document.querySelectorAll('#xray-compare .xcol')].map((c) => { const b = c.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width)]; });
-  const chip = document.querySelector('#xray-app-1 .chip[aria-pressed=true]'), off = document.querySelector('#xray-app-1 .chip[aria-pressed=false]'), lock = document.querySelector('#xray-app-0 .chip[aria-disabled=true]');
+  const chip = document.querySelector('#xray-app-1 .k-chip[aria-pressed=true]'), off = document.querySelector('#xray-app-1 .k-chip[aria-pressed=false]'), lock = document.querySelector('#xray-app-0 .k-chip[aria-disabled=true]');
   const cs = (e) => getComputedStyle(e);
   return { cols, hscroll: document.documentElement.scrollWidth > document.documentElement.clientWidth, field: [Math.round(dry.getBoundingClientRect().top), Math.round(btn.getBoundingClientRect().top), Math.round(dry.getBoundingClientRect().bottom)],
     chip: [Math.round(chip.getBoundingClientRect().height), cs(chip).borderRadius, cs(chip).backgroundColor, cs(chip).color, cs(off).backgroundColor, cs(lock).borderStyle, cs(lock).color, cs(chip).borderStyle],
@@ -980,7 +980,7 @@ def test_chips_fields_and_compare_columns_lay_out_as_the_spec_says(tmp_path, url
     init = setup(VIEW, stub("/api/xray/compare", COMPARED))
     steps = [
         typ("#xray-cmp-prompt", "motors"),
-        click("#xray-compare .xline > .btn"),
+        click("#xray-compare .xline > .k-btn"),
         until("!!document.querySelector('#xray-compare .xcol')"),
         wait(400),
     ]
@@ -1009,9 +1009,9 @@ def test_chips_fields_and_compare_columns_lay_out_as_the_spec_says(tmp_path, url
     )  # stacked under 600
     assert g320["hscroll"] is False and g599["hscroll"] is False
     chip = g1440["chip"]
-    assert chip[0] == 32 and float(chip[1][:-2]) >= 16  # 32 px tall, fully round
+    assert chip[0] == 40 and float(chip[1][:-2]) >= 16  # 40 px tall (the hit-area minimum), fully round
     assert chip[2] != chip[4]  # pressed and not pressed differ by fill
-    assert chip[5] == "dashed" and chip[7] == "solid"
+    assert chip[5] == "dashed" and chip[7] == "none"
 
 
 # ---- motion: the result unfolds; under reduced motion nothing animates ----
@@ -1033,7 +1033,7 @@ def test_a_result_unfolds_and_under_reduced_motion_no_animation_runs_after_any_a
     )
     steps = [
         typ("#xray-dry-0", "car motor"),
-        click("#xray-dry-0 + .btn"),
+        click("#xray-dry-0 + .k-btn"),
         wait(80),
         ev(ANIMS),
         until("!!document.querySelector('#xray-app-0 .xout')"),
@@ -1050,32 +1050,32 @@ def test_a_result_unfolds_and_under_reduced_motion_no_animation_runs_after_any_a
     none = ev(ANIMS)
     steps = [
         typ("#xray-dry-0", "car motor"),
-        click("#xray-dry-0 + .btn"),
+        click("#xray-dry-0 + .k-btn"),
         until("!!document.querySelector('#xray-app-0 .xout')"),
         wait(400),
         none,  # the result
         typ("#xray-trace-0", "pipenv"),
-        click("#xray-trace-0 + .btn"),
+        click("#xray-trace-0 + .k-btn"),
         wait(800),
         none,
         typ("#xray-cmp-prompt", "motors"),
-        click("#xray-compare .xline > .btn"),
+        click("#xray-compare .xline > .k-btn"),
         wait(800),
         none,
         click(".xcall-trigger"),
         wait(400),
         none,
         click("#xray-cmp-b"),
-        until("!!document.querySelector('.select-popup[data-open] .select-item')"),
+        until("!!document.querySelector('.st-popup[data-open] .st-item')"),
         wait(300),
         none,
         key("Escape", "Escape", 27),
         wait(300),
         none,
-        ev("document.querySelector('#xray-app-0 .xcall .brow button').click(); 0"),
+        ev("document.querySelector('#xray-app-0 .xcall .kr-row button').click(); 0"),
         wait(500),
         none,
-        {"op": "move", "sel": "#xray-app-0 .chip[aria-disabled=true]"},
+        {"op": "move", "sel": "#xray-app-0 .k-chip[aria-disabled=true]"},
         wait(900),
         none,
         {"op": "moveaway"},
@@ -1152,7 +1152,7 @@ def test_the_open_states_pass_axe_in_light_and_dark(tmp_path, url):
         ("open call", [click("#xray-app-0 .xcall-trigger"), wait(300)], []),
         (
             "busy field",
-            [typ("#xray-dry-0", "car motor"), click("#xray-dry-0 + .btn"), wait(120)],
+            [typ("#xray-dry-0", "car motor"), click("#xray-dry-0 + .k-btn"), wait(120)],
             [wait(700)],
         ),
         ("dry run result", [], []),
@@ -1160,7 +1160,7 @@ def test_the_open_states_pass_axe_in_light_and_dark(tmp_path, url):
             "trace result",
             [
                 typ("#xray-trace-0", "pipenv"),
-                click("#xray-trace-0 + .btn"),
+                click("#xray-trace-0 + .k-btn"),
                 until("document.querySelectorAll('#xray-app-0 .xout').length === 2"),
                 wait(300),
             ],
@@ -1170,7 +1170,7 @@ def test_the_open_states_pass_axe_in_light_and_dark(tmp_path, url):
             "compare result",
             [
                 typ("#xray-cmp-prompt", "motors"),
-                click("#xray-compare .xline > .btn"),
+                click("#xray-compare .xline > .k-btn"),
                 until("!!document.querySelector('#xray-compare .xcol')"),
                 wait(300),
             ],
@@ -1180,7 +1180,7 @@ def test_the_open_states_pass_axe_in_light_and_dark(tmp_path, url):
             "chip tooltip",
             [
                 # hover: after earlier clicks a script focus() is not focus-visible, and a tooltip opens on that only
-                {"op": "move", "sel": "#xray-app-0 .chip[aria-disabled=true]"},
+                {"op": "move", "sel": "#xray-app-0 .k-chip[aria-disabled=true]"},
                 until("!!document.querySelector('.tip')"),
             ],
             [{"op": "moveaway"}, until_skip("!document.querySelector('.tip')"), wait(200)],
@@ -1189,7 +1189,7 @@ def test_the_open_states_pass_axe_in_light_and_dark(tmp_path, url):
             "select list",
             [
                 click("#xray-cmp-a"),
-                until("!!document.querySelector('.select-popup[data-open] .select-item')"),
+                until("!!document.querySelector('.st-popup[data-open] .st-item')"),
                 wait(300),
             ],
             [key("Escape", "Escape", 27), wait(300)],
@@ -1236,10 +1236,10 @@ def test_the_xray_sources_have_no_html_sinks_no_second_fetch_and_no_middle_dots(
         "toast.error(", ""
     )  # the shell's toast only
     assert (
-        "import { Row, State } from '../Board'" in t and "<SettingsRow" not in t
-    )  # Board's own Row, not a second row component
+        "import { Row as KRow, State } from '../kit'" in t and "<SettingsRow" not in t
+    )  # the kit's Row through one small adapter, not a second row component
     assert (
-        re.search(r"^import .* from '../Board';$", t, re.MULTILINE)
+        re.search(r"^import .* from '../kit';$", t, re.MULTILINE)
         and "Collapsible" in t
         and "Select" in t
         and "Tooltip" in t
@@ -1260,13 +1260,13 @@ SHOT_STATES = {
         [
             click("#xray-app-0 .xcall-trigger"),
             typ("#xray-dry-0", "car motor"),
-            click("#xray-dry-0 + .btn"),
+            click("#xray-dry-0 + .k-btn"),
             until("!!document.querySelector('#xray-app-0 .xout')"),
             typ("#xray-trace-0", "You use Pipenv."),
-            click("#xray-trace-0 + .btn"),
+            click("#xray-trace-0 + .k-btn"),
             until("document.querySelectorAll('#xray-app-0 .xout').length === 2"),
             typ("#xray-cmp-prompt", "car motor"),
-            click("#xray-compare .xline > .btn"),
+            click("#xray-compare .xline > .k-btn"),
             until("!!document.querySelector('#xray-compare .xcol')"),
             wait(500),
         ],

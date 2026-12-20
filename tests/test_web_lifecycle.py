@@ -94,18 +94,18 @@ def test_a_section_loads_with_two_sheets_refreshes_dimmed_fails_to_a_board_and_d
         stub_route("/api/status", "{status: 500, json: {error: 'Boom'}}"),
         click("#st-refresh"),
         until(
-            "!!document.querySelector('.board .btn') && document.querySelector('.board h2').textContent === 'Not available'",
+            "!!document.querySelector('.st-panel .k-btn') && document.querySelector('.st-panel h2').textContent === 'Not available'",
             4000,
         ),
         ev(
-            "[document.querySelector('.board h2').textContent, document.querySelector('.board .pad').textContent, document.querySelector('.board .btn').textContent, document.querySelector('#st-marker')]"
+            "[document.querySelector('.st-panel h2').textContent, document.querySelector('.st-panel .pad').textContent, document.querySelector('.st-panel .k-btn').textContent, document.querySelector('#st-marker')]"
         ),
     ]
     if shot:
         steps.append({"op": "shot", "path": str(SHOTS / "shell-not-available-light-1440.png")})
     steps += [
         stub_route("/api/status", "{marker: 'three'}"),
-        click(".board .btn"),
+        click(".st-panel .k-btn"),
         until("(" + MARKER + ") === 'three'", 6000),
         ev(MARKER),
         # a reply that comes after the user moved on is dropped: Chat's slow answer arrives while Status shows

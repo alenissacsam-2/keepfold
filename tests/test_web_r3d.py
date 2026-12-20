@@ -67,7 +67,7 @@ def test_status_names_the_one_problem_and_shows_a_lifecycle_chip_per_import(tmp_
             wait(800),
             ev("document.querySelector('#problem').textContent"),
             ev(
-                "[...document.querySelectorAll('#work .srow')].map((r) => [r.id, r.querySelector('.life-chip').textContent, r.querySelector('.srow-detail').textContent])"
+                "[...document.querySelectorAll('#work .kr-row')].map((r) => [r.id, r.querySelector('.st-life').textContent, r.querySelector('.kr-detail').textContent])"
             ),
             ev("[...document.querySelectorAll('.body > section h2')].map((h) => h.textContent)"),
         ],
@@ -95,10 +95,10 @@ def test_the_imports_card_has_a_first_use_line_whose_action_opens_browsing(tmp_p
         [
             ev("document.querySelector('#problem').textContent"),
             ev(
-                "[document.querySelector('#work .r3-empty').dataset.kind, document.querySelector('#work .r3-empty p').textContent, document.querySelector('#work .r3-empty button').textContent]"
+                "[document.querySelector('#work .st-empty').dataset.kind, document.querySelector('#work .st-empty p').textContent, document.querySelector('#work .st-empty button').textContent]"
             ),
-            click("#work .r3-empty button"),
-            until("location.hash === '#browse'"),
+            click("#work .st-empty button"),
+            until("location.hash === '#settings/browse'"),
         ],
     )
     assert out["v"][0] == "Everything on this computer is working."
@@ -120,19 +120,19 @@ def test_the_first_answer_is_a_skeleton_shaped_like_a_card(tmp_path, url):
         url + "#status",
         [
             READY,
-            until("!!document.querySelector('#s-status .ph')", 8000),
+            until("!!document.querySelector('#s-status .st-skel')", 8000),
             wait(300),
             ev(
-                "[...document.querySelectorAll('#s-status .ph')].map((p) => [p.querySelectorAll('.ph-head').length, p.querySelectorAll('.ph-row').length, p.getAttribute('aria-hidden')])"
+                "[...document.querySelectorAll('#s-status .st-skel .st-panel')].map((p) => [p.querySelectorAll('.st-head').length, p.querySelectorAll('.kr-row').length, p.closest('.st-skel').getAttribute('aria-hidden')])"
             ),
-            ev("getComputedStyle(document.querySelector('.ph-bar'), '::after').animationName"),
+            ev("getComputedStyle(document.querySelector('.st-sk')).animationName"),
         ],
         init=[ST.STUB, ST.fnstub("/api/status", NEVER), ST.stub("/api/job", {"job": None}), ST.REC],
         limit=150,
     )
     TD.clean(out)
     cards, anim = out["vals"][2:]
-    assert cards == [[1, 3, "true"], [1, 3, "true"]] and anim == "ph-sweep"
+    assert cards == [[1, 3, "true"], [1, 2, "true"], [1, 2, "true"]] and anim == "ks-pulse"
 
 
 # ---- X-ray: the Test recall tab ----
@@ -173,7 +173,7 @@ def test_test_recall_ranks_with_score_and_why_and_toggles_memory(tmp_path, url):
             ev(TAB),
             until("!!document.querySelector('#xray-recall')"),
             ev(
-                "[document.querySelector('#xray-recall .r3-empty').dataset.kind, document.querySelector('#xray-recall .r3-empty').textContent]"
+                "[document.querySelector('#xray-recall .st-empty').dataset.kind, document.querySelector('#xray-recall .st-empty').textContent]"
             ),
             TD.typ("#xray-recall-q", "car motor"),
             TD.enter(),
@@ -200,7 +200,7 @@ def test_test_recall_ranks_with_score_and_why_and_toggles_memory(tmp_path, url):
             ),
             until("!document.querySelector('.r3-hits')"),
             ev(
-                "[document.querySelector('#xray-recall .r3-empty').dataset.kind, document.querySelector('#xray-recall .r3-empty').textContent]"
+                "[document.querySelector('#xray-recall .st-empty').dataset.kind, document.querySelector('#xray-recall .st-empty').textContent]"
             ),
         ],
     )
@@ -232,10 +232,10 @@ def test_test_recall_with_no_hits_says_what_was_asked_and_how_to_widen_it(tmp_pa
             ev(TAB),
             until("!!document.querySelector('#xray-recall')"),
             TD.typ("#xray-recall-q", "zebra"),
-            click("#xray-recall .xline > .btn"),
+            click("#xray-recall .xline > .k-btn"),
             until("!!document.querySelector('.r3-recall-head')"),
             ev(
-                "document.querySelector('#xray-recall .r3-empty').dataset.kind + ' ' + document.querySelector('#xray-recall .r3-empty').textContent"
+                "document.querySelector('#xray-recall .st-empty').dataset.kind + ' ' + document.querySelector('#xray-recall .st-empty').textContent"
             ),
             ev(TD.POSTS),
         ],
@@ -257,9 +257,9 @@ def test_no_calls_yet_ends_in_its_next_action(tmp_path, url):
         "!!document.querySelector('#xray-none')",
         TD.setup(TD.EMPTY_VIEW),
         [
-            ev("document.querySelector('#xray-none .r3-empty p').textContent"),
-            click("#xray-none .r3-empty button"),
-            until("location.hash === '#connect'"),
+            ev("document.querySelector('#xray-none .st-empty p').textContent"),
+            click("#xray-none .st-empty button"),
+            until("location.hash === '#settings/connect'"),
         ],
     )
     assert (
@@ -284,12 +284,12 @@ def test_a_missing_notes_folder_says_what_happened_what_did_not_change_and_offer
             READY,
             until("!!document.querySelector('#folder-missing')", 8000),
             ev(
-                "[document.querySelector('#folder-missing').getAttribute('role'), document.querySelector('#folder-missing h2').textContent, document.querySelector('#folder-missing p').textContent, [...document.querySelectorAll('#folder-missing button')].map((b) => [b.textContent, b.className])]"
+                "[document.querySelector('#folder-missing').getAttribute('role'), document.querySelector('#folder-missing h2').textContent, document.querySelector('#folder-missing p').textContent, [...document.querySelectorAll('#folder-missing button')].map((b) => [b.textContent, b.dataset.variant])]"
             ),
-            ev("getComputedStyle(document.querySelector('#folder-missing .torn')).color"),
-            click("#folder-missing .btn-primary"),
+            ev("getComputedStyle(document.querySelector('#folder-missing .st-alert')).color"),
+            click("#folder-missing .k-btn[data-variant=primary]"),
             until("!!document.querySelector('#vault-change-path')"),
-            ev("document.querySelector('#row-folder .state').textContent"),
+            ev("document.querySelector('#row-folder .k-state').textContent"),
         ],
         init=FO.setup(gone),
         limit=150,
@@ -302,8 +302,8 @@ def test_a_missing_notes_folder_says_what_happened_what_did_not_change_and_offer
         == "Keepfold looked in D:\\Notes\\Keepfold and found nothing. Nothing was changed. The folder may have moved, or its drive may be unplugged."
     )
     assert buttons == [
-        ["Choose the folder", "btn btn-primary"],
-        ["Check again", "btn btn-secondary"],
+        ["Choose the folder", "primary"],
+        ["Check again", "secondary"],
     ]
     assert out["vals"][5] == "Not found"
 
@@ -345,7 +345,7 @@ def test_business_spaces_empty_row_invites_the_next_step(tmp_path, url, biz, say
         AB.setup(**{"/api/business": {**AB.BIZ, **biz}}),
         [
             ev(
-                "[document.querySelector('#biz-spaces .r3-empty').dataset.kind, document.querySelector('#biz-spaces .r3-empty').textContent]"
+                "[document.querySelector('#biz-spaces .st-empty').dataset.kind, document.querySelector('#biz-spaces .st-empty').textContent]"
             ),
             ev("[...document.querySelectorAll('#biz-team h2')].map((h) => h.textContent)"),
         ],
@@ -400,7 +400,7 @@ SHOT_SCREENS = {
             ev(TAB),
             until("!!document.querySelector('#xray-recall')"),
             TD.typ("#xray-recall-q", "car motor"),
-            click("#xray-recall .xline > .btn"),
+            click("#xray-recall .xline > .k-btn"),
             until("!!document.querySelector('.r3-hits')"),
         ],
     ),
