@@ -576,3 +576,27 @@
 {"id": "q-ur-25", "q": "september 2025 mein mazmoon ki tayyari ke baare mein kya likha", "lang": "ur", "script": "roman", "type": "date", "path": true, "rel": {"n-ur-r04": 2}}
 {"id": "q-ur-26", "q": "scholarship form par kis se dastakhat karwane hain", "lang": "ur", "script": "roman", "type": "topic", "rel": {"n-ur-r03": 2}}
 {"id": "q-ur-27", "q": "dhaba chai", "lang": "ur", "script": "roman", "type": "topic", "rel": {"n-ur-011": 2}}
+{"id": "q-sd-01", "q": "ڪيمسٽري جو امتحان ڪهڙي ڏينهن ۽ ڪهڙي هال ۾ آهي", "lang": "sd", "script": "arab", "type": "topic", "rel": {"n-sd-001": 2}}
+{"id": "q-sd-02", "q": "هاسٽل جي فيس جي آخري تاريخ ڪڏهن آهي", "lang": "sd", "script": "arab", "type": "topic", "rel": {"n-sd-002": 2}}
+{"id": "q-sd-03", "q": "لئبريري جو ڪتاب دير سان موٽائڻ تي جرمانو ڪيترو آهي", "lang": "sd", "script": "arab", "type": "topic", "rel": {"n-sd-003": 2}}
+{"id": "q-sd-04", "q": "اسڪالرشپ فارم سان ڪهڙا ڪاغذ ڏيڻا آهن", "lang": "sd", "script": "arab", "type": "topic", "rel": {"n-sd-004": 2}}
+{"id": "q-sd-05", "q": "ڪرڪيٽ جي مشق ڪڏهن ۽ ڪٿي ٿئي ٿي", "lang": "sd", "script": "arab", "type": "topic", "rel": {"n-sd-005": 2}}
+{"id": "q-sd-06", "q": "حيدرآباد جي بس جو ڀاڙو ڪيترو آهي", "lang": "sd", "script": "arab", "type": "topic", "rel": {"n-sd-006": 2}}
+{"id": "q-sd-07", "q": "آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو", "lang": "sd", "script": "arab", "type": "date", "path": true, "rel": {"n-sd-002": 2}}
+{"id": "q-sd-08", "q": "ڪلفٽن تي پڪنڪ", "lang": "sd", "script": "arab", "type": "title", "rel": {"n-sd-011": 2}}
+{"id": "q-sd-09", "q": "chemistry jo imtihan kadahin aahe", "lang": "sd", "script": "roman", "type": "topic", "rel": {"n-sd-001": 2}}
+{"id": "q-sd-10", "q": "hostel jee fees jee aakhri tareekh kadahin aahe", "lang": "sd", "script": "roman", "type": "topic", "rel": {"n-sd-002": 2}}
+{"id": "q-sd-11", "q": "karachi khan hyderabad jee bus jo bhado kitro aahe", "lang": "sd", "script": "roman", "type": "topic", "rel": {"n-sd-006": 2}}
+{"id": "q-sd-12", "q": "sindhi biryani kiyan banaayi", "lang": "sd", "script": "roman", "type": "topic", "rel": {"n-sd-009": 2}}
+{"id": "q-ks-01", "q": "کیمسٹری ہُنٛد امتحان کُس دۅہ تہٕ کُس ہال منز چھُ", "lang": "ks", "script": "arab", "type": "topic", "rel": {"n-ks-001": 2}}
+{"id": "q-ks-02", "q": "ہاسٹل فیس ہُنٛد آخری تاریخ کیاہ چھ", "lang": "ks", "script": "arab", "type": "topic", "rel": {"n-ks-002": 2}}
+{"id": "q-ks-03", "q": "لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ", "lang": "ks", "script": "arab", "type": "topic", "rel": {"n-ks-003": 2}}
+{"id": "q-ks-04", "q": "اسکالرشپ فارم سیتۍ کیاہ کاغذ دیُن چھِ", "lang": "ks", "script": "arab", "type": "topic", "rel": {"n-ks-004": 2}}
+{"id": "q-ks-05", "q": "کرکٹ ہُنٛد مشق چھ کمِس وقتہ", "lang": "ks", "script": "arab", "type": "topic", "rel": {"n-ks-005": 2}}
+{"id": "q-ks-06", "q": "سرینگر پیٹھ جموں بس ہُنٛد کرایہ کیاہ چھُ", "lang": "ks", "script": "arab", "type": "topic", "rel": {"n-ks-006": 2}}
+{"id": "q-ks-07", "q": "اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن", "lang": "ks", "script": "arab", "type": "date", "path": true, "rel": {"n-ks-002": 2}}
+{"id": "q-ks-08", "q": "ڈل پیٹھ پکنک", "lang": "ks", "script": "arab", "type": "title", "rel": {"n-ks-011": 2}}
+{"id": "q-ks-09", "q": "chemistry imtihan kus bajah chu", "lang": "ks", "script": "roman", "type": "topic", "rel": {"n-ks-001": 2}}
+{"id": "q-ks-10", "q": "hostel fees kyah chu", "lang": "ks", "script": "roman", "type": "topic", "rel": {"n-ks-002": 2}}
+{"id": "q-ks-11", "q": "srinagar peth jammu tam bus kiraya", "lang": "ks", "script": "roman", "type": "topic", "rel": {"n-ks-006": 2}}
+{"id": "q-ks-12", "q": "rogan josh kyah chu banawan", "lang": "ks", "script": "roman", "type": "topic", "rel": {"n-ks-009": 2}}

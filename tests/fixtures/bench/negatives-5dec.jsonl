@@ -138,3 +138,9 @@
 {"id": "neg-kok-04", "q": "तत्काळ तिकिटाची बुकिंग किते वरांक सुरू जाता", "lang": "kok", "script": "deva", "type": "adversarial", "rel": {}}
 {"id": "neg-ur-05", "q": "chemistry ke practical ka result kab aayega", "lang": "ur", "script": "roman", "type": "adversarial", "rel": {}}
 {"id": "neg-ur-06", "q": "hostel mein wifi ka password kya hai", "lang": "ur", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-sd-01", "q": "ڪيمسٽري جي پرئڪٽيڪل جو نتيجو ڪڏهن ايندو", "lang": "sd", "script": "arab", "type": "adversarial", "rel": {}}
+{"id": "neg-sd-02", "q": "هاسٽل ۾ ڪمري جي صفائي ڪير ڪري ٿو", "lang": "sd", "script": "arab", "type": "adversarial", "rel": {}}
+{"id": "neg-sd-03", "q": "lahore jee bus jo bhado kitro aahe", "lang": "sd", "script": "roman", "type": "adversarial", "rel": {}}
+{"id": "neg-ks-01", "q": "کیمسٹری پریکٹیکل ہُنٛد نتیجہ کیاہ چھُ", "lang": "ks", "script": "arab", "type": "adversarial", "rel": {}}
+{"id": "neg-ks-02", "q": "ہاسٹل منز کمرہ صاف کُس کران چھُ", "lang": "ks", "script": "arab", "type": "adversarial", "rel": {}}
+{"id": "neg-ks-03", "q": "lahore peth multan bus kiraya kyah chu", "lang": "ks", "script": "roman", "type": "adversarial", "rel": {}}
