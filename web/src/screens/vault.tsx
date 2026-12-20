@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { State } from '../Board';
-import { Banner, Card } from './card';
-import Button from '../Button';
-import SettingsRow from '../SettingsRow';
+import { Seg, State, Row as SettingsRow } from '../kit';
+import { Banner, Panel, Button } from '../settings/ui';
 import { job, post } from '../actions';
 import { download } from '../api';
 import { setFidget, useFidget } from '../eyes';
@@ -79,15 +77,15 @@ function Change() {
   const still = useReduced();
   useEffect(() => { const h = setTimeout(() => ref.current?.focus(), 0); return () => clearTimeout(h); }, []);
   return (
-    <div className={'field' + (still ? '' : ' unfold')} id="vault-change"
+    <div className={'st-change' + (still ? '' : ' unfold')} id="vault-change"
       onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); closeChange(); } }}>
       <label htmlFor="vault-change-path">{t('Use another folder for your notes')}</label>
       <div className="inline">
-        <input ref={ref} type="text" id="vault-change-path" value={text} placeholder="C:\Notes\MyNotes" spellCheck={false}
+        <input ref={ref} type="text" id="vault-change-path" className="st-in wide" value={text} placeholder="C:\Notes\MyNotes" spellCheck={false}
           aria-label={t('Use another folder for your notes')}
           onChange={(e) => vc.set({ text: e.target.value })}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && text.trim()) { e.preventDefault(); e.currentTarget.closest('.field')?.querySelector<HTMLButtonElement>('.btn-primary')?.click(); }
+            if (e.key === 'Enter' && text.trim()) { e.preventDefault(); e.currentTarget.closest('#vault-change')?.querySelector<HTMLButtonElement>('.k-btn[data-variant=primary]')?.click(); }
           }} />
         <Button variant="primary" disabled={!text.trim()} onClick={() => job('/api/setup/vault', { path: text.trim() })}>{t('Use this folder')}</Button>
         <Button variant="quiet" onClick={closeChange}>{t('Cancel')}</Button>
@@ -116,12 +114,7 @@ function Feel() {
       <SettingsRow id="row-sound" label={t('Sound')}
         detail={t('Short sounds when you keep, skip or switch something. They are made on this computer; nothing is downloaded. Tactile is louder and adds a click.')}
         actions={
-          <div className="theme-choice sound-choice" role="radiogroup" aria-label={t('Sound')} data-i={SOUND_MODES.indexOf(mode)}>
-            {SOUND_MODES.map((m) => (
-              <button key={m} type="button" role="radio" aria-checked={mode === m} className="theme-opt"
-                onClick={() => { setSoundMode(m); play('keep'); }}>{soundName(m)}</button>
-            ))}
-          </div>
+          <Seg label={t('Sound')} value={mode} items={SOUND_MODES.map((m) => ({ id: m, label: soundName(m) }))} onChange={(m) => { setSoundMode(m as SoundMode); play('keep'); }} />
         } />
       <SettingsRow id="row-fidget" label={t('Let the mascot fidget')}
         detail={t('On (the default): now and then the mascot makes a small move. Off: it only blinks and looks around.')}
@@ -137,7 +130,7 @@ function Folder({ d }: { d: V }) {
   const lead = () => (first ? ((first = false), 'primary' as const) : 'secondary' as const);
   const rt = d.restore_test;
   return (
-    <Card title={t('Notes folder')} id="folder">
+    <Panel title={t('Notes folder')} id="folder">
       <SettingsRow id="row-folder" label={t('Folder')}
         detail={<><span className="block path" data-user-content>{d.path}</span><span className="block">{t('Your notes live here as Markdown files.')}</span></>}
         actions={<>
@@ -167,7 +160,7 @@ function Folder({ d }: { d: V }) {
       <SettingsRow id="backups-row" label={t('Backups')}
         detail={<>
           <span className="block">{backupsLine(d)}</span>
-          {rt && <span className="srow-sub" id="restore-test"><State s={rt[0] === 'PASS' ? 'ok' : 'warn'} word="" />{t('Last restore test: {result}', { result: rt[1] })}</span>}
+          {rt && <span className="hrow-sub" id="restore-test"><State s={rt[0] === 'PASS' ? 'ok' : 'warn'} word="" />{t('Last restore test: {result}', { result: rt[1] })}</span>}
         </>}
         actions={<>
           <Button onClick={() => job('/api/vault/backup', {})}>{t('Back up notes folder')}</Button>
@@ -176,7 +169,7 @@ function Folder({ d }: { d: V }) {
       <SettingsRow id="row-health" label={t('Health')} detail={t('Checks that Keepfold and your notes folder are working, and finds common problems.')}
         actions={<Button onClick={() => job('/api/vault/doctor', {})}>{t('Check for problems')}</Button>} />
       <Feel />
-    </Card>
+    </Panel>
   );
 }
 
@@ -190,14 +183,14 @@ function History({ g }: { g: { enabled: boolean; private_browsing: boolean } }) 
     return true;
   };
   return (
-    <Card title={t('History')} id="history">
+    <Panel title={t('History')} id="history">
       <SettingsRow id="g-on" label={t('Keep your notes folder’s history in git (lets you undo sessions; uses more disk as it grows)')}
         detail={t('On (the default): each session is saved as a git commit you can undo. Off: no new history is kept and undo is off; history already there is left as it is.')}
         check={{ checked: s.enabled, onChange: (v) => save({ ...s, enabled: v }) }} />
       <SettingsRow id="g-private" label={t('Include private browsing pages in git history')}
         detail={t('Off (the default): private browsing pages stay out of git. On: they are saved in the history with everything else, so undo covers them and deleting one later leaves a copy in old commits.')}
         check={{ checked: s.private_browsing, disabled: !s.enabled, onChange: (v) => save({ ...s, private_browsing: v }) }} />
-    </Card>
+    </Panel>
   );
 }
 
@@ -210,20 +203,20 @@ function Vault({ d }: { d: V }) {
           actions={<><Button variant="primary" onClick={() => vc.set({ open: true })}>{t('Choose the folder')}</Button><Button onClick={() => loadSection('vault', true)}>{t('Check again')}</Button></>}>
           {tr('Keepfold looked in {path} and found nothing. Nothing was changed. The folder may have moved, or its drive may be unplugged.', { path: <b>{d.path}</b> })}
         </Banner>
-        <Card title={t('Notes folder')} id="folder">
+        <Panel title={t('Notes folder')} id="folder">
           <SettingsRow id="row-folder" state={<State s="bad" word={t('Not found')} />} label={t('Folder')}
             detail={<><span className="block path" data-user-content>{d.path}</span><span className="block">{t('Your notes live here as Markdown files.')}</span></>} />
           {open && <Change />}
-        </Card>
+        </Panel>
       </>
     );
   }
   if (!d.ok) {
     return (
-      <Card title={t('Notes folder')} id="folder">
+      <Panel title={t('Notes folder')} id="folder">
         <SettingsRow id="row-none" label={t('No notes folder yet')} value={d.path || ''} detail={t('Set one up first.')}
           actions={<Button variant="primary" onClick={() => show('setup', true)}>{t('Open Setup')}</Button>} />
-      </Card>
+      </Panel>
     );
   }
   return (

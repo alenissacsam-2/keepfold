@@ -3,11 +3,8 @@
    place is unticked in the other (app.js untick/seeded). It is seeded once from browse.skip_profiles; the user's clicks win after.
    Counts and states only: a profile row never shows a page, a title or an address. */
 import { t, tn } from './i18n';
-import { Checkbox } from '@base-ui/react/checkbox';
-import { Check } from 'lucide-react';
-import { useId, useState } from 'react';
-import { Row, State } from './Board';
-import Button from './Button';
+import { Row, State } from './kit';
+import { Button } from './settings/ui';
 import { job } from './actions';
 import { toast } from './feedback';
 import { loadSection } from './lifecycle';
@@ -39,35 +36,15 @@ export function importTicked(h: History, from: string) {
 }
 
 function Profile({ s, from }: { s: Source; from: string }) {
-  const [on, setOn] = useState(!untick.has(s.key));
-  const uid = useId();
   const counted = s.visits != null;
   const sub = s.error ? t('Could not be read; close that browser and scan again.')
     : !counted ? t('Not counted yet: Scan reads the counts only.')
       : s.first ? t('From {first} to {last}. The privacy filter would leave out {dropped} and keep {private} private.', { first: s.first, last: s.last, dropped: s.dropped, private: s.private }) : t('No visits.');
   return (
-    <Row
-      title={(
-        <label className="hrow-label" id={`h-${from}-${s.key.replace(/[^A-Za-z0-9]/g, '_')}`}>
-          <Checkbox.Root
-            className="cb"
-            checked={on}
-            aria-labelledby={`${uid}-n`}
-            aria-describedby={`${uid}-d`}
-            onCheckedChange={(next) => {
-              setOn(next);
-              if (next) untick.delete(s.key);
-              else untick.add(s.key);
-            }}
-          >
-            <Checkbox.Indicator className="cb-i"><Check size={14} strokeWidth={2.5} aria-hidden="true" /></Checkbox.Indicator>
-          </Checkbox.Root>
-          <span id={`${uid}-n`}>{`${BROWSERS[s.browser] || s.browser}, ${s.profile}`}</span>
-        </label>
-      )}
+    <Row id={`h-${from}-${s.key.replace(/[^A-Za-z0-9]/g, '_')}`} label={`${BROWSERS[s.browser] || s.browser}, ${s.profile}`}
+      check={{ checked: !untick.has(s.key), quiet: true, onChange: (next) => { if (next) untick.delete(s.key); else untick.add(s.key); } }}
       value={counted ? <span className="num">{tn(s.visits!, '{n} visits', '{n} visits')}</span> : null}
-      sub={<span id={`${uid}-d`} className="hrow-sub">{s.error && <State s="warn" word="" />}{sub}</span>}
-    />
+      detail={<span className="hrow-sub">{s.error && <State s="warn" word="" />}{sub}</span>} />
   );
 }
 

@@ -1,0 +1,45 @@
+/* Row, Box and State (kit/Row.tsx, kit/State.tsx). Token-only. A row sits in a panel: a hairline above each one, 14 px 24 px inside,
+   label and detail at the left, the value and the actions at the right; under 640 px they stack, all left-aligned. */
+.kr-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "head side" "detail side"; gap: 2px 20px; align-items: center; padding: 14px 24px; border-top: 1px solid var(--hair); }
+.kr-row:first-child { border-top: 0; }
+.kr-head { grid-area: head; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.kr-state { flex: none; min-width: 84px; font-size: 13.5px; font-weight: 600; color: var(--tx); }
+.kr-label { font-weight: 560; overflow-wrap: anywhere; }
+.kr-check { display: inline-flex; align-items: center; gap: 12px; cursor: pointer; }
+.kr-detail { grid-area: detail; max-width: 62ch; color: var(--tx2); font-size: 14px; line-height: 1.5; }
+.kr-row[data-has-state] .kr-detail { padding-inline-start: 96px; }
+.kr-detail p { margin: 0; }
+.kr-side { grid-area: side; grid-row: 1 / span 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; min-width: 0; }
+.kr-v { max-width: 36ch; text-align: end; overflow-wrap: anywhere; }
+.kr-val { font-stretch: var(--w-data); font-variant-numeric: tabular-nums; font-weight: 560; }
+.kr-time { border-radius: 6px; }
+.kr-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+@media (max-width: 639.98px) {
+  .kr-row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "detail" "side"; padding: 14px 16px; }
+  .kr-row[data-has-state] .kr-detail { padding-inline-start: 0; }
+  .kr-side { grid-row: auto; justify-content: flex-start; margin-top: 6px; }
+  .kr-v { text-align: start; }
+  .kr-acts { justify-content: flex-start; }
+}
+
+/* the checkbox: 22 px squircle, a hairline ring, ink when on; the 40 px hit area is the label around it */
+.k-box { display: inline-grid; flex: none; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 7px; background: var(--cardbg); box-shadow: 0 0 0 1.5px var(--color-edge); color: var(--color-eye); cursor: pointer; transition: transform var(--duration-press) var(--ease-fold); }
+.k-box:active { transform: scale(0.97); }
+.k-box[data-checked] { background: var(--color-ink); box-shadow: none; }
+.k-box[data-disabled] { opacity: 0.5; cursor: not-allowed; }
+.k-box-i { display: grid; place-items: center; }
+.k-box-i[hidden] { display: none; }
+.k-box:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+/* a state: shape and word in ink */
+.k-state { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap; }
+.k-state svg { flex: none; }
+
+@media (forced-colors: active) {
+  .k-box { border: 1px solid CanvasText; box-shadow: none; }
+  .k-box[data-checked] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+}
+/* a row with no detail line is one line: the label and its side centre together */
+.kr-row:not(:has(.kr-detail)) { grid-template-areas: "head side"; }
+.kr-row:not(:has(.kr-detail)) .kr-side { grid-row: 1; }
+@media (max-width: 639.98px) { .kr-row:not(:has(.kr-detail)) { grid-template-areas: "head" "side"; } .kr-row:not(:has(.kr-detail)) .kr-side { grid-row: auto; } }

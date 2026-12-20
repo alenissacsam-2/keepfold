@@ -126,14 +126,14 @@ def clean(out):
     )
 
 
-ROW = """((id) => { const r = document.querySelector(id); const v = r.querySelector('.srow-val');
-  return { label: r.querySelector('.srow-label').textContent, value: v && v.textContent, state: (r.querySelector('.state') || {}).textContent,
-    detail: (r.querySelector('.srow-detail') || {}).textContent, blocks: [...r.querySelectorAll('.srow-detail .block')].map((x) => x.textContent),
-    buttons: [...r.querySelectorAll('.srow-acts button, .srow-acts a')].map((b) => b.getAttribute('aria-label') || b.textContent),
-    primary: [...r.querySelectorAll('.srow-acts .btn-primary')].map((b) => b.textContent) }; })"""
+ROW = """((id) => { const r = document.querySelector(id); const v = r.querySelector('.kr-val');
+  return { label: r.querySelector('.kr-label').textContent, value: v && v.textContent, state: (r.querySelector('.k-state') || {}).textContent,
+    detail: (r.querySelector('.kr-detail') || {}).textContent, blocks: [...r.querySelectorAll('.kr-detail .block')].map((x) => x.textContent),
+    buttons: [...r.querySelectorAll('.kr-acts button, .kr-acts a')].map((b) => b.getAttribute('aria-label') || b.textContent),
+    primary: [...r.querySelectorAll('.kr-acts .k-btn[data-variant=primary]')].map((b) => b.textContent) }; })"""
 POSTS = "window.__posts"
-BACKUP_BTN = "#backups-row .srow-acts button:nth-child(1)"
-TEST_BTN = "#backups-row .srow-acts button:nth-child(2)"
+BACKUP_BTN = "#backups-row .kr-acts button:nth-child(1)"
+TEST_BTN = "#backups-row .kr-acts button:nth-child(2)"
 
 
 # ---- no folder, and the board's rows in today's order ----
@@ -149,9 +149,9 @@ def test_no_notes_folder_is_one_row_with_open_setup_as_primary(tmp_path, url):
             READY,
             until("!!document.querySelector('#row-none')", 8000),
             ev(ROW + "('#row-none')"),
-            ev("document.querySelectorAll('.board').length"),
+            ev("document.querySelectorAll('.st-panel').length"),
             click("#row-none button"),
-            until("location.hash === '#setup'"),
+            until("location.hash === '#settings/setup'"),
         ],
         init=setup({"path": None, "ok": False}, **{"/api/setup": {}}),
         limit=150,
@@ -178,7 +178,7 @@ def test_the_notes_folder_board_shows_its_rows_in_order_with_plain_labels_and_th
         url,
         setup(),
         [
-            ev("[...document.querySelectorAll('#folder .srow')].map((r) => r.id)"),
+            ev("[...document.querySelectorAll('#folder .kr-row')].map((r) => r.id)"),
             ev(ROW + "('#row-folder')"),
             ev(ROW + "('#row-notes')"),
             ev(ROW + "('#row-snapshot')"),
@@ -186,7 +186,7 @@ def test_the_notes_folder_board_shows_its_rows_in_order_with_plain_labels_and_th
             ev(
                 "(() => { const p = document.querySelector('#row-folder .path'); const s = getComputedStyle(p); return [s.overflowWrap, s.textOverflow, p.scrollWidth <= p.clientWidth + 1, s.fontSize]; })()"
             ),
-            ev("[...document.querySelectorAll('.board h2')].map((h) => h.textContent)"),
+            ev("[...document.querySelectorAll('.st-panel h2')].map((h) => h.textContent)"),
         ],
     )
     clean(out)
@@ -287,13 +287,13 @@ def test_the_backups_row_has_a_restore_test_line_with_a_filled_glyph_on_pass_and
         setup(vault(restore_test=rt)),
         [
             ev(
-                "(() => { const s = document.querySelector('#backups-row .srow-sub'); const c = s.querySelectorAll('svg circle'); return [s.textContent, c.length, !!s.querySelector('svg path'), getComputedStyle(s).fontSize, getComputedStyle(s).color === getComputedStyle(document.querySelector('#backups-row .srow-detail')).color, s.querySelector('svg').getAttribute('aria-hidden')]; })()"
+                "(() => { const s = document.querySelector('#backups-row .hrow-sub'); const c = s.querySelectorAll('svg circle'); return [s.textContent, c.length, !!s.querySelector('svg path'), getComputedStyle(s).fontSize, getComputedStyle(s).color === getComputedStyle(document.querySelector('#backups-row .kr-detail')).color, s.querySelector('svg').getAttribute('aria-hidden')]; })()"
             )
         ],
     )
     clean(out)
     t, circles, half, size, soft, hidden = out["v"][0]
-    assert t == text and size == "12.5px" and soft and hidden == "true"
+    assert t == text and size == "14px" and soft and hidden == "true"
     assert (circles, half) == ((2, False) if glyph == "filled" else (1, True))
 
 
@@ -361,7 +361,7 @@ def test_test_the_newest_backup_posts_the_route_plays_the_pulse_on_a_pass_and_re
             ev(POSTS),
             until("window.__urls.filter((u) => u === 'GET /api/vault').length >= 2", 4000),
             ev("document.querySelector('#jobline').textContent"),
-            ev("[...document.querySelectorAll('.board h2')].map((h) => h.textContent)"),
+            ev("[...document.querySelectorAll('.st-panel h2')].map((h) => h.textContent)"),
             ev("document.querySelector('.body').textContent.includes('" + text + "')"),
             ev("document.querySelector('#announce').textContent"),
         ],
@@ -392,7 +392,7 @@ def test_a_difference_ends_failed_with_the_listed_lines_and_no_pulse(tmp_path, u
             until("document.querySelector('#jobline').dataset.state === 'bad'", 4000),
             wait(500),
             ev(
-                "[...document.querySelectorAll('#s-vault .board:last-of-type .srow-detail .block')].map((b) => b.textContent)"
+                "[...document.querySelectorAll('#s-vault .st-panel:last-of-type .kr-detail .block')].map((b) => b.textContent)"
             ),
             ev(TOASTS),
             ev(EYES),
@@ -419,9 +419,9 @@ def test_a_sealed_or_missing_backup_says_so_and_a_sealed_one_shows_the_command_w
         setup(None, verify_job(**res), **{"/api/backup/verify": {"job": True}}),
         [
             click(TEST_BTN),
-            until("!!document.querySelector('.board .pad')", 4000),
+            until("!!document.querySelector('.st-panel .pad')", 4000),
             ev(
-                "[document.querySelector('.board:last-of-type .pad').textContent, document.querySelector('.board:last-of-type .cmd code') && document.querySelector('.board:last-of-type .cmd code').textContent, document.querySelector('.board:last-of-type .cmd button') && document.querySelector('.board:last-of-type .cmd button').textContent]"
+                "[document.querySelector('.st-panel:last-of-type .pad').textContent, document.querySelector('.st-panel:last-of-type .st-code code') && document.querySelector('.st-panel:last-of-type .st-code code').textContent, document.querySelector('.st-panel:last-of-type .st-code button') && document.querySelector('.st-panel:last-of-type .st-code button').textContent]"
             ),
             ev("window.__posts.length"),
             ev(EYES),
@@ -440,8 +440,8 @@ def test_a_sealed_or_missing_backup_says_so_and_a_sealed_one_shows_the_command_w
             setup(None, verify_job(**res), **{"/api/backup/verify": {"job": True}}),
             [
                 click(TEST_BTN),
-                until("!!document.querySelector('.cmd button')", 4000),
-                click(".cmd button"),
+                until("!!document.querySelector('.st-code button')", 4000),
+                click(".st-code button"),
                 until("window.__copied.length === 1"),
                 ev("window.__copied"),
             ],
@@ -458,7 +458,7 @@ SET_DONE = (
     + "%s"
     + "}}})"
 )
-FIELD = "(() => { const f = document.querySelector('#vault-change'); const i = f && f.querySelector('input'); return f && [f.querySelector('label').textContent, i.placeholder, f.querySelector('.help').textContent, document.activeElement === i, [...f.querySelectorAll('button')].map((b) => [b.textContent, b.disabled, b.className.includes('btn-primary')]), document.querySelector('#change-folder').getAttribute('aria-expanded')]; })()"
+FIELD = "(() => { const f = document.querySelector('#vault-change'); const i = f && f.querySelector('input'); return f && [f.querySelector('label').textContent, i.placeholder, f.querySelector('.help').textContent, document.activeElement === i, [...f.querySelectorAll('button')].map((b) => [b.textContent, b.disabled, b.dataset.variant === 'primary']), document.querySelector('#change-folder').getAttribute('aria-expanded')]; })()"
 HELP = "Keepfold adds its own folders and a git history there, and never changes notes you already have. Obsidian can open it too. Your current notes folder stays where it is."
 TYPE = "((v) => { const i = document.querySelector('#vault-change-path'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, v); i.dispatchEvent(new Event('input', { bubbles: true })); return 1; })"
 
@@ -491,7 +491,7 @@ def test_change_folder_opens_a_field_that_runs_the_setup_job(tmp_path, url):
             # Cancel and Escape close it and send nothing
             click("#change-folder"),
             until("!!document.querySelector('#vault-change')"),
-            click("#vault-change .btn-quiet"),
+            click("#vault-change .k-btn[data-variant=ghost]"),
             until("!document.querySelector('#vault-change')"),
             wait(150),
             ev("document.activeElement.id"),
@@ -603,7 +603,7 @@ def test_a_changed_folder_that_leaves_apps_on_the_old_one_toasts_with_an_action_
             click("#change-folder"),
             until("!!document.querySelector('#vault-change')"),
             ev(TYPE + "('D:\\\\New')"),
-            click("#vault-change .btn-primary"),
+            click("#vault-change .k-btn[data-variant=primary]"),
             until("!!document.querySelector('#row-reconnect')", 5000),
             ev(
                 "[document.querySelector('.toast .toast-msg').textContent, [...document.querySelectorAll('.toast button')].map((b) => b.textContent).filter(Boolean)]"
@@ -622,7 +622,7 @@ def test_a_changed_folder_that_leaves_apps_on_the_old_one_toasts_with_an_action_
             ),
             ev("[...document.querySelectorAll('.toast button')].map((b) => b.textContent)"),
             click(".toast button"),
-            until("location.hash === '#connect'"),
+            until("location.hash === '#settings/connect'"),
         ],
     )
     clean(out)
@@ -663,10 +663,10 @@ def test_the_open_buttons_post_what_and_a_missing_obsidian_says_so(tmp_path, url
         url,
         setup(None, **{"/api/open": {"obsidian": False}}),
         [
-            click("#row-folder .srow-acts button:nth-child(1)"),
+            click("#row-folder .kr-acts button:nth-child(1)"),
             until("(" + TOASTS + ").length > 0"),
             ev(TOASTS),
-            click("#row-folder .srow-acts button:nth-child(2)"),
+            click("#row-folder .kr-acts button:nth-child(2)"),
             wait(300),
             ev(POSTS),
         ],
@@ -765,7 +765,7 @@ def test_history_checkboxes_post_both_values_show_saved_disable_the_private_one_
         setup(None, **{"/api/vault/git": {}}),
         [
             ev(
-                "[...document.querySelectorAll('#history .srow')].map((r) => [r.id, r.querySelector('.srow-label').textContent, r.querySelector('[role=checkbox]').getAttribute('aria-checked'), r.querySelector('[role=checkbox]').hasAttribute('data-disabled')])"
+                "[...document.querySelectorAll('#history .kr-row')].map((r) => [r.id, r.querySelector('.kr-label').textContent, r.querySelector('[role=checkbox]').getAttribute('aria-checked'), r.querySelector('[role=checkbox]').hasAttribute('data-disabled')])"
             ),
             click("#g-private [role=checkbox]"),
             until("!!document.querySelector('.saved')"),
@@ -778,7 +778,7 @@ def test_history_checkboxes_post_both_values_show_saved_disable_the_private_one_
                 "document.querySelector('#g-private [role=checkbox]').hasAttribute('data-disabled')"
             ),
             ev(
-                "(() => { const c = document.querySelector('#g-private [role=checkbox]'); return [c.getAttribute('aria-describedby') === document.querySelector('#g-private .srow-detail').id, document.querySelector('#g-private .srow-detail').textContent]; })()"
+                "(() => { const c = document.querySelector('#g-private [role=checkbox]'); return [c.getAttribute('aria-describedby') === document.querySelector('#g-private .kr-detail').id, document.querySelector('#g-private .kr-detail').textContent]; })()"
             ),
             fnstub_step("/api/vault/git", "() => ({status: 400, json: {error: 'No.'}})"),
             click(cb),
@@ -926,9 +926,9 @@ def test_the_open_field_the_test_result_and_the_saved_mark_pass_axe_in_light_and
         (
             "sealed result",
             [
-                click("#vault-change .btn-quiet"),
+                click("#vault-change .k-btn[data-variant=ghost]"),
                 click(TEST_BTN),
-                until("!!document.querySelector('.cmd')", 4000),
+                until("!!document.querySelector('.st-code')", 4000),
                 wait(300),
             ],
         ),
@@ -976,7 +976,7 @@ def test_no_animation_runs_after_any_action_under_reduced_motion(tmp_path, url):
             until("!!document.querySelector('#vault-change')"),
             wait(500),
             none,
-            click("#vault-change .btn-quiet"),
+            click("#vault-change .k-btn[data-variant=ghost]"),
             wait(500),
             none,
             click("#g-on [role=checkbox]"),

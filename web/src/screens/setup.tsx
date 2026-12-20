@@ -3,14 +3,8 @@ import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import { Check, ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { State } from '../Board';
-import Button from '../Button';
-import ExtLink from '../ExtLink';
-import IndexCard from '../IndexCard';
-import NewTodayDot from '../NewTodayDot';
-import Pre from '../Pre';
-import SettingsRow from '../SettingsRow';
-import StepBar from '../StepBar';
+import { State, Row as SettingsRow } from '../kit';
+import { Button, ExtLink, Lit, Pre, Steps } from '../settings/ui';
 import { job, post } from '../actions';
 import { announce, confirmDialog, savePulse, toast } from '../feedback';
 import { jobs } from '../job';
@@ -41,7 +35,7 @@ const SEARCH_WORDS: Record<string, [string, string]> = {
   meaning: [t('Better at meaning, and at Hindi, Malayalam and many other languages.'), t("Licence: Apache 2.0, with Gemma's prohibited use policy.")],
 };
 
-const Tag = ({ children }: { children: ReactNode }) => <span className="tag">{children}</span>;
+const Tag = ({ children }: { children: ReactNode }) => <span className="st-tag">{children}</span>;
 const REASON = t('Set up the notes folder first.');
 
 /* ---- Notes folder ---- */
@@ -190,7 +184,7 @@ function LlmStep({ d }: { d: D }) {
         <RadioGroup className="rlist" aria-label={t('Model size')} value={model} onValueChange={(v) => ui.set({ model: v as string })}>
           <RadioRow o={rec} rec have={rec.have.ollama || rec.have.lmstudio} />
           <Collapsible.Root open={open} onOpenChange={(o) => { ui.set({ more: o }); if (!o && larger) ui.set({ model: md.recommend }); }}>
-            <Collapsible.Trigger className="btn btn-quiet more-trigger" id="m-more-trigger"><ChevronRight className="foldlist-chev" size={16} strokeWidth={1.75} aria-hidden="true" />{t('More sizes')}</Collapsible.Trigger>
+            <Collapsible.Trigger className="st-more" id="m-more-trigger"><ChevronRight className="st-chev" size={16} strokeWidth={1.75} aria-hidden="true" />{t('More sizes')}</Collapsible.Trigger>
             <Collapsible.Panel id="m-more">
               {md.options.filter((o: D) => o.id !== md.recommend).map((o: D) => <RadioRow key={o.id} o={o} rec={false} have={o.have.ollama || o.have.lmstudio} />)}
             </Collapsible.Panel>
@@ -241,15 +235,14 @@ function StepBoard({ id, num, done, skipped, first, d, desc, children }: { id: s
   const collapsed = !cur && !st.opened.has(id); // one step at a time: the current one, plus any the user opened
   const was = id === 'connect' && !!d.connect_skipped;
   return (
-    <IndexCard as="section" className="board step rc" id={`step-${id}`} aria-labelledby={`step-${id}-h`} data-collapsed={collapsed ? '' : undefined} data-current={cur ? '' : undefined} data-done={done ? '' : undefined}
-      head={(
-      <div className="board-band step-band">
+    <section className="k-tile st-panel st-step" data-tone="card" id={`step-${id}`} aria-labelledby={`step-${id}-h`} data-collapsed={collapsed ? '' : undefined} data-current={cur ? '' : undefined} data-done={done ? '' : undefined}>
+      <div className="st-head st-step-band">
         <span className="step-mark" aria-hidden="true">{done ? <Check size={16} strokeWidth={2.5} aria-hidden="true" /> : num}</span>
         <div className="step-t">
-          <div className="step-h"><h2 id={`step-${id}-h`}>{title}</h2>{optional && <Tag>{t('Optional')}</Tag>}</div>
+          <div className="step-h"><h2 id={`step-${id}-h`} className="t-title">{title}</h2>{optional && <Tag>{t('Optional')}</Tag>}</div>
           <p className="step-d">{desc || STEP_DESC[id]}</p>
         </div>
-        <span className="board-note step-note">{done ? t('Done') : skipped ? t('Skipped') : null}</span>
+        <span className="st-note step-note">{done ? t('Done') : skipped ? t('Skipped') : null}</span>
         {collapsed ? (
           <Button aria-label={done ? t('Edit: {title}', { title }) : t('Open: {title}', { title })} onClick={() => { setOpened(id, true); return id === 'connect' ? skip(id, false, was) : undefined; }}>{done ? t('Edit') : t('Open')}</Button>
         ) : !done && id !== 'finish' && !skipped ? (
@@ -258,9 +251,8 @@ function StepBoard({ id, num, done, skipped, first, d, desc, children }: { id: s
           <Button variant="quiet" aria-label={t('Hide: {title}', { title })} onClick={() => setOpened(id, false)}>{t('Hide')}</Button>
         ) : null}
       </div>
-      )}>
       <div className="step-fold" inert={collapsed}><div className="step-in">{children}</div></div>
-    </IndexCard>
+    </section>
   );
 }
 
@@ -269,7 +261,7 @@ function StepBoard({ id, num, done, skipped, first, d, desc, children }: { id: s
 function FirstCall({ d, on }: { d: D; on: D[] }) {
   const seen = useCalls(on.length > 0);
   const t0 = useRef(Date.now());
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLElement>(null);
   const last = (seen ?? []).filter((x) => on.some((a) => same(x.client, a))).flatMap((x) => x.calls).sort((a, b) => (a.ts < b.ts ? 1 : -1))[0];
   const fresh = !!last && new Date(last.ts).getTime() >= t0.current;
   const lastTs = last?.ts;
@@ -281,14 +273,14 @@ function FirstCall({ d, on }: { d: D; on: D[] }) {
   const names = on.map((a) => a.label).join(', ');
   const go = () => { setOpened('connect', true); document.getElementById('step-connect')?.scrollIntoView({ block: 'start' }); };
   return (
-    <IndexCard as="section" className="board rc first-call" id="first-call" aria-labelledby="first-call-h" ref={ref}
-      head={<div className="board-band"><h2 id="first-call-h">{t('Your first call')}</h2></div>}>
+    <section className="k-tile st-panel first-call" data-tone="card" id="first-call" aria-labelledby="first-call-h" ref={ref}>
+      <div className="st-head"><h2 id="first-call-h" className="t-title">{t('Your first call')}</h2></div>
       <div className="fc-body" role="status">
         {!on.length ? (
           <p>{t('Connect one AI app, then ask it something, and its first call lands here live.')} <Button variant="quiet" onClick={go}>{t('Go to Connect AI apps')}</Button></p>
         ) : last ? (
           <>
-            {isToday(last.ts) ? <NewTodayDot on="paper">{heard(last)}</NewTodayDot> : <p className="fc-line"><Filled />{heardWhen(last)}</p>}
+            {isToday(last.ts) ? <Lit>{heard(last)}</Lit> : <p className="fc-line"><Filled />{heardWhen(last)}</p>}
             <NavLink to="xray" variant="quiet">{t('Show what {client} got', { client: last.client })}</NavLink>
           </>
         ) : (
@@ -298,7 +290,7 @@ function FirstCall({ d, on }: { d: D; on: D[] }) {
           </>
         )}
       </div>
-    </IndexCard>
+    </section>
   );
 }
 
@@ -336,7 +328,7 @@ function Setup({ d }: { d: D }) {
         {tr('Only the lines an AI app you connect asks for, and anything you switch on yourself, leave this computer. {link} lists each one.', { link: <NavLink to="xray" variant="quiet">{t('What AI apps were told')}</NavLink> })}
       </p>
       <div className="setup-top">
-        <StepBar done={n} total={total} label={t('{n} of {total} done', { n: String(n), total: String(total) })} name={t('Setup progress')} />
+        <Steps done={n} total={total} label={t('{n} of {total} done', { n: String(n), total: String(total) })} name={t('Setup progress')} />
         <Button variant="quiet" id="welcome-open" onClick={() => openWelcome(1)}>{t('Show the welcome guide')}</Button>
       </div>
       <FirstCall d={d} on={on} />

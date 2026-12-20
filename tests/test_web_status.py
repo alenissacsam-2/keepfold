@@ -170,7 +170,7 @@ def page(tmp_path, url, init, steps, **cfg) -> dict:
 
 
 def board_rows(sel="#computer") -> str:
-    return f"[...document.querySelectorAll('{sel} .srow')].map((r) => r.id)"
+    return f"[...document.querySelectorAll('{sel} .kr-row')].map((r) => r.id)"
 
 
 POSTS = "window.__posts"
@@ -184,11 +184,11 @@ def clean(out):
     )
 
 
-ROWINFO = """(() => { const r = document.querySelector('%s'); const v = r.querySelector('.srow-val');
-  return { label: r.querySelector('.srow-label').textContent, value: v && v.textContent, title: v && v.getAttribute('title'), state: (r.querySelector('.state') || {}).textContent,
-    details: [...r.querySelectorAll('.srow-detail .block')].map((x) => x.textContent), detail: (r.querySelector('.srow-detail') || {}).textContent,
-    buttons: [...r.querySelectorAll('.srow-acts button, .srow-acts a')].map((b) => b.getAttribute('aria-label') || b.textContent),
-    primary: [...r.querySelectorAll('.srow-acts .btn-primary')].map((b) => b.textContent) }; })()"""
+ROWINFO = """(() => { const r = document.querySelector('%s'); const v = r.querySelector('.kr-val');
+  return { label: r.querySelector('.kr-label').textContent, value: v && v.textContent, title: v && v.getAttribute('title'), state: (r.querySelector('.k-state') || {}).textContent,
+    details: [...r.querySelectorAll('.kr-detail .block')].map((x) => x.textContent), detail: (r.querySelector('.kr-detail') || {}).textContent,
+    buttons: [...r.querySelectorAll('.kr-acts button, .kr-acts a')].map((b) => b.getAttribute('aria-label') || b.textContent),
+    primary: [...r.querySelectorAll('.kr-acts .k-btn[data-variant=primary]')].map((b) => b.textContent) }; })()"""
 
 
 # ---- the stale import row: words, exact time, Import new history now, Start at login ----
@@ -214,16 +214,16 @@ def test_status_warns_when_history_imports_stopped(tmp_path, url):
         [
             ev(ROWINFO % "#row-history"),
             ev(
-                "(() => { const e = document.querySelector('#row-history .srow-time'); e.focus(); return [e.tabIndex, document.activeElement === e]; })()"
+                "(() => { const e = document.querySelector('#row-history .kr-time'); e.focus(); return [e.tabIndex, document.activeElement === e]; })()"
             ),
             until_skip(
                 "!!document.querySelector('.tip')"
             ),  # the tip opens after its hover/focus delay: wait for it, not a fixed 800 ms
             ev("[...document.querySelectorAll('.tip')].map((t) => t.textContent)"),
-            ev("document.querySelector('#row-history .srow-time').getAttribute('title')"),
-            click("#row-history .srow-acts button:nth-child(1)"),
+            ev("document.querySelector('#row-history .kr-time').getAttribute('title')"),
+            click("#row-history .kr-acts button:nth-child(1)"),
             wait(300),
-            click("#row-history .srow-acts button:nth-child(2)"),
+            click("#row-history .kr-acts button:nth-child(2)"),
             until("(" + TOASTS + ").includes('The receiver now starts at login.')", 6000),
             ev(POSTS),
             ev(TOASTS),
@@ -258,7 +258,7 @@ def test_status_warns_when_history_imports_stopped(tmp_path, url):
 
 # ---- What's new: Got it records, the card folds away, Updates' What's new reopens it ----
 
-NEWS_STATE = "(() => { const b = document.querySelector('#whats-new'); return b && { h2: b.querySelector('h2').textContent, lines: [...b.querySelectorAll('li')].map((l) => l.textContent), buttons: [...b.querySelectorAll('.board-band button')].map((x) => x.textContent), first: document.querySelector('.body').firstElementChild === b }; })()"
+NEWS_STATE = "(() => { const b = document.querySelector('#whats-new'); return b && { h2: b.querySelector('h2').textContent, lines: [...b.querySelectorAll('li')].map((l) => l.textContent), buttons: [...b.querySelectorAll('.st-head button')].map((x) => x.textContent), first: document.querySelector('.body').firstElementChild === b }; })()"
 # the fold runs 220 ms and starts after the POST answers: a slow runner reads too early or too late at a fixed time, so a frame loop notes the first non-identity transform
 FOLD_WATCH = "window.__fold = ''; (function f() { const el = document.querySelector('#whats-new'); const t = el ? getComputedStyle(el).transform : 'none'; if (t !== 'none' && t !== 'matrix(1, 0, 0, 1, 0, 0)') window.__fold = t; else requestAnimationFrame(f); })(); 0"
 
@@ -280,7 +280,7 @@ def test_whats_new_card_shows_got_it_records_and_the_link_reopens_it(tmp_path, u
         [
             ev(NEWS_STATE),
             ev(FOLD_WATCH) | {"skip": True},
-            click("#whats-new .btn-primary"),
+            click("#whats-new .k-btn[data-variant=primary]"),
             until("!!window.__fold", 3000),
             ev("window.__fold"),  # folding along its top edge
             until("!document.querySelector('#whats-new')", 3000),
@@ -288,12 +288,12 @@ def test_whats_new_card_shows_got_it_records_and_the_link_reopens_it(tmp_path, u
             until("(" + TOASTS + ").length > 0"),
             ev(TOASTS),
             ev("document.activeElement === document.querySelector('main h1')"),
-            click("#version-row .srow-acts button:nth-child(1)"),
+            click("#version-row .kr-acts button:nth-child(1)"),
             until("!!document.querySelector('#whats-new')"),
             wait(100),
             ev(NEWS_STATE),
             ev("document.activeElement.id"),
-            click("#whats-new .board-band button"),
+            click("#whats-new .st-head button"),
             until("!document.querySelector('#whats-new')", 3000),
             ev(POSTS),
         ],
@@ -332,7 +332,7 @@ def test_the_whats_new_card_is_removed_at_once_under_reduced_motion(tmp_path, ur
         url,
         init,
         [
-            click("#whats-new .btn-primary"),
+            click("#whats-new .k-btn[data-variant=primary]"),
             until("!document.querySelector('#whats-new')", 1500),
             wait(300),
             ev("document.getAnimations().length"),
@@ -458,15 +458,15 @@ def test_the_quick_capture_key_row_and_its_taken_note(tmp_path, url, where):
                 "[document.querySelector('#hotkey').textContent, document.querySelector('#hotkey-taken').textContent, document.querySelector('#hotkey-taken').getAttribute('role'), document.querySelector('#hotkey').getAttribute('aria-label')]"
             ),
             click("#hotkey"),
-            until("document.querySelectorAll('.select-item').length === 4"),
+            until("document.querySelectorAll('.st-item').length === 4"),
             wait(400),
-            ev("[...document.querySelectorAll('.select-item')].map((o) => o.textContent)"),
-            click(".select-item:nth-child(2)"),
+            ev("[...document.querySelectorAll('.st-item')].map((o) => o.textContent)"),
+            click(".st-item:nth-child(2)"),
             until("window.__posts.length === 1"),
             until("!!document.querySelector('.saved')"),
             wait(200),
             ev(
-                "[document.querySelector('#hotkey').textContent, document.querySelector('#hotkey-taken').textContent, window.__posts, document.querySelector('#hotkey-taken .torn') !== null]"
+                "[document.querySelector('#hotkey').textContent, document.querySelector('#hotkey-taken').textContent, window.__posts, document.querySelector('#hotkey-taken .st-alert') !== null]"
             ),
         ],
     )
@@ -496,7 +496,7 @@ def test_first_run_hides_past_ai_chats_and_quick_capture_and_asks_no_hotkey(tmp_
         setup(payload(first_run=True, rows=[])),
         [
             wait(500),
-            ev("[...document.querySelectorAll('.board h2')].map((h) => h.textContent)"),
+            ev("[...document.querySelectorAll('.st-panel h2')].map((h) => h.textContent)"),
             ev("window.__urls.filter((u) => u.includes('hotkey')).length"),
             ev("document.querySelector('#computer .pad').textContent"),
         ],
@@ -513,7 +513,7 @@ def test_first_run_hides_past_ai_chats_and_quick_capture_and_asks_no_hotkey(tmp_
 # ---- the page opens on a section at once and fills it; Check again asks every probe afresh ----
 
 SLOW_STATUS = "() => new Promise((r) => setTimeout(() => r(%s), 700))"
-BODY = "(() => { const b = document.querySelector('.body'); return b && [b.dataset.state, b.querySelectorAll('.ph').length, b.getAttribute('aria-busy')]; })()"
+BODY = "(() => { const b = document.querySelector('.body'); return b && [b.dataset.state, b.querySelectorAll('.st-panel').length, b.getAttribute('aria-busy')]; })()"
 
 
 @pytest.mark.slow
@@ -530,7 +530,7 @@ def test_manage_shows_a_section_at_once_and_fills_it(tmp_path, url):
             until("!!document.querySelector('.body')"),
             ev(BODY),
             ev("location.hash"),
-            until("location.hash === '#setup'", 6000),
+            until("location.hash === '#settings/setup'", 6000),
             ev(
                 "[document.querySelector('main h1').textContent, sessionStorage.getItem('keepfold.section'), window.__urls.filter((u) => u.includes('/api/status'))]"
             ),
@@ -546,7 +546,7 @@ def test_manage_shows_a_section_at_once_and_fills_it(tmp_path, url):
         0,
         out["vals"][4],
     )
-    assert loading == ["loading", 2, "true"] and hash0 == "#status"
+    assert loading == ["loading", 3, "true"] and hash0 == "#settings/status"
     assert (h1, kept) == ("Setup", "setup") and asked == [
         "GET /api/status",
         "GET /api/status",
@@ -585,14 +585,14 @@ def test_check_again_asks_every_probe_afresh_and_dims_the_board_while_it_runs(tm
         init,
         [
             ev("window.__slow = true; 0"),
-            click("#computer .board-band button"),
+            click("#computer .st-head button"),
             wait(300),
             ev(
-                "[document.querySelector('.body').getAttribute('aria-busy'), getComputedStyle(document.querySelector('.body')).opacity, document.querySelector('#computer .board-band button').getAttribute('aria-busy'), window.__urls.filter((u) => u.includes('/api/status'))]"
+                "[document.querySelector('.body').getAttribute('aria-busy'), getComputedStyle(document.querySelector('.body')).opacity, document.querySelector('#computer .st-head button').getAttribute('aria-busy'), window.__urls.filter((u) => u.includes('/api/status'))]"
             ),
             wait(1200),
             ev(
-                "[document.querySelector('.body').getAttribute('aria-busy'), document.querySelector('#computer .board-band button').getAttribute('aria-busy')]"
+                "[document.querySelector('.body').getAttribute('aria-busy'), document.querySelector('#computer .st-head button').getAttribute('aria-busy')]"
             ),
             ev("document.activeElement.textContent"),
         ],
@@ -607,16 +607,16 @@ def test_check_again_asks_every_probe_afresh_and_dims_the_board_while_it_runs(tm
 # ---- every control sends once, shows busy (aria-busy, never disabled) and says what happened ----
 
 BUTTONS = [  # (selector, post path, body, the row's stub)
-    ("#version-row .srow-acts button:nth-child(2)", "/api/update/check", {}, None),
+    ("#version-row .kr-acts button:nth-child(2)", "/api/update/check", {}, None),
     (
-        "#row-history .srow-acts button:nth-child(1)",
+        "#row-history .kr-acts button:nth-child(1)",
         "/api/browse/import",
         {"sources": ["chrome/Default"], "from": "browse"},
         None,
     ),
-    ("#row-history .srow-acts button:nth-child(2)", "/api/browse/login", {"on": True}, None),
-    ("#row-resume .srow-acts button", "/api/review/resume", {"producer": "night_facts"}, None),
-    ("#row-config .srow-acts button", "/api/config/restore", {}, None),
+    ("#row-history .kr-acts button:nth-child(2)", "/api/browse/login", {"on": True}, None),
+    ("#row-resume .kr-acts button", "/api/review/resume", {"producer": "night_facts"}, None),
+    ("#row-config .kr-acts button", "/api/config/restore", {}, None),
 ]
 ROW_RESUME = {
     "id": "resume",
@@ -775,12 +775,12 @@ def test_rows_show_counts_fixes_resume_install_links_and_jumps_and_the_board_has
             ev(ROWINFO % "#row-git"),
             ev(ROWINFO % "#row-evil"),
             ev(
-                "[...document.querySelectorAll('#computer .btn-primary')].map((b) => b.textContent)"
+                "[...document.querySelectorAll('#computer .k-btn[data-variant=primary]')].map((b) => b.textContent)"
             ),
             ev(
                 "[...document.querySelectorAll('#row-git a')].map((a) => [a.getAttribute('href'), a.target, a.rel])"
             ),
-            ev("[...document.querySelectorAll('#computer .state')].map((s) => s.textContent)"),
+            ev("[...document.querySelectorAll('#computer .k-state')].map((s) => s.textContent)"),
             click("#row-resume button"),
             until("(" + TOASTS + ").length > 0"),
             ev(TOASTS),
@@ -867,7 +867,7 @@ def test_a_git_install_that_needs_admin_offers_the_machine_install_whose_body_di
             )
             | {"skip": True},
             ev(
-                "(() => { const b = [...document.querySelectorAll('button')].find((b) => b.textContent.startsWith('Install Git for all users')); return [b.textContent, b.className.includes('btn-primary'), [...b.closest('.srow').querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')])]; })()"
+                "(() => { const b = [...document.querySelectorAll('button')].find((b) => b.textContent.startsWith('Install Git for all users')); return [b.textContent, b.dataset.variant === 'primary', [...b.closest('.kr-row').querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')])]; })()"
             ),
             {
                 "op": "eval",
@@ -924,7 +924,7 @@ def test_the_import_age_counts_local_calendar_days_far_from_utc(tmp_path, url, t
         [
             ev("window.__days"),
             ev(
-                "['#row-history', '#row-history2'].map((s) => document.querySelector(s + ' .srow-val').textContent)"
+                "['#row-history', '#row-history2'].map((s) => document.querySelector(s + ' .kr-val').textContent)"
             ),
         ],
         timezone=tz,
@@ -950,15 +950,15 @@ def test_the_edition_card_shows_for_personal_and_business_only_and_the_connects_
         [
             until("!!document.querySelector('#edition')"),
             ev(
-                "[document.querySelector('#edition h2').textContent, document.querySelector('#edition .srow-label').textContent, document.querySelector('#edition .srow-val').textContent, document.querySelector('#edition .srow-detail').textContent, [...document.querySelectorAll('#edition button')].map((b) => b.textContent)]"
+                "[document.querySelector('#edition h2').textContent, document.querySelector('#edition .kr-label').textContent, document.querySelector('#edition .kr-val').textContent, document.querySelector('#edition .kr-detail').textContent, [...document.querySelectorAll('#edition button')].map((b) => b.textContent)]"
             ),
             ev(
-                "[document.querySelector('#connects .foldlist-trigger').getAttribute('aria-expanded'), document.querySelectorAll('#connects li').length]"
+                "[document.querySelector('#connects .st-foldtrigger').getAttribute('aria-expanded'), document.querySelectorAll('#connects li').length]"
             ),
-            click("#connects .foldlist-trigger"),
+            click("#connects .st-foldtrigger"),
             wait(300),
             ev(
-                "[document.querySelector('#connects .foldlist-trigger').getAttribute('aria-expanded'), [...document.querySelectorAll('#connects li')].map((l) => l.textContent), document.querySelector('#connects li').getBoundingClientRect().height > 0]"
+                "[document.querySelector('#connects .st-foldtrigger').getAttribute('aria-expanded'), [...document.querySelectorAll('#connects li')].map((l) => l.textContent), document.querySelector('#connects li').getBoundingClientRect().height > 0]"
             ),
             click("#edition button:nth-child(2)"),
             wait(300),
@@ -1007,16 +1007,16 @@ def test_copy_details_writes_the_clipboard_and_a_blocked_copy_shows_the_text_sel
             ev(
                 "[...document.querySelectorAll('#report a')].map((a) => [a.textContent, a.getAttribute('href'), a.target, a.rel])"
             ),
-            click("#report .srow-acts button"),
+            click("#report .kr-acts button"),
             until("window.__copied.length === 1"),
             wait(100),
             ev(
-                "[document.querySelector('#report .srow-acts button').textContent, document.querySelector('#announce').textContent, window.__copied]"
+                "[document.querySelector('#report .kr-acts button').textContent, document.querySelector('#announce').textContent, window.__copied]"
             ),
             wait(1700),
-            ev("document.querySelector('#report .srow-acts button').textContent"),
+            ev("document.querySelector('#report .kr-acts button').textContent"),
             ev("window.__clip = 'blocked'; 0"),
-            click("#report .srow-acts button"),
+            click("#report .kr-acts button"),
             until("!!document.querySelector('#report textarea')"),
             wait(200),
             ev(
@@ -1062,7 +1062,7 @@ def test_a_blocked_copy_names_cmd_c_on_a_mac_and_ctrl_c_elsewhere(tmp_path, url,
         ),
         [
             ev("window.__clip = 'blocked'; 0"),
-            click("#report .srow-acts button"),
+            click("#report .kr-acts button"),
             until("!!document.querySelector('#report textarea')"),
             wait(200),
             ev("document.querySelector('#report .pad p').textContent"),
@@ -1081,7 +1081,7 @@ def test_copy_details_says_so_when_the_details_did_not_load(tmp_path, url):
         setup(None, stub("/api/status/report", {"status": 500, "json": {"error": "no"}})),
         [
             ev("window.__clip = 'blocked'; 0"),
-            click("#report .srow-acts button"),
+            click("#report .kr-acts button"),
             until("(" + TOASTS + ").length > 0"),
             ev(TOASTS),
             ev("!!document.querySelector('#report textarea')"),
@@ -1105,8 +1105,8 @@ def update_job(name="Checking for updates", **result) -> str:
     )
 
 
-UPD_ROWS = "[...document.querySelectorAll('#updates .srow')].map((r) => [r.querySelector('.srow-label').textContent, (r.querySelector('.srow-val') || {}).textContent || '', (r.querySelector('.srow-detail') || {}).textContent || '', [...r.querySelectorAll('.srow-acts button, .srow-acts a')].map((b) => b.textContent), [...r.querySelectorAll('.btn-primary')].length])"
-CHECK = "#version-row .srow-acts button:last-child"
+UPD_ROWS = "[...document.querySelectorAll('#updates .kr-row')].map((r) => [r.querySelector('.kr-label').textContent, (r.querySelector('.kr-val') || {}).textContent || '', (r.querySelector('.kr-detail') || {}).textContent || '', [...r.querySelectorAll('.kr-acts button, .kr-acts a')].map((b) => b.textContent), [...r.querySelectorAll('.k-btn[data-variant=primary]')].length])"
+CHECK = "#version-row .kr-acts button:last-child"
 
 
 def check_step(js: str) -> list[dict]:
@@ -1206,11 +1206,11 @@ def test_the_update_command_has_a_copy_button_and_update_now_confirms_then_appli
         [
             {"op": "eval", "js": dev, "skip": True},
             click(CHECK),
-            until("!!document.querySelector('#updates .cmd')"),
+            until("!!document.querySelector('#updates .st-code')"),
             ev(
-                "[document.querySelector('#updates .cmd code').textContent, document.querySelector('#updates .cmd button').textContent, getComputedStyle(document.querySelector('#updates .cmd')).backgroundColor === getComputedStyle(document.body).backgroundColor]"
+                "[document.querySelector('#updates .st-code code').textContent, document.querySelector('#updates .st-code button').textContent, getComputedStyle(document.querySelector('#updates .st-code')).backgroundColor === getComputedStyle(document.body).backgroundColor]"
             ),
-            click("#updates .cmd button"),
+            click("#updates .st-code button"),
             until("window.__copied.length === 1"),
             ev("window.__copied"),
             {
@@ -1224,7 +1224,7 @@ def test_the_update_command_has_a_copy_button_and_update_now_confirms_then_appli
             until(
                 "[...document.querySelectorAll('#updates button')].some((b) => b.textContent === 'Update now')"
             ),
-            click("#updates .btn-primary"),
+            click("#updates .k-btn[data-variant=primary]"),
             until(DIALOG_OPEN),
             ev(
                 "[document.querySelector('.dialog-title').textContent, document.querySelector('.dialog-body').textContent, document.querySelector('#confirm-ok').textContent, document.activeElement.id, window.__posts.filter((p) => p[0] === '/api/update/apply').length]"
@@ -1257,7 +1257,7 @@ def test_a_prepared_update_offers_restart_and_programs_in_use_ask_first(tmp_path
         setup(payload(update={**UPDATE, "ready": ready}), stub("/api/update/apply", {"job": True})),
         [
             ev(UPD_ROWS),
-            click("#updates .btn-primary"),
+            click("#updates .k-btn[data-variant=primary]"),
             wait(300),
             ev(POSTS),
         ],
@@ -1330,7 +1330,7 @@ def test_a_prepared_update_offers_restart_and_programs_in_use_ask_first(tmp_path
 
 BACK_NOTE = "Notes changed by the newer version open read-only until you restore the backup made before the update: C:\\Users\\x\\.keepfold\\backups\\keepfold-update.zip."
 BACK_SUB = "Reinstalls the version you had before the last update. Notes the newer version changed open read-only until you restore the backup made before it."
-GO_BACK = "#go-back .srow-acts button"
+GO_BACK = "#go-back .kr-acts button"
 
 
 @pytest.mark.slow
@@ -1353,7 +1353,7 @@ def test_go_back_row_dialog_post_and_the_returned_note_in_the_gone_banner(tmp_pa
         init,
         [
             ev(
-                "[document.querySelector('#go-back .srow-label').textContent, document.querySelector('#go-back .srow-detail').textContent, document.querySelector('#go-back button').textContent, document.querySelector('#go-back button').className]"
+                "[document.querySelector('#go-back .kr-label').textContent, document.querySelector('#go-back .kr-detail').textContent, document.querySelector('#go-back button').textContent, document.querySelector('#go-back button').dataset.variant]"
             ),
             click(GO_BACK),
             until(DIALOG_OPEN),
@@ -1371,14 +1371,14 @@ def test_go_back_row_dialog_post_and_the_returned_note_in_the_gone_banner(tmp_pa
             until("!!document.querySelector('#gone')"),
             until_skip("!document.querySelector('.dialog')"),
             ev(
-                "[document.querySelector('#gone').textContent, window.__posts, document.querySelector('.page').hasAttribute('inert'), !!document.querySelector('.dialog')]"
+                "[document.querySelector('#gone').textContent, window.__posts, !!document.querySelector('main').closest('[inert]'), !!document.querySelector('.dialog')]"
             ),
         ],
     )
     clean(out)
     row, _, dialog, esc, _, _, after = out["v"]
     assert (
-        row[:3] == ["Go back to Keepfold 0.6.3", BACK_SUB, "Go back…"] and "btn-secondary" in row[3]
+        row[:3] == ["Go back to Keepfold 0.6.3", BACK_SUB, "Go back…"] and row[3] == "secondary"
     )
     assert dialog == [
         "Go back to Keepfold 0.6.3?",
@@ -1454,7 +1454,7 @@ def test_go_back_against_the_real_server_reinstalls_the_kept_copy_and_quits(
         [
             READY,
             until("!!document.querySelector('#go-back')", 20000),
-            ev("document.querySelector('#go-back .srow-label').textContent"),
+            ev("document.querySelector('#go-back .kr-label').textContent"),
             click(GO_BACK),
             until(DIALOG_OPEN),
             click("#confirm-ok"),
@@ -1582,7 +1582,7 @@ def test_the_overlays_and_open_states_pass_axe_in_light_and_dark(tmp_path, url):
             "select list",
             [
                 click("#hotkey"),
-                until("!!document.querySelector('.select-popup[data-open] .select-item')"),
+                until("!!document.querySelector('.st-popup[data-open] .st-item')"),
                 wait(300),
             ],
             [key("Escape", "Escape", 27), wait(300)],
@@ -1590,18 +1590,18 @@ def test_the_overlays_and_open_states_pass_axe_in_light_and_dark(tmp_path, url):
         (
             "tooltip",
             [
-                ev("document.querySelector('#row-history .srow-time').focus(); 0"),
+                ev("document.querySelector('#row-history .kr-time').focus(); 0"),
                 wait(800),
                 until("!!document.querySelector('.tip')"),
             ],
             [ev("document.activeElement.blur(); 0"), wait(200)],
         ),
-        ("connects list", [click("#connects .foldlist-trigger"), wait(300)], []),
+        ("connects list", [click("#connects .st-foldtrigger"), wait(300)], []),
         (
             "copy fallback",
             [
                 ev("window.__clip = 'blocked'; 0"),
-                click("#report .srow-acts button"),
+                click("#report .kr-acts button"),
                 until("!!document.querySelector('#report textarea')"),
                 wait(200),
             ],
@@ -1649,14 +1649,14 @@ def test_no_animation_runs_after_any_action_under_reduced_motion(tmp_path, url):
             stub("/api/app/hotkey", HOTKEY),
         ),
         [
-            click("#computer .board-band button"),
+            click("#computer .st-head button"),
             wait(500),
             none,
             click("#chat-import [role=checkbox]"),
             wait(500),
             none,
             click("#hotkey"),
-            until("!!document.querySelector('.select-popup[data-open] .select-item')"),
+            until("!!document.querySelector('.st-popup[data-open] .st-item')"),
             wait(400),
             none,
             key("Escape", "Escape", 27),
@@ -1668,13 +1668,13 @@ def test_no_animation_runs_after_any_action_under_reduced_motion(tmp_path, url):
             key("Escape", "Escape", 27),
             wait(500),
             none,
-            click("#connects .foldlist-trigger"),
+            click("#connects .st-foldtrigger"),
             wait(500),
             none,
-            click("#row-history .srow-acts button:nth-child(1)"),
+            click("#row-history .kr-acts button:nth-child(1)"),
             wait(500),
             none,
-            click("#whats-new .btn-primary"),
+            click("#whats-new .k-btn[data-variant=primary]"),
             wait(500),
             none,
         ],
@@ -1717,8 +1717,8 @@ def test_the_status_sources_have_no_html_sinks_no_middle_dots_no_arrows_and_no_s
 
 
 def test_the_settings_row_is_documented_at_the_top_of_its_file_and_is_the_only_row_the_status_screens_use():
-    t = (SRC / "SettingsRow.tsx").read_text(encoding="utf-8")
-    assert t.startswith("/* SettingsRow:") and "Props" in t.split("*/")[0]
+    t = (SRC / "kit" / "Row.tsx").read_text(encoding="utf-8")
+    assert t.startswith("/* Row:") and "Props" in t.split("*/")[0]
     for prop in ("label", "detail", "value", "time", "state", "actions", "check", "id"):
         assert re.search(rf"^\s+{prop}\s", t.split("*/")[0], re.MULTILINE), prop
     for f in (
@@ -1786,7 +1786,7 @@ def test_screenshots_of_the_status_overlays(tmp_path, url):
             wait(400),
             {"op": "viewport", "w": 1440, "h": 900},
             click("#hotkey"),
-            until("!!document.querySelector('.select-popup[data-open] .select-item')"),
+            until("!!document.querySelector('.st-popup[data-open] .st-item')"),
             wait(400),
             {"op": "shot", "path": str(SHOTS / f"hotkey-open-{scheme}-1440.png")},
             key("Escape", "Escape", 27),

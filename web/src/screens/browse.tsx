@@ -1,22 +1,17 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { State } from '../Board';
-import Button from '../Button';
+import { State, Row as SettingsRow } from '../kit';
+import { Button, Pre, Alert, Panel, Pick } from '../settings/ui';
 import HistoryRows, { importTicked, type History } from '../HistoryRows';
-import Pre from '../Pre';
-import SettingsRow from '../SettingsRow';
-import Torn from '../Torn';
 import { api, reopen } from '../api';
 import { job, post } from '../actions';
 import { SavedMark, announceLater, toast, useSaved } from '../feedback';
 import { LastAction } from '../lastaction';
 import { t, tn } from '../i18n';
-import { RCard } from './rcard';
 import { loadSection } from '../lifecycle';
 import { daysAgo } from '../ago';
 import { jobs } from '../job';
 import { useStore } from '../store';
 import { IMPORTS, lastImport, lifeOf } from '../setup/life';
-import { Pick } from './llm';
 import '../browse.css';
 
 /* R8 Browsing (INVENTORY R8, S-5). PRIVACY: this page shows counts and states, never a page title, an address or a search. The one
@@ -69,7 +64,7 @@ function Privacy({ s }: { s: Settings }) {
     </Field>
   );
   return (
-    <RCard title={t('Privacy')} id="b-privacy" action={<Button variant="primary" aria-label={t('Save: Privacy')} onClick={save}>{t('Save')}</Button>}>
+    <Panel title={t('Privacy')} id="b-privacy" action={<Button variant="primary" aria-label={t('Save: Privacy')} onClick={save}>{t('Save')}</Button>}>
       <SettingsRow id="b-vis" label={t('Cloud AI apps can read')}
         detail={t("Off (the default): browsing goes only to private pages that Obsidian and local models read; no cloud AI app (Claude, Gemini, ChatGPT, Cursor…) sees it. On: Keepfold also writes pages that cloud AI apps read through Keepfold: your topics and time, interest lines in your journal, and the sites you visit with their page titles, the searches that led to them and the searches made on them. That covers all your browsing except the categories below set to Local AI only (or Don't save), which never reach a cloud AI app.")}
         check={{ checked: vis, onChange: setVis, quiet: true }} />
@@ -88,7 +83,7 @@ function Privacy({ s }: { s: Settings }) {
         {list('allow', 'b-allow', t('Only record'), t('When not empty, every other site is dropped.'))}
         {list('private', 'b-private', t('Private only'), t('Kept, but only on your private pages.'))}
       </div>
-    </RCard>
+    </Panel>
   );
 }
 
@@ -183,10 +178,10 @@ function Kept({ refresh }: { refresh: unknown }) {
     );
   }
   return (
-    <RCard title={t('Chats kept private')} id="b-chats" note={t('newest first')}>
+    <Panel title={t('Chats kept private')} id="b-chats" note={t('newest first')}>
       <p className="pad soft">{t('Imported AI chats that Keepfold saved as private pages because they fall in a sensitive category set to Local AI only. Only models on this computer read them.')}</p>
       {body}
-    </RCard>
+    </Panel>
   );
 }
 
@@ -213,11 +208,11 @@ function CloudModel({ c }: { c: Cloud }) {
   }));
   const name = c.api_key_env || 'NAME';
   const text = (id: string, value: string, set: (v: string) => void, ph: string) => (
-    <input id={id} className="field-in bro-32" type="text" value={value} placeholder={ph} spellCheck={false} autoComplete="off" onChange={(e) => set(e.target.value)} />
+    <input id={id} className="st-in bro-32" type="text" value={value} placeholder={ph} spellCheck={false} autoComplete="off" onChange={(e) => set(e.target.value)} />
   );
   return (
     <>
-      <RCard title={t('Cloud model')} id="b-cloud" note={c.cloud_processing ? t('on') : t('off')} action={<Button variant="primary" aria-label={t('Save: Cloud model')} onClick={save}>{t('Save')}</Button>}>
+      <Panel title={t('Cloud model')} id="b-cloud" note={c.cloud_processing ? t('on') : t('off')} action={<Button variant="primary" aria-label={t('Save: Cloud model')} onClick={save}>{t('Save')}</Button>}>
         <SettingsRow id="c-on" label={t('Let a cloud model sort and summarise')}
           detail={t('Off (the default). On: when Keepfold processes browsing, pages of categories set to Cloud AI apps can read (with that switch on) go to this cloud model for short descriptions. Local AI only pages never leave this computer and never fall back to the cloud. A request that looks like it holds a key or token is not sent, and each run sends at most 500 requests unless cloudllm.max_items in the config says otherwise.')}
           check={{ checked: on, onChange: setOn, quiet: true }} />
@@ -236,13 +231,13 @@ function CloudModel({ c }: { c: Cloud }) {
             <Pre text={x.text} />
           </div>
         ))}
-      </RCard>
-      <RCard title={t('Recent cloud runs')} id="b-runs" note={t('counts only')}>
+      </Panel>
+      <Panel title={t('Recent cloud runs')} id="b-runs" note={t('counts only')}>
         {c.runs.length ? (
           <Table labelled cols={[{ key: 'ts', label: t('When') }, { key: 'provider', label: t('Provider') }, { key: 'model', label: t('Model') }, { key: 'items', label: t('Requests'), num: true }, { key: 'chars', label: t('Characters'), num: true }, { key: 'skipped', label: t('Skipped for a secret'), num: true }]}
             rows={c.runs.map((r) => ({ ts: (r.ts || '').replace('T', ' ').replace('Z', ' UTC'), provider: r.provider ?? '', model: r.model ?? '', items: r.items ?? 0, chars: r.chars ?? 0, skipped: r.skipped ?? 0 }))} />
         ) : <p className="pad soft">{t('No cloud runs yet.')}</p>}
-      </RCard>
+      </Panel>
     </>
   );
 }
@@ -274,11 +269,11 @@ function AutoHours({ hours }: { hours: number }) {
   });
   return (
     <SettingsRow label={<label htmlFor="b-auto">{t('Import new history automatically')}</label>}
-      detail={<>{t('Browsers keep about 90 days of history; days not imported by then are gone.')}{err && <span className="bro-err" id="b-auto-err"><Torn />{err}</span>}</>}
+      detail={<>{t('Browsers keep about 90 days of history; days not imported by then are gone.')}{err && <span className="bro-err" id="b-auto-err"><Alert />{err}</span>}</>}
       actions={(
         <span className="bro-inline">
           <span>{t('every')}</span>
-          <input ref={ref} id="b-auto" className="field-in bro-6" type="number" min={0} max={168} step={1} defaultValue={String(hours)}
+          <input ref={ref} id="b-auto" className="st-in bro-6" type="number" min={0} max={168} step={1} defaultValue={String(hours)}
             aria-invalid={err ? true : undefined} aria-describedby={err ? 'b-auto-err' : undefined} />
           <span>{t('hours while Keepfold runs (0 = off)')}</span>
           <SavedMark on={on} />
@@ -292,7 +287,7 @@ function PastHistory({ d }: { d: Data }) {
   const at = hist?.imported ? new Date(hist.imported) : null, ok = at !== null && !isNaN(at.getTime());
   const has = !!hist && hist.available && hist.sources.length > 0;
   return (
-    <RCard title={t('Past history')} id="b-history" note={hist?.imported ? t('last import {date}', { date: hist.imported }) : t('never imported')}>
+    <Panel title={t('Past history')} id="b-history" note={hist?.imported ? t('last import {date}', { date: hist.imported }) : t('never imported')}>
       {has && (
         <>
           <SettingsRow label={t('Last import')} value={ok ? daysAgo(hist!.imported!, true) : t('never')} time={ok ? at!.toLocaleString() : undefined}
@@ -303,7 +298,7 @@ function PastHistory({ d }: { d: Data }) {
         </>
       )}
       <HistoryRows hist={hist} from="browse" />
-    </RCard>
+    </Panel>
   );
 }
 
@@ -333,11 +328,11 @@ function ImportStatus({ d }: { d: Data }) {
         actions={has ? <Button variant="primary" onClick={() => importTicked(hist!, 'browse')}>{t('Import my past history')}</Button> : undefined} />
     );
   }
-  return <RCard title={t('Import status')} id="b-status">{row}</RCard>;
+  return <Panel title={t('Import status')} id="b-status">{row}</Panel>;
 }
 
 function Browse({ d }: { d: Data }) {
-  if (d.available === false) return <RCard title={t('Browsing')}><p className="pad soft">{t('Not available in this version yet.')}</p></RCard>;
+  if (d.available === false) return <Panel title={t('Browsing')}><p className="pad soft">{t('Not available in this version yet.')}</p></Panel>;
   const s = d.settings ?? {};
   const login = d.login ?? {};
   const on = login.exists === true;
@@ -348,15 +343,15 @@ function Browse({ d }: { d: Data }) {
       <Kept refresh={d} />
       {d.cloud && <CloudModel key={JSON.stringify(d.cloud)} c={d.cloud} />}
       <PastHistory d={d} />
-      <RCard title={t('Receiver')} id="b-receiver">
+      <Panel title={t('Receiver')} id="b-receiver">
         {login.supported && (
           <SettingsRow id="b-login" state={<State s={on ? 'ok' : 'off'} word={on ? t('On') : t('Off')} />} label={t('Start at login')}
             detail={t('The receiver imports new browser history in the background, with no window. This adds or removes its login entry (a Run entry on Windows, a LaunchAgent on macOS, a user service on Linux), only when you click. It runs:')}
             actions={<Button onClick={() => job('/api/browse/login', { on: !on })}>{on ? t('Remove') : t('Add')}</Button>} />
         )}
         {login.command && <Pre text={login.command} />}
-      </RCard>
-      <RCard title={t('Actions')} id="b-actions" note={t('processed {when}', { when: d.last_processed || t('never') })}>
+      </Panel>
+      <Panel title={t('Actions')} id="b-actions" note={t('processed {when}', { when: d.last_processed || t('never') })}>
         <SettingsRow label={t('Process now')} detail={t('Turns new browser history into your private day pages.')}
           actions={<Button onClick={() => job('/api/browse/process', {})}>{t('Process now')}</Button>} />
         <SettingsRow label={t('Self-test')} detail={t('Runs the whole import on made-up history in a temp folder; your notes folder and browsers are not touched.')}
@@ -366,7 +361,7 @@ function Browse({ d }: { d: Data }) {
             const r = await post<{ obsidian?: boolean }>('/api/open', { what: 'private' });
             if (r && r.obsidian === false) toast(t('Obsidian is not installed, so it opened with this computer’s own app.'), { long: true });
           }}>{t('Open private folder in Obsidian')}</Button>} />
-      </RCard>
+      </Panel>
       <LastAction section="browse" />
     </>
   );

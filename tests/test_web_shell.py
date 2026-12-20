@@ -1696,7 +1696,7 @@ def test_axe_finds_nothing_serious_in_the_folded_rail_the_job_line_a_toast_and_a
 
 PAPER = """(() => {
   const q = (s) => document.querySelector(s), cs = (e, p) => getComputedStyle(e, p);
-  const card = q('#st-icard'), date = q('#st-slip .date-label'), dot = q('.nt-dot'), row = q('#st-slip .slip-rows li');
+  const card = q('#st-icard'), date = q('#st-slip .date-label'), dot = q('.st-dot'), row = q('#st-slip .slip-rows li');
   const notch = cs(card, '::after');
   return { head: card.querySelector('.icard-head .callno').textContent, rule: cs(card.querySelector('.icard-head')).borderBottomWidth, radius: cs(card).borderTopLeftRadius,
     notch: [notch.width, notch.height, notch.borderRadius],

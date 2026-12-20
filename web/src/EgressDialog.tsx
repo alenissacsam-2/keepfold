@@ -1,9 +1,8 @@
 import { t, tr } from './i18n';
 import { useEffect } from 'react';
-import { State } from './Board';
+import { State, Row as SettingsRow } from './kit';
 import DateLabel from './DateLabel';
 import DialogSheet from './DialogSheet';
-import SettingsRow from './SettingsRow';
 import { Dialog } from '@base-ui/react/dialog';
 import { egress } from './actions';
 import { app, type EgressRow } from './state';
@@ -60,7 +59,7 @@ export default function EgressDialog() {
       titleId="egress-title"
       bodyId="egress-body"
       initialFocus={() => document.getElementById('egress-close')}
-      footer={<Dialog.Close id="egress-close" className="btn btn-secondary">{t('Close')}</Dialog.Close>}
+      footer={<Dialog.Close id="egress-close" className="k-btn" data-sm data-variant="secondary">{t('Close')}</Dialog.Close>}
     >
       {rows.map((r, i) => <Dest key={r.module ?? i} r={r} />)}
     </DialogSheet>

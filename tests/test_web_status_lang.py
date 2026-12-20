@@ -52,11 +52,11 @@ def test_picking_a_language_reloads_in_it_and_same_as_this_computer_clears_the_c
             READY,
             until("!!document.querySelector('#language')", 8000),
             click("#language"),
-            until("document.querySelectorAll('.select-item').length >= 3"),
+            until("document.querySelectorAll('.st-item').length >= 3"),
             ev(
-                "[...document.querySelectorAll('.select-item')].map((o) => [o.getAttribute('lang'), o.textContent])"
+                "[...document.querySelectorAll('.st-item')].map((o) => [o.getAttribute('lang'), o.textContent])"
             ),
-            click(".select-item[lang=hi]"),
+            click(".st-item[lang=hi]"),
             until(
                 "document.documentElement.lang === 'hi' && !!document.querySelector('#computer')?.textContent.includes('यह कंप्यूटर')",
                 20000,
@@ -82,8 +82,8 @@ def test_picking_a_language_reloads_in_it_and_same_as_this_computer_clears_the_c
             READY,
             until("!!document.querySelector('#language')", 8000),
             click("#language"),
-            until("document.querySelectorAll('.select-item').length >= 3"),
-            click(".select-item:not([lang])"),
+            until("document.querySelectorAll('.st-item').length >= 3"),
+            click(".st-item:not([lang])"),
             until("document.documentElement.lang === 'en'", 15000),
         ],
         init=init,
@@ -140,19 +140,19 @@ def test_choosing_hindi_in_status_switches_the_whole_app_and_same_as_this_comput
             READY,
             until("!!document.querySelector('#language')", 8000),
             click("#language"),
-            until("document.querySelectorAll('.select-item').length >= 3"),
-            click(".select-item[lang=hi]"),
+            until("document.querySelectorAll('.st-item').length >= 3"),
+            click(".st-item[lang=hi]"),
             until(
-                "document.documentElement.lang === 'hi' && !!document.querySelector('.rail')", 20000
+                "document.documentElement.lang === 'hi' && !!document.querySelector('.ks-item')", 20000
             ),
             until("document.fonts.status === 'loaded'", 8000),
             ev(
-                "[document.documentElement.lang, document.documentElement.dataset.script, document.documentElement.dir, document.querySelector('.rail').textContent, document.querySelector('main h1').textContent, "
+                "[document.documentElement.lang, document.documentElement.dataset.script, document.documentElement.dir, document.querySelector('.ks-side').textContent, document.querySelector('main h1').textContent, "
                 + face
                 + "]"
             ),
             {"op": "goto", "url": url.split("/manage")[0] + "/?t=" + live.token},
-            until("!!document.querySelector('#tab-home')", 20000),
+            until("!!document.querySelector('.ks-item')", 20000),
             until("document.fonts.status === 'loaded'", 8000),
             ev(
                 "[document.documentElement.lang, document.documentElement.dataset.script, ...['home', 'brain', 'library', 'you', 'timeline', 'ideas', 'study', 'help'].map((t) => (document.querySelector('#tab-' + t) || {}).textContent), "
@@ -185,8 +185,8 @@ def test_choosing_hindi_in_status_switches_the_whole_app_and_same_as_this_comput
             READY,
             until("!!document.querySelector('#language')", 8000),
             click("#language"),
-            until("document.querySelectorAll('.select-item').length >= 3"),
-            click(".select-item:not([lang])"),
+            until("document.querySelectorAll('.st-item').length >= 3"),
+            click(".st-item:not([lang])"),
             until("document.documentElement.lang === 'en'", 15000),
         ],
         init=init,

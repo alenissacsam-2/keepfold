@@ -1,14 +1,11 @@
 import { Collapsible } from '@base-ui/react/collapsible';
-import { Select } from '@base-ui/react/select';
 import { Tabs } from '@base-ui/react/tabs';
 import { Tooltip } from '@base-ui/react/tooltip';
-import { Check, ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { createContext, useContext, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
-import { Row, State } from '../Board';
-import { Card, Empty } from './card';
-import Chips from '../Chips';
+import { Row as KRow, State } from '../kit';
+import { Panel, Empty, Choices, Button, Pick as Picker } from '../settings/ui';
 import { show } from '../route';
-import Button from '../Button';
 import { post } from '../actions';
 import { daysAgo } from '../ago';
 import { toast } from '../feedback';
@@ -16,6 +13,9 @@ import { loadSection } from '../lifecycle';
 import { t, tn, tr } from '../i18n';
 import { createStore, useStore } from '../store';
 import '../xray.css';
+
+// one line of a result: a title, what block it came from, a sub line and the pin and mute buttons
+const Row = ({ title, value, sub, actions }: { title: ReactNode; value?: ReactNode; sub?: ReactNode; actions?: ReactNode }) => <KRow label={title} value={value} detail={sub} actions={actions} />;
 
 /* R12 (with R3d's Test recall tab) What AI apps were told (INVENTORY R12, S-3): Pinned and muted, Compare two apps, then one board
    per AI app (its wide-read warning, the Reads: chips, Served most often, a dry run, a trace, and each
@@ -107,7 +107,7 @@ const Blocks = ({ served, trimmed }: { served: Block[]; trimmed: Block[] }) => (
    the button is aria-busy (CSS :has) */
 function useRun() {
   const box = useRef<HTMLDivElement>(null);
-  const click = () => box.current?.querySelector<HTMLButtonElement>('.btn')?.click(); // the click marks the button busy
+  const click = () => box.current?.querySelector<HTMLButtonElement>('.k-btn')?.click(); // the click marks the button busy
   return { box, click };
 }
 const enter = (go: () => void, ctrl = false) => (e: KeyboardEvent) => {
@@ -130,7 +130,7 @@ function Chip({ label, pressed, why, onClick }: { label: string; pressed: boolea
   };
   // the reason is the button's description too (aria-description), so it is read without a tooltip
   const btn = (
-    <button type="button" className="chip" aria-pressed={pressed} aria-disabled={why ? true : undefined} aria-description={why}
+    <button type="button" className="k-chip" aria-pressed={pressed} aria-disabled={why ? true : undefined} aria-description={why}
       onClick={click}>{label}</button>
   );
   if (!why) return btn;
@@ -303,7 +303,7 @@ function Wide({ g }: { g: Client }) {
 
 function App({ g, k }: { g: Client; k: number }) {
   return (
-    <Card id={`xray-app-${k}`} title={g.client} note={tn(g.total, '{n} call', '{n} calls')}>
+    <Panel id={`xray-app-${k}`} title={g.client} note={tn(g.total, '{n} call', '{n} calls')}>
       <Wide g={g} />
       <Scopes g={g} />
       {g.often.length > 0 && (
@@ -318,7 +318,7 @@ function App({ g, k }: { g: Client; k: number }) {
       <Dryrun g={g} k={k} />
       <Trace g={g} k={k} />
       {g.calls.map((c, i) => <CallRow key={`${c.ts}|${c.tool}|${i}`} c={c} client={g.client} />)}
-    </Card>
+    </Panel>
   );
 }
 
@@ -328,26 +328,7 @@ function Pick({ id, label, value, apps, onChange }: { id: string; label: string;
   return (
     <div className="xpick">
       <span className="lbl">{label}</span>
-      <Select.Root value={to(value)} items={apps.map((g) => ({ value: to(g.name), label: g.client }))} onValueChange={(v) => onChange(v === UNNAMED ? '' : (v as string))}>
-        <Select.Trigger id={id} className="select" aria-label={label}>
-          <Select.Value />
-          <Select.Icon><ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" /></Select.Icon>
-        </Select.Trigger>
-        <Select.Portal>
-          <Select.Positioner className="select-pos" sideOffset={4} alignItemWithTrigger={false}>
-            <Select.Popup className="select-popup">
-              <Select.List>
-                {apps.map((g) => (
-                  <Select.Item key={to(g.name)} value={to(g.name)} className="select-item">
-                    <Select.ItemIndicator className="select-check"><Check size={14} strokeWidth={2} aria-hidden="true" /></Select.ItemIndicator>
-                    <Select.ItemText>{g.client}</Select.ItemText>
-                  </Select.Item>
-                ))}
-              </Select.List>
-            </Select.Popup>
-          </Select.Positioner>
-        </Select.Portal>
-      </Select.Root>
+      <Picker id={id} name={label} value={to(value)} groups={[{ items: apps.map((g) => ({ value: to(g.name), label: g.client })) }]} onChange={(v) => onChange(v === UNNAMED ? '' : v)} />
     </div>
   );
 }
@@ -385,7 +366,7 @@ function Compare({ apps }: { apps: Client[] }) {
   const ok = !!xrayCmp.prompt.trim() && a !== b;
   const r = xrayCmp.r;
   return (
-    <Card id="xray-compare" title={t('Compare two apps')}>
+    <Panel id="xray-compare" title={t('Compare two apps')}>
       <div className="xfield" ref={box}>
         <label htmlFor="xray-cmp-prompt">{t('Prompt')}</label>
         <input id="xray-cmp-prompt" className="xin" type="text" value={xrayCmp.prompt} maxLength={2000} spellCheck={false} autoComplete="off"
@@ -403,7 +384,7 @@ function Compare({ apps }: { apps: Client[] }) {
         </div>
       )}
       <p className="pad soft">{t('Dry run: nothing was sent or logged.')}</p>
-    </Card>
+    </Panel>
   );
 }
 
@@ -429,7 +410,7 @@ function Recall({ apps }: { apps: Client[] }) {
   });
   const r = st.r;
   return (
-    <Card id="xray-recall" title={t('Test recall')} note={r ? tn(r.hits.length, '{n} result', '{n} results') : undefined}>
+    <Panel id="xray-recall" title={t('Test recall')} note={r ? tn(r.hits.length, '{n} result', '{n} results') : undefined}>
       <div className="r3-recall-form" ref={box}>
         <div>
           <label htmlFor="xray-recall-q">{t('Question')}</label>
@@ -441,7 +422,7 @@ function Recall({ apps }: { apps: Client[] }) {
         </div>
         <div className="r3-recall-opts">
           <Pick id="xray-recall-app" label={t('As this app')} value={st.app ?? ''} apps={list} onChange={(n) => { st.app = n; touch(); }} />
-          <Chips kind="one" label={t('Memory')} value={st.mode} onChange={(v) => { st.mode = v as 'with' | 'without'; touch(); }}
+          <Choices kind="one" label={t('Memory')} value={st.mode} onChange={(v) => { st.mode = v as 'with' | 'without'; touch(); }}
             options={[{ value: 'with', label: t('With memory') }, { value: 'without', label: t('Without memory') }]} />
         </div>
       </div>
@@ -476,7 +457,7 @@ function Recall({ apps }: { apps: Client[] }) {
           )}
         </>
       )}
-    </Card>
+    </Panel>
   );
 }
 
@@ -504,23 +485,23 @@ function Xray({ d: got }: { d: Data }) {
   return (
     <X.Provider value={ctx}>
       <Tabs.Root value={xrayTab.v} onValueChange={(v) => { xrayTab.v = String(v); touch(); }}>
-        <Tabs.List className="r3-tabs" aria-label={t('What to look at')}>
+        <Tabs.List className="xtab-list" aria-label={t('What to look at')}>
           <Tabs.Tab value="apps" className="r3-tab">{t('AI apps')}</Tabs.Tab>
           <Tabs.Tab value="recall" className="r3-tab">{t('Test recall')}</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="apps">
-          <Card id="xray-pinned" title={t('Pinned and muted')} note={String(d.pinned.length + d.muted.length)}>
+          <Panel id="xray-pinned" title={t('Pinned and muted')} note={String(d.pinned.length + d.muted.length)}>
             {none
               ? <Empty kind={hadPins ? 'cleared' : 'first'}>{hadPins ? t('Nothing pinned or muted now.') : t('Nothing pinned or muted. Pin or mute a page or line from a call below.')}</Empty>
               : <>{flags(d.pinned, 'pin')}{flags(d.muted, 'mute')}</>}
-          </Card>
+          </Panel>
           {d.clients.length >= 2 && <Compare apps={d.clients} />}
           {d.clients.length
             ? d.clients.map((g, k) => <App key={`${g.name}|${g.client}`} g={g} k={k} />)
             : (
-              <Card id="xray-none" title={t('No calls yet')}>
+              <Panel id="xray-none" title={t('No calls yet')}>
                 <Empty kind="first" action={<Button onClick={() => show('connect', true)}>{t('Connect an AI app')}</Button>}>{t('When an AI app asks Keepfold about you, each call shows here. Connect one to see the first.')}</Empty>
-              </Card>
+              </Panel>
             )}
         </Tabs.Panel>
         <Tabs.Panel value="recall"><Recall apps={d.clients} /></Tabs.Panel>

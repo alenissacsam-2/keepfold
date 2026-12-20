@@ -1,11 +1,7 @@
 /* Pieces Setup and the welcome guide share (S-4): the words both screens say, Connect's plan then confirm, the file list
    in that confirm, the Claude Desktop steps, a link that goes to another section, a picker. Words are today's (app.js). */
-import { Select } from '@base-ui/react/select';
-import { Check, ChevronDown } from 'lucide-react';
 import type { ReactNode } from 'react';
-import CopyButton from '../CopyButton';
-import ExtLink from '../ExtLink';
-import Torn from '../Torn';
+import { Alert, CopyButton, ExtLink, Pick as PickGroups, type Opt } from '../settings/ui';
 import { post } from '../actions';
 import { confirmDialog, toast } from '../feedback';
 import { t } from '../i18n';
@@ -25,7 +21,7 @@ export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** A link to another section: a real anchor (opens in a new tab with a modifier), moving focus to that section's h1 on a plain click. */
 export function NavLink({ to, children, variant = 'secondary', name, after }: { to: string; children: ReactNode; variant?: 'primary' | 'secondary' | 'quiet'; name?: string; after?: () => void }) {
   return (
-    <a className={`btn btn-${variant}`} href={`#${to}`} aria-label={name} onClick={(e) => {
+    <a className="k-btn" data-sm data-variant={variant === 'quiet' ? 'ghost' : variant} href={`#${to}`} aria-label={name} onClick={(e) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
       e.preventDefault();
       after?.();
@@ -50,7 +46,7 @@ export function ChangeList({ rows }: { rows: Change[] }) {
     <ul className="chg-list" tabIndex={0} aria-label={t('Files that change')}>
       {rows.map((r, i) => (
         <li key={i} className="chg">
-          <span className="chg-op">{r.change === 'error' && <Torn />}{OPS[r.change] ?? r.change}</span>
+          <span className="chg-op">{r.change === 'error' && <Alert />}{OPS[r.change] ?? r.change}</span>
           {r.label && <strong>{r.label}</strong>}
           {r.file && <code className="chg-f">{r.file}</code>}
           {r.detail && <span className="soft">{r.detail}</span>}
@@ -111,41 +107,20 @@ export function ClaudeSteps({ d }: { d: any }) {
   );
 }
 
-/* ---- one Select (Base UI): the id goes on the trigger, which says `name` ---- */
-export type Opt = { value: string; label: string };
-export function Pick({ id, name, value, onChange, options }: { id: string; name: string; value: string; onChange: (v: string) => void; options: Opt[] }) {
-  return (
-    <Select.Root value={value} items={options} onValueChange={(v) => onChange(v as string)}>
-      <Select.Trigger id={id} className="select" aria-label={name}>
-        <Select.Value />
-        <Select.Icon><ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" /></Select.Icon>
-      </Select.Trigger>
-      <Select.Portal>
-        <Select.Positioner className="select-pos" sideOffset={4} alignItemWithTrigger={false}>
-          <Select.Popup className="select-popup">
-            <Select.List>
-              {options.map((o) => (
-                <Select.Item key={o.value} value={o.value} className="select-item" data-opt={o.value}>
-                  <Select.ItemIndicator className="select-check"><Check size={14} strokeWidth={2} aria-hidden="true" /></Select.ItemIndicator>
-                  <Select.ItemText>{o.label}</Select.ItemText>
-                </Select.Item>
-              ))}
-            </Select.List>
-          </Select.Popup>
-        </Select.Positioner>
-      </Select.Portal>
-    </Select.Root>
-  );
-}
+/* ---- one Select: the id goes on the trigger, which says `name` ---- */
+export type { Opt } from '../settings/ui';
+export const Pick = ({ id, name, value, onChange, options }: { id: string; name: string; value: string; onChange: (v: string) => void; options: Opt[] }) => (
+  <PickGroups id={id} name={name} value={value} onChange={onChange} groups={[{ items: options }]} />
+);
 
 /** A labelled field with its help line: the label is visible, the control is the child. */
 export function Field({ id, label, help, children }: { id: string; label: string; help?: ReactNode; children: ReactNode }) {
   return (
-    <div className="fld">
+    <div className="st-field">
       <label htmlFor={id}>{label}</label>
-      <div className="fld-row">{children}</div>
+      <div className="st-field-row">{children}</div>
       {help && <p className="help">{help}</p>}
     </div>
   );
 }
-export const TextInput = (p: React.InputHTMLAttributes<HTMLInputElement>) => <input type="text" spellCheck={false} autoComplete="off" {...p} className={'field-in wide ' + (p.className ?? '')} />;
+export const TextInput = (p: React.InputHTMLAttributes<HTMLInputElement>) => <input type="text" spellCheck={false} autoComplete="off" {...p} className={'st-in wide ' + (p.className ?? '')} />;

@@ -296,7 +296,7 @@ def test_the_page_has_its_boards_in_order_and_every_control_is_named(tmp_path, u
         [
             ev(BOARDS),
             ev(
-                "[...document.querySelectorAll('#b-privacy .select')].map((b) => [b.id, b.getAttribute('aria-label'), b.textContent])"
+                "[...document.querySelectorAll('#b-privacy .st-select')].map((b) => [b.id, b.getAttribute('aria-label'), b.textContent])"
             ),
             ev(
                 "[...document.querySelectorAll('#b-privacy [role=checkbox]')].map((c) => [document.getElementById(c.getAttribute('aria-labelledby')).textContent, c.getAttribute('aria-checked')])"
@@ -305,8 +305,8 @@ def test_the_page_has_its_boards_in_order_and_every_control_is_named(tmp_path, u
                 "[...document.querySelectorAll('#b-privacy textarea')].map((t) => [t.id, t.rows, t.labels[0].textContent, document.getElementById(t.getAttribute('aria-describedby')).textContent, t.value])"
             ),
             click("#b-aud-adult"),
-            wt("!!document.querySelector('.select-popup[data-open] .select-item')"),
-            ev("[...document.querySelectorAll('.select-item')].map((i) => i.textContent)"),
+            wt("!!document.querySelector('.st-popup[data-open] .st-item')"),
+            ev("[...document.querySelectorAll('.st-item')].map((i) => i.textContent)"),
             key("Escape", "Escape", 27),
             wait(200),
             ev(
@@ -384,15 +384,15 @@ def test_privacy_save_posts_the_form_says_saved_and_reloads(tmp_path, url):
             ev("[document.querySelector('#b-vis .saved') === null, " + POSTS + ".length]"),
             click("#b-local [role=checkbox]"),
             click("#b-aud-adult"),
-            wt("!!document.querySelector('.select-popup[data-open] .select-item')"),
-            click(".select-item[data-opt=cloud]"),
-            wt("!document.querySelector('.select-popup[data-open]')"),
+            wt("!!document.querySelector('.st-popup[data-open] .st-item')"),
+            click(".st-item[data-opt=cloud]"),
+            wt("!document.querySelector('.st-popup[data-open]')"),
             click("#b-aud-drugs"),
-            wt("!!document.querySelector('.select-popup[data-open] .select-item')"),
+            wt("!!document.querySelector('.st-popup[data-open] .st-item')"),
             wait(200),
             key("ArrowUp", "ArrowUp", 38),
             key("Enter", "Enter", 13),
-            wt("!document.querySelector('.select-popup[data-open]')"),
+            wt("!document.querySelector('.st-popup[data-open]')"),
             typ("#b-deny", "ads.example.net\ntracker.example.org"),
             typ("#b-allow", "only.example.com"),
             typ("#b-private", "diary.example.net"),
@@ -472,9 +472,9 @@ def test_the_cloud_switch_refreshes_the_header_badge_and_shows_the_base_url_only
         [
             ev("document.querySelector('#c-base') === null"),
             click("#c-provider"),
-            wt("!!document.querySelector('.select-popup[data-open] .select-item')"),
-            ev("[...document.querySelectorAll('.select-item')].map((i) => i.textContent)"),
-            click(".select-item[data-opt=custom]"),
+            wt("!!document.querySelector('.st-popup[data-open] .st-item')"),
+            ev("[...document.querySelectorAll('.st-item')].map((i) => i.textContent)"),
+            click(".st-item[data-opt=custom]"),
             wt("!!document.querySelector('#c-base')"),
             ev("document.querySelector('label[for=c-base]').textContent"),
             typ("#c-base", "http://example.com"),
@@ -531,10 +531,10 @@ def test_the_key_variable_row_and_the_steps_for_this_computer_only(tmp_path, url
         setup(FULL, LOCKED),
         [
             ev(
-                "(() => { const r = document.querySelector('#c-key'); return [r.querySelector('.state').textContent, r.querySelector('.state svg circle:nth-of-type(2)') !== null, r.textContent]; })()"
+                "(() => { const r = document.querySelector('#c-key'); return [r.querySelector('.k-state').textContent, r.querySelector('.k-state svg circle:nth-of-type(2)') !== null, r.textContent]; })()"
             ),
             ev(
-                "[...document.querySelectorAll('#b-cloud .bro-step')].map((s) => [s.querySelector('.bro-help').textContent, s.querySelector('pre').textContent, !!s.querySelector('.pre-copy button')])"
+                "[...document.querySelectorAll('#b-cloud .bro-step')].map((s) => [s.querySelector('.bro-help').textContent, s.querySelector('pre').textContent, !!s.querySelector('.st-code-copy button')])"
             ),
             ev("navigator.userAgent"),
         ],
@@ -553,7 +553,7 @@ def test_the_key_variable_row_and_the_steps_for_this_computer_only(tmp_path, url
         setup(view(), LOCKED),
         [
             ev("document.querySelector('#c-key').textContent"),
-            ev("document.querySelector('#c-key .state').textContent"),
+            ev("document.querySelector('#c-key .k-state').textContent"),
             ev("document.querySelector('#b-cloud .bro-step pre').textContent.includes('NAME')"),
         ],
     )
@@ -596,7 +596,7 @@ def test_saved_unticks_start_unticked_and_the_import_sends_them(tmp_path, url):
     """test_app_js.py :1523: browse.skip_profiles (sent as `skip` per source) starts unticked; Import sends the ticked keys as sources and the
     unticked as skip; ticking again moves it back. 'Tick at least one browser.' when none is ticked."""
     init = setup(view(), LOCKED, **{"/api/browse/import": {"job": True}})
-    boxes = "[...document.querySelectorAll('#b-history .hrow-label')].map((l) => [l.id, l.querySelector('[role=checkbox]').getAttribute('aria-checked')])"
+    boxes = "[...document.querySelectorAll('#b-history .kr-row[id^=h-]')].map((l) => [l.id, l.querySelector('[role=checkbox]').getAttribute('aria-checked')])"
     out = page(
         tmp_path,
         url,
@@ -657,10 +657,10 @@ def test_profile_rows_say_counts_an_unread_profile_and_a_profile_not_counted_yet
         setup(SCANNED, LOCKED, **{"/api/browse/scan": {"job": True}}),
         [
             ev(
-                "[...document.querySelectorAll('#b-history .brow')].map((r) => [r.querySelector('.brow-ttl').textContent, (r.querySelector('.brow-val') || {}).textContent, r.querySelector('.brow-sub').textContent, r.querySelector('.brow-sub svg path') !== null])"
+                "[...document.querySelectorAll('#b-history .kr-row[id^=h-]')].map((r) => [r.querySelector('.kr-label').textContent, (r.querySelector('.kr-val') || {}).textContent, r.querySelector('.kr-detail').textContent, r.querySelector('.kr-detail svg path') !== null])"
             ),
             ev(
-                "getComputedStyle(document.querySelector('#b-history .brow-val')).fontVariantNumeric"
+                "getComputedStyle(document.querySelector('#b-history .kr-row[id^=h-] .kr-val')).fontVariantNumeric"
             ),
             press("#b-history", "Scan (counts only)"),
             wait(300),
@@ -712,7 +712,7 @@ def test_the_hours_field_validates_and_empty_is_not_zero(tmp_path, url):
     """0 to 168 saves on change; empty and out of range post nothing and say so under the field (torn-edge glyph, aria-invalid,
     aria-describedby) and in a toast; 0 says automatic import is off."""
     init = setup(view(), LOCKED, **{"/api/browse/auto": {"ok": True}})
-    err = "(() => { const i = document.querySelector('#b-auto'); const e = document.getElementById(i.getAttribute('aria-describedby') || 'none'); return [i.getAttribute('aria-invalid'), e && e.textContent, e && e.querySelector('svg.torn') !== null]; })()"
+    err = "(() => { const i = document.querySelector('#b-auto'); const e = document.getElementById(i.getAttribute('aria-describedby') || 'none'); return [i.getAttribute('aria-invalid'), e && e.textContent, e && e.querySelector('svg.st-alert') !== null]; })()"
     out = page(
         tmp_path,
         url,
@@ -812,7 +812,7 @@ def test_receiver_and_actions_post_what_they_did_before(tmp_path, url):
         init,
         [
             ev(
-                "[document.querySelector('#b-login .state').textContent, [...document.querySelectorAll('#b-login button')].map((b) => b.textContent), document.querySelector('#b-receiver pre').textContent]"
+                "[document.querySelector('#b-login .k-state').textContent, [...document.querySelectorAll('#b-login button')].map((b) => b.textContent), document.querySelector('#b-receiver pre').textContent]"
             ),
             press("#b-receiver", "Add"),
             wait(200),
@@ -823,7 +823,7 @@ def test_receiver_and_actions_post_what_they_did_before(tmp_path, url):
             press("#b-actions", "Open private folder in Obsidian"),
             wt("(" + TOASTS + ").some((t) => t.startsWith('Obsidian is not installed'))"),
             ev(POSTS),
-            ev("document.querySelector('#b-actions .board-note').textContent"),
+            ev("document.querySelector('#b-actions .st-note').textContent"),
         ],
     )
     clean(out)
@@ -842,7 +842,7 @@ def test_receiver_and_actions_post_what_they_did_before(tmp_path, url):
             view(login={**LOGIN, "exists": True}), LOCKED, **{"/api/browse/login": {"job": True}}
         ),
         [
-            ev("document.querySelector('#b-login .state').textContent"),
+            ev("document.querySelector('#b-login .k-state').textContent"),
             press("#b-receiver", "Remove"),
             wait(300),
             ev(POSTS),
@@ -1128,7 +1128,7 @@ def test_locked_chats_show_counts_by_category_and_unlock_shows_the_table(tmp_pat
         url,
         init,
         [
-            ev("document.querySelector('#b-chats .srow').textContent"),
+            ev("document.querySelector('#b-chats .kr-row').textContent"),
             ev("document.querySelectorAll('#b-chats table').length"),
             press("#b-chats", "Unlock Private"),
             wt("(" + TOASTS + ").includes('Private items stay hidden.')"),
@@ -1450,7 +1450,7 @@ def test_the_open_states_pass_axe_in_light_and_dark(tmp_path, url):
             "select list",
             [
                 click("#b-aud-adult"),
-                wt("!!document.querySelector('.select-popup[data-open] .select-item')"),
+                wt("!!document.querySelector('.st-popup[data-open] .st-item')"),
                 wait(300),
             ],
             [key("Escape", "Escape", 27), wait(300)],
@@ -1520,7 +1520,7 @@ def test_under_reduced_motion_no_animation_runs_after_any_action(tmp_path, url):
             wait(400),
             none,
             click("#b-aud-health"),
-            wt("!!document.querySelector('.select-popup[data-open] .select-item')"),
+            wt("!!document.querySelector('.st-popup[data-open] .st-item')"),
             wait(300),
             none,
             key("Escape", "Escape", 27),
@@ -1597,8 +1597,8 @@ def test_the_browse_sources_have_no_html_sinks_no_second_fetch_and_no_middle_dot
         "toast(" not in t.replace("toast.ok(", "").replace("toast.error(", "") or "toast(m)" in t
     )  # the shell's toast only
     assert re.search(
-        r"^import .*Pick.* from './llm';$", t, re.MULTILINE
-    )  # the one Select the Local model screen already has, not a second
+        r"^import .*Pick.* from '../settings/ui';$", t, re.MULTILINE
+    )  # the one Select the settings pages share, not a second
     css = re.sub(
         r"/\*.*?\*/", "", (SRC / "browse.css").read_text(encoding="utf-8"), flags=re.DOTALL
     )
@@ -1678,7 +1678,7 @@ def test_a_toast_close_button_is_never_tabbable_inside_an_aria_hidden_subtree(tm
             wait(300),
             ev("document.querySelector('.toast-x').closest('[aria-hidden=true]') === null"),
             click("#b-aud-adult"),
-            wt("!!document.querySelector('.select-popup[data-open] .select-item')"),
+            wt("!!document.querySelector('.st-popup[data-open] .st-item')"),
             wait(300),
             ev("document.querySelector('.toast-x').closest('[aria-hidden=true]') === null"),
         ],

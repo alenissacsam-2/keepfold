@@ -1,10 +1,7 @@
 import { t } from './i18n';
-import { Card } from './screens/card';
-import Button from './Button';
+import { Panel, Button, CopyButton, ExtLink } from './settings/ui';
 import { job } from './actions';
-import CopyButton from './CopyButton';
-import ExtLink from './ExtLink';
-import SettingsRow from './SettingsRow';
+import { Row as SettingsRow } from './kit';
 import { jobFailed, jobWord, onJobEnd, type Job } from './job';
 import { createStore, useStore } from './store';
 
@@ -26,11 +23,11 @@ export function LastAction({ section }: { section: string }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const r = (o.j.result || {}) as any;
   return (
-    <Card title={t('Last action: {title}', { title: o.title })} note={o.error ? t('failed') : jobWord(o.j).startsWith('stopped') ? t('stopped') : t('finished')}>
+    <Panel title={t('Last action: {title}', { title: o.title })} note={o.error ? t('failed') : jobWord(o.j).startsWith('stopped') ? t('stopped') : t('finished')}>
       {o.j.error && <SettingsRow label={t('Failed')} detail={o.j.error.split('\n').map((t, i) => <span key={i} className="block">{t}</span>)} />}
       {r.text && !o.j.error && !Array.isArray(r.lines) && <p className="pad">{r.text}</p>}
       {r.command && (
-        <div className="cmd inset"><code>{r.command}</code><CopyButton text={() => r.command} fail="Copy failed; select the command and copy it." /></div>
+        <div className="st-code"><code>{r.command}</code><CopyButton text={() => r.command} fail="Copy failed; select the command and copy it." /></div>
       )}
       {r.cancelled && <SettingsRow label={t('Cancelled')} detail={t('Stopped before it finished; run it again any time.')} />}
       {r.admin && (
@@ -46,7 +43,7 @@ export function LastAction({ section }: { section: string }) {
       {r.need === 'embed' && (
         <SettingsRow label={t('Search model needed')} detail={r.lines?.[0]} actions={<Button variant="primary" onClick={() => job('/api/setup/embed', {})}>{t('Download the search model')}</Button>} />
       )}
-      {r.need !== 'embed' && Array.isArray(r.lines) && r.lines.length > 0 && <pre className="out inset">{r.lines.join('\n')}</pre>}
-    </Card>
+      {r.need !== 'embed' && Array.isArray(r.lines) && r.lines.length > 0 && <pre className="st-well">{r.lines.join('\n')}</pre>}
+    </Panel>
   );
 }

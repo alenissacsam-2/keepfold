@@ -139,8 +139,8 @@ from keepfold.app import wizard  # noqa: E402
 LAB = "#shell-story"
 BADGE = "(() => { const b = document.querySelector('#local-badge'); return b && [b.tagName, b.dataset.on, b.querySelector('#lb-net').textContent, b.querySelector('#lb-apps').textContent, b.getAttribute('aria-busy')]; })()"
 BADGE_LOOK = "(() => { const b = document.querySelector('#local-badge'), s = getComputedStyle(b); return [s.boxShadow, getComputedStyle(b.querySelector('#lb-net')).color, getComputedStyle(document.body).color, b.offsetHeight]; })()"
-ROWS = """[...document.querySelectorAll('#egress .srow')].map((r) => ({ id: r.id, label: r.querySelector('.srow-label').textContent,
-  state: (r.querySelector('.state') || {}).textContent || null, detail: r.querySelector('.srow-detail').textContent,
+ROWS = """[...document.querySelectorAll('#egress .kr-row')].map((r) => ({ id: r.id, label: r.querySelector('.kr-label').textContent,
+  state: (r.querySelector('.k-state') || {}).textContent || null, detail: r.querySelector('.kr-detail').textContent,
   stamp: (r.querySelector('.date-label') || {}).title || null }))"""
 GETS = "window.__urls.filter((u) => u === 'GET /api/egress').length"
 OPEN = [click("#local-badge"), until("!!document.querySelector('#egress')"), wait(400)]
@@ -472,7 +472,7 @@ def test_the_dialog_against_the_real_server(tmp_path, url, live):
             click("#local-badge"),
             until("!!document.querySelector('#egress')"),
             wait(300),
-            ev("document.querySelectorAll('#egress .srow').length"),
+            ev("document.querySelectorAll('#egress .kr-row').length"),
         ],
         init=[STUB, "delete window.__stub['/api/status']; 0"],
         limit=150,
@@ -984,7 +984,7 @@ PARTS_FILES = [
 NEW_SOURCES = [SRC / f for f in PARTS_FILES] + [
     SRC / "screens" / "llm.tsx",
     SRC / "LocalBadge.tsx",
-    SRC / "ExtLink.tsx",
+    SRC / "settings" / "ui.tsx",
 ]
 
 
@@ -1104,15 +1104,15 @@ def llm_page(tmp_path, url, p, steps, *more, reduced=False, **routes) -> dict:
         init,
         steps,
         hash_="#llm",
-        ready="!!document.querySelector('#llm-runner, #s-llm .board')",
+        ready="!!document.querySelector('#llm-runner, #s-llm .st-panel')",
         reduced=reduced,
     )
 
 
-BOARDS = "[...document.querySelectorAll('#s-llm .board')].map((b) => [b.querySelector('h2').textContent, (b.querySelector('.board-note') || {}).textContent || null, b.querySelectorAll('.srow').length])"
-SROWS = """[...document.querySelectorAll('%s .srow')].map((r) => ({ label: (r.querySelector('.srow-label') || {}).textContent, state: (r.querySelector('.state') || {}).textContent || null,
-  value: (r.querySelector('.srow-val') || {}).textContent || null, detail: (r.querySelector('.srow-detail') || {}).textContent || null,
-  buttons: [...r.querySelectorAll('.srow-acts button, .srow-acts a')].map((b) => [b.getAttribute('aria-label') || b.textContent, b.className.replace('btn ', ''), b.disabled || null]) }))"""
+BOARDS = "[...document.querySelectorAll('#s-llm .st-panel')].map((b) => [b.querySelector('h2').textContent, (b.querySelector('.st-note') || {}).textContent || null, b.querySelectorAll('.kr-row').length])"
+SROWS = """[...document.querySelectorAll('%s .kr-row')].map((r) => ({ label: (r.querySelector('.kr-label') || {}).textContent, state: (r.querySelector('.k-state') || {}).textContent || null,
+  value: (r.querySelector('.kr-val') || {}).textContent || null, detail: (r.querySelector('.kr-detail') || {}).textContent || null,
+  buttons: [...r.querySelectorAll('.kr-acts button, .kr-acts a')].map((b) => [b.getAttribute('aria-label') || b.textContent, b.dataset.variant, b.disabled || null]) }))"""
 
 
 @pytest.mark.slow
@@ -1189,7 +1189,7 @@ def test_llm_runner_off_states_and_the_get_lm_studio_link_that_says_it_opens_a_w
         [
             ev(SROWS % "#llm-runner"),
             ev(
-                "(() => { const a = document.querySelector('#llm-runner a'); return [a.getAttribute('href'), a.getAttribute('target'), a.getAttribute('rel'), a.getAttribute('aria-label'), a.textContent, a.className]; })()"
+                "(() => { const a = document.querySelector('#llm-runner a'); return [a.getAttribute('href'), a.getAttribute('target'), a.getAttribute('rel'), a.getAttribute('aria-label'), a.textContent, a.dataset.variant]; })()"
             ),
         ],
     )
@@ -1207,7 +1207,7 @@ def test_llm_runner_off_states_and_the_get_lm_studio_link_that_says_it_opens_a_w
         "noopener noreferrer",
         "Get LM Studio, opens a website",
         "Get LM Studio",
-        "btn btn-quiet",
+        "ghost",
     ]  # quiet, with the icon; the name says where it goes
     for state, word in (("stopped", "installed, not running"), ("running", "running")):
         out = llm_page(
@@ -1222,8 +1222,8 @@ def test_llm_models_are_radio_cards_grouped_by_runner_and_nothing_chosen_disable
     tmp_path, url
 ):
     p = llm_payload(model=None, background_model=None)
-    btns = "[...document.querySelectorAll('#llm-model-board .srow:has(#llm-need) .srow-acts .btn')].map((b) => [b.textContent, b.disabled, b.getAttribute('aria-describedby')])"
-    chosen = "[...document.querySelectorAll('#llm-model .lm-on .lm-acts .btn')].map((b) => [b.textContent, b.disabled, b.getAttribute('aria-describedby')])"
+    btns = "[...document.querySelectorAll('#llm-model-board .kr-row:has(#llm-need) .kr-acts .k-btn')].map((b) => [b.textContent, b.disabled, b.getAttribute('aria-describedby')])"
+    chosen = "[...document.querySelectorAll('#llm-model .lm-on .lm-acts .k-btn')].map((b) => [b.textContent, b.disabled, b.getAttribute('aria-describedby')])"
     need = "[(document.querySelector('#llm-need') || {}).textContent, (document.querySelector('#llm-need') || {}).id]"
     out = llm_page(
         tmp_path,
@@ -1277,11 +1277,11 @@ def test_llm_every_control_sends_once_shows_busy_and_says_what_happened(tmp_path
         p,
         [
             ev("window.__stub['/api/job'] = {job: null}; 0"),
-            click("#llm-model .lm-on .btn-primary"),
+            click("#llm-model .lm-on .k-btn[data-variant=primary]"),
             wait(60),
-            click("#llm-model .lm-on .btn-primary"),
+            click("#llm-model .lm-on .k-btn[data-variant=primary]"),
             ev(
-                "document.querySelector('#llm-model .lm-on .btn-primary').getAttribute('aria-busy')"
+                "document.querySelector('#llm-model .lm-on .k-btn[data-variant=primary]').getAttribute('aria-busy')"
             ),
             ev("window.__posts.length"),
             ev(
@@ -1289,7 +1289,7 @@ def test_llm_every_control_sends_once_shows_busy_and_says_what_happened(tmp_path
             ),  # the answer is held until both clicks are in
             wait(600),
             ev(
-                "[window.__posts, document.querySelector('#llm-model .lm-on .btn-primary').getAttribute('aria-busy'), document.querySelector('#llm-model .lm-on .btn-primary').disabled, "
+                "[window.__posts, document.querySelector('#llm-model .lm-on .k-btn[data-variant=primary]').getAttribute('aria-busy'), document.querySelector('#llm-model .lm-on .k-btn[data-variant=primary]').disabled, "
                 + TOASTS
                 + "]"
             ),
@@ -1347,7 +1347,7 @@ def test_llm_a_failing_answer_is_an_error_toast_for_every_control(tmp_path, url)
         url,
         llm_payload(model="qwen3.5:4b"),
         [
-            click("#llm-model .lm-on .btn-primary"),
+            click("#llm-model .lm-on .k-btn[data-variant=primary]"),
             wait(400),
             ev(TOASTS),
             ev("!!document.querySelector('.toast-torn')"),
@@ -1380,10 +1380,10 @@ def test_llm_background_model_that_is_gone_shows_not_found_now_in_ink_soft(tmp_p
         [
             ev("document.querySelector('#llm-bg').textContent"),
             click("#llm-bg"),
-            until("!!document.querySelector('.select-popup[data-open] .select-item')"),
+            until("!!document.querySelector('.st-popup[data-open] .st-item')"),
             wait(250),
             ev(
-                "[...document.querySelectorAll('.select-popup [role=option]')].map((o) => o.textContent)"
+                "[...document.querySelectorAll('.st-popup [role=option]')].map((o) => o.textContent)"
             ),
         ],
     )
@@ -1408,7 +1408,7 @@ def test_llm_error_note_is_a_row_with_the_torn_edge_and_model_names_are_text_onl
         p,
         [
             ev(SROWS % "#llm-model-board"),
-            ev("!!document.querySelector('#llm-model-board .srow .torn')"),
+            ev("!!document.querySelector('#llm-model-board .kr-row .st-alert')"),
             ev("document.querySelectorAll('#s-llm img').length"),
             ev("document.querySelector('#llm-model .lm-on .lm-name').textContent"),
             ev("document.querySelector('#llm-runner').textContent.includes('" + evil + "')"),
@@ -1427,7 +1427,7 @@ def test_llm_no_models_yet_says_so_and_draws_no_card(tmp_path, url):
         url,
         llm_payload(ollama=[], models=[], model=None),
         [
-            ev("document.querySelector('#llm-model-board .srow-label').textContent"),
+            ev("document.querySelector('#llm-model-board .kr-label').textContent"),
             ev("document.querySelectorAll('#llm-model, .lm-card').length"),
         ],
     )
@@ -1448,7 +1448,7 @@ def test_llm_download_board_fills_the_name_confirms_with_size_and_source_and_pul
         llm_payload(),
         [
             ev(SROWS % "#llm-download"),
-            click("#llm-download .btn-primary"),
+            click("#llm-download .k-btn[data-variant=primary]"),
             until_skip(  # filled, and 24 characters wide (the width settles after a layout pass)
                 "document.querySelector('#llm-pull').value !== '' && document.querySelector('#llm-pull').getBoundingClientRect().width >= 200"
             ),
@@ -1456,18 +1456,18 @@ def test_llm_download_board_fills_the_name_confirms_with_size_and_source_and_pul
                 "[document.querySelector('#llm-pull').value, document.activeElement.id, document.querySelector('#llm-pull').getAttribute('placeholder'), document.querySelector('#llm-pull').getBoundingClientRect().width]"
             ),
             ev(
-                "[document.querySelector('#llm-more') && document.querySelector('#llm-more').hidden, document.querySelector('.more-trigger').getAttribute('aria-expanded')]"
+                "[document.querySelector('#llm-more') && document.querySelector('#llm-more').hidden, document.querySelector('.st-more').getAttribute('aria-expanded')]"
             ),
-            click(".more-trigger"),
+            click(".st-more"),
             until_skip(  # open, and the chevron has turned
-                "document.querySelector('.more-trigger').getAttribute('aria-expanded') === 'true' && !['none', 'matrix(1, 0, 0, 1, 0, 0)'].includes(getComputedStyle(document.querySelector('.more-trigger .foldlist-chev')).transform)"
+                "document.querySelector('.st-more').getAttribute('aria-expanded') === 'true' && !['none', 'matrix(1, 0, 0, 1, 0, 0)'].includes(getComputedStyle(document.querySelector('.st-more .st-chev')).transform)"
             ),
             ev(
-                "[document.querySelector('.more-trigger').getAttribute('aria-expanded'), getComputedStyle(document.querySelector('.more-trigger .foldlist-chev')).transform, "
+                "[document.querySelector('.st-more').getAttribute('aria-expanded'), getComputedStyle(document.querySelector('.st-more .st-chev')).transform, "
                 + SROWS.replace("%s", "#llm-more")
                 + "]"
             ),
-            click("#llm-more .srow:nth-of-type(2) button"),
+            click("#llm-more .kr-row:nth-of-type(2) button"),
             wait(200),
             ev("[document.querySelector('#llm-pull').value, document.activeElement.id]"),
             {
@@ -1477,7 +1477,7 @@ def test_llm_download_board_fills_the_name_confirms_with_size_and_source_and_pul
             key("Enter", "Enter", 13),
             wait(200),
             ev("[window.__posts.length, " + TOASTS + "]"),
-            click("#llm-pull-row .srow-acts button"),
+            click("#llm-pull-row .kr-acts button"),
             wait(300),
             ev("[window.__posts, " + TOASTS + "]"),
         ],
@@ -1491,7 +1491,7 @@ def test_llm_download_board_fills_the_name_confirms_with_size_and_source_and_pul
         rows[0]["label"] == "This computer"
         and rows[0]["value"] == "8 GB of graphics memory (NVIDIA): Qwen 3.5 2B suits it"
     )
-    assert rows[0]["buttons"] == [["Use qwen3.5:2b (about 2 GB)", "btn-primary", None]]
+    assert rows[0]["buttons"] == [["Use qwen3.5:2b (about 2 GB)", "primary", None]]
     assert (
         v[1][0] == "qwen3.5:2b"
         and v[1][1] == "llm-pull"
@@ -1510,7 +1510,7 @@ def test_llm_download_board_fills_the_name_confirms_with_size_and_source_and_pul
     assert more[0]["detail"].startswith(
         "Better one-line summaries. Larger: slower to download and needs a strong laptop"
     )
-    assert more[1]["buttons"] == [["Use qwen3.5:9b (about 6 GB)", "btn-secondary", None]]
+    assert more[1]["buttons"] == [["Use qwen3.5:9b (about 6 GB)", "secondary", None]]
     assert v[4] == ["qwen3.5:9b", "llm-pull"]
     assert v[6] == [0, []]  # Enter does nothing
     assert v[7] == [[], ["Type a model name first."]]  # an empty name: a toast and nothing sent
@@ -1529,7 +1529,7 @@ def test_llm_pull_confirm_names_the_model_size_and_source_and_download_starts_th
         llm_payload(),
         [
             {"op": "eval", "js": setname},
-            click("#llm-pull-row .srow-acts button"),
+            click("#llm-pull-row .kr-acts button"),
             until(DIALOG_OPEN),
             ev(
                 "[document.querySelector('.dialog-title').textContent, document.querySelector('.dialog-body').textContent, [...document.querySelectorAll('.dialog-actions button')].map((b) => b.textContent), window.__posts]"
@@ -1589,7 +1589,7 @@ LLM_STATES = {
 def test_every_llm_state_passes_the_accessibility_harness(tmp_path, url, state):
     init = setup(None, stub("/api/llm", LLM_STATES[state]))
     report = check_a11y(
-        url + "#llm", tmp_path, ready_js="!!document.querySelector('#s-llm .board')", init=init
+        url + "#llm", tmp_path, ready_js="!!document.querySelector('#s-llm .st-panel')", init=init
     )
     assert report["problems"] == [], report["problems"]
 
@@ -1604,11 +1604,11 @@ def test_the_llm_overlays_and_open_states_pass_axe_in_light_and_dark(tmp_path, u
         [click("#llm-model .lm-card:nth-child(2) [role=radio]"), wait(300)],
         [click("#llm-model .lm-card:nth-child(1) [role=radio]"), wait(300)],
     )
-    steps += axe_both([click(".more-trigger"), wait(400)])
+    steps += axe_both([click(".st-more"), wait(400)])
     steps += axe_both(
         [
             {"op": "eval", "js": setname},
-            click("#llm-pull-row .srow-acts button"),
+            click("#llm-pull-row .kr-acts button"),
             until(DIALOG_OPEN),
         ],
         [key("Escape", "Escape", 27), wait(400)],
@@ -1650,21 +1650,21 @@ def test_no_animation_runs_after_any_llm_action_under_reduced_motion(tmp_path, u
             click("#llm-model .lm-card:nth-child(1) [role=radio]"),
             wait(400),
             none,
-            click(".more-trigger"),
+            click(".st-more"),
             wait(500),
             none,
-            click(".more-trigger"),
+            click(".st-more"),
             wait(500),
             none,
-            click("#llm-model .lm-on .btn-primary"),
+            click("#llm-model .lm-on .k-btn[data-variant=primary]"),
             wait(500),
             none,
             click("#llm-on [role=checkbox]"),
             wait(500),
             none,
-            click("#llm-download .btn-primary"),
+            click("#llm-download .k-btn[data-variant=primary]"),
             wait(300),
-            click("#llm-pull-row .srow-acts button"),
+            click("#llm-pull-row .kr-acts button"),
             until(DIALOG_OPEN),
             none,
             key("Escape", "Escape", 27),

@@ -203,15 +203,15 @@ def cpage(
 
 
 def cb(id) -> str:
-    return f"#connect-apps .cn-t[data-id={id}] > .srow [role=checkbox]"
+    return f"#connect-apps .cn-t[data-id={id}] > .kr-row [role=checkbox]"
 
 
 POSTS = "window.__posts"
 GETS = "window.__urls.filter((u) => u === 'GET /api/connect').length"
-APPS = """[...document.querySelectorAll('#connect-apps .cn-t')].map((r) => { const c = r.querySelector('.srow [role=checkbox]'), d = document.getElementById(c.getAttribute('aria-describedby')), tag = r.querySelector('.cn-tag'), pv = r.querySelector('.cn-nest [role=checkbox]');
-  return { id: r.dataset.id, label: r.querySelector('.srow-head span[id$="-l"]').textContent, input: r.querySelector('.srow input[type=checkbox]').id, checked: c.getAttribute('aria-checked'), disabled: c.getAttribute('aria-disabled'), off: r.hasAttribute('data-off'),
+APPS = """[...document.querySelectorAll('#connect-apps .cn-t')].map((r) => { const c = r.querySelector('.kr-row [role=checkbox]'), d = document.getElementById(c.getAttribute('aria-describedby')), tag = r.querySelector('.cn-tag'), pv = r.querySelector('.cn-nest [role=checkbox]');
+  return { id: r.dataset.id, label: r.querySelector('.kr-head span[id$="-l"]').textContent, input: r.querySelector('.kr-row input[type=checkbox]').id, checked: c.getAttribute('aria-checked'), disabled: c.getAttribute('aria-disabled'), off: r.hasAttribute('data-off'),
     tag: tag && tag.textContent, glyph: tag && [tag.querySelectorAll('circle').length, tag.querySelectorAll('path').length], sub: [...d.querySelectorAll('.block')].map((x) => x.textContent),
-    buttons: [...r.querySelectorAll(':scope > .srow .srow-acts button')].map((b) => b.getAttribute('aria-label') || b.textContent), pv: pv && [pv.getAttribute('aria-checked'), r.querySelector('.cn-nest .srow-head span[id$="-l"]').textContent, r.querySelector('.cn-nest input').id, getComputedStyle(r.querySelector('.cn-nest')).marginLeft] }; })"""
+    buttons: [...r.querySelectorAll(':scope > .kr-row .kr-acts button')].map((b) => b.getAttribute('aria-label') || b.textContent), pv: pv && [pv.getAttribute('aria-checked'), r.querySelector('.cn-nest .kr-head span[id$="-l"]').textContent, r.querySelector('.cn-nest input').id, getComputedStyle(r.querySelector('.cn-nest')).marginLeft] }; })"""
 
 
 # ---- AI apps: one settings row per target ----
@@ -228,15 +228,15 @@ def test_each_app_is_a_row_with_a_box_tags_a_reason_paste_text_and_a_private_row
         connect_payload(),
         [
             ev(APPS),
-            ev("document.querySelector('#connect-apps .board-note').textContent"),
+            ev("document.querySelector('#connect-apps .st-note').textContent"),
             ev(
-                "getComputedStyle(document.querySelector('#connect-apps .board-note .num')).fontVariantNumeric"
+                "getComputedStyle(document.querySelector('#connect-apps .st-note .num')).fontVariantNumeric"
             ),
             ev("document.querySelector('#connect-apps .cn-foot').textContent"),
             ev(
-                "[...document.querySelectorAll('#connect-apps .board-band .btn')].map((b) => [b.textContent, b.className.includes('btn-primary')])"
+                "[...document.querySelectorAll('#connect-apps .st-head .k-btn')].map((b) => [b.textContent, b.dataset.variant === 'primary'])"
             ),
-            ev("document.querySelectorAll('#connect-apps .btn-primary').length"),
+            ev("document.querySelectorAll('#connect-apps .k-btn[data-variant=primary]').length"),
         ],
     )
     clean(out)
@@ -308,8 +308,8 @@ def test_what_this_changes_lists_the_files_and_the_snippet_or_the_commands_and_a
 ):
     steps = []
     for i in ("claude-desktop", "claude-code", "zed"):
-        steps += [click(f"#connect-apps .cn-t[data-id={i}] .more-trigger"), wait(350)]
-    panel = "(i) => { const t = document.querySelector('#connect-apps .cn-t[data-id=' + i + ']'), p = t.querySelector('.cn-panel'); return p && { open: t.querySelector('.more-trigger').getAttribute('aria-expanded'), ps: [...p.querySelectorAll(':scope > p')].map((x) => x.textContent), files: [...p.querySelectorAll('.cn-files li code')].map((x) => x.textContent), pre: [...p.querySelectorAll('.pre pre')].map((x) => x.textContent), copy: [...p.querySelectorAll('.pre button')].map((b) => b.textContent), font: p.querySelector('pre') && getComputedStyle(p.querySelector('pre')).fontFamily }; }"
+        steps += [click(f"#connect-apps .cn-t[data-id={i}] .st-more"), wait(350)]
+    panel = "(i) => { const t = document.querySelector('#connect-apps .cn-t[data-id=' + i + ']'), p = t.querySelector('.cn-panel'); return p && { open: t.querySelector('.st-more').getAttribute('aria-expanded'), ps: [...p.querySelectorAll(':scope > p')].map((x) => x.textContent), files: [...p.querySelectorAll('.cn-files li code')].map((x) => x.textContent), pre: [...p.querySelectorAll('.st-code pre')].map((x) => x.textContent), copy: [...p.querySelectorAll('.st-code button')].map((b) => b.textContent), font: p.querySelector('pre') && getComputedStyle(p.querySelector('pre')).fontFamily }; }"
     out = cpage(
         tmp_path,
         url,
@@ -345,7 +345,7 @@ def test_what_this_changes_lists_the_files_and_the_snippet_or_the_commands_and_a
         connect_payload(vault=False, packs=None, profiles=None, scopes=None),
         [
             ev("document.querySelector('#connect-apps .cn-foot').textContent"),
-            ev("[...document.querySelectorAll('main .board h2')].map((h) => h.textContent)"),
+            ev("[...document.querySelectorAll('main .st-panel h2')].map((h) => h.textContent)"),
         ],
     )
     clean(out)
@@ -398,7 +398,7 @@ def test_apply_posts_the_plan_with_every_box_confirms_the_exact_files_then_runs_
             click("#connect-apps .cn-nest [role=checkbox]"),
             wait(100),
             ev(POSTS),
-            click("#connect-apps .board-band .btn-primary"),
+            click("#connect-apps .st-head .k-btn[data-variant=primary]"),
             until(DIALOG_OPEN),
             ev(
                 "[document.querySelector('.dialog-title').textContent, document.querySelector('.dialog-body .soft').textContent, document.querySelector('.dialog-body .cn-chg').tabIndex, document.activeElement.id, [...document.querySelectorAll('.dialog-body .cn-chg li')].map((l) => [...l.children].map((c) => c.textContent)), [...document.querySelectorAll('.dialog-actions .btn')].map((b) => b.textContent)]"
@@ -413,9 +413,9 @@ def test_apply_posts_the_plan_with_every_box_confirms_the_exact_files_then_runs_
             ev(GETS),
             ev(TOASTS),
             ev("document.querySelector('#connect-last').textContent"),
-            ev("document.querySelector('#connect-last .board-note').textContent"),
+            ev("document.querySelector('#connect-last .st-note').textContent"),
             ev(
-                "(() => { const t = document.querySelector('#connect-apps .cn-t[data-id=claude-desktop] .cn-tag'); return [t.textContent, document.querySelector('.dialog') === null, document.querySelector('#connect-apps .board-note').textContent]; })()"
+                "(() => { const t = document.querySelector('#connect-apps .cn-t[data-id=claude-desktop] .cn-tag'); return [t.textContent, document.querySelector('.dialog') === null, document.querySelector('#connect-apps .st-note').textContent]; })()"
             ),
         ],
         *more,
@@ -472,11 +472,11 @@ def test_apply_with_nothing_to_change_a_failed_plan_cancel_and_the_move_screen_s
         connect_payload(),
         [
             # Cancel and Esc: the plan was asked, nothing applied
-            click("#connect-apps .board-band .btn-primary"),
+            click("#connect-apps .st-head .k-btn[data-variant=primary]"),
             until(DIALOG_OPEN),
             click("#confirm-no"),
             wait(500),
-            click("#connect-apps .board-band .btn-primary"),
+            click("#connect-apps .st-head .k-btn[data-variant=primary]"),
             until(DIALOG_OPEN),
             key("Escape", "Escape", 27),
             wait(500),
@@ -489,7 +489,7 @@ def test_apply_with_nothing_to_change_a_failed_plan_cancel_and_the_move_screen_s
                 "js": "window.__stub['/api/connect/plan'] = {rows: []}; 0",
                 "skip": True,
             },
-            click("#connect-apps .board-band .btn-primary"),
+            click("#connect-apps .st-head .k-btn[data-variant=primary]"),
             wait(500),
             ev(TOASTS),
             # a failed plan is an error toast
@@ -498,7 +498,7 @@ def test_apply_with_nothing_to_change_a_failed_plan_cancel_and_the_move_screen_s
                 "js": "window.__stub['/api/connect/plan'] = " + json.dumps(boom) + "; 0",
                 "skip": True,
             },
-            click("#connect-apps .board-band .btn-primary"),
+            click("#connect-apps .st-head .k-btn[data-variant=primary]"),
             wait(500),
             ev(TOASTS),
             ev("!!document.querySelector('.toast-torn')"),
@@ -508,7 +508,7 @@ def test_apply_with_nothing_to_change_a_failed_plan_cancel_and_the_move_screen_s
                 "js": "window.__stub['/api/connect/plan'] = {move: true}; window.__stub['/api/app/move'] = {ok: true}; 0",
                 "skip": True,
             },
-            click("#connect-apps .board-band .btn-primary"),
+            click("#connect-apps .st-head .k-btn[data-variant=primary]"),
             until(DIALOG_OPEN),
             ev(
                 "[document.querySelector('.dialog-title').textContent, [...document.querySelectorAll('.dialog-body p')].map((p) => p.textContent), document.querySelector('#confirm-ok').textContent]"
@@ -543,7 +543,7 @@ def test_apply_with_nothing_to_change_a_failed_plan_cancel_and_the_move_screen_s
 
 # ---- Undo the last change: a plain confirm that opens on Cancel ----
 
-UNDO_BTN = "#connect-apps .cn-t[data-id=claude-code] > .srow .srow-acts button"
+UNDO_BTN = "#connect-apps .cn-t[data-id=claude-code] > .kr-row .kr-acts button"
 # the last dialog has finished closing: a click on Undo while it closes opens nothing (macOS CI)
 GONE = "!document.querySelector('.dialog')"
 
@@ -638,14 +638,14 @@ def test_the_id_switch_is_one_box_with_its_own_save_that_posts_hide_ids_and_read
         connect_payload(),
         [
             ev(
-                f"[document.querySelector('{box}').getAttribute('aria-checked'), document.querySelector('{box}').closest('.srow').querySelector('.srow-head').textContent, document.querySelector('#connect-see .srow-detail').textContent, document.querySelector('#connect-see input').id, [...document.querySelectorAll('#connect-see .board-band .btn')].map((b) => [b.textContent, b.getAttribute('aria-label'), b.className.includes('btn-primary')])]"
+                f"[document.querySelector('{box}').getAttribute('aria-checked'), document.querySelector('{box}').closest('.kr-row').querySelector('.kr-head').textContent, document.querySelector('#connect-see .kr-detail').textContent, document.querySelector('#connect-see input').id, [...document.querySelectorAll('#connect-see .st-head .k-btn')].map((b) => [b.textContent, b.getAttribute('aria-label'), b.dataset.variant === 'primary'])]"
             ),
             click(box),
             wait(300),
             ev(
                 "[window.__posts.length, !!document.querySelector('#connect-see .saved'), document.querySelector('#connect-see [role=checkbox]').getAttribute('aria-checked')]"
             ),
-            click("#connect-see .board-band .btn-primary"),
+            click("#connect-see .st-head .k-btn[data-variant=primary]"),
             wait(500),
             ev(POSTS),
             ev(TOASTS),
@@ -680,11 +680,11 @@ def test_the_skill_row_opens_and_copies_the_zip_or_links_to_the_download_and_a_s
         ),
         [
             ev(
-                "[...document.querySelectorAll('#connect-skill .srow')].map((r) => ({label: r.querySelector('.srow-label').textContent, val: (r.querySelector('.srow-val') || {}).textContent, detail: r.querySelector('.srow-detail').textContent, buttons: [...r.querySelectorAll('.srow-acts button, .srow-acts a')].map((b) => b.getAttribute('aria-label') || b.textContent), half: r.querySelectorAll('.state path').length, state: (r.querySelector('.state') || {}).textContent}))"
+                "[...document.querySelectorAll('#connect-skill .kr-row')].map((r) => ({label: r.querySelector('.kr-label').textContent, val: (r.querySelector('.kr-val') || {}).textContent, detail: r.querySelector('.kr-detail').textContent, buttons: [...r.querySelectorAll('.kr-acts button, .kr-acts a')].map((b) => b.getAttribute('aria-label') || b.textContent), half: r.querySelectorAll('.k-state path').length, state: (r.querySelector('.k-state') || {}).textContent}))"
             ),
             click("#connect-skill button[aria-label^='Open folder']"),
             wait(200),
-            click("#connect-skill .srow-acts button:nth-of-type(2)"),
+            click("#connect-skill .kr-acts button:nth-of-type(2)"),
             wait(300),
             ev("[window.__posts, window.__copied]"),
         ],
@@ -720,9 +720,9 @@ def test_the_skill_row_opens_and_copies_the_zip_or_links_to_the_download_and_a_s
         connect_payload(skill_zip_found=False),
         [
             ev(
-                "[...document.querySelectorAll('#connect-skill a')].map((a) => [a.textContent, a.getAttribute('href'), a.target, a.rel, a.getAttribute('aria-label'), a.className, !!a.querySelector('svg')])"
+                "[...document.querySelectorAll('#connect-skill a')].map((a) => [a.textContent, a.getAttribute('href'), a.target, a.rel, a.getAttribute('aria-label'), a.dataset.variant, !!a.querySelector('svg')])"
             ),
-            ev("document.querySelectorAll('#connect-skill .srow-val').length"),
+            ev("document.querySelectorAll('#connect-skill .kr-val').length"),
         ],
     )
     clean(out)
@@ -735,7 +735,7 @@ def test_the_skill_row_opens_and_copies_the_zip_or_links_to_the_download_and_a_s
                 "_blank",
                 "noopener noreferrer",
                 "Download keepfold-skill.zip, opens a website",
-                "btn btn-secondary",
+                "secondary",
                 True,
             ]
         ]
@@ -753,10 +753,10 @@ def test_the_skill_row_opens_and_copies_the_zip_or_links_to_the_download_and_a_s
 
 # ---- Context packs ----
 
-PACKS = """[...document.querySelectorAll('#connect-packs .srow')].map((r) => ({ label: r.querySelector('.srow-label').textContent, count: (r.querySelector('.srow-val') || {}).textContent || null, countFont: r.querySelector('.srow-val .num') && getComputedStyle(r.querySelector('.srow-val .num')).fontVariantNumeric,
-  detail: (r.querySelector('.srow-detail').firstElementChild || r.querySelector('.srow-detail')).textContent, stale: (r.querySelector('.cn-stale') || {}).textContent || null,
-  chips: [...r.querySelectorAll('.chips button')].map((b) => [b.textContent, b.getAttribute('aria-pressed')]), group: (r.querySelector('.chips') || {}).ariaLabel || (r.querySelector('.chips') && r.querySelector('.chips').getAttribute('aria-label')),
-  buttons: [...r.querySelectorAll('.srow-acts button')].map((b) => b.textContent), area: !!r.querySelector('textarea') }))"""
+PACKS = """[...document.querySelectorAll('#connect-packs .kr-row')].map((r) => ({ label: r.querySelector('.kr-label').textContent, count: (r.querySelector('.kr-val') || {}).textContent || null, countFont: r.querySelector('.kr-val .num') && getComputedStyle(r.querySelector('.kr-val .num')).fontVariantNumeric,
+  detail: (r.querySelector('.kr-detail').firstElementChild || r.querySelector('.kr-detail')).textContent, stale: (r.querySelector('.cn-stale') || {}).textContent || null,
+  chips: [...r.querySelectorAll('.st-chips button')].map((b) => [b.textContent, b.getAttribute('aria-pressed')]), group: (r.querySelector('.st-chips') || {}).ariaLabel || (r.querySelector('.st-chips') && r.querySelector('.st-chips').getAttribute('aria-label')),
+  buttons: [...r.querySelectorAll('.kr-acts button')].map((b) => b.textContent), area: !!r.querySelector('textarea') }))"""
 GEN = "#connect-packs #pack-general"
 AREA = "(() => { const a = document.querySelector('#pack-general textarea'); return a && [a.readOnly, a.rows, a.value.length, a.selectionStart, a.selectionEnd, a.getAttribute('aria-label'), document.activeElement === a, getComputedStyle(a).fontFamily.includes('mono') || getComputedStyle(a).fontFamily.includes('Consolas')]; })()"
 
@@ -781,7 +781,7 @@ def test_a_pack_row_shows_its_size_chips_one_pressed_at_a_time_the_changed_note_
             ev(
                 "document.querySelector('#pack-general textarea').blur(); document.querySelector('#pack-general textarea').focus(); [document.querySelector('#pack-general textarea').selectionStart, document.querySelector('#pack-general textarea').selectionEnd]"
             ),
-            click(f"{GEN} .chips button:nth-of-type(2)"),
+            click(f"{GEN} .st-chips button:nth-of-type(2)"),
             wait(300),
             ev(PACKS),
         ],
@@ -836,14 +836,14 @@ def test_copy_writes_the_text_tells_the_app_which_pack_and_clears_the_changed_no
         url,
         p,
         [
-            click(f"{GEN} .srow-acts button"),
+            click(f"{GEN} .kr-acts button"),
             wait(500),
             ev(
-                "[window.__copied, window.__posts, !!document.querySelector('#pack-general .cn-stale'), document.querySelector('#pack-general .srow-acts button').textContent]"
+                "[window.__copied, window.__posts, !!document.querySelector('#pack-general .cn-stale'), document.querySelector('#pack-general .kr-acts button').textContent]"
             ),
             # blocked: the box opens, the text is selected and focused, and the toast says which key to press
             ev("window.__clip = 'no'; window.__posts.length = 0; 0"),
-            click(f"{GEN} .srow-acts button"),
+            click(f"{GEN} .kr-acts button"),
             wait(700),
             ev(AREA),
             ev(TOASTS),
@@ -873,7 +873,7 @@ def test_copy_writes_the_text_tells_the_app_which_pack_and_clears_the_changed_no
         tmp_path,
         url,
         p,
-        [ev("window.__clip = 'no'; 0"), click(f"{GEN} .srow-acts button"), wait(600), ev(TOASTS)],
+        [ev("window.__clip = 'no'; 0"), click(f"{GEN} .kr-acts button"), wait(600), ev(TOASTS)],
         "Object.defineProperty(navigator, 'platform', {get: () => 'MacIntel'}); 0",
     )
     clean(mac)
@@ -899,8 +899,8 @@ def test_the_copy_button_turns_to_a_check_and_copied_and_returns_after_1500_ms(t
     the word Copied (announced), and the label comes back when the 1500 ms timer fires. The clock is faked: the page keeps every 1-6 s timer
     and the test fires them in order of their delay until the label returns, and the delay of the one that did must be 1500."""
     clock = "window.__timers = []; const st = window.setTimeout.bind(window); window.setTimeout = (f, ms, ...a) => { if (ms >= 1000 && ms <= 6000) { window.__timers.push([f, ms]); return -1; } return st(f, ms, ...a); }; 0"
-    btn = "#connect-apps .cn-t[data-id=claude-desktop] .srow-acts .btn"
-    face = f"(() => {{ const b = document.querySelector('{btn}'); return [b.textContent, !!b.querySelector('svg:not(.btn-busy)'), (document.getElementById('announce') || {{}}).textContent || '']; }})()"
+    btn = "#connect-apps .cn-t[data-id=claude-desktop] .kr-acts .k-btn"
+    face = f"(() => {{ const b = document.querySelector('{btn}'); return [b.textContent, !!b.querySelector('svg:not(.st-busy)'), (document.getElementById('announce') || {{}}).textContent || '']; }})()"
     out = cpage(
         tmp_path,
         url,
@@ -966,7 +966,7 @@ def test_agent_profiles_are_a_table_with_row_and_column_headers_and_every_box_po
             ev(
                 "[...document.querySelectorAll('#connect-profiles .cn-foot')].map((p) => p.textContent)"
             ),
-            ev("document.querySelector('#connect-profiles .board-note').textContent"),
+            ev("document.querySelector('#connect-profiles .st-note').textContent"),
         ],
     )
     clean(out)
@@ -1122,14 +1122,14 @@ def test_everything_the_server_says_is_text_a_hostile_name_file_snippet_note_pac
         url,
         p,
         [
-            click("#connect-apps .more-trigger"),
+            click("#connect-apps .st-more"),
             wait(350),
             click(f"{GEN} .cn-text-trigger"),
             wait(350),
-            click("#connect-apps .srow-acts button:last-of-type"),
+            click("#connect-apps .kr-acts button:last-of-type"),
             until(DIALOG_OPEN),
             ev(
-                "[document.querySelectorAll('main img, .dialog img').length, [...document.querySelectorAll('main a[href]')].map((a) => a.getAttribute('href')), typeof window.x, document.querySelector('#connect-apps .srow-head span[id$=\"-l\"]').textContent, document.querySelector('#connect-apps .cn-panel pre').textContent, document.querySelector('#pack-general textarea').value, document.querySelector('.dialog .cn-chg').textContent.includes('<img src=x'), [...document.querySelectorAll('#connect-profiles tbody th')].map((t) => t.firstChild.textContent), document.querySelectorAll('main [onerror]').length]"
+                "[document.querySelectorAll('main img, .dialog img').length, [...document.querySelectorAll('main .body a[href]')].map((a) => a.getAttribute('href')), typeof window.x, document.querySelector('#connect-apps .kr-head span[id$=\"-l\"]').textContent, document.querySelector('#connect-apps .cn-panel pre').textContent, document.querySelector('#pack-general textarea').value, document.querySelector('.dialog .cn-chg').textContent.includes('<img src=x'), [...document.querySelectorAll('#connect-profiles tbody th')].map((t) => t.firstChild.textContent), document.querySelectorAll('main [onerror]').length]"
             ),
         ],
         ready="!!document.querySelector('#connect-apps')",
@@ -1185,14 +1185,14 @@ def test_the_connect_overlays_and_open_folds_pass_axe_in_light_and_dark_at_both_
 
     steps = [{"op": "eval", "js": AXE.read_text(encoding="utf-8"), "skip": True}]
     folds = [
-        click("#connect-apps .cn-t[data-id=claude-code] .more-trigger"),
+        click("#connect-apps .cn-t[data-id=claude-code] .st-more"),
         click(f"{GEN} .cn-text-trigger"),
         wait(500),
     ]
     steps += axe_both([wait(300)]) + axe_both(folds)
     steps += axe_both(
         [
-            click("#connect-apps .board-band .btn-primary"),
+            click("#connect-apps .st-head .k-btn[data-variant=primary]"),
             until(DIALOG_OPEN),
         ],
         [key("Escape", "Escape", 27), wait(500)],
@@ -1209,7 +1209,7 @@ def test_the_connect_overlays_and_open_folds_pass_axe_in_light_and_dark_at_both_
         + axe_both(folds[:1])
         + axe_both(
             [
-                click("#connect-apps .board-band .btn-primary"),
+                click("#connect-apps .st-head .k-btn[data-variant=primary]"),
                 until(DIALOG_OPEN),
             ],
             [key("Escape", "Escape", 27), wait(500)],
@@ -1255,10 +1255,10 @@ def test_no_animation_runs_after_any_connect_action_under_reduced_motion(tmp_pat
             click(cb("claude-code")),
             wait(300),
             none,
-            click("#connect-apps .cn-t[data-id=claude-code] .more-trigger"),
+            click("#connect-apps .cn-t[data-id=claude-code] .st-more"),
             wait(500),
             none,
-            click("#connect-apps .board-band .btn-primary"),
+            click("#connect-apps .st-head .k-btn[data-variant=primary]"),
             until(DIALOG_OPEN),
             none,
             click("#confirm-ok"),
@@ -1271,13 +1271,13 @@ def test_no_animation_runs_after_any_connect_action_under_reduced_motion(tmp_pat
             key("Escape", "Escape", 27),
             wait(500),
             none,
-            click(f"{GEN} .chips button:nth-of-type(2)"),
+            click(f"{GEN} .st-chips button:nth-of-type(2)"),
             wait(300),
             none,
             click(f"{GEN} .cn-text-trigger"),
             wait(500),
             none,
-            click(f"{GEN} .srow-acts button"),
+            click(f"{GEN} .kr-acts button"),
             wait(500),
             none,
             click("#connect-profiles [role=checkbox]"),
@@ -1309,7 +1309,7 @@ def test_the_page_against_the_real_server(tmp_path, url, live):
             READY,
             until("!!document.querySelector('#connect-apps')", 20000),
             wait(300),
-            ev("[...document.querySelectorAll('main .board h2')].map((h) => h.textContent)"),
+            ev("[...document.querySelectorAll('main .st-panel h2')].map((h) => h.textContent)"),
             ev("document.querySelectorAll('#connect-apps .cn-t').length"),
             ev("document.querySelectorAll('#connect-apps .cn-t [role=checkbox]').length"),
         ],
@@ -1418,15 +1418,15 @@ def test_screenshots(tmp_path, url):
     modes(
         "changes-open",
         [
-            click("#connect-apps .cn-t[data-id=claude-code] .more-trigger"),
-            click("#connect-apps .cn-t[data-id=claude-desktop] .more-trigger"),
+            click("#connect-apps .cn-t[data-id=claude-code] .st-more"),
+            click("#connect-apps .cn-t[data-id=claude-desktop] .st-more"),
             click(f"{GEN} .cn-text-trigger"),
             wait(400),
         ],
         connect_payload(),
     )
     dlg = [
-        click("#connect-apps .board-band .btn-primary"),
+        click("#connect-apps .st-head .k-btn[data-variant=primary]"),
         until(DIALOG_OPEN),
     ]
     modes(
@@ -1444,7 +1444,7 @@ def test_screenshots(tmp_path, url):
         widths=[(1440, 900), (375, 800)],
         close=[key("Escape", "Escape", 27), wait(500)],
     )
-    toast = [click(f"{GEN} .srow-acts button"), wait(600)]
+    toast = [click(f"{GEN} .kr-acts button"), wait(600)]
     modes(
         "copy-blocked",
         [{"op": "eval", "js": "window.__clip = 'no'; 0", "skip": True}] + toast,

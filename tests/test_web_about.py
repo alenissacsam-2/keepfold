@@ -54,7 +54,12 @@ BIZ = {"edition": "business", "installed": True, "join": False, "choice": None, 
 READY_A = "!!document.querySelector('#s-about [data-state=ready]')"
 READY_B = "!!document.querySelector('#s-business [data-state=ready]')"
 BOARDS = "[...document.querySelectorAll('main h2')].map((h) => h.textContent)"
-RAIL = "[...document.querySelectorAll('.rail a')].map((a) => a.textContent.trim())"
+# the pages the Vault & Settings home lists (Business only for the business edition), read from there and back to About you
+RAIL = (
+    "(async () => { location.hash = '#settings'; await new Promise((r) => setTimeout(r, 900));"
+    " const names = [...document.querySelectorAll('.sh-title')].map((e) => e.textContent.trim());"
+    " location.hash = '#settings/about'; await new Promise((r) => setTimeout(r, 900)); return names; })()"
+)
 
 
 # the buttons the page draws as the board's primary: the old `btn lit`
@@ -65,7 +70,7 @@ def chip(text: str) -> dict:
     )
 
 
-LIT = "[...document.querySelectorAll('#s-about .btn-primary')].map((b) => b.textContent)"
+LIT = "[...document.querySelectorAll('#s-about .k-btn[data-variant=primary]')].map((b) => b.textContent)"
 
 
 def setup(about=None, **routes) -> list[str]:
@@ -116,7 +121,7 @@ def test_about_you_saves_are_quiet_until_their_board_has_edits(tmp_path, url):
         [
             ev(BOARDS),
             ev(
-                "[...document.querySelectorAll('#s-about .board-band button, #s-about .srow-acts button')].map((b) => [b.textContent, b.className.replace(/ ?abt-save/, '')])"
+                "[...document.querySelectorAll('#s-about .st-head button, #s-about .kr-acts button')].map((b) => [b.textContent, b.dataset.variant])"
             ),
             ev(LIT),
             click("#about-pick-learning"),
@@ -168,10 +173,10 @@ def test_about_you_saves_are_quiet_until_their_board_has_edits(tmp_path, url):
         "Starter playbooks",
     ]
     assert buttons == [
-        ["Save", "btn btn-quiet"],
-        ["Save picks", "btn btn-quiet"],
-        ["Add goal", "btn btn-secondary"],
-        ["Copy ticked playbooks", "btn btn-secondary"],
+        ["Save", "ghost"],
+        ["Save picks", "ghost"],
+        ["Add goal", "secondary"],
+        ["Copy ticked playbooks", "secondary"],
     ]
     assert load == [] and pick == ["Save picks"] and unpick == []
     assert radios == [
@@ -206,21 +211,21 @@ def test_saving_a_new_edition_shows_and_hides_the_rail_business_item(tmp_path, u
         [
             ev(RAIL),
             chip("My team or company"),
-            click("#about-edition .board-band button"),
+            click("#about-edition .st-head button"),
             wt("(" + TOASTS + ").includes('Saved. Home changes the next time you open it.')"),
             wait(500),
+            ev(LIT),
             ev(RAIL),
             ev(POSTS),
-            ev(LIT),
             run("window.__stub['/api/about/edition'] = {edition: 'student'}; 0"),
             chip("Studying"),
-            click("#about-edition .board-band button"),
+            click("#about-edition .st-head button"),
             wait(500),
             ev(RAIL),
         ],
     )
     clean(out)
-    before, after, posts, lit, hidden = out["v"]
+    before, lit, after, posts, hidden = out["v"]
     assert "Business" not in before and "Business" in after and "Business" not in hidden
     assert posts == [["/api/about/edition", {"edition": "business"}]] and lit == []
 
@@ -251,7 +256,7 @@ def test_the_picks_save_and_the_goals_edit_retire_and_add(tmp_path, url):
             wt("!document.querySelector('#about-goal-edit')"),
             wait(300),
             ev(
-                "[document.activeElement.textContent, document.activeElement.closest('.srow').textContent]"
+                "[document.activeElement.textContent, document.activeElement.closest('.kr-row').textContent]"
             ),
             press("#about-goals", "Edit"),
             wt("!!document.querySelector('#about-goal-edit')"),
@@ -315,10 +320,10 @@ def test_no_goals_and_note_text_is_only_text(tmp_path, url):
         setup(ABOUT),
         [
             ev(
-                "[document.querySelectorAll('#s-about img, #s-about a, #s-about .srow b b, #s-about .srow-detail b').length, document.querySelector('#about-goals').textContent.includes('<img src=x onerror=alert(1)>')]"
+                "[document.querySelectorAll('#s-about img, #s-about .body a, #s-about .kr-row b b, #s-about .kr-detail b').length, document.querySelector('#about-goals').textContent.includes('<img src=x onerror=alert(1)>')]"
             ),
             ev(
-                "[...document.querySelectorAll('#about-playbooks .srow')].map((r) => [r.querySelector('.srow-label b').textContent, r.querySelector('.srow-detail').textContent])"
+                "[...document.querySelectorAll('#about-playbooks .kr-row')].map((r) => [r.querySelector('.kr-label b').textContent, r.querySelector('.kr-detail').textContent])"
             ),
         ],
     )
@@ -348,12 +353,12 @@ def test_business_not_installed_disables_the_buttons_with_the_first_row_as_their
         url,
         setup(**{"/api/business": NOT_INSTALLED}),
         [
-            ev("[...document.querySelectorAll('#biz-team .srow-label')].map((l) => l.textContent)"),
+            ev("[...document.querySelectorAll('#biz-team .kr-label')].map((l) => l.textContent)"),
             ev(
-                "[...document.querySelectorAll('#biz-team .btn')].map((b) => [b.textContent, b.disabled, b.getAttribute('aria-describedby')])"
+                "[...document.querySelectorAll('#biz-team .k-btn')].map((b) => [b.textContent, b.disabled, b.getAttribute('aria-describedby')])"
             ),
             ev(
-                "document.querySelector('#biz-need .state svg') !== null && document.querySelector('#biz-need .state svg circle:nth-of-type(2)') === null"
+                "document.querySelector('#biz-need .k-state svg') !== null && document.querySelector('#biz-need .k-state svg circle:nth-of-type(2)') === null"
             ),
             ev("document.getElementById('biz-need-d').textContent"),
             ev("document.querySelector('#biz-url')"),
@@ -389,7 +394,7 @@ def test_business_join_is_coming_in_this_release_until_d_join(tmp_path, url):
         setup(),
         [
             ev(
-                "[document.querySelector('#biz-join .srow-detail').textContent, document.querySelectorAll('#biz-join button').length, document.querySelector('#biz-url')]"
+                "[document.querySelector('#biz-join .kr-detail').textContent, document.querySelectorAll('#biz-join button').length, document.querySelector('#biz-url')]"
             ),
             ev(BOARDS),
         ],
@@ -501,7 +506,7 @@ def test_the_chosen_path_shows_the_filled_glyph_and_its_word(tmp_path, url, choi
         setup(**{"/api/business": biz(choice=choice)}),
         [
             ev(
-                "[...document.querySelectorAll('#biz-team .state')].map((s) => [s.closest('.srow').id, s.textContent, s.querySelector('svg circle:nth-of-type(2)') !== null])"
+                "[...document.querySelectorAll('#biz-team .k-state')].map((s) => [s.closest('.kr-row').id, s.textContent, s.querySelector('svg circle:nth-of-type(2)') !== null])"
             ),
             ev("window.__stub; 0"),
         ],
@@ -524,20 +529,11 @@ def test_the_rail_shows_business_only_for_the_business_edition(tmp_path, url, ed
         [
             wait(500),
             ev(RAIL),
-            {"op": "viewport", "w": 600, "h": 800},
-            until("!!document.querySelector('.tabbar')"),
-            click(".tabbar button[aria-haspopup='dialog']"),
-            until("!!document.querySelector('#more-sheet')"),
-            wait(300),
-            ev("[...document.querySelectorAll('#more-sheet a')].map((o) => o.textContent.trim())"),
         ],
         section="business",
     )
     clean(out)
-    rail, select = out["v"][0], out["v"][3]
-    assert ("Business" in rail) == (edition == "business") and ("Business" in select) == (
-        edition == "business"
-    )
+    assert ("Business" in out["v"][0]) == (edition == "business")
 
 
 # ---- accessibility, motion, the source and the shots ----
@@ -564,7 +560,7 @@ def test_every_state_passes_the_accessibility_harness(tmp_path, url, state):
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
 def test_the_goal_editing_row_passes_the_harness(tmp_path, url):
-    go = "document.querySelector('#s-about .srow-acts button').click(); new Promise((r) => setTimeout(r, 300))"
+    go = "document.querySelector('#s-about .kr-acts button').click(); new Promise((r) => setTimeout(r, 300))"
     report = check_a11y(url + "#about", tmp_path, ready_js=READY_A, init=setup(), setup=go)
     assert report["problems"] == [], report["problems"]
 
@@ -591,7 +587,7 @@ def test_under_reduced_motion_no_animation_runs_after_any_action(tmp_path, url):
             chip("My team or company"),
             wait(400),
             none,
-            click("#about-edition .board-band button"),
+            click("#about-edition .st-head button"),
             wt("(" + TOASTS + ").includes('Saved. Home changes the next time you open it.')"),
             wait(500),
             none,
@@ -657,7 +653,7 @@ SHOT_STATES = {
         READY_A,
         "about",
         [
-            click("#s-about .srow-acts button"),
+            click("#s-about .kr-acts button"),
             until("!!document.querySelector('#about-goal-edit')") | {"skip": True},
         ],
     ),

@@ -1,12 +1,15 @@
 import { t } from './i18n';
 import { useLayoutEffect, useRef, type FocusEvent } from 'react';
-import { Board } from './Board';
-import Button from './Button';
+import { Icon } from './kit';
+import { Button, Panel } from './settings/ui';
 import { embedded } from './api';
 import { SCREENS } from './screens';
 import { SKELETONS } from './skeletons';
+import PageSkeleton from './settings/Skeleton';
 import { useSection } from './lifecycle';
-import type { SectionId } from './sections';
+import { ArrowLeft } from 'lucide-react';
+import { show } from './route';
+import { SETTINGS, isSub, type SectionId } from './sections';
 
 // where keyboard focus was inside the body: by id, a radio by name=value, else aria-label or text, and
 // which of the same-named controls (app.js focusKey and put())
@@ -53,9 +56,9 @@ export default function Section({ id }: { id: SectionId }) {
     body = null;
   } else if (entry.error) {
     body = (
-      <Board title={t('Not available')} action={<Button onClick={reload}>{t('Try again')}</Button>}>
+      <Panel title={t('Not available')} action={<Button onClick={reload}>{t('Try again')}</Button>}>
         <p className="pad">{entry.error}</p>
-      </Board>
+      </Panel>
     );
   } else {
     body = (
@@ -69,9 +72,18 @@ export default function Section({ id }: { id: SectionId }) {
           if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) spot.current = null;
         }}
       >
-        {entry.has ? screen(entry.data) : (SKELETONS[id] ?? <Loading />)}
+        {entry.has ? screen(entry.data) : isSub(id) ? <PageSkeleton /> : (SKELETONS[id] ?? <Loading />)}
       </div>
     );
   }
-  return <section id={`s-${id}`}>{body}</section>;
+  return (
+    <section id={`s-${id}`}>
+      {isSub(id) && (
+        <a className="sh-back" href="#settings" onClick={(e) => { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return; e.preventDefault(); show('settings', true); }}>
+          <Icon icon={ArrowLeft} size={16} />{SETTINGS.title}
+        </a>
+      )}
+      {body}
+    </section>
+  );
 }

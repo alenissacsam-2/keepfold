@@ -1,17 +1,9 @@
-import { Checkbox } from '@base-ui/react/checkbox';
 import { Collapsible } from '@base-ui/react/collapsible';
-import { Check, ChevronRight, Download } from 'lucide-react';
+import { ChevronRight, Download } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import DateLabel from '../DateLabel';
-import NewTodayDot from '../NewTodayDot';
-import { State } from '../Board';
-import Button from '../Button';
-import Chips from '../Chips';
-import CopyButton from '../CopyButton';
-import ExtLink from '../ExtLink';
-import Pre from '../Pre';
-import SettingsRow from '../SettingsRow';
-import Torn from '../Torn';
+import { Lit, Button, Choices, CopyButton, ExtLink, Pre, Alert, Panel } from '../settings/ui';
+import { Box, State, Row as SettingsRow } from '../kit';
 import { job, post } from '../actions';
 import { SavedMark, announce, confirmDialog, savePulse, toast, useSaved } from '../feedback';
 import { useMedia } from '../hooks';
@@ -21,7 +13,6 @@ import { t, tn, tr } from '../i18n';
 import { createStore, useStore } from '../store';
 import { dayMonth, heard, same, useCalls, type Call, type Seen } from '../setup/calls';
 import { planThenApply } from '../setup/common';
-import { RCard } from './rcard';
 import './connect.css';
 
 /* R6 Connect AI apps (INVENTORY R6, S-4): AI apps, What cloud AI apps see, Claude Desktop skill, Context packs, Agent profiles.
@@ -69,7 +60,7 @@ function Changes({ rows, lead }: { rows: Change[]; lead?: string }) {
       <ul className="cn-chg" tabIndex={0} aria-label={t('Files')}>
         {rows.map((r, i) => (
           <li key={i}>
-            <span className="cn-op">{r.change === 'error' && <Torn />}{OPS[r.change] ?? r.change}</span>
+            <span className="cn-op">{r.change === 'error' && <Alert />}{OPS[r.change] ?? r.change}</span>
             {r.label && <strong>{r.label}</strong>}
             {r.file && <code className="cn-file">{r.file}</code>}
             {r.detail && <span className="soft">{r.detail}</span>}
@@ -85,12 +76,12 @@ function LastApply() {
   if (!j) return null;
   const r = resultOf(j);
   return (
-    <RCard title={t('Last action: {name}', { name: j.name })} id="connect-last" note={failed(j) ? t('failed') : t('finished')}>
+    <Panel title={t('Last action: {name}', { name: j.name })} id="connect-last" note={failed(j) ? t('failed') : t('finished')}>
       {j.error && <SettingsRow label={t('Failed')} detail={j.error} />}
       {r.cancelled && <SettingsRow label={t('Cancelled')} detail={t('Stopped before it finished; run it again any time.')} />}
       {r.rows && (r.rows.length ? <div className="cn-pad"><Changes rows={r.rows} /></div> : <p className="pad soft">{t('Nothing changed.')}</p>)}
       {desktopChanged(j) && <SettingsRow label={t('Next: restart Claude Desktop')} detail={RESTART_DESKTOP} />}
-    </RCard>
+    </Panel>
   );
 }
 
@@ -149,8 +140,8 @@ function App({ a, d, on, priv, setOn, setPriv }: { a: Target; d: Data; on: boole
         </div>
       )}
       <Collapsible.Root className="cn-what" open={open} onOpenChange={setOpen}>
-        <Collapsible.Trigger className="btn btn-quiet more-trigger" aria-label={t('What this changes: {name}', { name: a.label })}>
-          <ChevronRight className="foldlist-chev" size={16} strokeWidth={1.75} aria-hidden="true" />
+        <Collapsible.Trigger className="st-more" aria-label={t('What this changes: {name}', { name: a.label })}>
+          <ChevronRight className="st-chev" size={16} strokeWidth={1.75} aria-hidden="true" />
           {t('What this changes')}
         </Collapsible.Trigger>
         <Collapsible.Panel>
@@ -198,14 +189,14 @@ function Apps({ d }: { d: Data }) {
     });
   };
   return (
-    <RCard title={t('AI apps')} id="connect-apps" note={<span className="num">{t('{found} found, {on} connected', { found, on })}</span>}
+    <Panel title={t('AI apps')} id="connect-apps" note={<span className="num">{t('{found} found, {on} connected', { found, on })}</span>}
       action={<Button variant="primary" onClick={apply}>{t('Apply…')}</Button>}>
       {rows.map((t) => (
         <App key={t.id} a={t} d={d} on={!!want[t.id]} priv={!!pv[t.id]}
           setOn={(v) => setWant((w) => ({ ...w, [t.id]: v }))} setPriv={(v) => setPv((w) => ({ ...w, [t.id]: v }))} />
       ))}
       <p className="cn-foot">{d.vault ? t('Apply shows the exact files first. Backups are named <file>.keepfold-<date>.bak, next to each file.') : t('Set up a notes folder first (Setup); each entry points at it.')}</p>
-    </RCard>
+    </Panel>
   );
 }
 
@@ -220,17 +211,17 @@ function Seen({ d }: { d: Data }) {
     }
   };
   return (
-    <RCard title={t('What cloud AI apps see')} id="connect-see" action={<Button variant="primary" aria-label={t('Save: What cloud AI apps see')} onClick={save}>{t('Save')}</Button>}>
+    <Panel title={t('What cloud AI apps see')} id="connect-see" action={<Button variant="primary" aria-label={t('Save: What cloud AI apps see')} onClick={save}>{t('Save')}</Button>}>
       <SettingsRow label={t('Hide ID numbers from cloud AI apps')} check={{ id: 'c-ids', checked: ids, quiet: true, onChange: setIds }}
         detail={t('On (the default): Aadhaar, PAN, passport and card numbers are replaced with a note before Claude, ChatGPT, Gemini or any other cloud AI app gets your pages. Your notes folder and your local model keep the full numbers.')} />
-    </RCard>
+    </Panel>
   );
 }
 
 /* ---- Claude Desktop skill ---- */
 function Skill({ d }: { d: Data }) {
   return (
-    <RCard title={t('Claude Desktop skill')} id="connect-skill">
+    <Panel title={t('Claude Desktop skill')} id="connect-skill">
       <SettingsRow label={<span data-user-content>keepfold-skill.zip</span>} value={d.skill_zip_found ? <code>{d.skill_zip}</code> : undefined} detail={SKILL_HOW}
         actions={d.skill_zip_found ? (
           <>
@@ -238,13 +229,13 @@ function Skill({ d }: { d: Data }) {
             <CopyButton text={() => d.skill_zip} fail={t('Copy failed; select the path and copy it.')} />
           </>
         ) : /^https?:\/\//i.test(d.skill_url ?? '') ? (
-          <a className="btn btn-secondary" href={d.skill_url} target="_blank" rel="noopener noreferrer" aria-label={t('Download {file}, opens a website', { file: 'keepfold-skill.zip' })}>
+          <a className="k-btn" data-sm data-variant="secondary" href={d.skill_url} target="_blank" rel="noopener noreferrer" aria-label={t('Download {file}, opens a website', { file: 'keepfold-skill.zip' })}>
             {t('Download {file}', { file: 'keepfold-skill.zip' })}
             <Download size={14} strokeWidth={1.75} aria-hidden="true" />
           </a>
         ) : undefined} />
       {(d.skill_stale ?? []).map((m, i) => <SettingsRow key={i} state={<State s="warn" />} label={t('A skill copy is older than this Keepfold')} detail={m} />)}
-    </RCard>
+    </Panel>
   );
 }
 
@@ -282,15 +273,15 @@ function PackRow({ p }: { p: Pack }) {
         <>
           <span className="block">{t('Your pinned core, then your {what}. Paste it at the start of a chat. Private pages are never in it.', { what: PACK_PREFS[p.id] ?? (p.id === 'general' ? t('preferences') : t('{name} preferences', { name: name.toLowerCase() })) })}</span>
           {changed && <span className="cn-stale"><span className="cn-dot" aria-hidden="true" />{t('Changed since your last copy')}</span>}
-          <Chips kind="many" label={t('{name} pack size', { name })} options={p.sizes.map((s) => ({ value: String(s.chars), label: sizeLabel(s) }))}
+          <Choices kind="many" label={t('{name} pack size', { name })} options={p.sizes.map((s) => ({ value: String(s.chars), label: sizeLabel(s) }))}
             value={[String(cur.chars)]} onToggle={(v) => setChars(Number(v))} />
           <Collapsible.Root className="cn-what" open={open} onOpenChange={setOpen}>
-            <Collapsible.Trigger className="btn btn-quiet more-trigger cn-text-trigger">
-              <ChevronRight className="foldlist-chev" size={16} strokeWidth={1.75} aria-hidden="true" />
+            <Collapsible.Trigger className="st-more cn-text-trigger">
+              <ChevronRight className="st-chev" size={16} strokeWidth={1.75} aria-hidden="true" />
               {t('Show the text')}
             </Collapsible.Trigger>
             <Collapsible.Panel>
-              <textarea ref={area} className="inset mono cn-area" readOnly rows={12} value={cur.text} aria-label={t('{name} pack text', { name })} onFocus={(e) => e.currentTarget.select()} />
+              <textarea ref={area} className="st-well" readOnly rows={12} value={cur.text} aria-label={t('{name} pack text', { name })} onFocus={(e) => e.currentTarget.select()} />
             </Collapsible.Panel>
           </Collapsible.Root>
         </>
@@ -315,14 +306,12 @@ function PBox({ id, label, text, checked, change }: { id: string; label: string;
   useEffect(() => setOn(checked), [checked]);
   return (
     <label className="cn-pbox" ref={ref}>
-      <Checkbox.Root id={id} className="cb" checked={on} aria-label={label}
-        onCheckedChange={async (n) => {
+      <Box id={id} checked={on} aria-label={label}
+        onChange={async (n) => {
           setOn(n);
           if (await change(n)) save(ref.current);
           else setOn(!n);
-        }}>
-        <Checkbox.Indicator className="cb-i"><Check size={14} strokeWidth={2.5} aria-hidden="true" /></Checkbox.Indicator>
-      </Checkbox.Root>
+        }} />
       {text && <span>{text}</span>}
       <SavedMark on={saved} />
     </label>
@@ -361,7 +350,7 @@ function Profiles({ profiles, scopes }: { profiles: Prof; scopes: string[] }) {
     <PBox id={`pf-${l.key}-${s}`} label={t('{rule}: {scope}', { rule: l.title, scope: scopeName(s) })} text={text} checked={l.list.includes(s)} change={change(l.key, s)} />
   );
   return (
-    <RCard title={t('Agent profiles')} id="connect-profiles" note={t('what each AI app may read')}>
+    <Panel title={t('Agent profiles')} id="connect-profiles" note={t('what each AI app may read')}>
       {wide ? (
         <div className="cn-tbl" role="region" aria-label={t('Agent profiles table')} tabIndex={0}>
           <table>
@@ -391,7 +380,7 @@ function Profiles({ profiles, scopes }: { profiles: Prof; scopes: string[] }) {
       ))}
       <p className="cn-foot">{t('core: your pinned lines. projects: your project pages. learning: also the teaching contract. Each other scope: that section of your preferences. personal: your profile, goals, journal, people and past chats.')}</p>
       <p className="cn-foot">{t('Private pages never go to an AI app over MCP, under any profile.')}</p>
-    </RCard>
+    </Panel>
   );
 }
 
@@ -405,7 +394,7 @@ function Ledger({ d, seen }: { d: Data; seen: Seen[] | null }) {
   const blocked = !d.vault;
   const connect = (t: Target) => planThenApply({ [t.id]: true }, () => job('/api/connect/apply', { want: { [t.id]: true } }));
   return (
-    <RCard title={t('Borrowed this week')} id="connect-ledger" note={t('{from} to {to}', { from: dayMonth(now - 6 * 86400e3), to: dayMonth(now) })}>
+    <Panel title={t('Borrowed this week')} id="connect-ledger" note={t('{from} to {to}', { from: dayMonth(now - 6 * 86400e3), to: dayMonth(now) })}>
       {!rows.length ? (
         <p className="pad soft">
           {tr('No AI app was found on this computer. {link}, or paste Keepfold into an agent below.', { link: <ExtLink href="https://claude.ai/download" name={t('Get Claude Desktop, opens a website')}>{t('Get Claude Desktop')}</ExtLink> })}
@@ -440,7 +429,7 @@ function Ledger({ d, seen }: { d: Data; seen: Seen[] | null }) {
       )}
       {blocked && rows.length > 0 && <p className="pad soft" id="cn-need">{t('Set up a notes folder first (Setup); each entry points at it.')}</p>}
       {rows.some((r) => r.t.connected) && !total && seen && <p className="pad soft">{t('No app has borrowed a card yet. Ask a connected app anything and its first call shows here.')}</p>}
-    </RCard>
+    </Panel>
   );
 }
 
@@ -458,17 +447,17 @@ function PasteCard({ d, seen }: { d: Data; seen: Seen[] | null }) {
   }, [gotTs]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!d.instructions) return null;
   return (
-    <RCard title={t('Paste this into your agent')} id="connect-paste">
+    <Panel title={t('Paste this into your agent')} id="connect-paste">
       <p className="pad soft">{t('For an agent Keepfold cannot set up by file: paste this into it once, and it reads Keepfold in every chat.')}</p>
       <div className="cn-paste inset" ref={ref}>
         <pre data-user-content tabIndex={0} aria-label={t('Instructions for your agent')}>{d.instructions}</pre>
         <CopyButton label={t('Copy for your agent')} variant="primary" text={() => d.instructions} fail={COPY_FAIL} onDone={() => setSince(Date.now())} />
       </div>
       <div role="status" className="cn-watch">
-        {got ? <NewTodayDot on="paper">{t('{client} connected. {heard}', { client: got.client, heard: heard(got) })}</NewTodayDot>
+        {got ? <Lit>{t('{client} connected. {heard}', { client: got.client, heard: heard(got) })}</Lit>
           : since !== null ? <p className="soft">{t('Waiting for your agent’s first call. Paste it into the agent, then ask it anything.')}</p> : null}
       </div>
-    </RCard>
+    </Panel>
   );
 }
 
@@ -482,9 +471,9 @@ function Connect({ d }: { d: Data }) {
       <Seen d={d} />
       <Skill d={d} />
       {d.packs && (
-        <RCard title={t('Context packs')} id="connect-packs" note={t('for ChatGPT, Gemini and other web chats')}>
+        <Panel title={t('Context packs')} id="connect-packs" note={t('for ChatGPT, Gemini and other web chats')}>
           {d.packs.map((p) => <PackRow key={p.id} p={p} />)}
-        </RCard>
+        </Panel>
       )}
       {d.profiles && <Profiles profiles={d.profiles} scopes={d.scopes ?? []} />}
       <LastApply />
