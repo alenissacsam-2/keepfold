@@ -185,3 +185,8 @@
 {"id": "h-doi-03", "q": "ब्याह च पाने आस्तै केह् सिआना ऐ", "lang": "doi", "script": "deva", "type": "topic", "rel": {"n-doi-008": 2}}
 {"id": "h-doi-04", "q": "भौतिकी दे प्रैक्टिकल च केह् लेई जाना ऐ", "lang": "doi", "script": "deva", "type": "topic", "rel": {"n-doi-001": 2}}
 {"id": "h-doi-05", "q": "मोबाइल कन्नै पढ़ाई च मन कियां लग्गे", "lang": "doi", "script": "deva", "type": "topic", "rel": {"c-doi-003": 2}}
+{"id": "h-brx-01", "q": "गांआव बिजली माबोरै गायो", "lang": "brx", "script": "deva", "type": "topic", "rel": {"n-brx-009": 2}}
+{"id": "h-brx-02", "q": "कलेजनि क्रिकेट म्याच बेयो सानआव", "lang": "brx", "script": "deva", "type": "topic", "rel": {"n-brx-010": 2}}
+{"id": "h-brx-03", "q": "बियाहआव माबोरै कुर्ता सिनो", "lang": "brx", "script": "deva", "type": "topic", "rel": {"n-brx-008": 2}}
+{"id": "h-brx-04", "q": "प्रैक्टिकलआव माबोरै लानो", "lang": "brx", "script": "deva", "type": "topic", "rel": {"n-brx-001": 2}}
+{"id": "h-brx-05", "q": "मोबाइलजों फरायनायाव गोजोन माबोरै", "lang": "brx", "script": "deva", "type": "topic", "rel": {"c-brx-003": 2}}

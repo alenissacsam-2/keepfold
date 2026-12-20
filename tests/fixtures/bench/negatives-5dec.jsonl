@@ -142,3 +142,7 @@
 {"id": "neg-doi-02", "q": "कोचिंग दी फीस वापस कियां मिलग", "lang": "doi", "script": "deva", "type": "adversarial", "rel": {}}
 {"id": "neg-doi-03", "q": "छात्रवृत्ति दा पैसा बैंक च कदूं औग", "lang": "doi", "script": "deva", "type": "adversarial", "rel": {}}
 {"id": "neg-doi-04", "q": "लाइब्रेरी कार्ड कुसलै बनदा ऐ", "lang": "doi", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-brx-01", "q": "हस्टेलनि मेसआव ङा बेयो सानआव सिद्ध जादों", "lang": "brx", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-brx-02", "q": "कोचिंगनि फीस फिरता माबोरै मोनो", "lang": "brx", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-brx-03", "q": "छात्रवृत्तिनि थाका बैंकआव माबोरै जायो", "lang": "brx", "script": "deva", "type": "adversarial", "rel": {}}
+{"id": "neg-brx-04", "q": "पुस्तकालयनि कार्ड माबोरै जायो", "lang": "brx", "script": "deva", "type": "adversarial", "rel": {}}
