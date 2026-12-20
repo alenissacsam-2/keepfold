@@ -1,0 +1,34 @@
+import { t } from '../../i18n';
+import { SHOWN, inOrder, type Need } from './needsQueue';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// The yes or no questions of the review view (GET /api/review), each with the calls Needs you itself makes for it (makers.tsx).
+
+// the shown text of a line, as plain words: a markdown link or image keeps its label only (never a link on Home)
+export const plainLine = (s: unknown) => String(s ?? '').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').trim();
+
+/** The questions of "Today's 5" that a yes or no answers; any other kind of card (two lines that conflict, a line that steers an AI)
+ *  is answered in Needs you. At most SHOWN, the ones in `later` last. */
+export function needsQueue(view: any, later: string[] = []): Need[] {
+  const find = (rows: any[] | undefined, key: string) => (rows || []).find((r) => r.key === key);
+  const make: Record<string, (x: any, id: string) => Need> = {
+    pending: (x, id) => ({ id, kind: t('Waiting for your approval'), text: plainLine(x.text),
+      yes: { path: '/api/review/approve', body: { key: x.key }, said: t('Approved.') },
+      no: { path: '/api/review/dismiss', body: { key: x.key }, said: t('Dismissed. It will not be suggested again.') } }),
+    rule: (x, id) => ({ id, kind: t('Corrections you repeat'), text: t('You told {count} chats: {text}', { count: String(x.chats), text: plainLine(x.text) }),
+      yes: { path: '/api/review/rule/approve', body: { key: x.key }, said: x.page === 'core' ? t('Added to your core lines.') : t('Added to your preferences.') },
+      no: { path: '/api/review/rule/dismiss', body: { key: x.key }, said: t('Dismissed. It will not be suggested again.') } }),
+    goal: (x, id) => ({ id, kind: t('Still your goal?'), text: plainLine(x.text),
+      yes: { path: '/api/review/still', body: { id: x.id }, said: t('Kept.') },
+      no: { path: '/api/review/retire', body: { id: x.id }, said: t('Retired.') } }),
+    outside: (x, id) => ({ id, kind: t('Changed outside Keepfold: keep? me/{page}', { page: x.page }), text: plainLine(x.text),
+      yes: { path: '/api/review/outside/keep', body: { key: x.key }, said: t('Kept. AI apps get the line from now on.') },
+      no: { path: '/api/review/outside/remove', body: { key: x.key }, said: t('Removed. AI apps do not get it.') } }),
+  };
+  const rows: Record<string, any[] | undefined> = { pending: view?.pending, rule: view?.rules, goal: view?.stale, outside: view?.outside };
+  const all = ((view?.today as any[]) || []).flatMap((c) => {
+    const x = make[c.type] && find(rows[c.type], c.key);
+    return x ? [make[c.type](x, `${c.type}:${c.key}`)] : [];
+  });
+  return inOrder(all.slice(0, SHOWN), later);
+}
