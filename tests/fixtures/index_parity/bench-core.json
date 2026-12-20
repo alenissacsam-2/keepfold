@@ -43,6 +43,7 @@
 "cover-phon:innale njan enthokke kandu": [],
 "cover-phon:internship certificate mail la eppadi ketkanum": [],
 "cover-phon:jarime dirkarde ketabkhane markazi chand hast": [],
+"cover-phon:karachi khan hyderabad jee bus jo bhado kitro aahe": [],
 "cover-phon:kit chakar phteas kanit vithyea chun thngai chan": [],
 "cover-phon:kottu hadaddi bittara kiyak kadala dammada": [],
 "cover-phon:library book return korar last date kobe": [],
@@ -72,6 +73,7 @@
 "cover-phon:semester padikkan ulla timetable": [],
 "cover-phon:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "cover-phon:siapa yang sapu halaman hari Senin": [],
+"cover-phon:srinagar peth jammu tam bus kiraya": [],
 "cover-phon:teaching amma to video call": [],
 "cover-phon:the latest biryani video I watched": [],
 "cover-phon:things to check before signing a rental agreement": [],
@@ -84,12 +86,16 @@
 "cover-phon:when is the physics lab viva": [],
 "cover-phon:xe đạp công cộng của trường tính phí thế nào": [],
 "cover-phon:zebra": [],
+"cover-phon:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو": [],
 "cover-phon:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "cover-phon:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
+"cover-phon:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن": [],
 "cover-phon:تھریڈ اور پروسیس میں کیا فرق ہے": [],
 "cover-phon:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
 "cover-phon:قورمهسبزی را چطور سرخ کنم": [],
 "cover-phon:كم أجرة الباص إلى الجامعة في عمّان": [],
+"cover-phon:لئبريري جو ڪتاب دير سان موٽائڻ تي جرمانو ڪيترو آهي": [],
+"cover-phon:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ": [],
 "cover-phon:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "cover-phon:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
 "cover-phon:अंग्रेजी बाजबा मे संकोच कोना दूर करी": [],
@@ -198,6 +204,7 @@
 "cover:innale njan enthokke kandu": [],
 "cover:internship certificate mail la eppadi ketkanum": [],
 "cover:jarime dirkarde ketabkhane markazi chand hast": [],
+"cover:karachi khan hyderabad jee bus jo bhado kitro aahe": [],
 "cover:kit chakar phteas kanit vithyea chun thngai chan": [],
 "cover:kottu hadaddi bittara kiyak kadala dammada": [],
 "cover:library book return korar last date kobe": [],
@@ -227,6 +234,7 @@
 "cover:semester padikkan ulla timetable": [],
 "cover:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "cover:siapa yang sapu halaman hari Senin": [],
+"cover:srinagar peth jammu tam bus kiraya": [],
 "cover:teaching amma to video call": [],
 "cover:the latest biryani video I watched": [],
 "cover:things to check before signing a rental agreement": [],
@@ -239,12 +247,16 @@
 "cover:when is the physics lab viva": [],
 "cover:xe đạp công cộng của trường tính phí thế nào": [],
 "cover:zebra": [],
+"cover:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو": [],
 "cover:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "cover:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
+"cover:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن": [],
 "cover:تھریڈ اور پروسیس میں کیا فرق ہے": [],
 "cover:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
 "cover:قورمهسبزی را چطور سرخ کنم": [],
 "cover:كم أجرة الباص إلى الجامعة في عمّان": [],
+"cover:لئبريري جو ڪتاب دير سان موٽائڻ تي جرمانو ڪيترو آهي": [],
+"cover:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ": [],
 "cover:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "cover:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
 "cover:अंग्रेजी बाजबा मे संकोच कोना दूर करी": [],
@@ -324,16 +336,17 @@
 "edges:c-id-001": [],
 "edges:c-km-004": [],
 "edges:c-kok-003": [],
-"edges:c-ml-002": [],
-"edges:c-ml-009": [],
-"edges:c-mr-001": [],
-"edges:c-my-004": [],
-"edges:c-or-003": [],
-"edges:c-si-002": [],
-"edges:c-ta-001": [],
-"edges:c-te-004": [],
-"edges:c-ur-003": [],
-"edges:c-zh-002": [],
+"edges:c-mai-002": [],
+"edges:c-ml-005": [],
+"edges:c-ml-012": [],
+"edges:c-mr-004": [],
+"edges:c-ne-003": [],
+"edges:c-pa-002": [],
+"edges:c-si-001": [],
+"edges:c-sw-004": [],
+"edges:c-te-003": [],
+"edges:c-ur-002": [],
+"edges:c-zh-001": [],
 "edges:health": [],
 "edges:hush": [],
 "edges:hush-c1": [],
@@ -341,88 +354,92 @@
 "edges:hush.slip": [],
 "edges:hush.sub": [],
 "edges:links-to-me": [],
-"edges:n-ar-003": [],
-"edges:n-ar-010": [],
-"edges:n-ar-017": [],
-"edges:n-as-006": [],
-"edges:n-as-013": [],
-"edges:n-bho-002": [],
-"edges:n-bho-009": [],
-"edges:n-bho-016": [],
-"edges:n-bn-007": [],
-"edges:n-bn-014": [],
-"edges:n-en-003": [],
-"edges:n-en-010": [],
-"edges:n-en-017": [],
-"edges:n-en-024": [],
-"edges:n-en-031": [],
-"edges:n-en-038": [],
-"edges:n-en-045": [],
-"edges:n-en-052": [],
-"edges:n-en-059": [],
-"edges:n-en-id-01": [],
-"edges:n-en-pa-01": [],
-"edges:n-en-vi-01": [],
-"edges:n-fa-007": [],
-"edges:n-fa-014": [],
-"edges:n-gu-005": [],
-"edges:n-gu-012": [],
-"edges:n-hi-001": [],
-"edges:n-hi-008": [],
-"edges:n-hi-015": [],
-"edges:n-hi-022": [],
-"edges:n-hi-029": [],
-"edges:n-hi-ur-02": [],
-"edges:n-id-007": [],
-"edges:n-id-014": [],
-"edges:n-id-aff-005": [],
-"edges:n-km-002": [],
-"edges:n-km-009": [],
-"edges:n-km-016": [],
-"edges:n-kn-007": [],
-"edges:n-kn-014": [],
-"edges:n-kok-003": [],
-"edges:n-kok-010": [],
-"edges:n-mai-001": [],
-"edges:n-mai-008": [],
-"edges:n-mai-015": [],
-"edges:n-ml-006": [],
-"edges:n-ml-013": [],
-"edges:n-ml-020": [],
-"edges:n-ml-027": [],
-"edges:n-mr-004": [],
-"edges:n-mr-011": [],
-"edges:n-mr-r02": [],
-"edges:n-my-007": [],
-"edges:n-my-014": [],
-"edges:n-ne-005": [],
-"edges:n-ne-012": [],
-"edges:n-or-001": [],
-"edges:n-or-008": [],
-"edges:n-or-015": [],
-"edges:n-pa-004": [],
-"edges:n-pa-011": [],
-"edges:n-pa-r02": [],
-"edges:n-si-007": [],
-"edges:n-si-014": [],
-"edges:n-sw-005": [],
-"edges:n-sw-012": [],
-"edges:n-ta-003": [],
-"edges:n-ta-010": [],
-"edges:n-ta-r01": [],
-"edges:n-te-006": [],
-"edges:n-te-013": [],
-"edges:n-th-002": [],
-"edges:n-th-009": [],
-"edges:n-th-016": [],
-"edges:n-ur-007": [],
-"edges:n-ur-014": [],
-"edges:n-vi-001": [],
-"edges:n-vi-008": [],
-"edges:n-vi-015": [],
-"edges:n-zh-006": [],
-"edges:n-zh-013": [],
-"edges:n-zh-020": [],
+"edges:n-ar-002": [],
+"edges:n-ar-009": [],
+"edges:n-ar-016": [],
+"edges:n-as-005": [],
+"edges:n-as-012": [],
+"edges:n-bho-001": [],
+"edges:n-bho-008": [],
+"edges:n-bho-015": [],
+"edges:n-bn-006": [],
+"edges:n-bn-013": [],
+"edges:n-en-002": [],
+"edges:n-en-009": [],
+"edges:n-en-016": [],
+"edges:n-en-023": [],
+"edges:n-en-030": [],
+"edges:n-en-037": [],
+"edges:n-en-044": [],
+"edges:n-en-051": [],
+"edges:n-en-058": [],
+"edges:n-en-gu-01": [],
+"edges:n-en-or-01": [],
+"edges:n-en-ur-01": [],
+"edges:n-fa-006": [],
+"edges:n-fa-013": [],
+"edges:n-gu-004": [],
+"edges:n-gu-011": [],
+"edges:n-gu-r02": [],
+"edges:n-hi-007": [],
+"edges:n-hi-014": [],
+"edges:n-hi-021": [],
+"edges:n-hi-028": [],
+"edges:n-hi-ur-01": [],
+"edges:n-id-006": [],
+"edges:n-id-013": [],
+"edges:n-id-aff-004": [],
+"edges:n-km-001": [],
+"edges:n-km-008": [],
+"edges:n-km-015": [],
+"edges:n-kn-006": [],
+"edges:n-kn-013": [],
+"edges:n-kok-002": [],
+"edges:n-kok-009": [],
+"edges:n-kok-016": [],
+"edges:n-ks-007": [],
+"edges:n-mai-002": [],
+"edges:n-mai-009": [],
+"edges:n-mai-016": [],
+"edges:n-ml-007": [],
+"edges:n-ml-014": [],
+"edges:n-ml-021": [],
+"edges:n-ml-028": [],
+"edges:n-mr-005": [],
+"edges:n-mr-012": [],
+"edges:n-my-001": [],
+"edges:n-my-008": [],
+"edges:n-my-015": [],
+"edges:n-ne-006": [],
+"edges:n-ne-013": [],
+"edges:n-or-002": [],
+"edges:n-or-009": [],
+"edges:n-or-016": [],
+"edges:n-pa-005": [],
+"edges:n-pa-012": [],
+"edges:n-sd-001": [],
+"edges:n-sd-008": [],
+"edges:n-si-003": [],
+"edges:n-si-010": [],
+"edges:n-sw-001": [],
+"edges:n-sw-008": [],
+"edges:n-sw-015": [],
+"edges:n-ta-006": [],
+"edges:n-ta-013": [],
+"edges:n-te-002": [],
+"edges:n-te-009": [],
+"edges:n-te-016": [],
+"edges:n-th-005": [],
+"edges:n-th-012": [],
+"edges:n-ur-003": [],
+"edges:n-ur-010": [],
+"edges:n-ur-r01": [],
+"edges:n-vi-004": [],
+"edges:n-vi-011": [],
+"edges:n-zh-002": [],
+"edges:n-zh-009": [],
+"edges:n-zh-016": [],
+"edges:n-zht-03": [],
 "edges:nope-not-a-page": [],
 "edges:playbook-all": [],
 "edges:playbook-learn": [],
@@ -431,24 +448,25 @@
 "edges:profile": [],
 "edges:secret-diary": [],
 "edges:two-pointers": [],
-"edges:v-hs-005": [],
-"edges:v-hs-012": [],
-"edges:v-hs-019": [],
-"edges:v-hs-026": [],
-"edges:v-web-003": [],
-"edges:v-web-010": [],
-"edges:v-web-017": [],
-"edges:v-yt-004": [],
-"edges:v-yt-011": [],
-"edges:v-yt-018": [],
-"edges:v-yt-025": [],
-"edges:v-yt-032": [],
-"edges:v-yt-039": [],
-"edges:v-yt-046": [],
-"edges:v-yt-053": [],
-"edges:v-yt-060": [],
-"edges:v-yt-067": [],
-"edges:v-yt-074": [],
+"edges:v-hs-001": [],
+"edges:v-hs-008": [],
+"edges:v-hs-015": [],
+"edges:v-hs-022": [],
+"edges:v-hs-029": [],
+"edges:v-web-006": [],
+"edges:v-web-013": [],
+"edges:v-web-020": [],
+"edges:v-yt-007": [],
+"edges:v-yt-014": [],
+"edges:v-yt-021": [],
+"edges:v-yt-028": [],
+"edges:v-yt-035": [],
+"edges:v-yt-042": [],
+"edges:v-yt-049": [],
+"edges:v-yt-056": [],
+"edges:v-yt-063": [],
+"edges:v-yt-070": [],
+"edges:v-yt-077": [],
 "edges:wiki-live": [],
 "files": [
 [
@@ -2184,6 +2202,54 @@
 "n-kok-016"
 ],
 [
+"notes/n-ks-001.md",
+"n-ks-001"
+],
+[
+"notes/n-ks-002.md",
+"n-ks-002"
+],
+[
+"notes/n-ks-003.md",
+"n-ks-003"
+],
+[
+"notes/n-ks-004.md",
+"n-ks-004"
+],
+[
+"notes/n-ks-005.md",
+"n-ks-005"
+],
+[
+"notes/n-ks-006.md",
+"n-ks-006"
+],
+[
+"notes/n-ks-007.md",
+"n-ks-007"
+],
+[
+"notes/n-ks-008.md",
+"n-ks-008"
+],
+[
+"notes/n-ks-009.md",
+"n-ks-009"
+],
+[
+"notes/n-ks-010.md",
+"n-ks-010"
+],
+[
+"notes/n-ks-011.md",
+"n-ks-011"
+],
+[
+"notes/n-ks-012.md",
+"n-ks-012"
+],
+[
 "notes/n-mai-001.md",
 "n-mai-001"
 ],
@@ -2718,6 +2784,54 @@
 [
 "notes/n-pa-r02.md",
 "n-pa-r02"
+],
+[
+"notes/n-sd-001.md",
+"n-sd-001"
+],
+[
+"notes/n-sd-002.md",
+"n-sd-002"
+],
+[
+"notes/n-sd-003.md",
+"n-sd-003"
+],
+[
+"notes/n-sd-004.md",
+"n-sd-004"
+],
+[
+"notes/n-sd-005.md",
+"n-sd-005"
+],
+[
+"notes/n-sd-006.md",
+"n-sd-006"
+],
+[
+"notes/n-sd-007.md",
+"n-sd-007"
+],
+[
+"notes/n-sd-008.md",
+"n-sd-008"
+],
+[
+"notes/n-sd-009.md",
+"n-sd-009"
+],
+[
+"notes/n-sd-010.md",
+"n-sd-010"
+],
+[
+"notes/n-sd-011.md",
+"n-sd-011"
+],
+[
+"notes/n-sd-012.md",
+"n-sd-012"
 ],
 [
 "notes/n-si-001.md",
@@ -3664,6 +3778,22 @@
 "c-kok-004"
 ],
 [
+"resources/c-ks-001.md",
+"c-ks-001"
+],
+[
+"resources/c-ks-002.md",
+"c-ks-002"
+],
+[
+"resources/c-ks-003.md",
+"c-ks-003"
+],
+[
+"resources/c-ks-004.md",
+"c-ks-004"
+],
+[
 "resources/c-mai-001.md",
 "c-mai-001"
 ],
@@ -3818,6 +3948,22 @@
 [
 "resources/c-pa-004.md",
 "c-pa-004"
+],
+[
+"resources/c-sd-001.md",
+"c-sd-001"
+],
+[
+"resources/c-sd-002.md",
+"c-sd-002"
+],
+[
+"resources/c-sd-003.md",
+"c-sd-003"
+],
+[
+"resources/c-sd-004.md",
+"c-sd-004"
 ],
 [
 "resources/c-si-001.md",
@@ -3998,6 +4144,7 @@
 "find::innale njan enthokke kandu": [],
 "find::internship certificate mail la eppadi ketkanum": [],
 "find::jarime dirkarde ketabkhane markazi chand hast": [],
+"find::karachi khan hyderabad jee bus jo bhado kitro aahe": [],
 "find::kit chakar phteas kanit vithyea chun thngai chan": [],
 "find::kottu hadaddi bittara kiyak kadala dammada": [],
 "find::library book return korar last date kobe": [],
@@ -4027,6 +4174,7 @@
 "find::semester padikkan ulla timetable": [],
 "find::siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "find::siapa yang sapu halaman hari Senin": [],
+"find::srinagar peth jammu tam bus kiraya": [],
 "find::teaching amma to video call": [],
 "find::the latest biryani video I watched": [],
 "find::things to check before signing a rental agreement": [],
@@ -4039,12 +4187,16 @@
 "find::when is the physics lab viva": [],
 "find::xe đạp công cộng của trường tính phí thế nào": [],
 "find::zebra": [],
+"find::آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو": [],
 "find::اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "find::اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
+"find::اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن": [],
 "find::تھریڈ اور پروسیس میں کیا فرق ہے": [],
 "find::در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
 "find::قورمهسبزی را چطور سرخ کنم": [],
 "find::كم أجرة الباص إلى الجامعة في عمّان": [],
+"find::لئبريري جو ڪتاب دير سان موٽائڻ تي جرمانو ڪيترو آهي": [],
+"find::لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ": [],
 "find::ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "find::ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
 "find::अंग्रेजी बाजबा मे संकोच कोना दूर करी": [],
@@ -4153,6 +4305,7 @@
 "find:any:innale njan enthokke kandu": [],
 "find:any:internship certificate mail la eppadi ketkanum": [],
 "find:any:jarime dirkarde ketabkhane markazi chand hast": [],
+"find:any:karachi khan hyderabad jee bus jo bhado kitro aahe": [],
 "find:any:kit chakar phteas kanit vithyea chun thngai chan": [],
 "find:any:kottu hadaddi bittara kiyak kadala dammada": [],
 "find:any:library book return korar last date kobe": [],
@@ -4182,6 +4335,7 @@
 "find:any:semester padikkan ulla timetable": [],
 "find:any:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "find:any:siapa yang sapu halaman hari Senin": [],
+"find:any:srinagar peth jammu tam bus kiraya": [],
 "find:any:teaching amma to video call": [],
 "find:any:the latest biryani video I watched": [],
 "find:any:things to check before signing a rental agreement": [],
@@ -4194,12 +4348,16 @@
 "find:any:when is the physics lab viva": [],
 "find:any:xe đạp công cộng của trường tính phí thế nào": [],
 "find:any:zebra": [],
+"find:any:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو": [],
 "find:any:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "find:any:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
+"find:any:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن": [],
 "find:any:تھریڈ اور پروسیس میں کیا فرق ہے": [],
 "find:any:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
 "find:any:قورمهسبزی را چطور سرخ کنم": [],
 "find:any:كم أجرة الباص إلى الجامعة في عمّان": [],
+"find:any:لئبريري جو ڪتاب دير سان موٽائڻ تي جرمانو ڪيترو آهي": [],
+"find:any:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ": [],
 "find:any:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "find:any:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
 "find:any:अंग्रेजी बाजबा मे संकोच कोना दूर करी": [],
@@ -4308,6 +4466,7 @@
 "find:concept:innale njan enthokke kandu": [],
 "find:concept:internship certificate mail la eppadi ketkanum": [],
 "find:concept:jarime dirkarde ketabkhane markazi chand hast": [],
+"find:concept:karachi khan hyderabad jee bus jo bhado kitro aahe": [],
 "find:concept:kit chakar phteas kanit vithyea chun thngai chan": [],
 "find:concept:kottu hadaddi bittara kiyak kadala dammada": [],
 "find:concept:library book return korar last date kobe": [],
@@ -4337,6 +4496,7 @@
 "find:concept:semester padikkan ulla timetable": [],
 "find:concept:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "find:concept:siapa yang sapu halaman hari Senin": [],
+"find:concept:srinagar peth jammu tam bus kiraya": [],
 "find:concept:teaching amma to video call": [],
 "find:concept:the latest biryani video I watched": [],
 "find:concept:things to check before signing a rental agreement": [],
@@ -4349,12 +4509,16 @@
 "find:concept:when is the physics lab viva": [],
 "find:concept:xe đạp công cộng của trường tính phí thế nào": [],
 "find:concept:zebra": [],
+"find:concept:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو": [],
 "find:concept:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "find:concept:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
+"find:concept:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن": [],
 "find:concept:تھریڈ اور پروسیس میں کیا فرق ہے": [],
 "find:concept:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
 "find:concept:قورمهسبزی را چطور سرخ کنم": [],
 "find:concept:كم أجرة الباص إلى الجامعة في عمّان": [],
+"find:concept:لئبريري جو ڪتاب دير سان موٽائڻ تي جرمانو ڪيترو آهي": [],
+"find:concept:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ": [],
 "find:concept:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "find:concept:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
 "find:concept:अंग्रेजी बाजबा मे संकोच कोना दूर करी": [],
@@ -4463,6 +4627,7 @@
 "find:note:innale njan enthokke kandu": [],
 "find:note:internship certificate mail la eppadi ketkanum": [],
 "find:note:jarime dirkarde ketabkhane markazi chand hast": [],
+"find:note:karachi khan hyderabad jee bus jo bhado kitro aahe": [],
 "find:note:kit chakar phteas kanit vithyea chun thngai chan": [],
 "find:note:kottu hadaddi bittara kiyak kadala dammada": [],
 "find:note:library book return korar last date kobe": [],
@@ -4492,6 +4657,7 @@
 "find:note:semester padikkan ulla timetable": [],
 "find:note:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "find:note:siapa yang sapu halaman hari Senin": [],
+"find:note:srinagar peth jammu tam bus kiraya": [],
 "find:note:teaching amma to video call": [],
 "find:note:the latest biryani video I watched": [],
 "find:note:things to check before signing a rental agreement": [],
@@ -4504,12 +4670,16 @@
 "find:note:when is the physics lab viva": [],
 "find:note:xe đạp công cộng của trường tính phí thế nào": [],
 "find:note:zebra": [],
+"find:note:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو": [],
 "find:note:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "find:note:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
+"find:note:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن": [],
 "find:note:تھریڈ اور پروسیس میں کیا فرق ہے": [],
 "find:note:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
 "find:note:قورمهسبزی را چطور سرخ کنم": [],
 "find:note:كم أجرة الباص إلى الجامعة في عمّان": [],
+"find:note:لئبريري جو ڪتاب دير سان موٽائڻ تي جرمانو ڪيترو آهي": [],
+"find:note:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ": [],
 "find:note:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "find:note:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
 "find:note:अंग्रेजी बाजबा मे संकोच कोना दूर करी": [],
@@ -4618,6 +4788,7 @@
 "find:syntax:innale njan enthokke kandu": [],
 "find:syntax:internship certificate mail la eppadi ketkanum": [],
 "find:syntax:jarime dirkarde ketabkhane markazi chand hast": [],
+"find:syntax:karachi khan hyderabad jee bus jo bhado kitro aahe": [],
 "find:syntax:kit chakar phteas kanit vithyea chun thngai chan": [],
 "find:syntax:kottu hadaddi bittara kiyak kadala dammada": [],
 "find:syntax:library book return korar last date kobe": [],
@@ -4647,6 +4818,7 @@
 "find:syntax:semester padikkan ulla timetable": [],
 "find:syntax:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "find:syntax:siapa yang sapu halaman hari Senin": [],
+"find:syntax:srinagar peth jammu tam bus kiraya": [],
 "find:syntax:teaching amma to video call": [],
 "find:syntax:the latest biryani video I watched": [],
 "find:syntax:things to check before signing a rental agreement": [],
@@ -4659,12 +4831,16 @@
 "find:syntax:when is the physics lab viva": [],
 "find:syntax:xe đạp công cộng của trường tính phí thế nào": [],
 "find:syntax:zebra": [],
+"find:syntax:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو": [],
 "find:syntax:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "find:syntax:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
+"find:syntax:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن": [],
 "find:syntax:تھریڈ اور پروسیس میں کیا فرق ہے": [],
 "find:syntax:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
 "find:syntax:قورمهسبزی را چطور سرخ کنم": [],
 "find:syntax:كم أجرة الباص إلى الجامعة في عمّان": [],
+"find:syntax:لئبريري جو ڪتاب دير سان موٽائڻ تي جرمانو ڪيترو آهي": [],
+"find:syntax:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ": [],
 "find:syntax:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "find:syntax:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
 "find:syntax:अंग्रेजी बाजबा मे संकोच कोना दूर करी": [],
@@ -4777,6 +4953,7 @@
 "kw:innale njan enthokke kandu": [],
 "kw:internship certificate mail la eppadi ketkanum": [],
 "kw:jarime dirkarde ketabkhane markazi chand hast": [],
+"kw:karachi khan hyderabad jee bus jo bhado kitro aahe": [],
 "kw:kit chakar phteas kanit vithyea chun thngai chan": [],
 "kw:kottu hadaddi bittara kiyak kadala dammada": [],
 "kw:library book return korar last date kobe": [],
@@ -4806,6 +4983,7 @@
 "kw:semester padikkan ulla timetable": [],
 "kw:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "kw:siapa yang sapu halaman hari Senin": [],
+"kw:srinagar peth jammu tam bus kiraya": [],
 "kw:teaching amma to video call": [],
 "kw:the latest biryani video I watched": [],
 "kw:things to check before signing a rental agreement": [],
@@ -4818,12 +4996,16 @@
 "kw:when is the physics lab viva": [],
 "kw:xe đạp công cộng của trường tính phí thế nào": [],
 "kw:zebra": [],
+"kw:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو": [],
 "kw:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "kw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
+"kw:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن": [],
 "kw:تھریڈ اور پروسیس میں کیا فرق ہے": [],
 "kw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
 "kw:قورمهسبزی را چطور سرخ کنم": [],
 "kw:كم أجرة الباص إلى الجامعة في عمّان": [],
+"kw:لئبريري جو ڪتاب دير سان موٽائڻ تي جرمانو ڪيترو آهي": [],
+"kw:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ": [],
 "kw:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "kw:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
 "kw:अंग्रेजी बाजबा मे संकोच कोना दूर करी": [],
@@ -4903,16 +5085,17 @@
 "mistakes:c-id-001": [],
 "mistakes:c-km-004": [],
 "mistakes:c-kok-003": [],
-"mistakes:c-ml-002": [],
-"mistakes:c-ml-009": [],
-"mistakes:c-mr-001": [],
-"mistakes:c-my-004": [],
-"mistakes:c-or-003": [],
-"mistakes:c-si-002": [],
-"mistakes:c-ta-001": [],
-"mistakes:c-te-004": [],
-"mistakes:c-ur-003": [],
-"mistakes:c-zh-002": [],
+"mistakes:c-mai-002": [],
+"mistakes:c-ml-005": [],
+"mistakes:c-ml-012": [],
+"mistakes:c-mr-004": [],
+"mistakes:c-ne-003": [],
+"mistakes:c-pa-002": [],
+"mistakes:c-si-001": [],
+"mistakes:c-sw-004": [],
+"mistakes:c-te-003": [],
+"mistakes:c-ur-002": [],
+"mistakes:c-zh-001": [],
 "mistakes:health": [],
 "mistakes:hush": [],
 "mistakes:hush-c1": [],
@@ -4920,88 +5103,92 @@
 "mistakes:hush.slip": [],
 "mistakes:hush.sub": [],
 "mistakes:links-to-me": [],
-"mistakes:n-ar-003": [],
-"mistakes:n-ar-010": [],
-"mistakes:n-ar-017": [],
-"mistakes:n-as-006": [],
-"mistakes:n-as-013": [],
-"mistakes:n-bho-002": [],
-"mistakes:n-bho-009": [],
-"mistakes:n-bho-016": [],
-"mistakes:n-bn-007": [],
-"mistakes:n-bn-014": [],
-"mistakes:n-en-003": [],
-"mistakes:n-en-010": [],
-"mistakes:n-en-017": [],
-"mistakes:n-en-024": [],
-"mistakes:n-en-031": [],
-"mistakes:n-en-038": [],
-"mistakes:n-en-045": [],
-"mistakes:n-en-052": [],
-"mistakes:n-en-059": [],
-"mistakes:n-en-id-01": [],
-"mistakes:n-en-pa-01": [],
-"mistakes:n-en-vi-01": [],
-"mistakes:n-fa-007": [],
-"mistakes:n-fa-014": [],
-"mistakes:n-gu-005": [],
-"mistakes:n-gu-012": [],
-"mistakes:n-hi-001": [],
-"mistakes:n-hi-008": [],
-"mistakes:n-hi-015": [],
-"mistakes:n-hi-022": [],
-"mistakes:n-hi-029": [],
-"mistakes:n-hi-ur-02": [],
-"mistakes:n-id-007": [],
-"mistakes:n-id-014": [],
-"mistakes:n-id-aff-005": [],
-"mistakes:n-km-002": [],
-"mistakes:n-km-009": [],
-"mistakes:n-km-016": [],
-"mistakes:n-kn-007": [],
-"mistakes:n-kn-014": [],
-"mistakes:n-kok-003": [],
-"mistakes:n-kok-010": [],
-"mistakes:n-mai-001": [],
-"mistakes:n-mai-008": [],
-"mistakes:n-mai-015": [],
-"mistakes:n-ml-006": [],
-"mistakes:n-ml-013": [],
-"mistakes:n-ml-020": [],
-"mistakes:n-ml-027": [],
-"mistakes:n-mr-004": [],
-"mistakes:n-mr-011": [],
-"mistakes:n-mr-r02": [],
-"mistakes:n-my-007": [],
-"mistakes:n-my-014": [],
-"mistakes:n-ne-005": [],
-"mistakes:n-ne-012": [],
-"mistakes:n-or-001": [],
-"mistakes:n-or-008": [],
-"mistakes:n-or-015": [],
-"mistakes:n-pa-004": [],
-"mistakes:n-pa-011": [],
-"mistakes:n-pa-r02": [],
-"mistakes:n-si-007": [],
-"mistakes:n-si-014": [],
-"mistakes:n-sw-005": [],
-"mistakes:n-sw-012": [],
-"mistakes:n-ta-003": [],
-"mistakes:n-ta-010": [],
-"mistakes:n-ta-r01": [],
-"mistakes:n-te-006": [],
-"mistakes:n-te-013": [],
-"mistakes:n-th-002": [],
-"mistakes:n-th-009": [],
-"mistakes:n-th-016": [],
-"mistakes:n-ur-007": [],
-"mistakes:n-ur-014": [],
-"mistakes:n-vi-001": [],
-"mistakes:n-vi-008": [],
-"mistakes:n-vi-015": [],
-"mistakes:n-zh-006": [],
-"mistakes:n-zh-013": [],
-"mistakes:n-zh-020": [],
+"mistakes:n-ar-002": [],
+"mistakes:n-ar-009": [],
+"mistakes:n-ar-016": [],
+"mistakes:n-as-005": [],
+"mistakes:n-as-012": [],
+"mistakes:n-bho-001": [],
+"mistakes:n-bho-008": [],
+"mistakes:n-bho-015": [],
+"mistakes:n-bn-006": [],
+"mistakes:n-bn-013": [],
+"mistakes:n-en-002": [],
+"mistakes:n-en-009": [],
+"mistakes:n-en-016": [],
+"mistakes:n-en-023": [],
+"mistakes:n-en-030": [],
+"mistakes:n-en-037": [],
+"mistakes:n-en-044": [],
+"mistakes:n-en-051": [],
+"mistakes:n-en-058": [],
+"mistakes:n-en-gu-01": [],
+"mistakes:n-en-or-01": [],
+"mistakes:n-en-ur-01": [],
+"mistakes:n-fa-006": [],
+"mistakes:n-fa-013": [],
+"mistakes:n-gu-004": [],
+"mistakes:n-gu-011": [],
+"mistakes:n-gu-r02": [],
+"mistakes:n-hi-007": [],
+"mistakes:n-hi-014": [],
+"mistakes:n-hi-021": [],
+"mistakes:n-hi-028": [],
+"mistakes:n-hi-ur-01": [],
+"mistakes:n-id-006": [],
+"mistakes:n-id-013": [],
+"mistakes:n-id-aff-004": [],
+"mistakes:n-km-001": [],
+"mistakes:n-km-008": [],
+"mistakes:n-km-015": [],
+"mistakes:n-kn-006": [],
+"mistakes:n-kn-013": [],
+"mistakes:n-kok-002": [],
+"mistakes:n-kok-009": [],
+"mistakes:n-kok-016": [],
+"mistakes:n-ks-007": [],
+"mistakes:n-mai-002": [],
+"mistakes:n-mai-009": [],
+"mistakes:n-mai-016": [],
+"mistakes:n-ml-007": [],
+"mistakes:n-ml-014": [],
+"mistakes:n-ml-021": [],
+"mistakes:n-ml-028": [],
+"mistakes:n-mr-005": [],
+"mistakes:n-mr-012": [],
+"mistakes:n-my-001": [],
+"mistakes:n-my-008": [],
+"mistakes:n-my-015": [],
+"mistakes:n-ne-006": [],
+"mistakes:n-ne-013": [],
+"mistakes:n-or-002": [],
+"mistakes:n-or-009": [],
+"mistakes:n-or-016": [],
+"mistakes:n-pa-005": [],
+"mistakes:n-pa-012": [],
+"mistakes:n-sd-001": [],
+"mistakes:n-sd-008": [],
+"mistakes:n-si-003": [],
+"mistakes:n-si-010": [],
+"mistakes:n-sw-001": [],
+"mistakes:n-sw-008": [],
+"mistakes:n-sw-015": [],
+"mistakes:n-ta-006": [],
+"mistakes:n-ta-013": [],
+"mistakes:n-te-002": [],
+"mistakes:n-te-009": [],
+"mistakes:n-te-016": [],
+"mistakes:n-th-005": [],
+"mistakes:n-th-012": [],
+"mistakes:n-ur-003": [],
+"mistakes:n-ur-010": [],
+"mistakes:n-ur-r01": [],
+"mistakes:n-vi-004": [],
+"mistakes:n-vi-011": [],
+"mistakes:n-zh-002": [],
+"mistakes:n-zh-009": [],
+"mistakes:n-zh-016": [],
+"mistakes:n-zht-03": [],
 "mistakes:nope-not-a-page": [],
 "mistakes:playbook-all": [],
 "mistakes:playbook-learn": [],
@@ -5010,24 +5197,25 @@
 "mistakes:profile": [],
 "mistakes:secret-diary": [],
 "mistakes:two-pointers": [],
-"mistakes:v-hs-005": [],
-"mistakes:v-hs-012": [],
-"mistakes:v-hs-019": [],
-"mistakes:v-hs-026": [],
-"mistakes:v-web-003": [],
-"mistakes:v-web-010": [],
-"mistakes:v-web-017": [],
-"mistakes:v-yt-004": [],
-"mistakes:v-yt-011": [],
-"mistakes:v-yt-018": [],
-"mistakes:v-yt-025": [],
-"mistakes:v-yt-032": [],
-"mistakes:v-yt-039": [],
-"mistakes:v-yt-046": [],
-"mistakes:v-yt-053": [],
-"mistakes:v-yt-060": [],
-"mistakes:v-yt-067": [],
-"mistakes:v-yt-074": [],
+"mistakes:v-hs-001": [],
+"mistakes:v-hs-008": [],
+"mistakes:v-hs-015": [],
+"mistakes:v-hs-022": [],
+"mistakes:v-hs-029": [],
+"mistakes:v-web-006": [],
+"mistakes:v-web-013": [],
+"mistakes:v-web-020": [],
+"mistakes:v-yt-007": [],
+"mistakes:v-yt-014": [],
+"mistakes:v-yt-021": [],
+"mistakes:v-yt-028": [],
+"mistakes:v-yt-035": [],
+"mistakes:v-yt-042": [],
+"mistakes:v-yt-049": [],
+"mistakes:v-yt-056": [],
+"mistakes:v-yt-063": [],
+"mistakes:v-yt-070": [],
+"mistakes:v-yt-077": [],
 "mistakes:wiki-live": [],
 "neighbours:about": [],
 "neighbours:c-as-003": [],
@@ -5042,16 +5230,17 @@
 "neighbours:c-id-001": [],
 "neighbours:c-km-004": [],
 "neighbours:c-kok-003": [],
-"neighbours:c-ml-002": [],
-"neighbours:c-ml-009": [],
-"neighbours:c-mr-001": [],
-"neighbours:c-my-004": [],
-"neighbours:c-or-003": [],
-"neighbours:c-si-002": [],
-"neighbours:c-ta-001": [],
-"neighbours:c-te-004": [],
-"neighbours:c-ur-003": [],
-"neighbours:c-zh-002": [],
+"neighbours:c-mai-002": [],
+"neighbours:c-ml-005": [],
+"neighbours:c-ml-012": [],
+"neighbours:c-mr-004": [],
+"neighbours:c-ne-003": [],
+"neighbours:c-pa-002": [],
+"neighbours:c-si-001": [],
+"neighbours:c-sw-004": [],
+"neighbours:c-te-003": [],
+"neighbours:c-ur-002": [],
+"neighbours:c-zh-001": [],
 "neighbours:health": [],
 "neighbours:hush": [],
 "neighbours:hush-c1": [],
@@ -5059,16 +5248,15 @@
 "neighbours:hush.slip": [],
 "neighbours:hush.sub": [],
 "neighbours:links-to-me": [],
-"neighbours:n-ar-003": [],
-"neighbours:n-ar-010": [],
-"neighbours:n-ar-017": [],
-"neighbours:n-as-006": [],
-"neighbours:n-as-013": [],
-"neighbours:n-bho-002": [],
-"neighbours:n-bho-009": [],
-"neighbours:n-bho-016": [],
-"neighbours:n-bn-007": [],
-"neighbours:n-bn-014": [],
+"neighbours:n-ar-002": [],
+"neighbours:n-ar-009": [],
+"neighbours:n-ar-016": [],
+"neighbours:n-as-005": [],
+"neighbours:n-as-012": [],
+"neighbours:n-bho-001": [],
+"neighbours:n-bho-008": [],
+"neighbours:n-bho-015": [],
+"neighbours:n-bn-006": [],
 "notes": [],
 "ph:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai": [],
 "ph:Goa trip ka budget kitna lagega": [],
@@ -5112,6 +5300,7 @@
 "ph:innale njan enthokke kandu": [],
 "ph:internship certificate mail la eppadi ketkanum": [],
 "ph:jarime dirkarde ketabkhane markazi chand hast": [],
+"ph:karachi khan hyderabad jee bus jo bhado kitro aahe": [],
 "ph:kit chakar phteas kanit vithyea chun thngai chan": [],
 "ph:kottu hadaddi bittara kiyak kadala dammada": [],
 "ph:library book return korar last date kobe": [],
@@ -5141,6 +5330,7 @@
 "ph:semester padikkan ulla timetable": [],
 "ph:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "ph:siapa yang sapu halaman hari Senin": [],
+"ph:srinagar peth jammu tam bus kiraya": [],
 "ph:teaching amma to video call": [],
 "ph:the latest biryani video I watched": [],
 "ph:things to check before signing a rental agreement": [],
@@ -5153,12 +5343,16 @@
 "ph:when is the physics lab viva": [],
 "ph:xe đạp công cộng của trường tính phí thế nào": [],
 "ph:zebra": [],
+"ph:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو": [],
 "ph:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "ph:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
+"ph:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن": [],
 "ph:تھریڈ اور پروسیس میں کیا فرق ہے": [],
 "ph:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
 "ph:قورمهسبزی را چطور سرخ کنم": [],
 "ph:كم أجرة الباص إلى الجامعة في عمّان": [],
+"ph:لئبريري جو ڪتاب دير سان موٽائڻ تي جرمانو ڪيترو آهي": [],
+"ph:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ": [],
 "ph:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "ph:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
 "ph:अंग्रेजी बाजबा मे संकोच कोना दूर करी": [],
@@ -5467,6 +5661,14 @@
 "phon:jarime dirkarde ketabkhane markazi chand hast:3": [],
 "phon:jarime dirkarde ketabkhane markazi chand hast:4": [],
 "phon:jarime dirkarde ketabkhane markazi chand hast:5": [],
+"phon:karachi khan hyderabad jee bus jo bhado kitro aahe:0": [],
+"phon:karachi khan hyderabad jee bus jo bhado kitro aahe:1": [],
+"phon:karachi khan hyderabad jee bus jo bhado kitro aahe:2": [],
+"phon:karachi khan hyderabad jee bus jo bhado kitro aahe:3": [],
+"phon:karachi khan hyderabad jee bus jo bhado kitro aahe:4": [],
+"phon:karachi khan hyderabad jee bus jo bhado kitro aahe:5": [],
+"phon:karachi khan hyderabad jee bus jo bhado kitro aahe:6": [],
+"phon:karachi khan hyderabad jee bus jo bhado kitro aahe:7": [],
 "phon:kit chakar phteas kanit vithyea chun thngai chan:0": [],
 "phon:kit chakar phteas kanit vithyea chun thngai chan:1": [],
 "phon:kit chakar phteas kanit vithyea chun thngai chan:2": [],
@@ -5618,6 +5820,12 @@
 "phon:siapa yang sapu halaman hari Senin:1": [],
 "phon:siapa yang sapu halaman hari Senin:2": [],
 "phon:siapa yang sapu halaman hari Senin:3": [],
+"phon:srinagar peth jammu tam bus kiraya:0": [],
+"phon:srinagar peth jammu tam bus kiraya:1": [],
+"phon:srinagar peth jammu tam bus kiraya:2": [],
+"phon:srinagar peth jammu tam bus kiraya:3": [],
+"phon:srinagar peth jammu tam bus kiraya:4": [],
+"phon:srinagar peth jammu tam bus kiraya:5": [],
 "phon:teaching amma to video call:0": [],
 "phon:teaching amma to video call:1": [],
 "phon:teaching amma to video call:2": [],
@@ -5666,6 +5874,12 @@
 "phon:xe đạp công cộng của trường tính phí thế nào:5": [],
 "phon:xe đạp công cộng của trường tính phí thế nào:6": [],
 "phon:zebra:0": [],
+"phon:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو:0": [],
+"phon:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو:1": [],
+"phon:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو:2": [],
+"phon:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو:3": [],
+"phon:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو:4": [],
+"phon:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو:5": [],
 "phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:0": [],
 "phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:1": [],
 "phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:2": [],
@@ -5681,6 +5895,13 @@
 "phon:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:5": [],
 "phon:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:6": [],
 "phon:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:7": [],
+"phon:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن:0": [],
+"phon:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن:1": [],
+"phon:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن:2": [],
+"phon:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن:3": [],
+"phon:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن:4": [],
+"phon:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن:5": [],
+"phon:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن:6": [],
 "phon:تھریڈ اور پروسیس میں کیا فرق ہے:0": [],
 "phon:تھریڈ اور پروسیس میں کیا فرق ہے:1": [],
 "phon:تھریڈ اور پروسیس میں کیا فرق ہے:2": [],
@@ -5699,6 +5920,18 @@
 "phon:كم أجرة الباص إلى الجامعة في عمّان:4": [],
 "phon:كم أجرة الباص إلى الجامعة في عمّان:5": [],
 "phon:كم أجرة الباص إلى الجامعة في عمّان:6": [],
+"phon:لئبريري جو ڪتاب دير سان موٽائڻ تي جرمانو ڪيترو آهي:0": [],
+"phon:لئبريري جو ڪتاب دير سان موٽائڻ تي جرمانو ڪيترو آهي:1": [],
+"phon:لئبريري جو ڪتاب دير سان موٽائڻ تي جرمانو ڪيترو آهي:2": [],
+"phon:لئبريري جو ڪتاب دير سان موٽائڻ تي جرمانو ڪيترو آهي:3": [],
+"phon:لئبريري جو ڪتاب دير سان موٽائڻ تي جرمانو ڪيترو آهي:4": [],
+"phon:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ:0": [],
+"phon:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ:1": [],
+"phon:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ:2": [],
+"phon:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ:3": [],
+"phon:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ:4": [],
+"phon:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ:5": [],
+"phon:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ:6": [],
 "phon:ما ميعاد الامتحان النصفي وفي أي مدرج:0": [],
 "phon:ما ميعاد الامتحان النصفي وفي أي مدرج:1": [],
 "phon:ما ميعاد الامتحان النصفي وفي أي مدرج:2": [],
@@ -6130,6 +6363,10 @@
 "phw:jarime dirkarde ketabkhane markazi chand hast:3": [],
 "phw:jarime dirkarde ketabkhane markazi chand hast:4": [],
 "phw:jarime dirkarde ketabkhane markazi chand hast:5": [],
+"phw:karachi khan hyderabad jee bus jo bhado kitro aahe:0": [],
+"phw:karachi khan hyderabad jee bus jo bhado kitro aahe:2": [],
+"phw:karachi khan hyderabad jee bus jo bhado kitro aahe:6": [],
+"phw:karachi khan hyderabad jee bus jo bhado kitro aahe:7": [],
 "phw:kit chakar phteas kanit vithyea chun thngai chan:1": [],
 "phw:kit chakar phteas kanit vithyea chun thngai chan:2": [],
 "phw:kit chakar phteas kanit vithyea chun thngai chan:3": [],
@@ -6222,6 +6459,8 @@
 "phw:siapa yang sapu halaman hari Senin:1": [],
 "phw:siapa yang sapu halaman hari Senin:2": [],
 "phw:siapa yang sapu halaman hari Senin:3": [],
+"phw:srinagar peth jammu tam bus kiraya:0": [],
+"phw:srinagar peth jammu tam bus kiraya:5": [],
 "phw:teaching amma to video call:0": [],
 "phw:teaching amma to video call:2": [],
 "phw:the latest biryani video I watched:0": [],
@@ -6258,6 +6497,11 @@
 "phw:xe đạp công cộng của trường tính phí thế nào:3": [],
 "phw:xe đạp công cộng của trường tính phí thế nào:4": [],
 "phw:zebra:0": [],
+"phw:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو:0": [],
+"phw:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو:1": [],
+"phw:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو:2": [],
+"phw:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو:4": [],
+"phw:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو:5": [],
 "phw:اپلیکیشن pomodoro چند تا timer رایگان دارد:0": [],
 "phw:اپلیکیشن pomodoro چند تا timer رایگان دارد:1": [],
 "phw:اپلیکیشن pomodoro چند تا timer رایگان دارد:2": [],
@@ -6270,6 +6514,12 @@
 "phw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:4": [],
 "phw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:6": [],
 "phw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:7": [],
+"phw:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن:0": [],
+"phw:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن:1": [],
+"phw:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن:2": [],
+"phw:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن:4": [],
+"phw:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن:5": [],
+"phw:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن:6": [],
 "phw:تھریڈ اور پروسیس میں کیا فرق ہے:0": [],
 "phw:تھریڈ اور پروسیس میں کیا فرق ہے:1": [],
 "phw:تھریڈ اور پروسیس میں کیا فرق ہے:2": [],
@@ -6285,6 +6535,15 @@
 "phw:كم أجرة الباص إلى الجامعة في عمّان:2": [],
 "phw:كم أجرة الباص إلى الجامعة في عمّان:4": [],
 "phw:كم أجرة الباص إلى الجامعة في عمّان:6": [],
+"phw:لئبريري جو ڪتاب دير سان موٽائڻ تي جرمانو ڪيترو آهي:0": [],
+"phw:لئبريري جو ڪتاب دير سان موٽائڻ تي جرمانو ڪيترو آهي:1": [],
+"phw:لئبريري جو ڪتاب دير سان موٽائڻ تي جرمانو ڪيترو آهي:3": [],
+"phw:لئبريري جو ڪتاب دير سان موٽائڻ تي جرمانو ڪيترو آهي:4": [],
+"phw:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ:0": [],
+"phw:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ:1": [],
+"phw:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ:2": [],
+"phw:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ:4": [],
+"phw:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ:5": [],
 "phw:ما ميعاد الامتحان النصفي وفي أي مدرج:1": [],
 "phw:ما ميعاد الامتحان النصفي وفي أي مدرج:2": [],
 "phw:ما ميعاد الامتحان النصفي وفي أي مدرج:3": [],
@@ -6583,6 +6842,10 @@
 "c-kok-002",
 "c-kok-003",
 "c-kok-004",
+"c-ks-001",
+"c-ks-002",
+"c-ks-003",
+"c-ks-004",
 "c-mai-001",
 "c-mai-002",
 "c-mai-003",
@@ -6622,6 +6885,10 @@
 "c-pa-002",
 "c-pa-003",
 "c-pa-004",
+"c-sd-001",
+"c-sd-002",
+"c-sd-003",
+"c-sd-004",
 "c-si-001",
 "c-si-002",
 "c-si-003",
@@ -6959,6 +7226,18 @@
 "n-kok-014",
 "n-kok-015",
 "n-kok-016",
+"n-ks-001",
+"n-ks-002",
+"n-ks-003",
+"n-ks-004",
+"n-ks-005",
+"n-ks-006",
+"n-ks-007",
+"n-ks-008",
+"n-ks-009",
+"n-ks-010",
+"n-ks-011",
+"n-ks-012",
 "n-mai-001",
 "n-mai-002",
 "n-mai-003",
@@ -7093,6 +7372,18 @@
 "n-pa-016",
 "n-pa-r01",
 "n-pa-r02",
+"n-sd-001",
+"n-sd-002",
+"n-sd-003",
+"n-sd-004",
+"n-sd-005",
+"n-sd-006",
+"n-sd-007",
+"n-sd-008",
+"n-sd-009",
+"n-sd-010",
+"n-sd-011",
+"n-sd-012",
 "n-si-001",
 "n-si-002",
 "n-si-003",
@@ -7417,6 +7708,7 @@
 "problems:innale njan enthokke kandu": [],
 "problems:internship certificate mail la eppadi ketkanum": [],
 "problems:jarime dirkarde ketabkhane markazi chand hast": [],
+"problems:karachi khan hyderabad jee bus jo bhado kitro aahe": [],
 "problems:kit chakar phteas kanit vithyea chun thngai chan": [],
 "problems:kottu hadaddi bittara kiyak kadala dammada": [],
 "problems:library book return korar last date kobe": [],
@@ -7446,6 +7738,7 @@
 "problems:semester padikkan ulla timetable": [],
 "problems:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "problems:siapa yang sapu halaman hari Senin": [],
+"problems:srinagar peth jammu tam bus kiraya": [],
 "problems:teaching amma to video call": [],
 "problems:the latest biryani video I watched": [],
 "problems:things to check before signing a rental agreement": [],
@@ -7458,12 +7751,16 @@
 "problems:when is the physics lab viva": [],
 "problems:xe đạp công cộng của trường tính phí thế nào": [],
 "problems:zebra": [],
+"problems:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو": [],
 "problems:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "problems:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
+"problems:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن": [],
 "problems:تھریڈ اور پروسیس میں کیا فرق ہے": [],
 "problems:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
 "problems:قورمهسبزی را چطور سرخ کنم": [],
 "problems:كم أجرة الباص إلى الجامعة في عمّان": [],
+"problems:لئبريري جو ڪتاب دير سان موٽائڻ تي جرمانو ڪيترو آهي": [],
+"problems:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ": [],
 "problems:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "problems:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
 "problems:अंग्रेजी बाजबा मे संकोच कोना दूर करी": [],
@@ -7582,43 +7879,47 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-ml-002": {
+"read:c-mai-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-ml-009": {
+"read:c-ml-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-mr-001": {
+"read:c-ml-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-my-004": {
+"read:c-mr-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-or-003": {
+"read:c-ne-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-si-002": {
+"read:c-pa-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-ta-001": {
+"read:c-si-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-te-004": {
+"read:c-sw-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-ur-003": {
+"read:c-te-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:c-zh-002": {
+"read:c-ur-002": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:c-zh-001": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -7650,331 +7951,347 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ar-003": {
+"read:n-ar-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ar-010": {
+"read:n-ar-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ar-017": {
+"read:n-ar-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-as-006": {
+"read:n-as-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-as-013": {
+"read:n-as-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bho-002": {
+"read:n-bho-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bho-009": {
+"read:n-bho-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bho-016": {
+"read:n-bho-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bn-007": {
+"read:n-bn-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-bn-014": {
+"read:n-bn-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-003": {
+"read:n-en-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-010": {
+"read:n-en-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-017": {
+"read:n-en-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-024": {
+"read:n-en-023": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-031": {
+"read:n-en-030": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-038": {
+"read:n-en-037": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-045": {
+"read:n-en-044": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-052": {
+"read:n-en-051": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-059": {
+"read:n-en-058": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-id-01": {
+"read:n-en-gu-01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-pa-01": {
+"read:n-en-or-01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-en-vi-01": {
+"read:n-en-ur-01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-fa-007": {
+"read:n-fa-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-fa-014": {
+"read:n-fa-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-gu-005": {
+"read:n-gu-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-gu-012": {
+"read:n-gu-011": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-001": {
+"read:n-gu-r02": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-008": {
+"read:n-hi-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-015": {
+"read:n-hi-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-022": {
+"read:n-hi-021": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-029": {
+"read:n-hi-028": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-hi-ur-02": {
+"read:n-hi-ur-01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-id-007": {
+"read:n-id-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-id-014": {
+"read:n-id-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-id-aff-005": {
+"read:n-id-aff-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-km-002": {
+"read:n-km-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-km-009": {
+"read:n-km-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-km-016": {
+"read:n-km-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kn-007": {
+"read:n-kn-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kn-014": {
+"read:n-kn-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kok-003": {
+"read:n-kok-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-kok-010": {
+"read:n-kok-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mai-001": {
+"read:n-kok-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mai-008": {
+"read:n-ks-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mai-015": {
+"read:n-mai-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-006": {
+"read:n-mai-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-013": {
+"read:n-mai-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-020": {
+"read:n-ml-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ml-027": {
+"read:n-ml-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mr-004": {
+"read:n-ml-021": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mr-011": {
+"read:n-ml-028": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-mr-r02": {
+"read:n-mr-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-my-007": {
+"read:n-mr-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-my-014": {
+"read:n-my-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ne-005": {
+"read:n-my-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ne-012": {
+"read:n-my-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-or-001": {
+"read:n-ne-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-or-008": {
+"read:n-ne-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-or-015": {
+"read:n-or-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-pa-004": {
+"read:n-or-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-pa-011": {
+"read:n-or-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-pa-r02": {
+"read:n-pa-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-si-007": {
+"read:n-pa-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-si-014": {
+"read:n-sd-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-sw-005": {
+"read:n-sd-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-sw-012": {
+"read:n-si-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ta-003": {
+"read:n-si-010": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ta-010": {
+"read:n-sw-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ta-r01": {
+"read:n-sw-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-te-006": {
+"read:n-sw-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-te-013": {
+"read:n-ta-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-th-002": {
+"read:n-ta-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-th-009": {
+"read:n-te-002": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-th-016": {
+"read:n-te-009": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ur-007": {
+"read:n-te-016": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-ur-014": {
+"read:n-th-005": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-vi-001": {
+"read:n-th-012": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-vi-008": {
+"read:n-ur-003": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-vi-015": {
+"read:n-ur-010": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zh-006": {
+"read:n-ur-r01": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zh-013": {
+"read:n-vi-004": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:n-zh-020": {
+"read:n-vi-011": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-zh-002": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-zh-009": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-zh-016": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:n-zht-03": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -8010,75 +8327,79 @@
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-005": {
+"read:v-hs-001": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-012": {
+"read:v-hs-008": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-019": {
+"read:v-hs-015": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-hs-026": {
+"read:v-hs-022": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-web-003": {
+"read:v-hs-029": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-web-010": {
+"read:v-web-006": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-web-017": {
+"read:v-web-013": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-004": {
+"read:v-web-020": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-011": {
+"read:v-yt-007": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-018": {
+"read:v-yt-014": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-025": {
+"read:v-yt-021": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-032": {
+"read:v-yt-028": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-039": {
+"read:v-yt-035": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-046": {
+"read:v-yt-042": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-053": {
+"read:v-yt-049": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-060": {
+"read:v-yt-056": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-067": {
+"read:v-yt-063": {
 "err": "unknown_id",
 "suggest": []
 },
-"read:v-yt-074": {
+"read:v-yt-070": {
+"err": "unknown_id",
+"suggest": []
+},
+"read:v-yt-077": {
 "err": "unknown_id",
 "suggest": []
 },
@@ -8176,6 +8497,7 @@
 "related:innale njan enthokke kandu": [],
 "related:internship certificate mail la eppadi ketkanum": [],
 "related:jarime dirkarde ketabkhane markazi chand hast": [],
+"related:karachi khan hyderabad jee bus jo bhado kitro aahe": [],
 "related:kit chakar phteas kanit vithyea chun thngai chan": [],
 "related:kottu hadaddi bittara kiyak kadala dammada": [],
 "related:library book return korar last date kobe": [],
@@ -8205,6 +8527,7 @@
 "related:semester padikkan ulla timetable": [],
 "related:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "related:siapa yang sapu halaman hari Senin": [],
+"related:srinagar peth jammu tam bus kiraya": [],
 "related:teaching amma to video call": [],
 "related:the latest biryani video I watched": [],
 "related:things to check before signing a rental agreement": [],
@@ -8217,12 +8540,16 @@
 "related:when is the physics lab viva": [],
 "related:xe đạp công cộng của trường tính phí thế nào": [],
 "related:zebra": [],
+"related:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو": [],
 "related:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "related:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
+"related:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن": [],
 "related:تھریڈ اور پروسیس میں کیا فرق ہے": [],
 "related:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
 "related:قورمهسبزی را چطور سرخ کنم": [],
 "related:كم أجرة الباص إلى الجامعة في عمّان": [],
+"related:لئبريري جو ڪتاب دير سان موٽائڻ تي جرمانو ڪيترو آهي": [],
+"related:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ": [],
 "related:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "related:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
 "related:अंग्रेजी बाजबा मे संकोच कोना दूर करी": [],
@@ -8301,7 +8628,7 @@
 [],
 []
 ],
-"stats": 876,
+"stats": 908,
 "title:Amritsar ton Delhi di raat di bus kinne vaje chaldi hai": [
 [],
 []
@@ -8470,6 +8797,10 @@
 [],
 []
 ],
+"title:karachi khan hyderabad jee bus jo bhado kitro aahe": [
+[],
+[]
+],
 "title:kit chakar phteas kanit vithyea chun thngai chan": [
 [],
 []
@@ -8586,6 +8917,10 @@
 [],
 []
 ],
+"title:srinagar peth jammu tam bus kiraya": [
+[],
+[]
+],
 "title:teaching amma to video call": [
 [],
 []
@@ -8634,11 +8969,19 @@
 [],
 []
 ],
+"title:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو": [
+[],
+[]
+],
 "title:اپلیکیشن pomodoro چند تا timer رایگان دارد": [
 [],
 []
 ],
 "title:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [
+[],
+[]
+],
+"title:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن": [
 [],
 []
 ],
@@ -8655,6 +8998,14 @@
 []
 ],
 "title:كم أجرة الباص إلى الجامعة في عمّان": [
+[],
+[]
+],
+"title:لئبريري جو ڪتاب دير سان موٽائڻ تي جرمانو ڪيترو آهي": [
+[],
+[]
+],
+"title:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ": [
 [],
 []
 ],
@@ -8952,6 +9303,10 @@
 0.6931471805599453
 ],
 [
+"aahe",
+0.6931471805599453
+],
+[
 "about",
 0.6931471805599453
 ],
@@ -9113,6 +9468,10 @@
 ],
 [
 "bfs",
+0.6931471805599453
+],
+[
+"bhado",
 0.6931471805599453
 ],
 [
@@ -9592,6 +9951,10 @@
 0.6931471805599453
 ],
 [
+"hyderabad",
+0.6931471805599453
+],
+[
 "học",
 0.6931471805599453
 ],
@@ -9620,6 +9983,10 @@
 0.6931471805599453
 ],
 [
+"jammu",
+0.6931471805599453
+],
+[
 "jana",
 0.6931471805599453
 ],
@@ -9629,6 +9996,10 @@
 ],
 [
 "jawar",
+0.6931471805599453
+],
+[
+"jee",
 0.6931471805599453
 ],
 [
@@ -9669,6 +10040,10 @@
 ],
 [
 "kanit",
+0.6931471805599453
+],
+[
+"karachi",
 0.6931471805599453
 ],
 [
@@ -9720,6 +10095,10 @@
 0.6931471805599453
 ],
 [
+"khan",
+0.6931471805599453
+],
+[
 "khat",
 0.6931471805599453
 ],
@@ -9736,6 +10115,10 @@
 0.6931471805599453
 ],
 [
+"kiraya",
+0.6931471805599453
+],
+[
 "kis",
 0.6931471805599453
 ],
@@ -9749,6 +10132,10 @@
 ],
 [
 "kitne",
+0.6931471805599453
+],
+[
+"kitro",
 0.6931471805599453
 ],
 [
@@ -10112,6 +10499,10 @@
 0.6931471805599453
 ],
 [
+"peth",
+0.6931471805599453
+],
+[
 "phat",
 0.6931471805599453
 ],
@@ -10380,6 +10771,10 @@
 0.6931471805599453
 ],
 [
+"srinagar",
+0.6931471805599453
+],
+[
 "stir",
 0.6931471805599453
 ],
@@ -10397,6 +10792,10 @@
 ],
 [
 "sunrise",
+0.6931471805599453
+],
+[
+"tam",
 0.6931471805599453
 ],
 [
@@ -10688,6 +11087,10 @@
 0.6931471805599453
 ],
 [
+"اهی",
+0.6931471805599453
+],
+[
 "اور",
 0.6931471805599453
 ],
@@ -10700,11 +11103,31 @@
 0.6931471805599453
 ],
 [
+"اڪٽوبر",
+0.6931471805599453
+],
+[
+"بابت",
+0.6931471805599453
+],
+[
+"بارہ",
+0.6931471805599453
+],
+[
 "بارے",
 0.6931471805599453
 ],
 [
 "تھریڈ",
+0.6931471805599453
+],
+[
+"جرمانو",
+0.6931471805599453
+],
+[
+"جرمانہ",
 0.6931471805599453
 ],
 [
@@ -10720,7 +11143,15 @@
 0.6931471805599453
 ],
 [
+"دیر",
+0.6931471805599453
+],
+[
 "رایگان",
+0.6931471805599453
+],
+[
+"سان",
 0.6931471805599453
 ],
 [
@@ -10744,11 +11175,31 @@
 0.6931471805599453
 ],
 [
+"فیس",
+0.6931471805599453
+],
+[
 "قورمهسبزی",
 0.6931471805599453
 ],
 [
+"لئبریری",
+0.6931471805599453
+],
+[
+"لائبریری",
+0.6931471805599453
+],
+[
 "لکھا",
+0.6931471805599453
+],
+[
+"لکیو",
+0.6931471805599453
+],
+[
+"لیکھن",
 0.6931471805599453
 ],
 [
@@ -10757,6 +11208,14 @@
 ],
 [
 "مدرج",
+0.6931471805599453
+],
+[
+"منز",
+0.6931471805599453
+],
+[
+"موٽائڻ",
 0.6931471805599453
 ],
 [
@@ -10772,6 +11231,10 @@
 0.6931471805599453
 ],
 [
+"هاسٽل",
+0.6931471805599453
+],
+[
 "وفی",
 0.6931471805599453
 ],
@@ -10781,6 +11244,10 @@
 ],
 [
 "پروسیس",
+0.6931471805599453
+],
+[
+"پیٹھ",
 0.6931471805599453
 ],
 [
@@ -10800,6 +11267,10 @@
 0.6931471805599453
 ],
 [
+"کتاب",
+0.6931471805599453
+],
+[
 "کتبت",
 0.6931471805599453
 ],
@@ -10813,6 +11284,26 @@
 ],
 [
 "کیا",
+0.6931471805599453
+],
+[
+"کیاہ",
+0.6931471805599453
+],
+[
+"ڪتاب",
+0.6931471805599453
+],
+[
+"ڪیترو",
+0.6931471805599453
+],
+[
+"ہاسٹل",
+0.6931471805599453
+],
+[
+"ہند",
 0.6931471805599453
 ],
 [
@@ -11900,6 +12391,7 @@
 "kw:innale njan enthokke kandu": [],
 "kw:internship certificate mail la eppadi ketkanum": [],
 "kw:jarime dirkarde ketabkhane markazi chand hast": [],
+"kw:karachi khan hyderabad jee bus jo bhado kitro aahe": [],
 "kw:kit chakar phteas kanit vithyea chun thngai chan": [],
 "kw:kottu hadaddi bittara kiyak kadala dammada": [],
 "kw:library book return korar last date kobe": [],
@@ -11929,6 +12421,7 @@
 "kw:semester padikkan ulla timetable": [],
 "kw:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "kw:siapa yang sapu halaman hari Senin": [],
+"kw:srinagar peth jammu tam bus kiraya": [],
 "kw:teaching amma to video call": [],
 "kw:the latest biryani video I watched": [],
 "kw:things to check before signing a rental agreement": [],
@@ -11941,12 +12434,16 @@
 "kw:when is the physics lab viva": [],
 "kw:xe đạp công cộng của trường tính phí thế nào": [],
 "kw:zebra": [],
+"kw:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو": [],
 "kw:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "kw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
+"kw:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن": [],
 "kw:تھریڈ اور پروسیس میں کیا فرق ہے": [],
 "kw:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
 "kw:قورمهسبزی را چطور سرخ کنم": [],
 "kw:كم أجرة الباص إلى الجامعة في عمّان": [],
+"kw:لئبريري جو ڪتاب دير سان موٽائڻ تي جرمانو ڪيترو آهي": [],
+"kw:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ": [],
 "kw:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "kw:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
 "kw:अंग्रेजी बाजबा मे संकोच कोना दूर करी": [],
@@ -12055,6 +12552,7 @@
 "ph:innale njan enthokke kandu": [],
 "ph:internship certificate mail la eppadi ketkanum": [],
 "ph:jarime dirkarde ketabkhane markazi chand hast": [],
+"ph:karachi khan hyderabad jee bus jo bhado kitro aahe": [],
 "ph:kit chakar phteas kanit vithyea chun thngai chan": [],
 "ph:kottu hadaddi bittara kiyak kadala dammada": [],
 "ph:library book return korar last date kobe": [],
@@ -12084,6 +12582,7 @@
 "ph:semester padikkan ulla timetable": [],
 "ph:siapa Ada Lovelace dalam tugas sejarah komputer": [],
 "ph:siapa yang sapu halaman hari Senin": [],
+"ph:srinagar peth jammu tam bus kiraya": [],
 "ph:teaching amma to video call": [],
 "ph:the latest biryani video I watched": [],
 "ph:things to check before signing a rental agreement": [],
@@ -12096,12 +12595,16 @@
 "ph:when is the physics lab viva": [],
 "ph:xe đạp công cộng của trường tính phí thế nào": [],
 "ph:zebra": [],
+"ph:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو": [],
 "ph:اپلیکیشن pomodoro چند تا timer رایگان دارد": [],
 "ph:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا": [],
+"ph:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن": [],
 "ph:تھریڈ اور پروسیس میں کیا فرق ہے": [],
 "ph:در فروردین ۱۴۰۴ دربارهٔ شهریهٔ خوابگاه چه نوشتم": [],
 "ph:قورمهسبزی را چطور سرخ کنم": [],
 "ph:كم أجرة الباص إلى الجامعة في عمّان": [],
+"ph:لئبريري جو ڪتاب دير سان موٽائڻ تي جرمانو ڪيترو آهي": [],
+"ph:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ": [],
 "ph:ما ميعاد الامتحان النصفي وفي أي مدرج": [],
 "ph:ماذا كتبت في أكتوبر 2025 عن الصيدلية": [],
 "ph:अंग्रेजी बाजबा मे संकोच कोना दूर करी": [],
@@ -12410,6 +12913,14 @@
 "phon:jarime dirkarde ketabkhane markazi chand hast:3": [],
 "phon:jarime dirkarde ketabkhane markazi chand hast:4": [],
 "phon:jarime dirkarde ketabkhane markazi chand hast:5": [],
+"phon:karachi khan hyderabad jee bus jo bhado kitro aahe:0": [],
+"phon:karachi khan hyderabad jee bus jo bhado kitro aahe:1": [],
+"phon:karachi khan hyderabad jee bus jo bhado kitro aahe:2": [],
+"phon:karachi khan hyderabad jee bus jo bhado kitro aahe:3": [],
+"phon:karachi khan hyderabad jee bus jo bhado kitro aahe:4": [],
+"phon:karachi khan hyderabad jee bus jo bhado kitro aahe:5": [],
+"phon:karachi khan hyderabad jee bus jo bhado kitro aahe:6": [],
+"phon:karachi khan hyderabad jee bus jo bhado kitro aahe:7": [],
 "phon:kit chakar phteas kanit vithyea chun thngai chan:0": [],
 "phon:kit chakar phteas kanit vithyea chun thngai chan:1": [],
 "phon:kit chakar phteas kanit vithyea chun thngai chan:2": [],
@@ -12561,6 +13072,12 @@
 "phon:siapa yang sapu halaman hari Senin:1": [],
 "phon:siapa yang sapu halaman hari Senin:2": [],
 "phon:siapa yang sapu halaman hari Senin:3": [],
+"phon:srinagar peth jammu tam bus kiraya:0": [],
+"phon:srinagar peth jammu tam bus kiraya:1": [],
+"phon:srinagar peth jammu tam bus kiraya:2": [],
+"phon:srinagar peth jammu tam bus kiraya:3": [],
+"phon:srinagar peth jammu tam bus kiraya:4": [],
+"phon:srinagar peth jammu tam bus kiraya:5": [],
 "phon:teaching amma to video call:0": [],
 "phon:teaching amma to video call:1": [],
 "phon:teaching amma to video call:2": [],
@@ -12609,6 +13126,12 @@
 "phon:xe đạp công cộng của trường tính phí thế nào:5": [],
 "phon:xe đạp công cộng của trường tính phí thế nào:6": [],
 "phon:zebra:0": [],
+"phon:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو:0": [],
+"phon:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو:1": [],
+"phon:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو:2": [],
+"phon:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو:3": [],
+"phon:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو:4": [],
+"phon:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو:5": [],
 "phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:0": [],
 "phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:1": [],
 "phon:اپلیکیشن pomodoro چند تا timer رایگان دارد:2": [],
@@ -12624,6 +13147,13 @@
 "phon:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:5": [],
 "phon:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:6": [],
 "phon:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:7": [],
+"phon:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن:0": [],
+"phon:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن:1": [],
+"phon:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن:2": [],
+"phon:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن:3": [],
+"phon:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن:4": [],
+"phon:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن:5": [],
+"phon:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن:6": [],
 "phon:تھریڈ اور پروسیس میں کیا فرق ہے:0": [],
 "phon:تھریڈ اور پروسیس میں کیا فرق ہے:1": [],
 "phon:تھریڈ اور پروسیس میں کیا فرق ہے:2": [],
@@ -12642,6 +13172,18 @@
 "phon:كم أجرة الباص إلى الجامعة في عمّان:4": [],
 "phon:كم أجرة الباص إلى الجامعة في عمّان:5": [],
 "phon:كم أجرة الباص إلى الجامعة في عمّان:6": [],
+"phon:لئبريري جو ڪتاب دير سان موٽائڻ تي جرمانو ڪيترو آهي:0": [],
+"phon:لئبريري جو ڪتاب دير سان موٽائڻ تي جرمانو ڪيترو آهي:1": [],
+"phon:لئبريري جو ڪتاب دير سان موٽائڻ تي جرمانو ڪيترو آهي:2": [],
+"phon:لئبريري جو ڪتاب دير سان موٽائڻ تي جرمانو ڪيترو آهي:3": [],
+"phon:لئبريري جو ڪتاب دير سان موٽائڻ تي جرمانو ڪيترو آهي:4": [],
+"phon:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ:0": [],
+"phon:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ:1": [],
+"phon:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ:2": [],
+"phon:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ:3": [],
+"phon:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ:4": [],
+"phon:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ:5": [],
+"phon:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ:6": [],
 "phon:ما ميعاد الامتحان النصفي وفي أي مدرج:0": [],
 "phon:ما ميعاد الامتحان النصفي وفي أي مدرج:1": [],
 "phon:ما ميعاد الامتحان النصفي وفي أي مدرج:2": [],
@@ -13073,6 +13615,10 @@
 "phw:jarime dirkarde ketabkhane markazi chand hast:3": [],
 "phw:jarime dirkarde ketabkhane markazi chand hast:4": [],
 "phw:jarime dirkarde ketabkhane markazi chand hast:5": [],
+"phw:karachi khan hyderabad jee bus jo bhado kitro aahe:0": [],
+"phw:karachi khan hyderabad jee bus jo bhado kitro aahe:2": [],
+"phw:karachi khan hyderabad jee bus jo bhado kitro aahe:6": [],
+"phw:karachi khan hyderabad jee bus jo bhado kitro aahe:7": [],
 "phw:kit chakar phteas kanit vithyea chun thngai chan:1": [],
 "phw:kit chakar phteas kanit vithyea chun thngai chan:2": [],
 "phw:kit chakar phteas kanit vithyea chun thngai chan:3": [],
@@ -13165,6 +13711,8 @@
 "phw:siapa yang sapu halaman hari Senin:1": [],
 "phw:siapa yang sapu halaman hari Senin:2": [],
 "phw:siapa yang sapu halaman hari Senin:3": [],
+"phw:srinagar peth jammu tam bus kiraya:0": [],
+"phw:srinagar peth jammu tam bus kiraya:5": [],
 "phw:teaching amma to video call:0": [],
 "phw:teaching amma to video call:2": [],
 "phw:the latest biryani video I watched:0": [],
@@ -13201,6 +13749,11 @@
 "phw:xe đạp công cộng của trường tính phí thế nào:3": [],
 "phw:xe đạp công cộng của trường tính phí thế nào:4": [],
 "phw:zebra:0": [],
+"phw:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو:0": [],
+"phw:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو:1": [],
+"phw:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو:2": [],
+"phw:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو:4": [],
+"phw:آڪٽوبر 2025 ۾ هاسٽل جي فيس بابت ڇا لکيو هو:5": [],
 "phw:اپلیکیشن pomodoro چند تا timer رایگان دارد:0": [],
 "phw:اپلیکیشن pomodoro چند تا timer رایگان دارد:1": [],
 "phw:اپلیکیشن pomodoro چند تا timer رایگان دارد:2": [],
@@ -13213,6 +13766,12 @@
 "phw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:4": [],
 "phw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:6": [],
 "phw:اکتوبر ۲۰۲۵ میں پارسل پیک کرنے کے کام کے بارے میں کیا لکھا:7": [],
+"phw:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن:0": [],
+"phw:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن:1": [],
+"phw:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن:2": [],
+"phw:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن:4": [],
+"phw:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن:5": [],
+"phw:اکتوٗبر 2025 ہاسٹل فیس بارہ منز کیاہ لیکھُن:6": [],
 "phw:تھریڈ اور پروسیس میں کیا فرق ہے:0": [],
 "phw:تھریڈ اور پروسیس میں کیا فرق ہے:1": [],
 "phw:تھریڈ اور پروسیس میں کیا فرق ہے:2": [],
@@ -13228,6 +13787,15 @@
 "phw:كم أجرة الباص إلى الجامعة في عمّان:2": [],
 "phw:كم أجرة الباص إلى الجامعة في عمّان:4": [],
 "phw:كم أجرة الباص إلى الجامعة في عمّان:6": [],
+"phw:لئبريري جو ڪتاب دير سان موٽائڻ تي جرمانو ڪيترو آهي:0": [],
+"phw:لئبريري جو ڪتاب دير سان موٽائڻ تي جرمانو ڪيترو آهي:1": [],
+"phw:لئبريري جو ڪتاب دير سان موٽائڻ تي جرمانو ڪيترو آهي:3": [],
+"phw:لئبريري جو ڪتاب دير سان موٽائڻ تي جرمانو ڪيترو آهي:4": [],
+"phw:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ:0": [],
+"phw:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ:1": [],
+"phw:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ:2": [],
+"phw:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ:4": [],
+"phw:لائبریری ہُنٛد کتاب دیر پیٹھ جرمانہ کیاہ چھُ:5": [],
 "phw:ما ميعاد الامتحان النصفي وفي أي مدرج:1": [],
 "phw:ما ميعاد الامتحان النصفي وفي أي مدرج:2": [],
 "phw:ما ميعاد الامتحان النصفي وفي أي مدرج:3": [],
