@@ -1,11 +1,8 @@
-import type { ReactNode } from 'react';
 import type { CardSpec } from '../cards';
 import { t } from '../i18n';
-import './r3a.css';
 
-/* R3a: what Needs you and Today's wrap-up add to the R3d card. The graph vocabulary's border words (parity #3: recent, expiring,
-   superseded) as chips on a review card, with the one-line legend that is always on the page while a chip is. Ink only: the border's
-   style carries the word (solid, dotted, dashed), never colour. */
+/* The graph vocabulary's border words (recent, expiring, superseded) as chips on a review card, with the one-line legend that stays on
+   the page while a chip does. Ink only: the border's style carries the word (solid, dotted, dashed), never colour. */
 export type Vocab = 'recent' | 'expiring' | 'superseded';
 const WORD: Record<Vocab, [string, string]> = {
   recent: [t('Recent'), t('touched in the last 7 days.')],
@@ -16,7 +13,7 @@ export const VocabChip = ({ k }: { k: Vocab }) => <span className="vchip" data-v
 
 /** The legend: every chip with what it means; a line of text, so it is always one tap away (none). */
 export const VocabLegend = () => (
-  <p className="r3a-legend" id="vocab-legend">
+  <p className="rc-legend t-raw" id="vocab-legend">
     {(Object.keys(WORD) as Vocab[]).map((k) => <span key={k}><VocabChip k={k} /> {WORD[k][1]}</span>)}
   </p>
 );
@@ -36,6 +33,3 @@ export function chipped(c: CardSpec): CardSpec {
   const k = vocabOf(c);
   return k ? { ...c, sub: <>{c.sub}{c.sub ? ' ' : ''}<span className="vline"><VocabChip k={k} /></span></> } : c;
 }
-
-/** A lead line: a number in ink, then the sentence. */
-export const Lead = ({ children }: { children: ReactNode }) => <p className="r3a-lead">{children}</p>;

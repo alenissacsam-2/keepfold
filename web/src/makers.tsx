@@ -1,12 +1,10 @@
-import { Collapsible } from '@base-ui/react/collapsible';
 import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
-import { ChevronRight } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
-import Button from './Button';
+import { Btn } from './kit';
 import { post } from './actions';
 import { t, tn } from './i18n';
-import { act, GuessChip, ReviewCard, skipped, type Act, type CardSpec, type Cx } from './cards';
+import { act, Fold, GuessChip, ReviewCard, type Act, type CardSpec, type Cx } from './cards';
 
 /* The card makers of Needs you (app.js reviewCards 2091-2151 and renderReview 2176-2328): which
    buttons a card has, their texts, keys, API calls and the words they say. Shared by Needs you and
@@ -30,13 +28,18 @@ export function makers(cx: Cx) {
   const open = (title: string, path: string): Act => ({ text: t('Open'), aria: t('Open in Obsidian: {text}', { text: title }), run: () => openPage(path) });
   const retire = (x: X): Act => a(t('Retire'), t('Retire: {text}', { text: x.text }), 'r', go('retire', '/api/review/retire', { id: x.id }, t('Retired.')));
   const rel = (x: X) => (x.related || []) as { title: string; path: string }[];
-  const dismiss = (text: string, path: string, body: unknown, said = t('Dismissed. It will not be suggested again.')) => a(t('Dismiss'), t('Dismiss: {text}', { text: text }), 'n', go('dismiss', path, body, said));
-  const approve = (text: string, path: string, body: unknown, said: string) => a(t('Approve'), t('Approve: {text}', { text: text }), 'y', go('keep', path, body, said));
+  // a line about the learner is answered "Yes, right" or "Not right" (the primary and the ghost); the other cards keep their own words
+  const dismiss = (text: string, path: string, body: unknown, said = t('Dismissed. It will not be suggested again.'), about = false): Act => about
+    ? { ...a(t('Not right'), t('Not right: {text}', { text }), 'n', go('dismiss', path, body, said)), variant: 'ghost' }
+    : a(t('Dismiss'), t('Dismiss: {text}', { text: text }), 'n', go('dismiss', path, body, said));
+  const approve = (text: string, path: string, body: unknown, said: string, about = false) => about
+    ? a(t('Yes, right'), t('Yes, right: {text}', { text }), 'y', go('keep', path, body, said))
+    : a(t('Approve'), t('Approve: {text}', { text: text }), 'y', go('keep', path, body, said));
 
   const pending = (p: X, skip?: string): CardSpec => ({
     id: `pending:${p.key}`, skip, kind: t('Waiting for your approval'), where: where(p), title: p.text, guess: !!p.guess,
     sub: p.since ? t('Suggested {since}', { since: p.since }) : null, since: p.since, related: rel(p),
-    acts: [approve(p.text, '/api/review/approve', { key: p.key }, t('Approved.')), dismiss(p.text, '/api/review/dismiss', { key: p.key })],
+    acts: [approve(p.text, '/api/review/approve', { key: p.key }, t('Approved.'), true), dismiss(p.text, '/api/review/dismiss', { key: p.key }, undefined, true)],
   });
   const conflict = (c: X, skip?: string): CardSpec => {
     const both = a(t('Keep both'), t('Keep both: {a} and {b}', { a: c.left.text, b: c.right.text }), undefined, go('keep', '/api/review/conflict', { key: c.key, keep: 'both' }, t('Kept both.')));
@@ -64,8 +67,8 @@ export function makers(cx: Cx) {
   };
   const rule = (x: X, skip?: string): CardSpec => ({
     id: `rule:${x.key}`, skip, kind: t('Corrections you repeat'), where: x.page === 'core' ? t('Core') : t('Preferences'), title: t('You told {count} chats: {text}', { count: String(x.chats), text: x.text }), guess: !!x.guess, related: rel(x),
-    acts: [approve(x.text, '/api/review/rule/approve', { key: x.key }, x.page === 'core' ? t('Added to your core lines.') : t('Added to your preferences.')),
-      dismiss(x.text, '/api/review/rule/dismiss', { key: x.key })],
+    acts: [approve(x.text, '/api/review/rule/approve', { key: x.key }, x.page === 'core' ? t('Added to your core lines.') : t('Added to your preferences.'), true),
+      dismiss(x.text, '/api/review/rule/dismiss', { key: x.key }, undefined, true)],
   });
   // G6: a line AI apps are not given until Keep it; Keep it out retires it to ## Past. G5b-6: a command an AI app wrote
   const unsafe = (x: X, skip?: string): CardSpec => ({
@@ -150,11 +153,11 @@ export function makers(cx: Cx) {
 }
 export type Makers = ReturnType<typeof makers>;
 
-/** Today's 5: the view's `today` keys as cards, skips left out (todayBoard, app.js 2154). */
+/** Today's 5: the view's `today` keys as cards. A card sent to Later stays in the list: the queue puts it last. */
 export function todayCards(d: X, m: Makers): CardSpec[] {
   const find: Record<string, X[]> = { pending: d.pending || [], conflict: d.conflicts || [], contra: d.contra || [], rule: d.rules || [], unsafe: d.unsafe || [], outside: d.outside || [], goal: d.stale || [] };
   const make: Record<string, (x: X, skip?: string) => CardSpec> = { pending: m.pending, conflict: m.conflict, contra: m.contra, rule: m.rule, unsafe: m.unsafe, outside: m.outside, goal: m.goal };
-  return (d.today || []).filter((t: X) => !skipped.has(`${t.type}:${t.key}`)).map((t: X) => {
+  return (d.today || []).map((t: X) => {
     const x = (find[t.type] || []).find((y) => y.key === t.key);
     return x && make[t.type] ? make[t.type](x, `${t.type}:${t.key}`) : null;
   }).filter(Boolean);
@@ -162,9 +165,18 @@ export function todayCards(d: X, m: Makers): CardSpec[] {
 
 /* ---- Unsorted chats (CHAT-SORTING-3DEC 7): the types choose, projects, aside, area, batch, new_topic ---- */
 const MADE = t('Created and filed.');
+/** The question an Unsorted-chats card asks: the card's title and the queue list's line. */
+export function chatTitle(c: X): string {
+  const n = chats(c.n), area = c.area ? c.area.title : '';
+  if (c.type === 'choose') return t('Choose a topic for {n} in {area}', { n, area });
+  if (c.type === 'projects') return t('Create a Projects topic for your {count} coding sessions?', { count: String(c.n) });
+  if (c.type === 'aside') return tn(c.n, 'Set aside {count} tiny or repeated chat?', 'Set aside {count} tiny or repeated chats?', { count: String(c.n) });
+  if (c.type === 'area') return t('File all {count} under {area}?', { count: String(c.n), area });
+  if (c.type === 'batch') return t('File these {count} under {hub}?', { count: String(c.n), hub: c.hub ? c.hub.title : '' });
+  return c.provisional ? t('New topic: {name} (provisional name) ({n}), under {area}', { name: c.name, n, area }) : t('New topic: {name} ({n}), under {area}', { name: c.name, n, area });
+}
 export function ChatCard({ c, cx }: { c: X; cx: Cx }) {
   const n = chats(c.n);
-  const area = c.area ? c.area.title : '';
   const [picks, setPicks] = useState<Record<string, string>>({});
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState<string>(c.type === 'projects' ? t('Projects') : c.name);
@@ -178,7 +190,7 @@ export function ChatCard({ c, cx }: { c: X; cx: Cx }) {
   const id = skip;
   const no: Act = { text: t('Not now'), aria: t('Not now: {text}', { text: n }), key: 'n', run: say('dismiss', { answer: 'no' }, t('Left as they are. Keepfold will not suggest these again.')) };
   if (c.type === 'choose') {
-    const title = t('Choose a topic for {n} in {area}', { n, area });
+    const title = chatTitle(c);
     return (
       <ReviewCard
         c={{
@@ -205,12 +217,7 @@ export function ChatCard({ c, cx }: { c: X; cx: Cx }) {
       />
     );
   }
-  let title: string;
-  if (c.type === 'projects') title = t('Create a Projects topic for your {count} coding sessions?', { count: String(c.n) });
-  else if (c.type === 'aside') title = tn(c.n, 'Set aside {count} tiny or repeated chat?', 'Set aside {count} tiny or repeated chats?', { count: String(c.n) });
-  else if (c.type === 'area') title = t('File all {count} under {area}?', { count: String(c.n), area });
-  else if (c.type === 'batch') title = t('File these {count} under {hub}?', { count: String(c.n), hub: c.hub ? c.hub.title : '' });
-  else title = c.provisional ? t('New topic: {name} (provisional name) ({n}), under {area}', { name: c.name, n, area }) : t('New topic: {name} ({n}), under {area}', { name: c.name, n, area });
+  const title = chatTitle(c);
   const label = ({ projects: t('Create'), aside: t('Set aside'), area: t('File all'), batch: t('File all'), new_topic: t('Approve') } as Record<string, string>)[c.type];
   const yes: Act = {
     text: label, aria: t('{label}: {title}', { label, title }), key: 'y', variant: 'primary',
@@ -227,19 +234,13 @@ export function ChatCard({ c, cx }: { c: X; cx: Cx }) {
               <div className="rc-name rc-unfold">
                 <div>
                   <input ref={field} className="rc-input" type="text" aria-label={t('Topic name')} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
-                  <Button variant="primary" aria-label={t('Create the topic: {text}', { text: title })} onClick={(e) => say('keep', { answer: 'yes', name }, MADE)(e.currentTarget.closest<HTMLElement>('.rcard'))}>{t('Create')}</Button>
+                  <Btn variant="primary" sm aria-label={t('Create the topic: {text}', { text: title })} data-sound="keep" onClick={(e) => say('keep', { answer: 'yes', name }, MADE)(e.currentTarget.closest<HTMLElement>('.rcard'))}>{t('Create')}</Btn>
                 </div>
               </div>
             )}
-            <Collapsible.Root className="rc-shown">
-              <Collapsible.Trigger className="btn btn-quiet rc-link">
-                <ChevronRight className="rc-chev" size={16} strokeWidth={1.75} aria-hidden="true" />
-                {t('Show the {n}', { n })}
-              </Collapsible.Trigger>
-              <Collapsible.Panel className="rc-panel">
-                <div className="rc-panel-in"><ul className="rc-chats">{c.chats.map((x: X, i: number) => <li key={i}>{x.title}</li>)}</ul></div>
-              </Collapsible.Panel>
-            </Collapsible.Root>
+            <Fold label={t('Show the {n}', { n })}>
+              <ul className="rc-chats">{c.chats.map((x: X, i: number) => <li key={i}>{x.title}</li>)}</ul>
+            </Fold>
           </>
         ),
         // Rename opens the field in the card; once open it stays (a button never disabled: focus stays)

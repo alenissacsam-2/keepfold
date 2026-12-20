@@ -53,9 +53,10 @@ def test_a1_goal_input_takes_the_rows_free_width():
 
 
 def test_n3_receipt_shares_the_cards_measure():
-    assert "#forget-receipt { max-width: calc(var(--measure) + 48px); }" in (
-        SRC / "cards.css"
-    ).read_text(encoding="utf-8")
+    assert ".rcard { max-width: 62ch;" in (SRC / "cards.css").read_text(encoding="utf-8")
+    assert ".rq-receipt { max-width: 62ch;" in (SRC / "screens" / "queue.css").read_text(
+        encoding="utf-8"
+    )
 
 
 def test_g1_the_main_column_has_top_space():
