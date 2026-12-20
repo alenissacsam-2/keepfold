@@ -1,0 +1,25 @@
+import { SEGMENTS } from './model';
+
+// The readiness gauge: SEGMENTS ticks over 270 degrees, the first `lit` in ember and the last of them glowing, the percent in the
+// middle. The geometry is the approved picture's (a 236 box, ticks from radius 88 to 104).
+const C = 118, R = 100, SPAN = 270, START = -225;
+const tick = (i: number) => {
+  const a = ((START + (i * SPAN) / (SEGMENTS - 1)) * Math.PI) / 180;
+  return { x1: C + Math.cos(a) * (R - 12), y1: C + Math.sin(a) * (R - 12), x2: C + Math.cos(a) * (R + 4), y2: C + Math.sin(a) * (R + 4) };
+};
+const TICKS = Array.from({ length: SEGMENTS }, (_, i) => tick(i));
+
+export default function Gauge({ pct, lit, label, word }: { pct: number; lit: number; label: string; word: string }) {
+  return (
+    <div className="st4-dial" role="img" aria-label={label}>
+      <svg viewBox="0 0 236 236" aria-hidden="true" focusable="false">
+        {TICKS.map((p, i) => (
+          <line key={i} className="st4-tick" data-lit={i < lit || undefined} data-tip={i === lit - 1 || undefined} x1={p.x1.toFixed(1)} y1={p.y1.toFixed(1)} x2={p.x2.toFixed(1)} y2={p.y2.toFixed(1)} />
+        ))}
+      </svg>
+      <div className="st4-num" aria-hidden="true">
+        <div><b className="t-display">{pct}%</b><small>{word}</small></div>
+      </div>
+    </div>
+  );
+}

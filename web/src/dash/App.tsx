@@ -25,7 +25,7 @@ import Brain from './brain/Brain';
 import Home from './home/Home';
 import { readerBus } from './reader/bus';
 import Reader from './reader/Reader';
-import Study from './study/Study';
+import Study, { StudyDock, StudyHead } from './study/Study';
 
 // One screen per place: a full record over the section ids, so a place with no screen is a type error.
 const SCREEN: Record<Section, ComponentType> = { home: Home, brain: Brain, study: Study };
@@ -45,13 +45,13 @@ function Panel({ id, current }: { id: Section; current: boolean }) {
   const isHome = id === 'home';
   return (
     <section id={`view-${id}`} className="dpanel" aria-labelledby={`h-${id}`} hidden={!current}>
-      <PageHead
+      {id === 'study' ? <StudyHead /> : <PageHead
         id={`h-${id}`}
         title={isHome ? greeting(home?.owner?.name ?? '') : TITLES[id]}
         date={isHome}
         pill={<><PrivateToggle /><Pill icon={Lock}>{t('Kept on this computer')}</Pill></>}
         mascot={isHome ? (s) => <HomeMascot size={s} /> : undefined}
-      />
+      />}
       <div className="dash"><Screen /></div>
     </section>
   );
@@ -114,7 +114,7 @@ export default function DashApp() {
           busy={!home}
           notice={<Notices />}
           capture={LIVE ? capture : undefined}
-          dock={LIVE && home && cur === 'home' ? <Dock placeholder={t('Ask or keep anything')} hint={t('Enter asks · Ctrl Enter keeps')} onAsk={ask} onKeep={capture} /> : undefined}
+          dock={LIVE && home && cur === 'home' ? <Dock placeholder={t('Ask or keep anything')} hint={t('Enter asks · Ctrl Enter keeps')} onAsk={ask} onKeep={capture} /> : LIVE && home && cur === 'study' ? <StudyDock onKeep={capture} /> : undefined}
           after={<Announcer />}
         >
           {!home && <Skeleton />}
