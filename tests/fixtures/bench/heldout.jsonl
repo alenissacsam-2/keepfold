@@ -180,3 +180,8 @@
 {"id": "h-ur-06", "q": "ammi ke operation ke baad kitne din qatre daalne hain", "lang": "ur", "script": "roman", "type": "topic", "rel": {"n-ur-006": 2}}
 {"id": "h-ur-07", "q": "پرنسپل صاحب سے کیا دستخط کروانے ہیں", "lang": "ur", "script": "arab", "type": "topic", "rel": {"n-ur-r03": 2}}
 {"id": "h-ur-08", "q": "mess ka jurmana kab lagta hai", "lang": "ur", "script": "roman", "type": "topic", "rel": {"n-ur-r02": 2}}
+{"id": "h-doi-01", "q": "गां च बिजली कुसलै चली जंदी ऐ", "lang": "doi", "script": "deva", "type": "topic", "rel": {"n-doi-009": 2}}
+{"id": "h-doi-02", "q": "कालेज दा क्रिकेट मैच कदूं ऐ", "lang": "doi", "script": "deva", "type": "topic", "rel": {"n-doi-010": 2}}
+{"id": "h-doi-03", "q": "ब्याह च पाने आस्तै केह् सिआना ऐ", "lang": "doi", "script": "deva", "type": "topic", "rel": {"n-doi-008": 2}}
+{"id": "h-doi-04", "q": "भौतिकी दे प्रैक्टिकल च केह् लेई जाना ऐ", "lang": "doi", "script": "deva", "type": "topic", "rel": {"n-doi-001": 2}}
+{"id": "h-doi-05", "q": "मोबाइल कन्नै पढ़ाई च मन कियां लग्गे", "lang": "doi", "script": "deva", "type": "topic", "rel": {"c-doi-003": 2}}

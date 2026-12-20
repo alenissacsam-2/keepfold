@@ -576,3 +576,18 @@
 {"id": "q-ur-25", "q": "september 2025 mein mazmoon ki tayyari ke baare mein kya likha", "lang": "ur", "script": "roman", "type": "date", "path": true, "rel": {"n-ur-r04": 2}}
 {"id": "q-ur-26", "q": "scholarship form par kis se dastakhat karwane hain", "lang": "ur", "script": "roman", "type": "topic", "rel": {"n-ur-r03": 2}}
 {"id": "q-ur-27", "q": "dhaba chai", "lang": "ur", "script": "roman", "type": "topic", "rel": {"n-ur-011": 2}}
+{"id": "q-doi-01", "q": "भौतिकी दा प्रैक्टिकल कुसलै थमां शुरू होग", "lang": "doi", "script": "deva", "type": "topic", "rel": {"n-doi-001": 2}}
+{"id": "q-doi-02", "q": "दसहरे दी छुट्टियें आस्तै ट्रेन दी टिकट कदूं कटाई ऐ", "lang": "doi", "script": "deva", "type": "topic", "rel": {"n-doi-002": 2}}
+{"id": "q-doi-03", "q": "मेस दा बकाया कुसलै तकर जमा करना ऐ", "lang": "doi", "script": "deva", "type": "topic", "rel": {"n-doi-003": 2}}
+{"id": "q-doi-04", "q": "कोचिंग च गणित दी फीस केह् ऐ", "lang": "doi", "script": "deva", "type": "topic", "rel": {"n-doi-004": 2}}
+{"id": "q-doi-05", "q": "छात्रवृत्ति दे फार्म कन्नै कुस कुस कागज लाने न", "lang": "doi", "script": "deva", "type": "topic", "rel": {"n-doi-005": 2}}
+{"id": "q-doi-06", "q": "सिद्दू च दाल दी पिट्ठी कियां भरदे न", "lang": "doi", "script": "deva", "type": "cross", "rel": {"n-hi-doi-01": 2, "n-doi-013": 1}}
+{"id": "q-doi-07", "q": "Python च loop कियां सिक्खना ऐ", "lang": "doi", "script": "deva", "type": "topic", "rel": {"n-doi-007": 2}}
+{"id": "q-doi-08", "q": "पिछला साल मार्च च मोबाइल रिचार्ज दे बारे च केह् लिखेआ", "lang": "doi", "script": "deva", "type": "date", "path": true, "rel": {"n-doi-011": 2}}
+{"id": "q-doi-09", "q": "अक्तूबर 2025 च टिकट दे बारे च केह् लिखेआ", "lang": "doi", "script": "deva", "type": "date", "path": true, "rel": {"n-doi-002": 2}}
+{"id": "q-doi-10", "q": "साइकिल दी मरम्मत", "lang": "doi", "script": "deva", "type": "title", "rel": {"n-doi-006": 2}}
+{"id": "q-doi-11", "q": "अंगरेजी बोलने दी झिझक कियां दूर करनी ऐ", "lang": "doi", "script": "deva", "type": "topic", "rel": {"c-doi-002": 2}}
+{"id": "q-doi-12", "q": "बैंक खाता खोलने आस्तै कुस कुस कागज चाहिदे न", "lang": "doi", "script": "deva", "type": "topic", "rel": {"n-doi-016": 2}}
+{"id": "q-doi-13", "q": "भ्राऊ दा इंटरव्यू कुत्थें ऐ", "lang": "doi", "script": "deva", "type": "topic", "rel": {"n-doi-014": 2}}
+{"id": "q-doi-14", "q": "पुस्तकालय च देरी कन्नै किताब मोड़ने उप्पर केह् जुर्माना लगदा ऐ", "lang": "doi", "script": "deva", "type": "topic", "rel": {"n-doi-012": 2}}
+{"id": "q-doi-15", "q": "क्रिकेट जर्सी जूता", "lang": "doi", "script": "deva", "type": "topic", "rel": {"n-doi-010": 2}}
