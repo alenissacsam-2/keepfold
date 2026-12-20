@@ -117,7 +117,7 @@ def bench_recall(tmp: Path, pages: int) -> None:
     """recall@50 and nDCG@10 of keepfold's hybrid recall (bge-small from .bench/models, or the
     folder KEEPFOLD_BENCH_MODELS names, exactly as bench_search loads it; HF_HUB_OFFLINE=1,
     so never a download) over a rich vault with the search fixture corpus planted in it, the
-    fixture's questions (the 632 and the held-out 200; no-answer ones left out)."""
+    fixture's questions (the 677 and the held-out 215; no-answer ones left out)."""
     os.environ["HF_HUB_OFFLINE"] = "1"
     sys.path.insert(0, str(HERE))
     import bench_search as bs

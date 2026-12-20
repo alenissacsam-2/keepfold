@@ -1,6 +1,7 @@
 """What reads the language packs: Bengali, Urdu, Marathi, Telugu, Tamil, Nepali, Gujarati, Kannada,
-Odia, Punjabi (Gurmukhi), Sinhala, Assamese, Bhojpuri, Manipuri (Meitei Mayek) and Santali
-(Ol Chiki), in script and romanised. Each language is run through every consumer with made-up
+Odia, Punjabi (Gurmukhi), Sinhala, Assamese, Bhojpuri, Maithili, Konkani, Dogri, Bodo, Sanskrit,
+Manipuri (Meitei Mayek) and Santali (Ol Chiki), in script and romanised. Each language is run
+through every consumer with made-up
 sentences and a fixed today (a Friday, 2026-12-18): dates, reldates, query words and frames, a
 negated line, a watch question and the form the markers name. The pack lists themselves are
 checked for hygiene, and against the words English, Hindi and Malayalam already use, so a
@@ -39,6 +40,9 @@ CODES = (
     "sat",
     "sd",
     "ks",
+    "doi",
+    "brx",
+    "sa",
 )
 
 # per language and kind: (script text, roman text or None); a roman half the pack has no words
@@ -61,6 +65,9 @@ YESTERDAY = {
     "kok": ("काल हांव", None),
     "mni": ("ꯉꯔꯥꯡ", None),
     "sat": ("ᱜᱳᱞᱚ", None),
+    "doi": ("जंदा कल", None),
+    "brx": ("मैया जादों", None),
+    "sa": ("ह्यः सन्ति", None),
 }
 TOMORROW = {
     "bn": ("আগামীকাল", "agamikal"),
@@ -80,6 +87,9 @@ TOMORROW = {
     "kok": ("फाल्यां", None),
     "mni": ("ꯍꯌꯦꯡ", None),
     "sat": ("ᱜᱟᱯᱟ", None),
+    "doi": ("औंदे कल", None),
+    "brx": ("गाबोन", None),
+    "sa": ("श्वः सन्ति", None),
 }
 THIS_WEEK = {
     "bn": ("এই সপ্তাহে", "ei soptahe"),
@@ -99,6 +109,9 @@ THIS_WEEK = {
     "kok": ("हो हप्तो आसा", None),
     "mni": ("ꯍꯟꯗꯛꯀꯤ ꯆꯌꯣꯜ", None),
     "sat": (None, None),  # no sourced "this week" word
+    "doi": ("एह् हफ्ता", None),
+    "brx": ("बे सप्थाह जादों", None),
+    "sa": (None, None),  # CLDR has no week words for Sanskrit
 }
 THREE_DAYS_AGO = {
     "bn": ("3 দিন আগে", "3 din age"),
@@ -118,6 +131,9 @@ THREE_DAYS_AGO = {
     "kok": ("3 दिसां फाटीं आसलें", None),
     "mni": (None, None),  # the count follows the noun in Manipuri: no template
     "sat": (None, None),  # no sourced "{n} days ago" template
+    "doi": (None, None),  # CLDR has no "n days ago" template for Dogri
+    "brx": ("3 सान सिगां जायो", None),
+    "sa": (None, None),
 }
 # (question: pack stopwords round one topic, the topic words it leaves)
 TOPIC = {
@@ -174,6 +190,9 @@ TOPIC = {
     "kok": (("म्हजें भौतिकी नोट खंय आसा", ["भौतिकी", "नोट"]), None),
     "mni": (("ꯃꯁꯤ ꯐꯤꯖꯤꯛꯁ ꯅꯣꯠ ꯀꯗꯥꯏ", ["ꯐꯤꯖꯤꯛꯁ", "ꯅꯣꯠ"]), None),
     "sat": (("ᱯᱚᱛᱚᱵ ᱫᱚ ᱚᱠᱟᱨᱮ ᱢᱮᱱᱟᱜᱼᱟ", ["ᱯᱚᱛᱚᱵ"]), None),  # "Where is the book?"
+    "doi": (("भौतिकी दे नोट कुत्थें ऐ", ["भौतिकी", "नोट"]), None),
+    "brx": (("लैब आरो लाइब्रेरी बेजों दं", ["लैब", "लाइब्रेरी"]), None),
+    "sa": (("किम् अस्ति परीक्षा", ["परीक्षा"]), None),
 }
 FRAME = {
     "bn": (
@@ -226,6 +245,9 @@ FRAME = {
     "kok": (("कितें बरयलें भौतिकी नोट", ["भौतिकी", "नोट"]), None),
     "mni": (("ꯃꯇꯧ ꯀꯔꯝꯅ ꯐꯤꯖꯤꯛꯁ ꯅꯣꯠ", ["ꯐꯤꯖꯤꯛꯁ", "ꯅꯣꯠ"]), None),
     "sat": (None, None),  # no sourced frame: one question word is a stopword already
+    "doi": (("केह् ऐ भौतिकी नोट", ["भौतिकी", "नोट"]), None),
+    "brx": (("माबोरै भौतिकी नोट", ["भौतिकी", "नोट"]), None),
+    "sa": (("किम् भौतिकी नोट", ["भौतिकी", "नोट"]), None),
 }
 # (a line, the negator the pack gives for it): the line with the negator added says the opposite
 NEGATED = {
@@ -246,6 +268,9 @@ NEGATED = {
     "kok": (("हांव दर दीस चा पितां", "ना"), None),
     "mni": (("ꯑꯩ ꯅꯨꯃꯤꯠ ꯈꯨꯗꯝ ꯆꯥꯕ", "ꯅꯠꯇꯦ"), None),
     "sat": (("ᱜᱟᱯᱟ ᱞᱮ ᱥᱮᱱᱚᱜᱼᱟ", "ᱵᱟᱝ"), None),  # "we will go tomorrow"
+    "doi": (("अऊं रोज चा पींदा आं", "नेईं"), None),
+    "brx": (None, None),  # no Bodo negator confirmed
+    "sa": (("सः नित्यं चायं पिबति", "न"), None),
 }
 # a question about the person's own watching: a date, stopwords, a watch form and no topic
 WATCH = {
@@ -266,6 +291,9 @@ WATCH = {
     "kok": ("फाटलो हप्तो हांवें कितें पळयलें", None),
     "mni": (None, None),  # no sourced "I watched" form: the pack has no `watch`
     "sat": (None, None),  # no sourced first-person "I watched"
+    "doi": (None, None),  # no Dogri watch form confirmed
+    "brx": (None, None),
+    "sa": (None, None),
 }
 FORM = {
     "bn": (("আমি আজ স্কুলে গিয়েছি", "bn-beng"), ("ami ajke school gechi", "bn-roman")),
@@ -291,7 +319,16 @@ FORM = {
 # what a pack leaves out because no source gave it (Santali: only words found in Wikipedia's tables,
 # Wiktionary and CLDR are in the pack, and none of those has these)
 # (Kashmiri: CLDR 49 has only an English placeholder for "n ago"; no source had frames or watch)
-LACKS = {"sat": ("frames", "watch"), "mni": ("watch",), "ks": ("frames", "watch")}
+# (Dogri, Bodo, Sanskrit: no source I could open confirms a word for these; CLDR gives no
+# "n days ago" template for Dogri and Sanskrit either)
+LACKS = {
+    "sat": ("frames", "watch"),
+    "mni": ("watch",),
+    "ks": ("frames", "watch"),
+    "doi": ("watch",),
+    "brx": ("negators", "watch"),
+    "sa": ("watch",),
+}
 
 # Sindhi (sd) and Kashmiri (ks), in Arabic script: gated by their own letters and markers, so each
 # made-up line holds one. Kashmiri has no frames, no watch form, no roman words and no "n ago"
@@ -313,7 +350,11 @@ WATCH |= {"sd": ("ڪالهه مون ڇا ڏٺو", None), "ks": (None, None)}
 FORM |= {
     "sd": (("مون ڪتاب پڙهيو", "sd-arab"), None),
     "ks": (("بہ چھس کٲشُر", "ks-arab"), None),
+    "doi": (("अऊं फोन घर च नेईं लेआया ऐ", "doi-deva"), None),
+    "brx": (("बेयो फोन घरआव", "brx-deva"), None),
+    "sa": (("सः गृहे अस्ति", "sa-deva"), None),
 }
+
 
 
 def halves(table: dict) -> list:

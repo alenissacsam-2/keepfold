@@ -11,9 +11,10 @@ Persian, Sindhi, Kashmiri) share most letters with each other and with Arabic, w
 such a pack's words are read only for a text that is in that language (Sindhi and Kashmiri also by
 a letter of their own, `OWN_LETTERS`). `engaged` says which of these "gated" packs a text is in,
 `latin_words` hands over their lists (the name stays from when the Latin
-packs were the only ones). Three Devanagari packs (Bhojpuri, Maithili, Konkani) are gated too:
-they share their script and many words with Hindi, which has no pack, so a word of theirs that
-Hindi also uses ("बा", "काल", "हम") would otherwise be dropped or read from every Hindi line.
+packs were the only ones). Six Devanagari packs (Bhojpuri, Maithili, Konkani, Dogri, Bodo,
+Sanskrit) are gated too: they share their script and many words with Hindi, which has no pack,
+so a word of theirs that Hindi also uses ("बा", "काल", "हम") would otherwise be dropped or read
+from every Hindi line.
 Stdlib only: `index_cols` loads this at import time.
 """
 
@@ -79,7 +80,7 @@ ARAB_MIN = 1
 # one marker. Their markers are words that Hindi, Marathi and Nepali do not use (a test checks each
 # against the words of those three), so one is enough, and a two-word query ("काल्ह परीक्षा") still
 # reads its date. Marathi and Nepali stay ungated: their words act on every Devanagari text.
-DEVA_GATED = ("bho", "mai", "kok")
+DEVA_GATED = ("bho", "mai", "kok", "doi", "brx", "sa")
 DEVA_MIN = 1
 # Sindhi and Kashmiri share their script with Urdu, Persian and Arabic, and write letters none of
 # those writes: a text that holds one of these is in the language, as if it held a marker (each
