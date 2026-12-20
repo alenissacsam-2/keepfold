@@ -101,3 +101,7 @@ body.capture {
   .cap-field:focus-within { outline: 2px solid Highlight; }
   .cap-opt[aria-selected='true'] { outline: 2px solid Highlight; }
 }
+
+/* the slim header: the only part that drags the window (the app turns easy_drag off so the text field selects) */
+.cap-sheet { position: relative; }
+.cap-grip { position: absolute; inset: 0 0 auto 0; height: 12px; }
