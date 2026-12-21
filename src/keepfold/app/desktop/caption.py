@@ -63,7 +63,7 @@ def bare(window) -> bool:
         import ctypes
 
         class WtaOptions(ctypes.Structure):
-            _fields_ = (("flags", ctypes.c_ulong), ("mask", ctypes.c_ulong))
+            _fields_ = (("flags", ctypes.c_uint32), ("mask", ctypes.c_uint32))
 
         hide = WTNCA_NODRAWCAPTION | WTNCA_NODRAWICON
         opts = WtaOptions(hide, hide)
