@@ -411,14 +411,14 @@ def values(text: str) -> tuple[tuple[_Val, ...], str]:
     )
     take(
         re.compile(rf"(?<![{L}.,:/-])(\d+(?:[.,]\d+)*)(?![{L}:/])"),
-        # two or more dots is a version, an IP or a dotted date (16.2.0), not a number
-        lambda m: (
-            None
-            if m[1].count(".") > 1
-            else _Val("number", (Fraction(m[1].replace(",", "")),), m[1])
-        ),
+        lambda m: _number(m[1]),
     )
     return tuple(v for _, v in sorted(out, key=lambda x: x[0])), s
+
+
+def _number(n: str) -> _Val | None:
+    # two or more dots is a version, an IP or a dotted date (16.2.0), not a number
+    return None if n.count(".") > 1 else _Val("number", (Fraction(n.replace(",", "")),), n)
 
 
 def _cur(n: str, mag: str | None, cur: str | None) -> _Val:
