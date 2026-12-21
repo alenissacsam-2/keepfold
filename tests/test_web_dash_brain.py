@@ -103,6 +103,10 @@ def made_up(demo: dict, n: int, hostile: bool = False, fresh: int = 2) -> dict:
         for k in range(6)
     ]
     pages, nodes, ids, xyz, lobe, wt = [], [], [], [], [], []
+    today = datetime.strptime(demo["day"], "%Y-%m-%d")
+    got_due = (
+        False  # the first cluster always has one concept due, so its card shows "Review N now"
+    )
     for k, (cx, cz, r) in enumerate(spots):
         for _ in range(round(n * share[k])):
             i = len(pages)
@@ -131,9 +135,13 @@ def made_up(demo: dict, n: int, hostile: bool = False, fresh: int = 2) -> dict:
             wt.append(min(1.0, rnd.expovariate(3.5)))
             xyz += [cx + rnd.gauss(0, r), 0.0, cz + rnd.gauss(0, r * 0.85)]
             lobes[k]["count"] += 1
-            due = (now + timedelta(days=0 if rnd.random() < 0.04 else rnd.randint(2, 40))).strftime(
-                "%Y-%m-%d"
-            )
+            # relative to the build's Keepfold day (04:00), not the calendar date: the two differ for hours
+            first_due = k == 0 and kind == "concept" and not got_due
+            got_due = got_due or first_due
+            due = (
+                today
+                + timedelta(days=0 if first_due or rnd.random() < 0.04 else rnd.randint(2, 40))
+            ).strftime("%Y-%m-%d")
             nodes.append(
                 {
                     "id": f"m{i}",
@@ -690,11 +698,11 @@ def test_a_study_tile_opens_the_list_with_only_that_state_and_an_empty_brain_say
             ),
             E(
                 "chip",
-                "[...document.querySelectorAll('.bk-row .k-chip')].map((b) => b.textContent)",
+                "[...document.querySelectorAll('.bk-row .k-chip:not(.bk-due)')].map((b) => b.textContent)",
             ),
-            click(".bk-row .k-chip"),
+            click(".bk-row .k-chip:not(.bk-due)"),
             wait(200),
-            E("cleared", "document.querySelectorAll('.bk-row .k-chip').length"),
+            E("cleared", "document.querySelectorAll('.bk-row .k-chip:not(.bk-due)').length"),
         ],
         init=app(big),
     )
