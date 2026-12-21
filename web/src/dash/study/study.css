@@ -1,6 +1,9 @@
 /* The Study page. Token-only (shell/tokens.css); matte tiles, no glass; one lit thing: the readiness gauge and its one primary button.
    Study is organised by learning path: the overview is a list of path cards, a path's page is the detail. Every class starts st4- so no other page is touched. */
 
+/* the heading takes focus on a move between the overview and a path (a new page); it is no control, so no box */
+#h-study:focus, #h-study:focus-visible { outline: none; }
+
 /* the detail's back link: first stop of the panel; the sky is behind it, so full ink */
 .st4-back { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; margin-inline-start: -6px; padding-inline: 6px 12px; border-radius: 22px; font-size: 14.5px; font-weight: 600; text-decoration: none; }
 .st4-back:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -96,9 +99,19 @@
 .st4-pad { padding: 18px 24px 10px; }
 .st4-pad h2, .st4-pad p { margin: 0; }
 .st4-phases li + li, .st4-comp li + li { border-top: 1px solid var(--hair); }
-.st4-n { display: inline-grid; flex: none; place-items: center; width: 24px; height: 24px; margin-inline-end: 10px; border-radius: 50%; background: var(--fill); font-size: 12.5px; font-weight: 620; }
+.st4-n { display: inline-grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--fill); font-size: 12.5px; font-weight: 620; }
 .st4-nosprint { display: grid; justify-items: start; gap: 10px; padding-bottom: 20px; }
-.st4-comp .kr-label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+/* a display-only line of a list (the phases and the companies): label and detail at the left, value and actions at the right */
+.st4-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "head side" "detail side"; align-items: center; gap: 2px 20px; padding: 14px 24px; }
+.st4-line-l { grid-area: head; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; font-weight: 560; overflow-wrap: anywhere; }
+.st4-line-d { grid-area: detail; font-size: 14px; line-height: 1.5; color: var(--tx2); }
+.st4-line-s { grid-area: side; grid-row: 1 / span 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; min-width: 0; }
+.st4-line-v { max-width: 36ch; text-align: end; font-stretch: var(--w-data); font-variant-numeric: tabular-nums; font-weight: 560; }
+@media (max-width: 639.98px) {
+  .st4-line { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "detail" "side"; padding-inline: 16px; }
+  .st4-line-s { grid-row: auto; justify-content: flex-start; margin-top: 6px; }
+  .st4-line-v { text-align: start; }
+}
 .st4-cv { display: inline-flex; align-items: center; gap: 10px; }
 .st4-past { position: relative; border-top: 1px solid var(--hair); }
 .st4-past > summary { position: relative; padding: 14px 48px 14px 24px; font-weight: 560; }
@@ -166,7 +179,6 @@ button.st4-crow:focus-visible { outline-offset: -2px; }
   .st4-cdue { grid-column: 1 / -1; text-align: start; }
   .st4-cdue:empty { display: none; }
   .st4-all { margin-inline: 16px; }
-  .st4-comp .kr-row { padding-inline: 16px; }
 }
 @media (forced-colors: active) {
   .st4-tick { stroke: GrayText; forced-color-adjust: none; }

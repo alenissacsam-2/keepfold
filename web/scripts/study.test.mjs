@@ -1,18 +1,15 @@
-// The Study page's model (web/src/dash/study/model.ts): which scenario puts what first, and the ring and bar numbers, from one fixture.
+// The Study page's model (web/src/dash/study/model.ts): the bar, topic and subject numbers, from one fixture.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { companiesOf, countsLine, pathConcepts, pathsOf, topicsOfPath, whereYouAre } from '../src/dash/study/paths.ts';
-import { LAYOUT, SEGMENTS, appTitle, availability, firstClause, firstScenario, gaugeOf, subjectsOf, testOf, topicsOf, weekBars } from '../src/dash/study/model.ts';
+import { appTitle, firstClause, subjectsOf, topicsOf, weekBars } from '../src/dash/study/model.ts';
 
 const exam = { id: 'a/os', kind: 'exam', company: 'Operating systems', days_left: 3, domains: ['Systems'], readiness: { solid: 3, total: 6, share: 0.77, before: 0.64, forecast: null, calibrating: null } };
-const mock = { id: 'a/job', kind: 'interview', company: 'Acme', days_left: 9, domains: [], readiness: { solid: 0, total: 0, share: null, before: null } };
-const deadline = { id: 'plan/x', kind: 'deadline', company: 'Plan', days_left: 1, readiness: { solid: 0, total: 0, share: null } };
 const node = (id, domain, r, due) => ({ id, kind: 'concept', title: id, domain, r, next_due: due ?? null });
 const home = {
   pages: [],
   day: '2026-12-16',
-  assessments: [deadline, exam, mock],
   today: [{ kind: 'unchecked', id: 'c/1', title: 'Paging' }, { kind: 'refresh', id: 'c/2', title: 'TLB' }],
   counts: { solid: 3, learning: 1, needs_refresh: 0, unverified: 0, not_started: 4 },
   graph: {
@@ -23,43 +20,6 @@ const home = {
     ],
   },
 };
-
-test('a plan deadline is not a test; the exam and the interview are found by kind', () => {
-  assert.equal(testOf(home, 'exam').id, 'a/os');
-  assert.equal(testOf(home, 'interview').id, 'a/job');
-  assert.equal(testOf(home, 'explain'), undefined);
-});
-
-test('scenario availability and the one the page opens on', () => {
-  const av = availability(home);
-  assert.deepEqual([av.exam.on, av.interview.on, av.explain.on], [true, true, true]);
-  assert.equal(firstScenario(av), 'exam');
-  const none = availability({ pages: [], assessments: [deadline] });
-  assert.deepEqual([none.exam.why, none.interview.why, none.explain.why], ['no-exam', 'no-interview', 'no-explain']);
-  assert.equal(firstScenario(none), null);
-  assert.equal(firstScenario(availability({ ...home, assessments: [mock] })), 'interview');
-  assert.equal(availability({ pages: [], applications: [{ id: 'p/1' }] }).interview.on, true);
-});
-
-test('each scenario puts a different tile first, and every tile appears once', () => {
-  assert.deepEqual(Object.values(LAYOUT).map((l) => l[0]), ['gauge', 'gauge', 'explain']);
-  assert.equal(LAYOUT.interview[1], 'apps');
-  for (const l of Object.values(LAYOUT)) assert.equal(new Set(l).size, l.length);
-});
-
-test('the ring: a test with weights reads its share, up from a week ago; segments follow the percent', () => {
-  const g = gaugeOf(home, exam);
-  assert.deepEqual(g, { pct: 77, before: 64, delta: 13, lit: Math.round((SEGMENTS * 77) / 100), basis: 'test', solid: 3, total: 6 });
-  assert.equal(g.lit, 23);
-});
-
-test('the ring: no weights uses the Solid count; no tested topics falls back to the whole brain; empty is null', () => {
-  assert.equal(gaugeOf(home, { readiness: { solid: 1, total: 4, share: null } }).pct, 25);
-  const o = gaugeOf(home, mock);
-  assert.deepEqual([o.pct, o.basis, o.before, o.delta, o.solid], [38, 'overview', null, null, 3]);
-  assert.equal(gaugeOf({ pages: [], counts: {} }, undefined), null);
-  assert.equal(gaugeOf(home, { readiness: { share: 0.5, total: 2, solid: 1, before: null } }).delta, null);
-});
 
 test('the bars: heights are a share of the busiest day and today is lit', () => {
   const days = ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20'].map((day, i) => ({ day, answers: [4, 8, 6, 0, 0, 0, 0][i] }));

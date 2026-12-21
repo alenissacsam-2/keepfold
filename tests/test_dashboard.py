@@ -1457,10 +1457,10 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # +6,685 B (973,741 measured, cap 0.5 % above); the 0.12 review fixes (21 Dec: the Brain's
 # full view, Memory lens and Look quality, Home and Needs you keys, the shell's pill and lock,
 # Study's chips, Chat and the palettes) +17,949 B (991,690 measured, cap 0.5 % above).
-# P5 (21 Dec, Study by learning path) +41,847 B (1,033,537 measured, cap +4 KB).
-# SNAPSHOT_CAP likewise: 1,197,753 measured; with P5 1,239,600 (+4 KB).
-CODE_CAP = 1_037_600
-SNAPSHOT_CAP = 1_243_700
+# P5 (21 Dec, Study by learning path, no kit Row) +13,493 B (1,005,183 measured, cap +2 KB).
+# SNAPSHOT_CAP likewise: 1,197,753 measured; with P5 1,211,246 (+2 KB).
+CODE_CAP = 1_007_200
+SNAPSHOT_CAP = 1_213_300
 
 
 def test_the_dash_snapshot_stays_within_its_two_size_budgets():
@@ -1486,8 +1486,8 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # measured, cap 0.5 % above; the student bento and subjects with their Hindi strings (st5):
 # 1,559,999 measured, cap 0.5 % above; the 0.12 review fixes with their Hindi strings: 1,580,045
 # measured, cap 0.5 % above.
-# P5 (21 Dec, Study by learning path) with its Hindi strings: 1,623,450 measured, cap +4 KB.
-HI_SNAPSHOT_CAP = 1_627_500
+# P5 (21 Dec, Study by learning path) with its Hindi strings: 1,595,096 measured, cap +2 KB.
+HI_SNAPSHOT_CAP = 1_597_100
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):

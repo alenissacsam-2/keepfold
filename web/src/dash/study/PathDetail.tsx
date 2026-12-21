@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Btn, Ring, Row, Seg, State, Tile } from '../../kit';
+import { Btn, Ring, Seg, State, Tile } from '../../kit';
 import { useMedia } from '../../hooks';
 import { t, tn } from '../../i18n';
 import { copyText } from '../copy';
@@ -65,6 +65,17 @@ function WhereTile({ p, today }: { p: PathRow; today: string }) {
   );
 }
 
+/** One display-only line of a list: a label, a detail under it, and a value and actions at the right. (The kit's Row is for settings and brings a checkbox and tooltips into the page.) */
+function Line({ label, detail, value, actions }: { label: ReactNode; detail?: ReactNode; value?: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="st4-line">
+      <div className="st4-line-l">{label}</div>
+      {detail && <div className="st4-line-d">{detail}</div>}
+      {(value || actions) && <div className="st4-line-s">{value && <span className="st4-line-v">{value}</span>}{actions}</div>}
+    </div>
+  );
+}
+
 function Phases({ p }: { p: PathRow }) {
   const now = p.current?.phase;
   const word = (x: PathRow['phases'][number]) => (x.status === 'done' ? (x.ended ? t('Done {day}', { day: shortDay(x.ended) }) : t('Done')) : x.status === 'dropped' ? (x.ended ? t('Dropped {day}', { day: shortDay(x.ended) }) : t('Dropped')) : x.id === now ? t('Now') : t('Active'));
@@ -78,7 +89,7 @@ function Phases({ p }: { p: PathRow }) {
               const total = x.done + x.left;
               return (
                 <li key={x.id}>
-                  <Row
+                  <Line
                     label={<><span className="st4-n" aria-hidden="true">{i + 1}</span><span data-user-content>{x.title}</span></>}
                     detail={<span data-user-content>{[x.section, total ? stepsTicked(x.done, total) : t('No steps yet')].filter(Boolean).join(' · ')}</span>}
                     value={word(x)}
@@ -104,7 +115,7 @@ function CompanyRow({ c, tests }: { c: Company; tests: Map<string, Test> }) {
   const first = c.applications[0], pct = pctOf(next?.readiness);
   const detail = [c.applications.length > 1 ? tn(c.applications.length, '{n} application', '{n} applications') : '', c.concepts.length ? tn(c.concepts.length, '{n} concept', '{n} concepts') : ''].filter(Boolean).join(' · ');
   return (
-    <Row
+    <Line
       label={<><span data-user-content>{c.company}</span>{first?.stage_word && <em className="st4-pill" data-stage={stageOf(first)} data-user-content>{first.stage_word}</em>}</>}
       detail={detail || undefined}
       value={next && !c.closed ? <span className="st4-cv"><span data-user-content>{t('{name} {when}', { name: testName(next), when: inDays(next.days_left!) })}</span>{pct != null && <Ring value={pct} size={30} label={t('{pct}% ready', { pct })} />}</span> : undefined}

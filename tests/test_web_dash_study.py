@@ -28,11 +28,22 @@ HOSTILE = "<img src=x onerror=alert(1)> [[notes/limits]] <script>alert(2)</scrip
 SKY = "&sky=day"
 
 
+# the concepts are named like real ones: a row shows the graph node's title, never its id
+NAMES = {
+    "c/a": "Scheduling",
+    "c/b": "Deadlocks",
+    "c/c": "Paging",
+    "c/d": "TCP handshake",
+    "c/e": "Routing",
+    "c/f": "Subnetting",
+}
+
+
 def cnode(id, domain, state, r=None, due=None):
     return {
         "id": id,
         "kind": "concept",
-        "title": id,
+        "title": NAMES.get(id, id),
         "domain": domain,
         "r": r,
         "next_due": due,
@@ -262,7 +273,7 @@ def study(**over) -> dict:
             ],
             "links": [],
         },
-        "pages": [*PAGES, {**PAGES[0], "id": "c/b", "title": "c/b"}],
+        "pages": [*PAGES, {**PAGES[0], "id": "c/b", "title": "Deadlocks"}],
         "mistakes": [
             {
                 "id": "mistakes/m1",
@@ -601,7 +612,10 @@ def test_a_card_opens_the_path_page_with_its_gauge_where_phases_companies_and_co
             E("hash", "location.hash"),
             E("h1", H1),
             E("lead", LEAD),
-            E("focus", "document.activeElement.id"),
+            E(
+                "focus",
+                "[document.activeElement.id, getComputedStyle(document.activeElement).outlineStyle]",
+            ),
             E(
                 "gauge",
                 "document.querySelector('.st4-dial').getAttribute('aria-label') + '|' + document.querySelectorAll('.st4-tick[data-lit]').length + '|' + document.querySelector('.st4-trend').innerText.replace(/\\s+/g, ' ')",
@@ -638,7 +652,10 @@ def test_a_card_opens_the_path_page_with_its_gauge_where_phases_companies_and_co
         and v["h1"] == "Placement prep"
         and v["lead"] == "Phase 2 sprint. 15 days to its deadline."
     )
-    assert v["focus"] == "h-study"  # a new page: focus on its heading
+    assert v["focus"] == [
+        "h-study",
+        "none",
+    ]  # a new page: focus on its heading, with no box round it
     assert (
         v["gauge"].startswith("50% solid|15|2 of 4 concepts solid")
         and "Copy review prompt" in v["gauge"]
@@ -647,8 +664,8 @@ def test_a_card_opens_the_path_page_with_its_gauge_where_phases_companies_and_co
         "Where you are Phase 2 sprint · No steps yet Steps come from your chats. Next test: Acme online test in 3 days, 50% ready Last studied yesterday · 1 due Copy a prompt to add the steps"
     ]
     assert v["phases"] == [
-        "1Phase 1 sprint 21 of 177 steps ticked Done 10 Nov",
-        "2Phase 2 sprint No steps yet Now",
+        "1 Phase 1 sprint 21 of 177 steps ticked Done 10 Nov",
+        "2 Phase 2 sprint No steps yet Now",
     ]
     assert v["comp"] == ["Acme Online test 1 concept Acme online test in 3 days Copy mock prompt"]
     assert v["pill"] == [["Online test", "oa"], ["Rejected", "applied"]] and v["past"] == [
@@ -658,9 +675,9 @@ def test_a_card_opens_the_path_page_with_its_gauge_where_phases_companies_and_co
     assert v["groups"] == ["Systems 1 of 3 solid", "Networks 1 of 1 solid"]
     assert v["stack"][0] == "1 solid, 1 learning, 1 not started"
     assert v["rows"] == [
-        "c/c Not started",
-        "c/b Learning Due today",
-        "c/a Solid Due 20 Dec",
+        "Paging Not started",
+        "Deadlocks Learning Due today",
+        "Scheduling Solid Due 20 Dec",
     ]  # weakest first
     assert (
         v["week"] == ["This week on this path 28 answers Mon Tue Wed Thu Fri Sat Sun"]
@@ -755,7 +772,7 @@ def test_a_plan_path_has_no_companies_shows_its_next_step_and_a_path_with_no_ste
         == ["Where you are Week 3 Next step: Read chapter 4 · 8 more steps Last studied 10 Dec"]
         and v["add"] == 0
     )
-    assert v["phases"] == ["1Civics syllabus Week 3 · 3 of 12 steps ticked Now"]
+    assert v["phases"] == ["1 Civics syllabus Week 3 · 3 of 12 steps ticked Now"]
     assert v["empty"] == [
         "Where you are No steps yet Steps come from your chats. Not studied yet Copy a prompt to add the steps"
     ]
@@ -853,8 +870,11 @@ def test_the_concepts_view_switches_by_topic_left_and_due_and_a_row_opens_the_re
     )
     v = out["by"]
     assert v["seg"] == [["By topic", "true"], ["Left", "false"], ["Due", "false"]]
-    assert v["left"] == ["c/c Not started", "c/b Learning Due today"]  # not solid, weakest first
-    assert v["due"] == ["c/b Learning Due today"]
+    assert v["left"] == [
+        "Paging Not started",
+        "Deadlocks Learning Due today",
+    ]  # not solid, weakest first
+    assert v["due"] == ["Deadlocks Learning Due today"]
     assert v["reader"] and v["plain"] == 3  # c/b has a page (a button); the others are plain rows
     clean(out)
 
@@ -978,7 +998,7 @@ def test_hostile_text_in_paths_phases_companies_and_concepts_renders_as_text(tmp
             *at("placement"),
             E(
                 "detail",
-                f"[{inert}, {H1}, document.querySelector('.st4-where-main').textContent, document.querySelector('.st4-comp .kr-label [data-user-content]').textContent, document.querySelector('.st4-comp .st4-pill').textContent, document.querySelector('.st4-gtitle').textContent, document.querySelector('.st4-ctitle').textContent, document.querySelector('.st4-phases .kr-detail').textContent]",
+                f"[{inert}, {H1}, document.querySelector('.st4-where-main').textContent, document.querySelector('.st4-line-l [data-user-content]').textContent, document.querySelector('.st4-comp .st4-pill').textContent, document.querySelector('.st4-gtitle').textContent, document.querySelector('.st4-ctitle').textContent, document.querySelector('.st4-line-d').textContent]",
             ),
             E("fired", "window.__fired || null"),
         ],
