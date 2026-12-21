@@ -2,7 +2,8 @@
 
 `sweep` is a short re-check of what the vault only knows from imports or what is long overdue;
 `estimate`, `fit` and `check_minutes` hold a plan to a time budget; `mock_paper` picks the
-questions of a practice paper. All of them read notes and events and return plain items.
+questions of a practice paper; the timed section papers (`timed_sections`, `check_sections`,
+`section_trend`) hold the OA practice. All of them read notes and events and return plain items.
 """
 
 from __future__ import annotations
@@ -10,11 +11,11 @@ from __future__ import annotations
 from datetime import date, datetime
 
 from keepfold import levels
-from keepfold.events import EventLog, local_day
+from keepfold.events import EventLog, live, local_day
 from keepfold.planner.assessments import _upcoming, _weights, assessments, days_phrase
 from keepfold.planner.states import is_due
 from keepfold.planner.visibility import hidden
-from keepfold.vault import invalid, is_private, read_notes
+from keepfold.vault import VaultError, invalid, is_private, read_notes
 
 SWEEP_CAP = 10
 # minutes per plan item: ESTIMATES, not measurements (an early guess: recall ~1, application ~5,
@@ -306,3 +307,79 @@ def _paper_item(
         "anchor": anchor or fallback_anchor,
         "minutes": MINUTES["problem" if anchor else "question"],
     }
+
+
+# ---- timed section papers -----------------------------------------------------------------
+# An online assessment (AMCAT, CoCubes, HackerRank) is a few timed sections. The app times the
+# sitting and keeps what the student typed in afterwards; the questions are the platform's own.
+
+# section id -> minutes, an AMCAT-like sitting; the page words the ids
+TIMED_SECTIONS = {"quant": 20, "logical": 15, "verbal": 15, "coding": 30}
+SECTION_QUESTIONS_MAX = 500
+TREND_KEEP = 8  # sittings kept per section in the trend
+
+
+def timed_sections() -> list[dict]:
+    """The sections of a timed paper in order, as [{id, minutes}]."""
+    return [{"id": s, "minutes": m} for s, m in TIMED_SECTIONS.items()]
+
+
+def check_sections(sections) -> dict[str, dict[str, int]] | None:
+    """A timed paper's per-section result checked at the boundary: None, or a non-empty
+    {section: {correct, total, seconds}} with known sections, whole numbers, `total` 1 to
+    SECTION_QUESTIONS_MAX, `correct` up to `total` and `seconds` up to the section's budget
+    (counted in minutes, so a section cannot report more time than it had)."""
+    if sections is None:
+        return None
+    if not isinstance(sections, dict) or not sections:
+        raise invalid("sections must be an object with at least one section.")
+    out = {}
+    for name, row in sections.items():
+        _check_section(name, row)
+        out[name] = dict(row)
+    return out
+
+
+def _check_section(name, row) -> None:
+    """One section's {correct, total, seconds} (see `check_sections`)."""
+    if name not in TIMED_SECTIONS:
+        raise invalid(f"section must be one of {', '.join(TIMED_SECTIONS)}.")
+    if not isinstance(row, dict) or set(row) != {"correct", "total", "seconds"}:
+        raise invalid(f"{name} needs correct, total and seconds.")
+    if any(isinstance(v, bool) or not isinstance(v, int) for v in row.values()):
+        raise invalid(f"{name}: correct, total and seconds are whole numbers.")
+    if not 1 <= row["total"] <= SECTION_QUESTIONS_MAX:
+        raise invalid(f"{name}: total is from 1 to {SECTION_QUESTIONS_MAX}.")
+    if not 0 <= row["correct"] <= row["total"]:
+        raise invalid(f"{name}: correct is from 0 to the total.")
+    if not 0 <= row["seconds"] <= TIMED_SECTIONS[name] * 60:
+        raise invalid(f"{name}: seconds is from 0 to {TIMED_SECTIONS[name] * 60}.")
+
+
+def sections_score(sections: dict[str, dict[str, int]]) -> str:
+    """The paper's score as typed marks, `correct/total` over every section."""
+    correct = sum(r["correct"] for r in sections.values())
+    return f"{correct}/{sum(r['total'] for r in sections.values())}"
+
+
+def section_trend(events) -> dict[str, list[dict]]:
+    """Per section, the last TREND_KEEP timed sittings, oldest first, as {day, correct, total,
+    seconds}. A pure fold over the live `assessment_result` events of kind mock that carry
+    `sections`; a row that does not pass `check_sections` (a hand-edited line) is skipped."""
+    trend: dict[str, list[dict]] = {}
+    for e in live(events):
+        p = e.get("payload")
+        if not (
+            isinstance(p, dict)
+            and p.get("kind") == "assessment_result"
+            and p.get("assessment_kind") == "mock"
+            and e.get("day")
+        ):
+            continue
+        try:
+            rows = check_sections(p.get("sections"))
+        except VaultError:
+            continue
+        for name, row in (rows or {}).items():
+            trend.setdefault(name, []).append({"day": e["day"], **row})
+    return {name: rows[-TREND_KEEP:] for name, rows in trend.items()}

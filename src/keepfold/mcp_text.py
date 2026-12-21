@@ -111,7 +111,7 @@ DESCRIPTIONS = {
     "assessment_result {assessment (its page id; else "
     "company+assessment_kind+date), "
     "outcome "
-    "pending|taken|pass|fail|unknown, score?, felt_weak?, error_type?}; "
+    "pending|taken|pass|fail|unknown, score?, felt_weak?, error_type?, sections?}; "
     "self_report {concept, verdict, hints?}; taught {concept, summary}; "
     "problem_status {problem, status, hints?, concepts?}; capture {resource, "
     "pages[]}; journal {text}; chat_saved {source: "

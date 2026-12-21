@@ -1012,10 +1012,12 @@ def log_assessment(
     felt_weak: list[str] | None = None,
     key: str | None = None,
     error_type: str | None = None,
+    sections: dict | None = None,
     **stamp,
 ) -> dict:
     """assessment_result: create the note if missing, set outcome/score, log the event.
-    `error_type` (planner.ERROR_TYPES, checked by the caller) stays in the event only.
+    `error_type` (planner.ERROR_TYPES, checked by the caller) and `sections` (a timed paper's
+    planner.check_sections rows) stay in the event only.
 
     `stamp` (mode, grader, now) passes through to EventLog.append.
     """
@@ -1030,6 +1032,7 @@ def log_assessment(
         ("date", date),
         ("felt_weak", felt_weak),
         ("error_type", error_type),
+        ("sections", sections),
     ):
         if value not in (None, "", []):
             payload[name] = value

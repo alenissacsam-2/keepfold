@@ -882,6 +882,7 @@ class LogTools:
         err = payload.get("error_type")
         if err is not None and (not isinstance(err, str) or err not in planner.ERROR_TYPES):
             raise invalid("error_type must be approach, time, edge_case or careless.")
+        sections = planner.check_sections(payload.get("sections"))
         weak = self._felt_weak_ids(payload.get("felt_weak") or [])
         log_assessment(
             self.log,
@@ -896,6 +897,7 @@ class LogTools:
             felt_weak=weak or None,
             key=key,
             error_type=err,
+            sections=sections,
             mode=self.session.mode,
             grader=self._grader(),
             now=self._now(),

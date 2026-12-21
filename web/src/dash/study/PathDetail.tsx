@@ -7,6 +7,7 @@ import { STATE_SHAPE, STATE_WORD, todayOf } from '../home/model';
 import { readerBus } from '../reader/bus';
 import type { Home, PathRow } from '../store';
 import Gauge from './Gauge';
+import MockTimer from './MockTimer';
 import { SEGMENTS } from './model';
 import { STATES, companiesOf, countsLine, coursesOf, pathConcepts, sheetBars, whereYouAre, type CourseView } from './paths';
 import { dayWord, inDays, isEnded, nextTest, shortDay, stepsTicked, testName, whereLine } from './pathwords';
@@ -256,23 +257,25 @@ function Concepts({ h, p, today }: { h: Home; p: PathRow; today: string }) {
 
 // ---- the page ----
 
-type Sec = 'courses' | 'phases' | 'companies' | 'concepts';
+type Sec = 'courses' | 'phases' | 'companies' | 'paper' | 'concepts';
 export default function PathDetail({ h, p }: { h: Home; p: PathRow }) {
   const today = todayOf(h), phone = useMedia('(max-width: 559.98px)');
   const placement = p.kind === 'placement';
   const courses = p.kind === 'coursework' && coursesOf(p).courses.length > 0;
-  const has: Sec[] = [...(courses ? ['courses' as const] : []), ...(p.phases.length || placement ? ['phases' as const] : []), ...(placement ? ['companies' as const] : []), 'concepts'];
+  const has: Sec[] = [...(courses ? ['courses' as const] : []), ...(p.phases.length || placement ? ['phases' as const] : []), ...(placement ? ['companies' as const] : []), ...(placement && p.mock?.sections.length ? ['paper' as const] : []), 'concepts'];
   const [pick, setPick] = useState<Sec>(has[0]);
   const on = (s: Sec) => has.includes(s) && (!phone || pick === s);
   return (
     <div className="st4-d">
       <div className="st4-d-top"><GaugeTile p={p} /><WhereTile p={p} today={today} /></div>
       {phone && has.length > 1 && (
-        <Seg label={t('Show')} value={pick} onChange={(v) => setPick(v as Sec)} items={has.map((s) => ({ id: s, label: s === 'courses' ? t('Courses') : s === 'phases' ? t('Phases') : s === 'companies' ? t('Companies') : t('Concepts') }))} />
+        <Seg label={t('Show')} value={pick} onChange={(v) => setPick(v as Sec)} items={has.map((s) => ({ id: s, label: s === 'courses' ? t('Courses') : s === 'phases' ? t('Phases') : s === 'companies' ? t('Companies') : s === 'paper' ? t('Timed paper') : t('Concepts') }))} />
       )}
       {on('courses') && <Courses p={p} />}
       {on('phases') && <Phases p={p} />}
       {on('companies') && <Companies p={p} />}
+      {/* kept mounted while another section shows on a phone: a running clock must survive a tap on the Seg */}
+      {has.includes('paper') && <div hidden={!on('paper')}><MockTimer p={p} /></div>}
       {on('concepts') && <Concepts h={h} p={p} today={today} />}
       {on('concepts') && <WeekTile days={p.week} today={today} title={t('This week on this path')} streak={p.streak} />}
     </div>

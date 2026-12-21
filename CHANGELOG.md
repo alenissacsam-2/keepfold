@@ -15,6 +15,7 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - Start a path in the app: "Start a new path" on Study opens a short form (a name; Placement prep, Coursework or Something to learn; an optional goal date) and opens the new path's page. Copying a prompt for your AI app is still there.
 - Coursework bookkeeping: a course (a track on the coursework path) can hold its credits, your grade (a letter such as A+ or grade points) and the classes held and attended. The Coursework page shows your SGPA, each course's attendance with how many classes you can still miss or how many you need in a row to reach 75%, and the marks of the tests linked to the course (an assessment's new `course` field).
 - Study time and streaks: a path's week shows the minutes you studied each day (from the time between your study events), the minutes this week and your streak of study days. A path card shows a streak of 2 days or more.
+- Timed paper: the placement path page has a timed paper like an online test (quantitative 20 minutes, logical 15, verbal 15, coding 30). It counts down each section and speaks only when a section starts or ends. Afterwards you type the marks per section, and the paper is kept as an assessment of kind mock with its score. Each section shows a score and pace trend (percent right and seconds a question) over your last sittings. In a snapshot it copies a prompt instead. `keepfold_log` takes `sections` on an `assessment_result`.
 
 ### Changed
 
