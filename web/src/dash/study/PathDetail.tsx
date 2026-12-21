@@ -121,6 +121,26 @@ function Phases({ p }: { p: PathRow }) {
 }
 
 type Company = NonNullable<PathRow['companies']>[number];
+type Round = NonNullable<Company['rounds']>[number];
+/** One round in words: its kind and when, or that it is done and whether the result is in. */
+function roundWord(r: Round): string {
+  const kind = r.kind === 'oa' ? 'OA' : r.kind ? r.kind[0].toUpperCase() + r.kind.slice(1) : t('Round');
+  if (r.status === 'upcoming') return r.days_left == null ? kind : t('{kind} {when}', { kind, when: inDays(r.days_left) });
+  return r.status === 'waiting' ? t('{kind} done, result not in', { kind }) : r.outcome === 'pass' ? t('{kind} passed', { kind }) : t('{kind} failed', { kind });
+}
+/** What the company's rounds, asked topics and last note say, one line each (the student's text is plain and marked). */
+function companyDetail({ c, count }: { c: Company; count: string }) {
+  const rounds = c.rounds ?? [], asked = c.asked ?? [];
+  if (!count && !rounds.length && !asked.length && !c.last_note) return undefined;
+  return (
+    <span className="st4-course-d">
+      {count && <span>{count}</span>}
+      {rounds.length > 0 && <span>{rounds.map(roundWord).join(' · ')}</span>}
+      {asked.length > 0 && <span className="t-soft" data-user-content>{t('Asked: {topics}', { topics: asked.join(', ') })}</span>}
+      {c.last_note && <span className="t-soft" data-user-content>{t('Last note: {note}', { note: c.last_note })}</span>}
+    </span>
+  );
+}
 function CompanyRow({ c, tests }: { c: Company; tests: Map<string, Test> }) {
   const mine = c.tests.flatMap((id) => tests.get(id) ?? []), next = nextTest(mine), mock = next ?? mine[0];
   const first = c.applications[0], pct = pctOf(next?.readiness);
@@ -128,7 +148,7 @@ function CompanyRow({ c, tests }: { c: Company; tests: Map<string, Test> }) {
   return (
     <Line
       label={<><span data-user-content>{c.company}</span>{first?.stage_word && <em className="st4-pill" data-stage={stageOf(first)} data-user-content>{first.stage_word}</em>}</>}
-      detail={detail || undefined}
+      detail={companyDetail({ c, count: detail })}
       value={next && !c.closed ? <span className="st4-cv"><span data-user-content>{t('{name} {when}', { name: testName(next), when: inDays(next.days_left!) })}</span>{pct != null && <Ring value={pct} size={30} label={t('{pct}% ready', { pct })} />}</span> : undefined}
       actions={mock && !c.closed ? <Btn variant="secondary" sm onClick={() => void copyText(`/keepfold mock ${mock.id}`)} aria-label={t('Copy mock prompt for {name}', { name: c.company })} data-sound="keep">{t('Copy mock prompt')}</Btn> : undefined}
     />

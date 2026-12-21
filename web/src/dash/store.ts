@@ -14,7 +14,7 @@ export type PathRow = {
   current?: { phase: string | null; section?: string | null; step?: string | null } | null;
   concepts: string[]; counts?: Partial<Record<'not_started' | 'unverified' | 'learning' | 'needs_refresh' | 'solid', number>>; due?: number; last_day?: string | null;
   tests?: { id: string; title: string; company?: string | null; kind?: string; date?: string; days_left?: number | null; outcome?: string; readiness?: { solid: number; total: number; share: number | null } }[];
-  companies?: { company: string; applications: { id: string; title: string; stage?: string; stage_word?: string; why?: string | null }[]; tests: string[]; concepts: string[]; plans: string[]; closed: boolean }[];
+  companies?: { company: string; applications: { id: string; title: string; stage?: string; stage_word?: string; why?: string | null }[]; tests: string[]; concepts: string[]; plans: string[]; closed: boolean; rounds?: { id: string; kind?: string; date?: string; days_left?: number | null; outcome?: string; status: 'upcoming' | 'waiting' | 'result'; note?: string | null }[]; asked?: string[]; last_note?: string | null }[];
   week?: { day: string; answers: number; minutes?: number }[]; streak?: number; minutes_week?: number;
   /** Coursework only (dashboard.paths): each course's credits, grade, attendance and marks, and the credit-weighted SGPA. */
   courses?: { id: string; title: string; credits: number | null; grade: string | number | null; points: number | null; attendance: { held: number; attended: number; share: number | null; can_miss: number; need: number } | null; marks: { id: string; title: string; score: number; max: number | null; share: number | null }[] }[];

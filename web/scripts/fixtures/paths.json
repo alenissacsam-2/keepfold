@@ -35,7 +35,7 @@
       "due": 1, "last_day": "2026-12-20",
       "tests": [{ "id": "t/acme-oa", "title": "Acme online test", "company": "Acme", "kind": "oa", "date": "2026-12-24", "days_left": 3, "outcome": "pending", "readiness": { "solid": 1, "total": 2, "share": 0.5 } }],
       "companies": [
-        { "company": "Acme", "applications": [{ "id": "a/acme", "title": "Acme", "stage": "oa", "stage_word": "Online test", "why": null }], "tests": ["t/acme-oa"], "concepts": ["c/heaps"], "plans": ["sprint-two"], "closed": false },
+        { "company": "Acme", "applications": [{ "id": "a/acme", "title": "Acme", "stage": "oa", "stage_word": "Online test", "why": null }], "tests": ["t/acme-oa"], "concepts": ["c/heaps"], "plans": ["sprint-two"], "closed": false, "rounds": [{ "id": "t/acme-oa", "kind": "oa", "date": "2026-12-24", "days_left": 3, "outcome": "pending", "status": "upcoming", "note": null }, { "id": "t/acme-hr", "kind": "interview", "date": "2026-12-10", "days_left": -11, "outcome": "taken", "status": "waiting", "note": "Asked about heaps" }], "asked": ["Heaps"], "last_note": "Asked about heaps" },
         { "company": "Zeta", "applications": [{ "id": "a/zeta", "title": "Zeta", "stage": "rejected", "stage_word": "Rejected", "why": null }], "tests": [], "concepts": [], "plans": [], "closed": true }
       ],
       "week": [{ "day": "2026-12-19", "answers": 0, "minutes": 0 }, { "day": "2026-12-20", "answers": 5, "minutes": 12 }, { "day": "2026-12-21", "answers": 2, "minutes": 6 }], "streak": 3, "minutes_week": 18
