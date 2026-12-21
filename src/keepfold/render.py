@@ -9,6 +9,7 @@ from datetime import date
 from keepfold.levels import GLYPH, LABEL
 from keepfold.planner import CAP, _day, unsettled
 from keepfold.planner import label as _label
+from keepfold.rooms import ROOMS, room_of
 from keepfold.vault import Vault
 
 MODE_LABEL = {
@@ -692,7 +693,10 @@ INDEX_KINDS = (
     ("application", "Applications"),
     ("track", "Tracks"),
 )
-NOTE_SECTIONS = (("permanent", "Permanent notes"), ("structure", "Structure notes"))
+NOTE_SECTIONS = (
+    ("permanent", "Permanent notes", "knowledge"),
+    ("structure", "Structure notes", "knowledge"),
+)
 INDEX_JOURNAL = 30  # latest journal pages listed, newest first
 
 
@@ -726,35 +730,63 @@ def _concept_lines(notes: list, entries: Mapping, states: Mapping[str, str]) -> 
     tree = _concept_tree(notes, entries)
     if not tree:
         return []
-    out = ["", "## Concepts"]
+    out = ["", "### Concepts"]
     for domain, areas in sorted(tree.items()):
-        out += ["", f"### {_entry_title(entries, domain) if domain else 'No domain'}"]
+        out += ["", f"#### {_entry_title(entries, domain) if domain else 'No domain'}"]
         for area, concepts in sorted(areas.items()):
             if area:
-                out += ["", f"#### {_entry_title(entries, area)}"]
+                out += ["", f"##### {_entry_title(entries, area)}"]
             out += [_index_line(n, GLYPH.get(states.get(n.id), NO_CONCEPT) + " ") for n in concepts]
     return out
 
 
-def _note_sections(notes: list) -> list[tuple[str, list]]:
-    """The index.md sections after the concepts, in order: (heading, notes)."""
+def _note_sections(notes: list) -> list[tuple[str, str, list]]:
+    """The index.md sections after the concepts, in order: (room, heading, notes)."""
     wiki = _of_kind(notes, "note")
-    typed = {t for t, _ in NOTE_SECTIONS}
-    sections = [(h, [n for n in wiki if n.fields.get("note_type") == t]) for t, h in NOTE_SECTIONS]
-    sections.append(("Other notes", [n for n in wiki if n.fields.get("note_type") not in typed]))
-    sections += [(h, _of_kind(notes, k)) for k, h in INDEX_KINDS]
-    sections.append(("About me", _of_kind(notes, "me")))
-    sections.append(("Journal", _of_kind(notes, "journal", reverse=True)[:INDEX_JOURNAL]))
+    typed = {t for t, _, _ in NOTE_SECTIONS}
+    sections = [
+        (room, h, [n for n in wiki if n.fields.get("note_type") == t])
+        for t, h, room in NOTE_SECTIONS
+    ]
+    sections.append(
+        ("episodes", "Other notes", [n for n in wiki if n.fields.get("note_type") not in typed])
+    )
+    sections += [(room_of(k), h, _of_kind(notes, k)) for k, h in INDEX_KINDS]
+    sections += _me_sections(notes)
+    sections.append(
+        ("episodes", "Journal", _of_kind(notes, "journal", reverse=True)[:INDEX_JOURNAL])
+    )
     return sections
 
 
+def _me_sections(notes: list) -> list[tuple[str, str, list]]:
+    """The `me/` pages, split by the room each page belongs to (goals and preferences differ)."""
+    me = _of_kind(notes, "me")
+    return [
+        (room.id, "About me", [n for n in me if room_of("me", n.id) == room.id]) for room in ROOMS
+    ]
+
+
+def _room_body(
+    room: str, notes: list, entries: Mapping, states: Mapping[str, str], sections
+) -> list[str]:
+    """The lines under one room's heading: the concepts (in Knowledge), then its sections."""
+    out = _concept_lines(notes, entries, states) if room == "knowledge" else []
+    for section_room, heading, items in sections:
+        if section_room == room and items:
+            out += ["", f"### {heading}", *[_index_line(n) for n in items]]
+    return out
+
+
 def index_md(notes: list, entries: Mapping, states: Mapping[str, str]) -> str:
-    """index.md: non-private notes by kind, concepts domain > area.
+    """index.md: non-private notes grouped by room (see keepfold.rooms), concepts domain > area.
 
     `entries` is Catalog.entries (for titles and grouping), `states` maps concept id to state.
     """
-    out = [INDEX_HEADER, "# Index", *_concept_lines(notes, entries, states)]
-    for heading, items in _note_sections(notes):
-        if items:
-            out += ["", f"## {heading}", *[_index_line(n) for n in items]]
+    sections = _note_sections(notes)
+    out = [INDEX_HEADER, "# Index"]
+    for room in ROOMS:
+        body = _room_body(room.id, notes, entries, states, sections)
+        if body:
+            out += ["", f"## {room.name}", *body]
     return "\n".join(out) + "\n"
