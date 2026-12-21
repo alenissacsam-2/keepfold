@@ -28,11 +28,11 @@
   const DUST_CAP_CRISP = 0.85, DUST_CAP_SOFT = 0.25, SOFT_DENS = 0.4;
   // Square pages (px at the reference depth, times Node size): SQ_MIN for the least important, SQ_MAX for a hub and the most
   // important; SQ_RECENT: a recent page or a search match draws this much larger; SQ_LIFT: how far a topic's colour is
-  // pulled toward INK, so the topic is a hint of hue on a white square (a lens colour is not pulled)
+  // pulled toward INK (45 %: the topic's hue still shows on a pale square; a lens colour is not pulled)
   // SQ_CURVE: the exponent of importance in the size (most pages stay near the least size); SQ_FLOOR: the least size a
   // crowded vault shrinks to, the dust's largest point (the least size is SQ_MIN up to SQ_CROWD pages, then falls with their
   // square root), so a page is never smaller than the dust.
-  const SQ_MIN = 3, SQ_MAX = 6, SQ_RECENT = 1.25, SQ_LIFT = 0.8, SQ_CURVE = 4, SQ_FLOOR = 2.4, SQ_CROWD = 1000;
+  const SQ_MIN = 3, SQ_MAX = 6, SQ_RECENT = 1.25, SQ_LIFT = 0.45, SQ_CURVE = 4, SQ_FLOOR = 2.4, SQ_CROWD = 1000;
   // Per-version look: shell rim, point sizes (px), core whitening, corona, bloom threshold and gain.
   const LOOK2 = { rimPow: 3, rimK: 1.8, rimA: 1, back: 1, minS: 2, maxS: 7.5, coreW: 0, corona: 0.35, thr: 0, bloomK: 0.9, moat: 0, halo: 0.6 };
   const LOOK3 = { rimPow: 2.5, rimK: 0.6, rimA: 0.22, back: 0.5, minS: 1.5, maxS: 36, coreW: 0.55, corona: 0.14, thr: 0.6, bloomK: 0.9, moat: 0.55, halo: 0.28 };
@@ -51,7 +51,17 @@
   const BOX_SPIN = 0.05;  // the galaxy's centre box turns this many radians a second (it stands still under reduced motion)
   const HAZE_RGB = { off: [0, 0, 0], warm: HAZES.warm.map((v) => v / 255), violet: HAZES.violet.map((v) => v / 255) };
   const RAY_A = 0.85, RAY_A_FAR = 0.35, RAY_SIMILAR = 0.25, RAY_MS = 180, LINE_UNIT = 17;
-  const LINK_CAP = 60, LABELS = 16, PAGE_LABELS = 12, LABEL_GAP = 22, PHONE = 640, ZOOMED = 1.15;
+  // LABELS_FAR: the topic names shown at the overview (the largest topics first, the rest as the view closes in or a topic is pointed at)
+  const LINK_CAP = 60, LABELS = 16, LABELS_FAR = 8, PAGE_LABELS = 12, LABEL_GAP = 22, PHONE = 640, ZOOMED = 1.15;
+  // clip: a name cut to n characters ends at a word boundary, never mid-word (one long word is kept whole up to 2n)
+  const clip = (s, n) => {
+    s = String(s ?? '');
+    if (s.length <= n) return s;
+    const cut = s.slice(0, n - 1), sp = cut.lastIndexOf(' ');
+    if (/\s/.test(s[n - 1])) return cut.trimEnd() + '…';
+    if (sp > 0) return cut.slice(0, sp).trimEnd() + '…';
+    return s.length <= 2 * n ? s : cut + '…';
+  };
   // hub callouts (a name beside a topic's top hubs): HUBS_PER_LOBE: the hubs of a topic that may carry one; CALLOUT_CELL: one
   // callout in each screen cell this many px wide; CALLOUT_NEAR: on a phone only hubs this near the pointed-at page
   // CALLOUT_CAP: at most this many on screen; CALLOUT_LEAD: the radial leader's length range in px (by page), CALLOUT_SHOULDER: the
@@ -2518,7 +2528,7 @@ void main() {
     labelOrder.sort((a, b) => countOf(b) - countOf(a) || a - b);
     const lobeText = lobes.map((l, k) => {
       let t = String(l.title ?? l.id ?? '');
-      if (t.length > 30) t = t.slice(0, 29) + '…';
+      t = clip(t, 30);
       return t + ' · ' + countOf(k).toLocaleString('en');
     });
     // Python's groups inside the big lobes: each page's group in its lobe (255: none; a group's number
@@ -2787,7 +2797,7 @@ void main() {
       lobePl.push(pl);
       leads.push(svgEl('path', { 'stroke-opacity': '0.45' }, gLead));
     }
-    // the night look names a topic faintly at its middle (no backing box), in place of the margin columns
+    // the night look names a topic at its middle on a soft scrim, in place of the margin columns
     const namePl = Array.from({ length: LABELS }, () => {
       const pl = plate(gLab, 12, true);
       pl.g.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -2881,7 +2891,7 @@ void main() {
       if (V3) { colors.body = colors.rim = V3C.glass; colors.grey = V3C.neutral; }
       recolor();
       gLead.setAttribute('stroke', colors.label);
-      for (const pl of namePl) { pl.t.setAttribute('fill', colors.label); pl.r.setAttribute('fill-opacity', '0'); pl.fill = null; }
+      for (const pl of namePl) { pl.t.setAttribute('fill', colors.label); pl.r.setAttribute('fill', colors.stage); pl.r.setAttribute('fill-opacity', '0.55'); pl.r.setAttribute('rx', '6'); pl.fill = null; }  // a soft dark scrim: a name reads over the dense squares
       for (const pl of lobePl.concat(pagePl, groupPl, calloutPl, [hoverPl], growPl)) {
         pl.r.setAttribute('fill', colors.stage); pl.r.setAttribute('fill-opacity', V3 ? '0.9' : '0.82');
         pl.t.setAttribute('fill', colors.label);
@@ -3837,6 +3847,8 @@ void main() {
     }
     function overlay(t) {
       const narrow = W < PHONE, lm = style.labels;
+      // topic names: the largest LABELS_FAR at the overview, all that fit once the view closes in or a topic is pointed at, picked or focused
+      const nameCap = cam.dist < 0.8 * refZ() || hover >= 0 || focus >= 0 || selected >= 0 || peeled >= 0 ? LABELS : LABELS_FAR;
       let minX = Infinity, maxX = -Infinity;
       for (let k = 0; k < SIL.length; k += 3) {
         const q = proj(SIL[k], SIL[k + 1], SIL[k + 2]);
@@ -3899,9 +3911,12 @@ void main() {
       // with the morph; the topic plates the brain's margin columns use are free while it shows
       if (morph > 0 && GX && lm !== 'none') {
         let sj = 0;
-        for (const k of labelOrder) {
+        const bq = proj(ctr[0], ctr[1], ctr[2]), bs = 3 * boxHalf * morph * focal / cam.dist;
+        if (bq) boxes.push([bq[0] - bs, bq[1] - bs, bq[0] + bs, bq[1] + bs]);  // the centre box is not covered by a name
+        const pointed = hover >= 0 && LOBE[hover] < L ? LOBE[hover] : focus;  // a pointed-at or focused topic is named first
+        for (const k of pointed >= 0 ? [pointed].concat(labelOrder.filter((x) => x !== pointed)) : labelOrder) {
           const i = GX.sunOf.get(k);
-          if (sj >= LABELS) break;
+          if (sj >= nameCap) break;
           if (i === undefined || (want && !want.has(k))) continue;
           const q = at(i), text = lobeText[k];
           if (!q || q[0] < 0 || q[1] < 8 || q[1] > H - 8) continue;
@@ -4000,7 +4015,7 @@ void main() {
       let nj = 0;
       if (crisp(style) && !morph && lm !== 'none' && minX < maxX) {  // night: a topic's name, faint, at its middle
         for (const k of peeled >= 0 ? [peeled].concat(labelOrder.filter((x) => x !== peeled)) : labelOrder) {
-          if (nj >= LABELS) break;
+          if (nj >= nameCap) break;
           if (want && !want.has(k) && (k !== peeled || lm === 'none')) continue;
           if (!visCount[k] || (lobes[k].archive && !archiveOn)) continue;
           if (cam.dist < zoomIn && k !== focus && k !== peeled && !want) continue;  // zoomed in: page titles take over
@@ -4010,7 +4025,7 @@ void main() {
           if (r[0] < 0 || r[2] > W || q[1] < 12 || q[1] > H - 12 || !fits(r)) continue;
           boxes.push(r);
           const pl = namePl[nj++];
-          setPlate(pl, text, q[0] - w / 2, q[1], false, 12, focus >= 0 && k !== focus ? 0.25 : hover >= 0 ? 0.25 : 0.5, LABC[k]);
+          setPlate(pl, text, q[0] - w / 2, q[1], false, 12, focus >= 0 && k !== focus ? 0.35 : hover >= 0 ? 0.35 : 0.9, LABC[k]);
           pl.k = k;
         }
       }
@@ -4078,7 +4093,7 @@ void main() {
       c.setAttribute('cx', q[0].toFixed(1)); c.setAttribute('cy', q[1].toFixed(1)); c.setAttribute('r', r.toFixed(1));
       c.style.display = '';
     }
-    const trunc = (s, n) => { s = String(s ?? ''); n = n || 48; return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+    const trunc = (s, n) => clip(s, n || 48);
     const INK_CSS = `rgb(${INK.join(',')})`;
     const pageFill = (i) => (!V3 ? null : crisp(style) ? INK_CSS : LOBE[i] < L ? LABC[LOBE[i]] : colors.label);  // night: names are warm white
     // v4 breadcrumb: Brain › Region › Page; each crumb a button back to its level; the page hears it too
@@ -4174,6 +4189,14 @@ void main() {
       let r = 0;
       for (const i of todayList) r = Math.max(r, Math.hypot(TP[i * 3] - x, TP[i * 3 + 1] - y, TP[i * 3 + 2] - z));
       return viewToward(x, y, z, Math.max(V3 ? 0.9 : 0.45, (r + 0.15) * focal / (0.4 * Math.max(1, Math.min(W, H)))));
+    }
+    // the camera flies to show these pages (by index) together; one page is framed as a chosen one is
+    function frameSet(list) {
+      if (list.length === 1) { fly(pageView(list[0]), SEL_FLY_MS, true); return; }
+      let x = 0, y = 0, z = 0, r = 0;
+      for (const i of list) { x += tp3(i, 0) / list.length; y += tp3(i, 1) / list.length; z += tp3(i, 2) / list.length; }
+      for (const i of list) r = Math.max(r, Math.hypot(tp3(i, 0) - x, tp3(i, 1) - y, tp3(i, 2) - z));
+      fly(viewToward(x, y, z, Math.max(V3 ? 0.9 : 0.45, (r + 0.15) * focal / (0.4 * Math.max(1, Math.min(W, H))))));
     }
     function syncToday() {
       if (opts.onToday) opts.onToday(todaySet && !lensOn ? { n: todayList.length, at: todayList.indexOf(selected) } : null);
@@ -5156,14 +5179,17 @@ void main() {
         const k = lobeIdx.get(String(id));
         if (k !== undefined) { focus = k; restyle(); retint(); relines(); }
       },
-      highlight(ids) {
+      // the pages dim but these; with `frame` the camera also flies to show them together (the filter's spotlight)
+      highlight(ids, frame) {
+        const hit = [];
         if (!ids) hl = null;
         else {
           hl = new Uint8Array(N);
-          for (const id of ids) { const i = idIndex.get(String(id)); if (i !== undefined) hl[i] = 1; }
+          for (const id of ids) { const i = idIndex.get(String(id)); if (i !== undefined) { hl[i] = 1; if (userVis[i] && (archiveOn || !ARCH[i])) hit.push(i); } }
           popT0 = performance.now();  // v3: matches pop 1 -> 1.6 -> 1.2 and keep a soft halo
         }
         restyle();
+        if (frame && hit.length && hit.length < N) frameSet(hit);
       },
       setFilter(fn) {
         for (let i = 0; i < N; i++) userVis[i] = !fn || fn(PG[i]) ? 1 : 0;

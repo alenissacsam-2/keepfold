@@ -87,7 +87,7 @@ export default function Brain() {
         {view === 'map' && <Map2D D={D} />}
         {view === 'list' && <List D={D} />}
         <Drawer D={D} />
-        {view !== 'list' && <Legend view={view} />}
+        {view !== 'list' && <Legend D={D} view={view} />}
       </div>
       {LIVE && onBrain && !full && <BrainDock D={D} />}
     </>

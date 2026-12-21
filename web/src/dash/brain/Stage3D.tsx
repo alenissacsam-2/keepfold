@@ -96,14 +96,25 @@ export default function Stage3D({ D, hidden }: { D: BrainData; hidden: boolean }
     if (c.selected !== sel.id) c.explore(sel.id);
   }, [s.sel, D]);
 
-  // the filter and the key's chips light their matches (the map dims what does not match; here they pop); the websites are the stem's ids, no memory's
+  // the filter and the key's chips light their matches (the rest dims) and the filter also frames them: the camera flies to show the matches together, and
+  // back to the whole brain when the filter clears (unless something is picked); the websites are the stem's ids, no memory's
+  const framed = useRef(false);
   useEffect(() => {
-    if (!hits) { ctl.current?.highlight(null); return; }
+    const c = ctl.current;
+    if (!c) return;
+    if (!hits) {
+      c.highlight(null);
+      if (framed.current && !bk.get().sel) c.overview();
+      framed.current = false;
+      return;
+    }
     const ids: string[] = [];
     if (s.layer === 'sites') for (const id of D.m.blob?.nodes.ids ?? []) { if (!D.m.pages.has(id)) ids.push(id); }
     else for (let i = 0; i < hits.length; i++) if (hits[i]) ids.push(D.L.ids[i]);
-    ctl.current?.highlight(ids);
-  }, [hits, s.layer, D]);
+    const frame = !!(s.q.trim() || s.state) && s.layer !== 'sites' && !bk.get().sel;
+    c.highlight(ids, frame);
+    framed.current ||= frame;
+  }, [hits, s.layer, s.q, s.state, D]);
 
   // labels keep off the chrome: told again when the card opens, the window changes size or the stage shows
   useEffect(() => {

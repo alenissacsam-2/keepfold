@@ -9,10 +9,19 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - The Brain has a full view. Press E, or use the Full view button, and the brain or galaxy fills the whole window. Press Esc to leave.
 - The Brain has a Memory lens. Press R, or use the Memory lens button, and each concept glows by how well you remember it today. A concept with no review yet shows a hollow ring.
 - A Look quality choice (Low, Balanced or High) sits beside them. Your choice is kept. Where there is no 3D, or you turned animations off, these three do not show.
+- The Brain filter says how many memories match, inside the filter pill, and the camera flies to show the matches together. The rest dims. Clearing the filter flies back out.
+- The Brain page has the private lock beside the view switch, the same lock Home has.
+- A folded list of the eight biggest clusters sits in the Brain key. Each name picks its cluster.
+- The Clusters tab of the Brain List shows what a cluster has: Memories, Due and Last kept. Sorted columns show a chevron, and the sort order is said to a screen reader.
 
 ### Changed
 
 - The title of the Brain page is set in Instrument Serif.
+- The Brain List follows your theme: a light table on the day sky by day, and a dark one in dark mode. Only the 3D, Galaxy and map views sit on the night stage.
+- The Brain List filter reads "Filter memories…". Its counts stay on one line.
+- The Brain's due chip reads "N due in all": it counts every concept due today or earlier, which is more than Home's "Due today" plan.
+- Galaxy names keep off each other and off the box at the middle. At the overview the eight biggest clusters are named, and the rest show as you zoom in or point at one.
+- In the Brain, topic hues are pulled less toward white, so a topic still reads by colour. Topic names sit on a soft dark scrim, and a long name stops at a word, never in the middle of one.
 
 ## [0.11.1] - 2026-12-21
 

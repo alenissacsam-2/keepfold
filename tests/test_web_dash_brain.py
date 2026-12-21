@@ -698,11 +698,14 @@ def test_a_study_tile_opens_the_list_with_only_that_state_and_an_empty_brain_say
             ),
             E(
                 "chip",
-                "[...document.querySelectorAll('.bk-row .k-chip:not(.bk-due)')].map((b) => b.textContent)",
+                "[...document.querySelectorAll('.bk-row .k-chip:not(.bk-due):not(.k-chip-icon)')].map((b) => b.textContent)",
             ),
-            click(".bk-row .k-chip:not(.bk-due)"),
+            click(".bk-row .k-chip:not(.bk-due):not(.k-chip-icon)"),
             wait(200),
-            E("cleared", "document.querySelectorAll('.bk-row .k-chip:not(.bk-due)').length"),
+            E(
+                "cleared",
+                "document.querySelectorAll('.bk-row .k-chip:not(.bk-due):not(.k-chip-icon)').length",
+            ),
         ],
         init=app(big),
     )
@@ -872,3 +875,33 @@ def B(text: str, scope: str = "#brain-stage") -> dict:
         "op": "eval",
         "js": f"[...document.querySelectorAll({scope!r} + ' button')].find((b) => b.textContent.trim() === {text!r}).click(); 1",
     }
+
+
+# ---- the toolbar's private lock and the due chip's scope ----
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_the_toolbar_has_the_private_lock_and_the_due_chip_says_it_counts_every_cluster(
+    tmp_path, url, big
+):
+    out = run(
+        tmp_path,
+        go(url),
+        [
+            READY,
+            E(
+                "lock",
+                "(() => { const b = document.querySelector('.bk-row .k-chip-icon'); const r = b && b.getBoundingClientRect(); return b && [b.getAttribute('aria-label'), b.getAttribute('aria-pressed'), Math.round(r.width), Math.round(r.height)]; })()",
+            ),
+            E("due", "document.querySelector('.bk-due').textContent"),
+            click(".k-seg [data-id=list]"),
+            until("!!document.querySelector('.bk-table tbody tr')"),
+            E("list_lock", "!!document.querySelector('.bk-row .k-chip-icon')"),
+        ],
+        init=app(big),
+    )
+    v = out["by"]
+    assert v["lock"][0] in ("Show private items", "Hide private items") and v["lock"][2] >= 40
+    assert v["due"] == "21 due in all" and v["list_lock"] is True
+    assert out["errors"] == []

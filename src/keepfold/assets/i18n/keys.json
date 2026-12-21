@@ -2998,7 +2998,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/Legend.tsx"
+      "src/dash/brain/Legend.tsx",
+      "src/dash/brain/List.tsx"
     ],
     "plural": false
   },
@@ -3239,6 +3240,15 @@
     ],
     "files": [
       "src/dash/brain/List.tsx"
+    ],
+    "plural": false
+  },
+  "Every concept due today or earlier, in all clusters": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Bar.tsx"
     ],
     "plural": false
   },
@@ -3582,6 +3592,24 @@
     ],
     "files": [
       "src/screens/connect.tsx"
+    ],
+    "plural": false
+  },
+  "Filter memories": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Bar.tsx"
+    ],
+    "plural": false
+  },
+  "Filter memories…": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Bar.tsx"
     ],
     "plural": false
   },
@@ -5784,6 +5812,15 @@
     ],
     "plural": false
   },
+  "Last kept": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/List.tsx"
+    ],
+    "plural": false
+  },
   "Last restore test: {result}": {
     "where": [
       "app"
@@ -6363,6 +6400,15 @@
     ],
     "files": [
       "src/dash/home/model.ts"
+    ],
+    "plural": false
+  },
+  "Memories": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/List.tsx"
     ],
     "plural": false
   },
@@ -12165,6 +12211,15 @@
     ],
     "plural": false
   },
+  "Top clusters": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Legend.tsx"
+    ],
+    "plural": false
+  },
   "Topic": {
     "where": [
       "app"
@@ -16106,7 +16161,7 @@
     ],
     "plural": false
   },
-  "{n} due": {
+  "{n} due in all": {
     "where": [
       "dash"
     ],
@@ -16175,6 +16230,15 @@
     ],
     "files": [
       "src/dash/brain/HoverCard.tsx"
+    ],
+    "plural": true
+  },
+  "{n} match | {n} matches": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/brain/Bar.tsx"
     ],
     "plural": true
   },

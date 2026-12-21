@@ -386,6 +386,7 @@
   "Error": "गड़बड़ी",
   "Every 5 minutes, your Claude Code, Codex, Gemini CLI and Copilot CLI sessions and the chats you imported become chat pages: your own messages and, after a question you asked, up to two sentences of the AI's answer (a coding session as a short summary of files and commits, never code or AI text), with keys and passwords removed. No AI model is used. Chats in a category you set to skip are never saved.": "हर 5 मिनट में आपके Claude Code, Codex, Gemini CLI और Copilot CLI सेशन और इम्पोर्ट की गई चैट, चैट पेज बन जाती हैं: आपके अपने मैसेज और, आपके पूछे गए सवाल के बाद, AI के जवाब के ज़्यादा से ज़्यादा दो वाक्य (कोडिंग सेशन फ़ाइलों और कमिट का छोटा सार, कोड या AI का टेक्स्ट कभी नहीं), कीज़ और पासवर्ड हटाकर। कोई AI मॉडल इस्तेमाल नहीं होता। जिस कैटेगरी को आपने स्किप पर रखा है, उसकी चैट कभी सेव नहीं होती।",
   "Every cluster and memory": "हर क्लस्टर और याद",
+  "Every concept due today or earlier, in all clusters": "सभी क्लस्टर के वे सभी कॉन्सेप्ट जिनका रिवीज़न आज या उससे पहले देय है",
   "Every saved chat is deleted from this computer. This cannot be undone.": "सेव की गई सारी चैट इस कंप्यूटर से हटा दी जाएँगी। इसे वापस नहीं किया जा सकता।",
   "Everything else on this computer is working.": "इस कंप्यूटर पर बाकी सब ठीक चल रहा है।",
   "Everything except private": "निजी को छोड़कर सब कुछ",
@@ -432,6 +433,8 @@
   "Files": "फ़ाइलें",
   "Files that change": "जो फ़ाइलें बदलती हैं",
   "Files:": "फ़ाइलें:",
+  "Filter memories": "यादें फ़िल्टर करें",
+  "Filter memories…": "यादें फ़िल्टर करें…",
   "Filter the map": "नक्शा फ़िल्टर करें",
   "Filter the map…": "नक्शा फ़िल्टर करें…",
   "Find notes by meaning. A download of {size}, once.": "नोट्स को मतलब से ढूँढें। {size} का एक बार का डाउनलोड।",
@@ -687,6 +690,7 @@
   "Last import {ago}: newer visits are not in Keepfold yet.": "आखिरी इम्पोर्ट {ago}: नई विज़िट अभी Keepfold में नहीं हैं।",
   "Last import {date}.": "आखिरी इम्पोर्ट {date}।",
   "Last indexed {when}.": "आखिरी इंडेक्स {when}।",
+  "Last kept": "आख़िरी बार रखा",
   "Last restore test: {result}": "आखिरी रीस्टोर टेस्ट: {result}",
   "Last run: never.": "आखिरी बार चला: कभी नहीं।",
   "Last run: {ts}.": "आखिरी बार चला: {ts}।",
@@ -758,6 +762,7 @@
   "Matched \"{word}\"": "“{word}” से मेल खाया",
   "Matched against what Keepfold gave {client} in its last {calls}. The reply was not saved.": "Keepfold ने {client} को पिछली {calls} कॉल में जो दिया, उससे मिलाया गया। जवाब सेव नहीं किया गया।",
   "May": "मई",
+  "Memories": "यादें",
   "Memory": "मेमोरी",
   "Memory lens": "मेमोरी लेंस",
   "Memory lens (R)": "मेमोरी लेंस (R)",
@@ -1429,6 +1434,7 @@
   "Today’s wrap-up": "आज का सार",
   "Tomorrow": "कल",
   "Too late to undo here; the Saves list in Today’s wrap-up still can.": "यहाँ अनडू करने में बहुत देर हो चुकी है; आज का सार की सेव सूची से अब भी हो सकता है।",
+  "Top clusters": "शीर्ष क्लस्टर",
   "Topic": "विषय",
   "Topic concepts": "विषय के कॉन्सेप्ट",
   "Topic name": "विषय का नाम",
@@ -2024,7 +2030,7 @@
     "other": "{n} दिन"
   },
   "{n} days ago": "{n} दिन पहले",
-  "{n} due": "{n} देय",
+  "{n} due in all": "कुल {n} देय",
   "{n} due today": "आज {n} देय",
   "{n} due | {n} due": {
     "one": "{n} ड्यू",
@@ -2061,6 +2067,10 @@
   "{n} link | {n} links": {
     "one": "{n} लिंक",
     "other": "{n} लिंक"
+  },
+  "{n} match | {n} matches": {
+    "one": "{n} मिलान",
+    "other": "{n} मिलान"
   },
   "{n} member | {n} members": {
     "one": "{n} सदस्य",
