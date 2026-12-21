@@ -11,6 +11,7 @@ from _app_helpers import fakes as fakes
 from _app_helpers import vault as vault
 
 from keepfold.app import desktop
+from keepfold.app.desktop import entry
 
 
 class FakeEvent:
@@ -156,6 +157,10 @@ def gui(monkeypatch):
     monkeypatch.setattr(desktop, "_watch_logout", lambda quit: None)
     monkeypatch.setattr(desktop, "_when_launched", lambda fn: None)
     monkeypatch.delenv("PYSTRAY_BACKEND", raising=False)  # Linux sets it: restored afterwards
+    # the fake screens only: on Windows the real work area (a CI runner's small screen) clamps
+    monkeypatch.setattr(
+        entry, "_work_areas", lambda wv: [(s.x, s.y, s.width, s.height) for s in wv.screens]
+    )
 
     def install(start, renderer="edgechromium"):
         wv = fake_webview(start, renderer)
