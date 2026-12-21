@@ -91,8 +91,10 @@ const SPACING = '*{line-height:1.5 !important;letter-spacing:.12em !important;wo
   const axePass = async (name) => {
     // axe audits the settled page: an entrance caught at its first frame (a busy runner draws late) reads as hidden or keeps its unforced colours
     await ev("document.getAnimations().forEach((a) => { const t = a.effect && a.effect.getComputedTiming(); if (t && t.endTime !== Infinity) a.finish(); })");
-    const r = await ev('axe.run(document, {resultTypes: ["violations"]}).then((x) => x.violations.map((v) => ({' +
-      'id: v.id, impact: v.impact, help: v.help, targets: v.nodes.map((n) => n.target.join(" ")).slice(0, 5)})))', true);
+    // a contrast failure names the colours axe measured and whether forced colours reached the element
+    const r = await ev('axe.run(document, {resultTypes: ["violations"], elementRef: true}).then((x) => x.violations.map((v) => ({' +
+      'id: v.id, impact: v.impact, help: v.help, targets: v.nodes.map((n) => { const d = (n.any[0] || {}).data || {}, t = n.target.join(" ");' +
+      ' return d.fgColor && n.element ? t + " [" + d.fgColor + " on " + d.bgColor + ", adjust " + getComputedStyle(n.element).forcedColorAdjust + ", color " + getComputedStyle(n.element).color + "]" : t; }).slice(0, 5)})))', true);
     out.passes[name] = { violations: r };
   };
   const emulate = (features) => send('Emulation.setEmulatedMedia', { features });
