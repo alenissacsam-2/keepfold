@@ -775,9 +775,17 @@ def test_applications_show_stage_pills_view_all_and_the_interview_chip_copies_a_
     tmp_path, url
 ):
     apps = [
-        {"id": f"a{i}", "title": f"Firm {i}", "stage": st, "stage_word": w, "why": None, "eligibility": None}
+        {
+            "id": f"a{i}",
+            "title": f"Firm {i}",
+            "stage": st,
+            "stage_word": w,
+            "why": None,
+            "eligibility": None,
+        }
         for i, (st, w) in enumerate(
-            [("interview", "2 rounds"), ("oa", "OA"), ("applied", "Applied")] + [("applied", "Applied")] * 5
+            [("interview", "2 rounds"), ("oa", "OA"), ("applied", "Applied")]
+            + [("applied", "Applied")] * 5
         )
     ]
     sub = [
@@ -795,8 +803,14 @@ def test_applications_show_stage_pills_view_all_and_the_interview_chip_copies_a_
             E("pills", "[...document.querySelectorAll('.st4-pill')].map((p) => p.dataset.stage)"),
             E("n", "document.querySelectorAll('.st4-alist li').length"),
             E("all", "document.querySelector('.st4-all').textContent"),
-            E("cols", "getComputedStyle(document.querySelector('.st4-subj-row')).gridTemplateColumns.split(' ').length"),
-            E("steps", "[...document.querySelectorAll('.st4-subj-step')].map((e) => e.textContent)"),
+            E(
+                "cols",
+                "getComputedStyle(document.querySelector('.st4-subj-row')).gridTemplateColumns.split(' ').length",
+            ),
+            E(
+                "steps",
+                "[...document.querySelectorAll('.st4-subj-step')].map((e) => e.textContent)",
+            ),
         ],
         init=app(study(applications=apps, subjects=sub)),
     )

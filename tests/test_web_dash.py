@@ -305,7 +305,9 @@ def test_the_places_click_and_the_hash_is_a_replace_state_and_old_addresses_land
     assert (
         v[11] == ["#brain", "Brain"] and v[12] == ["#home", "Home"] and v[13] == ["#home", "Home"]
     )
-    assert re.fullmatch(r"Good (morning|afternoon|evening), Asha", v[14][0])  # Home's h1 is the greeting (by the clock)
+    assert re.fullmatch(
+        r"Good (morning|afternoon|evening), Asha", v[14][0]
+    )  # Home's h1 is the greeting (by the clock)
     clean(out)
     # You, Timeline and Help moved to the app: the live page follows them there
     route = (DASH_SRC / "route.ts").read_text(encoding="utf-8")
@@ -1308,7 +1310,9 @@ def test_the_page_head_greets_by_the_sky_dates_the_day_keeps_the_privacy_pill_an
         init=page(clock_at(11, 21)),
     )
     v = out["by"]
-    assert re.fullmatch(r"\w+, 11:21 AM", v["date"]), v["date"]  # the weekday and the clock, AM/PM, whatever the sky
+    assert re.fullmatch(r"\w+, 11:21 AM", v["date"]), v[
+        "date"
+    ]  # the weekday and the clock, AM/PM, whatever the sky
     assert v["pill"].endswith("Kept on this computer")  # the privacy pill sits beside the date
     assert v["brand"] == ["Keepfold", True]
     assert v["eyes"][0] == "true" and 80 <= v["eyes"][1] <= 140 and v["eyes"][2] is True

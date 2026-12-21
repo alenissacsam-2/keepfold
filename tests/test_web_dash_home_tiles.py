@@ -1097,7 +1097,10 @@ def test_the_lead_and_the_review_button_show_the_same_minutes_and_the_button_say
             until(HOME),
             wait(500),
             E("lead", "document.querySelector('.ks-lead').textContent"),
-            E("btn", "document.querySelector('.hm-due .hm-start').innerText.replace(/\\s+/g, ' ').trim()"),
+            E(
+                "btn",
+                "document.querySelector('.hm-due .hm-start').innerText.replace(/\\s+/g, ' ').trim()",
+            ),
             E("icon", "!!document.querySelector('.hm-due .hm-start svg')"),
         ],
         init=app(student(), NEEDS),
@@ -1126,16 +1129,24 @@ def test_ai_activity_names_apps_in_plain_words_with_two_letter_monograms_and_the
             until(HOME),
             wait(500),
             E("h", "document.querySelector('#asked-h').textContent"),
-            E("who", "[...document.querySelectorAll('.hm-ask .t-label')].map((e) => e.textContent)"),
+            E(
+                "who",
+                "[...document.querySelectorAll('.hm-ask .t-label')].map((e) => e.textContent)",
+            ),
             E("mono", "[...document.querySelectorAll('.hm-ai')].map((e) => e.textContent)"),
-            E("health", "[...document.querySelectorAll('.hm-health li')].map((e) => e.textContent.split(' · ')[0])"),
+            E(
+                "health",
+                "[...document.querySelectorAll('.hm-health li')].map((e) => e.textContent.split(' · ')[0])",
+            ),
             E("link", "document.querySelector('.hm-asked a').getAttribute('href')"),
         ],
         init=app(student(), NEEDS + xray),
     )
     v = out["by"]
     assert v["h"] == "AI activity" and v["link"] == "/manage#xray"
-    assert v["who"][0].startswith("Keepfold local agent asked") and v["who"][1].startswith("Claude Code asked")
+    assert v["who"][0].startswith("Keepfold local agent asked") and v["who"][1].startswith(
+        "Claude Code asked"
+    )
     assert v["mono"] == ["KL", "CC"] and v["health"] == ["Keepfold local agent", "Claude Code"]
     assert out["errors"] == [] and out["csp"] == []
 
@@ -1147,7 +1158,11 @@ def test_people_wear_two_letter_initials_and_an_empty_ring_reads_zero_percent(tm
         p.update(kind="person", title=name, updated=TODAY)
     d["pages"] = pages
     d["subjects"] = [
-        {**d["subjects"][0], "step": None, "summary": "Maths (Unit 1, with a very long aside that never closes the bracket at all"},
+        {
+            **d["subjects"][0],
+            "step": None,
+            "summary": "Maths (Unit 1, with a very long aside that never closes the bracket at all",
+        },
         *d["subjects"][1:],
     ]
     out = run(
@@ -1158,7 +1173,10 @@ def test_people_wear_two_letter_initials_and_an_empty_ring_reads_zero_percent(tm
             wait(400),
             E("faces", "[...document.querySelectorAll('.hm-face')].map((e) => e.textContent)"),
             E("rings", "[...document.querySelectorAll('.hm-pct b')].map((e) => e.textContent)"),
-            E("rows", "[...document.querySelectorAll('.hm-studying li')].map((li) => li.innerText)"),
+            E(
+                "rows",
+                "[...document.querySelectorAll('.hm-studying li')].map((li) => li.innerText)",
+            ),
         ],
         init=app(d, NEEDS),
     )
@@ -1177,7 +1195,10 @@ def test_y_n_and_s_answer_the_needs_you_card_unless_a_field_has_the_key(tmp_path
         [
             until(HOME),
             wait(400),
-            E("keys", "[...document.querySelectorAll('.hm-acts .hm-kbd')].map((e) => e.textContent)"),
+            E(
+                "keys",
+                "[...document.querySelectorAll('.hm-acts .hm-kbd')].map((e) => e.textContent)",
+            ),
             E("guess", "document.querySelector('.hm-guess').textContent"),
             key("s", "KeyS", 83),
             wait(500),
