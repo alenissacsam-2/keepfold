@@ -1,7 +1,7 @@
 // The Study page's model (web/src/dash/study/model.ts): which scenario puts what first, and the ring and bar numbers, from one fixture.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { LAYOUT, SEGMENTS, availability, firstScenario, gaugeOf, testOf, topicsOf, weekBars } from '../src/dash/study/model.ts';
+import { LAYOUT, SEGMENTS, appTitle, availability, firstClause, firstScenario, gaugeOf, subjectsOf, testOf, topicsOf, weekBars } from '../src/dash/study/model.ts';
 
 const exam = { id: 'a/os', kind: 'exam', company: 'Operating systems', days_left: 3, domains: ['Systems'], readiness: { solid: 3, total: 6, share: 0.77, before: 0.64, forecast: null, calibrating: null } };
 const mock = { id: 'a/job', kind: 'interview', company: 'Acme', days_left: 9, domains: [], readiness: { solid: 0, total: 0, share: null, before: null } };
@@ -47,14 +47,14 @@ test('each scenario puts a different tile first, and every tile appears once', (
 
 test('the ring: a test with weights reads its share, up from a week ago; segments follow the percent', () => {
   const g = gaugeOf(home, exam);
-  assert.deepEqual(g, { pct: 77, before: 64, delta: 13, lit: Math.round((SEGMENTS * 77) / 100), basis: 'test' });
+  assert.deepEqual(g, { pct: 77, before: 64, delta: 13, lit: Math.round((SEGMENTS * 77) / 100), basis: 'test', solid: 3 });
   assert.equal(g.lit, 23);
 });
 
 test('the ring: no weights uses the Solid count; no tested topics falls back to the whole brain; empty is null', () => {
   assert.equal(gaugeOf(home, { readiness: { solid: 1, total: 4, share: null } }).pct, 25);
   const o = gaugeOf(home, mock);
-  assert.deepEqual([o.pct, o.basis, o.before, o.delta], [38, 'overview', null, null]);
+  assert.deepEqual([o.pct, o.basis, o.before, o.delta, o.solid], [38, 'overview', null, null, 3]);
   assert.equal(gaugeOf({ pages: [], counts: {} }, undefined), null);
   assert.equal(gaugeOf(home, { readiness: { share: 0.5, total: 2, solid: 1, before: null } }).delta, null);
 });
@@ -80,4 +80,28 @@ test('topics: more than six keeps the six weakest', () => {
   const t = topicsOf({ pages: [], graph: { nodes } }, undefined);
   assert.deepEqual(t.map((x) => x.pct), [50, 40, 30, 20, 10, 0]);
   assert.equal(t.at(-1).hot, true);
+});
+
+test('subjects: a plan with modules shows module n of m and its finished share; a plan with none has no step and no ring', () => {
+  const rows = subjectsOf({ pages: [], subjects: [
+    { id: 'history', title: 'History', step: { n: 1, of: 6 }, summary: null, last_day: null, started: '2026-12-21', due: 0 },
+    { id: 'econ', title: 'Economics', step: { n: 3, of: 5 }, summary: 'Micro first', last_day: '2026-12-20', started: '2026-12-01', due: 4 },
+    { id: 'cp', title: 'Placement prep', step: null, summary: 'Daily drills, then mocks.', last_day: null, started: '2026-12-01' },
+  ] });
+  assert.deepEqual(rows.map((r) => [r.step && `${r.step.n}/${r.step.of}`, r.pct, r.due]), [['1/6', 0, 0], ['3/5', 40, 4], [null, null, 0]]);
+  assert.deepEqual(subjectsOf({ pages: [] }), []);
+});
+
+test('the first clause of a summary stops at a comma, a stop or a dash and is cut at 64 characters', () => {
+  assert.equal(firstClause('Daily drills, then mocks.'), 'Daily drills');
+  assert.equal(firstClause('Micro first - macro later'), 'Micro first');
+  assert.equal(firstClause(null), null);
+  assert.equal(firstClause('x'.repeat(80)).length, 64);
+});
+
+test('an application shows its title, and a bare id is read as words, never as a slug', () => {
+  assert.equal(appTitle('Acme Corp', 'acme'), 'Acme Corp');
+  assert.equal(appTitle('accenture-2026', 'accenture-2026'), 'Accenture 2026');
+  assert.equal(appTitle('', 'idfc-first-associate-data-analyst'), 'Idfc First Associate Data Analyst');
+  assert.equal(appTitle('infosys', 'infosys'), 'infosys');
 });

@@ -7,17 +7,27 @@ import { useCtx } from './ctx';
 import { keptItems, type Kept } from './glance';
 import { fmtDay } from './model';
 import { isToday, kindOf, kindWord, since } from './words';
+import { splitWeekTitle } from './weekTitle';
 
 const sub = (k: Kept) => [k.source || kindWord(k.kind), since(k.ts)].filter(Boolean).join(', ');
 
-const Open = ({ k }: { k: Kept }) => (
-  <button type="button" className="hm-open" data-user-content onClick={(e) => readerBus.open(k.id, e.currentTarget)}>{k.title}</button>
-);
+// A weekly digest's long title ("Week 51 of 2026 (14 Dec to 20 Dec 2026)") reads "This week" (or "Week 51") with its dates as a muted line under it.
+function Open({ k, today }: { k: Kept; today: string }) {
+  const w = splitWeekTitle(k.title, today);
+  const title = w ? (w.current ? t('This week') : t('Week {n}', { n: w.n })) : k.title;
+  return (
+    <>
+      <button type="button" className="hm-open" data-user-content={w ? undefined : ''} onClick={(e) => readerBus.open(k.id, e.currentTarget)}>{title}</button>
+      {w && <p className="hm-when hm-dates">{t('{from} to {to}', { from: fmtDay(w.start), to: `${fmtDay(w.end)} ${w.end.slice(0, 4)}` })}</p>}
+    </>
+  );
+}
 
 // Just kept: the newest pages. The student's Home has the newest one large and one beside it; the memory edition lists four with what each is.
 export default function JustKept({ list }: { list?: boolean }) {
-  const { home, byId } = useCtx();
-  const items = useMemo(() => keptItems(home, byId, list ? 4 : 2), [home, byId, list]);
+  const { home, byId, studies, today } = useCtx();
+  const items = useMemo(() => keptItems(home, byId, 4), [home, byId]);
+  if (studies && !items.length) return null; // the student's Home shows no empty box
   const head = items[0]?.ts ? (isToday(items[0].ts) ? t('Today') : fmtDay(String(items[0].ts).slice(0, 10))) : '';
   return (
     <Tile as="section" className="hm-kept" data-list={list || undefined} aria-labelledby="kept-h">
@@ -30,14 +40,14 @@ export default function JustKept({ list }: { list?: boolean }) {
             return (
               <li key={k.id}>
                 <span className="hm-kind" data-hue={kd.hue} aria-hidden="true"><Icon icon={kd.icon} size={18} /></span>
-                <div><Open k={k} /><p className="hm-when">{sub(k)}</p></div>
+                <div><Open k={k} today={today} /><p className="hm-when">{sub(k)}</p></div>
               </li>
             );
           })}
         </ul>
       ) : items.map((k, i) => (
         <div key={k.id} className="hm-kept-item" data-main={i === 0 || undefined}>
-          <Open k={k} />
+          <Open k={k} today={today} />
           <p className="hm-when">{sub(k)}</p>
         </div>
       ))}

@@ -44,7 +44,7 @@ export const testOf = (h: Home, s: Scenario | null): Assessment | undefined => (
 // ---- the readiness gauge ----
 
 export const SEGMENTS = 30;
-export type Gauge = { pct: number; before: number | null; delta: number | null; lit: number; basis: 'test' | 'overview' };
+export type Gauge = { pct: number; before: number | null; delta: number | null; lit: number; basis: 'test' | 'overview'; solid: number };
 const pctOf = (x: number) => Math.round(100 * x);
 
 /** "N% ready": the test's weighted Solid share (its plain Solid count when it has no weights), else the share of all concepts
@@ -55,13 +55,13 @@ export function gaugeOf(h: Home, a: Assessment | undefined): Gauge | null {
   if (r?.total) pct = r.share != null ? pctOf(r.share) : Math.round((100 * r.solid) / r.total);
   if (pct != null) {
     const before = r.before != null ? pctOf(r.before) : null;
-    return { pct, before, delta: before == null ? null : pct - before, lit: Math.round((SEGMENTS * pct) / 100), basis: 'test' };
+    return { pct, before, delta: before == null ? null : pct - before, lit: Math.round((SEGMENTS * pct) / 100), basis: 'test', solid: r.solid };
   }
   const counts = (h.counts || {}) as Record<string, number>;
   const total = Object.values(counts).reduce((n, x) => n + x, 0);
   if (!total) return null;
   const overview = Math.round((100 * (counts.solid || 0)) / total);
-  return { pct: overview, before: null, delta: null, lit: Math.round((SEGMENTS * overview) / 100), basis: 'overview' };
+  return { pct: overview, before: null, delta: null, lit: Math.round((SEGMENTS * overview) / 100), basis: 'overview', solid: counts.solid || 0 };
 }
 
 // ---- This week ----
@@ -102,3 +102,35 @@ export function topicsOf(h: Home, a: Assessment | undefined): Topic[] {
 
 /** Open mistakes, most recent first as the server sorts them, five at most. */
 export const openMistakes = (h: Home): any[] => ((h.mistakes || []) as any[]).filter((m) => m.status === 'open').slice(0, 5);
+
+// ---- Your subjects: the study plans going at once ----
+
+export type Subject = {
+  id: string; title: string; step: { n: number; of: number } | null; summary: string | null;
+  last: string | null; started: string; due: number;
+  /** Modules finished, 0 to 100; null for a plan with no modules (a real-world track). */
+  pct: number | null;
+};
+const SUBJECTS_SHOWN = 12;
+
+/** The server's `subjects` (one row per active plan, the most recent first), as the page draws them. */
+export function subjectsOf(h: Home): Subject[] {
+  return ((h.subjects || []) as any[]).slice(0, SUBJECTS_SHOWN).map((s) => ({
+    id: String(s.id), title: String(s.title ?? s.id), step: s.step ? { n: +s.step.n, of: +s.step.of } : null, summary: s.summary ? String(s.summary) : null,
+    last: s.last_day ?? null, started: String(s.started ?? ''), due: +s.due || 0,
+    pct: s.step?.of ? Math.round((100 * (s.step.n - 1)) / s.step.of) : null,
+  }));
+}
+
+/** The first clause of a plan's summary: up to the first stop, comma or dash, cut at 64 characters. */
+export function firstClause(summary: string | null): string | null {
+  const c = (summary ?? '').split(/[.;:!?,]\s|\s[-–—]\s|\n/)[0].replace(/[.;:!?,]$/, '').trim();
+  return c ? (c.length > 64 ? c.slice(0, 63).trimEnd() + '…' : c) : null;
+}
+
+/** An application's title for a row: the note's own title, else its id read as words ("accenture-2026" is "Accenture 2026"), never a slug. */
+export function appTitle(title: string, id: string): string {
+  const raw = String(title || id).trim();
+  if (!/^[a-z0-9]+([-_][a-z0-9]+)+$/.test(raw)) return raw;
+  return raw.split(/[-_]/).map((w) => (/^\d+$/.test(w) ? w : w[0].toUpperCase() + w.slice(1))).join(' ');
+}

@@ -11,9 +11,10 @@ const initial = (s: string) => (Array.from(s.trim())[0] ?? '?').toUpperCase();
 // People: the people the vault keeps a page about, the newest first. A person's page stays private unless it says private: false, so
 // what shows here is what the dashboard may show.
 export default function People() {
-  const { home } = useCtx();
+  const { home, studies } = useCtx();
   const people = useMemo(() => peopleOf(home), [home]);
   const top = people[0];
+  if (studies && !top) return null; // the student's Home shows no empty box
   return (
     <Tile as="section" className="hm-people" aria-labelledby="people-h">
       <h2 id="people-h" className="t-label">{t('People')}</h2>

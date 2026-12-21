@@ -8,6 +8,18 @@
 .st4-chips .k-chip[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
 .st4-why { margin: 0; min-height: 1.4em; max-width: 36ch; text-align: right; font-size: 13px; font-weight: 520; color: var(--tx); }
 
+/* your subjects: the study plans going at once, a row of cards that wraps */
+.st4-subjects { margin-top: 6px; }
+.st4-subjects h2 { margin: 0 0 10px; }
+.st4-subj-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.st4-subj { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 18px 20px; }
+.st4-subj-top { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.st4-subj-t { margin: 0; min-width: 0; font-size: 17px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.st4-subj-step { margin: 6px 0 0; font-size: 14.5px; font-weight: 560; overflow-wrap: anywhere; }
+.st4-subj-meta { margin: 0; font-size: 13px; }
+.st4-subj-due { font-weight: 640; color: var(--em); }
+.st4-subjects + .st4 { margin-top: 16px; }
+
 .st4 { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; margin-top: 6px; align-items: start; }
 .st4 > [data-k="gauge"], .st4 > [data-k="explain"] { grid-column: 1; grid-row: 1; }
 .st4 > [data-k="topics"], .st4 > [data-k="apps"] { grid-column: 2; grid-row: 1 / span 2; padding-block: 10px; }
@@ -69,6 +81,9 @@
   .st4 > .st4-pair { display: grid; }
 }
 @media (max-width: 559.98px) {
+  .st4-subj-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .st4-subj { padding: 14px 14px 16px; }
+  .st4-subj-top { flex-direction: column; align-items: flex-start; gap: 8px; }
   .st4 > .st4-pair { grid-template-columns: minmax(0, 1fr); }
   .st4-gauge { gap: 8px; padding: 18px 16px 20px; }
   .st4-dial, .st4-dial svg { width: min(176px, 100%); height: auto; aspect-ratio: 1; }

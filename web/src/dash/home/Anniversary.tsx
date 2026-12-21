@@ -7,8 +7,9 @@ import { onThisDay } from './glance';
 
 // On this day: the newest earlier year with pages dated today's month and day, and a way to look back at it.
 export default function Anniversary() {
-  const { home } = useCtx();
+  const { home, studies } = useCtx();
   const a = useMemo(() => onThisDay(home), [home]);
+  if (studies && !a) return null; // the student's Home shows no empty box
   return (
     <section className="hm-otd" aria-labelledby="otd-h">
       <h2 id="otd-h" className="t-label">{a ? (a.years === 1 ? t('On this day, a year ago') : t('On this day, {n} years ago', { n: a.years })) : t('On this day')}</h2>

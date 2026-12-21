@@ -9,8 +9,9 @@ import { PrivateToggle } from '../Notices';
 import { readerBus } from '../reader/bus';
 import type { Home } from '../store';
 import Gauge from './Gauge';
-import { LAYOUT, SCENARIOS, explainItems, gaugeOf, openMistakes, testOf, topicsOf, weekBars, type Assessment, type Scenario, type Tile as TileKey } from './model';
+import { LAYOUT, SCENARIOS, appTitle, explainItems, gaugeOf, openMistakes, subjectsOf, testOf, topicsOf, weekBars, type Assessment, type Scenario, type Tile as TileKey } from './model';
 import { useScenario } from './scenario';
+import Subjects from './Subjects';
 import './study.css';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -35,7 +36,7 @@ function headText(h: Home, s: Scenario | null): { title: string; lead: ReactNode
   if (s === 'explain') return { title: t('Explain it back'), lead: tn(explainItems(h).length, '{n} concept taught and not checked yet', '{n} concepts taught and not checked yet') };
   if (s === 'interview') return { title: t('Interview prep'), lead: tn(((h.applications || []) as any[]).length, '{n} application open', '{n} applications open') };
   const g = gaugeOf(h, undefined);
-  return { title: t('Study'), lead: g ? t('{pct}% of your concepts are solid', { pct: g.pct }) : t('Nothing to study yet. Run /keepfold in Claude to pick what to learn next.') };
+  return { title: t('Study'), lead: g ? tn(g.solid, '{n} concept is solid so far', '{n} concepts are solid so far') : t('Nothing to study yet. Run /keepfold in Claude to pick what to learn next.') };
 }
 
 /** The page head: the title of what the chip chose, its one line, and the chips. */
@@ -77,10 +78,11 @@ function GaugeTile({ h, s }: { h: Home; s: Scenario | null }) {
   const g = gaugeOf(h, a);
   if (!g) return <Tile as="section" className="st4-tile st4-empty" data-k="gauge"><Label>{t('Readiness')}</Label><p className="t-soft">{t('Nothing to study yet. Run /keepfold in Claude to pick what to learn next.')}</p></Tile>;
   const r = a?.readiness;
-  const head = g.basis === 'overview' ? t('Of all your concepts') : r.forecast != null ? t('Forecast recall on the day: {pct}%', { pct: Math.round(100 * r.forecast) }) : t('{solid} of {topics} solid', { solid: r.solid, topics: tn(r.total, '{n} topic', '{n} topics') });
+  const overview = g.basis === 'overview';
+  const head = overview ? tn(g.solid, '{n} concept solid', '{n} concepts solid') : r.forecast != null ? t('Forecast recall on the day: {pct}%', { pct: Math.round(100 * r.forecast) }) : t('{solid} of {topics} solid', { solid: r.solid, topics: tn(r.total, '{n} topic', '{n} topics') });
   return (
     <Tile as="section" className="st4-tile st4-gauge" data-k="gauge" aria-label={t('Readiness')}>
-      <Gauge pct={g.pct} lit={g.lit} label={t('{pct}% ready', { pct: g.pct })} word={t('ready')} />
+      <Gauge big={overview ? String(g.solid) : `${g.pct}%`} lit={g.lit} label={overview ? tn(g.solid, '{n} concept solid', '{n} concepts solid') : t('{pct}% ready', { pct: g.pct })} word={overview ? t('solid') : t('ready')} />
       <div className="st4-trend">
         <h2 className="t-title st4-head">{head}</h2>
         {g.delta != null && (
@@ -122,6 +124,7 @@ function TopicsTile({ h, s }: { h: Home; s: Scenario | null }) {
 function WeekTile({ h }: { h: Home }) {
   const bars = weekBars(h.history?.days, today(h));
   if (!bars) return null;
+  if (!bars.total) return <Tile as="section" className="st4-tile st4-week" data-k="week"><Label>{t('This week')}</Label><p className="t-soft st4-none">{t('No answers yet this week. Start a review to put the first bar up.')}</p></Tile>;
   const labels = (h.history.days as { day: string }[]).map((d) => day(d.day, { weekday: 'short' }));
   return (
     <Tile as="section" className="st4-tile st4-week" data-k="week">
@@ -182,7 +185,7 @@ function AppsTile({ h }: { h: Home }) {
       {!rows.length && <p className="t-soft st4-none">{t('No applications yet.')}</p>}
       <ul className="st4-mlist">
         {rows.map((p) => (
-          <li key={p.id}><span className="st4-mname"><span data-user-content>{p.title}</span><em data-user-content>{p.stage_word}</em></span></li>
+          <li key={p.id}><span className="st4-mname"><span data-user-content>{appTitle(p.title, p.id)}</span><em data-user-content>{p.stage_word}</em></span></li>
         ))}
       </ul>
     </Tile>
@@ -204,14 +207,17 @@ function tile(k: TileKey, h: Home, s: Scenario | null) {
 export default function Study() {
   const { home, scenario } = useScenario();
   if (!home) return null;
-  const order = LAYOUT[scenario ?? 'exam'], [hero, ...rest] = order;
+  const order = LAYOUT[scenario ?? 'exam'], [hero, ...rest] = order, subjects = subjectsOf(home);
   const tall = rest.find((k) => k === 'topics' || k === 'apps'), pair = rest.filter((k) => k !== tall);
   return (
-    <div className="st4" data-scenario={scenario || undefined}>
-      {tile(hero, home, scenario)}
-      {tall && tile(tall, home, scenario)}
-      <div className="st4-pair">{pair.map((k) => tile(k, home, scenario))}</div>
-    </div>
+    <>
+      <Subjects rows={subjects} today={today(home)} />
+      <div className="st4" data-scenario={scenario || undefined}>
+        {tile(hero, home, scenario)}
+        {tall && tile(tall, home, scenario)}
+        <div className="st4-pair">{pair.map((k) => tile(k, home, scenario))}</div>
+      </div>
+    </>
   );
 }
 
