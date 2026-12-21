@@ -6760,6 +6760,15 @@
     ],
     "plural": false
   },
+  "Loading your notes": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/Notices.tsx"
+    ],
+    "plural": false
+  },
   "Loading your notes (up to a minute after Keepfold starts)": {
     "where": [
       "dash"

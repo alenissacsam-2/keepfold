@@ -5,7 +5,7 @@ import { t } from '../i18n';
 import { useStore } from '../store';
 import { MON } from './home/model';
 import { LIVE } from './mode';
-import { applyUpdate, dash, pollNow, setPrivate } from './store';
+import { applyUpdate, dash, pollNow, setPrivate, warmed } from './store';
 
 const fmtDay = (s: string) => (/^\d{4}-\d\d-\d\d$/.test(s) ? `${+s.slice(8, 10)} ${MON[+s.slice(5, 7) - 1]}` : s);
 
@@ -34,7 +34,7 @@ export default function Notices() {
   const { home, stale, update } = useStore(dash);
   const hm = (home?.as_of ?? '').slice(11, 16);
   let text = '';
-  if (!home) text = stale === 'key' ? t('Open Keepfold from the tray or Start menu.') : t('Loading your notes (up to a minute after Keepfold starts)');
+  if (!home) text = stale === 'key' ? t('Open Keepfold from the tray or Start menu.') : (warmed() ? t('Loading your notes') : t('Loading your notes (up to a minute after Keepfold starts)'));
   else if (LIVE && stale) text = stale === 'key' ? t('Open Keepfold from the tray or Start menu.') : t('Keepfold is not answering. Your view is from {time}.', { time: hm });
   else if (!LIVE && home.as_of && Date.now() - Date.parse(home.as_of) > 12 * 36e5) text = t('A snapshot from {day}. Open Keepfold for the live view.', { day: fmtDay(home.day || home.as_of.slice(0, 10)) });
   const retry = LIVE && stale === 'down';

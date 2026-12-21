@@ -9,8 +9,8 @@ import { createStore, useStore } from './store';
 /* The one section lifecycle (S-1, INVENTORY 2.0 "Load"): GET /api/<s> on every visit. The first
    time there is no content (two placeholder sheets); later the old content stays, dimmed and
    aria-busy, until the new answer replaces it. A failure replaces the body with a board "Not
-   available" and Try again. An answer is drawn only if its section is still the current one and it
-   is the newest request for it: a stale reply is dropped. */
+   available" and Try again. Only the newest request for a section keeps its answer (a stale reply
+   is dropped); an answer that lands after the user moved on is kept, in memory only. */
 export type Entry = { data?: unknown; has: boolean; error: string; busy: boolean };
 const NONE: Entry = { has: false, error: '', busy: false };
 const cache = new Map<SectionId, Entry>();
@@ -34,8 +34,7 @@ export function loadSection(id: SectionId, fresh = false): Promise<void> {
   return api('/api/' + id + (fresh ? '?fresh=1' : '')).then(
     (d) => {
       if (!mine()) return; // a newer request owns the answer
-      if (route.get().current === id) put(id, { data: d, has: true, busy: false });
-      else put(id, { busy: false }); // the user moved on: the answer is dropped
+      put(id, { data: d, has: true, busy: false }); // kept even when the user moved on: the next visit draws it at once
     },
     (e: Error) => {
       if (!mine()) return;
