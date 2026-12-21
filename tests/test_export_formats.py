@@ -1,6 +1,7 @@
-"""`keepfold export notes --format okf|mem`. Both validate; a private page and a forgotten
-phrase never reach either; the tombstone shows in audit/tombstones.jsonl without its text; an
-unknown frontmatter key survives; an unchanged vault exports the same items and checksums."""
+"""`keepfold export notes --format okf|mem`. Both validate (.mem as a Portable Memory 1.2
+bundle); a private page and a forgotten phrase never reach either; the forgotten phrase shows in
+items/keepfold.forgotten.jsonl as a keyed hash, never text; an unknown frontmatter key survives;
+an unchanged vault exports the same items and checksums."""
 
 import hashlib
 import json
@@ -63,29 +64,47 @@ def validate_okf(d: Path) -> int:
     return len(pages)
 
 
+MEM_REQUIRED = (
+    "format generator conformanceLevel createdAt exportMode schemaVersion embeddingModel "
+    "embeddingDim embeddingsIncluded capabilities counts files"
+).split()
+
+
 def validate_mem(d: Path) -> dict:
-    man = json.loads((d / "manifest.json").read_text(encoding="utf-8"))
-    assert man["exporter"]["name"] == "keepfold" and man["format_version"] and man["created"]
-    items = [
-        json.loads(x)
-        for x in (d / "items" / "pages.jsonl").read_text(encoding="utf-8").splitlines()
-    ]
-    tombs = [
-        json.loads(x)
-        for x in (d / "audit" / "tombstones.jsonl").read_text(encoding="utf-8").splitlines()
-    ]
-    assert all(i["id"] for i in items)
-    assert man["counts"] == {"items": len(items), "tombstones": len(tombs)}
-    sums = dict(
-        reversed(x.split("  ", 1))
-        for x in (d / "CHECKSUMS").read_text(encoding="utf-8").splitlines()
-    )
-    assert set(sums) == {p.relative_to(d).as_posix() for p in d.rglob("*") if p.is_file()} - {
-        "CHECKSUMS"
+    """The Portable Memory 1.2 L0 checks: manifest fields, Canonical JSON, files, CHECKSUMS."""
+    raw = (d / "manifest.json").read_bytes()
+    man = json.loads(raw)
+    assert all(k in man for k in MEM_REQUIRED), man.keys()
+    assert man["format"] == "1.2.0" and man["generator"].startswith("keepfold/")
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", man["createdAt"])
+    assert (man["embeddingModel"], man["embeddingDim"], man["embeddingsIncluded"]) == ("", 0, False)
+    canon = lambda o: json.dumps(  # noqa: E731
+        o, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode()
+    assert raw == canon(man) + b"\n"
+    streams = {}
+    for f in man["files"]:
+        data = (d / f["path"]).read_bytes()
+        assert data.endswith(b"\n") and f["bytes"] == len(data)
+        assert f["sha256"] == hashlib.sha256(data).hexdigest()
+        lines = data.splitlines()
+        assert all(x == canon(json.loads(x)) for x in lines), f["path"]  # Canonical JSON
+        assert not any(b"null" in x.split(b'"text"')[0] for x in lines)  # no null optionals
+        streams[f["path"]] = [json.loads(x) for x in lines]
+    assert man["counts"] == {
+        p.removeprefix("items/").removesuffix(".jsonl"): len(r) for p, r in streams.items()
     }
-    for rel, h in sums.items():
-        assert hashlib.sha256((d / rel).read_bytes()).hexdigest() == h, rel
-    return {"items": items, "tombs": tombs}
+    sums = (d / "CHECKSUMS").read_bytes()
+    assert sums == "".join(f"{f['sha256']}  {f['path']}\n" for f in man["files"]).encode()
+    assert man["bundleDigest"] == hashlib.sha256(sums).hexdigest()
+    assert {p.relative_to(d).as_posix() for p in d.rglob("*") if p.is_file()} == set(streams) | {
+        "manifest.json",
+        "CHECKSUMS",
+    }
+    return {
+        "items": streams.get("items/keepfold.page.jsonl", []),
+        "tombs": streams.get("items/keepfold.forgotten.jsonl", []),
+    }
 
 
 def test_okf_validates_and_keeps_the_rules(root, tmp_path):
@@ -124,6 +143,7 @@ def test_mem_validates_and_keeps_the_rules(root, tmp_path):
         "tombstones",
     }
     assert got["tombs"] and all(t["id"] and t["forgotten_on"] for t in got["tombs"])
+    assert not (dest / "audit").exists()  # no id-named tombstones to carry
 
 
 def test_mem_second_export_is_the_same(root, tmp_path):

@@ -2,6 +2,12 @@
 
 All notable changes to Keepfold are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- `export notes --format mem` writes a valid Portable Memory 1.2 bundle that other .mem tools accept. Your pages and your forget list (keyed hashes, never the text) travel as Keepfold's own kinds, and the bundle passes the format's own `mem validate`.
+
 ## [0.11.0] - 2026-12-21
 
 Everything since 0.10.0 (released 18 December 2026). [Release page](https://github.com/alenissacsam-2/keepfold/releases/tag/v0.11.0)

@@ -228,8 +228,8 @@ ExportNotesFmt = Annotated[
     typer.Option(
         "--format",
         help="folder (pages, levels.csv, claims.jsonl, events), "
-        "okf (Markdown pages with a type, plus index.md), mem (a .mem "
-        "bundle: manifest, items, tombstones, CHECKSUMS) or memrec "
+        "okf (Markdown pages with a type, plus index.md), mem (a Portable "
+        "Memory 1.2 bundle: manifest, pages, forget list, CHECKSUMS) or memrec "
         "(memrec.jsonl: claims, pages, playbooks and chats as memory "
         "records another tool can import).",
     ),

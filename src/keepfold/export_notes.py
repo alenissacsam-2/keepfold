@@ -19,10 +19,13 @@ someone leaving Keepfold or opening their notes elsewhere. It writes nothing in 
   page (`[title](../concepts/id.md)`); a link to a page not exported becomes its label only.
 - `fmt` okf and mem (for eDiscovery): the same pages and the same rules, laid out as an OKF
   folder (Markdown pages that each carry a `type`, plus index.md with `okf_version`) or a .mem
-  bundle (manifest.json, items/pages.jsonl, audit/tombstones.jsonl, CHECKSUMS). Both are made
-  from the folder export of a staging folder next to DEST, so private pages, forgotten text and
-  the never-walked folders are handled once, there. Matched from the summary of OKF v0.1 (only
-  `type` required) and .mem 1.2 (manifest, items, audit, CHECKSUMS, `ext`), not the full specs.
+  bundle (manifest.json, items/keepfold.page.jsonl, items/keepfold.forgotten.jsonl, CHECKSUMS).
+  Both are made from the folder export of a staging folder next to DEST, so private pages,
+  forgotten text and the never-walked folders are handled once, there. OKF is matched from the
+  summary of v0.1 (only `type` required). The .mem bundle follows the Portable Memory 1.2 spec
+  (Canonical JSON, the manifest's required fields, CHECKSUMS over the data files only) and
+  `mem validate` accepts it; pages and the forgotten-phrase ledger (keyed hashes) are the vendor
+  kinds `keepfold.page` and `keepfold.forgotten`, not native resource, chunk or tombstone records.
 - `fmt` memrec: the same staging folder, written as memrec records (`memrec.jsonl`, one
   line a record, plus manifest.json), the shape `keepfold import` lands, so memory leaves Keepfold
   as easily as it comes in. Live me/ lines are claims (origin ai for a guess, human for a line
@@ -72,6 +75,7 @@ from keepfold.vault import (
 FORMATS = ("folder", "okf", "mem", "memrec")
 OKF_VERSION = "0.1"
 MEM_VERSION = "1.2.0"
+MEM_SPEC_URL = "https://github.com/MacPaw/portable-memory/blob/main/Spec/portable-memory-spec.md"
 FOLDERS = (*dict.fromkeys(Vault.KIND_DIRS.values()), CHAT_ARCHIVE)
 ASK = " (ask)"
 PEOPLE = Vault.KIND_DIRS["person"]  # its files are private as its pages are
@@ -658,26 +662,44 @@ def _memrec_files(records: list[memrec.Record], now: datetime) -> dict[str, byte
     }
 
 
-def _mem_item(vault: Vault, row: tuple[str, str, str, dict, str]) -> str:
-    """One line of items/pages.jsonl, from a (rel, kind, text, fields, id) row."""
+def _canon(value) -> bytes:
+    """Canonical JSON (Portable Memory 1.2 spec section 1.1): keys sorted by code point, no
+    whitespace, raw UTF-8, a whole float written as an int. Absent optionals are left out by the
+    caller, never null. shortcut: a float whose repr has an exponent (1e-07) differs from
+    ECMAScript's text; the spec says to avoid those, and frontmatter rarely holds one."""
+
+    def norm(v):
+        if isinstance(v, float):
+            if v != v or v in (float("inf"), float("-inf")):  # JSON has no NaN or infinity
+                return str(v)
+            return int(v) if v.is_integer() else v
+        if isinstance(v, dict):
+            return {str(k): norm(x) for k, x in v.items()}
+        if isinstance(v, list | tuple):
+            return [norm(x) for x in v]
+        return v
+
+    return json.dumps(
+        norm(value), sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str
+    ).encode("utf-8")
+
+
+def _mem_item(vault: Vault, row: tuple[str, str, str, dict, str]) -> dict:
+    """One record of items/keepfold.page.jsonl, from a (rel, kind, text, fields, id) row."""
     rel, kind, text, f, i = row
     try:  # the vault's own file: its time holds while the page does
         day = datetime.fromtimestamp((vault.root / rel).stat().st_mtime, tz=UTC).date().isoformat()
     except OSError:
         day = None
-    return json.dumps(
-        {
-            "id": i,
-            "kind": kind,
-            "title": str(f.get("title") or i),
-            "text": text,
-            "created": str(f.get("created") or day),
-            "updated": str(f.get("updated") or day),
-            "ext": {k: v for k, v in f.items() if k not in ("id", "title", "created", "updated")},
-        },
-        ensure_ascii=False,
-        default=str,
-    )
+    dates = {k: str(f.get(k) or day) for k in ("created", "updated") if f.get(k) or day}
+    return {
+        "id": i,
+        "kind": kind,
+        "title": str(f.get("title") or i),
+        "text": text,
+        **dates,
+        "ext": {k: v for k, v in f.items() if k not in ("id", "title", "created", "updated")},
+    }
 
 
 def _forgotten(vault: Vault) -> list[tuple[str, str]]:
@@ -694,33 +716,39 @@ def _forgotten(vault: Vault) -> list[tuple[str, str]]:
 def _mem_files(
     vault: Vault, rows: list, now: datetime
 ) -> tuple[dict[str, bytes], list[tuple[str, str]]]:
-    """A .mem 1.2 bundle's files, and the tombstones its audit log lists."""
+    """A Portable Memory 1.2 bundle's files, and the forgotten-phrase ledger it carries. Pages and
+    the ledger (keyed hashes, never text) are vendor kinds, which every reader keeps as they are;
+    only non-empty streams are written. CHECKSUMS lists the data files only (spec section 1.2)."""
     from importlib.metadata import version
 
-    lines = [_mem_item(vault, row) for row in rows]
-    files = {"items/pages.jsonl": "".join(x + "\n" for x in lines).encode("utf-8")}
     tombs = _forgotten(vault)
-    files["audit/tombstones.jsonl"] = "".join(
-        json.dumps(  # keyed hashes, never text
-            {"id": fp, "kind": fp.partition(":")[0], "forgotten_on": day or None}
-        )
-        + "\n"
-        for day, fp in tombs
-    ).encode("utf-8")
-    files["manifest.json"] = json.dumps(
-        {
-            "format": "mem",
-            "format_version": MEM_VERSION,
-            "created": now.isoformat(),
-            "counts": {"items": len(lines), "tombstones": len(tombs)},
-            "exporter": {"name": "keepfold", "version": version("keepfold")},
-        },
-        indent=2,
-    ).encode("utf-8")
-    files["CHECKSUMS"] = "".join(
-        f"{hashlib.sha256(files[k]).hexdigest()}  {k}\n" for k in sorted(files)
-    ).encode("utf-8")
-    return files, tombs
+    streams = {
+        "items/keepfold.page.jsonl": [_mem_item(vault, row) for row in rows],
+        "items/keepfold.forgotten.jsonl": [
+            {"id": fp, "kind": fp.partition(":")[0], **({"forgotten_on": day} if day else {})}
+            for day, fp in tombs
+        ],
+    }
+    files = {k: b"".join(_canon(r) + b"\n" for r in v) for k, v in streams.items() if v}
+    sha = {k: hashlib.sha256(b).hexdigest() for k, b in files.items()}
+    checksums = "".join(f"{sha[k]}  {k}\n" for k in sorted(files)).encode("utf-8")
+    manifest = {
+        "format": MEM_VERSION,
+        "specURL": MEM_SPEC_URL,
+        "generator": f"keepfold/{version('keepfold')}",
+        "conformanceLevel": "L0",
+        "createdAt": now.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "exportMode": "full",
+        "schemaVersion": 1,
+        "embeddingModel": "",
+        "embeddingDim": 0,
+        "embeddingsIncluded": False,
+        "capabilities": [],
+        "counts": {k.removeprefix("items/").removesuffix(".jsonl"): len(streams[k]) for k in files},
+        "files": [{"path": k, "sha256": sha[k], "bytes": len(files[k])} for k in sorted(files)],
+        "bundleDigest": hashlib.sha256(checksums).hexdigest(),
+    }
+    return {**files, "CHECKSUMS": checksums, "manifest.json": _canon(manifest) + b"\n"}, tombs
 
 
 def _bundle(
