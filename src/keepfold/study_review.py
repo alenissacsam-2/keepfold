@@ -54,10 +54,14 @@ def asks(vault: Vault) -> dict[str, dict]:
 def _inline(vault: Vault, graded: dict[tuple[str, str], str]) -> dict[str, Card]:
     """Concept id -> its inline card graded longest ago (never graded first, then page order)."""
     out: dict[str, Card] = {}
-    for cid in Catalog.load(vault).entries:
-        try:
+    for cid, entry in Catalog.load(vault).entries.items():
+        try:  # the raw check first: most pages have no card, and a full read parses YAML
+            if entry.kind != "concept" or "::" not in vault.path_for("concept", cid).read_text(
+                "utf-8"
+            ):
+                continue
             cards = parse(cid, vault.read("concept", cid).body)
-        except VaultError:
+        except OSError, UnicodeDecodeError, VaultError:
             continue
         if cards:
             out[cid] = min(cards, key=lambda c: graded.get((cid, c.question), ""))
