@@ -4,6 +4,8 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-21
+
 ### Added
 
 - The Brain has a full view. Press E, or use the Full view button, and the brain or galaxy fills the whole window. Press Esc to leave.
@@ -27,7 +29,6 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - At night the ground is darker and the cards and tiles lift off it, and the stone tile is warm charcoal instead of purple.
 - The bar at the bottom is no longer sharp against what scrolls under it: the page keeps clear of it and a soft blur fades the content out below the dock or the tab bar.
 - Selects and text boxes share one solid field colour, and a button that is working shows a small turning ring.
-- The command palette's search box keeps the soft divider line under it when it is focused, instead of a black box and rule.
 - The closed Keepfold box shows a sliver of its vermilion tab at the lid, so it reads as a box even at 40 px.
 - The Home review button now says what it does: "Copy review prompt", with "/keepfold review · paste in Claude" and the minutes under it. The Brain card's button reads "Review N due now" and says it copies the command.
 - The line under the greeting and the review button show the same minutes, and the line says how many items need your approval.

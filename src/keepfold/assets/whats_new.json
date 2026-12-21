@@ -1,4 +1,14 @@
 {
+  "0.12.0": {
+    "items": [
+      "The Brain has a full view (press E), a Memory lens that lights each concept by how well you remember it today (press R), and a Look quality choice. The filter counts the matching memories and flies the camera to them.",
+      "Vault & Settings has an Appearance & sound page for the theme, language, sound, the mascot's fidget and the quick capture key. Connect AI apps starts with what an app can and cannot read, and Status puts the checks that need you first.",
+      "At night the cards lift off a darker ground, and the bottom bar fades the page out softly. The search palette has a smaller corner and rounded rows. On Windows the title bar shows no icon or title, so it blends into the page.",
+      "Home and Needs you say what each button does and work from the Y, N and S keys. All chats on a card are filed in one step with one Undo. Study calls the interview stage Placement prep.",
+      "Chat can reference a note with #, names its two models by the job they do, and lights only the next setup step."
+    ],
+    "do": []
+  },
   "0.11.0": {
     "items": [
       "The whole app has a new design. A sidebar on a computer and a tab bar on a phone take you between pages, and a You sheet holds your settings, the private switch and the language. Every page is rebuilt: Home, Needs you, Today's wrap-up, Study, Chat, Brain and Vault & Settings.",
