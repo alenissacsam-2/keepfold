@@ -66,7 +66,7 @@ def stub_route(path: str, js: str) -> dict:
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_a_section_loads_with_two_sheets_refreshes_dimmed_fails_to_a_board_and_drops_a_stale_reply(
+def test_a_section_loads_with_two_sheets_refreshes_dimmed_fails_to_a_board_and_keeps_a_late_reply_for_the_revisit(
     tmp_path, url
 ):
     shot = os.environ.get("KEEPFOLD_SHOTS")
@@ -151,7 +151,8 @@ def test_a_section_loads_with_two_sheets_refreshes_dimmed_fails_to_a_board_and_d
     assert v[12] == "three"
     assert v[13][0] == "true" and v[13][1] == "loading"  # Chat, the first time: the sheets
     assert v[14] == ["Status", "three"]  # the late Chat answer drew nothing
-    assert v[15] == ["Chat", None, 3]  # and was not kept: Chat starts from the tiles again
+    # the late Chat answer was kept (576a8191): a revisit shows it at once, not the tiles
+    assert v[15] == ["Chat", "late", 0]
     assert out["errors"] == [] and out["csp"] == [] and out["styles"] == 0
 
 

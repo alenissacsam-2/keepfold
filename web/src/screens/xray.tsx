@@ -293,7 +293,8 @@ function Wide({ g }: { g: Client }) {
   const w = g.wide;
   if (!w) return null;
   const s = daysAgo(w.end);
-  const when = /^\d{4}-/.test(s) ? t('on {date}', { date: s }) : s;
+  const old = new Date().setHours(0, 0, 0, 0) - new Date(w.end).setHours(0, 0, 0, 0) >= 7 * 864e5; // past a week daysAgo says a date in words ("10 Dec"), which needs its "on"
+  const when = old ? t('on {date}', { date: s }) : s;
   return (
     <Row title={<State s="warn" word={t("{client} read {n} pages in 15 minutes {when}. Chats rarely need that many. If you didn't ask for it, narrow what it reads below, or remove the app under Connect.", { client: g.client, n: String(w.n), when })} />}
       actions={<Button aria-label={t('Got it: {client} read {n} pages', { client: g.client, n: String(w.n) })}

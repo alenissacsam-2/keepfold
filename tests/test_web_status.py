@@ -1882,7 +1882,7 @@ def test_appearance_and_sound_holds_theme_language_sound_fidget_and_the_capture_
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
-def test_the_settings_index_links_appearance_has_no_group_of_one_and_reserves_two_lines_per_row(
+def test_the_settings_index_links_appearance_has_no_group_of_one_and_reserves_one_line_per_row(
     tmp_path, url
 ):
     out = run_page(
@@ -1895,7 +1895,7 @@ def test_the_settings_index_links_appearance_has_no_group_of_one_and_reserves_tw
                 "[...document.querySelectorAll('.sh-group:not(.sh-me)')].map((g) => [g.querySelectorAll('li').length, [...g.querySelectorAll('li a')].map((a) => a.dataset.page)])"
             ),
             ev(
-                "(() => { const l = document.querySelector('.sh-line'); const fs = parseFloat(getComputedStyle(l).fontSize); return l.offsetHeight >= 2 * fs * 1.3; })()"
+                "(() => { const l = document.querySelector('.sh-line'); const fs = parseFloat(getComputedStyle(l).fontSize); return l.offsetHeight >= fs * 1.3 && l.offsetHeight < 2 * fs * 1.3; })()"
             ),
             ev("!!document.querySelector('.sh-me .k-seg')"),
         ],
