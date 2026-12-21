@@ -796,7 +796,7 @@ wheels = [
 
 [[package]]
 name = "keepfold"
-version = "0.11.0"
+version = "0.11.1"
 source = { editable = "." }
 dependencies = [
     { name = "cryptography" },
@@ -898,7 +898,7 @@ dev = [
 
 [[package]]
 name = "keepfold-business"
-version = "0.11.0"
+version = "0.11.1"
 source = { editable = "ee/keepfold_business" }
 dependencies = [
     { name = "cryptography" },
