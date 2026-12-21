@@ -242,7 +242,9 @@ def _path(key: str, group: _Group, ctx: _Ctx) -> LearningPath:
         key=lambda p: (p.status == "active", p.ended or p.started, p.id),
     )
     concepts = _concepts(group, phases, ctx)
-    titled = next((p for p in phases if p.id == key), phases[0] if phases else None)
+    # a plan with no phase of its key's name is titled by its first phase in time, not by the list order
+    first = min(phases, key=lambda p: (p.started, p.id), default=None)
+    titled = next((p for p in phases if p.id == key), first)
     plan = key not in TITLES and titled is not None
     course = coursework.fold(group.tracks, group.tests) if key == COURSEWORK else None
     return LearningPath(

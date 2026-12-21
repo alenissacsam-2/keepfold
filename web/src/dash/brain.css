@@ -170,7 +170,8 @@
 
 /* touch and pointer: every control is 40 px or more, scrollbars wear the stage, rows and names answer a hover */
 .bk-card-meta .bk-link { min-height: 40px; margin-block: -4px; }
-.bk-list, .bk .bk-card { scrollbar-width: thin; scrollbar-color: var(--bar) transparent; }
+.bk-list::-webkit-scrollbar-thumb, .bk .bk-card::-webkit-scrollbar-thumb { background-color: var(--bar); }
+@supports not selector(::-webkit-scrollbar) { .bk-list, .bk .bk-card { scrollbar-width: thin; scrollbar-color: var(--bar) transparent; } }
 @media (hover: hover) and (pointer: fine) {
   .bk-pill:not([data-focus]):hover { --ga: 0.9; }
   .bk-link:hover, .bk-zoom button:hover { background: var(--bar); }

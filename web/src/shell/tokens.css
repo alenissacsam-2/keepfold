@@ -336,7 +336,7 @@
     font-optical-sizing: auto;
     -webkit-font-smoothing: antialiased;
   }
-  * { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; } /* thin scrollbars app-wide; the brain's lists keep their own on the stage */
+  /* thin scrollbars app-wide: base.css draws them (Chromium needs the ::-webkit-scrollbar rules, see there) */
   /* a full-window view (the brain's) is fixed to the viewport, which stops at the gutter: it takes the gutter back to cover the window edge to edge */
   html:has([data-full]) { scrollbar-gutter: auto; }
   body {

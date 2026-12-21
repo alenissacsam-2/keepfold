@@ -16,7 +16,7 @@ const what = (p: Parts): string =>
 // app names are brand names: not translated
 const SOURCES: Record<string, string> = {
   'gemini-cli': 'Gemini CLI', 'claude-code': 'Claude Code', 'claude-desktop': 'Claude Desktop', 'claude-live': t('Claude chats'),
-  'copilot-cli': 'GitHub Copilot CLI', codex: 'Codex', claude: 'Claude', chatgpt: 'ChatGPT', cursor: 'Cursor', antigravity: 'Antigravity',
+  'copilot-cli': 'GitHub Copilot CLI', codex: 'Codex', claude: 'Claude', 'claude-ai': 'Claude', gemini: 'Gemini', perplexity: 'Perplexity', chatgpt: 'ChatGPT', cursor: 'Cursor', antigravity: 'Antigravity',
   imported: t('Imported'), safety_net: t('Chat safety net'), night: t('Night shift'),
 };
 
