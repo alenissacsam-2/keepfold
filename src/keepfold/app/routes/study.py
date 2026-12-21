@@ -3,19 +3,25 @@ study_review.queue); POST /api/study/review records one self-rated card as a `gr
 through keepfold_grade's own code path (`_ambient_call`, as the 90-second check does), so the
 levels fold treats it like any grade. The server stamps id, ts, day, source, predicted_p and
 grader.client; the body names only the concept and the rating, and the question is the
-concept's latest past ask, read here, never taken from the request."""
+concept's latest past ask, read here, never taken from the request.
+
+POST /api/study/path starts a learning path: a `track` page written by keepfold_add's own code
+path (`_ambient_call`), its `path` field set from the kind the learner picked."""
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from keepfold import study_review
 from keepfold.app.routes._common import NotFound
+from keepfold.catalog import page_slug
 
 
 class StudyRoutes:
     GET = {"/api/study/review": "study_review"}
-    POST = {"/api/study/review": "study_review_grade"}
+    POST = {"/api/study/review": "study_review_grade", "/api/study/path": "study_path_new"}
+    PATH_KINDS = ("placement", "coursework", "plan")
+    TITLE_MAX = 120
 
     def study_review(self) -> dict:
         return study_review.queue(self._vault(), datetime.now(UTC))
@@ -47,3 +53,48 @@ class StudyRoutes:
             self._ambient_call(root, "keepfold_grade", kwargs, "Review in the Keepfold app")
             due = len(study_review.due_ids(v, datetime.now(UTC), asked))
         return {"recorded": True, "due": due}
+
+    def study_path_new(self, body: dict) -> dict:
+        """`{"title", "kind": placement|coursework|plan, "deadline"?: "YYYY-MM-DD"}`; answers
+        `{"id": the track's id, "path": the path's key}`. The server sets path and status; the
+        body reaches the tool only through these checked fields."""
+        if not {"title", "kind"} <= set(body) <= {"title", "kind", "deadline"}:
+            raise ValueError('send {"title": a name, "kind": placement, coursework or plan}')
+        title, kind = self._path_title(body["title"]), body["kind"]
+        if kind not in self.PATH_KINDS:
+            raise ValueError("kind must be placement, coursework or plan.")
+        key = page_slug(title) if kind == "plan" else kind
+        if kind == "plan" and key in self.PATH_KINDS:
+            key += "-plan"  # a plan named "Placement" stays a plan, not the placement path
+        fields = {"path": key, "status": "active"}
+        if "deadline" in body:
+            fields["deadline"] = self._goal_day(body["deadline"])
+        if not fields["path"]:
+            del fields["path"]  # a title with no letter or digit: a path of its own id
+        root = self.need_root()
+        with self.reviewing:
+            out = self._ambient_call(
+                root,
+                "keepfold_add",
+                {"kind": "track", "title": title, "fields": fields},
+                "Learning path started in the Keepfold app",
+            )
+        return {"id": out["id"], "path": fields.get("path") or out["id"]}
+
+    def _path_title(self, title: object) -> str:
+        """The name, stripped: one line of 1 to TITLE_MAX characters."""
+        if not isinstance(title, str) or not (title := title.strip()):
+            raise ValueError("Give the path a name.")
+        if len(title) > self.TITLE_MAX or "\n" in title or "\r" in title:
+            raise ValueError(f"The name is one line of up to {self.TITLE_MAX} characters.")
+        return title
+
+    @staticmethod
+    def _goal_day(value: object) -> str:
+        """`value` if it is a real day written YYYY-MM-DD."""
+        try:
+            if isinstance(value, str) and date.fromisoformat(value).isoformat() == value:
+                return value
+        except ValueError:
+            pass
+        raise ValueError("The goal date must be a real day, as YYYY-MM-DD.")

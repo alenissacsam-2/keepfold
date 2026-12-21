@@ -468,6 +468,7 @@ def test_every_prompt_the_source_builds_interpolates_ids_only():
                     "'/keepfold plan'",  # Study's three ways to start a path, and its Start a new path
                     "'/keepfold plan placement'",
                     "'/keepfold plan syllabus'",
+                    "prompt",  # NewPath.tsx: the prompt its opening button handed over (one of the three above)
                 )
                 or arg.startswith(
                     (

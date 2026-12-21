@@ -330,6 +330,12 @@ LEAD = "document.querySelector('#view-study .ks-lead').textContent"
 TILES = "[...document.querySelectorAll('#view-study .st4-cross [data-k]')].map((e) => e.dataset.k)"
 CARDS = "[...document.querySelectorAll('#view-study .st4-path')].map((c) => [c.querySelector('.st4-path-t').textContent, [...c.querySelectorAll('.st4-path-d > span')].map((s) => s.textContent), c.querySelector('a').getAttribute('href'), c.dataset.ended || null, (c.querySelector('.st4-steps') || {getAttribute: () => null}).getAttribute('aria-label')])"
 COPIED = "window.__copied.slice()"
+# in the live app a "start a path" button opens the form (NewPath.tsx); its second button copies the prompt and closes
+COPY_INSTEAD = [
+    until("!!document.querySelector('.st4-np')"),
+    click(".st4-np .st4-np-btns .k-btn:nth-child(2)"),
+    until("!document.querySelector('.st4-np')"),
+]
 NO_SCROLL = "document.documentElement.scrollWidth <= window.innerWidth"
 
 
@@ -477,7 +483,10 @@ def test_the_overview_tiles_about_the_learner_keep_their_numbers_and_copy_their_
             click("#view-study .st4-miss li button.k-btn"),
             click("#view-study .st4-explain li button.k-btn"),
             click("#view-study .st4-explain > .k-btn"),
-            click("#view-study .st4-new"),
+            click(
+                "#view-study .st4-new"
+            ),  # live: the form opens; its other button copies the prompt
+            *COPY_INSTEAD,
             E("copied", COPIED),
         ],
         init=app(),
@@ -513,8 +522,11 @@ def test_with_no_path_the_page_says_so_and_three_buttons_copy_the_three_ways_to_
                 "document.querySelectorAll('#view-study .st4-new, #view-study .st4-path').length",
             ),
             click("#view-study .st4-none-yet .k-btn:nth-child(1)"),
+            *COPY_INSTEAD,
             click("#view-study .st4-none-yet .k-btn:nth-child(2)"),
+            *COPY_INSTEAD,
             click("#view-study .st4-none-yet .k-btn:nth-child(3)"),
+            *COPY_INSTEAD,
             E("copied", COPIED),
         ],
         init=app(study(paths=[])),
