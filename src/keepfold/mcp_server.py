@@ -156,6 +156,7 @@ def build_server(
         extensions=[] if excluded else [apps],
         instructions=EXCLUDED_INSTRUCTIONS if excluded else INSTRUCTIONS,
     )
+    seen_edition = [profiles.edition_now()]  # the edition the client's tool list was built for
     server.keepfold = core  # serve() closes its open session when the client goes
     # keepfold_write is listed under the "five" profile only (_shape); a call to it is routed
     for name, desc in {
@@ -167,13 +168,9 @@ def build_server(
 
         # async so tools run on the event-loop thread, one at a time (the index is sqlite)
         async def tool(*, _name=name, _fn=fn, _extra=extra, **kwargs):
-            if not await _until_ready(core):
-                return {
-                    "error": "vault_locked",
-                    "message": "Keepfold is still indexing the vault; try again in a minute.",
-                    "next": ERROR_NEXT["vault_locked"],
-                }
             ctx = kwargs.get("ctx")  # _call pops it
+            if refused := await _refusal(core, _name, ctx, seen_edition if hooks is None else None):
+                return refused
             client = client_name(ctx)
             was = _study_open(core)
             if hooks is None and core._lock is None:
@@ -375,6 +372,37 @@ def build_server(
     )
     add_contract(server)  # an unknown argument is refused, never dropped
     return server
+
+
+async def _refusal(core: Keepfold, name: str, ctx, seen: list | None) -> dict | None:
+    """The reply that ends a call before it runs, else None: the vault still indexing, or (the
+    local server only: `seen` is None on a team server, which reads no home folder) a study tool
+    the edition hides."""
+    if not await _until_ready(core):
+        return {
+            "error": "vault_locked",
+            "message": "Keepfold is still indexing the vault; try again in a minute.",
+            "next": ERROR_NEXT["vault_locked"],
+        }
+    return None if seen is None else await _edition_gate(name, ctx, seen)
+
+
+async def _edition_gate(name: str, ctx, seen: list) -> dict | None:
+    """Per call: send tools/list_changed when the edition changed since the last call (it was
+    switched in About you), and refuse a study tool the edition hides: a client still holding
+    the old tool list gets a plain reply, not a trace. None when the call may run."""
+    edition = profiles.edition_now()
+    if edition != seen[0]:
+        seen[0] = edition
+        await tools_changed(ctx)
+    if name not in profiles.unlisted():
+        return None
+    return {
+        "error": "not_in_edition",
+        "message": f"{name} is not available in the {edition} edition. "
+        "Switch to Student in Keepfold's About you to use it.",
+        "next": ERROR_NEXT["not_in_edition"],
+    }
 
 
 async def _until_ready(core: Keepfold) -> bool:

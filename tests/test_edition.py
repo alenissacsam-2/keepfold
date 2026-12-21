@@ -344,3 +344,65 @@ def test_the_package_probe_finds_no_package_in_this_environment(monkeypatch):
 
 # (the Personal Home's boards and no Study tab: test_web_dash_home, and the real snapshot of a
 # personal edition in test_web_dash_cutover)
+
+
+def _mcp_calls(root, steps):
+    """`steps(c)` over a legacy-handshake client: (its return value, the notifications sent)."""
+    import anyio
+    from mcp import Client
+    from mcp.types import Implementation
+
+    from keepfold.mcp_server import build_server
+
+    notes = []
+
+    async def handler(msg):
+        if type(msg).__name__.endswith("Notification"):
+            notes.append(msg.method)
+
+    async def main():
+        async with Client(
+            build_server(Vault(root)),
+            mode="legacy",
+            message_handler=handler,
+            client_info=Implementation(name="claude-test", version="1"),
+        ) as c:
+            return await steps(c)
+
+    return anyio.run(main), notes
+
+
+def test_an_edition_switch_reaches_a_connected_app_once(study):
+    async def steps(c):
+        got = []
+        for edition in ("student", "student", "personal", "personal", "student"):
+            flags.set_edition(edition)
+            r = await c.call_tool("keepfold_end", {})
+            got.append(r.structured_content.get("error"))
+        return got
+
+    got, notes = _mcp_calls(study, steps)
+    # Student: runs (no_session); Personal: refused in plain words; back to Student: runs again
+    assert got == ["no_session", "no_session", "not_in_edition", "not_in_edition", "no_session"]
+    assert notes == ["notifications/tools/list_changed"] * 2  # Student->Personal->Student
+
+
+def test_no_edition_change_sends_no_list_changed(study):
+    async def steps(c):
+        for _ in range(3):
+            await c.call_tool("keepfold_prime", {"prompt": "hi"})
+
+    _, notes = _mcp_calls(study, steps)
+    assert notes == []
+
+
+def test_a_hidden_study_tool_answers_in_plain_words(study):
+    flags.set_edition("personal")
+
+    async def steps(c):
+        return (await c.call_tool("keepfold_start", {"mode": "learn"})).structured_content
+
+    out, _ = _mcp_calls(study, steps)
+    assert out["error"] == "not_in_edition"
+    assert "Personal".lower() in out["message"] and "Switch to Student" in out["message"]
+    assert "Traceback" not in json.dumps(out)
