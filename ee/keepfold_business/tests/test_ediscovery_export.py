@@ -30,11 +30,9 @@ def test_a_steward_exports_a_space_in_the_format(w, fmt):
     assert z.name.endswith(f"-{fmt}.zip") and z in exports.listing(w.root)
     assert not (z.parent / "export").exists()  # only the zip stays
     if fmt == "mem":
-        assert {"manifest.json", "CHECKSUMS", "items/pages.jsonl", "audit/tombstones.jsonl"} <= set(
-            ns
-        )
+        assert {"manifest.json", "CHECKSUMS", "items/keepfold.page.jsonl"} <= set(ns)
         man = json.loads(zipfile.ZipFile(z).read("manifest.json"))
-        assert man["counts"]["items"] == 1
+        assert man["format"] == "1.2.0" and man["counts"]["keepfold.page"] == 1
     else:
         assert "index.md" in ns and "notes/hr-page.md" in ns
         assert "type: note" in zipfile.ZipFile(z).read("notes/hr-page.md").decode()

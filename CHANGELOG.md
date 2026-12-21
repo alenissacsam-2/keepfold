@@ -15,6 +15,10 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - The Brain and Galaxy views sit on a deep blue night sky, lighter in the middle, instead of flat black. The box at the middle of the Galaxy is the open Keepfold box, now drawn in cream with a vermilion lid so it reads as a marker.
 - On Home the Keepfold mascot has a spot of its own beside the greeting and no longer rests on the edge of the first card.
 
+### Fixed
+
+- `export notes --format mem` writes a valid Portable Memory 1.2 bundle that other .mem tools accept. Your pages and your forget list (keyed hashes, never the text) travel as Keepfold's own kinds, and the bundle passes the format's own `mem validate`.
+
 ## [0.11.0] - 2026-12-21
 
 Everything since 0.10.0 (released 18 December 2026). [Release page](https://github.com/alenissacsam-2/keepfold/releases/tag/v0.11.0)
