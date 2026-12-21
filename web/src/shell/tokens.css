@@ -458,7 +458,7 @@ html.glass-t2 { --glass-blur: var(--glass-t2); } /* glass.ts sets --glass-t2: a 
   .dsheet, .dialog, .toast, .apal, .palette, .look, .ks-sheet { border-color: var(--color-edge); }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  :root:root:root { --glass-bg: var(--color-sheet); --glass-blur: none; --glass-scrim-blur: none; --glass-edge: var(--color-edge); --glass-hi: 0 0 0 0 transparent;; --tile-bg: var(--cardbg); --tile-ring: var(--cardsh); }
+  :root:root:root { --glass-bg: var(--color-sheet); --glass-blur: none; --glass-scrim-blur: none; --glass-edge: var(--color-edge); --glass-hi: 0 0 0 0 transparent; --tile-bg: var(--cardbg); --tile-ring: var(--cardsh); }
   .k-glass { background: var(--cardbg); box-shadow: 0 0 0 1px var(--color-edge); }
   .dsheet, .dialog, .toast, .apal, .palette, .look, .ks-sheet { border-color: var(--color-edge); }
   .reader { border-image: none; border-left-color: var(--color-edge); }
