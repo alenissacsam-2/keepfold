@@ -1905,6 +1905,7 @@
       "src/chat/Message.tsx",
       "src/dash/brain/Drawer.tsx",
       "src/dash/home/HomeDock.tsx",
+      "src/dash/study/NewPath.tsx",
       "src/screens/news.tsx",
       "src/setup/history.tsx"
     ],
@@ -2370,6 +2371,15 @@
     ],
     "plural": false
   },
+  "Copy a prompt instead": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/NewPath.tsx"
+    ],
+    "plural": false
+  },
   "Copy a prompt to add the steps": {
     "where": [
       "dash"
@@ -2661,6 +2671,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/study/NewPath.tsx",
       "src/dash/study/pathwords.ts"
     ],
     "plural": false
@@ -4522,6 +4533,15 @@
     ],
     "plural": false
   },
+  "Give the path a name.": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/NewPath.tsx"
+    ],
+    "plural": false
+  },
   "Go back": {
     "where": [
       "app"
@@ -4582,6 +4602,15 @@
     ],
     "files": [
       "src/screens/about.tsx"
+    ],
+    "plural": false
+  },
+  "Goal date": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/NewPath.tsx"
     ],
     "plural": false
   },
@@ -6103,7 +6132,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/List.tsx"
+      "src/dash/brain/List.tsx",
+      "src/dash/study/NewPath.tsx"
     ],
     "plural": false
   },
@@ -7120,7 +7150,8 @@
       "dash"
     ],
     "files": [
-      "src/dash/brain/List.tsx"
+      "src/dash/brain/List.tsx",
+      "src/dash/study/NewPath.tsx"
     ],
     "plural": false
   },
@@ -8965,9 +8996,11 @@
   },
   "Optional": {
     "where": [
-      "app"
+      "app",
+      "dash"
     ],
     "files": [
+      "src/dash/study/NewPath.tsx",
       "src/screens/setup.tsx"
     ],
     "plural": false
@@ -9344,6 +9377,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/study/NewPath.tsx",
       "src/dash/study/pathwords.ts"
     ],
     "plural": false
@@ -11607,6 +11641,15 @@
     ],
     "plural": false
   },
+  "Something to learn": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/NewPath.tsx"
+    ],
+    "plural": false
+  },
   "Sound": {
     "where": [
       "app"
@@ -11714,6 +11757,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/study/NewPath.tsx",
       "src/dash/study/Study.tsx"
     ],
     "plural": false
@@ -11752,6 +11796,15 @@
     ],
     "files": [
       "src/dash/home/Start.tsx"
+    ],
+    "plural": false
+  },
+  "Start path": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/NewPath.tsx"
     ],
     "plural": false
   },
@@ -12306,6 +12359,7 @@
       "dash"
     ],
     "files": [
+      "src/dash/study/NewPath.tsx",
       "src/dash/study/Review.tsx"
     ],
     "plural": false

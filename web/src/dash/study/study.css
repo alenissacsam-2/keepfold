@@ -255,3 +255,24 @@ button.st4-crow:focus-visible { outline-offset: -2px; }
 @media (forced-colors: active) {
   .st4-rv, .st4-rate { border: 1px solid CanvasText; box-shadow: none; }
 }
+
+/* ---- the new-path form: the review's dialog shell, a form inside ---- */
+.st4-np { min-height: 0; }
+.st4-np-body { display: flex; flex-direction: column; gap: 18px; padding: 12px 24px 8px; }
+.st4-np-f { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.st4-np-f label, .st4-np-f legend { padding: 0; font-weight: 560; }
+.st4-np-in { box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px 14px; border: 0; border-radius: 14px; background: var(--fill); box-shadow: inset 0 0 0 1px var(--hair2); color: inherit; font: inherit; font-size: 16px; }
+.st4-np-in:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.st4-np-in[aria-invalid="true"] { box-shadow: inset 0 0 0 2px var(--em); }
+.st4-np-k { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 400; cursor: pointer; }
+.st4-np-k input { width: 18px; height: 18px; margin: 0; accent-color: var(--em); }
+.st4-np-btns { display: flex; flex-wrap: wrap; gap: 10px; padding: 16px 24px 24px; margin-top: auto; }
+.st4-np-btns .k-btn { transition: transform var(--duration-press) var(--ease-fold); }
+.st4-np-btns .k-btn:active:not(:disabled) { transform: scale(0.97); }
+.st4-np-btns .k-btn:disabled { opacity: 0.6; cursor: progress; }
+@media (max-width: 559.98px) {
+  .st4-np-body { padding-inline: 16px; }
+  .st4-np-btns { flex-direction: column-reverse; padding-inline: 16px; }
+  .st4-np-btns .k-btn { width: 100%; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) { .st4-np-btns .k-btn { transition: none; } .st4-np-btns .k-btn:active { transform: none; } }

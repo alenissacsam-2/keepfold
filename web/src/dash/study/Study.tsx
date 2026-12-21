@@ -16,6 +16,7 @@ import PathCard from './PathCard';
 import PathDetail from './PathDetail';
 import { pathsOf } from './paths';
 import { detailLead, overviewLead, pathTitle } from './pathwords';
+import { NewPathDialog, startPath } from './NewPath';
 import { ReviewEntry } from './Review';
 import { ExplainTile, MistakesTile, WeekTile } from './Tiles';
 import './study.css';
@@ -53,9 +54,9 @@ function NoPath() {
       <h2 id="st4-none-h" className="t-title">{t('Start a path')}</h2>
       <p className="t-soft">{t('Each button copies a prompt. Paste it in Claude to begin.')}</p>
       <div className="st4-start-btns">
-        <Btn variant="primary" onClick={() => void copyText('/keepfold plan placement')} data-sound="keep">{t('Start placement prep')}</Btn>
-        <Btn variant="secondary" onClick={() => void copyText('/keepfold plan syllabus')} data-sound="keep">{t('Follow a syllabus')}</Btn>
-        <Btn variant="secondary" onClick={() => void copyText('/keepfold plan')} data-sound="keep">{t('Learn something new')}</Btn>
+        <Btn variant="primary" onClick={() => startPath('placement', '/keepfold plan placement')} data-sound="keep">{t('Start placement prep')}</Btn>
+        <Btn variant="secondary" onClick={() => startPath('plan', '/keepfold plan syllabus')} data-sound="keep">{t('Follow a syllabus')}</Btn>
+        <Btn variant="secondary" onClick={() => startPath('plan', '/keepfold plan')} data-sound="keep">{t('Learn something new')}</Btn>
       </div>
     </Tile>
   );
@@ -79,7 +80,7 @@ function Overview({ h, paths }: { h: Home; paths: PathRow[] }) {
           ? (
             <>
               <ul className="st4-path-list">{paths.map((p) => <PathCard key={p.id} p={p} today={today} />)}</ul>
-              <Btn variant="secondary" className="st4-new" onClick={() => void copyText('/keepfold plan')} data-sound="keep"><Plus size={16} aria-hidden="true" />{t('Start a new path')}</Btn>
+              <Btn variant="secondary" className="st4-new" onClick={() => startPath('plan', '/keepfold plan')} data-sound="keep"><Plus size={16} aria-hidden="true" />{t('Start a new path')}</Btn>
             </>
           )
           : <NoPath />}
@@ -103,7 +104,12 @@ export default function Study() {
     document.getElementById('h-study')?.focus();
   }, [sub]);
   if (!home) return null;
-  return open ? <PathDetail key={open.id} h={home} p={open} /> : <Overview h={home} paths={paths} />;
+  return (
+    <>
+      {open ? <PathDetail key={open.id} h={home} p={open} /> : <Overview h={home} paths={paths} />}
+      <NewPathDialog />
+    </>
+  );
 }
 
 /** The dock: Enter copies the question as a prompt for Claude (the study happens in the learner's chat); Ctrl Enter keeps the thought. */
