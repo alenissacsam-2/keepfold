@@ -137,12 +137,66 @@ def student(**over) -> dict:
             "due": 0,
         },
     ]
+    d["paths"] = [
+        _path(
+            "history",
+            "History",
+            "Module 1",
+            "Reading: causes",
+            TODAY,
+            {"not_started": 5, "learning": 1},
+        ),
+        _path(
+            "economics",
+            "Economics",
+            "Module 2",
+            None,
+            TODAY,
+            {"solid": 1, "learning": 4},
+            next_="Demand curves",
+        ),
+        _path("prep", "Placement prep", "Daily drills", "Mock test 3", "2026-12-10", {}),
+    ]
     return {**d, **over}
+
+
+def _path(pid, title, phase, step, last_day, counts, next_=None):
+    """A learning path row as dashboard.paths sends it: one active phase, the counts by state, the last study day."""
+    return {
+        "id": pid,
+        "kind": "plan",
+        "title": title,
+        "summary": None,
+        "status": "active",
+        "deadline": None,
+        "days_left": None,
+        "phases": [
+            {
+                "id": pid,
+                "title": phase,
+                "status": "active",
+                "started": TODAY,
+                "ended": None,
+                "done": 0,
+                "left": 0,
+                "section": None,
+                "next": next_,
+            }
+        ],
+        "current": {"phase": pid, "section": None, "step": step},
+        "concepts": [],
+        "counts": counts,
+        "due": 0,
+        "last_day": last_day,
+        "tests": [],
+        "companies": [],
+        "week": [],
+    }
 
 
 def memory(**over) -> dict:
     """The memory edition's home: people, a week of things kept, a page from this day last year, an idea that came back."""
-    d = student(edition="personal", studies=False, today=[], first_run=False, subjects=[])
+    d = student(edition="personal", studies=False, today=[], first_run=False, subjects=[], paths=[])
     day = lambda n: (datetime.fromisoformat(TODAY) - timedelta(days=n)).strftime("%Y-%m-%d")  # noqa: E731
 
     def item(n, kind, i):
@@ -984,22 +1038,12 @@ def test_studying_now_lists_the_plans_going_at_once_and_a_tile_with_nothing_to_s
     tmp_path, url
 ):
     more = [
-        *student()["subjects"],
-        *(
-            {
-                "id": f"s{i}",
-                "title": f"Subject {i}",
-                "step": {"n": 1, "of": 3},
-                "summary": None,
-                "last_day": None,
-                "started": TODAY,
-                "due": 0,
-            }
-            for i in range(3)
-        ),
+        *student()["paths"],
+        *(_path(f"s{i}", f"Path {i}", "Module 1", None, None, {"learning": 1}) for i in range(3)),
     ]
     bare = student(
         subjects=[],
+        paths=[],
         resurface=[],
         feed={"today": [], "week": []},
         pages=[p for p in student()["pages"] if p["kind"] != "person"],
@@ -1015,15 +1059,15 @@ def test_studying_now_lists_the_plans_going_at_once_and_a_tile_with_nothing_to_s
             E("more", "(document.querySelector('.hm-studying .hm-more') || {}).textContent"),
             E("boxes", BOXES),
         ],
-        init=app(student(subjects=more), NEEDS),
+        init=app(student(paths=more), NEEDS),
     )
     v = out["by"]
-    assert v["rows"][:3] == [
-        "0% History Module 1 of 6 · Started today",
-        "20% Economics Module 2 of 5 · Studied today",
-        "– Placement prep Daily drills · Last studied 10 Dec",
+    assert v["rows"] == [
+        "20% Economics Module 2 · Demand curves",
+        "0% History Module 1 · Reading: causes",
+        "– Placement prep Daily drills · Mock test 3",
     ]
-    assert len(v["rows"]) == 4 and v["more"] == "+2 more"
+    assert len(v["rows"]) == 3 and v["more"] == "+3 more"
     assert all(filled for _, filled in v["boxes"])
     out = run(tmp_path, url, [until(HOME), wait(300), E("boxes", BOXES)], init=app(bare, NEEDS))
     names = [n for n, _ in out["by"]["boxes"]]
@@ -1067,7 +1111,7 @@ def test_a_weekly_title_reads_this_week_with_its_dates_beside_it_and_a_long_titl
     pages[1] = {**pages[1], "title": "x" * 90}  # one word with no break, kept lately too
     pages[2] = {**pages[2], "kind": "person", "title": "p" * 90, "updated": TODAY}
     d["pages"] = pages
-    d["subjects"] = [{**d["subjects"][0], "title": "S" * 90}, *d["subjects"][1:]]
+    d["paths"] = [{**d["paths"][0], "title": "S" * 90}, *d["paths"][1:]]
     d["resurface"] = [
         {"id": pages[3]["id"], "title": "r" * 90, "kind": "note", "summary": "m" * 90}
     ]
@@ -1157,14 +1201,9 @@ def test_people_wear_two_letter_initials_and_an_empty_ring_reads_zero_percent(tm
     for p, name in zip(pages[:3], ("Asha Devi", "Anil Nair", "Arun"), strict=True):
         p.update(kind="person", title=name, updated=TODAY)
     d["pages"] = pages
-    d["subjects"] = [
-        {
-            **d["subjects"][0],
-            "step": None,
-            "summary": "Maths (Unit 1, with a very long aside that never closes the bracket at all",
-        },
-        *d["subjects"][1:],
-    ]
+    d["paths"][0]["current"]["step"] = (
+        "Maths (Unit 1, with a very long aside that never closes the bracket at all"
+    )
     out = run(
         tmp_path,
         url,

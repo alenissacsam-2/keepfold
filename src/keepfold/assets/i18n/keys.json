@@ -17172,6 +17172,15 @@
     ],
     "plural": true
   },
+  "{n} plan | {n} plans": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/home/Studying.tsx"
+    ],
+    "plural": true
+  },
   "{n} record | {n} records": {
     "where": [
       "app"
@@ -17235,15 +17244,6 @@
       "src/screens/xray.tsx"
     ],
     "plural": false
-  },
-  "{n} subject | {n} subjects": {
-    "where": [
-      "dash"
-    ],
-    "files": [
-      "src/dash/home/Studying.tsx"
-    ],
-    "plural": true
   },
   "{n} thing recorded today | {n} things recorded today": {
     "where": [
