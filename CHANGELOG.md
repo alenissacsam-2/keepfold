@@ -4,6 +4,10 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- Study is organised by learning path. Placement prep, each study plan (a syllabus, a course, a new subject) and your coursework each get their own path, with phases, progress, the concepts it covers and, for placement, its companies. Finished phases stay on the page. Start a path from the Study page or ask your AI app to start one.
+
 ## [0.12.0] - 2026-12-21
 
 ### Added
@@ -16,7 +20,6 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - A folded list of the eight biggest clusters sits in the Brain key. Each name picks its cluster.
 - The Clusters tab of the Brain List shows what a cluster has: Memories, Due and Last kept. Sorted columns show a chevron, and the sort order is said to a screen reader.
 - Chat has a # button beside the paperclip, "Reference a note": it puts a # at the cursor and lists your pages to pick from.
-- Study is organised by learning path. Placement prep, each study plan (a syllabus, a course, a new subject) and your coursework each get their own path, with phases, progress, the concepts it covers and, for placement, its companies. Finished phases stay on the page. Start a path from the Study page or ask your AI app to start one.
 
 ### Changed
 
