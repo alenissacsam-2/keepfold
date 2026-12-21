@@ -21,6 +21,11 @@ EXAM_TITLE = re.compile(
     re.IGNORECASE,
 )
 PLAN_TITLE = re.compile(r"\b(?:sprints?|study plans?)\b", re.IGNORECASE)
+# a track titled like this belongs to the placement path when it declares no `path` of its own
+PLACEMENT_TITLE = re.compile(
+    r"\b(?:placements?|campus|interview prep(?:aration)?|internship hunt|job hunt|off-campus)\b",
+    re.IGNORECASE,
+)
 # a software test is work, not an exam: "write unit tests", "fix the flaky test", "test harness"
 CODE_TEST = re.compile(
     r"\b(?:unit|integration|e2e|end-to-end|regression|smoke|load|stress|snapshot|flaky|failing|"

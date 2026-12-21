@@ -13,7 +13,14 @@ from datetime import date
 from keepfold import levels
 from keepfold.planner.assessments import _day
 from keepfold.planner.visibility import hidden
-from keepfold.vault import CHECKED_RE, UNCHECKED_RE, VaultError, is_private, read_notes
+from keepfold.vault import (
+    CHECKED_RE,
+    HEADING_RE,
+    UNCHECKED_RE,
+    VaultError,
+    is_private,
+    read_notes,
+)
 
 _LINK_RE = re.compile(r"^\[\[([^\]|#^]+)(?:[|#^][^\]]*)?\]\]\s*")  # cut as index._target
 DEADLINE_FIELDS = ("deadline", "placement_date")  # a track's real date, first one set wins
@@ -34,17 +41,21 @@ def plans(
     catalog,
     private: set[str] | None = None,
     pcs: dict | None = None,
+    *,
+    include_ended: bool = False,
 ) -> list[dict]:
     """The non-private plans (track notes): {id, title, subject, steps[{id, title}], done,
-    links}, in vault order.
+    links}, in vault order. A finished or dropped plan is left out unless `include_ended`
+    (the learning paths keep finished phases).
 
     A plan is its checklist in the note's order, with no dates: `steps` are the unchecked
     items, one per linked id or text (a repeat, such as an old `## Owed` copy, is dropped),
     solved problems and private ids left out; `done` counts the checked items. Headings (old
     `## Day N` ones too) and `current_day` or date fields are ignored, so old notes still read
     and nothing is rewritten. `subject` is the track's `subject` field (a domain, area or
-    concept name or id) as its domain, else the domain most of its links fall in, else the
-    track id. One plan per subject is the usual shape; several may share one."""
+    concept name or id, or a list of them: the first known counts) as its domain, else the domain
+    most of its links fall in, else the track id. One plan per subject is the usual shape;
+    several may share one."""
     from keepfold.index import link_targets  # index imports planner
 
     private = hidden(vault, catalog) if private is None else private
@@ -52,7 +63,9 @@ def plans(
     solved = {n.id for n in read_notes(vault, "problem") if n.fields.get("status") == "solved"}
     out = []
     for track in vault.iter_notes("track"):
-        if is_private(track) or track.id in private or ended(track):
+        if is_private(track) or track.id in private:
+            continue
+        if ended(track) and not include_ended:
             continue
         steps, done = _plan_steps(track.body, solved, private)
         links = link_targets(track.body)
@@ -94,16 +107,40 @@ def _unchecked_step(line: str, seen: set, solved: set[str], private: set[str]) -
     return {"id": step_id, "title": (text[link.end() :].strip() if link else text) or step_id}
 
 
+def subject_ids(catalog, track) -> list[str]:
+    """The catalog ids (domain, area or concept) the track's `subject` names, in order. `subject`
+    is one name or a list of names; a name the catalog does not know is skipped."""
+    raw = track.fields.get("subject")
+    out = []
+    for name in raw if isinstance(raw, list) else [raw]:
+        if isinstance(name, str) and name.strip():
+            with suppress(VaultError):
+                out.append(
+                    catalog.resolve(name.strip().rpartition(":")[2], ("domain", "area", "concept"))
+                )
+    return out
+
+
+def section_of(body: str, step: dict) -> str | None:
+    """The heading just above `step` (an item of plans()' `steps`) in a track body, so an old
+    `## Day 14` sprint reads as a position. The note's own title and the `## Steps` heading every
+    new track starts with say nothing about where the learner is, so they give None."""
+    section = None
+    for line in body.splitlines():
+        heading = HEADING_RE.match(line)
+        if heading:
+            named = len(heading[1]) > 1 and heading[2].casefold() != "steps"
+            section = heading[2] if named else None
+        elif _unchecked_step(line, set(), set(), set()) == step:
+            return section
+    return None
+
+
 def _plan_subject(catalog, track, links: list[str], pcs: dict) -> str:
-    """The track's `subject` field as a domain, else the domain most of its links fall in,
-    else the track id."""
-    subject, name = None, track.fields.get("subject")
-    if isinstance(name, str) and name.strip():
-        with suppress(VaultError):  # an unknown name falls back to the links below
-            subject = _subject(
-                catalog,
-                catalog.resolve(name.strip().rpartition(":")[2], ("domain", "area", "concept")),
-            )
+    """The first of the track's `subject` names the catalog knows, as its domain, else the
+    domain most of its links fall in, else the track id."""
+    ids = subject_ids(catalog, track)
+    subject = _subject(catalog, ids[0]) if ids else None
     if subject is not None:
         return subject
     subjects = [s for t in links if (s := _subject(catalog, t, pcs)) in catalog.entries]

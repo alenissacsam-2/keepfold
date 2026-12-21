@@ -37,6 +37,7 @@ KEYS = {
     "day",
     "plans",
     "subjects",
+    "paths",
     "counts",
     "today",
     "plan_cleared",

@@ -6,6 +6,8 @@ The package splits the planner by job; every name it ever exported stays importa
 - `visibility`: the ids generated views must not show (private subjects).
 - `assessments`: exams and interviews, the concepts they test, readiness and recall forecasts.
 - `plans`: track notes as plans with next steps, and their real deadlines.
+- `paths`: learning paths (placement, personal plans, coursework) grouped from tracks,
+  applications and tests at read time; `path_concepts` and `path_activity` feed it.
 - `placement`: unsettled tests, the application pipeline, eligibility rules, where marks went.
 - `states`: the cached current concept states and the shared due, ready and taught rules.
 - `practice`: the cold sweep, time budgets and mock papers.
@@ -45,6 +47,8 @@ from keepfold.planner.daily import (
     today,
     week_summary,
 )
+from keepfold.planner.path_activity import Activity, study_activity
+from keepfold.planner.paths import LearningPath, paths
 from keepfold.planner.placement import (
     _BACKLOGS_RE,
     _BRANCH_RE,
@@ -135,6 +139,8 @@ __all__ = [
     "WARMUP_GAP",
     "WARMUP_MAX",
     "WINDOW",
+    "Activity",
+    "LearningPath",
     "_BACKLOGS_RE",
     "_BRANCH_RE",
     "_CGPA_RE",
@@ -182,11 +188,13 @@ __all__ = [
     "next_up",
     "oa_errors",
     "overdue_plans",
+    "paths",
     "plans",
     "readiness",
     "readiness_parts",
     "recall_on_day",
     "student",
+    "study_activity",
     "sweep",
     "today",
     "unsettled",
