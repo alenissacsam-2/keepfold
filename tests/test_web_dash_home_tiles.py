@@ -138,8 +138,23 @@ def student(**over) -> dict:
         },
     ]
     d["paths"] = [
-        _path("history", "History", "Module 1", "Reading: causes", TODAY, {"not_started": 5, "learning": 1}),
-        _path("economics", "Economics", "Module 2", None, TODAY, {"solid": 1, "learning": 4}, next_="Demand curves"),
+        _path(
+            "history",
+            "History",
+            "Module 1",
+            "Reading: causes",
+            TODAY,
+            {"not_started": 5, "learning": 1},
+        ),
+        _path(
+            "economics",
+            "Economics",
+            "Module 2",
+            None,
+            TODAY,
+            {"solid": 1, "learning": 4},
+            next_="Demand curves",
+        ),
         _path("prep", "Placement prep", "Daily drills", "Mock test 3", "2026-12-10", {}),
     ]
     return {**d, **over}
@@ -148,10 +163,34 @@ def student(**over) -> dict:
 def _path(pid, title, phase, step, last_day, counts, next_=None):
     """A learning path row as dashboard.paths sends it: one active phase, the counts by state, the last study day."""
     return {
-        "id": pid, "kind": "plan", "title": title, "summary": None, "status": "active", "deadline": None, "days_left": None,
-        "phases": [{"id": pid, "title": phase, "status": "active", "started": TODAY, "ended": None, "done": 0, "left": 0, "section": None, "next": next_}],
-        "current": {"phase": pid, "section": None, "step": step}, "concepts": [], "counts": counts, "due": 0, "last_day": last_day,
-        "tests": [], "companies": [], "week": [],
+        "id": pid,
+        "kind": "plan",
+        "title": title,
+        "summary": None,
+        "status": "active",
+        "deadline": None,
+        "days_left": None,
+        "phases": [
+            {
+                "id": pid,
+                "title": phase,
+                "status": "active",
+                "started": TODAY,
+                "ended": None,
+                "done": 0,
+                "left": 0,
+                "section": None,
+                "next": next_,
+            }
+        ],
+        "current": {"phase": pid, "section": None, "step": step},
+        "concepts": [],
+        "counts": counts,
+        "due": 0,
+        "last_day": last_day,
+        "tests": [],
+        "companies": [],
+        "week": [],
     }
 
 
@@ -1162,7 +1201,9 @@ def test_people_wear_two_letter_initials_and_an_empty_ring_reads_zero_percent(tm
     for p, name in zip(pages[:3], ("Asha Devi", "Anil Nair", "Arun"), strict=True):
         p.update(kind="person", title=name, updated=TODAY)
     d["pages"] = pages
-    d["paths"][0]["current"]["step"] = "Maths (Unit 1, with a very long aside that never closes the bracket at all"
+    d["paths"][0]["current"]["step"] = (
+        "Maths (Unit 1, with a very long aside that never closes the bracket at all"
+    )
     out = run(
         tmp_path,
         url,
