@@ -16,6 +16,9 @@ export type PathRow = {
   tests?: { id: string; title: string; company?: string | null; kind?: string; date?: string; days_left?: number | null; outcome?: string; readiness?: { solid: number; total: number; share: number | null } }[];
   companies?: { company: string; applications: { id: string; title: string; stage?: string; stage_word?: string; why?: string | null }[]; tests: string[]; concepts: string[]; plans: string[]; closed: boolean }[];
   week?: { day: string; answers: number }[];
+  /** Coursework only (dashboard.paths): each course's credits, grade, attendance and marks, and the credit-weighted SGPA. */
+  courses?: { id: string; title: string; credits: number | null; grade: string | number | null; points: number | null; attendance: { held: number; attended: number; share: number | null; can_miss: number; need: number } | null; marks: { id: string; title: string; score: number; max: number | null; share: number | null }[] }[];
+  sgpa?: number | null;
 };
 export type Home = {
   v?: unknown; as_of?: string; day?: string; owner?: { name?: string }; edition?: string; studies?: boolean;

@@ -631,6 +631,11 @@ class PatchTool:
         elif call.kind == "application" and call.target in planner.RULE_FIELDS:
             value = planner.check_rules({call.target: call.text})[call.target]
             value = ", ".join(value) if isinstance(value, list) else value  # one string
+        elif call.kind == "track" and call.target in planner.COURSE_FIELDS:
+            stored = self.vault.read("track", call.nid).fields
+            value = planner.check_course({call.target: call.text}, stored)[call.target]
+        elif call.kind == "assessment" and call.target == "course":
+            value = planner.course_link(self.vault, call.text)
         self.vault.set_field(call.kind, call.nid, call.target, value)
 
     def _write_check(self, call: _Patch) -> None:

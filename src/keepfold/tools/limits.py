@@ -25,6 +25,7 @@ ADD_FIELDS = {
         "tested_concepts",
         "summary",
         "concepts",
+        "course",
     },
     "application": {
         "company",
@@ -88,7 +89,17 @@ ADD_FIELDS = {
         "evidence",
     },  # a pending intention's cues
     # a study plan or sprint: steps are `- [ ] ` lines under ## Steps (planner.plans)
-    "track": {"subject", "deadline", "status", "summary", "path"},
+    "track": {
+        "subject",
+        "deadline",
+        "status",
+        "summary",
+        "path",
+        "credits",
+        "grade",
+        "classes_held",
+        "classes_attended",
+    },  # the last four: planner.coursework.COURSE_FIELDS
 }
 
 # Durable statements whose relative dates are pinned on write (dates.pin): keepfold_add's

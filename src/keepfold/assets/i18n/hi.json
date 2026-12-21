@@ -2377,5 +2377,16 @@
     "one": "आपने {n} कार्ड दोहराया।",
     "other": "आपने {n} कार्ड दोहराए।"
   },
-  "Review {n} due": "{n} रिवीज़न बाकी"
+  "Review {n} due": "{n} रिवीज़न बाकी",
+  "Attendance {pct}%": "उपस्थिति {pct}%",
+  "Can miss {n} more": "और {n} क्लास छोड़ सकते हैं",
+  "Courses": "कोर्स",
+  "Credits: {n}": "क्रेडिट: {n}",
+  "Grade {grade}": "ग्रेड {grade}",
+  "Needs {n} class in a row to reach 75% | Needs {n} classes in a row to reach 75%": {
+    "one": "75% तक पहुँचने के लिए लगातार {n} क्लास में आना होगा",
+    "other": "75% तक पहुँचने के लिए लगातार {n} क्लास में आना होगा"
+  },
+  "No class to spare": "छोड़ने लायक कोई क्लास नहीं",
+  "SGPA {sgpa}": "सेमेस्टर ग्रेड औसत (SGPA) {sgpa}"
 }

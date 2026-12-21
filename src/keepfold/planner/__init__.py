@@ -30,6 +30,7 @@ from keepfold.planner.assessments import (
     readiness_parts,
     recall_on_day,
 )
+from keepfold.planner.coursework import COURSE_FIELDS, check_course, course_link
 from keepfold.planner.daily import (
     CAP,
     NEW_MAX,
@@ -116,6 +117,7 @@ from keepfold.planner.visibility import (
 
 __all__ = [
     "CAP",
+    "COURSE_FIELDS",
     "CLOSED_STAGES",
     "DEADLINE_FIELDS",
     "ERROR_TYPES",
@@ -166,7 +168,9 @@ __all__ = [
     "assessments",
     "budget_note",
     "check_minutes",
+    "check_course",
     "check_rules",
+    "course_link",
     "current_states",
     "deadlines",
     "eligibility",

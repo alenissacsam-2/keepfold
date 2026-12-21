@@ -8,14 +8,14 @@ import { readerBus } from '../reader/bus';
 import type { Home, PathRow } from '../store';
 import Gauge from './Gauge';
 import { SEGMENTS } from './model';
-import { STATES, companiesOf, countsLine, pathConcepts, sheetBars, whereYouAre } from './paths';
+import { STATES, companiesOf, countsLine, coursesOf, pathConcepts, sheetBars, whereYouAre, type CourseView } from './paths';
 import { dayWord, inDays, isEnded, nextTest, shortDay, stepsTicked, testName, whereLine } from './pathwords';
 import { Label, WeekTile } from './Tiles';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-// One learning path's page (#study/<id>): the readiness gauge, where the person is, the phases, for placement the companies, and
+// One learning path's page (#study/<id>): the readiness gauge, where the person is, for coursework the courses, the phases, for placement the companies, and
 // the path's concepts. Every number is a fold of the dashboard's `paths` row and graph. Its actions copy a prompt for Claude.
-// Under 560 px a Seg picks one of Phases, Companies and Concepts; above, all of them stand one under another.
+// Under 560 px a Seg picks one of Courses, Phases, Companies and Concepts; above, all of them stand one under another.
 
 type Test = NonNullable<PathRow['tests']>[number];
 const pctOf = (x?: Test['readiness']) => (!x?.total ? null : x.share != null ? Math.round(100 * x.share) : Math.round((100 * x.solid) / x.total));
@@ -152,6 +152,38 @@ function Companies({ p }: { p: PathRow }) {
   );
 }
 
+// ---- courses (a coursework path) ----
+
+/** The attendance line against the 75% rule: the share, then what is left to miss or what to attend to be back at 75%. */
+function attendanceLine(a: NonNullable<CourseView['attendance']>): string {
+  const rest = a.need > 0 ? tn(a.need, 'Needs {n} class in a row to reach 75%', 'Needs {n} classes in a row to reach 75%') : a.miss > 0 ? t('Can miss {n} more', { n: a.miss }) : t('No class to spare');
+  return a.pct == null ? '' : `${t('Attendance {pct}%', { pct: a.pct })} · ${rest}`;
+}
+
+function CourseRow({ c }: { c: CourseView }) {
+  const att = c.attendance ? attendanceLine(c.attendance) : '', marks = c.marks.map((m) => `${m.title} ${m.text}`).join(' · ');
+  const top = [c.credits == null ? '' : t('Credits: {n}', { n: c.credits }), att].filter(Boolean).join(' · ');
+  return (
+    <Line
+      label={<><span data-user-content>{c.title}</span>{c.grade && <em className="st4-pill" data-user-content>{t('Grade {grade}', { grade: c.grade })}</em>}</>}
+      detail={(top || marks) ? <span className="st4-course-d" data-user-content>{top && <span>{top}</span>}{marks && <span className="t-soft">{marks}</span>}</span> : undefined}
+    />
+  );
+}
+
+function Courses({ p }: { p: PathRow }) {
+  const { sgpa, courses } = coursesOf(p);
+  return (
+    <Tile as="section" className="st4-tile st4-flush st4-courses" data-k="courses" aria-labelledby="st4-cs-h">
+      <div className="st4-pad">
+        <h2 id="st4-cs-h" className="t-label">{t('Courses')}</h2>
+        {sgpa && <p className="t-title st4-sgpa">{t('SGPA {sgpa}', { sgpa })}</p>}
+      </div>
+      <ul>{courses.map((c) => <li key={c.id}><CourseRow c={c} /></li>)}</ul>
+    </Tile>
+  );
+}
+
 // ---- concepts ----
 
 type View = 'topic' | 'left' | 'due';
@@ -224,19 +256,21 @@ function Concepts({ h, p, today }: { h: Home; p: PathRow; today: string }) {
 
 // ---- the page ----
 
-type Sec = 'phases' | 'companies' | 'concepts';
+type Sec = 'courses' | 'phases' | 'companies' | 'concepts';
 export default function PathDetail({ h, p }: { h: Home; p: PathRow }) {
   const today = todayOf(h), phone = useMedia('(max-width: 559.98px)');
   const placement = p.kind === 'placement';
-  const has: Sec[] = [...(p.phases.length || placement ? ['phases' as const] : []), ...(placement ? ['companies' as const] : []), 'concepts'];
+  const courses = p.kind === 'coursework' && coursesOf(p).courses.length > 0;
+  const has: Sec[] = [...(courses ? ['courses' as const] : []), ...(p.phases.length || placement ? ['phases' as const] : []), ...(placement ? ['companies' as const] : []), 'concepts'];
   const [pick, setPick] = useState<Sec>(has[0]);
   const on = (s: Sec) => has.includes(s) && (!phone || pick === s);
   return (
     <div className="st4-d">
       <div className="st4-d-top"><GaugeTile p={p} /><WhereTile p={p} today={today} /></div>
       {phone && has.length > 1 && (
-        <Seg label={t('Show')} value={pick} onChange={(v) => setPick(v as Sec)} items={has.map((s) => ({ id: s, label: s === 'phases' ? t('Phases') : s === 'companies' ? t('Companies') : t('Concepts') }))} />
+        <Seg label={t('Show')} value={pick} onChange={(v) => setPick(v as Sec)} items={has.map((s) => ({ id: s, label: s === 'courses' ? t('Courses') : s === 'phases' ? t('Phases') : s === 'companies' ? t('Companies') : t('Concepts') }))} />
       )}
+      {on('courses') && <Courses p={p} />}
       {on('phases') && <Phases p={p} />}
       {on('companies') && <Companies p={p} />}
       {on('concepts') && <Concepts h={h} p={p} today={today} />}

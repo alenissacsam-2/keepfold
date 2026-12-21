@@ -30,9 +30,19 @@ CHAT_ARCHIVE = "archive/chats"
 # The fields a tool may set, per kind. TOOL_PROPS are written only by set_tool_props.
 SET_FIELD_WHITELIST = {
     "problem": {"status", "solved_on"},
-    "assessment": {"date", "outcome", "score", "summary"},
+    "assessment": {"date", "outcome", "score", "summary", "course"},
     "application": {"status", "min_cgpa", "branches", "max_backlogs"},
-    "track": {"current_day", "status", "deadline", "summary", "path"},
+    "track": {
+        "current_day",
+        "status",
+        "deadline",
+        "summary",
+        "path",
+        "credits",
+        "grade",
+        "classes_held",
+        "classes_attended",
+    },
     "resource": {"status", "summary", "url"},
     "note": {"summary"},
     "project": {"status", "summary"},
