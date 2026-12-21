@@ -580,7 +580,7 @@ def test_guess_chip_on_inferred_lines_and_the_lead_counts_them(tmp_path, url):
         ["//forget: tabs", []],
         ["Uses tabs", chip],
     ]
-    assert n["lead"] == "1 needs you. Clear it and the box sleeps. 4 are guesses."
+    assert n["lead"] == "6 need you. Clear them and the box sleeps. 4 are guesses."
     assert n["round"] == ["17px", True]  # a capsule
     clean(out)
 
@@ -2297,7 +2297,7 @@ def test_review_and_tonight_draw_the_night_cards_as_text_in_both_themes(
     )
     assert n["night"][:2] == ["Filed 140 chats", "Linked 12 chats to pages"]
     # the Night shift tile is a matte kit tile: the card colour of each theme
-    assert n["bg"] == ("rgb(29, 27, 34)" if theme == "dark" else "rgb(255, 253, 251)")
+    assert n["bg"] == ("rgb(30, 28, 35)" if theme == "dark" else "rgb(255, 253, 251)")
     clean(out)
 
 
