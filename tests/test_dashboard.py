@@ -1461,8 +1461,10 @@ def test_the_dash_snapshot_inlines_only_the_fonts_its_text_needs():
 # G5 (in-app review) +7,335 B: 1,012,518 code, 1,218,581 snapshot (cap +2 KB).
 # SW1 (new-path form) +5,473 B: 1,017,991 code, 1,224,054 snapshot (caps +2 KB);
 # its Hindi snapshot 1,609,283.
-CODE_CAP = 1_020_000
-SNAPSHOT_CAP = 1_226_100
+# Coursework (21 Dec): +3,369 B, 1,015,887 code, 1,221,950 snapshot (cap +2 KB).
+# W4 merged (form + coursework + study time): 1,021,084 code, 1,227,147 snapshot (caps +2 KB).
+CODE_CAP = 1_023_100
+SNAPSHOT_CAP = 1_229_200
 
 
 def test_the_dash_snapshot_stays_within_its_two_size_budgets():
@@ -1491,7 +1493,9 @@ def test_the_dash_snapshot_stays_within_its_two_size_budgets():
 # P5 (21 Dec, Study by learning path) with its Hindi strings: 1,595,096 measured, cap +2 KB.
 # G5 (the in-app review) with its Hindi strings: +8,077 B, 1,603,173 measured, cap +2 KB.
 # P8 (21 Dec, study time and streak), Hindi strings too: +1,287 B, 1,605,868 measured, cap +2 KB.
-HI_SNAPSHOT_CAP = 1_611_300
+# Coursework with its Hindi strings: +4,381 B, 1,607,554 measured, cap +2 KB.
+# W4 merged, Hindi: 1,613,583 measured, cap +2 KB.
+HI_SNAPSHOT_CAP = 1_615_600
 
 
 def test_a_hindi_snapshot_stays_within_its_size_budget(monkeypatch):

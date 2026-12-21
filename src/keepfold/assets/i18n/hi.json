@@ -2392,5 +2392,16 @@
   "Give the path a name.": "रास्ते को एक नाम दें।",
   "Goal date": "लक्ष्य की तारीख",
   "Start path": "रास्ता शुरू करें",
-  "Copy a prompt instead": "इसकी जगह प्रॉम्प्ट कॉपी करें"
+  "Copy a prompt instead": "इसकी जगह प्रॉम्प्ट कॉपी करें",
+  "Attendance {pct}%": "उपस्थिति {pct}%",
+  "Can miss {n} more": "और {n} क्लास छोड़ सकते हैं",
+  "Courses": "कोर्स",
+  "Credits: {n}": "क्रेडिट: {n}",
+  "Grade {grade}": "ग्रेड {grade}",
+  "Needs {n} class in a row to reach 75% | Needs {n} classes in a row to reach 75%": {
+    "one": "75% तक पहुँचने के लिए लगातार {n} क्लास में आना होगा",
+    "other": "75% तक पहुँचने के लिए लगातार {n} क्लास में आना होगा"
+  },
+  "No class to spare": "छोड़ने लायक कोई क्लास नहीं",
+  "SGPA {sgpa}": "सेमेस्टर ग्रेड औसत (SGPA) {sgpa}"
 }

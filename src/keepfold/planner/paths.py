@@ -6,7 +6,9 @@ person can set is a track's `path`. Three kinds exist:
 - `placement`: tracks whose path is `placement` (or that read as placement), every application,
   and every assessment with a company, an application link or a placement kind;
 - `plan`: the tracks that share a path key (a personal syllabus, a blockchain path...);
-- `coursework`: dated assessments no company, application or track claims (end-semester exams).
+- `coursework`: dated assessments no company, application or track claims (end-semester exams),
+  and the tracks whose path is `coursework`: its courses (credits, grade, attendance, marks:
+  `planner.coursework`).
 
 The tracks of a path are its phases, in creation order, and a finished phase stays. A concept may
 sit in several paths (`path_concepts`). Private pages and hidden concepts are in none. Nothing
@@ -24,7 +26,7 @@ from typing import NamedTuple
 from keepfold import levels, loops
 from keepfold.catalog import page_slug
 from keepfold.index_cols import EDGE_KEYS, edge_targets, link_targets
-from keepfold.planner import path_concepts, sheet
+from keepfold.planner import coursework, path_concepts, sheet
 from keepfold.planner.assessments import _day
 from keepfold.planner.path_activity import Activity
 from keepfold.planner.placement import CLOSED_STAGES
@@ -35,7 +37,8 @@ PLACEMENT, COURSEWORK = "placement", "coursework"
 TITLES = {PLACEMENT: "Placement prep", COURSEWORK: "Coursework"}
 # an assessment of one of these kinds belongs to placement even with no company
 PLACEMENT_KINDS = ("oa", "online assessment", "interview", "aptitude", "mock")
-LINK_KEYS = (*EDGE_KEYS, "tested_concepts")  # the fields that link one page to another
+# the fields that link one page to another (`course`: an assessment's course track)
+LINK_KEYS = (*EDGE_KEYS, "tested_concepts", "course")
 ENDED = ("done", "dropped")
 
 
@@ -81,6 +84,8 @@ class LearningPath:
     companies: list[Company]
     concepts: list[str]
     last_day: str | None  # the latest study on a path concept or track
+    courses: list[dict] = field(default_factory=list)  # coursework only: planner.coursework
+    sgpa: float | None = None  # coursework only
 
     @property
     def current(self) -> Phase | None:
@@ -232,6 +237,7 @@ def _path(key: str, group: _Group, ctx: _Ctx) -> LearningPath:
     concepts = _concepts(group, phases, ctx)
     titled = next((p for p in phases if p.id == key), phases[0] if phases else None)
     plan = key not in TITLES and titled is not None
+    course = coursework.fold(group.tracks, group.tests) if key == COURSEWORK else None
     return LearningPath(
         id=key,
         kind=key if key in TITLES else "plan",
@@ -244,6 +250,8 @@ def _path(key: str, group: _Group, ctx: _Ctx) -> LearningPath:
         companies=_companies(group, ctx) if key == PLACEMENT else [],
         concepts=sorted(concepts),
         last_day=_last_day(concepts | {t.id for t in group.tracks}, ctx.activity),
+        courses=course.courses if course else [],
+        sgpa=course.sgpa if course else None,
     )
 
 

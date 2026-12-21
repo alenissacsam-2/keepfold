@@ -2391,5 +2391,16 @@
   "Give the path a name.": "പാതയ്ക്ക് ഒരു പേര് നൽകൂ.",
   "Goal date": "ലക്ഷ്യ തീയതി",
   "Start path": "പാത തുടങ്ങുക",
-  "Copy a prompt instead": "പകരം ഒരു പ്രോംപ്റ്റ് പകർത്തുക"
+  "Copy a prompt instead": "പകരം ഒരു പ്രോംപ്റ്റ് പകർത്തുക",
+  "Attendance {pct}%": "ഹാജർ {pct}%",
+  "Can miss {n} more": "ഇനിയും {n} ക്ലാസ് ഒഴിവാക്കാം",
+  "Courses": "കോഴ്സുകൾ",
+  "Credits: {n}": "ക്രെഡിറ്റ്: {n}",
+  "Grade {grade}": "ഗ്രേഡ് {grade}",
+  "Needs {n} class in a row to reach 75% | Needs {n} classes in a row to reach 75%": {
+    "one": "75% എത്താൻ തുടർച്ചയായി {n} ക്ലാസിൽ പങ്കെടുക്കണം",
+    "other": "75% എത്താൻ തുടർച്ചയായി {n} ക്ലാസിൽ പങ്കെടുക്കണം"
+  },
+  "No class to spare": "ഒഴിവാക്കാവുന്ന ക്ലാസ് ഇല്ല",
+  "SGPA {sgpa}": "സെമസ്റ്റർ ഗ്രേഡ് ശരാശരി (SGPA) {sgpa}"
 }

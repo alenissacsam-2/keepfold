@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { cardStreak, companiesOf, countsLine, hasMinutes, pathConcepts, pathsOf, sheetBars, topicsOfPath, whereYouAre } from '../src/dash/study/paths.ts';
+import { cardStreak, companiesOf, countsLine, coursesOf, hasMinutes, pathConcepts, pathsOf, sheetBars, topicsOfPath, whereYouAre } from '../src/dash/study/paths.ts';
 import { appTitle, topicsOf, weekBars } from '../src/dash/study/model.ts';
 
 const exam = { id: 'a/os', kind: 'exam', company: 'Operating systems', days_left: 3, domains: ['Systems'], readiness: { solid: 3, total: 6, share: 0.77, before: 0.64, forecast: null, calibrating: null } };
@@ -125,4 +125,21 @@ test('minutes are drawn only when the week has some; a streak shows on a card fr
   assert.equal(hasMinutes([{ day: 'd', answers: 3, minutes: 0 }]), false);
   assert.equal(hasMinutes(undefined), false);
   assert.deepEqual([3, 2, 1, 0, undefined].map((streak) => cardStreak({ id: 'x', streak })), [3, 2, 0, 0, 0]);
+});
+
+test('courses: the SGPA to two places, the grade as written, the attendance share with what can be missed or must be attended, each mark as score/max', () => {
+  const { sgpa, courses } = coursesOf(byId('coursework'));
+  assert.equal(sgpa, '8.36');
+  assert.deepEqual(courses.map((c) => [c.id, c.credits, c.grade]), [['os', 4, 'A+'], ['maths', 3, '7.5'], ['seminar', null, null], ['lab', 2, null]]);
+  assert.deepEqual(courses[0].attendance, { pct: 85, miss: 5, need: 0 });
+  assert.deepEqual(courses[0].marks, [{ id: 'os-mid', title: 'OS mid-term', text: '18/20' }, { id: 'os-quiz', title: 'OS quiz', text: '7.5' }]);
+  assert.deepEqual(courses[1].attendance, { pct: 73, miss: 0, need: 4 });
+  assert.deepEqual(courses[2].attendance, { pct: null, miss: 0, need: 0 });
+});
+
+test('courses: a mark with no score and a course with no attendance are skipped or null; other paths and junk give no courses and no SGPA', () => {
+  const { courses } = coursesOf(byId('coursework'));
+  assert.equal(courses[3].attendance, null);
+  assert.deepEqual(courses[3].marks, []);
+  for (const p of [byId('placement'), { ...byId('coursework'), courses: null, sgpa: null }, { ...byId('coursework'), courses: [null, {}], sgpa: 'x' }]) assert.deepEqual(coursesOf(p), { sgpa: null, courses: [] });
 });

@@ -1115,6 +1115,15 @@
     ],
     "plural": false
   },
+  "Attendance {pct}%": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
   "Aug": {
     "where": [
       "dash"
@@ -1412,6 +1421,15 @@
     ],
     "files": [
       "src/screens/business.tsx"
+    ],
+    "plural": false
+  },
+  "Can miss {n} more": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -2675,6 +2693,15 @@
     ],
     "plural": false
   },
+  "Courses": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": false
+  },
   "Coursework": {
     "where": [
       "dash"
@@ -2763,6 +2790,15 @@
     ],
     "files": [
       "src/chat/Settings.tsx"
+    ],
+    "plural": false
+  },
+  "Credits: {n}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -4696,6 +4732,15 @@
     ],
     "files": [
       "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Grade {grade}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -7212,6 +7257,15 @@
     ],
     "plural": false
   },
+  "Needs {n} class in a row to reach 75% | Needs {n} classes in a row to reach 75%": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
+    ],
+    "plural": true
+  },
   "Never imported.": {
     "where": [
       "app"
@@ -7526,6 +7580,15 @@
     ],
     "files": [
       "src/screens/chat.tsx"
+    ],
+    "plural": false
+  },
+  "No class to spare": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },
@@ -10530,6 +10593,15 @@
     ],
     "files": [
       "src/screens/browse.tsx"
+    ],
+    "plural": false
+  },
+  "SGPA {sgpa}": {
+    "where": [
+      "dash"
+    ],
+    "files": [
+      "src/dash/study/PathDetail.tsx"
     ],
     "plural": false
   },

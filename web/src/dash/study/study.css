@@ -100,7 +100,7 @@
 .st4-flush :is(ul, ol) { margin: 0; padding: 0; list-style: none; }
 .st4-pad { padding: 18px 24px 10px; }
 .st4-pad h2, .st4-pad p { margin: 0; }
-.st4-phases li + li, .st4-comp li + li { border-top: 1px solid var(--hair); }
+.st4-phases li + li, .st4-comp li + li, .st4-courses li + li { border-top: 1px solid var(--hair); }
 .st4-n { display: inline-grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--fill); font-size: 12.5px; font-weight: 620; }
 .st4-nosprint { display: grid; justify-items: start; gap: 10px; padding-bottom: 20px; }
 /* a display-only line of a list (the phases and the companies): label and detail at the left, value and actions at the right */
@@ -198,6 +198,8 @@ button.st4-crow:focus-visible { outline-offset: -2px; }
 .st4-sheet li { display: grid; grid-template-columns: minmax(0, 1fr) 72px auto; align-items: center; gap: 12px; font-size: 14px; }
 .st4-sheet-n { font-variant-numeric: tabular-nums; }
 @media (max-width: 559px) { .st4-sheet { padding-inline: 16px; } }
+.st4-course-d > span { display: block; }
+.st4-pad .st4-sgpa { margin: 4px 0 0; font-variant-numeric: tabular-nums; }
 
 /* ---- the review (G5): a full-panel card view over a scrim; live only ---- */
 .st4-review { display: flex; width: fit-content; margin: 6px 0 14px; }

@@ -80,3 +80,25 @@ export function sheetBars(phase: PathRow['phases'][number]): SheetBars | null {
 export const hasMinutes = (week: { minutes?: number }[] | undefined): boolean => !!week?.some((d) => (d.minutes ?? 0) > 0);
 /** The streak a path card shows: two days or more, a single day is not a streak yet. */
 export const cardStreak = (p: PathRow): number => ((p.streak ?? 0) >= 2 ? p.streak! : 0);
+
+export type CourseView = {
+  id: string; title: string; credits: number | null; grade: string | null;
+  /** Share attended, 0 to 100, null before a class was held. `miss`: classes that can still go; `need`: classes in a row to reach 75%. */
+  attendance: { pct: number | null; miss: number; need: number } | null;
+  marks: { id: string; title: string; text: string }[];
+};
+const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : null);
+
+/** A coursework path's courses ready to draw: the SGPA to two places (null when none is graded), and per course the grade, attendance and each mark as "score/max". Non-coursework rows give none. */
+export function coursesOf(p: PathRow): { sgpa: string | null; courses: CourseView[] } {
+  const sgpa = num(p.sgpa);
+  const courses = (Array.isArray(p.courses) ? p.courses : []).filter((c) => c && c.id).map((c) => {
+    const a = c.attendance, share = a ? num(a.share) : null;
+    return {
+      id: c.id, title: c.title, credits: num(c.credits), grade: c.grade == null || c.grade === '' ? null : String(c.grade),
+      attendance: a ? { pct: share == null ? null : Math.round(100 * share), miss: num(a.can_miss) ?? 0, need: num(a.need) ?? 0 } : null,
+      marks: (c.marks || []).filter((m) => num(m.score) != null).map((m) => ({ id: m.id, title: m.title, text: num(m.max) == null ? String(m.score) : `${m.score}/${m.max}` })),
+    };
+  });
+  return { sgpa: sgpa == null ? null : sgpa.toFixed(2), courses };
+}

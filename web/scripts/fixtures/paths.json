@@ -14,7 +14,14 @@
   "paths": [
     {
       "id": "coursework", "kind": "coursework", "title": "Coursework", "summary": null, "status": "done", "deadline": null, "days_left": null,
-      "phases": [], "current": null, "concepts": [], "counts": {}, "due": 0, "last_day": null, "tests": [], "companies": [], "week": []
+      "phases": [], "current": null, "concepts": [], "counts": {}, "due": 0, "last_day": null, "tests": [], "companies": [], "week": [],
+      "sgpa": 8.36,
+      "courses": [
+        { "id": "os", "title": "Operating systems", "credits": 4, "grade": "A+", "points": 9, "attendance": { "held": 40, "attended": 34, "share": 0.85, "can_miss": 5, "need": 0 }, "marks": [{ "id": "os-mid", "title": "OS mid-term", "score": 18, "max": 20, "share": 0.9 }, { "id": "os-quiz", "title": "OS quiz", "score": 7.5, "max": null, "share": null }] },
+        { "id": "maths", "title": "Maths III", "credits": 3, "grade": 7.5, "points": 7.5, "attendance": { "held": 40, "attended": 29, "share": 0.725, "can_miss": 0, "need": 4 }, "marks": [] },
+        { "id": "seminar", "title": "Seminar", "credits": null, "grade": null, "points": null, "attendance": { "held": 0, "attended": 0, "share": null, "can_miss": 0, "need": 0 }, "marks": [] },
+        { "id": "lab", "title": "Lab", "credits": 2, "grade": "", "points": null, "attendance": null, "marks": [{ "id": "x", "title": "No score", "score": null, "max": 10, "share": null }] }
+      ]
     },
     {
       "id": "placement", "kind": "placement", "title": "Placement prep", "summary": null, "status": "active", "deadline": "2027-01-01", "days_left": 11,

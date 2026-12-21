@@ -482,6 +482,10 @@ class AddTools:
             check_assessment_result(fields.get("score"), fields.get("date"))
         if kind == "application":
             fields = planner.check_rules(fields)
+        if kind == "track":
+            fields = planner.check_course(fields)
+        if kind == "assessment" and fields.get("course") is not None:
+            fields = {**fields, "course": planner.course_link(self.vault, fields["course"])}
         if kind in WIKI_DEFAULTS:
             fields = self._wiki_fields(kind, fields, raw_text)
         if kind == "problem" and fields.get("concepts") is not None:  # unknown -> did_you_mean

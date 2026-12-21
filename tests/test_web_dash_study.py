@@ -229,6 +229,56 @@ def coursework() -> dict:
     )
 
 
+def courses_path(
+    **over,
+) -> dict:  # the coursework path with its courses (credits, grade, attendance, marks)
+    def attendance(held, attended, share, can_miss, need):
+        return {
+            "held": held,
+            "attended": attended,
+            "share": share,
+            "can_miss": can_miss,
+            "need": need,
+        }
+
+    return coursework() | {
+        "sgpa": 8.36,
+        "courses": [
+            {
+                "id": "os",
+                "title": "Operating systems",
+                "credits": 4,
+                "grade": "A+",
+                "points": 9,
+                "attendance": attendance(40, 34, 0.85, 5, 0),
+                "marks": [
+                    {"id": "m1", "title": "Mid-term", "score": 18, "max": 20, "share": 0.9},
+                    {"id": "m2", "title": "Quiz", "score": 7.5, "max": None, "share": None},
+                ],
+            },
+            {
+                "id": "maths",
+                "title": HOSTILE,
+                "credits": 3,
+                "grade": 7.5,
+                "points": 7.5,
+                "attendance": attendance(40, 28, 0.7, 0, 8),
+                "marks": [],
+            },
+            {
+                "id": "seminar",
+                "title": "Seminar",
+                "credits": None,
+                "grade": None,
+                "points": None,
+                "attendance": attendance(40, 30, 0.75, 0, 0),
+                "marks": [],
+            },
+        ],
+        **over,
+    }
+
+
 def finished() -> dict:
     return _path(
         "old-sprint",
@@ -807,6 +857,72 @@ def test_a_plan_path_has_no_companies_shows_its_next_step_and_a_path_with_no_ste
 
 @pytest.mark.slow
 @pytest.mark.xdist_group("browser")
+def test_a_coursework_path_lists_its_courses_with_sgpa_attendance_grade_and_marks(tmp_path, url):
+    h = study(paths=[courses_path()])
+    out = run(
+        tmp_path,
+        url + SKY,
+        [
+            *at("coursework"),
+            E(
+                "sections",
+                "[...document.querySelectorAll('#view-study .st4-d [data-k]')].map((e) => e.dataset.k)",
+            ),
+            E("sgpa", text("#view-study .st4-sgpa")),
+            E("rows", text("#view-study .st4-courses li")),
+            E(
+                "injected",
+                "document.querySelectorAll('#view-study .st4-courses img, #view-study .st4-courses script').length",
+            ),
+            E("noscroll", NO_SCROLL),
+        ],
+        init=app(h),
+    )
+    v = out["by"]
+    assert v["sections"] == ["gauge", "where", "courses", "concepts"]  # no answers: no week
+    assert v["sgpa"] == ["SGPA 8.36"]
+    assert v["rows"][0] == (
+        "Operating systems Grade A+ Credits: 4 · Attendance 85% · Can miss 5 more Mid-term 18/20 · Quiz 7.5"
+    )
+    assert v["rows"][1] == (
+        f"{HOSTILE} Grade 7.5 Credits: 3 · Attendance 70% · Needs 8 classes in a row to reach 75%"
+    )
+    assert v["rows"][2] == "Seminar Attendance 75% · No class to spare"
+    assert v["injected"] == 0  # hostile text stays text
+    assert v["noscroll"] is True
+    clean(out)
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
+def test_on_a_phone_a_seg_picks_courses_phases_or_concepts_on_a_coursework_path(tmp_path, url):
+    out = run(
+        tmp_path,
+        url + SKY,
+        [
+            *at("coursework"),
+            E(
+                "seg",
+                "[...document.querySelectorAll('#view-study .st4-d > .k-seg button')].map((b) => b.textContent)",
+            ),
+            E(
+                "shown",
+                "[...document.querySelectorAll('#view-study .st4-d [data-k]')].map((e) => e.dataset.k)",
+            ),
+            E("noscroll", NO_SCROLL),
+        ],
+        init=app(study(paths=[courses_path()])),
+        width=390,
+        height=844,
+    )
+    v = out["by"]
+    assert v["seg"] == ["Courses", "Concepts"] and v["shown"] == ["gauge", "where", "courses"]
+    assert v["noscroll"] is True
+    clean(out)
+
+
+@pytest.mark.slow
+@pytest.mark.xdist_group("browser")
 def test_a_placement_path_with_no_tracks_says_no_sprint_yet_and_every_action_copies_its_exact_prompt(
     tmp_path, url
 ):
@@ -1138,6 +1254,11 @@ CASES = [
     ("plan-with-steps", {}, _ready("study/civics", "#view-study .st4-d")),
     ("plan-no-steps", {}, _ready("study/political-mind", "#view-study .st4-d")),
     ("finished", {}, _ready("study/old-sprint", "#view-study .st4-d")),
+    (
+        "coursework-courses",
+        {"paths": [courses_path()]},
+        _ready("study/coursework", "#view-study .st4-d"),
+    ),
 ]
 
 

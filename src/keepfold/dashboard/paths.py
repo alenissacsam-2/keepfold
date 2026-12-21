@@ -13,7 +13,7 @@ from datetime import date, timedelta
 
 from keepfold import levels, planner
 from keepfold.planner import Activity
-from keepfold.planner.paths import Company, LearningPath, Phase
+from keepfold.planner.paths import COURSEWORK, Company, LearningPath, Phase
 from keepfold.render import plain
 
 WEEK_DAYS = 7
@@ -41,6 +41,7 @@ def _row(path: LearningPath, inputs: PathInputs) -> dict:
     deadline = date.fromisoformat(path.deadline) if path.deadline else None
     week = _week(path.concepts, inputs.activity, today)
     return {
+        **(_coursework(path) if path.kind == COURSEWORK else {}),
         "id": path.id,
         "kind": path.kind,
         "title": plain(path.title, TITLE_CUT) or path.id,
@@ -60,6 +61,19 @@ def _row(path: LearningPath, inputs: PathInputs) -> dict:
         "minutes_week": sum(w["minutes"] for w in week),
         "streak": planner.path_streak(path.concepts, inputs.activity, today),
     }
+
+
+def _coursework(path: LearningPath) -> dict:
+    """The coursework path's courses (their titles as plain text) and its SGPA."""
+    courses = [
+        {
+            **c,
+            "title": plain(c["title"], TITLE_CUT) or c["id"],
+            "marks": [{**m, "title": plain(m["title"], TITLE_CUT) or m["id"]} for m in c["marks"]],
+        }
+        for c in path.courses
+    ]
+    return {"courses": courses, "sgpa": path.sgpa}
 
 
 def _text(value: str | None, cut: int = STEP_CUT) -> str | None:
