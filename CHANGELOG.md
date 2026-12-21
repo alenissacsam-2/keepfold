@@ -17,6 +17,8 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 
 ### Fixed
 
+- Chat's settings say its self-test asks 60 questions, which it does, not 40.
+- The user guide describes the rebuilt app: the four-step welcome, the Home tiles, the new Brain page, Needs you and Today's wrap-up.
 - `export notes --format mem` writes a valid Portable Memory 1.2 bundle that other .mem tools accept. Your pages and your forget list (keyed hashes, never the text) travel as Keepfold's own kinds, and the bundle passes the format's own `mem validate`.
 
 ## [0.11.0] - 2026-12-21

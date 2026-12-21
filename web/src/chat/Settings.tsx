@@ -145,7 +145,7 @@ function Body({ set }: { set: Settings }) {
       <div className="field"><Btn onClick={deleteAll}>{t('Delete all chats')}</Btn></div>
       <div className="field">
         <Btn onClick={() => job('/api/chat/eval', {})}>{t('Run Chat test')}</Btn>
-        <p className="help">{t('Asks Chat 40 questions about a made-up notes folder and scores the answers. Your own notes and browsing are not used.')}</p>
+        <p className="help">{t('Asks Chat 60 questions about a made-up notes folder and scores the answers. Your own notes and browsing are not used.')}</p>
         {test && <TestResult j={test} />}
       </div>
     </>
