@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Seg, State, Row as SettingsRow } from '../kit';
 import { Banner, Panel, Button } from '../settings/ui';
 import { job, post } from '../actions';
@@ -9,7 +9,9 @@ import { useReduced } from '../hooks';
 import { t, tn, tr } from '../i18n';
 import { LastAction } from '../lastaction';
 import { onJobEnd, poll } from '../job';
-import { SOUND_MODES, play, setSoundMode, useSoundMode, type SoundMode } from '../sound';
+import { SOUND_MODES, getSoundMode, play, setSoundMode, watchSoundMode, type SoundMode } from '../sound';
+
+const useSoundMode = () => useSyncExternalStore(watchSoundMode, getSoundMode);
 import { loadSection } from '../lifecycle';
 import { route, show } from '../route';
 import { createStore, useStore } from '../store';
