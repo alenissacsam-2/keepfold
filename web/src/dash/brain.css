@@ -157,6 +157,9 @@
 @media (forced-colors: active) {
   .bk-dot, .bk-key-coral { forced-color-adjust: none; }
   .bk-link { border: 1px solid CanvasText; }
+  /* the bar and the key name their system colours outright, as every custom control should */
+  .bk-key-note { color: CanvasText; }
+  .bk .k-seg button:not([aria-checked="true"]), .bk-key:not([aria-pressed="true"]) { background: ButtonFace; color: ButtonText; border: 1px solid ButtonText; }
 }
 
 /* an empty brain says how to fill it; the dashboard's notice row (stale, loading) stays reachable above the stage */
