@@ -2438,5 +2438,17 @@
   "{name}: use whole numbers, with at least 1 question and correct up to the questions.": "{name}: पूरी संख्याएँ लिखें, कम से कम 1 प्रश्न, और सही उत्तर प्रश्नों से ज़्यादा न हों।",
   "{n} min in all": "कुल {n} मिनट",
   "{pct}% · {sec} s a question": "{pct}% · प्रति प्रश्न {sec} सेकंड",
-  "{time} used": "{time} लगा"
+  "{time} used": "{time} लगा",
+  "Weekly backup": "साप्ताहिक बैकअप",
+  "Page catalog sync": "पेज कैटलॉग सिंक",
+  "Session cleanup": "सेशन की सफ़ाई",
+  "File into topics": "चैट को विषयों में रखना",
+  "Read chats": "चैट पढ़ना",
+  "Claude chats": "Claude चैट",
+  "Imported": "इम्पोर्ट किया गया",
+  "Nothing about you needs you today.": "आज आपके बारे में कुछ भी आपका इंतज़ार नहीं कर रहा।",
+  "One tidy-up suggestion is waiting in Needs you. | {n} tidy-up suggestions are waiting in Needs you.": {
+    "one": "{n} सफ़ाई सुझाव \"आपके लिए\" में इंतज़ार कर रहा है।",
+    "other": "{n} सफ़ाई सुझाव \"आपके लिए\" में इंतज़ार कर रहे हैं।"
+  }
 }

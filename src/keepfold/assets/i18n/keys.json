@@ -1654,6 +1654,7 @@
       "app"
     ],
     "files": [
+      "src/receiptText.ts",
       "src/screens/tonight.tsx"
     ],
     "plural": false
@@ -1881,6 +1882,15 @@
     "files": [
       "src/screens/connect.tsx",
       "src/setup/common.tsx"
+    ],
+    "plural": false
+  },
+  "Claude chats": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/receiptText.ts"
     ],
     "plural": false
   },
@@ -3890,6 +3900,15 @@
     ],
     "plural": false
   },
+  "File into topics": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
   "File puts them under {area}.": {
     "where": [
       "app"
@@ -5070,6 +5089,15 @@
     ],
     "files": [
       "src/dash/home/Start.tsx"
+    ],
+    "plural": false
+  },
+  "Imported": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/receiptText.ts"
     ],
     "plural": false
   },
@@ -7492,6 +7520,7 @@
       "app"
     ],
     "files": [
+      "src/receiptText.ts",
       "src/screens/tonight.tsx"
     ],
     "plural": false
@@ -8267,6 +8296,15 @@
     ],
     "plural": false
   },
+  "Nothing about you needs you today.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": false
+  },
   "Nothing changed.": {
     "where": [
       "app"
@@ -8830,6 +8868,15 @@
     ],
     "plural": true
   },
+  "One tidy-up suggestion is waiting in Needs you. | {n} tidy-up suggestions are waiting in Needs you.": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
+    ],
+    "plural": true
+  },
   "Only in the desktop app.": {
     "where": [
       "app"
@@ -9233,6 +9280,15 @@
     ],
     "files": [
       "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Page catalog sync": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
     ],
     "plural": false
   },
@@ -9908,6 +9964,15 @@
     ],
     "files": [
       "src/screens/xray.tsx"
+    ],
+    "plural": false
+  },
+  "Read chats": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
     ],
     "plural": false
   },
@@ -11321,6 +11386,15 @@
     "files": [
       "src/dash/home/words.ts",
       "src/dash/search.ts"
+    ],
+    "plural": false
+  },
+  "Session cleanup": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
     ],
     "plural": false
   },
@@ -14283,6 +14357,15 @@
     ],
     "files": [
       "src/dash/home/Kept.tsx"
+    ],
+    "plural": false
+  },
+  "Weekly backup": {
+    "where": [
+      "app"
+    ],
+    "files": [
+      "src/screens/tonight.tsx"
     ],
     "plural": false
   },

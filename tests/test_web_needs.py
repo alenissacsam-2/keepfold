@@ -1634,7 +1634,7 @@ def test_today_draws_24_bars_the_current_hour_lit_four_figures_and_round_source_
         ["3", "things recorded by AI apps"],
     ]
     assert (
-        n["chips"] == [["claude: 5", "17px"], ["chatgpt: 2", "17px"]] and n["note"] == "2026-12-06"
+        n["chips"] == [["Claude: 5", "17px"], ["ChatGPT: 2", "17px"]] and n["note"] == "Sun 6 Dec"
     )
     assert n["new"] == "3 things recorded today"
     clean(out)
@@ -1774,7 +1774,7 @@ def test_tonight_shows_the_night_shift_with_undo_its_steps_and_the_sunday_card(t
     n = out["n"]
     b = n["before"]
     assert (
-        b["note"] == "2026-12-05" and b["week"] == week and b["weekEls"] == []
+        b["note"] == "Sat 5 Dec" and b["week"] == week and b["weekEls"] == []
     )  # one text line: no img, no a
     hm = n["hm"]  # the time as the page's own zone writes it
     assert [r[:2] + r[3:] for r in b["rows"][:2]] == [
@@ -1797,7 +1797,7 @@ def test_tonight_shows_the_night_shift_with_undo_its_steps_and_the_sunday_card(t
     assert (
         n["confirm"][0] == "Undo last night?"
         and n["confirm"][2] == ["Cancel", "Undo"]
-        and "on 2026-12-05" in n["confirm"][1]
+        and "on Sat 5 Dec" in n["confirm"][1]
     )
     assert n["posted"] == [["/api/night/undo", {}]]
     assert n["toast"] == ["Undone: 3 changes. 1 you changed since stayed as you made them."]
@@ -1998,7 +1998,7 @@ def test_tonight_boards_learned_saves_tomorrow_and_the_way_into_needs_you(tmp_pa
         ["Night shift filed 3 chats", "02:10, undone", [], []],
     ]
     assert (
-        n["tomorrow"][0] == "2026-12-07"
+        n["tomorrow"][0] == "Mon 7 Dec"
         and n["tomorrow"][1] == ["HeapsDSA"]
         and n["tomorrow"][2:] == [True, True]
     )
@@ -2790,7 +2790,7 @@ def test_the_wrap_up_counts_imports_says_what_needs_you_and_words_its_saves_in_p
             click("#night .rc-shown button"),
             until("!!document.querySelector('#night .rc-panel .wu-row')"),
             N("routine", "[...document.querySelectorAll('#night .rc-panel .wu-t')].map((x) => x.textContent)"),
-            N("tints", "(() => { const bg = (w) => getComputedStyle([...document.querySelectorAll('#night .wu-state')].find((s) => s.textContent === w)).backgroundColor; return [bg('Done'), bg('Failed'), getComputedStyle(document.querySelector('#today .wu-pulse')).height]; })()"),
+            N("tints", "(() => { const bg = (w) => { const c = getComputedStyle([...document.querySelectorAll('#night .wu-state')].find((s) => s.textContent === w)); return c.color + c.fontWeight; }; return [bg('Done'), bg('Failed'), getComputedStyle(document.querySelector('#today .wu-pulse')).height]; })()"),
         ],
     )  # fmt: skip
     n = out["n"]
@@ -2811,7 +2811,7 @@ def test_the_wrap_up_counts_imports_says_what_needs_you_and_words_its_saves_in_p
     assert n["fold"] == ["System activity", "false"]
     assert n["routine"] == ["Live import", "Forgetting", "Rollup pages"]
     done, failed, bars = n["tints"]
-    assert done != failed and "0, 0, 0, 0" not in (done + failed) and float(bars[:-2]) >= 90
+    assert done != failed and float(bars[:-2]) >= 90  # the word is quiet text; a failure is inked and bolder
     clean(out)
 
 

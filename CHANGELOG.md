@@ -9,6 +9,12 @@ All notable changes to Keepfold are listed here. The format follows [Keep a Chan
 - Company prep pack: each company on the placement path lists its rounds (kind, date, upcoming, waiting for a result or the result), the topics its finished rounds tested and your last note on a round, from a `## Notes` line on the round's assessment. After a round, the /keepfold skill asks which questions came up and which you missed, and saves them as questions and mistakes.
 - Timed paper: the placement path page has a timed paper like an online test (quantitative 20 minutes, logical 15, verbal 15, coding 30). It counts down each section and speaks only when a section starts or ends. Afterwards you type the marks per section, and the paper is kept as an assessment of kind mock with its score. Each section shows a score and pace trend (percent right and seconds a question) over your last sittings. In a snapshot it copies a prompt instead. `keepfold_log` takes `sections` on an `assessment_result`.
 
+### Fixed
+
+- Wrap-up: the tiles under Today flow in two independent columns, so a tall Night shift card leaves no empty gap beside Saves.
+- Wrap-up: source chips and Night shift steps use names (Gemini CLI, Codex, Weekly backup) instead of ids, a step's status is a quiet word instead of a button-like pill, and days read like "Mon 21 Dec".
+- Wrap-up: Today's 5 no longer says nothing needs you while Needs you holds cards.
+
 ## [0.13.0] - 2026-12-21
 
 ### Added
